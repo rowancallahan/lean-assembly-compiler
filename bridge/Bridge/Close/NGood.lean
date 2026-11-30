@@ -193,7 +193,7 @@ theorem QT_iteThms (s : Sh) : ∀ t ∈ iteThms s, QT t := by
     refine QT_mk ?_ ?_ ?_ ?_ h
     all_goals
       simp [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, iteTC, condTC, ltNC, decNC, eqBC, beqUC, beqNatC, instBC,
-        deqUC, deqNC, natBeqC, GP, ecl, lf, letFree, lcl, AddOne.L1, Engine.apps, h, hw,
+        deqUC, deqNC, natBeqC, GP, ecl, lf, letFree, lcl, AddOne.L1, Engine.apps, hw,
         Bridge.Real.NanoLDen.ltC, Bridge.Real.NanoLDen.decC, Bridge.Real.NanoLDen.bleC, Bridge.Real.NanoLDen.natModC,
         Bridge.Real.NanoLDen.litC, Bridge.Real.NanoLDen.u64ofC, Bridge.Real.NanoLDen.boolC, Bridge.Real.NanoLDen.boolTy,
         Bridge.Real.NanoDen.ofNatNatC, Bridge.Real.NanoDen.u64C, Bridge.Real.Tiny.natC, Bridge.Real.NanoDen.ofNatC,
@@ -245,5 +245,14 @@ theorem QT_auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name)
     · exact ih2 t h
     · exact ih1 t h
   case case5 => intro t ht; simp at ht
+
+/-- **the aux equations satisfy the syntactic side of the CLOSE-B checks** -/
+theorem auxEqs_good (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) (i : Nat) (Γ : List Sh) (x : X) :
+    ∀ t ∈ auxEqs sig k d i Γ x, ecl t.rhs = true ∧ lf t.rhs = true ∧ letFree t.rhs = true ∧
+      (∀ T ∈ t.Ts, ecl T = true ∧ letFree T = true ∧ ∀ k, EngineLam.wfk k T = true) ∧
+      ecl t.S = true ∧ letFree t.S = true ∧ ecl t.stmt = true ∧ letFree t.stmt = true := by
+  intro t ht
+  obtain ⟨hr, hT, hS, hst⟩ := QT_auxEqs sig k d i Γ x t ht
+  exact ⟨hr.1, hr.2.1, hr.2.2, fun T h => ⟨(hT T h).1.1, (hT T h).1.2.2, (hT T h).2⟩, hS.1, hS.2.2, hst.1, hst.2.2⟩
 
 end Bridge.Close

@@ -65,15 +65,36 @@ theorem trS_wfk : ∀ (s : Sh) (k : Nat), EngineLam.wfk k (trS s) = true
     simp only [trS] at ha hb
     simp [trS, shTy, ExprSpec.apps, tr, EngineLam.wfk, ha, hb]
 
-theorem itRecs_ok (s : Sh) : (iteRecs s).all (fun p => p.1 != falseName && p.1 != eqName &&
-    EngineLam.wfk 0 p.2 && ecl p.2 && Gen.fragEqs.all fun q => noC p.1 q.1) = true := by
+open Bridge.Real.NanoLDen in
+open Bridge.Real.NanoDen in
+open Bridge.Real.Tiny in
+theorem iteThms_cl (s : Sh) : ∀ t ∈ iteThms s, EngineLam.wfk 0 t.stmt = true ∧ ecl t.stmt = true := by
   have h1 := trS_cl s
   have h2 := trS_wfk s
+  intro t ht
+  simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals
+    simp only [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, Thm.stmt]
+    generalize trS s = T at h1 h2
+    simp [piV, piN, nev, iteTC, condTC, eqE, eqBC, instBC, beqUC, beqNatC, deqUC, deqNC, natBeqC, ltNC, decNC,
+      Engine.apps, EngineLam.wfk, ecl, lcl, h1, h2, ltC, decC, bleC, natModC, litC, u64ofC, boolC, boolTy, u64C, ofNatNatC, natC, big, ofNatC, AddOne.L1, natName, nm]
+
+theorem itRecs_ok (s : Sh) : (iteRecs s).all (fun p => p.1 != falseName && p.1 != eqName &&
+    EngineLam.wfk 0 p.2 && ecl p.2 && Gen.fragEqs.all fun q => noC p.1 q.1) = true := by
   have hf : ∀ n, itPre n = true → Gen.fragEqs.all (fun q => noC n q.1) = true := fun n hn => by
     simpa using fragEqs_noC n hn
-  simp [iteRecs, iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, Thm.stmt, itPre, falseName, eqName,
-    hf, shN]
-  trace_state
-  sorry
+  simp only [iteRecs, List.all_eq_true, List.mem_map]
+  rintro _ ⟨t, ht, rfl⟩
+  obtain ⟨a, b⟩ := iteThms_cl s t ht
+  have hn : ∃ p, itPre (t.n) = true ∧ t.n = .str (.str .anonymous p) (shN s) := by
+    simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl, rfl⟩
+  obtain ⟨p, hp, hq⟩ := hn
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, a, b, hf _ hp, and_true]
+  rw [hq]; simp [falseName, eqName]
+
+theorem itRecs_nodup (s : Sh) : decide ((iteRecs s).map (·.1)).Nodup = true := by
+  simp [iteRecs, iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm]
 
 end Bridge.Close
