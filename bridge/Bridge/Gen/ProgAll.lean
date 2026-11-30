@@ -1,5 +1,6 @@
 /- Bridge.Gen.ProgAll: `progOnlyB` (GenOkF's program-only conjuncts) for EVERY program the front end accepts. -/
 import Bridge.Gen.XshProg
+import Bridge.Gen.MainSig
 import Bridge.Gen.KProg
 import Bridge.Gen.DefTab
 import Bridge.Gen.AllEqsOk
@@ -13,30 +14,8 @@ open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCas
 /-- the names `emitXs` accepts: distinct and not reserved (hence dot-free) -/
 theorem emitXs_names {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     (o.map (·.1)).Nodup ∧ ∀ e ∈ o, reserved e.1 = false := by
-  unfold emitXs at h
-  rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : tokens ws with _ | toks <;> rw [h2] at h <;> simp only at h
-  · cases h
-  rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
-    simp only at h
-  · cases h
-  by_cases hn : NumSpec.numOkP as = true
-  · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
-      rw [he] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rename_i hnm
-    cases h
-    simp only [not_or, Decidable.not_not, Bool.not_eq_true] at hnm
-    obtain ⟨hdup, hres⟩ := hnm
-    refine ⟨nodup_of_eraseDups _ _ (Nat.le_refl _) hdup, fun e hm => ?_⟩
-    simp only [List.any_eq_false] at hres
-    simpa using hres e.1 (List.mem_map.mpr ⟨e, hm, rfl⟩)
-  · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
-    cases h
+  obtain ⟨_t0, _ts, _toks, ds, as, _h1, _h0, _h2, _hpd, _hn, _he, hnd, hres, _⟩ := emitXs_inv h
+  exact ⟨hnd, hres⟩
 
 theorem nodot_of_reserved {s : String} (h : reserved s = false) : '.' ∉ s.toList := by
   intro hd
@@ -93,5 +72,31 @@ theorem progOnly_all {src : List UInt8} {o : List (String × X × X)} (h : emitX
     rw [List.all_append, h1, h2]; rfl
   unfold Gen.progOnlyB
   rw [hprog, hflB, hkb, List.all_eq_true.2 fun t ht => hK0 K0 (Nat.le_refl _) t ht]; rfl
+
+open Bridge.Gen.InferN in
+/-- the same without the `hmain` hypothesis: `emitXs` itself checks the main's signature -/
+theorem progOnly_all' {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∃ K kf, Gen.progOnlyB K kf o = true :=
+  progOnly_all h (Bridge.Gen.MainSig.emitXs_main h)
+
+/-- CLOSE-B's `Close.builtins` (Close/Rename.lean), the 27 fragment names a program def may not shadow -/
+def builtinsL : List String :=
+  ["OfNat.ofNat", "UInt64", "Nat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil", "Eq", "BEq.beq",
+   "LT.lt", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush", "HAdd.hAdd", "HSub.hSub",
+   "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+
+theorem builtins_reserved : builtinsL.all (fun n => reserved n) = true := by decide
+
+theorem not_builtin {n : String} (h : reserved n = false) : n ∉ builtinsL := fun hn => by
+  have := List.all_eq_true.1 builtins_reserved n hn
+  rw [h] at this; cases this
+
+/-- CLOSE-B's `ProgCkN` names conjunct: `(renDom o).all (∉ builtins)`, with `renDom o = (o.map (·.1)).filter (· != "m")` -/
+theorem emitXs_renDom {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ((o.map (·.1)).filter (· != "m")).all (fun n => !builtinsL.contains n) = true := by
+  obtain ⟨-, hres⟩ := emitXs_names h
+  refine List.all_eq_true.2 fun n hn => ?_
+  obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
+  simp [List.contains_iff_mem, not_builtin (hres e he)]
 
 end Bridge.Gen.ProgAll
