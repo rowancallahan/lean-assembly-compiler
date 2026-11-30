@@ -502,3 +502,19 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
   `∀ ps, f ps = fN ps := by intro; rw [f_def, fN_def]; simp only [k_defs…]`.
   Here simp only unfolds aux defs forward on the N side only, which is first-order. An open risk is the `decOf`
   instances, which must close by reducible defeq. They are tested on a real def first.
+- **Update, same day: measured on a real def. The reversal is not needed (proposal to the lead).** The rewrite
+  proof is also cheap in con-leche. The cost in §8.14 came only from proving `n_eq` by `rfl`. Proving `n_eq` by
+  rewriting avoids it.
+  - Toy (`Testing/denotes_real/TinyK5.lean`, `bigl 100000`): con-leche checks `g_def : g = λ x. <original body> := rfl`
+    and `t4 : ∀ x, g x = g3 x` (by `rw`) in 0.000 s each.
+  - Real def `C.o29` (`Testing/denotes_real/O29Link.lean`: lets, `==`-ites, `Prod.casesOn` on `o17 16777216 …`).
+    `o29_link : C.o29 = C.o29N` is proved by `rw [o29.vdef, o29N.vdef]; funext; simp only [aux defs]`. Lean adds
+    about 0.1 s. con-leche `--verified` accepts the export (1432 declarations, incl. `o17`/`o18`) in 0.7 s total.
+    Axioms: propext, Classical.choice, Quot.sound.
+  - So: **keep §5.4.** Store each def with its ORIGINAL value. Store aux defs with their lifted values (they are new
+    constants). Prove `n_eq : ∀ ps, n ps = N body` by a rewrite proof instead of `Eq.refl`. con-leche checks that proof,
+    so the certified object is still the original `n`, and no separate Lean-side link is needed.
+  - Requirement on the generator: the proofs are Lean tactic output, so the generator emits Lean source (as TinyG
+    does). It emits `vdef` (a 6-line `elab`, in O29Link.lean), the aux defs, and `n_eq := by rw [n.vdef]; simp only [aux…]`.
+  - Open: `decOf` instances (`deq.u64`/`deq.nat`) in generated Lean source. Add their defs to the `simp only` set.
+    Untested.
