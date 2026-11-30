@@ -6,6 +6,7 @@ import Bridge.Close.ItTab
 import Bridge.Close.NGood
 import Bridge.Close.ItClosed
 import Bridge.GenScope
+import Bridge.Close.Stored
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
@@ -153,5 +154,131 @@ theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
   exact ⟨⟨⟨⟨⟨⟨⟨⟨str_ne_self' n "eq", hF⟩, hE⟩, hF'⟩, hE'⟩, haux⟩,
     List.all_eq_true.mpr fun s hs => hsort s (List.mem_cons_of_mem _ hs)⟩, hsort res List.mem_cons_self⟩,
     List.all_eq_true.mpr fun q hq => by simp [(hnoC q hq).1, (hnoC q hq).2]⟩
+
+/-! ## `pdB`'s aux-def conjunct: every `auxRecs` entry is a record's def (WIP) -/
+
+/-- the typing `auxRecs` and `auxEqs` agree under: every `let` body and `ite` branch it visits is shaped -/
+def AT (sig : String → Option (List Sh × Sh)) (kf : Nat) : List Sh → X → Prop
+  | Γ, .lt _ _ v b => match xsh sig kf Γ v with
+    | some sv => (xsh sig kf (sv :: Γ) b).isSome ∧ AT sig kf Γ v ∧ AT sig kf (sv :: Γ) b
+    | none => True
+  | Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) v) (.lam _ (.lam _ body)) =>
+    match xsh sig kf Γ v with
+    | some (.p l r) => (xsh sig kf (r :: l :: Γ) body).isSome ∧ AT sig kf Γ v ∧ AT sig kf (r :: l :: Γ) body
+    | _ => True
+  | Γ, .app (.app (.app (.app (.app (.c "ite" _) _) c) _) t) f =>
+    (xsh sig kf Γ t).isSome ∧ AT sig kf Γ c ∧ AT sig kf Γ t ∧ AT sig kf Γ f
+  | Γ, .app f a => AT sig kf Γ f ∧ AT sig kf Γ a
+  | _, _ => True
+
+theorem def_auxThm {name : Name} (hk : Gen.auxName? (name.str "eq") = some name) (Ts : List Sh) (S : Sh) (rhs : Expr) :
+    ∃ y, thmRK (auxThm name Ts S rhs) = some y ∧ (name, Gen.lamV (Ts.map trS).reverse rhs) ∈ defsOf y.toG := by
+  have hk' : Gen.auxName? (auxThm name Ts S rhs).n = some name := hk
+  refine ⟨.aux (auxThm name Ts S rhs) name (.regular 1), ?_, by simp [RK.toG, defsOf, auxThm]⟩
+  unfold thmRK; rw [hk']; simp only
+  rw [show (auxThm name Ts S rhs).lhs = Engine.apps (.const name []) (bvarsE Ts.length) from rfl, pmk_aux]
+
+theorem def_casesThm {name : Name} (hk : Gen.auxName? (name.str "eq") = some name) (Γ : List Sh) (l r S : Sh)
+    (rhs : Expr) : ∃ y, thmRK (casesThm name Γ l r S rhs) = some y ∧
+      (name, Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)]) (caseBody (trS l) (trS r) (trS S) rhs))
+        ∈ defsOf y.toG := by
+  have hk' : Gen.auxName? (casesThm name Γ l r S rhs).n = some name := hk
+  have hp : (Gen.lastArg (casesThm name Γ l r S rhs).lhs).bind Gen.pmkArgs? = some (trS l, trS r) := by
+    show (Gen.lastArg (Engine.apps (.const name []) (bvarsE2 Γ.length ++ [pmkC l r (.bvar 1) (.bvar 0)]))).bind
+      Gen.pmkArgs? = _
+    rw [apps_snoc]; rfl
+  have hT : (casesThm name Γ l r S rhs).Ts = (Γ.map trS).reverse ++ [trS l, trS r] := by
+    simp [casesThm, List.map_cons, List.reverse_cons]
+  have htake : (casesThm name Γ l r S rhs).Ts.take ((casesThm name Γ l r S rhs).Ts.length - 2) =
+      (Γ.map trS).reverse := by rw [hT]; simp
+  refine ⟨.cs ((Γ.map trS).reverse) (trS l) (trS r) (trS S) rhs (inhE (trS l)) (inhE (trS r)) name
+    (casesThm name Γ l r S rhs).n (.regular 1), ?_, by simp [RK.toG, defsOf]⟩
+  unfold thmRK; rw [hk']; simp only; rw [hp]; simp only; rw [htake]; rfl
+
+/-- **every aux record `auxRecs` names is the def of a record of `auxEqs`** (under `AT`) -/
+theorem auxRecs_defs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) :
+    ∀ (i : Nat) (Γ : List Sh) (x : X), AT sig kf Γ x → ∀ p ∈ auxRecs sig kf d i Γ x,
+      ∃ t ∈ auxEqs sig kf d i Γ x, ∃ y, thmRK t = some y ∧ p ∈ defsOf y.toG := by
+  intro i Γ x
+  induction i, Γ, x using auxRecs.induct sig kf with
+  | case1 i Γ nd T v b sv hsv ihv ihb =>
+    intro hA p hp
+    simp only [AT, hsv] at hA
+    obtain ⟨hb, hAv, hAb⟩ := hA
+    obtain ⟨sb, hsb⟩ := Option.isSome_iff_exists.mp hb
+    rw [auxRecs, hsv] at hp; simp only at hp
+    rw [auxEqs, hsv]; simp only; rw [hsb]; simp only
+    rcases List.mem_cons.mp hp with rfl | hp
+    · obtain ⟨y, hy, hm⟩ := def_auxThm (kname_aux d i) (sv :: Γ) sb (N d (i + 1 + size T + size v) (sv :: Γ) b)
+      exact ⟨_, List.mem_append_right _ List.mem_cons_self, y, hy, hm⟩
+    rcases List.mem_append.mp hp with hp | hp
+    · obtain ⟨t, ht, y, hy, hm⟩ := ihv hAv p hp
+      exact ⟨t, List.mem_append_left _ ht, y, hy, hm⟩
+    · obtain ⟨t, ht, y, hy, hm⟩ := ihb hAb p hp
+      exact ⟨t, List.mem_append_right _ (List.mem_cons_of_mem _ ht), y, hy, hm⟩
+  | case2 i Γ nd T v b hsv =>
+    intro _ p hp; rw [auxRecs, hsv] at hp; simp at hp
+  | case3 i Γ ls A B Mo v T1 T2 body l r hv sb hb ihv ihb =>
+    intro hA p hp
+    simp only [AT, hv] at hA
+    obtain ⟨-, hAv, hAb⟩ := hA
+    rw [auxRecs, hv] at hp; simp only at hp; rw [hb] at hp; simp only at hp
+    rw [auxEqs, hv]; simp only; rw [hb]; simp only
+    rcases List.mem_cons.mp hp with rfl | hp
+    · obtain ⟨y, hy, hm⟩ := def_casesThm (kname_aux d i) Γ l r sb (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body)
+      exact ⟨_, List.mem_append_right _ List.mem_cons_self, y, hy, hm⟩
+    rcases List.mem_append.mp hp with hp | hp
+    · obtain ⟨t, ht, y, hy, hm⟩ := ihv hAv p hp
+      exact ⟨t, List.mem_append_left _ ht, y, hy, hm⟩
+    · obtain ⟨t, ht, y, hy, hm⟩ := ihb hAb p hp
+      exact ⟨t, List.mem_append_right _ (List.mem_cons_of_mem _ ht), y, hy, hm⟩
+  | case4 i Γ ls A B Mo v T1 T2 body l r hv hb =>
+    intro hA p hp
+    simp only [AT, hv, hb] at hA
+    exact absurd hA.1 (by simp)
+  | case5 i Γ ls A B Mo v T1 T2 body hv =>
+    intro _ p hp
+    rw [auxRecs] at hp
+    split at hp
+    · rename_i l r h; exact (hv l r h).elim
+    · simp at hp
+  | case6 i Γ ls T c dd tt f ihc iht ihf =>
+    intro hA p hp
+    simp only [AT] at hA
+    obtain ⟨hst, hAc, hAt, hAf⟩ := hA
+    obtain ⟨s0, hs0⟩ := Option.isSome_iff_exists.mp hst
+    rw [auxRecs] at hp
+    rw [auxEqs, hs0]; simp only
+    simp only [List.mem_cons, List.mem_append] at hp
+    rcases hp with rfl | rfl | (hp | hp) | hp
+    · obtain ⟨y, hy, hm⟩ := def_auxThm (kbname_aux d i true) Γ s0
+        (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ tt)
+      exact ⟨_, List.mem_append_right _ List.mem_cons_self, y, hy, hm⟩
+    · obtain ⟨y, hy, hm⟩ := def_auxThm (kbname_aux d i false) Γ s0
+        (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) tt)) Γ f)
+      exact ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), y, hy, hm⟩
+    · obtain ⟨t, ht, y, hy, hm⟩ := ihc hAc p hp
+      exact ⟨t, List.mem_append_left _ ht, y, hy, hm⟩
+    · obtain ⟨t, ht, y, hy, hm⟩ := iht hAt p hp
+      exact ⟨t, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_append_left _ (List.mem_append_right _ ht)))), y, hy, hm⟩
+    · obtain ⟨t, ht, y, hy, hm⟩ := ihf hAf p hp
+      exact ⟨t, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_append_right _ ht))), y, hy, hm⟩
+  | case7 i Γ f a hnc hni ihf iha =>
+    intro hA p hp
+    have hA' : AT sig kf Γ f ∧ AT sig kf Γ a := by
+      rw [AT] at hA <;> first | exact hA | assumption
+    rw [auxRecs] at hp
+    · rw [auxEqs] <;> try assumption
+      rcases List.mem_append.mp hp with hp | hp
+      · obtain ⟨t, ht, y, hy, hm⟩ := ihf hA'.1 p hp
+        exact ⟨t, List.mem_append_left _ ht, y, hy, hm⟩
+      · obtain ⟨t, ht, y, hy, hm⟩ := iha hA'.2 p hp
+        exact ⟨t, List.mem_append_right _ ht, y, hy, hm⟩
+    all_goals assumption
+  | case8 x i Γ h1 h2 h3 h4 =>
+    intro _ p hp
+    rw [auxRecs] at hp <;> first | (simp at hp) | assumption
 
 end Bridge.Close
