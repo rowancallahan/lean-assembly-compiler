@@ -17,17 +17,13 @@ def lean_batch(items):
         for k, inp in enumerate(ins):
             s += f'#eval IO.println "@@{pid}.{k}"\n#eval P{pid}.m [{", ".join(map(str, inp))}]\n'
     open(f"{t}/b.lean", "w").write(s)
-    r = subprocess.run([LEAN, f"{t}/b.lean"], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=LP), timeout=1800)
-    out = {}; cur = None
-    for ln in (r.stdout + r.stderr).split("\n"):
-        m = re.match(r"@@(\d+)\.(\d+)$", ln)
-        if m: cur = (int(m[1]), int(m[2])); out[cur] = "none"; continue
-        m = re.match(r"\[([0-9, ]*)\]$", ln)
-        if m and cur: out[cur] = "ok:" + bytes(int(v) for v in m[1].split(",") if v.strip()).hex(); continue
-        if "error" in ln:
-            mm = re.search(r"P(\d+)\.lean|b\.lean:(\d+)", ln)
-            out.setdefault(("err", ln.split("error")[0].split(":")[1] if ":" in ln else "?"), ln)
-    return out, r.stdout + r.stderr, s
+    r = subprocess.run([LEAN, f"{t}/b.lean"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=dict(os.environ, LEAN_PATH=LP), timeout=1800)
+    out = {}
+    txt = r.stdout
+    for m in re.finditer(r"@@(\d+)\.(\d+)\n(.*?)(?=@@\d+\.\d+\n|\Z)", txt, re.S):
+        body = re.sub(r"\s+", "", m[3].split("\n\n")[0] if False else m[3]); mm = re.match(r"\[([0-9,]*)\]", body)
+        out[(int(m[1]), int(m[2]))] = "ok:" + bytes(int(v) for v in mm[1].split(",") if v).hex() if mm else "none"
+    return out, r.stdout, s
 def nano_one(args):
     pid, src, ins = args
     res = {}
@@ -51,9 +47,10 @@ def main():
     acc = [pr for pr in progs if nr[pr[0]][0] == "ACC"]
     C = collections.Counter(); bad = []
     C["programs"] = N; C["nano_rejects"] = N - len(acc)
-    for i in range(0, len(acc), 40):
-        lo, txt, _ = lean_batch(acc[i:i+40])
-        for pid, src, ins in acc[i:i+40]:
+    chunks = [acc[i:i+20] for i in range(0, len(acc), 20)]
+    with Pool(int(E.get("J", "4"))) as p: los = p.map(lean_batch, chunks)
+    for ch, (lo, txt, _) in zip(chunks, los):
+        for pid, src, ins in ch:
             for k, inp in enumerate(ins):
                 n = nr[pid][1][k]; l = lo.get((pid, k))
                 if l is None or l == "none":
@@ -65,6 +62,6 @@ def main():
                 if "ok:" + h == l: C["same"] += 1
                 else: C["MISMATCH"] += 1; bad.append(("MISMATCH", pid, k, src, inp, n, l))
     print(dict(C))
-    for b in bad[:int(E.get("SHOW", "5"))]: print(json.dumps(b)[:1500])
-    json.dump(bad, open(f"{W}/bad_{s0}.json", "w"))
-main()
+    for b in bad[:int(E.get("SHOW", "5"))]: print(json.dumps(b, default=lambda o: o.hex())[:1500])
+    json.dump(bad, open(f"{W}/bad_{s0}.json", "w"), default=lambda o: o.hex())
+if __name__ == "__main__": main()

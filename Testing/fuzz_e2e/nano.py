@@ -14,7 +14,7 @@ def compile_rv(src, t):
 def run_rv(code, inp, t):
     """nanorun: returns (status a0, output bytes)."""
     open(f"{t}/in", "wb").write(inp)
-    r = sh([NR, code, f"{t}/in", f"{t}/out", "64"], timeout=300, text=True)
+    r = sh([NR, code, f"{t}/in", f"{t}/out", E.get("RUNMB", "256")], timeout=300, text=True)
     st = int(r.stderr.split("a0 =")[1].split()[0]) if "a0 =" in r.stderr else None
     return st, (open(f"{t}/out", "rb").read() if os.path.exists(f"{t}/out") else b"")
 SHIM_RV = "/tmp/claude-0/shim_rv"

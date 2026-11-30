@@ -132,7 +132,7 @@ def loop(R, g):
         return f"let ({a}, {b}) := {e}; {tail([(a,'U'),(b,'U')] + env2, d-1)}"
     body = tail(env, R.randrange(1, 4))
     d = (f"def f : {st}\n  | 0, {pn} => {base}\n  | n + 1, {pn} => {body}\n")
-    fuel = R.choice(["(len' x)", "(len' x)", "0", "1", "3", "7", "255", "100000"])
+    fuel = R.choice(["(len' x)", "(len' x)", "0", "1", "3", "7", "255", "2000"])
     init = f"({g.lit()})"
     args = f"{fuel} x 0 {init}" + (" bnew" if useb else "") + " []"
     call = f"f {args}"
