@@ -216,3 +216,31 @@ projections, Nat literals) and the inductive installer, nested positivity includ
   `CoreC.lean`, only if M3 needs it.
 * The memo-iteration check for R2.
 * The total allocation for R4 (`--tool=massif`, or the RSS above: 0.07 GiB peak).
+
+### M1 design note: no general recursion in nano's subset (2026-11-30)
+
+**The constraint.**
+* nano's subset has tail self-calls only, inside fuel loops (`CONTINUE`, EXPR.md §1).
+* Calls to OTHER defs are fine; non-tail self-recursion is not.
+* Every tree-recursive con-leche function therefore needs a loop form.
+
+**Two techniques, both first-order.**
+1. **Bottom-up tabulation over the arena.**
+   * The arena is append-only and children are pushed before parents, so `child index < parent index` always holds.
+   * A function defined by structural recursion becomes ONE forward pass `k = 0, 1, …, size-1` filling a parallel
+     result `Buf` (`res[k] := F(node k, res[children])`).
+   * This covers `simplify`, `subst`, `allParamsDefined`, `isNeverZero`, `instantiateLevelParams` and, in M2,
+     `instantiate`/`lift`/`hasLooseBVars`.
+   * Proof: a loop invariant `∀ j < k, Rel (res[j]) (f (decode j))`, one induction.
+   * Cost: every node is computed, not only the reachable ones. The arena per query is small, so this is fine.
+2. **Explicit work stack** for genuinely branching recursion (`leqCore`: the `max` arms make two dependent calls;
+   later `whnf`/`infer`/`defeq`).
+   * Frames live in a `Buf`; continuations are defunctionalised into tags.
+   * The fuel is con-leche's own fuel, so the step count matches.
+   * Proof: a simulation between the stack machine and the recursive definition (a frame-stack invariant).
+   * This is the expensive part, and M1's `leqCore` is its pilot.
+* `Int` offsets (`leqCore`'s `diff`) are encoded as `UInt64` with a bias of 2^63. All diffs stay within ±fuel.
+
+**Decision point after M1.** If the explicit-stack proofs cost much more than direct structural proofs, extend nano's
+subset with non-tail recursion on fuel (CONLECHE_SUBSET.md G5: front 5–10 d, proof 10–15 d), compiler side, before M3.
+M1's measurements decide it.
