@@ -71,6 +71,32 @@ theorem pd_hty {kf K : Nat} {o : List (String × X × X)} {tab : Tab}
   have := hok.2
   simpa [eqThmOf, List.map_reverse] using this
 
+/-- a plain (non-loop) def's own equation is in `defEqs` -/
+theorem defEqs_plain {sig : String → Option (List Sh × Sh)} {kf : Nat} {n : String} {ty val : X}
+    {ps : List Sh} {res : Sh} {b : X} (hs : sigTy ty = some (ps, res)) (hb : strip ps.length val = some b)
+    (hl : ∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) :
+    eqThmOf ps res b (trName n) ∈ defEqs sig kf (n, ty, val) := by
+  unfold defEqs
+  simp only [hs, hb]
+  first
+  | exact List.mem_cons_self ..
+  | (split
+     · rename_i ls Mo fi z T s heq; exact absurd heq (hl ls Mo fi z T s)
+     · exact List.mem_cons_self ..)
+
+/-- **`kindB_pd`'s `hty`, per def** (the form of `hdef`) -/
+theorem def_hty {kf K : Nat} {o : List (String × X × X)} {tab : Tab} {n : String} {ty val : X}
+    {ps : List Sh} {res : Sh} {b : X} (he : (n, ty, val) ∈ o) (hs : sigTy ty = some (ps, res))
+    (hb : strip ps.length val = some b)
+    (hl : ∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s))
+    (hthm : (Gen.fragThms kf o).all (fun t => t.ok tab Gen.fragEqs K) = true) :
+    tyOk tab Gen.fragEqs (ps.reverse.map trS) K (N (trName n) 0 ps.reverse b) (trS res) = true := by
+  have ht : eqThmOf ps res b (trName n) ∈ Gen.fragThms kf o :=
+    List.mem_append_right _ (List.mem_flatMap.2 ⟨_, he, defEqs_plain hs hb hl⟩)
+  have hok := List.all_eq_true.1 hthm _ ht
+  simp only [Thm.ok, Bool.and_eq_true] at hok
+  simpa [eqThmOf, List.map_reverse] using hok.2
+
 /-- `pd_hty` for every `emitXs`-accepted program (renamed), at the program table, at all large fuels -/
 theorem emitXs_pd_hty {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ kf0, ∀ kf, kf0 ≤ kf → ∃ K0, ∀ K, K0 ≤ K → ∀ ps res b n en hint,
