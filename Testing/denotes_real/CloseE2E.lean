@@ -28,6 +28,8 @@ def srcs : List (String × String) :=
    ("loopl", "def lq : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => let b := a + rd x 0; lq n x (b * 2)\ndef m (x : List UInt8) : List UInt8 := put [] (lq 3 x (rd x 1))\n"),
    ("loopi", "def li : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => li n (if a < 100 then a + 7 else a)\ndef m (x : List UInt8) : List UInt8 := put [] (li 5 (rd x 0))\n"),
    ("clash", "def f (a : UInt64) : UInt64 := a * 3\ndef id (a : UInt64) : UInt64 := f a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (id (rd x 0))\n"),
+   ("ddite", "def m (x : List UInt8) : List UInt8 := put [] (if (if rd x 0 < 3 then 1 else rd x 1) < 5 then 1 else 2)\n"),
+   ("ddbeq", "def m (x : List UInt8) : List UInt8 := put [] (if (if rd x 0 < 3 then 1 else rd x 1) == (if rd x 2 == 4 then 9 else 5) then rd x 2 else 7)\n"),
    ("beq", "def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 == 5 then rd x 1 else 7)\n")]
 
 def main' : IO Unit := do

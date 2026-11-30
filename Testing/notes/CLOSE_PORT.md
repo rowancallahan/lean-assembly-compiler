@@ -25,14 +25,24 @@ in as `RK.lp`, `nanoProg` rename; includes the loops branch @7645b84), with `bri
 - `closeName`: unchanged. Aux names are now `nanoProg.<def>.k.<i>` / `.kbt.<i>` / `.kbe.<i>` (root `nanoProg`) and
   `m.k.<i>` (root `m`), both accepted. Its roots `k`, `kb` (the old hash names) are no longer produced.
 
-## Checked (second round)
-- `bridge/`: `lake build BridgeReal`; `Main/`: `lake build Joint` (915 jobs). Axioms as below.
-- CloseE2E: `ProgCkN` true on all 14 programs (incl. loop, loopl, loopi, clash). LoopE2E: true on 3.
-- **`PreOk` is FALSE on the checked-in `tinyg.ndjson`** (`preOkM` false). pathnames 9eb9db9 / a93c62c moved the
-  test heads `f`, `lp` to `NanoTest.f`, `NanoTest.lp` in `fragPre` and in TinyG.lean; the stream was not
-  re-exported (lean4export was not available here). After the re-export, `preNameRoots` needs the root `NanoTest`
-  (and loses `f`, `lp`, `f_eq`, `lp_zero`, `lp_succ`): regenerate with Testing/denotes_real/PreRoots.lean.
-  Cause not isolated further than "true before the pathnames merge, false after".
+## Third round (close-b @354c8ab4): the decision term needs no aux defs
+- Merged close-b @354c8ab4 (re-exported tinyg.ndjson): `PreOk` is true again.
+- `nok`'s ite case no longer checks the decision term `dd` itself (no `nok dd`, no "auxRecs dd empty", no `decOk`).
+  New check `Ite.decX`: the instance `N` builds (`decOf (N c) (N dd)`; for `==` the emitted
+  `instDecidableEqBool (a == b) true` on the condition's N-operands, with the two `tyOk`s as before) equals
+  `tr dd` up to the pairs `(N a, tr a)`, `(N b, tr b)` of the condition's two operands (`Ite.cong`, `NTr.opPos`).
+  `ntr` proves those pairs on `a`, `b` as subterms of `c` (their aux defs ARE stored, under `c`'s positions), and
+  `Ite.decX_tr` gives `Denotes (tr dd)` at the same value. No subsingleton argument was needed.
+- `opPos` knows two condition shapes: `n T I a b` and `n Bo (m T I a b) tt` (heads not `Prod.casesOn` / `ite`).
+  For any other shape the pair list is empty and the check passes only if the instance is syntactically `tr dd`.
+- `Ite.decOk` / `dec_tr` are now unused (left in place).
+
+## Checked (third round)
+- `bridge/`: `lake build BridgeReal` (710 jobs); `Main/`: `lake build Joint` (918 jobs). Axioms: std.
+- CloseE2E: PreOk true; ProgCkN true on 16 programs: the 14, plus `ddite` (an `ite` inside a `<` condition) and
+  `ddbeq` (inside both sides of `==`), whose decision terms contain aux nodes. LoopE2E true on 3.
+- NOT run: the self-hosted emitter E and the 900 fuzz programs. The emitter rejected an inline `let` inside a
+  condition in my test sources, so a `let` inside a decision term was not exercised directly (only `ite`).
 
 ## Checked (first round, @d4c998e)
 - `bridge/`: `lake build BridgeReal` passes (702 jobs). `Main/`: `lake build Joint` passes (909 jobs). `#print axioms Joint.nano_close`, `nano_close_loaded`, `Close.ntr`:
