@@ -38,12 +38,12 @@ theorem GP_tr : ∀ x, GP (tr x)
   | .nat k => GP_lit k
 
 theorem ecl_tr (x : X) : ecl (tr x) = true := (GP_tr x).1
-theorem lf_tr (x : X) : lf (tr x) = true := (GP_tr x).2.1
+theorem lfE_tr (x : X) : lf (tr x) = true := (GP_tr x).2.1
 theorem letFree_tr (x : X) : letFree (tr x) = true := (GP_tr x).2.2
 
 theorem GP_trS (s : Sh) : GP (trS s) := GP_tr _
 theorem ecl_trS (s : Sh) : ecl (trS s) = true := (GP_trS s).1
-theorem lf_trS (s : Sh) : lf (trS s) = true := (GP_trS s).2.1
+theorem lfE_trS (s : Sh) : lf (trS s) = true := (GP_trS s).2.1
 theorem letFree_trS (s : Sh) : letFree (trS s) = true := (GP_trS s).2.2
 
 theorem wfk_trS : ∀ (k : Nat) (s : Sh), EngineLam.wfk k (trS s) = true
@@ -135,7 +135,7 @@ theorem GP_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : GP (N d i Γ x) := by
   case case9 => rename_i ih2 ih1; rw [GP_app]; exact ⟨ih2, ih1⟩
 
 theorem ecl_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : ecl (N d i Γ x) = true := (GP_N d i Γ x).1
-theorem lf_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : lf (N d i Γ x) = true := (GP_N d i Γ x).2.1
+theorem lfE_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : lf (N d i Γ x) = true := (GP_N d i Γ x).2.1
 theorem letFree_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : letFree (N d i Γ x) = true := (GP_N d i Γ x).2.2
 
 /-- scope of the normal form, from the emitter's `XOK` -/
@@ -197,7 +197,7 @@ theorem QT_iteThms (s : Sh) : ∀ t ∈ iteThms s, QT t := by
         Bridge.Real.NanoLDen.ltC, Bridge.Real.NanoLDen.decC, Bridge.Real.NanoLDen.bleC, Bridge.Real.NanoLDen.natModC,
         Bridge.Real.NanoLDen.litC, Bridge.Real.NanoLDen.u64ofC, Bridge.Real.NanoLDen.boolC, Bridge.Real.NanoLDen.boolTy,
         Bridge.Real.NanoDen.ofNatNatC, Bridge.Real.NanoDen.u64C, Bridge.Real.Tiny.natC, Bridge.Real.NanoDen.ofNatC,
-        Bridge.Real.NanoDen.u64C, EngineLam.wfk, ecl_trS, lf_trS, letFree_trS]
+        Bridge.Real.NanoDen.u64C, EngineLam.wfk, ecl_trS, lfE_trS, letFree_trS]
 
 theorem QT_auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) (i : Nat) (Γ : List Sh) (x : X) :
     ∀ t ∈ auxEqs sig k d i Γ x, QT t := by
