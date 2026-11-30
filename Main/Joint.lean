@@ -99,7 +99,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
 * **The one prelude fact** `hpre : Close.PreludeOk pre envPre`: con-leche (`.verified`, `Close.closePins`) accepts the
   prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
   list will do. check_prelude.sh checks it on `Close.closePre` of Testing/denotes_real/tinyg.ndjson (sha256
-  5a05ac0443981add…).
+  42c7672b13bd2fb4…).
 * The program: the compiler accepts the source (`emitXs src = .ok o`, back-end entry check `chkD o`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
   name), so they are fresh against any prelude by construction. `ProgCkN` is the program-only Bool, which reads no
