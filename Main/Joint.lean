@@ -1,0 +1,71 @@
+/- Joint (keep_round1_main): **the end-to-end statement**, machine-generic.
+
+For an Expr program `e` (the emitter's table) that passes
+* the back-end entry check `chkD e` (Nano/Expr/Chk.lean), and
+* the bridge's generator check `GenOkF K kf e ds` on a stream `ds` that con-leche accepts as `env`
+  (bridge/Bridge/Gen/Frag.lean; `GenOkF` contains the syntactic checks `progOkB`/`sigFlatB`),
+
+there is a con-leche model `M` of `env` such that, on every machine whose compiler-correctness theorem `H` is given:
+whenever `e`'s main has the value `v` on input `inp` (`Ev`, the SAME definition in both halves:
+Nano/Expr/Correct.lean), the machine code compiled from `decText e` writes `v`, and `v` is what con-leche's `Denotes`
+gives for `tr mainX` (the emitted main applied to the input) at the input's encoding.
+
+Per machine (4.34.1 packages; those lines cannot be checked in this rc3 environment):
+* RISC-V:          `joint_gen V C_correctLO …`                         (Nano/Main/RvTop)
+* ARM (Sail):      `joint_gen V C_correct_native_release_armSail …`     (Arm/sail)
+* ARM (DeepMind):  `joint_gen_loaded V <its CompileCorrectLoaded> …`    (Arm/apc, as in `entry_armDM`) -/
+import Nano.Expr.Chk
+import Bridge.Gen.Frag
+
+namespace Joint
+open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
+open Bridge.Real.NanoDen (encL)
+
+universe w
+
+/-- the two `mainX` are the same term -/
+theorem mainX_eq : NanoTiny.mainX = ExprSpec.mainX := rfl
+
+/-- what con-leche says `e`'s main computes: `tr mainX` at the input's encoding denotes the output's encoding -/
+def DenotesMain {V : Type w} [SetTheory V] {env : Env} (M : Model V env) (inp v : List UInt8) : Prop :=
+  ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
+    ∀ Y, Denotes M.cval env φ ρ (encL v) Y → Denotes M.cval env φ (push x ρ) (tr mainX) Y
+
+/-- **joint theorem** (machine-generic) -/
+theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
+    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
+    (accepted : Cached.checkDecls .verified pins ds = .ok env) {K kf : Nat} (hok : Gen.GenOkF K kf e ds = true) :
+    ∃ M : Model V env, CvalParams M ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        Ev (progOf e) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
+        memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Runs machine startState finishState ∧
+          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        DenotesMain M inp v := by
+  obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
+  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
+    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+
+/-- **joint theorem**, with a loader contract (the DeepMind ARM back-end's form) -/
+theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
+    (e : List (String × X × X)) (hchk : chkD e = true)
+    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
+    (accepted : Cached.checkDecls .verified pins ds = .ok env) {K kf : Nat} (hok : Gen.GenOkF K kf e ds = true) :
+    ∃ M : Model V env, CvalParams M ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        Ev (progOf e) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
+        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Runs machine startState finishState ∧
+          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        DenotesMain M inp v := by
+  obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
+  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
+    ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+
+end Joint
