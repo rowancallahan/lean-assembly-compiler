@@ -135,7 +135,7 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
     ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
-fact (`PreludeOk`) and the same program-only check; the machine half is `entryD_loaded`. -/
+fact (`PreludeOk`) and the same program-only check; the machine half is `entrySrc_loaded`. -/
 theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
