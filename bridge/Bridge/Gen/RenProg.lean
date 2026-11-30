@@ -467,6 +467,22 @@ theorem shOf_eq : ∀ (x : X) (s : Sh), sigTy.shOf x = some s → x = shTy s
 termination_by x => sizeOf x
 decreasing_by all_goals (simp_wf; subst_vars; simp; omega)
 
+theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some s
+  | .uw | .nt | .bf | .ls => rfl
+  | .p a b => by
+    show sigTy.shOf (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = _
+    simp only [sigTy.shOf, shOf_shTy a, shOf_shTy b]
+    rfl
+
+theorem sigTy_shTy (s : Sh) : sigTy (shTy s) = some ([], s) := by
+  cases s with
+  | p a b =>
+    show sigTy (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = _
+    simp only [sigTy, Functor.map, Option.map]
+    rw [show sigTy.shOf (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = some (.p a b) from
+      shOf_shTy (.p a b)]
+  | _ => rfl
+
 theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : X) :
     ∀ (p : List Sh × Sh), sigTy x = some p → sigTy (renX D x) = some p := by
   induction x with
@@ -485,11 +501,51 @@ theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : 
   | _ =>
     all_goals
       intro p h
-      simp only [sigTy] at h
-      trace_state
-      sorry
+      simp only [sigTy, Functor.map, Option.map] at h
+      split at h
+      · rename_i s hs
+        cases h
+        rw [shOf_eq _ _ hs, renX_shTy hD]
+        exact sigTy_shTy s
+      · cases h
 
 section prog
+open Bridge.Close (renN_inj lookup_map_inj lookup_some_mem renX_mainX strip_renX)
+
+theorem nano_head (s : String) : ("nanoProg." ++ s).toList.head? = some 'n' := by
+  simp [String.toList_append]
+
+theorem resNames_res : ∀ n ∈ resNames, reserved n = true := by decide
+theorem resNames_head : ∀ n ∈ resNames, n.toList.head? ≠ some 'n' := by decide
+theorem prim_head {n : String} (h : VType.primSig n ≠ none) : n.toList.head? ≠ some 'n' := by
+  obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
+  have := primSig_names hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+theorem renN_cases (D : List String) (n : String) : renN D n = n ∨ renN D n = "nanoProg." ++ n := by
+  unfold renN; split <;> simp
+
+/-- (1) the renamed program's names -/
+theorem renameProg_names (o : List (String × X × X)) :
+    (renameProg o).map (·.1) = (o.map (·.1)).map renS := by
+  simp only [renameProg, List.map_map]
+  refine List.map_congr_left fun e he => ?_
+  show renN (renDom o) e.1 = renS e.1
+  unfold renS
+  by_cases h : e.1 = "m"
+  · rw [if_pos h]
+    refine Bridge.Close.renN_of_not ?_
+    cases hc : (renDom o).contains e.1
+    · rfl
+    · have := List.mem_filter.1 (List.contains_iff_mem.1 hc); simp [h] at this
+  · rw [if_neg h]
+    have hc : (renDom o).contains e.1 = true :=
+      List.contains_iff_mem.2 (List.mem_filter.2 ⟨List.mem_map.2 ⟨e, he, rfl⟩, by simpa using h⟩)
+    unfold renN
+    rw [if_pos hc]
+
+section
 variable {o : List (String × X × X)} (hres : ∀ e ∈ o, reserved e.1 = false)
 include hres
 
@@ -497,6 +553,91 @@ theorem hD_of : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
   exact hres e he
 
+theorem keys_head {m : String} (hm : m ∈ (renameProg o).map (·.1)) :
+    reserved m = false ∨ m.toList.head? = some 'n' := by
+  obtain ⟨e', he', rfl⟩ := List.mem_map.1 hm
+  obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 (show e' ∈ o.map _ from he')
+  show reserved (renN (renDom o) e0.1) = false ∨ (renN (renDom o) e0.1).toList.head? = some 'n'
+  rcases renN_cases (renDom o) e0.1 with h | h
+  · rw [h]; exact .inl (hres e0 he0)
+  · rw [h]; exact .inr (nano_head _)
+
+theorem ren_lookup_none {n : String} (hn : reserved n = true) (hh : n.toList.head? ≠ some 'n') :
+    (renameProg o).lookup n = none := by
+  cases hl : (renameProg o).lookup n with
+  | none => rfl
+  | some p =>
+    have hm := lookup_some_mem hl
+    rcases keys_head hres hm with h | h
+    · rw [hn] at h; cases h
+    · exact absurd h hh
+
+theorem sigOf_ren_none {n : String} (hn : reserved n = true) (hh : n.toList.head? ≠ some 'n') :
+    sigOf (renameProg o) n = none := by
+  simp [sigOf, ren_lookup_none hres hn hh]
+
+/-- (4) -/
+theorem sig_res_ren : sigOf (renameProg o) "Prod.casesOn" = none ∧ sigOf (renameProg o) "ite" = none :=
+  ⟨sigOf_ren_none hres (by decide) (by decide), sigOf_ren_none hres (by decide) (by decide)⟩
+
+theorem sigOf_ren {n : String} {p : List Sh × Sh} (h : sigOf o n = some p) :
+    sigOf (renameProg o) (renN (renDom o) n) = some p ∧ renN (renDom o) n ∉ resNames := by
+  unfold sigOf at h
+  obtain ⟨⟨ty, v⟩, hl, hty⟩ := Option.bind_eq_some_iff.1 h
+  have hn := lookup_some_mem hl
+  refine ⟨?_, fun hm => ?_⟩
+  · have := lookup_map_inj (renN (renDom o)) (fun p : X × X => (renX (renDom o) p.1, renX (renDom o) p.2)) o n
+      (fun x hx hxe => renN_inj o hxe hx hn)
+    have e : renameProg o = o.map fun e => (renN (renDom o) e.1, (fun p : X × X => (renX (renDom o) p.1,
+      renX (renDom o) p.2)) e.2) := rfl
+    simp only [sigOf]
+    rw [e, this, hl]
+    simp only [Option.map_some, Option.bind_some]
+    exact sigTy_ren (hD_of hres) ty p hty
+  · have hr := hres _ (Bridge.GenCases.lookup_mem hl)
+    simp only at hr
+    rcases renN_cases (renDom o) n with h' | h'
+    · rw [h'] at hm; rw [resNames_res _ hm] at hr; cases hr
+    · rw [h'] at hm; exact resNames_head _ hm (nano_head _)
+
+theorem prim_ren {n : String} (hp : VType.primSig n ≠ none) (_ : sigOf o n = none) :
+    sigOf (renameProg o) n = none :=
+  sigOf_ren_none hres (prim_res hp) (prim_head hp)
+
+theorem xsh_prog (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") (k : Nat) (Γ : List Sh) (x : X) (s : Sh)
+    (h : xsh (sigOf o) k Γ x = some s) : xsh (sigOf (renameProg o)) k Γ (renX (renDom o) x) = some s :=
+  xsh_ren (hD_of hres) (fun hm => by
+      obtain ⟨e, he, h1⟩ := List.mem_map.1 (List.mem_filter.1 hm).1
+      exact hB e he h1) (fun n p hs => sigOf_ren hres hs) (fun n hp hs => prim_ren hres hp hs) k Γ x s h
+
+theorem bodyOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat} {d d' : Name} {ps : List Sh} {res : Sh}
+    {b : X} (h : bodyOkB (sigOf o) kf d ps res b = true) :
+    bodyOkB (sigOf (renameProg o)) kf d' ps res (renX (renDom o) b) = true := by
+  unfold bodyOkB at h ⊢
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h ⊢
+  rcases h with ⟨h1, h2⟩ | h
+  · exact .inl ⟨noNC_renX b h1, xsh_prog hres hB _ _ _ _ h2⟩
+  · right
+    split at h
+    · rename_i ls Mo fi z T s
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+      simp only [renX, renN_res (hD_of hres) (n := "Nat.casesOn") (by decide), Bool.and_eq_true, beq_iff_eq]
+      have hz := xsh_prog hres hB _ _ _ _ h5
+      have hs := xsh_prog hres hB _ _ _ _ h6
+      have nz := noNC_renX (D := renDom o) z h3
+      have ns := noNC_renX (D := renDom o) s h4
+      refine ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, nz⟩, ns⟩, hz⟩, hs⟩, ?_⟩, ?_⟩
+      · have := sc_N (sigOf (renameProg o)) ⟨(sig_res_ren hres).2, (sig_res_ren hres).1⟩ kf d'
+          (loopZPos ls (renX (renDom o) Mo) fi) ps.reverse (renX (renDom o) z) res hz nz
+        rwa [List.length_reverse] at this
+      · have := sc_N (sigOf (renameProg o)) ⟨(sig_res_ren hres).2, (sig_res_ren hres).1⟩ kf d'
+          (loopSPos ls (renX (renDom o) Mo) fi (renX (renDom o) z) (renX (renDom o) T)) (Sh.nt :: ps.reverse)
+          (renX (renDom o) s) res hs ns
+        simpa only [List.length_cons, List.length_reverse] using this
+    · cases h
+
+end
 end prog
 
 end Bridge.Gen.RenProg
