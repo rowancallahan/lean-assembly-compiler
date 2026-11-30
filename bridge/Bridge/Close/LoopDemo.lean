@@ -17,21 +17,23 @@ def loopCkB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
     match sigTy ty with
     | some (.nt :: rest, res) =>
       match strip (rest.length + 1) val with
-      | some (.app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv _)) z) (.lam _ s)) =>
+      | some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)) =>
+        let iz := loopZPos ls Mo fi
+        let isu := loopSPos ls Mo fi z T0
         let v := loopValX nS rest res z s
         -- the step's value / type / statements are the generator's
         tr (genDef nS ty val).1.val == v &&
         tr (genDef nS ty val).1.ty == piV ((Sh.nt :: rest).map trS) (trS res) &&
-        ((defEqs (sigOf o) kf (nS, ty, val)).take 2).map (·.stmt) == [stmtZ nS rest res z, stmtS nS rest res s] &&
+        ((defEqs (sigOf o) kf (nS, ty, val)).take 2).map (·.stmt) == [stmtZ nS rest res z iz, stmtS nS rest res s isu] &&
         -- `z` and `s` do not mention the fuel; the minors are closed
         EngineLam.wfk rest.length (tr z) && EngineLam.wfk (rest.length + 1) (tr s) &&
         EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap rest.length z))) &&
         EngineLam.wfk 0 (Gen.lamV (Tiny.natC :: piV (rest.map trS) (trS res) :: rest.map trS)
           (tr (sRemap nS rest.length s))) &&
         EngineLam.wfk 0 v && ecl v &&
-        sc (rest.length + 1) (N (Sh.nt :: rest).reverse z) && sc (rest.length + 2) (N (.nt :: (Sh.nt :: rest).reverse) s) &&
-        EngineLam.wfk 0 (stmtZ nS rest res z) && EngineLam.wfk 0 (stmtS nS rest res s) &&
-        ecl (stmtZ nS rest res z) && ecl (stmtS nS rest res s)
+        sc (rest.length + 1) (N (trName nS) iz (Sh.nt :: rest).reverse z) && sc (rest.length + 2) (N (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s) &&
+        EngineLam.wfk 0 (stmtZ nS rest res z iz) && EngineLam.wfk 0 (stmtS nS rest res s isu) &&
+        ecl (stmtZ nS rest res z iz) && ecl (stmtS nS rest res s isu)
       | _ => false
     | _ => false
   | none => false

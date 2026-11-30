@@ -96,16 +96,16 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     (hall : ∀ x xs, (x :: xs) <:+ Ls →
       kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf (Ls.map RK.toG) x = true)
     (hPr : tabF (nm "Prod") = some GenIte.prodHead)
-    (hoks : nok sig kf K tabF eqs (.nt :: (Sh.nt :: rest).reverse) s = true)
-    (htys : tyOk tabF eqs ((.nt :: (Sh.nt :: rest).reverse).map trS) K (N (.nt :: (Sh.nt :: rest).reverse) s)
+    (hoks : nok sig kf K tabF eqs (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s = true)
+    (htys : tyOk tabF eqs ((.nt :: (Sh.nt :: rest).reverse).map trS) K (N (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s)
       (trS res) = true)
-    (haux : ∀ p ∈ auxRecs sig kf (.nt :: (Sh.nt :: rest).reverse) s,
+    (haux : ∀ p ∈ auxRecs sig kf (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s,
       (∃ h, tabF p.1 = some h ∧ h.ps = []) ∧ ∃ g ∈ Ls.map RK.toG, p ∈ defsOf g)
     (hws : EngineLam.wfk (rest.length + 1) (tr s) = true)
     (hnoN : noC (trName nS) (tr (sRemap nS rest.length s)) = true)
     (hnoR : noCs (fun m => (recNames (Ls.map RK.toG)).contains m) (tr (sRemap nS rest.length s)) = true) :
     SuccTyped M nS rest res s := by
-  refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) hws (fun φ NV P RV ih hN hPi hR hih => ?_)
+  refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) (isu := isu) hws (fun φ NV P RV ih hN hPi hR hih => ?_)
   let R := Ls.map RK.toG
   let T := piV ((Sh.nt :: rest).map trS) (trS res)
   let ρ0 : BVarIdx → V := fun _ => empty
@@ -181,7 +181,7 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
   obtain ⟨cC', hfC', -, hlC'⟩ := hb'.fC
   obtain ⟨NV', Z0, SU, hN'⟩ := natSem hb'.hP hb'.hnat
   obtain rfl := Denotes_functional ((hN' φ).dN ρ0) (htr' φ ρ0 _ _ (htr1 φ ρ0 _ _ (hN ρ0)))
-  have hadel : ADel M' sig kf (.nt :: (Sh.nt :: rest).reverse) s := by
+  have hadel : ADel M' sig kf (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s := by
     intro p hp
     obtain ⟨⟨h, ht, hps⟩, g, hg, hpg⟩ := haux p hp
     have hs := htab' _ _ ht
@@ -222,7 +222,7 @@ variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = tru
 include hP hnat htab heqs acc hthms
 
 /-- **the loop def group** `[.d n T v hint]` -/
-theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC) (hint : ReducibilityHint)
+theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC iz) (hint : ReducibilityHint)
     (hfn : env.find? (trName nS) = none) (hnF : trName nS ≠ falseName) (hnE : trName nS ≠ eqName)
     (hw : EngineLam.wfk 0 (loopValX nS rest res z s) = true)
     (hwT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
@@ -238,14 +238,14 @@ theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC) (h
     subst hp; exact h8
 
 /-- **the loop equations group** `[.t n.zero stmtZ pf, .t n.succ stmtS pf']` -/
-theorem loop_eqs_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
-    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS) (zn sn : Name) (pfZ pfS : Expr)
+theorem loop_eqs_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC iz)
+    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS iz isu) (zn sn : Name) (pfZ pfS : Expr)
     (hfz : env.find? zn = none) (hfs : env.find? sn = none) (hzs : sn ≠ zn)
     (hzF : zn ≠ falseName) (hzE : zn ≠ eqName) (hsF : sn ≠ falseName) (hsE : sn ≠ eqName)
-    (hwZ : EngineLam.wfk 0 (stmtZ nS rest res z) = true) (hwS : EngineLam.wfk 0 (stmtS nS rest res s) = true)
-    (heZ : ecl (stmtZ nS rest res z) = true) (heS : ecl (stmtS nS rest res s) = true)
+    (hwZ : EngineLam.wfk 0 (stmtZ nS rest res z iz) = true) (hwS : EngineLam.wfk 0 (stmtS nS rest res s isu) = true)
+    (heZ : ecl (stmtZ nS rest res z iz) = true) (heS : ecl (stmtS nS rest res s isu) = true)
     (hnoC : ∀ p ∈ eqs, noC zn p.1 = true ∧ noC sn p.1 = true) :
-    StepOut tab eqs M [.t zn (stmtZ nS rest res z) pfZ, .t sn (stmtS nS rest res s) pfS] := by
+    StepOut tab eqs M [.t zn (stmtZ nS rest res z iz) pfZ, .t sn (stmtS nS rest res s isu) pfS] := by
   obtain ⟨M2, h1, h2, h3, h4, h5, h6⟩ :=
     loop_eqs_step hP hnat htab heqs acc hthms c q zn sn hfz hfs hzs hzF hzE hsF hsE hwZ hwS heZ heS hnoC
   refine ⟨M2, h1, h2, h3, h4, fun m hm => ?_, h6, fun p hp => by simp [defsOf] at hp⟩

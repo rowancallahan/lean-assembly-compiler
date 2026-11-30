@@ -57,7 +57,8 @@ theorem defEqs_loop (sig : String → Option (List Sh × Sh)) (k : Nat) (nS : St
     (hb : strip (rest.length + 1) val =
       some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv rest.length)) z) (.lam T0 s))) :
     ∃ tz tsu aux, defEqs sig k (nS, ty, val) = tz :: tsu :: aux ∧ tz.n = (trName nS).str "zero" ∧
-      tsu.n = (trName nS).str "succ" ∧ tz.stmt = stmtZ nS rest res z ∧ tsu.stmt = stmtS nS rest res s := by
+      tsu.n = (trName nS).str "succ" ∧ tz.stmt = stmtZ nS rest res z (loopZPos ls Mo rest.length) ∧
+      tsu.stmt = stmtS nS rest res s (loopSPos ls Mo rest.length z T0) := by
   simp only [defEqs, hs, List.length_cons, hb, List.head?_cons, and_self, ite_true, List.tail_cons,
     List.cons_append, List.nil_append]
   exact ⟨_, _, _, rfl, rfl, rfl, rfl, rfl⟩
