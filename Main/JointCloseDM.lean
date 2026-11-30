@@ -10,7 +10,7 @@ open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain
 universe w
 
 /-- **the end-to-end theorem on DeepMind ARM, checker-free per program.** Assumptions:
-* the one prelude fact `Close.PreludeOk tinyg pre envPre` (checked once by check_prelude.sh);
+* the one prelude fact `Close.PreludeOk pre envPre` (checked once by check_prelude.sh);
 * the compiler accepts the source (`emitXs src = .ok o`, `chkD o`), and the program-only check `ProgCk` holds;
 Conclusion: a con-leche model `M` of the prelude env extended by the program's records, with
 * δ for every emitted def;
@@ -19,7 +19,7 @@ Conclusion: a con-leche model `M` of the prelude env extended by the program's r
 * `DenotesMain M inp v`. -/
 theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o) (hchk : chkD o = true)
-    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk tinyg pre envPre)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),

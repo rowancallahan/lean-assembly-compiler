@@ -227,11 +227,10 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     exact this
   | t n s pf => simp at hxe
 
-/-- **the one prelude fact, checked once by check_prelude.sh** (on the bytes of Testing/denotes_real/tinyg.ndjson):
-the prelude stream is `closePre tinyg`, con-leche (`.verified`, `closePins`) accepts it as `envPre`, and the
-prelude-only Bool `PreOk` holds on it. -/
-structure PreludeOk (tinyg : ByteArray) (pre : Array Declaration) (envPre : Env) : Prop where
-  parse : closePre tinyg = .ok pre
+/-- **the one prelude fact**: con-leche (`.verified`, `closePins`) accepts the prelude declaration list `pre` as
+`envPre`, and `pre` contains what the theorem needs (`PreOk`). Any such list will do. The concrete one is
+`closePre` of Testing/denotes_real/tinyg.ndjson (Close/Prelude.lean), and check_prelude.sh checks this fact on it once. -/
+structure PreludeOk (pre : Array Declaration) (envPre : Env) : Prop where
   acc : Cached.checkDecls .verified closePins pre = .ok envPre
   ok : PreOk pre = true
 

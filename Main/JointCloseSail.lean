@@ -12,7 +12,7 @@ universe w
 /-- **the end-to-end theorem on Sail ARM, checker-free per program**. For the reading, see `JointCloseDM.joint_close_dm`. -/
 theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o) (hchk : chkD o = true)
-    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk tinyg pre envPre)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),

@@ -96,10 +96,10 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
 
 /-- **THE END-TO-END THEOREM, checker-free per program** (machine-generic).
 
-* **The one prelude fact** `hpre : Close.PreludeOk tinyg pre envPre`, checked once by check_prelude.sh. `tinyg` is
-  the bytes of Testing/denotes_real/tinyg.ndjson (sha256 5a05ac0443981add…). The fact says that
-  `pre = Close.closePre tinyg` (bridge/Bridge/Close/Prelude.lean), that con-leche (`.verified`, `Close.closePins`)
-  accepts `pre` as `envPre`, and that the prelude-only Bool `PreOk pre` holds.
+* **The one prelude fact** `hpre : Close.PreludeOk pre envPre`: con-leche (`.verified`, `Close.closePins`) accepts the
+  prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
+  list will do. check_prelude.sh checks it on `Close.closePre` of Testing/denotes_real/tinyg.ndjson (sha256
+  5a05ac0443981add…).
 * The program: the compiler accepts the source (`emitXs src = .ok o`, back-end entry check `chkD o`). `ProgCk` is the
   program-only Bool, which reads no stream. It is a hypothesis until EXPR-1's ∀-program lemma lands.
 
@@ -110,7 +110,7 @@ Conclusion: a con-leche model `M` of the prelude's env extended by the program's
 theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
-    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk tinyg pre envPre)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
@@ -130,7 +130,7 @@ fact (`PreludeOk`) and the same program-only check; the machine half is `entryD_
 theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
-    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk tinyg pre envPre)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
