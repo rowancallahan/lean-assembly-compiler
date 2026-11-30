@@ -523,3 +523,12 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
   has no effect. A closing `rfl` after `simp only` works: the only remaining difference is `deq.u64 a b` against
   `instDecidableEqBool (a == b) true`, over open terms. Lean and con-leche both accept it (1433 declarations, 0.6 s).
   Proof shape for the generator: `rw [n.vdef, nN.vdef]; funext; simp only [aux defs]; rfl`.
+
+### 8.16 `Thm.ok` checks `S : Sort u` up to `eqs`
+- DENOTES-4's gap: for a pair-returning def, `Thm.ok` was false on `g.eq`. infer gives `Sort (max 1 1)` for
+  `Prod UInt64 UInt64`, but the Thm has `u = L1`, while con-leche accepts it.
+- Fix in `Real/Conv.lean`: `Thm.ok` now uses `tyOk … t.S (.sort t.u)` instead of `infer … == some (.sort t.u)`.
+  `levEq ∈ eqsG` (`Sort (max 1 1)`, `Sort 1`) then covers pair results. The soundness proof uses `tyOk_sound`.
+  `tyOk` holds whenever the old check held, so no previous `ThmsOk` breaks.
+- Builds: `Bridge.GenMain`, `General`, `NanoRDen`, `NanoCDen`. `general_frag` axioms are propext, Classical.choice,
+  Quot.sound.
