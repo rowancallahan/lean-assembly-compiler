@@ -10,6 +10,13 @@ import Bridge.Close.Lists
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
+
+theorem all_congr_mem {α : Type} {l : List α} {f g : α → Bool} (h : ∀ a ∈ l, f a = g a) : l.all f = l.all g := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.all_cons, h a List.mem_cons_self, ih fun b hb => h b (List.mem_cons_of_mem _ hb)]
 
 section
 variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
@@ -53,8 +60,8 @@ theorem chkArgs_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr
 end
 
 theorem tyOk_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {k : Nat} {e S : Expr}
-    (ha : avoidC L e = true) : tyOk tab' eqs Γ k e S = tyOk tab eqs Γ k e S := by
-  unfold tyOk; rw [infer_ag hag k e ha]
+    (ha : avoidC L e = true) : Engine.tyOk tab' eqs Γ k e S = Engine.tyOk tab eqs Γ k e S := by
+  unfold Engine.tyOk; rw [infer_ag hag k e ha]
 
 theorem sortTyB_ag (hag : ∀ n, L n = false → tab' n = tab n) {k : Nat} {T : Expr}
     (ha : avoidC L T = true) : sortTyB tab' eqs k T = sortTyB tab eqs k T := by
@@ -65,18 +72,18 @@ end
 /-! ## the aux kind -/
 
 /-- the terms of an aux record -/
-def Thm.cts (t : Thm) : List Expr := t.S :: t.rhs :: t.Ts
+def thmCts (t : Thm) : List Expr := t.S :: t.rhs :: t.Ts
 
 theorem auxStepB_ag {tab tab' : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
     (hag : ∀ n, L n = false → tab' n = tab n) {K : Nat} {t : Thm} {k : Name}
-    (ha : ∀ e ∈ t.cts, avoidC L e = true) (hE : L eqName = false) :
+    (ha : ∀ e ∈ thmCts t, avoidC L e = true) (hE : L eqName = false) :
     auxStepB tab' eqs K t k = auxStepB tab eqs K t k := by
   have hS := ha _ List.mem_cons_self
   have hr := ha _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hT : ∀ T ∈ t.Ts, avoidC L T = true := fun T hT => ha _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hT))
   have hall : (t.Ts.all fun T => EngineLam.wfk 0 T && sortTyB tab' eqs K T) =
       (t.Ts.all fun T => EngineLam.wfk 0 T && sortTyB tab eqs K T) :=
-    List.all_congr rfl fun T hT' => by rw [sortTyB_ag hag (hT T hT')]
+    all_congr_mem fun T hT' => by rw [sortTyB_ag hag (hT T hT')]
   unfold auxStepB
   rw [tyOk_ag hag hS, tyOk_ag hag hr, hag _ hE, hall]
 
@@ -93,7 +100,7 @@ theorem csB_ag {tab tab' : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
   simp only [csCts, List.mem_cons, forall_eq_or_imp] at ha
   obtain ⟨hA, hB, ha0, hb0, hS, hr, hT⟩ := ha
   have hall : (envTs ++ [A, B]).all (sortTyB tab' eqs K) = (envTs ++ [A, B]).all (sortTyB tab eqs K) :=
-    List.all_congr rfl fun T hT' => by
+    all_congr_mem fun T hT' => by
       rcases List.mem_append.mp hT' with h | h
       · rw [sortTyB_ag hag (hT T h)]
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
@@ -151,10 +158,10 @@ theorem nok_ag (hag : ∀ n, L n = false → tab' n = tab n) (sig : String → O
     simp only [nok, nokTs] at ha ⊢
     split
     · rename_i sv hsv
-      rw [hsv] at ha
+      simp only [hsv] at ha
       split
       · rename_i sb hsb
-        rw [hsb] at ha
+        simp only [hsb] at ha
         simp only [List.mem_cons, List.mem_append, forall_eq_or_imp] at ha
         obtain ⟨h1, h2, h3⟩ := ha
         rw [nok_ag hag sig kf K Γ v (fun e he => h3 e (.inl he)),
@@ -179,16 +186,16 @@ theorem nok_ag (hag : ∀ n, L n = false → tab' n = tab n) (sig : String → O
           nok_ag hag sig kf K Γ d (fun e he => h3 e (.inl (.inl (.inr he)))),
           nok_ag hag sig kf K Γ t (fun e he => h3 e (.inl (.inr he))),
           nok_ag hag sig kf K Γ a (fun e he => h3 e (.inr he))]
-    · simp only [Classical.not_forall, Classical.not_imp] at hc
+    · simp only [Classical.not_forall] at hc
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha', -⟩ := hc; subst hf ha'
       rw [nok.eq_7, nok.eq_7]
       rw [nokTs.eq_7] at ha
       split
       · rename_i l r hlr
-        rw [hlr] at ha
+        simp only [hlr] at ha
         split
         · rename_i sb hsb
-          rw [hsb] at ha
+          simp only [hsb] at ha
           simp only [List.mem_cons, List.mem_append, forall_eq_or_imp] at ha
           obtain ⟨h1, h2, h3, h4⟩ := ha
           rw [nok_ag hag sig kf K Γ v (fun e he => h4 e (.inl he)),
@@ -209,7 +216,7 @@ def DeqAv (L : Name → Bool) : Prop := ∀ t ∈ deqThms, avoidC L t.S = true �
 theorem deqB_ag (hag : ∀ n, L n = false → tab' n = tab n) {K : Nat} (hd : DeqAv L) :
     deqB tab' eqs K = deqB tab eqs K := by
   unfold deqB
-  exact List.all_congr rfl fun t ht => by
+  exact all_congr_mem fun t ht => by
     obtain ⟨h1, h2, h3⟩ := hd t ht
     rw [tyOk_ag hag h1, tyOk_ag hag h2, tyOk_ag hag h3]
 
@@ -229,15 +236,14 @@ open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm in
 theorem pdB_ag (hag : ∀ n, L n = false → tab' n = tab n) {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat}
     {L0 : List (List Ent)} {ps : List Sh} {res : Sh} {b : X} {n en : Name} (ha : PdAv L sig kf ps res b) :
     pdB tab' eqs K sig kf L0 ps res b n en = pdB tab eqs K sig kf L0 ps res b n en := by
-  have hA : (auxRecs sig kf ps.reverse b).all (fun p => p.1 != n &&
-      (match tab' p.1 with | some h => h.ps.isEmpty | none => false) && L0.any (fun g => (defsOf g).contains p)) =
-      (auxRecs sig kf ps.reverse b).all (fun p => p.1 != n &&
-      (match tab p.1 with | some h => h.ps.isEmpty | none => false) && L0.any (fun g => (defsOf g).contains p)) :=
-    List.all_congr rfl fun p hp => by rw [hag _ (ha.aux p hp)]
-  have hP : ps.all (fun s => tyOk tab' eqs [] K (trS s) (.sort L1)) = ps.all (fun s => tyOk tab eqs [] K (trS s) (.sort L1)) :=
-    List.all_congr rfl fun s hs => by rw [tyOk_ag hag (ha.ps s hs)]
+  have hP : ps.all (fun s => Engine.tyOk tab' eqs [] K (trS s) (.sort L1)) = ps.all (fun s => Engine.tyOk tab eqs [] K (trS s) (.sort L1)) :=
+    all_congr_mem fun s hs => by rw [tyOk_ag hag (ha.ps s hs)]
   unfold pdB
-  rw [hag _ ha.prod, deqB_ag hag ha.deq, nok_ag hag sig kf K _ _ ha.nok, hA, tyOk_ag hag ha.body, hP, tyOk_ag hag ha.res]
+  rw [hag _ ha.prod, deqB_ag hag ha.deq, nok_ag hag sig kf K _ _ ha.nok, tyOk_ag hag ha.body, hP, tyOk_ag hag ha.res]
+  iterate 11 congr 1
+  apply all_congr_mem
+  intro p hp
+  rw [hag _ (ha.aux p hp)]
 
 theorem itB_ag (hag : ∀ n, L n = false → tab' n = tab n) {K : Nat} {s : Sh} (hd : DeqAv L)
     (hU : L (nm2 "UInt64" "ofNat") = false) (hs : avoidC L (trS s) = true) :
@@ -247,7 +253,7 @@ theorem itB_ag (hag : ∀ n, L n = false → tab' n = tab n) {K : Nat} {s : Sh} 
 
 /-- what `kindB` reads of the table avoids `L` -/
 def RK.Av (L : Name → Bool) (sig : String → Option (List Sh × Sh)) (kf : Nat) : RK → Prop
-  | .aux t _ _ => (∀ e ∈ t.cts, avoidC L e = true) ∧ L eqName = false
+  | .aux t _ _ => (∀ e ∈ thmCts t, avoidC L e = true) ∧ L eqName = false
   | .cs envTs A B S rhs a0 b0 _ _ _ => (∀ e ∈ csCts envTs A B S rhs a0 b0, avoidC L e = true) ∧
       L (nm "Prod") = false ∧ L (nm2 "Prod" "mk") = false
   | .pd ps res b _ _ _ => PdAv L sig kf ps res b
@@ -376,17 +382,17 @@ theorem N_av {L : Name → Bool} (hite : L (trName "ite") = false) (hu : L (nm2 
         simp only [List.mem_cons, List.mem_append, forall_eq_or_imp] at hk
         simp only [xcs, List.mem_append] at hc
         obtain ⟨hk1, hk2, hk3⟩ := hk
-        have hC := N_av hite hu hn Γ c (fun n h => hc n (.inl (.inl (.inl (.inl (.inr h)))))) (fun k h => hk3 k (.inl h))
-        have hD := N_av hite hu hn Γ d (fun n h => hc n (.inl (.inl (.inl (.inr h))))) (fun k h => hk3 k (.inr h))
+        have hC := N_av hite hu hn Γ c (fun n h => hc n (.inl (.inl (.inl (.inr h))))) (fun k h => hk3 k (.inl h))
+        have hD := N_av hite hu hn Γ d (fun n h => hc n (.inl (.inl (.inr h)))) (fun k h => hk3 k (.inr h))
         refine avoidC_apps' (by simp [avoidC, hite]) fun z hz => ?_
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
         rcases hz with rfl | rfl | rfl | rfl | rfl
-        · exact avoidC_tr fun n h => hc n (.inl (.inl (.inl (.inl (.inl (.inr h))))))
+        · exact avoidC_tr fun n h => hc n (.inl (.inl (.inl (.inl (.inr h)))))
         · exact hC
         · exact avoidC_decOf hC hD hu hn
         · exact avoidC_apps' (by simp [avoidC, hk1]) (avoidC_bvarsE _)
         · exact avoidC_apps' (by simp [avoidC, hk2]) (avoidC_bvarsE _)
-    · simp only [Classical.not_forall, Classical.not_imp] at hcs
+    · simp only [Classical.not_forall] at hcs
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha', -⟩ := hcs; subst hf ha'
       rw [N.eq_7]
       rw [topK.eq_2] at hk
@@ -412,7 +418,7 @@ theorem off_suffix {P S : List (List Ent)} (hnd : (recNames (P ++ S)).Nodup) {n 
   | true =>
     have hm := List.contains_iff_mem.mp hc
     rcases hn with hn | hn
-    · exact absurd hm (List.disjoint_of_nodup_append hnd hn)
+    · exact absurd rfl ((List.nodup_append.mp hnd).2.2 n hn n hm)
     · exact absurd (List.mem_append_right _ hm) hn
 
 end Bridge.Close
