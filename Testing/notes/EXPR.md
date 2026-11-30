@@ -372,3 +372,12 @@ closure (Chk → Entry → EvSem → MachExpr).
 Later (ROADMAP): (B) the check in the bootstrap subset, run by the compiled code, with a proof that it equals
 `progOkB`. That needs D = decProg proved (still only tested, §9), ~800 subset lines plus a proof of that kind.
 Also the front-end version, §10.
+
+## 12. Later: the stored equations' typing for every accepted program (generic `xsh ⇒ HasTy (N …)`)
+Now (keep_round1_kdec): `progOnlyB` (= `progOkB`, `sigFlatB`, `kbOkB`, `Thm.ok` of `fragThms`) is checked per program
+by `decide +kernel`: Bridge/Gen/KProg.lean, Testing/denotes_real/kdec/ (the 5 genl programs; C's `oC` chunked, KC lib).
+Later: replace the per-program `Thm.ok` run by one lemma: `xsh sig kf Γ x = some s → HasTy tab (N Γ x) (trS s)`
+(and the same for the `k`/`kb` aux heads `defEqs` stores), from an infer-completeness lemma per `X` construct for
+`tyOk`. Estimate 2–3 sessions. CLOSE-B's N-preserves-meaning induction runs over the same cases and may give it.
+`kbOkB` stays per program: `kname`/`kbname` hash `(Γ, e)`, so two different keys can collide; a generic proof needs
+injective aux names first.
