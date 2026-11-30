@@ -338,3 +338,8 @@ that `t = D e`.
 - `chkD e = chkText (decText e) e`; `entryD` / `entryD_loaded`: for every Expr table `e` with `chkD e`, the code compiled from the decoder's text writes `e`'s Ev value.
 - Runtime check (`chk_test.lean`): `chkD` passes on C, E, the examples and 627 fuzz programs. The 73 fuzz programs that fail all contain `let _ := []`, which `ds` (the compiler's front end) rejects, so they are not in the compiler's language.
 - Note: `decE` is `partial` (fine for runtime checks). A kernel-checked `chkD e` for a given `e` needs a structural version.
+**D, the decoder in nano**: Dec.lean (43 defs), with tables DecStr.lean from gen_decstr.py; build_D.py builds D's text.
+D reads E's S-compact output, so C's table fits the 2^20-byte input. `check_D.sh`: D.bin (B2-compiled, 113 KB) =
+`decProg`, byte for byte, on C (220 KB of decoded text), E, D itself, the examples and fuzz. Like E, D = decProg is
+TESTED, not proved; the theorems use `decText` (the reference decoder). Runner builds: slot 6 PASS @c87b0e5 / @784344a
+(EvDet, EvSem, Entry, EntryC, Chk, DecSpec, RvExpr).
