@@ -39,7 +39,8 @@ theorem memread_none (va : BitVec 64) (hva : VaOK va.toNat) (hal : va.toNat % 4 
 
 theorem fetch_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
     (hal : pc.toNat % 4 = 0) (hn : s.mem.get? pc.toNat = none) (x : BitVec 64) :
-    ∃ s', __FetchInstr x s = .error (.OutOfMemoryRange pc.toNat) s' := by
+    __FetchInstr x s = .error (.OutOfMemoryRange pc.toNat)
+      { s with regs := ((s.regs.insert .BTypeCompatible false).insert .__InstructionStep false).insert .InGuardedPage false } := by
   have := ifetch_ok hc; have := u_InstrEnc; have := u_ExceptionRecord; have := u_int
   have : BitVec.setWidth 2 pc = 0#2 := by apply BitVec.eq_of_toNat_eq; simp; omega
   have hc1 : Pins (s.regs.insert .BTypeCompatible false) := (pins_insert _ rfl).2 hc
@@ -48,7 +49,6 @@ theorem fetch_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : Va
   have := memread_none (s := { s with regs := (s.regs.insert .BTypeCompatible false).insert .__InstructionStep false }) hc2 pc hlt hal hn
   pins
   simp only [__FetchInstr, SetBTypeCompatible, AArch64_CheckPCAlignment, ThisInstrAddr, PC_read, AArch64_CheckIllegalState, choice_unit] at *
-  refine ⟨_, ?_⟩
   esimp
 
 theorem ie_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
