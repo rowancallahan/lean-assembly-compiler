@@ -273,7 +273,7 @@ theorem allSuf_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emit
       kindB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) x = true)
     (hlp : ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
-      LpOk (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+      LpOkA (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) ys x)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL)
     (hdef : ∀ e ∈ o, fragC e.1 = false)
@@ -305,7 +305,7 @@ theorem allSuf_emitXs' {src : List UInt8} {o : List (String × X × X)} (h : emi
       kindB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) x = true)
     (hlp : ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
-      LpOk (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+      LpOkA (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) ys x)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL)
     (hdef : ∀ e ∈ o, fragC e.1 = false) :
@@ -334,7 +334,7 @@ theorem allSuf_emitXs'' {src : List UInt8} {o : List (String × X × X)} (h : em
       kindB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) x = true)
     (hlp : ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
-      LpOk (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+      LpOkA (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) ys x)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) :
     allSuf (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf

@@ -276,7 +276,7 @@ theorem hlp_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
       lpB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) nS rest res z s iz isu sAux hint = true) :
     ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
-      LpOk (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+      LpOkA (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) ys x := by
   intro x ys hs
   cases x with

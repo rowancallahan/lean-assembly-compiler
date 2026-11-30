@@ -23,73 +23,73 @@ theorem dfold_elems : ∀ (xs acc : List RK), ∀ y ∈ xs.foldl dstep acc, y �
 
 /-! ## let-freeness -/
 
-theorem lf_apps : ∀ (as : List Expr) (f : Expr), letFree f = true → (∀ a ∈ as, letFree a = true) →
+theorem lfree_apps : ∀ (as : List Expr) (f : Expr), letFree f = true → (∀ a ∈ as, letFree a = true) →
     letFree (Engine.apps f as) = true
   | [], _, hf, _ => hf
-  | a :: as, f, hf, ha => lf_apps as (.app f a) (by simp [letFree, hf, ha a List.mem_cons_self])
+  | a :: as, f, hf, ha => lfree_apps as (.app f a) (by simp [letFree, hf, ha a List.mem_cons_self])
       (fun b hb => ha b (List.mem_cons_of_mem _ hb))
 
-theorem lf_tr : ∀ x : X, letFree (tr x) = true
+theorem lfree_tr : ∀ x : X, letFree (tr x) = true
   | .bv _ | .c _ _ | .nat _ => rfl
-  | .app f a => by simp [tr, letFree, lf_tr f, lf_tr a]
-  | .lam t b => by simp [tr, letFree, lf_tr t, lf_tr b]
-  | .pi t b => by simp [tr, letFree, lf_tr t, lf_tr b]
-  | .lt _ t v b => by simp [tr, letFree, lf_tr t, lf_tr v, lf_tr b]
+  | .app f a => by simp [tr, letFree, lfree_tr f, lfree_tr a]
+  | .lam t b => by simp [tr, letFree, lfree_tr t, lfree_tr b]
+  | .pi t b => by simp [tr, letFree, lfree_tr t, lfree_tr b]
+  | .lt _ t v b => by simp [tr, letFree, lfree_tr t, lfree_tr v, lfree_tr b]
 
-theorem lf_trS (s : Sh) : letFree (trS s) = true := lf_tr _
+theorem lfree_trS (s : Sh) : letFree (trS s) = true := lfree_tr _
 
-theorem lf_bvarsE : ∀ n, ∀ a ∈ bvarsE n, letFree a = true
+theorem lfree_bvarsE : ∀ n, ∀ a ∈ bvarsE n, letFree a = true
   | 0, _, h => by simp [bvarsE] at h
   | n + 1, a, h => by
     rcases List.mem_cons.mp h with rfl | h
     · rfl
-    · exact lf_bvarsE n a h
+    · exact lfree_bvarsE n a h
 
-theorem lf_bvarsE2 : ∀ n, ∀ a ∈ bvarsE2 n, letFree a = true
+theorem lfree_bvarsE2 : ∀ n, ∀ a ∈ bvarsE2 n, letFree a = true
   | 0, _, h => by simp [bvarsE2] at h
   | n + 1, a, h => by
     rcases List.mem_cons.mp h with rfl | h
     · rfl
-    · exact lf_bvarsE2 n a h
+    · exact lfree_bvarsE2 n a h
 
-theorem lf_decOf {a b : Expr} (ha : letFree a = true) (hb : letFree b = true) : letFree (decOf a b) = true := by
+theorem lfree_decOf {a b : Expr} (ha : letFree a = true) (hb : letFree b = true) : letFree (decOf a b) = true := by
   unfold decOf
   split
   · simp_all [letFree]
   · simp_all [letFree]
   · exact hb
 
-theorem lf_N (d : Name) : ∀ (i : Nat) (Γ : List Sh) (x : X), letFree (N d i Γ x) = true := by
+theorem lfree_N (d : Name) : ∀ (i : Nat) (Γ : List Sh) (x : X), letFree (N d i Γ x) = true := by
   intro i Γ x
   induction i, Γ, x using N.induct with
   | case1 => rfl
   | case2 => rfl
   | case3 => rfl
-  | case4 => simp [N, letFree, lf_tr]
-  | case5 => simp [N, letFree, lf_tr]
+  | case4 => simp [N, letFree, lfree_tr]
+  | case5 => simp [N, letFree, lfree_tr]
   | case6 i Γ nd t v b ih =>
-    rw [N]; apply lf_apps _ _ rfl
+    rw [N]; apply lfree_apps _ _ rfl
     intro a ha; rcases List.mem_append.mp ha with ha | ha
-    · exact lf_bvarsE _ a ha
+    · exact lfree_bvarsE _ a ha
     · simp at ha; subst ha; exact ih
   | case7 i Γ ls A B Mo v _ _ _ ih =>
-    rw [N]; apply lf_apps _ _ rfl
+    rw [N]; apply lfree_apps _ _ rfl
     intro a ha; rcases List.mem_append.mp ha with ha | ha
-    · exact lf_bvarsE _ a ha
+    · exact lfree_bvarsE _ a ha
     · simp at ha; subst ha; exact ih
   | case8 i Γ ls T c dd t f ihc ihd =>
-    rw [N]; apply lf_apps _ _ rfl
+    rw [N]; apply lfree_apps _ _ rfl
     intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact lf_tr _
+    · exact lfree_tr _
     · exact ihc
-    · exact lf_decOf ihc ihd
-    · exact lf_apps _ _ rfl (lf_bvarsE _)
-    · exact lf_apps _ _ rfl (lf_bvarsE _)
+    · exact lfree_decOf ihc ihd
+    · exact lfree_apps _ _ rfl (lfree_bvarsE _)
+    · exact lfree_apps _ _ rfl (lfree_bvarsE _)
   | case9 i Γ f a _ _ ihf iha => rw [N] <;> first | assumption | simp [letFree, ihf, iha]
 
-theorem lf_substB {as : List Expr} (has : ∀ a ∈ as, letFree a = true) :
+theorem lfree_substB {as : List Expr} (has : ∀ a ∈ as, letFree a = true) :
     ∀ e : Expr, letFree e = true → letFree (substB as e) = true
   | .bvar j, _ => by
     simp only [substB, List.getD_eq_getElem?_getD]
@@ -98,37 +98,37 @@ theorem lf_substB {as : List Expr} (has : ∀ a ∈ as, letFree a = true) :
     | some a => exact has a (List.mem_of_getElem? h)
   | .app f a, h => by
     simp only [letFree, Bool.and_eq_true] at h
-    simp [substB, letFree, lf_substB has f h.1, lf_substB has a h.2]
+    simp [substB, letFree, lfree_substB has f h.1, lfree_substB has a h.2]
   | .sort _, h | .const _ _, h | .lit _, h | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h
   | .proj _ _ _, h => by simpa [substB] using h
 
-theorem lf_piV : ∀ (Ts : List Expr) (B : Expr), (∀ T ∈ Ts, letFree T = true) → letFree B = true →
+theorem lfree_piV : ∀ (Ts : List Expr) (B : Expr), (∀ T ∈ Ts, letFree T = true) → letFree B = true →
     letFree (piV Ts B) = true
   | [], _, _, hB => hB
   | T :: Ts, B, hT, hB => by
     show letFree (.forallE T (piV Ts B) _) = true
-    simp [letFree, hT T List.mem_cons_self, lf_piV Ts B (fun T' h => hT T' (List.mem_cons_of_mem _ h)) hB]
+    simp [letFree, hT T List.mem_cons_self, lfree_piV Ts B (fun T' h => hT T' (List.mem_cons_of_mem _ h)) hB]
 
-theorem lf_eqE {u : Level} {S a b : Expr} (hS : letFree S = true) (ha : letFree a = true) (hb : letFree b = true) :
+theorem lfree_eqE {u : Level} {S a b : Expr} (hS : letFree S = true) (ha : letFree a = true) (hb : letFree b = true) :
     letFree (eqE u S a b) = true := by simp [eqE, letFree, hS, ha, hb]
 
-theorem lf_auxThm_stmt {name : Name} {Ts : List Sh} {S : Sh} {rhs : Expr} (hr : letFree rhs = true) :
+theorem lfree_auxThm_stmt {name : Name} {Ts : List Sh} {S : Sh} {rhs : Expr} (hr : letFree rhs = true) :
     letFree (auxThm name Ts S rhs).stmt = true := by
   simp only [auxThm, Thm.stmt]
-  exact lf_piV _ _ (fun T hT => by simp only [List.mem_reverse, List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lf_trS s)
-    (lf_eqE (lf_trS _) (lf_apps _ _ rfl (lf_bvarsE _)) hr)
+  exact lfree_piV _ _ (fun T hT => by simp only [List.mem_reverse, List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lfree_trS s)
+    (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (lfree_bvarsE _)) hr)
 
-theorem lf_casesThm_stmt {name : Name} {Γ : List Sh} {l r S : Sh} {rhs : Expr} (hr : letFree rhs = true) :
+theorem lfree_casesThm_stmt {name : Name} {Γ : List Sh} {l r S : Sh} {rhs : Expr} (hr : letFree rhs = true) :
     letFree (casesThm name Γ l r S rhs).stmt = true := by
   simp only [casesThm, Thm.stmt]
-  refine lf_piV _ _ (fun T hT => by simp only [List.mem_reverse, List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lf_trS s)
-    (lf_eqE (lf_trS _) (lf_apps _ _ rfl (fun a ha => ?_)) hr)
+  refine lfree_piV _ _ (fun T hT => by simp only [List.mem_reverse, List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lfree_trS s)
+    (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_)) hr)
   rcases List.mem_append.mp ha with ha | ha
-  · exact lf_bvarsE2 _ a ha
+  · exact lfree_bvarsE2 _ a ha
   · simp only [List.mem_singleton] at ha; subst ha
-    exact lf_apps _ _ rfl (fun b hb => by
+    exact lfree_apps _ _ rfl (fun b hb => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-      rcases hb with rfl | rfl | rfl | rfl <;> first | exact lf_trS _ | rfl)
+      rcases hb with rfl | rfl | rfl | rfl <;> first | exact lfree_trS _ | rfl)
 
 /-- the forms of an aux equation -/
 def AuxForm (t : Thm) : Prop :=
@@ -149,7 +149,7 @@ theorem aux_form (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) 
       · rename_i sv hsv
         split at ht
         · rcases List.mem_cons.mp ht with rfl | ht
-          · exact .inr (.inl ⟨_, _, _, _, kname_aux d i, lf_N _ _ _ _, rfl⟩)
+          · exact .inr (.inl ⟨_, _, _, _, kname_aux d i, lfree_N _ _ _ _, rfl⟩)
           · exact ihb sv t ht
         · simp at ht
       · simp at ht
@@ -162,7 +162,7 @@ theorem aux_form (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) 
       · rename_i l r hlr
         split at ht
         · rcases List.mem_cons.mp ht with rfl | ht
-          · exact .inr (.inr ⟨_, _, _, _, _, _, kname_aux d i, lf_N _ _ _ _, rfl⟩)
+          · exact .inr (.inr ⟨_, _, _, _, _, _, kname_aux d i, lfree_N _ _ _ _, rfl⟩)
           · exact ihb l r t ht
         · simp at ht
       · simp at ht
@@ -174,9 +174,9 @@ theorem aux_form (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) 
     · split at ht
       · rename_i s hs
         rcases List.mem_cons.mp ht with rfl | ht
-        · exact .inr (.inl ⟨_, _, _, _, kbname_aux d i true, lf_N _ _ _ _, rfl⟩)
+        · exact .inr (.inl ⟨_, _, _, _, kbname_aux d i true, lfree_N _ _ _ _, rfl⟩)
         rcases List.mem_cons.mp ht with rfl | ht
-        · exact .inr (.inl ⟨_, _, _, _, kbname_aux d i false, lf_N _ _ _ _, rfl⟩)
+        · exact .inr (.inl ⟨_, _, _, _, kbname_aux d i false, lfree_N _ _ _ _, rfl⟩)
         rcases List.mem_append.mp ht with ht | ht
         · rcases List.mem_append.mp ht with ht | ht
           · exact .inl ⟨s, ht⟩
@@ -224,16 +224,16 @@ theorem ent_mem {kf : Nat} {o : List (String × X × X)} {x : RK} (hx : x ∈ o.
 
 /-! ## every entry of a generated record is let-free -/
 
-theorem lf_sc (k : Nat) : ∀ e : Expr, sc k e = true → letFree e = true
-  | .app f a, h => by simp only [sc, Bool.and_eq_true] at h; simp [letFree, lf_sc k f h.1, lf_sc k a h.2]
+theorem lfree_sc (k : Nat) : ∀ e : Expr, sc k e = true → letFree e = true
+  | .app f a, h => by simp only [sc, Bool.and_eq_true] at h; simp [letFree, lfree_sc k f h.1, lfree_sc k a h.2]
   | .bvar _, _ | .sort _, _ | .const _ _, _ | .lit _, _ => rfl
   | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h | .proj _ _ _, h => by simp [sc] at h
 
-theorem lf_ite (s : Sh) : ∀ t ∈ iteThms s, letFree t.stmt = true := by
+theorem lfree_ite (s : Sh) : ∀ t ∈ iteThms s, letFree t.stmt = true := by
   intro t ht
   simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
-  simp [Thm.stmt, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, piV, Bridge.piN, nev, Bridge.eqE, letFree, lf_trS,
+  simp [Thm.stmt, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, piV, Bridge.piN, nev, Bridge.eqE, letFree, lfree_trS,
     iteTC, condTC, ltNC, decNC, natBeqC, deqUC, deqNC, Engine.apps, ltC, decC, bleC, natModC, litC, u64ofC, boolC,
     ofNatNatC, eqBC, beqUC, beqNatC, Bridge.Real.Tiny.natC] <;> decide
 
@@ -241,33 +241,33 @@ theorem lf_ite (s : Sh) : ∀ t ∈ iteThms s, letFree t.stmt = true := by
 def LfThm (t : Thm) : Prop :=
   (∀ T ∈ t.Ts, letFree T = true) ∧ letFree t.S = true ∧ letFree t.lhs = true ∧ letFree t.rhs = true
 
-theorem lf_stmt {t : Thm} (h : LfThm t) : letFree t.stmt = true :=
-  lf_piV _ _ h.1 (lf_eqE h.2.1 h.2.2.1 h.2.2.2)
+theorem lfree_stmt {t : Thm} (h : LfThm t) : letFree t.stmt = true :=
+  lfree_piV _ _ h.1 (lfree_eqE h.2.1 h.2.2.1 h.2.2.2)
 
-theorem lf_sub_app {f a : Expr} (h : letFree (.app f a) = true) : letFree f = true ∧ letFree a = true := by
+theorem lfree_sub_app {f a : Expr} (h : letFree (.app f a) = true) : letFree f = true ∧ letFree a = true := by
   simpa [letFree] using h
 
-theorem lf_pmk {e : Expr} (he : letFree e = true) {A B : Expr} (h : (Gen.lastArg e).bind Gen.pmkArgs? = some (A, B)) :
+theorem lfree_pmk {e : Expr} (he : letFree e = true) {A B : Expr} (h : (Gen.lastArg e).bind Gen.pmkArgs? = some (A, B)) :
     letFree A = true ∧ letFree B = true := by
   cases e with
   | app f a =>
     simp only [Gen.lastArg, Option.bind_some] at h
-    have ha := (lf_sub_app he).2
+    have ha := (lfree_sub_app he).2
     unfold Gen.pmkArgs? at h
     split at h
     · cases h
-      have h1 := lf_sub_app ha
-      have h2 := lf_sub_app h1.1
-      have h3 := lf_sub_app h2.1
-      have h4 := lf_sub_app h3.1
+      have h1 := lfree_sub_app ha
+      have h2 := lfree_sub_app h1.1
+      have h3 := lfree_sub_app h2.1
+      have h4 := lfree_sub_app h3.1
       exact ⟨h4.2, h3.2⟩
     · cases h
   | _ => simp [Gen.lastArg] at h
 
-theorem lf_take {L : List Expr} (h : ∀ T ∈ L, letFree T = true) (n : Nat) : ∀ T ∈ L.take n, letFree T = true :=
+theorem lfree_take {L : List Expr} (h : ∀ T ∈ L, letFree T = true) (n : Nat) : ∀ T ∈ L.take n, letFree T = true :=
   fun T hT => h T (List.mem_of_mem_take hT)
 
-theorem lf_thmRK {t : Thm} (ht : LfThm t) {x : RK} (hx : thmRK t = some x) : ∀ en ∈ x.toG, letFree en.ty = true := by
+theorem lfree_thmRK {t : Thm} (ht : LfThm t) {x : RK} (hx : thmRK t = some x) : ∀ en ∈ x.toG, letFree en.ty = true := by
   unfold thmRK at hx
   split at hx
   · cases hx
@@ -275,30 +275,30 @@ theorem lf_thmRK {t : Thm} (ht : LfThm t) {x : RK} (hx : thmRK t = some x) : ∀
     split at hx
     · rename_i A B hAB
       cases hx
-      have hA := lf_pmk ht.2.2.1 hAB
+      have hA := lfree_pmk ht.2.2.1 hAB
       intro en hen
       simp only [RK.toG, List.mem_cons, List.not_mem_nil, or_false] at hen
       rcases hen with rfl | rfl
-      · exact lf_piV _ _ (fun T hT => by
+      · exact lfree_piV _ _ (fun T hT => by
           rcases List.mem_append.mp hT with hT | hT
-          · exact lf_take ht.1 _ T hT
+          · exact lfree_take ht.1 _ T hT
           · simp only [List.mem_singleton] at hT; subst hT
-            exact lf_apps _ _ rfl (fun b hb => by
+            exact lfree_apps _ _ rfl (fun b hb => by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
               rcases hb with rfl | rfl
               · exact hA.1
               · exact hA.2)) ht.2.1
-      · refine lf_piV _ _ (fun T hT => ?_) (lf_eqE ht.2.1 (lf_apps _ _ rfl (fun a ha => ?_)) ht.2.2.2)
+      · refine lfree_piV _ _ (fun T hT => ?_) (lfree_eqE ht.2.1 (lfree_apps _ _ rfl (fun a ha => ?_)) ht.2.2.2)
         · rcases List.mem_append.mp hT with hT | hT
-          · exact lf_take ht.1 _ T hT
+          · exact lfree_take ht.1 _ T hT
           · simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
             rcases hT with rfl | rfl
             · exact hA.1
             · exact hA.2
         · rcases List.mem_append.mp ha with ha | ha
-          · exact lf_bvarsE2 _ a ha
+          · exact lfree_bvarsE2 _ a ha
           · simp only [List.mem_singleton] at ha; subst ha
-            exact lf_apps _ _ rfl (fun b hb => by
+            exact lfree_apps _ _ rfl (fun b hb => by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
               rcases hb with rfl | rfl | rfl | rfl
               · exact hA.1
@@ -309,32 +309,32 @@ theorem lf_thmRK {t : Thm} (ht : LfThm t) {x : RK} (hx : thmRK t = some x) : ∀
       intro en hen
       simp only [RK.toG, List.mem_cons, List.not_mem_nil, or_false] at hen
       rcases hen with rfl | rfl
-      · exact lf_piV _ _ ht.1 ht.2.1
-      · exact lf_stmt ht
+      · exact lfree_piV _ _ ht.1 ht.2.1
+      · exact lfree_stmt ht
 
-theorem lf_trS_list (Ts : List Sh) : ∀ T ∈ Ts.map trS, letFree T = true := by
-  intro T hT; simp only [List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lf_trS s
+theorem lfree_trS_list (Ts : List Sh) : ∀ T ∈ Ts.map trS, letFree T = true := by
+  intro T hT; simp only [List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lfree_trS s
 
 theorem auxForm_lf {t : Thm} (h : AuxForm t) : LfThm t := by
   rcases h with ⟨s, hs⟩ | ⟨name, Ts, S, rhs, -, hr, rfl⟩ | ⟨name, Γ, l, r, S, rhs, -, hr, rfl⟩
   · simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    refine ⟨?_, lf_trS _, ?_, ?_⟩ <;>
-    simp [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, letFree, lf_trS, Bridge.eqE,
+    refine ⟨?_, lfree_trS _, ?_, ?_⟩ <;>
+    simp [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, letFree, lfree_trS, Bridge.eqE,
       iteTC, condTC, ltNC, decNC, natBeqC, deqUC, deqNC, Engine.apps, ltC, decC, bleC, natModC, litC, u64ofC, boolC,
       ofNatNatC, eqBC, beqUC, beqNatC, Bridge.Real.Tiny.natC] <;> decide
-  · refine ⟨fun T hT => ?_, lf_trS _, lf_apps _ _ rfl (lf_bvarsE _), hr⟩
-    simp only [auxThm, List.mem_reverse] at hT; exact lf_trS_list _ T hT
-  · refine ⟨fun T hT => ?_, lf_trS _, lf_apps _ _ rfl (fun a ha => ?_), hr⟩
-    · simp only [casesThm, List.mem_reverse] at hT; exact lf_trS_list _ T hT
+  · refine ⟨fun T hT => ?_, lfree_trS _, lfree_apps _ _ rfl (lfree_bvarsE _), hr⟩
+    simp only [auxThm, List.mem_reverse] at hT; exact lfree_trS_list _ T hT
+  · refine ⟨fun T hT => ?_, lfree_trS _, lfree_apps _ _ rfl (fun a ha => ?_), hr⟩
+    · simp only [casesThm, List.mem_reverse] at hT; exact lfree_trS_list _ T hT
     · rcases List.mem_append.mp ha with ha | ha
-      · exact lf_bvarsE2 _ a ha
+      · exact lfree_bvarsE2 _ a ha
       · simp only [List.mem_singleton] at ha; subst ha
-        exact lf_apps _ _ rfl (fun b hb => by
+        exact lfree_apps _ _ rfl (fun b hb => by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-          rcases hb with rfl | rfl | rfl | rfl <;> first | exact lf_trS _ | rfl)
+          rcases hb with rfl | rfl | rfl | rfl <;> first | exact lfree_trS _ | rfl)
 
-theorem lf_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG, letFree en.ty = true := by
+theorem lfree_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG, letFree en.ty = true := by
   unfold itRK at hx
   split at hx
   · split at hx
@@ -343,14 +343,14 @@ theorem lf_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG, le
       intro en hen
       simp only [RK.toG, iteRecs, List.map_map, List.mem_map, Function.comp] at hen
       obtain ⟨t', ht', rfl⟩ := hen
-      exact lf_ite _ t' ht'
+      exact lfree_ite _ t' ht'
     · cases hx
   · cases hx
 
-theorem lf_auxRec {sig : String → Option (List Sh × Sh)} {kf : Nat} {d : Name} {i : Nat} {Γ : List Sh} {b : X}
+theorem lfree_auxRec {sig : String → Option (List Sh × Sh)} {kf : Nat} {d : Name} {i : Nat} {Γ : List Sh} {b : X}
     {x : RK} (hx : x ∈ (auxEqs sig kf d i Γ b).reverse.filterMap thmRK) : ∀ en ∈ x.toG, letFree en.ty = true := by
   obtain ⟨t, ht, hxt⟩ := List.mem_filterMap.mp hx
-  exact lf_thmRK (auxForm_lf (aux_form sig kf d i Γ b t (List.mem_reverse.mp ht))) hxt
+  exact lfree_thmRK (auxForm_lf (aux_form sig kf d i Γ b t (List.mem_reverse.mp ht))) hxt
 
 /-- **every entry of a generated record is let-free** -/
 theorem ent_lf (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) :
@@ -368,40 +368,40 @@ theorem ent_lf (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String 
         split at hx
         · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
           rcases hx with (⟨t, -, ht⟩ | hx) | rfl
-          · exact lf_itRK ht
-          · exact lf_auxRec (List.mem_filterMap.mpr hx)
+          · exact lfree_itRK ht
+          · exact lfree_auxRec (List.mem_filterMap.mpr hx)
           · intro en hen
             simp only [RK.toG, List.mem_cons, List.mem_append, List.mem_flatten, List.mem_map, List.not_mem_nil,
               or_false] at hen
             rcases hen with rfl | ⟨g, ⟨y, hy, rfl⟩, hen⟩ | rfl | rfl
-            · exact lf_piV _ _ (lf_trS_list _) (lf_trS _)
-            · exact lf_auxRec hy en hen
-            · refine lf_piV _ _ (lf_trS_list _) (lf_eqE (lf_trS _) (lf_apps _ _ rfl (fun a ha => ?_))
-                (lf_substB (fun a ha => ?_) _ (lf_N _ _ _ _)))
+            · exact lfree_piV _ _ (lfree_trS_list _) (lfree_trS _)
+            · exact lfree_auxRec hy en hen
+            · refine lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_))
+                (lfree_substB (fun a ha => ?_) _ (lfree_N _ _ _ _)))
               · rcases List.mem_cons.mp ha with rfl | ha
                 · rfl
-                · exact lf_bvarsE _ a ha
+                · exact lfree_bvarsE _ a ha
               · rcases List.mem_append.mp ha with ha | ha
                 · simp only [List.mem_map] at ha; obtain ⟨i, -, rfl⟩ := ha; rfl
                 · simp at ha; subst ha; rfl
-            · refine lf_piV _ _ (lf_trS_list _) (lf_eqE (lf_trS _) (lf_apps _ _ rfl (fun a ha => ?_))
-                (lf_substB (fun a ha => ?_) _ (lf_N _ _ _ _)))
+            · refine lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_))
+                (lfree_substB (fun a ha => ?_) _ (lfree_N _ _ _ _)))
               · rcases List.mem_cons.mp ha with rfl | ha
                 · rfl
-                · exact lf_bvarsE _ a ha
+                · exact lfree_bvarsE _ a ha
               · simp only [loopSub, List.mem_cons, List.mem_append, List.mem_map, List.mem_singleton,
                   List.not_mem_nil, or_false] at ha
                 rcases ha with rfl | ⟨i, -, rfl⟩ | rfl <;> rfl
         · simp at hx
       · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
         rcases hx with (⟨t, -, ht⟩ | hx) | rfl
-        · exact lf_itRK ht
-        · exact lf_auxRec (List.mem_filterMap.mpr hx)
+        · exact lfree_itRK ht
+        · exact lfree_auxRec (List.mem_filterMap.mpr hx)
         · intro en hen
           simp only [RK.toG, List.mem_cons, List.not_mem_nil, or_false] at hen
           rcases hen with rfl | rfl
-          · exact lf_piV _ _ (lf_trS_list _) (lf_trS _)
-          · exact lf_piV _ _ (lf_trS_list _) (lf_eqE (lf_trS _) (lf_apps _ _ rfl (lf_bvarsE _)) (lf_N _ _ _ _))
+          · exact lfree_piV _ _ (lfree_trS_list _) (lfree_trS _)
+          · exact lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (lfree_bvarsE _)) (lfree_N _ _ _ _))
     · simp at hx
   · simp at hx
 

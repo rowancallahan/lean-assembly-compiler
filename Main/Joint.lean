@@ -20,6 +20,7 @@ import Bridge.Gen.Frag
 import Bridge.Close.Final
 import Bridge.Close.ProgCkEmit
 import Bridge.Close.ProgCkSuf
+import Bridge.Close.FullLpMain
 import Bridge.Close.Prelude
 
 namespace Joint
@@ -108,7 +109,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 /-- **The end-to-end theorem at given fuels `K kf`, from the evaluable check `Close.ProgCkE`** (machine-generic;
-`nano_close` below chooses the fuels and needs only `Close.SufOften`).
+`nano_close` below chooses the fuels and needs no program check at all).
 
 * **The one prelude fact** `hpre : Close.PreludeOk pre envPre`: con-leche (`.verified`, `Close.closePins`) accepts the
   prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
@@ -161,14 +162,14 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
-/-- **THE END-TO-END THEOREM** (fuels chosen inside; `nano_close_ck` below with `hE`): the one program hypothesis is `Close.SufOften o`, i.e.
-`ProgCkE`'s `allSuf` conjunct at arbitrarily large fuels; the other conjuncts of `ProgCkE` hold for every accepted
-program from some fuel on (`ProgCkFacts.emitXs_progCk_facts_ev`, `Close.progCkE_of_suf`). -/
+/-- **THE END-TO-END THEOREM**: the program hypotheses are exactly `emitXs src = .ok o` (the
+compiler accepts the source) and the one prelude fact `Close.PreludeOk pre envPre`. The fuels are chosen inside: every
+conjunct of the program check `ProgCkE` holds for every accepted program at suitable fuels
+(`Close.sufOften_emitXs`, `Close.progCkE_of_suf`), and `nano_close_ck` is applied at those. -/
 theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -179,7 +180,7 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
-  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   exact ⟨kf, nano_close_ck V H src hemit hpre hE⟩
 
 /-- `nano_close_ck` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
@@ -231,14 +232,14 @@ theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp 
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
-/-- **THE END-TO-END THEOREM with a loader contract** (fuels chosen inside; `nano_close_loaded_ck` with `hE`): the one program hypothesis is `Close.SufOften o`, i.e.
-`ProgCkE`'s `allSuf` conjunct at arbitrarily large fuels; the other conjuncts of `ProgCkE` hold for every accepted
-program from some fuel on (`ProgCkFacts.emitXs_progCk_facts_ev`, `Close.progCkE_of_suf`). -/
+/-- **THE END-TO-END THEOREM with a loader contract**: the program hypotheses are exactly `emitXs src = .ok o` (the
+compiler accepts the source) and the one prelude fact `Close.PreludeOk pre envPre`. The fuels are chosen inside: every
+conjunct of the program check `ProgCkE` holds for every accepted program at suitable fuels
+(`Close.sufOften_emitXs`, `Close.progCkE_of_suf`), and `nano_close_loaded_ck` is applied at those. -/
 theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -249,7 +250,7 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
-  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   exact ⟨kf, nano_close_loaded_ck V H src hemit hpre hE⟩
 
 /-- `nano_close_loaded_ck` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
@@ -275,5 +276,91 @@ theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp
       obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
+
+/-! ## The headline statement (`nano_correct`)
+
+The same theorem as `nano_close`, with the plumbing inside: the fuel, `Ev`, and the per-definition clause are not in
+the statement. The per-definition clause is a field of `EmittedModel`. -/
+
+/-- every accepted source has an `Ev` value on every input, unless the reference semantics stops at the capacity -/
+theorem ev_exists {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {inp : List UInt8}
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) : ∃ v, Ev (progOf o) [.l inp] mainX (.l v) := by
+  obtain ⟨p, ds, st, dm, hp, he, hnd, -, hm, hmn, hmp, hmr⟩ := emitXs_slice hemit
+  rcases hs : Sem κC p inp with e | out
+  · cases e
+    · exact absurd hs (hc p hp)
+    · exact absurd hs (sem_not_stuck hp κC inp)
+  · exact ⟨out, eval_emit he hnd hin hm hmn hmp hmr hs⟩
+
+/-- **a con-leche model of the EMITTED program**: the prelude's environment extended by the program's emitted
+definitions (`o`, what `emitXs src` produces; `Close.envClose`, the defs renamed into `nanoProg`, `m` keeps its name),
+each interpreted by its emitted value (`defs`; for a fuel loop, its `Nat.rec` translation). It is a model of the
+expressions nano emits, NOT of "Lean's semantics of the source text": nothing here proves that `o` is what Lean's
+elaborator produces from `src`. -/
+structure EmittedModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (String × X × X)) where
+  kf : Nat
+  M : Model V (Close.envClose envPre kf (Close.renameProg o))
+  params : CvalParams M
+  defs : ∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+    Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val)
+      (M.cval (trName d.1) φ)
+
+/-- in the model, the emitted main applied to the input denotes what the byte list `v` denotes (`DenotesMainV`) -/
+def EmittedModel.MainDenotes {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
+    (S : EmittedModel V envPre o) (inp v : List UInt8) : Prop := DenotesMainV S.M inp v
+
+/-- **THE HEADLINE THEOREM** (machine-generic). For a source the compiler accepts (`emitXs src = .ok o`) and the one
+prelude fact (`Close.PreludeOk`), there is a con-leche model `S` of the emitted program such that: on every correctly
+started machine (`StartCorrect`) with enough work memory, for every input on which the reference semantics does not
+stop at the capacity (`NoCap`), there is a byte list `v` with
+* `S.MainDenotes inp v`: the emitted main applied to the input denotes what `v` denotes, and
+* if `v` fits the output block, the code compiled from `src` finishes with `v` there (`Finishes`: the full
+  `CompileCorrect` conclusion).
+TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
+produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
+The only hypotheses are `emitXs src = .ok o` and `Close.PreludeOk pre envPre` (see `nano_close`). -/
+theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
+    (hemit : emitXs src = .ok o)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨src⟩ = some compiled → NoCap src inp →
+        StartCorrect machine startState call compiled.code inp →
+        memoryNeeded compiled inp ≤ call.workLength →
+        ∃ v : List UInt8, S.MainDenotes inp v ∧
+          (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
+  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
+  refine ⟨⟨kf, M, hP, hδ⟩, fun compiled inp s call hc hcap hst hmem => ?_⟩
+  have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
+  obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
+  refine ⟨v, fun φ ρ => ?_, fun hfit => entrySrc H hemit hc hin hcap hev hst hfit hmem⟩
+  obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
+  obtain ⟨Y, dY⟩ := henc v φ ρ
+  exact ⟨x, Y, dx, dY, hY Y dY⟩
+
+/-- **`nano_correct` with a loader contract** (the DeepMind ARM back-end's form): the extra premise is `LoaderMaps`. -/
+theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
+    (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨src⟩ = some compiled → NoCap src inp →
+        StartCorrect machine startState call compiled.code inp →
+        LoaderMaps Xp Wp startState call compiled.code →
+        memoryNeeded compiled inp ≤ call.workLength →
+        ∃ v : List UInt8, S.MainDenotes inp v ∧
+          (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
+  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
+  refine ⟨⟨kf, M, hP, hδ⟩, fun compiled inp s call hc hcap hst hload hmem => ?_⟩
+  have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
+  obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
+  refine ⟨v, fun φ ρ => ?_, fun hfit => entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem⟩
+  obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
+  obtain ⟨Y, dY⟩ := henc v φ ρ
+  exact ⟨x, Y, dx, dY, hY Y dY⟩
 
 end Joint

@@ -260,7 +260,7 @@ theorem kindB_off {R : List (List Ent)} : ∀ (x : RK), AvoidK sig kf L x →
   | .lp .., _ => rfl
 
 /-- a loop group's check, at the table of the names before it (`Close.LoopGroup`; ALT-B's `lpAt_of_full`) -/
-def LpOk (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+def LpOkA (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (R : List (List Ent)) (ys : List RK) : RK → Prop
   | .lp nS rest res z s iz isu sAux hint =>
     lpB (tabB tabF (ys.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
@@ -271,7 +271,7 @@ the names of itself and the records after it, and each loop group passes at the 
 theorem allSuf_full {tabF : Tab} {R : List (List Ent)} : ∀ (xs : List RK),
     (∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf R x = true) →
     (∀ x ys, x :: ys <:+ xs → AvoidK sig kf (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x) →
-    (∀ x ys, x :: ys <:+ xs → LpOk tabF eqs K sig kf R ys x) →
+    (∀ x ys, x :: ys <:+ xs → LpOkA tabF eqs K sig kf R ys x) →
     allSuf tabF eqs K sig kf R xs = true
   | [], _, _, _ => rfl
   | x :: xs, hk, hav, hlp => by
@@ -366,12 +366,12 @@ theorem avoidK_of {sig : String → Option (List Sh × Sh)} {kf : Nat} {L : Name
 
 /-- **`ProgCk`'s `allSuf` conjunct, from the full table**: given `ProgCk`'s first conjunct (every record name is a
 `closeName`), `kindB` at `tabF` for every non-loop record, the program part of the avoidance at every suffix, and the
-loop groups' own check (`LpOk`, ALT-B) -/
+loop groups' own check (`LpOkA`, ALT-B) -/
 theorem allSuf_prog {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
     {kf : Nat} {xs : List RK} (hR : (recNames (xs.map RK.toG)).all closeName = true)
     (hk : ∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf (xs.map RK.toG) x = true)
     (hav : ∀ x ys, x :: ys <:+ xs → AvoidP (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x)
-    (hlp : ∀ x ys, x :: ys <:+ xs → LpOk tabF eqs K sig kf (xs.map RK.toG) ys x) :
+    (hlp : ∀ x ys, x :: ys <:+ xs → LpOkA tabF eqs K sig kf (xs.map RK.toG) ys x) :
     allSuf tabF eqs K sig kf (xs.map RK.toG) xs = true :=
   allSuf_full xs hk (fun x ys h => avoidK_of (noPre_suffix hR (h.map _)) x (hav x ys h)) hlp
 

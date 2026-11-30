@@ -12,8 +12,7 @@ universe w
 /-- **the end-to-end theorem on Sail ARM, checker-free per program**. For the reading, see `JointCloseDM.joint_close_dm`. -/
 theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -24,8 +23,23 @@ theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes Proven.Top.armSail startState call v finishState) ∧
         DenotesMainV M inp v :=
-  nano_close V ArmSail.C_correct_native_release_armSail src hemit hpre hsuf
+  nano_close V ArmSail.C_correct_native_release_armSail src hemit hpre
 
 #print axioms joint_close_sail
+
+/-- **the headline theorem on Sail ARM** (`Joint.nano_correct` with `compileNano` on `armSail`) -/
+theorem nano_correct_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
+    (hemit : emitXs src = .ok o)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (inp : List UInt8) (startState : Proven.Top.armSail.State) (call : Call),
+        compileNano ⟨src⟩ = some compiled → NoCap src inp →
+        StartCorrect Proven.Top.armSail startState call compiled.code inp →
+        memoryNeeded compiled inp ≤ call.workLength →
+        ∃ v : List UInt8, S.MainDenotes inp v ∧
+          (v.length ≤ call.outputLength → ∃ finishState, Finishes Proven.Top.armSail startState call v finishState) :=
+  nano_correct V ArmSail.C_correct_native_release_armSail src hemit hpre
+
+#print axioms nano_correct_sail
 
 end JointCloseSail
