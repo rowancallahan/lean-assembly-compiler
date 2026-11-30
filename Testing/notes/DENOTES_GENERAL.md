@@ -304,7 +304,7 @@ Remaining fields:
    - `conv_rdN` by induction on the list, with `lit0`/`litS` on the index;
    - `case_rd`, with the new heads in `tab` (a hypothesis like `htabE`).
 2. ~~**`len`**~~ done by EXPR-1 (`GenLen.case_len`; wired in). `len'` still open. Old plan, **`len`/`len'`**: library `conv_len` (+ `len'` with `List.length` on Nat).
-3. **`ite`**: `ite_lt`/`cond_t`/`cond_f`/`conv_ble` from the library, plus a `==` variant (`Nat.beq` recursion). The
+3. ~~**`ite`** on UInt64 `<`~~ done (§8.3); still open: `ite` on Nat `<` and on `==`. Old plan, **`ite`**: `ite_lt`/`cond_t`/`cond_f`/`conv_ble` from the library, plus a `==` variant (`Nat.beq` recursion). The
    `RB` facts in `Cases.iteT/iteF` already carry the operands.
 4. **pairs**: `Prod.mk` head, per-shape `fst_mk`/`snd_mk` equations (generated in `auxEqs`), and an `xsh` check
    `A = shTy l ∧ B = shTy r` on `Prod.casesOn`. `case_cases` is then like `case_lt`, with two env slots.
@@ -321,3 +321,22 @@ have no heads in the tab. Fix:
 - `GenMain.hty_flat` proves the typing for flat values from `htabE`. `encB` is no longer a parameter.
 - New hypothesis of `general_frag`: `sigFlatB o = true` (a Bool check that every def signature is flat).
 - When pairs or buffers enter the fragment, widen `flatSh` and add the matching typing lemma.
+
+### 8.3 `ite` on UInt64 `<` (`GenIte.case_ite`)
+- `N` lifts each `ite` branch into an aux def: `kbname Γ e true/false`, with equation `kb_eq : ∀ env, kb env = N branch`
+  (in `auxEqs`). So the closed instance `ite T (a<b) (decLt a b) (kb_t env) (kb_e env)` is typed whichever branch
+  runs.
+- `xsh` accepts `ite` only in a canonical form:
+  - level `[1]`, `T = shTy s`, and `s` flat;
+  - the condition is `@LT.lt UInt64 instLTUInt64 a b`, with both operands UInt64;
+  - the instance is `UInt64.decLt a b` with the SAME operands. Programs whose condition operands start with an
+    unused `have` (the emitter's `dropHead`) are therefore outside the fragment.
+- New hypotheses of `general_frag`:
+  - `hGI : GenIte.thmsI ⊆ thms`. These are the per-shape `ite_lt.{u64,nat,lu8}`, `cond_t.*` and `cond_f.*`, i.e. the
+    monomorphic instances of TinyG's `ite_lt_gen`/`cond_*_gen`, plus `GenRd.thmsG3`.
+  - `hK : GenIte.KbHeads tab thms`: each stored `kb…eq`'s aux def is a head of `tab` at the equation's telescope.
+- The proof:
+  1. `conv_iteLt` reduces the closed instance to the chosen branch's aux call, and then the stored `kb_eq` gives that
+     branch's normal form.
+  2. The condition operands are replaced by their values' encodings, by denotation only (`den_ite_swap`).
+- `RB` now also carries the operands' `Ev` facts. They rule out the Nat disjunct via `ev_sh`.

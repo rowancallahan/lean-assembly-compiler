@@ -4,7 +4,7 @@ The normal form lifts each branch into an aux def (`GenNorm.kbname`, `kb_eq : kb
 instance `ite T (a < b) (decLt a b) (kb_t env) (kb_e env)` is typed whichever branch runs: the aux heads are in the
 program's table (`KbHeads`). Stored equations, per result shape (`ite_lt.<s>`, `cond_t.<s>`, `cond_f.<s>`), are the
 monomorphic instances of DENOTES-4's `ite_lt_gen`/`cond_t_gen`/`cond_f_gen` (Testing/denotes_real/TinyG.lean). -/
-import Bridge.GenMain
+import Bridge.GenRd
 
 namespace Bridge.GenIte
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -15,6 +15,19 @@ open Bridge.Real.Tiny (natC)
 
 universe w
 variable {V : Type w} [SetTheory V]
+
+/-! ## flat values (shared with `GenMain`) -/
+
+/-- the flat values' encodings are typed by the prelude (hence by any table extending it) -/
+theorem hty_flat {tab : Tab} (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) {encB : List UInt64 → Expr} :
+    ∀ v, flatSh (valSh v) = true → HasTy tab NanoLDen.eqs [] (encV encB v) (trS (valSh v))
+  | .w _, _ => TabMono.hasTy_mono htabE (NanoLDen.hty_u64of .lit)
+  | .n _, _ => TabMono.hasTy_mono htabE .lit
+  | .l bs, _ => TabMono.hasTy_mono htabE (NanoLDen.hty_encL bs)
+  | .b _, h | .p _ _, h => by simp [valSh, flatSh] at h
+
+theorem hG2 : ∀ t ∈ thmsG2, t ∈ GenRd.thmsG3 := fun t ht => by
+  simp only [GenRd.thmsG3, List.mem_cons]; exact Or.inr (Or.inr (Or.inr ht))
 
 def iteTC (T c d t e : Expr) : Expr := Engine.apps (.const (nm "ite") [AddOne.L1]) [T, c, d, t, e]
 def condTC (T c t e : Expr) : Expr := Engine.apps (.const (nm "cond") [AddOne.L1]) [T, c, t, e]
@@ -85,7 +98,7 @@ include htabE hG
 
 theorem libC {a b T : Expr} (c : C a b T) : Conv tab NanoLDen.eqs thms [] a b T :=
   TabMono.conv_mono htabE (Conv.mono (fun t ht => hG t (by
-    simp only [thmsI, List.mem_append]; exact .inr (GenMain.hG2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))))) c)
+    simp only [thmsI, List.mem_append]; exact .inr (hG2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))))) c)
 
 /-- `ite (x < y) (decLt x y) t e` on encoded operands is `t` if `x < y`, else `e` -/
 theorem conv_iteLt {s : Sh} (hs : flatSh s = true) (x y : Nat) (hx : x < big) (hy : y < big) {t e : Expr}
@@ -121,4 +134,205 @@ theorem conv_iteLt {s : Sh} (hs : flatSh s = true) (x y : Nat) (hx : x < big) (h
     simpa [condTT, condTC, substB_apps, substB, trS_sub hs, boolC] using c3
 end conv
 
+
+/-! ## the branch aux heads -/
+
+def isKb : Name → Bool
+  | .str (.str .anonymous "kb") _ => true
+  | _ => false
+
+/-- every stored branch equation's aux def is a head of the table, at the equation's telescope (a Bool check) -/
+def KbHeads (tab : Tab) (thms : List Thm) : Prop :=
+  ∀ t ∈ thms, ∀ n, t.n = n.str "eq" → isKb n = true → tab n = some ⟨[], t.Ts, t.S⟩
+
+section heads
+variable {tab : Tab} (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) {encB : List UInt64 → Expr}
+include htabE
+
+theorem argsTy_flat : ∀ (ws : List ExprSpec.V) (done : List Expr), (∀ w ∈ ws, flatSh (valSh w) = true) →
+    ArgsTy tab NanoLDen.eqs [] [] [] (ws.map (fun v => trS (valSh v))) (ws.map (encV encB)) done
+  | [], _, _ => .nil
+  | w :: ws, done, hf => by
+    have hw := hf w List.mem_cons_self
+    refine .cons ?_ (argsTy_flat ws _ (fun v hv => hf v (List.mem_cons_of_mem _ hv)))
+    rw [trS_fix htabE hw]; exact hty_flat htabE w hw
+
+theorem hty_kb {n : Name} {ws : List ExprSpec.V} {s : Sh} (hs : flatSh s = true)
+    (hk : tab n = some ⟨[], ws.map (fun v => trS (valSh v)), trS s⟩) (hw : ∀ w ∈ ws, flatSh (valSh w) = true) :
+    HasTy tab NanoLDen.eqs [] (Engine.apps (.const n []) (ws.map (encV encB))) (trS s) := by
+  have := HasTy.head (us := []) (as := ws.map (encV encB)) hk rfl (argsTy_flat htabE ws [] hw)
+  rwa [trS_fix htabE hs] at this
+end heads
+
+/-- replacing the operands of the condition and of its instance by terms with the same denotations -/
+theorem den_ite_swap {env : Env} {M : Model V env} {φ ρ} {H T0 Lh Dh P Q a1 a2 b1 b2 K1 K2 : Expr} {X Xa Xb : V}
+    (hd : Denotes M.cval env φ ρ (Engine.apps H [T0, Engine.apps Lh [P, Q, a1, b1], Engine.apps Dh [a1, b1], K1, K2]) X)
+    (ha1 : Denotes M.cval env φ ρ a1 Xa) (ha2 : Denotes M.cval env φ ρ a2 Xa)
+    (hb1 : Denotes M.cval env φ ρ b1 Xb) (hb2 : Denotes M.cval env φ ρ b2 Xb) :
+    Denotes M.cval env φ ρ (Engine.apps H [T0, Engine.apps Lh [P, Q, a2, b2], Engine.apps Dh [a2, b2], K1, K2]) X := by
+  obtain ⟨F, zs, dF, dz, rfl⟩ := apps_inv hd
+  cases dz with
+  | cons d0 dz => cases dz with
+    | cons dc dz => cases dz with
+      | cons dd dz =>
+        have dc' := den_apps_last2 (L := [P, Q]) (f1 := a2) (f2 := b2) (by simpa [Engine.apps] using dc) ha1 ha2 hb1 hb2
+        have dd' := den_apps_last2 (L := []) (f1 := a2) (f2 := b2) (by simpa [Engine.apps] using dd) ha1 ha2 hb1 hb2
+        exact den_apps dF (.cons d0 (.cons (by simpa [Engine.apps] using dc') (.cons (by simpa [Engine.apps] using dd') dz)))
+
+theorem apps_spine : ∀ e : X, ExprSpec.apps (ExprSpec.spine e).1 (ExprSpec.spine e).2 = e
+  | .app f a => by
+    have := apps_spine f
+    simp only [ExprSpec.spine]
+    rw [show ExprSpec.apps (ExprSpec.spine f).1 ((ExprSpec.spine f).2 ++ [a]) =
+      .app (ExprSpec.apps (ExprSpec.spine f).1 (ExprSpec.spine f).2) a by simp [ExprSpec.apps, List.foldl_append], this]
+  | .bv _ | .c _ _ | .nat _ | .lam _ _ | .pi _ _ | .lt _ _ _ _ => rfl
+
+theorem trName_ite : trName "ite" = nm "ite" := by decide +kernel
+theorem trName_lt : trName "LT.lt" = nm2 "LT" "lt" := by decide +kernel
+theorem trName_iltu : trName "instLTUInt64" = nm "instLTUInt64" := by decide +kernel
+theorem trName_declt : trName "UInt64.decLt" = nm2 "UInt64" "decLt" := by decide +kernel
+
+/-- what the shape check knows about a checked `ite` -/
+theorem ite_shape {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {ls : List Nat} {T c d t e : X}
+    {sh : Sh} (hx : xsh sig (k + 1) Γ (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) = some sh) :
+    ∃ A B, c = ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B] ∧
+      d = ExprSpec.apps (.c "UInt64.decLt" []) [A, B] ∧ xsh sig k Γ A = some .uw ∧ xsh sig k Γ B = some .uw ∧
+      xsh sig k Γ t = some sh ∧ xsh sig k Γ e = some sh ∧ flatSh sh = true ∧ ls = [1] ∧ T = shTy sh := by
+  rw [xsh_apps] at hx
+  simp only [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
+  split at hx
+  · rename_i a b ha hb
+    split at hx
+    · rename_i hc
+      obtain ⟨rfl, rfl, rfl, hfa, hic⟩ := hc
+      cases hx
+      unfold iteCond at hic
+      split at hic
+      · rename_i ls' T' I A B hsp
+        simp only [decide_eq_true_eq] at hic
+        obtain ⟨rfl, rfl, rfl, rfl, hA, hB⟩ := hic
+        refine ⟨A, B, ?_, rfl, hA, hB, ha, hb, hfa, rfl, rfl⟩
+        rw [← apps_spine c, hsp]
+      · cases hic
+    · cases hx
+  · cases hx
+
+section sem
+variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
+  {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
+  {pins : List NatOpPinSet} {ds : Array Declaration}
+  (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
+  {tab : Tab} (htab : TabOk M tab) (heqs : EqsOk M NanoLDen.eqs)
+  (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+  (hps : ProgSh (progOf o) (sigOf o))
+  (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hG : ∀ t ∈ thmsI, t ∈ thms)
+  (hK : KbHeads tab thms)
+include acc hP hnat htab heqs hthms hps htabE hG hK
+
+/-- **`ite` on a UInt64 `<`**, either branch -/
+theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e : X} {r : ExprSpec.V}
+    (hrb : GenR.RB M φ encB o kf thms vs c bb) (hbr : GenR.R M φ encB o kf thms vs (if bb then t else e) r) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r := by
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+  obtain ⟨A, B, rfl, rfl, hA, hB, ht, he, hfa, rfl, rfl⟩ := ite_shape hx
+  -- the operands' facts
+  obtain ⟨x, y, hRa, hRb, hbb⟩ : ∃ x y, GenR.R M φ encB o (k + 1) thms vs A (.w x) ∧
+      GenR.R M φ encB o (k + 1) thms vs B (.w y) ∧ bb = decide (x < y) := by
+    rcases hrb with ⟨ls0, T0, I0, a0, b0, x, y, hc0, -, -, h1, h2, hb⟩ | ⟨ls0, T0, I0, a0, b0, x, y, hc0, e1, -, -, -, -⟩ |
+        ⟨ls0, ls1, B0, T0, I0, a0, b0, tr0, x, y, hc0, -⟩ | ⟨ls0, ls1, B0, T0, I0, a0, b0, tr0, x, y, hc0, -⟩
+    · obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hc0
+      simp only [List.cons.injEq] at h
+      obtain ⟨-, -, rfl, rfl, -⟩ := h
+      exact ⟨x, y, h1, h2, hb⟩
+    · obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hc0
+      simp only [List.cons.injEq] at h
+      obtain ⟨-, -, rfl, rfl, -⟩ := h
+      have := ev_sh hps e1 k .uw hA
+      simp [valSh] at this
+    all_goals (have := (Bridge.Real.NanoTiny.apps_c_inj hc0).1; simp at this)
+  have hE : ExprSpec.apps (.c "ite" [1]) [shTy sh, ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B],
+      ExprSpec.apps (.c "UInt64.decLt" []) [A, B], t, e] =
+      .app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B]))
+        (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e := rfl
+  rw [hE] at hnc haux ⊢
+  simp [noNC, ExprSpec.apps, outside] at hnc
+  obtain ⟨⟨⟨-, hnA, hnB⟩, hnt⟩, hne⟩ := hnc
+  rw [auxEqs] at haux
+  simp only [xsh_mono ht] at haux
+  -- the aux facts
+  have hLt := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (n := "LT.lt") (by decide)
+    [U, .c "instLTUInt64" [], A, B] (.c "LT.lt" [0]) rfl
+  have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
+    haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [h'])))
+  have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
+    haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [h'])))
+  have hkT : auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) true) (vs.map valSh) sh (N (vs.map valSh) t) ∈ thms := haux _ (by simp)
+  have hkE : auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) false) (vs.map valSh) sh (N (vs.map valSh) e) ∈ thms := haux _ (by simp)
+  have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
+  have hauxe : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
+  -- the operands and the branch
+  obtain ⟨Xa, dA, eA⟩ := R_main hnA hRa hfl .uw (xsh_mono hA) hauxA ρ
+  obtain ⟨Xb, dB, eB⟩ := R_main hnB hRb hfl .uw (xsh_mono hB) hauxB ρ
+  have hbr' := R_main (e := if bb then t else e) (by cases bb <;> simpa) hbr hfl sh
+    (by cases bb <;> simpa using xsh_mono (by assumption)) (by cases bb <;> simpa using (by assumption)) ρ
+  -- the branch heads and equations at the env's encodings
+  have hflr : ∀ v ∈ vs.reverse, flatSh (valSh v) = true := fun v hv => hfl v (List.mem_reverse.1 hv)
+  have hTs : ∀ (b : Bool) (rhs : Expr), (auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) b) (vs.map valSh) sh rhs).Ts =
+      vs.reverse.map (fun v => trS (valSh v)) := by intro b rhs; simp [auxThm, List.map_reverse]
+  have hkb : ∀ (b : Bool) (rhs : Expr), auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) b) (vs.map valSh) sh rhs ∈ thms →
+      HasTy tab NanoLDen.eqs [] (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) b) []) (vs.reverse.map (encV encB))) (trS sh) ∧
+      Conv tab NanoLDen.eqs thms [] (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) b) []) (vs.reverse.map (encV encB)))
+        (substB (vs.map (encV encB)) rhs) (trS sh) := by
+    intro b rhs hm
+    have hk := hK _ hm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) b) rfl (by cases b <;> rfl)
+    rw [hTs] at hk
+    refine ⟨hty_kb htabE hfa hk hflr, ?_⟩
+    have c := Conv.inst (tab := tab) (eqs := NanoLDen.eqs) (thms := thms) (Γ := [])
+      (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE) _ hflr)
+    have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]
+    simp only [auxThm, e1, substB_apps] at c
+    rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst] at c
+    simpa [List.map_reverse] using c
+  obtain ⟨htT, cT⟩ := hkb true _ hkT
+  obtain ⟨htE, cE⟩ := hkb false _ hkE
+  -- the closed `ite`, then the stored branch equation
+  have hx' := x.toNat_lt; have hy' := y.toNat_lt
+  have ci := conv_iteLt htabE (fun t' h' => hG t' h') hfa x.toNat y.toNat hx' hy' htT htE
+  have hlt : x < y ↔ x.toNat < y.toNat := UInt64.lt_iff_toNat_lt
+  obtain ⟨X, d1, d2⟩ : ∃ X, Denotes M.cval env φ ρ (iteTC (trS sh) (ltC (u64ofC (litC x.toNat)) (u64ofC (litC y.toNat)))
+      (decC (u64ofC (litC x.toNat)) (u64ofC (litC y.toNat)))
+      (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) true) []) (vs.reverse.map (encV encB)))
+      (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B])) (ExprSpec.apps (.c "UInt64.decLt" []) [A, B])) t) e) false) []) (vs.reverse.map (encV encB)))) X ∧
+      Denotes M.cval env φ ρ (substB (vs.map (encV encB)) (N (vs.map valSh) (if bb then t else e))) X := by
+    have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+    cases bb with
+    | true =>
+      have hxy : x.toNat < y.toNat := hlt.1 (by simpa using hbb.symm)
+      rw [if_pos hxy] at ci
+      obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
+      exact ⟨X, d1, by simpa using d2⟩
+    | false =>
+      have hxy : ¬ x.toNat < y.toNat := fun h => by simp [hlt.2 h] at hbb
+      rw [if_neg hxy] at ci
+      obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
+      exact ⟨X, d1, by simpa using d2⟩
+  obtain ⟨Y, dY1, dY2⟩ := hbr'
+  obtain rfl := Denotes_functional d2 dY1
+  refine ⟨X, ?_, dY2⟩
+  -- the normal form of the `ite` at the env is the closed one with the operands in place of their values
+  rw [N]
+  simp only [substB_apps, List.map_cons, List.map_nil]
+  rw [N_spine (n := "LT.lt") ⟨by decide, by decide⟩ _ (.c "LT.lt" [0]) rfl,
+    N_spine (n := "UInt64.decLt") ⟨by decide, by decide⟩ _ (.c "UInt64.decLt" []) rfl]
+  rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst]
+  have hT : substB (vs.map (encV encB)) (tr (shTy sh)) = trS sh := trS_sub hfa _
+  rw [hT]
+  simp only [substB_apps, List.map_cons, List.map_nil, List.map_reverse]
+  refine den_ite_swap (a1 := u64ofC (litC x.toNat)) (b1 := u64ofC (litC y.toNat)) ?_ eA dA eB dB
+  simpa [iteTC, ltC, decC, N, U, trName_ite, trName_lt, trName_iltu, trName_declt, trName_u64, trLevel, substB,
+    NanoDen.u64C, Engine.apps, List.map_reverse, AddOne.L1] using d1
+end sem
 end Bridge.GenIte
