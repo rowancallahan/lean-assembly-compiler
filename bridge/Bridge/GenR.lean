@@ -184,8 +184,8 @@ def R : List ExprSpec.V → X → ExprSpec.V → Prop
   | vs, .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s), r =>
     (vs[fi]? = some (.n 0) ∧ R vs z r) ∨ (∃ k, vs[fi]? = some (.n (k + 1)) ∧ R (.n k :: vs) s r)
   | vs, e, r => (∀ v ∈ vs, flatSh (valSh v) = true) → ∀ sh, noNC e = true → xsh (sigOf o) kf (vs.map valSh) e = some sh →
-      (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) e, t ∈ thms) →
-      Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) e)) r
+      ∀ (d : Name) (i : Nat), (∀ t ∈ auxEqs (sigOf o) kf d i (vs.map valSh) e, t ∈ thms) →
+      Same M φ encB (substB (vs.map (encV encB)) (N d i (vs.map valSh) e)) r
 
 /-- a condition's operands satisfy `R`, and the Boolean is the comparison of their values -/
 def RB (vs : List ExprSpec.V) (c : X) (bb : Bool) : Prop :=
@@ -276,7 +276,7 @@ theorem final_of_same {env : Env} {M : Model V env} {φ : LevelParam → Nat} {e
   cases dF with
   | const hf hl => exact .app (.const hf hl) .bvar
 
-theorem N_mainX : N [.ls] NanoTiny.mainX = .app (.const (nm "m") []) (.bvar 0) := by decide +kernel
+theorem N_mainX : N .anonymous 0 [.ls] NanoTiny.mainX = .app (.const (nm "m") []) (.bvar 0) := by decide +kernel
 
 /-- **THE GENERAL THEOREM (semantic form)**: for any emitted program `o`, given the per-rule lemmas and the
 main's shape check, every run of `m` is the con-leche denotation of `m` at the input -/
@@ -288,8 +288,9 @@ theorem general {env : Env} (M : Model V env) (φ : LevelParam → Nat) {encB : 
     ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
       ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
   have hR := ev_R hcases hev
-  have hS : Same M φ encB (substB [encL inp] (N [.ls] NanoTiny.mainX)) (.l out) :=
-    hR (by simp [valSh, flatSh, baseSh]) .ls (by decide) hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
+  have hS : Same M φ encB (substB [encL inp] (N .anonymous 0 [.ls] NanoTiny.mainX)) (.l out) :=
+    hR (by simp [valSh, flatSh, baseSh]) .ls (by decide) hm .anonymous 0
+      (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
   rw [N_mainX] at hS
   exact final_of_same hS ρ
 
