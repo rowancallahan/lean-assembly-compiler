@@ -476,3 +476,29 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
     The proof is unaffected, since it never reads stored values.
   - Keep the original values and change con-leche's defeq strategy upstream.
   Option (ii) changes §5.4's "defs stored with ORIGINAL values", so it is the owner's/lead's decision.
+
+### 8.15 Decision: option (ii). This reverses the "ORIGINAL values" point of §5.4
+- **Lead's decision (provisional):** con-leche is not changed. Program defs and aux defs are stored with lifted
+  (N-form) values. The theorem must still be about the ORIGINAL emitted `Expr`, so a meaning link is required.
+- **Why §5.4 is reversed:** §8.14 shows that con-leche checks of equations exposing `Prod.casesOn` on an expensive
+  closed scrutinee (a fuel literal) take more than 60–120 s per def when the def keeps its original value. Lifted
+  values check in 0.03 s.
+- **Link chosen: (b), per-def Lean-kernel proofs that `emitted = N(emitted)`.** (a) is not chosen. (a) would be a
+  general semantic theorem over every con-leche model, `Denotes (N e) = Denotes e`, covering the
+  let/λ/casesOn/ite semantics. That is days of work.
+- **Cost of (b)**, measured on the toy (`g` with its original value `Prod.casesOn (bigl F x) f`, lifted `g3 = kc x (bigl F x)`):
+
+  | proof of `∀ x, g x = g3 x` | F = 3·10⁵ | F = 2²⁴ |
+  |---|---|---|
+  | kernel `rfl` / `decide`-style defeq | — | 92 s, then OOM |
+  | `show <body>` on `g x`, then `rw [kc_def]` (K1) | 11 s | (∝ F) |
+  | `rw [g_def, g3_def]` with `g_def : g = fun x => <body> := rfl`, then `rw [kc_def]` (K4/K5) | 0.28 s | 0.29 s |
+
+  The cheap form never whnf's an application of `g`. The delta happens at the bare constant (`g = λ…`). Every other
+  step is a rewrite with aux equations over variables (`kc_def : ∀ x p, kc x p = …`). So the cost does not depend on
+  the fuel literal.
+- **Shape of the per-def proof**, which the generator emits:
+  `f_def : f = λ ps. body := rfl`, `fN_def : fN = λ ps. N body := rfl`, then
+  `∀ ps, f ps = fN ps := by intro; rw [f_def, fN_def]; simp only [k_defs…]`.
+  Here simp only unfolds aux defs forward on the N side only, which is first-order. An open risk is the `decOf`
+  instances, which must close by reducible defeq. They are tested on a real def first.
