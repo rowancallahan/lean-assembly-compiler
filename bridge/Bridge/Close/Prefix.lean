@@ -421,4 +421,136 @@ theorem off_suffix {P S : List (List Ent)} (hnd : (recNames (P ++ S)).Nodup) {n 
     · exact absurd rfl ((List.nodup_append.mp hnd).2.2 n hn n hm)
     · exact absurd (List.mem_append_right _ hm) hn
 
+/-! ## deps-first lists (naming-independent)
+
+`DF ext reads keys l`: every name an element reads is external (`ext`) or a key of an earlier element. It composes
+over `++` (`df_append`) and gives the suffix avoidance `allSuf_of_full` asks for (`df_suffix`). -/
+
+def DF {α : Type} (ext : Name → Prop) (reads keys : α → List Name) : List α → Prop
+  | [] => True
+  | x :: l => (∀ n ∈ reads x, ext n) ∧ DF (fun n => ext n ∨ n ∈ keys x) reads keys l
+
+theorem df_mono {α : Type} {reads keys : α → List Name} :
+    ∀ {l : List α} {ext ext' : Name → Prop}, (∀ n, ext n → ext' n) → DF ext reads keys l → DF ext' reads keys l
+  | [], _, _, _, _ => trivial
+  | _ :: l, _, _, h, ⟨h1, h2⟩ => ⟨fun n hn => h n (h1 n hn), df_mono (l := l) (fun n => Or.imp_left (h n)) h2⟩
+
+theorem df_append {α : Type} {reads keys : α → List Name} :
+    ∀ {l1 l2 : List α} {ext : Name → Prop}, DF ext reads keys l1 →
+      DF (fun n => ext n ∨ n ∈ l1.flatMap keys) reads keys l2 → DF ext reads keys (l1 ++ l2)
+  | [], l2, ext, _, h2 => df_mono (fun n h => h.elim id (fun h => by simp at h)) h2
+  | x :: l1, l2, ext, ⟨h1, h1'⟩, h2 => ⟨h1, df_append h1' (df_mono (fun n h => by
+      simp only [List.flatMap_cons, List.mem_append] at h
+      rcases h with h | h | h
+      · exact .inl (.inl h)
+      · exact .inl (.inr h)
+      · exact .inr h) h2)⟩
+
+/-- **deps-first gives suffix avoidance**: with distinct keys and external names off the keys, no element reads a
+key of its own suffix -/
+theorem df_suffix {α : Type} {reads keys : α → List Name} :
+    ∀ {l : List α} {ext : Name → Prop}, DF ext reads keys l → (l.flatMap keys).Nodup →
+      (∀ n, ext n → n ∉ l.flatMap keys) →
+      ∀ x S, (x :: S) <:+ l → ∀ n ∈ reads x, n ∉ (x :: S).flatMap keys
+  | [], _, _, _, _, x, S, h => by simp at h
+  | y :: l, ext, ⟨h1, h2⟩, hnd, hext, x, S, h => by
+    rw [List.flatMap_cons] at hnd
+    rcases List.suffix_cons_iff.mp h with h | h
+    · cases h
+      intro n hn
+      exact hext n (h1 n hn)
+    · refine df_suffix h2 (List.nodup_append.mp hnd).2.1 (fun n hn hm => ?_) x S h
+      rcases hn with hn | hn
+      · exact hext n hn (by rw [List.flatMap_cons]; exact List.mem_append_right _ hm)
+      · exact (List.nodup_append.mp hnd).2.2 n hn n hm rfl
+
+/-- **`allSuf` with no prefix tables and no order Bool**: full-table `kindB`, a read-set `reads` that bounds what
+`kindB` reads of the table (`hrd`), deps-first order of the records, distinct record names, and external names
+(the prelude's) off the record names -/
+theorem allSuf_of_df {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
+    {kf : Nat} {R : List (List Ent)} (xs : List RK) (reads : RK → List Name) (ext : Name → Prop)
+    (hk : ∀ x ∈ xs, kindB tabF eqs K sig kf R x = true)
+    (hrd : ∀ x ∈ xs, ∀ L : Name → Bool, (∀ n ∈ reads x, L n = false) → x.Av L sig kf)
+    (hdf : DF ext reads (fun x => gNames x.toG) xs) (hnd : (recNames (xs.map RK.toG)).Nodup)
+    (hext : ∀ n, ext n → n ∉ recNames (xs.map RK.toG)) :
+    allSuf tabF eqs K sig kf R xs = true := by
+  have e : ∀ l : List RK, recNames (l.map RK.toG) = l.flatMap fun x => gNames x.toG := fun l => by
+    simp [recNames, List.flatMap_map]
+  rw [e] at hnd hext
+  refine allSuf_of_full xs hk fun x S h => hrd x (h.mem List.mem_cons_self) _ fun n hn => ?_
+  have := df_suffix hdf hnd hext x S h n hn
+  rw [e]
+  simpa using this
+
+/-! ## the read-set of a record -/
+
+/-- the constants of a term (those `avoidC` looks at) -/
+def cnsts : Expr → List Name
+  | .const n _ => [n]
+  | .app f a | .lam f a _ | .forallE f a _ => cnsts f ++ cnsts a
+  | _ => []
+
+theorem avoidC_of_cnsts {L : Name → Bool} : ∀ {e : Expr}, (∀ n ∈ cnsts e, L n = false) → avoidC L e = true
+  | .const n _, h => by simp [avoidC, h n (by simp [cnsts])]
+  | .app f a, h | .lam f a _, h | .forallE f a _, h => by
+    simp only [cnsts, List.mem_append] at h
+    simp only [avoidC, Bool.and_eq_true]
+    exact ⟨avoidC_of_cnsts fun n hn => h n (.inl hn), avoidC_of_cnsts fun n hn => h n (.inr hn)⟩
+  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit _, _ | .letE _ _ _, _ | .proj _ _ _, _ => by
+    simp [avoidC]
+
+def cnstsL (es : List Expr) : List Name := es.flatMap cnsts
+
+theorem avoidC_of_cnstsL {L : Name → Bool} {es : List Expr} (h : ∀ n ∈ cnstsL es, L n = false) :
+    ∀ e ∈ es, avoidC L e = true := fun e he =>
+  avoidC_of_cnsts fun n hn => h n (List.mem_flatMap.mpr ⟨e, he, hn⟩)
+
+/-- the `==` terms' constants -/
+def deqCs : List Name := cnstsL (deqThms.flatMap fun t => [t.S, t.lhs, t.rhs])
+
+theorem deqAv_of {L : Name → Bool} (h : ∀ n ∈ deqCs, L n = false) : DeqAv L := fun t ht => by
+  have := avoidC_of_cnstsL h
+  exact ⟨this _ (List.mem_flatMap.mpr ⟨t, ht, by simp⟩), this _ (List.mem_flatMap.mpr ⟨t, ht, by simp⟩),
+    this _ (List.mem_flatMap.mpr ⟨t, ht, by simp⟩)⟩
+
+/-- **everything `kindB` reads of the table**, as names -/
+def RK.reads (sig : String → Option (List Sh × Sh)) (kf : Nat) : RK → List Name
+  | .aux t _ _ => eqName :: cnstsL (thmCts t)
+  | .cs envTs A B S rhs a0 b0 _ _ _ => nm "Prod" :: nm2 "Prod" "mk" :: cnstsL (csCts envTs A B S rhs a0 b0)
+  | .pd ps res b _ _ _ => nm "Prod" :: deqCs ++ cnstsL (nokTs sig kf ps.reverse b) ++
+      (auxRecs sig kf ps.reverse b).map (·.1) ++ cnstsL (N ps.reverse b :: trS res :: ps.map trS)
+  | .it s => nm2 "UInt64" "ofNat" :: deqCs ++ cnsts (trS s)
+
+theorem RK.av_of_reads {sig : String → Option (List Sh × Sh)} {kf : Nat} {L : Name → Bool} :
+    ∀ (x : RK), (∀ n ∈ x.reads sig kf, L n = false) → x.Av L sig kf
+  | .aux t _ _, h => by
+    simp only [RK.reads, List.mem_cons, forall_eq_or_imp] at h
+    exact ⟨avoidC_of_cnstsL h.2, h.1⟩
+  | .cs .., h => by
+    simp only [RK.reads, List.mem_cons, forall_eq_or_imp] at h
+    exact ⟨avoidC_of_cnstsL h.2.2, h.1, h.2.1⟩
+  | .pd ps res b _ _ _, h => by
+    have g : ∀ n, (n = nm "Prod" ∨ n ∈ deqCs ∨ n ∈ cnstsL (nokTs sig kf ps.reverse b) ∨
+        n ∈ (auxRecs sig kf ps.reverse b).map (·.1) ∨ n ∈ cnstsL (N ps.reverse b :: trS res :: ps.map trS)) →
+        L n = false := fun n hn => h n (by simp only [RK.reads, List.mem_cons, List.mem_append, or_assoc]; exact hn)
+    have hr := avoidC_of_cnstsL (L := L) (es := N ps.reverse b :: trS res :: ps.map trS)
+      fun n hn => g n (.inr (.inr (.inr (.inr hn))))
+    exact ⟨g _ (.inl rfl), deqAv_of fun n hn => g n (.inr (.inl hn)),
+      avoidC_of_cnstsL fun n hn => g n (.inr (.inr (.inl hn))),
+      fun p hp => g p.1 (.inr (.inr (.inr (.inl (List.mem_map.mpr ⟨p, hp, rfl⟩))))),
+      hr _ List.mem_cons_self, fun s hs => hr _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hs))), hr _ (by simp)⟩
+  | .it s, h => by
+    have g : ∀ n, (n = nm2 "UInt64" "ofNat" ∨ n ∈ deqCs ∨ n ∈ cnsts (trS s)) → L n = false :=
+      fun n hn => h n (by simp only [RK.reads, List.mem_cons, List.mem_append, or_assoc]; exact hn)
+    exact ⟨deqAv_of fun n hn => g n (.inr (.inl hn)), g _ (.inl rfl), avoidC_of_cnsts fun n hn => g n (.inr (.inr hn))⟩
+
+/-- **`allSuf` from full-table `kindB` and the deps-first order of the records' read-sets** -/
+theorem allSuf_of_order {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
+    {kf : Nat} {R : List (List Ent)} (xs : List RK) (ext : Name → Prop)
+    (hk : ∀ x ∈ xs, kindB tabF eqs K sig kf R x = true)
+    (hdf : DF ext (RK.reads sig kf) (fun x => gNames x.toG) xs) (hnd : (recNames (xs.map RK.toG)).Nodup)
+    (hext : ∀ n, ext n → n ∉ recNames (xs.map RK.toG)) :
+    allSuf tabF eqs K sig kf R xs = true :=
+  allSuf_of_df xs (RK.reads sig kf) ext hk (fun x _ _ h => x.av_of_reads h) hdf hnd hext
+
 end Bridge.Close
