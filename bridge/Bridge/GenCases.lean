@@ -65,59 +65,87 @@ theorem flat_map {vs : List ExprSpec.V} (h : ∀ v ∈ vs, flatSh (valSh v) = tr
 /-- `R` at a term without `Nat.casesOn` is its main branch -/
 theorem R_main {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr} {o : List (String × X × X)}
     {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {e : X} {r : ExprSpec.V} (hnc : noNC e = true)
-    (h : GenR.R M φ encB o kf thms vs e r) (hfl : ∀ v ∈ vs, flatSh (valSh v) = true) : ∀ sh, xsh (sigOf o) kf (vs.map valSh) e = some sh →
-      (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) e, t ∈ thms) →
-      Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) e)) r := by
+    (h : GenR.R M φ encB o kf thms vs e r) (hfl : ∀ v ∈ vs, flatSh (valSh v) = true) : ∀ sh, xsh (sigOf o) kf (vs.map valSh) e = some sh → ∀ (d : Name) (i : Nat) ,
+      (∀ t ∈ auxEqs (sigOf o) kf d i (vs.map valSh) e, t ∈ thms) →
+      Same M φ encB (substB (vs.map (encV encB)) (N d i (vs.map valSh) e)) r := by
   unfold GenR.R at h
   split at h
   · simp [noNC, outside] at hnc
-  · exact fun sh hx ha => h hfl sh hnc hx ha
+  · exact fun sh hx d i ha => h hfl sh hnc hx d i ha
 
 /-! ## more helpers (calls) -/
 
 theorem spine_app_head {g a : X} : (ExprSpec.spine (.app g a)).1 = (ExprSpec.spine g).1 := by
   simp [ExprSpec.spine]
 
-/-- a head-`Prod.casesOn`-free application normalizes pointwise -/
-theorem N_app {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
-    (hg : (ExprSpec.spine g).1 = .c n ls) : N Γ (.app g a) = .app (N Γ g) (N Γ a) := by
-  refine N.eq_9 Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c d t hf => ?_)
+/-- a head-`Prod.casesOn`-free application normalizes pointwise (`.app g a` at `i`: `g` at `i+1`, `a` at `i+1+size g`) -/
+theorem N_app {d : Name} {i : Nat} {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
+    (hg : (ExprSpec.spine g).1 = .c n ls) :
+    N d i Γ (.app g a) = .app (N d (i + 1) Γ g) (N d (i + 1 + size g) Γ a) := by
+  refine N.eq_9 d i Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c dd t hf => ?_)
   · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
   · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
 
-theorem N_spine {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
+/-- the arguments of the spine `ExprSpec.apps g as` at position `i`, each with its preorder position: the head `g`
+sits at `i + as.length`, and `(as ++ [a])`'s last argument at `i + 1 + size (apps g as)` (the `.app` rule) -/
+def spArgs (i : Nat) : X → List X → List (X × Nat)
+  | _, [] => []
+  | g, a :: as => (a, i + as.length + 1 + size g) :: spArgs i (.app g a) as
+
+theorem spArgs_fst (i : Nat) : ∀ (as : List X) (g : X), (spArgs i g as).map Prod.fst = as
+  | [], _ => rfl
+  | a :: as, g => by simp [spArgs, spArgs_fst i as]
+
+/-- `N` on a call spine at `i`: the head at `i + as.length` and the arguments at `spArgs i g as` positions -/
+theorem N_spine {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
     ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
-      N Γ (ExprSpec.apps g as) = Engine.apps (N Γ g) (as.map (N Γ))
+      N d i Γ (ExprSpec.apps g as) =
+        Engine.apps (N d (i + as.length) Γ g) ((spArgs i g as).map (fun p => N d p.2 Γ p.1))
   | [], _, _ => rfl
   | a :: as, g, hg => by
     have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
     have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
-    rw [e, N_spine hn as (.app g a) hg', N_app hn hg]; rfl
+    rw [e, N_spine hn as (.app g a) hg', N_app hn hg]
+    simp only [spArgs, List.map_cons, List.length_cons, Engine.apps]
+    rw [show i + (as.length + 1) = i + as.length + 1 by omega]
 
-theorem N_call {Γ : List Sh} {n : String} {as : List X} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
-    N Γ (ExprSpec.apps (.c n []) as) = Engine.apps (.const (trName n) []) (as.map (N Γ)) := by
+/-- a call of a constant `n` (not `Prod.casesOn`/`ite`) at position `i`: the arguments at `spArgs i (.c n []) as` -/
+theorem N_call {d : Name} {i : Nat} {Γ : List Sh} {n : String} {as : List X} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
+    N d i Γ (ExprSpec.apps (.c n []) as) =
+      Engine.apps (.const (trName n) []) ((spArgs i (.c n []) as).map (fun p => N d p.2 Γ p.1)) := by
   rw [N_spine hn as (.c n []) rfl]; rfl
 
-theorem auxEqs_app {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {g a : X} {n : String}
+/-- `auxEqs` on an application whose head is not special: the two children's, at `i+1` and `i+1+size g` -/
+theorem auxEqs_app {sig : String → Option (List Sh × Sh)} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {g a : X} {n : String}
     {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") (hg : (ExprSpec.spine g).1 = .c n ls) :
-    auxEqs sig k Γ (.app g a) = auxEqs sig k Γ g ++ auxEqs sig k Γ a := by
-  refine auxEqs.eq_4 sig k Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c d t hf => ?_)
+    auxEqs sig k d i Γ (.app g a) = auxEqs sig k d (i + 1) Γ g ++ auxEqs sig k d (i + 1 + size g) Γ a := by
+  refine auxEqs.eq_4 sig k d i Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c dd t hf => ?_)
   · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
   · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
 
-/-- `auxEqs` on such a spine is the arguments' (the head constant has none) -/
-theorem auxEqs_spine {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
-      ∀ t ∈ auxEqs sig k Γ (ExprSpec.apps g as), t ∈ auxEqs sig k Γ g ∨ ∃ a ∈ as, t ∈ auxEqs sig k Γ a
-  | [], _, _, t, ht => .inl ht
-  | a :: as, g, hg, t, ht => by
-    have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
-    rcases auxEqs_spine hn as (.app g a) hg' t ht with h | ⟨a', ha', h⟩
-    · rw [auxEqs_app hn hg] at h
-      rcases List.mem_append.mp h with h | h
-      · exact .inl h
-      · exact .inr ⟨a, List.mem_cons_self, h⟩
-    · exact .inr ⟨a', List.mem_cons_of_mem _ ha', h⟩
+theorem auxEqs_spine_eq {sig : String → Option (List Sh × Sh)} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {n : String}
+    {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
+      auxEqs sig k d i Γ (ExprSpec.apps g as) =
+        auxEqs sig k d (i + as.length) Γ g ++ (spArgs i g as).flatMap (fun p => auxEqs sig k d p.2 Γ p.1)
+  | [], _, _ => by simp [ExprSpec.apps, spArgs]
+  | a :: as, g, hg => by
+    have hg' : (ExprSpec.spine (.app g a) ).1 = .c n ls := by rw [spine_app_head]; exact hg
+    have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
+    rw [e, auxEqs_spine_eq hn as (.app g a) hg', auxEqs_app hn hg]
+    simp only [spArgs, List.flatMap_cons, List.length_cons]
+    rw [show i + (as.length + 1) = i + as.length + 1 by omega]
+    simp
+
+/-- `auxEqs` on such a spine is the head's (none for a constant) or an argument's, at its `spArgs` position -/
+theorem auxEqs_spine {sig : String → Option (List Sh × Sh)} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {n : String}
+    {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") (as : List X) (g : X) (hg : (ExprSpec.spine g).1 = .c n ls) :
+    ∀ t ∈ auxEqs sig k d i Γ (ExprSpec.apps g as),
+      t ∈ auxEqs sig k d (i + as.length) Γ g ∨ ∃ p ∈ spArgs i g as, t ∈ auxEqs sig k d p.2 Γ p.1 := by
+  intro t ht
+  rw [auxEqs_spine_eq hn as g hg] at ht
+  rcases List.mem_append.mp ht with h | h
+  · exact .inl h
+  · obtain ⟨p, hp, h⟩ := List.mem_flatMap.mp h; exact .inr ⟨p, hp, h⟩
 
 /-- `lit (k+1)` and `succ (lit k)` denote the same (`Denotes.natLit`) -/
 theorem den_litS {M : Model V env} {φ ρ} {k : Nat} {X : V} :
@@ -175,32 +203,34 @@ theorem noNC_apps : ∀ (as : List X) (g : X), noNC (ExprSpec.apps g as) = (noNC
     have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
     rw [e, noNC_apps as (.app g a)]; simp [noNC, Bool.and_assoc]
 
-theorem auxEqs_spine_eq {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
-      auxEqs sig k Γ (ExprSpec.apps g as) = auxEqs sig k Γ g ++ as.flatMap (auxEqs sig k Γ)
-  | [], _, _ => by simp [ExprSpec.apps]
-  | a :: as, g, hg => by
-    have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
-    have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
-    rw [e, auxEqs_spine_eq hn as (.app g a) hg', auxEqs_app hn hg]; simp
-
-/-- the arguments of a call, from their `R` facts: the substituted terms and the encodings denote alike -/
+/-- the arguments of a call, from their `R` facts: the substituted terms and the encodings denote alike.
+`qs` are the arguments with their positions (`spArgs`); `hq : qs.map Prod.fst = as`. -/
 theorem pw_den {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
     {o : List (String × X × X)} {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {k : Nat} (hk : kf = k + 1)
-    (hfl : ∀ v ∈ vs, flatSh (valSh v) = true) (ρ : BVarIdx → V) :
-    ∀ {as : List X} {vs' : List ExprSpec.V} {ps : List Sh}, Pw (GenR.R M φ encB o kf thms vs) as vs' →
+    (hfl : ∀ v ∈ vs, flatSh (valSh v) = true) (ρ : BVarIdx → V) (d : Name) :
+    ∀ {as : List X} {vs' : List ExprSpec.V} {ps : List Sh} {qs : List (X × Nat)}, qs.map Prod.fst = as →
+      Pw (GenR.R M φ encB o kf thms vs) as vs' →
       as.all noNC = true → as.mapM (xsh (sigOf o) k (vs.map valSh)) = some ps →
-      (∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) a, t ∈ thms) →
-      ∃ xs, DenL M φ ρ (as.map (fun a => substB (vs.map (encV encB)) (N (vs.map valSh) a))) xs ∧
+      (∀ q ∈ qs, ∀ t ∈ auxEqs (sigOf o) kf d q.2 (vs.map valSh) q.1, t ∈ thms) →
+      ∃ xs, DenL M φ ρ (qs.map (fun q => substB (vs.map (encV encB)) (N d q.2 (vs.map valSh) q.1))) xs ∧
         DenL M φ ρ (vs'.map (encV encB)) xs
-  | [], [], _, .nil, _, _, _ => ⟨[], .nil, .nil⟩
-  | a :: as, v :: vs', ps, .cons h1 h2, hnc, hm, haux => by
+  | [], [], _, qs, hq, .nil, _, _, _ => by
+    cases qs with
+    | nil => exact ⟨[], .nil, .nil⟩
+    | cons _ _ => simp at hq
+  | a :: as, v :: vs', ps, qs, hq, .cons h1 h2, hnc, hm, haux => by
+    cases qs with
+    | nil => simp at hq
+    | cons q qs =>
+    simp only [List.map_cons, List.cons.injEq] at hq
+    obtain ⟨hq1, hq2⟩ := hq
     simp only [List.all_cons, Bool.and_eq_true] at hnc
     simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hm
     obtain ⟨s, hs, ss', hss, rfl⟩ := hm
-    obtain ⟨X, d1, d2⟩ := R_main hnc.1 h1 hfl s (hk ▸ xsh_mono hs) (haux a List.mem_cons_self) ρ
-    obtain ⟨xs, e1, e2⟩ := pw_den hk hfl ρ h2 hnc.2 hss (fun a' ha' => haux a' (List.mem_cons_of_mem _ ha'))
+    subst hq1
+    obtain ⟨X, d1, d2⟩ := R_main hnc.1 h1 hfl s (hk ▸ xsh_mono hs) d q.2 (haux q List.mem_cons_self) ρ
+    obtain ⟨xs, e1, e2⟩ := pw_den hk hfl ρ d hq2 h2 hnc.2 hss (fun a' ha' => haux a' (List.mem_cons_of_mem _ ha'))
     exact ⟨X :: xs, .cons d1 e1, .cons d2 e2⟩
 
 theorem DenL.functional' {env : Env} {M : Model V env} {φ ρ} : ∀ {as : List Expr} {xs ys : List V},
@@ -208,20 +238,29 @@ theorem DenL.functional' {env : Env} {M : Model V env} {φ ρ} : ∀ {as : List 
   | _, _, _, .nil, .nil => rfl
   | _, _, _, .cons d1 r1, .cons d2 r2 => by rw [Denotes_functional d1 d2, DenL.functional' r1 r2]
 
-/-- a body is checkable: plain, or a fuel loop at the top -/
-def BodyOk (sig : String → Option (List Sh × Sh)) (kf : Nat) (ps : List Sh) (res : Sh) (b : X) : Prop :=
+/-- the preorder index of the zero branch `z` of a fuel loop `Nat.casesOn ls Mo (.bv fi) z (λ T. s)` at index 0
+(the `zP` of `defEqs`) -/
+def loopZPos (ls : List Nat) (Mo : X) (fi : Nat) : Nat := 2 + size (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi))
+
+/-- the preorder index of the succ branch's body `s` (the `sP` of `defEqs`) -/
+def loopSPos (ls : List Nat) (Mo : X) (fi : Nat) (z T : X) : Nat :=
+  1 + size (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) + 1 + size T
+
+/-- a body is checkable: plain, or a fuel loop at the top.  `d` is the def's (translated) name: the sc facts are about
+the normal forms at the loop branches' positions (`loopZPos`, `loopSPos`) in def `d` -/
+def BodyOk (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) (ps : List Sh) (res : Sh) (b : X) : Prop :=
   (noNC b = true ∧ xsh sig kf ps.reverse b = some res) ∨
   (∃ ls Mo fi z T s, b = ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T s] ∧ fi + 1 = ps.length ∧
     ps.head? = some .nt ∧ noNC z = true ∧ noNC s = true ∧ xsh sig kf ps.reverse z = some res ∧
-    xsh sig kf (.nt :: ps.reverse) s = some res ∧ sc ps.length (N ps.reverse z) = true ∧
-    sc (ps.length + 1) (N (.nt :: ps.reverse) s) = true)
+    xsh sig kf (.nt :: ps.reverse) s = some res ∧ sc ps.length (N d (loopZPos ls Mo fi) ps.reverse z) = true ∧
+    sc (ps.length + 1) (N d (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s) = true)
 
 /-- **the program-level hypotheses** (decidable per program; part of the generator's checks) -/
 structure ProgOk (o : List (String × X × X)) (kf : Nat) (thms : List Thm) : Prop where
   sh : ProgSh (progOf o) (sigOf o)
   defsIn : ∀ e ∈ o, ∀ t ∈ defEqs (sigOf o) kf e, t ∈ thms
   bodies : ∀ n ty body, o.lookup n = some (ty, body) →
-    ∃ ps res b, sigTy ty = some (ps, res) ∧ strip ps.length body = some b ∧ BodyOk (sigOf o) kf ps res b
+    ∃ ps res b, sigTy ty = some (ps, res) ∧ strip ps.length body = some b ∧ BodyOk (sigOf o) kf (trName n) ps res b
 
 theorem lookup_mem : ∀ {o : List (String × X × X)} {n : String} {ty body : X},
     o.lookup n = some (ty, body) → (n, ty, body) ∈ o
@@ -236,8 +275,8 @@ theorem defEqs_plain {sig : String → Option (List Sh × Sh)} {k : Nat} {n : St
     {ps : List Sh} {res : Sh} (hty : sigTy ty = some (ps, res)) (hs : strip ps.length body = some b)
     (hnc : noNC b = true) :
     (⟨(trName n).str "eq", ps.map trS, AddOne.L1, trS res, Engine.apps (.const (trName n) []) (bvarsE ps.length),
-        N ps.reverse b⟩ : Thm) ∈ defEqs sig k (n, ty, body) ∧
-      ∀ t ∈ auxEqs sig k ps.reverse b, t ∈ defEqs sig k (n, ty, body) := by
+        N (trName n) 0 ps.reverse b⟩ : Thm) ∈ defEqs sig k (n, ty, body) ∧
+      ∀ t ∈ auxEqs sig k (trName n) 0 ps.reverse b, t ∈ defEqs sig k (n, ty, body) := by
   simp only [defEqs, hty, hs]
   split
   · simp [noNC, noNC_apps, outside] at hnc
@@ -248,9 +287,9 @@ theorem R_call_intro {env : Env} {M : Model V env} {φ : LevelParam → Nat} {en
     {o : List (String × X × X)} {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {n : String} {as : List X}
     {r : ExprSpec.V} (hn : n ≠ "Nat.casesOn")
     (h : (∀ v ∈ vs, flatSh (valSh v) = true) → ∀ sh, noNC (ExprSpec.apps (.c n []) as) = true →
-      xsh (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n []) as) = some sh →
-      (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n []) as), t ∈ thms) →
-      Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) (ExprSpec.apps (.c n []) as))) r) :
+      xsh (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n []) as) = some sh → ∀ (d : Name) (i : Nat),
+      (∀ t ∈ auxEqs (sigOf o) kf d i (vs.map valSh) (ExprSpec.apps (.c n []) as), t ∈ thms) →
+      Same M φ encB (substB (vs.map (encV encB)) (N d i (vs.map valSh) (ExprSpec.apps (.c n []) as))) r) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
   unfold GenR.R
   split
@@ -275,14 +314,15 @@ theorem defEqs_loop {sig : String → Option (List Sh × Sh)} {k : Nat} {n : Str
     (hfi : fi + 1 = ps.length) (hhd : ps.head? = some .nt) :
     (⟨(trName n).str "zero", ps.tail.map trS, AddOne.L1, trS res,
         Engine.apps (.const (trName n) []) (.lit (.natVal 0) :: bvarsE ps.tail.length),
-        substB ((List.range ps.tail.length).map .bvar ++ [.lit (.natVal 0)]) (N ps.reverse z)⟩ : Thm) ∈
+        substB ((List.range ps.tail.length).map .bvar ++ [.lit (.natVal 0)]) (N (trName n) (loopZPos ls Mo fi) ps.reverse z)⟩ : Thm) ∈
         defEqs sig k (n, ty, body) ∧
     (⟨(trName n).str "succ", (Sh.nt :: ps.tail).map trS, AddOne.L1, trS res,
         Engine.apps (.const (trName n) []) (.app Tiny.succC (.bvar ps.tail.length) :: bvarsE ps.tail.length),
-        substB (loopSub ps.length) (N (.nt :: ps.reverse) s)⟩ : Thm) ∈ defEqs sig k (n, ty, body) ∧
-    (∀ t ∈ auxEqs sig k ps.reverse z, t ∈ defEqs sig k (n, ty, body)) ∧
-    (∀ t ∈ auxEqs sig k (.nt :: ps.reverse) s, t ∈ defEqs sig k (n, ty, body)) := by
-  simp only [defEqs, hty, hs]
+        substB (loopSub ps.length) (N (trName n) (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s)⟩ : Thm) ∈
+        defEqs sig k (n, ty, body) ∧
+    (∀ t ∈ auxEqs sig k (trName n) (loopZPos ls Mo fi) ps.reverse z, t ∈ defEqs sig k (n, ty, body)) ∧
+    (∀ t ∈ auxEqs sig k (trName n) (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s, t ∈ defEqs sig k (n, ty, body)) := by
+  simp only [defEqs, hty, hs, loopZPos, loopSPos]
   simp only [ExprSpec.apps, List.foldl_cons, List.foldl_nil, hfi, hhd, and_self, ite_true]
   refine ⟨by simp, by simp, fun t ht => by simp [ht], fun t ht => by simp [ht]⟩
 
@@ -307,9 +347,9 @@ theorem R_spine_intro {env : Env} {M : Model V env} {φ : LevelParam → Nat} {e
     {o : List (String × X × X)} {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {n : String} {ls : List Nat}
     {as : List X} {r : ExprSpec.V} (hn : n ≠ "Nat.casesOn")
     (h : (∀ v ∈ vs, flatSh (valSh v) = true) → ∀ sh, noNC (ExprSpec.apps (.c n ls) as) = true →
-      xsh (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n ls) as) = some sh →
-      (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n ls) as), t ∈ thms) →
-      Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) (ExprSpec.apps (.c n ls) as))) r) :
+      xsh (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n ls) as) = some sh → ∀ (d : Name) (i : Nat),
+      (∀ t ∈ auxEqs (sigOf o) kf d i (vs.map valSh) (ExprSpec.apps (.c n ls) as), t ∈ thms) →
+      Same M φ encB (substB (vs.map (encV encB)) (N d i (vs.map valSh) (ExprSpec.apps (.c n ls) as))) r) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n ls) as) r := by
   unfold GenR.R
   split
@@ -326,7 +366,7 @@ theorem trName_u64inst : trName "UInt64.instOfNat" = nm2 "UInt64" "instOfNat" :=
 theorem trName_natinst : trName "instOfNatNat" = nm "instOfNatNat" := by decide +kernel
 theorem trName_nil : trName "List.nil" = nm2 "List" "nil" := by decide +kernel
 theorem trName_u8 : trName "UInt8" = nm "UInt8" := by decide +kernel
-theorem N_nil {Γ : List Sh} : N Γ (.app (.c "List.nil" [0]) (.c "UInt8" [])) = NanoDen.nilC := by
+theorem N_nil {d : Name} {i : Nat} {Γ : List Sh} : N d i Γ (.app (.c "List.nil" [0]) (.c "UInt8" [])) = NanoDen.nilC := by
   rw [N_app (n := "List.nil") (ls := [0]) (by decide) rfl]
   simp [N, trName_nil, trName_u8, trLevel, NanoDen.nilC, NanoDen.u8C, NanoDen.nm, NanoDen.nm2]
 
@@ -340,7 +380,7 @@ def EncDen (M : Model V env) (φ : LevelParam → Nat) (encB : List UInt64 → E
 
 theorem case_bv (henc : EncDen M φ encB) {vs : List ExprSpec.V} {i : Nat} {v : ExprSpec.V}
     (hi : vs[i]? = some v) : GenR.R M φ encB o kf thms vs (.bv i) v := by
-  intro hfl sh _ _ _ ρ
+  intro hfl sh _ _ _ _ _ ρ
   have : (vs.map (encV encB)).getD i (.bvar 0) = encV encB v := by
     simp [List.getD_eq_getElem?_getD, hi]
   simp only [N, substB, this]
@@ -356,7 +396,7 @@ theorem natCases_none (hres : sigOf o "Nat.casesOn" = none) {Γ : List Sh} {ls :
 
 theorem case_nil (henc : EncDen M φ encB) {vs : List ExprSpec.V} {ls : List Nat} {T : X} :
     GenR.R M φ encB o kf thms vs (.app (.c "List.nil" ls) T) (.l []) := by
-  intro _ sh _ hx _ ρ
+  intro _ sh _ hx d i _ ρ
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -398,7 +438,7 @@ include acc hP hnat htab heqs hthms hty hps hsf
 theorem case_lt {vs : List ExprSpec.V} {nd : Bool} {t v b : X} {a r : ExprSpec.V}
     (hev : Ev (progOf o) vs v a) (hv : GenR.R M φ encB o kf thms vs v a)
     (hb : GenR.R M φ encB o kf thms (a :: vs) b r) : GenR.R M φ encB o kf thms vs (.lt nd t v b) r := by
-  intro hfl sh hnc hx haux ρ
+  intro hfl sh hnc hx d i haux ρ
   simp only [noNC, Bool.and_eq_true] at hnc
   obtain ⟨⟨-, hvn⟩, hbn⟩ := hnc
   cases kf with
@@ -416,13 +456,13 @@ theorem case_lt {vs : List ExprSpec.V} {nd : Bool} {t v b : X} {a r : ExprSpec.V
         have hfl' : ∀ v ∈ a :: vs, flatSh (valSh v) = true := List.forall_mem_cons.2 ⟨hfa, hfl⟩
         simp only [auxEqs, hsv', hx'] at haux
         -- the value and the body
-        obtain ⟨Xa, dv, da⟩ := R_main hvn hv hfl sv hsv' (fun t ht => haux t (List.mem_append_left _ ht)) ρ
-        have hbm := R_main hbn hb hfl' sh (by rw [List.map_cons, hva]; exact hx')
-          (by rw [List.map_cons, hva]; intro t ht; exact haux t (List.mem_append_right _ (List.mem_cons_of_mem _ ht)))
+        obtain ⟨Xa, dv, da⟩ := R_main hvn hv hfl sv hsv' d (i + 1 + size t) (fun t' ht => haux t' (List.mem_append_left _ ht)) ρ
+        have hbm := R_main hbn hb hfl' sh (by rw [List.map_cons, hva]; exact hx') d (i + 1 + size t + size v)
+          (by rw [List.map_cons, hva]; intro t' ht; exact haux t' (List.mem_append_right _ (List.mem_cons_of_mem _ ht)))
         simp only [List.map_cons, hva] at hbm
         obtain ⟨Y, dY1, dY2⟩ := hbm ρ
         -- the aux equation's instance
-        let t0 := auxThm (kname (vs.map valSh) (.lt nd t v b)) (sv :: vs.map valSh) sh (N (sv :: vs.map valSh) b)
+        let t0 := auxThm (kname d i) (sv :: vs.map valSh) sh (N d (i + 1 + size t + size v) (sv :: vs.map valSh) b)
         have hmem : t0 ∈ thms := haux t0 (List.mem_append_right _ List.mem_cons_self)
         have hTs : t0.Ts = ((a :: vs).reverse).map (fun v => trS (valSh v)) := by
           simp [t0, auxThm, hva, List.map_reverse]
@@ -437,16 +477,16 @@ theorem case_lt {vs : List ExprSpec.V} {nd : Bool} {t v b : X} {a r : ExprSpec.V
         refine ⟨X, ?_, dY2⟩
         -- the let term is the aux call with the value in place of its encoding
         have e1 : substB (encV encB a :: vs.map (encV encB)) t0.lhs =
-            Engine.apps (.const (kname (vs.map valSh) (.lt nd t v b)) [])
+            Engine.apps (.const (kname d i) [])
               ((vs.map (encV encB)).reverse ++ [encV encB a]) := by
           simp only [t0, auxThm, substB_apps]
           rw [show (sv :: List.map valSh vs).length = (encV encB a :: vs.map (encV encB)).length by simp,
             bvarsE_subst]
           simp [substB]
         rw [e1] at d1
-        have e2 : substB (vs.map (encV encB)) (N (vs.map valSh) (.lt nd t v b)) =
-            Engine.apps (.const (kname (vs.map valSh) (.lt nd t v b)) [])
-              ((vs.map (encV encB)).reverse ++ [substB (vs.map (encV encB)) (N (vs.map valSh) v)]) := by
+        have e2 : substB (vs.map (encV encB)) (N d i (vs.map valSh) (.lt nd t v b)) =
+            Engine.apps (.const (kname d i) [])
+              ((vs.map (encV encB)).reverse ++ [substB (vs.map (encV encB)) (N d (i + 1 + size t) (vs.map valSh) v)]) := by
           simp only [N, substB_apps, List.map_append, List.map_cons, List.map_nil]
           rw [show (List.map valSh vs).length = (vs.map (encV encB)).length by simp, bvarsE_subst]
           simp [substB]
@@ -467,7 +507,7 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
   have hn := not_res hps hl
   have hpc : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := ⟨fun h => hn (by simp [resNames, h]), fun h => hn (by simp [resNames, h])⟩
   have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
-  refine R_call_intro hnc0 (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro hnc0 (fun hfl sh hnc hx dd ii haux ρ => ?_)
   rw [noNC_apps] at hnc
   simp only [noNC, Bool.and_eq_true, bne_iff_ne, ne_eq] at hnc
   cases kf with
@@ -484,12 +524,12 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
       have hbb : b = b0 := by rw [hlen] at hs; rw [hs] at hs0; cases hs0; rfl
       subst hbb
       -- the args
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c n []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq t ht
         apply haux t
         rw [auxEqs_spine_eq hpc as (.c n []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq, ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c n [])) hpw hnc.2 hm hauxa
       -- the stored equation
       obtain ⟨hmem, hauxb⟩ := defEqs_plain (sig := sigOf o) (k := k + 1) (n := n) hty' (hlen ▸ hs) hplain.1
       have hin := hprog.defsIn _ (lookup_mem hlo)
@@ -498,7 +538,7 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
       -- the body
-      have hbm := R_main hplain.1 hb (fun v hv => hfv v (List.mem_reverse.1 hv)) res (by rw [List.map_reverse, hvs]; exact hplain.2)
+      have hbm := R_main hplain.1 hb (fun v hv => hfv v (List.mem_reverse.1 hv)) res (by rw [List.map_reverse, hvs]; exact hplain.2) (trName n) 0
         (by rw [List.map_reverse, hvs]; intro t ht; exact hin t (hauxb t ht))
       simp only [List.map_reverse, hvs] at hbm
       obtain ⟨Y, dY1, dY2⟩ := hbm ρ
@@ -527,12 +567,13 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
     (hbeq : b0 = ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T s']) (hfi : fi + 1 = ps.length)
     (hhd : ps.head? = some .nt) (hzn : noNC z = true) (hsn : noNC s' = true)
     (hzx : xsh (sigOf o) kf ps.reverse z = some res) (hsx : xsh (sigOf o) kf (.nt :: ps.reverse) s' = some res)
-    (hzs : sc ps.length (N ps.reverse z) = true) (hss : sc (ps.length + 1) (N (.nt :: ps.reverse) s') = true) :
+    (hzs : sc ps.length (N (trName n) (loopZPos ls Mo fi) ps.reverse z) = true)
+    (hss : sc (ps.length + 1) (N (trName n) (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s') = true) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
   have hn := not_res hps hl
   have hpc : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := ⟨fun h => hn (by simp [resNames, h]), fun h => hn (by simp [resNames, h])⟩
   have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
-  refine R_call_intro hnc0 (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro hnc0 (fun hfl sh hnc hx dd ii haux ρ => ?_)
   rw [noNC_apps] at hnc
   simp only [noNC, Bool.and_eq_true, bne_iff_ne, ne_eq] at hnc
   cases kf with
@@ -546,12 +587,12 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
       have hvs : vs'.map valSh = ps := evL_sh hps ha k ps hm
       have hlen : vs'.length = ps.length := by rw [← hvs]; simp
       have hfv : ∀ v ∈ vs', flatSh (valSh v) = true := flat_of_sh hvs (hsf n ps res hsigo).1
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c n []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq t ht
         apply haux t
         rw [auxEqs_spine_eq hpc as (.c n []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq, ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c n [])) hpw hnc.2 hm hauxa
       have hbb : b = b0 := by rw [hlen] at hs; rw [hs] at hs0; cases hs0; rfl
       subst hbb
       subst hbeq
@@ -580,7 +621,7 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
         have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (as := rest'.map (encV encB))
           (hin _ hz0) (by simp only [List.tail_cons, List.map_map]; exact argsC_enc hty rest' (fun v hv => hfv v (List.mem_cons_of_mem _ hv)))
         obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
-        have hbm := R_main hzn hz (fun v hv => hfv v (by simp at hv ⊢; exact hv.symm)) res (by simpa [List.map_reverse] using hzx)
+        have hbm := R_main hzn hz (fun v hv => hfv v (by simp at hv ⊢; exact hv.symm)) res (by simpa [List.map_reverse] using hzx) (trName n) (loopZPos ls Mo fi)
           (by intro t ht; exact hin t (hauxz t (by simpa [List.map_reverse] using ht)))
         obtain ⟨Y, dY1, dY2⟩ := hbm ρ
         simp only at d2
@@ -613,7 +654,7 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
           (as := (ExprSpec.V.n k' :: rest').map (encV encB))
           (hin _ hs0') (by simp only [List.tail_cons, List.map_cons, List.map_map]; exact argsC_enc hty (.n k' :: rest') (List.forall_mem_cons.2 ⟨rfl, fun v hv => hfv v (List.mem_cons_of_mem _ hv)⟩))
         obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
-        have hbm := R_main hsn hsR (List.forall_mem_cons.2 ⟨rfl, fun v hv => hfv v (by simp at hv ⊢; exact hv.symm)⟩) res (by simpa [List.map_reverse, valSh] using hsx)
+        have hbm := R_main hsn hsR (List.forall_mem_cons.2 ⟨rfl, fun v hv => hfv v (by simp at hv ⊢; exact hv.symm)⟩) res (by simpa [List.map_reverse, valSh] using hsx) (trName n) (loopSPos ls Mo fi z T)
           (by intro t ht; exact hin t (hauxs t (by simpa [List.map_reverse, valSh] using ht)))
         obtain ⟨Y, dY1, dY2⟩ := hbm ρ
         simp only at d2
@@ -679,18 +720,18 @@ theorem case_call (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
 
 theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "UInt64" [], .nat k, i]) (.w (UInt64.ofNat k)) := by
-  refine R_spine_intro (by decide) (fun _ sh _ hx _ ρ => ?_)
+  refine R_spine_intro (by decide) (fun _ sh _ hx dd ii _ ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ kk =>
     rw [xsh_apps] at hx
     simp [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
     obtain ⟨⟨rfl, rfl, hk⟩, -⟩ := hx
-    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+    · have hN : substB (vs.map (encV encB)) (N dd ii (vs.map valSh)
           (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)])) =
           Bridge.Real.NanoRDen.litUC k := by
-        rw [N_spine (by decide) _ _ rfl]
-        simp [N, trName_ofNat, trName_u64, trName_u64inst, trLevel, substB_apps, substB, Engine.apps,
+        rw [N_spine (n := "OfNat.ofNat") (by decide) _ _ rfl]
+        simp [N, spArgs, size, trName_ofNat, trName_u64, trName_u64inst, trLevel, substB_apps, substB, Engine.apps,
           Bridge.Real.NanoRDen.litUC, NanoDen.ofNatC, NanoDen.u64C, NanoDen.nm, NanoDen.nm2]
       rw [hN]
       have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := Bridge.Real.NanoLDen.lit64)
@@ -706,18 +747,18 @@ theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSp
 
 theorem case_litN (hlit : NanoDen.brLitN ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k) := by
-  refine R_spine_intro (by decide) (fun _ sh _ hx _ ρ => ?_)
+  refine R_spine_intro (by decide) (fun _ sh _ hx dd ii _ ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ kk =>
     rw [xsh_apps] at hx
     simp [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
     obtain ⟨⟨rfl, rfl⟩, -⟩ := hx
-    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+    · have hN : substB (vs.map (encV encB)) (N dd ii (vs.map valSh)
           (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "Nat" [], .nat k, .app (.c "instOfNatNat" []) (.nat k)])) =
           NanoDen.ofNatNatC (.lit (.natVal k)) := by
-        rw [N_spine (by decide) _ _ rfl]
-        simp [N, trName_ofNat, trName_nat, trName_natinst, trLevel, substB_apps, substB, Engine.apps,
+        rw [N_spine (n := "OfNat.ofNat") (by decide) _ _ rfl]
+        simp [N, spArgs, size, trName_ofNat, trName_nat, trName_natinst, trLevel, substB_apps, substB, Engine.apps,
           NanoDen.ofNatNatC, NanoDen.ofNatC, Tiny.natC, NanoDen.nm, NanoDen.nm2, natName]
       rw [hN]
       have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := NanoDen.brLitN)

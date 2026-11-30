@@ -116,7 +116,7 @@ theorem lift {a b T : Expr} (c : Conv NanoLDen.tab NanoLDen.eqs thmsG [] a b T) 
 theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
     (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "HAdd.hAdd" ls) [t1, t2, t3, i, a, b]) (.w (x + y)) := by
-  refine R_spine_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx d j haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -124,28 +124,30 @@ theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
     obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
     simp [ExprSpec.apps, noNC, U, outside] at hnc
-    have hA : ∀ e ∈ [a, b], ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t ∈ thms := by
-      intro e he t ht
+    obtain ⟨q1, q2, q3, q4, pa, pb, hsp⟩ : ∃ q1 q2 q3 q4 pa pb, spArgs j (.c "HAdd.hAdd" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHAdd" [0]) [U, .c "instAddUInt64" []], a, b] =
+        [(U, q1), (U, q2), (U, q3), (ExprSpec.apps (.c "instHAdd" [0]) [U, .c "instAddUInt64" []], q4), (a, pa), (b, pb)] := ⟨_, _, _, _, _, _, rfl⟩
+    have hA : ∀ p ∈ [(a, pa), (b, pb)], ∀ t ∈ auxEqs (sigOf o) (k + 1) d p.2 (vs.map valSh) p.1, t ∈ thms := by
+      intro p hp t ht
       apply haux t
-      rw [auxEqs_spine_eq (n := "HAdd.hAdd") (by decide) _ _ rfl]
-      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨e, ?_, ht⟩)
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl <;> simp
-    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .uw (xsh_mono hax) (hA a (by simp)) ρ
-    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
+      rw [auxEqs_spine_eq (n := "HAdd.hAdd") (by decide) _ _ rfl, hsp]
+      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, ?_, ht⟩)
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
+      rcases hp with rfl | rfl <;> simp
+    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .uw (xsh_mono hax) d pa (hA (a, pa) (by simp)) ρ
+    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) d pb (hA (b, pb) (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
       (lift acc hP hnat htab heqs hthms hps htabE hG heqsE (conv_add64 x.toNat y.toNat))
     refine ⟨X, ?_, ?_⟩
-    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+    · have hN : substB (vs.map (encV encB)) (N d j (vs.map valSh)
           (ExprSpec.apps (.c "HAdd.hAdd" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHAdd" [0]) [U, .c "instAddUInt64" []], a, b])) =
           Engine.apps (.const AddOne.hAddN [.zero, .zero, .zero]) ([u64C, u64C, u64C,
             Engine.apps (.const (nm "instHAdd") [.zero]) [u64C, .const (nm "instAddUInt64") []]] ++
-            [substB (vs.map (encV encB)) (N (vs.map valSh) a), substB (vs.map (encV encB)) (N (vs.map valSh) b)]) := by
-        rw [N_spine (by decide) _ _ rfl]
+            [substB (vs.map (encV encB)) (N d pa (vs.map valSh) a), substB (vs.map (encV encB)) (N d pb (vs.map valSh) b)]) := by
+        rw [N_spine (by decide) _ _ rfl, hsp]
         simp only [List.map_cons, List.map_nil]
         rw [N_spine (n := "instHAdd") (by decide) _ _ rfl]
-        simp [N, U, trName_hadd, trName_iadd, trName_aadd, trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
+        simp [N, spArgs, U, trName_hadd, trName_iadd, trName_aadd, trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
       rw [hN]
       exact den_apps_last2 (e1 := u64ofC (litC x.toNat)) (e2 := u64ofC (litC y.toNat))
         (L := [u64C, u64C, u64C, Engine.apps (.const (nm "instHAdd") [.zero]) [u64C, .const (nm "instAddUInt64") []]])
@@ -157,7 +159,7 @@ theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
 theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
     (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "HMul.hMul" ls) [t1, t2, t3, i, a, b]) (.w (x * y)) := by
-  refine R_spine_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx d j haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -165,28 +167,30 @@ theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
     obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
     simp [ExprSpec.apps, noNC, U, outside] at hnc
-    have hA : ∀ e ∈ [a, b], ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t ∈ thms := by
-      intro e he t ht
+    obtain ⟨q1, q2, q3, q4, pa, pb, hsp⟩ : ∃ q1 q2 q3 q4 pa pb, spArgs j (.c "HMul.hMul" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHMul" [0]) [U, .c "instMulUInt64" []], a, b] =
+        [(U, q1), (U, q2), (U, q3), (ExprSpec.apps (.c "instHMul" [0]) [U, .c "instMulUInt64" []], q4), (a, pa), (b, pb)] := ⟨_, _, _, _, _, _, rfl⟩
+    have hA : ∀ p ∈ [(a, pa), (b, pb)], ∀ t ∈ auxEqs (sigOf o) (k + 1) d p.2 (vs.map valSh) p.1, t ∈ thms := by
+      intro p hp t ht
       apply haux t
-      rw [auxEqs_spine_eq (n := "HMul.hMul") (by decide) _ _ rfl]
-      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨e, ?_, ht⟩)
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl <;> simp
-    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .uw (xsh_mono hax) (hA a (by simp)) ρ
-    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
+      rw [auxEqs_spine_eq (n := "HMul.hMul") (by decide) _ _ rfl, hsp]
+      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, ?_, ht⟩)
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
+      rcases hp with rfl | rfl <;> simp
+    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .uw (xsh_mono hax) d pa (hA (a, pa) (by simp)) ρ
+    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) d pb (hA (b, pb) (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
       (lift acc hP hnat htab heqs hthms hps htabE hG heqsE (conv_mul64 x.toNat y.toNat))
     refine ⟨X, ?_, ?_⟩
-    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+    · have hN : substB (vs.map (encV encB)) (N d j (vs.map valSh)
           (ExprSpec.apps (.c "HMul.hMul" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHMul" [0]) [U, .c "instMulUInt64" []], a, b])) =
           Engine.apps (.const (nm2 "HMul" "hMul") [.zero, .zero, .zero]) ([u64C, u64C, u64C,
             Engine.apps (.const (nm "instHMul") [.zero]) [u64C, .const (nm "instMulUInt64") []]] ++
-            [substB (vs.map (encV encB)) (N (vs.map valSh) a), substB (vs.map (encV encB)) (N (vs.map valSh) b)]) := by
-        rw [N_spine (by decide) _ _ rfl]
+            [substB (vs.map (encV encB)) (N d pa (vs.map valSh) a), substB (vs.map (encV encB)) (N d pb (vs.map valSh) b)]) := by
+        rw [N_spine (by decide) _ _ rfl, hsp]
         simp only [List.map_cons, List.map_nil]
         rw [N_spine (n := "instHMul") (by decide) _ _ rfl]
-        simp [N, U, trName_hmul, trName_imul, trName_amul, trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
+        simp [N, spArgs, U, trName_hmul, trName_imul, trName_amul, trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
       rw [hN]
       exact den_apps_last2 (e1 := u64ofC (litC x.toNat)) (e2 := u64ofC (litC y.toNat))
         (L := [u64C, u64C, u64C, Engine.apps (.const (nm "instHMul") [.zero]) [u64C, .const (nm "instMulUInt64") []]])
@@ -198,7 +202,7 @@ theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
 theorem bin_sub {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
     (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "HSub.hSub" ls) [t1, t2, t3, i, a, b]) (.w (x - y)) := by
-  refine R_spine_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx d j haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -206,28 +210,30 @@ theorem bin_sub {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
     obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
     simp [ExprSpec.apps, noNC, U, outside] at hnc
-    have hA : ∀ e ∈ [a, b], ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t ∈ thms := by
-      intro e he t ht
+    obtain ⟨q1, q2, q3, q4, pa, pb, hsp⟩ : ∃ q1 q2 q3 q4 pa pb, spArgs j (.c "HSub.hSub" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHSub" [0]) [U, .c "instSubUInt64" []], a, b] =
+        [(U, q1), (U, q2), (U, q3), (ExprSpec.apps (.c "instHSub" [0]) [U, .c "instSubUInt64" []], q4), (a, pa), (b, pb)] := ⟨_, _, _, _, _, _, rfl⟩
+    have hA : ∀ p ∈ [(a, pa), (b, pb)], ∀ t ∈ auxEqs (sigOf o) (k + 1) d p.2 (vs.map valSh) p.1, t ∈ thms := by
+      intro p hp t ht
       apply haux t
-      rw [auxEqs_spine_eq (n := "HSub.hSub") (by decide) _ _ rfl]
-      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨e, ?_, ht⟩)
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl <;> simp
-    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .uw (xsh_mono hax) (hA a (by simp)) ρ
-    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
+      rw [auxEqs_spine_eq (n := "HSub.hSub") (by decide) _ _ rfl, hsp]
+      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, ?_, ht⟩)
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
+      rcases hp with rfl | rfl <;> simp
+    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .uw (xsh_mono hax) d pa (hA (a, pa) (by simp)) ρ
+    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) d pb (hA (b, pb) (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
       (lift acc hP hnat htab heqs hthms hps htabE hG heqsE (conv_sub64 x.toNat y.toNat))
     refine ⟨X, ?_, ?_⟩
-    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+    · have hN : substB (vs.map (encV encB)) (N d j (vs.map valSh)
           (ExprSpec.apps (.c "HSub.hSub" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHSub" [0]) [U, .c "instSubUInt64" []], a, b])) =
           Engine.apps (.const (nm2 "HSub" "hSub") [.zero, .zero, .zero]) ([u64C, u64C, u64C,
             Engine.apps (.const (nm "instHSub") [.zero]) [u64C, .const (nm "instSubUInt64") []]] ++
-            [substB (vs.map (encV encB)) (N (vs.map valSh) a), substB (vs.map (encV encB)) (N (vs.map valSh) b)]) := by
-        rw [N_spine (by decide) _ _ rfl]
+            [substB (vs.map (encV encB)) (N d pa (vs.map valSh) a), substB (vs.map (encV encB)) (N d pb (vs.map valSh) b)]) := by
+        rw [N_spine (by decide) _ _ rfl, hsp]
         simp only [List.map_cons, List.map_nil]
         rw [N_spine (n := "instHSub") (by decide) _ _ rfl]
-        simp [N, U, trName_hsub, trName_isub, trName_asub, trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
+        simp [N, spArgs, U, trName_hsub, trName_isub, trName_asub, trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
       rw [hN]
       exact den_apps_last2 (e1 := u64ofC (litC x.toNat)) (e2 := u64ofC (litC y.toNat))
         (L := [u64C, u64C, u64C, Engine.apps (.const (nm "instHSub") [.zero]) [u64C, .const (nm "instSubUInt64") []]])

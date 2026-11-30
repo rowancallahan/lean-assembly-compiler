@@ -9,6 +9,9 @@ import Bridge.Close.Kinds
 import Bridge.Close.PreM
 import Bridge.Close.PreNames
 import Bridge.Close.DeqHead
+import Bridge.Close.LoopGroup
+import Bridge.Close.Rename
+import Bridge.Gen.Prog
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -52,8 +55,17 @@ def itRK (t : Thm) : Option RK :=
 def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : List RK :=
   match sigTy e.2.1 with
   | some (ps, res) => match strip ps.length e.2.2 with
-    | some b => (auxEqs sig kf ps.reverse b).filterMap itRK ++
-        (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
+    | some b => match b with
+      | .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s) =>
+        -- a fuel loop: z's aux records, then ONE group (def, s's aux records, n.zero, n.succ)
+        if fi + 1 = ps.length ∧ ps.head? = some .nt then
+          let zE := auxEqs sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z
+          let sE := auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s
+          (zE ++ sE).filterMap itRK ++ zE.reverse.filterMap thmRK ++
+            [.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (sE.reverse.filterMap thmRK) (.regular 1)]
+        else []
+      | _ => (auxEqs sig kf (trName e.1) 0 ps.reverse b).filterMap itRK ++
+        (auxEqs sig kf (trName e.1) 0 ps.reverse b).reverse.filterMap thmRK ++
         [.pd ps res b (trName e.1) ((trName e.1).str "eq") (.regular 1)]
     | none => []
   | none => []
@@ -61,8 +73,10 @@ def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × 
 /-- a kind's first record name (the def's) -/
 def RK.key (x : RK) : Name := ((x.toG.head?).map Ent.name).getD .anonymous
 
+/-- drop a kind whose records are already there (equal records, not just an equal key: a different record under the
+same name is kept and then fails `Nodup`) -/
 def dedupRK (xs : List RK) : List RK :=
-  xs.foldl (fun acc x => if acc.any (·.key == x.key) then acc else acc ++ [x]) []
+  xs.foldl (fun acc x => if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]) []
 
 def genClose (kf : Nat) (o : List (String × X × X)) : List RK := dedupRK (o.flatMap (defRecs (sigOf o) kf))
 
@@ -79,12 +93,9 @@ def closeTab (ph : List (Name × Head)) : Tab := fun n => (closeTabL ph).lookup 
 def allSuf (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (R : List (List Ent)) : List RK → Bool
   | [] => true
-  | x :: xs => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x && allSuf tabF eqs K sig kf R xs
-
-def hdB (tabF : Tab) (e : Ent) : Bool :=
-  letFree e.ty && match e with
-    | .d k T _ _ => (match tabF k with | some h => h.ps.isEmpty && piV h.Ts h.B == T && headSc h | none => true)
-    | .t n _ _ => tabF n == none
+  | x :: xs => (match x with
+      | .lp nS rest res z s iz isu sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint
+      | _ => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x) && allSuf tabF eqs K sig kf R xs
 
 /-- `t` is a theorem record of `R` -/
 def thmIn (R : List (List Ent)) (t : Thm) : Bool :=
@@ -130,23 +141,39 @@ def preGenB (pre : Array Declaration) : Bool :=
 /-- the prelude's own `ite` equations (the base shapes) -/
 def basePreEqs : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap iteThms
 
-/-- **the prelude check**: on the fixed prelude stream only, run once -/
+/-- **the prelude check** `PreOk pre`: what the theorem needs of the prelude's declaration list, beyond con-leche
+accepting it. It holds for ANY list that contains these, at these statements:
+* `preOkM`: the heads of the engine's table (`NanoDen.defHeads`, `NanoLDen.defHeadsL`, `Gen.fragPreDefs`: `UInt64.add`,
+  …, the `Buf` defs), except `m`; the stored equations `NanoRDen.opEqT`, `Gen.bufEqT`, `GenTabs.thmsAll`; the `Nat`
+  basis pin; the inductive blocks `Gen.fragBlocks` (incl. `Prod`); con-leche's pinned `Eq`;
+* `preCasesB`: `Prod.casesOn` at `pcasesTyD` and `pcases_mk` at `pcasesMkStmt` (`Close.preludeX`);
+* `deqThms`: `deq_u64_eq`, `deq_nat_eq`; `basePreEqs`: the `ite`/`cond` equations at the base shapes;
+* the inductive `Decidable`; `preGenB`: the six generic `ite`/`cond` equations (`*_gen`);
+* `preIdeqB`: `instDecidableEqBool : DecidableEq Bool`, `deceq_bool`, `DecidableEq`;
+* no name the list installs is a `closeName` (`nanoProg.…`, `m`, `k.…`, `kb.…`, `ite_*.p_…`), so the program's
+  records are fresh by construction. -/
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
   IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
-  ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
+  preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
+  ((Cached.streamSkels pre.toList).map Cached.skelName).all (fun n => !closeName n)
 
 /-- **the program check**: on the program only, no stream -/
 def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
-  (recNames R).all (fun n => !preName n) &&
+  (recNames R).all closeName &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
   (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
-  o.all (fun e => defIn R (trName e.1) (tr e.2.1) (tr e.2.2)) &&
+  o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
+
+/-- **the program check, on the renamed program** (`renameProg`: the defs in `nanoProg`): the renamed names avoid the
+names `Ev` reads, and `ProgCk` holds of the renamed program -/
+def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
+  (renDom o).all (fun n => !builtins.contains n) && ProgCk K kf (renameProg o)
 
 end Bridge.Close

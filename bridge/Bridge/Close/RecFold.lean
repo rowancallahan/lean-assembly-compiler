@@ -18,6 +18,7 @@ variable {V : Type w} [SetTheory V]
 inductive Ent where
   | d (k : Name) (T v : Expr) (hint : ReducibilityHint)
   | t (n : Name) (stmt pf : Expr)
+  deriving DecidableEq
 
 def Ent.name : Ent → Name
   | .d k _ _ _ => k
@@ -63,6 +64,12 @@ def letFree : Expr → Bool
   | .letE .. => false
   | .proj _ _ e => letFree e
   | _ => true
+
+/-- a record's head in `tabF` is its own (defs), theorems have none -/
+def hdB (tabF : Tab) (e : Ent) : Bool :=
+  letFree e.ty && match e with
+    | .d k T _ _ => (match tabF k with | some h => h.ps.isEmpty && piV h.Ts h.B == T && headSc h | none => true)
+    | .t n _ _ => tabF n == none
 
 theorem zeta_of_letFree : ∀ e : Expr, letFree e = true → e.zeta = e
   | .app f a, h => by

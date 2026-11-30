@@ -15,7 +15,7 @@ open Bridge.Real.Tiny (natC succC natV)
 universe w
 variable {V : Type w} [SetTheory V]
 
-def callC (x : Expr) : Expr := .app (.const (nm "f") []) (rdC x)
+def callC (x : Expr) : Expr := .app (.const (nm2 "NanoTest" "f") []) (rdC x)
 def bodyCC (x : Expr) : Expr := putC nilC (mul64C (callC x) (litUC 2))
 def mEqC : Thm := ⟨nm "m_eq", [LU8c], L1, LU8c, .app (.const (nm "m") []) (.bvar 0), bodyCC (.bvar 0)⟩
 def thmsC : List Thm := mEqC :: thmsP
@@ -27,8 +27,8 @@ def recsOkC (ds : Array Declaration) : Bool :=
 theorem thmsC_ok_all : thmsC.all (fun t => t.ok NanoLDen.tab NanoLDen.eqs 40) = true := by decide +kernel
 
 theorem hty_f {a : Expr} (ha : HasTy NanoLDen.tab NanoLDen.eqs [] a u64C) :
-    HasTy NanoLDen.tab NanoLDen.eqs [] (.app (.const (nm "f") []) a) u64C :=
-  HasTy.head (n := nm "f") (us := []) (h := ⟨[], [u64C], u64C⟩) (as := [a]) (by decide +kernel) rfl (.cons ha .nil)
+    HasTy NanoLDen.tab NanoLDen.eqs [] (.app (.const (nm2 "NanoTest" "f") []) a) u64C :=
+  HasTy.head (n := nm2 "NanoTest" "f") (us := []) (h := ⟨[], [u64C], u64C⟩) (as := [a]) (by decide +kernel) rfl (.cons ha .nil)
 
 /-- **the run of `m` on any input, in the model** -/
 theorem run (inp : List UInt8) :

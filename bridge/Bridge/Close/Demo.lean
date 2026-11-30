@@ -1,6 +1,6 @@
 /- Bridge.Close.Demo (CLOSE-B): `auxStepB` holds on the real generator's aux equations of `oFrag1` (DemoFrag).
 Checked by a failing-on-false `#eval`, i.e. compiled evaluation. This is the same status as `GenOkF`, which is `#eval`'d. Kernel
-`decide` gets stuck at `kname`'s content hash. So for these records every premise of `aux_stepB` except the
+`decide` was stuck at the old content-hash names (now position names `kname d i`; the check is still an `#eval`). So for these records every premise of `aux_stepB` except the
 model's own is computed, and adding them needs no checker run. -/
 import Bridge.Close.StepB
 import Bridge.Gen.DemoFrag

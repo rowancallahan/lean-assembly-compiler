@@ -56,20 +56,32 @@ theorem thm0_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env)
     obtain ⟨c, hf, hlp, han⟩ := hst _ hd cv rfl
     exact ⟨c, hp.1.1 ▸ hf, hlp.trans hp.1.2, by rw [han, hp.2]⟩
 
+/-- the pinned Nat block installs `Nat.rec` at its pinned type -/
+theorem natRec_of_accepted (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
+    (accepted : Cached.checkDecls .verified pins ds = .ok env) {block : List ConstantInfo} {nP : Nat}
+    (hmem : Declaration.indDecl block nP ∈ ds) (hpin : basisPinHit block = some .natK) :
+    ∃ cR, env.find? (nm2 "Nat" "rec") = some cR ∧ cR.toConstantVal.type.resetMeta = nrecTyD (nm "u") ∧
+      cR.toConstantVal.levelParams = [nm "u"] := by
+  have h := NatLit.checkDecls_step_mem V accepted hmem natRecA (NatLit.natPin_step hpin natRecA (by
+    show natRecA ∈ [natA, natZeroA, natSuccA, natRecA]; simp))
+  have e := Cached.find?_of_mem_nodup h.2 h.1
+  rw [show natRecA.name = nm2 "Nat" "rec" by decide +kernel] at e
+  exact ⟨natRecA, e, by decide +kernel, by decide +kernel⟩
+
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
     (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
     {K kf : Nat} (hok : ProgCk K kf o = true) :
     ∃ M : Model V (envClose envPre kf o), CvalParams M ∧
       (∀ e ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (envClose envPre kf o) φ ρ (tr e.2.2) (M.cval (trName e.1) φ)) ∧
+        Denotes M.cval (envClose envPre kf o) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (M.cval (trName e.1) φ)) ∧
       ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
         ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
           Denotes M.cval (envClose envPre kf o) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
-  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hskel⟩ := hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
   simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
   obtain ⟨hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
   have hnd' := of_decide_eq_true hnd
@@ -86,7 +98,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
       | true =>
         have h1 := List.all_eq_true.mp hskel n (List.contains_iff_mem.mp hc)
         have h2 := List.all_eq_true.mp hfr n hn
-        rw [h1] at h2; cases h2)
+        rw [h2] at h1; cases h1)
   -- the prelude's stored `Prod.casesOn` and `pcases_mk`
   simp only [preCasesB, Bool.and_eq_true] at hcas
   have fC : ∃ cC : ConstantInfo, envPre.find? (nm2 "Prod" "casesOn") = some cC ∧
@@ -162,19 +174,32 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           rw [e] at this
           exact absurd this hc
   have hku := keyUniq_of hnd'
+  have hLP0 : LoopPre envPre := ⟨natRec_of_accepted V acc hb hpin', thm_stored hst0 hnz0, thm_stored hst0 hns0⟩
   have hdeq0 : ∀ t ∈ deqThms, ∃ v, Declaration.thmDecl ⟨t.n, [], t.stmt⟩ v ∈ pre := fun t ht =>
     Gen.of_hasThm (List.all_eq_true.mp hdq t ht)
-  obtain ⟨M', hst', hB', htab', -, -, hδ⟩ := rec_fold (closeTab (Gen.progHeadsF kf o))
-    (BB Gen.fragEqs (groupsOf kf o)) (groupsOf kf o) pre
+  obtain ⟨M', hst', ⟨hB', -⟩, htab', -, -, hδ⟩ := rec_fold (closeTab (Gen.progHeadsF kf o))
+    (fun {env} M => BB Gen.fragEqs (groupsOf kf o) M ∧ LoopPre env) (groupsOf kf o) pre
     (fun g gs hsuf ds env M hst hsub hB htab hfr => by
+      obtain ⟨hB, hLP⟩ := hB
       obtain ⟨S, hS, e⟩ := suffix_map RK.toG hsuf
       match S, hS, e with
       | x :: xs, hS, e =>
         simp only [List.map_cons, List.cons.injEq] at e
         obtain ⟨rfl, rfl⟩ := e
         have hx := allSuf_at hall hS
-        exact bb_step hku (hsuf.mem List.mem_cons_self) hB hfr
-          (kind_step x hx hst (fun t ht => let ⟨v, hv⟩ := hdeq0 t ht; ⟨v, hsub _ hv⟩) hB htab hfr))
+        have hdeq : ∀ t ∈ deqThms, ∃ v, Declaration.thmDecl ⟨t.n, [], t.stmt⟩ v ∈ ds :=
+          fun t ht => let ⟨v, hv⟩ := hdeq0 t ht; ⟨v, hsub _ hv⟩
+        have hout : StepOut (tabB (closeTab (Gen.progHeadsF kf o)) (x.toG :: xs.map RK.toG)) Gen.fragEqs M x.toG := by
+          match x, hx, htab, hfr with
+          | .lp nS rest res z s iz isu sAux hint, hx, htab, hfr =>
+            rw [tabB_cons] at htab ⊢
+            exact lp_out _ _ nS rest res z s iz isu sAux hint hB hLP hst hdeq htab hfr hx
+          | .aux t k hint, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr
+          | .cs envTs A B S rhs a0 b0 k n hint, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr
+          | .pd ps res b n en hint, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr
+          | .it s, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr
+        obtain ⟨M2, h1, h2, h3, h4, h5⟩ := bb_step hku (hsuf.mem List.mem_cons_self) hB hfr hout
+        exact ⟨M2, ⟨h1, hLP.extG hfr⟩, h2, h3, h4, h5⟩)
     (fun g hg e he => by
       have h := List.all_eq_true.mp (List.all_eq_true.mp hhd g hg) e he
       simp only [hdB, Bool.and_eq_true] at h
@@ -186,7 +211,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
         simp only [ht, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at h1
         exact ⟨h1.1.1, h1.1.2, h1.2⟩
       | t n s pf => simpa using h.2)
-    (groupsOf kf o) (List.suffix_refl _) M0 hst0 (fun _ h => h) hB0 htab0 hfresh hnd'
+    (groupsOf kf o) (List.suffix_refl _) M0 hst0 (fun _ h => h) ⟨hB0, hLP0⟩ htab0 hfresh hnd'
   have eT : tabB (closeTab (Gen.progHeadsF kf o)) [] = closeTab (Gen.progHeadsF kf o) := by
     funext n; simp [tabB, tabOff, recNames]
   rw [eT] at htab'
@@ -227,11 +252,32 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     exact this
   | t n s pf => simp at hxe
 
-/-- **the one prelude fact, checked once by check_prelude.sh** (on the bytes of Testing/denotes_real/tinyg.ndjson):
-the prelude stream is `closePre tinyg`, con-leche (`.verified`, `closePins`) accepts it as `envPre`, and the
-prelude-only Bool `PreOk` holds on it. -/
-structure PreludeOk (tinyg : ByteArray) (pre : Array Declaration) (envPre : Env) : Prop where
-  parse : closePre tinyg = .ok pre
+/-- **the general theorem with the program in `nanoProg`**: as `close_frag`, for the renamed program
+`renameProg o`, and the run of `o`'s `m` is the run of the renamed `m` (`ev_ren`) -/
+theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
+    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
+    (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
+    {K kf : Nat} (hok : ProgCkN K kf o = true) :
+    ∃ M : Model V (envClose envPre kf (renameProg o)), CvalParams M ∧
+      (∀ e ∈ renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)
+          (M.cval (trName e.1) φ)) ∧
+      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+        ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
+          Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL inp) x ∧
+          ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
+            Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
+  simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
+  obtain ⟨hb, hok⟩ := hok
+  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok
+  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_⟩
+  have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
+  rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
+
+/-- **the one prelude fact**: con-leche (`.verified`, `closePins`) accepts the prelude declaration list `pre` as
+`envPre`, and `pre` contains what the theorem needs (`PreOk`). Any such list will do. The concrete one is
+`closePre` of Testing/denotes_real/tinyg.ndjson (Close/Prelude.lean), and check_prelude.sh checks this fact on it once. -/
+structure PreludeOk (pre : Array Declaration) (envPre : Env) : Prop where
   acc : Cached.checkDecls .verified closePins pre = .ok envPre
   ok : PreOk pre = true
 
