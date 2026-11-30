@@ -93,7 +93,7 @@ theorem lpCtx_hdBs {o : List (String × X × X)} {kf : Nat} {e : String × X × 
       fun t ht m h hh => Gen.fragTab_aux hnd' hinj hA t (List.mem_flatMap.2 ⟨_, hmem, hd.2.2.2 t ht⟩) m h hh
     refine List.all_eq_true.2 fun g hg => List.all_eq_true.2 fun en hen => ?_
     obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hg
-    have hlf := lf_auxRec hr en hen
+    have hlf := lfree_auxRec hr en hen
     obtain ⟨t, ht, hrt⟩ := List.mem_filterMap.1 hr
     have ht' := List.mem_reverse.1 ht
     obtain ⟨k, hk⟩ : ∃ k, Gen.auxName? t.n = some k := by
