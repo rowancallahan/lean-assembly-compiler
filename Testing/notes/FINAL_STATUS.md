@@ -27,6 +27,9 @@ Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + 
 | keep_round1_fullok (+ -hks, -stage3; via keep_round1_fullok-green-trial fef62af0, CLOSE-PORT's merge) | 5138175… | FullOk at all large fuels for every accepted program: Close/Full*.lean, FullP*.lean (namespace Close.P), NokComplete, PdNok, FullOkMain (`fullOkEv_emitXs`); Gen/DdAll; `emitXs` additionally requires `ddAllB` (every `ite`'s decision term is the emitter's) |
 | keep_round1_progck-alt-c-fullok2 | 405e9aa7 | ALT-C: loop slice, Close/FullLpMain: `lpSlice_emitXs`, `sufOften_emitXs`, `progCkE_emitXs` |
 | keep_round1_nano-correct | b0e562c9 | REVIEWER: `ev_exists`, `EmittedModel`, `nano_correct`, `nano_correct_loaded`, `nano_correct_dm`, `nano_correct_sail` |
+| keep_round1_nano-headline | bbe93d1c | REVIEWER: `nano_theorem`, `nano_theorem_loaded`, `nano_theorem_dm`, `nano_theorem_sail` (the owner's style: explicit binders, grouped hypotheses; = `nano_correct*`); docstrings: trust boundary, NOT STATED, SET THEORY |
+| keep_round1_nano-lean2 | e9d1a5cd | ENTRY-SRC: Main/JointLean.lean only (`FrontEndOk`, `nano_correct_lean`), Joint lib root `JointLean`, NANO_LEAN.md |
+| keep_round1_trust-settheory | fbf6a317 | SECOND-OPINION + REVIEWER: Testing/TRUST.md (its status paragraph still cites f82ecbb7) |
 
 Not on green: keep_round1_halt (owner-approved Spec change for halting; merged as its own step after `ProgCkE` is gone).
 
@@ -45,6 +48,13 @@ CloseE2E: PreOk true (prelude and closePre), `ProgCkN true; ProgCkE true` on all
 ARM (S5, Main/lakefile-arm.toml, JArmStepA local patch) at f9ee5129: `joint_close_dm`, `nano_correct_dm`,
 `joint_close_sail`, `nano_correct_sail` build (1527 jobs), each [propext, Classical.choice, Quot.sound].
 Self-host (slot 6) at f9ee5129: 13 targets + full root `lake build` pass, review_axioms OK.
+**5d2cffd6** (f9ee5129 + `nano_theorem*`, Main/JointLean.lean, Testing/TRUST.md), clean run on PIPE-4, build dirs deleted
+first: `lake build Joint` (Joint + JointLean) pass; `#print axioms` of `Joint.nano_close`, `nano_close_loaded`,
+`nano_correct`, `nano_correct_loaded`, `nano_theorem`, `nano_theorem_loaded`, `nano_correct_lean`, `ev_exists`: each
+[propext, Classical.choice, Quot.sound]; `lake env leanchecker --fresh Joint` exit 0 and `--fresh JointLean` exit 0
+(one module per call: leanchecker refuses `--fresh` with two); `lake build BridgeReal` pass; CloseE2E 16/16, PreOk true ×2.
+`leanchecker --fresh JointCloseDM` and `--fresh JointCloseSail` at f9ee5129 (S5, ARM lakefile): exit 0 each.
+Not built at 5d2cffd6: `nano_theorem_dm`, `nano_theorem_sail` (the ARM instances of `nano_theorem`; two-line wrappers).
 con-leche (SECOND-OPINION, fresh worktree): at 555b8bcf `nano_close` / `nano_close_loaded` exports accepted
 (38117 / 38118 declarations, `--verified`); the run at f9ee5129 was requested and is not recorded here.
 
@@ -77,6 +87,11 @@ theorem nano_correct (V) [SetTheory V] {machine} {compile}
       ∃ v, S.MainDenotes inp v ∧ (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState)
 ```
 
+`nano_theorem` / `nano_theorem_loaded` (the headline form): `nano_correct` / `nano_correct_loaded` with every binder explicit,
+the hypotheses grouped (`emitXs src = .ok o ∧ Close.PreludeOk pre envPre`; the run's premises as one conjunction),
+`input` / `out` for `inp` / `v`.
+`nano_correct_lean` (Main/JointLean.lean): `nano_correct` with the front-end step as the hypothesis `FrontEndOk`.
+
 `nano_close_loaded`, `nano_correct_loaded`: `CompileCorrectLoaded machine Xp Wp compile` and one more premise
 `LoaderMaps Xp Wp startState call compiled.code`.
 `JointCloseDM.joint_close_dm`, `nano_correct_dm` = the `_loaded` forms at `Proven.Top.armDM`, `compileNano`
@@ -104,6 +119,9 @@ How each conjunct of the old program check `ProgCkN` (and `chkD`) went:
 | `fragThms ok`, `progOkB`, `kbOkB` | ENTRY-SRC `emitXs_progCk_facts_ev` (all large fuels) |
 | `allSuf` | `Close.sufOften_emitXs` (Close/FullLpMain): EXPR-1 `fullOkEv_emitXs` from the five slices (aux/cs: CLOSE-PORT, pd: ALT-A + ENTRY-SRC, it: GEN-FACTS/EXPR-1, loops: ALT-C `lpSlice_emitXs`), ALT-B Prefix / ALT-C Avoid for the order |
 | the fuels `K kf` | chosen inside (`Close.progCkE_of_suf`) |
+
+The theorems are stated for any `(V : Type w) [SetTheory V]`, as con-leche's own `model_exists` is; con-leche has no
+hypothesis-free instance of `SetTheory` (see Testing/TRUST.md, "Set theory").
 
 What the statement still rests on, by design: `CompileCorrect` (discharged per machine in JointCloseDM / JointCloseSail),
 the prelude fact `PreludeOk` (checked once on tinyg.ndjson by check_prelude.sh), and the premises of the run
