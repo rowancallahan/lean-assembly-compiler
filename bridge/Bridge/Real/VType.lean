@@ -22,15 +22,11 @@ def valSh : V → Sh
 def binNames : List String :=
   ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
 
-/-- the instance (`i`, `j`) `binX` emits for each operator -/
+/-- the instance (`i`, `j`) `binX` emits for each operator the general theorem covers so far -/
 def binInst : String → Option (String × String)
   | "HAdd.hAdd" => some ("instHAdd", "instAddUInt64")
-  | "HSub.hSub" => some ("instHSub", "instSubUInt64")
   | "HMul.hMul" => some ("instHMul", "instMulUInt64")
-  | "HAnd.hAnd" => some ("instHAndOfAndOp", "instAndOpUInt64")
-  | "HOr.hOr" => some ("instHOrOfOrOp", "instOrOpUInt64")
-  | "HShiftLeft.hShiftLeft" => some ("instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
-  | "HShiftRight.hShiftRight" => some ("instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  -- not yet in the proved fragment: `-` (instHSub/instSubUInt64), `&&&`, `|||`, `<<<`, `>>>`
   | _ => none
 
 theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by
@@ -301,7 +297,13 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
     | succ k =>
       rw [xsh_apps] at hx
       unfold binV at hb
-      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst] at hx <;> simp [valSh, hx]
+      have r1 := (hP.noRes "HSub.hSub" (by decide)).2
+      have r2 := (hP.noRes "HAnd.hAnd" (by decide)).2
+      have r3 := (hP.noRes "HOr.hOr" (by decide)).2
+      have r4 := (hP.noRes "HShiftLeft.hShiftLeft" (by decide)).2
+      have r5 := (hP.noRes "HShiftRight.hShiftRight" (by decide)).2
+      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst, primSig, r1, r2, r3, r4, r5] at hx <;>
+        simp [valSh, hx]
   | _, _, _, .iteT _ ht, k, s, hx => by
     cases k with
     | zero => simp [xsh] at hx
