@@ -7,6 +7,7 @@ needs besides the single acceptance of the prelude `pre`: freshness against `pre
 is recorded with its original type and value. -/
 import Bridge.Close.Kinds
 import Bridge.Close.PreM
+import Bridge.Close.PreNames
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -115,16 +116,24 @@ def preGenB (pre : Array Declaration) : Bool :=
   preThmB pre (nm "ite_beq_gen") iteBeqGen && preThmB pre (nm "ite_beqN_gen") iteBeqNGen &&
   preThmB pre (nm "cond_t_gen") condTGen && preThmB pre (nm "cond_f_gen") condFGen
 
-/-- **the check**: one Bool, on the program and the prelude stream -/
-def CloseOk (K kf : Nat) (o : List (String × X × X)) (pre : Array Declaration) : Bool :=
+/-- the prelude's own `ite` equations (the base shapes) -/
+def basePreEqs : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap iteThms
+
+/-- **the prelude check**: on the fixed prelude stream only, run once -/
+def PreOk (pre : Array Declaration) : Bool :=
+  preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
+  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre &&
+  ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
+
+/-- **the program check**: on the program only, no stream -/
+def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
-  preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) &&
-  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && freshB pre (recNames R) &&
+  (recNames R).all (fun n => !preName n) &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
-  (allEqs kf o).all (fun t => Gen.hasThm pre t || thmIn R t) &&
+  (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
   o.all (fun e => defIn R (trName e.1) (tr e.2.1) (tr e.2.2)) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)

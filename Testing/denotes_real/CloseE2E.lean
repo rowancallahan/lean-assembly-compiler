@@ -34,7 +34,7 @@ def main' : IO Unit := do
   let .ok pp := builtinPreludeE | throw (IO.userError "prelude")
   let pre := preparePrelude pp (r.decls ++ preludeX.toArray)
   let decN := nm "Decidable"
-  IO.println s!"pre: {pre.size} decls; preOkM {preOkM pre}; preCasesB {preCasesB pre}; deq stored {deqThms.all (hasThm pre)}; Decidable block {IndHeads.blocksOk pre [((decN, decHead), [])]}"
+  IO.println s!"pre: {pre.size} decls; PreOk {PreOk pre}; preOkM {preOkM pre}; preCasesB {preCasesB pre}; deq stored {deqThms.all (hasThm pre)}; Decidable block {IndHeads.blocksOk pre [((decN, decHead), [])]}"
   for (tag, src) in srcs do
     match ExprSpec.emitXs src.toUTF8.toList with
     | .error _ => IO.println s!"[{tag}] emit failed"
@@ -44,5 +44,5 @@ def main' : IO Unit := do
       let L := genClose kf o
       let bad := (List.range L.length).filter fun i =>
         !kindB (tabB tabF ((L.drop i).map RK.toG)) fragEqs K (sigOf o) kf R (L.getD i (.aux ⟨.anonymous, [], .zero, .bvar 0, .bvar 0, .bvar 0⟩ .anonymous .abbrev))
-      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; fresh {freshB pre (recNames R)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L} (bad {bad}); orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr e.2.1) (Bridge.Real.tr e.2.2))}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; CloseOk {CloseOk K kf o pre}"
+      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; fresh {(recNames R).all (fun n => !preName n)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L} (bad {bad}); orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr e.2.1) (Bridge.Real.tr e.2.2))}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCk {ProgCk K kf o}"
 #eval main'

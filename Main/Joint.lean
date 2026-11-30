@@ -69,14 +69,15 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
   exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
-/-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`;
-the program's records extend its env without a checker run (`Close.envClose`), and `M` interprets every emitted
-def by its ORIGINAL value (δ). -/
+/-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`
+(`accPre`, with the prelude-only check `PreOk pre`); the program takes the program-only check `ProgCk` (reads no
+stream). The program's records extend the prelude's env without a checker run (`Close.envClose`), and `M`
+interprets every emitted def by its ORIGINAL value (δ). -/
 theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
-    (accPre : Cached.checkDecls .verified pins pre = .ok envPre) {K kf : Nat}
-    (hok : Close.CloseOk K kf e pre = true)
+    (accPre : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : Close.PreOk pre = true) {K kf : Nat}
+    (hok : Close.ProgCk K kf e = true)
     (hIdeq : ∀ M : Model V envPre, CvalParams M → HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
     ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
       (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
@@ -89,7 +90,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
         (∃ finishState, Runs machine startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hok hIdeq
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hpreOk hok hIdeq
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 

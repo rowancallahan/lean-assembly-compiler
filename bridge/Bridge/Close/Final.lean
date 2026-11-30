@@ -37,7 +37,8 @@ theorem thm_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) 
 
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
-    (acc : Cached.checkDecls .verified pins pre = .ok envPre) {K kf : Nat} (hok : CloseOk K kf o pre = true)
+    (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
+    {K kf : Nat} (hok : ProgCk K kf o = true)
     (hIdeq : ∀ M : Model V envPre, CvalParams M → HeadSem M (nm "instDecidableEqBool") ideqHead) :
     ∃ M : Model V (envClose envPre kf o), CvalParams M ∧
       (∀ e ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
@@ -47,8 +48,10 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           Denotes M.cval (envClose envPre kf o) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  simp only [CloseOk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hpre, hcas, hdq, hdecB, hgen, hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
+  simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hskel⟩ := hpreOk
+  simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
+  obtain ⟨hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
   have hnd' := of_decide_eq_true hnd
   have hpre' := hpre
   simp only [preOkM, Bool.and_eq_true, List.all_eq_true] at hpre'
@@ -58,8 +61,12 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   have hst0 := stores_of_accepted V acc
   have hfresh : ∀ n ∈ recNames (groupsOf kf o), envPre.find? n = none := fun n hn =>
     find_none_of_skel acc (by
-      simp only [freshB, List.all_eq_true] at hfr
-      simpa using hfr n hn)
+      cases hc : ((Cached.streamSkels pre.toList).map Cached.skelName).contains n with
+      | false => rfl
+      | true =>
+        have h1 := List.all_eq_true.mp hskel n (List.contains_iff_mem.mp hc)
+        have h2 := List.all_eq_true.mp hfr n hn
+        rw [h1] at h2; cases h2)
   -- the prelude's stored `Prod.casesOn` and `pcases_mk`
   simp only [preCasesB, Bool.and_eq_true] at hcas
   have fC : ∃ cC : ConstantInfo, envPre.find? (nm2 "Prod" "casesOn") = some cC ∧
@@ -166,7 +173,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     · obtain ⟨v, hv⟩ := Gen.of_hasThm (hpre'.1.1.1.1.2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))
       exact ⟨v, recDs_mem_ds hv⟩
     · rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp hstored t ht) with h | h
-      · obtain ⟨v, hv⟩ := Gen.of_hasThm h
+      · obtain ⟨v, hv⟩ := Gen.of_hasThm (List.all_eq_true.mp hbase t (List.contains_iff_mem.mp h))
         exact ⟨v, recDs_mem_ds hv⟩
       · obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp h
         obtain ⟨e, he, hee⟩ := List.any_eq_true.mp hge
