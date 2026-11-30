@@ -128,11 +128,18 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     rw [find_ext_ne (c := .defnInfo ⟨trName nS, [], T⟩ v hint) (hne m hm)]; exact hfr m hm
   obtain ⟨cC, hfC, hrC, hlC⟩ := hb.fC
   obtain ⟨cM, hfM, hrM⟩ := hb.fM
+  have hfrN : ∀ n ∈ gNames [Ent.d (trName nS) T v hint], env.find? n = none := fun n hn => by
+    simp only [gNames, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, Ent.name] at hn
+    rw [hn]; exact hfn
+  have hG1 : GenStored (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) := by
+    obtain ⟨⟨c1, f1, r1⟩, ⟨c2, f2, r2⟩, ⟨c3, f3, r3⟩, ⟨c4, f4, r4⟩, ⟨c5, f5, r5⟩, ⟨c6, f6, r6⟩⟩ := hb.gen
+    exact ⟨⟨c1, find_extG hfrN f1, r1⟩, ⟨c2, find_extG hfrN f2, r2⟩, ⟨c3, find_extG hfrN f3, r3⟩,
+      ⟨c4, find_extG hfrN f4, r4⟩, ⟨c5, find_extG hfrN f5, r5⟩, ⟨c6, find_extG hfrN f6, r6⟩⟩
   have hB1 : BB eqs R M1 :=
     ⟨⟨hP1, hnat1, heqs1,
       ⟨cC, by rw [find_ext_ne (c := .defnInfo ⟨trName nS, [], T⟩ v hint) (ne_found hfC hfn)]; exact hfC, hrC, hlC⟩,
       ⟨cM, by rw [find_ext_ne (c := .defnInfo ⟨trName nS, [], T⟩ v hint) (ne_found hfM hfn)]; exact hfM, hrM⟩,
-      fun φ' ρ' => (hb.hEq φ' ρ').elim fun E h => ⟨E, htr1 φ' ρ' _ _ h⟩⟩,
+      fun φ' ρ' => (hb.hEq φ' ρ').elim fun E h => ⟨E, htr1 φ' ρ' _ _ h⟩, hG1⟩,
      fun g hg p hp hf => by
       refine absurd (hfr1 p.1 (List.mem_flatMap.mpr ⟨g, hg, ?_⟩)) hf
       simp only [defsOf, List.mem_filterMap] at hp
@@ -203,5 +210,48 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
   refine hback1 φ ρ _ _ hnoN (den_restrict (fun m => (recNames R).contains m)
     (fun m hm => find_extL_ne R _ (by simpa using hm)) (fun m hm => hsame' m (by simpa using hm))
     (findProj_extL R _ hfr1 hndR) hzs.1 hzs.2 h hnoR)
+
+/-! ## the two steps as `StepOut` (the fold's interface) -/
+
+section out
+variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+  (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+  {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
+  {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {rest : List Sh} {res : Sh} {z s : X}
+  {ru : Name} {cR cC cn cZ cS : ConstantInfo}
+include hP hnat htab heqs acc hthms
+
+/-- **the loop def group** `[.d n T v hint]` -/
+theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC) (hint : ReducibilityHint)
+    (hfn : env.find? (trName nS) = none) (hnF : trName nS ≠ falseName) (hnE : trName nS ≠ eqName)
+    (hw : EngineLam.wfk 0 (loopValX nS rest res z s) = true)
+    (hwT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
+    (he : ecl (loopValX nS rest res z s) = true) (heT : ecl (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
+    (hnoC : ∀ p ∈ eqs, noC (trName nS) p.1 = true) :
+    StepOut tab eqs M
+      [.d (trName nS) (piV ((Sh.nt :: rest).map trS) (trS res)) (loopValX nS rest res z s) hint] := by
+  obtain ⟨M1, h1, h2, h3, h4, h5, h6, -, h8⟩ :=
+    loop_def_step hP hnat htab heqs acc hthms c hint hfn hnF hnE hw hwT he heT hnoC
+  refine ⟨M1, h1, h2, h3, h4, fun m hm => h5 m ?_, h6, fun p hp => ?_⟩
+  · simpa [gNames, Ent.name] using hm
+  · simp only [defsOf, List.filterMap_cons, List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; exact h8
+
+/-- **the loop equations group** `[.t n.zero stmtZ pf, .t n.succ stmtS pf']` -/
+theorem loop_eqs_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
+    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS) (zn sn : Name) (pfZ pfS : Expr)
+    (hfz : env.find? zn = none) (hfs : env.find? sn = none) (hzs : sn ≠ zn)
+    (hzF : zn ≠ falseName) (hzE : zn ≠ eqName) (hsF : sn ≠ falseName) (hsE : sn ≠ eqName)
+    (hwZ : EngineLam.wfk 0 (stmtZ nS rest res z) = true) (hwS : EngineLam.wfk 0 (stmtS nS rest res s) = true)
+    (heZ : ecl (stmtZ nS rest res z) = true) (heS : ecl (stmtS nS rest res s) = true)
+    (hnoC : ∀ p ∈ eqs, noC zn p.1 = true ∧ noC sn p.1 = true) :
+    StepOut tab eqs M [.t zn (stmtZ nS rest res z) pfZ, .t sn (stmtS nS rest res s) pfS] := by
+  obtain ⟨M2, h1, h2, h3, h4, h5, h6⟩ :=
+    loop_eqs_step hP hnat htab heqs acc hthms c q zn sn hfz hfs hzs hzF hzE hsF hsE hwZ hwS heZ heS hnoC
+  refine ⟨M2, h1, h2, h3, h4, fun m hm => ?_, h6, fun p hp => by simp [defsOf] at hp⟩
+  simp only [gNames, List.map_cons, List.map_nil, List.mem_cons, Ent.name, List.not_mem_nil, or_false, not_or] at hm
+  exact h5 m hm.1 hm.2
+
+end out
 
 end Bridge.Close
