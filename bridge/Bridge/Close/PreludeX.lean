@@ -80,6 +80,21 @@ def deceqR : Expr :=
 def deceqStmt : Expr := eqT (.succ L1) T1 deceqL deceqR
 def deceqPf : Expr := reflT (.succ L1) T1 deceqL
 
+/-- **the separating theorem** `bool_sep : false = true → False`: the one stored fact that keeps a model from
+identifying `Bool.false` with `Bool.true` (and, through the stored equations, distinct byte lists: `Close.Sep`).
+Proof: `fun h => Eq.rec (motive := fun b _ => Bool.rec True False b) True.intro h`. -/
+def falseC : Expr := .const (nm "False") []
+def boolSepStmt : Expr := pi (eqT L1 NanoLDen.boolTy (NanoLDen.boolC false) (NanoLDen.boolC true)) falseC
+def boolSepMotive : Expr :=
+  lam NanoLDen.boolTy (lam (eqT L1 NanoLDen.boolTy (NanoLDen.boolC false) (.bvar 0))
+    (Engine.apps (.const (nm2 "Bool" "rec") [L1])
+      [lam NanoLDen.boolTy (.sort .zero), .const (nm "True") [], falseC, .bvar 1]))
+def boolSepPf : Expr :=
+  lam (eqT L1 NanoLDen.boolTy (NanoLDen.boolC false) (NanoLDen.boolC true))
+    (Engine.apps (.const (nm2 "Eq" "rec") [.zero, L1])
+      [NanoLDen.boolTy, NanoLDen.boolC false, boolSepMotive, .const (nm2 "True" "intro") [], NanoLDen.boolC true,
+       .bvar 0])
+
 /-- the extra prelude records -/
 def preludeX : List Declaration :=
   [.thmDecl ⟨nm "pcases_mk", [], pcasesMkStmt⟩ pcasesMkPf,
@@ -87,6 +102,7 @@ def preludeX : List Declaration :=
    .thmDecl ⟨nm "nrec_succ", [], nrecSuccStmt⟩ nrecSuccPf,
    .thmDecl ⟨nm "deq_u64_eq", [], deqStmt u64C beqUC deqUC⟩ (deqPf u64C beqUC),
    .thmDecl ⟨nm "deq_nat_eq", [], deqStmt natC beqNatC deqNC⟩ (deqPf natC beqNatC),
-   .thmDecl ⟨nm "deceq_bool", [], deceqStmt⟩ deceqPf]
+   .thmDecl ⟨nm "deceq_bool", [], deceqStmt⟩ deceqPf,
+   .thmDecl ⟨nm "bool_sep", [], boolSepStmt⟩ boolSepPf]
 
 end Bridge.Close
