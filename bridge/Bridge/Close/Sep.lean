@@ -154,6 +154,65 @@ theorem lit_sep {m n : Nat} (h : SameDen M φ ρ (litC m) (litC n)) : m = n := b
     obtain ⟨Z, d1, d2⟩ := e
     exact bool_ne' hP hnat acc htab heqs hthms htabG heqsE hBuf fc tc φ ρ d1 d2 rfl
 
+/-- **distinct `UInt64` literals denote distinct sets** (through the stored `ite_beq.nat`) -/
+theorem u64_sep {p q : Nat} (hp : p < big) (hq : q < big)
+    (h : SameDen M φ ρ (u64ofC (litC p)) (u64ofC (litC q))) : p = q := by
+  have htabE := GenTabs.htabE_of htabG
+  have hG := GenTabs.hGI_of hGall
+  have htabI := GenTabs.htabI_of htabG
+  have hT : HasTy tab eqs [] (trS .nt) (.sort AddOne.L1) :=
+    TabMono.hasTy_mono2 htabE heqsE NanoLDen.hty_natC
+  have h1 : HasTy tab eqs [] (litC 1) (trS .nt) := .lit
+  have h0 : HasTy tab eqs [] (litC 0) (trS .nt) := .lit
+  have c1 := conv_same hP hnat acc htab heqs hthms φ ρ
+    (GenIte.conv_iteBeq htabE heqsE hBuf hG htabI hT hmS p q hp hq h1 h0)
+  have c2 := conv_same hP hnat acc htab heqs hthms φ ρ
+    (GenIte.conv_iteBeq htabE heqsE hBuf hG htabI hT hmS q q hq hq h1 h0)
+  have hpl := h.plug (iteTC (trS .nt) (eqBC (beqUC (.bvar 0) (u64ofC (litC q))))
+    (deqUC (.bvar 0) (u64ofC (litC q))) (litC 1) (litC 0)) (by obtain ⟨Z, d, -⟩ := c1; exact ⟨Z, d⟩)
+  have e := c1.symm.trans (hpl.trans c2)
+  cases Nat.decEq p q with
+  | isTrue hpq => exact hpq
+  | isFalse hpq =>
+    exfalso
+    have e2 : (p == q) = false := beq_eq_false_iff_ne.mpr hpq
+    simp only [e2, beq_self_eq_true, if_true] at e
+    exact absurd (lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ e) (by decide)
+
+/-- the lengths of two byte lists whose encodings denote the same set agree (`lenN`) -/
+theorem encL_len {b b' : List UInt8} (h : SameDen M φ ρ (encL b) (encL b')) : b.length = b'.length := by
+  have lift : ∀ l : List UInt8, SameDen M φ ρ (GenLenN.lenNC (encL l)) (litC l.length) := fun l =>
+    conv_same hP hnat acc htab heqs hthms φ ρ
+      (TabMono.conv_mono2 (GenTabs.htabN_of htabG) heqsE (Conv.mono (GenTabs.hGN_of hGall) (GenLenN.conv_lenN l)))
+  have hpl := h.plug (GenLenN.lenNC (.bvar 0)) (by obtain ⟨Z, d, -⟩ := lift b; exact ⟨Z, d⟩)
+  exact lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ
+    ((lift b).symm.trans (hpl.trans (lift b')))
+
+/-- the bytes at a position below `2^64` agree (`rd`) -/
+theorem encL_at {b b' : List UInt8} (h : SameDen M φ ρ (encL b) (encL b')) {i : Nat} (hi : i < big) :
+    b.getD i 0 = b'.getD i 0 := by
+  have hG := GenTabs.hGI_of hGall
+  have lift : ∀ l : List UInt8, SameDen M φ ρ (GenRd.rdA (encL l) (u64ofC (litC i)))
+      (u64ofC (litC (l.getD i 0).toNat)) := fun l =>
+    conv_same hP hnat acc htab heqs hthms φ ρ
+      (TabMono.conv_mono2 (GenTabs.htabE_of htabG) heqsE
+        (Conv.mono (fun t ht => hG t (by simp [GenIte.thmsI, ht])) (GenRd.conv_rdG l i hi)))
+  have hpl := h.plug (GenRd.rdA (.bvar 0) (u64ofC (litC i))) (by obtain ⟨Z, d, -⟩ := lift b; exact ⟨Z, d⟩)
+  have e := u64_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ
+    (Nat.lt_trans (b.getD i 0).toNat_lt (by decide)) (Nat.lt_trans (b'.getD i 0).toNat_lt (by decide))
+    ((lift b).symm.trans (hpl.trans (lift b')))
+  exact UInt8.toNat_inj.mp e
+
+/-- **distinct byte lists (shorter than `2^64`) have encodings denoting distinct sets** -/
+theorem encL_sep {b b' : List UInt8} (hb : b.length < big) {Y : V}
+    (d : Denotes M.cval env φ ρ (encL b) Y) (d' : Denotes M.cval env φ ρ (encL b') Y) : b = b' := by
+  have h : SameDen M φ ρ (encL b) (encL b') := ⟨Y, d, d'⟩
+  have hlen := encL_len hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ h
+  apply List.ext_getElem hlen
+  intro i h1 h2
+  have := encL_at hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ h (Nat.lt_trans h1 hb)
+  simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] using this
+
 end sep
 
 end Bridge.Close
