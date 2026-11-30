@@ -1,0 +1,33 @@
+# The joint end-to-end statement (keep_round1_main): back-end entry (Ev → machine) + bridge (Ev → con-leche
+# Denotes), in ONE Lean environment on con-leche's toolchain (4.35.0-rc3). It builds only the machine-generic
+# entry closure (Nano.Expr.Chk, no Sail model) and the bridge's Gen.Frag closure; the per-machine compiler proofs
+# stay in their 4.34.1 packages and plug in by one line each (see Joint.lean).
+name = "nano-main"
+defaultTargets = ["Joint"]
+moreLeanArgs = ["--tstack=400000"]
+# share con-leche's build with the bridge package (same rev, same toolchain)
+packagesDir = "../bridge/.lake/packages"
+
+[[require]]
+name = "con-leche"
+git = "https://github.com/dwijayuda/con-leche"
+rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+
+# nano's sources (one copy): the entry closure and the Expr modules the bridge imports
+[[lean_lib]]
+name = "NanoSrc"
+srcDir = ".."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.+"]
+
+# the bridge's sources
+[[lean_lib]]
+name = "BridgeSrc"
+srcDir = "../bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+[[lean_lib]]
+name = "Joint"
+srcDir = "."
+roots = ["Joint"]

@@ -4,7 +4,22 @@ Goal: tie nano's meaning to Lean's. For every def, nano emits the Lean `Expr` it
 with Lean's elaborated `Expr`; a proof (`eval (emit a) = Sem a`) plus the compiler theorem then says: the machine code
 computes the meaning of the matched Lean `Expr`.
 
-## 0. Final report (round 1)
+## 0. What is proved (endpoint: SYNTAX-EXP cd63793c, C = 341 defs)
+| claim | for | theorem (file) | status |
+|---|---|---|---|
+| machine code = `Sem` = `Ev`(emitted Expr): the code writes `f a`, and `f a` is the value `Ev` of the program's emitted Expr of `m` on the input | **every accepted program** (a text that `pOf` parses, an `emitAll` output of its AST) | `expr_rv` RISC-V/Sail (Nano/Expr/RvExpr.lean); `expr_armDM` native ARM/DeepMind (Arm/apc/Blocks/ExprDM.lean); `expr_armSail` native ARM/Sail (Arm/sail/ArmSail/ExprSail.lean); generic `correct_expr`, `computes_expr` (Nano/Expr/MachExpr.lean) on `eval_emit` (Correct.lean) | proved |
+| the same for C's own text (inputs `SelfInE`: no capacity stop): the code writes `mC a` = `Ev`(C's emitted Expr) | **C** | `self_expr_rv` (also `NanoMain.self_expr_C`), `self_expr_armDM`, `self_expr_armSail` (generic `self_expr`, Nano/Expr/SelfSrc.lean) | proved |
+| emitted Expr = Lean's elaborated Expr, every def, nothing exempt | **C** | `C_lean_all` / `C_lean : oC = ExprLeanC.defs` (CLean.lean, kernel) | proved; TRUSTED step: reading Lean's environment (`lean_expr.lean` + `gen_leanc.py`, §3) |
+| `Ev`(Lean's own Expr of C) = `mC`, the Lean function | **C** | `C_lean_expr` (CLeanExpr.lean) | proved |
+| the emitter's Nat classes are NumSpec's | C | `natC_ok`, `emitC_spec` (CNat.lean) | proved |
+| `Ev`(emitted Expr) = Lean's value of the program | **other programs** | — | needs a per-program certificate (as `Cert.sem_C` + `C_lean` for C) or the general `Ev` = Lean-evaluation proof (ROADMAP) |
+| E (the emitter in nano) = emitSpec | all programs | — | tested only (check_E: byte-equal on C, E, examples, fuzz); a proof is ROADMAP |
+
+`Ev` reads each fragment constant with its Lean meaning (UInt64 and Nat `==`/`<`, `ite`, `Prod`, `Nat.casesOn`, the
+prelude); it is the trusted semantics of the Expr fragment. All theorems: standard axioms (`propext`,
+`Classical.choice`, `Quot.sound`).
+
+## 0a. Round 1 report (history; numbers before Nat step 1)
 **What exists**
 * `emitSpec` (`Nano/Expr/ExprSpec.lean`): a reference emitter from the parsed AST (ParSpec `DefA`) plus token side info
   (`let` form, `[]`/`bnew`) to the Lean `Expr` fragment `X`, serialized as `S`. It is pure and total, and it
@@ -285,3 +300,75 @@ rejected until bignum lands. This REPLACES the "reject literal-only" rules of SY
 * **ENDPOINT, SYNTAX-EXP cd63793c** (341 defs; u40/u61/u76 split): Lean side via `eq_def` for every def: **341/341**
   match; `C_lean_all`, `natC_ok`/`emitC_spec`, `C_expr` build locally (standard axioms); check_E: E.bin (284 defs,
   sha256 f7b79e79…) = emitSpec on C (341), E (284), examples (19), fuzz seed 1 (300).
+
+## 9. Back-end Expr entry point (PLAN; owner task, branch keep_round1_entry)
+Goal: for every Expr program `e` (a table of (name, type, value) in the fragment `X`, with `m : List UInt8 → List UInt8`)
+in the slice and every input, the compiled machine code writes `v` where `Ev (progOf e) [.l inp] m (.l v)`.
+Route: a decoder `D : S-text → nano source text` in the bootstrap subset (self-hosted, like E), then C compiles it.
+
+**What already holds.** `eval_emit`: if `emitAll … p = some e` then `Sem p inp = .ok out → Ev e … (.l out)`.
+`expr_rv` / `expr_armDM` / `expr_armSail`: the code writes `Sem`'s result.
+
+**Steps**
+1. `Ev` is deterministic (`Ev_det`, `EvB_det`, `EvL_det`): induction on the derivation.
+2. Progress, the converse half of eval_emit: for `emitAll … p = some e`, `Sem κ p inp` is never `.error .stuck`.
+   The emitter's checks are a typing derivation, and Sem terminates by its fuel structure. Proof: the same per-node
+   induction as `node_ok`/`def_ok`, strengthened to rule out `stuck`. With 1 and `eval_emit`: if
+   `Ev e … (.l v)`, then `Sem p inp = .ok v` or `Sem p inp = .error .cap` (capacity: the machine theorems exclude it).
+3. `decA : X-table → List DefA` (pure Lean, structural), the left inverse of `emitAll` on the AST, plus a printer
+   `pr : List DefA → text`. Then **D** = `pr ∘ decA ∘ parseS`, written in the bootstrap subset. Test: `check_D.sh`
+   requires `emitSpec (D (emitSpec x)) = emitSpec x`, byte for byte, on C, E, the examples and fuzz.
+4. **Checked slice (first theorem).** `chk e : Bool` checks that D's text lexes with no `match`, parses to `p`
+   (`refParse`, the parser of `pOf`), passes `numOkP`, and that `emitAll … p = some e`. It is computable, so
+   `decide`/runtime-checkable per Expr. Theorem `entry_*` (RISC-V/Sail, ARM/DeepMind, ARM/Sail): `chk e = true` →
+   `Ev e … (.l v)` → Sem does not stop at capacity → compiling D's text and running the code writes `v`.
+5. **General slice (second theorem).** Prove `chk` for every `e` in the image of `emitAll`: `decA (emitAll p) = p`
+   and the printer/parser round trip `refParse (lex (pr p)) = p`, which is the large part (lexer + ParSpec
+   inverse). Also: D (nano) = `pr ∘ decA` (the E = emitSpec question again, ROADMAP unless cheap).
+Interface for DENOTES-3: the consumed statement is `Ev (progOf e) [.l inp] (.app (.c "m" []) (.bv 0)) (.l v)`,
+with `Ev` as in Nano/Expr/Correct.lean (fixed; its constants mean their Lean meaning).
+**Status (keep_round1_entry)**: step 1 `Ev_det` (EvDet.lean) done. Step 2 `ev_sem` (EvSem.lean) is done with no new
+progress proof: parsed programs are never stuck by the existing `refParse_ty` + `sem_ok`. Step 4 for a given text:
+`InSlice e t`, `EntryCorrect(Loaded)`, `entry_correct(_loaded)` (Entry.lean). Instances: `entry_rv`, `entry_armDM`,
+`entry_armSail`. Non-vacuity: `slice_C : InSlice oC SrcGen.X0` (EntryC.lean). Next: step 3, the decoder D (nano), so
+that `t = D e`.
+**Step 3/4 (decoder slice)**:
+- `decSpec`/`decProg` (DecSpec.lean, Lean reference decoder) round-trips on C, E, the examples and 1220 fuzz programs (`dec_ref.lean`).
+- `chkText` / `chk_sound` (Chk.lean): a computable slice check. It runs the reference lexer, `ds`, the parser of `pOf`, NumSpec and the emitter, and `chk_sound` proves it gives `InSlice e t`.
+- `chkD e = chkText (decText e) e`; `entryD` / `entryD_loaded`: for every Expr table `e` with `chkD e`, the code compiled from the decoder's text writes `e`'s Ev value.
+- Runtime check (`chk_test.lean`): `chkD` passes on C, E, the examples and 627 fuzz programs. The 73 fuzz programs that fail all contain `let _ := []`, which `ds` (the compiler's front end) rejects, so they are not in the compiler's language.
+- Note: `decE` is `partial` (fine for runtime checks). A kernel-checked `chkD e` for a given `e` needs a structural version.
+**D, the decoder in nano**: Dec.lean (43 defs), with tables DecStr.lean from gen_decstr.py; build_D.py builds D's text.
+D reads E's S-compact output, so C's table fits the 2^20-byte input. `check_D.sh`: D.bin (B2-compiled, 113 KB) =
+`decProg`, byte for byte, on C (220 KB of decoded text), E, D itself, the examples and fuzz. Like E, D = decProg is
+TESTED, not proved; the theorems use `decText` (the reference decoder). Runner builds: slot 6 PASS @c87b0e5 / @784344a
+(EvDet, EvSem, Entry, EntryC, Chk, DecSpec, RvExpr).
+**Entry point: stopped at the CHECKED slice (owner).** Proved: `entryD` on rv / armDM / armSail for every `e` with
+`chkD e`. Tested: D = decProg (check_D), and chkD on every front-end-accepted sample. Waiting (ROADMAP): step 5, the
+general printer/parser inverse (chkD for all of emitAll's image), and a proof of D = decProg.
+
+## 10. Later: GenOkF's syntactic half for every accepted program (front-end version; parked by the lead)
+Goal: for every source the front end accepts, the emitted table `o = emitAll …` satisfies DENOTES-4's `progOkB kf o`
+(per def `xsh` + `bodyOkB`, `noPrim`, `noRes`, main `xsh`) and `sigFlatB o` (bridge Gen/Frag @8c43e44), so
+`general_gen_frag` needs no per-program run of those conjuncts. Scope (sent to the lead):
+- Core: mutual over `emit`/`args`: `emit cx bs exp e = some (x, some s) → xsh (sigOf o) k (bs.map psSh) x = some s ∧
+  noNC x`. Case map: const → OfNat rules (k < 2^64); loc → bv (`findSlot` vs `Γ[i]?`); bin → binInst (`binX`'s 7
+  names = `binInst`'s); ite → ite + `iteCond` (`iteX`'s LT / BEq forms, `decHead` names); letE → lt; pair-let →
+  Prod.casesOn; pair → Prod.mk (every `Sh` is flat); call → the sig branch; nil / prim → List.nil / `primSig`
+  (`primInfo` = `primSig`).
+- Program level: `emitXs` rejects duplicate names and `reserved` names, which gives noRes / noPrim and
+  `sigOf o (name d) = sig d`; also `sigTy (piX …)`, `strip (lamX …)`; sigFlatB (all shapes are flat); the main
+  check from `eval_emit`'s `m : [.inp] → .ls` hypotheses; the loop form from `emitDef`'s `Nat.casesOn`.
+- Gaps: `sc n (N Γ x)` for loop bodies (a scope lemma for `GenNorm.N`); a CONTINUE has shape none in `emit` but the
+  def's result in `xsh`, so a non-tail CONTINUE at another shape would need a guard in `emit` (C's output unchanged);
+  fuel `kf` from the term size via `xsh_mono`. Estimate 1000–1500 lines.
+
+## 11. GenOkF's syntactic half at the back-end entry (lead: option A2)
+The back-end entry and DENOTES-4's `general_gen_frag` stay as TWO per-Expr Bool hypotheses, both checked per Expr:
+`chkD e = true` (Chk.lean; gives `entryD_*`) and `progOkB kf e = true ∧ sigFlatB e = true` (bridge Gen/Frag
+@8c43e44; the syntactic part of `GenOkF`, main's `xsh` included). Folding them into one Bool adds no assurance,
+because both are Lean Bools, and one module stating both would make the bridge package build the compiler-proof
+closure (Chk → Entry → EvSem → MachExpr).
+Later (ROADMAP): (B) the check in the bootstrap subset, run by the compiled code, with a proof that it equals
+`progOkB`. That needs D = decProg proved (still only tested, §9), ~800 subset lines plus a proof of that kind.
+Also the front-end version, §10.
