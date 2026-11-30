@@ -371,3 +371,16 @@ have no heads in the tab. Fix:
 - Still to do: the `Cases.prim` fields for bnew, bsize, bget, bset and bpush, using TinyG's `bnew_eq`, `bsize_eq`,
   `bget_ofNat`/`bgetN_*`, `bset_ofNat`/`bsetN_*`, `bpush_eq` and `nil_append64`/`cons_append64`. Then those five names
   leave `outside`.
+
+### 8.7 Pairs (`GenIte.case_pmk`, `GenIte.case_cases`)
+- Shapes: `baseSh` covers uw, nt, ls and bf. `flatSh` covers the base shapes and pairs of base shapes; nested pairs
+  are outside the fragment.
+- `xsh` checks `Prod.mk [0,0] [shTy sa, shTy sb, a, b]` with base components, and `Prod.casesOn` with `A = shTy l`,
+  `B = shTy r` and binder types `shTy l`/`shTy r`.
+- A pair is encoded as `Prod.mk.{0,0} (trS l) (trS r) enc_x enc_y`. It is typed through the `Prod.mk` head, which is
+  in `headsI` together with `Prod`, `Prod.fst` and `Prod.snd`.
+- `Prod.casesOn` goes through its normal form, the aux call on `env ++ [fst v, snd v]`, with the stored aux equation
+  at the components' encodings. The projections use the stored `fst_mk.<l>.<r>` / `snd_mk.<l>.<r>`, 32 records in
+  `thmsI` (Lean: `fun a b => rfl`).
+- `Cases.pmk` now also carries the operands' `Ev` facts.
+- `GenR.outside` is now only the five buffer prims and `Nat.casesOn`. `Nat.casesOn` is handled at a fuel loop's top.

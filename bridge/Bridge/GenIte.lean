@@ -51,11 +51,29 @@ def prodMkHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), 
 /-- the heads `ite` and pairs need beyond the prelude's -/
 def headsI : List (Name × Head) :=
   [(nm2 "Prod" "mk", prodMkHead),
+   (nm "Prod", ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v")))],
+      .sort (.succ (.max (.param (nm "u")) (.param (nm "v"))))⟩),
+   (nm2 "Prod" "fst", ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v"))),
+      Engine.apps (.const (nm "Prod") [.param (nm "u"), .param (nm "v")]) [.bvar 1, .bvar 0]], .bvar 2⟩),
+   (nm2 "Prod" "snd", ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v"))),
+      Engine.apps (.const (nm "Prod") [.param (nm "u"), .param (nm "v")]) [.bvar 1, .bvar 0]], .bvar 1⟩),
    (nm "instLTNat", ⟨[], [], .app (.const (nm "LT") [.zero]) natC⟩), (nm "Buf", ⟨[], [], .sort AddOne.L1⟩),
    (nm2 "Nat" "decLt", ⟨[], [natC, natC], .app (.const (nm "Decidable") []) (ltNC (.bvar 1) (.bvar 0))⟩)]
 
-/-- the stored equations `ite` needs (on top of `GenRd.thmsG3`) -/
-def thmsIte : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap fun s => [iteLtT s, condTT s, condFT s, iteLtNT s]
+/-- the pair encoding at shapes `l`, `r` -/
+def pmkC (l r : Sh) (a b : Expr) : Expr := Engine.apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
+
+/-- `fst_mk.<l>.<r> : ∀ a b, (a, b).1 = a` and `snd_mk.<l>.<r>` -/
+def fstMkT (l r : Sh) : Thm := ⟨((nm "fst_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS l,
+  GenNorm.fstC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 1⟩
+def sndMkT (l r : Sh) : Thm := ⟨((nm "snd_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS r,
+  GenNorm.sndC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 0⟩
+
+def baseL : List Sh := [.uw, .nt, .ls, .bf]
+
+/-- the stored equations `ite` and pairs need (on top of `GenRd.thmsG3`) -/
+def thmsIte : List Thm := baseL.flatMap (fun s => [iteLtT s, condTT s, condFT s, iteLtNT s]) ++
+  baseL.flatMap fun l => baseL.flatMap fun r => [fstMkT l r, sndMkT l r]
 def thmsI : List Thm := thmsIte ++ GenRd.thmsG3
 
 theorem N_shTy {Γ : List Sh} {s : Sh} (h : baseSh s = true) : N Γ (shTy s) = trS s := by
@@ -83,7 +101,11 @@ theorem flat_cases {s : Sh} (h : baseSh s = true) : s = .uw ∨ s = .nt ∨ s = 
 
 theorem iteT_mem {s : Sh} (h : baseSh s = true) :
     iteLtT s ∈ thmsI ∧ condTT s ∈ thmsI ∧ condFT s ∈ thmsI ∧ iteLtNT s ∈ thmsI := by
-  rcases flat_cases h with rfl | rfl | rfl | rfl <;> simp [thmsI, thmsIte]
+  rcases flat_cases h with rfl | rfl | rfl | rfl <;> simp [thmsI, thmsIte, baseL]
+
+theorem mk_mem {l r : Sh} (hl : baseSh l = true) (hr : baseSh r = true) : fstMkT l r ∈ thmsI ∧ sndMkT l r ∈ thmsI := by
+  rcases flat_cases hl with rfl | rfl | rfl | rfl <;> rcases flat_cases hr with rfl | rfl | rfl | rfl <;>
+    simp [thmsI, thmsIte, baseL]
 
 /-! ## typing (any table extending the prelude's) -/
 section ty
@@ -187,6 +209,21 @@ theorem conv_iteLt {s : Sh} (hs : baseSh s = true) (x y : Nat) (hx : x < big) (h
     have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condTT s) (as := [e, t]) (hG _ hm.2.1)
       (.cons he (.cons ht .nil))
     simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
+
+/-- the projections of an encoded pair -/
+theorem conv_fstMk {l r : Sh} (hl : baseSh l = true) (hr : baseSh r = true) {a b : Expr}
+    (ha : HasTy tab eqs [] a (trS l)) (hb : HasTy tab eqs [] b (trS r)) :
+    Conv tab eqs thms [] (GenNorm.fstC (trS l) (trS r) (pmkC l r a b)) a (trS l) := by
+  have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := fstMkT l r) (as := [a, b])
+    (hG _ (mk_mem hl hr).1) (.cons ha (.cons hb .nil))
+  simpa [fstMkT, GenNorm.fstC, pmkC, substB_apps, substB, trS_sub] using c
+
+theorem conv_sndMk {l r : Sh} (hl : baseSh l = true) (hr : baseSh r = true) {a b : Expr}
+    (ha : HasTy tab eqs [] a (trS l)) (hb : HasTy tab eqs [] b (trS r)) :
+    Conv tab eqs thms [] (GenNorm.sndC (trS l) (trS r) (pmkC l r a b)) b (trS r) := by
+  have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := sndMkT l r) (as := [a, b])
+    (hG _ (mk_mem hl hr).2) (.cons ha (.cons hb .nil))
+  simpa [sndMkT, GenNorm.sndC, pmkC, substB_apps, substB, trS_sub] using c
 
 section natLt
 variable (htabI : ∀ n hd, headsI.lookup n = some hd → tab n = some hd)
@@ -593,6 +630,91 @@ theorem case_pmk {vs : List ExprSpec.V} {ls : List Nat} {A B a b : X} {x y : Exp
       simp only [GenNorm.N, trLevel, List.map_cons, List.map_nil, substB]
       rw [trName_pmk]
       simpa [Engine.apps] using this
+    · cases hx
+  · cases hx
+
+/-- **`Prod.casesOn`**: the aux equation at the env's and the components' encodings, the projections of the pair -/
+theorem case_cases (hsf : SigFlat (sigOf o)) {vs : List ExprSpec.V} {ls : List Nat} {A B Mo v T1 T2 body : X} {x y r : ExprSpec.V}
+    (hev : Ev (progOf o) vs v (.p x y)) (hRv : GenR.R M φ encB o kf thms vs v (.p x y))
+    (hRb : GenR.R M φ encB o kf thms (y :: x :: vs) body r) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "Prod.casesOn" ls) [A, B, Mo, v, .lam T1 (.lam T2 body)]) r := by
+  have hBuf : tab (nm "Buf") = some ⟨[], [], .sort AddOne.L1⟩ := htabI _ _ (by decide +kernel)
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+  rw [xsh_apps] at hx
+  simp only [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
+  split at hx
+  · rename_i l r' hvs
+    split at hx
+    · rename_i hc
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := hc
+      have hE : ExprSpec.apps (.c "Prod.casesOn" ls) [shTy l, shTy r', Mo, v, .lam (shTy l) (.lam (shTy r') body)] = (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body))) := rfl
+      rw [hE] at hnc haux ⊢
+      simp only [noNC, Bool.and_eq_true] at hnc
+      obtain ⟨⟨⟨⟨-, -⟩, -⟩, hnv⟩, -, -, hnb⟩ := hnc
+      have hvxy := ev_sh hps hev k _ hvs
+      simp only [valSh, Sh.p.injEq] at hvxy
+      obtain ⟨hvx, hvy⟩ := hvxy
+      have hflp := xsh_flat hsf (flat_map hfl) hnv hvs
+      have hbl : baseSh l = true ∧ baseSh r' = true := by simpa [flatSh] using hflp
+      have hfl' : ∀ w ∈ y :: x :: vs, flatSh (valSh w) = true :=
+        List.forall_mem_cons.2 ⟨by rw [hvy]; exact flat_of_base hbl.2,
+          List.forall_mem_cons.2 ⟨by rw [hvx]; exact flat_of_base hbl.1, hfl⟩⟩
+      have hvs' := xsh_mono hvs
+      have hx' := xsh_mono hx
+      rw [auxEqs] at haux
+      simp only [hvs', hx'] at haux
+      -- the pair and the body
+      obtain ⟨Xp, dV, eP⟩ := R_main hnv hRv hfl _ hvs' (fun t ht => haux t (List.mem_append_left _ ht)) ρ
+      have hbm := R_main hnb hRb hfl' sh (by simp only [List.map_cons, hvx, hvy]; exact hx')
+        (by simp only [List.map_cons, hvx, hvy]; intro t ht; exact haux t (List.mem_append_right _ (List.mem_cons_of_mem _ ht)))
+      simp only [List.map_cons, hvx, hvy] at hbm
+      obtain ⟨Y, dY1, dY2⟩ := hbm ρ
+      -- the aux equation's instance
+      have hmem := haux _ (List.mem_append_right _ List.mem_cons_self)
+      have hTs : (auxThm (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) (r' :: l :: vs.map valSh) sh (N (r' :: l :: vs.map valSh) body)).Ts =
+          ((y :: x :: vs).reverse).map (fun w => trS (valSh w)) := by
+        simp [auxThm, hvx, hvy, List.map_reverse]
+      have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
+        (as := ((y :: x :: vs).reverse).map (encV encB)) hmem
+        (hTs ▸ argsC_enc (hty_flat htabE heqsE htabI henc) _ (fun w hw => hfl' w (List.mem_reverse.1 hw)))
+      have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+      obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
+      have hrev : (((y :: x :: vs).reverse).map (encV encB)).reverse = encV encB y :: encV encB x :: vs.map (encV encB) := by
+        simp [List.map_reverse]
+      rw [hrev] at d1 d2
+      obtain rfl := Denotes_functional d2 dY1
+      refine ⟨X, ?_, dY2⟩
+      -- the aux call with the components' encodings
+      have e1 : substB (encV encB y :: encV encB x :: vs.map (encV encB))
+          (Engine.apps (.const (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) []) (bvarsE (r' :: l :: vs.map valSh).length)) =
+          Engine.apps (.const (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) []) ((vs.map (encV encB)).reverse ++ [encV encB x, encV encB y]) := by
+        rw [substB_apps, show (r' :: l :: vs.map valSh).length = (encV encB y :: encV encB x :: vs.map (encV encB)).length by simp,
+          bvarsE_subst]
+        simp [substB]
+      simp only [auxThm] at d1
+      rw [e1] at d1
+      -- the projections
+      have hpv : encV encB (.p x y) = pmkC l r' (encV encB x) (encV encB y) := by simp [encV, pmkC, hvx, hvy]
+      have hxT := hty_flat htabE heqsE htabI henc x (by rw [hvx]; exact flat_of_base hbl.1)
+      have hyT := hty_flat htabE heqsE htabI henc y (by rw [hvy]; exact flat_of_base hbl.2)
+      rw [hvx] at hxT; rw [hvy] at hyT
+      obtain ⟨Zx, -, f1, f2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
+        (conv_fstMk htabE heqsE hBuf hG hbl.1 hbl.2 hxT hyT)
+      obtain ⟨Zy, -, g1, g2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
+        (conv_sndMk htabE heqsE hBuf hG hbl.1 hbl.2 hxT hyT)
+      rw [← hpv] at f1 g1
+      have f1' := den_apps_last (L := [trS l, trS r']) (by simpa [GenNorm.fstC, Engine.apps] using f1) eP dV
+      have g1' := den_apps_last (L := [trS l, trS r']) (by simpa [GenNorm.sndC, Engine.apps] using g1) eP dV
+      rw [N]
+      simp only [substB_apps, List.map_append, List.map_cons, List.map_nil]
+      rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst]
+      have hT1 : substB (vs.map (encV encB)) (tr (shTy l)) = trS l := trS_sub _ _
+      have hT2 : substB (vs.map (encV encB)) (tr (shTy r')) = trS r' := trS_sub _ _
+      simp only [GenNorm.fstC, GenNorm.sndC, substB_apps, List.map_cons, List.map_nil, substB, hT1, hT2] 
+      exact den_apps_last2 d1 f2 (by simpa [GenNorm.fstC, Engine.apps] using f1') g2 (by simpa [GenNorm.sndC, Engine.apps] using g1')
     · cases hx
   · cases hx
 

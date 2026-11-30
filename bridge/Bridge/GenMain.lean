@@ -1,7 +1,7 @@
 /- Bridge.GenMain: **the general theorem for the proved fragment**, with no per-rule hypotheses left.
 
 For ANY emitted program `o` whose terms stay in the fragment (`GenR.noNC`: variables, `let`, literals, UInt64 `+`/`*`,
-`&&&`, `|||`, `<<<`, `>>>`, `[]`, `put`, `rd`, `len`, `len'`, `ite` on UInt64 and Nat `<`, calls, fuel loops; pairs and buffers come next), if con-leche accepts a stream `ds` that stores the
+`&&&`, `|||`, `<<<`, `>>>`, `[]`, `put`, `rd`, `len`, `len'`, `ite` on UInt64 and Nat `<`, pairs (`Prod.mk`, `Prod.casesOn`, one level), calls, fuel loops; buffers come next), if con-leche accepts a stream `ds` that stores the
 generator's equations, then every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at
 the input (the statement of `Bridge.nano_input`).  The hypotheses are all about the stream and the program, and all
 are decidable checks the generator (DENOTES-4) discharges per program. -/
@@ -118,7 +118,7 @@ theorem cases_frag : Cases M φ encB o kf thms where
   iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc true hrb ht
   iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc false hrb he
   pmk hea heb hRa hRb := GenIte.case_pmk acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hea heb hRa hRb
-  cases _ _ _ := R_outside (by decide) (by decide)
+  cases hev hRv hRb := GenIte.case_cases acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hsf hev hRv hRb
   natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
   natS hd hs := case_natS (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hs
   nil := case_nil (encDen hP hnat htab heqs htabE heqsE htabI henc)
