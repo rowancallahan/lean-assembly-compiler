@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <sys/mman.h>
 enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 30 };          /* fixed sizes, bytes */
-static unsigned char in[IN + 1], out[OUT];                                      /* +1: detect too long */
+static unsigned char in[IN + 1];                                                /* +1: detect too long */
 static long work[WORK / 8];                                                      /* 8-aligned, zero */
 
 int main(int argc, char **argv) {
@@ -14,6 +14,10 @@ int main(int argc, char **argv) {
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);   /* limits: <= CODE, <= IN */
     if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_rv: code > 4 MiB or input > 2^20 bytes\n"), 2;
     __builtin___clear_cache((char *)code, (char *)code + code_len);
+    /* the code gets no output capacity, so put an inaccessible page right after the output block: an overrun
+       faults here instead of silently overwriting other memory (OUT is a multiple of the page size) */
+    unsigned char *out = mmap(0, OUT + 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (out == MAP_FAILED || mprotect(out + OUT, 65536, PROT_NONE)) return fprintf(stderr, "shim_rv: no output block\n"), 2;
 
     /* the code's convention: a0 input, a1 its length, a2 work base, a3 output, sp = work top, ra = return */
     register long a0 __asm__("a0") = (long)in, a1 __asm__("a1") = in_len;

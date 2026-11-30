@@ -1,0 +1,50 @@
+# SHIM-FUZZ queue (taken over by HALT, overnight 2026-11-30)
+
+Branch `keep_round1_shim-fuzz2` (on keep_round1_halt3). Tools in this container: qemu-riscv64-static and
+qemu-aarch64-static (QEMU 8.2.2), riscv64-linux-gnu-gcc, aarch64-linux-gnu-gcc 13.2, Lean 4.34.1. Unproven glue
+throughout: nothing here is part of a theorem.
+
+## 1. Shim review (shim_rv.c, shim_arm.c) against the contract
+Contract: StartCorrect plus the conclusion's KeptRegisters (Spec/Machines.lean `kept`): RISC-V sp, gp, tp, s0..s11;
+AArch64 x19..x29 and sp (31).
+* shim_rv clobbers: ra, s1 (parking sp), t0..t6, a4..a7, and a0..a3 as in/out. That is exactly the complement of
+  `kept` among the integer registers. OK.
+* shim_arm, FIXED: the clobber list lacked `"cc"`. The code writes NZCV (`subs` before `b.cond`), and GCC on AArch64
+  does not assume an asm clobbers the flags. Latent: no flags are live across the call in the current main, but the
+  list was wrong.
+* shim_arm, FIXED: x18 was not in the clobber list. The contract does not keep x18. The generators never write it
+  (Nano/Codegen/GenArm.lean header; arm/README.md "Never touched: sp, x18, x19..x29"), but that is by construction,
+  not by proof. It is now listed on Linux; macOS reserves x18 and does not allow listing it.
+* both, FIXED: the code is not told the output capacity, so the contract's `output.length ≤ outputLength` cannot be
+  checked by the shim. The output buffer was a static array next to other statics, so an overrun silently corrupted
+  memory. A test program (`lui t0,0x200; add t0,a3,t0; sb zero,0(t0); li a0,0; li a1,0; ret`) returned status 0 and
+  the OLD shim exited 0. The output block is now mmap'ed with a PROT_NONE 64 KiB page after it, and the NEW shim
+  faults (SIGSEGV, exit 139).
+* Not changed (noted): the code file handle is never closed (harmless, process exits); WORK is 1 GiB of BSS (fine with
+  overcommit); fread of CODE+1 / IN+1 bytes correctly detects too-long inputs.
+* Documented in run/shim/SHIM_EXPLAINED.md §9: under QEMU/native, the return address points into the shim's own
+  executable code, outside the proved RAM window. So StartCorrect's new `returnInRam`/`returnAbsent` are NOT met by
+  the test setup, and `Halted` says nothing about these runs. §10 covers the guard page.
+* Re-check after the fixes: the RISC-V fixed point (below) and all 8 cross_check.sh lines are byte-identical with
+  the new shims.
+
+## 2. Double compiling
+* Self-host fixed point, RISC-V (qemu-riscv64 + shim_rv): `B2(self_S_input.txt) == B2.bin` (540,888 bytes,
+  sha256 080dea9b…0ace90 = B2.sha256 = B3.bin). 1.2 s.
+* Self-host fixed point, AArch64 (qemu-aarch64 + shim_arm): the second-generation ARM compiler equals `B2_arm.bin`
+  (arm/cross_check.sh, last line).
+* Diverse double compiling against the Lean-built compiler: `B1` built here from the checked-in boot/B1.lean
+  (`lean -c`, `leanc -O2`, Lean 4.34.1, a different compiler chain from B2's self-compile), then
+  `B1(self_S_input.txt) == B2.bin` byte for byte. NOT done: regenerating B1.lean / self_S_input.txt from the C
+  sources (build_B1.py, build_self_S.py). The check used the committed files.
+
+## 3. Cross-compile check (arm/cross_check.sh, all OK)
+RISC-V-hosted and ARM-hosted compilers emit byte-identical RISC-V for the compiler's source and for the translator
+(rv2arm.lean). The ARM compiler built on RISC-V equals the one built on ARM (B2_arm.bin), and its next generation is
+again B2_arm.bin.
+
+## 4. shim_min
+TODO (below).
+
+## 5. QEMU differential fuzz against the Lean reference
+TODO (below).
