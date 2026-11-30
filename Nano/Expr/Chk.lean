@@ -8,9 +8,6 @@ import Nano.SelfHost.SrcLink.SrcLink
 namespace ExprSpec
 open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 
-/-- the decidable form of `NamesOK` -/
-def namesB (e : List (String × X × X)) : Bool := (e.map (·.1)).all fun n => !(fragNames.contains n)
-
 theorem namesB_ok {e : List (String × X × X)} (h : namesB e = true) : NamesOK (progOf e) := by
   intro n b hl hn
   have hm := lookup_mem _ n b hl
