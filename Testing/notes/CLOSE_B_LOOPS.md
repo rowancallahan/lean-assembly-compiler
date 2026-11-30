@@ -1,10 +1,10 @@
 # CLOSE_B_LOOPS: fuel-loop program defs in the checker-free route
 
-Branch `keep_round1_close-b-loops`, off `keep_round1_close-b` @aedb971, with `keep_round1_close-b` @b2dfbbe merged
-in (needed by `LoopTemp`). Code: `bridge/Bridge/Close/Loop.lean`, `LoopTemp.lean`, `LoopDemo.lean`; test
+Branch `keep_round1_close-b-loops`, off `keep_round1_close-b` @aedb971, with `keep_round1_close-b` @559d412 merged
+in (a WIP commit of CLOSE-B: `Close.Gen`/`Lists`/`Final` do not compile there). Code:
+`bridge/Bridge/Close/Loop.lean`, `LoopTemp.lean`, `LoopGen.lean`, `LoopDemo.lean`; test
 `Testing/denotes_real/LoopE2E.lean`. Std axioms only (propext, Classical.choice, Quot.sound), no sorry, no Spec/ or
-con-leche change. The lakefile is NOT changed: `Bridge.Close.Loop`, `Bridge.Close.LoopTemp` and
-`Bridge.Close.LoopDemo` still have to be added to the `BridgeReal` roots (checked here with `lake env lean`).
+con-leche change. The lakefile is NOT changed: `Bridge.Close.LoopTemp` and `Bridge.Close.LoopGen` still have to be added to the `BridgeReal` roots (checked here with `lake env lean`).
 
 ## 1. Shape: two steps, not one
 A loop def `n` is stored as `λ fuel ps. Nat.rec (λ _. Π ps, R) (λ ps. z') (λ k ih ps. s') fuel ps` (`Gen.genDef`).
@@ -41,21 +41,20 @@ The aux defs of the succ body `s` call `n` (every `ite` branch is a `kb` aux), s
   record kinds are added by `rec_fold` / `kind_step` (CLOSE-B's `allSuf` / `hdB` checks, with the loop's head in the
   table), `succ_body` types the body there, and `den_restrict` + `den_back` bring the value back. The temp model
   is for typing only.
-- **Generator identity**: the steps are stated over `loopValX`, `stmtZ`, `stmtS`. That these equal
-  `tr (genDef …).1.val` and `defEqs`' statements is a Bool check per program (`LoopDemo.loopCkB`), not a theorem.
+- **Generator identity**: proved in `LoopGen`. `genDef_loopVal`: `tr (genDef nS ty val).1.val = loopValX …` for a
+  loop-shaped `val`; `defEqs_loop`: `defEqs`' first two theorems are named `n.zero` / `n.succ` and have the statements
+  `stmtZ` / `stmtS`.
 
 ## 4. Tested
-- `LoopDemo`: `#guard loopCkB 50 NanoF.oF "lp"` and `#guard succCkB 100000 1000 NanoF.oF "lp"`.
-- `Testing/denotes_real/LoopE2E.lean` (#eval, not a proof), on emitted programs:
-
-| program | succ-body aux records | `loopCkB` | `succCkB` |
-|---|---|---|---|
-| `loop` (`lr n x (a+1)`) | 0 | true | true |
-| `loopl` (`let b := …; lq n x (b*2)`) | 1 | true | true |
-| `loopi` (`if a < 5 then lw n (a+1) else a`) | 2 | true | true |
-
-`loopCkB`: every Bool side condition of the two steps, and the three generator identities. `succCkB`: every Bool
-hypothesis of `succTyped_fold`, at the table of the loop's position.
+- `LoopDemo`: `#guard loopCkB 50 NanoF.oF "lp"`.
+- `Testing/denotes_real/LoopE2E.lean` (#eval, not a proof): `loopCkB` is true on the emitted programs `loop`,
+  `loopl` (a `let` in the succ body), `loopi` (an `ite` in the succ body). `loopCkB` = every Bool side condition of
+  the two steps.
+- At f32a6f0 (CLOSE-B's pair-based fold) the Bool form of `succTyped_fold`'s hypotheses, `succCkB`, was also true on
+  the three programs (0 / 1 / 2 succ-body aux records), at the table of the loop's position. After CLOSE-B's
+  group-based fold (559d412) `succTyped_fold` was ported and its hypotheses are Props (`hall`, `hhd`, `hkey`,
+  `haux`); `succCkB` was removed because `Close.Gen` (allSuf, defRecs) did not compile at that commit. It has NOT
+  been re-run against the ported statement.
 
 ## 5. Not done
 - The loop is not wired into `genClose` / `CloseOk` / `close_frag`. `rec_fold` adds def+theorem PAIRS; a loop is a

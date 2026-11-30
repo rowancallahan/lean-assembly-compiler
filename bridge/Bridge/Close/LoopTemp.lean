@@ -7,7 +7,7 @@ they do not care), `succ_body` types the body there, and `den_restrict` + `den_b
 
 The temp model is used for typing only. It is not the model of the final theorem. -/
 import Bridge.Close.Loop
-import Bridge.Close.Lists
+import Bridge.Close.Kinds
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -25,46 +25,61 @@ theorem MemL.fwd {M : Model V env} {env' : Env} {M' : Model V env'} {φ : LevelP
   | nil => exact .nil
   | cons hA hx _ ih => exact .cons (fun ρ => htr _ _ _ (hA ρ)) hx ih
 
-theorem find_extL_ne : ∀ (R : List Rec) (env : Env) {m : Name}, m ∉ recNames R →
-    (extL env R).find? m = env.find? m
-  | [], _, _, _ => rfl
-  | r :: rs, env, m, h => by
-    have hn : recNames (r :: rs) = r.k :: r.n :: recNames rs := by simp [recNames]
-    rw [hn] at h
-    simp only [List.mem_cons, not_or] at h
-    show (extL (extR env r) rs).find? m = _
-    rw [find_extL_ne rs _ h.2.2, find_extR_ne h.1 h.2.1]
+theorem suffix_map' {α β : Type} (f : α → β) {l : List β} :
+    ∀ {L : List α}, l <:+ L.map f → ∃ S, S <:+ L ∧ S.map f = l
+  | [], h => ⟨[], List.nil_suffix, by simpa using h⟩
+  | a :: L, h => by
+    rcases List.suffix_cons_iff.mp h with h | h
+    · exact ⟨a :: L, List.suffix_refl _, h.symm⟩
+    · obtain ⟨S, hS, e⟩ := suffix_map' f h
+      exact ⟨S, hS.trans (List.suffix_cons a L), e⟩
 
-theorem findProj_extL : ∀ (R : List Rec) (env : Env), (∀ m ∈ recNames R, env.find? m = none) →
-    (recNames R).Nodup → ∀ T i, (extL env R).findProj? T i = env.findProj? T i
+theorem find_extL_ne : ∀ (L : List (List Ent)) (env : Env) {m : Name}, m ∉ recNames L →
+    (extL env L).find? m = env.find? m
+  | [], _, _, _ => rfl
+  | g :: gs, env, m, h => by
+    simp only [recNames, List.flatMap_cons, List.mem_append, not_or] at h
+    show (extL (extG env g) gs).find? m = _
+    rw [find_extL_ne gs _ h.2, find_extG_ne h.1]
+
+theorem findProj_extG : ∀ (g : List Ent) (env : Env), (∀ m ∈ gNames g, env.find? m = none) → (gNames g).Nodup →
+    ∀ T i, (extG env g).findProj? T i = env.findProj? T i
   | [], _, _, _, _, _ => rfl
-  | r :: rs, env, hfr, hnd, T, i => by
-    have hn : recNames (r :: rs) = r.k :: r.n :: recNames rs := by simp [recNames]
-    rw [hn] at hfr hnd
-    obtain ⟨hk_notin, hnd'⟩ := List.nodup_cons.mp hnd
-    obtain ⟨hn_notin, hnd''⟩ := List.nodup_cons.mp hnd'
-    have hkn : r.n ≠ r.k := fun e => hk_notin (e ▸ List.mem_cons_self)
-    have hfk := hfr r.k List.mem_cons_self
-    have hfn := hfr r.n (List.mem_cons_of_mem _ List.mem_cons_self)
-    have hfr' : ∀ m ∈ recNames rs, (extR env r).find? m = none := by
-      intro m hm
-      have h1 : m ≠ r.n := fun e => hn_notin (e ▸ hm)
-      have h2 : m ≠ r.k := fun e => hk_notin (List.mem_cons_of_mem _ (e ▸ hm))
-      rw [find_extR_ne h2 h1]
-      exact hfr m (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hm))
-    show (extL (extR env r) rs).findProj? T i = _
-    rw [findProj_extL rs _ hfr' hnd'' T i]
-    simp only [extR]
-    rw [findProj_ext (c := r.tC) (by rw [find_ext_ne (show r.tC.name ≠ r.dC.name from hkn)]; exact hfn)
-      (fun _ h => nomatch h), findProj_ext (c := r.dC) hfk (fun _ h => nomatch h)]
+  | e :: es, env, hfr, hnd, T, i => by
+    simp only [gNames, List.map_cons] at hfr hnd
+    obtain ⟨hn, hnd'⟩ := List.nodup_cons.mp hnd
+    have hfe : env.find? e.ci.name = none := by rw [Ent.ci_name]; exact hfr _ List.mem_cons_self
+    show (extG (ext env e.ci) es).findProj? T i = _
+    rw [findProj_extG es _ (fun m hm => by
+      rw [find_ext_ne (by rw [Ent.ci_name]; exact fun h => hn (h ▸ hm))]
+      exact hfr m (List.mem_cons_of_mem _ hm)) hnd' T i]
+    exact findProj_ext hfe (by cases e <;> exact fun _ h => nomatch h) T i
+
+theorem findProj_extL : ∀ (L : List (List Ent)) (env : Env), (∀ m ∈ recNames L, env.find? m = none) →
+    (recNames L).Nodup → ∀ T i, (extL env L).findProj? T i = env.findProj? T i
+  | [], _, _, _, _, _ => rfl
+  | g :: gs, env, hfr, hnd, T, i => by
+    simp only [recNames, List.flatMap_cons] at hfr hnd
+    obtain ⟨hg, hgs, hdis⟩ := List.nodup_append.mp hnd
+    show (extL (extG env g) gs).findProj? T i = _
+    rw [findProj_extL gs _ (fun m hm => by
+      rw [find_extG_ne (fun h => hdis _ h _ hm rfl)]
+      exact hfr m (List.mem_append_right _ hm)) hgs T i]
+    exact findProj_extG g env (fun m hm => hfr m (List.mem_append_left _ hm)) hg T i
+
+theorem mem_recDs {x : Declaration} : ∀ {L : List (List Ent)} {ds : Array Declaration}, x ∈ ds → x ∈ recDs ds L
+  | [], _, h => h
+  | g :: gs, ds, h => by
+    show x ∈ recDs (pushG ds g) gs
+    exact mem_recDs (mem_pushG_ds h)
 
 /-- **`SuccTyped` from the fold.** `Ls`: the record kinds of the succ body's aux defs, deps first; `tabF`: a table
-holding the loop's head and theirs. All checks are Bool, at `tabF`. -/
+holding the loop's head and theirs (CLOSE-B's table at the loop's position). -/
 theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (Expr × Expr)} (tabF : Tab)
     {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String} {rest : List Sh} {res : Sh} {s : X}
     (v : Expr) (hint : ReducibilityHint) (Ls : List RK)
-    (hb : Base eqs M) (hst : Stores ds env)
-    (htab : TabOk M (tabOff tabF fun m => m == trName nS || (recNames (Ls.map RK.toRec)).contains m))
+    (hb : Base eqs M) (hst : Stores ds env) (hthms : DeqOk ds tabF eqs)
+    (htab : TabOk M (tabOff tabF fun m => m == trName nS || (recNames (Ls.map RK.toG)).contains m))
     (hhN : ∀ h, tabF (trName nS) = some h →
       h.ps = [] ∧ piV h.Ts h.B = piV ((Sh.nt :: rest).map trS) (trS res) ∧ headSc h = true)
     (hfn : env.find? (trName nS) = none) (hnF : trName nS ≠ falseName) (hnE : trName nS ≠ eqName)
@@ -72,23 +87,26 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     (heT : ecl (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
     (hlT : letFree (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
     (hnoC : ∀ p ∈ eqs, noC (trName nS) p.1 = true)
-    (hfr : ∀ m ∈ recNames (Ls.map RK.toRec), env.find? m = none)
-    (hnd : (trName nS :: recNames (Ls.map RK.toRec)).Nodup)
-    (hhd : (Ls.map RK.toRec).all (hdB tabF) = true)
-    (hall : allSuf tabF eqs K sig kf (Ls.map RK.toRec) Ls = true)
+    (hfr : ∀ m ∈ recNames (Ls.map RK.toG), env.find? m = none)
+    (hnd : (trName nS :: recNames (Ls.map RK.toG)).Nodup)
+    (hkey : KeyUniq (Ls.map RK.toG))
+    (hhd : ∀ g ∈ Ls.map RK.toG, ∀ e ∈ g, letFree e.ty = true ∧ match e with
+      | .d k T _ _ => ∀ h, tabF k = some h → h.ps = [] ∧ piV h.Ts h.B = T ∧ headSc h = true
+      | .t n _ _ => tabF n = none)
+    (hall : ∀ x xs, (x :: xs) <:+ Ls →
+      kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf (Ls.map RK.toG) x = true)
     (hPr : tabF (nm "Prod") = some GenIte.prodHead)
     (hoks : nok sig kf K tabF eqs (.nt :: (Sh.nt :: rest).reverse) s = true)
     (htys : tyOk tabF eqs ((.nt :: (Sh.nt :: rest).reverse).map trS) K (N (.nt :: (Sh.nt :: rest).reverse) s)
       (trS res) = true)
-    (haux : (auxRecs sig kf (.nt :: (Sh.nt :: rest).reverse) s).all (fun p =>
-      (match tabF p.1 with | some h => h.ps.isEmpty | none => false) &&
-      (Ls.map RK.toRec).any (fun r => r.k == p.1 && r.v == p.2)) = true)
+    (haux : ∀ p ∈ auxRecs sig kf (.nt :: (Sh.nt :: rest).reverse) s,
+      (∃ h, tabF p.1 = some h ∧ h.ps = []) ∧ ∃ g ∈ Ls.map RK.toG, p ∈ defsOf g)
     (hws : EngineLam.wfk (rest.length + 1) (tr s) = true)
     (hnoN : noC (trName nS) (tr (sRemap nS rest.length s)) = true)
-    (hnoR : noCs (fun m => (recNames (Ls.map RK.toRec)).contains m) (tr (sRemap nS rest.length s)) = true) :
+    (hnoR : noCs (fun m => (recNames (Ls.map RK.toG)).contains m) (tr (sRemap nS rest.length s)) = true) :
     SuccTyped M nS rest res s := by
   refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) hws (fun φ NV P RV ih hN hPi hR hih => ?_)
-  let R := Ls.map RK.toRec
+  let R := Ls.map RK.toG
   let T := piV ((Sh.nt :: rest).map trS) (trS res)
   let ρ0 : BVarIdx → V := fun _ => empty
   obtain ⟨hk_notin, hndR⟩ := List.nodup_cons.mp hnd
@@ -115,7 +133,13 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
       ⟨cC, by rw [find_ext_ne (c := .defnInfo ⟨trName nS, [], T⟩ v hint) (ne_found hfC hfn)]; exact hfC, hrC, hlC⟩,
       ⟨cM, by rw [find_ext_ne (c := .defnInfo ⟨trName nS, [], T⟩ v hint) (ne_found hfM hfn)]; exact hfM, hrM⟩,
       fun φ' ρ' => (hb.hEq φ' ρ').elim fun E h => ⟨E, htr1 φ' ρ' _ _ h⟩⟩,
-     fun r hr hf => absurd (hfr1 r.k (List.mem_flatMap.mpr ⟨r, hr, by simp⟩)) hf⟩
+     fun g hg p hp hf => by
+      refine absurd (hfr1 p.1 (List.mem_flatMap.mpr ⟨g, hg, ?_⟩)) hf
+      simp only [defsOf, List.mem_filterMap] at hp
+      obtain ⟨e, he, hep⟩ := hp
+      refine List.mem_map.mpr ⟨e, he, ?_⟩
+      cases e <;> simp at hep
+      rw [← hep]; rfl⟩
   have htabS : TabOk M1 (tabB tabF R) := by
     intro m hd hm
     simp only [tabB, tabOff] at hm
@@ -129,29 +153,21 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
         rw [hps, hT]; exact Array.mem_push_self
       · refine htab1 m hd ?_
         have e' : (m == trName nS) = false := by simpa [beq_iff_eq] using e
-        show (if (m == trName nS || (recNames (Ls.map RK.toRec)).contains m) = true then none else tabF m) = some hd
+        show (if (m == trName nS || (recNames (Ls.map RK.toG)).contains m) = true then none else tabF m) = some hd
         rw [e', Bool.false_or, if_neg hc]; exact hm
   -- the aux records of `s`
-  have hku := key_uniq hndR
-  obtain ⟨M', -, hB', htab', hsame', htr', -⟩ := rec_fold tabF (BB eqs R) R
-    (fun r rs hsuf env M hB htab hk hn => by
-      obtain ⟨S, hS, e⟩ := suffix_map RK.toRec hsuf
+  obtain ⟨M', hst', hB', htab', hsame', htr', -⟩ := rec_fold tabF (BB eqs R) R
+    (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint))
+    (fun g gs hsuf ds' env' M hstM hsub hB htab hfrg => by
+      obtain ⟨S, hS, e⟩ := suffix_map' RK.toG hsuf
       match S, hS, e with
       | x :: xs, hS, e =>
         simp only [List.map_cons, List.cons.injEq] at e
         obtain ⟨rfl, rfl⟩ := e
-        have hx := allSuf_at hall hS
-        exact bb_step hku.1 hku.2 (hsuf.mem List.mem_cons_self) hB hk hn
-          (kind_step x hx hB (by simpa using htab) hk hn))
-    (fun r hr => by
-      have h := List.all_eq_true.mp hhd r hr
-      simp only [hdB, Bool.and_eq_true, beq_iff_eq] at h
-      refine ⟨fun hd ht => ?_, h.1.1.2, h.1.2, h.2⟩
-      have h1 := h.1.1.1
-      rw [ht] at h1
-      simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at h1
-      exact ⟨h1.1.1, h1.1.2, h1.2⟩)
-    R (List.suffix_refl _) M1 hst1 hB1 htabS hfr1 hndR
+        exact bb_step hkey (hsuf.mem List.mem_cons_self) hB hfrg
+          (kind_step x (hall x xs hS) hstM
+            (fun t ht => (hthms t ht).1.imp fun w hw => hsub _ (Array.mem_push_of_mem _ hw)) hB htab hfrg))
+    hhd R (List.suffix_refl _) M1 hst1 (fun _ h => h) hB1 htabS hfr1 hndR
   have eT : tabB tabF [] = tabF := by funext n; simp [tabB, tabOff, recNames]
   rw [eT] at htab'
   obtain ⟨hb', hd'⟩ := hB'
@@ -160,23 +176,12 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
   obtain rfl := Denotes_functional ((hN' φ).dN ρ0) (htr' φ ρ0 _ _ (htr1 φ ρ0 _ _ (hN ρ0)))
   have hadel : ADel M' sig kf (.nt :: (Sh.nt :: rest).reverse) s := by
     intro p hp
-    have hh := List.all_eq_true.mp haux p hp
-    simp only [Bool.and_eq_true] at hh
-    obtain ⟨hh, hr⟩ := hh
-    cases ht : tabF p.1 with
-    | none => rw [ht] at hh; cases hh
-    | some h =>
-      rw [ht] at hh
-      have hps : h.ps = [] := List.isEmpty_iff.mp hh
-      have hs := htab' _ _ ht
-      have dC : ∀ φ ρ, Denotes M'.cval _ φ ρ (.const p.1 []) (M'.cval p.1 φ) := fun φ ρ => by
-        have := hs.den φ ρ [] (by rw [hps]; rfl)
-        rwa [hps] at this
-      obtain ⟨r, hrL, hre⟩ := List.any_eq_true.mp hr
-      simp only [Bool.and_eq_true, beq_iff_eq] at hre
-      refine ⟨dC, fun φ ρ => ?_⟩
-      rw [← hre.1, ← hre.2]
-      exact hd' r hrL (by rw [hre.1]; exact const_found (dC φ ρ)) φ ρ
+    obtain ⟨⟨h, ht, hps⟩, g, hg, hpg⟩ := haux p hp
+    have hs := htab' _ _ ht
+    have dC : ∀ φ ρ, Denotes M'.cval _ φ ρ (.const p.1 []) (M'.cval p.1 φ) := fun φ ρ => by
+      have := hs.den φ ρ [] (by rw [hps]; rfl)
+      rwa [hps] at this
+    exact ⟨dC, fun φ ρ => hd' g hg p hpg (const_found (dC φ ρ)) φ ρ⟩
   have hzs : (recNames R).contains natZeroName = false ∧ (recNames R).contains natSuccName = false := by
     have hn := hnat1
     unfold natLitSupported at hn
@@ -189,8 +194,10 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     · cases hc : (recNames R).contains natSuccName with
       | false => rfl
       | true => rw [hfr1 _ (by simpa using hc)] at h3; cases h3
-  refine ⟨_, M', tabF, eqs, cC', lamR 1 NV' (fun _ => ih), Z0, SU, hb'.hP, hb'.hnat, htab', hb'.heqs, hPr, hfC', hlC',
-    hoks, hadel, htys, hN' φ, fun ρ => htr' φ ρ _ _ (htr1 φ ρ _ _ (hR ρ)),
+  have hthms' : DeqOk (recDs (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint)) R) tabF eqs := fun t ht =>
+    ⟨(hthms t ht).1.imp fun w hw => mem_recDs (Array.mem_push_of_mem _ hw), (hthms t ht).2⟩
+  refine ⟨_, M', tabF, eqs, cC', lamR 1 NV' (fun _ => ih), Z0, SU, _, hb'.hP, hb'.hnat, htab', hb'.heqs, hst', hthms',
+    hPr, hfC', hlC', hoks, hadel, htys, hN' φ, fun ρ => htr' φ ρ _ _ (htr1 φ ρ _ _ (hR ρ)),
     fun ρ Yc hY => Denotes_functional hY (htr' φ ρ _ _ (hk1 φ ρ)), fun k hk => app_lamR_pos Nat.one_ne_zero hk,
     fun xs hm => MemL.fwd (fun ρ e x h => htr' φ ρ e x (htr1 φ ρ e x h)) hm, fun ρ Y h => ?_⟩
   refine hback1 φ ρ _ _ hnoN (den_restrict (fun m => (recNames R).contains m)

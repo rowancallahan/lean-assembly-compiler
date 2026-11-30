@@ -1,5 +1,4 @@
-/- CLOSE-B-LOOPS: the Bool hypotheses of `Close.loop_def_step` / `loop_eqs_step` (`loopCkB`) and of
-`Close.succTyped_fold` (`succCkB`, at the table of the loop's position) on emitted fuel-loop programs, by #eval (NOT a proof).
+/- CLOSE-B-LOOPS: the Bool hypotheses of `Close.loop_def_step` / `loop_eqs_step` (`loopCkB`) on emitted fuel-loop programs, by #eval (NOT a proof).
 `loopl` and `loopi` have aux defs in the succ body that call the loop (a `let`, an `ite`).
 Run from bridge/: `lake env lean ../Testing/denotes_real/LoopE2E.lean`. -/
 import Bridge.Close.LoopDemo
@@ -15,5 +14,5 @@ def mainL : IO Unit := do
     match ExprSpec.emitXs src.toUTF8.toList with
     | .error _ => IO.println s!"[{tag}] emit failed"
     | .ok o =>
-      IO.println s!"[{tag}] {nS}: succ-body aux records {succAuxCount 1000 o nS}; loopCkB {loopCkB 1000 o nS}; succCkB {succCkB 100000 1000 o nS}"
+      IO.println s!"[{tag}] {nS}: loopCkB {loopCkB 1000 o nS}"
 #eval mainL
