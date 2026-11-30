@@ -17,34 +17,39 @@ Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := rename
 | lp  | `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @f80e3c3 | open — see below |
 | glue | `fullOkEv_emitXs h hlp : Ev2 FullOk` (Close/FullOkMain) | EXPR-1 | fullok @427da431 | DONE (hlp = lp slice) |
 
-## lp slice = `lpOk_emitXs` ∘ `lpParts_ctx` (ALT-C, Close/FullLpOk, FullLpAll); all 7 groups proved as `lpParts?_full`
+## lp slice — assembled (updated ~09:35Z)
 
-| hypothesis of lpParts_ctx | discharged by | owner | status |
-|---|---|---|---|
-| hkS | `lp_hkS hc` (Close/FullPLp) | CLOSE-PORT | DONE, keep_round1_fullok-hks @59f61860 (merge building) |
-| hdBs | `hdBs_full hc` (Close/FullLpHd) | ALT-A | DONE, keep_round1_lp-hdbs @10d69ea (merge building) |
-| hself | `emitXs_loop_selfOk'` (Close/LoopParser) | GEN-FACTS | DONE, in fullok |
-| haz, has (annOk of the renamed arms) | `emitXs_loopArms_ann` (Close/LoopArms) | GEN-FACTS | open, ETA ~10:00Z |
-| hite (AuxIte succ arm) | `loopArms_auxIte` (Close/LoopAuxIte) | GEN-FACTS (PROGCK-ALT-B may take half) | open, ETA ~10:05Z |
-| hite, alternative | `lpPartsT_at` (Close/FullLpTB: T from AT instead of AuxIte) | CLOSE-B | open; swap in whichever lands first |
-| hddz, hdds, haux, hz | FullLpSdd / FullLpSzX / FullLpSzA | ALT-C | in @f80e3c3, confirmation pending |
-| hprog (lpOk_emitXs) | `Gen.ProgMono.emitXs_ren_prog_ge h` | GEN-FACTS | DONE, in fullok |
-| fuel shape (hparts ∀ kf vs kf ≥ kf1) | `lpOk_emitXs_ge` (Close/FullLpOkGe) | ALT-A | open |
+`lpOk_emitXs2` (Close/FullLpAll2, ALT-C @63ff65e7, now on this branch) leaves only:
 
-## After lp
-
-| item | owner | status |
+| hypothesis | discharged by | status |
 |---|---|---|
-| `sufOften_emitXs_of_lp h hlp : SufOften o` (Close/SufOftenEmit) | ENTRY-SRC (ALT-C informed) | open |
-| trial merge fullok → keep_round1_final-green-e @648c93dc (FullAux/FullAuxStep rename, Avoid.lean, Hd lf_/lfree_) | CLOSE-PORT, branch keep_round1_fullok-green-trial | open |
-| final wiring, clean 5-step check | INTEGRATOR | waits on sha |
+| hprog | `Gen.ProgMono.emitXs_ren_prog_ge h` (GEN-FACTS) | on this branch |
+| hself | `emitXs_loop_selfOk'` (GEN-FACTS, Close/LoopParser), via LoopCtx | glue: ALT-C, inside `lpSlice_emitXs` |
+| hkS | `lp_hkS hc` (CLOSE-PORT, Close/FullLpKS) | on this branch |
+
+CANCELLED (do not merge): GEN-FACTS LoopArms / LoopAuxIte, CLOSE-B close-b-fullT / fullT2 FullLpT*, ALT-A
+lpOk_emitXs_ge and hdBs_full, ENTRY-SRC lp-ann, PROGCK-ALT-B FullLpA / AuxIte.
+
+## Remaining chain
+
+| step | owner | status |
+|---|---|---|
+| `lpSlice_emitXs h` (Close/FullLpMain) | ALT-C | DONE (@405e9aa7, merged) |
+| `Bridge.Close.sufOften_emitXs h : SufOften o`, module Bridge.Close.FullLpMain (BridgeReal root); also `progCkE_emitXs` | ALT-C | DONE (@405e9aa7, merged; ENTRY-SRC SufOftenEmit cancelled) |
+| merge onto keep_round1_final-green-f @0a0f633a, BridgeReal + Main `lake build Joint` | CLOSE-PORT (keep_round1_fullok-green-trial; @fef62af0 already = green 802b8dde + this branch's content, green) | repeat for final sha |
+| drop hsuf from nano_close, clean 5-step check | INTEGRATOR | waits on sha |
+
+Build status of this branch: verified by CLOSE-PORT as part of green-trial @fef62af0 (BridgeReal 811 jobs + Joint);
+standalone BridgeReal run by FULLOK-LEAD in progress.
 
 ## Conventions settled
 
-- Close/Hd.lean: `lfree_*` (pd3). NGood: `lfE_*` (CLOSE-PORT). NokComplete keeps its own `lf_*`.
+- AUTHORITATIVE renames: Close/Hd.lean `lfree_*` (pd3; ALT-C's `lf_*_Hd` dropped). NGood: `lfE_*` (CLOSE-PORT). NokComplete keeps its own `lf_*`.
 - `closeName_root`: FullAux keeps the name; Close/Names has `closeName_root_Names`.
 - Two files named Close/FullLpT.lean existed (ALT-C canonical; CLOSE-B's to be renamed FullLpTB.lean).
-- `RK.isLp` is defined only in Close/Prefix.
+- `RK.isLp` is defined only in Close/Prefix; Close/Avoid.lean = green's version (imports Prefix).
+- ItClosed.allCE, RecNodup.closeName_isAtR, Avoid `LpOkA` (ALT-C). FullPAuxTab: version from hks @98d84b08.
+- green: CLOSE-PORT's FullAux.lean is FullAuxStep.lean.
 
 # FullOk assembly (EXPR-1) — obligation map
 
