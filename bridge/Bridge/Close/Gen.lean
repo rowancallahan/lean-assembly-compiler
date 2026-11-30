@@ -1,0 +1,91 @@
+/- Bridge.Close.Gen (CLOSE-B): the checker-free generator `genClose` and its ONE Bool check `CloseOk`.
+
+`genClose kf o`: per program def (in program order), its aux record pairs deps-first (the reversed aux equations),
+then the def itself with its ORIGINAL value and `n.eq`. `CloseOk K kf o pre` is everything the end-to-end theorem
+needs besides the single acceptance of the prelude `pre`: freshness against `pre`'s installed names, one
+`kindB` per record at the table of the names present, the program checks of `GenOkF`, and that every program def
+is recorded with its original type and value. -/
+import Bridge.Close.Kinds
+import Bridge.Close.PreM
+
+namespace Bridge.Close
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
+open Bridge.Real.NanoDen (nm nm2)
+
+/-! ## the generator -/
+
+/-- an inhabitant of a shape's type (the witnesses `cases_step` asks for) -/
+def inhS : Sh → Expr
+  | .uw => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
+  | .nt => Real.NanoLDen.litC 0
+  | .ls => Real.NanoDen.encL []
+  | .bf => .const (nm "bnew") []
+  | .p a b => mkTe (trS a) (trS b) (inhS a) (inhS b)
+
+/-- the shape whose type is `e` -/
+def shOfE : Expr → Option Sh
+  | .app (.app (.const p _) a) b =>
+    if p == nm "Prod" then do pure (.p (← shOfE a) (← shOfE b)) else none
+  | e => [Sh.uw, .nt, .ls, .bf].find? (trS · == e)
+
+def inhE (e : Expr) : Expr := ((shOfE e).map inhS).getD (.bvar 0)
+
+/-- an aux equation as a record kind; `none` for the prelude's `ite` instance equations -/
+def thmRK (t : Thm) : Option RK :=
+  match Gen.auxName? t.n with
+  | none => none
+  | some k => match (Gen.lastArg t.lhs).bind Gen.pmkArgs? with
+    | some (A, B) => some (.cs (t.Ts.take (t.Ts.length - 2)) A B t.S t.rhs (inhE A) (inhE B) k t.n (.regular 1))
+    | none => some (.aux t k (.regular 1))
+
+def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : List RK :=
+  match sigTy e.2.1 with
+  | some (ps, res) => match strip ps.length e.2.2 with
+    | some b => (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
+        [.pd ps res b (trName e.1) ((trName e.1).str "eq") (.regular 1)]
+    | none => []
+  | none => []
+
+def dedupRK (xs : List RK) : List RK :=
+  xs.foldl (fun acc x => if acc.any (·.toRec.k == x.toRec.k) then acc else acc ++ [x]) []
+
+def genClose (kf : Nat) (o : List (String × X × X)) : List RK := dedupRK (o.flatMap (defRecs (sigOf o) kf))
+
+def recsOf (kf : Nat) (o : List (String × X × X)) : List Rec := (genClose kf o).map RK.toRec
+
+/-! ## the check -/
+
+/-- `kindB` at every position, at the table without the names not yet added -/
+def allSuf (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (R : List Rec) : List RK → Bool
+  | [] => true
+  | x :: xs => kindB (tabB tabF ((x :: xs).map RK.toRec)) eqs K sig kf R x && allSuf tabF eqs K sig kf R xs
+
+def hdB (tabF : Tab) (r : Rec) : Bool :=
+  (match tabF r.k with | some h => h.ps.isEmpty && piV h.Ts h.B == r.T && headSc h | none => true) &&
+  tabF r.n == none && letFree r.T && letFree r.stmt
+
+def freshB (pre : Array Declaration) (ns : List Name) : Bool :=
+  let sk := (Cached.streamSkels pre.toList).map Cached.skelName
+  ns.all fun n => !sk.contains n
+
+/-- the prelude stores `Prod.casesOn` and `pcases_mk` at the types the ι-step reads -/
+def preCasesB (pre : Array Declaration) : Bool :=
+  pre.any (fun | .defnDecl cv _ _ => cv.name == nm2 "Prod" "casesOn" && cv.levelParams == pcN &&
+      cv.type.zeta.resetMeta == pcasesTyD | _ => false) &&
+  pre.any (fun | .thmDecl cv _ => cv.name == nm "pcases_mk" && cv.type.zeta.resetMeta == pcasesMkStmt | _ => false)
+
+/-- **the check**: one Bool, on the program and the prelude stream -/
+def CloseOk (K kf : Nat) (o : List (String × X × X)) (pre : Array Declaration) : Bool :=
+  let R := recsOf kf o
+  let tabF := Gen.fragTab (Gen.progHeadsF kf o)
+  preOkM pre && preCasesB pre && freshB pre (recNames R) && decide (recNames R).Nodup && R.all (hdB tabF) &&
+  allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
+  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
+  (allEqs kf o).all (fun t => Gen.hasThm pre t || R.any fun r => r.n == t.n && r.stmt == t.stmt) &&
+  o.all (fun e => R.any fun r => r.k == trName e.1 && r.T == tr e.2.1 && r.v == tr e.2.2) &&
+  (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
+  Gen.kbOkB tabF (Gen.fragThms kf o)
+
+end Bridge.Close

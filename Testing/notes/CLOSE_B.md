@@ -102,3 +102,23 @@ Status (all std axioms, no sorry):
     codomains contain ∅ and unit. This is pure set theory, with no stored separators.
 Next: the casesOn-aux step (`kc` def + `kc.eq`; needs a liftE lemma and the Prod/Prod.mk level alignment through
 CvalParams), the N→tr induction, loops (Nat.rec: the pinned natRecA type is exact), assembly.
+
+### 5.1 Progress (later the same day)
+Proved (std axioms, no sorry):
+- `Lift`: semantics of the generator's liftE.
+- `PairAt`: Prod.casesOn typing and ι at level 0, levels aligned by CvalParams.
+- `CasesStep`/`DefThm`: `defthm_step` (generic def + theorem step) and `cases_step` (casesOn aux records).
+- `NTr`: `ntr`, Denotes (N Γ e) Y → Denotes (tr e) Y for every node kind. The aux δ is the list `auxRecs`; the
+  extra per-node Bool is `nok`.
+- `PDef`: `pdef_step`, a NON-LOOP program def with its ORIGINAL value, δ-faithful, plus its true `n.eq`.
+
+Assembly plan:
+- Records per def, in order: aux defs of the body, inner first (`auxRecs` reversed), each with its equation; then
+  the def and `n.eq`; then any `iteThms` instances whose names the prelude lacks.
+- Tables grow along the fold, `tab_i` = prelude heads + heads added so far. The Bool checks run on the full table
+  and move to `tab_i` by a restriction lemma: a term that mentions no later name types the same.
+- Prelude facts come from the ONE acceptance of `pre` (natLit, TabOk on fragPre, EqsOk on fragEqs, the stored
+  casesOn/pcases_mk, Eq, Prod heads). They are transported along the steps.
+- At the end: Stores (pre ++ gen records) envGen, TabOk on the full table, then `GenMain.general_frag_M` plus the
+  δ clauses.
+Open: fuel loops (Nat.rec form), `==` ite (deq unfold), ite instances at new shapes.

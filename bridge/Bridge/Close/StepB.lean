@@ -24,7 +24,8 @@ theorem sortTy_of {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {T : Expr} (
 
 /-- the side conditions of `aux_step` for the aux equation `t` of the aux def `k` -/
 def auxStepB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (t : Thm) (k : Name) : Bool :=
-  t.ok tab eqs K && t.lhs == apps (.const k []) (GenNorm.bvarsE t.Ts.length) &&
+  t.Ts.all (sc 0) && tyOk tab eqs t.Ts.reverse K t.S (.sort t.u) && tyOk tab eqs t.Ts.reverse K t.rhs t.S &&
+  t.lhs == apps (.const k []) (GenNorm.bvarsE t.Ts.length) &&
   t.Ts.all (fun T => EngineLam.wfk 0 T && sortTyB tab eqs K T) && EngineLam.wfk 0 t.S &&
   EngineLam.wfk 0 (Gen.lamV t.Ts t.rhs) && EngineLam.wfk 0 t.stmt &&
   ecl (Gen.lamV t.Ts t.rhs) && ecl (piV t.Ts t.S) && ecl t.stmt &&
@@ -45,10 +46,8 @@ theorem aux_stepB {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
       ∀ φ ρ, Denotes M2.cval (ext (ext env (auxDefC t k hint)) (auxThmC t)) φ ρ (Gen.lamV t.Ts t.rhs)
         (M2.cval k φ) := by
   simp only [auxStepB, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hB
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hok, hlhs⟩, hTs⟩, hS0⟩, hw⟩, hwS⟩, he⟩, heT⟩, heS⟩, hno⟩, hkt⟩, hkF⟩, hkE⟩, htF⟩,
-    htE⟩, hEqT⟩ := hB
-  simp only [Thm.ok, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨⟨hTs0, -⟩, -⟩, -⟩, hSu⟩, -⟩, hrt⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hTs0, hSu⟩, hrt⟩, hlhs⟩, hTs⟩, hS0⟩, hw⟩, hwS⟩, he⟩, heT⟩, heS⟩, hno⟩, hkt⟩, hkF⟩, hkE⟩,
+    htF⟩, htE⟩, hEqT⟩ := hB
   have hT : ∀ T ∈ t.Ts, EngineLam.wfk 0 T = true := fun T h => (hTs T h).1
   have hTy : ∀ T ∈ t.Ts, ∃ u, HasTy tab eqs [] T (.sort u) := fun T h => sortTy_of (hTs T h).2
   have hS := tyOk_sound hSu
@@ -61,7 +60,7 @@ theorem aux_stepB {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
       rw [hq] at hEqT
       simp only [beq_iff_eq] at hEqT
       exact ⟨_, (htab _ h hq).den φ ρ [t.u] (by simp [hEqT])⟩
-  exact aux_step hP hnat htab heqs t k hint hlhs hfk hft hkt hkF hkE htF htE hTs0 hTy hS hr
+  exact aux_step hP hnat htab heqs t k hint hlhs hfk hft hkt hkF hkE htF htE (List.all_eq_true.mpr hTs0) hTy hS hr
     (aux_hval t hS0 hT hTy hr) hw (wfk_piV t.Ts hT hS0) hwS he heT heS hEq
     hno
 
