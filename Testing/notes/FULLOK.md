@@ -27,3 +27,10 @@ main+reserved sigs of `o'`: GEN-FACTS RenProg). Then `progOnly_mid` (D = deqHead
 | it s | `itB` | GEN-FACTS ItTab `itB_tab` (at `tabB (closeTab ph) L`; FullOk reads `closeTab ph` = tabB with L = []?) | available modulo tabB/closeTab |
 | lp | `lpB` | z-part: as pd at the group table A; s-part; noC: GEN-FACTS LoopNoC (`emitXs_allC_nmOk`, selfOk given nsc = `Gen/Calls.emitXs_calls`) | open |
 | lp | `LpAv` | `N_cnsts`/`nokTs_cnsts` (GEN-FACTS) | open |
+
+## Done on keep_round1_fullok (EXPR-1)
+- `Close/FullAux`: `thmOk_close` (every program eq `ok` at closeTab from progOnlyB), `thmOk_parts` (sc / tyOk S / tyOk rhs),
+  `renN_renS`, `renameProg_names`, `namesOk_renameProg`, `deqHeads_ren`.
+- `Close/FullAuxLhs`: `auxLhs_defEqs` (non-pair aux eqs: `lhs = apps (const k) (bvarsE |Ts|)`).
+- `Close/FullSide`: `fragEqs_noCN` (closeName n → fragEqs.all noC n), `closeTab_eqName`, `closeTab_prod`, `closeTab_pre`.
+- `Close/FullIt`: `itB_full` (the `.it` kind at closeTab).
