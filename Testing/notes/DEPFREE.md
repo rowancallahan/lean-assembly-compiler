@@ -141,13 +141,24 @@ Three levels, each automated, each run in CI style on every `nk` change.
   - (b) refine against the run with an EMPTY memo at each call, if con-leche's semantics allow (phase B already
     starts every record from `{}`).
   This is the main unknown; it is resolved in M0 before M1's proofs.
+  **Resolved by design (2026-11-30).**
+  * `CState` (`Cached/StateC.lean:102`) memoizes:
+    - `whnfCore` (two modes), `whnf`, `infer`, `inferIO`, `defeq`, `annot` and `lsimp` results;
+    - constant types and values and rule right-hand sides at level instances, all in `Std.HashMap`s;
+    - `flushC` clears them at fixed points.
+  * Because the core is fuel-bounded, a memo hit can answer where a fresh run at the remaining fuel would not.
+    Transparency would need a fuel-monotonicity theorem that I did not find.
+  * So `nk` MIRRORS the memo: functional association maps with the same lookup / insert / flush points. The
+    refinement relation includes `MemoRel` (each `nk` map relates entry-wise to con-leche's map).
+  * HashMap facts are used only through `get?`/`insert`/`{}`; to be checked that no code iterates a memo.
+  * Cost: memory, bounded by the same flush points.
 * **R3: input size** (8 MB vs the 2^20 Spec bound): an owner decision in M0 (§2).
 * **R4: code size and memory.** nano has a bump allocator and no GC. M0 measures con-leche's total allocation on tinyg.
   If it is too large for the proven RAM window, `nk` needs arena reuse between declarations (natural: each record is
   checked from a fresh state).
 * **R5: con-leche moves.** Pin to `3b37939f`. Any con-leche update re-runs §3 and may break lemmas.
 
-## 5. First slice (next, after the coordinator's OK)
+## 5. First slice (approved by the coordinator 2026-11-30: M0 + M1, slowly; R3 waits for the owner; Spec/ untouched)
 
 * M0's arm/shape log on tinyg ++ preludeX (instrumented local con-leche copy). The R2 question is answered with it.
 * M1's `nkLeq`/`nkIsEquiv` in the subset, with the arena encoding, `LvRel`, and the two refinement lemmas.
