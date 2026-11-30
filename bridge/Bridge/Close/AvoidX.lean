@@ -203,4 +203,45 @@ theorem avoidP_prog {kf : Nat} {o : List (String × X × X)}
       simp only [Bool.and_eq_true] at hn
       exact hn.1)
 
+/-! ## two of `avoidP_prog`'s hypotheses from simpler facts -/
+
+theorem dd_cover : ∀ (F acc : List RK), ∀ y ∈ F, ∃ z ∈ F.foldl ddStepE acc, z.toG = y.toG
+  | [], _, y, h => by simp at h
+  | f :: F, acc, y, h => by
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.mp h with rfl | h
+    · have : ∃ z ∈ ddStepE acc y, z.toG = y.toG := by
+        unfold ddStepE; split
+        · rename_i hd; obtain ⟨z, hz, e⟩ := List.any_eq_true.mp hd; exact ⟨z, hz, of_decide_eq_true e⟩
+        · exact ⟨y, by simp, rfl⟩
+      obtain ⟨z, hz, e⟩ := this
+      exact ⟨z, (dd_prefix F _).subset hz, e⟩
+    · exact dd_cover F _ y h
+
+/-- `hcl` from `ProgCk`'s first conjunct: `dedupRK` keeps an equal copy of every record -/
+theorem hcl_of {kf : Nat} {o : List (String × X × X)} (hR : (recNames (groupsOf kf o)).all closeName = true) :
+    ∀ e ∈ o, ∀ n ∈ recNames ((defRecs (sigOf o) kf e).map RK.toG), closeName n = true := by
+  intro e he n hn
+  obtain ⟨y, hy, hny⟩ := mem_recNames_map.mp hn
+  obtain ⟨z, hz, hzy⟩ := dd_cover (o.flatMap (defRecs (sigOf o) kf)) [] y (List.mem_flatMap.mpr ⟨e, he, hy⟩)
+  refine List.all_eq_true.mp hR n (mem_recNames_map.mpr ⟨z, ?_, hzy ▸ hny⟩)
+  show z ∈ dedupRK _
+  rw [dedupRK_foldl]; exact hz
+
+/-- `hcall` from "every program-named constant of a body is an EARLIER def's name" (emitXs_calls) and
+incomparable def names -/
+theorem hcall_of {kf : Nat} {o : List (String × X × X)}
+    (hD : ∀ e ∈ o, ProgRoot (trName e.1))
+    (hInc : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ e1 ∈ o1, ∀ e' ∈ o2, Incomp (trName e1.1) (trName e'.1))
+    (hc : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
+      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true → ∃ e1 ∈ o1, trName c = trName e1.1) :
+    ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
+      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true →
+      ∀ e' ∈ o2, trName c ∉ recNames ((defRecs (sigOf o) kf e').map RK.toG) := by
+  intro o1 e o2 ho ps res b hs hb c hc' hcn e' he'
+  obtain ⟨e1, he1, hce⟩ := hc o1 e o2 ho ps res b hs hb c hc' hcn
+  rw [hce]
+  exact notMem_defRecs (sigOf o) kf (hD e1 (ho ▸ List.mem_append_left _ he1)) (hInc o1 e o2 ho e1 he1 e' he')
+    (IsPre.refl _)
+
 end Bridge.Close
