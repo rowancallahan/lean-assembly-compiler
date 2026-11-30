@@ -635,3 +635,11 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
   `--tstack=400000`, 171 s), and the simp proof term itself trips the kernel's deep-recursion check. Next idea (not
   done): hierarchical proofs — one unfolding lemma per aux def (`k env x = <original subterm>`, proved from its children's
   lemmas), so no single proof touches the whole body.
+* **Hierarchical proofs (PAUSED, unfinished, lead/owner decision 2026-11-30: no per-program con-leche runs; target is
+  CLOSE-B's ∀-program theorem).** State @536d4918: one `unf` lemma per aux (`k env x = <original subterm>`, proved by
+  `simp (config := { zeta := false, iota := false, proj := false, etaStruct := .none }) only [k, children's unf, deq.*]; try rfl`),
+  every def's eq from its top-level unf lemmas. 5-def chunks: 0–50 elaborate; chunk 51 OOMs on `g35`'s let-aux unf
+  lemma (rhs `let x6 := x5; Prod.casesOn (g19 …)`: the closing `rfl` zeta-reduces, then whnfs `g19` = the `Nat.ble`
+  2^21 trap). Last edit (untested): let-aux unf rhs is `b[y := x]`, no top-level let; open risk: the parent then
+  sees `b[y := N v]` against the original `let y := v; b`. If C is resumed, use DENOTES-3's shape instead
+  (`AuxEq2.lean` @4682eea, §8.17).
