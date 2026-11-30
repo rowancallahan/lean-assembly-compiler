@@ -159,6 +159,97 @@ theorem lookup_progOf : ∀ {o : List (String × X × X)} {n : String} {body : X
     · cases h; exact ⟨ty, rfl⟩
     · exact lookup_progOf (o := o) h
 
+theorem noNC_apps : ∀ (as : List X) (g : X), noNC (ExprSpec.apps g as) = (noNC g && as.all noNC)
+  | [], g => by simp [ExprSpec.apps]
+  | a :: as, g => by
+    have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
+    rw [e, noNC_apps as (.app g a)]; simp [noNC, Bool.and_assoc]
+
+theorem auxEqs_spine_eq {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
+    (hn : n ≠ "Prod.casesOn") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
+      auxEqs sig k Γ (ExprSpec.apps g as) = auxEqs sig k Γ g ++ as.flatMap (auxEqs sig k Γ)
+  | [], _, _ => by simp [ExprSpec.apps]
+  | a :: as, g, hg => by
+    have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
+    have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
+    rw [e, auxEqs_spine_eq hn as (.app g a) hg', auxEqs_app hn hg]; simp
+
+/-- the arguments of a call, from their `R` facts: the substituted terms and the encodings denote alike -/
+theorem pw_den {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
+    {o : List (String × X × X)} {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {k : Nat} (hk : kf = k + 1)
+    (ρ : BVarIdx → V) :
+    ∀ {as : List X} {vs' : List ExprSpec.V} {ps : List Sh}, Pw (GenR.R M φ encB o kf thms vs) as vs' →
+      as.all noNC = true → as.mapM (xsh (sigOf o) k (vs.map valSh)) = some ps →
+      (∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) a, t ∈ thms) →
+      ∃ xs, DenL M φ ρ (as.map (fun a => substB (vs.map (encV encB)) (N (vs.map valSh) a))) xs ∧
+        DenL M φ ρ (vs'.map (encV encB)) xs
+  | [], [], _, .nil, _, _, _ => ⟨[], .nil, .nil⟩
+  | a :: as, v :: vs', ps, .cons h1 h2, hnc, hm, haux => by
+    simp only [List.all_cons, Bool.and_eq_true] at hnc
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hm
+    obtain ⟨s, hs, ss', hss, rfl⟩ := hm
+    obtain ⟨X, d1, d2⟩ := R_main hnc.1 h1 s (hk ▸ xsh_mono hs) (haux a List.mem_cons_self) ρ
+    obtain ⟨xs, e1, e2⟩ := pw_den hk ρ h2 hnc.2 hss (fun a' ha' => haux a' (List.mem_cons_of_mem _ ha'))
+    exact ⟨X :: xs, .cons d1 e1, .cons d2 e2⟩
+
+theorem DenL.functional' {env : Env} {M : Model V env} {φ ρ} : ∀ {as : List Expr} {xs ys : List V},
+    DenL M φ ρ as xs → DenL M φ ρ as ys → xs = ys
+  | _, _, _, .nil, .nil => rfl
+  | _, _, _, .cons d1 r1, .cons d2 r2 => by rw [Denotes_functional d1 d2, DenL.functional' r1 r2]
+
+/-- a body is checkable: plain, or a fuel loop at the top -/
+def BodyOk (sig : String → Option (List Sh × Sh)) (kf : Nat) (ps : List Sh) (res : Sh) (b : X) : Prop :=
+  (noNC b = true ∧ xsh sig kf ps.reverse b = some res) ∨
+  (∃ ls Mo fi z T s, b = ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T s] ∧ fi + 1 = ps.length ∧
+    ps.head? = some .nt ∧ noNC z = true ∧ noNC s = true ∧ xsh sig kf ps.reverse z = some res ∧
+    xsh sig kf (.nt :: ps.reverse) s = some res ∧ sc ps.length (N ps.reverse z) = true ∧
+    sc (ps.length + 1) (N (.nt :: ps.reverse) s) = true)
+
+/-- **the program-level hypotheses** (decidable per program; part of the generator's checks) -/
+structure ProgOk (o : List (String × X × X)) (kf : Nat) (thms : List Thm) : Prop where
+  sh : ProgSh (progOf o) (sigOf o)
+  defsIn : ∀ e ∈ o, ∀ t ∈ defEqs (sigOf o) kf e, t ∈ thms
+  bodies : ∀ n ty body, o.lookup n = some (ty, body) →
+    ∃ ps res b, sigTy ty = some (ps, res) ∧ strip ps.length body = some b ∧ BodyOk (sigOf o) kf ps res b
+
+theorem lookup_mem : ∀ {o : List (String × X × X)} {n : String} {ty body : X},
+    o.lookup n = some (ty, body) → (n, ty, body) ∈ o
+  | [], _, _, _, h => by simp at h
+  | (m, p) :: o, n, ty, body, h => by
+    simp only [List.lookup_cons] at h
+    split at h
+    · rename_i hb; cases h; simp at hb; subst hb; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (lookup_mem h)
+
+theorem defEqs_plain {sig : String → Option (List Sh × Sh)} {k : Nat} {n : String} {ty body b : X}
+    {ps : List Sh} {res : Sh} (hty : sigTy ty = some (ps, res)) (hs : strip ps.length body = some b)
+    (hnc : noNC b = true) :
+    (⟨(trName n).str "eq", ps.map trS, AddOne.L1, trS res, Engine.apps (.const (trName n) []) (bvarsE ps.length),
+        N ps.reverse b⟩ : Thm) ∈ defEqs sig k (n, ty, body) ∧
+      ∀ t ∈ auxEqs sig k ps.reverse b, t ∈ defEqs sig k (n, ty, body) := by
+  simp only [defEqs, hty, hs]
+  split
+  · simp [noNC, noNC_apps] at hnc
+  · exact ⟨List.mem_cons_self, fun t ht => List.mem_cons_of_mem _ ht⟩
+
+/-- introduce `R` at a call whose head is not `Nat.casesOn` -/
+theorem R_call_intro {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
+    {o : List (String × X × X)} {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {n : String} {as : List X}
+    {r : ExprSpec.V} (hn : n ≠ "Nat.casesOn")
+    (h : ∀ sh, noNC (ExprSpec.apps (.c n []) as) = true →
+      xsh (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n []) as) = some sh →
+      (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n []) as), t ∈ thms) →
+      Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) (ExprSpec.apps (.c n []) as))) r) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
+  unfold GenR.R
+  split
+  · rename_i ls Mo fi z T s heq
+    have := congrArg (fun e => (ExprSpec.spine e).1) heq
+    simp [Bridge.Real.NanoTiny.spine_c, ExprSpec.spine] at this
+    exact absurd this.1 hn
+  · exact h
+
 section
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
@@ -267,6 +358,64 @@ theorem case_lt {vs : List ExprSpec.V} {nd : Bool} {t v b : X} {a r : ExprSpec.V
         exact den_apps_last d1 da dv
       · cases hx
     · cases hx
+/-- **a call of a plain def**: the args' values, the stored `n.eq` at their encodings, then the body -/
+theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String} {as : List X}
+    {vs' : List ExprSpec.V} {body b : X} {r : ExprSpec.V}
+    (ha : EvL (progOf o) vs as vs') (hpw : Pw (GenR.R M φ encB o kf thms vs) as vs')
+    (hl : (progOf o).lookup n = some body) (hs : strip vs'.length body = some b)
+    (hb : GenR.R M φ encB o kf thms vs'.reverse b r)
+    {ty : X} {ps : List Sh} {res : Sh} (hlo : o.lookup n = some (ty, body)) (hty' : sigTy ty = some (ps, res))
+    (hplain : noNC b = true ∧ xsh (sigOf o) kf ps.reverse b = some res) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
+  have hn := not_res hps hl
+  have hpc : n ≠ "Prod.casesOn" := fun h => hn (by simp [resNames, h])
+  have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
+  refine R_call_intro hnc0 (fun sh hnc hx haux ρ => ?_)
+  rw [noNC_apps] at hnc
+  simp only [noNC, Bool.and_eq_true, bne_iff_ne, ne_eq] at hnc
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+    rw [xsh_apps] at hx
+    obtain ⟨ps', hm, hsig | ⟨hsig0, -⟩⟩ := xshApp_call hn hx
+    · have hsigo : sigOf o n = some (ps, res) := by simp [sigOf, hlo, hty']
+      rw [hsigo] at hsig; simp only [Option.some.injEq, Prod.mk.injEq] at hsig
+      obtain ⟨rfl, rfl⟩ := hsig
+      have hvs : vs'.map valSh = ps := evL_sh hps ha k ps hm
+      have hlen : vs'.length = ps.length := by rw [← hvs]; simp
+      -- the args
+      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
+        intro a ha' t ht
+        apply haux t
+        rw [auxEqs_spine_eq hpc as (.c n []) rfl]
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl ρ hpw hnc.2 hm hauxa
+      -- the stored equation
+      obtain ⟨hmem, hauxb⟩ := defEqs_plain (sig := sigOf o) (k := k + 1) (n := n) hty' (hlen ▸ hs) hplain.1
+      have hin := hprog.defsIn _ (lookup_mem hlo)
+      have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (as := vs'.map (encV encB))
+        (hin _ hmem) (by rw [← hvs, List.map_map]; exact argsC_enc hty vs')
+      have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+      obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
+      -- the body
+      have hbm := R_main hplain.1 hb res (by rw [List.map_reverse, hvs]; exact hplain.2)
+        (by rw [List.map_reverse, hvs]; intro t ht; exact hin t (hauxb t ht))
+      simp only [List.map_reverse, hvs] at hbm
+      obtain ⟨Y, dY1, dY2⟩ := hbm ρ
+      simp only [List.map_reverse] at d2
+      obtain rfl := Denotes_functional d2 dY1
+      refine ⟨X, ?_, dY2⟩
+      -- the call term
+      simp only at d1
+      rw [substB_apps, show ps.length = ((vs'.map (encV encB)).reverse).length by simp [hlen], bvarsE_subst,
+        List.reverse_reverse] at d1
+      rw [N_call hpc, substB_apps, List.map_map]
+      obtain ⟨F, ys, dF, dys, rfl⟩ := apps_inv d1
+      obtain rfl := DenL.functional' dys denc
+      exact den_apps dF dterm
+    · have hsigo : sigOf o n = some (ps, res) := by simp [sigOf, hlo, hty']
+      rw [hsigo] at hsig0; cases hsig0
+
 end sem
 
 end Bridge.GenCases
