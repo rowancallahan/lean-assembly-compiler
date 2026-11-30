@@ -9,7 +9,7 @@ nodes are congruence.
 
 `nok` is the extra Bool check per node: annotation agreement, the N-subterm typings `app_lamV` needs, and scoping.
 `ADel` is the δ of the reachable aux defs. -/
-import Bridge.Close.DefThm
+import Bridge.Close.Ite
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -115,7 +115,7 @@ def nok : List Sh → X → Bool
       | none => false
     | _ => false
   | Γ, .app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f =>
-    decide (decOf (N Γ c) (N Γ d) = N Γ d) && nok Γ c && nok Γ d && nok Γ t && nok Γ f &&
+    decOk tab eqs (Γ.map trS) K (N Γ c) (N Γ d) && nok Γ c && nok Γ d && nok Γ t && nok Γ f &&
       EngineLam.wfk Γ.length (N Γ t) && EngineLam.wfk Γ.length (N Γ f)
   | Γ, .app f a => nok Γ f && nok Γ a
 end
@@ -176,6 +176,7 @@ set_option maxRecDepth 20000 in
 set_option maxHeartbeats 2000000 in
 theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+    {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
     (hprH : HeadSem M (nm "Prod") GenIte.prodHead) {cC : ConstantInfo}
     (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hlpC : cC.toConstantVal.levelParams = pcN)
     (sig : String → Option (List Sh × Sh)) (kf K : Nat) (φ : LevelParam → Nat) :
@@ -225,12 +226,12 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
                   show pushAll (envList ρ Γ.length).reverse ρ i = ρ i
                   exact pushAll_envList ρ Γ.length ρ i (by simpa using hi)) dB
           have hΓv := gamma_cons hΓ (closed_trS dTV) hXv
-          have tB := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ b (sv :: Γ) (push Xv' ρ) hokb hdb hΓv _ dB'
-          have tV := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
+          have tB := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ b (sv :: Γ) (push Xv' ρ) hokb hdb hΓv _ dB'
+          have tV := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
           -- the original redex
           have hex : ∀ x, x ∈ˢ TV → ∃ Z, Denotes M.cval env φ (push x ρ) (tr b) Z := fun x hx => by
             obtain ⟨Z, -, dZ, -, -⟩ := sound hP hnat htab heqs (gamma_cons hΓ (closed_trS dTV) hx) (tyOk_sound htb)
-            exact ⟨Z, ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ b (sv :: Γ) (push x ρ) hokb hdb
+            exact ⟨Z, ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ b (sv :: Γ) (push x ρ) hokb hdb
               (gamma_cons hΓ (closed_trS dTV) hx) _ dZ⟩
           classical
           let G : V → V := fun x => if h : x ∈ˢ TV then Classical.choose (hex x h) else empty
@@ -260,8 +261,8 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         simp only [Bool.and_eq_true] at hok
         cases hN with
         | app hF hA =>
-          exact .app (ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ f Γ ρ hok.1 hdel.1 hΓ _ hF)
-            (ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ a Γ ρ hok.2 hdel.2 hΓ _ hA)
+          exact .app (ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ f Γ ρ hok.1 hdel.1 hΓ _ hF)
+            (ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ a Γ ρ hok.2 hdel.2 hΓ _ hA)
       · simp only [Classical.not_forall] at hi
         obtain ⟨ls, T, c, d, t, hf, -⟩ := hi; subst hf
         rw [nok.eq_8] at hok
@@ -271,7 +272,7 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
         obtain ⟨⟨⟨⟨⟨⟨hdec, hokc⟩, hokd⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
         obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨⟨hdc, hdd⟩, hdt⟩, hdf⟩ := hdel
-        rw [N.eq_8, hdec] at hN
+        rw [N.eq_8] at hN
         obtain ⟨H, zs, dH, dzs, rfl⟩ := apps_inv hN
         -- the branches through their aux defs
         have kb : ∀ (k : Name) (u : X), EngineLam.wfk Γ.length (N Γ u) = true →
@@ -294,10 +295,10 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
               | cons dt d4 => cases d4 with
                 | cons df d5 =>
                   cases d5
-                  have tc := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ c Γ ρ hokc hdc hΓ _ dc
-                  have td := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ d Γ ρ hokd hdd hΓ _ dd
-                  have tt := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ t Γ ρ hokt hdt hΓ _ (kb _ t hwt ht1 ht2 _ dt)
-                  have tf := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ a Γ ρ hokf hdf hΓ _ (kb _ a hwf hf1 hf2 _ df)
+                  have tc := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ c Γ ρ hokc hdc hΓ _ dc
+                  have td := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d Γ ρ hokd hdd hΓ _ (dec_tr acc hP hnat htab heqs hthms hΓ hdec dd)
+                  have tt := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ t Γ ρ hokt hdt hΓ _ (kb _ t hwt ht1 ht2 _ dt)
+                  have tf := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ a Γ ρ hokf hdf hΓ _ (kb _ a hwf hf1 hf2 _ df)
                   show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr d)) (tr t)) (tr a)) _
                   exact .app (.app (.app (.app (.app dH dT) tc) td) tt) tf
     · simp only [Classical.not_forall, Classical.not_imp] at hc
@@ -383,11 +384,11 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
                 (F := fun x => lamR 1 BV (fun y => R x y)) dAV (fun x hx => by
                   have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x ρ) (m := ⟨.never⟩)
                     (F := fun y => R x y) (closed_trS dBV _) (fun y hy =>
-                      ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ b (r :: l :: Γ) (push y (push x ρ)) hokb hdb
+                      ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ b (r :: l :: Γ) (push y (push x ρ)) hokb hdb
                         (hΓ2 x hx y hy) _ (hR x hx y hy)) (fun h0 => by rw [hr] at h0; cases h0)
                   rwa [hr] at this) (fun h0 => by rw [hr] at h0; cases h0)
               rwa [hr] at this
-            have dv := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
+            have dv := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
             exact .app (.app (.app (.app (.app dC dAV) dBV) dMo) dv) dFo
         · simp at hok
       · simp at hok
