@@ -343,3 +343,6 @@ D reads E's S-compact output, so C's table fits the 2^20-byte input. `check_D.sh
 `decProg`, byte for byte, on C (220 KB of decoded text), E, D itself, the examples and fuzz. Like E, D = decProg is
 TESTED, not proved; the theorems use `decText` (the reference decoder). Runner builds: slot 6 PASS @c87b0e5 / @784344a
 (EvDet, EvSem, Entry, EntryC, Chk, DecSpec, RvExpr).
+**Entry point: stopped at the CHECKED slice (owner).** Proved: `entryD` on rv / armDM / armSail for every `e` with
+`chkD e`. Tested: D = decProg (check_D), and chkD on every front-end-accepted sample. Waiting (ROADMAP): step 5, the
+general printer/parser inverse (chkD for all of emitAll's image), and a proof of D = decProg.
