@@ -40,7 +40,7 @@ theorem tabOk_of {env : Env} {M : Model V env} {L : List (Name Ã— Head)} (h : âˆ
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
   {e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) (M : Model V env) (hP : CvalParams M)
 include acc hnat R hP
 

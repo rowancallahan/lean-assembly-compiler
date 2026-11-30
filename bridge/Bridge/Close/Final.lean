@@ -1,0 +1,206 @@
+/- Bridge.Close.Final (CLOSE-B): **the general theorem with ONE prelude acceptance and no per-program checker run.**
+
+Hypotheses: con-leche accepts the fixed prelude stream `pre` (once, `acc`), and the Bool check `CloseOk` holds of the
+program `o` and `pre`. The env is the prelude's, extended checker-free by the program's records (`envClose`).
+Conclusion: there is a model `M` of that env such that
+* (δ) every program def `n := val` of `o` has `Denotes (tr val) (M.cval n)`: `M` interprets the ORIGINAL emitted
+  defs by their values;
+* every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
+import Bridge.Close.Lists
+
+namespace Bridge.Close
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
+open Bridge.Real.NanoDen (nm nm2 encL)
+
+universe w
+
+/-- the prelude's env extended by the program's records -/
+def envClose (envPre : Env) (kf : Nat) (o : List (String × X × X)) : Env := extL envPre (groupsOf kf o)
+
+theorem lookup_name {n : Name} {h : Head} : ∀ {L : List (Name × Head)}, L.lookup n = some h → ∃ p ∈ L, p.1 = n
+  | [], hl => by simp at hl
+  | p :: ps, hl => by
+    simp only [List.lookup] at hl
+    split at hl
+    · rename_i hb; exact ⟨p, List.mem_cons_self, (beq_iff_eq.mp hb).symm⟩
+    · obtain ⟨q, hq, e⟩ := lookup_name hl; exact ⟨q, List.mem_cons_of_mem _ hq, e⟩
+
+theorem thm_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {stmt : Expr}
+    (h : preThmB pre n stmt = true) : ∃ c, env.find? n = some c ∧ c.toConstantVal.type.resetMeta = stmt := by
+  obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
+  match d, hd, hp with
+  | .thmDecl cv v, hd, hp =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    obtain ⟨c, hf, -, han⟩ := hst _ hd cv rfl
+    exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
+
+theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
+    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
+    (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
+    {K kf : Nat} (hok : ProgCk K kf o = true)
+    (hIdeq : ∀ M : Model V envPre, CvalParams M → HeadSem M (nm "instDecidableEqBool") ideqHead) :
+    ∃ M : Model V (envClose envPre kf o), CvalParams M ∧
+      (∀ e ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (envClose envPre kf o) φ ρ (tr e.2.2) (M.cval (trName e.1) φ)) ∧
+      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+        ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
+          Denotes M.cval (envClose envPre kf o) φ ρ (encL inp) x ∧
+          ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
+            Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
+  simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hskel⟩ := hpreOk
+  simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
+  obtain ⟨hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
+  have hnd' := of_decide_eq_true hnd
+  have hpre' := hpre
+  simp only [preOkM, Bool.and_eq_true, List.all_eq_true] at hpre'
+  obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpre'.1.1.1.2
+  have hnat : natLitSupported envPre = true := NatLit.natLit_of_accepted V acc hb hpin'
+  obtain ⟨M0, hP0⟩ := model_exists' V pins pre envPre acc
+  have hst0 := stores_of_accepted V acc
+  have hfresh : ∀ n ∈ recNames (groupsOf kf o), envPre.find? n = none := fun n hn =>
+    find_none_of_skel acc (by
+      cases hc : ((Cached.streamSkels pre.toList).map Cached.skelName).contains n with
+      | false => rfl
+      | true =>
+        have h1 := List.all_eq_true.mp hskel n (List.contains_iff_mem.mp hc)
+        have h2 := List.all_eq_true.mp hfr n hn
+        rw [h1] at h2; cases h2)
+  -- the prelude's stored `Prod.casesOn` and `pcases_mk`
+  simp only [preCasesB, Bool.and_eq_true] at hcas
+  have fC : ∃ cC : ConstantInfo, envPre.find? (nm2 "Prod" "casesOn") = some cC ∧
+      cC.toConstantVal.type.resetMeta = pcasesTyD ∧ cC.toConstantVal.levelParams = pcN := by
+    obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp hcas.1
+    match d, hd, hp with
+    | .defnDecl cv v hint, hd, hp =>
+      simp only [Bool.and_eq_true, beq_iff_eq] at hp
+      obtain ⟨c, hf, hlp, han⟩ := hst0 _ hd cv rfl
+      refine ⟨c, hp.1.1 ▸ hf, ?_, hlp.trans hp.1.2⟩
+      rw [han, hp.2]
+  have fM : ∃ cM : ConstantInfo, envPre.find? (nm "pcases_mk") = some cM ∧
+      cM.toConstantVal.type.resetMeta = pcasesMkStmt := by
+    obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp hcas.2
+    match d, hd, hp with
+    | .thmDecl cv v, hd, hp =>
+      simp only [Bool.and_eq_true, beq_iff_eq] at hp
+      obtain ⟨c, hf, -, han⟩ := hst0 _ hd cv rfl
+      exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
+  have hEqS : HeadSem M0 (nm "Eq") Gen.eqHead :=
+    fragPreSemM acc hnat M0 hpre (nm "Eq", Gen.eqHead) (by decide +kernel) (by decide)
+  have G : GenStored envPre := by
+    simp only [preGenB, Bool.and_eq_true] at hgen
+    obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hgen
+    exact ⟨thm_stored hst0 h1, thm_stored hst0 h2, thm_stored hst0 h3, thm_stored hst0 h4, thm_stored hst0 h5,
+      thm_stored hst0 h6⟩
+  have hB0 : BB Gen.fragEqs (groupsOf kf o) M0 :=
+    ⟨⟨hP0, hnat, eqsOk_preM acc hnat M0 hP0 hpre, fC, fM, fun φ ρ => ⟨_, hEqS.den φ ρ [L1] (by decide)⟩, G⟩,
+      fun g hg p hp hf => absurd (hfresh p.1 (by
+        obtain ⟨e, he, hep⟩ := List.mem_filterMap.mp hp
+        refine List.mem_flatMap.mpr ⟨g, hg, List.mem_map.mpr ⟨e, he, ?_⟩⟩
+        cases e with
+        | d k T v hint => simp only [Option.some.injEq] at hep; rw [← hep]; rfl
+        | t n s pf => simp at hep)) hf⟩
+  -- the deq heads
+  have hDec : HeadSem M0 (nm "Decidable") decHead := by
+    have hind := IndHeads.indStored_blocks V acc hdecB (by decide +kernel)
+    exact Real.NanoDen.headSem_ind M0 (hind _ List.mem_cons_self) (by decide +kernel)
+  have hdeqS : ∀ p ∈ deqHeads, HeadSem M0 p.1 p.2 := by
+    intro p hp
+    simp only [deqHeads, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact hDec
+    · exact hIdeq M0 hP0
+  -- the table before any record: the prelude's heads
+  have htab0 : TabOk M0 (tabB (closeTab (Gen.progHeadsF kf o)) (groupsOf kf o)) := by
+    intro n hd hn
+    simp only [tabB, tabOff] at hn
+    by_cases hc : (recNames (groupsOf kf o)).contains n = true
+    · rw [if_pos hc] at hn; cases hn
+    · rw [if_neg hc] at hn
+      have hm : n ≠ nm "m" := fun e => hc (e ▸ hmR)
+      simp only [closeTab, closeTabL, List.append_assoc] at hn
+      cases hl : Gen.fragPre.lookup n with
+      | some h' =>
+        rw [Gen.lookup_append_some _ hl] at hn; cases hn
+        exact Gen.lookup_sem (P := fun n h => n ≠ nm "m" → HeadSem M0 n h)
+          (fun p hp hm' => fragPreSemM acc hnat M0 hpre p hp hm') hl hm
+      | none =>
+        rw [Gen.lookup_append_none _ hl] at hn
+        cases hl2 : deqHeads.lookup n with
+        | some h' =>
+          rw [Gen.lookup_append_some _ hl2] at hn; cases hn
+          exact Gen.lookup_sem (P := fun n h => HeadSem M0 n h) hdeqS hl2
+        | none =>
+          rw [Gen.lookup_append_none _ hl2] at hn
+          obtain ⟨p, hp, e⟩ := lookup_name hn
+          have := List.all_eq_true.mp hheads p hp
+          rw [e] at this
+          exact absurd this hc
+  have hku := keyUniq_of hnd'
+  have hdeq0 : ∀ t ∈ deqThms, ∃ v, Declaration.thmDecl ⟨t.n, [], t.stmt⟩ v ∈ pre := fun t ht =>
+    Gen.of_hasThm (List.all_eq_true.mp hdq t ht)
+  obtain ⟨M', hst', hB', htab', -, -, hδ⟩ := rec_fold (closeTab (Gen.progHeadsF kf o))
+    (BB Gen.fragEqs (groupsOf kf o)) (groupsOf kf o) pre
+    (fun g gs hsuf ds env M hst hsub hB htab hfr => by
+      obtain ⟨S, hS, e⟩ := suffix_map RK.toG hsuf
+      match S, hS, e with
+      | x :: xs, hS, e =>
+        simp only [List.map_cons, List.cons.injEq] at e
+        obtain ⟨rfl, rfl⟩ := e
+        have hx := allSuf_at hall hS
+        exact bb_step hku (hsuf.mem List.mem_cons_self) hB hfr
+          (kind_step x hx hst (fun t ht => let ⟨v, hv⟩ := hdeq0 t ht; ⟨v, hsub _ hv⟩) hB htab hfr))
+    (fun g hg e he => by
+      have h := List.all_eq_true.mp (List.all_eq_true.mp hhd g hg) e he
+      simp only [hdB, Bool.and_eq_true] at h
+      refine ⟨h.1, ?_⟩
+      cases e with
+      | d k T v hint =>
+        intro hd ht
+        have h1 := h.2
+        simp only [ht, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at h1
+        exact ⟨h1.1.1, h1.1.2, h1.2⟩
+      | t n s pf => simpa using h.2)
+    (groupsOf kf o) (List.suffix_refl _) M0 hst0 (fun _ h => h) hB0 htab0 hfresh hnd'
+  have eT : tabB (closeTab (Gen.progHeadsF kf o)) [] = closeTab (Gen.progHeadsF kf o) := by
+    funext n; simp [tabB, tabOff, recNames]
+  rw [eT] at htab'
+  have hthms : ThmsOk (recDs pre (groupsOf kf o)) (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs (Gen.fragThms kf o) := by
+    intro t ht
+    refine ⟨?_, K, List.all_eq_true.mp hthok t ht⟩
+    rcases List.mem_append.mp ht with ht | ht
+    · obtain ⟨v, hv⟩ := Gen.of_hasThm (hpre'.1.1.1.1.2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))
+      exact ⟨v, recDs_mem_ds hv⟩
+    · rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp hstored t ht) with h | h
+      · obtain ⟨v, hv⟩ := Gen.of_hasThm (List.all_eq_true.mp hbase t (List.contains_iff_mem.mp h))
+        exact ⟨v, recDs_mem_ds hv⟩
+      · obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp h
+        obtain ⟨e, he, hee⟩ := List.any_eq_true.mp hge
+        cases e with
+        | t n s pf =>
+          simp only [Bool.and_eq_true, beq_iff_eq] at hee
+          have := recDs_mem (ds := pre) hg he
+          simp only [Ent.decl, hee.1, hee.2] at this
+          exact ⟨pf, this⟩
+        | d k T v hint => simp at hee
+  have htabG : ∀ n hd, GenTabs.tabG n = some hd → closeTab (Gen.progHeadsF kf o) n = some hd := by
+    intro n hd h
+    have := Gen.htabG_frag [] n hd h
+    simp only [Gen.fragTab, Gen.fragTabL, List.append_nil] at this
+    simp only [closeTab, closeTabL, List.append_assoc]
+    exact Gen.lookup_append_some _ this
+  refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
+    hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
+    (Gen.kbHeads_of hkb) (Gen.main_of hprog)⟩
+  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (List.all_eq_true.mp horig e he)
+  obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
+  cases x with
+  | d k T v hint =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hxe
+    have := hδ g hg (k, v) (List.mem_filterMap.mpr ⟨_, hx, rfl⟩) φ ρ
+    rw [hxe.1.1, hxe.2] at this
+    exact this
+  | t n s pf => simp at hxe
+
+end Bridge.Close

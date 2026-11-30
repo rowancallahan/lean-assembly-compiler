@@ -40,8 +40,8 @@ theorem headSc_B {h : Head} (hh : headSc h = true) : sc h.Ts.length h.B = true :
   simp only [headSc, Bool.and_eq_true] at hh; exact hh.2
 
 /-- **A def/thm record of the accepted stream is a head.** -/
-theorem headSem_rec {pins : List NatOpPinSet} {ds : Array Declaration}
-    (acc : Cached.checkDecls .verified pins ds = .ok env) (M : Model V env) {n : Name} {h : Head}
+theorem headSem_rec {ds : Array Declaration}
+    (acc : Stores ds env) (M : Model V env) {n : Name} {h : Head}
     {pd : Declaration} (hmem : pd ∈ ds) (hcv : Cached.Declaration.Declares pd ⟨n, h.ps, piV h.Ts h.B⟩)
     (hh : headSc h = true) : HeadSem M n h := by
   have hT : ∀ T ∈ h.Ts, BF T := by
@@ -49,7 +49,7 @@ theorem headSem_rec {pins : List NatOpPinSet} {ds : Array Declaration}
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hT
     exact sc_BF (headSc_T hh i _ (List.getElem?_eq_getElem hi))
   have hB : BF h.B := sc_BF (headSc_B hh)
-  obtain ⟨c, ms', hf, hlp, hl', hty⟩ := stored_tele V acc hmem hcv h.Ts (nev h.Ts) h.B (by simp [nev]) rfl hT hB
+  obtain ⟨c, ms', hf, hlp, hl', hty⟩ := stored_teleS acc hmem hcv h.Ts (nev h.Ts) h.B (by simp [nev]) rfl hT hB
   refine ⟨fun φ ρ us hus => ?_, fun ψ ρ => ?_, headSc_T hh, headSc_B hh⟩
   · have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := us) hf (by rw [hlp]; exact hus)
     rwa [hlp] at this
@@ -57,14 +57,14 @@ theorem headSem_rec {pins : List NatOpPinSet} {ds : Array Declaration}
     rw [hty] at hP
     exact ⟨ms', P, hl', hP, hm⟩
 
-theorem headSem_defn {pins : List NatOpPinSet} {ds : Array Declaration}
-    (acc : Cached.checkDecls .verified pins ds = .ok env) (M : Model V env) {n : Name} {h : Head}
+theorem headSem_defn {ds : Array Declaration}
+    (acc : Stores ds env) (M : Model V env) {n : Name} {h : Head}
     (hmem : ∃ v hint, Declaration.defnDecl ⟨n, h.ps, piV h.Ts h.B⟩ v hint ∈ ds) (hh : headSc h = true) :
     HeadSem M n h := by
   obtain ⟨v, hint, hm⟩ := hmem; exact headSem_rec acc M hm rfl hh
 
-theorem headSem_thm {pins : List NatOpPinSet} {ds : Array Declaration}
-    (acc : Cached.checkDecls .verified pins ds = .ok env) (M : Model V env) {n : Name} {h : Head}
+theorem headSem_thm {ds : Array Declaration}
+    (acc : Stores ds env) (M : Model V env) {n : Name} {h : Head}
     (hmem : ∃ v, Declaration.thmDecl ⟨n, h.ps, piV h.Ts h.B⟩ v ∈ ds) (hh : headSc h = true) :
     HeadSem M n h := by
   obtain ⟨v, hm⟩ := hmem; exact headSem_rec acc M hm rfl hh
@@ -188,8 +188,8 @@ theorem sc_mono : ∀ {k k' : Nat} {e : Expr}, k ≤ k' → sc k e = true → sc
 /-- **Transfer through the engine.**  A theorem record `∀ (xᵢ : Tᵢ), @Eq.{u} S a b` (closed `Tᵢ`) of the
 accepted stream, whose `S : Sort u`, `a : S`, `b : S` the engine types in context `Ts.reverse`: at every
 instance `xs` of the binders, the two sides denote the same set. -/
-theorem etransfer {pins : List NatOpPinSet} {ds : Array Declaration}
-    (acc : Cached.checkDecls .verified pins ds = .ok env) {M : Model V env} (hP : CvalParams M)
+theorem etransfer {ds : Array Declaration}
+    (acc : Stores ds env) {M : Model V env} (hP : CvalParams M)
     (hnat : natLitSupported env = true) {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
     {n : Name} {Ts : List Expr} {u : Level} {S a b : Expr}
     (h : ∃ v, Declaration.thmDecl ⟨n, [], piV Ts (eqE u S a b)⟩ v ∈ ds)
@@ -211,7 +211,7 @@ theorem etransfer {pins : List NatOpPinSet} {ds : Array Declaration}
   obtain rfl := Denotes_functional hY dY
   obtain ⟨v, hmem⟩ := h
   have hT : ∀ T ∈ Ts, BF T := fun T hT => sc_BF (List.all_eq_true.mp hTs T hT)
-  obtain ⟨c, ms', hf, -, hl', hty⟩ := stored_tele V acc hmem rfl Ts (nev Ts) (eqE u S a b) (by simp [nev]) rfl hT
+  obtain ⟨c, ms', hf, -, hl', hty⟩ := stored_teleS acc hmem rfl Ts (nev Ts) (eqE u S a b) (by simp [nev]) rfl hT
     (by simp only [eqE, BF]; exact ⟨⟨⟨trivial, sc_BF hsS⟩, sc_BF hsa⟩, sc_BF hsb⟩)
   exact transferN M hf hty φ ρ (teleX_tele' ms' hl' hm.teleX) dS dX dY hSU hXA hYB
 

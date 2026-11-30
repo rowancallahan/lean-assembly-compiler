@@ -90,7 +90,7 @@ theorem teleX_tele {env : Env} {M : Model V env} {φ : LevelParam → Nat} :
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env)
+  (acc : Stores ds env)
 include acc
 
 theorem dspine {n : Name} {ps : List LevelParam} {Ts : List Expr} {B : Expr}
@@ -116,7 +116,7 @@ theorem ttransfer {n : Name} {Ts : List Expr} {u : Level} {S a b : Expr}
     (db : Denotes M.cval env φ ρ' b bv) (hSu : Sv ∈ˢ univ (Level.eval φ u)) (hav : av ∈ˢ Sv) (hbv : bv ∈ˢ Sv) :
     av = bv := by
   obtain ⟨v, hm⟩ := h
-  obtain ⟨c, ms', hf, -, hl', hty⟩ := stored_tele V acc hm rfl Ts (nev Ts) (eqE u S a b) (by simp [nev]) rfl hT
+  obtain ⟨c, ms', hf, -, hl', hty⟩ := stored_teleS acc hm rfl Ts (nev Ts) (eqE u S a b) (by simp [nev]) rfl hT
     (by simp [eqE, BF, hS, ha, hb])
   exact transferN M hf hty φ ρ (teleX_tele ms' hl' ht) dS da db hSu hav hbv
 end
@@ -136,7 +136,7 @@ theorem den_apps {env : Env} {M : Model V env} {φ : LevelParam → Nat} {ρ : B
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
   {fN e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) (M : Model V env) (hP : CvalParams M)
 include acc hnat R hP
 
@@ -290,12 +290,13 @@ end
 
 /-- **Step 3a with the model of the main theorem.** -/
 theorem addOne_model (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+    (accepted : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
     {fN e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) :
     ∃ M : Model V env, CvalParams M ∧ ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (v : Nat) (X : V),
       Denotes M.cval env φ ρ (.lit (.natVal (v + 1))) X →
       Denotes M.cval env φ ρ (.app (.const fN []) (.lit (.natVal v))) X := by
-  obtain ⟨M, hP⟩ := model_exists' V pins ds env acc
+  have acc := stores_of_accepted V accepted
+  obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
   refine ⟨M, hP, fun φ ρ v X hX => ?_⟩
   rw [Denotes_functional hX (lit_den M hnat φ ρ (v + 1))]
   exact addOne acc hnat R M hP φ ρ v

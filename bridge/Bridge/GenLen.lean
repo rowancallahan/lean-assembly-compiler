@@ -24,7 +24,7 @@ section sem
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
   {pins : List NatOpPinSet} {ds : Array Declaration}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hP : CvalParams M) (hnat : natLitSupported env = true)
   {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
   (hthms : ThmsOk ds tab eqs thms)
   (hps : ProgSh (progOf o) (sigOf o))

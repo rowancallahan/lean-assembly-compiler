@@ -149,8 +149,8 @@ end
 
 /-- **the last step** (proved): a conversion of `m` at the encoded input to the encoded output gives the
 denotation statement of `Bridge.nano_input` -/
-theorem final_of_conv {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (acc : Cached.checkDecls .verified pins ds = .ok env) {M : Model V env} (hP : CvalParams M)
+theorem final_of_conv {ds : Array Declaration} {env : Env}
+    (acc : Stores ds env) {M : Model V env} (hP : CvalParams M)
     (hnat : natLitSupported env = true) {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)}
     (heqs : EqsOk M eqs) {thms : List Thm} (hthms : ThmsOk ds tab eqs thms) {inp out : List UInt8}
     (c : Conv tab eqs thms [] (.app (.const (nm "m") []) (encL inp)) (encL out) LU8c)
@@ -190,6 +190,6 @@ theorem general (V : Type w) [SetTheory V] (o : List (String × ExprSpec.X × Ex
   have c := ev_R hcases hev hwf
   rw [NanoDen.tr_mainX] at c
   simp only [substD, List.map, Nat.not_lt_zero, if_false, List.getD_cons_zero] at c
-  exact final_of_conv accepted hP hnat htab heqs hthms c φ ρ
+  exact final_of_conv (stores_of_accepted V accepted) hP hnat htab heqs hthms c φ ρ
 
 end Bridge.General

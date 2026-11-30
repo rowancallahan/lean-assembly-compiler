@@ -148,7 +148,7 @@ def ThmsOk (ds : Array Declaration) (tab : Tab) (eqs : List (Expr × Expr))
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) {M : Model V env} (hP : CvalParams M)
+  (acc : Stores ds env) {M : Model V env} (hP : CvalParams M)
   (hnat : natLitSupported env = true) {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)}
   (heqs : EqsOk M eqs) {thms : List Thm} (hthms : ThmsOk ds tab eqs thms)
   {Γ : List Expr} {φ : LevelParam → Nat} {ρ : BVarIdx → V} (hΓ : GammaOk M φ ρ Γ)

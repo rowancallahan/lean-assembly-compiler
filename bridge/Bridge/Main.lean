@@ -93,7 +93,7 @@ theorem nano_tiny (V : Type w) [SetTheory V] {env : Env}
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [1] := by have := NanoTiny.ev_main hev; cases this; rfl
   subst hout
-  exact den_m accepted H_natLit H_indTypes recs_dsM M hP φ ρ inp
+  exact den_m (stores_of_accepted V accepted) H_natLit H_indTypes recs_dsM M hP φ ρ inp
 
 /-- a stream holding a record con-leche recognises as its pinned `Nat` block -/
 def natPin (ds : Array Declaration) : Bool := ds.any fun | .indDecl b _ => basisPinHit b == some .natK | _ => false
@@ -120,7 +120,7 @@ theorem nano_input (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Ar
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoR.outR inp] := by have := NanoR.ev_mainR hev; cases this; rfl
   subst hout
-  exact NanoRDen.den_mR accepted H_natLit H_indTypes hrec M hP φ ρ inp
+  exact NanoRDen.den_mR (stores_of_accepted V accepted) H_natLit H_indTypes hrec M hP φ ρ inp
 
 /-- **Growth step `ite` (UInt64 `<`)**: `def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 < 5 then 1 else 2)`,
 same shape. The condition is evaluated IN THE MODEL: `Nat.ble`, small `%` and `+` on literals by induction on the
@@ -141,7 +141,7 @@ theorem nano_ite (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Arra
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoL.outL inp] := by have := NanoL.ev_mainL hev; cases this; rfl
   subst hout
-  exact NanoLDen.den_mL accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoLDen.den_mL (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `u64 ops`**: `def m (x : List UInt8) : List UInt8 := put [] (rd x 0 * 3 + 7)`, same shape and the
 same prelude as `nano_ite`. UInt64 `*` and `+` are computed in the model (`br_mul64`, `br_add64`, then Nat `*`, `+`
@@ -162,7 +162,7 @@ theorem nano_arith (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Ar
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoA.outA inp] := by have := NanoA.ev_mainA hev; cases this; rfl
   subst hout
-  exact NanoADen.den_mA accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoADen.den_mA (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `calls`**: `def f (a : UInt64) : UInt64 := a + 1`, `def m (x : List UInt8) : List UInt8 :=
 put [] (f (rd x 0) * 2)`, same shape. On the nano side the `call` rule runs `f`'s emitted body; on the con-leche
@@ -183,7 +183,7 @@ theorem nano_calls (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Ar
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoC.outC inp] := by have := NanoC.ev_mainC hev; cases this; rfl
   subst hout
-  exact NanoCDen.den_mC accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoCDen.den_mC (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `len`** (a prelude op that recurses over the input): `def m (x : List UInt8) : List UInt8 :=
 put [] (len x)`, same shape; the length is computed in the model by induction on the input list. -/
@@ -203,7 +203,7 @@ theorem nano_len (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Arra
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoN.outN inp] := by have := NanoN.ev_mainN hev; cases this; rfl
   subst hout
-  exact NanoNDen.den_mN accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoNDen.den_mN (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `let`**: `def m (x : List UInt8) : List UInt8 := let y := rd x 0; put [] (y * 3 + y)`, same shape.
 nano emits a `let` (`.lt`); con-leche stores the statement zeta-inlined, so the model side has no binder. -/
@@ -223,7 +223,7 @@ theorem nano_let (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Arra
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoLet.outT inp] := by have := NanoLet.ev_mainT hev; cases this; rfl
   subst hout
-  exact NanoLetDen.den_mT accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoLetDen.den_mT (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `fuel loop`**: a structural loop `lp : Nat → List UInt8 → UInt64 → UInt64` (`lp 0 x a = a`,
 `lp (n+1) x a = lp n x (a + 1)`) and `def m (x : List UInt8) : List UInt8 := put [] (lp 3 x (rd x 0))`, same shape.
@@ -244,7 +244,7 @@ theorem nano_loop (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Arr
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoF.outF inp] := by have := NanoF.ev_mainF hev; cases this; rfl
   subst hout
-  exact NanoFDen.den_mF accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoFDen.den_mF (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `pairs`**: `def m (x : List UInt8) : List UInt8 := let (u, v) := (rd x 0, 3); put [] (u * v + u)`,
 same shape.  nano emits `Prod.mk` and `Prod.casesOn`; the stored `m_eq` states the body with the pair match reduced
@@ -266,7 +266,7 @@ theorem nano_pair (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Arr
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoLet.outT inp] := by have := NanoP.ev_mainP hev; cases this; rfl
   subst hout
-  exact NanoLetDen.den_mT accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoLetDen.den_mT (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 /-- **Growth step `-`**: `def m (x : List UInt8) : List UInt8 := put [] (rd x 0 - 3)`, same prelude as `nano_arith`
 plus `br_sub64` and the `Nat.sub` recursion equations (`NanoLDen.thmsP`); UInt64 `-` is computed in the model (`br_sub64`,
@@ -287,6 +287,6 @@ theorem nano_sub (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Arra
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   have hout : out = [NanoS.outS inp] := by have := NanoS.ev_mainS hev; cases this; rfl
   subst hout
-  exact NanoSDen.den_mS accepted H_natLit H_ind hrec M hP φ ρ inp
+  exact NanoSDen.den_mS (stores_of_accepted V accepted) H_natLit H_ind hrec M hP φ ρ inp
 
 end Bridge

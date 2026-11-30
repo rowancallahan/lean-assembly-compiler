@@ -90,4 +90,30 @@ theorem stored_tele (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : A
   obtain ⟨ms', hl', he⟩ := piD_inv Ts hT hb han
   exact ⟨c, ms', hf, hlp, hl', he⟩
 
+/-- every def/thm record of `ds` is stored in `env` at its declared type up to binder data (the conclusion of
+`Cached.checkDecls_consts`). The head/transfer kit reads only this from acceptance (CLOSE-B), so it also runs on an
+env built without the checker. -/
+def Stores (ds : Array Declaration) (env : Env) : Prop :=
+  ∀ pd ∈ ds, ∀ cv, Cached.Declaration.Declares pd cv →
+    ∃ c, env.find? cv.name = some c ∧ c.toConstantVal.levelParams = cv.levelParams ∧
+      AnnotOf cv.type c.toConstantVal.type
+
+theorem stores_of_accepted (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration}
+    {env : Env} (accepted : Cached.checkDecls .verified pins ds = .ok env) : Stores ds env :=
+  fun _ hmem _ hcv => Cached.checkDecls_consts V accepted hmem hcv
+
+/-- `stored_tele` over `Stores` -/
+theorem stored_teleS {ds : Array Declaration} {env : Env} (hst : Stores ds env)
+    {pd : Declaration} (hmem : pd ∈ ds) {cv : ConstantVal} (hcv : Cached.Declaration.Declares pd cv)
+    (Ts : List Expr) (ms : List BinderMeta) (b : Expr) (hl : ms.length = Ts.length)
+    (hty : cv.type = piN (Ts.zip ms) b) (hT : ∀ T ∈ Ts, BF T) (hb : BF b) :
+    ∃ c ms', env.find? cv.name = some c ∧ c.toConstantVal.levelParams = cv.levelParams ∧
+      ms'.length = Ts.length ∧ c.toConstantVal.type = piN (Ts.zip ms') b := by
+  obtain ⟨c, hf, hlp, han⟩ := hst pd hmem cv hcv
+  have hT' : ∀ p ∈ Ts.zip ms, BF p.1 := fun p hp => hT p.1 (List.of_mem_zip hp).1
+  unfold AnnotOf at han
+  rw [hty, piN_zeta _ hT' hb, piD_rm Ts ms hl hT hb] at han
+  obtain ⟨ms', hl', he⟩ := piD_inv Ts hT hb han
+  exact ⟨c, ms', hf, hlp, hl', he⟩
+
 end Bridge.Real

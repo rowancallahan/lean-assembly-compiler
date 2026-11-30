@@ -16,6 +16,8 @@ Per machine (4.34.1 packages; those lines cannot be checked in this rc3 environm
 * ARM (DeepMind):  `joint_gen_loaded V <its CompileCorrectLoaded> …`    (Arm/apc, as in `entry_armDM`) -/
 import Nano.Expr.Chk
 import Bridge.Gen.Frag
+import Bridge.Close.Final
+import Bridge.Close.Prelude
 
 namespace Joint
 open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
@@ -66,6 +68,90 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
         DenotesMain M inp v := by
   obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
   exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
+    ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+
+/-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`
+(`accPre`, with the prelude-only check `PreOk pre`); the program takes the program-only check `ProgCk` (reads no
+stream). The program's records extend the prelude's env without a checker run (`Close.envClose`), and `M`
+interprets every emitted def by its ORIGINAL value (δ). -/
+theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
+    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
+    (accPre : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : Close.PreOk pre = true) {K kf : Nat}
+    (hok : Close.ProgCk K kf e = true)
+    (hIdeq : ∀ M : Model V envPre, CvalParams M → Bridge.Real.Engine.HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
+    ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
+      (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        Ev (progOf e) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
+        memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Runs machine startState finishState ∧
+          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        DenotesMain M inp v := by
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hpreOk hok hIdeq
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
+    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+
+/-- **THE END-TO-END THEOREM, checker-free per program** (machine-generic).
+
+* The prelude is checked by con-leche ONCE. `pre := Close.closePre tinyg` (bridge/Bridge/Close/Prelude.lean), where
+  `tinyg` is the bytes of Testing/denotes_real/tinyg.ndjson (sha256 5a05ac0443981add…). `accPre` says con-leche
+  (`.verified`, `Close.closePins`) accepts it, and `PreOk pre` is the prelude-only Bool, computed on the same stream.
+* The program: the compiler accepts the source (`emitXs src = .ok o`, back-end entry check `chkD o`). `ProgCk` is the
+  program-only Bool, which reads no stream. It is a hypothesis until EXPR-1's ∀-program lemma lands.
+* `hIdeq` is TEMPORARY (the `instDecidableEqBool` head, being proved in Close/DeqHead).
+
+Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
+* (δ) `M` interprets every emitted def `n := val` by its ORIGINAL value: `Denotes (tr val) (M.cval n)`;
+* the machine code compiled from `o` writes `v` whenever `o`'s main has the value `v`;
+* `v` is con-leche's `Denotes` of `tr mainX` at the input's encoding. -/
+theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
+    (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (_hpre : Close.closePre tinyg = .ok pre)
+    (accPre : Cached.checkDecls .verified Close.closePins pre = .ok envPre) (hpreOk : Close.PreOk pre = true)
+    {K kf : Nat} (hprog : Close.ProgCk K kf o = true)
+    (hIdeq : ∀ M : Model V envPre, CvalParams M →
+      Bridge.Real.Engine.HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
+    ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
+      (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨decText o⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText o) inp →
+        Ev (progOf o) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
+        memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Runs machine startState finishState ∧
+          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        DenotesMain M inp v :=
+  joint_close V H o hchk accPre hpreOk hprog hIdeq
+
+/-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
+fact (`accPre ∧ PreOk pre`) and the same program-only check; the machine half is `entryD_loaded`. -/
+theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
+    (src : List UInt8) {o : List (String × X × X)} (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (_hpre : Close.closePre tinyg = .ok pre)
+    (accPre : Cached.checkDecls .verified Close.closePins pre = .ok envPre) (hpreOk : Close.PreOk pre = true)
+    {K kf : Nat} (hprog : Close.ProgCk K kf o = true)
+    (hIdeq : ∀ M : Model V envPre, CvalParams M →
+      Bridge.Real.Engine.HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
+    ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
+      (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨decText o⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText o) inp →
+        Ev (progOf o) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
+        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Runs machine startState finishState ∧
+          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        DenotesMain M inp v := by
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V o accPre hpreOk hprog hIdeq
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 end Joint

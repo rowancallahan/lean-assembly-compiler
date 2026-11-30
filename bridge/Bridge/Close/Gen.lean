@@ -1,0 +1,141 @@
+/- Bridge.Close.Gen (CLOSE-B): the checker-free generator `genClose` and its ONE Bool check `CloseOk`.
+
+`genClose kf o`: per program def (in program order), its aux record pairs deps-first (the reversed aux equations),
+then the def itself with its ORIGINAL value and `n.eq`. `CloseOk K kf o pre` is everything the end-to-end theorem
+needs besides the single acceptance of the prelude `pre`: freshness against `pre`'s installed names, one
+`kindB` per record at the table of the names present, the program checks of `GenOkF`, and that every program def
+is recorded with its original type and value. -/
+import Bridge.Close.Kinds
+import Bridge.Close.PreM
+import Bridge.Close.PreNames
+
+namespace Bridge.Close
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
+open Bridge.Real.NanoDen (nm nm2)
+
+/-! ## the generator -/
+
+/-- an inhabitant of a shape's type (the witnesses `cases_step` asks for) -/
+def inhS : Sh → Expr
+  | .uw => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
+  | .nt => Real.NanoLDen.litC 0
+  | .ls => Real.NanoDen.encL []
+  | .bf => .const (nm "bnew") []
+  | .p a b => mkTe (trS a) (trS b) (inhS a) (inhS b)
+
+/-- the shape whose type is `e` -/
+def shOfE : Expr → Option Sh
+  | .app (.app (.const p _) a) b =>
+    if p == nm "Prod" then do pure (.p (← shOfE a) (← shOfE b)) else none
+  | e => [Sh.uw, .nt, .ls, .bf].find? (trS · == e)
+
+def inhE (e : Expr) : Expr := ((shOfE e).map inhS).getD (.bvar 0)
+
+/-- an aux equation as a record kind; `none` for the prelude's `ite` instance equations -/
+def thmRK (t : Thm) : Option RK :=
+  match Gen.auxName? t.n with
+  | none => none
+  | some k => match (Gen.lastArg t.lhs).bind Gen.pmkArgs? with
+    | some (A, B) => some (.cs (t.Ts.take (t.Ts.length - 2)) A B t.S t.rhs (inhE A) (inhE B) k t.n (.regular 1))
+    | none => some (.aux t k (.regular 1))
+
+/-- an `ite` equation at a shape the prelude lacks (a pair) asks for that shape's `.it` group -/
+def itRK (t : Thm) : Option RK :=
+  match t.n with
+  | .str (.str .anonymous "ite_lt") _ => match shOfE t.S with
+    | some (.p a b) => some (.it (.p a b))
+    | _ => none
+  | _ => none
+
+def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : List RK :=
+  match sigTy e.2.1 with
+  | some (ps, res) => match strip ps.length e.2.2 with
+    | some b => (auxEqs sig kf ps.reverse b).filterMap itRK ++
+        (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
+        [.pd ps res b (trName e.1) ((trName e.1).str "eq") (.regular 1)]
+    | none => []
+  | none => []
+
+/-- a kind's first record name (the def's) -/
+def RK.key (x : RK) : Name := ((x.toG.head?).map Ent.name).getD .anonymous
+
+def dedupRK (xs : List RK) : List RK :=
+  xs.foldl (fun acc x => if acc.any (·.key == x.key) then acc else acc ++ [x]) []
+
+def genClose (kf : Nat) (o : List (String × X × X)) : List RK := dedupRK (o.flatMap (defRecs (sigOf o) kf))
+
+def groupsOf (kf : Nat) (o : List (String × X × X)) : List (List Ent) := (genClose kf o).map RK.toG
+
+/-- the table: the prelude's heads, the two `Decidable` heads of the `==` instances, the program's heads -/
+def eqBoolT : Expr := Engine.apps (.const (nm "Eq") [L1]) [Real.NanoLDen.boolTy, .bvar 1, .bvar 0]
+def decHead : Head := ⟨[], [.sort .zero], .sort L1⟩
+def ideqHead : Head := ⟨[], [Real.NanoLDen.boolTy, Real.NanoLDen.boolTy], decT eqBoolT⟩
+def deqHeads : List (Name × Head) := [(nm "Decidable", decHead), (nm "instDecidableEqBool", ideqHead)]
+def closeTabL (ph : List (Name × Head)) : List (Name × Head) := Gen.fragPre ++ deqHeads ++ ph
+def closeTab (ph : List (Name × Head)) : Tab := fun n => (closeTabL ph).lookup n
+
+/-! ## the check -/
+
+/-- `kindB` at every position, at the table without the names not yet added -/
+def allSuf (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (R : List (List Ent)) : List RK → Bool
+  | [] => true
+  | x :: xs => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x && allSuf tabF eqs K sig kf R xs
+
+def hdB (tabF : Tab) (e : Ent) : Bool :=
+  letFree e.ty && match e with
+    | .d k T _ _ => (match tabF k with | some h => h.ps.isEmpty && piV h.Ts h.B == T && headSc h | none => true)
+    | .t n _ _ => tabF n == none
+
+/-- `t` is a theorem record of `R` -/
+def thmIn (R : List (List Ent)) (t : Thm) : Bool :=
+  R.any fun g => g.any fun | .t n s _ => n == t.n && s == t.stmt | .d .. => false
+
+/-- the def `n : T := v` is a record of `R` -/
+def defIn (R : List (List Ent)) (n : Name) (T v : Expr) : Bool :=
+  R.any fun g => g.any fun | .d k T' v' _ => k == n && T' == T && v' == v | .t .. => false
+
+def freshB (pre : Array Declaration) (ns : List Name) : Bool :=
+  let sk := (Cached.streamSkels pre.toList).map Cached.skelName
+  ns.all fun n => !sk.contains n
+
+/-- the prelude stores `Prod.casesOn` and `pcases_mk` at the types the ι-step reads -/
+def preCasesB (pre : Array Declaration) : Bool :=
+  pre.any (fun | .defnDecl cv _ _ => cv.name == nm2 "Prod" "casesOn" && cv.levelParams == pcN &&
+      cv.type.zeta.resetMeta == pcasesTyD | _ => false) &&
+  pre.any (fun | .thmDecl cv _ => cv.name == nm "pcases_mk" && cv.type.zeta.resetMeta == pcasesMkStmt | _ => false)
+
+/-- the prelude stores the theorem `n` at the statement `stmt` (up to binder data) -/
+def preThmB (pre : Array Declaration) (n : Name) (stmt : Expr) : Bool :=
+  pre.any fun | .thmDecl cv _ => cv.name == n && cv.type.zeta.resetMeta == stmt | _ => false
+
+/-- the prelude's generic `ite` equations (`Close.Ite.GenStored`) -/
+def preGenB (pre : Array Declaration) : Bool :=
+  preThmB pre (nm "ite_lt_gen") iteLtGen && preThmB pre (nm "ite_ltN_gen") iteLtNGen &&
+  preThmB pre (nm "ite_beq_gen") iteBeqGen && preThmB pre (nm "ite_beqN_gen") iteBeqNGen &&
+  preThmB pre (nm "cond_t_gen") condTGen && preThmB pre (nm "cond_f_gen") condFGen
+
+/-- the prelude's own `ite` equations (the base shapes) -/
+def basePreEqs : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap iteThms
+
+/-- **the prelude check**: on the fixed prelude stream only, run once -/
+def PreOk (pre : Array Declaration) : Bool :=
+  preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
+  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre &&
+  ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
+
+/-- **the program check**: on the program only, no stream -/
+def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
+  let R := groupsOf kf o
+  let tabF := closeTab (Gen.progHeadsF kf o)
+  (recNames R).all (fun n => !preName n) &&
+  decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
+  allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
+  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
+  (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
+  o.all (fun e => defIn R (trName e.1) (tr e.2.1) (tr e.2.2)) &&
+  (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
+  Gen.kbOkB tabF (Gen.fragThms kf o)
+
+end Bridge.Close

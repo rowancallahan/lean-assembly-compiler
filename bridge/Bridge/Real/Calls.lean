@@ -29,7 +29,7 @@ def sx : Expr := .app succC x0
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
   (R : Recs ds fN (nm "f_body") (nm "add_one") (nm "outParam_eq"))
   (hg : ∃ v h, Declaration.defnDecl ⟨gN, [], piV [natC] natC⟩ v h ∈ ds)
   (hgEq : ∃ v, Declaration.thmDecl ⟨nm "g_eq", [], gEq.stmt⟩ v ∈ ds)
