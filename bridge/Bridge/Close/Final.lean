@@ -86,7 +86,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
       ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
         Denotes M.cval (envClose envPre kf o) φ ρ (encL bs) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
-  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hbsep, hskel⟩ := hpreOk
   simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
   obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
   have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn

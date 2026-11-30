@@ -150,12 +150,14 @@ accepting it. It holds for ANY list that contains these, at these statements:
 * `deqThms`: `deq_u64_eq`, `deq_nat_eq`; `basePreEqs`: the `ite`/`cond` equations at the base shapes;
 * the inductive `Decidable`; `preGenB`: the six generic `ite`/`cond` equations (`*_gen`);
 * `preIdeqB`: `instDecidableEqBool : DecidableEq Bool`, `deceq_bool`, `DecidableEq`;
+* `bool_sep : (false = true) → False` (`Close.preludeX`): keeps a model from identifying `false` and `true`;
 * no name the list installs is a `closeName` (`nanoProg.…`, `m`, `k.…`, `kb.…`, `ite_*.p_…`), so the program's
   records are fresh by construction. -/
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
   IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
   preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
+  preThmB pre (nm "bool_sep") boolSepStmt &&
   ((Cached.streamSkels pre.toList).map Cached.skelName).all (fun n => !closeName n)
 
 /-- a fuel loop's head is the emitter's: `Nat.casesOn.{1} (λ _. res) …` -/
