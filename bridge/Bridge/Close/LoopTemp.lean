@@ -218,7 +218,7 @@ variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = tru
   (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
   {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
   {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {rest : List Sh} {res : Sh} {z s : X}
-  {ru : Name} {cR cC cn cZ cS : ConstantInfo}
+  {ru : Name} {cR cC cZ cS : ConstantInfo}
 include hP hnat htab heqs acc hthms
 
 /-- **the loop def group** `[.d n T v hint]` -/
@@ -239,7 +239,7 @@ theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC) (h
 
 /-- **the loop equations group** `[.t n.zero stmtZ pf, .t n.succ stmtS pf']` -/
 theorem loop_eqs_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
-    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS) (zn sn : Name) (pfZ pfS : Expr)
+    (q : LoopEq M tab eqs sig kf K nS rest res z s cZ cS) (zn sn : Name) (pfZ pfS : Expr)
     (hfz : env.find? zn = none) (hfs : env.find? sn = none) (hzs : sn ≠ zn)
     (hzF : zn ≠ falseName) (hzE : zn ≠ eqName) (hsF : sn ≠ falseName) (hsE : sn ≠ eqName)
     (hwZ : EngineLam.wfk 0 (stmtZ nS rest res z) = true) (hwS : EngineLam.wfk 0 (stmtS nS rest res s) = true)

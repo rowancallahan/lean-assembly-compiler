@@ -893,9 +893,9 @@ def stmtS (nS : String) (rest : List Sh) (res : Sh) (s : X) : Expr :=
 /-- what the equations step needs beyond `LoopCk`, in a model that holds the loop def -/
 structure LoopEq (M : Model V env) (tab : Tab) (eqs : List (Expr × Expr))
     (sig : String → Option (List Sh × Sh)) (kf K : Nat) (nS : String) (rest : List Sh) (res : Sh) (z s : X)
-    (cn cZ cS : ConstantInfo) : Prop where
-  hfn : env.find? (trName nS) = some cn
-  hlpn : cn.toConstantVal.levelParams = []
+    (cZ cS : ConstantInfo) : Prop where
+  /-- the loop constant denotes its value -/
+  hkn : ∀ φ ρ, Denotes M.cval env φ ρ (.const (trName nS) []) (M.cval (trName nS) φ)
   /-- δ: the loop def is valued by its stored value -/
   hδ : ∀ φ ρ, Denotes M.cval env φ ρ (loopValX nS rest res z s) (M.cval (trName nS) φ)
   hfZ : env.find? (nm "nrec_zero") = some cZ
@@ -916,21 +916,19 @@ variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = tru
   (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
   {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
   {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {rest : List Sh} {res : Sh} {z s : X}
-  {ru : Name} {cR cC cn cZ cS : ConstantInfo}
+  {ru : Name} {cR cC cZ cS : ConstantInfo}
 include hP hnat htab heqs acc hthms
 
 /-- **(e) `n.zero` and `n.succ` are true** where the loop def is valued by its stored value -/
 theorem loop_eqs_true (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
-    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS) (φ : LevelParam → Nat) (ρ : BVarIdx → V) :
+    (q : LoopEq M tab eqs sig kf K nS rest res z s cZ cS) (φ : LevelParam → Nat) (ρ : BVarIdx → V) :
     Inhab M φ ρ (stmtZ nS rest res z) ∧ Inhab M φ ρ (stmtS nS rest res s) := by
   obtain ⟨NV, Z0, SU, hN⟩ := natSem hP hnat
   obtain ⟨RV, P, h, hRU⟩ := loopHyp_of hP hnat htab heqs acc hthms c hN φ
   have hNφ := hN φ
   obtain ⟨E, dE0⟩ := q.hEq φ ρ
   have dE : ∀ ρ', Denotes M.cval env φ ρ' (.const eqName [L1]) E := const_rho dE0
-  have hkn : ∀ ρ', Denotes M.cval env φ ρ' (.const (trName nS) []) (M.cval (trName nS) φ) := fun ρ' => by
-    have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ') (us := []) q.hfn (by rw [q.hlpn]; rfl)
-    rw [q.hlpn] at this; exact this
+  have hkn : ∀ ρ', Denotes M.cval env φ ρ' (.const (trName nS) []) (M.cval (trName nS) φ) := q.hkn φ
   have hFu : ∀ ρ' Yc, Denotes M.cval env φ ρ' (.const (trName nS) []) Yc → Yc = M.cval (trName nS) φ :=
     fun ρ' Yc hY => Denotes_functional hY (hkn ρ')
   obtain ⟨hZd, hSd⟩ := loop_eqs_den h q.hfZ q.hrmZ q.hfS q.hrmS dE (q.hδ φ)
@@ -1014,7 +1012,7 @@ theorem loop_eqs_true (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
 /-- **the loop equations step**: `n.zero` and `n.succ` extend a model in which the loop def is δ-valued and the aux
 defs of both bodies are present -/
 theorem loop_eqs_step (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
-    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS) (zn sn : Name)
+    (q : LoopEq M tab eqs sig kf K nS rest res z s cZ cS) (zn sn : Name)
     (hfz : env.find? zn = none) (hfs : env.find? sn = none) (hzs : sn ≠ zn)
     (hzF : zn ≠ falseName) (hzE : zn ≠ eqName) (hsF : sn ≠ falseName) (hsE : sn ≠ eqName)
     (hwZ : EngineLam.wfk 0 (stmtZ nS rest res z) = true) (hwS : EngineLam.wfk 0 (stmtS nS rest res s) = true)

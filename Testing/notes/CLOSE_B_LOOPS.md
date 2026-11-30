@@ -45,23 +45,43 @@ The aux defs of the succ body `s` call `n` (every `ite` branch is a `kb` aux), s
   loop-shaped `val`; `defEqs_loop`: `defEqs`' first two theorems are named `n.zero` / `n.succ` and have the statements
   `stmtZ` / `stmtS`.
 
-## 4. Tested
-- `LoopDemo`: `#guard loopCkB 50 NanoF.oF "lp"`.
-- `Testing/denotes_real/LoopE2E.lean` (#eval, not a proof): `loopCkB` is true on the emitted programs `loop`,
-  `loopl` (a `let` in the succ body), `loopi` (an `ite` in the succ body). `loopCkB` = every Bool side condition of
-  the two steps.
-- At f32a6f0 (CLOSE-B's pair-based fold) the Bool form of `succTyped_fold`'s hypotheses, `succCkB`, was also true on
-  the three programs (0 / 1 / 2 succ-body aux records), at the table of the loop's position. After CLOSE-B's
-  group-based fold (559d412) `succTyped_fold` was ported and its hypotheses are Props (`hall`, `hhd`, `hkey`,
-  `haux`); `succCkB` was removed because `Close.Gen` (allSuf, defRecs) did not compile at that commit. It has NOT
-  been re-run against the ported statement.
+## 4. The fold interface (`LoopKinds.lean`, on `keep_round1_close-b` @9974c94)
+- `LoopBase env`: `Nat.rec` stored with `resetMeta = nrecTyD ru`, levelParams `[ru]`; `nrec_zero`, `nrec_succ` stored at
+  their `preludeX` statements. `loopBase_extG`. `preLoopB pre` (the two theorems, `preThmB`) and
+  `loopBase_of V acc hmem hpin h` (acceptance + the Nat pin record + `preLoopB`): `Nat.rec` is the pinned `natRecA`,
+  which is not a `Stores` entry, so `loopBase_of` takes the acceptance, not `Stores`.
+- `ldG nS rest res z s hint`, `leG nS rest res z s`: the two groups.
+- `ldB tabS tab eqs K sig kf L0 nS rest res z s Ls` and
+  `ld_step hint hx hb hst hdeq hL hd htab htabS hfr hfrS : StepOut tab eqs M (ldG …)`.
+  `tabS` / `Ls` are the table and record kinds for the succ body's aux defs; `htabS` is `TabOk M` at
+  `tabOff tabS (loop name ∪ recNames (Ls.map RK.toG))`, `hfrS` their freshness.
+  `ld_step'` also returns `SuccTyped M2 nS rest res s` for the new model.
+- `leB tab eqs K sig kf L0 nS rest res z s` and
+  `le_step hx hb hst hdeq hL hd htab hS hfr : StepOut tab eqs M (leG …)`, with `hS : SuccTyped M nS rest res s`.
+- **`SuccTyped` must be carried from the def group to the equations group.** It cannot be re-derived at the
+  equations group (the loop and the aux defs are no longer fresh). `ld_step'` gives it for the def group's model
+  and `SuccTyped.mono` moves it along any later step's transport, so the fold's invariant has to hold it.
+- **Import cycle**: `ld_step` uses `kindB` / `kind_step` / `allSuf` for the succ body's aux records, so
+  `LoopKinds` imports `Kinds` and `Lists`. The `.ld` / `.le` arms therefore cannot live inside `Kinds.RK`; they
+  need a second kind layer above `LoopKinds`.
 
-## 5. Not done
-- The loop is not wired into `genClose` / `CloseOk` / `close_frag`. `rec_fold` adds def+theorem PAIRS; a loop is a
-  def, then other pairs, then two theorems, so the fold needs a def-only / theorem-only record (or the loop def
-  paired with `n.zero`, which only needs `z`'s aux defs, and `n.succ` as a lone theorem).
-- So no loop program has gone through the two steps end to end; the semantic hypotheses (`ADel`, the stored
-  `Nat.rec` / `nrec_zero` / `nrec_succ` records, the fold state of `succTyped_fold`) are only stated.
-- `preCasesB`-style checks that the prelude stores `Nat.rec` with `resetMeta = nrecTyD ru`, levelParams `[ru]`, and
-  `nrec_zero` / `nrec_succ` with their `preludeX` statements, are not written.
-- `bodyOkB` should also check that `z` and `s` do not mention the fuel variable.
+## 5. Tested
+- `lake build Bridge.Close.LoopKinds Bridge.Close.LoopGen Bridge.Close.LoopDemo` succeeds (the modules are in the
+  `BridgeReal` roots).
+- `LoopDemo`: `#guard loopDemoB 50 NanoF.oF "lp"` (side conditions + generator identities as Bool).
+- `Testing/denotes_real/LoopE2E.lean` (#eval, not a proof), on emitted programs, at the tables of the groups'
+  positions (`closeTab` minus the names not yet added):
+
+| program | succ-body aux kinds | `ldB` | `leB` |
+|---|---|---|---|
+| `loop` (`lr n x (a+1)`) | 0 | true | true |
+| `loopl` (`let b := …; lq n x (b*2)`) | 1 | true | true |
+| `loopi` (`if a < 5 then lw n (a+1) else a`) | 2 | true | true |
+
+## 6. Not done
+- The `.ld` / `.le` arms are not in CLOSE-B's `RK` / `kindB` / `kind_step`, `genClose` does not emit loop groups, and
+  the fold's invariant does not carry `SuccTyped`. So no loop program has gone through `close_frag` end to end; the
+  Prop hypotheses of `ld_step` / `le_step` (`Base`, `Stores`, `LoopBase`, the tables' `TabOk`, δ, freshness) are
+  only stated.
+- `preLoopB` has not been evaluated on the real prelude stream.
+- `bodyOkB` (the Ev side) still does not check that `z` and `s` avoid the fuel variable; `ldB` / `leB` do.

@@ -11,7 +11,7 @@ open ConLeche ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen Bridg
 open Bridge.Real.NanoDen (nm nm2)
 
 /-- the syntactic checks of the two loop steps for the def `nS` of `o` -/
-def loopCkB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
+def loopDemoB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
   match o.lookup nS with
   | some (ty, val) =>
     match sigTy ty with
@@ -36,7 +36,7 @@ def loopCkB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
     | _ => false
   | none => false
 
-#guard loopCkB 50 NanoF.oF "lp"
+#guard loopDemoB 50 NanoF.oF "lp"
 
 
 end Bridge.Close
