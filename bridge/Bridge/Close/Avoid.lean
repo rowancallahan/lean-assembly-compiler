@@ -5,7 +5,7 @@ name. `infer` reads the table only at the head constants of the term it types (`
 checked terms avoid the names still to come (`AvoidK`) passes `kindB` at `tabOff tabF L` iff at `tabF`
 (`kindB_off`), and `allSuf` follows from `kindB` at the full table plus a purely syntactic avoidance fact per
 suffix (`allSuf_full`). -/
-import Bridge.Close.Gen
+import Bridge.Close.Lists
 import Bridge.Close.Restrict
 
 namespace Bridge.Close
@@ -264,5 +264,88 @@ theorem allSuf_full {tabF : Tab} {R : List (List Ent)} : ∀ (xs : List RK),
     exact hk x List.mem_cons_self
 
 end
+
+/-! ## the prelude part of `AvoidK`: from `ProgCk`'s `recNames R` being non-prelude names -/
+
+theorem avoidC_mono {L L' : Name → Bool} (h : ∀ n, L n = true → L' n = true) :
+    ∀ {e : Expr}, avoidC L' e = true → avoidC L e = true
+  | .const n _, he => by
+    simp only [avoidC, Bool.not_eq_true'] at he ⊢
+    cases hn : L n
+    · rfl
+    · rw [h n hn] at he; cases he
+  | .app f a, he | .lam f a _, he | .forallE f a _, he => by
+    simp only [avoidC, Bool.and_eq_true] at he ⊢; exact ⟨avoidC_mono h he.1, avoidC_mono h he.2⟩
+  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .letE .., _ | .lit _, _ | .proj .., _ => rfl
+
+/-- `L` holds only non-prelude names -/
+def NoPre (L : Name → Bool) : Prop := ∀ n, L n = true → preName n = false
+
+theorem fixS_pre : fixS.all (fun s => preName (trName s)) = true := by decide +kernel
+
+theorem fixOff_of {L : Name → Bool} (h : NoPre L) : FixOff L := fun s hs => by
+  cases hn : L (trName s)
+  · rfl
+  · have := List.all_eq_true.mp fixS_pre s hs
+    rw [h _ hn] at this; cases this
+
+theorem deq_pre : deqThms.all (fun t => avoidC (fun n => !preName n) t.S && avoidC (fun n => !preName n) t.lhs &&
+    avoidC (fun n => !preName n) t.rhs) = true := by decide +kernel
+
+theorem deqOff_of {L : Name → Bool} (h : NoPre L) : DeqOff L := fun t ht => by
+  have hm : ∀ n, L n = true → (!preName n) = true := fun n hn => by simp [h n hn]
+  have := List.all_eq_true.mp deq_pre t ht
+  simp only [Bool.and_eq_true] at this
+  exact ⟨avoidC_mono hm this.1.1, avoidC_mono hm this.1.2, avoidC_mono hm this.2⟩
+
+theorem recNames_suffix {L R : List (List Ent)} (h : L <:+ R) {n : Name} (hn : n ∈ recNames L) : n ∈ recNames R := by
+  rw [recNames_eq] at hn ⊢
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hn
+  obtain ⟨g, hg, heg⟩ := List.mem_flatten.mp he
+  exact List.mem_map.mpr ⟨e, List.mem_flatten.mpr ⟨g, h.subset hg, heg⟩, rfl⟩
+
+/-- a suffix of `R`'s names holds no prelude name when `R`'s names hold none (`ProgCk`'s first conjunct) -/
+theorem noPre_suffix {R L : List (List Ent)} (hR : (recNames R).all (fun n => !preName n) = true) (h : L <:+ R) :
+    NoPre (fun n => (recNames L).contains n) := fun n hn => by
+  have := List.all_eq_true.mp hR n (recNames_suffix h (List.contains_iff_mem.mp hn))
+  simpa using this
+
+/-! ## aux heads are position names -/
+
+theorem auxRecs_off {sig : String → Option (List Sh × Sh)} {kf : Nat} {L : Name → Bool} {d : Name}
+    (hA : AuxOff L d) : ∀ (i : Nat) (Γ : List Sh) (x : X), ∀ p ∈ auxRecs sig kf d i Γ x, L p.1 = false := by
+  have h1 : ∀ j, L (kname d j) = false := fun j => (hA j).1
+  have h2 : ∀ j t, L (kbname d j t) = false := fun j => (hA j).2
+  intro i Γ x
+  induction i, Γ, x using auxRecs.induct sig kf with
+  | _ =>
+    simp_all [auxRecs, or_imp, forall_and]
+    all_goals (repeat' apply And.intro) <;> assumption
+
+/-! ## the program part of the avoidance, and `allSuf` for `ProgCk` -/
+
+/-- the program-specific part of `AvoidK` (the prelude part follows from `NoPre`) -/
+def AvoidP (L : Name → Bool) : RK → Prop
+  | .aux t _ _ => (∀ T ∈ t.Ts, avoidC L T = true) ∧ avoidC L t.S = true ∧ avoidC L t.rhs = true
+  | .cs envTs A B S rhs a0 b0 _ _ _ => (∀ T ∈ envTs ++ [A, B], avoidC L T = true) ∧
+      avoidC L a0 = true ∧ avoidC L b0 = true ∧ avoidC L S = true ∧ avoidC L rhs = true
+  | .pd _ _ b n _ _ => avoidX L b = true ∧ AuxOff L n
+  | .it _ => True
+
+theorem avoidK_of {sig : String → Option (List Sh × Sh)} {kf : Nat} {L : Name → Bool} (hN : NoPre L) :
+    ∀ x : RK, AvoidP L x → AvoidK sig kf L x
+  | .aux .., h => ⟨fixOff_of hN, h⟩
+  | .cs .., h => ⟨fixOff_of hN, h⟩
+  | .pd ps _ b _ _ _, ⟨hb, hA⟩ => ⟨fixOff_of hN, deqOff_of hN, hb, hA, auxRecs_off hA 0 ps.reverse b⟩
+  | .it _, _ => ⟨fixOff_of hN, deqOff_of hN⟩
+
+/-- **`ProgCk`'s `allSuf` conjunct, from the full table**: given `ProgCk`'s first conjunct (no prelude names among
+the records), `kindB` at `tabF` for every record and the program part of the avoidance at every suffix -/
+theorem allSuf_prog {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
+    {kf : Nat} {xs : List RK} (hR : (recNames (xs.map RK.toG)).all (fun n => !preName n) = true)
+    (hk : ∀ x ∈ xs, kindB tabF eqs K sig kf (xs.map RK.toG) x = true)
+    (hav : ∀ x ys, x :: ys <:+ xs → AvoidP (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x) :
+    allSuf tabF eqs K sig kf (xs.map RK.toG) xs = true :=
+  allSuf_full xs hk fun x ys h => avoidK_of (noPre_suffix hR (h.map _)) x (hav x ys h)
 
 end Bridge.Close
