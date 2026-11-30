@@ -1,0 +1,10 @@
+import Bridge.Gen.Ann
+import Bridge.Gen.RenProg
+namespace Bridge.Gen.AnnRen
+open Bridge.Gen.Ann
+#check @annOk.eq_1
+#check @annOk.eq_2
+#check @annOk.eq_3
+#check @annOk.eq_4
+#check @annOk.eq_5
+#check @annOk.eq_6
