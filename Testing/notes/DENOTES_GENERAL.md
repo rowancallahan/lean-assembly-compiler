@@ -528,3 +528,14 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
   trace option; `--progress` only). Candidate fixes, not attempted: compare the stored body with the lifted rhs only
   up to δ of the aux defs (store the aux defs with their lifted rhs and the program defs' equations with a
   hand-made `congrArg`-style proof), or hide the fuel literals (`16777216`) behind an opaque-to-whnf def in C's source.
+* **On general_frag @f476081** (`Gen.Frag`, `Gen.EqHead`): `fragEqs = GenTabs.eqsG` (outParam; `List UInt64 ↔ Buf` both
+  directions from the stored `buf_eq` via `etransfer`; `levEq` by `GenIte.levEq_ok`); table `NanoLDen.tab ++ headsX`:
+  `Eq` from the pinned basis block (`EqHead.eq_stored`: a record recognised as the Eq pin installs con-leche's `eqA`,
+  level params `[u]`), `Prod`/`Prod.mk` from `blocksOk`, the rest from def records. `GenOkF` adds `eqPin` and
+  `eqHeadOk` (headsX's `Eq` entry is `eqHead`; FALSE until GenIte's `Eq` uses `u`, not `u_1`). Per-node `ite`
+  equations at new shapes are written as instances of the prelude's `*_gen`; records the prelude already holds are not
+  repeated. `general_gen_frag`: acceptance + `GenOkF`, nothing else; std axioms.
+* C on @f476081: all 341 defs pass `entryOkB` (xsh + BodyOk), `sigFlatB oC`, `progOkB oC` true.
+* On tinyg round 2 (@49f039a): 11 programs (incl. `rd`/`len`/`ite`) — every `GenOkF` part true except the round-3
+  records (`deq.u64/nat`, `bnew_L…bpush_L`) and `eqHeadOk`; the binary accepts all but the `==` one (needs `deq.u64`)
+  and `loop` (its def `lp` collides with the prelude's).

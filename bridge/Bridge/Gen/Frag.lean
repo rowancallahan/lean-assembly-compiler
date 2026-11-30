@@ -9,6 +9,7 @@ stream (`tinyg.ndjson`, the export of TinyG.lean). -/
 import Bridge.GenMain
 import Bridge.GenPrims
 import Bridge.GenTabs
+import Bridge.Gen.EqHead
 import Bridge.Gen.Check
 import Bridge.Gen.Prog
 
@@ -34,10 +35,14 @@ def encBuf (ws : List UInt64) : Expr :=
 
 /-! ## tables -/
 
-def fragBlocks : List ((Name × Head) × List (Name × Head)) := NanoLDen.blocksL ++ [prodBlock]
-def fragPreDefs : List (Name × Head) := GenTabs.headsX ++ prodDefs ++ bufHeads
-def fragPre : List (Name × Head) :=
-  NanoLDen.tabL ++ (IndHeads.blockHeads [prodBlock] ++ fragPreDefs)
+def prodBlockG : (Name × Head) × List (Name × Head) := ((nm "Prod", GenIte.prodHead), [(nm2 "Prod" "mk", GenIte.prodMkHead)])
+def fragBlocks : List ((Name × Head) × List (Name × Head)) := NanoLDen.blocksL ++ [prodBlockG]
+/-- the heads beyond `NanoLDen.tab` that are definition records (not `Eq`, the basis pin, nor the `Prod` block) -/
+def special : List Name := [nm "Eq", nm "Prod", nm2 "Prod" "mk"]
+def fragPreDefs : List (Name × Head) := GenTabs.headsX.filter fun p => !special.contains p.1
+def fragPre : List (Name × Head) := NanoLDen.tabL ++ GenTabs.headsX
+/-- the table's `Eq` entries are con-leche's pinned `Eq` (`EqHead.eqHead`) -/
+def eqHeadOk : Bool := GenTabs.headsX.all fun p => p.1 != nm "Eq" || p.2 == eqHead
 def fragTabL (ph : List (Name × Head)) : List (Name × Head) := fragPre ++ ph
 def fragTab (ph : List (Name × Head)) : Tab := fun n => (fragTabL ph).lookup n
 
@@ -54,8 +59,8 @@ def progHeadsF (kf : Nat) (o : List (String × X × X)) : List (Name × Head) :=
 def fragThms (kf : Nat) (o : List (String × X × X)) : List Thm := GenTabs.thmsAll ++ allEqs kf o
 
 /-- the type equations: the prelude's (`outParam`) and `List UInt64 ↦ Buf` (from the stored `buf_eq`) -/
-def fragEqs : List (Expr × Expr) := NanoLDen.eqs ++ [(GenMain.LU64C, trS .bf)]
-def bufEqT : Thm := ⟨nm "buf_eq", [], AddOne.L2, .sort AddOne.L1, bufC, GenMain.LU64C⟩
+def fragEqs : List (Expr × Expr) := GenTabs.eqsG
+def bufEqT : Thm := ⟨nm "buf_eq", [], AddOne.L2, .sort AddOne.L1, bufC, GenBuf.LU64C⟩
 
 /-- `GenIte.KbHeads` as a Bool -/
 def kbOkB (tab : Tab) (thms : List Thm) : Bool :=
@@ -90,7 +95,8 @@ def progOkB (kf : Nat) (o : List (String × X × X)) : Bool :=
 
 def preOkF (ds : Array Declaration) : Bool :=
   (NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).all (hasDefn ds) &&
-  (NanoRDen.opEqT :: bufEqT :: GenTabs.thmsAll).all (hasThm ds) && natPin ds && IndHeads.blocksOk ds fragBlocks
+  (NanoRDen.opEqT :: bufEqT :: GenTabs.thmsAll).all (hasThm ds) && natPin ds && IndHeads.blocksOk ds fragBlocks &&
+  eqPin ds && eqHeadOk
 
 /-- **the generator's check for `general_frag`** -/
 def GenOkF (K kf : Nat) (o : List (String × X × X)) (ds : Array Declaration) : Bool :=
@@ -103,18 +109,36 @@ def GenOkF (K kf : Nat) (o : List (String × X × X)) (ds : Array Declaration) :
 
 def eqProof (t : Thm) : Expr := Gen.lamV t.Ts (apps (.const eqNameE [t.u]) [t.S, t.lhs])
 
+/-- the per-node `ite` equations at a new (pair) shape are instances of the prelude's `*_gen` theorems; the rest
+(`cond_*`, `fst_mk`/`snd_mk`, def and aux equations) hold by `rfl` -/
+def genOf : Name → Option Name
+  | .str (.str .anonymous "ite_lt") _ => some (nm "ite_lt_gen")
+  | .str (.str .anonymous "ite_ltN") _ => some (nm "ite_ltN_gen")
+  | .str (.str .anonymous "ite_beq") _ => some (nm "ite_beq_gen")
+  | .str (.str .anonymous "ite_beqN") _ => some (nm "ite_beqN_gen")
+  | _ => none
+
+def thmProof (t : Thm) : Expr :=
+  match genOf t.n with
+  | some g => Gen.lamV t.Ts (apps (.const g []) [t.S, .bvar 3, .bvar 2, .bvar 1, .bvar 0])
+  | none => eqProof t
+
+def dedupT (ts : List Thm) : List Thm :=
+  ts.foldl (fun acc t => if acc.any (·.n == t.n) then acc else acc ++ [t]) []
+
 def dedupN (ps : List (Name × Head)) : List (Name × Head) :=
   ps.foldl (fun acc p => if acc.any (·.1 == p.1) then acc else acc ++ [p]) []
 
-/-- the program's records: program defs, aux defs (dependencies first), equations -/
-def genFrag (kf : Nat) (o : List (String × X × X)) : List Declaration :=
+/-- the program's records: program defs, aux defs (dependencies first), equations. `pre`: the names the prelude stream already declares (their records are not repeated) -/
+def genFrag (pre : List Name) (kf : Nat) (o : List (String × X × X)) : List Declaration :=
   let auxs := dedupN (((allEqs kf o).filterMap fun t => (auxName? t.n).map fun k => (k, ⟨[], t.Ts, t.S⟩)).reverse)
   let auxRhs : Name → Option Expr := fun k =>
     ((allEqs kf o).find? fun t => auxName? t.n == some k).map (·.rhs)
   (o.zipIdx.map fun (e, i) => (genDef e.1 e.2.1 e.2.2).1.decl (1000 + i)) ++
   (auxs.zipIdx.map fun ((k, h), i) =>
     .defnDecl ⟨k, [], piV h.Ts h.B⟩ (Gen.lamV h.Ts ((auxRhs k).getD (.bvar 0))) (.regular (5000 + i))) ++
-  (allEqs kf o).map fun t => .thmDecl ⟨t.n, [], t.stmt⟩ (eqProof t)
+  (dedupT ((allEqs kf o).filter fun t => !pre.contains t.n)).map fun t =>
+    .thmDecl ⟨t.n, [], t.stmt⟩ (thmProof t)
 
 /-! ## soundness of the Bool checks -/
 
@@ -209,16 +233,9 @@ theorem htabG_frag (ph : List (Name × Head)) :
   | none =>
     rw [he] at h
     have he' : NanoLDen.tabL.lookup n = none := he
-    simp only [fragTab, fragTabL, fragPre, fragPreDefs, List.append_assoc]
+    simp only [fragTab, fragTabL, fragPre, List.append_assoc]
     rw [lookup_append_none _ he']
-    cases hb : (IndHeads.blockHeads [prodBlock]).lookup n with
-    | some hb' =>
-      -- the Prod heads are not in headsX (decidable): impossible
-      exfalso
-      have hx : ∀ q ∈ IndHeads.blockHeads [prodBlock], GenTabs.headsX.lookup q.1 = none := by decide +kernel
-      have := hx _ (GenTabs.lookup_mem' hb)
-      rw [this] at h; cases h
-    | none => rw [lookup_append_none _ hb]; exact lookup_append_some _ h
+    exact lookup_append_some _ h
 
 theorem kbHeads_of {tab : Tab} {thms : List Thm} (h : kbOkB tab thms = true) : GenIte.KbHeads tab thms := by
   intro t ht n hn hk
@@ -235,7 +252,7 @@ include acc hnat
 
 theorem fragPreSem (hpre : preOkF ds = true) : ∀ p ∈ fragPre, HeadSem M p.1 p.2 := by
   simp only [preOkF, Bool.and_eq_true, List.all_eq_true] at hpre
-  obtain ⟨⟨⟨hd, -⟩, -⟩, hbl⟩ := hpre
+  obtain ⟨⟨⟨⟨⟨hd, -⟩, -⟩, hbl⟩, hep⟩, heh⟩ := hpre
   have hind : IndStored env (IndHeads.blockHeads fragBlocks) :=
     IndHeads.indStored_blocks V acc hbl (by decide +kernel)
   have hindI : ∀ p ∈ IndHeads.blockHeads fragBlocks, HeadSem M p.1 p.2 := fun p hp =>
@@ -246,18 +263,30 @@ theorem fragPreSem (hpre : preOkF ds = true) : ∀ p ∈ fragPre, HeadSem M p.1 
     fun p hp => headSem_defn acc M (of_hasDefn (hd p hp))
       (List.all_eq_true.mp (show (NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).all
         (fun p => headSc p.2) = true by decide +kernel) p hp)
+  have hEq : HeadSem M (nm "Eq") eqHead :=
+    headSem_ind M (eq_stored V acc hep _ List.mem_cons_self) (by decide +kernel)
+  have hprod : ∀ p ∈ GenTabs.headsX, (p.1 = nm "Prod" ∨ p.1 = nm2 "Prod" "mk") →
+      p ∈ IndHeads.blockHeads fragBlocks := by decide +kernel
   obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
   intro p hp
   simp only [fragPre, NanoLDen.tabL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with ((((rfl | rfl | rfl) | hp) | hp) | hp) | (hp | hp)
+  rcases hp with ((((rfl | rfl | rfl) | hp) | hp) | hp) | hp
   · exact h1
   · exact h2
   · exact h3
   · exact hdefs p (by simp [hp])
   · exact hdefs p (by simp [hp])
   · exact hindI p (by simp only [fragBlocks, IndHeads.blockHeads, List.flatMap_append, List.mem_append] at hp ⊢; exact .inl hp)
-  · exact hindI p (by simp only [fragBlocks, IndHeads.blockHeads, List.flatMap_append, List.mem_append] at hp ⊢; exact .inr hp)
-  · exact hdefs p (by simp [hp])
+  · by_cases he : p.1 = nm "Eq"
+    · have := List.all_eq_true.mp heh p hp
+      simp only [he, bne_self_eq_false, Bool.false_or, beq_iff_eq] at this
+      obtain ⟨n, h⟩ := p; simp only at he this; subst he this; exact hEq
+    · by_cases hpr : p.1 = nm "Prod" ∨ p.1 = nm2 "Prod" "mk"
+      · exact hindI p (hprod p hp hpr)
+      · refine hdefs p (List.mem_append_right _ (List.mem_filter.mpr ⟨hp, ?_⟩))
+        simp only [special, List.contains_cons, List.contains_nil, Bool.or_false, Bool.not_eq_true',
+          Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+        exact ⟨he, fun h => hpr (.inl h), fun h => hpr (.inr h)⟩
 
 theorem tabOk_frag {K kf o} (h : GenOkF K kf o ds = true) : TabOk M (fragTab (progHeadsF kf o)) := by
   obtain ⟨hpre, hph, -⟩ := genOkF_parts h
@@ -283,13 +312,14 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
   have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
   simp only [preOkF, Bool.and_eq_true, List.all_eq_true] at hpre
   intro p hp
-  simp only [fragEqs, NanoLDen.eqs, List.mem_append, List.mem_singleton] at hp
-  rcases hp with rfl | rfl
+  simp only [fragEqs, GenTabs.eqsG, NanoLDen.eqs, List.mem_append, List.mem_singleton, List.mem_cons,
+    List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl
   · refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩
     have tyA : HasTy NanoLDen.tab [] [] (.app (.const AddOne.outParamN [AddOne.L2]) (.sort AddOne.L1)) (.sort AddOne.L2) :=
       infer_sound 40 _ _ (by decide +kernel)
     obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht0 h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
-    have hrec3 := of_hasThm (hpre.1.1.2 NanoRDen.opEqT List.mem_cons_self)
+    have hrec3 := of_hasThm (hpre.1.1.1.1.2 NanoRDen.opEqT List.mem_cons_self)
     have := etransfer acc hP hnat ht0 h0 (Ts := []) hrec3 (by decide) (by decide)
       (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
       φ ρ .nil dY hX
@@ -297,13 +327,25 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
   · refine ⟨by decide +kernel, by decide +kernel, fun φ ρ X hX => ?_⟩
     have tyB : HasTy (fragTab []) [] [] bufC (.sort AddOne.L1) := infer_sound 40 _ _ (by decide +kernel)
     obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyB
-    have hrec := of_hasThm (hpre.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
+    have hrec := of_hasThm (hpre.1.1.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
     have := etransfer acc hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
       (infer_sound 40 _ _ (by decide +kernel)) tyB (infer_sound 40 _ _ (by decide +kernel))
       φ ρ .nil dY hX
     have e : trS .bf = bufC := by decide +kernel
     show Denotes M.cval env φ ρ (trS .bf) X
     rw [e, ← this]; exact dY
+  · refine ⟨by decide +kernel, by decide +kernel, fun φ ρ X hX => ?_⟩
+    have tyL : HasTy (fragTab []) [] [] GenBuf.LU64C (.sort AddOne.L1) := infer_sound 40 _ _ (by decide +kernel)
+    obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyL
+    have hrec := of_hasThm (hpre.1.1.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
+    have e : trS .bf = bufC := by decide +kernel
+    have hX' : Denotes M.cval env φ ρ bufC X := e ▸ hX
+    have := etransfer acc hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
+      (infer_sound 40 _ _ (by decide +kernel)) (infer_sound 40 _ _ (by decide +kernel)) tyL
+      φ ρ .nil hX' dY
+    show Denotes M.cval env φ ρ GenBuf.LU64C X
+    rw [this]; exact dY
+  · exact GenIte.levEq_ok M
 end
 
 theorem thmsOk_frag {ds : Array Declaration} {K kf o} (h : GenOkF K kf o ds = true) :
@@ -313,7 +355,7 @@ theorem thmsOk_frag {ds : Array Declaration} {K kf o} (h : GenOkF K kf o ds = tr
   intro t ht
   refine ⟨?_, K, List.all_eq_true.mp hok t ht⟩
   rcases List.mem_append.mp ht with ht | ht
-  · exact of_hasThm (hpre.1.1.2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))
+  · exact of_hasThm (hpre.1.1.1.1.2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))
   · exact of_hasThm (List.all_eq_true.mp hpt t ht)
 
 /-- **generated + accepted + `GenOkF` ⇒ every run of `m` is its con-leche denotation**, for every program in
@@ -328,13 +370,12 @@ theorem general_gen_frag (V : Type w) [SetTheory V] (o : List (String × X × X)
           Denotes M.cval env φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
   obtain ⟨hpre, -, -, -, hprog, hsf, hkb⟩ := genOkF_parts hok
-  have hpin : natPin ds = true := by simp only [preOkF, Bool.and_eq_true] at hpre; exact hpre.1.2
+  have hpin : natPin ds = true := by simp only [preOkF, Bool.and_eq_true] at hpre; exact hpre.1.1.1.2
   obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpin
   have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
   exact GenMain.general_frag V o accepted hpin
     (fun M hP => ⟨tabOk_frag accepted hnat M hok, eqsOk_frag accepted hnat M hP hok⟩)
     (thmsOk_frag hok) hsf (progOk_of hprog) (htabG_frag _)
-    (fun p hp => List.mem_append_left _ hp) (fun t ht => List.mem_append_left _ ht) (kbHeads_of hkb)
-    (by simp [fragEqs]) (main_of hprog)
+    (fun p hp => hp) (fun t ht => List.mem_append_left _ ht) (kbHeads_of hkb) (main_of hprog)
 
 end Bridge.Gen

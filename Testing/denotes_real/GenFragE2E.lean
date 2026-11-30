@@ -39,15 +39,18 @@ def main' : IO Unit := do
   let pre ← ioE "dropDecls" (dropDecls lines ids)
   IO.println s!"prelude: {if haveG then "tinyg" else "tinys + written buffer defs"}"
   IO.FS.createDirAll "_tmp/genf"
+  let preDs ← parseDs ("\n".intercalate pre.toList)
+  let preNames := preDs.toList.filterMap fun d => match d with
+    | .defnDecl cv _ _ | .thmDecl cv _ | .axiomDecl cv | .opaqueDecl cv _ => some cv.name | _ => none
   for (tag, src) in srcs do
     match ExprSpec.emitXs src.toUTF8.toList with
     | .error _ => IO.println s!"[{tag}] emit failed"
     | .ok o =>
-      let recs := (if haveG then [] else bufDecls) ++ genFrag kf o
+      let recs := (if haveG then [] else bufDecls) ++ genFrag preNames kf o
       let out ← ioE "writeAll" (writeAll pre recs)
       IO.FS.writeFile s!"_tmp/genf/{tag}.ndjson" out
       let ds ← parseDs out
       let ph := progHeadsF kf o
-      IO.println s!"[{tag}] {(allEqs kf o).length} eqs; preOkF {preOkF ds} (defs {(NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).all (hasDefn ds)}, thms {(NanoRDen.opEqT :: bufEqT :: Bridge.GenTabs.thmsAll).all (hasThm ds)}, pin {Bridge.natPin ds}, blocks {IndHeads.blocksOk ds fragBlocks}); heads {ph.all fun p => hasDefn ds p && headSc p.2 && p.2.ps.isEmpty}; eqs in {(allEqs kf o).all (hasThm ds)}; Thm.ok {(fragThms kf o).all fun t => t.ok (fragTab ph) fragEqs K}; sigFlat {Bridge.GenMain.sigFlatB o}; progOkB {progOkB kf o} (entries {o.all (entryOkB (sigOf o) kf)}, prim {o.all (fun e => VType.primSig e.1 == none)}, res {VType.resNames.all (fun n => (o.lookup n).isNone)}, main {VType.xsh (sigOf o) kf [.ls] NanoTiny.mainX == some .ls}); kb {kbOkB (fragTab ph) (fragThms kf o)}; GenOkF {GenOkF K kf o ds}"
+      IO.println s!"[{tag}] {(allEqs kf o).length} eqs; preOkF {preOkF ds} (defs {(NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).all (hasDefn ds)}, eqPin {eqPin ds}, eqHeadOk {eqHeadOk}, missing defs {((NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).filter (!hasDefn ds ·)).map (·.1)}, thms {(NanoRDen.opEqT :: bufEqT :: Bridge.GenTabs.thmsAll).all (hasThm ds)}, pin {Bridge.natPin ds}, blocks {IndHeads.blocksOk ds fragBlocks}); heads {ph.all fun p => hasDefn ds p && headSc p.2 && p.2.ps.isEmpty}; eqs in {(allEqs kf o).all (hasThm ds)}; Thm.ok {(fragThms kf o).all fun t => t.ok (fragTab ph) fragEqs K}; sigFlat {Bridge.GenMain.sigFlatB o}; progOkB {progOkB kf o} (entries {o.all (entryOkB (sigOf o) kf)}, prim {o.all (fun e => VType.primSig e.1 == none)}, res {VType.resNames.all (fun n => (o.lookup n).isNone)}, main {VType.xsh (sigOf o) kf [.ls] NanoTiny.mainX == some .ls}); kb {kbOkB (fragTab ph) (fragThms kf o)}; GenOkF {GenOkF K kf o ds}"
       IO.println s!"  missing prelude thms: {((NanoRDen.opEqT :: bufEqT :: Bridge.GenTabs.thmsAll).filter (!hasThm ds ·)).map (·.n)}"
 #eval main'
