@@ -11,7 +11,7 @@ open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCas
 
 /-- a fuel loop's head is the emitter's: `Nat.casesOn.{1} (λ _. res) …` -/
 def loopHeadB (res : Sh) : X → Bool
-  | .app (.app (.app (.app (.c "Nat.casesOn" ls) (.lam _ R)) (.bv _)) _) (.lam _ _) => ls == [1] && R == shTy res
+  | .app (.app (.app (.app (.c "Nat.casesOn" ls) (.lam _ Rt)) (.bv _)) _) (.lam _ _) => ls == [1] && Rt == shTy res
   | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv _)) _) (.lam _ _) => false
   | _ => true
 
@@ -56,7 +56,7 @@ def Form (e : String × X × X) : Prop :=
 
 theorem sigTy_piX' (res : Sh) (ps : List Sh) : sigTy (Gen.genDef.piX' (ps.map shTy) (shTy res)) = some (ps, res) := by
   have := sigTy_piX res (ps.map Ps.sh)
-  rwa [piX_eq, List.map_map, List.map_map, show psSh ∘ Ps.sh = id from rfl, List.map_id] at this
+  simpa [piX_eq, List.map_map, Function.comp_def, psSh] using this
 
 theorem shapeB_of_Form {e : String × X × X} (h : Form e) : shapeB e = true := by
   obtain ⟨n, ty, v⟩ := e
@@ -149,7 +149,7 @@ theorem emitAllL_shapeB {ds : List DefI} {ns : List (List Nat)} {as : List DefA}
 /-- **`shapeB` for every program the front end accepts** -/
 theorem emitXs_form {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ e ∈ o, Form e := by
-  obtain ⟨-, -, -, ds, as, -, -, -, -, -, he, hnd, hres, hlen, -⟩ := emitXs_inv h
+  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
   exact emitAllL_shapeB he hlen hnd hres
 
 theorem emitXs_shapeB {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
@@ -163,35 +163,36 @@ open Bridge.Close (renX renN renDom renameProg strip_renX)
 variable {D : List String} (hD : ∀ n ∈ D, reserved n = false)
 include hD
 
+theorem renN_fix {n : String} (hn : reserved n = true) : renN D n = n := by
+  have : n ∉ D := fun h => by have := hD n h; rw [hn] at this; cases this
+  simp [Bridge.Close.renN, this]
+
 theorem renX_c {n : String} {ls : List Nat} (hn : reserved n = true) : renX D (.c n ls) = .c n ls := by
-  have : D.contains n = false := by
-    rcases hc : D.contains n with _ | _
-    · rfl
-    · have := hD n (by simpa using hc); rw [hn] at this; cases this
-  simp [renX, Bridge.Close.renN, this]
+  simp [renX, renN_fix hD hn]
 
 theorem renX_shTy : ∀ s : Sh, renX D (shTy s) = shTy s
   | .uw => renX_c hD (by decide)
   | .nt => renX_c hD (by decide)
   | .bf => renX_c hD (by decide)
-  | .ls => by simp [shTy, renX, renX_c hD (n := "List") (by decide), renX_c hD (n := "UInt8") (by decide)]
+  | .ls => by simp [shTy, renX, renN_fix hD (n := "List") (by decide), renN_fix hD (n := "UInt8") (by decide)]
   | .p a b => by
-    simp [shTy, ExprSpec.apps, renX, renX_c hD (n := "Prod") (by decide), renX_shTy a, renX_shTy b]
+    simp [shTy, ExprSpec.apps, renX, renN_fix hD (n := "Prod") (by decide), renX_shTy a, renX_shTy b]
 
 theorem renX_piX' (r : X) : ∀ ss : List Sh,
     renX D (Gen.genDef.piX' (ss.map shTy) r) = Gen.genDef.piX' (ss.map shTy) (renX D r)
   | [] => rfl
   | s :: ss => by
     show X.pi (renX D (shTy s)) (renX D (Gen.genDef.piX' _ r)) = X.pi _ _
-    rw [renX_shTy hD, renX_piX' r ss]
+    rw [renX_shTy hD, renX_piX' r ss]; rfl
 
 theorem renX_lamX' (b : X) : ∀ ss : List Sh,
     renX D (Gen.genDef.lamX' (ss.map shTy) b) = Gen.genDef.lamX' (ss.map shTy) (renX D b)
   | [] => rfl
   | s :: ss => by
     show X.lam (renX D (shTy s)) (renX D (Gen.genDef.lamX' _ b)) = X.lam _ _
-    rw [renX_shTy hD, renX_lamX' b ss]
+    rw [renX_shTy hD, renX_lamX' b ss]; rfl
 
+omit hD in
 theorem renN_casesOn {n : String} (h : renN D n = "Nat.casesOn") : n = "Nat.casesOn" := by
   unfold renN at h
   split at h
@@ -204,7 +205,7 @@ theorem noNC_renX : ∀ x : X, noNC x = true → noNC (renX D x) = true
   | .c n _, h => by
     simp only [noNC, renX, outside, List.contains_cons, List.contains_nil, Bool.or_false, Bool.not_eq_true',
       beq_eq_false_iff_ne] at h ⊢
-    exact fun e => h (renN_casesOn e)
+    exact fun e => h (renN_casesOn (D := D) e)
   | .app f a, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX f h.1, noNC_renX a h.2⟩
   | .lam t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
   | .pi t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
@@ -220,7 +221,7 @@ theorem Form_ren {e : String × X × X} (h : Form e) : Form (renN D e.1, renX D 
   rcases hb with hb | ⟨M, i, z, T, s, rfl⟩
   · exact .inl (noNC_renX hD b hb)
   · refine .inr ⟨renX D M, i, renX D z, renX D T, renX D s, ?_⟩
-    simp [renX, renX_shTy hD, renX_c hD (n := "Nat.casesOn") (ls := [1]) (by decide)]
+    simp [renX, renX_shTy hD, renN_fix hD (n := "Nat.casesOn") (by decide)]
 
 end ren
 
