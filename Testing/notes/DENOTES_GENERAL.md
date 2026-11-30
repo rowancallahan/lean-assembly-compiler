@@ -371,6 +371,86 @@ have no heads in the tab. Fix:
 - Still to do: the `Cases.prim` fields for bnew, bsize, bget, bset and bpush, using TinyG's `bnew_eq`, `bsize_eq`,
   `bget_ofNat`/`bgetN_*`, `bset_ofNat`/`bsetN_*`, `bpush_eq` and `nil_append64`/`cons_append64`. Then those five names
   leave `outside`.
+
+### 8.7 Pairs (`GenIte.case_pmk`, `GenIte.case_cases`)
+- Shapes: `baseSh` covers uw, nt, ls and bf. `flatSh` covers the base shapes and pairs of base shapes; nested pairs
+  are outside the fragment.
+- `xsh` checks `Prod.mk [0,0] [shTy sa, shTy sb, a, b]` with base components, and `Prod.casesOn` with `A = shTy l`,
+  `B = shTy r` and binder types `shTy l`/`shTy r`.
+- A pair is encoded as `Prod.mk.{0,0} (trS l) (trS r) enc_x enc_y`. It is typed through the `Prod.mk` head, which is
+  in `headsI` together with `Prod`, `Prod.fst` and `Prod.snd`.
+- `Prod.casesOn` goes through its normal form, the aux call on `env ++ [fst v, snd v]`, with the stored aux equation
+  at the components' encodings. The projections use the stored `fst_mk.<l>.<r>` / `snd_mk.<l>.<r>`, 32 records in
+  `thmsI` (Lean: `fun a b => rfl`).
+- `Cases.pmk` now also carries the operands' `Ev` facts.
+- `GenR.outside` is now only the five buffer prims and `Nat.casesOn`. `Nat.casesOn` is handled at a fuel loop's top.
+
+### 8.8 Every `Cases` field is proved (EXPR-1's `GenBuf` merged)
+- `GenR.outside = ["Nat.casesOn"]`.
+- The fragment is now fixed by the shape checker alone, and the generator runs it.
+- Excluded:
+  - `ite` on `==`. `instDecidableEqBool : DecidableEq Bool` is applied to 2 args, and the engine has only
+    non-dependent application.
+  - A `<` whose decidability instance has different operands (`dropHead`).
+  - Nested pairs.
+- New `general_frag` hypothesis: `hbuf2 : (trS .bf, LU64C) ∈ eqs`. `Thm.ok` now accepts a side typed up to an eqs
+  pair (EXPR-1, 33d396b). The buffer equations are stated at `List UInt64`.
+
+### 8.9 `dropHead` instances accepted
+- `iteCond` now checks only the head of the instance (`decHead d = "UInt64.decLt"` / `"Nat.decLt"`).
+- `N` rebuilds the instance on the normalized condition's operands: `decOf (N c) (N d)`. This is a non-recursive helper,
+  so `N` stays structural.
+- The stored equations' Lean `rfl` check covers the difference from the emitted instance, since `dropHead` is
+  zeta-reduction of unused `have`s.
+- Excluded now: only `ite` on `==` and nested pairs.
+
+### 8.10 `ite` on `==` (UInt64 and Nat)
+- `iteCond` accepts the emitted `Eq Bool (BEq.beq T (instBEqOfDecidableEq T instDecidableEq{UInt64,Nat}) a b) true`,
+  with an instance headed `instDecidableEqBool`.
+- `N` (`decOf`) replaces that instance with the stored monomorphic `deq.u64 a b` / `deq.nat a b`
+  (`:= instDecidableEqBool _ _`), whose head type is a plain telescope the engine reads.
+- Stored equations, in `thmsI`:
+  - `ite_beq.<s>` and `ite_beqN.<s>`, instances of TinyG's `ite_beq_gen`/`ite_beqN_gen`, restated with `deq.*`;
+  - `beq_zz`/`beq_zs`/`beq_sz`/`beq_ss`, already in TinyG.
+- New heads in `headsI`: `Eq`, `DecidableEq`, `BEq.beq`, `instBEqOfDecidableEq`, `instDecidableEqUInt64`,
+  `instDecidableEqNat`, `Nat.beq`, `deq.u64`, `deq.nat`.
+  - I guessed the level-param names: `u_1` for `Eq` and `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
+  - EXPR-1's CheckGenTabs must confirm them against the export.
+- The fragment now excludes only nested pairs.
+
+### 8.11 Nested pairs
+- `flatSh` is now recursive: base shapes and pairs of flat shapes.
+- Pair types are typed at `Sort 1` through the eqs pair `GenIte.levEq = (Sort (max 1 1), Sort 1)`. This follows the
+  exported `Prod : Type u → Type v → Sort (max (u+1) (v+1))`, as EXPR-1 checked.
+  `GenIte.levEq_ok` proves its EqsOk clause in every model from con-leche's `Denotes.sort`, with no stored theorem
+  and no axiom. New hypothesis of `general_frag`: `hlev : levEq ∈ eqs`.
+- `fst_mk.<l>.<r>` / `snd_mk.<l>.<r>` (`GenNorm.fstMkT/sndMkT`, with recursive `shN`) are now emitted per
+  `Prod.casesOn` in `auxEqs`, so the generator stores exactly the shapes a program uses. They are gone from `thmsI`.
+- Still limited: `ite` must return a base shape, because the ite equations are stored per base shape.
+
+### 8.12 `general_frag` at a glance (current)
+For any emitted program `o` and any stream `ds`:
+- con-leche accepts `ds`, and `natPin ds`;
+- `hsem`: in every `CvalParams` model, `TabOk M tab ∧ EqsOk M eqs`;
+- `ThmsOk ds tab eqs thms`: every Thm in `thms` is stored in `ds` and well-formed;
+- program checks: `sigFlatB o`, `ProgOk o kf thms`, and the main's `xsh` check `hm`;
+- inclusions: `GenTabs.tabG ⊆ tab`, `GenTabs.eqsG ⊆ eqs`, `GenTabs.thmsAll ⊆ thms`;
+- `KbHeads tab thms`: the ite-branch aux defs are tab heads.
+
+Conclusion: in a model, every run `Ev (progOf o) [.l inp] mainX (.l out)` makes `tr mainX` denote, at the input's
+encoding, the output's encoding.
+
+EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
+- the two `Buf` pairs follow from the stored `buf_eq`;
+- `levEq` holds by `GenIte.levEq_ok`.
+
+### 8.13 `ite` at any result shape
+- `xsh` accepts an `ite` of any flat result shape, pairs included.
+- `GenNorm.iteThms s` holds the six records `ite_lt`, `ite_ltN`, `ite_beq`, `ite_beqN`, `cond_t` and `cond_f` at shape
+  `s`. They are now emitted per `ite` node in `auxEqs`, with names suffixed by the recursive `shN`. `thmsI` keeps only
+  `beq_*` and `GenRd.thmsG3`.
+- The conversions take the result type's typing as an argument (`hty_trSF`, through `levEq` for pairs).
+- To my knowledge `xsh` now accepts every construct and shape the emitter produces.
 ## 9. The generator (DENOTES-4, `bridge/Bridge/Gen/*`, branch `keep_round1_denotes-4`)
 * `Write`: con-leche `Declaration`s → lean4export-format ndjson lines appended after a prelude stream (fresh ids,
   names/levels/exprs hash-consed). Untrusted: the output is re-parsed by con-leche and compared. Round trip on

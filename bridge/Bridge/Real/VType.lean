@@ -50,19 +50,38 @@ def primSig : String → Option (List Sh × Sh)
   | _ => none
 
 /-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`, `Buf`) -/
-def flatSh : Sh → Bool
+def baseSh : Sh → Bool
   | .uw | .nt | .ls | .bf => true
   | _ => false
 
-/-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 or Nat `<` (the
-instance's operands must be the condition's: no leading unused `have`s) -/
+/-- the shapes the general theorem's values take: base shapes and (nested) pairs of them -/
+def flatSh : Sh → Bool
+  | .p a b => flatSh a && flatSh b
+  | s => baseSh s
+
+/-- an `ite` condition the general theorem covers: UInt64 or Nat `<`, with an instance of the matching head (its
+operands may differ from the condition's by the emitter's dropped `have`s: the normal form rebuilds it) -/
+def decHead (d : X) : String :=
+  match spine d with
+  | (.c n [], [_, _]) => n
+  | _ => ""
+
 def iteCond (r : X → Option Sh) (c d : X) : Bool :=
   match spine c with
   | (.c "LT.lt" ls, [T, I, a, b]) =>
-    decide ((ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ d = apps (.c "UInt64.decLt" []) [a, b] ∧
+    decide ((ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ decHead d = "UInt64.decLt" ∧
       r a = some .uw ∧ r b = some .uw) ∨
-      (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ d = apps (.c "Nat.decLt" []) [a, b] ∧
+      (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ decHead d = "Nat.decLt" ∧
       r a = some .nt ∧ r b = some .nt))
+  | (.c "Eq" ls, [Bo, q, tt]) =>
+    match spine q with
+    | (.c "BEq.beq" ls', [T, I, a, b]) =>
+      decide (ls = [1] ∧ Bo = .c "Bool" [] ∧ tt = .c "Bool.true" [] ∧ ls' = [0] ∧ decHead d = "instDecidableEqBool" ∧
+        ((T = U ∧ I = apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []] ∧
+          r a = some .uw ∧ r b = some .uw) ∨
+         (T = .c "Nat" [] ∧ I = apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []] ∧
+          r a = some .nt ∧ r b = some .nt)))
+    | _ => false
   | _ => false
 
 theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' e = some s) {c d : X}
@@ -73,6 +92,14 @@ theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' 
     rcases hc with ⟨h1, h2, h3, h4, h5, h6⟩ | ⟨h1, h2, h3, h4, h5, h6⟩
     · exact .inl ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
     · exact .inr ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
+  · split at hc
+    · simp only [decide_eq_true_eq] at hc ⊢
+      obtain ⟨h1, h2, h3, h4, h5, hc⟩ := hc
+      refine ⟨h1, h2, h3, h4, h5, ?_⟩
+      rcases hc with ⟨g1, g2, g3, g4⟩ | ⟨g1, g2, g3, g4⟩
+      · exact .inl ⟨g1, g2, h _ _ g3, h _ _ g4⟩
+      · exact .inr ⟨g1, g2, h _ _ g3, h _ _ g4⟩
+    · cases hc
   · cases hc
 
 /-- application spines: the shape of a constant-headed spine, with `rec` for the subterms -/
@@ -87,11 +114,12 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
     | some a, some b =>
       if a = b ∧ ls = [1] ∧ T = shTy a ∧ flatSh a = true ∧ iteCond (rec Γ) c d = true then some a else none
     | _, _ => none
-  | (.c "Prod.mk" _, [_, _, a, b]) => match rec Γ a, rec Γ b with
-    | some sa, some sb => some (.p sa sb)
+  | (.c "Prod.mk" ls, [A, B, a, b]) => match rec Γ a, rec Γ b with
+    | some sa, some sb =>
+      if ls = [0, 0] ∧ A = shTy sa ∧ B = shTy sb ∧ flatSh sa = true ∧ flatSh sb = true then some (.p sa sb) else none
     | _, _ => none
-  | (.c "Prod.casesOn" _, [_, _, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
-    | some (.p l r) => if T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none
+  | (.c "Prod.casesOn" _, [A, B, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
+    | some (.p l r) => if A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none
     | _ => none
   | (.c "Nat.casesOn" _, [_, .bv _, z, .lam _ s]) => match rec Γ z, rec (.nt :: Γ) s with
     | some a, some b => if a = b then some a else none
@@ -372,7 +400,9 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       rw [xsh_apps] at hx; simp only [xshApp, spine_c] at hx
       split at hx
       · rename_i sa sb ha hb
-        cases hx; simp [valSh, ev_sh h1 k sa ha, ev_sh h2 k sb hb]
+        split at hx
+        · cases hx; simp [valSh, ev_sh h1 k sa ha, ev_sh h2 k sb hb]
+        · cases hx
       · cases hx
   | _, _, _, .cases hv hb, k, s, hx => by
     cases k with
