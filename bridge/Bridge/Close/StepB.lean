@@ -40,6 +40,8 @@ theorem aux_stepB {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
       CvalParams M2 ∧ natLitSupported (ext (ext env (auxDefC t k hint)) (auxThmC t)) = true ∧
       TabOk M2 tab ∧ EqsOk M2 eqs ∧
       (∀ n, n ≠ k → n ≠ t.n → M2.cval n = M.cval n) ∧
+      (∀ φ ρ e v, Denotes M.cval env φ ρ e v →
+        Denotes M2.cval (ext (ext env (auxDefC t k hint)) (auxThmC t)) φ ρ e v) ∧
       ∀ φ ρ, Denotes M2.cval (ext (ext env (auxDefC t k hint)) (auxThmC t)) φ ρ (Gen.lamV t.Ts t.rhs)
         (M2.cval k φ) := by
   simp only [auxStepB, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hB

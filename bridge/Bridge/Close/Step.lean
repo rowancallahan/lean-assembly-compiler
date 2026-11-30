@@ -38,6 +38,8 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
       CvalParams M2 ∧ natLitSupported (ext (ext env (auxDefC t k hint)) (auxThmC t)) = true ∧
       TabOk M2 tab ∧ EqsOk M2 eqs ∧
       (∀ n, n ≠ k → n ≠ t.n → M2.cval n = M.cval n) ∧
+      (∀ φ ρ e v, Denotes M.cval env φ ρ e v →
+        Denotes M2.cval (ext (ext env (auxDefC t k hint)) (auxThmC t)) φ ρ e v) ∧
       ∀ φ ρ, Denotes M2.cval (ext (ext env (auxDefC t k hint)) (auxThmC t)) φ ρ (Gen.lamV t.Ts t.rhs)
         (M2.cval k φ) := by
   let cK := auxDefC t k hint
@@ -88,7 +90,7 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
   refine ⟨M2, Model.extend_params M1 hP1 cT hft1 hnpT htF htE _ hXt (fun _ _ _ => rfl),
     natLit_ext (c := cT) hft1 hnat1, tabOk_ext M1 cT hft1 hnpT htF htE _ hXt htab1,
     eqsOk_ext M1 cT hft1 hnpT htF htE _ hXt hnat1 heqs1 fun p hp => (hnoC p hp).2, fun n h1 h2 => ?_,
-    fun φ ρ => ?_⟩
+    fun φ ρ e v h => den_ext hft1 hnpT _ (den_ext hfk hnpK _ h), fun φ ρ => ?_⟩
   · have b1 : (n == t.n) = false := by simpa [beq_iff_eq] using h2
     have b2 : (n == k) = false := by simpa [beq_iff_eq] using h1
     show upd (upd M.cval cK.name (fun _ => X)) cT.name (fun _ => y) n = M.cval n
