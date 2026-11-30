@@ -877,3 +877,501 @@ theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   by_cases hcm : cmp = 1 <;> cases n <;>
     simp [hcm, ExprSpec.apps, selfOk, hU, hr, ha, hb, ht, he, h1, h2, Gen.isSelf, *]
 end selfInd
+
+section emitSelf
+variable (cx : ExprSpec.Cx)
+
+def EPs (e : Na) : Prop := nsc cx e = true → ∀ bs d exp x os, BsD bs d → emit cx bs exp e = some (x, os) →
+  selfOk cx.self.1 x d = true
+def APs (as : List Na) : Prop := nscL cx as = true → ∀ bs d ps xs, BsD bs d → args cx bs ps as = some xs →
+  ∀ x ∈ xs, selfOk cx.self.1 x d = true
+
+theorem single_s {nS : String} {bs : Bs} {x : X} {d : Nat} (hx : selfOk nS x d = true) :
+    ∀ {sps : List Ps} {xs : List X}, sps.mapM (fun q => if q == .inp then inpX bs else some x) = some xs →
+      ∀ y ∈ xs, selfOk nS y d = true
+  | [], xs, h => by simp at h; subst h; simp
+  | q :: sps, xs, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨y, hy, ys, hys, rfl⟩ := h
+    intro z hz
+    rcases List.mem_cons.mp hz with rfl | hz
+    · by_cases hqi : q = .inp
+      · subst hqi; simp at hy
+        obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp hy; rfl
+      · have : (q == .inp) = false := by simpa using hqi
+        simp [this] at hy; subst hy; exact hx
+    · exact single_s hx hys z hz
+
+theorem inpX_s {nS : String} {bs : Bs} {x : X} {d : Nat} (h : inpX bs = some x) : selfOk nS x d = true := by
+  obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
+
+theorem inps_s {nS : String} {bs : Bs} {d : Nat} : ∀ {ps : List Ps} {xs : List X}, inps bs ps = some xs →
+    ∀ x ∈ xs, selfOk nS x d = true
+  | [], xs, h => by simp [inps] at h; subst h; simp
+  | .inp :: ps, xs, h => by
+    simp only [inps, bind, Option.bind] at h
+    rcases h1 : inpX bs with _ | x <;> rw [h1] at h <;> simp only at h
+    · cases h
+    rcases h2 : inps bs ps with _ | ys <;> rw [h2] at h <;> simp at h
+    subst h
+    intro y hy
+    rcases List.mem_cons.mp hy with rfl | hy
+    · exact inpX_s h1
+    · exact inps_s h2 y hy
+  | .fuel :: _, _, h | .sh _ :: _, _, h => by simp [inps] at h
+
+variable {cx} (hN : ∀ c ∈ emitConsts, (c != cx.self.1) = true)
+include hN
+
+theorem const_case_s (v : UInt64) : EPs cx (.const v) := by
+  intro _ bs d exp x os _ h
+  simp only [emit, Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact sk_lit hN _ _ _
+
+theorem loc_case_s (sl w : Nat) : EPs cx (.loc sl w) := by
+  intro _ bs d exp x os _ h
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : findSlot sl bs with _ | ⟨i, sh⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  split at h
+  · cases h; rfl
+  · cases h
+
+theorem bin_case_s {op : Nat} {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.bin op a b) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc, Bool.and_eq_true] at hn
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : emit cx bs (some .uw) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
+  · cases h
+  split at h
+  · cases h
+    exact sk_binX hN _ (iha hn.1 _ _ _ _ _ hbs h1) (ihb hn.2 _ _ _ _ _ hbs h2)
+  · cases h
+
+theorem ite_case_s {c : Nat} {a b t e : Na} (iha : EPs cx a) (ihb : EPs cx b) (iht : EPs cx t)
+    (ihe : EPs cx e) : EPs cx (.ite c a b t e) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc, Bool.and_eq_true] at hn
+  simp only [emit, bind, Option.bind] at h
+  generalize hn' : (natE cx.nat bs a && natE cx.nat bs b) = n at h
+  generalize ho : (if n = true then Sh.nt else Sh.uw) = o at h
+  rcases h1 : emit cx bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : emit cx bs (some o) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
+  · cases h
+  rcases h3 : emit cx bs exp t with _ | ⟨xt, st⟩ <;> rw [h3] at h <;> simp only at h
+  · cases h
+  rcases h4 : emit cx bs exp e with _ | ⟨xe, se⟩ <;> rw [h4] at h <;> simp only at h
+  · cases h
+  rcases hr : (exp <|> st <|> se) with _ | r <;> rw [hr] at h <;> simp only at h
+  · cases h
+  split at h
+  · cases h
+    exact sk_iteX hN _ _ _ (iha hn.1.1.1 _ _ _ _ _ hbs h1) (ihb hn.1.1.2 _ _ _ _ _ hbs h2)
+      (iht hn.1.2 _ _ _ _ _ hbs h3) (ihe hn.2 _ _ _ _ _ hbs h4)
+  · cases h
+
+theorem let_case_s {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPs cx v) (ihb : EPs cx b) :
+    EPs cx (.letE pr sl w v b) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc, Bool.and_eq_true] at hn
+  simp only [emit, bind, Option.bind] at h
+  split at h
+  · cases h
+  generalize hv : (if (!pr && cx.nat sl && natE cx.nat bs v) = true then some Sh.nt else none) = ev at h
+  rcases h1 : emit cx bs ev v with _ | ⟨vx, vs⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases vs with _ | vsh <;> simp only at h
+  · cases h
+  have hvx := ihv hn.1 _ _ _ _ _ hbs h1
+  split at h
+  · cases h
+  cases pr with
+  | true =>
+    simp only [ite_true] at h
+    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+    all_goals try cases h
+    rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
+      simp only at h
+    · cases h
+    rcases hR : (exp <|> bsh) with _ | R <;> rw [hR] at h <;> simp only at h
+    · cases h
+    split at h
+    · cases h
+      have hbx := ihb hn.2 _ _ _ _ _ (BsD_cons (BsD_cons hbs _ _) _ _) h2
+      have hl : selfOk cx.self.1 (.lam (shTy l) (.lam (shTy r) bx)) d = true := by
+        simp only [selfOk, Bool.and_eq_true]; exact ⟨sk_shTy hN _ _, sk_shTy hN _ _, hbx⟩
+      have hl2 : selfOk cx.self.1 (.lam (shTy (.p l r)) (shTy R)) d = true := by
+        simp only [selfOk, Bool.and_eq_true]; exact ⟨sk_shTy hN _ _, sk_shTy hN _ _⟩
+      refine sk_apps (by simp [selfOk, hN "Prod.casesOn" (by decide)]) ?_
+      intro y hy
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+      rcases hy with rfl | rfl | rfl | rfl | rfl
+      · exact sk_shTy hN _ _
+      · exact sk_shTy hN _ _
+      · exact hl2
+      · exact hvx
+      · exact hl
+    · cases h
+  | false =>
+    simp only [Bool.false_eq_true, ite_false] at h
+    rcases h2 : emit cx ((sl, .sh vsh) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;> simp only at h
+    · cases h
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have hbx := ihb hn.2 _ _ _ _ _ (BsD_cons hbs _ _) h2
+    simp only [selfOk, Bool.and_eq_true]
+    exact ⟨⟨sk_shTy hN _ _, hvx⟩, hbx⟩
+
+theorem pair_case_s {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.pair [a, b]) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc, nscL, Bool.and_true, Bool.and_eq_true] at hn
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
+  · cases h
+  rcases sa with _ | A <;> simp only at h
+  · cases h
+  rcases sb with _ | B <;> simp only at h
+  · cases h
+  split at h
+  · cases h
+    refine sk_apps (by simp [selfOk, hN "Prod.mk" (by decide)]) ?_
+    intro y hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+    rcases hy with rfl | rfl | rfl | rfl
+    · exact sk_shTy hN _ _
+    · exact sk_shTy hN _ _
+    · exact iha hn.1 _ _ _ _ _ hbs h1
+    · exact ihb hn.2 _ _ _ _ _ hbs h2
+  · cases h
+
+theorem pair_other_s {cs : List Na} (hc : cs.length ≠ 2) : EPs cx (.pair cs) := by
+  intro _ bs d exp x os _ h
+  match cs, hc with
+  | [], _ => simp [emit] at h
+  | [_], _ => simp [emit] at h
+  | _ :: _ :: _ :: _, _ => simp [emit] at h
+
+theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.call i as) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc, Bool.and_eq_true] at hn
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : cx.defs[i]? with _ | d' <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : args cx bs d'.params as with _ | xs <;> rw [h2] at h <;> simp at h
+  obtain ⟨rfl, rfl⟩ := h
+  have hc : (nameS d'.name != cx.self.1) = true := by
+    have := hn.1; simpa [ncall, h1] using this
+  refine sk_apps (by simpa [selfOk] using hc) ?_
+  exact ih hn.2 _ _ _ _ hbs h2
+
+theorem nil_case_s (lst : Bool) : EPs cx (.nil lst) := by
+  intro _ bs d exp x os _ h
+  simp only [emit, Option.some.injEq] at h
+  have h1 := hN "List.nil" (by decide); have h2 := hN "UInt8" (by decide); have h3 := hN "bnew" (by decide)
+  cases lst <;> simp at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp [selfOk, Gen.isSelf, h1, h2, h3]
+
+theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p as) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc] at hn
+  simp only [emit, bind, Option.bind] at h
+  split at h
+  · cases h
+  rcases hpi : primInfo p with ⟨n, ps, r⟩
+  rw [hpi] at h
+  simp only at h
+  rcases h2 : args cx bs ps as with _ | xs <;> rw [h2] at h <;> simp at h
+  obtain ⟨rfl, rfl⟩ := h
+  have hc := hN n (by have := primInfo_mem p; rw [hpi] at this; exact this)
+  refine sk_apps (by simpa [selfOk] using hc) ?_
+  exact ih hn _ _ _ _ hbs h2
+
+theorem loop_case_s (z s : Na) : EPs cx (.loop z s) := by
+  intro _ bs d exp x os _ h
+  simp [emit] at h
+
+theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → APs cx cs) : EPs cx (.cont e) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc] at hn
+  unfold emit at h
+  split at h
+  · cases h
+  rcases hself : cx.self with ⟨n, sps⟩
+  rw [hself] at h; simp only at h
+  have hn1 : cx.self.1 = n := by rw [hself]
+  simp only [bind, Option.bind] at h
+  rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> simp only at h
+  · cases h
+  have hfd := findB_fuel hbs
+  rw [hfi] at hfd
+  cases hfd
+  split at h
+  · rcases hp : sps.find? (· != .inp) with _ | p <;> rw [hp] at h <;> simp only at h
+    · cases h
+    rcases hee : emit cx bs (some (psSh p)) e with _ | ⟨xe, sx⟩ <;> rw [hee] at h <;> simp only at h
+    · cases h
+    split at h
+    · cases h
+    rcases hm : sps.mapM (fun q => if q == .inp then inpX bs else some xe) with _ | xs <;> rw [hm] at h <;> simp at h
+    obtain ⟨rfl, rfl⟩ := h
+    have h' := ihe hn _ _ _ _ _ hbs hee
+    rw [hn1] at h'
+    have := single_s h' hm
+    show selfOk n _ d = true
+    exact selfOk_call n d xs this
+  · cases e with
+    | pair cs =>
+      simp only at h
+      rcases ha : args cx bs sps cs with _ | xs <;> rw [ha] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      have := hcs cs rfl (by simpa [nsc] using hn) _ _ _ _ hbs ha
+      rw [hn1] at this
+      show selfOk n _ d = true
+      exact selfOk_call n d xs this
+    | _ => simp at h
+
+theorem args_nil_case_s : APs cx [] := by
+  intro _ bs d ps xs _ h
+  simp only [args] at h
+  exact inps_s h
+
+theorem args_cons_case_s {a : Na} {as : List Na} (iha : EPs cx a) (ihas : APs cx as) : APs cx (a :: as) := by
+  intro hn bs d ps xs hbs h
+  simp only [nscL, Bool.and_eq_true] at hn
+  simp only [args] at h
+  rcases hl : leadInp ps with ⟨m, _ | ⟨p, ps'⟩⟩ <;> rw [hl] at h <;> simp only at h
+  · cases h
+  simp only [bind, Option.bind] at h
+  by_cases hm : m = 0
+  · subst hm
+    simp only [ite_true] at h
+    rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
+    · cases h
+    split at h
+    · cases h
+    rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
+    subst h
+    intro y hy
+    simp only [List.replicate_zero, List.nil_append, List.mem_cons] at hy
+    rcases hy with rfl | hy
+    · exact iha hn.1 _ _ _ _ _ hbs h1
+    · exact ihas hn.2 _ _ _ _ hbs h2 y hy
+  · simp only [hm, ite_false] at h
+    rcases hix : inpX bs with _ | ix <;> rw [hix] at h <;> simp only at h
+    · cases h
+    rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
+    · cases h
+    split at h
+    · cases h
+    rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
+    subst h
+    intro y hy
+    simp only [List.mem_append, List.mem_replicate, List.mem_cons] at hy
+    rcases hy with ⟨-, rfl⟩ | rfl | hy
+    · exact inpX_s hix
+    · exact iha hn.1 _ _ _ _ _ hbs h1
+    · exact ihas hn.2 _ _ _ _ hbs h2 y hy
+
+mutual
+theorem emit_sk : ∀ e : Na, EPs cx e
+  | .const v => const_case_s hN v
+  | .loc sl w => loc_case_s hN sl w
+  | .bin _ a b => bin_case_s hN (emit_sk a) (emit_sk b)
+  | .ite _ a b t e => ite_case_s hN (emit_sk a) (emit_sk b) (emit_sk t) (emit_sk e)
+  | .letE _ _ _ v b => let_case_s hN (emit_sk v) (emit_sk b)
+  | .pair [a, b] => pair_case_s hN (emit_sk a) (emit_sk b)
+  | .pair [] => pair_other_s hN (by simp)
+  | .pair [_] => pair_other_s hN (by simp)
+  | .pair (_ :: _ :: _ :: _) => pair_other_s hN (by simp)
+  | .call _ as => call_case_s hN (args_sk as)
+  | .prim _ as => prim_case_s hN (args_sk as)
+  | .nil l => nil_case_s hN l
+  | .loop z s => loop_case_s hN z s
+  | .cont (.pair cs) => cont_case_s hN (emit_sk (.pair cs)) (fun cs' h => by cases h; exact args_sk cs)
+  | .cont (.const v) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.loc s w) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.bin o a b) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.ite c a b t e) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.letE pr s w v b) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.call i as) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.prim p as) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.nil l) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.loop z s) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .cont (.cont e) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+theorem args_sk : ∀ as : List Na, APs cx as
+  | [] => args_nil_case_s hN
+  | a :: as => args_cons_case_s hN (emit_sk a) (args_sk as)
+end
+
+end emitSelf
+
+theorem emitConsts_reserved : ∀ c ∈ emitConsts, c ≠ "instDecidableEqBool" → reserved c = true := by
+  decide +kernel
+
+theorem hN_of_reserved {n : String} (hr : reserved n = false) (hne : n ≠ "instDecidableEqBool") :
+    ∀ c ∈ emitConsts, (c != n) = true := by
+  intro c hc
+  by_cases hcn : c = n
+  · subst hcn
+    by_cases hb : c = "instDecidableEqBool"
+    · exact absurd hb hne
+    · have := emitConsts_reserved c hc hb; rw [hr] at this; cases this
+  · simpa using hcn
+
+/-- **(B) at the def**: the loop successor body `sx` of an emitted fuel-loop def has every occurrence of the def's own
+name in self-call form, given that the body makes no `.call` to a def of that name (`nsc`) and the name is not an
+emitter constant (only `instDecidableEqBool` is a possible clash: it is not `reserved`) -/
+theorem emitDef_loop_selfOk {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
+    (hN : ∀ c ∈ emitConsts, (c != nameS di.name) = true)
+    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true)
+    (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
+    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+        .lam (.c "Nat" []) sx]) ∧ selfOk (nameS di.name) sx 0 = true := by
+  unfold emitDef at h
+  dsimp only at h
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+    = cx at h hnc
+  have hself : cx.self.1 = nameS di.name := by rw [← hcx]
+  have hN' : ∀ c ∈ emitConsts, (c != cx.self.1) = true := by rw [hself]; exact hN
+  simp only [bind, Option.bind] at h
+  split at h
+  · cases h
+  rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+  · cases h
+  rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+    simp only at h
+  · cases h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, rfl⟩ := h
+    refine ⟨zx, sx, _, rfl, ?_⟩
+    have := emit_sk hN' s hnc ((0, .fuel) :: binders 0 di.params []) 0 _ _ _ ⟨[], binders 0 di.params [], rfl, by simp, rfl⟩ hs'
+    rwa [hself] at this
+  · cases h
+
+/-! ## transport through `renX` -/
+
+/-- names that occur in emitted terms: emitter constants and dot-free def names -/
+def Okc (c : String) : Bool := emitConsts.contains c || decide (DotFree c)
+
+theorem emitConsts_noPrefix : ∀ c ∈ emitConsts, ¬ (c.toList.take 9 = "nanoProg.".toList) := by
+  decide +kernel
+
+theorem Okc_pre {c n : String} (hn : Okc n = true) (h : n = "nanoProg." ++ c) : False := by
+  unfold Okc at hn
+  simp only [Bool.or_eq_true, List.contains_iff_mem, decide_eq_true_eq] at hn
+  rcases hn with hn | hn
+  · apply emitConsts_noPrefix n hn
+    rw [h, String.toList_append]
+    simp
+  · have : '.' ∈ n.toList := by rw [h, String.toList_append]; simp
+    exact hn '.' this rfl
+
+theorem append_cancel_str {a b : String} (h : "nanoProg." ++ a = "nanoProg." ++ b) : a = b := by
+  have := congrArg String.toList h
+  simp only [String.toList_append] at this
+  exact String.toList_injective (List.append_cancel_left this)
+
+theorem renN_injOk (D : List String) {c n : String} (hc : Okc c = true) (hn : Okc n = true)
+    (h : renN D c = renN D n) : c = n := by
+  unfold renN at h
+  by_cases h1 : D.contains c = true <;> by_cases h2 : D.contains n = true <;> simp only [h1, h2, ite_true, ite_false] at h
+  · exact append_cancel_str h
+  · exact (Okc_pre hn h.symm).elim
+  · exact (Okc_pre hc h).elim
+  · exact h
+
+theorem selfOk_renX (D : List String) (n : String) (hn : Okc n = true) :
+    ∀ (x : X) (d : Nat), allC Okc x = true → selfOk n x d = true → selfOk (renN D n) (renX D x) d = true
+  | .bv _, _, _, _ | .nat _, _, _, _ => rfl
+  | .c c ls, d, hok, h => by
+    simp only [selfOk, renX, bne_iff_ne, ne_eq] at h ⊢
+    intro e; exact h (renN_injOk D (by simpa [allC] using hok) hn e)
+  | .app f a, d, hok, h => by
+    simp only [allC, Bool.and_eq_true] at hok
+    by_cases hs : Gen.isSelf (some (n, 0, 0)) d f a = true
+    · rcases f with _ | ⟨n', ls⟩ | _ | _ | _ | _ | _ <;> rcases a with _ | _ | _ | _ | _ | _ | _ <;>
+        first | (simp [Gen.isSelf] at hs; done) | skip
+      rename_i j
+      cases ls with
+      | cons _ _ => simp [Gen.isSelf] at hs
+      | nil =>
+        simp only [Gen.isSelf, Bool.and_eq_true, beq_iff_eq] at hs
+        obtain ⟨rfl, rfl⟩ := hs
+        simp [renX, selfOk, Gen.isSelf]
+    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true, Bool.false_eq_true] at h
+      simp only [renX, selfOk, Bool.and_eq_true]
+      have := selfOk_renX D n hn f d hok.1 h.1
+      have := selfOk_renX D n hn a d hok.2 h.2
+      simp [*]
+  | .lam t b, d, hok, h | .pi t b, d, hok, h => by
+    simp only [allC, selfOk, Bool.and_eq_true] at hok h
+    simp only [renX, selfOk, Bool.and_eq_true]
+    exact ⟨selfOk_renX D n hn t d hok.1 h.1, selfOk_renX D n hn b (d+1) hok.2 h.2⟩
+  | .lt _ t v b, d, hok, h => by
+    simp only [allC, selfOk, Bool.and_eq_true] at hok h
+    simp only [renX, selfOk, Bool.and_eq_true]
+    exact ⟨⟨selfOk_renX D n hn t d hok.1.1 h.1.1, selfOk_renX D n hn v d hok.1.2 h.1.2⟩,
+      selfOk_renX D n hn b (d+1) hok.2 h.2⟩
+
+/-- the constants of the loop successor body `sx` (generic predicate `P`) -/
+theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X} {P : String → Bool}
+    (hc : ∀ c ∈ emitConsts, P c = true) (hd : ∀ d ∈ ds, P (nameS d.name) = true) (hs : P (nameS di.name) = true)
+    (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
+    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+        .lam (.c "Nat" []) sx]) ∧ allC P sx = true := by
+  unfold emitDef at h
+  dsimp only at h
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+    = cx at h
+  have hmono : ∀ c, CQ cx c = true → P c = true := by
+    intro c hq
+    simp only [CQ, Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hq
+    rcases hq with (hq | ⟨d, hdm, rfl⟩) | hq
+    · exact hc c hq
+    · rw [← hcx] at hdm; exact hd d hdm
+    · have : c = nameS di.name := by rw [← hcx] at hq; simpa using hq
+      subst this; exact hs
+  simp only [bind, Option.bind] at h
+  split at h
+  · cases h
+  rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+  · cases h
+  rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+    simp only at h
+  · cases h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, rfl⟩ := h
+    exact ⟨zx, sx, _, rfl, allC_mono hmono _ (emit_cq s _ _ _ _ hs')⟩
+  · cases h
+
+/-- **(B) for a loop def, after renaming**: the renamed successor body has every occurrence of the renamed own name in
+self-call form. Remaining hypothesis: `hnc` (no `.call` in the successor body to a def of the loop's own name; the
+parser only resolves calls to EARLIER defs, `TyDef`/`pDefs_ok`) and `hne` (own name is not `instDecidableEqBool`) -/
+theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X} (D : List String)
+    (hD : ∀ d ∈ ds, DotFree (nameS d.name)) (hdi : DotFree (nameS di.name))
+    (hr : reserved (nameS di.name) = false) (hne : nameS di.name ≠ "instDecidableEqBool")
+    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true)
+    (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
+    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+        .lam (.c "Nat" []) sx]) ∧ selfOk (renN D (nameS di.name)) (renX D sx) 0 = true := by
+  obtain ⟨zx, sx, k, hv, hsk⟩ := emitDef_loop_selfOk (hN_of_reserved hr hne) hnc h
+  obtain ⟨zx', sx', k', hv', hok⟩ := emitDef_loop_allC (P := Okc)
+    (fun c hc => by simp [Okc, List.contains_iff_mem, hc]) (fun d hd => by simp [Okc, hD d hd])
+    (by simp [Okc, hdi]) h
+  rw [hv] at hv'
+  have hinj : ExprSpec.apps (X.c "Nat.casesOn" [1]) [X.lam (X.c "Nat" []) (shTy di.res), X.bv k, zx, X.lam (X.c "Nat" []) sx]
+      = ExprSpec.apps (X.c "Nat.casesOn" [1]) [X.lam (X.c "Nat" []) (shTy di.res), X.bv k', zx', X.lam (X.c "Nat" []) sx'] := by
+    have := congrArg (fun t => (lamX di.params t)) (rfl : _ = _)
+    exact lamX_inj hv'
+  simp only [ExprSpec.apps, List.foldl] at hinj
+  have : sx = sx' := by injection hinj with _ h2; injection h2 with _ h3; injection h3
+  subst this
+  exact ⟨zx, sx, k, hv, selfOk_renX D _ (by simp [Okc, hdi]) sx 0 hok hsk⟩
