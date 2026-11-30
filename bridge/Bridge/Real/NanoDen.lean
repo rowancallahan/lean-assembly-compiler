@@ -103,7 +103,7 @@ theorem any_thm {ds : Array Declaration} {cv : ConstantVal}
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
   (hind : IndStored env indHeads) (hrec : recsOk ds = true) (M : Model V env) (hP : CvalParams M)
 include acc hnat hind hrec
 

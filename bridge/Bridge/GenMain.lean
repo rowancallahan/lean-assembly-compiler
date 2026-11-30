@@ -64,7 +64,7 @@ section sem
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
   {pins : List NatOpPinSet} {ds : Array Declaration}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hP : CvalParams M) (hnat : natLitSupported env = true)
   {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
   (hthms : ThmsOk ds tab eqs thms)
   (hsf : SigFlat (sigOf o))
@@ -140,6 +140,31 @@ theorem cases_frag : Cases M φ encB o kf thms where
   call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf hprog ha hpw hl hs hb
 end sem
 
+/-- **the general theorem in a given model** (no checker run here): `Stores` plus the engine's hypotheses on `M`. -/
+theorem general_frag_M {V : Type w} [SetTheory V] (o : List (String × X × X))
+    {ds : Array Declaration} {env : Env} (hst : Stores ds env) {M : Model V env} (hP : CvalParams M)
+    (hnat : natLitSupported env = true)
+    {tab : Tab} {thms : List Thm} {kf : Nat} {eqs : List (Expr × Expr)} (htab : TabOk M tab) (heqs : EqsOk M eqs)
+    (hthms : ThmsOk ds tab eqs thms)
+    (hsf : sigFlatB o = true) (hprog : ProgOk o kf thms)
+    (htabG : ∀ n hd, GenTabs.tabG n = some hd → tab n = some hd) (heqsG : ∀ p ∈ GenTabs.eqsG, p ∈ eqs)
+    (hGall : ∀ t ∈ GenTabs.thmsAll, t ∈ thms) (hK : GenIte.KbHeads tab thms)
+    (hm : xsh (sigOf o) kf [.ls] NanoTiny.mainX = some .ls) :
+    ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+      ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
+        Denotes M.cval env φ ρ (encL inp) x ∧
+        ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
+  have heqsE := GenTabs.heqsE_of heqsG
+  have hbuf := GenTabs.hbuf_of heqsG
+  have hbuf2 := GenTabs.hbuf2_of heqsG
+  have hlev := GenTabs.hlev_of heqsG
+  intro inp out hev φ ρ
+  exact GenR.general M φ (encB := encBuf) (cases_frag hst hP hnat htab heqs hthms (sigFlat_of hsf) hprog
+    (GenTabs.htabE_of htabG) heqsE (GenTabs.hGI_of hGall) hK (GenTabs.htabI_of htabG) (GenTabs.htabN_of htabG)
+    (GenTabs.hGN_of hGall) (GenTabs.htabB_of htabG) (GenTabs.hGB_of hGall)
+    (henc_buf (GenTabs.htabE_of htabG) heqsE hbuf) hlev (GenTabs.htabU_of htabG) (GenBuf.heqsU_of heqsE hbuf hbuf2)
+    (GenTabs.hGU_of hGall) rfl) hm hev ρ
+
 /-- **THE GENERAL THEOREM, for the fragment.**  Any emitted program `o`; any stream `ds` that con-leche accepts;
 hypotheses about the stream and the program only (tables, stored equations, shape checks: the generator's checks).
 Conclusion: every run of `m` is the con-leche denotation of `m` at the input. -/
@@ -162,15 +187,7 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
   obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
   obtain ⟨htab, heqs⟩ := hsem M hP
-  have heqsE := GenTabs.heqsE_of heqsG
-  have hbuf := GenTabs.hbuf_of heqsG
-  have hbuf2 := GenTabs.hbuf2_of heqsG
-  have hlev := GenTabs.hlev_of heqsG
-  refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
-  exact GenR.general M φ (encB := encBuf) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog
-    (GenTabs.htabE_of htabG) heqsE (GenTabs.hGI_of hGall) hK (GenTabs.htabI_of htabG) (GenTabs.htabN_of htabG)
-    (GenTabs.hGN_of hGall) (GenTabs.htabB_of htabG) (GenTabs.hGB_of hGall)
-    (henc_buf (GenTabs.htabE_of htabG) heqsE hbuf) hlev (GenTabs.htabU_of htabG) (GenBuf.heqsU_of heqsE hbuf hbuf2)
-    (GenTabs.hGU_of hGall) rfl) hm hev ρ
+  exact ⟨M, hP, general_frag_M o (stores_of_accepted V accepted) hP hnat htab heqs hthms hsf hprog htabG heqsG hGall
+    hK hm⟩
 
 end Bridge.GenMain

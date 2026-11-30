@@ -33,29 +33,29 @@ theorem spine_mem {M : Model V env} {φ : LevelParam → Nat} :
 
 /-- A stored def/thm record of the accepted stream, at level arguments `us`, applied to `xs` lying in its
 declared binder types (denoted at the INDUCED assignment `ψ = substFn φ ps us`): a member of `⟦B⟧ψ ρ'`. -/
-theorem stored_spine (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env)
+theorem stored_spine (V : Type w) [SetTheory V] {ds : Array Declaration}
+    (accepted : Stores ds env)
     {pd : Declaration} (hmem : pd ∈ ds) {cv : ConstantVal} (hcv : Cached.Declaration.Declares pd cv)
     (Ts : List Expr) (ms : List BinderMeta) (B : Expr) (hl : ms.length = Ts.length)
     (hty : cv.type = piN (Ts.zip ms) B) (hT : ∀ T ∈ Ts, BF T) (hB : BF B)
     (M : Model V env) (ψ : LevelParam → Nat) (ρ ρ' : BVarIdx → V) (xs : List V)
     (ht : TeleX M ψ ρ Ts xs ρ') :
     ∃ Bv, Denotes M.cval env ψ ρ' B Bv ∧ appN (M.cval cv.name ψ) xs ∈ˢ Bv := by
-  obtain ⟨c, ms', hf, -, hl', hty'⟩ := stored_tele V accepted hmem hcv Ts ms B hl hty hT hB
+  obtain ⟨c, ms', hf, -, hl', hty'⟩ := stored_teleS accepted hmem hcv Ts ms B hl hty hT hB
   obtain ⟨P, hP, hm⟩ := const_mem M hf ψ ρ
   rw [hty'] at hP
   exact spine_mem hl' hP hm ht
 
 /-- The same record denotes, at levels `us` (of the right length), its `cval` at the induced assignment. -/
-theorem stored_den (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env)
+theorem stored_den (V : Type w) [SetTheory V] {ds : Array Declaration}
+    (accepted : Stores ds env)
     {pd : Declaration} (hmem : pd ∈ ds) {cv : ConstantVal} (hcv : Cached.Declaration.Declares pd cv)
     (Ts : List Expr) (ms : List BinderMeta) (B : Expr) (hl : ms.length = Ts.length)
     (hty : cv.type = piN (Ts.zip ms) B) (hT : ∀ T ∈ Ts, BF T) (hB : BF B)
     (M : Model V env) (φ : LevelParam → Nat) (ρ : BVarIdx → V) (us : List Level)
     (hus : us.length = cv.levelParams.length) :
     Denotes M.cval env φ ρ (.const cv.name us) (M.cval cv.name (Level.substFn φ cv.levelParams us)) := by
-  obtain ⟨c, ms', hf, hlp, -, -⟩ := stored_tele V accepted hmem hcv Ts ms B hl hty hT hB
+  obtain ⟨c, ms', hf, hlp, -, -⟩ := stored_teleS accepted hmem hcv Ts ms B hl hty hT hB
   have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := us) hf (by rw [hlp]; exact hus)
   rwa [hlp] at this
 

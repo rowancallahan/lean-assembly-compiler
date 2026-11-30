@@ -109,7 +109,7 @@ theorem preSem (hpre : preOk ds = true) : ∀ p ∈ preTabL, HeadSem M p.1 p.2 :
   · exact h1
   · exact h2
   · exact h3
-  · exact headSem_defn acc M (of_hasDefn (hd p hd'))
+  · exact headSem_defn (stores_of_accepted V acc) M (of_hasDefn (hd p hd'))
       (List.all_eq_true.mp (show preDefs.all (fun p => headSc p.2) = true by decide +kernel) p hd')
   · exact headSem_ind M (hind p hi)
       (List.all_eq_true.mp (show (IndHeads.blockHeads genBlocks).all (fun p => headSc p.2) = true by
@@ -126,7 +126,7 @@ theorem tabOk_gen {K ph pt} (h : GenOkC K ph pt ds = true) : TabOk M (genTab ph)
     · have := hph p hp
       simp only [List.isEmpty_iff] at this
       obtain ⟨⟨hd, hsc⟩, hps⟩ := this
-      exact headSem_defn acc M (of_hasDefn hd) hsc
+      exact headSem_defn (stores_of_accepted V acc) M (of_hasDefn hd) hsc
   intro n hd hn
   exact lookup_sem hs hn
 
@@ -142,7 +142,7 @@ theorem eqsOk_gen (hP : CvalParams M) (hpre : preOk ds = true) : EqsOk M NanoLDe
   obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
   simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
   have hrec3 := of_hasThm (hpre.1.1.2 NanoRDen.opEqT List.mem_cons_self)
-  have := etransfer acc hP hnat ht h0 (Ts := []) hrec3 (by decide) (by decide)
+  have := etransfer (stores_of_accepted V acc) hP hnat ht h0 (Ts := []) hrec3 (by decide) (by decide)
     (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
     φ ρ .nil dY hX
   rw [← this]; exact dY

@@ -63,7 +63,7 @@ theorem run (inp : List UInt8) :
 
 section
 variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
   (hind : IndStored env (IndHeads.blockHeads blocksL)) (hrec : recsOkC ds = true) (M : Model V env)
 include acc hnat hind hrec
 

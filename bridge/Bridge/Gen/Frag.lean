@@ -298,7 +298,7 @@ theorem fragPreSem (hpre : preOkF ds = true) : ∀ p ∈ fragPre, HeadSem M p.1 
       (List.all_eq_true.mp (show (IndHeads.blockHeads fragBlocks).all (fun p => headSc p.2) = true by
         decide +kernel) p hp)
   have hdefs : ∀ p ∈ NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs, HeadSem M p.1 p.2 :=
-    fun p hp => headSem_defn acc M (of_hasDefn (hd p hp))
+    fun p hp => headSem_defn (stores_of_accepted V acc) M (of_hasDefn (hd p hp))
       (List.all_eq_true.mp (show (NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).all
         (fun p => headSc p.2) = true by decide +kernel) p hp)
   have hEq : HeadSem M (nm "Eq") eqHead :=
@@ -334,7 +334,7 @@ theorem tabOk_frag {K kf o} (h : GenOkF K kf o ds = true) : TabOk M (fragTab (pr
     · exact fragPreSem acc hnat M hpre p hp
     · have := List.all_eq_true.mp hph p hp
       simp only [Bool.and_eq_true] at this
-      exact headSem_defn acc M (of_hasDefn this.1.1) this.1.2
+      exact headSem_defn (stores_of_accepted V acc) M (of_hasDefn this.1.1) this.1.2
   intro n hd hn
   exact lookup_sem hs hn
 
@@ -358,7 +358,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
       infer_sound 40 _ _ (by decide +kernel)
     obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht0 h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
     have hrec3 := of_hasThm (hpre.1.1.1.1.2 NanoRDen.opEqT List.mem_cons_self)
-    have := etransfer acc hP hnat ht0 h0 (Ts := []) hrec3 (by decide) (by decide)
+    have := etransfer (stores_of_accepted V acc) hP hnat ht0 h0 (Ts := []) hrec3 (by decide) (by decide)
       (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
       φ ρ .nil dY hX
     rw [← this]; exact dY
@@ -366,7 +366,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
     have tyB : HasTy (fragTab []) [] [] bufC (.sort AddOne.L1) := infer_sound 40 _ _ (by decide +kernel)
     obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyB
     have hrec := of_hasThm (hpre.1.1.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
-    have := etransfer acc hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
+    have := etransfer (stores_of_accepted V acc) hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
       (infer_sound 40 _ _ (by decide +kernel)) tyB (infer_sound 40 _ _ (by decide +kernel))
       φ ρ .nil dY hX
     have e : trS .bf = bufC := by decide +kernel
@@ -378,7 +378,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
     have hrec := of_hasThm (hpre.1.1.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
     have e : trS .bf = bufC := by decide +kernel
     have hX' : Denotes M.cval env φ ρ bufC X := e ▸ hX
-    have := etransfer acc hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
+    have := etransfer (stores_of_accepted V acc) hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
       (infer_sound 40 _ _ (by decide +kernel)) (infer_sound 40 _ _ (by decide +kernel)) tyL
       φ ρ .nil hX' dY
     show Denotes M.cval env φ ρ GenBuf.LU64C X
