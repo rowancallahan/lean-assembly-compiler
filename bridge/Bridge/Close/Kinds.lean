@@ -6,6 +6,7 @@
 
 `kindB` is the check at the table `tab` of the names present; `kind_step` turns it into `StepOut`. -/
 import Bridge.Close.Base
+import Bridge.Close.Loop
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -21,6 +22,8 @@ inductive RK where
   | pd (ps : List Sh) (res : Sh) (b : X) (n en : Name) (hint : ReducibilityHint)
   /-- the six `ite` equations at a result shape the prelude lacks (`Close.Ite`) -/
   | it (s : Sh)
+  /-- a fuel loop `nS` (`Close.Loop`): its def, the aux records of its succ body `sAux`, then `n.zero`, `n.succ` -/
+  | lp (nS : String) (rest : List Sh) (res : Sh) (z s : X) (sAux : List RK) (hint : ReducibilityHint)
 
 def csStmt (envTs : List Expr) (A B S rhs : Expr) (k : Name) : Expr :=
   piV (envTs ++ [A, B]) (eqE L1 S (apps (.const k []) (GenNorm.bvarsE2 envTs.length ++ [mkTe A B (.bvar 1) (.bvar 0)])) rhs)
@@ -36,6 +39,11 @@ def RK.toG : RK → List Ent
   | .pd ps res b n en hint =>
     [.d n (piV (ps.map trS) (trS res)) (Gen.lamV (ps.map trS) (tr b)) hint, .t en (pdStmt ps res b n) (.bvar 0)]
   | .it s => (iteRecs s).map fun p => .t p.1 p.2 (.bvar 0)
+  | .lp nS rest res z s sAux hint =>
+    .d (trName nS) (piV ((Sh.nt :: rest).map trS) (trS res)) (loopValX nS rest res z s) hint ::
+      ((sAux.map RK.toG).flatten ++
+        [.t ((trName nS).str "zero") (stmtZ nS rest res z) (.bvar 0),
+         .t ((trName nS).str "succ") (stmtS nS rest res s) (.bvar 0)])
 
 /-- `deq_u64_eq` / `deq_nat_eq` typed at `tab` (the `==` instances, `Close.Ite`) -/
 def deqB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) : Bool :=
@@ -86,6 +94,7 @@ def kindB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Op
   | .cs envTs A B S rhs a0 b0 k n _ => csB tab eqs K envTs A B S rhs a0 b0 k n
   | .pd ps res b n en _ => pdB tab eqs K sig kf L0 ps res b n en
   | .it s => itB tab eqs K s
+  | .lp _ _ _ _ _ _ _ => false
 
 theorem ne_found {env : Env} {a b : Name} {c : ConstantInfo} (ha : env.find? a = some c) (hb : env.find? b = none) :
     a ≠ b := by rintro rfl; rw [ha] at hb; cases hb
@@ -125,14 +134,14 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
   | .aux t k hint, hx, hfr =>
     have hk := hfr k (by simp [RK.toG, gNames, Ent.name])
     have hn := hfr t.n (by simp [RK.toG, gNames, Ent.name])
-    exact pairOut (aux_stepB hb.hP hb.hnat htab hb.heqs t k hint hx hk hn)
+    rw [RK.toG]; exact pairOut (aux_stepB hb.hP hb.hnat htab hb.heqs t k hint hx hk hn)
   | .cs envTs A B S rhs a0 b0 k n hint, hx, hfr =>
     have hk := hfr k (by simp [RK.toG, gNames, Ent.name])
     have hn := hfr n (by simp [RK.toG, gNames, Ent.name])
     simp only [kindB, csB, Bool.and_eq_true, and_assoc, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
     obtain ⟨hPr, hMk, hkn, hkF, hkE, hnF, hnE, hTs, hTy, hA1, hB1, ha0, hb0, hSc, hS, hr, hS0, hlf, hw, hwT, hwS,
       he, heT, heS, hno⟩ := hx
-    exact pairOut (cases_step hb.hP hb.hnat htab hb.heqs hPr hMk hfC hrC hlC hfM hrM
+    rw [RK.toG]; exact pairOut (cases_step hb.hP hb.hnat htab hb.heqs hPr hMk hfC hrC hlC hfM hrM
       hb.hEq envTs A B S rhs a0 b0 k n hint hk hn hkn hkF hkE hnF hnE (ne_found hfC hk) (ne_found hfC hn)
       (ne_found hfM hk) (ne_found hfM hn) (List.all_eq_true.mpr hTs) (fun T hT => sortTy_of (hTy T hT))
       (tyOk_sound hA1) (tyOk_sound hB1) (tyOk_sound ha0) (tyOk_sound hb0) (tyOk_sound hSc) (tyOk_sound hS)
@@ -161,9 +170,10 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
           rwa [hps] at this
         obtain ⟨g, hgL, hpg⟩ := List.any_eq_true.mp hr
         refine ⟨dC, fun φ ρ => hd g hgL p (List.elem_iff.mp hpg) (const_found (dC φ ρ)) φ ρ⟩
-    exact pairOut (pdef_step hb.hP hb.hnat htab hb.heqs hst hthms hPr hfC hlC hb.hEq sig kf K
+    rw [RK.toG]; exact pairOut (pdef_step hb.hP hb.hnat htab hb.heqs hst hthms hPr hfC hlC hb.hEq sig kf K
       ps res b n en hint hk hn hne hnF hnE heF heE (ne_found hfC hk) hok hadel (fun p hp => (hdel p hp).1) hty hT hres
       hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp))
+  | .lp nS rest res z s sAux hint, hx, _ => simp [kindB] at hx
   | .it s, hx, hfr =>
     simp only [kindB, itB, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
     obtain ⟨⟨⟨⟨hdq, hU⟩, hSty⟩, hrec⟩, hnd⟩ := hx
@@ -179,7 +189,7 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
         obtain ⟨⟨⟨⟨hF, hE⟩, hw⟩, he⟩, hno⟩ := hrec p hp
         exact ⟨hF, hE, hw, he, fun q hq => hno q hq⟩)
     unfold StepOut
-    rw [show RK.toG (.it s) = (iteRecs s).map (fun p => Ent.t p.1 p.2 (.bvar 0)) from rfl, extG_thms]
+    rw [show RK.toG (.it s) = (iteRecs s).map (fun p => Ent.t p.1 p.2 (.bvar 0)) by rw [RK.toG], extG_thms]
     refine ⟨M2, h1, h2, h3, h4, fun m hm => h5 m (by simpa [gNames, List.map_map, Ent.name] using hm), h6,
       fun p hp => ?_⟩
     simp [defsOf, List.filterMap_map] at hp

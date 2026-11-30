@@ -81,7 +81,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
     (hok : Close.ProgCk K kf e = true) :
     ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
       (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+        Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
         Ev (progOf e) [.l inp] mainX (.l v) →
@@ -104,7 +104,8 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   program-only Bool, which reads no stream. It is a hypothesis until EXPR-1's ∀-program lemma lands.
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
-* (δ) `M` interprets every emitted def `n := val` by its ORIGINAL value: `Denotes (tr val) (M.cval n)`;
+* (δ) `M` interprets every emitted def by its ORIGINAL emitted value (`Gen.genDef`'s: `val` itself, or for a fuel
+  loop its `Nat.rec` translation): `Denotes (tr (genDef …).val) (M.cval n)`;
 * the machine code compiled from `o` writes `v` whenever `o`'s main has the value `v`;
 * `v` is con-leche's `Denotes` of `tr mainX` at the input's encoding. -/
 theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
@@ -114,7 +115,7 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+        Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨decText o⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText o) inp →
         Ev (progOf o) [.l inp] mainX (.l v) →
@@ -134,7 +135,7 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+        Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨decText o⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText o) inp →
         Ev (progOf o) [.l inp] mainX (.l v) →

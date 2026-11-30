@@ -9,6 +9,8 @@ import Bridge.Close.Kinds
 import Bridge.Close.PreM
 import Bridge.Close.PreNames
 import Bridge.Close.DeqHead
+import Bridge.Close.LoopGroup
+import Bridge.Gen.Prog
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -52,7 +54,16 @@ def itRK (t : Thm) : Option RK :=
 def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : List RK :=
   match sigTy e.2.1 with
   | some (ps, res) => match strip ps.length e.2.2 with
-    | some b => (auxEqs sig kf ps.reverse b).filterMap itRK ++
+    | some b => match b with
+      | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s) =>
+        -- a fuel loop: z's aux records, then ONE group (def, s's aux records, n.zero, n.succ)
+        if fi + 1 = ps.length ∧ ps.head? = some .nt then
+          let zE := auxEqs sig kf ps.reverse z
+          let sE := auxEqs sig kf (.nt :: ps.reverse) s
+          (zE ++ sE).filterMap itRK ++ zE.reverse.filterMap thmRK ++
+            [.lp e.1 ps.tail res z s (sE.reverse.filterMap thmRK) (.regular 1)]
+        else []
+      | _ => (auxEqs sig kf ps.reverse b).filterMap itRK ++
         (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
         [.pd ps res b (trName e.1) ((trName e.1).str "eq") (.regular 1)]
     | none => []
@@ -79,12 +90,9 @@ def closeTab (ph : List (Name × Head)) : Tab := fun n => (closeTabL ph).lookup 
 def allSuf (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (R : List (List Ent)) : List RK → Bool
   | [] => true
-  | x :: xs => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x && allSuf tabF eqs K sig kf R xs
-
-def hdB (tabF : Tab) (e : Ent) : Bool :=
-  letFree e.ty && match e with
-    | .d k T _ _ => (match tabF k with | some h => h.ps.isEmpty && piV h.Ts h.B == T && headSc h | none => true)
-    | .t n _ _ => tabF n == none
+  | x :: xs => (match x with
+      | .lp nS rest res z s sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS rest res z s sAux hint
+      | _ => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x) && allSuf tabF eqs K sig kf R xs
 
 /-- `t` is a theorem record of `R` -/
 def thmIn (R : List (List Ent)) (t : Thm) : Bool :=
@@ -143,6 +151,7 @@ accepting it. It holds for ANY list that contains these, at these statements:
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
   IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
+  preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
   ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
 
 /-- **the program check**: on the program only, no stream -/
@@ -154,7 +163,7 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
   (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
-  o.all (fun e => defIn R (trName e.1) (tr e.2.1) (tr e.2.2)) &&
+  o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
 
