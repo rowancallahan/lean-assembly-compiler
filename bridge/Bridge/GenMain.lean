@@ -57,65 +57,66 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
   {pins : List NatOpPinSet} {ds : Array Declaration}
   (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
-  {tab : Tab} (htab : TabOk M tab) (heqs : EqsOk M NanoLDen.eqs)
-  (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+  {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+  (hthms : ThmsOk ds tab eqs thms)
   (hsf : SigFlat (sigOf o))
   (hprog : ProgOk o kf thms)
-  (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hGI : ∀ t ∈ GenIte.thmsI, t ∈ thms)
+  (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
+  (hGI : ∀ t ∈ GenIte.thmsI, t ∈ thms)
   (hK : GenIte.KbHeads tab thms) (htabI : ∀ n hd, GenIte.headsI.lookup n = some hd → tab n = some hd)
   (htabN : ∀ n hd, GenLenN.tabN n = some hd → tab n = some hd) (hGN : ∀ t ∈ GenLenN.thmsN, t ∈ thms)
   (htabB : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd) (hGB : ∀ t ∈ GenBits.thmsB, t ∈ thms)
 
 omit acc hthms hsf hprog hGI hK htabI htabN hGN htabB hGB in
-include hP hnat htab heqs htabE in
+include hP hnat htab heqs htabE heqsE in
 theorem encDen : EncDen M φ encB := by
   intro v hv ρ
   have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
-  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE v hv)
+  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE heqsE v hv)
   exact ⟨X, dX⟩
 
-include acc hP hnat htab heqs hthms hsf hprog htabE hGI hK htabI htabN hGN htabB hGB
+include acc hP hnat htab heqs hthms hsf hprog htabE heqsE hGI hK htabI htabN hGN htabB hGB
 
 /-- **all the per-rule lemmas, for the fragment** -/
 theorem cases_frag : Cases M φ encB o kf thms where
-  bv hi := case_bv (encDen hP hnat htab heqs htabE) hi
-  lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE) hprog.sh hsf hev hv hb
-  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
-  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  bv hi := case_bv (encDen hP hnat htab heqs htabE heqsE) hi
+  lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE heqsE) hprog.sh hsf hev hv hb
+  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE heqsE) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE heqsE) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
   bin {vs n ls t1 t2 t3 i a b x y z} hb ha hb' := by
     have hGo : ∀ t ∈ thmsG, t ∈ thms := fun t ht => hG3 hGI t (hG2 t (List.mem_cons_of_mem _ ht))
     unfold binV at hb
     split at hb
-    · cases hb; exact bin_add acc hP hnat htab heqs hthms hprog.sh htabE hGo ha hb'
-    · cases hb; exact bin_sub acc hP hnat htab heqs hthms hprog.sh htabE hGo ha hb'
-    · cases hb; exact bin_mul acc hP hnat htab heqs hthms hprog.sh htabE hGo ha hb'
-    · cases hb; exact GenBits.bin_and acc hP hnat htab heqs hthms hprog.sh htabB hGB ha hb'
-    · cases hb; exact GenBits.bin_or acc hP hnat htab heqs hthms hprog.sh htabB hGB ha hb'
-    · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms hprog.sh htabB hGB ha hb'
-    · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms hprog.sh htabB hGB ha hb'
+    · cases hb; exact bin_add acc hP hnat htab heqs hthms hprog.sh htabE hGo heqsE ha hb'
+    · cases hb; exact bin_sub acc hP hnat htab heqs hthms hprog.sh htabE hGo heqsE ha hb'
+    · cases hb; exact bin_mul acc hP hnat htab heqs hthms hprog.sh htabE hGo heqsE ha hb'
+    · cases hb; exact GenBits.bin_and acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_or acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
     · cases hb
-  iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE hGI hK htabI true hrb ht
-  iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE hGI hK htabI false hrb he
+  iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI true hrb ht
+  iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI false hrb he
   pmk _ _ := R_outside (by decide) (by decide)
   cases _ _ _ := R_outside (by decide) (by decide)
   natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
   natS hd hs := case_natS (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hs
-  nil := case_nil (encDen hP hnat htab heqs htabE)
+  nil := case_nil (encDen hP hnat htab heqs htabE heqsE)
   prim {vs n as vs' r} _ hpw hp := by
     by_cases hput : n = "put"
-    · subst hput; exact case_put acc hP hnat htab heqs hthms hprog.sh htabE (fun t ht => hG3 hGI t (hG2 t ht)) hpw hp
+    · subst hput; exact case_put acc hP hnat htab heqs hthms hprog.sh htabE (fun t ht => hG3 hGI t (hG2 t ht)) heqsE hpw hp
     by_cases hrd : n = "rd"
-    · subst hrd; exact GenRd.case_rd acc hP hnat htab heqs hthms hprog.sh htabE (hG3 hGI) hpw hp
+    · subst hrd; exact GenRd.case_rd acc hP hnat htab heqs hthms hprog.sh htabE (hG3 hGI) heqsE hpw hp
     by_cases hlen : n = "len"
-    · subst hlen; exact GenLen.case_len acc hP hnat htab heqs hthms hprog.sh htabE (fun t ht => hG3 hGI t (hG2 t ht)) hpw hp
+    · subst hlen; exact GenLen.case_len acc hP hnat htab heqs hthms hprog.sh htabE (fun t ht => hG3 hGI t (hG2 t ht)) heqsE hpw hp
     by_cases hlenN : n = "len'"
-    · subst hlenN; exact GenLenN.case_lenN acc hP hnat htab heqs hthms hprog.sh htabN hGN hpw hp
+    · subst hlenN; exact GenLenN.case_lenN acc hP hnat htab heqs hthms hprog.sh htabN hGN heqsE hpw hp
     · obtain ⟨ps, res, hps, -, -⟩ := prim_sh hp
       have hn := primSig_names hps
       have key : ∀ m ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], m ≠ "put" → m ≠ "rd" →
           m ≠ "len" → m ≠ "len'" → m ∈ outside ∧ m ≠ "Nat.casesOn" := by decide
       exact R_outside (key n hn hput hrd hlen hlenN).1 (key n hn hput hrd hlen hlenN).2
-  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE) hprog.sh hsf hprog ha hpw hl hs hb
+  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE) hprog.sh hsf hprog ha hpw hl hs hb
 end sem
 
 /-- **THE GENERAL THEOREM, for the fragment.**  Any emitted program `o`; any stream `ds` that con-leche accepts;
@@ -125,10 +126,11 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
     (accepted : Cached.checkDecls .verified pins ds = .ok env) (hpin : natPin ds = true)
     {tab : Tab} {thms : List Thm} {kf : Nat}
-    (hsem : ∀ M : Model V env, CvalParams M → TabOk M tab ∧ EqsOk M NanoLDen.eqs)
-    (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+    {eqs : List (Expr × Expr)} (hsem : ∀ M : Model V env, CvalParams M → TabOk M tab ∧ EqsOk M eqs)
+    (hthms : ThmsOk ds tab eqs thms)
     (hsf : sigFlatB o = true) (hprog : ProgOk o kf thms)
-    (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hGI : ∀ t ∈ GenIte.thmsI, t ∈ thms)
+    (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
+  (hGI : ∀ t ∈ GenIte.thmsI, t ∈ thms)
   (hK : GenIte.KbHeads tab thms) (htabI : ∀ n hd, GenIte.headsI.lookup n = some hd → tab n = some hd)
   (htabN : ∀ n hd, GenLenN.tabN n = some hd → tab n = some hd) (hGN : ∀ t ∈ GenLenN.thmsN, t ∈ thms)
   (htabB : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd) (hGB : ∀ t ∈ GenBits.thmsB, t ∈ thms)
@@ -143,6 +145,6 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
   obtain ⟨htab, heqs⟩ := hsem M hP
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
-  exact GenR.general M φ (encB := fun _ => NanoDen.nilC) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog htabE hGI hK htabI htabN hGN htabB hGB) hm hev ρ
+  exact GenR.general M φ (encB := fun _ => NanoDen.nilC) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog htabE heqsE hGI hK htabI htabN hGN htabB hGB) hm hev ρ
 
 end Bridge.GenMain

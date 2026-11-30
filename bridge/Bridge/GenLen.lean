@@ -25,11 +25,12 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
   {pins : List NatOpPinSet} {ds : Array Declaration}
   (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
-  {tab : Tab} (htab : TabOk M tab) (heqs : EqsOk M NanoLDen.eqs)
-  (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+  {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+  (hthms : ThmsOk ds tab eqs thms)
   (hps : ProgSh (progOf o) (sigOf o))
   (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hG : ∀ t ∈ thmsG2, t ∈ thms)
-include acc hP hnat htab heqs hthms hps htabE hG
+  (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
+include acc hP hnat htab heqs hthms hps htabE hG heqsE
 
 /-- **the primitive `len`** -/
 theorem case_len {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {r : ExprSpec.V}
@@ -58,7 +59,7 @@ theorem case_len {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {r
       obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-        (TabMono.conv_mono htabE (Conv.mono hG (conv_lenG ob)))
+        (TabMono.conv_mono2 htabE heqsE (Conv.mono hG (conv_lenG ob)))
       refine ⟨X, ?_, ?_⟩
       · rw [N_call (by decide), substB_apps, List.map_map, trName_len]
         have d1' : Denotes M.cval env φ ρ (Engine.apps (.const (nm "len") []) [encL ob]) X := d1

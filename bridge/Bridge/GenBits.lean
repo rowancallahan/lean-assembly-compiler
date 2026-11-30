@@ -336,11 +336,12 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
   {pins : List NatOpPinSet} {ds : Array Declaration}
   (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
-  {tab : Tab} (htab : TabOk M tab) (heqs : EqsOk M NanoLDen.eqs)
-  (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+  {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+  (hthms : ThmsOk ds tab eqs thms)
   (hps : ProgSh (progOf o) (sigOf o))
   (htabB : ∀ n hd, tabB n = some hd → tab n = some hd) (hG : ∀ t ∈ thmsB, t ∈ thms)
-include acc hP hnat htab heqs hthms hps htabB hG
+  (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
+include acc hP hnat htab heqs hthms hps htabB hG heqsE
 
 theorem bin_and {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
     (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
@@ -364,7 +365,7 @@ theorem bin_and {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (TabMono.conv_mono htabB (Conv.mono hG (conv_and64 x.toNat y.toNat)))
+      (TabMono.conv_mono2 htabB heqsE (Conv.mono hG (conv_and64 x.toNat y.toNat)))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
           (ExprSpec.apps (.c "HAnd.hAnd" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHAndOfAndOp" [0]) [U, .c "instAndOpUInt64" []], a, b])) =
@@ -408,7 +409,7 @@ theorem bin_or {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y 
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (TabMono.conv_mono htabB (Conv.mono hG (conv_or64 x.toNat y.toNat)))
+      (TabMono.conv_mono2 htabB heqsE (Conv.mono hG (conv_or64 x.toNat y.toNat)))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
           (ExprSpec.apps (.c "HOr.hOr" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHOrOfOrOp" [0]) [U, .c "instOrOpUInt64" []], a, b])) =
@@ -452,7 +453,7 @@ theorem bin_shl {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (TabMono.conv_mono htabB (Conv.mono hG (conv_shl64 x.toNat y.toNat)))
+      (TabMono.conv_mono2 htabB heqsE (Conv.mono hG (conv_shl64 x.toNat y.toNat)))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
           (ExprSpec.apps (.c "HShiftLeft.hShiftLeft" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHShiftLeftOfShiftLeft" [0]) [U, .c "instShiftLeftUInt64" []], a, b])) =
@@ -496,7 +497,7 @@ theorem bin_shr {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) (hA b (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (TabMono.conv_mono htabB (Conv.mono hG (conv_shr64 x.toNat y.toNat)))
+      (TabMono.conv_mono2 htabB heqsE (Conv.mono hG (conv_shr64 x.toNat y.toNat)))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
           (ExprSpec.apps (.c "HShiftRight.hShiftRight" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHShiftRightOfShiftRight" [0]) [U, .c "instShiftRightUInt64" []], a, b])) =
