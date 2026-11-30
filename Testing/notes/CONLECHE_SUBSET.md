@@ -4,7 +4,7 @@ Method and limits. con-leche pinned 3b37939f (the one `bridge/`/`Main/` require)
 import closure of `Main.lean` (89 files), not from the Lean elaborator, so they are approximate (±10%). I did NOT run nano's front
 end on con-leche files: nano accepts only a closed text of first-order defs ending in `m`, so any single con-leche def is rejected
 at the first unknown type/name and the reason would be uniformly "none" (ParSpec returns `none`, `emitXs` throws "names"); the
-classification below is therefore by feature, from the grammar. `Testing/notes/CLOSE_A.md` was not found on any remote branch I could see.
+classification below is therefore by feature, from the grammar. CORRECTION: `Testing/notes/CLOSE_A.md` EXISTS on branch `origin/keep_round1_close-a` (187 lines; I wrongly said it was missing because my branch search had not returned yet). It already covers this question with measured numbers (option A: extend nano until con-leche compiles as is, > 150 days; option B: rewrite a checker `nk` in the subset with a refinement proof; a first slice `Testing/close_a/ndr.lean` reads tinyg.ndjson under nano byte-identically to con-leche's parse). Treat CLOSE_A.md as authoritative where it differs from the regex-based counts here; the nano-friendly-fork recommendation below is the same as its option B.
 
 ## 1. Inventory: what `con-leche --verified FILE.ndjson` executes
 Import closure of `Main.lean` = 89 files, 49,716 lines, but ~16% of that is proofs about the checker (`Verify/`, 7,844 lines, plus
