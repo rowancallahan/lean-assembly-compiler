@@ -45,3 +45,14 @@ main denotes.
     - CheckPrelude.lean (second-opinion-v2's) on `closePre`: `PreOk = true`, acc accepted with 2837 constants.
       check_prelude.sh's EXPECTED_CONSTS must move 2836 → 2837.
     - tinyg.ndjson is unchanged (sha256 42c7672b13bd2fb4…), so TRUST.md's hash stays; only the count changes.
+* **Step 2 done** (Bridge/Close/Sep.lean; std axioms, no sorry). Under the engine context (`Stores ds env`,
+  `CvalParams`, `natLitSupported`, `TabOk`, `EqsOk`, `ThmsOk ds tab eqs thms`), `GenTabs.tabG ⊆ tab`,
+  `thmsAll ⊆ thms`, `iteThms .nt ⊆ thms`, `NanoLDen.eqs ⊆ eqs`, the `Buf` head, and `bool_sep` stored:
+  * `bool_ne`: `⟦false⟧ ≠ ⟦true⟧`.
+  * `SameDen`, `plug_den`: a term plugged along an application spine denotes according to the plugged term only.
+  * `lit_sep`: `Nat` literals separate (`conv_natBeq`).
+  * `u64_sep`: `UInt64` literals `< 2^64` separate (`conv_iteBeq` at shape `nat`, i.e. the stored `ite_beq.nat`).
+  * `encL_len` (`conv_lenN`), `encL_at` (`conv_rdG`, positions `< 2^64`).
+  * `encL_sep (hb : b.length < 2^64) : Denotes (encL b) Y → Denotes (encL b') Y → b = b'`.
+    The length bound is needed because `rd` indexes by `UInt64`. For the headline's `v` it comes from the machine
+    side (`v.length ≤ call.outputLength`), or `inp.length < 2^64` for the input.
