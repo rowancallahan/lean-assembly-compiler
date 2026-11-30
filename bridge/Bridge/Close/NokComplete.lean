@@ -681,9 +681,9 @@ set_option maxHeartbeats 2000000 in
 theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
     {Γ : List Sh} {ls : List Nat} {a b : X}
     (ha : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
-        size (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" [])))) Γ a) u64C = true)
+        size (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" [])))) Γ a) NanoDen.u64C = true)
     (hb : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
-        size (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a)) Γ b) u64C = true) :
+        size (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a)) Γ b) NanoDen.u64C = true) :
     decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))).flatMap
         fun p => [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)])
       (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))) = true := by
@@ -705,7 +705,7 @@ theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
   simp only [Bool.and_eq_true]
   refine ⟨⟨?_, ha⟩, hb⟩
   simp only [instDEqBoolT, beqUC, instBC, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
-  repeat' (first | exact cong_mem (by simp) | apply cong_app | exact cong_refl (by first | rfl | decide))
+  repeat' (first | (apply cong_app) | (apply cong_mem; simp; done) | (apply cong_refl; first | rfl | decide))
 
 set_option maxHeartbeats 2000000 in
 theorem decX_eqN {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
@@ -735,7 +735,7 @@ theorem decX_eqN {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
   simp only [Bool.and_eq_true]
   refine ⟨⟨?_, ha⟩, hb⟩
   simp only [instDEqBoolT, beqNatC, instBC, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
-  repeat' (first | exact cong_mem (by simp) | apply cong_app | exact cong_refl (by first | rfl | decide))
+  repeat' (first | (apply cong_app) | (apply cong_mem; simp; done) | (apply cong_refl; first | rfl | decide))
 
 /-- **`decX` holds at every emitted `ite` node** -/
 theorem decX_ok (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
