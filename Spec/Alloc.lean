@@ -123,7 +123,8 @@ def CompileRuns {P : Type} [Program P] (machine : Machine) (compile : P → Opti
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       ((machine.observe finishState).register machine.mapping.status = oomFlag ↔
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
+      Halted machine finishState
 
 /-- `CompileCorrectWeak` plus (1) the length register, (2) kept registers, (3) configured, (4) only the result prefix of
 the output block and the work block may change -/
@@ -145,6 +146,7 @@ def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → O
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
+      Halted machine finishState
 
 end Proven.Top.Alloc
