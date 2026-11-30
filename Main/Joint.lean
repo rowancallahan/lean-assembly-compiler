@@ -279,7 +279,7 @@ theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp
 /-! ## The headline statement (`nano_correct`)
 
 The same theorem as `nano_close`, with the plumbing inside: the fuel, `Ev`, and the per-definition clause are not in
-the statement. The per-definition clause is a field of `SourceModel`. -/
+the statement. The per-definition clause is a field of `EmittedModel`. -/
 
 /-- every accepted source has an `Ev` value on every input, unless the reference semantics stops at the capacity -/
 theorem ev_exists {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {inp : List UInt8}
@@ -291,10 +291,12 @@ theorem ev_exists {src : List UInt8} {o : List (String × X × X)} (hemit : emit
     · exact absurd hs (sem_not_stuck hp κC inp)
   · exact ⟨out, eval_emit he hnd hin hm hmn hmp hmr hs⟩
 
-/-- **a con-leche model of the source program**: the prelude's environment extended by the program's definitions
-(`Close.envClose`, the defs renamed into `nanoProg`, `m` keeps its name), each interpreted by its emitted value
-(`defs`; for a fuel loop, its `Nat.rec` translation) -/
-structure SourceModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (String × X × X)) where
+/-- **a con-leche model of the EMITTED program**: the prelude's environment extended by the program's emitted
+definitions (`o`, what `emitXs src` produces; `Close.envClose`, the defs renamed into `nanoProg`, `m` keeps its name),
+each interpreted by its emitted value (`defs`; for a fuel loop, its `Nat.rec` translation). It is a model of the
+expressions nano emits, NOT of "Lean's semantics of the source text": nothing here proves that `o` is what Lean's
+elaborator produces from `src`. -/
+structure EmittedModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (String × X × X)) where
   kf : Nat
   M : Model V (Close.envClose envPre kf (Close.renameProg o))
   params : CvalParams M
@@ -302,24 +304,26 @@ structure SourceModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (Strin
     Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val)
       (M.cval (trName d.1) φ)
 
-/-- in the model, main applied to the input denotes what the byte list `v` denotes (`DenotesMainV`) -/
-def SourceModel.MainDenotes {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
-    (S : SourceModel V envPre o) (inp v : List UInt8) : Prop := DenotesMainV S.M inp v
+/-- in the model, the emitted main applied to the input denotes what the byte list `v` denotes (`DenotesMainV`) -/
+def EmittedModel.MainDenotes {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
+    (S : EmittedModel V envPre o) (inp v : List UInt8) : Prop := DenotesMainV S.M inp v
 
 /-- **THE HEADLINE THEOREM** (machine-generic). For a source the compiler accepts (`emitXs src = .ok o`) and the one
-prelude fact (`Close.PreludeOk`), there is a con-leche model `S` of the source program such that: on every correctly
+prelude fact (`Close.PreludeOk`), there is a con-leche model `S` of the emitted program such that: on every correctly
 started machine (`StartCorrect`) with enough work memory, for every input on which the reference semantics does not
 stop at the capacity (`NoCap`), there is a byte list `v` with
-* `S.MainDenotes inp v`: main applied to the input denotes what `v` denotes, and
+* `S.MainDenotes inp v`: the emitted main applied to the input denotes what `v` denotes, and
 * if `v` fits the output block, the code compiled from `src` finishes with `v` there (`Finishes`: the full
   `CompileCorrect` conclusion).
+TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
+produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
 `hsuf` is the one program hypothesis not yet proved for every accepted source (see `nano_close`). -/
 theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     (hsuf : Close.SufOften o) :
-    ∃ S : SourceModel V envPre o,
+    ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
         StartCorrect machine startState call compiled.code inp →
@@ -342,7 +346,7 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     (hsuf : Close.SufOften o) :
-    ∃ S : SourceModel V envPre o,
+    ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
         StartCorrect machine startState call compiled.code inp →

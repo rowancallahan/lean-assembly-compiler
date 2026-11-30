@@ -33,7 +33,7 @@ theorem nano_correct_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : Lis
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     (hsuf : Close.SufOften o) :
-    ∃ S : SourceModel V envPre o,
+    ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : Proven.Top.armSail.State) (call : Call),
         compileNano ⟨src⟩ = some compiled → NoCap src inp →
         StartCorrect Proven.Top.armSail startState call compiled.code inp →
