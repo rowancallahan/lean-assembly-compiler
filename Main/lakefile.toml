@@ -4,7 +4,6 @@
 # stay in their 4.34.1 packages and plug in by one line each (see Joint.lean).
 name = "nano-main"
 defaultTargets = ["Joint"]
-moreLeanArgs = ["--tstack=400000"]
 # share con-leche's build with the bridge package (same rev, same toolchain)
 packagesDir = "../bridge/.lake/packages"
 
@@ -21,6 +20,7 @@ path = "../../deps/code-verification/arm64-semantics/Arm64"
 # nano's sources (one copy): the entry closure and the Expr modules the bridge imports
 [[lean_lib]]
 name = "NanoSrc"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
 srcDir = ".."
 roots = ["Nano.Expr.Chk"]
 globs = ["Nano.+", "Spec.+"]
@@ -28,6 +28,7 @@ globs = ["Nano.+", "Spec.+"]
 # the bridge's sources
 [[lean_lib]]
 name = "BridgeSrc"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
 srcDir = "../bridge"
 roots = ["Bridge.Gen.Frag"]
 globs = ["Bridge.+"]
@@ -36,7 +37,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "ApcSrc"
 srcDir = "../Arm/apc"
-globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mem8", "Apc.Agree"]
+globs = ["Apc.+"]
 
 [[lean_lib]]
 name = "BlocksSrc"
@@ -45,5 +46,6 @@ globs = ["Blocks.+"]
 
 [[lean_lib]]
 name = "Joint"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
 srcDir = "."
 roots = ["Joint", "JointDM"]
