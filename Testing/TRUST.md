@@ -28,6 +28,9 @@ All proofs, incl. `joint_close` / `nano_close`.
 `denotes_real/spotcheck/spotcheck.sh`: 200 `theorem t_i : a op b = c := rfl` on UInt64 (ops + - * &&& ||| ^^^ / % <<< >>>; c computed in Python
 with Lean semantics, not from nano runs) exported with leanexport: con-leche accepts all; 5 wrong variants (RHS literal patched +1) are each rejected (type mismatch).
 
+## Set theory
+The denotational claims are relative to any V satisfying con-leche's SetTheory class (ZF + ω universes), exactly as con-leche's model_exists; no instance is constructed.
+
 ## Trusted tools
 Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the con-leche binary (run once on the prelude); the Sail ARM and DeepMind ARM models.
 
