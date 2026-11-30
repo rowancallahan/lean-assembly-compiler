@@ -372,7 +372,7 @@ variable (sig : String → Option (List Sh × Sh)) (cx : ExprSpec.Cx)
 /-- what the context supplies: the callees' and the loop's signatures, and no def named like a primitive -/
 structure CxOK : Prop where
   defs : ∀ (i : Nat) (d : DefI), cx.defs[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some (d.params.map psSh, d.res)
-  self : cx.self.1 ∉ resNames ∧ sig cx.self.1 = some (.nt :: cx.self.2.map psSh, cx.res)
+  self : cx.loop = true → cx.self.1 ∉ resNames ∧ sig cx.self.1 = some (.nt :: cx.self.2.map psSh, cx.res)
   prims : ∀ n, VType.primSig n ≠ none → sig n = none
 
 /-- **the node invariant** -/
@@ -607,11 +607,12 @@ theorem cont_case (H : CxOK sig cx) {e : Na} (ihe : EP sig cx e) (hcs : ∀ cs, 
   unfold emit at h
   split at h
   · cases h
-  rename_i hexp
-  have hexp : exp = some cx.res := Decidable.not_not.mp hexp
+  rename_i hg
+  simp only [not_or, Decidable.not_not, Bool.not_eq_false] at hg
+  obtain ⟨hexp, hloop⟩ := hg
   rcases hself : cx.self with ⟨n, sps⟩
   rw [hself] at h; simp only at h
-  have hS := H.self; rw [hself] at hS; obtain ⟨hn, hsig⟩ := hS
+  have hS := H.self hloop; rw [hself] at hS; obtain ⟨hn, hsig⟩ := hS
   simp only [bind, Option.bind] at h
   rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> simp only at h
   · cases h
