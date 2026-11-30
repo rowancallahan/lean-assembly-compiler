@@ -370,4 +370,94 @@ theorem haux_plain (kf : Nat) (o : List (String × X × X)) {n : String} {ty val
   refine ⟨isAux_ne hkey, List.any_eq_true.mpr ⟨g, hg, ?_⟩⟩
   rw [hgy]; exact List.contains_iff_mem.mpr hm
 
+/-! ## the program's `.pd` records -/
+
+theorem itRK_not_pd {t : Thm} {ps res b n en hint} : itRK t ≠ some (.pd ps res b n en hint) := by
+  unfold itRK; split
+  · split <;> simp
+  · simp
+
+theorem thmRK_not_pd {t : Thm} {ps res b n en hint} : thmRK t ≠ some (.pd ps res b n en hint) := by
+  unfold thmRK; split
+  · simp
+  · split <;> simp
+
+/-- a `.pd` record comes from a plain def, with the def's name -/
+theorem pd_origin (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)
+    {ps : List Sh} {res : Sh} {b : X} {nn en : Name} {hint : ReducibilityHint}
+    (hx : RK.pd ps res b nn en hint ∈ defRecs sig kf (n, ty, val)) :
+    nn = trName n ∧ en = (trName n).str "eq" ∧ sigTy ty = some (ps, res) ∧ strip ps.length val = some b ∧
+      (∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) ∧
+      defRecs sig kf (n, ty, val) = (auxEqs sig kf (trName n) 0 ps.reverse b).filterMap itRK ++
+        (auxEqs sig kf (trName n) 0 ps.reverse b).reverse.filterMap thmRK ++
+        [.pd ps res b (trName n) ((trName n).str "eq") (.regular 1)] := by
+  have hx' := hx
+  unfold defRecs at hx'
+  simp only at hx'
+  cases hs : sigTy ty with
+  | none => rw [hs] at hx'; simp at hx'
+  | some p =>
+    obtain ⟨ps0, res0⟩ := p
+    rw [hs] at hx'; simp only at hx'
+    cases hb : strip ps0.length val with
+    | none => rw [hb] at hx'; simp at hx'
+    | some b0 =>
+      rw [hb] at hx'; simp only at hx'
+      by_cases hl : ∃ ls Mo fi z T s, b0 = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)
+      · exfalso
+        obtain ⟨ls, Mo, fi, z, T, s, rfl⟩ := hl
+        simp only at hx'
+        split at hx'
+        · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx'
+          rcases hx' with (⟨t, -, ht⟩ | ⟨t, -, ht⟩) | h
+          · exact itRK_not_pd ht
+          · exact thmRK_not_pd ht
+          · cases h
+        · simp at hx'
+      · have hl' : ∀ ls Mo fi z T s, b0 ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) :=
+          fun ls Mo fi z T s e => hl ⟨ls, Mo, fi, z, T, s, e⟩
+        have hdr : defRecs sig kf (n, ty, val) = (auxEqs sig kf (trName n) 0 ps0.reverse b0).filterMap itRK ++
+            (auxEqs sig kf (trName n) 0 ps0.reverse b0).reverse.filterMap thmRK ++
+            [.pd ps0 res0 b0 (trName n) ((trName n).str "eq") (.regular 1)] := by
+          unfold defRecs; simp only [hs, hb]
+          try (split <;> first | exact absurd rfl (hl' _ _ _ _ _ _) | rfl)
+        rw [hdr] at hx
+        simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
+        rcases hx with (⟨t, -, ht⟩ | ⟨t, -, ht⟩) | h
+        · exact (itRK_not_pd ht).elim
+        · exact (thmRK_not_pd ht).elim
+        · simp only [RK.pd.injEq] at h
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+          exact ⟨rfl, rfl, rfl, hb, hl', hdr⟩
+
+/-- **every `.pd` record of the program passes `pdB` at the full table**, from per-def facts: `nok`, the N-form's
+`tyOk` and scoping (EXPR-1's `inferN`/`XOK`, NOK-COMPLETE's `nok_plain`), `AT`, and the fuel bounds -/
+theorem kindB_pd (K kf : Nat) (o : List (String × X × X)) (hcl : (recNames (groupsOf kf o)).all closeName = true)
+    (hK : 13 ≤ K)
+    (hdef : ∀ (n : String) (ty val : X) (ps : List Sh) (res : Sh) (b : X), (n, ty, val) ∈ o →
+      sigTy ty = some (ps, res) → strip ps.length val = some b →
+      (∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) →
+      GenR.noNC b = true ∧ AT (sigOf o) kf ps.reverse b ∧ (∀ s ∈ res :: ps, 3 * pc s + 4 ≤ K) ∧
+      nok (sigOf o) kf K (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs (trName n) 0 ps.reverse b = true ∧
+      tyOk (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs (ps.reverse.map trS) K (N (trName n) 0 ps.reverse b)
+        (trS res) = true ∧
+      EngineLam.wfk ps.length (tr b) = true ∧ EngineLam.wfk ps.length (N (trName n) 0 ps.reverse b) = true) :
+    ∀ ps res b nn en hint, RK.pd ps res b nn en hint ∈ genClose kf o →
+      kindB (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K (sigOf o) kf (groupsOf kf o) (.pd ps res b nn en hint)
+        = true := by
+  intro ps res b nn en hint hx
+  have hxG : RK.pd ps res b nn en hint ∈ o.flatMap (defRecs (sigOf o) kf) := by
+    rcases dfold_elems _ [] _ hx with h | h
+    · simp at h
+    · exact h
+  obtain ⟨⟨n, ty, val⟩, he, hxe⟩ := List.mem_flatMap.mp hxG
+  obtain ⟨rfl, rfl, hs, hb, hl, hdr⟩ := pd_origin (sigOf o) kf n ty val hxe
+  obtain ⟨hnc, hAT, hKs, hnok, hty, hwb, hwN⟩ := hdef n ty val ps res b he hs hb hl
+  have hnames : ∀ m ∈ gNames (RK.pd ps res b (trName n) ((trName n).str "eq") hint).toG, closeName m = true :=
+    fun m hm => List.all_eq_true.mp hcl m (gen_names hxG m hm)
+  have hn : closeName (trName n) = true := hnames _ (by simp [RK.toG, gNames, Ent.name])
+  have hn' : closeName ((trName n).str "eq") = true := hnames _ (by simp [RK.toG, gNames, Ent.name])
+  exact pdB_full (Gen.progHeadsF kf o) (groupsOf kf o) K (sigOf o) kf ps res b (trName n) hn hn' hK hKs hnok
+    (haux_plain kf o he hs hb hnc hdr hAT) hty hwb hwN
+
 end Bridge.Close
