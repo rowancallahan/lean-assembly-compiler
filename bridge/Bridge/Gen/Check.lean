@@ -32,15 +32,24 @@ theorem of_hasThm {ds : Array Declaration} {t : Thm} (h : hasThm ds t = true) :
   match d, hp with
   | .thmDecl cv' v, hp => simp only [beq_iff_eq] at hp; subst hp; exact ⟨v, hd⟩
 
+/-- the growth steps' test-program names, NOT part of the general prelude -/
+def progNames : List Name := [nm "m", nm "f", nm "lp", nm "m_eq", nm "f_eq", nm "lp_zero", nm "lp_succ"]
+def preDefs : List (Name × Head) :=
+  (NanoDen.defHeads ++ NanoLDen.defHeadsL).filter fun p => !progNames.contains p.1
+def preThms : List Thm := NanoLDen.thmsP.filter fun t => !progNames.contains t.n
+def preTabL : List (Name × Head) :=
+  [(natName, natHead), (natZeroName, zeroHead), (natSuccName, succHead)] ++ preDefs ++
+    IndHeads.blockHeads NanoLDen.blocksL
+
 /-- the prelude records (defs, theorems, blocks, the Nat pin) -/
 def preOk (ds : Array Declaration) : Bool :=
-  (NanoDen.defHeads ++ NanoLDen.defHeadsL).all (hasDefn ds) &&
-  (NanoRDen.opEqT :: NanoLDen.thmsP).all (hasThm ds) &&
+  preDefs.all (hasDefn ds) &&
+  (NanoRDen.opEqT :: preThms).all (hasThm ds) &&
   natPin ds && IndHeads.blocksOk ds NanoLDen.blocksL
 
-def genTabL (ph : List (Name × Head)) : List (Name × Head) := NanoLDen.tabL ++ ph
+def genTabL (ph : List (Name × Head)) : List (Name × Head) := preTabL ++ ph
 def genTab (ph : List (Name × Head)) : Tab := fun n => (genTabL ph).lookup n
-def genThms (pt : List Thm) : List Thm := NanoLDen.thmsP ++ pt
+def genThms (pt : List Thm) : List Thm := preThms ++ pt
 
 /-- **the generator's stream check**: prelude + the program's heads and equations -/
 def GenOkC (K : Nat) (ph : List (Name × Head)) (pt : List Thm) (ds : Array Declaration) : Bool :=
@@ -62,22 +71,20 @@ variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
   (M : Model V env)
 include acc hnat
 
-theorem preSem (hpre : preOk ds = true) : ∀ p ∈ NanoLDen.tabL, HeadSem M p.1 p.2 := by
+theorem preSem (hpre : preOk ds = true) : ∀ p ∈ preTabL, HeadSem M p.1 p.2 := by
   simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
   obtain ⟨⟨⟨hd, -⟩, -⟩, hbl⟩ := hpre
   have hind : IndStored env (IndHeads.blockHeads NanoLDen.blocksL) :=
     IndHeads.indStored_blocks V acc hbl (by decide +kernel)
   obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
   intro p hp
-  simp only [NanoLDen.tabL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with (((rfl | rfl | rfl) | hd') | hr) | hi
+  simp only [preTabL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with ((rfl | rfl | rfl) | hd') | hi
   · exact h1
   · exact h2
   · exact h3
-  · exact headSem_defn acc M (of_hasDefn (hd p (List.mem_append_left _ hd')))
-      (List.all_eq_true.mp (show NanoDen.defHeads.all (fun p => headSc p.2) = true by decide +kernel) p hd')
-  · exact headSem_defn acc M (of_hasDefn (hd p (List.mem_append_right _ hr)))
-      (List.all_eq_true.mp (show NanoLDen.defHeadsL.all (fun p => headSc p.2) = true by decide +kernel) p hr)
+  · exact headSem_defn acc M (of_hasDefn (hd p hd'))
+      (List.all_eq_true.mp (show preDefs.all (fun p => headSc p.2) = true by decide +kernel) p hd')
   · exact headSem_ind M (hind p hi)
       (List.all_eq_true.mp (show (IndHeads.blockHeads NanoLDen.blocksL).all (fun p => headSc p.2) = true by
         decide +kernel) p hi)
@@ -102,9 +109,9 @@ theorem eqsOk_gen (hP : CvalParams M) (hpre : preOk ds = true) : EqsOk M NanoLDe
   intro p hp
   simp only [NanoLDen.eqs, List.mem_singleton] at hp; subst hp
   refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩
-  have ht : TabOk M NanoLDen.tab := fun n hd hn => lookup_sem (preSem acc hnat M hpre) hn
+  have ht : TabOk M (genTab []) := fun n hd hn => lookup_sem (fun p hp => preSem acc hnat M hpre p (by simpa [genTabL] using hp)) hn
   have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
-  have tyA : HasTy NanoLDen.tab [] [] (.app (.const AddOne.outParamN [AddOne.L2]) (.sort AddOne.L1)) (.sort AddOne.L2) :=
+  have tyA : HasTy (genTab []) [] [] (.app (.const AddOne.outParamN [AddOne.L2]) (.sort AddOne.L1)) (.sort AddOne.L2) :=
     infer_sound 40 _ _ (by decide +kernel)
   obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
   simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
