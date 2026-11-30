@@ -13,15 +13,14 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-/-- `ProgCk` without `allSuf` -/
+/-- `ProgCk` without `allSuf` (INTEGRATOR: conjuncts follow ALT-A2's `ProgCk`: no heads / `m` / `defIn`, `shapeB`) -/
 def ProgCk' (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
   (recNames R).all closeName &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
-  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
   (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
-  o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
+  o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
 
@@ -55,13 +54,13 @@ theorem lpAt_of_lpFull {tabF : Tab} {K : Nat} {sig : String → Option (List Sh 
 theorem progCk_of {K kf : Nat} {o : List (String × X × X)} (h : ProgCk' K kf o = true) (hf : FullOk K kf o)
     (hd : DFOrder kf o) : ProgCk K kf o = true := by
   simp only [ProgCk', Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
   obtain ⟨ext, hdf, hext⟩ := hd
   have hall : allSuf (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K (sigOf o) kf (groupsOf kf o) (genClose kf o) = true :=
     allSuf_of_order (genClose kf o) ext hf.1 (fun x S hs => lpAt_of_lpFull (hf.2 x S hs)) hdf
       (of_decide_eq_true h2) hext
   simp only [ProgCk, Bool.and_eq_true]
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hall⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hall⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩
 
 /-- `ProgCkN` without `allSuf` -/
 def ProgCkN' (K kf : Nat) (o : List (String × X × X)) : Bool :=

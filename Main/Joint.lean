@@ -17,6 +17,7 @@ Per machine (4.34.1 packages; those lines cannot be checked in this rc3 environm
 import Nano.Expr.Chk
 import Bridge.Gen.Frag
 import Bridge.Close.Final
+import Bridge.Close.ProgCkSplit
 import Bridge.Close.Prelude
 
 namespace Joint
@@ -102,8 +103,10 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   42c7672b13bd2fb4…).
 * The program: the compiler accepts the source (`emitXs src = .ok o`, back-end entry check `chkD o`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
-  name), so they are fresh against any prelude by construction. `ProgCkN` is the program-only Bool, which reads no
-  stream. It is a hypothesis until EXPR-1's ∀-program lemma lands.
+  name), so they are fresh against any prelude by construction. `ProgCkN'` is the program-only Bool (no stream, no
+  prefix tables); `FullOk` (every record passes its check at the full program table) and `DFOrder` (the records'
+  read-sets are deps-first) replace `ProgCkN`'s `allSuf` (`Close.progCkN_of`). All three are hypotheses until the
+  ∀-program lemmas land (Testing/notes/FINAL_STATUS.md).
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
 * (δ) `M` interprets every emitted def by its ORIGINAL emitted value (`Gen.genDef`'s: `val` itself, or for a fuel
@@ -114,7 +117,8 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
+    {K kf : Nat} (hprog : Close.ProgCkN' K kf o = true)
+    (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -127,7 +131,7 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v :=
   by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hprog hfull hdf)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
@@ -137,7 +141,8 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
+    {K kf : Nat} (hprog : Close.ProgCkN' K kf o = true)
+    (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -149,7 +154,7 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
         (∃ finishState, Runs machine startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hprog hfull hdf)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
