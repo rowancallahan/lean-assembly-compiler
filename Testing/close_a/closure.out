@@ -1,0 +1,33 @@
+opaque in closure: String.hash
+opaque in closure: mixHash
+opaque in closure: ptrAddrUnsafe
+opaque in closure: System.Platform.getNumBits
+opaque in closure: String.Internal.append
+opaque in closure: isExclusiveUnsafe
+closure: 3863 constants reached, 2686 code defs, 170 inductive types
+  2686	code defs
+  2049	inductives/structures (ctor / casesOn / proj, not Prod/Bool)
+  1879	  of which ConLeche.*
+  826	closures / higher-order (inner lambdas)
+  548	matcher defs (match compilation aux)
+  318	defs taking an instance argument
+  296	big Nat arithmetic
+  221	structural recursion (brecOn)
+  220	instances (typeclass dictionaries)
+  114	extern / implemented_by
+  113	Array
+  110	UInt8/16/32/USize
+  99	HashMap/HashSet/TreeSet
+  41	String/Char
+  34	ByteArray
+  9	well-founded recursion (WellFounded.fix)
+partial defs (opaque + implemented_by) reached: 0
+Expr-fragment (ExprSpec.X) acceptance, per code def (a def can fail for several reasons):
+  2605	constant outside table (not inductive-free code)
+  1319	Sort
+  852	implicit/inst binder
+  486	proj
+  216	string literal
+  66	ACCEPTED (raw)
+distinct non-code constants used (inductives, ctors, recs, opaques, outside table): 1171
+inductive types used: 170; ConLeche.*: 57

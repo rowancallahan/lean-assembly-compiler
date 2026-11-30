@@ -99,3 +99,61 @@ the 2^20 input bound with no chunking.  It needs a renumbering of stream ids (or
 3. Expr arena in Bufs (nodes, not only hashes) + instantiate / lift / loose-bvar bound, compared with con-leche's
    `Expr.data` bvar field and `instantiate` on the genl suffixes.
 4. whnf / defeq / infer for the suffix fragment; then the refinement proof.
+
+## 5. Back-end-only route (owner task 2, measurement only, 2026-11-30)
+Target: `ConLeche.Cached.checkDecls` (`Cached/Installed.lean:452`; `model_exists`/`checkDecls_sound` are about it),
+compiled through nano's BACK END from Lean's elaborated Exprs.  Its input is an already-parsed `Array Declaration`.
+
+**1. Closure.**  `lean4export ConLeche.Cached.Installed -- ConLeche.Cached.checkDecls` (lean4export v4.35.0-rc3):
+667 784 records, 35 MB: **3677 defs**, 3212 theorems, 213 inductive blocks, 5 opaques, 4 quot, 3 axioms (the full
+kernel closure, proofs included).  The COMPUTATIONAL closure (`Testing/close_a/Closure.lean`, values of non-Prop,
+non-type-former defs; output `closure.out`): **2686 code defs** (1879 `ConLeche.*`, the rest Init/Std), 170
+inductive types (57 `ConLeche.*`).
+
+**2. Constructs the back end lacks** (code defs using each; a def can be in several rows):
+
+| construct | defs |
+|---|---|
+| inductives/structures (ctor / casesOn / proj other than Prod/Bool) | 2049 |
+| closures / higher-order (lambda not at the top and not a match alternative) | 826 |
+| matcher auxiliaries (`match_N`) | 548 |
+| typeclass dictionaries: instances / defs with an instance argument | 220 / 318 |
+| structural recursion (`brecOn`) | 221 |
+| well-founded recursion (`WellFounded.fix`) | 9 |
+| partial defs | **0**: all 11 of con-leche's `partial def`s are in Driver/Frontend (IO) |
+| big Nat arithmetic (Nat.add/sub/mul/div/mod/pow/gcd/land/…/decEq) | 296 |
+| UInt8/16/32/USize | 110 |
+| Array / HashMap-HashSet-TreeSet / ByteArray / String-Char | 113 / 99 / 34 / 41 |
+| extern / implemented_by (Lean model compiled instead of the C code) | 114 |
+| opaques with NO Lean value | 6: `mixHash`, `String.hash`, `ptrAddrUnsafe`, `isExclusiveUnsafe`, `System.Platform.getNumBits`, `String.Internal.append` |
+
+**3. Expr-fragment acceptance.**  nano has no back-end Expr entry yet (ROADMAP "Expr entry point" is long-term); the
+existing Expr side channel is `ExprSpec.X` (bv, const, app, lam, pi, let, nat literal; default binders) with
+`Nano/Expr/Eval.lean`'s closed constant table (18 constants: UInt64 ops, `ite`, `Prod`, `Nat.casesOn`, `List.nil`, …).
+Raw check of each code def's value (before matcher unfolding / eq_def normalization): **66 / 2686 accepted**.
+Rejects: constant outside the table 2605, `Sort` subterms 1319, implicit/inst binders 852, `proj` 486, string
+literals 216.
+
+**4. Estimate to extend the back end + its proofs** (days, one agent; confidence):
+
+| piece | days | conf. |
+|---|---|---|
+| Expr entry (X → back-end IR) for today's fragment, with proof | 10–20 | medium |
+| heap data: constructors, casesOn/matchers, proj, structures (170 types) + semantics + back-end proof | 25–40 | low |
+| closures / HOF (826 defs): defunctionalization or closure conversion + proof | 15–30 | low |
+| typeclass dictionaries (rides on heap data + closures, or Expr-level specialization) | 5–10 | medium |
+| general (non-tail) recursion: call stack, structural via `eq_def`, the 9 WF defs via eq_def/fuel surgery | 15–25 | low–medium |
+| big Nat on limb buffers, proved against Nat ops | 15–25 | medium |
+| UInt8/16/32/USize | 3–5 | high |
+| surgery: the 6 value-less opaques replaced by defined functions (mixHashLean port exists), con-leche proofs rebuilt | 3–6 | medium |
+| Array/ByteArray/HashMap in-place update (uniqueness/ownership at Expr level; else O(n) copies) | 10–20 | low |
+| memory: con-leche allocates freely; nano has a bump allocator, no GC, proven RAM < 4 GiB → GC or reuse + proof | 20–40 | low |
+| input: `checkDecls` takes `Array Declaration`; a proven decoder from bytes (the close_a reader is a start) + Spec's 2^20 input bound raised (owner, Spec change) | 10–15 | medium |
+| packed output / per-buffer κ: code for ~2700 defs is several MB, above κ = 2^21 bytes | 5–10 | medium |
+| scale of the kernel-checked Expr match (C's 338 defs already need chunks of 85 for memory) | 5–10 | medium |
+| **total** | **≈ 140–255** | low |
+
+Hardest blocker: heap data + memory management.  Two thirds of the closure (2049 defs) pattern-match on inductive
+data, and nano has neither heap objects nor reclamation; adding both with machine-level proofs is the core of a
+verified functional-language back end.  Second: proof scale (≈ 2700 defs through the Expr match and the back-end
+theorem).
