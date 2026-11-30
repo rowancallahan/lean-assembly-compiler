@@ -20,7 +20,8 @@ halting (Spec: `Halted`, StartCorrect.returnInRam/returnAbsent) and byte separat
   theorems; link to Lean at the expression level); (2) self-hosting; (3) the expression side channel.
 - Latitude (owner): everything else (proof structure, file layout, naming, internal designs, tooling) is the agents'
   to change freely. Fixed: Spec/ (changes need owner approval), self-hosting, the expression side channel, and the
-  main-theorem invariant above.
+  main-theorem invariant above, and the top-level folder layout (keep the main top-level folders as they are; do not
+  add, rename or move top-level folders without the owner).
 - Needed along the way (owner): larger input / output / workspace bounds (Spec change, owner approval; tinyg is
   ~8 MB vs the current 2^20 input bound), bit packing, and general cleanup of proofs, naming and the Spec (adapter).
 
