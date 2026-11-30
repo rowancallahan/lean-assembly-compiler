@@ -2,12 +2,27 @@
 
 A fuel loop is stored as its `Nat.rec` translation (`Gen.genDef`):
 `n := λ fuel ps. Nat.rec (λ _. Π ps, R) (λ ps. z') (λ k ih ps. s') fuel ps`, with the equations `n.zero`, `n.succ`.
+The aux defs of the succ body `s` call `n` (every `ite` branch is one), so a loop is TWO steps:
+the def, then (after the aux defs of `z` and `s`) the two equations.
 
 * `nrec_typed`, `nrec_iota_zero`, `nrec_iota_succ`: typing and ι of `Nat.rec` at the set level, from the stored type
   of `Nat.rec` and the stored `nrec_zero` / `nrec_succ` (`Close.preludeX`), known up to binder data. The regimes of
   the function-typed binder domains come from `regime_of_two`.
 * `eta_lamV`: η along a λ-telescope (`lamR_eta`).
-* `loop_val_typed`, `loop_zero_den`, `loop_succ_den`: the loop value over abstract minor bodies. -/
+* `loop_val_typed`, `loop_eqs_den`: the loop value over abstract minor bodies (typing; β, ι and η).
+* `den_remap`: `Gen.remap` (the renaming of the translation, self-calls `n k` ↦ `ih`) on denotations.
+* `zero_body`, `succ_body`: the minors' bodies from the N-forms (`sound`, `ntr`, `den_move`, `den_remap`).
+* **`loop_def_step`**: the loop def with its ORIGINAL value extends the model, δ-faithfully.
+* **`loop_eqs_true`, `loop_eqs_step`**: `n.zero` and `n.succ` are true, and extend the model.
+* `LoopCk.mono`: the checks survive the model extensions between the two steps.
+* `succTyped_of_temp`, `val_step`: the one semantic hypothesis, `SuccTyped`, reduced to a temp model.
+
+Hypotheses beyond `pdef_step`'s:
+* `z` and `s` do not mention the fuel variable (`hwz`, `hws`). The translation's minors read the OUTER fuel, so
+  otherwise the stored value does not satisfy the equations at all.
+* `SuccTyped`: the succ minor's body is typed at every `ih`. `ntr` cannot give it before `n` exists.
+The step's value / type / statements are `loopValX` / `piV …` / `stmtZ`, `stmtS`; that these are the generator's
+(`tr (genDef …).1.val`, `defEqs`' statements) is a Bool `==` per program (`LoopDemo.loopCkB`), not a theorem. -/
 import Bridge.Close.PDef
 
 namespace Bridge.Close
@@ -1049,5 +1064,129 @@ theorem loop_eqs_step (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
     fun φ ρ e x h => htr2 _ _ _ _ (htr1 _ _ _ _ h)⟩
 
 end eqs
+
+
+/-! ## carrying the checks along a model extension, and where `SuccTyped` comes from -/
+
+section mono
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
+
+theorem MemL.back {M : Model V env} {env' : Env} {M' : Model V env'} {φ : LevelParam → Nat}
+    (htr : ∀ ρ e x, Denotes M.cval env φ ρ e x → Denotes M'.cval env' φ ρ e x) {Ts : List Expr} {xs : List V}
+    (hm : MemL M' φ Ts xs) : (∀ T ∈ Ts, ∃ A, ∀ ρ, Denotes M.cval env φ ρ T A) → MemL M φ Ts xs := by
+  induction hm with
+  | nil => intro _; exact .nil
+  | cons hA hx hr ih =>
+    intro hT
+    obtain ⟨A0, hA0⟩ := hT _ List.mem_cons_self
+    rw [Denotes_functional (hA (fun _ => empty)) (htr _ _ _ (hA0 _))] at hx
+    exact .cons hA0 hx (ih fun T h => hT T (List.mem_cons_of_mem _ h))
+
+/-- `SuccTyped` survives a model extension (Denotes-transport) -/
+theorem SuccTyped.mono {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+    (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs) {K : Nat} {nS : String} {rest : List Sh}
+    {res : Sh} {s : X} (hT : ∀ sh ∈ rest, tyOk tab eqs [] K (trS sh) (.sort L1) = true)
+    (hres : tyOk tab eqs [] K (trS res) (.sort L1) = true)
+    {env' : Env} {M' : Model V env'}
+    (htr : ∀ φ ρ e x, Denotes M.cval env φ ρ e x → Denotes M'.cval env' φ ρ e x)
+    (h : SuccTyped M nS rest res s) : SuccTyped M' nS rest res s := by
+  intro φ ρ NV P RV k ih xs hN hPi hR hk hih hm
+  let ρ0 : BVarIdx → V := fun _ => empty
+  obtain ⟨NV0, Z0, SU, hN0⟩ := natSem hP hnat
+  obtain ⟨RV0, hR0, hRU⟩ := closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS res) hres
+  have hRs1 : ∀ T ∈ rest.map trS, ∃ A, (∀ ρ, Denotes M.cval env φ ρ T A) ∧ A ∈ˢ univ 1 := fun T hT' => by
+    obtain ⟨sh, hsh, rfl⟩ := List.mem_map.mp hT'
+    exact closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS sh) (hT sh hsh)
+  obtain ⟨P0, hPi0, -⟩ := piV_den1 hR0 hRU _ hRs1
+  obtain rfl := Denotes_functional (htr φ ρ0 _ _ ((hN0 φ).dN ρ0)) (hN ρ0)
+  obtain rfl := Denotes_functional (htr φ ρ0 _ _ (hPi0 ρ0)) (hPi ρ0)
+  obtain rfl := Denotes_functional (htr φ ρ0 _ _ (hR0 ρ0)) (hR ρ0)
+  obtain ⟨Y, dY, hY⟩ := h φ ρ _ _ _ k ih xs (hN0 φ).dN hPi0 hR0 hk hih
+    (MemL.back (htr φ) hm fun T hT' => (hRs1 T hT').imp fun A hA => hA.1)
+  exact ⟨Y, htr φ _ _ _ dY, hY⟩
+
+/-- **`LoopCk` survives a model extension** that keeps the constants found and the values of `z`'s aux defs -/
+theorem LoopCk.mono {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+    (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+    {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {rest : List Sh} {res : Sh} {z s : X}
+    {ru : Name} {cR cC : ConstantInfo} (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC)
+    {env' : Env} {M' : Model V env'}
+    (htr : ∀ φ ρ e x, Denotes M.cval env φ ρ e x → Denotes M'.cval env' φ ρ e x)
+    (hfC' : env'.find? (nm2 "Prod" "casesOn") = some cC) (hfR' : env'.find? (nm2 "Nat" "rec") = some cR)
+    (hcv : ∀ p ∈ auxRecs sig kf (Sh.nt :: rest).reverse z, M'.cval p.1 = M.cval p.1) :
+    LoopCk M' tab eqs sig kf K nS rest res z s ru cR cC :=
+  ⟨c.htabPr, hfC', c.hlpC, hfR', c.hrmR, c.hlpR, c.hT, c.hres, c.hokz, Del_mono htr hcv c.hdelz, c.htyz, c.hwz,
+    c.hwZ, c.hwS, SuccTyped.mono hP hnat htab heqs c.hT c.hres htr c.hS⟩
+
+/-- **where `SuccTyped` comes from**: for every `ih`, a model `M'` in which the loop name is valued by a function
+that is constantly `ih` on `Nat`, and the aux defs of `s` are δ-valued. There `ntr` and `remap` type the succ
+minor's body; it avoids the new names, so its value comes back to `M` (`hback`, e.g. `den_back`). -/
+theorem succTyped_of_temp {M : Model V env} {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String}
+    {rest : List Sh} {res : Sh} {s : X} (hws : EngineLam.wfk (rest.length + 1) (tr s) = true)
+    (hT : ∀ (φ : LevelParam → Nat) (NV P RV ih : V), (∀ ρ, Denotes M.cval env φ ρ natC NV) →
+      (∀ ρ, Denotes M.cval env φ ρ (piV (rest.map trS) (trS res)) P) →
+      (∀ ρ, Denotes M.cval env φ ρ (trS res) RV) → ih ∈ˢ P →
+      ∃ (env' : Env) (M' : Model V env') (tab : Tab) (eqs : List (Expr × Expr)) (cC : ConstantInfo) (F Z0 SU : V),
+        CvalParams M' ∧ natLitSupported env' = true ∧ TabOk M' tab ∧ EqsOk M' eqs ∧
+        tab (nm "Prod") = some GenIte.prodHead ∧ env'.find? (nm2 "Prod" "casesOn") = some cC ∧
+        cC.toConstantVal.levelParams = pcN ∧
+        nok sig kf K tab eqs (.nt :: (Sh.nt :: rest).reverse) s = true ∧
+        ADel M' sig kf (.nt :: (Sh.nt :: rest).reverse) s ∧
+        tyOk tab eqs ((.nt :: (Sh.nt :: rest).reverse).map trS) K (N (.nt :: (Sh.nt :: rest).reverse) s)
+          (trS res) = true ∧
+        NatSem M' φ NV Z0 SU ∧ (∀ ρ, Denotes M'.cval env' φ ρ (trS res) RV) ∧
+        (∀ ρ Yc, Denotes M'.cval env' φ ρ (.const (trName nS) []) Yc → Yc = F) ∧
+        (∀ k, k ∈ˢ NV → app F k = ih) ∧
+        (∀ xs, MemL M φ (rest.map trS) xs → MemL M' φ (rest.map trS) xs) ∧
+        (∀ ρ Y, Denotes M'.cval env' φ ρ (tr (sRemap nS rest.length s)) Y →
+          Denotes M.cval env φ ρ (tr (sRemap nS rest.length s)) Y)) :
+    SuccTyped M nS rest res s := by
+  intro φ ρ NV P RV k ih xs hN hPi hR hk hih hm
+  obtain ⟨env', M', tab, eqs, cC, F, Z0, SU, hP', hnat', htab', heqs', htabPr, hfC, hlpC, hoks, hdels, htys, hN',
+    hR', hF, hFk, hmem, hback⟩ := hT φ NV P RV ih hN hPi hR hih
+  obtain ⟨Y, -, hY, d⟩ := succ_body hP' hnat' htab' heqs' htabPr hfC hlpC sig kf K rest res nS s hoks hdels htys hws
+    hN' hR' F hF ρ k hk xs (hmem xs hm)
+  have d' := d ρ
+  rw [hFk k hk] at d'
+  exact ⟨Y, hback _ _ d', hY⟩
+
+end mono
+
+
+/-- **a constant valued by ANY member of its type** (no δ): the base of the temp model of `succTyped_of_temp`
+(`X := lamR 1 ⟦Nat⟧ (fun _ => ih)`). Terms that avoid the new name come back (`den_back`). -/
+theorem val_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+    (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+    (k : Name) (T v : Expr) (hint : ReducibilityHint)
+    (hfk : env.find? k = none) (hkF : k ≠ falseName) (hkE : k ≠ eqName)
+    (hwT : EngineLam.wfk 0 T = true) (heT : ecl T = true) (hnoC : ∀ p ∈ eqs, noC k p.1 = true)
+    (X : V) (hX : ∃ P, Denotes M.cval env (fun _ => 0) (fun _ => empty) T P ∧ X ∈ˢ P) :
+    ∃ M1 : Model V (ext env (.defnInfo ⟨k, [], T⟩ v hint)), CvalParams M1 ∧
+      natLitSupported (ext env (.defnInfo ⟨k, [], T⟩ v hint)) = true ∧ TabOk M1 tab ∧ EqsOk M1 eqs ∧
+      (∀ m, m ≠ k → M1.cval m = M.cval m) ∧
+      (∀ φ ρ e x, Denotes M.cval env φ ρ e x → Denotes M1.cval (ext env (.defnInfo ⟨k, [], T⟩ v hint)) φ ρ e x) ∧
+      (∀ φ ρ, Denotes M1.cval (ext env (.defnInfo ⟨k, [], T⟩ v hint)) φ ρ (.const k []) X) ∧
+      ∀ φ ρ e x, noC k e = true → Denotes M1.cval (ext env (.defnInfo ⟨k, [], T⟩ v hint)) φ ρ e x →
+        Denotes M.cval env φ ρ e x := by
+  let cK : ConstantInfo := .defnInfo ⟨k, [], T⟩ v hint
+  have hnK : cK.name = k := rfl
+  have hnpK : ∀ tbl, cK ≠ .projInfo tbl := fun _ h => nomatch h
+  obtain ⟨A, dA, hXA⟩ := hX
+  have hXk : ∀ φ ρ, ∃ P, Denotes (upd M.cval cK.name (fun _ => X)) (ext env cK) φ ρ cK.toConstantVal.type P ∧
+      X ∈ˢ P := fun φ ρ => ⟨A, den_ext hfk hnpK _
+        (den_phi hP (EngineLam.den_move hwT (fun i hi => absurd hi (Nat.not_lt_zero i)) dA) heT), hXA⟩
+  let M1 := Model.extend M cK hfk hnpK hkF hkE (fun _ => X) hXk
+  have hk1v : ∀ ψ, M1.cval k ψ = X := fun ψ => by
+    show upd M.cval cK.name (fun _ => X) k ψ = X
+    rw [hnK]; simp [upd]
+  refine ⟨M1, Model.extend_params M hP cK hfk hnpK hkF hkE _ hXk (fun _ _ _ => rfl), natLit_ext (c := cK) hfk hnat,
+    tabOk_ext M cK hfk hnpK hkF hkE _ hXk htab, eqsOk_ext M cK hfk hnpK hkF hkE _ hXk hnat heqs hnoC, fun m hm => ?_,
+    fun φ ρ e x h => den_ext hfk hnpK _ h, fun φ ρ => ?_, fun φ ρ e x hn h => den_back hfk hnpK hnat _ h hn⟩
+  · have hb : (m == k) = false := by simpa [beq_iff_eq] using hm
+    show upd M.cval cK.name (fun _ => X) m = M.cval m
+    rw [hnK]; simp [upd, hb]
+  · have := Denotes.const (cval := M1.cval) (φ := φ) (ρ := ρ) (us := [])
+      (show (ext env cK).find? k = some cK by rw [find_ext, hnK]; simp) rfl
+    rw [hk1v] at this; exact this
 
 end Bridge.Close
