@@ -7,6 +7,7 @@ import Bridge.Close.NGood
 import Bridge.Close.ItClosed
 import Bridge.GenScope
 import Bridge.Close.Stored
+import Bridge.Gen.AuxTab
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
@@ -280,5 +281,93 @@ theorem auxRecs_defs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : N
   | case8 x i Γ h1 h2 h3 h4 =>
     intro _ p hp
     rw [auxRecs] at hp <;> first | (simp at hp) | assumption
+
+/-! ## `pdB`'s aux-def conjunct for a plain program def -/
+
+theorem lookup_some_of_mem {k : Name} : ∀ {L : List (Name × Head)} {h : Head}, (k, h) ∈ L → ∃ h', L.lookup k = some h' ∧ (k, h') ∈ L
+  | [], _, hm => by simp at hm
+  | (k', h0) :: L, h, hm => by
+    by_cases e : k = k'
+    · subst e; exact ⟨h0, by simp [List.lookup], List.mem_cons_self⟩
+    · have hm' : (k, h) ∈ L := by
+        rcases List.mem_cons.mp hm with h1 | h1
+        · simp at h1; exact absurd h1.1 e
+        · exact h1
+      obtain ⟨h', hl, hm''⟩ := lookup_some_of_mem hm'
+      refine ⟨h', ?_, List.mem_cons_of_mem _ hm''⟩
+      simp only [List.lookup]
+      have : (k == k') = false := by simp [e]
+      rw [this]; exact hl
+
+theorem auxHead_some {t : Thm} {k : Name} (h : Gen.auxName? t.n = some k) :
+    ∃ hd : Head, Gen.auxHead t = some (k, hd) ∧ hd.ps = [] := by
+  unfold Gen.auxHead; rw [h]; simp only [Option.bind_eq_bind, Option.bind_some]
+  split <;> exact ⟨_, rfl, rfl⟩
+
+theorem progHeads_ps {kf : Nat} {o : List (String × X × X)} : ∀ p ∈ Gen.progHeadsF kf o, p.2.ps = [] := by
+  intro p hp
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨e, -, hpe⟩ := List.mem_filterMap.mp hp
+    cases hs : sigTy e.2.1 with
+    | none => simp [hs] at hpe
+    | some q =>
+      simp only [hs, Option.map_some, Option.some.injEq] at hpe
+      rw [← hpe]
+  · obtain ⟨t, -, ht⟩ := List.mem_filterMap.mp hp
+    obtain ⟨hd, h1, h2⟩ := auxHead_some (auxHead_name ht)
+    rw [h1] at ht; simp only [Option.some.injEq] at ht; rw [← ht]; exact h2
+
+theorem fragPre_noaux : (Gen.fragPre ++ deqHeads).all (fun q => !isAuxName q.1) = true := by decide +kernel
+
+theorem isAux_of_IsAux {d : Name} {i m : Nat} {k : Name} (h : IsAux d i m k) : isAuxName k = true := by
+  obtain ⟨j, -, -, h⟩ := h
+  rcases h with rfl | rfl | rfl <;> simp [isAuxName, kname, kbname]
+
+theorem isAux_ne {d : Name} {i m : Nat} {k : Name} (h : IsAux d i m k) : k ≠ d := by
+  obtain ⟨j, -, -, h⟩ := h
+  rcases h with rfl | rfl | rfl <;>
+  · intro e; have := congrArg sizeOf e; simp [kname, kbname] at this; omega
+
+/-- **the aux-def conjunct of `pdB`** for a plain def of the program, at the full table -/
+theorem haux_plain (kf : Nat) (o : List (String × X × X)) {n : String} {ty val : X} (he : (n, ty, val) ∈ o)
+    {ps : List Sh} {res : Sh} {b : X} (hs : sigTy ty = some (ps, res)) (hb : strip ps.length val = some b)
+    (hnc : GenR.noNC b = true)
+    (hdr : defRecs (sigOf o) kf (n, ty, val) = (auxEqs (sigOf o) kf (trName n) 0 ps.reverse b).filterMap itRK ++
+      (auxEqs (sigOf o) kf (trName n) 0 ps.reverse b).reverse.filterMap thmRK ++
+      [.pd ps res b (trName n) ((trName n).str "eq") (.regular 1)])
+    (hAT : AT (sigOf o) kf ps.reverse b) :
+    (auxRecs (sigOf o) kf (trName n) 0 ps.reverse b).all (fun p => p.1 != trName n &&
+      (match closeTab (Gen.progHeadsF kf o) p.1 with | some h => h.ps.isEmpty | none => false) &&
+      (groupsOf kf o).any (fun g => (defsOf g).contains p)) = true := by
+  apply List.all_eq_true.mpr
+  intro p hp
+  have hkey := auxRecs_keys (sigOf o) kf (trName n) 0 ps.reverse b p hp
+  obtain ⟨t, ht, y, hy, hm⟩ := auxRecs_defs (sigOf o) kf (trName n) 0 ps.reverse b hAT p hp
+  have hyR : y ∈ o.flatMap (defRecs (sigOf o) kf) :=
+    List.mem_flatMap.mpr ⟨_, he, by rw [hdr]; exact List.mem_append_left _ (List.mem_append_right _
+      (List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr ht, hy⟩))⟩
+  obtain ⟨g, hg, hgy⟩ := gen_mem hyR
+  -- `p.1` is `t`'s aux name
+  obtain ⟨k, hk, -⟩ := thmRK_key' hy
+  have hpk : p.1 = k := by
+    unfold thmRK at hy; rw [hk] at hy; simp only at hy
+    split at hy <;> (cases hy; simp [RK.toG, defsOf] at hm; rw [hm])
+  obtain ⟨hd, hhd, hps⟩ := auxHead_some hk
+  have htA : t ∈ allEqs kf o :=
+    List.mem_flatMap.mpr ⟨_, he, (GenCases.defEqs_plain (k := kf) (sig := sigOf o) hs hb hnc).2 t ht⟩
+  have hph : (k, hd) ∈ Gen.progHeadsF kf o := List.mem_append_right _ (List.mem_filterMap.mpr ⟨t, htA, hhd⟩)
+  have hpre : (Gen.fragPre ++ deqHeads).lookup k = none := by
+    apply Gen.lookup_none_of
+    intro q hq e
+    have := List.all_eq_true.mp fragPre_noaux q hq
+    rw [e, ← hpk, isAux_of_IsAux hkey] at this; cases this
+  obtain ⟨h', hl, hm'⟩ := lookup_some_of_mem hph
+  have htab : closeTab (Gen.progHeadsF kf o) p.1 = some h' := by
+    show (closeTabL _).lookup p.1 = _
+    rw [hpk, closeTabL, Gen.lookup_append_none _ hpre, hl]
+  have hps' : h'.ps = [] := progHeads_ps _ hm'
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, htab, hps', List.isEmpty_nil, and_true]
+  refine ⟨isAux_ne hkey, List.any_eq_true.mpr ⟨g, hg, ?_⟩⟩
+  rw [hgy]; exact List.contains_iff_mem.mpr hm
 
 end Bridge.Close
