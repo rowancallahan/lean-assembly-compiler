@@ -391,37 +391,20 @@ theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emit
           .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
         mentions ((binders 0 di.params []).length - 1) zx = false ∧
         mentions (binders 0 di.params []).length sx = false := by
-  unfold emitXs at h
-  rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : tokens ws with _ | toks <;> rw [h2] at h <;> simp only at h
-  · cases h
-  rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
-    simp only at h
-  · cases h
-  by_cases hn : NumSpec.numOkP as = true
-  · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
-      rw [he] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    cases h
-    intro j n ty v hj
-    have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)) (as.map (·.nres)))) as (sideLets toks, sideNils toks) = some o := he
-    obtain ⟨hl, -⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
-    have hjl : j < as.length := by
-      have := (List.getElem?_eq_some_iff.1 hj).1; omega
-    obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4⟩ :=
-      emitAllL_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
-    rw [hj] at e2
-    simp only [Option.some.injEq, Prod.mk.injEq] at e2
-    obtain ⟨-, rfl, rfl⟩ := e2
-    refine ⟨ds, di, nat, b, e3, fun z s hb => ?_⟩
-    have hz := e4 z s hb
-    subst hb
-    exact ⟨hz, emitDef_noFuel e3 hz⟩
-  · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
-    cases h
+  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  intro j n ty v hj
+  have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)) (as.map (·.nres)))) as (sideLets toks, sideNils toks) = some o := he
+  obtain ⟨hl, -⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
+  have hjl : j < as.length := by
+    have := (List.getElem?_eq_some_iff.1 hj).1; omega
+  obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4⟩ :=
+    emitAllL_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
+  rw [hj] at e2
+  simp only [Option.some.injEq, Prod.mk.injEq] at e2
+  obtain ⟨-, rfl, rfl⟩ := e2
+  refine ⟨ds, di, nat, b, e3, fun z s hb => ?_⟩
+  have hz := e4 z s hb
+  subst hb
+  exact ⟨hz, emitDef_noFuel e3 hz⟩
 
 end Bridge.Gen.NoContZ
