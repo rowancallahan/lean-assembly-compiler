@@ -34,8 +34,8 @@ lpOk_emitXs_ge and hdBs_full, ENTRY-SRC lp-ann, PROGCK-ALT-B FullLpA / AuxIte.
 
 | step | owner | status |
 |---|---|---|
-| `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf (renameProg o)` | ALT-C | open (base: this branch) |
-| `Bridge.Close.sufOften_emitXs h : SufOften o`, module Bridge.Close.SufOftenEmit (BridgeReal root) | ENTRY-SRC, keep_round1_fullok-sufoften | open, `_of_lp` form ETA ~10:30Z |
+| `lpSlice_emitXs h` (Close/FullLpMain) | ALT-C | DONE (@405e9aa7, merged) |
+| `Bridge.Close.sufOften_emitXs h : SufOften o`, module Bridge.Close.FullLpMain (BridgeReal root); also `progCkE_emitXs` | ALT-C | DONE (@405e9aa7, merged; ENTRY-SRC SufOftenEmit cancelled) |
 | merge onto keep_round1_final-green-f @0a0f633a, BridgeReal + Main `lake build Joint` | CLOSE-PORT (keep_round1_fullok-green-trial; @fef62af0 already = green 802b8dde + this branch's content, green) | repeat for final sha |
 | drop hsuf from nano_close, clean 5-step check | INTEGRATOR | waits on sha |
 
