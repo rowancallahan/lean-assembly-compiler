@@ -12,6 +12,12 @@ Scripts: `denotes_real/check_prelude.sh`, `denotes_real/check_theorem.sh [outdir
 The Lean-kernel results are NOT covered by a soundness theorem (con-leche's are: a file declaring `False` is never accepted in `--verified`).
 The (P)×(L) cell is leanchecker on the module TinyG.lean (the prelude without `preludeX`/drops); `preludeX` is only seen by con-leche.
 
+### Status on keep_round1_final-green @445450a (merged as 8a1e2b6)
+(P)×(C) accept: `check_prelude.sh` with `REEXPORT=1` (re-export of TinyG.lean reproduces tinyg.ndjson sha 42c7672b…; 2836 constants, PreOk true, 2m27).
+(T)×(L) **REJECT**, (T)×(C) **REJECT**: both fail at `ExprSpec.emit.eq_def` (declared in module `Nano.Expr.Correct`; `leanchecker --fresh Nano.Expr.Correct` reproduces,
+`leanchecker --fresh Nano.Expr.ExprSpec` passes): "(kernel) application type mismatch" / con-leche "application type mismatch at theorem ExprSpec.emit.eq_def".
+Lean's own build accepted it. The table above (cdce74c) was green; the regression came with the emit change (context record gained `di.res`, fuel flag; Correct.lean edits).
+
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
 It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `42c7672b…`, PreludeX.lean) or if the constant count is not 2836; `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
