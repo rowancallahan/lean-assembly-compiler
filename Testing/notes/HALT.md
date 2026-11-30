@@ -33,7 +33,7 @@ toolchains unchanged). The older `keep_round1_halt` / `-halt-sail` are supersede
 | Sail ARM (Arm.Halt, ArmSail.Top/TopN) | GREEN: 521 jobs, 0 errors; axioms of step_none, armSail_halts, C_correct_armSail and C_runs_native_release_armSail are propext, Classical.choice, Quot.sound | S5 @ halt2-sail 80bc91f + 2 `rfl` (Lean 4.35.0-rc3, the armv9-lean toolchain) |
 | Main Joint / JointCloseDM / JointCloseSail | building | S5 @ halt2-sail |
 | rebase onto INTEGRATOR's final green (no SufOften) | done: halt2 @ 299b9ef on 6b14e88, clean (9 commits, no conflicts). DM rebuilt + leanchecker exit 0 on halt2 | |
-| root build on halt2 | slot 6 halt5 @ 299b9ef filed | |
+| root build on halt2 | GREEN: full root build (859 jobs), review_axioms OK, `leanchecker --fresh Nano.Main.RvTop` exit 0 | slot 6 halt5 @ 299b9ef |
 | leanchecker | DM: `--fresh` Blocks.ArmDMRelease and Blocks.ArmDMETop clean (~16 min each); HaltDM/ArmDMTop/ArmDMRelease exit 0 | local 4.34.1 @ 2754e3e |
 
 ## Log
@@ -48,3 +48,4 @@ toolchains unchanged). The older `keep_round1_halt` / `-halt-sail` are supersede
   Upstream Joint* theorems (nano_close_ck, nano_correct*) go through Finishes/entrySrc, so they get Halted with no edit.
 * 10:30 DM on halt2: build up to date (604 jobs), leanchecker exit 0.
 * 10:32 Sail ARM green (S5): ie_none/step_none needed a final `rfl` (`Backtrackable.restore X (save Y) = X`).
+* 10:36 slot 6 halt5 (299b9ef, rebased): full root build green, axioms OK, leanchecker --fresh RvTop clean.
