@@ -377,6 +377,9 @@ such that, for every run that is compiled, does not stop at the capacity, starts
 memory, there is an output `out` with: the emitted main applied to `input` denotes what `out` denotes, and, if `out`
 fits the output block, the machine finishes with `out` there.
 TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the emitted expressions).
+SET THEORY: `V` is any `SetTheory V` (ZF with an ω-chain of Tarski–Grothendieck universes), exactly as con-leche's own
+`model_exists` is stated; con-leche ships no instance, and none can be built in Lean without assuming ω inaccessibles
+(Testing/notes/REVIEW.md §SetTheory instance).
 NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
 values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
 Testing/notes/REVIEW.md §Degenerate models. -/
