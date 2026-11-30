@@ -206,8 +206,9 @@ nkCheck bytes = true → ∃ ds env, parse bytes = .ok ds ∧ Cached.checkDecls 
 
 **What L2/L3 need beyond L1.**
 1. **Constructs.**
-   * 533 inductive blocks against 127. Coverage of the inductive shapes (structures, nested and mutual blocks,
-     indexed families from Spec/Arm) is measured by the callgrind run on the full export (running now; §6 method).
+   * 533 inductive blocks against 127. Measured (§6, M0 part 2): the full export adds mutual blocks (10),
+     nested-inductive recursor rules (5 nested types) and string literals. All three are required at L3,
+     because Spec-side and core types use them (`ExprSpec.Ev/EvB/EvL`, `ExprSpec.Na`, `ParSpec.Nd`, `Lean.Syntax`).
    * Nat literals above 64 bits: `reduceNat` and `litToCtorIfNat` on multi-word naturals. `nk` needs limb arithmetic
      on `Buf`s (CONLECHE_SUBSET.md G6), proved against `Nat` ops.
    * More `letE` (annotate) and projections; the same code paths, more volume.
@@ -243,7 +244,10 @@ nkCheck bytes = true → ∃ ds env, parse bytes = .ok ds ∧ Cached.checkDecls 
     reclamation. Differential runs on growing dependency-closed slices of the Joint export.
   - **M8** (L3): streaming input (needs the Spec decision); a full run per final theorem against
     `con-leche --verified`.
-* M7 and M8 are not estimated until the L3 coverage run is in. A first guess is +40–80 d, mostly M7.
+* Estimate after the L3 coverage run (§6, M0 part 2): M7 +35–60 d (multi-word Nat ≈ 10–15 d; mutual + nested
+  installer and `pinArgsI` paths ≈ 15–25 d; string literals ≈ 3 d; reclamation ≈ 7–15 d). M8 +15–30 d once the Spec
+  input decision is made. Total +50–90 d; the extra function count is small (6), but mutual/nested installation
+  carries the heaviest refinement proofs in the installer.
 
 ## 8. Co-design of our proofs for checkability (owner, 2026-11-30)
 
@@ -318,13 +322,18 @@ kernel terms. Fewer checker features are then needed, and runs are faster.
    * `simp` closing big goals leaves big `Eq.mpr` chains: state intermediate lemmas instead.
    * `decide`/`omega` are already small here (≈ 2.7 k nodes); keep `decide +kernel` off large data.
 5. **Nat literals ≤ 64 bits** where possible.
-   * One 65-bit literal occurs, probably `2^64`; to be located.
+   * Located (§6, M0 part 2): six literals ≥ 2^64 − 2. Those above 64 bits are in core's `USize.size_eq` (2^64)
+     and in con-leche's `satSucc_lt` / `toNat_sub_one` proofs (2^64 + 1, 2^65 − 2). None are ours.
+   * With the con-leche boundary (rule 1), core's 2^64 remains, so `nk` needs multi-word literals anyway (M7).
    * Literals above 64 bits force multi-word arithmetic in the checker (M7). Write `2^64` as `UInt64.size`, or as a
      computed `Nat.pow` the kernel does not need to evaluate.
 6. **Simple inductive shapes in our code.**
    * Structures and plain enumerations only.
    * No nested or mutual inductives, no indexed families unless needed.
-   * The L3 callgrind coverage run (in progress) will list which shapes con-leche's installer sees, and from whom.
+   * Measured (§6, M0 part 2). Ours: mutual `Bridge.Real.Engine.HasTy/ArgsTy` and `Conv/ConvL`, mutual
+     `NanoMain.TyN/TyL`, nested `Bridge.Close.RK`. Avoiding these does not remove the checker work, because Spec and
+     core need the same shapes. Merging them is therefore low priority and should be done only where it simplifies
+     a proof anyway.
 
 **Process.**
 * Rules 2–6 apply to new bridge/nano proofs.
@@ -384,6 +393,46 @@ projections, Nat literals) and the inductive installer, nested positivity includ
   `CoreC.lean`, only if M3 needs it.
 * The memo-iteration check for R2.
 * The total allocation for R4 (`--tool=massif`, or the RSS above: 0.07 GiB peak).
+
+### M0, part 2: L3 coverage on the full `nano_correct` export (2026-11-30)
+
+**Method.**
+* The same callgrind method as part 1, on `con-leche --verified --jobs=1` with the 777 MB export.
+* The run hit its 7000 s cap (835 G instructions).
+* Phase A completed (41,840 `annotDeclStep`). Phase B got through 34,806 `checkPending` calls of ≈ 41.8 k (≈ 83%).
+* Data: `Testing/depfree/m0/joint_calls.json` (incoming calls per con-leche function).
+
+**Result: 6 functions beyond tinyg.**
+
+| function | shape |
+|---|---|
+| `checkBlockDomsAtF` (block-agree spec), `memberIdxAt?`, `ctorMember?` | mutual inductive blocks (parameter agreement, positivity and ctor membership across members) |
+| `Cached.pinArgsI`, `Expr.instSpineC` | nested-inductive recursor rules (pin instantiation) |
+| `strLitToConstructor` | string literals reduced to `String.mk` |
+
+* All else that the partial run reached was already reached on tinyg. The 217 functions that stay uncalled are
+  mostly reduce-op pins, shapeless blocks and driver/IO code.
+* Volume grows, not breadth: `reduceNatI` 16 M calls (tinyg 89 k), `readNatAt` 42 M, 530 inductive blocks checked.
+
+**Shapes in the export, from the inductive records.**
+* Mutual (10 blocks):
+  - `ExprSpec.Ev/EvB/EvL`, `NanoMain.TyN/TyL`;
+  - `Bridge.Real.Engine.HasTy/ArgsTy`, `Conv/ConvL`;
+  - con-leche's `Rules.*` (6 members);
+  - the `.below` companions of all of these.
+* Nested (5): `ParSpec.Nd`, `ExprSpec.Na`, `Lean.Syntax`, `Bridge.Close.RK`, `ConLeche.PosTree`.
+* Reflexive (6): `Acc`, `ConLeche.Denotes`, `Tower.TeleS`, `Rules.*`, `SetTheory.BT`.
+
+**Big literals.**
+* There are 6 literals ≥ 2^64 − 2.
+* The ones above 64 bits: `USize.size_eq` (2^64, core) and con-leche's private `satSucc_lt` / `toNat_sub_one`
+  proofs (2^64 + 1, 2^65 − 2).
+
+**Consequences.**
+* L3 needs the mutual and nested installer paths and string literals; Spec and core use them, so co-design cannot
+  remove them.
+* It needs multi-word literals as well, because core's 2^64 remains after the con-leche boundary.
+* The M7 estimate is in §7.
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
