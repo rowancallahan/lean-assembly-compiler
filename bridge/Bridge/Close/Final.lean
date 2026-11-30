@@ -7,6 +7,7 @@ Conclusion: there is a model `M` of that env such that
   defs by their values;
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
+import Bridge.Close.Prelude
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -35,11 +36,30 @@ theorem thm_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) 
     obtain ⟨c, hf, -, han⟩ := hst _ hd cv rfl
     exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
 
+theorem def0_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {T : Expr}
+    (h : preDef0B pre n T = true) :
+    ∃ c, env.find? n = some c ∧ c.toConstantVal.levelParams = [] ∧ c.toConstantVal.type.resetMeta = T := by
+  obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
+  match d, hd, hp with
+  | .defnDecl cv v hint, hd, hp =>
+    simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hp
+    obtain ⟨c, hf, hlp, han⟩ := hst _ hd cv rfl
+    exact ⟨c, hp.1.1 ▸ hf, hlp.trans hp.1.2, by rw [han, hp.2]⟩
+
+theorem thm0_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {stmt : Expr}
+    (h : preThm0B pre n stmt = true) :
+    ∃ c, env.find? n = some c ∧ c.toConstantVal.levelParams = [] ∧ c.toConstantVal.type.resetMeta = stmt := by
+  obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
+  match d, hd, hp with
+  | .thmDecl cv v, hd, hp =>
+    simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hp
+    obtain ⟨c, hf, hlp, han⟩ := hst _ hd cv rfl
+    exact ⟨c, hp.1.1 ▸ hf, hlp.trans hp.1.2, by rw [han, hp.2]⟩
+
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
     (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
-    {K kf : Nat} (hok : ProgCk K kf o = true)
-    (hIdeq : ∀ M : Model V envPre, CvalParams M → HeadSem M (nm "instDecidableEqBool") ideqHead) :
+    {K kf : Nat} (hok : ProgCk K kf o = true) :
     ∃ M : Model V (envClose envPre kf o), CvalParams M ∧
       (∀ e ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (envClose envPre kf o) φ ρ (tr e.2.2) (M.cval (trName e.1) φ)) ∧
@@ -49,7 +69,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
-  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hskel⟩ := hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hskel⟩ := hpreOk
   simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
   obtain ⟨hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
   have hnd' := of_decide_eq_true hnd
@@ -110,7 +130,11 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     simp only [deqHeads, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
     · exact hDec
-    · exact hIdeq M0 hP0
+    · simp only [preIdeqB, Bool.and_eq_true] at hideq
+      obtain ⟨⟨hI, hT⟩, hDE⟩ := hideq
+      exact ideq_headSem hP0 hnat (def0_stored hst0 hI) (thm0_stored hst0 hT)
+        (headSem_defn hst0 M0 (Gen.of_hasDefn hDE) (by decide +kernel)) hDec
+        (fragPreSemM acc hnat M0 hpre (nm "Bool", boolHead) (by decide +kernel) (by decide)) hEqS
   -- the table before any record: the prelude's heads
   have htab0 : TabOk M0 (tabB (closeTab (Gen.progHeadsF kf o)) (groupsOf kf o)) := by
     intro n hd hn
@@ -202,5 +226,13 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     rw [hxe.1.1, hxe.2] at this
     exact this
   | t n s pf => simp at hxe
+
+/-- **the one prelude fact, checked once by check_prelude.sh** (on the bytes of Testing/denotes_real/tinyg.ndjson):
+the prelude stream is `closePre tinyg`, con-leche (`.verified`, `closePins`) accepts it as `envPre`, and the
+prelude-only Bool `PreOk` holds on it. -/
+structure PreludeOk (tinyg : ByteArray) (pre : Array Declaration) (envPre : Env) : Prop where
+  parse : closePre tinyg = .ok pre
+  acc : Cached.checkDecls .verified closePins pre = .ok envPre
+  ok : PreOk pre = true
 
 end Bridge.Close
