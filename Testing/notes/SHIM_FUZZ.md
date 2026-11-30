@@ -85,4 +85,7 @@ nothing and B2's rejection is the specified behaviour. The fuzzer's `semrun_batc
 (lexAll → refParse → o41 → Sem). FIXED: it now runs lexAll → DsSpec.ds → refParse → NumSpec.numOkP → o41 → Sem,
 as pOf does (new results `REJ desugar`, `REJ num`). Seed 2 rerun with the fixed reference: OK 495, RESOURCE 25,
 REJ 170, GAP 0, ALARM 0, i.e. all 113 former GAPs are now REJ on both sides. No B2 refresh is needed.
+All seeds rerun with the fixed reference (programs × 4 inputs; OK/RESOURCE count runs, REJ counts programs):
+seed 2: OK 495 RESOURCE 25 REJ 170; seed 3: OK 494 RESOURCE 30 REJ 169; seed 4: OK 457 RESOURCE 35 REJ 177;
+seed 5: OK 517 RESOURCE 39 REJ 161; seed 6: OK 506 RESOURCE 46 REJ 162. GAP 0 and ALARM 0 on all 1,500 programs.
 Also not done: shrinking (qfuzz does not minimise); NIN > 4; the BIG far-address mode of armfuzz.py.
