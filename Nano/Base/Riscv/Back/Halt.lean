@@ -19,7 +19,7 @@ theorem fetch_none {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC 
   have := access0 hal; have := access1 hal; have := aligned_v hal; have := aligned_p hal
   have := in_ram (n := 4) (by decide) hlo hhi
   sail_eval [*, hartSupports, matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]
-  all_goals rfl
+  all_goals simp only [bits_of_virtaddr_mk, bits_of_physaddr_mk, zero_extend_64, addInt_zero]
 
 theorem run_none {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
     (hn : s.mem[pc.toNat]? = none) : ∃ e s', run_hart_active 0 s = .error e s' := by
