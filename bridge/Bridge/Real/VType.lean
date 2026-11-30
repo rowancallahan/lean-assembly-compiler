@@ -50,7 +50,7 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
   | (.c "Prod.casesOn" _, [_, _, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
     | some (.p l r) => if T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none
     | _ => none
-  | (.c "Nat.casesOn" _, [_, _, z, .lam _ s]) => match rec Γ z, rec (.nt :: Γ) s with
+  | (.c "Nat.casesOn" _, [_, .bv _, z, .lam _ s]) => match rec Γ z, rec (.nt :: Γ) s with
     | some a, some b => if a = b then some a else none
     | _, _ => none
   | (.c "List.nil" _, [_]) => some .ls
@@ -211,6 +211,20 @@ theorem xsh_mono {sig : String → Option (List Sh × Sh)} :
     simp only [xsh] at hx ⊢; exact xshApp_mono (fun _ _ _ h => xsh_mono h) hx
   | k + 1, Γ, .lam _ _, s, hx | k + 1, Γ, .pi _ _, s, hx | k + 1, Γ, .nat _, s, hx => by simp [xsh] at hx
 
+theorem natCases_bv {sig : String → Option (List Sh × Sh)} (hs : sig "Nat.casesOn" = none) {rec : List Sh → X → Option Sh}
+    {Γ : List Sh} {ls : List Nat} {M d z T s : X} {sh : Sh}
+    (hx : xshApp sig rec Γ (apps (.c "Nat.casesOn" ls) [M, d, z, .lam T s]) = some sh) : ∃ i, d = .bv i := by
+  simp only [xshApp, spine_c] at hx
+  split at hx
+  all_goals first
+    | (exfalso; simp_all; done)
+    | (rename_i heq; simp only [Prod.mk.injEq, X.c.injEq, List.cons.injEq] at heq; exact ⟨_, heq.2.2.1⟩)
+    | skip
+  rename_i _ n ls' as _ _ _ _ _ _ _ heq
+  simp only [Prod.mk.injEq, X.c.injEq] at heq
+  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
+  simp [binNames, hs, primSig] at hx
+
 section
 variable {P : Prog} {sig : String → Option (List Sh × Sh)} (hP : ProgSh P sig)
 include hP
@@ -301,7 +315,9 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
     cases k with
     | zero => simp [xsh] at hx
     | succ k =>
-      rw [xsh_apps] at hx; simp only [xshApp, spine_c] at hx
+      rw [xsh_apps] at hx
+      obtain ⟨i, rfl⟩ := natCases_bv (hP.noRes "Nat.casesOn" (by decide)).2 hx
+      simp only [xshApp, spine_c] at hx
       split at hx
       · rename_i a b ha hb
         split at hx
@@ -312,7 +328,9 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
     cases k with
     | zero => simp [xsh] at hx
     | succ k =>
-      rw [xsh_apps] at hx; simp only [xshApp, spine_c] at hx
+      rw [xsh_apps] at hx
+      obtain ⟨i, rfl⟩ := natCases_bv (hP.noRes "Nat.casesOn" (by decide)).2 hx
+      simp only [xshApp, spine_c] at hx
       split at hx
       · rename_i a b ha hb
         split at hx

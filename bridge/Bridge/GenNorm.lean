@@ -112,10 +112,10 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × 
         | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s) =>
           if fi + 1 = ps.length ∧ ps.head? = some .nt then
             let rest := ps.tail
-            -- n_zero : ∀ rest, n 0 rest = z[fuel := 0]
-            let zSub := (List.range rest.length).map .bvar ++ [.const natZeroName []]
+            -- n_zero : ∀ rest, n 0 rest = z[fuel := 0]  (the literal `0`, as the value encodings)
+            let zSub := (List.range rest.length).map .bvar ++ [.lit (.natVal 0)]
             [⟨name.str "zero", rest.map trS, AddOne.L1, trS res,
-                apps (.const name []) (.const natZeroName [] :: bvarsE rest.length),
+                apps (.const name []) (.lit (.natVal 0) :: bvarsE rest.length),
                 substB zSub (N ps.reverse z)⟩,
              ⟨name.str "succ", (Sh.nt :: rest).map trS, AddOne.L1, trS res,
                 apps (.const name []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length),
