@@ -1,7 +1,7 @@
 /- Halting on the Sail ARM model: at a 4-aligned `VaOK` PC whose first byte is absent from Sail's memory map, the
 instruction fetch's `readByte` throws `OutOfMemoryRange` (a Sail `Error`, not a `.User` exception). The model's
 `sailTryCatch`es only catch `.User`, so `step_model` ends in `.error`. Mirrors `memread_ok`/`fetch_ok`/`ie_ok`/`step_ok`.
-DRAFT: not yet checked against the built model (needs /home/user/armv9-lean). -/
+fetch_none checked (S5); ie_none/step_none pending. -/
 import Arm.Step
 open Armv9 Armv9.Functions Sail Sail.ConcurrencyInterfaceV1
 set_option maxRecDepth 1000000
@@ -39,7 +39,8 @@ theorem memread_none (va : BitVec 64) (hva : VaOK va.toNat) (hal : va.toNat % 4 
 
 theorem fetch_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
     (hal : pc.toNat % 4 = 0) (hn : s.mem.get? pc.toNat = none) (x : BitVec 64) :
-    ∃ s', __FetchInstr x s = .error (.OutOfMemoryRange pc.toNat) s' := by
+    __FetchInstr x s = .error (.OutOfMemoryRange pc.toNat)
+      { s with regs := ((s.regs.insert .BTypeCompatible false).insert .__InstructionStep false).insert .InGuardedPage false } := by
   have := ifetch_ok hc; have := u_InstrEnc; have := u_ExceptionRecord; have := u_int
   have : BitVec.setWidth 2 pc = 0#2 := by apply BitVec.eq_of_toNat_eq; simp; omega
   have hc1 : Pins (s.regs.insert .BTypeCompatible false) := (pins_insert _ rfl).2 hc
@@ -48,36 +49,39 @@ theorem fetch_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : Va
   have := memread_none (s := { s with regs := (s.regs.insert .BTypeCompatible false).insert .__InstructionStep false }) hc2 pc hlt hal hn
   pins
   simp only [__FetchInstr, SetBTypeCompatible, AArch64_CheckPCAlignment, ThisInstrAddr, PC_read, AArch64_CheckIllegalState, choice_unit] at *
-  refine ⟨_, ?_⟩
   esimp
 
+/-- the registers `__InstructionExecute` has written when its fetch fails -/
+def failRegs (m : Regs) : Regs :=
+  ((((m.insert .ShouldAdvanceIT false).insert .ShouldAdvanceSS true).insert .BTypeCompatible false).insert
+    .__InstructionStep false).insert .InGuardedPage false
+
+/-- `__InstructionExecute` at an absent PC: the fetch's `OutOfMemoryRange` passes through the `sailTryCatch`
+(which only handles `.User` exceptions); the state is the one `ie_ok` reaches before decode -/
 theorem ie_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
     (hal : pc.toNat % 4 = 0) (hn : s.mem.get? pc.toNat = none) :
-    ∃ s', __InstructionExecute () s = .error (.OutOfMemoryRange pc.toNat) s' := by
+    __InstructionExecute () s = .error (.OutOfMemoryRange pc.toNat) { s with regs := failRegs s.regs } := by
   have hc1 : Pins ((s.regs.insert .ShouldAdvanceIT false).insert .ShouldAdvanceSS true) :=
     (pins_insert _ rfl).2 ((pins_insert _ rfl).2 hc)
-  obtain ⟨sf, hf⟩ := fetch_none (s := { s with regs := (s.regs.insert .ShouldAdvanceIT false).insert .ShouldAdvanceSS true })
+  have hf := fetch_none (s := { s with regs := (s.regs.insert .ShouldAdvanceIT false).insert .ShouldAdvanceSS true })
     hc1 pc (by simpa [Std.ExtDHashMap.get?_insert] using hpc) hlt hal hn pc
   simp only [choice_unit] at hf
   have := @halted_ok; have hi := @insert_self; have := u_InstrEnc; pins
-  simp only [__InstructionExecute, EDSCR_write, EDSCR_read, _update_EDSCR_Type_PipeAdv, edscrV, ThisInstrAddr,
-    sailTryCatch, EStateM.tryCatch]
-  refine ⟨_, ?_⟩
+  simp only [__InstructionExecute, EDSCR_write, EDSCR_read, _update_EDSCR_Type_PipeAdv, edscrV, ThisInstrAddr, failRegs]
   gsimp
 
 /-- **no step at an absent PC**: the whole `step_model` fails -/
 theorem step_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
     (hal : pc.toNat % 4 = 0) (hn : s.mem.get? pc.toNat = none) {b : BranchType}
     (hb : s.regs.get? .Branchtypetaken = some b) (hbr : (b == .BranchType_RESET) = false) :
-    ∃ e s', stepModel s = .error e s' := by
+    stepModel s = .error (.OutOfMemoryRange pc.toNat) { s with regs := failRegs (s.regs.insert .SEE (-1 : Int)) } := by
   have hc0 : Pins (s.regs.insert .SEE (-1 : Int)) := (pins_insert _ rfl).2 hc
-  obtain ⟨s1, hie⟩ := ie_none (s := { s with regs := s.regs.insert .SEE (-1 : Int) }) hc0 pc
+  have hie := ie_none (s := { s with regs := s.regs.insert .SEE (-1 : Int) }) hc0 pc
     (by simpa [Std.ExtDHashMap.get?_insert] using hpc) hlt hal hn
   have := halted_ok (s := { s with regs := s.regs.insert .SEE (-1 : Int) }) hc0
   have := take_ok (s := { s with regs := s.regs.insert .SEE (-1 : Int) }) hc0; have := u_InterruptReq
   simp only [choice_unit] at *
-  simp only [stepModel, __TopLevel, sailTryCatch, EStateM.tryCatch]
-  refine ⟨_, _, ?_⟩
+  simp only [stepModel, __TopLevel]
   esimp
 
 end
