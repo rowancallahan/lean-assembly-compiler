@@ -7,7 +7,8 @@ binder annotations.
 * `pcases_mk`: `∀ A B (M : A × B → Type) (f : ∀ a b, M (a, b)) a b, Prod.casesOn (a, b) f = f a b`
 * `nrec_zero`: `∀ (M : Nat → Type) z s, Nat.rec z s 0 = z`
 * `nrec_succ`: `∀ (M : Nat → Type) z s n, Nat.rec z s (n+1) = s n (Nat.rec z s n)`
-* `deq_u64_eq` / `deq_nat_eq`: `∀ a b, deq.u64 a b = instDecidableEqBool (a == b) true` -/
+* `deq_u64_eq` / `deq_nat_eq`: `∀ a b, deq.u64 a b = instDecidableEqBool (a == b) true`
+* `deceq_bool`: `DecidableEq Bool = ∀ a b : Bool, Decidable (a = b)` (in `Sort 1`) -/
 import Bridge.Gen.Frag
 
 namespace Bridge.Close
@@ -71,12 +72,21 @@ def deqStmt (T : Expr) (beq deq : Expr → Expr → Expr) : Expr :=
 def deqPf (T : Expr) (beq : Expr → Expr → Expr) : Expr :=
   lamD [T, T] (reflT L1 (decT (eqBC (beq (.bvar 1) (.bvar 0)))) (instDEqBoolT (beq (.bvar 1) (.bvar 0))))
 
+/-- `DecidableEq Bool = ∀ a b : Bool, Decidable (a = b)`: the unfolding of `DecidableEq` at `Bool`, as an equation
+of types (con-leche checks it by one δ-step; the Model has no δ, so the head of `instDecidableEqBool` reads it) -/
+def deceqL : Expr := .app (.const (nm "DecidableEq") [L1]) NanoLDen.boolTy
+def deceqR : Expr :=
+  piD [NanoLDen.boolTy, NanoLDen.boolTy] (decT (eqT L1 NanoLDen.boolTy (.bvar 1) (.bvar 0)))
+def deceqStmt : Expr := eqT (.succ L1) T1 deceqL deceqR
+def deceqPf : Expr := reflT (.succ L1) T1 deceqL
+
 /-- the extra prelude records -/
 def preludeX : List Declaration :=
   [.thmDecl ⟨nm "pcases_mk", [], pcasesMkStmt⟩ pcasesMkPf,
    .thmDecl ⟨nm "nrec_zero", [], nrecZeroStmt⟩ nrecZeroPf,
    .thmDecl ⟨nm "nrec_succ", [], nrecSuccStmt⟩ nrecSuccPf,
    .thmDecl ⟨nm "deq_u64_eq", [], deqStmt u64C beqUC deqUC⟩ (deqPf u64C beqUC),
-   .thmDecl ⟨nm "deq_nat_eq", [], deqStmt natC beqNatC deqNC⟩ (deqPf natC beqNatC)]
+   .thmDecl ⟨nm "deq_nat_eq", [], deqStmt natC beqNatC deqNC⟩ (deqPf natC beqNatC),
+   .thmDecl ⟨nm "deceq_bool", [], deceqStmt⟩ deceqPf]
 
 end Bridge.Close
