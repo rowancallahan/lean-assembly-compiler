@@ -1,6 +1,7 @@
 /- CLOSE-B: `Close.CloseOk` on the GenFragE2E programs, by #eval (NOT a proof). Prelude: tinyg.ndjson minus `m`/`m_eq`,
 plus `Close.preludeX`. Run from bridge/: `lake env lean ../Testing/denotes_real/CloseE2E.lean`. Prints each conjunct. -/
 import Bridge.Close.Final
+import Bridge.Close.Prelude
 import Bridge.Close.PreludeX
 import Bridge.Gen.Write
 open Bridge.Real.NanoDen (nm)
@@ -46,3 +47,10 @@ def main' : IO Unit := do
         !kindB (tabB tabF ((L.drop i).map RK.toG)) fragEqs K (sigOf o) kf R (L.getD i (.aux ⟨.anonymous, [], .zero, .bvar 0, .bvar 0, .bvar 0⟩ .anonymous .abbrev))
       IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; fresh {(recNames R).all (fun n => !preName n)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L} (bad {bad}); orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr e.2.1) (Bridge.Real.tr e.2.2))}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCk {ProgCk K kf o}"
 #eval main'
+
+-- the prelude as `Close.closePre` defines it: the same stream as above, and PreOk holds on it
+#eval show IO Unit from do
+  let bytes ← IO.FS.readBinFile "../Testing/denotes_real/tinyg.ndjson"
+  let .ok pre := closePre bytes | throw (IO.userError "closePre failed")
+  unless PreOk pre do throw (IO.userError "PreOk (closePre tinyg) = false")
+  IO.println s!"closePre: {pre.size} decls; PreOk true"
