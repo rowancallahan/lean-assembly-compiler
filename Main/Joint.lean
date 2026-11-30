@@ -107,7 +107,8 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
-/-- **THE END-TO-END THEOREM, checker-free per program** (machine-generic).
+/-- **The end-to-end theorem at given fuels `K kf`, from the evaluable check `Close.ProgCkE`** (machine-generic;
+`nano_close` below chooses the fuels and needs only `Close.SufOften`).
 
 * **The one prelude fact** `hpre : Close.PreludeOk pre envPre`: con-leche (`.verified`, `Close.closePins`) accepts the
   prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
@@ -119,7 +120,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   name), so they are fresh against any prelude by construction. `ProgCkE` is the part of the program-only
   Bool `ProgCkN` (reads no stream) not yet proved for every accepted program: `allSuf`, `fragThms` ok, `progOkB`,
   `kbOkB` on the renamed program. The other conjuncts are theorems (`Close.progCkN_of_emit`). `ProgCkE`
-  is the one hypothesis beyond the target (Testing/notes/FINAL_STATUS.md); `nano_close_ck` takes `ProgCkN` whole.
+  is the one hypothesis beyond the target (Testing/notes/FINAL_STATUS.md); `nano_close_ckN` takes `ProgCkN` whole.
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
 * (δ) `M` interprets every emitted def by its EMITTED value (`Gen.genDef`'s: `val` itself, or for a fuel
@@ -137,7 +138,7 @@ Quantitative assumptions carried by the back-end premises (see Testing/notes/REV
 * `NoCap src inp`: no buffer reaches `κC = 2^21` words in the reference semantics `Sem` (checked by running
   `Sem`; not derived from sizes);
 * `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, an existential bound, not a computed one. -/
-theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -160,10 +161,10 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
-/-- **`nano_close` with the fuels chosen inside** (ENTRY-SRC): the one program hypothesis is `Close.SufOften o`, i.e.
+/-- **THE END-TO-END THEOREM** (fuels chosen inside; `nano_close_ck` below with `hE`): the one program hypothesis is `Close.SufOften o`, i.e.
 `ProgCkE`'s `allSuf` conjunct at arbitrarily large fuels; the other conjuncts of `ProgCkE` hold for every accepted
 program from some fuel on (`ProgCkFacts.emitXs_progCk_facts_ev`, `Close.progCkE_of_suf`). -/
-theorem nano_close_suf (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -179,11 +180,11 @@ theorem nano_close_suf (V : Type w) [SetTheory V] {machine : Machine} {compile :
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
-  exact ⟨kf, nano_close V H src hemit hpre hE⟩
+  exact ⟨kf, nano_close_ck V H src hemit hpre hE⟩
 
-/-- `nano_close` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
+/-- `nano_close_ck` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
 evaluates), without using the ∀-program lemmas. -/
-theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -208,7 +209,7 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
 fact (`PreludeOk`) and the same program-only check; the machine half is `entrySrc_loaded`. -/
-theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -230,10 +231,10 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
-/-- **`nano_close_loaded` with the fuels chosen inside** (ENTRY-SRC): the one program hypothesis is `Close.SufOften o`, i.e.
+/-- **THE END-TO-END THEOREM with a loader contract** (fuels chosen inside; `nano_close_loaded_ck` with `hE`): the one program hypothesis is `Close.SufOften o`, i.e.
 `ProgCkE`'s `allSuf` conjunct at arbitrarily large fuels; the other conjuncts of `ProgCkE` hold for every accepted
 program from some fuel on (`ProgCkFacts.emitXs_progCk_facts_ev`, `Close.progCkE_of_suf`). -/
-theorem nano_close_loaded_suf (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -249,11 +250,11 @@ theorem nano_close_loaded_suf (V : Type w) [SetTheory V] {machine : Machine} {Xp
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
-  exact ⟨kf, nano_close_loaded V H src hemit hpre hE⟩
+  exact ⟨kf, nano_close_loaded_ck V H src hemit hpre hE⟩
 
-/-- `nano_close_loaded` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
+/-- `nano_close_loaded_ck` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
 evaluates), without using the ∀-program lemmas. -/
-theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
