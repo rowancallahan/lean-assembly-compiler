@@ -1,7 +1,7 @@
 /- Generator end to end (run from bridge/: `lake env lean ../Testing/denotes_real/GenE2E.lean`).
 For each nano source: emitXs → genProg → gen → writeAll after the general prelude (tinys.ndjson minus the
-growth steps' test-program records) → con-leche's parse → checkDecls → GenOkC. Writes gen_<name>.ndjson to
-bridge/_tmp/gen/ for the con-leche binary. NOT proofs. -/
+growth steps' test-program records) → con-leche's parse → GenOkS/GenOkP/GenOkC. Writes gen_<name>.ndjson to
+bridge/_tmp/gen/; then run accept_gen.sh (the con-leche binary). NOT proofs. -/
 import Bridge.Gen.Write
 import Bridge.Gen.Prog
 import Bridge.Gen.Check
@@ -32,8 +32,8 @@ def runOne (pre : Array String) (tag : String) (o : List (String × ExprSpec.X �
   IO.FS.writeFile s!"_tmp/gen/gen_{tag}.ndjson" out
   let ds ← parseDs out
   let ok := GenOkC K (defs.map Defn.head) (eqns.map Eqn.thm) ds
-  let acc := match Cached.checkDecls .verified natOpPinSets ds with | .ok _ => "accepted" | .error _ => "REJECTED"
-  IO.println s!"[{tag}] {defs.length} defs, {eqns.length} eqns; {acc}; GenOkC = {ok}"
+  -- acceptance: the con-leche binary (accept_gen.sh); `checkDecls` by #eval takes ~1 min per export
+  IO.println s!"[{tag}] {defs.length} defs, {eqns.length} eqns; GenOkS = {GenOkS (defs.map Defn.head) (eqns.map Eqn.thm) ds}, GenOkP = {GenOkP K (defs.map Defn.head) (eqns.map Eqn.thm)}, GenOkC = {ok}"
   if !ok then
     IO.println s!"  preOk {preOk ds}; heads {(defs.map Defn.head).map fun p => (hasDefn ds p, headSc p.2)}"
     IO.println s!"  thms {(eqns.map Eqn.thm).map fun t => (hasThm ds t, t.ok (genTab (defs.map Defn.head)) NanoLDen.eqs K)}"

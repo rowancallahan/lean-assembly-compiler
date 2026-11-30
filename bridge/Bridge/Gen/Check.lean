@@ -56,6 +56,19 @@ def GenOkC (K : Nat) (ph : List (Name × Head)) (pt : List Thm) (ds : Array Decl
   preOk ds && ph.all (fun p => hasDefn ds p && headSc p.2 && p.2.ps.isEmpty) && pt.all (hasThm ds) &&
   (genThms pt).all (fun t => t.ok (genTab ph) NanoLDen.eqs K)
 
+/-- the part about the stream (`#eval` on the parsed export) -/
+def GenOkS (ph : List (Name × Head)) (pt : List Thm) (ds : Array Declaration) : Bool :=
+  preOk ds && ph.all (hasDefn ds) && pt.all (hasThm ds)
+
+/-- the part about the generated program only (no stream; `decide +kernel` per program) -/
+def GenOkP (K : Nat) (ph : List (Name × Head)) (pt : List Thm) : Bool :=
+  ph.all (fun p => headSc p.2 && p.2.ps.isEmpty) && (genThms pt).all (fun t => t.ok (genTab ph) NanoLDen.eqs K)
+
+theorem genOkC_of {K ph pt} {ds : Array Declaration} (hs : GenOkS ph pt ds = true) (hp : GenOkP K ph pt = true) :
+    GenOkC K ph pt ds = true := by
+  simp only [GenOkS, GenOkP, GenOkC, Bool.and_eq_true, List.all_eq_true] at *
+  exact ⟨⟨⟨hs.1.1, fun p h => ⟨⟨hs.1.2 p h, (hp.1 p h).1⟩, (hp.1 p h).2⟩⟩, hs.2⟩, hp.2⟩
+
 theorem lookup_sem {P : Name → Head → Prop} {n : Name} {h : Head} :
     ∀ {L : List (Name × Head)}, (∀ p ∈ L, P p.1 p.2) → L.lookup n = some h → P n h
   | [], _, hl => by simp at hl

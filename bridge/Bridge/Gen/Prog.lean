@@ -24,28 +24,22 @@ def lamFree : X → Bool
   | .lam .. | .pi .. | .lt .. => false
   | _ => true
 
-/-- rename free variables `i ≥ d` (relative to depth `d`) by `f`; `r` rewrites a whole node first (depth-aware) -/
-partial def remap (f : Nat → X) (r : Nat → X → Option X) (d : Nat) (e : X) : X :=
-  match r d e with
-  | some e' => e'
-  | none =>
-    match e with
-    | .bv i => if i < d then .bv i else (f (i - d)).lift d 0
-    | .app g a => .app (remap f r d g) (remap f r d a)
-    | .lam t b => .lam (remap f r d t) (remap f r (d + 1) b)
-    | .pi t b => .pi (remap f r d t) (remap f r (d + 1) b)
-    | .lt nd t v b => .lt nd (remap f r d t) (remap f r d v) (remap f r (d + 1) b)
-    | e => e
+/-- a self-call head `n (bv (k+d))` at depth `d` (`self = (n, k, ih)`) -/
+def isSelf : Option (String × Nat × Nat) → Nat → X → X → Bool
+  | some (n, k, _), d, .c n' [], .bv j => n' == n && j == k + d
+  | _, _, _, _ => false
 
-def noRw : Nat → X → Option X := fun _ _ => none
-
-/-- a self-call `n (bv (k+d)) xs` at depth `d` ↦ `ih xs` (ih at index `ihI` outside), args remapped -/
-partial def selfRw (n : String) (k ihI : Nat) (f : Nat → X) : Nat → X → Option X := fun d e =>
-  match spine e with
-  | (.c n' [], .bv j :: xs) =>
-    if n' == n && j == k + d then
-      some (xs.foldl (fun g x => .app g (remap f (selfRw n k ihI f) d x)) (.bv (ihI + d))) else none
-  | _ => none
+/-- rename free variables `i ≥ d` (relative to depth `d`) by `f`; with `self = (n, k, ih)`, a self-call
+`n (bv k) x₁ … xₘ` becomes `ih x₁ … xₘ` (its head `n (bv k)` ↦ `bv ih`). Structural. -/
+def remap (self : Option (String × Nat × Nat)) (f : Nat → X) (d : Nat) : X → X
+  | .bv i => if i < d then .bv i else (f (i - d)).lift d 0
+  | .app g a =>
+    if isSelf self d g a then .bv ((self.map fun s => s.2.2).getD 0 + d)
+    else .app (remap self f d g) (remap self f d a)
+  | .lam t b => .lam (remap self f d t) (remap self f (d + 1) b)
+  | .pi t b => .pi (remap self f d t) (remap self f (d + 1) b)
+  | .lt nd t v b => .lt nd (remap self f d t) (remap self f d v) (remap self f (d + 1) b)
+  | e => e
 
 /-- the loop shape of a def value: (param types with fuel first, result motive, z, s) -/
 def loopShape (val : X) : Option (List X × X × X × X) :=
@@ -69,22 +63,22 @@ def genDef (n : String) (ty val : X) : Defn × List RawEq :=
     let p := rest.length
     let motive : X := .lam (.c "Nat" []) (piX' rest R)
     -- z: ctx (rest_inner…, fuel) → under λ fuel ps (outer) then λ ps' (minor): rest i ↦ i, fuel ↦ fuel + p
-    let z' := remap (fun i => .bv (if i < p then i else i + p)) noRw 0 z
+    let z' := remap none (fun i => .bv (if i < p then i else i + p)) 0 z
     -- s: ctx (k, rest…, fuel) → under outer (fuel, ps) then minor λ k ih ps':
     --   k ↦ p + 1, rest j (1..p) ↦ j - 1, fuel ↦ 2p + 2; self-calls `n k xs` ↦ `ih xs` (ih at p)
     let fs : Nat → X := fun i => .bv (if i = 0 then p + 1 else if i ≤ p then i - 1 else i + p + 1)
-    let s' := remap fs (selfRw n 0 p fs) 0 s
+    let s' := remap (some (n, 0, p)) fs 0 s
     let zMin := lamX' rest z'
     let sMin := .lam (.c "Nat" []) (.lam (piX' rest R) (lamX' rest s'))
     let body := ((List.range p).foldl (fun g i => .app g (.bv (p - 1 - i)))
       (apps (.c "Nat.rec" [1]) [motive, zMin, sMin, .bv p]))
     let dv : Defn := ⟨n, ty, lamX' ts body⟩
     -- n_zero: ctx rest; z with fuel ↦ Nat.zero
-    let zr := remap (fun i => if i < p then .bv i else if i = p then natZ else .bv (i - 1)) noRw 0 z
+    let zr := remap none (fun i => if i < p then .bv i else if i = p then natZ else .bv (i - 1)) 0 z
     -- n_succ: ctx (k, rest) outermost first, i.e. innermost-first (rest…, k): k ↦ p, rest j ↦ j - 1,
     --   fuel ↦ Nat.succ k
-    let sr := remap (fun i => if i = 0 then .bv p else if i ≤ p then .bv (i - 1) else if i = p + 1 then natS (.bv p)
-      else .bv (i - 1)) noRw 0 s
+    let sr := remap none (fun i => if i = 0 then .bv p else if i ≤ p then .bv (i - 1) else if i = p + 1 then natS (.bv p)
+      else .bv (i - 1)) 0 s
     let lhsZ := (List.range p).foldl (fun g i => .app g (.bv (p - 1 - i))) (.app (.c n []) natZ)
     let lhsS := (List.range p).foldl (fun g i => .app g (.bv (p - 1 - i))) (.app (.c n []) (natS (.bv p)))
     (dv, [⟨n ++ "_zero", rest, R, lhsZ, zr⟩, ⟨n ++ "_succ", .c "Nat" [] :: rest, R, lhsS, sr⟩])
