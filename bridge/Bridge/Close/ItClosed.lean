@@ -23,9 +23,57 @@ def itPre : Name → Bool
   | _ => false
 
 theorem noC_of_allC {n : Name} (hn : itPre n = true) :
-    ∀ e : Expr, allC (fun m => !itPre m) e = true → noC n e = true := by
-  intro e
-  induction e <;> simp_all [allC, noC]
-  all_goals sorry
+    ∀ e : Expr, allC (fun m => !itPre m) e = true → noC n e = true
+  | .const m _, h => by
+    simp only [allC, Bool.not_eq_true'] at h
+    simp only [noC, bne_iff_ne, ne_eq]
+    rintro rfl; rw [hn] at h; cases h
+  | .app f a, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn f h.1, noC_of_allC hn a h.2⟩
+  | .lam t b _, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn t h.1, noC_of_allC hn b h.2⟩
+  | .forallE t b _, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn t h.1, noC_of_allC hn b h.2⟩
+  | .proj _ _ e, h => by simp only [allC] at h; simp only [noC]; exact noC_of_allC hn e h
+  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ => by simp [noC]
+  | .lit (.strVal _), h => by simp [allC] at h
+  | .letE _ _ _, h => by simp [allC] at h
+
+theorem fragEqs_noC (n : Name) (hn : itPre n = true) : ∀ q ∈ Gen.fragEqs, noC n q.1 = true := by
+  intro q hq
+  apply noC_of_allC hn
+  simp only [Gen.fragEqs, GenTabs.eqsG, NanoLDen.eqs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with (rfl | rfl | rfl | rfl)
+  all_goals decide +kernel
+
+theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
+  | .uw | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
+  | .p a b => by
+    have ha := trS_cl a
+    have hb := trS_cl b
+    simp only [trS] at ha hb
+    simp [trS, shTy, ExprSpec.apps, tr, ecl, trLevel, lcl, ha, hb]
+
+theorem trS_wfk : ∀ (s : Sh) (k : Nat), EngineLam.wfk k (trS s) = true
+  | .uw, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
+  | .p a b, k => by
+    have ha := trS_wfk a k
+    have hb := trS_wfk b k
+    simp only [trS] at ha hb
+    simp [trS, shTy, ExprSpec.apps, tr, EngineLam.wfk, ha, hb]
+
+theorem itRecs_ok (s : Sh) : (iteRecs s).all (fun p => p.1 != falseName && p.1 != eqName &&
+    EngineLam.wfk 0 p.2 && ecl p.2 && Gen.fragEqs.all fun q => noC p.1 q.1) = true := by
+  have h1 := trS_cl s
+  have h2 := trS_wfk s
+  have hf : ∀ n, itPre n = true → Gen.fragEqs.all (fun q => noC n q.1) = true := fun n hn => by
+    simpa using fragEqs_noC n hn
+  simp [iteRecs, iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, Thm.stmt, itPre, falseName, eqName,
+    hf, shN]
+  trace_state
+  sorry
 
 end Bridge.Close
