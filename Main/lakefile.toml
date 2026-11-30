@@ -77,4 +77,4 @@ moreLeanArgs = ["--tstack=400000"]
 name = "Joint"
 moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
 srcDir = "."
-roots = ["Joint", "JointDM", "JointSail", "JointCloseDM"]
+roots = ["Joint", "JointDM", "JointSail", "JointCloseDM", "JointCloseSail"]
