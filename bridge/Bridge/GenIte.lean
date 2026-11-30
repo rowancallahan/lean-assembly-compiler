@@ -79,12 +79,12 @@ def beqSZ : Thm := ⟨nm "beq_sz", [natC], AddOne.L1, boolTy, natBeqC (.app Tiny
 def beqSS : Thm := ⟨nm "beq_ss", [natC, natC], AddOne.L1, boolTy, natBeqC (.app Tiny.succC (.bvar 1)) (.app Tiny.succC (.bvar 0)),
   natBeqC (.bvar 1) (.bvar 0)⟩
 
-/-- `Prod.{u,v} : Type u → Type v → Type (max u v)` -/
+/-- `Prod.{u,v} : Type u → Type v → Sort (max (u+1) (v+1))` (the exported form) -/
 def prodHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v")))],
-  .sort (.succ (.max (.param (nm "u")) (.param (nm "v"))))⟩
+  .sort (.max (.succ (.param (nm "u"))) (.succ (.param (nm "v"))))⟩
 
-/-- the type equation `Sort (max 0 0 + 1) ↦ Sort 1` (con-leche denotes a sort by its level's value) -/
-def levEq : Expr × Expr := (.sort (.succ (.max .zero .zero)), .sort AddOne.L1)
+/-- the type equation `Sort (max 1 1) ↦ Sort 1` (con-leche denotes a sort by its level's value) -/
+def levEq : Expr × Expr := (.sort (.max (.succ .zero) (.succ .zero)), .sort AddOne.L1)
 
 /-- `levEq` is sound in every model: both sorts evaluate to the same level (no stored theorem needed) -/
 theorem levEq_ok {env : Env} (M : Model V env) : sc 0 levEq.1 = true ∧ sc 0 levEq.2 = true ∧
@@ -92,7 +92,7 @@ theorem levEq_ok {env : Env} (M : Model V env) : sc 0 levEq.1 = true ∧ sc 0 le
       Denotes M.cval env φ ρ levEq.1 X → Denotes M.cval env φ ρ levEq.2 X := by
   refine ⟨rfl, rfl, fun φ ρ X h => ?_⟩
   cases h
-  have e : Level.eval φ (.succ (.max .zero .zero)) = Level.eval φ AddOne.L1 := by
+  have e : Level.eval φ (.max (.succ .zero) (.succ .zero)) = Level.eval φ AddOne.L1 := by
     simp [Level.eval, AddOne.L1]
   rw [e]; exact .sort
 
@@ -192,7 +192,7 @@ theorem hty_trSF {tab : Tab} {eqs : List (Expr × Expr)} (htabE : ∀ n hd, Nano
     have := HasTy.head (n := nm "Prod") (us := [.zero, .zero]) (h := prodHead) (as := [trS a, trS b])
       (htabI _ _ (by decide +kernel)) rfl
       (.cons (hty_trSF htabE heqsE hBuf htabI hlev hab.1) (.cons (hty_trSF htabE heqsE hBuf htabI hlev hab.2) .nil))
-    have hi : inst prodHead.ps [.zero, .zero] prodHead.B = .sort (.succ (.max .zero .zero)) := by decide +kernel
+    have hi : inst prodHead.ps [.zero, .zero] prodHead.B = .sort (.max (.succ .zero) (.succ .zero)) := by decide +kernel
     have hn : trName "Prod" = nm "Prod" := by decide +kernel
     rw [hi] at this
     exact .conv (by simpa [trS_p, Engine.apps, substB, hn] using this) hlev
