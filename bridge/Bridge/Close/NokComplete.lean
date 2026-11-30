@@ -4,20 +4,21 @@ any table that extends the fragment table of the program heads (`closeTab` does,
 `nok`'s conjuncts come from:
 * the N-subterm typings: `InferN.inferN` (moved along the table extension, `inf_ext`);
 * scoping: `GenNorm.sc_N` + `TySubst.sc_wfk`; `lf`: `lf_N`;
-* the annotations: `xsh` checks `let`'s type and `Prod.casesOn`'s `A B T1 T2`; `Prod.casesOn`'s levels and motive are
-  NOT checked by `xsh`: `annB` (the emitter's post-check);
-* the `ite` node's decision-term conjuncts (`decOk`, `nok dd`, no aux in `dd`): the hypothesis `IteH` (CLOSE-PORT is
-  changing that case). -/
+* the annotations: EXPR-1's `Ann.annOk` (the emitter's post-check);
+* the `ite` node's `decX`: `DXH` (proved separately, `decX_ok`) at every `ite` node whose decision term has the
+  emitter's shape with the condition's own operands (`DdAll`, `DdShape`). -/
 import Bridge.Close.NTr
 import Bridge.Gen.InferN.Main
 import Bridge.GenScope
 import Bridge.Gen.XshOk
+import Bridge.Gen.Ann
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 open Bridge.Gen (fragTab fragEqs)
 open Bridge.Gen.InferN (Inf IH KTab DefTab inferN)
+open Bridge.Gen.Ann (annOk annOk_apps)
 
 namespace NokC
 
@@ -229,70 +230,56 @@ theorem inert_shTy : ∀ s : Sh, inert (shTy s) = true
   | .uw | .nt | .ls | .bf => by simp [shTy, inert, U]
   | .p a b => by simp [shTy, ExprSpec.apps, inert, inert_shTy a, inert_shTy b]
 
-/-! ## the annotation post-check: what `nok` reads that `xsh` does not check -/
+/-! ## subterms, and the decision-term shape -/
 
-/-- `Prod.casesOn`'s level list and motive, at every `Prod.casesOn` node (as `nok` reaches them; not inside an
-`ite`'s decision term) -/
-def annB (sig : String → Option (List Sh × Sh)) (kf : Nat) : List Sh → X → Bool
-  | Γ, .lt _ _ v b => match xsh sig kf Γ v with
-    | some sv => annB sig kf Γ v && annB sig kf (sv :: Γ) b
-    | none => false
-  | Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) _) _) Mo) v) (.lam _ (.lam _ body)) =>
-    match xsh sig kf Γ v with
-    | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
-      | some sb => decide (ls = [1, 0, 0] ∧ Mo = .lam (shTy (.p l r)) (shTy sb)) && annB sig kf Γ v &&
-          annB sig kf (r :: l :: Γ) body
-      | none => false
-    | _ => false
-  | Γ, .app (.app (.app (.app (.app (.c "ite" _) _) c) _) t) f =>
-    annB sig kf Γ c && annB sig kf Γ t && annB sig kf Γ f
-  | Γ, .app f a => annB sig kf Γ f && annB sig kf Γ a
-  | _, _ => true
+/-- `y` is a subterm of `x` (through applications, `let` values / bodies and `λ` bodies) -/
+inductive Sub : X → X → Prop
+  | refl (x : X) : Sub x x
+  | appL {y f a : X} : Sub y f → Sub y (.app f a)
+  | appR {y f a : X} : Sub y a → Sub y (.app f a)
+  | ltV {y : X} {nd : Bool} {t v b : X} : Sub y v → Sub y (.lt nd t v b)
+  | ltB {y : X} {nd : Bool} {t v b : X} : Sub y b → Sub y (.lt nd t v b)
+  | lamB {y t b : X} : Sub y b → Sub y (.lam t b)
 
-theorem annB_app {sig : String → Option (List Sh × Sh)} {kf : Nat} {Γ : List Sh} {g a : X} {n : String}
-    {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") (hg : (ExprSpec.spine g).1 = .c n ls) :
-    annB sig kf Γ (.app g a) = (annB sig kf Γ g && annB sig kf Γ a) := by
-  refine annB.eq_4 sig kf Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c dd t hf => ?_)
-  · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
-  · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
+theorem sub_apps_head {y g : X} (h : Sub y g) : ∀ as : List X, Sub y (ExprSpec.apps g as)
+  | [] => h
+  | b :: as => sub_apps_head (.appL h) as
 
-theorem annB_spine {sig : String → Option (List Sh × Sh)} {kf : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
-    ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
-      annB sig kf Γ (ExprSpec.apps g as) = (annB sig kf Γ g && as.all (annB sig kf Γ))
-  | [], _, _ => by simp [ExprSpec.apps]
-  | a :: as, g, hg => by
-    have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
-    have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
-    rw [e, annB_spine hn as (.app g a) hg', annB_app hn hg]
-    simp [Bool.and_assoc]
+theorem sub_apps_arg {y a : X} (h : Sub y a) : ∀ (as : List X) (g : X), a ∈ as → Sub y (ExprSpec.apps g as)
+  | [], _, ha => absurd ha (by simp)
+  | b :: as, g, ha => by
+    show Sub y (ExprSpec.apps (.app g b) as)
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact sub_apps_head (.appR h) as
+    · exact sub_apps_arg h as (.app g b) ha
 
-theorem annB_arg {sig : String → Option (List Sh × Sh)} {kf : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") {as : List X} (h : annB sig kf Γ (ExprSpec.apps (.c n ls) as) = true)
-    {a : X} (ha : a ∈ as) : annB sig kf Γ a = true := by
-  rw [annB_spine hn as (.c n ls) rfl] at h
-  simp only [Bool.and_eq_true, List.all_eq_true] at h
-  exact h.2 a ha
+/-- the emitter's decision term, on the condition's OWN operands (for `<`: when `a.dropHead = a`, `b.dropHead = b`) -/
+def DdShape (c dd : X) : Prop :=
+  (∃ ls T I a b dn, c = ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b] ∧ dd = ExprSpec.apps (.c dn []) [a, b]) ∨
+  (∃ ls Bo q tt, c = ExprSpec.apps (.c "Eq" ls) [Bo, q, tt] ∧ dd = ExprSpec.apps (.c "instDecidableEqBool" []) [q, tt])
 
-/-! ## the `ite` node's decision-term conjuncts (CLOSE-PORT's case; a hypothesis here) -/
+/-- every `ite` node inside `x` has the emitter's decision term -/
+def DdAll (x : X) : Prop :=
+  ∀ (ls : List Nat) (T c dd t f : X), Sub (ExprSpec.apps (.c "ite" ls) [T, c, dd, t, f]) x → DdShape c dd
 
-section
-variable (sig : String → Option (List Sh × Sh)) (kf : Nat) (tab : Tab) (eqs : List (Expr × Expr)) (d : Name)
+theorem DdAll.sub {x x' : X} (h : DdAll x) (hs : ∀ y, Sub y x' → Sub y x) : DdAll x' :=
+  fun ls T c dd t f hy => h ls T c dd t f (hs _ hy)
 
-/-- the conjuncts of `nok`'s `ite` case that read the decision term `dd` -/
-def IteRest (K i : Nat) (Γ : List Sh) (ls : List Nat) (T c dd : X) : Bool :=
-  decOk tab eqs (Γ.map trS) K (N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c)
-      (N d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd) &&
-    nok sig kf K tab eqs d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd &&
-    (auxRecs sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd).isEmpty
+theorem DdAll.arg {g : X} {as : List X} (h : DdAll (ExprSpec.apps g as)) {a : X} (ha : a ∈ as) : DdAll a :=
+  h.sub fun _ hy => sub_apps_arg hy as g ha
 
-/-- placeholder for CLOSE-PORT's new `ite` case: the decision-term conjuncts hold at every checked `ite` node -/
-def IteH : Prop :=
-  ∀ (i : Nat) (Γ : List Sh) (ls : List Nat) (T c dd t f : X) (s : Sh),
-    xsh sig kf Γ (ExprSpec.apps (.c "ite" ls) [T, c, dd, t, f]) = some s →
-      Ev fun K => IteRest sig kf tab eqs d K i Γ ls T c dd = true
-end
+/-- the `ite` node's `decX` conjunct, from the condition's shape (`decX_ok`) -/
+def DXH (sig : String → Option (List Sh × Sh)) (ph : List (Name × Head)) (kf : Nat) (tab : Tab) : Prop :=
+  ∀ (k : Nat) (d : Name) (pc pd : Nat) (Γ : List Sh) (c dd : X), k ≤ kf → iteCond (xsh sig k Γ) c dd = true →
+    DdShape c dd → noNC c = true → KTab sig ph kf d pc Γ c →
+    Ev fun K => decX tab fragEqs (Γ.map trS) K ((opPos pc c).map fun p => (N d p.1 Γ p.2, tr p.2)) (N d pc Γ c)
+      (N d pd Γ dd) (tr dd) = true
 
+theorem annOk_arg {sig : String → Option (List Sh × Sh)} {kf : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
+    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") {as : List X} (h : annOk sig kf Γ (ExprSpec.apps (.c n ls) as) = true)
+    {a : X} (ha : a ∈ as) : annOk sig kf Γ a = true := by
+  rw [annOk_apps sig kf Γ ls hn.1 hn.2] at h
+  exact List.all_eq_true.mp h a ha
 
 /-! ## the induction -/
 
@@ -303,31 +290,32 @@ variable {sig : String → Option (List Sh × Sh)} {ph : List (Name × Head)} {k
 abbrev Rec (sig : String → Option (List Sh × Sh)) (ph : List (Name × Head)) (kf : Nat) (tab : Tab) (d : Name) (k : Nat) :
     Prop :=
   ∀ (p : Nat) (Γ : List Sh) (y : X) (s : Sh), xsh sig k Γ y = some s → noNC y = true → KTab sig ph kf d p Γ y →
-    annB sig kf Γ y = true → Ev fun K => nok sig kf K tab fragEqs d p Γ y = true
+    annOk sig kf Γ y = true → DdAll y → Ev fun K => nok sig kf K tab fragEqs d p Γ y = true
 
 /-- what an argument of a call node gives -/
 abbrev ArgOk (sig : String → Option (List Sh × Sh)) (ph : List (Name × Head)) (kf : Nat) (tab : Tab) (d : Name)
     (Γ : List Sh) (a : X) : Prop :=
-  ∀ p, noNC a = true → KTab sig ph kf d p Γ a → annB sig kf Γ a = true → Ev fun K => nok sig kf K tab fragEqs d p Γ a = true
+  ∀ p, noNC a = true → KTab sig ph kf d p Γ a → annOk sig kf Γ a = true → DdAll a →
+    Ev fun K => nok sig kf K tab fragEqs d p Γ a = true
 
 theorem argI {d : Name} {Γ : List Sh} {a : X} (h : inert a = true) : ArgOk sig ph kf tab d Γ a :=
-  fun p _ _ _ => ⟨0, fun K _ => nok_inert sig kf K tab fragEqs d a p Γ h⟩
+  fun p _ _ _ _ => ⟨0, fun K _ => nok_inert sig kf K tab fragEqs d a p Γ h⟩
 
 theorem argX {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {Γ : List Sh} {a : X} {s : Sh}
     (h : xsh sig k Γ a = some s) : ArgOk sig ph kf tab d Γ a :=
-  fun p h1 h2 h3 => rec p Γ a s h h1 h2 h3
+  fun p h1 h2 h3 h4 => rec p Γ a s h h1 h2 h3 h4
 
 theorem call_gen {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Nat} {as : List X}
     (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") (hnc : noNC (ExprSpec.apps (.c n ls) as) = true)
-    (ht : KTab sig ph kf d i Γ (ExprSpec.apps (.c n ls) as)) (ha : annB sig kf Γ (ExprSpec.apps (.c n ls) as) = true)
-    (hq : ∀ a ∈ as, ArgOk sig ph kf tab d Γ a) :
+    (ht : KTab sig ph kf d i Γ (ExprSpec.apps (.c n ls) as)) (ha : annOk sig kf Γ (ExprSpec.apps (.c n ls) as) = true)
+    (hdd : DdAll (ExprSpec.apps (.c n ls) as)) (hq : ∀ a ∈ as, ArgOk sig ph kf tab d Γ a) :
     Ev fun K => nok sig kf K tab fragEqs d i Γ (ExprSpec.apps (.c n ls) as) = true := by
   refine (ev_all (fun (q : X × Nat) K => nok sig kf K tab fragEqs d q.2 Γ q.1) (spArgs i (.c n ls) as)
     fun q hqm => ?_).mono fun K hK => by
     rw [nok_call sig kf K tab fragEqs hn]; exact hK
   have hmem : q.1 ∈ as := by rw [← spArgs_fst i as (.c n ls)]; exact List.mem_map_of_mem hqm
   exact hq q.1 hmem q.2 (Bridge.Gen.InferN.noNC_arg' hnc hmem) (Bridge.Gen.InferN.KTab.arg hn rfl ht hqm)
-    (annB_arg hn ha hmem)
+    (annOk_arg hn ha hmem) (hdd.arg hmem)
 
 theorem mapM_some {f : X → Option Sh} : ∀ {as : List X} {ps : List Sh}, as.mapM f = some ps → ∀ a ∈ as, ∃ s, f a = some s
   | [], _, _, a, ha => by simp at ha
@@ -367,7 +355,7 @@ theorem wfkN (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) {k : Nat} {
 /-- an `ite` condition (`iteCond`): a call whose operands are checked -/
 theorem cond_ok {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {i : Nat} {Γ : List Sh} {c dd : X}
     (hic : iteCond (xsh sig k Γ) c dd = true) (hnc : noNC c = true) (ht : KTab sig ph kf d i Γ c)
-    (ha : annB sig kf Γ c = true) : Ev fun K => nok sig kf K tab fragEqs d i Γ c = true := by
+    (ha : annOk sig kf Γ c = true) (hdd : DdAll c) : Ev fun K => nok sig kf K tab fragEqs d i Γ c = true := by
   have he := GenIte.apps_spine c
   unfold iteCond at hic
   generalize hsp : ExprSpec.spine c = sp at hic he
@@ -375,7 +363,7 @@ theorem cond_ok {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {i : Nat} {Γ
   · rename_i ls T I a b
     subst he
     simp only [decide_eq_true_eq] at hic
-    refine call_gen (by decide) hnc ht ha ?_
+    refine call_gen (by decide) hnc ht ha hdd ?_
     intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hic with ⟨-, rfl, rfl, -, h1, h2⟩ | ⟨-, rfl, rfl, -, h1, h2⟩ <;>
@@ -391,14 +379,14 @@ theorem cond_ok {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {i : Nat} {Γ
       simp only [decide_eq_true_eq] at hic
       obtain ⟨-, rfl, rfl, -, -, hc2⟩ := hic
       have hqa : ArgOk sig ph kf tab d Γ (ExprSpec.apps (.c "BEq.beq" ls') [T, I, a, b]) := by
-        intro p hnq htq haq
-        refine call_gen (by decide) hnq htq haq ?_
+        intro p hnq htq haq hdq
+        refine call_gen (by decide) hnq htq haq hdq ?_
         intro x hx
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hc2 with ⟨rfl, rfl, h1, h2⟩ | ⟨rfl, rfl, h1, h2⟩ <;>
           rcases hx with rfl | rfl | rfl | rfl
         all_goals first | exact argI (by simp [inert, U, ExprSpec.apps]) | exact argX rec h1 | exact argX rec h2
-      refine call_gen (by decide) hnc ht ha ?_
+      refine call_gen (by decide) hnc ht ha hdd ?_
       intro x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl
@@ -411,26 +399,25 @@ theorem cond_ok {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {i : Nat} {Γ
 set_option maxHeartbeats 4000000 in
 /-- an application node (mirrors `InferN.case_app`) -/
 theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
-    (hx : TabExt (fragTab ph) tab) {d : Name} (hite : IteH sig kf tab fragEqs d) {k : Nat} (hk : k + 1 ≤ kf)
+    (hx : TabExt (fragTab ph) tab) (hdx : DXH sig ph kf tab) {d : Name} {k : Nat} (hk : k + 1 ≤ kf)
     (rec : Rec sig ph kf tab d k) {i : Nat} {Γ : List Sh} {e : X} {s : Sh}
     (hxs : xshApp sig (xsh sig k) Γ e = some s) (hnc : noNC e = true) (ht : KTab sig ph kf d i Γ e)
-    (ha : annB sig kf Γ e = true) : Ev fun K => nok sig kf K tab fragEqs d i Γ e = true := by
+    (ha : annOk sig kf Γ e = true) (hdd : DdAll e) : Ev fun K => nok sig kf K tab fragEqs d i Γ e = true := by
   have he := GenIte.apps_spine e
-  have hxs0 := hxs
   unfold xshApp at hxs
   generalize hsp : ExprSpec.spine e = sp at hxs he
   split at hxs
   case h_1 ls kk i' =>
     subst he; split at hxs
     · rename_i hc; obtain ⟨rfl, rfl, -⟩ := hc
-      refine call_gen (by decide) hnc ht ha ?_
+      refine call_gen (by decide) hnc ht ha hdd ?_
       intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl <;> exact argI (by simp [inert])
     · cases hxs
   case h_2 ls kk i' =>
     subst he; split at hxs
     · rename_i hc; obtain ⟨rfl, rfl⟩ := hc
-      refine call_gen (by decide) hnc ht ha ?_
+      refine call_gen (by decide) hnc ht ha hdd ?_
       intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl <;> exact argI (by simp [inert])
     · cases hxs
@@ -440,7 +427,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
     · rename_i sa sb ha' hb'
       split at hxs
       · rename_i hc; obtain ⟨rfl, rfl, rfl, -, -⟩ := hc; cases hxs
-        refine call_gen (by decide) hnc ht ha ?_
+        refine call_gen (by decide) hnc ht ha hdd ?_
         intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl
         · exact argI (inert_shTy _)
@@ -464,13 +451,15 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
           ht.sub fun t h => by simp [ExprSpec.apps, auxEqs, h]
         have htb : KTab sig ph kf d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body :=
           ht.sub fun t h => by simp [ExprSpec.apps, auxEqs, hv', hb', h]
-        have ha2 : annB sig kf Γ (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v)
+        have hddv : DdAll v := hdd.arg (by simp)
+        have hddb : DdAll body := hdd.sub fun _ hy => sub_apps_arg (.lamB (.lamB hy)) _ _ (by simp)
+        have ha2 : annOk sig kf Γ (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v)
             (.lam T1 (.lam T2 body))) = true := ha
-        rw [annB.eq_2] at ha2
+        rw [annOk.eq_7] at ha2
         simp only [hv', hb', Bool.and_eq_true, decide_eq_true_eq] at ha2
-        obtain ⟨⟨⟨hls, hMo⟩, hav⟩, hab⟩ := ha2
-        have e1 := rec _ Γ v _ hv hncv htv hav
-        have e2 := rec _ (r :: l :: Γ) body s hxs hncb htb hab
+        obtain ⟨⟨⟨hls, -, -, -, -, hMo⟩, hav⟩, hab⟩ := ha2
+        have e1 := rec _ Γ v _ hv hncv htv hav hddv
+        have e2 := rec _ (r :: l :: Γ) body s hxs hncb htb hab hddb
         have e3 := tyN hdef hres hx (k := k) (by omega) hv hncv htv
         have e4 := tyN hdef hres hx (k := k) (by omega) hxs hncb htb
         have e5 := tySort (ph := ph) hx s
@@ -487,7 +476,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
   case h_7 ls T =>
     subst he; split at hxs
     · rename_i hc; obtain ⟨rfl, rfl⟩ := hc
-      refine call_gen (by decide) hnc ht ha ?_
+      refine call_gen (by decide) hnc ht ha hdd ?_
       intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       subst hx; exact argI (by simp [inert])
     · cases hxs
@@ -506,7 +495,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
         · rename_i hc
           obtain ⟨rfl, rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
           cases hxs
-          refine call_gen hn hnc ht ha ?_
+          refine call_gen hn hnc ht ha hdd ?_
           intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
           · exact argI (by simp [inert, U])
@@ -530,7 +519,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
           · rename_i hm
             have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
               constructor <;> (rintro rfl; simp [hres] at hs)
-            refine call_gen hn hnc ht ha fun x hx => ?_
+            refine call_gen hn hnc ht ha hdd fun x hx => ?_
             obtain ⟨s', hs'⟩ := mapM_some hm x hx
             exact argX rec hs'
           · cases hxs
@@ -545,7 +534,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
                 constructor <;> (rintro rfl; simp at this)
-              refine call_gen hn hnc ht ha fun x hx => ?_
+              refine call_gen hn hnc ht ha hdd fun x hx => ?_
               obtain ⟨s', hs'⟩ := mapM_some hm x hx
               exact argX rec hs'
             · cases hxs
@@ -560,9 +549,6 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
         obtain ⟨hab, hls, hT, hfl, hic⟩ := hc
         subst hab
         cases hxs
-        have hnode0 : xsh sig (k + 1) Γ (ExprSpec.apps (.c "ite" ls) [T, c, dd, t, f]) =
-            xshApp sig (xsh sig k) Γ (ExprSpec.apps (.c "ite" ls) [T, c, dd, t, f]) := xsh_apps
-        have hnode := Gen.XshOk.xsh_le (hnode0.trans hxs0) kf hk
         have hta' := Gen.XshOk.xsh_le hta kf (by omega)
         have hncc : noNC c = true := Bridge.Gen.InferN.noNC_arg hnc (by simp)
         have hnct : noNC t = true := Bridge.Gen.InferN.noNC_arg hnc (by simp)
@@ -573,34 +559,38 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
           ht.sub fun t' h => by simp [ExprSpec.apps, auxEqs, hta', h]
         have htf : KTab sig ph kf d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f :=
           ht.sub fun t' h => by simp [ExprSpec.apps, auxEqs, hta', h]
-        have ha2 : annB sig kf Γ (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f) = true := ha
-        rw [annB.eq_3] at ha2
+        have hddc : DdAll c := hdd.arg (by simp)
+        have hddt : DdAll t := hdd.arg (by simp)
+        have hddf : DdAll f := hdd.arg (by simp)
+        have hsh : DdShape c dd := hdd ls T c dd t f (.refl _)
+        have ha2 : annOk sig kf Γ (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f) = true := ha
+        rw [annOk.eq_8] at ha2
         simp only [Bool.and_eq_true] at ha2
         obtain ⟨⟨hac, hat⟩, haf⟩ := ha2
-        have ec := cond_ok rec hic hncc htc hac
-        have et := rec _ Γ t _ hta hnct htt hat
-        have ef := rec _ Γ f _ hfa hncf htf haf
+        have ec := cond_ok rec hic hncc htc hac hddc
+        have et := rec _ Γ t _ hta hnct htt hat hddt
+        have ef := rec _ Γ f _ hfa hncf htf haf hddf
         have wt := wfkN hres (d := d) (p := i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) hta hnct
         have wf := wfkN hres (d := d) (p := i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) hfa hncf
-        have er := hite i Γ ls T c dd t f _ hnode
-        refine (((ec.and et).and ef).and er).mono fun K ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ => ?_
+        have ex := hdx k d (i + 4 + size (.app (.c "ite" ls) T)) (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ c dd
+          (by omega) hic hsh hncc htc
+        refine (((ex.and ec).and et).and ef).mono fun K ⟨⟨⟨h0, h1⟩, h2⟩, h3⟩ => ?_
         show nok sig kf K tab fragEqs d i Γ (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f) = true
         rw [nok.eq_8]
-        simp only [IteRest, Bool.and_eq_true] at h4
-        obtain ⟨⟨h41, h42⟩, h43⟩ := h4
         simp only [Bool.and_eq_true]
-        exact ⟨⟨⟨⟨⟨⟨⟨h41, h1⟩, h42⟩, h2⟩, h3⟩, wt⟩, wf⟩, h43⟩
+        exact ⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, wt⟩, wf⟩
       · cases hxs
     · cases hxs
 
 /-- **`nok` completeness**, at a table extending the fragment table -/
 theorem nokN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
-    (hx : TabExt (fragTab ph) tab) (d : Name) (hite : IteH sig kf tab fragEqs d) :
+    (hx : TabExt (fragTab ph) tab) (hdx : DXH sig ph kf tab) (d : Name) :
     ∀ (k : Nat) (i : Nat) (Γ : List Sh) (x : X) (s : Sh), k ≤ kf → xsh sig k Γ x = some s → noNC x = true →
-      KTab sig ph kf d i Γ x → annB sig kf Γ x = true → Ev fun K => nok sig kf K tab fragEqs d i Γ x = true
-  | 0, _, _, _, _, _, h, _, _, _ => by simp [xsh] at h
-  | k + 1, i, Γ, .bv j, s, _, _, _, _, _ => ⟨0, fun K _ => by simp [nok]⟩
-  | k + 1, i, Γ, .lt nd t v b, s, hk, h, hnc, ht, ha => by
+      KTab sig ph kf d i Γ x → annOk sig kf Γ x = true → DdAll x →
+        Ev fun K => nok sig kf K tab fragEqs d i Γ x = true
+  | 0, _, _, _, _, _, h, _, _, _, _ => by simp [xsh] at h
+  | k + 1, i, Γ, .bv j, s, _, _, _, _, _, _ => ⟨0, fun K _ => by simp [nok]⟩
+  | k + 1, i, Γ, .lt nd t v b, s, hk, h, hnc, ht, ha, hdd => by
     simp only [xsh] at h
     split at h
     · rename_i sv hv
@@ -613,10 +603,10 @@ theorem nokN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "i
         have htv' : KTab sig ph kf d (i + 1 + size t) Γ v := ht.sub fun t' h' => by simp [auxEqs, h']
         have htb : KTab sig ph kf d (i + 1 + size t + size v) (sv :: Γ) b :=
           ht.sub fun t' h' => by simp [auxEqs, hv', hb', h']
-        rw [annB.eq_1] at ha
+        rw [annOk.eq_6] at ha
         simp only [hv', Bool.and_eq_true] at ha
-        have e1 := nokN hdef hres hx d hite k _ Γ v sv (by omega) hv hncv htv' ha.1
-        have e2 := nokN hdef hres hx d hite k _ (sv :: Γ) b s (by omega) h hncb htb ha.2
+        have e1 := nokN hdef hres hx hdx d k _ Γ v sv (by omega) hv hncv htv' ha.1.2 (hdd.sub fun _ hy => .ltV hy)
+        have e2 := nokN hdef hres hx hdx d k _ (sv :: Γ) b s (by omega) h hncb htb ha.2 (hdd.sub fun _ hy => .ltB hy)
         have e3 := tyN hdef hres hx (k := k) (by omega) hv hncv htv'
         have e4 := tyN hdef hres hx (k := k) (by omega) h hncb htb
         have w := wfkN hres (d := d) (p := i + 1 + size t + size v) h hncb
@@ -626,22 +616,22 @@ theorem nokN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "i
         exact ⟨⟨⟨⟨⟨htv, h1⟩, h2⟩, h3⟩, h4⟩, w⟩
       · cases h
     · cases h
-  | k + 1, i, Γ, .c n ls, s, hk, h, hnc, ht, ha =>
-    case_appN hdef hres hx hite hk (fun p Γ' y s' h1 h2 h3 h4 => nokN hdef hres hx d hite k p Γ' y s' (by omega) h1 h2 h3 h4)
-      h hnc ht ha
-  | k + 1, i, Γ, .app f a, s, hk, h, hnc, ht, ha =>
-    case_appN hdef hres hx hite hk (fun p Γ' y s' h1 h2 h3 h4 => nokN hdef hres hx d hite k p Γ' y s' (by omega) h1 h2 h3 h4)
-      h hnc ht ha
-  | _ + 1, _, _, .lam _ _, _, _, h, _, _, _ | _ + 1, _, _, .pi _ _, _, _, h, _, _, _
-  | _ + 1, _, _, .nat _, _, _, h, _, _, _ => by simp [xsh] at h
+  | k + 1, i, Γ, .c n ls, s, hk, h, hnc, ht, ha, hdd =>
+    case_appN hdef hres hx hdx hk
+      (fun p Γ' y s' h1 h2 h3 h4 h5 => nokN hdef hres hx hdx d k p Γ' y s' (by omega) h1 h2 h3 h4 h5) h hnc ht ha hdd
+  | k + 1, i, Γ, .app f a, s, hk, h, hnc, ht, ha, hdd =>
+    case_appN hdef hres hx hdx hk
+      (fun p Γ' y s' h1 h2 h3 h4 h5 => nokN hdef hres hx hdx d k p Γ' y s' (by omega) h1 h2 h3 h4 h5) h hnc ht ha hdd
+  | _ + 1, _, _, .lam _ _, _, _, h, _, _, _, _ | _ + 1, _, _, .pi _ _, _, _, h, _, _, _, _
+  | _ + 1, _, _, .nat _, _, _, h, _, _, _, _ => by simp [xsh] at h
 
 /-- **T8, `nok_complete`**: at `closeTab` of the program heads -/
 theorem nok_complete (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
-    (hph : ∀ n, deqHeads.lookup n ≠ none → ph.lookup n = none) (d : Name)
-    (hite : IteH sig kf (closeTab ph) fragEqs d) {k i : Nat} {Γ : List Sh} {x : X} {s : Sh} (hk : k ≤ kf)
-    (h : xsh sig k Γ x = some s) (hnc : noNC x = true) (ht : KTab sig ph kf d i Γ x) (ha : annB sig kf Γ x = true) :
-    ∃ K0, ∀ K, K0 ≤ K → nok sig kf K (closeTab ph) fragEqs d i Γ x = true :=
-  nokN hdef hres (closeTab_ext hph) d hite k i Γ x s hk h hnc ht ha
+    (hph : ∀ n, deqHeads.lookup n ≠ none → ph.lookup n = none) (hdx : DXH sig ph kf (closeTab ph)) (d : Name)
+    {k i : Nat} {Γ : List Sh} {x : X} {s : Sh} (hk : k ≤ kf)
+    (h : xsh sig k Γ x = some s) (hnc : noNC x = true) (ht : KTab sig ph kf d i Γ x) (ha : annOk sig kf Γ x = true)
+    (hdd : DdAll x) : ∃ K0, ∀ K, K0 ≤ K → nok sig kf K (closeTab ph) fragEqs d i Γ x = true :=
+  nokN hdef hres (closeTab_ext hph) hdx d k i Γ x s hk h hnc ht ha hdd
 
 end main
 
