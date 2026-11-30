@@ -64,3 +64,33 @@ main denotes.
   * `bool_sep` reaches `envClose` by `find_extL_ne`, since no record name is `closeName`'d `bool_sep`.
   * `Bridge.Close.Final` builds.
   * Main/Joint.lean's four `close_prog` destructurings take `henc, -`.
+* **Rebased onto final green** `keep_round1_final-green-g` @5d2cffd6 as `keep_round1_separation`. The cherry-picks
+  conflicted only in lakefile roots.
+* **Step 4 done** (Main/Joint.lean):
+  * `EmittedModel` gains the field `sep`: byte lists shorter than `2^64` whose encodings denote the same set are equal.
+  * New lemma `EmittedModel.out_unique`: at most one such byte list is what main denotes at an input.
+  * The three "NOT stated / NOT STATED" docstring passages (`nano_close_ck`, `nano_correct`, `nano_theorem`) are
+    replaced by the SEPARATION statement.
+  * check_prelude.sh / check_theorem.sh / CheckPrelude.lean are taken from second-opinion-v2, with the new pins:
+    PreludeX.lean sha256 `569db36c265bfb614d663bbdd7a69dbf37670ff068f67dbbeb0dea6b5d9323a8` and 2837 constants.
+    tinyg.ndjson is unchanged (`42c7672b…`).
+
+## Checks (keep_round1_separation)
+* Incremental build (ALT-A): `lake build Joint` OK (1033 jobs). `#print axioms` gives propext, Classical.choice,
+  Quot.sound for:
+  * `nano_close`, `nano_close_ck`, `nano_close_ckN`;
+  * `nano_close_loaded`, `nano_close_loaded_ck`, `nano_close_loaded_ckN`;
+  * `nano_correct`, `nano_correct_loaded`, `nano_correct_lean`;
+  * `nano_theorem`, `nano_theorem_loaded`;
+  * `EmittedModel.out_unique`, `Close.encL_sep`.
+* (6) check_prelude.sh (SECOND-OPINION, on keep_round1_decode @3a1b699 with the same PreludeX.lean, incremental
+  build): tinyg sha ok, PreludeX sha `569db36c…`, REEXPORT reproduces tinyg.ndjson,
+  "PreludeOk: acc ACCEPTED (2837 constants, 2451 declarations), ok PreOk = true", exit 0, 2m32.
+* (7) check_theorem.sh for `nano_correct` (ALT-A, incremental build of keep_round1_separation @092d2947; Lean
+  4.35.0-rc3; con-leche 3b37939f built from the package):
+  * axioms propext, Classical.choice, Quot.sound;
+  * (L) `leanchecker --fresh Joint` exit 0, 8m07;
+  * (C) `leanexport Joint -- Joint.nano_correct`: 14,036,055 lines, sha256 `1874c71d…`;
+    `con-leche --verified` accepted 41,838 declarations, check 68.7 s, peak RSS 1.56 GiB.
+  * `leanexport` must be on PATH (toolchain bin) for the script.
+* (1)–(5) clean runs: requested from PIPE-4.
