@@ -130,8 +130,8 @@ Conclusion: a con-leche model `M` of the prelude's env extended by the program's
   flag, `v` in the output block and its length in the length register, other memory unchanged, kept registers kept,
   configured) whenever `o`'s main has the value `v`;
 * `DenotesMainV M inp v`: `encL v` DENOTES some `Y` in `M`, and `tr mainX` at `⟦encL inp⟧` denotes that same `Y`.
-  (`Denotes` is functional, so `Y` is THE denotation of `encL v`, `encL_den_unique`. It is NOT stated that distinct
-  byte lists denote distinct sets in `M`, since the con-leche `Model` does not constrain constructor values.)
+  (`Denotes` is functional, so `Y` is THE denotation of `encL v`, `encL_den_unique`; and distinct byte lists shorter
+  than `2^64` denote distinct sets in `M`, `close_prog`'s last conjunct, from the stored `bool_sep`.)
 
 Quantitative assumptions carried by the back-end premises (see Testing/notes/REVIEW.md C3):
 * `StartCorrect` includes `input.length ≤ 2^20` (inputs ≤ 1 MiB; the premise `inp.length < 2^64` is then redundant);
@@ -304,10 +304,25 @@ structure EmittedModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (Stri
   defs : ∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
     Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val)
       (M.cval (trName d.1) φ)
+  /-- **separation**: byte lists shorter than `2^64` whose encodings denote the same set are equal (from the
+  prelude's stored `bool_sep : (false = true) → False` and its equations; `Close.encL_sep`) -/
+  sep : ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
+    Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (encL b) Y →
+    Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (encL b') Y → b = b'
 
 /-- in the model, the emitted main applied to the input denotes what the byte list `v` denotes (`DenotesMainV`) -/
 def EmittedModel.MainDenotes {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
     (S : EmittedModel V envPre o) (input out : List UInt8) : Prop := DenotesMainV S.M input out
+
+/-- **the output is unique**: at most one byte list shorter than `2^64` is what main denotes at an input -/
+theorem EmittedModel.out_unique {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
+    (S : EmittedModel V envPre o) {input out out' : List UInt8} (hlen : out.length < 2 ^ 64)
+    (h : S.MainDenotes input out) (h' : S.MainDenotes input out') : out = out' := by
+  obtain ⟨x, Y, dx, dY, dm⟩ := h (fun _ => 0) (fun _ => SetTheory.empty)
+  obtain ⟨x', Y', dx', dY', dm'⟩ := h' (fun _ => 0) (fun _ => SetTheory.empty)
+  obtain rfl := Denotes_functional dx dx'
+  obtain rfl := Denotes_functional dm dm'
+  exact S.sep out out' hlen _ _ Y dY dY'
 
 /-- **THE HEADLINE THEOREM** (machine-generic). For a source the compiler accepts (`emitXs src = .ok o`) and the one
 prelude fact (`Close.PreludeOk`), there is a con-leche model `S` of the emitted program such that: on every correctly
@@ -318,9 +333,9 @@ stop at the capacity (`NoCap`), there is a byte list `v` with
   `CompileCorrect` conclusion).
 TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
 produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
-NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
-values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
-Testing/notes/REVIEW.md §Degenerate models.
+SEPARATION: distinct byte lists shorter than `2^64` denote distinct sets in the model (`S.sep`, from the prelude's
+stored `bool_sep : (false = true) → False`; Testing/notes/SEPARATION.md), so `out` (whose length is at most
+`call.outputLength` when it fits) is the ONLY such byte list main denotes at the input (`EmittedModel.out_unique`).
 The only hypotheses are `emitXs src = .ok o` and `Close.PreludeOk pre envPre` (see `nano_close`). -/
 theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
@@ -334,8 +349,8 @@ theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : S
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
-  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
-  refine ⟨⟨kf, M, hP, hδ⟩, fun compiled inp s call hc hcap hst hmem => ?_⟩
+  obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
+  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hst hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
   obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
   refine ⟨v, fun φ ρ => ?_, fun hfit => entrySrc H hemit hc hin hcap hev hst hfit hmem⟩
@@ -357,8 +372,8 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
-  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
-  refine ⟨⟨kf, M, hP, hδ⟩, fun compiled inp s call hc hcap hst hload hmem => ?_⟩
+  obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
+  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hst hload hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
   obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
   refine ⟨v, fun φ ρ => ?_, fun hfit => entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem⟩
@@ -380,9 +395,9 @@ TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the e
 SET THEORY: `V` is any `SetTheory V` (ZF with an ω-chain of Tarski–Grothendieck universes), exactly as con-leche's own
 `model_exists` is stated; con-leche ships no instance, and none can be built in Lean without assuming ω inaccessibles
 (Testing/notes/REVIEW.md §SetTheory instance).
-NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
-values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
-Testing/notes/REVIEW.md §Degenerate models. -/
+SEPARATION: distinct byte lists shorter than `2^64` denote distinct sets in the model (`S.sep`, from the prelude's
+stored `bool_sep : (false = true) → False`; Testing/notes/SEPARATION.md), so `out` (whose length is at most
+`call.outputLength` when it fits) is the ONLY such byte list main denotes at the input (`EmittedModel.out_unique`). -/
 theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
     (H : CompileCorrect machine compile)
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
