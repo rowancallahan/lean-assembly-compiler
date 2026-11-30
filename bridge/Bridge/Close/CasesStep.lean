@@ -125,4 +125,87 @@ theorem caseBody_den {M : Model V env} (hprH : HeadSem M (nm "Prod") GenIte.prod
     rwa [hr] at this
   exact .app (.app (.app (.app (.app dC (dA _)) (dB _)) dMot) .bvar) dF
 
+theorem const_rho {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {n : Name} {us : List Level}
+    {ρ : BVarIdx → V} {X : V} (h : Denotes cval env φ ρ (.const n us) X) (ρ' : BVarIdx → V) :
+    Denotes cval env φ ρ' (.const n us) X := by
+  cases h with | const hf hl => exact .const hf hl
+
+/-- **a casesOn aux equation is true** where its aux def is valued by its stored value -/
+theorem cases_eq_true {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+    (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+    (hprH : HeadSem M (nm "Prod") GenIte.prodHead) (hmkH : HeadSem M (nm2 "Prod" "mk") GenIte.prodMkHead)
+    {cC cM : ConstantInfo} (hfC : env.find? (nm2 "Prod" "casesOn") = some cC)
+    (hrmC : cC.toConstantVal.type.resetMeta = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
+    (hfM : env.find? (nm "pcases_mk") = some cM) (hrmM : cM.toConstantVal.type.resetMeta = pcasesMkStmt)
+    (hEq : ∀ φ ρ, ∃ E, Denotes M.cval env φ ρ (.const eqName [L1]) E)
+    (envTs : List Expr) (A B S rhs lhs : Expr) (k : Name) (K : (LevelParam → Nat) → V)
+    (hk : ∀ φ ρ, Denotes M.cval env φ ρ (.const k []) (K φ))
+    (hv : ∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (envTs ++ [PTe A B]) (caseBody A B S rhs)) (K φ))
+    (hlhs : lhs = apps (.const k []) (GenNorm.bvarsE2 envTs.length ++ [mkTe A B (.bvar 1) (.bvar 0)]))
+    (hTs : (envTs ++ [A, B]).all (sc 0) = true) (hTy : ∀ T ∈ envTs ++ [A, B], ∃ u, HasTy tab eqs [] T (.sort u))
+    (hA1 : HasTy tab eqs [] A (.sort L1)) (hB1 : HasTy tab eqs [] B (.sort L1))
+    (hS : HasTy tab eqs (envTs ++ [A, B]).reverse S (.sort L1))
+    (hr : HasTy tab eqs (envTs ++ [A, B]).reverse rhs S) (hS0 : sc 0 S = true) (hlf : lf rhs = true) :
+    ∀ φ ρ, Inhab M φ ρ (piV (envTs ++ [A, B]) (eqE L1 S lhs rhs)) := by
+  intro φ ρ
+  have hcl : ∀ T ∈ envTs ++ [A, B], ∃ AV, ∀ ρ, Denotes M.cval env φ ρ T AV := fun T hT => by
+    obtain ⟨u, hu⟩ := hTy T hT
+    obtain ⟨AV, -, dA, -, -⟩ := sound hP hnat htab heqs (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) hu
+    exact ⟨AV, fun ρ' => closed_move (List.all_eq_true.mp hTs T hT) dA⟩
+  refine inhab_piV (envTs ++ [A, B]) ρ hcl (fun zs hm => ?_)
+  obtain ⟨xs, a, b, AV, BV, rfl, hmx, dA, ha, dB, hb⟩ := MemL.split2 hm
+  let E0 := pushAll xs.reverse ρ
+  have hΓ := hm.gamma (ρ := ρ)
+  rw [pushAll_app2] at hΓ ⊢
+  obtain ⟨SV, U, dS, dU, hSU⟩ := sound hP hnat htab heqs hΓ hS
+  cases dU
+  have dSall : ∀ ρ', Denotes M.cval env φ ρ' S SV := fun ρ' => closed_move hS0 dS
+  obtain ⟨Y, SY, dY, dSY, hY⟩ := sound hP hnat htab heqs hΓ hr
+  obtain rfl := Denotes_functional dS dSY
+  have hAu : AV ∈ˢ univ 1 := by
+    obtain ⟨X, U', dX, dU', hX⟩ := sound hP hnat htab heqs (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) hA1
+    cases dU'; rw [Denotes_functional (dA ρ) dX]; simpa [Level.eval, L1] using hX
+  have hBu : BV ∈ˢ univ 1 := by
+    obtain ⟨X, U', dX, dU', hX⟩ := sound hP hnat htab heqs (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) hB1
+    cases dU'; rw [Denotes_functional (dB ρ) dX]; simpa [Level.eval, L1] using hX
+  -- the rhs at every point of A × B
+  have hR : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → ∃ Z, Denotes M.cval env φ (push y (push x E0)) rhs Z ∧ Z ∈ˢ SV := by
+    intro x hx y hy
+    have hm' : MemL M φ (envTs ++ [A, B]) (xs ++ [x, y]) := MemL.append hmx (.cons dA hx (.cons dB hy .nil))
+    have hΓ' := hm'.gamma (ρ := ρ)
+    rw [pushAll_app2] at hΓ'
+    obtain ⟨Z, SZ, dZ, dSZ, hZ⟩ := sound hP hnat htab heqs hΓ' hr
+    exact ⟨Z, dZ, by rw [Denotes_functional dSZ (dSall _)] at hZ; exact hZ⟩
+  classical
+  let R : V → V → V := fun x y => if h : x ∈ˢ AV ∧ y ∈ˢ BV then Classical.choose (hR x h.1 y h.2) else empty
+  have hRs : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV), Denotes M.cval env φ (push y (push x E0)) rhs (R x y) ∧ R x y ∈ˢ SV :=
+    fun x hx y hy => by simp only [R, hx, hy, and_self, dite_true]; exact Classical.choose_spec (hR x hx y hy)
+  let F : V := lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))
+  have hF : F ∈ˢ piR 1 AV (fun _ => piR 1 BV (fun _ => SV)) :=
+    lamR_mem fun x hx => lamR_mem fun y hy => (hRs x hx y hy).2
+  -- the aux def at the constructor
+  have hmk := mk_mem hP hprH hmkH φ hAu hBu ha hb
+  have hmk' : MemL M φ (envTs ++ [PTe A B]) (xs ++ [MK M φ AV BV a b]) :=
+    MemL.append hmx (.cons (fun ρ' => .app (.app (dPr hprH φ ρ') (dA ρ')) (dB ρ')) hmk .nil)
+  have dK := app_lamV hmk' (hv φ ρ)
+  rw [pushAll_app1] at dK
+  have dB' := caseBody_den hprH hfC hlpC φ E0 (p := MK M φ AV BV a b) dA dB dSall hlf R
+    (fun x hx y hy => (hRs x hx y hy).1)
+  obtain ⟨E, dE⟩ := hEq φ ρ
+  have hι := pc_iota_at hP hprH hmkH hfC hrmC hlpC hfM hrmM φ (E := E) (const_rho dE) hAu hBu
+    (by simpa [Level.eval, L1] using hSU) ha hb hF
+  have hFab : app (app F a) b = R a b := by
+    simp only [F]; rw [app_lamR_pos Nat.one_ne_zero ha, app_lamR_pos Nat.one_ne_zero hb]
+  have eY : R a b = Y := Denotes_functional (hRs a ha b hb).1 dY
+  have hl : envTs.length = xs.length := hmx.length
+  have dL : Denotes M.cval env φ (push b (push a E0)) lhs
+      (appN (K φ) (xs ++ [MK M φ AV BV a b])) := by
+    rw [hlhs, hl]
+    exact den_apps (hk φ _) (DenL.append (den_bvarsE2 a b xs ρ)
+      (.cons (.app (.app (.app (.app (dMk hmkH φ _) (dA _)) (dB _)) .bvar) .bvar) .nil))
+  rw [Denotes_functional dK dB', hι, hFab, eY] at dL
+  have he := M.eq_equality L1 φ ρ E _ _ _ (const_rho dE ρ) hSU hY hY
+  refine ⟨_, .app (.app (.app (const_rho dE _) dS) dL) dY, pt, ?_⟩
+  rw [he]; exact pt_mem_eqv_self _
+
 end Bridge.Close

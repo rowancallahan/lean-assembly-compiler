@@ -106,8 +106,8 @@ theorem pc_iota_at {M : Model V env} (hP : CvalParams M) (hprH : HeadSem M (nm "
     (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hrmC : cC.toConstantVal.type.resetMeta = pcasesTyD)
     (hlpC : cC.toConstantVal.levelParams = pcN)
     (hfM : env.find? (nm "pcases_mk") = some cM) (hrmM : cM.toConstantVal.type.resetMeta = pcasesMkStmt)
-    {E : V} (hE : ∀ φ ρ, Denotes M.cval env φ ρ (.const (nm "Eq") [L1]) E)
-    (φ : LevelParam → Nat) {A B S F a b : V} (hA : A ∈ˢ univ 1) (hB : B ∈ˢ univ 1) (hS : S ∈ˢ univ 1)
+    (φ : LevelParam → Nat) {E : V} (hE : ∀ ρ, Denotes M.cval env φ ρ (.const (nm "Eq") [L1]) E)
+    {A B S F a b : V} (hA : A ∈ˢ univ 1) (hB : B ∈ˢ univ 1) (hS : S ∈ˢ univ 1)
     (ha : a ∈ˢ A) (hb : b ∈ˢ B) (hF : F ∈ˢ piR 1 A (fun _ => piR 1 B (fun _ => S))) :
     app (app (app (app (app (CsV M φ) A) B) (lamR 1 (PAB M φ A B) (fun _ => S))) (MK M φ A B a b)) F =
       app (app F a) b := by
@@ -128,6 +128,6 @@ theorem pc_iota_at {M : Model V env} (hP : CvalParams M) (hprH : HeadSem M (nm "
     (fun ρ' => by
       have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ') (us := pcL) hfC (by rw [hlpC]; rfl)
       rwa [hlpC] at this)
-    (hE φ) (by rw [hMot _ (hmk ha hb)]; exact hty)
+    hE (by rw [hMot _ (hmk ha hb)]; exact hty)
 
 end Bridge.Close
