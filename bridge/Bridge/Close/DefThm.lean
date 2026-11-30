@@ -31,6 +31,7 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
       (∀ φ ρ, Denotes M1.cval (ext env (.defnInfo ⟨k, [], T⟩ v hint)) φ ρ (.const k []) (M1.cval k φ)) →
       (∀ φ ρ, Denotes M1.cval (ext env (.defnInfo ⟨k, [], T⟩ v hint)) φ ρ v (M1.cval k φ)) →
       (∀ φ ρ e x, Denotes M.cval env φ ρ e x → Denotes M1.cval (ext env (.defnInfo ⟨k, [], T⟩ v hint)) φ ρ e x) →
+      (∀ m, m ≠ k → M1.cval m = M.cval m) →
       ∀ φ ρ, Inhab M1 φ ρ stmt) :
     ∃ M2 : Model V (ext (ext env (.defnInfo ⟨k, [], T⟩ v hint)) (.thmInfo ⟨n, [], stmt⟩)),
       CvalParams M2 ∧ natLitSupported (ext (ext env (.defnInfo ⟨k, [], T⟩ v hint)) (.thmInfo ⟨n, [], stmt⟩)) = true ∧
@@ -69,7 +70,10 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
     rw [hk1v] at this; rw [hk1v]; exact this
   have hv1 : ∀ φ ρ, Denotes M1.cval (ext env cK) φ ρ v (M1.cval k φ) := fun φ ρ => by
     rw [hk1v]; exact den_ext hfk hnpK _ (mv hw he dX φ ρ)
-  have hi := htruth M1 hP1 hnat1 htab1 heqs1 hk1 hv1 (fun φ ρ e x h => den_ext hfk hnpK _ h)
+  have hi := htruth M1 hP1 hnat1 htab1 heqs1 hk1 hv1 (fun φ ρ e x h => den_ext hfk hnpK _ h) (fun m hm => by
+    have hb : (m == k) = false := by simpa [beq_iff_eq] using hm
+    show upd M.cval cK.name (fun _ => X) m = M.cval m
+    rw [hnK]; simp [upd, hb])
   have hft1 : (ext env cK).find? cT.name = none := by
     rw [find_ext_ne (show cT.name ≠ k from hkn)]; exact hfn
   obtain ⟨P0, dP0, y, hy⟩ := hi φ0 ρ0
@@ -204,7 +208,7 @@ theorem cases_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported
   refine defthm_step hP hnat htab heqs k n T v stmt hint hfk hfn hkn hkF hkE hnF hnE hw hwT hwS he heT heS hnoC
     (cases_val_typed hP hnat htab heqs (htab _ _ htabPr) (htab _ _ htabMk) hfC hrmC hlpC envTs A B S rhs a0 b0
       hTs hTy hA1 hB1 ha0 hb0 hSc hr hS0 hlf _ _) ?_
-  intro M1 hP1 hnat1 htab1 heqs1 hk1 hv1 htr
+  intro M1 hP1 hnat1 htab1 heqs1 hk1 hv1 htr _
   have hfC1 : (ext env (.defnInfo ⟨k, [], T⟩ v hint)).find? (nm2 "Prod" "casesOn") = some cC := by
     rw [find_ext_ne hkC]; exact hfC
   have hfM1 : (ext env (.defnInfo ⟨k, [], T⟩ v hint)).find? (nm "pcases_mk") = some cM := by
