@@ -98,7 +98,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
       | true =>
         have h1 := List.all_eq_true.mp hskel n (List.contains_iff_mem.mp hc)
         have h2 := List.all_eq_true.mp hfr n hn
-        rw [h1] at h2; cases h2)
+        rw [h2] at h1; cases h1)
   -- the prelude's stored `Prod.casesOn` and `pcases_mk`
   simp only [preCasesB, Bool.and_eq_true] at hcas
   have fC : ∃ cC : ConstantInfo, envPre.find? (nm2 "Prod" "casesOn") = some cC ∧
@@ -251,6 +251,28 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     rw [hxe.1.1, hxe.2] at this
     exact this
   | t n s pf => simp at hxe
+
+/-- **the general theorem with the program in `nanoProg`**: as `close_frag`, for the renamed program
+`renameProg o`, and the run of `o`'s `m` is the run of the renamed `m` (`ev_ren`) -/
+theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
+    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
+    (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
+    {K kf : Nat} (hok : ProgCkN K kf o = true) :
+    ∃ M : Model V (envClose envPre kf (renameProg o)), CvalParams M ∧
+      (∀ e ∈ renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)
+          (M.cval (trName e.1) φ)) ∧
+      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+        ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
+          Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL inp) x ∧
+          ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
+            Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
+  simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
+  obtain ⟨hb, hok⟩ := hok
+  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok
+  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_⟩
+  have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
+  rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
 
 /-- **the one prelude fact**: con-leche (`.verified`, `closePins`) accepts the prelude declaration list `pre` as
 `envPre`, and `pre` contains what the theorem needs (`PreOk`). Any such list will do. The concrete one is

@@ -27,6 +27,7 @@ def srcs : List (String × String) :=
    ("loop", "def lr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lr n x (a + 1)\ndef m (x : List UInt8) : List UInt8 := put [] (lr 3 x (rd x 0))\n"),
    ("loopl", "def lq : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => let b := a + rd x 0; lq n x (b * 2)\ndef m (x : List UInt8) : List UInt8 := put [] (lq 3 x (rd x 1))\n"),
    ("loopi", "def li : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => li n (if a < 100 then a + 7 else a)\ndef m (x : List UInt8) : List UInt8 := put [] (li 5 (rd x 0))\n"),
+   ("clash", "def f (a : UInt64) : UInt64 := a * 3\ndef id (a : UInt64) : UInt64 := f a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (id (rd x 0))\n"),
    ("beq", "def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 == 5 then rd x 1 else 7)\n")]
 
 def main' : IO Unit := do
@@ -42,11 +43,12 @@ def main' : IO Unit := do
   for (tag, src) in srcs do
     match ExprSpec.emitXs src.toUTF8.toList with
     | .error _ => IO.println s!"[{tag}] emit failed"
-    | .ok o =>
+    | .ok o0 =>
+      let o := renameProg o0
       let R := groupsOf kf o
       let tabF := closeTab (progHeadsF kf o)
       let L := genClose kf o
-      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.ty) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.val))}; fresh {(recNames R).all (fun n => !preName n)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCk {ProgCk K kf o}"
+      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.ty) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.val))}; fresh {(recNames R).all (fun n => !preName n)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCkN {ProgCkN K kf o0}"
 #eval main'
 
 -- the prelude as `Close.closePre` defines it: the same stream as above, and PreOk holds on it

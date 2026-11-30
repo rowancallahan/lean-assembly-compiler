@@ -10,6 +10,7 @@ import Bridge.Close.PreM
 import Bridge.Close.PreNames
 import Bridge.Close.DeqHead
 import Bridge.Close.LoopGroup
+import Bridge.Close.Rename
 import Bridge.Gen.Prog
 
 namespace Bridge.Close
@@ -147,18 +148,19 @@ accepting it. It holds for ANY list that contains these, at these statements:
 * `deqThms`: `deq_u64_eq`, `deq_nat_eq`; `basePreEqs`: the `ite`/`cond` equations at the base shapes;
 * the inductive `Decidable`; `preGenB`: the six generic `ite`/`cond` equations (`*_gen`);
 * `preIdeqB`: `instDecidableEqBool : DecidableEq Bool`, `deceq_bool`, `DecidableEq`;
-* every name the list installs is a `preName` (its root is in `preNameRoots`), so program records are fresh. -/
+* no name the list installs is a `closeName` (`nanoProg.…`, `m`, `k.…`, `kb.…`, `ite_*.p_…`), so the program's
+  records are fresh by construction. -/
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
   IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
   preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
-  ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
+  ((Cached.streamSkels pre.toList).map Cached.skelName).all (fun n => !closeName n)
 
 /-- **the program check**: on the program only, no stream -/
 def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
-  (recNames R).all (fun n => !preName n) &&
+  (recNames R).all closeName &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
@@ -166,5 +168,10 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
+
+/-- **the program check, on the renamed program** (`renameProg`: the defs in `nanoProg`): the renamed names avoid the
+names `Ev` reads, and `ProgCk` holds of the renamed program -/
+def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
+  (renDom o).all (fun n => !builtins.contains n) && ProgCk K kf (renameProg o)
 
 end Bridge.Close
