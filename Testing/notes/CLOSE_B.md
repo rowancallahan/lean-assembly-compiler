@@ -122,3 +122,37 @@ Assembly plan:
 - At the end: Stores (pre ++ gen records) envGen, TabOk on the full table, then `GenMain.general_frag_M` plus the
   δ clauses.
 Open: fuel loops (Nat.rec form), `==` ite (deq unfold), ite instances at new shapes.
+
+### 5.2 Status: the end-to-end statement without a per-program checker run (2026-11-30)
+
+`Bridge.Close.close_frag` (bridge/Bridge/Close/Final.lean). It uses std axioms only.
+* Hypotheses: `acc : checkDecls .verified pins pre = .ok envPre` (the prelude is checked ONCE) and the Bool check
+  `CloseOk K kf o pre = true`.
+* Conclusion: a model `M` of `envClose envPre kf o` (the prelude env extended without the checker by the records
+  of `genClose`) with:
+  - `CvalParams`;
+  - δ for every def of `o` (`Denotes (tr val) (M.cval (trName n))`);
+  - the run denotation of `general_gen_frag`.
+* Main/Joint.lean `joint_close` is `joint_gen` in this form.
+
+How it is built:
+* `RecFold.rec_fold` is a generic fold over record pairs. It grows `Stores` (`stores_ext`) and the table: at each
+  step the table is the full table minus the names not yet added (`tabB`), and the new head comes from
+  `headSem_defn` on the grown `Stores`.
+* `Kinds` has three record kinds, each with one Bool check:
+  - `aux` (let/ite aux, `aux_stepB`);
+  - `cs` (`Prod.casesOn` aux, `cases_step`);
+  - `pd` (program def with its ORIGINAL value, `pdef_step`: (d) via `ntr`, (e) by β + `ntr`).
+* `Base`/`BB` is the fold invariant (model facts, the stored `Prod.casesOn`/`pcases_mk`, `Eq`, δ of the records
+  present).
+* `PreM` holds the prelude facts with `m` excluded (`m` is the program's record).
+* `Lists` holds freshness from `checkDecls_skels`.
+
+Order: the records are deps-first (per def: reversed aux equations, then the def). This differs from
+`genFrag`'s order (defs, auxs, eqs). The def values are the same.
+
+Evaluation: `CloseOk` is true on 8 GenFragE2E programs, by #eval (`Testing/denotes_real/CloseE2E.lean`).
+
+Not covered yet, and `CloseOk` is false for these:
+* fuel loops (`n.zero`/`n.succ`);
+* ite instance equations at shapes the prelude lacks (pair-result ite; `==` needs `deq_u64_eq`).
