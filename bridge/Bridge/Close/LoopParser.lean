@@ -85,7 +85,7 @@ theorem parserEarlier {fuel f : Nat} {ts : List Tok} {ds : List DefI} {as : List
 
 /-- **`selfOk` of every renamed loop succ body**, for every `emitXs`-accepted program, no hypothesis -/
 theorem emitXs_loop_selfOk' {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧
+    ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧ ds.length = as.length ∧
       ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
         emitDef ds nat di b = some (ty, v) ∧
         ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1])
