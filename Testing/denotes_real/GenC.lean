@@ -35,4 +35,8 @@ def main' : IO Unit := do
     IO.println s!"genProg: {defs.length} defs, {eqns.length} eqns"
     let out ← ioE "writeAll" (writeAll pre (gen 1000 defs eqns))
     IO.FS.writeFile "_tmp/gen_c/genC.ndjson" out
+        -- bisection: all defs + equations [a, a+25)
+    for a in (List.range (eqns.length / 25 + 1)).map (· * 25) do
+      IO.FS.writeFile s!"_tmp/gen_c/slice_{a}.ndjson" (← ioE "writeAll" (writeAll pre (gen 1000 defs ((eqns.drop a).take 25))))
+    IO.FS.writeFile "_tmp/gen_c/eqnames.txt" ("\n".intercalate (eqns.map (·.name)))
 #eval main'

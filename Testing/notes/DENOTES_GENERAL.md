@@ -432,3 +432,19 @@ have no heads in the tab. Fix:
   `nano_input`-shaped conclusion, no other hypothesis**, std axioms. On the real prelude (`tinyg.ndjson`):
   frag0 (`[]`), frag1 (calls, lets, `+ *`), frag2 (fuel loop with a let), tiny (`put [] 1`): con-leche accepts and
   `GenOkF = true` (`GenFragE2E.lean`, binary). Programs with `rd` fail only `progOkB` (`rd` is outside the fragment).
+* **C's equations in con-leche (bisection, `GenC.lean` slices of 25 equations, tinyg prelude, LiftRef lifter)**:
+  C's 1482 defs (341 program + aux) alone: accepted in ~1 s. Equations 0–899 (and most later slices): ~1–2 s per
+  slice. Slow or failing slices: 900, 950, 1000, 1375–1550 time out (>20–120 s); 1100–1175, 1250 end in
+  `internal error: fuel exhausted: whnfCore` (e.g. `g35_eq_k1_1_eq`, `g42_eq`). Single-equation runs of slice 900:
+  only three nested aux equations of `o32` time out.
+  Common pattern of every failing equation found: a lifted `Prod.casesOn` (223 of 1482 C defs have one on a
+  non-variable scrutinee) whose subterms reach a big-literal Nat recursion: fuel-loop calls at the literal
+  16777216 (`o15`/`o16` in `o32`; the loops are stored as `Nat.rec`, so whnf of such a call unrolls 2^24 steps) or,
+  for `g35`, `g14`'s comparison with 2097152 (NANO_V2_CG's "KERNEL TRAP": `Nat.ble` unfolded 2^21 deep). con-leche's
+  whnfCore fuel is 2^62 (`Kernel/Core.lean:1124`), so "fuel exhausted" means a runaway reduction, not a slow step.
+  Tried (reverted): first binding a non-variable scrutinee to a variable (an extra aux `…v`); the new aux equation
+  `g42_eq_k1_0_1v_eq` (`casesOn p f` with `p` free) still exhausts the fuel, so the cost is not the scrutinee's whnf
+  but the comparison of the bodies, which contain those fuel-literal calls. Not yet located inside con-leche (no
+  trace option; `--progress` only). Candidate fixes, not attempted: compare the stored body with the lifted rhs only
+  up to δ of the aux defs (store the aux defs with their lifted rhs and the program defs' equations with a
+  hand-made `congrArg`-style proof), or hide the fuel literals (`16777216`) behind an opaque-to-whnf def in C's source.
