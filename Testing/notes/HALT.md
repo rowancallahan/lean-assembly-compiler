@@ -30,8 +30,8 @@ toolchains unchanged). The older `keep_round1_halt` / `-halt-sail` are supersede
 |---|---|---|
 | Spec + root package (RISC-V, Implements1With, Expr, self-host) | GREEN: full `lake build` 859 jobs, review_axioms OK | slot 6 halt4 @ 2754e3e |
 | DeepMind (Arm/apc Blocks.ArmDM*Top, Release) | GREEN: 604 jobs; axioms propext, Classical.choice, Quot.sound | local 4.34.1 @ 2754e3e |
-| Sail ARM (Arm.Halt, ArmSail.Top/TopN) | fetch_none verified by S5; ie_none/step_none pending | S5 @ halt-sail 8b6f976 |
-| Main Joint / JointCloseDM / JointCloseSail | pending | S5 @ halt-sail 8b6f976 |
+| Sail ARM (Arm.Halt, ArmSail.Top/TopN) | GREEN: 521 jobs, 0 errors; axioms of step_none, armSail_halts, C_correct_armSail and C_runs_native_release_armSail are propext, Classical.choice, Quot.sound | S5 @ halt2-sail 80bc91f + 2 `rfl` (Lean 4.35.0-rc3, the armv9-lean toolchain) |
+| Main Joint / JointCloseDM / JointCloseSail | building | S5 @ halt2-sail |
 | rebase onto INTEGRATOR's final green (no SufOften) | done: halt2 @ 299b9ef on 6b14e88, clean (9 commits, no conflicts). DM rebuilt + leanchecker exit 0 on halt2 | |
 | root build on halt2 | slot 6 halt5 @ 299b9ef filed | |
 | leanchecker | DM: `--fresh` Blocks.ArmDMRelease and Blocks.ArmDMETop clean (~16 min each); HaltDM/ArmDMTop/ArmDMRelease exit 0 | local 4.34.1 @ 2754e3e |
@@ -47,3 +47,4 @@ toolchains unchanged). The older `keep_round1_halt` / `-halt-sail` are supersede
 * 10:25 Rebased onto final-green 6b14e88 as keep_round1_halt2 (299b9ef); halt2-sail 80bc91f sent to S5.
   Upstream Joint* theorems (nano_close_ck, nano_correct*) go through Finishes/entrySrc, so they get Halted with no edit.
 * 10:30 DM on halt2: build up to date (604 jobs), leanchecker exit 0.
+* 10:32 Sail ARM green (S5): ie_none/step_none needed a final `rfl` (`Backtrackable.restore X (save Y) = X`).

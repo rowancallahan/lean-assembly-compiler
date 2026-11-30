@@ -1,7 +1,7 @@
 /- Halting on the Sail ARM model: at a 4-aligned `VaOK` PC whose first byte is absent from Sail's memory map, the
 instruction fetch's `readByte` throws `OutOfMemoryRange` (a Sail `Error`, not a `.User` exception). The model's
 `sailTryCatch`es only catch `.User`, so `step_model` ends in `.error`. Mirrors `memread_ok`/`fetch_ok`/`ie_ok`/`step_ok`.
-fetch_none checked (S5); ie_none/step_none pending. -/
+Checked by S5 (4.35.0-rc3, armv9-lean build): std axioms. -/
 import Arm.Step
 open Armv9 Armv9.Functions Sail Sail.ConcurrencyInterfaceV1
 set_option maxRecDepth 1000000
@@ -69,6 +69,7 @@ theorem ie_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK 
   have := @halted_ok; have hi := @insert_self; have := u_InstrEnc; pins
   simp only [__InstructionExecute, EDSCR_write, EDSCR_read, _update_EDSCR_Type_PipeAdv, edscrV, ThisInstrAddr, failRegs]
   gsimp
+  rfl
 
 /-- **no step at an absent PC**: the whole `step_model` fails -/
 theorem step_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
@@ -83,6 +84,7 @@ theorem step_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaO
   simp only [choice_unit] at *
   simp only [stepModel, __TopLevel]
   esimp
+  rfl
 
 end
 end ArmProof
