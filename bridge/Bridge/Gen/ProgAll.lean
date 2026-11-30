@@ -79,4 +79,24 @@ theorem progOnly_all' {src : List UInt8} {o : List (String × X × X)} (h : emit
     ∃ K kf, Gen.progOnlyB K kf o = true :=
   progOnly_all h (Bridge.Gen.MainSig.emitXs_main h)
 
+/-- CLOSE-B's `Close.builtins` (Close/Rename.lean), the 27 fragment names a program def may not shadow -/
+def builtinsL : List String :=
+  ["OfNat.ofNat", "UInt64", "Nat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil", "Eq", "BEq.beq",
+   "LT.lt", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush", "HAdd.hAdd", "HSub.hSub",
+   "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+
+theorem builtins_reserved : builtinsL.all (fun n => reserved n) = true := by decide
+
+theorem not_builtin {n : String} (h : reserved n = false) : n ∉ builtinsL := fun hn => by
+  have := List.all_eq_true.1 builtins_reserved n hn
+  rw [h] at this; cases this
+
+/-- CLOSE-B's `ProgCkN` names conjunct: `(renDom o).all (∉ builtins)`, with `renDom o = (o.map (·.1)).filter (· != "m")` -/
+theorem emitXs_renDom {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ((o.map (·.1)).filter (· != "m")).all (fun n => !builtinsL.contains n) = true := by
+  obtain ⟨-, hres⟩ := emitXs_names h
+  refine List.all_eq_true.2 fun n hn => ?_
+  obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
+  simp [List.contains_iff_mem, not_builtin (hres e he)]
+
 end Bridge.Gen.ProgAll
