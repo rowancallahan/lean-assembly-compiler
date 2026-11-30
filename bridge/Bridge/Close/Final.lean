@@ -26,6 +26,15 @@ theorem lookup_name {n : Name} {h : Head} : ∀ {L : List (Name × Head)}, L.loo
     · rename_i hb; exact ⟨p, List.mem_cons_self, (beq_iff_eq.mp hb).symm⟩
     · obtain ⟨q, hq, e⟩ := lookup_name hl; exact ⟨q, List.mem_cons_of_mem _ hq, e⟩
 
+theorem thm_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {stmt : Expr}
+    (h : preThmB pre n stmt = true) : ∃ c, env.find? n = some c ∧ c.toConstantVal.type.resetMeta = stmt := by
+  obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
+  match d, hd, hp with
+  | .thmDecl cv v, hd, hp =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    obtain ⟨c, hf, -, han⟩ := hst _ hd cv rfl
+    exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
+
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
     (acc : Cached.checkDecls .verified pins pre = .ok envPre) {K kf : Nat} (hok : CloseOk K kf o pre = true)
@@ -39,7 +48,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [CloseOk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hpre, hcas, hdq, hdecB, hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
+  obtain ⟨hpre, hcas, hdq, hdecB, hgen, hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
   have hnd' := of_decide_eq_true hnd
   have hpre' := hpre
   simp only [preOkM, Bool.and_eq_true, List.all_eq_true] at hpre'
@@ -72,8 +81,13 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
       exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
   have hEqS : HeadSem M0 (nm "Eq") Gen.eqHead :=
     fragPreSemM acc hnat M0 hpre (nm "Eq", Gen.eqHead) (by decide +kernel) (by decide)
+  have G : GenStored envPre := by
+    simp only [preGenB, Bool.and_eq_true] at hgen
+    obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hgen
+    exact ⟨thm_stored hst0 h1, thm_stored hst0 h2, thm_stored hst0 h3, thm_stored hst0 h4, thm_stored hst0 h5,
+      thm_stored hst0 h6⟩
   have hB0 : BB Gen.fragEqs (groupsOf kf o) M0 :=
-    ⟨⟨hP0, hnat, eqsOk_preM acc hnat M0 hP0 hpre, fC, fM, fun φ ρ => ⟨_, hEqS.den φ ρ [L1] (by decide)⟩⟩,
+    ⟨⟨hP0, hnat, eqsOk_preM acc hnat M0 hP0 hpre, fC, fM, fun φ ρ => ⟨_, hEqS.den φ ρ [L1] (by decide)⟩, G⟩,
       fun g hg p hp hf => absurd (hfresh p.1 (by
         obtain ⟨e, he, hep⟩ := List.mem_filterMap.mp hp
         refine List.mem_flatMap.mpr ⟨g, hg, List.mem_map.mpr ⟨e, he, ?_⟩⟩

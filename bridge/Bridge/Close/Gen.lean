@@ -39,10 +39,19 @@ def thmRK (t : Thm) : Option RK :=
     | some (A, B) => some (.cs (t.Ts.take (t.Ts.length - 2)) A B t.S t.rhs (inhE A) (inhE B) k t.n (.regular 1))
     | none => some (.aux t k (.regular 1))
 
+/-- an `ite` equation at a shape the prelude lacks (a pair) asks for that shape's `.it` group -/
+def itRK (t : Thm) : Option RK :=
+  match t.n with
+  | .str (.str .anonymous "ite_lt") _ => match shOfE t.S with
+    | some (.p a b) => some (.it (.p a b))
+    | _ => none
+  | _ => none
+
 def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : List RK :=
   match sigTy e.2.1 with
   | some (ps, res) => match strip ps.length e.2.2 with
-    | some b => (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
+    | some b => (auxEqs sig kf ps.reverse b).filterMap itRK ++
+        (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
         [.pd ps res b (trName e.1) ((trName e.1).str "eq") (.regular 1)]
     | none => []
   | none => []
@@ -96,12 +105,22 @@ def preCasesB (pre : Array Declaration) : Bool :=
       cv.type.zeta.resetMeta == pcasesTyD | _ => false) &&
   pre.any (fun | .thmDecl cv _ => cv.name == nm "pcases_mk" && cv.type.zeta.resetMeta == pcasesMkStmt | _ => false)
 
+/-- the prelude stores the theorem `n` at the statement `stmt` (up to binder data) -/
+def preThmB (pre : Array Declaration) (n : Name) (stmt : Expr) : Bool :=
+  pre.any fun | .thmDecl cv _ => cv.name == n && cv.type.zeta.resetMeta == stmt | _ => false
+
+/-- the prelude's generic `ite` equations (`Close.Ite.GenStored`) -/
+def preGenB (pre : Array Declaration) : Bool :=
+  preThmB pre (nm "ite_lt_gen") iteLtGen && preThmB pre (nm "ite_ltN_gen") iteLtNGen &&
+  preThmB pre (nm "ite_beq_gen") iteBeqGen && preThmB pre (nm "ite_beqN_gen") iteBeqNGen &&
+  preThmB pre (nm "cond_t_gen") condTGen && preThmB pre (nm "cond_f_gen") condFGen
+
 /-- **the check**: one Bool, on the program and the prelude stream -/
 def CloseOk (K kf : Nat) (o : List (String × X × X)) (pre : Array Declaration) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) &&
-  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && freshB pre (recNames R) &&
+  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && freshB pre (recNames R) &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&

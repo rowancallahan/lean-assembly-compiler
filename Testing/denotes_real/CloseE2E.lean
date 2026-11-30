@@ -21,7 +21,9 @@ def srcs : List (String × String) :=
    ("pairs", "def g (a : UInt64) : UInt64 × UInt64 := (a + 1, a * 2)\ndef m (x : List UInt8) : List UInt8 := let (u, v) := g (rd x 0); put [] (u + v)\n"),
    ("tiny", "def m (x : List UInt8) : List UInt8 :=\n  put [] 1\n"),
    ("let2", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; let z := y * y; put (put [] z) (z + y)\n"),
-   ("calls", "def g (a : UInt64) : UInt64 := a * a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) + g 2)\n")]
+   ("calls", "def g (a : UInt64) : UInt64 := a * a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) + g 2)\n"),
+   ("pite", "def m (x : List UInt8) : List UInt8 := let (u, v) := (if rd x 0 < 5 then (rd x 1, 2) else (3, rd x 2)); put [] (u + v)\n"),
+   ("beq", "def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 == 5 then rd x 1 else 7)\n")]
 
 def main' : IO Unit := do
   let txt ← IO.FS.readFile "../Testing/denotes_real/tinyg.ndjson"
