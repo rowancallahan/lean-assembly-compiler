@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: Nano.Base.Riscv.Back.Halt Nano.Main.RvTop Nano.Main.SelfLink Nano.Main.SelfC Nano.Main.RunsTopO Nano.Tests.AuditWitness
+full: yes
+axioms: yes
+notes: supersedes halt3; report the full first error per module with goal state
