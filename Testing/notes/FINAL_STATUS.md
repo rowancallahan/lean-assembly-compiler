@@ -30,6 +30,7 @@ Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + 
 | keep_round1_nano-headline | bbe93d1c | REVIEWER: `nano_theorem`, `nano_theorem_loaded`, `nano_theorem_dm`, `nano_theorem_sail` (the owner's style: explicit binders, grouped hypotheses; = `nano_correct*`); docstrings: trust boundary, NOT STATED, SET THEORY |
 | keep_round1_nano-lean2 | e9d1a5cd | ENTRY-SRC: Main/JointLean.lean only (`FrontEndOk`, `nano_correct_lean`), Joint lib root `JointLean`, NANO_LEAN.md |
 | keep_round1_trust-settheory | fbf6a317 | SECOND-OPINION + REVIEWER: Testing/TRUST.md (merged with SECOND-OPINION's refresh @2629487c: status at f9ee5129) |
+| keep_round1_separation3 | ef0adb8b (green 543c3de + separation) | ALT-A, owner-approved fix (c): `preludeX` + `PreOk` gain `bool_sep : (false = true) → False` (closePre: 2837 constants); Close/Sep.lean `encL_sep`; `close_frag`/`close_prog` separation conjunct; `EmittedModel.sep`, `EmittedModel.out_unique`; NOT STATED docstrings replaced; check_prelude.sh/check_theorem.sh/CheckPrelude.lean with the new pins; Real/DecodeL.lean (`decodeL_encL`) |
 
 Halting (owner-approved Spec change, 2026-11-30) is on green: keep_round1_halt3 @9c7bf7c, see Testing/notes/HALT.md.
 `StartCorrect` gains `returnInRam` / `returnAbsent`; `CompileCorrect` / `CompileRuns` (and the Loaded forms) end with
@@ -185,8 +186,8 @@ What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` an
      `nano_theorem_sail` were added (those build, std axioms, at c42db87d); ~15 min per module on S5's machine.
   2. Nano/Run/JArmStepA.lean: the 4.35 fix (keep_round1_lean435 @dec02b0) is a required LOCAL patch for the ARM build; it
      is not committed because nobody checked it on the root package's 4.34.1.
-  3. Merges left for the next session, one rebased branch each: ALT-A (separation: distinct byte lists ↦ distinct sets),
-     HALT is merged (9c7bf7c). Run the five clean steps + the slot-6 self-host targets after each.
+  3. Merged: HALT (9c7bf7c), ALT-A separation (keep_round1_separation3, clean 7 checks, SEPARATION.md). Next: HALT's
+     shim branch (Testing/ only); the ARM modules need a rebuild by S5 after separation. Run the five clean steps + the slot-6 self-host targets after each.
   4. `nano_close_ck` / `_ckN` (evaluable forms) and `ProgCkSplit.lean`, `ProgCkEmit.lean`, the older `Close/Avoid*`,
      `LoopSuf.lean`, `FullPdIt` vs `FullP*` duplicates are no longer needed by the headline theorems; pruning them
      would shorten the build (BridgeReal is 813 jobs) but was not attempted.

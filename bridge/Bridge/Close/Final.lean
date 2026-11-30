@@ -11,6 +11,8 @@ Conclusion: there is a model `M` of that env such that
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
 import Bridge.Close.Names
+import Bridge.Close.Sep
+import Bridge.Gen.Local
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -83,10 +85,13 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           Denotes M.cval (envClose envPre kf o) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
-      ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
-        Denotes M.cval (envClose envPre kf o) φ ρ (encL bs) Y := by
+      (∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
+        Denotes M.cval (envClose envPre kf o) φ ρ (encL bs) Y) ∧
+      ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
+        Denotes M.cval (envClose envPre kf o) φ ρ (encL b) Y → Denotes M.cval (envClose envPre kf o) φ ρ (encL b') Y →
+        b = b' := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
-  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hbsep, hskel⟩ := hpreOk
   simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
   obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
   have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn
@@ -265,9 +270,40 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     obtain ⟨Y, -, dY, -, -⟩ := sound hB'.1.hP hB'.1.hnat htab' hB'.1.heqs (Γ := []) (φ := φ) (ρ := ρ)
       (fun _ _ h => by simp at h) hty
     exact ⟨Y, dY⟩
+  -- distinct byte lists' encodings denote distinct sets (`Close.Sep`, from the stored `bool_sep`)
+  have hsep : ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
+      Denotes M'.cval (envClose envPre kf o) φ ρ (encL b) Y →
+      Denotes M'.cval (envClose envPre kf o) φ ρ (encL b') Y → b = b' := by
+    intro b b' hb φ ρ Y d d'
+    have hpre_lk : ∀ {n : Name} {h : Head}, (Gen.fragPre ++ deqHeads).lookup n = some h →
+        ∀ ph, closeTab ph n = some h := fun hl ph => by
+      simp only [closeTab, closeTabL]; exact Gen.lookup_append_some _ hl
+    have hite : (GenNorm.iteThms .nt).all (fun t => t.ok (closeTab []) Gen.fragEqs 30) = true := by decide +kernel
+    have hcs : (GenNorm.iteThms .nt).all (fun t => (Gen.InferN.consts t.S ++ Gen.InferN.consts t.lhs ++
+        Gen.InferN.consts t.rhs).all (fun n => ((Gen.fragPre ++ deqHeads).lookup n).isSome)) = true := by
+      decide +kernel
+    have hthms' : ThmsOk (recDs pre (groupsOf kf o)) (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs
+        (Gen.fragThms kf o ++ GenNorm.iteThms .nt) := by
+      intro t ht
+      rcases List.mem_append.mp ht with ht | ht
+      · exact hthms t ht
+      · refine ⟨?_, 30, Gen.InferN.thmOk_tab_local (List.all_eq_true.mp hite t ht) fun n hn => ?_⟩
+        · obtain ⟨v, hv⟩ := Gen.of_hasThm (List.all_eq_true.mp hbase t (by simp [basePreEqs, ht]))
+          exact ⟨v, recDs_mem_ds hv⟩
+        · obtain ⟨h, hh⟩ := Option.isSome_iff_exists.mp (List.all_eq_true.mp (List.all_eq_true.mp hcs t ht) n hn)
+          rw [hpre_lk hh, hpre_lk hh]
+    obtain ⟨c, fc0, tc⟩ := thm_stored hst0 hbsep
+    have fc : (envClose envPre kf o).find? (nm "bool_sep") = some c := by
+      rw [envClose, find_extL_ne _ _ (fun hm => by
+        have := List.all_eq_true.mp hfr _ hm
+        rw [show closeName (nm "bool_sep") = false by decide +kernel] at this; cases this)]
+      exact fc0
+    exact encL_sep hB'.1.hP hB'.1.hnat hst' htab' hB'.1.heqs hthms' htabG
+      (fun t ht => List.mem_append_left _ (List.mem_append_left _ ht)) (fun p hp => List.mem_append_left _ hp)
+      (hpre_lk (by decide +kernel) _) (fun t ht => List.mem_append_right _ ht) fc tc φ ρ hb d d'
   refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
     hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
-    (Gen.kbHeads_of hkb) (Gen.main_of hprog), henc⟩
+    (Gen.kbHeads_of hkb) (Gen.main_of hprog), henc, hsep⟩
   obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hshape e he)
   obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
   cases x with
@@ -293,14 +329,17 @@ theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
           Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
-      ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
-        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL bs) Y := by
+      (∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
+        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL bs) Y) ∧
+      ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
+        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL b) Y →
+        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL b') Y → b = b' := by
   simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hb, hok⟩ := hok
   have hok' : ProgCk K kf (renameProg o) = true := by
     simp only [ProgCk, Bool.and_eq_true]; exact ⟨renamed_names o, hok⟩
-  obtain ⟨M, hP, hδ, hden, henc⟩ := close_frag V (renameProg o) acc hpreOk hok'
-  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_, henc⟩
+  obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := close_frag V (renameProg o) acc hpreOk hok'
+  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_, henc, hsep⟩
   have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
   rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
 
