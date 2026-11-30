@@ -37,6 +37,13 @@ in as `RK.lp`, `nanoProg` rename; includes the loops branch @7645b84), with `bri
   For any other shape the pair list is empty and the check passes only if the instance is syntactically `tr dd`.
 - `Ite.decOk` / `dec_tr` are now unused (left in place).
 
+- Fourth step (@ after ad46b2d8): the `<` instance's operands are `a.dropHead`, `b.dropHead` (leading unused
+  `let`s dropped, `ExprSpec.iteX`). `ntr2` proves `Denotes (tr e) Y ∧ Denotes (tr e.dropHead) Y` in one recursion
+  (`ntr` is its first half), using `den_drop` (a term that does not use bvar `k` denotes the same with it removed;
+  all `X` constructors) and `uses_dropHead`. The pair list of `decX` has `(N a, tr a)` and `(N a, tr a.dropHead)`
+  for both operands. Not exercised by any program here: I could not get the emitter to produce an unused leading
+  `let` in a condition from source.
+
 ## Checked (third round)
 - `bridge/`: `lake build BridgeReal` (710 jobs); `Main/`: `lake build Joint` (918 jobs). Axioms: std.
 - CloseE2E: PreOk true; ProgCkN true on 16 programs: the 14, plus `ddite` (an `ite` inside a `<` condition) and
