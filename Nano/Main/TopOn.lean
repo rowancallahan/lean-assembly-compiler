@@ -13,6 +13,7 @@ work bound `Msp` and `ShiftInv` are stated for work blocks there). -/
 import Nano.Run.HostOom
 import Nano.Run.GUniform
 import Nano.Main.ParCapBnd
+import Nano.Main.HaltFrame
 import Nano.SelfHost.Bridge.MainShift4
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
@@ -153,12 +154,18 @@ def CompileRunsP {P : Type} [Program P] (machine : Machine) (ld : machine.State 
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 theorem cc_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) : CompileCorrect machine compile :=
-  fun program compiled f eI eO a s call h1 h2 h3 h4 h5 => h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
+    (hH : HaltsAbsent machine) (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) :
+    CompileCorrect machine compile := by
+  intro α β program compiled f eI eO a s call h1 h2 h3 h4 h5
+  obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
+  exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (h : CompileRunsP machine (fun _ _ _ _ => True) compile) : CompileRuns machine compile :=
-  fun program compiled f eI eO a s call h1 h2 h3 h4 => h program compiled f eI eO a s call h1 h2 h3 trivial h4
+    (hH : HaltsAbsent machine) (h : CompileRunsP machine (fun _ _ _ _ => True) compile) :
+    CompileRuns machine compile := by
+  intro α β program compiled f eI eO a s call h1 h2 h3 h4
+  obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4
+  exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 /-- the normal return when the work block holds at least `Msp` bytes -/
 theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)

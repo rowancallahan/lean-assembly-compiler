@@ -2,6 +2,7 @@
 byte is absent from Sail's memory map, the fetch's `readByte` throws `OutOfMemoryRange`, so `run_hart_active` fails
 and `riscv.step = none`. Mirrors `fetch_ok`. DRAFT: not yet checked (needs deps/sail-riscv-lean). -/
 import Nano.Base.Riscv.Back.LinkL
+import Nano.Main.HaltFrame
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 set_option maxRecDepth 1000000
@@ -50,5 +51,7 @@ theorem riscv_step_none {s : St} (h : riscv.configured s) {pc : UInt64}
   obtain ⟨e, s', he⟩ := Proven.run_none h hp ⟨hpn ▸ hal, hpn ▸ hr.1, hpn ▸ hr.2⟩ hn
   show riscvStep s = none
   unfold riscvStep; rw [he]
+
+theorem riscv_halts : HaltsAbsent riscv := fun _ h hr hal hm => riscv_step_none h rfl hr hal hm
 
 end Proven.Top

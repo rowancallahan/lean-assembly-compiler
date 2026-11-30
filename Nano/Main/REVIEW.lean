@@ -15,7 +15,7 @@ text is at most 2^20 bytes), and every way of reading the text as a function `f 
 meaning `srcRun` returns `encodeOutput (f a)` on `encodeInput a`, for EVERY `a`), the bytes `compiled.code`, loaded and
 called on the Sail RV64 model per `StartCorrect` (input ≤ 2^20 bytes), with an output block big enough and at least
 `memoryNeeded` bytes of work memory, return to the caller with the output, length register, no OOM flag, callee-saved
-registers kept, configuration kept, and memory changed only in the work block and the output prefix.
+registers kept, configuration kept, halted (the machine takes no step at the finish: the return address holds no loaded byte, StartCorrect.returnAbsent), and memory changed only in the work block and the output prefix.
 LIMITS (see NANO_V2_REVIEW.md §1): `compileC s = some _` is not kernel-proved for any text (audit finding B);
 `Computes` is for ALL inputs, so a program that can hit `cap` anywhere needs a restricted `α`; `memoryNeeded` is the
 exact threshold of the code's own run, so `CompileRuns`' "OOM iff below memoryNeeded" is close to definitional (what
