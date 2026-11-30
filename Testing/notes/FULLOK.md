@@ -14,6 +14,9 @@ Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := rename
 Hand-off sha to INTEGRATOR: keep_round1_fullok-green-final @47b0ea28 (CLOSE-PORT) = keep_round1_final-green-f
 @0a0f633a/@5eeff1fb + keep_round1_fullok @c9f41789; BridgeReal (813 jobs) + Main Joint (958 jobs) green, std axioms.
 Remaining (INTEGRATOR): drop hsuf from nano_close & co, clean 5-step check.
+Wind-down 2026-11-30 ~10:22Z: coordinator reports final green = 5d2cffd6, all checks passing (not re-verified by
+FULLOK-LEAD). FULLOK-LEAD built keep_round1_fullok @c9f41789 standalone: BridgeReal 813 jobs, std axioms, no sorry.
+Stale staging branches (superseded, safe to ignore): keep_round1_fullok-stage1, keep_round1_fullok-stage3.
 
 ## Slices (4 of 5 closed)
 
