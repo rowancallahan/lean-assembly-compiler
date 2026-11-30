@@ -29,13 +29,30 @@ def bvarsE : Nat → List Expr
   | 0 => []
   | n + 1 => .bvar n :: bvarsE n
 
+/-! ### a kernel-reducible content hash (structural on `X` / `Sh`; `String.hash` is opaque to the kernel) -/
+def hmix (h t : Nat) : Nat := (h * 1099511628211 + t) % 18446744073709551616
+def hStr (s : String) : Nat := s.toList.foldl (fun h c => hmix h c.toNat) 5381
+def hNats (l : List Nat) : Nat := l.foldl hmix 7
+def hSh : Sh → Nat
+  | .uw => 11 | .bf => 12 | .ls => 13 | .nt => 14
+  | .p a b => hmix (hmix 15 (hSh a)) (hSh b)
+def hX : X → Nat
+  | .bv i => hmix 1 i
+  | .c n ls => hmix (hmix 2 (hStr n)) (hNats ls)
+  | .app f a => hmix (hmix 3 (hX f)) (hX a)
+  | .lam t b => hmix (hmix 4 (hX t)) (hX b)
+  | .pi t b => hmix (hmix 5 (hX t)) (hX b)
+  | .lt nd t v b => hmix (hmix (hmix (hmix 6 (if nd then 1 else 0)) (hX t)) (hX v)) (hX b)
+  | .nat k => hmix 8 k
+def hKey (Γ : List Sh) (e : X) : Nat := hmix (Γ.foldl (fun h s => hmix h (hSh s)) 9) (hX e)
+
 /-- content-addressed aux name (a collision only makes the stream checks fail) -/
 def kname (Γ : List Sh) (e : X) : Name :=
-  .str (.str .anonymous "k") (toString (hash (toString (repr (Γ, e)))))
+  .str (.str .anonymous "k") (toString (hKey Γ e))
 
 /-- the aux def of an `ite` branch (`tag`: then / else) -/
 def kbname (Γ : List Sh) (e : X) (tag : Bool) : Name :=
-  .str (.str .anonymous "kb") (toString (hash (toString (repr (Γ, e)))) ++ (if tag then "t" else "e"))
+  .str (.str .anonymous "kb") (toString (hKey Γ e) ++ (if tag then "t" else "e"))
 
 def fstC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "fst") [.zero, .zero]) [A, B, p]
 def sndC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "snd") [.zero, .zero]) [A, B, p]
