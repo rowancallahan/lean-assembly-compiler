@@ -25,14 +25,19 @@ def csStmt (envTs : List Expr) (A B S rhs : Expr) (k : Name) : Expr :=
 def pdStmt (ps : List Sh) (res : Sh) (b : X) (n : Name) : Expr :=
   piV (ps.map trS) (eqE L1 (trS res) (apps (.const n []) (bvarsE ps.length)) (N ps.reverse b))
 
-/-- the record pair of a kind (the theorem's proof term is not read: its truth is proved) -/
-def RK.toRec : RK → Rec
-  | .aux t k hint => ⟨k, piV t.Ts t.S, Gen.lamV t.Ts t.rhs, hint, t.n, t.stmt, .bvar 0⟩
+/-- the def and theorem of a pair kind (the theorem's proof term is not read: its truth is proved) -/
+def RK.toG : RK → List Ent
+  | .aux t k hint => [.d k (piV t.Ts t.S) (Gen.lamV t.Ts t.rhs) hint, .t t.n t.stmt (.bvar 0)]
   | .cs envTs A B S rhs _ _ k n hint =>
-    ⟨k, piV (envTs ++ [PTe A B]) S, Gen.lamV (envTs ++ [PTe A B]) (caseBody A B S rhs), hint, n,
-      csStmt envTs A B S rhs k, .bvar 0⟩
+    [.d k (piV (envTs ++ [PTe A B]) S) (Gen.lamV (envTs ++ [PTe A B]) (caseBody A B S rhs)) hint,
+     .t n (csStmt envTs A B S rhs k) (.bvar 0)]
   | .pd ps res b n en hint =>
-    ⟨n, piV (ps.map trS) (trS res), Gen.lamV (ps.map trS) (tr b), hint, en, pdStmt ps res b n, .bvar 0⟩
+    [.d n (piV (ps.map trS) (trS res)) (Gen.lamV (ps.map trS) (tr b)) hint, .t en (pdStmt ps res b n) (.bvar 0)]
+
+/-- `deq_u64_eq` / `deq_nat_eq` typed at `tab` (the `==` instances, `Close.Ite`) -/
+def deqB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) : Bool :=
+  deqThms.all fun t => tyOk tab eqs t.Ts.reverse K t.S (.sort t.u) && tyOk tab eqs t.Ts.reverse K t.lhs t.S &&
+    tyOk tab eqs t.Ts.reverse K t.rhs t.S
 
 /-- the side conditions of `cases_step` -/
 def csB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (envTs : List Expr) (A B S rhs a0 b0 : Expr)
@@ -51,12 +56,12 @@ def csB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (envTs : List Expr) (A
 
 /-- the side conditions of `pdef_step`; the aux defs of `b` must be records of `L0` whose heads are in `tab` -/
 def pdB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
-    (L0 : List Rec) (ps : List Sh) (res : Sh) (b : X) (n en : Name) : Bool :=
-  tab (nm "Prod") == some GenIte.prodHead &&
+    (L0 : List (List Ent)) (ps : List Sh) (res : Sh) (b : X) (n en : Name) : Bool :=
+  tab (nm "Prod") == some GenIte.prodHead && deqB tab eqs K &&
   en != n && n != falseName && n != eqName && en != falseName && en != eqName &&
   nok sig kf K tab eqs ps.reverse b &&
   (auxRecs sig kf ps.reverse b).all (fun p => p.1 != n &&
-    (match tab p.1 with | some h => h.ps.isEmpty | none => false) && L0.any (fun r => r.k == p.1 && r.v == p.2)) &&
+    (match tab p.1 with | some h => h.ps.isEmpty | none => false) && L0.any (fun g => (defsOf g).contains p)) &&
   tyOk tab eqs (ps.reverse.map trS) K (N ps.reverse b) (trS res) &&
   ps.all (fun s => tyOk tab eqs [] K (trS s) (.sort L1)) && tyOk tab eqs [] K (trS res) (.sort L1) &&
   EngineLam.wfk 0 (Gen.lamV (ps.map trS) (tr b)) && EngineLam.wfk 0 (piV (ps.map trS) (trS res)) &&
@@ -65,7 +70,7 @@ def pdB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Opti
   eqs.all (fun p => noC n p.1 && noC en p.1)
 
 def kindB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
-    (L0 : List Rec) : RK → Bool
+    (L0 : List (List Ent)) : RK → Bool
   | .aux t k _ => auxStepB tab eqs K t k
   | .cs envTs A B S rhs a0 b0 k n _ => csB tab eqs K envTs A B S rhs a0 b0 k n
   | .pd ps res b n en _ => pdB tab eqs K sig kf L0 ps res b n en
@@ -73,30 +78,58 @@ def kindB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Op
 theorem ne_found {env : Env} {a b : Name} {c : ConstantInfo} (ha : env.find? a = some c) (hb : env.find? b = none) :
     a ≠ b := by rintro rfl; rw [ha] at hb; cases hb
 
+/-- a def + theorem pair's step conclusion, as `StepOut` -/
+theorem pairOut {tab : Tab} {eqs : List (Expr × Expr)} {env : Env} {M : Model V env} {k n : Name} {T v stmt pf : Expr}
+    {hint : ReducibilityHint}
+    (h : ∃ M2 : Model V (ext (ext env (.defnInfo ⟨k, [], T⟩ v hint)) (.thmInfo ⟨n, [], stmt⟩)),
+      CvalParams M2 ∧ natLitSupported (ext (ext env (.defnInfo ⟨k, [], T⟩ v hint)) (.thmInfo ⟨n, [], stmt⟩)) = true ∧
+      TabOk M2 tab ∧ EqsOk M2 eqs ∧ (∀ m, m ≠ k → m ≠ n → M2.cval m = M.cval m) ∧
+      (∀ φ ρ e x, Denotes M.cval env φ ρ e x →
+        Denotes M2.cval (ext (ext env (.defnInfo ⟨k, [], T⟩ v hint)) (.thmInfo ⟨n, [], stmt⟩)) φ ρ e x) ∧
+      ∀ φ ρ, Denotes M2.cval (ext (ext env (.defnInfo ⟨k, [], T⟩ v hint)) (.thmInfo ⟨n, [], stmt⟩)) φ ρ v (M2.cval k φ)) :
+    StepOut tab eqs M [.d k T v hint, .t n stmt pf] := by
+  obtain ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩ := h
+  refine ⟨M2, h1, h2, h3, h4, fun m hm => ?_, h6, fun p hp => ?_⟩
+  · simp only [gNames, List.map_cons, List.map_nil, List.mem_cons, Ent.name, not_or] at hm
+    exact h5 m hm.1 hm.2.1
+  · simp only [defsOf, List.filterMap_cons, List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; exact h7
+
 theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat}
-    {L0 : List Rec} (x : RK) (hx : kindB tab eqs K sig kf L0 x = true) {env : Env} {M : Model V env}
-    (hB : BB eqs L0 M) (htab : TabOk M tab) (hk : env.find? x.toRec.k = none) (hn : env.find? x.toRec.n = none) :
-    StepOut tab eqs M x.toRec := by
+    {L0 : List (List Ent)} (x : RK) (hx : kindB tab eqs K sig kf L0 x = true) {env : Env} {M : Model V env}
+    {ds : Array Declaration} (hst : Stores ds env)
+    (hdeq : ∀ t ∈ deqThms, ∃ v, Declaration.thmDecl ⟨t.n, [], t.stmt⟩ v ∈ ds)
+    (hB : BB eqs L0 M) (htab : TabOk M tab) (hfr : ∀ n ∈ gNames x.toG, env.find? n = none) :
+    StepOut tab eqs M x.toG := by
   obtain ⟨hb, hd⟩ := hB
   obtain ⟨cC, hfC, hrC, hlC⟩ := hb.fC
   obtain ⟨cM, hfM, hrM⟩ := hb.fM
-  match x, hx, hk, hn with
-  | .aux t k hint, hx, hk, hn =>
-    obtain ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩ := aux_stepB hb.hP hb.hnat htab hb.heqs t k hint hx hk hn
-    exact ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩
-  | .cs envTs A B S rhs a0 b0 k n hint, hx, hk, hn =>
+  match x, hx, hfr with
+  | .aux t k hint, hx, hfr =>
+    have hk := hfr k (by simp [RK.toG, gNames, Ent.name])
+    have hn := hfr t.n (by simp [RK.toG, gNames, Ent.name])
+    exact pairOut (aux_stepB hb.hP hb.hnat htab hb.heqs t k hint hx hk hn)
+  | .cs envTs A B S rhs a0 b0 k n hint, hx, hfr =>
+    have hk := hfr k (by simp [RK.toG, gNames, Ent.name])
+    have hn := hfr n (by simp [RK.toG, gNames, Ent.name])
     simp only [kindB, csB, Bool.and_eq_true, and_assoc, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
     obtain ⟨hPr, hMk, hkn, hkF, hkE, hnF, hnE, hTs, hTy, hA1, hB1, ha0, hb0, hSc, hS, hr, hS0, hlf, hw, hwT, hwS,
       he, heT, heS, hno⟩ := hx
-    obtain ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩ := cases_step hb.hP hb.hnat htab hb.heqs hPr hMk hfC hrC hlC hfM hrM
+    exact pairOut (cases_step hb.hP hb.hnat htab hb.heqs hPr hMk hfC hrC hlC hfM hrM
       hb.hEq envTs A B S rhs a0 b0 k n hint hk hn hkn hkF hkE hnF hnE (ne_found hfC hk) (ne_found hfC hn)
       (ne_found hfM hk) (ne_found hfM hn) (List.all_eq_true.mpr hTs) (fun T hT => sortTy_of (hTy T hT))
       (tyOk_sound hA1) (tyOk_sound hB1) (tyOk_sound ha0) (tyOk_sound hb0) (tyOk_sound hSc) (tyOk_sound hS)
-      (tyOk_sound hr) hS0 hlf hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp)
-    exact ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩
-  | .pd ps res b n en hint, hx, hk, hn =>
+      (tyOk_sound hr) hS0 hlf hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp))
+  | .pd ps res b n en hint, hx, hfr =>
+    have hk := hfr n (by simp [RK.toG, gNames, Ent.name])
+    have hn := hfr en (by simp [RK.toG, gNames, Ent.name])
     simp only [kindB, pdB, Bool.and_eq_true, and_assoc, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
-    obtain ⟨hPr, hne, hnF, hnE, heF, heE, hok, hdel, hty, hT, hres, hw, hwT, hwS, he, heT, heS, hno⟩ := hx
+    obtain ⟨hPr, hdq, hne, hnF, hnE, heF, heE, hok, hdel, hty, hT, hres, hw, hwT, hwS, he, heT, heS, hno⟩ := hx
+    have hthms : DeqOk ds tab eqs := fun t ht => by
+      have := List.all_eq_true.mp hdq t ht
+      simp only [Bool.and_eq_true] at this
+      obtain ⟨⟨h1, h2⟩, h3⟩ := this
+      exact ⟨hdeq t ht, tyOk_sound h1, tyOk_sound h2, tyOk_sound h3⟩
     have hadel : ADel M sig kf ps.reverse b := by
       intro p hp
       obtain ⟨-, hh, hr⟩ := hdel p hp
@@ -109,14 +142,10 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
         have dC : ∀ φ ρ, Denotes M.cval env φ ρ (.const p.1 []) (M.cval p.1 φ) := fun φ ρ => by
           have := hs.den φ ρ [] (by rw [hps]; rfl)
           rwa [hps] at this
-        obtain ⟨r, hrL, hre⟩ := List.any_eq_true.mp hr
-        simp only [Bool.and_eq_true, beq_iff_eq] at hre
-        refine ⟨dC, fun φ ρ => ?_⟩
-        rw [← hre.1, ← hre.2]
-        exact hd r hrL (by rw [hre.1]; exact const_found (dC φ ρ)) φ ρ
-    obtain ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩ := pdef_step hb.hP hb.hnat htab hb.heqs hPr hfC hlC hb.hEq sig kf K
+        obtain ⟨g, hgL, hpg⟩ := List.any_eq_true.mp hr
+        refine ⟨dC, fun φ ρ => hd g hgL p (List.elem_iff.mp hpg) (const_found (dC φ ρ)) φ ρ⟩
+    exact pairOut (pdef_step hb.hP hb.hnat htab hb.heqs hst hthms hPr hfC hlC hb.hEq sig kf K
       ps res b n en hint hk hn hne hnF hnE heF heE (ne_found hfC hk) hok hadel (fun p hp => (hdel p hp).1) hty hT hres
-      hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp)
-    exact ⟨M2, h1, h2, h3, h4, h5, h6, h7⟩
+      hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp))
 
 end Bridge.Close
