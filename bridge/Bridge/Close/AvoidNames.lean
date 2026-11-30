@@ -236,4 +236,21 @@ theorem avoidP_ren {kf : Nat} {o : List (String × X × X)}
       exact h.1))
     hloop
 
+theorem FL_ok : Bridge.Gen.Calls.FL.all (fun m => !closeName (trName m) && !auxLike (trName m)) = true := by
+  decide +kernel
+
+/-- `hfrag` from: a body's fragment constants are among the emitter's fixed constants `FL` (the content of
+`Calls.Cn`), and no def is named by a fragment name (`emitXs` forbids reserved def names) -/
+theorem hfrag_of {o : List (String × X × X)}
+    (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL)
+    (hdef : ∀ e ∈ o, fragC e.1 = false) :
+    ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true →
+      closeName (trName m) = false ∧ auxLike (trName m) = false ∧ m ∉ renDom o := by
+  intro e he m hm hf
+  have h := List.all_eq_true.mp FL_ok m (hFL e he m hm hf)
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+  refine ⟨h.1, h.2, fun hd => ?_⟩
+  obtain ⟨e', he', rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+  rw [hdef e' he'] at hf; cases hf
+
 end Bridge.Close
