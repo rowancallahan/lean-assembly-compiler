@@ -9,7 +9,7 @@ Maintained by INTEGRATOR. One branch on which the final theorems build; contribu
 | keep_round1_close-port | ad46b2d8 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
 | keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
 | keep_round1_progck-alt-a2 | ae3b0985 | ProgCk: heads / m∈recNames / names / thmIn dropped, defIn → shapeB (Close/Heads, Orig, Stored) |
-| keep_round1_pathnames | f7a1e882 | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice |
+| keep_round1_pathnames | a41d21c8 | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice; NamesOk (namesOk_emitXs, namesOk_ren, progOnly_names), Ann (emitXs_ann) |
 | keep_round1_progck-alt-b-pn2 | effdde8 | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
 
 Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` @ae3b0985 (ALT-B wrote

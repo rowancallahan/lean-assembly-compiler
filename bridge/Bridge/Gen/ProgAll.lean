@@ -3,6 +3,7 @@ import Bridge.Gen.XshProg
 import Bridge.Gen.MainSig
 import Bridge.Gen.KProg
 import Bridge.Gen.DefTab
+import Bridge.Gen.NamesOk
 import Bridge.Gen.AllEqsOk
 import Bridge.Gen.PreThmsOk
 import Bridge.Gen.HeadsSc
@@ -35,19 +36,23 @@ theorem sig_res {o : List (String × X × X)} (hr : ∀ e ∈ o, reserved e.1 = 
     sigOf o "Prod.casesOn" = none ∧ sigOf o "ite" = none :=
   ⟨sigOf_reserved hr (by decide), sigOf_reserved hr (by decide)⟩
 
-open Bridge.Gen.InferN in
-/-- **`progOnlyB` for every program the front end accepts** (with the main `m : List UInt8 → List UInt8`):
-GenOkF's program-only conjuncts hold at some fuels, so they are never run per program. -/
-theorem progOnly_all {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ K kf, Gen.progOnlyB K kf o = true := by
+/-- `emitXs` names satisfy `NamesOk` -/
+theorem namesOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) : Gen.NamesOk o := by
   obtain ⟨hnd, hres⟩ := emitXs_names h
-  have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => nodot_of_reserved (hres e he)
-  obtain ⟨kf, hprog, hflB⟩ := progOk_emitXs h hmain
-  have hdef := Gen.defTab_prog (kf := kf) hnd hdot hres (fun p hp => by rw [hmain] at hp; cases hp; rfl)
-  have hsr := sig_res hres
+  refine Gen.namesOkL_plain hnd (fun a ha => ?_) (fun a ha => nodot_of_reserved ?_) <;>
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.1 ha; exact hres e he
+
+open Bridge.Gen.InferN in
+/-- **`progOnlyB` from `NamesOk`**, the main's signature, the reserved-name signatures, `progOkB` and `sigFlatB` -/
+theorem progOnly_names {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesOk o)
+    (hmain : sigOf o "m" = some ([.ls], .ls)) (hsr : sigOf o "Prod.casesOn" = none ∧ sigOf o "ite" = none)
+    (hprog : Gen.progOkB kf o = true) (hflB : GenMain.sigFlatB o = true) :
+    ∃ K, Gen.progOnlyB K kf o = true := by
+  obtain ⟨hnd, hinj, hA, -⟩ := hN.parts
+  have hdef := Gen.defTab_names (kf := kf) hN (fun p hp => by rw [hmain] at hp; cases hp; rfl)
   have hsig := GenMain.sigFlat_of hflB
   have hph := Gen.progHeads_sc kf o
-  have hK := Gen.fragTab_aux (kf := kf) hnd hdot
+  have hK := Gen.fragTab_aux (kf := kf) hnd hinj hA
   have hent : ∀ e ∈ o, Gen.entryOkB (sigOf o) kf e = true := by
     unfold Gen.progOkB at hprog
     simp only [Bool.and_eq_true] at hprog
@@ -63,15 +68,23 @@ theorem progOnly_all {src : List UInt8} {o : List (String × X × X)} (h : emitX
       exact defEqs_all_ok hdef hsr hsig hph hsn (hent _ he)
         (fun t' ht'' m hd hh => hK t' (List.mem_flatMap.2 ⟨_, he, ht''⟩) m hd hh) t ht'
   obtain ⟨K0, hK0⟩ := uniformK _ hE
-  refine ⟨K0, kf, ?_⟩
+  refine ⟨K0, ?_⟩
   have hkb : Gen.kbOkB (fragTab (Gen.progHeadsF kf o)) (Gen.fragThms kf o) = true := by
     unfold Gen.fragThms
     have h1 := thmsAll_kb (fragTab (Gen.progHeadsF kf o))
-    have h2 := Gen.kbOk_all (kf := kf) hnd hdot
+    have h2 := Gen.kbOk_all (kf := kf) hnd hinj hA
     unfold Gen.kbOkB at h1 h2 ⊢
     rw [List.all_append, h1, h2]; rfl
   unfold Gen.progOnlyB
   rw [hprog, hflB, hkb, List.all_eq_true.2 fun t ht => hK0 K0 (Nat.le_refl _) t ht]; rfl
+
+/-- **`progOnlyB` for every program the front end accepts** (with the main `m : List UInt8 → List UInt8`):
+GenOkF's program-only conjuncts hold at some fuels, so they are never run per program. -/
+theorem progOnly_all {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
+    (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ K kf, Gen.progOnlyB K kf o = true := by
+  obtain ⟨kf, hprog, hflB⟩ := progOk_emitXs h hmain
+  obtain ⟨K, hK⟩ := progOnly_names (namesOk_emitXs h) hmain (sig_res (emitXs_names h).2) hprog hflB
+  exact ⟨K, kf, hK⟩
 
 open Bridge.Gen.InferN in
 /-- the same without the `hmain` hypothesis: `emitXs` itself checks the main's signature -/
