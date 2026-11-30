@@ -763,3 +763,10 @@ if Nano/{Lexer,Parser,Ownership,Codegen,Main} compiler source uses anything outs
 ## Trusted tools, for now (owner decision, 2026-11-30, relayed by the lead)
 Trusted for the current stage: the **Lean kernel**, the **Lean elaborator**, the **Lean compiler**, **lean4export**, and **the con-leche binary's run on the fixed prelude (once)**.
 Later: a kernel-proved acceptance of the prelude, and bootstrapping our own tools (replacing the trusted exporter/checker runs).
+
+## Owner decisions, 2026-11-30 (relayed by the lead)
+* **RISC-V model regeneration: SOON, not now.** Regenerate with Sail >= 996bda4 (`split_datatype_constructors`, Testing/notes/LEAN435.md "Upstream check"), same sail-riscv pin and
+  flags (Testing/riscv/gen/PROVENANCE.md), record a new provenance row, build on 4.35. RISC-V stays on 4.34.1 meanwhile; the RISC-V back-end proofs are expected to carry over
+  (the final assembly emitter rarely changes).
+* **Trust policy.** The Lean kernel/elaborator/compiler, lean4export and con-leche may CHECK nano, but nano must never DEPEND on them to run. Long-term bootstrap: compile
+  con-leche (and eventually an elaborator, ours or Lean's) with nano; the prelude acceptance may become a fixed first-run artifact. Multiple check runs are fine.
