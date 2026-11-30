@@ -12,7 +12,7 @@ open Bridge.Real.Tiny (natC)
 def lenNHead : Head := ⟨[], [LU8c], natC⟩
 
 /-- the heads beyond `NanoLDen.tab`, as a list (the export check reads it) -/
-def headsX : List (Name × Head) := (nm "len'", lenNHead) :: GenBits.headsB
+def headsX : List (Name × Head) := (nm "len'", lenNHead) :: GenBits.headsB ++ GenIte.headsI
 
 def tabG : Tab := fun n => match NanoLDen.tab n with | some h => some h | none => headsX.lookup n
 
@@ -29,6 +29,15 @@ theorem tabN_sub : ∀ n hd, GenLenN.tabN n = some hd → tabG n = some hd := by
     cases h; simp [tabG, h0, headsX, lenNHead]
   · exact tabE_sub n hd h
 
+theorem lookup_app {α β : Type} [BEq α] : ∀ {l1 l2 : List (α × β)} {a : α} {b : β},
+    l1.lookup a = some b → (l1 ++ l2).lookup a = some b
+  | [], _, _, _, h => by simp at h
+  | (a', b') :: l, l2, a, b, h => by
+    simp only [List.lookup, List.cons_append] at h ⊢
+    split at h
+    · exact h
+    · exact lookup_app h
+
 theorem tabB_sub : ∀ n hd, GenBits.tabB n = some hd → tabG n = some hd := by
   intro n hd h
   unfold GenBits.tabB at h
@@ -42,7 +51,21 @@ theorem tabB_sub : ∀ n hd, GenBits.tabB n = some hd → tabG n = some hd := by
       simp [h0] at h
     · have hb : (n == nm "len'") = false := beq_false_of_ne hne
       simp [he, headsX, List.lookup, hb]
-      exact h
+      exact lookup_app h
+
+theorem lookup_mem' {α β : Type} [BEq α] [LawfulBEq α] : ∀ {l : List (α × β)} {a : α} {b : β}, l.lookup a = some b → (a, b) ∈ l
+  | [], _, _, h => by simp at h
+  | (a', b') :: l, a, b, h => by
+    simp only [List.lookup] at h
+    split at h
+    · rename_i he; cases h; simp at he; subst he; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (lookup_mem' h)
+
+theorem headsI_ok : GenIte.headsI.all (fun p => tabG p.1 == some p.2) = true := by decide +kernel
+
+theorem tabI_sub : ∀ n hd, GenIte.headsI.lookup n = some hd → tabG n = some hd := fun n hd h => by
+  have := List.all_eq_true.1 headsI_ok _ (lookup_mem' h)
+  simpa using this
 
 section
 variable {tab : Tab} {thms : List Thm} (htabG : ∀ n hd, tabG n = some hd → tab n = some hd)
@@ -51,6 +74,7 @@ include htabG
 theorem htabE_of : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd := fun n hd h => htabG n hd (tabE_sub n hd h)
 theorem htabN_of : ∀ n hd, GenLenN.tabN n = some hd → tab n = some hd := fun n hd h => htabG n hd (tabN_sub n hd h)
 theorem htabB_of : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd := fun n hd h => htabG n hd (tabB_sub n hd h)
+theorem htabI_of : ∀ n hd, GenIte.headsI.lookup n = some hd → tab n = some hd := fun n hd h => htabG n hd (tabI_sub n hd h)
 omit htabG
 include hGall
 theorem hGI_of : ∀ t ∈ GenIte.thmsI, t ∈ thms := fun t ht => hGall t (by simp [thmsAll, ht])
