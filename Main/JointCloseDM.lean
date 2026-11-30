@@ -11,7 +11,8 @@ universe w
 
 /-- **the end-to-end theorem on DeepMind ARM, checker-free per program.** Assumptions:
 * the one prelude fact `Close.PreludeOk pre envPre` (checked once by check_prelude.sh);
-* the compiler accepts the source (`emitXs src = .ok o`, `chkD o`), and the program-only check `ProgCk` holds;
+* the compiler accepts the source (`emitXs src = .ok o`, `chkD o`), and the program checks hold: `ProgCk'` of the renamed
+  program (program-only Bool), `FullOk`, `DFOrder` (see `Joint.nano_close_loaded`);
 Conclusion: a con-leche model `M` of the prelude env extended by the program's records, with
 * δ for every emitted def;
 * whenever `o`'s main has value `v` on `inp`, the code `compileNano` produces writes `v` on the DeepMind AArch64

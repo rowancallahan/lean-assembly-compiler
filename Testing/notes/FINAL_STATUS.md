@@ -48,6 +48,9 @@ theorem nano_close (V) [SetTheory V] {machine} {compile}
 `nano_close_loaded` is the same with `CompileCorrectLoaded` and an extra `LoaderMaps` premise.
 `H` is discharged per machine in Main/JointCloseDM.lean / JointCloseSail.lean.
 
+Also kept (REVIEWER N1): `nano_close_ck` / `nano_close_loaded_ck`, the same statements from the single evaluable Bool
+`Close.ProgCkN K kf o = true` (the form CloseE2E.lean `#eval`s), since `FullOk` / `DFOrder` are Props.
+
 ## Hypotheses: target vs now
 
 Target: only `Close.PreludeOk pre envPre` and `emitXs src = .ok o`.
@@ -58,7 +61,7 @@ Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCk' K kf (
 
 | hypothesis / conjunct | removed by | state |
 |---|---|---|
-| `chkD o` | ENTRY-SRC (Joint edit: entrySrc compiles the source) | edit not received yet |
+| `chkD o` | ENTRY-SRC: `entrySrc` with the text := src, via `emitXs_slice` (keep_round1_entry-src-joint). NOT derivable from `emitXs_chk`: `chkD o = chkText (decText o) o`, `emitXs_chk` gives `chkText src o` (REVIEWER R1) | -joint branch not pushed yet |
 | ProgCk': `(recNames R).all closeName` | ALT-C (C1 `recNames_root` + PreOk) | open |
 | ProgCk': `(recNames R).Nodup` | ALT-C | open |
 | ProgCk': `R.all (g.all (hdB tabF))` | ALT-A | open |
