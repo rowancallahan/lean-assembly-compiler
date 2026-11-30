@@ -38,4 +38,9 @@ def mainG : IO Unit := do
       IO.println s!"THM MISSING/DIFFERS {repr t.n}: name present = {(find t.n).isSome}"
   IO.println s!"stored equations: {thmsAll.length - tb} of {thmsAll.length} exact"
   IO.println s!"blocksOk = {IndHeads.blocksOk ds NanoLDen.blocksL}"
+  -- the inductive heads of GenIte.headsI (Prod with Prod.mk, Eq without its constructor)
+  let hd (n : Name) : Name × Engine.Head := (n, (Bridge.GenIte.headsI.lookup n).getD ⟨[], [], .sort .zero⟩)
+  let nm := AddOne.nm
+  IO.println s!"Prod/Prod.mk block = {IndHeads.blocksOk ds [(hd (nm "Prod"), [hd (AddOne.nm2 "Prod" "mk")])]}"
+  IO.println s!"Eq block = {IndHeads.blocksOk ds [(hd (nm "Eq"), [])]}"
 #eval mainG
