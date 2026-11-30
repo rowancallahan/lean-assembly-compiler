@@ -3,6 +3,7 @@ desugaring, the parser of `pOf`, the numeral check and the emitter on the text `
 `chk_sound`: `chkText t e = true → InSlice e t`. With the decoder: `chkD e = chkText (decText e) e`, and
 `entryD_*`: for every `e` with `chkD e = true`, the code C compiles from `decText e` writes `e`'s Ev value. -/
 import Nano.Expr.Entry
+import Nano.Expr.EmitInv
 import Nano.Expr.DecSpec
 import Nano.SelfHost.SrcLink.SrcLink
 namespace ExprSpec
@@ -90,5 +91,41 @@ theorem entryD_loaded {machine : Machine} {Xp Wp : machine.State → Nat → Pro
     ∃ finishState, Runs machine startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress v.length = some v :=
   entry_correct_loaded H e _ compiled inp v startState call (chk_sound hchk) hcomp hin hc hev hstart hload hfit henough
+
+/-- **the compiler's front end runs the slice check**: an accepted source passes `chkText` against its own table -/
+theorem chkText_of_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    chkText src o = true := by
+  obtain ⟨t0, ts, toks, ds, as, h1, h2, h3, hpd, hm, hn, he, hnd, -, hnb, hsg⟩ := emitXs_inv h
+  unfold chkText
+  rw [h1]; simp only; rw [h2]; simp only; rw [h3]; simp only; rw [hpd]; simp only
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  exact ⟨⟨⟨⟨⟨hm, hn⟩, he⟩, hnd⟩, hnb⟩, hsg⟩
+
+/-- **the entry point on the source**: for every source `src` the compiler accepts (`emitXs src = .ok o`), every
+input on which `o`'s `m` has the value `.l v` and the meaning does not stop at the capacity, the code compiled from
+`src` writes `v`. No decoder, no separate check. -/
+theorem entrySrc {machine : Machine} {compile : SrcC → Option CompiledA} (H : CompileCorrect machine compile)
+    {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {compiled : CompiledA}
+    {inp v : List UInt8} {startState : machine.State} {call : Call} (hcomp : compile ⟨src⟩ = some compiled)
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hev : Ev (progOf o) [.l inp] mainX (.l v))
+    (hstart : StartCorrect machine startState call compiled.code inp) (hfit : v.length ≤ call.outputLength)
+    (henough : memoryNeeded compiled inp ≤ call.workLength) :
+    ∃ finishState, Runs machine startState finishState ∧
+      readMemory (machine.observe finishState) call.outputAddress v.length = some v :=
+  entry_correct H o src compiled inp v startState call (chk_sound (chkText_of_emitXs hemit)) hcomp hin hc hev hstart
+    hfit henough
+
+theorem entrySrc_loaded {machine : Machine} {Xp Wp : machine.State → Nat → Prop} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrectLoaded machine Xp Wp compile)
+    {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {compiled : CompiledA}
+    {inp v : List UInt8} {startState : machine.State} {call : Call} (hcomp : compile ⟨src⟩ = some compiled)
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hev : Ev (progOf o) [.l inp] mainX (.l v))
+    (hstart : StartCorrect machine startState call compiled.code inp)
+    (hload : LoaderMaps Xp Wp startState call compiled.code) (hfit : v.length ≤ call.outputLength)
+    (henough : memoryNeeded compiled inp ≤ call.workLength) :
+    ∃ finishState, Runs machine startState finishState ∧
+      readMemory (machine.observe finishState) call.outputAddress v.length = some v :=
+  entry_correct_loaded H o src compiled inp v startState call (chk_sound (chkText_of_emitXs hemit)) hcomp hin hc hev
+    hstart hload hfit henough
 
 end ExprSpec
