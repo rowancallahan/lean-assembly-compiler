@@ -1,0 +1,2 @@
+Nat.div = record 238, env 337; kernel starts, base rss 1636 MB
+Nat.div: CANCELLED after 115234 ms at rss 13007 MB (limits 1500000 ms / 13000 MB)

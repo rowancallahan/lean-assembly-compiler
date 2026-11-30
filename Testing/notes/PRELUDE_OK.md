@@ -8,13 +8,15 @@ Every number below was measured on that box unless it says "estimate". No sorry 
 
 **No, not as planned. Yes for all but a handful of records.**
 
-* Lean's kernel can evaluate con-leche's checker, one theorem per record, with std axioms only. 1,120 of the 1,140
-  records of the shrunk-floor stream were checked that way (§5), typically in 1–2 s each.
-* Nine records are out of reach on this box: the six div-class pin records (`Nat.div`, `Nat.mod`, `Nat.land`,
-  `Nat.lor`, `Nat.shiftLeft`, `Nat.shiftRight`) and three ordinary ones. They run out of memory (15 GB), not time.
-  The pin records are in every closure of the roots, so no proof rewrite removes them.
+* Lean's kernel can evaluate con-leche's checker, one theorem per record, with std axioms only. 1128 of the 1140
+  records of the shrunk-floor stream were checked that way (§5): 77 minutes of kernel CPU in total, median 2.1 s.
+* 12 records are not shown to fit in this box's 15 GB: 7 ordinary ones and `Nat.div` (both measured: memory cap
+  hit), and the pin records `Nat.mod`, `Nat.land`, `Nat.lor`, `Nat.shiftLeft` (not run in the kernel; `Nat.mod` and
+  `Nat.land` take 2× and 19× `Nat.div`'s interpreted time). They run out of memory, not time. The pin records are in
+  every closure of the roots, so no proof rewrite removes them.
 * The shrink does much less than PRELUDE_IN expected: 2442 → 1193 records at best, not ~250–570 (§3).
-* So the extrapolated cost is not "under an hour". I stopped before the full theorem, as the plan says.
+* CPU time is over the 1-hour mark (§7), and 12 records need more memory than the box has, or are unmeasured. I stopped
+  before the full theorem, as the plan says.
 
 ## 2. What works: the uncached fold in the kernel
 
@@ -98,10 +100,31 @@ max 3.8 s (`Nat.le.below`). The nine basis records take 13–56 ms.
 Stream D' (1140 records), env literals sliced from the cached native run (`H3.lean` `run3`, `T8.lean`), three
 processes in parallel, so wall-clock per record is inflated by contention:
 
-RESULTS_T8
+| | |
+|---|---|
+| records | 1140 |
+| kernel-checked | 1123, total 4634 s CPU (77 min), mean 4.1 s, median 2.1 s, p90 9.0 s, p99 27.9 s, max 100 s |
+| under 1 s / over 10 s / over 30 s | 297 / 97 / 11 |
+| `Quot` records (slicing artefact, §9; 13–37 ms each in `P60`) | 4 |
+| over the 12.5 GB cap or OOM-killed | 7 (§6b) |
+| div-class pin records, excluded from this run | 6 (§6a; `Nat.shiftRight` passes alone: 16 s, 3.5 GB) |
 
-The kernel is about 20–40× slower than the *interpreted* pure checker on small records and only 2–3× on heavy ones
-(`Nat.modCore_eq` 13.8 s interpreted / 24.9 s kernel, `Nat.div_eq_ite` 11.3 / 27.9). CLOSE-A's 10^5–10^6× guess
+By position in the stream (the environment grows from 0 to 1355 constants):
+
+| records | checked | sum | mean | max |
+|---|---|---|---|---|
+| 0–299 | 294 | 381 s | 1.3 s | 27.9 s |
+| 300–599 | 298 | 892 s | 3.0 s | 25.8 s |
+| 600–899 | 300 | 1756 s | 5.9 s | 100 s |
+| 900–1139 | 231 | 1605 s | 6.9 s | 98.7 s |
+
+Slowest that passed: `Nat.bitwise._unary.eq_def` 100 s (12.7 GB peak, run alone), `Nat.Internal.Linear.Expr.denote_toPoly_go`
+99 s (10.4 GB), `…ExprCnstr.denote_toNormPoly` 85 s (9.5 GB), `…Poly.denote_insert._f` 62 s. Most records stay
+under 3 GB.
+
+Against the *interpreted* pure checker on the same records (685 matched by name with `T4.lean`): 6× overall, 36×
+on records under 100 ms, 2.6× on records over 2 s (`Nat.modCore_eq` 13.8 s interpreted / 24.9 s kernel,
+`Nat.div_eq_ite` 11.3 / 27.9). CLOSE-A's 10^5–10^6× guess
 (from a UInt64 hash loop) does not apply to this route: the pure path does almost no hashing.
 
 Per-record cost grows with the environment (lookups are linear scans with string comparison) and with the size
@@ -118,16 +141,29 @@ Interpreted pure step, measured (`T4.lean`, under contention):
 | `Nat.div` | 114 s (118.7 s with pin variant 0 alone; variants 1 and 2 reject after 39.5 s and 34.7 s, they are tried after it) |
 | `Nat.mod` | 234 s |
 | `Nat.land` | 2146 s (36 min) |
-| `Nat.lor`, `Nat.shiftLeft`, `Nat.shiftRight` | not measured |
+| `Nat.shiftRight` | 3.4 s |
+| `Nat.gcd` (in the full stream, not in D) | 218 s |
+| `Nat.lor`, `Nat.shiftLeft` | not measured (T4 hit its 100-minute limit at record 1531 of 2444) |
 
-In the kernel, `Nat.div` reached 13.7 GB RSS after about 3.5 minutes and had not finished when I killed it
-(`T5_238.lean`). The kernel keeps every intermediate term in its caches for the duration of one declaration.
-Estimate, low confidence: at the 2–3× ratio above `Nat.div` needs 4–6 minutes and 20–30 GB; `Nat.mod` twice that;
-`Nat.land` 1–2 hours and several hundred GB. Nothing of that is measured.
+In the kernel (`H5.lean` `solo`, the record alone in its process, cancel at 13 GB):
 
-**(b) Three ordinary records also exceed memory**, each killed by the OOM killer at 8–13 GB while two or three
-runs shared the 15 GB: `Nat.bitwise._unary.eq_def` (D' #834), `Nat.Internal.Linear.Poly.of_denote_eq_cancelAux`
-(#979), `Nat.testBit_bitwise` (#1016). RESULTS_A
+| record | kernel |
+|---|---|
+| `Nat.shiftRight` | OK, 16.1 s, 3.5 GB peak |
+| `Nat.div` | cancelled at the 13 GB cap after 115 s, not finished (an earlier uncapped run, sharing the box, was at 13.7 GB after 3.5 min) |
+| `Nat.mod`, `Nat.land`, `Nat.lor`, `Nat.shiftLeft` | not run |
+ The kernel keeps every intermediate term in its caches for the duration of one declaration.
+Estimate, low confidence: memory grew at about 100 MB per second of kernel time; at the 2–3× ratio above `Nat.div`
+needs 4–6 minutes and 25–40 GB, `Nat.mod` twice that, `Nat.land` 1–2 hours and several hundred GB. None of that
+is measured.
+
+**(b) Seven ordinary records exceed memory** when run in a process of their own (watchdog: cancel at 12.5 GB RSS or
+150 s; all seven hit the memory cap first, and #979 was OOM-killed before the cap existed):
+`Nat.Internal.Linear.Poly.of_denote_eq_cancelAux` (D' #979), `…Poly.denote_eq_cancelAux` (#982),
+`…Poly.of_denote_le_cancelAux` (#1003), `…Poly.denote_le_cancelAux` (#1009), `Nat.mul_add_div._f` (#1014),
+`Nat.testBit_bitwise` (#1016), `Nat.bitwise_lt_two_pow` (#1045). #1014 started right after an 85 s / 9.5 GB record
+whose memory may not have been returned yet, so that one is uncertain. These are core lemmas that definitions in
+the roots' closure use (`Nat.Linear` normalisation, bitwise); a rewrite of TinyG's own proofs does not remove them.
 
 **(c) Not the cached fold.** See §2: the bridge side still has to be restated.
 
@@ -144,24 +180,43 @@ Ways past (a)/(b), none tried:
 
 ## 7. Extrapolation
 
-RESULTS_EXTRAP
+Measured, not extrapolated: stream D' (the floor of the shrunk prelude) = 77 min kernel CPU for 1128 of 1140 records;
+on 4 cores about 20–25 min wall, since the per-record theorems are independent. That is already over the 1-hour CPU
+mark before the 12 heavy records.
+
+Estimates:
+* Shrunk prelude actually written (D' + 53 rewritten root theorems + their new dependencies): 80–100 min CPU plus
+  the 12 heavy records. Medium confidence for the ordinary part, none for the heavy part.
+* Full tinyg stream as it is (2442 records): the interpreted pure fold takes 2723 s for the first 1526 non-pin
+  records (`T4.lean`; records 1140–1530 average 4.9 s each interpreted, against 0.4 s before). At the measured 2.6–6×
+  that is 2–4.5 hours of kernel CPU for those 1526, and the last 900 records are the omega-heavy ones. Single
+  omega proof terms are far beyond the memory limit: `u8_u64._proof_1_1` 540 s interpreted, `Int.add_mul_ediv_right`
+  302 s, `ite_lt._proof_1_1/2` 105 s each (for scale: 100 s of kernel time went with 12.7 GB above).
+  So the unshrunk stream is not feasible on this box; the ten omega root proofs of §3 must be rewritten first.
+* Heavy records: §6a. Not measured to completion.
 
 ## 8. Feasibility
 
 * Whole prelude proved in the kernel within about an hour on a 15 GB box: **no**.
-* Everything except nine records: **yes**, measured.
-* The nine: unknown; needs option 1 or 2 of §6. Until then `accPre` stays, or shrinks to an acceptance hypothesis
-  about those records only (a per-record hypothesis `step E_i D_i = .ok E_{i+1}` for nine `i`, everything else
-  proved). That weaker form is buildable from what is here but was not built.
+* The shrunk-floor stream except 12 records: **yes**, measured (77 min CPU, about 20–25 min on 4 cores).
+* The 12: unknown; needs option 1 or 2 of §6. Until then `accPre` stays, or shrinks to per-record acceptance
+  hypotheses `step E_i D_i = .ok E_{i+1}` for those 12 `i` with everything else proved. That weaker form is
+  buildable from what is here but was not built, and it also needs the rewrite of the root proofs (§3) and the
+  restating of the bridge's readers of `acc` (§2).
 
 ## 9. Not done / not checked
 
 * No root proof was rewritten; §3's D is a floor, not an achieved stream.
-* The full theorem was not attempted. `P60` is a 60-record prefix.
+* The full theorem was not attempted. `P60` is a 60-record prefix, and it is the only chained, end-to-end theorem.
+  The 1123 step theorems of §5 were each accepted by the kernel inside measurement processes and then discarded;
+  they are not chained and no olean holds them.
 * `pre` in CLOSE-B is tinyg minus `m`/`m_eq` plus `Close.preludeX`; all runs here are on tinyg's prepared stream
   (the bridge package was not built in this session).
 * `run3` slices the env by declared names; the four `Quot` records fail under it because the pinned quotient block
   installs at the first one. They pass in `P60` (env from the pure fold). No other record failed for that reason.
-* Timings in §5 come from 3 concurrent processes on 4 cores, plus one background run; treat them as ±30%.
+* Timings in §5 come from 3 concurrent processes on 4 cores plus one background run for records below about #830,
+  and from a single process above; treat them as ±30%. Raw logs: `Testing/prelude_ok/logs/` (`stats.py` recomputes
+  the tables).
+* Memory figures are process RSS sampled every 200 ms, including about 1.6 GB of imports and literals.
 * Whether surgery 1 (hashes) is needed on the pure route was not tested separately.
 * The con-leche fork lives only as a patch in this repository.

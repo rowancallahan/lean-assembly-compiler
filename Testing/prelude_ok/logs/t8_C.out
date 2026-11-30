@@ -1,0 +1,5 @@
+cached native(interp) accept: 1140 records, 1355 constants, 227011 ms
+837 _private.Init.Data.Nat.Bitwise.Lemmas.0.Nat.bitwise.eq_1 [thm]: env 1019 +1, KERNEL 10071 ms
+840 Nat.mod_succ [thm]: env 1022 +1, KERNEL 3028 ms
+843 _private.Init.Core.0.decide_false.match_1_1 [def]: env 1025 +1, KERNEL 3816 ms
+846 Bool.false_eq_true [thm]: env 1028 +1, KERNEL 5477 ms

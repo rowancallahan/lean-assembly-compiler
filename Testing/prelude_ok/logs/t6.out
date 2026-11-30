@@ -1,0 +1,3 @@
+238 Nat.div [def] variant 0 alone: ok in 118736 ms
+238 Nat.div [def] variant 1 alone: reject in 39508 ms
+238 Nat.div [def] variant 2 alone: reject in 34673 ms

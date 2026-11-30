@@ -1,0 +1,2 @@
+Nat.shiftRight = record 378, env 500; kernel starts, base rss 1644 MB
+Nat.shiftRight: KERNEL OK in 16129 ms, peak rss 3461 MB

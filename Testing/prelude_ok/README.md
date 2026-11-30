@@ -23,5 +23,10 @@ Files:
   `checkDeclsPure .verified (fueledOps .verified F) natOpPinSets L0 = .ok En`.
 * `P60.lean`: `P60.ok`, `P60.model` (first 60 records of tinyg), with `#print axioms`.
 * `H3.lean`: dependency closure over the stream; `run3` (env literals sliced from the cached native run).
-* `T7.lean`: closure sizes. `T8.lean`: kernel check of the whole shrunk-floor stream. `T4/T5/T6`: pin-record timings.
+* `T7.lean`: closure sizes (writes `/tmp/shr.idx`, which `T8*.lean` read).
+* `T8.lean`, `T8_0/1/2.lean`, `T8_B/C.lean`, `T8R.lean`: kernel check of the whole shrunk-floor stream D'.
+* `H4.lean`: `run4` = `run3` with a per-record watchdog (cancel token at 150 s or 12.5 GB RSS).
+* `H5.lean`, `Solo_div.lean`, `Solo_shr.lean`: one record alone in the kernel, capped.
+* `T4.lean`: interpreted pure fold, per-record time. `T5_238.lean`, `T6.lean`: `Nat.div` pin (kernel, pin variants).
+* `logs/`: raw outputs of the runs the notes quote; `logs/stats.py` recomputes the tables (paths point at `/tmp`).
 * `Scan.lean`: constants in the checker's closure that the kernel cannot unfold.
