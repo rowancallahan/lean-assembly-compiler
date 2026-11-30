@@ -350,3 +350,12 @@ have no heads in the tab. Fix:
 - `GenR.outside` is now only pairs (`Prod.mk`, `Prod.casesOn`), buffers, and `Nat.casesOn`. `Nat.casesOn` is handled
   at a fuel loop's top.
 - Still open: `ite` on Nat `<` and `==`.
+
+### 8.5 `ite` on Nat `<`
+- `iteCond` also accepts `@LT.lt Nat instLTNat a b`, with instance `Nat.decLt a b` on the same operands and both operands
+  Nat.
+- Stored `ite_ltN.<s>` (from TinyG's `ite_ltN_gen`) is part of `thmsI`.
+- New hypothesis `htabI : GenIte.headsI ⊆ tab`, for the heads `instLTNat : LT Nat` and
+  `Nat.decLt : Nat → Nat → Decidable (n < m)`.
+- Still open: `ite` on `==`. It needs the heads `Eq`/`BEq.beq`/`instBEqOfDecidableEq`/`instDecidableEq*`, and
+  `instDecidableEqBool`, whose type is `DecidableEq Bool`, a def that has to be unfolded to apply it.

@@ -54,13 +54,15 @@ def flatSh : Sh → Bool
   | .uw | .nt | .ls => true
   | _ => false
 
-/-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 `<` (the instance's
-operands must be the condition's: no leading unused `have`s) -/
+/-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 or Nat `<` (the
+instance's operands must be the condition's: no leading unused `have`s) -/
 def iteCond (r : X → Option Sh) (c d : X) : Bool :=
   match spine c with
   | (.c "LT.lt" ls, [T, I, a, b]) =>
-    decide (ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ d = apps (.c "UInt64.decLt" []) [a, b] ∧
-      r a = some .uw ∧ r b = some .uw)
+    decide ((ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ d = apps (.c "UInt64.decLt" []) [a, b] ∧
+      r a = some .uw ∧ r b = some .uw) ∨
+      (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ d = apps (.c "Nat.decLt" []) [a, b] ∧
+      r a = some .nt ∧ r b = some .nt))
   | _ => false
 
 theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' e = some s) {c d : X}
@@ -68,8 +70,9 @@ theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' 
   unfold iteCond at hc ⊢
   split at hc
   · simp only [decide_eq_true_eq] at hc ⊢
-    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hc
-    exact ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
+    rcases hc with ⟨h1, h2, h3, h4, h5, h6⟩ | ⟨h1, h2, h3, h4, h5, h6⟩
+    · exact .inl ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
+    · exact .inr ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
   · cases hc
 
 /-- application spines: the shape of a constant-headed spine, with `rec` for the subterms -/

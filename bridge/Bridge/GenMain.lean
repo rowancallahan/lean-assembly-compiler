@@ -1,7 +1,7 @@
 /- Bridge.GenMain: **the general theorem for the proved fragment**, with no per-rule hypotheses left.
 
 For ANY emitted program `o` whose terms stay in the fragment (`GenR.noNC`: variables, `let`, literals, UInt64 `+`/`*`,
-`&&&`, `|||`, `<<<`, `>>>`, `[]`, `put`, `rd`, `len`, `len'`, `ite` on UInt64 `<`, calls, fuel loops; pairs and buffers come next), if con-leche accepts a stream `ds` that stores the
+`&&&`, `|||`, `<<<`, `>>>`, `[]`, `put`, `rd`, `len`, `len'`, `ite` on UInt64 and Nat `<`, calls, fuel loops; pairs and buffers come next), if con-leche accepts a stream `ds` that stores the
 generator's equations, then every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at
 the input (the statement of `Bridge.nano_input`).  The hypotheses are all about the stream and the program, and all
 are decidable checks the generator (DENOTES-4) discharges per program. -/
@@ -62,11 +62,11 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   (hsf : SigFlat (sigOf o))
   (hprog : ProgOk o kf thms)
   (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hGI : ∀ t ∈ GenIte.thmsI, t ∈ thms)
-  (hK : GenIte.KbHeads tab thms)
+  (hK : GenIte.KbHeads tab thms) (htabI : ∀ n hd, GenIte.headsI.lookup n = some hd → tab n = some hd)
   (htabN : ∀ n hd, GenLenN.tabN n = some hd → tab n = some hd) (hGN : ∀ t ∈ GenLenN.thmsN, t ∈ thms)
   (htabB : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd) (hGB : ∀ t ∈ GenBits.thmsB, t ∈ thms)
 
-omit acc hthms hsf hprog hGI hK htabN hGN htabB hGB in
+omit acc hthms hsf hprog hGI hK htabI htabN hGN htabB hGB in
 include hP hnat htab heqs htabE in
 theorem encDen : EncDen M φ encB := by
   intro v hv ρ
@@ -74,7 +74,7 @@ theorem encDen : EncDen M φ encB := by
   obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE v hv)
   exact ⟨X, dX⟩
 
-include acc hP hnat htab heqs hthms hsf hprog htabE hGI hK htabN hGN htabB hGB
+include acc hP hnat htab heqs hthms hsf hprog htabE hGI hK htabI htabN hGN htabB hGB
 
 /-- **all the per-rule lemmas, for the fragment** -/
 theorem cases_frag : Cases M φ encB o kf thms where
@@ -94,8 +94,8 @@ theorem cases_frag : Cases M φ encB o kf thms where
     · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms hprog.sh htabB hGB ha hb'
     · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms hprog.sh htabB hGB ha hb'
     · cases hb
-  iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE hGI hK true hrb ht
-  iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE hGI hK false hrb he
+  iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE hGI hK htabI true hrb ht
+  iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE hGI hK htabI false hrb he
   pmk _ _ := R_outside (by decide) (by decide)
   cases _ _ _ := R_outside (by decide) (by decide)
   natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
@@ -129,7 +129,7 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     (hthms : ThmsOk ds tab NanoLDen.eqs thms)
     (hsf : sigFlatB o = true) (hprog : ProgOk o kf thms)
     (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hGI : ∀ t ∈ GenIte.thmsI, t ∈ thms)
-  (hK : GenIte.KbHeads tab thms)
+  (hK : GenIte.KbHeads tab thms) (htabI : ∀ n hd, GenIte.headsI.lookup n = some hd → tab n = some hd)
   (htabN : ∀ n hd, GenLenN.tabN n = some hd → tab n = some hd) (hGN : ∀ t ∈ GenLenN.thmsN, t ∈ thms)
   (htabB : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd) (hGB : ∀ t ∈ GenBits.thmsB, t ∈ thms)
     (hm : xsh (sigOf o) kf [.ls] NanoTiny.mainX = some .ls) :
@@ -143,6 +143,6 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
   obtain ⟨htab, heqs⟩ := hsem M hP
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
-  exact GenR.general M φ (encB := fun _ => NanoDen.nilC) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog htabE hGI hK htabN hGN htabB hGB) hm hev ρ
+  exact GenR.general M φ (encB := fun _ => NanoDen.nilC) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog htabE hGI hK htabI htabN hGN htabB hGB) hm hev ρ
 
 end Bridge.GenMain
