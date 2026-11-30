@@ -161,7 +161,7 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   (recNames R).all (fun n => !preName n) &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
-  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
+  decide (o.map (·.1)).Nodup && o.all (fun e => !e.1.toList.contains '.') &&
   (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
   o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
