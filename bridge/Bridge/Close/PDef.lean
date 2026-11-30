@@ -33,6 +33,7 @@ theorem closed_shapes {M : Model V env} (hP : CvalParams M) (hnat : natLitSuppor
 
 theorem pdef_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+    {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
     (htabPr : tab (nm "Prod") = some GenIte.prodHead) {cC : ConstantInfo}
     (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hlpC : cC.toConstantVal.levelParams = pcN)
     (hEq : ∀ φ ρ, ∃ E, Denotes M.cval env φ ρ (.const eqName [L1]) E)
@@ -64,15 +65,15 @@ theorem pdef_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
         (M2.cval n φ) := by
   intro v T stmt
   have hbody : ∀ {env' : Env} {M' : Model V env'}, CvalParams M' → natLitSupported env' = true → TabOk M' tab →
-      EqsOk M' eqs → ∀ {cC' : ConstantInfo}, env'.find? (nm2 "Prod" "casesOn") = some cC' →
+      EqsOk M' eqs → Stores ds env' → ∀ {cC' : ConstantInfo}, env'.find? (nm2 "Prod" "casesOn") = some cC' →
       cC'.toConstantVal.levelParams = pcN → ADel M' sig kf ps.reverse b →
       ∀ φ ρ xs, MemL M' φ (ps.map trS) xs → ∃ Y SV, Denotes M'.cval env' φ (pushAll xs.reverse ρ) (N ps.reverse b) Y ∧
         Denotes M'.cval env' φ (pushAll xs.reverse ρ) (tr b) Y ∧ Denotes M'.cval env' φ ρ (trS res) SV ∧ Y ∈ˢ SV := by
-    intro env' M' hP' hnat' htab' heqs' cC' hfC' hlpC' hdel' φ ρ xs hm
+    intro env' M' hP' hnat' htab' heqs' acc' cC' hfC' hlpC' hdel' φ ρ xs hm
     have hΓ := hm.gamma (ρ := ρ)
     rw [← List.map_reverse] at hΓ
     obtain ⟨Y, SV, dY, dSV, hY⟩ := sound hP' hnat' htab' heqs' hΓ (tyOk_sound hty)
-    exact ⟨Y, SV, dY, ntr hP' hnat' htab' heqs' (htab' _ _ htabPr) hfC' hlpC' sig kf K φ b ps.reverse _ hok hdel' hΓ _ dY,
+    exact ⟨Y, SV, dY, ntr hP' hnat' htab' heqs' acc' hthms (htab' _ _ htabPr) hfC' hlpC' sig kf K φ b ps.reverse _ hok hdel' hΓ _ dY,
       closed_trS dSV ρ, hY⟩
   refine defthm_step hP hnat htab heqs n en T v stmt hint hfn hfe hne hnF hnE heF heE hw hwT hwS he heT heS hnoC
     ?_ ?_
@@ -80,7 +81,7 @@ theorem pdef_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
     obtain ⟨SV, -, dS0, -, -⟩ := sound hP hnat htab heqs (Γ := []) (φ := fun _ => 0) (ρ := fun _ => empty)
       (fun _ _ h => by simp at h) (tyOk_sound hres)
     refine lamV_mem (closed_trS dS0) (ps.map trS) _ (closed_shapes hP hnat htab heqs _ ps hT) (fun xs hm => ?_)
-    obtain ⟨Y, SV', -, dtr, dSV', hY⟩ := hbody hP hnat htab heqs hfC hlpC hdel _ _ xs hm
+    obtain ⟨Y, SV', -, dtr, dSV', hY⟩ := hbody hP hnat htab heqs acc hfC hlpC hdel _ _ xs hm
     rw [Denotes_functional dSV' (closed_trS dS0 _)] at hY
     exact ⟨Y, dtr, hY⟩
   · -- (e): the equation is true
@@ -89,7 +90,7 @@ theorem pdef_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
       rw [find_ext_ne hnC]; exact hfC
     have hdel1 : ADel M1 sig kf ps.reverse b := Del_mono htr (fun p hp => hcv p.1 (hfa p hp)) hdel
     refine inhab_piV (ps.map trS) ρ (closed_shapes hP1 hnat1 htab1 heqs1 φ ps hT) (fun xs hm => ?_)
-    obtain ⟨Y, SV, dY, dtr, dSV, hY⟩ := hbody hP1 hnat1 htab1 heqs1 hfC1 hlpC hdel1 φ ρ xs hm
+    obtain ⟨Y, SV, dY, dtr, dSV, hY⟩ := hbody hP1 hnat1 htab1 heqs1 (stores_keep acc hfn) hfC1 hlpC hdel1 φ ρ xs hm
     have dB := app_lamV hm (hv1 φ ρ)
     have eY : appN (M1.cval n φ) xs = Y := Denotes_functional dB dtr
     have hl : ps.length = xs.length := by have := hm.length; simpa using this
