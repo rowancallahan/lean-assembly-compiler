@@ -15,6 +15,7 @@ Per machine (4.34.1 packages; those lines cannot be checked in this rc3 environm
 * ARM (Sail):      `joint_gen V C_correct_native_release_armSail …`     (Arm/sail)
 * ARM (DeepMind):  `joint_gen_loaded V <its CompileCorrectLoaded> …`    (Arm/apc, as in `entry_armDM`) -/
 import Nano.Expr.Chk
+import Nano.Expr.EntrySrc
 import Bridge.Gen.Frag
 import Bridge.Close.Final
 import Bridge.Close.Prelude
@@ -100,7 +101,8 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
   list will do. check_prelude.sh checks it on `Close.closePre` of Testing/denotes_real/tinyg.ndjson (sha256
   42c7672b13bd2fb4…).
-* The program: the compiler accepts the source (`emitXs src = .ok o`, back-end entry check `chkD o`). In the
+* The program: the compiler accepts the source, `emitXs src = .ok o`: the only program hypothesis of the machine
+  half (`entrySrc`: emitXs runs the slice check, `emitXs_slice`; no decoder, no `chkD`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
   name), so they are fresh against any prelude by construction. `ProgCkN` is the program-only Bool, which reads no
   stream. It is a hypothesis until EXPR-1's ∀-program lemma lands.
@@ -108,49 +110,49 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
 * (δ) `M` interprets every emitted def by its ORIGINAL emitted value (`Gen.genDef`'s: `val` itself, or for a fuel
   loop its `Nat.rec` translation): `Denotes (tr (genDef …).val) (M.cval n)`;
-* the machine code compiled from `o` writes `v` whenever `o`'s main has the value `v`;
+* the machine code compiled from `src` finishes as `CompileCorrect` promises (`Finishes`: returns, no out-of-memory
+  flag, `v` in the output block and its length in the length register, other memory unchanged, kept registers kept,
+  configured) whenever `o`'s main has the value `v`;
 * `v` is con-leche's `Denotes` of `tr mainX` at the input's encoding. -/
 theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
-    (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
-        compile ⟨decText o⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText o) inp →
+        compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
-          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMain M inp v :=
   by
   obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
 fact (`PreludeOk`) and the same program-only check; the machine half is `entryD_loaded`. -/
 theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
-    (src : List UInt8) {o : List (String × X × X)} (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
-        compile ⟨decText o⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText o) inp →
+        compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
-          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 end Joint
