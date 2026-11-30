@@ -6,21 +6,22 @@ Maintained by INTEGRATOR. One branch on which the final theorems build; contribu
 
 | branch | sha | what |
 |---|---|---|
-| keep_round1_close-port | e6b67104 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
+| keep_round1_close-port | ad46b2d8 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
 | keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
-| keep_round1_progck-alt-a2 | 161a194c | ProgCk': heads / m∈recNames / names dropped, defIn → shapeB (Close/Heads, Close/Orig) |
-| keep_round1_pathnames | faf1241d | Gen/Local, DefShape, MainSig; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_inv, emitXs_renDom |
-| keep_round1_progck-alt-b-pn | 615eb35d | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of, progCkN_of |
+| keep_round1_progck-alt-a2 | ae3b0985 | ProgCk: heads / m∈recNames / names / thmIn dropped, defIn → shapeB (Close/Heads, Orig, Stored) |
+| keep_round1_pathnames | f7a1e882 | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice |
+| keep_round1_progck-alt-b-pn2 | 42b5cdae | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
 
-Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` (ALT-B wrote it
-against the pre-ALT-A2 conjunct list); Main/Joint*.lean take `ProgCkN'` + `FullOk` + `DFOrder`.
+Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` @ae3b0985 (ALT-B wrote
+it against the pre-ALT-A2 conjunct list); Main/Joint*.lean take `ProgCkN'` + `FullOk` + `DFOrder`.
 
 Candidate, on branch keep_round1_final-altc until it builds: keep_round1_progck-alt-c @7c0ebbf2 (Close/Avoid.lean, `allSuf_prog`;
 written on the pre-port base f864daf7).
-Not merged on purpose: keep_round1_progck-alt-a (superseded by alt-a2).
+Superseded, not in the tree: keep_round1_progck-alt-a, keep_round1_progck-alt-b-pn.
 History note: alt-a 4a9559da and alt-c af56b9c3 are ancestors of this branch (an earlier tip merged them); alt-c's files must
 be taken explicitly when merging it.
-Not yet on origin: keep_round1_entry-src-joint (ENTRY-SRC), keep_round1_nok-complete.
+Pending: keep_round1_entry-src-joint (ENTRY-SRC; keep_round1_entry-src @1030088c has entrySrc but no Joint edit),
+keep_round1_nok-complete.
 
 ## Build status of the tip
 
@@ -64,7 +65,6 @@ Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCkN' K kf 
 | ProgCk': `R.all (g.all (hdB tabF))` | ALT-A | open |
 | `FullOk K kf (renameProg o)` | EXPR-1 (full-table typing `inferN` per kind) + `LpAv` for loops from `N_cnsts`/`nokTs_cnsts`; NOK-COMPLETE (nok) | open |
 | `DFOrder kf (renameProg o)` | ALT-C (order proof on Prefix.lean; `df_dedupRK`) | open |
-| ProgCk': `allEqs ⊆ basePreEqs ∪ thmIn R` | ALT-A | open |
 | ProgCk': `o.all shapeB` | EXPR-1 (`emitXs_defShape`) | lemma merged; not yet substituted |
 | ProgCk': `fragThms.all ok` | EXPR-1 (`progOnly_all'`) | lemma merged; not yet substituted |
 | ProgCk': `progOkB` | EXPR-1 (`progOnly_all'`) | lemma merged; not yet substituted |
@@ -72,7 +72,7 @@ Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCkN' K kf 
 | ProgCk': `kbOkB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
 | `K`, `kf` free | fixed once allSuf/thmOk are proved for a concrete fuel | open |
 
-Already removed (was a hypothesis, now derived in `close_frag`): `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
+Already removed (was a hypothesis, now derived in `close_frag`): `allEqs ⊆ basePreEqs ∪ thmIn R` (ALT-A2, Close/Stored `stored_rec`), `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
 
 ## Checks after each merge
 
