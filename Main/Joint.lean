@@ -18,6 +18,7 @@ import Nano.Expr.Chk
 import Bridge.Gen.Frag
 import Bridge.Close.Final
 import Bridge.Close.ProgCkSplit
+import Bridge.Gen.ProgAll
 import Bridge.Close.Prelude
 
 namespace Joint
@@ -103,9 +104,9 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   42c7672b13bd2fb4…).
 * The program: the compiler accepts the source (`emitXs src = .ok o`, back-end entry check `chkD o`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
-  name), so they are fresh against any prelude by construction. `ProgCkN'` is the program-only Bool (no stream, no
+  name), so they are fresh against any prelude by construction. `ProgCk'` (of the renamed program) is the program-only Bool (no stream, no
   prefix tables); `FullOk` (every record passes its check at the full program table) and `DFOrder` (the records'
-  read-sets are deps-first) replace `ProgCkN`'s `allSuf` (`Close.progCkN_of`). All three are hypotheses until the
+  read-sets are deps-first) replace `ProgCkN`'s `allSuf` (`Close.progCkN_of`); its builtins conjunct is `ProgAll.emitXs_renDom`. All three are hypotheses until the
   ∀-program lemmas land (Testing/notes/FINAL_STATUS.md).
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
@@ -115,9 +116,9 @@ Conclusion: a con-leche model `M` of the prelude's env extended by the program's
 * `v` is con-leche's `Denotes` of `tr mainX` at the input's encoding. -/
 theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
-    (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    (hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkN' K kf o = true)
+    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
     (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
@@ -131,7 +132,10 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v :=
   by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hprog hfull hdf)
+  have hN : Close.ProgCkN' K kf o = true := by
+    simp only [Close.ProgCkN', Bool.and_eq_true]
+    exact ⟨Bridge.Gen.ProgAll.emitXs_renDom hemit, hprog⟩
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hN hfull hdf)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
@@ -139,9 +143,9 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
 fact (`PreludeOk`) and the same program-only check; the machine half is `entryD_loaded`. -/
 theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
-    (src : List UInt8) {o : List (String × X × X)} (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkN' K kf o = true)
+    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
     (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
@@ -154,7 +158,10 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
         (∃ finishState, Runs machine startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hprog hfull hdf)
+  have hN : Close.ProgCkN' K kf o = true := by
+    simp only [Close.ProgCkN', Bool.and_eq_true]
+    exact ⟨Bridge.Gen.ProgAll.emitXs_renDom hemit, hprog⟩
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hN hfull hdf)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
