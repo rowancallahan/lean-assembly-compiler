@@ -22,6 +22,20 @@ def valSh : V → Sh
 def binNames : List String :=
   ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
 
+/-- the instance (`i`, `j`) `binX` emits for each operator -/
+def binInst : String → Option (String × String)
+  | "HAdd.hAdd" => some ("instHAdd", "instAddUInt64")
+  | "HSub.hSub" => some ("instHSub", "instSubUInt64")
+  | "HMul.hMul" => some ("instHMul", "instMulUInt64")
+  | "HAnd.hAnd" => some ("instHAndOfAndOp", "instAndOpUInt64")
+  | "HOr.hOr" => some ("instHOrOfOrOp", "instOrOpUInt64")
+  | "HShiftLeft.hShiftLeft" => some ("instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
+  | "HShiftRight.hShiftRight" => some ("instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  | _ => none
+
+theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by
+  unfold binInst; split <;> simp_all [binNames]
+
 /-- the primitives' signatures -/
 def primSig : String → Option (List Sh × Sh)
   | "rd" => some ([.ls, .uw], .uw)
@@ -57,14 +71,20 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
     | _, _ => none
   | (.c "List.nil" ls, [T]) => if ls = [0] ∧ T = .c "UInt8" [] then some .ls else none
   | (.c n ls, as) =>
-    if n ∈ binNames ∧ as.length = 6 then some .uw
-    else if ls = [] then
-      match sig n with
-      | some (ps, res) => if as.mapM (rec Γ) = some ps then some res else none
-      | none => match primSig n with
+    match binInst n with
+    | some (i, j) => match as with
+      | [t1, t2, t3, inst, a, b] =>
+        if ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (.c i [0]) [U, .c j []] ∧
+            rec Γ a = some .uw ∧ rec Γ b = some .uw then some .uw else none
+      | _ => none
+    | none =>
+      if ls = [] then
+        match sig n with
         | some (ps, res) => if as.mapM (rec Γ) = some ps then some res else none
-        | none => none
-    else none
+        | none => match primSig n with
+          | some (ps, res) => if as.mapM (rec Γ) = some ps then some res else none
+          | none => none
+      else none
   | _ => none
 
 /-- **the shape checker** -/
@@ -126,7 +146,7 @@ theorem xshApp_call {sig : String → Option (List Sh × Sh)} {rec : List Sh →
   simp only [Prod.mk.injEq, X.c.injEq] at heq
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
   have hb : n ∉ binNames := fun h => hn (by simp [resNames, h])
-  simp only [hb, false_and, ite_false, ite_true] at hx
+  simp only [binInst_none hb, ite_true] at hx
   split at hx
   · rename_i ps res hs
     split at hx
@@ -168,9 +188,22 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
        · cases hx
        done)
     | (rename_i _ n ls as _ _ _ _ _ _ _
-       by_cases hb : n ∈ binNames ∧ as.length = 6
-       · rw [if_pos hb] at hx ⊢; exact hx
-       · rw [if_neg hb] at hx ⊢
+       cases hbi : binInst n with
+       | some q =>
+         obtain ⟨i, j⟩ := q
+         rw [hbi] at hx; dsimp only at hx ⊢
+         rcases as with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨inst, _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩ <;>
+           (try (dsimp only at hx; cases hx; done))
+         dsimp only at hx ⊢
+         by_cases hc : ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (.c i [0]) [U, .c j []] ∧
+             rec Γ a = some .uw ∧ rec Γ b = some .uw
+         · rw [if_pos hc] at hx
+           rw [if_pos ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, h _ _ _ hc.2.2.2.2.2.1,
+             h _ _ _ hc.2.2.2.2.2.2⟩]
+           exact hx
+         · rw [if_neg hc] at hx; cases hx
+       | none =>
+         rw [hbi] at hx; dsimp only at hx ⊢
          by_cases hl : ls = []
          · rw [if_pos hl] at hx ⊢
            cases hs : sig n with
@@ -225,7 +258,7 @@ theorem natCases_bv {sig : String → Option (List Sh × Sh)} (hs : sig "Nat.cas
   rename_i _ n ls' as _ _ _ _ _ _ _ heq
   simp only [Prod.mk.injEq, X.c.injEq] at heq
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
-  simp [binNames, hs, primSig] at hx
+  simp [binInst, hs, primSig] at hx
 
 section
 variable {P : Prog} {sig : String → Option (List Sh × Sh)} (hP : ProgSh P sig)
@@ -268,7 +301,7 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
     | succ k =>
       rw [xsh_apps] at hx
       unfold binV at hb
-      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binNames] at hx <;> simp [valSh, hx]
+      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst] at hx <;> simp [valSh, hx]
   | _, _, _, .iteT _ ht, k, s, hx => by
     cases k with
     | zero => simp [xsh] at hx
