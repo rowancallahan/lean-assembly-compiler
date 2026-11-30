@@ -250,6 +250,48 @@ theorem R_call_intro {env : Env} {M : Model V env} {φ : LevelParam → Nat} {en
     exact absurd this.1 hn
   · exact h
 
+theorem range_subst {A : List Expr} : ∀ n, n ≤ A.length →
+    (List.range n).map (fun j => substB A (.bvar j)) = A.take n := by
+  intro n hn
+  apply List.ext_getElem
+  · simp; omega
+  · intro i h1 h2
+    simp at h1
+    simp [substB, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < A.length by omega)]
+
+theorem defEqs_loop {sig : String → Option (List Sh × Sh)} {k : Nat} {n : String} {ty body : X}
+    {ps : List Sh} {res : Sh} {ls : List Nat} {Mo z T s : X} {fi : Nat} (hty : sigTy ty = some (ps, res))
+    (hs : strip ps.length body = some (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T s]))
+    (hfi : fi + 1 = ps.length) (hhd : ps.head? = some .nt) :
+    (⟨(trName n).str "zero", ps.tail.map trS, AddOne.L1, trS res,
+        Engine.apps (.const (trName n) []) (.lit (.natVal 0) :: bvarsE ps.tail.length),
+        substB ((List.range ps.tail.length).map .bvar ++ [.lit (.natVal 0)]) (N ps.reverse z)⟩ : Thm) ∈
+        defEqs sig k (n, ty, body) ∧
+    (⟨(trName n).str "succ", (Sh.nt :: ps.tail).map trS, AddOne.L1, trS res,
+        Engine.apps (.const (trName n) []) (.app Tiny.succC (.bvar ps.tail.length) :: bvarsE ps.tail.length),
+        substB (loopSub ps.length) (N (.nt :: ps.reverse) s)⟩ : Thm) ∈ defEqs sig k (n, ty, body) ∧
+    (∀ t ∈ auxEqs sig k ps.reverse z, t ∈ defEqs sig k (n, ty, body)) ∧
+    (∀ t ∈ auxEqs sig k (.nt :: ps.reverse) s, t ∈ defEqs sig k (n, ty, body)) := by
+  simp only [defEqs, hty, hs]
+  simp only [ExprSpec.apps, List.foldl_cons, List.foldl_nil, hfi, hhd, and_self, ite_true]
+  refine ⟨by simp, by simp, fun t ht => by simp [ht], fun t ht => by simp [ht]⟩
+
+theorem den_substB_last {M : Model V env} {φ ρ} {L : List Expr} {a b : Expr}
+    (hab : ∀ X, Denotes M.cval env φ ρ a X → Denotes M.cval env φ ρ b X) {k : Nat} {e : Expr} {X : V}
+    (hs : sc k e = true) (hk : k ≤ (L ++ [a]).length) (d : Denotes M.cval env φ ρ (substB (L ++ [a]) e) X) :
+    Denotes M.cval env φ ρ (substB (L ++ [b]) e) X := by
+  refine den_substB_congr (by simp) ?_ hs hk d
+  intro j x y hx hy Z hZ
+  by_cases hj : j < L.length
+  · rw [List.getElem?_append_left hj] at hx hy; rw [hx] at hy; cases hy; exact hZ
+  · have hj' : j = L.length := by
+      have := (List.getElem?_eq_some_iff.mp hx).1; simp at this; omega
+    subst hj'
+    simp at hx hy; subst hx; subst hy; exact hab Z hZ
+
+@[simp] theorem substB_const {as : List Expr} {n : Name} {us : List Level} : substB as (.const n us) = .const n us := rfl
+@[simp] theorem substB_lit {as : List Expr} {l : Literal} : substB as (.lit l) = .lit l := rfl
+
 section
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
@@ -365,7 +407,8 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
     (hl : (progOf o).lookup n = some body) (hs : strip vs'.length body = some b)
     (hb : GenR.R M φ encB o kf thms vs'.reverse b r)
     {ty : X} {ps : List Sh} {res : Sh} (hlo : o.lookup n = some (ty, body)) (hty' : sigTy ty = some (ps, res))
-    (hplain : noNC b = true ∧ xsh (sigOf o) kf ps.reverse b = some res) :
+    {b0 : X} (hs0 : strip ps.length body = some b0)
+    (hplain : noNC b0 = true ∧ xsh (sigOf o) kf ps.reverse b0 = some res) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
   have hn := not_res hps hl
   have hpc : n ≠ "Prod.casesOn" := fun h => hn (by simp [resNames, h])
@@ -383,6 +426,8 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
       obtain ⟨rfl, rfl⟩ := hsig
       have hvs : vs'.map valSh = ps := evL_sh hps ha k ps hm
       have hlen : vs'.length = ps.length := by rw [← hvs]; simp
+      have hbb : b = b0 := by rw [hlen] at hs; rw [hs] at hs0; cases hs0; rfl
+      subst hbb
       -- the args
       have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
         intro a ha' t ht
@@ -415,6 +460,166 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
       exact den_apps dF dterm
     · have hsigo : sigOf o n = some (ps, res) := by simp [sigOf, hlo, hty']
       rw [hsigo] at hsig0; cases hsig0
+
+/-- **a call of a fuel loop**: `n.zero` at fuel `0`, `n.succ` at fuel `k+1` (`lit (k+1)` ≡ `succ (lit k)`) -/
+theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String} {as : List X}
+    {vs' : List ExprSpec.V} {body b : X} {r : ExprSpec.V}
+    (ha : EvL (progOf o) vs as vs') (hpw : Pw (GenR.R M φ encB o kf thms vs) as vs')
+    (hl : (progOf o).lookup n = some body) (hs : strip vs'.length body = some b)
+    (hb : GenR.R M φ encB o kf thms vs'.reverse b r)
+    {ty : X} {ps : List Sh} {res : Sh} (hlo : o.lookup n = some (ty, body)) (hty' : sigTy ty = some (ps, res))
+    {b0 : X} (hs0 : strip ps.length body = some b0) {ls : List Nat} {Mo z T s' : X} {fi : Nat}
+    (hbeq : b0 = ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T s']) (hfi : fi + 1 = ps.length)
+    (hhd : ps.head? = some .nt) (hzn : noNC z = true) (hsn : noNC s' = true)
+    (hzx : xsh (sigOf o) kf ps.reverse z = some res) (hsx : xsh (sigOf o) kf (.nt :: ps.reverse) s' = some res)
+    (hzs : sc ps.length (N ps.reverse z) = true) (hss : sc (ps.length + 1) (N (.nt :: ps.reverse) s') = true) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
+  have hn := not_res hps hl
+  have hpc : n ≠ "Prod.casesOn" := fun h => hn (by simp [resNames, h])
+  have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
+  refine R_call_intro hnc0 (fun sh hnc hx haux ρ => ?_)
+  rw [noNC_apps] at hnc
+  simp only [noNC, Bool.and_eq_true, bne_iff_ne, ne_eq] at hnc
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+    rw [xsh_apps] at hx
+    obtain ⟨ps', hm, hsig | ⟨hsig0, -⟩⟩ := xshApp_call hn hx
+    · have hsigo : sigOf o n = some (ps, res) := by simp [sigOf, hlo, hty']
+      rw [hsigo] at hsig; simp only [Option.some.injEq, Prod.mk.injEq] at hsig
+      obtain ⟨rfl, rfl⟩ := hsig
+      have hvs : vs'.map valSh = ps := evL_sh hps ha k ps hm
+      have hlen : vs'.length = ps.length := by rw [← hvs]; simp
+      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
+        intro a ha' t ht
+        apply haux t
+        rw [auxEqs_spine_eq hpc as (.c n []) rfl]
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl ρ hpw hnc.2 hm hauxa
+      have hbb : b = b0 := by rw [hlen] at hs; rw [hs] at hs0; cases hs0; rfl
+      subst hbb
+      subst hbeq
+      obtain ⟨hz0, hs0', hauxz, hauxs⟩ :=
+        defEqs_loop (sig := sigOf o) (k := k + 1) (n := n) hty' hs0 hfi hhd
+      have hin := hprog.defsIn _ (lookup_mem hlo)
+      have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+      -- the fuel is the first argument
+      obtain ⟨v0, rest', rfl⟩ : ∃ v0 rest', vs' = v0 :: rest' := by
+        cases vs' with
+        | nil => simp at hvs; subst hvs; simp at hhd
+        | cons v0 rest' => exact ⟨v0, rest', rfl⟩
+      have hps : ps = valSh v0 :: rest'.map valSh := by rw [← hvs]; rfl
+      subst hps
+      have hfi' : fi = rest'.length := by simp at hfi; omega
+      have hrevget : (v0 :: rest').reverse[fi]? = some v0 := by
+        rw [hfi', List.reverse_cons, List.getElem?_append_right (by simp)]; simp
+      have hb' : ((v0 :: rest').reverse[fi]? = some (.n 0) ∧ GenR.R M φ encB o (k + 1) thms (v0 :: rest').reverse z r) ∨
+          (∃ k', (v0 :: rest').reverse[fi]? = some (.n (k' + 1)) ∧
+            GenR.R M φ encB o (k + 1) thms (.n k' :: (v0 :: rest').reverse) s' r) := hb
+      rw [hrevget] at hb'
+      have hA : ((rest'.map (encV encB)).reverse).length = rest'.length := by simp
+      rcases hb' with ⟨h0', hz⟩ | ⟨k', h0', hsR⟩
+      · -- fuel 0
+        simp only [Option.some.injEq] at h0'; subst h0'
+        have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (as := rest'.map (encV encB))
+          (hin _ hz0) (by simp only [List.tail_cons, List.map_map]; exact argsC_enc hty rest')
+        obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
+        have hbm := R_main hzn hz res (by simpa [List.map_reverse] using hzx)
+          (by intro t ht; exact hin t (hauxz t (by simpa [List.map_reverse] using ht)))
+        obtain ⟨Y, dY1, dY2⟩ := hbm ρ
+        simp only at d2
+        rw [substB_comp hzs (by simp)] at d2
+        have hsub : ((List.range (List.tail (valSh (ExprSpec.V.n 0) :: rest'.map valSh)).length).map Expr.bvar ++
+              [Expr.lit (.natVal 0)]).map (substB (rest'.map (encV encB)).reverse) =
+            ((ExprSpec.V.n 0 :: rest').reverse).map (encV encB) := by
+          simp only [List.tail_cons, List.length_map, List.map_append, List.map_cons, List.map_nil, List.map_map]
+          rw [show (substB (List.map (encV encB) rest').reverse ∘ Expr.bvar) =
+              (fun j => substB (rest'.map (encV encB)).reverse (.bvar j)) from rfl]
+          rw [range_subst _ (by simp), List.take_of_length_le (by simp)]
+          simp [substB, encV, List.map_reverse, Bridge.Real.NanoLDen.litC]
+        rw [hsub] at d2
+        simp only [List.map_reverse] at d2 dY1
+        obtain rfl := Denotes_functional d2 (by simpa [List.map_reverse] using dY1)
+        refine ⟨X, ?_, dY2⟩
+        simp only at d1
+        rw [substB_apps, List.map_cons, List.tail_cons, List.length_map,
+          show rest'.length = ((rest'.map (encV encB)).reverse).length by simp, bvarsE_subst,
+          List.reverse_reverse] at d1
+        rw [N_call hpc, substB_apps, List.map_map]
+        obtain ⟨F, ys, dF, dys, rfl⟩ := apps_inv d1
+        have denc' : DenL M φ ρ (substB (rest'.map (encV encB)).reverse (.lit (.natVal 0)) :: rest'.map (encV encB)) xs := by
+          simpa [substB, encV, Bridge.Real.NanoLDen.litC] using denc
+        obtain rfl := DenL.functional' dys denc'
+        exact den_apps dF dterm
+      · -- fuel k'+1
+        simp only [Option.some.injEq] at h0'; subst h0'
+        have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
+          (as := (ExprSpec.V.n k' :: rest').map (encV encB))
+          (hin _ hs0') (by simp only [List.tail_cons, List.map_cons, List.map_map]; exact argsC_enc hty (.n k' :: rest'))
+        obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
+        have hbm := R_main hsn hsR res (by simpa [List.map_reverse, valSh] using hsx)
+          (by intro t ht; exact hin t (hauxs t (by simpa [List.map_reverse, valSh] using ht)))
+        obtain ⟨Y, dY1, dY2⟩ := hbm ρ
+        simp only at d2
+        rw [substB_comp hss (by simp [loopSub])] at d2
+        -- the substituted lists agree up to `succ (lit k') ≡ lit (k'+1)`
+        have hL1 : (loopSub (valSh (ExprSpec.V.n (k' + 1)) :: rest'.map valSh).length).map
+            (substB ((ExprSpec.V.n k' :: rest').map (encV encB)).reverse) =
+            (encV encB (.n k') :: (rest'.map (encV encB)).reverse) ++ [.app Tiny.succC (encV encB (.n k'))] := by
+          simp only [loopSub, List.length_cons, List.length_map, Nat.add_sub_cancel, List.map_cons, List.map_append,
+            List.map_map, List.map_nil, List.cons_append]
+          rw [show (substB (encV encB (ExprSpec.V.n k') :: List.map (encV encB) rest').reverse ∘ Expr.bvar) =
+              (fun j => substB (encV encB (ExprSpec.V.n k') :: List.map (encV encB) rest').reverse (.bvar j)) from rfl,
+            range_subst _ (by simp)]
+          simp [substB, Tiny.succC, List.getD_eq_getElem?_getD, List.map_reverse]
+        have hL2 : ((ExprSpec.V.n k' :: (ExprSpec.V.n (k' + 1) :: rest').reverse)).map (encV encB) =
+            (encV encB (.n k') :: (rest'.map (encV encB)).reverse) ++ [encV encB (.n (k' + 1))] := by
+          simp [List.map_reverse]
+        rw [hL1] at d2
+        have d2' := den_substB_last (b := encV encB (.n (k' + 1)))
+          (fun Z h => by simpa [encV, Bridge.Real.NanoLDen.litC] using (den_litS.mpr h)) hss (by simp) d2
+        rw [← hL2] at d2'
+        simp only [List.map_reverse, List.map_cons] at dY1
+        obtain rfl := Denotes_functional d2' (by simpa [List.map_reverse, valSh] using dY1)
+        refine ⟨X, ?_, dY2⟩
+        simp only at d1
+        rw [substB_apps] at d1
+        simp only [List.map_cons] at d1
+        have hrest : (bvarsE (List.tail (valSh (ExprSpec.V.n (k' + 1)) :: rest'.map valSh)).length).map
+            (substB (encV encB (ExprSpec.V.n k') :: List.map (encV encB) rest').reverse) = rest'.map (encV encB) := by
+          simp only [List.tail_cons, List.length_map]
+          rw [bvarsE_take _ (by simp)]
+          simp [List.map_reverse, List.take_append_of_le_length]
+        rw [hrest] at d1
+        rw [N_call hpc, substB_apps, List.map_map]
+        obtain ⟨F, ys, dF, dys, rfl⟩ := apps_inv d1
+        match dys, denc with
+        | .cons (v := y0) d0 drest, .cons (v := x0) e0 erest =>
+            have e0l : Denotes M.cval env φ ρ (.lit (.natVal (k' + 1))) x0 := by
+              simpa [encV, Bridge.Real.NanoLDen.litC] using e0
+            have e0' := den_litS.mp e0l
+            simp only [List.tail_cons, List.length_map, substB, List.getD_eq_getElem?_getD] at d0
+            have d0' : Denotes M.cval env φ ρ (.app Tiny.succC (.lit (.natVal k'))) y0 := by
+              simpa [List.map_reverse, encV, Bridge.Real.NanoLDen.litC, Tiny.succC] using d0
+            obtain rfl := Denotes_functional d0' e0'
+            obtain rfl := DenL.functional' drest erest
+            exact den_apps dF dterm
+    · have hsigo : sigOf o n = some (ps, res) := by simp [sigOf, hlo, hty']
+      rw [hsigo] at hsig0; cases hsig0
+
+/-- **the `call` field** -/
+theorem case_call (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String} {as : List X}
+    {vs' : List ExprSpec.V} {body b : X} {r : ExprSpec.V}
+    (ha : EvL (progOf o) vs as vs') (hpw : Pw (GenR.R M φ encB o kf thms vs) as vs')
+    (hl : (progOf o).lookup n = some body) (hs : strip vs'.length body = some b)
+    (hb : GenR.R M φ encB o kf thms vs'.reverse b r) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
+  obtain ⟨ty, hlo⟩ := lookup_progOf hl
+  obtain ⟨ps, res, b0, hty', hs0, hbody⟩ := hprog.bodies n ty body hlo
+  rcases hbody with hpl | ⟨ls, Mo, fi, z, T, s', hbeq, hfi, hhd, hzn, hsn, hzx, hsx, hzs, hss⟩
+  · exact call_plain acc hP hnat htab heqs hthms hty hps hprog ha hpw hl hs hb hlo hty' hs0 hpl
+  · exact call_loop acc hP hnat htab heqs hthms hty hps hprog ha hpw hl hs hb hlo hty' hs0 hbeq hfi hhd hzn hsn
+      hzx hsx hzs hss
 
 end sem
 
