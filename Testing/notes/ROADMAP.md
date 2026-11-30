@@ -12,6 +12,12 @@ halting (Spec: `Halted`, StartCorrect.returnInRam/returnAbsent) and byte separat
   to refine con-leche's `checkDecls .verified` on the prelude (Testing/notes/DEPFREE.md, CLOSE_A option B). Its
   needs guide which features to add next (structures/inductives, Option/Except, recursion beyond fuel, arrays,
   arena/hash tables).
+- Checker ladder (owner): prelude first (smallest), then growing slices of our own proof exports, then the full
+  final-theorem exports. Co-design: the proofs about this compiler are ours, so write them in styles our checker can
+  check cheaply (small kernel terms, simple inductives), so a proven checker compiled by this compiler checks the
+  proofs about this compiler. One con-leche run and one Lean run today; eventually both replaced by our own checker.
+- Invariants that must never break (owner): (1) compiled code computes exactly what con-leche denotes (main
+  theorems; link to Lean at the expression level); (2) self-hosting; (3) the expression side channel.
 - Needed along the way (owner): larger input / output / workspace bounds (Spec change, owner approval; tinyg is
   ~8 MB vs the current 2^20 input bound), bit packing, and general cleanup of proofs, naming and the Spec (adapter).
 
