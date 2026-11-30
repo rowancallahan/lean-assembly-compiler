@@ -17,6 +17,15 @@ rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
 name = "arm64"
 path = "../../deps/code-verification/arm64-semantics/Arm64"
 
+# the Sail ARM v9.4-A model (partitioned copy of Arm/model, built in /home/user/armv9-lean on 4.35; see LEAN435.md) and its lean-sail
+[[require]]
+name = "Sail"
+path = "../../armv9-lean/.lake/packages/Sail"
+
+[[require]]
+name = "armv9"
+path = "../../armv9-lean"
+
 # nano's sources (one copy): the entry closure and the Expr modules the bridge imports
 [[lean_lib]]
 name = "NanoSrc"
@@ -44,8 +53,28 @@ name = "BlocksSrc"
 srcDir = "../Arm/apc"
 globs = ["Blocks.+"]
 
+# the Sail ARM back-end proof (Arm/proofs/Arm step lemmas, Arm/sail/src Proven.CompilerArm, Arm/sail ArmSail.*)
+[[lean_lib]]
+name = "ArmProofSrc"
+srcDir = "../Arm/proofs"
+roots = ["Arm"]
+globs = ["Arm.+"]
+moreLeanArgs = ["--tstack=400000"]
+
+[[lean_lib]]
+name = "ProvenSrc"
+srcDir = "../Arm/sail/src"
+roots = ["Proven"]
+globs = ["Proven.+"]
+
+[[lean_lib]]
+name = "ArmSailSrc"
+srcDir = "../Arm/sail"
+globs = ["ArmSail.+"]
+moreLeanArgs = ["--tstack=400000"]
+
 [[lean_lib]]
 name = "Joint"
 moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
 srcDir = "."
-roots = ["Joint", "JointDM"]
+roots = ["Joint", "JointDM", "JointSail"]
