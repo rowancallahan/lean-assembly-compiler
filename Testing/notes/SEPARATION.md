@@ -112,3 +112,23 @@ main denotes.
     14,036,137 lines (sha256 `124c3c5d…`); `con-leche --verified` accepted 41,839 declarations (check 65.8 s,
     peak 1.58 GiB); exit 0.
   * (1)–(5): requested from PIPE-4 on @d9ce5f9e.
+* **Rebased onto green 543c3de** (halting merged; HALT's notice) as `keep_round1_separation3` @ef0adb8b. The rebase
+  was clean. Clean run by ALT-A, with `bridge/.lake/build` and `Main/.lake/build` deleted first; checker binaries
+  from the rc3 toolchain; con-leche 3b37939f:
+  1. `lake build Joint`: PASS (1033 jobs), 636 s.
+  2. `#print axioms`: [propext, Classical.choice, Quot.sound] for all 14 theorems: `nano_close`, `nano_close_ck`,
+     `nano_close_ckN`, `nano_close_loaded`, `nano_close_loaded_ck`, `nano_close_loaded_ckN`, `nano_correct`,
+     `nano_correct_loaded`, `nano_theorem`, `nano_theorem_loaded`, `ev_exists`, `EmittedModel.out_unique`,
+     `Close.encL_sep`, `nano_correct_lean`.
+  3. `leanchecker --fresh Joint`: exit 0, 485 s. `--fresh JointLean`: exit 0, 479 s.
+  4. `lake build BridgeReal`: PASS, 314 s.
+  5. CloseE2E: 16/16 `ProgCkN true; ProgCkE true`; `PreOk true` (pre and closePre, 2451 declarations), 37 s.
+  6. `REEXPORT=1 check_prelude.sh`: tinyg and PreludeX sha256 ok; the re-export reproduces tinyg.ndjson;
+     "PreludeOk: acc ACCEPTED (2837 constants, 2451 declarations), ok PreOk = true"; exit 0.
+  7. `check_theorem.sh … nano_correct`: axioms standard; `leanchecker --fresh Joint` exit 0 (7m49); export
+     14,036,137 lines, sha256 `124c3c5d…`; `con-leche --verified` accepted 41,839 declarations (check 59.0 s,
+     peak 1.56 GiB); exit 0.
+  * ALL 7 CHECKS PASS on @ef0adb8b.
+  * NOT run here: the ARM modules JointCloseDM / JointCloseSail (their dependencies are not in this container).
+    They apply `nano_correct_loaded` / `nano_theorem_loaded` as terms, and those statements are unchanged, so they
+    should build. They still need a confirming build by S5.
