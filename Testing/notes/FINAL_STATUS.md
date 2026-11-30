@@ -6,12 +6,13 @@ Maintained by INTEGRATOR. One branch on which the final theorems build; contribu
 
 | branch | sha | what |
 |---|---|---|
-| keep_round1_close-port | ad46b2d8 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
+| keep_round1_close-port | 635488f4 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
 | keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
 | keep_round1_progck-alt-a2 | ae3b0985 | ProgCk: heads / m∈recNames / names / thmIn dropped, defIn → shapeB (Close/Heads, Orig, Stored) |
 | keep_round1_pathnames | 5e51f24c | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice; NamesOk (namesOk_emitXs, namesOk_ren, progOnly_names), Ann (emitXs_ann); Calls, MidTab |
 | keep_round1_entry-src-joint | 5beab24e | only Main/Joint*.lean + Nano/Expr/EntrySrc.lean: no chkD, compile ⟨src⟩, NoCap src, conclusion `Finishes` (full CompileCorrect run) |
 | keep_round1_progck-alt-b-pn2 | effdde8 | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
+| keep_round1_progck-alt-b-final | 247d61c | Prefix.lean for equality dedup (`df_dedupRK` unconditional) |
 
 Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` @ae3b0985 (ALT-B wrote
 it against the pre-ALT-A2 conjunct list); Main/Joint*.lean take `ProgCkN'` + `FullOk` + `DFOrder`.
@@ -26,10 +27,10 @@ Pending: keep_round1_nok-complete.
 ## Build status
 
 Two lines:
-* **keep_round1_final-green** = close-port ad46b2d8 + pathnames 5e51f24c + entry-src-joint 5beab24e (Joint/EntrySrc only): the
-  always-building line. Its nano_close has ONE hypothesis beyond the target: `ProgCkN K kf o`. Clean check at 445450a4
-  pending (PIPE-2, and locally).
-* **keep_round1_final** (this branch): everything stacked. RED until three rebases onto close-port ad46b2d8 land:
+* **keep_round1_final-green** = close-port 635488f4 + pathnames 5e51f24c + entry-src-joint 5beab24e (Joint/EntrySrc only): the
+  always-building line. Its nano_close has ONE hypothesis beyond the target: `ProgCkN K kf o`. Clean check at 1aeb3d1a
+  pending (PIPE-4, and locally).
+* **keep_round1_final** (this branch): everything stacked. RED until these ports onto close-port land (Prefix.lean: ALT-B's fix 247d61c merged, unbuilt):
   - ALT-A2 Close/Heads.lean (:52 `RK.lp` is 9-ary on close-port: `iz isu`; :62/:80 `split` on `auxNameOf?`; :132 `auxEqs` args),
     Orig.lean, Stored.lean (:195 `.lp`): written on close-b's hash names.
   - ALT-B Close/Prefix.lean:492 `dedupRK xs = xs.foldl ddStep []` by rfl: `ddStep` dedups by key, `dedupRK` (close-b aa759627)
