@@ -36,7 +36,7 @@ variable {env : Env} (M : Model V env) (φ : LevelParam → Nat) (encB : List UI
 /-- the constants outside the proved fragment (so far): `Nat.casesOn` (only at a fuel loop's top, handled at the
 def level), and `ite`, pairs and the primitives (their `Cases` fields are not proved yet) -/
 def outside : List String :=
-  ["Nat.casesOn", "Prod.mk", "Prod.casesOn", "bnew", "bsize", "bget", "bset", "bpush"]
+  ["Nat.casesOn", "Prod.casesOn", "bnew", "bsize", "bget", "bset", "bpush"]
 
 /-- in the fragment: none of `outside` anywhere -/
 def noNC : X → Bool
@@ -118,6 +118,12 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
          · cases hx
        · cases hx
        done)
+    | (split at hx
+       · split at hx
+         · rename_i hc; cases hx; simp [flatSh, hc.2.2.2.1, hc.2.2.2.2]
+         · cases hx
+       · cases hx
+       done)
 
 /-- a checked fragment term has a flat shape -/
 theorem xsh_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat sig) :
@@ -181,7 +187,7 @@ structure Cases : Prop where
     R' vs (ExprSpec.apps (.c n ls) [t1, t2, t3, i, a, b]) (.w z)
   iteT {vs ls T c d t e r} : EvB P vs c true → RB' vs c true → R' vs t r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
   iteF {vs ls T c d t e r} : EvB P vs c false → RB' vs c false → R' vs e r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
-  pmk {vs ls A B a b x y} : R' vs a x → R' vs b y → R' vs (ExprSpec.apps (.c "Prod.mk" ls) [A, B, a, b]) (.p x y)
+  pmk {vs ls A B a b x y} : Ev P vs a x → Ev P vs b y → R' vs a x → R' vs b y → R' vs (ExprSpec.apps (.c "Prod.mk" ls) [A, B, a, b]) (.p x y)
   cases {vs ls A B M v T1 T2 body x y r} : Ev P vs v (.p x y) → R' vs v (.p x y) → R' (y :: x :: vs) body r →
     R' vs (ExprSpec.apps (.c "Prod.casesOn" ls) [A, B, M, v, .lam T1 (.lam T2 body)]) r
   natZ {vs ls M d z T s r} : Ev P vs d (.n 0) → R' vs z r →
@@ -208,7 +214,7 @@ theorem ev_R (h : Cases M φ encB o kf thms) :
   | _, _, _, .bin hb h1 h2 => h.bin hb (ev_R h h1) (ev_R h h2)
   | _, _, _, .iteT hc ht => h.iteT hc (evB_R h hc) (ev_R h ht)
   | _, _, _, .iteF hc he => h.iteF hc (evB_R h hc) (ev_R h he)
-  | _, _, _, .mk h1 h2 => h.pmk (ev_R h h1) (ev_R h h2)
+  | _, _, _, .mk h1 h2 => h.pmk h1 h2 (ev_R h h1) (ev_R h h2)
   | _, _, _, .cases hv hb => h.cases hv (ev_R h hv) (ev_R h hb)
   | _, _, _, .natZ hd hz => h.natZ hd (ev_R h hz)
   | _, _, _, .natS hd hs => h.natS hd (ev_R h hs)

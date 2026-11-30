@@ -58,6 +58,13 @@ def headsI : List (Name × Head) :=
 def thmsIte : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap fun s => [iteLtT s, condTT s, condFT s, iteLtNT s]
 def thmsI : List Thm := thmsIte ++ GenRd.thmsG3
 
+theorem N_shTy {Γ : List Sh} {s : Sh} (h : baseSh s = true) : N Γ (shTy s) = trS s := by
+  rcases (show s = .uw ∨ s = .nt ∨ s = .ls ∨ s = .bf by cases s <;> simp_all [baseSh]) with rfl | rfl | rfl | rfl
+  · rfl
+  · rfl
+  · rw [show shTy .ls = .app (.c "List" [0]) (.c "UInt8" []) from rfl, N_app (n := "List") (ls := [0]) ⟨by decide, by decide⟩ rfl]; rfl
+  · rfl
+
 theorem trS_p (a b : Sh) : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
 
 theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
@@ -288,6 +295,7 @@ theorem apps_spine : ∀ e : X, ExprSpec.apps (ExprSpec.spine e).1 (ExprSpec.spi
   | .bv _ | .c _ _ | .nat _ | .lam _ _ | .pi _ _ | .lt _ _ _ _ => rfl
 
 theorem trName_ite : trName "ite" = nm "ite" := by decide +kernel
+theorem trName_pmk : trName "Prod.mk" = nm2 "Prod" "mk" := by decide +kernel
 theorem trName_lt : trName "LT.lt" = nm2 "LT" "lt" := by decide +kernel
 theorem trName_iltu : trName "instLTUInt64" = nm "instLTUInt64" := by decide +kernel
 theorem trName_declt : trName "UInt64.decLt" = nm2 "UInt64" "decLt" := by decide +kernel
@@ -539,5 +547,54 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
   refine den_ite_swap (a1 := u64ofC (litC x.toNat)) (b1 := u64ofC (litC y.toNat)) ?_ eA dA eB dB
   simpa [iteTC, ltC, decC, N, U, trName_ite, trName_lt, trName_iltu, trName_declt, trName_u64, trLevel, substB,
     NanoDen.u64C, Engine.apps, List.map_reverse, AddOne.L1] using d1
+/-- **a pair** -/
+theorem case_pmk {vs : List ExprSpec.V} {ls : List Nat} {A B a b : X} {x y : ExprSpec.V}
+    (hea : Ev (progOf o) vs a x) (heb : Ev (progOf o) vs b y)
+    (hRa : GenR.R M φ encB o kf thms vs a x) (hRb : GenR.R M φ encB o kf thms vs b y) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "Prod.mk" ls) [A, B, a, b]) (.p x y) := by
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+  rw [xsh_apps] at hx
+  simp only [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
+  split at hx
+  · rename_i sa sb ha hb
+    split at hx
+    · rename_i hc
+      obtain ⟨rfl, rfl, rfl, hba, hbb⟩ := hc
+      cases hx
+      have hvx := ev_sh hps hea k sa ha
+      have hvy := ev_sh hps heb k sb hb
+      rw [noNC_apps] at hnc
+      simp [noNC, outside] at hnc
+      obtain ⟨-, -, hna, hnb⟩ := hnc
+      have hA : ∀ e ∈ [shTy sa, shTy sb, a, b], ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t ∈ thms := by
+        intro e he t ht
+        apply haux t
+        rw [auxEqs_spine_eq (n := "Prod.mk") (by decide) _ _ rfl]
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨e, he, ht⟩)
+      obtain ⟨Xa, da, ea⟩ := R_main hna hRa hfl sa (xsh_mono ha) (hA a (by simp)) ρ
+      obtain ⟨Xb, db, eb⟩ := R_main hnb hRb hfl sb (xsh_mono hb) (hA b (by simp)) ρ
+      have hflp : flatSh (valSh (.p x y)) = true := by simp [valSh, flatSh, hvx, hvy, hba, hbb]
+      have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+      obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE heqsE htabI henc _ hflp)
+      refine ⟨X, ?_, dX⟩
+      rw [N_spine (n := "Prod.mk") (by decide) _ _ rfl]
+      simp only [List.map_cons, List.map_nil, substB_apps]
+      have hT1 : substB (vs.map (encV encB)) (N (vs.map valSh) (shTy sa)) = trS sa := by
+        rw [show N (vs.map valSh) (shTy sa) = trS sa from N_shTy hba]; exact trS_sub _ _
+      have hT2 : substB (vs.map (encV encB)) (N (vs.map valSh) (shTy sb)) = trS sb := by
+        rw [show N (vs.map valSh) (shTy sb) = trS sb from N_shTy hbb]; exact trS_sub _ _
+      rw [hT1, hT2]
+      have dX' : Denotes M.cval env φ ρ (Engine.apps (.const (nm2 "Prod" "mk") [.zero, .zero]) ([trS sa, trS sb] ++
+          [encV encB x, encV encB y])) X := by simpa [encV, hvx, hvy, Engine.apps] using dX
+      have := den_apps_last2 dX' ea da eb db
+      simp only [GenNorm.N, trLevel, List.map_cons, List.map_nil, substB]
+      rw [trName_pmk]
+      simpa [Engine.apps] using this
+    · cases hx
+  · cases hx
+
 end sem
 end Bridge.GenIte

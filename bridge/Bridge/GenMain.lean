@@ -117,7 +117,7 @@ theorem cases_frag : Cases M φ encB o kf thms where
     · cases hb
   iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc true hrb ht
   iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc false hrb he
-  pmk _ _ := R_outside (by decide) (by decide)
+  pmk hea heb hRa hRb := GenIte.case_pmk acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hea heb hRa hRb
   cases _ _ _ := R_outside (by decide) (by decide)
   natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
   natS hd hs := case_natS (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hs
