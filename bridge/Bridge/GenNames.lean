@@ -261,4 +261,31 @@ theorem allNames_nodup (k : Nat) (o : List (String × X × X)) (hnd : (o.map (·
   rw [trName_nodot (hdot a ha), trName_nodot (hdot b hb)] at e
   exact hab (by simpa using e)
 
+/-- a key-unique association list returns a member's value -/
+theorem lookup_of_nodup {α β : Type} [BEq α] [LawfulBEq α] :
+    ∀ {l : List (α × β)} {a : α} {b : β}, (l.map Prod.fst).Nodup → (a, b) ∈ l → l.lookup a = some b
+  | [], _, _, _, h => by cases h
+  | (a', b') :: l, a, b, hn, hm => by
+    simp only [List.map_cons, List.nodup_cons] at hn
+    rcases List.mem_cons.1 hm with h | h
+    · cases h; simp [List.lookup]
+    · have ha : a ≠ a' := fun e => hn.1 (e ▸ List.mem_map.2 ⟨(a, b), h, rfl⟩)
+      simp only [List.lookup]
+      rw [show (a == a') = false from beq_false_of_ne ha]
+      exact lookup_of_nodup hn.2 h
+
+/-- a lookup past a prefix that lacks the key -/
+theorem lookup_append_none {α β : Type} [BEq α] {l1 l2 : List (α × β)} {a : α} (h : l1.lookup a = none) :
+    (l1 ++ l2).lookup a = l2.lookup a := by
+  induction l1 with
+  | nil => rfl
+  | cons p l ih =>
+    obtain ⟨a', b'⟩ := p
+    cases hb : (a == a') with
+    | true => simp [List.lookup, hb] at h
+    | false =>
+      have e : ((a', b') :: (l ++ l2)).lookup a = (l ++ l2).lookup a := by simp [List.lookup, hb]
+      have h' : l.lookup a = none := by simpa [List.lookup, hb] using h
+      rw [List.cons_append, e]; exact ih h'
+
 end Bridge.GenNorm
