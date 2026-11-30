@@ -36,7 +36,7 @@ variable {env : Env} (M : Model V env) (φ : LevelParam → Nat) (encB : List UI
 /-- the constants outside the proved fragment (so far): `Nat.casesOn` (only at a fuel loop's top, handled at the
 def level), and `ite`, pairs and the primitives (their `Cases` fields are not proved yet) -/
 def outside : List String :=
-  ["Nat.casesOn", "bnew", "bsize", "bget", "bset", "bpush"]
+  ["Nat.casesOn"]
 
 /-- in the fragment: none of `outside` anywhere -/
 def noNC : X → Bool

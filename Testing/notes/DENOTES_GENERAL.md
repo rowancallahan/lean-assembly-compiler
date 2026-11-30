@@ -384,3 +384,14 @@ have no heads in the tab. Fix:
   `thmsI` (Lean: `fun a b => rfl`).
 - `Cases.pmk` now also carries the operands' `Ev` facts.
 - `GenR.outside` is now only the five buffer prims and `Nat.casesOn`. `Nat.casesOn` is handled at a fuel loop's top.
+
+### 8.8 Every `Cases` field is proved (EXPR-1's `GenBuf` merged)
+- `GenR.outside = ["Nat.casesOn"]`.
+- The fragment is now fixed by the shape checker alone, and the generator runs it.
+- Excluded:
+  - `ite` on `==`. `instDecidableEqBool : DecidableEq Bool` is applied to 2 args, and the engine has only
+    non-dependent application.
+  - A `<` whose decidability instance has different operands (`dropHead`).
+  - Nested pairs.
+- New `general_frag` hypothesis: `hbuf2 : (trS .bf, LU64C) ∈ eqs`. `Thm.ok` now accepts a side typed up to an eqs
+  pair (EXPR-1, 33d396b). The buffer equations are stated at `List UInt64`.
