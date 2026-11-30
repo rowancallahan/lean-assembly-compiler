@@ -340,4 +340,323 @@ theorem defRecs_shape (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : 
         refine ⟨_, by rw [List.append_nil], .inr ⟨_, rfl, .inl ?_⟩⟩
         simp [RK.toG, gNames, Ent.name]
 
+/-! ## the names of each kind of record -/
+
+abbrev NM (x : RK) : List Name := gNames x.toG
+
+theorem nm_thm {t : Thm} {x : RK} (hx : thmRK t = some x) {k : Name} (hk : Gen.auxName? t.n = some k) :
+    NM x = [k, k.str "eq"] := by
+  have hn := auxName_eq hk
+  unfold thmRK at hx
+  rw [hk] at hx; simp only at hx
+  split at hx <;> (cases hx; simp [RK.toG, gNames, Ent.name, hn])
+
+theorem thmRK_none {t : Thm} (h : Gen.auxName? t.n = none) : thmRK t = none := by
+  unfold thmRK; rw [h]
+
+theorem nm_it {t : Thm} {x : RK} (hx : itRK t = some x) :
+    ∃ a b, x = .it (.p a b) ∧ ∀ m, m ∈ NM x ↔ IteN (.p a b) m := by
+  unfold itRK at hx
+  split at hx
+  · split at hx
+    · rename_i a b _
+      cases hx
+      refine ⟨a, b, rfl, fun m => ?_⟩
+      simp [NM, RK.toG, gNames, iteRecs, IteN, Ent.name, Function.comp_def]
+    · cases hx
+  · cases hx
+
+theorem str_ne_self (k : Name) (s : String) : k.str s ≠ k := by
+  intro h; have := congrArg sizeOf h; simp at this; omega
+
+theorem nodup_it (a b : Sh) : (NM (.it (.p a b))).Nodup := by
+  simp [NM, RK.toG, gNames, iteRecs, iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm, Ent.name]
+
+/-- the names of the records of a list of aux equations at one def -/
+theorem aux_names {D : Name} (hD : DefShape D) : ∀ L : List Thm, (AN L).Nodup → (∀ k ∈ AN L, ∃ j, IsAt D j k) →
+    ((L.filterMap thmRK).flatMap NM).Nodup ∧
+      ∀ m ∈ (L.filterMap thmRK).flatMap NM, ∃ k ∈ AN L, m = k ∨ m = k.str "eq"
+  | [], _, _ => by simp
+  | t :: L, hnd, hat => by
+    cases hk : Gen.auxName? t.n with
+    | none =>
+      have hAN : AN (t :: L) = AN L := by
+        simp only [AN, List.filterMap_cons]; rw [show auxNameOf? t.n = Gen.auxName? t.n from rfl, hk]
+      rw [hAN] at hnd hat
+      simp only [List.filterMap_cons, thmRK_none hk]
+      obtain ⟨h1, h2⟩ := aux_names hD L hnd hat
+      exact ⟨h1, fun m hm => let ⟨k, hk', e⟩ := h2 m hm; ⟨k, by rw [hAN]; exact hk', e⟩⟩
+    | some k =>
+      obtain ⟨x, hx, -⟩ := thmRK_key hk
+      have hAN : AN (t :: L) = k :: AN L := by
+        simp only [AN, List.filterMap_cons]; rw [show auxNameOf? t.n = Gen.auxName? t.n from rfl, hk]
+      rw [hAN] at hnd hat
+      have hkL := (List.nodup_cons.mp hnd).1
+      obtain ⟨h1, h2⟩ := aux_names hD L (List.nodup_cons.mp hnd).2 (fun k' h => hat k' (List.mem_cons_of_mem _ h))
+      obtain ⟨j, hj⟩ := hat k List.mem_cons_self
+      simp only [List.filterMap_cons, hx, List.flatMap_cons]
+      rw [nm_thm hx hk]
+      refine ⟨?_, fun m hm => ?_⟩
+      · rw [List.nodup_append]
+        refine ⟨by simp [str_ne_self k "eq" |>.symm], h1, fun a ha b hb hab => ?_⟩
+        subst hab
+        obtain ⟨k', hk', e⟩ := h2 a hb
+        obtain ⟨j', hj'⟩ := hat k' (List.mem_cons_of_mem _ hk')
+        have : k = k' := aux_aux hD hD hj hj' (by simp at ha; rcases ha with rfl | rfl <;> simp) e
+        subst this; exact hkL hk'
+      · rcases List.mem_append.mp hm with hm | hm
+        · exact ⟨k, by rw [hAN]; exact List.mem_cons_self, by simpa using hm⟩
+        · obtain ⟨k', hk', e⟩ := h2 m hm; exact ⟨k', by rw [hAN]; exact List.mem_cons_of_mem _ hk', e⟩
+
+theorem mem_aux_names {L : List Thm} {m : Name} (hm : m ∈ (L.filterMap thmRK).flatMap NM) :
+    ∃ k ∈ AN L, m = k ∨ m = k.str "eq" := by
+  obtain ⟨y, hy, hmy⟩ := List.mem_flatMap.mp hm
+  obtain ⟨t, ht, hty⟩ := List.mem_filterMap.mp hy
+  obtain ⟨k, hk, -⟩ := thmRK_key' hty
+  rw [nm_thm hty hk] at hmy
+  exact ⟨k, List.mem_filterMap.mpr ⟨t, ht, hk⟩, by simpa using hmy⟩
+
+theorem AN_reverse (L : List Thm) : AN L.reverse = (AN L).reverse := List.filterMap_reverse
+
+/-- **the name classes of a def's records** -/
+theorem cls (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X) {x : RK}
+    (hx : x ∈ defRecs sig kf (n, ty, val)) {m : Name} (hm : m ∈ NM x) :
+    (∃ a b, x = .it (.p a b) ∧ IteN (.p a b) m) ∨
+    (∃ t ∈ topE sig kf (n, ty, val), thmRK t = some x ∧ ∃ k, Gen.auxName? t.n = some k ∧ (m = k ∨ m = k.str "eq")) ∨
+    ((∃ L, defRecs sig kf (n, ty, val) = L ++ [x]) ∧
+      (OwnN (trName n) m ∨ ∃ k ∈ AN (nestE sig kf (n, ty, val)), m = k ∨ m = k.str "eq")) := by
+  obtain ⟨O, hdr, hO⟩ := defRecs_shape sig kf n ty val
+  have hx' := hx
+  rw [hdr] at hx'
+  rcases List.mem_append.mp hx' with hx' | hx'
+  · rcases List.mem_append.mp hx' with hx' | hx'
+    · obtain ⟨t, -, hxt⟩ := List.mem_filterMap.mp hx'
+      obtain ⟨a, b, rfl, hiff⟩ := nm_it hxt
+      exact .inl ⟨a, b, rfl, (hiff m).mp hm⟩
+    · obtain ⟨t, ht, hxt⟩ := List.mem_filterMap.mp hx'
+      obtain ⟨k, hk, -⟩ := thmRK_key' hxt
+      rw [nm_thm hxt hk] at hm
+      exact .inr (.inl ⟨t, List.mem_reverse.mp ht, hxt, k, hk, by simpa using hm⟩)
+  · rcases hO with rfl | ⟨x', rfl, hown⟩
+    · simp at hx'
+    · simp only [List.mem_singleton] at hx'; subst hx'
+      refine .inr (.inr ⟨⟨_, hdr⟩, ?_⟩)
+      unfold NM at hm
+      rcases hown with h | h <;> rw [h] at hm
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | rfl
+        · exact .inl (.inl rfl)
+        · exact .inl (.inr (.inl rfl))
+      · simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false] at hm
+        rcases hm with rfl | hm | rfl | rfl
+        · exact .inl (.inl rfl)
+        · obtain ⟨k, hk, e⟩ := mem_aux_names hm
+          rw [AN_reverse, List.mem_reverse] at hk
+          exact .inr ⟨k, hk, e⟩
+        · exact .inl (.inr (.inr (.inl rfl)))
+        · exact .inl (.inr (.inr (.inr rfl)))
+
+/-- **a def's records have no repeated names** -/
+theorem rec_nodup (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)
+    (hs : DefShape (trName n)) {x : RK} (hx : x ∈ defRecs sig kf (n, ty, val)) : (NM x).Nodup := by
+  have hspec := defNames_spec' sig kf (n, ty, val) hs
+  rw [AN_split sig kf n ty val hs] at hspec
+  obtain ⟨O, hdr, hO⟩ := defRecs_shape sig kf n ty val
+  rw [hdr] at hx
+  rcases List.mem_append.mp hx with hx | hx
+  · rcases List.mem_append.mp hx with hx | hx
+    · obtain ⟨t, -, hxt⟩ := List.mem_filterMap.mp hx
+      obtain ⟨a, b, rfl, -⟩ := nm_it hxt
+      exact nodup_it a b
+    · obtain ⟨t, -, hxt⟩ := List.mem_filterMap.mp hx
+      obtain ⟨k, hk, -⟩ := thmRK_key' hxt
+      rw [nm_thm hxt hk]
+      simp [str_ne_self k "eq" |>.symm]
+  · rcases hO with rfl | ⟨x', rfl, hown⟩
+    · simp at hx
+    · simp only [List.mem_singleton] at hx; subst hx
+      unfold NM
+      rcases hown with h | h <;> rw [h]
+      · simp [str_ne_self (trName n) "eq" |>.symm]
+      · have hnN : (AN (nestE sig kf (n, ty, val)).reverse).Nodup := by
+          rw [AN_reverse]; exact (List.reverse_perm _).nodup_iff.mpr (List.nodup_append.mp hspec.1).2.1
+        have hat : ∀ k ∈ AN (nestE sig kf (n, ty, val)).reverse, ∃ j, IsAt (trName n) j k := by
+          intro k hk; rw [AN_reverse, List.mem_reverse] at hk
+          exact hspec.2 k (List.mem_append_right _ hk)
+        obtain ⟨h1, h2⟩ := aux_names hs _ hnN hat
+        have notIn : ∀ m, OwnN (trName n) m → m ∉ ((nestE sig kf (n, ty, val)).reverse.filterMap thmRK).flatMap NM := by
+          intro m ho hm
+          obtain ⟨k, hk, e⟩ := h2 m hm
+          obtain ⟨j, hj⟩ := hat k hk
+          exact own_aux hs hs ho ⟨j, k, hj, e⟩
+        rw [List.nodup_cons]
+        refine ⟨?_, ?_⟩
+        · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or]
+          refine ⟨notIn _ (.inl rfl), fun h => str_ne_self _ _ h.symm, fun h => str_ne_self _ _ h.symm⟩
+        · rw [List.nodup_append]
+          refine ⟨h1, by simp, fun a ha b hb hab => ?_⟩
+          subst hab
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+          rcases hb with rfl | rfl
+          · exact notIn _ (.inr (.inr (.inl rfl))) ha
+          · exact notIn _ (.inr (.inr (.inr rfl))) ha
+
+/-! ## the program's records -/
+
+section prog
+variable (kf : Nat) (P : List (String × X × X)) (hs : ∀ e ∈ P, DefShape (trName e.1))
+  (hn : (P.map (fun e => trName e.1)).Nodup)
+
+include hs in
+/-- the aux names of a def: distinct, top vs nested apart, at the def -/
+theorem def_aux (e : String × X × X) (he : e ∈ P) :
+    (AN (topE (sigOf P) kf e) ++ AN (nestE (sigOf P) kf e)).Nodup ∧
+      ∀ k ∈ AN (topE (sigOf P) kf e) ++ AN (nestE (sigOf P) kf e), ∃ j, IsAt (trName e.1) j k := by
+  obtain ⟨n, ty, val⟩ := e
+  have h := defNames_spec' (sigOf P) kf (n, ty, val) (hs _ he)
+  rw [AN_split (sigOf P) kf n ty val (hs _ he)] at h
+  exact h
+
+include hs hn in
+/-- **two records of the program sharing a name are the same record** -/
+theorem same_name {x1 x2 : RK} (h1 : x1 ∈ P.flatMap (defRecs (sigOf P) kf))
+    (h2 : x2 ∈ P.flatMap (defRecs (sigOf P) kf)) {m : Name} (hm1 : m ∈ NM x1) (hm2 : m ∈ NM x2) : x1 = x2 := by
+  obtain ⟨⟨n1, ty1, v1⟩, he1, hx1⟩ := List.mem_flatMap.mp h1
+  obtain ⟨⟨n2, ty2, v2⟩, he2, hx2⟩ := List.mem_flatMap.mp h2
+  have hs1 := hs _ he1
+  have hs2 := hs _ he2
+  obtain ⟨hnd1, hat1⟩ := def_aux kf P hs _ he1
+  obtain ⟨hnd2, hat2⟩ := def_aux kf P hs _ he2
+  have same : trName n1 = trName n2 → (n1, ty1, v1) = (n2, ty2, v2) := fun h => inj_nodup _ hn he1 he2 h
+  have auxT : ∀ {n ty v} {t : Thm} {k : Name}, (∀ k ∈ AN (topE (sigOf P) kf (n, ty, v)) ++ AN (nestE (sigOf P) kf (n, ty, v)),
+      ∃ j, IsAt (trName n) j k) → t ∈ topE (sigOf P) kf (n, ty, v) → Gen.auxName? t.n = some k → ∃ j, IsAt (trName n) j k :=
+    fun hat ht hk => hat _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, ht, hk⟩))
+  have auxN : ∀ {n ty v} {k : Name}, (∀ k ∈ AN (topE (sigOf P) kf (n, ty, v)) ++ AN (nestE (sigOf P) kf (n, ty, v)),
+      ∃ j, IsAt (trName n) j k) → k ∈ AN (nestE (sigOf P) kf (n, ty, v)) → ∃ j, IsAt (trName n) j k :=
+    fun hat hk => hat _ (List.mem_append_right _ hk)
+  rcases cls _ kf n1 ty1 v1 hx1 hm1 with ⟨a, b, rfl, hi1⟩ | ⟨t1, ht1, hxt1, k1, hk1, e1⟩ | ⟨⟨L1, hL1⟩, o1⟩ <;>
+  rcases cls _ kf n2 ty2 v2 hx2 hm2 with ⟨c, d, rfl, hi2⟩ | ⟨t2, ht2, hxt2, k2, hk2, e2⟩ | ⟨⟨L2, hL2⟩, o2⟩
+  -- ite / ite
+  · rw [ite_ite hi1 hi2]
+  · obtain ⟨j, hj⟩ := auxT hat2 ht2 hk2; exact (ite_not hs2 hi1 (.inr ⟨j, k2, hj, e2⟩)).elim
+  · rcases o2 with o2 | ⟨k2, hk2, e2⟩
+    · exact (ite_not hs2 hi1 (.inl o2)).elim
+    · obtain ⟨j, hj⟩ := auxN hat2 hk2; exact (ite_not hs2 hi1 (.inr ⟨j, k2, hj, e2⟩)).elim
+  -- top aux / _
+  · obtain ⟨j, hj⟩ := auxT hat1 ht1 hk1; exact (ite_not hs1 hi2 (.inr ⟨j, k1, hj, e1⟩)).elim
+  · obtain ⟨j1, hj1⟩ := auxT hat1 ht1 hk1
+    obtain ⟨j2, hj2⟩ := auxT hat2 ht2 hk2
+    have hkk := aux_aux hs1 hs2 hj1 hj2 e1 e2
+    subst hkk
+    have hD := isAt_def hj1 hj2
+    cases same hD
+    have := fm_inj (fun t : Thm => auxNameOf? t.n) (L := topE (sigOf P) kf (n1, ty1, v1)) (List.nodup_append.mp hnd1).1 ht1 ht2 hk1 hk2
+    subst this
+    rw [hxt1] at hxt2; cases hxt2; rfl
+  · obtain ⟨j1, hj1⟩ := auxT hat1 ht1 hk1
+    rcases o2 with o2 | ⟨k2, hk2', e2⟩
+    · exact (own_aux hs2 hs1 o2 ⟨j1, k1, hj1, e1⟩).elim
+    · obtain ⟨j2, hj2⟩ := auxN hat2 hk2'
+      have hkk := aux_aux hs1 hs2 hj1 hj2 e1 e2
+      subst hkk
+      cases same (isAt_def hj1 hj2)
+      exact ((List.nodup_append.mp hnd1).2.2 _ (List.mem_filterMap.mpr ⟨_, ht1, hk1⟩) _ hk2' rfl).elim
+  -- own record / _
+  · rcases o1 with o1 | ⟨k1, hk1', e1⟩
+    · exact (ite_not hs1 hi2 (.inl o1)).elim
+    · obtain ⟨j, hj⟩ := auxN hat1 hk1'; exact (ite_not hs1 hi2 (.inr ⟨j, k1, hj, e1⟩)).elim
+  · obtain ⟨j2, hj2⟩ := auxT hat2 ht2 hk2
+    rcases o1 with o1 | ⟨k1, hk1', e1⟩
+    · exact (own_aux hs1 hs2 o1 ⟨j2, k2, hj2, e2⟩).elim
+    · obtain ⟨j1, hj1⟩ := auxN hat1 hk1'
+      have hkk := aux_aux hs1 hs2 hj1 hj2 e1 e2
+      subst hkk
+      cases same (isAt_def hj1 hj2)
+      exact ((List.nodup_append.mp hnd1).2.2 _ (List.mem_filterMap.mpr ⟨_, ht2, hk2⟩) _ hk1' rfl).elim
+  · have hD : trName n1 = trName n2 := by
+      rcases o1 with o1 | ⟨k1, hk1', e1⟩ <;> rcases o2 with o2 | ⟨k2, hk2', e2⟩
+      · exact own_own hs1 hs2 o1 o2
+      · obtain ⟨j2, hj2⟩ := auxN hat2 hk2'; exact (own_aux hs1 hs2 o1 ⟨j2, k2, hj2, e2⟩).elim
+      · obtain ⟨j1, hj1⟩ := auxN hat1 hk1'; exact (own_aux hs2 hs1 o2 ⟨j1, k1, hj1, e1⟩).elim
+      · obtain ⟨j1, hj1⟩ := auxN hat1 hk1'
+        obtain ⟨j2, hj2⟩ := auxN hat2 hk2'
+        have hkk := aux_aux hs1 hs2 hj1 hj2 e1 e2
+        subst hkk
+        exact isAt_def hj1 hj2
+    cases same hD
+    have := congrArg List.getLast? (hL1.symm.trans hL2)
+    simpa using this
+
+include hs hn in
+/-- **the program's record names have no duplicates** -/
+theorem nodup_rec : (recNames (groupsOf kf P)).Nodup := by
+  have hR : recNames (groupsOf kf P) = (genClose kf P).flatMap NM := by
+    simp only [recNames, groupsOf, List.flatMap_map]
+  rw [hR]
+  have hG : ∀ y ∈ genClose kf P, y ∈ P.flatMap (defRecs (sigOf P) kf) := by
+    intro y hy
+    rcases dfold_elems _ [] y hy with h | h
+    · simp at h
+    · exact h
+  refine nodup_flatMap' (fun y hy => ?_) ?_
+  · obtain ⟨⟨n, ty, val⟩, he, hye⟩ := List.mem_flatMap.mp (hG y hy)
+    exact rec_nodup (sigOf P) kf n ty val (hs _ he) hye
+  · refine (dedup_pw (P.flatMap (defRecs (sigOf P) kf))).imp_of_mem ?_
+    intro a b ha hb hab m hma hmb
+    exact hab (congrArg RK.toG (same_name kf P hs hn (hG a ha) (hG b hb) hma hmb))
+end prog
+
+/-! ## the renamed program: `m` / `nanoProg.x` names, distinct -/
+
+theorem trName_ren (o : List (String × X × X)) {a : String} (ha : a ∈ o.map (·.1)) (hd : '.' ∉ a.toList) :
+    (a = "m" ∧ trName (renN (renDom o) a) = .str .anonymous "m") ∨
+    (a ≠ "m" ∧ trName (renN (renDom o) a) = .str (.str .anonymous "nanoProg") a) := by
+  by_cases hm : a = "m"
+  · subst hm
+    left; refine ⟨rfl, ?_⟩
+    have : (renDom o).contains "m" = false := by
+      simp [renDom]
+    simp only [renN, this, Bool.false_eq_true, ite_false]
+    rfl
+  · right; refine ⟨hm, ?_⟩
+    have : (renDom o).contains a = true := by
+      simp only [renDom, List.contains_iff_mem, List.mem_filter, bne_iff_ne, ne_eq]
+      exact ⟨ha, hm⟩
+    simp only [renN, this, ite_true]
+    unfold trName
+    have e : ("nanoProg." ++ a).toList = "nanoProg".toList ++ '.' :: a.toList := by
+      rw [String.toList_append]; rfl
+    rw [e, splitDots_dot _ _ _ (by decide), splitDots_nodot [] _ hd]
+    simp
+
+theorem ren_shape (o : List (String × X × X)) (hd : ∀ e ∈ o, '.' ∉ e.1.toList) :
+    ∀ e ∈ renameProg o, DefShape (trName e.1) := by
+  intro e he
+  simp only [renameProg, List.mem_map] at he
+  obtain ⟨e0, he0, rfl⟩ := he
+  rcases trName_ren o (List.mem_map.mpr ⟨e0, he0, rfl⟩) (hd _ he0) with ⟨-, h⟩ | ⟨-, h⟩
+  · exact .inl h
+  · exact .inr ⟨_, h⟩
+
+theorem ren_nodup (o : List (String × X × X)) (hnd : (o.map (·.1)).Nodup) (hd : ∀ e ∈ o, '.' ∉ e.1.toList) :
+    ((renameProg o).map (fun e => trName e.1)).Nodup := by
+  have : (renameProg o).map (fun e => trName e.1) = (o.map (·.1)).map (fun a => trName (renN (renDom o) a)) := by
+    simp [renameProg, List.map_map, Function.comp_def]
+  rw [this]
+  have inj : ∀ a ∈ o.map (·.1), ∀ b ∈ o.map (·.1),
+      trName (renN (renDom o) a) = trName (renN (renDom o) b) → a = b := by
+    intro a ha b hb hab
+    obtain ⟨ea, hea, rfl⟩ := List.mem_map.mp ha
+    obtain ⟨eb, heb, rfl⟩ := List.mem_map.mp hb
+    rcases trName_ren o ha (hd _ hea) with ⟨h1, e1⟩ | ⟨h1, e1⟩ <;>
+    rcases trName_ren o hb (hd _ heb) with ⟨h2, e2⟩ | ⟨h2, e2⟩ <;>
+    rw [e1, e2] at hab
+    · rw [h1, h2]
+    · simp at hab
+    · simp at hab
+    · simpa using hab
+  unfold List.Nodup at hnd ⊢
+  rw [List.pairwise_map]
+  exact hnd.imp_of_mem fun {a b} ha hb hne hab => hne (inj a ha b hb hab)
+
 end Bridge.Close

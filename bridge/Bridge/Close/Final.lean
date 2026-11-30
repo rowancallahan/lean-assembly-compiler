@@ -8,7 +8,7 @@ Conclusion: there is a model `M` of that env such that
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
-import Bridge.Close.Names
+import Bridge.Close.Nodup
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -83,7 +83,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
-  simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
+  simp only [ProgCk, ProgCk0, ProgCk1, Bool.and_eq_true, and_assoc] at hok
   obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
   have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn
   have hhd : (groupsOf kf o).all (fun g => g.all (hdB (closeTab (Gen.progHeadsF kf o)))) = true :=
@@ -279,10 +279,16 @@ theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
           Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
-  obtain ⟨hb, hok⟩ := hok
+  simp only [ProgCkN, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨hb, hnd⟩, hdot⟩, hok⟩ := hok
+  rw [List.all_eq_true] at hb
+  have hd : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he hm => by
+    have := List.all_eq_true.mp hdot e he
+    simp [hm] at this
   have hok' : ProgCk K kf (renameProg o) = true := by
-    simp only [ProgCk, Bool.and_eq_true]; exact ⟨renamed_names o, hok⟩
+    simp only [ProgCk, ProgCk0, Bool.and_eq_true]
+    exact ⟨renamed_names o, decide_eq_true (nodup_rec kf (renameProg o) (ren_shape o hd)
+      (ren_nodup o (of_decide_eq_true hnd) hd)), hok⟩
   obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok'
   refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_⟩
   have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
