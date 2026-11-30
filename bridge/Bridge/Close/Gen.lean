@@ -178,7 +178,7 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
   (recNames R).all closeName &&
-  decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
+  decide (recNames R).Nodup &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&

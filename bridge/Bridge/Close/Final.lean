@@ -8,7 +8,7 @@ Conclusion: there is a model `M` of that env such that
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
-import Bridge.Close.Stored
+import Bridge.Close.Hd
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -84,7 +84,10 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
   simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hhd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  obtain ⟨hfr, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  have hhd : (groupsOf kf o).all (fun g => g.all (hdB (closeTab (Gen.progHeadsF kf o)))) = true :=
+    List.all_eq_true.mpr fun g hg => List.all_eq_true.mpr fun en hen =>
+      hd_rec hprog hfr (of_decide_eq_true hnd) g hg en hen
   have hstored : (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn (groupsOf kf o) t) = true :=
     List.all_eq_true.mpr stored_rec
   have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
