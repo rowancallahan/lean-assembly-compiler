@@ -13,11 +13,11 @@ def ctx (bs : Bs) : List Sh := bs.map fun b => psSh b.2
 
 /-- what an emitted term satisfies at shape `s` (from some fuel on) -/
 def XOK (sig : String → Option (List Sh × Sh)) (Γ : List Sh) (x : X) (s : Sh) : Prop :=
-  (∃ k, ∀ k', k ≤ k' → xsh sig k' Γ x = some s) ∧ noNC x = true ∧ sc Γ.length (N Γ x) = true
+  (∃ k, ∀ k', k ≤ k' → xsh sig k' Γ x = some s) ∧ noNC x = true ∧ ∀ (d : Name) (i : Nat), sc Γ.length (N d i Γ x) = true
 
 /-- the same for an argument list at shapes `ss` -/
 def XL (sig : String → Option (List Sh × Sh)) (Γ : List Sh) (xs : List X) (ss : List Sh) : Prop :=
-  (∃ k, ∀ k', k ≤ k' → xs.mapM (xsh sig k' Γ) = some ss) ∧ ∀ x ∈ xs, noNC x = true ∧ sc Γ.length (N Γ x) = true
+  (∃ k, ∀ k', k ≤ k' → xs.mapM (xsh sig k' Γ) = some ss) ∧ ∀ x ∈ xs, noNC x = true ∧ ∀ (d : Name) (i : Nat), sc Γ.length (N d i Γ x) = true
 
 theorem xsh_le {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {x : X} {s : Sh} {k : Nat}
     (h : xsh sig k Γ x = some s) : ∀ k', k ≤ k' → xsh sig k' Γ x = some s := by
@@ -53,13 +53,13 @@ theorem sc_kapp {n : Nat} (c : Name) (L : List Expr) (hL : ∀ e ∈ L, sc n e =
   · exact hL e he
 
 /-- `N` on a shape's type: constants and applications -/
-theorem sc_N_shTy {Γ : List Sh} {n : Nat} : ∀ s : Sh, sc n (N Γ (shTy s)) = true
-  | .uw | .nt | .bf => by simp [shTy, U, N, sc]
-  | .ls => by simp [shTy, N, sc]
-  | .p a b => by
+theorem sc_N_shTy {Γ : List Sh} {n : Nat} {d : Name} : ∀ (s : Sh) (i : Nat), sc n (N d i Γ (shTy s)) = true
+  | .uw, _ | .nt, _ | .bf, _ => by simp [shTy, U, N, sc]
+  | .ls, _ => by simp [shTy, N, sc]
+  | .p a b, i => by
     rw [show shTy (.p a b) = ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b] from rfl,
       N_spine (n := "Prod") ⟨by decide, by decide⟩ _ _ rfl]
-    simp [sc_eapps, N, sc, sc_N_shTy a, sc_N_shTy b]
+    simp [sc_eapps, N, sc, spArgs, size, sc_N_shTy a, sc_N_shTy b]
 
 theorem sc_tr_shTy {n : Nat} : ∀ s : Sh, sc n (tr (shTy s)) = true
   | .uw | .nt | .bf | .ls => by simp [shTy, U, tr, sc]
@@ -103,7 +103,8 @@ theorem bv_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {i : Nat}
   refine ⟨⟨1, fun k' hk => ?_⟩, rfl, ?_⟩
   · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
     simpa [xsh] using h
-  · simp only [N, sc, decide_eq_true_eq]
+  · intro d i
+    simp only [N, sc, decide_eq_true_eq]
     exact (List.getElem?_eq_some_iff.mp h).1
 
 /-! ## leaves -/
@@ -173,8 +174,9 @@ theorem noNC_call {n : String} {as : List X} (hn : n ∉ resNames) (h : ∀ x �
   have hno : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
   simp [noNC_apps, noNC, outside, hno, List.all_eq_true.mpr h]
 
-theorem N_call' {Γ : List Sh} {n : String} {as : List X} (hn : n ∉ resNames) :
-    N Γ (ExprSpec.apps (.c n []) as) = Engine.apps (.const (trName n) []) (as.map (N Γ)) :=
+theorem N_call' {d : Name} {i : Nat} {Γ : List Sh} {n : String} {as : List X} (hn : n ∉ resNames) :
+    N d i Γ (ExprSpec.apps (.c n []) as) =
+      Engine.apps (.const (trName n) []) ((spArgs i (.c n []) as).map (fun p => N d p.2 Γ p.1)) :=
   N_call ⟨fun h => hn (by simp [resNames, h]), fun h => hn (by simp [resNames, h])⟩
 
 /-- a call to a def or primitive of signature `(ss, r)` on arguments checked at `ss` -/
@@ -189,10 +191,13 @@ theorem call_ok {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {n : St
     rcases hs with hs | ⟨hs, hp⟩
     · simp [hs, hk j (by omega)]
     · simp [hs, hp, hk j (by omega)]
-  · rw [N_call' hn, sc_eapps]
+  · intro d i
+    rw [N_call' hn, sc_eapps]
     simp only [sc, Bool.true_and, List.all_eq_true, List.mem_map]
-    rintro _ ⟨x, hx, rfl⟩
-    exact (hxs x hx).2
+    rintro _ ⟨⟨x, j⟩, hx, rfl⟩
+    have hx' : x ∈ xs := by
+      rw [← spArgs_fst i xs (X.c n [])]; exact List.mem_map.mpr ⟨(x, j), hx, rfl⟩
+    exact (hxs x hx').2 d j
 
 theorem XL_nil (sig : String → Option (List Sh × Sh)) (Γ : List Sh) : XL sig Γ [] [] :=
   ⟨⟨0, fun _ _ => rfl⟩, fun _ h => by simp at h⟩
@@ -334,8 +339,9 @@ theorem let_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {vs R : 
   · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
     simp [xsh, hkv k (by omega), hkb k (by omega)]
   · simp [noNC, noNC_shTy, nv, nb]
-  · simp only [N]
-    exact sc_kapp _ _ (by simpa using sv)
+  · intro d i
+    simp only [N]
+    exact sc_kapp _ _ (by simpa using sv d _)
 
 theorem pairLet_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {l r R : Sh} {vx bx : X}
     (hv : XOK sig Γ vx (.p l r)) (hb : XOK sig (r :: l :: Γ) bx R) :
@@ -348,8 +354,9 @@ theorem pairLet_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {l r
     rw [xsh_apps]
     simp [xshApp, spine_c, hkv k (by omega), hkb k (by omega)]
   · simp [noNC_apps, noNC, outside, noNC_shTy, nv, nb]
-  · simp only [ExprSpec.apps, List.foldl, N]
-    exact sc_kapp _ _ (by simpa using sv)
+  · intro d i
+    simp only [ExprSpec.apps, List.foldl, N]
+    exact sc_kapp _ _ (by simpa using sv d _)
 
 theorem pair_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {A B : Sh} {ax bx : X}
     (ha : XOK sig Γ ax A) (hb : XOK sig Γ bx B) :
@@ -361,8 +368,9 @@ theorem pair_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {A B : 
     rw [xsh_apps]
     simp [xshApp, spine_c, flatSh_all, hka k (by omega), hkb k (by omega)]
   · simp [noNC_apps, noNC, outside, noNC_shTy, na, nb]
-  · rw [N_spine (n := "Prod.mk") ⟨by decide, by decide⟩ _ _ rfl, sc_eapps]
-    simp [N, sc, sc_N_shTy, sa, sb]
+  · intro d i
+    rw [N_spine (n := "Prod.mk") ⟨by decide, by decide⟩ _ (X.c "Prod.mk" [0, 0]) rfl, sc_eapps]
+    simp [spArgs, N, sc, sc_N_shTy, sa d, sb d]
 
 /-! ## the induction over `emit` / `args` -/
 
