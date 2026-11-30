@@ -157,3 +157,31 @@ Hardest blocker: heap data + memory management.  Two thirds of the closure (2049
 data, and nano has neither heap objects nor reclamation; adding both with machine-level proofs is the core of a
 verified functional-language back end.  Second: proof scale (≈ 2700 defs through the Expr match and the back-end
 theorem).
+
+## 6. Can Lean's kernel evaluate `checkDecls`? (owner test, 2026-11-30)
+Files: `Testing/close_a/kernel/` (`K0` empty stream, `K2` parse + print, `K3` the 3-decl test, `Stuck.lean` = follow
+kernel whnf into stuck matches, `Bench.lean`, `conleche-kernel-surgery.patch`).  No sorry / native_decide.
+* **Empty stream works**: `okB (Cached.checkDecls .verified natOpPinSets #[]) = true := by decide +kernel` (`K0`).
+* **3-declaration export** (`TinyK.lean`: `def T := Sort 1`, `theorem idP`, `def K`; lean4export → `tinyk.ndjson`;
+  con-leche accepts it natively; an `axiom` is declined as non-standard): `decide +kernel` gets stuck.
+  1. parsing inside the kernel (`Frontend.parseExportD`) is stuck at once (ByteArray/USize); `ds` is therefore given
+     as a term (`repr` of the parsed array).
+  2. `checkDecls` was stuck at **`mixHash`** (Name/Level/Expr computed hash fields).  **Surgery** on a local con-leche
+     branch `close-a-kernel` (patch committed here): `mixHashK` = mixHash's C body as a Lean def, `strHashK` for
+     `String.hash`, `litHashK` for the derived `Literal` hash, binder-meta hash dropped.  With it the checker AND all
+     proofs still build: `lake build ConLeche.MainTheorem` succeeds (544 modules, 4 min).
+  3. next stuck point: **`System.Platform.getNumBits`** (opaque), reached through `Std.DHashMap` bucket indexing
+     (`hash.toUSize % buckets`: `2 ^ numBits` cannot reduce) on the first declaration.  Every `Std.HashMap`/`USize`
+     use in the checker has the same problem.  Not fixed in the time box.
+* Surgery still needed for (3): replace `Std.HashMap`/`HashSet` (99 code defs in the closure, 16 Kernel/Cached files)
+  and the USize loops (`uget`/`usize`, 110 defs with small UInt widths) by Nat-indexed structures, and re-prove the
+  HashMap facts the proofs use (≈ 45 lemma references in Kernel + Verify, 60 USize references in Verify).
+  Estimate 5–10 days, medium confidence; then `String`/`ByteArray` only matter for the parser, which stays outside.
+* **Speed** (`Bench.lean`): the kernel evaluates 20 000 `mixHashK` steps in ≈ 6.4 s, i.e. ≈ 0.3 ms per UInt64 hash
+  step, about 10^5–10^6 × native.  con-leche natively checks ≈ 1400–2400 prelude decls in ≈ 0.6–1 s.  Extrapolation,
+  LOW confidence (Array updates and HashMap rebalancing may be asymptotically worse in the kernel): tinyg prelude
+  (2443 decls) ≈ 1 day to weeks of kernel time per run; the compiler's own proofs (far larger exports) are out of
+  reach without a faster kernel evaluator.  Per-decl time not measured (nothing past decl 1 reduces yet).
+* Verdict: feasible in principle (the hash surgery keeps every proof building; the remaining opaque is the USize
+  platform width), but the kernel's speed makes it a small-export tool only (per-program suffixes, a few hundred
+  decls), not a prelude-scale checker.
