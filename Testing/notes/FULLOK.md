@@ -17,27 +17,30 @@ Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := rename
 | lp  | `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @f80e3c3 | open — see below |
 | glue | `fullOkEv_emitXs h hlp : Ev2 FullOk` (Close/FullOkMain) | EXPR-1 | fullok @427da431 | DONE (hlp = lp slice) |
 
-## lp slice — assembled by ALT-C (updated ~09:40Z)
+## lp slice — assembled (updated ~09:35Z)
 
-`lpOk_emitXs2` (Close/FullLpAll2, keep_round1_progck-alt-c-fullok @63ff65e7) leaves only:
+`lpOk_emitXs2` (Close/FullLpAll2, ALT-C @63ff65e7, now on this branch) leaves only:
 
 | hypothesis | discharged by | status |
 |---|---|---|
-| hprog | `Gen.ProgMono.emitXs_ren_prog_ge h` (GEN-FACTS) | in fullok |
-| hself | `emitXs_loop_selfOk'` (GEN-FACTS, Close/LoopParser) | in fullok |
-| hkS | `lp_hkS hc` (CLOSE-PORT, Close/FullLpKS, keep_round1_fullok-hks @98d84b08) | to be merged by ALT-C |
+| hprog | `Gen.ProgMono.emitXs_ren_prog_ge h` (GEN-FACTS) | on this branch |
+| hself | `emitXs_loop_selfOk'` (GEN-FACTS, Close/LoopParser), via LoopCtx | glue: ALT-C, inside `lpSlice_emitXs` |
+| hkS | `lp_hkS hc` (CLOSE-PORT, Close/FullLpKS) | on this branch |
 
-annOk of the arms, AuxIte, hdBs, fuel shape: discharged inside ALT-C's branch (FullLpSann/Site/Shd).
-CANCELLED (do not merge): GEN-FACTS LoopArms / LoopAuxIte, CLOSE-B close-b-fullT FullLpT, ALT-A lpOk_emitXs_ge
-(hdBs_full @10d69ea kept as fallback), ENTRY-SRC lp-ann and SufOften glue, PROGCK-ALT-B group A / AuxIte.
+CANCELLED (do not merge): GEN-FACTS LoopArms / LoopAuxIte, CLOSE-B close-b-fullT / fullT2 FullLpT*, ALT-A
+lpOk_emitXs_ge and hdBs_full, ENTRY-SRC lp-ann, PROGCK-ALT-B FullLpA / AuxIte.
 
-## Single merge path
+## Remaining chain
 
-1. ALT-C: its branch + origin/keep_round1_fullok + hks @98d84b08 → `lpSlice_emitXs` → `sufOften_emitXs`; BridgeReal green.
-2. FULLOK-LEAD: fast-forward keep_round1_fullok to that sha, rebuild.
-3. CLOSE-PORT (parallel): trial merge with keep_round1_final-green @802b8dde on keep_round1_fullok-green-trial
-   (BridgeReal + Main `lake build Joint`).
-4. FULLOK-LEAD → INTEGRATOR: one sha containing green + `Bridge.Close.sufOften_emitXs`.
+| step | owner | status |
+|---|---|---|
+| `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf (renameProg o)` | ALT-C | open (base: this branch) |
+| `Bridge.Close.sufOften_emitXs h : SufOften o`, module Bridge.Close.SufOftenEmit (BridgeReal root) | ENTRY-SRC, keep_round1_fullok-sufoften | open, `_of_lp` form ETA ~10:30Z |
+| merge onto keep_round1_final-green-f @0a0f633a, BridgeReal + Main `lake build Joint` | CLOSE-PORT (keep_round1_fullok-green-trial; @fef62af0 already = green 802b8dde + this branch's content, green) | repeat for final sha |
+| drop hsuf from nano_close, clean 5-step check | INTEGRATOR | waits on sha |
+
+Build status of this branch: verified by CLOSE-PORT as part of green-trial @fef62af0 (BridgeReal 811 jobs + Joint);
+standalone BridgeReal run by FULLOK-LEAD in progress.
 
 ## Conventions settled
 
