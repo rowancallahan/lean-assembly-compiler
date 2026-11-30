@@ -40,7 +40,7 @@ theorem thmRK_one (t : Thm) (k : Name) (hk : auxNameOf? t.n = some k) :
 theorem thmRK_none (t : Thm) (hk : auxNameOf? t.n = none) : thmRK t = none := by
   unfold thmRK Gen.auxName?; rw [hk]
 
-theorem thmRK_names (L : List Thm) :
+theorem thmRK_namesN (L : List Thm) :
     ((L.filterMap thmRK).map RK.toG).flatten.map Ent.name = (AN L).flatMap (fun k => [k, k.str "eq"]) := by
   induction L with
   | nil => rfl
@@ -293,7 +293,7 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
           [(trName e.1).str "zero", (trName e.1).str "succ"]) := by
       unfold lpSAux
       simp only [RK.toG, gNames, List.map_cons, List.map_append, Ent.name, List.map_flatten]
-      have h := thmRK_names (auxEqs (sigOf (renameProg o)) kf (trName e.1) (loopSPos ls Mo fi z T0)
+      have h := thmRK_namesN (auxEqs (sigOf (renameProg o)) kf (trName e.1) (loopSPos ls Mo fi z T0)
         (.nt :: ps.reverse) s).reverse
       have hr : AN (auxEqs (sigOf (renameProg o)) kf (trName e.1) (loopSPos ls Mo fi z T0)
         (.nt :: ps.reverse) s).reverse = (AN (auxEqs (sigOf (renameProg o)) kf (trName e.1)
