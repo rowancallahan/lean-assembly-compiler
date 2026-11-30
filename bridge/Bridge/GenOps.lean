@@ -105,7 +105,7 @@ theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     rw [xsh_apps] at hx
     simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
     obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
-    simp [ExprSpec.apps, noNC, U] at hnc
+    simp [ExprSpec.apps, noNC, U, outside] at hnc
     have hA : ∀ e ∈ [a, b], ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t ∈ thms := by
       intro e he t ht
       apply haux t
@@ -146,7 +146,7 @@ theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     rw [xsh_apps] at hx
     simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
     obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
-    simp [ExprSpec.apps, noNC, U] at hnc
+    simp [ExprSpec.apps, noNC, U, outside] at hnc
     have hA : ∀ e ∈ [a, b], ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t ∈ thms := by
       intro e he t ht
       apply haux t

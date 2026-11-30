@@ -33,9 +33,14 @@ section
 variable {env : Env} (M : Model V env) (φ : LevelParam → Nat) (encB : List UInt64 → Expr)
   (o : List (String × X × X)) (kf : Nat) (thms : List Thm)
 
-/-- no `Nat.casesOn` anywhere (the emitter puts it only at a fuel loop's top) -/
+/-- the constants outside the proved fragment (so far): `Nat.casesOn` (only at a fuel loop's top, handled at the
+def level), and `ite`, pairs and the primitives (their `Cases` fields are not proved yet) -/
+def outside : List String :=
+  ["Nat.casesOn", "ite", "Prod.mk", "Prod.casesOn", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+
+/-- in the fragment: none of `outside` anywhere -/
 def noNC : X → Bool
-  | .c n _ => n != "Nat.casesOn"
+  | .c n _ => !(outside.contains n)
   | .app f a => noNC f && noNC a
   | .lt _ t v b => noNC t && noNC v && noNC b
   | .lam t b => noNC t && noNC b

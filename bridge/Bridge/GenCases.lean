@@ -62,7 +62,7 @@ theorem R_main {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 �
       Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) e)) r := by
   unfold GenR.R at h
   split at h
-  · simp [noNC] at hnc
+  · simp [noNC, outside] at hnc
   · exact fun sh hx ha => h sh hnc hx ha
 
 /-! ## more helpers (calls) -/
@@ -230,7 +230,7 @@ theorem defEqs_plain {sig : String → Option (List Sh × Sh)} {k : Nat} {n : St
       ∀ t ∈ auxEqs sig k ps.reverse b, t ∈ defEqs sig k (n, ty, body) := by
   simp only [defEqs, hty, hs]
   split
-  · simp [noNC, noNC_apps] at hnc
+  · simp [noNC, noNC_apps, outside] at hnc
   · exact ⟨List.mem_cons_self, fun t ht => List.mem_cons_of_mem _ ht⟩
 
 /-- introduce `R` at a call whose head is not `Nat.casesOn` -/
