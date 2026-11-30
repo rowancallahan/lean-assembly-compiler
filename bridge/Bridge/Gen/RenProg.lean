@@ -637,7 +637,108 @@ theorem bodyOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat}
         simpa only [List.length_cons, List.length_reverse] using this
     · cases h
 
+theorem entryOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat} {e : String × X × X}
+    (h : entryOkB (sigOf o) kf e = true) :
+    entryOkB (sigOf (renameProg o)) kf (renN (renDom o) e.1, renX (renDom o) e.2.1, renX (renDom o) e.2.2) = true := by
+  unfold entryOkB at h ⊢
+  cases hs : sigTy e.2.1 with
+  | none => rw [hs] at h; cases h
+  | some q =>
+    obtain ⟨ps, res⟩ := q
+    rw [hs] at h
+    simp only at h ⊢
+    rw [sigTy_ren (hD_of hres) _ _ hs]
+    simp only
+    rw [strip_renX]
+    cases hb : strip ps.length e.2.2 with
+    | none => rw [hb] at h; cases h
+    | some b =>
+      rw [hb] at h
+      simp only [Option.map_some, Bool.and_eq_true, beq_iff_eq] at h ⊢
+      exact ⟨xsh_prog hres hB _ _ _ _ h.1, bodyOkB_ren hres hB h.2⟩
+
+/-- (2) the program check survives the renaming.  `hB`: no def is called `instDecidableEqBool` (the one constant
+the emitter's `==` conditions use that `reserved` does not list) -/
+theorem progOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat} (h : progOkB kf o = true) :
+    progOkB kf (renameProg o) = true := by
+  unfold progOkB at h ⊢
+  simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h ⊢
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
+  · intro e he
+    obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 he
+    exact entryOkB_ren hres hB (h1 e0 he0)
+  · intro e he
+    obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 he
+    show VType.primSig (renN (renDom o) e0.1) = none
+    rcases renN_cases (renDom o) e0.1 with h' | h'
+    · rw [h']; exact h2 e0 he0
+    · rw [h']
+      cases hp : VType.primSig ("nanoProg." ++ e0.1) with
+      | none => rfl
+      | some q => exact absurd (nano_head _) (prim_head (by rw [hp]; simp))
+  · intro n hn
+    have := ren_lookup_none hres (resNames_res n hn) (resNames_head n hn)
+    simp [this]
+  · have := xsh_prog hres hB _ _ _ _ h4
+    rwa [renX_mainX o] at this
+
+omit hres in
+theorem sigTy_of_progOkB {kf : Nat} (h : progOkB kf o = true) : ∀ e ∈ o, sigTy e.2.1 ≠ none := by
+  unfold progOkB at h
+  simp only [Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨⟨h1, _⟩, _⟩, _⟩ := h
+  intro e he hn
+  have := h1 e he
+  unfold entryOkB at this
+  rw [hn] at this
+  cases this
+
+/-- (3) -/
+theorem sigFlatB_ren (hok : ∀ e ∈ o, sigTy e.2.1 ≠ none) (h : GenMain.sigFlatB o = true) :
+    GenMain.sigFlatB (renameProg o) = true := by
+  simp only [GenMain.sigFlatB, List.all_eq_true] at h ⊢
+  intro e he
+  obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 he
+  have := h e0 he0
+  show (match sigTy (renX (renDom o) e0.2.1) with
+    | some (ps, res) => ps.all flatSh && flatSh res
+    | none => true) = true
+  cases hs : sigTy e0.2.1 with
+  | none => exact absurd hs (hok e0 he0)
+  | some q => rw [hs] at this; rw [sigTy_ren (hD_of hres) _ _ hs]; exact this
+
+omit hres in
+theorem renN_m : renN (renDom o) "m" = "m" := by
+  refine Bridge.Close.renN_of_not ?_
+  cases hc : (renDom o).contains "m"
+  · rfl
+  · have := List.mem_filter.1 (List.contains_iff_mem.1 hc); simp at this
+
+/-- (5) -/
+theorem sigOf_m_ren {p : List Sh × Sh} (h : sigOf o "m" = some p) : sigOf (renameProg o) "m" = some p := by
+  have := (sigOf_ren hres h).1
+  rwa [renN_m] at this
+
 end
 end prog
+
+/-! ## for programs the front end accepts -/
+
+theorem emitXs_ren_prog {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
+    (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") :
+    ∃ kf, progOkB kf (renameProg o) = true ∧ GenMain.sigFlatB (renameProg o) = true := by
+  obtain ⟨-, hres⟩ := ProgAll.emitXs_names h
+  obtain ⟨kf, hp, hf⟩ := XshProg.progOk_emitXs h (MainSig.emitXs_main h)
+  refine ⟨kf, progOkB_ren hres hB hp, sigFlatB_ren hres (fun e he hn => ?_) hf⟩
+  exact sigTy_of_progOkB hp e he hn
+
+theorem emitXs_sig_res_ren {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    sigOf (renameProg o) "Prod.casesOn" = none ∧ sigOf (renameProg o) "ite" = none :=
+  sig_res_ren (ProgAll.emitXs_names h).2
+
+theorem emitXs_main_ren {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    sigOf (renameProg o) "m" = some ([.ls], .ls) :=
+  sigOf_m_ren (ProgAll.emitXs_names h).2 (MainSig.emitXs_main h)
 
 end Bridge.Gen.RenProg
