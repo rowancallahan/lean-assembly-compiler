@@ -1352,6 +1352,13 @@ theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s
     exact ⟨zx, sx, _, rfl, allC_mono hmono _ (emit_cq s _ _ _ _ hs')⟩
   · cases h
 
+theorem lamX_inj : ∀ (ps : List Ps) {a b : X}, lamX ps a = lamX ps b → a = b
+  | [], _, _, h => h
+  | p :: ps, a, b, h => by
+    have : X.lam (shTy (psSh p)) (lamX ps a) = X.lam (shTy (psSh p)) (lamX ps b) := h
+    injection this with _ h2
+    exact lamX_inj ps h2
+
 /-- **(B) for a loop def, after renaming**: the renamed successor body has every occurrence of the renamed own name in
 self-call form. Remaining hypothesis: `hnc` (no `.call` in the successor body to a def of the loop's own name; the
 parser only resolves calls to EARLIER defs, `TyDef`/`pDefs_ok`) and `hne` (own name is not `instDecidableEqBool`) -/
@@ -1367,11 +1374,14 @@ theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {
     (fun c hc => by simp [Okc, List.contains_iff_mem, hc]) (fun d hd => by simp [Okc, hD d hd])
     (by simp [Okc, hdi]) h
   rw [hv] at hv'
-  have hinj : ExprSpec.apps (X.c "Nat.casesOn" [1]) [X.lam (X.c "Nat" []) (shTy di.res), X.bv k, zx, X.lam (X.c "Nat" []) sx]
-      = ExprSpec.apps (X.c "Nat.casesOn" [1]) [X.lam (X.c "Nat" []) (shTy di.res), X.bv k', zx', X.lam (X.c "Nat" []) sx'] := by
-    have := congrArg (fun t => (lamX di.params t)) (rfl : _ = _)
-    exact lamX_inj hv'
+  have hinj := lamX_inj _ hv'
   simp only [ExprSpec.apps, List.foldl] at hinj
-  have : sx = sx' := by injection hinj with _ h2; injection h2 with _ h3; injection h3
+  have : sx = sx' := by injection hinj with _ h2; injection h2
   subst this
   exact ⟨zx, sx, k, hv, selfOk_renX D _ (by simp [Okc, hdi]) sx 0 hok hsk⟩
+
+end Bridge.Close
+
+#print axioms Bridge.Close.emitXs_allC_nmOk
+#print axioms Bridge.Close.emitDef_loop_selfOk
+#print axioms Bridge.Close.loop_succ_selfOk_ren
