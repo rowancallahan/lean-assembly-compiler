@@ -36,7 +36,7 @@ variable {env : Env} (M : Model V env) (φ : LevelParam → Nat) (encB : List UI
 /-- the constants outside the proved fragment (so far): `Nat.casesOn` (only at a fuel loop's top, handled at the
 def level), and `ite`, pairs and the primitives (their `Cases` fields are not proved yet) -/
 def outside : List String :=
-  ["Nat.casesOn", "ite", "Prod.mk", "Prod.casesOn", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+  ["Nat.casesOn", "ite", "Prod.mk", "Prod.casesOn", "rd", "len", "len'", "bnew", "bsize", "bget", "bset", "bpush"]
 
 /-- in the fragment: none of `outside` anywhere -/
 def noNC : X → Bool
@@ -47,6 +47,94 @@ def noNC : X → Bool
   | .pi t b => noNC t && noNC b
   | _ => true
 
+/-! ## flat shapes (the values the fragment computes; their encodings are typed by the prelude) -/
+
+def flatSh : Sh → Bool
+  | .uw | .nt | .ls => true
+  | _ => false
+
+def SigFlat (sig : String → Option (List Sh × Sh)) : Prop :=
+  ∀ n ps res, sig n = some (ps, res) → (∀ p ∈ ps, flatSh p = true) ∧ flatSh res = true
+
+theorem noNC_spine : ∀ {e : X}, noNC e = true → noNC (ExprSpec.spine e).1 = true
+  | .app f a, h => by
+    simp only [noNC, Bool.and_eq_true] at h
+    have := noNC_spine h.1
+    simpa [ExprSpec.spine] using this
+  | .bv _, h | .c _ _, h | .nat _, h | .lam _ _, h | .pi _ _, h | .lt _ _ _ _, h => by simpa [ExprSpec.spine] using h
+
+theorem primSig_flat {n : String} {ps : List Sh} {res : Sh} (h : Bridge.Real.VType.primSig n = some (ps, res))
+    (hn : n ∉ outside) : flatSh res = true := by
+  unfold Bridge.Real.VType.primSig at h
+  split at h <;> (try cases h) <;> simp_all [outside, flatSh]
+
+theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat sig) {rec : List Sh → X → Option Sh}
+    {Γ : List Sh} {e : X} {s : Sh} (hnc : noNC e = true) (hx : xshApp sig rec Γ e = some s) : flatSh s = true := by
+  have hh := noNC_spine hnc
+  unfold xshApp at hx
+  generalize ExprSpec.spine e = sp at hx hh
+  split at hx
+  case h_8 n ls as _ _ _ _ _ _ _ =>
+    have hn : n ∉ outside := by simpa [noNC] using hh
+    cases hbi : binInst n with
+    | some q =>
+      obtain ⟨i, j⟩ := q
+      rw [hbi] at hx; dsimp only at hx
+      split at hx
+      · split at hx
+        · cases hx; rfl
+        · cases hx
+      · cases hx
+    | none =>
+      rw [hbi] at hx; dsimp only at hx
+      split at hx
+      · cases hs : sig n with
+        | some q =>
+          obtain ⟨ps, res⟩ := q
+          rw [hs] at hx; dsimp only at hx
+          split at hx
+          · cases hx; exact (hsig n _ _ hs).2
+          · cases hx
+        | none =>
+          rw [hs] at hx; dsimp only at hx
+          cases hp : Bridge.Real.VType.primSig n with
+          | some q =>
+            obtain ⟨ps, res⟩ := q
+            rw [hp] at hx; dsimp only at hx
+            split at hx
+            · cases hx; exact primSig_flat hp hn
+            · cases hx
+          | none => rw [hp] at hx; cases hx
+      · cases hx
+  all_goals (try dsimp only at hx hh) <;> (try simp [noNC, outside] at hh)
+  all_goals first
+    | (cases hx; done)
+    | (split at hx
+       · cases hx; rfl
+       · cases hx
+       done)
+
+/-- a checked fragment term has a flat shape -/
+theorem xsh_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat sig) :
+    ∀ {k : Nat} {Γ : List Sh} {e : X} {s : Sh}, (∀ g ∈ Γ, flatSh g = true) → noNC e = true →
+      xsh sig k Γ e = some s → flatSh s = true
+  | 0, _, _, _, _, _, hx => by simp [xsh] at hx
+  | k + 1, Γ, .bv i, s, hΓ, _, hx => hΓ s (List.mem_of_getElem? hx)
+  | k + 1, Γ, .lt _ t v b, s, hΓ, hnc, hx => by
+    simp only [noNC, Bool.and_eq_true] at hnc
+    simp only [xsh] at hx
+    split at hx
+    · rename_i sv hv
+      split at hx
+      · have hf := xsh_flat hsig hΓ hnc.1.2 hv
+        exact xsh_flat hsig (List.forall_mem_cons.2 ⟨hf, hΓ⟩) hnc.2 hx
+      · cases hx
+    · cases hx
+  | k + 1, Γ, .c n ls, s, _, hnc, hx => by simp only [xsh] at hx; exact xshApp_flat hsig hnc hx
+  | k + 1, Γ, .app f a, s, _, hnc, hx => by simp only [xsh] at hx; exact xshApp_flat hsig hnc hx
+  | k + 1, Γ, .lam _ _, s, _, _, hx | k + 1, Γ, .pi _ _, s, _, _, hx | k + 1, Γ, .nat _, s, _, _, hx => by
+    simp [xsh] at hx
+
 /-- a term denotes what a value's encoding denotes -/
 def Same (t : Expr) (r : ExprSpec.V) : Prop :=
   ∀ ρ : BVarIdx → V, ∃ X, Denotes M.cval env φ ρ t X ∧ Denotes M.cval env φ ρ (encV encB r) X
@@ -55,7 +143,7 @@ def Same (t : Expr) (r : ExprSpec.V) : Prop :=
 def R : List ExprSpec.V → X → ExprSpec.V → Prop
   | vs, .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s), r =>
     (vs[fi]? = some (.n 0) ∧ R vs z r) ∨ (∃ k, vs[fi]? = some (.n (k + 1)) ∧ R (.n k :: vs) s r)
-  | vs, e, r => ∀ sh, noNC e = true → xsh (sigOf o) kf (vs.map valSh) e = some sh →
+  | vs, e, r => (∀ v ∈ vs, flatSh (valSh v) = true) → ∀ sh, noNC e = true → xsh (sigOf o) kf (vs.map valSh) e = some sh →
       (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) e, t ∈ thms) →
       Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) e)) r
 
@@ -157,7 +245,7 @@ theorem general {env : Env} (M : Model V env) (φ : LevelParam → Nat) {encB : 
       ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
   have hR := ev_R hcases hev
   have hS : Same M φ encB (substB [encL inp] (N [.ls] NanoTiny.mainX)) (.l out) :=
-    hR .ls (by decide) hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
+    hR (by simp [valSh, flatSh]) .ls (by decide) hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
   rw [N_mainX] at hS
   exact final_of_same hS ρ
 

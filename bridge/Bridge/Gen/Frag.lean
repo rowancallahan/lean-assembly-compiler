@@ -1,13 +1,13 @@
 /- Bridge.Gen.Frag: the generator on DENOTES-3's interface (GenNorm), and `GenOkF`, ONE Bool check that discharges
-every hypothesis of `GenMain.general_frag` except `hty` (see below).
+every hypothesis of `GenMain.general_frag` (incl. `sigFlatB`).
 
 Records (`genFrag`): the program defs (ORIGINAL value; fuel loops as the `Nat.rec` translation, `Prog.genDef`), the
-aux defs `k := lamV Ts rhs` of every aux equation, then every equation of `fragThms kf o = thmsG ++ allEqs kf o` as
+aux defs `k := lamV Ts rhs` of every aux equation, then every equation of `fragThms kf o = thmsG2 ++ allEqs kf o` as
 `thmDecl ⟨t.n, [], t.stmt⟩ (fun Ts => Eq.refl lhs)` (con-leche checks the δβι(η) step).
-`hty` (typing of every value encoding) is left as a hypothesis: the engine types a NESTED pair's component type
-`Prod.{0,0} A B` at `Sort (max 1 1)`, which is not `Sort 1` syntactically and `NanoLDen.eqs` has no conversion for
-it, so `∀ v` is not provable as stated; `hty_flat` proves it for every value without nested pairs. -/
+`put_cons` (in `thmsG2`) is `rfl`, so `genFrag` writes it too; the rest of `thmsG2` comes from the prelude
+stream (`tinyg.ndjson`, the export of TinyG.lean). -/
 import Bridge.GenMain
+import Bridge.GenPrims
 import Bridge.Gen.Check
 import Bridge.Gen.Prog
 
@@ -48,7 +48,7 @@ def progHeadsF (kf : Nat) (o : List (String × X × X)) : List (Name × Head) :=
   o.filterMap (fun e => (sigTy e.2.1).map fun (ps, res) => (trName e.1, ⟨[], ps.map trS, trS res⟩)) ++
   (allEqs kf o).filterMap fun t => (auxName? t.n).map fun k => (k, ⟨[], t.Ts, t.S⟩)
 
-def fragThms (kf : Nat) (o : List (String × X × X)) : List Thm := thmsG ++ allEqs kf o
+def fragThms (kf : Nat) (o : List (String × X × X)) : List Thm := GenPrims.thmsG2 ++ allEqs kf o
 
 /-! ## the program checks (Bool) -/
 
@@ -77,13 +77,14 @@ def progOkB (kf : Nat) (o : List (String × X × X)) : Bool :=
 
 def preOkF (ds : Array Declaration) : Bool :=
   (NanoDen.defHeads ++ NanoLDen.defHeadsL ++ prodDefs ++ bufHeads).all (hasDefn ds) &&
-  (NanoRDen.opEqT :: thmsG).all (hasThm ds) && natPin ds && IndHeads.blocksOk ds fragBlocks
+  (NanoRDen.opEqT :: GenPrims.thmsG2).all (hasThm ds) && natPin ds && IndHeads.blocksOk ds fragBlocks
 
 /-- **the generator's check for `general_frag`** -/
 def GenOkF (K kf : Nat) (o : List (String × X × X)) (ds : Array Declaration) : Bool :=
   preOkF ds && (progHeadsF kf o).all (fun p => hasDefn ds p && headSc p.2 && p.2.ps.isEmpty) &&
   (allEqs kf o).all (hasThm ds) &&
-  (fragThms kf o).all (fun t => t.ok (fragTab (progHeadsF kf o)) NanoLDen.eqs K) && progOkB kf o
+  (fragThms kf o).all (fun t => t.ok (fragTab (progHeadsF kf o)) NanoLDen.eqs K) && progOkB kf o &&
+  GenMain.sigFlatB o
 
 /-! ## the generator -/
 
@@ -100,7 +101,8 @@ def genFrag (kf : Nat) (o : List (String × X × X)) : List Declaration :=
   (o.zipIdx.map fun (e, i) => (genDef e.1 e.2.1 e.2.2).1.decl (1000 + i)) ++
   (auxs.zipIdx.map fun ((k, h), i) =>
     .defnDecl ⟨k, [], piV h.Ts h.B⟩ (Gen.lamV h.Ts ((auxRhs k).getD (.bvar 0))) (.regular (5000 + i))) ++
-  (allEqs kf o).map fun t => .thmDecl ⟨t.n, [], t.stmt⟩ (eqProof t)
+  -- `put_cons` (`GenPrims.putCons`) holds by `rfl`, so the generator writes it with the program
+  (GenPrims.putCons :: allEqs kf o).map fun t => .thmDecl ⟨t.n, [], t.stmt⟩ (eqProof t)
 
 /-! ## soundness of the Bool checks -/
 
@@ -205,7 +207,7 @@ theorem fragPreSem (hpre : preOkF ds = true) : ∀ p ∈ fragPre, HeadSem M p.1 
 
 theorem tabOk_frag {K kf o} (h : GenOkF K kf o ds = true) : TabOk M (fragTab (progHeadsF kf o)) := by
   simp only [GenOkF, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨hpre, hph⟩, -⟩, -⟩, -⟩ := h
+  obtain ⟨⟨⟨⟨⟨hpre, hph⟩, -⟩, -⟩, -⟩, -⟩ := h
   have hs : ∀ p ∈ fragTabL (progHeadsF kf o), HeadSem M p.1 p.2 := by
     intro p hp
     rcases List.mem_append.mp hp with hp | hp
@@ -220,7 +222,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
   simp only [NanoLDen.eqs, List.mem_singleton] at hp; subst hp
   refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩
   simp only [GenOkF, Bool.and_eq_true] at h
-  have hpre := h.1.1.1.1
+  have hpre := h.1.1.1.1.1
   have ht : TabOk M NanoLDen.tab := fun n hd hn =>
     lookup_sem (fun p hp => fragPreSem acc hnat M hpre p (by simp [fragPre, hp])) hn
   have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
@@ -238,7 +240,7 @@ end
 theorem thmsOk_frag {ds : Array Declaration} {K kf o} (h : GenOkF K kf o ds = true) :
     ThmsOk ds (fragTab (progHeadsF kf o)) NanoLDen.eqs (fragThms kf o) := by
   simp only [GenOkF, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨hpre, -⟩, hpt⟩, hok⟩, -⟩ := h
+  obtain ⟨⟨⟨⟨⟨hpre, -⟩, hpt⟩, hok⟩, -⟩, -⟩ := h
   simp only [preOkF, Bool.and_eq_true, List.all_eq_true] at hpre
   intro t ht
   refine ⟨?_, K, hok t ht⟩
@@ -247,25 +249,25 @@ theorem thmsOk_frag {ds : Array Declaration} {K kf o} (h : GenOkF K kf o ds = tr
   · exact of_hasThm (hpt t ht)
 
 /-- **generated + accepted + `GenOkF` ⇒ every run of `m` is its con-leche denotation**, for every program in
-DENOTES-3's fragment; the one remaining hypothesis is `hty` (see the module doc). -/
+DENOTES-3's fragment. No other hypothesis. -/
 theorem general_gen_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
     (accepted : Cached.checkDecls .verified pins ds = .ok env)
-    {K kf : Nat} (hok : GenOkF K kf o ds = true)
-    (hty : ∀ v, HasTy (fragTab (progHeadsF kf o)) NanoLDen.eqs [] (GenR.encV encBuf v) (trS (valSh v))) :
+    {K kf : Nat} (hok : GenOkF K kf o ds = true) :
     ∃ M : Model V env, CvalParams M ∧
       ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
         ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
           Denotes M.cval env φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  have hpre : preOkF ds = true := by simp only [GenOkF, Bool.and_eq_true] at hok; exact hok.1.1.1.1
+  have hpre : preOkF ds = true := by simp only [GenOkF, Bool.and_eq_true] at hok; exact hok.1.1.1.1.1
   have hpin : natPin ds = true := by simp only [preOkF, Bool.and_eq_true] at hpre; exact hpre.1.2
   obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpin
   have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
-  have hprog : progOkB kf o = true := by simp only [GenOkF, Bool.and_eq_true] at hok; exact hok.2
+  have hprog : progOkB kf o = true := by simp only [GenOkF, Bool.and_eq_true] at hok; exact hok.1.2
+  have hsf : GenMain.sigFlatB o = true := by simp only [GenOkF, Bool.and_eq_true] at hok; exact hok.2
   exact GenMain.general_frag V o accepted hpin
     (fun M hP => ⟨tabOk_frag accepted hnat M hok, eqsOk_frag accepted hnat M hP hok⟩)
-    (thmsOk_frag hok) hty (progOk_of hprog) (htabE_frag _) (fun t ht => List.mem_append_left _ ht)
+    (thmsOk_frag hok) hsf (progOk_of hprog) (htabE_frag _) (fun t ht => List.mem_append_left _ ht)
     (main_of hprog)
 
 end Bridge.Gen

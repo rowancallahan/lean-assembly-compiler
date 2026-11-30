@@ -26,7 +26,8 @@ def binNames : List String :=
 def binInst : String → Option (String × String)
   | "HAdd.hAdd" => some ("instHAdd", "instAddUInt64")
   | "HMul.hMul" => some ("instHMul", "instMulUInt64")
-  -- not yet in the proved fragment: `-` (instHSub/instSubUInt64), `&&&`, `|||`, `<<<`, `>>>`
+  | "HSub.hSub" => some ("instHSub", "instSubUInt64")
+  -- not yet in the proved fragment: `&&&`, `|||`, `<<<`, `>>>`
   | _ => none
 
 theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by
