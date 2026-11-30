@@ -23,11 +23,22 @@ be taken explicitly when merging it.
 Pending: keep_round1_entry-src-joint (ENTRY-SRC; keep_round1_entry-src @1030088c has entrySrc but no Joint edit),
 keep_round1_nok-complete.
 
-## Build status of the tip
+## Build status
 
-PENDING (first build of this merge line dispatched to the PIPE runners; this section is replaced by the result).
+Two lines:
+* **keep_round1_final-green** = close-port ad46b2d8 + pathnames a41d21c8: the always-building line. Its nano_close is
+  close-port's (hypotheses `chkD o`, `ProgCkN K kf o`). Clean check at eae59454 pending (PIPE-4).
+* **keep_round1_final** (this branch): everything stacked. RED until three rebases onto close-port ad46b2d8 land:
+  - ALT-A2 Close/Heads.lean (:52 `RK.lp` is 9-ary on close-port: `iz isu`; :62/:80 `split` on `auxNameOf?`; :132 `auxEqs` args),
+    Orig.lean, Stored.lean (:195 `.lp`): written on close-b's hash names.
+  - ALT-B Close/Prefix.lean:492 `dedupRK xs = xs.foldl ddStep []` by rfl: `ddStep` dedups by key, `dedupRK` (close-b aa759627)
+    by record equality; `df_dedupRK` must be redone.
+  - ALT-C Close/Avoid.lean (side branch keep_round1_final-altc): :196 `nok_off` needs a `decX_off` (Ite.decX); :213/:226/:329/:337
+    no `.lp` case; :264 `allSuf_full` needs `lpB (tabOff …)` for `.lp`. AvoidRhs/Ord/Aux import it.
+  ProgCkSplit.lean and the Joint restatement below depend on Prefix.lean, so they are unbuilt.
+* CloseE2E (runs at 3edfae07, 97ba659e, 4b93adc4, a256f51d): PreOk true; ProgCkN true on all 14 programs; closePre PreOk true.
 
-## Current statement (Main/Joint.lean)
+## Current statement (Main/Joint.lean on keep_round1_final; unbuilt)
 
 ```
 theorem nano_close (V) [SetTheory V] {machine} {compile}
