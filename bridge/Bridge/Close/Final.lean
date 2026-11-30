@@ -8,6 +8,7 @@ Conclusion: there is a model `M` of that env such that
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
+import Bridge.Close.Orig
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -83,7 +84,12 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
   simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
+  obtain ⟨hfr, hnd, hhd, hall, hstored, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
+    List.all_eq_true.mpr fun p hp => List.contains_iff_mem.mpr (heads_rec hprog p hp)
+  have hmR : (recNames (groupsOf kf o)).contains (nm "m") = true := by
+    obtain ⟨hd, hm⟩ := m_progHead hprog
+    exact List.all_eq_true.mp hheads _ hm
   have hnd' := of_decide_eq_true hnd
   have hpre' := hpre
   simp only [preOkM, Bool.and_eq_true, List.all_eq_true] at hpre'
@@ -242,7 +248,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
     hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
     (Gen.kbHeads_of hkb) (Gen.main_of hprog)⟩
-  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (List.all_eq_true.mp horig e he)
+  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hshape e he)
   obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
   cases x with
   | d k T v hint =>
