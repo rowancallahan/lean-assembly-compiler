@@ -307,7 +307,7 @@ structure EmittedModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (Stri
 
 /-- in the model, the emitted main applied to the input denotes what the byte list `v` denotes (`DenotesMainV`) -/
 def EmittedModel.MainDenotes {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
-    (S : EmittedModel V envPre o) (inp v : List UInt8) : Prop := DenotesMainV S.M inp v
+    (S : EmittedModel V envPre o) (input out : List UInt8) : Prop := DenotesMainV S.M input out
 
 /-- **THE HEADLINE THEOREM** (machine-generic). For a source the compiler accepts (`emitXs src = .ok o`) and the one
 prelude fact (`Close.PreludeOk`), there is a con-leche model `S` of the emitted program such that: on every correctly
@@ -318,6 +318,9 @@ stop at the capacity (`NoCap`), there is a byte list `v` with
   `CompileCorrect` conclusion).
 TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
 produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
+NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
+values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
+Testing/notes/REVIEW.md §Degenerate models.
 The only hypotheses are `emitXs src = .ok o` and `Close.PreludeOk pre envPre` (see `nano_close`). -/
 theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
@@ -362,5 +365,52 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
   obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
   obtain ⟨Y, dY⟩ := henc v φ ρ
   exact ⟨x, Y, dx, dY, hY Y dY⟩
+
+/-! ## The headline, restated (`nano_theorem`)
+
+`nano_correct` with every binder explicit and the hypotheses grouped: one conjunction for the program and the prelude,
+one for the run. Same content; proved from `nano_correct` in two lines. -/
+
+/-- **THE HEADLINE THEOREM, as stated to a reader** (machine-generic; `nano_correct` restated).
+If the compiler accepts the source and the prelude fact holds, there is a con-leche model `S` of the emitted program
+such that, for every run that is compiled, does not stop at the capacity, starts correctly and has enough work
+memory, there is an output `out` with: the emitted main applied to `input` denotes what `out` denotes, and, if `out`
+fits the output block, the machine finishes with `out` there.
+TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the emitted expressions).
+SET THEORY: `V` is any `SetTheory V` (ZF with an ω-chain of Tarski–Grothendieck universes), exactly as con-leche's own
+`model_exists` is stated; con-leche ships no instance, and none can be built in Lean without assuming ω inaccessibles
+(Testing/notes/REVIEW.md §SetTheory instance).
+NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
+values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
+Testing/notes/REVIEW.md §Degenerate models. -/
+theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
+    (H : CompileCorrect machine compile)
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
+        ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (StartCorrect machine startState call compiled.code input) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
+  obtain ⟨S, hS⟩ := nano_correct V H src h.1 h.2
+  exact ⟨S, fun compiled input s call hr => hS compiled input s call hr.1 hr.2.1 hr.2.2.1 hr.2.2.2⟩
+
+/-- **`nano_theorem` with a loader contract** (`nano_correct_loaded` restated): the run premises include `LoaderMaps`. -/
+theorem nano_theorem_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp Wp : machine.State → Nat → Prop)
+    (compile : SrcC → Option CompiledA) (H : CompileCorrectLoaded machine Xp Wp compile)
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
+        ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (StartCorrect machine startState call compiled.code input) ∧
+          (LoaderMaps Xp Wp startState call compiled.code) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
+  obtain ⟨S, hS⟩ := nano_correct_loaded V H src h.1 h.2
+  exact ⟨S, fun compiled input s call hr => hS compiled input s call hr.1 hr.2.1 hr.2.2.1 hr.2.2.2.1 hr.2.2.2.2⟩
 
 end Joint

@@ -52,4 +52,22 @@ theorem nano_correct_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List 
 
 #print axioms nano_correct_dm
 
+/-- **the headline theorem on DeepMind ARM, as stated to a reader** (`nano_correct_dm` restated) -/
+theorem nano_theorem_dm (V : Type w) [SetTheory V]
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Call),
+        ((compileNano (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (StartCorrect Proven.Top.armDM startState call compiled.code input) ∧
+          (LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ((out.length ≤ call.outputLength) →
+            (∃ finishState, Finishes Proven.Top.armDM startState call out finishState)) :=
+  nano_theorem_loaded V Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable compileNano
+    Proven.Apc.Blocks.C_correct_native_release_armDM src o pre envPre h
+
+#print axioms nano_theorem_dm
+
 end JointCloseDM

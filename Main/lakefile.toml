@@ -30,4 +30,4 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "Joint"
 srcDir = "."
-roots = ["Joint"]
+roots = ["Joint", "JointLean"]

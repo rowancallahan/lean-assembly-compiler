@@ -42,4 +42,20 @@ theorem nano_correct_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : Lis
 
 #print axioms nano_correct_sail
 
+/-- **the headline theorem on Sail ARM, as stated to a reader** (`nano_correct_sail` restated) -/
+theorem nano_theorem_sail (V : Type w) [SetTheory V]
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.armSail.State) (call : Call),
+        ((compileNano (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (StartCorrect Proven.Top.armSail startState call compiled.code input) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ((out.length ≤ call.outputLength) →
+            (∃ finishState, Finishes Proven.Top.armSail startState call out finishState)) :=
+  nano_theorem V Proven.Top.armSail compileNano ArmSail.C_correct_native_release_armSail src o pre envPre h
+
+#print axioms nano_theorem_sail
+
 end JointCloseSail
