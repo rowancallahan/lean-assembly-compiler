@@ -518,3 +518,8 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
     does). It emits `vdef` (a 6-line `elab`, in O29Link.lean), the aux defs, and `n_eq := by rw [n.vdef]; simp only [aux…]`.
   - Open: `decOf` instances (`deq.u64`/`deq.nat`) in generated Lean source. Add their defs to the `simp only` set.
     Untested.
+- **decOf risk tested on C.o29.** O29Link.lean now uses `deq.u64` in every `==`-ite, as N emits it. `simp only`
+  alone leaves the goal open, because simp does not rewrite instance arguments, and adding `deq.u64` to the simp set
+  has no effect. A closing `rfl` after `simp only` works: the only remaining difference is `deq.u64 a b` against
+  `instDecidableEqBool (a == b) true`, over open terms. Lean and con-leche both accept it (1433 declarations, 0.6 s).
+  Proof shape for the generator: `rw [n.vdef, nN.vdef]; funext; simp only [aux defs]; rfl`.
