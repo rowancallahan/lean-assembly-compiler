@@ -142,11 +142,11 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
          split at hx
          · have hp := hrec _ _ _ hΓ (ha _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
              List.mem_cons_self)))) hv
-           have hb : baseSh l = true ∧ baseSh r = true := by simpa [flatSh] using hp
+           have hb : flatSh l = true ∧ flatSh r = true := by simpa [flatSh] using hp
            have hl := ha _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
              (List.mem_cons_of_mem _ List.mem_cons_self))))
            simp only [noNC, Bool.and_eq_true] at hl
-           exact hrec _ _ _ (List.forall_mem_cons.2 ⟨flat_of_base hb.2, List.forall_mem_cons.2 ⟨flat_of_base hb.1, hΓ⟩⟩)
+           exact hrec _ _ _ (List.forall_mem_cons.2 ⟨hb.2, List.forall_mem_cons.2 ⟨hb.1, hΓ⟩⟩)
              hl.2.2 hx
          · cases hx
        · cases hx

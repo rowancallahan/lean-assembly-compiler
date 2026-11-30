@@ -65,6 +65,19 @@ def N (Γ : List Sh) : X → Expr
         Engine.apps (.const (kbname Γ e false) []) (bvarsE Γ.length)]
   | .app f a => .app (N Γ f) (N Γ a)
 
+/-- the suffix of a shape's stored equations -/
+def shN : Sh → String
+  | .uw => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
+
+/-- the pair encoding at shapes `l`, `r` -/
+def pmkC (l r : Sh) (a b : Expr) : Expr := apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
+
+/-- `fst_mk.<l>.<r> : ∀ a b, (a, b).1 = a` and `snd_mk.<l>.<r>` (stored per `Prod.casesOn` in `auxEqs`) -/
+def fstMkT (l r : Sh) : Thm := ⟨((nm "fst_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS l,
+  fstC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 1⟩
+def sndMkT (l r : Sh) : Thm := ⟨((nm "snd_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS r,
+  sndC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 0⟩
+
 /-- an equation `name_eq : ∀ Ts, name (bvars) = rhs` at result type `S` -/
 def auxThm (name : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : Thm :=
   ⟨name.str "eq", (Ts.map trS).reverse, AddOne.L1, trS S,
@@ -83,7 +96,8 @@ def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) : 
     auxEqs sig k Γ v ++
     match xsh sig k Γ v with
     | some (.p l r) => match xsh sig k (r :: l :: Γ) body with
-      | some sb => auxThm (kname Γ e) (r :: l :: Γ) sb (N (r :: l :: Γ) body) :: auxEqs sig k (r :: l :: Γ) body
+      | some sb => fstMkT l r :: sndMkT l r ::
+          auxThm (kname Γ e) (r :: l :: Γ) sb (N (r :: l :: Γ) body) :: auxEqs sig k (r :: l :: Γ) body
       | none => []
     | _ => []
   | e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>

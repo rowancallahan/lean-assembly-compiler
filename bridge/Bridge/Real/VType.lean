@@ -54,9 +54,9 @@ def baseSh : Sh → Bool
   | .uw | .nt | .ls | .bf => true
   | _ => false
 
-/-- the shapes the general theorem's values take: base shapes, and pairs of base shapes -/
+/-- the shapes the general theorem's values take: base shapes and (nested) pairs of them -/
 def flatSh : Sh → Bool
-  | .p a b => baseSh a && baseSh b
+  | .p a b => flatSh a && flatSh b
   | s => baseSh s
 
 /-- an `ite` condition the general theorem covers: UInt64 or Nat `<`, with an instance of the matching head (its
@@ -116,7 +116,7 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
     | _, _ => none
   | (.c "Prod.mk" ls, [A, B, a, b]) => match rec Γ a, rec Γ b with
     | some sa, some sb =>
-      if ls = [0, 0] ∧ A = shTy sa ∧ B = shTy sb ∧ baseSh sa = true ∧ baseSh sb = true then some (.p sa sb) else none
+      if ls = [0, 0] ∧ A = shTy sa ∧ B = shTy sb ∧ flatSh sa = true ∧ flatSh sb = true then some (.p sa sb) else none
     | _, _ => none
   | (.c "Prod.casesOn" _, [A, B, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
     | some (.p l r) => if A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none

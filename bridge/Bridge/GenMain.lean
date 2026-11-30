@@ -2,9 +2,9 @@
 
 Every emitted construct has its `Cases` field proved; `GenR.outside` holds only `Nat.casesOn`, which is handled at a
 fuel loop's top. Constructs: variables, `let`, literals, all 7 UInt64 operators, `[]`, `put`, `rd`, `len`, `len'`, the
-five buffer prims, `ite` on UInt64/Nat `<` and `==`, one-level pairs (`Prod.mk`, `Prod.casesOn`), calls and fuel loops.
+five buffer prims, `ite` on UInt64/Nat `<` and `==` (base-shaped results), pairs (`Prod.mk`, `Prod.casesOn`, nested), calls and fuel loops.
 
-The shape checker `xsh` fixes the fragment, and the generator runs it per program (`hm`, plus `ProgOk`). It rejects only nested pairs. Both `ite` conditions are covered: `<` on UInt64/Nat, where the instance is rebuilt on
+The shape checker `xsh` fixes the fragment, and the generator runs it per program (`hm`, plus `ProgOk`). Every construct and shape the emitter produces is in the fragment, nested pairs included. Both `ite` conditions are covered: `<` on UInt64/Nat, where the instance is rebuilt on
 the condition's operands so the emitter's `dropHead` is accepted, and `==` on UInt64/Nat, where the instance becomes the
 stored monomorphic `deq.u64`/`deq.nat`. `GenNorm.decOf` does both.
 
@@ -74,26 +74,26 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   (hK : GenIte.KbHeads tab thms) (htabI : ∀ n hd, GenIte.headsI.lookup n = some hd → tab n = some hd)
   (htabN : ∀ n hd, GenLenN.tabN n = some hd → tab n = some hd) (hGN : ∀ t ∈ GenLenN.thmsN, t ∈ thms)
   (htabB : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd) (hGB : ∀ t ∈ GenBits.thmsB, t ∈ thms)
-  (henc : ∀ ws, HasTy tab eqs [] (encB ws) (trS .bf))
+  (henc : ∀ ws, HasTy tab eqs [] (encB ws) (trS .bf)) (hlev : GenIte.levEq ∈ eqs)
   (htabU : ∀ n hd, GenBuf.tabU n = some hd → tab n = some hd) (heqsU : ∀ p ∈ GenBuf.eqsU, p ∈ eqs)
   (hGU : ∀ t ∈ GenBuf.thmsU, t ∈ thms) (hencB : encB = encBuf)
 
 omit acc hthms hsf hprog hGI hK htabN hGN htabB hGB htabU heqsU hGU hencB in
-include hP hnat htab heqs htabE heqsE htabI henc in
+include hP hnat htab heqs htabE heqsE htabI henc hlev in
 theorem encDen : EncDen M φ encB := by
   intro v hv ρ
   have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
-  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE heqsE htabI henc v hv)
+  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE heqsE htabI henc hlev v hv)
   exact ⟨X, dX⟩
 
-include acc hP hnat htab heqs hthms hsf hprog htabE heqsE hGI hK htabI htabN hGN htabB hGB henc htabU heqsU hGU hencB
+include acc hP hnat htab heqs hthms hsf hprog htabE heqsE hGI hK htabI htabN hGN htabB hGB henc hlev htabU heqsU hGU hencB
 
 /-- **all the per-rule lemmas, for the fragment** -/
 theorem cases_frag : Cases M φ encB o kf thms where
-  bv hi := case_bv (encDen hP hnat htab heqs htabE heqsE htabI henc) hi
-  lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf hev hv hb
-  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
-  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  bv hi := case_bv (encDen hP hnat htab heqs htabE heqsE htabI henc hlev) hi
+  lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf hev hv hb
+  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
   bin {vs n ls t1 t2 t3 i a b x y z} hb ha hb' := by
     have hGo : ∀ t ∈ thmsG, t ∈ thms := fun t ht => hG3 hGI t (hG2 t (List.mem_cons_of_mem _ ht))
     unfold binV at hb
@@ -106,13 +106,13 @@ theorem cases_frag : Cases M φ encB o kf thms where
     · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
     · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
     · cases hb
-  iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc true hrb ht
-  iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc false hrb he
-  pmk hea heb hRa hRb := GenIte.case_pmk acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hea heb hRa hRb
-  cases hev hRv hRb := GenIte.case_cases acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hsf hev hRv hRb
+  iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev true hrb ht
+  iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev false hrb he
+  pmk hea heb hRa hRb := GenIte.case_pmk acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev hea heb hRa hRb
+  cases hev hRv hRb := GenIte.case_cases acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev hsf hev hRv hRb
   natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
   natS hd hs := case_natS (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hs
-  nil := case_nil (encDen hP hnat htab heqs htabE heqsE htabI henc)
+  nil := case_nil (encDen hP hnat htab heqs htabE heqsE htabI henc hlev)
   prim {vs n as vs' r} _ hpw hp := by
     by_cases hput : n = "put"
     · subst hput; exact case_put acc hP hnat htab heqs hthms hprog.sh htabE (fun t ht => hG3 hGI t (hG2 t ht)) heqsE hpw hp
@@ -137,7 +137,7 @@ theorem cases_frag : Cases M φ encB o kf thms where
     have hn := primSig_names hps
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
     rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all
-  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf hprog ha hpw hl hs hb
+  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf hprog ha hpw hl hs hb
 end sem
 
 /-- **THE GENERAL THEOREM, for the fragment.**  Any emitted program `o`; any stream `ds` that con-leche accepts;
@@ -152,7 +152,7 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     (hsf : sigFlatB o = true) (hprog : ProgOk o kf thms)
     (htabG : ∀ n hd, GenTabs.tabG n = some hd → tab n = some hd) (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
     (hGall : ∀ t ∈ GenTabs.thmsAll, t ∈ thms) (hK : GenIte.KbHeads tab thms) (hbuf : (LU64C, trS .bf) ∈ eqs)
-    (hbuf2 : (trS .bf, LU64C) ∈ eqs)
+    (hbuf2 : (trS .bf, LU64C) ∈ eqs) (hlev : GenIte.levEq ∈ eqs)
     (hm : xsh (sigOf o) kf [.ls] NanoTiny.mainX = some .ls) :
     ∃ M : Model V env, CvalParams M ∧
       ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
@@ -167,7 +167,7 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   exact GenR.general M φ (encB := encBuf) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog
     (GenTabs.htabE_of htabG) heqsE (GenTabs.hGI_of hGall) hK (GenTabs.htabI_of htabG) (GenTabs.htabN_of htabG)
     (GenTabs.hGN_of hGall) (GenTabs.htabB_of htabG) (GenTabs.hGB_of hGall)
-    (henc_buf (GenTabs.htabE_of htabG) heqsE hbuf) (GenTabs.htabU_of htabG) (GenBuf.heqsU_of heqsE hbuf hbuf2)
+    (henc_buf (GenTabs.htabE_of htabG) heqsE hbuf) hlev (GenTabs.htabU_of htabG) (GenBuf.heqsU_of heqsE hbuf hbuf2)
     (GenTabs.hGU_of hGall) rfl) hm hev ρ
 
 end Bridge.GenMain

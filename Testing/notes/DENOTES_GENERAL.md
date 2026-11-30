@@ -417,3 +417,12 @@ have no heads in the tab. Fix:
   - I guessed the level-param names: `u_1` for `Eq` and `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
   - EXPR-1's CheckGenTabs must confirm them against the export.
 - The fragment now excludes only nested pairs.
+
+### 8.11 Nested pairs
+- `flatSh` is now recursive: base shapes and pairs of flat shapes.
+- Pair types are typed at `Sort 1` through the eqs pair `GenIte.levEq = (Sort (succ (max 0 0)), Sort 1)`.
+  `GenIte.levEq_ok` proves its EqsOk clause in every model from con-leche's `Denotes.sort`, with no stored theorem
+  and no axiom. New hypothesis of `general_frag`: `hlev : levEq ∈ eqs`.
+- `fst_mk.<l>.<r>` / `snd_mk.<l>.<r>` (`GenNorm.fstMkT/sndMkT`, with recursive `shN`) are now emitted per
+  `Prod.casesOn` in `auxEqs`, so the generator stores exactly the shapes a program uses. They are gone from `thmsI`.
+- Still limited: `ite` must return a base shape, because the ite equations are stored per base shape.
