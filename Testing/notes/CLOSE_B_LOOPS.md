@@ -24,6 +24,8 @@ The aux defs of the succ body `s` call `n` (every `ite` branch is a `kb` aux), s
 - `den_remap`: `Gen.remap` on denotations, including the self-call `n (bv k)` ↦ `bv ih`.
 - `zero_body`, `succ_body`: the minor bodies' values from the N-forms (`sound` + `ntr` + `den_move` + `den_remap`).
 - `natSem`, `den_substB_fwd`, `def_step`, `thm_step`, `val_step`.
+- `den_restrict`: backward transport between two models across several new constants (for `succTyped_of_temp`'s
+  `hback` after a fold).
 
 ## 3. Hypotheses that are new (relative to `pdef_step`)
 - **No fuel in the bodies**: `wfk rest.length (tr z)` and `wfk (rest.length+1) (tr s)`. This is not a proof

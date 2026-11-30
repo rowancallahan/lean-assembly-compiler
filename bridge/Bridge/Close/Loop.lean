@@ -1189,4 +1189,49 @@ theorem val_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
       (show (ext env cK).find? k = some cK by rw [find_ext, hnK]; simp) rfl
     rw [hk1v] at this; exact this
 
+
+/-! ## backward transport across SEVERAL new constants (for `succTyped_of_temp`'s `hback` after a fold) -/
+
+/-- `e` mentions no constant in `New` (and no string literal, no `let`) -/
+def noCs (New : Name → Bool) : Expr → Bool
+  | .const m _ => !New m
+  | .app f a => noCs New f && noCs New a
+  | .lam t b _ => noCs New t && noCs New b
+  | .forallE t b _ => noCs New t && noCs New b
+  | .proj _ _ e => noCs New e
+  | .lit (.strVal _) => false
+  | .letE _ _ _ => false
+  | _ => true
+
+/-- **backward transport between two models**: where the environments and the values agree off `New`, a term
+avoiding `New` denotes in the smaller model what it denotes in the larger -/
+theorem den_restrict {cval cval' : Name → (LevelParam → Nat) → V} {env' : Env} (New : Name → Bool)
+    (hfind : ∀ m, New m = false → env'.find? m = env.find? m) (hcv : ∀ m, New m = false → cval' m = cval m)
+    (hproj : ∀ T i, env'.findProj? T i = env.findProj? T i)
+    (hz : New natZeroName = false) (hs : New natSuccName = false)
+    {φ : LevelParam → Nat} {ρ : BVarIdx → V} {e : Expr} {v : V}
+    (h : Denotes cval' env' φ ρ e v) (hn : noCs New e = true) : Denotes cval env φ ρ e v := by
+  induction h with
+  | bvar => exact .bvar
+  | sort => exact .sort
+  | @const ρ n us ci hf hlen =>
+    have hne : New n = false := by simpa [noCs] using hn
+    rw [hcv n hne]
+    exact .const (by rw [← hfind n hne]; exact hf) hlen
+  | app _ _ ihf iha =>
+    simp only [noCs, Bool.and_eq_true] at hn; exact .app (ihf hn.1) (iha hn.2)
+  | lam _ _ hP ihA ihF =>
+    simp only [noCs, Bool.and_eq_true] at hn; exact .lam (ihA hn.1) (fun x hx => ihF x hx hn.2) hP
+  | pi _ _ hP ihA ihB =>
+    simp only [noCs, Bool.and_eq_true] at hn; exact .pi (ihA hn.1) (fun x hx => ihB x hx hn.2) hP
+  | proj_table ht _ ih => exact .proj_table (by rw [← hproj]; exact ht) (ih hn)
+  | proj_fst ht _ ih => exact .proj_fst (by rw [← hproj]; exact ht) (ih hn)
+  | proj_snd ht _ ih => exact .proj_snd (by rw [← hproj]; exact ht) (ih hn)
+  | @natLit ρ k X' _ ih =>
+    refine .natLit (ih ?_)
+    cases k with
+    | zero => simp [natLitToConstructor, noCs, hz]
+    | succ k => simp [natLitToConstructor, noCs, hs]
+  | strLit => simp [noCs] at hn
+
 end Bridge.Close
