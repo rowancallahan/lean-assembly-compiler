@@ -142,6 +142,96 @@ theorem dec_tr {K : Nat} {nc nd : Expr} (h : decOk tab eqs Γ K nc nd = true) {Z
     · simp at h
 end
 
+/-! ### the decision term without its own aux defs
+
+`GenNorm.auxEqs` stores no aux equation for an `ite`'s decision term `dd` (`N` keeps only its head, `decOf`). So
+`ntr` cannot go through `N dd`. Instead the instance `N` builds is matched against `tr dd` directly, up to the
+condition's operands (`L`: their N-forms paired with their `tr`), which `ntr` covers as subterms of the condition. -/
+
+/-- congruence up to the pairs `L` -/
+def cong (L : List (Expr × Expr)) : Expr → Expr → Bool
+  | .app f a, e' => L.any (fun p => decide (p = (.app f a, e'))) || decide (Expr.app f a = e') ||
+      (match e' with | .app f' a' => cong L f f' && cong L a a' | _ => false)
+  | e, e' => L.any (fun p => decide (p = (e, e'))) || decide (e = e')
+
+omit [SetTheory V] in
+theorem cong_fwd {cval : Name → (LevelParam → Nat) → V} [SetTheory V] {φ : LevelParam → Nat} {ρ : BVarIdx → V}
+    {L : List (Expr × Expr)}
+    (hL : ∀ p ∈ L, ∀ Z, Denotes cval env φ ρ p.1 Z → Denotes cval env φ ρ p.2 Z) (e : Expr) :
+    ∀ (e' : Expr), cong L e e' = true → ∀ Z, Denotes cval env φ ρ e Z → Denotes cval env φ ρ e' Z := by
+  induction e with
+  | app f a ihf iha =>
+    intro e' h Z hZ
+    unfold cong at h
+    simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+    rcases h with (⟨p, hp, e⟩ | e) | h
+    · subst e; exact hL _ hp Z hZ
+    · subst e; exact hZ
+    · cases e' with
+      | app f' a' =>
+        simp only [Bool.and_eq_true] at h
+        cases hZ with | app hF hA => exact .app (ihf _ h.1 _ hF) (iha _ h.2 _ hA)
+      | _ => simp at h
+  | _ =>
+    intro e' h Z hZ
+    unfold cong at h
+    simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+    rcases h with ⟨p, hp, e⟩ | e
+    · subst e; exact hL _ hp Z hZ
+    · subst e; exact hZ
+
+/-- the instance check of an `ite` node against the ORIGINAL decision term `td = tr dd`: the instance `N` builds
+(`decOf nc nd`), or for `==` the emitted `instDecidableEqBool (a == b) true` on the condition's N-operands, is `td`
+up to `L` -/
+def decX (tab : Tab) (eqs : List (Expr × Expr)) (Γ : List Expr) (K : Nat) (L : List (Expr × Expr))
+    (nc nd td : Expr) : Bool :=
+  cong L (decOf nc nd) td ||
+  match nc with
+  | .app (.app (.app (.const _ _) _) (.app (.app (.app (.app (.const _ _) T) _) na) nb)) _ =>
+    if T = .const (nm "Nat") [] then
+      cong L (instDEqBoolT (beqNatC na nb)) td && tyOk tab eqs Γ K na natC && tyOk tab eqs Γ K nb natC
+    else cong L (instDEqBoolT (beqUC na nb)) td && tyOk tab eqs Γ K na u64C && tyOk tab eqs Γ K nb u64C
+  | _ => false
+
+section
+variable {ds : Array Declaration} (acc : Stores ds env) {M : Model V env} (hP : CvalParams M)
+  (hnat : natLitSupported env = true) {tab : Tab} (htab : TabOk M tab) {eqs : List (Expr × Expr)}
+  (heqs : EqsOk M eqs) (hthms : DeqOk ds tab eqs)
+  {Γ : List Expr} {φ : LevelParam → Nat} {ρ : BVarIdx → V} (hΓ : GammaOk M φ ρ Γ)
+include acc hP hnat htab heqs hthms hΓ
+
+/-- **the instance `N` builds denotes what the original decision term denotes** (`ntr`'s ite case) -/
+theorem decX_tr {K : Nat} {L : List (Expr × Expr)} {nc nd td : Expr}
+    (hL : ∀ p ∈ L, ∀ Z, Denotes M.cval env φ ρ p.1 Z → Denotes M.cval env φ ρ p.2 Z)
+    (h : decX tab eqs Γ K L nc nd td = true) {Z : V}
+    (hd : Denotes M.cval env φ ρ (decOf nc nd) Z) : Denotes M.cval env φ ρ td Z := by
+  simp only [decX, Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact cong_fwd hL _ _ h Z hd
+  · split at h
+    · rename_i n us Bo m vs T I na nb tt
+      split at h
+      · rename_i hT
+        simp only [Bool.and_eq_true] at h
+        obtain ⟨⟨hc, h1⟩, h2⟩ := h
+        have e : decOf (.app (.app (.app (.const n us) Bo) (.app (.app (.app (.app (.const m vs) T) I) na) nb)) tt)
+            nd = deqNC na nb := by
+          simp [decOf, deqNC, Engine.apps, hT]
+        rw [e] at hd
+        exact cong_fwd hL _ _ hc Z
+          ((deqN_iff acc hP hnat htab heqs hthms hΓ (tyOk_sound h1) (tyOk_sound h2) Z).mp hd)
+      · rename_i hT
+        simp only [Bool.and_eq_true] at h
+        obtain ⟨⟨hc, h1⟩, h2⟩ := h
+        have e : decOf (.app (.app (.app (.const n us) Bo) (.app (.app (.app (.app (.const m vs) T) I) na) nb)) tt)
+            nd = deqUC na nb := by
+          simp [decOf, deqUC, Engine.apps, hT]
+        rw [e] at hd
+        exact cong_fwd hL _ _ hc Z
+          ((deqU_iff acc hP hnat htab heqs hthms hΓ (tyOk_sound h1) (tyOk_sound h2) Z).mp hd)
+    · simp at h
+end
+
 /-! ## 2. theorem records, checker-free -/
 
 /-- **theorem step**: a fresh theorem record whose statement is true extends the model, keeping the engine's
