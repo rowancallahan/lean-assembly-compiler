@@ -161,3 +161,36 @@ grep finds no `sorry`/`axiom`/`native_decide` in Spec, Nano, Main, bridge Close/
 > **Not claimed:** anything about `compile src` for the original text; termination/return of the machine code,
 > the output length register, or untouched memory (the back-end theorem has these, the joint statement drops them);
 > inputs with no `Ev` value.
+
+---
+
+# Round 2 — `keep_round1_final` @ `7cfe4cf` (reading only; tip build is PENDING per FINAL_STATUS.md)
+
+**Status of round-1 items on the final branch**
+
+| item | now |
+|---|---|
+| R1 | Half done. `emitXs` now runs `DsSpec.ds`, `isMain`, `namesB`, main-sig; `ChkEmit.emitXs_chk` / `emitXs_slice : emitXs src = .ok o → InSlice o src` exist. But `nano_close` still states `compile ⟨decText o⟩`, `NoCap (decText o)` and takes `hchk : chkD o`. `chkD o` (= `chkText (decText o) o`) does NOT follow from `emitXs_chk` (= `chkText src o`). Use `entry_correct … (emitXs_slice hemit)` with `t := src`; then `hchk`/`decText` go. (ENTRY-SRC, not merged.) |
+| R2 | Unchanged: conclusion is still `∃ finishState, Runs … ∧ readMemory … = some v`. |
+| R3 | `hemit` is now used (`ProgAll.emitXs_renDom` gives the builtins conjunct). Three hypotheses remain: `ProgCk' K kf (renameProg o) = true`, `FullOk`, `DFOrder`. See N1. |
+| R3 correction | **Retracted:** "non-fuel-loop recursion" is not an accepted class. The parser resolves a callee by `findDef cx.defs n` where `defs` holds only EARLIER defs (`pDefs … (defs ++ [di])` after the def), and a self-call is accepted only in tail position of a loop's step arm with the resolved fuel binder (ParSpec.lean header l.10–17, `cx.self := none` for kind-0 defs and for the zero arm). The emitter repeats it (`.cont`: `cx.loop = false → none`; `.loop` only at the top of a def whose first param is fuel). So every accepted def is non-recursive or a top-level fuel loop — exactly `defRecs`' two cases. No counterexample exists by reading; none constructed (no toolchain). "Builtin-named def" is also closed (`reserved` extended). |
+| R4, R5 | Not on this branch (no `check_prelude.sh` / `CheckPrelude.lean` / `Testing/TRUST.md` in the tree). |
+| R6, C1–C3 | Unchanged. The `nano_close` docstring already says "for a fuel loop its `Nat.rec` translation"; Final.lean/LoopGroup.lean headers still say ORIGINAL. |
+
+**New on the final branch**
+
+* **N1 (needs clarification). The program hypotheses became less checkable.** `ProgCkN` was one Bool a user could
+  `#eval`. Now `FullOk` is a `Prop` (finite ∀, decidable in principle, no `Decidable` instance stated) and `DFOrder`
+  is `∃ ext : Name → Prop, DF … ∧ …` — not evaluable. As an intermediate step toward discharging them this is fine;
+  as a shipped statement it is worse than round 1. Until the ∀-program lemmas land, keep a corollary that takes the
+  single Bool `ProgCkN K kf o = true` (it is still what `close_prog` consumes, via `progCkN_of`), so a per-program
+  check stays one `#eval`.
+* **N2 (cosmetic).** Docstring: "`ProgCk'` … (no stream, no prefix tables)" and "All three are hypotheses"; `hchk` is
+  a fourth, and `K kf` are still free. JointCloseDM docstring still says `ProgCk`.
+* **N3 (process).** FINAL_STATUS says the tip build is PENDING and lists `#print axioms` as a check to run; I have no
+  build either. Nothing in this section is build-confirmed.
+* **Checked OK [me]:** `emitXs_chk` mirrors `chkText` step for step (lex, ds, tokens, pDefs, isMain, numOkP, emitAll,
+  Nodup from `eraseDups` length, `namesB`, main signature); `progCk_of_allSuf` only re-associates the conjuncts and
+  inserts `allSuf`; `close_frag` now derives `defIn`/heads/`m ∈ recNames`/`thmIn` (`orig_rec`, `heads_rec`,
+  `m_progHead`, `stored_rec`) instead of assuming them, with `shapeB` as the new Bool. The δ clause still ranges over
+  every `d ∈ renameProg o`.
