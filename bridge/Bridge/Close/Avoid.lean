@@ -7,7 +7,6 @@ checked terms avoid the names still to come (`AvoidK`) passes `kindB` at `tabOff
 suffix (`allSuf_full`). -/
 import Bridge.Close.Lists
 import Bridge.Close.Restrict
-import Bridge.Close.Prefix
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
@@ -265,6 +264,10 @@ def LpOk (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Op
   | .lp nS rest res z s iz isu sAux hint =>
     lpB (tabB tabF (ys.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
   | _ => True
+
+def RK.isLp : RK → Bool
+  | .lp .. => true
+  | _ => false
 
 /-- **`allSuf` from the full table**: `kindB` at `tabF` for every non-loop record, each record's checked terms avoid
 the names of itself and the records after it, and each loop group passes at the table before it -/
