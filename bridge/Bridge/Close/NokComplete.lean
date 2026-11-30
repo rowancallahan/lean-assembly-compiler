@@ -255,7 +255,8 @@ theorem sub_apps_arg {y a : X} (h : Sub y a) : ∀ (as : List X) (g : X), a ∈ 
 
 /-- the emitter's decision term, on the condition's OWN operands (for `<`: when `a.dropHead = a`, `b.dropHead = b`) -/
 def DdShape (c dd : X) : Prop :=
-  (∃ ls T I a b dn, c = ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b] ∧ dd = ExprSpec.apps (.c dn []) [a, b]) ∨
+  (∃ ls T I a b dn, (dn = "UInt64.decLt" ∨ dn = "Nat.decLt") ∧ c = ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b] ∧
+    dd = ExprSpec.apps (.c dn []) [a, b]) ∨
   (∃ ls Bo q tt, c = ExprSpec.apps (.c "Eq" ls) [Bo, q, tt] ∧ dd = ExprSpec.apps (.c "instDecidableEqBool" []) [q, tt])
 
 /-- every `ite` node inside `x` has the emitter's decision term -/
@@ -632,6 +633,164 @@ theorem nok_complete (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none �
     (h : xsh sig k Γ x = some s) (hnc : noNC x = true) (ht : KTab sig ph kf d i Γ x) (ha : annOk sig kf Γ x = true)
     (hdd : DdAll x) : ∃ K0, ∀ K, K0 ≤ K → nok sig kf K (closeTab ph) fragEqs d i Γ x = true :=
   nokN hdef hres (closeTab_ext hph) hdx d k i Γ x s hk h hnc ht ha hdd
+
+
+/-! ## `decX` at an emitted `ite` node -/
+
+theorem cong_mem {L : List (Expr × Expr)} {e e' : Expr} (h : (e, e') ∈ L) : cong L e e' = true := by
+  have hany : L.any (fun p => decide (p = (e, e'))) = true := List.any_eq_true.mpr ⟨_, h, by simp⟩
+  cases e <;> simp [cong, hany]
+
+theorem cong_refl {L : List (Expr × Expr)} {e e' : Expr} (h : e = e') : cong L e e' = true := by
+  subst h; cases e <;> simp [cong]
+
+theorem cong_app {L : List (Expr × Expr)} {f a f' a' : Expr} (hf : cong L f f' = true) (ha : cong L a a' = true) :
+    cong L (.app f a) (.app f' a') = true := by
+  rw [cong.eq_1]; simp [hf, ha]
+
+theorem decX_lt {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
+    {Γ : List Sh} {ls : List Nat} {T I a b : X} {dn : String} (hdn : dn ≠ "Prod.casesOn" ∧ dn ≠ "ite") :
+    decX tab eqs Γ' K ((opPos pc (ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b])).map fun p => (N d p.1 Γ p.2, tr p.2))
+      (N d pc Γ (ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b])) (N d pd Γ (ExprSpec.apps (.c dn []) [a, b]))
+      (tr (ExprSpec.apps (.c dn []) [a, b])) = true := by
+  have hn : "LT.lt" ≠ "Prod.casesOn" ∧ "LT.lt" ≠ "ite" := by decide
+  show decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b)).map
+      fun p => (N d p.1 Γ p.2, tr p.2)) (N d pc Γ (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b))
+      (N d pd Γ (.app (.app (.c dn []) a) b)) (tr (.app (.app (.c dn []) a) b)) = true
+  rw [opPos.eq_1, if_pos hn]
+  rw [GenCases.N_app (g := .app (.app (.app (.c "LT.lt" ls) T) I) a) hn rfl,
+    GenCases.N_app (g := .app (.app (.c "LT.lt" ls) T) I) hn rfl,
+    GenCases.N_app (g := .app (.c "LT.lt" ls) T) hn rfl,
+    GenCases.N_app (g := .c "LT.lt" ls) hn rfl,
+    GenCases.N_app (g := .app (.c dn []) a) hdn rfl, GenCases.N_app (g := .c dn []) hdn rfl]
+  simp only [N.eq_2]
+  unfold decX
+  rw [decOf.eq_1]
+  simp only [tr, List.map_cons, List.map_nil, Bool.or_eq_true]
+  left
+  exact cong_app (cong_app (cong_refl rfl) (cong_mem (by simp))) (cong_mem (by simp))
+
+set_option maxHeartbeats 2000000 in
+theorem decX_eq {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
+    {Γ : List Sh} {ls : List Nat} {T I a b : X} (n : Bool)
+    (hT : T = if n then .c "Nat" [] else U)
+    (hI : I = ExprSpec.apps (.c "instBEqOfDecidableEq" [0])
+      [T, .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []])
+    (ha : tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
+        size (.app (.app (.c "BEq.beq" [0]) T) I)) Γ a) (if n then Real.Tiny.natC else u64C) = true)
+    (hb : tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
+        size (.app (.app (.app (.c "BEq.beq" [0]) T) I) a)) Γ b) (if n then Real.Tiny.natC else u64C) = true) :
+    decX tab eqs Γ' K ((opPos pc (ExprSpec.apps (.c "Eq" ls) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b],
+        .c "Bool.true" []])).map fun p => (N d p.1 Γ p.2, tr p.2))
+      (N d pc Γ (ExprSpec.apps (.c "Eq" ls) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b], .c "Bool.true" []]))
+      (N d pd Γ (ExprSpec.apps (.c "instDecidableEqBool" [])
+        [ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b], .c "Bool.true" []]))
+      (tr (ExprSpec.apps (.c "instDecidableEqBool" []) [ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b], .c "Bool.true" []]))
+      = true := by
+  have hn : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
+  have hm : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
+  show decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" []))
+      (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b)) (.c "Bool.true" []))).map
+      fun p => (N d p.1 Γ p.2, tr p.2))
+    (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b))
+      (.c "Bool.true" [])))
+    (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b))
+      (.c "Bool.true" [])))
+    (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b))
+      (.c "Bool.true" []))) = true
+  rw [opPos.eq_2, if_pos ⟨hn, hm⟩]
+  rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b))
+      hn rfl,
+    GenCases.N_app (g := .app (.c "Eq" ls) (.c "Bool" [])) hn rfl,
+    GenCases.N_app (g := .c "Eq" ls) hn rfl,
+    GenCases.N_app (g := .app (.app (.app (.c "BEq.beq" [0]) T) I) a) hm rfl,
+    GenCases.N_app (g := .app (.app (.c "BEq.beq" [0]) T) I) hm rfl,
+    GenCases.N_app (g := .app (.c "BEq.beq" [0]) T) hm rfl,
+    GenCases.N_app (g := .c "BEq.beq" [0]) hm rfl]
+  subst hT hI
+  unfold decX
+  simp only [Bool.or_eq_true]
+  right
+  cases n
+  · simp only [N.eq_2, ExprSpec.apps, List.foldl, List.map_cons, List.map_nil, Bool.false_eq_true, ite_false,
+      ↓reduceIte] at ha hb ⊢
+    rw [if_neg (by decide)]
+    simp only [Bool.and_eq_true]
+    refine ⟨⟨?_, ha⟩, hb⟩
+    simp only [instDEqBoolT, beqUC, instBC, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
+    repeat' (first | exact cong_mem (by simp) | apply cong_app | exact cong_refl (by first | rfl | decide))
+  · simp only [N.eq_2, ExprSpec.apps, List.foldl, List.map_cons, List.map_nil, ite_true, ↓reduceIte] at ha hb ⊢
+    rw [if_pos (by first | rfl | decide)]
+    simp only [Bool.and_eq_true]
+    refine ⟨⟨?_, ha⟩, hb⟩
+    simp only [instDEqBoolT, beqNatC, instBC, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
+    repeat' (first | exact cong_mem (by simp) | apply cong_app | exact cong_refl (by first | rfl | decide))
+
+/-- **`decX` holds at every emitted `ite` node** -/
+theorem decX_ok (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
+    (hx : TabExt (fragTab ph) tab) : DXH sig ph kf tab := by
+  intro k d pc pd Γ c dd hk hic hsh hnc ht
+  have he := GenIte.apps_spine c
+  unfold iteCond at hic
+  generalize hsp : ExprSpec.spine c = sp at hic he
+  split at hic
+  · rename_i ls T I a b
+    subst he
+    rcases hsh with ⟨ls2, T2, I2, a2, b2, dn, hdn, hc, rfl⟩ | ⟨ls2, Bo, q, tt, hc, -⟩
+    · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj hc
+      simp only [List.cons.injEq, and_true] at hl
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := hl
+      have hdn' : dn ≠ "Prod.casesOn" ∧ dn ≠ "ite" := by rcases hdn with rfl | rfl <;> decide
+      exact ⟨0, fun K _ => decX_lt hdn'⟩
+    · exact absurd (Bridge.Real.NanoTiny.apps_c_inj hc).1 (by decide)
+  · rename_i ls Bo q tt
+    subst he
+    have hq := GenIte.apps_spine q
+    generalize hsq : ExprSpec.spine q = sq at hic hq
+    split at hic
+    · rename_i ls' T I a b
+      subst hq
+      simp only [decide_eq_true_eq] at hic
+      obtain ⟨-, rfl, rfl, rfl, -, hc2⟩ := hic
+      rcases hsh with ⟨ls2, T2, I2, a2, b2, dn, -, hc, -⟩ | ⟨ls2, Bo2, q2, tt2, hc, rfl⟩
+      · exact absurd (Bridge.Real.NanoTiny.apps_c_inj hc).1 (by decide)
+      · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj hc
+        simp only [List.cons.injEq, and_true] at hl
+        obtain ⟨rfl, rfl, rfl⟩ := hl
+        have hnq : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
+        have hmq : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
+        have hncq : noNC (ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b]) = true :=
+          Bridge.Gen.InferN.noNC_arg hnc (by simp)
+        have htq : KTab sig ph kf d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" []))) Γ
+            (ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b]) :=
+          Bridge.Gen.InferN.KTab.arg hnq rfl ht (q := (_, _)) (by simp [spArgs])
+        have hta : KTab sig ph kf d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
+            size (.app (.app (.c "BEq.beq" [0]) T) I)) Γ a :=
+          Bridge.Gen.InferN.KTab.arg hmq rfl htq (q := (_, _)) (by simp [spArgs])
+        have htb : KTab sig ph kf d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
+            size (.app (.app (.app (.c "BEq.beq" [0]) T) I) a)) Γ b :=
+          Bridge.Gen.InferN.KTab.arg hmq rfl htq (q := (_, _)) (by simp [spArgs])
+        have hna : noNC a = true := Bridge.Gen.InferN.noNC_arg hncq (by simp)
+        have hnb : noNC b = true := Bridge.Gen.InferN.noNC_arg hncq (by simp)
+        rcases hc2 with ⟨rfl, rfl, h1, h2⟩ | ⟨rfl, rfl, h1, h2⟩
+        · have ea := tyN hdef hres hx (by omega) h1 hna hta
+          have eb := tyN hdef hres hx (by omega) h2 hnb htb
+          refine (ea.and eb).mono fun K ⟨k1, k2⟩ => ?_
+          exact decX_eq false rfl rfl k1 k2
+        · have ea := tyN hdef hres hx (by omega) h1 hna hta
+          have eb := tyN hdef hres hx (by omega) h2 hnb htb
+          refine (ea.and eb).mono fun K ⟨k1, k2⟩ => ?_
+          exact decX_eq true rfl rfl k1 k2
+    · cases hic
+  · cases hic
+
+/-- **T8, `nok_complete`**, with `decX` discharged (`decX_ok`) -/
+theorem nok_complete' (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
+    (hph : ∀ n, deqHeads.lookup n ≠ none → ph.lookup n = none) (d : Name)
+    {k i : Nat} {Γ : List Sh} {x : X} {s : Sh} (hk : k ≤ kf)
+    (h : xsh sig k Γ x = some s) (hnc : noNC x = true) (ht : KTab sig ph kf d i Γ x) (ha : annOk sig kf Γ x = true)
+    (hdd : DdAll x) : ∃ K0, ∀ K, K0 ≤ K → nok sig kf K (closeTab ph) fragEqs d i Γ x = true :=
+  nok_complete hdef hres hph (decX_ok hdef hres (closeTab_ext hph)) d hk h hnc ht ha hdd
 
 end main
 
