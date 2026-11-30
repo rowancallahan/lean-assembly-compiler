@@ -359,3 +359,15 @@ have no heads in the tab. Fix:
   `Nat.decLt : Nat → Nat → Decidable (n < m)`.
 - Still open: `ite` on `==`. It needs the heads `Eq`/`BEq.beq`/`instBEqOfDecidableEq`/`instDecidableEq*`, and
   `instDecidableEqBool`, whose type is `DecidableEq Bool`, a def that has to be unfolded to apply it.
+
+### 8.6 Buffer infrastructure (the prim cases are not done yet)
+- `flatSh .bf = true`. A buffer is encoded as its `List UInt64` literal (`GenMain.encBuf`), which is typed at `List UInt64`
+  (`hty_encBuf`) and lifted to `Buf` by the eqs pair `(LU64C, trS .bf)`.
+- New hypothesis of `general_frag`: `hbuf : (LU64C, trS .bf) ∈ eqs`. Its EqsOk proof is DENOTES-4's, from the
+  stored `buf_eq : Buf = List UInt64`.
+- `general_frag` now fixes `encB := encBuf`.
+- The `Buf` head (`Buf : Type`) is in `GenIte.headsI`, so it is part of `tabG`. Every ite equation now also comes in a
+  `.buf` version.
+- Still to do: the `Cases.prim` fields for bnew, bsize, bget, bset and bpush, using TinyG's `bnew_eq`, `bsize_eq`,
+  `bget_ofNat`/`bgetN_*`, `bset_ofNat`/`bsetN_*`, `bpush_eq` and `nil_append64`/`cons_append64`. Then those five names
+  leave `outside`.

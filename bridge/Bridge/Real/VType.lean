@@ -49,9 +49,9 @@ def primSig : String → Option (List Sh × Sh)
   | "bpush" => some ([.bf, .uw], .bf)
   | _ => none
 
-/-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`) -/
+/-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`, `Buf`) -/
 def flatSh : Sh → Bool
-  | .uw | .nt | .ls => true
+  | .uw | .nt | .ls | .bf => true
   | _ => false
 
 /-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 or Nat `<` (the
