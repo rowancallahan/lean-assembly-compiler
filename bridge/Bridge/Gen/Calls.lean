@@ -1150,6 +1150,74 @@ theorem emitXs_calls {src : List UInt8} {o : List (String × X × X)} (h : emitX
   obtain ⟨-, e2, e3⟩ := pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
   exact ⟨e2, e3⟩
 
+/-- a constant `fragC` names is an emitter constant (`FL`), when no def name is `fragC` -/
+theorem emitAll_FL {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, Lt da.id da.body ∧ armsOk da.body)
+    (hdef : ∀ e ∈ o, fragC e.1 = false) :
+    ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
+  have he : emitAllL ds 0 (as.map (natList ks ws)) as st = some o := h
+  have hlen := emitAllL_len he
+  have spec := emitAllL_calls he hp
+  have named : ∀ i d, ds[i]? = some d → i < as.length → fragC (nameS d.name) = false := by
+    intro i d hd hi
+    obtain ⟨di', ty', v', nat', b', e1, e2, -, -, -⟩ := spec i hi
+    rw [Nat.zero_add, hd] at e1; cases e1
+    exact hdef _ (List.mem_of_getElem? e2)
+  intro e he' m hm hf
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem he'
+  have hjl : j < as.length := by rw [← hlen]; exact hj
+  obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4, e5⟩ := spec j hjl
+  rw [List.getElem?_eq_getElem hj] at e2
+  simp only [Option.some.injEq] at e2
+  rw [e2] at hm
+  rw [Nat.zero_add] at e4
+  have hself : fragC (nameS di.name) = false := named j di (by rw [Nat.zero_add] at e1; exact e1) hjl
+  have case : ∀ (L : List Nat) (nc : Bool), Cn ds (nameS di.name) L nc v' → (∀ i ∈ L, i < j) → m ∈ FL := by
+    intro L nc hc hL
+    rcases hc m hm with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨hmn, -⟩
+    · exact hF
+    · rw [hmd, named i d hd (by have := hL i hi; omega)] at hf; cases hf
+    · rw [hmn, hself] at hf; cases hf
+  by_cases hb : ∃ z s, b = .loop z s
+  · obtain ⟨z, s, rfl⟩ := hb
+    have hz : noCont z = true := by
+      rw [noCont_erase]
+      simpa [Na.erase, armsOk] using e5
+    obtain ⟨zx, sx, -, -, hvc⟩ := emitDef_calls_loop e3 hz
+    exact case _ _ hvc e4
+  · have hb' : ∀ z s, b ≠ .loop z s := fun z s h => hb ⟨z, s, h⟩
+    have hn : noCont b = true := by
+      rw [noCont_erase]
+      have hne : ∀ z s, b.erase ≠ .loop z s := by
+        intro z s h'
+        cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+      revert e5
+      cases hbe : b.erase <;> first | (intro e5; exact e5) | (intro _; exact absurd hbe (hne _ _))
+    exact case _ _ (emitDef_calls_plain e3 hb' hn) e4
+
+/-- `fragC` agrees with `reserved` (`reserved` contains `instDecidableEqBool`) -/
+theorem fragC_eq (n : String) : fragC n = reserved n := by
+  unfold fragC
+  by_cases h : n = "instDecidableEqBool"
+  · subst h; decide
+  · simp [h]
+
+/-- **ALT-C's `hdef`**: no def name is `fragC` -/
+theorem emitXs_hdef {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∀ e ∈ o, fragC e.1 = false := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hres, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  intro e he; rw [fragC_eq]; exact hres e he
+
+/-- **ALT-C's `hFL`**: every `fragC` constant of an emitted term is an emitter constant -/
+theorem emitXs_FL {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
+  obtain ⟨-, -, toks, ds, as, -, -, -, hpd, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  refine emitAll_FL he ?_ (emitXs_hdef h)
+  intro da hda
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda
+  obtain ⟨-, e2, e3⟩ := pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
+  exact ⟨e2, e3⟩
+
 end Bridge.Gen.Calls
 
 
