@@ -252,8 +252,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     by_cases hc : ls = [0] ∧ i = (X.c "UInt64.instOfNat" []).app (X.nat k) ∧ k < 18446744073709551616
     · rw [if_pos hc] at hx
       obtain ⟨h1, rfl, h3⟩ := hc
-      simp only [renX, renN_res hD (n := "UInt64.instOfNat") (by decide)]
-      rw [if_pos ⟨h1, rfl, h3⟩]; exact hx
+      simpa [renX, renN_res hD (n := "UInt64.instOfNat") (by decide), h1, h3] using hx
     · rw [if_neg hc] at hx; cases hx
   · rename_i _ ls k i heq
     simp only [Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
@@ -263,8 +262,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     by_cases hc : ls = [0] ∧ i = (X.c "instOfNatNat" []).app (X.nat k)
     · rw [if_pos hc] at hx
       obtain ⟨h1, rfl⟩ := hc
-      simp only [renX, renN_res hD (n := "instOfNatNat") (by decide)]
-      rw [if_pos ⟨h1, rfl⟩]; exact hx
+      simpa [renX, renN_res hD (n := "instOfNatNat") (by decide), h1] using hx
     · rw [if_neg hc] at hx; cases hx
   · rename_i _ ls T c d t f heq
     simp only [Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
@@ -279,6 +277,8 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
       obtain ⟨h1, h2, rfl, h4, h5⟩ := hc
       rw [if_pos ⟨h1, h2, renX_shTy hD a, h4, iteCond_ren hD hB (h Γ) h5⟩]; exact hx
     · rw [if_neg hc] at hx; cases hx
+  · sorry
+  · sorry
   · sorry
   · sorry
   · rename_i _ n ls as' _ _ _ _ _ _ _ heq
