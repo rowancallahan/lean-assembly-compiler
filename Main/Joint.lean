@@ -16,6 +16,7 @@ Per machine (4.34.1 packages; those lines cannot be checked in this rc3 environm
 * ARM (DeepMind):  `joint_gen_loaded V <its CompileCorrectLoaded> …`    (Arm/apc, as in `entry_armDM`) -/
 import Nano.Expr.Chk
 import Bridge.Gen.Frag
+import Bridge.Close.Final
 
 namespace Joint
 open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
@@ -67,5 +68,28 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
   obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
   exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+
+/-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`;
+the program's records extend its env without a checker run (`Close.envClose`), and `M` interprets every emitted
+def by its ORIGINAL value (δ). -/
+theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
+    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
+    (accPre : Cached.checkDecls .verified pins pre = .ok envPre) {K kf : Nat}
+    (hok : Close.CloseOk K kf e pre = true) :
+    ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
+      (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        Ev (progOf e) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
+        memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Runs machine startState finishState ∧
+          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
+        DenotesMain M inp v := by
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hok
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
+    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 end Joint
