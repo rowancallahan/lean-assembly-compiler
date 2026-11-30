@@ -103,6 +103,11 @@ partial def auxReach (val : Name → Option Expr) (seen : List Name) : List Name
     | some v => auxReach val (n :: seen) (constsE v ++ rest)
     | none => auxReach val seen rest
 
+/-- a fuel loop's equation (`n.zero`/`n.succ`): its rhs calls `n` itself, so `n.vdef` is rewritten again there -/
+def isLoopEq : Name → Bool
+  | .str _ "zero" | .str _ "succ" => true
+  | _ => false
+
 /-- the generated part of the Lean file (after the prelude) and the names to export -/
 def genLean (pre : List Name) (kf : Nat) (o : List (String × X × X)) : String × List String := Id.run do
   let eqs := dedupT ((allEqs kf o).filter fun t => !pre.contains t.n)
@@ -141,7 +146,7 @@ def genLean (pre : List Name) (kf : Nat) (o : List (String × X × X)) : String 
           match t.n with
           | .str p _ =>
             if o.any (fun e => trName e.1 == p) then
-              s!"by\n  {if t.Ts.isEmpty then "" else s!"intro {xs}\n  "}try simp only [{simpSet}]\n  rw [{leanName p}.«vdef»]\n  try simp only [{simpSet}]\n  try rfl"
+              s!"by\n  {if t.Ts.isEmpty then "" else s!"intro {xs}\n  "}rw [{leanName p}.«vdef»]\n  try simp only [{simpSet}]\n  {if isLoopEq t.n then s!"try rw [{leanName p}.«vdef»]\n  " else ""}try rfl"
             else if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl"
           | _ => "rfl"
     src := src ++ s!"theorem {n} : {thmStmtS t} :=\n  {pf}\n"

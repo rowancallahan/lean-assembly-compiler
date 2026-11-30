@@ -1,4 +1,5 @@
 import Lean
+set_option linter.all false
 -- DENOTES-4: the GENERAL prelude (no program): TinyS's prelude without m/m_eq, plus buffers, u64_mod, bitwise/shift
 -- ops, ==/Nat ite, general rd/put/bget/bset, and the Nat recursion equations the bridge evaluates literals with.
 -- Export (lean4export v4.35.0-rc3), every declaration of this file:
@@ -369,23 +370,22 @@ def «k».«8991589803699744346» : ((x0 : @«Nat») → ((x1 : (@«List».{0} @
 theorem «lq».«zero» : ∀ (x0 : (@«List».{0} @«UInt8»)) (x1 : @«UInt64»), (@Eq.{1} @«UInt64» (@«lq» (nat_lit 0) x0 x1) x1) :=
   by
   intro x0 x1
-  try simp only [«deq».«u64», «deq».«nat»]
   rw [«lq».«vdef»]
   try simp only [«deq».«u64», «deq».«nat»]
+  try rw [«lq».«vdef»]
   try rfl
 theorem «lq».«succ» : ∀ (x0 : @«Nat») (x1 : (@«List».{0} @«UInt8»)) (x2 : @«UInt64»), (@Eq.{1} @«UInt64» (@«lq» (@«Nat».«succ» x0) x1 x2) (@«k».«8991589803699744346» (@«Nat».«succ» x0) x1 x2 x0 (@«HAdd».«hAdd».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHAdd».{0} @«UInt64» @«instAddUInt64») x2 (@«rd» x1 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0))))))) :=
   by
   intro x0 x1 x2
-  try simp only [«k».«8991589803699744346», «deq».«u64», «deq».«nat»]
   rw [«lq».«vdef»]
   try simp only [«k».«8991589803699744346», «deq».«u64», «deq».«nat»]
+  try rw [«lq».«vdef»]
   try rfl
 theorem «k».«8991589803699744346».«eq» : ∀ (x0 : @«Nat») (x1 : (@«List».{0} @«UInt8»)) (x2 : @«UInt64») (x3 : @«Nat») (x4 : @«UInt64»), (@Eq.{1} @«UInt64» (@«k».«8991589803699744346» x0 x1 x2 x3 x4) (@«lq» x3 x1 (@«HMul».«hMul».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHMul».{0} @«UInt64» @«instMulUInt64») x4 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 2) (@«UInt64».«instOfNat» (nat_lit 2)))))) :=
   fun x0 x1 x2 x3 x4 => rfl
 theorem «m».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} (@«List».{0} @«UInt8») (@«m» x0) (@«put» (@«List».«nil».{0} @«UInt8») (@«lq» (@«OfNat».«ofNat».{0} @«Nat» (nat_lit 3) (@«instOfNatNat» (nat_lit 3))) x0 (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 1) (@«UInt64».«instOfNat» (nat_lit 1))))))) :=
   by
   intro x0
-  try simp only [«deq».«u64», «deq».«nat»]
   rw [«m».«vdef»]
   try simp only [«deq».«u64», «deq».«nat»]
   try rfl

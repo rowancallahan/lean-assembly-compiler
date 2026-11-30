@@ -1,4 +1,5 @@
 import Lean
+set_option linter.all false
 -- DENOTES-4: the GENERAL prelude (no program): TinyS's prelude without m/m_eq, plus buffers, u64_mod, bitwise/shift
 -- ops, ==/Nat ite, general rd/put/bget/bset, and the Nat recursion equations the bridge evaluates literals with.
 -- Export (lean4export v4.35.0-rc3), every declaration of this file:
@@ -368,7 +369,6 @@ def «kb».«8030087361854144258t» : ((x0 : (@«List».{0} @«UInt8»)) → @«
 theorem «m».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} (@«List».{0} @«UInt8») (@«m» x0) (@«put» (@«List».«nil».{0} @«UInt8») (@«ite».{1} @«UInt64» (@«Eq».{1} @«Bool» (@«BEq».«beq».{0} @«UInt64» (@«instBEqOfDecidableEq».{0} @«UInt64» @«instDecidableEqUInt64») (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) @«Bool».«true») (@«deq».«u64» (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) (@«kb».«8030087361854144258t» x0) (@«kb».«8030087361854144258e» x0)))) :=
   by
   intro x0
-  try simp only [«kb».«8030087361854144258e», «kb».«8030087361854144258t», «deq».«u64», «deq».«nat»]
   rw [«m».«vdef»]
   try simp only [«kb».«8030087361854144258e», «kb».«8030087361854144258t», «deq».«u64», «deq».«nat»]
   try rfl
