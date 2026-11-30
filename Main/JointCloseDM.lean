@@ -11,9 +11,9 @@ universe w
 
 /-- **the end-to-end theorem on DeepMind ARM, checker-free per program.** Assumptions:
 * the one prelude fact `Close.PreludeOk pre envPre` (checked once by check_prelude.sh);
-* the compiler accepts the source (`emitXs src = .ok o`), and the program-only check `Close.ProgCkE` holds
-  (the conjuncts of `ProgCkN` not yet proved for every accepted program);
-Conclusion: a con-leche model `M` of the prelude env extended by the program's records, with
+* the compiler accepts the source (`emitXs src = .ok o`), and `Close.SufOften o` holds (`ProgCkN`'s `allSuf`
+  conjunct at arbitrarily large fuels: the one conjunct not yet proved for every accepted program);
+Conclusion: for some fuel `kf`, a con-leche model `M` of the prelude env extended by the program's records, with
 * δ for every emitted def;
 * whenever `o`'s main has value `v` on `inp`, the code `compileNano` produces from `src` finishes with output `v` (`Finishes`: the full `CompileCorrect` run) on the DeepMind AArch64
   machine (loader contract `LoaderMaps`);
@@ -21,8 +21,8 @@ Conclusion: a con-leche model `M` of the prelude env extended by the program's r
 theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkE K kf o = true) :
-    ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
+    (hsuf : Close.SufOften o) :
+    ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : Proven.Top.armDM.State) (call : Call),
@@ -33,7 +33,7 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes Proven.Top.armDM startState call v finishState) ∧
         DenotesMainV M inp v :=
-  nano_close_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hpre hprog
+  nano_close_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hpre hsuf
 
 #print axioms joint_close_dm
 

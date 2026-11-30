@@ -503,3 +503,377 @@ end
 
 
 end emitInd
+
+theorem allC_piX {P : String → Bool} (hc : ∀ c ∈ emitConsts, P c = true) (r : Sh) :
+    ∀ ps : List Ps, allC P (piX ps (shTy r)) = true
+  | [] => allC_shTy hc r
+  | p :: ps => by
+    show (allC P (shTy (psSh p)) && allC P (piX ps (shTy r))) = true
+    simp [allC_shTy hc, allC_piX hc r ps]
+
+theorem allC_lamX {P : String → Bool} (hc : ∀ c ∈ emitConsts, P c = true) {b : X} (hb : allC P b = true) :
+    ∀ ps : List Ps, allC P (lamX ps b) = true
+  | [] => hb
+  | p :: ps => by
+    show (allC P (shTy (psSh p)) && allC P (lamX ps b)) = true
+    simp [allC_shTy hc, allC_lamX hc hb ps]
+
+theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X} {P : String → Bool}
+    (hc : ∀ c ∈ emitConsts, P c = true) (hd : ∀ d ∈ ds, P (nameS d.name) = true) (hs : P (nameS di.name) = true)
+    (h : emitDef ds nat di b = some (ty, v)) : allC P v = true ∧ allC P ty = true := by
+  have hty := emitDef_ty h
+  rw [hty]
+  refine ⟨?_, allC_piX hc _ _⟩
+  unfold emitDef at h
+  dsimp only at h
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+    = cx at h
+  have hmono : ∀ c, CQ cx c = true → P c = true := by
+    intro c hq
+    simp only [CQ, Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hq
+    rcases hq with (hq | ⟨d, hdm, rfl⟩) | hq
+    · exact hc c hq
+    · rw [← hcx] at hdm; exact hd d hdm
+    · have : c = nameS di.name := by rw [← hcx] at hq; simpa using hq
+      subst this; exact hs
+  split at h
+  · rename_i z s
+    split at h
+    · cases h
+    simp only [bind, Option.bind] at h
+    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    · cases h
+    rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+      simp only at h
+    · cases h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      have h1 := allC_mono hmono _ (emit_cq z _ _ _ _ hz)
+      have h2 := allC_mono hmono _ (emit_cq s _ _ _ _ hs')
+      refine allC_lamX hc ?_ _
+      have hN := hc "Nat" (by decide); have hNc := hc "Nat.casesOn" (by decide)
+      simp [allC_apps, allC, allC_shTy hc, hN, hNc, h1, h2]
+    · cases h
+  · simp only [bind, Option.bind] at h
+    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    · cases h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact allC_lamX hc (allC_mono hmono _ (emit_cq b _ _ _ _ hb)) _
+    · cases h
+
+theorem dotFree_of_reserved {s : String} (h : reserved s = false) : DotFree s := by
+  intro ch hch heq
+  subst heq
+  exact Bridge.Gen.ProgAll.nodot_of_reserved h hch
+
+theorem srcOk_dotFree (D : List String) {c : String} (h : DotFree c) : srcOk D c = true := by
+  unfold srcOk
+  split
+  · simpa using h
+  · exact nmOk_dotFree h
+
+/-- **(A)**: every constant of an emitted program's terms (types and values) is `nmOk` after `renX (renDom o)` -/
+theorem emitXs_allC_nmOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∀ e ∈ o, allC nmOk (renX (renDom o) e.2.2) = true ∧ allC nmOk (renX (renDom o) e.2.1) = true := by
+  have hres := (Bridge.Gen.ProgAll.emitXs_names h).2
+  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, _, _, hlen, _⟩ := emitXs_inv h
+  have he' := emitAllL_spec (show emitAllL ds 0 _ as _ = some o from he)
+  have hD : ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+      emitDef ds nat di b = some (ty, v) := by
+    intro j hj
+    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := he'.2 j hj
+    exact ⟨di, ty, v, nat, b, by simpa using e1, e2, e3⟩
+  have hdf : ∀ (di : DefI) (ty v : X) (j : Nat), o[j]? = some (nameS di.name, ty, v) → DotFree (nameS di.name) := by
+    intro di ty v j hj
+    exact dotFree_of_reserved (hres _ (List.mem_of_getElem? hj))
+  have hc : ∀ c ∈ emitConsts, srcOk (renDom o) c = true := by
+    intro c hc
+    unfold srcOk
+    split
+    · rename_i hcon
+      have hm := List.contains_iff_mem.mp hcon
+      simp only [renDom, List.mem_filter, List.mem_map] at hm
+      obtain ⟨⟨e, he, rfl⟩, -⟩ := hm
+      simpa using dotFree_of_reserved (hres e he)
+    · exact nmOk_emitConsts c hc
+  intro e hm
+  obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
+  have hjo := he'.1
+  obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hD j (by omega)
+  rw [List.getElem?_eq_getElem hj, hje] at e2
+  cases e2
+  have hd : ∀ d ∈ ds, srcOk (renDom o) (nameS d.name) = true := by
+    intro d hd
+    obtain ⟨k, hk, hkd⟩ := List.getElem_of_mem hd
+    obtain ⟨di', ty', v', nat', b', f1, f2, f3⟩ := hD k (by omega)
+    rw [List.getElem?_eq_getElem hk, hkd] at f1
+    cases f1
+    exact srcOk_dotFree _ (hdf d ty' v' k f2)
+  have hs : srcOk (renDom o) (nameS di.name) = true :=
+    srcOk_dotFree _ (hdf di ty v j (by rw [List.getElem?_eq_getElem hj, hje]))
+  obtain ⟨h1, h2⟩ := emitDef_allC hc hd hs e3
+  exact ⟨allC_renX _ _ h1, allC_renX _ _ h2⟩
+
+/-! ## (B): the self-call form of an emitted loop body -/
+
+theorem selfOk_free (nS : String) : ∀ (x : X) (d : Nat), allC (fun c => c != nS) x = true → selfOk nS x d = true
+  | .bv _, _, _ | .nat _, _, _ => rfl
+  | .c n _, _, h => h
+  | .app f a, d, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp [selfOk, selfOk_free nS f d h.1, selfOk_free nS a d h.2]
+  | .lam t b, d, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp [selfOk, selfOk_free nS t d h.1, selfOk_free nS b (d+1) h.2]
+  | .pi t b, d, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp [selfOk, selfOk_free nS t d h.1, selfOk_free nS b (d+1) h.2]
+  | .lt _ t v b, d, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp [selfOk, selfOk_free nS t d h.1.1, selfOk_free nS v d h.1.2, selfOk_free nS b (d+1) h.2]
+
+theorem sk_apps {nS : String} {d : Nat} {f : X} {xs : List X} (hf : selfOk nS f d = true)
+    (hx : ∀ x ∈ xs, selfOk nS x d = true) : selfOk nS (ExprSpec.apps f xs) d = true := selfOk_apps nS d xs f hf hx
+
+/-- instantiating a (unused) head binder keeps the self-call form -/
+theorem selfOk_inst (nS : String) : ∀ (c : X) (k e : Nat), k < e → selfOk nS c e = true →
+    selfOk nS (X.inst (.bv 0) k c) (e - 1) = true
+  | .bv i, k, e, _, _ => by
+    unfold X.inst; split
+    · simp [X.lift, selfOk]
+    · rfl
+  | .nat _, _, _, _, _ => rfl
+  | .c _ _, _, _, _, h => h
+  | .app f a, k, e, hk, h => by
+    by_cases hs : Gen.isSelf (some (nS, 0, 0)) e f a = true
+    · rcases f with _ | ⟨n', ls⟩ | _ | _ | _ | _ | _ <;> rcases a with _ | _ | _ | _ | _ | _ | _ <;>
+        first | (simp [Gen.isSelf] at hs; done) | skip
+      rename_i j
+      cases ls with
+      | cons _ _ => simp [Gen.isSelf] at hs
+      | nil =>
+        simp only [Gen.isSelf, Bool.and_eq_true, beq_iff_eq] at hs
+        obtain ⟨rfl, rfl⟩ := hs
+        have hne : ¬ e = k := by omega
+        have h2 : ¬ e < k := by omega
+        simp [X.inst, selfOk, Gen.isSelf, hne, h2]
+    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true, Bool.false_eq_true] at h
+      simp only [X.inst, selfOk, Bool.and_eq_true]
+      have := selfOk_inst nS f k e hk h.1
+      have := selfOk_inst nS a k e hk h.2
+      simp [*]
+  | .lam t b, k, e, hk, h | .pi t b, k, e, hk, h => by
+    simp only [selfOk, Bool.and_eq_true] at h
+    simp only [X.inst, selfOk, Bool.and_eq_true]
+    have h2 := selfOk_inst nS b (k+1) (e+1) (by omega) h.2
+    simp only [Nat.add_sub_cancel] at h2
+    refine ⟨selfOk_inst nS t k e hk h.1, ?_⟩
+    have : e - 1 + 1 = e := by omega
+    rw [this]; exact h2
+  | .lt _ t v b, k, e, hk, h => by
+    simp only [selfOk, Bool.and_eq_true] at h
+    simp only [X.inst, selfOk, Bool.and_eq_true]
+    have h2 := selfOk_inst nS b (k+1) (e+1) (by omega) h.2
+    simp only [Nat.add_sub_cancel] at h2
+    refine ⟨⟨selfOk_inst nS t k e hk h.1.1, selfOk_inst nS v k e hk h.1.2⟩, ?_⟩
+    have : e - 1 + 1 = e := by omega
+    rw [this]; exact h2
+
+/-- no `.call` of the body is to a def named like the loop itself -/
+def ncall (cx : ExprSpec.Cx) (i : Nat) : Bool :=
+  match cx.defs[i]? with
+  | none => true
+  | some d => nameS d.name != cx.self.1
+
+mutual
+def nsc (cx : ExprSpec.Cx) : Na → Bool
+  | .const _ => true
+  | .loc _ _ => true
+  | .bin _ a b => nsc cx a && nsc cx b
+  | .ite _ a b t e => nsc cx a && nsc cx b && nsc cx t && nsc cx e
+  | .letE _ _ _ v b => nsc cx v && nsc cx b
+  | .pair cs => nscL cx cs
+  | .call i as => ncall cx i && nscL cx as
+  | .prim _ as => nscL cx as
+  | .nil _ => true
+  | .loop z s => nsc cx z && nsc cx s
+  | .cont e => nsc cx e
+def nscL (cx : ExprSpec.Cx) : List Na → Bool
+  | [] => true
+  | a :: as => nsc cx a && nscL cx as
+end
+
+/-- the binder context at self-call depth `d`: `d` non-fuel binders pushed over the fuel binder -/
+def BsD (bs : Bs) (d : Nat) : Prop :=
+  ∃ pushed rest, bs = pushed ++ (0, Ps.fuel) :: rest ∧ (∀ b ∈ pushed, ∃ s, b.2 = Ps.sh s) ∧ pushed.length = d
+
+theorem BsD_cons {bs : Bs} {d : Nat} (h : BsD bs d) (s : Nat) (sh : Sh) : BsD ((s, Ps.sh sh) :: bs) (d + 1) := by
+  obtain ⟨pu, re, rfl, hp, rfl⟩ := h
+  refine ⟨(s, Ps.sh sh) :: pu, re, rfl, ?_, by simp⟩
+  intro b hb
+  rcases List.mem_cons.mp hb with rfl | hb
+  · exact ⟨_, rfl⟩
+  · exact hp b hb
+
+theorem findB_fuel {bs : Bs} {d : Nat} (h : BsD bs d) : findB (fun b => b.2 == .fuel) bs = some d := by
+  obtain ⟨pu, re, rfl, hp, rfl⟩ := h
+  induction pu with
+  | nil => simp [findB]
+  | cons b pu ih =>
+    obtain ⟨s, hs⟩ := hp b List.mem_cons_self
+    have := ih (fun b' hb' => hp b' (List.mem_cons_of_mem _ hb'))
+    simp [findB, hs, this]
+
+theorem selfOk_dropHead (nS : String) : ∀ (y : X) (e : Nat), selfOk nS y e = true → selfOk nS y.dropHead e = true
+  | .lt nd t v c, e, h => by
+    unfold X.dropHead
+    split
+    · exact h
+    · simp only [selfOk, Bool.and_eq_true] at h
+      have := selfOk_inst nS _ 0 (e + 1) (by omega) (selfOk_dropHead nS c (e + 1) h.2)
+      simpa using this
+  | .bv _, _, h | .c _ _, _, h | .nat _, _, h | .app _ _, _, h | .lam _ _, _, h | .pi _ _, _, h => by
+    simpa [X.dropHead] using h
+
+section selfInd
+variable {nS : String} (hN : ∀ c ∈ emitConsts, (c != nS) = true)
+include hN
+
+theorem sk_U (d : Nat) : selfOk nS U d = true := selfOk_free nS _ _ (allC_U (P := fun c => c != nS) hN)
+theorem sk_shTy (s : Sh) (d : Nat) : selfOk nS (shTy s) d = true :=
+  selfOk_free nS _ _ (allC_shTy (P := fun c => c != nS) hN s)
+theorem sk_lit (s : Sh) (n d : Nat) : selfOk nS (lit s n) d = true :=
+  selfOk_free nS _ _ (allC_lit (P := fun c => c != nS) hN s n)
+
+theorem sk_binX (op : Nat) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb : selfOk nS b d = true) :
+    selfOk nS (binX op a b) d = true := by
+  have hU := sk_U hN d
+  have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
+  have hh_Eq : ("Eq" != nS) = true := hN "Eq" (by decide)
+  have hh_Bool : ("Bool" != nS) = true := hN "Bool" (by decide)
+  have hh_Bool_true : ("Bool.true" != nS) = true := hN "Bool.true" (by decide)
+  have hh_BEq_beq : ("BEq.beq" != nS) = true := hN "BEq.beq" (by decide)
+  have hh_instBEqOfDecidableEq : ("instBEqOfDecidableEq" != nS) = true := hN "instBEqOfDecidableEq" (by decide)
+  have hh_instDecidableEqNat : ("instDecidableEqNat" != nS) = true := hN "instDecidableEqNat" (by decide)
+  have hh_instDecidableEqUInt64 : ("instDecidableEqUInt64" != nS) = true := hN "instDecidableEqUInt64" (by decide)
+  have hh_instDecidableEqBool : ("instDecidableEqBool" != nS) = true := hN "instDecidableEqBool" (by decide)
+  have hh_LT_lt : ("LT.lt" != nS) = true := hN "LT.lt" (by decide)
+  have hh_instLTNat : ("instLTNat" != nS) = true := hN "instLTNat" (by decide)
+  have hh_instLTUInt64 : ("instLTUInt64" != nS) = true := hN "instLTUInt64" (by decide)
+  have hh_Nat_decLt : ("Nat.decLt" != nS) = true := hN "Nat.decLt" (by decide)
+  have hh_UInt64_decLt : ("UInt64.decLt" != nS) = true := hN "UInt64.decLt" (by decide)
+  have hh_HAdd_hAdd : ("HAdd.hAdd" != nS) = true := hN "HAdd.hAdd" (by decide)
+  have hh_instHAdd : ("instHAdd" != nS) = true := hN "instHAdd" (by decide)
+  have hh_instAddUInt64 : ("instAddUInt64" != nS) = true := hN "instAddUInt64" (by decide)
+  have hh_HSub_hSub : ("HSub.hSub" != nS) = true := hN "HSub.hSub" (by decide)
+  have hh_instHSub : ("instHSub" != nS) = true := hN "instHSub" (by decide)
+  have hh_instSubUInt64 : ("instSubUInt64" != nS) = true := hN "instSubUInt64" (by decide)
+  have hh_HMul_hMul : ("HMul.hMul" != nS) = true := hN "HMul.hMul" (by decide)
+  have hh_instHMul : ("instHMul" != nS) = true := hN "instHMul" (by decide)
+  have hh_instMulUInt64 : ("instMulUInt64" != nS) = true := hN "instMulUInt64" (by decide)
+  have hh_HAnd_hAnd : ("HAnd.hAnd" != nS) = true := hN "HAnd.hAnd" (by decide)
+  have hh_instHAndOfAndOp : ("instHAndOfAndOp" != nS) = true := hN "instHAndOfAndOp" (by decide)
+  have hh_instAndOpUInt64 : ("instAndOpUInt64" != nS) = true := hN "instAndOpUInt64" (by decide)
+  have hh_HOr_hOr : ("HOr.hOr" != nS) = true := hN "HOr.hOr" (by decide)
+  have hh_instHOrOfOrOp : ("instHOrOfOrOp" != nS) = true := hN "instHOrOfOrOp" (by decide)
+  have hh_instOrOpUInt64 : ("instOrOpUInt64" != nS) = true := hN "instOrOpUInt64" (by decide)
+  have hh_HShiftLeft_hShiftLeft : ("HShiftLeft.hShiftLeft" != nS) = true := hN "HShiftLeft.hShiftLeft" (by decide)
+  have hh_instHShiftLeftOfShiftLeft : ("instHShiftLeftOfShiftLeft" != nS) = true := hN "instHShiftLeftOfShiftLeft" (by decide)
+  have hh_instShiftLeftUInt64 : ("instShiftLeftUInt64" != nS) = true := hN "instShiftLeftUInt64" (by decide)
+  have hh_HShiftRight_hShiftRight : ("HShiftRight.hShiftRight" != nS) = true := hN "HShiftRight.hShiftRight" (by decide)
+  have hh_instHShiftRightOfShiftRight : ("instHShiftRightOfShiftRight" != nS) = true := hN "instHShiftRightOfShiftRight" (by decide)
+  have hh_instShiftRightUInt64 : ("instShiftRightUInt64" != nS) = true := hN "instShiftRightUInt64" (by decide)
+  have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
+  have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
+  have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
+  have hh_bnew : ("bnew" != nS) = true := hN "bnew" (by decide)
+  have hh_Nat_casesOn : ("Nat.casesOn" != nS) = true := hN "Nat.casesOn" (by decide)
+  have hh_len_ : ("len'" != nS) = true := hN "len'" (by decide)
+  have hh_rd : ("rd" != nS) = true := hN "rd" (by decide)
+  have hh_len : ("len" != nS) = true := hN "len" (by decide)
+  have hh_put : ("put" != nS) = true := hN "put" (by decide)
+  have hh_bsize : ("bsize" != nS) = true := hN "bsize" (by decide)
+  have hh_bget : ("bget" != nS) = true := hN "bget" (by decide)
+  have hh_bset : ("bset" != nS) = true := hN "bset" (by decide)
+  have hh_bpush : ("bpush" != nS) = true := hN "bpush" (by decide)
+  have hh_UInt8 : ("UInt8" != nS) = true := hN "UInt8" (by decide)
+  have hh_List : ("List" != nS) = true := hN "List" (by decide)
+  have hh_Nat : ("Nat" != nS) = true := hN "Nat" (by decide)
+  have hh_Buf : ("Buf" != nS) = true := hN "Buf" (by decide)
+  have hh_Prod : ("Prod" != nS) = true := hN "Prod" (by decide)
+  have hh_UInt64 : ("UInt64" != nS) = true := hN "UInt64" (by decide)
+  have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
+  have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
+  have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
+  rcases op with _|_|_|_|_|_|_|op <;> simp [binX, ExprSpec.apps, selfOk, hU, ha, hb, Gen.isSelf, *]
+
+theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
+    (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
+    selfOk nS (iteX r n cmp a b t e) d = true := by
+  have hU := sk_U hN d
+  have hr := sk_shTy hN r d
+  have h1 := selfOk_dropHead nS a d ha; have h2 := selfOk_dropHead nS b d hb
+  have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
+  have hh_Eq : ("Eq" != nS) = true := hN "Eq" (by decide)
+  have hh_Bool : ("Bool" != nS) = true := hN "Bool" (by decide)
+  have hh_Bool_true : ("Bool.true" != nS) = true := hN "Bool.true" (by decide)
+  have hh_BEq_beq : ("BEq.beq" != nS) = true := hN "BEq.beq" (by decide)
+  have hh_instBEqOfDecidableEq : ("instBEqOfDecidableEq" != nS) = true := hN "instBEqOfDecidableEq" (by decide)
+  have hh_instDecidableEqNat : ("instDecidableEqNat" != nS) = true := hN "instDecidableEqNat" (by decide)
+  have hh_instDecidableEqUInt64 : ("instDecidableEqUInt64" != nS) = true := hN "instDecidableEqUInt64" (by decide)
+  have hh_instDecidableEqBool : ("instDecidableEqBool" != nS) = true := hN "instDecidableEqBool" (by decide)
+  have hh_LT_lt : ("LT.lt" != nS) = true := hN "LT.lt" (by decide)
+  have hh_instLTNat : ("instLTNat" != nS) = true := hN "instLTNat" (by decide)
+  have hh_instLTUInt64 : ("instLTUInt64" != nS) = true := hN "instLTUInt64" (by decide)
+  have hh_Nat_decLt : ("Nat.decLt" != nS) = true := hN "Nat.decLt" (by decide)
+  have hh_UInt64_decLt : ("UInt64.decLt" != nS) = true := hN "UInt64.decLt" (by decide)
+  have hh_HAdd_hAdd : ("HAdd.hAdd" != nS) = true := hN "HAdd.hAdd" (by decide)
+  have hh_instHAdd : ("instHAdd" != nS) = true := hN "instHAdd" (by decide)
+  have hh_instAddUInt64 : ("instAddUInt64" != nS) = true := hN "instAddUInt64" (by decide)
+  have hh_HSub_hSub : ("HSub.hSub" != nS) = true := hN "HSub.hSub" (by decide)
+  have hh_instHSub : ("instHSub" != nS) = true := hN "instHSub" (by decide)
+  have hh_instSubUInt64 : ("instSubUInt64" != nS) = true := hN "instSubUInt64" (by decide)
+  have hh_HMul_hMul : ("HMul.hMul" != nS) = true := hN "HMul.hMul" (by decide)
+  have hh_instHMul : ("instHMul" != nS) = true := hN "instHMul" (by decide)
+  have hh_instMulUInt64 : ("instMulUInt64" != nS) = true := hN "instMulUInt64" (by decide)
+  have hh_HAnd_hAnd : ("HAnd.hAnd" != nS) = true := hN "HAnd.hAnd" (by decide)
+  have hh_instHAndOfAndOp : ("instHAndOfAndOp" != nS) = true := hN "instHAndOfAndOp" (by decide)
+  have hh_instAndOpUInt64 : ("instAndOpUInt64" != nS) = true := hN "instAndOpUInt64" (by decide)
+  have hh_HOr_hOr : ("HOr.hOr" != nS) = true := hN "HOr.hOr" (by decide)
+  have hh_instHOrOfOrOp : ("instHOrOfOrOp" != nS) = true := hN "instHOrOfOrOp" (by decide)
+  have hh_instOrOpUInt64 : ("instOrOpUInt64" != nS) = true := hN "instOrOpUInt64" (by decide)
+  have hh_HShiftLeft_hShiftLeft : ("HShiftLeft.hShiftLeft" != nS) = true := hN "HShiftLeft.hShiftLeft" (by decide)
+  have hh_instHShiftLeftOfShiftLeft : ("instHShiftLeftOfShiftLeft" != nS) = true := hN "instHShiftLeftOfShiftLeft" (by decide)
+  have hh_instShiftLeftUInt64 : ("instShiftLeftUInt64" != nS) = true := hN "instShiftLeftUInt64" (by decide)
+  have hh_HShiftRight_hShiftRight : ("HShiftRight.hShiftRight" != nS) = true := hN "HShiftRight.hShiftRight" (by decide)
+  have hh_instHShiftRightOfShiftRight : ("instHShiftRightOfShiftRight" != nS) = true := hN "instHShiftRightOfShiftRight" (by decide)
+  have hh_instShiftRightUInt64 : ("instShiftRightUInt64" != nS) = true := hN "instShiftRightUInt64" (by decide)
+  have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
+  have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
+  have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
+  have hh_bnew : ("bnew" != nS) = true := hN "bnew" (by decide)
+  have hh_Nat_casesOn : ("Nat.casesOn" != nS) = true := hN "Nat.casesOn" (by decide)
+  have hh_len_ : ("len'" != nS) = true := hN "len'" (by decide)
+  have hh_rd : ("rd" != nS) = true := hN "rd" (by decide)
+  have hh_len : ("len" != nS) = true := hN "len" (by decide)
+  have hh_put : ("put" != nS) = true := hN "put" (by decide)
+  have hh_bsize : ("bsize" != nS) = true := hN "bsize" (by decide)
+  have hh_bget : ("bget" != nS) = true := hN "bget" (by decide)
+  have hh_bset : ("bset" != nS) = true := hN "bset" (by decide)
+  have hh_bpush : ("bpush" != nS) = true := hN "bpush" (by decide)
+  have hh_UInt8 : ("UInt8" != nS) = true := hN "UInt8" (by decide)
+  have hh_List : ("List" != nS) = true := hN "List" (by decide)
+  have hh_Nat : ("Nat" != nS) = true := hN "Nat" (by decide)
+  have hh_Buf : ("Buf" != nS) = true := hN "Buf" (by decide)
+  have hh_Prod : ("Prod" != nS) = true := hN "Prod" (by decide)
+  have hh_UInt64 : ("UInt64" != nS) = true := hN "UInt64" (by decide)
+  have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
+  have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
+  have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
+  unfold iteX
+  by_cases hcm : cmp = 1 <;> cases n <;>
+    simp [hcm, ExprSpec.apps, selfOk, hU, hr, ha, hb, ht, he, h1, h2, Gen.isSelf, *]
+end selfInd
