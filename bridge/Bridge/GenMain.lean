@@ -150,9 +150,8 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {eqs : List (Expr × Expr)} (hsem : ∀ M : Model V env, CvalParams M → TabOk M tab ∧ EqsOk M eqs)
     (hthms : ThmsOk ds tab eqs thms)
     (hsf : sigFlatB o = true) (hprog : ProgOk o kf thms)
-    (htabG : ∀ n hd, GenTabs.tabG n = some hd → tab n = some hd) (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
-    (hGall : ∀ t ∈ GenTabs.thmsAll, t ∈ thms) (hK : GenIte.KbHeads tab thms) (hbuf : (LU64C, trS .bf) ∈ eqs)
-    (hbuf2 : (trS .bf, LU64C) ∈ eqs) (hlev : GenIte.levEq ∈ eqs)
+    (htabG : ∀ n hd, GenTabs.tabG n = some hd → tab n = some hd) (heqsG : ∀ p ∈ GenTabs.eqsG, p ∈ eqs)
+    (hGall : ∀ t ∈ GenTabs.thmsAll, t ∈ thms) (hK : GenIte.KbHeads tab thms)
     (hm : xsh (sigOf o) kf [.ls] NanoTiny.mainX = some .ls) :
     ∃ M : Model V env, CvalParams M ∧
       ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
@@ -163,6 +162,10 @@ theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
   obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
   obtain ⟨htab, heqs⟩ := hsem M hP
+  have heqsE := GenTabs.heqsE_of heqsG
+  have hbuf := GenTabs.hbuf_of heqsG
+  have hbuf2 := GenTabs.hbuf2_of heqsG
+  have hlev := GenTabs.hlev_of heqsG
   refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
   exact GenR.general M φ (encB := encBuf) (cases_frag accepted hP hnat htab heqs hthms (sigFlat_of hsf) hprog
     (GenTabs.htabE_of htabG) heqsE (GenTabs.hGI_of hGall) hK (GenTabs.htabI_of htabG) (GenTabs.htabN_of htabG)

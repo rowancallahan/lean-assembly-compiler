@@ -427,3 +427,19 @@ have no heads in the tab. Fix:
 - `fst_mk.<l>.<r>` / `snd_mk.<l>.<r>` (`GenNorm.fstMkT/sndMkT`, with recursive `shN`) are now emitted per
   `Prod.casesOn` in `auxEqs`, so the generator stores exactly the shapes a program uses. They are gone from `thmsI`.
 - Still limited: `ite` must return a base shape, because the ite equations are stored per base shape.
+
+### 8.12 `general_frag` at a glance (current)
+For any emitted program `o` and any stream `ds`:
+- con-leche accepts `ds`, and `natPin ds`;
+- `hsem`: in every `CvalParams` model, `TabOk M tab ∧ EqsOk M eqs`;
+- `ThmsOk ds tab eqs thms`: every Thm in `thms` is stored in `ds` and well-formed;
+- program checks: `sigFlatB o`, `ProgOk o kf thms`, and the main's `xsh` check `hm`;
+- inclusions: `GenTabs.tabG ⊆ tab`, `GenTabs.eqsG ⊆ eqs`, `GenTabs.thmsAll ⊆ thms`;
+- `KbHeads tab thms`: the ite-branch aux defs are tab heads.
+
+Conclusion: in a model, every run `Ev (progOf o) [.l inp] mainX (.l out)` makes `tr mainX` denote, at the input's
+encoding, the output's encoding.
+
+EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
+- the two `Buf` pairs follow from the stored `buf_eq`;
+- `levEq` holds by `GenIte.levEq_ok`.

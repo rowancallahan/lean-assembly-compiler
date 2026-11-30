@@ -17,6 +17,19 @@ def headsX : List (Name × Head) := (nm "len'", lenNHead) :: GenBits.headsB ++ G
 
 def tabG : Tab := fun n => match NanoLDen.tab n with | some h => some h | none => headsX.lookup n
 
+/-- the type equations the general theorem uses: the prelude's, `List UInt64 ↔ Buf`, and the level equation -/
+def eqsG : List (Expr × Expr) :=
+  NanoLDen.eqs ++ [(GenBuf.LU64C, Bridge.GenNorm.trS .bf), (Bridge.GenNorm.trS .bf, GenBuf.LU64C), GenIte.levEq]
+
+section
+variable {eqs : List (Expr × Expr)} (h : ∀ p ∈ eqsG, p ∈ eqs)
+include h
+theorem heqsE_of : ∀ p ∈ NanoLDen.eqs, p ∈ eqs := fun p hp => h p (List.mem_append_left _ hp)
+theorem hbuf_of : (GenBuf.LU64C, Bridge.GenNorm.trS .bf) ∈ eqs := h _ (by simp [eqsG])
+theorem hbuf2_of : (Bridge.GenNorm.trS .bf, GenBuf.LU64C) ∈ eqs := h _ (by simp [eqsG])
+theorem hlev_of : GenIte.levEq ∈ eqs := h _ (by simp [eqsG])
+end
+
 def thmsAll : List Thm := GenIte.thmsI ++ GenLenN.thmsN ++ GenBits.thmsB ++ GenBuf.thmsBuf
 
 theorem tabE_sub : ∀ n hd, NanoLDen.tab n = some hd → tabG n = some hd := fun n hd h => by simp [tabG, h]
