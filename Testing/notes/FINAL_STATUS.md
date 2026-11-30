@@ -10,7 +10,7 @@ Maintained by INTEGRATOR. One branch on which the final theorems build; contribu
 | keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
 | keep_round1_progck-alt-a2 | ae3b0985 | ProgCk: heads / m∈recNames / names / thmIn dropped, defIn → shapeB (Close/Heads, Orig, Stored) |
 | keep_round1_pathnames | f7a1e882 | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice |
-| keep_round1_progck-alt-b-pn2 | 42b5cdae | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
+| keep_round1_progck-alt-b-pn2 | effdde8 | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
 
 Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` @ae3b0985 (ALT-B wrote
 it against the pre-ALT-A2 conjunct list); Main/Joint*.lean take `ProgCkN'` + `FullOk` + `DFOrder`.
@@ -32,9 +32,9 @@ PENDING (first build of this merge line dispatched to the PIPE runners; this sec
 ```
 theorem nano_close (V) [SetTheory V] {machine} {compile}
     (H : CompileCorrect machine compile) (src : List UInt8) {o}
-    (_hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    (hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {pre envPre} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkN' K kf o = true)
+    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
     (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ φ ρ, Denotes M.cval _ φ ρ (tr (genDef d).val) (M.cval (trName d.1) φ)) ∧
@@ -52,14 +52,13 @@ theorem nano_close (V) [SetTheory V] {machine} {compile}
 
 Target: only `Close.PreludeOk pre envPre` and `emitXs src = .ok o`.
 
-Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCkN' K kf o = true`, `hfull : FullOk K kf (renameProg o)`,
-`hdf : DFOrder kf (renameProg o)` (with free `K kf`). `ProgCkN' = (renDom o ∌ builtins) ∧ ProgCk' (renameProg o)`; `ProgCk'` is
-`ProgCk` without `allSuf`.
+Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCk' K kf (renameProg o) = true`,
+`hfull : FullOk K kf (renameProg o)`, `hdf : DFOrder kf (renameProg o)` (with free `K kf`). `ProgCk'` is `ProgCk` without `allSuf`
+(8 conjuncts, listed below).
 
 | hypothesis / conjunct | removed by | state |
 |---|---|---|
 | `chkD o` | ENTRY-SRC (Joint edit: entrySrc compiles the source) | edit not received yet |
-| ProgCkN': `(renDom o).all (¬ builtin)` | EXPR-1 (`ProgAll.emitXs_renDom`) | lemma merged; not yet substituted |
 | ProgCk': `(recNames R).all closeName` | ALT-C (C1 `recNames_root` + PreOk) | open |
 | ProgCk': `(recNames R).Nodup` | ALT-C | open |
 | ProgCk': `R.all (g.all (hdB tabF))` | ALT-A | open |
@@ -72,7 +71,7 @@ Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCkN' K kf 
 | ProgCk': `kbOkB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
 | `K`, `kf` free | fixed once allSuf/thmOk are proved for a concrete fuel | open |
 
-Already removed (was a hypothesis, now derived in `close_frag`): `allEqs ⊆ basePreEqs ∪ thmIn R` (ALT-A2, Close/Stored `stored_rec`), `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
+Already removed: `(renDom o).all (¬ builtin)` (EXPR-1 `ProgAll.emitXs_renDom`, applied in Joint). Derived in `close_frag`: `allEqs ⊆ basePreEqs ∪ thmIn R` (ALT-A2, Close/Stored `stored_rec`), `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
 
 ## Checks after each merge
 
