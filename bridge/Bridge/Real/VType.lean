@@ -73,6 +73,15 @@ def iteCond (r : X → Option Sh) (c d : X) : Bool :=
       r a = some .uw ∧ r b = some .uw) ∨
       (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ decHead d = "Nat.decLt" ∧
       r a = some .nt ∧ r b = some .nt))
+  | (.c "Eq" ls, [Bo, q, tt]) =>
+    match spine q with
+    | (.c "BEq.beq" ls', [T, I, a, b]) =>
+      decide (ls = [1] ∧ Bo = .c "Bool" [] ∧ tt = .c "Bool.true" [] ∧ ls' = [0] ∧ decHead d = "instDecidableEqBool" ∧
+        ((T = U ∧ I = apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []] ∧
+          r a = some .uw ∧ r b = some .uw) ∨
+         (T = .c "Nat" [] ∧ I = apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []] ∧
+          r a = some .nt ∧ r b = some .nt)))
+    | _ => false
   | _ => false
 
 theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' e = some s) {c d : X}
@@ -83,6 +92,14 @@ theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' 
     rcases hc with ⟨h1, h2, h3, h4, h5, h6⟩ | ⟨h1, h2, h3, h4, h5, h6⟩
     · exact .inl ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
     · exact .inr ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
+  · split at hc
+    · simp only [decide_eq_true_eq] at hc ⊢
+      obtain ⟨h1, h2, h3, h4, h5, hc⟩ := hc
+      refine ⟨h1, h2, h3, h4, h5, ?_⟩
+      rcases hc with ⟨g1, g2, g3, g4⟩ | ⟨g1, g2, g3, g4⟩
+      · exact .inl ⟨g1, g2, h _ _ g3, h _ _ g4⟩
+      · exact .inr ⟨g1, g2, h _ _ g3, h _ _ g4⟩
+    · cases hc
   · cases hc
 
 /-- application spines: the shape of a constant-headed spine, with `rec` for the subterms -/

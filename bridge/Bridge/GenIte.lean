@@ -513,6 +513,29 @@ theorem den_ite_swap {env : Env} {M : Model V env} {φ ρ} {H T0 Lh Dh P Q a1 a2
         have dd' := den_apps_last2 (L := []) (f1 := a2) (f2 := b2) (by simpa [Engine.apps] using dd) ha1 ha2 hb1 hb2
         exact den_apps dF (.cons d0 (.cons (by simpa [Engine.apps] using dc') (.cons (by simpa [Engine.apps] using dd') dz)))
 
+/-- the same for an `==` condition `Eq Bo (beq P Q a b) tt` and its instance `deq a b` -/
+theorem den_ite_swapEq {env : Env} {M : Model V env} {φ ρ} {H T0 Eh Bo Bh P Q tt Dh a1 a2 b1 b2 K1 K2 : Expr} {X Xa Xb : V}
+    (hd : Denotes M.cval env φ ρ (Engine.apps H [T0, Engine.apps Eh [Bo, Engine.apps Bh [P, Q, a1, b1], tt],
+      Engine.apps Dh [a1, b1], K1, K2]) X)
+    (ha1 : Denotes M.cval env φ ρ a1 Xa) (ha2 : Denotes M.cval env φ ρ a2 Xa)
+    (hb1 : Denotes M.cval env φ ρ b1 Xb) (hb2 : Denotes M.cval env φ ρ b2 Xb) :
+    Denotes M.cval env φ ρ (Engine.apps H [T0, Engine.apps Eh [Bo, Engine.apps Bh [P, Q, a2, b2], tt],
+      Engine.apps Dh [a2, b2], K1, K2]) X := by
+  obtain ⟨F, zs, dF, dz, rfl⟩ := apps_inv hd
+  cases dz with
+  | cons d0 dz => cases dz with
+    | cons dc dz => cases dz with
+      | cons dd dz =>
+        obtain ⟨G, ws, dG, dw, rfl⟩ := apps_inv dc
+        cases dw with
+        | cons w0 dw => cases dw with
+          | cons wq dw =>
+            have wq' := den_apps_last2 (L := [P, Q]) (f1 := a2) (f2 := b2) (by simpa [Engine.apps] using wq) ha1 ha2 hb1 hb2
+            have dc' : Denotes M.cval env φ ρ (Engine.apps Eh [Bo, Engine.apps Bh [P, Q, a2, b2], tt]) _ :=
+              den_apps dG (.cons w0 (.cons (by simpa [Engine.apps] using wq') dw))
+            have dd' := den_apps_last2 (L := []) (f1 := a2) (f2 := b2) (by simpa [Engine.apps] using dd) ha1 ha2 hb1 hb2
+            exact den_apps dF (.cons d0 (.cons dc' (.cons (by simpa [Engine.apps] using dd') dz)))
+
 theorem apps_spine : ∀ e : X, ExprSpec.apps (ExprSpec.spine e).1 (ExprSpec.spine e).2 = e
   | .app f a => by
     have := apps_spine f
@@ -527,6 +550,14 @@ theorem trName_lt : trName "LT.lt" = nm2 "LT" "lt" := by decide +kernel
 theorem trName_iltu : trName "instLTUInt64" = nm "instLTUInt64" := by decide +kernel
 theorem trName_declt : trName "UInt64.decLt" = nm2 "UInt64" "decLt" := by decide +kernel
 theorem natName_eq : natName = nm "Nat" := rfl
+theorem trName_eqq : trName "Eq" = nm "Eq" := by decide +kernel
+theorem trName_beq : trName "BEq.beq" = nm2 "BEq" "beq" := by decide +kernel
+theorem trName_ibeq : trName "instBEqOfDecidableEq" = nm "instBEqOfDecidableEq" := by decide +kernel
+theorem trName_ideqU : trName "instDecidableEqUInt64" = nm "instDecidableEqUInt64" := by decide +kernel
+theorem trName_ideqn : trName "instDecidableEqNat" = nm "instDecidableEqNat" := by decide +kernel
+theorem trName_ideqb : trName "instDecidableEqBool" = nm "instDecidableEqBool" := by decide +kernel
+theorem trName_bool : trName "Bool" = nm "Bool" := by decide +kernel
+theorem trName_btrue : trName "Bool.true" = nm2 "Bool" "true" := by decide +kernel
 theorem trName_iltn : trName "instLTNat" = nm "instLTNat" := by decide +kernel
 theorem trName_decltn : trName "Nat.decLt" = nm2 "Nat" "decLt" := by decide +kernel
 
@@ -541,6 +572,21 @@ theorem decHead_eq {d : X} {n : String} (h : decHead d = n) (hn : n ≠ "") :
 
 theorem N_c {Γ : List Sh} {n : String} {ls : List Nat} : N Γ (.c n ls) = .const (trName n) (ls.map trLevel) := rfl
 
+theorem decOf_eqU {n m : Name} {us vs : List Level} {T Bo I na nb tt nd : Expr} (hT : T = .const (trName "UInt64") []) :
+    decOf (Engine.apps (.const n us) [Bo, Engine.apps (.const m vs) [T, I, na, nb], tt]) nd =
+      Engine.apps (.const (nm2 "deq" "u64") []) [na, nb] := by
+  subst hT
+  have h1 : trName "UInt64" = nm "UInt64" := by decide +kernel
+  have h2 : (nm "UInt64" = nm "Nat") = False := by simp [nm]
+  simp [decOf, Engine.apps, h1, h2]
+
+theorem decOf_eqN {n m : Name} {us vs : List Level} {T Bo I na nb tt nd : Expr} (hT : T = .const (trName "Nat") []) :
+    decOf (Engine.apps (.const n us) [Bo, Engine.apps (.const m vs) [T, I, na, nb], tt]) nd =
+      Engine.apps (.const (nm2 "deq" "nat") []) [na, nb] := by
+  subst hT
+  have : trName "Nat" = nm "Nat" := by decide +kernel
+  simp [decOf, Engine.apps, this]
+
 theorem decOf_apps {n : Name} {us : List Level} {T I na nb h x y : Expr} :
     decOf (Engine.apps (.const n us) [T, I, na, nb]) (Engine.apps h [x, y]) = Engine.apps h [na, nb] := rfl
 
@@ -550,7 +596,14 @@ theorem ite_shape {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List
     ∃ A B A' B', ((c = ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B] ∧
       d = ExprSpec.apps (.c "UInt64.decLt" []) [A', B'] ∧ xsh sig k Γ A = some .uw ∧ xsh sig k Γ B = some .uw) ∨
       (c = ExprSpec.apps (.c "LT.lt" [0]) [.c "Nat" [], .c "instLTNat" [], A, B] ∧
-      d = ExprSpec.apps (.c "Nat.decLt" []) [A', B'] ∧ xsh sig k Γ A = some .nt ∧ xsh sig k Γ B = some .nt)) ∧
+      d = ExprSpec.apps (.c "Nat.decLt" []) [A', B'] ∧ xsh sig k Γ A = some .nt ∧ xsh sig k Γ B = some .nt) ∨
+      (c = ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0])
+          [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []] ∧
+      d = ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'] ∧ xsh sig k Γ A = some .uw ∧ xsh sig k Γ B = some .uw) ∨
+      (c = ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0])
+          [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B],
+          .c "Bool.true" []] ∧
+      d = ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'] ∧ xsh sig k Γ A = some .nt ∧ xsh sig k Γ B = some .nt)) ∧
       xsh sig k Γ t = some sh ∧ xsh sig k Γ e = some sh ∧ baseSh sh = true ∧ ls = [1] ∧ T = shTy sh := by
   rw [xsh_apps] at hx
   simp only [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
@@ -568,7 +621,19 @@ theorem ite_shape {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List
         · obtain ⟨A', B', rfl⟩ := decHead_eq hd (by decide)
           exact ⟨A, B, A', B', .inl ⟨by rw [← apps_spine c, hsp], rfl, hA, hB⟩, ha, hb, hfa, rfl, rfl⟩
         · obtain ⟨A', B', rfl⟩ := decHead_eq hd (by decide)
-          exact ⟨A, B, A', B', .inr ⟨by rw [← apps_spine c, hsp], rfl, hA, hB⟩, ha, hb, hfa, rfl, rfl⟩
+          exact ⟨A, B, A', B', .inr (.inl ⟨by rw [← apps_spine c, hsp], rfl, hA, hB⟩), ha, hb, hfa, rfl, rfl⟩
+      · rename_i ls' Bo q tt hsp
+        split at hic
+        · rename_i ls2 T2 I A B hsq
+          simp only [decide_eq_true_eq] at hic
+          obtain ⟨rfl, rfl, rfl, rfl, hd, hc⟩ := hic
+          obtain ⟨A', B', rfl⟩ := decHead_eq hd (by decide)
+          have hq : q = ExprSpec.apps (.c "BEq.beq" [0]) [T2, I, A, B] := by rw [← apps_spine q, hsq]
+          subst hq
+          rcases hc with ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩
+          · exact ⟨A, B, A', B', .inr (.inr (.inl ⟨by rw [← apps_spine c, hsp], rfl, hA, hB⟩)), ha, hb, hfa, rfl, rfl⟩
+          · exact ⟨A, B, A', B', .inr (.inr (.inr ⟨by rw [← apps_spine c, hsp], rfl, hA, hB⟩)), ha, hb, hfa, rfl, rfl⟩
+        · cases hic
       · cases hic
     · cases hx
   · cases hx
@@ -597,7 +662,248 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
   | zero => simp [xsh] at hx
   | succ k =>
   obtain ⟨A, B, A', B', hform, ht, he, hfa, rfl, rfl⟩ := ite_shape hx
-  rcases hform with ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩
+  rcases hform with ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩
+  rotate_left 2
+  ·   -- the operands' facts
+      obtain ⟨x, y, hRa, hRb, hbb⟩ : ∃ x y, GenR.R M φ encB o (k + 1) thms vs A (.w x) ∧
+          GenR.R M φ encB o (k + 1) thms vs B (.w y) ∧ bb = (x == y) := by
+        rcases hrb with ⟨ls0, T0, I0, a0, b0, x, y, hc0, -⟩ | ⟨ls0, T0, I0, a0, b0, x, y, hc0, -⟩ |
+            ⟨ls0, ls1, B0, T0, I0, a0, b0, tr0, x, y, hc0, e1, -, h1, h2, hb⟩ | ⟨ls0, ls1, B0, T0, I0, a0, b0, tr0, x, y, hc0, e1, -, h1, h2, hb⟩
+        rotate_left 2
+        · obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hc0
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, hq, -⟩ := h
+          obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hq
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, -, rfl, rfl, -⟩ := h
+          exact ⟨x, y, h1, h2, hb⟩
+        · obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hc0
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, hq, -⟩ := h
+          obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hq
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, -, rfl, rfl, -⟩ := h
+          have := ev_sh hps e1 k .uw hA; simp [valSh] at this
+        all_goals (have := (Bridge.Real.NanoTiny.apps_c_inj hc0).1; simp at this)
+      have hE : ExprSpec.apps (.c "ite" [1]) [shTy sh, ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []],
+          ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'], t, e] =
+          .app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []]))
+            (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e := rfl
+      have hargs := noNC_args hnc
+      rw [Bridge.Real.NanoTiny.spine_c] at hargs
+      have hnc_c := hargs _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      have hnt := hargs t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+      have hne := hargs e (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+      have hcargs := noNC_args hnc_c
+      rw [Bridge.Real.NanoTiny.spine_c] at hcargs
+      have hnq := hcargs _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      have hqargs := noNC_args hnq
+      rw [Bridge.Real.NanoTiny.spine_c] at hqargs
+      have hnA := hqargs A (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      have hnB := hqargs B (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+      rw [hE] at haux ⊢
+      rw [auxEqs] at haux
+      simp only [xsh_mono ht] at haux
+      -- the aux facts
+      have hLt := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (n := "Eq") (by decide)
+        [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []] (.c "Eq" [1]) rfl
+      have hLq := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (n := "BEq.beq") (by decide)
+        [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B] (.c "BEq.beq" [0]) rfl
+      have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
+        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [hLq, h'])))
+      have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
+        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [hLq, h'])))
+      have hkT : auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) true) (vs.map valSh) sh (N (vs.map valSh) t) ∈ thms := haux _ (by simp)
+      have hkE : auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) false) (vs.map valSh) sh (N (vs.map valSh) e) ∈ thms := haux _ (by simp)
+      have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
+      have hauxe : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
+      -- the operands and the branch
+      obtain ⟨Xa, dA, eA⟩ := R_main hnA hRa hfl .uw (xsh_mono hA) hauxA ρ
+      obtain ⟨Xb, dB, eB⟩ := R_main hnB hRb hfl .uw (xsh_mono hB) hauxB ρ
+      have hbr' := R_main (e := if bb then t else e) (by cases bb <;> simpa) hbr hfl sh
+        (by cases bb <;> simpa using xsh_mono (by assumption)) (by cases bb <;> simpa using (by assumption)) ρ
+      -- the branch heads and equations at the env's encodings
+      have hflr : ∀ v ∈ vs.reverse, flatSh (valSh v) = true := fun v hv => hfl v (List.mem_reverse.1 hv)
+      have hTs : ∀ (b : Bool) (rhs : Expr), (auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) (vs.map valSh) sh rhs).Ts =
+          vs.reverse.map (fun v => trS (valSh v)) := by intro b rhs; simp [auxThm, List.map_reverse]
+      have hkb : ∀ (b : Bool) (rhs : Expr), auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) (vs.map valSh) sh rhs ∈ thms →
+          HasTy tab eqs [] (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) []) (vs.reverse.map (encV encB))) (trS sh) ∧
+          Conv tab eqs thms [] (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) []) (vs.reverse.map (encV encB)))
+            (substB (vs.map (encV encB)) rhs) (trS sh) := by
+        intro b rhs hm
+        have hk := hK _ hm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) rfl (by cases b <;> rfl)
+        rw [hTs] at hk
+        refine ⟨hty_kb htabE heqsE hBuf henc htabI hfa hk hflr, ?_⟩
+        have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
+          (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE heqsE htabI henc) _ hflr)
+        have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]
+        simp only [auxThm, e1, substB_apps] at c
+        rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst] at c
+        simpa [List.map_reverse] using c
+      obtain ⟨htT, cT⟩ := hkb true _ hkT
+      obtain ⟨htE, cE⟩ := hkb false _ hkE
+      -- the closed `ite`, then the stored branch equation
+      have hx' := x.toNat_lt; have hy' := y.toNat_lt
+      have ci := conv_iteBeq htabE heqsE hBuf (fun t' h' => hG t' h') htabI hfa x.toNat y.toNat hx' hy' htT htE
+      have hlt : (x.toNat == y.toNat) = (x == y) := by rw [Bool.eq_iff_iff]; simp [beq_iff_eq, UInt64.toNat_inj]
+      obtain ⟨X, d1, d2⟩ : ∃ X, Denotes M.cval env φ ρ (iteTC (trS sh) (eqBC (beqUC (u64ofC (litC x.toNat)) (u64ofC (litC y.toNat))))
+          (deqUC (u64ofC (litC x.toNat)) (u64ofC (litC y.toNat)))
+          (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) true) []) (vs.reverse.map (encV encB)))
+          (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) false) []) (vs.reverse.map (encV encB)))) X ∧
+          Denotes M.cval env φ ρ (substB (vs.map (encV encB)) (N (vs.map valSh) (if bb then t else e))) X := by
+        have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+        cases bb with
+        | true =>
+          have hxy : (x.toNat == y.toNat) = true := by rw [hlt]; exact hbb.symm
+          rw [if_pos hxy] at ci
+          obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
+          exact ⟨X, d1, by simpa using d2⟩
+        | false =>
+          have hxy : ¬ (x.toNat == y.toNat) = true := by rw [hlt, ← hbb]; simp
+          rw [if_neg hxy] at ci
+          obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
+          exact ⟨X, d1, by simpa using d2⟩
+      obtain ⟨Y, dY1, dY2⟩ := hbr'
+      obtain rfl := Denotes_functional d2 dY1
+      refine ⟨X, ?_, dY2⟩
+      -- the normal form of the `ite` at the env is the closed one with the operands in place of their values
+      rw [N]
+      simp only [substB_apps, List.map_cons, List.map_nil]
+      rw [N_spine (n := "Eq") ⟨by decide, by decide⟩ _ (.c "Eq" [1]) rfl,
+        N_spine (n := "instDecidableEqBool") ⟨by decide, by decide⟩ _ (.c "instDecidableEqBool" []) rfl]
+      simp only [List.map_cons, List.map_nil, N_c]
+      rw [N_spine (n := "BEq.beq") ⟨by decide, by decide⟩ _ (.c "BEq.beq" [0]) rfl]
+      simp only [List.map_cons, List.map_nil, N_c, U]
+      rw [N_spine (n := "instBEqOfDecidableEq") ⟨by decide, by decide⟩ _ (.c "instBEqOfDecidableEq" [0]) rfl]
+      simp only [List.map_cons, List.map_nil, N_c]
+      rw [decOf_eqU rfl]
+      rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst]
+      have hT : substB (vs.map (encV encB)) (tr (shTy sh)) = trS sh := trS_sub _ _
+      rw [hT]
+      simp only [substB_apps, List.map_cons, List.map_nil, List.map_reverse]
+      refine den_ite_swapEq (a1 := u64ofC (litC x.toNat)) (b1 := u64ofC (litC y.toNat)) ?_ eA dA eB dB
+      simpa [iteTC, eqBC, beqUC, instBC, deqUC, N, U, trName_ite, trName_eqq, trName_beq, trName_ibeq, trName_ideqU,
+        trName_ideqb, trName_bool, trName_btrue, trName_u64, trLevel, substB, NanoDen.u64C, Engine.apps,
+        List.map_reverse, AddOne.L1, boolTy, boolC] using d1
+  ·   -- the operands' facts
+      obtain ⟨x, y, hRa, hRb, hbb⟩ : ∃ x y, GenR.R M φ encB o (k + 1) thms vs A (.n x) ∧
+          GenR.R M φ encB o (k + 1) thms vs B (.n y) ∧ bb = (x == y) := by
+        rcases hrb with ⟨ls0, T0, I0, a0, b0, x, y, hc0, -⟩ | ⟨ls0, T0, I0, a0, b0, x, y, hc0, -⟩ |
+            ⟨ls0, ls1, B0, T0, I0, a0, b0, tr0, x, y, hc0, e1, -, h1, h2, hb⟩ | ⟨ls0, ls1, B0, T0, I0, a0, b0, tr0, x, y, hc0, e1, -, h1, h2, hb⟩
+        rotate_left 2
+        · obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hc0
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, hq, -⟩ := h
+          obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hq
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, -, rfl, rfl, -⟩ := h
+          have := ev_sh hps e1 k .nt hA; simp [valSh] at this
+        · obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hc0
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, hq, -⟩ := h
+          obtain ⟨-, -, h⟩ := Bridge.Real.NanoTiny.apps_c_inj hq
+          simp only [List.cons.injEq] at h
+          obtain ⟨-, -, rfl, rfl, -⟩ := h
+          exact ⟨x, y, h1, h2, hb⟩
+        all_goals (have := (Bridge.Real.NanoTiny.apps_c_inj hc0).1; simp at this)
+      have hE : ExprSpec.apps (.c "ite" [1]) [shTy sh, ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []],
+          ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'], t, e] =
+          .app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []]))
+            (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e := rfl
+      have hargs := noNC_args hnc
+      rw [Bridge.Real.NanoTiny.spine_c] at hargs
+      have hnc_c := hargs _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      have hnt := hargs t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+      have hne := hargs e (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+      have hcargs := noNC_args hnc_c
+      rw [Bridge.Real.NanoTiny.spine_c] at hcargs
+      have hnq := hcargs _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      have hqargs := noNC_args hnq
+      rw [Bridge.Real.NanoTiny.spine_c] at hqargs
+      have hnA := hqargs A (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      have hnB := hqargs B (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+      rw [hE] at haux ⊢
+      rw [auxEqs] at haux
+      simp only [xsh_mono ht] at haux
+      -- the aux facts
+      have hLt := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (n := "Eq") (by decide)
+        [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []] (.c "Eq" [1]) rfl
+      have hLq := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (n := "BEq.beq") (by decide)
+        [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B] (.c "BEq.beq" [0]) rfl
+      have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
+        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [hLq, h'])))
+      have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
+        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [hLq, h'])))
+      have hkT : auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) true) (vs.map valSh) sh (N (vs.map valSh) t) ∈ thms := haux _ (by simp)
+      have hkE : auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) false) (vs.map valSh) sh (N (vs.map valSh) e) ∈ thms := haux _ (by simp)
+      have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
+      have hauxe : ∀ t' ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) e, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
+      -- the operands and the branch
+      obtain ⟨Xa, dA, eA⟩ := R_main hnA hRa hfl .nt (xsh_mono hA) hauxA ρ
+      obtain ⟨Xb, dB, eB⟩ := R_main hnB hRb hfl .nt (xsh_mono hB) hauxB ρ
+      have hbr' := R_main (e := if bb then t else e) (by cases bb <;> simpa) hbr hfl sh
+        (by cases bb <;> simpa using xsh_mono (by assumption)) (by cases bb <;> simpa using (by assumption)) ρ
+      -- the branch heads and equations at the env's encodings
+      have hflr : ∀ v ∈ vs.reverse, flatSh (valSh v) = true := fun v hv => hfl v (List.mem_reverse.1 hv)
+      have hTs : ∀ (b : Bool) (rhs : Expr), (auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) (vs.map valSh) sh rhs).Ts =
+          vs.reverse.map (fun v => trS (valSh v)) := by intro b rhs; simp [auxThm, List.map_reverse]
+      have hkb : ∀ (b : Bool) (rhs : Expr), auxThm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) (vs.map valSh) sh rhs ∈ thms →
+          HasTy tab eqs [] (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) []) (vs.reverse.map (encV encB))) (trS sh) ∧
+          Conv tab eqs thms [] (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) []) (vs.reverse.map (encV encB)))
+            (substB (vs.map (encV encB)) rhs) (trS sh) := by
+        intro b rhs hm
+        have hk := hK _ hm (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) b) rfl (by cases b <;> rfl)
+        rw [hTs] at hk
+        refine ⟨hty_kb htabE heqsE hBuf henc htabI hfa hk hflr, ?_⟩
+        have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
+          (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE heqsE htabI henc) _ hflr)
+        have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]
+        simp only [auxThm, e1, substB_apps] at c
+        rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst] at c
+        simpa [List.map_reverse] using c
+      obtain ⟨htT, cT⟩ := hkb true _ hkT
+      obtain ⟨htE, cE⟩ := hkb false _ hkE
+      -- the closed `ite`, then the stored branch equation
+      have ci := conv_iteBeqN htabE heqsE hBuf (fun t' h' => hG t' h') htabI hfa x y htT htE
+      obtain ⟨X, d1, d2⟩ : ∃ X, Denotes M.cval env φ ρ (iteTC (trS sh) (eqBC (beqNatC (litC x) (litC y)))
+          (deqNC (litC x) (litC y))
+          (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) true) []) (vs.reverse.map (encV encB)))
+          (Engine.apps (.const (kbname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "ite" [1]) (shTy sh)) (ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B], .c "Bool.true" []])) (ExprSpec.apps (.c "instDecidableEqBool" []) [A', B'])) t) e) false) []) (vs.reverse.map (encV encB)))) X ∧
+          Denotes M.cval env φ ρ (substB (vs.map (encV encB)) (N (vs.map valSh) (if bb then t else e))) X := by
+        have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+        cases bb with
+        | true =>
+          have hxy : (x == y) = true := hbb.symm
+          rw [if_pos hxy] at ci
+          obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
+          exact ⟨X, d1, by simpa using d2⟩
+        | false =>
+          have hxy : ¬ (x == y) = true := by rw [← hbb]; simp
+          rw [if_neg hxy] at ci
+          obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
+          exact ⟨X, d1, by simpa using d2⟩
+      obtain ⟨Y, dY1, dY2⟩ := hbr'
+      obtain rfl := Denotes_functional d2 dY1
+      refine ⟨X, ?_, dY2⟩
+      -- the normal form of the `ite` at the env is the closed one with the operands in place of their values
+      rw [N]
+      simp only [substB_apps, List.map_cons, List.map_nil]
+      rw [N_spine (n := "Eq") ⟨by decide, by decide⟩ _ (.c "Eq" [1]) rfl,
+        N_spine (n := "instDecidableEqBool") ⟨by decide, by decide⟩ _ (.c "instDecidableEqBool" []) rfl]
+      simp only [List.map_cons, List.map_nil, N_c]
+      rw [N_spine (n := "BEq.beq") ⟨by decide, by decide⟩ _ (.c "BEq.beq" [0]) rfl]
+      simp only [List.map_cons, List.map_nil, N_c, U]
+      rw [N_spine (n := "instBEqOfDecidableEq") ⟨by decide, by decide⟩ _ (.c "instBEqOfDecidableEq" [0]) rfl]
+      simp only [List.map_cons, List.map_nil, N_c]
+      rw [decOf_eqN rfl]
+      rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst]
+      have hT : substB (vs.map (encV encB)) (tr (shTy sh)) = trS sh := trS_sub _ _
+      rw [hT]
+      simp only [substB_apps, List.map_cons, List.map_nil, List.map_reverse]
+      refine den_ite_swapEq (a1 := litC x) (b1 := litC y) ?_ eA dA eB dB
+      simpa [iteTC, eqBC, beqNatC, instBC, deqNC, N, U, trName_ite, trName_eqq, trName_beq, trName_ibeq, trName_ideqn,
+        trName_ideqb, trName_bool, trName_btrue, trName_nat, natName_eq, trLevel, substB, Tiny.natC, Engine.apps,
+        List.map_reverse, AddOne.L1, boolTy, boolC] using d1
   rotate_left
   ·   -- the operands' facts
       obtain ⟨x, y, hRa, hRb, hbb⟩ : ∃ x y, GenR.R M φ encB o (k + 1) thms vs A (.n x) ∧

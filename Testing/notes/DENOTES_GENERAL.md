@@ -403,3 +403,17 @@ have no heads in the tab. Fix:
 - The stored equations' Lean `rfl` check covers the difference from the emitted instance, since `dropHead` is
   zeta-reduction of unused `have`s.
 - Excluded now: only `ite` on `==` and nested pairs.
+
+### 8.10 `ite` on `==` (UInt64 and Nat)
+- `iteCond` accepts the emitted `Eq Bool (BEq.beq T (instBEqOfDecidableEq T instDecidableEq{UInt64,Nat}) a b) true`,
+  with an instance headed `instDecidableEqBool`.
+- `N` (`decOf`) replaces that instance with the stored monomorphic `deq.u64 a b` / `deq.nat a b`
+  (`:= instDecidableEqBool _ _`), whose head type is a plain telescope the engine reads.
+- Stored equations, in `thmsI`:
+  - `ite_beq.<s>` and `ite_beqN.<s>`, instances of TinyG's `ite_beq_gen`/`ite_beqN_gen`, restated with `deq.*`;
+  - `beq_zz`/`beq_zs`/`beq_sz`/`beq_ss`, already in TinyG.
+- New heads in `headsI`: `Eq`, `DecidableEq`, `BEq.beq`, `instBEqOfDecidableEq`, `instDecidableEqUInt64`,
+  `instDecidableEqNat`, `Nat.beq`, `deq.u64`, `deq.nat`.
+  - I guessed the level-param names: `u_1` for `Eq` and `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
+  - EXPR-1's CheckGenTabs must confirm them against the export.
+- The fragment now excludes only nested pairs.

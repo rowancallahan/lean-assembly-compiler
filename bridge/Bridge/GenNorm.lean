@@ -44,6 +44,9 @@ Lean's definitional check of the stored equations covers the difference) -/
 def decOf (nc nd : Expr) : Expr :=
   match nc, nd with
   | .app (.app (.app (.app (.const _ _) _) _) na) nb, .app (.app h _) _ => .app (.app h na) nb
+  -- `==`: the monomorphic stored instance `deq.u64` / `deq.nat` (`:= instDecidableEqBool _ _`), whose type the engine reads
+  | .app (.app (.app (.const _ _) _) (.app (.app (.app (.app (.const _ _) T) _) na) nb)) _, _ =>
+    .app (.app (.const (nm2 "deq" (if T = .const (nm "Nat") [] then "nat" else "u64")) []) na) nb
   | _, _ => nd
 
 /-- **the normalizer** -/
