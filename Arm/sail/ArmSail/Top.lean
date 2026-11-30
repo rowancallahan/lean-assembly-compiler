@@ -71,7 +71,7 @@ theorem armSail_step_none {s : St} (hc : Proven.Top.armSail.configured s) {pc : 
   have hn : s.mem.get? p.toNat = none := by
     rw [hpn]; simpa [Proven.Top.armSail, armSailObserve] using h
   have hva : VaOK p.toNat := hpn ▸ vaRam (by omega) (by omega)
-  obtain ⟨e, s', he⟩ := step_none ((pins_spec _).mp hp) p hgp hva (hpn ▸ hal) hn hb hbr
+  have he := step_none ((pins_spec _).mp hp) p hgp hva (hpn ▸ hal) hn hb hbr
   show armSailStep s = none
   have : armSailStep s = stepS s := rfl
   rw [this]; simp [stepS, he]

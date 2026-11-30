@@ -11,27 +11,26 @@ set_option maxHeartbeats 0
 namespace Proven
 
 theorem fetch_none {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
-    (hn : s.mem[pc.toNat]? = none) : ∃ s', fetch () s = .error (.OutOfMemoryRange pc.toNat) s' := by
+    (hn : s.mem[pc.toNat]? = none) : fetch () s = .error (.OutOfMemoryRange pc.toNat) s := by
   obtain ⟨a, b, hp, hx, -⟩ := h.pma
   obtain ⟨pa, hpa⟩ := h.get (r := .pmpaddr_n) (by simp)
   obtain ⟨hal, hlo, hhi⟩ := hok
   have := h.priv; have := h.misa; have := h.mstatus; have := h.pmpcfg; have := h.htif
   have := access0 hal; have := access1 hal; have := aligned_v hal; have := aligned_p hal
   have := in_ram (n := 4) (by decide) hlo hhi
-  refine ⟨_, ?_⟩
   sail_eval [*, hartSupports, matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]
   all_goals rfl
 
 theorem run_none {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
     (hn : s.mem[pc.toNat]? = none) : ∃ e s', run_hart_active 0 s = .error e s' := by
-  obtain ⟨sf, hf⟩ := fetch_none h hpc hok hn
+  have hf := fetch_none h hpc hok hn
   have hd := dispatch_cfg h
   cfg_facts h
   obtain ⟨_, _, _, _, _, _⟩ := h.pma
   have := h.present .pmpaddr_n (by simp)
-  refine ⟨_, _, ?_⟩
-  sail_eval frozen[LeanRV64D.Functions.fetch, LeanRV64D.Functions.dispatchInterrupt] [*]
-  all_goals rfl
+  exact ⟨_, _, by
+    sail_eval frozen[LeanRV64D.Functions.fetch, LeanRV64D.Functions.dispatchInterrupt] [*]
+    all_goals rfl⟩
 
 end Proven
 
