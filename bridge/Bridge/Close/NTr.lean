@@ -116,6 +116,41 @@ def auxRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) : Na
   | i, Γ, .app f a => auxRecs sig kf d (i + 1) Γ f ++ auxRecs sig kf d (i + 1 + size f) Γ a
   | _, _, _ => []
 
+/-- the two operands of an `ite` condition, with their preorder indices (the condition at `i`): `n T I a b` (`<`) or
+`n Bo (m T I a b) tt` (`==`). `N` rebuilds the instance on their N-forms (`decOf`) -/
+def opPos (i : Nat) : X → List (Nat × X)
+  | .app (.app (.app (.app (.c n ls) T) I) a) b =>
+    if n ≠ "Prod.casesOn" ∧ n ≠ "ite" then
+      [(i + 1 + 1 + size (.app (.app (.c n ls) T) I), a), (i + 1 + size (.app (.app (.app (.c n ls) T) I) a), b)]
+    else []
+  | .app (.app (.app (.c n ls) Bo) (.app (.app (.app (.app (.c m vs) T) I) a) b)) tt =>
+    if (n ≠ "Prod.casesOn" ∧ n ≠ "ite") ∧ (m ≠ "Prod.casesOn" ∧ m ≠ "ite") then
+      [(i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + 1 + size (.app (.app (.c m vs) T) I), a),
+       (i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + size (.app (.app (.app (.c m vs) T) I) a), b)]
+    else []
+  | _ => []
+
+theorem opPos_cases (i : Nat) : ∀ c : X, opPos i c = [] ∨
+    (∃ n ls T I a b, (n ≠ "Prod.casesOn" ∧ n ≠ "ite") ∧ c = .app (.app (.app (.app (.c n ls) T) I) a) b ∧
+      opPos i c = [(i + 1 + 1 + size (.app (.app (.c n ls) T) I), a),
+        (i + 1 + size (.app (.app (.app (.c n ls) T) I) a), b)]) ∨
+    (∃ n ls Bo m vs T I a b tt, (n ≠ "Prod.casesOn" ∧ n ≠ "ite") ∧ (m ≠ "Prod.casesOn" ∧ m ≠ "ite") ∧
+      c = .app (.app (.app (.c n ls) Bo) (.app (.app (.app (.app (.c m vs) T) I) a) b)) tt ∧
+      opPos i c = [(i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + 1 + size (.app (.app (.c m vs) T) I), a),
+        (i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + size (.app (.app (.app (.c m vs) T) I) a), b)]) := by
+  intro c
+  unfold opPos
+  split
+  · rename_i n ls T I a b
+    by_cases h : n ≠ "Prod.casesOn" ∧ n ≠ "ite"
+    · exact .inr (.inl ⟨n, ls, T, I, a, b, h, rfl, by simp [h]⟩)
+    · exact .inl (by simp [h])
+  · rename_i n ls Bo m vs T I a b tt
+    by_cases h : (n ≠ "Prod.casesOn" ∧ n ≠ "ite") ∧ (m ≠ "Prod.casesOn" ∧ m ≠ "ite")
+    · exact .inr (.inr ⟨n, ls, Bo, m, vs, T, I, a, b, tt, h.1, h.2, rfl, by simp [h]⟩)
+    · exact .inl (by simp [h])
+  · exact .inl rfl
+
 section
 variable (sig : String → Option (List Sh × Sh)) (kf K : Nat) (tab : Tab) (eqs : List (Expr × Expr))
 
@@ -146,15 +181,17 @@ def nok (d : Name) : Nat → List Sh → X → Bool
       | none => false
     | _ => false
   | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
-    decOk tab eqs (Γ.map trS) K (N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c)
-        (N d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd) &&
-      nok d (i + 4 + size (.app (.c "ite" ls) T)) Γ c && nok d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd &&
+    -- the decision term `dd`: no aux defs of its own (`auxEqs` stores none); the instance `N` builds is `tr dd`
+    -- up to the condition's operands
+    decX tab eqs (Γ.map trS) K
+        ((opPos (i + 4 + size (.app (.c "ite" ls) T)) c).map fun p => (N d p.1 Γ p.2, tr p.2))
+        (N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c)
+        (N d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd) (tr dd) &&
+      nok d (i + 4 + size (.app (.c "ite" ls) T)) Γ c &&
       nok d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t &&
       nok d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f &&
       EngineLam.wfk Γ.length (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t) &&
-      EngineLam.wfk Γ.length (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f) &&
-      -- the decision term has no aux node (`auxEqs` stores none for it)
-      (auxRecs sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd).isEmpty
+      EngineLam.wfk Γ.length (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
   | i, Γ, .app f a => nok d (i + 1) Γ f && nok d (i + 1 + size f) Γ a
 end
 
@@ -177,6 +214,24 @@ theorem Del_append {M : Model V env} {L1 L2 : List (Name × Expr)} : Del M (L1 +
 def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) (i : Nat) (Γ : List Sh)
     (e : X) : Prop :=
   Del M (auxRecs sig kf d i Γ e)
+
+/-- `nok` / `auxRecs` on an application whose head is not special: the two children's -/
+theorem nok_app {sig : String → Option (List Sh × Sh)} {kf K : Nat} {tab : Tab} {eqs : List (Expr × Expr)} {d : Name}
+    {i : Nat} {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
+    (hg : (ExprSpec.spine g).1 = .c n ls) :
+    nok sig kf K tab eqs d i Γ (.app g a) =
+      (nok sig kf K tab eqs d (i + 1) Γ g && nok sig kf K tab eqs d (i + 1 + size g) Γ a) := by
+  refine nok.eq_9 sig kf K tab eqs d i Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c dd t hf => ?_)
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
+
+theorem auxRecs_app {sig : String → Option (List Sh × Sh)} {kf : Nat} {d : Name}
+    {i : Nat} {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
+    (hg : (ExprSpec.spine g).1 = .c n ls) :
+    auxRecs sig kf d i Γ (.app g a) = auxRecs sig kf d (i + 1) Γ g ++ auxRecs sig kf d (i + 1 + size g) Γ a := by
+  refine auxRecs.eq_4 sig kf d i Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c dd t hf => ?_)
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
 
 /-- the casesOn / ite node patterns of `N` -/
 def isCasesP : X → Bool
@@ -288,11 +343,41 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         rw [auxRecs.eq_3] at hdel
         simp only [Del_cons, Del_append] at hdel
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-        obtain ⟨⟨⟨⟨⟨⟨⟨hdec, hokc⟩, hokd⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩, hde⟩ := hok
+        obtain ⟨⟨⟨⟨⟨hdec, hokc⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
         obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨hdc, hdt⟩, hdf⟩ := hdel
-        have hdd : ADel M sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dx := by
-          show Del M _
-          rw [List.isEmpty_iff.mp hde]; intro p hp; cases hp
+        -- the condition's operands: `ntr` on them (subterms of `c`)
+        have hL : ∀ p ∈ (opPos (i + 4 + size (.app (.c "ite" ls) T)) c).map (fun p => (N d p.1 Γ p.2, tr p.2)),
+            ∀ Z, Denotes M.cval env φ ρ p.1 Z → Denotes M.cval env φ ρ p.2 Z := by
+          rcases opPos_cases (i + 4 + size (.app (.c "ite" ls) T)) c with h | ⟨n, ls', T', I', a', b', hn, rfl, h⟩ |
+            ⟨n, ls', Bo, m, vs, T', I', a', b', tt, hn, hm, rfl, h⟩
+          · rw [h]; intro p hp; cases hp
+          · rw [h]
+            rw [nok_app hn (g := .app (.app (.app (.c n ls') T') I') a') rfl,
+              nok_app hn (g := .app (.app (.c n ls') T') I') rfl] at hokc
+            rw [auxRecs_app hn (g := .app (.app (.app (.c n ls') T') I') a') rfl,
+              auxRecs_app hn (g := .app (.app (.c n ls') T') I') rfl, Del_append, Del_append] at hdc
+            simp only [Bool.and_eq_true] at hokc
+            intro p hp
+            simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+            rcases hp with rfl | rfl
+            · exact fun Z hZ => ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d a' _ Γ ρ hokc.1.2 hdc.1.2 hΓ Z hZ
+            · exact fun Z hZ => ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d b' _ Γ ρ hokc.2 hdc.2 hΓ Z hZ
+          · rw [h]
+            rw [nok_app hn (g := .app (.app (.c n ls') Bo) (.app (.app (.app (.app (.c m vs) T') I') a') b')) rfl,
+              nok_app hn (g := .app (.c n ls') Bo) rfl,
+              nok_app hm (g := .app (.app (.app (.c m vs) T') I') a') rfl,
+              nok_app hm (g := .app (.app (.c m vs) T') I') rfl] at hokc
+            rw [auxRecs_app hn (g := .app (.app (.c n ls') Bo) (.app (.app (.app (.app (.c m vs) T') I') a') b')) rfl,
+              auxRecs_app hn (g := .app (.c n ls') Bo) rfl,
+              auxRecs_app hm (g := .app (.app (.app (.c m vs) T') I') a') rfl,
+              auxRecs_app hm (g := .app (.app (.c m vs) T') I') rfl, Del_append, Del_append, Del_append,
+              Del_append] at hdc
+            simp only [Bool.and_eq_true] at hokc
+            intro p hp
+            simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+            rcases hp with rfl | rfl
+            · exact fun Z hZ => ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d a' _ Γ ρ hokc.1.2.1.2 hdc.1.2.1.2 hΓ Z hZ
+            · exact fun Z hZ => ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d b' _ Γ ρ hokc.1.2.2 hdc.1.2.2 hΓ Z hZ
         rw [N.eq_8] at hN
         obtain ⟨H, zs, dH, dzs, rfl⟩ := apps_inv hN
         -- the branches through their aux defs
@@ -317,7 +402,7 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
                 | cons df d5 =>
                   cases d5
                   have tc := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d c _ Γ ρ hokc hdc hΓ _ dc
-                  have td := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d dx _ Γ ρ hokd hdd hΓ _ (dec_tr acc hP hnat htab heqs hthms hΓ hdec dd)
+                  have td := decX_tr acc hP hnat htab heqs hthms hΓ hL hdec dd
                   have tt := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d t _ Γ ρ hokt hdt hΓ _ (kb _ _ t hwt ht1 ht2 _ dt)
                   have tf := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d a _ Γ ρ hokf hdf hΓ _ (kb _ _ a hwf hf1 hf2 _ df)
                   show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr dx)) (tr t)) (tr a)) _
