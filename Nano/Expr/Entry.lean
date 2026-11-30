@@ -7,6 +7,14 @@ import Nano.Expr.EvSem
 namespace ExprSpec
 open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 
+theorem lookup_mem : ∀ (P : Prog) (n : String) (b : X), P.lookup n = some b → n ∈ P.map (·.1)
+  | [], _, _, h => by simp [List.lookup] at h
+  | (k, x) :: P, n, b, h => by
+    unfold List.lookup at h
+    split at h
+    · rename_i hk; simp at hk; simp [hk]
+    · exact List.mem_cons_of_mem _ (lookup_mem P n b h)
+
 /-- `e` is the emitted Expr table of the program text `t` -/
 def InSlice (e : List (String × X × X)) (t : List UInt8) : Prop :=
   ∃ p ds st dm, pOf t = some p ∧ emitAll ds (p.map (·.kind)) (p.map (·.nres)) 0 p st = some e ∧

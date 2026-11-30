@@ -332,3 +332,9 @@ progress proof: parsed programs are never stuck by the existing `refParse_ty` + 
 `InSlice e t`, `EntryCorrect(Loaded)`, `entry_correct(_loaded)` (Entry.lean). Instances: `entry_rv`, `entry_armDM`,
 `entry_armSail`. Non-vacuity: `slice_C : InSlice oC SrcGen.X0` (EntryC.lean). Next: step 3, the decoder D (nano), so
 that `t = D e`.
+**Step 3/4 (decoder slice)**:
+- `decSpec`/`decProg` (DecSpec.lean, Lean reference decoder) round-trips on C, E, the examples and 1220 fuzz programs (`dec_ref.lean`).
+- `chkText` / `chk_sound` (Chk.lean): a computable slice check. It runs the reference lexer, `ds`, the parser of `pOf`, NumSpec and the emitter, and `chk_sound` proves it gives `InSlice e t`.
+- `chkD e = chkText (decText e) e`; `entryD` / `entryD_loaded`: for every Expr table `e` with `chkD e`, the code compiled from the decoder's text writes `e`'s Ev value.
+- Runtime check (`chk_test.lean`): `chkD` passes on C, E, the examples and 627 fuzz programs. The 73 fuzz programs that fail all contain `let _ := []`, which `ds` (the compiler's front end) rejects, so they are not in the compiler's language.
+- Note: `decE` is `partial` (fine for runtime checks). A kernel-checked `chkD e` for a given `e` needs a structural version.
