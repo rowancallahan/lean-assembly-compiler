@@ -57,3 +57,6 @@ python3 Testing/nano/v2self/fuzz/shim_edge.py /tmp/w/edge 1
 python3 Testing/nano/v2self/fuzz/shim_workedge.py /tmp/w/we /tmp/w/edge hex
 python3 Testing/nano/v2self/fuzz/shim_robust.py /tmp/w/rob            # SHIMS=<dir with old shim_*.c> to test another version
 ```
+
+## Not started (handed to HALT)
+Coordinator tasks 4 (fixed point and diverse double-compiling), 5 (RV/ARM cross-compile byte comparison) and 6 (minimal single-file `shim_min`) were received after the work above and NOT started; nothing of them is in this branch.
