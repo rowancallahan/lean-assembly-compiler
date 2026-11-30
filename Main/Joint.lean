@@ -76,7 +76,8 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
     (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
     (accPre : Cached.checkDecls .verified pins pre = .ok envPre) {K kf : Nat}
-    (hok : Close.CloseOk K kf e pre = true) :
+    (hok : Close.CloseOk K kf e pre = true)
+    (hIdeq : ∀ M : Model V envPre, CvalParams M → HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
     ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
       (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
@@ -88,7 +89,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
         (∃ finishState, Runs machine startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hok
+  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hok hIdeq
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 

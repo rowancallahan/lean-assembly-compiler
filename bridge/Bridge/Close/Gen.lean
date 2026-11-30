@@ -47,24 +47,44 @@ def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × 
     | none => []
   | none => []
 
+/-- a kind's first record name (the def's) -/
+def RK.key (x : RK) : Name := ((x.toG.head?).map Ent.name).getD .anonymous
+
 def dedupRK (xs : List RK) : List RK :=
-  xs.foldl (fun acc x => if acc.any (·.toRec.k == x.toRec.k) then acc else acc ++ [x]) []
+  xs.foldl (fun acc x => if acc.any (·.key == x.key) then acc else acc ++ [x]) []
 
 def genClose (kf : Nat) (o : List (String × X × X)) : List RK := dedupRK (o.flatMap (defRecs (sigOf o) kf))
 
-def recsOf (kf : Nat) (o : List (String × X × X)) : List Rec := (genClose kf o).map RK.toRec
+def groupsOf (kf : Nat) (o : List (String × X × X)) : List (List Ent) := (genClose kf o).map RK.toG
+
+/-- the table: the prelude's heads, the two `Decidable` heads of the `==` instances, the program's heads -/
+def eqBoolT : Expr := Engine.apps (.const (nm "Eq") [L1]) [Real.NanoLDen.boolTy, .bvar 1, .bvar 0]
+def decHead : Head := ⟨[], [.sort .zero], .sort L1⟩
+def ideqHead : Head := ⟨[], [Real.NanoLDen.boolTy, Real.NanoLDen.boolTy], decT eqBoolT⟩
+def deqHeads : List (Name × Head) := [(nm "Decidable", decHead), (nm "instDecidableEqBool", ideqHead)]
+def closeTabL (ph : List (Name × Head)) : List (Name × Head) := Gen.fragPre ++ deqHeads ++ ph
+def closeTab (ph : List (Name × Head)) : Tab := fun n => (closeTabL ph).lookup n
 
 /-! ## the check -/
 
 /-- `kindB` at every position, at the table without the names not yet added -/
 def allSuf (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
-    (R : List Rec) : List RK → Bool
+    (R : List (List Ent)) : List RK → Bool
   | [] => true
-  | x :: xs => kindB (tabB tabF ((x :: xs).map RK.toRec)) eqs K sig kf R x && allSuf tabF eqs K sig kf R xs
+  | x :: xs => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x && allSuf tabF eqs K sig kf R xs
 
-def hdB (tabF : Tab) (r : Rec) : Bool :=
-  (match tabF r.k with | some h => h.ps.isEmpty && piV h.Ts h.B == r.T && headSc h | none => true) &&
-  tabF r.n == none && letFree r.T && letFree r.stmt
+def hdB (tabF : Tab) (e : Ent) : Bool :=
+  letFree e.ty && match e with
+    | .d k T _ _ => (match tabF k with | some h => h.ps.isEmpty && piV h.Ts h.B == T && headSc h | none => true)
+    | .t n _ _ => tabF n == none
+
+/-- `t` is a theorem record of `R` -/
+def thmIn (R : List (List Ent)) (t : Thm) : Bool :=
+  R.any fun g => g.any fun | .t n s _ => n == t.n && s == t.stmt | .d .. => false
+
+/-- the def `n : T := v` is a record of `R` -/
+def defIn (R : List (List Ent)) (n : Name) (T v : Expr) : Bool :=
+  R.any fun g => g.any fun | .d k T' v' _ => k == n && T' == T && v' == v | .t .. => false
 
 def freshB (pre : Array Declaration) (ns : List Name) : Bool :=
   let sk := (Cached.streamSkels pre.toList).map Cached.skelName
@@ -78,13 +98,15 @@ def preCasesB (pre : Array Declaration) : Bool :=
 
 /-- **the check**: one Bool, on the program and the prelude stream -/
 def CloseOk (K kf : Nat) (o : List (String × X × X)) (pre : Array Declaration) : Bool :=
-  let R := recsOf kf o
-  let tabF := Gen.fragTab (Gen.progHeadsF kf o)
-  preOkM pre && preCasesB pre && freshB pre (recNames R) && decide (recNames R).Nodup && R.all (hdB tabF) &&
+  let R := groupsOf kf o
+  let tabF := closeTab (Gen.progHeadsF kf o)
+  preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) &&
+  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && freshB pre (recNames R) &&
+  decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
-  (allEqs kf o).all (fun t => Gen.hasThm pre t || R.any fun r => r.n == t.n && r.stmt == t.stmt) &&
-  o.all (fun e => R.any fun r => r.k == trName e.1 && r.T == tr e.2.1 && r.v == tr e.2.2) &&
+  (allEqs kf o).all (fun t => Gen.hasThm pre t || thmIn R t) &&
+  o.all (fun e => defIn R (trName e.1) (tr e.2.1) (tr e.2.2)) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
 
