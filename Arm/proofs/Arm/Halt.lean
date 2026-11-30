@@ -69,6 +69,7 @@ theorem ie_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK 
   have := @halted_ok; have hi := @insert_self; have := u_InstrEnc; pins
   simp only [__InstructionExecute, EDSCR_write, EDSCR_read, _update_EDSCR_Type_PipeAdv, edscrV, ThisInstrAddr, failRegs]
   gsimp
+  rfl
 
 /-- **no step at an absent PC**: the whole `step_model` fails -/
 theorem step_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaOK pc.toNat)
@@ -83,6 +84,7 @@ theorem step_none (pc : BitVec 64) (hpc : s.regs.get? ._PC = some pc) (hlt : VaO
   simp only [choice_unit] at *
   simp only [stepModel, __TopLevel]
   esimp
+  rfl
 
 end
 end ArmProof
