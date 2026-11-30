@@ -164,6 +164,78 @@ Three levels, each automated, each run in CI style on every `nk` change.
 * M1's `nkLeq`/`nkIsEquiv` in the subset, with the arena encoding, `LvRel`, and the two refinement lemmas.
 * M1's differential test on every level comparison con-leche performs on tinyg.
 
+
+## 7. Goal widened (owner, 2026-11-30): check ALL our proofs, as a coverage ladder
+
+The design is unchanged: per-function partial refinement of con-leche's cached checker, so `nk` may give up and its
+coverage grows monotonically. The target theorem generalises from the prelude to any export:
+
+```
+nkCheck bytes = true → ∃ ds env, parse bytes = .ok ds ∧ Cached.checkDecls .verified pins ds = .ok env
+```
+
+`model_exists` then gives the model for that export.
+
+**The ladder.** Each rung is a differential-test target and a coverage number (§3):
+
+| rung | input | declarations | status |
+|---|---|---|---|
+| L1 | the prelude (`closePre tinyg`) | 2451 decls, 2837 constants | first target (milestones M0–M6 above) |
+| L2 | growing slices of the Joint export | dependency-closed prefixes of `Joint.nano_correct`'s export: the bridge, then Nano/Expr, then Spec/Arm | after L1 |
+| L3 | the full final-theorem exports | `nano_correct` / `nano_close` / `nano_theorem*` | last |
+
+**Measured: the `nano_correct` export** (the one SECOND-OPINION / check 7 ran; leanexport, 2026-11-30):
+
+| quantity | L1 prelude (tinyg) | L3 `nano_correct` export | factor |
+|---|---|---|---|
+| bytes / lines | 8.0 MB / 155,804 | **777 MB / 14,036,137** | ≈ 97× |
+| declarations | 2443 | **41,839** (17,653 def, 23,639 thm, 533 inductive blocks, 7 opaque, 3 axiom, 4 quot) | 17× |
+| expr nodes (hash-consed DAG) | ≈ 138 k | **≈ 13.4 M** (app 11.1 M, lam 1.38 M, forallE 0.70 M, letE 131 k, proj 6.4 k) | ≈ 97× |
+| names | 14,659 | 581,339 | 40× |
+| Nat literals | 59 | 198, the largest **65 bits** | — |
+| con-leche native (`--verified`, one export) | 2.2 s, 0.07 GiB peak RSS | **check 65.8 s, 1.58 GiB peak RSS** | ≈ 30× / 23× |
+
+**What L2/L3 need beyond L1.**
+1. **Constructs.**
+   * 533 inductive blocks against 127. Coverage of the inductive shapes (structures, nested and mutual blocks,
+     indexed families from Spec/Arm) is measured by the callgrind run on the full export (running now; §6 method).
+   * Nat literals above 64 bits: `reduceNat` and `litToCtorIfNat` on multi-word naturals. `nk` needs limb arithmetic
+     on `Buf`s (CONLECHE_SUBSET.md G6), proved against `Nat` ops.
+   * More `letE` (annotate) and projections; the same code paths, more volume.
+2. **Input size.**
+   * 777 MB against Spec's `StartCorrect.inputSmall` (2^20 bytes): ≈ 740× over. Chunking with the checker state
+     carried between runs is not viable, because the state is the whole environment (≈ GBs).
+   * L3 needs a STREAMING input interface in the spec (read the next block of the export from the machine), or one
+     much larger input bound. This is an owner/Spec decision (R3, now required for L2/L3; L1 needs it too at 8 MB).
+   * A compact binary pre-encoding of the export by a proven encoder could cut the size by perhaps 3–5× (ndjson is
+     verbose), but not by 740×.
+3. **Memory.**
+   * con-leche peaks at 1.58 GiB for this export.
+   * nano has a bump allocator with no reclamation, inside the proven RAM window (the ARM machines' window is
+     `0x80000000..0xC0000000`, 1 GiB).
+   * L3 therefore needs either:
+     - (a) a compact `nk` representation: arena words instead of Lean objects (likely 3–5× smaller than con-leche's
+       heap: no headers, no hash-map slack, names interned); or
+     - (b) reclamation at declaration boundaries: phase B checks every record from a fresh state, so per-record
+       scratch can be dropped and only the environment kept; or
+     - (c) a larger proven RAM window.
+   * (a)+(b) is the plan. The environment itself (≈ 13.4 M nodes × ≈ 4 words × 8 B ≈ 430 MB) fits, but not with
+     room for copies.
+4. **Run time.**
+   * con-leche natively: 66 s.
+   * nano code is unoptimised; estimate 10–100× slower, i.e. 10 min to 2 h per export on hardware, and much longer
+     under nanorun/QEMU. Acceptable for a once-per-release check.
+   * The differential tests (§3) run per declaration, so they can be sharded.
+
+**Effect on the plan.**
+* M0–M6 (L1) stand.
+* New milestones after M6:
+  - **M7** (L2): multi-word Nat; the remaining inductive shapes from the L3 coverage run; declaration-boundary
+    reclamation. Differential runs on growing dependency-closed slices of the Joint export.
+  - **M8** (L3): streaming input (needs the Spec decision); a full run per final theorem against
+    `con-leche --verified`.
+* M7 and M8 are not estimated until the L3 coverage run is in. A first guess is +40–80 d, mostly M7.
+
 ## 6. Status
 
 ### M0, part 1: function coverage on tinyg (2026-11-30)
