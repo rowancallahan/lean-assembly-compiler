@@ -12,6 +12,8 @@ import Bridge.Gen.InferN.Main
 import Bridge.GenScope
 import Bridge.Gen.XshOk
 import Bridge.Gen.Ann
+import Bridge.Gen.Local
+import Bridge.Close.Gen
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -19,6 +21,7 @@ open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 open Bridge.Gen (fragTab fragEqs)
 open Bridge.Gen.InferN (Inf IH KTab DefTab inferN)
 open Bridge.Gen.Ann (annOk annOk_apps)
+open Bridge.GenR (noNC outside)
 
 namespace NokC
 
@@ -93,9 +96,9 @@ theorem inf_ext (hx : TabExt tab tab') {e T : Expr} (h : Inf tab eqs Γ e T) : I
   exact ⟨K0, fun K hK' => infer_ext hx K e T (hK K hK')⟩
 
 /-- an eventual inference is an eventual `tyOk` at the inferred type -/
-theorem tyOk_of_inf {e T : Expr} (h : Inf tab eqs Γ e T) : Ev fun K => tyOk tab eqs Γ K e T = true := by
+theorem tyOk_of_inf {e T : Expr} (h : Inf tab eqs Γ e T) : Ev fun K => Bridge.Real.Engine.tyOk tab eqs Γ K e T = true := by
   obtain ⟨K0, hK⟩ := h
-  exact ⟨K0, fun K hK' => by unfold tyOk; rw [hK K hK']; simp⟩
+  exact ⟨K0, fun K hK' => by unfold Bridge.Real.Engine.tyOk; rw [hK K hK']; simp⟩
 end
 
 theorem lookup_app {β : Type} (n : Name) : ∀ (l1 l2 : List (Name × β)),
@@ -253,10 +256,10 @@ theorem sub_apps_arg {y a : X} (h : Sub y a) : ∀ (as : List X) (g : X), a ∈ 
     · exact sub_apps_head (.appR h) as
     · exact sub_apps_arg h as (.app g b) ha
 
-/-- the emitter's decision term, on the condition's OWN operands (for `<`: when `a.dropHead = a`, `b.dropHead = b`) -/
+/-- the emitter's decision term (`iteX`): for `<`, the instance on the operands with leading unused `have`s dropped -/
 def DdShape (c dd : X) : Prop :=
   (∃ ls T I a b dn, (dn = "UInt64.decLt" ∨ dn = "Nat.decLt") ∧ c = ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b] ∧
-    dd = ExprSpec.apps (.c dn []) [a, b]) ∨
+    dd = ExprSpec.apps (.c dn []) [a.dropHead, b.dropHead]) ∨
   (∃ ls Bo q tt, c = ExprSpec.apps (.c "Eq" ls) [Bo, q, tt] ∧ dd = ExprSpec.apps (.c "instDecidableEqBool" []) [q, tt])
 
 /-- every `ite` node inside `x` has the emitter's decision term -/
@@ -273,7 +276,8 @@ theorem DdAll.arg {g : X} {as : List X} (h : DdAll (ExprSpec.apps g as)) {a : X}
 def DXH (sig : String → Option (List Sh × Sh)) (ph : List (Name × Head)) (kf : Nat) (tab : Tab) : Prop :=
   ∀ (k : Nat) (d : Name) (pc pd : Nat) (Γ : List Sh) (c dd : X), k ≤ kf → iteCond (xsh sig k Γ) c dd = true →
     DdShape c dd → noNC c = true → KTab sig ph kf d pc Γ c →
-    Ev fun K => decX tab fragEqs (Γ.map trS) K ((opPos pc c).map fun p => (N d p.1 Γ p.2, tr p.2)) (N d pc Γ c)
+    Ev fun K => decX tab fragEqs (Γ.map trS) K ((opPos pc c).flatMap fun p =>
+      [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)]) (N d pc Γ c)
       (N d pd Γ dd) (tr dd) = true
 
 theorem annOk_arg {sig : String → Option (List Sh × Sh)} {kf : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
@@ -340,14 +344,14 @@ theorem binInst_inert {n i j : String} (h : binInst n = some (i, j)) :
 theorem tyN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hx : TabExt (fragTab ph) tab)
     {k : Nat} {d : Name} {p : Nat} {Γ : List Sh} {y : X} {s : Sh} (hk : k ≤ kf)
     (h : xsh sig k Γ y = some s) (hnc : noNC y = true) (ht : KTab sig ph kf d p Γ y) :
-    Ev fun K => tyOk tab fragEqs (Γ.map trS) K (N d p Γ y) (trS s) = true :=
+    Ev fun K => Bridge.Real.Engine.tyOk tab fragEqs (Γ.map trS) K (N d p Γ y) (trS s) = true :=
   tyOk_of_inf (inf_ext hx (inferN hdef hres k d p Γ y s hk h hnc ht))
 
 theorem tySort (hx : TabExt (fragTab ph) tab) (s : Sh) :
-    Ev fun K => tyOk tab fragEqs [] K (trS s) (.sort (.succ .zero)) = true := by
+    Ev fun K => Bridge.Real.Engine.tyOk tab fragEqs [] K (trS s) (.sort (.succ .zero)) = true := by
   obtain ⟨K0, hK⟩ := inf_ext hx (Bridge.Gen.InferN.ite_inf_trS (ph := ph) (Γ' := []) s (Gen.XshOk.flatSh_all s))
   refine ⟨K0, fun K hK' => ?_⟩
-  unfold tyOk; rw [hK K hK']; exact Bridge.Gen.InferN.sortOk s
+  unfold Bridge.Real.Engine.tyOk; rw [hK K hK']; exact Bridge.Gen.InferN.sortOk s
 
 theorem wfkN (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) {k : Nat} {d : Name} {p : Nat} {Γ : List Sh} {y : X}
     {s : Sh} (h : xsh sig k Γ y = some s) (hnc : noNC y = true) : EngineLam.wfk Γ.length (N d p Γ y) = true :=
@@ -453,7 +457,8 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
         have htb : KTab sig ph kf d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body :=
           ht.sub fun t h => by simp [ExprSpec.apps, auxEqs, hv', hb', h]
         have hddv : DdAll v := hdd.arg (by simp)
-        have hddb : DdAll body := hdd.sub fun _ hy => sub_apps_arg (.lamB (.lamB hy)) _ _ (by simp)
+        have hddb : DdAll body := hdd.sub fun _ hy =>
+          sub_apps_arg (.lamB (.lamB hy)) [A, B, Mo, v, .lam T1 (.lam T2 body)] (.c "Prod.casesOn" ls) (by simp)
         have ha2 : annOk sig kf Γ (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v)
             (.lam T1 (.lam T2 body))) = true := ha
         rw [annOk.eq_7] at ha2
@@ -650,23 +655,24 @@ theorem cong_app {L : List (Expr × Expr)} {f a f' a' : Expr} (hf : cong L f f' 
 
 theorem decX_lt {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
     {Γ : List Sh} {ls : List Nat} {T I a b : X} {dn : String} (hdn : dn ≠ "Prod.casesOn" ∧ dn ≠ "ite") :
-    decX tab eqs Γ' K ((opPos pc (ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b])).map fun p => (N d p.1 Γ p.2, tr p.2))
-      (N d pc Γ (ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b])) (N d pd Γ (ExprSpec.apps (.c dn []) [a, b]))
-      (tr (ExprSpec.apps (.c dn []) [a, b])) = true := by
+    decX tab eqs Γ' K ((opPos pc (ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b])).flatMap fun p =>
+      [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)])
+      (N d pc Γ (ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b])) (N d pd Γ (ExprSpec.apps (.c dn []) [a.dropHead, b.dropHead]))
+      (tr (ExprSpec.apps (.c dn []) [a.dropHead, b.dropHead])) = true := by
   have hn : "LT.lt" ≠ "Prod.casesOn" ∧ "LT.lt" ≠ "ite" := by decide
-  show decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b)).map
-      fun p => (N d p.1 Γ p.2, tr p.2)) (N d pc Γ (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b))
-      (N d pd Γ (.app (.app (.c dn []) a) b)) (tr (.app (.app (.c dn []) a) b)) = true
+  show decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b)).flatMap
+      fun p => [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)]) (N d pc Γ (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b))
+      (N d pd Γ (.app (.app (.c dn []) a.dropHead) b.dropHead)) (tr (.app (.app (.c dn []) a.dropHead) b.dropHead)) = true
   rw [opPos.eq_1, if_pos hn]
   rw [GenCases.N_app (g := .app (.app (.app (.c "LT.lt" ls) T) I) a) hn rfl,
     GenCases.N_app (g := .app (.app (.c "LT.lt" ls) T) I) hn rfl,
     GenCases.N_app (g := .app (.c "LT.lt" ls) T) hn rfl,
     GenCases.N_app (g := .c "LT.lt" ls) hn rfl,
-    GenCases.N_app (g := .app (.c dn []) a) hdn rfl, GenCases.N_app (g := .c dn []) hdn rfl]
+    GenCases.N_app (g := .app (.c dn []) a.dropHead) hdn rfl, GenCases.N_app (g := .c dn []) hdn rfl]
   simp only [N.eq_2]
   unfold decX
   rw [decOf.eq_1]
-  simp only [tr, List.map_cons, List.map_nil, Bool.or_eq_true]
+  simp only [tr, List.map_nil, Bool.or_eq_true]
   left
   exact cong_app (cong_app (cong_refl rfl) (cong_mem (by simp))) (cong_mem (by simp))
 
@@ -676,12 +682,13 @@ theorem decX_eq {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : N
     (hT : T = if n then .c "Nat" [] else U)
     (hI : I = ExprSpec.apps (.c "instBEqOfDecidableEq" [0])
       [T, .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []])
-    (ha : tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
+    (ha : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
         size (.app (.app (.c "BEq.beq" [0]) T) I)) Γ a) (if n then Real.Tiny.natC else u64C) = true)
-    (hb : tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
+    (hb : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
         size (.app (.app (.app (.c "BEq.beq" [0]) T) I) a)) Γ b) (if n then Real.Tiny.natC else u64C) = true) :
     decX tab eqs Γ' K ((opPos pc (ExprSpec.apps (.c "Eq" ls) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b],
-        .c "Bool.true" []])).map fun p => (N d p.1 Γ p.2, tr p.2))
+        .c "Bool.true" []])).flatMap fun p =>
+      [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)])
       (N d pc Γ (ExprSpec.apps (.c "Eq" ls) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b], .c "Bool.true" []]))
       (N d pd Γ (ExprSpec.apps (.c "instDecidableEqBool" [])
         [ExprSpec.apps (.c "BEq.beq" [0]) [T, I, a, b], .c "Bool.true" []]))
@@ -690,8 +697,8 @@ theorem decX_eq {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : N
   have hn : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
   have hm : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
   show decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" []))
-      (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b)) (.c "Bool.true" []))).map
-      fun p => (N d p.1 Γ p.2, tr p.2))
+      (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b)) (.c "Bool.true" []))).flatMap
+      fun p => [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)])
     (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b))
       (.c "Bool.true" [])))
     (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) T) I) a) b))
