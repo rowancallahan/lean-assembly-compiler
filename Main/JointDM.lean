@@ -21,7 +21,7 @@ theorem joint_dm (V : Type w) [SetTheory V]
         compileNano ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect Proven.Top.armDM startState call compiled.code inp →
-        LoaderMaps Proven.Apc.Blocks.ArmDMExecutable Proven.Apc.Blocks.ArmDMWritable startState call compiled.code →
+        LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Runs Proven.Top.armDM startState finishState ∧
           readMemory (Proven.Top.armDM.observe finishState) call.outputAddress v.length = some v) ∧
