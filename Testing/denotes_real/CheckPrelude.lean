@@ -1,5 +1,5 @@
 /- The ONE con-leche acceptance: `pre` = tinyg.ndjson minus `m`/`m_eq`, plus `Close.preludeX` (what `accPre` in Main/Joint.lean
-refers to), checked with `--verified` + `natOpPinSets`, by #eval. Run via check_prelude.sh (from bridge/). -/
+refers to), checked with `--verified` + `natOpPinSets`, by #eval. Run via check_prelude.sh (from Main/). -/
 import Bridge.Close.Gen
 import Bridge.Close.PreludeX
 import Bridge.Gen.Write
@@ -18,6 +18,6 @@ def run : IO Unit := do
   let .ok pp := builtinPreludeE | throw (IO.userError "prelude")
   let pre := preparePrelude pp (r.decls ++ preludeX.toArray)
   match Cached.checkDecls .verified natOpPinSets pre with
-  | .ok env => IO.println s!"ACCEPTED {env.consts.length} of {pre.size} declarations"
+  | .ok env => IO.println s!"ACCEPTED: {env.consts.length} constants in the checked env ({pre.size} input declarations after the builtin prelude)"
   | .error e => throw (IO.userError s!"REJECTED: {repr e}")
 #eval run
