@@ -8,6 +8,7 @@ Conclusion: there is a model `M` of that env such that
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
+import Bridge.Close.Names
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -82,8 +83,19 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
-  simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hhd, hall, hheads, hmR, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
+  simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
+  obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn
+  have hhd : (groupsOf kf o).all (fun g => g.all (hdB (closeTab (Gen.progHeadsF kf o)))) = true :=
+    List.all_eq_true.mpr fun g hg => List.all_eq_true.mpr fun en hen =>
+      hd_rec hprog hfr (of_decide_eq_true hnd) g hg en hen
+  have hstored : (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn (groupsOf kf o) t) = true :=
+    List.all_eq_true.mpr stored_rec
+  have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
+    List.all_eq_true.mpr fun p hp => List.contains_iff_mem.mpr (heads_rec hprog p hp)
+  have hmR : (recNames (groupsOf kf o)).contains (nm "m") = true := by
+    obtain ⟨hd, hm⟩ := m_progHead hprog
+    exact List.all_eq_true.mp hheads _ hm
   have hnd' := of_decide_eq_true hnd
   have hpre' := hpre
   simp only [preOkM, Bool.and_eq_true, List.all_eq_true] at hpre'
@@ -242,7 +254,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
     hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
     (Gen.kbHeads_of hkb) (Gen.main_of hprog)⟩
-  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (List.all_eq_true.mp horig e he)
+  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hshape e he)
   obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
   cases x with
   | d k T v hint =>
@@ -269,7 +281,9 @@ theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
             Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hb, hok⟩ := hok
-  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok
+  have hok' : ProgCk K kf (renameProg o) = true := by
+    simp only [ProgCk, Bool.and_eq_true]; exact ⟨renamed_names o, hok⟩
+  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok'
   refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_⟩
   have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
   rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
