@@ -135,7 +135,6 @@ def nokTs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) : Nat 
   | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
     N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ::
       (nokTs sig kf d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
-        nokTs sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd ++
         nokTs sig kf d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t ++
         nokTs sig kf d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
   | i, Γ, .app f a => nokTs sig kf d (i + 1) Γ f ++ nokTs sig kf d (i + 1 + size f) Γ a
@@ -146,6 +145,14 @@ variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
 theorem deqOk_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {K : Nat} {nc nd : Expr}
     (hc : avoidC L nc = true) : deqOk tab' eqs Γ K nc nd = deqOk tab eqs Γ K nc nd := by
   unfold deqOk
+  split
+  · simp only [avoidC, Bool.and_eq_true] at hc
+    rw [tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.1.2, tyOk_ag hag hc.1.2.1.2]
+  · rfl
+
+theorem decX_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {K : Nat} {Lc : List (Expr × Expr)}
+    {nc nd td : Expr} (hc : avoidC L nc = true) : decX tab' eqs Γ K Lc nc nd td = decX tab eqs Γ K Lc nc nd td := by
+  unfold decX
   split
   · simp only [avoidC, Bool.and_eq_true] at hc
     rw [tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.1.2, tyOk_ag hag hc.1.2.1.2]
@@ -188,8 +195,7 @@ theorem nok_ag (hag : ∀ n, L n = false → tab' n = tab n) (sig : String → O
         rw [nokTs.eq_8] at ha
         simp only [List.mem_cons, List.mem_append, forall_eq_or_imp] at ha
         obtain ⟨h1, h3⟩ := ha
-        rw [decOk_ag hag h1, nok_ag hag sig kf K d _ Γ c (fun e he => h3 e (.inl (.inl (.inl he)))),
-          nok_ag hag sig kf K d _ Γ dd (fun e he => h3 e (.inl (.inl (.inr he)))),
+        rw [decX_ag hag h1, nok_ag hag sig kf K d _ Γ c (fun e he => h3 e (.inl (.inl he))),
           nok_ag hag sig kf K d _ Γ t (fun e he => h3 e (.inl (.inr he))),
           nok_ag hag sig kf K d _ Γ a (fun e he => h3 e (.inr he))]
     · simp only [Classical.not_forall] at hc
@@ -794,11 +800,9 @@ theorem nokTs_cnsts (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
         obtain ⟨ls, T, c, dd, t, hf, -⟩ := hi; subst hf
         rw [nokTs.eq_8] at he
         simp only [List.mem_cons, List.mem_append] at he
-        rcases he with rfl | ((he | he) | he) | he
+        rcases he with rfl | (he | he) | he
         · exact (N_cnsts d _ Γ c n hn).wk (fun s hs => by simp [xcs, hs]) (by omega) (by simp [size]; omega)
         · exact (nokTs_cnsts sig kf d _ Γ c e he n hn).wk (fun s hs => by simp [xcs, hs]) (by omega)
-            (by simp [size]; omega)
-        · exact (nokTs_cnsts sig kf d _ Γ dd e he n hn).wk (fun s hs => by simp [xcs, hs]) (by omega)
             (by simp [size]; omega)
         · exact (nokTs_cnsts sig kf d _ Γ t e he n hn).wk (fun s hs => by simp [xcs, hs]) (by omega)
             (by simp [size]; omega)
