@@ -895,7 +895,7 @@ theorem nok_loop {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesOk o)
   · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
     simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
-    have hd := GenCases.defEqs_loop (sig := sigOf o) (k := kf) hty hs hfi hhd
+    have hd := GenCases.defEqs_loop (sig := sigOf o) (k := kf) (n := n) hty hs hfi hhd
     have hKz : KTab (sigOf o) (Gen.progHeadsF kf o) kf (trName n) (loopZPos ls Mo fi) ps.reverse z :=
       fun t ht m h hh => Gen.fragTab_aux hnd hinj hA t (List.mem_flatMap.2 ⟨_, he, hd.2.2.1 t ht⟩) m h hh
     have hKs : KTab (sigOf o) (Gen.progHeadsF kf o) kf (trName n) (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s :=
