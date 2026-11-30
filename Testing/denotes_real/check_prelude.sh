@@ -3,6 +3,7 @@
 # Exits nonzero on any failure, hash mismatch or constant-count mismatch. Run from anywhere; needs the rc3 toolchain and `lake build Joint` in Main/.
 # Optional: REEXPORT=1 re-exports TinyG.lean with leanexport and checks its sha256 equals the committed tinyg.ndjson (R5).
 set -e
+# NOTE: run on a CLEAN lake build (see Testing/TRUST.md); a stale incremental olean once failed leanchecker/con-leche.
 H=$(cd "$(dirname "$0")" && pwd); cd $H/../../Main
 EXP_TINYG=42c7672b13bd2fb4743283edacbbb97ce66f62a59f8e98b8209a9dce876ca51f
 EXP_PRELUDEX=${EXP_PRELUDEX:-26db2611de2ad9591d682cab44fe0cd43b3fc57620a096218d268a115a3388c8}

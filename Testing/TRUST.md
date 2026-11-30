@@ -12,11 +12,9 @@ Scripts: `denotes_real/check_prelude.sh`, `denotes_real/check_theorem.sh [outdir
 The Lean-kernel results are NOT covered by a soundness theorem (con-leche's are: a file declaring `False` is never accepted in `--verified`).
 The (P)×(L) cell is leanchecker on the module TinyG.lean (the prelude without `preludeX`/drops); `preludeX` is only seen by con-leche.
 
-### Status on keep_round1_final-green @445450a (merged as 8a1e2b6)
-(P)×(C) accept: `check_prelude.sh` with `REEXPORT=1` (re-export of TinyG.lean reproduces tinyg.ndjson sha 42c7672b…; 2836 constants, PreOk true, 2m27).
-(T)×(L) **REJECT**, (T)×(C) **REJECT**: both fail at `ExprSpec.emit.eq_def` (declared in module `Nano.Expr.Correct`; `leanchecker --fresh Nano.Expr.Correct` reproduces,
-`leanchecker --fresh Nano.Expr.ExprSpec` passes): "(kernel) application type mismatch" / con-leche "application type mismatch at theorem ExprSpec.emit.eq_def".
-Lean's own build accepted it. The table above (cdce74c) was green; the regression came with the emit change (context record gained `di.res`, fuel flag; Correct.lean edits).
+### Status on keep_round1_final-green @f82ecbb7 (tree 4f69630)
+All four cells accept after a clean rebuild: `leanchecker --fresh Joint` exit 0 (7m25), con-leche `--verified` on the leanexport of `Joint.nano_close` accepted 35,767 declarations (12,210,843 lines, peak 0.90 GiB), `check_prelude.sh` (`REEXPORT=1`) 2836 constants + `PreOk` true.
+**Rule: rebuild from clean (`rm -rf Main/.lake/build/lib/lean/Nano` or a fresh checkout) before running the checkers.** An earlier incrementally-built `Nano/Expr/Correct.olean` (sha256 c5b4601d…, 10,197,000 B) was rejected by both leanchecker and con-leche at `ExprSpec.emit.eq_def` ("application type mismatch"); the source was fine: recompiling that module (direct `lean -o`, or `lake` after deleting its olean) passed both. Oleans are not byte-reproducible between builds, so the checkers must be run on the same build they certify.
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
