@@ -16,7 +16,7 @@ Conclusion: a con-leche model `M` of the prelude env extended by the program's r
 * δ for every emitted def;
 * whenever `o`'s main has value `v` on `inp`, the code `compileNano` produces from `src` finishes with output `v` (`Finishes`: the full `CompileCorrect` run) on the DeepMind AArch64
   machine (loader contract `LoaderMaps`);
-* `DenotesMain M inp v`. -/
+* `DenotesMainV M inp v`: `encL v` denotes some `Y`, and main at the input denotes that `Y`. -/
 theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -31,7 +31,7 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
         LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes Proven.Top.armDM startState call v finishState) ∧
-        DenotesMain M inp v :=
+        DenotesMainV M inp v :=
   nano_close_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hpre hprog
 
 #print axioms joint_close_dm
