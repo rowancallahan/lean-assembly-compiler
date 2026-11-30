@@ -986,4 +986,41 @@ theorem lpAv_of_reads {L : Name → Bool} {sig : String → Option (List Sh × S
     sNames := hsN
     sAv := fun x hx => x.av_of_reads (hsR x hx) }
 
+/-! ## distinct record names after `dedupRK` -/
+
+theorem dd_nodup {L : List RK} (hg : ∀ r ∈ L, (gNames r.toG).Nodup)
+    (hf : ∀ r1 ∈ L, ∀ r2 ∈ L, ∀ n ∈ gNames r1.toG, n ∈ gNames r2.toG → r1.toG = r2.toG) :
+    ∀ (rest acc : List RK), (∀ r ∈ rest, r ∈ L) → (∀ r ∈ acc, r ∈ L) →
+      (acc.flatMap fun x => gNames x.toG).Nodup →
+      ((rest.foldl ddStep acc).flatMap fun x => gNames x.toG).Nodup
+  | [], _, _, _, h => h
+  | x :: rest, acc, hr, ha, hn => by
+    simp only [List.foldl_cons]
+    have hxL := hr x List.mem_cons_self
+    have hr' : ∀ r ∈ rest, r ∈ L := fun r h => hr r (List.mem_cons_of_mem _ h)
+    unfold ddStep
+    split
+    · exact dd_nodup hg hf rest acc hr' ha hn
+    · rename_i hd
+      refine dd_nodup hg hf rest (acc ++ [x]) hr' (fun r h => ?_) ?_
+      · rcases List.mem_append.mp h with h | h
+        · exact ha r h
+        · simp only [List.mem_singleton] at h; subst h; exact hxL
+      · rw [List.flatMap_append, List.flatMap_singleton]
+        refine List.nodup_append.mpr ⟨hn, hg x hxL, fun a ha' b hb e => ?_⟩
+        subst e
+        obtain ⟨y, hy, hay⟩ := List.mem_flatMap.mp ha'
+        have := hf y (ha y hy) x hxL a hay hb
+        exact hd (List.any_eq_true.mpr ⟨y, hy, decide_eq_true this⟩)
+
+/-- **distinct record names**: each group's names are distinct, and two records sharing a name have the same group
+(`dedupRK` then keeps one) -/
+theorem recNames_dedup_nodup {L : List RK} (hg : ∀ r ∈ L, (gNames r.toG).Nodup)
+    (hf : ∀ r1 ∈ L, ∀ r2 ∈ L, ∀ n ∈ gNames r1.toG, n ∈ gNames r2.toG → r1.toG = r2.toG) :
+    (recNames ((dedupRK L).map RK.toG)).Nodup := by
+  have e : recNames ((dedupRK L).map RK.toG) = (dedupRK L).flatMap fun x => gNames x.toG := by
+    simp [recNames, List.flatMap_map]
+  rw [e, dedupRK_eq]
+  exact dd_nodup hg hf L [] (fun r h => h) (fun r h => by simp at h) (by simp)
+
 end Bridge.Close
