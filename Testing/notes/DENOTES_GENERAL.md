@@ -420,7 +420,8 @@ have no heads in the tab. Fix:
 
 ### 8.11 Nested pairs
 - `flatSh` is now recursive: base shapes and pairs of flat shapes.
-- Pair types are typed at `Sort 1` through the eqs pair `GenIte.levEq = (Sort (succ (max 0 0)), Sort 1)`.
+- Pair types are typed at `Sort 1` through the eqs pair `GenIte.levEq = (Sort (max 1 1), Sort 1)`. This follows the
+  exported `Prod : Type u → Type v → Sort (max (u+1) (v+1))`, as EXPR-1 checked.
   `GenIte.levEq_ok` proves its EqsOk clause in every model from con-leche's `Denotes.sort`, with no stored theorem
   and no axiom. New hypothesis of `general_frag`: `hlev : levEq ∈ eqs`.
 - `fst_mk.<l>.<r>` / `snd_mk.<l>.<r>` (`GenNorm.fstMkT/sndMkT`, with recursive `shN`) are now emitted per
