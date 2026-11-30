@@ -335,3 +335,19 @@ Remaining fields:
   export, so the `g35` whnfCore-fuel question (§6 item 6) is not reproduced yet.
 * `keep_round1_denotes-4-lean435`: `JArmStepA.e40_2` re-proved (decide the literal atom tests, `unfold`, `simp only`)
   instead of `rfl`; on 4.35.0-rc3 `JArmStepA`, `JArmStepAll`, `Main.NativeRelease` build (361 jobs).
+* **On DENOTES-3's interface (`Gen.Frag`)**: `genFrag kf o` = program defs (loops as the `Nat.rec` translation) + aux
+  defs `k := lamV Ts rhs` (dependencies first) + every `allEqs kf o` equation as an `Eq.refl` theorem.
+  `GenOkF K kf o ds` (one Bool) ⇒ every hypothesis of `GenMain.general_frag` except `hty`: `general_gen_frag`
+  (std axioms). `ProgOk`/`ProgSh`/`BodyOk`/`hm` are decided by `progOkB` (soundness `progOk_of`, `main_of`); tables
+  `fragTab = NanoLDen.tab ++ Prod ++ buffer heads ++ program/aux heads` (`htabE` by `lookup_append_some`).
+* `hty` (∀ v, typing of `encV encB v`) is NOT provable for nested pairs: `Prod.mk`'s type arguments are at `Sort 1`,
+  a component `Prod.{0,0} A B` infers at `Sort (max 1 1)` (`instantiateLevelParams` does not normalize, and
+  `NanoLDen.eqs` has no conversion). `Gen.Hty.hty_flat` proves it for every value without nested pairs (buffers as
+  `bpush` chains over `bnew`). Needs a change on the `general_frag` side (restrict `hty`, or a `Sort (max 1 1) = Sort 1`
+  type equation).
+* `GenFragE2E.lean`: fragment programs (`[]`; calls + lets + u64 `+ *`; a fuel loop with a let) → accepted by the
+  binary; every `GenOkF` part true except the prelude-theorem presence (`u64_mod` is not in tinys; it is in
+  `TinyG.lean`, waiting for its export `tinyg.ndjson`).
+* `TinyG.lean` (to export): the general prelude (TinyS minus `m`; buffers; `u64_mod`; bitwise/shift ops with Nat
+  recursion; generic `ite`/`cond`; `Nat.beq`; `rd`/`bget`/`bset` at any index; `put` at any output). Compiles on
+  4.35.0-rc3, std axioms.
