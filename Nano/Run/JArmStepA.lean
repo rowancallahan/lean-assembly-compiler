@@ -128,7 +128,13 @@ private theorem e37_22 (c : Buf) (n i : UInt64) : e37 c n i 22 = e39 (e21 c i) *
 private theorem e40_2 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 2 =
     if e22 c i == 0 then e56 o (e42 (e21 c i)) (e23 c i)
     else if e14 (e23 c i) == 1 then bpush o (e50 3506438144 (e42 (e21 c i)) (e42 (e22 c i)) (0 - e23 c i))
-    else bpush o (e50 2432696320 (e42 (e21 c i)) (e42 (e22 c i)) (e23 c i)) := rfl
+    else bpush o (e50 2432696320 (e42 (e21 c i)) (e42 (e22 c i)) (e23 c i)) := by
+  -- not `rfl`: on 4.35.0-rc3 the kernel's defeq check unfolds `ite` against the symbolic `e22 c i == 0` and times out.
+  -- Decide the two literal atom-code tests first, so only the selected branch is left.
+  have h1 : ((2 : UInt64) == 1) = false := by decide
+  have h2 : ((2 : UInt64) == 2) = true := by decide
+  unfold e40
+  simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
 private theorem e40_3 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 3 =
     if e24 c i == 3 then
       bpush (bpush o (e52 3531603968 17 0 0)) (e51 2600485888 (e42 (e21 c i)) (e42 (e22 c i)) (e42 (e23 c i)))
