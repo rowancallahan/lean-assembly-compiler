@@ -15,13 +15,6 @@ theorem spine_apps : ∀ (as : List X) (f : X), spine (apps f as) = ((spine f).1
 
 
 
-def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
-  "HShiftRight.hShiftRight"]
-def primNames : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
-/-- the constant names `Ev`'s rules read -/
-def fragNames : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil"] ++ binNames ++
-  primNames
-
 theorem prim_name {n : String} {vs : List V} {r : V} (h : prim n vs = some r) : n ∈ primNames := by
   unfold prim at h; split at h <;> simp_all [primNames]
 

@@ -1,12 +1,13 @@
 /- Bridge.GenNorm: the λ-lifting normalizer and the stored equations it needs (DENOTES_GENERAL §5.2, §7).
 
 Shared interface between the proof (DENOTES-3) and the generator (DENOTES-4). All functions are pure:
-* `N Γ e`: the λ-free form of an emitted term `e` in a context of shapes `Γ` (innermost first).
-  - `let` ↦ a call of the aux def `kname Γ e` on the env variables and the let value;
-  - `Prod.casesOn v (λ a b. body)` ↦ a call of `kname Γ e` on the env and `v` (its equation is stated at a
+* `N d i Γ e`: the λ-free form of an emitted term `e` at preorder index `i` of def `d`'s body, in a context of
+  shapes `Γ` (innermost first). Aux defs are named by position (`kname d i`), so names are distinct by construction.
+  - `let` ↦ a call of the aux def `kname d i` on the env variables and the let value;
+  - `Prod.casesOn v (λ a b. body)` ↦ a call of `kname d i` on the env and `v` (its equation is stated at a
     constructor, `k env (Prod.mk a b) = N body`, so Lean's `rfl` check is ι on a constructor: no scrutinee evaluation);
   - otherwise the same as `tr`.
-* `auxEqs sig k Γ e`: the aux equations reachable in `e`, as engine `Thm`s (`kname_eq : k env x = N (x :: env) b`).
+* `auxEqs sig k d i Γ e`: the aux equations reachable in `e`, as engine `Thm`s (`kname_eq : k env x = N (x :: env) b`).
   The shapes come from `VType.xsh` at fuel `k`.
 * `defEqs sig k o`: per emitted def, `n_eq : n ps = N ps b`. For a fuel loop (body
   `Nat.casesOn M (bv fuel) z (λ s)`) the two equations `n_zero`/`n_succ` instead.
@@ -29,13 +30,21 @@ def bvarsE : Nat → List Expr
   | 0 => []
   | n + 1 => .bvar n :: bvarsE n
 
-/-- content-addressed aux name (a collision only makes the stream checks fail) -/
-def kname (Γ : List Sh) (e : X) : Name :=
-  .str (.str .anonymous "k") (toString (hash (toString (repr (Γ, e)))))
+/-! ### position names: an aux def is named by its def and its node's preorder index in that def's body -/
 
-/-- the aux def of an `ite` branch (`tag`: then / else) -/
-def kbname (Γ : List Sh) (e : X) (tag : Bool) : Name :=
-  .str (.str .anonymous "kb") (toString (hash (toString (repr (Γ, e)))) ++ (if tag then "t" else "e"))
+/-- node count (the preorder width of a term) -/
+def size : X → Nat
+  | .app f a => size f + size a + 1
+  | .lam t b => size t + size b + 1
+  | .pi t b => size t + size b + 1
+  | .lt _ t v b => size t + size v + size b + 1
+  | _ => 1
+
+/-- the aux def of the `let` / `Prod.casesOn` node at preorder index `i` of def `d` -/
+def kname (d : Name) (i : Nat) : Name := .str (.str d "k") (toString i)
+
+/-- the aux def of an `ite` branch (`tag`: then / else) at node `i` of def `d` -/
+def kbname (d : Name) (i : Nat) (tag : Bool) : Name := .str (.str d (if tag then "kbt" else "kbe")) (toString i)
 
 def fstC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "fst") [.zero, .zero]) [A, B, p]
 def sndC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "snd") [.zero, .zero]) [A, B, p]
@@ -50,21 +59,26 @@ def decOf (nc nd : Expr) : Expr :=
     .app (.app (.const (nm2 "deq" (if T = .const (nm "Nat") [] then "nat" else "u64")) []) na) nb
   | _, _ => nd
 
-/-- **the normalizer** -/
-def N (Γ : List Sh) : X → Expr
-  | .bv i => .bvar i
-  | .c n ls => .const (trName n) (ls.map trLevel)
-  | .nat k => .lit (.natVal k)
-  | .lam t b => .lam (tr t) (tr b) ⟨.never⟩
-  | .pi t b => .forallE (tr t) (tr b) ⟨.never⟩
-  | e@(.lt _ _ v _) => apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [N Γ v])
-  | e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) A) B) _) v) (.lam _ (.lam _ _))) =>
-    apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [N Γ v])
-  | e@(.app (.app (.app (.app (.app (.c "ite" ls) T) c) d) t) _) =>
+/-- **the normalizer**, at def `d`, preorder index `i` (children: `.app f a` ↦ `f` at `i+1`, `a` at `i+1+size f`;
+`.lt _ t v b` ↦ `t`, `v`, `b` at `i+1`, `i+1+size t`, `i+1+size t+size v`; `.lam t b` like `.app`) -/
+def N (d : Name) : Nat → List Sh → X → Expr
+  | _, _, .bv i => .bvar i
+  | _, _, .c n ls => .const (trName n) (ls.map trLevel)
+  | _, _, .nat k => .lit (.natVal k)
+  | _, _, .lam t b => .lam (tr t) (tr b) ⟨.never⟩
+  | _, _, .pi t b => .forallE (tr t) (tr b) ⟨.never⟩
+  | i, Γ, .lt _ t v _ => apps (.const (kname d i) []) (bvarsE Γ.length ++ [N d (i + 1 + size t) Γ v])
+  | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam _ (.lam _ _)) =>
+    apps (.const (kname d i) [])
+      (bvarsE Γ.length ++ [N d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v])
+  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) _ =>
     Engine.apps (.const (trName "ite") (ls.map trLevel))
-      [tr T, N Γ c, decOf (N Γ c) (N Γ d), Engine.apps (.const (kbname Γ e true) []) (bvarsE Γ.length),
-        Engine.apps (.const (kbname Γ e false) []) (bvarsE Γ.length)]
-  | .app f a => .app (N Γ f) (N Γ a)
+      [tr T, N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c,
+        decOf (N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c)
+          (N d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd),
+        Engine.apps (.const (kbname d i true) []) (bvarsE Γ.length),
+        Engine.apps (.const (kbname d i false) []) (bvarsE Γ.length)]
+  | i, Γ, .app f a => .app (N d (i + 1) Γ f) (N d (i + 1 + size f) Γ a)
 
 /-- the suffix of a shape's stored equations -/
 def shN : Sh → String
@@ -126,30 +140,41 @@ def casesThm (name : Name) (Γ : List Sh) (l r S : Sh) (rhs : Expr) : Thm :=
   ⟨name.str "eq", ((r :: l :: Γ).map trS).reverse, AddOne.L1, trS S,
     apps (.const name []) (bvarsE2 Γ.length ++ [pmkC l r (.bvar 1) (.bvar 0)]), rhs⟩
 
-/-- the aux equations reachable in `e` (shapes by `xsh` at fuel `k`) -/
-def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) : X → List Thm
-  | e@(.lt _ _ v b) =>
-    auxEqs sig k Γ v ++
+/-- the preorder index of a `Prod.casesOn` node's body (node at `i`; minor `λ T1. λ T2. body`) -/
+def casesBodyPos (i : Nat) (ls : List Nat) (A B Mo v T1 T2 : X) : Nat :=
+  i + 1 + size (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) + 1 + size T1 + 1 + size T2
+
+/-- the aux equations reachable in `e` at def `d`, index `i` (shapes by `xsh` at fuel `k`; positions as in `N`) -/
+def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) : Nat → List Sh → X → List Thm
+  | i, Γ, .lt _ t v b =>
+    auxEqs sig k d (i + 1 + size t) Γ v ++
     match xsh sig k Γ v with
     | some sv => match xsh sig k (sv :: Γ) b with
-      | some sb => auxThm (kname Γ e) (sv :: Γ) sb (N (sv :: Γ) b) :: auxEqs sig k (sv :: Γ) b
+      | some sb => auxThm (kname d i) (sv :: Γ) sb (N d (i + 1 + size t + size v) (sv :: Γ) b) ::
+          auxEqs sig k d (i + 1 + size t + size v) (sv :: Γ) b
       | none => []
     | none => []
-  | e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) v) (.lam _ (.lam _ body))) =>
-    auxEqs sig k Γ v ++
+  | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
+    auxEqs sig k d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v ++
     match xsh sig k Γ v with
     | some (.p l r) => match xsh sig k (r :: l :: Γ) body with
-      | some sb => casesThm (kname Γ e) Γ l r sb (N (r :: l :: Γ) body) :: auxEqs sig k (r :: l :: Γ) body
+      | some sb =>
+        casesThm (kname d i) Γ l r sb (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body) ::
+          auxEqs sig k d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body
       | none => []
     | _ => []
-  | e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>
-    auxEqs sig k Γ c ++ auxEqs sig k Γ d ++
+  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
+    -- (the decision term `dd` contributes no aux equations: `N` replaces it by `decOf (N c) (N dd)`, which keeps
+    -- only `dd`'s head when `iteCond` holds, so names made inside `dd` are never referenced)
+    auxEqs sig k d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
     match xsh sig k Γ t with
-    | some s => auxThm (kbname Γ e true) Γ s (N Γ t) :: auxThm (kbname Γ e false) Γ s (N Γ f) ::
-        (iteThms s ++ auxEqs sig k Γ t ++ auxEqs sig k Γ f)
+    | some s => auxThm (kbname d i true) Γ s (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t) ::
+        auxThm (kbname d i false) Γ s (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f) ::
+        (iteThms s ++ auxEqs sig k d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t ++
+          auxEqs sig k d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
     | none => []
-  | .app f a => auxEqs sig k Γ f ++ auxEqs sig k Γ a
-  | _ => []
+  | i, Γ, .app f a => auxEqs sig k d (i + 1) Γ f ++ auxEqs sig k d (i + 1 + size f) Γ a
+  | _, _, _ => []
 
 /-- the parameter shapes and result shape of an emitted def type `∀ ps, res` -/
 def sigTy : X → Option (List Sh × Sh)
@@ -189,22 +214,24 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × 
       | some b =>
         let name := trName n
         match b with
-        | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s) =>
+        | .app (.app (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi)) z) (.lam T s) =>
+          let zP := 2 + size (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi))
+          let sP := 1 + size (.app (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi)) z) + 1 + size T
           if fi + 1 = ps.length ∧ ps.head? = some .nt then
             let rest := ps.tail
             -- n_zero : ∀ rest, n 0 rest = z[fuel := 0]  (the literal `0`, as the value encodings)
             let zSub := (List.range rest.length).map .bvar ++ [.lit (.natVal 0)]
             [⟨name.str "zero", rest.map trS, AddOne.L1, trS res,
                 apps (.const name []) (.lit (.natVal 0) :: bvarsE rest.length),
-                substB zSub (N ps.reverse z)⟩,
+                substB zSub (N name zP ps.reverse z)⟩,
              ⟨name.str "succ", (Sh.nt :: rest).map trS, AddOne.L1, trS res,
                 apps (.const name []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length),
-                substB (loopSub ps.length) (N (.nt :: ps.reverse) s)⟩] ++
-            auxEqs sig k ps.reverse z ++ auxEqs sig k (.nt :: ps.reverse) s
+                substB (loopSub ps.length) (N name sP (.nt :: ps.reverse) s)⟩] ++
+            auxEqs sig k name zP ps.reverse z ++ auxEqs sig k name sP (.nt :: ps.reverse) s
           else []
         | _ =>
           ⟨name.str "eq", ps.map trS, AddOne.L1, trS res, apps (.const name []) (bvarsE ps.length),
-            N ps.reverse b⟩ :: auxEqs sig k ps.reverse b
+            N name 0 ps.reverse b⟩ :: auxEqs sig k name 0 ps.reverse b
 
 /-- all the program's def and aux equations -/
 def allEqs (k : Nat) (o : List (String × X × X)) : List Thm :=

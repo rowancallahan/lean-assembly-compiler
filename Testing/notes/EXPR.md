@@ -372,3 +372,34 @@ closure (Chk → Entry → EvSem → MachExpr).
 Later (ROADMAP): (B) the check in the bootstrap subset, run by the compiled code, with a proof that it equals
 `progOkB`. That needs D = decProg proved (still only tested, §9), ~800 subset lines plus a proof of that kind.
 Also the front-end version, §10.
+
+## 12. emitXs = the entry check (src route)
+
+Since 81efc3cb, `emitXs` (Nano/Expr/ExprSpec.lean) runs exactly `chkText`'s steps: `lexAll`, the match desugaring
+`DsSpec.ds`, `tokens`, `pDefs`, the main check (`isMain` of the last def), `NumSpec.numOkP`, `emitAll`, distinct names,
+`namesB`, and main's signature `m : [.inp] → .ls`. Hence
+
+    theorem ExprSpec.emitXs_chk  (h : emitXs src = .ok o) : chkText src o = true      -- Nano/Expr/ChkEmit.lean
+    theorem ExprSpec.emitXs_slice (h : emitXs src = .ok o) : InSlice o src            -- = chk_sound (emitXs_chk h)
+
+(axioms of both: propext, Classical.choice, Quot.sound). The final theorem needs only the hypothesis `emitXs src = .ok o`
+(bridge `ProgAll.progOnly_all'`, 85423348); no separate main/names/desugar premises.
+
+**Newly rejected (54 fuzz programs).** In the 910-program differential corpus (/tmp scratch list, not in the repo) 54
+programs that the old `emitXs` accepted are now rejected at the `desugar` step. All 54 contain `let x := []`
+(`DsSpec.noNilLet`, LEAN_DIFF M17: Lean rejects it unless a later use fixes the element type; nano rejects every such
+let). They are fuzz programs from `Testing/nano/v2self/fuzz/nanogen.py SEED 300 DIR` with SEED = 1, 2, 3 (dirs fz1, fz2,
+fz3; regeneration reproduces the files byte for byte), files `fzK/gN.src`:
+- fz1 (seed 1): g56 g82 g88 g100 g114 g127 g156 g162 g177 g197 g237 g248 g249 g261 g280
+- fz2 (seed 2): g0 g1 g16 g29 g57 g64 g71 g73 g74 g82 g88 g92 g96 g97 g130 g133 g134 g143 g149 g161 g193 g238 g273 g277
+- fz3 (seed 3): g7 g35 g81 g94 g118 g135 g187 g200 g218 g242 g245 g257 g261 g266 g269
+
+**Does C reject them too? Yes, by construction.** C's pipeline is `mC x = g41 x (o41 (u10 (y16 (t10 (s10 x)))))`
+(Nano/Main/Sem.lean:20; also NativeNano.lean:22): lexer `s10`, then the desugar stage `t10`, then the parser. `t10`
+(Nano/Lexer/Dsg.lean:209) is the implementation of `DsSpec.ds`; its first guard `t20` starts with
+`if t21 16777216 t 0 == 0 then bnew` (Dsg.lean:168), i.e. the empty Buf = reject, and `t21` is the `noNilLet` scan
+(proved: DsSound.lean:1658, `t21 n t i = 1 → noNilLet f (t.drop i) = true`). The proven path `pOf` (Nano/Main/Compile.lean:41)
+is stated through `DsSpec.LexesD` = lex then `DsSpec.ds` (DsSpec.lean:182), and `compiler_correctG` goes through
+`t10_sound` (Compile.lean:96) with `ds` containing `noNilLet` (DsSpec.lean:170). So C and the Expr front end agree on
+this class (C was not run on the 54 files; this is from the code, and the M17 regression cases in
+Testing/nano/v2self/fuzz/syntax_regress.py:43,57 record the intended behaviour).

@@ -308,7 +308,7 @@ theorem case_bnew {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {
     all_goals first
       | (simp_all; done)
       | (cases hp; exact ⟨rfl, rfl⟩)
-  refine R_call_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -317,19 +317,19 @@ theorem case_bnew {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {
     · exact absurd (hps.noPrim "bnew" (by simp [hsig])) (by simp [VType.primSig])
     · rw [noNC_apps] at hnc
       simp only [noNC, outside, Bool.and_eq_true] at hnc
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c "bnew" []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq' t ht
         apply haux t
         rw [auxEqs_spine_eq (n := "bnew") (by decide) as (.c "bnew" []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c "bnew" [])) hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
         (TabMono.conv_mono2 htabU heqsU (Conv.mono hG conv_bnew))
       refine ⟨X, ?_, ?_⟩
       · cases hpw
         rw [N_call (by decide), substB_apps, List.map_map, trName_bnew]
-        simpa [Engine.apps] using d1
+        simpa [Engine.apps, spArgs] using d1
       · simpa [encV, wC, big] using d2
 
 /-- **the primitive `bsize`** -/
@@ -342,7 +342,7 @@ theorem case_bsize {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} 
     all_goals first
       | (simp_all; done)
       | (cases hp; exact ⟨_, rfl, rfl⟩)
-  refine R_call_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -351,12 +351,12 @@ theorem case_bsize {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} 
     · exact absurd (hps.noPrim "bsize" (by simp [hsig])) (by simp [VType.primSig])
     · rw [noNC_apps] at hnc
       simp only [noNC, outside, Bool.and_eq_true] at hnc
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c "bsize" []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq' t ht
         apply haux t
         rw [auxEqs_spine_eq (n := "bsize") (by decide) as (.c "bsize" []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c "bsize" [])) hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
         (TabMono.conv_mono2 htabU heqsU (Conv.mono hG (conv_bsize ws)))
@@ -377,7 +377,7 @@ theorem case_bget {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {
     all_goals first
       | (simp_all; done)
       | (cases hp; exact ⟨_, _, rfl, rfl⟩)
-  refine R_call_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -386,12 +386,12 @@ theorem case_bget {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {
     · exact absurd (hps.noPrim "bget" (by simp [hsig])) (by simp [VType.primSig])
     · rw [noNC_apps] at hnc
       simp only [noNC, outside, Bool.and_eq_true] at hnc
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c "bget" []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq' t ht
         apply haux t
         rw [auxEqs_spine_eq (n := "bget") (by decide) as (.c "bget" []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c "bget" [])) hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
         (TabMono.conv_mono2 htabU heqsU (Conv.mono hG (conv_bget ws i.toNat (by simpa [big] using i.toNat_lt))))
@@ -412,7 +412,7 @@ theorem case_bset {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {
     all_goals first
       | (simp_all; done)
       | (cases hp; exact ⟨_, _, _, rfl, rfl⟩)
-  refine R_call_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -421,12 +421,12 @@ theorem case_bset {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {
     · exact absurd (hps.noPrim "bset" (by simp [hsig])) (by simp [VType.primSig])
     · rw [noNC_apps] at hnc
       simp only [noNC, outside, Bool.and_eq_true] at hnc
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c "bset" []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq' t ht
         apply haux t
         rw [auxEqs_spine_eq (n := "bset") (by decide) as (.c "bset" []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c "bset" [])) hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
         (TabMono.conv_mono2 htabU heqsU (Conv.mono hG (conv_bset ws i.toNat (by simpa [big] using i.toNat_lt) v)))
@@ -447,7 +447,7 @@ theorem case_bpush {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} 
     all_goals first
       | (simp_all; done)
       | (cases hp; exact ⟨_, _, rfl, rfl⟩)
-  refine R_call_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -456,12 +456,12 @@ theorem case_bpush {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} 
     · exact absurd (hps.noPrim "bpush" (by simp [hsig])) (by simp [VType.primSig])
     · rw [noNC_apps] at hnc
       simp only [noNC, outside, Bool.and_eq_true] at hnc
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c "bpush" []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+        intro q hq' t ht
         apply haux t
         rw [auxEqs_spine_eq (n := "bpush") (by decide) as (.c "bpush" []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq', ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c "bpush" [])) hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
         (TabMono.conv_mono2 htabU heqsU (Conv.mono hG (conv_bpush ws v)))
