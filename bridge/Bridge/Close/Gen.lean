@@ -82,7 +82,7 @@ def CloseOk (K kf : Nat) (o : List (String × X × X)) (pre : Array Declaration)
   let tabF := Gen.fragTab (Gen.progHeadsF kf o)
   preOkM pre && preCasesB pre && freshB pre (recNames R) && decide (recNames R).Nodup && R.all (hdB tabF) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
-  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) &&
+  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
   (allEqs kf o).all (fun t => Gen.hasThm pre t || R.any fun r => r.n == t.n && r.stmt == t.stmt) &&
   o.all (fun e => R.any fun r => r.k == trName e.1 && r.T == tr e.2.1 && r.v == tr e.2.2) &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
