@@ -1,3 +1,18 @@
+# FullOk — SHARED TARGET (keep_round1_fullok; Close/FullOkEv.lean)
+
+For `emitXs src = .ok o`, `o' := renameProg o`, each owner proves ONE slice (all in `Bridge.Close`):
+
+| slice | statement | owner | status |
+|---|---|---|---|
+| aux | `Ev2 fun K kf => KindOk K kf o' RK.isAux` | CLOSE-PORT (from `auxStepB_of`, Close/FullAuxK) | open |
+| cs  | `Ev2 fun K kf => KindOk K kf o' RK.isCs`  | CLOSE-PORT | open |
+| pd  | `Ev2 fun K kf => KindOk K kf o' RK.isPd`  | ALT-A (ENTRY-SRC: hty, haux) | open |
+| it  | `itSlice o'` | EXPR-1 | DONE |
+| lp  | `Ev2 fun K kf => LpOk K kf o'` | ALT-C | open |
+
+`Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. `fullOkEv_of_kinds` gives `Ev2 fun K kf => FullOk K kf o'`
+(EXPR-1, DONE). With DFOrder at those fuels this yields `SufOften o` (ALT-C: `allSuf_of_order`).
+
 # FullOk assembly (EXPR-1) — obligation map
 
 Target: `fullOk_emitXs : emitXs src = .ok o → ∃ K kf, FullOk K kf (renameProg o)`. Write `o' := renameProg o`,
