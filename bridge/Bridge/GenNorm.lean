@@ -39,6 +39,13 @@ def kbname (Γ : List Sh) (e : X) (tag : Bool) : Name :=
 def fstC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "fst") [.zero, .zero]) [A, B, p]
 def sndC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "snd") [.zero, .zero]) [A, B, p]
 
+/-- a `<` instance rebuilt on the normalized condition's operands (the emitter's instance may drop unused `have`s;
+Lean's definitional check of the stored equations covers the difference) -/
+def decOf (nc nd : Expr) : Expr :=
+  match nc, nd with
+  | .app (.app (.app (.app (.const _ _) _) _) na) nb, .app (.app h _) _ => .app (.app h na) nb
+  | _, _ => nd
+
 /-- **the normalizer** -/
 def N (Γ : List Sh) : X → Expr
   | .bv i => .bvar i
@@ -51,7 +58,7 @@ def N (Γ : List Sh) : X → Expr
     apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [fstC (tr A) (tr B) (N Γ v), sndC (tr A) (tr B) (N Γ v)])
   | e@(.app (.app (.app (.app (.app (.c "ite" ls) T) c) d) t) _) =>
     Engine.apps (.const (trName "ite") (ls.map trLevel))
-      [tr T, N Γ c, N Γ d, Engine.apps (.const (kbname Γ e true) []) (bvarsE Γ.length),
+      [tr T, N Γ c, decOf (N Γ c) (N Γ d), Engine.apps (.const (kbname Γ e true) []) (bvarsE Γ.length),
         Engine.apps (.const (kbname Γ e false) []) (bvarsE Γ.length)]
   | .app f a => .app (N Γ f) (N Γ a)
 

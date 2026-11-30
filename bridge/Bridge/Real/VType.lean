@@ -59,14 +59,19 @@ def flatSh : Sh → Bool
   | .p a b => baseSh a && baseSh b
   | s => baseSh s
 
-/-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 or Nat `<` (the
-instance's operands must be the condition's: no leading unused `have`s) -/
+/-- an `ite` condition the general theorem covers: UInt64 or Nat `<`, with an instance of the matching head (its
+operands may differ from the condition's by the emitter's dropped `have`s: the normal form rebuilds it) -/
+def decHead (d : X) : String :=
+  match spine d with
+  | (.c n [], [_, _]) => n
+  | _ => ""
+
 def iteCond (r : X → Option Sh) (c d : X) : Bool :=
   match spine c with
   | (.c "LT.lt" ls, [T, I, a, b]) =>
-    decide ((ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ d = apps (.c "UInt64.decLt" []) [a, b] ∧
+    decide ((ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ decHead d = "UInt64.decLt" ∧
       r a = some .uw ∧ r b = some .uw) ∨
-      (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ d = apps (.c "Nat.decLt" []) [a, b] ∧
+      (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ decHead d = "Nat.decLt" ∧
       r a = some .nt ∧ r b = some .nt))
   | _ => false
 

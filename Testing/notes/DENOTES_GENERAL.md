@@ -395,3 +395,11 @@ have no heads in the tab. Fix:
   - Nested pairs.
 - New `general_frag` hypothesis: `hbuf2 : (trS .bf, LU64C) ∈ eqs`. `Thm.ok` now accepts a side typed up to an eqs
   pair (EXPR-1, 33d396b). The buffer equations are stated at `List UInt64`.
+
+### 8.9 `dropHead` instances accepted
+- `iteCond` now checks only the head of the instance (`decHead d = "UInt64.decLt"` / `"Nat.decLt"`).
+- `N` rebuilds the instance on the normalized condition's operands: `decOf (N c) (N d)`. This is a non-recursive helper,
+  so `N` stays structural.
+- The stored equations' Lean `rfl` check covers the difference from the emitted instance, since `dropHead` is
+  zeta-reduction of unused `have`s.
+- Excluded now: only `ite` on `==` and nested pairs.

@@ -4,10 +4,8 @@ Every emitted construct has its `Cases` field proved; `GenR.outside` holds only 
 fuel loop's top. Constructs: variables, `let`, literals, all 7 UInt64 operators, `[]`, `put`, `rd`, `len`, `len'`, the
 five buffer prims, `ite` on UInt64/Nat `<`, one-level pairs (`Prod.mk`, `Prod.casesOn`), calls and fuel loops.
 
-The shape checker `xsh` fixes the fragment, and the generator runs it per program (`hm`, plus `ProgOk`). It rejects:
-- `ite` on `==`;
-- a `<` whose instance operands differ from the condition's (the emitter's `dropHead`);
-- nested pairs.
+The shape checker `xsh` fixes the fragment, and the generator runs it per program (`hm`, plus `ProgOk`). It rejects `ite` on `==` and nested pairs. A `<` whose instance operands differ from the condition's (the emitter's
+`dropHead`) is accepted: the normal form rebuilds the instance on the condition's operands (`GenNorm.decOf`).
 
 For ANY emitted program `o` that passes those checks: if con-leche accepts a stream `ds` that stores the generator's
 equations, then every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at the input
