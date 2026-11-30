@@ -6,6 +6,7 @@ equations `….eq`, a def `d`, `d.eq`, `d.zero`, `d.succ`, and the `ite` records
 import Bridge.Close.Prefix
 import Bridge.Close.ShNInj
 import Bridge.GenNames
+import Bridge.Gen.ProgAll
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -539,5 +540,155 @@ end
 theorem recNames_nodup {kf : Nat} {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trName e.1))
     (hinj : ∀ a ∈ o, ∀ b ∈ o, trName a.1 = trName b.1 → a = b) : (recNames (groupsOf kf o)).Nodup :=
   recNames_dedup_nodup (group_nodup hD) (same_of_name hD hinj)
+
+/-! ## `ProgCk`'s `(recNames R).all closeName` -/
+
+theorem itRK_pair {t : Thm} {r : RK} (h : itRK t = some r) : ∃ a b, r = .it (.p a b) := by
+  unfold itRK at h
+  repeat' split at h
+  all_goals first | (simp only [Option.some.injEq] at h; exact ⟨_, _, h.symm⟩) | cases h
+
+theorem dd_sub : ∀ (rest acc : List RK) (L : List RK), (∀ r ∈ rest, r ∈ L) → (∀ r ∈ acc, r ∈ L) →
+    ∀ r ∈ rest.foldl ddStep acc, r ∈ L
+  | [], _, _, _, ha => ha
+  | x :: rest, acc, L, hr, ha => by
+    simp only [List.foldl_cons]
+    refine dd_sub rest _ L (fun r h => hr r (List.mem_cons_of_mem _ h)) (fun r h => ?_)
+    unfold ddStep at h
+    split at h
+    · exact ha r h
+    · rcases List.mem_append.mp h with h | h
+      · exact ha r h
+      · simp only [List.mem_singleton] at h; subst h; exact hr _ List.mem_cons_self
+
+theorem mem_dedupRK {L : List RK} {r : RK} (h : r ∈ dedupRK L) : r ∈ L :=
+  dd_sub L [] L (fun _ h => h) (fun _ h => by cases h) r (by rw [← dedupRK_eq]; exact h)
+
+theorem nameRoot_str (n : Name) (s : String) (h : n ≠ .anonymous) : nameRoot (n.str s) = nameRoot n := by
+  cases n with
+  | anonymous => exact absurd rfl h
+  | str p s' => rfl
+  | num p i => rfl
+
+theorem defNm_root {d : Name} (hd : DefNm d) : nameRoot d = some "m" ∨ nameRoot d = some "nanoProg" := by
+  rcases hd with rfl | ⟨a, rfl⟩
+  · exact .inl rfl
+  · exact .inr rfl
+
+theorem closeName_def {d : Name} (hd : DefNm d) : closeName d = true := by
+  unfold closeName; rcases defNm_root hd with h | h <;> rw [h] <;> simp
+
+theorem defNm_ne_anon {d : Name} (hd : DefNm d) : d ≠ .anonymous := by
+  rcases hd with rfl | ⟨a, rfl⟩ <;> intro h <;> cases h
+
+theorem closeName_str {d : Name} (hd : DefNm d) (s : String) : closeName (d.str s) = true := by
+  unfold closeName; rw [nameRoot_str _ _ (defNm_ne_anon hd)]
+  rcases defNm_root hd with h | h <;> rw [h] <;> simp
+
+theorem closeName_isAt {d : Name} (hd : DefNm d) {j : Nat} {k : Name} (hk : IsAt d j k) : closeName k = true := by
+  obtain ⟨X, rfl, -⟩ := isAt_form hk
+  unfold closeName
+  rw [nameRoot_str _ _ (by intro h; cases h), nameRoot_str _ _ (defNm_ne_anon hd)]
+  rcases defNm_root hd with h | h <;> rw [h] <;> simp
+
+theorem closeName_isAtEq {d : Name} (hd : DefNm d) {j : Nat} {k : Name} (hk : IsAt d j k) :
+    closeName (k.str "eq") = true := by
+  obtain ⟨X, rfl, -⟩ := isAt_form hk
+  unfold closeName
+  rw [nameRoot_str _ _ (by intro h; cases h), nameRoot_str _ _ (by intro h; cases h),
+    nameRoot_str _ _ (defNm_ne_anon hd)]
+  rcases defNm_root hd with h | h <;> rw [h] <;> simp
+
+theorem closeName_it {a b : Sh} {t : Thm} (ht : t ∈ iteThms (.p a b)) : closeName t.n = true := by
+  obtain ⟨r, hr, e⟩ := iteThms_names _ t ht
+  rw [e]
+  unfold closeName
+  simp only [nameRoot]
+  have : r ∈ iteRoots := by
+    simp only [iteRootL, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  simp [this, shN]
+
+/-- **`ProgCk`'s `(recNames R).all closeName`**, for renamed defs -/
+theorem recNames_close {kf : Nat} {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trName e.1)) :
+    (recNames (groupsOf kf o)).all closeName = true := by
+  refine List.all_eq_true.mpr fun n hn => ?_
+  simp only [groupsOf, recNames, List.flatMap_map, List.mem_flatMap] at hn
+  obtain ⟨r, hr, hn⟩ := hn
+  have hr' := mem_dedupRK hr
+  obtain ⟨e, he, hre⟩ := List.mem_flatMap.mp hr'
+  have hd := hD e he
+  rcases rec_names hre hn with ⟨s, rfl, t, ht, rfl⟩ | ⟨t, ht, k, hk, hnk, -⟩ | ⟨-, hnm⟩
+  · rcases (cls_spec (sigOf o) kf e).2.2.1 _ hre with ⟨t', -, h⟩ | ⟨t', -, h⟩ | hm
+    · obtain ⟨a, b, e'⟩ := itRK_pair h
+      cases e'
+      exact closeName_it ht
+    · obtain ⟨k, -, hg⟩ := thmRK_names h
+      unfold thmRK at h; split at h
+      · cases h
+      · split at h <;> cases h
+    · exact (isMain_not_it hm (t := ⟨(nm "x"), [], .zero, .bvar 0, .bvar 0, .bvar 0⟩) (by
+        rcases hm with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, h⟩ <;> cases h)).elim
+  · obtain ⟨⟨j, hj⟩, he'⟩ := aux_at ht hk
+    rcases hnk with rfl | rfl
+    · exact closeName_isAt hd hj
+    · rw [he']; exact closeName_isAtEq hd hj
+  · rcases hnm with rfl | rfl | rfl | rfl
+    · exact closeName_def hd
+    all_goals exact closeName_str hd _
+
+/-! ## for the renamed program of an accepted source -/
+
+theorem eq_of_fst {α β : Type} : ∀ {o : List (α × β)}, (o.map (·.1)).Nodup → ∀ {e e' : α × β}, e ∈ o → e' ∈ o →
+    e.1 = e'.1 → e = e'
+  | [], _, _, _, h, _, _ => by cases h
+  | x :: o, hn, e, e', he, he', h => by
+    rw [List.map_cons] at hn
+    obtain ⟨hx, hn'⟩ := List.nodup_cons.mp hn
+    rcases List.mem_cons.mp he with h1 | h1 <;> rcases List.mem_cons.mp he' with h2 | h2
+    · rw [h1, h2]
+    · subst h1; exact absurd (h ▸ List.mem_map_of_mem h2) hx
+    · subst h2; exact absurd (h.symm ▸ List.mem_map_of_mem h1) hx
+    · exact eq_of_fst hn' h1 h2 h
+
+theorem renN_trName {o : List (String × X × X)} {a : String} (ha : a ∈ o.map (·.1)) (hdot : '.' ∉ a.toList) :
+    trName (renN (renDom o) a) = (if a = "m" then .str .anonymous "m" else .str (.str .anonymous "nanoProg") a) := by
+  unfold renN renDom
+  by_cases hm : a = "m"
+  · subst hm; simp [trName_nodot hdot]
+  · have : (List.filter (fun x => x != "m") (List.map (fun x => x.1) o)).contains a = true := by
+      simp only [List.contains_iff_mem, List.mem_filter]; exact ⟨ha, by simp [hm]⟩
+    rw [if_pos this, if_neg hm]; exact Gen.trName_ren hdot
+
+theorem defNm_ren {o : List (String × X × X)} (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) :
+    ∀ e ∈ renameProg o, DefNm (trName e.1) := by
+  intro e he
+  obtain ⟨e0, he0, rfl⟩ := List.mem_map.mp he
+  rw [renN_trName (List.mem_map_of_mem he0) (hdot e0 he0)]
+  split
+  · exact .inl rfl
+  · exact .inr ⟨_, rfl⟩
+
+theorem inj_ren {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) :
+    ∀ a ∈ renameProg o, ∀ b ∈ renameProg o, trName a.1 = trName b.1 → a = b := by
+  intro a ha b hb h
+  obtain ⟨a0, ha0, rfl⟩ := List.mem_map.mp ha
+  obtain ⟨b0, hb0, rfl⟩ := List.mem_map.mp hb
+  rw [renN_trName (List.mem_map_of_mem ha0) (hdot a0 ha0), renN_trName (List.mem_map_of_mem hb0) (hdot b0 hb0)] at h
+  have e : a0.1 = b0.1 := by
+    by_cases h1 : a0.1 = "m" <;> by_cases h2 : b0.1 = "m" <;> simp only [h1, h2, ite_true, ite_false] at h
+    · rw [h1, h2]
+    · injection h with h3; cases h3
+    · injection h with h3; cases h3
+    · injection h
+  rw [eq_of_fst hnd ha0 hb0 e]
+
+/-- **`ProgCk`'s first two conjuncts for every accepted program**: on the renamed program, every record name is a
+`closeName` and the record names are distinct -/
+theorem recNames_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) (kf : Nat) :
+    (recNames (groupsOf kf (renameProg o))).all closeName = true ∧ (recNames (groupsOf kf (renameProg o))).Nodup := by
+  obtain ⟨hnd, hres⟩ := Gen.ProgAll.emitXs_names h
+  have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
+  exact ⟨recNames_close (defNm_ren hdot), recNames_nodup (defNm_ren hdot) (inj_ren hnd hdot)⟩
 
 end Bridge.Close
