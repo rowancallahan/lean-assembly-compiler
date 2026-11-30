@@ -4,6 +4,11 @@ import Bridge.Close.Rename
 import Bridge.GenNorm
 import Bridge.GenR
 import Bridge.GenCases
+import Bridge.GenScope
+import Bridge.GenMain
+import Bridge.Gen.Frag
+import Bridge.Gen.ProgAll
+import Bridge.Gen.MainSig
 
 namespace Bridge.Gen.RenProg
 open ConLeche Bridge Bridge.Real
@@ -35,11 +40,11 @@ theorem renX_shTy : ∀ s : Sh, renX D (shTy s) = shTy s
 end ren
 
 theorem spine_renX (D : List String) : ∀ e : X,
-    spine (renX D e) = (renX D (spine e).1, (spine e).2.map (renX D))
+    ExprSpec.spine (renX D e) = (renX D (ExprSpec.spine e).1, (ExprSpec.spine e).2.map (renX D))
   | .app f a => by
     have := spine_renX D f
-    simp only [renX, spine]
-    rcases hs : spine f with ⟨h, as⟩
+    simp only [renX, ExprSpec.spine]
+    rcases hs : ExprSpec.spine f with ⟨h, as⟩
     rw [hs] at this
     simp only [Prod.mk.injEq] at this
     simp [this]
@@ -86,11 +91,11 @@ theorem apps_append_one (f : X) (as : List X) (a : X) : apps f (as ++ [a]) = .ap
   | nil => rfl
   | cons b as ih => exact ih (.app f b)
 
-theorem apps_spine : ∀ e : X, apps (spine e).1 (spine e).2 = e
+theorem apps_spine : ∀ e : X, apps (ExprSpec.spine e).1 (ExprSpec.spine e).2 = e
   | .app f a => by
     have := apps_spine f
-    simp only [spine]
-    rcases hs : spine f with ⟨h, as⟩
+    simp only [ExprSpec.spine]
+    rcases hs : ExprSpec.spine f with ⟨h, as⟩
     rw [hs] at this
     simp only at this ⊢
     rw [apps_append_one, this]
@@ -154,7 +159,7 @@ theorem decHead_ren {D : List String} {d : X} {r : String} (hr : renN D r = r) (
     (h : decHead d = r) : decHead (renX D d) = r := by
   unfold decHead at h ⊢
   rw [spine_renX]
-  generalize spine d = sp at h ⊢
+  generalize ExprSpec.spine d = sp at h ⊢
   obtain ⟨hd, as⟩ := sp
   dsimp only at h ⊢
   split at h
@@ -179,7 +184,7 @@ theorem iteCond_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
     iteCond r' (renX D c) (renX D d) = true := by
   unfold iteCond at hc ⊢
   rw [spine_renX]
-  generalize spine c = sp at hc ⊢
+  generalize ExprSpec.spine c = sp at hc ⊢
   obtain ⟨hd, as⟩ := sp
   dsimp only at hc ⊢
   split at hc
@@ -198,7 +203,7 @@ theorem iteCond_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
     obtain ⟨rfl, rfl⟩ := heq
     simp only [renX, renN_res hD (n := "Eq") (by decide), List.map_cons, List.map_nil]
     rw [spine_renX]
-    generalize spine q = sp' at hc ⊢
+    generalize ExprSpec.spine q = sp' at hc ⊢
     obtain ⟨hd', as'⟩ := sp'
     dsimp only at hc ⊢
     split at hc
@@ -239,7 +244,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     xshApp sig' rec' Γ (renX D e) = some s := by
   have he := apps_spine e
   unfold xshApp at hx
-  generalize hsp : spine e = sp at hx he
+  generalize hsp : ExprSpec.spine e = sp at hx he
   obtain ⟨hd, as⟩ := sp
   dsimp only at hx he
   subst he
@@ -277,15 +282,205 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
       obtain ⟨h1, h2, rfl, h4, h5⟩ := hc
       rw [if_pos ⟨h1, h2, renX_shTy hD a, h4, iteCond_ren hD hB (h Γ) h5⟩]; exact hx
     · rw [if_neg hc] at hx; cases hx
-  · sorry
-  · sorry
-  · sorry
-  · sorry
+  · rename_i _ ls A B a b heq
+    simp only [Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
+    rw [renX_apps', renN_res hD (by decide : reserved "Prod.mk" = true)]
+    simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil]
+    rcases hta : rec Γ a with _ | sa <;> rcases hfb : rec Γ b with _ | sb <;> rw [hta, hfb] at hx <;>
+      simp only at hx <;> try (cases hx; done)
+    rw [h _ _ _ hta, h _ _ _ hfb]
+    simp only
+    by_cases hc : ls = [0, 0] ∧ A = shTy sa ∧ B = shTy sb ∧ flatSh sa = true ∧ flatSh sb = true
+    · rw [if_pos hc] at hx
+      obtain ⟨h1, rfl, rfl, h4, h5⟩ := hc
+      rw [if_pos ⟨h1, renX_shTy hD sa, renX_shTy hD sb, h4, h5⟩]; exact hx
+    · rw [if_neg hc] at hx; cases hx
+  · rename_i _ ls A B hh v T1 T2 body heq
+    simp only [Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
+    rw [renX_apps', renN_res hD (by decide : reserved "Prod.casesOn" = true)]
+    simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil, renX]
+    rcases hv : rec Γ v with _ | sv <;> rw [hv] at hx
+    · simp at hx
+    rcases sv with _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
+    rw [h _ _ _ hv]
+    simp only at hx ⊢
+    by_cases hc : A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r
+    · rw [if_pos hc] at hx
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := hc
+      rw [if_pos ⟨renX_shTy hD l, renX_shTy hD r, renX_shTy hD l, renX_shTy hD r⟩]
+      exact h _ _ _ hx
+    · rw [if_neg hc] at hx; cases hx
+  · rename_i _ ls hh i z T body heq
+    simp only [Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
+    rw [renX_apps', renN_res hD (by decide : reserved "Nat.casesOn" = true)]
+    simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil, renX]
+    rcases hza : rec Γ z with _ | a <;> rcases hsb : rec (Sh.nt :: Γ) body with _ | b <;> rw [hza, hsb] at hx <;>
+      simp only at hx <;> try (cases hx; done)
+    rw [h _ _ _ hza, h _ _ _ hsb]
+    simp only
+    by_cases hc : a = b
+    · rw [if_pos hc] at hx; rw [if_pos hc]; exact hx
+    · rw [if_neg hc] at hx; cases hx
+  · rename_i _ ls T heq
+    simp only [Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
+    rw [renX_apps', renN_res hD (by decide : reserved "List.nil" = true)]
+    simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil]
+    by_cases hc : ls = [0] ∧ T = X.c "UInt8" []
+    · rw [if_pos hc] at hx
+      obtain ⟨h1, rfl⟩ := hc
+      simpa [renX, renN_res hD (n := "UInt8") (by decide), h1] using hx
+    · rw [if_neg hc] at hx; cases hx
   · rename_i _ n ls as' _ _ _ _ _ _ _ heq
     simp only [Prod.mk.injEq, X.c.injEq] at heq
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
     rw [renX_apps']
-    sorry
+    cases hbi : binInst n with
+    | some q =>
+      obtain ⟨i, j⟩ := q
+      have hnb := binInst_mem hbi
+      have hrn : renN D n = n := renN_res hD (bin_res hnb)
+      have hij := binInst_res hbi
+      rw [hrn, xshApp_gen' (bin_not_spec6 hnb), hbi]
+      rw [hbi] at hx
+      dsimp only at hx ⊢
+      rcases as with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨inst, _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩ <;>
+        (try (dsimp only at hx; cases hx; done))
+      dsimp only at hx ⊢
+      by_cases hc : ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (X.c i [0]) [U, X.c j []] ∧
+          rec Γ a = some Sh.uw ∧ rec Γ b = some Sh.uw
+      · rw [if_pos hc] at hx
+        obtain ⟨h1, rfl, rfl, rfl, rfl, ha, hb⟩ := hc
+        simp only [List.map_cons, List.map_nil]
+        rw [if_pos ⟨h1, renX_U hD, renX_U hD, renX_U hD,
+          renX_apps_fix hD hij.1 (fun a ha => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+            rcases ha with rfl | rfl
+            · exact renX_U hD
+            · exact renX_c hD hij.2), h _ _ _ ha, h _ _ _ hb⟩]
+        exact hx
+      · rw [if_neg hc] at hx; cases hx
+    | none =>
+      rw [hbi] at hx; dsimp only at hx
+      by_cases hl : ls = []
+      · rw [if_pos hl] at hx
+        cases hs : sig n with
+        | some q =>
+          obtain ⟨ps, res⟩ := q
+          obtain ⟨hs', hm⟩ := hsig n _ hs
+          rw [hs] at hx; dsimp only at hx
+          have hm6 : renN D n ∉ spec6 := fun h6 => hm (spec6_res h6)
+          have hnb : renN D n ∉ VType.binNames := fun hb => hm (by simp [resNames, hb])
+          rw [xshApp_gen' hm6, binInst_none hnb]; dsimp only
+          rw [if_pos hl, hs']; dsimp only
+          by_cases hmm : as.mapM (rec Γ) = some ps
+          · rw [if_pos hmm] at hx; rw [if_pos (mapM_ren h Γ hmm)]; exact hx
+          · rw [if_neg hmm] at hx; cases hx
+        | none =>
+          rw [hs] at hx; dsimp only at hx
+          cases hp : VType.primSig n with
+          | some q =>
+            obtain ⟨ps, res⟩ := q
+            have hne : VType.primSig n ≠ none := by rw [hp]; simp
+            have hrn := renN_res hD (prim_res hne)
+            rw [hp] at hx; dsimp only at hx
+            rw [hrn, xshApp_gen' (prim_not_spec6 hne), hbi]; dsimp only
+            rw [if_pos hl, hpr n hne hs]; dsimp only; rw [hp]; dsimp only
+            by_cases hmm : as.mapM (rec Γ) = some ps
+            · rw [if_pos hmm] at hx; rw [if_pos (mapM_ren h Γ hmm)]; exact hx
+            · rw [if_neg hmm] at hx; cases hx
+          | none => rw [hp] at hx; cases hx
+      · rw [if_neg hl] at hx; cases hx
   · cases hx
+
+theorem xsh_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB : "instDecidableEqBool" ∉ D)
+    {sig sig' : String → Option (List Sh × Sh)}
+    (hsig : ∀ n p, sig n = some p → sig' (renN D n) = some p ∧ renN D n ∉ resNames)
+    (hpr : ∀ n, VType.primSig n ≠ none → sig n = none → sig' n = none) :
+    ∀ (k : Nat) (Γ : List Sh) (x : X) (s : Sh), xsh sig k Γ x = some s → xsh sig' k Γ (renX D x) = some s
+  | 0, _, _, _, hx => by simp [xsh] at hx
+  | k + 1, Γ, .bv i, s, hx => hx
+  | k + 1, Γ, .lt nd t v b, s, hx => by
+    show xsh sig' (k + 1) Γ (.lt nd (renX D t) (renX D v) (renX D b)) = _
+    simp only [xsh] at hx ⊢
+    split at hx
+    · rename_i sv hv
+      rw [xsh_ren hD hB hsig hpr k Γ v sv hv]
+      split at hx
+      · rename_i ht
+        simp only [ht, renX_shTy hD, ite_true]
+        exact xsh_ren hD hB hsig hpr k _ b s hx
+      · cases hx
+    · cases hx
+  | k + 1, Γ, .c n ls, s, hx => by
+    show xsh sig' (k + 1) Γ (.c (renN D n) ls) = _
+    simp only [xsh] at hx ⊢
+    exact xshApp_ren hD hB hsig hpr (fun Γ e s h => xsh_ren hD hB hsig hpr k Γ e s h) hx
+  | k + 1, Γ, .app f a, s, hx => by
+    show xsh sig' (k + 1) Γ (.app (renX D f) (renX D a)) = _
+    simp only [xsh] at hx ⊢
+    exact xshApp_ren hD hB hsig hpr (fun Γ e s h => xsh_ren hD hB hsig hpr k Γ e s h) hx
+  | k + 1, Γ, .lam _ _, s, hx | k + 1, Γ, .pi _ _, s, hx | k + 1, Γ, .nat _, s, hx => by simp [xsh] at hx
+
+/-! ## the program level -/
+
+/-- the renamed names: `m` stays, every other def moves under `nanoProg.` -/
+def renS (n : String) : String := if n = "m" then n else "nanoProg." ++ n
+
+theorem renN_casesOn {D : List String} {n : String} (h : renN D n = "Nat.casesOn") : n = "Nat.casesOn" := by
+  unfold renN at h
+  split at h
+  · exfalso
+    have := congrArg (fun t : String => t.toList.head?) h
+    simp at this
+  · exact h
+
+theorem noNC_renX {D : List String} : ∀ x : X, noNC x = true → noNC (renX D x) = true
+  | .c n _, h => by
+    simp only [noNC, renX, outside, List.contains_cons, List.contains_nil, Bool.or_false, Bool.not_eq_true',
+      beq_eq_false_iff_ne] at h ⊢
+    exact fun e => h (renN_casesOn e)
+  | .app f a, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX f h.1, noNC_renX a h.2⟩
+  | .lam t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
+  | .pi t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
+  | .lt _ t v b, h => by
+    simp only [noNC, renX, Bool.and_eq_true] at h ⊢
+    exact ⟨⟨noNC_renX t h.1.1, noNC_renX v h.1.2⟩, noNC_renX b h.2⟩
+  | .bv _, _ | .nat _, _ => rfl
+
+theorem shOf_eq : ∀ (x : X) (s : Sh), sigTy.shOf x = some s → x = shTy s
+  | .app (.app (.c "Prod" [0, 0]) a) b, s, h => by
+    simp only [sigTy.shOf, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨sa, ha, sb, hb, rfl⟩ := h
+    simp only [shTy, ExprSpec.apps, shOf_eq a sa ha, shOf_eq b sb hb]
+    rfl
+  | x, s, h => by
+    unfold sigTy.shOf at h
+    split at h <;> first
+      | (cases h; rfl)
+      | (simp_all; done)
+
+theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) :
+    ∀ (x : X) (p : List Sh × Sh), sigTy x = some p → sigTy (renX D x) = some p
+  | .pi a r, p, h => by
+    simp only [sigTy, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨s, hs, ⟨ps, res⟩, hr, rfl⟩ := h
+    have := sigTy_ren hD r _ hr
+    have ha := shOf_eq a s hs
+    show sigTy (.pi (renX D a) (renX D r)) = _
+    rw [ha, renX_shTy hD]
+    simp only [sigTy, Option.bind_eq_bind, Option.bind_eq_some_iff] at this ⊢
+    rw [ha] at hs
+    sorry
+  | x, p, h => sorry
+
+section prog
+variable {o : List (String × X × X)} (hres : ∀ e ∈ o, reserved e.1 = false)
+include hres
+
+theorem hD_of : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
+  obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
+  exact hres e he
+
+end prog
 
 end Bridge.Gen.RenProg
