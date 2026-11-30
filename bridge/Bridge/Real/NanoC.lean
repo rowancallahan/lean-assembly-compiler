@@ -10,16 +10,16 @@ open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR Bridge.Real.NanoL Bridge.Re
 def srcC : List UInt8 :=
   "def f (a : UInt64) : UInt64 :=\n  a + 1\ndef m (x : List UInt8) : List UInt8 :=\n  put [] (f (rd x 0) * 2)\n".toUTF8.toList
 def fBodyX : X := apps (.c "HAdd.hAdd" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instAddX, .bv 0, litUX 1]
-def callX : X := apps (.c "f" []) [rdX]
+def callX : X := apps (.c "NanoTest.f" []) [rdX]
 def mulCX : X := apps (.c "HMul.hMul" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instMulX, callX, litUX 2]
 def bodyCX : X := apps (.c "put" []) [nilX, mulCX]
 def oC : List (String × X × X) :=
-  [("f", .pi ExprSpec.U ExprSpec.U, .lam ExprSpec.U fBodyX), ("m", .pi LU8 LU8, .lam LU8 bodyCX)]
+  [("NanoTest.f", .pi ExprSpec.U ExprSpec.U, .lam ExprSpec.U fBodyX), ("m", .pi LU8 LU8, .lam LU8 bodyCX)]
 
 def outC (inp : List UInt8) : UInt8 := (((inp.getD 0 0).toUInt64 + 1) * 2).toUInt8
 
 theorem lookup_rd : (progOf oC).lookup "rd" = none := by
-  have h1 : ("rd" == "f") = false := by decide
+  have h1 : ("rd" == "NanoTest.f") = false := by decide
   have h2 : ("rd" == "m") = false := by decide
   simp [progOf, oC, List.lookup, h1, h2]
 
@@ -27,7 +27,7 @@ theorem lookup_rd : (progOf oC).lookup "rd" = none := by
 theorem ev_call {inp : List UInt8} {r : V} (h : Ev (progOf oC) [.l inp] callX r) :
     r = .w ((inp.getD 0 0).toUInt64 + 1) := by
   generalize he : callX = e at h
-  have hk : callX = apps (.c "f" []) [rdX] := rfl
+  have hk : callX = apps (.c "NanoTest.f" []) [rdX] := rfl
   cases h with
   | call ha hl hs hb =>
     rw [hk] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
@@ -77,7 +77,7 @@ theorem ev_bodyC {inp : List UInt8} {r : V} (h : Ev (progOf oC) [.l inp] bodyCX 
         simp [prim] at hp; rw [← hp]; simp [outC]
   | call ha hl =>
     rw [hk] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    have h1 : ("put" == "f") = false := by decide
+    have h1 : ("put" == "NanoTest.f") = false := by decide
     have h2 : ("put" == "m") = false := by decide
     simp [progOf, oC, List.lookup, h1, h2] at hl
   | nil => cases he
@@ -99,7 +99,7 @@ theorem ev_mainC {inp : List UInt8} {r : V} (h : Ev (progOf oC) [.l inp] mainX r
   cases h with
   | call ha hl hs hb =>
     rw [hm] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    have h1 : ("m" == "f") = false := by decide
+    have h1 : ("m" == "NanoTest.f") = false := by decide
     simp [progOf, oC, List.lookup, h1] at hl; subst hl
     cases ha with
     | cons h1 h2 =>
