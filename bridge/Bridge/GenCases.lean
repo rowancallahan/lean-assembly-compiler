@@ -292,6 +292,34 @@ theorem den_substB_last {M : Model V env} {φ ρ} {L : List Expr} {a b : Expr}
 @[simp] theorem substB_const {as : List Expr} {n : Name} {us : List Level} : substB as (.const n us) = .const n us := rfl
 @[simp] theorem substB_lit {as : List Expr} {l : Literal} : substB as (.lit l) = .lit l := rfl
 
+/-- introduce `R` at any spine whose head is not `Nat.casesOn` -/
+theorem R_spine_intro {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
+    {o : List (String × X × X)} {kf : Nat} {thms : List Thm} {vs : List ExprSpec.V} {n : String} {ls : List Nat}
+    {as : List X} {r : ExprSpec.V} (hn : n ≠ "Nat.casesOn")
+    (h : ∀ sh, noNC (ExprSpec.apps (.c n ls) as) = true →
+      xsh (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n ls) as) = some sh →
+      (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) (ExprSpec.apps (.c n ls) as), t ∈ thms) →
+      Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) (ExprSpec.apps (.c n ls) as))) r) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n ls) as) r := by
+  unfold GenR.R
+  split
+  · rename_i ls' Mo fi z T s heq
+    have := congrArg (fun e => (ExprSpec.spine e).1) heq
+    simp [Bridge.Real.NanoTiny.spine_c, ExprSpec.spine] at this
+    exact absurd this.1 hn
+  · exact h
+
+theorem trName_ofNat : trName "OfNat.ofNat" = nm2 "OfNat" "ofNat" := by decide +kernel
+theorem trName_u64 : trName "UInt64" = nm "UInt64" := by decide +kernel
+theorem trName_nat : trName "Nat" = nm "Nat" := by decide +kernel
+theorem trName_u64inst : trName "UInt64.instOfNat" = nm2 "UInt64" "instOfNat" := by decide +kernel
+theorem trName_natinst : trName "instOfNatNat" = nm "instOfNatNat" := by decide +kernel
+theorem trName_nil : trName "List.nil" = nm2 "List" "nil" := by decide +kernel
+theorem trName_u8 : trName "UInt8" = nm "UInt8" := by decide +kernel
+theorem N_nil {Γ : List Sh} : N Γ (.app (.c "List.nil" [0]) (.c "UInt8" [])) = NanoDen.nilC := by
+  rw [N_app (n := "List.nil") (ls := [0]) (by decide) rfl]
+  simp [N, trName_nil, trName_u8, trLevel, NanoDen.nilC, NanoDen.u8C, NanoDen.nm, NanoDen.nm2]
+
 section
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
@@ -315,6 +343,20 @@ theorem natCases_none (hres : sigOf o "Nat.casesOn" = none) {Γ : List Sh} {ls :
   cases kf with
   | zero => simp [xsh] at hx
   | succ k => rw [xsh_apps] at hx; obtain ⟨i, hi⟩ := natCases_bv hres hx; exact hd i hi
+
+theorem case_nil (henc : EncDen M φ encB) {vs : List ExprSpec.V} {ls : List Nat} {T : X} :
+    GenR.R M φ encB o kf thms vs (.app (.c "List.nil" ls) T) (.l []) := by
+  intro sh _ hx _ ρ
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+    simp [xsh, xshApp, ExprSpec.spine] at hx
+    obtain ⟨⟨rfl, rfl⟩, -⟩ := hx
+    rw [N_nil]
+    obtain ⟨X, hX⟩ := henc (.l []) ρ
+    have e : substB (vs.map (encV encB)) NanoDen.nilC = encV encB (.l []) := by
+      simp [substB, NanoDen.nilC, NanoDen.u8C, encV, encL]
+    rw [e]; exact ⟨X, hX, hX⟩
 
 theorem case_natZ (hres : sigOf o "Nat.casesOn" = none) {vs : List ExprSpec.V} {ls : List Nat} {Mo d z T s : X}
     {r : ExprSpec.V} (hd : Ev (progOf o) vs d (.n 0)) (hz : GenR.R M φ encB o kf thms vs z r) :
@@ -620,6 +662,56 @@ theorem case_call (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
   · exact call_plain acc hP hnat htab heqs hthms hty hps hprog ha hpw hl hs hb hlo hty' hs0 hpl
   · exact call_loop acc hP hnat htab heqs hthms hty hps hprog ha hpw hl hs hb hlo hty' hs0 hbeq hfi hhd hzn hsn
       hzx hsx hzs hss
+
+theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "UInt64" [], .nat k, i]) (.w (UInt64.ofNat k)) := by
+  refine R_spine_intro (by decide) (fun sh _ hx _ ρ => ?_)
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ kk =>
+    rw [xsh_apps] at hx
+    simp [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
+    obtain ⟨⟨rfl, rfl, hk⟩, -⟩ := hx
+    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+          (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)])) =
+          Bridge.Real.NanoRDen.litUC k := by
+        rw [N_spine (by decide) _ _ rfl]
+        simp [N, trName_ofNat, trName_u64, trName_u64inst, trLevel, substB_apps, substB, Engine.apps,
+          Bridge.Real.NanoRDen.litUC, NanoDen.ofNatC, NanoDen.u64C, NanoDen.nm, NanoDen.nm2]
+      rw [hN]
+      have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := Bridge.Real.NanoLDen.lit64)
+        (as := [.lit (.natVal k)]) hlit (.cons .lit .nil)
+      have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+      obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
+      refine ⟨X, by simpa [Bridge.Real.NanoLDen.lit64, substB, Engine.apps, Bridge.Real.NanoRDen.litUC,
+        NanoDen.ofNatC, NanoDen.u64C] using d1, ?_⟩
+      have hk' : (UInt64.ofNat k).toNat = k := by simp; omega
+      have e : encV encB (.w (UInt64.ofNat k)) = substB [.lit (.natVal k)] Bridge.Real.NanoLDen.lit64.rhs := by
+        simp [encV, hk', Bridge.Real.NanoLDen.lit64, substB, Bridge.Real.NanoLDen.litC, Bridge.Real.NanoLDen.u64ofC]
+      rw [e]; exact d2
+
+theorem case_litN (hlit : NanoDen.brLitN ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k) := by
+  refine R_spine_intro (by decide) (fun sh _ hx _ ρ => ?_)
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ kk =>
+    rw [xsh_apps] at hx
+    simp [xshApp, Bridge.Real.NanoTiny.spine_c] at hx
+    obtain ⟨⟨rfl, rfl⟩, -⟩ := hx
+    · have hN : substB (vs.map (encV encB)) (N (vs.map valSh)
+          (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "Nat" [], .nat k, .app (.c "instOfNatNat" []) (.nat k)])) =
+          NanoDen.ofNatNatC (.lit (.natVal k)) := by
+        rw [N_spine (by decide) _ _ rfl]
+        simp [N, trName_ofNat, trName_nat, trName_natinst, trLevel, substB_apps, substB, Engine.apps,
+          NanoDen.ofNatNatC, NanoDen.ofNatC, Tiny.natC, NanoDen.nm, NanoDen.nm2, natName]
+      rw [hN]
+      have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := NanoDen.brLitN)
+        (as := [.lit (.natVal k)]) hlit (.cons .lit .nil)
+      have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+      obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 c
+      exact ⟨X, by simpa [NanoDen.brLitN, substB, Engine.apps, NanoDen.ofNatNatC, NanoDen.ofNatC, Tiny.natC] using d1,
+        by simpa [encV, NanoDen.brLitN, substB, Bridge.Real.NanoLDen.litC] using d2⟩
 
 end sem
 

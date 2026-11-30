@@ -39,8 +39,10 @@ def primSig : String → Option (List Sh × Sh)
 def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Option Sh) (Γ : List Sh) (e : X) :
     Option Sh :=
   match spine e with
-  | (.c "OfNat.ofNat" _, [.c "UInt64" [], .nat _, _]) => some .uw
-  | (.c "OfNat.ofNat" _, [.c "Nat" [], .nat _, _]) => some .nt
+  | (.c "OfNat.ofNat" ls, [.c "UInt64" [], .nat k, i]) =>
+    if ls = [0] ∧ i = .app (.c "UInt64.instOfNat" []) (.nat k) ∧ k < 18446744073709551616 then some .uw else none
+  | (.c "OfNat.ofNat" ls, [.c "Nat" [], .nat k, i]) =>
+    if ls = [0] ∧ i = .app (.c "instOfNatNat" []) (.nat k) then some .nt else none
   | (.c "ite" _, [_, _, _, t, f]) => match rec Γ t, rec Γ f with
     | some a, some b => if a = b then some a else none
     | _, _ => none
@@ -53,7 +55,7 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
   | (.c "Nat.casesOn" _, [_, .bv _, z, .lam _ s]) => match rec Γ z, rec (.nt :: Γ) s with
     | some a, some b => if a = b then some a else none
     | _, _ => none
-  | (.c "List.nil" _, [_]) => some .ls
+  | (.c "List.nil" ls, [T]) => if ls = [0] ∧ T = .c "UInt8" [] then some .ls else none
   | (.c n ls, as) =>
     if n ∈ binNames ∧ as.length = 6 then some .uw
     else if ls = [] then
