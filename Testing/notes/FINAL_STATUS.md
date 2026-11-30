@@ -54,7 +54,9 @@ first: `lake build Joint` (Joint + JointLean) pass; `#print axioms` of `Joint.na
 [propext, Classical.choice, Quot.sound]; `lake env leanchecker --fresh Joint` exit 0 and `--fresh JointLean` exit 0
 (one module per call: leanchecker refuses `--fresh` with two); `lake build BridgeReal` pass; CloseE2E 16/16, PreOk true ×2.
 `leanchecker --fresh JointCloseDM` and `--fresh JointCloseSail` at f9ee5129 (S5, ARM lakefile): exit 0 each.
-Not built at 5d2cffd6: `nano_theorem_dm`, `nano_theorem_sail` (the ARM instances of `nano_theorem`; two-line wrappers).
+`nano_theorem_dm`, `nano_theorem_sail`: built by S5 at c42db87d (ARM lakefile, 1527 jobs, 0 errors), each
+[propext, Classical.choice, Quot.sound], as are `joint_close_dm`, `nano_correct_dm`, `joint_close_sail`, `nano_correct_sail`
+there; `leanchecker --fresh` on the two ARM modules was last run at f9ee5129, not at this sha.
 con-leche (SECOND-OPINION, fresh worktree, clean build, `con-leche --verified` on the `leanexport` of each theorem) at
 f9ee5129: `nano_close` accepted 41,791 declarations, `nano_close_loaded` 41,792, `nano_correct` 41,796,
 `nano_correct_loaded` 41,797; `leanchecker --fresh Joint` exit 0 there too; `check_prelude.sh` (REEXPORT=1): tinyg.ndjson
@@ -168,8 +170,8 @@ What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` an
   `lake env leanchecker --fresh JointLean` (one module per call). ARM: Main/ARM_BUILD.md. Always from a clean
   `.lake/build` before running a checker.
 * Open, in order of weight:
-  1. `nano_theorem_dm` / `nano_theorem_sail` (Main/JointCloseDM.lean, JointCloseSail.lean) were added after S5's last ARM
-     build (f9ee5129) and are NOT built; S5 has been asked. They are two-line instances of `nano_theorem_loaded` / `nano_theorem`.
+  1. `leanchecker --fresh JointCloseDM` / `JointCloseSail` were run at f9ee5129 (exit 0), not after `nano_theorem_dm` /
+     `nano_theorem_sail` were added (those build, std axioms, at c42db87d); ~15 min per module on S5's machine.
   2. Nano/Run/JArmStepA.lean: the 4.35 fix (keep_round1_lean435 @dec02b0) is a required LOCAL patch for the ARM build; it
      is not committed because nobody checked it on the root package's 4.34.1.
   3. Merges left for the next session, one rebased branch each: ALT-A (separation: distinct byte lists ↦ distinct sets),
