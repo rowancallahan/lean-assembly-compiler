@@ -21,7 +21,9 @@ int main(int argc, char **argv) {
     if (code == MAP_FAILED) return fprintf(stderr, "shim_arm: the host refuses writable+executable memory\n"), 2;
     pthread_jit_write_protect_np(0);
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);   /* limits: <= CODE, <= IN */
+    if (ferror(f) || ferror(stdin)) return fprintf(stderr, "shim_arm: read error\n"), 2;
     if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_arm: code > 4 MiB or input > 2^20 bytes\n"), 2;
+    if (code_len == 0 || code_len % 4) return fprintf(stderr, "shim_arm: code file empty or not whole 32-bit words\n"), 2;
     pthread_jit_write_protect_np(1);
     sys_icache_invalidate(code, code_len);
 
@@ -33,7 +35,7 @@ int main(int argc, char **argv) {
     register long x4 __asm__("x4") = (long)work + WORK;
     __asm__ volatile("mov x19, sp\n mov sp, %[top]\n blr %[code]\n mov sp, x19"
         : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4) : [top] "r"(x4), [code] "r"(code)
-        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x19", "x30", "memory");
+        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x19", "x30", "cc", "memory");
 
     fprintf(stderr, "shim_arm: status %ld, %ld output bytes\n", x0, x1);
     if ((x0 != 0 && x0 != 1) || x1 < 0 || x1 > OUT) return 1;

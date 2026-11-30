@@ -1,10 +1,10 @@
 /* shim_rv: run nano-compiled RISC-V code natively.  Usage: ./shim_rv CODE.bin < input > output
-   Build: riscv64-linux-gnu-gcc -O2 -static shim_rv.c -o shim_rv.   UNPROVEN GLUE, no bounds checks. */
+   Build: riscv64-linux-gnu-gcc -O2 -static shim_rv.c -o shim_rv.   UNPROVEN GLUE. */
 #include <stdio.h>
 #include <sys/mman.h>
 enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 30 };          /* fixed sizes, bytes */
 static unsigned char in[IN + 1], out[OUT];                                      /* +1: detect too long */
-static long work[WORK / 8];                                                      /* 8-aligned, zero */
+static long work[WORK / 8] __attribute__((aligned(16)));                        /* 16-aligned (contract: 8), zero */
 
 int main(int argc, char **argv) {
     FILE *f = argc == 2 ? fopen(argv[1], "rb") : 0;
@@ -12,7 +12,9 @@ int main(int argc, char **argv) {
     unsigned char *code = mmap(0, CODE + 1, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (code == MAP_FAILED) return fprintf(stderr, "shim_rv: no executable memory\n"), 2;
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);   /* limits: <= CODE, <= IN */
+    if (ferror(f) || ferror(stdin)) return fprintf(stderr, "shim_rv: read error\n"), 2;
     if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_rv: code > 4 MiB or input > 2^20 bytes\n"), 2;
+    if (code_len == 0 || code_len % 4) return fprintf(stderr, "shim_rv: code file empty or not whole 32-bit words\n"), 2;
     __builtin___clear_cache((char *)code, (char *)code + code_len);
 
     /* the code's convention: a0 input, a1 its length, a2 work base, a3 output, sp = work top, ra = return */
@@ -20,7 +22,8 @@ int main(int argc, char **argv) {
     register long a2 __asm__("a2") = (long)work, a3 __asm__("a3") = (long)out;
     long top = (long)work + WORK;
     /* park our sp in s1 (the code keeps sp and s0..s11), use the work block as stack, call, switch back */
-    __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
+    __asm__ volatile(".option push\n .option norvc\n .balign 4\n"   /* 4-byte instructions only: ra (= after jalr) is 4-aligned */
+        "mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1\n .option pop"
         : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3) : [top] "r"(top), [code] "r"(code)
         : "ra", "s1", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "a4", "a5", "a6", "a7", "memory");
 

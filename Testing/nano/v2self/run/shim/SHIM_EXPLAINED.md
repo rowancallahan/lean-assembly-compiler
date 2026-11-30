@@ -56,8 +56,9 @@ for instructions, and it may still hold what was there before.
 ## 6. Status codes (the value of `a0` on return)
 `0` success. `1` success with empty output. `−1` the work block was too small. `−2` a buffer inside the program reached
 its fixed capacity. For 0 and 1 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1.
-Before the call the shim itself exits with 2 if the code file is over 4 MiB, the input is over 2^20 bytes (exactly 2^20
-is accepted, as in nanorun and the contract), or the system refuses executable memory. After the call it exits with 3
+Before the call the shim itself exits with 2 if the code file is over 4 MiB, empty, or not a whole number of 32-bit
+words, if reading the code file or stdin fails (a closed or unreadable stdin is an error, not an empty input), if the input is over 2^20 bytes (exactly 2^20
+is accepted, as in nanorun and the contract), or if the system refuses executable memory. After the call it exits with 3
 if writing the output fails (e.g. a full disk or `/dev/full`), so lost output is never reported as success.
 
 ## 7. Two steps: compile, then run
@@ -74,3 +75,41 @@ Same idea, other names: arguments in `x0..x3` instead of `a0..a3`, plus the work
 `blr reg` (branch with link to register) instead of `jalr`, and a plain jump is `br`; the saved register used to park
 `sp` is `x19`. On Apple Silicon, executable memory must be requested with `MAP_JIT`, writing to it is switched on and
 off with `pthread_jit_write_protect_np`, and the cache call is `sys_icache_invalidate`.
+
+## 9. What the shim does vs what the theorem assumes (`StartCorrect`, `Spec/Top.lean`)
+The shim is UNPROVEN glue. The theorem (`CompileCorrect`/`CompileRuns`, `Spec/Alloc.lean`) is about a machine model whose
+start state satisfies `StartCorrect` and whose run ends at the return address. A real process under Linux or QEMU user mode is
+not that machine. Field by field (RV; ARM is the same with the registers of `armMapping`):
+
+| `StartCorrect` field | in the shim |
+|---|---|
+| `codeLoaded`, `inputLoaded`, `inputLength`, `inputSmall` | yes: code read into an `mmap` block, input into `in[]`, length in `a1`; > 2^20 bytes refused (exit 2) |
+| `returnRegister`, `inputRegister`, `lengthRegister`, `workRegister`, `workTopRegister`, `outputRegister` | yes: `ra`, `a0`, `a1`, `a2`, `sp` (RV) / `x4` (ARM; `sp` is set too), `a3` hold the call; work length is exactly 2^30 |
+| `codeAligned` | yes: `mmap` is page-aligned |
+| `workAligned` (8) | yes: `work` is 16-aligned (also what AArch64 `sp` needs) |
+| `returnAligned` (4) | yes, by construction since this fix: the asm block is assembled with `.option norvc` and `.balign 4`, so the instruction after `jalr` is 4-aligned. Before it, `ra` was 4-aligned only by luck of the compiler's layout: with RVC the instruction after the call could sit at an address = 2 mod 4. (ARM instructions are always 4-aligned.) |
+| `returnOutsideCode` | yes: `ra` lies in the shim's text, apart from the `mmap` block of the code |
+| `outputPresent`, `workPresent` | yes: static zero-filled arrays (`out` is 2 MiB = the contract's output limit 2^21, `work` 1 GiB). The output block length is a fixed 2^21, so the premise `output length <= call.outputLength` rests on the claim that no accepted program emits more than 2^21 bytes (the program reports -2 instead); exactly 2^21 is tested |
+| `disjoint` | yes: `in`, `out`, `work` are separate arrays, the code is a separate mapping |
+| `inRam` (`ramStart <= block`, `block + len <= ramEnd`) | **not literally**: the blocks sit at the addresses the loader gives them, not in the model's RAM range (RISC-V RAM starts at `0x80000000`). The fuzzing agrees with it (nanorun places the blocks at `0x80000000`+ and QEMU elsewhere, with identical results), but nothing here proves the code is independent of the addresses |
+| `configured` | **not checked, not modelled**: the process runs in user mode under the OS (or under QEMU's user-mode emulation); the model's configuration (machine mode, no traps, ...) is not what executes |
+| **`returnInRam`** (new) | **not satisfied**: `ra` is an address inside the shim's own text, not an address in the model's RAM range |
+| **`returnAbsent`** (new: the memory at `ra` holds no byte, so the machine cannot fetch there and halts) | **not satisfied, by design of the glue**: the instruction at `ra` is `mv sp, s1` (and the shim's code follows). The byte at `ra` is loaded; the machine does not halt, it keeps executing the shim. |
+
+Consequences of the last two rows. The theorem's finish state is `pc = ra` and `Halted`. On the real machine the code jumps to
+`ra` and the shim continues with `mv sp, s1`, then reads `a0` (status) and `a1` (length) and writes the output block. The statements
+the shim relies on are those about the state at the moment `pc = ra` (output bytes, `a1`, `a0`, `KeptRegisters`, memory outside the output prefix and work block
+unchanged), and they do not mention what happens after. What is NOT covered: (1) that execution stops at `ra` (`Halted`); the
+shim has no guard, the continuation is just more shim code, and the theorem says nothing about it; (2) any proof that the
+shim's own state (its stack frame, stdio buffers) survives: it does survive only because the code writes only into the output
+prefix and the work block (the memory clause) and the callee-saved registers are kept (`KeptRegisters`: `s1` holds the shim's `sp`,
+`gp` and `tp` are the C runtime's); (3) the model's `Halted` at `ra`. A variant with a return address nobody has a byte at (e.g. a `PROT_NONE` page) was not tried: it would need a signal handler to resume, i.e. more unproven glue.
+nanorun is closer to the model here: its return address is a sentinel word that is never executed (reaching it ends the run), though it
+too is a host program.
+
+Other differences, none contradicting a field: the code receives the status as `a0` = 0 (output), 1 (empty output), -1 (the contract's
+`oomFlag` = 2^64-1, out of work memory), -2 (a program buffer reached its capacity); the Spec constrains only `status != oomFlag`, so 0, 1, -2 are not told apart by the theorem.
+The shim exits 1 for -1, -2 and any other value, and 3 if the output write fails.
+
+## 10. Testing the shims (`fuzz/shim_robust.py`, `fuzz/shim_edge.py`, `fuzz/armfuzz.py`)
+Results: `Testing/notes/SHIM_FUZZ.md`.
