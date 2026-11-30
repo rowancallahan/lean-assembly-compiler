@@ -448,30 +448,46 @@ theorem noNC_renX {D : List String} : ∀ x : X, noNC x = true → noNC (renX D 
   | .bv _, _ | .nat _, _ => rfl
 
 theorem shOf_eq : ∀ (x : X) (s : Sh), sigTy.shOf x = some s → x = shTy s
-  | .app (.app (.c "Prod" [0, 0]) a) b, s, h => by
-    simp only [sigTy.shOf, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨sa, ha, sb, hb, rfl⟩ := h
-    simp only [shTy, ExprSpec.apps, shOf_eq a sa ha, shOf_eq b sb hb]
-    rfl
   | x, s, h => by
-    unfold sigTy.shOf at h
-    split at h <;> first
-      | (cases h; rfl)
-      | (simp_all; done)
+    by_cases hp : ∃ a b, x = .app (.app (.c "Prod" [0, 0]) a) b
+    · obtain ⟨a, b, hx⟩ := hp
+      rw [hx]
+      rw [hx] at h
+      simp only [sigTy.shOf, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨sa, ha, sb, hb, rfl⟩ := h
+      have := shOf_eq a sa ha
+      have := shOf_eq b sb hb
+      simp only [shTy, ExprSpec.apps, *]
+      rfl
+    · unfold sigTy.shOf at h
+      split at h <;> first
+        | (cases h; rfl)
+        | (exact absurd ⟨_, _, rfl⟩ hp)
+        | (cases h)
+termination_by x => sizeOf x
+decreasing_by all_goals (simp_wf; subst_vars; simp; omega)
 
-theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) :
-    ∀ (x : X) (p : List Sh × Sh), sigTy x = some p → sigTy (renX D x) = some p
-  | .pi a r, p, h => by
-    simp only [sigTy, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨s, hs, ⟨ps, res⟩, hr, rfl⟩ := h
-    have := sigTy_ren hD r _ hr
+theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : X) :
+    ∀ (p : List Sh × Sh), sigTy x = some p → sigTy (renX D x) = some p := by
+  induction x with
+  | pi a r iha ihr =>
+    intro p h
+    simp only [sigTy, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨s, hs, ⟨ps, res⟩, hr, hp⟩ := h
+    subst hp
     have ha := shOf_eq a s hs
-    show sigTy (.pi (renX D a) (renX D r)) = _
-    rw [ha, renX_shTy hD]
-    simp only [sigTy, Option.bind_eq_bind, Option.bind_eq_some_iff] at this ⊢
-    rw [ha] at hs
-    sorry
-  | x, p, h => sorry
+    subst ha
+    have := ihr _ hr
+    show sigTy (.pi (renX D (shTy s)) (renX D r)) = _
+    rw [renX_shTy hD]
+    simp only [sigTy, hs, this]
+    rfl
+  | _ =>
+    all_goals
+      intro p h
+      simp only [sigTy] at h
+      trace_state
+      sorry
 
 section prog
 variable {o : List (String × X × X)} (hres : ∀ e ∈ o, reserved e.1 = false)
