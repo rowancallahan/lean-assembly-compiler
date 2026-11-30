@@ -74,11 +74,15 @@ CompileRuns); reference STOP means no exit 0; B2 accepts but the reference rejec
 
 OK/RESOURCE count input runs; REJ/GAP count programs. **No ALARM in 1,500 programs**: whenever B2 accepts, RISC-V and
 ARM agree with each other and with the reference on every input, and ARM-B2 emits exactly B2's code every time.
-GAP is a completeness difference, not a soundness one, and was not seen by the earlier nanorun fuzz (fuzz/README.md).
-Example (seed 2, g0): `| n + 1, x, i, o => (c22 n x i (put [] (let j := []; i)))`. B2 returns empty code (status 1),
-while the current reference pipeline (lexAll → refParse → C.o41 → Sem) accepts it and runs it. Likely cause, not
-checked: the checked-in B2.bin is built from self_S_input.txt (the compiler source as of its bootstrap), while the
-reference is the current Lean front end, which accepts more (e.g. a list-typed `let`). Next step: regenerate
-self_S_input.txt / B2 from the current sources (boot/fixpoint.sh) and re-run qfuzz; or minimise the GAP programs and
-bisect the front-end difference.
+**GAP resolved: the fuzz reference was too permissive, B2 was right.** B2 is not stale. Regenerating
+self_S.lean / self_S_input.txt from the current Nano/ sources (build_self_S.py) reproduces the committed files byte
+for byte, and the Lean-built B1 rejects the same programs. Running the compiler's stages in Lean on the 113 GAP
+programs of seed 2: 72 are rejected by `u10` (NumC, the numeral typing check `NumSpec.numOkP`) and 41 by `t10` (Dsg,
+the match desugaring `DsSpec.ds` with its scope and duplicate-arm checks). Checked against the specs directly: 72 have
+`numOkP = false`, and 41 have `DsSpec.ds = none` (20 of them also fail numOkP). The proved meaning `NanoMain.pOf`
+(Nano/Main/Compile.lean) requires `DsSpec.LexesD` and `NumSpec.numOkP` (so does `emitXs`), so these texts denote
+nothing and B2's rejection is the specified behaviour. The fuzzer's `semrun_batch.lean` skipped both stages
+(lexAll → refParse → o41 → Sem). FIXED: it now runs lexAll → DsSpec.ds → refParse → NumSpec.numOkP → o41 → Sem,
+as pOf does (new results `REJ desugar`, `REJ num`). Seed 2 rerun with the fixed reference: OK 495, RESOURCE 25,
+REJ 170, GAP 0, ALARM 0, i.e. all 113 former GAPs are now REJ on both sides. No B2 refresh is needed.
 Also not done: shrinking (qfuzz does not minimise); NIN > 4; the BIG far-address mode of armfuzz.py.
