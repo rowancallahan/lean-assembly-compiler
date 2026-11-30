@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: Nano.Base.Riscv.Back.Halt Nano.Main.RvTop Nano.Main.SelfC Nano.Main.RunsTopO
+full: yes
+axioms: yes
+notes: halting rebased onto final green; full root lake build + review_axioms; leanchecker --fresh Nano.Main.RvTop if available
