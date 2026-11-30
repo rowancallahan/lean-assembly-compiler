@@ -1,40 +1,50 @@
-# FullOk — SHARED TARGET (keep_round1_fullok; Close/FullOkEv.lean)
+# FullOk — SHARED TARGET (keep_round1_fullok)
 
-Maintained by FULLOK-LEAD (merges into keep_round1_fullok go through FULLOK-LEAD; owners push to their own branch,
-merged with origin/keep_round1_fullok, and report sha + theorem names). Updated 2026-11-30.
+Maintained by FULLOK-LEAD. Owners push to their own branch (merged with origin/keep_round1_fullok) and report
+sha + theorem names; FULLOK-LEAD merges. Updated 2026-11-30 ~09:30Z.
 
-Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o` (ALT-C), from
-`Ev2 fun K kf => FullOk K kf (renameProg o)` (`fullOkEv_of_kinds`, EXPR-1, DONE). `o' := renameProg o`.
-`Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. Statements FullOk / KindOk / LpOk / Ev2 are FROZEN.
+Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := renameProg o`.
+`Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. FullOk / KindOk / LpOk / Ev2 are FROZEN (EXPR-1).
 
-## Slices
+## Slices (4 of 5 closed)
 
-| slice | statement | owner | branch @ sha | status | open inputs |
-|---|---|---|---|---|---|
-| it  | `itSlice o'` | EXPR-1 | keep_round1_fullok @1c77819 | DONE | — |
-| aux | `aux_slice` (Close/FullPEv) | CLOSE-PORT | keep_round1_fullok-auxcs2 @60f88fc, MERGED into fullok (EXPR-1) | DONE | — |
-| cs  | `cs_slice` (Close/FullPEv) | CLOSE-PORT | same | DONE | — |
-| pd  | `Ev2 fun K kf => KindOk K kf o' RK.isPd`  | ALT-A (slice) + ENTRY-SRC (`Ev2 PdNokTy`) | keep_round1_fullok-pd2 @ee1c73c (`pdSlice_emit`), keep_round1_fullok-pd3 @183cae6 (`emitXs_pdNokTy_of`, `pdSlice_of`) | proved modulo entryAnn of o' | GEN-FACTS `emitXs_ann_ren` (@b833b85, landed) — last step: one owner TBD |
-| lp  | `Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @b6e5560 | `lpOk_emitXs` proved from LpParts groups | see below |
+| slice | theorem | owner | where | status |
+|---|---|---|---|---|
+| it  | `itSlice o'` (Close/FullOkEv) | EXPR-1 | fullok | DONE |
+| aux | `aux_slice h` (Close/FullPEv) | CLOSE-PORT | fullok @427da431 | DONE |
+| cs  | `cs_slice h` (Close/FullPEv) | CLOSE-PORT | fullok @427da431 | DONE |
+| pd  | `pdSlice_emitXs h` (Close/PdNok) | ENTRY-SRC | fullok @427da431 | DONE |
+| lp  | `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @f80e3c3 | open — see below |
+| glue | `fullOkEv_emitXs h hlp : Ev2 FullOk` (Close/FullOkMain) | EXPR-1 | fullok @427da431 | DONE (hlp = lp slice) |
 
-## lp groups (ALT-C `LpParts`, Close/FullLp*)
+## lp slice = `lpOk_emitXs` ∘ `lpParts_ctx` (ALT-C, Close/FullLpOk, FullLpAll); all 7 groups proved as `lpParts?_full`
 
-| group | status | input | owner of input |
+| hypothesis of lpParts_ctx | discharged by | owner | status |
 |---|---|---|---|
-| N, H, S, A | proved (FullLpN/H/S/A) | — | — |
-| C | open | `emitXs_loop_selfOk'` (keep_round1_gen-facts @84c1829) merged into fullok | FULLOK-LEAD (merge) |
-| T | FullLpT proved from annOk / DdAll / AuxIte of the renamed arms | those three on the renamed loop arms, kf ≥ kf0 | GEN-FACTS |
-| K | `lpPartsK_full` proved from hkS, hdBs, hsA, hcl; hsA/hcl proved (FullLpK2) | `hkS` (kindB at lpT of the succ arm's aux records, large K) | CLOSE-PORT (assigned; corollary of aux_full/cs_full) |
-| K |  | `hdBs` (hdB (lpT o kf) on the heads of lpSAux records) | ALT-A asked; fallback CLOSE-PORT / CLOSE-B |
-| — | `hprog : ∃ kf0, ∀ kf ≥ kf0, progOkB kf o'` | ENTRY-SRC progCk facts | ENTRY-SRC |
+| hkS | `lp_hkS hc` (Close/FullPLp) | CLOSE-PORT | DONE, keep_round1_fullok-hks @59f61860 (merge building) |
+| hdBs | `hdBs_full hc` (Close/FullLpHd) | ALT-A | DONE, keep_round1_lp-hdbs @10d69ea (merge building) |
+| hself | `emitXs_loop_selfOk'` (Close/LoopParser) | GEN-FACTS | DONE, in fullok |
+| haz, has (annOk of the renamed arms) | `emitXs_loopArms_ann` (Close/LoopArms) | GEN-FACTS | open, ETA ~10:00Z |
+| hite (AuxIte succ arm) | `loopArms_auxIte` (Close/LoopAuxIte) | GEN-FACTS (PROGCK-ALT-B may take half) | open, ETA ~10:05Z |
+| hite, alternative | `lpPartsT_at` (Close/FullLpTB: T from AT instead of AuxIte) | CLOSE-B | open; swap in whichever lands first |
+| hddz, hdds, haux, hz | FullLpSdd / FullLpSzX / FullLpSzA | ALT-C | in @f80e3c3, confirmation pending |
+| hprog (lpOk_emitXs) | `Gen.ProgMono.emitXs_ren_prog_ge h` | GEN-FACTS | DONE, in fullok |
+| fuel shape (hparts ∀ kf vs kf ≥ kf1) | `lpOk_emitXs_ge` (Close/FullLpOkGe) | ALT-A | open |
 
-Open statement issue: `lpOk_emitXs`'s `hparts` is `∀ kf`, inputs hold for `kf ≥ kf0` only (ALT-C to restrict).
+## After lp
 
-## Merge queue into keep_round1_fullok
+| item | owner | status |
+|---|---|---|
+| `sufOften_emitXs_of_lp h hlp : SufOften o` (Close/SufOftenEmit) | ENTRY-SRC (ALT-C informed) | open |
+| trial merge fullok → keep_round1_final-green-e @648c93dc (FullAux/FullAuxStep rename, Avoid.lean, Hd lf_/lfree_) | CLOSE-PORT, branch keep_round1_fullok-green-trial | open |
+| final wiring, clean 5-step check | INTEGRATOR | waits on sha |
 
-1. keep_round1_progck-alt-c-fullok (ff) + keep_round1_gen-facts (lakefile roots unioned) — building.
-2. keep_round1_fullok-pd3 (contains nok-complete, pd-inputs).
-3. ~~keep_round1_fullok-auxcs~~ auxcs2 @60f88fc merged by EXPR-1 (BridgeReal 780 jobs green).
+## Conventions settled
+
+- Close/Hd.lean: `lfree_*` (pd3). NGood: `lfE_*` (CLOSE-PORT). NokComplete keeps its own `lf_*`.
+- `closeName_root`: FullAux keeps the name; Close/Names has `closeName_root_Names`.
+- Two files named Close/FullLpT.lean existed (ALT-C canonical; CLOSE-B's to be renamed FullLpTB.lean).
+- `RK.isLp` is defined only in Close/Prefix.
 
 # FullOk assembly (EXPR-1) — obligation map
 
