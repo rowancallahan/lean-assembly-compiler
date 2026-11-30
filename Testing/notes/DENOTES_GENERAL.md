@@ -292,7 +292,7 @@ Remaining fields:
 * **Milestone `Bridge.GenMain.general_frag`**: the general theorem for the proved fragment, with no per-rule
   hypotheses. The fragment is variables, `let`, literals, UInt64 `+`/`*`, `[]`, calls and fuel loops.
   - Hypotheses are about the stream and program only: acceptance, `natPin`, `TabOk`/`EqsOk`, `ThmsOk`, `ProgOk`, the
-    main's shape check, and typing of value encodings (`hty`).
+    main's shape check, and `sigFlatB o` (§8.2; `hty` is now proved).
   - `GenR.outside` lists what is not yet covered (`ite`, pairs, prims). Each enters by proving its `Cases` field and
     removing its name from `outside`.
 * `put` is in the fragment (`GenPrims.case_put`: induction on the output list, stored `put_cons`).
@@ -309,4 +309,15 @@ Remaining fields:
 4. **pairs**: `Prod.mk` head, per-shape `fst_mk`/`snd_mk` equations (generated in `auxEqs`), and an `xsh` check
    `A = shTy l ∧ B = shTy r` on `Prod.casesOn`. `case_cases` is then like `case_lt`, with two env slots.
 5. `-`, `&&&`, `|||`, shifts (S6's `br_sub64`/`conv_nsub` for `-`), and buffers.
-6. Discharge `hty` (typing of value encodings) once the tab has the Prod/Buf heads.
+6. ~~Discharge `hty`~~ done (§8.2).
+
+### 8.2 `hty` discharged via flat values
+The old hypothesis `hty : ∀ v, HasTy tab eqs [] (encV encB v) (trS (valSh v))` could not be met: pairs and buffers
+have no heads in the tab. Fix:
+- `GenR.R`'s main branch now assumes the env is flat (`flatSh (valSh v)` holds for every `v` in it; flat means
+  `uw`/`nt`/`ls`).
+- `GenR.xsh_flat`: a `noNC` term checked by `xsh` under flat signatures has a flat shape. So let values are flat,
+  and call arguments are flat because their shapes are the signature's parameters.
+- `GenMain.hty_flat` proves the typing for flat values from `htabE`. `encB` is no longer a parameter.
+- New hypothesis of `general_frag`: `sigFlatB o = true` (a Bool check that every def signature is flat).
+- When pairs or buffers enter the fragment, widen `flatSh` and add the matching typing lemma.
