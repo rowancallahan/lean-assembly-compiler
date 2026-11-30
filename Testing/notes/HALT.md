@@ -32,7 +32,7 @@ Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Branch `keep_round1_
 | Sail ARM (Arm.Halt, ArmSail.Top/TopN) | fetch_none verified by S5; ie_none/step_none pending | S5 @ halt-sail 8b6f976 |
 | Main Joint / JointCloseDM / JointCloseSail | pending | S5 @ halt-sail 8b6f976 |
 | rebase onto INTEGRATOR's final green (no SufOften) | waiting for that push | |
-| leanchecker | not run yet | |
+| leanchecker | DM: `--fresh` Blocks.ArmDMRelease and Blocks.ArmDMETop clean (~16 min each); HaltDM/ArmDMTop/ArmDMRelease exit 0 | local 4.34.1 @ 2754e3e |
 
 ## Log
 * 08:35 Step 0 feasibility sent: all three machines feasible, no config change.
@@ -41,3 +41,4 @@ Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Branch `keep_round1_
 * 08:47 slot 6 halt1: `fetch` resolved to `Proven.fetch`; qualified (e7a90b4). halt3: address not normalised before
   `rfl`; `simp only [...]` (2754e3e). halt4: green, full build green.
 * 09:05 DM final theorems green locally.
+* 09:50 leanchecker --fresh on the DM final modules: clean.
