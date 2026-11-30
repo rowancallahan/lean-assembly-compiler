@@ -4,6 +4,7 @@ program head is `Decidable` / `instDecidableEqBool`), so `progOnlyB`'s `fragTab`
 ones. -/
 import Bridge.Gen.ProgAll
 import Bridge.Gen.RenProg
+import Bridge.Gen.Ann
 import Bridge.Close.Gen
 
 namespace Bridge.Gen.ProgCkFacts
@@ -284,5 +285,24 @@ theorem emitXs_progCk_facts {src : List UInt8} {o : List (String × ExprSpec.X �
   obtain ⟨K, hK⟩ := ProgAll.progOnly_names (namesOk_ren hnd hres) (RenProg.emitXs_main_ren h)
     (RenProg.emitXs_sig_res_ren h) hp hf
   exact ⟨K, kf, close_of_progOnly (heads_deq hres) hK⟩
+
+/-- **the same for all large fuels**: from some `kf0` on, every `kf` has a `K0` from which on every `K` makes the four
+conjuncts true (`progOkB` is monotone in `kf`, `Thm.ok` in `K`; the rest does not read `K`) -/
+theorem emitXs_progCk_facts_ev {src : List UInt8} {o : List (String × ExprSpec.X × ExprSpec.X)}
+    (h : ExprSpec.emitXs src = .ok o) :
+    ∃ kf0, ∀ kf, kf0 ≤ kf → ∃ K0, ∀ K, K0 ≤ K →
+      progOkB kf (Close.renameProg o) = true ∧ GenMain.sigFlatB (Close.renameProg o) = true ∧
+      kbOkB (Close.closeTab (progHeadsF kf (Close.renameProg o))) (fragThms kf (Close.renameProg o)) = true ∧
+      (fragThms kf (Close.renameProg o)).all
+        (fun t => t.ok (Close.closeTab (progHeadsF kf (Close.renameProg o))) fragEqs K) = true := by
+  obtain ⟨hnd, hres⟩ := ProgAll.emitXs_names h
+  obtain ⟨kf0, hp, hf⟩ := RenProg.emitXs_ren_prog h
+  refine ⟨kf0, fun kf hkf => ?_⟩
+  have hp' := Ann.progOkB_mono hp hkf
+  obtain ⟨K0, hK⟩ := ProgAll.progOnly_names (namesOk_ren hnd hres) (RenProg.emitXs_main_ren h)
+    (RenProg.emitXs_sig_res_ren h) hp' hf
+  obtain ⟨h1, h2, h3, h4⟩ := close_of_progOnly (heads_deq hres) hK
+  refine ⟨K0, fun K hK0 => ⟨h1, h2, h3, List.all_eq_true.2 fun t ht => ?_⟩⟩
+  exact InferN.thmOk_fuel_mono hK0 (List.all_eq_true.1 h4 t ht)
 
 end Bridge.Gen.ProgCkFacts
