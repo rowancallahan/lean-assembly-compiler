@@ -295,3 +295,18 @@ Remaining fields:
     main's shape check, and typing of value encodings (`hty`).
   - `GenR.outside` lists what is not yet covered (`ite`, pairs, prims). Each enters by proving its `Cases` field and
     removing its name from `outside`.
+* `put` is in the fragment (`GenPrims.case_put`: induction on the output list, stored `put_cons`).
+  `general_frag` now covers variables, `let`, literals, `+`/`*`, `[]`, `put`, calls and fuel loops.
+
+### 8.1 Next steps (to grow the fragment; each removes a name from `GenR.outside`)
+1. **`rd x i`**: prelude defs/equations `rd xs i = rdN xs i.toNat`, `rdN [] n = 0`, `rdN (a::l) 0 = a.toUInt64`,
+   `rdN (a::l) (n+1) = rdN l n`, `UInt64.toNat (UInt64.ofNat n) = n % 2^64`. Then:
+   - `conv_rdN` by induction on the list, with `lit0`/`litS` on the index;
+   - `case_rd`, with the new heads in `tab` (a hypothesis like `htabE`).
+2. **`len`/`len'`**: library `conv_len` (+ `len'` with `List.length` on Nat).
+3. **`ite`**: `ite_lt`/`cond_t`/`cond_f`/`conv_ble` from the library, plus a `==` variant (`Nat.beq` recursion). The
+   `RB` facts in `Cases.iteT/iteF` already carry the operands.
+4. **pairs**: `Prod.mk` head, per-shape `fst_mk`/`snd_mk` equations (generated in `auxEqs`), and an `xsh` check
+   `A = shTy l ∧ B = shTy r` on `Prod.casesOn`. `case_cases` is then like `case_lt`, with two env slots.
+5. `-`, `&&&`, `|||`, shifts (S6's `br_sub64`/`conv_nsub` for `-`), and buffers.
+6. Discharge `hty` (typing of value encodings) once the tab has the Prod/Buf heads.
