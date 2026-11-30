@@ -5,7 +5,7 @@ Measured 2026-11-30, close-b `cdce74c` (merged), Lean v4.35.0-rc3, con-leche `3b
 ## The 2×2 checks
 | object \ checker | (L) Lean kernel re-check (`leanchecker --fresh`) | (C) con-leche `--verified` |
 |---|---|---|
-| (P) fixed prelude `closePre tinyg` (+ `preludeX`) | accept (TinyG module, exit 0, 65 s) | accept, 2836 constants, 2m18 (interpreted); `PreOk` = true |
+| (P) fixed prelude `closePre tinyg` (+ `preludeX`) | accept (TinyG module, exit 0, 65 s) | accept, 2837 constants (2836 before `bool_sep`), 2m32 (interpreted); `PreOk` = true |
 | (T) `Joint.nano_close` + closure | accept (whole `Joint` module, exit 0, 7m10) | accept, 36,059 declarations, 61 s, peak 0.87 GiB |
 
 Scripts: `denotes_real/check_prelude.sh`, `denotes_real/check_theorem.sh [outdir] [theorem]`. Axioms of `nano_close`: propext, Classical.choice, Quot.sound.
@@ -26,7 +26,7 @@ Earlier: 555b8bcf (clean) `nano_close` 38,117 / `nano_close_loaded` 38,118 accep
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
-It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `42c7672b…`, PreludeX.lean) or if the constant count is not 2836; `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
+It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `42c7672b…`, PreludeX.lean) or if the constant count is not 2837 (2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
 It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `Prelude.lean`.
 
 ## What Lean's kernel checks

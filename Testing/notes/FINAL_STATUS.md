@@ -30,6 +30,7 @@ Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + 
 | keep_round1_nano-headline | bbe93d1c | REVIEWER: `nano_theorem`, `nano_theorem_loaded`, `nano_theorem_dm`, `nano_theorem_sail` (the owner's style: explicit binders, grouped hypotheses; = `nano_correct*`); docstrings: trust boundary, NOT STATED, SET THEORY |
 | keep_round1_nano-lean2 | e9d1a5cd | ENTRY-SRC: Main/JointLean.lean only (`FrontEndOk`, `nano_correct_lean`), Joint lib root `JointLean`, NANO_LEAN.md |
 | keep_round1_trust-settheory | fbf6a317 | SECOND-OPINION + REVIEWER: Testing/TRUST.md (merged with SECOND-OPINION's refresh @2629487c: status at f9ee5129) |
+| keep_round1_separation2 | (see SEPARATION.md) | ALT-A, owner-approved fix (c): `preludeX` + `PreOk` gain `bool_sep : (false = true) → False` (closePre: 2837 constants); Close/Sep.lean `encL_sep`; `close_frag`/`close_prog` separation conjunct; `EmittedModel.sep`, `EmittedModel.out_unique`; NOT STATED docstrings replaced; check_prelude.sh/check_theorem.sh/CheckPrelude.lean with the new pins; Real/DecodeL.lean (`decodeL_encL`) |
 
 Halting (owner-approved Spec change, 2026-11-30) is on green: keep_round1_halt3 @9c7bf7c, see Testing/notes/HALT.md.
 `StartCorrect` gains `returnInRam` / `returnAbsent`; `CompileCorrect` / `CompileRuns` (and the Loaded forms) end with
