@@ -130,14 +130,14 @@ theorem scX_dec : ∀ (x : X) (k : Nat), scX (k + 1) x = true → mentions k x =
     simp only [scX, Bool.and_eq_true]
     exact ⟨⟨scX_dec t k h.1.1 hm.1.1, scX_dec v k h.1.2 hm.1.2⟩, scX_dec b (k + 1) h.2 hm.2⟩
 
-theorem scX_renX (D : List String) : ∀ (x : X) (k : Nat), scX k (renX D x) = scX k x
+theorem scX_renXS (D : List String) : ∀ (x : X) (k : Nat), scX k (renX D x) = scX k x
   | .bv _, _ => rfl
   | .c _ _, _ => rfl
   | .nat _, _ => rfl
-  | .app f a, k => by simp only [renX, scX, scX_renX D f, scX_renX D a]
-  | .lam t b, k => by simp only [renX, scX, scX_renX D t, scX_renX D b]
-  | .pi t b, k => by simp only [renX, scX, scX_renX D t, scX_renX D b]
-  | .lt _ t v b, k => by simp only [renX, scX, scX_renX D t, scX_renX D v, scX_renX D b]
+  | .app f a, k => by simp only [renX, scX, scX_renXS D f, scX_renXS D a]
+  | .lam t b, k => by simp only [renX, scX, scX_renXS D t, scX_renXS D b]
+  | .pi t b, k => by simp only [renX, scX, scX_renXS D t, scX_renXS D b]
+  | .lt _ t v b, k => by simp only [renX, scX, scX_renXS D t, scX_renXS D v, scX_renXS D b]
 
 open Bridge.Gen.ShapeB in
 /-- **the loop's minors do not mention the fuel**: the zero body is scoped without it, the succ body without it -/
@@ -174,9 +174,9 @@ theorem loop_minor_scope {o : List (String × X × X)} {kf : Nat} {e : String ×
     have hL : di.params.length - 1 + 1 = di.params.length := by
       simp only [decide_eq_true_eq] at hlt; omega
     refine ⟨?_, ?_⟩
-    · rw [tr_wfk, scX_renX]
+    · rw [tr_wfk, scX_renXS]
       exact scX_dec zx _ (by rw [hL]; exact hzs) hz
-    · rw [tr_wfk, scX_renX, hL]
+    · rw [tr_wfk, scX_renXS, hL]
       exact scX_dec sx _ hss hs
 
 

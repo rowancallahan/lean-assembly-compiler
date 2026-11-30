@@ -110,7 +110,7 @@ theorem emitAllL_spec' {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
 theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hP : ∀ (ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA), tokens ts = some toks →
       pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) → ParserEarlier as) :
-    ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧
+    ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧ ds.length = as.length ∧
       ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
         emitDef ds nat di b = some (ty, v) ∧
         ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1])
@@ -119,7 +119,7 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
   obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
   have hPE := hP ts toks ds as h2 hpd
-  refine ⟨ds, _, as, _, he, fun j hj => ?_⟩
+  refine ⟨ds, _, as, _, he, hlen, fun j hj => ?_⟩
   have he' := emitAllL_spec (show emitAllL ds 0 _ as _ = some o from he)
   obtain ⟨di, ty, v, nat, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAllL_spec' he j hj
   simp only [Nat.zero_add] at e1
