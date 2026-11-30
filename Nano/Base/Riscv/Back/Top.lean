@@ -109,7 +109,7 @@ theorem implements1_top {α β : Type} {encA : α → List UInt8} {encB : β →
         (riscvObserve finishState).register riscvMapping.outputLength = (encB (f argument)).length.toUInt64) := by
   obtain ⟨configured, codeLoaded, inputLoaded, inputLength, inputSmall, returnRegister, inputRegister,
     lengthRegister, workRegister, workTopRegister, outputRegister, codeAligned, returnAligned, workAligned,
-    returnOutsideCode, inRam, disjoint, outputPresent, workPresent⟩ := startsRight
+    returnOutsideCode, returnInRam, returnAbsent, inRam, disjoint, outputPresent, workPresent⟩ := startsRight
   change Cfg startState at configured
   have eObserve : riscv.observe = riscvObserve := rfl
   have eMapping : riscv.mapping = riscvMapping := rfl
@@ -138,7 +138,9 @@ theorem implements1_top {α β : Type} {encA : α → List UInt8} {encB : β →
     (by have := register_of (hreg .x2 (by simp)) workTopRegister
         rw [this, toNat_add_offset (bound := call.workLength + 1) (by omega) (by omega)])
     (register_of (hreg .x1 (by simp)) returnRegister) (by rw [hra]; exact returnAligned)
-    (by rw [hra, hentry]; exact returnOutsideCode) hinput inputLength outputFits
+    (by rw [hra, hentry]; exact returnOutsideCode)
+    (by unfold Region.inRAM; dsimp only; rw [hra]; omega)
+    (by rw [hra]; simpa [riscvObserve] using returnAbsent) hinput inputLength outputFits
     enoughWorkSpace workAligned
     (by
       simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Region.inRAM, hentry]
