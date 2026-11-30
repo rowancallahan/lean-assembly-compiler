@@ -369,6 +369,23 @@ def fragNames : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn",
 /-- the decidable form of `NamesOK` -/
 def namesB (e : List (String × X × X)) : Bool := (e.map (·.1)).all fun n => !(fragNames.contains n)
 
+/-- an `ite`'s decision term is the emitter's (`iteX`): `<` with the operands' leading unused `let`s dropped, or
+`instDecidableEqBool` on the `Eq`'s sides -/
+def ddShapeB : X → X → Bool
+  | .app (.app (.app (.app (.c "LT.lt" _) _) _) a) b, .app (.app (.c dn []) a') b' =>
+    (dn == "UInt64.decLt" || dn == "Nat.decLt") && a' == a.dropHead && b' == b.dropHead
+  | .app (.app (.app (.c "Eq" _) _) q) tt, .app (.app (.c "instDecidableEqBool" []) q') tt' => q' == q && tt' == tt
+  | _, _ => false
+
+/-- every `ite` node (through applications, `let` values / bodies, `λ` bodies) has the emitter's decision term -/
+def ddAllB : X → Bool
+  | .app (.app (.app (.app (.app (.c "ite" _) T) c) dd) t) f =>
+    ddShapeB c dd && ddAllB T && ddAllB c && ddAllB dd && ddAllB t && ddAllB f
+  | .app f a => ddAllB f && ddAllB a
+  | .lt _ _ v b => ddAllB v && ddAllB b
+  | .lam _ b => ddAllB b
+  | _ => true
+
 /-- the Exprs of a program text -/
 def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   let some ws := lexAll (src.length + 1) src | throw "lex"
@@ -382,6 +399,7 @@ def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names"
   unless namesB o do throw "frag names"
   unless (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls) do throw "main sig"
+  unless o.all (fun e => ddAllB e.2.2) do throw "dd"
   pure o
 
 /-- the S text of a program: one `D name type value` line per def -/
