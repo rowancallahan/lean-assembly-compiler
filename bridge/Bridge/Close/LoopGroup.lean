@@ -1,6 +1,7 @@
 /- Bridge.Close.LoopGroup (CLOSE-B): **a fuel loop as ONE group of the record fold.**
 
-The group of `RK.lp nS rest res z s iz isu sAux hint` is the loop def `n := loopValX …` (its ORIGINAL value, `Gen.genDef`'s),
+The group of `RK.lp nS rest res z s iz isu sAux hint` is the loop def `n := loopValX …` (its EMITTED value, `Gen.genDef`'s `Nat.rec`
+translation, not the source's `Nat.casesOn` + self-call),
 then the aux records of the succ body `s` (`sAux`), then `n.zero` and `n.succ`. The aux records of the zero body
 `z` are ordinary groups placed before it. `lp_out` is the group's step:
 1. `loop_def_out` adds the def. Its `SuccTyped` comes from `succTyped_fold` (CLOSE-B-LOOPS, a temp model).

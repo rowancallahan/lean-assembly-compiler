@@ -49,7 +49,7 @@ theorem key_mem {x : RK} (h : x.key ≠ .anonymous) : x.key ∈ gNames x.toG := 
   | nil => rw [hg] at h; exact absurd rfl h
   | cons e es => simp [gNames]
 
-theorem lp_key (nS : String) rest res z s sAux hint : (RK.lp nS rest res z s sAux hint).key = trName nS := by
+theorem lp_key (nS : String) rest res z s iz isu sAux hint : (RK.lp nS rest res z s iz isu sAux hint).key = trName nS := by
   simp [RK.key, RK.toG, Ent.name]
 theorem pd_key ps res b n en hint : (RK.pd ps res b n en hint).key = n := by simp [RK.key, RK.toG, Ent.name]
 theorem aux_key t k hint : (RK.aux t k hint).key = k := by simp [RK.key, RK.toG, Ent.name]
@@ -58,8 +58,13 @@ theorem cs_key envTs A B S rhs a0 b0 k n hint : (RK.cs envTs A B S rhs a0 b0 k n
 theorem it_key (s : Sh) : (RK.it s).key = (nm "ite_lt").str (shN s) := by
   simp [RK.key, RK.toG, iteRecs, iteThms, iteLtT, Ent.name]
 
-theorem auxName_some {n k : Name} (h : Gen.auxName? n = some k) : ∃ a h', k = .str (.str .anonymous a) h' := by
-  unfold Gen.auxName? at h; split at h <;> first | (cases h; exact ⟨_, _, rfl⟩) | cases h
+theorem auxName_ne {n k : Name} (h : Gen.auxName? n = some k) : k ≠ .anonymous := by
+  unfold Gen.auxName? auxNameOf? at h
+  split at h
+  · split at h
+    · rename_i k' hk; cases h; intro e; subst e; simp [isAuxName] at hk
+    · cases h
+  · cases h
 
 theorem thmRK_key {t : Thm} {k : Name} (h : Gen.auxName? t.n = some k) : ∃ x, thmRK t = some x ∧ x.key = k := by
   unfold thmRK; rw [h]; simp only
@@ -77,7 +82,12 @@ theorem thmRK_key' {t : Thm} {x : RK} (h : thmRK t = some x) : ∃ k, Gen.auxNam
     · cases h; exact ⟨k, hk, aux_key ..⟩
 
 theorem auxName_eq {n k : Name} (h : Gen.auxName? n = some k) : n = k.str "eq" := by
-  unfold Gen.auxName? at h; split at h <;> first | (cases h; rfl) | cases h
+  unfold Gen.auxName? auxNameOf? at h
+  split at h
+  · split at h
+    · cases h; rfl
+    · cases h
+  · cases h
 
 theorem trName_ne (s : String) : trName s ≠ .anonymous := by
   have hf : ∀ (l : List String) (n : Name), n ≠ .anonymous → l.foldl (fun n p => .str n p) n ≠ .anonymous := by
@@ -129,9 +139,9 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
     (∃ x ∈ defRecs sig kf (n, ty, val), x.key = k) ∨
     (∃ L lp, defRecs sig kf (n, ty, val) = L ++ [lp] ∧ lp.key = trName n ∧
       k ∈ gNames lp.toG) ∨ k = trName n := by
-  have top : ∀ (Γ : List Sh) (b : X) (L : List RK), t ∈ auxEqs sig kf Γ b →
-      (∀ x ∈ (auxEqs sig kf Γ b).reverse.filterMap thmRK, x ∈ L) → ∃ x ∈ L, x.key = k := by
-    intro Γ b L htm hL
+  have top : ∀ (d : Name) (i : Nat) (Γ : List Sh) (b : X) (L : List RK), t ∈ auxEqs sig kf d i Γ b →
+      (∀ x ∈ (auxEqs sig kf d i Γ b).reverse.filterMap thmRK, x ∈ L) → ∃ x ∈ L, x.key = k := by
+    intro d i Γ b L htm hL
     obtain ⟨x, hx, hxk⟩ := thmRK_key hk
     exact ⟨x, hL x (List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr htm, hx⟩), hxk⟩
   unfold defEqs at ht
@@ -157,16 +167,16 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
         · rw [if_pos hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
-          · simp [Gen.auxName?] at hk
-          · simp [Gen.auxName?] at hk
+          · simp [Gen.auxName?, auxNameOf?] at hk
+          · simp [Gen.auxName?, auxNameOf?] at hk
           · left
-            exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
+            exact top _ _ _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
           · right; left
             refine ⟨_, _, rfl, lp_key .., ?_⟩
             · obtain ⟨x, hx, hxk⟩ := thmRK_key hk
-              have hxm : x ∈ (auxEqs sig kf (.nt :: ps.reverse) s).reverse.filterMap thmRK :=
+              have hxm : x ∈ (auxEqs sig kf (trName n) _ (.nt :: ps.reverse) s).reverse.filterMap thmRK :=
                 List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr ht, hx⟩
-              have hkx : k ≠ .anonymous := by obtain ⟨a, h', rfl⟩ := auxName_some hk; exact fun e => by cases e
+              have hkx : k ≠ .anonymous := auxName_ne hk
               have := key_mem (hxk ▸ hkx : x.key ≠ .anonymous)
               rw [hxk] at this
               simp only [RK.toG, gNames, List.map_cons, List.map_append, List.mem_cons, List.mem_append,
@@ -181,7 +191,7 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
           rcases ht with rfl | ht
           · have := auxName_eq hk; simp only [Name.str.injEq] at this; exact .inr (.inr this.1.symm)
           · left
-            exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
+            exact top _ _ _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
 
 theorem auxHead_name {t : Thm} {p : Name × Head} (h : Gen.auxHead t = some p) : Gen.auxName? t.n = some p.1 := by
   unfold Gen.auxHead at h
@@ -216,7 +226,7 @@ theorem heads_rec {kf : Nat} {o : List (String × X × X)} (hprog : Gen.progOkB 
     have hk := auxHead_name htp
     obtain ⟨e, he, ht⟩ := List.mem_flatMap.mp htm
     obtain ⟨n, ty, val⟩ := e
-    have hkx : p.1 ≠ .anonymous := by obtain ⟨a, h', e⟩ := auxName_some hk; rw [e]; exact fun h => by cases h
+    have hkx : p.1 ≠ .anonymous := auxName_ne hk
     rcases aux_rec (sigOf o) kf n ty val ht hk with ⟨x, hx, hxk⟩ | ⟨L, lp, hdr, -, hkn⟩ | hkn
     · have := viaKey x (List.mem_flatMap.mpr ⟨_, he, hx⟩) (hxk ▸ hkx)
       rwa [hxk] at this

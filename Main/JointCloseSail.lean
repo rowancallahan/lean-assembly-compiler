@@ -13,8 +13,7 @@ universe w
 theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
-    (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
+    {K kf : Nat} (hprog : Close.ProgCkE K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -24,8 +23,8 @@ theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List
         StartCorrect Proven.Top.armSail startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes Proven.Top.armSail startState call v finishState) ∧
-        DenotesMain M inp v :=
-  nano_close V ArmSail.C_correct_native_release_armSail src hemit hpre hprog hfull hdf
+        DenotesMainV M inp v :=
+  nano_close V ArmSail.C_correct_native_release_armSail src hemit hpre hprog
 
 #print axioms joint_close_sail
 

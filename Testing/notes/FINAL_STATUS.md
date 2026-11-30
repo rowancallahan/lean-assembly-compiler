@@ -1,97 +1,86 @@
-# FINAL_STATUS — integration branch `keep_round1_final`
+# FINAL_STATUS — the integration lines
 
-Maintained by INTEGRATOR. One branch on which the final theorems build; contributors are merged in as they land.
+Maintained by INTEGRATOR.
 
-## Merged (in order)
+* **keep_round1_final-green**: the always-building line. Nothing is merged here before it builds.
+* **keep_round1_final**: everything stacked, including work not yet ported to close-port (currently red: ALT-A's
+  Close/Heads.lean, Orig.lean, Stored.lean are on close-b's names). Its own FINAL_STATUS.md lists what is stacked.
+* keep_round1_final-green-c: staging for green.
+
+## Green: contents
 
 | branch | sha | what |
 |---|---|---|
-| keep_round1_close-port | 635488f4 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
-| keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
-| keep_round1_progck-alt-a2 | ae3b0985 | ProgCk: heads / m∈recNames / names / thmIn dropped, defIn → shapeB (Close/Heads, Orig, Stored) |
-| keep_round1_pathnames | 5e51f24c | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice; NamesOk (namesOk_emitXs, namesOk_ren, progOnly_names), Ann (emitXs_ann); Calls, MidTab |
-| keep_round1_entry-src-joint | 5beab24e | only Main/Joint*.lean + Nano/Expr/EntrySrc.lean: no chkD, compile ⟨src⟩, NoCap src, conclusion `Finishes` (full CompileCorrect run) |
-| keep_round1_progck-alt-b-pn2 | effdde8 | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
-| keep_round1_progck-alt-b-final | 247d61c | Prefix.lean for equality dedup (`df_dedupRK` unconditional) |
+| keep_round1_close-port | 635488f4 | Close/* on position names; ite/dd lifted (Ite.decX, dropHead); new tinyg |
+| keep_round1_close-b | aa759627, 8ede561d | dedupRK by record equality; C1: `close_frag`/`close_prog` 5th conjunct (`encL bs` denotes), `DenotesMainV`, `encL_den_unique`; R6/C3 docstrings |
+| keep_round1_pathnames | 5e51f24c | Gen/*: emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice, NamesOk, Ann, Calls, MidTab |
+| keep_round1_entry-src-joint, -joint2 | 5beab24e, f4a07c3c | Main/Joint*.lean + Nano/Expr/EntrySrc.lean only: no chkD, `compile ⟨src⟩`, `NoCap src`, conclusion `Finishes` |
+| keep_round1_progck-alt-a3 | 15dd291 | ALT-A on close-port: Close/Names, Heads, Orig, Stored, Hd; `ProgCk0` = 7 conjuncts (closeName, hdB, heads, m, thmIn, defIn derived) |
+| keep_round1_progck-alt-b-green | ecb3519 | Close/Prefix.lean (equality dedup), ShNInj.lean, RecNodup.lean (`recNames_emitXs`); ProgCkSplit.lean (alt-b-pn2 42b5cdae, adapted to `ProgCk0`) |
+| keep_round1_gen-facts | d4971c3 | Gen/RenProg (`emitXs_ren_prog`, needs hB), ShapeB (`emitXs_shapeB_ren`), EmitScope; Close/NGood, ItClosed, ItTab, LoopNoC |
 
-Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` @ae3b0985 (ALT-B wrote
-it against the pre-ALT-A2 conjunct list); Main/Joint*.lean take `ProgCkN'` + `FullOk` + `DFOrder`.
+Integration files (INTEGRATOR): Close/ProgCkEmit.lean (`ProgCkE`, `progCkN_of_emit`); `ProgCk0'`/`ProgCk'`/`ProgCkN'` in
+Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + CLOSE-B's 5th conjunct.
 
-Candidate, on branch keep_round1_final-altc until it builds: keep_round1_progck-alt-c @7c0ebbf2 (Close/Avoid.lean, `allSuf_prog`;
-written on the pre-port base f864daf7).
-Superseded, not in the tree: keep_round1_progck-alt-a, keep_round1_progck-alt-b-pn.
-History note: alt-a 4a9559da and alt-c af56b9c3 are ancestors of this branch (an earlier tip merged them); alt-c's files must
-be taken explicitly when merging it.
-Pending: keep_round1_nok-complete.
+Not on green: keep_round1_progck-alt-c (Avoid*.lean: needs `decX_off` and `.lp` cases on close-port; ALT-C is porting).
 
-## Build status
+## Green: verified
 
-Two lines:
-* **keep_round1_final-green** = close-port 635488f4 + pathnames 5e51f24c + entry-src-joint 5beab24e (Joint/EntrySrc only): the
-  always-building line. Its nano_close has ONE hypothesis beyond the target: `ProgCkN K kf o`. Clean check at 1aeb3d1a
-  pending (PIPE-4, and locally).
-* **keep_round1_final** (this branch): everything stacked. RED until these ports onto close-port land (Prefix.lean: ALT-B's fix 247d61c merged, unbuilt):
-  - ALT-A2 Close/Heads.lean (:52 `RK.lp` is 9-ary on close-port: `iz isu`; :62/:80 `split` on `auxNameOf?`; :132 `auxEqs` args),
-    Orig.lean, Stored.lean (:195 `.lp`): written on close-b's hash names.
-  - ALT-B Close/Prefix.lean:492 `dedupRK xs = xs.foldl ddStep []` by rfl: `ddStep` dedups by key, `dedupRK` (close-b aa759627)
-    by record equality; `df_dedupRK` must be redone.
-  - ALT-C Close/Avoid.lean (side branch keep_round1_final-altc): :196 `nok_off` needs a `decX_off` (Ite.decX); :213/:226/:329/:337
-    no `.lp` case; :264 `allSuf_full` needs `lpB (tabOff …)` for `.lp`. AvoidRhs/Ord/Aux import it.
-  ProgCkSplit.lean and the Joint restatement below depend on Prefix.lean, so they are unbuilt.
-* CloseE2E (runs at 3edfae07, 97ba659e, 4b93adc4, a256f51d): PreOk true; ProgCkN true on all 14 programs; closePre PreOk true.
+At afa38bc7 (INTEGRATOR's container, one clean run): `lake build BridgeReal` pass; CloseE2E: PreOk true, closePre PreOk true,
+ProgCkN true and ProgCkE true on all 16 programs; `lake build Joint` pass; `#print axioms` of `Joint.nano_close`,
+`nano_close_loaded`, `nano_close_ck`, `nano_close_loaded_ck`: [propext, Classical.choice, Quot.sound].
+Earlier shas of the line, on the PIPE runners: eae59454, 1aeb3d1a, e9738db0 (clean 4/5-step runs), f82ecbb7, 2dcfdd98.
 
-## Current statement (Main/Joint.lean on keep_round1_final; unbuilt)
+OPEN: `leanchecker --fresh Joint` (and con-leche) reject `nano_close` on this line at `ExprSpec.emit.eq_def` (found by
+SECOND-OPINION at 445450a4; from the pathnames `emit` change). CLOSE-PORT is fixing it. Until that fix is merged and
+`leanchecker --fresh Joint` passes, this line is green for `lake build` + `#print axioms` only.
+Main/JointCloseDM.lean / JointCloseSail.lean: with S5 (sent f82ecbb7; statements have changed since); not yet built here.
+
+## Statement (Main/Joint.lean)
 
 ```
 theorem nano_close (V) [SetTheory V] {machine} {compile}
     (H : CompileCorrect machine compile) (src : List UInt8) {o}
     (hemit : emitXs src = .ok o)
     {pre envPre} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
-    (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
+    {K kf : Nat} (hprog : Close.ProgCkE K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ φ ρ, Denotes M.cval _ φ ρ (tr (genDef d).val) (M.cval (trName d.1) φ)) ∧
       ∀ compiled inp v startState call,
         compile ⟨src⟩ = some compiled → inp.length < 2^64 → NoCap src inp →
-        Ev (progOf o) [.l inp] mainX (.l v) → StartCorrect … → v.length ≤ call.outputLength →
-        memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Finishes machine startState call v finishState) ∧ DenotesMain M inp v
+        Ev (progOf o) [.l inp] mainX (.l v) → StartCorrect machine startState call compiled.code inp →
+        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Finishes machine startState call v finishState) ∧ DenotesMainV M inp v
 ```
 
-`nano_close_loaded` is the same with `CompileCorrectLoaded` and an extra `LoaderMaps` premise.
-`H` is discharged per machine in Main/JointCloseDM.lean / JointCloseSail.lean.
-
-Also kept (REVIEWER N1): `nano_close_ck` / `nano_close_loaded_ck`, the same statements from the single evaluable Bool
-`Close.ProgCkN K kf o = true` (the form CloseE2E.lean `#eval`s), since `FullOk` / `DFOrder` are Props.
+`nano_close_loaded`: `CompileCorrectLoaded machine Xp Wp compile` and one more premise `LoaderMaps Xp Wp startState call compiled.code`.
+`nano_close_ck` / `nano_close_loaded_ck`: the same with `hprog : Close.ProgCkN K kf o = true` (the whole evaluable check).
+`JointCloseDM.joint_close_dm` = `nano_close_loaded` at `Proven.Top.armDM`, `compileNano` (H := `C_correct_native_release_armDM`);
+`JointCloseSail.joint_close_sail` = `nano_close` at `Proven.Top.armSail`, `compileNano` (H := `C_correct_native_release_armSail`).
+Their hypotheses are exactly: `hemit : emitXs src = .ok o`, `hpre : Close.PreludeOk pre envPre`, `hprog : Close.ProgCkE K kf o = true`.
 
 ## Hypotheses: target vs now
 
 Target: only `Close.PreludeOk pre envPre` and `emitXs src = .ok o`.
+Beyond the target: `hprog : Close.ProgCkE K kf o = true` (K, kf free), 5 conjuncts on `renameProg o`:
 
-Still present beyond the target: `hprog : ProgCk' K kf (renameProg o) = true`, `hfull : FullOk K kf (renameProg o)`,
-`hdf : DFOrder kf (renameProg o)` (with free `K kf`). `ProgCk'` is `ProgCk` without `allSuf` (8 conjuncts, listed below).
-On the green line the single remaining one is `ProgCkN K kf o = true`.
-
-| hypothesis / conjunct | removed by | state |
+| conjunct of ProgCkE | removed by | state |
 |---|---|---|
-| ProgCk': `(recNames R).all closeName` | ALT-C (C1 `recNames_root` + PreOk) | open |
-| ProgCk': `(recNames R).Nodup` | ALT-C | open |
-| ProgCk': `R.all (g.all (hdB tabF))` | ALT-A | open |
-| `FullOk K kf (renameProg o)` | EXPR-1 (full-table typing `inferN` per kind) + `LpAv` for loops from `N_cnsts`/`nokTs_cnsts`; NOK-COMPLETE (nok) | open |
-| `DFOrder kf (renameProg o)` | ALT-C (order proof on Prefix.lean; `df_dedupRK`) | open |
-| ProgCk': `o.all shapeB` | EXPR-1 (`emitXs_defShape`) | lemma merged; not yet substituted |
-| ProgCk': `fragThms.all ok` | EXPR-1 (`progOnly_all'`) | lemma merged; not yet substituted |
-| ProgCk': `progOkB` | EXPR-1 (`progOnly_all'`) | lemma merged; not yet substituted |
-| ProgCk': `sigFlatB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
-| ProgCk': `kbOkB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
-| `K`, `kf` free | fixed once allSuf/thmOk are proved for a concrete fuel | open |
+| `allSuf …` | ALT-B `progCk0_of` : `ProgCk0' ∧ FullOk ∧ DFOrder → ProgCk0` (ProgCkSplit.lean) or ALT-C `allSuf_prog`; `FullOk`: EXPR-1 full-table typing + NOK-COMPLETE; `DFOrder`/avoidance: ALT-C port, ALT-B (`df_dedupRK`, `lpAv_of_reads`) | split lemma on green; `FullOk`, `DFOrder` not proved for all programs |
+| `fragThms.all ok` | EXPR-1 `progOnly_all'` (on `o`; needs the `renameProg o` form and the fixed `K kf`) | open |
+| `progOkB kf (renameProg o)` | GEN-FACTS `emitXs_ren_prog` (∃ kf; hypothesis hB: no def named `instDecidableEqBool`, from EXPR-1's reserved fix, pathnames 6382cc54) | lemma on green; not substituted (hB, and kf is existential there) |
+| `sigFlatB (renameProg o)` | GEN-FACTS `emitXs_ren_prog` (same hB) | lemma on green; not substituted |
+| `kbOkB` | EXPR-1 `progOnly_all'` (renameProg form) | open |
 
-Already removed: `chkD o` (ENTRY-SRC `entrySrc` / `entrySrc_loaded`, via `emitXs_slice`; REVIEWER R1/R2: the conclusion is now the
-full `Finishes`). `(renDom o).all (¬ builtin)` (EXPR-1 `ProgAll.emitXs_renDom`, applied in Joint). Derived in `close_frag`: `allEqs ⊆ basePreEqs ∪ thmIn R` (ALT-A2, Close/Stored `stored_rec`), `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
+Proved for every accepted program and substituted (`Close.progCkN_of_emit`): `(renDom o).all (∉ builtins)` (EXPR-1
+`emitXs_renDom`), `(recNames R).Nodup` (ALT-B `recNames_emitXs`), `shapeB` (GEN-FACTS `emitXs_shapeB_ren`).
+Derived inside `close_frag`/`close_prog` (ALT-A3): `closeName`, `hdB`, `progHeadsF ⊆ recNames`, `m ∈ recNames`, `thmIn`, `defIn`.
+Removed: `chkD o` (ENTRY-SRC `entrySrc` via `emitXs_slice`; the conclusion is the full `Finishes`).
 
 ## Checks after each merge
 
 - `lake build BridgeReal` (bridge/), `lake build Joint` (Main/)
 - `#print axioms Joint.nano_close`, `Joint.nano_close_loaded` = propext, Classical.choice, Quot.sound
-- `lake env lean ../Testing/denotes_real/CloseE2E.lean` from bridge/: PreOk and ProgCkN true on all E2E programs
-- Main/JointCloseDM.lean, JointCloseSail.lean: built by S5 on the 4.35 ARM packages
+- `lake env lean ../Testing/denotes_real/CloseE2E.lean` from bridge/: PreOk, ProgCkN, ProgCkE true on all programs
+- `lake env leanchecker --fresh Joint` (Main/)
+- Main/JointCloseDM.lean, JointCloseSail.lean: S5, on the 4.35 ARM packages

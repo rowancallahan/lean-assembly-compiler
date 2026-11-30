@@ -18,8 +18,7 @@ import Nano.Expr.Chk
 import Nano.Expr.EntrySrc
 import Bridge.Gen.Frag
 import Bridge.Close.Final
-import Bridge.Close.ProgCkSplit
-import Bridge.Gen.ProgAll
+import Bridge.Close.ProgCkEmit
 import Bridge.Close.Prelude
 
 namespace Joint
@@ -35,6 +34,16 @@ theorem mainX_eq : NanoTiny.mainX = ExprSpec.mainX := rfl
 def DenotesMain {V : Type w} [SetTheory V] {env : Env} (M : Model V env) (inp v : List UInt8) : Prop :=
   ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
     ∀ Y, Denotes M.cval env φ ρ (encL v) Y → Denotes M.cval env φ (push x ρ) (tr mainX) Y
+
+/-- **`DenotesMain`, with the output's denotation stated**: `encL v` denotes `Y`, and main at the input denotes `Y` -/
+def DenotesMainV {V : Type w} [SetTheory V] {env : Env} (M : Model V env) (inp v : List UInt8) : Prop :=
+  ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x Y, Denotes M.cval env φ ρ (encL inp) x ∧
+    Denotes M.cval env φ ρ (encL v) Y ∧ Denotes M.cval env φ (push x ρ) (tr mainX) Y
+
+/-- the denotation of an encoding is unique (`Denotes` is functional) -/
+theorem encL_den_unique {V : Type w} [SetTheory V] {env : Env} (M : Model V env) {φ : LevelParam → Nat}
+    {ρ : BVarIdx → V} {bs : List UInt8} {Y Y' : V} (h : Denotes M.cval env φ ρ (encL bs) Y)
+    (h' : Denotes M.cval env φ ρ (encL bs) Y') : Y = Y' := Denotes_functional h h'
 
 /-- **joint theorem** (machine-generic) -/
 theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
@@ -76,7 +85,7 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
 /-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`
 (`accPre`, with the prelude-only check `PreOk pre`); the program takes the program-only check `ProgCk` (reads no
 stream). The program's records extend the prelude's env without a checker run (`Close.envClose`), and `M`
-interprets every emitted def by its ORIGINAL value (δ). -/
+interprets every emitted def by its emitted value (δ; for a fuel loop, its `Nat.rec` translation). -/
 theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
@@ -93,7 +102,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
         (∃ finishState, Runs machine startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_frag V e accPre hpreOk hok
+  obtain ⟨M, hP, hδ, hden, -⟩ := Close.close_frag V e accPre hpreOk hok
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
@@ -106,26 +115,32 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
 * The program: the compiler accepts the source, `emitXs src = .ok o`: the only program hypothesis of the machine
   half (`entrySrc`: emitXs runs the slice check, `emitXs_slice`; no decoder, no `chkD`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
-  name), so they are fresh against any prelude by construction. `ProgCk'` (of the renamed program) is the
-  program-only Bool (no stream, no prefix tables); `FullOk` (every record passes its check at the full program
-  table) and `DFOrder` (the records' read-sets are deps-first) replace `ProgCkN`'s `allSuf` (`Close.progCkN_of`);
-  `ProgCkN`'s builtins conjunct is `ProgAll.emitXs_renDom`. These three are the hypotheses beyond the target, until
-  the ∀-program lemmas land (Testing/notes/FINAL_STATUS.md). `nano_close_ck` is the same theorem from the single
-  evaluable Bool `ProgCkN`.
+  name), so they are fresh against any prelude by construction. `ProgCkE` is the part of the program-only
+  Bool `ProgCkN` (reads no stream) not yet proved for every accepted program: `allSuf`, `fragThms` ok, `progOkB`,
+  `sigFlatB`, `kbOkB` on the renamed program. The other conjuncts are theorems (`Close.progCkN_of_emit`). `ProgCkE`
+  is the one hypothesis beyond the target (Testing/notes/FINAL_STATUS.md); `nano_close_ck` takes `ProgCkN` whole.
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
-* (δ) `M` interprets every emitted def by its ORIGINAL emitted value (`Gen.genDef`'s: `val` itself, or for a fuel
+* (δ) `M` interprets every emitted def by its EMITTED value (`Gen.genDef`'s: `val` itself, or for a fuel
   loop its `Nat.rec` translation): `Denotes (tr (genDef …).val) (M.cval n)`;
 * the machine code compiled from `src` finishes as `CompileCorrect` promises (`Finishes`: returns, no out-of-memory
   flag, `v` in the output block and its length in the length register, other memory unchanged, kept registers kept,
   configured) whenever `o`'s main has the value `v`;
-* `v` is con-leche's `Denotes` of `tr mainX` at the input's encoding. -/
+* `DenotesMainV M inp v`: `encL v` DENOTES some `Y` in `M`, and `tr mainX` at `⟦encL inp⟧` denotes that same `Y`.
+  (`Denotes` is functional, so `Y` is THE denotation of `encL v`, `encL_den_unique`. It is NOT stated that distinct
+  byte lists denote distinct sets in `M`, since the con-leche `Model` does not constrain constructor values.)
+
+Quantitative assumptions carried by the back-end premises (see Testing/notes/REVIEW.md C3):
+* `StartCorrect` includes `input.length ≤ 2^20` (inputs ≤ 1 MiB; the premise `inp.length < 2^64` is then redundant);
+* `compile` returns `none` for source text over 2^20 bytes; the ARM machines' RAM window is `0x80000000..0xC0000000`;
+* `NoCap src inp`: no buffer reaches `κC = 2^21` words in the reference semantics `Sem` (checked by running
+  `Sem`; not derived from sizes);
+* `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, an existential bound, not a computed one. -/
 theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
-    (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
+    {K kf : Nat} (hprog : Close.ProgCkE K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -135,18 +150,17 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMain M inp v :=
+        DenotesMainV M inp v :=
   by
-  have hN : Close.ProgCkN' K kf o = true := by
-    simp only [Close.ProgCkN', Bool.and_eq_true]
-    exact ⟨Bridge.Gen.ProgAll.emitXs_renDom hemit, hprog⟩
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hN hfull hdf)
+  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => by
+      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
+      obtain ⟨Y, dY⟩ := henc v φ ρ
+      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
-/-- `nano_close` with the single evaluable Bool `Close.ProgCkN K kf o` (prefix-table form, `#eval`-able:
-Testing/denotes_real/CloseE2E.lean) in place of `ProgCk'` + `FullOk` + `DFOrder`, which are not evaluable. Kept until
-the ∀-program lemmas land. -/
+/-- `nano_close` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
+evaluates), without using the ∀-program lemmas. -/
 theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
@@ -161,20 +175,22 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMain M inp v :=
+        DenotesMainV M inp v :=
   by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => by
+      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
+      obtain ⟨Y, dY⟩ := henc v φ ρ
+      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
-fact (`PreludeOk`) and the same program-only check; the machine half is `entryD_loaded`. -/
+fact (`PreludeOk`) and the same program-only check; the machine half is `entrySrc_loaded`. -/
 theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
-    (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
+    {K kf : Nat} (hprog : Close.ProgCkE K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
@@ -184,17 +200,16 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMain M inp v := by
-  have hN : Close.ProgCkN' K kf o = true := by
-    simp only [Close.ProgCkN', Bool.and_eq_true]
-    exact ⟨Bridge.Gen.ProgAll.emitXs_renDom hemit, hprog⟩
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of hN hfull hdf)
+        DenotesMainV M inp v := by
+  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => by
+      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
+      obtain ⟨Y, dY⟩ := henc v φ ρ
+      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
-/-- `nano_close_loaded` with the single evaluable Bool `Close.ProgCkN K kf o` (prefix-table form, `#eval`-able:
-Testing/denotes_real/CloseE2E.lean) in place of `ProgCk'` + `FullOk` + `DFOrder`, which are not evaluable. Kept until
-the ∀-program lemmas land. -/
+/-- `nano_close_loaded` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
+evaluates), without using the ∀-program lemmas. -/
 theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
@@ -209,9 +224,12 @@ theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp 
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+        DenotesMainV M inp v := by
+  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => by
+      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
+      obtain ⟨Y, dY⟩ := henc v φ ρ
+      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
 end Joint

@@ -3,12 +3,14 @@
 Hypotheses: con-leche accepts the fixed prelude stream `pre` (once, `acc`), and the Bool check `CloseOk` holds of the
 program `o` and `pre`. The env is the prelude's, extended checker-free by the program's records (`envClose`).
 Conclusion: there is a model `M` of that env such that
-* (δ) every program def `n := val` of `o` has `Denotes (tr val) (M.cval n)`: `M` interprets the ORIGINAL emitted
-  defs by their values;
+* (δ) every program def `n` of `o` has `Denotes (tr v) (M.cval n)` where `v := (Gen.genDef …).val` is the value the
+  generator EMITS: the source value itself for a plain def, and for a fuel loop its `Nat.rec` translation (not the
+  source's `Nat.casesOn` + self-call; no Lean theorem relates the two beyond the equations `n.zero`/`n.succ`);
+* every byte list's encoding `encL bs` denotes in `M`;
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
-import Bridge.Close.Stored
+import Bridge.Close.Names
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -76,15 +78,21 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     ∃ M : Model V (envClose envPre kf o), CvalParams M ∧
       (∀ e ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (envClose envPre kf o) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (M.cval (trName e.1) φ)) ∧
-      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+      (∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
         ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
           Denotes M.cval (envClose envPre kf o) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
-            Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
+            Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
+      ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
+        Denotes M.cval (envClose envPre kf o) φ ρ (encL bs) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
-  simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hhd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
+  obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn
+  have hhd : (groupsOf kf o).all (fun g => g.all (hdB (closeTab (Gen.progHeadsF kf o)))) = true :=
+    List.all_eq_true.mpr fun g hg => List.all_eq_true.mpr fun en hen =>
+      hd_rec hprog hfr (of_decide_eq_true hnd) g hg en hen
   have hstored : (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn (groupsOf kf o) t) = true :=
     List.all_eq_true.mpr stored_rec
   have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
@@ -247,9 +255,19 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     simp only [Gen.fragTab, Gen.fragTabL, List.append_nil] at this
     simp only [closeTab, closeTabL, List.append_assoc]
     exact Gen.lookup_append_some _ this
+  -- every byte list's encoding denotes (typed at the final table)
+  have henc : ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
+      Denotes M'.cval (envClose envPre kf o) φ ρ (encL bs) Y := fun bs φ ρ => by
+    have hty := TabMono.hasTy_mono2 (tab := NanoLDen.tab) (tab' := closeTab (Gen.progHeadsF kf o))
+      (eqs := NanoLDen.eqs) (eqs' := Gen.fragEqs)
+      (fun n hd h => htabG n hd (by simp [GenTabs.tabG, h]))
+      (fun p hp => List.mem_append_left _ hp) (NanoLDen.hty_encL bs)
+    obtain ⟨Y, -, dY, -, -⟩ := sound hB'.1.hP hB'.1.hnat htab' hB'.1.heqs (Γ := []) (φ := φ) (ρ := ρ)
+      (fun _ _ h => by simp at h) hty
+    exact ⟨Y, dY⟩
   refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
     hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
-    (Gen.kbHeads_of hkb) (Gen.main_of hprog)⟩
+    (Gen.kbHeads_of hkb) (Gen.main_of hprog), henc⟩
   obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hshape e he)
   obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
   cases x with
@@ -270,15 +288,19 @@ theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
       (∀ e ∈ renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)
           (M.cval (trName e.1) φ)) ∧
-      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+      (∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
         ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
           Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL inp) x ∧
           ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
-            Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
+            Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
+      ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
+        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL bs) Y := by
   simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hb, hok⟩ := hok
-  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok
-  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_⟩
+  have hok' : ProgCk K kf (renameProg o) = true := by
+    simp only [ProgCk, Bool.and_eq_true]; exact ⟨renamed_names o, hok⟩
+  obtain ⟨M, hP, hδ, hden, henc⟩ := close_frag V (renameProg o) acc hpreOk hok'
+  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_, henc⟩
   have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
   rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
 

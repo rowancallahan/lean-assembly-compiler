@@ -26,20 +26,19 @@ theorem pmk_aux (name : Name) : ∀ n, ((Gen.lastArg (Engine.apps (.const name [
     obtain ⟨L, hL⟩ := bvarsE_last n
     rw [hL, apps_snoc]; rfl
 
-theorem thm_aux {name : Name} {a h : String} (hn : name = .str (.str .anonymous a) h) (ha : a = "k" ∨ a = "kb")
+theorem thm_aux {name : Name} (hk0 : Gen.auxName? (name.str "eq") = some name)
     (Ts : List Sh) (S : Sh) (rhs : Expr) : ∃ x, thmRK (auxThm name Ts S rhs) = some x ∧ HasT x (auxThm name Ts S rhs) := by
-  have hk : Gen.auxName? (auxThm name Ts S rhs).n = some name := by
-    subst hn; rcases ha with rfl | rfl <;> rfl
+  have hk : Gen.auxName? (auxThm name Ts S rhs).n = some name := hk0
   have hp := pmk_aux name Ts.length
   unfold thmRK
   rw [hk]; simp only
   rw [show (auxThm name Ts S rhs).lhs = Engine.apps (.const name []) (bvarsE Ts.length) from rfl, hp]
   exact ⟨_, rfl, .bvar 0, by simp [RK.toG]⟩
 
-theorem thm_cases {name : Name} {a h : String} (hn : name = .str (.str .anonymous a) h) (ha : a = "k")
+theorem thm_cases {name : Name} (hk0 : Gen.auxName? (name.str "eq") = some name)
     (Γ : List Sh) (l r S : Sh) (rhs : Expr) :
     ∃ x, thmRK (casesThm name Γ l r S rhs) = some x ∧ HasT x (casesThm name Γ l r S rhs) := by
-  have hk : Gen.auxName? (casesThm name Γ l r S rhs).n = some name := by subst hn; subst ha; rfl
+  have hk : Gen.auxName? (casesThm name Γ l r S rhs).n = some name := hk0
   have hp : (Gen.lastArg (casesThm name Γ l r S rhs).lhs).bind Gen.pmkArgs? = some (trS l, trS r) := by
     show (Gen.lastArg (Engine.apps (.const name []) (bvarsE2 Γ.length ++ [pmkC l r (.bvar 1) (.bvar 0)]))).bind
       Gen.pmkArgs? = _
@@ -71,17 +70,17 @@ theorem Q_mono {L L' : List Thm} (h : ∀ u ∈ L, u ∈ L') {t : Thm} : Q L t �
   | .inl ⟨s, h1, h2⟩ => .inl ⟨s, h1, h _ h2⟩
   | .inr h' => .inr h'
 
-theorem kname_form (Γ : List Sh) (e : X) : ∃ h, kname Γ e = .str (.str .anonymous "k") h := ⟨_, rfl⟩
-theorem kbname_form (Γ : List Sh) (e : X) (tag : Bool) : ∃ h, kbname Γ e tag = .str (.str .anonymous "kb") h :=
-  ⟨_, rfl⟩
+theorem kname_aux (d : Name) (i : Nat) : Gen.auxName? ((kname d i).str "eq") = some (kname d i) :=
+  auxName_kname d i
+theorem kbname_aux (d : Name) (i : Nat) (b : Bool) : Gen.auxName? ((kbname d i b).str "eq") = some (kbname d i b) :=
+  auxName_kbname d i b
 
-theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) :
-    ∀ (Γ : List Sh) (e : X), ∀ t ∈ auxEqs sig k Γ e, Q (auxEqs sig k Γ e) t := by
-  intro Γ e
-  induction Γ, e using auxEqs.induct with
-  | case1 Γ nd T v b ihv ihb =>
+theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
+    ∀ (i : Nat) (Γ : List Sh) (e : X), ∀ t ∈ auxEqs sig k d i Γ e, Q (auxEqs sig k d i Γ e) t := by
+  intro i Γ e
+  induction i, Γ, e using auxEqs.induct with
+  | case1 i Γ nd T v b ihv ihb =>
     intro t ht
-    have sub : ∀ L : List Thm, ∀ u ∈ L, u ∈ auxEqs sig k Γ v ++ L := fun L u hu => List.mem_append_right _ hu
     rw [auxEqs] at ht ⊢
     rcases List.mem_append.mp ht with ht | ht
     · exact Q_mono (fun u hu => List.mem_append_left _ hu) (ihv t ht)
@@ -90,12 +89,11 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) :
         split at ht
         · rename_i sb hsb
           rcases List.mem_cons.mp ht with rfl | ht
-          · obtain ⟨h, hh⟩ := kname_form Γ (.lt nd T v b)
-            exact .inr (thm_aux hh (.inl rfl) _ _ _)
+          · exact .inr (thm_aux (kname_aux d i) _ _ _)
           · exact Q_mono (fun u hu => List.mem_append_right _ (List.mem_cons_of_mem _ hu)) (ihb sv t ht)
         · simp at ht
       · simp at ht
-  | case2 Γ ls A B Mo v T1 T2 body ihv ihb =>
+  | case2 i Γ ls A B Mo v T1 T2 body ihv ihb =>
     intro t ht
     rw [auxEqs] at ht ⊢
     rcases List.mem_append.mp ht with ht | ht
@@ -105,51 +103,46 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) :
         split at ht
         · rename_i sb hsb
           rcases List.mem_cons.mp ht with rfl | ht
-          · obtain ⟨h, hh⟩ := kname_form Γ
-              (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)))
-            exact .inr (thm_cases hh rfl _ _ _ _ _)
+          · exact .inr (thm_cases (kname_aux d i) _ _ _ _ _)
           · exact Q_mono (fun u hu => List.mem_append_right _ (List.mem_cons_of_mem _ hu)) (ihb l r t ht)
         · simp at ht
       · simp at ht
-  | case3 Γ ls A c d tt f ihc ihd iht ihf =>
+  | case3 i Γ ls T c dd tt f ihc iht ihf =>
     intro t ht
     rw [auxEqs] at ht ⊢
     rcases List.mem_append.mp ht with ht | ht
-    · rcases List.mem_append.mp ht with ht | ht
-      · exact Q_mono (fun u hu => List.mem_append_left _ (List.mem_append_left _ hu)) (ihc t ht)
-      · exact Q_mono (fun u hu => List.mem_append_left _ (List.mem_append_right _ hu)) (ihd t ht)
+    · exact Q_mono (fun u hu => List.mem_append_left _ hu) (ihc t ht)
     · split at ht
       · rename_i s hs
-        have lift : ∀ u, u ∈ iteThms s ++ auxEqs sig k Γ tt ++ auxEqs sig k Γ f →
-            u ∈ auxEqs sig k Γ c ++ auxEqs sig k Γ d ++
-              (auxThm (kbname Γ (.app (.app (.app (.app (.app (.c "ite" ls) A) c) d) tt) f) true) Γ s (N Γ tt) ::
-               auxThm (kbname Γ (.app (.app (.app (.app (.app (.c "ite" ls) A) c) d) tt) f) false) Γ s (N Γ f) ::
-               (iteThms s ++ auxEqs sig k Γ tt ++ auxEqs sig k Γ f)) :=
+        have lift : ∀ u, u ∈ iteThms s ++ auxEqs sig k d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ tt ++
+              auxEqs sig k d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) tt)) Γ f →
+            u ∈ auxEqs sig k d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
+              (auxThm (kbname d i true) Γ s (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ tt) ::
+               auxThm (kbname d i false) Γ s (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) tt)) Γ f) ::
+               (iteThms s ++ auxEqs sig k d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ tt ++
+                auxEqs sig k d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) tt)) Γ f)) :=
           fun u hu => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hu))
         rcases List.mem_cons.mp ht with rfl | ht
-        · obtain ⟨h, hh⟩ := kbname_form Γ (.app (.app (.app (.app (.app (.c "ite" ls) A) c) d) tt) f) true
-          exact .inr (thm_aux hh (.inr rfl) _ _ _)
+        · exact .inr (thm_aux (kbname_aux d i true) _ _ _)
         rcases List.mem_cons.mp ht with rfl | ht
-        · obtain ⟨h, hh⟩ := kbname_form Γ (.app (.app (.app (.app (.app (.c "ite" ls) A) c) d) tt) f) false
-          exact .inr (thm_aux hh (.inr rfl) _ _ _)
+        · exact .inr (thm_aux (kbname_aux d i false) _ _ _)
         rcases List.mem_append.mp ht with ht | ht
         · rcases List.mem_append.mp ht with ht | ht
           · exact .inl ⟨s, ht, lift _ (List.mem_append_left _ (List.mem_append_left _ (by simp [iteThms])))⟩
           · exact Q_mono (fun u hu => lift _ (List.mem_append_left _ (List.mem_append_right _ hu))) (iht t ht)
         · exact Q_mono (fun u hu => lift _ (List.mem_append_right _ hu)) (ihf t ht)
       · simp at ht
-  | case4 Γ f a hnc hni ihf iha =>
+  | case4 i Γ f a hnc hni ihf iha =>
     intro t ht
-    have e : auxEqs sig k Γ (.app f a) = auxEqs sig k Γ f ++ auxEqs sig k Γ a := by
+    have e : auxEqs sig k d i Γ (.app f a) = auxEqs sig k d (i + 1) Γ f ++ auxEqs sig k d (i + 1 + size f) Γ a := by
       rw [auxEqs] <;> assumption
     rw [e] at ht ⊢
     rcases List.mem_append.mp ht with ht | ht
     · exact Q_mono (fun u hu => List.mem_append_left _ hu) (ihf t ht)
     · exact Q_mono (fun u hu => List.mem_append_right _ hu) (iha t ht)
-  | case5 e Γ h1 h2 h3 h4 =>
+  | case5 e i Γ h1 h2 h3 h4 =>
     intro t ht
-    have : auxEqs sig k Γ e = [] := by
-      rw [auxEqs] <;> assumption
+    have : auxEqs sig k d i Γ e = [] := by rw [auxEqs] <;> assumption
     rw [this] at ht; simp at ht
 
 /-! ## `ite` instances at a pair shape: the `.it` group -/
@@ -191,8 +184,9 @@ theorem base_or_it {s : Sh} {t : Thm} (ht : t ∈ iteThms s) :
 
 /-! ## the main lemma -/
 
-theorem lp_has {nS : String} {rest : List Sh} {res : Sh} {z s : X} {sAux : List RK} {hint : ReducibilityHint}
-    {x : RK} (hx : x ∈ sAux) {t : Thm} (h : HasT x t) : HasT (.lp nS rest res z s sAux hint) t := by
+theorem lp_has {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK}
+    {hint : ReducibilityHint} {x : RK} (hx : x ∈ sAux) {t : Thm} (h : HasT x t) :
+    HasT (.lp nS rest res z s iz isu sAux hint) t := by
   obtain ⟨pf, hm⟩ := h
   refine ⟨pf, ?_⟩
   simp only [RK.toG, List.mem_cons, List.mem_append, List.mem_flatten, List.mem_map]
@@ -200,12 +194,13 @@ theorem lp_has {nS : String} {rest : List Sh} {res : Sh} {z s : X} {sAux : List 
 
 /-- a record list `D` holding the `.it` groups and the `thmRK` records of `auxEqs Γ b` stores every one of its
 equations that is not a base `ite` equation -/
-theorem aux_stored {sig : String → Option (List Sh × Sh)} {kf : Nat} {D : List RK} {Γ : List Sh} {b : X} {t : Thm}
-    (ht : t ∈ auxEqs sig kf Γ b)
-    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf Γ b → RK.it (.p a c) ∈ D)
-    (hthm : ∀ u ∈ auxEqs sig kf Γ b, ∀ x, thmRK u = some x → ∃ y ∈ D, (HasT x u → HasT y u)) :
+theorem aux_stored {sig : String → Option (List Sh × Sh)} {kf : Nat} {D : List RK} {d : Name} {i : Nat}
+    {Γ : List Sh} {b : X} {t : Thm}
+    (ht : t ∈ auxEqs sig kf d i Γ b)
+    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf d i Γ b → RK.it (.p a c) ∈ D)
+    (hthm : ∀ u ∈ auxEqs sig kf d i Γ b, ∀ x, thmRK u = some x → ∃ y ∈ D, (HasT x u → HasT y u)) :
     basePreEqs.contains t = true ∨ ∃ x ∈ D, HasT x t := by
-  rcases aux_cls sig kf Γ b t ht with ⟨s, hts, hlt⟩ | ⟨x, hx, hh⟩
+  rcases aux_cls sig kf d i Γ b t ht with ⟨s, hts, hlt⟩ | ⟨x, hx, hh⟩
   · rcases base_or_it hts with h | ⟨a, c, rfl⟩
     · exact .inl h
     · exact .inr ⟨_, hit a c hlt, it_has hts⟩
