@@ -1,0 +1,154 @@
+# DEPFREE — a prelude checker in nano's subset, proved against con-leche (plan, 2026-11-30, PROGCK-ALT-A)
+
+Owner's task: write a checker `nk` in nano's subset and prove it sound against the ONE con-leche fact the chain uses,
+"`checkDecls .verified` accepts, hence a model exists" (`Close.PreludeOk.acc`), only for the constructs the prelude
+uses. CLOSE-A option B, narrowed. This is a plan, sent before much code is written.
+
+## 0. The target theorem
+
+```
+theorem nk_sound (bytes : List UInt8) (h : nkCheck bytes = true) :
+    ∃ pre envPre, Close.closePre bytes = .ok pre ∧ Cached.checkDecls .verified closePins pre = .ok envPre
+```
+
+* With `PreOk pre = true` (also checked inside `nkCheck`, a syntactic `Bool` already in Lean, so it can be compiled
+  as is), this is `Close.PreludeOk pre envPre`.
+* Every downstream use is unchanged: `model_exists'`, `stores_of_accepted`, `natRec_of_accepted`, …
+* `nkCheck` is an ordinary Lean function in nano's subset. Compiled by nano, the machine theorem says the code
+  computes `nkCheck bytes`. So a machine run that answers 1 gives `PreludeOk` with no Lean-compiled binary in the loop.
+
+**Why refinement of `Cached.checkDecls`, not a new model proof.**
+* con-leche's soundness (`model_exists` → `Cached.checkDecls_sound` → `checkDecls_fullyChecked` →
+  `fullyChecked_sound`) is stated over ACCEPTING RUNS of its cached functions:
+  * `InstallRun` is phase A's chain of `annotDeclStep`s;
+  * `GroupChecked` is phase B's `checkPending` from a fresh memo state.
+* There is no theorem relating the pure reference checker (`Kernel/CheckDecl.lean: checkDeclsPure`) to the cached
+  one, and no soundness theorem for the pure one.
+* So the cheapest sound target is: "`nkCheck` accepts ⇒ con-leche's cached checker accepts the same declarations".
+* A new model construction from scratch would redo con-leche's ~200k lines of model theory.
+
+**Form of each simulation lemma: PARTIAL refinement.**
+* `nk_f (enc x) = some (enc y) → f x = .ok y`, i.e. `nk` may give up (`none`, then a global reject) anywhere, but
+  whenever it answers, con-leche answers the same.
+* Soundness never needs completeness. Completeness on tinyg is a test (§3), not a theorem.
+* This is what makes "only the constructs the prelude uses" possible: a branch the prelude never takes is implemented
+  in `nk` as `none`.
+
+## 1. What has to be mirrored (con-leche @3b37939f, measured)
+
+Entry `Cached/Installed.lean:452 checkDecls`:
+* **phase A**: `ds.foldlM annotDeclStep` (install, annotate, pending records);
+* **phase B**: `checkPendingList` (re-check each record from a fresh memo state: `infer`, sort, `defeq` at
+  `checkFuel = 100000`).
+
+| piece | con-leche code (lines) | used by the prelude? |
+|---|---|---|
+| levels: subst, simplify, `leq` (fuel 10000), `isEquiv`, zeroness | `Kernel/Level.lean` (≈ 400) | yes: `param`/`succ`/`max`/`imax` all occur (tinyg: 11/16/21/8 level nodes) |
+| expr ops: instantiate / abstract / lift / loose bvars / `annotate` (let elimination) / level instantiation | `Cached/ExprOpsC.lean` 1421 + `Kernel/ExprOps.lean` 3021 | yes (612 `letE`, 160 `proj`) |
+| core: whnf (beta, delta, iota, proj, Nat-literal ops), infer, defeq (lazy delta, eta, struct-eta, proof irrelevance, offsets) | `Cached/CoreC.lean` 2029 (twin of `Kernel/Core.lean` 2115) | yes; which ARMS fire is measured in milestone M0 |
+| memo state | `Cached/StateC.lean` 447 (`CheckCM := StateT CState CheckM`) | `nk` keeps NO memo; see risk R2 |
+| declaration kinds | `Cached/ParsedC.lean` 307, `Installed.lean` 571 | tinyg: 984 def, 1324 thm, 3 axiom, 1 opaque, 4 quot, 127 inductive blocks |
+| Nat-op pins (div/mod/gcd/land/lor/xor/shiftL/shiftR certificates) | `Kernel/Checker.lean` ≈ 300, `NatOpPins.lean` (generated) | yes (the Nat basis) |
+| inductive installation: recognition, telescope, positivity, recursor generation, struct projection tables | `Kernel/Inductives/*` 6229 + `Cached/CheckerC.lean` 191 | yes: 127 blocks (Nat, List, Prod, Bool, Eq, …); only the SHAPES these use |
+| reader: ndjson bytes → `Array Declaration` | `Frontend/*` | yes; CLOSE-A's `ndr.lean` (142 subset lines) already matches con-leche's parse on tinyg (structural hashes, byte-identical) |
+| strings | `strVal` literals: 148 nodes | `strLitToConstructor` is needed only if a defeq/infer on a string literal fires (M0 decides) |
+
+## 2. Milestones
+
+Each milestone ends with: `nk` code in the subset, its Lean refinement lemmas (standard axioms, no sorry), and a
+differential test (§3).
+
+* **M0 — measure (≈ 3–5 d).**
+  * Instrument a COPY of con-leche (local branch, never pushed upstream) to log, per declaration of tinyg ++
+    preludeX:
+    - which `whnfCore`/`infer`/`defeq` arms fire;
+    - which inductive shapes are recognised;
+    - which pins are used;
+    - max fuel used, max expr size, total allocation.
+  * Output: the exact arm list `nk` must implement.
+  * Run con-leche on its own source as well, to see the margin.
+  * Also decide the input route. tinyg is 8.0 MB and `Spec`'s `StartCorrect.inputSmall` is ≤ 2^20 bytes. Options:
+    - (a) an owner Spec change raising the bound;
+    - (b) chunked input with the tables carried between runs (CLOSE-A's chunking, needs a glue lemma);
+    - (c) a compact binary encoding of the prelude produced by a proven encoder.
+    M0 measures (c)'s size.
+* **M1 — levels (first slice, ≈ 5–8 d).**
+  * Mirror `Kernel/Level.lean`: `subst`, `simplify`, `leqCore`/`rest`/`imaxRules`/`byCases` (fuel 10000),
+    `leq`, `isEquiv`, `isNeverZero`, `zeronessOf`, `instantiateLevelParams`, `allParamsDefined`.
+  * Representation: levels as nodes in a `Buf` arena (tag word + child indices), names as interned `UInt64` ids.
+  * Refinement relation `LvRel arena i l` ("node `i` of the arena encodes `l`").
+  * Lemmas `nk_leq_sound : nkLeq a i j = some b → LvRel a i l → LvRel a j r → Level.leq l r = some b`, and one per
+    function.
+  * Pure, first-order, fuel-bounded functions with `Option` results: the smallest complete exercise of the method
+    (arena encoding, partial refinement, fuel matching).
+* **M2 — expressions (≈ 15–25 d).**
+  * Expr arena; `instantiate`, `abstract`, `lift`, `hasLooseBVars`, `instantiateLevelParams`, `annotate` (let
+    elimination).
+  * `ExprRel` over the arena; lemmas per function against `ExprOpsC`.
+* **M3 — core (≈ 30–50 d).**
+  * whnf / infer / defeq, only the arms M0 lists, at the SAME fuel discipline (`checkFuel = 100000`), so that
+    `nk`'s answer is con-leche's answer, not merely "a" correct answer.
+  * Each `nk` call returns `none` where con-leche would consult its memo in a way `nk` cannot mirror.
+* **M4 — declarations without inductives (≈ 10–15 d).**
+  * Phases A and B for def/thm/opaque/axiom/quot plus the Nat-op pins.
+  * Lemma: `nkFold` accepting ⇒ `InstallRun` and `∀ i, GroupChecked` (hence `checkDecls … = .ok`, via
+    `checkDecls`' own unfolding: the two phases are `foldlM`s).
+* **M5 — inductives (≈ 25–40 d).**
+  * Recognition, telescope, positivity, recursor and rule generation, struct projection tables.
+  * Only the block shapes M0 lists. A block of an unlisted shape makes `nk` reject.
+* **M6 — assemble (≈ 10–15 d).**
+  * `nk_sound`; `nkCheck` compiled by nano (needs packed output / per-buffer κ if the code exceeds 2^21 bytes: CLOSE-A
+    §5 estimates several MB);
+  * the per-program `Ev = Lean value` certificate for `nkCheck` (as `Cert.sem_C`/`C_lean` for C);
+  * the machine theorem: running the code answers 1 ⇒ `PreludeOk`.
+
+**Total**: ≈ 100–160 d of one agent. CLOSE-A's option B estimate was 100–185 d; narrowing to the prelude's arms and
+shapes trims the top. The proofs dominate. Slow, steady pace: M0 and M1 first, then re-estimate.
+
+## 3. Differential testing against the con-leche binary on tinyg
+
+Three levels, each automated, each run in CI style on every `nk` change.
+
+1. **Function level** (from M1).
+   * A Lean harness (`#eval`, interpreted, or a compiled test exe) runs con-leche's function and `nk`'s mirror on the
+     same inputs and compares `decode (nk (enc x))` with `f x`:
+     - the inputs are every level / expr / defeq query that con-leche's instrumented run (M0) logs on tinyg ++
+       preludeX;
+     - plus random terms, and mutations of logged queries.
+   * Any `some` answer that differs is a soundness bug (the lemma would be false).
+   * `none` answers are counted: completeness on tinyg must reach 100% before M6.
+2. **Declaration level** (from M4).
+   * Per declaration of tinyg ++ preludeX: accept/reject and a structural hash of the installed constant (type, value,
+     generated recursors), `nk` vs con-leche (`Cached.checkDecls` on the prefix).
+   * CLOSE-A's reader already compares structural hash rows byte for byte.
+3. **Whole run** (from M6).
+   * `nkCheck` as nano machine code (nanorun, then QEMU/Sail) on tinyg vs `con-leche --verified` (2837 constants
+     accepted).
+   * Negative controls:
+     - the swapped-motive `bool_sep` variant (con-leche rejects it, `nk` must too);
+     - the false `nrec_succ` variant;
+     - 100 single-byte mutations of tinyg (the verdicts must agree, and `nk` must never accept where con-leche
+       rejects).
+
+## 4. Risks
+
+* **R1: fuel and order fidelity.** con-leche's answers depend on its exact fuel and dispatch order. `nk` must match
+  them where it answers. The partial form helps: `nk` may stop earlier, never later.
+* **R2: memo.** con-leche's cached core threads `CState` (memo tables). For `nk`'s refinement, results must not
+  depend on memo contents. Either:
+  - (a) con-leche already proves memo transparency (an invariant `CSOK…` appears in the soundness proofs; M0 checks
+    whether a result-level lemma exists); or
+  - (b) refine against the run with an EMPTY memo at each call, if con-leche's semantics allow (phase B already
+    starts every record from `{}`).
+  This is the main unknown; it is resolved in M0 before M1's proofs.
+* **R3: input size** (8 MB vs the 2^20 Spec bound): an owner decision in M0 (§2).
+* **R4: code size and memory.** nano has a bump allocator and no GC. M0 measures con-leche's total allocation on tinyg.
+  If it is too large for the proven RAM window, `nk` needs arena reuse between declarations (natural: each record is
+  checked from a fresh state).
+* **R5: con-leche moves.** Pin to `3b37939f`. Any con-leche update re-runs §3 and may break lemmas.
+
+## 5. First slice (next, after the coordinator's OK)
+
+* M0's arm/shape log on tinyg ++ preludeX (instrumented local con-leche copy). The R2 question is answered with it.
+* M1's `nkLeq`/`nkIsEquiv` in the subset, with the arena encoding, `LvRel`, and the two refinement lemmas.
+* M1's differential test on every level comparison con-leche performs on tinyg.
