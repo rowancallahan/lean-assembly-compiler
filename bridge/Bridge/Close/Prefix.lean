@@ -608,4 +608,28 @@ theorem df_dedupRK {ext : Name → Prop} {reads keys : RK → List Name} (hkey :
   rw [dedupRK_eq]
   exact dd_df hkey xs [] [] trivial (df_mono (fun n h => .inl h) hdf) (fun y hy => by simp at hy) (by simpa using hR)
 
+theorem cnsts_of_avoidC {L : Name → Bool} : ∀ {e : Expr}, avoidC L e = true → ∀ n ∈ cnsts e, L n = false
+  | .const m _, h, n, hn => by
+    simp only [cnsts, List.mem_singleton] at hn; subst hn; simpa [avoidC] using h
+  | .app f a, h, n, hn | .lam f a _, h, n, hn | .forallE f a _, h, n, hn => by
+    simp only [avoidC, Bool.and_eq_true] at h
+    simp only [cnsts, List.mem_append] at hn
+    exact hn.elim (cnsts_of_avoidC h.1 n) (cnsts_of_avoidC h.2 n)
+  | .bvar _, _, _, hn | .fvar _ _, _, _, hn | .sort _, _, _, hn | .lit _, _, _, hn | .letE _ _ _, _, _, hn
+  | .proj _ _ _, _, _, hn => by simp [cnsts] at hn
+
+/-- the constants of a normal form: user constants, top-layer aux names, `ite`, `deq.u64`, `deq.nat` -/
+theorem cnsts_N (Γ : List Sh) (x : X) : ∀ n ∈ cnsts (N Γ x),
+    n ∈ (xcs x).map trName ∨ n ∈ topK Γ x ∨ n = trName "ite" ∨ n = nm2 "deq" "u64" ∨ n = nm2 "deq" "nat" := by
+  classical
+  intro n hn
+  let P : Name → Prop := fun m =>
+    m ∈ (xcs x).map trName ∨ m ∈ topK Γ x ∨ m = trName "ite" ∨ m = nm2 "deq" "u64" ∨ m = nm2 "deq" "nat"
+  have h := N_av (L := fun m => !decide (P m)) (by simp [P]) (by simp [P]) (by simp [P]) Γ x
+    (fun m hm => by simp only [P, Bool.not_eq_false', decide_eq_true_eq]; exact .inl (List.mem_map_of_mem hm))
+    (fun m hm => by simp only [P, Bool.not_eq_false', decide_eq_true_eq]; exact .inr (.inl hm))
+  have := cnsts_of_avoidC h n hn
+  simp only [Bool.not_eq_false', decide_eq_true_eq] at this
+  exact this
+
 end Bridge.Close
