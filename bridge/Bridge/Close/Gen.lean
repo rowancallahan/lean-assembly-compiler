@@ -130,7 +130,16 @@ def preGenB (pre : Array Declaration) : Bool :=
 /-- the prelude's own `ite` equations (the base shapes) -/
 def basePreEqs : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap iteThms
 
-/-- **the prelude check**: on the fixed prelude stream only, run once -/
+/-- **the prelude check** `PreOk pre`: what the theorem needs of the prelude's declaration list, beyond con-leche
+accepting it. It holds for ANY list that contains these, at these statements:
+* `preOkM`: the heads of the engine's table (`NanoDen.defHeads`, `NanoLDen.defHeadsL`, `Gen.fragPreDefs`: `UInt64.add`,
+  …, the `Buf` defs), except `m`; the stored equations `NanoRDen.opEqT`, `Gen.bufEqT`, `GenTabs.thmsAll`; the `Nat`
+  basis pin; the inductive blocks `Gen.fragBlocks` (incl. `Prod`); con-leche's pinned `Eq`;
+* `preCasesB`: `Prod.casesOn` at `pcasesTyD` and `pcases_mk` at `pcasesMkStmt` (`Close.preludeX`);
+* `deqThms`: `deq_u64_eq`, `deq_nat_eq`; `basePreEqs`: the `ite`/`cond` equations at the base shapes;
+* the inductive `Decidable`; `preGenB`: the six generic `ite`/`cond` equations (`*_gen`);
+* `preIdeqB`: `instDecidableEqBool : DecidableEq Bool`, `deceq_bool`, `DecidableEq`;
+* every name the list installs is a `preName` (its root is in `preNameRoots`), so program records are fresh. -/
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
   IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
