@@ -8,6 +8,7 @@ is recorded with its original type and value. -/
 import Bridge.Close.Kinds
 import Bridge.Close.PreM
 import Bridge.Close.PreNames
+import Bridge.Close.DeqHead
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -68,9 +69,6 @@ def genClose (kf : Nat) (o : List (String × X × X)) : List RK := dedupRK (o.fl
 def groupsOf (kf : Nat) (o : List (String × X × X)) : List (List Ent) := (genClose kf o).map RK.toG
 
 /-- the table: the prelude's heads, the two `Decidable` heads of the `==` instances, the program's heads -/
-def eqBoolT : Expr := Engine.apps (.const (nm "Eq") [L1]) [Real.NanoLDen.boolTy, .bvar 1, .bvar 0]
-def decHead : Head := ⟨[], [.sort .zero], .sort L1⟩
-def ideqHead : Head := ⟨[], [Real.NanoLDen.boolTy, Real.NanoLDen.boolTy], decT eqBoolT⟩
 def deqHeads : List (Name × Head) := [(nm "Decidable", decHead), (nm "instDecidableEqBool", ideqHead)]
 def closeTabL (ph : List (Name × Head)) : List (Name × Head) := Gen.fragPre ++ deqHeads ++ ph
 def closeTab (ph : List (Name × Head)) : Tab := fun n => (closeTabL ph).lookup n
@@ -110,6 +108,19 @@ def preCasesB (pre : Array Declaration) : Bool :=
 def preThmB (pre : Array Declaration) (n : Name) (stmt : Expr) : Bool :=
   pre.any fun | .thmDecl cv _ => cv.name == n && cv.type.zeta.resetMeta == stmt | _ => false
 
+/-- the prelude stores the theorem `n` with no level parameters at the statement `stmt` (up to binder data) -/
+def preThm0B (pre : Array Declaration) (n : Name) (stmt : Expr) : Bool :=
+  pre.any fun | .thmDecl cv _ => cv.name == n && cv.levelParams.isEmpty && cv.type.zeta.resetMeta == stmt | _ => false
+
+/-- the prelude stores the def `n` with no level parameters at the type `T` (up to binder data) -/
+def preDef0B (pre : Array Declaration) (n : Name) (T : Expr) : Bool :=
+  pre.any fun | .defnDecl cv _ _ => cv.name == n && cv.levelParams.isEmpty && cv.type.zeta.resetMeta == T | _ => false
+
+/-- what `DeqHead.ideq_headSem` reads from the prelude -/
+def preIdeqB (pre : Array Declaration) : Bool :=
+  preDef0B pre (nm "instDecidableEqBool") deceqL && preThm0B pre (nm "deceq_bool") deceqStmt &&
+  Gen.hasDefn pre (nm "DecidableEq", deceqHead)
+
 /-- the prelude's generic `ite` equations (`Close.Ite.GenStored`) -/
 def preGenB (pre : Array Declaration) : Bool :=
   preThmB pre (nm "ite_lt_gen") iteLtGen && preThmB pre (nm "ite_ltN_gen") iteLtNGen &&
@@ -119,10 +130,19 @@ def preGenB (pre : Array Declaration) : Bool :=
 /-- the prelude's own `ite` equations (the base shapes) -/
 def basePreEqs : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap iteThms
 
-/-- **the prelude check**: on the fixed prelude stream only, run once -/
+/-- **the prelude check** `PreOk pre`: what the theorem needs of the prelude's declaration list, beyond con-leche
+accepting it. It holds for ANY list that contains these, at these statements:
+* `preOkM`: the heads of the engine's table (`NanoDen.defHeads`, `NanoLDen.defHeadsL`, `Gen.fragPreDefs`: `UInt64.add`,
+  …, the `Buf` defs), except `m`; the stored equations `NanoRDen.opEqT`, `Gen.bufEqT`, `GenTabs.thmsAll`; the `Nat`
+  basis pin; the inductive blocks `Gen.fragBlocks` (incl. `Prod`); con-leche's pinned `Eq`;
+* `preCasesB`: `Prod.casesOn` at `pcasesTyD` and `pcases_mk` at `pcasesMkStmt` (`Close.preludeX`);
+* `deqThms`: `deq_u64_eq`, `deq_nat_eq`; `basePreEqs`: the `ite`/`cond` equations at the base shapes;
+* the inductive `Decidable`; `preGenB`: the six generic `ite`/`cond` equations (`*_gen`);
+* `preIdeqB`: `instDecidableEqBool : DecidableEq Bool`, `deceq_bool`, `DecidableEq`;
+* every name the list installs is a `preName` (its root is in `preNameRoots`), so program records are fresh. -/
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
-  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre &&
+  IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
   ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
 
 /-- **the program check**: on the program only, no stream -/
