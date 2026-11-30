@@ -6,6 +6,15 @@ sha + theorem names; FULLOK-LEAD merges. Updated 2026-11-30 ~09:30Z.
 Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := renameProg o`.
 `Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. FullOk / KindOk / LpOk / Ev2 are FROZEN (EXPR-1).
 
+## STATUS: CLOSED (2026-11-30 ~09:40Z)
+
+`Bridge.Close.sufOften_emitXs (h : emitXs src = .ok o) : SufOften o` — no hypotheses, module Bridge.Close.FullLpMain
+(also `lpSlice_emitXs`, `progCkE_emitXs`). Chain: itSlice / aux_slice / cs_slice / pdSlice_emitXs / lpSlice_emitXs
+→ FullOkMain.fullOkEv_emitXs → sufOften_emitXs.
+Hand-off sha to INTEGRATOR: keep_round1_fullok-green-final @47b0ea28 (CLOSE-PORT) = keep_round1_final-green-f
+@0a0f633a/@5eeff1fb + keep_round1_fullok @c9f41789; BridgeReal (813 jobs) + Main Joint (958 jobs) green, std axioms.
+Remaining (INTEGRATOR): drop hsuf from nano_close & co, clean 5-step check.
+
 ## Slices (4 of 5 closed)
 
 | slice | theorem | owner | where | status |
@@ -14,7 +23,7 @@ Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := rename
 | aux | `aux_slice h` (Close/FullPEv) | CLOSE-PORT | fullok @427da431 | DONE |
 | cs  | `cs_slice h` (Close/FullPEv) | CLOSE-PORT | fullok @427da431 | DONE |
 | pd  | `pdSlice_emitXs h` (Close/PdNok) | ENTRY-SRC | fullok @427da431 | DONE |
-| lp  | `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @f80e3c3 | open — see below |
+| lp  | `lpSlice_emitXs h` (Close/FullLpMain) | ALT-C | fullok @c9f41789 | DONE |
 | glue | `fullOkEv_emitXs h hlp : Ev2 FullOk` (Close/FullOkMain) | EXPR-1 | fullok @427da431 | DONE (hlp = lp slice) |
 
 ## lp slice — assembled (updated ~09:35Z)
