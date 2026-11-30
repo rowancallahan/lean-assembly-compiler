@@ -222,21 +222,6 @@ theorem conv_iteLt {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (h
       (.cons he (.cons ht .nil))
     simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
 
-/-- the projections of an encoded pair -/
-theorem conv_fstMk {l r : Sh} (hm : fstMkT l r ∈ thms) {a b : Expr}
-    (ha : HasTy tab eqs [] a (trS l)) (hb : HasTy tab eqs [] b (trS r)) :
-    Conv tab eqs thms [] (GenNorm.fstC (trS l) (trS r) (pmkC l r a b)) a (trS l) := by
-  have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := fstMkT l r) (as := [a, b])
-    hm (.cons ha (.cons hb .nil))
-  simpa [fstMkT, GenNorm.fstC, pmkC, substB_apps, substB, trS_sub] using c
-
-theorem conv_sndMk {l r : Sh} (hm : sndMkT l r ∈ thms) {a b : Expr}
-    (ha : HasTy tab eqs [] a (trS l)) (hb : HasTy tab eqs [] b (trS r)) :
-    Conv tab eqs thms [] (GenNorm.sndC (trS l) (trS r) (pmkC l r a b)) b (trS r) := by
-  have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := sndMkT l r) (as := [a, b])
-    hm (.cons ha (.cons hb .nil))
-  simpa [sndMkT, GenNorm.sndC, pmkC, substB_apps, substB, trS_sub] using c
-
 section natLt
 variable (htabI : ∀ n hd, headsI.lookup n = some hd → tab n = some hd)
 include htabI
@@ -504,6 +489,19 @@ theorem den_ite_swapEq {env : Env} {M : Model V env} {φ ρ} {H T0 Eh Bo Bh P Q 
               den_apps dG (.cons w0 (.cons (by simpa [Engine.apps] using wq') dw))
             have dd' := den_apps_last2 (L := []) (f1 := a2) (f2 := b2) (by simpa [Engine.apps] using dd) ha1 ha2 hb1 hb2
             exact den_apps dF (.cons d0 (.cons dc' (.cons (by simpa [Engine.apps] using dd') dz)))
+
+theorem bvarsE2_take {b a : Expr} {ws : List Expr} : ∀ n, n ≤ ws.length →
+    (bvarsE2 n).map (substB (b :: a :: ws)) = (ws.take n).reverse
+  | 0, _ => rfl
+  | n + 1, h => by
+    have hl : n < ws.length := by omega
+    simp only [bvarsE2, List.map_cons, bvarsE2_take (b := b) (a := a) (ws := ws) n (by omega), List.take_add_one,
+      List.getElem?_eq_getElem hl, Option.toList_some, List.reverse_append, List.reverse_singleton, List.singleton_append]
+    simp [substB, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl]
+
+theorem bvarsE2_subst {b a : Expr} {Γ : List Sh} {ws : List Expr} (h : Γ.length = ws.length) :
+    (bvarsE2 Γ.length).map (substB (b :: a :: ws)) = ws.reverse := by
+  rw [h, bvarsE2_take _ (Nat.le_refl _), List.take_length]
 
 theorem apps_spine : ∀ e : X, ExprSpec.apps (ExprSpec.spine e).1 (ExprSpec.spine e).2 = e
   | .app f a => by
@@ -1176,14 +1174,14 @@ theorem case_cases (hsf : SigFlat (sigOf o)) {vs : List ExprSpec.V} {ls : List N
       -- the pair and the body
       obtain ⟨Xp, dV, eP⟩ := R_main hnv hRv hfl _ hvs' (fun t ht => haux t (List.mem_append_left _ ht)) ρ
       have hbm := R_main hnb hRb hfl' sh (by simp only [List.map_cons, hvx, hvy]; exact hx')
-        (by simp only [List.map_cons, hvx, hvy]; intro t ht; exact haux t (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))))
+        (by simp only [List.map_cons, hvx, hvy]; intro t ht; exact haux t (List.mem_append_right _ (List.mem_cons_of_mem _ ht)))
       simp only [List.map_cons, hvx, hvy] at hbm
       obtain ⟨Y, dY1, dY2⟩ := hbm ρ
-      -- the aux equation's instance
-      have hmem := haux _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-      have hTs : (auxThm (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) (r' :: l :: vs.map valSh) sh (N (r' :: l :: vs.map valSh) body)).Ts =
+      -- the aux equation's instance, at the components' encodings
+      have hmem := haux _ (List.mem_append_right _ List.mem_cons_self)
+      have hTs : (casesThm (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) (vs.map valSh) l r' sh (N (r' :: l :: vs.map valSh) body)).Ts =
           ((y :: x :: vs).reverse).map (fun w => trS (valSh w)) := by
-        simp [auxThm, hvx, hvy, List.map_reverse]
+        simp [casesThm, hvx, hvy, List.map_reverse]
       have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
         (as := ((y :: x :: vs).reverse).map (encV encB)) hmem
         (hTs ▸ argsC_enc (hty_flat htabE heqsE htabI henc hlev) _ (fun w hw => hfl' w (List.mem_reverse.1 hw)))
@@ -1194,34 +1192,20 @@ theorem case_cases (hsf : SigFlat (sigOf o)) {vs : List ExprSpec.V} {ls : List N
       rw [hrev] at d1 d2
       obtain rfl := Denotes_functional d2 dY1
       refine ⟨X, ?_, dY2⟩
-      -- the aux call with the components' encodings
-      have e1 : substB (encV encB y :: encV encB x :: vs.map (encV encB))
-          (Engine.apps (.const (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) []) (bvarsE (r' :: l :: vs.map valSh).length)) =
-          Engine.apps (.const (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) []) ((vs.map (encV encB)).reverse ++ [encV encB x, encV encB y]) := by
-        rw [substB_apps, show (r' :: l :: vs.map valSh).length = (encV encB y :: encV encB x :: vs.map (encV encB)).length by simp,
-          bvarsE_subst]
-        simp [substB]
-      simp only [auxThm] at d1
-      rw [e1] at d1
-      -- the projections
+      -- the instance's left side is the aux call at the pair's encoding
       have hpv : encV encB (.p x y) = pmkC l r' (encV encB x) (encV encB y) := by simp [encV, pmkC, hvx, hvy]
-      have hxT := hty_flat htabE heqsE htabI henc hlev x (by rw [hvx]; exact hbl.1)
-      have hyT := hty_flat htabE heqsE htabI henc hlev y (by rw [hvy]; exact hbl.2)
-      rw [hvx] at hxT; rw [hvy] at hyT
-      obtain ⟨Zx, -, f1, f2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-        (conv_fstMk htabE heqsE hBuf hG (haux _ (List.mem_append_right _ List.mem_cons_self)) hxT hyT)
-      obtain ⟨Zy, -, g1, g2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-        (conv_sndMk htabE heqsE hBuf hG (haux _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))) hxT hyT)
-      rw [← hpv] at f1 g1
-      have f1' := den_apps_last (L := [trS l, trS r']) (by simpa [GenNorm.fstC, Engine.apps] using f1) eP dV
-      have g1' := den_apps_last (L := [trS l, trS r']) (by simpa [GenNorm.sndC, Engine.apps] using g1) eP dV
+      have e1 : substB (encV encB y :: encV encB x :: vs.map (encV encB))
+          (Engine.apps (.const (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) []) (bvarsE2 (vs.map valSh).length ++ [pmkC l r' (.bvar 1) (.bvar 0)])) =
+          Engine.apps (.const (kname (vs.map valSh) (ExprSpec.X.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (shTy l)) (shTy r')) Mo) v) (.lam (shTy l) (.lam (shTy r') body)))) []) ((vs.map (encV encB)).reverse ++ [encV encB (.p x y)]) := by
+        rw [substB_apps, List.map_append, bvarsE2_subst (by simp), hpv]
+        simp [pmkC, substB_apps, substB, trS_sub]
+      simp only [casesThm] at d1
+      rw [e1] at d1
+      -- the normal form at the env: the aux call at the pair term
       rw [N]
       simp only [substB_apps, List.map_append, List.map_cons, List.map_nil]
       rw [show (vs.map valSh).length = (vs.map (encV encB)).length by simp, bvarsE_subst]
-      have hT1 : substB (vs.map (encV encB)) (tr (shTy l)) = trS l := trS_sub _ _
-      have hT2 : substB (vs.map (encV encB)) (tr (shTy r')) = trS r' := trS_sub _ _
-      simp only [GenNorm.fstC, GenNorm.sndC, substB_apps, List.map_cons, List.map_nil, substB, hT1, hT2] 
-      exact den_apps_last2 d1 f2 (by simpa [GenNorm.fstC, Engine.apps] using f1') g2 (by simpa [GenNorm.sndC, Engine.apps] using g1')
+      exact den_apps_last d1 eP dV
     · cases hx
   · cases hx
 
