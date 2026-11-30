@@ -74,3 +74,31 @@ values: (e) shrinks to casesOn/rec ι, about 3 days. It does not certify the ori
   Not tested on a real program.
 - The final assembly: envPre + `aux_fold` + program defs, then `general_frag` restated over `Stores` (c) with the
   δ clause in the conclusion.
+
+## 5. Resumed (owner: do the route). Target and design
+Target: `joint_gen` with the per-program `accepted` replaced by ONE fixed prelude acceptance (`checkDecls pre = .ok
+envPre`, run once) plus the Bool checks. The conclusion keeps certifying the ORIGINAL emitted defs through a δ clause
+(each generated defn `n := v` has `Denotes v (M.cval n)`).
+
+Design:
+- No stream `ds` per program. `env := envGen o envPre` is a fold of `ConstantInfo`s built from `o`, and its model is
+  built by `Model.extend`.
+- Record order, per def: the def (ORIGINAL value; fuel loops as genDef's Nat.rec form), then its aux defs (inner
+  first), then its theorems.
+- (d)/(e) for non-loop program defs come from ONE induction, "Denotes (N e) X → Denotes (tr e) X", in the δ-faithful
+  model. It needs the aux defs' δ and congruence, and no ι.
+- ι is needed only for the casesOn-aux equation and for loops. It comes from the prelude records in `preludeX`.
+
+Status (all std axioms, no sorry):
+- A. The head/transfer kit and all case sections take `Stores ds env`. `GenMain.general_frag_M` is the general
+  theorem in a given model.
+- B. `Close.preludeX`: pcases_mk, nrec_zero/succ, deq_*_eq. Accepted with tinyg by #eval (2835 consts); a false
+  variant is rejected (Testing/denotes_real/AccPreludeX.lean).
+- C. `Close.Inst`: resetMeta telescope inversion, `regime_of_two`, `graph_ne`.
+- `Close.PCases`:
+  - `pcases_typed`: typing of a `Prod.casesOn` application from its stored universe-polymorphic type.
+  - `pcases_iota`: ι at a constructor from the stored pcases_mk.
+  - The regimes of the function-typed binder domains (motive, mk/f) are derived from witness instances whose
+    codomains contain ∅ and unit. This is pure set theory, with no stored separators.
+Next: the casesOn-aux step (`kc` def + `kc.eq`; needs a liftE lemma and the Prod/Prod.mk level alignment through
+CvalParams), the N→tr induction, loops (Nat.rec: the pinned natRecA type is exact), assembly.
