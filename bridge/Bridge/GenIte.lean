@@ -48,9 +48,44 @@ def iteLtNT (s : Sh) : Thm := ⟨(nm "ite_ltN").str (shN s), [natC, natC, trS s,
 def prodMkHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v"))), .bvar 1, .bvar 1],
   Engine.apps (.const (nm "Prod") [.param (nm "u"), .param (nm "v")]) [.bvar 3, .bvar 2]⟩
 
+/-! ### `==` -/
+def lu1 : Name := nm "u_1"
+def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy, x, boolC true]
+def instBC (T : Expr) (dn : String) : Expr :=
+  Engine.apps (.const (nm "instBEqOfDecidableEq") [.zero]) [T, .const (nm dn) []]
+def beqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [u64C, instBC u64C "instDecidableEqUInt64", a, b]
+def beqNatC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [natC, instBC natC "instDecidableEqNat", a, b]
+def deqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "deq" "u64") []) [a, b]
+def deqNC (a b : Expr) : Expr := Engine.apps (.const (nm2 "deq" "nat") []) [a, b]
+def natBeqC (a b : Expr) : Expr := Engine.apps (.const (nm2 "Nat" "beq") []) [a, b]
+
+def headsEq : List (Name × Head) :=
+  [(nm "Eq", ⟨[lu1], [.sort (.param lu1), .bvar 0, .bvar 1], .sort .zero⟩),
+   (nm "DecidableEq", ⟨[lu], [.sort pu], .sort (.max (.succ .zero) pu)⟩),
+   (nm2 "BEq" "beq", ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩),
+   (nm "instBEqOfDecidableEq", ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
+      .app (.const (nm "BEq") [.param lu1]) (.bvar 1)⟩),
+   (nm "instDecidableEqUInt64", ⟨[], [], .app (.const (nm "DecidableEq") [AddOne.L1]) u64C⟩),
+   (nm "instDecidableEqNat", ⟨[], [], .app (.const (nm "DecidableEq") [AddOne.L1]) natC⟩),
+   (nm2 "Nat" "beq", ⟨[], [natC, natC], boolTy⟩),
+   (nm2 "deq" "u64", ⟨[], [u64C, u64C], .app (.const (nm "Decidable") []) (eqBC (beqUC (.bvar 1) (.bvar 0)))⟩),
+   (nm2 "deq" "nat", ⟨[], [natC, natC], .app (.const (nm "Decidable") []) (eqBC (beqNatC (.bvar 1) (.bvar 0)))⟩)]
+
+def iteBeqT (s : Sh) : Thm := ⟨(nm "ite_beq").str (shN s), [natC, natC, trS s, trS s], AddOne.L1, trS s,
+  iteTC (trS s) (eqBC (beqUC (u64ofC (.bvar 3)) (u64ofC (.bvar 2)))) (deqUC (u64ofC (.bvar 3)) (u64ofC (.bvar 2))) (.bvar 1) (.bvar 0),
+  condTC (trS s) (natBeqC (natModC (.bvar 3) (ofNatNatC (litC big))) (natModC (.bvar 2) (ofNatNatC (litC big)))) (.bvar 1) (.bvar 0)⟩
+def iteBeqNT (s : Sh) : Thm := ⟨(nm "ite_beqN").str (shN s), [natC, natC, trS s, trS s], AddOne.L1, trS s,
+  iteTC (trS s) (eqBC (beqNatC (.bvar 3) (.bvar 2))) (deqNC (.bvar 3) (.bvar 2)) (.bvar 1) (.bvar 0),
+  condTC (trS s) (natBeqC (.bvar 3) (.bvar 2)) (.bvar 1) (.bvar 0)⟩
+def beqZZ : Thm := ⟨nm "beq_zz", [], AddOne.L1, boolTy, natBeqC zeroC zeroC, boolC true⟩
+def beqZS : Thm := ⟨nm "beq_zs", [natC], AddOne.L1, boolTy, natBeqC zeroC (.app Tiny.succC (.bvar 0)), boolC false⟩
+def beqSZ : Thm := ⟨nm "beq_sz", [natC], AddOne.L1, boolTy, natBeqC (.app Tiny.succC (.bvar 0)) zeroC, boolC false⟩
+def beqSS : Thm := ⟨nm "beq_ss", [natC, natC], AddOne.L1, boolTy, natBeqC (.app Tiny.succC (.bvar 1)) (.app Tiny.succC (.bvar 0)),
+  natBeqC (.bvar 1) (.bvar 0)⟩
+
 /-- the heads `ite` and pairs need beyond the prelude's -/
 def headsI : List (Name × Head) :=
-  [(nm2 "Prod" "mk", prodMkHead),
+  headsEq ++ [(nm2 "Prod" "mk", prodMkHead),
    (nm "Prod", ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v")))],
       .sort (.succ (.max (.param (nm "u")) (.param (nm "v"))))⟩),
    (nm2 "Prod" "fst", ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), .sort (.succ (.param (nm "v"))),
@@ -72,7 +107,8 @@ def sndMkT (l r : Sh) : Thm := ⟨((nm "snd_mk").str (shN l)).str (shN r), [trS 
 def baseL : List Sh := [.uw, .nt, .ls, .bf]
 
 /-- the stored equations `ite` and pairs need (on top of `GenRd.thmsG3`) -/
-def thmsIte : List Thm := baseL.flatMap (fun s => [iteLtT s, condTT s, condFT s, iteLtNT s]) ++
+def thmsIte : List Thm := baseL.flatMap (fun s => [iteLtT s, condTT s, condFT s, iteLtNT s, iteBeqT s, iteBeqNT s]) ++
+  [beqZZ, beqZS, beqSZ, beqSS] ++
   baseL.flatMap fun l => baseL.flatMap fun r => [fstMkT l r, sndMkT l r]
 def thmsI : List Thm := thmsIte ++ GenRd.thmsG3
 
@@ -101,6 +137,9 @@ theorem flat_cases {s : Sh} (h : baseSh s = true) : s = .uw ∨ s = .nt ∨ s = 
 
 theorem iteT_mem {s : Sh} (h : baseSh s = true) :
     iteLtT s ∈ thmsI ∧ condTT s ∈ thmsI ∧ condFT s ∈ thmsI ∧ iteLtNT s ∈ thmsI := by
+  rcases flat_cases h with rfl | rfl | rfl | rfl <;> simp [thmsI, thmsIte, baseL]
+
+theorem beq_mem {s : Sh} (h : baseSh s = true) : iteBeqT s ∈ thmsI ∧ iteBeqNT s ∈ thmsI := by
   rcases flat_cases h with rfl | rfl | rfl | rfl <;> simp [thmsI, thmsIte, baseL]
 
 theorem mk_mem {l r : Sh} (hl : baseSh l = true) (hr : baseSh r = true) : fstMkT l r ∈ thmsI ∧ sndMkT l r ∈ thmsI := by
@@ -273,6 +312,157 @@ theorem conv_iteLtN {s : Sh} (hs : baseSh s = true) (x y : Nat) {t e : Expr}
     have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condTT s) (as := [e, t]) (hG _ hm.2.1)
       (.cons he (.cons ht .nil))
     simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
+
+/-! ### `==`: typing and the literal conversions -/
+theorem hty_instB_u : HasTy tab eqs [] (instBC u64C "instDecidableEqUInt64") (.app (.const (nm "BEq") [.zero]) u64C) :=
+  HasTy.head (n := nm "instBEqOfDecidableEq") (us := [.zero]) (as := [u64C, .const (nm "instDecidableEqUInt64") []])
+    (h := ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
+      .app (.const (nm "BEq") [.param lu1]) (.bvar 1)⟩) (htabI _ _ (by decide +kernel)) rfl
+    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_u64C)
+      (.cons (HasTy.head (n := nm "instDecidableEqUInt64") (us := []) (as := [])
+        (h := ⟨[], [], .app (.const (nm "DecidableEq") [AddOne.L1]) u64C⟩) (htabI _ _ (by decide +kernel)) rfl .nil) .nil))
+
+theorem hty_instB_n : HasTy tab eqs [] (instBC natC "instDecidableEqNat") (.app (.const (nm "BEq") [.zero]) natC) :=
+  HasTy.head (n := nm "instBEqOfDecidableEq") (us := [.zero]) (as := [natC, .const (nm "instDecidableEqNat") []])
+    (h := ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
+      .app (.const (nm "BEq") [.param lu1]) (.bvar 1)⟩) (htabI _ _ (by decide +kernel)) rfl
+    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_natC)
+      (.cons (HasTy.head (n := nm "instDecidableEqNat") (us := []) (as := [])
+        (h := ⟨[], [], .app (.const (nm "DecidableEq") [AddOne.L1]) natC⟩) (htabI _ _ (by decide +kernel)) rfl .nil) .nil))
+
+theorem hty_beqU {a b : Expr} (ha : HasTy tab eqs [] a u64C) (hb : HasTy tab eqs [] b u64C) :
+    HasTy tab eqs [] (beqUC a b) boolTy :=
+  HasTy.head (n := nm2 "BEq" "beq") (us := [.zero]) (as := [u64C, _, a, b])
+    (h := ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩)
+    (htabI _ _ (by decide +kernel)) rfl
+    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_u64C) (.cons (hty_instB_u htabE heqsE hBuf hG htabI) (.cons ha (.cons hb .nil))))
+
+theorem hty_beqN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
+    HasTy tab eqs [] (beqNatC a b) boolTy :=
+  HasTy.head (n := nm2 "BEq" "beq") (us := [.zero]) (as := [natC, _, a, b])
+    (h := ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩)
+    (htabI _ _ (by decide +kernel)) rfl
+    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_natC) (.cons (hty_instB_n htabE heqsE hBuf hG htabI) (.cons ha (.cons hb .nil))))
+
+theorem hty_eqB {x : Expr} (hx : HasTy tab eqs [] x boolTy) : HasTy tab eqs [] (eqBC x) (.sort .zero) :=
+  HasTy.head (n := nm "Eq") (us := [AddOne.L1]) (as := [boolTy, x, boolC true])
+    (h := ⟨[lu1], [.sort (.param lu1), .bvar 0, .bvar 1], .sort .zero⟩) (htabI _ _ (by decide +kernel)) rfl
+    (.cons (TabMono.hasTy_mono2 htabE heqsE (ty0 (by decide +kernel))) (.cons hx
+      (.cons (TabMono.hasTy_mono2 htabE heqsE (ty0 (e := boolC true) (T := boolTy) (by decide +kernel))) .nil)))
+
+theorem hty_deqU {a b : Expr} (ha : HasTy tab eqs [] a u64C) (hb : HasTy tab eqs [] b u64C) :
+    HasTy tab eqs [] (deqUC a b) (.app (.const (nm "Decidable") []) (eqBC (beqUC a b))) :=
+  HasTy.head (n := nm2 "deq" "u64") (us := []) (as := [a, b])
+    (h := ⟨[], [u64C, u64C], .app (.const (nm "Decidable") []) (eqBC (beqUC (.bvar 1) (.bvar 0)))⟩)
+    (htabI _ _ (by decide +kernel)) rfl (.cons ha (.cons hb .nil))
+
+theorem hty_deqN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
+    HasTy tab eqs [] (deqNC a b) (.app (.const (nm "Decidable") []) (eqBC (beqNatC a b))) :=
+  HasTy.head (n := nm2 "deq" "nat") (us := []) (as := [a, b])
+    (h := ⟨[], [natC, natC], .app (.const (nm "Decidable") []) (eqBC (beqNatC (.bvar 1) (.bvar 0)))⟩)
+    (htabI _ _ (by decide +kernel)) rfl (.cons ha (.cons hb .nil))
+
+theorem hty_natBeq {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
+    HasTy tab eqs [] (natBeqC a b) boolTy :=
+  HasTy.head (n := nm2 "Nat" "beq") (us := []) (as := [a, b]) (h := ⟨[], [natC, natC], boolTy⟩)
+    (htabI _ _ (by decide +kernel)) rfl (.cons ha (.cons hb .nil))
+
+theorem cong_natBeq {a b a' b' : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC)
+    (c1 : Conv tab eqs thms [] a a' natC) (c2 : Conv tab eqs thms [] b b' natC) :
+    Conv tab eqs thms [] (natBeqC a b) (natBeqC a' b') boolTy :=
+  .cong (h := .const (nm2 "Nat" "beq") []) (Ts := [natC, natC]) (hty_natBeq htabE heqsE hBuf hG htabI ha hb)
+    (.cons c1 (.cons c2 .nil))
+
+theorem conv_natBeq : ∀ a b : Nat, Conv tab eqs thms [] (natBeqC (litC a) (litC b)) (boolC (a == b)) boolTy
+  | 0, 0 => by
+    have c1 := cong_natBeq htabE heqsE hBuf hG htabI .lit .lit .lit0 .lit0
+    have c2 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := beqZZ) (as := []) (hG _ (by simp [thmsI, thmsIte])) .nil
+    have := Conv.trans c1 c2
+    simp only [beqZZ, boolC, substB, natBeqC, if_true] at this ⊢
+    exact this
+  | 0, b + 1 => by
+    have c1 := cong_natBeq htabE heqsE hBuf hG htabI .lit .lit .lit0 (.litS (k := b))
+    have c2 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := beqZS) (as := [litC b]) (hG _ (by simp [thmsI, thmsIte]))
+      (.cons .lit .nil)
+    have := Conv.trans c1 c2
+    simp only [beqZS, boolC, substB, natBeqC, substB_apps, Tiny.succC, List.map_cons, List.map_nil, litC] at this ⊢
+    simpa using this
+  | a + 1, 0 => by
+    have c1 := cong_natBeq htabE heqsE hBuf hG htabI .lit .lit (.litS (k := a)) .lit0
+    have c2 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := beqSZ) (as := [litC a]) (hG _ (by simp [thmsI, thmsIte]))
+      (.cons .lit .nil)
+    have := Conv.trans c1 c2
+    simp only [beqSZ, boolC, substB, natBeqC, substB_apps, Tiny.succC, List.map_cons, List.map_nil, litC] at this ⊢
+    simpa using this
+  | a + 1, b + 1 => by
+    have c1 := cong_natBeq htabE heqsE hBuf hG htabI .lit .lit (.litS (k := a)) (.litS (k := b))
+    have c2 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := beqSS) (as := [litC a, litC b])
+      (hG _ (by simp [thmsI, thmsIte])) (.cons .lit (.cons .lit .nil))
+    simp only [beqSS, natBeqC, substB_apps, substB, Tiny.succC, List.map_cons, List.map_nil, List.reverse_cons,
+      List.reverse_nil, List.nil_append, List.cons_append, List.getD_cons_succ, List.getD_cons_zero] at c2
+    have c3 := conv_natBeq a b
+    have := Conv.trans c1 (Conv.trans (by simpa [natBeqC, Tiny.succC, litC] using c2) c3)
+    simpa [litC] using this
+/-- the closing step of an `ite` on a Boolean literal -/
+theorem conv_condB {s : Sh} (hs : baseSh s = true) (bb : Bool) {t e : Expr}
+    (ht : HasTy tab eqs [] t (trS s)) (he : HasTy tab eqs [] e (trS s)) :
+    Conv tab eqs thms [] (condTC (trS s) (boolC bb) t e) (if bb then t else e) (trS s) := by
+  have hm := iteT_mem hs
+  cases bb with
+  | true =>
+    have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condTT s) (as := [t, e]) (hG _ hm.2.1)
+      (.cons ht (.cons he .nil))
+    simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
+  | false =>
+    have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condFT s) (as := [t, e]) (hG _ hm.2.2.1)
+      (.cons ht (.cons he .nil))
+    simpa [condFT, condTC, substB_apps, substB, trS_sub, boolC] using c3
+
+/-- `ite (x == y = true) (deq.u64 x y) t e` on encoded operands -/
+theorem conv_iteBeq {s : Sh} (hs : baseSh s = true) (x y : Nat) (hx : x < big) (hy : y < big) {t e : Expr}
+    (ht : HasTy tab eqs [] t (trS s)) (he : HasTy tab eqs [] e (trS s)) :
+    Conv tab eqs thms [] (iteTC (trS s) (eqBC (beqUC (u64ofC (litC x)) (u64ofC (litC y))))
+      (deqUC (u64ofC (litC x)) (u64ofC (litC y))) t e) (if (x == y) then t else e) (trS s) := by
+  have c1 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := iteBeqT s) (as := [litC x, litC y, t, e])
+    (hG _ (beq_mem hs).1) (.cons .lit (.cons .lit (.cons ht (.cons he .nil))))
+  simp only [iteBeqT, iteTC, condTC, eqBC, beqUC, instBC, deqUC, natBeqC, natModC, ofNatNatC, u64ofC, litC, substB_apps,
+    List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, List.map_cons, List.map_nil, substB,
+    List.getD_cons_succ, List.getD_cons_zero, trS_sub, NanoDen.u64C, Tiny.natC, substB_const, ofNatC, boolC, boolTy, if_true] at c1
+  have hx' : HasTy NanoLDen.tab NanoLDen.eqs [] (natModC (litC x) (ofNatNatC (litC big))) natC := hty_natMod .lit (hty_ofNatNat .lit)
+  have hy' : HasTy NanoLDen.tab NanoLDen.eqs [] (natModC (litC y) (ofNatNatC (litC big))) natC := hty_natMod .lit (hty_ofNatNat .lit)
+  have cb : Conv tab eqs thms [] (natBeqC (natModC (litC x) (ofNatNatC (litC big))) (natModC (litC y) (ofNatNatC (litC big))))
+      (boolC (x == y)) boolTy :=
+    .trans (cong_natBeq htabE heqsE hBuf hG htabI (TabMono.hasTy_mono2 htabE heqsE hx') (TabMono.hasTy_mono2 htabE heqsE hy')
+      (libC htabE heqsE hBuf hG (conv_mod x big hx)) (libC htabE heqsE hBuf hG (conv_mod y big hy)))
+      (conv_natBeq htabE heqsE hBuf hG htabI x y)
+  have hT := hty_trS htabE heqsE hBuf hs
+  have c2 : Conv tab eqs thms [] (condTC (trS s) (natBeqC (natModC (litC x) (ofNatNatC (litC big))) (natModC (litC y) (ofNatNatC (litC big)))) t e)
+      (condTC (trS s) (boolC (x == y)) t e) (trS s) :=
+    .cong (h := .const (nm "cond") [AddOne.L1]) (Ts := [.sort AddOne.L1, boolTy, trS s, trS s])
+      (hty_condT htabE heqsE hBuf hs (hty_natBeq htabE heqsE hBuf hG htabI (TabMono.hasTy_mono2 htabE heqsE hx')
+        (TabMono.hasTy_mono2 htabE heqsE hy')) ht he)
+      (.cons (.refl hT) (.cons cb (.cons (.refl ht) (.cons (.refl he) .nil))))
+  refine .trans ?_ (.trans c2 (conv_condB htabE heqsE hBuf hG htabI hs _ ht he))
+  simpa [iteTC, condTC, eqBC, beqUC, instBC, deqUC, natBeqC, natModC, ofNatNatC, u64ofC, litC, NanoDen.u64C, Tiny.natC,
+    ofNatC, boolC, boolTy] using c1
+
+/-- `ite (x == y = true) (deq.nat x y) t e` on literals -/
+theorem conv_iteBeqN {s : Sh} (hs : baseSh s = true) (x y : Nat) {t e : Expr}
+    (ht : HasTy tab eqs [] t (trS s)) (he : HasTy tab eqs [] e (trS s)) :
+    Conv tab eqs thms [] (iteTC (trS s) (eqBC (beqNatC (litC x) (litC y))) (deqNC (litC x) (litC y)) t e)
+      (if (x == y) then t else e) (trS s) := by
+  have c1 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := iteBeqNT s) (as := [litC x, litC y, t, e])
+    (hG _ (beq_mem hs).2) (.cons .lit (.cons .lit (.cons ht (.cons he .nil))))
+  simp only [iteBeqNT, iteTC, condTC, eqBC, beqNatC, instBC, deqNC, natBeqC, litC, substB_apps,
+    List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, List.map_cons, List.map_nil, substB,
+    List.getD_cons_succ, List.getD_cons_zero, trS_sub, Tiny.natC, substB_const, boolC, boolTy, if_true] at c1
+  have hT := hty_trS htabE heqsE hBuf hs
+  have c2 : Conv tab eqs thms [] (condTC (trS s) (natBeqC (litC x) (litC y)) t e) (condTC (trS s) (boolC (x == y)) t e) (trS s) :=
+    .cong (h := .const (nm "cond") [AddOne.L1]) (Ts := [.sort AddOne.L1, boolTy, trS s, trS s])
+      (hty_condT htabE heqsE hBuf hs (hty_natBeq htabE heqsE hBuf hG htabI .lit .lit) ht he)
+      (.cons (.refl hT) (.cons (conv_natBeq htabE heqsE hBuf hG htabI x y) (.cons (.refl ht) (.cons (.refl he) .nil))))
+  refine .trans ?_ (.trans c2 (conv_condB htabE heqsE hBuf hG htabI hs _ ht he))
+  simpa [iteTC, condTC, eqBC, beqNatC, instBC, deqNC, natBeqC, litC, Tiny.natC, boolC, boolTy] using c1
 end natLt
 end conv
 
