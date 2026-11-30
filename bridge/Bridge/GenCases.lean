@@ -79,12 +79,13 @@ theorem spine_app_head {g a : X} : (ExprSpec.spine (.app g a)).1 = (ExprSpec.spi
   simp [ExprSpec.spine]
 
 /-- a head-`Prod.casesOn`-free application normalizes pointwise -/
-theorem N_app {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn")
+theorem N_app {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
     (hg : (ExprSpec.spine g).1 = .c n ls) : N Γ (.app g a) = .app (N Γ g) (N Γ a) := by
-  refine N.eq_8 Γ g a (fun ls' A B M v t t1 b hf _ => ?_)
-  subst hf; simp [ExprSpec.spine] at hg; exact hn hg.1.symm
+  refine N.eq_9 Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c d t hf => ?_)
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
 
-theorem N_spine {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn") :
+theorem N_spine {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
     ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
       N Γ (ExprSpec.apps g as) = Engine.apps (N Γ g) (as.map (N Γ))
   | [], _, _ => rfl
@@ -93,19 +94,20 @@ theorem N_spine {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.ca
     have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
     rw [e, N_spine hn as (.app g a) hg', N_app hn hg]; rfl
 
-theorem N_call {Γ : List Sh} {n : String} {as : List X} (hn : n ≠ "Prod.casesOn") :
+theorem N_call {Γ : List Sh} {n : String} {as : List X} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
     N Γ (ExprSpec.apps (.c n []) as) = Engine.apps (.const (trName n) []) (as.map (N Γ)) := by
   rw [N_spine hn as (.c n []) rfl]; rfl
 
 theorem auxEqs_app {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {g a : X} {n : String}
-    {ls : List Nat} (hn : n ≠ "Prod.casesOn") (hg : (ExprSpec.spine g).1 = .c n ls) :
+    {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") (hg : (ExprSpec.spine g).1 = .c n ls) :
     auxEqs sig k Γ (.app g a) = auxEqs sig k Γ g ++ auxEqs sig k Γ a := by
-  refine auxEqs.eq_3 sig k Γ g a (fun ls' A B M v t t1 b hf _ => ?_)
-  subst hf; simp [ExprSpec.spine] at hg; exact hn hg.1.symm
+  refine auxEqs.eq_4 sig k Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c d t hf => ?_)
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
+  · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
 
 /-- `auxEqs` on such a spine is the arguments' (the head constant has none) -/
 theorem auxEqs_spine {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
+    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
       ∀ t ∈ auxEqs sig k Γ (ExprSpec.apps g as), t ∈ auxEqs sig k Γ g ∨ ∃ a ∈ as, t ∈ auxEqs sig k Γ a
   | [], _, _, t, ht => .inl ht
   | a :: as, g, hg, t, ht => by
@@ -174,7 +176,7 @@ theorem noNC_apps : ∀ (as : List X) (g : X), noNC (ExprSpec.apps g as) = (noNC
     rw [e, noNC_apps as (.app g a)]; simp [noNC, Bool.and_assoc]
 
 theorem auxEqs_spine_eq {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
+    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
       auxEqs sig k Γ (ExprSpec.apps g as) = auxEqs sig k Γ g ++ as.flatMap (auxEqs sig k Γ)
   | [], _, _ => by simp [ExprSpec.apps]
   | a :: as, g, hg => by
@@ -463,7 +465,7 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
     (hplain : noNC b0 = true ∧ xsh (sigOf o) kf ps.reverse b0 = some res) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
   have hn := not_res hps hl
-  have hpc : n ≠ "Prod.casesOn" := fun h => hn (by simp [resNames, h])
+  have hpc : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := ⟨fun h => hn (by simp [resNames, h]), fun h => hn (by simp [resNames, h])⟩
   have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
   refine R_call_intro hnc0 (fun hfl sh hnc hx haux ρ => ?_)
   rw [noNC_apps] at hnc
@@ -528,7 +530,7 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
     (hzs : sc ps.length (N ps.reverse z) = true) (hss : sc (ps.length + 1) (N (.nt :: ps.reverse) s') = true) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n []) as) r := by
   have hn := not_res hps hl
-  have hpc : n ≠ "Prod.casesOn" := fun h => hn (by simp [resNames, h])
+  have hpc : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := ⟨fun h => hn (by simp [resNames, h]), fun h => hn (by simp [resNames, h])⟩
   have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
   refine R_call_intro hnc0 (fun hfl sh hnc hx haux ρ => ?_)
   rw [noNC_apps] at hnc

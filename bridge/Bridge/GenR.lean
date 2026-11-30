@@ -49,10 +49,6 @@ def noNC : X → Bool
 
 /-! ## flat shapes (the values the fragment computes; their encodings are typed by the prelude) -/
 
-def flatSh : Sh → Bool
-  | .uw | .nt | .ls => true
-  | _ => false
-
 def SigFlat (sig : String → Option (List Sh × Sh)) : Prop :=
   ∀ n ps res, sig n = some (ps, res) → (∀ p ∈ ps, flatSh p = true) ∧ flatSh res = true
 
@@ -111,6 +107,12 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
     | (cases hx; done)
     | (split at hx
        · cases hx; rfl
+       · cases hx
+       done)
+    | (split at hx
+       · split at hx
+         · rename_i hc; cases hx; exact hc.2.2.2.1
+         · cases hx
        · cases hx
        done)
 

@@ -32,6 +32,10 @@ def bvarsE : Nat → List Expr
 def kname (Γ : List Sh) (e : X) : Name :=
   .str (.str .anonymous "k") (toString (hash (toString (repr (Γ, e)))))
 
+/-- the aux def of an `ite` branch (`tag`: then / else) -/
+def kbname (Γ : List Sh) (e : X) (tag : Bool) : Name :=
+  .str (.str .anonymous "kb") (toString (hash (toString (repr (Γ, e)))) ++ (if tag then "t" else "e"))
+
 def fstC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "fst") [.zero, .zero]) [A, B, p]
 def sndC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "snd") [.zero, .zero]) [A, B, p]
 
@@ -45,6 +49,10 @@ def N (Γ : List Sh) : X → Expr
   | e@(.lt _ _ v _) => apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [N Γ v])
   | e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) A) B) _) v) (.lam _ (.lam _ _))) =>
     apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [fstC (tr A) (tr B) (N Γ v), sndC (tr A) (tr B) (N Γ v)])
+  | e@(.app (.app (.app (.app (.app (.c "ite" ls) T) c) d) t) _) =>
+    Engine.apps (.const (trName "ite") (ls.map trLevel))
+      [tr T, N Γ c, N Γ d, Engine.apps (.const (kbname Γ e true) []) (bvarsE Γ.length),
+        Engine.apps (.const (kbname Γ e false) []) (bvarsE Γ.length)]
   | .app f a => .app (N Γ f) (N Γ a)
 
 /-- an equation `name_eq : ∀ Ts, name (bvars) = rhs` at result type `S` -/
@@ -68,6 +76,12 @@ def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) : 
       | some sb => auxThm (kname Γ e) (r :: l :: Γ) sb (N (r :: l :: Γ) body) :: auxEqs sig k (r :: l :: Γ) body
       | none => []
     | _ => []
+  | e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>
+    auxEqs sig k Γ c ++ auxEqs sig k Γ d ++
+    match xsh sig k Γ t with
+    | some s => auxThm (kbname Γ e true) Γ s (N Γ t) :: auxThm (kbname Γ e false) Γ s (N Γ f) ::
+        (auxEqs sig k Γ t ++ auxEqs sig k Γ f)
+    | none => []
   | .app f a => auxEqs sig k Γ f ++ auxEqs sig k Γ a
   | _ => []
 
