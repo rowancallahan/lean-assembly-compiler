@@ -414,7 +414,7 @@ have no heads in the tab. Fix:
   - `beq_zz`/`beq_zs`/`beq_sz`/`beq_ss`, already in TinyG.
 - New heads in `headsI`: `Eq`, `DecidableEq`, `BEq.beq`, `instBEqOfDecidableEq`, `instDecidableEqUInt64`,
   `instDecidableEqNat`, `Nat.beq`, `deq.u64`, `deq.nat`.
-  - I guessed the level-param names: `u_1` for `Eq` and `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
+  - Level-param names: `u` for `Eq` (con-leche pins it as `eqA`; changed from `u_1`), `u_1` for `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
   - EXPR-1's CheckGenTabs must confirm them against the export.
 - The fragment now excludes only nested pairs.
 
@@ -451,6 +451,31 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
   `beq_*` and `GenRd.thmsG3`.
 - The conversions take the result type's typing as an argument (`hty_trSF`, through `levEq` for pairs).
 - To my knowledge `xsh` now accepts every construct and shape the emitter produces.
+
+### 8.14 `Prod.casesOn` stated at a constructor; con-leche cost experiments
+- New normal form: `N(Prod.casesOn v (λ a b. B)) = kc env (N v)`, with the stored `kc.eq : ∀ env a b,
+  kc env (Prod.mk a b) = N B` (`GenNorm.casesThm`). `fst_mk`/`snd_mk` are gone. `case_cases` instantiates the equation
+  at the pair's encoding and swaps in `N v` by denotation.
+- Toy experiments (big = `bigl 100000 x`, a structural Nat loop; Lean 4.35-rc3 kernel/elaborator and con-leche
+  `--verified`):
+
+  | equation, proved by `rfl` | Lean | con-leche |
+  |---|---|---|
+  | P1 `kc x (a, b) = a + b + x` | 0.3 s | 0.03 s |
+  | P7 `∀ x p, Prod.casesOn p f = kc x p` | 0.3 s | 0.02 s |
+  | P2 `g x = kc x big`, with g's original value `Prod.casesOn big f` | 3.6 s | >100 s |
+  | P6 `g x = Prod.casesOn big f`, i.e. g's own unfolding | 3.8 s | >60 s |
+  | old form `g x = k2 x big.1 big.2` | 3.1 s | >120 s |
+  | P8 `g3 x = kc x big`, with g3's value stored lifted (`kc x big`) | 0.4 s | 0.03 s |
+
+  So an equation that exposes a `casesOn` on an expensive closed scrutinee is costly however it is phrased, as long
+  as the def keeps its original value. Equations over variables, or over defs whose stored value is already the
+  lifted form, are instant.
+- That leaves two options for the compiler instance:
+  - (ii) store the program defs and aux defs with their lifted values (`λ ps. N body`, `λ env p. casesOn p (λ a b. N B)`).
+    The proof is unaffected, since it never reads stored values.
+  - Keep the original values and change con-leche's defeq strategy upstream.
+  Option (ii) changes §5.4's "defs stored with ORIGINAL values", so it is the owner's/lead's decision.
 ## 9. The generator (DENOTES-4, `bridge/Bridge/Gen/*`, branch `keep_round1_denotes-4`)
 * `Write`: con-leche `Declaration`s → lean4export-format ndjson lines appended after a prelude stream (fresh ids,
   names/levels/exprs hash-consed). Untrusted: the output is re-parsed by con-leche and compared. Round trip on

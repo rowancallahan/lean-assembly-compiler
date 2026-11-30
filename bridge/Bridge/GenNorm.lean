@@ -3,7 +3,8 @@
 Shared interface between the proof (DENOTES-3) and the generator (DENOTES-4). All functions are pure:
 * `N Γ e`: the λ-free form of an emitted term `e` in a context of shapes `Γ` (innermost first).
   - `let` ↦ a call of the aux def `kname Γ e` on the env variables and the let value;
-  - `Prod.casesOn v (λ a b. body)` ↦ a call of `kname Γ e` on the env and `Prod.fst v`, `Prod.snd v`;
+  - `Prod.casesOn v (λ a b. body)` ↦ a call of `kname Γ e` on the env and `v` (its equation is stated at a
+    constructor, `k env (Prod.mk a b) = N body`, so Lean's `rfl` check is ι on a constructor: no scrutinee evaluation);
   - otherwise the same as `tr`.
 * `auxEqs sig k Γ e`: the aux equations reachable in `e`, as engine `Thm`s (`kname_eq : k env x = N (x :: env) b`).
   The shapes come from `VType.xsh` at fuel `k`.
@@ -58,7 +59,7 @@ def N (Γ : List Sh) : X → Expr
   | .pi t b => .forallE (tr t) (tr b) ⟨.never⟩
   | e@(.lt _ _ v _) => apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [N Γ v])
   | e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) A) B) _) v) (.lam _ (.lam _ _))) =>
-    apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [fstC (tr A) (tr B) (N Γ v), sndC (tr A) (tr B) (N Γ v)])
+    apps (.const (kname Γ e) []) (bvarsE Γ.length ++ [N Γ v])
   | e@(.app (.app (.app (.app (.app (.c "ite" ls) T) c) d) t) _) =>
     Engine.apps (.const (trName "ite") (ls.map trLevel))
       [tr T, N Γ c, decOf (N Γ c) (N Γ d), Engine.apps (.const (kbname Γ e true) []) (bvarsE Γ.length),
@@ -71,12 +72,6 @@ def shN : Sh → String
 
 /-- the pair encoding at shapes `l`, `r` -/
 def pmkC (l r : Sh) (a b : Expr) : Expr := apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
-
-/-- `fst_mk.<l>.<r> : ∀ a b, (a, b).1 = a` and `snd_mk.<l>.<r>` (stored per `Prod.casesOn` in `auxEqs`) -/
-def fstMkT (l r : Sh) : Thm := ⟨((nm "fst_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS l,
-  fstC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 1⟩
-def sndMkT (l r : Sh) : Thm := ⟨((nm "snd_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS r,
-  sndC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 0⟩
 
 /-! ## the stored `ite` equations, per result shape (emitted per `ite` node in `auxEqs`) -/
 section ite
@@ -121,6 +116,16 @@ def auxThm (name : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : Thm :=
   ⟨name.str "eq", (Ts.map trS).reverse, AddOne.L1, trS S,
     apps (.const name []) (bvarsE Ts.length), rhs⟩
 
+/-- the env variables shifted past two binders: `[.bvar (n+1), …, .bvar 2]` -/
+def bvarsE2 : Nat → List Expr
+  | 0 => []
+  | n + 1 => .bvar (n + 2) :: bvarsE2 n
+
+/-- a `Prod.casesOn` aux equation, at a constructor: `∀ env a b, name env (Prod.mk a b) = rhs` -/
+def casesThm (name : Name) (Γ : List Sh) (l r S : Sh) (rhs : Expr) : Thm :=
+  ⟨name.str "eq", ((r :: l :: Γ).map trS).reverse, AddOne.L1, trS S,
+    apps (.const name []) (bvarsE2 Γ.length ++ [pmkC l r (.bvar 1) (.bvar 0)]), rhs⟩
+
 /-- the aux equations reachable in `e` (shapes by `xsh` at fuel `k`) -/
 def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) : X → List Thm
   | e@(.lt _ _ v b) =>
@@ -134,8 +139,7 @@ def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) : 
     auxEqs sig k Γ v ++
     match xsh sig k Γ v with
     | some (.p l r) => match xsh sig k (r :: l :: Γ) body with
-      | some sb => fstMkT l r :: sndMkT l r ::
-          auxThm (kname Γ e) (r :: l :: Γ) sb (N (r :: l :: Γ) body) :: auxEqs sig k (r :: l :: Γ) body
+      | some sb => casesThm (kname Γ e) Γ l r sb (N (r :: l :: Γ) body) :: auxEqs sig k (r :: l :: Γ) body
       | none => []
     | _ => []
   | e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>
