@@ -5,6 +5,7 @@
 the env. A step that adds one record pair and proves its own δ keeps `BB` (`bb_step`). -/
 import Bridge.Close.RecFold
 import Bridge.Close.PDef
+import Bridge.Close.Ite
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -21,6 +22,7 @@ structure Base (eqs : List (Expr × Expr)) {env : Env} (M : Model V env) : Prop 
     cC.toConstantVal.type.resetMeta = pcasesTyD ∧ cC.toConstantVal.levelParams = pcN
   fM : ∃ cM : ConstantInfo, env.find? (nm "pcases_mk") = some cM ∧ cM.toConstantVal.type.resetMeta = pcasesMkStmt
   hEq : ∀ φ ρ, ∃ E, Denotes M.cval env φ ρ (.const eqName [L1]) E
+  gen : GenStored env
 
 /-- `Base` and δ for the defs of `L0` present in the env -/
 def BB (eqs : List (Expr × Expr)) (L0 : List (List Ent)) {env : Env} (M : Model V env) : Prop :=
@@ -53,8 +55,13 @@ theorem bb_step {tab : Tab} {eqs : List (Expr × Expr)} {L0 : List (List Ent)} (
   obtain ⟨hb, hd⟩ := hB
   obtain ⟨cC, hfC, hrC, hlC⟩ := hb.fC
   obtain ⟨cM, hfM, hrM⟩ := hb.fM
+  have G := hb.gen
+  have hG : GenStored (extG env g) := by
+    obtain ⟨⟨c1, f1, r1⟩, ⟨c2, f2, r2⟩, ⟨c3, f3, r3⟩, ⟨c4, f4, r4⟩, ⟨c5, f5, r5⟩, ⟨c6, f6, r6⟩⟩ := G
+    exact ⟨⟨c1, find_extG hfr f1, r1⟩, ⟨c2, find_extG hfr f2, r2⟩, ⟨c3, find_extG hfr f3, r3⟩,
+      ⟨c4, find_extG hfr f4, r4⟩, ⟨c5, find_extG hfr f5, r5⟩, ⟨c6, find_extG hfr f6, r6⟩⟩
   refine ⟨M2, ⟨⟨hP2, hnat2, heqs2, ⟨cC, find_extG hfr hfC, hrC, hlC⟩, ⟨cM, find_extG hfr hfM, hrM⟩,
-    fun φ ρ => ?_⟩, fun g' hg' p hp hf φ ρ => ?_⟩, htab2, hsame, htr, hδ⟩
+    fun φ ρ => ?_, hG⟩, fun g' hg' p hp hf φ ρ => ?_⟩, htab2, hsame, htr, hδ⟩
   · obtain ⟨E, dE⟩ := hb.hEq φ ρ; exact ⟨E, htr φ ρ _ _ dE⟩
   · by_cases e1 : p.1 ∈ gNames g
     · obtain ⟨e, he, hen⟩ := List.mem_map.mp e1

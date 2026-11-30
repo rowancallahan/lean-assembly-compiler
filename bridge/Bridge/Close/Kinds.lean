@@ -19,6 +19,8 @@ inductive RK where
   | aux (t : Thm) (k : Name) (hint : ReducibilityHint)
   | cs (envTs : List Expr) (A B S rhs a0 b0 : Expr) (k n : Name) (hint : ReducibilityHint)
   | pd (ps : List Sh) (res : Sh) (b : X) (n en : Name) (hint : ReducibilityHint)
+  /-- the six `ite` equations at a result shape the prelude lacks (`Close.Ite`) -/
+  | it (s : Sh)
 
 def csStmt (envTs : List Expr) (A B S rhs : Expr) (k : Name) : Expr :=
   piV (envTs ++ [A, B]) (eqE L1 S (apps (.const k []) (GenNorm.bvarsE2 envTs.length ++ [mkTe A B (.bvar 1) (.bvar 0)])) rhs)
@@ -33,6 +35,7 @@ def RK.toG : RK → List Ent
      .t n (csStmt envTs A B S rhs k) (.bvar 0)]
   | .pd ps res b n en hint =>
     [.d n (piV (ps.map trS) (trS res)) (Gen.lamV (ps.map trS) (tr b)) hint, .t en (pdStmt ps res b n) (.bvar 0)]
+  | .it s => (iteRecs s).map fun p => .t p.1 p.2 (.bvar 0)
 
 /-- `deq_u64_eq` / `deq_nat_eq` typed at `tab` (the `==` instances, `Close.Ite`) -/
 def deqB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) : Bool :=
@@ -69,14 +72,28 @@ def pdB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Opti
   ecl (Gen.lamV (ps.map trS) (tr b)) && ecl (piV (ps.map trS) (trS res)) && ecl (pdStmt ps res b n) &&
   eqs.all (fun p => noC n p.1 && noC en p.1)
 
+/-- the side conditions of `iteThms_step` -/
+def itB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (s : Sh) : Bool :=
+  deqB tab eqs K && tab (nm2 "UInt64" "ofNat") == some ⟨[], [Real.Tiny.natC], Real.NanoDen.u64C⟩ &&
+  tyOk tab eqs [] K (trS s) (.sort L1) &&
+  (iteRecs s).all (fun p => p.1 != falseName && p.1 != eqName && EngineLam.wfk 0 p.2 && ecl p.2 &&
+    eqs.all fun q => noC p.1 q.1) &&
+  decide ((iteRecs s).map (·.1)).Nodup
+
 def kindB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (L0 : List (List Ent)) : RK → Bool
   | .aux t k _ => auxStepB tab eqs K t k
   | .cs envTs A B S rhs a0 b0 k n _ => csB tab eqs K envTs A B S rhs a0 b0 k n
   | .pd ps res b n en _ => pdB tab eqs K sig kf L0 ps res b n en
+  | .it s => itB tab eqs K s
 
 theorem ne_found {env : Env} {a b : Name} {c : ConstantInfo} (ha : env.find? a = some c) (hb : env.find? b = none) :
     a ≠ b := by rintro rfl; rw [ha] at hb; cases hb
+
+theorem extG_thms (pf : Expr) : ∀ (L : List (Name × Expr)) (env : Env),
+    extG env (L.map fun p => Ent.t p.1 p.2 pf) = extThms env L
+  | [], _ => rfl
+  | p :: L, env => extG_thms pf L (ext env (.thmInfo ⟨p.1, [], p.2⟩))
 
 /-- a def + theorem pair's step conclusion, as `StepOut` -/
 theorem pairOut {tab : Tab} {eqs : List (Expr × Expr)} {env : Env} {M : Model V env} {k n : Name} {T v stmt pf : Expr}
@@ -147,5 +164,24 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
     exact pairOut (pdef_step hb.hP hb.hnat htab hb.heqs hst hthms hPr hfC hlC hb.hEq sig kf K
       ps res b n en hint hk hn hne hnF hnE heF heE (ne_found hfC hk) hok hadel (fun p hp => (hdel p hp).1) hty hT hres
       hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp))
+  | .it s, hx, hfr =>
+    simp only [kindB, itB, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
+    obtain ⟨⟨⟨⟨hdq, hU⟩, hSty⟩, hrec⟩, hnd⟩ := hx
+    have hthms : DeqOk ds tab eqs := fun t ht => by
+      have := List.all_eq_true.mp hdq t ht
+      simp only [Bool.and_eq_true] at this
+      obtain ⟨⟨h1, h2⟩, h3⟩ := this
+      exact ⟨hdeq t ht, tyOk_sound h1, tyOk_sound h2, tyOk_sound h3⟩
+    have hfr' : ∀ p ∈ iteRecs s, env.find? p.1 = none := fun p hp =>
+      hfr p.1 (by simp only [RK.toG, gNames, List.map_map]; exact List.mem_map.mpr ⟨p, hp, rfl⟩)
+    obtain ⟨M2, h1, h2, h3, h4, h5, h6⟩ := iteThms_step hst hb.hP hb.hnat htab hb.heqs hthms hU hb.gen
+      (tyOk_sound hSty) hfr' (of_decide_eq_true hnd) (fun p hp => by
+        obtain ⟨⟨⟨⟨hF, hE⟩, hw⟩, he⟩, hno⟩ := hrec p hp
+        exact ⟨hF, hE, hw, he, fun q hq => hno q hq⟩)
+    unfold StepOut
+    rw [show RK.toG (.it s) = (iteRecs s).map (fun p => Ent.t p.1 p.2 (.bvar 0)) from rfl, extG_thms]
+    refine ⟨M2, h1, h2, h3, h4, fun m hm => h5 m (by simpa [gNames, List.map_map, Ent.name] using hm), h6,
+      fun p hp => ?_⟩
+    simp [defsOf, List.filterMap_map] at hp
 
 end Bridge.Close
