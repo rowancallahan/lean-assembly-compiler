@@ -180,7 +180,6 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   (recNames R).all closeName &&
   decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
-  (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
   o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)

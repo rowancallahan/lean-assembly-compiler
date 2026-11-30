@@ -8,7 +8,7 @@ Conclusion: there is a model `M` of that env such that
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
-import Bridge.Close.Orig
+import Bridge.Close.Stored
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -84,7 +84,9 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
   simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hhd, hall, hstored, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  obtain ⟨hfr, hnd, hhd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  have hstored : (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn (groupsOf kf o) t) = true :=
+    List.all_eq_true.mpr stored_rec
   have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
     List.all_eq_true.mpr fun p hp => List.contains_iff_mem.mpr (heads_rec hprog p hp)
   have hmR : (recNames (groupsOf kf o)).contains (nm "m") = true := by
