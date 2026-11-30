@@ -194,3 +194,135 @@ grep finds no `sorry`/`axiom`/`native_decide` in Spec, Nano, Main, bridge Close/
   inserts `allSuf`; `close_frag` now derives `defIn`/heads/`m ∈ recNames`/`thmIn` (`orig_rec`, `heads_rec`,
   `m_progHead`, `stored_rec`) instead of assuming them, with `shapeB` as the new Bool. The δ clause still ranges over
   every `d ∈ renameProg o`.
+
+---
+
+# §Halting — what the Spec says about final states, and a proposed addition
+
+Read on `keep_round1_final` @ `7cfe4cf` (Spec/ is identical on main-dm) and the back-end theorems on
+`keep_round1_main-dm`. Reading only. The ARM/RISC-V model sources outside the repo were not read, so the per-machine
+effort figures below are estimates from the proof interfaces, not measurements. **Nothing in Spec/ was edited.**
+
+## 1. What exists today
+
+**No notion of halting anywhere in Spec/.** grep for halt/stop/final/terminate/stuck finds nothing. The only run
+relation is `Runs` (Spec/Top.lean:22): zero or more successful `step`s — reflexive, no step count, no "last state".
+`Machine.step : State → Option State`; `none` means "the model did not step", which mixes fault and stop:
+* `riscv`: `none` unless `try_step` retires an instruction (`Retire_Success`); a trap, `ecall`, illegal instruction or
+  model error all give `none`. `Cfg` pins `htif_tohost_base = none`, so there is no HTIF exit.
+* `armDM`: `none` when `status ≠ .Running` or fetch fails; `armDMProgram = Program.ofSvc noSyscalls`.
+* `armSail`: `none` when the Sail step returns `.error`; `ArmSailPins.emu` pins `__emulator_termination_opcode = none`,
+  so the model's own "stop the emulator" opcode is switched off.
+
+**The convention is a callee, not a program.** The code is entered with `ra`/`x30 = call.returnAddress` and the
+statements say it gets back there. What the caller's code at `returnAddress` does is outside the statement; the
+machine keeps stepping (or not) from there. `StartCorrect.returnOutsideCode` says the return address is not inside
+the code block, so "PC = returnAddress" does mean control left the compiled code.
+
+**What the back-end theorems guarantee about the final state** (all three machines have both; RISC-V
+`C_correctLO`/`C_runsO`, DeepMind `C_correct/_runs_native_release_armDM`, Sail `…_armSail`):
+
+| clause | `CompileCorrect` (enough memory) | `CompileRuns` (any work size) |
+|---|---|---|
+| `Runs start finish` | yes | yes |
+| `PC finish = call.returnAddress` | yes | yes |
+| status register | `≠ oomFlag` | `= oomFlag ↔ OutOfMemory` |
+| output block = `encodeOutput (f a)` | yes | no |
+| output-length register | yes | no |
+| memory unchanged outside output prefix + work block | yes | yes |
+| `KeptRegisters` (callee-saved) | yes | yes |
+| `configured finish` | yes | yes |
+
+Both need `Computes program f …`, i.e. the reference semantics returns `some`. For an input where `Sem` stops at the
+capacity (`.error .cap`, so `srcRun = none`) NEITHER statement applies: nothing is said about whether the code returns.
+
+**Not guaranteed anywhere:** that `finish` is the FIRST state with PC = returnAddress; that the PC stays inside the
+code block until then; a step count or bound; anything about caller-saved registers; that the machine stops.
+The proofs cannot give the "stays inside" part as they stand: every target law in `Proven.Mach.Machine`
+(Nano/Base/Compiler/Iface.lean: `law_mov` … `law_ret`) is `runsTo s P` — existential over the intermediate states,
+with no information about them.
+
+**What `entry_correct` / `nano_close` discard** (Nano/Expr/Entry.lean: `obtain ⟨fs, hrun, -, -, hmem, -⟩`): of the
+eight `CompileCorrect` conjuncts it keeps two (`Runs`, output bytes) and drops six: PC = returnAddress,
+status ≠ oomFlag, output-length register, the memory frame, `KeptRegisters`, `configured finish`. `CompileRuns` is not
+used at all, so the joint theorem says nothing for runs with too little work memory.
+
+## 2. Proposed addition (for owner approval; three steps, cheapest first)
+
+**Step 0 — no Spec change: stop discarding.** State the joint conclusion with a named bundle instead of the bare
+existential (this can live outside Spec/, next to `EntryCorrect`):
+
+```lean
+/-- the callee is back at the caller with result `out` -/
+structure Returned (machine : Machine) (start finish : machine.State) (call : Call) (out : List UInt8) : Prop where
+  pc        : (machine.observe finish).programCounter = call.returnAddress
+  noOom     : (machine.observe finish).register machine.mapping.status ≠ oomFlag
+  output    : readMemory (machine.observe finish) call.outputAddress out.length = some out
+  length    : (machine.observe finish).register machine.mapping.outputLength = out.length.toUInt64
+  frame     : ∀ a, Outside a (call.outputAddress, out.length) → Outside a (call.workAddress, call.workLength) →
+                (machine.observe finish).memory a = (machine.observe start).memory a
+  kept      : KeptRegisters machine start finish
+  configured : machine.configured finish
+```
+Conclusion: `∃ finish, Runs machine start finish ∧ Returned machine start finish call v`. Proof work: none per
+machine — it is `CompileCorrect`'s conclusion verbatim; change the `obtain` in `entry_correct(_loaded)` and the
+statements of `EntryCorrect`, `entryD`, `nano_close*`. This alone answers R2.
+
+**Step 1 — Spec addition: "returns, and that is the first time control leaves the code".**
+
+```lean
+/-- exactly `n` steps -/
+def RunsN (machine : Machine) : Nat → machine.State → machine.State → Prop
+  | 0, s, t => t = s
+  | n + 1, s, t => ∃ m, machine.step s = some m ∧ RunsN machine n m t
+
+/-- the PC is inside the code block -/
+def InCode (pc codeStart : UInt64) (codeLength : Nat) : Prop := ¬ Outside pc (codeStart, codeLength)
+
+/-- `finish` is the state at which the callee returns: reached in `n` steps, at the return address, and every
+earlier state of the run is still inside the code -/
+def ReturnsAt (machine : Machine) (start finish : machine.State) (call : Call) (codeLength : Nat) : Prop :=
+  ∃ n, RunsN machine n start finish ∧
+    (machine.observe finish).programCounter = call.returnAddress ∧
+    ∀ k < n, ∀ mid, RunsN machine k start mid →
+      InCode (machine.observe mid).programCounter (machine.observe start).programCounter codeLength
+```
+and `CompileCorrect'` / `CompileRuns'` = today's statements with `Runs … ∧ PC = returnAddress` replaced by
+`ReturnsAt … compiled.code.length`. Because `step` is a function and `returnOutsideCode` holds, `ReturnsAt` determines
+`finish` uniquely (worth a 10-line lemma `returnsAt_unique`), which is what makes "THE final state" meaningful.
+`ReturnsAt → Runs ∧ PC = ra`, so nothing weakens.
+
+Proof work: the target interface must change. Each of the ~9 laws becomes "`runsTo` and every intermediate PC lies in
+the op's own words `[pc, pc + len)`"; the generic compiler proof (`C_correct_on` / `C_runs_on`, written once over
+`JTarget`) must thread "the op's words are inside the code block" — it already has `At s pc (enc o)` with the words
+in the code, so this is bookkeeping, but it touches every composition lemma (`runsTo` transitivity → a counted,
+PC-tracking version). Per machine, each law must be re-proved with the extra conjunct:
+* DeepMind ARM: the model is a small-step function and ops are 1–few instructions; smallest of the three.
+* RISC-V (Sail): laws go through `Retires`/`Steps n`, which already count; intermediate PCs are `pc + 4k`. Medium.
+* Sail ARM: same shape as RISC-V but each step lemma is the expensive one. Largest.
+I cannot give day counts without building; my guess is the generic layer is the larger share and the per-machine
+part is mechanical once one law is done. A cheaper variant drops the "inside the code" clause and keeps only
+`∃ n, RunsN n …` — that needs no law change (count the existing steps) but then `finish` is not pinned as the first
+return.
+
+**Step 2 — optional: the machine actually stops.**
+
+```lean
+def Halted (machine : Machine) (s : machine.State) : Prop := machine.step s = none
+```
+"Compiled code reaches a halted state" is false for a callee: what happens at `returnAddress` belongs to the caller.
+It becomes true only for a whole-program convention: a loader premise that a stop instruction sits at
+`returnAddress`, plus per machine a lemma that the model does not step on it. Today `step = none` cannot tell stop
+from fault, and both Sail configurations switch their exit mechanism off (`htif_tohost_base = none`,
+`__emulator_termination_opcode = none`), so this needs (a) a `Machine` field such as `halted : State → Prop` or an
+`Outcome` (stopped / faulted), (b) un-pinning or re-pinning those registers, i.e. changing `Cfg` /
+`ArmSailConfigured`, and (c) one new model lemma per machine for the stop instruction. That is a change to the frozen
+machine definitions and to every proof that uses `configured`. I would not do it now: Step 1 gives a precise final
+state without it, and a one-line corollary covers the bare-metal case
+(`ReturnsAt … finish → Halted machine finish → …`, with `Halted finish` as the user's loader premise).
+
+**Also worth stating (independent of the above).** Export `CompileRuns` through the joint theorem (returns with
+`oomFlag` iff out of memory), and say explicitly that the capacity case (`NoCap` false) has no guarantee of return.
+
+**Recommendation.** Do Step 0 now (no Spec change, no per-machine work). Put Step 1 to the owner as the Spec
+addition. Leave Step 2 as a documented non-goal.
