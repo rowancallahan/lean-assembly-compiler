@@ -4,6 +4,7 @@ needs; they come from the token stream in source order (= the IR's pre-order): `
 and the def names / parameter shapes (`DefI`). -/
 import Nano.Parser.ParSpec
 import Nano.Parser.NumSpec
+import Nano.Lexer.DsSpec
 namespace ExprSpec
 open ParSpec
 
@@ -358,15 +359,30 @@ def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd �
 def emitAll (ds : List DefI) (ks ws : List Nat) (i : Nat) (as : List DefA) (st : Sd) : Option (List (String × X × X)) :=
   emitAllL ds i (as.map (natList ks ws)) as st
 
+def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
+  "HShiftRight.hShiftRight"]
+def primNames : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+/-- the constant names `Ev`'s rules read -/
+def fragNames : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil"] ++ binNames ++
+  primNames
+
+/-- the decidable form of `NamesOK` -/
+def namesB (e : List (String × X × X)) : Bool := (e.map (·.1)).all fun n => !(fragNames.contains n)
+
 /-- the Exprs of a program text -/
 def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   let some ws := lexAll (src.length + 1) src | throw "lex"
-  let some toks := tokens ws | throw "tokens"
+  let some ts := DsSpec.ds ws | throw "desugar"
+  let some toks := tokens ts | throw "tokens"
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
+  unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
   if !NumSpec.numOkP as then throw "num"
   let some o := emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) | throw "emit"
   let ns := o.map (·.1)
-  if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names" else pure o
+  if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names"
+  unless namesB o do throw "frag names"
+  unless (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls) do throw "main sig"
+  pure o
 
 /-- the S text of a program: one `D name type value` line per def -/
 def emitProg (src : List UInt8) : Except String String := do

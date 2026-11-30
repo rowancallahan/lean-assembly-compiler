@@ -197,10 +197,14 @@ theorem auxName_one (s : String) : auxNameOf? ((Name.str .anonymous s).str "eq")
   simp [auxNameOf?, isAuxName]
 
 /-- per def: the aux names are distinct and at that def -/
-theorem defNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (e : String × X × X)
-    (hn : '.' ∉ e.1.toList) : (AN (defEqs sig k e)).Nodup ∧ ∀ m ∈ AN (defEqs sig k e), ∃ j, IsAt (trName e.1) j m := by
+theorem auxName_notAux {d : Name} (h : isAuxName d = false) : auxNameOf? (d.str "eq") = none := by
+  simp [auxNameOf?, h]
+
+/-- per def (any def name that is not aux-shaped): the aux names are distinct and at that def -/
+theorem defNames_spec' (sig : String → Option (List Sh × Sh)) (k : Nat) (e : String × X × X)
+    (hA : isAuxName (trName e.1) = false) :
+    (AN (defEqs sig k e)).Nodup ∧ ∀ m ∈ AN (defEqs sig k e), ∃ j, IsAt (trName e.1) j m := by
   obtain ⟨n, ty, val⟩ := e
-  have hd := trName_nodot hn
   suffices Spec (trName n) 0 (size val + size val + 1000000000) (AN (defEqs sig k (n, ty, val))) ∨
       ∃ a b, Spec (trName n) a b (AN (defEqs sig k (n, ty, val))) by
     rcases this with h | ⟨a, b, h⟩
@@ -225,7 +229,7 @@ theorem defNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (e : S
             (by simp [size] <;> omega) (by simp [size] <;> omega)
         · exact ⟨0, 0, Spec.nil _ _ _⟩
       · refine ⟨0, 0 + size b, ?_⟩
-        simp only [AN, List.filterMap_cons, hd, auxName_one]
+        simp only [AN, List.filterMap_cons, auxName_notAux hA]
         exact auxNames_spec sig k _ _ _ _
 
 theorem isAt_def {d d' : Name} {j j' : Nat} {n : Name} (h : IsAt d j n) (h' : IsAt d' j' n) : d = d' := by
@@ -243,20 +247,33 @@ theorem nodup_flatMap' {α β : Type} {f : α → List β} : ∀ {l : List α}, 
     obtain ⟨b, hb, hxb⟩ := List.mem_flatMap.1 hy
     exact (List.pairwise_cons.1 h2).1 b hb x hx hxb
 
-/-- **the program's aux names are pairwise distinct** (def names distinct and dot-free, as `emitXs` ensures) -/
-theorem allNames_nodup (k : Nat) (o : List (String × X × X)) (hnd : (o.map (·.1)).Nodup)
-    (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) : (AN (allEqs k o)).Nodup := by
+/-- **the program's aux names are pairwise distinct**, for distinct def names that `trName` keeps apart and that are
+not aux-shaped -/
+theorem allNames_nodup' (k : Nat) (o : List (String × X × X)) (hnd : (o.map (·.1)).Nodup)
+    (hinj : ∀ a ∈ o, ∀ b ∈ o, trName a.1 = trName b.1 → a.1 = b.1)
+    (hA : ∀ e ∈ o, isAuxName (trName e.1) = false) : (AN (allEqs k o)).Nodup := by
   unfold allEqs AN
   rw [List.filterMap_flatMap]
-  refine nodup_flatMap' (fun e he => (defNames_spec _ k e (hdot e he)).1) ?_
+  refine nodup_flatMap' (fun e he => (defNames_spec' _ k e (hA e he)).1) ?_
   have hp : o.Pairwise (fun a b => a.1 ≠ b.1) := List.pairwise_map.1 hnd
   refine hp.imp_of_mem fun {a b} ha hb hab => ?_
   intro m hm1 hm2
-  obtain ⟨j, h1⟩ := (defNames_spec _ k a (hdot a ha)).2 m hm1
-  obtain ⟨j', h2⟩ := (defNames_spec _ k b (hdot b hb)).2 m hm2
-  have e := isAt_def h1 h2
-  rw [trName_nodot (hdot a ha), trName_nodot (hdot b hb)] at e
-  exact hab (by simpa using e)
+  obtain ⟨j, h1⟩ := (defNames_spec' _ k a (hA a ha)).2 m hm1
+  obtain ⟨j', h2⟩ := (defNames_spec' _ k b (hA b hb)).2 m hm2
+  exact hab (hinj a ha b hb (isAt_def h1 h2))
+
+theorem isAux_one (s : String) : isAuxName (.str .anonymous s) = false := by simp [isAuxName]
+
+theorem defNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (e : String × X × X)
+    (hn : '.' ∉ e.1.toList) : (AN (defEqs sig k e)).Nodup ∧ ∀ m ∈ AN (defEqs sig k e), ∃ j, IsAt (trName e.1) j m :=
+  defNames_spec' sig k e (by rw [trName_nodot hn]; exact isAux_one _)
+
+/-- the dot-free special case -/
+theorem allNames_nodup (k : Nat) (o : List (String × X × X)) (hnd : (o.map (·.1)).Nodup)
+    (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) : (AN (allEqs k o)).Nodup :=
+  allNames_nodup' k o hnd (fun a ha b hb e => by
+      rw [trName_nodot (hdot a ha), trName_nodot (hdot b hb)] at e; simpa using e)
+    (fun e he => by rw [trName_nodot (hdot e he)]; exact isAux_one _)
 
 /-- a key-unique association list returns a member's value -/
 theorem lookup_of_nodup {α β : Type} [BEq α] [LawfulBEq α] :
