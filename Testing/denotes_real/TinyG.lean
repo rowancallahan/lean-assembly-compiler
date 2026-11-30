@@ -1,7 +1,7 @@
 -- DENOTES-4: the GENERAL prelude (no program): TinyS's prelude without m/m_eq, plus buffers, u64_mod, bitwise/shift
 -- ops, ==/Nat ite, general rd/put/bget/bset, and the Nat recursion equations the bridge evaluates literals with.
 -- Export (lean4export v4.35.0-rc3), every declaration of this file:
---   lean4export TinyG -- rd put f len len_nil len_cons lp lp_zero lp_succ f_eq rd_nil0 rd_cons0 u8_u64 lit64 ite_lt cond_t cond_f ble_z ble_sz ble_ss zero_add' succ_add' mod_small br_litN outParam_eq put_nil br_add64 br_mul64 mul_zero' mul_succ' add_mod_right' u8_mod br_sub64 nsub_n0 nsub_ss nsub_zs len' Buf bnew bsize bget bset bpush buf_eq bnew_eq bpush_eq bsize_eq len'_eq nil_append8 cons_append8 nil_append64 cons_append64 length_nil8 length_cons8 length_nil64 length_cons64 u64_mod put_ofNat rdN bgetN bsetN rdN_getD bgetN_getD bsetN_set rd_ofNat bget_ofNat bset_ofNat rdN_nil rdN_cons0 rdN_consS bgetN_nil bgetN_cons0 bgetN_consS bsetN_nil bsetN_cons0 bsetN_consS br_and64 br_or64 br_shl64 br_shr64 shl_zero shl_succ shr_zero shr_succ div2_0 div2_1 div2_ss mod2_0 mod2_1 mod2_ss land_mod2 lor_mod2 land_zero_l land_zero_r land_ss lor_zero_l lor_zero_r lor_ss ite_lt_gen ite_beq_gen ite_ltN_gen ite_beqN_gen cond_t_gen cond_f_gen beq_zz beq_zs beq_sz beq_ss ite_lt.u64 cond_t.u64 cond_f.u64 ite_ltN.u64 ite_lt.nat cond_t.nat cond_f.nat ite_ltN.nat ite_lt.lu8 cond_t.lu8 cond_f.lu8 ite_ltN.lu8 ite_lt.buf cond_t.buf cond_f.buf ite_ltN.buf rd_nil rd_cons_z rd_cons_s put_cons lenN_nil lenN_cons deq_bool
+--   lean4export TinyG -- rd put f len len_nil len_cons lp lp_zero lp_succ f_eq rd_nil0 rd_cons0 u8_u64 lit64 ite_lt cond_t cond_f ble_z ble_sz ble_ss zero_add' succ_add' mod_small br_litN outParam_eq put_nil br_add64 br_mul64 mul_zero' mul_succ' add_mod_right' u8_mod br_sub64 nsub_n0 nsub_ss nsub_zs len' Buf bnew bsize bget bset bpush buf_eq bnew_eq bpush_eq bsize_eq len'_eq nil_append8 cons_append8 nil_append64 cons_append64 length_nil8 length_cons8 length_nil64 length_cons64 u64_mod put_ofNat rdN bgetN bsetN rdN_getD bgetN_getD bsetN_set rd_ofNat bget_ofNat bset_ofNat rdN_nil rdN_cons0 rdN_consS bgetN_nil bgetN_cons0 bgetN_consS bsetN_nil bsetN_cons0 bsetN_consS br_and64 br_or64 br_shl64 br_shr64 shl_zero shl_succ shr_zero shr_succ div2_0 div2_1 div2_ss mod2_0 mod2_1 mod2_ss land_mod2 lor_mod2 land_zero_l land_zero_r land_ss lor_zero_l lor_zero_r lor_ss ite_lt_gen ite_beq_gen ite_ltN_gen ite_beqN_gen cond_t_gen cond_f_gen beq_zz beq_zs beq_sz beq_ss ite_lt.u64 cond_t.u64 cond_f.u64 ite_ltN.u64 ite_lt.nat cond_t.nat cond_f.nat ite_ltN.nat ite_lt.lu8 cond_t.lu8 cond_f.lu8 ite_ltN.lu8 ite_lt.buf cond_t.buf cond_f.buf ite_ltN.buf rd_nil rd_cons_z rd_cons_s put_cons lenN_nil lenN_cons deq_bool bnew_L bsize_L bget_L bset_L bpush_L deq.u64 deq.nat ite_beq.u64 ite_beqN.u64 ite_beq.nat ite_beqN.nat ite_beq.lu8 ite_beqN.lu8 ite_beq.buf ite_beqN.buf
 -- then drop nothing: the generator appends the program after this stream (tinyg.ndjson).
 def rd (xs : List UInt8) (i : UInt64) : UInt64 := (xs.getD i.toNat 0).toUInt64
 def put (o : List UInt8) (b : UInt64) : List UInt8 := o ++ [b.toUInt8]
@@ -307,3 +307,44 @@ theorem lenN_nil : len' [] = 0 := rfl
 theorem lenN_cons : ∀ (a : UInt8) (l : List UInt8), len' (a :: l) = len' l + 1 := fun _ _ => rfl
 -- type equation for EqsOk (DecidableEq Bool; `Type (max 0 0) = Type` is not expressible: Lean normalizes it to `Type = Type`)
 theorem deq_bool : DecidableEq Bool = ((a b : Bool) → Decidable (a = b)) := rfl
+-- ===== round 3: EXPR-1's TinyH (keep_round1_denotes-3-expr @0b506ef3) without fst_mk/snd_mk (those are now per program) =====
+theorem bnew_L : @Eq (List UInt64) bnew [] := rfl
+theorem bsize_L : ∀ b : List UInt64, bsize b = UInt64.ofNat b.length := fun _ => rfl
+theorem bget_L : ∀ (l : List UInt64) (n : Nat), bget l (UInt64.ofNat n) = bgetN l (n % 18446744073709551616) :=
+  fun l n => bget_ofNat l n
+theorem bset_L : ∀ (l : List UInt64) (n : Nat) (v : UInt64),
+    @Eq (List UInt64) (bset l (UInt64.ofNat n) v) (bsetN l (n % 18446744073709551616) v) := fun l n v => bset_ofNat l n v
+theorem bpush_L : ∀ (b : List UInt64) (v : UInt64), @Eq (List UInt64) (bpush b v) (b ++ [v]) := fun _ _ => rfl
+-- `==` (GenIte.headsEq / iteBeqT / iteBeqNT): the instances `binX` emits for `==`, as stored defs
+def deq.u64 (a b : UInt64) : Decidable (@BEq.beq UInt64 (@instBEqOfDecidableEq UInt64 instDecidableEqUInt64) a b = true) :=
+  instDecidableEqBool _ true
+def deq.nat (a b : Nat) : Decidable (@BEq.beq Nat (@instBEqOfDecidableEq Nat instDecidableEqNat) a b = true) :=
+  instDecidableEqBool _ true
+theorem ite_beq.u64 : ∀ (a b : Nat) (t e : UInt64),
+    @ite UInt64 (@BEq.beq UInt64 (@instBEqOfDecidableEq UInt64 instDecidableEqUInt64) (UInt64.ofNat a) (UInt64.ofNat b) = true)
+      (deq.u64 (UInt64.ofNat a) (UInt64.ofNat b)) t e
+      = cond (Nat.beq (a % 18446744073709551616) (b % 18446744073709551616)) t e := fun a b t e => ite_beq_gen a b t e
+theorem ite_beqN.u64 : ∀ (a b : Nat) (t e : UInt64),
+    @ite UInt64 (@BEq.beq Nat (@instBEqOfDecidableEq Nat instDecidableEqNat) a b = true) (deq.nat a b) t e
+      = cond (Nat.beq a b) t e := fun a b t e => ite_beqN_gen a b t e
+theorem ite_beq.nat : ∀ (a b : Nat) (t e : Nat),
+    @ite Nat (@BEq.beq UInt64 (@instBEqOfDecidableEq UInt64 instDecidableEqUInt64) (UInt64.ofNat a) (UInt64.ofNat b) = true)
+      (deq.u64 (UInt64.ofNat a) (UInt64.ofNat b)) t e
+      = cond (Nat.beq (a % 18446744073709551616) (b % 18446744073709551616)) t e := fun a b t e => ite_beq_gen a b t e
+theorem ite_beqN.nat : ∀ (a b : Nat) (t e : Nat),
+    @ite Nat (@BEq.beq Nat (@instBEqOfDecidableEq Nat instDecidableEqNat) a b = true) (deq.nat a b) t e
+      = cond (Nat.beq a b) t e := fun a b t e => ite_beqN_gen a b t e
+theorem ite_beq.lu8 : ∀ (a b : Nat) (t e : (List UInt8)),
+    @ite (List UInt8) (@BEq.beq UInt64 (@instBEqOfDecidableEq UInt64 instDecidableEqUInt64) (UInt64.ofNat a) (UInt64.ofNat b) = true)
+      (deq.u64 (UInt64.ofNat a) (UInt64.ofNat b)) t e
+      = cond (Nat.beq (a % 18446744073709551616) (b % 18446744073709551616)) t e := fun a b t e => ite_beq_gen a b t e
+theorem ite_beqN.lu8 : ∀ (a b : Nat) (t e : (List UInt8)),
+    @ite (List UInt8) (@BEq.beq Nat (@instBEqOfDecidableEq Nat instDecidableEqNat) a b = true) (deq.nat a b) t e
+      = cond (Nat.beq a b) t e := fun a b t e => ite_beqN_gen a b t e
+theorem ite_beq.buf : ∀ (a b : Nat) (t e : Buf),
+    @ite Buf (@BEq.beq UInt64 (@instBEqOfDecidableEq UInt64 instDecidableEqUInt64) (UInt64.ofNat a) (UInt64.ofNat b) = true)
+      (deq.u64 (UInt64.ofNat a) (UInt64.ofNat b)) t e
+      = cond (Nat.beq (a % 18446744073709551616) (b % 18446744073709551616)) t e := fun a b t e => ite_beq_gen a b t e
+theorem ite_beqN.buf : ∀ (a b : Nat) (t e : Buf),
+    @ite Buf (@BEq.beq Nat (@instBEqOfDecidableEq Nat instDecidableEqNat) a b = true) (deq.nat a b) t e
+      = cond (Nat.beq a b) t e := fun a b t e => ite_beqN_gen a b t e
