@@ -24,7 +24,7 @@ theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Runs Proven.Top.armSail startState finishState ∧
           readMemory (Proven.Top.armSail.observe finishState) call.outputAddress v.length = some v) ∧
-        DenotesMain M inp v :=
+        DenotesMainV M inp v :=
   nano_close V ArmSail.C_correct_native_release_armSail src hemit hchk hpre hprog
 
 #print axioms joint_close_sail

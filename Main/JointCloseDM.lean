@@ -13,10 +13,10 @@ universe w
 * the one prelude fact `Close.PreludeOk pre envPre` (checked once by check_prelude.sh);
 * the compiler accepts the source (`emitXs src = .ok o`, `chkD o`), and the program-only check `ProgCk` holds;
 Conclusion: a con-leche model `M` of the prelude env extended by the program's records, with
-* δ for every emitted def;
+* δ for every emitted def (its emitted value; a fuel loop's `Nat.rec` translation);
 * whenever `o`'s main has value `v` on `inp`, the code `compileNano` produces writes `v` on the DeepMind AArch64
   machine (loader contract `LoaderMaps`);
-* `DenotesMain M inp v`. -/
+* `DenotesMainV M inp v`: `encL v` denotes some `Y`, and main at the input denotes that `Y`. -/
 theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
@@ -32,7 +32,7 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Runs Proven.Top.armDM startState finishState ∧
           readMemory (Proven.Top.armDM.observe finishState) call.outputAddress v.length = some v) ∧
-        DenotesMain M inp v :=
+        DenotesMainV M inp v :=
   nano_close_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hchk hpre hprog
 
 #print axioms joint_close_dm
