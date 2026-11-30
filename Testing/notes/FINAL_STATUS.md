@@ -29,7 +29,7 @@ Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + 
 | keep_round1_nano-correct | b0e562c9 | REVIEWER: `ev_exists`, `EmittedModel`, `nano_correct`, `nano_correct_loaded`, `nano_correct_dm`, `nano_correct_sail` |
 | keep_round1_nano-headline | bbe93d1c | REVIEWER: `nano_theorem`, `nano_theorem_loaded`, `nano_theorem_dm`, `nano_theorem_sail` (the owner's style: explicit binders, grouped hypotheses; = `nano_correct*`); docstrings: trust boundary, NOT STATED, SET THEORY |
 | keep_round1_nano-lean2 | e9d1a5cd | ENTRY-SRC: Main/JointLean.lean only (`FrontEndOk`, `nano_correct_lean`), Joint lib root `JointLean`, NANO_LEAN.md |
-| keep_round1_trust-settheory | fbf6a317 | SECOND-OPINION + REVIEWER: Testing/TRUST.md (its status paragraph still cites f82ecbb7) |
+| keep_round1_trust-settheory | fbf6a317 | SECOND-OPINION + REVIEWER: Testing/TRUST.md (merged with SECOND-OPINION's refresh @2629487c: status at f9ee5129) |
 
 Not on green: keep_round1_halt (owner-approved Spec change for halting; merged as its own step after `ProgCkE` is gone).
 
@@ -55,8 +55,12 @@ first: `lake build Joint` (Joint + JointLean) pass; `#print axioms` of `Joint.na
 (one module per call: leanchecker refuses `--fresh` with two); `lake build BridgeReal` pass; CloseE2E 16/16, PreOk true ×2.
 `leanchecker --fresh JointCloseDM` and `--fresh JointCloseSail` at f9ee5129 (S5, ARM lakefile): exit 0 each.
 Not built at 5d2cffd6: `nano_theorem_dm`, `nano_theorem_sail` (the ARM instances of `nano_theorem`; two-line wrappers).
-con-leche (SECOND-OPINION, fresh worktree): at 555b8bcf `nano_close` / `nano_close_loaded` exports accepted
-(38117 / 38118 declarations, `--verified`); the run at f9ee5129 was requested and is not recorded here.
+con-leche (SECOND-OPINION, fresh worktree, clean build, `con-leche --verified` on the `leanexport` of each theorem) at
+f9ee5129: `nano_close` accepted 41,791 declarations, `nano_close_loaded` 41,792, `nano_correct` 41,796,
+`nano_correct_loaded` 41,797; `leanchecker --fresh Joint` exit 0 there too; `check_prelude.sh` (REEXPORT=1): tinyg.ndjson
+reproduced, `PreludeOk` accepted (2836 constants), `PreOk` true. Earlier, at 555b8bcf: 38,117 / 38,118. Details:
+Testing/TRUST.md. Not exported/checked by con-leche: `nano_theorem*`, `nano_correct_lean` (added after f9ee5129; thin
+wrappers of the checked theorems, kernel- and leanchecker-checked at 5d2cffd6).
 
 Earlier clean 5-step runs on this line: 7cd3f66b, 6bf0ed36, 555b8bcf, 85b82374.
 The `ExprSpec.emit.eq_def` rejection once reported at 445450a4 was a stale incrementally built `Correct.olean`; it does
@@ -129,6 +133,56 @@ the prelude fact `PreludeOk` (checked once on tinyg.ndjson by check_prelude.sh),
 
 Open items outside this file's scope: the self-host (slot-6) rebuild for EXPR-1's `ddAllB` change to `emitXs`;
 keep_round1_halt (halting Spec change); `Nano/Run/JArmStepA.lean` 4.35 fix (local patch for the ARM build, see Main/ARM_BUILD.md).
+
+## Trusted base
+
+What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` and their DM / Sail instances:
+
+* Lean 4.35.0-rc3's kernel (and, independently, `leanchecker --fresh` and con-leche `--verified` on the exports above);
+  the three standard axioms propext, Classical.choice, Quot.sound; no `sorry`, no other axiom.
+* The definitions the statements are written in (read them): `ExprSpec.emitXs` (the front end; a source is "accepted"
+  iff it returns `.ok o`), `ExprSpec.Ev` / `progOf` / `mainX` (nano's big-step semantics; a premise of `nano_close`,
+  produced by `ev_exists` in `nano_correct`), `ExprSpec.NoCap`, `ExprSpec.Finishes`, `Proven.Top.StartCorrect`,
+  `memoryNeeded`, `LoaderMaps`, the machine models `Proven.Top.armDM` (DeepMind AArch64) and `Proven.Top.armSail`
+  (Sail ARM v9.4-A), con-leche's `Denotes` / `Model` / `Env` / `checkDecls` and the translation `Bridge.Real.tr`,
+  `Close.envClose`, `Close.renameProg`, `Gen.genDef`, `Joint.DenotesMainV` / `EmittedModel.MainDenotes`.
+* `Close.PreludeOk pre envPre`: a hypothesis. It is checked once, outside Lean's kernel, by check_prelude.sh on
+  `Close.closePre` of Testing/denotes_real/tinyg.ndjson (con-leche accepts the list; `PreOk` evaluates to true).
+* `[SetTheory V]`: the denotational half is relative to any `V` with con-leche's `SetTheory` class (an ω-chain of
+  Tarski–Grothendieck universes); con-leche has no hypothesis-free instance. NOT stated: that distinct byte lists
+  denote distinct sets in the model.
+* Quantitative premises carried by the back end (docstring of `nano_close_ck`): inputs ≤ 2^20 bytes (`StartCorrect`),
+  source ≤ 2^20 bytes (`compile`), `NoCap` (no buffer reaches 2^21 words in the reference semantics), `memoryNeeded`
+  an existential bound.
+* For the ARM instances: the DeepMind semantics at code-verification b0f729a and the partitioned Sail model
+  (Main/ARM_BUILD.md), and the local patch of Nano/Run/JArmStepA.lean.
+* Not covered by any theorem here: Lean's own elaboration of the user's source (`nano_correct_lean` states that step
+  as the hypothesis `FrontEndOk`); halting of the machine after `Finishes` (keep_round1_halt).
+
+## Hand-off
+
+* Branches: `keep_round1_final-green` = `keep_round1_final` (same tree) is the result. `keep_round1_final-green-b` … `-g`
+  and `keep_round1_final-altc` are INTEGRATOR's staging branches; nothing on them is missing from green. They can be deleted.
+* To re-verify from a bare checkout: bridge/: `lake update con-leche` if `.lake/packages` is empty, `lake build BridgeReal`,
+  `lake env lean ../Testing/denotes_real/CloseE2E.lean`; Main/: `lake build Joint`, `lake env leanchecker --fresh Joint`,
+  `lake env leanchecker --fresh JointLean` (one module per call). ARM: Main/ARM_BUILD.md. Always from a clean
+  `.lake/build` before running a checker.
+* Open, in order of weight:
+  1. `nano_theorem_dm` / `nano_theorem_sail` (Main/JointCloseDM.lean, JointCloseSail.lean) were added after S5's last ARM
+     build (f9ee5129) and are NOT built; S5 has been asked. They are two-line instances of `nano_theorem_loaded` / `nano_theorem`.
+  2. Nano/Run/JArmStepA.lean: the 4.35 fix (keep_round1_lean435 @dec02b0) is a required LOCAL patch for the ARM build; it
+     is not committed because nobody checked it on the root package's 4.34.1.
+  3. Merges left for the next session, one rebased branch each: ALT-A (separation: distinct byte lists ↦ distinct sets),
+     HALT (keep_round1_halt: `StartCorrect` + `returnInRam` / `returnAbsent`, `CompileCorrect` ∧ `Halted finishState`; an
+     owner-approved Spec change). Run the five clean steps + the slot-6 self-host targets after each.
+  4. `nano_close_ck` / `_ckN` (evaluable forms) and `ProgCkSplit.lean`, `ProgCkEmit.lean`, the older `Close/Avoid*`,
+     `LoopSuf.lean`, `FullPdIt` vs `FullP*` duplicates are no longer needed by the headline theorems; pruning them
+     would shorten the build (BridgeReal is 813 jobs) but was not attempted.
+  5. Naming: three rename schemes were merged for one clash (`Hd.lfree_*`, `NGood.lfE_*`, `ItClosed.allCE`,
+     `RecNodup.closeName_isAtR`, `Names.closeName_root_Names`, `Avoid.LpOkA`); they are consistent on green, ugly.
+* History caveat: early in the session a force-push was refused, so the first tip (alt-a 4a9559da, alt-c af56b9c3) is
+  still an ancestor of green although its content was replaced; several later merges of branches that carried older
+  copies of the same files were therefore done as "take these files" merges (noted in each commit message).
 
 ## Checks after each merge
 

@@ -12,9 +12,17 @@ Scripts: `denotes_real/check_prelude.sh`, `denotes_real/check_theorem.sh [outdir
 The Lean-kernel results are NOT covered by a soundness theorem (con-leche's are: a file declaring `False` is never accepted in `--verified`).
 The (P)×(L) cell is leanchecker on the module TinyG.lean (the prelude without `preludeX`/drops); `preludeX` is only seen by con-leche.
 
-### Status on keep_round1_final-green @f82ecbb7 (tree 4f69630)
-All four cells accept after a clean rebuild: `leanchecker --fresh Joint` exit 0 (7m25), con-leche `--verified` on the leanexport of `Joint.nano_close` accepted 35,767 declarations (12,210,843 lines, peak 0.90 GiB), `check_prelude.sh` (`REEXPORT=1`) 2836 constants + `PreOk` true.
-**Rule: rebuild from clean (`rm -rf Main/.lake/build/lib/lean/Nano` or a fresh checkout) before running the checkers.** An earlier incrementally-built `Nano/Expr/Correct.olean` (sha256 c5b4601d…, 10,197,000 B) was rejected by both leanchecker and con-leche at `ExprSpec.emit.eq_def` ("application type mismatch"); the source was fine: recompiling that module (direct `lean -o`, or `lake` after deleting its olean) passed both. Oleans are not byte-reproducible between builds, so the checkers must be run on the same build they certify.
+### Status on keep_round1_final-green @f9ee5129 (= 6b14e886's tree), clean build in a fresh worktree, Lean 4.35.0-rc3, con-leche 3b37939f
+| theorem | axioms | export (lines) | con-leche `--verified` | peak RSS |
+|---|---|---|---|---|
+| `nano_correct_loaded` | propext, Classical.choice, Quot.sound | 14,024,564 | accepted 41,797 | 1.52 GiB |
+| `nano_close_loaded` | same | 14,024,177 | accepted 41,792 | 1.58 GiB |
+| `nano_correct` | same | 14,024,406 | accepted 41,796 | 1.58 GiB |
+| `nano_close` | same | 14,024,000 | accepted 41,791 | 1.55 GiB |
+
+`leanchecker --fresh Joint`: exit 0 (10m13). `check_prelude.sh` with `REEXPORT=1`: TinyG.lean re-export reproduces tinyg.ndjson (sha256 42c7672b…), `PreludeOk`: acc ACCEPTED (2836 constants), `PreOk` true.
+Earlier: 555b8bcf (clean) `nano_close` 38,117 / `nano_close_loaded` 38,118 accepted, leanchecker exit 0.
+**Rule: rebuild from clean (fresh worktree or `rm -rf Main/.lake/build`) before running the checkers.** An incrementally-built `Nano/Expr/Correct.olean` once failed both leanchecker and con-leche at `ExprSpec.emit.eq_def`; recompiling that module passed. Oleans are not byte-reproducible between builds, so run the checkers on the build they certify.
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
