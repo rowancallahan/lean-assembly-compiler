@@ -40,8 +40,7 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
 /-- **the headline theorem on DeepMind ARM** (`Joint.nano_correct_loaded` with `compileNano` on `armDM`) -/
 theorem nano_correct_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : Proven.Top.armDM.State) (call : Call),
         compileNano ⟨src⟩ = some compiled → NoCap src inp →
@@ -50,7 +49,7 @@ theorem nano_correct_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List 
         memoryNeeded compiled inp ≤ call.workLength →
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes Proven.Top.armDM startState call v finishState) :=
-  nano_correct_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hpre hsuf
+  nano_correct_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hpre
 
 #print axioms nano_correct_dm
 

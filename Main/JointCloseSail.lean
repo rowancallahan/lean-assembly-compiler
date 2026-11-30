@@ -31,8 +31,7 @@ theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List
 /-- **the headline theorem on Sail ARM** (`Joint.nano_correct` with `compileNano` on `armSail`) -/
 theorem nano_correct_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : Proven.Top.armSail.State) (call : Call),
         compileNano ⟨src⟩ = some compiled → NoCap src inp →
@@ -40,7 +39,7 @@ theorem nano_correct_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : Lis
         memoryNeeded compiled inp ≤ call.workLength →
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes Proven.Top.armSail startState call v finishState) :=
-  nano_correct V ArmSail.C_correct_native_release_armSail src hemit hpre hsuf
+  nano_correct V ArmSail.C_correct_native_release_armSail src hemit hpre
 
 #print axioms nano_correct_sail
 

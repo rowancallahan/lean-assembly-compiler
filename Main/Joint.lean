@@ -317,12 +317,11 @@ stop at the capacity (`NoCap`), there is a byte list `v` with
   `CompileCorrect` conclusion).
 TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
 produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
-`hsuf` is the one program hypothesis not yet proved for every accepted source (see `nano_close`). -/
+There is no per-program hypothesis: `Close.SufOften o` is `Close.sufOften_emitXs`. -/
 theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
@@ -330,7 +329,7 @@ theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : S
         memoryNeeded compiled inp ≤ call.workLength →
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
-  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
   refine ⟨⟨kf, M, hP, hδ⟩, fun compiled inp s call hc hcap hst hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
@@ -344,8 +343,7 @@ theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : S
 theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
     {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
     (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    (hsuf : Close.SufOften o) :
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
@@ -354,7 +352,7 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
         memoryNeeded compiled inp ≤ call.workLength →
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
-  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
   refine ⟨⟨kf, M, hP, hδ⟩, fun compiled inp s call hc hcap hst hload hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
