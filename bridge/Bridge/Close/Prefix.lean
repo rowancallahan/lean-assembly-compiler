@@ -553,4 +553,59 @@ theorem allSuf_of_order {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig 
     allSuf tabF eqs K sig kf R xs = true :=
   allSuf_of_df xs (RK.reads sig kf) ext hk (fun x _ _ h => x.av_of_reads h) hdf hnd hext
 
+/-! ## `dedupRK` keeps deps-first order -/
+
+/-- the fold step of `dedupRK` -/
+def ddStep (acc : List RK) (x : RK) : List RK := if acc.any (·.key == x.key) then acc else acc ++ [x]
+
+theorem dedupRK_eq (xs : List RK) : dedupRK xs = xs.foldl ddStep [] := rfl
+
+theorem df_single {α : Type} {ext : Name → Prop} {reads keys : α → List Name} {x : α} (h : ∀ n ∈ reads x, ext n) :
+    DF ext reads keys [x] := ⟨h, trivial⟩
+
+theorem dd_df {ext : Name → Prop} {reads keys : RK → List Name} (hkey : ∀ y : RK, y.key ∈ keys y) :
+    ∀ (rest pre acc : List RK),
+      DF ext reads keys acc →
+      DF (fun n => ext n ∨ n ∈ pre.flatMap keys) reads keys rest →
+      (∀ y ∈ pre, ∃ z ∈ acc, z.key = y.key) →
+      (∀ z ∈ pre ++ rest, ∀ n ∈ reads z, ∀ y ∈ pre ++ rest, n ∈ keys y → n = y.key) →
+      DF ext reads keys (rest.foldl ddStep acc)
+  | [], _, _, hacc, _, _, _ => hacc
+  | x :: rest, pre, acc, hacc, ⟨hx, hr⟩, hw, hR => by
+    simp only [List.foldl_cons]
+    have hR' : ∀ z ∈ (pre ++ [x]) ++ rest, ∀ n ∈ reads z, ∀ y ∈ (pre ++ [x]) ++ rest, n ∈ keys y → n = y.key := by
+      simpa only [List.append_assoc, List.singleton_append] using hR
+    have hr' : DF (fun n => ext n ∨ n ∈ (pre ++ [x]).flatMap keys) reads keys rest :=
+      df_mono (fun n h => by
+        rcases h with (h | h) | h
+        · exact .inl h
+        · exact .inr (by rw [List.flatMap_append]; exact List.mem_append_left _ h)
+        · exact .inr (by rw [List.flatMap_append]; exact List.mem_append_right _ (by simpa using h))) hr
+    unfold ddStep
+    split
+    · rename_i hd
+      obtain ⟨z, hz, hzk⟩ := List.any_eq_true.mp hd
+      refine dd_df hkey rest (pre ++ [x]) acc hacc hr' (fun y hy => ?_) hR'
+      rcases List.mem_append.mp hy with hy | hy
+      · exact hw y hy
+      · simp only [List.mem_singleton] at hy; subst hy; exact ⟨z, hz, beq_iff_eq.mp hzk⟩
+    · refine dd_df hkey rest (pre ++ [x]) (acc ++ [x]) (df_append hacc (df_single fun n hn => ?_)) hr'
+        (fun y hy => ?_) hR'
+      · rcases hx n hn with h | h
+        · exact .inl h
+        · obtain ⟨y, hy, hny⟩ := List.mem_flatMap.mp h
+          obtain ⟨z, hz, hzk⟩ := hw y hy
+          have e := hR x (by simp) n hn y (by simp [hy]) hny
+          exact .inr (List.mem_flatMap.mpr ⟨z, hz, by rw [e, ← hzk]; exact hkey z⟩)
+      · rcases List.mem_append.mp hy with hy | hy
+        · obtain ⟨z, hz, e⟩ := hw y hy; exact ⟨z, List.mem_append_left _ hz, e⟩
+        · simp only [List.mem_singleton] at hy; subst hy; exact ⟨y, by simp, rfl⟩
+
+/-- **`dedupRK` keeps deps-first order**, when a read name that is some record's name is that record's key -/
+theorem df_dedupRK {ext : Name → Prop} {reads keys : RK → List Name} (hkey : ∀ y : RK, y.key ∈ keys y)
+    {xs : List RK} (hdf : DF ext reads keys xs)
+    (hR : ∀ z ∈ xs, ∀ n ∈ reads z, ∀ y ∈ xs, n ∈ keys y → n = y.key) : DF ext reads keys (dedupRK xs) := by
+  rw [dedupRK_eq]
+  exact dd_df hkey xs [] [] trivial (df_mono (fun n h => .inl h) hdf) (fun y hy => by simp at hy) (by simpa using hR)
+
 end Bridge.Close
