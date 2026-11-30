@@ -340,3 +340,13 @@ have no heads in the tab. Fix:
      branch's normal form.
   2. The condition operands are replaced by their values' encodings, by denotation only (`den_ite_swap`).
 - `RB` now also carries the operands' `Ev` facts. They rule out the Nat disjunct via `ev_sh`.
+
+### 8.4 Merged from EXPR-1: `len'` (`GenLenN`), bit ops (`GenBits`)
+- `binInst` covers all 7 UInt64 operators. The `bin` field is dispatched in `GenMain.cases_frag`, since
+  `GenOps.case_bin` was removed.
+- New `general_frag` hypotheses:
+  - `htabN : GenLenN.tabN ⊆ tab` and `hGN : GenLenN.thmsN ⊆ thms`, for `len'`.
+  - `htabB : GenBits.tabB ⊆ tab` and `hGB : GenBits.thmsB ⊆ thms`, for the bit heads and the TinyG bit equations.
+- `GenR.outside` is now only pairs (`Prod.mk`, `Prod.casesOn`), buffers, and `Nat.casesOn`. `Nat.casesOn` is handled
+  at a fuel loop's top.
+- Still open: `ite` on Nat `<` and `==`.

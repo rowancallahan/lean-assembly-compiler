@@ -27,7 +27,10 @@ def binInst : String → Option (String × String)
   | "HAdd.hAdd" => some ("instHAdd", "instAddUInt64")
   | "HMul.hMul" => some ("instHMul", "instMulUInt64")
   | "HSub.hSub" => some ("instHSub", "instSubUInt64")
-  -- not yet in the proved fragment: `&&&`, `|||`, `<<<`, `>>>`
+  | "HAnd.hAnd" => some ("instHAndOfAndOp", "instAndOpUInt64")
+  | "HOr.hOr" => some ("instHOrOfOrOp", "instOrOpUInt64")
+  | "HShiftLeft.hShiftLeft" => some ("instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
+  | "HShiftRight.hShiftRight" => some ("instHShiftRightOfShiftRight", "instShiftRightUInt64")
   | _ => none
 
 theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by

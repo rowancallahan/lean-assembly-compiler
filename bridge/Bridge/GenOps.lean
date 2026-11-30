@@ -235,25 +235,6 @@ theorem bin_sub {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
         have := y.toNat_lt; rw [UInt64.toNat_sub]; simp only [big]; omega
       simpa [encV, hz] using d2
 
-/-- **the `bin` field** for the operators of the fragment (`+`, `*`); `xsh` rejects the others -/
-theorem case_bin {vs : List ExprSpec.V} {n : String} {ls : List Nat} {t1 t2 t3 i a b : X} {x y z : UInt64}
-    (hb : binV n x y = some z) (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
-    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n ls) [t1, t2, t3, i, a, b]) (.w z) := by
-  have r2 := (hps.noRes "HAnd.hAnd" (by decide)).2
-  have r3 := (hps.noRes "HOr.hOr" (by decide)).2
-  have r4 := (hps.noRes "HShiftLeft.hShiftLeft" (by decide)).2
-  have r5 := (hps.noRes "HShiftRight.hShiftRight" (by decide)).2
-  unfold binV at hb
-  split at hb
-  · cases hb; exact bin_add acc hP hnat htab heqs hthms hps htabE hG ha hb'
-  · cases hb; exact bin_sub acc hP hnat htab heqs hthms hps htabE hG ha hb'
-  · cases hb; exact bin_mul acc hP hnat htab heqs hthms hps htabE hG ha hb'
-  all_goals first
-    | (cases hb; done)
-    | (refine R_spine_intro (by decide) (fun _ sh _ hx _ _ => ?_)
-       cases kf with
-       | zero => simp [xsh] at hx
-       | succ k => rw [xsh_apps] at hx; simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst, VType.primSig, r2, r3, r4, r5] at hx)
 end sem
 
 end Bridge.GenOps
