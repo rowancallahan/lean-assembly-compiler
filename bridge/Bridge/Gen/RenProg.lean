@@ -725,10 +725,11 @@ end prog
 
 /-! ## for programs the front end accepts -/
 
-theorem emitXs_ren_prog {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") :
+theorem emitXs_ren_prog {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ kf, progOkB kf (renameProg o) = true ∧ GenMain.sigFlatB (renameProg o) = true := by
   obtain ⟨-, hres⟩ := ProgAll.emitXs_names h
+  have hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool" := fun e he hn => by
+    have := hres e he; rw [hn] at this; exact absurd this (by decide)
   obtain ⟨kf, hp, hf⟩ := XshProg.progOk_emitXs h (MainSig.emitXs_main h)
   refine ⟨kf, progOkB_ren hres hB hp, sigFlatB_ren hres (fun e he hn => ?_) hf⟩
   exact sigTy_of_progOkB hp e he hn

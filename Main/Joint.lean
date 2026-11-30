@@ -117,7 +117,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
   name), so they are fresh against any prelude by construction. `ProgCkE` is the part of the program-only
   Bool `ProgCkN` (reads no stream) not yet proved for every accepted program: `allSuf`, `fragThms` ok, `progOkB`,
-  `sigFlatB`, `kbOkB` on the renamed program. The other conjuncts are theorems (`Close.progCkN_of_emit`). `ProgCkE`
+  `kbOkB` on the renamed program. The other conjuncts are theorems (`Close.progCkN_of_emit`). `ProgCkE`
   is the one hypothesis beyond the target (Testing/notes/FINAL_STATUS.md); `nano_close_ck` takes `ProgCkN` whole.
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
