@@ -87,22 +87,22 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   (htabB : ∀ n hd, GenBits.tabB n = some hd → tab n = some hd) (hGB : ∀ t ∈ GenBits.thmsB, t ∈ thms)
   (henc : ∀ ws, HasTy tab eqs [] (encB ws) (trS .bf))
 
-omit acc hthms hsf hprog hGI hK htabI htabN hGN htabB hGB in
-include hP hnat htab heqs htabE heqsE henc in
+omit acc hthms hsf hprog hGI hK htabN hGN htabB hGB in
+include hP hnat htab heqs htabE heqsE htabI henc in
 theorem encDen : EncDen M φ encB := by
   intro v hv ρ
   have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
-  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE heqsE henc v hv)
+  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty_flat htabE heqsE htabI henc v hv)
   exact ⟨X, dX⟩
 
 include acc hP hnat htab heqs hthms hsf hprog htabE heqsE hGI hK htabI htabN hGN htabB hGB henc
 
 /-- **all the per-rule lemmas, for the fragment** -/
 theorem cases_frag : Cases M φ encB o kf thms where
-  bv hi := case_bv (encDen hP hnat htab heqs htabE heqsE henc) hi
-  lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE heqsE henc) hprog.sh hsf hev hv hb
-  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE heqsE henc) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
-  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE heqsE henc) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  bv hi := case_bv (encDen hP hnat htab heqs htabE heqsE htabI henc) hi
+  lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf hev hv hb
+  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
   bin {vs n ls t1 t2 t3 i a b x y z} hb ha hb' := by
     have hGo : ∀ t ∈ thmsG, t ∈ thms := fun t ht => hG3 hGI t (hG2 t (List.mem_cons_of_mem _ ht))
     unfold binV at hb
@@ -121,7 +121,7 @@ theorem cases_frag : Cases M φ encB o kf thms where
   cases _ _ _ := R_outside (by decide) (by decide)
   natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
   natS hd hs := case_natS (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hs
-  nil := case_nil (encDen hP hnat htab heqs htabE heqsE henc)
+  nil := case_nil (encDen hP hnat htab heqs htabE heqsE htabI henc)
   prim {vs n as vs' r} _ hpw hp := by
     by_cases hput : n = "put"
     · subst hput; exact case_put acc hP hnat htab heqs hthms hprog.sh htabE (fun t ht => hG3 hGI t (hG2 t ht)) heqsE hpw hp
@@ -136,7 +136,7 @@ theorem cases_frag : Cases M φ encB o kf thms where
       have key : ∀ m ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], m ≠ "put" → m ≠ "rd" →
           m ≠ "len" → m ≠ "len'" → m ∈ outside ∧ m ≠ "Nat.casesOn" := by decide
       exact R_outside (key n hn hput hrd hlen hlenN).1 (key n hn hput hrd hlen hlenN).2
-  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE henc) hprog.sh hsf hprog ha hpw hl hs hb
+  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc) hprog.sh hsf hprog ha hpw hl hs hb
 end sem
 
 /-- **THE GENERAL THEOREM, for the fragment.**  Any emitted program `o`; any stream `ds` that con-leche accepts;

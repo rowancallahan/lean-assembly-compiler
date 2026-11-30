@@ -59,10 +59,13 @@ theorem noNC_spine : ∀ {e : X}, noNC e = true → noNC (ExprSpec.spine e).1 = 
     simpa [ExprSpec.spine] using this
   | .bv _, h | .c _ _, h | .nat _, h | .lam _ _, h | .pi _ _, h | .lt _ _ _ _, h => by simpa [ExprSpec.spine] using h
 
+theorem flat_of_base {s : Sh} (h : baseSh s = true) : flatSh s = true := by
+  cases s <;> simp_all [baseSh, flatSh]
+
 theorem primSig_flat {n : String} {ps : List Sh} {res : Sh} (h : Bridge.Real.VType.primSig n = some (ps, res))
     (hn : n ∉ outside) : flatSh res = true := by
   unfold Bridge.Real.VType.primSig at h
-  split at h <;> (try cases h) <;> simp_all [outside, flatSh]
+  split at h <;> (try cases h) <;> simp_all [outside, flatSh, baseSh]
 
 theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat sig) {rec : List Sh → X → Option Sh}
     {Γ : List Sh} {e : X} {s : Sh} (hnc : noNC e = true) (hx : xshApp sig rec Γ e = some s) : flatSh s = true := by
@@ -111,7 +114,7 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
        done)
     | (split at hx
        · split at hx
-         · rename_i hc; cases hx; exact hc.2.2.2.1
+         · rename_i hc; cases hx; exact flat_of_base hc.2.2.2.1
          · cases hx
        · cases hx
        done)
@@ -251,7 +254,7 @@ theorem general {env : Env} (M : Model V env) (φ : LevelParam → Nat) {encB : 
       ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
   have hR := ev_R hcases hev
   have hS : Same M φ encB (substB [encL inp] (N [.ls] NanoTiny.mainX)) (.l out) :=
-    hR (by simp [valSh, flatSh]) .ls (by decide) hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
+    hR (by simp [valSh, flatSh, baseSh]) .ls (by decide) hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
   rw [N_mainX] at hS
   exact final_of_same hS ρ
 

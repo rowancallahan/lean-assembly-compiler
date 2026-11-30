@@ -50,9 +50,14 @@ def primSig : String → Option (List Sh × Sh)
   | _ => none
 
 /-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`, `Buf`) -/
-def flatSh : Sh → Bool
+def baseSh : Sh → Bool
   | .uw | .nt | .ls | .bf => true
   | _ => false
+
+/-- the shapes the general theorem's values take: base shapes, and pairs of base shapes -/
+def flatSh : Sh → Bool
+  | .p a b => baseSh a && baseSh b
+  | s => baseSh s
 
 /-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 or Nat `<` (the
 instance's operands must be the condition's: no leading unused `have`s) -/
@@ -85,13 +90,14 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
     if ls = [0] ∧ i = .app (.c "instOfNatNat" []) (.nat k) then some .nt else none
   | (.c "ite" ls, [T, c, d, t, f]) => match rec Γ t, rec Γ f with
     | some a, some b =>
-      if a = b ∧ ls = [1] ∧ T = shTy a ∧ flatSh a = true ∧ iteCond (rec Γ) c d = true then some a else none
+      if a = b ∧ ls = [1] ∧ T = shTy a ∧ baseSh a = true ∧ iteCond (rec Γ) c d = true then some a else none
     | _, _ => none
-  | (.c "Prod.mk" _, [_, _, a, b]) => match rec Γ a, rec Γ b with
-    | some sa, some sb => some (.p sa sb)
+  | (.c "Prod.mk" ls, [A, B, a, b]) => match rec Γ a, rec Γ b with
+    | some sa, some sb =>
+      if ls = [0, 0] ∧ A = shTy sa ∧ B = shTy sb ∧ baseSh sa = true ∧ baseSh sb = true then some (.p sa sb) else none
     | _, _ => none
-  | (.c "Prod.casesOn" _, [_, _, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
-    | some (.p l r) => if T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none
+  | (.c "Prod.casesOn" _, [A, B, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
+    | some (.p l r) => if A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none
     | _ => none
   | (.c "Nat.casesOn" _, [_, .bv _, z, .lam _ s]) => match rec Γ z, rec (.nt :: Γ) s with
     | some a, some b => if a = b then some a else none
@@ -372,7 +378,9 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       rw [xsh_apps] at hx; simp only [xshApp, spine_c] at hx
       split at hx
       · rename_i sa sb ha hb
-        cases hx; simp [valSh, ev_sh h1 k sa ha, ev_sh h2 k sb hb]
+        split at hx
+        · cases hx; simp [valSh, ev_sh h1 k sa ha, ev_sh h2 k sb hb]
+        · cases hx
       · cases hx
   | _, _, _, .cases hv hb, k, s, hx => by
     cases k with
