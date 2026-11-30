@@ -69,4 +69,52 @@ theorem bb_step {tab : Tab} {eqs : List (Expr × Expr)} {L0 : List (List Ent)} (
     · rw [find_extG_ne e1] at hf
       rw [hsame _ e1]; exact htr φ ρ _ _ (hd g' hg' p hp hf φ ρ)
 
+theorem recNames_eq (L : List (List Ent)) : recNames L = L.flatten.map Ent.name := by
+  induction L with
+  | nil => rfl
+  | cons g gs ih => simp [recNames, gNames] at ih ⊢; rw [ih]
+
+theorem inj_of_nodup_map {α β : Type} {f : α → β} : ∀ {l : List α}, (l.map f).Nodup →
+    ∀ {x y}, x ∈ l → y ∈ l → f x = f y → x = y
+  | [], _, _, _, h, _, _ => by simp at h
+  | a :: l, hnd, x, y, hx, hy, e => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at hnd
+    rcases List.mem_cons.mp hx with ex | hx' <;> rcases List.mem_cons.mp hy with ey | hy'
+    · rw [ex, ey]
+    · subst ex; exact absurd e.symm (hnd.1 y hy')
+    · subst ey; exact absurd e (hnd.1 x hx')
+    · exact inj_of_nodup_map hnd.2 hx' hy' e
+
+theorem keyUniq_of {L : List (List Ent)} (hnd : (recNames L).Nodup) : KeyUniq L := by
+  intro g hg p hp g' hg' e he hen
+  obtain ⟨e1, he1, hep⟩ := List.mem_filterMap.mp hp
+  cases e1 with
+  | t n s pf => simp at hep
+  | d k T v hint =>
+    simp only [Option.some.injEq] at hep
+    subst hep
+    rw [recNames_eq] at hnd
+    have : e = .d k T v hint := inj_of_nodup_map hnd (List.mem_flatten.mpr ⟨g', hg', he⟩)
+      (List.mem_flatten.mpr ⟨g, hg, he1⟩) (by simpa [Ent.name] using hen)
+    subst this
+    exact List.mem_filterMap.mpr ⟨_, he, rfl⟩
+
+
+/-- a table's sub-table is backed -/
+theorem tabOk_sub {env : Env} {M : Model V env} {T1 T2 : Tab} (h : TabOk M T1)
+    (hs : ∀ n hd, T2 n = some hd → T1 n = some hd) : TabOk M T2 := fun n hd hn => h n hd (hs n hd hn)
+
+/-- `Base` along a step that adds fresh names -/
+theorem base_ext {eqs : List (Expr × Expr)} {env : Env} {M : Model V env} (hb : Base eqs M) {g : List Ent}
+    (hfr : ∀ n ∈ gNames g, env.find? n = none) {M2 : Model V (extG env g)} (hP2 : CvalParams M2)
+    (hnat2 : natLitSupported (extG env g) = true) (heqs2 : EqsOk M2 eqs)
+    (htr : ∀ φ ρ e x, Denotes M.cval env φ ρ e x → Denotes M2.cval (extG env g) φ ρ e x) : Base eqs M2 := by
+  obtain ⟨cC, hfC, hrC, hlC⟩ := hb.fC
+  obtain ⟨cM, hfM, hrM⟩ := hb.fM
+  obtain ⟨⟨c1, f1, r1⟩, ⟨c2, f2, r2⟩, ⟨c3, f3, r3⟩, ⟨c4, f4, r4⟩, ⟨c5, f5, r5⟩, ⟨c6, f6, r6⟩⟩ := hb.gen
+  exact ⟨hP2, hnat2, heqs2, ⟨cC, find_extG hfr hfC, hrC, hlC⟩, ⟨cM, find_extG hfr hfM, hrM⟩,
+    fun φ ρ => (hb.hEq φ ρ).elim fun E h => ⟨E, htr φ ρ _ _ h⟩,
+    ⟨⟨c1, find_extG hfr f1, r1⟩, ⟨c2, find_extG hfr f2, r2⟩, ⟨c3, find_extG hfr f3, r3⟩,
+      ⟨c4, find_extG hfr f4, r4⟩, ⟨c5, find_extG hfr f5, r5⟩, ⟨c6, find_extG hfr f6, r6⟩⟩⟩
+
 end Bridge.Close

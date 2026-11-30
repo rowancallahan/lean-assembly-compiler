@@ -1,11 +1,14 @@
 /- Bridge.Close.LoopDemo (CLOSE-B-LOOPS): the Bool side conditions of `loop_def_step` / `loop_eqs_step` hold on the
 real fuel loop `lp` of `NanoF.oF`, and the step's value, type and statements ARE the generator's
-(`Gen.genDef`'s value under `tr`, `GenNorm.defEqs`' two statements). A failing-on-false `#guard`. -/
+(`Gen.genDef`'s value under `tr`, `GenNorm.defEqs`' two statements). A failing-on-false `#guard`.
+(The Bool form of `succTyped_fold`'s hypotheses was checked on `loop`/`loopl`/`loopi` at f32a6f0; it is removed here
+until CLOSE-B's `Gen` (allSuf, defRecs) is stable again.) -/
 import Bridge.Close.Loop
 import Bridge.Real.NanoF
 
 namespace Bridge.Close
-open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen Bridge.Real Bridge.Real.Engine
+open ConLeche ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen Bridge.Real Bridge.Real.Engine
+open Bridge.Real.NanoDen (nm nm2)
 
 /-- the syntactic checks of the two loop steps for the def `nS` of `o` -/
 def loopCkB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
@@ -34,5 +37,6 @@ def loopCkB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
   | none => false
 
 #guard loopCkB 50 NanoF.oF "lp"
+
 
 end Bridge.Close
