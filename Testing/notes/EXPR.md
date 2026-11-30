@@ -346,3 +346,19 @@ TESTED, not proved; the theorems use `decText` (the reference decoder). Runner b
 **Entry point: stopped at the CHECKED slice (owner).** Proved: `entryD` on rv / armDM / armSail for every `e` with
 `chkD e`. Tested: D = decProg (check_D), and chkD on every front-end-accepted sample. Waiting (ROADMAP): step 5, the
 general printer/parser inverse (chkD for all of emitAll's image), and a proof of D = decProg.
+
+## 10. Later: GenOkF's syntactic half for every accepted program (front-end version; parked by the lead)
+Goal: for every source the front end accepts, the emitted table `o = emitAll …` satisfies DENOTES-4's `progOkB kf o`
+(per def `xsh` + `bodyOkB`, `noPrim`, `noRes`, main `xsh`) and `sigFlatB o` (bridge Gen/Frag @8c43e44), so
+`general_gen_frag` needs no per-program run of those conjuncts. Scope (sent to the lead):
+- Core: mutual over `emit`/`args`: `emit cx bs exp e = some (x, some s) → xsh (sigOf o) k (bs.map psSh) x = some s ∧
+  noNC x`. Case map: const → OfNat rules (k < 2^64); loc → bv (`findSlot` vs `Γ[i]?`); bin → binInst (`binX`'s 7
+  names = `binInst`'s); ite → ite + `iteCond` (`iteX`'s LT / BEq forms, `decHead` names); letE → lt; pair-let →
+  Prod.casesOn; pair → Prod.mk (every `Sh` is flat); call → the sig branch; nil / prim → List.nil / `primSig`
+  (`primInfo` = `primSig`).
+- Program level: `emitXs` rejects duplicate names and `reserved` names, which gives noRes / noPrim and
+  `sigOf o (name d) = sig d`; also `sigTy (piX …)`, `strip (lamX …)`; sigFlatB (all shapes are flat); the main
+  check from `eval_emit`'s `m : [.inp] → .ls` hypotheses; the loop form from `emitDef`'s `Nat.casesOn`.
+- Gaps: `sc n (N Γ x)` for loop bodies (a scope lemma for `GenNorm.N`); a CONTINUE has shape none in `emit` but the
+  def's result in `xsh`, so a non-tail CONTINUE at another shape would need a guard in `emit` (C's output unchanged);
+  fuel `kf` from the term size via `xsh_mono`. Estimate 1000–1500 lines.
