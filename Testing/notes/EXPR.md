@@ -403,3 +403,10 @@ is stated through `DsSpec.LexesD` = lex then `DsSpec.ds` (DsSpec.lean:182), and 
 `t10_sound` (Compile.lean:96) with `ds` containing `noNilLet` (DsSpec.lean:170). So C and the Expr front end agree on
 this class (C was not run on the 54 files; this is from the code, and the M17 regression cases in
 Testing/nano/v2self/fuzz/syntax_regress.py:43,57 record the intended behaviour).
+
+## 13. Round-1 close-out (EXPR-1)
+* `reserved` now contains `instDecidableEqBool` (emitted by `iteX`; a user def of that name was accepted). 6382cc54; corpus: no new rejection; slot 6 PASS.
+* `emitXs` ends with `ddAllB` (every `ite` carries `iteX`'s decision term; NOK-COMPLETE's `DdAll`). 0732d67a; corpus unchanged (431 accepted, E and C included); slot 6 PASS (ChkEmit).
+* Gen/: NamesOk (+ `namesOk_ren`), MidTab, Ann (E1), Calls (`emitXs_calls`, `emitXs_FL`, `emitXs_hdef`), DdAll.
+* FullOk (keep_round1_fullok): FullOkEv target / `fullOkEv_of_kinds`, `itSlice`, FullOkMain `fullOkEv_emitXs`, FullG1–G6 / FullAux* / FullSide / FullTy / FullWf / FullMono helpers.
+* ProgCkN #eval at close-port 635488f4: 481/481 pass (all accepted fz1–3 and small corpus); E and C not finished in the interpreter (stopped at wind-down).
