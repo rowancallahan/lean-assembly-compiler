@@ -694,4 +694,185 @@ theorem thm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
       show upd M.cval cT.name (fun _ => y) m = M.cval m
       rw [hnT]; simp [upd, hb], fun φ ρ e x h => den_ext hfn hnpT _ h⟩
 
+
+/-! ## the loop's minor bodies, from the N-forms -/
+
+section loop
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
+
+/-- the zero minor's body, as `genDef` builds it -/
+def zRemap (p : Nat) (z : X) : X := remap none (fun i => .bv (if i < p then i else i + p)) 0 z
+/-- the succ minor's body, as `genDef` builds it (self-calls `n k` ↦ `ih`) -/
+def sRemap (nS : String) (p : Nat) (s : X) : X :=
+  remap (some (nS, 0, p)) (fun i => .bv (if i = 0 then p + 1 else if i ≤ p then i - 1 else i + p + 1)) 0 s
+/-- the stored value of the loop def `nS` (`tr` of `genDef`'s value) -/
+def loopValX (nS : String) (rest : List Sh) (res : Sh) (z s : X) : Expr :=
+  loopVal (rest.map trS) (trS res) (tr (zRemap rest.length z)) (tr (sRemap nS rest.length s))
+
+/-- the succ minor's body is typed at EVERY `ih` (the N-form of `s` mentions `n` and aux defs that call `n`, so
+this cannot come from `ntr` before `n` exists) -/
+def SuccTyped (M : Model V env) (nS : String) (rest : List Sh) (res : Sh) (s : X) : Prop :=
+  ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (NV P RV k ih : V) (xs : List V),
+    (∀ ρ', Denotes M.cval env φ ρ' natC NV) →
+    (∀ ρ', Denotes M.cval env φ ρ' (piV (rest.map trS) (trS res)) P) →
+    (∀ ρ', Denotes M.cval env φ ρ' (trS res) RV) → k ∈ˢ NV → ih ∈ˢ P → MemL M φ (rest.map trS) xs →
+    ∃ Y, Denotes M.cval env φ (pushAll xs.reverse (push ih (push k ρ))) (tr (sRemap nS rest.length s)) Y ∧ Y ∈ˢ RV
+
+variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+  (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+  (htabPr : tab (nm "Prod") = some GenIte.prodHead) {cC : ConstantInfo}
+  (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hlpC : cC.toConstantVal.levelParams = pcN)
+  (sig : String → Option (List Sh × Sh)) (kf K : Nat) (rest : List Sh) (res : Sh)
+include hP hnat htab heqs htabPr hfC hlpC
+
+/-- the zero body: the N-form's value (fuel `f`) is the zero minor's body's value -/
+theorem zero_body (z : X) (hokz : nok sig kf K tab eqs (Sh.nt :: rest).reverse z = true)
+    (hdelz : ADel M sig kf (Sh.nt :: rest).reverse z)
+    (htyz : tyOk tab eqs ((Sh.nt :: rest).reverse.map trS) K (N (Sh.nt :: rest).reverse z) (trS res) = true)
+    (hwz : EngineLam.wfk rest.length (tr z) = true)
+    {φ : LevelParam → Nat} {NV Z0 SU RV : V} (hN : NatSem M φ NV Z0 SU)
+    (hR : ∀ ρ, Denotes M.cval env φ ρ (trS res) RV) (ρ : BVarIdx → V) (f : V) (hf : f ∈ˢ NV) (xs : List V)
+    (hm : MemL M φ (rest.map trS) xs) :
+    ∃ Y, Denotes M.cval env φ (pushAll xs.reverse (push f ρ)) (N (Sh.nt :: rest).reverse z) Y ∧ Y ∈ˢ RV ∧
+      ∀ ρ', Denotes M.cval env φ (pushAll xs.reverse ρ') (tr (zRemap rest.length z)) Y := by
+  have hm' : MemL M φ ((Sh.nt :: rest).map trS) (f :: xs) := .cons hN.dN hf hm
+  have hΓ := hm'.gamma (ρ := ρ)
+  rw [← List.map_reverse] at hΓ
+  obtain ⟨Y, SV, dY, dSV, hY⟩ := sound hP hnat htab heqs hΓ (tyOk_sound htyz)
+  rw [Denotes_functional dSV (hR _)] at hY
+  have dtr := ntr hP hnat htab heqs (htab _ _ htabPr) hfC hlpC sig kf K φ z _ _ hokz hdelz hΓ _ dY
+  rw [pushAll_cons] at dY dtr
+  refine ⟨Y, dY, hY, fun ρ' => ?_⟩
+  have hl : rest.length = xs.length := by simpa using hm.length
+  have dmv : Denotes M.cval env φ
+      (fun i => pushAll xs.reverse ρ' (if i < rest.length then i else i + rest.length)) (tr z) Y :=
+    EngineLam.den_move hwz (fun i hi => by
+      simp only [hi, ite_true]; exact pushAll_lt _ _ _ i (by simpa [hl] using hi)) dtr
+  exact den_remap none _ (fun i => if i < rest.length then i else i + rest.length) (fun _ => rfl) z 0 _ _ Y
+    ⟨fun i hi => absurd hi (Nat.not_lt_zero i), fun j => rfl, fun n k ih h => by cases h⟩ dmv
+
+/-- the succ body: the N-form's value at (`k`, args, fuel `succ k`) is the succ minor's body's value where `ih` is
+`F k`, `F` the loop def's value -/
+theorem succ_body (nS : String) (s : X)
+    (hoks : nok sig kf K tab eqs (.nt :: (Sh.nt :: rest).reverse) s = true)
+    (hdels : ADel M sig kf (.nt :: (Sh.nt :: rest).reverse) s)
+    (htys : tyOk tab eqs ((.nt :: (Sh.nt :: rest).reverse).map trS) K (N (.nt :: (Sh.nt :: rest).reverse) s)
+      (trS res) = true)
+    (hws : EngineLam.wfk (rest.length + 1) (tr s) = true)
+    {φ : LevelParam → Nat} {NV Z0 SU RV : V} (hN : NatSem M φ NV Z0 SU)
+    (hR : ∀ ρ, Denotes M.cval env φ ρ (trS res) RV) (F : V)
+    (hF : ∀ ρ Yc, Denotes M.cval env φ ρ (.const (trName nS) []) Yc → Yc = F)
+    (ρ : BVarIdx → V) (k : V) (hk : k ∈ˢ NV) (xs : List V) (hm : MemL M φ (rest.map trS) xs) :
+    ∃ Y, Denotes M.cval env φ (push k (pushAll xs.reverse (push (app SU k) ρ)))
+        (N (.nt :: (Sh.nt :: rest).reverse) s) Y ∧ Y ∈ˢ RV ∧
+      ∀ ρ', Denotes M.cval env φ (pushAll xs.reverse (push (app F k) (push k ρ')))
+        (tr (sRemap nS rest.length s)) Y := by
+  have hm' : MemL M φ ((Sh.nt :: rest).map trS) (app SU k :: xs) := .cons hN.dN (hN.hS k hk) hm
+  have hΓ0 := hm'.gamma (ρ := ρ)
+  rw [← List.map_reverse] at hΓ0
+  have hΓ := gamma_cons (s := .nt) hΓ0 hN.dN hk
+  obtain ⟨Y, SV, dY, dSV, hY⟩ := sound hP hnat htab heqs hΓ (tyOk_sound htys)
+  rw [Denotes_functional dSV (hR _)] at hY
+  have dtr := ntr hP hnat htab heqs (htab _ _ htabPr) hfC hlpC sig kf K φ s _ _ hoks hdels hΓ _ dY
+  rw [pushAll_cons] at dY dtr
+  refine ⟨Y, dY, hY, fun ρ' => ?_⟩
+  have hl : rest.length = xs.length := by simpa using hm.length
+  have hlr : xs.reverse.length = rest.length := by simp [hl]
+  have eK : pushAll xs.reverse (push (app F k) (push k ρ')) (rest.length + 1) = k := by
+    rw [← hlr, pushAll_ge]; rfl
+  have eG : pushAll xs.reverse (push (app F k) (push k ρ')) rest.length = app F k := by
+    rw [← hlr]; exact pushAll_len _ _ _
+  have dmv : Denotes M.cval env φ (fun i => pushAll xs.reverse (push (app F k) (push k ρ'))
+      (if i = 0 then rest.length + 1 else if i ≤ rest.length then i - 1 else i + rest.length + 1)) (tr s) Y :=
+    EngineLam.den_move hws (fun i hi => by
+      cases i with
+      | zero => simp only [ite_true]; rw [eK]; rfl
+      | succ i =>
+        have h1 : i + 1 ≤ rest.length := by omega
+        simp only [Nat.add_one_ne_zero, ite_false, h1, ite_true, Nat.add_sub_cancel]
+        exact pushAll_lt _ _ _ i (by rw [hlr]; omega)) dtr
+  refine den_remap (some (nS, 0, rest.length)) _
+    (fun i => if i = 0 then rest.length + 1 else if i ≤ rest.length then i - 1 else i + rest.length + 1)
+    (fun _ => rfl) s 0 _ _ Y ⟨fun i hi => absurd hi (Nat.not_lt_zero i), fun j => rfl, fun n k' ih h ρ'' Yc hYc => ?_⟩ dmv
+  cases h
+  rw [hF ρ'' Yc hYc]
+  show app F (pushAll xs.reverse (push (app F k) (push k ρ')) (rest.length + 1)) = _
+  rw [eK]; exact eG.symm
+
+end loop
+
+
+/-! ## the two steps -/
+
+section steps
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
+
+/-- the checks on a loop def `nS : nt → rest → res`, zero body `z`, succ body `s` -/
+structure LoopCk (M : Model V env) (tab : Tab) (eqs : List (Expr × Expr))
+    (sig : String → Option (List Sh × Sh)) (kf K : Nat) (nS : String) (rest : List Sh) (res : Sh) (z s : X)
+    (ru : Name) (cR cC : ConstantInfo) : Prop where
+  htabPr : tab (nm "Prod") = some GenIte.prodHead
+  hfC : env.find? (nm2 "Prod" "casesOn") = some cC
+  hlpC : cC.toConstantVal.levelParams = pcN
+  hfR : env.find? (nm2 "Nat" "rec") = some cR
+  hrmR : cR.toConstantVal.type.resetMeta = nrecTyD ru
+  hlpR : cR.toConstantVal.levelParams = [ru]
+  hT : ∀ sh ∈ rest, tyOk tab eqs [] K (trS sh) (.sort L1) = true
+  hres : tyOk tab eqs [] K (trS res) (.sort L1) = true
+  hokz : nok sig kf K tab eqs (Sh.nt :: rest).reverse z = true
+  hdelz : ADel M sig kf (Sh.nt :: rest).reverse z
+  htyz : tyOk tab eqs ((Sh.nt :: rest).reverse.map trS) K (N (Sh.nt :: rest).reverse z) (trS res) = true
+  /-- `z` does not mention the fuel -/
+  hwz : EngineLam.wfk rest.length (tr z) = true
+  hwZ : EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap rest.length z))) = true
+  hwS : EngineLam.wfk 0 (Gen.lamV (natC :: piV (rest.map trS) (trS res) :: rest.map trS)
+    (tr (sRemap nS rest.length s))) = true
+  hS : SuccTyped M nS rest res s
+
+variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
+  (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+  {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {rest : List Sh} {res : Sh} {z s : X}
+  {ru : Name} {cR cC : ConstantInfo}
+include hP hnat htab heqs
+
+theorem loopHyp_of (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC) {NV Z0 SU : V}
+    (hN : ∀ ψ, NatSem M ψ NV Z0 SU) (φ : LevelParam → Nat) :
+    ∃ RV P, LoopHyp M φ NV Z0 SU ru cR (rest.map trS) (trS res) (tr (zRemap rest.length z))
+      (tr (sRemap nS rest.length s)) RV P ∧ RV ∈ˢ univ 1 := by
+  obtain ⟨RV, hR, hRU⟩ := closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS res) c.hres
+  have hRs1 : ∀ T ∈ rest.map trS, ∃ A, (∀ ρ, Denotes M.cval env φ ρ T A) ∧ A ∈ˢ univ 1 := fun T hT => by
+    obtain ⟨sh, hsh, rfl⟩ := List.mem_map.mp hT
+    exact closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS sh) (c.hT sh hsh)
+  obtain ⟨P, hPi, hPU⟩ := piV_den1 hR hRU _ hRs1
+  refine ⟨RV, P, ⟨hN, c.hfR, c.hrmR, c.hlpR, fun T hT => (hRs1 T hT).imp fun A h => h.1, hR, hPi, hPU, c.hwZ,
+    c.hwS, fun ρ xs hm => ?_, fun ρ k ih xs hk hih hm => c.hS φ ρ NV P RV k ih xs (hN φ).dN hPi hR hk hih hm⟩, hRU⟩
+  obtain ⟨Y, -, hY, d⟩ := zero_body hP hnat htab heqs c.htabPr c.hfC c.hlpC sig kf K rest res z c.hokz c.hdelz
+    c.htyz c.hwz (hN φ) hR ρ Z0 (hN φ).hZ xs hm
+  exact ⟨Y, d ρ, hY⟩
+
+/-- **the loop def step**: the fuel loop `nS`, with its ORIGINAL value (the `Nat.rec` translation), extends the model
+δ-faithfully -/
+theorem loop_def_step (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC) (hint : ReducibilityHint)
+    (hfn : env.find? (trName nS) = none) (hnF : trName nS ≠ falseName) (hnE : trName nS ≠ eqName)
+    (hw : EngineLam.wfk 0 (loopValX nS rest res z s) = true)
+    (hwT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
+    (he : ecl (loopValX nS rest res z s) = true) (heT : ecl (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
+    (hnoC : ∀ p ∈ eqs, noC (trName nS) p.1 = true) :
+    let v := loopValX nS rest res z s
+    let T := piV ((Sh.nt :: rest).map trS) (trS res)
+    ∃ M1 : Model V (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)), CvalParams M1 ∧
+      natLitSupported (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) = true ∧ TabOk M1 tab ∧ EqsOk M1 eqs ∧
+      (∀ m, m ≠ trName nS → M1.cval m = M.cval m) ∧
+      (∀ φ ρ e x, Denotes M.cval env φ ρ e x →
+        Denotes M1.cval (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) φ ρ e x) ∧
+      (∀ φ ρ, Denotes M1.cval (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) φ ρ (.const (trName nS) [])
+        (M1.cval (trName nS) φ)) ∧
+      ∀ φ ρ, Denotes M1.cval (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) φ ρ v (M1.cval (trName nS) φ) := by
+  intro v T
+  obtain ⟨NV, Z0, SU, hN⟩ := natSem hP hnat
+  obtain ⟨RV, P, h, -⟩ := loopHyp_of hP hnat htab heqs c hN (fun _ => 0)
+  exact def_step hP hnat htab heqs (trName nS) T v hint hfn hnF hnE hw hwT he heT hnoC (loop_val_typed h _)
+
+end steps
+
 end Bridge.Close
