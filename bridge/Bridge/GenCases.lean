@@ -116,6 +116,49 @@ theorem den_litS {M : Model V env} {φ ρ} {k : Nat} {X : V} :
   · intro h; cases h with | natLit h => exact h
   · intro h; exact .natLit h
 
+theorem substB_comp {A B : List Expr} : ∀ {k : Nat} {e : Expr}, sc k e = true → k ≤ B.length →
+    substB A (substB B e) = substB (B.map (substB A)) e
+  | _, .bvar j, h, hk => by
+    simp only [sc, decide_eq_true_eq] at h
+    have hj : j < B.length := by omega
+    simp [substB, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
+  | _, .sort _, _, _ | _, .const _ _, _, _ | _, .lit (.natVal _), _, _ => rfl
+  | _, .app f a, h, hk => by
+    simp only [sc, Bool.and_eq_true] at h
+    simp only [substB, substB_comp h.1 hk, substB_comp h.2 hk]
+  | _, .lit (.strVal _), h, _ | _, .fvar _ _, h, _ | _, .lam _ _ _, h, _ | _, .forallE _ _ _, h, _
+  | _, .letE _ _ _, h, _ | _, .proj _ _ _, h, _ => by simp [sc] at h
+
+/-- substitution respects pointwise-equal denotations (binder-free, scoped) -/
+theorem den_substB_congr {M : Model V env} {φ ρ} {A B : List Expr} (hl : A.length = B.length)
+    (hAB : ∀ (j : Nat) (a b : Expr), A[j]? = some a → B[j]? = some b → ∀ X, Denotes M.cval env φ ρ a X → Denotes M.cval env φ ρ b X) :
+    ∀ {k : Nat} {e : Expr} {X : V}, sc k e = true → k ≤ A.length →
+      Denotes M.cval env φ ρ (substB A e) X → Denotes M.cval env φ ρ (substB B e) X
+  | _, .bvar j, X, h, hk, d => by
+    simp only [sc, decide_eq_true_eq] at h
+    have hjA : j < A.length := by omega
+    have hjB : j < B.length := by omega
+    simp only [substB, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjA, List.getElem?_eq_getElem hjB,
+      Option.getD_some] at d ⊢
+    exact hAB j _ _ (List.getElem?_eq_getElem hjA) (List.getElem?_eq_getElem hjB) X d
+  | _, .sort _, _, _, _, d | _, .const _ _, _, _, _, d | _, .lit (.natVal _), _, _, _, d => d
+  | _, .app f a, X, h, hk, d => by
+    simp only [sc, Bool.and_eq_true] at h
+    simp only [substB] at d ⊢
+    cases d with
+    | app hf ha => exact .app (den_substB_congr hl hAB h.1 hk hf) (den_substB_congr hl hAB h.2 hk ha)
+  | _, .lit (.strVal _), _, h, _, _ | _, .fvar _ _, _, h, _, _ | _, .lam _ _ _, _, h, _, _
+  | _, .forallE _ _ _, _, h, _, _ | _, .letE _ _ _, _, h, _, _ | _, .proj _ _ _, _, h, _, _ => by simp [sc] at h
+
+theorem lookup_progOf : ∀ {o : List (String × X × X)} {n : String} {body : X},
+    (progOf o).lookup n = some body → ∃ ty, o.lookup n = some (ty, body)
+  | [], _, _, h => by simp [progOf] at h
+  | (m, ty, v) :: o, n, body, h => by
+    simp only [progOf, List.map_cons, List.lookup_cons] at h ⊢
+    split at h
+    · cases h; exact ⟨ty, rfl⟩
+    · exact lookup_progOf (o := o) h
+
 section
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
