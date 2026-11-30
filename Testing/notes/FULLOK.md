@@ -4,8 +4,8 @@ For `emitXs src = .ok o`, `o' := renameProg o`, each owner proves ONE slice (all
 
 | slice | statement | owner | status |
 |---|---|---|---|
-| aux | `Ev2 fun K kf => KindOk K kf o' RK.isAux` | CLOSE-PORT (from `auxStepB_of`, Close/FullAuxK) | open |
-| cs  | `Ev2 fun K kf => KindOk K kf o' RK.isCs`  | CLOSE-PORT | open |
+| aux | `aux_slice` (Close/FullPEv) | CLOSE-PORT | DONE |
+| cs  | `cs_slice` (Close/FullPEv) | CLOSE-PORT | DONE |
 | pd  | `Ev2 fun K kf => KindOk K kf o' RK.isPd`  | ALT-A (ENTRY-SRC: hty, haux) | open |
 | it  | `itSlice o'` | EXPR-1 | DONE |
 | lp  | `Ev2 fun K kf => LpOk K kf o'` | ALT-C | open |
