@@ -68,3 +68,37 @@ theorem deqHeads_ren {o : List (String × X × X)} (hdot : ∀ e ∈ o, '.' ∉ 
   · rfl
 
 end Bridge.Close
+
+namespace Bridge.Close
+open ConLeche Bridge Bridge.Real ExprSpec Bridge.GenNorm
+
+theorem closeName_root {n : Name} {r : String} (h : nameRoot n = some r)
+    (hr : r = "nanoProg" ∨ r = "m") : closeName n = true := by
+  unfold closeName; rw [h]; rcases hr with rfl | rfl <;> simp
+
+theorem nameRoot_str {d : Name} (s : String) (hd : d ≠ .anonymous) : nameRoot (d.str s) = nameRoot d := by
+  cases d with
+  | anonymous => exact absurd rfl hd
+  | str p q => rfl
+  | num p q => rfl
+
+/-- the renamed defs' names have root `nanoProg` or `m` -/
+theorem root_ren {a : String} (h : '.' ∉ a.toList) :
+    ∃ r, nameRoot (trName (Gen.renS a)) = some r ∧ (r = "nanoProg" ∨ r = "m") := by
+  rw [Gen.trName_renS h]
+  split
+  · rename_i hm; exact ⟨a, rfl, Or.inr hm⟩
+  · exact ⟨"nanoProg", rfl, Or.inl rfl⟩
+
+/-- an aux name at a renamed def is a record name -/
+theorem closeName_isAt {a : String} (h : '.' ∉ a.toList) {j : Nat} {m : Name}
+    (hm : IsAt (trName (Gen.renS a)) j m) : closeName m = true := by
+  obtain ⟨r, hr, hr'⟩ := root_ren h
+  have hd : trName (Gen.renS a) ≠ .anonymous := by
+    rw [Gen.trName_renS h]; split <;> exact Name.noConfusion
+  refine closeName_root (r := r) ?_ hr'
+  unfold IsAt kname kbname at hm
+  rcases hm with rfl | rfl | rfl <;>
+    rw [nameRoot_str _ (Name.noConfusion), nameRoot_str _ hd, hr]
+
+end Bridge.Close
