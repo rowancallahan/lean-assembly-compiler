@@ -125,7 +125,7 @@ theorem case_rd {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {r 
     all_goals first
       | (simp_all; done)
       | (cases hp; exact ⟨_, _, rfl, rfl⟩)
-  refine R_call_intro (by decide) (fun hfl sh hnc hx haux ρ => ?_)
+  refine R_call_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -134,12 +134,13 @@ theorem case_rd {vs : List ExprSpec.V} {as : List X} {vs' : List ExprSpec.V} {r 
     · exact absurd (hps.noPrim "rd" (by simp [hsig])) (by simp [VType.primSig])
     · rw [noNC_apps] at hnc
       simp only [noNC, outside, Bool.and_eq_true] at hnc
-      have hauxa : ∀ a ∈ as, ∀ t ∈ auxEqs (sigOf o) (k + 1) (vs.map valSh) a, t ∈ thms := by
-        intro a ha' t ht
+      have hauxa : ∀ q ∈ spArgs ii (.c "rd" []) as, ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1,
+          t ∈ thms := by
+        intro q hq t ht
         apply haux t
         rw [auxEqs_spine_eq (n := "rd") (by decide) as (.c "rd" []) rfl]
-        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha', ht⟩)
-      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ hpw hnc.2 hm hauxa
+        exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨q, hq, ht⟩)
+      obtain ⟨xs, dterm, denc⟩ := pw_den rfl hfl ρ dd (spArgs_fst ii as (.c "rd" [])) hpw hnc.2 hm hauxa
       have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
         (TabMono.conv_mono2 htabE heqsE (Conv.mono hG (conv_rdG ob i.toNat i.toNat_lt)))
