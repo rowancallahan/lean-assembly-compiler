@@ -164,8 +164,9 @@ def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) : Nat 
       | none => []
     | _ => []
   | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
+    -- (the decision term `dd` contributes no aux equations: `N` replaces it by `decOf (N c) (N dd)`, which keeps
+    -- only `dd`'s head when `iteCond` holds, so names made inside `dd` are never referenced)
     auxEqs sig k d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
-      auxEqs sig k d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd ++
     match xsh sig k Γ t with
     | some s => auxThm (kbname d i true) Γ s (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t) ::
         auxThm (kbname d i false) Γ s (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f) ::
