@@ -759,3 +759,7 @@ if Nano/{Lexer,Parser,Ownership,Codegen,Main} compiler source uses anything outs
   the RISC-V `instruction` has 353). The fix exists upstream (Sail `split_datatype_constructors`, 2026-11-25): regenerate the model with Sail >= 996bda4 (about 1-2 days, new provenance row).
 * **ARM, DeepMind first, moves to 4.35** (con-leche's toolchain): `Blocks.ExprDM` builds on 4.35.0-rc3 (with the `e40_2` fix); the one-theorem composition `JointDM.joint_dm`
   (Main/JointDM.lean on keep_round1_main-dm) = `Joint.joint_gen_loaded` + `C_correct_native_release_armDM`. Sail ARM follows (`Armv9Core` builds on 4.35).
+
+## Trusted tools, for now (owner decision, 2026-11-30, relayed by the lead)
+Trusted for the current stage: the **Lean kernel**, the **Lean elaborator**, the **Lean compiler**, **lean4export**, and **the con-leche binary's run on the fixed prelude (once)**.
+Later: a kernel-proved acceptance of the prelude, and bootstrapping our own tools (replacing the trusted exporter/checker runs).
