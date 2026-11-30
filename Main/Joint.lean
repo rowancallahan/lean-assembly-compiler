@@ -78,7 +78,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
     (accPre : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : Close.PreOk pre = true) {K kf : Nat}
     (hok : Close.ProgCk K kf e = true)
-    (hIdeq : ∀ M : Model V envPre, CvalParams M → HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
+    (hIdeq : ∀ M : Model V envPre, CvalParams M → Bridge.Real.Engine.HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
     ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
       (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
