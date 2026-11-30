@@ -93,4 +93,13 @@ main denotes.
   * (C) `leanexport Joint -- Joint.nano_correct`: 14,036,055 lines, sha256 `1874c71d…`;
     `con-leche --verified` accepted 41,838 declarations, check 68.7 s, peak RSS 1.56 GiB.
   * `leanexport` must be on PATH (toolchain bin) for the script.
-* (1)–(5) clean runs: requested from PIPE-4.
+* (1)–(5) clean runs (PIPE-4, keep_round1_separation @092d2947, bridge/.lake/build and Main/.lake/build deleted
+  first):
+  1. `lake build Joint`: PASS, 579 s.
+  2. axioms, standard only, for nano_close, nano_close_loaded, nano_correct, nano_correct_loaded, nano_theorem,
+     nano_theorem_loaded, nano_correct_lean, ev_exists, `EmittedModel.out_unique`, `Close.encL_sep`.
+  3. `leanchecker --fresh Joint`: PASS, 506 s.
+  4. `lake build BridgeReal`: PASS, 346 s.
+  5. CloseE2E: PASS, 36 s. 16/16 programs `ProgCkN true; ProgCkE true`; `PreOk true`; closePre 2451 declarations,
+     which install 2837 constants (check 6).
+  ALL 7 CHECKS PASS on @092d2947, i.e. on 5d2cffd6 + separation.
