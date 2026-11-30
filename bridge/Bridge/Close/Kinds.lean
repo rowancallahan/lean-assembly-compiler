@@ -25,7 +25,7 @@ inductive RK where
 def csStmt (envTs : List Expr) (A B S rhs : Expr) (k : Name) : Expr :=
   piV (envTs ++ [A, B]) (eqE L1 S (apps (.const k []) (GenNorm.bvarsE2 envTs.length ++ [mkTe A B (.bvar 1) (.bvar 0)])) rhs)
 def pdStmt (ps : List Sh) (res : Sh) (b : X) (n : Name) : Expr :=
-  piV (ps.map trS) (eqE L1 (trS res) (apps (.const n []) (bvarsE ps.length)) (N ps.reverse b))
+  piV (ps.map trS) (eqE L1 (trS res) (apps (.const n []) (bvarsE ps.length)) (N n 0 ps.reverse b))
 
 /-- the def and theorem of a pair kind (the theorem's proof term is not read: its truth is proved) -/
 def RK.toG : RK → List Ent
@@ -62,10 +62,10 @@ def pdB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Opti
     (L0 : List (List Ent)) (ps : List Sh) (res : Sh) (b : X) (n en : Name) : Bool :=
   tab (nm "Prod") == some GenIte.prodHead && deqB tab eqs K &&
   en != n && n != falseName && n != eqName && en != falseName && en != eqName &&
-  nok sig kf K tab eqs ps.reverse b &&
-  (auxRecs sig kf ps.reverse b).all (fun p => p.1 != n &&
+  nok sig kf K tab eqs n 0 ps.reverse b &&
+  (auxRecs sig kf n 0 ps.reverse b).all (fun p => p.1 != n &&
     (match tab p.1 with | some h => h.ps.isEmpty | none => false) && L0.any (fun g => (defsOf g).contains p)) &&
-  tyOk tab eqs (ps.reverse.map trS) K (N ps.reverse b) (trS res) &&
+  tyOk tab eqs (ps.reverse.map trS) K (N n 0 ps.reverse b) (trS res) &&
   ps.all (fun s => tyOk tab eqs [] K (trS s) (.sort L1)) && tyOk tab eqs [] K (trS res) (.sort L1) &&
   EngineLam.wfk 0 (Gen.lamV (ps.map trS) (tr b)) && EngineLam.wfk 0 (piV (ps.map trS) (trS res)) &&
   EngineLam.wfk 0 (pdStmt ps res b n) &&
@@ -147,7 +147,7 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
       simp only [Bool.and_eq_true] at this
       obtain ⟨⟨h1, h2⟩, h3⟩ := this
       exact ⟨hdeq t ht, tyOk_sound h1, tyOk_sound h2, tyOk_sound h3⟩
-    have hadel : ADel M sig kf ps.reverse b := by
+    have hadel : ADel M sig kf n 0 ps.reverse b := by
       intro p hp
       obtain ⟨-, hh, hr⟩ := hdel p hp
       cases ht : tab p.1 with
@@ -162,7 +162,7 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
         obtain ⟨g, hgL, hpg⟩ := List.any_eq_true.mp hr
         refine ⟨dC, fun φ ρ => hd g hgL p (List.elem_iff.mp hpg) (const_found (dC φ ρ)) φ ρ⟩
     exact pairOut (pdef_step hb.hP hb.hnat htab hb.heqs hst hthms hPr hfC hlC hb.hEq sig kf K
-      ps res b n en hint hk hn hne hnF hnE heF heE (ne_found hfC hk) hok hadel (fun p hp => (hdel p hp).1) hty hT hres
+      ps res b n en hint n 0 hk hn hne hnF hnE heF heE (ne_found hfC hk) hok hadel (fun p hp => (hdel p hp).1) hty hT hres
       hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp))
   | .it s, hx, hfr =>
     simp only [kindB, itB, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx

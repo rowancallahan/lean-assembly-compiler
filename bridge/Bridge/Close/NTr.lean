@@ -1,5 +1,6 @@
 /- Bridge.Close.NTr (CLOSE-B): **the normalizer is sound for the ORIGINAL terms**, in a model where the aux defs
-are valued by their stored values (δ): `Denotes (N Γ e) Y → Denotes (tr e) Y`.
+are valued by their stored values (δ): `Denotes (N d i Γ e) Y → Denotes (tr e) Y` (`d i`: def name and preorder
+index, the position names of GenNorm).
 
 This gives (d) and (e) for a program def at once:
 * the original value denotes, with the membership coming from the N-form's typing (Thm.ok); and
@@ -92,54 +93,68 @@ theorem gamma_cons {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx →
 section
 variable (sig : String → Option (List Sh × Sh)) (kf K : Nat) (tab : Tab) (eqs : List (Expr × Expr))
 
-/-- the per-node check (casesOn and ite nodes: not yet covered) -/
-def nok : List Sh → X → Bool
-  | _, .bv _ | _, .c _ _ | _, .nat _ | _, .lam _ _ | _, .pi _ _ => true
-  | Γ, .lt _ t v b => match xsh sig kf Γ v with
+/-- the per-node check, at def `d` and preorder index `i` (positions as in `N`) -/
+def nok (d : Name) : Nat → List Sh → X → Bool
+  | _, _, .bv _ | _, _, .c _ _ | _, _, .nat _ | _, _, .lam _ _ | _, _, .pi _ _ => true
+  | i, Γ, .lt _ t v b => match xsh sig kf Γ v with
     | some sv => match xsh sig kf (sv :: Γ) b with
-      | some sb => decide (t = shTy sv) && nok Γ v && nok (sv :: Γ) b &&
-          tyOk tab eqs (Γ.map trS) K (N Γ v) (trS sv) &&
-          tyOk tab eqs ((sv :: Γ).map trS) K (N (sv :: Γ) b) (trS sb) &&
-          EngineLam.wfk (Γ.length + 1) (N (sv :: Γ) b)
+      | some sb => decide (t = shTy sv) && nok d (i + 1 + size t) Γ v && nok d (i + 1 + size t + size v) (sv :: Γ) b &&
+          tyOk tab eqs (Γ.map trS) K (N d (i + 1 + size t) Γ v) (trS sv) &&
+          tyOk tab eqs ((sv :: Γ).map trS) K (N d (i + 1 + size t + size v) (sv :: Γ) b) (trS sb) &&
+          EngineLam.wfk (Γ.length + 1) (N d (i + 1 + size t + size v) (sv :: Γ) b)
       | none => false
     | none => false
-  | Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
+  | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
     match xsh sig kf Γ v with
     | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
       | some sb => decide (ls = [1, 0, 0] ∧ A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r ∧
-            Mo = .lam (shTy (.p l r)) (shTy sb)) && nok Γ v && nok (r :: l :: Γ) body &&
-          tyOk tab eqs (Γ.map trS) K (N Γ v) (trS (.p l r)) &&
-          tyOk tab eqs ((r :: l :: Γ).map trS) K (N (r :: l :: Γ) body) (trS sb) &&
-          EngineLam.wfk (Γ.length + 2) (N (r :: l :: Γ) body) && lf (N (r :: l :: Γ) body) &&
+            Mo = .lam (shTy (.p l r)) (shTy sb)) &&
+          nok d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v &&
+          nok d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body &&
+          tyOk tab eqs (Γ.map trS) K (N d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v)
+            (trS (.p l r)) &&
+          tyOk tab eqs ((r :: l :: Γ).map trS) K (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body) (trS sb) &&
+          EngineLam.wfk (Γ.length + 2) (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body) &&
+          lf (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body) &&
           tyOk tab eqs [] K (trS sb) (.sort (.succ .zero))
       | none => false
     | _ => false
-  | Γ, .app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f =>
-    decOk tab eqs (Γ.map trS) K (N Γ c) (N Γ d) && nok Γ c && nok Γ d && nok Γ t && nok Γ f &&
-      EngineLam.wfk Γ.length (N Γ t) && EngineLam.wfk Γ.length (N Γ f)
-  | Γ, .app f a => nok Γ f && nok Γ a
+  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
+    decOk tab eqs (Γ.map trS) K (N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c)
+        (N d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd) &&
+      nok d (i + 4 + size (.app (.c "ite" ls) T)) Γ c && nok d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd &&
+      nok d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t &&
+      nok d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f &&
+      EngineLam.wfk Γ.length (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t) &&
+      EngineLam.wfk Γ.length (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
+  | i, Γ, .app f a => nok d (i + 1) Γ f && nok d (i + 1 + size f) Γ a
 end
 
-/-- the aux defs reachable in `e`, each with its stored value (`Gen.auxValue` form) -/
-def auxRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) : List Sh → X → List (Name × Expr)
-  | Γ, e@(.lt _ _ v b) => match xsh sig kf Γ v with
-    | some sv => (kname Γ e, Gen.lamV ((sv :: Γ).map trS).reverse (N (sv :: Γ) b)) ::
-        (auxRecs sig kf Γ v ++ auxRecs sig kf (sv :: Γ) b)
+/-- the aux defs reachable in `e` at def `d`, index `i`, each with its stored value (`Gen.auxValue` form) -/
+def auxRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) : Nat → List Sh → X → List (Name × Expr)
+  | i, Γ, .lt _ t v b => match xsh sig kf Γ v with
+    | some sv => (kname d i, Gen.lamV ((sv :: Γ).map trS).reverse (N d (i + 1 + size t + size v) (sv :: Γ) b)) ::
+        (auxRecs sig kf d (i + 1 + size t) Γ v ++ auxRecs sig kf d (i + 1 + size t + size v) (sv :: Γ) b)
     | none => []
-  | Γ, e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) v) (.lam _ (.lam _ body))) =>
+  | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
     match xsh sig kf Γ v with
     | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
-      | some sb => (kname Γ e, Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
-            (caseBody (trS l) (trS r) (trS sb) (N (r :: l :: Γ) body))) ::
-          (auxRecs sig kf Γ v ++ auxRecs sig kf (r :: l :: Γ) body)
+      | some sb => (kname d i, Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
+            (caseBody (trS l) (trS r) (trS sb) (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body))) ::
+          (auxRecs sig kf d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v ++
+            auxRecs sig kf d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body)
       | none => []
     | _ => []
-  | Γ, e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>
-    (kbname Γ e true, Gen.lamV (Γ.map trS).reverse (N Γ t)) ::
-    (kbname Γ e false, Gen.lamV (Γ.map trS).reverse (N Γ f)) ::
-    (auxRecs sig kf Γ c ++ auxRecs sig kf Γ d ++ auxRecs sig kf Γ t ++ auxRecs sig kf Γ f)
-  | Γ, .app f a => auxRecs sig kf Γ f ++ auxRecs sig kf Γ a
-  | _, _ => []
+  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
+    (kbname d i true, Gen.lamV (Γ.map trS).reverse (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t)) ::
+    (kbname d i false, Gen.lamV (Γ.map trS).reverse
+      (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)) ::
+    (auxRecs sig kf d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
+      auxRecs sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd ++
+      auxRecs sig kf d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t ++
+      auxRecs sig kf d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
+  | i, Γ, .app f a => auxRecs sig kf d (i + 1) Γ f ++ auxRecs sig kf d (i + 1 + size f) Γ a
+  | _, _, _ => []
 
 /-- δ for a list of aux defs -/
 def Del (M : Model V env) (L : List (Name × Expr)) : Prop :=
@@ -157,8 +172,9 @@ theorem Del_append {M : Model V env} {L1 L2 : List (Name × Expr)} : Del M (L1 +
     fun h p hp => hp.elim (h.1 p) (h.2 p)⟩
 
 /-- the δ of the aux defs reachable in `e` -/
-def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) (Γ : List Sh) (e : X) : Prop :=
-  Del M (auxRecs sig kf Γ e)
+def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) (i : Nat) (Γ : List Sh)
+    (e : X) : Prop :=
+  Del M (auxRecs sig kf d i Γ e)
 
 /-- the casesOn / ite node patterns of `N` -/
 def isCasesP : X → Bool
@@ -179,15 +195,15 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
     {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
     (hprH : HeadSem M (nm "Prod") GenIte.prodHead) {cC : ConstantInfo}
     (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hlpC : cC.toConstantVal.levelParams = pcN)
-    (sig : String → Option (List Sh × Sh)) (kf K : Nat) (φ : LevelParam → Nat) :
-    ∀ (e : X) (Γ : List Sh) (ρ : BVarIdx → V), nok sig kf K tab eqs Γ e = true → ADel M sig kf Γ e →
-      GammaOk M φ ρ (Γ.map trS) → ∀ Y, Denotes M.cval env φ ρ (N Γ e) Y → Denotes M.cval env φ ρ (tr e) Y
-  | .bv _, _, _, _, _, _, _, h => h
-  | .c _ _, _, _, _, _, _, _, h => h
-  | .nat _, _, _, _, _, _, _, h => h
-  | .lam _ _, _, _, _, _, _, _, h => h
-  | .pi _ _, _, _, _, _, _, _, h => h
-  | e@(.lt bb t v b), Γ, ρ, hok, hdel, hΓ, Y, hN => by
+    (sig : String → Option (List Sh × Sh)) (kf K : Nat) (φ : LevelParam → Nat) (d : Name) :
+    ∀ (e : X) (i : Nat) (Γ : List Sh) (ρ : BVarIdx → V), nok sig kf K tab eqs d i Γ e = true → ADel M sig kf d i Γ e →
+      GammaOk M φ ρ (Γ.map trS) → ∀ Y, Denotes M.cval env φ ρ (N d i Γ e) Y → Denotes M.cval env φ ρ (tr e) Y
+  | .bv _, _, _, _, _, _, _, _, h => h
+  | .c _ _, _, _, _, _, _, _, _, h => h
+  | .nat _, _, _, _, _, _, _, _, h => h
+  | .lam _ _, _, _, _, _, _, _, _, h => h
+  | .pi _ _, _, _, _, _, _, _, _, h => h
+  | .lt bb t v b, i, Γ, ρ, hok, hdel, hΓ, Y, hN => by
     simp only [nok] at hok
     simp only [ADel, auxRecs] at hdel
     split at hok
@@ -217,7 +233,7 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
             exact MemL.append (memL_env hΓ) (.cons (closed_trS dTV) hXv .nil)
           have dB := app_lamV hmem (hk2 φ ρ)
           rw [pushAll_app1] at dB
-          have dB' : Denotes M.cval env φ (push Xv' ρ) (N (sv :: Γ) b) (appN (M.cval (kname Γ (.lt bb (shTy sv) v b)) φ) (envList ρ Γ.length ++ [Xv'])) :=
+          have dB' : Denotes M.cval env φ (push Xv' ρ) (N d _ (sv :: Γ) b) (appN (M.cval (kname d i) φ) (envList ρ Γ.length ++ [Xv'])) :=
             EngineLam.den_move (ρ := push Xv' (pushAll (envList ρ Γ.length).reverse ρ)) (ρ' := push Xv' ρ) hwb
               (fun i hi => by
                 cases i with
@@ -226,12 +242,12 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
                   show pushAll (envList ρ Γ.length).reverse ρ i = ρ i
                   exact pushAll_envList ρ Γ.length ρ i (by simpa using hi)) dB
           have hΓv := gamma_cons hΓ (closed_trS dTV) hXv
-          have tB := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ b (sv :: Γ) (push Xv' ρ) hokb hdb hΓv _ dB'
-          have tV := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
+          have tB := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d b _ (sv :: Γ) (push Xv' ρ) hokb hdb hΓv _ dB'
+          have tV := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d v _ Γ ρ hokv hdv hΓ _ dXv'
           -- the original redex
           have hex : ∀ x, x ∈ˢ TV → ∃ Z, Denotes M.cval env φ (push x ρ) (tr b) Z := fun x hx => by
             obtain ⟨Z, -, dZ, -, -⟩ := sound hP hnat htab heqs (gamma_cons hΓ (closed_trS dTV) hx) (tyOk_sound htb)
-            exact ⟨Z, ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ b (sv :: Γ) (push x ρ) hokb hdb
+            exact ⟨Z, ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d b _ (sv :: Γ) (push x ρ) hokb hdb
               (gamma_cons hΓ (closed_trS dTV) hx) _ dZ⟩
           classical
           let G : V → V := fun x => if h : x ∈ˢ TV then Classical.choose (hex x h) else empty
@@ -243,28 +259,28 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
               dTV hG (fun h0 => by rw [hr] at h0; cases h0)
             rwa [hr] at this
           have e1 : app (lamR 1 TV G) Xv' = G Xv' := app_lamR_pos Nat.one_ne_zero hXv
-          have e2 : G Xv' = appN (M.cval (kname Γ (.lt bb (shTy sv) v b)) φ) (envList ρ Γ.length ++ [Xv']) :=
+          have e2 : G Xv' = appN (M.cval (kname d i) φ) (envList ρ Γ.length ++ [Xv']) :=
             Denotes_functional (hG Xv' hXv) tB
           show Denotes M.cval env φ ρ (.app (.lam (tr (shTy sv)) (tr b) ⟨.never⟩) (tr v)) _
           rw [← e2, ← e1]
           exact .app dL tV
       · simp at hok
     · simp at hok
-  | .app f a, Γ, ρ, hok, hdel, hΓ, Y, hN => by
+  | .app f a, i, Γ, ρ, hok, hdel, hΓ, Y, hN => by
     by_cases hc : ∀ (ls : List Nat) (A B a1 v t t1 b : X),
         f = .app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) a1) v → a = .lam t (.lam t1 b) → False
     · by_cases hi : ∀ (ls : List Nat) (T c d t : X), f = .app (.app (.app (.app (.c "ite" ls) T) c) d) t → False
-      · rw [nok.eq_9 _ _ _ _ _ _ _ _ hc hi] at hok
+      · rw [nok.eq_9 _ _ _ _ _ _ _ _ _ _ hc hi] at hok
         simp only [ADel] at hdel ⊢
-        rw [auxRecs.eq_4 _ _ _ _ _ hc hi, Del_append] at hdel
-        rw [N.eq_9 _ _ _ hc hi] at hN
+        rw [auxRecs.eq_4 _ _ _ _ _ _ _ hc hi, Del_append] at hdel
+        rw [N.eq_9 _ _ _ _ _ hc hi] at hN
         simp only [Bool.and_eq_true] at hok
         cases hN with
         | app hF hA =>
-          exact .app (ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ f Γ ρ hok.1 hdel.1 hΓ _ hF)
-            (ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ a Γ ρ hok.2 hdel.2 hΓ _ hA)
+          exact .app (ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d f _ Γ ρ hok.1 hdel.1 hΓ _ hF)
+            (ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d a _ Γ ρ hok.2 hdel.2 hΓ _ hA)
       · simp only [Classical.not_forall] at hi
-        obtain ⟨ls, T, c, d, t, hf, -⟩ := hi; subst hf
+        obtain ⟨ls, T, c, dx, t, hf, -⟩ := hi; subst hf
         rw [nok.eq_8] at hok
         simp only [ADel] at hdel
         rw [auxRecs.eq_3] at hdel
@@ -275,12 +291,12 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         rw [N.eq_8] at hN
         obtain ⟨H, zs, dH, dzs, rfl⟩ := apps_inv hN
         -- the branches through their aux defs
-        have kb : ∀ (k : Name) (u : X), EngineLam.wfk Γ.length (N Γ u) = true →
+        have kb : ∀ (k : Name) (j : Nat) (u : X), EngineLam.wfk Γ.length (N d j Γ u) = true →
             (∀ φ ρ, Denotes M.cval env φ ρ (.const k []) (M.cval k φ)) →
-            (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N Γ u)) (M.cval k φ)) →
+            (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N d j Γ u)) (M.cval k φ)) →
             ∀ Z, Denotes M.cval env φ ρ (Engine.apps (.const k []) (bvarsE Γ.length)) Z →
-              Denotes M.cval env φ ρ (N Γ u) Z := by
-          intro k u hwu hk1 hk2 Z hZ
+              Denotes M.cval env φ ρ (N d j Γ u) Z := by
+          intro k j u hwu hk1 hk2 Z hZ
           obtain ⟨G, ws, dG, dws, rfl⟩ := apps_inv hZ
           obtain rfl := DenL.functional dws (den_envList (M := M) (φ := φ) ρ Γ.length)
           obtain rfl := Denotes_functional dG (hk1 φ ρ)
@@ -295,17 +311,19 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
               | cons dt d4 => cases d4 with
                 | cons df d5 =>
                   cases d5
-                  have tc := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ c Γ ρ hokc hdc hΓ _ dc
-                  have td := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d Γ ρ hokd hdd hΓ _ (dec_tr acc hP hnat htab heqs hthms hΓ hdec dd)
-                  have tt := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ t Γ ρ hokt hdt hΓ _ (kb _ t hwt ht1 ht2 _ dt)
-                  have tf := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ a Γ ρ hokf hdf hΓ _ (kb _ a hwf hf1 hf2 _ df)
-                  show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr d)) (tr t)) (tr a)) _
+                  have tc := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d c _ Γ ρ hokc hdc hΓ _ dc
+                  have td := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d dx _ Γ ρ hokd hdd hΓ _ (dec_tr acc hP hnat htab heqs hthms hΓ hdec dd)
+                  have tt := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d t _ Γ ρ hokt hdt hΓ _ (kb _ _ t hwt ht1 ht2 _ dt)
+                  have tf := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d a _ Γ ρ hokf hdf hΓ _ (kb _ _ a hwf hf1 hf2 _ df)
+                  show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr dx)) (tr t)) (tr a)) _
                   exact .app (.app (.app (.app (.app dH dT) tc) td) tt) tf
     · simp only [Classical.not_forall, Classical.not_imp] at hc
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha, -⟩ := hc; subst hf ha
       rw [nok.eq_7] at hok
       simp only [ADel] at hdel
       rw [auxRecs.eq_2] at hdel
+      obtain ⟨q, hq⟩ : ∃ q, q = casesBodyPos i ls A B Mo v T1 T2 := ⟨_, rfl⟩
+      rw [← hq] at hok hdel
       split at hok
       · rename_i l r hv
         simp only [hv] at hdel
@@ -347,7 +365,7 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
             -- the body at every point of A × B
             have hΓ2 : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → GammaOk M φ (push y (push x ρ)) ((r :: l :: Γ).map trS) :=
               fun x hx y hy => gamma_cons (gamma_cons hΓ (closed_trS dAV) hx) (closed_trS dBV) hy
-            have hex : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → ∃ Z SZ, Denotes M.cval env φ (push y (push x ρ)) (N (r :: l :: Γ) b) Z ∧
+            have hex : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → ∃ Z SZ, Denotes M.cval env φ (push y (push x ρ)) (N d q (r :: l :: Γ) b) Z ∧
                 Denotes M.cval env φ (push y (push x ρ)) (trS sb) SZ ∧ Z ∈ˢ SZ :=
               fun x hx y hy => sound hP hnat htab heqs (hΓ2 x hx y hy) (tyOk_sound htb)
             obtain ⟨SV, dSV⟩ : ∃ SV, ∀ ρ', Denotes M.cval env φ ρ' (trS sb) SV := by
@@ -356,11 +374,11 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
               exact ⟨SV, closed_trS d⟩
             classical
             let R : V → V → V := fun x y => if h : x ∈ˢ AV ∧ y ∈ˢ BV then Classical.choose (hex x h.1 y h.2) else empty
-            have hR : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV), Denotes M.cval env φ (push y (push x ρ)) (N (r :: l :: Γ) b) (R x y) :=
+            have hR : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV), Denotes M.cval env φ (push y (push x ρ)) (N d q (r :: l :: Γ) b) (R x y) :=
               fun x hx y hy => by
                 simp only [R, hx, hy, and_self, dite_true]; exact (Classical.choose_spec (hex x hx y hy)).choose_spec.1
             have hR0 : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV),
-                Denotes M.cval env φ (push y (push x (pushAll (envList ρ Γ.length).reverse ρ))) (N (r :: l :: Γ) b) (R x y) :=
+                Denotes M.cval env φ (push y (push x (pushAll (envList ρ Γ.length).reverse ρ))) (N d q (r :: l :: Γ) b) (R x y) :=
               fun x hx y hy => EngineLam.den_move (ρ := push y (push x ρ)) hwb (fun i hi => by
                 match i with
                 | 0 => rfl
@@ -384,11 +402,11 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
                 (F := fun x => lamR 1 BV (fun y => R x y)) dAV (fun x hx => by
                   have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x ρ) (m := ⟨.never⟩)
                     (F := fun y => R x y) (closed_trS dBV _) (fun y hy =>
-                      ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ b (r :: l :: Γ) (push y (push x ρ)) hokb hdb
+                      ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d b _ (r :: l :: Γ) (push y (push x ρ)) hokb hdb
                         (hΓ2 x hx y hy) _ (hR x hx y hy)) (fun h0 => by rw [hr] at h0; cases h0)
                   rwa [hr] at this) (fun h0 => by rw [hr] at h0; cases h0)
               rwa [hr] at this
-            have dv := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
+            have dv := ntr hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d v _ Γ ρ hokv hdv hΓ _ dXv'
             exact .app (.app (.app (.app (.app dC dAV) dBV) dMo) dv) dFo
         · simp at hok
       · simp at hok

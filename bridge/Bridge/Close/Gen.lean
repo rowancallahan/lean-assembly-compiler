@@ -52,8 +52,8 @@ def itRK (t : Thm) : Option RK :=
 def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : List RK :=
   match sigTy e.2.1 with
   | some (ps, res) => match strip ps.length e.2.2 with
-    | some b => (auxEqs sig kf ps.reverse b).filterMap itRK ++
-        (auxEqs sig kf ps.reverse b).reverse.filterMap thmRK ++
+    | some b => (auxEqs sig kf (trName e.1) 0 ps.reverse b).filterMap itRK ++
+        (auxEqs sig kf (trName e.1) 0 ps.reverse b).reverse.filterMap thmRK ++
         [.pd ps res b (trName e.1) ((trName e.1).str "eq") (.regular 1)]
     | none => []
   | none => []
