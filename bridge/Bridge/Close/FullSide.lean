@@ -69,4 +69,16 @@ theorem closeTab_prod (ph : List (Name × Head)) :
       (closeTab ph (nm2 "Prod" "mk") == some GenIte.prodMkHead) = true := by
   rw [closeTab_pre pre_prod, closeTab_pre pre_prodMk]; simp
 
+/-- record names are never `False` / `Eq` -/
+theorem closeName_ne {k : Name} (hk : closeName k = true) : (k != falseName) = true ∧ (k != eqName) = true := by
+  constructor <;> (simp only [bne_iff_ne, ne_eq]; rintro rfl; revert hk; decide)
+
+/-- an equation name `k.eq` is not `k` -/
+theorem eq_ne_self (k : Name) : (k.str "eq" != k) = true := by
+  simp only [bne_iff_ne, ne_eq]
+  intro h
+  have := congrArg sizeOf h
+  simp at this
+  omega
+
 end Bridge.Close
