@@ -6,6 +6,8 @@ import Bridge.Close.FullPdIt
 import Bridge.Close.LoopGroup
 import Bridge.Close.FullLpCtx
 import Bridge.Gen.ProgCkFacts
+import Bridge.Close.PdNok
+import Bridge.Close.AtOk
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -137,5 +139,49 @@ theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     · exact ht1 K (by omega)
     · exact ht2 K (by omega)
     · exact hax
+
+/-- `DdAll` of both arms of a loop def of the renamed program (EXPR-1's `ddAllB` post-check, `emitXs_dd_ren`) -/
+theorem lpT_dd {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
+    {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
+    NokC.DdAll z ∧ NokC.DdAll s := by
+  obtain ⟨src, hsrc⟩ := hc.emit
+  have hb := NokC.ddAllB_strip _ _ _ hc.body (emitXs_dd_ren hsrc e hc.mem)
+  exact ⟨NokC.ddAll_of (NokC.ddAllB_sub (.appL (.appR (.refl z))) hb),
+    NokC.ddAll_of (NokC.ddAllB_sub (.appR (.lamB (.refl s))) hb)⟩
+
+/-- `AT` of the succ arm of a loop def of the renamed program (`AT_of_xsh`, from the def's `BodyOk`) -/
+theorem lpT_AT {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
+    {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
+    AT (sigOf (renameProg o)) kf (.nt :: ps.reverse) s := by
+  obtain ⟨src, hsrc⟩ := hc.emit
+  obtain ⟨-, -, hsr, -⟩ := lpT_prog hsrc
+  obtain ⟨n, ty, v⟩ := e
+  have hok : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, v) = true := by
+    have hp := hc.prog
+    simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hp
+    exact hp.1.1.1 _ hc.mem
+  have hs : strip ps.length v = some (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T0 s]) := hc.body
+  have hty : sigTy ty = some (ps, res) := hc.sig
+  have hbo : BodyOk (sigOf (renameProg o)) kf (trName n) ps res
+      (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T0 s]) := by
+    unfold Gen.entryOkB at hok
+    simp only [hty, hs, Bool.and_eq_true] at hok
+    exact Gen.bodyOk_of hok.2
+  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hfi, hhd, hncz, hncs, hxz, hxs, -, -⟩
+  · simp [ExprSpec.apps, GenR.noNC, GenR.outside] at hnc
+  · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
+    simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
+    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
+    exact AT_of_xsh ⟨hsr.1, hsr.2⟩ kf _ _ res hxs hncs kf (Nat.le_refl kf)
+
+/-- **`LpPartsT` of a loop record**, the only remaining inputs being the emitter's annotations of the two arms
+(renamed program) -/
+theorem lpPartsT_full' {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
+    {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
+    (haz : Gen.Ann.annOk (sigOf (renameProg o)) kf ps.reverse z = true)
+    (has : Gen.Ann.annOk (sigOf (renameProg o)) kf (.nt :: ps.reverse) s = true) :
+    ∃ K0, ∀ K, K0 ≤ K → LpPartsT (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
+      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) :=
+  lpPartsT_full hc haz has (lpT_dd hc).1 (lpT_dd hc).2 (lpT_AT hc)
 
 end Bridge.Close
