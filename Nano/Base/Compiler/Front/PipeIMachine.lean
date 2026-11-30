@@ -29,7 +29,7 @@ theorem implements1_of_execB (N : Nat) (hN : N ≤ 16) {prog : BStmt} (hwf : pro
     Implements1Raw (compileBFO N [0, 2, 3] prog) f space (retLen := retLen) := by
   intro a s entry ra input output work
   dsimp only [encRaw]
-  intro hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hx hil hol hws hwal hram hdis hmapO hmapW
+  intro hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hraR hraA hx hil hol hws hwal hram hdis hmapO hmapW
   have hin : ∀ r ∈ [input, output, work, (⟨entry.toNat, 4 * (compileBFO N [0, 2, 3] prog).length⟩ : Region)],
     r.inRAM := hram
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hin

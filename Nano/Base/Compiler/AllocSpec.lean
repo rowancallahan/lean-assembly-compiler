@@ -11,7 +11,7 @@ theorem outside_prefix {address output : UInt64} {n m : Nat} (hnm : n ≤ m) (h 
 theorem CompileRuns.weak {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
     (h : CompileRuns machine compile) : CompileRunsWeak machine compile := by
   intro α β program compiled f encodeInput encodeOutput argument startState call hc hf hs ho
-  obtain ⟨finishState, hr, hpc, hm, hflag, -, -⟩ := h program compiled f encodeInput encodeOutput argument
+  obtain ⟨finishState, hr, hpc, hm, hflag, -, -, -⟩ := h program compiled f encodeInput encodeOutput argument
     startState call hc hf hs ho
   exact ⟨finishState, hr, hpc, fun a h1 h2 => hm a (outside_prefix ho h1) h2, hflag⟩
 

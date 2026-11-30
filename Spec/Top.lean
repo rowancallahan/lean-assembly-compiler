@@ -25,6 +25,9 @@ inductive Runs (machine : Machine) : machine.State → machine.State → Prop
   | step {state next finish} : machine.step state = some next → Runs machine next finish →
       Runs machine state finish
 
+/-- The machine takes no step from this state: it stopped (or faulted). -/
+def Halted (machine : Machine) (state : machine.State) : Prop := machine.step state = none
+
 /-- Source programs: bytes to bytes. -/
 class Program (P : Type) where
   run : P → List UInt8 → Option (List UInt8)
@@ -85,6 +88,9 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
   returnAligned : call.returnAddress.toNat % 4 = 0
   workAligned : call.workAddress.toNat % 8 = 0
   returnOutsideCode : Apart (call.returnAddress, 4) ((machine.observe state).programCounter, code.length)
+  /-- the return address is in RAM, and no byte is loaded there: the machine cannot fetch an instruction at it -/
+  returnInRam : machine.ramStart ≤ call.returnAddress.toNat ∧ call.returnAddress.toNat + 4 ≤ machine.ramEnd
+  returnAbsent : (machine.observe state).memory call.returnAddress = none
   inRam : ∀ block ∈ call.blocks (machine.observe state).programCounter code.length,
     machine.ramStart ≤ block.1.toNat ∧ block.1.toNat + block.2 ≤ machine.ramEnd
   disjoint : (call.blocks (machine.observe state).programCounter code.length).Pairwise Apart
