@@ -15,8 +15,10 @@ theorem suffix_map {α β : Type} (f : α → β) {l : List β} :
       exact ⟨S, hS.trans (List.suffix_cons a L), e⟩
 
 theorem allSuf_at {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {R : List Rec} : ∀ {L : List RK}, allSuf tabF eqs K sig kf R L = true →
-    ∀ {x xs}, (x :: xs) <:+ L → kindB (tabB tabF ((x :: xs).map RK.toRec)) eqs K sig kf R x = true
+    {kf : Nat} {R : List (List Ent)} : ∀ {L : List RK}, allSuf tabF eqs K sig kf R L = true →
+    ∀ {x xs}, (x :: xs) <:+ L → (match x with
+      | .lp nS rest res z s iz isu sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint
+      | _ => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x) = true
   | [], _, _, _, h => by simp at h
   | y :: L, hA, x, xs, h => by
     simp only [allSuf, Bool.and_eq_true] at hA
@@ -24,42 +26,30 @@ theorem allSuf_at {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Stri
     · cases h; exact hA.1
     · exact allSuf_at hA.2 h
 
-theorem key_uniq : ∀ {L : List Rec}, (recNames L).Nodup →
-    (∀ r1 ∈ L, ∀ r2 ∈ L, r1.k = r2.k → r1 = r2) ∧ (∀ r1 ∈ L, ∀ r2 ∈ L, r1.k ≠ r2.n)
-  | [], _ => ⟨fun _ h => by simp at h, fun _ h => by simp at h⟩
-  | r :: L, hnd => by
-    have hn : recNames (r :: L) = r.k :: r.n :: recNames L := by simp [recNames]
-    rw [hn] at hnd
-    obtain ⟨hk, hnd'⟩ := List.nodup_cons.mp hnd
-    obtain ⟨hn', hnd''⟩ := List.nodup_cons.mp hnd'
-    obtain ⟨ih1, ih2⟩ := key_uniq hnd''
-    have kin : ∀ r' ∈ L, r'.k ∈ recNames L := fun r' h => List.mem_flatMap.mpr ⟨r', h, by simp⟩
-    have nin : ∀ r' ∈ L, r'.n ∈ recNames L := fun r' h => List.mem_flatMap.mpr ⟨r', h, by simp⟩
-    refine ⟨fun r1 h1 r2 h2 e => ?_, fun r1 h1 r2 h2 e => ?_⟩
-    · rcases List.mem_cons.mp h1 with e1 | h1' <;> rcases List.mem_cons.mp h2 with e2 | h2'
-      · rw [e1, e2]
-      · subst e1; exact absurd (e ▸ kin r2 h2') (fun h => hk (List.mem_cons_of_mem _ h))
-      · subst e2; exact absurd (e.symm ▸ kin r1 h1') (fun h => hk (List.mem_cons_of_mem _ h))
-      · exact ih1 r1 h1' r2 h2' e
-    · rcases List.mem_cons.mp h1 with e1 | h1' <;> rcases List.mem_cons.mp h2 with e2 | h2'
-      · subst e1 e2; exact hk (e ▸ List.mem_cons_self)
-      · subst e1; exact hk (List.mem_cons_of_mem _ (e ▸ nin r2 h2'))
-      · subst e2; exact hn' (e ▸ kin r1 h1')
-      · exact ih2 r1 h1' r2 h2' e
+theorem tabB_cons (tabF : Tab) (g : List Ent) (gs : List (List Ent)) :
+    tabB tabF (g :: gs) = tabOff (tabB tabF gs) fun m => (gNames g).contains m := by
+  funext m
+  show (if (recNames (g :: gs)).contains m = true then none else tabF m) =
+    (if (gNames g).contains m = true then none else (if (recNames gs).contains m = true then none else tabF m))
+  have e : (recNames (g :: gs)).contains m = ((gNames g).contains m || (recNames gs).contains m) := by
+    simp [recNames, List.contains_append]
+  rw [e]
+  cases (gNames g).contains m <;> cases (recNames gs).contains m <;> rfl
 
-theorem recDs_mem_ds {d : Declaration} : ∀ {L : List Rec} {ds : Array Declaration}, d ∈ ds → d ∈ recDs ds L
+theorem recDs_mem_ds {d : Declaration} : ∀ {L : List (List Ent)} {ds : Array Declaration}, d ∈ ds → d ∈ recDs ds L
   | [], _, h => h
-  | r :: L, ds, h => by
-    show d ∈ recDs ((ds.push r.dD).push r.tD) L
-    exact recDs_mem_ds (Array.mem_push_of_mem _ (Array.mem_push_of_mem _ h))
+  | g :: L, ds, h => by
+    show d ∈ recDs (pushG ds g) L
+    exact recDs_mem_ds (mem_pushG_ds h)
 
-theorem recDs_mem_t : ∀ {L : List Rec} {ds : Array Declaration} {r : Rec}, r ∈ L → r.tD ∈ recDs ds L
-  | [], _, _, h => by simp at h
-  | r' :: L, ds, r, h => by
-    show r.tD ∈ recDs ((ds.push r'.dD).push r'.tD) L
-    rcases List.mem_cons.mp h with e | h
-    · subst e; exact recDs_mem_ds (Array.mem_push_self)
-    · exact recDs_mem_t h
+theorem recDs_mem : ∀ {L : List (List Ent)} {ds : Array Declaration} {g : List Ent} {e : Ent}, g ∈ L → e ∈ g →
+    e.decl ∈ recDs ds L
+  | [], _, _, _, h, _ => by simp at h
+  | g' :: L, ds, g, e, h, he => by
+    show e.decl ∈ recDs (pushG ds g') L
+    rcases List.mem_cons.mp h with rfl | h
+    · exact recDs_mem_ds (mem_pushG he)
+    · exact recDs_mem h he
 
 /-- a name the prelude does not install is not found in the accepted env -/
 theorem find_none_of_skel {pins : List NatOpPinSet} {pre : Array Declaration} {env : Env}
