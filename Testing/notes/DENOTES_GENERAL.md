@@ -268,3 +268,24 @@ DENOTES-4 provides `gen o : Array Declaration`:
 
 DENOTES-4 also provides `GenOk o ds : Bool` (every `allThms` record present, as `recsOk*`, && `natPin` && `blocksOk`),
 with `TabOk`/`ThmsOk` derived from it as in `NanoLetDen`.
+
+## 8. Progress (DENOTES-3, resumed 2026-11-30)
+All std axioms, no sorry:
+* `Bridge/Real/VType.lean`: `xsh` (shape checker incl. let/casesOn annotations, Nat.casesOn only with a bv
+  discriminant), `ev_sh` (evaluation respects shapes), `xsh_mono`.
+* `Bridge/GenNorm.lean`: `N`, `kname`, `auxEqs`, `defEqs` (`n.eq`, or `n.zero`/`n.succ` with lhs `n (lit 0) …` /
+  `n (succ k) …`), `allEqs`, `sigOf`, `sigTy`.
+* `Bridge/GenR.lean`:
+  - semantic invariant `R` (main branch requires `noNC`; `Nat.casesOn` loop nodes carry their branch);
+  - `Cases`, `ev_R`, `final_of_same`, `general`.
+* `Bridge/GenCases.lean`:
+  - `case_bv`, `case_natZ`, `case_natS`, `case_lt`, `case_call` (plain + loops);
+  - `ProgOk`/`BodyOk`, the per-program hypotheses for GenOk.
+
+Remaining fields:
+* `Prod.casesOn`: needs `Prod.fst/snd/mk` heads, per-shape `fst_mk`/`snd_mk` equations in `auxEqs`, and an `xsh`
+  check `A = shTy l ∧ B = shTy r`;
+* `litU`/`litN`: `xsh` canonicity checks (instance, levels, `k < 2^64`) + `lit64`/`br_litN`;
+* `bin` (7 ops): `br_*64` + Nat ops on literals + `% 2^64` (generalized `conv_modG`);
+* `ite` (`<`, `==`, on UInt64/Nat), `mk`, `nil`;
+* prims (`rd i`, `len`, `len'`, `put o`, buffers).
