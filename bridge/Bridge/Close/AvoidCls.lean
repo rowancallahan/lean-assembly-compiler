@@ -44,7 +44,7 @@ theorem thmRK_pre (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name
   · exact hp
   · rw [hn]; exact hp.str _
 
-theorem it_names (s : Sh) : ∀ n ∈ gNames (RK.it s).toG, ∃ r, nameRoot n = some r ∧ iteRoots.contains r = true := by
+theorem it_names_cls (s : Sh) : ∀ n ∈ gNames (RK.it s).toG, ∃ r, nameRoot n = some r ∧ iteRoots.contains r = true := by
   intro n hn
   simp only [RK.toG, gNames, iteRecs, iteThms, List.map_cons, List.map_nil, List.mem_cons,
     List.not_mem_nil, or_false] at hn
@@ -67,7 +67,7 @@ theorem defRecs_names (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : 
   have itc : ∀ a, itRK a = some y → ∃ r, nameRoot n = some r ∧ iteRoots.contains r = true := by
     intro a ht
     obtain ⟨s, rfl⟩ := itRK_it ht
-    exact it_names s n hny
+    exact it_names_cls s n hny
   have thc : ∀ i Γ x a, a ∈ auxEqs sig kf (trName e.1) i Γ x → thmRK a = some y → IsPre (trName e.1) n :=
     fun i Γ x a ha hr => thmRK_pre sig kf _ i Γ x ha hr n hny
   have lpc : ∀ (sA : List RK) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (h : ReducibilityHint),

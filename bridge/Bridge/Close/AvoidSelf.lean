@@ -3,6 +3,8 @@ itself only in a fuel loop (`emitXs_calls`), and an emitted def is `λ ps. b` wi
 (`emitXs_form`), so a non-loop body has no self-call. -/
 import Bridge.Close.AvoidNames
 import Bridge.Gen.ShapeB
+import Bridge.Close.LoopAvoid
+import Bridge.Close.RecNodup
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
@@ -121,5 +123,37 @@ theorem hself_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitX
       cases hb
       exact hl ⟨[1], .lam (renX (renDom o) M) (renX (renDom o) (shTy res)), i, renX (renDom o) z,
         renX (renDom o) T, renX (renDom o) s, by simp only [renX, renN_of_not hNat]⟩
+
+end Bridge.Close
+
+namespace Bridge.Close
+open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
+open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames)
+
+/-- **`ProgCkE`'s `allSuf` for every program `emitXs` accepts**, given the full-table typing (`hk`), the loop
+groups' own check (`hlp`), the FL converse (`hFL`, `hdef`, emitter facts) and the loops' zero-arm body fact (`hz`) -/
+theorem allSuf_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) (kf K : Nat)
+    (hk : ∀ x ∈ genClose kf (renameProg o), x.isLp = false →
+      kindB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+        (groupsOf kf (renameProg o)) x = true)
+    (hlp : ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
+      LpOk (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+        (groupsOf kf (renameProg o)) ys x)
+    (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL)
+    (hdef : ∀ e ∈ o, fragC e.1 = false)
+    (hz : ∀ e ∈ renameProg o, ∀ ps res ls Mo fi z T0 s, sigTy e.2.1 = some (ps, res) →
+      strip ps.length e.2.2 = some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)) →
+      avoidX auxLike z = true ∧ avoidX (lpL (trName e.1)) z = true) :
+    allSuf (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
+      (groupsOf kf (renameProg o)) (genClose kf (renameProg o)) = true := by
+  obtain ⟨hR, hnd⟩ := recNames_emitXs h kf
+  obtain ⟨hnames, hres⟩ := Gen.ProgAll.emitXs_names h
+  have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
+  have hcalls : ∀ j n ty v, o[j]? = some (n, ty, v) → ∀ m ∈ callNames v, Earlier o j m ∨ m = n :=
+    fun j n ty v hj m hm => (Bridge.Gen.Calls.emitXs_calls h j n ty v hj m hm).imp id (fun h' => h'.1)
+  exact allSuf_prog hR hk
+    (avoidP_ren hnd hR hnames hdot hcalls (hfrag_of hFL hdef) (hself_emitXs h)
+      (fun e he => hloop_of _ kf e (hcl_of hR e he) (hz e he)))
+    hlp
 
 end Bridge.Close
