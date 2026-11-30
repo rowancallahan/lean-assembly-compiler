@@ -73,6 +73,10 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rotate_left
     · rw [if_neg hsig] at h; exact absurd h (hthrow _ _ _)
     rw [if_pos hsig] at h
+    by_cases hdd : (o'.all fun e => ddAllB e.2.2) = true
+    rotate_left
+    · rw [if_neg hdd] at h; exact absurd h (hthrow _ _ _)
+    rw [if_pos hdd] at h
     have ho : o' = o := by cases h; rfl
     subst ho
     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups' _ _ (Nat.le_refl _) hdup
