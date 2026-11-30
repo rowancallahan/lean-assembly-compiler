@@ -1,23 +1,62 @@
 # TRUST — what must be believed for the main theorem
 
-## The one check (run once, outside Lean)
-`Testing/denotes_real/check_prelude.sh` runs `con-leche --verified` (+ `natOpPinSets`) on the fixed prelude `pre`
-= `tinyg.ndjson` minus `m`/`m_eq`, plus `Bridge.Close.preludeX` — the `pre` that `accPre` in `Main/Joint.lean` names.
-It prints the accepted count, the sha256 of the inputs and the con-leche commit; it exits nonzero on rejection.
-Acceptance + con-leche's soundness gives the model in which `Denotes` is defined. This is the only check not done by Lean's kernel.
+Measured 2026-11-30, close-b `cdce74c` (merged), Lean v4.35.0-rc3, con-leche `3b37939f`, 4 cores.
+
+## The 2×2 checks
+| object \ checker | (L) Lean kernel re-check (`leanchecker --fresh`) | (C) con-leche `--verified` |
+|---|---|---|
+| (P) fixed prelude `closePre tinyg` (+ `preludeX`) | accept (TinyG module, exit 0, 65 s) | accept, 2836 constants, 2m18 (interpreted); `PreOk` = true |
+| (T) `Joint.nano_close` + closure | accept (whole `Joint` module, exit 0, 7m10) | accept, 36,059 declarations, 61 s, peak 0.87 GiB |
+
+Scripts: `denotes_real/check_prelude.sh`, `denotes_real/check_theorem.sh [outdir] [theorem]`. Axioms of `nano_close`: propext, Classical.choice, Quot.sound.
+The Lean-kernel results are NOT covered by a soundness theorem (con-leche's are: a file declaring `False` is never accepted in `--verified`).
+The (P)×(L) cell is leanchecker on the module TinyG.lean (the prelude without `preludeX`/drops); `preludeX` is only seen by con-leche.
+
+## THE ONE CHECK
+`check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
+It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `42c7672b…`, PreludeX.lean) or if the constant count is not 2836; `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
+It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `Prelude.lean`.
 
 ## What Lean's kernel checks
-All proofs, including `Joint.joint_close` (no other axioms beyond what `#print axioms joint_close` lists).
+All proofs, incl. `joint_close` / `nano_close`.
 
-## Optional second opinions
-- con-leche re-checking the exported proof of `joint_close` (Testing/denotes_real/joint_check.sh, if present).
-- `lean4checker` on the `Joint` module.
+## Empirical Denotes spot-check
+`denotes_real/spotcheck/spotcheck.sh`: 200 `theorem t_i : a op b = c := rfl` on UInt64 (ops + - * &&& ||| ^^^ / % <<< >>>; c computed in Python
+with Lean semantics, not from nano runs) exported with leanexport: con-leche accepts all; 5 wrong variants (RHS literal patched +1) are each rejected (type mismatch).
 
 ## Trusted tools
-Lean kernel, elaborator and compiler; `lean4export`; the con-leche binary (run once, above); the Sail ARM model and the
-DeepMind ARM model (machine semantics the compiler theorems are stated against).
+Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the con-leche binary (run once on the prelude); the Sail ARM and DeepMind ARM models.
 
-## Final theorem, in words
-If the program `e` passes the back-end entry check `chkD e` and the generator check on a prelude that con-leche accepted,
-then there is a con-leche model of that prelude such that, whenever `e`'s `main` evaluates (`Ev`) to `v` on input `inp`, the
-machine code compiled from `e` writes `v`, and `v` is what `Denotes` gives for the emitted `main` at the input's encoding.
+## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
+> **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
+> Let `o` be a program table (name, type, value per def) such that
+> 1. `chkD o`: nano's reference front end, run on the canonical text `decText o`, yields `o` again;
+> 2. `ProgCkN K kf o` for some `K`, `kf`: a computable check that `o` is in the fragment the bridge handles
+>    (run per program; not yet proved for all programs);
+> and let `pre` be a declaration list that con-leche accepts (`.verified`) and that contains the required
+> definitions and equations (`PreludeOk pre envPre`).
+> Then there is a con-leche model `M` of `envPre` extended with `o`'s definitions (renamed into `nanoProg.`, the entry
+> `m` keeps its name) such that
+> * every def's interpretation in `M` is the `Denotes` of its value (for a fuel loop: of its `Nat.rec` form);
+> * for every input `inp` (≤ 2^20 bytes) and `v` with `Ev o m inp = v` (nano's big-step semantics), if the
+>   reference semantics does not hit the 2^21-word buffer cap (`NoCap`):
+>   - on a correctly loaded machine with enough output and work memory, running the code compiled from `decText o`
+>     reaches a state whose output block holds `v`;
+>   - in `M`, `m` applied to the encoding of `inp` denotes what the encoding of `v` denotes.
+>
+> **Trusted:** Lean's kernel (checks all proofs; axioms propext, Classical.choice, Quot.sound); the statement's
+> definitions (`Spec/`, `Ev`, `tr`, `encL`, `PreOk`, `ProgCkN`); con-leche's `Denotes`/`Model` definitions and a
+> `SetTheory V`; the Sail / DeepMind ARM models and that the real CPU and loader match them (`StartCorrect`,
+> `LoaderMaps`); that nano's parse of a source text is what Lean means by it.
+>
+> **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
+> (sha256 `42c7672b…`), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
+>
+> **Not claimed:** anything about `compile src` for the original text; termination/return of the machine code,
+> the output length register, or untouched memory (the back-end theorem has these, the joint statement drops them);
+> inputs with no `Ev` value.
+
+## Later
+- Compile con-leche with nano and check our own proofs with it (bootstrap / self-hosted proof check); for now the con-leche binary runs ONCE on the fixed prelude, never per program.
+- nanoda and other independent checkers (the toolchain bundles `nanoda_bin`, `lean4lean`, not yet run).
+- Re-run this table at the end.

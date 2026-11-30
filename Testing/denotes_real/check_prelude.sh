@@ -1,9 +1,21 @@
 #!/bin/bash
-# THE ONE CHECK: con-leche --verified accepts the fixed prelude `pre` (tinyg.ndjson minus m/m_eq, plus Close.preludeX).
-# Prints accepted count, sha256 of the input, con-leche commit. Fails (nonzero) on rejection. ~3 min interpreted.
+# THE ONE CHECK: `Close.PreludeOk pre envPre` for pre = closePre tinyg (acc: con-leche --verified accepts; ok: PreOk = true).
+# Exits nonzero on any failure, hash mismatch or constant-count mismatch. Run from anywhere; needs the rc3 toolchain and `lake build Joint` in Main/.
+# Optional: REEXPORT=1 re-exports TinyG.lean with leanexport and checks its sha256 equals the committed tinyg.ndjson (R5).
 set -e
-cd "$(dirname "$0")/../../Main"
-sha256sum ../Testing/denotes_real/tinyg.ndjson | sed 's/^/tinyg.ndjson sha256: /'
-sha256sum ../bridge/Bridge/Close/PreludeX.lean ../bridge/Bridge/Close/Prelude.lean
+H=$(cd "$(dirname "$0")" && pwd); cd $H/../../Main
+EXP_TINYG=42c7672b13bd2fb4743283edacbbb97ce66f62a59f8e98b8209a9dce876ca51f
+EXP_PRELUDEX=${EXP_PRELUDEX:-26db2611de2ad9591d682cab44fe0cd43b3fc57620a096218d268a115a3388c8}
+export EXPECTED_CONSTS=${EXPECTED_CONSTS:-2836}
+chk() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || { echo "FAIL: sha256 mismatch for $1 (got $(sha256sum "$1" | cut -d' ' -f1))"; exit 1; }; echo "sha256 ok: $1"; }
+chk $H/tinyg.ndjson $EXP_TINYG
+chk ../bridge/Bridge/Close/PreludeX.lean $EXP_PRELUDEX
+sha256sum ../bridge/Bridge/Close/Prelude.lean
 echo "con-leche commit: $(git -C ../bridge/.lake/packages/con-leche rev-parse HEAD)"
-lake env lean ../Testing/denotes_real/CheckPrelude.lean
+if [ -n "$REEXPORT" ]; then
+  T=$(mktemp -d); cp $H/TinyG.lean $T/; ( cd $T && lean -o TinyG.olean TinyG.lean )
+  R=$(sed -n 4p $T/TinyG.lean | sed 's/.*lean4export TinyG -- //')
+  LEAN_PATH=$T:$(dirname $(dirname $(readlink -f $(which lean))))/lib/lean leanexport TinyG -- $R > $T/tinyg.ndjson
+  chk $T/tinyg.ndjson $EXP_TINYG; echo "re-export of TinyG.lean reproduces tinyg.ndjson"
+fi
+TINYG=$H/tinyg.ndjson lake env lean $H/CheckPrelude.lean

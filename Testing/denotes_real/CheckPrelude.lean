@@ -1,14 +1,17 @@
-/- THE ONE CHECK (prelude half, (P)×(C)): `pre := Close.closePre tinyg` (exactly what `accPre` in Main/Joint.lean names),
-con-leche `.verified` with `closePins`, and `PreOk pre`, by #eval on the same bytes. Run via check_prelude.sh (from Main/). -/
-import Bridge.Close.Prelude
-import Bridge.Close.Gen
+/- THE ONE CHECK, (P)x(C): the two fields of `Close.PreludeOk pre envPre` (Bridge/Close/Final.lean) for `pre := closePre tinyg`,
+by #eval on the bytes of tinyg.ndjson: acc (con-leche `.verified`, `closePins`, gives `envPre`) and ok (`PreOk pre = true`).
+THROWS (nonzero exit) on parse failure, rejection, `PreOk = false`, or a constant count other than EXPECTED (env var). -/
+import Bridge.Close.Final
 open ConLeche ConLeche.Frontend Bridge.Close
 
 def run : IO Unit := do
-  let tinyg ← IO.FS.readBinFile "../Testing/denotes_real/tinyg.ndjson"
-  let .ok pre := closePre tinyg | throw (IO.userError "closePre failed")
-  IO.println s!"PreOk: {PreOk pre}"
+  let tinyg ← IO.FS.readBinFile (← IO.getEnv "TINYG").get!
+  let expected := (← IO.getEnv "EXPECTED_CONSTS").get!.toNat!
+  let .ok pre := closePre tinyg | throw (IO.userError "FAIL: closePre parse")
+  unless PreOk pre = true do throw (IO.userError "FAIL: PreOk pre = false")
   match Cached.checkDecls .verified closePins pre with
-  | .ok env => IO.println s!"ACCEPTED: {env.consts.length} constants in the checked env ({pre.size} input declarations)"
-  | .error e => throw (IO.userError s!"REJECTED: {repr e}")
+  | .ok env =>
+    unless env.consts.length = expected do throw (IO.userError s!"FAIL: {env.consts.length} constants, expected {expected}")
+    IO.println s!"PreludeOk: acc ACCEPTED ({env.consts.length} constants, {pre.size} declarations), ok PreOk = true"
+  | .error e => throw (IO.userError s!"FAIL: REJECTED {repr e}")
 #eval run
