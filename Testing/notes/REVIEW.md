@@ -375,3 +375,66 @@ not part of `observe`, so their preservation needs a separate fact). Then
   to a vector (the model may well take the abort and keep stepping; I could not check). Largest, possibly false as
   configured.
 This is Step 2 of §2 in concrete form. It is a new premise plus a new clause, so it would be a Spec change.
+
+---
+
+# §Degenerate models — can `∃ M` make the Denotes half uninformative?
+
+Question (from ALT-A's `DecodeL.lean` header): a con-leche `Model` fixes no constructor values, so could the `M` of
+`nano_correct` / `nano_close` collapse `UInt8` (or `List UInt8`) to a point, making `DenotesMainV M inp v` true for
+every `v`? Reading only (green @802b8dd, TinyG.lean, tinyg.ndjson names); con-leche's sources not readable; nothing
+below is proved in Lean.
+
+**What is not at risk.** The machine half is exact and independent of `M`: the code writes the `Ev` value `v`, and `Ev`
+is deterministic. A degenerate `M` cannot make the theorem assert anything false; it can only make the clause "this
+`v`'s encoding denotes what main denotes" carry no information.
+
+**(a) Which `M` do we get, and can it be degenerate?**
+`close_prog` → `close_frag` takes `M0` from `model_exists'` (bridge/Bridge/ModelExists2.lean), which is
+`obtain ⟨m⟩ := Cached.checkDecls_sound …; Model.ofEnvModelM m`, then extends it record by record (`Model.extend`,
+`rec_fold`). `m` comes out of an existential, so `M0` cannot be named as a term, and Lean knows only the `Model`
+fields about it (`mem`, `eq_equality`, `false_empty`) plus `CvalParams`. Whether con-leche's internal `EnvModel`
+interprets inductives standardly I could not check; even if it does, that fact is not exported. So in the statement,
+`M` is "some model", and nothing in the repo proves it non-degenerate.
+But "a collapse looks consistent with the stored equations" is too pessimistic. Every `Model` of `envPre` satisfies
+every stored theorem (`mem` + `eq_equality`), and the prelude's equations propagate a collapse all the way down:
+* `u8_u64 : (UInt8.ofNat n).toUInt64 = UInt64.ofNat (n % 256)` — two equal `UInt8` literals give two equal `UInt64`
+  literals;
+* `ite_lt.nat` + `ble_z/ble_sz/ble_ss` + `cond_t.nat/cond_f.nat` — if `⟦UInt64.ofNat a⟧ = ⟦UInt64.ofNat b⟧` with
+  `a < b < 2^64`, then `ite (a < b) t e` and `ite (b < b) t e` have the same denotation, i.e. `⟦t⟧ = ⟦e⟧` for ALL
+  `t e : Nat`; so `Nat` collapses;
+* `beq_zz`, `beq_zs` — then `⟦Bool.true⟧ = ⟦Bool.false⟧`;
+* lists: `len'`/`lenN_cons` (Nat-valued) separates lengths, `rd_cons_z`/`rd_cons_s` + `u8_u64` separate contents.
+So a collapse of byte lists forces `true = false` in `M`. The only missing link is ONE stored theorem that refutes
+that (`… → False`, then `false_empty`). The real tinyg.ndjson does contain such names in its closure
+(`Nat.succ_ne_zero`, `Nat.lt_irrefl`, `Nat.not_succ_le_zero`, `UInt64.toNat_inj`, `…toNat_ofNat`, `noConfusion`;
+counted in the name table, statements not inspected). Hence: for the real prelude a degenerate model is ruled out
+mathematically, but (i) this is not proved in the bridge, and (ii) `PreOk` does not require any such theorem, so for
+"any `pre` with `PreOk`" it is not even true in general.
+
+**(b) Would `∀ M` (every model of the extended env satisfying the per-def clause) be provable?**
+Plausibly, with restructuring: the bridge reads `M` only through stored constants and stored theorems, which hold in
+every `Model`; but `rec_fold` threads invariants along the EXTENSION of `M0`, so a `∀ M` version needs the
+restriction direction (Close/Restrict.lean has part of it) at every step. Not a same-day change. And it does not
+answer this question: `∀ M` says main = `⟦encL v⟧` in every model, but if a degenerate model existed that would still
+be uninformative there. Uniqueness of `v` needs separation, not a stronger quantifier. (`∀ M` is worth having for a
+different reason: it removes "which model?" from the reading.)
+
+**(c) A separating theorem in the prelude — yes, this is the fix.** Concretely:
+1. Add to `PreOk` one separating statement, checked like the other pinned theorems. Smallest that closes the chain
+   above: `bool_sep : (false = true) → False` (or `Nat.succ_ne_zero`). Put it in `preludeX` with a one-step proof so
+   it does not depend on what the export happens to contain.
+2. Prove in the bridge `encL_sep : Denotes M.cval env φ ρ (encL v) Y → Denotes M.cval env φ ρ (encL v') Y → v = v'`
+   for any `Model` of an env that stores (1) and the equations already in `PreOk`
+   (`u8_u64`, `ite_lt.nat`, `ble_*`, `beq_*`, `cond_*.nat`, `lenN_*`, `rd_cons_*`). The steps are the bullets in (a);
+   the only new semantic ingredient is "a stored `P → False` with `⟦P⟧` inhabited contradicts `mem`" (a Π into the
+   empty set over a non-empty domain is empty), which needs con-leche's Π facts for the Prop regime.
+3. Expose it: a field `sep` of `EmittedModel` (or a conjunct), and then the docstring can say "`v` is THE byte list
+   whose encoding denotes what main denotes".
+Cost: (1) is small and re-runs `check_prelude`; (2) is the work — my guess is several hours for someone who knows the
+`Denotes` inversion lemmas, mostly the Π/`False` step and the list induction; it reuses `decodeL_encL` not at all
+(that is syntactic) but ALT-A's file is the right place for it.
+
+**Recommendation.** Do (c). Until it lands, keep the wording honest (already in `nano_close_ck`'s docstring: "It is
+NOT stated that distinct byte lists denote distinct sets in `M`") and copy that sentence next to the trust-boundary
+line of `nano_correct`. Do not spend tonight on (b). Naming `M0` instead of `∃` is not available.
