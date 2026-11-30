@@ -36,7 +36,7 @@ variable {env : Env} (M : Model V env) (φ : LevelParam → Nat) (encB : List UI
 /-- the constants outside the proved fragment (so far): `Nat.casesOn` (only at a fuel loop's top, handled at the
 def level), and `ite`, pairs and the primitives (their `Cases` fields are not proved yet) -/
 def outside : List String :=
-  ["Nat.casesOn", "ite", "Prod.mk", "Prod.casesOn", "rd", "len", "len'", "bnew", "bsize", "bget", "bset", "bpush"]
+  ["Nat.casesOn", "Prod.mk", "Prod.casesOn", "bnew", "bsize", "bget", "bset", "bpush"]
 
 /-- in the fragment: none of `outside` anywhere -/
 def noNC : X → Bool
@@ -48,10 +48,6 @@ def noNC : X → Bool
   | _ => true
 
 /-! ## flat shapes (the values the fragment computes; their encodings are typed by the prelude) -/
-
-def flatSh : Sh → Bool
-  | .uw | .nt | .ls => true
-  | _ => false
 
 def SigFlat (sig : String → Option (List Sh × Sh)) : Prop :=
   ∀ n ps res, sig n = some (ps, res) → (∀ p ∈ ps, flatSh p = true) ∧ flatSh res = true
@@ -113,6 +109,12 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
        · cases hx; rfl
        · cases hx
        done)
+    | (split at hx
+       · split at hx
+         · rename_i hc; cases hx; exact hc.2.2.2.1
+         · cases hx
+       · cases hx
+       done)
 
 /-- a checked fragment term has a flat shape -/
 theorem xsh_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat sig) :
@@ -150,12 +152,16 @@ def R : List ExprSpec.V → X → ExprSpec.V → Prop
 /-- a condition's operands satisfy `R`, and the Boolean is the comparison of their values -/
 def RB (vs : List ExprSpec.V) (c : X) (bb : Bool) : Prop :=
   (∃ ls T I a b x y, c = ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b] ∧
+      Ev (progOf o) vs a (.w x) ∧ Ev (progOf o) vs b (.w y) ∧
       R M φ encB o kf thms vs a (.w x) ∧ R M φ encB o kf thms vs b (.w y) ∧ bb = decide (x < y)) ∨
   (∃ ls T I a b x y, c = ExprSpec.apps (.c "LT.lt" ls) [T, I, a, b] ∧
+      Ev (progOf o) vs a (.n x) ∧ Ev (progOf o) vs b (.n y) ∧
       R M φ encB o kf thms vs a (.n x) ∧ R M φ encB o kf thms vs b (.n y) ∧ bb = decide (x < y)) ∨
   (∃ ls ls' B T I a b tr x y, c = ExprSpec.apps (.c "Eq" ls) [B, ExprSpec.apps (.c "BEq.beq" ls') [T, I, a, b], tr] ∧
+      Ev (progOf o) vs a (.w x) ∧ Ev (progOf o) vs b (.w y) ∧
       R M φ encB o kf thms vs a (.w x) ∧ R M φ encB o kf thms vs b (.w y) ∧ bb = (x == y)) ∨
   (∃ ls ls' B T I a b tr x y, c = ExprSpec.apps (.c "Eq" ls) [B, ExprSpec.apps (.c "BEq.beq" ls') [T, I, a, b], tr] ∧
+      Ev (progOf o) vs a (.n x) ∧ Ev (progOf o) vs b (.n y) ∧
       R M φ encB o kf thms vs a (.n x) ∧ R M φ encB o kf thms vs b (.n y) ∧ bb = (x == y))
 
 local notation "R'" => R M φ encB o kf thms
@@ -170,8 +176,8 @@ structure Cases : Prop where
   litN {vs ls k i} : R' vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k)
   bin {vs n ls t1 t2 t3 i a b x y z} : binV n x y = some z → R' vs a (.w x) → R' vs b (.w y) →
     R' vs (ExprSpec.apps (.c n ls) [t1, t2, t3, i, a, b]) (.w z)
-  iteT {vs ls T c d t e r} : RB' vs c true → R' vs t r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
-  iteF {vs ls T c d t e r} : RB' vs c false → R' vs e r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
+  iteT {vs ls T c d t e r} : EvB P vs c true → RB' vs c true → R' vs t r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
+  iteF {vs ls T c d t e r} : EvB P vs c false → RB' vs c false → R' vs e r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
   pmk {vs ls A B a b x y} : R' vs a x → R' vs b y → R' vs (ExprSpec.apps (.c "Prod.mk" ls) [A, B, a, b]) (.p x y)
   cases {vs ls A B M v T1 T2 body x y r} : Ev P vs v (.p x y) → R' vs v (.p x y) → R' (y :: x :: vs) body r →
     R' vs (ExprSpec.apps (.c "Prod.casesOn" ls) [A, B, M, v, .lam T1 (.lam T2 body)]) r
@@ -197,8 +203,8 @@ theorem ev_R (h : Cases M φ encB o kf thms) :
   | _, _, _, .litU => h.litU
   | _, _, _, .litN => h.litN
   | _, _, _, .bin hb h1 h2 => h.bin hb (ev_R h h1) (ev_R h h2)
-  | _, _, _, .iteT hc ht => h.iteT (evB_R h hc) (ev_R h ht)
-  | _, _, _, .iteF hc he => h.iteF (evB_R h hc) (ev_R h he)
+  | _, _, _, .iteT hc ht => h.iteT hc (evB_R h hc) (ev_R h ht)
+  | _, _, _, .iteF hc he => h.iteF hc (evB_R h hc) (ev_R h he)
   | _, _, _, .mk h1 h2 => h.pmk (ev_R h h1) (ev_R h h2)
   | _, _, _, .cases hv hb => h.cases hv (ev_R h hv) (ev_R h hb)
   | _, _, _, .natZ hd hz => h.natZ hd (ev_R h hz)
@@ -208,10 +214,10 @@ theorem ev_R (h : Cases M φ encB o kf thms) :
   | _, _, _, .call ha hl hs hb => h.call ha (evL_R h ha) hl hs hb (ev_R h hb)
 theorem evB_R (h : Cases M φ encB o kf thms) :
     ∀ {vs c bb}, EvB P vs c bb → RB' vs c bb
-  | _, _, _, .lt h1 h2 => .inl ⟨_, _, _, _, _, _, _, rfl, ev_R h h1, ev_R h h2, rfl⟩
-  | _, _, _, .ltN h1 h2 => .inr (.inl ⟨_, _, _, _, _, _, _, rfl, ev_R h h1, ev_R h h2, rfl⟩)
-  | _, _, _, .eq h1 h2 => .inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, rfl, ev_R h h1, ev_R h h2, rfl⟩))
-  | _, _, _, .eqN h1 h2 => .inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, ev_R h h1, ev_R h h2, rfl⟩))
+  | _, _, _, .lt h1 h2 => .inl ⟨_, _, _, _, _, _, _, rfl, h1, h2, ev_R h h1, ev_R h h2, rfl⟩
+  | _, _, _, .ltN h1 h2 => .inr (.inl ⟨_, _, _, _, _, _, _, rfl, h1, h2, ev_R h h1, ev_R h h2, rfl⟩)
+  | _, _, _, .eq h1 h2 => .inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, rfl, h1, h2, ev_R h h1, ev_R h h2, rfl⟩))
+  | _, _, _, .eqN h1 h2 => .inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, h1, h2, ev_R h h1, ev_R h h2, rfl⟩))
 theorem evL_R (h : Cases M φ encB o kf thms) :
     ∀ {vs as vs'}, EvL P vs as vs' → Pw (R' vs) as vs'
   | _, _, _, .nil => .nil

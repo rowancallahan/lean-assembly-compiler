@@ -27,7 +27,10 @@ def binInst : String → Option (String × String)
   | "HAdd.hAdd" => some ("instHAdd", "instAddUInt64")
   | "HMul.hMul" => some ("instHMul", "instMulUInt64")
   | "HSub.hSub" => some ("instHSub", "instSubUInt64")
-  -- not yet in the proved fragment: `&&&`, `|||`, `<<<`, `>>>`
+  | "HAnd.hAnd" => some ("instHAndOfAndOp", "instAndOpUInt64")
+  | "HOr.hOr" => some ("instHOrOfOrOp", "instOrOpUInt64")
+  | "HShiftLeft.hShiftLeft" => some ("instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
+  | "HShiftRight.hShiftRight" => some ("instHShiftRightOfShiftRight", "instShiftRightUInt64")
   | _ => none
 
 theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by
@@ -46,6 +49,32 @@ def primSig : String → Option (List Sh × Sh)
   | "bpush" => some ([.bf, .uw], .bf)
   | _ => none
 
+/-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`, `Buf`) -/
+def flatSh : Sh → Bool
+  | .uw | .nt | .ls | .bf => true
+  | _ => false
+
+/-- an `ite` condition the general theorem covers, with its decidability instance: UInt64 or Nat `<` (the
+instance's operands must be the condition's: no leading unused `have`s) -/
+def iteCond (r : X → Option Sh) (c d : X) : Bool :=
+  match spine c with
+  | (.c "LT.lt" ls, [T, I, a, b]) =>
+    decide ((ls = [0] ∧ T = U ∧ I = .c "instLTUInt64" [] ∧ d = apps (.c "UInt64.decLt" []) [a, b] ∧
+      r a = some .uw ∧ r b = some .uw) ∨
+      (ls = [0] ∧ T = .c "Nat" [] ∧ I = .c "instLTNat" [] ∧ d = apps (.c "Nat.decLt" []) [a, b] ∧
+      r a = some .nt ∧ r b = some .nt))
+  | _ => false
+
+theorem iteCond_mono {r r' : X → Option Sh} (h : ∀ e s, r e = some s → r' e = some s) {c d : X}
+    (hc : iteCond r c d = true) : iteCond r' c d = true := by
+  unfold iteCond at hc ⊢
+  split at hc
+  · simp only [decide_eq_true_eq] at hc ⊢
+    rcases hc with ⟨h1, h2, h3, h4, h5, h6⟩ | ⟨h1, h2, h3, h4, h5, h6⟩
+    · exact .inl ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
+    · exact .inr ⟨h1, h2, h3, h4, h _ _ h5, h _ _ h6⟩
+  · cases hc
+
 /-- application spines: the shape of a constant-headed spine, with `rec` for the subterms -/
 def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Option Sh) (Γ : List Sh) (e : X) :
     Option Sh :=
@@ -54,8 +83,9 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
     if ls = [0] ∧ i = .app (.c "UInt64.instOfNat" []) (.nat k) ∧ k < 18446744073709551616 then some .uw else none
   | (.c "OfNat.ofNat" ls, [.c "Nat" [], .nat k, i]) =>
     if ls = [0] ∧ i = .app (.c "instOfNatNat" []) (.nat k) then some .nt else none
-  | (.c "ite" _, [_, _, _, t, f]) => match rec Γ t, rec Γ f with
-    | some a, some b => if a = b then some a else none
+  | (.c "ite" ls, [T, c, d, t, f]) => match rec Γ t, rec Γ f with
+    | some a, some b =>
+      if a = b ∧ ls = [1] ∧ T = shTy a ∧ flatSh a = true ∧ iteCond (rec Γ) c d = true then some a else none
     | _, _ => none
   | (.c "Prod.mk" _, [_, _, a, b]) => match rec Γ a, rec Γ b with
     | some sa, some sb => some (.p sa sb)
@@ -176,6 +206,14 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
     | (exact hx; done)
     | (split at hx
        · rename_i a b ha hb; simp only [h _ _ _ ha, h _ _ _ hb]; exact hx
+       · cases hx
+       done)
+    | (split at hx
+       · rename_i a b ha hb; simp only [h _ _ _ ha, h _ _ _ hb]
+         split at hx
+         · rename_i hc
+           rw [if_pos ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, iteCond_mono (h Γ) hc.2.2.2.2⟩]; exact hx
+         · cases hx
        · cases hx
        done)
     | (split at hx
@@ -324,7 +362,7 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       split at hx
       · rename_i a b ha hb
         split at hx
-        · rename_i hab; cases hx; subst hab; exact ev_sh he k _ hb
+        · rename_i hab; cases hx; obtain ⟨hab, -⟩ := hab; subst hab; exact ev_sh he k _ hb
         · cases hx
       · cases hx
   | _, _, _, .mk h1 h2, k, s, hx => by

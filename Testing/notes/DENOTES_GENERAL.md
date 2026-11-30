@@ -299,12 +299,12 @@ Remaining fields:
   `general_frag` now covers variables, `let`, literals, `+`/`*`, `[]`, `put`, calls and fuel loops.
 
 ### 8.1 Next steps (to grow the fragment; each removes a name from `GenR.outside`)
-1. **`rd x i`**: prelude defs/equations `rd xs i = rdN xs i.toNat`, `rdN [] n = 0`, `rdN (a::l) 0 = a.toUInt64`,
+1. ~~**`rd x i`**~~ done by EXPR-1 (`GenRd.case_rd`, stored `rd_nil`/`rd_cons_z`/`rd_cons_s`; wired in). Old plan: prelude defs/equations `rd xs i = rdN xs i.toNat`, `rdN [] n = 0`, `rdN (a::l) 0 = a.toUInt64`,
    `rdN (a::l) (n+1) = rdN l n`, `UInt64.toNat (UInt64.ofNat n) = n % 2^64`. Then:
    - `conv_rdN` by induction on the list, with `lit0`/`litS` on the index;
    - `case_rd`, with the new heads in `tab` (a hypothesis like `htabE`).
-2. **`len`/`len'`**: library `conv_len` (+ `len'` with `List.length` on Nat).
-3. **`ite`**: `ite_lt`/`cond_t`/`cond_f`/`conv_ble` from the library, plus a `==` variant (`Nat.beq` recursion). The
+2. ~~**`len`**~~ done by EXPR-1 (`GenLen.case_len`; wired in). `len'` still open. Old plan, **`len`/`len'`**: library `conv_len` (+ `len'` with `List.length` on Nat).
+3. ~~**`ite`** on UInt64 `<`~~ done (§8.3); still open: `ite` on Nat `<` and on `==`. Old plan, **`ite`**: `ite_lt`/`cond_t`/`cond_f`/`conv_ble` from the library, plus a `==` variant (`Nat.beq` recursion). The
    `RB` facts in `Cases.iteT/iteF` already carry the operands.
 4. **pairs**: `Prod.mk` head, per-shape `fst_mk`/`snd_mk` equations (generated in `auxEqs`), and an `xsh` check
    `A = shTy l ∧ B = shTy r` on `Prod.casesOn`. `case_cases` is then like `case_lt`, with two env slots.
@@ -322,6 +322,55 @@ have no heads in the tab. Fix:
 - New hypothesis of `general_frag`: `sigFlatB o = true` (a Bool check that every def signature is flat).
 - When pairs or buffers enter the fragment, widen `flatSh` and add the matching typing lemma.
 
+### 8.3 `ite` on UInt64 `<` (`GenIte.case_ite`)
+- `N` lifts each `ite` branch into an aux def: `kbname Γ e true/false`, with equation `kb_eq : ∀ env, kb env = N branch`
+  (in `auxEqs`). So the closed instance `ite T (a<b) (decLt a b) (kb_t env) (kb_e env)` is typed whichever branch
+  runs.
+- `xsh` accepts `ite` only in a canonical form:
+  - level `[1]`, `T = shTy s`, and `s` flat;
+  - the condition is `@LT.lt UInt64 instLTUInt64 a b`, with both operands UInt64;
+  - the instance is `UInt64.decLt a b` with the SAME operands. Programs whose condition operands start with an
+    unused `have` (the emitter's `dropHead`) are therefore outside the fragment.
+- New hypotheses of `general_frag`:
+  - `hGI : GenIte.thmsI ⊆ thms`. These are the per-shape `ite_lt.{u64,nat,lu8}`, `cond_t.*` and `cond_f.*`, i.e. the
+    monomorphic instances of TinyG's `ite_lt_gen`/`cond_*_gen`, plus `GenRd.thmsG3`.
+  - `hK : GenIte.KbHeads tab thms`: each stored `kb…eq`'s aux def is a head of `tab` at the equation's telescope.
+- The proof:
+  1. `conv_iteLt` reduces the closed instance to the chosen branch's aux call, and then the stored `kb_eq` gives that
+     branch's normal form.
+  2. The condition operands are replaced by their values' encodings, by denotation only (`den_ite_swap`).
+- `RB` now also carries the operands' `Ev` facts. They rule out the Nat disjunct via `ev_sh`.
+
+### 8.4 Merged from EXPR-1: `len'` (`GenLenN`), bit ops (`GenBits`)
+- `binInst` covers all 7 UInt64 operators. The `bin` field is dispatched in `GenMain.cases_frag`, since
+  `GenOps.case_bin` was removed.
+- New `general_frag` hypotheses:
+  - `htabN : GenLenN.tabN ⊆ tab` and `hGN : GenLenN.thmsN ⊆ thms`, for `len'`.
+  - `htabB : GenBits.tabB ⊆ tab` and `hGB : GenBits.thmsB ⊆ thms`, for the bit heads and the TinyG bit equations.
+- `GenR.outside` is now only pairs (`Prod.mk`, `Prod.casesOn`), buffers, and `Nat.casesOn`. `Nat.casesOn` is handled
+  at a fuel loop's top.
+- Still open: `ite` on Nat `<` and `==`.
+
+### 8.5 `ite` on Nat `<`
+- `iteCond` also accepts `@LT.lt Nat instLTNat a b`, with instance `Nat.decLt a b` on the same operands and both operands
+  Nat.
+- Stored `ite_ltN.<s>` (from TinyG's `ite_ltN_gen`) is part of `thmsI`.
+- New hypothesis `htabI : GenIte.headsI ⊆ tab`, for the heads `instLTNat : LT Nat` and
+  `Nat.decLt : Nat → Nat → Decidable (n < m)`.
+- Still open: `ite` on `==`. It needs the heads `Eq`/`BEq.beq`/`instBEqOfDecidableEq`/`instDecidableEq*`, and
+  `instDecidableEqBool`, whose type is `DecidableEq Bool`, a def that has to be unfolded to apply it.
+
+### 8.6 Buffer infrastructure (the prim cases are not done yet)
+- `flatSh .bf = true`. A buffer is encoded as its `List UInt64` literal (`GenMain.encBuf`), which is typed at `List UInt64`
+  (`hty_encBuf`) and lifted to `Buf` by the eqs pair `(LU64C, trS .bf)`.
+- New hypothesis of `general_frag`: `hbuf : (LU64C, trS .bf) ∈ eqs`. Its EqsOk proof is DENOTES-4's, from the
+  stored `buf_eq : Buf = List UInt64`.
+- `general_frag` now fixes `encB := encBuf`.
+- The `Buf` head (`Buf : Type`) is in `GenIte.headsI`, so it is part of `tabG`. Every ite equation now also comes in a
+  `.buf` version.
+- Still to do: the `Cases.prim` fields for bnew, bsize, bget, bset and bpush, using TinyG's `bnew_eq`, `bsize_eq`,
+  `bget_ofNat`/`bgetN_*`, `bset_ofNat`/`bsetN_*`, `bpush_eq` and `nil_append64`/`cons_append64`. Then those five names
+  leave `outside`.
 ## 9. The generator (DENOTES-4, `bridge/Bridge/Gen/*`, branch `keep_round1_denotes-4`)
 * `Write`: con-leche `Declaration`s → lean4export-format ndjson lines appended after a prelude stream (fresh ids,
   names/levels/exprs hash-consed). Untrusted: the output is re-parsed by con-leche and compared. Round trip on
