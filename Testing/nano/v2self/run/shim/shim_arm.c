@@ -45,8 +45,9 @@ int main(int argc, char **argv) {
         : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4) : [top] "r"(x4), [code] "r"(code)
         : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", X18 "x19", "x30", "cc", "memory");
 
-    fprintf(stderr, "shim_arm: status %ld, %ld output bytes\n", x0, x1);
-    if ((x0 != 0 && x0 != 1) || x1 < 0 || x1 > OUT) return 1;
-    if (fwrite(out, 1, x1, stdout) != (size_t)x1 || fclose(stdout)) return fprintf(stderr, "shim_arm: write failed\n"), 3;
+    long status = x0, len = x1;   /* copy out at once: explicit register variables are only defined as asm operands */
+    fprintf(stderr, "shim_arm: status %ld, %ld output bytes\n", status, len);
+    if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_arm: write failed\n"), 3;
     return 0;
 }

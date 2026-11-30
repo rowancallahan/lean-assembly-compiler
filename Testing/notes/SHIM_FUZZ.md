@@ -43,8 +43,18 @@ RISC-V-hosted and ARM-hosted compilers emit byte-identical RISC-V for the compil
 (rv2arm.lean). The ARM compiler built on RISC-V equals the one built on ARM (B2_arm.bin), and its next generation is
 again B2_arm.bin.
 
-## 4. shim_min
-TODO (below).
+## 4. shim_min (run/shim/shim_min_rv.c, shim_min_arm.c)
+One freestanding file per arch: no libc, raw Linux syscalls (generic numbers, the same on riscv64 and aarch64), own
+`_start`. Usage `shim_min_X CODE.bin IN OUT` (files, not stdin/stdout). Static binaries of 5.8 KB (RV) and 2.4 KB
+(ARM). Same register setup, clobbers and exit codes as the full shims (0 ok, 1 code reported -1/-2, 2 setup or
+oversized code/input, 3 write failed), the same output guard page, and a CTR_EL0-sized dc cvau / ic ivau loop on ARM.
+Checks: shim_min_rv runs B2 on its source to B2; shim_min_arm runs B2_arm.bin on the source to B2. On all 8
+examples/*.lean the compile step (RV and ARM) and the RV run of the compiled program agree byte for byte with the full
+shims: 24/24. RV-hosted and ARM-hosted compile outputs are identical too.
+Bug found while writing it, also present in the full shims: the results were read from the explicit register
+variables (`a0`/`a1`, `x0`/`x1`) after other calls. GCC only defines those variables as asm operands. In shim_min the
+output length was corrupted by the next syscall (write of length -1423271535, EFAULT). The full shims happened to
+work. All four files now copy status and length into ordinary locals right after the asm.
 
 ## 5. QEMU differential fuzz against the Lean reference
 TODO (below).

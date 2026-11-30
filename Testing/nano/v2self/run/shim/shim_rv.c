@@ -29,8 +29,9 @@ int main(int argc, char **argv) {
         : "ra", "s1", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "a4", "a5", "a6", "a7", "memory");
 
     /* a0: 0 ok, 1 ok with empty output, -1 out of work memory, -2 buffer capacity; a1: output length */
-    fprintf(stderr, "shim_rv: status %ld, %ld output bytes\n", a0, a1);
-    if ((a0 != 0 && a0 != 1) || a1 < 0 || a1 > OUT) return 1;
-    if (fwrite(out, 1, a1, stdout) != (size_t)a1 || fclose(stdout)) return fprintf(stderr, "shim_rv: write failed\n"), 3;
+    long status = a0, len = a1;   /* copy out at once: explicit register variables are only defined as asm operands */
+    fprintf(stderr, "shim_rv: status %ld, %ld output bytes\n", status, len);
+    if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_rv: write failed\n"), 3;
     return 0;
 }
