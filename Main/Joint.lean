@@ -154,7 +154,7 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v :=
   by
-  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
+  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => by
       obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
@@ -200,7 +200,7 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v :=
   by
-  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => by
       obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
@@ -224,7 +224,7 @@ theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp 
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
-  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
+  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => by
       obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
@@ -269,7 +269,7 @@ theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
-  obtain ⟨M, hP, hδ, hden, henc⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
     ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => by
       obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
