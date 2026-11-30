@@ -68,12 +68,13 @@ theorem ev_list {α : Type} {P : α → Nat → Prop} : ∀ (l : List α), (∀ 
 /-- **FullOk's loop conjunct for an accepted program**, from `LpParts` of every loop def (`hparts`, the conjunct
 groups) and the program check at all large `kf` (`hprog`) -/
 theorem lpOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hprog : ∃ kf0, ∀ kf, kf0 ≤ kf → Gen.progOkB kf (renameProg o) = true)
-    (hparts : ∀ kf e ps res ls Mo fi z T0 s, LoopCtx o kf e ps res ls Mo fi z T0 s →
-      ∃ K0, ∀ K, K0 ≤ K → LpParts (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-        ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)) :
+    (hall : ∃ kf0, ∀ kf, kf0 ≤ kf → Gen.progOkB kf (renameProg o) = true ∧
+      ∀ e ps res ls Mo fi z T0 s, LoopCtx o kf e ps res ls Mo fi z T0 s →
+        ∃ K0, ∀ K, K0 ≤ K → LpParts (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o))
+          e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s)
+          (.regular 1)) :
     Ev2 fun K kf => LpOk K kf (renameProg o) := by
-  obtain ⟨kf0, hkf⟩ := hprog
+  obtain ⟨kf0, hall⟩ := hall
   refine ⟨kf0, fun kf hk => ?_⟩
   -- every loop record of `genClose`, at all large `K`
   have hlp : ∀ x ∈ genClose kf (renameProg o), ∃ K0, ∀ K, K0 ≤ K → lpFullP o kf x K := by
@@ -87,7 +88,7 @@ theorem lpOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
         exact (dd_mem _ [] _ this).resolve_left (by simp)
       obtain ⟨e, he, hxe⟩ := List.mem_flatMap.mp hF
       obtain ⟨ps, res', ls, Mo, fi, T0, hs, hb, hsh, heq⟩ := lp_of_defRecs hxe
-      obtain ⟨K0, hK0⟩ := hparts kf e ps res' ls Mo fi z T0 s ⟨⟨src, h⟩, hkf kf hk, he, hs, hb, hsh⟩
+      obtain ⟨K0, hK0⟩ := (hall kf hk).2 e ps res' ls Mo fi z T0 s ⟨⟨src, h⟩, (hall kf hk).1, he, hs, hb, hsh⟩
       refine ⟨K0, fun K hK => ?_⟩
       show lpB _ _ _ _ _ _ nS rest res z s iz isu sAux hint = true
       simp only [RK.lp.injEq] at heq
