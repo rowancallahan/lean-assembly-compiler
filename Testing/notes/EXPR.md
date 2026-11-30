@@ -327,3 +327,8 @@ Route: a decoder `D : S-text → nano source text` in the bootstrap subset (self
    inverse). Also: D (nano) = `pr ∘ decA` (the E = emitSpec question again, ROADMAP unless cheap).
 Interface for DENOTES-3: the consumed statement is `Ev (progOf e) [.l inp] (.app (.c "m" []) (.bv 0)) (.l v)`,
 with `Ev` as in Nano/Expr/Correct.lean (fixed; its constants mean their Lean meaning).
+**Status (keep_round1_entry)**: step 1 `Ev_det` (EvDet.lean) done. Step 2 `ev_sem` (EvSem.lean) is done with no new
+progress proof: parsed programs are never stuck by the existing `refParse_ty` + `sem_ok`. Step 4 for a given text:
+`InSlice e t`, `EntryCorrect(Loaded)`, `entry_correct(_loaded)` (Entry.lean). Instances: `entry_rv`, `entry_armDM`,
+`entry_armSail`. Non-vacuity: `slice_C : InSlice oC SrcGen.X0` (EntryC.lean). Next: step 3, the decoder D (nano), so
+that `t = D e`.
