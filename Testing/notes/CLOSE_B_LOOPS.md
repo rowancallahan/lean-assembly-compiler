@@ -1,9 +1,10 @@
 # CLOSE_B_LOOPS: fuel-loop program defs in the checker-free route
 
-Branch `keep_round1_close-b-loops`, off `keep_round1_close-b` @aedb971. Code: `bridge/Bridge/Close/Loop.lean`,
-`bridge/Bridge/Close/LoopDemo.lean`. Std axioms only (propext, Classical.choice, Quot.sound), no sorry, no Spec/ or
-con-leche change. The lakefile is NOT changed: `Bridge.Close.Loop` and `Bridge.Close.LoopDemo` still have to be added
-to the `BridgeReal` roots (checked here with `lake env lean`).
+Branch `keep_round1_close-b-loops`, off `keep_round1_close-b` @aedb971, with `keep_round1_close-b` @b2dfbbe merged
+in (needed by `LoopTemp`). Code: `bridge/Bridge/Close/Loop.lean`, `LoopTemp.lean`, `LoopDemo.lean`; test
+`Testing/denotes_real/LoopE2E.lean`. Std axioms only (propext, Classical.choice, Quot.sound), no sorry, no Spec/ or
+con-leche change. The lakefile is NOT changed: `Bridge.Close.Loop`, `Bridge.Close.LoopTemp` and
+`Bridge.Close.LoopDemo` still have to be added to the `BridgeReal` roots (checked here with `lake env lean`).
 
 ## 1. Shape: two steps, not one
 A loop def `n` is stored as `λ fuel ps. Nat.rec (λ _. Π ps, R) (λ ps. z') (λ k ih ps. s') fuel ps` (`Gen.genDef`).
@@ -34,13 +35,34 @@ The aux defs of the succ body `s` call `n` (every `ite` branch is a `kb` aux), s
   false. `bodyOkB` does not check this today.
 - **`SuccTyped`** (in `LoopCk`): the succ minor's body `tr s'` is typed for every `ih ∈ ⟦Π rest, res⟧`. It is needed
   to type the original value and for ι. It cannot come from `ntr` in the pre-`n` model: `N s` mentions `n` and aux
-  defs that call `n`. `succTyped_of_temp` reduces it to: for each `ih`, a model where `n` is valued by a function
-  constantly `ih` on `Nat` (`val_step` builds that base) and the aux defs of `s` are δ-valued, plus back-transport of
-  `tr s'` (which avoids the new names). **Not discharged**: it needs CLOSE-B's aux fold run in that temp model.
+  defs that call `n`. It is **derived** in `LoopTemp.succTyped_fold`, from CLOSE-B's own fold state at the loop's
+  position (`Base`, `Stores`, the table without the loop and the succ body's aux records) and Bool checks: for each
+  `ih` the loop name is added as a constant valued by `λ _. ih` (`val_step`, not its δ-value), the succ body's aux
+  record kinds are added by `rec_fold` / `kind_step` (CLOSE-B's `allSuf` / `hdB` checks, with the loop's head in the
+  table), `succ_body` types the body there, and `den_restrict` + `den_back` bring the value back. The temp model
+  is for typing only.
 - **Generator identity**: the steps are stated over `loopValX`, `stmtZ`, `stmtS`. That these equal
   `tr (genDef …).1.val` and `defEqs`' statements is a Bool check per program (`LoopDemo.loopCkB`), not a theorem.
 
 ## 4. Tested
-`LoopDemo`: `#guard loopCkB 50 NanoF.oF "lp"`: every Bool side condition of the two steps, and the three generator
-identities, hold on the real loop `lp`. The semantic hypotheses (`ADel`, `SuccTyped`, the stored prelude records)
-are NOT exercised by this check, and no end-to-end loop program has been run through the two steps.
+- `LoopDemo`: `#guard loopCkB 50 NanoF.oF "lp"` and `#guard succCkB 100000 1000 NanoF.oF "lp"`.
+- `Testing/denotes_real/LoopE2E.lean` (#eval, not a proof), on emitted programs:
+
+| program | succ-body aux records | `loopCkB` | `succCkB` |
+|---|---|---|---|
+| `loop` (`lr n x (a+1)`) | 0 | true | true |
+| `loopl` (`let b := …; lq n x (b*2)`) | 1 | true | true |
+| `loopi` (`if a < 5 then lw n (a+1) else a`) | 2 | true | true |
+
+`loopCkB`: every Bool side condition of the two steps, and the three generator identities. `succCkB`: every Bool
+hypothesis of `succTyped_fold`, at the table of the loop's position.
+
+## 5. Not done
+- The loop is not wired into `genClose` / `CloseOk` / `close_frag`. `rec_fold` adds def+theorem PAIRS; a loop is a
+  def, then other pairs, then two theorems, so the fold needs a def-only / theorem-only record (or the loop def
+  paired with `n.zero`, which only needs `z`'s aux defs, and `n.succ` as a lone theorem).
+- So no loop program has gone through the two steps end to end; the semantic hypotheses (`ADel`, the stored
+  `Nat.rec` / `nrec_zero` / `nrec_succ` records, the fold state of `succTyped_fold`) are only stated.
+- `preCasesB`-style checks that the prelude stores `Nat.rec` with `resetMeta = nrecTyD ru`, levelParams `[ru]`, and
+  `nrec_zero` / `nrec_succ` with their `preludeX` statements, are not written.
+- `bodyOkB` should also check that `z` and `s` do not mention the fuel variable.

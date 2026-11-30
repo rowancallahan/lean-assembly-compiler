@@ -15,12 +15,14 @@ the def, then (after the aux defs of `z` and `s`) the two equations.
 * **`loop_def_step`**: the loop def with its ORIGINAL value extends the model, δ-faithfully.
 * **`loop_eqs_true`, `loop_eqs_step`**: `n.zero` and `n.succ` are true, and extend the model.
 * `LoopCk.mono`: the checks survive the model extensions between the two steps.
-* `succTyped_of_temp`, `val_step`: the one semantic hypothesis, `SuccTyped`, reduced to a temp model.
+* `succTyped_of_temp`, `val_step`, `den_restrict`: the one semantic hypothesis, `SuccTyped`, reduced to a temp
+  model; `LoopTemp.succTyped_fold` builds that model with CLOSE-B's record fold.
 
 Hypotheses beyond `pdef_step`'s:
 * `z` and `s` do not mention the fuel variable (`hwz`, `hws`). The translation's minors read the OUTER fuel, so
   otherwise the stored value does not satisfy the equations at all.
-* `SuccTyped`: the succ minor's body is typed at every `ih`. `ntr` cannot give it before `n` exists.
+* `SuccTyped`: the succ minor's body is typed at every `ih`. `ntr` cannot give it before `n` exists;
+  `LoopTemp.succTyped_fold` derives it.
 The step's value / type / statements are `loopValX` / `piV …` / `stmtZ`, `stmtS`; that these are the generator's
 (`tr (genDef …).1.val`, `defEqs`' statements) is a Bool `==` per program (`LoopDemo.loopCkB`), not a theorem. -/
 import Bridge.Close.PDef
