@@ -1,0 +1,8 @@
+files: 85 whole files accepted as is: 0
+Kernel defs accepted 1 rejected 859
+Cached defs accepted 0 rejected 248
+Frontend defs accepted 0 rejected 321
+Driver defs accepted 0 rejected 91
+Term defs accepted 0 rejected 10
+Rules defs accepted 0 rejected 1
+ConLeche/Kernel/Expr.lean: @[inline] def satPred (x : UInt64) : UInt64 :=

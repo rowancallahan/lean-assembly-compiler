@@ -1,0 +1,15 @@
+# sha256 (B2 = Testing/nano/v2self/B2.bin; code compiled by B2 under nanorun and under qemu-system-riscv64: identical)
+702592a2ab24abb8cd4067e8c9875c6d5d90a3e8de407a87da8e1e0358900c7f  ndr.bin
+5a4d517aa12a5a49da1968f44b99a65bf1e9740dfbf4b784ec5675648f94659e  tinyg.ref
+5a4d517aa12a5a49da1968f44b99a65bf1e9740dfbf4b784ec5675648f94659e  tinyg.qemu
+83c969231122c9a1566b148adb810d498efdc4d6a04bf10ac3608573e232c786  beq.ref
+54ab25ff3af185a3cd22918cb8736df1a2ed4a002aed799d391399eb9b5b046e  frag1.ref
+5d1458d08f85f0fd467b05282144039d19995ca4a857ab26f3d4aefb71b5c764  loopl.ref
+62d8c15f90af742dbdf2726fc250b5f8904bfb745b8b69e76ffae2096f5f93bd  pair.ref
+6b7a26da6dea176c89ea412b6304edeaff5571646557508fa4d657569793b3f9  rdite.ref
+# nano rows == con-leche rows (cmp): tinyg (nanorun, 12 chunks), tinyg (QEMU, 12 chunks), beq frag1 loopl pair rdite (nanorun)
+beq.ndjson: S 135 lines 7312 B; closure in P: 7536 of 155804 lines, 440087 bytes
+frag1.ndjson: S 169 lines 9627 B; closure in P: 3354 of 155804 lines, 199226 bytes
+loopl.ndjson: S 263 lines 14528 B; closure in P: 7639 of 155804 lines, 446865 bytes
+pair.ndjson: S 128 lines 7115 B; closure in P: 7699 of 155804 lines, 451062 bytes
+rdite.ndjson: S 134 lines 7269 B; closure in P: 7584 of 155804 lines, 442538 bytes
