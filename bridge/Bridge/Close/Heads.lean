@@ -82,30 +82,43 @@ theorem key_mem {x : RK} (h : x.key ≠ .anonymous) : x.key ∈ gNames x.toG := 
 theorem names_sub {kf : Nat} {o : List (String × X × X)} {y : RK} (hy : y ∈ genClose kf o) : ∀ n ∈ gNames y.toG, n ∈ recNames (groupsOf kf o) :=
   fun n hn => List.mem_flatMap.mpr ⟨y.toG, List.mem_map.mpr ⟨y, hy, rfl⟩, hn⟩
 
+theorem lp_key (nS : String) rest res z s sAux hint : (RK.lp nS rest res z s sAux hint).key = trName nS := by
+  simp [RK.key, RK.toG, Ent.name]
+theorem pd_key ps res b n en hint : (RK.pd ps res b n en hint).key = n := by simp [RK.key, RK.toG, Ent.name]
+theorem aux_key t k hint : (RK.aux t k hint).key = k := by simp [RK.key, RK.toG, Ent.name]
+theorem cs_key envTs A B S rhs a0 b0 k n hint : (RK.cs envTs A B S rhs a0 b0 k n hint).key = k := by
+  simp [RK.key, RK.toG, Ent.name]
+theorem it_key (s : Sh) : (RK.it s).key = (nm "ite_lt").str (shN s) := by
+  simp [RK.key, RK.toG, iteRecs, iteThms, iteLtT, Ent.name]
+
 theorem auxName_some {n k : Name} (h : Gen.auxName? n = some k) : ∃ a h', k = .str (.str .anonymous a) h' := by
   unfold Gen.auxName? at h; split at h <;> first | (cases h; exact ⟨_, _, rfl⟩) | cases h
 
 theorem thmRK_key {t : Thm} {k : Name} (h : Gen.auxName? t.n = some k) : ∃ x, thmRK t = some x ∧ x.key = k := by
   unfold thmRK; rw [h]; simp only
-  split <;> exact ⟨_, rfl, rfl⟩
+  split
+  · exact ⟨_, rfl, cs_key ..⟩
+  · exact ⟨_, rfl, aux_key ..⟩
 
 theorem thmRK_key' {t : Thm} {x : RK} (h : thmRK t = some x) : ∃ k, Gen.auxName? t.n = some k ∧ x.key = k := by
   unfold thmRK at h
   split at h
   · cases h
   · rename_i k hk
-    split at h <;> (cases h; exact ⟨k, hk, rfl⟩)
+    split at h
+    · cases h; exact ⟨k, hk, cs_key ..⟩
+    · cases h; exact ⟨k, hk, aux_key ..⟩
 
 theorem isOne_key_thm {t : Thm} {x : RK} (h : thmRK t = some x) : isOne x.key = false := by
-  obtain ⟨k, hk, rfl⟩ := thmRK_key' h
+  obtain ⟨k, hk, e⟩ := thmRK_key' h
   obtain ⟨a, h', rfl⟩ := auxName_some hk
-  rfl
+  rw [e]; rfl
 
 theorem isOne_key_it {t : Thm} {x : RK} (h : itRK t = some x) : isOne x.key = false := by
   unfold itRK at h
   split at h
   · split at h
-    · cases h; rfl
+    · cases h; rw [it_key]; rfl
     · cases h
   · cases h
 
@@ -118,16 +131,12 @@ theorem trName_nodot {s : String} (h : '.' ∉ s.toList) : trName s = .str .anon
       intro acc hc
       have hc' : c ≠ '.' := fun e => hc (e ▸ List.mem_cons_self)
       have hcs : '.' ∉ cs := fun e => hc (List.mem_cons_of_mem _ e)
-      rw [splitDots.eq_def]; simp only
-      split
-      · rename_i heq; cases heq; exact absurd rfl hc'
-      · rename_i heq; cases heq; rw [ih (c :: acc) hcs]; simp
+      have : splitDots acc (c :: cs) = splitDots (c :: acc) cs := splitDots.eq_3 acc c cs hc'
+      rw [this, ih (c :: acc) hcs]; simp
   unfold trName
   rw [this s.toList [] h]
   simp
 
-theorem lp_key (nS : String) rest res z s sAux hint : (RK.lp nS rest res z s sAux hint).key = trName nS := rfl
-theorem pd_key ps res b n en hint : (RK.pd ps res b n en hint).key = n := rfl
 
 /-- every record of a def is the def's own (key `trName e.1`) or an aux / `ite` record (a key of two components) -/
 theorem defRecs_keys (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) :
@@ -142,13 +151,13 @@ theorem defRecs_keys (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : S
           rcases hx with (⟨t, -, ht⟩ | ⟨t, -, ht⟩) | rfl
           · exact .inr (isOne_key_it ht)
           · exact .inr (isOne_key_thm ht)
-          · exact .inl rfl
+          · exact .inl (lp_key ..)
         · simp at hx
       · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
         rcases hx with (⟨t, -, ht⟩ | ⟨t, -, ht⟩) | rfl
         · exact .inr (isOne_key_it ht)
         · exact .inr (isOne_key_thm ht)
-        · exact .inl rfl
+        · exact .inl (pd_key ..)
     · simp at hx
   · simp at hx
 
@@ -170,14 +179,13 @@ theorem def_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
       have hbo := h.2
       unfold Gen.bodyOkB at hbo
       split
-      · rename_i fi z s _ _ _
-        have hnc : GenR.noNC (.app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s)) = false := by
-          simp [GenR.noNC, GenR.outside]
-        rw [hnc] at hbo
-        simp only [Bool.false_and, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hbo
-        rw [if_pos ⟨hbo.1.1.1.1.1.1.1, hbo.1.1.1.1.1.1.2⟩]
-        exact ⟨_, List.mem_append_right _ List.mem_cons_self, rfl⟩
-      · exact ⟨_, List.mem_append_right _ List.mem_cons_self, rfl⟩
+      · rename_i ls Mo fi z T s
+        have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
+          simp [GenR.noNC, GenR.outside] at hbo
+          exact hbo.1.1.1.1.1.1
+        rw [if_pos hc]
+        exact ⟨_, List.mem_append_right _ List.mem_cons_self, lp_key ..⟩
+      · exact ⟨_, List.mem_append_right _ List.mem_cons_self, pd_key ..⟩
 
 /-- an aux equation of a def asks for an aux head that a record of the def has: a top-level record, or (in a
 fuel loop's succ body) a record nested in the loop's group, which comes last -/
@@ -205,11 +213,15 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
     | none => rw [hb] at ht; simp at ht
     | some b =>
       rw [hb] at ht; simp only at ht ⊢
-      split at ht
-      · rename_i fi z s
+      split
+      · rename_i ls Mo fi z T s
         split at ht
-        · rename_i hc
-          rw [if_pos hc]
+        rotate_left
+        · rename_i hx; exact (hx _ _ _ _ _ _ rfl).elim
+        rename_i heq
+        cases heq
+        by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
+        · rw [if_pos hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
           · simp [Gen.auxName?] at hk
@@ -217,7 +229,7 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
           · left
             exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
           · right
-            refine ⟨_, _, rfl, ?_, rfl, ?_⟩
+            refine ⟨_, _, rfl, ?_, lp_key .., ?_⟩
             · intro y hy
               simp only [List.mem_append, List.mem_filterMap] at hy
               rcases hy with ⟨t', -, ht'⟩ | ⟨t', -, ht'⟩
@@ -232,13 +244,16 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
               simp only [RK.toG, gNames, List.map_cons, List.map_append, List.mem_cons, List.mem_append,
                 List.map_flatten, List.mem_flatten, List.map_map]
               exact .inr (.inl ⟨_, List.mem_map.mpr ⟨x, hxm, rfl⟩, this⟩)
-        · simp at ht
+        · rw [if_neg hc] at ht; simp at ht
       · rename_i hnl
-        simp only [List.mem_cons] at ht
-        rcases ht with rfl | ht
-        · exact absurd rfl hne
-        · left
-          exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
+        try dsimp only
+        split at ht
+        · exact absurd rfl (hnl _ _ _ _ _ _)
+        · simp only [List.mem_cons] at ht
+          rcases ht with rfl | ht
+          · exact absurd rfl hne
+          · left
+            exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
 
 theorem auxHead_name {t : Thm} {p : Name × Head} (h : Gen.auxHead t = some p) : Gen.auxName? t.n = some p.1 := by
   unfold Gen.auxHead at h

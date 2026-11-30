@@ -81,7 +81,7 @@ theorem m_progHead {kf : Nat} {o : List (String × X × X)} (h : Gen.progOkB kf 
     rcases hs with hs | ⟨-, hp⟩
     · simp only [sigOf, Option.bind_eq_some_iff] at hs
       obtain ⟨⟨ty, body⟩, hl, hty⟩ := hs
-      exact ⟨_, List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by simp [hty]; rfl⟩)⟩
+      exact ⟨_, List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by simp only [hty, Option.map_some]; rw [trName_nodot (by decide)]; rfl⟩)⟩
     · have := primSig_names hp; simp at this
 
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
@@ -102,8 +102,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   obtain ⟨hfr, hnd, hhd, hall, hnod, hdot, hstored, horig, hthok, hprog, hsf, hkb⟩ := hok
   have hnames : NamesOk o := ⟨of_decide_eq_true hnod, fun e he hm => by
     have := List.all_eq_true.mp hdot e he
-    simp only [Bool.not_eq_true', List.contains_eq_false] at this
-    exact this hm⟩
+    simp [hm] at this⟩
   have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
     List.all_eq_true.mpr fun p hp => List.contains_iff_mem.mpr (heads_rec hprog hnames p hp)
   have hmR : (recNames (groupsOf kf o)).contains (nm "m") = true := by
