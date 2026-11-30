@@ -103,7 +103,17 @@ def nok : List Sh → X → Bool
           EngineLam.wfk (Γ.length + 1) (N (sv :: Γ) b)
       | none => false
     | none => false
-  | _, .app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) _) (.lam _ (.lam _ _)) => false
+  | Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
+    match xsh sig kf Γ v with
+    | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
+      | some sb => decide (ls = [1, 0, 0] ∧ A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r ∧
+            Mo = .lam (shTy (.p l r)) (shTy sb)) && nok Γ v && nok (r :: l :: Γ) body &&
+          tyOk tab eqs (Γ.map trS) K (N Γ v) (trS (.p l r)) &&
+          tyOk tab eqs ((r :: l :: Γ).map trS) K (N (r :: l :: Γ) body) (trS sb) &&
+          EngineLam.wfk (Γ.length + 2) (N (r :: l :: Γ) body) && lf (N (r :: l :: Γ) body) &&
+          tyOk tab eqs [] K (trS sb) (.sort (.succ .zero))
+      | none => false
+    | _ => false
   | _, .app (.app (.app (.app (.app (.c "ite" _) _) _) _) _) _ => false
   | Γ, .app f a => nok Γ f && nok Γ a
 end
@@ -115,7 +125,15 @@ def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) 
         (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV ((sv :: Γ).map trS).reverse (N (sv :: Γ) b)) (M.cval (kname Γ e) φ)) ∧
         ADel M sig kf Γ v ∧ ADel M sig kf (sv :: Γ) b
     | none => True
-  | _, .app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) _) (.lam _ (.lam _ _)) => True
+  | Γ, e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) v) (.lam _ (.lam _ body))) =>
+    match xsh sig kf Γ v with
+    | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
+      | some sb => (∀ φ ρ, Denotes M.cval env φ ρ (.const (kname Γ e) []) (M.cval (kname Γ e) φ)) ∧
+          (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
+            (caseBody (trS l) (trS r) (trS sb) (N (r :: l :: Γ) body))) (M.cval (kname Γ e) φ)) ∧
+          ADel M sig kf Γ v ∧ ADel M sig kf (r :: l :: Γ) body
+      | none => True
+    | _ => True
   | _, .app (.app (.app (.app (.app (.c "ite" _) _) _) _) _) _ => True
   | Γ, .app f a => ADel M sig kf Γ f ∧ ADel M sig kf Γ a
   | _, _ => True
@@ -133,8 +151,11 @@ def isIteP : X → Bool
 
 /-! ## the theorem -/
 
+set_option maxRecDepth 20000 in
 theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
+    (hprH : HeadSem M (nm "Prod") GenIte.prodHead) {cC : ConstantInfo}
+    (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hlpC : cC.toConstantVal.levelParams = pcN)
     (sig : String → Option (List Sh × Sh)) (kf K : Nat) (φ : LevelParam → Nat) :
     ∀ (e : X) (Γ : List Sh) (ρ : BVarIdx → V), nok sig kf K tab eqs Γ e = true → ADel M sig kf Γ e →
       GammaOk M φ ρ (Γ.map trS) → ∀ Y, Denotes M.cval env φ ρ (N Γ e) Y → Denotes M.cval env φ ρ (tr e) Y
@@ -181,12 +202,12 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
                   show pushAll (envList ρ Γ.length).reverse ρ i = ρ i
                   exact pushAll_envList ρ Γ.length ρ i (by simpa using hi)) dB
           have hΓv := gamma_cons hΓ (closed_trS dTV) hXv
-          have tB := ntr hP hnat htab heqs sig kf K φ b (sv :: Γ) (push Xv' ρ) hokb hdb hΓv _ dB'
-          have tV := ntr hP hnat htab heqs sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
+          have tB := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ b (sv :: Γ) (push Xv' ρ) hokb hdb hΓv _ dB'
+          have tV := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
           -- the original redex
           have hex : ∀ x, x ∈ˢ TV → ∃ Z, Denotes M.cval env φ (push x ρ) (tr b) Z := fun x hx => by
             obtain ⟨Z, -, dZ, -, -⟩ := sound hP hnat htab heqs (gamma_cons hΓ (closed_trS dTV) hx) (tyOk_sound htb)
-            exact ⟨Z, ntr hP hnat htab heqs sig kf K φ b (sv :: Γ) (push x ρ) hokb hdb
+            exact ⟨Z, ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ b (sv :: Γ) (push x ρ) hokb hdb
               (gamma_cons hΓ (closed_trS dTV) hx) _ dZ⟩
           classical
           let G : V → V := fun x => if h : x ∈ˢ TV then Classical.choose (hex x h) else empty
@@ -215,13 +236,100 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         simp only [Bool.and_eq_true] at hok
         cases hN with
         | app hF hA =>
-          exact .app (ntr hP hnat htab heqs sig kf K φ f Γ ρ hok.1 hdel.1 hΓ _ hF)
-            (ntr hP hnat htab heqs sig kf K φ a Γ ρ hok.2 hdel.2 hΓ _ hA)
+          exact .app (ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ f Γ ρ hok.1 hdel.1 hΓ _ hF)
+            (ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ a Γ ρ hok.2 hdel.2 hΓ _ hA)
       · simp only [Classical.not_forall, Classical.not_imp] at hi
         obtain ⟨ls, T, c, d, t, hf, -⟩ := hi; subst hf
         simp [nok] at hok
     · simp only [Classical.not_forall, Classical.not_imp] at hc
-      obtain ⟨ls, A, B, a1, v, t, t1, b, hf, ha, -⟩ := hc; subst hf ha
-      simp [nok] at hok
+      obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha, -⟩ := hc; subst hf ha
+      rw [nok.eq_7] at hok
+      rw [ADel.eq_2] at hdel
+      split at hok
+      · rename_i l r hv
+        simp only [hv] at hdel
+        split at hok
+        · rename_i sb hb
+          simp only [hb] at hdel
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+          obtain ⟨⟨⟨⟨⟨⟨⟨⟨hls, hA, hB, hT1, hT2, hMo⟩, hokv⟩, hokb⟩, htv⟩, htb⟩, hwb⟩, hlfb⟩, hSb⟩ := hok
+          obtain ⟨hk1, hk2, hdv, hdb⟩ := hdel
+          subst hls hA hB hT1 hT2 hMo
+          rw [N.eq_7] at hN
+          obtain ⟨F, zs, dF, dzs, rfl⟩ := apps_inv hN
+          obtain ⟨xs1, xs2, rfl, d1, d2⟩ := Bridge.GenCases.DenL.split dzs
+          cases d2 with
+          | cons dXv dnil =>
+            cases dnil
+            rename_i Xv
+            obtain rfl := DenL.functional d1 (den_envList (M := M) (φ := φ) ρ Γ.length)
+            obtain rfl := Denotes_functional dF (hk1 φ ρ)
+            obtain ⟨Xv', PV, dXv', dPV, hXv⟩ := sound hP hnat htab heqs hΓ (tyOk_sound htv)
+            obtain rfl := Denotes_functional dXv' dXv
+            -- the pair type's components
+            have ePV : trS (.p l r) = PTe (trS l) (trS r) := rfl
+            rw [ePV] at dPV
+            obtain ⟨PrX, BV, dPrA, dBV, rfl⟩ : ∃ PrX BV, Denotes M.cval env φ ρ (.app (.const (nm "Prod") zz) (trS l)) PrX ∧
+                Denotes M.cval env φ ρ (trS r) BV ∧ PV = app PrX BV := by
+              cases dPV with | app h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+            obtain ⟨PrV', AV, dPr', dAV, rfl⟩ : ∃ P' AV, Denotes M.cval env φ ρ (.const (nm "Prod") zz) P' ∧
+                Denotes M.cval env φ ρ (trS l) AV ∧ PrX = app P' AV := by
+              cases dPrA with | app h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+            obtain rfl := Denotes_functional dPr' (dPr hprH φ ρ)
+            have dPT : ∀ ρ', Denotes M.cval env φ ρ' (PTe (trS l) (trS r)) (PAB M φ AV BV) := fun ρ' =>
+              .app (.app (dPr hprH φ ρ') (closed_trS dAV ρ')) (closed_trS dBV ρ')
+            -- the aux def at the pair value
+            have hmem : MemL M φ ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)]) (envList ρ Γ.length ++ [Xv']) :=
+              MemL.append (memL_env hΓ) (.cons dPT hXv .nil)
+            have dK := app_lamV hmem (hk2 φ ρ)
+            rw [pushAll_app1] at dK
+            -- the body at every point of A × B
+            have hΓ2 : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → GammaOk M φ (push y (push x ρ)) ((r :: l :: Γ).map trS) :=
+              fun x hx y hy => gamma_cons (gamma_cons hΓ (closed_trS dAV) hx) (closed_trS dBV) hy
+            have hex : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → ∃ Z SZ, Denotes M.cval env φ (push y (push x ρ)) (N (r :: l :: Γ) b) Z ∧
+                Denotes M.cval env φ (push y (push x ρ)) (trS sb) SZ ∧ Z ∈ˢ SZ :=
+              fun x hx y hy => sound hP hnat htab heqs (hΓ2 x hx y hy) (tyOk_sound htb)
+            obtain ⟨SV, dSV⟩ : ∃ SV, ∀ ρ', Denotes M.cval env φ ρ' (trS sb) SV := by
+              obtain ⟨SV, -, d, -, -⟩ := sound hP hnat htab heqs (Γ := []) (φ := φ) (ρ := ρ)
+                (fun _ _ h => by simp at h) (tyOk_sound hSb)
+              exact ⟨SV, closed_trS d⟩
+            classical
+            let R : V → V → V := fun x y => if h : x ∈ˢ AV ∧ y ∈ˢ BV then Classical.choose (hex x h.1 y h.2) else empty
+            have hR : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV), Denotes M.cval env φ (push y (push x ρ)) (N (r :: l :: Γ) b) (R x y) :=
+              fun x hx y hy => by
+                simp only [R, hx, hy, and_self, dite_true]; exact (Classical.choose_spec (hex x hx y hy)).choose_spec.1
+            have hR0 : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV),
+                Denotes M.cval env φ (push y (push x (pushAll (envList ρ Γ.length).reverse ρ))) (N (r :: l :: Γ) b) (R x y) :=
+              fun x hx y hy => EngineLam.den_move (ρ := push y (push x ρ)) hwb (fun i hi => by
+                match i with
+                | 0 => rfl
+                | 1 => rfl
+                | k + 2 => exact (pushAll_envList ρ Γ.length ρ k (by simpa using hi)).symm) (hR x hx y hy)
+            have dCB := caseBody_den hprH hfC hlpC φ (pushAll (envList ρ Γ.length).reverse ρ) (p := Xv')
+              (fun ρ' => closed_trS dAV ρ') (fun ρ' => closed_trS dBV ρ') dSV hlfb R hR0
+            rw [Denotes_functional dK dCB]
+            -- the original term denotes the same
+            have hr : regime φ (⟨.never⟩ : BinderMeta).pw = 1 := EngineLam.regime_never φ
+            have dC : Denotes M.cval env φ ρ (.const (nm2 "Prod" "casesOn") pcL) (CsV M φ) := by
+              have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := pcL) hfC (by rw [hlpC]; rfl)
+              rwa [hlpC] at this
+            have dMo : Denotes M.cval env φ ρ (.lam (trS (.p l r)) (trS sb) ⟨.never⟩) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
+              have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m := ⟨.never⟩) (F := fun _ => SV)
+                (dPT ρ) (fun x _ => dSV _) (fun h0 => by rw [hr] at h0; cases h0)
+              rwa [hr] at this
+            have dFo : Denotes M.cval env φ ρ (.lam (trS l) (.lam (trS r) (tr b) ⟨.never⟩) ⟨.never⟩)
+                (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))) := by
+              have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m := ⟨.never⟩)
+                (F := fun x => lamR 1 BV (fun y => R x y)) dAV (fun x hx => by
+                  have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x ρ) (m := ⟨.never⟩)
+                    (F := fun y => R x y) (closed_trS dBV _) (fun y hy =>
+                      ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ b (r :: l :: Γ) (push y (push x ρ)) hokb hdb
+                        (hΓ2 x hx y hy) _ (hR x hx y hy)) (fun h0 => by rw [hr] at h0; cases h0)
+                  rwa [hr] at this) (fun h0 => by rw [hr] at h0; cases h0)
+              rwa [hr] at this
+            have dv := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ v Γ ρ hokv hdv hΓ _ dXv'
+            exact .app (.app (.app (.app (.app dC dAV) dBV) dMo) dv) dFo
+        · simp at hok
+      · simp at hok
 
 end Bridge.Close
