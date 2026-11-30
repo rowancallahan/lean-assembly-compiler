@@ -1,0 +1,103 @@
+/- Bridge.GenMain: **the general theorem for the proved fragment**, with no per-rule hypotheses left.
+
+For ANY emitted program `o` whose terms stay in the fragment (`GenR.noNC`: variables, `let`, literals, UInt64 `+`/`*`,
+`[]`, calls, fuel loops; `ite`, pairs and primitives come next), if con-leche accepts a stream `ds` that stores the
+generator's equations, then every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at
+the input (the statement of `Bridge.nano_input`).  The hypotheses are all about the stream and the program, and all
+are decidable checks the generator (DENOTES-4) discharges per program. -/
+import Bridge.GenOps
+import Bridge.Main
+
+namespace Bridge.GenMain
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps
+open Bridge.Real.NanoDen (encL LU8c u64C nm nm2)
+
+universe w
+variable {V : Type w} [SetTheory V]
+
+theorem not_frag {n : String} (hn : n ∈ outside) : ∀ as ls, noNC (ExprSpec.apps (.c n ls) as) = false := by
+  intro as ls
+  rw [noNC_apps]; simp [noNC, hn]
+
+section
+variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
+  {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
+
+/-- an `outside` head: `R` holds vacuously -/
+theorem R_outside {vs : List ExprSpec.V} {n : String} {ls : List Nat} {as : List X} {r : ExprSpec.V}
+    (hn : n ∈ outside) (hnc : n ≠ "Nat.casesOn") :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n ls) as) r :=
+  R_spine_intro hnc (fun sh h _ _ => by rw [not_frag hn] at h; cases h)
+end
+
+section sem
+variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
+  {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
+  {pins : List NatOpPinSet} {ds : Array Declaration}
+  (acc : Cached.checkDecls .verified pins ds = .ok env) (hP : CvalParams M) (hnat : natLitSupported env = true)
+  {tab : Tab} (htab : TabOk M tab) (heqs : EqsOk M NanoLDen.eqs)
+  (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+  (hty : ∀ v, HasTy tab NanoLDen.eqs [] (encV encB v) (trS (valSh v)))
+  (hprog : ProgOk o kf thms)
+  (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hG : ∀ t ∈ thmsG, t ∈ thms)
+
+omit acc hthms hprog htabE hG in
+include hP hnat htab heqs hty in
+theorem encDen : EncDen M φ encB := by
+  intro v ρ
+  have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+  obtain ⟨X, -, dX, -, -⟩ := sound hP hnat htab heqs h0 (hty v)
+  exact ⟨X, dX⟩
+
+include acc hP hnat htab heqs hthms hty hprog htabE hG
+
+/-- **all the per-rule lemmas, for the fragment** -/
+theorem cases_frag : Cases M φ encB o kf thms where
+  bv hi := case_bv (encDen hP hnat htab heqs hty) hi
+  lt hev hv hb := case_lt acc hP hnat htab heqs hthms hty hprog.sh hev hv hb
+  litU := case_litU acc hP hnat htab heqs hthms hty hprog.sh (hG _ (by simp [thmsG, NanoLDen.thmsP]))
+  litN := case_litN acc hP hnat htab heqs hthms hty hprog.sh (hG _ (by simp [thmsG, NanoLDen.thmsP]))
+  bin hb ha hb' := case_bin acc hP hnat htab heqs hthms hprog.sh htabE hG hb ha hb'
+  iteT _ _ := R_outside (by decide) (by decide)
+  iteF _ _ := R_outside (by decide) (by decide)
+  pmk _ _ := R_outside (by decide) (by decide)
+  cases _ _ _ := R_outside (by decide) (by decide)
+  natZ hd hz := case_natZ (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hz
+  natS hd hs := case_natS (hprog.sh.noRes "Nat.casesOn" (by decide)).2 hd hs
+  nil := case_nil (encDen hP hnat htab heqs hty)
+  prim {vs n as vs' r} _ _ hp := by
+    obtain ⟨ps, res, hps, -, -⟩ := prim_sh hp
+    have hn := primSig_names hps
+    have key : ∀ m ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], m ∈ outside ∧
+        m ≠ "Nat.casesOn" := by decide
+    exact R_outside (key n hn).1 (key n hn).2
+  call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms hty hprog.sh hprog ha hpw hl hs hb
+end sem
+
+/-- **THE GENERAL THEOREM, for the fragment.**  Any emitted program `o`; any stream `ds` that con-leche accepts;
+hypotheses about the stream and the program only (tables, stored equations, shape checks: the generator's checks).
+Conclusion: every run of `m` is the con-leche denotation of `m` at the input. -/
+theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
+    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
+    (accepted : Cached.checkDecls .verified pins ds = .ok env) (hpin : natPin ds = true)
+    {tab : Tab} {thms : List Thm} {kf : Nat} {encB : List UInt64 → Expr}
+    (hsem : ∀ M : Model V env, CvalParams M → TabOk M tab ∧ EqsOk M NanoLDen.eqs)
+    (hthms : ThmsOk ds tab NanoLDen.eqs thms)
+    (hty : ∀ v, HasTy tab NanoLDen.eqs [] (encV encB v) (trS (valSh v)))
+    (hprog : ProgOk o kf thms)
+    (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = some hd) (hG : ∀ t ∈ thmsG, t ∈ thms)
+    (hm : xsh (sigOf o) kf [.ls] NanoTiny.mainX = some .ls) :
+    ∃ M : Model V env, CvalParams M ∧
+      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
+        ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
+          Denotes M.cval env φ ρ (encL inp) x ∧
+          ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
+  obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpin
+  have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
+  obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
+  obtain ⟨htab, heqs⟩ := hsem M hP
+  refine ⟨M, hP, fun inp out hev φ ρ => ?_⟩
+  exact GenR.general M φ (cases_frag accepted hP hnat htab heqs hthms hty hprog htabE hG) hm hev ρ
+
+end Bridge.GenMain
