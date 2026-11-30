@@ -63,17 +63,14 @@ theorem auxEqs_rhs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name
     · simp only [List.append_nil] at hu
       exact rhs_lift (ihv u hu hn) (by omega) (by simp [size]; omega)
         (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.2)
-  | case3 i Γ ls T c dd t f ihc ihd iht ihf =>
+  | case3 i Γ ls T c dd t f ihc iht ihf =>
     intro u hu hn
     simp only [auxEqs] at hu
     split at hu
     · rename_i s hs
       rcases List.mem_append.1 hu with m | m
-      · rcases List.mem_append.1 m with m | m
-        · exact rhs_lift (ihc u m hn) (by omega) (by simp [size]; omega)
-            (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.1.1.2)
-        · exact rhs_lift (ihd u m hn) (by omega) (by simp [size]; omega)
-            (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.1.2)
+      · exact rhs_lift (ihc u m hn) (by omega) (by simp [size]; omega)
+          (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.1.1.2)
       rcases List.mem_cons.1 m with rfl | m
       · exact ⟨_, _, t, rfl, by omega, by simp [size]; omega,
           fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.2⟩
@@ -91,11 +88,8 @@ theorem auxEqs_rhs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name
       · exact rhs_lift (ihf u m hn) (by omega) (by simp [size]; omega)
           (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.2)
     · simp only [List.append_nil] at hu
-      rcases List.mem_append.1 hu with m | m
-      · exact rhs_lift (ihc u m hn) (by omega) (by simp [size]; omega)
-          (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.1.1.2)
-      · exact rhs_lift (ihd u m hn) (by omega) (by simp [size]; omega)
-          (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.1.2)
+      exact rhs_lift (ihc u hu hn) (by omega) (by simp [size]; omega)
+        (fun L hL => by simp only [avoidX, Bool.and_eq_true] at hL; exact hL.1.1.1.2)
   | case4 i Γ f a h1 h2 ihf iha =>
     intro u hu hn
     rw [auxEqs.eq_4 _ _ _ _ _ _ _ h1 h2] at hu

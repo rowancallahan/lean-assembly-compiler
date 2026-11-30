@@ -71,6 +71,14 @@ theorem decOk_off {Γ : List Expr} {k : Nat} {nc nd : Expr} (h : avoidC L nc = t
     simp only [tyOk_off h.1.2.1.2, tyOk_off h.1.2.2]
   · rfl
 
+theorem decX_off {Γ : List Expr} {k : Nat} {Lc : List (Expr × Expr)} {nc nd td : Expr} (h : avoidC L nc = true) :
+    decX (tabOff tab L) eqs Γ k Lc nc nd td = decX tab eqs Γ k Lc nc nd td := by
+  unfold decX
+  split
+  · simp only [avoidC, Bool.and_eq_true] at h
+    simp only [tyOk_off h.1.2.1.2, tyOk_off h.1.2.2]
+  · rfl
+
 end
 
 /-! ## the constants of a normal form -/
@@ -196,7 +204,7 @@ theorem nok_off (hF : FixOff L) {d : Name} (hA : AuxOff L d) :
   | _ =>
     intro hx
     simp only [avoidX, Bool.and_eq_true] at hx
-    simp_all only [nok, tyOk_off, decOk_off]
+    simp_all only [nok, tyOk_off, decX_off]
 
 /-- the `deq` equations mention no name of `L` -/
 def DeqOff (L : Name → Bool) : Prop :=
@@ -216,6 +224,7 @@ def AvoidK (sig : String → Option (List Sh × Sh)) (kf : Nat) (L : Name → Bo
   | .pd ps _ b n _ _ => FixOff L ∧ DeqOff L ∧ avoidX L b = true ∧ AuxOff L n ∧
       ∀ p ∈ auxRecs sig kf n 0 ps.reverse b, L p.1 = false
   | .it _ => FixOff L ∧ DeqOff L
+  | .lp .. => True
 
 theorem fix_off {L : Name → Bool} (hF : FixOff L) {s : String} (hs : s ∈ fixS) {n : Name} (e : trName s = n) :
     L n = false := e ▸ hF s hs
@@ -247,21 +256,39 @@ theorem kindB_off {R : List (List Ent)} : ∀ (x : RK), AvoidK sig kf L x →
     simp only [kindB, itB]
     rw [deqB_off hD, tabOff_ag tab L _ (fix_off hF (s := "UInt64.ofNat") (by simp [fixS]) (by decide)),
       tyOk_off (avoidC_trS hF s)]
+  | .lp .., _ => rfl
 
-/-- **`allSuf` from the full table**: `kindB` at `tabF` for every record, and each record's checked terms avoid
-the names of itself and the records after it -/
+/-- a loop group's check, at the table of the names before it (`Close.LoopGroup`; ALT-B's `lpAt_of_full`) -/
+def LpOk (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (R : List (List Ent)) (ys : List RK) : RK → Prop
+  | .lp nS rest res z s iz isu sAux hint =>
+    lpB (tabB tabF (ys.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
+  | _ => True
+
+def RK.isLp : RK → Bool
+  | .lp .. => true
+  | _ => false
+
+/-- **`allSuf` from the full table**: `kindB` at `tabF` for every non-loop record, each record's checked terms avoid
+the names of itself and the records after it, and each loop group passes at the table before it -/
 theorem allSuf_full {tabF : Tab} {R : List (List Ent)} : ∀ (xs : List RK),
-    (∀ x ∈ xs, kindB tabF eqs K sig kf R x = true) →
+    (∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf R x = true) →
     (∀ x ys, x :: ys <:+ xs → AvoidK sig kf (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x) →
+    (∀ x ys, x :: ys <:+ xs → LpOk tabF eqs K sig kf R ys x) →
     allSuf tabF eqs K sig kf R xs = true
-  | [], _, _ => rfl
-  | x :: xs, hk, hav => by
+  | [], _, _, _ => rfl
+  | x :: xs, hk, hav, hlp => by
     simp only [allSuf, Bool.and_eq_true]
     refine ⟨?_, allSuf_full xs (fun y hy => hk y (List.mem_cons_of_mem _ hy))
-      fun y ys h => hav y ys (h.trans (List.suffix_cons x xs))⟩
-    unfold tabB
-    rw [kindB_off x (hav x xs (List.suffix_refl _))]
-    exact hk x List.mem_cons_self
+      (fun y ys h => hav y ys (h.trans (List.suffix_cons x xs)))
+      (fun y ys h => hlp y ys (h.trans (List.suffix_cons x xs)))⟩
+    have hl := hlp x xs (List.suffix_refl _)
+    cases x with
+    | lp nS rest res z s iz isu sAux hint => exact hl
+    | _ =>
+      unfold tabB
+      rw [kindB_off _ (hav _ xs (List.suffix_refl _))]
+      exact hk _ List.mem_cons_self rfl
 
 end
 
@@ -278,10 +305,10 @@ theorem avoidC_mono {L L' : Name → Bool} (h : ∀ n, L n = true → L' n = tru
     simp only [avoidC, Bool.and_eq_true] at he ⊢; exact ⟨avoidC_mono h he.1, avoidC_mono h he.2⟩
   | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .letE .., _ | .lit _, _ | .proj .., _ => rfl
 
-/-- `L` holds only non-prelude names -/
-def NoPre (L : Name → Bool) : Prop := ∀ n, L n = true → preName n = false
+/-- `L` holds only the program's names (`closeName`: `nanoProg.…`, `m`, `ite_*.p_…`) -/
+def NoPre (L : Name → Bool) : Prop := ∀ n, L n = true → closeName n = true
 
-theorem fixS_pre : fixS.all (fun s => preName (trName s)) = true := by decide +kernel
+theorem fixS_pre : fixS.all (fun s => !closeName (trName s)) = true := by decide +kernel
 
 theorem fixOff_of {L : Name → Bool} (h : NoPre L) : FixOff L := fun s hs => by
   cases hn : L (trName s)
@@ -289,11 +316,11 @@ theorem fixOff_of {L : Name → Bool} (h : NoPre L) : FixOff L := fun s hs => by
   · have := List.all_eq_true.mp fixS_pre s hs
     rw [h _ hn] at this; cases this
 
-theorem deq_pre : deqThms.all (fun t => avoidC (fun n => !preName n) t.S && avoidC (fun n => !preName n) t.lhs &&
-    avoidC (fun n => !preName n) t.rhs) = true := by decide +kernel
+theorem deq_pre : deqThms.all (fun t => avoidC closeName t.S && avoidC closeName t.lhs &&
+    avoidC closeName t.rhs) = true := by decide +kernel
 
 theorem deqOff_of {L : Name → Bool} (h : NoPre L) : DeqOff L := fun t ht => by
-  have hm : ∀ n, L n = true → (!preName n) = true := fun n hn => by simp [h n hn]
+  have hm : ∀ n, L n = true → closeName n = true := h
   have := List.all_eq_true.mp deq_pre t ht
   simp only [Bool.and_eq_true] at this
   exact ⟨avoidC_mono hm this.1.1, avoidC_mono hm this.1.2, avoidC_mono hm this.2⟩
@@ -305,10 +332,9 @@ theorem recNames_suffix {L R : List (List Ent)} (h : L <:+ R) {n : Name} (hn : n
   exact List.mem_map.mpr ⟨e, List.mem_flatten.mpr ⟨g, h.subset hg, heg⟩, rfl⟩
 
 /-- a suffix of `R`'s names holds no prelude name when `R`'s names hold none (`ProgCk`'s first conjunct) -/
-theorem noPre_suffix {R L : List (List Ent)} (hR : (recNames R).all (fun n => !preName n) = true) (h : L <:+ R) :
-    NoPre (fun n => (recNames L).contains n) := fun n hn => by
-  have := List.all_eq_true.mp hR n (recNames_suffix h (List.contains_iff_mem.mp hn))
-  simpa using this
+theorem noPre_suffix {R L : List (List Ent)} (hR : (recNames R).all closeName = true) (h : L <:+ R) :
+    NoPre (fun n => (recNames L).contains n) := fun n hn =>
+  List.all_eq_true.mp hR n (recNames_suffix h (List.contains_iff_mem.mp hn))
 
 /-! ## aux heads are position names -/
 
@@ -331,6 +357,7 @@ def AvoidP (L : Name → Bool) : RK → Prop
       avoidC L a0 = true ∧ avoidC L b0 = true ∧ avoidC L S = true ∧ avoidC L rhs = true
   | .pd _ _ b n _ _ => avoidX L b = true ∧ AuxOff L n
   | .it _ => True
+  | .lp .. => True
 
 theorem avoidK_of {sig : String → Option (List Sh × Sh)} {kf : Nat} {L : Name → Bool} (hN : NoPre L) :
     ∀ x : RK, AvoidP L x → AvoidK sig kf L x
@@ -338,14 +365,17 @@ theorem avoidK_of {sig : String → Option (List Sh × Sh)} {kf : Nat} {L : Name
   | .cs .., h => ⟨fixOff_of hN, h⟩
   | .pd ps _ b _ _ _, ⟨hb, hA⟩ => ⟨fixOff_of hN, deqOff_of hN, hb, hA, auxRecs_off hA 0 ps.reverse b⟩
   | .it _, _ => ⟨fixOff_of hN, deqOff_of hN⟩
+  | .lp .., _ => trivial
 
-/-- **`ProgCk`'s `allSuf` conjunct, from the full table**: given `ProgCk`'s first conjunct (no prelude names among
-the records), `kindB` at `tabF` for every record and the program part of the avoidance at every suffix -/
+/-- **`ProgCk`'s `allSuf` conjunct, from the full table**: given `ProgCk`'s first conjunct (every record name is a
+`closeName`), `kindB` at `tabF` for every non-loop record, the program part of the avoidance at every suffix, and the
+loop groups' own check (`LpOk`, ALT-B) -/
 theorem allSuf_prog {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {xs : List RK} (hR : (recNames (xs.map RK.toG)).all (fun n => !preName n) = true)
-    (hk : ∀ x ∈ xs, kindB tabF eqs K sig kf (xs.map RK.toG) x = true)
-    (hav : ∀ x ys, x :: ys <:+ xs → AvoidP (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x) :
+    {kf : Nat} {xs : List RK} (hR : (recNames (xs.map RK.toG)).all closeName = true)
+    (hk : ∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf (xs.map RK.toG) x = true)
+    (hav : ∀ x ys, x :: ys <:+ xs → AvoidP (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x)
+    (hlp : ∀ x ys, x :: ys <:+ xs → LpOk tabF eqs K sig kf (xs.map RK.toG) ys x) :
     allSuf tabF eqs K sig kf (xs.map RK.toG) xs = true :=
-  allSuf_full xs hk fun x ys h => avoidK_of (noPre_suffix hR (h.map _)) x (hav x ys h)
+  allSuf_full xs hk (fun x ys h => avoidK_of (noPre_suffix hR (h.map _)) x (hav x ys h)) hlp
 
 end Bridge.Close

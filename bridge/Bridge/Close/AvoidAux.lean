@@ -135,13 +135,10 @@ theorem auxEqs_ord (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name
           (rhsFrom_auxEqs sig k d (by simp [casesBodyPos]; omega) hx.2.2.2) _ (List.mem_singleton_self _) u hu
       · simpa using ihv hx.1.2
     · simpa using ihv hx.1.2
-  | case3 i Γ ls T c dd t f ihc ihd iht ihf =>
+  | case3 i Γ ls T c dd t f ihc iht ihf =>
     intro hx
     simp only [avoidX, Bool.and_eq_true] at hx
-    have hCD : PW (auxEqs sig k d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
-        auxEqs sig k d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd) :=
-      PW.append (ihc hx.1.1.1.2) (ihd hx.1.1.2)
-        (crossB (hR _ Γ c) (rhsFrom_auxEqs sig k d (by simp [size]; omega) hx.1.1.2))
+    have hCD : PW (auxEqs sig k d (i + 4 + size (.app (.c "ite" ls) T)) Γ c) := ihc hx.1.1.1.2
     simp only [auxEqs]
     split
     · rename_i s hs
@@ -168,7 +165,7 @@ theorem auxEqs_ord (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name
       · exact fun u hu => crossB (hkb true 0 _ _ _) (RhsFrom.cons ⟨_, _, f, rfl, by omega, hx.2⟩ hrest)
           _ List.mem_cons_self u hu
       · exact crossB (b := i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd))
-          (((hR _ Γ c).mono (by simp [size]; omega)).append ((hR _ Γ dd).mono (by simp [size]; omega)))
+          ((hR _ Γ c).mono (by simp [size]; omega))
           (RhsFrom.cons ⟨_, _, t, rfl, Nat.le_refl _, hx.1.2⟩ (RhsFrom.cons ⟨_, _, f, rfl, by simp [size]; omega, hx.2⟩
             (RhsFrom.append (RhsFrom.append (RhsFrom.none hI) (rhsFrom_auxEqs sig k d (Nat.le_refl _) hx.1.2))
               (rhsFrom_auxEqs sig k d (by simp [size]; omega) hx.2))))
