@@ -133,10 +133,9 @@ partial def unfNodes (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : L
     | some sv => match xsh sig k (sv :: Γ) b with
       | some _ =>
         let kids := unfNodes sig k (sv :: Γ) b
-        -- `k env x = let y : t := x; b`
-        kids ++ [⟨kname Γ e, fun ctx =>
-          let y := s!"x{ctx.length}"
-          s!"(let {y} : {leanX ctx t} := {ctx.headD "BAD"}; {leanX (y :: ctx) (b.lift 1 1)})", kids.map (·.name)⟩]
+        -- `k env x = b[y := x]` (the bound variable is the aux's last parameter: b printed in the aux telescope)
+        let _ := t
+        kids ++ [⟨kname Γ e, fun ctx => leanX ctx b, kids.map (·.name)⟩]
       | none => []
     | none => []
   | e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) M) v) f@(.lam _ (.lam _ body))) =>
