@@ -1,0 +1,43 @@
+# HALT: the machine stops at the return address
+
+Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Branch `keep_round1_halt`; Sail/Main build branch
+`keep_round1_halt-sail` (= halt + `Nano/Run/JArmStepA.lean` 4.35 fix only, toolchains unchanged).
+
+## Spec (frozen in FROZEN.sha256)
+* `Spec/Top.lean`: `Halted machine s := machine.step s = none`. `StartCorrect` has two new fields:
+  `returnInRam` (ra in `[ramStart, ramEnd)`, 4 bytes) and `returnAbsent` (`observe.memory ra = none`).
+* `Spec/Alloc.lean`: `CompileCorrect`/`CompileRuns` end with `∧ Halted machine finishState` (docstring item (5)).
+* `Spec/Loader.lean`: the same conjunct in `CompileCorrectLoaded`/`CompileRunsLoaded`.
+* `Spec/Implements1.lean`: `Implements1With` gets the premises `⟨ra,4⟩.inRAM → s.mem[ra]? = none`. Its conclusion is unchanged.
+* `step = none` still covers both stop and fault. On both Sail models the halt is a model error: lean-sail
+  `readByte` throws `OutOfMemoryRange`, and `sailTryCatch` re-throws anything that is not `.User`. No config change was needed.
+
+## Proof structure
+* `Nano/Main/HaltFrame.lean`: `absent_preserved` gives `ra` absent at the finish. It follows from the frame clause and
+  `outputPresent`/`workPresent`, since an absent byte lies outside both blocks. `HaltsAbsent machine` is the per-machine
+  fact. `halted_of` gives `Halted` at the finish.
+* Per machine `HaltsAbsent`:
+  * RISC-V `riscv_halts` (Nano/Base/Riscv/Back/Halt.lean): `fetch_none` → `run_none` (`run_hart_active` errors).
+  * DeepMind `armDM_halts` (Arm/apc/Blocks/HaltDM.lean): `perm = none` → `canExec` false → `fetchMem = none`.
+  * Sail ARM `armSail_halts` (Arm/sail/ArmSail/Top.lean, over Arm/proofs/Arm/Halt.lean):
+    readBytes4_none → memread_none → fetch_none → ie_none → step_none.
+* The generic proofs (`CompileCorrectP`/`RunsP`, `CompileCorrectRV`) are unchanged. `Halted` is added where they
+  become Spec statements: `cc_of_P`/`cr_of_P`, `CompileCorrectRV.correctL`, and the Sail/DM final theorems.
+
+## Status
+| part | state | where |
+|---|---|---|
+| Spec + root package (RISC-V, Implements1With, Expr, self-host) | GREEN: full `lake build` 859 jobs, review_axioms OK | slot 6 halt4 @ 2754e3e |
+| DeepMind (Arm/apc Blocks.ArmDM*Top, Release) | GREEN: 604 jobs; axioms propext, Classical.choice, Quot.sound | local 4.34.1 @ 2754e3e |
+| Sail ARM (Arm.Halt, ArmSail.Top/TopN) | fetch_none verified by S5; ie_none/step_none pending | S5 @ halt-sail 8b6f976 |
+| Main Joint / JointCloseDM / JointCloseSail | pending | S5 @ halt-sail 8b6f976 |
+| rebase onto INTEGRATOR's final green (no SufOften) | waiting for that push | |
+| leanchecker | not run yet | |
+
+## Log
+* 08:35 Step 0 feasibility sent: all three machines feasible, no config change.
+* 08:42 Owner chose the StartCorrect-field version. Spec diff sent, approved, pushed (c900559, e7b495c, 83fffca).
+* 08:45 S5: drafts with `∃ s'` + `refine ⟨_, ?_⟩` do not elaborate. Fixed by stating final states explicitly (4563041).
+* 08:47 slot 6 halt1: `fetch` resolved to `Proven.fetch`; qualified (e7a90b4). halt3: address not normalised before
+  `rfl`; `simp only [...]` (2754e3e). halt4: green, full build green.
+* 09:05 DM final theorems green locally.
