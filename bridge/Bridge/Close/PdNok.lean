@@ -4,6 +4,8 @@ of `renameProg o` at all large fuels: `nok` by NOK-COMPLETE's `nok_plain` on the
 import Bridge.Close.PdFacts
 import Bridge.Close.PdInputs
 import Bridge.Close.NokComplete
+import Bridge.Close.DdRen
+import Bridge.Gen.AnnRen
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
@@ -87,5 +89,19 @@ theorem pdSlice_of {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     (hdd : ∀ e ∈ renameProg o, ddAllB e.2.2 = true) :
     Ev2 fun K kf => KindOk K kf (renameProg o) RK.isPd :=
   pdSlice_emit h (emitXs_pdNokTy_of h hann hdd)
+
+/-- the renamed program's values pass `ddAllB` -/
+theorem emitXs_dd_ren {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∀ e ∈ renameProg o, ddAllB e.2.2 = true := by
+  obtain ⟨-, hres⟩ := Gen.ProgAll.emitXs_names h
+  intro e he
+  obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 he
+  exact ddAllB_ren (Gen.RenProg.hD_of hres) _ (Gen.DdAll.emitXs_dd h e0 he0)
+
+/-- **THE `.pd` SLICE**: for every `emitXs`-accepted program, every `.pd` record of the renamed program passes `kindB`
+at the full table, at all large fuels -/
+theorem pdSlice_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    Ev2 fun K kf => KindOk K kf (renameProg o) RK.isPd :=
+  pdSlice_of h (Gen.AnnRen.emitXs_ann_ren h) (emitXs_dd_ren h)
 
 end Bridge.Close
