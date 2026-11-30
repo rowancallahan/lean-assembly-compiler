@@ -52,9 +52,47 @@ def auxName? : Name → Option Name
   | .str (.str (.str .anonymous "kb") h) "eq" => some (.str (.str .anonymous "kb") h)
   | _ => none
 
+/-- the last argument of an application spine -/
+def lastArg : Expr → Option Expr
+  | .app _ a => some a
+  | _ => none
+
+/-- `Prod.mk.{0,0} L R x y` ↦ `(L, R)` -/
+def pmkArgs? : Expr → Option (Expr × Expr)
+  | .app (.app (.app (.app (.const (.str (.str .anonymous "Prod") "mk") _) A) B) _) _ => some (A, B)
+  | _ => none
+
+/-- an aux equation's def: a `Prod.casesOn` aux (`GenNorm.casesThm`, lhs `k env (Prod.mk a b)`) has the telescope
+`env, L × R`; any other aux has the equation's telescope -/
+def auxHead (t : Thm) : Option (Name × Head) := do
+  let k ← auxName? t.n
+  match (lastArg t.lhs).bind pmkArgs? with
+  | some (A, B) =>
+    let env := t.Ts.take (t.Ts.length - 2)
+    some (k, ⟨[], env ++ [Engine.apps (.const (nm "Prod") [.zero, .zero]) [A, B]], t.S⟩)
+  | none => some (k, ⟨[], t.Ts, t.S⟩)
+
+/-- lift the loose bvars `≥ c` by `d` -/
+def liftE (d : Nat) : Nat → Expr → Expr
+  | c, .bvar i => .bvar (if i < c then i else i + d)
+  | c, .app f a => .app (liftE d c f) (liftE d c a)
+  | c, .lam t b m => .lam (liftE d c t) (liftE d (c + 1) b) m
+  | c, .forallE t b m => .forallE (liftE d c t) (liftE d (c + 1) b) m
+  | _, e => e
+
+/-- the stored value of an aux def: `λ Ts. rhs`, or for a `casesOn` aux `λ env p. Prod.casesOn p (λ a b. rhs)` -/
+def auxValue (t : Thm) : Expr :=
+  match (lastArg t.lhs).bind pmkArgs? with
+  | some (A, B) =>
+    let env := t.Ts.take (t.Ts.length - 2)
+    let PT := Engine.apps (.const (nm "Prod") [.zero, .zero]) [A, B]
+    Gen.lamV (env ++ [PT]) (Engine.apps (.const (nm2 "Prod" "casesOn") [.succ .zero, .zero, .zero])
+      [A, B, .lam PT t.S ⟨.never⟩, .bvar 0, .lam A (.lam B (liftE 1 2 t.rhs) ⟨.never⟩) ⟨.never⟩])
+  | none => Gen.lamV t.Ts t.rhs
+
 def progHeadsF (kf : Nat) (o : List (String × X × X)) : List (Name × Head) :=
   o.filterMap (fun e => (sigTy e.2.1).map fun (ps, res) => (trName e.1, ⟨[], ps.map trS, trS res⟩)) ++
-  (allEqs kf o).filterMap fun t => (auxName? t.n).map fun k => (k, ⟨[], t.Ts, t.S⟩)
+  (allEqs kf o).filterMap auxHead
 
 def fragThms (kf : Nat) (o : List (String × X × X)) : List Thm := GenTabs.thmsAll ++ allEqs kf o
 
@@ -131,12 +169,12 @@ def dedupN (ps : List (Name × Head)) : List (Name × Head) :=
 
 /-- the program's records: program defs, aux defs (dependencies first), equations. `pre`: the names the prelude stream already declares (their records are not repeated) -/
 def genFrag (pre : List Name) (kf : Nat) (o : List (String × X × X)) : List Declaration :=
-  let auxs := dedupN (((allEqs kf o).filterMap fun t => (auxName? t.n).map fun k => (k, ⟨[], t.Ts, t.S⟩)).reverse)
-  let auxRhs : Name → Option Expr := fun k =>
-    ((allEqs kf o).find? fun t => auxName? t.n == some k).map (·.rhs)
+  let auxs := dedupN (((allEqs kf o).filterMap auxHead).reverse)
+  let auxVal : Name → Option Expr := fun k =>
+    ((allEqs kf o).find? fun t => auxName? t.n == some k).map auxValue
   (o.zipIdx.map fun (e, i) => (genDef e.1 e.2.1 e.2.2).1.decl (1000 + i)) ++
   (auxs.zipIdx.map fun ((k, h), i) =>
-    .defnDecl ⟨k, [], piV h.Ts h.B⟩ (Gen.lamV h.Ts ((auxRhs k).getD (.bvar 0))) (.regular (5000 + i))) ++
+    .defnDecl ⟨k, [], piV h.Ts h.B⟩ ((auxVal k).getD (.bvar 0)) (.regular (5000 + i))) ++
   (dedupT ((allEqs kf o).filter fun t => !pre.contains t.n)).map fun t =>
     .thmDecl ⟨t.n, [], t.stmt⟩ (thmProof t)
 
@@ -312,7 +350,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
   have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
   simp only [preOkF, Bool.and_eq_true, List.all_eq_true] at hpre
   intro p hp
-  simp only [fragEqs, GenTabs.eqsG, NanoLDen.eqs, List.mem_append, List.mem_singleton, List.mem_cons,
+  simp only [fragEqs, GenTabs.eqsG, NanoLDen.eqs, List.mem_append, List.mem_cons,
     List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl
   · refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩

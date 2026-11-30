@@ -23,12 +23,14 @@ def srcs : List (String × String) :=
    ("frag1", "def g (a : UInt64) : UInt64 := a * a + 1\ndef m (x : List UInt8) : List UInt8 := let y := g 3; let z := y * 2 + g y; []\n"),
    ("frag2", "def lq : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => let b := a + 1; lq n (b * 2)\ndef m (x : List UInt8) : List UInt8 := let r := lq 5 7; []\n"),
    ("rdite", "def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 < 5 then rd x 1 + 1 else len x - 3)\n"),
+   ("pair", "def m (x : List UInt8) : List UInt8 := let (u, v) := (rd x 0, 3); put [] (u * v + u)\n"),
+   ("pairs", "def g (a : UInt64) : UInt64 × UInt64 := (a + 1, a * 2)\ndef m (x : List UInt8) : List UInt8 := let (u, v) := g (rd x 0); put [] (u + v)\n"),
    ("tiny", "def m (x : List UInt8) : List UInt8 :=\n  put [] 1\n"),
    ("arith", "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 * 3 + 7)\n"),
    ("let", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; put [] (y * 3 + y)\n"),
    ("let2", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; let z := y * y; put (put [] z) (z + y)\n"),
    ("calls", "def g (a : UInt64) : UInt64 := a * a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) + g 2)\n"),
-   ("loop", "def lp : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lp n x (a + 1)\ndef m (x : List UInt8) : List UInt8 := put [] (lp 3 x (rd x 0))\n"),
+   ("loop", "def lr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lr n x (a + 1)\ndef m (x : List UInt8) : List UInt8 := put [] (lr 3 x (rd x 0))\n"),
    ("loopl", "def lq : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => let b := a + rd x 0; lq n x (b * 2)\ndef m (x : List UInt8) : List UInt8 := put [] (lq 3 x (rd x 1))\n")]
 
 def main' : IO Unit := do
