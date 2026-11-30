@@ -1,7 +1,7 @@
 /- Bridge.Close.FullPdIt (PROGCK-ALT-A): the `.it` and `.pd` kinds of `FullOk` (`kindB` at the FULL program table).
 * `.it s`: `itB` at `closeTab`, from `itB_tab` (fuel `itBound`).
 * `.pd`: WIP. -/
-import Bridge.Close.Kinds
+import Bridge.Close.FullOkEv
 import Bridge.Close.ItTab
 import Bridge.Close.NGood
 import Bridge.Close.ItClosed
@@ -13,37 +13,8 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-/-- the fuel the `.it` records need -/
-def itBound (L : List RK) : Nat :=
-  L.foldr (fun x acc => match x with | .it s => max (3 * pc s + 4) acc | _ => acc) 13
-
-theorem itBound_ge : ∀ (L : List RK), 13 ≤ itBound L ∧ ∀ s, RK.it s ∈ L → 3 * pc s + 4 ≤ itBound L
-  | [] => ⟨Nat.le_refl _, fun s h => by simp at h⟩
-  | x :: L => by
-    obtain ⟨h1, h2⟩ := itBound_ge L
-    cases x with
-    | it s0 =>
-      simp only [itBound, List.foldr_cons] at h1 h2 ⊢
-      refine ⟨Nat.le_trans h1 (Nat.le_max_right _ _), fun s h => ?_⟩
-      rcases List.mem_cons.mp h with h | h
-      · cases h; exact Nat.le_max_left _ _
-      · exact Nat.le_trans (h2 s h) (Nat.le_max_right _ _)
-    | _ =>
-      simp only [itBound, List.foldr_cons] at h1 h2 ⊢
-      exact ⟨h1, fun s h => h2 s (by simpa using h)⟩
-
-theorem tabB_nil (tabF : Tab) : tabB tabF [] = tabF := by
+theorem tabB_nil' (tabF : Tab) : tabB tabF [] = tabF := by
   funext n; simp [tabB, tabOff, recNames]
-
-/-- **the `.it` records pass `itB` at the full table** -/
-theorem kindB_it (K kf : Nat) (o : List (String × X × X)) (hK : itBound (genClose kf o) ≤ K) :
-    ∀ s, RK.it s ∈ genClose kf o →
-      kindB (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K (sigOf o) kf (groupsOf kf o) (.it s) = true := by
-  intro s hs
-  obtain ⟨h13, hb⟩ := itBound_ge (genClose kf o)
-  have := itB_tab (Gen.progHeadsF kf o) [] rfl s K (Nat.le_trans h13 hK) (Nat.le_trans (hb s hs) hK)
-  rw [tabB_nil] at this
-  exact this
 
 /-! ## `.pd`: the local conjuncts of `pdB` -/
 
@@ -112,11 +83,11 @@ theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
     pdB (closeTab ph) Gen.fragEqs K sig kf R ps res b n (n.str "eq") = true := by
   have hProd : closeTab ph (nm "Prod") = some GenIte.prodHead := by
     have := tab_good ph [] rfl (n := nm "Prod") (by decide +kernel)
-    rw [tabB_nil] at this; rw [this]; decide +kernel
+    rw [tabB_nil'] at this; rw [this]; decide +kernel
   have hdeq := deqB_tab ph [] rfl K hK
-  rw [tabB_nil] at hdeq
+  rw [tabB_nil'] at hdeq
   have hsort : ∀ s ∈ res :: ps, tyOk (closeTab ph) Gen.fragEqs [] K (trS s) (.sort L1) = true := by
-    intro s hs; have := trS_tab ph [] rfl s K (hKs s hs); rwa [tabB_nil] at this
+    intro s hs; have := trS_tab ph [] rfl s K (hKs s hs); rwa [tabB_nil'] at this
   have hF : n ≠ falseName := fun e => by subst e; revert hn; decide
   have hE : n ≠ eqName := fun e => by subst e; revert hn; decide
   have hF' : n.str "eq" ≠ falseName := by
@@ -284,78 +255,6 @@ theorem auxRecs_defs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : N
 
 /-! ## `pdB`'s aux-def conjunct for a plain program def -/
 
-def IsAux' (d : Name) (i m : Nat) (n : Name) : Prop :=
-  ∃ j, i ≤ j ∧ j < i + m ∧ (n = kname d j ∨ n = kbname d j true ∨ n = kbname d j false)
-
-/-- the aux records of a subterm at position `i` are named at positions in `[i, i + size x)` -/
-theorem auxRecs_keys' (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) :
-    ∀ (i : Nat) (Γ : List Sh) (x : X), ∀ p ∈ auxRecs sig kf d i Γ x, IsAux' d i (size x) p.1
-  | _, _, .bv _, _, h | _, _, .c _ _, _, h | _, _, .nat _, _, h | _, _, .lam _ _, _, h
-  | _, _, .pi _ _, _, h => by simp [auxRecs] at h
-  | i, Γ, .lt bb t v b, p, h => by
-    simp only [auxRecs] at h
-    split at h
-    · simp only [List.mem_cons, List.mem_append] at h
-      rcases h with rfl | h | h
-      · exact ⟨i, Nat.le_refl _, by simp [size], .inl rfl⟩
-      · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ v p h
-        exact ⟨j, by omega, by simp [size]; omega, h3⟩
-      · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ _ b p h
-        exact ⟨j, by omega, by simp [size]; omega, h3⟩
-    · simp at h
-  | i, Γ, .app f a, p, h => by
-    by_cases hc : ∀ (ls : List Nat) (A B a1 v t t1 b : X),
-        f = .app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) a1) v → a = .lam t (.lam t1 b) → False
-    · by_cases hi : ∀ (ls : List Nat) (T c d t : X), f = .app (.app (.app (.app (.c "ite" ls) T) c) d) t → False
-      · rw [auxRecs.eq_4 _ _ _ _ _ _ _ hc hi] at h
-        rcases List.mem_append.mp h with h | h
-        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ f p h
-          exact ⟨j, by omega, by simp [size]; omega, h3⟩
-        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ a p h
-          exact ⟨j, by omega, by simp [size]; omega, h3⟩
-      · simp only [Classical.not_forall] at hi
-        obtain ⟨ls, T, c, dd, t, hf, -⟩ := hi; subst hf
-        rw [auxRecs.eq_3] at h
-        simp only [List.mem_cons, List.mem_append] at h
-        rcases h with rfl | rfl | (h | h) | h
-        · exact ⟨i, Nat.le_refl _, by simp [size], .inr (.inl rfl)⟩
-        · exact ⟨i, Nat.le_refl _, by simp [size], .inr (.inr rfl)⟩
-        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ c p h
-          exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
-        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ t p h
-          exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
-        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ a p h
-          exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
-    · simp only [Classical.not_forall] at hc
-      obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha', -⟩ := hc; subst hf ha'
-      rw [auxRecs.eq_2] at h
-      split at h
-      · split at h
-        · simp only [List.mem_cons, List.mem_append] at h
-          rcases h with rfl | h | h
-          · exact ⟨i, Nat.le_refl _, by simp [size], .inl rfl⟩
-          · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ Γ v p h
-            exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
-          · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys' sig kf d _ _ b p h
-            exact ⟨j, by simp only [size, casesBodyPos] at h1 h2 ⊢; omega,
-              by simp only [size, casesBodyPos] at h1 h2 ⊢; omega, h3⟩
-        · simp at h
-      · simp at h
-
-theorem dfold_elems' : ∀ (xs acc : List RK), ∀ y ∈ xs.foldl dstep acc, y ∈ acc ∨ y ∈ xs
-  | [], _, _, h => .inl h
-  | x :: xs, acc, y, h => by
-    simp only [List.foldl_cons] at h
-    rcases dfold_elems' xs _ y h with h | h
-    · unfold dstep at h; split at h
-      · exact .inl h
-      · rcases List.mem_append.mp h with h | h
-        · exact .inl h
-        · simp at h; exact .inr (h ▸ List.mem_cons_self)
-    · exact .inr (List.mem_cons_of_mem _ h)
-
-
-
 theorem lookup_some_of_mem {k : Name} : ∀ {L : List (Name × Head)} {h : Head}, (k, h) ∈ L → ∃ h', L.lookup k = some h' ∧ (k, h') ∈ L
   | [], _, hm => by simp at hm
   | (k', h0) :: L, h, hm => by
@@ -391,11 +290,11 @@ theorem progHeads_ps {kf : Nat} {o : List (String × X × X)} : ∀ p ∈ Gen.pr
 
 theorem fragPre_noaux : (Gen.fragPre ++ deqHeads).all (fun q => !isAuxName q.1) = true := by decide +kernel
 
-theorem isAux_of_IsAux {d : Name} {i m : Nat} {k : Name} (h : IsAux' d i m k) : isAuxName k = true := by
+theorem isAux_of_IsAux {d : Name} {i m : Nat} {k : Name} (h : IsAux d i m k) : isAuxName k = true := by
   obtain ⟨j, -, -, h⟩ := h
   rcases h with rfl | rfl | rfl <;> simp [isAuxName, kname, kbname]
 
-theorem isAux_ne {d : Name} {i m : Nat} {k : Name} (h : IsAux' d i m k) : k ≠ d := by
+theorem isAux_ne {d : Name} {i m : Nat} {k : Name} (h : IsAux d i m k) : k ≠ d := by
   obtain ⟨j, -, -, h⟩ := h
   rcases h with rfl | rfl | rfl <;>
   · intro e; have := congrArg sizeOf e; simp [kname, kbname] at this; omega
@@ -413,7 +312,7 @@ theorem haux_plain (kf : Nat) (o : List (String × X × X)) {n : String} {ty val
       (groupsOf kf o).any (fun g => (defsOf g).contains p)) = true := by
   apply List.all_eq_true.mpr
   intro p hp
-  have hkey := auxRecs_keys' (sigOf o) kf (trName n) 0 ps.reverse b p hp
+  have hkey := auxRecs_keys (sigOf o) kf (trName n) 0 ps.reverse b p hp
   obtain ⟨t, ht, y, hy, hm⟩ := auxRecs_defs (sigOf o) kf (trName n) 0 ps.reverse b hAT p hp
   have hyR : y ∈ o.flatMap (defRecs (sigOf o) kf) :=
     List.mem_flatMap.mpr ⟨_, he, by rw [hdr]; exact List.mem_append_left _ (List.mem_append_right _
@@ -519,7 +418,7 @@ theorem kindB_pd (K kf : Nat) (o : List (String × X × X)) (hcl : (recNames (gr
         = true := by
   intro ps res b nn en hint hx
   have hxG : RK.pd ps res b nn en hint ∈ o.flatMap (defRecs (sigOf o) kf) := by
-    rcases dfold_elems' _ [] _ hx with h | h
+    rcases dfold_elems _ [] _ hx with h | h
     · simp at h
     · exact h
   obtain ⟨⟨n, ty, val⟩, he, hxe⟩ := List.mem_flatMap.mp hxG
@@ -531,5 +430,31 @@ theorem kindB_pd (K kf : Nat) (o : List (String × X × X)) (hcl : (recNames (gr
   have hn' : closeName ((trName n).str "eq") = true := hnames _ (by simp [RK.toG, gNames, Ent.name])
   exact pdB_full (Gen.progHeadsF kf o) (groupsOf kf o) K (sigOf o) kf ps res b (trName n) hn hn' hK hKs hnok
     (haux_plain kf o he hs hb hnc hdr hAT) hty hwb hwN
+
+/-! ## the `.pd` slice in the shared `Ev2` form -/
+
+/-- what each plain def of the (renamed) program supplies for its `.pd` record, at fuels `K`, `kf` -/
+def PdDefOk (K kf : Nat) (o : List (String × X × X)) : Prop :=
+  ∀ (n : String) (ty val : X) (ps : List Sh) (res : Sh) (b : X), (n, ty, val) ∈ o →
+    sigTy ty = some (ps, res) → strip ps.length val = some b →
+    (∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) →
+    GenR.noNC b = true ∧ AT (sigOf o) kf ps.reverse b ∧ (∀ s ∈ res :: ps, 3 * pc s + 4 ≤ K) ∧
+    nok (sigOf o) kf K (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs (trName n) 0 ps.reverse b = true ∧
+    tyOk (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs (ps.reverse.map trS) K (N (trName n) 0 ps.reverse b)
+      (trS res) = true ∧
+    EngineLam.wfk ps.length (tr b) = true ∧ EngineLam.wfk ps.length (N (trName n) 0 ps.reverse b) = true
+
+/-- **the `.pd` slice**: from the per-def facts at all large fuels -/
+theorem pdSlice (o : List (String × X × X)) (hdef : Ev2 fun K kf => PdDefOk K kf (renameProg o)) :
+    Ev2 fun K kf => KindOk K kf (renameProg o) RK.isPd := by
+  obtain ⟨kf0, h⟩ := hdef
+  refine ⟨kf0, fun kf hkf => ?_⟩
+  obtain ⟨K0, hK0⟩ := h kf hkf
+  refine ⟨max K0 13, fun K hK x hx hpd => ?_⟩
+  cases x with
+  | pd ps res b nn en hint =>
+    exact kindB_pd K kf (renameProg o) (close_rec (renamed_names o)) (by omega)
+      (hK0 K (by omega)) ps res b nn en hint hx
+  | _ => cases hpd
 
 end Bridge.Close

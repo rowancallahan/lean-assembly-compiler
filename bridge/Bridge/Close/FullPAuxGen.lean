@@ -1,9 +1,9 @@
 /- Bridge.Close.FullAuxGen (FullOk, the `.aux` half): every `.aux` record of `genClose kf o` passes `auxStepB` at
 the full program table, at every large fuel at which the program's equations pass `Thm.ok` there. -/
-import Bridge.Close.FullAuxTab
+import Bridge.Close.FullPAuxTab
 import Bridge.Close.Heads
 
-namespace Bridge.Close
+namespace Bridge.Close.P
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
@@ -136,4 +136,4 @@ theorem aux_full {kf K : Nat} {o : List (String × X × X)} (hK : fuelOf (allEqs
     simp only [Option.some.injEq] at hrk
     cases hrk
 
-end Bridge.Close
+end Bridge.Close.P

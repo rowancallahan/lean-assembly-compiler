@@ -1,10 +1,10 @@
 /- Bridge.Close.FullCs (FullOk, the `.cs` half): every `.cs` record of `genClose kf o` passes `csB` at the full
 program table; with `FullAuxGen.aux_full`, every `.aux` / `.cs` record passes `kindB` there (`auxcs_full`). -/
-import Bridge.Close.FullAuxGen
-import Bridge.Close.FullInh
-import Bridge.Close.FullCsSyn
+import Bridge.Close.FullPAuxGen
+import Bridge.Close.FullPInh
+import Bridge.Close.FullPCsSyn
 
-namespace Bridge.Close
+namespace Bridge.Close.P
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
@@ -182,4 +182,4 @@ theorem auxcs_full {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allE
   · exact aux_full (Nat.le_trans (fuelOf_le_cs _) hK) hok hx
   · exact cs_full hK hok hx
 
-end Bridge.Close
+end Bridge.Close.P

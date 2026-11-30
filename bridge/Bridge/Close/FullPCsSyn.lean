@@ -1,7 +1,7 @@
 /- Bridge.Close.FullCsSyn: scope (`wfk`) and level-closedness (`ecl`) of the three terms of a `cases` record. -/
-import Bridge.Close.FullAuxStep
+import Bridge.Close.FullPAux
 
-namespace Bridge.Close
+namespace Bridge.Close.P
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
@@ -180,4 +180,4 @@ theorem cs_syn {envTs : List Expr} {A B S rhs : Expr} (k : Name)
     ((GP_piV _ _).2 ⟨hGPTs, hS.1⟩).1, hGPst.1⟩
   exact wfk_piV' _ 0 hwTs (by rw [hlen]; exact wfk_mono (by omega) (hS.2 0))
 
-end Bridge.Close
+end Bridge.Close.P

@@ -1,6 +1,6 @@
 import Bridge.Close.ItTab
 import Bridge.Close.Gen
-namespace Bridge.Close
+namespace Bridge.Close.P
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
@@ -116,4 +116,4 @@ theorem inhS_tyOk (ph : List (Name × Head)) (s : Sh) :
       have h2 := List.lookup_append (l₁ := Gen.fragPre ++ deqHeads) (l₂ := []) (k := n)
       rw [h1, h2, hv]; rfl
 
-end Bridge.Close
+end Bridge.Close.P

@@ -9,7 +9,7 @@ import Bridge.Close.Stored
 import Bridge.Close.Hd
 import Bridge.Real.TySubst
 
-namespace Bridge.Close
+namespace Bridge.Close.P
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
@@ -92,4 +92,4 @@ theorem auxStepB_of {tab : Tab} {K : Nat} {name : Name} {Δ : List Sh} {S : Sh} 
   · exact hne.2.2.2
   · exact heq
 
-end Bridge.Close
+end Bridge.Close.P

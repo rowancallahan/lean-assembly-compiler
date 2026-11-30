@@ -1,10 +1,10 @@
 /- Bridge.Close.FullAuxTab (FullOk, the `.aux` half at `closeTab ph`): the table, fuel and name side conditions
 of `auxStepB_of` discharged at the full program table, for an aux name (`d.k.<i>` / `d.kbt.<i>` / `d.kbe.<i>`). -/
-import Bridge.Close.FullAuxStep
+import Bridge.Close.FullPAux
 import Bridge.Gen.Local
 import Bridge.GenNames
 
-namespace Bridge.Close
+namespace Bridge.Close.P
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
@@ -84,4 +84,4 @@ theorem auxStepB_tab (ph : List (Name × Head)) {K : Nat} {name : Name} {Δ : Li
       fragEqs_noC_aux (name.str "eq") (by simp [auxish, Bridge.GenNorm.auxNameOf?, hn]) q hq⟩)
     (aux_ne hn) (eq_tab ph)
 
-end Bridge.Close
+end Bridge.Close.P
