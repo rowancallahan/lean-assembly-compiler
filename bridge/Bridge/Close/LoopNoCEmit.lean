@@ -503,3 +503,116 @@ end
 
 
 end emitInd
+
+theorem allC_piX {P : String → Bool} (hc : ∀ c ∈ emitConsts, P c = true) (r : Sh) :
+    ∀ ps : List Ps, allC P (piX ps (shTy r)) = true
+  | [] => allC_shTy hc r
+  | p :: ps => by
+    show (allC P (shTy (psSh p)) && allC P (piX ps (shTy r))) = true
+    simp [allC_shTy hc, allC_piX hc r ps]
+
+theorem allC_lamX {P : String → Bool} (hc : ∀ c ∈ emitConsts, P c = true) {b : X} (hb : allC P b = true) :
+    ∀ ps : List Ps, allC P (lamX ps b) = true
+  | [] => hb
+  | p :: ps => by
+    show (allC P (shTy (psSh p)) && allC P (lamX ps b)) = true
+    simp [allC_shTy hc, allC_lamX hc hb ps]
+
+theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X} {P : String → Bool}
+    (hc : ∀ c ∈ emitConsts, P c = true) (hd : ∀ d ∈ ds, P (nameS d.name) = true) (hs : P (nameS di.name) = true)
+    (h : emitDef ds nat di b = some (ty, v)) : allC P v = true ∧ allC P ty = true := by
+  have hty := emitDef_ty h
+  rw [hty]
+  refine ⟨?_, allC_piX hc _ _⟩
+  unfold emitDef at h
+  dsimp only at h
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+    = cx at h
+  have hmono : ∀ c, CQ cx c = true → P c = true := by
+    intro c hq
+    simp only [CQ, Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hq
+    rcases hq with (hq | ⟨d, hdm, rfl⟩) | hq
+    · exact hc c hq
+    · rw [← hcx] at hdm; exact hd d hdm
+    · have : c = nameS di.name := by rw [← hcx] at hq; simpa using hq
+      subst this; exact hs
+  split at h
+  · rename_i z s
+    split at h
+    · cases h
+    simp only [bind, Option.bind] at h
+    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    · cases h
+    rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+      simp only at h
+    · cases h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      have h1 := allC_mono hmono _ (emit_cq z _ _ _ _ hz)
+      have h2 := allC_mono hmono _ (emit_cq s _ _ _ _ hs')
+      refine allC_lamX hc ?_ _
+      have hN := hc "Nat" (by decide); have hNc := hc "Nat.casesOn" (by decide)
+      simp [allC_apps, allC, allC_shTy hc, hN, hNc, h1, h2]
+    · cases h
+  · simp only [bind, Option.bind] at h
+    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    · cases h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact allC_lamX hc (allC_mono hmono _ (emit_cq b _ _ _ _ hb)) _
+    · cases h
+
+theorem dotFree_of_reserved {s : String} (h : reserved s = false) : DotFree s := by
+  intro ch hch heq
+  subst heq
+  exact Bridge.Gen.ProgAll.nodot_of_reserved h hch
+
+theorem srcOk_dotFree (D : List String) {c : String} (h : DotFree c) : srcOk D c = true := by
+  unfold srcOk
+  split
+  · simpa using h
+  · exact nmOk_dotFree h
+
+/-- **(A)**: every constant of an emitted program's terms (types and values) is `nmOk` after `renX (renDom o)` -/
+theorem emitXs_allC_nmOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∀ e ∈ o, allC nmOk (renX (renDom o) e.2.2) = true ∧ allC nmOk (renX (renDom o) e.2.1) = true := by
+  have hres := (Bridge.Gen.ProgAll.emitXs_names h).2
+  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, _, _, hlen, _⟩ := emitXs_inv h
+  have he' := emitAllL_spec (show emitAllL ds 0 _ as _ = some o from he)
+  have hD : ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+      emitDef ds nat di b = some (ty, v) := by
+    intro j hj
+    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := he'.2 j hj
+    exact ⟨di, ty, v, nat, b, by simpa using e1, e2, e3⟩
+  have hdf : ∀ (di : DefI) (ty v : X) (j : Nat), o[j]? = some (nameS di.name, ty, v) → DotFree (nameS di.name) := by
+    intro di ty v j hj
+    exact dotFree_of_reserved (hres _ (List.mem_of_getElem? hj))
+  have hc : ∀ c ∈ emitConsts, srcOk (renDom o) c = true := by
+    intro c hc
+    unfold srcOk
+    split
+    · rename_i hcon
+      have hm := List.contains_iff_mem.mp hcon
+      simp only [renDom, List.mem_filter, List.mem_map] at hm
+      obtain ⟨⟨e, he, rfl⟩, -⟩ := hm
+      simpa using dotFree_of_reserved (hres e he)
+    · exact nmOk_emitConsts c hc
+  intro e hm
+  obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
+  have hjo := he'.1
+  obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hD j (by omega)
+  rw [List.getElem?_eq_getElem hj, hje] at e2
+  cases e2
+  have hd : ∀ d ∈ ds, srcOk (renDom o) (nameS d.name) = true := by
+    intro d hd
+    obtain ⟨k, hk, hkd⟩ := List.getElem_of_mem hd
+    obtain ⟨di', ty', v', nat', b', f1, f2, f3⟩ := hD k (by omega)
+    rw [List.getElem?_eq_getElem hk, hkd] at f1
+    cases f1
+    exact srcOk_dotFree _ (hdf d ty' v' k f2)
+  have hs : srcOk (renDom o) (nameS di.name) = true :=
+    srcOk_dotFree _ (hdf di ty v j (by rw [List.getElem?_eq_getElem hj, hje]))
+  obtain ⟨h1, h2⟩ := emitDef_allC hc hd hs e3
+  exact ⟨allC_renX _ _ h1, allC_renX _ _ h2⟩
