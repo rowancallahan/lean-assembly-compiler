@@ -905,4 +905,90 @@ theorem lpAt_of_full {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : S
   show lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
   rw [tabB, lpB_ag ha]; exact hf
 
+/-! ## the loop group's `LpAv` from its read-sets -/
+
+/-- the aux records of a subterm at position `i` are named at positions in `[i, i + size x)` -/
+theorem auxRecs_keys (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) :
+    ∀ (i : Nat) (Γ : List Sh) (x : X), ∀ p ∈ auxRecs sig kf d i Γ x, IsAux d i (size x) p.1
+  | _, _, .bv _, _, h | _, _, .c _ _, _, h | _, _, .nat _, _, h | _, _, .lam _ _, _, h
+  | _, _, .pi _ _, _, h => by simp [auxRecs] at h
+  | i, Γ, .lt bb t v b, p, h => by
+    simp only [auxRecs] at h
+    split at h
+    · simp only [List.mem_cons, List.mem_append] at h
+      rcases h with rfl | h | h
+      · exact ⟨i, Nat.le_refl _, by simp [size], .inl rfl⟩
+      · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ v p h
+        exact ⟨j, by omega, by simp [size]; omega, h3⟩
+      · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ _ b p h
+        exact ⟨j, by omega, by simp [size]; omega, h3⟩
+    · simp at h
+  | i, Γ, .app f a, p, h => by
+    by_cases hc : ∀ (ls : List Nat) (A B a1 v t t1 b : X),
+        f = .app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) a1) v → a = .lam t (.lam t1 b) → False
+    · by_cases hi : ∀ (ls : List Nat) (T c d t : X), f = .app (.app (.app (.app (.c "ite" ls) T) c) d) t → False
+      · rw [auxRecs.eq_4 _ _ _ _ _ _ _ hc hi] at h
+        rcases List.mem_append.mp h with h | h
+        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ f p h
+          exact ⟨j, by omega, by simp [size]; omega, h3⟩
+        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ a p h
+          exact ⟨j, by omega, by simp [size]; omega, h3⟩
+      · simp only [Classical.not_forall] at hi
+        obtain ⟨ls, T, c, dd, t, hf, -⟩ := hi; subst hf
+        rw [auxRecs.eq_3] at h
+        simp only [List.mem_cons, List.mem_append] at h
+        rcases h with rfl | rfl | (h | h) | h
+        · exact ⟨i, Nat.le_refl _, by simp [size], .inr (.inl rfl)⟩
+        · exact ⟨i, Nat.le_refl _, by simp [size], .inr (.inr rfl)⟩
+        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ c p h
+          exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
+        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ t p h
+          exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
+        · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ a p h
+          exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
+    · simp only [Classical.not_forall] at hc
+      obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha', -⟩ := hc; subst hf ha'
+      rw [auxRecs.eq_2] at h
+      split at h
+      · split at h
+        · simp only [List.mem_cons, List.mem_append] at h
+          rcases h with rfl | h | h
+          · exact ⟨i, Nat.le_refl _, by simp [size], .inl rfl⟩
+          · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ Γ v p h
+            exact ⟨j, by simp only [size] at h1 h2 ⊢; omega, by simp only [size] at h1 h2 ⊢; omega, h3⟩
+          · obtain ⟨j, h1, h2, h3⟩ := auxRecs_keys sig kf d _ _ b p h
+            exact ⟨j, by simp only [size, casesBodyPos] at h1 h2 ⊢; omega,
+              by simp only [size, casesBodyPos] at h1 h2 ⊢; omega, h3⟩
+        · simp at h
+      · simp at h
+
+/-- the prelude names a loop group reads besides its bodies' -/
+def lpPre : List Name := nm "Prod" :: deqCs ++ fixedN
+
+/-- **`LpAv` from read-set avoidance**: the loop group avoids `L` when `L` misses the read-sets of its zero body
+(at `iz`) and succ body (at `isu`), the prelude names it reads, its own names and records, and each `sAux` record's
+reads -/
+theorem lpAv_of_reads {L : Name → Bool} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String}
+    {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK} {hint : ReducibilityHint}
+    (hz : ∀ n, RDn (trName nS) iz z n → L n = false) (hs : ∀ n, RDn (trName nS) isu s n → L n = false)
+    (hpre : ∀ n ∈ lpPre, L n = false)
+    (hown : L (trName nS) = false ∧ L ((trName nS).str "zero") = false ∧ L ((trName nS).str "succ") = false)
+    (hsN : ∀ g ∈ sAux.map RK.toG, ∀ e ∈ g, L e.name = false)
+    (hsR : ∀ x ∈ sAux, ∀ n ∈ x.reads sig kf, L n = false) :
+    LpAv L sig kf nS rest res z s iz isu sAux hint := by
+  have hfix : ∀ n ∈ fixedN, L n = false := fun n hn => hpre n (by simp [lpPre, hn])
+  exact {
+    prod := hpre _ (by simp [lpPre])
+    deq := deqAv_of fun n h => hpre n (by simp [lpPre, h])
+    shapes := fun sh _ => avoidC_of_cnsts fun n h => hfix n (cnsts_trS sh n h)
+    nokz := fun e he => avoidC_of_cnsts fun n h => hz n (nokTs_cnsts sig kf _ _ _ z e he n h)
+    noks := fun e he => avoidC_of_cnsts fun n h => hs n (nokTs_cnsts sig kf _ _ _ s e he n h)
+    Nz := avoidC_of_cnsts fun n h => hz n (N_cnsts _ _ _ z n h)
+    Ns := avoidC_of_cnsts fun n h => hs n (N_cnsts _ _ _ s n h)
+    auxz := fun p hp => hz _ (.inr (.inr (auxRecs_keys sig kf _ _ _ z p hp)))
+    auxs := fun p hp => hs _ (.inr (.inr (auxRecs_keys sig kf _ _ _ s p hp)))
+    names := hown
+    sNames := hsN
+    sAv := fun x hx => x.av_of_reads (hsR x hx) }
+
 end Bridge.Close
