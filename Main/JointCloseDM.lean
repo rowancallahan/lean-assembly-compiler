@@ -12,7 +12,6 @@ universe w
 /-- **the end-to-end theorem on DeepMind ARM, checker-free per program.** Assumptions:
 * con-leche accepts the fixed prelude `pre := Close.closePre tinyg` once (`accPre`), and `PreOk pre` holds;
 * the compiler accepts the source (`emitXs src = .ok o`, `chkD o`), and the program-only check `ProgCk` holds;
-* `hIdeq` is temporary.
 Conclusion: a con-leche model `M` of the prelude env extended by the program's records, with
 * δ for every emitted def;
 * whenever `o`'s main has value `v` on `inp`, the code `compileNano` produces writes `v` on the DeepMind AArch64
@@ -22,9 +21,7 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
     (hemit : emitXs src = .ok o) (hchk : chkD o = true)
     {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.closePre tinyg = .ok pre)
     (accPre : Cached.checkDecls .verified Close.closePins pre = .ok envPre) (hpreOk : Close.PreOk pre = true)
-    {K kf : Nat} (hprog : Close.ProgCk K kf o = true)
-    (hIdeq : ∀ M : Model V envPre, CvalParams M →
-      Bridge.Real.Engine.HeadSem M (Bridge.Real.NanoDen.nm "instDecidableEqBool") Close.ideqHead) :
+    {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
         Denotes M.cval (Close.envClose envPre kf o) φ ρ (tr d.2.2) (M.cval (trName d.1) φ)) ∧
@@ -37,7 +34,7 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
         (∃ finishState, Runs Proven.Top.armDM startState finishState ∧
           readMemory (Proven.Top.armDM.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v :=
-  nano_close_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hchk hpre accPre hpreOk hprog hIdeq
+  nano_close_loaded V Proven.Apc.Blocks.C_correct_native_release_armDM src hemit hchk hpre accPre hpreOk hprog
 
 #print axioms joint_close_dm
 
