@@ -1,0 +1,36 @@
+# SEPARATION — distinct byte lists denote distinct values (overnight lane, PROGCK-ALT-A)
+
+Owner-approved fix (c) of REVIEW.md §Degenerate models. Branch: `keep_round1_decode` (green @802b8dd + DecodeL),
+rebased onto INTEGRATOR's final green when it is posted.
+
+## Goal
+
+`encL_sep : Denotes M.cval env φ ρ (encL b) Y → Denotes M.cval env φ ρ (encL b') Y → b = b'` for the model of the
+emitted program, exposed on `EmittedModel` so the headline can say `v` is THE byte list whose encoding denotes what
+main denotes.
+
+## Plan
+
+1. **Prelude**: add `bool_sep : (false = true) → False` to `Close.preludeX` (proof: `Eq.rec` with the motive
+   `fun b _ => Bool.rec True False b`… applied to `True.intro`; all constants are in tinyg's closure) and a
+   `preThmB pre (nm "bool_sep") boolSepStmt` conjunct to `PreOk`. tinyg.ndjson does NOT change (preludeX is appended
+   Lean-side in `closePre`), so its sha256 stays; `check_prelude.sh` must be rerun because `closePre`/`PreOk` change.
+2. **Semantic core** (bridge, new file `Bridge/Close/Sep.lean`):
+   * `plug`: a binder-free context (apps over consts/literals) with one hole; `Denotes` of a plugged term depends
+     only on the hole's denotation (induction, `Denotes` inversion on `app`).
+   * `bool_ne`: with `bool_sep` stored, `⟦Bool.false⟧ ≠ ⟦Bool.true⟧` (`mem` puts its proof in
+     `piR _ ⟦false = true⟧ (fun _ => ⟦False⟧)`; `eq_equality` makes the domain `eqv x x`, inhabited; `false_empty`
+     makes the codomain `∅`; `app_mem_piR`).
+   * `lit_sep`: `⟦lit m⟧ = ⟦lit n⟧ → m = n` via the context `Nat.beq · (lit n)` and `GenIte.conv_natBeq`.
+   * `encL_sep`: lengths via the context `lenN ·` and `GenLenN.conv_lenN`; contents via the context
+     `ite (rd · (u64 i) == u64 p) 1 0` at shape `nat`, `GenRd.conv_rdG` and `GenIte.conv_iteBeq`.
+   All equalities come from `Conv` + `conv_sound` at the frag table (`closeTab`, `Gen.fragEqs`, `Gen.fragThms`), the
+   context `close_frag` already builds.
+3. **Expose**: one more conjunct of `close_frag`/`close_prog`, a field `sep` of `EmittedModel`, and the
+   "NOT stated" docstring line replaced.
+
+## Progress
+
+* (setup) plan written; prelude names checked in tinyg.ndjson: `Bool.rec`, `Bool.casesOn`, `Eq.rec`, `True`,
+  `True.intro`, `False` present. Conv lemmas located: `conv_lenN`, `conv_rdG`, `conv_natBeq`, `conv_iteBeq`;
+  set-model lemmas: `app_mem_piR`, `Model.false_empty`, `Model.eq_equality`.
