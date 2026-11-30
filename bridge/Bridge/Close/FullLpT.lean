@@ -4,6 +4,8 @@ along `closeTab_ext`, as `nok_loop` does for `nok`). -/
 import Bridge.Close.NokComplete
 import Bridge.Close.FullPdIt
 import Bridge.Close.LoopGroup
+import Bridge.Close.FullLpCtx
+import Bridge.Gen.ProgCkFacts
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -84,5 +86,56 @@ theorem auxS_loop (kf : Nat) (o : List (String × X × X)) {n : String} {ty v : 
   simp only [Bool.and_eq_true, htab, hps', List.isEmpty_nil, true_and]
   refine List.any_eq_true.mpr ⟨y.toG, List.mem_map.mpr ⟨y, ?_, rfl⟩, List.contains_iff_mem.mpr hm⟩
   exact List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr ht, hy⟩
+
+/-- the program-level facts `nok_loop` / `ty_loop` need, for the renamed program of an accepted source -/
+theorem lpT_prog {o : List (String × X × X)} {src : List UInt8} (h : emitXs src = .ok o) :
+    Gen.NamesOk (renameProg o) ∧ sigOf (renameProg o) "m" = some ([.ls], .ls) ∧
+    (sigOf (renameProg o) "Prod.casesOn" = none ∧ sigOf (renameProg o) "ite" = none) ∧
+    (∀ e ∈ renameProg o, trName e.1 ≠ NanoDen.nm "Decidable" ∧ trName e.1 ≠ NanoDen.nm "instDecidableEqBool") := by
+  obtain ⟨hnd, hres⟩ := Bridge.Gen.ProgAll.emitXs_names h
+  refine ⟨Bridge.Gen.ProgCkFacts.namesOk_ren hnd hres, Bridge.Gen.RenProg.emitXs_main_ren h,
+    Bridge.Gen.RenProg.emitXs_sig_res_ren h, fun e he => ?_⟩
+  have hm : e.1 ∈ (renameProg o).map (·.1) := List.mem_map_of_mem he
+  rw [Bridge.Gen.RenProg.renameProg_names] at hm
+  obtain ⟨a, ha, hae⟩ := List.mem_map.1 hm
+  obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 ha
+  rw [← hae, Bridge.Gen.ProgCkFacts.trName_renS (Bridge.Gen.ProgAll.nodot_of_reserved (hres e0 he0))]
+  split
+  · rename_i hm'; rw [hm']; decide
+  · constructor <;> (intro hq; cases hq)
+
+/-- **`LpPartsT` of a loop record** at the full table, at every large fuel, given the emitter's annotation and
+decision-shape facts for the two arms (`annOk`, `DdAll`, stated for the renamed program) and `AT` of the succ arm -/
+theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
+    {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
+    (haz : Gen.Ann.annOk (sigOf (renameProg o)) kf ps.reverse z = true)
+    (has : Gen.Ann.annOk (sigOf (renameProg o)) kf (.nt :: ps.reverse) s = true)
+    (hddz : NokC.DdAll z) (hdds : NokC.DdAll s) (hAT : AT (sigOf (renameProg o)) kf (.nt :: ps.reverse) s) :
+    ∃ K0, ∀ K, K0 ≤ K → LpPartsT (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
+      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+  obtain ⟨src, hsrc⟩ := hc.emit
+  obtain ⟨hN, hmain, hsr, hnm⟩ := lpT_prog hsrc
+  obtain ⟨n, ty, v⟩ := e
+  have he : (n, ty, v) ∈ renameProg o := hc.mem
+  have hok : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, v) = true := by
+    have hp := hc.prog
+    simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hp
+    exact hp.1.1.1 _ he
+  have hs : strip ps.length v = some (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T0 s]) := hc.body
+  have hty : sigTy ty = some (ps, res) := hc.sig
+  obtain ⟨hfi, hhd⟩ := hc.shape
+  obtain ⟨⟨K1, hn1⟩, ⟨K2, hn2⟩⟩ := NokC.nok_loop hN hmain hsr hnm he hok hty hs haz has hddz hdds
+  obtain ⟨⟨K3, ht1⟩, ⟨K4, ht2⟩⟩ := NokC.ty_loop hN hmain hsr hnm he hok hty hs
+  have hax := auxS_loop kf (renameProg o) he hty hs hfi hhd hAT
+  cases ps with
+  | nil => cases hhd
+  | cons p rest =>
+    cases hhd
+    refine ⟨max (max K1 K2) (max K3 K4), fun K hK => ⟨?_, ?_, ?_, ?_, ?_⟩⟩
+    · exact hn1 K (by omega)
+    · exact hn2 K (by omega)
+    · exact ht1 K (by omega)
+    · exact ht2 K (by omega)
+    · exact hax
 
 end Bridge.Close
