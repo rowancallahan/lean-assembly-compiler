@@ -90,6 +90,32 @@ theorem gamma_cons {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx →
 
 /-! ## the extra per-node check and the aux δ -/
 
+/-- the aux defs reachable in `e` at def `d`, index `i`, each with its stored value (`Gen.auxValue` form).
+An `ite`'s decision term contributes none, as in `GenNorm.auxEqs` -/
+def auxRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) : Nat → List Sh → X → List (Name × Expr)
+  | i, Γ, .lt _ t v b => match xsh sig kf Γ v with
+    | some sv => (kname d i, Gen.lamV ((sv :: Γ).map trS).reverse (N d (i + 1 + size t + size v) (sv :: Γ) b)) ::
+        (auxRecs sig kf d (i + 1 + size t) Γ v ++ auxRecs sig kf d (i + 1 + size t + size v) (sv :: Γ) b)
+    | none => []
+  | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
+    match xsh sig kf Γ v with
+    | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
+      | some sb => (kname d i, Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
+            (caseBody (trS l) (trS r) (trS sb) (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body))) ::
+          (auxRecs sig kf d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v ++
+            auxRecs sig kf d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body)
+      | none => []
+    | _ => []
+  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
+    (kbname d i true, Gen.lamV (Γ.map trS).reverse (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t)) ::
+    (kbname d i false, Gen.lamV (Γ.map trS).reverse
+      (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)) ::
+    (auxRecs sig kf d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
+      auxRecs sig kf d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t ++
+      auxRecs sig kf d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
+  | i, Γ, .app f a => auxRecs sig kf d (i + 1) Γ f ++ auxRecs sig kf d (i + 1 + size f) Γ a
+  | _, _, _ => []
+
 section
 variable (sig : String → Option (List Sh × Sh)) (kf K : Nat) (tab : Tab) (eqs : List (Expr × Expr))
 
@@ -126,35 +152,11 @@ def nok (d : Name) : Nat → List Sh → X → Bool
       nok d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t &&
       nok d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f &&
       EngineLam.wfk Γ.length (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t) &&
-      EngineLam.wfk Γ.length (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
+      EngineLam.wfk Γ.length (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f) &&
+      -- the decision term has no aux node (`auxEqs` stores none for it)
+      (auxRecs sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd).isEmpty
   | i, Γ, .app f a => nok d (i + 1) Γ f && nok d (i + 1 + size f) Γ a
 end
-
-/-- the aux defs reachable in `e` at def `d`, index `i`, each with its stored value (`Gen.auxValue` form) -/
-def auxRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) : Nat → List Sh → X → List (Name × Expr)
-  | i, Γ, .lt _ t v b => match xsh sig kf Γ v with
-    | some sv => (kname d i, Gen.lamV ((sv :: Γ).map trS).reverse (N d (i + 1 + size t + size v) (sv :: Γ) b)) ::
-        (auxRecs sig kf d (i + 1 + size t) Γ v ++ auxRecs sig kf d (i + 1 + size t + size v) (sv :: Γ) b)
-    | none => []
-  | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
-    match xsh sig kf Γ v with
-    | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
-      | some sb => (kname d i, Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
-            (caseBody (trS l) (trS r) (trS sb) (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body))) ::
-          (auxRecs sig kf d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v ++
-            auxRecs sig kf d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body)
-      | none => []
-    | _ => []
-  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f =>
-    (kbname d i true, Gen.lamV (Γ.map trS).reverse (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t)) ::
-    (kbname d i false, Gen.lamV (Γ.map trS).reverse
-      (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)) ::
-    (auxRecs sig kf d (i + 4 + size (.app (.c "ite" ls) T)) Γ c ++
-      auxRecs sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dd ++
-      auxRecs sig kf d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ t ++
-      auxRecs sig kf d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t)) Γ f)
-  | i, Γ, .app f a => auxRecs sig kf d (i + 1) Γ f ++ auxRecs sig kf d (i + 1 + size f) Γ a
-  | _, _, _ => []
 
 /-- δ for a list of aux defs -/
 def Del (M : Model V env) (L : List (Name × Expr)) : Prop :=
@@ -286,8 +288,11 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         rw [auxRecs.eq_3] at hdel
         simp only [Del_cons, Del_append] at hdel
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-        obtain ⟨⟨⟨⟨⟨⟨hdec, hokc⟩, hokd⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
-        obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨⟨hdc, hdd⟩, hdt⟩, hdf⟩ := hdel
+        obtain ⟨⟨⟨⟨⟨⟨⟨hdec, hokc⟩, hokd⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩, hde⟩ := hok
+        obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨hdc, hdt⟩, hdf⟩ := hdel
+        have hdd : ADel M sig kf d (i + 3 + size (.app (.app (.c "ite" ls) T) c)) Γ dx := by
+          show Del M _
+          rw [List.isEmpty_iff.mp hde]; intro p hp; cases hp
         rw [N.eq_8] at hN
         obtain ⟨H, zs, dH, dzs, rfl⟩ := apps_inv hN
         -- the branches through their aux defs

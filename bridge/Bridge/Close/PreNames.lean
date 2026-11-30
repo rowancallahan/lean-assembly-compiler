@@ -32,4 +32,14 @@ def preName (n : Name) : Bool :=
   | some r => preNameRoots.contains r && (!iteRoots.contains r || isBaseInst n)
   | none => false
 
+/-- **a name the program's records may have**: under `nanoProg` (the renamed defs, `Close.renameProg`), the
+entry `m`, the aux names `k.…`/`kb.…`, or an `ite` instance at a pair shape (`ite_lt.p_…`). The prelude has no such
+name (`PreOk`), so the records are fresh by construction. -/
+def closeName (n : Name) : Bool :=
+  match nameRoot n with
+  | some r => ["nanoProg", "m", "k", "kb"].contains r || (iteRoots.contains r && match n with
+      | .str (.str .anonymous _) suf => suf.startsWith "p_"
+      | _ => false)
+  | none => false
+
 end Bridge.Close

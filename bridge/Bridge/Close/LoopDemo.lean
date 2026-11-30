@@ -38,7 +38,7 @@ def loopCkB (kf : Nat) (o : List (String × X × X)) (nS : String) : Bool :=
     | _ => false
   | none => false
 
-#guard loopCkB 50 NanoF.oF "lp"
+#guard loopCkB 50 NanoF.oF "NanoTest.lp"
 
 
 end Bridge.Close

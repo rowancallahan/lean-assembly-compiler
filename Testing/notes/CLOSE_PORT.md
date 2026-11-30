@@ -1,9 +1,9 @@
 # CLOSE_PORT: CLOSE-B's checker-free files on EXPR-1's position names
 
-Branch `keep_round1_close-port` = `keep_round1_pathnames` @225217d + `keep_round1_close-b` @9974c94 (PreludeOk)
-+ `keep_round1_close-b-loops` @7645b84, with `bridge/Bridge/Close/*` ported to `N d i Γ x` / `auxEqs sig k d i Γ x` /
-`kname d i` / `kbname d i tag`. No Spec/, con-leche or Main/ change (Main/ is identical to close-b @9974c94, so
-`nano_close`'s statement is unchanged). Std axioms only, no sorry.
+Branch `keep_round1_close-port` = `keep_round1_pathnames` @3ea3fedb + `keep_round1_close-b` @53e46319 (loops wired
+in as `RK.lp`, `nanoProg` rename; includes the loops branch @7645b84), with `bridge/Bridge/Close/*` ported to `N d i Γ x` / `auxEqs sig k d i Γ x` /
+`kname d i` / `kbname d i tag`. No Spec/, con-leche or Main/ change (Main/ is identical to close-b @53e46319, so
+`nano_close`'s statement is that commit's). Std axioms only, no sorry.
 
 ## What changed
 - `Close/NTr`: `nok`, `auxRecs`, `ADel`, `ntr` take `d i` (def name, preorder index). Children are at the positions
@@ -18,7 +18,23 @@ Branch `keep_round1_close-port` = `keep_round1_pathnames` @225217d + `keep_round
   `zP` / `sP`; `LoopGen.defEqs_loop` is stated at them. `LoopGen`, `LoopTemp` added to the `BridgeReal` roots.
 - `Lists`, `Final`, `RecFold`, `Base`, `Ite`, `DeqHead`, `Pre*`: no change.
 
-## Checked
+- Second round (pathnames @3ea3fedb, close-b @53e46319): `auxRecs` drops the ite decision term (as `auxEqs` now does)
+  and `nok` checks that the decision term has no aux node (`auxRecs … dd` empty), which gives `ntr` its `ADel` there.
+  `RK.lp` carries `iz isu`; `defRecs`' loop branch reads `auxEqs` at `loopZPos` / `loopSPos`; `LoopGroup` (`lpB`,
+  `lp_out`) ported. `LoopDemo`'s guard reads `NanoTest.lp` (EXPR-1's rename of the test heads).
+- `closeName`: unchanged. Aux names are now `nanoProg.<def>.k.<i>` / `.kbt.<i>` / `.kbe.<i>` (root `nanoProg`) and
+  `m.k.<i>` (root `m`), both accepted. Its roots `k`, `kb` (the old hash names) are no longer produced.
+
+## Checked (second round)
+- `bridge/`: `lake build BridgeReal`; `Main/`: `lake build Joint` (915 jobs). Axioms as below.
+- CloseE2E: `ProgCkN` true on all 14 programs (incl. loop, loopl, loopi, clash). LoopE2E: true on 3.
+- **`PreOk` is FALSE on the checked-in `tinyg.ndjson`** (`preOkM` false). pathnames 9eb9db9 / a93c62c moved the
+  test heads `f`, `lp` to `NanoTest.f`, `NanoTest.lp` in `fragPre` and in TinyG.lean; the stream was not
+  re-exported (lean4export was not available here). After the re-export, `preNameRoots` needs the root `NanoTest`
+  (and loses `f`, `lp`, `f_eq`, `lp_zero`, `lp_succ`): regenerate with Testing/denotes_real/PreRoots.lean.
+  Cause not isolated further than "true before the pathnames merge, false after".
+
+## Checked (first round, @d4c998e)
 - `bridge/`: `lake build BridgeReal` passes (702 jobs). `Main/`: `lake build Joint` passes (909 jobs). `#print axioms Joint.nano_close`, `nano_close_loaded`, `Close.ntr`:
   propext, Classical.choice, Quot.sound.
 - `Testing/denotes_real/CloseE2E.lean` (#eval, not a proof): PreOk true; ProgCk true on all 10 programs.
@@ -32,7 +48,3 @@ Branch `keep_round1_close-port` = `keep_round1_pathnames` @225217d + `keep_round
   the `.it` groups), and (ii) no two aux records share a key before dedup, which is `GenNames.allNames_nodup`
   (needs `o`'s names Nodup and dot-free: `Gen/DefTab`). (ii) matters because a dropped duplicate would otherwise
   surface as a failing `thmIn`, not as a failing Nodup.
-- `defRecs` covers non-loop defs only (as on close-b): `auxEqs … 0 …` on a loop body reaches the zero minor
-  (at `zP`) but not the succ minor (under a `.lam`). The loop steps are not yet in `genClose` / `ProgCk`.
-- close-b's own `Close/Loop.lean` @9974c94 calls `ntr` without the Stores / DeqOk arguments, so it cannot build
-  against that branch's NTr (read from the source, not built there); the loops branch's version is the one ported.
