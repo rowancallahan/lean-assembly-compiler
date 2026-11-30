@@ -823,4 +823,82 @@ theorem nokTs_cnsts (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
         · simp at he
       · simp at he
 
+/-! ## the loop group's check at a smaller table (`lpB_ag`) -/
+
+section
+variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
+
+theorem auxInB_ag (hag : ∀ n, L n = false → tab' n = tab n) {R : List (List Ent)} {A : List (Name × Expr)}
+    (h : ∀ p ∈ A, L p.1 = false) : auxInB tab' R A = auxInB tab R A := by
+  unfold auxInB
+  apply all_congr_mem
+  intro p hp
+  rw [hag _ (h p hp)]
+
+theorem hdB_ag (hag : ∀ n, L n = false → tab' n = tab n) {e : Ent} (h : L e.name = false) : hdB tab' e = hdB tab e := by
+  cases e with
+  | d k T v hint => simp only [hdB]; rw [hag k h]
+  | t n st pf => simp only [hdB]; rw [hag n h]
+
+theorem tabOff_off_ag (T : Tab) (L Ls : Name → Bool) : ∀ n, L n = false → tabOff (tabOff T L) Ls n = tabOff T Ls n := by
+  intro n h; simp [tabOff, h]
+
+theorem allSufK_ag {T : Tab} {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat} {R : List (List Ent)} :
+    ∀ (xs : List RK), (∀ x ∈ xs, x.Av L sig kf) →
+      allSufK (tabOff T L) eqs K sig kf R xs = allSufK T eqs K sig kf R xs
+  | [], _ => rfl
+  | x :: xs, h => by
+    simp only [allSufK]
+    rw [allSufK_ag xs fun y hy => h y (List.mem_cons_of_mem _ hy), tabB, tabB,
+      kindB_ag (tabOff_off_ag T L _) (h x List.mem_cons_self)]
+end
+
+/-- what `lpB` reads of its table avoids `L` -/
+structure LpAv (L : Name → Bool) (sig : String → Option (List Sh × Sh)) (kf : Nat) (nS : String) (rest : List Sh)
+    (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint) : Prop where
+  prod : L (nm "Prod") = false
+  deq : DeqAv L
+  shapes : ∀ sh ∈ res :: rest, avoidC L (trS sh) = true
+  nokz : ∀ e ∈ nokTs sig kf (trName nS) iz (Sh.nt :: rest).reverse z, avoidC L e = true
+  noks : ∀ e ∈ nokTs sig kf (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s, avoidC L e = true
+  Nz : avoidC L (N (trName nS) iz (Sh.nt :: rest).reverse z) = true
+  Ns : avoidC L (N (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s) = true
+  auxz : ∀ p ∈ auxRecs sig kf (trName nS) iz (Sh.nt :: rest).reverse z, L p.1 = false
+  auxs : ∀ p ∈ auxRecs sig kf (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s, L p.1 = false
+  names : L (trName nS) = false ∧ L ((trName nS).str "zero") = false ∧ L ((trName nS).str "succ") = false
+  sNames : ∀ g ∈ sAux.map RK.toG, ∀ e ∈ g, L e.name = false
+  sAv : ∀ x ∈ sAux, x.Av L sig kf
+
+theorem lpB_ag {T : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat}
+    {L0 : List (List Ent)} {L : Name → Bool} {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
+    {sAux : List RK} {hint : ReducibilityHint} (ha : LpAv L sig kf nS rest res z s iz isu sAux hint) :
+    lpB (tabOff T L) eqs K sig kf L0 nS rest res z s iz isu sAux hint =
+      lpB T eqs K sig kf L0 nS rest res z s iz isu sAux hint := by
+  have h2 := tabOff_ag T L
+  have hA := tabOff_off_ag T L (fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m)
+  have hr : ∀ (tb tb' : Tab), (∀ n, L n = false → tb' n = tb n) →
+      rest.all (fun sh => Engine.tyOk tb' eqs [] K (trS sh) (.sort L1)) =
+        rest.all (fun sh => Engine.tyOk tb eqs [] K (trS sh) (.sort L1)) := fun tb tb' hag =>
+    all_congr_mem fun sh hsh => tyOk_ag hag (ha.shapes sh (List.mem_cons_of_mem _ hsh))
+  have hR : (sAux.map RK.toG).all (fun g => g.all (hdB (tabOff T L))) = (sAux.map RK.toG).all (fun g => g.all (hdB T)) :=
+    all_congr_mem fun g hg => all_congr_mem fun e he => hdB_ag h2 (ha.sNames g hg e he)
+  have hres := ha.shapes res List.mem_cons_self
+  unfold lpB
+  simp only []
+  rw [hA _ ha.prod, hr _ _ hA, tyOk_ag hA hres, nok_ag hA sig kf K _ _ _ _ ha.nokz, auxInB_ag hA ha.auxz, tyOk_ag hA ha.Nz,
+    deqB_ag hA ha.deq, h2 _ ha.names.1, hR, allSufK_ag sAux ha.sAv, h2 _ ha.prod,
+    nok_ag h2 sig kf K _ _ _ _ ha.noks, tyOk_ag h2 ha.Ns, auxInB_ag h2 ha.auxs, deqB_ag h2 ha.deq, hr _ _ h2,
+    tyOk_ag h2 hres, nok_ag h2 sig kf K _ _ _ _ ha.nokz, tyOk_ag h2 ha.Nz, h2 _ ha.names.2.1, h2 _ ha.names.2.2]
+
+/-- **a loop group's `allSuf` entry from the FULL table**: `lpB` at `tabF`, and what it reads is off the names of its
+suffix (its own names are present at its table) -/
+theorem lpAt_of_full {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
+    {kf : Nat} {R : List (List Ent)} {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
+    {sAux : List RK} {hint : ReducibilityHint} {S : List RK}
+    (hf : lpB tabF eqs K sig kf R nS rest res z s iz isu sAux hint = true)
+    (ha : LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS rest res z s iz isu sAux hint) :
+    lpAt tabF eqs K sig kf R (.lp nS rest res z s iz isu sAux hint) S = true := by
+  show lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
+  rw [tabB, lpB_ag ha]; exact hf
+
 end Bridge.Close
