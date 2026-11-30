@@ -375,7 +375,11 @@ Also the front-end version, §10.
 
 ## 12. Later: the stored equations' typing for every accepted program (generic `xsh ⇒ HasTy (N …)`)
 Now (keep_round1_kdec): `progOnlyB` (= `progOkB`, `sigFlatB`, `kbOkB`, `Thm.ok` of `fragThms`) is checked per program
-by `decide +kernel`: Bridge/Gen/KProg.lean, Testing/denotes_real/kdec/ (the 5 genl programs; C's `oC` chunked, KC lib).
+by `decide +kernel`: Bridge/Gen/KProg.lean, Testing/denotes_real/kdec/KProg5.lean (the 5 genl programs, ~20s total,
+standard axioms). C's `oC`: the evaluated `progOnlyB` is true. The kernel check was stopped by the owner:
+- One-shot, it ran out of memory at 13.5GB.
+- Chunked (gen_kc.lean, 85 units of ≤200 of the 13416 equations), it was not run to the end. Evaluating `oC` alone
+  costs 16s and 4.4GB. U0 took 69s at 5.3GB, Misc 92s at 4.7GB, and U1 (def 7) was still running when stopped.
 Later: replace the per-program `Thm.ok` run by one lemma: `xsh sig kf Γ x = some s → HasTy tab (N Γ x) (trS s)`
 (and the same for the `k`/`kb` aux heads `defEqs` stores), from an infer-completeness lemma per `X` construct for
 `tyOk`. Estimate 2–3 sessions. CLOSE-B's N-preserves-meaning induction runs over the same cases and may give it.
