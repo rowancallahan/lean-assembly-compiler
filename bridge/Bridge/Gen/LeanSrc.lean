@@ -212,8 +212,8 @@ def eqSrc (o : List (String × X × X)) (auxMap : Std.HashMap Name Expr) (topUnf
         | .str p _ =>
           match o.find? (fun e => trName e.1 == p) with
           | some e =>
-            if !hasCases e.2.2 then (if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl") else
-            -- hierarchical: the def's own `vdef`, then the top-level aux nodes' `unf` lemmas
+            let _ := e
+            -- hierarchical (every def: `rfl` on an applied def can unfold its fuel-loop calls, e.g. C.v104b): the def's own `vdef`, then the top-level aux nodes' `unf` lemmas
             let top := topUnf.getD t.n []
             s!"by\n  {if t.Ts.isEmpty then "" else s!"intro {xs}\n  "}rw [{leanName p}.«vdef»]\n  try simp {cfgS} only [{", ".intercalate (top.map unfName ++ ["«deq».«u64»", "«deq».«nat»"])}]\n  {if isLoopEq t.n then s!"try rw [{leanName p}.«vdef»]\n  " else ""}try rfl"
           | none => if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl"
@@ -243,7 +243,7 @@ def genLeanBlocks (pre : List Name) (kf : Nat) (o : List (String × X × X)) : L
         src := src ++ s!"def {leanName k} : {leanE [] (piV h.Ts h.B)} :=\n  {leanE [] ((auxMap[k]?).getD (.bvar 0))}\n"
         names := names ++ [leanName k]
     -- hierarchical `unf` lemmas for a def with `Prod.casesOn`
-    let groups := if hasCases e.2.2 then eqNodes (sigOf o) kf e else []
+    let groups := eqNodes (sigOf o) kf e
     let mut topUnf : Std.HashMap Name (List Name) := {}
     for (en, nds) in groups do
       let below := nds.flatMap (·.kids)

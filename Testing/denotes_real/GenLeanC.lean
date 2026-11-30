@@ -7,7 +7,7 @@ import Nano.Expr.CExpr
 open ConLeche ConLeche.Frontend Bridge.Gen
 
 def kf : Nat := 1000
-def chunk : Nat := 20
+def chunk : Nat := 5
 
 def main' : IO Unit := do
   let txt ← IO.FS.readFile "../Testing/denotes_real/tinyg.ndjson"
