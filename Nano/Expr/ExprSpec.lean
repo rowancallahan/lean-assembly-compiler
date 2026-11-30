@@ -179,8 +179,6 @@ structure Cx where
   defs : List DefI
   self : String × List Ps   -- the loop's name and state kinds (CONTINUE)
   nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.slotNat)
-  nslots : Nat              -- the def's slot count (every binder lies below it)
-  cur : Nat                 -- the def's index (calls go to earlier defs)
 
 /-- a literal-only term of numeral class Nat: literals and Nat-bound slots under `if` branches and `let`s (a `let` of
 a Nat slot `s` to such a value binds a Nat) -/
@@ -237,7 +235,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     if natPair cx.nat bs s v then none else
     let (vx, vs) ← emit cx bs (if n then some .nt else none) v
     let vsh ← vs
-    if ¬ (vsh.width = w ∧ fresh s bs ∧ (n → vsh = .nt) ∧ s + w ≤ cx.nslots) then none else
+    if ¬ (vsh.width = w ∧ fresh s bs ∧ (n → vsh = .nt)) then none else
     if pr then
       match vsh with
       | .p l r => do
@@ -260,7 +258,6 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     else none
   | .pair _ => none
   | .call i as => do
-    if cx.cur ≤ i then none else
     let d ← cx.defs[i]?
     let xs ← args cx bs d.params as
     some (apps (.c (nameS d.name) []) xs, some d.res)
@@ -307,9 +304,9 @@ def piX (ps : List Ps) (r : X) : X := ps.foldr (fun p a => .pi (shTy (psSh p)) a
 def lamX (ps : List Ps) (b : X) : X := ps.foldr (fun p a => .lam (shTy (psSh p)) a) b
 
 /-- one def: (type, value); the body's shape must be the result shape -/
-def emitDef (defs : List DefI) (nat : Nat → Bool) (nslots cur : Nat) (di : DefI) (b : Na) : Option (X × X) := do
+def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Option (X × X) := do
   let ty := piX di.params (shTy di.res)
-  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), nat, nslots, cur }
+  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), nat }
   let bs := binders 0 di.params []
   match b with
   | .loop z s =>
@@ -322,35 +319,6 @@ def emitDef (defs : List DefI) (nat : Nat → Bool) (nslots cur : Nat) (di : Def
   | b =>
     let (bx, bsh) ← emit cx bs (some di.res) b
     if bsh = some di.res then some (ty, lamX di.params bx) else none
-
-/-- no CONTINUE in `e` -/
-def Na.noCont : Na → Bool
-  | .cont _ => false
-  | .bin _ a b => a.noCont && b.noCont
-  | .ite _ a b t e => a.noCont && b.noCont && t.noCont && e.noCont
-  | .letE _ _ _ v b => v.noCont && b.noCont
-  | .pair cs => Na.noContL cs
-  | .call _ as => Na.noContL as
-  | .prim _ as => Na.noContL as
-  | .loop z s => z.noCont && s.noCont
-  | _ => true
-where Na.noContL : List Na → Bool
-  | [] => true
-  | a :: as => a.noCont && Na.noContL as
-
-/-- CONTINUE only in tail position (`if` branches, `let` bodies, the CONTINUE itself) -/
-def Na.tailOK : Na → Bool
-  | .cont e => e.noCont
-  | .ite _ a b t e => a.noCont && b.noCont && t.tailOK && e.tailOK
-  | .letE _ _ _ v b => v.noCont && b.tailOK
-  | e => e.noCont
-
-/-- the def-level facts Sem relies on: parameter words, result words, CONTINUE in the loop step's tail only -/
-def defOK (da : DefA) (di : DefI) (b : Na) : Bool :=
-  (di.params.map Ps.width).sum == da.npw && da.npw ≤ da.nslots && di.res.width == da.nres &&
-  (match b with
-   | .loop z s => z.noCont && s.tailOK
-   | b => b.noCont)
 
 /-- the def's slots of numeral class Nat: `NumSpec.slotNat ks ws da` on slots 0..nslots, the groups computed once -/
 def natList (ks ws : List Nat) (da : DefA) : List Nat :=
@@ -377,8 +345,7 @@ def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd �
     if da.id ≠ i then none else
     let (b, st) ← annot da.body st
     let di ← ds[i]?
-    if ¬ defOK da di b then none else
-    let (t, v) ← emitDef ds (fun s => n.contains s) da.nslots i di b
+    let (t, v) ← emitDef ds (fun s => n.contains s) di b
     let rest ← emitAllL ds (i + 1) ns as st
     some ((nameS di.name, t, v) :: rest)
   | [], _ :: _, _ => none
