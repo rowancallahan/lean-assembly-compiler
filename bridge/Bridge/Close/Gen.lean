@@ -73,8 +73,10 @@ def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × 
 /-- a kind's first record name (the def's) -/
 def RK.key (x : RK) : Name := ((x.toG.head?).map Ent.name).getD .anonymous
 
+/-- drop a kind whose records are already there (equal records, not just an equal key: a different record under the
+same name is kept and then fails `Nodup`) -/
 def dedupRK (xs : List RK) : List RK :=
-  xs.foldl (fun acc x => if acc.any (·.key == x.key) then acc else acc ++ [x]) []
+  xs.foldl (fun acc x => if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]) []
 
 def genClose (kf : Nat) (o : List (String × X × X)) : List RK := dedupRK (o.flatMap (defRecs (sigOf o) kf))
 
