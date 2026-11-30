@@ -300,3 +300,30 @@ rejected until bignum lands. This REPLACES the "reject literal-only" rules of SY
 * **ENDPOINT, SYNTAX-EXP cd63793c** (341 defs; u40/u61/u76 split): Lean side via `eq_def` for every def: **341/341**
   match; `C_lean_all`, `natC_ok`/`emitC_spec`, `C_expr` build locally (standard axioms); check_E: E.bin (284 defs,
   sha256 f7b79e79…) = emitSpec on C (341), E (284), examples (19), fuzz seed 1 (300).
+
+## 9. Back-end Expr entry point (PLAN; owner task, branch keep_round1_entry)
+Goal: for every Expr program `e` (a table of (name, type, value) in the fragment `X`, with `m : List UInt8 → List UInt8`)
+in the slice and every input, the compiled machine code writes `v` where `Ev (progOf e) [.l inp] m (.l v)`.
+Route: a decoder `D : S-text → nano source text` in the bootstrap subset (self-hosted, like E), then C compiles it.
+
+**What already holds.** `eval_emit`: if `emitAll … p = some e` then `Sem p inp = .ok out → Ev e … (.l out)`.
+`expr_rv` / `expr_armDM` / `expr_armSail`: the code writes `Sem`'s result.
+
+**Steps**
+1. `Ev` is deterministic (`Ev_det`, `EvB_det`, `EvL_det`): induction on the derivation.
+2. Progress, the converse half of eval_emit: for `emitAll … p = some e`, `Sem κ p inp` is never `.error .stuck`.
+   The emitter's checks are a typing derivation, and Sem terminates by its fuel structure. Proof: the same per-node
+   induction as `node_ok`/`def_ok`, strengthened to rule out `stuck`. With 1 and `eval_emit`: if
+   `Ev e … (.l v)`, then `Sem p inp = .ok v` or `Sem p inp = .error .cap` (capacity: the machine theorems exclude it).
+3. `decA : X-table → List DefA` (pure Lean, structural), the left inverse of `emitAll` on the AST, plus a printer
+   `pr : List DefA → text`. Then **D** = `pr ∘ decA ∘ parseS`, written in the bootstrap subset. Test: `check_D.sh`
+   requires `emitSpec (D (emitSpec x)) = emitSpec x`, byte for byte, on C, E, the examples and fuzz.
+4. **Checked slice (first theorem).** `chk e : Bool` checks that D's text lexes with no `match`, parses to `p`
+   (`refParse`, the parser of `pOf`), passes `numOkP`, and that `emitAll … p = some e`. It is computable, so
+   `decide`/runtime-checkable per Expr. Theorem `entry_*` (RISC-V/Sail, ARM/DeepMind, ARM/Sail): `chk e = true` →
+   `Ev e … (.l v)` → Sem does not stop at capacity → compiling D's text and running the code writes `v`.
+5. **General slice (second theorem).** Prove `chk` for every `e` in the image of `emitAll`: `decA (emitAll p) = p`
+   and the printer/parser round trip `refParse (lex (pr p)) = p`, which is the large part (lexer + ParSpec
+   inverse). Also: D (nano) = `pr ∘ decA` (the E = emitSpec question again, ROADMAP unless cheap).
+Interface for DENOTES-3: the consumed statement is `Ev (progOf e) [.l inp] (.app (.c "m" []) (.bv 0)) (.l v)`,
+with `Ev` as in Nano/Expr/Correct.lean (fixed; its constants mean their Lean meaning).
