@@ -56,3 +56,11 @@ main denotes.
   * `encL_sep (hb : b.length < 2^64) : Denotes (encL b) Y → Denotes (encL b') Y → b = b'`.
     The length bound is needed because `rd` indexes by `UInt64`. For the headline's `v` it comes from the machine
     side (`v.length ≤ call.outputLength`), or `inp.length < 2^64` for the input.
+* **Step 3 (bridge side) done.** `close_frag` and `close_prog` gain a last conjunct:
+  `∀ b b', b.length < 2^64 → ∀ φ ρ Y, Denotes (encL b) Y → Denotes (encL b') Y → b = b'`.
+  * Proved at the final model with `thms := fragThms ++ iteThms .nt`. The `ite` equations are stored by `PreOk`'s
+    `basePreEqs`; their `Thm.ok` is checked at `closeTab []` by `decide +kernel` and transferred to `closeTab ph`
+    (`thmOk_tab_local`; their constants live in the fixed prefix).
+  * `bool_sep` reaches `envClose` by `find_extL_ne`, since no record name is `closeName`'d `bool_sep`.
+  * `Bridge.Close.Final` builds.
+  * Main/Joint.lean's four `close_prog` destructurings take `henc, -`.
