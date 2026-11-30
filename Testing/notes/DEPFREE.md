@@ -1,5 +1,14 @@
 # DEPFREE — a prelude checker in nano's subset, proved against con-leche (plan, 2026-11-30, PROGCK-ALT-A)
 
+**Invariants that must never break (owner, 2026-11-30).** Every step of this plan preserves:
+1. **Compiled code = con-leche's denotation.** The main theorems hold: the code compiled from a source computes exactly
+   what con-leche denotes for the emitted expressions, with the link to Lean at the expression level.
+2. **Self-hosting.** nano compiles itself; `nk` is written in nano's subset and compiled by nano, never by Lean's
+   compiler.
+3. **The expression side channel.** nano emits, for every definition, the Lean `Expr` its AST means (EXPR.md), and
+   `nk` is subject to the same channel like any other nano program.
+
+
 Owner's task: write a checker `nk` in nano's subset and prove it sound against the ONE con-leche fact the chain uses,
 "`checkDecls .verified` accepts, hence a model exists" (`Close.PreludeOk.acc`), only for the constructs the prelude
 uses. CLOSE-A option B, narrowed. This is a plan, sent before much code is written.
@@ -235,6 +244,93 @@ nkCheck bytes = true → ∃ ds env, parse bytes = .ok ds ∧ Cached.checkDecls 
   - **M8** (L3): streaming input (needs the Spec decision); a full run per final theorem against
     `con-leche --verified`.
 * M7 and M8 are not estimated until the L3 coverage run is in. A first guess is +40–80 d, mostly M7.
+
+## 8. Co-design of our proofs for checkability (owner, 2026-11-30)
+
+The proofs about THIS compiler are ours, so we can write them in the styles our checker finds cheap: small, simple
+kernel terms. Fewer checker features are then needed, and runs are faster.
+
+**Where the `nano_correct` export's size comes from.**
+* Method: "new nodes per declaration" = expression nodes lean4export emits right before each declaration (first use),
+  over the 13.4 M nodes of the 777 MB export.
+* Data: `/home/user/m0/joint_rows.pkl`; the script is in the session log.
+
+| owner | nodes | share | declarations |
+|---|---|---|---|
+| con-leche's own proofs (`ConLeche.*`, incl. private) | 8,730,360 | **65.1 %** | 22,044 |
+| bridge (ours) | 3,077,698 | 22.9 % | 8,467 |
+| Lean core / Std / other | 1,089,338 | 8.1 % | 9,777 |
+| nano Expr + nano (ours) | 512,920 | 3.8 % | 1,544 |
+
+* `nano_correct` is machine-generic (`CompileCorrect` is a hypothesis), so the compiler proofs themselves are NOT in
+  this export.
+* The per-machine theorems (`nano_correct_dm` / `_sail`) add them. Measure those exports next.
+
+**By name tag** (nodes; overlapping):
+
+| tag | nodes |
+|---|---|
+| `_proof_` / `proof_` (tactic-generated auxiliary proofs) | 1.56 M |
+| `match_` (matcher auxiliaries and their equations) | 1.21 M |
+| `_eq_` | 0.32 M |
+| `eq_def` | 0.18 M |
+| well-founded recursion (`_unary`/`_binary`, 289 decls) | 0.38 M |
+| `below` / `brecOn` (structural recursion) | 0.11 M |
+| `decide` | 1,980 |
+| `omega` | 710 |
+
+**Biggest single declarations** (nodes):
+
+| nodes | declaration |
+|---|---|
+| 173,156 | `Bridge.Close.ntr2._unary` (ours: WF recursion) |
+| 161,564 | `ConLeche.Model.genNodeCalls` |
+| 68,117 | `ConLeche.Cached.whnfAppC_sim._mutual` |
+| 63,233 | `ConLeche.Model.blockTablesStage_of` |
+| 49,445 | `Bridge.Close.lp_out` (ours) |
+| 44,923 | `Bridge.GenIte.case_ite` (ours) |
+| 44,380 | `ExprSpec.Ev_det` (ours) |
+| 31,269 | `Bridge.Gen.XshProg.res_reserved` (ours) |
+| 26,327 | `Bridge.Gen.RenProg.xshApp_ren` (ours) |
+| 25,192 | `Bridge.Gen.XshOk.xshApp.match_12.eq_8` (ours, private) |
+
+**Rules**, ordered by payoff.
+1. **Modular boundary at con-leche (−65 %).**
+   * Check con-leche's proof closure ONCE per pinned con-leche version, as its own export.
+   * Our per-release export then imports `model_exists` (and the few other con-leche theorems we cite) BY STATEMENT:
+     the checker verifies that each imported constant's statement hash equals the one in the separately checked
+     export.
+   * Our export drops to ≈ 4.7 M nodes, and con-leche's to a one-off run.
+   * This is a checker feature (an "import with hash") plus a split export (lean4export of a module set). It is not a
+     proof-style change.
+2. **No well-founded recursion in our definitions** where structural recursion or fuel works.
+   * `termination_by` compiles to `WellFounded.fix` with large `_unary` terms (382 k nodes over 289 decls; the top
+     offender is ours).
+   * nano code already uses fuel. Bridge-side helpers (`ntr2`) should follow it.
+   * WF terms also need `Acc` reduction in the checker: a feature we can then omit.
+3. **Small matches.**
+   * Matchers and their equation lemmas are 1.5 M nodes. Big multi-arm `match`es on large inductives (e.g. `xshApp`'s
+     `match_12`) generate one equation per arm, each restating the whole pattern.
+   * Split them into small helper functions, one constructor each, and avoid overlapping or nested patterns and
+     literal patterns.
+4. **Small tactic proof terms** (1.56 M `_proof_` nodes).
+   * Prefer lemma applications and `rfl` / `decide` on SMALL propositions.
+   * `simp` closing big goals leaves big `Eq.mpr` chains: state intermediate lemmas instead.
+   * `decide`/`omega` are already small here (≈ 2.7 k nodes); keep `decide +kernel` off large data.
+5. **Nat literals ≤ 64 bits** where possible.
+   * One 65-bit literal occurs, probably `2^64`; to be located.
+   * Literals above 64 bits force multi-word arithmetic in the checker (M7). Write `2^64` as `UInt64.size`, or as a
+     computed `Nat.pow` the kernel does not need to evaluate.
+6. **Simple inductive shapes in our code.**
+   * Structures and plain enumerations only.
+   * No nested or mutual inductives, no indexed families unless needed.
+   * The L3 callgrind coverage run (in progress) will list which shapes con-leche's installer sees, and from whom.
+
+**Process.**
+* Rules 2–6 apply to new bridge/nano proofs.
+* The listed offenders are refactored opportunistically, with the export's node count tracked per release as a
+  metric: the "new nodes per declaration" script, run in CI on the export.
+* Rule 1 is a design item for M6/M8.
 
 ## 6. Status
 
