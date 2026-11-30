@@ -1,7 +1,8 @@
 # HALT: the machine stops at the return address
 
-Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Branch `keep_round1_halt`; Sail/Main build branch
-`keep_round1_halt-sail` (= halt + `Nano/Run/JArmStepA.lean` 4.35 fix only, toolchains unchanged).
+Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Final branch `keep_round1_halt2` (= the halting commits rebased onto keep_round1_final-green 6b14e88, which has
+no SufOften). The Sail/Main build branch is `keep_round1_halt2-sail` (= halt2 + only the `Nano/Run/JArmStepA.lean` 4.35 fix,
+toolchains unchanged). The older `keep_round1_halt` / `-halt-sail` are superseded.
 
 ## Spec (frozen in FROZEN.sha256)
 * `Spec/Top.lean`: `Halted machine s := machine.step s = none`. `StartCorrect` has two new fields:
@@ -29,9 +30,10 @@ Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Branch `keep_round1_
 |---|---|---|
 | Spec + root package (RISC-V, Implements1With, Expr, self-host) | GREEN: full `lake build` 859 jobs, review_axioms OK | slot 6 halt4 @ 2754e3e |
 | DeepMind (Arm/apc Blocks.ArmDM*Top, Release) | GREEN: 604 jobs; axioms propext, Classical.choice, Quot.sound | local 4.34.1 @ 2754e3e |
-| Sail ARM (Arm.Halt, ArmSail.Top/TopN) | fetch_none verified by S5; ie_none/step_none pending | S5 @ halt-sail 8b6f976 |
-| Main Joint / JointCloseDM / JointCloseSail | pending | S5 @ halt-sail 8b6f976 |
-| rebase onto INTEGRATOR's final green (no SufOften) | waiting for that push | |
+| Sail ARM (Arm.Halt, ArmSail.Top/TopN) | GREEN: 521 jobs, 0 errors; axioms of step_none, armSail_halts, C_correct_armSail and C_runs_native_release_armSail are propext, Classical.choice, Quot.sound | S5 @ halt2-sail 80bc91f + 2 `rfl` (Lean 4.35.0-rc3, the armv9-lean toolchain) |
+| Main Joint / JointCloseDM / JointCloseSail | building | S5 @ halt2-sail |
+| rebase onto INTEGRATOR's final green (no SufOften) | done: halt2 @ 299b9ef on 6b14e88, clean (9 commits, no conflicts). DM rebuilt + leanchecker exit 0 on halt2 | |
+| root build on halt2 | slot 6 halt5 @ 299b9ef filed | |
 | leanchecker | DM: `--fresh` Blocks.ArmDMRelease and Blocks.ArmDMETop clean (~16 min each); HaltDM/ArmDMTop/ArmDMRelease exit 0 | local 4.34.1 @ 2754e3e |
 
 ## Log
@@ -42,3 +44,7 @@ Owner-approved Spec change (2026-11-30, c900559 + 83fffca). Branch `keep_round1_
   `rfl`; `simp only [...]` (2754e3e). halt4: green, full build green.
 * 09:05 DM final theorems green locally.
 * 09:50 leanchecker --fresh on the DM final modules: clean.
+* 10:25 Rebased onto final-green 6b14e88 as keep_round1_halt2 (299b9ef); halt2-sail 80bc91f sent to S5.
+  Upstream Joint* theorems (nano_close_ck, nano_correct*) go through Finishes/entrySrc, so they get Halted with no edit.
+* 10:30 DM on halt2: build up to date (604 jobs), leanchecker exit 0.
+* 10:32 Sail ARM green (S5): ie_none/step_none needed a final `rfl` (`Backtrackable.restore X (save Y) = X`).
