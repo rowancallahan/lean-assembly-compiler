@@ -37,25 +37,36 @@ theorem sortTyB_trS (ph : List (Name × Head)) (s : Sh) (K : Nat) (hK : 3 * pc s
 /-- the name of an aux def or of its equation -/
 def auxish (n : Name) : Bool := Bridge.GenNorm.isAuxName n || (Bridge.GenNorm.auxNameOf? n).isSome
 
+/-- every constant satisfies `P` (own copy of `ItClosed`'s, whose name differs between branches) -/
+def allCP (P : Name → Bool) : Expr → Bool
+  | .const m _ => P m
+  | .app f a => allCP P f && allCP P a
+  | .lam t b _ => allCP P t && allCP P b
+  | .forallE t b _ => allCP P t && allCP P b
+  | .proj _ _ e => allCP P e
+  | .lit (.strVal _) => false
+  | .letE _ _ _ => false
+  | _ => true
+
 theorem noC_of_allC' {P : Name → Bool} {n : Name} (hn : P n = true) :
-    ∀ e : Expr, allC (fun m => !P m) e = true → noC n e = true
+    ∀ e : Expr, allCP (fun m => !P m) e = true → noC n e = true
   | .const m _, h => by
-    simp only [allC, Bool.not_eq_true'] at h
+    simp only [allCP, Bool.not_eq_true'] at h
     simp only [noC, bne_iff_ne, ne_eq]
     rintro rfl; rw [hn] at h; cases h
   | .app f a, h => by
-    simp only [allC, Bool.and_eq_true] at h
+    simp only [allCP, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn f h.1, noC_of_allC' hn a h.2⟩
   | .lam t b _, h => by
-    simp only [allC, Bool.and_eq_true] at h
+    simp only [allCP, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn t h.1, noC_of_allC' hn b h.2⟩
   | .forallE t b _, h => by
-    simp only [allC, Bool.and_eq_true] at h
+    simp only [allCP, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn t h.1, noC_of_allC' hn b h.2⟩
-  | .proj _ _ e, h => by simp only [allC] at h; simp only [noC]; exact noC_of_allC' hn e h
+  | .proj _ _ e, h => by simp only [allCP] at h; simp only [noC]; exact noC_of_allC' hn e h
   | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ => by simp [noC]
-  | .lit (.strVal _), h => by simp [allC] at h
-  | .letE _ _ _, h => by simp [allC] at h
+  | .lit (.strVal _), h => by simp [allCP] at h
+  | .letE _ _ _, h => by simp [allCP] at h
 
 theorem fragEqs_noC_aux (n : Name) (hn : auxish n = true) : ∀ q ∈ Gen.fragEqs, noC n q.1 = true := by
   intro q hq
