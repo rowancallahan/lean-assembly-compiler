@@ -585,7 +585,7 @@ theorem closeName_str {d : Name} (hd : DefNm d) (s : String) : closeName (d.str 
   unfold closeName; rw [nameRoot_str _ _ (defNm_ne_anon hd)]
   rcases defNm_root hd with h | h <;> rw [h] <;> simp
 
-theorem closeName_isAt {d : Name} (hd : DefNm d) {j : Nat} {k : Name} (hk : IsAt d j k) : closeName k = true := by
+theorem closeName_isAtR {d : Name} (hd : DefNm d) {j : Nat} {k : Name} (hk : IsAt d j k) : closeName k = true := by
   obtain ⟨X, rfl, -⟩ := isAt_form hk
   unfold closeName
   rw [nameRoot_str _ _ (by intro h; cases h), nameRoot_str _ _ (defNm_ne_anon hd)]
@@ -631,7 +631,7 @@ theorem recNames_close {kf : Nat} {o : List (String × X × X)} (hD : ∀ e ∈ 
         rcases hm with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, h⟩ <;> cases h)).elim
   · obtain ⟨⟨j, hj⟩, he'⟩ := aux_at ht hk
     rcases hnk with rfl | rfl
-    · exact closeName_isAt hd hj
+    · exact closeName_isAtR hd hj
     · rw [he']; exact closeName_isAtEq hd hj
   · rcases hnm with rfl | rfl | rfl | rfl
     · exact closeName_def hd
