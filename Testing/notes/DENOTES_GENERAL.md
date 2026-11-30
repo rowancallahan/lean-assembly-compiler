@@ -274,3 +274,13 @@ Next, in order:
 * Blocked: new prelude THEOREMS (`==`-ite, `&&&`/`|||`, shifts, `rd x i`, `put o`, buffer ops, per-type `ite`) need
   Lean-elaborated proof terms in the stream, i.e. an exporter; cloning/building lean4export was refused in this
   session. Defs only (e.g. the buffer prims as `List UInt64` functions) could be written by `Write` directly.
+* C itself (`GenC.lean`, `ExprSpec.oC`, 341 defs): `genProg (LiftRef)` produces 1482 defs + 1576 equations
+  (12 MB stream) in 17 s. Buffer prims as written defs: `Gen.BufPrelude` (`Buf := List UInt64`, `bnew`, `bsize`,
+  `bget`, `bpush`, `len'`; `bset` as its own `List.rec` def, since `List.set` is not in the prelude closure).
+  Acceptance is NOT reached: con-leche rejects at `q0` (unknown constant). The constants C uses that the prelude
+  stream lacks: `HAnd.hAnd`, `instHAndOfAndOp`, `instAndOpUInt64`, `HOr.hOr`, `instHOrOfOrOp`, `instOrOpUInt64`,
+  `HShiftLeft.hShiftLeft`, `instHShiftLeftOfShiftLeft`, `instShiftLeftUInt64`, `HShiftRight.hShiftRight`,
+  `instHShiftRightOfShiftRight`, `instShiftRightUInt64`, `instDecidableEqUInt64`. Their closure (BitVec …) needs an
+  export, so the `g35` whnfCore-fuel question (§6 item 6) is not reproduced yet.
+* `keep_round1_denotes-4-lean435`: `JArmStepA.e40_2` re-proved (decide the literal atom tests, `unfold`, `simp only`)
+  instead of `rfl`; on 4.35.0-rc3 `JArmStepA`, `JArmStepAll`, `Main.NativeRelease` build (361 jobs).
