@@ -80,24 +80,7 @@ theorem emitAll_shape {ds : List DefI} {ks ws : List Nat} {i : Nat} {as : List D
 theorem emitXs_defShape {src : List UInt8} {o : List (String × X × X)} (h : ExprSpec.emitXs src = .ok o) :
     ∀ e ∈ o, ∃ (ps : List Sh) (res : Sh) (b : X), sigTy e.2.1 = some (ps, res) ∧
       e.2.2 = lamS ps b ∧ tr e.2.1 = piV (ps.map trS) (trS res) := by
-  unfold emitXs at h
-  rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : tokens ws with _ | toks <;> rw [h2] at h <;> simp only at h
-  · cases h
-  rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
-    simp only at h
-  · cases h
-  by_cases hn : NumSpec.numOkP as = true
-  · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
-      rw [he] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    cases h
-    exact emitAll_shape he
-  · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
-    cases h
+  obtain ⟨_t0, _ts, _toks, ds, as, _h1, _h0, _h2, _hpd, _hn, he, _⟩ := emitXs_inv h
+  exact emitAll_shape he
 
 end Bridge.Gen.DefShape

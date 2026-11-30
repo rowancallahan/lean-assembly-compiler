@@ -69,21 +69,6 @@ theorem natRec_of_accepted (V : Type w) [SetTheory V] {pins : List NatOpPinSet} 
   rw [show natRecA.name = nm2 "Nat" "rec" by decide +kernel] at e
   exact ⟨natRecA, e, by decide +kernel, by decide +kernel⟩
 
-/-- `m` has a program head: main's shape check reads `m`'s signature -/
-theorem m_progHead {kf : Nat} {o : List (String × X × X)} (h : Gen.progOkB kf o = true) :
-    ∃ hd, (nm "m", hd) ∈ Gen.progHeadsF kf o := by
-  have hx := Gen.main_of h
-  cases kf with
-  | zero => simp [xsh] at hx
-  | succ k =>
-    have hx' : xshApp (sigOf o) (xsh (sigOf o) k) [.ls] (ExprSpec.apps (.c "m" []) [.bv 0]) = some .ls := hx
-    obtain ⟨ps, -, hs⟩ := xshApp_call (by decide) hx'
-    rcases hs with hs | ⟨-, hp⟩
-    · simp only [sigOf, Option.bind_eq_some_iff] at hs
-      obtain ⟨⟨ty, body⟩, hl, hty⟩ := hs
-      exact ⟨_, List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by simp only [hty, Option.map_some]; rw [trName_nodot (by decide)]; rfl⟩)⟩
-    · have := primSig_names hp; simp at this
-
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
     (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
@@ -99,12 +84,9 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
   simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hhd, hall, hnod, hdot, hstored, hshape, hthok, hprog, hsf, hkb⟩ := hok
-  have hnames : NamesOk o := ⟨of_decide_eq_true hnod, fun e he hm => by
-    have := List.all_eq_true.mp hdot e he
-    simp [hm] at this⟩
+  obtain ⟨hfr, hnd, hhd, hall, hstored, hshape, hthok, hprog, hsf, hkb⟩ := hok
   have hheads : (Gen.progHeadsF kf o).all (fun p => (recNames (groupsOf kf o)).contains p.1) = true :=
-    List.all_eq_true.mpr fun p hp => List.contains_iff_mem.mpr (heads_rec hprog hnames p hp)
+    List.all_eq_true.mpr fun p hp => List.contains_iff_mem.mpr (heads_rec hprog p hp)
   have hmR : (recNames (groupsOf kf o)).contains (nm "m") = true := by
     obtain ⟨hd, hm⟩ := m_progHead hprog
     exact List.all_eq_true.mp hheads _ hm
@@ -266,7 +248,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
     hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
     (Gen.kbHeads_of hkb) (Gen.main_of hprog)⟩
-  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hnames hshape e he)
+  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hshape e he)
   obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
   cases x with
   | d k T v hint =>

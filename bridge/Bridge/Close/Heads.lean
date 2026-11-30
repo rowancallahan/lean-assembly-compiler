@@ -1,24 +1,15 @@
-/- Bridge.Close.Heads (PROGCK-ALT-A): `progHeadsF kf o ⊆ recNames (groupsOf kf o)`, from `progOkB` and the
-program's names being distinct and dot-free (`ProgAll.emitXs_names`). Replaces the `ProgCk` conjuncts
-`(progHeadsF kf o).all (∈ recNames)` and `nm "m" ∈ recNames`. -/
+/- Bridge.Close.Heads (PROGCK-ALT-A): `progHeadsF kf o ⊆ recNames (groupsOf kf o)` and `m ∈ recNames`, from `progOkB`
+alone (the dedup keeps a record EQUAL to every generated one). Replaces those two `ProgCk` conjuncts. -/
 import Bridge.Close.Gen
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-/-- a one-component name -/
-def isOne : Name → Bool
-  | .str .anonymous _ => true
-  | _ => false
+/-! ## dedup by record equality keeps an equal record -/
 
-/-- the program's names: distinct and dot-free -/
-def NamesOk (o : List (String × X × X)) : Prop :=
-  (o.map (·.1)).Nodup ∧ ∀ e ∈ o, '.' ∉ e.1.toList
-
-/-! ## dedup -/
-
-abbrev dstep (acc : List RK) (x : RK) : List RK := if acc.any (·.key == x.key) then acc else acc ++ [x]
+abbrev dstep (acc : List RK) (x : RK) : List RK :=
+  if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]
 
 theorem dfold_sub : ∀ (xs acc : List RK), ∀ y ∈ acc, y ∈ xs.foldl dstep acc
   | [], _, _, h => h
@@ -29,19 +20,7 @@ theorem dfold_sub : ∀ (xs acc : List RK), ∀ y ∈ acc, y ∈ xs.foldl dstep 
     · exact h
     · exact List.mem_append_left _ h
 
-theorem dfold_elems : ∀ (xs acc : List RK), ∀ y ∈ xs.foldl dstep acc, y ∈ acc ∨ y ∈ xs
-  | [], _, _, h => .inl h
-  | x :: xs, acc, y, h => by
-    simp only [List.foldl_cons] at h
-    rcases dfold_elems xs _ y h with h | h
-    · unfold dstep at h; split at h
-      · exact .inl h
-      · rcases List.mem_append.mp h with h | h
-        · exact .inl h
-        · simp at h; exact .inr (h ▸ List.mem_cons_self)
-    · exact .inr (List.mem_cons_of_mem _ h)
-
-theorem dfold_key : ∀ (xs acc : List RK), ∀ x ∈ xs, ∃ y ∈ xs.foldl dstep acc, y.key = x.key
+theorem dfold_eq : ∀ (xs acc : List RK), ∀ x ∈ xs, ∃ y ∈ xs.foldl dstep acc, y.toG = x.toG
   | [], _, _, h => by simp at h
   | z :: xs, acc, x, h => by
     simp only [List.foldl_cons]
@@ -49,38 +28,26 @@ theorem dfold_key : ∀ (xs acc : List RK), ∀ x ∈ xs, ∃ y ∈ xs.foldl dst
     · unfold dstep; split
       · rename_i ha
         obtain ⟨y, hy, e⟩ := List.any_eq_true.mp ha
-        exact ⟨y, dfold_sub xs _ y hy, beq_iff_eq.mp e⟩
+        exact ⟨y, dfold_sub xs _ y hy, of_decide_eq_true e⟩
       · exact ⟨_, dfold_sub xs _ _ (List.mem_append_right _ List.mem_cons_self), rfl⟩
-    · exact dfold_key xs _ x h
+    · exact dfold_eq xs _ x h
 
-theorem dedup_key {xs : List RK} {x : RK} (h : x ∈ xs) : ∃ y ∈ dedupRK xs, y.key = x.key :=
-  dfold_key xs [] x h
+/-- every generated record's entries are in `groupsOf` -/
+theorem gen_mem {kf : Nat} {o : List (String × X × X)} {x : RK} (hx : x ∈ o.flatMap (defRecs (sigOf o) kf)) :
+    ∃ g ∈ groupsOf kf o, g = x.toG := by
+  obtain ⟨y, hy, e⟩ := dfold_eq _ [] x hx
+  exact ⟨y.toG, List.mem_map.mpr ⟨y, hy, rfl⟩, e⟩
 
-/-- `x` survives the dedup when no earlier record has its key -/
-theorem dedup_first {pre post : List RK} {x : RK} (hpre : ∀ y ∈ pre, y.key ≠ x.key) :
-    x ∈ dedupRK (pre ++ x :: post) := by
-  unfold dedupRK
-  rw [List.foldl_append, List.foldl_cons]
-  apply dfold_sub
-  have : (pre.foldl dstep []).any (·.key == x.key) = false := by
-    rw [List.any_eq_false]
-    intro y hy e
-    rcases dfold_elems pre [] y hy with h | h
-    · simp at h
-    · exact hpre y h (beq_iff_eq.mp e)
-  show x ∈ dstep (pre.foldl dstep []) x
-  unfold dstep; rw [this]; exact List.mem_append_right _ List.mem_cons_self
-
-/-! ## keys -/
+theorem gen_names {kf : Nat} {o : List (String × X × X)} {x : RK} (hx : x ∈ o.flatMap (defRecs (sigOf o) kf)) :
+    ∀ n ∈ gNames x.toG, n ∈ recNames (groupsOf kf o) := fun n hn => by
+  obtain ⟨g, hg, rfl⟩ := gen_mem hx
+  exact List.mem_flatMap.mpr ⟨_, hg, hn⟩
 
 theorem key_mem {x : RK} (h : x.key ≠ .anonymous) : x.key ∈ gNames x.toG := by
   unfold RK.key at h ⊢
   cases hg : x.toG with
   | nil => rw [hg] at h; exact absurd rfl h
   | cons e es => simp [gNames]
-
-theorem names_sub {kf : Nat} {o : List (String × X × X)} {y : RK} (hy : y ∈ genClose kf o) : ∀ n ∈ gNames y.toG, n ∈ recNames (groupsOf kf o) :=
-  fun n hn => List.mem_flatMap.mpr ⟨y.toG, List.mem_map.mpr ⟨y, hy, rfl⟩, hn⟩
 
 theorem lp_key (nS : String) rest res z s sAux hint : (RK.lp nS rest res z s sAux hint).key = trName nS := by
   simp [RK.key, RK.toG, Ent.name]
@@ -109,57 +76,25 @@ theorem thmRK_key' {t : Thm} {x : RK} (h : thmRK t = some x) : ∃ k, Gen.auxNam
     · cases h; exact ⟨k, hk, cs_key ..⟩
     · cases h; exact ⟨k, hk, aux_key ..⟩
 
-theorem isOne_key_thm {t : Thm} {x : RK} (h : thmRK t = some x) : isOne x.key = false := by
-  obtain ⟨k, hk, e⟩ := thmRK_key' h
-  obtain ⟨a, h', rfl⟩ := auxName_some hk
-  rw [e]; rfl
+theorem auxName_eq {n k : Name} (h : Gen.auxName? n = some k) : n = k.str "eq" := by
+  unfold Gen.auxName? at h; split at h <;> first | (cases h; rfl) | cases h
 
-theorem isOne_key_it {t : Thm} {x : RK} (h : itRK t = some x) : isOne x.key = false := by
-  unfold itRK at h
-  split at h
-  · split at h
-    · cases h; rw [it_key]; rfl
-    · cases h
-  · cases h
-
-theorem trName_nodot {s : String} (h : '.' ∉ s.toList) : trName s = .str .anonymous s := by
-  have : ∀ (l acc : List Char), '.' ∉ l → splitDots acc l = [String.ofList (acc.reverse ++ l)] := by
-    intro l
-    induction l with
-    | nil => intro acc _; simp [splitDots]
+theorem trName_ne (s : String) : trName s ≠ .anonymous := by
+  have hf : ∀ (l : List String) (n : Name), n ≠ .anonymous → l.foldl (fun n p => .str n p) n ≠ .anonymous := by
+    intro l; induction l with
+    | nil => intro n h; exact h
+    | cons p l ih => intro n _; exact ih _ (fun h => by cases h)
+  have hs : ∀ (acc l : List Char), splitDots acc l ≠ [] := by
+    intro acc l; induction l generalizing acc with
+    | nil => rw [splitDots.eq_1]; simp
     | cons c cs ih =>
-      intro acc hc
-      have hc' : c ≠ '.' := fun e => hc (e ▸ List.mem_cons_self)
-      have hcs : '.' ∉ cs := fun e => hc (List.mem_cons_of_mem _ e)
-      have : splitDots acc (c :: cs) = splitDots (c :: acc) cs := splitDots.eq_3 acc c cs hc'
-      rw [this, ih (c :: acc) hcs]; simp
+      by_cases hc : c = '.'
+      · subst hc; rw [splitDots.eq_2]; simp
+      · rw [splitDots.eq_3 _ _ _ hc]; exact ih _
   unfold trName
-  rw [this s.toList [] h]
-  simp
-
-
-/-- every record of a def is the def's own (key `trName e.1`) or an aux / `ite` record (a key of two components) -/
-theorem defRecs_keys (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) :
-    ∀ x ∈ defRecs sig kf e, x.key = trName e.1 ∨ isOne x.key = false := by
-  intro x hx
-  unfold defRecs at hx
-  split at hx
-  · split at hx
-    · split at hx
-      · split at hx
-        · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
-          rcases hx with (⟨t, -, ht⟩ | ⟨t, -, ht⟩) | rfl
-          · exact .inr (isOne_key_it ht)
-          · exact .inr (isOne_key_thm ht)
-          · exact .inl (lp_key ..)
-        · simp at hx
-      · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
-        rcases hx with (⟨t, -, ht⟩ | ⟨t, -, ht⟩) | rfl
-        · exact .inr (isOne_key_it ht)
-        · exact .inr (isOne_key_thm ht)
-        · exact .inl (pd_key ..)
-    · simp at hx
-  · simp at hx
+  cases hl : splitDots [] s.toList with
+  | nil => exact absurd hl (hs _ _)
+  | cons p l => exact hf l _ (fun h => by cases h)
 
 /-- a def with an accepted entry has its own record -/
 theorem def_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)
@@ -190,17 +125,15 @@ theorem def_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
 /-- an aux equation of a def asks for an aux head that a record of the def has: a top-level record, or (in a
 fuel loop's succ body) a record nested in the loop's group, which comes last -/
 theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X) {t : Thm} {k : Name}
-    (ht : t ∈ defEqs sig kf (n, ty, val)) (hk : Gen.auxName? t.n = some k) (hd : '.' ∉ n.toList) :
+    (ht : t ∈ defEqs sig kf (n, ty, val)) (hk : Gen.auxName? t.n = some k) :
     (∃ x ∈ defRecs sig kf (n, ty, val), x.key = k) ∨
-    (∃ L lp, defRecs sig kf (n, ty, val) = L ++ [lp] ∧ (∀ y ∈ L, isOne y.key = false) ∧ lp.key = trName n ∧
-      k ∈ gNames lp.toG) := by
+    (∃ L lp, defRecs sig kf (n, ty, val) = L ++ [lp] ∧ lp.key = trName n ∧
+      k ∈ gNames lp.toG) ∨ k = trName n := by
   have top : ∀ (Γ : List Sh) (b : X) (L : List RK), t ∈ auxEqs sig kf Γ b →
       (∀ x ∈ (auxEqs sig kf Γ b).reverse.filterMap thmRK, x ∈ L) → ∃ x ∈ L, x.key = k := by
     intro Γ b L htm hL
     obtain ⟨x, hx, hxk⟩ := thmRK_key hk
     exact ⟨x, hL x (List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr htm, hx⟩), hxk⟩
-  have hne : t.n ≠ (trName n).str "eq" := by
-    intro e; rw [e, trName_nodot hd] at hk; simp [Gen.auxName?] at hk
   unfold defEqs at ht
   unfold defRecs
   simp only at ht ⊢
@@ -228,13 +161,8 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
           · simp [Gen.auxName?] at hk
           · left
             exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
-          · right
-            refine ⟨_, _, rfl, ?_, lp_key .., ?_⟩
-            · intro y hy
-              simp only [List.mem_append, List.mem_filterMap] at hy
-              rcases hy with ⟨t', -, ht'⟩ | ⟨t', -, ht'⟩
-              · exact isOne_key_it ht'
-              · exact isOne_key_thm ht'
+          · right; left
+            refine ⟨_, _, rfl, lp_key .., ?_⟩
             · obtain ⟨x, hx, hxk⟩ := thmRK_key hk
               have hxm : x ∈ (auxEqs sig kf (.nt :: ps.reverse) s).reverse.filterMap thmRK :=
                 List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr ht, hx⟩
@@ -251,7 +179,7 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
         · exact absurd rfl (hnl _ _ _ _ _ _)
         · simp only [List.mem_cons] at ht
           rcases ht with rfl | ht
-          · exact absurd rfl hne
+          · have := auxName_eq hk; simp only [Name.str.injEq] at this; exact .inr (.inr this.1.symm)
           · left
             exact top _ _ _ ht (fun x hx => List.mem_append_left _ (List.mem_append_right _ hx))
 
@@ -264,15 +192,17 @@ theorem auxHead_name {t : Thm} {p : Name × Head} (h : Gen.auxHead t = some p) :
     split at h <;> (cases h; rfl)
 
 /-- **the program's heads are records** -/
-theorem heads_rec {kf : Nat} {o : List (String × X × X)} (hprog : Gen.progOkB kf o = true) (hn : NamesOk o) :
+theorem heads_rec {kf : Nat} {o : List (String × X × X)} (hprog : Gen.progOkB kf o = true) :
     ∀ p ∈ Gen.progHeadsF kf o, p.1 ∈ recNames (groupsOf kf o) := by
   have hent : ∀ e ∈ o, Gen.entryOkB (sigOf o) kf e = true := by
     simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hprog; exact hprog.1.1.1
-  have hne : ∀ e ∈ o, trName e.1 ≠ .anonymous := fun e he => by rw [trName_nodot (hn.2 e he)]; exact fun h => by cases h
-  have viaKey : ∀ x ∈ o.flatMap (defRecs (sigOf o) kf), x.key ≠ .anonymous → x.key ∈ recNames (groupsOf kf o) := by
-    intro x hx hxa
-    obtain ⟨y, hy, e⟩ := dedup_key hx
-    exact names_sub hy _ (e ▸ key_mem (e ▸ hxa))
+  have viaKey : ∀ x ∈ o.flatMap (defRecs (sigOf o) kf), x.key ≠ .anonymous → x.key ∈ recNames (groupsOf kf o) :=
+    fun x hx hxa => gen_names hx _ (key_mem hxa)
+  have own : ∀ n ty val, (n, ty, val) ∈ o → trName n ∈ recNames (groupsOf kf o) := by
+    intro n ty val he
+    obtain ⟨x, hx, hxk⟩ := def_rec (sigOf o) kf n ty val (hent _ he)
+    have := viaKey x (List.mem_flatMap.mpr ⟨_, he, hx⟩) (hxk ▸ trName_ne n)
+    rwa [hxk] at this
   intro p hp
   rcases List.mem_append.mp hp with hp | hp
   · obtain ⟨e, he, hep⟩ := List.mem_filterMap.mp hp
@@ -281,41 +211,32 @@ theorem heads_rec {kf : Nat} {o : List (String × X × X)} (hprog : Gen.progOkB 
     | some q =>
       rw [hs] at hep; cases hep
       obtain ⟨n, ty, val⟩ := e
-      obtain ⟨x, hx, hxk⟩ := def_rec (sigOf o) kf n ty val (hent _ he)
-      have := viaKey x (List.mem_flatMap.mpr ⟨_, he, hx⟩) (hxk ▸ hne _ he)
-      rw [hxk] at this; exact this
+      exact own n ty val he
   · obtain ⟨t, htm, htp⟩ := List.mem_filterMap.mp hp
     have hk := auxHead_name htp
     obtain ⟨e, he, ht⟩ := List.mem_flatMap.mp htm
     obtain ⟨n, ty, val⟩ := e
     have hkx : p.1 ≠ .anonymous := by obtain ⟨a, h', e⟩ := auxName_some hk; rw [e]; exact fun h => by cases h
-    rcases aux_rec (sigOf o) kf n ty val ht hk (hn.2 _ he) with ⟨x, hx, hxk⟩ | ⟨L, lp, hdr, hL, hlk, hkn⟩
+    rcases aux_rec (sigOf o) kf n ty val ht hk with ⟨x, hx, hxk⟩ | ⟨L, lp, hdr, -, hkn⟩ | hkn
     · have := viaKey x (List.mem_flatMap.mpr ⟨_, he, hx⟩) (hxk ▸ hkx)
-      rw [hxk] at this; exact this
-    · -- the loop group survives the dedup: no earlier record has the def's key
-      obtain ⟨oa, ob, rfl⟩ := List.append_of_mem he
-      have hnd := hn.1
-      simp only [List.map_append, List.map_cons, List.nodup_append, List.nodup_cons] at hnd
-      have hlp : lp ∈ genClose kf (oa ++ (n, ty, val) :: ob) := by
-        unfold genClose
-        rw [List.flatMap_append, List.flatMap_cons, hdr]
-        rw [show oa.flatMap (defRecs (sigOf (oa ++ (n, ty, val) :: ob)) kf) ++
-            ((L ++ [lp]) ++ ob.flatMap (defRecs (sigOf (oa ++ (n, ty, val) :: ob)) kf)) =
-            (oa.flatMap (defRecs (sigOf (oa ++ (n, ty, val) :: ob)) kf) ++ L) ++
-              lp :: ob.flatMap (defRecs (sigOf (oa ++ (n, ty, val) :: ob)) kf) by simp]
-        apply dedup_first
-        intro y hy hyk
-        rw [hlk] at hyk
-        have hone : isOne (trName n) = true := by rw [trName_nodot (hn.2 _ he)]; rfl
-        rcases List.mem_append.mp hy with hy | hy
-        · obtain ⟨e', he', hy'⟩ := List.mem_flatMap.mp hy
-          rcases defRecs_keys _ kf e' y hy' with h | h
-          · rw [hyk, trName_nodot (hn.2 _ (List.mem_append_left _ he')),
-              trName_nodot (hn.2 _ he)] at h
-            cases h
-            exact hnd.2.2 _ (List.mem_map.mpr ⟨e', he', rfl⟩) _ List.mem_cons_self rfl
-          · rw [hyk, hone] at h; cases h
-        · have := hL y hy; rw [hyk, hone] at this; cases this
-      exact names_sub hlp _ hkn
+      rwa [hxk] at this
+    · exact gen_names (List.mem_flatMap.mpr ⟨_, he, hdr ▸ List.mem_append_right _ List.mem_cons_self⟩) _ hkn
+    · rw [hkn]; exact own n ty val he
+
+/-- `m` has a program head: main's shape check reads `m`'s signature -/
+theorem m_progHead {kf : Nat} {o : List (String × X × X)} (h : Gen.progOkB kf o = true) :
+    ∃ hd, (nm "m", hd) ∈ Gen.progHeadsF kf o := by
+  have hx := Gen.main_of h
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+    have hx' : xshApp (sigOf o) (xsh (sigOf o) k) [.ls] (ExprSpec.apps (.c "m" []) [.bv 0]) = some .ls := hx
+    obtain ⟨ps, -, hs⟩ := xshApp_call (by decide) hx'
+    rcases hs with hs | ⟨-, hp⟩
+    · simp only [sigOf, Option.bind_eq_some_iff] at hs
+      obtain ⟨⟨ty, body⟩, hl, hty⟩ := hs
+      exact ⟨_, List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by
+        simp only [hty, Option.map_some]; rfl⟩)⟩
+    · have := primSig_names hp; simp at this
 
 end Bridge.Close

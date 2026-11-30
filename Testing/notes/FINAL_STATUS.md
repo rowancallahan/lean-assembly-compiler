@@ -7,17 +7,18 @@ Maintained by INTEGRATOR. One branch on which the final theorems build; contribu
 | branch | sha | what |
 |---|---|---|
 | keep_round1_close-port | e0af201d | base: Close/* on position names |
-| keep_round1_progck-alt-b-pn | f564dd6b | Close/Prefix.lean: allSuf_of_order, N_cnsts, nokTs_cnsts |
 | keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
-| keep_round1_pathnames | 81efc3cb | Gen/Local, Gen/DefShape; emitXs runs DsSpec.ds, requires main + namesB |
-| keep_round1_progck-alt-a | 4a9559da | ProgCk: heads / m∈recNames dropped, defIn → shapeB (Close/Heads, Close/Orig) |
-| keep_round1_progck-alt-c | af56b9c3 | Close/Avoid.lean: kindB_off, allSuf_full |
+| keep_round1_progck-alt-b-pn | 5f40c919 | Close/Prefix.lean: allSuf_of_order, N_cnsts, nokTs_cnsts, lpB_ag, lpAt_of_full |
+| keep_round1_pathnames | 85423348 | Gen/Local, DefShape, MainSig; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_inv |
+| keep_round1_progck-alt-a2 | 161a194c | ProgCk: heads / m∈recNames / names dropped, defIn → shapeB (Close/Heads, Close/Orig) |
 
+Not merged on purpose: keep_round1_progck-alt-a (superseded by alt-a2), keep_round1_progck-alt-c @af56b9c3 (superseded; ALT-C is redoing its order proof on alt-b-pn's Prefix.lean).
+History note: alt-a 4a9559da and alt-c af56b9c3 are ancestors of this branch (an earlier tip merged them) but their content is NOT in the tree; when alt-c's next sha is merged, take its Close/* files explicitly.
 Not yet on origin: keep_round1_entry-src, keep_round1_nok-complete.
 
 ## Build status of the tip
 
-PENDING (first build of the six-way merge dispatched to the PIPE runners; this section is replaced by the result).
+PENDING (first build of this merge line dispatched to the PIPE runners; this section is replaced by the result).
 
 ## Current statement (Main/Joint.lean)
 
@@ -47,22 +48,21 @@ Still present beyond the target: `hchk : chkD o = true`, and `hprog : ProgCkN K 
 
 | hypothesis / conjunct | removed by | state |
 |---|---|---|
-| `chkD o` | ENTRY-SRC (keep_round1_entry-src) | branch not pushed yet |
-| ProgCkN: `(renDom o).all (¬ builtin)` | unassigned (INTEGRATOR does not know an owner) | open |
-| ProgCk 1: `(recNames R).all closeName` | unassigned | open |
-| ProgCk 2: `(recNames R).Nodup` | ALT-C | open |
-| ProgCk 3: `R.all (g.all (hdB tabF))` | ALT-A | open |
-| ProgCk 4: `allSuf …` | ALT-B (`allSuf_of_order`) + ALT-C (DF, `allSuf_full`); needs nok ⇒ NOK-COMPLETE | lemmas merged, not yet applied to all accepted programs |
-| ProgCk 5: def names Nodup, dot-free | EXPR-1 (`ProgAll.emitXs_names`) | lemma exists; not yet substituted |
-| ProgCk 6: `allEqs ⊆ basePreEqs ∪ thmIn R` | ALT-A | open |
-| ProgCk 7: `o.all shapeB` | EXPR-1 (`emitXs_defShape`, Gen/DefShape.lean) | lemma merged; not yet substituted (statement is over `o`, ProgCk is over `renameProg o`) |
-| ProgCk 8: `fragThms.all ok` | EXPR-1 (`progOnly_all`) | open |
-| ProgCk 9: `progOkB` | EXPR-1 (`progOnly_all`) | open |
-| ProgCk 10: `sigFlatB` | unassigned | open |
-| ProgCk 11: `kbOkB` | unassigned | open |
+| `chkD o` | ENTRY-SRC (Joint edit: entrySrc compiles the source) | edit not received yet |
+| ProgCkN: `(renDom o).all (¬ builtin)` | EXPR-1 (reserved ⊇ the 27 builtins, decide lemma) | open |
+| ProgCk: `(recNames R).all closeName` | ALT-C (C1 `recNames_root` + PreOk) | open |
+| ProgCk: `(recNames R).Nodup` | ALT-C | open |
+| ProgCk: `R.all (g.all (hdB tabF))` | ALT-A | open |
+| ProgCk: `allSuf …` | ALT-B (Final wiring ProgCk' ∧ FullOk ∧ DFOrder → ProgCk; `allSuf_of_order`), ALT-C (order proof on Prefix.lean), NOK-COMPLETE (nok) | lemmas merged, wiring in progress |
+| ProgCk: `allEqs ⊆ basePreEqs ∪ thmIn R` | ALT-A | open |
+| ProgCk: `o.all shapeB` | EXPR-1 (`emitXs_defShape`) | lemma merged; not yet substituted |
+| ProgCk: `fragThms.all ok` | EXPR-1 (`progOnly_all'`) | lemma merged; not yet substituted |
+| ProgCk: `progOkB` | EXPR-1 (`progOnly_all'`) | lemma merged; not yet substituted |
+| ProgCk: `sigFlatB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
+| ProgCk: `kbOkB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
 | `K`, `kf` free | fixed once allSuf/thmOk are proved for a concrete fuel | open |
 
-Already removed (was a hypothesis, now derived in `close_frag`): `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn` (ALT-A, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
+Already removed (was a hypothesis, now derived in `close_frag`): `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
 
 ## Checks after each merge
 
