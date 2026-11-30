@@ -114,7 +114,9 @@ def nok : List Sh → X → Bool
           tyOk tab eqs [] K (trS sb) (.sort (.succ .zero))
       | none => false
     | _ => false
-  | _, .app (.app (.app (.app (.app (.c "ite" _) _) _) _) _) _ => false
+  | Γ, .app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f =>
+    decide (decOf (N Γ c) (N Γ d) = N Γ d) && nok Γ c && nok Γ d && nok Γ t && nok Γ f &&
+      EngineLam.wfk Γ.length (N Γ t) && EngineLam.wfk Γ.length (N Γ f)
   | Γ, .app f a => nok Γ f && nok Γ a
 end
 
@@ -134,7 +136,12 @@ def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) 
           ADel M sig kf Γ v ∧ ADel M sig kf (r :: l :: Γ) body
       | none => True
     | _ => True
-  | _, .app (.app (.app (.app (.app (.c "ite" _) _) _) _) _) _ => True
+  | Γ, e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>
+    (∀ φ ρ, Denotes M.cval env φ ρ (.const (kbname Γ e true) []) (M.cval (kbname Γ e true) φ)) ∧
+    (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N Γ t)) (M.cval (kbname Γ e true) φ)) ∧
+    (∀ φ ρ, Denotes M.cval env φ ρ (.const (kbname Γ e false) []) (M.cval (kbname Γ e false) φ)) ∧
+    (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N Γ f)) (M.cval (kbname Γ e false) φ)) ∧
+    ADel M sig kf Γ c ∧ ADel M sig kf Γ d ∧ ADel M sig kf Γ t ∧ ADel M sig kf Γ f
   | Γ, .app f a => ADel M sig kf Γ f ∧ ADel M sig kf Γ a
   | _, _ => True
 
@@ -152,6 +159,7 @@ def isIteP : X → Bool
 /-! ## the theorem -/
 
 set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
 theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
     (hprH : HeadSem M (nm "Prod") GenIte.prodHead) {cC : ConstantInfo}
@@ -238,9 +246,42 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         | app hF hA =>
           exact .app (ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ f Γ ρ hok.1 hdel.1 hΓ _ hF)
             (ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ a Γ ρ hok.2 hdel.2 hΓ _ hA)
-      · simp only [Classical.not_forall, Classical.not_imp] at hi
+      · simp only [Classical.not_forall] at hi
         obtain ⟨ls, T, c, d, t, hf, -⟩ := hi; subst hf
-        simp [nok] at hok
+        rw [nok.eq_8] at hok
+        rw [ADel.eq_3] at hdel
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+        obtain ⟨⟨⟨⟨⟨⟨hdec, hokc⟩, hokd⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
+        obtain ⟨ht1, ht2, hf1, hf2, hdc, hdd, hdt, hdf⟩ := hdel
+        rw [N.eq_8, hdec] at hN
+        obtain ⟨H, zs, dH, dzs, rfl⟩ := apps_inv hN
+        -- the branches through their aux defs
+        have kb : ∀ (k : Name) (u : X), EngineLam.wfk Γ.length (N Γ u) = true →
+            (∀ φ ρ, Denotes M.cval env φ ρ (.const k []) (M.cval k φ)) →
+            (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N Γ u)) (M.cval k φ)) →
+            ∀ Z, Denotes M.cval env φ ρ (Engine.apps (.const k []) (bvarsE Γ.length)) Z →
+              Denotes M.cval env φ ρ (N Γ u) Z := by
+          intro k u hwu hk1 hk2 Z hZ
+          obtain ⟨G, ws, dG, dws, rfl⟩ := apps_inv hZ
+          obtain rfl := DenL.functional dws (den_envList (M := M) (φ := φ) ρ Γ.length)
+          obtain rfl := Denotes_functional dG (hk1 φ ρ)
+          have dB := app_lamV (memL_env hΓ) (hk2 φ ρ)
+          have dB' := EngineLam.den_move (ρ := pushAll (envList ρ Γ.length).reverse ρ) (ρ' := ρ) hwu
+            (fun i hi => pushAll_envList ρ Γ.length ρ i hi) dB
+          exact dB'
+        cases dzs with
+        | cons dT d1 => cases d1 with
+          | cons dc d2 => cases d2 with
+            | cons dd d3 => cases d3 with
+              | cons dt d4 => cases d4 with
+                | cons df d5 =>
+                  cases d5
+                  have tc := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ c Γ ρ hokc hdc hΓ _ dc
+                  have td := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ d Γ ρ hokd hdd hΓ _ dd
+                  have tt := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ t Γ ρ hokt hdt hΓ _ (kb _ t hwt ht1 ht2 _ dt)
+                  have tf := ntr hP hnat htab heqs hprH hfC hlpC sig kf K φ a Γ ρ hokf hdf hΓ _ (kb _ a hwf hf1 hf2 _ df)
+                  show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr d)) (tr t)) (tr a)) _
+                  exact .app (.app (.app (.app (.app dH dT) tc) td) tt) tf
     · simp only [Classical.not_forall, Classical.not_imp] at hc
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha, -⟩ := hc; subst hf ha
       rw [nok.eq_7] at hok
