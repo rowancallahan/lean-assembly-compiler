@@ -186,8 +186,9 @@ What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` an
      `nano_theorem_sail` were added (those build, std axioms, at c42db87d); ~15 min per module on S5's machine.
   2. Nano/Run/JArmStepA.lean: the 4.35 fix (keep_round1_lean435 @dec02b0) is a required LOCAL patch for the ARM build; it
      is not committed because nobody checked it on the root package's 4.34.1.
-  3. Merged: HALT (9c7bf7c), ALT-A separation (keep_round1_separation3, clean 7 checks, SEPARATION.md). Next: HALT's
-     shim branch (Testing/ only); the ARM modules need a rebuild by S5 after separation. Run the five clean steps + the slot-6 self-host targets after each.
+  3. Merged: HALT (9c7bf7c), ALT-A separation (keep_round1_separation3, clean 7 checks, SEPARATION.md). Then the
+     shim branch keep_round1_shim-fuzz2 @0faf3ac (Testing/ only: shim fixes, shim_min, qfuzz; see SHIM_FUZZ.md).
+     Open: the ARM modules need a rebuild by S5 after separation. Run the five clean steps + the slot-6 self-host targets after each.
   4. `nano_close_ck` / `_ckN` (evaluable forms) and `ProgCkSplit.lean`, `ProgCkEmit.lean`, the older `Close/Avoid*`,
      `LoopSuf.lean`, `FullPdIt` vs `FullP*` duplicates are no longer needed by the headline theorems; pruning them
      would shorten the build (BridgeReal is 813 jobs) but was not attempted.
