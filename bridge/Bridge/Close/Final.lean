@@ -7,6 +7,7 @@ Conclusion: there is a model `M` of that env such that
   defs by their values;
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
+import Bridge.Close.Prelude
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -225,5 +226,13 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     rw [hxe.1.1, hxe.2] at this
     exact this
   | t n s pf => simp at hxe
+
+/-- **the one prelude fact, checked once by check_prelude.sh** (on the bytes of Testing/denotes_real/tinyg.ndjson):
+the prelude stream is `closePre tinyg`, con-leche (`.verified`, `closePins`) accepts it as `envPre`, and the
+prelude-only Bool `PreOk` holds on it. -/
+structure PreludeOk (tinyg : ByteArray) (pre : Array Declaration) (envPre : Env) : Prop where
+  parse : closePre tinyg = .ok pre
+  acc : Cached.checkDecls .verified closePins pre = .ok envPre
+  ok : PreOk pre = true
 
 end Bridge.Close

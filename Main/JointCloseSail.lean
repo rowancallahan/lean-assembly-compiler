@@ -12,8 +12,7 @@ universe w
 /-- **the end-to-end theorem on Sail ARM, checker-free per program**. For the reading, see `JointCloseDM.joint_close_dm`. -/
 theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o) (hchk : chkD o = true)
-    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.closePre tinyg = .ok pre)
-    (accPre : Cached.checkDecls .verified Close.closePins pre = .ok envPre) (hpreOk : Close.PreOk pre = true)
+    {tinyg : ByteArray} {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk tinyg pre envPre)
     {K kf : Nat} (hprog : Close.ProgCk K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf o), CvalParams M ∧
       (∀ d ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
@@ -26,7 +25,7 @@ theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List
         (∃ finishState, Runs Proven.Top.armSail startState finishState ∧
           readMemory (Proven.Top.armSail.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v :=
-  nano_close V ArmSail.C_correct_native_release_armSail src hemit hchk hpre accPre hpreOk hprog
+  nano_close V ArmSail.C_correct_native_release_armSail src hemit hchk hpre hprog
 
 #print axioms joint_close_sail
 
