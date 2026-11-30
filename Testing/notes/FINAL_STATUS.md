@@ -5,7 +5,7 @@ Maintained by INTEGRATOR.
 * **keep_round1_final-green**: the always-building line. Nothing is merged here before it builds.
 * **keep_round1_final**: everything stacked, including work not yet ported to close-port (currently red: ALT-A's
   Close/Heads.lean, Orig.lean, Stored.lean are on close-b's names). Its own FINAL_STATUS.md lists what is stacked.
-* keep_round1_final-green-c: staging for green.
+* keep_round1_final-green-e: staging (currently: + the FullOk branches of EXPR-1, CLOSE-PORT, ALT-A/ENTRY-SRC, ALT-C).
 
 ## Green: contents
 
@@ -32,13 +32,15 @@ Criteria: `lake build BridgeReal`; CloseE2E (PreOk, ProgCkN, ProgCkE true on all
 `#print axioms` = [propext, Classical.choice, Quot.sound]; `lake env leanchecker --fresh Joint` exit 0 — the checker runs
 from a CLEAN `.lake/build`.
 
-* bb690993: all five pass (PIPE-4 one sequential run; leanchecker also in INTEGRATOR's container).
-  f82ecbb7, 5c29b66a, bbfeaf66: leanchecker exit 0 as well. The `ExprSpec.emit.eq_def` rejection reported at 445450a4 was a
-  stale incrementally built `Correct.olean` in the reporter's tree; it does not reproduce on a clean build (CLOSE-PORT, PIPE-4).
-* 6bf0ed36 (+ gen-facts, ALT-C, ENTRY-SRC, the fuel-internal statements as wrappers): BridgeReal, CloseE2E 16/16, Joint, axioms
-  of the six theorems, `leanchecker --fresh Joint` exit 0 in INTEGRATOR's container; PIPE-8 clean run: BridgeReal, CloseE2E pass.
-* 555b8bcf (the fuel-internal statements become `nano_close` / `nano_close_loaded`): S5 built `joint_close_dm`,
-  `joint_close_sail` on the 4.35 ARM packages, std axioms.
+Clean 5-step runs (build dirs deleted first), all passing: 7cd3f66b (PIPE-1), 6bf0ed36 (PIPE-8), 555b8bcf (PIPE-3: the
+first sha with the fuel-internal `nano_close`), 85b82374 (INTEGRATOR's container: Joint, axioms of the six theorems,
+`leanchecker --fresh Joint` exit 0, BridgeReal, CloseE2E 16/16). The tip adds to 85b82374 only Main/lakefile-arm.toml,
+Main/lake-packages-arm.json, Main/ARM_BUILD.md (S5: plain `lake build Joint` still passes with them present).
+Earlier: bb690993, f82ecbb7, 5c29b66a, bbfeaf66 (leanchecker exit 0 at each). The `ExprSpec.emit.eq_def` rejection reported
+at 445450a4 was a stale incrementally built `Correct.olean` in the reporter's tree; it does not reproduce on a clean build.
+con-leche on the export: requested from SECOND-OPINION at 555b8bcf; no result recorded here yet.
+`joint_close_dm`, `joint_close_sail`: built by S5 at 555b8bcf with Main/lakefile-arm.toml, std axioms each; S5's
+`leanchecker --fresh` on those two modules: no result recorded here yet.
 * Main/JointCloseDM.lean / JointCloseSail.lean need S5's ARM packaging of Main/lakefile.toml +
   lake-manifest.json (keep_round1_main-dm) and the JArmStepA fix (keep_round1_lean435), which are not on this branch: Main/lakefile.toml stays ARM-free so that `lake build Joint` works from a bare
   checkout (the ARM deps are path deps outside the repo). S5 is preparing Main/lakefile-arm.toml.
