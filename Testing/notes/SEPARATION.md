@@ -34,3 +34,14 @@ main denotes.
 * (setup) plan written; prelude names checked in tinyg.ndjson: `Bool.rec`, `Bool.casesOn`, `Eq.rec`, `True`,
   `True.intro`, `False` present. Conv lemmas located: `conv_lenN`, `conv_rdG`, `conv_natBeq`, `conv_iteBeq`;
   set-model lemmas: `app_mem_piR`, `Model.false_empty`, `Model.eq_equality`.
+* **Step 1 done.**
+  * `Close.preludeX` gains `bool_sep : (false = true) → False`, with
+    proof `fun h => @Eq.rec.{0,1} Bool false (fun b _ => Bool.rec.{1} True False b) True.intro true h`
+    (`boolSepStmt`/`boolSepPf`, Bridge/Close/PreludeX.lean).
+  * `PreOk` gains `preThmB pre (nm "bool_sep") boolSepStmt`.
+  * #eval checks (NOT proofs, 2026-11-30):
+    - AccPreludeX accepts 2837 constants (was 2836).
+    - A variant with `True`/`False` swapped in the motive is REJECTED.
+    - CheckPrelude.lean (second-opinion-v2's) on `closePre`: `PreOk = true`, acc accepted with 2837 constants.
+      check_prelude.sh's EXPECTED_CONSTS must move 2836 → 2837.
+    - tinyg.ndjson is unchanged (sha256 42c7672b13bd2fb4…), so TRUST.md's hash stays; only the count changes.
