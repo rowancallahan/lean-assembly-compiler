@@ -1,0 +1,358 @@
+diff --git a/ConLeche/Kernel/Expr.lean b/ConLeche/Kernel/Expr.lean
+index aad4d337d..86ea85d46 100644
+--- a/ConLeche/Kernel/Expr.lean
++++ b/ConLeche/Kernel/Expr.lean
+@@ -46,10 +46,10 @@ with
+   /-- The cached hash of a level. -/
+   @[computed_field] hashData : Level → UInt64
+     | .zero => 1
+-    | .succ u => mixHash 3 u.hashData
+-    | .max u v => mixHash 5 (mixHash u.hashData v.hashData)
+-    | .imax u v => mixHash 7 (mixHash u.hashData v.hashData)
+-    | .param n => mixHash 11 (hash n)
++    | .succ u => mixHashK 3 u.hashData
++    | .max u v => mixHashK 5 (mixHashK u.hashData v.hashData)
++    | .imax u v => mixHashK 7 (mixHashK u.hashData v.hashData)
++    | .param n => mixHashK 11 (hash n)
+ deriving DecidableEq, Repr, Inhabited
+ 
+ /-- Hashing a level is an `O(1)` field read (the memo maps keyed by
+@@ -131,7 +131,7 @@ node's `hash` field is `O(1)` in the level's size *and* exact. -/
+ /-- `levelHash` folded over a level list. -/
+ def levelsHash : List Level → UInt64
+   | [] => 13
+-  | u :: us => mixHash (levelHash u) (levelsHash us)
++  | u :: us => mixHashK (levelHash u) (levelsHash us)
+ 
+ /-! ## The packed node word (task #167)
+ 
+@@ -267,6 +267,11 @@ theorem lpOfData_pack (h b f : UInt64) (lp : Bool)
+       UInt64.toNat_mul, UInt64.toNat_mod]
+     omega
+ 
++/-- CLOSE-A kernel surgery: literal hash without the derived (core `mixHash`) instance. -/
++def litHashK : Literal → UInt64
++  | .natVal n => mixHashK 1 (hash n)
++  | .strVal s => mixHashK 2 (strHashK s)
++
+ /-- Kernel expressions.
+ 
+ `fvar idx type`: an opened variable, identified by its de Bruijn level
+@@ -341,49 +346,49 @@ with
+   `bvarB` (15, saturating) ǀ `fvarB` (15, saturating) ǀ `hasLP` (1). -/
+   @[computed_field] data : Expr → UInt64
+     | .bvar i =>
+-      packData (hash32 (mixHash 3 (Hashable.hash i))) (satSucc i) 0 false
++      packData (hash32 (mixHashK 3 (Hashable.hash i))) (satSucc i) 0 false
+     | .fvar idx ty =>
+-      packData (hash32 (mixHash 5 (mixHash (Hashable.hash idx)
++      packData (hash32 (mixHashK 5 (mixHashK (Hashable.hash idx)
+           (hashOfData ty.data))))
+         0 (satSucc idx) (lpOfData ty.data)
+     | .sort u =>
+-      packData (hash32 (mixHash 7 (levelHash u))) 0 0 (levelHasParam u)
++      packData (hash32 (mixHashK 7 (levelHash u))) 0 0 (levelHasParam u)
+     | .const n us =>
+-      packData (hash32 (mixHash 11 (mixHash (Hashable.hash n)
++      packData (hash32 (mixHashK 11 (mixHashK (Hashable.hash n)
+           (levelsHash us)))) 0 0 (levelsHaveParam us)
+     | .app f a =>
+-      packData (hash32 (mixHash 17
+-          (mixHash (hashOfData f.data) (hashOfData a.data))))
++      packData (hash32 (mixHashK 17
++          (mixHashK (hashOfData f.data) (hashOfData a.data))))
+         (max (bvarOfData f.data) (bvarOfData a.data))
+         (max (fvarOfData f.data) (fvarOfData a.data))
+         (lpOfData f.data || lpOfData a.data)
+     | .lam ty b m =>
+-      packData (hash32 (mixHash 19
+-          (mixHash (hashOfData ty.data)
+-            (mixHash (hashOfData b.data) (Hashable.hash m.pw)))))
++      packData (hash32 (mixHashK 19
++          (mixHashK (hashOfData ty.data)
++            (mixHashK (hashOfData b.data) 0))))
+         (max (bvarOfData ty.data) (satPred (bvarOfData b.data)))
+         (max (fvarOfData ty.data) (fvarOfData b.data))
+         (lpOfData ty.data || lpOfData b.data || m.pw.hasParams)
+     | .forallE ty b m =>
+-      packData (hash32 (mixHash 23
+-          (mixHash (hashOfData ty.data)
+-            (mixHash (hashOfData b.data) (Hashable.hash m.pw)))))
++      packData (hash32 (mixHashK 23
++          (mixHashK (hashOfData ty.data)
++            (mixHashK (hashOfData b.data) 0))))
+         (max (bvarOfData ty.data) (satPred (bvarOfData b.data)))
+         (max (fvarOfData ty.data) (fvarOfData b.data))
+         (lpOfData ty.data || lpOfData b.data || m.pw.hasParams)
+     | .letE ty v b =>
+-      packData (hash32 (mixHash 29
+-          (mixHash (hashOfData ty.data)
+-            (mixHash (hashOfData v.data) (hashOfData b.data)))))
++      packData (hash32 (mixHashK 29
++          (mixHashK (hashOfData ty.data)
++            (mixHashK (hashOfData v.data) (hashOfData b.data)))))
+         (max (max (bvarOfData ty.data) (bvarOfData v.data))
+           (satPred (bvarOfData b.data)))
+         (max (max (fvarOfData ty.data) (fvarOfData v.data))
+           (fvarOfData b.data))
+         (lpOfData ty.data || lpOfData v.data || lpOfData b.data)
+-    | .lit l => packData (hash32 (mixHash 31 (Hashable.hash l))) 0 0 false
++    | .lit l => packData (hash32 (mixHashK 31 (litHashK l))) 0 0 false
+     | .proj s i e =>
+-      packData (hash32 (mixHash 37 (mixHash (Hashable.hash s)
+-          (mixHash (Hashable.hash i) (hashOfData e.data)))))
++      packData (hash32 (mixHashK 37 (mixHashK (Hashable.hash s)
++          (mixHashK (Hashable.hash i) (hashOfData e.data)))))
+         (bvarOfData e.data) (fvarOfData e.data) (lpOfData e.data)
+ deriving DecidableEq, Repr, Inhabited
+ 
+diff --git a/ConLeche/Kernel/ExprOps.lean b/ConLeche/Kernel/ExprOps.lean
+index e0469a224..cfbb78db2 100644
+--- a/ConLeche/Kernel/ExprOps.lean
++++ b/ConLeche/Kernel/ExprOps.lean
+@@ -188,6 +188,30 @@ def instantiate1Fast (e v : Expr) (d : Nat := 0) : Expr :=
+   funext e v d
+   exact (instantiate1Go_spec e d {} Inst1MemoInv.empty).1.symm
+ 
++/-- PRELUDE-OK kernel surgery: node count, the `Nat` termination measure of `instantiateList`
++(a `Nat` measure elaborates to `WellFounded.Nat.fix`, which Lean's kernel reduces; the former
++lexicographic measure went through `Lean.opaqueId`, which it does not). -/
++def sizeK : Expr → Nat
++  | .bvar _ | .sort _ | .const .. | .lit _ => 1
++  | .fvar _ ty => sizeK ty + 1
++  | .app f a => sizeK f + sizeK a + 1
++  | .lam ty body _ | .forallE ty body _ => sizeK ty + sizeK body + 1
++  | .letE ty val body => sizeK ty + sizeK val + sizeK body + 1
++  | .proj _ _ e => sizeK e + 1
++
++/-- The replacement list's weight. -/
++def sizeKs : List Expr → Nat
++  | [] => 0
++  | v :: vs => sizeK v + 1 + sizeKs vs
++
++theorem sizeKs_take_lt : ∀ (vs : List Expr) (i : Nat) (h : i < vs.length),
++    sizeK vs[i] + sizeKs (vs.take i) < sizeKs vs
++  | [], i, h => by simp at h
++  | v :: vs, 0, _ => by simp [sizeKs]; omega
++  | v :: vs, i + 1, h => by
++    have := sizeKs_take_lt vs i (by simpa using h)
++    simp [sizeKs] at this ⊢; omega
++
+ /-- Bulk instantiation (task #50): substitute the replacement list `vs`
+ for the bound variables `bvar d, bvar (d + 1), …` in one traversal —
+ `vs[0]` replaces `bvar d` (the *innermost* binder of a peeled
+@@ -228,11 +252,11 @@ def instantiateList (e : Expr) (vs : List Expr) (d : Nat := 0) : Expr :=
+       (instantiateList body vs (d + 1))
+   | .lit l => .lit l
+   | .proj s i e => .proj s i (instantiateList e vs d)
+-termination_by (vs.length, sizeOf e)
++termination_by sizeK e + sizeKs vs
+ decreasing_by
+   all_goals first
+-    | (apply Prod.Lex.left; simp [List.length_take]; omega)
+-    | (apply Prod.Lex.right; simp; omega)
++    | (have := sizeKs_take_lt vs (j - d) h; simp only [sizeK]; omega)
++    | (simp only [sizeK]; omega)
+ 
+ /-! ### `instantiateList`, memoized (task #210 Part B)
+ 
+diff --git a/ConLeche/Kernel/FEnv.lean b/ConLeche/Kernel/FEnv.lean
+index cbff04e5a..7c2f9abf0 100644
+--- a/ConLeche/Kernel/FEnv.lean
++++ b/ConLeche/Kernel/FEnv.lean
+@@ -21,6 +21,36 @@ agreement (`ConLeche/Verify/EnvBound.lean`) is stated about it.  The
+ -/
+ 
+ namespace ConLeche
++/-! ## PRELUDE-OK kernel surgery: a kernel-reducible name index
++
++`Std.HashMap` indexes buckets by `USize`, whose width (`System.Platform.numBits`) is opaque, so Lean's
++kernel cannot evaluate a lookup.  `NIdx` is an association list with the two laws the proofs use. -/
++
++/-- A name-keyed association list (newest first). -/
++structure NIdx (β : Type) where
++  l : List (Name × β)
++
++namespace NIdx
++variable {β : Type}
++instance : EmptyCollection (NIdx β) := ⟨⟨[]⟩⟩
++instance : Inhabited (NIdx β) := ⟨∅⟩
++def insert (m : NIdx β) (k : Name) (v : β) : NIdx β := ⟨(k, v) :: m.l⟩
++def get? (m : NIdx β) (k : Name) : Option β :=
++  match m.l.find? (·.1 == k) with
++  | some p => some p.2
++  | none => none
++instance : GetElem? (NIdx β) Name β (fun m k => (m.get? k).isSome) where
++  getElem m k h := (m.get? k).get h
++  getElem? m k := m.get? k
++def markLinear (m : NIdx β) : NIdx β := m
++theorem getElem?_insert {m : NIdx β} {k a : Name} {v : β} :
++    (m.insert k v)[a]? = if k == a then some v else m[a]? := by
++  show (match ((k, v) :: m.l).find? (·.1 == a) with | some p => some p.2 | none => none) = _
++  rw [List.find?_cons]
++  cases h : k == a <;> simp <;> rfl
++@[simp] theorem getElem?_empty {a : Name} : (∅ : NIdx β)[a]? = none := rfl
++end NIdx
++
+ /-! ## The frozen base layer -/
+ 
+ /-- **A frozen lookup layer of deferred slots** (task #329): the name
+@@ -90,7 +120,7 @@ the first `k` installed constants (`mkFEnv_find?_visibleBelow`,
+ `ConLeche/Verify/EnvBound.lean`). -/
+ structure FEnv where
+   env : Env
+-  idx : Std.HashMap Name (Nat × ConstantInfo)
++  idx : NIdx (Nat × ConstantInfo)
+   /-- Entries with counter `< visibleBelow` are visible; also the next
+   counter `push` hands out. -/
+   visibleBelow : Nat
+@@ -112,7 +142,7 @@ inserted last and wins, exactly as `List.find?` takes the first match —
+ so the agreement with `Env.find?` is unconditional (no freshness
+ assumption).  The `Nat` component is the running counter, so the build
+ stays linear (the tail's length is returned, not recomputed). -/
+-def mkFEnvGo : List ConstantInfo → Nat × Std.HashMap Name (Nat × ConstantInfo)
++def mkFEnvGo : List ConstantInfo → Nat × NIdx (Nat × ConstantInfo)
+   | [] => (0, ∅)
+   | ci :: cs =>
+     let p := mkFEnvGo cs
+diff --git a/ConLeche/Kernel/Level.lean b/ConLeche/Kernel/Level.lean
+index 500efcf51..28903de0e 100644
+--- a/ConLeche/Kernel/Level.lean
++++ b/ConLeche/Kernel/Level.lean
+@@ -90,6 +90,7 @@ def leqCore (fuel : Nat) (l r : Level) (diff : Int) : Option Bool :=
+     if l = .zero ∧ diff ≥ 0 then some true
+     else if r = .zero ∧ diff < 0 then some false
+     else rest fuel l r diff
++termination_by 4 * fuel
+ 
+ /-- The cases after the cheap `zero` short-cuts, in nanoda's order. -/
+ def rest (fuel : Nat) (l r : Level) (diff : Int) : Option Bool :=
+@@ -110,6 +111,7 @@ def rest (fuel : Nat) (l r : Level) (diff : Int) : Option Bool :=
+     | .imax a b, .imax x y =>
+       if a = x && b = y && diff ≥ 0 then some true else imaxRules fuel l r diff
+     | _, _ => imaxRules fuel l r diff
++termination_by 4 * fuel + 3
+ 
+ /-- The `imax` rules (nanoda's cases 10–15): case-split on a parameter, or
+ distribute a nested `max`/`imax` on the right of an `imax`. -/
+@@ -122,6 +124,7 @@ def imaxRules (fuel : Nat) (l r : Level) (diff : Int) : Option Bool :=
+   | _, .imax x (.imax j k) => leqCore fuel l (.max (.imax x k) (.imax j k)) diff
+   | _, .imax x (.max j k) => leqCore fuel l (simplify (.max (.imax x j) (.imax x k))) diff
+   | _, _ => none  -- unreachable for simplified input; an internal error
++termination_by 4 * fuel + 2
+ 
+ /-- Split on the parameter `p` being zero or positive. -/
+ def byCases (fuel : Nat) (p : Name) (l r : Level) (diff : Int) : Option Bool := do
+@@ -132,6 +135,7 @@ def byCases (fuel : Nat) (p : Name) (l r : Level) (diff : Int) : Option Bool :=
+     let rs := simplify (subst [p] [.succ (.param p)] r)
+     leqCore fuel ls rs diff
+   else pure false
++termination_by 4 * fuel + 1
+ 
+ end
+ 
+diff --git a/ConLeche/Kernel/Name.lean b/ConLeche/Kernel/Name.lean
+index 26c79d7a1..f1e9d5555 100644
+--- a/ConLeche/Kernel/Name.lean
++++ b/ConLeche/Kernel/Name.lean
+@@ -23,6 +23,17 @@ else — can sit *below* the expression type it annotates.
+ 
+ namespace ConLeche
+ 
++/-- CLOSE-A kernel surgery: `mixHash`'s C body (lean.h) as a Lean def, so the kernel can reduce it. -/
++def mixHashK (h k : UInt64) : UInt64 :=
++  let m : UInt64 := 0xc6a4a7935bd1e995
++  let k1 := k * m
++  let k2 := k1 ^^^ (k1 >>> 47)
++  let h1 := h ^^^ (k2 ^^^ m)
++  h1 * m
++
++/-- CLOSE-A kernel surgery: a kernel-reducible string hash (replaces the opaque `String.hash`). -/
++def strHashK (s : String) : UInt64 := s.toList.foldl (fun h c => mixHashK h c.toNat.toUInt64) 11
++
+ /-- Hierarchical names, same shape as `Lean.Name` — including the
+ cached hash, which lives in a `@[computed_field]` exactly as
+ `Lean.Name`'s does (`@[computed_field, inline] hash : Name → UInt64`,
+@@ -40,8 +51,8 @@ with
+   object's header). -/
+   @[computed_field] hashData : Name → UInt64
+     | .anonymous => 1723
+-    | .str p s => mixHash (mixHash 1 p.hashData) (hash s)
+-    | .num p n => mixHash (mixHash 2 p.hashData) (hash n)
++    | .str p s => mixHashK (mixHashK 1 p.hashData) (strHashK s)
++    | .num p n => mixHashK (mixHashK 2 p.hashData) (hash n)
+ deriving DecidableEq, Repr, Inhabited
+ 
+ /-- Hashing a name is an `O(1)` field read, not a structural walk with
+diff --git a/ConLeche/Verify/Cached/BlockOverlay.lean b/ConLeche/Verify/Cached/BlockOverlay.lean
+index 1f30a4cec..1a8c9e261 100644
+--- a/ConLeche/Verify/Cached/BlockOverlay.lean
++++ b/ConLeche/Verify/Cached/BlockOverlay.lean
+@@ -37,7 +37,7 @@ open ConLeche
+ /-! ## The overlay answers as the pushes would -/
+ 
+ /-- The bounded index lookup, as `FEnv.find?` reads it. -/
+-private def bnd (idx : Std.HashMap Name (Nat × ConstantInfo)) (base : FBase) (b : Nat)
++private def bnd (idx : NIdx (Nat × ConstantInfo)) (base : FBase) (b : Nat)
+     (n : Name) : Option ConstantInfo :=
+   match idx[n]? with
+   | some (c, ci) => if c < b then some ci else none
+@@ -64,12 +64,12 @@ private theorem find?_overlay_bnd {fe : FEnv} (h : fe.ovl = []) (new : List Cons
+     rw [List.append_nil]
+     cases (ci :: rest).find? (·.name == n) <;> rfl
+ 
+-private theorem bnd_insert (idx : Std.HashMap Name (Nat × ConstantInfo)) (base : FBase)
++private theorem bnd_insert (idx : NIdx (Nat × ConstantInfo)) (base : FBase)
+     {vis b : Nat} (hb : vis < b) (ci : ConstantInfo) (n : Name) :
+     bnd (idx.insert ci.name (vis, ci)) base b n
+       = if ci.name == n then some ci else bnd idx base b n := by
+   unfold bnd
+-  rw [Std.HashMap.getElem?_insert]
++  rw [NIdx.getElem?_insert]
+   by_cases hn : ci.name == n
+   · rw [ite_eq_left hn, ite_eq_left hn]
+     exact ite_eq_left hb
+diff --git a/ConLeche/Verify/Cached/ParInstall.lean b/ConLeche/Verify/Cached/ParInstall.lean
+index 3b706c06b..d7fe2ce7b 100644
+--- a/ConLeche/Verify/Cached/ParInstall.lean
++++ b/ConLeche/Verify/Cached/ParInstall.lean
+@@ -118,7 +118,7 @@ theorem IdxBelow.push {fe : FEnv} (h : IdxBelow fe) (ci : ConstantInfo) :
+   unfold IdxBelow at h ⊢
+   refine ⟨h.1, ?_⟩
+   intro n c ci' hl
+-  simp only [FEnv.push, Std.HashMap.getElem?_insert] at hl ⊢
++  simp only [FEnv.push, NIdx.getElem?_insert] at hl ⊢
+   split at hl
+   · cases hl; omega
+   · exact Nat.lt_succ_of_lt (h.2 n c ci' hl)
+@@ -130,7 +130,7 @@ theorem IdxBelow.find?_push {fe : FEnv} (h : IdxBelow fe) (ci : ConstantInfo) (n
+   unfold IdxBelow at h
+   have hov : (fe.push ci).ovl = [] := h.1
+   simp only [FEnv.find?, hov, h.1]
+-  simp only [FEnv.push, Std.HashMap.getElem?_insert, beq_iff_eq]
++  simp only [FEnv.push, NIdx.getElem?_insert, beq_iff_eq]
+   by_cases hn : ci.name = n
+   · simp [hn]
+   · simp only [hn, ↓reduceIte]
+@@ -181,7 +181,7 @@ theorem ViewAgrees.empty (B : BaseIdx) (S : Slots) : ViewAgrees B S (mkFEnv Env.
+   intro n
+   rw [workerView_find?]
+   simp only [FBase.find?, mkFEnv, mkFEnvGo, Env.empty, FEnv.find?,
+-    Std.HashMap.getElem?_empty]
++    Std.HashMap.getElem?_empty, NIdx.getElem?_empty]
+   split <;> simp [baseGet?]
+ 
+ /-- The slot's constant: position `j` of record `k`'s task. -/
+diff --git a/ConLeche/Verify/EnvBound.lean b/ConLeche/Verify/EnvBound.lean
+index 871c53fb3..51debec3b 100644
+--- a/ConLeche/Verify/EnvBound.lean
++++ b/ConLeche/Verify/EnvBound.lean
+@@ -48,7 +48,7 @@ theorem mkFEnvGo_snd (n : Name) : ∀ l : List ConstantInfo,
+   | [] => by simp [mkFEnvGo, idxSpec]
+   | ci :: cs => by
+     show ((mkFEnvGo cs).2.insert ci.name ((mkFEnvGo cs).1, ci))[n]? = _
+-    rw [Std.HashMap.getElem?_insert, idxSpec]
++    rw [NIdx.getElem?_insert, idxSpec]
+     by_cases hn : ci.name == n
+     · rw [ite_eq_left hn, ite_eq_left hn, mkFEnvGo_fst]
+     · rw [ite_eq_right hn, ite_eq_right hn, mkFEnvGo_snd n cs]

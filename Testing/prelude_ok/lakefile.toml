@@ -1,0 +1,14 @@
+name = "spike"
+[[require]]
+name = "con-leche"
+path = "../con-leche"
+[[lean_lib]]
+name = "Quote"
+[[lean_lib]]
+name = "H"
+[[lean_lib]]
+name = "Stuck"
+[[lean_lib]]
+name = "H2"
+[[lean_lib]]
+name = "Chain"
