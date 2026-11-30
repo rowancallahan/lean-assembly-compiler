@@ -120,31 +120,45 @@ def nok : List Sh → X → Bool
   | Γ, .app f a => nok Γ f && nok Γ a
 end
 
-/-- the δ of the aux defs reachable in `e` -/
-def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) : List Sh → X → Prop
+/-- the aux defs reachable in `e`, each with its stored value (`Gen.auxValue` form) -/
+def auxRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) : List Sh → X → List (Name × Expr)
   | Γ, e@(.lt _ _ v b) => match xsh sig kf Γ v with
-    | some sv => (∀ φ ρ, Denotes M.cval env φ ρ (.const (kname Γ e) []) (M.cval (kname Γ e) φ)) ∧
-        (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV ((sv :: Γ).map trS).reverse (N (sv :: Γ) b)) (M.cval (kname Γ e) φ)) ∧
-        ADel M sig kf Γ v ∧ ADel M sig kf (sv :: Γ) b
-    | none => True
+    | some sv => (kname Γ e, Gen.lamV ((sv :: Γ).map trS).reverse (N (sv :: Γ) b)) ::
+        (auxRecs sig kf Γ v ++ auxRecs sig kf (sv :: Γ) b)
+    | none => []
   | Γ, e@(.app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) v) (.lam _ (.lam _ body))) =>
     match xsh sig kf Γ v with
     | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
-      | some sb => (∀ φ ρ, Denotes M.cval env φ ρ (.const (kname Γ e) []) (M.cval (kname Γ e) φ)) ∧
-          (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
-            (caseBody (trS l) (trS r) (trS sb) (N (r :: l :: Γ) body))) (M.cval (kname Γ e) φ)) ∧
-          ADel M sig kf Γ v ∧ ADel M sig kf (r :: l :: Γ) body
-      | none => True
-    | _ => True
+      | some sb => (kname Γ e, Gen.lamV ((Γ.map trS).reverse ++ [PTe (trS l) (trS r)])
+            (caseBody (trS l) (trS r) (trS sb) (N (r :: l :: Γ) body))) ::
+          (auxRecs sig kf Γ v ++ auxRecs sig kf (r :: l :: Γ) body)
+      | none => []
+    | _ => []
   | Γ, e@(.app (.app (.app (.app (.app (.c "ite" _) _) c) d) t) f) =>
-    (∀ φ ρ, Denotes M.cval env φ ρ (.const (kbname Γ e true) []) (M.cval (kbname Γ e true) φ)) ∧
-    (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N Γ t)) (M.cval (kbname Γ e true) φ)) ∧
-    (∀ φ ρ, Denotes M.cval env φ ρ (.const (kbname Γ e false) []) (M.cval (kbname Γ e false) φ)) ∧
-    (∀ φ ρ, Denotes M.cval env φ ρ (Gen.lamV (Γ.map trS).reverse (N Γ f)) (M.cval (kbname Γ e false) φ)) ∧
-    ADel M sig kf Γ c ∧ ADel M sig kf Γ d ∧ ADel M sig kf Γ t ∧ ADel M sig kf Γ f
-  | Γ, .app f a => ADel M sig kf Γ f ∧ ADel M sig kf Γ a
-  | _, _ => True
+    (kbname Γ e true, Gen.lamV (Γ.map trS).reverse (N Γ t)) ::
+    (kbname Γ e false, Gen.lamV (Γ.map trS).reverse (N Γ f)) ::
+    (auxRecs sig kf Γ c ++ auxRecs sig kf Γ d ++ auxRecs sig kf Γ t ++ auxRecs sig kf Γ f)
+  | Γ, .app f a => auxRecs sig kf Γ f ++ auxRecs sig kf Γ a
+  | _, _ => []
 
+/-- δ for a list of aux defs -/
+def Del (M : Model V env) (L : List (Name × Expr)) : Prop :=
+  ∀ p ∈ L, (∀ φ ρ, Denotes M.cval env φ ρ (.const p.1 []) (M.cval p.1 φ)) ∧
+    (∀ φ ρ, Denotes M.cval env φ ρ p.2 (M.cval p.1 φ))
+
+theorem Del_cons {M : Model V env} {x : Name × Expr} {L : List (Name × Expr)} :
+    Del M (x :: L) ↔ ((∀ φ ρ, Denotes M.cval env φ ρ (.const x.1 []) (M.cval x.1 φ)) ∧
+      (∀ φ ρ, Denotes M.cval env φ ρ x.2 (M.cval x.1 φ))) ∧ Del M L := by
+  simp [Del]
+
+theorem Del_append {M : Model V env} {L1 L2 : List (Name × Expr)} : Del M (L1 ++ L2) ↔ Del M L1 ∧ Del M L2 := by
+  simp only [Del, List.mem_append]
+  exact ⟨fun h => ⟨fun p hp => h p (.inl hp), fun p hp => h p (.inr hp)⟩,
+    fun h p hp => hp.elim (h.1 p) (h.2 p)⟩
+
+/-- the δ of the aux defs reachable in `e` -/
+def ADel (M : Model V env) (sig : String → Option (List Sh × Sh)) (kf : Nat) (Γ : List Sh) (e : X) : Prop :=
+  Del M (auxRecs sig kf Γ e)
 
 /-- the casesOn / ite node patterns of `N` -/
 def isCasesP : X → Bool
@@ -174,15 +188,16 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
   | .pi _ _, _, _, _, _, _, _, h => h
   | e@(.lt bb t v b), Γ, ρ, hok, hdel, hΓ, Y, hN => by
     simp only [nok] at hok
-    simp only [ADel] at hdel
+    simp only [ADel, auxRecs] at hdel
     split at hok
     · rename_i sv hsv
       rw [hsv] at hdel
+      simp only [Del_cons, Del_append] at hdel
       split at hok
       · rename_i sb hsb
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
         obtain ⟨⟨⟨⟨⟨ht, hokv⟩, hokb⟩, htv⟩, htb⟩, hwb⟩ := hok
-        obtain ⟨hk1, hk2, hdv, hdb⟩ := hdel
+        obtain ⟨⟨hk1, hk2⟩, hdv, hdb⟩ := hdel
         subst ht
         -- the N-form: the aux call on the env and the let value
         simp only [N] at hN
@@ -239,7 +254,8 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
         f = .app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) a1) v → a = .lam t (.lam t1 b) → False
     · by_cases hi : ∀ (ls : List Nat) (T c d t : X), f = .app (.app (.app (.app (.c "ite" ls) T) c) d) t → False
       · rw [nok.eq_9 _ _ _ _ _ _ _ _ hc hi] at hok
-        rw [ADel.eq_4 _ _ _ _ _ _ hc hi] at hdel
+        simp only [ADel] at hdel ⊢
+        rw [auxRecs.eq_4 _ _ _ _ _ hc hi, Del_append] at hdel
         rw [N.eq_9 _ _ _ hc hi] at hN
         simp only [Bool.and_eq_true] at hok
         cases hN with
@@ -249,10 +265,12 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
       · simp only [Classical.not_forall] at hi
         obtain ⟨ls, T, c, d, t, hf, -⟩ := hi; subst hf
         rw [nok.eq_8] at hok
-        rw [ADel.eq_3] at hdel
+        simp only [ADel] at hdel
+        rw [auxRecs.eq_3] at hdel
+        simp only [Del_cons, Del_append] at hdel
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
         obtain ⟨⟨⟨⟨⟨⟨hdec, hokc⟩, hokd⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
-        obtain ⟨ht1, ht2, hf1, hf2, hdc, hdd, hdt, hdf⟩ := hdel
+        obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨⟨hdc, hdd⟩, hdt⟩, hdf⟩ := hdel
         rw [N.eq_8, hdec] at hN
         obtain ⟨H, zs, dH, dzs, rfl⟩ := apps_inv hN
         -- the branches through their aux defs
@@ -285,16 +303,17 @@ theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = 
     · simp only [Classical.not_forall, Classical.not_imp] at hc
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha, -⟩ := hc; subst hf ha
       rw [nok.eq_7] at hok
-      rw [ADel.eq_2] at hdel
+      simp only [ADel] at hdel
+      rw [auxRecs.eq_2] at hdel
       split at hok
       · rename_i l r hv
         simp only [hv] at hdel
         split at hok
         · rename_i sb hb
-          simp only [hb] at hdel
+          simp only [hb, Del_cons, Del_append] at hdel
           simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
           obtain ⟨⟨⟨⟨⟨⟨⟨⟨hls, hA, hB, hT1, hT2, hMo⟩, hokv⟩, hokb⟩, htv⟩, htb⟩, hwb⟩, hlfb⟩, hSb⟩ := hok
-          obtain ⟨hk1, hk2, hdv, hdb⟩ := hdel
+          obtain ⟨⟨hk1, hk2⟩, hdv, hdb⟩ := hdel
           subst hls hA hB hT1 hT2 hMo
           rw [N.eq_7] at hN
           obtain ⟨F, zs, dF, dzs, rfl⟩ := apps_inv hN
