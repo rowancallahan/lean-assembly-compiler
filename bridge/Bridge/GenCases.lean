@@ -65,6 +65,57 @@ theorem R_main {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 �
   · simp [noNC] at hnc
   · exact fun sh hx ha => h sh hnc hx ha
 
+/-! ## more helpers (calls) -/
+
+theorem spine_app_head {g a : X} : (ExprSpec.spine (.app g a)).1 = (ExprSpec.spine g).1 := by
+  simp [ExprSpec.spine]
+
+/-- a head-`Prod.casesOn`-free application normalizes pointwise -/
+theorem N_app {Γ : List Sh} {g a : X} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn")
+    (hg : (ExprSpec.spine g).1 = .c n ls) : N Γ (.app g a) = .app (N Γ g) (N Γ a) := by
+  refine N.eq_8 Γ g a (fun ls' A B M v t t1 b hf _ => ?_)
+  subst hf; simp [ExprSpec.spine] at hg; exact hn hg.1.symm
+
+theorem N_spine {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn") :
+    ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
+      N Γ (ExprSpec.apps g as) = Engine.apps (N Γ g) (as.map (N Γ))
+  | [], _, _ => rfl
+  | a :: as, g, hg => by
+    have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
+    have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
+    rw [e, N_spine hn as (.app g a) hg', N_app hn hg]; rfl
+
+theorem N_call {Γ : List Sh} {n : String} {as : List X} (hn : n ≠ "Prod.casesOn") :
+    N Γ (ExprSpec.apps (.c n []) as) = Engine.apps (.const (trName n) []) (as.map (N Γ)) := by
+  rw [N_spine hn as (.c n []) rfl]; rfl
+
+theorem auxEqs_app {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {g a : X} {n : String}
+    {ls : List Nat} (hn : n ≠ "Prod.casesOn") (hg : (ExprSpec.spine g).1 = .c n ls) :
+    auxEqs sig k Γ (.app g a) = auxEqs sig k Γ g ++ auxEqs sig k Γ a := by
+  refine auxEqs.eq_3 sig k Γ g a (fun ls' A B M v t t1 b hf _ => ?_)
+  subst hf; simp [ExprSpec.spine] at hg; exact hn hg.1.symm
+
+/-- `auxEqs` on such a spine is the arguments' (the head constant has none) -/
+theorem auxEqs_spine {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
+    (hn : n ≠ "Prod.casesOn") : ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
+      ∀ t ∈ auxEqs sig k Γ (ExprSpec.apps g as), t ∈ auxEqs sig k Γ g ∨ ∃ a ∈ as, t ∈ auxEqs sig k Γ a
+  | [], _, _, t, ht => .inl ht
+  | a :: as, g, hg, t, ht => by
+    have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
+    rcases auxEqs_spine hn as (.app g a) hg' t ht with h | ⟨a', ha', h⟩
+    · rw [auxEqs_app hn hg] at h
+      rcases List.mem_append.mp h with h | h
+      · exact .inl h
+      · exact .inr ⟨a, List.mem_cons_self, h⟩
+    · exact .inr ⟨a', List.mem_cons_of_mem _ ha', h⟩
+
+/-- `lit (k+1)` and `succ (lit k)` denote the same (`Denotes.natLit`) -/
+theorem den_litS {M : Model V env} {φ ρ} {k : Nat} {X : V} :
+    Denotes M.cval env φ ρ (.lit (.natVal (k + 1))) X ↔ Denotes M.cval env φ ρ (.app Tiny.succC (.lit (.natVal k))) X := by
+  constructor
+  · intro h; cases h with | natLit h => exact h
+  · intro h; exact .natLit h
+
 section
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
