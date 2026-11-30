@@ -30,7 +30,7 @@ def prodMkHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), 
 def lu1 : Name := nm "u_1"
 
 def headsEq : List (Name × Head) :=
-  [(nm "Eq", ⟨[lu1], [.sort (.param lu1), .bvar 0, .bvar 1], .sort .zero⟩),
+  [(nm "Eq", ⟨[lu], [.sort pu, .bvar 0, .bvar 1], .sort .zero⟩),
    (nm "DecidableEq", ⟨[lu], [.sort pu], .sort (.max (.succ .zero) pu)⟩),
    (nm2 "BEq" "beq", ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩),
    (nm "instBEqOfDecidableEq", ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
@@ -302,7 +302,7 @@ theorem hty_beqN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs
 
 theorem hty_eqB {x : Expr} (hx : HasTy tab eqs [] x boolTy) : HasTy tab eqs [] (eqBC x) (.sort .zero) :=
   HasTy.head (n := nm "Eq") (us := [AddOne.L1]) (as := [boolTy, x, boolC true])
-    (h := ⟨[lu1], [.sort (.param lu1), .bvar 0, .bvar 1], .sort .zero⟩) (htabI _ _ (by decide +kernel)) rfl
+    (h := ⟨[lu], [.sort pu, .bvar 0, .bvar 1], .sort .zero⟩) (htabI _ _ (by decide +kernel)) rfl
     (.cons (TabMono.hasTy_mono2 htabE heqsE (ty0 (by decide +kernel))) (.cons hx
       (.cons (TabMono.hasTy_mono2 htabE heqsE (ty0 (e := boolC true) (T := boolTy) (by decide +kernel))) .nil)))
 

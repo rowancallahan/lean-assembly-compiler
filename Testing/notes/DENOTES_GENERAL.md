@@ -414,7 +414,7 @@ have no heads in the tab. Fix:
   - `beq_zz`/`beq_zs`/`beq_sz`/`beq_ss`, already in TinyG.
 - New heads in `headsI`: `Eq`, `DecidableEq`, `BEq.beq`, `instBEqOfDecidableEq`, `instDecidableEqUInt64`,
   `instDecidableEqNat`, `Nat.beq`, `deq.u64`, `deq.nat`.
-  - I guessed the level-param names: `u_1` for `Eq` and `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
+  - Level-param names: `u` for `Eq` (con-leche pins it as `eqA`; changed from `u_1`), `u_1` for `instBEqOfDecidableEq`, `u` for `BEq.beq` and `DecidableEq`.
   - EXPR-1's CheckGenTabs must confirm them against the export.
 - The fragment now excludes only nested pairs.
 
