@@ -3,6 +3,18 @@
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
 "Needs" = what the compiler lacks today (see `Testing/notes/ARRAYS.md` for the current language).
 
+## NORTH STAR AND NEXT PHASE (owner, 2026-11-30)
+State: the final theorems (green keep_round1_final-green) have hypotheses `emitXs src = .ok o` and `PreludeOk` only;
+halting (Spec: `Halted`, StartCorrect.returnInRam/returnAbsent) and byte separation (`encL_sep`, `out_unique`) are merging.
+- Main loop from here: grow compiler features while keeping self-hosting; each feature is carried through the whole
+  chain (front end + Sem, emitXs + Ev, Close/FullOk slice, back ends, slot-6 self-host + double-compile check).
+- North star, SLOW (one Opus): dependency-free checking. A checker written in nano's subset, compiled by nano, proved
+  to refine con-leche's `checkDecls .verified` on the prelude (Testing/notes/DEPFREE.md, CLOSE_A option B). Its
+  needs guide which features to add next (structures/inductives, Option/Except, recursion beyond fuel, arrays,
+  arena/hash tables).
+- Needed along the way (owner): larger input / output / workspace bounds (Spec change, owner approval; tinyg is
+  ~8 MB vs the current 2^20 input bound), bit packing, and general cleanup of proofs, naming and the Spec (adapter).
+
 ## Invariants (owner, 2026-11-21) — every change must keep both
 1. Strict Lean compatibility: nano's language is a subset of Lean's. Every program nano accepts, Lean accepts with the
    same results (fuzz: nano-accepts ⇒ Lean-accepts and agrees; any violation is a FAIL).
