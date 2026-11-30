@@ -59,7 +59,8 @@ theorem auxKeys (l : List Thm) : (l.filterMap auxHead).map Prod.fst = AN l := by
 
 /-- **the table returns each aux def's own head** -/
 theorem fragTab_aux {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup)
-    (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) :
+    (hinj : ∀ a ∈ o, ∀ b ∈ o, trName a.1 = trName b.1 → a.1 = b.1)
+    (hAux : ∀ e ∈ o, isAuxName (trName e.1) = false) :
     ∀ t ∈ allEqs kf o, ∀ n h, auxHead t = some (n, h) → fragTab (progHeadsF kf o) n = some h := by
   intro t ht n h hh
   have hA := isAux_of (auxHead_name hh)
@@ -73,9 +74,9 @@ theorem fragTab_aux {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1
         | some q =>
           simp only [hs, Option.map_some, Option.some.injEq] at hpx
           subst hpx; subst e
-          rw [trName_nodot (hdot x hx)] at hA; simp [isAuxName] at hA)]
+          rw [hAux x hx] at hA; cases hA)]
   refine GenNorm.lookup_of_nodup ?_ (List.mem_filterMap.2 ⟨t, ht, hh⟩)
-  rw [auxKeys]; exact allNames_nodup kf o hnd hdot
+  rw [auxKeys]; exact allNames_nodup' kf o hnd hinj hAux
 
 theorem lastArg_bvarsE' (k : Name) : ∀ n, lastArg (Engine.apps (.const k []) (bvarsE n)) = none ∨
     lastArg (Engine.apps (.const k []) (bvarsE n)) = some (.bvar 0)
@@ -157,9 +158,8 @@ theorem kbLhs_auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Na
     intro u hu; rw [auxEqs.eq_5 _ _ _ _ _ _ h1 h2 h3 h4] at hu; cases hu
 
 theorem kbLhs_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : String × X × X)
-    (hn : '.' ∉ e.1.toList) : ∀ t ∈ defEqs sig k e, KbLhs t := by
+    (hA : isAuxName (trName e.1) = false) : ∀ t ∈ defEqs sig k e, KbLhs t := by
   obtain ⟨n, ty, val⟩ := e
-  have hd := trName_nodot hn
   intro t ht
   unfold defEqs at ht
   dsimp only at ht
@@ -177,12 +177,13 @@ theorem kbLhs_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : St
           · exact kbLhs_auxEqs sig k _ _ _ _ t ht
         · cases ht
       · rcases List.mem_cons.1 ht with rfl | ht
-        · intro m hm; simp only [hd] at hm; simp [auxName_one] at hm
+        · intro m hm; simp [auxName_notAux hA] at hm
         · exact kbLhs_auxEqs sig k _ _ _ _ t ht
 
 /-- **`kbOkB` for every program** with distinct dot-free def names -/
 theorem kbOk_all {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup)
-    (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) : kbOkB (fragTab (progHeadsF kf o)) (allEqs kf o) = true := by
+    (hinj : ∀ a ∈ o, ∀ b ∈ o, trName a.1 = trName b.1 → a.1 = b.1)
+    (hAux : ∀ e ∈ o, isAuxName (trName e.1) = false) : kbOkB (fragTab (progHeadsF kf o)) (allEqs kf o) = true := by
   unfold kbOkB
   refine List.all_eq_true.2 fun t ht => ?_
   split
@@ -199,12 +200,12 @@ theorem kbOk_all {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1)).
       obtain ⟨h, hh⟩ := auxHead_isSome hnm
       have hkb : KbLhs t := by
         obtain ⟨e, he, ht'⟩ := List.mem_flatMap.1 ht
-        exact kbLhs_defEqs _ kf e (hdot e he) t ht'
+        exact kbLhs_defEqs _ kf e (hAux e he) t ht'
       have h0 := hkb n hnm hk
       unfold auxHead at hh
       simp only [hnm, Option.bind_eq_bind, Option.bind_some, h0] at hh
       cases hh
-      exact fragTab_aux hnd hdot t ht n _ (by unfold auxHead; simp only [hnm, Option.bind_eq_bind, Option.bind_some, h0])
+      exact fragTab_aux hnd hinj hAux t ht n _ (by unfold auxHead; simp only [hnm, Option.bind_eq_bind, Option.bind_some, h0])
   · rfl
 
 end Bridge.Gen

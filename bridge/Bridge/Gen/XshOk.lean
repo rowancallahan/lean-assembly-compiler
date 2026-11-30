@@ -158,12 +158,12 @@ theorem xshApp_call_eq {sig : String → Option (List Sh × Sh)} {rec : List Sh 
   simp only [xshApp, spine_c]
   split
   all_goals first
-    | (exfalso; simp_all [resNames, binNames]; done)
+    | (exfalso; simp_all [resNames, VType.binNames]; done)
     | skip
   rename_i _ n' ls' as' _ _ _ _ _ _ _ heq
   simp only [Prod.mk.injEq, X.c.injEq] at heq
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
-  have hb : n ∉ binNames := fun h => hn (by simp [resNames, h])
+  have hb : n ∉ VType.binNames := fun h => hn (by simp [resNames, h])
   simp only [binInst_none hb, ite_true]
   cases sig n with
   | some p => rfl
