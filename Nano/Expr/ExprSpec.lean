@@ -178,6 +178,8 @@ def expSplit : Option Sh → Option Sh × Option Sh
 structure Cx where
   defs : List DefI
   self : String × List Ps   -- the loop's name and state kinds (CONTINUE)
+  res : Sh := .uw           -- the def's result shape: a CONTINUE (the self call) has it, so it is accepted only there
+  loop : Bool := false      -- the def's first parameter is the fuel (a CONTINUE is the self call of a fuel loop)
   nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.slotNat)
 
 /-- a literal-only term of numeral class Nat: literals and Nat-bound slots under `if` branches and `let`s (a `let` of
@@ -268,6 +270,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     some (apps (.c n []) (← args cx bs ps as), some r)
   | .loop _ _ => none
   | .cont e => do
+    if exp ≠ some cx.res ∨ cx.loop = false then none else
     let (n, sps) := cx.self
     let fi ← findB (fun b => b.2 == .fuel) bs
     if (sps.filter (· != .inp)).length = 1 then
@@ -306,7 +309,7 @@ def lamX (ps : List Ps) (b : X) : X := ps.foldr (fun p a => .lam (shTy (psSh p))
 /-- one def: (type, value); the body's shape must be the result shape -/
 def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Option (X × X) := do
   let ty := piX di.params (shTy di.res)
-  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), nat }
+  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), res := di.res, loop := di.params.head? == some .fuel, nat }
   let bs := binders 0 di.params []
   match b with
   | .loop z s =>
@@ -334,7 +337,7 @@ theorem natList_eq (ks ws : List Nat) (da : DefA) (s : Nat) (hs : s ≤ da.nslot
 
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
-  n.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+  n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/
