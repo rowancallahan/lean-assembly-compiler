@@ -47,8 +47,8 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
   | (.c "Prod.mk" _, [_, _, a, b]) => match rec Γ a, rec Γ b with
     | some sa, some sb => some (.p sa sb)
     | _, _ => none
-  | (.c "Prod.casesOn" _, [_, _, _, v, .lam _ (.lam _ body)]) => match rec Γ v with
-    | some (.p l r) => rec (r :: l :: Γ) body
+  | (.c "Prod.casesOn" _, [_, _, _, v, .lam T1 (.lam T2 body)]) => match rec Γ v with
+    | some (.p l r) => if T1 = shTy l ∧ T2 = shTy r then rec (r :: l :: Γ) body else none
     | _ => none
   | (.c "Nat.casesOn" _, [_, _, z, .lam _ s]) => match rec Γ z, rec (.nt :: Γ) s with
     | some a, some b => if a = b then some a else none
@@ -69,8 +69,8 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
 def xsh (sig : String → Option (List Sh × Sh)) : Nat → List Sh → X → Option Sh
   | 0, _, _ => none
   | _ + 1, Γ, .bv i => Γ[i]?
-  | k + 1, Γ, .lt _ _ v b => match xsh sig k Γ v with
-    | some s => xsh sig k (s :: Γ) b
+  | k + 1, Γ, .lt _ t v b => match xsh sig k Γ v with
+    | some s => if t = shTy s then xsh sig k (s :: Γ) b else none
     | none => none
   | k + 1, Γ, .c n ls => xshApp sig (xsh sig k) Γ (.c n ls)
   | k + 1, Γ, .app f a => xshApp sig (xsh sig k) Γ (.app f a)
@@ -160,8 +160,10 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       simp only [xsh] at hx
       split at hx
       · rename_i s' hs'
-        have e1 := ev_sh hv k s' hs'
-        exact ev_sh hb k s (by simpa [List.map_cons, e1] using hx)
+        split at hx
+        · have e1 := ev_sh hv k s' hs'
+          exact ev_sh hb k s (by simpa [List.map_cons, e1] using hx)
+        · cases hx
       · cases hx
   | _, _, _, .litU, k, s, hx => by
     cases k with
@@ -216,9 +218,11 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       rw [xsh_apps] at hx; simp only [xshApp, spine_c] at hx
       split at hx
       · rename_i l r' hs
-        have e1 := ev_sh hv k _ hs
-        simp only [valSh, Sh.p.injEq] at e1
-        exact ev_sh hb k s (by simpa [List.map_cons, e1.1, e1.2] using hx)
+        split at hx
+        · have e1 := ev_sh hv k _ hs
+          simp only [valSh, Sh.p.injEq] at e1
+          exact ev_sh hb k s (by simpa [List.map_cons, e1.1, e1.2] using hx)
+        · cases hx
       · cases hx
   | _, _, _, .natZ _ hz, k, s, hx => by
     cases k with
