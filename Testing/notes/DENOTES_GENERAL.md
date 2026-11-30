@@ -476,6 +476,62 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
     The proof is unaffected, since it never reads stored values.
   - Keep the original values and change con-leche's defeq strategy upstream.
   Option (ii) changes §5.4's "defs stored with ORIGINAL values", so it is the owner's/lead's decision.
+
+### 8.15 Decision: option (ii). This reverses the "ORIGINAL values" point of §5.4
+- **Lead's decision (provisional):** con-leche is not changed. Program defs and aux defs are stored with lifted
+  (N-form) values. The theorem must still be about the ORIGINAL emitted `Expr`, so a meaning link is required.
+- **Why §5.4 is reversed:** §8.14 shows that con-leche checks of equations exposing `Prod.casesOn` on an expensive
+  closed scrutinee (a fuel literal) take more than 60–120 s per def when the def keeps its original value. Lifted
+  values check in 0.03 s.
+- **Link chosen: (b), per-def Lean-kernel proofs that `emitted = N(emitted)`.** (a) is not chosen. (a) would be a
+  general semantic theorem over every con-leche model, `Denotes (N e) = Denotes e`, covering the
+  let/λ/casesOn/ite semantics. That is days of work.
+- **Cost of (b)**, measured on the toy (`g` with its original value `Prod.casesOn (bigl F x) f`, lifted `g3 = kc x (bigl F x)`):
+
+  | proof of `∀ x, g x = g3 x` | F = 3·10⁵ | F = 2²⁴ |
+  |---|---|---|
+  | kernel `rfl` / `decide`-style defeq | — | 92 s, then OOM |
+  | `show <body>` on `g x`, then `rw [kc_def]` (K1) | 11 s | (∝ F) |
+  | `rw [g_def, g3_def]` with `g_def : g = fun x => <body> := rfl`, then `rw [kc_def]` (K4/K5) | 0.28 s | 0.29 s |
+
+  The cheap form never whnf's an application of `g`. The delta happens at the bare constant (`g = λ…`). Every other
+  step is a rewrite with aux equations over variables (`kc_def : ∀ x p, kc x p = …`). So the cost does not depend on
+  the fuel literal.
+- **Shape of the per-def proof**, which the generator emits:
+  `f_def : f = λ ps. body := rfl`, `fN_def : fN = λ ps. N body := rfl`, then
+  `∀ ps, f ps = fN ps := by intro; rw [f_def, fN_def]; simp only [k_defs…]`.
+  Here simp only unfolds aux defs forward on the N side only, which is first-order. An open risk is the `decOf`
+  instances, which must close by reducible defeq. They are tested on a real def first.
+- **Update, same day: measured on a real def. The reversal is not needed (proposal to the lead).** The rewrite
+  proof is also cheap in con-leche. The cost in §8.14 came only from proving `n_eq` by `rfl`. Proving `n_eq` by
+  rewriting avoids it.
+  - Toy (`Testing/denotes_real/TinyK5.lean`, `bigl 100000`): con-leche checks `g_def : g = λ x. <original body> := rfl`
+    and `t4 : ∀ x, g x = g3 x` (by `rw`) in 0.000 s each.
+  - Real def `C.o29` (`Testing/denotes_real/O29Link.lean`: lets, `==`-ites, `Prod.casesOn` on `o17 16777216 …`).
+    `o29_link : C.o29 = C.o29N` is proved by `rw [o29.vdef, o29N.vdef]; funext; simp only [aux defs]`. Lean adds
+    about 0.1 s. con-leche `--verified` accepts the export (1432 declarations, incl. `o17`/`o18`) in 0.7 s total.
+    Axioms: propext, Classical.choice, Quot.sound.
+  - So: **keep §5.4.** Store each def with its ORIGINAL value. Store aux defs with their lifted values (they are new
+    constants). Prove `n_eq : ∀ ps, n ps = N body` by a rewrite proof instead of `Eq.refl`. con-leche checks that proof,
+    so the certified object is still the original `n`, and no separate Lean-side link is needed.
+  - Requirement on the generator: the proofs are Lean tactic output, so the generator emits Lean source (as TinyG
+    does). It emits `vdef` (a 6-line `elab`, in O29Link.lean), the aux defs, and `n_eq := by rw [n.vdef]; simp only [aux…]`.
+  - Open: `decOf` instances (`deq.u64`/`deq.nat`) in generated Lean source. Add their defs to the `simp only` set.
+    Untested.
+- **decOf risk tested on C.o29.** O29Link.lean now uses `deq.u64` in every `==`-ite, as N emits it. `simp only`
+  alone leaves the goal open, because simp does not rewrite instance arguments, and adding `deq.u64` to the simp set
+  has no effect. A closing `rfl` after `simp only` works: the only remaining difference is `deq.u64 a b` against
+  `instDecidableEqBool (a == b) true`, over open terms. Lean and con-leche both accept it (1433 declarations, 0.6 s).
+  Proof shape for the generator: `rw [n.vdef, nN.vdef]; funext; simp only [aux defs]; rfl`.
+
+### 8.16 `Thm.ok` checks `S : Sort u` up to `eqs`
+- DENOTES-4's gap: for a pair-returning def, `Thm.ok` was false on `g.eq`. infer gives `Sort (max 1 1)` for
+  `Prod UInt64 UInt64`, but the Thm has `u = L1`, while con-leche accepts it.
+- Fix in `Real/Conv.lean`: `Thm.ok` now uses `tyOk … t.S (.sort t.u)` instead of `infer … == some (.sort t.u)`.
+  `levEq ∈ eqsG` (`Sort (max 1 1)`, `Sort 1`) then covers pair results. The soundness proof uses `tyOk_sound`.
+  `tyOk` holds whenever the old check held, so no previous `ThmsOk` breaks.
+- Builds: `Bridge.GenMain`, `General`, `NanoRDen`, `NanoCDen`. `general_frag` axioms are propext, Classical.choice,
+  Quot.sound.
 ## 9. The generator (DENOTES-4, `bridge/Bridge/Gen/*`, branch `keep_round1_denotes-4`)
 * `Write`: con-leche `Declaration`s → lean4export-format ndjson lines appended after a prelude stream (fresh ids,
   names/levels/exprs hash-consed). Untrusted: the output is re-parsed by con-leche and compared. Round trip on

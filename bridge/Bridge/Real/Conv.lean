@@ -46,10 +46,11 @@ theorem tyOk_sound {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {k :
     · exact .conv ht hp
   · simp at h
 
-/-- syntactic side conditions, decidable -/
+/-- syntactic side conditions, decidable. `S : Sort u` up to a type equation of `eqs` (e.g. `levEq`: a pair type
+infers `Sort (max 1 1)`, the statement's `Eq` is at `Sort 1`) -/
 def Thm.ok (tab : Tab) (eqs : List (Expr × Expr)) (t : Thm) (k : Nat) : Bool :=
   t.Ts.all (sc 0) && sc 0 t.S && sc t.Ts.length t.lhs && sc t.Ts.length t.rhs &&
-    infer tab eqs t.Ts.reverse k t.S == some (.sort t.u) &&
+    tyOk tab eqs t.Ts.reverse k t.S (.sort t.u) &&
     tyOk tab eqs t.Ts.reverse k t.lhs t.S && tyOk tab eqs t.Ts.reverse k t.rhs t.S
 
 /-- arguments typed against CLOSED binder types -/
@@ -200,7 +201,7 @@ theorem conv_sound : ∀ {a b T : Expr}, Conv tab eqs thms Γ a b T →
     have hTs' : ∀ T ∈ t.Ts, sc 0 T = true := List.all_eq_true.mp hTs
     obtain ⟨xs, hd, hmL⟩ := argsC_sound acc hP hnat htab heqs hthms hΓ hargs hTs'
     have hΓ' := hmL.gamma (ρ := ρ)
-    have tyS := infer_sound k _ _ tS
+    have tyS := tyOk_sound tS
     have tyl := tyOk_sound tl
     have tyr := tyOk_sound tr
     obtain ⟨X, A, dX, dA, hm⟩ := sound hP hnat htab heqs hΓ' tyl
