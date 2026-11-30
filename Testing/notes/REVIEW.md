@@ -326,3 +326,52 @@ state without it, and a one-line corollary covers the bare-metal case
 
 **Recommendation.** Do Step 0 now (no Spec change, no per-machine work). Put Step 1 to the owner as the Spec
 addition. Leave Step 2 as a documented non-goal.
+
+## 3. Addendum: is a "non-evolving final state" defined in Spec/? ENTRY-SRC's `Finishes`
+
+Asked to locate the Spec definition of a final state as "a machine state that does not evolve further" and to check
+`Finishes` (keep_round1_entry-src2 @ `cb690b2`, Nano/Expr/EntrySrc.lean:12) against it.
+
+**I cannot find such a definition. As far as I can read, it is not in Spec/.** Searched Spec/ on
+keep_round1_final, keep_round1_entry-src2 and main (the 16 files of `Spec/FROZEN.sha256`; Spec/ is identical on the
+first two) for every use of `step` and for none/halt/final/finish/fixed/stuck/stop. `step` occurs exactly here:
+* Spec/Top.lean:15 — the field `step : State → Option State`;
+* Spec/Top.lean:22–26 — `Runs` (`stop`: reflexive; `step`: one successful step then `Runs`);
+* Spec/RiscvMachine.lean:38, Spec/ARM/DeepMind.lean:29, Spec/ARM/Sail.lean:87 — the three instances.
+No statement of the form `machine.step s = none`, no fixed-point predicate, no `Final`/`Halted` in Spec/. (The only
+`Halted` in the repo is the Sail ARM model's own debug-state function, Arm/model/Armv9/V8Base.lean:24424, unrelated.)
+`Runs.stop` is a constructor name meaning "zero steps", not a property of the state. If the owner has a specific
+definition in mind, I need the file/branch; it may be on a branch I have not fetched.
+
+**`Finishes` vs `CompileCorrect`: exact match.** `Finishes machine start call v finish` is the conclusion of
+`CompileCorrect` (Spec/Alloc.lean:130–147) under the `∃ finishState`, conjunct for conjunct and in the same order, with
+`encodeOutput (f argument)` instantiated to `v`: `Runs`, PC = `returnAddress`, status ≠ `oomFlag`, output bytes,
+output-length register, memory frame, `KeptRegisters`, `configured`. The proof is `exact ⟨fs, h⟩`, i.e. it is the
+same proposition up to unfolding. `entrySrc` also compiles `⟨src⟩` (no `decText`, no `chkD`), which is the R1 fix,
+and nothing is discarded, which is the R2 fix. (Read only; not built here.)
+
+**Neither states that the reached state does not evolve.** Both say `Runs start finish ∧ PC finish = returnAddress ∧
+… ∧ configured finish`. That is "reaches a state", not "reaches a state with no successor". It also cannot be derived:
+whether `machine.step finish = none` depends on what is at `returnAddress`, which belongs to the caller
+(`StartCorrect` only says the return address is 4-aligned and outside the code block). If caller code is there, the
+machine steps on. `configured finish` points the same way (on `armDM` it is `status = .Running`).
+
+**The lemma that would connect them** (does not exist today):
+
+```lean
+/-- per machine: at a configured state whose PC holds no executable instruction, the model does not step -/
+theorem step_none_of_noFetch (s : machine.State) :
+    machine.configured s → NoInstructionAt s (machine.observe s).programCounter → machine.step s = none
+```
+with a new loader premise on the START state that `returnAddress` is such an address, and its preservation to
+`finish` (the frame clause of `Finishes` gives unchanged memory outside output/work; for `armDM` page permissions are
+not part of `observe`, so their preservation needs a separate fact). Then
+`Finishes … finish → machine.step finish = none`. Per machine, `NoInstructionAt` would be:
+* `armDM`: `¬ ArmDMExecutable s ra` — `armDMStep` is `fetchMem … |>.map …`, so a failed fetch gives `none`
+  directly. Small.
+* `riscv`: the 4 bytes at `ra` absent from `s.mem` (or outside the PMA region) — needs a Sail lemma that the fetch
+  faults and the step is not `Retire_Success`. Medium.
+* `armSail`: bytes at `ra` absent — needs a lemma that `__TopLevel` returns `.error` rather than taking an exception
+  to a vector (the model may well take the abort and keep stepping; I could not check). Largest, possibly false as
+  configured.
+This is Step 2 of §2 in concrete form. It is a new premise plus a new clause, so it would be a Spec change.
