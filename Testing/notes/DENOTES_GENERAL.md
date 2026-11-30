@@ -532,3 +532,26 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
   `tyOk` holds whenever the old check held, so no previous `ThmsOk` breaks.
 - Builds: `Bridge.GenMain`, `General`, `NanoRDen`, `NanoCDen`. `general_frag` axioms are propext, Classical.choice,
   Quot.sound.
+
+### 8.17 Compiler C under (b′): elaboration cost of the program equations (handed to DENOTES-4)
+- C.lean was generated from DENOTES-4 @44c879d (10 MB, 20820 lines, 9335 names). Prelude and defs elaborate in 28 s;
+  the cost is in the 4736 theorems. In bisection, the slow or OOM theorems were s3.eq, o32.eq, g35.eq, g37.eq, g56.eq
+  and u28.succ. Every other 400-theorem chunk takes under 6 s.
+- Cause. After unfolding aux (k.*/kb.*) and deq.*, and zeta-reducing the original, the two sides are
+  syntactically identical. The cost is in the defeq search. Where the sides differ under a `Prod.casesOn`, the kernel and
+  Meta unfold casesOn on both sides and whnf its scrutinee, a fuel loop: diagnostics show 22k `Nat.rec` unfolds on o32. My
+  belief is that the kernel tries "args first" only for regular-hint heads and casesOn is an abbrev; this is untraced.
+  Three things can make the sides differ: deq.* inside the branches, aux nodes inside the branches, and nested lets on
+  the original side (g35, whose scrutinee is built from closed buffers). s3's cost was different: simp's zeta blow-up.
+  Plain rfl fixes s3.
+- Proof shape that avoids it: `Testing/denotes_real/AuxEq2.lean` (`aux_eq`). No defeq step compares casesOn nodes whose
+  sides differ.
+  - The original side: `congrFun n.vdef`, then one head-ζ `Eq.refl` per let, then (for loop equations) one ι step.
+  - The lifted side: aux heads by per-aux lemmas `c.ueq : ∀ xs, c xs = body` over variables, self-calls by `n.vdef`,
+    and instances by `ite_congr3` (Subsingleton).
+  - Results: each of the theorems above takes under 1 s wall time. On the whole file (C3 = all 435 vdef proofs
+    → aux_eq) it takes 56 s with no OOM; the original ran 18+ CPU-min and OOM'd. 94 errors remain, all loop `.zero`
+    equations (my zero-case ι step). The proofs use propext and Quot.sound.
+- Measurement trap: addDecl returns before the kernel check (Elab.async). Use wall time or `trace.profiler` ([Kernel]).
+- Status: DENOTES-4 owns the generator's proof shape. Owner decision: no per-program con-leche runs, and the C export is
+  dropped.
