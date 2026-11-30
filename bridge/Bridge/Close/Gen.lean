@@ -158,22 +158,46 @@ def PreOk (pre : Array Declaration) : Bool :=
   preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
   ((Cached.streamSkels pre.toList).map Cached.skelName).all (fun n => !closeName n)
 
-/-- **the program check**: on the program only, no stream -/
-def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
+/-- a fuel loop's head is the emitter's: `Nat.casesOn.{1} (λ _. res) …` -/
+def loopHeadB (res : Sh) : X → Bool
+  | .app (.app (.app (.app (.c "Nat.casesOn" ls) (.lam _ R)) (.bv _)) _) (.lam _ _) => ls == [1] && R == shTy res
+  | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv _)) _) (.lam _ _) => false
+  | _ => true
+
+/-- an emitted def has the emitter's shape: `ty = ∀ shTy ps, shTy res`, `val = λ shTy ps, b` -/
+def shapeB (e : String × X × X) : Bool :=
+  match sigTy e.2.1 with
+  | some (ps, res) => e.2.1 == Gen.genDef.piX' (ps.map shTy) (shTy res) &&
+      match strip ps.length e.2.2 with
+      | some b => e.2.2 == Gen.genDef.lamX' (ps.map shTy) b && loopHeadB res b
+      | none => true
+  | none => true
+
+def closeRoots : List String := ["nanoProg", "m", "k", "kb"]
+
+/-- a def name of the program's kind: its root is `nanoProg`, `m`, `k` or `kb` -/
+def defNameB (n : String) : Bool :=
+  match nameRoot (trName n) with
+  | some r => closeRoots.contains r
+  | none => false
+
+/-- the program check without the def-name check (`ProgCkN` reads this one: renamed names pass the name check) -/
+def ProgCk0 (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
-  (recNames R).all closeName &&
-  decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
+  decide (recNames R).Nodup &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
-  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
-  (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
-  o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
+  o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
+
+/-- **the program check**: on the program only, no stream -/
+def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
+  o.all (fun e => defNameB e.1) && ProgCk0 K kf o
 
 /-- **the program check, on the renamed program** (`renameProg`: the defs in `nanoProg`): the renamed names avoid the
 names `Ev` reads, and `ProgCk` holds of the renamed program -/
 def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
-  (renDom o).all (fun n => !builtins.contains n) && ProgCk K kf (renameProg o)
+  (renDom o).all (fun n => !builtins.contains n) && ProgCk0 K kf (renameProg o)
 
 end Bridge.Close

@@ -13,17 +13,18 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-/-- `ProgCk` without `allSuf` -/
-def ProgCk' (K kf : Nat) (o : List (String × X × X)) : Bool :=
+/-- `ProgCk0` without `allSuf` (INTEGRATOR: follows ALT-A3's `ProgCk0`, 7 conjuncts) -/
+def ProgCk0' (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
-  (recNames R).all closeName &&
-  decide (recNames R).Nodup && R.all (fun g => g.all (hdB tabF)) &&
-  (Gen.progHeadsF kf o).all (fun p => (recNames R).contains p.1) && (recNames R).contains (nm "m") &&
-  (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
-  o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
+  decide (recNames R).Nodup &&
+  o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
+
+/-- `ProgCk` without `allSuf` -/
+def ProgCk' (K kf : Nat) (o : List (String × X × X)) : Bool :=
+  o.all (fun e => defNameB e.1) && ProgCk0' K kf o
 
 /-- a loop group at the full table, reading nothing of the records after it -/
 def LpFull (tabF : Tab) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat) (R : List (List Ent))
@@ -51,43 +52,57 @@ theorem lpAt_of_lpFull {tabF : Tab} {K : Nat} {sig : String → Option (List Sh 
   | lp => exact lpAt_of_full h.1 h.2
   | _ => rfl
 
-/-- **`ProgCk` from `ProgCk'` and ANY proof of the `allSuf` conjunct** (`allSuf_of_order` here, or ALT-C's
+/-- **`ProgCk0` from `ProgCk0'` and ANY proof of the `allSuf` conjunct** (`allSuf_of_order` here, or ALT-C's
 `allSuf_prog`) -/
+theorem progCk0_of_allSuf {K kf : Nat} {o : List (String × X × X)} (h : ProgCk0' K kf o = true)
+    (hall : allSuf (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K (sigOf o) kf (groupsOf kf o) (genClose kf o) = true) :
+    ProgCk0 K kf o = true := by
+  simp only [ProgCk0', Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  simp only [ProgCk0, Bool.and_eq_true]
+  exact ⟨⟨⟨⟨⟨⟨h1, hall⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩
+
+theorem nodup_of_progCk0' {K kf : Nat} {o : List (String × X × X)} (h : ProgCk0' K kf o = true) :
+    (recNames (groupsOf kf o)).Nodup := by
+  simp only [ProgCk0', Bool.and_eq_true] at h
+  exact of_decide_eq_true h.1.1.1.1.1
+
+/-- **`ProgCk0` from the full-table checks and the order** -/
+theorem progCk0_of {K kf : Nat} {o : List (String × X × X)} (h : ProgCk0' K kf o = true) (hf : FullOk K kf o)
+    (hd : DFOrder kf o) : ProgCk0 K kf o = true := by
+  obtain ⟨ext, hdf, hext⟩ := hd
+  exact progCk0_of_allSuf h (allSuf_of_order (genClose kf o) ext hf.1 (fun x S hs => lpAt_of_lpFull (hf.2 x S hs))
+    hdf (nodup_of_progCk0' h) hext)
+
 theorem progCk_of_allSuf {K kf : Nat} {o : List (String × X × X)} (h : ProgCk' K kf o = true)
     (hall : allSuf (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K (sigOf o) kf (groupsOf kf o) (genClose kf o) = true) :
     ProgCk K kf o = true := by
   simp only [ProgCk', Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
   simp only [ProgCk, Bool.and_eq_true]
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hall⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩
-
-theorem nodup_of_progCk' {K kf : Nat} {o : List (String × X × X)} (h : ProgCk' K kf o = true) :
-    (recNames (groupsOf kf o)).Nodup := by
-  simp only [ProgCk', Bool.and_eq_true] at h
-  exact of_decide_eq_true h.1.1.1.1.1.1.1.1.1.2
+  exact ⟨h.1, progCk0_of_allSuf h.2 hall⟩
 
 /-- **`ProgCk` from the full-table checks and the order** -/
 theorem progCk_of {K kf : Nat} {o : List (String × X × X)} (h : ProgCk' K kf o = true) (hf : FullOk K kf o)
     (hd : DFOrder kf o) : ProgCk K kf o = true := by
-  obtain ⟨ext, hdf, hext⟩ := hd
-  exact progCk_of_allSuf h (allSuf_of_order (genClose kf o) ext hf.1 (fun x S hs => lpAt_of_lpFull (hf.2 x S hs))
-    hdf (nodup_of_progCk' h) hext)
+  simp only [ProgCk', Bool.and_eq_true] at h
+  simp only [ProgCk, Bool.and_eq_true]
+  exact ⟨h.1, progCk0_of h.2 hf hd⟩
 
 /-- `ProgCkN` without `allSuf` -/
 def ProgCkN' (K kf : Nat) (o : List (String × X × X)) : Bool :=
-  (renDom o).all (fun n => !builtins.contains n) && ProgCk' K kf (renameProg o)
+  (renDom o).all (fun n => !builtins.contains n) && ProgCk0' K kf (renameProg o)
 
 theorem progCkN_of_allSuf {K kf : Nat} {o : List (String × X × X)} (h : ProgCkN' K kf o = true)
     (hall : allSuf (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
       (groupsOf kf (renameProg o)) (genClose kf (renameProg o)) = true) : ProgCkN K kf o = true := by
   simp only [ProgCkN', Bool.and_eq_true] at h
   simp only [ProgCkN, Bool.and_eq_true]
-  exact ⟨h.1, progCk_of_allSuf h.2 hall⟩
+  exact ⟨h.1, progCk0_of_allSuf h.2 hall⟩
 
 theorem progCkN_of {K kf : Nat} {o : List (String × X × X)} (h : ProgCkN' K kf o = true)
     (hf : FullOk K kf (renameProg o)) (hd : DFOrder kf (renameProg o)) : ProgCkN K kf o = true := by
   simp only [ProgCkN', Bool.and_eq_true] at h
   simp only [ProgCkN, Bool.and_eq_true]
-  exact ⟨h.1, progCk_of h.2 hf hd⟩
+  exact ⟨h.1, progCk0_of h.2 hf hd⟩
 
 end Bridge.Close
