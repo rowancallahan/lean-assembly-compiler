@@ -254,4 +254,90 @@ theorem AN_split (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Strin
         · exact absurd rfl (hl' _ _ _ _ _ _)
         · simp only [AN, List.filterMap_cons, own_eq_noaux hs, List.filterMap_nil, List.append_nil]
 
+/-! ## the shape of a def's records -/
+
+/-- the names of a def's own record -/
+def OwnRecN (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) (x : RK) : Prop :=
+  gNames x.toG = [trName e.1, (trName e.1).str "eq"] ∨
+  gNames x.toG = trName e.1 :: ((((nestE sig kf e).reverse.filterMap thmRK).flatMap (fun y => gNames y.toG)) ++
+    [(trName e.1).str "zero", (trName e.1).str "succ"])
+
+section
+variable (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X) {ps : List Sh} {res : Sh}
+  (hsig : sigTy ty = some (ps, res))
+include hsig
+
+theorem topE_loop {ls : List Nat} {Mo z T s : X} {fi : Nat}
+    (hb : strip ps.length val = some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s))) :
+    topE sig kf (n, ty, val) =
+      if fi + 1 = ps.length ∧ ps.head? = some .nt then auxEqs sig kf (trName n) (loopZPos ls Mo fi) ps.reverse z
+      else [] := by
+  unfold topE; simp only; rw [hsig]; simp only; rw [hb]; simp only
+
+theorem nestE_loop {ls : List Nat} {Mo z T s : X} {fi : Nat}
+    (hb : strip ps.length val = some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s))) :
+    nestE sig kf (n, ty, val) =
+      if fi + 1 = ps.length ∧ ps.head? = some .nt then
+        auxEqs sig kf (trName n) (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s
+      else [] := by
+  unfold nestE; simp only; rw [hsig]; simp only; rw [hb]; simp only
+
+theorem topE_plain {b : X} (hb : strip ps.length val = some b)
+    (hl : ∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) :
+    topE sig kf (n, ty, val) = auxEqs sig kf (trName n) 0 ps.reverse b := by
+  unfold topE; simp only; rw [hsig]; simp only; rw [hb]; simp only
+  try (split <;> first | exact absurd rfl (hl _ _ _ _ _ _) | rfl)
+
+theorem nestE_plain {b : X} (hb : strip ps.length val = some b)
+    (hl : ∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) :
+    nestE sig kf (n, ty, val) = [] := by
+  unfold nestE; simp only; rw [hsig]; simp only; rw [hb]; simp only
+  try (split <;> first | exact absurd rfl (hl _ _ _ _ _ _) | rfl)
+end
+
+theorem topE_none (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X) {ps : List Sh} {res : Sh}
+    (hsig : sigTy ty = some (ps, res)) (hb : strip ps.length val = none) :
+    topE sig kf (n, ty, val) = [] ∧ nestE sig kf (n, ty, val) = [] := by
+  unfold topE nestE; simp only; rw [hsig]; simp only; rw [hb]; exact ⟨rfl, rfl⟩
+
+theorem topE_nosig (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)
+    (hsig : sigTy ty = none) : topE sig kf (n, ty, val) = [] ∧ nestE sig kf (n, ty, val) = [] := by
+  unfold topE nestE; simp only; rw [hsig]; exact ⟨rfl, rfl⟩
+
+theorem defRecs_shape (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X) :
+    ∃ O, defRecs sig kf (n, ty, val) = (topE sig kf (n, ty, val) ++ nestE sig kf (n, ty, val)).filterMap itRK ++
+      (topE sig kf (n, ty, val)).reverse.filterMap thmRK ++ O ∧
+      (O = [] ∨ ∃ x, O = [x] ∧ OwnRecN sig kf (n, ty, val) x) := by
+  cases hsig : sigTy ty with
+  | none =>
+    obtain ⟨h1, h2⟩ := topE_nosig sig kf n ty val hsig
+    refine ⟨[], ?_, .inl rfl⟩
+    rw [h1, h2]; unfold defRecs; simp only; rw [hsig]; rfl
+  | some p =>
+    obtain ⟨ps, res⟩ := p
+    cases hb : strip ps.length val with
+    | none =>
+      obtain ⟨h1, h2⟩ := topE_none sig kf n ty val hsig hb
+      refine ⟨[], ?_, .inl rfl⟩
+      rw [h1, h2]; unfold defRecs; simp only; rw [hsig]; simp only; rw [hb]; rfl
+    | some b =>
+      by_cases hl : ∃ ls Mo fi z T s, b = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)
+      · obtain ⟨ls, Mo, fi, z, T, s, rfl⟩ := hl
+        rw [topE_loop sig kf n ty val hsig hb, nestE_loop sig kf n ty val hsig hb]
+        unfold defRecs; simp only [hsig, hb]
+        by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
+        · simp only [if_pos hc]
+          refine ⟨_, rfl, .inr ⟨_, rfl, .inr ?_⟩⟩
+          rw [nestE_loop sig kf n ty val hsig hb, if_pos hc]
+          simp [RK.toG, gNames, List.map_flatten, List.flatMap_def, List.map_append, Ent.name, Function.comp_def]
+        · simp only [if_neg hc]
+          exact ⟨[], rfl, .inl rfl⟩
+      · have hl' : ∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) :=
+          fun ls Mo fi z T s e => hl ⟨ls, Mo, fi, z, T, s, e⟩
+        rw [topE_plain sig kf n ty val hsig hb hl', nestE_plain sig kf n ty val hsig hb hl']
+        unfold defRecs; simp only [hsig, hb]
+        try (split; exact absurd rfl (hl' _ _ _ _ _ _))
+        refine ⟨_, by rw [List.append_nil], .inr ⟨_, rfl, .inl ?_⟩⟩
+        simp [RK.toG, gNames, Ent.name]
+
 end Bridge.Close
