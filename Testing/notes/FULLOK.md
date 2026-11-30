@@ -1,3 +1,18 @@
+# FullOk — SHARED TARGET (keep_round1_fullok; Close/FullOkEv.lean)
+
+For `emitXs src = .ok o`, `o' := renameProg o`, each owner proves ONE slice (all in `Bridge.Close`):
+
+| slice | statement | owner | status |
+|---|---|---|---|
+| aux | `Ev2 fun K kf => KindOk K kf o' RK.isAux` | CLOSE-PORT (from `auxStepB_of`, Close/FullAuxK) | open |
+| cs  | `Ev2 fun K kf => KindOk K kf o' RK.isCs`  | CLOSE-PORT | open |
+| pd  | `Ev2 fun K kf => KindOk K kf o' RK.isPd`  | ALT-A (ENTRY-SRC: hty, haux) | open |
+| it  | `itSlice o'` | EXPR-1 | DONE |
+| lp  | `Ev2 fun K kf => LpOk K kf o'` | ALT-C | open |
+
+`Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. `fullOkEv_of_kinds` gives `Ev2 fun K kf => FullOk K kf o'`
+(EXPR-1, DONE). With DFOrder at those fuels this yields `SufOften o` (ALT-C: `allSuf_of_order`).
+
 # FullOk assembly (EXPR-1) — obligation map
 
 Target: `fullOk_emitXs : emitXs src = .ok o → ∃ K kf, FullOk K kf (renameProg o)`. Write `o' := renameProg o`,
@@ -34,3 +49,12 @@ main+reserved sigs of `o'`: GEN-FACTS RenProg). Then `progOnly_mid` (D = deqHead
 - `Close/FullAuxLhs`: `auxLhs_defEqs` (non-pair aux eqs: `lhs = apps (const k) (bvarsE |Ts|)`).
 - `Close/FullSide`: `fragEqs_noCN` (closeName n → fragEqs.all noC n), `closeTab_eqName`, `closeTab_prod`, `closeTab_pre`.
 - `Close/FullIt`: `itB_full` (the `.it` kind at closeTab).
+
+## Structural lemmas for the aux/cs slices (EXPR-1, on this branch)
+- FullG1 `auxForm_defEqs`: aux eqs are `auxThm`/`casesThm`; `AuxForm.u` (u = L1, so lcl), `AuxForm.Ts`/`AuxForm.S` (trS shapes).
+- FullG2 `genClose_thmRK`: an aux/cs record of genClose comes from `t ∈ allEqs` via `thmRK`.
+- FullG3 `tyOk_inhS`, `inhE_trS`, `shOfE_trS`: cs witnesses typed at closeTab.
+- FullG4 `auxEqs_WSL`, `wfk_of_thmOk` (rhs/lhs/S/Ts wfk from Thm.ok's sc).
+- FullG5 `thmRK_aux`, `thmRK_cases`, `thmRK_cases_fields`: record fields.
+- FullG6 `cs_wf_all` (+ parts): wfk/ecl of the cs lamV/piV/csStmt from components.
+- Earlier: FullAuxK `auxStepB_of`; FullTy `sortTy_trS`, `deqB_full`; FullSide; FullWf; FullAux `thmOk_close`.
