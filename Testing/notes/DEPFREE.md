@@ -163,3 +163,56 @@ Three levels, each automated, each run in CI style on every `nk` change.
 * M0's arm/shape log on tinyg ++ preludeX (instrumented local con-leche copy). The R2 question is answered with it.
 * M1's `nkLeq`/`nkIsEquiv` in the subset, with the arena encoding, `LvRel`, and the two refinement lemmas.
 * M1's differential test on every level comparison con-leche performs on tinyg.
+
+## 6. Status
+
+### M0, part 1: function coverage on tinyg (2026-11-30)
+
+**Method.**
+* `valgrind --tool=callgrind` on the UNMODIFIED native `con-leche --verified --jobs=1 tinyg.ndjson`
+  (con-leche 3b37939f, Lean 4.35.0-rc3), so no source instrumentation was needed.
+* The incoming call counts are aggregated per compiled function.
+* Raw data: `Testing/depfree/m0/calls.json` (name → calls) and `uncalled.json`.
+* Natively: 2.2 s, peak RSS 0.07 GiB, 2443 declarations accepted. Under callgrind: 10.6 G instructions.
+
+**Coverage.** 687 of the 910 con-leche functions compiled into the binary are called (closures excluded):
+* `Cached_*`: 139 of 174;
+* `Frontend_*`: 92 of 159;
+* `Driver_*`: 22 of 89.
+
+**Fires** (calls):
+
+| area | functions and call counts |
+|---|---|
+| whnf | `whnfCoreStepI` 118,725; `whnfStepI` 23,757; `unfoldDefinitionI` 95,684 |
+| defeq | `quickDefEqI` 82,446; `defeqOffsetI` 53,782; `defeqBodyI` 49,706; `lazyDeltaReductionI` 16,174 |
+| Nat literals | `reduceNatI` 88,915; `litToCtorIfNatI` 12,929 |
+| infer | `inferSpineI` 72,478; `inferBodyIOI` 9,477; `inferBodyI` 7,455; `annotateBodyI` 5,033 |
+| projections | `reduceProjCoreI` 26,224; `projCertI` 10,788 |
+| iota | `iotaRecI` 8,471; `iotaCertsIAux` 32,064 |
+| irrelevance | `propIrrelI` 33,125; `proofIrrelI` 135; `stuckIrrelI` 137 |
+| structure certificates | `structEtaCertI` 270; `structUnitCertI` 133 |
+| levels | `Level.simplify` 62,991; `Level.isEquiv` 16,055; `Level.leqCore` 15,061; `Level.leq` 322; `imaxRules` 53; `byCases` 83 |
+| declarations | `checkPending` 2,295; `checkDeclC` 149; `checkBlockKS` 124 (inductive blocks); `checkBasisDeclC` 5; `certifyNatEqs` 7; `checkDivModPinF` 7 |
+| inductive installation | nested positivity (`nestPos`, `Expr.nestOcc*`); struct field sorts |
+
+**Never fires on tinyg** (89 checker-side functions; `nk` may implement these as `none`):
+* `strLitToConstructor`: string literals are only type-inferred, never unfolded;
+* the reduce-op pins (`ofReduceOp`, `ofReducePinA`, `reduce*PinGuard/Stored`, `checkReducePinF`), `trustCompilerOkF`;
+* `checkShapelessS`; `projIndexedStructLike`; `structEtaProjCertsI`; `whnfTelescope` in the sum telescope;
+* `Expr.mentionsConst*` / `mentionsAnyConst` (the non-nested positivity path);
+* `checkOpaqueValC`, `checkThmValC`, `checkDefnValC`: these cached-path names do not fire, because phase A defers and
+  phase B's `checkPending` does the work;
+* error-message builders.
+
+**Conclusion.** The prelude exercises almost the whole core (whnf, infer, defeq with all certificate families, iota,
+projections, Nat literals) and the inductive installer, nested positivity included.
+* Narrowing to "what the prelude uses" trims the edges: strings, reduce-op pins, shapeless blocks, indexed
+  structure-like projections.
+* It does not trim the core. The M3 and M5 estimates stand.
+
+**Next in M0.**
+* Arm-level counts inside the big matchers (callgrind sees functions, not match arms): a `dbg_trace` copy of
+  `CoreC.lean`, only if M3 needs it.
+* The memo-iteration check for R2.
+* The total allocation for R4 (`--tool=massif`, or the RSS above: 0.07 GiB peak).
