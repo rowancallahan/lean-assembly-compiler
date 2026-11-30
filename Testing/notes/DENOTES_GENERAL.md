@@ -244,3 +244,33 @@ Next, in order:
 3. `R` over `substB`/`N`, and `Cases` from the library lemmas (lit, + * -, <, rd 0, len, ite, call, let, cases, loops).
 4. The generator `gen o` + `GenOk`, and `TabOk`/`ThmsOk` from it.
 5. New ops: `==` ite, `&&&`/`|||`, shifts, `rd x i`, `put o`, buffers.
+
+## 7. The generator (DENOTES-4, `bridge/Bridge/Gen/*`, branch `keep_round1_denotes-4`)
+* `Write`: con-leche `Declaration`s → lean4export-format ndjson lines appended after a prelude stream (fresh ids,
+  names/levels/exprs hash-consed). Untrusted: the output is re-parsed by con-leche and compared. Round trip on
+  tinyt (drop `m`/`m_eq`, rewrite them, reparse): the same 1538 records, accepted (`GenRoundTrip.lean`).
+* `Prog.genDef`: an emitted def ↦ stored def + raw equations.
+  - plain def: ORIGINAL value; `n_eq : ∀ ps, n ps = body`.
+  - **fuel loops are self-recursive in the emitted `X`** (`emit`'s `.cont` emits `n (bv k) …`), so they cannot be
+    stored with their original value (con-leche has no recursive defs; DENOTES_SPIKE §4 saw the same). Stored as
+    the `Nat.rec` translation `λ fuel ps. Nat.rec (λ _. Π ps, R) (λ ps. z) (λ k ih ps. s[n k ↦ ih]) fuel ps`;
+    `n_zero : ∀ ps, n Nat.zero ps = z[fuel:=Nat.zero]`, `n_succ : ∀ k ps, n (Nat.succ k) ps = s[fuel:=Nat.succ k]`
+    (self-calls kept as `n k …`), both `rfl` (iota), accepted. So §5.4's "every def stored with its original
+    value" holds for non-loop defs; loop defs carry the translation, and only the checked equations are read.
+* `Norm` (= DENOTES-3's `N`): `(eq name, ctx outermost first, raw rhs) ↦ (λ-free rhs, aux defs)`.
+  `liftId` (identity, λ-free only) and `LiftRef.liftRef` (a partial, untrusted reference lifter for acceptance
+  tests: lets and `Prod.casesOn` ↦ aux defs `k : Γ → … → S := λ Γ …. body`, `k_eq` by `rfl`).
+* `Gen`: records. Equation statement = `Thm.stmt` exactly (Ts outermost first, `Eq.{u}` with `u = tyLevel res`:
+  `max 1 1` for a pair type, as the engine infers `Prod.{0,0} A B`), proof `fun ctx => Eq.refl lhs`.
+* `Check`: `GenOkC K ph pt ds = GenOkS ph pt ds (stream, #eval) && GenOkP K ph pt (program only: `headSc`, no level
+  params, `Thm.ok` of every equation; kernel `decide` per program, `Gen.Demo` for arith and loop)`. The general
+  prelude table (`preTabL`) is the growth steps' minus the test-program defs (`m f lp` and their equations) plus
+  `Prod`/`Prod.mk` (block) and `Prod.fst`/`Prod.snd`. Proved (generic in `ph`/`pt`): `tabOk_gen`, `eqsOk_gen`,
+  `thmsOk_gen`, `natPin_gen`.
+* `General.general_gen`: `General.general` with `hsem`/`hthms`/`hpin` from `GenOkC`; std axioms. Open: `Cases`, `Wf`.
+* Tests (`GenE2E.lean` + `accept_gen.sh`): tiny, arith, ite, len, sub, let, nested let, pair, pair-returning def,
+  calls, loop, loop with a `let` in the step: all generated from `emitXs`, accepted by the con-leche binary,
+  `GenOkC = true`.
+* Blocked: new prelude THEOREMS (`==`-ite, `&&&`/`|||`, shifts, `rd x i`, `put o`, buffer ops, per-type `ite`) need
+  Lean-elaborated proof terms in the stream, i.e. an exporter; cloning/building lean4export was refused in this
+  session. Defs only (e.g. the buffer prims as `List UInt64` functions) could be written by `Write` directly.

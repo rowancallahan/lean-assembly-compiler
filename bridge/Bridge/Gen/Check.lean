@@ -34,18 +34,31 @@ theorem of_hasThm {ds : Array Declaration} {t : Thm} (h : hasThm ds t = true) :
 
 /-- the growth steps' test-program names, NOT part of the general prelude -/
 def progNames : List Name := [nm "m", nm "f", nm "lp", nm "m_eq", nm "f_eq", nm "lp_zero", nm "lp_succ"]
+def pU : Level := .param (nm "u")
+def pV : Level := .param (nm "v")
+def prodC : Expr := .const (nm "Prod") [pU, pV]
+/-- `Prod` (a structure: one-member block) and its projections -/
+def prodBlock : (Name × Head) × List (Name × Head) :=
+  ((nm "Prod", ⟨[nm "u", nm "v"], [.sort (.succ pU), .sort (.succ pV)], .sort (.max (.succ pU) (.succ pV))⟩),
+   [(nm2 "Prod" "mk", ⟨[nm "u", nm "v"], [.sort (.succ pU), .sort (.succ pV), .bvar 1, .bvar 1],
+      apps prodC [.bvar 3, .bvar 2]⟩)])
+def prodDefs : List (Name × Head) :=
+  [(nm2 "Prod" "fst", ⟨[nm "u", nm "v"], [.sort (.succ pU), .sort (.succ pV), apps prodC [.bvar 1, .bvar 0]], .bvar 2⟩),
+   (nm2 "Prod" "snd", ⟨[nm "u", nm "v"], [.sort (.succ pU), .sort (.succ pV), apps prodC [.bvar 1, .bvar 0]], .bvar 1⟩)]
+def genBlocks : List ((Name × Head) × List (Name × Head)) := NanoLDen.blocksL ++ [prodBlock]
+
 def preDefs : List (Name × Head) :=
-  (NanoDen.defHeads ++ NanoLDen.defHeadsL).filter fun p => !progNames.contains p.1
+  ((NanoDen.defHeads ++ NanoLDen.defHeadsL).filter fun p => !progNames.contains p.1) ++ prodDefs
 def preThms : List Thm := NanoLDen.thmsP.filter fun t => !progNames.contains t.n
 def preTabL : List (Name × Head) :=
   [(natName, natHead), (natZeroName, zeroHead), (natSuccName, succHead)] ++ preDefs ++
-    IndHeads.blockHeads NanoLDen.blocksL
+    IndHeads.blockHeads genBlocks
 
 /-- the prelude records (defs, theorems, blocks, the Nat pin) -/
 def preOk (ds : Array Declaration) : Bool :=
   preDefs.all (hasDefn ds) &&
   (NanoRDen.opEqT :: preThms).all (hasThm ds) &&
-  natPin ds && IndHeads.blocksOk ds NanoLDen.blocksL
+  natPin ds && IndHeads.blocksOk ds genBlocks
 
 def genTabL (ph : List (Name × Head)) : List (Name × Head) := preTabL ++ ph
 def genTab (ph : List (Name × Head)) : Tab := fun n => (genTabL ph).lookup n
@@ -87,7 +100,7 @@ include acc hnat
 theorem preSem (hpre : preOk ds = true) : ∀ p ∈ preTabL, HeadSem M p.1 p.2 := by
   simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
   obtain ⟨⟨⟨hd, -⟩, -⟩, hbl⟩ := hpre
-  have hind : IndStored env (IndHeads.blockHeads NanoLDen.blocksL) :=
+  have hind : IndStored env (IndHeads.blockHeads genBlocks) :=
     IndHeads.indStored_blocks V acc hbl (by decide +kernel)
   obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
   intro p hp
@@ -99,7 +112,7 @@ theorem preSem (hpre : preOk ds = true) : ∀ p ∈ preTabL, HeadSem M p.1 p.2 :
   · exact headSem_defn acc M (of_hasDefn (hd p hd'))
       (List.all_eq_true.mp (show preDefs.all (fun p => headSc p.2) = true by decide +kernel) p hd')
   · exact headSem_ind M (hind p hi)
-      (List.all_eq_true.mp (show (IndHeads.blockHeads NanoLDen.blocksL).all (fun p => headSc p.2) = true by
+      (List.all_eq_true.mp (show (IndHeads.blockHeads genBlocks).all (fun p => headSc p.2) = true by
         decide +kernel) p hi)
 
 /-- **`TabOk` from the stream check** -/

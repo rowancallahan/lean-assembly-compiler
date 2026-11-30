@@ -5,6 +5,7 @@ bridge/_tmp/gen/; then run accept_gen.sh (the con-leche binary). NOT proofs. -/
 import Bridge.Gen.Write
 import Bridge.Gen.Prog
 import Bridge.Gen.Check
+import Bridge.Gen.LiftRef
 import Bridge.Main
 open ConLeche ConLeche.Frontend Bridge.Gen Bridge.Real Bridge.Real.Engine
 
@@ -44,13 +45,17 @@ def srcs : List (String × String) :=
    ("ite", "def m (x : List UInt8) : List UInt8 :=\n  put [] (if rd x 0 < 5 then 1 else 2)\n"),
    ("len", "def m (x : List UInt8) : List UInt8 :=\n  put [] (len x)\n"),
    ("sub", "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 - 3)\n"),
-   ("let", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; put [] (y * 3 + y)\n")]
+   ("let", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; put [] (y * 3 + y)\n"),
+   ("let2", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; let z := y * y; put (put [] z) (z + y)\n"),
+   ("pairret", "def g (a : UInt64) : UInt64 × UInt64 := (a + 1, a * 2)\ndef m (x : List UInt8) : List UInt8 := let (u, v) := g (rd x 0); put [] (u + v)\n"),
+   ("loopl", "def lp : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => let b := a + rd x 0; lp n x (b * 2)\ndef m (x : List UInt8) : List UInt8 := put [] (lp 3 x (rd x 1))\n"),
+   ("pair", "def m (x : List UInt8) : List UInt8 := let (u, v) := (rd x 0, 3); put [] (u * v + u)\n")]
 
 def main' : IO Unit := do
   let pre ← preludeLines
   for (tag, s) in srcs do
     match ExprSpec.emitXs s.toUTF8.toList with
-    | .ok o => runOne pre tag o liftId
+    | .ok o => runOne pre tag o (liftRef o)
     | .error _ => IO.println s!"[{tag}] emit failed"
   runOne pre "calls" NanoC.oC liftId
   runOne pre "loop" NanoF.oF liftId

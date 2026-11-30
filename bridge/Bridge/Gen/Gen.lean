@@ -32,13 +32,19 @@ def lamV : List Expr → Expr → Expr
   | [], b => b
   | t :: ts, b => .lam t (lamV ts b) ⟨.never⟩
 
+/-- the universe of a value type as the engine infers it: `Prod.{0,0} A B : Sort (max 1 1)` (the instantiated
+declared sort of `Prod`), every other value type `Sort 1` -/
+def tyLevel : X → Level
+  | .app (.app (.c "Prod" _) _) _ => .max (.succ .zero) (.succ .zero)
+  | _ => .succ .zero
+
 /-- the engine's view of an equation; its statement is the stored record's type -/
 def Eqn.thm (q : Eqn) : Thm :=
-  ⟨trName q.name, q.ctx.map tr, .succ .zero, tr q.res, tr q.lhs, tr q.rhs⟩
+  ⟨trName q.name, q.ctx.map tr, tyLevel q.res, tr q.res, tr q.lhs, tr q.rhs⟩
 
-/-- the proof term `fun ctx => @Eq.refl.{1} res lhs` -/
+/-- the proof term `fun ctx => @Eq.refl.{u} res lhs` -/
 def Eqn.proof (q : Eqn) : Expr :=
-  lamV (q.ctx.map tr) (apps (.const eqNameE [.succ .zero]) [tr q.res, tr q.lhs])
+  lamV (q.ctx.map tr) (apps (.const eqNameE [tyLevel q.res]) [tr q.res, tr q.lhs])
 
 def Defn.decl (d : Defn) (h : Nat) : Declaration :=
   .defnDecl ⟨trName d.name, [], tr d.ty⟩ (tr d.val) (.regular h)
