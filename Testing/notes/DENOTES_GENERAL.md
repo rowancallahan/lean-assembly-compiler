@@ -289,3 +289,9 @@ Remaining fields:
 * `bin` (7 ops): `br_*64` + Nat ops on literals + `% 2^64` (generalized `conv_modG`);
 * `ite` (`<`, `==`, on UInt64/Nat), `mk`, `nil`;
 * prims (`rd i`, `len`, `len'`, `put o`, buffers).
+* **Milestone `Bridge.GenMain.general_frag`**: the general theorem for the proved fragment, with no per-rule
+  hypotheses. The fragment is variables, `let`, literals, UInt64 `+`/`*`, `[]`, calls and fuel loops.
+  - Hypotheses are about the stream and program only: acceptance, `natPin`, `TabOk`/`EqsOk`, `ThmsOk`, `ProgOk`, the
+    main's shape check, and typing of value encodings (`hty`).
+  - `GenR.outside` lists what is not yet covered (`ite`, pairs, prims). Each enters by proving its `Cases` field and
+    removing its name from `outside`.
