@@ -12,6 +12,7 @@ import Bridge.GenTabs
 import Bridge.Gen.EqHead
 import Bridge.Gen.Check
 import Bridge.Gen.Prog
+import Bridge.GenNames
 
 namespace Bridge.Gen
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
@@ -46,11 +47,9 @@ def eqHeadOk : Bool := GenTabs.headsX.all fun p => p.1 != nm "Eq" || p.2 == eqHe
 def fragTabL (ph : List (Name × Head)) : List (Name × Head) := fragPre ++ ph
 def fragTab (ph : List (Name × Head)) : Tab := fun n => (fragTabL ph).lookup n
 
-/-- an aux equation's def name (`k.<hash>.eq` ↦ `k.<hash>`, `kb.<hash>.eq` ↦ `kb.<hash>`) -/
-def auxName? : Name → Option Name
-  | .str (.str (.str .anonymous "k") h) "eq" => some (.str (.str .anonymous "k") h)
-  | .str (.str (.str .anonymous "kb") h) "eq" => some (.str (.str .anonymous "kb") h)
-  | _ => none
+/-- an aux equation's def name (`<aux>.eq` ↦ `<aux>`, for the position names `d.k.<i>`, `d.kbt.<i>`, `d.kbe.<i>`;
+`GenNorm.auxNameOf?`) -/
+def auxName? (n : Name) : Option Name := auxNameOf? n
 
 /-- the last argument of an application spine -/
 def lastArg : Expr → Option Expr
@@ -108,19 +107,19 @@ def kbOkB (tab : Tab) (thms : List Thm) : Bool :=
 
 /-! ## the program checks (Bool) -/
 
-def bodyOkB (sig : String → Option (List Sh × Sh)) (kf : Nat) (ps : List Sh) (res : Sh) (b : X) : Bool :=
+def bodyOkB (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) (ps : List Sh) (res : Sh) (b : X) : Bool :=
   (noNC b && xsh sig kf ps.reverse b == some res) ||
   match b with
-  | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s) =>
+  | .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) =>
     fi + 1 == ps.length && ps.head? == some .nt && noNC z && noNC s && xsh sig kf ps.reverse z == some res &&
-      xsh sig kf (.nt :: ps.reverse) s == some res && sc ps.length (N ps.reverse z) &&
-      sc (ps.length + 1) (N (.nt :: ps.reverse) s)
+      xsh sig kf (.nt :: ps.reverse) s == some res && sc ps.length (N d (loopZPos ls Mo fi) ps.reverse z) &&
+      sc (ps.length + 1) (N d (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s)
   | _ => false
 
 def entryOkB (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : Bool :=
   match sigTy e.2.1 with
   | some (ps, res) => match strip ps.length e.2.2 with
-    | some b => xsh sig kf ps.reverse b == some res && bodyOkB sig kf ps res b
+    | some b => xsh sig kf ps.reverse b == some res && bodyOkB sig kf (trName e.1) ps res b
     | none => false
   | none => false
 
@@ -195,7 +194,7 @@ theorem htabE_frag (ph : List (Name × Head)) :
   simp only [fragTab, fragTabL, fragPre, List.append_assoc]
   exact lookup_append_some _ h
 
-theorem bodyOk_of {sig kf ps res b} (h : bodyOkB sig kf ps res b = true) : BodyOk sig kf ps res b := by
+theorem bodyOk_of {sig kf d ps res b} (h : bodyOkB sig kf d ps res b = true) : BodyOk sig kf d ps res b := by
   unfold bodyOkB at h
   rcases Bool.or_eq_true_iff.mp h with h | h
   · simp only [Bool.and_eq_true, beq_iff_eq] at h; exact .inl h
@@ -213,7 +212,7 @@ theorem progOk_of {kf : Nat} {o : List (String × X × X)} (h : progOkB kf o = t
   obtain ⟨⟨⟨hent, hprim⟩, hres⟩, -⟩ := h
   have entry : ∀ n ty body, o.lookup n = some (ty, body) →
       ∃ ps res b, sigTy ty = some (ps, res) ∧ strip ps.length body = some b ∧
-        xsh (sigOf o) kf ps.reverse b = some res ∧ BodyOk (sigOf o) kf ps res b := by
+        xsh (sigOf o) kf ps.reverse b = some res ∧ BodyOk (sigOf o) kf (trName n) ps res b := by
     intro n ty body hl
     have he := hent _ (lookup_mem hl)
     simp only [entryOkB] at he

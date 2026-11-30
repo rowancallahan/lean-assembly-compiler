@@ -13,7 +13,7 @@ def isAuxName : Name → Bool
   | _ => false
 
 /-- an aux equation's def name (`<aux>.eq` ↦ `<aux>`) -/
-def auxName? : Name → Option Name
+def auxNameOf? : Name → Option Name
   | .str n "eq" => if isAuxName n then some n else none
   | _ => none
 
@@ -26,21 +26,21 @@ theorem isAt_inj {d : Name} {j j' : Nat} {n : Name} (h : IsAt d j n) (h' : IsAt 
   rcases h with rfl | rfl | rfl <;> rcases h' with h' | h' | h' <;> simp at h' <;> first | exact h' | exact key h' | skip
 
 /-- the aux names of a list of equations -/
-def AN (l : List Thm) : List Name := l.filterMap fun t => auxName? t.n
+def AN (l : List Thm) : List Name := l.filterMap fun t => auxNameOf? t.n
 
 theorem AN_append (l1 l2 : List Thm) : AN (l1 ++ l2) = AN l1 ++ AN l2 := List.filterMap_append
 
-theorem auxName_kname (d : Name) (i : Nat) : auxName? ((kname d i).str "eq") = some (kname d i) := by
-  simp [auxName?, isAuxName, kname]
-theorem auxName_kbname (d : Name) (i : Nat) (b : Bool) : auxName? ((kbname d i b).str "eq") = some (kbname d i b) := by
-  cases b <;> simp [auxName?, isAuxName, kbname]
+theorem auxName_kname (d : Name) (i : Nat) : auxNameOf? ((kname d i).str "eq") = some (kname d i) := by
+  simp [auxNameOf?, isAuxName, kname]
+theorem auxName_kbname (d : Name) (i : Nat) (b : Bool) : auxNameOf? ((kbname d i b).str "eq") = some (kbname d i b) := by
+  cases b <;> simp [auxNameOf?, isAuxName, kbname]
 
 theorem AN_auxThm (n : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) (l : List Thm) :
-    AN (auxThm n Ts S rhs :: l) = ((auxName? (n.str "eq")).toList) ++ AN l := by
-  simp only [AN, List.filterMap_cons, auxThm]; cases auxName? (n.str "eq") <;> rfl
+    AN (auxThm n Ts S rhs :: l) = ((auxNameOf? (n.str "eq")).toList) ++ AN l := by
+  simp only [AN, List.filterMap_cons, auxThm]; cases auxNameOf? (n.str "eq") <;> rfl
 theorem AN_casesThm (n : Name) (Γ : List Sh) (a b S : Sh) (rhs : Expr) (l : List Thm) :
-    AN (casesThm n Γ a b S rhs :: l) = ((auxName? (n.str "eq")).toList) ++ AN l := by
-  simp only [AN, List.filterMap_cons, casesThm]; cases auxName? (n.str "eq") <;> rfl
+    AN (casesThm n Γ a b S rhs :: l) = ((auxNameOf? (n.str "eq")).toList) ++ AN l := by
+  simp only [AN, List.filterMap_cons, casesThm]; cases auxNameOf? (n.str "eq") <;> rfl
 theorem shN_ne_eq : ∀ s : Sh, shN s ≠ "eq"
   | .uw | .nt | .ls | .bf => by decide
   | .p a b => by
@@ -48,8 +48,8 @@ theorem shN_ne_eq : ∀ s : Sh, shN s ≠ "eq"
     have := congrArg String.toList h
     simp [shN] at this
 
-theorem auxName_str {n : Name} {s : String} (h : s ≠ "eq") : auxName? (.str n s) = none := by
-  unfold auxName?; split
+theorem auxName_str {n : Name} {s : String} (h : s ≠ "eq") : auxNameOf? (.str n s) = none := by
+  unfold auxNameOf?; split
   · rename_i heq; cases heq; exact absurd rfl h
   · rfl
 
@@ -196,8 +196,8 @@ theorem splitDots_nodot : ∀ (acc cs : List Char), '.' ∉ cs → splitDots acc
 theorem trName_nodot {s : String} (h : '.' ∉ s.toList) : trName s = .str .anonymous s := by
   unfold trName; rw [splitDots_nodot [] _ h]; simp
 
-theorem auxName_one (s : String) : auxName? ((Name.str .anonymous s).str "eq") = none := by
-  simp [auxName?, isAuxName]
+theorem auxName_one (s : String) : auxNameOf? ((Name.str .anonymous s).str "eq") = none := by
+  simp [auxNameOf?, isAuxName]
 
 /-- per def: the aux names are distinct and at that def -/
 theorem defNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (e : String × X × X)
