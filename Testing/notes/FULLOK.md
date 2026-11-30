@@ -1,17 +1,40 @@
 # FullOk — SHARED TARGET (keep_round1_fullok; Close/FullOkEv.lean)
 
-For `emitXs src = .ok o`, `o' := renameProg o`, each owner proves ONE slice (all in `Bridge.Close`):
+Maintained by FULLOK-LEAD (merges into keep_round1_fullok go through FULLOK-LEAD; owners push to their own branch,
+merged with origin/keep_round1_fullok, and report sha + theorem names). Updated 2026-11-30.
 
-| slice | statement | owner | status |
+Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o` (ALT-C), from
+`Ev2 fun K kf => FullOk K kf (renameProg o)` (`fullOkEv_of_kinds`, EXPR-1, DONE). `o' := renameProg o`.
+`Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. Statements FullOk / KindOk / LpOk / Ev2 are FROZEN.
+
+## Slices
+
+| slice | statement | owner | branch @ sha | status | open inputs |
+|---|---|---|---|---|---|
+| it  | `itSlice o'` | EXPR-1 | keep_round1_fullok @1c77819 | DONE | — |
+| aux | `aux_slice` (Close/FullPEv) | CLOSE-PORT | keep_round1_fullok-auxcs2 @60f88fc, MERGED into fullok (EXPR-1) | DONE | — |
+| cs  | `cs_slice` (Close/FullPEv) | CLOSE-PORT | same | DONE | — |
+| pd  | `Ev2 fun K kf => KindOk K kf o' RK.isPd`  | ALT-A (slice) + ENTRY-SRC (`Ev2 PdNokTy`) | keep_round1_fullok-pd2 @ee1c73c (`pdSlice_emit`), keep_round1_fullok-pd3 @183cae6 (`emitXs_pdNokTy_of`, `pdSlice_of`) | proved modulo entryAnn of o' | GEN-FACTS `emitXs_ann_ren` (@b833b85, landed) — last step: one owner TBD |
+| lp  | `Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @b6e5560 | `lpOk_emitXs` proved from LpParts groups | see below |
+
+## lp groups (ALT-C `LpParts`, Close/FullLp*)
+
+| group | status | input | owner of input |
 |---|---|---|---|
-| aux | `aux_slice` (Close/FullPEv) | CLOSE-PORT | DONE |
-| cs  | `cs_slice` (Close/FullPEv) | CLOSE-PORT | DONE |
-| pd  | `Ev2 fun K kf => KindOk K kf o' RK.isPd`  | ALT-A (ENTRY-SRC: hty, haux) | open |
-| it  | `itSlice o'` | EXPR-1 | DONE |
-| lp  | `Ev2 fun K kf => LpOk K kf o'` | ALT-C | open |
+| N, H, S, A | proved (FullLpN/H/S/A) | — | — |
+| C | open | `emitXs_loop_selfOk'` (keep_round1_gen-facts @84c1829) merged into fullok | FULLOK-LEAD (merge) |
+| T | FullLpT proved from annOk / DdAll / AuxIte of the renamed arms | those three on the renamed loop arms, kf ≥ kf0 | GEN-FACTS |
+| K | `lpPartsK_full` proved from hkS, hdBs, hsA, hcl; hsA/hcl proved (FullLpK2) | `hkS` (kindB at lpT of the succ arm's aux records, large K) | CLOSE-PORT (assigned; corollary of aux_full/cs_full) |
+| K |  | `hdBs` (hdB (lpT o kf) on the heads of lpSAux records) | ALT-A asked; fallback CLOSE-PORT / CLOSE-B |
+| — | `hprog : ∃ kf0, ∀ kf ≥ kf0, progOkB kf o'` | ENTRY-SRC progCk facts | ENTRY-SRC |
 
-`Ev2 P := ∃ kf0, ∀ kf ≥ kf0, ∃ K0, ∀ K ≥ K0, P K kf`. `fullOkEv_of_kinds` gives `Ev2 fun K kf => FullOk K kf o'`
-(EXPR-1, DONE). With DFOrder at those fuels this yields `SufOften o` (ALT-C: `allSuf_of_order`).
+Open statement issue: `lpOk_emitXs`'s `hparts` is `∀ kf`, inputs hold for `kf ≥ kf0` only (ALT-C to restrict).
+
+## Merge queue into keep_round1_fullok
+
+1. keep_round1_progck-alt-c-fullok (ff) + keep_round1_gen-facts (lakefile roots unioned) — building.
+2. keep_round1_fullok-pd3 (contains nok-complete, pd-inputs).
+3. ~~keep_round1_fullok-auxcs~~ auxcs2 @60f88fc merged by EXPR-1 (BridgeReal 780 jobs green).
 
 # FullOk assembly (EXPR-1) — obligation map
 
