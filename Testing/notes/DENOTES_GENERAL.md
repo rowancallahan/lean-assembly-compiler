@@ -244,3 +244,27 @@ Next, in order:
 3. `R` over `substB`/`N`, and `Cases` from the library lemmas (lit, + * -, <, rd 0, len, ite, call, let, cases, loops).
 4. The generator `gen o` + `GenOk`, and `TabOk`/`ThmsOk` from it.
 5. New ops: `==` ite, `&&&`/`|||`, shifts, `rd x i`, `put o`, buffers.
+
+## 7. Interface between DENOTES-3 (normalizer, proof) and DENOTES-4 (generator, GenOk) — proposal
+`bridge/Bridge/GenNorm.lean` (DENOTES-3) defines:
+* `N (tys : List Expr) (e : X) : Expr`: pure and λ-free. `tys` = static env types, innermost first.
+  - `.lt _ t v b` ↦ `apps (.const (kname tys e) []) (bvars tys ++ [N tys v])`;
+  - `Prod.casesOn A B M v (λ T1. λ T2. body)` ↦ `apps (kname…) (bvars ++ [Prod.fst A B (N v), Prod.snd A B (N v)])`;
+  - otherwise as `tr`.
+  - `bvars tys = [.bvar (n-1), …, .bvar 0]` (outermost first).
+* `kname tys e : Name`: content-addressed (`k.<hash>`). A collision only makes GenOk fail, never unsoundness.
+* `auxThms tys e : List Thm` (the engine's `Thm`): every aux equation reachable in `e`. For a let:
+  `⟨kname_eq, (tr t :: tys).reverse, L1, S, apps (kname) bvars', N (tr t :: tys) b⟩`. `S` is computed by `infer`.
+* `defThms o : List Thm`. Per def `n` (params `Ps`, body `b`): `n_eq : ∀ ps, n ps = N Ps b`. A fuel loop (body
+  `Nat.casesOn M (bv fuel) z (λ s)`) gives `n_zero`/`n_succ` (as `lp_zero`/`lp_succ`) instead.
+* `allThms o := NanoLDen.thmsP ++ defThms o ++ aux`. `tabG o` = `NanoLDen.tab` plus heads for each def (from `tr ty`)
+  and each `kname`.
+
+DENOTES-4 provides `gen o : Array Declaration`:
+* the prelude records;
+* every emitted def with its ORIGINAL value, `defnDecl n [] (tr ty) (tr val)`;
+* every aux def, `defnDecl k [] (piV Ts S) (lamV Ts rhs)`;
+* every `t ∈ allThms o` as `thmDecl ⟨t.n, [], t.stmt⟩ (Eq.refl …)`.
+
+DENOTES-4 also provides `GenOk o ds : Bool` (every `allThms` record present, as `recsOk*`, && `natPin` && `blocksOk`),
+with `TabOk`/`ThmsOk` derived from it as in `NanoLetDen`.
