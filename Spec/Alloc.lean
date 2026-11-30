@@ -108,7 +108,8 @@ Zeroing the rest of the output block is deferred (owner). `CompileCorrect → Co
 def KeptRegisters (machine : Machine) (startState finishState : machine.State) : Prop :=
   ∀ r ∈ machine.mapping.kept, (machine.observe finishState).register r = (machine.observe startState).register r
 
-/-- `CompileRunsWeak` plus (2) kept registers, (3) configured, (4) only the result prefix of the output block may change -/
+/-- `CompileRunsWeak` plus (2) kept registers, (3) configured, (4) only the result prefix of the output block may change,
+(5) the finish state is Halted -/
 def CompileRuns {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
@@ -127,7 +128,7 @@ def CompileRuns {P : Type} [Program P] (machine : Machine) (compile : P → Opti
       Halted machine finishState
 
 /-- `CompileCorrectWeak` plus (1) the length register, (2) kept registers, (3) configured, (4) only the result prefix of
-the output block and the work block may change -/
+the output block and the work block may change, (5) the finish state is Halted -/
 def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
