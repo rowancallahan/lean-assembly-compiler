@@ -362,3 +362,13 @@ Goal: for every source the front end accepts, the emitted table `o = emitAll …
 - Gaps: `sc n (N Γ x)` for loop bodies (a scope lemma for `GenNorm.N`); a CONTINUE has shape none in `emit` but the
   def's result in `xsh`, so a non-tail CONTINUE at another shape would need a guard in `emit` (C's output unchanged);
   fuel `kf` from the term size via `xsh_mono`. Estimate 1000–1500 lines.
+
+## 11. GenOkF's syntactic half at the back-end entry (lead: option A2)
+The back-end entry and DENOTES-4's `general_gen_frag` stay as TWO per-Expr Bool hypotheses, both checked per Expr:
+`chkD e = true` (Chk.lean; gives `entryD_*`) and `progOkB kf e = true ∧ sigFlatB e = true` (bridge Gen/Frag
+@8c43e44; the syntactic part of `GenOkF`, main's `xsh` included). Folding them into one Bool adds no assurance,
+because both are Lean Bools, and one module stating both would make the bridge package build the compiler-proof
+closure (Chk → Entry → EvSem → MachExpr).
+Later (ROADMAP): (B) the check in the bootstrap subset, run by the compiled code, with a proof that it equals
+`progOkB`. That needs D = decProg proved (still only tested, §9), ~800 subset lines plus a proof of that kind.
+Also the front-end version, §10.
