@@ -19,6 +19,7 @@ import Nano.Expr.EntrySrc
 import Bridge.Gen.Frag
 import Bridge.Close.Final
 import Bridge.Close.ProgCkEmit
+import Bridge.Close.ProgCkSuf
 import Bridge.Close.Prelude
 
 namespace Joint
@@ -159,6 +160,27 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
 
+/-- **`nano_close` with the fuels chosen inside** (ENTRY-SRC): the one program hypothesis is `Close.SufOften o`, i.e.
+`ProgCkE`'s `allSuf` conjunct at arbitrarily large fuels; the other conjuncts of `ProgCkE` hold for every accepted
+program from some fuel on (`ProgCkFacts.emitXs_progCk_facts_ev`, `Close.progCkE_of_suf`). -/
+theorem nano_close_suf (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
+    (hemit : emitXs src = .ok o)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
+    (hsuf : Close.SufOften o) :
+    ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
+      (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        Ev (progOf o) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
+        memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Finishes machine startState call v finishState) ∧
+        DenotesMainV M inp v := by
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
+  exact ⟨kf, nano_close V H src hemit hpre hE⟩
+
 /-- `nano_close` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
 evaluates), without using the ∀-program lemmas. -/
 theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
@@ -207,6 +229,27 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
       obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
       obtain ⟨Y, dY⟩ := henc v φ ρ
       exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
+
+/-- **`nano_close_loaded` with the fuels chosen inside** (ENTRY-SRC): the one program hypothesis is `Close.SufOften o`, i.e.
+`ProgCkE`'s `allSuf` conjunct at arbitrarily large fuels; the other conjuncts of `ProgCkE` hold for every accepted
+program from some fuel on (`ProgCkFacts.emitXs_progCk_facts_ev`, `Close.progCkE_of_suf`). -/
+theorem nano_close_loaded_suf (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
+    (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
+    (hsuf : Close.SufOften o) :
+    ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
+      (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        Ev (progOf o) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
+        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Finishes machine startState call v finishState) ∧
+        DenotesMainV M inp v := by
+  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit hsuf
+  exact ⟨kf, nano_close_loaded V H src hemit hpre hE⟩
 
 /-- `nano_close_loaded` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
 evaluates), without using the ∀-program lemmas. -/

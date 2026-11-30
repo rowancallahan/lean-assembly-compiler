@@ -25,9 +25,9 @@ theorem progCkE_of_suf {src : List UInt8} {o : List (String × X × X)} (h : emi
   obtain ⟨kf, hkf, hK⟩ := hs kf0
   obtain ⟨K0, hf⟩ := hev kf hkf
   obtain ⟨K, hK0, hsuf⟩ := hK K0
-  obtain ⟨h1, h2, h3, h4⟩ := hf K hK0
+  obtain ⟨h1, -, h3, h4⟩ := hf K hK0
   refine ⟨K, kf, ?_⟩
   simp only [ProgCkE, Bool.and_eq_true]
-  exact ⟨⟨⟨⟨hsuf, h4⟩, h1⟩, h2⟩, h3⟩
+  exact ⟨⟨⟨hsuf, h4⟩, h1⟩, h3⟩
 
 end Bridge.Close
