@@ -52,3 +52,5 @@ toolchains unchanged). The older `keep_round1_halt` / `-halt-sail` are supersede
 * 10:38 Main green (S5): Joint, JointCloseDM, JointCloseSail with Halted via Finishes; std axioms.
 * 11:07 leanchecker --fresh JointCloseDM and JointCloseSail: rc 0 each (S5, 4.35.0-rc3). Rebased onto e00c89f as keep_round1_halt3 (1c1da69).
   PIPE-4 is running the five clean steps on halt3; S5 is running Main + leanchecker on halt3-sail bc6e474.
+* Clean five steps on halt3 @9c7bf7c (PIPE-9): ALL PASS (BridgeReal, CloseE2E 16/16, Joint 1032 jobs, std axioms on the
+  8 headline theorems, leanchecker --fresh Joint / JointLean exit 0). FINAL_STATUS updated; green and final fast-forwarded.
