@@ -19,7 +19,7 @@ Maintained by INTEGRATOR.
 | keep_round1_progck-alt-b-green | ecb3519 | Close/Prefix.lean (equality dedup), ShNInj.lean, RecNodup.lean (`recNames_emitXs`); ProgCkSplit.lean (alt-b-pn2 42b5cdae, adapted to `ProgCk0`) |
 | keep_round1_gen-facts | 9b7910e | Gen/RenProg (`emitXs_ren_prog`, no side hypothesis), ShapeB (`emitXs_shapeB_ren`), ProgMono, EmitScope; Close/NGood, ItClosed, ItTab, LoopNoC; brings pathnames 6382cc54 (reserved ∋ instDecidableEqBool) |
 | keep_round1_progck-facts, -align | 6f05eabc, b2f8e702 | ENTRY-SRC: Gen/ProgCkFacts (`emitXs_progCk_facts`, `_ev`), Close/ProgCkSuf (`SufE`, `SufOften`, `progCkE_of_suf`) |
-| keep_round1_progck-alt-c-green | 012f0a52 | ALT-C on green: Close/Avoid*.lean (13 files), ALT-B's LoopAvoid; `allSuf_prog`, `avoidP_ren`, `allSuf_emitXs'` |
+| keep_round1_progck-alt-c-green, -greenc | 012f0a52, 4dc5c615 | ALT-C on green: Close/Avoid*.lean (13 files), ALT-B's LoopAvoid, LoopSuf; `allSuf_prog`, `avoidP_ren`, `allSuf_emitXs'`, `allSuf_emitXs_full` |
 
 Integration files (INTEGRATOR): Close/ProgCkEmit.lean (`ProgCkE`, `progCkN_of_emit`); `progCkE_of_suf` adapted to the 4-conjunct `ProgCkE`; `ProgCk0'`/`ProgCk'`/`ProgCkN'` in
 Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + CLOSE-B's 5th conjunct.
@@ -35,11 +35,13 @@ from a CLEAN `.lake/build`.
 * bb690993: all five pass (PIPE-4 one sequential run; leanchecker also in INTEGRATOR's container).
   f82ecbb7, 5c29b66a, bbfeaf66: leanchecker exit 0 as well. The `ExprSpec.emit.eq_def` rejection reported at 445450a4 was a
   stale incrementally built `Correct.olean` in the reporter's tree; it does not reproduce on a clean build (CLOSE-PORT, PIPE-4).
-* 6bf0ed36 (+ gen-facts, ALT-C, ENTRY-SRC, the `_suf` wrappers): BridgeReal, CloseE2E 16/16, Joint, axioms of the six
-  theorems pass in INTEGRATOR's container; clean run + leanchecker: see the commit that fast-forwards green.
-* Main/JointCloseDM.lean / JointCloseSail.lean: S5 built both at f82ecbb7 on the 4.35 ARM packages
-  (`joint_close_dm`, `joint_close_sail`: std axioms). That needs S5's ARM packaging of Main/lakefile.toml +
-  lake-manifest.json (keep_round1_main-dm) and the JArmStepA fix (keep_round1_lean435), which are not on this branch.
+* 6bf0ed36 (+ gen-facts, ALT-C, ENTRY-SRC, the fuel-internal statements as wrappers): BridgeReal, CloseE2E 16/16, Joint, axioms
+  of the six theorems, `leanchecker --fresh Joint` exit 0 in INTEGRATOR's container; PIPE-8 clean run: BridgeReal, CloseE2E pass.
+* 555b8bcf (the fuel-internal statements become `nano_close` / `nano_close_loaded`): S5 built `joint_close_dm`,
+  `joint_close_sail` on the 4.35 ARM packages, std axioms.
+* Main/JointCloseDM.lean / JointCloseSail.lean need S5's ARM packaging of Main/lakefile.toml +
+  lake-manifest.json (keep_round1_main-dm) and the JArmStepA fix (keep_round1_lean435), which are not on this branch: Main/lakefile.toml stays ARM-free so that `lake build Joint` works from a bare
+  checkout (the ARM deps are path deps outside the repo). S5 is preparing Main/lakefile-arm.toml.
 
 ## Statement (Main/Joint.lean)
 
@@ -48,8 +50,8 @@ theorem nano_close (V) [SetTheory V] {machine} {compile}
     (H : CompileCorrect machine compile) (src : List UInt8) {o}
     (hemit : emitXs src = .ok o)
     {pre envPre} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkE K kf o = true) :
-    ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
+    (hsuf : Close.SufOften o) :
+    ∃ kf : Nat, ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ φ ρ, Denotes M.cval _ φ ρ (tr (genDef d).val) (M.cval (trName d.1) φ)) ∧
       ∀ compiled inp v startState call,
         compile ⟨src⟩ = some compiled → inp.length < 2^64 → NoCap src inp →
@@ -58,25 +60,28 @@ theorem nano_close (V) [SetTheory V] {machine} {compile}
         (∃ finishState, Finishes machine startState call v finishState) ∧ DenotesMainV M inp v
 ```
 
+`Close.SufOften o := ∀ kf1, ∃ kf, kf1 ≤ kf ∧ ∀ K1, ∃ K, K1 ≤ K ∧ SufE K kf o = true`; `SufE K kf o` is `ProgCkN`'s `allSuf`
+conjunct (on `renameProg o`, at fuels `K kf`). The fuels are chosen inside the proof (`Close.progCkE_of_suf`).
+
 `nano_close_loaded`: `CompileCorrectLoaded machine Xp Wp compile` and one more premise `LoaderMaps Xp Wp startState call compiled.code`.
-`nano_close_ck` / `nano_close_loaded_ck`: the same with `hprog : Close.ProgCkN K kf o = true` (the whole evaluable check).
-`nano_close_suf` / `nano_close_loaded_suf` (fuels chosen inside): `(hsuf : Close.SufOften o)` in place of `{K kf} hprog`,
-conclusion `∃ kf, ∃ M : Model V (envClose envPre kf (renameProg o)), …` with the same body.
-`SufOften o := ∀ kf1, ∃ kf, kf1 ≤ kf ∧ ∀ K1, ∃ K, K1 ≤ K ∧ SufE K kf o = true`, `SufE` = `ProgCkE`'s `allSuf` conjunct.
 `JointCloseDM.joint_close_dm` = `nano_close_loaded` at `Proven.Top.armDM`, `compileNano` (H := `C_correct_native_release_armDM`);
 `JointCloseSail.joint_close_sail` = `nano_close` at `Proven.Top.armSail`, `compileNano` (H := `C_correct_native_release_armSail`).
-Their hypotheses are exactly: `hemit : emitXs src = .ok o`, `hpre : Close.PreludeOk pre envPre`, `hprog : Close.ProgCkE K kf o = true`.
+Their hypotheses are exactly: `hemit : emitXs src = .ok o`, `hpre : Close.PreludeOk pre envPre`, `hsuf : Close.SufOften o`.
+
+Evaluable forms, at caller-given fuels `{K kf}` (no `∃ kf` in the conclusion):
+`nano_close_ck` / `nano_close_loaded_ck`: `hprog : Close.ProgCkE K kf o = true` (allSuf, fragThms ok, progOkB, kbOkB);
+`nano_close_ckN` / `nano_close_loaded_ckN`: `hprog : Close.ProgCkN K kf o = true` (the whole check CloseE2E.lean evaluates).
 
 ## Hypotheses: target vs now
 
 Target: only `Close.PreludeOk pre envPre` and `emitXs src = .ok o`.
-Beyond the target, in the `_suf` form: only `hsuf : Close.SufOften o` (allSuf at arbitrarily large fuels).
-In the `{K kf}` form: `hprog : Close.ProgCkE K kf o = true`, 4 conjuncts on `renameProg o`:
+Beyond the target: only `hsuf : Close.SufOften o` (`allSuf` at arbitrarily large fuels).
+In the `_ck` form: `hprog : Close.ProgCkE K kf o = true`, 4 conjuncts on `renameProg o`:
 
 | conjunct of ProgCkE | removed by | state |
 |---|---|---|
-| `allSuf …` (= `SufE`) | ALT-C `allSuf_emitXs'` (Close/AvoidSelf.lean): from `hk` (kindB of every non-loop record at the full table: EXPR-1 full-table typing / NOK-COMPLETE), `hlp` (`LpOk` per loop group), `hFL` (fragment constants ∈ `Calls.FL`: EXPR-1), `hdef` (no def name is a fragment constant: reserved) | lemma on the line; `hk`, `hlp`, `hFL`, `hdef` not yet proved for all programs |
-| `fragThms.all ok`, `progOkB kf`, `kbOkB` | ENTRY-SRC `emitXs_progCk_facts_ev` (for all kf ≥ kf0, K ≥ K0(kf)) | discharged in the `_suf` form (`progCkE_of_suf`) |
+| `allSuf …` (= `SufE`) | ALT-C `allSuf_emitXs'` (Close/AvoidSelf.lean): from `hk` (kindB of every non-loop record at the full table: EXPR-1 full-table typing / NOK-COMPLETE), `hlp` (`LpOk` per loop group), `hFL` (fragment constants ∈ `Calls.FL`: EXPR-1), `hdef` (no def name is a fragment constant: reserved) | lemma on the line (also `allSuf_emitXs_full`, Close/LoopSuf.lean: from `hk`, `hfull` (lpB at the full table), `hFL`); the inputs are not yet proved for all programs, in the "for all large K, kf" form `SufOften` needs. ALT-C assembles `sufOften_emitXs : emitXs src = .ok o → SufOften o`; when it lands, `hsuf` goes and the target is reached |
+| `fragThms.all ok`, `progOkB kf`, `kbOkB` | ENTRY-SRC `emitXs_progCk_facts_ev` (for all kf ≥ kf0, K ≥ K0(kf)) | discharged in `nano_close` (`progCkE_of_suf`) |
 
 Proved for every accepted program and substituted (`Close.progCkN_of_emit`): `(renDom o).all (∉ builtins)` (EXPR-1
 `emitXs_renDom`), `(recNames R).Nodup` (ALT-B `recNames_emitXs`), `shapeB` (GEN-FACTS `emitXs_shapeB_ren`), `sigFlatB`
