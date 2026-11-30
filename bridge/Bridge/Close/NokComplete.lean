@@ -14,6 +14,8 @@ import Bridge.Gen.XshOk
 import Bridge.Gen.Ann
 import Bridge.Gen.Local
 import Bridge.Close.Gen
+import Bridge.Gen.NamesOk
+import Bridge.Gen.AuxTab
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -802,6 +804,71 @@ theorem nok_complete' (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none �
     (h : xsh sig k Γ x = some s) (hnc : noNC x = true) (ht : KTab sig ph kf d i Γ x) (ha : annOk sig kf Γ x = true)
     (hdd : DdAll x) : ∃ K0, ∀ K, K0 ≤ K → nok sig kf K (closeTab ph) fragEqs d i Γ x = true :=
   nok_complete hdef hres hph (decX_ok hdef hres (closeTab_ext hph)) d hk h hnc ht ha hdd
+
+/-! ## program level -/
+
+/-- no program head is named like a `deqHeads` head, when no def is -/
+theorem progHeads_deq {kf : Nat} {o : List (String × X × X)}
+    (hnm : ∀ e ∈ o, trName e.1 ≠ NanoDen.nm "Decidable" ∧ trName e.1 ≠ NanoDen.nm "instDecidableEqBool") :
+    ∀ n, deqHeads.lookup n ≠ none → (Gen.progHeadsF kf o).lookup n = none := by
+  intro n hn
+  have hn' : n = NanoDen.nm "Decidable" ∨ n = NanoDen.nm "instDecidableEqBool" := by
+    refine Classical.byContradiction fun hc => hn (Gen.lookup_none_of fun p hp => ?_)
+    simp only [deqHeads, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact fun e => hc (.inl e.symm)
+    · exact fun e => hc (.inr e.symm)
+  refine Gen.lookup_none_of fun p hp => ?_
+  obtain ⟨m, h⟩ := p
+  unfold Gen.progHeadsF at hp
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨e, he, hpe⟩ := List.mem_filterMap.mp hp
+    cases hs : sigTy e.2.1 with
+    | none => simp [hs] at hpe
+    | some q =>
+      obtain ⟨ps, res⟩ := q
+      simp [hs] at hpe
+      obtain ⟨rfl, -⟩ := hpe
+      intro heq
+      obtain rfl : trName e.1 = n := heq
+      rcases hn' with h' | h'
+      · exact (hnm e he).1 h'
+      · exact (hnm e he).2 h'
+  · obtain ⟨t, -, ht⟩ := List.mem_filterMap.mp hp
+    have hia := Gen.isAux_of (Gen.auxHead_name ht)
+    intro heq
+    obtain rfl : m = n := heq
+    rcases hn' with rfl | rfl <;> exact absurd hia (by decide)
+
+/-- **a plain def's body**: `nok` at the record's position, at `closeTab` of the program heads -/
+theorem nok_plain {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesOk o)
+    (hmain : sigOf o "m" = some ([.ls], .ls)) (hsr : sigOf o "Prod.casesOn" = none ∧ sigOf o "ite" = none)
+    (hnm : ∀ e ∈ o, trName e.1 ≠ NanoDen.nm "Decidable" ∧ trName e.1 ≠ NanoDen.nm "instDecidableEqBool")
+    {n : String} {ty v : X} (he : (n, ty, v) ∈ o) (hok : Gen.entryOkB (sigOf o) kf (n, ty, v) = true)
+    (hann : Gen.Ann.entryAnn (sigOf o) kf (n, ty, v) = true)
+    {ps : List Sh} {res : Sh} {b : X} (hty : sigTy ty = some (ps, res)) (hs : strip ps.length v = some b)
+    (hnc : noNC b = true) (hdd : DdAll b) :
+    ∃ K0, ∀ K, K0 ≤ K →
+      nok (sigOf o) kf K (closeTab (Gen.progHeadsF kf o)) fragEqs (trName n) 0 ps.reverse b = true := by
+  obtain ⟨hnd, hinj, hA, -⟩ := hN.parts
+  have hdef := Gen.defTab_names (kf := kf) hN (fun p hp => by rw [hmain] at hp; cases hp; rfl)
+  have hx : xsh (sigOf o) kf ps.reverse b = some res := by
+    unfold Gen.entryOkB at hok
+    simp only [hty, hs, Bool.and_eq_true, beq_iff_eq] at hok
+    exact hok.1
+  have hK : KTab (sigOf o) (Gen.progHeadsF kf o) kf (trName n) 0 ps.reverse b := fun t ht m h hh =>
+    Gen.fragTab_aux hnd hinj hA t (List.mem_flatMap.2 ⟨_, he, (defEqs_plain hty hs hnc).2 t ht⟩) m h hh
+  have ha : annOk (sigOf o) kf ps.reverse b = true := by
+    unfold Gen.Ann.entryAnn at hann
+    simp only [hty, hs] at hann
+    unfold Gen.Ann.bodyAnn at hann
+    simp only [Bool.or_eq_true] at hann
+    rcases hann with h | h
+    · exact h
+    · split at h
+      · simp_all [ExprSpec.apps, noNC, outside]
+      · cases h
+  exact nok_complete' hdef hsr (progHeads_deq hnm) (trName n) (Nat.le_refl kf) hx hnc hK ha hdd
 
 end main
 
