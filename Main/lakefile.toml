@@ -13,6 +13,11 @@ name = "con-leche"
 git = "https://github.com/dwijayuda/con-leche"
 rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
 
+# DeepMind's AArch64 semantics (google-deepmind/code-verification @ b0f729a, sparse checkout next to the repo, NOT vendored; see Arm/apc/README.md)
+[[require]]
+name = "arm64"
+path = "../../deps/code-verification/arm64-semantics/Arm64"
+
 # nano's sources (one copy): the entry closure and the Expr modules the bridge imports
 [[lean_lib]]
 name = "NanoSrc"
@@ -27,7 +32,18 @@ srcDir = "../bridge"
 roots = ["Bridge.Gen.Frag"]
 globs = ["Bridge.+"]
 
+# the DeepMind back-end proof (Arm/apc: Apc.* middle layer files that Blocks import, and Blocks.*), sources from the same tree
+[[lean_lib]]
+name = "ApcSrc"
+srcDir = "../Arm/apc"
+globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mem8", "Apc.Agree"]
+
+[[lean_lib]]
+name = "BlocksSrc"
+srcDir = "../Arm/apc"
+globs = ["Blocks.+"]
+
 [[lean_lib]]
 name = "Joint"
 srcDir = "."
-roots = ["Joint"]
+roots = ["Joint", "JointDM"]

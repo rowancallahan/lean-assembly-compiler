@@ -89,3 +89,21 @@ The flags known there do not split a union; I could not read Sail's option list 
 | E | Port con-leche to 4.34.1 | everything on 4.34.1 | probe (copy, toolchain 4.34.1, `lake build ConLecheBase`): first errors are `Array/Std.HashMap.markLinear` missing (FEnv.lean:185, Scan/Types.lean:382, 4 errors) and one unsolved goal (Verify/Shift.lean:443); stopped after 3 failing jobs of 169, dependents unbuilt so the tail is unknown; guess 1-3 days, and diverges from upstream con-leche | con-leche's main theorem is about THEIR build; a port weakens the citation |
 | F | wait for Lean | nothing found: nightly 4.38 identical | unknown | none |
 Recommendation: A (ARM first) now; C only if RISC-V is wanted on one toolchain; E is the cheapest fallback to get everything on a single toolchain but touches the verified checker.
+
+## Upstream check (S5, 2026-11-30; shallow clones of rems-project/sail and riscv/sail-riscv in /tmp, nothing built, nothing edited)
+* **Sail has already fixed this, after our generator pin.** Our regenerated RISC-V model used Sail `97aa617` (2026-11-17). On the same branch (`sail2`), 2026-11-25:
+  `a320926` "Lean: initial version of a datatype splitting rewrite", `33f7e38` "Lean: partition large variants by prefix of constructor name",
+  `996bda4` "Lean: move datatype size limit to backend" (HEAD at the time of the check). The Lean backend's rewrite list now contains
+  `("split_datatype_constructors", [Int_arg 243])` (`src/sail_lean_backend/sail_plugin_lean.ml`; rewrite in `src/lib/rewrites.ml:4585`, the limit is exactly Lean's 243).
+* **What it does**: any `variant` with more than 243 constructors is partitioned by constructor-name prefix into sub-variants `<type>_<prefix>` (each <= 243) and the original
+  type becomes a variant of wrappers `Make_<type>_<prefix>`; every pattern and expression that uses an old constructor is rewritten to wrap it (`P_app`/`E_app` rewrites), at
+  Sail-AST level before code generation. It is automatic (no flag needed). So `instruction` (353 ctors) becomes about 2 nested inductives; semantics are the same program, only the
+  datatype shape changes. No hand edit of the generated model and no change to the sail-riscv source.
+* Sail HEAD still targets `lean4:v4.34.1` and lean-sail `v10` (`sail_plugin_lean.ml:97`, `lib_default_rev`), i.e. the same as our pinned model; the generated files should build
+  on 4.35 modulo whatever else 4.35 changes (unmeasured; our nano side showed only deprecations).
+* riscv/sail-riscv HEAD (2026-11-26 `e81a436`): no commit in the last 30 mentions Lean or splitting `ast`; it needs none (the fix is in Sail). Our pin is b7d1357 (2026-08-19).
+* **Route (recommended for RISC-V on 4.35, no hand edits)**: regenerate with Sail >= 996bda4 (`sail2`) + sail-riscv b7d1357 (same cmake target and flags as Testing/riscv/gen/PROVENANCE.md),
+  hash, record a new provenance row (generator commit changed, source unmodified), build on 4.35, rebuild the 38 files importing LeanRV64D. Effort: about 1-2 days
+  (opam/OCaml 5.2.1/z3 setup and a Sail build, regeneration, model build on 4.35 in hours, fixing any other 4.35 breakage in the generated text, re-running the importers;
+  risk: our proofs that unfold `execute`/`decode` may depend on the old flat `instruction` shape; we never name its constructors, so likely fine). This replaces option C/D above.
+  Not started (needs the owner's go-ahead for the opam/Sail toolchain installs).

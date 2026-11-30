@@ -753,3 +753,9 @@ if Nano/{Lexer,Parser,Ownership,Codegen,Main} compiler source uses anything outs
   equal Lean's own functions (or are a subset with equal values); nano's trusted defs may be rewritten to mirror them.
   Partial/stateful parser code: differential fuzz only; elaborator-dependent meaning: conservative rejection + fuzz.
   Work: Nano/LeanEquiv/, Testing/notes/LEAN_EQUIV.md.
+
+## Toolchain split (2026-11-30, owner decision via lead)
+* **RISC-V stays on Lean 4.34.1** until the `instruction` split lands: 4.35 refuses an inductive whose fielded constructors exceed tag 243 (`Testing/notes/LEAN435.md`;
+  the RISC-V `instruction` has 353). The fix exists upstream (Sail `split_datatype_constructors`, 2026-11-25): regenerate the model with Sail >= 996bda4 (about 1-2 days, new provenance row).
+* **ARM, DeepMind first, moves to 4.35** (con-leche's toolchain): `Blocks.ExprDM` builds on 4.35.0-rc3 (with the `e40_2` fix); the one-theorem composition `JointDM.joint_dm`
+  (Main/JointDM.lean on keep_round1_main-dm) = `Joint.joint_gen_loaded` + `C_correct_native_release_armDM`. Sail ARM follows (`Armv9Core` builds on 4.35).
