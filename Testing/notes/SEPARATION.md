@@ -103,3 +103,12 @@ main denotes.
   5. CloseE2E: PASS, 36 s. 16/16 programs `ProgCkN true; ProgCkE true`; `PreOk true`; closePre 2451 declarations,
      which install 2837 constants (check 6).
   ALL 7 CHECKS PASS on @092d2947, i.e. on 5d2cffd6 + separation.
+* **Rebased onto halt3** (`keep_round1_halt3` @1c1da69) as `keep_round1_separation2`; the rebase was clean, and the
+  incremental `lake build Joint` passes. On @d9ce5f9e (ALT-A, incremental build; checker binaries from the rc3
+  toolchain; con-leche 3b37939f built from the package):
+  * (6) `REEXPORT=1 check_prelude.sh` with the pins in the script: tinyg and PreludeX sha ok; the re-export
+    reproduces tinyg.ndjson; "PreludeOk: acc ACCEPTED (2837 constants, 2451 declarations), ok PreOk = true"; exit 0.
+  * (7) `check_theorem.sh … nano_correct`: axioms standard; `leanchecker --fresh Joint` exit 0 (8m12); export
+    14,036,137 lines (sha256 `124c3c5d…`); `con-leche --verified` accepted 41,839 declarations (check 65.8 s,
+    peak 1.58 GiB); exit 0.
+  * (1)–(5): requested from PIPE-4 on @d9ce5f9e.
