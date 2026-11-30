@@ -4,6 +4,7 @@ needs; they come from the token stream in source order (= the IR's pre-order): `
 and the def names / parameter shapes (`DefI`). -/
 import Nano.Parser.ParSpec
 import Nano.Parser.NumSpec
+import Nano.Lexer.DsSpec
 namespace ExprSpec
 open ParSpec
 
@@ -338,7 +339,7 @@ theorem natList_eq (ks ws : List Nat) (da : DefA) (s : Nat) (hs : s ≤ da.nslot
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
   n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
-    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend"]
+    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/
@@ -358,15 +359,48 @@ def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd �
 def emitAll (ds : List DefI) (ks ws : List Nat) (i : Nat) (as : List DefA) (st : Sd) : Option (List (String × X × X)) :=
   emitAllL ds i (as.map (natList ks ws)) as st
 
+def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
+  "HShiftRight.hShiftRight"]
+def primNames : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+/-- the constant names `Ev`'s rules read -/
+def fragNames : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil"] ++ binNames ++
+  primNames
+
+/-- the decidable form of `NamesOK` -/
+def namesB (e : List (String × X × X)) : Bool := (e.map (·.1)).all fun n => !(fragNames.contains n)
+
+/-- an `ite`'s decision term is the emitter's (`iteX`): `<` with the operands' leading unused `let`s dropped, or
+`instDecidableEqBool` on the `Eq`'s sides -/
+def ddShapeB : X → X → Bool
+  | .app (.app (.app (.app (.c "LT.lt" _) _) _) a) b, .app (.app (.c dn []) a') b' =>
+    (dn == "UInt64.decLt" || dn == "Nat.decLt") && a' == a.dropHead && b' == b.dropHead
+  | .app (.app (.app (.c "Eq" _) _) q) tt, .app (.app (.c "instDecidableEqBool" []) q') tt' => q' == q && tt' == tt
+  | _, _ => false
+
+/-- every `ite` node (through applications, `let` values / bodies, `λ` bodies) has the emitter's decision term -/
+def ddAllB : X → Bool
+  | .app (.app (.app (.app (.app (.c "ite" _) T) c) dd) t) f =>
+    ddShapeB c dd && ddAllB T && ddAllB c && ddAllB dd && ddAllB t && ddAllB f
+  | .app f a => ddAllB f && ddAllB a
+  | .lt _ _ v b => ddAllB v && ddAllB b
+  | .lam _ b => ddAllB b
+  | _ => true
+
 /-- the Exprs of a program text -/
 def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   let some ws := lexAll (src.length + 1) src | throw "lex"
-  let some toks := tokens ws | throw "tokens"
+  let some ts := DsSpec.ds ws | throw "desugar"
+  let some toks := tokens ts | throw "tokens"
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
+  unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
   if !NumSpec.numOkP as then throw "num"
   let some o := emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) | throw "emit"
   let ns := o.map (·.1)
-  if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names" else pure o
+  if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names"
+  unless namesB o do throw "frag names"
+  unless (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls) do throw "main sig"
+  unless o.all (fun e => ddAllB e.2.2) do throw "dd"
+  pure o
 
 /-- the S text of a program: one `D name type value` line per def -/
 def emitProg (src : List UInt8) : Except String String := do

@@ -186,7 +186,7 @@ theorem lookup_nodup : ∀ {o : List (String × X × X)} {n : String} {p : X × 
 
 theorem res_reserved : ∀ n ∈ resNames, reserved n = true := by
   intro n hn
-  simp only [resNames, binNames, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hn
+  simp only [resNames, VType.binNames, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
     simp [reserved, String.any]
 theorem prim_reserved : ∀ n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], reserved n = true := by
@@ -299,37 +299,81 @@ theorem nodup_of_eraseDups {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (
     refine List.nodup_cons.mpr ⟨fun ha => ?_, nodup_of_eraseDups n as (by simp at hn; omega) h⟩
     have := hall a ha; simp at this
 
-/-- **GenOkF's syntactic half for every program the front end accepts**: if `emitXs` accepts a source (lexes, parses,
-passes NumSpec, emits, distinct non-reserved names) and its table has `m : List UInt8 → List UInt8`, then some fuel `kf`
-makes `progOkB kf o` (every def's `xsh` and `bodyOkB`, no primitive or reserved names, main's `xsh`) and `sigFlatB o` true. -/
-theorem progOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
+/-- **inversion of `emitXs`**: all intermediate results and checks -/
+theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∃ (t0 ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA),
+      lexAll (src.length + 1) src = some t0 ∧ DsSpec.ds t0 = some ts ∧ tokens ts = some toks ∧
+      pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) ∧ NumSpec.numOkP as = true ∧
+      emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) = some o ∧
+      (o.map (·.1)).Nodup ∧ (∀ e ∈ o, reserved e.1 = false) ∧ ds.length = as.length ∧
+      ∃ dm, ds[as.length - 1]? = some dm ∧ dm.name = [109] ∧ dm.params = [.inp] ∧ dm.res = .ls := by
   unfold emitXs at h
   rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
   · cases h
-  rcases h2 : tokens ws with _ | toks <;> rw [h2] at h <;> simp only at h
+  rcases h0 : DsSpec.ds ws with _ | ts <;> rw [h0] at h <;> simp only at h
+  · cases h
+  rcases h2 : tokens ts with _ | toks <;> rw [h2] at h <;> simp only at h
   · cases h
   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
     simp only at h
   · cases h
+  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
+    cases hl : ds.getLast? with
+    | none => simp [hl] at h; cases h
+    | some dl =>
+      cases hmd : isMain dl
+      · simp [hl, hmd] at h; cases h
+      · exact ⟨dl, rfl, hmd⟩
+  obtain ⟨dl, hl, hmd⟩ := hm
+  simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
     rcases he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
-    split at h
-    · cases h
-    rename_i hnm
-    cases h
+    rw [if_pos trivial] at h
+    have hthrow : ∀ {α : Type} (m : String) (k : Unit → Except String α) (r : α), (throw m >>= k) ≠ Except.ok r :=
+      fun _ _ _ e => by cases e
+    by_cases hnm : ((o'.map (·.1)).eraseDups.length ≠ (o'.map (·.1)).length ∨ (o'.map (·.1)).any reserved = true)
+    · rw [if_pos hnm] at h; exact absurd h (hthrow _ _ _)
+    rw [if_neg hnm] at h
     simp only [not_or, Decidable.not_not, Bool.not_eq_true] at hnm
     obtain ⟨hdup, hres⟩ := hnm
-    have hnd : (o.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
+    by_cases hfn : namesB o' = true
+    rotate_left
+    · rw [if_neg hfn] at h; exact absurd h (hthrow _ _ _)
+    rw [if_pos hfn] at h
+    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+    rotate_left
+    · rw [if_neg hsig] at h; exact absurd h (hthrow _ _ _)
+    rw [if_pos hsig] at h
+    by_cases hdd : (o'.all fun e => ddAllB e.2.2) = true
+    rotate_left
+    · rw [if_neg hdd] at h; exact absurd h (hthrow _ _ _)
+    rw [if_pos hdd] at h
+    have ho : o' = o := by cases h; rfl
+    subst ho
+    have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
     have hlen : ds.length = as.length := by simpa using pDefs_len _ _ _ _ hpd
-    refine progOk_emitAllL he hlen hnd (fun e hm => ?_) hmain
-    simp only [List.any_eq_false] at hres
-    simpa using hres e.1 (List.mem_map.mpr ⟨e, hm, rfl⟩)
+    refine ⟨ws, ts, toks, ds, as, by first | rfl | assumption, by first | rfl | assumption, by first | rfl | assumption, hpd, hn, he, hnd, ?_, hlen, ?_⟩
+    · intro e hm
+      simp only [List.any_eq_false] at hres
+      simpa using hres e.1 (List.mem_map.mpr ⟨e, hm, rfl⟩)
+    · cases hd : ds[as.length - 1]? with
+      | none => simp [hd] at hsig
+      | some d =>
+        simp only [hd, Option.map_some, beq_iff_eq, Option.some.injEq, Prod.mk.injEq] at hsig
+        exact ⟨d, rfl, hsig.1, hsig.2.1, hsig.2.2⟩
   · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
     cases h
+
+/-- **GenOkF's syntactic half for every program the front end accepts**: if `emitXs` accepts a source (lexes, parses,
+passes NumSpec, emits, distinct non-reserved names) and its table has `m : List UInt8 → List UInt8`, then some fuel `kf`
+makes `progOkB kf o` (every def's `xsh` and `bodyOkB`, no primitive or reserved names, main's `xsh`) and `sigFlatB o` true. -/
+theorem progOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
+    (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
+  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+  exact progOk_emitAllL he hlen hnd hres hmain
 
 /-- a header's signature is in the emitted table -/
 theorem sigOf_hdr {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
