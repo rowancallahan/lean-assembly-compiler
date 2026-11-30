@@ -318,6 +318,9 @@ stop at the capacity (`NoCap`), there is a byte list `v` with
   `CompileCorrect` conclusion).
 TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
 produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
+NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
+values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
+Testing/notes/REVIEW.md §Degenerate models.
 The only hypotheses are `emitXs src = .ok o` and `Close.PreludeOk pre envPre` (see `nano_close`). -/
 theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
@@ -373,7 +376,10 @@ If the compiler accepts the source and the prelude fact holds, there is a con-le
 such that, for every run that is compiled, does not stop at the capacity, starts correctly and has enough work
 memory, there is an output `out` with: the emitted main applied to `input` denotes what `out` denotes, and, if `out`
 fits the output block, the machine finishes with `out` there.
-TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the emitted expressions). -/
+TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the emitted expressions).
+NOT STATED: that distinct byte lists denote distinct sets in the model (a con-leche `Model` fixes no constructor
+values), so `out` is not shown to be the ONLY byte list main denotes; the fix is a separating prelude theorem, see
+Testing/notes/REVIEW.md §Degenerate models. -/
 theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
     (H : CompileCorrect machine compile)
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
