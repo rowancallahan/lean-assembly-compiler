@@ -86,4 +86,149 @@ theorem lpB_of_parts {tab2 : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : S
     h27⟩, h28⟩, h29⟩, h30⟩, h31⟩, h32⟩, h33⟩, h34⟩, h35⟩, h36⟩, h37⟩, h38⟩, h39⟩, h40⟩, h41⟩, h42⟩, h43⟩, h44⟩, h45⟩,
     h46⟩, h47⟩
 
+structure LpPartsN (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  nF : (trName nS != falseName) = true
+  nE : (trName nS != eqName) = true
+  zF : ((trName nS).str "zero" != falseName) = true
+  zE : ((trName nS).str "zero" != eqName) = true
+  sF : ((trName nS).str "succ" != falseName) = true
+  sE : ((trName nS).str "succ" != eqName) = true
+  eqsN : eqs.all (fun p => noC (trName nS) p.1) = true
+  eqsZS : eqs.all (fun p => noC ((trName nS).str "zero") p.1 && noC ((trName nS).str "succ") p.1) = true
+  nodup : decide (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).Nodup = true
+  zNone : (tab2 ((trName nS).str "zero") == none) = true
+  sNone : (tab2 ((trName nS).str "succ") == none) = true
+  head : (match tab2 (trName nS) with
+    | some h => h.ps.isEmpty && piV h.Ts h.B == piV ((Sh.nt :: rest).map trS) (trS res) && headSc h
+    | none => true) = true
+
+structure LpPartsS (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  wfZ : EngineLam.wfk rest.length (tr z) = true
+  wfZR : EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap rest.length z))) = true
+  wfSR : EngineLam.wfk 0 (Gen.lamV (natC :: piV (rest.map trS) (trS res) :: rest.map trS) (tr (sRemap nS rest.length s)))
+    = true
+  wfV : EngineLam.wfk 0 (loopValX nS rest res z s) = true
+  wfT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true
+  eclV : ecl (loopValX nS rest res z s) = true
+  eclT : ecl (piV ((Sh.nt :: rest).map trS) (trS res)) = true
+  lfT : letFree (piV ((Sh.nt :: rest).map trS) (trS res)) = true
+  wfS : EngineLam.wfk (rest.length + 1) (tr s) = true
+  scZ : sc (rest.length + 1) (N (trName nS) iz (Sh.nt :: rest).reverse z) = true
+  scS : sc (rest.length + 2) (N (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s) = true
+  wfSZ : EngineLam.wfk 0 (stmtZ nS rest res z iz) = true
+  wfSS : EngineLam.wfk 0 (stmtS nS rest res s isu) = true
+  eclSZ : ecl (stmtZ nS rest res z iz) = true
+  eclSS : ecl (stmtS nS rest res s isu) = true
+
+structure LpPartsH (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  aProd : (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) (nm "Prod") ==
+    some GenIte.prodHead
+  aRest : rest.all (fun sh => tyOk (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m)
+    eqs [] K (trS sh) (.sort L1)) = true
+  aRes : tyOk (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) eqs [] K (trS res)
+    (.sort L1) = true
+  aDeq : deqB (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) eqs K = true
+  prod2 : (tab2 (nm "Prod") == some GenIte.prodHead) = true
+  deq2 : deqB tab2 eqs K = true
+  rest2 : rest.all (fun sh => tyOk tab2 eqs [] K (trS sh) (.sort L1)) = true
+  res2 : tyOk tab2 eqs [] K (trS res) (.sort L1) = true
+
+structure LpPartsC (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  noCS : noC (trName nS) (tr (sRemap nS rest.length s)) = true
+  noCsS : noCs (fun m => (recNames (sAux.map RK.toG)).contains m) (tr (sRemap nS rest.length s)) = true
+
+structure LpPartsT (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  nokZ2 : nok sig kf K tab2 eqs (trName nS) iz (Sh.nt :: rest).reverse z = true
+  nokS : nok sig kf K tab2 eqs (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s = true
+  tyZ2 : tyOk tab2 eqs (((Sh.nt :: rest).reverse).map trS) K (N (trName nS) iz (Sh.nt :: rest).reverse z) (trS res)
+    = true
+  tyS : tyOk tab2 eqs ((Sh.nt :: (Sh.nt :: rest).reverse).map trS) K
+    (N (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s) (trS res) = true
+  auxS : auxInB tab2 (sAux.map RK.toG) (auxRecs sig kf (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s) = true
+
+structure LpPartsA (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  aNokZ : nok sig kf K (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) eqs
+    (trName nS) iz (Sh.nt :: rest).reverse z = true
+  aAuxZ : auxInB (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) L0
+    (auxRecs sig kf (trName nS) iz (Sh.nt :: rest).reverse z) = true
+  aTyZ : tyOk (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) eqs
+    (((Sh.nt :: rest).reverse).map trS) K (N (trName nS) iz (Sh.nt :: rest).reverse z) (trS res) = true
+
+structure LpPartsK (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
+    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (hint : ReducibilityHint) : Prop where
+  hdBs : (sAux.map RK.toG).all (fun g => g.all (hdB tab2)) = true
+  sufS : allSufK tab2 eqs K sig kf (sAux.map RK.toG) sAux = true
+
+theorem lpParts_of_groups {tab2 : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
+    {kf : Nat} {L0 : List (List Ent)} {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
+    {sAux : List RK} {hint : ReducibilityHint}
+    (hN : LpPartsN tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint)
+    (hS : LpPartsS tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint)
+    (hH : LpPartsH tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint)
+    (hC : LpPartsC tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint)
+    (hT : LpPartsT tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint)
+    (hA : LpPartsA tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint)
+    (hK : LpPartsK tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint) :
+    LpParts tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint :=
+  { nF := hN.nF,
+    nE := hN.nE,
+    zF := hN.zF,
+    zE := hN.zE,
+    sF := hN.sF,
+    sE := hN.sE,
+    eqsN := hN.eqsN,
+    eqsZS := hN.eqsZS,
+    nodup := hN.nodup,
+    zNone := hN.zNone,
+    sNone := hN.sNone,
+    head := hN.head,
+    wfZ := hS.wfZ,
+    wfZR := hS.wfZR,
+    wfSR := hS.wfSR,
+    wfV := hS.wfV,
+    wfT := hS.wfT,
+    eclV := hS.eclV,
+    eclT := hS.eclT,
+    lfT := hS.lfT,
+    wfS := hS.wfS,
+    scZ := hS.scZ,
+    scS := hS.scS,
+    wfSZ := hS.wfSZ,
+    wfSS := hS.wfSS,
+    eclSZ := hS.eclSZ,
+    eclSS := hS.eclSS,
+    aProd := hH.aProd,
+    aRest := hH.aRest,
+    aRes := hH.aRes,
+    aDeq := hH.aDeq,
+    prod2 := hH.prod2,
+    deq2 := hH.deq2,
+    rest2 := hH.rest2,
+    res2 := hH.res2,
+    noCS := hC.noCS,
+    noCsS := hC.noCsS,
+    nokZ2 := hT.nokZ2,
+    nokS := hT.nokS,
+    tyZ2 := hT.tyZ2,
+    tyS := hT.tyS,
+    auxS := hT.auxS,
+    aNokZ := hA.aNokZ,
+    aAuxZ := hA.aAuxZ,
+    aTyZ := hA.aTyZ,
+    hdBs := hK.hdBs,
+    sufS := hK.sufS }
+
 end Bridge.Close
