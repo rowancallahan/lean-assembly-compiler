@@ -112,7 +112,7 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
     if ls = [0] ∧ i = .app (.c "instOfNatNat" []) (.nat k) then some .nt else none
   | (.c "ite" ls, [T, c, d, t, f]) => match rec Γ t, rec Γ f with
     | some a, some b =>
-      if a = b ∧ ls = [1] ∧ T = shTy a ∧ baseSh a = true ∧ iteCond (rec Γ) c d = true then some a else none
+      if a = b ∧ ls = [1] ∧ T = shTy a ∧ flatSh a = true ∧ iteCond (rec Γ) c d = true then some a else none
     | _, _ => none
   | (.c "Prod.mk" ls, [A, B, a, b]) => match rec Γ a, rec Γ b with
     | some sa, some sb =>

@@ -443,3 +443,11 @@ encoding, the output's encoding.
 EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
 - the two `Buf` pairs follow from the stored `buf_eq`;
 - `levEq` holds by `GenIte.levEq_ok`.
+
+### 8.13 `ite` at any result shape
+- `xsh` accepts an `ite` of any flat result shape, pairs included.
+- `GenNorm.iteThms s` holds the six records `ite_lt`, `ite_ltN`, `ite_beq`, `ite_beqN`, `cond_t` and `cond_f` at shape
+  `s`. They are now emitted per `ite` node in `auxEqs`, with names suffixed by the recursive `shN`. `thmsI` keeps only
+  `beq_*` and `GenRd.thmsG3`.
+- The conversions take the result type's typing as an argument (`hty_trSF`, through `levEq` for pairs).
+- To my knowledge `xsh` now accepts every construct and shape the emitter produces.

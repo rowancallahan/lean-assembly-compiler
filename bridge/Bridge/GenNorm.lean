@@ -78,6 +78,44 @@ def fstMkT (l r : Sh) : Thm := ⟨((nm "fst_mk").str (shN l)).str (shN r), [trS 
 def sndMkT (l r : Sh) : Thm := ⟨((nm "snd_mk").str (shN l)).str (shN r), [trS l, trS r], AddOne.L1, trS r,
   sndC (trS l) (trS r) (pmkC l r (.bvar 1) (.bvar 0)), .bvar 0⟩
 
+/-! ## the stored `ite` equations, per result shape (emitted per `ite` node in `auxEqs`) -/
+section ite
+open Bridge.Real.NanoLDen (ltC decC bleC natModC litC big u64ofC boolC boolTy)
+open Bridge.Real.NanoDen (u64C ofNatNatC)
+open Bridge.Real.Tiny (natC)
+def iteTC (T c d t e : Expr) : Expr := Engine.apps (.const (nm "ite") [AddOne.L1]) [T, c, d, t, e]
+def condTC (T c t e : Expr) : Expr := Engine.apps (.const (nm "cond") [AddOne.L1]) [T, c, t, e]
+def iteLtT (s : Sh) : Thm := ⟨(nm "ite_lt").str (shN s), [natC, natC, trS s, trS s], AddOne.L1, trS s,
+  iteTC (trS s) (ltC (u64ofC (.bvar 3)) (u64ofC (.bvar 2))) (decC (u64ofC (.bvar 3)) (u64ofC (.bvar 2))) (.bvar 1) (.bvar 0),
+  condTC (trS s) (bleC (natModC (.bvar 2) (ofNatNatC (litC big))) (natModC (.bvar 3) (ofNatNatC (litC big)))) (.bvar 0) (.bvar 1)⟩
+def condTT (s : Sh) : Thm := ⟨(nm "cond_t").str (shN s), [trS s, trS s], AddOne.L1, trS s,
+  condTC (trS s) (boolC true) (.bvar 1) (.bvar 0), .bvar 1⟩
+def condFT (s : Sh) : Thm := ⟨(nm "cond_f").str (shN s), [trS s, trS s], AddOne.L1, trS s,
+  condTC (trS s) (boolC false) (.bvar 1) (.bvar 0), .bvar 0⟩
+def ltNC (a b : Expr) : Expr := Engine.apps (.const (nm2 "LT" "lt") [.zero]) [natC, .const (nm "instLTNat") [], a, b]
+def decNC (a b : Expr) : Expr := Engine.apps (.const (nm2 "Nat" "decLt") []) [a, b]
+def iteLtNT (s : Sh) : Thm := ⟨(nm "ite_ltN").str (shN s), [natC, natC, trS s, trS s], AddOne.L1, trS s,
+  iteTC (trS s) (ltNC (.bvar 3) (.bvar 2)) (decNC (.bvar 3) (.bvar 2)) (.bvar 1) (.bvar 0),
+  condTC (trS s) (bleC (.bvar 2) (.bvar 3)) (.bvar 0) (.bvar 1)⟩
+def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy, x, boolC true]
+def instBC (T : Expr) (dn : String) : Expr :=
+  Engine.apps (.const (nm "instBEqOfDecidableEq") [.zero]) [T, .const (nm dn) []]
+def beqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [u64C, instBC u64C "instDecidableEqUInt64", a, b]
+def beqNatC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [natC, instBC natC "instDecidableEqNat", a, b]
+def deqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "deq" "u64") []) [a, b]
+def deqNC (a b : Expr) : Expr := Engine.apps (.const (nm2 "deq" "nat") []) [a, b]
+def natBeqC (a b : Expr) : Expr := Engine.apps (.const (nm2 "Nat" "beq") []) [a, b]
+def iteBeqT (s : Sh) : Thm := ⟨(nm "ite_beq").str (shN s), [natC, natC, trS s, trS s], AddOne.L1, trS s,
+  iteTC (trS s) (eqBC (beqUC (u64ofC (.bvar 3)) (u64ofC (.bvar 2)))) (deqUC (u64ofC (.bvar 3)) (u64ofC (.bvar 2))) (.bvar 1) (.bvar 0),
+  condTC (trS s) (natBeqC (natModC (.bvar 3) (ofNatNatC (litC big))) (natModC (.bvar 2) (ofNatNatC (litC big)))) (.bvar 1) (.bvar 0)⟩
+def iteBeqNT (s : Sh) : Thm := ⟨(nm "ite_beqN").str (shN s), [natC, natC, trS s, trS s], AddOne.L1, trS s,
+  iteTC (trS s) (eqBC (beqNatC (.bvar 3) (.bvar 2))) (deqNC (.bvar 3) (.bvar 2)) (.bvar 1) (.bvar 0),
+  condTC (trS s) (natBeqC (.bvar 3) (.bvar 2)) (.bvar 1) (.bvar 0)⟩
+
+/-- the `ite` equations at a result shape -/
+def iteThms (s : Sh) : List Thm := [iteLtT s, condTT s, condFT s, iteLtNT s, iteBeqT s, iteBeqNT s]
+end ite
+
 /-- an equation `name_eq : ∀ Ts, name (bvars) = rhs` at result type `S` -/
 def auxThm (name : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : Thm :=
   ⟨name.str "eq", (Ts.map trS).reverse, AddOne.L1, trS S,
@@ -104,7 +142,7 @@ def auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) : 
     auxEqs sig k Γ c ++ auxEqs sig k Γ d ++
     match xsh sig k Γ t with
     | some s => auxThm (kbname Γ e true) Γ s (N Γ t) :: auxThm (kbname Γ e false) Γ s (N Γ f) ::
-        (auxEqs sig k Γ t ++ auxEqs sig k Γ f)
+        (iteThms s ++ auxEqs sig k Γ t ++ auxEqs sig k Γ f)
     | none => []
   | .app f a => auxEqs sig k Γ f ++ auxEqs sig k Γ a
   | _ => []

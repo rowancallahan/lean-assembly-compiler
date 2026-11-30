@@ -127,7 +127,7 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
        done)
     | (split at hx
        · split at hx
-         · rename_i hc; cases hx; exact flat_of_base hc.2.2.2.1
+         · rename_i hc; cases hx; exact hc.2.2.2.1
          · cases hx
        · cases hx
        done)

@@ -2,7 +2,7 @@
 
 Every emitted construct has its `Cases` field proved; `GenR.outside` holds only `Nat.casesOn`, which is handled at a
 fuel loop's top. Constructs: variables, `let`, literals, all 7 UInt64 operators, `[]`, `put`, `rd`, `len`, `len'`, the
-five buffer prims, `ite` on UInt64/Nat `<` and `==` (base-shaped results), pairs (`Prod.mk`, `Prod.casesOn`, nested), calls and fuel loops.
+five buffer prims, `ite` on UInt64/Nat `<` and `==` (any result shape), pairs (`Prod.mk`, `Prod.casesOn`, nested), calls and fuel loops.
 
 The shape checker `xsh` fixes the fragment, and the generator runs it per program (`hm`, plus `ProgOk`). Every construct and shape the emitter produces is in the fragment, nested pairs included. Both `ite` conditions are covered: `<` on UInt64/Nat, where the instance is rebuilt on
 the condition's operands so the emitter's `dropHead` is accepted, and `==` on UInt64/Nat, where the instance becomes the
