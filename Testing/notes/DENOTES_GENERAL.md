@@ -308,7 +308,7 @@ Remaining fields:
    `RB` facts in `Cases.iteT/iteF` already carry the operands.
 4. **pairs**: `Prod.mk` head, per-shape `fst_mk`/`snd_mk` equations (generated in `auxEqs`), and an `xsh` check
    `A = shTy l ∧ B = shTy r` on `Prod.casesOn`. `case_cases` is then like `case_lt`, with two env slots.
-5. `-`, `&&&`, `|||`, shifts (S6's `br_sub64`/`conv_nsub` for `-`), and buffers.
+5. ~~`-`~~ done (`GenOps.bin_sub`, stored `br_sub64` + `conv_nsub`). Still open: `&&&`, `|||`, shifts, buffers.
 6. ~~Discharge `hty`~~ done (§8.2).
 
 ### 8.2 `hty` discharged via flat values
