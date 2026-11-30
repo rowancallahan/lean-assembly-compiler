@@ -1,0 +1,128 @@
+/- Bridge.Close.CasesStep (CLOSE-B): the generator's two records for a `Prod.casesOn` aux equation `t`
+(`GenNorm.casesThm`), checker-free:
+* the def `kc := λ env (p : A × B). Prod.casesOn A B (λ _. S) p (λ a b. rhs↑)` (`Gen.auxValue`), and
+* the theorem `kc.eq : ∀ env a b, kc env (Prod.mk a b) = rhs`, true by `pc_iota_at`.
+
+This file holds the semantic lemmas. The model step is `cases_step` (CasesStep2). -/
+import Bridge.Close.PairAt
+import Bridge.Close.StepB
+
+namespace Bridge.Close
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open Bridge.Real.NanoDen (nm nm2)
+
+universe w
+variable {V : Type w} [SetTheory V] {env : Env}
+
+/-- the env variables shifted past two binders read back the env -/
+theorem den_bvarsE2 {M : Model V env} {φ : LevelParam → Nat} (a b : V) :
+    ∀ (xs : List V) (ρ : BVarIdx → V),
+      DenL M φ (push b (push a (pushAll xs.reverse ρ))) (GenNorm.bvarsE2 xs.length) xs
+  | [], _ => .nil
+  | x :: xs, ρ => by
+    rw [pushAll_cons]
+    show DenL M φ _ (.bvar (xs.length + 2) :: GenNorm.bvarsE2 xs.length) (x :: xs)
+    refine .cons ?_ (den_bvarsE2 a b xs (push x ρ))
+    have e := pushAll_len (V := V) x ρ xs.reverse
+    rw [List.length_reverse] at e
+    have hb := Denotes.bvar (cval := M.cval) (env := env) (φ := φ)
+      (ρ := push b (push a (pushAll xs.reverse (push x ρ)))) (i := xs.length + 2)
+    simp only [push] at hb
+    rwa [e] at hb
+
+/-- **a λ-telescope whose body is semantically typed lies in its ∀-type** (closed binder types, closed result) -/
+theorem lamV_mem {M : Model V env} {φ : LevelParam → Nat} {body S : Expr} {SV : V}
+    (hS : ∀ ρ, Denotes M.cval env φ ρ S SV) :
+    ∀ (Ts : List Expr) (ρ : BVarIdx → V), (∀ T ∈ Ts, ∃ A, ∀ ρ, Denotes M.cval env φ ρ T A) →
+      (∀ xs, MemL M φ Ts xs → ∃ Y, Denotes M.cval env φ (pushAll xs.reverse ρ) body Y ∧ Y ∈ˢ SV) →
+      ∃ X P, Denotes M.cval env φ ρ (Gen.lamV Ts body) X ∧ Denotes M.cval env φ ρ (piV Ts S) P ∧ X ∈ˢ P
+  | [], ρ, _, hb => by
+    obtain ⟨Y, dY, hY⟩ := hb [] .nil
+    exact ⟨Y, SV, dY, hS ρ, hY⟩
+  | T :: Ts, ρ, hT, hb => by
+    obtain ⟨A, hA⟩ := hT T List.mem_cons_self
+    have ih : ∀ x, x ∈ˢ A → ∃ X P, Denotes M.cval env φ (push x ρ) (Gen.lamV Ts body) X ∧
+        Denotes M.cval env φ (push x ρ) (piV Ts S) P ∧ X ∈ˢ P := fun x hx =>
+      lamV_mem hS Ts (push x ρ) (fun T' h => hT T' (List.mem_cons_of_mem _ h))
+        (fun xs h => by have := hb (x :: xs) (.cons hA hx h); rwa [pushAll_cons] at this)
+    classical
+    let F : V → V := fun x => if h : x ∈ˢ A then Classical.choose (ih x h) else empty
+    let G : V → V := fun x => if h : x ∈ˢ A then Classical.choose (Classical.choose_spec (ih x h)) else empty
+    have hFG : ∀ x (h : x ∈ˢ A), Denotes M.cval env φ (push x ρ) (Gen.lamV Ts body) (F x) ∧
+        Denotes M.cval env φ (push x ρ) (piV Ts S) (G x) ∧ F x ∈ˢ G x := fun x h => by
+      simp only [F, G, h, dite_true]; exact Classical.choose_spec (Classical.choose_spec (ih x h))
+    have hr : regime φ (⟨.never⟩ : BinderMeta).pw ≠ 0 := by rw [EngineLam.regime_never]; exact Nat.one_ne_zero
+    refine ⟨_, _, Denotes.lam (m := ⟨.never⟩) (hA ρ) (fun x h => (hFG x h).1) (fun h0 => absurd h0 hr),
+      Denotes.pi (m := ⟨.never⟩) (hA ρ) (fun x h => (hFG x h).2.1) (fun h0 => absurd h0 hr), ?_⟩
+    exact lamR_mem (fun x h => (hFG x h).2.2)
+
+theorem MemL.append {M : Model V env} {φ : LevelParam → Nat} :
+    ∀ {Ts Us : List Expr} {xs ys : List V}, MemL M φ Ts xs → MemL M φ Us ys → MemL M φ (Ts ++ Us) (xs ++ ys)
+  | _, _, _, _, .nil, h => h
+  | _, _, _, _, .cons hA hx h, h' => .cons hA hx (MemL.append h h')
+
+theorem MemL.split2 {M : Model V env} {φ : LevelParam → Nat} {A B : Expr} :
+    ∀ {Ts : List Expr} {zs : List V}, MemL M φ (Ts ++ [A, B]) zs →
+      ∃ xs a b AV BV, zs = xs ++ [a, b] ∧ MemL M φ Ts xs ∧ (∀ ρ, Denotes M.cval env φ ρ A AV) ∧ a ∈ˢ AV ∧
+        (∀ ρ, Denotes M.cval env φ ρ B BV) ∧ b ∈ˢ BV
+  | [], _, .cons hA ha (.cons hB hb .nil) => ⟨[], _, _, _, _, rfl, .nil, hA, ha, hB, hb⟩
+  | _ :: _, _, .cons hT hx h => by
+    obtain ⟨xs, a, b, AV, BV, rfl, hm, hA, ha, hB, hb⟩ := MemL.split2 h
+    exact ⟨_ :: xs, a, b, AV, BV, rfl, .cons hT hx hm, hA, ha, hB, hb⟩
+
+theorem pushAll_app2 (xs : List V) (a b : V) (ρ : BVarIdx → V) :
+    pushAll (xs ++ [a, b]).reverse ρ = push b (push a (pushAll xs.reverse ρ)) := by
+  simp [pushAll, List.foldr_append]
+
+theorem pushAll_app1 (xs : List V) (a : V) (ρ : BVarIdx → V) :
+    pushAll (xs ++ [a]).reverse ρ = push a (pushAll xs.reverse ρ) := by
+  simp [pushAll, List.foldr_append]
+
+theorem insAt2 (p x y : V) (E : BVarIdx → V) : insAt 2 p (push y (push x E)) = push y (push x (push p E)) := by
+  funext i
+  match i with
+  | 0 => simp [insAt, push]
+  | 1 => simp [insAt, push]
+  | 2 => simp [insAt, push]
+  | k + 3 => simp [insAt, push]; intro h; exact absurd h (by simp)
+
+def PTe (A B : Expr) : Expr := Engine.apps (.const (nm "Prod") zz) [A, B]
+def mkTe (A B a b : Expr) : Expr := Engine.apps (.const (nm2 "Prod" "mk") zz) [A, B, a, b]
+/-- the body of the generator's casesOn aux value (`Gen.auxValue`) -/
+def caseBody (A B S rhs : Expr) : Expr :=
+  Engine.apps (.const (nm2 "Prod" "casesOn") pcL)
+    [A, B, .lam (PTe A B) S ⟨.never⟩, .bvar 0, .lam A (.lam B (Gen.liftE 1 2 rhs) ⟨.never⟩) ⟨.never⟩]
+
+/-- **the casesOn aux body's denotation** -/
+theorem caseBody_den {M : Model V env} (hprH : HeadSem M (nm "Prod") GenIte.prodHead) {cC : ConstantInfo}
+    (hfC : env.find? (nm2 "Prod" "casesOn") = some cC) (hlpC : cC.toConstantVal.levelParams = pcN)
+    (φ : LevelParam → Nat) (E0 : BVarIdx → V) {A B S rhs : Expr} {AV BV SV p : V}
+    (dA : ∀ ρ, Denotes M.cval env φ ρ A AV) (dB : ∀ ρ, Denotes M.cval env φ ρ B BV)
+    (dS : ∀ ρ, Denotes M.cval env φ ρ S SV) (hlf : lf rhs = true) (R : V → V → V)
+    (dR : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → Denotes M.cval env φ (push y (push x E0)) rhs (R x y)) :
+    Denotes M.cval env φ (push p E0) (caseBody A B S rhs)
+      (app (app (app (app (app (CsV M φ) AV) BV) (lamR 1 (PAB M φ AV BV) (fun _ => SV))) p)
+        (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y)))) := by
+  have hr : regime φ (⟨.never⟩ : BinderMeta).pw = 1 := EngineLam.regime_never φ
+  have dC : Denotes M.cval env φ (push p E0) (.const (nm2 "Prod" "casesOn") pcL) (CsV M φ) := by
+    have := Denotes.const (cval := M.cval) (φ := φ) (ρ := push p E0) (us := pcL) hfC (by rw [hlpC]; rfl)
+    rwa [hlpC] at this
+  have dPT : ∀ ρ, Denotes M.cval env φ ρ (PTe A B) (PAB M φ AV BV) := fun ρ =>
+    .app (.app (dPr hprH φ ρ) (dA ρ)) (dB ρ)
+  have dMot : Denotes M.cval env φ (push p E0) (.lam (PTe A B) S ⟨.never⟩) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
+    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m := ⟨.never⟩) (F := fun _ => SV)
+      (dPT _) (fun x _ => dS _) (fun h0 => by rw [hr] at h0; cases h0)
+    rwa [hr] at this
+  have dF : Denotes M.cval env φ (push p E0) (.lam A (.lam B (Gen.liftE 1 2 rhs) ⟨.never⟩) ⟨.never⟩)
+      (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))) := by
+    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m := ⟨.never⟩)
+      (F := fun x => lamR 1 BV (fun y => R x y)) (dA _) (fun x hx => by
+        have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x (push p E0)) (m := ⟨.never⟩)
+          (F := fun y => R x y) (dB _) (fun y hy => by
+            have := den_liftE (c := 2) (x := p) hlf (dR x hx y hy)
+            rwa [insAt2] at this) (fun h0 => by rw [hr] at h0; cases h0)
+        rwa [hr] at this) (fun h0 => by rw [hr] at h0; cases h0)
+    rwa [hr] at this
+  exact .app (.app (.app (.app (.app dC (dA _)) (dB _)) dMot) .bvar) dF
+
+end Bridge.Close
