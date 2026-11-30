@@ -11,13 +11,17 @@ open Proven.Top Proven.Top.Alloc NanoMain
 theorem C_correct_native_armDM (H : NativeTemplatesOK armDM XD WD) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNative :=
   Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compileNative)
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 h5 =>
-      C_correct_native a64DMN H (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+    (funext obs_spec) (by
+      intro α β program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+      obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := C_correct_native a64DMN H (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+      exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of armDM_haltsW h3 h4 hpc hfr hc⟩)
 
 theorem C_runs_native_armDM (H : NativeTemplatesOK armDM XD WD) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNative :=
   Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compileNative)
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 =>
-      C_runs_native a64DMN H (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
+    (funext obs_spec) (by
+      intro α β program compiled f eI eO a s call h1 h2 h3 hl h4
+      obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := C_runs_native a64DMN H (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
+      exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of armDM_haltsW h3 h4 hpc hfr hc⟩)
 
 end Proven.Apc.Blocks

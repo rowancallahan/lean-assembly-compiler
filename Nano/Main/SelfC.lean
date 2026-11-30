@@ -50,7 +50,7 @@ theorem self_computes_C : Computes (⟨SrcGen.X0⟩ : SrcC) (fun a : SelfIn => m
 then for every input `a` that does not hit the 2^19-word capacity, the emitted RISC-V code, started per the calling
 convention with room for the output and at least `memoryNeeded` work bytes, returns to the caller with `mC a` in the
 output block, its length in the length register, memory outside the output and work blocks and the callee-saved
-registers unchanged, and the machine still configured. -/
+registers unchanged, the machine still configured, and halted (it takes no step at the finish: the return address holds no loaded byte, `StartCorrect.returnAbsent`). -/
 theorem self_correct_C (compiled : CompiledA) (a : SelfIn) (startState : riscv.State) (call : Call)
     (compiles : compileC ⟨SrcGen.X0⟩ = some compiled)
     (startsRight : StartCorrect riscv startState call compiled.code a.1)
@@ -64,7 +64,8 @@ theorem self_correct_C (compiled : CompiledA) (a : SelfIn) (startState : riscv.S
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →
         Outside address (call.workAddress, call.workLength) →
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧
-      KeptRegisters riscv startState finishState ∧ riscv.configured finishState :=
+      KeptRegisters riscv startState finishState ∧ riscv.configured finishState ∧
+      Halted riscv finishState :=
   self_correct _ hsrc_C compiled a startState call compiles startsRight outputFits enough
 
 end NanoMain

@@ -295,7 +295,7 @@ namespace Proven
 theorem sortCode_implements1 : Implements1Raw sortCode (fun x => x.mergeSort leU) (fun _ => 0) := by
   intro a s entry ra input output work
   dsimp only [encRaw]
-  intro hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hx hil hol hws hwal hram hdis hmapO hmapW
+  intro hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hraR hraA hx hil hol hws hwal hram hdis hmapO hmapW
   simp only [List.length_mergeSort] at hol ⊢
   have hin : ∀ r ∈ [input, output, work, (⟨entry.toNat, 4 * sortCode.length⟩ : Region)], r.inRAM := hram
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hin
@@ -342,7 +342,7 @@ work block, the 64-byte frame below `sp` at its top, up to 7 bytes of alignment)
 theorem msortCode_implements1 : Implements1Raw msortCode (fun x => x.mergeSort leU) (fun n => n + 71) := by
   intro a s entry ra input output work
   dsimp only [encRaw]
-  intro hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hx hil hol hws hwal hram hdis hmapO hmapW
+  intro hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hraR hraA hx hil hol hws hwal hram hdis hmapO hmapW
   simp only [List.length_mergeSort] at hol ⊢
   have hin : ∀ r ∈ [input, output, work, (⟨entry.toNat, 4 * msortCode.length⟩ : Region)], r.inRAM := hram
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hin

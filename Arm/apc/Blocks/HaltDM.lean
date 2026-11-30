@@ -1,6 +1,7 @@
 /- Halting on DeepMind's AArch64 model: at a PC whose byte is unmapped (`observe` memory = none), `fetchMem` fails
 (`canExec` needs the byte's permission), so the machine takes no step. -/
 import Spec.ARM.DeepMind
+import Nano.Main.HaltFrame
 
 namespace Proven.Top
 
@@ -24,5 +25,7 @@ theorem armDM_step_none {s : Arm64.State} {pc : UInt64} (hpc : (armDM.observe s)
   split
   · simp [Arm64.Program.fetchMem, hx]
   · rfl
+
+theorem armDM_halts : HaltsAbsent armDM := fun _ _ _ _ hm => armDM_step_none rfl hm
 
 end Proven.Top

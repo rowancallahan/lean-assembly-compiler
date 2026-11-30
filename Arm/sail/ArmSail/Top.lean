@@ -6,6 +6,8 @@ and `a64Sail`, then moved to the Spec machine by `spec_eq` (the two definitions 
 import Nano.Main.ArmTop
 import ArmSail.A64
 import Spec.ARM.Sail
+import Arm.Halt
+import Nano.Main.HaltFrame
 namespace ArmSail
 open Proven.Top Proven.Top.Alloc NanoMain ArmProof
 
@@ -55,12 +57,42 @@ theorem spec_eq : Proven.Top.armSail = ArmSail.armSail := by
   · funext s; exact (obs_spec s).symm
   · funext s; exact propext (conf_spec s)
 
+/-- **no step at an absent PC** on the Spec machine: a configured state whose PC is 4-aligned, in RAM and whose byte
+is absent from the observed memory (`ArmProof.step_none`) -/
+theorem armSail_step_none {s : St} (hc : Proven.Top.armSail.configured s) {pc : UInt64}
+    (hpc : (Proven.Top.armSail.observe s).programCounter = pc)
+    (hr : 0x80000000 ≤ pc.toNat ∧ pc.toNat + 4 ≤ 0xC0000000) (hal : pc.toNat % 4 = 0)
+    (h : (Proven.Top.armSail.observe s).memory pc = none) : Proven.Top.armSail.step s = none := by
+  obtain ⟨hp, ⟨b, hb, hbr⟩, -, -, -, hsome⟩ := hc
+  obtain ⟨p, hgp⟩ := Option.isSome_iff_exists.mp hsome
+  have hpn : p.toNat = pc.toNat := by
+    subst hpc; show p.toNat = (((s.regs.get? ._PC).map UInt64.ofBitVec).getD 0).toNat
+    rw [hgp]; rfl
+  have hn : s.mem.get? p.toNat = none := by
+    rw [hpn]; simpa [Proven.Top.armSail, armSailObserve] using h
+  have hva : VaOK p.toNat := hpn ▸ vaRam (by omega) (by omega)
+  obtain ⟨e, s', he⟩ := step_none ((pins_spec _).mp hp) p hgp hva (hpn ▸ hal) hn hb hbr
+  show armSailStep s = none
+  have : armSailStep s = stepS s := rfl
+  rw [this]; simp [stepS, he]
+
+theorem armSail_halts : HaltsAbsent Proven.Top.armSail := fun _ hc hr hal hm => armSail_step_none hc rfl hr hal hm
+
+/-- the same for the proof-side machine (`spec_eq`) -/
+theorem armSail_halts' : HaltsAbsent ArmSail.armSail := spec_eq ▸ armSail_halts
+
 theorem C_correct_armSail : CompileCorrect Proven.Top.armSail (compileOn ArmRA.rv2arm) :=
-  spec_eq ▸ show CompileCorrect ArmSail.armSail (compileOn ArmRA.rv2arm) from fun program compiled f eI eO a s call h1 h2 h3 h4 h5 =>
-    C_correct_rv2arm a64Sail (by decide) program compiled f eI eO a s call h1 h2 h3 (loader_ok _ _ _ _) h4 h5
+  spec_eq ▸ show CompileCorrect ArmSail.armSail (compileOn ArmRA.rv2arm) by
+    intro α β program compiled f eI eO a s call h1 h2 h3 h4 h5
+    obtain ⟨fs, hr, hpc, hst, hrd, hl, hfr, hk, hc⟩ :=
+      C_correct_rv2arm a64Sail (by decide) program compiled f eI eO a s call h1 h2 h3 (loader_ok _ _ _ _) h4 h5
+    exact ⟨fs, hr, hpc, hst, hrd, hl, hfr, hk, hc, halted_of armSail_halts' h3 h4 hpc hfr hc⟩
 
 theorem C_runs_armSail : CompileRuns Proven.Top.armSail (compileOn ArmRA.rv2arm) :=
-  spec_eq ▸ show CompileRuns ArmSail.armSail (compileOn ArmRA.rv2arm) from fun program compiled f eI eO a s call h1 h2 h3 h4 =>
-    C_runs_rv2arm a64Sail (by decide) program compiled f eI eO a s call h1 h2 h3 (loader_ok _ _ _ _) h4
+  spec_eq ▸ show CompileRuns ArmSail.armSail (compileOn ArmRA.rv2arm) by
+    intro α β program compiled f eI eO a s call h1 h2 h3 h4
+    obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ :=
+      C_runs_rv2arm a64Sail (by decide) program compiled f eI eO a s call h1 h2 h3 (loader_ok _ _ _ _) h4
+    exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of armSail_halts' h3 h4 hpc hfr hc⟩
 
 end ArmSail
