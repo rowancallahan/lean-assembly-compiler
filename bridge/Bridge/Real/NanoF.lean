@@ -13,13 +13,13 @@ def srcF : List UInt8 := ("def lp : Nat → List UInt8 → UInt64 → UInt64\n  
 def NX : X := .c "Nat" []
 def litNX (k : Nat) : X := apps (.c "OfNat.ofNat" [0]) [NX, .nat k, .app (.c "instOfNatNat" []) (.nat k)]
 def addS : X := apps (.c "HAdd.hAdd" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instAddX, .bv 1, litUX 1]
-def stepX : X := apps (.c "lp" []) [.bv 0, .bv 2, addS]
+def stepX : X := apps (.c "NanoTest.lp" []) [.bv 0, .bv 2, addS]
 def lpBody : X := apps (.c "Nat.casesOn" [1]) [.lam NX ExprSpec.U, .bv 2, .bv 0, .lam NX stepX]
 def lpTy : X := .pi NX (.pi LU8 (.pi ExprSpec.U ExprSpec.U))
 def lpVal : X := .lam NX (.lam LU8 (.lam ExprSpec.U lpBody))
-def callF : X := apps (.c "lp" []) [litNX 3, .bv 0, rdX]
+def callF : X := apps (.c "NanoTest.lp" []) [litNX 3, .bv 0, rdX]
 def bodyF : X := apps (.c "put" []) [nilX, callF]
-def oF : List (String × X × X) := [("lp", lpTy, lpVal), ("m", .pi LU8 LU8, .lam LU8 bodyF)]
+def oF : List (String × X × X) := [("NanoTest.lp", lpTy, lpVal), ("m", .pi LU8 LU8, .lam LU8 bodyF)]
 
 def outF (inp : List UInt8) : UInt8 := ((inp.getD 0 0).toUInt64 + 3).toUInt8
 
@@ -65,18 +65,18 @@ theorem ev_natCases {P : Prog} {env : List V} {M d z T s : X} {r : V}
   | _ => spine_absurd he
 
 theorem lookup_rdF : (progOf oF).lookup "rd" = none := by
-  have h1 : ("rd" == "lp") = false := by decide
+  have h1 : ("rd" == "NanoTest.lp") = false := by decide
   have h2 : ("rd" == "m") = false := by decide
   simp [progOf, oF, List.lookup, h1, h2]
 
-theorem lookup_lp : (progOf oF).lookup "lp" = some lpVal := by simp [progOf, oF, List.lookup]
+theorem lookup_lp : (progOf oF).lookup "NanoTest.lp" = some lpVal := by simp [progOf, oF, List.lookup]
 
 /-- one loop step: the recursive call, with the accumulator advanced -/
 theorem ev_step {inp : List UInt8} {a : UInt64} {k : Nat} {r : V}
     (h : Ev (progOf oF) [.n k, .w a, .l inp, .n (k + 1)] stepX r) :
     Ev (progOf oF) [.w (a + 1), .l inp, .n k] lpBody r := by
   generalize he : stepX = e at h
-  have hk : stepX = apps (.c "lp" []) [.bv 0, .bv 2, addS] := rfl
+  have hk : stepX = apps (.c "NanoTest.lp" []) [.bv 0, .bv 2, addS] := rfl
   rw [hk] at he
   cases h with
   | call ha hl hs hb =>
@@ -125,7 +125,7 @@ theorem ev_lp {inp : List UInt8} (k : Nat) : ∀ (a : UInt64) {r : V},
 theorem ev_callF {inp : List UInt8} {r : V} (h : Ev (progOf oF) [.l inp] callF r) :
     r = .w ((inp.getD 0 0).toUInt64 + 3) := by
   generalize he : callF = e at h
-  have hk : callF = apps (.c "lp" []) [litNX 3, .bv 0, rdX] := rfl
+  have hk : callF = apps (.c "NanoTest.lp" []) [litNX 3, .bv 0, rdX] := rfl
   rw [hk] at he
   cases h with
   | call ha hl hs hb =>
@@ -165,7 +165,7 @@ theorem ev_bodyF {inp : List UInt8} {r : V} (h : Ev (progOf oF) [.l inp] bodyF r
         simp [prim] at hp; rw [← hp]; simp [outF]
   | call ha hl =>
     obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    have h1 : ("put" == "lp") = false := by decide
+    have h1 : ("put" == "NanoTest.lp") = false := by decide
     have h2 : ("put" == "m") = false := by decide
     simp [progOf, oF, List.lookup, h1, h2] at hl
   | _ => spine_absurd he
@@ -177,7 +177,7 @@ theorem ev_mainF {inp : List UInt8} {r : V} (h : Ev (progOf oF) [.l inp] mainX r
   cases h with
   | call ha hl hs hb =>
     obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    have h1 : ("m" == "lp") = false := by decide
+    have h1 : ("m" == "NanoTest.lp") = false := by decide
     simp [progOf, oF, List.lookup, h1] at hl; subst hl
     cases ha with
     | cons h1 h2 =>

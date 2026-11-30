@@ -135,12 +135,10 @@ theorem kbLhs_auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Na
           · exact ihb _ _ u hu
         · cases hu
       · cases hu
-  | case3 i Γ ls T c dd t f ihc ihd iht ihf =>
+  | case3 i Γ ls T c dd t f ihc iht ihf =>
     intro u hu; simp only [auxEqs] at hu
     rcases List.mem_append.1 hu with hu | hu
-    · rcases List.mem_append.1 hu with hu | hu
-      · exact ihc u hu
-      · exact ihd u hu
+    · exact ihc u hu
     · split at hu
       · simp only [List.mem_cons, List.mem_append, or_assoc] at hu
         rcases hu with h | h | h | h | h

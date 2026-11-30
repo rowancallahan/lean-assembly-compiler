@@ -148,18 +148,18 @@ theorem auxNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (d : N
         exact ihv.mono (by omega) (by simp [size] <;> omega)
     · simp only [AN, List.filterMap_nil, List.append_nil]
       exact ihv.mono (by omega) (by simp [size] <;> omega)
-  | case3 i Γ ls T c dd t f ihc ihd iht ihf =>
+  | case3 i Γ ls T c dd t f ihc iht ihf =>
     simp only [auxEqs]
     split
     · rename_i s hs
-      rw [AN_append, AN_append, AN_auxThm, auxName_kbname, AN_auxThm, auxName_kbname, AN_append, AN_append,
+      rw [AN_append, AN_auxThm, auxName_kbname, AN_auxThm, auxName_kbname, AN_append, AN_append,
         AN_iteThms]
-      have hcd := Spec.app ihc ihd (by simp [size] <;> omega) (lo := i + 4 + size (.app (.c "ite" ls) T))
-        (hi := i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) (by simp [size] <;> omega) (by simp [size] <;> omega)
+      have hc := ihc.mono (a' := i + 1) (b' := i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd))
+        (by simp [size] <;> omega) (by simp [size] <;> omega)
       have htf := Spec.app iht ihf (by simp [size] <;> omega) (lo := i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd))
         (hi := i + size (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f)) (by simp [size] <;> omega)
         (by simp [size] <;> omega)
-      have hall := Spec.app hcd htf (by omega) (lo := i + 1)
+      have hall := Spec.app hc htf (by omega) (lo := i + 1)
         (hi := i + size (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f)) (by simp [size] <;> omega)
         (by simp [size] <;> omega)
       have hkb : Spec d i (i + 1) [kbname d i true, kbname d i false] := by
@@ -171,11 +171,8 @@ theorem auxNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (d : N
       have h2 := Spec.app hkb hall (by omega) (lo := i)
         (hi := i + size (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f)) (by omega) (by simp [size] <;> omega)
       exact h2.perm (List.perm_iff_count.2 fun a => by simp [List.count_append, List.count_cons]; omega)
-    · simp only [AN_append, AN, List.filterMap_nil, List.append_nil]
-      rw [List.filterMap_append]
-      exact Spec.app ihc ihd (by simp [size] <;> omega) (lo := i)
-        (hi := i + size (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f))
-        (by simp [size] <;> omega) (by simp [size] <;> omega)
+    · simp only [AN, List.filterMap_nil, List.append_nil]
+      exact ihc.mono (by simp [size] <;> omega) (by simp [size] <;> omega)
   | case4 i Γ f a _ _ ihf iha =>
     rw [auxEqs.eq_4 _ _ _ _ _ f a (by assumption) (by assumption)]
     rw [AN_append]

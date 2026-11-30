@@ -1,5 +1,6 @@
 /- Bridge.Gen.ThmOk: assembling `Thm.ok` from eventual inference facts, and one fuel for a whole list. -/
 import Bridge.Gen.InferN
+import Bridge.Gen.Frag
 
 namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -40,5 +41,8 @@ theorem uniformK {α : Type} {P : Nat → α → Prop} :
     rcases List.mem_cons.1 hy with rfl | hy
     · exact h1 K (by omega)
     · exact h2 K (by omega) y hy
+
+/-- a stored equation passes `Thm.ok` against the program table at every large fuel -/
+def ThmE (ph : List (Name × Head)) (t : Thm) : Prop := ∃ K0, ∀ K, K0 ≤ K → t.ok (fragTab ph) fragEqs K = true
 
 end Bridge.Gen.InferN

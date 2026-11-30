@@ -557,7 +557,7 @@ theorem N_ite {d : Name} {i : Nat} {Γ : List Sh} {ls : List Nat} {T c dd t f : 
 theorem auxEqs_ite {sig : String → Option (List Sh × Sh)} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {ls : List Nat}
     {T c dd t f : X} {s : Sh} (h : xsh sig k Γ t = some s) :
     auxEqs sig k d i Γ (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f) =
-      auxEqs sig k d (itePc i ls T) Γ c ++ auxEqs sig k d (itePd i ls T c) Γ dd ++
+      auxEqs sig k d (itePc i ls T) Γ c ++
       (auxThm (kbname d i true) Γ s (N d (itePt i ls T c dd) Γ t) ::
         auxThm (kbname d i false) Γ s (N d (itePf i ls T c dd t) Γ f) ::
         (iteThms s ++ auxEqs sig k d (itePt i ls T c dd) Γ t ++ auxEqs sig k d (itePf i ls T c dd t) Γ f)) := by
@@ -576,7 +576,7 @@ theorem ite_pos (i : Nat) (ls : List Nat) (T c dd t : X) : ∃ pc pd pt pf : Nat
     (∀ (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) (Γ : List Sh) (f : X) (s : Sh),
       xsh sig k Γ t = some s →
       auxEqs sig k d i Γ (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f) =
-        auxEqs sig k d pc Γ c ++ auxEqs sig k d pd Γ dd ++
+        auxEqs sig k d pc Γ c ++
         (auxThm (kbname d i true) Γ s (N d pt Γ t) ::
           auxThm (kbname d i false) Γ s (N d pf Γ f) ::
           (iteThms s ++ auxEqs sig k d pt Γ t ++ auxEqs sig k d pf Γ f))) :=
@@ -721,9 +721,9 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
       have hLq := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (d := nd) (i := pc + 5) (n := "BEq.beq") (by decide)
         [U, ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []], A, B] (.c "BEq.beq" [0]) rfl
       have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 5 + 1 + 1 + 9) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
-        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h'])))
+        haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h']))
       have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 5 + 1 + (9 + size A + 1)) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
-        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h'])))
+        haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h']))
       have hkT : auxThm (kbname nd ni true) (vs.map valSh) sh (N nd pt (vs.map valSh) t) ∈ thms := haux _ (by simp)
       have hkE : auxThm (kbname nd ni false) (vs.map valSh) sh (N nd pf (vs.map valSh) e) ∈ thms := haux _ (by simp)
       have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd pt (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
@@ -844,9 +844,9 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
       have hLq := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (d := nd) (i := pc + 5) (n := "BEq.beq") (by decide)
         [.c "Nat" [], ExprSpec.apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []], A, B] (.c "BEq.beq" [0]) rfl
       have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 5 + 1 + 1 + 9) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
-        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h'])))
+        haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h']))
       have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 5 + 1 + (9 + size A + 1)) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
-        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h'])))
+        haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, size_instBEqU, size_instBEqN, hLq, h']))
       have hkT : auxThm (kbname nd ni true) (vs.map valSh) sh (N nd pt (vs.map valSh) t) ∈ thms := haux _ (by simp)
       have hkE : auxThm (kbname nd ni false) (vs.map valSh) sh (N nd pf (vs.map valSh) e) ∈ thms := haux _ (by simp)
       have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd pt (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
@@ -955,9 +955,9 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
       have hLt := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (d := nd) (i := pc) (n := "LT.lt") (by decide)
         [.c "Nat" [], .c "instLTNat" [], A, B] (.c "LT.lt" [0]) rfl
       have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 1 + 1 + 5) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
-        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h'])))
+        haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h']))
       have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 1 + (5 + size A + 1)) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
-        haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h'])))
+        haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h']))
       have hkT : auxThm (kbname nd ni true) (vs.map valSh) sh (N nd pt (vs.map valSh) t) ∈ thms := haux _ (by simp)
       have hkE : auxThm (kbname nd ni false) (vs.map valSh) sh (N nd pf (vs.map valSh) e) ∈ thms := haux _ (by simp)
       have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd pt (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])
@@ -1061,9 +1061,9 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
   have hLt := auxEqs_spine_eq (sig := sigOf o) (k := k + 1) (Γ := vs.map valSh) (d := nd) (i := pc) (n := "LT.lt") (by decide)
     [U, .c "instLTUInt64" [], A, B] (.c "LT.lt" [0]) rfl
   have hauxA : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 1 + 1 + 5) (vs.map valSh) A, t' ∈ thms := fun t' h' =>
-    haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h'])))
+    haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h']))
   have hauxB : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd (pc + 1 + (5 + size A + 1)) (vs.map valSh) B, t' ∈ thms := fun t' h' =>
-    haux t' (List.mem_append_left _ (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h'])))
+    haux t' (List.mem_append_left _ (by rw [hLt]; simp [spArgs, size, size_U, h']))
   have hkT : auxThm (kbname nd ni true) (vs.map valSh) sh (N nd pt (vs.map valSh) t) ∈ thms := haux _ (by simp)
   have hkE : auxThm (kbname nd ni false) (vs.map valSh) sh (N nd pf (vs.map valSh) e) ∈ thms := haux _ (by simp)
   have hauxt : ∀ t' ∈ auxEqs (sigOf o) (k + 1) nd pt (vs.map valSh) t, t' ∈ thms := fun t' h' => haux t' (by simp [h'])

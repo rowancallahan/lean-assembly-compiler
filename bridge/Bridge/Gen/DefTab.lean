@@ -1,5 +1,5 @@
 /- Bridge.Gen.DefTab: the program-head table gives every def its own head, for every program whose def names are
-distinct, dot-free, not reserved (as `emitXs` accepts), and not the test leftovers `f` / `lp`; `m` (the main) may
+distinct, dot-free, not reserved (as `emitXs` accepts); `m` (the main) may
 coincide with the prelude's `m` entry, which has main's head. -/
 import Bridge.Gen.AuxTab
 import Bridge.Gen.InferN.Main
@@ -8,19 +8,19 @@ namespace Bridge.Gen
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2 LU8c)
 
-/-- every one-component prelude name is reserved, or one of the test program's `m`, `f`, `lp` -/
+/-- every one-component prelude name is reserved, or the test program's `m` -/
 theorem fragPre_names : fragPre.all (fun p => match p.1 with
-    | .str .anonymous s => reserved s || s == "m" || s == "f" || s == "lp"
+    | .str .anonymous s => reserved s || s == "m"
     | _ => true) = true := by decide +kernel
 
 theorem fragPre_m : fragPre.lookup (nm "m") = some ⟨[], [LU8c], LU8c⟩ := by decide +kernel
 
-theorem fragPre_lookup_user {s : String} (hr : reserved s = false) (hm : s ≠ "m") (hf : s ≠ "f") (hl : s ≠ "lp") :
+theorem fragPre_lookup_user {s : String} (hr : reserved s = false) (hm : s ≠ "m") :
     fragPre.lookup (.str .anonymous s) = none :=
   lookup_none_of fun p hp e => by
     have := List.all_eq_true.1 fragPre_names p hp
     rw [e] at this
-    simp [hr, hm, hf, hl] at this
+    simp [hr, hm] at this
 
 theorem defKeys_sub (o : List (String × X × X)) :
     ((o.filterMap (fun e => (sigTy e.2.1).map fun (ps, res) => (trName e.1, (⟨[], ps.map trS, trS res⟩ : Head)))).map
@@ -43,7 +43,7 @@ theorem trNames_nodup {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup)
 /-- **each def's head** -/
 theorem defTab_prog {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup)
     (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) (hres : ∀ e ∈ o, reserved e.1 = false)
-    (hfl : ∀ e ∈ o, e.1 ≠ "f" ∧ e.1 ≠ "lp") (hm : ∀ p, sigOf o "m" = some p → p = ([.ls], .ls)) :
+    (hm : ∀ p, sigOf o "m" = some p → p = ([.ls], .ls)) :
     InferN.DefTab (sigOf o) (progHeadsF kf o) := by
   intro n ps res hs
   unfold sigOf at hs
@@ -63,7 +63,7 @@ theorem defTab_prog {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1
       unfold fragTab fragTabL
       exact lookup_append_some _ fragPre_m
     · unfold fragTab fragTabL progHeadsF
-      rw [GenNorm.lookup_append_none (fragPre_lookup_user (hres _ hmem) hnm (hfl _ hmem).1 (hfl _ hmem).2)]
+      rw [GenNorm.lookup_append_none (fragPre_lookup_user (hres _ hmem) hnm)]
       refine lookup_append_some _ (GenNorm.lookup_of_nodup ?_ ?_)
       · exact (defKeys_sub o).nodup (trNames_nodup hnd hdot)
       · exact List.mem_filterMap.2 ⟨(n, ty, v), hmem, by simp [hs, hd]⟩

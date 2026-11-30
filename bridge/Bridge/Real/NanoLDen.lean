@@ -68,7 +68,7 @@ def defHeadsL : List (Name × Head) :=
    (nm "instMulUInt64", ⟨[], [], .app (.const (nm "Mul") [.zero]) u64C⟩),
    (nm "instAddUInt64", ⟨[], [], .app (.const (nm "Add") [.zero]) u64C⟩),
    (nm "instMulNat", ⟨[], [], .app (.const (nm "Mul") [.zero]) natC⟩),
-   (nm "f", ⟨[], [u64C], u64C⟩), (nm "len", ⟨[], [LU8c], u64C⟩),
+   (nm2 "NanoTest" "f", ⟨[], [u64C], u64C⟩), (nm "len", ⟨[], [LU8c], u64C⟩),
    -- growth step `-`: `HSub.hSub` as `HMul.hMul`, `Nat.sub` for the 2^64 complement
    (nm2 "HSub" "hSub", ⟨[AddOne.lu, AddOne.lv, AddOne.lw], [.sort (.succ AddOne.pu), .sort (.succ AddOne.pv),
       .app (.const AddOne.outParamN [.succ (.succ AddOne.pw)]) (.sort (.succ AddOne.pw)),
@@ -77,7 +77,7 @@ def defHeadsL : List (Name × Head) :=
       apps (.const (nm "HSub") [.param lw, .param lw, .param lw]) [.bvar 1, .bvar 1, .bvar 1]⟩),
    (nm "instSubUInt64", ⟨[], [], .app (.const (nm "Sub") [.zero]) u64C⟩),
    (nm2 "Nat" "sub", ⟨[], [natC, natC], natC⟩),
-   (nm "lp", ⟨[], [natC, LU8c, u64C], u64C⟩)]
+   (nm2 "NanoTest" "lp", ⟨[], [natC, LU8c, u64C], u64C⟩)]
 
 /-- the inductive blocks used: List, UInt8, UInt64, Bool -/
 def blocksL : List ((Name × Head) × List (Name × Head)) :=
@@ -151,12 +151,12 @@ def nsubZS : Thm := ⟨nm "nsub_zs", [natC], L1, natC, natSubC zeroC (.app succC
 def lenC (x : Expr) : Expr := .app (.const (nm "len") []) x
 def lenNil : Thm := ⟨nm "len_nil", [], L1, u64C, lenC nilC, u64ofC (ofNatNatC (litC 0))⟩
 def lenCons : Thm := ⟨nm "len_cons", [u8C, LU8c], L1, u64C, lenC (consC (.bvar 1) (.bvar 0)), add64C (lenC (.bvar 0)) (litUC 1)⟩
-def fEq : Thm := ⟨nm "f_eq", [u64C], L1, u64C, .app (.const (nm "f") []) (.bvar 0), add64C (.bvar 0) (litUC 1)⟩
+def fEq : Thm := ⟨nm2 "NanoTest" "f_eq", [u64C], L1, u64C, .app (.const (nm2 "NanoTest" "f") []) (.bvar 0), add64C (.bvar 0) (litUC 1)⟩
 
 /-- the shared prelude's equations -/
-def lpC (n x a : Expr) : Expr := apps (.const (nm "lp") []) [n, x, a]
-def lpZero : Thm := ⟨nm "lp_zero", [LU8c, u64C], L1, u64C, lpC zeroC (.bvar 1) (.bvar 0), .bvar 0⟩
-def lpSucc : Thm := ⟨nm "lp_succ", [natC, LU8c, u64C], L1, u64C, lpC (.app succC (.bvar 2)) (.bvar 1) (.bvar 0),
+def lpC (n x a : Expr) : Expr := apps (.const (nm2 "NanoTest" "lp") []) [n, x, a]
+def lpZero : Thm := ⟨nm2 "NanoTest" "lp_zero", [LU8c, u64C], L1, u64C, lpC zeroC (.bvar 1) (.bvar 0), .bvar 0⟩
+def lpSucc : Thm := ⟨nm2 "NanoTest" "lp_succ", [natC, LU8c, u64C], L1, u64C, lpC (.app succC (.bvar 2)) (.bvar 1) (.bvar 0),
   lpC (.bvar 2) (.bvar 1) (add64C (.bvar 0) (litUC 1))⟩
 def thmsP : List Thm := [rdNil0, rdCons0, u8u64, lit64, iteLt, condT, condF, bleZ, bleSZ, bleSS, zeroAdd,
   succAdd, modSmall, NanoDen.brLitN, putNil, brAdd64, brMul64, mulZero, mulSucc, addModRight, u8Mod, fEq, lenNil, lenCons,
@@ -634,12 +634,12 @@ theorem conv_len : ∀ inp : List UInt8, C (lenC (encL inp)) (u64ofC (litC inp.l
 
 theorem hty_lp {n x a : Expr} (hn : HasTy tab eqs [] n natC) (hx : HasTy tab eqs [] x LU8c)
     (ha : HasTy tab eqs [] a u64C) : HasTy tab eqs [] (lpC n x a) u64C :=
-  HasTy.head (n := nm "lp") (us := []) (h := ⟨[], [natC, LU8c, u64C], u64C⟩) (as := [n, x, a]) (by decide +kernel) rfl
+  HasTy.head (n := nm2 "NanoTest" "lp") (us := []) (h := ⟨[], [natC, LU8c, u64C], u64C⟩) (as := [n, x, a]) (by decide +kernel) rfl
     (.cons hn (.cons hx (.cons ha .nil)))
 
 theorem cong_lp {n x a n' a' : Expr} (hn : HasTy tab eqs [] n natC) (hx : HasTy tab eqs [] x LU8c)
     (ha : HasTy tab eqs [] a u64C) (c1 : C n n' natC) (c2 : C a a' u64C) : C (lpC n x a) (lpC n' x a') u64C :=
-  .cong (h := .const (nm "lp") []) (as := [n, x, a]) (bs := [n', x, a']) (Ts := [natC, LU8c, u64C]) (hty_lp hn hx ha)
+  .cong (h := .const (nm2 "NanoTest" "lp") []) (as := [n, x, a]) (bs := [n', x, a']) (Ts := [natC, LU8c, u64C]) (hty_lp hn hx ha)
     (.cons c1 (.cons (refl' hx) (.cons c2 .nil)))
 
 /-- the fuel loop `lp k x a` in the model, by induction on the fuel literal -/
