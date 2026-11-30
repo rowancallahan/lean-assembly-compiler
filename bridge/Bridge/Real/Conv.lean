@@ -27,11 +27,30 @@ structure Thm where
 
 def Thm.stmt (t : Thm) : Expr := piV t.Ts (eqE t.u t.S t.lhs t.rhs)
 
+/-- `e` infers `S`, or a type `T` with `(T, S)` an equation of `eqs` (a side of a stored equation may infer a type
+that is equal to `S` only by a type equation, e.g. `Buf` vs `List UInt64`) -/
+def tyOk (tab : Tab) (eqs : List (Expr × Expr)) (Γ : List Expr) (k : Nat) (e S : Expr) : Bool :=
+  match infer tab eqs Γ k e with
+  | some T => T == S || eqs.contains (T, S)
+  | none => false
+
+theorem tyOk_sound {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {k : Nat} {e S : Expr}
+    (h : tyOk tab eqs Γ k e S = true) : HasTy tab eqs Γ e S := by
+  unfold tyOk at h
+  split at h
+  · rename_i T hT
+    have ht := infer_sound k _ _ hT
+    simp only [Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem] at h
+    rcases h with rfl | hp
+    · exact ht
+    · exact .conv ht hp
+  · simp at h
+
 /-- syntactic side conditions, decidable -/
 def Thm.ok (tab : Tab) (eqs : List (Expr × Expr)) (t : Thm) (k : Nat) : Bool :=
   t.Ts.all (sc 0) && sc 0 t.S && sc t.Ts.length t.lhs && sc t.Ts.length t.rhs &&
     infer tab eqs t.Ts.reverse k t.S == some (.sort t.u) &&
-    infer tab eqs t.Ts.reverse k t.lhs == some t.S && infer tab eqs t.Ts.reverse k t.rhs == some t.S
+    tyOk tab eqs t.Ts.reverse k t.lhs t.S && tyOk tab eqs t.Ts.reverse k t.rhs t.S
 
 /-- arguments typed against CLOSED binder types -/
 inductive ArgsC (tab : Tab) (eqs : List (Expr × Expr)) (Γ : List Expr) : List Expr → List Expr → Prop
@@ -182,8 +201,8 @@ theorem conv_sound : ∀ {a b T : Expr}, Conv tab eqs thms Γ a b T →
     obtain ⟨xs, hd, hmL⟩ := argsC_sound acc hP hnat htab heqs hthms hΓ hargs hTs'
     have hΓ' := hmL.gamma (ρ := ρ)
     have tyS := infer_sound k _ _ tS
-    have tyl := infer_sound k _ _ tl
-    have tyr := infer_sound k _ _ tr
+    have tyl := tyOk_sound tl
+    have tyr := tyOk_sound tr
     obtain ⟨X, A, dX, dA, hm⟩ := sound hP hnat htab heqs hΓ' tyl
     obtain ⟨Y, B, dY, dB, -⟩ := sound hP hnat htab heqs hΓ' tyr
     have hXY := etransfer acc hP hnat htab heqs hrec (by simpa using hTs) (by simp [sc_mono (Nat.zero_le _) hS, hl, hr])
