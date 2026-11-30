@@ -56,5 +56,29 @@ variables (`a0`/`a1`, `x0`/`x1`) after other calls. GCC only defines those varia
 output length was corrupted by the next syscall (write of length -1423271535, EFAULT). The full shims happened to
 work. All four files now copy status and length into ordinary locals right after the asm.
 
-## 5. QEMU differential fuzz against the Lean reference
-TODO (below).
+## 5. QEMU differential fuzz against the Lean reference (fuzz/qfuzz.py)
+Per program (nanogen.py): B2 compiles it on RISC-V (qemu-riscv64 + shim_min_rv) and ARM-B2 on AArch64 (qemu-aarch64 +
+shim_min_arm), and the two codes must be identical. Accepted code is translated by rv2arm (on qemu-aarch64) and run on
+both arches. The reference is semrun_batch.lean, run with `lake env lean` from Arm/apc (it builds Nano.Main.Sem on
+4.34.1; the root package needs deps/sail-riscv-lean, which is absent here). Verdicts: RV and ARM must agree;
+reference OK means exit 0 with the same bytes, or status -1 (out of the 1 GiB work block, RESOURCE: allowed by
+CompileRuns); reference STOP means no exit 0; B2 accepts but the reference rejects is an ALARM.
+
+| seed | programs × inputs | OK | RESOURCE | REJ (both reject) | GAP (B2 rejects, reference accepts) | ALARM |
+|---|---|---|---|---|---|---|
+| 2 | 300 × 4 | 495 | 25 | 57 | 113 | 0 |
+| 3 | 300 × 4 | 494 | 30 | 53 | 116 | 0 |
+| 4 | 300 × 4 | 457 | 35 | 67 | 110 | 0 |
+| 5 | 300 × 4 | 517 | 39 | 64 | 97 | 0 |
+| 6 | 300 × 4 | 506 | 46 | 46 | 116 | 0 |
+
+OK/RESOURCE count input runs; REJ/GAP count programs. **No ALARM in 1,500 programs**: whenever B2 accepts, RISC-V and
+ARM agree with each other and with the reference on every input, and ARM-B2 emits exactly B2's code every time.
+GAP is a completeness difference, not a soundness one, and was not seen by the earlier nanorun fuzz (fuzz/README.md).
+Example (seed 2, g0): `| n + 1, x, i, o => (c22 n x i (put [] (let j := []; i)))`. B2 returns empty code (status 1),
+while the current reference pipeline (lexAll → refParse → C.o41 → Sem) accepts it and runs it. Likely cause, not
+checked: the checked-in B2.bin is built from self_S_input.txt (the compiler source as of its bootstrap), while the
+reference is the current Lean front end, which accepts more (e.g. a list-typed `let`). Next step: regenerate
+self_S_input.txt / B2 from the current sources (boot/fixpoint.sh) and re-run qfuzz; or minimise the GAP programs and
+bisect the front-end difference.
+Also not done: shrinking (qfuzz does not minimise); NIN > 4; the BIG far-address mode of armfuzz.py.
