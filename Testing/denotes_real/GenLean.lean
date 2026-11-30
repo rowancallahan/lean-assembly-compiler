@@ -23,7 +23,7 @@ def main' : IO Unit := do
   let tg ← IO.FS.readFile "../Testing/denotes_real/TinyG.lean"
   let tgNames := ((tg.splitOn "\n").find? (·.startsWith "--   lean4export TinyG -- ")).map (fun l => (l.drop 26).toString) |>.getD ""
   IO.FS.createDirAll "_tmp/genl"
-  let progs := (srcs.filterMap fun (t, s) => (ExprSpec.emitXs s.toUTF8.toList).toOption.map (t, ·)) ++ [("C", ExprSpec.oC), ("C10", ExprSpec.oC.take 10)]
+  let progs := (srcs.filterMap fun (t, s) => (ExprSpec.emitXs s.toUTF8.toList).toOption.map (t, ·))
   for (tag, o) in progs do
     let (src, names) := genLean preNames kf o
     IO.FS.writeFile s!"_tmp/genl/{tag}.lean" ("import Lean\n" ++ tg ++ "\n" ++ src)

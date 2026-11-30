@@ -362,17 +362,13 @@ elab "gen_vdef " n:ident : command => liftTermElabM do
 def «m» : ((x0 : (@«List».{0} @«UInt8»)) → (@«List».{0} @«UInt8»)) :=
   (fun (x0 : (@«List».{0} @«UInt8»)) => (@«put» (@«List».«nil».{0} @«UInt8») (@«ite».{1} @«UInt64» (@«Eq».{1} @«Bool» (@«BEq».«beq».{0} @«UInt64» (@«instBEqOfDecidableEq».{0} @«UInt64» @«instDecidableEqUInt64») (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) @«Bool».«true») (@«instDecidableEqBool» (@«BEq».«beq».{0} @«UInt64» (@«instBEqOfDecidableEq».{0} @«UInt64» @«instDecidableEqUInt64») (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) @«Bool».«true») (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 1) (@«UInt64».«instOfNat» (nat_lit 1))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 2) (@«UInt64».«instOfNat» (nat_lit 2))))))
 gen_vdef «m»
-def «kb».«8030087361854144258e» : ((x0 : (@«List».{0} @«UInt8»)) → @«UInt64») :=
+def «kb».«11640059271211058505e» : ((x0 : (@«List».{0} @«UInt8»)) → @«UInt64») :=
   (fun (x0 : (@«List».{0} @«UInt8»)) => (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 2) (@«UInt64».«instOfNat» (nat_lit 2))))
-def «kb».«8030087361854144258t» : ((x0 : (@«List».{0} @«UInt8»)) → @«UInt64») :=
+def «kb».«11640059271211058505t» : ((x0 : (@«List».{0} @«UInt8»)) → @«UInt64») :=
   (fun (x0 : (@«List».{0} @«UInt8»)) => (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 1) (@«UInt64».«instOfNat» (nat_lit 1))))
-theorem «m».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} (@«List».{0} @«UInt8») (@«m» x0) (@«put» (@«List».«nil».{0} @«UInt8») (@«ite».{1} @«UInt64» (@«Eq».{1} @«Bool» (@«BEq».«beq».{0} @«UInt64» (@«instBEqOfDecidableEq».{0} @«UInt64» @«instDecidableEqUInt64») (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) @«Bool».«true») (@«deq».«u64» (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) (@«kb».«8030087361854144258t» x0) (@«kb».«8030087361854144258e» x0)))) :=
-  by
-  intro x0
-  rw [«m».«vdef»]
-  try simp only [«kb».«8030087361854144258e», «kb».«8030087361854144258t», «deq».«u64», «deq».«nat»]
-  try rfl
-theorem «kb».«8030087361854144258t».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} @«UInt64» (@«kb».«8030087361854144258t» x0) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 1) (@«UInt64».«instOfNat» (nat_lit 1)))) :=
+theorem «m».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} (@«List».{0} @«UInt8») (@«m» x0) (@«put» (@«List».«nil».{0} @«UInt8») (@«ite».{1} @«UInt64» (@«Eq».{1} @«Bool» (@«BEq».«beq».{0} @«UInt64» (@«instBEqOfDecidableEq».{0} @«UInt64» @«instDecidableEqUInt64») (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) @«Bool».«true») (@«deq».«u64» (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 7) (@«UInt64».«instOfNat» (nat_lit 7)))) (@«kb».«11640059271211058505t» x0) (@«kb».«11640059271211058505e» x0)))) :=
   fun x0 => rfl
-theorem «kb».«8030087361854144258e».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} @«UInt64» (@«kb».«8030087361854144258e» x0) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 2) (@«UInt64».«instOfNat» (nat_lit 2)))) :=
+theorem «kb».«11640059271211058505t».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} @«UInt64» (@«kb».«11640059271211058505t» x0) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 1) (@«UInt64».«instOfNat» (nat_lit 1)))) :=
+  fun x0 => rfl
+theorem «kb».«11640059271211058505e».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} @«UInt64» (@«kb».«11640059271211058505e» x0) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 2) (@«UInt64».«instOfNat» (nat_lit 2)))) :=
   fun x0 => rfl

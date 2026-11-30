@@ -362,13 +362,17 @@ elab "gen_vdef " n:ident : command => liftTermElabM do
 def «m» : ((x0 : (@«List».{0} @«UInt8»)) → (@«List».{0} @«UInt8»)) :=
   (fun (x0 : (@«List».{0} @«UInt8»)) => (@«Prod».«casesOn».{1, 0, 0} @«UInt64» @«UInt64» (fun (x1 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)) => (@«List».{0} @«UInt8»)) (@«Prod».«mk».{0, 0} @«UInt64» @«UInt64» (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 3) (@«UInt64».«instOfNat» (nat_lit 3)))) (fun (x1 : @«UInt64») => (fun (x2 : @«UInt64») => (@«put» (@«List».«nil».{0} @«UInt8») (@«HAdd».«hAdd».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHAdd».{0} @«UInt64» @«instAddUInt64») (@«HMul».«hMul».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHMul».{0} @«UInt64» @«instMulUInt64») x1 x2) x1))))))
 gen_vdef «m»
-def «k».«11531776319900126418» : ((x0 : (@«List».{0} @«UInt8»)) → ((x1 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)) → (@«List».{0} @«UInt8»))) :=
+def «k».«17603495206383132815» : ((x0 : (@«List».{0} @«UInt8»)) → ((x1 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)) → (@«List».{0} @«UInt8»))) :=
   (fun (x0 : (@«List».{0} @«UInt8»)) => (fun (x1 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)) => (@«Prod».«casesOn».{1, 0, 0} @«UInt64» @«UInt64» (fun (x2 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)) => (@«List».{0} @«UInt8»)) x1 (fun (x2 : @«UInt64») => (fun (x3 : @«UInt64») => (@«put» (@«List».«nil».{0} @«UInt8») (@«HAdd».«hAdd».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHAdd».{0} @«UInt64» @«instAddUInt64») (@«HMul».«hMul».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHMul».{0} @«UInt64» @«instMulUInt64») x2 x3) x2)))))))
-theorem «m».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} (@«List».{0} @«UInt8») (@«m» x0) (@«k».«11531776319900126418» x0 (@«Prod».«mk».{0, 0} @«UInt64» @«UInt64» (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 3) (@«UInt64».«instOfNat» (nat_lit 3)))))) :=
+theorem «k».«17603495206383132815».«unf» : ∀ (x0 : (@«List».{0} @«UInt8»)) (x1 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)), (@«k».«17603495206383132815» x0 x1) = (@«Prod».«casesOn».{1, 0, 0} @«UInt64» @«UInt64» (fun (x2 : (@«Prod».{0, 0} @«UInt64» @«UInt64»)) => (@«List».{0} @«UInt8»)) x1 (fun (x2 : @«UInt64») => (fun (x3 : @«UInt64») => (@«put» (@«List».«nil».{0} @«UInt8») (@«HAdd».«hAdd».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHAdd».{0} @«UInt64» @«instAddUInt64») (@«HMul».«hMul».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHMul».{0} @«UInt64» @«instMulUInt64») x2 x3) x2))))) := by
+  intro x0 x1
+  try simp (config := { zeta := false, iota := false, proj := false, etaStruct := .none }) only [«k».«17603495206383132815», «deq».«u64», «deq».«nat»]
+  try rfl
+theorem «m».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)), (@Eq.{1} (@«List».{0} @«UInt8») (@«m» x0) (@«k».«17603495206383132815» x0 (@«Prod».«mk».{0, 0} @«UInt64» @«UInt64» (@«rd» x0 (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 0) (@«UInt64».«instOfNat» (nat_lit 0)))) (@«OfNat».«ofNat».{0} @«UInt64» (nat_lit 3) (@«UInt64».«instOfNat» (nat_lit 3)))))) :=
   by
   intro x0
   rw [«m».«vdef»]
-  try simp only [«k».«11531776319900126418», «deq».«u64», «deq».«nat»]
+  try simp (config := { zeta := false, iota := false, proj := false, etaStruct := .none }) only [«k».«17603495206383132815».«unf», «deq».«u64», «deq».«nat»]
   try rfl
-theorem «k».«11531776319900126418».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)) (x1 : @«UInt64») (x2 : @«UInt64»), (@Eq.{1} (@«List».{0} @«UInt8») (@«k».«11531776319900126418» x0 (@«Prod».«mk».{0, 0} @«UInt64» @«UInt64» x1 x2)) (@«put» (@«List».«nil».{0} @«UInt8») (@«HAdd».«hAdd».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHAdd».{0} @«UInt64» @«instAddUInt64») (@«HMul».«hMul».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHMul».{0} @«UInt64» @«instMulUInt64») x1 x2) x1))) :=
+theorem «k».«17603495206383132815».«eq» : ∀ (x0 : (@«List».{0} @«UInt8»)) (x1 : @«UInt64») (x2 : @«UInt64»), (@Eq.{1} (@«List».{0} @«UInt8») (@«k».«17603495206383132815» x0 (@«Prod».«mk».{0, 0} @«UInt64» @«UInt64» x1 x2)) (@«put» (@«List».«nil».{0} @«UInt8») (@«HAdd».«hAdd».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHAdd».{0} @«UInt64» @«instAddUInt64») (@«HMul».«hMul».{0, 0, 0} @«UInt64» @«UInt64» @«UInt64» (@«instHMul».{0} @«UInt64» @«instMulUInt64») x1 x2) x1))) :=
   fun x0 x1 x2 => rfl
