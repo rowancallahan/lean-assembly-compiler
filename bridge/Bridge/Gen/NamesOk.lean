@@ -65,6 +65,12 @@ theorem renS_inj {a b : String} (h : renS a = renS b) : a = b := by
   · exact absurd (congrArg String.length h) (by simp only [String.length_append, e2]; have : "m".length = 1 := rfl; omega)
   · exact (String.append_right_inj "nanoProg.").mp h
 
+theorem trName_renS {a : String} (h : '.' ∉ a.toList) :
+    trName (renS a) = if a = "m" then .str .anonymous a else .str (.str .anonymous "nanoProg") a := by
+  unfold renS; split
+  · exact trName_nodot h
+  · exact trName_ren h
+
 /-- **the renamed names** of a plain, non-reserved name list -/
 theorem namesOk_ren {ns : List String} (hnd : ns.Nodup)
     (hdot : ∀ a ∈ ns, '.' ∉ a.toList) : NamesOkL (ns.map renS) := by

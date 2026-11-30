@@ -9,7 +9,8 @@ Maintained by INTEGRATOR. One branch on which the final theorems build; contribu
 | keep_round1_close-port | ad46b2d8 | base: Close/* on position names; ite/dd restriction lifted (Ite.decX); new tinyg |
 | keep_round1_close-b | aa759627 | dedupRK by record equality, re-exported tinyg prelude |
 | keep_round1_progck-alt-a2 | ae3b0985 | ProgCk: heads / m∈recNames / names / thmIn dropped, defIn → shapeB (Close/Heads, Orig, Stored) |
-| keep_round1_pathnames | a41d21c8 | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice; NamesOk (namesOk_emitXs, namesOk_ren, progOnly_names), Ann (emitXs_ann) |
+| keep_round1_pathnames | 5e51f24c | Gen/Local, DefShape, MainSig, InferN/Callees; emitXs runs DsSpec.ds + isMain + namesB; progOnly_all', emitXs_renDom, emitXs_chk, emitXs_slice; NamesOk (namesOk_emitXs, namesOk_ren, progOnly_names), Ann (emitXs_ann); Calls, MidTab |
+| keep_round1_entry-src-joint | 5beab24e | only Main/Joint*.lean + Nano/Expr/EntrySrc.lean: no chkD, compile ⟨src⟩, NoCap src, conclusion `Finishes` (full CompileCorrect run) |
 | keep_round1_progck-alt-b-pn2 | effdde8 | Close/Prefix.lean, Close/ProgCkSplit.lean: ProgCk', FullOk, DFOrder, progCk_of(_allSuf), progCkN_of(_allSuf) |
 
 Integration edits (not from a contributor): `ProgCk'` in Close/ProgCkSplit.lean follows ALT-A2's `ProgCk` @ae3b0985 (ALT-B wrote
@@ -20,14 +21,14 @@ written on the pre-port base f864daf7).
 Superseded, not in the tree: keep_round1_progck-alt-a, keep_round1_progck-alt-b-pn.
 History note: alt-a 4a9559da and alt-c af56b9c3 are ancestors of this branch (an earlier tip merged them); alt-c's files must
 be taken explicitly when merging it.
-Pending: keep_round1_entry-src-joint (ENTRY-SRC; keep_round1_entry-src @1030088c has entrySrc but no Joint edit),
-keep_round1_nok-complete.
+Pending: keep_round1_nok-complete.
 
 ## Build status
 
 Two lines:
-* **keep_round1_final-green** = close-port ad46b2d8 + pathnames a41d21c8: the always-building line. Its nano_close is
-  close-port's (hypotheses `chkD o`, `ProgCkN K kf o`). Clean check at eae59454 pending (PIPE-4).
+* **keep_round1_final-green** = close-port ad46b2d8 + pathnames 5e51f24c + entry-src-joint 5beab24e (Joint/EntrySrc only): the
+  always-building line. Its nano_close has ONE hypothesis beyond the target: `ProgCkN K kf o`. Clean check at 445450a4
+  pending (PIPE-2, and locally).
 * **keep_round1_final** (this branch): everything stacked. RED until three rebases onto close-port ad46b2d8 land:
   - ALT-A2 Close/Heads.lean (:52 `RK.lp` is 9-ary on close-port: `iz isu`; :62/:80 `split` on `auxNameOf?`; :132 `auxEqs` args),
     Orig.lean, Stored.lean (:195 `.lp`): written on close-b's hash names.
@@ -43,17 +44,17 @@ Two lines:
 ```
 theorem nano_close (V) [SetTheory V] {machine} {compile}
     (H : CompileCorrect machine compile) (src : List UInt8) {o}
-    (hemit : emitXs src = .ok o) (hchk : chkD o = true)
+    (hemit : emitXs src = .ok o)
     {pre envPre} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCk' K kf (Close.renameProg o) = true)
     (hfull : Close.FullOk K kf (Close.renameProg o)) (hdf : Close.DFOrder kf (Close.renameProg o)) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
       (∀ d ∈ Close.renameProg o, ∀ φ ρ, Denotes M.cval _ φ ρ (tr (genDef d).val) (M.cval (trName d.1) φ)) ∧
       ∀ compiled inp v startState call,
-        compile ⟨decText o⟩ = some compiled → inp.length < 2^64 → NoCap (decText o) inp →
+        compile ⟨src⟩ = some compiled → inp.length < 2^64 → NoCap src inp →
         Ev (progOf o) [.l inp] mainX (.l v) → StartCorrect … → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs … ∧ readMemory … = some v) ∧ DenotesMain M inp v
+        (∃ finishState, Finishes machine startState call v finishState) ∧ DenotesMain M inp v
 ```
 
 `nano_close_loaded` is the same with `CompileCorrectLoaded` and an extra `LoaderMaps` premise.
@@ -66,13 +67,12 @@ Also kept (REVIEWER N1): `nano_close_ck` / `nano_close_loaded_ck`, the same stat
 
 Target: only `Close.PreludeOk pre envPre` and `emitXs src = .ok o`.
 
-Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCk' K kf (renameProg o) = true`,
-`hfull : FullOk K kf (renameProg o)`, `hdf : DFOrder kf (renameProg o)` (with free `K kf`). `ProgCk'` is `ProgCk` without `allSuf`
-(8 conjuncts, listed below).
+Still present beyond the target: `hprog : ProgCk' K kf (renameProg o) = true`, `hfull : FullOk K kf (renameProg o)`,
+`hdf : DFOrder kf (renameProg o)` (with free `K kf`). `ProgCk'` is `ProgCk` without `allSuf` (8 conjuncts, listed below).
+On the green line the single remaining one is `ProgCkN K kf o = true`.
 
 | hypothesis / conjunct | removed by | state |
 |---|---|---|
-| `chkD o` | ENTRY-SRC: `entrySrc` with the text := src, via `emitXs_slice` (keep_round1_entry-src-joint). NOT derivable from `emitXs_chk`: `chkD o = chkText (decText o) o`, `emitXs_chk` gives `chkText src o` (REVIEWER R1) | -joint branch not pushed yet |
 | ProgCk': `(recNames R).all closeName` | ALT-C (C1 `recNames_root` + PreOk) | open |
 | ProgCk': `(recNames R).Nodup` | ALT-C | open |
 | ProgCk': `R.all (g.all (hdB tabF))` | ALT-A | open |
@@ -85,7 +85,8 @@ Still present beyond the target: `hchk : chkD o = true`, `hprog : ProgCk' K kf (
 | ProgCk': `kbOkB` | EXPR-1 (`progOnly_all'`, part of progOnlyB) | lemma merged; not yet substituted |
 | `K`, `kf` free | fixed once allSuf/thmOk are proved for a concrete fuel | open |
 
-Already removed: `(renDom o).all (¬ builtin)` (EXPR-1 `ProgAll.emitXs_renDom`, applied in Joint). Derived in `close_frag`: `allEqs ⊆ basePreEqs ∪ thmIn R` (ALT-A2, Close/Stored `stored_rec`), `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
+Already removed: `chkD o` (ENTRY-SRC `entrySrc` / `entrySrc_loaded`, via `emitXs_slice`; REVIEWER R1/R2: the conclusion is now the
+full `Finishes`). `(renDom o).all (¬ builtin)` (EXPR-1 `ProgAll.emitXs_renDom`, applied in Joint). Derived in `close_frag`: `allEqs ⊆ basePreEqs ∪ thmIn R` (ALT-A2, Close/Stored `stored_rec`), `progHeadsF ⊆ recNames`, `m ∈ recNames`, `o.all defIn`, and the def-names Nodup / dot-free conjunct (not needed with dedup by equality) (ALT-A2, via Close/Heads `heads_rec`/`m_progHead` and Close/Orig `orig_rec`).
 
 ## Checks after each merge
 
