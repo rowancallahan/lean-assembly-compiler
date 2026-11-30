@@ -173,20 +173,31 @@ def shapeB (e : String × X × X) : Bool :=
       | none => true
   | none => true
 
-/-- **the program check**: on the program only, no stream -/
-def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
+def closeRoots : List String := ["nanoProg", "m", "k", "kb"]
+
+/-- a def name of the program's kind: its root is `nanoProg`, `m`, `k` or `kb` -/
+def defNameB (n : String) : Bool :=
+  match nameRoot (trName n) with
+  | some r => closeRoots.contains r
+  | none => false
+
+/-- the program check without the def-name check (`ProgCkN` reads this one: renamed names pass the name check) -/
+def ProgCk0 (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
   let tabF := closeTab (Gen.progHeadsF kf o)
-  (recNames R).all closeName &&
   decide (recNames R).Nodup &&
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
 
+/-- **the program check**: on the program only, no stream -/
+def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
+  o.all (fun e => defNameB e.1) && ProgCk0 K kf o
+
 /-- **the program check, on the renamed program** (`renameProg`: the defs in `nanoProg`): the renamed names avoid the
 names `Ev` reads, and `ProgCk` holds of the renamed program -/
 def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
-  (renDom o).all (fun n => !builtins.contains n) && ProgCk K kf (renameProg o)
+  (renDom o).all (fun n => !builtins.contains n) && ProgCk0 K kf (renameProg o)
 
 end Bridge.Close

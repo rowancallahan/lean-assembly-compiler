@@ -8,7 +8,7 @@ Conclusion: there is a model `M` of that env such that
 * every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
 import Bridge.Close.Prelude
-import Bridge.Close.Hd
+import Bridge.Close.Names
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
@@ -83,8 +83,9 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
             Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
   obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hskel⟩ := hpreOk
-  simp only [ProgCk, Bool.and_eq_true, and_assoc] at hok
-  obtain ⟨hfr, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
+  obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
+  have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn
   have hhd : (groupsOf kf o).all (fun g => g.all (hdB (closeTab (Gen.progHeadsF kf o)))) = true :=
     List.all_eq_true.mpr fun g hg => List.all_eq_true.mpr fun en hen =>
       hd_rec hprog hfr (of_decide_eq_true hnd) g hg en hen
@@ -280,7 +281,9 @@ theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
             Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hb, hok⟩ := hok
-  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok
+  have hok' : ProgCk K kf (renameProg o) = true := by
+    simp only [ProgCk, Bool.and_eq_true]; exact ⟨renamed_names o, hok⟩
+  obtain ⟨M, hP, hδ, hden⟩ := close_frag V (renameProg o) acc hpreOk hok'
   refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_⟩
   have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
   rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
