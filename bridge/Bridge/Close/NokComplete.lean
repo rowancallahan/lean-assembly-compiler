@@ -16,6 +16,7 @@ import Bridge.Gen.Local
 import Bridge.Close.Gen
 import Bridge.Gen.NamesOk
 import Bridge.Gen.AuxTab
+import Bridge.Gen.DdAll
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -281,6 +282,27 @@ def DXH (sig : String → Option (List Sh × Sh)) (ph : List (Name × Head)) (kf
     Ev fun K => decX tab fragEqs (Γ.map trS) K ((opPos pc c).flatMap fun p =>
       [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)]) (N d pc Γ c)
       (N d pd Γ dd) (tr dd) = true
+
+/-- EXPR-1's post-check `ddAllB` passes to subterms -/
+theorem ddAllB_sub {y x : X} (h : Sub y x) : ddAllB x = true → ddAllB y = true := by
+  induction h with
+  | refl => exact id
+  | appL _ ih => exact fun hx => ih (Gen.DdAll.ddAllB_app hx).1
+  | appR _ ih => exact fun hx => ih (Gen.DdAll.ddAllB_app hx).2
+  | ltV _ ih => exact fun hx => ih (Gen.DdAll.ddAllB_lt hx).1
+  | ltB _ ih => exact fun hx => ih (Gen.DdAll.ddAllB_lt hx).2
+  | lamB _ ih => exact fun hx => ih (Gen.DdAll.ddAllB_lam hx)
+
+/-- **`DdAll` from EXPR-1's post-check** -/
+theorem ddAll_of {x : X} (h : ddAllB x = true) : DdAll x :=
+  fun _ _ _ _ _ _ hs => Gen.DdAll.ddShape_of (Gen.DdAll.ddAllB_ite (ddAllB_sub hs h))
+
+/-- the check passes through a def's leading `λ`s -/
+theorem ddAllB_strip : ∀ (k : Nat) (v b : X), strip k v = some b → ddAllB v = true → ddAllB b = true
+  | 0, v, b, h, hv => by simp [strip] at h; subst h; exact hv
+  | k + 1, .lam _ v', b, h, hv => ddAllB_strip k v' b h (Gen.DdAll.ddAllB_lam hv)
+  | _ + 1, .bv _, _, h, _ | _ + 1, .c _ _, _, h, _ | _ + 1, .app _ _, _, h, _ | _ + 1, .pi _ _, _, h, _
+  | _ + 1, .lt _ _ _ _, _, h, _ | _ + 1, .nat _, _, h, _ => by simp [strip] at h
 
 theorem annOk_arg {sig : String → Option (List Sh × Sh)} {kf : Nat} {Γ : List Sh} {n : String} {ls : List Nat}
     (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") {as : List X} (h : annOk sig kf Γ (ExprSpec.apps (.c n ls) as) = true)
