@@ -18,6 +18,9 @@ halting (Spec: `Halted`, StartCorrect.returnInRam/returnAbsent) and byte separat
   proofs about this compiler. One con-leche run and one Lean run today; eventually both replaced by our own checker.
 - Invariants that must never break (owner): (1) compiled code computes exactly what con-leche denotes (main
   theorems; link to Lean at the expression level); (2) self-hosting; (3) the expression side channel.
+- Latitude (owner): everything else (proof structure, file layout, naming, internal designs, tooling) is the agents'
+  to change freely. Fixed: Spec/ (changes need owner approval), self-hosting, the expression side channel, and the
+  main-theorem invariant above.
 - Needed along the way (owner): larger input / output / workspace bounds (Spec change, owner approval; tinyg is
   ~8 MB vs the current 2^20 input bound), bit packing, and general cleanup of proofs, naming and the Spec (adapter).
 
