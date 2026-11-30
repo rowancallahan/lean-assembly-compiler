@@ -162,4 +162,64 @@ theorem avoidP_dedup {F : List RK} (hnd : (recNames ((dedupRK F).map RK.toG)).No
       exact (List.nodup_append.mp hnd).2.2 n (mem_recNames_map.mpr ⟨z, hz, hzw ▸ hnw⟩) n
         (mem_recNames_map.mpr ⟨y, hy, hny⟩) rfl
 
+/-! ## splitting the flat list by def -/
+
+theorem flatMap_split {α β : Type} (f : α → List β) : ∀ (o : List α) (A : List β) (x : β) (B : List β),
+    o.flatMap f = A ++ x :: B → ∃ o1 e o2 Aj Bj, o = o1 ++ e :: o2 ∧ f e = Aj ++ x :: Bj ∧
+      A = o1.flatMap f ++ Aj ∧ B = Bj ++ o2.flatMap f
+  | [], A, x, B, h => by cases A <;> simp at h
+  | e :: o, A, x, B, h => by
+    rw [List.flatMap_cons] at h
+    rcases List.append_eq_append_iff.mp h with ⟨a', hA, hfe⟩ | ⟨c', hfe, hxB⟩
+    · -- `A` reaches past `f e`
+      obtain ⟨o1, e', o2, Aj, Bj, h1, h2, h3, h4⟩ := flatMap_split f o a' x B hfe
+      exact ⟨e :: o1, e', o2, Aj, Bj, by rw [h1]; rfl, h2, by rw [hA, h3, List.flatMap_cons, List.append_assoc], h4⟩
+    · cases c' with
+      | nil =>
+        simp only [List.append_nil] at hfe
+        obtain ⟨o1, e', o2, Aj, Bj, h1, h2, h3, h4⟩ := flatMap_split f o [] x B (by simpa using hxB.symm)
+        exact ⟨e :: o1, e', o2, Aj, Bj, by rw [h1]; rfl, h2,
+          by rw [List.flatMap_cons, List.append_assoc, ← h3, List.append_nil, hfe], h4⟩
+      | cons y c' =>
+        simp only [List.cons_append, List.cons.injEq] at hxB
+        obtain ⟨rfl, rfl⟩ := hxB
+        exact ⟨[], e, o, A, c', rfl, hfe, by simp, rfl⟩
+
+/-- **the avoidance at every suffix of `genClose`**, from the within-def part (`hW`: a record avoids the names of
+itself and its def's later records) and the cross-def part (`hX`: a record of def `e` avoids the names of the later
+defs' records that no earlier def has) -/
+theorem avoidP_genClose {kf : Nat} {o : List (String × X × X)}
+    (hnd : (recNames (groupsOf kf o)).Nodup)
+    (hW : ∀ e ∈ o, ∀ Aj x Bj, defRecs (sigOf o) kf e = Aj ++ x :: Bj →
+      AvoidP (fun n => (recNames ((x :: Bj).map RK.toG)).contains n) x)
+    (hX : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ x ∈ defRecs (sigOf o) kf e,
+      AvoidP (fun n => (recNames ((o2.flatMap (defRecs (sigOf o) kf)).map RK.toG)).contains n &&
+        !(recNames ((o1.flatMap (defRecs (sigOf o) kf)).map RK.toG)).contains n) x) :
+    ∀ x ys, x :: ys <:+ genClose kf o → AvoidP (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x := by
+  refine avoidP_dedup hnd fun A x B hs => ?_
+  obtain ⟨o1, e, o2, Aj, Bj, ho, hd, hA, hB⟩ := flatMap_split _ o A x B hs
+  have he : e ∈ o := ho ▸ List.mem_append_right _ List.mem_cons_self
+  have hx : x ∈ defRecs (sigOf o) kf e := hd ▸ List.mem_append_right _ List.mem_cons_self
+  refine AvoidP.mono (fun n hn => ?_) (AvoidP.or (hW e he Aj x Bj hd) (hX o1 e o2 ho x hx))
+  simp only [offA, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true] at hn ⊢
+  obtain ⟨h1, h2⟩ := hn
+  have h1' := mem_recNames_map.mp (List.contains_iff_mem.mp h1)
+  obtain ⟨y, hy, hny⟩ := h1'
+  rw [hs, hA, hB] at hy
+  have hnA : ∀ z ∈ o1.flatMap (defRecs (sigOf o) kf) ++ Aj, n ∉ gNames z.toG := fun z hz hz' => by
+    have : (recNames (A.map RK.toG)).contains n = true :=
+      List.contains_iff_mem.mpr (mem_recNames_map.mpr ⟨z, hA ▸ hz, hz'⟩)
+    rw [this] at h2; cases h2
+  simp only [List.mem_append, List.mem_cons] at hy
+  rcases hy with (hy | hy) | (rfl | hy | hy)
+  · exact absurd hny (hnA y (List.mem_append_left _ hy))
+  · exact absurd hny (hnA y (List.mem_append_right _ hy))
+  · exact .inl (List.contains_iff_mem.mpr (mem_recNames_map.mpr ⟨_, List.mem_cons_self, hny⟩))
+  · exact .inl (List.contains_iff_mem.mpr (mem_recNames_map.mpr ⟨y, List.mem_cons_of_mem _ hy, hny⟩))
+  · refine .inr ⟨List.contains_iff_mem.mpr (mem_recNames_map.mpr ⟨y, hy, hny⟩), ?_⟩
+    cases hc : (recNames ((o1.flatMap (defRecs (sigOf o) kf)).map RK.toG)).contains n
+    · rfl
+    · obtain ⟨z, hz, hnz⟩ := mem_recNames_map.mp (List.contains_iff_mem.mp hc)
+      exact absurd hnz (hnA z (List.mem_append_left _ hz))
+
 end Bridge.Close
