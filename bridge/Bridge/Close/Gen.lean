@@ -154,6 +154,21 @@ def PreOk (pre : Array Declaration) : Bool :=
   preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
   ((Cached.streamSkels pre.toList).map Cached.skelName).all preName
 
+/-- a fuel loop's head is the emitter's: `Nat.casesOn.{1} (λ _. res) …` -/
+def loopHeadB (res : Sh) : X → Bool
+  | .app (.app (.app (.app (.c "Nat.casesOn" ls) (.lam _ R)) (.bv _)) _) (.lam _ _) => ls == [1] && R == shTy res
+  | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv _)) _) (.lam _ _) => false
+  | _ => true
+
+/-- an emitted def has the emitter's shape: `ty = ∀ shTy ps, shTy res`, `val = λ shTy ps, b` -/
+def shapeB (e : String × X × X) : Bool :=
+  match sigTy e.2.1 with
+  | some (ps, res) => e.2.1 == Gen.genDef.piX' (ps.map shTy) (shTy res) &&
+      match strip ps.length e.2.2 with
+      | some b => e.2.2 == Gen.genDef.lamX' (ps.map shTy) b && loopHeadB res b
+      | none => true
+  | none => true
+
 /-- **the program check**: on the program only, no stream -/
 def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   let R := groupsOf kf o
@@ -163,7 +178,7 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   allSuf tabF Gen.fragEqs K (sigOf o) kf R (genClose kf o) &&
   decide (o.map (·.1)).Nodup && o.all (fun e => !e.1.toList.contains '.') &&
   (allEqs kf o).all (fun t => basePreEqs.contains t || thmIn R t) &&
-  o.all (fun e => defIn R (trName e.1) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)) &&
+  o.all shapeB &&
   (Gen.fragThms kf o).all (fun t => t.ok tabF Gen.fragEqs K) && Gen.progOkB kf o && GenMain.sigFlatB o &&
   Gen.kbOkB tabF (Gen.fragThms kf o)
 
