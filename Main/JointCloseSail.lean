@@ -23,7 +23,7 @@ theorem joint_close_sail (V : Type w) [SetTheory V] (src : List UInt8) {o : List
         StartCorrect Proven.Top.armSail startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes Proven.Top.armSail startState call v finishState) ∧
-        DenotesMain M inp v :=
+        DenotesMainV M inp v :=
   nano_close V ArmSail.C_correct_native_release_armSail src hemit hpre hprog
 
 #print axioms joint_close_sail

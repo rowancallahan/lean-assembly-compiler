@@ -1,4 +1,4 @@
-/- Bridge.Close.PDef (CLOSE-B): **a program def with its ORIGINAL value**, and its equation, checker-free.
+/- Bridge.Close.PDef (CLOSE-B): **a (loop-free) program def with its original value**, and its equation, checker-free.
 
 The def `n := λ ps. tr b` (its ORIGINAL value) is valued by its denotation, so it is δ-faithful. Its typing, (d),
 comes from the N-form's typing through `ntr`. The equation `n.eq : ∀ ps, n ps = N d i b` (`d i`: the position names; the generator uses `d = n`, `i = 0`) is true by β and `ntr`:
