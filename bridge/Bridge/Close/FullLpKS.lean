@@ -1,4 +1,4 @@
-/- Bridge.Close.FullPLp (CLOSE-PORT): `hkS` of ALT-C's `lpPartsK_full` — the succ arm's aux / cases records of a loop
+/- Bridge.Close.FullLpKS (CLOSE-PORT): `hkS` of ALT-C's `lpPartsK_full` — the succ arm's aux / cases records of a loop
 def pass `kindB` at the full table, at all large `K`. -/
 import Bridge.Close.FullPCs
 import Bridge.Close.FullLpCtx
