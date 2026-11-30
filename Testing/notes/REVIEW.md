@@ -438,3 +438,56 @@ Cost: (1) is small and re-runs `check_prelude`; (2) is the work — my guess is 
 **Recommendation.** Do (c). Until it lands, keep the wording honest (already in `nano_close_ck`'s docstring: "It is
 NOT stated that distinct byte lists denote distinct sets in `M`") and copy that sentence next to the trust-boundary
 line of `nano_correct`. Do not spend tonight on (b). Naming `M0` instead of `∃` is not available.
+
+---
+
+# §SetTheory instance — can the headline name a standard set theory?
+
+Owner: the headline should use a standard set theory, not an arbitrary `V`. Facts below are INTEGRATOR's greps of
+con-leche @3b37939f (I cannot read it); the assessment is mine.
+
+**What con-leche has.**
+* `class SetTheory (V : Type u)` (ConLeche/SetTheory/Core.lean:100): membership with extensionality, pairing, union,
+  power set, regularity, `image` (replacement), and `univChain : Nat → V` with `univChain n ∈ univChain (n+1)` and each
+  `univChain n` a Tarski–Grothendieck universe. I.e. ZF plus an ω-chain of universes (ω inaccessibles).
+* No instance anywhere in the ConLeche libraries. Its own headline `model_exists` is stated for
+  `(V : Type w) [SetTheory V]`, as ours is. con-leche has no dependencies.
+* A separate Lake package inside the con-leche repo, `bridge/lean4lean-model` (needs Mathlib v4.35.0-rc3, not a
+  dependency of anything we build), has `setTheoryOfCarneiro (h : OmegaInaccessibles.{u}) : ConLeche.SetTheory ZFSet.{u}`
+  — a def with a hypothesis, not an instance.
+
+**Tonight (done):** headline keeps `∀ V [SetTheory V]`; `nano_theorem`'s docstring says which theory that is.
+
+**Can an unconditional instance be built? No — not in Lean, by any amount of work.**
+* Peano arithmetic is not enough: the class needs power sets, replacement and universes; types are interpreted as
+  sets of functions, which arithmetic cannot do.
+* Mathlib's `ZFSet.{u}` gives every field except `univChain`. A Grothendieck universe inside `ZFSet.{u}` is an
+  inaccessible cardinal in `Cardinal.{u}`. Lean's universe tower provides them one per level: in `Cardinal.{n}` one can
+  prove about `n` inaccessibles (the lifted `#(Type k)`, `k < n`), never infinitely many, because there is no
+  universe level ω. So `OmegaInaccessibles.{u}` is not provable for any `u`.
+* This is not an accident of the construction: Lean's strength is ZFC + "n inaccessibles for each n" (Carneiro), and
+  a model of ALL of Lean's universes needs ω of them. An unconditional instance plus con-leche's soundness would
+  amount to Lean proving the consistency of the fragment con-leche checks.
+So the overnight task cannot be "build the instance". What it can be:
+
+**Plan for an overnight task (owner to pick one).**
+1. **Conditional corollary at ZFSet (recommended).** New, separate Lake target (so `Joint` stays Mathlib-free):
+   `theorem nano_theorem_zf (h : OmegaInaccessibles.{u}) … : ∃ S : EmittedModel ZFSet.{u} envPre o, …`, obtained by
+   `letI := setTheoryOfCarneiro h` and one application of `nano_theorem`. This names the standard set theory
+   (Mathlib's ZFSet) and states the one set-theoretic assumption explicitly instead of as a type class.
+   * Size: ~15 lines of Lean plus build plumbing.
+   * Dependency impact: Main gains a second lakefile/target requiring Mathlib v4.35.0-rc3 and con-leche's
+     `bridge/lean4lean-model` package (path dependency into the con-leche checkout). Mathlib's cache is several GB;
+     without the cache a from-source build is hours. The trusted statement then also depends on Mathlib's
+     definitions of `ZFSet` and `IsInaccessible`, and on `setTheoryOfCarneiro` being what it says (read it).
+   * Risk: universe unification (`ZFSet.{u} : Type (u+1)` vs our `V : Type w`), and whether lean4lean-model builds on
+     the same toolchain as the bridge (INTEGRATOR says it targets v4.35.0-rc3).
+2. **Finite-universe instance, unconditional.** If the checked prelude and programs only use universe levels below
+   some fixed `N`, a `SetTheory`-like structure with a chain of length `N` IS constructible from `ZFSet.{N+k}` and
+   Lean's own universes, with no hypothesis. But `univChain : Nat → V` is baked into con-leche's class, so this needs
+   a con-leche change (a class with a bounded chain and soundness re-proved against it). Large, upstream, not ours.
+3. **Leave as is.** `∀ V [SetTheory V]` is the strongest form and yields (1) by one application whenever wanted.
+
+Recommendation: (1) as the overnight task, built and checked as its own target; keep `nano_theorem` (∀ V) as the
+Mathlib-free headline. In TRUST.md list "a `SetTheory V` exists (equivalently: ω inaccessible cardinals)" as an
+explicit assumption either way.
