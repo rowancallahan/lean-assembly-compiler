@@ -1,6 +1,6 @@
 # PROGCK-ALT-B: removing the prefix tables from ProgCk (Close/Prefix.lean, Close/ProgCkSplit.lean)
 
-Branch `keep_round1_progck-alt-b-pn`, based on `keep_round1_close-port` @e0af201 (position names `N d i Γ x`).
+Branch `keep_round1_progck-alt-b-pn`, based on `keep_round1_close-port` @e6b6710 (position names `N d i Γ x`).
 Both files compile (std axioms, no sorry) and are BridgeReal roots.
 
 ## What it gives
@@ -43,3 +43,6 @@ typing lemmas (`inferN`) are stated at the FULL program table. `progCk_of` / `pr
 * `FullOk` for every accepted program: EXPR-1's full-table typing (`inferN`) per kind, plus `LpAv` for loops from
   `N_cnsts`/`nokTs_cnsts` (all reads of a loop group are its own names, earlier records, or prelude names).
 * `ProgCk'`: the remaining conjuncts, as before (EXPR-1).
+
+## Route-agnostic wiring
+`progCk_of_allSuf` / `progCkN_of_allSuf`: `ProgCk'` + ANY proof of the `allSuf` conjunct (this file's `allSuf_of_order`, or ALT-C's `allSuf_prog`, Close/Avoid.lean) give `ProgCk` / `ProgCkN`.
