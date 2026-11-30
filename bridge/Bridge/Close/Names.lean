@@ -13,7 +13,7 @@ theorem root_str {n : Name} {r : String} (h : nameRoot n = some r) (s : String) 
   | str p s' => rw [nameRoot] <;> first | exact h | (intro e; cases e)
   | num p k => rw [nameRoot] <;> first | exact h | (intro e; cases e)
 
-theorem closeName_root {n : Name} {r : String} (h : nameRoot n = some r) (hr : closeRoots.contains r = true) :
+theorem closeName_root_Names {n : Name} {r : String} (h : nameRoot n = some r) (hr : closeRoots.contains r = true) :
     closeName n = true := by
   unfold closeName; rw [h]; simp only [Bool.or_eq_true]; left; simpa [closeRoots] using hr
 
@@ -30,14 +30,14 @@ theorem names_thmRK {t : Thm} {x : RK} (hx : thmRK t = some x) {r : String}
     intro en hen
     simp only [RK.toG, List.mem_cons, List.not_mem_nil, or_false] at hen
     rcases hen with rfl | rfl
-    · exact closeName_root hkr hr
-    · exact closeName_root hnr hr
+    · exact closeName_root_Names hkr hr
+    · exact closeName_root_Names hnr hr
   · cases hx
     intro en hen
     simp only [RK.toG, List.mem_cons, List.not_mem_nil, or_false] at hen
     rcases hen with rfl | rfl
-    · exact closeName_root hkr hr
-    · exact closeName_root hnr hr
+    · exact closeName_root_Names hkr hr
+    · exact closeName_root_Names hnr hr
 
 theorem p_prefix (a b : Sh) : (shN (.p a b)).startsWith "p_" = true := by
   rw [String.startsWith_string_iff]
@@ -83,8 +83,8 @@ theorem names_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
     | none => rw [h] at hd; cases hd
     | some r => rw [h] at hd; exact ⟨r, rfl, hd⟩
   obtain ⟨r, hn, hrr⟩ := hr
-  have own : ∀ s, closeName ((trName n).str s) = true := fun s => closeName_root (root_str hn s) hrr
-  have own0 : closeName (trName n) = true := closeName_root hn hrr
+  have own : ∀ s, closeName ((trName n).str s) = true := fun s => closeName_root_Names (root_str hn s) hrr
+  have own0 : closeName (trName n) = true := closeName_root_Names hn hrr
   intro x hx
   unfold defRecs at hx
   simp only at hx

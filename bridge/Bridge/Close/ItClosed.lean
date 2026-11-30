@@ -7,12 +7,12 @@ open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
 /-- every constant satisfies `P` (mirrors `noC`) -/
-def allC (P : Name → Bool) : Expr → Bool
+def allCE (P : Name → Bool) : Expr → Bool
   | .const m _ => P m
-  | .app f a => allC P f && allC P a
-  | .lam t b _ => allC P t && allC P b
-  | .forallE t b _ => allC P t && allC P b
-  | .proj _ _ e => allC P e
+  | .app f a => allCE P f && allCE P a
+  | .lam t b _ => allCE P t && allCE P b
+  | .forallE t b _ => allCE P t && allCE P b
+  | .proj _ _ e => allCE P e
   | .lit (.strVal _) => false
   | .letE _ _ _ => false
   | _ => true
@@ -23,24 +23,24 @@ def itPre : Name → Bool
   | _ => false
 
 theorem noC_of_allC {n : Name} (hn : itPre n = true) :
-    ∀ e : Expr, allC (fun m => !itPre m) e = true → noC n e = true
+    ∀ e : Expr, allCE (fun m => !itPre m) e = true → noC n e = true
   | .const m _, h => by
-    simp only [allC, Bool.not_eq_true'] at h
+    simp only [allCE, Bool.not_eq_true'] at h
     simp only [noC, bne_iff_ne, ne_eq]
     rintro rfl; rw [hn] at h; cases h
   | .app f a, h => by
-    simp only [allC, Bool.and_eq_true] at h
+    simp only [allCE, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn f h.1, noC_of_allC hn a h.2⟩
   | .lam t b _, h => by
-    simp only [allC, Bool.and_eq_true] at h
+    simp only [allCE, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn t h.1, noC_of_allC hn b h.2⟩
   | .forallE t b _, h => by
-    simp only [allC, Bool.and_eq_true] at h
+    simp only [allCE, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn t h.1, noC_of_allC hn b h.2⟩
-  | .proj _ _ e, h => by simp only [allC] at h; simp only [noC]; exact noC_of_allC hn e h
+  | .proj _ _ e, h => by simp only [allCE] at h; simp only [noC]; exact noC_of_allC hn e h
   | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ => by simp [noC]
-  | .lit (.strVal _), h => by simp [allC] at h
-  | .letE _ _ _, h => by simp [allC] at h
+  | .lit (.strVal _), h => by simp [allCE] at h
+  | .letE _ _ _, h => by simp [allCE] at h
 
 theorem fragEqs_noC (n : Name) (hn : itPre n = true) : ∀ q ∈ Gen.fragEqs, noC n q.1 = true := by
   intro q hq
