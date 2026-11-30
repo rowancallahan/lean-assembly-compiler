@@ -48,23 +48,25 @@ theorem inf_aux {Γ : List Sh} {k : Name} {A S : Expr} {a : Expr}
     (by rw [inst_nil hS, substB_sc0 _ hS])
 end
 
-theorem case_bvar {ph : List (Name × Head)} {Γ : List Sh} {i : Nat} {s : Sh} (h : Γ[i]? = some s) :
-    IH ph Γ (.bv i) s := inf_env h
+theorem case_bvar {ph : List (Name × Head)} {d : Name} {p : Nat} {Γ : List Sh} {i : Nat} {s : Sh} (h : Γ[i]? = some s) :
+    IH ph d p Γ (.bv i) s := inf_env h
 
-theorem case_let {ph : List (Name × Head)} {Γ : List Sh} {nd : Bool} {t v b : X} {sv sb : Sh}
-    (hk : fragTab ph (kname Γ (.lt nd t v b)) = some ⟨[], ((sv :: Γ).map trS).reverse, trS sb⟩)
-    (hv : IH ph Γ v sv) : IH ph Γ (.lt nd t v b) sb := by
+theorem case_let {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} {nd : Bool} {t v b : X} {sv sb : Sh}
+    (hk : fragTab ph (kname d i) = some ⟨[], ((sv :: Γ).map trS).reverse, trS sb⟩)
+    (hv : IH ph d (i + 1 + size t) Γ v sv) : IH ph d i Γ (.lt nd t v b) sb := by
   unfold IH
-  show Inf _ _ _ (Engine.apps (.const (kname Γ (.lt nd t v b)) []) (bvarsE Γ.length ++ [N Γ v])) _
+  show Inf _ _ _ (Engine.apps (.const (kname d i) []) (bvarsE Γ.length ++ [N d (i + 1 + size t) Γ v])) _
   exact inf_aux (by simpa using hk) (GenIte.sc_trS sv) (GenIte.sc_trS sb) hv
 
-theorem case_cases {ph : List (Name × Head)} {Γ : List Sh} {ls : List Nat} {A B Mo v T1 T2 body : X} {l r sb : Sh}
-    (hk : fragTab ph (kname Γ (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body))))
+theorem case_cases {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} {ls : List Nat} {A B Mo v T1 T2 body : X}
+    {l r sb : Sh}
+    (hk : fragTab ph (kname d i)
       = some ⟨[], (Γ.map trS).reverse ++ [Engine.apps (.const (nm "Prod") [.zero, .zero]) [trS l, trS r]], trS sb⟩)
-    (hv : IH ph Γ v (.p l r)) :
-    IH ph Γ (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body))) sb := by
+    (hv : IH ph d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v (.p l r)) :
+    IH ph d i Γ (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body))) sb := by
   unfold IH
-  show Inf _ _ _ (Engine.apps (.const (kname Γ _) []) (bvarsE Γ.length ++ [N Γ v])) _
+  show Inf _ _ _ (Engine.apps (.const (kname d i) [])
+    (bvarsE Γ.length ++ [N d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v])) _
   exact inf_aux hk (GenIte.sc_trS (.p l r)) (GenIte.sc_trS sb) hv
 
 end Bridge.Gen.InferN

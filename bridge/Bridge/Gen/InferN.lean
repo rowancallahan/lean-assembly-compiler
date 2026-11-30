@@ -153,8 +153,9 @@ end
 
 /-! ## the per-node goal -/
 
-/-- the normal form of `x` infers the type of shape `s`, against the fragment table with program heads `ph` -/
-def IH (ph : List (Name × Head)) (Γ : List Sh) (x : X) (s : Sh) : Prop :=
-  Inf (fragTab ph) fragEqs (Γ.map trS) (N Γ x) (trS s)
+/-- the normal form of `x` (at def `d`, position `i`) infers the type of shape `s`, against the fragment table with
+program heads `ph` -/
+def IH (ph : List (Name × Head)) (d : Name) (i : Nat) (Γ : List Sh) (x : X) (s : Sh) : Prop :=
+  Inf (fragTab ph) fragEqs (Γ.map trS) (N d i Γ x) (trS s)
 
 end Bridge.Gen.InferN

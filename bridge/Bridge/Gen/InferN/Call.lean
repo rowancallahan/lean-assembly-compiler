@@ -9,22 +9,24 @@ theorem inst_trS (s : Sh) : inst [] [] (trS s) = trS s := inst_nil (k := 0) (Gen
 theorem substB_inst_trS (done : List Expr) (s : Sh) : substB done (inst [] [] (trS s)) = trS s := by
   rw [inst_trS, GenIte.trS_sub]
 
-theorem chk_closed {ph Γ} : ∀ (as : List X) (ps : List Sh) (done : List Expr),
-    Bridge.Skel.Fa2 (fun a p => IH ph Γ a p) as ps →
-    Chk (fragTab ph) fragEqs (Γ.map trS) [] [] (ps.map trS) (as.map (N Γ)) done
+/-- the arguments, each paired with its position (as `spArgs` lists them) -/
+theorem chk_closed {ph d Γ} : ∀ (qs : List (X × Nat)) (ps : List Sh) (done : List Expr),
+    Bridge.Skel.Fa2 (fun (q : X × Nat) p => IH ph d q.2 Γ q.1 p) qs ps →
+    Chk (fragTab ph) fragEqs (Γ.map trS) [] [] (ps.map trS) (qs.map (fun q => N d q.2 Γ q.1)) done
   | _, _, _, .nil => chk_nil
   | _, _, done, .cons ha hr => by
     refine chk_consB (Ta := trS _) ha ?_ (chk_closed _ _ _ hr)
     rw [substB_inst_trS]; simp
 
-theorem case_call {ph Γ} {n : String} {as : List X} {ps : List Sh} {res : Sh}
+/-- the argument hypotheses are `IH` at the `spArgs i (.c n []) as` positions -/
+theorem case_call {ph d i Γ} {n : String} {as : List X} {ps : List Sh} {res : Sh}
     (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
     (ht : fragTab ph (trName n) = some ⟨[], ps.map trS, trS res⟩)
-    (hargs : Bridge.Skel.Fa2 (fun a p => IH ph Γ a p) as ps) :
-    IH ph Γ (ExprSpec.apps (.c n []) as) res := by
+    (hargs : Bridge.Skel.Fa2 (fun (q : X × Nat) p => IH ph d q.2 Γ q.1 p) (spArgs i (.c n []) as) ps) :
+    IH ph d i Γ (ExprSpec.apps (.c n []) as) res := by
   unfold IH
   rw [N_call hn]
-  exact inf_apps (h := ⟨[], ps.map trS, trS res⟩) ht rfl (chk_closed as ps [] hargs)
+  exact inf_apps (h := ⟨[], ps.map trS, trS res⟩) ht rfl (chk_closed _ ps [] hargs)
     (substB_inst_trS _ _)
 
 theorem prim_tab {ph : List (Name × Head)} {n : String} {ps : List Sh} {res : Sh}

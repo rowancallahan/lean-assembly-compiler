@@ -24,14 +24,17 @@ theorem inf_trS {ph : List (Name × Head)} {Γ : List Expr} :
     exact chk_nil
 
 set_option maxRecDepth 100000 in
-theorem case_pair {ph : List (Name × Head)} {Γ : List Sh} {sa sb : Sh} {a b : X}
-    (hfa : flatSh sa = true) (hfb : flatSh sb = true) (ha : IH ph Γ a sa) (hb : IH ph Γ b sb) :
-    IH ph Γ (ExprSpec.apps (.c "Prod.mk" [0, 0]) [shTy sa, shTy sb, a, b]) (.p sa sb) := by
+theorem case_pair {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} {sa sb : Sh} {a b : X}
+    (hfa : flatSh sa = true) (hfb : flatSh sb = true)
+    (ha : IH ph d (i + 2 + size (.app (.app (.c "Prod.mk" [0, 0]) (shTy sa)) (shTy sb))) Γ a sa)
+    (hb : IH ph d (i + 1 + size (.app (.app (.app (.c "Prod.mk" [0, 0]) (shTy sa)) (shTy sb)) a)) Γ b sb) :
+    IH ph d i Γ (ExprSpec.apps (.c "Prod.mk" [0, 0]) [shTy sa, shTy sb, a, b]) (.p sa sb) := by
   unfold IH
   rw [N_spine (by decide) _ (.c "Prod.mk" [0, 0]) rfl]
+  simp only [spArgs, List.map_cons, List.map_nil, List.length_cons, List.length_nil]
   obtain ⟨Ta, hTa, hTa'⟩ := inf_trS (ph := ph) (Γ := Γ.map trS) sa hfa
   obtain ⟨Tb, hTb, hTb'⟩ := inf_trS (ph := ph) (Γ := Γ.map trS) sb hfb
-  show Inf _ _ _ (Engine.apps (N Γ (.c "Prod.mk" [0, 0])) [N Γ (shTy sa), N Γ (shTy sb), N Γ a, N Γ b]) _
+  show Inf _ _ _ (Engine.apps (N d (i + 4) Γ (.c "Prod.mk" [0, 0])) [N d _ Γ (shTy sa), N d _ Γ (shTy sb), N d _ Γ a, N d _ Γ b]) _
   rw [GenIte.N_shTy hfa, GenIte.N_shTy hfb]
   refine inf_apps (h := _) rfl rfl ?_ ?_
   · refine chk_consB hTa hTa' ?_
@@ -40,7 +43,7 @@ theorem case_pair {ph : List (Name × Head)} {Γ : List Sh} {sa sb : Sh} {a b : 
     · have e : substB [trS sb, trS sa] (inst GenIte.prodMkHead.ps (List.map trLevel [0, 0]) (Expr.bvar 1)) = trS sa := rfl
       rw [e]; simp
     refine chk_consB hb ?_ ?_
-    · have e : substB [N Γ a, trS sb, trS sa] (inst GenIte.prodMkHead.ps (List.map trLevel [0, 0]) (Expr.bvar 1)) = trS sb := rfl
+    · have e : substB [N d (i + 2 + size (.app (.app (.c "Prod.mk" [0, 0]) (shTy sa)) (shTy sb))) Γ a, trS sb, trS sa] (inst GenIte.prodMkHead.ps (List.map trLevel [0, 0]) (Expr.bvar 1)) = trS sb := rfl
       rw [e]; simp
     exact chk_nil
   · rw [GenIte.trS_p]; rfl
