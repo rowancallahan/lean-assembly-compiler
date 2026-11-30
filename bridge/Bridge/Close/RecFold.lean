@@ -18,6 +18,7 @@ variable {V : Type w} [SetTheory V]
 inductive Ent where
   | d (k : Name) (T v : Expr) (hint : ReducibilityHint)
   | t (n : Name) (stmt pf : Expr)
+  deriving DecidableEq
 
 def Ent.name : Ent → Name
   | .d k _ _ _ => k
