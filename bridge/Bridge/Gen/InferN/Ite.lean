@@ -75,10 +75,14 @@ theorem ite_core {ph : List (Name × Head)} {Γ : List Sh} {s : Sh} {nc nd : Exp
   · rfl
 
 set_option maxRecDepth 100000 in
-/-- `hr`: every operand `r` types is `IH` at ANY position (the operands of `c` sit at positions inside `c`'s spine,
-which `N_spine` computes; `hr` is position-polymorphic so the caller need not name them) -/
+/-- `Q p x`: an abstract predicate on (position, term) pairs; `hQ` pushes it from a call node to its arguments (at the
+`spArgs` positions), `hQc` gives it at the condition's position; `hr` types the operands that satisfy it -/
 theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i : Nat} (r : X → Option Sh)
-    (hr : ∀ (p : Nat) x s', r x = some s' → IH ph d p Γ x s') (hls : ls = [1]) (hT : T = shTy s) (hfl : flatSh s = true)
+    (Q : Nat → X → Prop)
+    (hr : ∀ (p : Nat) x s', r x = some s' → Q p x → IH ph d p Γ x s')
+    (hQ : ∀ (p : Nat) (g : X) (as : List X) (n : String) (ls : List Nat), n ≠ "Prod.casesOn" ∧ n ≠ "ite" →
+      (ExprSpec.spine g).1 = .c n ls → Q p (ExprSpec.apps g as) → ∀ q ∈ spArgs p g as, Q q.2 q.1)
+    (hQc : Q (i + 4 + size (.app (.c "ite" ls) T)) c) (hls : ls = [1]) (hT : T = shTy s) (hfl : flatSh s = true)
     (hc : iteCond r c dd = true)
     (hkT : fragTab ph (kbname d i true) =
       some ⟨[], (Γ.map trS).reverse, trS s⟩)
@@ -97,6 +101,7 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
       have hc : c = ExprSpec.apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B] := by
         rw [← GenIte.apps_spine c, hsp]
       subst hc
+      have QA := hQ _ (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], A, B] "LT.lt" [0] (by decide) rfl hQc
       rw [N_spine (by decide) _ (.c "LT.lt" [0]) rfl, N_spine (by decide) _ (.c "UInt64.decLt" []) rfl]
       simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
       rw [show decOf _ _ = _ from GenIte.decOf_apps]
@@ -104,17 +109,18 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
       · refine inf_apps (h := _) rfl rfl ?_ rfl
         refine chk_consB (.of (k := 10) rfl) rfl ?_
         refine chk_consB (.of (k := 10) rfl) rfl ?_
-        refine chk_consB (hr _ _ _ hA) rfl ?_
-        refine chk_consB (hr _ _ _ hB) rfl ?_
+        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
         exact chk_nil
       · refine inf_apps (h := _) rfl rfl ?_ rfl
-        refine chk_consB (hr _ _ _ hA) rfl ?_
-        refine chk_consB (hr _ _ _ hB) rfl ?_
+        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
         exact chk_nil
     · obtain ⟨A', B', rfl⟩ := GenIte.decHead_eq hd (by decide)
       have hc : c = ExprSpec.apps (.c "LT.lt" [0]) [.c "Nat" [], .c "instLTNat" [], A, B] := by
         rw [← GenIte.apps_spine c, hsp]
       subst hc
+      have QA := hQ _ (.c "LT.lt" [0]) [.c "Nat" [], .c "instLTNat" [], A, B] "LT.lt" [0] (by decide) rfl hQc
       rw [N_spine (by decide) _ (.c "LT.lt" [0]) rfl, N_spine (by decide) _ (.c "Nat.decLt" []) rfl]
       simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c]
       rw [show decOf _ _ = _ from GenIte.decOf_apps]
@@ -122,12 +128,12 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
       · refine inf_apps (h := _) rfl rfl ?_ rfl
         refine chk_consB (.of (k := 10) rfl) rfl ?_
         refine chk_consB (.of (k := 10) rfl) rfl ?_
-        refine chk_consB (hr _ _ _ hA) rfl ?_
-        refine chk_consB (hr _ _ _ hB) rfl ?_
+        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
         exact chk_nil
       · refine inf_apps (h := _) rfl rfl ?_ rfl
-        refine chk_consB (hr _ _ _ hA) rfl ?_
-        refine chk_consB (hr _ _ _ hB) rfl ?_
+        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
         exact chk_nil
   · rename_i ls' Bo q tt hsp
     split at hc
@@ -140,6 +146,11 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
       have hc' : c = ExprSpec.apps (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [T2, I, A, B],
           .c "Bool.true" []] := by rw [← GenIte.apps_spine c, hsp]
       subst hc'
+      have QE := hQ _ (.c "Eq" [1]) [.c "Bool" [], ExprSpec.apps (.c "BEq.beq" [0]) [T2, I, A, B], .c "Bool.true" []]
+        "Eq" [1] (by decide) rfl hQc
+      have QA := hQ _ (.c "BEq.beq" [0]) [T2, I, A, B] "BEq.beq" [0] (by decide) rfl
+        (QE (ExprSpec.apps (.c "BEq.beq" [0]) [T2, I, A, B],
+          (i + 4 + size (.app (.c "ite" [1]) (shTy s))) + 2 + size (.app (.c "Eq" [1]) (.c "Bool" []))) (by simp [spArgs, U]))
       rcases hc with ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩
       · rw [N_spine (by decide) _ (.c "Eq" [1]) rfl, N_spine (by decide) _ (.c "instDecidableEqBool" []) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil]
@@ -155,14 +166,14 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
           · refine inf_apps (h := _) rfl rfl ?_ rfl
             refine chk_consB (.of (k := 10) rfl) rfl ?_
             refine chk_consB (.of (k := 10) rfl) rfl ?_
-            refine chk_consB (hr _ _ _ hA) rfl ?_
-            refine chk_consB (hr _ _ _ hB) rfl ?_
+            refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+            refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
             exact chk_nil
           refine chk_consB (.of (k := 10) rfl) rfl ?_
           exact chk_nil
         · refine inf_apps (h := _) rfl rfl ?_ rfl
-          refine chk_consB (hr _ _ _ hA) rfl ?_
-          refine chk_consB (hr _ _ _ hB) rfl ?_
+          refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+          refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
           exact chk_nil
       · rw [N_spine (by decide) _ (.c "Eq" [1]) rfl, N_spine (by decide) _ (.c "instDecidableEqBool" []) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil]
@@ -178,14 +189,14 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
           · refine inf_apps (h := _) rfl rfl ?_ rfl
             refine chk_consB (.of (k := 10) rfl) rfl ?_
             refine chk_consB (.of (k := 10) rfl) rfl ?_
-            refine chk_consB (hr _ _ _ hA) rfl ?_
-            refine chk_consB (hr _ _ _ hB) rfl ?_
+            refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+            refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
             exact chk_nil
           refine chk_consB (.of (k := 10) rfl) rfl ?_
           exact chk_nil
         · refine inf_apps (h := _) rfl rfl ?_ rfl
-          refine chk_consB (hr _ _ _ hA) rfl ?_
-          refine chk_consB (hr _ _ _ hB) rfl ?_
+          refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
+          refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
           exact chk_nil
     · cases hc
   · exact absurd hc (by simp)
