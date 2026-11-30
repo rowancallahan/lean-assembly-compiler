@@ -201,8 +201,6 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
 /-- **the program check, on the renamed program** (`renameProg`: the defs in `nanoProg`): the renamed names avoid the
 names `Ev` reads, and `ProgCk` holds of the renamed program -/
 def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
-  (renDom o).all (fun n => !builtins.contains n) &&
-  decide (o.map (·.1)).Nodup && o.all (fun e => !e.1.toList.contains '.') &&
-  ProgCk1 K kf (renameProg o)
+  decide (o.map (·.1)).Nodup && o.all (fun e => !ExprSpec.reserved e.1) && ProgCk1 K kf (renameProg o)
 
 end Bridge.Close

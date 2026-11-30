@@ -660,3 +660,21 @@ theorem ren_nodup (o : List (String × X × X)) (hnd : (o.map (·.1)).Nodup) (hd
   exact hnd.imp_of_mem fun {a b} ha hb hne hab => hne (inj a ha b hb hab)
 
 end Bridge.Close
+
+namespace Bridge.Close
+open ExprSpec
+
+theorem builtins_reserved : builtins.all reserved = true := by decide
+
+/-- an `emitXs` def name (not `reserved`) avoids `Ev`'s names and has no dot -/
+theorem reserved_ok {n : String} (h : reserved n = false) : builtins.contains n = false ∧ '.' ∉ n.toList := by
+  refine ⟨?_, fun hd => ?_⟩
+  · cases hc : builtins.contains n
+    · rfl
+    · have := List.all_eq_true.mp builtins_reserved n (List.contains_iff_mem.mp hc)
+      rw [h] at this; cases this
+  · unfold reserved at h
+    simp only [Bool.or_eq_false_iff, List.any_eq_false] at h
+    exact h.1 '.' hd (by decide)
+
+end Bridge.Close

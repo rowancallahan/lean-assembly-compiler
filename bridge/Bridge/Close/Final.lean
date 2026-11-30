@@ -280,11 +280,14 @@ theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
           ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
             Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y := by
   simp only [ProgCkN, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨hb, hnd⟩, hdot⟩, hok⟩ := hok
-  rw [List.all_eq_true] at hb
-  have hd : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he hm => by
-    have := List.all_eq_true.mp hdot e he
-    simp [hm] at this
+  obtain ⟨⟨hnd, hres⟩, hok⟩ := hok
+  have hro : ∀ e ∈ o, ExprSpec.reserved e.1 = false := fun e he => by
+    simpa using List.all_eq_true.mp hres e he
+  have hd : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => (reserved_ok (hro e he)).2
+  have hb : ∀ n ∈ renDom o, (!builtins.contains n) = true := fun n hn => by
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hn).1
+    have := (reserved_ok (hro e he)).1
+    simp only [Bool.not_eq_true']; exact this
   have hok' : ProgCk K kf (renameProg o) = true := by
     simp only [ProgCk, ProgCk0, Bool.and_eq_true]
     exact ⟨renamed_names o, decide_eq_true (nodup_rec kf (renameProg o) (ren_shape o hd)
