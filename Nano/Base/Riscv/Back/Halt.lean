@@ -11,7 +11,7 @@ set_option maxHeartbeats 0
 namespace Proven
 
 theorem fetch_none {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
-    (hn : s.mem[pc.toNat]? = none) : fetch () s = .error (.OutOfMemoryRange pc.toNat) s := by
+    (hn : s.mem[pc.toNat]? = none) : LeanRV64D.Functions.fetch () s = .error (.OutOfMemoryRange pc.toNat) s := by
   obtain ⟨a, b, hp, hx, -⟩ := h.pma
   obtain ⟨pa, hpa⟩ := h.get (r := .pmpaddr_n) (by simp)
   obtain ⟨hal, hlo, hhi⟩ := hok
