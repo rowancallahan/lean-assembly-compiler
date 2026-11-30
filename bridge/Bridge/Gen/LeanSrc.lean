@@ -108,49 +108,60 @@ def isLoopEq : Name → Bool
   | .str _ "zero" | .str _ "succ" => true
   | _ => false
 
-/-- the generated part of the Lean file (after the prelude) and the names to export -/
-def genLean (pre : List Name) (kf : Nat) (o : List (String × X × X)) : String × List String := Id.run do
-  let eqs := dedupT ((allEqs kf o).filter fun t => !pre.contains t.n)
-  let auxs := dedupN (((allEqs kf o).filterMap auxHead).reverse)
-  let auxVal : Name → Option Expr := fun k =>
-    ((allEqs kf o).find? fun t => auxName? t.n == some k).map auxValue
+/-- one equation's source -/
+def eqSrc (o : List (String × X × X)) (auxMap : Std.HashMap Name Expr) (t : Engine.Thm) : String :=
+  let n := leanName t.n
+  let (_, ctx) := teleS t.Ts
+  let xs := " ".intercalate ctx.reverse
+  let deqs := ["«deq».«u64»", "«deq».«nat»"]
+  let simpSet := ", ".intercalate ((auxReach (auxMap[·]?) [] (constsE t.rhs)).map leanName ++ deqs)
+  let pf : String :=
+    match genOf t.n with
+    | some g => s!"fun {xs} => @{leanName g} {leanE ctx t.S} {xs}"
+    | none =>
+      match auxName? t.n with
+      | some _ => if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl"
+      | none =>
+        match t.n with
+        | .str p _ =>
+          if o.any (fun e => trName e.1 == p) then
+            s!"by\n  {if t.Ts.isEmpty then "" else s!"intro {xs}\n  "}rw [{leanName p}.«vdef»]\n  try simp only [{simpSet}]\n  {if isLoopEq t.n then s!"try rw [{leanName p}.«vdef»]\n  " else ""}try rfl"
+          else if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl"
+        | _ => "rfl"
+  s!"theorem {n} : {thmStmtS t} :=\n  {pf}\n"
+
+/-- per emitted def: its source block (the def + `gen_vdef`, its NEW aux defs, its NEW equations) and the names it
+declares; records already in the prelude (`pre`) or emitted by an earlier def are not repeated -/
+def genLeanBlocks (pre : List Name) (kf : Nat) (o : List (String × X × X)) : List (String × List String) := Id.run do
+  let all := allEqs kf o
+  let auxs := dedupN ((all.filterMap auxHead).reverse)
+  let auxVal : Name → Option Expr := fun k => (all.find? fun t => auxName? t.n == some k).map auxValue
   let auxMap : Std.HashMap Name Expr := auxs.foldl (fun m (k, _) => match auxVal k with
     | some v => m.insert k v | none => m) {}
-  let deqs := ["«deq».«u64»", "«deq».«nat»"]
-  let mut src := gen_vdefSrc
-  let mut names : List String := []
-  -- program defs (original values; loops as the Nat.rec translation)
+  let mut seen : Std.HashSet Name := pre.foldl (·.insert ·) {}
+  let mut out := []
   for e in o do
     let d := (genDef e.1 e.2.1 e.2.2).1
     let n := leanName (trName d.name)
-    src := src ++ s!"def {n} : {leanX [] d.ty} :=\n  {leanX [] d.val}\ngen_vdef {n}\n"
-    names := names ++ [n, n ++ ".«vdef»"]
-  -- aux defs (lifted), dependencies first
-  for (k, h) in auxs do
-    let n := leanName k
-    src := src ++ s!"def {n} : {leanE [] (piV h.Ts h.B)} :=\n  {leanE [] ((auxVal k).getD (.bvar 0))}\n"
-    names := names ++ [n]
-  -- equations
-  for t in eqs do
-    let n := leanName t.n
-    let (_, ctx) := teleS t.Ts
-    let xs := " ".intercalate ctx.reverse
-    let simpSet := ", ".intercalate ((auxReach (auxMap[·]?) [] (constsE t.rhs)).map leanName ++ deqs)
-    let pf : String :=
-      match genOf t.n with
-      | some g => s!"fun {xs} => @{leanName g} {leanE ctx t.S} {xs}"
-      | none =>
-        match auxName? t.n with
-        | some _ => if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl"
-        | none =>
-          match t.n with
-          | .str p _ =>
-            if o.any (fun e => trName e.1 == p) then
-              s!"by\n  {if t.Ts.isEmpty then "" else s!"intro {xs}\n  "}rw [{leanName p}.«vdef»]\n  try simp only [{simpSet}]\n  {if isLoopEq t.n then s!"try rw [{leanName p}.«vdef»]\n  " else ""}try rfl"
-            else if t.Ts.isEmpty then "rfl" else s!"fun {xs} => rfl"
-          | _ => "rfl"
-    src := src ++ s!"theorem {n} : {thmStmtS t} :=\n  {pf}\n"
-    names := names ++ [n]
-  return (src, names)
+    let mut src := s!"def {n} : {leanX [] d.ty} :=\n  {leanX [] d.val}\ngen_vdef {n}\n"
+    let mut names := [n, n ++ ".«vdef»"]
+    let es := defEqs (sigOf o) kf e
+    for (k, h) in dedupN ((es.filterMap auxHead).reverse) do
+      if !seen.contains k then
+        seen := seen.insert k
+        src := src ++ s!"def {leanName k} : {leanE [] (piV h.Ts h.B)} :=\n  {leanE [] ((auxMap[k]?).getD (.bvar 0))}\n"
+        names := names ++ [leanName k]
+    for t in es do
+      if !seen.contains t.n then
+        seen := seen.insert t.n
+        src := src ++ eqSrc o auxMap t
+        names := names ++ [leanName t.n]
+    out := out ++ [(src, names)]
+  return out
+
+/-- the generated part as one file -/
+def genLean (pre : List Name) (kf : Nat) (o : List (String × X × X)) : String × List String :=
+  let bs := genLeanBlocks pre kf o
+  (gen_vdefSrc ++ String.join (bs.map (·.1)), bs.flatMap (·.2))
 
 end Bridge.Gen

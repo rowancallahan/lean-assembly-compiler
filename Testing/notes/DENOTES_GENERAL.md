@@ -620,3 +620,18 @@ EqsOk for the `eqsG` pairs beyond `NanoLDen.eqs`:
 * On tinyg round 2 (@49f039a): 11 programs (incl. `rd`/`len`/`ite`) — every `GenOkF` part true except the round-3
   records (`deq.u64/nat`, `bnew_L…bpush_L`) and `eqHeadOk`; the binary accepts all but the `==` one (needs `deq.u64`)
   and `loop` (its def `lp` collides with the prelude's).
+* **(b′) generator (`Gen.LeanSrc`)**: emits Lean source (TinyG prelude + `gen_vdef` + program defs with ORIGINAL values
+  + lifted aux defs + every `allEqs` record, fully explicit). Proof template, found by timing C's defs:
+  `intro; rw [n.vdef]; try simp only [aux defs reachable from the rhs, deq.*]; (loops only: try rw [n.vdef]); try rfl`.
+  Order matters: `simp` before `rw` (and a second `rw [vdef]` on a big non-loop goal) took >600 s on `C.s3`; the order
+  above takes ~1 s. The 5 test sources elaborate in 1–2 s; DENOTES-3's exports of them are accepted by con-leche and
+  `GenOkF = true` on all 5 (`GenOkGenl.lean`).
+* C as one file: Lean OOM (15 GB) after 4 min. As 18 chunk modules (`GenLeanC.lean`, `build_genc.sh`, 20 defs each):
+  chunks 0–9 elaborate in 1–6 s each; chunk 10 fails on `o32.eq`, `o33.eq`, `o38.eq`: `(kernel) deep recursion`. These
+  are the defs with nested `Prod.casesOn` on fuel-loop calls (`o14`/`o15`/`o16 16777216 …`). Findings on `o32.eq`:
+  default `simp only` rewrites the ORIGINAL side's `Prod.casesOn v f` into `f v.1 v.2` (structure eta / proj), so the
+  sides diverge; with `simp (config := { iota := false, proj := false, etaStruct := .none }) only [...]` both sides print
+  identically, but the closing `rfl` hits the elaborator's max recursion (also at `maxRecDepth 100000`,
+  `--tstack=400000`, 171 s), and the simp proof term itself trips the kernel's deep-recursion check. Next idea (not
+  done): hierarchical proofs — one unfolding lemma per aux def (`k env x = <original subterm>`, proved from its children's
+  lemmas), so no single proof touches the whole body.
