@@ -33,6 +33,15 @@ section
 variable {env : Env} (M : Model V env) (φ : LevelParam → Nat) (encB : List UInt64 → Expr)
   (o : List (String × X × X)) (kf : Nat) (thms : List Thm)
 
+/-- no `Nat.casesOn` anywhere (the emitter puts it only at a fuel loop's top) -/
+def noNC : X → Bool
+  | .c n _ => n != "Nat.casesOn"
+  | .app f a => noNC f && noNC a
+  | .lt _ t v b => noNC t && noNC v && noNC b
+  | .lam t b => noNC t && noNC b
+  | .pi t b => noNC t && noNC b
+  | _ => true
+
 /-- a term denotes what a value's encoding denotes -/
 def Same (t : Expr) (r : ExprSpec.V) : Prop :=
   ∀ ρ : BVarIdx → V, ∃ X, Denotes M.cval env φ ρ t X ∧ Denotes M.cval env φ ρ (encV encB r) X
@@ -41,7 +50,7 @@ def Same (t : Expr) (r : ExprSpec.V) : Prop :=
 def R : List ExprSpec.V → X → ExprSpec.V → Prop
   | vs, .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv fi)) z) (.lam _ s), r =>
     (vs[fi]? = some (.n 0) ∧ R vs z r) ∨ (∃ k, vs[fi]? = some (.n (k + 1)) ∧ R (.n k :: vs) s r)
-  | vs, e, r => ∀ sh, xsh (sigOf o) kf (vs.map valSh) e = some sh →
+  | vs, e, r => ∀ sh, noNC e = true → xsh (sigOf o) kf (vs.map valSh) e = some sh →
       (∀ t ∈ auxEqs (sigOf o) kf (vs.map valSh) e, t ∈ thms) →
       Same M φ encB (substB (vs.map (encV encB)) (N (vs.map valSh) e)) r
 
@@ -143,7 +152,7 @@ theorem general {env : Env} (M : Model V env) (φ : LevelParam → Nat) {encB : 
       ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
   have hR := ev_R hcases hev
   have hS : Same M φ encB (substB [encL inp] (N [.ls] NanoTiny.mainX)) (.l out) :=
-    hR .ls hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
+    hR .ls (by decide) hm (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
   rw [N_mainX] at hS
   exact final_of_same hS ρ
 
