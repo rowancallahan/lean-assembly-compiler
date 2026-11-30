@@ -33,7 +33,7 @@ theorem of_hasThm {ds : Array Declaration} {t : Thm} (h : hasThm ds t = true) :
   | .thmDecl cv' v, hp => simp only [beq_iff_eq] at hp; subst hp; exact ⟨v, hd⟩
 
 /-- the growth steps' test-program names, NOT part of the general prelude -/
-def progNames : List Name := [nm "m", nm "f", nm "lp", nm "m_eq", nm "f_eq", nm "lp_zero", nm "lp_succ"]
+def progNames : List Name := [nm "m", nm2 "NanoTest" "f", nm2 "NanoTest" "lp", nm "m_eq", nm2 "NanoTest" "f_eq", nm2 "NanoTest" "lp_zero", nm2 "NanoTest" "lp_succ"]
 def pU : Level := .param (nm "u")
 def pV : Level := .param (nm "v")
 def prodC : Expr := .const (nm "Prod") [pU, pV]
