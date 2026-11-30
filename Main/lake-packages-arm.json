@@ -1,0 +1,36 @@
+{
+ "version": "1.3.0",
+ "packagesDir": "../bridge/.lake/packages",
+ "packages": [
+  {
+   "type": "path",
+   "scope": "",
+   "name": "armv9",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../armv9-lean",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
+   "scope": "",
+   "name": "Sail",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../armv9-lean/.lake/packages/Sail",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
+   "scope": "",
+   "name": "arm64",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../deps/code-verification/arm64-semantics/Arm64",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  }
+ ]
+}
