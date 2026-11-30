@@ -138,6 +138,79 @@ theorem xshApp_call {sig : String → Option (List Sh × Sh)} {rec : List Sh →
       · cases hx
     · cases hx
 
+theorem mapM_mono {f g : X → Option Sh} (h : ∀ e s, f e = some s → g e = some s) :
+    ∀ {as : List X} {ss : List Sh}, as.mapM f = some ss → as.mapM g = some ss
+  | [], ss, hx => hx
+  | a :: as, ss, hx => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at hx ⊢
+    obtain ⟨s, hs, ss', hss, rfl⟩ := hx
+    exact ⟨s, h a s hs, ss', mapM_mono h hss, rfl⟩
+
+theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List Sh → X → Option Sh}
+    (h : ∀ Γ e s, rec Γ e = some s → rec' Γ e = some s) {Γ : List Sh} {e : X} {s : Sh}
+    (hx : xshApp sig rec Γ e = some s) : xshApp sig rec' Γ e = some s := by
+  unfold xshApp at hx ⊢
+  generalize spine e = sp at hx ⊢
+  split at hx <;> (try dsimp only at hx ⊢)
+  all_goals first
+    | (exact hx; done)
+    | (split at hx
+       · rename_i a b ha hb; simp only [h _ _ _ ha, h _ _ _ hb]; exact hx
+       · cases hx
+       done)
+    | (split at hx
+       · rename_i l r hv; simp only [h _ _ _ hv]; split at hx
+         · rename_i hT; simp only [hT, and_self, ite_true]; exact h _ _ _ hx
+         · cases hx
+       · cases hx
+       done)
+    | (rename_i _ n ls as _ _ _ _ _ _ _
+       by_cases hb : n ∈ binNames ∧ as.length = 6
+       · rw [if_pos hb] at hx ⊢; exact hx
+       · rw [if_neg hb] at hx ⊢
+         by_cases hl : ls = []
+         · rw [if_pos hl] at hx ⊢
+           cases hs : sig n with
+           | some q =>
+             obtain ⟨ps, res⟩ := q
+             rw [hs] at hx; dsimp only at hx ⊢
+             by_cases hm : as.mapM (rec Γ) = some ps
+             · rw [if_pos hm] at hx; rw [if_pos (mapM_mono (h Γ) hm)]; exact hx
+             · rw [if_neg hm] at hx; cases hx
+           | none =>
+             rw [hs] at hx; dsimp only at hx ⊢
+             cases hp : primSig n with
+             | some q =>
+               obtain ⟨ps, res⟩ := q
+               rw [hp] at hx; dsimp only at hx ⊢
+               by_cases hm : as.mapM (rec Γ) = some ps
+               · rw [if_pos hm] at hx; rw [if_pos (mapM_mono (h Γ) hm)]; exact hx
+               · rw [if_neg hm] at hx; cases hx
+             | none => rw [hp] at hx; cases hx
+         · rw [if_neg hl] at hx; cases hx
+       done)
+
+/-- more fuel never changes a successful check -/
+theorem xsh_mono {sig : String → Option (List Sh × Sh)} :
+    ∀ {k : Nat} {Γ : List Sh} {e : X} {s : Sh}, xsh sig k Γ e = some s → xsh sig (k + 1) Γ e = some s
+  | 0, _, _, _, hx => by simp [xsh] at hx
+  | k + 1, Γ, .bv i, s, hx => hx
+  | k + 1, Γ, .lt _ t v b, s, hx => by
+    simp only [xsh] at hx ⊢
+    split at hx
+    · rename_i sv hv
+      rw [xsh_mono hv]
+      split at hx
+      · rename_i ht; simp only [ht, ite_true]; exact xsh_mono hx
+      · cases hx
+    · cases hx
+  | k + 1, Γ, .c n ls, s, hx => by
+    simp only [xsh] at hx ⊢; exact xshApp_mono (fun _ _ _ h => xsh_mono h) hx
+  | k + 1, Γ, .app f a, s, hx => by
+    simp only [xsh] at hx ⊢; exact xshApp_mono (fun _ _ _ h => xsh_mono h) hx
+  | k + 1, Γ, .lam _ _, s, hx | k + 1, Γ, .pi _ _, s, hx | k + 1, Γ, .nat _, s, hx => by simp [xsh] at hx
+
 section
 variable {P : Prog} {sig : String → Option (List Sh × Sh)} (hP : ProgSh P sig)
 include hP
