@@ -11,14 +11,14 @@ import Bridge.Gen.RenProg
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 
-theorem scX_renX (D : List String) : ∀ (k : Nat) (x : X), Gen.EmitScope.scX k (renX D x) = Gen.EmitScope.scX k x
+theorem scX_renX_pd (D : List String) : ∀ (k : Nat) (x : X), Gen.EmitScope.scX k (renX D x) = Gen.EmitScope.scX k x
   | k, .bv _ => rfl
   | k, .c _ _ => rfl
   | k, .nat _ => rfl
-  | k, .app f a => by simp [renX, Gen.EmitScope.scX, scX_renX D k f, scX_renX D k a]
-  | k, .lam t b => by simp [renX, Gen.EmitScope.scX, scX_renX D k t, scX_renX D (k + 1) b]
-  | k, .pi t b => by simp [renX, Gen.EmitScope.scX, scX_renX D k t, scX_renX D (k + 1) b]
-  | k, .lt _ t v b => by simp [renX, Gen.EmitScope.scX, scX_renX D k t, scX_renX D k v, scX_renX D (k + 1) b]
+  | k, .app f a => by simp [renX, Gen.EmitScope.scX, scX_renX_pd D k f, scX_renX_pd D k a]
+  | k, .lam t b => by simp [renX, Gen.EmitScope.scX, scX_renX_pd D k t, scX_renX_pd D (k + 1) b]
+  | k, .pi t b => by simp [renX, Gen.EmitScope.scX, scX_renX_pd D k t, scX_renX_pd D (k + 1) b]
+  | k, .lt _ t v b => by simp [renX, Gen.EmitScope.scX, scX_renX_pd D k t, scX_renX_pd D k v, scX_renX_pd D (k + 1) b]
 
 theorem noLoop_noNC {b : X} (hl : ∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s))
     {res : Sh} (h : GenR.noNC b = true ∨ ∃ M i z T s,
@@ -66,7 +66,7 @@ theorem pd_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
   rw [strip_renX, hb0'] at hb
   simp only [Option.map_some, Option.some.injEq] at hb
   subst hb
-  rw [Gen.EmitScope.tr_wfk, scX_renX, ← Gen.EmitScope.tr_wfk]
+  rw [Gen.EmitScope.tr_wfk, scX_renX_pd, ← Gen.EmitScope.tr_wfk]
   exact Gen.EmitScope.emitXs_scope h _ h0 ps1 res0 b0 hs0 hb0'
 
 /-- **the body is shaped**, from `progOkB` -/

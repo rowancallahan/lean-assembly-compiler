@@ -17,34 +17,36 @@ Goal: `sufOften_emitXs : emitXs src = .ok o → Close.SufOften o`. `o' := rename
 | lp  | `lpSlice_emitXs h : Ev2 fun K kf => LpOk K kf o'` | ALT-C | keep_round1_progck-alt-c-fullok @f80e3c3 | open — see below |
 | glue | `fullOkEv_emitXs h hlp : Ev2 FullOk` (Close/FullOkMain) | EXPR-1 | fullok @427da431 | DONE (hlp = lp slice) |
 
-## lp slice = `lpOk_emitXs` ∘ `lpParts_ctx` (ALT-C, Close/FullLpOk, FullLpAll); all 7 groups proved as `lpParts?_full`
+## lp slice — assembled by ALT-C (updated ~09:40Z)
 
-| hypothesis of lpParts_ctx | discharged by | owner | status |
-|---|---|---|---|
-| hkS | `lp_hkS hc` (Close/FullPLp) | CLOSE-PORT | DONE, keep_round1_fullok-hks @59f61860 (merge building) |
-| hdBs | `hdBs_full hc` (Close/FullLpHd) | ALT-A | DONE, keep_round1_lp-hdbs @10d69ea (merge building) |
-| hself | `emitXs_loop_selfOk'` (Close/LoopParser) | GEN-FACTS | DONE, in fullok |
-| haz, has (annOk of the renamed arms) | `emitXs_loopArms_ann` (Close/LoopArms) | GEN-FACTS | open, ETA ~10:00Z |
-| hite (AuxIte succ arm) | `loopArms_auxIte` (Close/LoopAuxIte) | GEN-FACTS (PROGCK-ALT-B may take half) | open, ETA ~10:05Z |
-| hite, alternative | `lpPartsT_at` (Close/FullLpTB: T from AT instead of AuxIte) | CLOSE-B | open; swap in whichever lands first |
-| hddz, hdds, haux, hz | FullLpSdd / FullLpSzX / FullLpSzA | ALT-C | in @f80e3c3, confirmation pending |
-| hprog (lpOk_emitXs) | `Gen.ProgMono.emitXs_ren_prog_ge h` | GEN-FACTS | DONE, in fullok |
-| fuel shape (hparts ∀ kf vs kf ≥ kf1) | `lpOk_emitXs_ge` (Close/FullLpOkGe) | ALT-A | open |
+`lpOk_emitXs2` (Close/FullLpAll2, keep_round1_progck-alt-c-fullok @63ff65e7) leaves only:
 
-## After lp
-
-| item | owner | status |
+| hypothesis | discharged by | status |
 |---|---|---|
-| `sufOften_emitXs_of_lp h hlp : SufOften o` (Close/SufOftenEmit) | ENTRY-SRC (ALT-C informed) | open |
-| trial merge fullok → keep_round1_final-green-e @648c93dc (FullAux/FullAuxStep rename, Avoid.lean, Hd lf_/lfree_) | CLOSE-PORT, branch keep_round1_fullok-green-trial | open |
-| final wiring, clean 5-step check | INTEGRATOR | waits on sha |
+| hprog | `Gen.ProgMono.emitXs_ren_prog_ge h` (GEN-FACTS) | in fullok |
+| hself | `emitXs_loop_selfOk'` (GEN-FACTS, Close/LoopParser) | in fullok |
+| hkS | `lp_hkS hc` (CLOSE-PORT, Close/FullLpKS, keep_round1_fullok-hks @98d84b08) | to be merged by ALT-C |
+
+annOk of the arms, AuxIte, hdBs, fuel shape: discharged inside ALT-C's branch (FullLpSann/Site/Shd).
+CANCELLED (do not merge): GEN-FACTS LoopArms / LoopAuxIte, CLOSE-B close-b-fullT FullLpT, ALT-A lpOk_emitXs_ge
+(hdBs_full @10d69ea kept as fallback), ENTRY-SRC lp-ann and SufOften glue, PROGCK-ALT-B group A / AuxIte.
+
+## Single merge path
+
+1. ALT-C: its branch + origin/keep_round1_fullok + hks @98d84b08 → `lpSlice_emitXs` → `sufOften_emitXs`; BridgeReal green.
+2. FULLOK-LEAD: fast-forward keep_round1_fullok to that sha, rebuild.
+3. CLOSE-PORT (parallel): trial merge with keep_round1_final-green @802b8dde on keep_round1_fullok-green-trial
+   (BridgeReal + Main `lake build Joint`).
+4. FULLOK-LEAD → INTEGRATOR: one sha containing green + `Bridge.Close.sufOften_emitXs`.
 
 ## Conventions settled
 
-- Close/Hd.lean: `lfree_*` (pd3). NGood: `lfE_*` (CLOSE-PORT). NokComplete keeps its own `lf_*`.
+- AUTHORITATIVE renames: Close/Hd.lean `lfree_*` (pd3; ALT-C's `lf_*_Hd` dropped). NGood: `lfE_*` (CLOSE-PORT). NokComplete keeps its own `lf_*`.
 - `closeName_root`: FullAux keeps the name; Close/Names has `closeName_root_Names`.
 - Two files named Close/FullLpT.lean existed (ALT-C canonical; CLOSE-B's to be renamed FullLpTB.lean).
-- `RK.isLp` is defined only in Close/Prefix.
+- `RK.isLp` is defined only in Close/Prefix; Close/Avoid.lean = green's version (imports Prefix).
+- ItClosed.allCE, RecNodup.closeName_isAtR, Avoid `LpOkA` (ALT-C). FullPAuxTab: version from hks @98d84b08.
+- green: CLOSE-PORT's FullAux.lean is FullAuxStep.lean.
 
 # FullOk assembly (EXPR-1) — obligation map
 
