@@ -137,7 +137,7 @@ Pitfalls met (each cost a rebuild):
   `B2_arm.bin` + `SHA256SUMS` (`test_arm.sh` checks them).
 
 **Cleanup items (found during A2', present before it, not fixed on this track)**:
-1. (being fixed by the coordinator) `boot/fixpoint.sh`'s qemu-system step (`selfrun.py O 80 512`) returns a0 = −1 here, also for the committed B2 and with larger sizes. So `selfhost_gate.sh`'s `fix` step fails. The 1 GiB user-mode shim (`qemu-riscv64-static shim_rv`) gives B3 = B2.
+1. FIXED (e8cb192: work area moved above the QEMU device tree at 0xbfe00000; B3 = B2 under qemu-system again). Was: `boot/fixpoint.sh`'s qemu-system step (`selfrun.py O 80 512`) returns a0 = −1 here, also for the committed B2 and with larger sizes. So `selfhost_gate.sh`'s `fix` step fails. The 1 GiB user-mode shim (`qemu-riscv64-static shim_rv`) gives B3 = B2.
 2. The checked-in `arm/rv2arm_arm.bin` is stale. Old and new B2 both compile `rv2arm.lean` to the checked-in `rv2arm_rv.bin`, but translating that gives a different `rv2arm_arm.bin`. `test_arm.sh` reports "checked-in translator binaries differ"; its fixpoint and oracle checks pass.
 3. Arm/apc full-library build:
    - The `Apc` lib needs `stage.sh` output (missing `Apc/Src/*`).
