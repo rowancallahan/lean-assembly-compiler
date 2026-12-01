@@ -136,10 +136,12 @@ Pitfalls met (each cost a rebuild):
 - If `rv2arm.lean` changes: CertArm (`gen_cert.py … arm`), `rv2arm.py` (the oracle), and `arm/rv2arm_rv.bin`, `rv2arm_arm.bin`,
   `B2_arm.bin` + `SHA256SUMS` (`test_arm.sh` checks them).
 
-**Cleanup items (found during A2', present before it, not fixed on this track)**:
+**Cleanup items (found during A2', present before it)**:
 1. FIXED (e8cb192: work area moved above the QEMU device tree at 0xbfe00000; B3 = B2 under qemu-system again). Was: `boot/fixpoint.sh`'s qemu-system step (`selfrun.py O 80 512`) returns a0 = −1 here, also for the committed B2 and with larger sizes. So `selfhost_gate.sh`'s `fix` step fails. The 1 GiB user-mode shim (`qemu-riscv64-static shim_rv`) gives B3 = B2.
-2. The checked-in `arm/rv2arm_arm.bin` is stale. Old and new B2 both compile `rv2arm.lean` to the checked-in `rv2arm_rv.bin`, but translating that gives a different `rv2arm_arm.bin`. `test_arm.sh` reports "checked-in translator binaries differ"; its fixpoint and oracle checks pass.
-3. Arm/apc full-library build:
-   - The `Apc` lib needs `stage.sh` output (missing `Apc/Src/*`).
-   - `Blocks/BlockOK` fails on `s.ly = 3`, because `ly` is now a `LinkLay`.
-   - `Nano.Main.RvTop` / `Nano.Expr.CExprTop` need the root package (Sail RV).
+2. FIXED (A2' ARM layer, ffe07fc): `arm/rv2arm_arm.bin` was stale; regenerated with `rv2arm_rv.bin` and `B2_arm.bin`
+   when `rv2arm.lean` changed. `test_arm.sh` reports the checked-in binaries match.
+3. Arm/apc full-library build: RESOLVED.
+   - `Blocks/BlockOK`: FIXED on keep_round1_backend-cleanup (premise `s.ly = LinkLay.lin 3`); `lake build Blocks` exit 0.
+   - The `Apc` lib is not broken: it needs `stage.sh` first, by design (staged files are gitignored); then
+     `lake build Apc.Axioms Apc.Stack` exit 0, 13 `#print axioms` lines, all standard (as `check.sh` does).
+   - `Nano.Main.RvTop` / `Nano.Expr.CExprTop` build only in the root package (Sail RV), by design.
