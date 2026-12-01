@@ -27,6 +27,7 @@ def GoodW : J → Prop
   | .srli _ _ _ => False
   | .bne _ _ _ => False
   | .sb _ _ _ => False
+  | .blt a b o => a < 32 ∧ b < 32 ∧ o = 2
 
 theorem encG_addi (rd rs : Nat) (imm : Int) (h : GoodW (.addi rd rs imm)) :
     (encG (.addi rd rs imm)).toNat = SimW.encJ (.addi rd rs imm) := by
@@ -76,6 +77,16 @@ theorem encG_bltu (a b : Nat) (o : Int) (h : GoodW (.bltu a b o)) :
     toU_toNat _ (by omega), toU_toNat _ (by omega), iu8]
   have : sI 8 = 8 := by decide
   rw [this]
+
+/-- the signed branch (A2'): `g4 4` is `encBt 4` -/
+theorem encG_blt (a b : Nat) (o : Int) (h : GoodW (.blt a b o)) :
+    (encG (.blt a b o)).toNat = SimW.encJ (.blt a b o) := by
+  obtain ⟨h1, h2, rfl⟩ := h
+  simp only [encG, SimW.encJ]
+  rw [g4_enc _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
+    toU_toNat _ (by omega), toU_toNat _ (by omega), iu8]
+  have : sI 8 = 8 := by decide
+  rw [this]; rfl
 
 theorem iu_ofInt (z : Int) : iu z = UInt64.ofInt z := by
   apply UInt64.toNat.inj; rw [iu_toNat]; unfold UInt64.ofInt; rw [UInt64.toNat_ofNat']
@@ -140,5 +151,6 @@ theorem encG_encJ (i : J) (h : GoodW i) : (encG i).toNat = SimW.encJ i := by
   | srli _ _ _ => exact h.elim
   | bne _ _ _ => exact h.elim
   | sb _ _ _ => exact h.elim
+  | blt a b o => exact encG_blt _ _ _ h
 
 end CallProbe

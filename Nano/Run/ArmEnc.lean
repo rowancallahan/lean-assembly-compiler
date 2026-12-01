@@ -123,6 +123,8 @@ def body : J → List Nat
   | .bne a b o => compBr 1 a b o
   | .bltu a b o => compBr 3 a b o
   | .bgeu a b o => compBr 2 a b o
+  /- signed (A2'): cond LT = 11; not yet accepted by `armOK` (no N/V proofs yet) -/
+  | .blt a b o => compBr 11 a b o
   | .jal rd o => if rd = 0 then [bB (4 * o)] else [PAD, PAD, PAD, blB (4 * o - 3)]
   | .jalr _ rs => [brR (armReg rs)]
 
@@ -148,6 +150,8 @@ def armOK (n pc : Nat) : J → Bool
     mapped a && mapped b && 0 ≤ (pc : Int) + o && (pc : Int) + o < n && -65535 ≤ o && o ≤ 65535
   | .jal rd o => (rd == 0 || rd == 1) && 0 ≤ (pc : Int) + o && (pc : Int) + o < n && -2 ^ 23 < o && o < 2 ^ 23
   | .jalr rd rs => rd == 0 && rs != 0 && mapped rs
+  /- A2' interim: the ARM path rejects the signed branch until its N/V-flag proofs exist (BACKEND_GROWTH.md §4) -/
+  | .blt _ _ _ => false
 
 /-- every instruction of the program is encodable -/
 def progOK (C : List J) : Bool := (List.range C.length).all fun i => match C[i]? with

@@ -55,6 +55,7 @@ def encJ : CallProbe.J → Nat
   | .srli rd rs sh => (C.g2 C.g_19 5 (UInt64.ofNat rd) (UInt64.ofNat rs) (UInt64.ofNat sh)).toNat
   | .bne a b off => (C.g4 1 (UInt64.ofNat a) (UInt64.ofNat b) (UInt64.ofInt (4 * off))).toNat
   | .sb r2 r1 off => (C.g3 0 (UInt64.ofNat r2) (UInt64.ofNat r1) (UInt64.ofInt off)).toNat
+  | .blt a b _ => encBt 4 a b 8
 
 theorem sI_ofNat (n : Nat) (h : n < 2 ^ 63) : Bridge.sI (UInt64.ofNat n) = n := by
   unfold Bridge.sI; simp [UInt64.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), h]

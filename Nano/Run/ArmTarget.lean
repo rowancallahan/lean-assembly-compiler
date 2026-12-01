@@ -1073,6 +1073,9 @@ theorem armSteps (S : A64Sem M X W) : (armTarget M X W).StepLaws where
     obtain ⟨⟨⟨⟨⟨ha, hb⟩, h3⟩, h4⟩, h1⟩, h2⟩ := hok
     obtain ⟨s', r, m⟩ := blk_cmp S hM hc hB hpcl (c := 1) (by decide) ha hb rfl h1 h2 h3 h4
     exact ⟨s', r, by simpa [condV] using m⟩
+  /- A2' interim: `armOK` rejects the signed branch, so `hok` is `false = true` -/
+  blt a b o := arm_at S fun hM hc hB hpcl hL hok hS hs => by
+    jcase; simp [armOK] at hok
   beq a b o := arm_at S fun hM hc hB hpcl hL hok hS hs => by
     acase
     obtain ⟨⟨⟨⟨⟨ha, hb⟩, h3⟩, h4⟩, h1⟩, h2⟩ := hok

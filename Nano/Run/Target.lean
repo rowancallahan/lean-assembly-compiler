@@ -104,6 +104,8 @@ structure StepLaws : Prop where
   srli : ∀ rd rs sh, T.StepAt (.srli rd rs sh)
   bne : ∀ a b off, T.StepAt (.bne a b off)
   sb : ∀ rs2 rs1 off, T.StepAt (.sb rs2 rs1 off)
+  /-- the signed branch (A2'); a target whose `lay` rejects it proves this vacuously -/
+  blt : ∀ a b off, T.StepAt (.blt a b off)
 
 /-- one safe J step is a machine run: the dispatch over the instruction at `pc`, once for every target -/
 theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} {s0 : T.M.State}
@@ -128,6 +130,7 @@ theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} 
     | srli rd rs sh => exact h.srli rd rs sh hl hR hc hS hs
     | bne a b off => exact h.bne a b off hl hR hc hS hs
     | sb rs2 rs1 off => exact h.sb rs2 rs1 off hl hR hc hS hs
+    | blt a b off => exact h.blt a b off hl hR hc hS hs
 
 /-- **the laws a target proves** (per instruction kind, against the generic `Rel`) -/
 structure Laws : Prop where
