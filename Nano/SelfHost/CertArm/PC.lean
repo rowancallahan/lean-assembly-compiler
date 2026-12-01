@@ -99,7 +99,7 @@ def b46 : Nd := (.ite 1 (.loc 1 1) (.const 0) (.ite 1 (.loc 0 1) (.const 0) (.co
 def d46 : DefA := { id := 46, npw := 2, nslots := 2, kind := 0, nres := 1, body := b46 }
 def b47 : Nd := (.ite 1 (.loc 0 1) (.const 1) (.const 2332033024) (.ite 1 (.loc 0 1) (.const 2) (.const 3405774848) (.ite 1 (.loc 0 1) (.const 3) (.const 2600485888) (.ite 1 (.loc 0 1) (.const 4) (.const 2315255808) (.ite 1 (.loc 0 1) (.const 5) (.const 2852126720) (.ite 1 (.loc 0 1) (.const 6) (.const 2596282368) (.ite 1 (.loc 0 1) (.const 7) (.const 2596283392) (.const 3388997632))))))))
 def d47 : DefA := { id := 47, npw := 1, nslots := 1, kind := 0, nres := 1, body := b47 }
-def b48 : Nd := (.ite 1 (.loc 0 1) (.const 0) (.const 0) (.ite 1 (.loc 0 1) (.const 1) (.const 1) (.ite 1 (.loc 0 1) (.const 6) (.const 3) (.ite 1 (.loc 0 1) (.const 7) (.const 2) (.const 99)))))
+def b48 : Nd := (.ite 1 (.loc 0 1) (.const 0) (.const 0) (.ite 1 (.loc 0 1) (.const 1) (.const 1) (.ite 1 (.loc 0 1) (.const 6) (.const 3) (.ite 1 (.loc 0 1) (.const 7) (.const 2) (.ite 1 (.loc 0 1) (.const 4) (.const 11) (.const 99))))))
 def d48 : DefA := { id := 48, npw := 1, nslots := 1, kind := 0, nres := 1, body := b48 }
 def b49 : Nd := (.ite 2 (.bin 1 (.loc 0 1) (.const 2048)) (.const 4096) (.const 1) (.const 0))
 def d49 : DefA := { id := 49, npw := 1, nslots := 1, kind := 0, nres := 1, body := b49 }

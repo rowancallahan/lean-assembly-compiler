@@ -4,6 +4,7 @@
 where they are proved for the DeepMind surrogate; none of them mentions a model, so importing them would only drag
 in the DeepMind package. -/
 import Nano.Run.A64Sem
+import Nano.Run.SignedCmp
 import Arm.Small
 open Sail
 namespace ArmSail
@@ -114,18 +115,24 @@ theorem off26 (f : Int) (h1 : -2 ^ 25 ≤ f) (h2 : f < 2 ^ 25) :
     (BitVec.ofNat 26 (ArmEnc.mo f 26)).signExtend 64 <<< 2 = (4 * UInt64.ofInt f).toBitVec :=
   offW 26 (by decide) (by decide) f (by unfold ArmEnc.mo; split <;> simp only [Nat.reducePow] <;> omega) h1 h2
 
-/-- the conditions EQ/NE/HS/LO after `subs x16, xn, xm` -/
-theorem cond_sub (A : AState) (c : Nat) (hc : c < 4) (x y : UInt64) (v : BitVec 64) :
+/-- the conditions EQ/NE/HS/LO and the signed LT (11, A2') after `subs x16, xn, xm` -/
+theorem cond_sub (A : AState) (c : Nat) (hc : c < 4 ∨ c = 11) (x y : UInt64) (v : BitVec 64) :
     ((A.setSub x.toBitVec y.toBitVec).setX 16 v).cond (BitVec.ofNat 4 c) = JT.condV c x y := by
-  have hxy : (x.toBitVec - y.toBitVec = 0#64) ↔ x = y := by
-    constructor
-    · intro h; apply UInt64.toBitVec_inj.mp
-      rw [← BitVec.sub_add_cancel x.toBitVec y.toBitVec, h, BitVec.zero_add]
-    · intro h; rw [h, BitVec.sub_self]
-  rcases (show c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 by omega) with rfl | rfl | rfl | rfl <;>
-    simp [AState.cond, AState.setX, AState.setSub, JT.condV, hxy, UInt64.lt_iff_toNat_lt]
-  · by_cases e : x = y <;> simp [e]
-  · by_cases e : x = y <;> simp [e]
-  · by_cases e : y.toNat ≤ x.toNat <;> simp [e] <;> omega
+  rcases hc with hc | rfl
+  · have hxy : (x.toBitVec - y.toBitVec = 0#64) ↔ x = y := by
+      constructor
+      · intro h; apply UInt64.toBitVec_inj.mp
+        rw [← BitVec.sub_add_cancel x.toBitVec y.toBitVec, h, BitVec.zero_add]
+      · intro h; rw [h, BitVec.sub_self]
+    rcases (show c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 by omega) with rfl | rfl | rfl | rfl <;>
+      simp [AState.cond, AState.setX, AState.setSub, JT.condV, hxy, UInt64.lt_iff_toNat_lt]
+    · by_cases e : x = y <;> simp [e]
+    · by_cases e : x = y <;> simp [e]
+    · by_cases e : y.toNat ≤ x.toNat <;> simp [e] <;> omega
+  · -- LT: N ≠ V (SignedCmp.lt_flags)
+    have e : JT.condV 11 x y = decide (x.toBitVec.toInt < y.toBitVec.toInt) := by simp only [JT.condV]; rfl
+    rw [e, ← SignedCmp.lt_flags]
+    simp [AState.cond, AState.setX, AState.setSub]
+    cases (x.toBitVec - y.toBitVec).msb <;> simp
 
 end ArmSail

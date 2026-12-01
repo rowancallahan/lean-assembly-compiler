@@ -146,12 +146,10 @@ def armOK (n pc : Nat) : J → Bool
   | .sd r2 r1 f | .sb r2 r1 f => r1 != 0 && mapped r1 && mapped r2 && imm12 f
   | .alu op rd a b => 1 ≤ op && op ≤ 8 && mapped a && mapped b && mapped rd
   | .slli rd rs sh | .srli rd rs sh => sh < 64 && mapped rs && mapped rd
-  | .beq a b o | .bne a b o | .bltu a b o | .bgeu a b o =>
+  | .beq a b o | .bne a b o | .bltu a b o | .bgeu a b o | .blt a b o =>
     mapped a && mapped b && 0 ≤ (pc : Int) + o && (pc : Int) + o < n && -65535 ≤ o && o ≤ 65535
   | .jal rd o => (rd == 0 || rd == 1) && 0 ≤ (pc : Int) + o && (pc : Int) + o < n && -2 ^ 23 < o && o < 2 ^ 23
   | .jalr rd rs => rd == 0 && rs != 0 && mapped rs
-  /- A2' interim: the ARM path rejects the signed branch until its N/V-flag proofs exist (BACKEND_GROWTH.md §4) -/
-  | .blt _ _ _ => false
 
 /-- every instruction of the program is encodable -/
 def progOK (C : List J) : Bool := (List.range C.length).all fun i => match C[i]? with

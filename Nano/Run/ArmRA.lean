@@ -688,14 +688,15 @@ theorem t0_beq (x o : List UInt8) (a b : Nat) (off : Int) (ha : a < 32) (hb : b 
     · simp [h0, h0', body, e1_eq]
     · simp [h0, h0', body, compBr]
 
-theorem t0_cbr (x o : List UInt8) (f3 c : Nat) (hfc : (f3 = 1 ∧ c = 1) ∨ (f3 = 6 ∧ c = 3) ∨ (f3 = 7 ∧ c = 2))
+theorem t0_cbr (x o : List UInt8) (f3 c : Nat) (hfc : (f3 = 1 ∧ c = 1) ∨ (f3 = 6 ∧ c = 3) ∨ (f3 = 7 ∧ c = 2) ∨ (f3 = 4 ∧ c = 11))
     (a b : Nat) (off : Int) (ha : a < 32) (hb : b < 32) (h1 : -1000 ≤ off)
     (h2 : off ≤ 1000) (ma : mapped a = true) (mb : mapped b = true) :
     RA.t0 x o (C.g4 f3.toUInt64 a.toUInt64 b.toUInt64 (iu (4 * off))) = emit o (compBr c a b off) := by
   have hV := B_V f3 a b off (by omega) ha hb
   generalize C.g4 _ _ _ _ = v at hV ⊢
   simp only [RA.t0, RA.d8]
-  have hb3 : RA.b3 f3.toUInt64 = c.toUInt64 := by rcases hfc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+  have hb3 : RA.b3 f3.toUInt64 = c.toUInt64 := by
+    rcases hfc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
   obtain ⟨q0, q2, q3, q4⟩ := B_fields ha hb (by omega) hV
   rw [o0_eq q0, o2_eq q2, o3_eq q3, o4_eq q4, br_o7 h1 h2 (by omega) ha hb hV, hb3, beq0 (r := f3) (by omega)]
   simp only [p99, show f3 ≠ 0 by omega, decide_false, Bool.false_eq_true, if_false, if_true]

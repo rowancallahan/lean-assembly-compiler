@@ -84,9 +84,10 @@ def b2 (c : UInt64) : UInt64 :=
   if c == 1 then 2332033024 else if c == 2 then 3405774848 else if c == 3 then 2600485888
   else if c == 4 then 2315255808 else if c == 5 then 2852126720 else if c == 6 then 2596282368
   else if c == 7 then 2596283392 else 3388997632
--- b.cond condition of an RV branch funct3 (beq 0 -> eq 0, bne 1 -> ne 1, bltu 6 -> lo 3, bgeu 7 -> hs 2), 99 if none
+-- b.cond condition of an RV branch funct3 (beq 0 -> eq 0, bne 1 -> ne 1, bltu 6 -> lo 3, bgeu 7 -> hs 2, blt 4 -> lt 11),
+-- 99 if none
 def b3 (f3 : UInt64) : UInt64 :=
-  if f3 == 0 then 0 else if f3 == 1 then 1 else if f3 == 6 then 3 else if f3 == 7 then 2 else 99
+  if f3 == 0 then 0 else if f3 == 1 then 1 else if f3 == 6 then 3 else if f3 == 7 then 2 else if f3 == 4 then 11 else 99
 --
 -- VALIDATION: 1 iff word v at index i (of n words) is a J encoding that the blocks handle. The A64 field ranges are
 -- checked explicitly (= ArmEnc.armOK), although RV's field widths already imply them: c2 = imm12 (add/sub imm12 and
@@ -200,7 +201,7 @@ def d9 (x : List UInt8) (o : List UInt8) (a b c f : UInt64) : List UInt8 :=
   if a == 0 then e3 x o (a0 17 0) (a4 (z1 a) (z1 b)) (a9 c (f - 2)) else
   if b == 0 then e3 x o (a0 17 0) (a4 (z1 a) (z1 b)) (a9 c (f - 2)) else
   e2 x o (a4 (u0 a) (u0 b)) (a9 c (f - 1))
--- J beq/bne/bltu/bgeu a b B. beq against x0: cbz (B); beq x0 x0: b (B)
+-- J beq/bne/bltu/bgeu/blt a b B. beq against x0: cbz (B); beq x0 x0: b (B)
 def d8 (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
   let a := o3 v;
   let b := o4 v;

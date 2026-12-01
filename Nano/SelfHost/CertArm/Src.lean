@@ -66,7 +66,7 @@ def b2 (c : UInt64) : UInt64 :=
   else if c == 4 then 2315255808 else if c == 5 then 2852126720 else if c == 6 then 2596282368
   else if c == 7 then 2596283392 else 3388997632
 def b3 (f3 : UInt64) : UInt64 :=
-  if f3 == 0 then 0 else if f3 == 1 then 1 else if f3 == 6 then 3 else if f3 == 7 then 2 else 99
+  if f3 == 0 then 0 else if f3 == 1 then 1 else if f3 == 6 then 3 else if f3 == 7 then 2 else if f3 == 4 then 11 else 99
 def c2 (i : UInt64) : UInt64 := if i + 2048 < 4096 then 1 else 0
 def c3 (b : UInt64) : UInt64 := if b + 33554428 < 67108857 then 1 else 0
 def c0 (v i n : UInt64) : UInt64 :=

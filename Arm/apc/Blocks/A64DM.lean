@@ -181,7 +181,7 @@ theorem fetch' {t t1 : Arm64.State} {w : Nat} (hc : t1.status = .Running) (hm : 
 theorem jc_condV (c : Nat) (hc : c < 4) (x y : UInt64) : jc c x y = JT.condV c x y := by
   rcases (show c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
 
-theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
+theorem F_cmpbr4 (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
     (hx : JT.FetchX armDM XD t 8) (hc4 : c < 4) (hn : n < 31) (hm : m < 31)
     (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
     (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
@@ -277,6 +277,21 @@ theorem F_cmpbr_lt (t : Arm64.State) (n m : Nat) (f : Int) (hc : armDM.configure
     · simp only [hcv, ite_true]; apply UInt64.toBitVec_inj.mp; simp [P1.pc, O, armDM, obsDM, BitVec.add_assoc]
     · simp only [hcv, ite_false, Bool.false_eq_true]; apply UInt64.toBitVec_inj.mp
       simp [P1.pc, O, armDM, obsDM, BitVec.add_assoc]
+
+/-- `subs; b.cond` for the interface's conditions: EQ/NE/HS/LO (`F_cmpbr4`) and the signed LT (`F_cmpbr_lt`) -/
+theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
+    (hx : JT.FetchX armDM XD t 8) (hc4 : c < 4 ∨ c = 11) (hn : n < 31) (hm : m < 31)
+    (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
+    (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
+    (hw1 : JT.WordAt (O t) ((O t).programCounter.toNat + 4) (ArmEnc.bc c f)) :
+    JT.GoesK armDM XD WD t ⟨if JT.condV c ((O t).register n) ((O t).register m)
+        then (O t).programCounter + 4 + 4 * UInt64.ofInt f else (O t).programCounter + 8,
+      fun r => if r = 16 then (O t).register n - (O t).register m else (O t).register r, (O t).memory⟩ := by
+  rcases hc4 with h4 | rfl
+  · exact F_cmpbr4 t c n m f hc hp hx h4 hn hm hf1 hf2 h8 hw0 hw1
+  · have e : ∀ a b : UInt64, JT.condV 11 a b = decide (a.toBitVec.toInt < b.toBitVec.toInt) := fun a b => by
+      simp only [JT.condV]; rfl
+    rw [e]; exact F_cmpbr_lt t n m f hc hp hx hn hm hf1 hf2 h8 hw0 hw1
 
 theorem F_cbz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hr : r < 31) (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18)

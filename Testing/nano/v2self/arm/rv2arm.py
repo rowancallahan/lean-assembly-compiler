@@ -40,7 +40,7 @@ def decode(w):
     if op == 0x63:
         o = sx((w >> 31) << 12 | (w >> 7 & 1) << 11 | (w >> 25 & 63) << 5 | (w >> 8 & 15) << 1, 13)
         assert o % 4 == 0
-        return ({0: 'beq', 1: 'bne', 6: 'bltu', 7: 'bgeu'}[f3], rs1, rs2, o // 4)
+        return ({0: 'beq', 1: 'bne', 6: 'bltu', 7: 'bgeu', 4: 'blt'}[f3], rs1, rs2, o // 4)
     if op == 0x6f:
         o = sx((w >> 31) << 20 | (w >> 12 & 255) << 12 | (w >> 20 & 1) << 11 | (w >> 21 & 1023) << 1, 21)
         assert o % 4 == 0
@@ -95,7 +95,7 @@ def block(j, pc):
     k = j[0]
     if k in ('addi', 'ld', 'lbu', 'sd', 'sb'): assert -2048 <= j[3] < 2048, j   # imm12 (= ArmEnc.armOK)
     if k in ('slli', 'srli'): assert 0 <= j[3] < 64, j
-    if k in ('beq', 'bne', 'bltu', 'bgeu'): assert -65535 <= j[3] <= 65535, j     # b.cond / cbz reach
+    if k in ('beq', 'bne', 'bltu', 'bgeu', 'blt'): assert -65535 <= j[3] <= 65535, j     # b.cond / cbz reach
     if k == 'jal': assert -2 ** 23 < j[2] < 2 ** 23, j                             # b / bl reach (= c3)
     if k == 'addi':
         _, rd, rs, imm = j
@@ -134,7 +134,7 @@ def block(j, pc):
         if rd != 0:
             n = Z(rs, out)
             out += [movz(S0, sh), rr(LSLV if k == 'slli' else LSRV, R(rd), n, S0)]
-    elif k in ('beq', 'bne', 'bltu', 'bgeu'):
+    elif k in ('beq', 'bne', 'bltu', 'bgeu', 'blt'):
         _, a, bb, o = j
         R(a); R(bb)
         if k == 'beq' and a == 0 and bb == 0: out.append(b(rel(pc + o)))
@@ -142,7 +142,7 @@ def block(j, pc):
         else:
             na, nb = Z(a, out), Z(bb, out)
             out.append(subs(na, nb))
-            out.append(bcond({'beq': 0, 'bne': 1, 'bgeu': 2, 'bltu': 3}[k], rel(pc + o)))
+            out.append(bcond({'beq': 0, 'bne': 1, 'bgeu': 2, 'bltu': 3, 'blt': 11}[k], rel(pc + o)))
     elif k == 'jal':
         _, rd, o = j
         assert rd in (0, 1)
@@ -163,7 +163,7 @@ def translate(data):
     words = struct.unpack('<%dI' % (len(data) // 4), data)
     js = [decode(w) for w in words]
     for pc, j in enumerate(js):                          # every branch/jump target is inside the code
-        if j[0] in ('beq', 'bne', 'bltu', 'bgeu'): assert 0 <= pc + j[3] < len(js)
+        if j[0] in ('beq', 'bne', 'bltu', 'bgeu', 'blt'): assert 0 <= pc + j[3] < len(js)
         if j[0] == 'jal': assert 0 <= pc + j[2] < len(js)
     out = [w for pc, j in enumerate(js) for w in block(j, pc)]
     assert len(out) == K * len(js)
