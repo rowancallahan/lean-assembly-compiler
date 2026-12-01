@@ -1,0 +1,5 @@
+reply: session_01MfKuVYxHRXmZCfK6uNURXy
+targets: Nano.Run.JArmStepA Nano.Run.JArmStepAll
+full: yes
+axioms: yes
+notes: proof-only change to Nano/Run/JArmStepA.lean (e40_2 rfl -> decide+simp); check it builds on 4.34.1 with the full root build + review_axioms
