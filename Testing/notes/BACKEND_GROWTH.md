@@ -54,6 +54,23 @@ codegen (`Gen.lean` = `self_S` g-functions) → RV/ARM (`Nano/Base/Riscv/Steps`,
 - identifiers longer than one letter + digits; `for`/`while` sugar desugaring to fuel loops with computed fuel;
 - `Int64` surface (`a.toInt64 < b.toInt64`) for A2/A6; `structure` and pattern `let` beyond pairs.
 
+### (c) Cross-cutting: prelude growth (owner decision)
+The Close/Denotes bridge checks every Lean constant a program's Expr uses against the con-leche prelude
+(`closePre tinyg`, `Testing/denotes_real/tinyg.ndjson`, 2837 constants, `check_prelude.sh`). Any feature with a new Lean
+surface adds constants there, so it needs a re-export of tinyg, `PreludeOk` re-checked by con-leche, Denotes facts for the
+new constants, and a bridge lemma. Candidates can be batched into ONE prelude extension + one con-leche rerun (as
+`bool_sep` was, SEPARATION.md). Constants each feature would add (none is in tinyg today; checked by grep):
+| feature | Lean constants to add (with their instances / defs) |
+|---|---|
+| A2 signed compare with a surface | `Int64`, `UInt64.toInt64`, `Int64.lt` / `instLTInt64`, `Int64.decLt`, `BitVec.slt` (or a prelude def `slt` over them) |
+| A3 xor | `HXor.hXor`, `instHXor`, `UInt64.xor`, `instXorUInt64`, `BitVec.xor` |
+| A4 `/` `%` | `HDiv.hDiv`, `HMod.hMod`, `UInt64.div`, `UInt64.mod`, their instances, `BitVec.udiv`/`umod` |
+| A6 Int64 type | A2's set + `Int64.add/sub/mul/neg/div`, `Int64.ofInt`/`toInt`, `BitVec.sdiv`/`sshiftRight` |
+| A7 Option / structures | `Option`, `Option.none/some/casesOn`, `Prod`-like user structures and their `casesOn`/projections |
+A2 is therefore done as A2' (below) for now; A3 and the rest wait for the prelude decision.
+A1 (buffer reuse, 16 MiB per `bnew`) and the silent out-of-range `bget`/`bset` / fuel-exhaustion behaviour (§1 items 4-5)
+are for the owner's bounds/memory decision; the memory model is not changed on this branch.
+
 ## 3. Proposal for step 3 (needs the coordinator's pick)
 Nothing in the kernel is blocked today. The two smallest back-end features that improve it:
 - **A2 signed compare (recommended).** One new condition code through Sem → Ev → Close → codegen → RV `blt`/ARM LT.
@@ -63,3 +80,7 @@ Nothing in the kernel is blocked today. The two smallest back-end features that 
   be visible in nano source (front end).
 A1 (buffer reuse) is the one that actually bit the kernel (per-row Bufs fail), but it is a memory-model change, not a
 small step.
+
+## 4. Decision (coordinator, 2026-12-01): A2' = codegen recognises the biased compare
+Keep `a + h < b + h` (h = 2^63, Lean-valid, in tinyg) as the signed compare; Gen emits one signed branch (RV `blt`,
+ARM `cmp` + `b.lt`) for `ite 2 (bin 1 a (const h)) (bin 1 b (const h))` instead of two adds + `bltu`. Statements unchanged.
