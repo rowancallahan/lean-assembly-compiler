@@ -36,6 +36,13 @@ Halting (owner-approved Spec change, 2026-11-30) is on green: keep_round1_halt3 
 `StartCorrect` gains `returnInRam` / `returnAbsent`; `CompileCorrect` / `CompileRuns` (and the Loaded forms) end with
 `∧ Halted machine finishState` (`Halted m s := m.step s = none`); `Finishes` carries it to `nano_correct*` / `nano_theorem*`.
 
+Backend growth A2' (signed compare, coordinator-approved; keep_round1_backend-align, Testing/notes/BACKEND_GROWTH.md):
+nano's codegen recognises `b + 2^63 < a + 2^63` and emits one signed branch (new J kind `blt`; RV `blt`; ARM `subs; b.lt`).
+Statements unchanged. Interface change: `A64Sem.cmpbr` takes `c < 4 ∨ c = 11`, `condV 11` = signed `<`
+(`SignedCmp.lt_flags`); rv2arm `b3 4 = 11`. Regenerated: self_S, B1/B2 (B3 = B2), Cert, SrcLink, CertArm, Expr CData/LeanC,
+GA_arm, B2_arm, rv2arm binaries; root tests SelfInQuiet/SelfInPath/AuditSpace follow the +3 def shift. Native A64 encoder
+(JArm) still rejects `blt` (kind 0).
+
 ## Green: verified
 
 Criteria: `lake build BridgeReal`; CloseE2E (PreOk, ProgCkN, ProgCkE true on all 16 programs); `lake build Joint`;
@@ -68,6 +75,18 @@ Machine halting lemmas: `riscv_halts` (slot 6: full root build 859 jobs, review_
 `nano_theorem_dm`, `nano_theorem_sail`: built by S5 at c42db87d (ARM lakefile, 1527 jobs, 0 errors), each
 [propext, Classical.choice, Quot.sound], as are `joint_close_dm`, `nano_correct_dm`, `joint_close_sail`, `nano_correct_sail`
 there; `leanchecker --fresh` on the two ARM modules was last run at f9ee5129, not at this sha.
+**A2' (keep_round1_backend-align, merged to green as the merge of 9a1c77c with green 5ebf0a8)**:
+- Main line at d1fa241 (PIPE-9, clean rebuild): `lake build BridgeReal` exit 0 (815 jobs); CloseE2E 16/16, PreOk true ×2;
+  `lake build Joint JointLean` exit 0 (1033 jobs); the 8 `Joint.*` theorems [propext, Classical.choice, Quot.sound];
+  `leanchecker --fresh Joint` / `JointLean` exit 0. After d1fa241 only Nano/Tests, fixpoint.sh/selfrun.py and notes changed.
+- Slot 6 at 9a1c77c (build-slot-6-a2d): SelfInQuiet, AuditSpace, SelfInPath, SelfInWitness, CLean exit 0; full root
+  `lake build` exit 0 (0 errors, 0 sorry); review_axioms OK (as pinned). Earlier a2b/a2c: SimW (`sim_blt8`), RvTarget, RvTop,
+  SelfC, CExprTop exit 0.
+- ARM at 36b6ada (S5, 4.35.0-rc3 + its local patches): JointCloseDM 1374 jobs, JointCloseSail 1296 jobs; `joint_close_dm/sail`,
+  `nano_correct_dm/sail`, `nano_theorem_dm/sail`, `armSail_halts` std axioms; `leanchecker --fresh` both exit 0.
+  Arm/apc (HALT): `C_correct_armDM`, `C_runs_armDM`, `a64DM`, `armSteps` std axioms; `leanchecker --fresh Blocks.ArmDMTop` 0.
+- Self-host: B3 = B2 (fixpoint.sh, fixed at e8cb192); native_arm fixpoints, cross matrix 14×3×2, test_arm.sh 44/44.
+- The merge adds only green's JArmStepA proof fix (5ebf0a8); Arm/apc `lake build Nano` after the merge: only RvTop (root-only).
 con-leche (SECOND-OPINION, fresh worktree, clean build, `con-leche --verified` on the `leanexport` of each theorem) at
 f9ee5129: `nano_close` accepted 41,791 declarations, `nano_close_loaded` 41,792, `nano_correct` 41,796,
 `nano_correct_loaded` 41,797; `leanchecker --fresh Joint` exit 0 there too; `check_prelude.sh` (REEXPORT=1): tinyg.ndjson
