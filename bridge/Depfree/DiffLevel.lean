@@ -92,3 +92,4 @@ def diff6 : Nat × Nat × Nat := Id.run do
     else if decL nms d 1000 r.toNat == some l.simplify then ok := ok + 1 else bad := bad + 1
   (ok, bad, und)
 #eval diff6
+#print axioms Depfree.z6_sound

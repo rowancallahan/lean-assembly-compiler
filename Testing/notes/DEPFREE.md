@@ -495,15 +495,33 @@ reusable for `allParamsDefined`, `subst`, `simplify` and `instantiateLevelParams
   and arena-growth bookkeeping. `mono`, `tabS` and `w_new` carry over to `simplify`, `instantiateLevelParams` and
   M2's expression arena.
 
-**`simplify` (code and differential test done; proof in progress; `LevelSimp.lean`).**
+**`simplify` (2026-12-01, `LevelSimp.lean`; proved).**
 * `combining` takes three loops:
   - `y4` peels the common `succ`s;
   - `g6` applies the base rules (zero / zero / `max`);
   - `y5` re-wraps the `succ`s.
 * `z6` tabulates `simplify`. The `imax` tests (`= zero`, `= succ zero`, `rs` zero/succ) read node tags, which
   determine a node's level constructor.
+* Overflow guard: a node met when `d` already holds `2^60` nodes gets `U`, so all index arithmetic is exact.
+  (`combining` can add up to about 2^32 nodes per source node.)
+* Lemmas:
+  - `y4_ok` (peel), `y5_ok` (wrap), `g6_ok` (`combining` via `comb_succPow` and `comb_base`);
+  - the shape-only `y5_shape`, `g6_shape` and `F6_shape`, needed because the loop invariant must also hold on
+    malformed input;
+  - `simp_imax_*` (con-leche's `imax` clause, case by case), `imaxR`, `new6`, `step6`.
+* `z6_sound`: every entry is `U` or a `d`-node encoding `l.simplify`.
 * `emitXs` ACCEPTS `[…, y4, y5, g6, z6, m]`. Differential test: 1632 agree with `Level.simplify` (1200 small
   levels, plus 432 `max`/`imax` over `succ` towers), 0 differ, 0 undetermined.
+* Cost: about 600 lines of Lean, roughly 5 hours.
+* Two techniques were needed against Lean's `split`, which exhausts simp's step budget on a large loop body:
+  - equations are proved by `by_cases` with `rw [iteT/iteF]` on both sides (macro `both`);
+  - shapes are proved with `ite_P`, "a predicate true of both branches holds of the `if`".
+
+**Proof cost so far (M1).** `isNeverZero` and `allParamsDefined` took about 0.5 d together. `subst` (about 410 lines)
+and `simplify` (about 600 lines) took about 1 d together. The arena, the growth lemmas and the generic loops are now
+reusable for `instantiateLevelParams` and M2.
+
+**Next in M1.** The `leqCore` explicit-stack pilot (the G5 decision point).
 * Then `leqCore` on an explicit stack (the decision point).
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)

@@ -385,4 +385,215 @@ theorem F6_shape {s o d : Buf} {u p : UInt64} (hd : d.length = 3 * u.toNat) (hu 
     | exact ⟨⟨_, rfl⟩, ⟨_, bpush3 _ _ _ _⟩, by simp [bpush, hd, hu1]; omega, by simp only [hu1]; omega⟩
     | exact ⟨⟨_, rfl⟩, ⟨ext, he⟩, gl, by simp only; omega⟩
 
+/-! ### `simplify` at `imax`, case by case -/
+
+theorem simp_imax_eq (a b : Level) (h : Level.simplify a = .zero ∨ Level.simplify a = .succ .zero) :
+    Level.simplify (.imax a b) = Level.simplify b := by
+  rcases h with h | h <;> simp [Level.simplify, h]
+
+theorem simp_imax_z (a b : Level) (h0 : Level.simplify a ≠ .zero) (h1 : Level.simplify a ≠ .succ .zero)
+    (hb : Level.simplify b = .zero) : Level.simplify (.imax a b) = .zero := by
+  simp [Level.simplify, h0, h1, hb]
+
+theorem simp_imax_s (a b : Level) (h0 : Level.simplify a ≠ .zero) (h1 : Level.simplify a ≠ .succ .zero)
+    {x : Level} (hb : Level.simplify b = .succ x) :
+    Level.simplify (.imax a b) = Level.combining (Level.simplify a) (Level.simplify b) := by
+  simp [Level.simplify, h0, h1, hb]
+
+theorem simp_imax_o (a b : Level) (h0 : Level.simplify a ≠ .zero) (h1 : Level.simplify a ≠ .succ .zero)
+    (hb0 : Level.simplify b ≠ .zero) (hbs : ¬ IsSucc (Level.simplify b)) :
+    Level.simplify (.imax a b) = .imax (Level.simplify a) (Level.simplify b) := by
+  have e : ∀ r, Level.simplify b = r → Level.simplify (.imax a b) = .imax (Level.simplify a) r := by
+    intro r hr
+    cases r <;> simp_all [Level.simplify, IsSucc]
+  exact e _ rfl
+
+/-! ### the new entry -/
+
+def I6 (nms : List Name) (s : Buf) (k : Nat) (st : Buf × Buf × UInt64) : Prop :=
+  st.1.length = k ∧ 3 * k ≤ s.length + 3 ∧ st.2.1.length = 3 * st.2.2.toNat ∧ st.2.2.toNat < 2 ^ 61 ∧
+  ∀ j l, j < k → LvAt nms s j l → st.1.getD j 0 = U ∨ LvIn nms st.2.1 (st.1.getD j 0).toNat l.simplify
+
+/-- the `imax` tail: the tests on the simplified right side -/
+theorem imaxR {nms : List Name} {o d : Buf} {u c h : UInt64} {k : Nat} {l1 l2 : Level}
+    (ho : o.length = k) (hd : d.length = 3 * u.toNat) (hu : u.toNat < 2 ^ 61)
+    (hin1 : LvIn nms d c.toNat l1.simplify) (hin2 : LvIn nms d h.toNat l2.simplify)
+    (h0 : l1.simplify ≠ .zero) (h1 : l1.simplify ≠ .succ .zero) :
+    (if (bget d (3 * h) == 0) = true then (bpush o h, d, u) else
+      if (bget d (3 * h) == 1) = true then (bpush o (g6 d c h u).2.1, (g6 d c h u).1, (g6 d c h u).2.2) else
+      (bpush o u, bpush (bpush (bpush d 3) c) h, u + 1)).1.getD k 0 = U ∨
+    LvIn nms (if (bget d (3 * h) == 0) = true then (bpush o h, d, u) else
+      if (bget d (3 * h) == 1) = true then (bpush o (g6 d c h u).2.1, (g6 d c h u).1, (g6 d c h u).2.2) else
+      (bpush o u, bpush (bpush (bpush d 3) c) h, u + 1)).2.1
+      ((if (bget d (3 * h) == 0) = true then (bpush o h, d, u) else
+      if (bget d (3 * h) == 1) = true then (bpush o (g6 d c h u).2.1, (g6 d c h u).1, (g6 d c h u).2.2) else
+      (bpush o u, bpush (bpush (bpush d 3) c) h, u + 1)).1.getD k 0).toNat (Level.imax l1 l2).simplify := by
+  have hd64 : d.length < 2 ^ 64 := by omega
+  have th := rd_tag hin2 hd64
+  rw [th]
+  by_cases z : tagOf l2.simplify = 0
+  · rw [iteT (by rw [z]; rfl)]
+    right; simp only [bpush, entry ho]
+    rw [simp_imax_z _ _ h0 h1 (tagOf_zero z)]
+    rw [tagOf_zero z] at hin2; exact hin2
+  rw [iteF (by rw [beq_iff_eq]; exact z)]
+  by_cases sc : tagOf l2.simplify = 1
+  · rw [iteT (by rw [sc]; rfl)]
+    obtain ⟨x, hx⟩ := tagOf_succ sc
+    have cb := g6_ok hin1 hin2 hd hu
+    obtain ⟨-, -, -, hr⟩ := cb
+    simp only [bpush, entry ho]
+    rw [simp_imax_s _ _ h0 h1 hx]
+    exact hr
+  rw [iteF (by rw [beq_iff_eq]; exact sc)]
+  right
+  have hu1 : (u + 1).toNat = u.toNat + 1 := by
+    simp [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega : u.toNat + 1 < 2 ^ 64)]
+  simp only [bpush3]; simp only [bpush, entry ho]
+  rw [simp_imax_o _ _ h0 h1 (fun e => z (by rw [e]; rfl)) (fun e => sc (isSucc_iff.mp e))]
+  obtain ⟨w0, w1, w2⟩ := w_new hd 3 c h
+  exact ⟨.imax (by rw [w0]; rfl) (by rw [w1]; exact LvIn.lt hd hin1) (by rw [w2]; exact LvIn.lt hd hin2)
+    (by rw [w1]; exact (hin1.mono _).1) (by rw [w2]; exact (hin2.mono _).1), by simp; omega⟩
+
+theorem new6 {nms : List Name} {s o d : Buf} {u p : UInt64} {k : Nat}
+    (hs : s.length + 3 < 2 ^ 64) (hI : I6 nms s k (o, d, u)) (hp : p.toNat = 3 * k) (hlt : p.toNat < s.length)
+    {l : Level} (hl : LvAt nms s k l) :
+    (F6 s (o, d, u) p).1.getD k 0 = U ∨
+      LvIn nms (F6 s (o, d, u) p).2.1 ((F6 s (o, d, u) p).1.getD k 0).toNat l.simplify := by
+  simp only [I6] at hI
+  obtain ⟨ho, hk3, hd, hu, hg⟩ := hI
+  have hd64 : d.length < 2 ^ 64 := by omega
+  rw [F6]; dsimp only
+  by_cases hgd : u < 1152921504606846976
+  case neg => rw [iteF hgd]; left; simp only [bpush, entry ho]; rfl
+  rw [iteT hgd]
+  have hu' : u.toNat < 1152921504606846976 := by simpa [UInt64.lt_iff_toNat_lt] using hgd
+  have hu1 : (u + 1).toNat = u.toNat + 1 := by
+    simp [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega : u.toNat + 1 < 2 ^ 64)]
+  have e1 : (bget s (p + 1)).toNat = w s (3 * k + 1) := rdi (i := 1) hp (by omega)
+  have e2 : (bget s (p + 2)).toNat = w s (3 * k + 2) := rdi (i := 2) hp (by omega)
+  have c1 : bget o (bget s (p + 1)) = o.getD (w s (3 * k + 1)) 0 := by rw [bget_toNat, e1]
+  have c2 : bget o (bget s (p + 2)) = o.getD (w s (3 * k + 2)) 0 := by rw [bget_toNat, e2]
+  have fresh : ∀ t x y : UInt64, 3 * u.toNat + 3 ≤ (d ++ [t, x, y]).length := by intro t x y; simp; omega
+  cases hl with
+  | zero h0 =>
+    rw [tagEq hp h0 (by decide), iteT (by decide : (UInt64.ofNat 0 == 0) = true)]
+    right; simp only [bpush3]; simp only [bpush, entry ho, Level.simplify]
+    obtain ⟨w0, -, -⟩ := w_new hd 0 0 0
+    exact ⟨.zero (by rw [w0]; rfl), fresh 0 0 0⟩
+  | @param _ n h0 hn =>
+    rw [tagEq hp h0 (by decide), iteF (by decide : ¬ (UInt64.ofNat 4 == 0) = true),
+      iteT (by decide : (UInt64.ofNat 4 == 4) = true)]
+    right; simp only [bpush3]; simp only [bpush, entry ho, Level.simplify]
+    rw [← e1] at hn
+    obtain ⟨w0, w1, -⟩ := w_new hd 4 (bget s (p + 1)) 0
+    exact ⟨.param (by rw [w0]; rfl) (by rw [w1]; exact hn), fresh _ _ _⟩
+  | @succ _ l0 h0 hc d1 =>
+    rw [tagEq hp h0 (by decide), iteF (by decide : ¬ (UInt64.ofNat 1 == 0) = true),
+      iteF (by decide : ¬ (UInt64.ofNat 1 == 4) = true)]
+    by_cases hcU : bget o (bget s (p + 1)) = U
+    · rw [iteT (by rw [hcU]; rfl)]; left; simp only [bpush, entry ho, hcU]
+    rw [iteF (by rw [beq_iff_eq]; exact hcU), iteT (by decide : (UInt64.ofNat 1 == 1) = true)]
+    right; simp only [bpush3]; simp only [bpush, entry ho, Level.simplify]
+    rcases hg _ _ hc d1 with hU | hin
+    · exact absurd (by rw [c1, hU]) hcU
+    rw [← c1] at hin
+    obtain ⟨w0, w1, -⟩ := w_new hd 1 (bget o (bget s (p + 1))) 0
+    exact ⟨.succ (by rw [w0]; rfl) (by rw [w1]; exact hin.lt hd) (by rw [w1]; exact (hin.mono _).1), fresh _ _ _⟩
+  | @max _ l1 l2 h0 hc1 hc2 d1 d2 =>
+    rw [tagEq hp h0 (by decide), iteF (by decide : ¬ (UInt64.ofNat 2 == 0) = true),
+      iteF (by decide : ¬ (UInt64.ofNat 2 == 4) = true)]
+    by_cases hcU : bget o (bget s (p + 1)) = U
+    · rw [iteT (by rw [hcU]; rfl)]; left; simp only [bpush, entry ho, hcU]
+    rw [iteF (by rw [beq_iff_eq]; exact hcU), iteF (by decide : ¬ (UInt64.ofNat 2 == 1) = true)]
+    by_cases hhU : bget o (bget s (p + 2)) = U
+    · rw [iteT (by rw [hhU]; rfl)]; left; simp only [bpush, entry ho, hhU]
+    rw [iteF (by rw [beq_iff_eq]; exact hhU), iteT (by decide : (UInt64.ofNat 2 == 2) = true)]
+    rcases hg _ _ hc1 d1 with hU | hin1
+    · exact absurd (by rw [c1, hU]) hcU
+    rcases hg _ _ hc2 d2 with hU | hin2
+    · exact absurd (by rw [c2, hU]) hhU
+    rw [← c1] at hin1; rw [← c2] at hin2
+    obtain ⟨-, -, -, hr⟩ := g6_ok hin1 hin2 hd hu
+    simp only [bpush, entry ho, Level.simplify]
+    exact hr
+  | @imax _ l1 l2 h0 hc1 hc2 d1 d2 =>
+    rw [tagEq hp h0 (by decide), iteF (by decide : ¬ (UInt64.ofNat 3 == 0) = true),
+      iteF (by decide : ¬ (UInt64.ofNat 3 == 4) = true)]
+    by_cases hcU : bget o (bget s (p + 1)) = U
+    · rw [iteT (by rw [hcU]; rfl)]; left; simp only [bpush, entry ho, hcU]
+    rw [iteF (by rw [beq_iff_eq]; exact hcU), iteF (by decide : ¬ (UInt64.ofNat 3 == 1) = true)]
+    by_cases hhU : bget o (bget s (p + 2)) = U
+    · rw [iteT (by rw [hhU]; rfl)]; left; simp only [bpush, entry ho, hhU]
+    rw [iteF (by rw [beq_iff_eq]; exact hhU), iteF (by decide : ¬ (UInt64.ofNat 3 == 2) = true)]
+    rcases hg _ _ hc1 d1 with hU | hin1
+    · exact absurd (by rw [c1, hU]) hcU
+    rcases hg _ _ hc2 d2 with hU | hin2
+    · exact absurd (by rw [c2, hU]) hhU
+    rw [← c1] at hin1; rw [← c2] at hin2
+    have tc := rd_tag hin1 hd64
+    rw [tc]
+    by_cases z : tagOf l1.simplify = 0
+    · rw [iteT (by rw [z]; rfl)]
+      right; simp only [bpush, entry ho]
+      rw [simp_imax_eq _ _ (Or.inl (tagOf_zero z))]; exact hin2
+    rw [iteF (by rw [beq_iff_eq]; exact z)]
+    by_cases sc : tagOf l1.simplify = 1
+    · rw [iteT (by rw [sc]; rfl)]
+      obtain ⟨x, hx⟩ := tagOf_succ sc
+      have hcc := rd_succ (hx ▸ hin1) hd64
+      rw [rd_tag hcc hd64]
+      by_cases z1 : tagOf x = 0
+      · rw [iteT (by rw [z1]; rfl)]
+        right; simp only [bpush, entry ho]
+        rw [simp_imax_eq _ _ (Or.inr (by rw [hx, tagOf_zero z1]))]; exact hin2
+      rw [iteF (by rw [beq_iff_eq]; exact z1)]
+      exact imaxR ho hd hu hin1 hin2 (by rw [hx]; exact Level.noConfusion)
+        (by rw [hx]; intro e; exact z1 (by cases e; rfl))
+    rw [iteF (by rw [beq_iff_eq]; exact sc)]
+    exact imaxR ho hd hu hin1 hin2 (fun e => z (by rw [e]; rfl)) (fun e => sc (by rw [e]; rfl))
+
+/-! ### the loop -/
+
+theorem step6 {nms : List Name} {s : Buf} (hs : s.length + 3 < 2 ^ 64) :
+    ∀ k st p, I6 nms s k st → p.toNat = 3 * k → p.toNat < s.length → I6 nms s (k + 1) (F6 s st p) := by
+  intro k st p hI hp hlt
+  obtain ⟨o, d, u⟩ := st
+  have new := fun l (hl : LvAt nms s k l) => new6 hs hI hp hlt hl
+  simp only [I6] at hI
+  obtain ⟨ho, hk3, hd, hu, hg⟩ := hI
+  obtain ⟨⟨e, he⟩, ⟨ext, hext⟩, hl', hb'⟩ := F6_shape (s := s) (o := o) (p := p) hd hu
+  generalize F6 s (o, d, u) p = r at new he hext hl' hb'
+  obtain ⟨o', d', u'⟩ := r
+  simp only at he hext hl' hb' new ⊢
+  subst he; subst hext
+  simp only [I6]
+  refine ⟨by simp [ho], by omega, hl', hb', ?_⟩
+  intro j l hj hl
+  rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+  · rw [getD_append_lt (by omega)]
+    rcases hg j l hj hl with h | h
+    · exact Or.inl h
+    · exact Or.inr (h.mono _)
+  · exact new l hl
+
+/-- **`nk`'s `simplify` is sound**: every entry `z6` reports is undetermined (`U`) or a `d`-node encoding
+`Level.simplify l`, for every level `l` the source node encodes. Starts from an empty result arena. -/
+theorem z6_sound {nms : List Name} {s : Buf} (hs : s.length + 3 < 2 ^ 64) (n j : Nat) {l : Level}
+    (hj : j < (z6 n s bnew bnew 0 0).1.length) (hl : LvAt nms s j l) :
+    bget (z6 n s bnew bnew 0 0).1 (UInt64.ofNat j) = U ∨
+      LvIn nms (z6 n s bnew bnew 0 0).2 (bget (z6 n s bnew bnew 0 0).1 (UInt64.ofNat j)).toNat l.simplify := by
+  rw [z6_eq] at hj ⊢
+  have init : I6 nms s 0 (bnew, bnew, 0) := by
+    simp only [I6]; refine ⟨rfl, by omega, rfl, by decide, fun j l h => absurd h (by omega)⟩
+  obtain ⟨k', hI⟩ := tabS_inv hs (step6 hs) n (bnew, bnew, 0) 0 0 init (by simp)
+  generalize tabS s (F6 s) n (bnew, bnew, 0) 0 = r at hI hj ⊢
+  obtain ⟨o, d, u⟩ := r
+  simp only [I6] at hI
+  obtain ⟨ho, hk3, -, -, hg⟩ := hI
+  simp only at hj ⊢
+  have hj64 : j < 2 ^ 64 := by omega
+  simp only [bget, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hj64]
+  exact hg j l (by omega) hl
+
 end Depfree
