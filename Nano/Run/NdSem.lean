@@ -103,6 +103,17 @@ def sigS (c : Nat) (a b : Nd) : Option (Nat × Nat) :=
     if u = 9223372036854775808 ∧ u' = 9223372036854775808 then some (s, s') else none
   | _, _, _ => none
 
+theorem sigS_eq {c : Nat} {a b : Nd} {s s' : Nat} (h : sigS c a b = some (s, s')) :
+    c = 2 ∧ a = .bin 1 (.loc s 1) (.const 9223372036854775808) ∧ b = .bin 1 (.loc s' 1) (.const 9223372036854775808) := by
+  unfold sigS at h
+  split at h
+  · split at h
+    · rename_i hu; obtain ⟨rfl, rfl⟩ := hu
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+      exact ⟨rfl, rfl, rfl⟩
+    · simp at h
+  · simp at h
+
 /-- the operands' template length of an IF: two one-word loads for the signed IF, else the operands' own -/
 def sigLen (c : Nat) (a b : Nd) (la lb : Nat) : Nat := match sigS c a b with | some _ => 10 | none => la + lb
 theorem sigLen_some {c : Nat} {a b : Nd} {la lb : Nat} {s s' : Nat} (h : sigS c a b = some (s, s')) :
