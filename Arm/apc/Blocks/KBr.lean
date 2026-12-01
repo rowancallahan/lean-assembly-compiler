@@ -61,6 +61,29 @@ theorem cond_sub (A : AState) (c : Nat) (hc : c < 4) (x y : UInt64) (v : BitVec 
   · by_cases e : x = y <;> simp [e]
   · by_cases e : y.toNat ≤ x.toNat <;> simp [e] <;> omega
 
+/-- A2': after `subs`, the signed condition LT (11: N ≠ V) is the signed compare of the operands -/
+theorem lt_core (a b : Int) (ha : -9223372036854775808 ≤ a) (ha' : a < 9223372036854775808)
+    (hb : -9223372036854775808 ≤ b) (hb' : b < 9223372036854775808) :
+    (((a - b).bmod 18446744073709551616 < 0 ↔ (a - b).bmod 18446744073709551616 = a - b) ↔ a < b) := by
+  rw [Int.bmod_def]
+  split <;> omega
+
+theorem lt_flags (x y : BitVec 64) :
+    ((x - y).msb != decide ((x - y).toInt ≠ x.toInt - y.toInt)) = decide (x.toInt < y.toInt) := by
+  rw [BitVec.toInt_sub, BitVec.msb_eq_toInt, BitVec.toInt_sub]
+  have hx := BitVec.toInt_lt (x := x); have hx' := BitVec.le_toInt (x := x)
+  have hy := BitVec.toInt_lt (x := y); have hy' := BitVec.le_toInt (x := y)
+  generalize x.toInt = a at *; generalize y.toInt = b at *
+  have := lt_core a b (by simpa using hx') (by simpa using hx) (by simpa using hy') (by simpa using hy)
+  by_cases h1 : (a - b).bmod 18446744073709551616 < 0 <;> by_cases h2 : (a - b).bmod 18446744073709551616 = a - b <;>
+    by_cases h3 : a < b <;> simp_all <;> omega
+
+theorem cond_lt (A : AState) (x y : BitVec 64) (v : BitVec 64) :
+    ((A.setSub x y).setX 16 v).cond (BitVec.ofNat 4 11) = decide (x.toInt < y.toInt) := by
+  rw [← lt_flags]
+  simp [AState.cond, AState.setX, AState.setSub]
+  cases (x - y).msb <;> simp
+
 theorem regs_sub {A : AState} {s : St} {K} (h : RegsOK A s K) (x y : BitVec 64) : RegsOK (A.setSub x y) s K := h
 
 theorem mo_lt (f : Int) (k : Nat) : mo f k < 2 ^ k := by
