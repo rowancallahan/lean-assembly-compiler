@@ -130,7 +130,11 @@ Pitfalls met (each cost a rebuild):
 - Cert (`cert/dump_pc.lean` + `gen_cert.py`).
 - SrcLink (`srclink/gen.lean`).
 - **`Nano/Expr/CData.lean`** (`Testing/nano/expr/gen_cdata.lean self_S_input.txt ExprC`). This one is not in `selfhost_gate.sh`. If it is stale, `Nano/Expr/CExpr` fails with a kernel `decide` mismatch.
+- **`Nano/Expr/LeanC.lean`** (TRUSTED step: `XOUT=true Testing/nano/expr/lean_side.sh OUT self_S_input.txt`, then
+  `gen_leanc.py OUT.x Nano/Expr/LeanC.lean`; checked by `Nano/Expr/CLean`). Also not in `selfhost_gate.sh`.
 - `native_arm/GA_arm.bin` and `arm/B2_arm.bin`, plus their `SHA256SUMS`.
+- If `rv2arm.lean` changes: CertArm (`gen_cert.py … arm`), `rv2arm.py` (the oracle), and `arm/rv2arm_rv.bin`, `rv2arm_arm.bin`,
+  `B2_arm.bin` + `SHA256SUMS` (`test_arm.sh` checks them).
 
 **Cleanup items (found during A2', present before it, not fixed on this track)**:
 1. `boot/fixpoint.sh`'s qemu-system step (`selfrun.py O 80 512`) returns a0 = −1 here, also for the committed B2 and with larger sizes. So `selfhost_gate.sh`'s `fix` step fails. The 1 GiB user-mode shim (`qemu-riscv64-static shim_rv`) gives B3 = B2.
