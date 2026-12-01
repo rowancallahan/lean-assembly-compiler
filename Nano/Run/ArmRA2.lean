@@ -57,6 +57,7 @@ theorem t0_ok (x o : List UInt8) (j : J) (n i : Nat) (hj : JOK j) (hok : armOK n
     obtain ⟨h1, h2, h3⟩ := hg
     have := t0_cbr x o 6 3 (by omega) a b off h1 h2 (by omega) (by omega) hok.1 hok.2.1
     simpa [encG, body] using this
+  | blt a b off => simp [armOK] at hok
   | bgeu a b off =>
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
     obtain ⟨h1, h2, h3⟩ := hg
@@ -220,6 +221,20 @@ theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7) (a b : N
   by_cases e0 : mapped a = true <;> by_cases e1 : mapped b = true <;>
     by_cases e2 : 0 ≤ (i : Int) + off ∧ (i : Int) + off < n <;> simp_all
 
+/-- rv2arm rejects `blt` (funct3 4): `b3 4 = 99` (interim, until the ARM signed condition lands) -/
+theorem c0_blt (a b : Nat) (off : Int) (i n : Nat) (ha : a < 32) (hb : b < 32)
+    (h : RA.c0 (C.g4 (4 : Nat).toUInt64 a.toUInt64 b.toUInt64 (iu (4 * off))) i.toUInt64 n.toUInt64 = 1) : False := by
+  have hV := B_V 4 a b off (by omega) ha hb
+  generalize C.g4 _ _ _ _ = v at hV h
+  obtain ⟨q0, q2, -, -⟩ := B_fields ha hb (by omega) hV
+  simp only [RA.c0] at h
+  rw [o0_eq q0] at h
+  simp only [p99', if_true, Bool.false_eq_true, if_false] at h
+  rw [o2_eq q2] at h
+  have hb3 : (RA.b3 (Nat.toUInt64 4) == 99) = true := by decide
+  simp only [hb3, if_true] at h
+  exact absurd h (by decide)
+
 theorem c0_jal (rd : Nat) (off : Int) (i n : Nat) (hd : rd < 32) (h1 : -2 ^ 18 ≤ off) (h2 : off < 2 ^ 18)
     (hi : i < n) (hn : n ≤ 2 ^ 18) (h : RA.c0 (encG (.jal rd off)) i.toUInt64 n.toUInt64 = 1) :
     rd < 2 ∧ 0 ≤ (i : Int) + off ∧ (i : Int) + off < n := by
@@ -307,6 +322,10 @@ theorem c0_ok (j : J) (hj : JOK j) (i n : Nat) (hi : i < n) (hn : n ≤ 2 ^ 18)
     simp only [encG, show (6 : UInt64) = (6 : Nat).toUInt64 from rfl] at h
     obtain ⟨m1, m2, t1, t2⟩ := c0_br 6 (by omega) a b off i n h1 h2 (by omega) (by omega) hi hn h
     simp only [armOK, m1, m2, Bool.and_eq_true, decide_eq_true_eq, Bool.true_and]; omega
+  | blt a b off =>
+    obtain ⟨h1, h2, -⟩ := hg
+    simp only [encG, show (4 : UInt64) = (4 : Nat).toUInt64 from rfl] at h
+    exact (c0_blt a b off i n h1 h2 h).elim
   | bgeu a b off =>
     obtain ⟨h1, h2, h3⟩ := hg
     simp only [encG, show (7 : UInt64) = (7 : Nat).toUInt64 from rfl] at h

@@ -40,6 +40,53 @@ theorem val_cap {r : Out} (h : val r = .error .cap) : r = .error .cap := by
   unfold val at h; split at h <;> simp_all
 
 /-! ## the kinded templates and E's semantics -/
+theorem locF1_eq (s : Nat) (env : Env) (sp : Nat) (H : Hp) :
+    localF s 1 env sp H = if H.top + 8 ≤ sp then .ok ([env s], H) else .error .room := by
+  unfold localF localF pairF leafF nilF
+  by_cases c : H.top + 8 ≤ sp
+  · rw [if_pos c]; rfl
+  · rw [if_neg c]; rfl
+
+theorem bincF_eq (K : SC) (fsX : Nat → SemDX) (s : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp) :
+    svF K fsX (.bin 1 (.loc s 1) (.const u)) env sp H =
+      if H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 then .ok ([env s + u], H) else .error .room := by
+  simp only [svF]
+  unfold fin2F pairF; rw [locF1_eq]; unfold leafF
+  by_cases c1 : H.top + 8 ≤ sp
+  · by_cases c2 : H.top + 8 ≤ sp - 8
+    · rw [if_pos c1, if_pos ⟨c1, c2⟩]; dsimp only [Except.bind]; rw [if_pos c2]; rfl
+    · rw [if_pos c1, if_neg (fun q => c2 q.2)]; dsimp only [Except.bind]; rw [if_neg c2]
+  · rw [if_neg c1, if_neg (fun q => c1 q.1)]; rfl
+
+/-- A2': with room for the biased operand block (24 bytes), the signed IF's kinded semantics equals the biased one's -/
+theorem sig_eqF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
+    (T E : SemWX) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 24 ≤ sp) :
+    ifF 3 (pairF 1 (localF s 1) (localF s' 1)) T E env sp H =
+      ifF 2 (pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (svF K fsX (.bin 1 (.loc s' 1) (.const u)))) T E env sp H := by
+  unfold ifF pairF
+  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 by omega), if_pos (show H.top + 8 ≤ sp by omega)]
+  dsimp only [Except.bind]
+  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp - 8 * 1 ∧ H.top + 8 ≤ sp - 8 * 1 - 8 by omega),
+    if_pos (show H.top + 8 ≤ sp - 8 * 1 by omega)]
+  dsimp only [List.cons_append, List.nil_append]
+  by_cases hc : cmpF 3 (env s) (env s')
+  · rw [if_pos hc, if_pos ((hu _ _).2 hc)]
+  · rw [if_neg hc, if_neg (fun q => hc ((hu _ _).1 q))]
+
+theorem sig_eqTF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
+    (T E : SemTX) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 24 ≤ sp) :
+    ifTF 3 (pairF 1 (localF s 1) (localF s' 1)) T E env sp H =
+      ifTF 2 (pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (svF K fsX (.bin 1 (.loc s' 1) (.const u)))) T E env sp H := by
+  unfold ifTF pairF
+  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 by omega), if_pos (show H.top + 8 ≤ sp by omega)]
+  dsimp only [Except.bind]
+  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp - 8 * 1 ∧ H.top + 8 ≤ sp - 8 * 1 - 8 by omega),
+    if_pos (show H.top + 8 ≤ sp - 8 * 1 by omega)]
+  dsimp only [List.cons_append, List.nil_append]
+  by_cases hc : cmpF 3 (env s) (env s')
+  · rw [if_pos hc, if_pos ((hu _ _).2 hc)]
+  · rw [if_neg hc, if_neg (fun q => hc ((hu _ _).1 q))]
+
 section
 variable (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n))
 include hf
@@ -162,6 +209,17 @@ theorem exc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
     (hCb : NodeExC cx K fsX oc D b) (hCt : NodeExC cx K fsX oc D t) (hCe : NodeExC cx K fsX oc D e) :
     NodeExC cx K fsX oc D (.ite c a b t e) := by
   intro hC hK2 Γ ks F F' es env ew σ H hT hc hE hA h8 hhb hr hev
+  suffices hU : ExC (ifF c (pairF 1 (svF K fsX a) (svF K fsX b)) (svF K fsX t) (svF K fsX e) ew) H by
+    simp only [svF]
+    cases hsig : sigS c a b with
+    | none => exact hU
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      obtain ⟨N, hN⟩ := hU
+      exact ⟨N + 24, fun sp h1 h2 => by
+        show ifF 3 (pairF 1 (localF s 1) (localF s' 1)) (svF K fsX t) (svF K fsX e) ew sp H = _
+        rw [sig_eqF K fsX s s' _ sig_cmp _ _ ew sp H (by omega)]; exact hN sp (by omega) h2⟩
   cases hT with
   | ite hc12 ta tb tt te =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
@@ -172,7 +230,6 @@ theorem exc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
       exact hr.keep ((ka.trans kb).trans (two_keep ta' tb' hy))
     have hev0 := hev
     simp only [ev, bind, Except.bind] at hev
-    simp only [svF]
     cases ea : val (ev cx a env) with
     | error e' =>
       rw [ea] at hev; cases hev

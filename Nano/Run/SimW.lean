@@ -9,6 +9,7 @@ import Nano.Run.Call
 import Nano.Run.JLay
 import Nano.Run.RvEnc
 import Nano.Run.Bridge
+import Nano.Run.SignedCmp
 
 namespace Bridge
 open Nano.V2B
@@ -389,6 +390,32 @@ theorem sim_bltu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [w0] at this
     rw [if_pos hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.bltu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
+    rw [ofNat_pc4] at hN
+    have := rel_jumpW hR 0 0 (by simpa using hN)
+    rw [w0] at this; rw [if_neg hc]; exact ⟨t', hN.ret, this⟩
+
+/-- **blt a, b, +8** (signed IF: the biased compare `a + 2^63 <u b + 2^63`) -/
+theorem sim_blt8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+    {a b : Nat} (hC : K.W[pc]? = some (encBt 4 a b 8)) (ha : a < 32) (hb : b < 32) :
+    ∃ t', Retires t t' ∧ RelW K (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+      then ((pc : Int) + 2).toNat else pc + 1, s) t' := by
+  obtain ⟨hi, hok⟩ := codeW hK hR hC
+  let A : Fin 32 := ⟨a, ha⟩
+  let B : Fin 32 := ⟨b, hb⟩
+  have xa : getX t A = (s.x a).toBitVec := hR.x A
+  have xb : getX t B = (s.x b).toBitVec := hR.x B
+  have e := encBt8_eq 4 (by decide) A B
+  have hi2 : instrAt t _ (BitVec.ofNat 32 (encBt 4 A.val B.val 8)) := hi
+  rw [e] at hi2
+  have w0 : CallProbe.wr s (0 : Fin 32).val (0 : UInt64) = s := by simp [CallProbe.wr]
+  have hs := (UInt64.lt_iff_toNat_lt).symm.trans (SignedCmp.bias_lt_iff (s.x a) (s.x b))
+  by_cases hc : (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+  · obtain ⟨t', hN⟩ := G.blt_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hs.1 hc)
+    rw [boff8, pc_plus8] at hN
+    have := rel_jumpW hR 0 0 (by simpa using hN)
+    rw [w0] at this
+    rw [if_pos hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
+  · obtain ⟨t', hN⟩ := G.blt_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (hs.2 h))
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this; rw [if_neg hc]; exact ⟨t', hN.ret, this⟩
