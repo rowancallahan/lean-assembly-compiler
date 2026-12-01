@@ -27,7 +27,9 @@ def svS (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .const v => leafF (fun _ => v)
   | .loc s w => localF s w
   | .bin op a b => fin2F (pairF 1 (svS K fsX a) (svS K fsX b)) (fun a b sp H => ofO .stuck (aluF2 op a b sp H))
-  | .ite c a b t e => ifF c (pairF 1 (svS K fsX a) (svS K fsX b)) (svS K fsX t) (svS K fsX e)
+  | .ite c a b t e => match sigS c a b with
+    | some (s, s') => ifF 3 (pairF 1 (localF s 1) (localF s' 1)) (svS K fsX t) (svS K fsX e)
+    | none => ifF c (pairF 1 (svS K fsX a) (svS K fsX b)) (svS K fsX t) (svS K fsX e)
   | .letE s w v b => letF s w (svS K fsX v) (svS K fsX b)
   | .pair cs => svLS K fsX cs
   | .call id as => callF (K.npwOf id) (svLS K fsX as) (fsX id)
@@ -41,7 +43,9 @@ def svS (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .cont _ => fun _ _ _ => .error .stuck
 termination_by structural e => e
 def stS (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
-  | .ite c a b t e => ifTF c (pairF 1 (svS K fsX a) (svS K fsX b)) (stS K fsX t) (stS K fsX e)
+  | .ite c a b t e => match sigS c a b with
+    | some (s, s') => ifTF 3 (pairF 1 (localF s 1) (localF s' 1)) (stS K fsX t) (stS K fsX e)
+    | none => ifTF c (pairF 1 (svS K fsX a) (svS K fsX b)) (stS K fsX t) (stS K fsX e)
   | .letE s w v b => letTF s w (svS K fsX v) (stS K fsX b)
   | .cont e => contF (svS K fsX e)
   | .const v => exitF (leafF (fun _ => v))
@@ -68,7 +72,10 @@ theorem svS_eq (K : SC) (fsX : Nat → SemDX) : ∀ e : Nd, svS K fsX e = svF K 
   | .const v => by rw [svS, svF]
   | .loc s w => by rw [svS, svF]
   | .bin op a b => by rw [svS, svF, svS_eq K fsX a, svS_eq K fsX b]
-  | .ite c a b t e => by rw [svS, svF, svS_eq K fsX a, svS_eq K fsX b, svS_eq K fsX t, svS_eq K fsX e]
+  | .ite c a b t e => by
+    rw [svS, svF]
+    rcases sigS c a b with _ | ⟨s, s'⟩ <;> dsimp only <;>
+      simp only [svS_eq K fsX a, svS_eq K fsX b, svS_eq K fsX t, svS_eq K fsX e]
   | .letE s w v b => by rw [svS, svF, svS_eq K fsX v, svS_eq K fsX b]
   | .pair cs => by rw [svS, svF, svLS_eq K fsX cs]
   | .call id as => by rw [svS, svF, svLS_eq K fsX as]
@@ -76,7 +83,10 @@ theorem svS_eq (K : SC) (fsX : Nat → SemDX) : ∀ e : Nd, svS K fsX e = svF K 
   | .loop z s => by rw [svS, svF, stS_eq K fsX z, stS_eq K fsX s]
   | .cont _ => by rw [svS, svF]
 theorem stS_eq (K : SC) (fsX : Nat → SemDX) : ∀ e : Nd, stS K fsX e = stF K fsX e
-  | .ite c a b t e => by rw [stS, stF, svS_eq K fsX a, svS_eq K fsX b, stS_eq K fsX t, stS_eq K fsX e]
+  | .ite c a b t e => by
+    rw [stS, stF]
+    rcases sigS c a b with _ | ⟨s, s'⟩ <;> dsimp only <;>
+      simp only [svS_eq K fsX a, svS_eq K fsX b, stS_eq K fsX t, stS_eq K fsX e]
   | .letE s w v b => by rw [stS, stF, svS_eq K fsX v, stS_eq K fsX b]
   | .cont e => by rw [stS, stF, svS_eq K fsX e]
   | .const v => by simp only [stS, stF, svF]
