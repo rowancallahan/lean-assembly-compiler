@@ -524,6 +524,49 @@ reusable for `instantiateLevelParams` and M2.
 **Next in M1.** The `leqCore` explicit-stack pilot (the G5 decision point).
 * Then `leqCore` on an explicit stack (the decision point).
 
+### Front-end certificate for nk (2026-12-01; owner direction via the coordinator)
+
+**What.** The analogue of C's `CLean`/`C_lean_all`:
+* `ExprLeanNK.nk_lean : emitXs ExprLeanNK.src = .ok ExprLeanNK.defs` (bridge/Depfree/NKLean.lean; kernel; standard
+  axioms).
+* nano's front end accepts nk's source bytes and emits, for every def, exactly Lean's elaborated and normalized
+  Expr. That is 10/10 defs: z1, y2, z2, y3, z3, y4, y5, g6, z6 and `m`.
+
+**How.** `Testing/depfree/fe/nk_fe.sh [--check]` does:
+1. extracts the source from the `-- nk:` regions;
+2. runs `lean_side.sh` (`XOUT=true`) to get Lean's Expr of every def;
+3. runs `gen_leannk.py` to write `LeanNK.lean`. Steps 2–3 are the TRUSTED step, exactly as for C (EXPR.md §3);
+4. runs `gen_stages.lean` to write `NKStages.lean` and `NKLean.lean`;
+5. builds, and checks the axioms.
+
+With `--check` it fails if the committed certificate is stale. Rerun it after any change to nk's source. It takes
+about 30 s; the kernel checks take about 25 s.
+
+**Why staged.** One `decide +kernel` of the whole `emitXs` run exceeded 15 GB.
+* The kernel therefore checks the stages separately: lex, desugar, tokens, one `pDef` step per def via `chkDef`
+  (chained by C's `SrcLink.pDefs_step`, now built in the bridge as lib `NanoSrcLink`), the numeral check, `emitAll`,
+  and the final checks.
+* `nk_lean` assembles them by unfolding `emitXs`.
+
+**Finding: toolchain.**
+* The certificate is checked against Lean **4.34.1**, the toolchain nano's emitter and C's certificate target.
+* On **4.35.0-rc3** (con-leche's toolchain, which elaborates the Depfree proofs and the Joint/JointLean theorems),
+  `x == y` on `UInt64` elaborates through `Std.PreorderPackage.toBEq … instLinearOrderPackageUInt64`, not
+  `instBEqOfDecidableEq instDecidableEqUInt64`. So 9/10 nk defs (all that use `==`) do not match there.
+* Consequences:
+  1. `FrontEndOk` (JointLean, rc3) cannot hold for ANY program that uses `==` if its `lds` come from an rc3 export.
+     This affects every nano program, C included. Fix options:
+     - (a) nano's emitter targets rc3's instance;
+     - (b) the normalization N1–N4 identifies the two instances;
+     - (c) programs are exported with 4.34.1.
+     It is the owner's call; it is reported to the coordinator.
+  2. Transfer of `z1_sound` and the others to compiled code. Those lemmas are about the rc3 constants, and the
+     certificate is about 4.34.1's elaboration. The missing link is the analogue of `C_lean_expr`: `Ev`(emitted Expr)
+     equals the rc3 function. The two `==` instances are the same Bool function (both lawful), so this is a
+     per-def proof, not a gap in meaning.
+  3. Alternatively, nk could avoid `==`: x == y is ¬(x < y) ∧ ¬(y < x), and `<` elaborates identically on both
+     toolchains. That would need the M1 proofs reworked, so it waits for the owner's choice on 1.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
