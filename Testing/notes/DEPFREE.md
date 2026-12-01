@@ -491,13 +491,19 @@ reusable for `allParamsDefined`, `subst`, `simplify` and `instantiateLevelParams
     lengths, as con-leche's instantiation does before calling `subst`.
 * `emitXs` ACCEPTS `[z1, y2, z2, y3, z3, m]`. Differential test (`decL` decodes `d`): 3600 agree with
   `Level.subst`, 0 differ, 0 undetermined.
-* Cost: about 330 lines of Lean, and roughly 3 hours including the generic lemmas. Most of it is per-tag case work
+* Cost: about 410 lines of Lean, and roughly 3 hours including the generic lemmas. Most of it is per-tag case work
   and arena-growth bookkeeping. `mono`, `tabS` and `w_new` carry over to `simplify`, `instantiateLevelParams` and
   M2's expression arena.
 
-**Next in M1.**
-* `simplify` builds nodes too, and `combining` recurses on `succ`/`succ`; that needs an inner loop or a small
-  explicit stack.
+**`simplify` (code and differential test done; proof in progress; `LevelSimp.lean`).**
+* `combining` takes three loops:
+  - `y4` peels the common `succ`s;
+  - `g6` applies the base rules (zero / zero / `max`);
+  - `y5` re-wraps the `succ`s.
+* `z6` tabulates `simplify`. The `imax` tests (`= zero`, `= succ zero`, `rs` zero/succ) read node tags, which
+  determine a node's level constructor.
+* `emitXs` ACCEPTS `[…, y4, y5, g6, z6, m]`. Differential test: 1632 agree with `Level.simplify` (1200 small
+  levels, plus 432 `max`/`imax` over `succ` towers), 0 differ, 0 undetermined.
 * Then `leqCore` on an explicit stack (the decision point).
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)

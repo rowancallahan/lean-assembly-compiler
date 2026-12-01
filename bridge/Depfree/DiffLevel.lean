@@ -1,4 +1,4 @@
-import Depfree.LevelSubst
+import Depfree.LevelSimp
 /-! DEPFREE M1 differential test (NOT a proof): `z1` against con-leche's `Level.isNeverZero` on every node of
 arenas built from all levels up to depth 3 over params `u`, `v`. Test-only encoder (Lean side). -/
 open ConLeche
@@ -73,3 +73,22 @@ def diff3 : Nat × Nat × Nat := Id.run do
   (ok, bad, und)
 #eval diff3
 #print axioms Depfree.z3_sound
+
+/-- `z6` against `Level.simplify` on depth ≤ 2, plus succ-heavy levels (`max`/`imax` of `succ` towers) -/
+def lvlsS : List Level :=
+  let tw := fun (n : Nat) (b : Level) => (List.range n).foldl (fun a _ => Level.succ a) b
+  let bs := [Level.zero, .param nmU, .max (.param nmU) (.param nmV)]
+  lvls 2 ++ (bs.flatMap fun a => bs.flatMap fun b => (List.range 4).flatMap fun i => (List.range 4).flatMap fun j =>
+    [Level.max (tw i a) (tw j b), Level.imax (tw i a) (tw j b), Level.imax (tw i a) (.max (tw j b) (.param nmV))])
+
+def diff6 : Nat × Nat × Nat := Id.run do
+  let nms := [nmU, nmV]
+  let mut ok := 0; let mut bad := 0; let mut und := 0
+  for l in lvlsS do
+    let (a, i) := encL nms l []
+    let (o, d) := z6 (a.length / 3 + 1) a bnew bnew 0 0
+    let r := bget o i
+    if r == 18446744073709551615 then und := und + 1
+    else if decL nms d 1000 r.toNat == some l.simplify then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und)
+#eval diff6
