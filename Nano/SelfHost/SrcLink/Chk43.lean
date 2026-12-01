@@ -17,17 +17,5 @@ theorem lex309 : lexAll (x309.length + 1) x309 = some w309 := by decide +kernel
 theorem tok309 : tokens w309 = some S309 := by decide +kernel
 theorem nl309 : x309.getLast? = some 10 := by decide +kernel
 theorem chk309 : chkDef (pDef F D309 T309) di309 d309 T310 = true := by decide +kernel
-theorem lex310 : lexAll (x310.length + 1) x310 = some w310 := by decide +kernel
-theorem tok310 : tokens w310 = some S310 := by decide +kernel
-theorem nl310 : x310.getLast? = some 10 := by decide +kernel
-theorem chk310 : chkDef (pDef F D310 T310) di310 d310 T311 = true := by decide +kernel
-theorem lex311 : lexAll (x311.length + 1) x311 = some w311 := by decide +kernel
-theorem tok311 : tokens w311 = some S311 := by decide +kernel
-theorem nl311 : x311.getLast? = some 10 := by decide +kernel
-theorem chk311 : chkDef (pDef F D311 T311) di311 d311 T312 = true := by decide +kernel
-theorem lex312 : lexAll (x312.length + 1) x312 = some w312 := by decide +kernel
-theorem tok312 : tokens w312 = some S312 := by decide +kernel
-theorem nl312 : x312.getLast? = some 10 := by decide +kernel
-theorem chk312 : chkDef (pDef F D312 T312) di312 d312 T313 = true := by decide +kernel
 
 end SrcGen

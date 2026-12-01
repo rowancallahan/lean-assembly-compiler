@@ -84,3 +84,36 @@ small step.
 ## 4. Decision (coordinator, 2026-12-01): A2' = codegen recognises the biased compare
 Keep `a + h < b + h` (h = 2^63, Lean-valid, in tinyg) as the signed compare; Gen emits one signed branch (RV `blt`,
 ARM `cmp` + `b.lt`) for `ite 2 (bin 1 a (const h)) (bin 1 b (const h))` instead of two adds + `bltu`. Statements unchanged.
+
+## 5. How-to: add a new instruction kind (the A2' template, RV layer)
+A2' added one J kind (`J.blt`, RV `blt`) and one recognised source pattern (`ite 2 (bin 1 (loc s 1) (const 2^63))
+(bin 1 (loc s' 1) (const 2^63))`). Statements did not change; every layer below gained a case. In build order:
+
+| layer | files | what to add |
+|---|---|---|
+| semantic fact | `Nano/Run/SignedCmp.lean` (new) | the arithmetic lemma the new instruction relies on (`bias_lt_iff`: biased unsigned `<` = signed `<`) |
+| J kind | `Run/Call.lean` (constructor + `step`), `JLay` (`SafeX`), `RvEnc` (`encJ`), `ExprExact` (`encG`), `ExprBridge` (`GoodW`, `encG_encJ`), `SimXB`, `CjUnique` (opcode/funct3 key, injectivity), `Target` (one `StepLaws` field + dispatch) | the instruction, its encoding, and its uniqueness among J words |
+| ARM interim | `ArmEnc` (`armOK .blt = false`), `Arm/apc/Blocks/ArmBlockDefs` (`validJ .blt = False`), `ArmTarget`, `ArmRA2` (`t0_ok`, `c0_ok` via `c0_blt`: rv2arm's `b3 4 = 99` rejects it), `ArmRA3` (`encG_lt`) | the ARM back end rejects the kind until its own layer lands; the ARM theorems keep holding |
+| codegen | `Codegen/Gen.lean` (`g57` matcher, `g58` emitter, `g37` cmp 3) | recognise the pattern, emit the new head |
+| codegen proof | `GenRef` (`SPat`, `CG.sIte`/`CT.sIte`, `ifHdS`, `v_sif`/`t_sif`, `visit_all`), `GenAll` (`sk_sA`/`sk_sB`) | the relation case and the visit proof |
+| Nd templates | `NdSem` (`sigS`, `sigLen`, branches in `sv`/`st`/`tm`/`tmT`/`lnV`/`lnT`), `EVX` (`cmpJ 3`, `cmpF 3`, `step_cmp`), `NdCG`/`NdCGv`/`NdCGt` (`ifHdS_enc`, `inv_site`, `cgV_site`, `cgT_site`), `TmGood`, `NoW`, `CapNode` (`runVO`/`runTO`), `CapRun`/`EVSComp`/`EVSTail` | the template, its code match, its success and failure contracts |
+| bridges | `SemX` (`svF`/`stF`), `MainBridge6` (`chk_sigop`, `sigop_val`, `node_ite`), `MainBridge12`, `MainConv1/2/4`, `MainConvX1/2/4/5`, `MainConvF2/F4`, `MainShift3` | each lemma that cases on `ite` splits on `sigS` |
+| RISC-V (slot 6) | `SimW` (`sim_blt8` from `GenBranch.blt_t/blt_n` + `SignedCmp`), `RvTarget` (`rvSteps.blt`) | the step law on the Sail RV64 model |
+| self-host | `boot/fixpoint.sh`, `selfhost_gate.sh` (regenerates `self_S`, Cert, SrcLink; B2/B3) | commit the regenerated files and the new `B2.bin` |
+
+Pitfalls met (each cost a rebuild):
+1. **2^64-sized numerals.** `simp`, `split <;> omega`, `decide`, `Iff.rfl` and `rw`'s closing `rfl` on a goal that holds
+   `cmpF 3` (i.e. `x + 9223372036854775808`) can exhaust memory (exit 137). State lemmas generically in the constant
+   (`sig_sub`, `sig_eqF` take `u` and `hu : cmpF 2 (x+u) (y+u) ↔ cmpF 3 x y`), discharge `hu` once (`sig_cmp`, by
+   `if_neg`/`if_pos` rewrites), rewrite hypotheses rather than goals, and use `generalize` before `simp [ev]`.
+2. **Matches as one atom.** `omega` sees `match sigS … with … => lnV …` as an atom; put the length in a helper
+   (`sigLen`) and prove `sigLen_some`/`sigLen_none`.
+3. **Splitting.** `split` fails on `(match sigS c a b with …) env sp H`; use `cases hsig : sigS c a b` and then
+   `simp only [hsig, …]`, or `show` the reduced form before `rw`.
+4. **Positions.** After `simp` the template positions are literal (`h + 10 + 5`); pass those to the recursive call and
+   move to `h + (lnV a + lnV b) + 5` with `rw [e5] at hT` / `CapT.pcEq e5`.
+5. **Room.** The new operand block needs 16 bytes of stack room, the old one 24. Success transfers from old to new
+   (`sig_sub`); failure-side lemmas assume room ≥ old + 24 (`sig_eqF`, `N + 24`) or are proved directly
+   (`fail_ite`: LOCAL operands only fail with `.room`).
+6. **Iterating.** A standalone file importing the predecessor module checks a lemma in ~2 s (`lake env lean T.lean`);
+   a full Arm/apc root build takes ~10 min.
