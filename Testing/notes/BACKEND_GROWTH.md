@@ -117,3 +117,25 @@ Pitfalls met (each cost a rebuild):
    (`fail_ite`: LOCAL operands only fail with `.room`).
 6. **Iterating.** A standalone file importing the predecessor module checks a lemma in ~2 s (`lake env lean T.lean`);
    a full Arm/apc root build takes ~10 min.
+
+## 6. Build notes and cleanup (A2' track)
+**Slot 6 (root package, Lean 4.34.1)**:
+- Do not build it locally. `origin/build-cache` only has `sail-riscv-lean` built with 4.29.0. Under 4.34.1, lake rebuilds that model and fails ("Function expected" in `LeanRV64D/*`).
+- The slot-6 runner uses `../deps/sail-riscv-lean` at `4cf120c8`, with its Lake cache in that checkout's `.lake`.
+- To file a build, push `build-slot-6-<name>` = your sha + a `.build-request` file (`reply:`/`targets:`/`full:`/`axioms:`/`notes:`; copy one from an existing `build-slot-6-*` ref). Then message the runner.
+- A2' used `build-slot-6-a2b` (f41cfd9).
+
+**Generated files tied to C's source**: when C's source changes, regenerate all of them:
+- `self_S`, B1, B2 (`boot/fixpoint.sh` steps).
+- Cert (`cert/dump_pc.lean` + `gen_cert.py`).
+- SrcLink (`srclink/gen.lean`).
+- **`Nano/Expr/CData.lean`** (`Testing/nano/expr/gen_cdata.lean self_S_input.txt ExprC`). This one is not in `selfhost_gate.sh`. If it is stale, `Nano/Expr/CExpr` fails with a kernel `decide` mismatch.
+- `native_arm/GA_arm.bin` and `arm/B2_arm.bin`, plus their `SHA256SUMS`.
+
+**Cleanup items (found during A2', present before it, not fixed on this track)**:
+1. `boot/fixpoint.sh`'s qemu-system step (`selfrun.py O 80 512`) returns a0 = −1 here, also for the committed B2 and with larger sizes. So `selfhost_gate.sh`'s `fix` step fails. The 1 GiB user-mode shim (`qemu-riscv64-static shim_rv`) gives B3 = B2.
+2. The checked-in `arm/rv2arm_arm.bin` is stale. Old and new B2 both compile `rv2arm.lean` to the checked-in `rv2arm_rv.bin`, but translating that gives a different `rv2arm_arm.bin`. `test_arm.sh` reports "checked-in translator binaries differ"; its fixpoint and oracle checks pass.
+3. Arm/apc full-library build:
+   - The `Apc` lib needs `stage.sh` output (missing `Apc/Src/*`).
+   - `Blocks/BlockOK` fails on `s.ly = 3`, because `ly` is now a `LinkLay`.
+   - `Nano.Main.RvTop` / `Nano.Expr.CExprTop` need the root package (Sail RV).
