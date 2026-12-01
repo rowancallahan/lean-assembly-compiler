@@ -27,6 +27,9 @@ inductive J where
   | srli (rd rs sh : Nat)
   | bne (a b : Nat) (off : Int)
   | sb (rs2 rs1 : Nat) (off : Int)
+  /-- signed branch (A2', Testing/notes/BACKEND_GROWTH.md §4): Gen's IF on the biased compare
+  `a + 2^63 < b + 2^63` emits `blt a, b, +8` (Nano/Run/SignedCmp.lean) -/
+  | blt (a b : Nat) (off : Int)
 
 /-- a link layout: `off n` is the byte offset of J instruction `n` in the target's code, `un` reads it back -/
 structure LinkLay where
@@ -96,6 +99,9 @@ def step (C : List J) : Nat × St → Option (Nat × St)
     | some (.srli rd rs sh) => some (pc + 1, wr s rd (s.x rs >>> sh.toUInt64))
     | some (.bne a b off) => some (if s.x a ≠ s.x b then ((pc : Int) + off).toNat else pc + 1, s)
     | some (.sb r2 r1 off) => some (pc + 1, { s with m := sbm s.m (ea (s.x r1) off) (s.x r2) })
+    /- signed `<`, stated as the biased unsigned compare (= `BitVec.slt`, SignedCmp.bias_lt_iff_slt) -/
+    | some (.blt a b off) => some (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+        then ((pc : Int) + off).toNat else pc + 1, s)
     | none => none
 
 inductive Star (C : List J) : Nat × St → Nat × St → Prop

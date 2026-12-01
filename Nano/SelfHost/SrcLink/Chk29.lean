@@ -141,5 +141,9 @@ theorem lex233 : lexAll (x233.length + 1) x233 = some w233 := by decide +kernel
 theorem tok233 : tokens w233 = some S233 := by decide +kernel
 theorem nl233 : x233.getLast? = some 10 := by decide +kernel
 theorem chk233 : chkDef (pDef F D233 T233) di233 d233 T234 = true := by decide +kernel
+theorem lex234 : lexAll (x234.length + 1) x234 = some w234 := by decide +kernel
+theorem tok234 : tokens w234 = some S234 := by decide +kernel
+theorem nl234 : x234.getLast? = some 10 := by decide +kernel
+theorem chk234 : chkDef (pDef F D234 T234) di234 d234 T235 = true := by decide +kernel
 
 end SrcGen

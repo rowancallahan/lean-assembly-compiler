@@ -255,7 +255,7 @@ theorem F_br (s : St) (n : Nat) (hc : armSail.configured s) (hp : JT.PcOK armSai
   exact goes1 h1 h3 h4 (by rw [obs_eq h2 h4, h5]; show _ = JT.jumpTo (obsS s) ((obsS s).register n); rw [regS P hn, P.obs]; rfl)
 
 theorem F_cmpbr (s : St) (c n m : Nat) (f : Int) (hc : armSail.configured s) (hp : JT.PcOK armSail (armSail.observe s))
-    (hx : JT.FetchX armSail TT s 8) (hc4 : c < 4) (hn : n < 31) (hm : m < 31)
+    (hx : JT.FetchX armSail TT s 8) (hc4 : c < 4 ∨ c = 11) (hn : n < 31) (hm : m < 31)
     (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (armSail.observe s).programCounter.toNat + 8 ≤ armSail.ramEnd)
     (hw0 : JT.WordAt (armSail.observe s) (armSail.observe s).programCounter.toNat (ArmEnc.subsR n m))
     (hw1 : JT.WordAt (armSail.observe s) ((armSail.observe s).programCounter.toNat + 4) (ArmEnc.bc c f)) :

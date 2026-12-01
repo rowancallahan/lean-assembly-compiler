@@ -44,6 +44,7 @@ theorem encG_encJX (i : J) (h : GoodX i) : (encG i).toNat = SimW.encJX i := by
   | alu => exact encG_encJ _ h
   | slli => exact encG_encJ _ h
   | lbu => exact encG_encJ _ h
+  | blt => exact encG_encJ _ h
 
 end CallProbe
 namespace Templates

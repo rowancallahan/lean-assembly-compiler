@@ -52,6 +52,17 @@ theorem tex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
     (hEb : NodeEx cx K oc D b) (hEt : TailEx cx K oc D t) (hEe : TailEx cx K oc D e) :
     TailEx cx K oc D (.ite c a b t e) := by
   intro hC hK2 Γ sk ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
+  suffices hU : Ex (ifTS c (pairS 1 (sv K a) (sv K b)) (st K t) (st K e) ew) H by
+    simp only [st]
+    cases hsig : sigS c a b with
+    | none => exact hU
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      obtain ⟨N, hN⟩ := hU
+      exact ⟨N, fun sp h1 h2 => by
+        obtain ⟨r, hr⟩ := hN sp h1 h2
+        exact ⟨r, sig_subT K s s' _ sig_cmp _ _ ew sp H r hr⟩⟩
   cases hT with
   | ite hc12 ta tb tt te =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
@@ -86,7 +97,6 @@ theorem tex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
             · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hEe hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 v te h3 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
-        simp only [st, ifTS]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))

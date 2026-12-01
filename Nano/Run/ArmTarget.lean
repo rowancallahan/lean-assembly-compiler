@@ -7,6 +7,7 @@ PROOF NOTES (per J kind: block, relation, lemmas) — Testing/nano/v2self/arm/PR
 * `mid_regs`: an instruction that keeps memory, writes registers only in π's image of the J registers it changes
   and in the scratch registers, and moves the pc, keeps `Mid` (for the new J state).
 * per block: the words from `Mid.word`, the A64Sem fields in sequence, `mid_regs` after each. -/
+import Nano.Run.SignedCmp
 import Nano.Run.A64Sem
 import Nano.Run.HostOn
 import Nano.Run.StartCode
@@ -341,7 +342,7 @@ theorem opR_lt {r : Nat} (hr : mapped r = true) : opR r < 31 := by
 /-- `subs x16, xn, xm; b.cond (4o − 1 − k)` at words k, k+1 of the block, then PADs -/
 theorem cmp_tail (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St} {j : J}
     (hM : Mid X W K C s0 (pc, st) k s) (hk : k ≤ 1) (hC : C[pc]? = some j) (hB : K.base + 16 * C.length ≤ 2 ^ 32)
-    (hpcl : pc < C.length) {c n m a b : Nat} {o : Int} (hc : c < 4) (hn : n < 31) (hm : m < 31)
+    (hpcl : pc < C.length) {c n m a b : Nat} {o : Int} (hc : c < 4 ∨ c = 11) (hn : n < 31) (hm : m < 31)
     (hwS : (blockJ j).getD k 0 = subsR n m) (hwB : (blockJ j).getD (k + 1) 0 = bc c (4 * o - 1 - k))
     (hpad : ∀ i, k + 2 ≤ i → i < 4 → (blockJ j).getD i 0 = PAD)
     (vn : (M.observe s).register n = st.x a) (vm : (M.observe s).register m = st.x b)
@@ -377,7 +378,7 @@ theorem cmp_tail (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
 /-- the compare-branch block `compBr c a b o` (with `movz x17, #0` first when an operand is x0) -/
 theorem blk_cmp (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc : Nat} {st : CallProbe.St} {j : J}
     (hM : Mid X W K C s0 (pc, st) 0 s) (hC : C[pc]? = some j) (hB : K.base + 16 * C.length ≤ 2 ^ 32)
-    (hpcl : pc < C.length) {c a b : Nat} {o : Int} (hc : c < 4) (ha : mapped a = true) (hb : mapped b = true)
+    (hpcl : pc < C.length) {c a b : Nat} {o : Int} (hc : c < 4 ∨ c = 11) (ha : mapped a = true) (hb : mapped b = true)
     (hblk : blockJ j = pad4 (compBr c a b o))
     (h1 : -65535 ≤ o) (h2 : o ≤ 65535) (h3 : 0 ≤ (pc : Int) + o) (h4 : (pc : Int) + o < C.length) :
     ∃ s', Runs M s s' ∧
@@ -1073,6 +1074,16 @@ theorem armSteps (S : A64Sem M X W) : (armTarget M X W).StepLaws where
     obtain ⟨⟨⟨⟨⟨ha, hb⟩, h3⟩, h4⟩, h1⟩, h2⟩ := hok
     obtain ⟨s', r, m⟩ := blk_cmp S hM hc hB hpcl (c := 1) (by decide) ha hb rfl h1 h2 h3 h4
     exact ⟨s', r, by simpa [condV] using m⟩
+  /- A2': `subs; b.lt` (condition 11, N ≠ V) is the signed compare = J's biased unsigned compare -/
+  blt a b o := arm_at S fun hM hc hB hpcl hL hok hS hs => by
+    acase
+    obtain ⟨⟨⟨⟨⟨ha, hb⟩, h3⟩, h4⟩, h1⟩, h2⟩ := hok
+    obtain ⟨s', r, m⟩ := blk_cmp S hM hc hB hpcl (c := 11) (by decide) ha hb rfl h1 h2 h3 h4
+    have e : ∀ x y : UInt64, condV 11 x y =
+        decide ((x + 9223372036854775808).toNat < (y + 9223372036854775808).toNat) := fun x y => by
+      rw [decide_eq_decide.mpr ((UInt64.lt_iff_toNat_lt).symm.trans (SignedCmp.bias_lt_iff x y))]
+      simp only [condV]; rfl
+    rw [e] at m; simp only [decide_eq_true_eq] at m; exact ⟨s', r, m⟩
   beq a b o := arm_at S fun hM hc hB hpcl hL hok hS hs => by
     acase
     obtain ⟨⟨⟨⟨⟨ha, hb⟩, h3⟩, h4⟩, h1⟩, h2⟩ := hok

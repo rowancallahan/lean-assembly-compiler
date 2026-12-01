@@ -266,7 +266,10 @@ theorem ifHeadS {KL : LayW} {C : List J} {q lt p nl hb E0 cmp : Nat} {Inv : St �
     · simp [CallProbe.run, CallProbe.step, c0, c1, CallProbe.wr, ea0, ea8, upd] at hc; subst hc; simp only [SafeX, c2]; simp [upd]; omega
     · omega)
   have safe3 : SafeX KL C (q + 3, s2) := by
-    have hc3 := c3; unfold cmpJ at hc3; split at hc3 <;> (simp only [SafeX, hc3]; decide)
+    have hc3 := c3; unfold cmpJ at hc3
+    split at hc3
+    · simp only [SafeX, hc3]; decide
+    · split at hc3 <;> (simp only [SafeX, hc3]; decide)
   have sc := step_cmp (s := s2) c3
   rw [x5, x6] at sc
   have L2 : Lay KL hb E0 p s2 := L0.post' x8 (by show s1.b = s.b; exact eb) (by rw [x31])

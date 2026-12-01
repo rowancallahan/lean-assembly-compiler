@@ -53,6 +53,17 @@ theorem texc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     (hCb : NodeExC cx K fsX oc D b) (hCt : TailExC cx K fsX oc D t) (hCe : TailExC cx K fsX oc D e) :
     TailExC cx K fsX oc D (.ite c a b t e) := by
   intro hC hK2 Γ sk ks F F' es env ew σ H hT hc hE hA h8 hhb hr hev
+  suffices hU : ExC (ifTF c (pairF 1 (svF K fsX a) (svF K fsX b)) (stF K fsX t) (stF K fsX e) ew) H by
+    simp only [stF]
+    cases hsig : sigS c a b with
+    | none => exact hU
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      obtain ⟨N, hN⟩ := hU
+      exact ⟨N + 24, fun sp h1 h2 => by
+        show ifTF 3 (pairF 1 (localF s 1) (localF s' 1)) (stF K fsX t) (stF K fsX e) ew sp H = _
+        rw [sig_eqTF K fsX s s' _ sig_cmp _ _ ew sp H (by omega)]; exact hN sp (by omega) h2⟩
   cases hT with
   | ite hc12 ta tb tt te =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
@@ -63,7 +74,6 @@ theorem texc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       exact hr.keep ((ka.trans kb).trans (two_keep ta' tb' hy))
     have hev0 := hev
     simp only [ev, bind, Except.bind] at hev
-    simp only [stF]
     cases ea : val (ev cx a env) with
     | error e' =>
       rw [ea] at hev; cases hev

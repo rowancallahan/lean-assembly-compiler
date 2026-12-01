@@ -174,7 +174,9 @@ def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .const v => leafF (fun _ => v)
   | .loc s w => localF s w
   | .bin op a b => fin2F (pairF 1 (svF K fsX a) (svF K fsX b)) (fun a b sp H => ofO .stuck (aluF2 op a b sp H))
-  | .ite c a b t e => ifF c (pairF 1 (svF K fsX a) (svF K fsX b)) (svF K fsX t) (svF K fsX e)
+  | .ite c a b t e => match sigS c a b with
+    | some (s, s') => ifF 3 (pairF 1 (localF s 1) (localF s' 1)) (svF K fsX t) (svF K fsX e)
+    | none => ifF c (pairF 1 (svF K fsX a) (svF K fsX b)) (svF K fsX t) (svF K fsX e)
   | .letE s w v b => letF s w (svF K fsX v) (svF K fsX b)
   | .pair cs => svLF K fsX cs
   | .call id as => callF (K.npwOf id) (svLF K fsX as) (fsX id)
@@ -187,7 +189,9 @@ def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .loop z s => loopF K.p (stF K fsX z) (stF K fsX s)
   | .cont _ => fun _ _ _ => .error .stuck
 def stF (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
-  | .ite c a b t e => ifTF c (pairF 1 (svF K fsX a) (svF K fsX b)) (stF K fsX t) (stF K fsX e)
+  | .ite c a b t e => match sigS c a b with
+    | some (s, s') => ifTF 3 (pairF 1 (localF s 1) (localF s' 1)) (stF K fsX t) (stF K fsX e)
+    | none => ifTF c (pairF 1 (svF K fsX a) (svF K fsX b)) (stF K fsX t) (stF K fsX e)
   | .letE s w v b => letTF s w (svF K fsX v) (stF K fsX b)
   | .cont e => contF (svF K fsX e)
   | e => exitF (svF K fsX e)
@@ -203,8 +207,11 @@ theorem oW_sv (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
   | .loc s w => by simp only [svF, sv, oW_local]
   | .bin op a b => by
     simp only [svF, sv, oW_fin2, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, toO_ofO]
-  | .ite c a b t e => by simp only [svF, sv, oW_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oW_sv K fsX hf t,
-      oW_sv K fsX hf e]
+  | .ite c a b t e => by
+    simp only [svF, sv]
+    split
+    next s s' hs => simp only [hs, oW_if, oW_pair, oW_local, oW_sv K fsX hf t, oW_sv K fsX hf e]
+    next hs => simp only [hs, oW_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oW_sv K fsX hf t, oW_sv K fsX hf e]
   | .letE s w v b => by simp only [svF, sv, oW_let, oW_sv K fsX hf v, oW_sv K fsX hf b]
   | .pair cs => by simp only [svF, sv, oW_svL K fsX hf cs]
   | .call id as => by simp only [svF, sv, oW_call, oW_svL K fsX hf as, hf]
@@ -223,8 +230,11 @@ theorem oW_sv (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
   | .cont _ => by funext env sp H; simp [oW, svF, sv]
 theorem oT_st (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
     ∀ e : Nd, oT (stF K fsX e) = st K e
-  | .ite c a b t e => by simp only [stF, st, oT_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oT_st K fsX hf t,
-      oT_st K fsX hf e]
+  | .ite c a b t e => by
+    simp only [stF, st]
+    split
+    next s s' hs => simp only [hs, oT_if, oW_pair, oW_local, oT_st K fsX hf t, oT_st K fsX hf e]
+    next hs => simp only [hs, oT_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oT_st K fsX hf t, oT_st K fsX hf e]
   | .letE s w v b => by simp only [stF, st, oT_let, oW_sv K fsX hf v, oT_st K fsX hf b]
   | .cont e => by simp only [stF, st, oT_cont, oW_sv K fsX hf e]
   | .const v => by simp only [stF, st, oT_exit, oW_sv K fsX hf (.const v)]

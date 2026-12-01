@@ -27,6 +27,7 @@ theorem blockOKD : BlockOKD := by
   | lbu rd rs off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_lbu hj hv hacc.2 hacc.1.1 hR
   | beq a b off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_beq hj hv hR
   | bltu a b off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_bltu hj hv hR
+  | blt a b off => simp [validJ] at hv
   | srli rd rs sh => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_srli hj hv hR
   | bne a b off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_bne hj hv hR
   | sb r2 r1 off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_sb hj hv hacc.2 hacc.1.1 hR

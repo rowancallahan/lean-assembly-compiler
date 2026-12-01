@@ -28,6 +28,7 @@ def encG : J → UInt64
   | .srli rd rs sh => g2 g_19 5 rd.toUInt64 rs.toUInt64 sh.toUInt64
   | .bne a b off => g4 1 a.toUInt64 b.toUInt64 (iu (4 * off))
   | .sb r2 r1 off => g3 0 r2.toUInt64 r1.toUInt64 (iu off)
+  | .blt a b off => g4 4 a.toUInt64 b.toUInt64 (iu (4 * off))
   | .jalr rd rs => g2 g_103 0 rd.toUInt64 rs.toUInt64 0
 
 theorem g31_exact (o : Buf) (p : Nat) (hp : 1 ≤ p) (hp8 : p ≤ 8) :

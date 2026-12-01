@@ -108,11 +108,98 @@ theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
         simp only [sv, fin2S]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
+theorem loc1_eq (s : Nat) (env : Env) (sp : Nat) (H : Hp) :
+    localS s 1 env sp H = if H.top + 8 ≤ sp then some ([env s], H) else none := by
+  unfold localS localS pairS leafS nilS
+  by_cases c : H.top + 8 ≤ sp <;> simp only [c, if_true, if_false, Option.bind_some, Option.bind_none] <;> rfl
+
+theorem binc_eq (K : SC) (s : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp) :
+    sv K (.bin 1 (.loc s 1) (.const u)) env sp H =
+      if H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 then some ([env s + u], H) else none := by
+  simp only [sv]
+  unfold fin2S pairS; rw [loc1_eq]; unfold leafS
+  by_cases c1 : H.top + 8 ≤ sp
+  · by_cases c2 : H.top + 8 ≤ sp - 8
+    · simp only [c1, c2, and_self, if_true, Option.bind_some]; rfl
+    · simp only [c1, c2, and_false, if_true, if_false, Option.bind_some, Option.bind_none]
+  · simp only [c1, false_and, if_false, Option.bind_none]
+
+/-- A2': the signed IF's operand block (two LOCALs) needs less room than the biased one (LOCAL + u, twice) and, when
+`cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y` (u = 2^63, `sig_cmp`), gives the same comparison, so it succeeds with the same
+result wherever the biased one does. Generic in u, and no `simp`/`rw` on goals that hold the comparison: elaborating
+`cmpF` on the 2^63 numeral by unfolding runs out of memory. -/
+theorem sig_sub (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
+    (T E : SemW) (env : Env) (sp : Nat) (H : Hp) (r : List UInt64 × Hp)
+    (h : ifS 2 (pairS 1 (sv K (.bin 1 (.loc s 1) (.const u))) (sv K (.bin 1 (.loc s' 1) (.const u)))) T E env sp H = some r) :
+    ifS 3 (pairS 1 (localS s 1) (localS s' 1)) T E env sp H = some r := by
+  unfold ifS pairS at h ⊢
+  simp only [binc_eq] at h; simp only [loc1_eq]
+  simp only [Nat.mul_one] at h ⊢
+  by_cases c1 : H.top + 8 ≤ sp
+  · by_cases c2 : H.top + 8 ≤ sp - 8
+    · rw [if_pos ⟨c1, c2⟩, Option.bind_some] at h
+      dsimp only at h
+      by_cases c3 : H.top + 8 ≤ sp - 8 - 8
+      · rw [if_pos ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
+        dsimp only [List.cons_append, List.nil_append] at h
+        rw [if_pos c1, Option.bind_some]
+        dsimp only
+        rw [if_pos c2, Option.bind_some, Option.bind_some]
+        dsimp only [List.cons_append, List.nil_append]
+        by_cases hc : cmpF 3 (env s) (env s')
+        · rw [if_pos ((hu _ _).2 hc)] at h; rw [if_pos hc]; exact h
+        · rw [if_neg (fun q => hc ((hu _ _).1 q))] at h; rw [if_neg hc]; exact h
+      · rw [if_neg (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
+    · rw [if_neg (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
+  · rw [if_neg (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
+
+/-- the same for a tail-mode IF -/
+theorem sig_subT (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
+    (T E : SemT) (env : Env) (sp : Nat) (H : Hp) (r : TRes × Hp)
+    (h : ifTS 2 (pairS 1 (sv K (.bin 1 (.loc s 1) (.const u))) (sv K (.bin 1 (.loc s' 1) (.const u)))) T E env sp H = some r) :
+    ifTS 3 (pairS 1 (localS s 1) (localS s' 1)) T E env sp H = some r := by
+  unfold ifTS pairS at h ⊢
+  simp only [binc_eq] at h; simp only [loc1_eq]
+  simp only [Nat.mul_one] at h ⊢
+  by_cases c1 : H.top + 8 ≤ sp
+  · by_cases c2 : H.top + 8 ≤ sp - 8
+    · rw [if_pos ⟨c1, c2⟩, Option.bind_some] at h
+      dsimp only at h
+      by_cases c3 : H.top + 8 ≤ sp - 8 - 8
+      · rw [if_pos ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
+        dsimp only [List.cons_append, List.nil_append] at h
+        rw [if_pos c1, Option.bind_some]
+        dsimp only
+        rw [if_pos c2, Option.bind_some, Option.bind_some]
+        dsimp only [List.cons_append, List.nil_append]
+        by_cases hc : cmpF 3 (env s) (env s')
+        · rw [if_pos ((hu _ _).2 hc)] at h; rw [if_pos hc]; exact h
+        · rw [if_neg (fun q => hc ((hu _ _).1 q))] at h; rw [if_neg hc]; exact h
+      · rw [if_neg (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
+    · rw [if_neg (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
+  · rw [if_neg (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
+
+theorem sig_cmp (x y : UInt64) : cmpF 2 (x + 9223372036854775808) (y + 9223372036854775808) ↔ cmpF 3 x y := by
+  unfold cmpF
+  rw [if_neg (by decide : (2 : Nat) ≠ 1), if_neg (by decide : (2 : Nat) ≠ 3), if_neg (by decide : (3 : Nat) ≠ 1),
+    if_pos rfl]
+
 theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
     (c : Nat) (a b t e : ParSpec.Nd) (hNa : NodeOK cx K oc D a) (hNb : NodeOK cx K oc D b) (hEa : NodeEx cx K oc D a)
     (hEb : NodeEx cx K oc D b) (hEt : NodeEx cx K oc D t) (hEe : NodeEx cx K oc D e) :
     NodeEx cx K oc D (.ite c a b t e) := by
   intro hC hK2 Γ ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
+  suffices hU : Ex (ifS c (pairS 1 (sv K a) (sv K b)) (sv K t) (sv K e) ew) H by
+    simp only [sv]
+    cases hsig : sigS c a b with
+    | none => exact hU
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      obtain ⟨N, hN⟩ := hU
+      exact ⟨N, fun sp h1 h2 => by
+        obtain ⟨r, hr⟩ := hN sp h1 h2
+        exact ⟨r, sig_sub K s s' _ sig_cmp _ _ ew sp H r hr⟩⟩
   cases hT with
   | ite hc12 ta tb tt te =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
@@ -147,7 +234,6 @@ theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
             · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hEe hC hK2 Γ ks _ _ _ env ew σ2 r1.2 v te h3 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
-        simp only [sv, ifS]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))

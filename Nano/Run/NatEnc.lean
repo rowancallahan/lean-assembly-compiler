@@ -14,7 +14,8 @@ open Proven.Top SimW CallProbe ArmEnc
 
 deriving instance DecidableEq for CallProbe.J
 
-/-- the kind code of a J instruction (`e20` / `e25`) -/
+/-- the kind code of a J instruction (`e20` / `e25`). A2' interim: the translator's decoder `e25` has no code for `blt`
+(funct3 4), so its kind is 0 (rejected) and its fields are what `gA`/`gB`/`gC` read for kind 0. -/
 def jk : J → UInt64
   | .addi _ _ _ => 1
   | .slli _ _ _ => 2
@@ -30,6 +31,7 @@ def jk : J → UInt64
   | .bgeu _ _ _ => 12
   | .jal _ _ => 13
   | .jalr _ _ => 14
+  | .blt _ _ _ => 0
 
 /-- field A (`e21`): the destination; the source register of `sd` / `sb`; the first operand of a branch -/
 def jA : J → UInt64
@@ -47,6 +49,7 @@ def jA : J → UInt64
   | .bgeu x _ _ => x.toUInt64
   | .jal rd _ => rd.toUInt64
   | .jalr rd _ => rd.toUInt64
+  | .blt a b o => (encG (.blt a b o) >>> 7) &&& 31
 
 /-- field B (`e22`): the base / first source; the second operand of a branch (0 for `jal`) -/
 def jB : J → UInt64
@@ -64,6 +67,7 @@ def jB : J → UInt64
   | .bgeu _ y _ => y.toUInt64
   | .jal _ _ => 0
   | .jalr _ rs => rs.toUInt64
+  | .blt x _ _ => x.toUInt64
 
 /-- field C (`e23`): immediate / shift / offset (two's complement, branch offsets in J instructions); the second
 source of `alu` -/
@@ -82,6 +86,7 @@ def jC : J → UInt64
   | .bgeu _ _ off => iu off
   | .jal _ off => iu off
   | .jalr _ _ => 0
+  | .blt _ _ _ => 0
 
 /-- the ALU op (`e24`), 0 for other instructions -/
 def jop : J → UInt64

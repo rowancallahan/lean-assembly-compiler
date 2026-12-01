@@ -89,7 +89,7 @@ theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
 
 theorem ifHeadG_good (c lt : Nat) : GL (ifHeadG c lt) := by
   intro i hi; simp [ifHeadG] at hi
-  rcases hi with rfl | rfl | rfl | rfl | rfl <;> first | (simp [GoodX, GoodW]; done) | (unfold cmpJ; split <;> simp [GoodX, GoodW])
+  rcases hi with rfl | rfl | rfl | rfl | rfl <;> first | (simp [GoodX, GoodW]; done) | (unfold cmpJ; split <;> (try split) <;> simp [GoodX, GoodW])
 
 theorem jal0_good (o : Int) : GL [.jal 0 o] := by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]
 
@@ -109,6 +109,14 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
   | .ite c a b t e, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
+    split
+    next s s' hs =>
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hs
+      have sa := sc.1; have sb := sc.2.1; simp only [ScV] at sa sb
+      exact GL.app (GL.app (GL.app (GL.app (GL.app (localT_good 1 K.p K.nl hnl hp s h 1 sa.1)
+        (localT_good 1 K.p K.nl hnl hp s' _ 1 sb.1)) (ifHeadG_good _ _)) (tm_good K hnl hp t _ sc.2.2.1 op'.2.2.1))
+        (jal0_good _)) (tm_good K hnl hp e _ sc.2.2.2.1 op'.2.2.2)
+    next hs =>
     exact GL.app (GL.app (GL.app (GL.app (GL.app (tm_good K hnl hp a _ sc.1 op'.1) (tm_good K hnl hp b _ sc.2.1 op'.2.1))
       (ifHeadG_good _ _)) (tm_good K hnl hp t _ sc.2.2.1 op'.2.2.1)) (jal0_good _)) (tm_good K hnl hp e _ sc.2.2.2.1 op'.2.2.2)
   | .letE s w v b, h, sc, op' => by
@@ -138,6 +146,14 @@ theorem tmT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
   | .ite c a b t e, h, X, Hd, sc, op' => by
     simp only [ScT] at sc; simp only [OpV] at op'
     simp only [tmT]
+    split
+    next s s' hs =>
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hs
+      have sa := sc.1; have sb := sc.2.1; simp only [ScV] at sa sb
+      exact GL.app (GL.app (GL.app (GL.app (GL.app (localT_good 1 K.p K.nl hnl hp s h 1 sa.1)
+        (localT_good 1 K.p K.nl hnl hp s' _ 1 sb.1)) (ifHeadG_good _ _)) (tmT_good K hnl hp t _ _ _ sc.2.2.1 op'.2.2.1))
+        (jal0_good _)) (tmT_good K hnl hp e _ _ _ sc.2.2.2.1 op'.2.2.2)
+    next hs =>
     exact GL.app (GL.app (GL.app (GL.app (GL.app (tm_good K hnl hp a _ sc.1 op'.1) (tm_good K hnl hp b _ sc.2.1 op'.2.1))
       (ifHeadG_good _ _)) (tmT_good K hnl hp t _ _ _ sc.2.2.1 op'.2.2.1)) (jal0_good _))
       (tmT_good K hnl hp e _ _ _ sc.2.2.2.1 op'.2.2.2)

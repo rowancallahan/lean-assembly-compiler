@@ -2367,6 +2367,8 @@ def g_901 : UInt64 := g_0 - 1
 def g_902 : UInt64 := g_0 - 2
 def g_908 : UInt64 := g_0 - 8
 def g_999 : UInt64 := 2097152
+/-- 2^63: the bias of the signed compare idiom `b + 2^63 < a + 2^63` (A2') -/
+def g_997 : UInt64 := 9223372036854775808
 
 /-! ## encoders (RV64I/M) -/
 def g1 (f7 f3 d a b : UInt64) : UInt64 :=
@@ -2526,6 +2528,29 @@ def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
 def g43 (r : Buf) (s w : UInt64) : UInt64 :=
   if w == 0 then g_1 else if s < 251 then (if w < 251 then (if bget r 7 < s + w then g_1 else g_0) else g_1) else g_1
 
+/-- A2' (signed compare): 1 when the IF at word i is `IF 4 2 (BIN 3 1 (LOCAL 2 s 1) (CONST 1 2^63)) (BIN 3 1 (LOCAL 2 s' 1) (CONST 1 2^63))`,
+the fixed 16-word head of the idiom `if a + 2^63 < b + 2^63 then …` on two one-word locals; words past the AST read 0 -/
+def g57 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x (i + 1) == 2 then if bget x (i + 2) == 3 then if bget x (i + 3) == 1 then if bget x (i + 4) == 2 then
+  if bget x (i + 6) == 1 then if bget x (i + 7) == 1 then if bget x (i + 8) == g_997 then if bget x (i + 9) == 3 then
+  if bget x (i + 10) == 1 then if bget x (i + 11) == 2 then if bget x (i + 13) == 1 then if bget x (i + 14) == 1 then
+  if bget x (i + 15) == g_997 then g_1 else g_0 else g_0 else g_0 else g_0 else g_0 else g_0 else g_0 else g_0
+  else g_0 else g_0 else g_0 else g_0 else g_0
+
+/-- A2': visit the signed IF at the cursor (g57 = 1) in mode y: push the two locals now (as LOCAL's visit does), then
+the IF items without the operand visits; the compare item gets cmp 3 (`blt`); the cursor moves to the then arm -/
+def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
+  let i := bget r 0;
+  let n := bget r 6;
+  let e := g43 r (bget x (i + 5)) 1;
+  let f := g43 r (bget x (i + 12)) 1;
+  if e == 1 then (g16 r, (o, k)) else
+  if f == 1 then (g16 r, (o, k)) else
+  let o1 := g25 256 (bget r 1) (bget x (i + 5)) 1 o;
+  let o2 := g25 256 (bget r 1) (bget x (i + 12)) 1 o1;
+  (g15 (g15 r 0 (i + 16)) 6 (n + 5),
+    (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
+
 /-- visit the node at the cursor in mode `m` (0 value, 1 loop/def tail); a LOOP only as the def body (item 1 of the def); BIN op 1–8, IF compare 1–2, PRIM 1–9 -/
 def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let i := bget r 0;
@@ -2540,7 +2565,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if y == 1 then
     if z == 0 then (g15 r 6 (n + 2), (o, g18 (g18 k n 9 0 0) (n + 1) 1 0 0)) else
     if c == 10 then (g15 (g15 r 0 (i + 1)) 6 (n + 2), (o, g18 (g18 k n 10 0 0) (n + 1) 1 0 0)) else
-    if c == 4 then (g15 (g15 r 0 (i + 2)) 6 (n + 7),
+    if c == 4 then if g57 x i == 1 then g58 x r o k 1 else (g15 (g15 r 0 (i + 2)) 6 (n + 7),
       (o, g18 (g18 (g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 1 0) (n + 2) 4 0 0) (n + 3) 1 1 0) (n + 4) 3 (bget x (i + 1)) 0)
         (n + 5) 1 0 0) (n + 6) 1 0 0))
     else
@@ -2556,7 +2581,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
     let v := g25 256 (bget r 1) (bget x (i + 1)) (bget x (i + 2)) o;
     (g15 r 0 (i + 3), (v, k)) else
   if c == 3 then (g15 (g15 r 0 (i + 2)) 6 (n + 3), (o, g18 (g18 (g18 k n 2 (bget x (i + 1)) 0) (n + 1) 1 0 0) (n + 2) 1 0 0)) else
-  if c == 4 then (g15 (g15 r 0 (i + 2)) 6 (n + 7),
+  if c == 4 then if g57 x i == 1 then g58 x r o k 0 else (g15 (g15 r 0 (i + 2)) 6 (n + 7),
       (o, g18 (g18 (g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 0 0) (n + 2) 4 0 0) (n + 3) 1 0 0) (n + 4) 3 (bget x (i + 1)) 0)
         (n + 5) 1 0 0) (n + 6) 1 0 0)) else
   if c == 5 then
@@ -2598,7 +2623,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 2 then (r1, (g31 o z, (k, f))) else
   if c == 3 then
     let h := bsize o;
-    let o1 := bpush (bpush (g30 o 16) (if z == 1 then g4 0 5 6 8 else g4 6 5 6 8)) 0;
+    let o1 := bpush (bpush (g30 o 16) (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else g4 6 5 6 8)) 0;
     (r1, (o1, (bset k ((n - 2) * 3 + 1) (h + 4), f))) else
   if c == 4 then
     let h := bsize o;

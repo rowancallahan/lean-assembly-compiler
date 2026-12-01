@@ -246,7 +246,7 @@ theorem n_cmpbr {c n m q' : Nat} (hA : A[q]? = some (ArmEnc.subsR (armReg n) (ar
   have hq1 := (List.getElem?_eq_some_iff.1 hA1).1
   have hR := S.ram.2; have hbh := hM.lay.bhi
   have hg := S.cmpbr s c _ _ ((q' : Int) - (q + 1)) hM.cfg (nmid_pcok hM hB (by omega)) (nmid_fx hM hB (by omega) (by omega))
-    hc (armReg_lt hn hn0) (armReg_lt hm hm0) (by omega) (by omega)
+    (Or.inl hc) (armReg_lt hn hn0) (armReg_lt hm hm0) (by omega) (by omega)
     (by rw [nmid_pcN hM hB (by omega)]; omega) (nmid_word hM hA hB) (nmid_word1 hM hA1 hB)
   rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm)] at hg
   obtain ⟨s', r, cf, o, kp⟩ := hg

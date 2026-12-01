@@ -29,9 +29,12 @@ theorem hrel_sp {hb : Nat} {s : St} {H : Hp} (h : HRel hb s H) : 16 ≤ (s.x 31)
 
 /-! ## IF with multi-word arms -/
 
-/-- the compare instruction of the IF head (Gen: cmp 1 = `beq`, otherwise `bltu`) -/
-def cmpJ (cmp : Nat) : J := if cmp = 1 then .beq 5 6 2 else .bltu 5 6 2
-def cmpF (cmp : Nat) (a b : UInt64) : Prop := if cmp = 1 then a = b else a.toNat < b.toNat
+/-- the compare instruction of the IF head (Gen: cmp 1 = `beq`, cmp 3 = `blt` (A2', the signed IF), otherwise `bltu`) -/
+def cmpJ (cmp : Nat) : J := if cmp = 1 then .beq 5 6 2 else if cmp = 3 then .blt 5 6 2 else .bltu 5 6 2
+/-- cmp 3 is the signed compare, stated as the biased unsigned one (`J.blt`'s semantics, Nano/Run/SignedCmp.lean) -/
+def cmpF (cmp : Nat) (a b : UInt64) : Prop :=
+  if cmp = 1 then a = b else if cmp = 3 then (a + 9223372036854775808).toNat < (b + 9223372036854775808).toNat
+  else a.toNat < b.toNat
 instance (cmp : Nat) (a b : UInt64) : Decidable (cmpF cmp a b) := by unfold cmpF; split <;> infer_instance
 
 def ifHeadG (cmp lt : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 16, cmpJ cmp, .jal 0 ((lt : Int) + 2)]
@@ -46,8 +49,18 @@ theorem step_cmp {C : List J} {q cmp : Nat} {s : St} (hc : C[q]? = some (cmpJ cm
   by_cases h : cmp = 1
   · simp only [cmpJ, h, if_true] at hc; simp only [cmpF, h, if_true, step, hc]
     by_cases e : s.x 5 = s.x 6 <;> simp [e]; omega
-  · simp only [cmpJ, h, if_false] at hc; simp only [cmpF, h, if_false, step, hc]
-    by_cases e : (s.x 5).toNat < (s.x 6).toNat <;> simp [e]; omega
+  · by_cases h3 : cmp = 3
+    · subst h3
+      have hc' : C[q]? = some (.blt 5 6 2) := by simpa [cmpJ] using hc
+      have e1 : cmpF 3 (s.x 5) (s.x 6) ↔
+          (s.x 5 + 9223372036854775808).toNat < (s.x 6 + 9223372036854775808).toNat := by
+        unfold cmpF; simp
+      simp only [step, hc']
+      by_cases e : (s.x 5 + 9223372036854775808).toNat < (s.x 6 + 9223372036854775808).toNat
+      · rw [if_pos e, if_pos (e1.2 e)]; simp only [Option.some.injEq, Prod.mk.injEq, and_true]; omega
+      · rw [if_neg e, if_neg (fun h => e (e1.1 h))]
+    · simp only [cmpJ, h, h3, if_false] at hc; simp only [cmpF, h, h3, if_false, step, hc]
+      by_cases e : (s.x 5).toNat < (s.x 6).toNat <;> simp [e]; omega
 
 /-! ## LET of width w -/
 
