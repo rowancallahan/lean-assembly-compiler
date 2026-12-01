@@ -77,3 +77,28 @@ theorem tab_sound {s : Buf} {F : Buf → UInt64 → UInt64} {P : Nat → UInt64 
   simpa [bget, Nat.mod_eq_of_lt this] using g k hk
 
 end Depfree
+
+namespace Depfree
+
+/-- the loop with a general state (several output buffers and counters) -/
+def tabS {σ : Type} (s : Buf) (F : σ → UInt64 → σ) : Nat → σ → UInt64 → σ
+  | 0, st, _ => st
+  | n + 1, st, p => if p < bsize s then tabS s F n (F st p) (p + 3) else st
+
+/-- an invariant indexed by the number of nodes done is preserved by the loop -/
+theorem tabS_inv {σ : Type} {s : Buf} {F : σ → UInt64 → σ} {I : Nat → σ → Prop} (hs : s.length + 3 < 2 ^ 64)
+    (step : ∀ k st p, I k st → p.toNat = 3 * k → p.toNat < s.length → I (k + 1) (F st p)) :
+    ∀ n st p k, I k st → p.toNat = 3 * k → ∃ k', I k' (tabS s F n st p) := by
+  intro n
+  induction n with
+  | zero => intro st p k h _; exact ⟨k, h⟩
+  | succ n ih =>
+    intro st p k h hp
+    simp only [tabS]
+    split
+    · rename_i hlt
+      have hlt' := lt_bsize hs hlt
+      exact ih _ _ (k + 1) (step k st p h hp hlt') (toNat_add3 hp (by omega))
+    · exact ⟨k, h⟩
+
+end Depfree

@@ -1,4 +1,4 @@
-import Depfree.LevelArena
+import Depfree.LevelSubst
 /-! DEPFREE M1 differential test (NOT a proof): `z1` against con-leche's `Level.isNeverZero` on every node of
 arenas built from all levels up to depth 3 over params `u`, `v`. Test-only encoder (Lean side). -/
 open ConLeche
@@ -40,3 +40,36 @@ def diff2 : Nat × Nat × Nat := Id.run do
   (ok, bad, und)
 #eval diff2
 #print axioms Depfree.z2_sound
+
+/-- test-only decoder: node `i` of arena `a` -/
+def decL (nms : List Name) (a : Buf) : Nat → Nat → Option Level
+  | 0, _ => none
+  | f + 1, i =>
+    let w := fun j => (a.getD (3 * i + j) 0).toNat
+    match w 0 with
+    | 0 => some .zero
+    | 1 => (decL nms a f (w 1)).map .succ
+    | 2 => do pure (.max (← decL nms a f (w 1)) (← decL nms a f (w 2)))
+    | 3 => do pure (.imax (← decL nms a f (w 1)) (← decL nms a f (w 2)))
+    | 4 => nms[w 1]?.map .param
+    | _ => none
+
+/-- `z3` against `Level.subst` for three substitutions (vs preloaded into `d`) -/
+def diff3 : Nat × Nat × Nat := Id.run do
+  let nms := [nmU, nmV]
+  let mut ok := 0; let mut bad := 0; let mut und := 0
+  for l in lvls 2 do
+    let (a, i) := encL nms l []
+    for (ks, vs) in [([nmU], [Level.succ (.param nmV)]), ([nmU, nmV], [.zero, .max (.param nmU) .zero]), ([], [])] do
+      -- preload vs into d
+      let mut d : Buf := []; let mut vb : Buf := []
+      for v in vs do
+        let (d', j) := encL nms v d; d := d'; vb := vb ++ [j]
+      let kb : Buf := ks.map fun n => (nms.idxOf n).toUInt64
+      let (o, d') := z3 (a.length / 3 + 1) a kb vb bnew d (d.length / 3).toUInt64 0
+      let r := bget o i
+      if r == 18446744073709551615 then und := und + 1
+      else if decL nms d' 1000 r.toNat == some (Level.subst ks vs l) then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und)
+#eval diff3
+#print axioms Depfree.z3_sound

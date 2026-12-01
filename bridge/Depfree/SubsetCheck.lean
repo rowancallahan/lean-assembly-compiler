@@ -1,6 +1,6 @@
 import Nano.Expr.ExprSpec
 /-! DEPFREE: the `nk` sources are accepted by nano's front end (`emitXs`), by #eval (NOT a proof).
-The text checked is read from Depfree/LevelArena.lean (the `-- nk:begin` … `-- nk:end` regions, in order), so it is
+The text checked is read from Depfree/LevelArena.lean and LevelSubst.lean (the `-- nk:begin` … `-- nk:end` regions, in order), so it is
 exactly the code the refinement lemmas are about; a `m` calling the last def is appended.
 Run from bridge/: `lake env lean Depfree/SubsetCheck.lean`. -/
 
@@ -13,9 +13,11 @@ def nkRegions (src : String) : String := Id.run do
   out
 
 #eval show IO String from do
-  let src ← IO.FS.readFile "Depfree/LevelArena.lean"
+  let mut src := ""
+  for f in ["Depfree/LevelArena.lean", "Depfree/LevelSubst.lean"] do
+    src := src ++ (← IO.FS.readFile f)
   let prog := nkRegions src ++
-    "def m (x : List UInt8) : List UInt8 := put (put [] (bget (z1 (len' x) bnew bnew 0) 0)) (bget (z2 (len' x) bnew bnew bnew 0) 0)"
+    "def m (x : List UInt8) : List UInt8 := let (o, d) := z3 (len' x) bnew bnew bnew bnew bnew 0 0; put (put (put [] (bget (z1 (len' x) bnew bnew 0) 0)) (bget (z2 (len' x) bnew bnew bnew 0) 0)) (bget o 0)"
   pure <| match ExprSpec.emitXs prog.toUTF8.toList with
     | .ok o => s!"ACCEPTED: {o.map Prod.fst}"
     | .error e => s!"REJECTED: {e}"

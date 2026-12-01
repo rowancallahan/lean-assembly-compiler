@@ -476,8 +476,28 @@ For `nk` it needs the general `Ev` = Lean-evaluation result, or a per-program ce
 The invariant pattern ("every present entry is right for every encoded level", induction on `LvAt` children) is
 reusable for `allParamsDefined`, `subst`, `simplify` and `instantiateLevelParams`.
 
+**`subst` (2026-12-01, `LevelSubst.lean`).**
+* `y3` is the name search: first match, "none" (= `bsize`), or `U = 2^64-1` when out of fuel.
+* `z3` builds the result in a second arena `d`, which is preloaded with the nodes of `vs`. `o[k]` is the result node
+  or `U`, and `U` propagates to parents. The loop state is `(o, d, u)`.
+* `tabS`/`tabS_inv` (Tab.lean): the generic loop with a state and an invariant indexed by nodes done.
+* Lemmas:
+  - `LvAt.mono`/`LvIn.mono`: a node entirely inside an arena keeps its meaning when words are appended.
+  - `go_found`/`go_none`: con-leche's `subst.go` as a first-match lookup.
+  - `F3_shape` and the per-tag `F3_t*`; `new3` (the new entry, case by node); `step3`.
+* `z3_sound`: every entry is `U` or a `d`-node encoding `l.subst ks vs`.
+  - Hypotheses: `KRel` (ids intern `ks`), `Inj`, `VRel` (preloaded nodes encode `vs`), and the 64-bit bounds.
+  - Also `ks.length = vs.length`. con-leche's `subst.go` stops at the shorter list, so a caller must check the
+    lengths, as con-leche's instantiation does before calling `subst`.
+* `emitXs` ACCEPTS `[z1, y2, z2, y3, z3, m]`. Differential test (`decL` decodes `d`): 3600 agree with
+  `Level.subst`, 0 differ, 0 undetermined.
+* Cost: about 330 lines of Lean, and roughly 3 hours including the generic lemmas. Most of it is per-tag case work
+  and arena-growth bookkeeping. `mono`, `tabS` and `w_new` carry over to `simplify`, `instantiateLevelParams` and
+  M2's expression arena.
+
 **Next in M1.**
-* `subst` and `simplify`. These build new nodes, so `LvAt` must be preserved under `bpush`.
+* `simplify` builds nodes too, and `combining` recurses on `succ`/`succ`; that needs an inner loop or a small
+  explicit stack.
 * Then `leqCore` on an explicit stack (the decision point).
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
