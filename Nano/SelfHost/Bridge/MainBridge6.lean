@@ -210,6 +210,42 @@ theorem cmpF_iff (c : Nat) (hc : c = 1 ∨ c = 2) (x y : UInt64) :
     cmpF c x y ↔ (if c = 1 then x = y else x < y) := by
   rcases hc with rfl | rfl <;> simp [cmpF, UInt64.lt_iff_toNat_lt]
 
+/-- A2': a signed-IF operand's ownership walk keeps the flags; its LOCAL entry is a word entry -/
+theorem chk_sigop {oc : OwnSpec.Cx} {F : List Bool} {s : Nat} {u : UInt64} {a0 : List Bool × List Nat}
+    (h : OwnSpec.chk oc (ParSpec.Nd.bin 1 (.loc s 1) (.const u)) F = some a0) :
+    a0.1 = F ∧ a0.2 = [0] ∧ s + 1 ≤ oc.K.length ∧ (∀ e ∈ OwnSpec.locE oc.K s 1, e = 0 ∨ (4 ≤ e ∧ e % 4 = 0)) := by
+  simp only [OwnSpec.chk] at h
+  split at h
+  · rename_i hl
+    simp only [Option.bind_some, Option.map_eq_some_iff] at h
+    obtain ⟨y, hy, rfl⟩ := h
+    obtain ⟨e1, -, w1, -⟩ := two_spec hy
+    exact ⟨e1, rfl, hl, w1⟩
+  · simp at h
+
+/-- A2': a signed-IF operand's value: the word at slot s, plus 2^63 -/
+theorem sigop_val {cx : Ctx} {D : List Sig} {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)}
+    {env : List W} {ew : Env} {s : Nat} {u : UInt64} (hK2 : ∀ s, Kk.getD s 0 ≤ 2) (hE : EnvI σ Kk F Γ env ew)
+    (ta : TyN D Γ none (ParSpec.Nd.bin 1 (.loc s 1) (.const u)) [.w])
+    (hw : ∀ e ∈ OwnSpec.locE Kk s 1, e = 0 ∨ (4 ≤ e ∧ e % 4 = 0)) :
+    ev cx (ParSpec.Nd.bin 1 (.loc s 1) (.const u)) env = .ok (.inl [.w (ew s + u)]) := by
+  cases ta with
+  | bin _ _ tl tc =>
+    cases tl with
+    | loc hk =>
+      have hk1 := hk.1
+      have hl := hE.len
+      have hR := resI_loc (σ := σ) (F := F) (env := env) (ew := ew) hK2 1 s (by omega)
+        (fun j h1 h2 => known_get hk j h1 h2)
+      have he : OwnSpec.locE Kk s 1 = [Kk.getD s 0 + 4 * (s + 1)] := by simp [OwnSpec.locE]
+      rw [he] at hR hw
+      obtain ⟨x, hx, hxs⟩ := word_of hR hE (hw _ (by simp))
+      simp only [List.range_one, List.map_cons, List.map_nil, Nat.add_zero, List.cons.injEq, and_true] at hxs
+      subst hxs
+      have hev : ev cx (ParSpec.Nd.loc s 1) env = .ok (.inl ((env.drop s).take 1)) := by simp [ev, hl, hk1]
+      have hs1 : s + 1 ≤ env.length := by omega
+      simp [ev, hx, hs1, val, bind, Except.bind, pure, Except.pure, binop]
+
 theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (c : Nat)
     (a b t e : ParSpec.Nd) (iha : NodeOK cx K oc D a) (ihb : NodeOK cx K oc D b) (iht : NodeOK cx K oc D t)
     (ihe : NodeOK cx K oc D e) : NodeOK cx K oc D (ParSpec.Nd.ite c a b t e) := by
@@ -219,7 +255,62 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨a0, hca, b0, hcb, y, hy, t0, h1, t1, h2, e0, h3, e1, h4, k, hj, hk⟩ := hc
     simp only [Prod.mk.injEq] at hk; obtain ⟨rfl, rfl⟩ := hk
-    simp only [sv, ifS, Option.bind_eq_some_iff] at hs
+    cases hsig : sigS c a b with
+    | some r =>
+    obtain ⟨s, s'⟩ := r
+    obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+    simp only [sv, hsig, ifS, Option.bind_eq_some_iff] at hs
+    obtain ⟨⟨u, H2⟩, hp, hrest⟩ := hs
+    simp only [pairS, Option.bind_eq_some_iff] at hp
+    obtain ⟨⟨ua, H1⟩, hsa, ⟨ub, H2'⟩, hsb, hpe⟩ := hp
+    obtain ⟨rfl, rfl⟩ := localS_some 1 s hsa
+    obtain ⟨rfl, rfl⟩ := localS_some 1 s' hsb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hpe; obtain ⟨rfl, rfl⟩ := hpe
+    simp only [List.range_one, List.map_cons, List.map_nil, Nat.add_zero, List.cons_append, List.nil_append] at hrest
+    -- the operands' ownership walk keeps the flags; their values are the slots' words plus 2^63
+    obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
+    obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
+    have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
+    rw [fy] at h1 h3
+    have eva := sigop_val (cx := cx) hK2 hE ta wa
+    have evb := sigop_val (cx := cx) hK2 hE tb wb
+    have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+        (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
+        (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+      generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
+      generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
+      simp [ev, eva, evb, val, bind, Except.bind]
+    have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
+      unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
+    have lt := tr_len _ _ _ _ h2
+    have le := tr_len _ _ _ _ h4
+    have ct := chk_len hRs tt rfl _ _ _ h1
+    have ce := chk_len hRs te rfl _ _ _ h3
+    by_cases hcmp : cmpF 3 (ew s) (ew s')
+    · rw [if_pos hcmp] at hrest
+      obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
+        iht hC hK2 Γ ks _ _ _ env ew σ sp H2' vs H' tt h1 hE hA h8 hhb hr hrest
+      obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h2
+      obtain ⟨hRk, hk1⟩ := resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by omega) hj
+      have mo := mono_orF_l t1.1 e1.1
+      have sk := src_join hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h2).2 r4 (tr_le1 _ _ _ _ h4) hj
+      exact ⟨σ3, v, by rw [hev, if_pos (hcm.1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
+        (hE3.mono m4).mono mo, hCh3.weak (m4.trans mo), (hM3.trans m4).trans mo, h83, hb3,
+        Src.pre (Ch.refl _ _ _ _ _) (Mono.refl _) ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz),
+        hG3⟩
+    · rw [if_neg hcmp] at hrest
+      obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
+        ihe hC hK2 Γ ks _ _ _ env ew σ sp H2' vs H' te h3 hE hA h8 hhb hr hrest
+      obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h4
+      obtain ⟨hRk, hk1⟩ := resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 (by omega) hj
+      have mo := mono_orF_r t1.1 e1.1
+      have sk := src_join_r hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h4).2 (tr_le1 _ _ _ _ h2) r4 hj
+      exact ⟨σ3, v, by rw [hev, if_neg (fun h => hcmp (hcm.2 h))]; exact evt, hA3, ResI.mono mo hRk,
+        (hE3.mono m4).mono mo, hCh3.weak (m4.trans mo), (hM3.trans m4).trans mo, h83, hb3,
+        Src.pre (Ch.refl _ _ _ _ _) (Mono.refl _) ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz),
+        hG3⟩
+    | none =>
+    simp only [sv, hsig, ifS, Option.bind_eq_some_iff] at hs
     obtain ⟨⟨u, H2⟩, hp, hrest⟩ := hs
     obtain ⟨σ2, x1, x2, eva, evb, rfl, hA2, hE2, hCh2, hM2, h82, hb2, hG2⟩ :=
       operands2 iha ihb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr hp
