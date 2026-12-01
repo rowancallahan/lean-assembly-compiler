@@ -1,13 +1,12 @@
 -- sw: Smith-Waterman local alignment score, match +2, mismatch -1, gap -2, cells clamped at 0; ONE Buf holds two DP
 -- rows (row i at offset (i &&& 1) * (e + 1)), updated in place with bset. i0 runs twice: its fuel len' x is < 2 (e + 1). (sw_rows.lean allocates a Buf per row and
 -- runs out of work memory near 64 rows: each bnew reserves a fixed block that is never freed.)
--- Signed max: x2 compares a + h, b + h (h = 2^63: flips the top bit; `^^^` is not in the parser).
+-- Signed max: x2 compares a + 2^63, b + 2^63 (flips the top bit); Gen (A2') emits one `blt` for this idiom.
 -- Input as in ed.lean. Output: the best score, 8 bytes little-endian.
 -- example: "TGTTACGG" vs "GGTTGACTA" -> 8 (checked with ref.py)
 -- input  (hex): 08 54 47 54 54 41 43 47 47 47 47 54 54 47 41 43 54 41
 -- expect (hex): 08 00 00 00 00 00 00 00
-def h : UInt64 := 9223372036854775808
-def x2 (a b : UInt64) : UInt64 := if b + h < a + h then a else b
+def x2 (a b : UInt64) : UInt64 := if b + 9223372036854775808 < a + 9223372036854775808 then a else b
 def x4 (a b c d : UInt64) : UInt64 := x2 (x2 a b) (x2 c d)
 def i0 : Nat → UInt64 → UInt64 → Buf → Buf
   | 0, j, e, r => r

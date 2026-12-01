@@ -5,9 +5,8 @@
 -- example: la=6 "kitten" "sitting" -> 3
 -- input  (hex): 06 6b 69 74 74 65 6e 73 69 74 74 69 6e 67
 -- expect (hex): 03 00 00 00 00 00 00 00
-def h : UInt64 := 9223372036854775808
-def x2 (a b : UInt64) : UInt64 := if b + h < a + h then a else b
-def n2 (a b : UInt64) : UInt64 := if b + h < a + h then b else a
+def x2 (a b : UInt64) : UInt64 := if b + 9223372036854775808 < a + 9223372036854775808 then a else b
+def n2 (a b : UInt64) : UInt64 := if b + 9223372036854775808 < a + 9223372036854775808 then b else a
 def i0 : Nat → UInt64 → UInt64 → Buf → Buf
   | 0, j, e, r => r
   | n + 1, j, e, r => if e < j then r else i0 n (j + 1) e (bpush r (j))
