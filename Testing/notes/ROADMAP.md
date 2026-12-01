@@ -23,6 +23,10 @@ halting (Spec: `Halted`, StartCorrect.returnInRam/returnAbsent) and byte separat
   main-theorem invariant above, and the top-level folder layout (keep the main top-level folders as they are; do not
   add, rename or move top-level folders without the owner; below the top level anything may change). Later (owner):
   `bridge` will likely be absorbed into the main folders.
+- Proof-only changes (owner, 2026-12-01): changing a PROOF (not its statement, not a definition) needs no owner
+  approval, provided the build passes, axioms stay [propext, Classical.choice, Quot.sound], no sorry, and
+  leanchecker passes. Changes to statements in Spec/ still need approval; changes to definitions (executable code)
+  are normal work but must keep self-hosting and the expression side channel.
 - Needed along the way (owner): larger input / output / workspace bounds (Spec change, owner approval; tinyg is
   ~8 MB vs the current 2^20 input bound), bit packing, and general cleanup of proofs, naming and the Spec (adapter).
 
