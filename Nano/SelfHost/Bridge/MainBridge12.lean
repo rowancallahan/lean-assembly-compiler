@@ -16,16 +16,30 @@ theorem st_none (K : SC) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S
   | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [st]
   | _, _, _, _, .cont _, hS, _, _, _ => by cases hS
   | _, _, _, _, .ite (c := c) (a := a) (b := b) (t := t) (e := e) _ _ _ tt te, hS, env, sp, H => by
-    simp only [st, sv, ifTS, ifS, exitS]
-    cases h : pairS 1 (sv K a) (sv K b) env sp H with
-    | none => rfl
-    | some r =>
-      simp only [Option.bind_some]
-      split
-      · split
-        · rw [st_none K tt hS env sp]; simp_all [exitS]
-        · rw [st_none K te hS env sp]; simp_all [exitS]
-      · split <;> simp_all
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      simp only [st, sv, hsig, ifTS, ifS, exitS]
+      cases h : pairS 1 (localS s 1) (localS s' 1) env sp H with
+      | none => rfl
+      | some r =>
+        simp only [Option.bind_some]
+        split
+        · split
+          · rw [st_none K tt hS env sp]; simp_all [exitS]
+          · rw [st_none K te hS env sp]; simp_all [exitS]
+        · split <;> simp_all
+    | none =>
+      simp only [st, sv, hsig, ifTS, ifS, exitS]
+      cases h : pairS 1 (sv K a) (sv K b) env sp H with
+      | none => rfl
+      | some r =>
+        simp only [Option.bind_some]
+        split
+        · split
+          · rw [st_none K tt hS env sp]; simp_all [exitS]
+          · rw [st_none K te hS env sp]; simp_all [exitS]
+        · split <;> simp_all
   | _, _, _, _, .letE (s := s) (w := w) (v := v) (b := b) _ _ _ _ tb, hS, env, sp, H => by
     simp only [st, sv, letTS, letS, exitS]
     cases h : sv K v env sp H with
@@ -279,7 +293,112 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨a0, hca, b0, hcb, y, hy, t0, h1, t1, h2, e0, h3, e1, h4, k, hj, hk⟩ := hc
     simp only [Prod.mk.injEq] at hk; obtain ⟨rfl, rfl⟩ := hk
-    simp only [st, ifTS, Option.bind_eq_some_iff] at hs
+    cases hsig : sigS c a b with
+    | some q =>
+    obtain ⟨s, s'⟩ := q
+    obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+    simp only [st, hsig, ifTS, Option.bind_eq_some_iff] at hs
+    obtain ⟨⟨u, H⟩, hp, hrest⟩ := hs
+    have hry : R2 oc.K y.1 := by
+      obtain ⟨ka, ta'⟩ := chk_keep hK2 hW ta rfl _ _ _ hca
+      obtain ⟨kb, tb'⟩ := chk_keep hK2 hW tb rfl _ _ _ hcb
+      exact hr.keep ((ka.trans kb).trans (two_keep ta' tb' hy))
+    simp only [pairS, Option.bind_eq_some_iff] at hp
+    obtain ⟨⟨ua, H1⟩, hsa, ⟨ub, H2'⟩, hsb, hpe⟩ := hp
+    obtain ⟨rfl, rfl⟩ := localS_some 1 s hsa
+    obtain ⟨rfl, rfl⟩ := localS_some 1 s' hsb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hpe; obtain ⟨rfl, rfl⟩ := hpe
+    simp only [List.range_one, List.map_cons, List.map_nil, Nat.add_zero, List.cons_append, List.nil_append] at hrest
+    obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
+    obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
+    have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
+    have hE2 : EnvI σ oc.K y.1 Γ env ew := fy ▸ hE
+    have hCh2 : Ch σ σ Γ F y.1 env ew := fy ▸ Ch.refl _ _ _ _ _
+    have hM2 : Mono F y.1 := fy ▸ Mono.refl _
+    have hG2 : Grow σ σ := Grow.refl _
+    have eva := sigop_val (cx := cx) hK2 hE ta wa
+    have evb := sigop_val (cx := cx) hK2 hE tb wb
+    have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+        (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
+        (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+      generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
+      generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
+      simp [ev, eva, evb, val, bind, Except.bind]
+    have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
+      unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
+    have mt := tr_mono _ _ _ _ h2
+    have me := tr_mono _ _ _ _ h4
+    have lt1 := tr_len _ _ _ _ h2
+    have le1 := tr_len _ _ _ _ h4
+    have ct := chk_len_tail hRs tt _ _ _ h1
+    have ce := chk_len_tail hRs te _ _ _ h3
+    by_cases hcmp : cmpF 3 (ew s) (ew s')
+    · rw [if_pos hcmp] at hrest
+      have hev' : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808)) (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env = ev cx t env := by
+        rw [hev, if_pos (hcm.1 hcmp)]
+      obtain ⟨σ3, out, evt, hA3, hE3, hCh3, hM3, h83, hb3, hG3, hout⟩ :=
+        iht hC hK2 Γ sk ks _ _ _ env ew σ sp _ r H' tt h1 hE2 hA h8 hhb hry hrest
+      have mo := mono_orF_l t1.1 e1.1
+      refine ⟨σ3, out, by rw [hev']; exact evt, hA3, (hE3.mono mt).mono mo, (Ch.trans hCh2 hCh3 hM2 hM3).weak (mt.trans mo),
+        ((hM2.trans hM3).trans mt).trans mo, h83, hb3, hG2.trans hG3, ?_⟩
+      rcases hout with ⟨v, vs, rfl, rfl, hR3, hS3, -⟩ | ⟨st', ws, rfl, rfl, hst⟩
+      · left
+        obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h2
+        have sT := (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h2).2
+        have kv := (ev_ok hC tt env hE.ty).2.1 v evt
+        have lv : t0.2.length = ks.length := by rw [hR3.len.1, ← kOf_length, kv]
+        have hk1 : ∀ x ∈ k, x ≤ 1 := by
+          intro x hx
+          by_cases h0 : e1.2 = []
+          · rw [h0] at hj; rw [join_nil_r hj] at hx; exact r4 x hx
+          · exact (resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by rcases ce with h | h <;> simp_all) hj).2 x hx
+        refine ⟨v, vs, rfl, rfl, ?_, ?_, fun z hz => .inl (hk1 z hz)⟩
+        · by_cases h0 : e1.2 = []
+          · rw [h0] at hj; rw [join_nil_r hj]; exact ResI.mono mo hR4
+          · exact ResI.mono mo (resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by rcases ce with h | h <;> simp_all) hj).1
+        · refine Src.pre hCh2 hM2 ((hM3.trans m4).trans mo) (Src.mono mo ?_)
+          by_cases h0 : e1.2 = []
+          · rw [h0] at hj; rw [join_nil_r hj]; exact sT
+          · exact src_join hR4 sT r4 (tr_le1 _ _ _ _ h4) hj
+      · exact .inr ⟨st', ws, rfl, rfl, StOK.pre hCh2 hM2 ((hM3.trans mt).trans mo) (StOK.mono (mt.trans mo) hst)⟩
+    · rw [if_neg hcmp] at hrest
+      have hev' : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808)) (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env = ev cx e env := by
+        rw [hev, if_neg (fun h => hcmp (hcm.2 h))]
+      obtain ⟨σ3, out, evt, hA3, hE3, hCh3, hM3, h83, hb3, hG3, hout⟩ :=
+        ihe hC hK2 Γ sk ks _ _ _ env ew σ sp _ r H' te h3 hE2 hA h8 hhb hry hrest
+      have mo := mono_orF_r t1.1 e1.1
+      refine ⟨σ3, out, by rw [hev']; exact evt, hA3, (hE3.mono me).mono mo, (Ch.trans hCh2 hCh3 hM2 hM3).weak (me.trans mo),
+        ((hM2.trans hM3).trans me).trans mo, h83, hb3, hG2.trans hG3, ?_⟩
+      rcases hout with ⟨v, vs, rfl, rfl, hR3, hS3, -⟩ | ⟨st', ws, rfl, rfl, hst⟩
+      · left
+        obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h4
+        have sT := (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h4).2
+        have kv := (ev_ok hC te env hE.ty).2.1 v evt
+        have lv : e0.2.length = ks.length := by rw [hR3.len.1, ← kOf_length, kv]
+        have hjr : OwnSpec.join t1.2 e1.2 = some k → (t1.2 = [] ∧ k = e1.2) ∨ (t1.2.length = e1.2.length) := by
+          intro hj'
+          by_cases h0 : t1.2 = []
+          · rw [h0] at hj'; unfold OwnSpec.join at hj'; simp at hj'; exact .inl ⟨h0, hj'.symm⟩
+          · rcases ct with h | h
+            · exact absurd (List.length_eq_zero_iff.1 (by rw [lt1, h]; rfl)) h0
+            · exact .inr (by omega)
+        have hk1 : ∀ x ∈ k, x ≤ 1 := by
+          intro x hx
+          rcases hjr hj with ⟨-, rfl⟩ | hl
+          · exact r4 x hx
+          · exact (resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 hl hj).2 x hx
+        refine ⟨v, vs, rfl, rfl, ?_, ?_, fun z hz => .inl (hk1 z hz)⟩
+        · rcases hjr hj with ⟨-, rfl⟩ | hl
+          · exact ResI.mono mo hR4
+          · exact ResI.mono mo (resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 hl hj).1
+        · refine Src.pre hCh2 hM2 ((hM3.trans m4).trans mo) (Src.mono mo ?_)
+          rcases hjr hj with ⟨-, rfl⟩ | hl
+          · exact sT
+          · exact src_join_r hR4 sT (tr_le1 _ _ _ _ h2) r4 hj
+      · exact .inr ⟨st', ws, rfl, rfl, StOK.pre hCh2 hM2 ((hM3.trans me).trans mo) (StOK.mono (me.trans mo) hst)⟩
+
+    | none =>
+    simp only [st, hsig, ifTS, Option.bind_eq_some_iff] at hs
     obtain ⟨⟨u, H2⟩, hp, hrest⟩ := hs
     have hry : R2 oc.K y.1 := by
       obtain ⟨ka, ta'⟩ := chk_keep hK2 hW ta rfl _ _ _ hca
