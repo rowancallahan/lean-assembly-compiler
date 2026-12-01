@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: Nano.Tests.SelfInQuiet Nano.Tests.AuditSpace Nano.Tests.SelfInPath Nano.Tests.SelfInWitness Nano.Expr.CLean
+full: yes
+axioms: yes
+notes: backend A2prime at 9a1c77c (supersedes a2c: fixes SelfInQuiet/AuditSpace, remaps SelfInPath ids); build CLean alone (memory), then full root lake build + review_axioms; report first error with goal state
