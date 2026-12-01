@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: Nano.Base.Riscv.Back.SimW Nano.Base.Riscv.Back.RvTarget Nano.Main.RvTop Nano.Main.SelfC
+full: yes
+axioms: yes
+notes: backend A2' (signed compare, new J.blt kind); full root lake build + review_axioms; report first error with goal state
