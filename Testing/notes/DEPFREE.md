@@ -434,6 +434,39 @@ projections, Nat literals) and the inductive installer, nested positivity includ
 * It needs multi-word literals as well, because core's 2^64 remains after the con-leche boundary.
 * The M7 estimate is in §7.
 
+### M1, pilot: the level arena and `isNeverZero` (2026-12-01)
+
+**Code** (`bridge/Depfree/`, lib `Depfree` in bridge/lakefile.toml; std axioms, no sorry, no warnings):
+* `LevelArena.lean`:
+  - Arena: node `k` = words `3k, 3k+1, 3k+2` = tag, child/name id, child (tags 0 zero, 1 succ, 2 max, 3 imax,
+    4 param). Children are node indices `< k`.
+  - `LvAt nms a k l`: node `k` encodes `l`.
+  - `z1`: `nk`'s `isNeverZero` for every node, by bottom-up tabulation (one fuel loop, `Buf` prims only).
+  - `z1_sound`: `k < (z1 n a bnew 0).length → LvAt nms a k l → bget (z1 …) k = enc l.isNeverZero`, assuming
+    `a.length + 3 < 2^64`. This is partial refinement: every entry produced is right.
+  - Supporting lemmas: `z1_good` (loop invariant), `step_ok` (one node), `z1_len`.
+* `SubsetCheck.lean` (#eval): the text of `z1`, copied verbatim, is ACCEPTED by `ExprSpec.emitXs`.
+* `DiffLevel.lean` (#eval): `z1` against con-leche's `Level.isNeverZero` on all 1200 levels of depth ≤ 2 over two
+  parameters: 1200 agree, 0 differ.
+
+**Front-end rules learnt** (nano's parser is stricter than Lean):
+* `let x := v;` needs the `;`; a newline is not enough.
+* A `Buf` argument must be `bnew`; `[]` is only the empty `List UInt8`.
+* Locals cannot be named `a`, `e`, `j`, `l`, `m`, `r` (def letters); `_` patterns are rejected.
+* An `if` used as a `let` value needs parentheses.
+* `set_option linter.unusedVariables false` is needed, since loop arms must name every state.
+
+**Gap carried to M6.** That compiled code computes the Lean `def` is proved for C only (`C_lean_all`, EXPR.md §0).
+For `nk` it needs the general `Ev` = Lean-evaluation result, or a per-program certificate as C has.
+
+**Cost so far.** Writing and proving the pilot took about half a day, mostly `UInt64`↔`Nat` index bookkeeping.
+The invariant pattern ("every present entry is right for every encoded level", induction on `LvAt` children) is
+reusable for `allParamsDefined`, `subst`, `simplify` and `instantiateLevelParams`.
+
+**Next in M1.**
+* `allParamsDefined`, then `subst` and `simplify`. These build new nodes, so `LvAt` must be preserved under `bpush`.
+* Then `leqCore` on an explicit stack (the decision point).
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
