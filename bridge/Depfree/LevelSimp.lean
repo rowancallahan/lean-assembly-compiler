@@ -245,4 +245,144 @@ theorem g6_ok {nms : List Name} {d : Buf} {x y u : UInt64} {a b : Level}
   obtain ⟨⟨ext, he⟩, e2, e3, e4⟩ := wrap _ u (u + 1) _ node (by simp [hd, hu1]; omega) (by omega)
   exact ⟨⟨[2, f, g] ++ ext, by rw [he, List.append_assoc]⟩, e2, by omega, by rw [← hc]; exact e4⟩
 
+/-! ### shapes (no node validity needed) -/
+
+def Grows (d : Buf) (u : UInt64) (B : Nat) (r : Buf × UInt64 × UInt64) : Prop :=
+  (∃ ext, r.1 = d ++ ext) ∧ r.1.length = 3 * r.2.2.toNat ∧ r.2.2.toNat ≤ u.toNat + B
+
+theorem y5_shape : ∀ n (d : Buf) (x c u : UInt64), d.length = 3 * u.toNat → u.toNat + n < 2 ^ 62 →
+    Grows d u n (y5 n d x c u) := by
+  intro n
+  induction n with
+  | zero => intro d x c u hd _; exact ⟨⟨[], by simp [y5]⟩, hd, by simp [y5]⟩
+  | succ n ih =>
+    intro d x c u hd hu
+    simp only [y5]
+    split
+    · exact ⟨⟨[], by simp⟩, hd, by simp⟩
+    · simp only [bpush3]
+      have hu1 : (u + 1).toNat = u.toNat + 1 := by
+        simp [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega : u.toNat + 1 < 2 ^ 64)]
+      obtain ⟨⟨ext, he⟩, e2, e3⟩ := ih (d ++ [1, x, 0]) u (c - 1) (u + 1) (by simp [hd, hu1]; omega) (by omega)
+      exact ⟨⟨[1, x, 0] ++ ext, by rw [he, List.append_assoc]⟩, e2, by omega⟩
+
+theorem g6_shape {d : Buf} {x y u : UInt64} (hd : d.length = 3 * u.toNat) (hu : u.toNat < 2 ^ 61) :
+    Grows d u 4294967297 (g6 d x y u) := by
+  simp only [g6]
+  generalize y4 4294967296 d x y 0 = r4
+  obtain ⟨f, g, c⟩ := r4
+  simp only
+  have hu1 : (u + 1).toNat = u.toNat + 1 := by
+    simp [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega : u.toNat + 1 < 2 ^ 64)]
+  split
+  · exact ⟨⟨[], by simp⟩, hd, show u.toNat ≤ _ by omega⟩
+  split
+  · obtain ⟨e1, e2, e3⟩ := y5_shape 4294967296 d g c u hd (by omega); exact ⟨e1, e2, by omega⟩
+  split
+  · obtain ⟨e1, e2, e3⟩ := y5_shape 4294967296 d f c u hd (by omega); exact ⟨e1, e2, by omega⟩
+  · simp only [bpush3]
+    obtain ⟨⟨ext, he⟩, e2, e3⟩ := y5_shape 4294967296 (d ++ [2, f, g]) u c (u + 1) (by simp [hd, hu1]; omega)
+      (by omega)
+    exact ⟨⟨[2, f, g] ++ ext, by rw [he, List.append_assoc]⟩, e2, by omega⟩
+
+/-! ### the table loop `z6` -/
+
+def F6 (s : Buf) (st : Buf × Buf × UInt64) (p : UInt64) : Buf × Buf × UInt64 :=
+  let o := st.1; let d := st.2.1; let u := st.2.2
+  if u < 1152921504606846976 then
+  let t := bget s p
+  let c := bget o (bget s (p + 1))
+  let h := bget o (bget s (p + 2))
+  if t == 0 then (bpush o u, bpush (bpush (bpush d 0) 0) 0, u + 1) else
+  if t == 4 then (bpush o u, bpush (bpush (bpush d 4) (bget s (p + 1))) 0, u + 1) else
+  if c == 18446744073709551615 then (bpush o c, d, u) else
+  if t == 1 then (bpush o u, bpush (bpush (bpush d 1) c) 0, u + 1) else
+  if h == 18446744073709551615 then (bpush o h, d, u) else
+  if t == 2 then (bpush o (g6 d c h u).2.1, (g6 d c h u).1, (g6 d c h u).2.2) else
+  if bget d (3 * c) == 0 then (bpush o h, d, u) else
+  if bget d (3 * c) == 1 then
+    (if bget d (3 * bget d (3 * c + 1)) == 0 then (bpush o h, d, u) else
+      if bget d (3 * h) == 0 then (bpush o h, d, u) else
+      if bget d (3 * h) == 1 then (bpush o (g6 d c h u).2.1, (g6 d c h u).1, (g6 d c h u).2.2) else
+      (bpush o u, bpush (bpush (bpush d 3) c) h, u + 1))
+  else
+    (if bget d (3 * h) == 0 then (bpush o h, d, u) else
+      if bget d (3 * h) == 1 then (bpush o (g6 d c h u).2.1, (g6 d c h u).1, (g6 d c h u).2.2) else
+      (bpush o u, bpush (bpush (bpush d 3) c) h, u + 1))
+  else (bpush o 18446744073709551615, d, u)
+
+set_option hygiene false in
+/-- resolve one `if` on both sides of the `z6_eq` goal; the `then` side is a leaf closed by `ih` -/
+local macro "both " c:term : tactic =>
+  `(tactic| (by_cases hb : $c
+             · rw [iteT hb, iteT hb]; rw [ih]
+             rw [iteF hb, iteF hb]))
+
+theorem z6_eq (s : Buf) : ∀ n o d u p,
+    z6 n s o d u p = ((tabS s (F6 s) n (o, d, u) p).1, (tabS s (F6 s) n (o, d, u) p).2.1) := by
+  intro n; induction n with
+  | zero => intro o d u p; rfl
+  | succ n ih =>
+    intro o d u p
+    rw [z6, tabS]
+    by_cases hp : p < bsize s
+    · rw [iteT hp, iteT hp]
+      by_cases hu : u < 1152921504606846976
+      · rw [iteT hu, F6]
+        dsimp only
+        rw [iteT hu]
+        generalize bget s p = t
+        generalize bget o (bget s (p + 1)) = c
+        generalize bget o (bget s (p + 2)) = h
+        generalize g6 d c h u = r
+        both (t == 0) = true
+        both (t == 4) = true
+        both (c == 18446744073709551615) = true
+        both (t == 1) = true
+        both (h == 18446744073709551615) = true
+        both (t == 2) = true
+        both (bget d (3 * c) == 0) = true
+        by_cases b8 : (bget d (3 * c) == 1) = true
+        · rw [iteT b8, iteT b8]
+          both (bget d (3 * bget d (3 * c + 1)) == 0) = true
+          both (bget d (3 * h) == 0) = true
+          both (bget d (3 * h) == 1) = true
+          rw [ih]
+        · rw [iteF b8, iteF b8]
+          both (bget d (3 * h) == 0) = true
+          both (bget d (3 * h) == 1) = true
+          rw [ih]
+      · rw [iteF hu, F6]; dsimp only; rw [iteF hu, ih]
+    · rw [iteF hp, iteF hp]
+
+theorem ite_P {α : Type} {P : α → Prop} {c : Prop} [Decidable c] {a b : α} (ha : P a) (hb : P b) :
+    P (if c then a else b) := by by_cases h : c <;> simp [h, ha, hb]
+
+theorem ite_P' {α : Type} {P : α → Prop} {c : Prop} [Decidable c] {a b : α} (ha : c → P a) (hb : ¬c → P b) :
+    P (if c then a else b) := by by_cases h : c <;> simp [h, ha, hb]
+
+/-- the shape of one `z6` step from `(o, d, u)` -/
+def ShapeQ (o d : Buf) (st : Buf × Buf × UInt64) : Prop :=
+  (∃ e, st.1 = o ++ [e]) ∧ (∃ ext, st.2.1 = d ++ ext) ∧ st.2.1.length = 3 * st.2.2.toNat ∧ st.2.2.toNat < 2 ^ 61
+
+/-- one step of `z6`: one entry pushed, `d` extended by whole nodes, the node count stays `< 2^61` -/
+theorem F6_shape {s o d : Buf} {u p : UInt64} (hd : d.length = 3 * u.toNat) (hu : u.toNat < 2 ^ 61) :
+    ShapeQ o d (F6 s (o, d, u) p) := by
+  rw [F6]; dsimp only
+  refine ite_P' (P := ShapeQ o d) (fun hg => ?_) (fun _ => ⟨⟨_, rfl⟩, ⟨[], by simp⟩, hd, hu⟩)
+  have hg' : u.toNat < 1152921504606846976 := by simpa [UInt64.lt_iff_toNat_lt] using hg
+  have hu1 : (u + 1).toNat = u.toNat + 1 := by
+    simp [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega : u.toNat + 1 < 2 ^ 64)]
+  generalize bget s p = t
+  generalize bget o (bget s (p + 1)) = c
+  generalize bget o (bget s (p + 2)) = h
+  have gs := g6_shape (x := c) (y := h) hd hu
+  generalize g6 d c h u = r at gs
+  obtain ⟨⟨ext, he⟩, gl, gb⟩ := gs
+  repeat' apply ite_P (P := ShapeQ o d)
+  all_goals first
+    | exact ⟨⟨_, rfl⟩, ⟨[], by simp⟩, hd, hu⟩
+    | exact ⟨⟨_, rfl⟩, ⟨_, bpush3 _ _ _ _⟩, by simp [bpush, hd, hu1]; omega, by simp only [hu1]; omega⟩
+    | exact ⟨⟨_, rfl⟩, ⟨ext, he⟩, gl, by simp only; omega⟩
+
 end Depfree
