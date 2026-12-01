@@ -27,3 +27,16 @@ def diff : Nat × Nat := Id.run do
   (ok, bad)
 #eval diff
 #print axioms Depfree.z1_sound
+
+/-- `z2` against `allParamsDefined [u]` (q = [0]), and against `[u, v]` -/
+def diff2 : Nat × Nat × Nat := Id.run do
+  let mut ok := 0; let mut bad := 0; let mut und := 0
+  for l in lvls 2 do
+    let (a, i) := encL [nmU, nmV] l []
+    for (q, ps) in [([0], [nmU]), ([0, 1], [nmU, nmV]), ([], [])] do
+      let v := bget (z2 (a.length / 3 + 1) a q bnew 0) i
+      if v == 2 then und := und + 1
+      else if v == Depfree.enc (l.allParamsDefined ps) then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und)
+#eval diff2
+#print axioms Depfree.z2_sound

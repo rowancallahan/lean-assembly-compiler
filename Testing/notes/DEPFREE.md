@@ -445,15 +445,28 @@ projections, Nat literals) and the inductive installer, nested positivity includ
   - `z1_sound`: `k < (z1 n a bnew 0).length → LvAt nms a k l → bget (z1 …) k = enc l.isNeverZero`, assuming
     `a.length + 3 < 2^64`. This is partial refinement: every entry produced is right.
   - Supporting lemmas: `z1_good` (loop invariant), `step_ok` (one node), `z1_len`.
-* `SubsetCheck.lean` (#eval): the text of `z1`, copied verbatim, is ACCEPTED by `ExprSpec.emitXs`.
-* `DiffLevel.lean` (#eval): `z1` against con-leche's `Level.isNeverZero` on all 1200 levels of depth ≤ 2 over two
-  parameters: 1200 agree, 0 differ.
+* `Tab.lean`: the generic tabulation loop `tab` (a proof device). `tab_sound` gives partial refinement from a
+  one-node step lemma. Each `nk` tabulation is shown equal to an instance by `zN_eq` (induction, `simp only`).
+* `allParamsDefined`:
+  - `y2` searches the parameter-id `Buf` and returns 1/0, or 2 when out of fuel.
+  - `z2` tabulates over the arena; 2 propagates as "undetermined", so a fuel cut never gives a wrong verdict.
+  - `z2_sound`: entry `k` is 2 or `enc (l.allParamsDefined params)`, under `PRel` (the ids name exactly `params`;
+    interning is injective).
+* `SubsetCheck.lean` (#eval): reads the `-- nk:begin`/`-- nk:end` regions of LevelArena.lean, so it checks exactly
+  the proved text. `ExprSpec.emitXs` ACCEPTS `[z1, y2, z2, m]`.
+* `DiffLevel.lean` (#eval), against con-leche on all 1200 levels of depth ≤ 2 over two parameters:
+  - `z1` vs `Level.isNeverZero`: 1200 agree, 0 differ.
+  - `z2` vs `allParamsDefined` at three parameter lists: 3600 agree, 0 differ, 0 undetermined.
 
 **Front-end rules learnt** (nano's parser is stricter than Lean):
 * `let x := v;` needs the `;`; a newline is not enough.
 * A `Buf` argument must be `bnew`; `[]` is only the empty `List UInt8`.
 * Locals cannot be named `a`, `e`, `j`, `l`, `m`, `r` (def letters); `_` patterns are rejected.
 * An `if` used as a `let` value needs parentheses.
+* Where no type is expected (a `let` value), an `if` must not mix a literal branch with a `let` branch
+  (NumSpec `mixIte`); inline the `let` instead. The front end reports this as "num".
+* An inner loop's fuel must be a numeral (< 2^64) or `len'` of the input; the outer fuel binder cannot be passed on.
+  With partial refinement, the fuel amount matters only for completeness, not soundness.
 * `set_option linter.unusedVariables false` is needed, since loop arms must name every state.
 
 **Gap carried to M6.** That compiled code computes the Lean `def` is proved for C only (`C_lean_all`, EXPR.md §0).
@@ -464,7 +477,7 @@ The invariant pattern ("every present entry is right for every encoded level", i
 reusable for `allParamsDefined`, `subst`, `simplify` and `instantiateLevelParams`.
 
 **Next in M1.**
-* `allParamsDefined`, then `subst` and `simplify`. These build new nodes, so `LvAt` must be preserved under `bpush`.
+* `subst` and `simplify`. These build new nodes, so `LvAt` must be preserved under `bpush`.
 * Then `leqCore` on an explicit stack (the decision point).
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
