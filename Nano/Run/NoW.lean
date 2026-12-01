@@ -40,7 +40,7 @@ theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   repeat' split
   all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk, bnewT_ok]
 
-theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; split <;> rfl
+theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; split <;> (try split) <;> rfl
 
 mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true

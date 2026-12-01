@@ -270,7 +270,7 @@ inductive CG (K : Cx) : Nat → Nat → Nat → List UInt64 → Nat → List Nat
   | bin {d i h ca cb i1 i2 Ea Eb} : tg K.X i = 3 → tg K.X (i + 1) - 1 < 8 →
       CG K (d + 2) (i + 2) h ca i1 Ea → CG K (d + 1) i1 (h + ca.length) cb i2 Eb →
       CG K d i h (ca ++ cb ++ em (fun o => g31 o (tg K.X (i + 1))) (h + ca.length + cb.length)) i2 (Ea ++ Eb)
-  | ite {d i h ca cb ct ce i1 i2 i3 i4 Ea Eb Et Ee} : tg K.X i = 4 → tg K.X (i + 1) - 1 < 2 →
+  | ite {d i h ca cb ct ce i1 i2 i3 i4 Ea Eb Et Ee} : tg K.X i = 4 → tg K.X (i + 1) - 1 < 2 → ¬ SPat K.X i →
       CG K (d + 6) (i + 2) h ca i1 Ea → CG K (d + 5) i1 (h + ca.length) cb i2 Eb →
       CG K (d + 3) i2 (h + ca.length + cb.length + 5) ct i3 Et →
       CG K (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i4 Ee →
@@ -319,7 +319,7 @@ inductive CT (K : Cx) : Nat → Nat → Nat → Nat → List UInt64 → Nat → 
       JOk (h + c.length + (em (g26 256 K.p 1 (K.p - 1)) (h + c.length)).length) hd →
       CT K hd d i h (c ++ em (g26 256 K.p 1 (K.p - 1)) (h + c.length) ++
         [jw 0 (h + c.length + (em (g26 256 K.p 1 (K.p - 1)) (h + c.length)).length) hd]) i' []
-  | ite {hd d i h ca cb ct ce i1 i2 i3 i4 Ea Eb Et Ee} : tg K.X i = 4 → tg K.X (i + 1) - 1 < 2 →
+  | ite {hd d i h ca cb ct ce i1 i2 i3 i4 Ea Eb Et Ee} : tg K.X i = 4 → tg K.X (i + 1) - 1 < 2 → ¬ SPat K.X i →
       CG K (d + 6) (i + 2) h ca i1 Ea → CG K (d + 5) i1 (h + ca.length) cb i2 Eb →
       CT K hd (d + 3) i2 (h + ca.length + cb.length + 5) ct i3 Et →
       CT K hd (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i4 Ee →
@@ -922,6 +922,26 @@ theorem spat_of (X : Buf) (i : Nat) (hi : i + 16 < 2 ^ 64) (h : g57 X i.toUInt64
     Classical.byContradiction fun hc => by simp [c1, c2, c3, c4, c6, c7, c8, c9, c10, c11, c13, c14, hc, g_0] at h
   exact ⟨c1, c2, c3, c4, c6, c7, c8, c9, c10, c11, c13, c14, c15⟩
 
+/-- A2': the converse of spat_of -/
+theorem g57_of_spat (X : Buf) (i : Nat) (hi : i + 16 < 2 ^ 64) (h : SPat X i) : g57 X i.toUInt64 = 1 := by
+  obtain ⟨c1, c2, c3, c4, c6, c7, c8, c9, c10, c11, c13, c14, c15⟩ := h
+  have e1 : bget X (i.toUInt64 + 1) = tg X (i + 1) := tg_u1 X i 1 (by omega)
+  have e2 : bget X (i.toUInt64 + 2) = tg X (i + 2) := tg_u1 X i 2 (by omega)
+  have e3 : bget X (i.toUInt64 + 3) = tg X (i + 3) := tg_u1 X i 3 (by omega)
+  have e4 : bget X (i.toUInt64 + 4) = tg X (i + 4) := tg_u1 X i 4 (by omega)
+  have e6 : bget X (i.toUInt64 + 6) = tg X (i + 6) := tg_u1 X i 6 (by omega)
+  have e7 : bget X (i.toUInt64 + 7) = tg X (i + 7) := tg_u1 X i 7 (by omega)
+  have e8 : bget X (i.toUInt64 + 8) = tg X (i + 8) := tg_u1 X i 8 (by omega)
+  have e9 : bget X (i.toUInt64 + 9) = tg X (i + 9) := tg_u1 X i 9 (by omega)
+  have e10 : bget X (i.toUInt64 + 10) = tg X (i + 10) := tg_u1 X i 10 (by omega)
+  have e11 : bget X (i.toUInt64 + 11) = tg X (i + 11) := tg_u1 X i 11 (by omega)
+  have e13 : bget X (i.toUInt64 + 13) = tg X (i + 13) := tg_u1 X i 13 (by omega)
+  have e14 : bget X (i.toUInt64 + 14) = tg X (i + 14) := tg_u1 X i 14 (by omega)
+  have e15 : bget X (i.toUInt64 + 15) = tg X (i + 15) := tg_u1 X i 15 (by omega)
+  unfold g57
+  rw [e1, e2, e3, e4, e6, e7, e8, e9, e10, e11, e13, e14, e15]
+  simp [c1, c2, c3, c4, c6, c7, c8, c9, c10, c11, c13, c14, c15, g_1]
+
 /-- A2': g58 unfolded -/
 theorem g58_eq (x r o k : Buf) (y : UInt64) : g58 x r o k y =
     (if g43 r (bget x (bget r 0 + 5)) 1 == 1 then (g16 r, (o, k)) else
@@ -1272,7 +1292,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: (ct ++ [0])).length =
           s.o.length + ca.length + cb.length + 5 + ct.length + 1 := by simp [ifHd]; omega
       simp only at hce; rw [this] at hce; simpa using hce
-    exact .ite ht hb hca' hcb' hct' hce' j1 j2
+    exact .ite ht hb (fun h => hg (g57_of_spat K.X i (by omega) h)) hca' hcb' hct' hce' j1 j2
   · simpa using hI8
   · simp only [g15]; rw [w3 0 (by decide), hr7]
   · obtain ⟨ee, r3e⟩ := hd7 (by simp; omega)
@@ -2348,7 +2368,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: (ct ++ [0])).length =
           s.o.length + ca.length + cb.length + 5 + ct.length + 1 := by simp [ifHd]; omega
       simp only at hce; rw [this] at hce; simpa using hce
-    exact .ite ht hb hca' hcb' hct' hce' j1 j2
+    exact .ite ht hb (fun h => hg (g57_of_spat K.X i (by omega) h)) hca' hcb' hct' hce' j1 j2
   · simpa using hI8
   · simp only [g15]; rw [w3 0 (by decide), hr7]
   · simp only [g15]
