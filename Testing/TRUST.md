@@ -64,6 +64,13 @@ required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Divisio
 compiler `compileNano` translates J ops 9/10 to 4-word blocks (`ArmNat.n_div`/`n_rem`) (branch
 keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an upstream fix is the owner's call.
 
+**Lean 4.35.0-rc3 + regenerated RV model (owner, 2026-12-02).** Trusted Lean is v4.35.0-rc3 (lean, lake, leanexport,
+leanchecker, con-leche from that toolchain), following con-leche's version. The Sail RV64 model is the regeneration
+keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`), produced by the Sail tooling for 4.35; it is
+trusted as Sail's output (MANIFEST.sha256 checked, no hand edits). Sail ARM stays at 4.34.1 (frozen, see above).
+Trusted-base change: `Bridge/Real/Tr.lean` `trName` now folds `trComp`, which turns a `0` component under a `_private`
+root into `Name.num _ 0` (needed for rc3's private UInt64 order instance); all other names translate as before.
+
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
 > Let `o` be a program table (name, type, value per def) such that
