@@ -44,7 +44,7 @@ roots = ["Bridge.Transfer", "Bridge.ModelExists2", "Bridge.Real.Stored", "Bridge
 # DEPFREE (Testing/notes/DEPFREE.md): nk, a checker in nano's subset, and its refinement proofs
 [[lean_lib]]
 name = "Depfree"
-roots = ["Depfree.Tab", "Depfree.LevelArena", "Depfree.LevelSubst", "Depfree.LevelSimp", "Depfree.LevelLeq", "Depfree.LevelEq", "Depfree.LevelSS", "Depfree.LevelLeqFull", "Depfree.LevelLeqSem", "Depfree.LevelLeqPf", "Depfree.LevelEquiv", "Depfree.ExprArena", "Depfree.LeanNK", "Depfree.NKStages", "Depfree.NKLean"]
+roots = ["Depfree.Tab", "Depfree.LevelArena", "Depfree.LevelSubst", "Depfree.LevelSimp", "Depfree.LevelLeq", "Depfree.LevelEq", "Depfree.LevelSS", "Depfree.LevelLeqFull", "Depfree.LevelLeqSem", "Depfree.LevelLeqPf", "Depfree.LevelEquiv", "Depfree.ExprArena", "Depfree.ExprEnc", "Depfree.ExprArenaPf", "Depfree.LeanNK", "Depfree.NKStages", "Depfree.NKLean"]
 
 # C's generic source-link lemmas (lexer/token/pDef composition), reused by DEPFREE's front-end certificate for nk
 [[lean_lib]]
