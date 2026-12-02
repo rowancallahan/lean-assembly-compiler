@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: (default: full root build)
+full: yes
+axioms: yes (review_axioms.sh)
+notes: A3/A4 (keep_round1_backend-divxor @ f6cdf01). New on the RV side: ROp divu/remu in Nano/Base/V2 (Gen/Sem/Sim) and Nano/Run/SimW sim_rW cases (G.step_divu / step_remu, already in GenMul), J aluf 9/10. Please report errors of Nano.Base.V2.Sim, Nano.Run.SimW, Nano.Run.RvTarget, Nano.Main.RvTop and the root tests (SelfInQuiet, SelfInPath, AuditSpace). Deps: ../deps/sail-riscv-lean @4cf120c8 (as for A2').
