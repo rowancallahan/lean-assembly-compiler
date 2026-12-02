@@ -629,6 +629,35 @@ about 30 s; the kernel checks take about 25 s.
   so nk needs arena building inside the stack machine (z3/z6-style tabulation over appended nodes, or per-node
   versions of them). That is where the next cost is; measure it when those arms are added, before revisiting G5.
 
+### Next: the `imax` arms of `leqCore` (design sketch, 2026-12-02; not started)
+
+**Why they are needed.** On tinyg, `imaxRules` fires 53 times and `byCases` 83 times (M0). `isEquiv`, with 16,055
+calls, also needs structural equality.
+
+**What they need beyond `y8`.**
+1. **Structural equality of two nodes (`eqL`).** It is used by the `imax`/`imax` shortcut (`a = x && b = y`) and by
+   `isEquiv` (`simplify l = simplify r`). Implement it as an explicit-stack walk over node pairs, the same pattern as
+   `y8` but with one frame kind. Estimate: about 150 lines.
+2. **A growing arena.** `byCases` and the distribution rules build NEW levels in the middle of the recursion:
+   - `simplify (subst [p] [zero] l)` and `… [succ (param p)] …`;
+   - `max (imax a y) (imax x y)`.
+
+   So the machine's arena becomes part of the state and only ever grows. `LvAt.mono` keeps every node index held in
+   a frame valid.
+   - Builders for the distribution rules are direct appends (`w_new`).
+   - `ss p v x` = `simplify (subst [p] [v] x)` placed into the SAME arena: run `z3`, then `z6`, into a scratch arena,
+     then copy the result's reachable nodes back with an index offset. The copy is a tabulation with a remap; its
+     proof is `LvAt` of the copied node. Estimate: about 250 lines.
+3. **A third frame kind, BYCASES `(p, l, r, d, f)`.**
+   - On `true`: compute `ls`, `rs` with `ss p (succ (param p))`, then continue on the task `(ls, rs, d, f)`.
+   - On `false`: return `false`.
+   - `K` gets the matching arm, and answer preservation carries over.
+   - Estimate: about 300 lines on top of `y8`'s proof, more than `y8` itself because `R` now quantifies over a
+     growing arena.
+
+**Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
+after `eqL` and `ss`.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
