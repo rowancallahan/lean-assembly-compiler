@@ -767,6 +767,32 @@ calls, also needs structural equality.
   - A hypothesis needed by `y12`'s proof: `nms.length < 2^64 - 1`, so no param id is `U` (mode 2 uses `U` as "no
     param").
 
+* **Part 3 PROOF DONE (2026-12-02, DEPFREE-3): `y12_sound`.** Standard axioms (`propext`, `Classical.choice`,
+  `Quot.sound`), no sorry, no warnings; `lake build Depfree.LevelLeqPf` about 9 s.
+  - Statement: `s.length = 3·na`, `s.length < 2^41`, `k.length + 7n < 2^64`, `Inj nms`, `nms.length < 2^64 - 1`,
+    `LvIn` for both nodes, `e.toNat = d + 2^63`, `|d| + f < 2^62`, `y12 n s na k 0 0 i j e f 0 ≠ U` give
+    `Level.leqCore f.toNat l r d = some (y12 … == 1)`.
+  - Files: `bridge/Depfree/LevelLeqSem.lean` (123 lines: `Fr12`, `K12` with the BYCASES arm, `Sem12` with the
+    `imx` state = `imaxRules` pending, `Ans12`, `byCases_bind`, `K12_bc`, `imR_l/r/3/4/5/6` for `imaxRules`' arms)
+    and `bridge/Depfree/LevelLeqPf.lean` (889 lines, of which about 250 are the two verbatim copies of the loop
+    body, `BV12` and `S12`). Proof proper: about 760 lines with the semantics, at the top of the 600–800 estimate.
+  - Structure, as the handoff planned: `StkA` (7-word frames, `p` word for BYCASES; `mono`, `monoS`, `push`),
+    `R12` = arena invariants + `RM` per mode, `Step12`; `two_s11` (both `s11` calls of `byCases`, used by the
+    BYCASES push and the BYCASES return), `T_s13`, `dist_ok` (the three appended nodes of a distribution rule),
+    `T_bc12`, `T_go12`, `T_d6`; `step_ret12`, `step_eval12` (incl. `T_ii12`, the `imax`/`imax` shortcut through
+    `y9_sound`), `step_imx12` (81 shape cases, one `first`); `y12_run`, `y12_sound`.
+  - **Elaboration traps found (record for M2/M3):**
+    1. `y12`'s equation lemmas do not generate (even `#check @y12.eq_1` runs > 3 min). Workaround: `y12_unf :
+       y12 (n+1) … = BV12 n …` by `rfl`, with `BV12` the body copied VERBATIM (same `let (a, b) := …` matches).
+       A copy with projections (`T.1`, `T.2.1`) instead of the matches makes the KERNEL whnf the `s11`/`s13`
+       calls (struct eta) and it never finishes.
+    2. For the same reason every `simp` over the loop body needs `(config := {etaStruct := .none})`: plain
+       `simp`/`dsimp` rewrites the `Prod` matches into projections, and the kernel then reports deep recursion.
+       `G12` is pushed through the matches by `G12_m1`/`G12_m2` (`cases T; rfl`).
+    3. `lake env lean` does not pass the lakefile's `--tstack=400000`; pass it by hand when checking one file.
+  - Not yet in `nk_lean`: add `LevelLeqFull.lean` (with LevelLeq/LevelEq/LevelSS) to `NK_FILES` at the rc3
+    regeneration (pending HALT's migration).
+
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 
