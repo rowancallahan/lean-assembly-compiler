@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: (default: full root build)
+full: yes
+axioms: yes (review_axioms.sh)
+notes: A3/A4 rerun of a4a (keep_round1_backend-divxor @ 2f8f4cc0): SimW.sim_aluW widened to op <= 10; also has the Nano/Expr ops 8-10 changes since a4a. Please report the full build result, root tests (SelfInQuiet, SelfInPath, AuditSpace) and review_axioms. Deps as for A2' (../deps/sail-riscv-lean @4cf120c8).
