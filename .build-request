@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: (default: full root build)
+full: yes
+axioms: yes (review_axioms.sh)
+notes: armdiv2 (keep_round1_backend-armdiv @ 1566a610 = 005e888f + JArmStepA.e40_3 decide+simp for 4.35): ARM udiv on DeepMind (A64Sem alu op <= 9, rv2arm div/rem blocks, CertArm regenerated) and native JArm divu/remu (NatImg/ArmNat/NatSim/JArmStep*, JArm.lean translator). Sail ARM proofs are not in the root build. Please report the full build result, root tests (SelfInQuiet, SelfInPath, AuditSpace) and review_axioms. Deps as for A2' (../deps/sail-riscv-lean @4cf120c8).
