@@ -34,8 +34,8 @@ theorem lpH_tyOk (ph : List (Name × Head)) (L : Name → Bool) (hL : ∀ n, L n
   Bridge.Gen.InferN.tyOk_tab_local (tab := closeTab []) h fun n hn => lpH_tab_good ph L hL (hg n hn)
 
 theorem lpH_deqB (ph : List (Name × Head)) (L : Name → Bool) (hL : ∀ n, L n = true → closeName n = true)
-    (K : Nat) (hK : 13 ≤ K) : deqB (tabOff (closeTab ph) L) Gen.fragEqs K = true := by
-  have h0 : deqB (closeTab []) Gen.fragEqs 13 = true := by decide +kernel
+    (K : Nat) (hK : 19 ≤ K) : deqB (tabOff (closeTab ph) L) Gen.fragEqs K = true := by
+  have h0 : deqB (closeTab []) Gen.fragEqs 19 = true := by decide +kernel
   have hg : (deqThms.all fun t => (consts t.S ++ consts t.lhs ++ consts t.rhs).all goodN) = true := by
     decide +kernel
   simp only [deqB, List.all_eq_true, Bool.and_eq_true] at h0 hg ⊢
@@ -158,8 +158,8 @@ theorem lpPartsH_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
   have hG := lpH_closeG hc
   have hF : ∀ n, (fun _ : Name => false) n = true → closeName n = true := fun n h => by cases h
   obtain ⟨K1, hK1⟩ := lpH_fuel (res :: ps.tail)
-  refine ⟨max 13 K1, fun K hK => ?_⟩
-  have h13 : 13 ≤ K := Nat.le_trans (Nat.le_max_left _ _) hK
+  refine ⟨max 19 K1, fun K hK => ?_⟩
+  have h13 : 19 ≤ K := Nat.le_trans (Nat.le_max_left _ _) hK
   have hK' : K1 ≤ K := Nat.le_trans (Nat.le_max_right _ _) hK
   have hf := hK1 K hK'
   have hT : ∀ (L : Name → Bool), (∀ n, L n = true → closeName n = true) → ∀ s' ∈ res :: ps.tail,

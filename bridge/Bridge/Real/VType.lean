@@ -81,7 +81,7 @@ def iteCond (r : X → Option Sh) (c d : X) : Bool :=
     match spine q with
     | (.c "BEq.beq" ls', [T, I, a, b]) =>
       decide (ls = [1] ∧ Bo = .c "Bool" [] ∧ tt = .c "Bool.true" [] ∧ ls' = [0] ∧ decHead d = "instDecidableEqBool" ∧
-        ((T = U ∧ I = apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []] ∧
+        ((T = U ∧ I = beqInstU ∧
           r a = some .uw ∧ r b = some .uw) ∨
          (T = .c "Nat" [] ∧ I = apps (.c "instBEqOfDecidableEq" [0]) [.c "Nat" [], .c "instDecidableEqNat" []] ∧
           r a = some .nt ∧ r b = some .nt)))

@@ -182,7 +182,7 @@ theorem OK_iteX (j : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X}
   have hu : OK j U := ⟨rfl, rfl⟩
   have hN : OK j (X.c "Nat" []) := ⟨rfl, rfl⟩
   cases n <;> simp only [iteX] <;> split <;>
-    simp [OK_apps_iff, OK_c, ha, hb, ht, he, hda, hdb, hr, hu, hN, OK_app]
+    simp [beqInstU, OK_apps_iff, OK_c, ha, hb, ht, he, hda, hdb, hr, hu, hN, OK_app]
 
 /-! ## binder kinds -/
 

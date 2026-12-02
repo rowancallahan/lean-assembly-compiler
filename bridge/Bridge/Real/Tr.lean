@@ -14,8 +14,22 @@ def splitDots : List Char → List Char → List String
   | acc, '.' :: cs => String.ofList acc.reverse :: splitDots [] cs
   | acc, c :: cs => splitDots (c :: acc) cs
 
+/-- the first component of a name (`""` for the anonymous name) -/
+def rootStr : Name → String
+  | .anonymous => ""
+  | .str .anonymous s => s
+  | .str p _ => rootStr p
+  | .num p _ => rootStr p
+
+/-- one name component: a component `0` under the root `_private` is numeric (`Name.num _ 0`), as in Lean's private
+names `_private.<Module>.0.<name>` (Lean 4.35.0-rc3 elaborates UInt64 `==` through
+`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); every other component is a string.  So only names
+under `_private` change, and no nano identifier, fragment or prelude name is under `_private`. -/
+def trComp (n : Name) (p : String) : Name :=
+  if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p
+
 def trName (s : String) : Name :=
-  (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous
+  (splitDots [] s.toList).foldl trComp .anonymous
 
 def trLevel : Nat → Level
   | 0 => .zero

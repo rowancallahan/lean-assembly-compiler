@@ -320,12 +320,12 @@ theorem ite_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh}
     have e1 := hka k (by omega); have e2 := hkb k (by omega)
     have e3 := hkt k (by omega); have e4 := hke k (by omega)
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
+      simp [iteX, beqInstU, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
   · have da := noNC_dropHead a na; have db := noNC_dropHead b nb
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, noNC_apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
+      simp [iteX, beqInstU, ExprSpec.apps, noNC_apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
   · cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_kapp, sc_eapps,
+      simp [iteX, beqInstU, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_kapp, sc_eapps,
         List.all_eq_true] <;>
       exact fun x hx => sc_bvarsE _ (Nat.le_refl _) x hx
 

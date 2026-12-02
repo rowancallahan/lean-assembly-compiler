@@ -1,6 +1,6 @@
 /- Bridge.Close.ItTab: the TABLE conjuncts of `itB` at the table `ProgCk` evaluates `.it s` records at, namely
 `tabB (closeTab ph) L` with `recNames L` all `closeName`: they hold for every program heads `ph`, every such `L`,
-every shape `s` and every fuel `K ≥ 3 * pc s + 4` (`K ≥ 13` for `deqB`); `tyOk`/`infer` are monotone in the fuel. -/
+every shape `s` and every fuel `K ≥ 3 * pc s + 4` (`K ≥ 19` for `deqB`); `tyOk`/`infer` are monotone in the fuel. -/
 import Bridge.Close.Gen
 import Bridge.Close.ItClosed
 import Bridge.Gen.Local
@@ -47,8 +47,8 @@ theorem tyOk_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recName
 
 /-- (a) -/
 theorem deqB_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames L).all closeName = true)
-    (K : Nat) (hK : 13 ≤ K) : deqB (tabB (closeTab ph) L) Gen.fragEqs K = true := by
-  have h0 : deqB (closeTab []) Gen.fragEqs 13 = true := by decide +kernel
+    (K : Nat) (hK : 19 ≤ K) : deqB (tabB (closeTab ph) L) Gen.fragEqs K = true := by
+  have h0 : deqB (closeTab []) Gen.fragEqs 19 = true := by decide +kernel
   have hg : (deqThms.all fun t => (consts t.S ++ consts t.lhs ++ consts t.rhs).all goodN) = true := by
     decide +kernel
   simp only [deqB, List.all_eq_true, Bool.and_eq_true] at h0 hg ⊢
@@ -169,9 +169,9 @@ theorem trS_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames
   simp only [Engine.tyOk, infer_trS s K hK]
   cases s <;> first | exact h | (simp only [shT] at h ⊢; exact h)
 
-/-- **`itB` at the program's tables**, for every shape, from fuel `max 13 (3 * pc s + 4)` on -/
+/-- **`itB` at the program's tables**, for every shape, from fuel `max 19 (3 * pc s + 4)` on -/
 theorem itB_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames L).all closeName = true)
-    (s : Sh) (K : Nat) (hK : 13 ≤ K) (hK' : 3 * pc s + 4 ≤ K) :
+    (s : Sh) (K : Nat) (hK : 19 ≤ K) (hK' : 3 * pc s + 4 ≤ K) :
     itB (tabB (closeTab ph) L) Gen.fragEqs K s = true := by
   have h1 := deqB_tab ph L hL K hK
   have h2 := ofNat_tab ph L hL

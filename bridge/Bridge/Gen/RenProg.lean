@@ -216,7 +216,11 @@ theorem iteCond_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
       refine ⟨h1, renX_c hD (by decide), renX_c hD (by decide), h4, decHead_ren (renN_B hB) (by decide) h5, ?_⟩
       rcases hc with ⟨rfl, rfl, g3, g4⟩ | ⟨rfl, rfl, g3, g4⟩
       · refine .inl ⟨renX_U hD, ?_, h _ _ g3, h _ _ g4⟩
-        exact renX_apps_fix hD (by decide) (by simp [renX_U hD, renX_c hD (n := "instDecidableEqUInt64") (by decide)])
+        simp [beqInstU, ExprSpec.apps, renX, renX_U hD,
+          renN_res hD (n := "Std.PreorderPackage.toBEq") (by decide),
+          renN_res hD (n := "Std.LinearPreorderPackage.toPreorderPackage") (by decide),
+          renN_res hD (n := "Std.LinearOrderPackage.toLinearPreorderPackage") (by decide),
+          renN_res hD (n := "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64") (by decide)]
       · refine .inr ⟨renX_c hD (by decide), ?_, h _ _ g3, h _ _ g4⟩
         exact renX_apps_fix hD (by decide) (by simp [renX_c hD (n := "Nat") (by decide),
           renX_c hD (n := "instDecidableEqNat") (by decide)])

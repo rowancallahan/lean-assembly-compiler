@@ -73,7 +73,7 @@ theorem str_ne_one (k : Name) (a : String) : k.str "eq" ≠ .str .anonymous a �
 conjunct, and a closeName def name -/
 theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
     (sig : String → Option (List Sh × Sh)) (kf : Nat) (ps : List Sh) (res : Sh) (b : X) (n : Name)
-    (hn : closeName n = true) (hn' : closeName (n.str "eq") = true) (hK : 13 ≤ K) (hKs : ∀ s ∈ res :: ps, 3 * pc s + 4 ≤ K)
+    (hn : closeName n = true) (hn' : closeName (n.str "eq") = true) (hK : 19 ≤ K) (hKs : ∀ s ∈ res :: ps, 3 * pc s + 4 ≤ K)
     (hnok : nok sig kf K (closeTab ph) Gen.fragEqs n 0 ps.reverse b = true)
     (haux : (auxRecs sig kf n 0 ps.reverse b).all (fun p => p.1 != n &&
       (match closeTab ph p.1 with | some h => h.ps.isEmpty | none => false) && R.any (fun g => (defsOf g).contains p))
@@ -404,7 +404,7 @@ theorem pd_origin (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
 /-- **every `.pd` record of the program passes `pdB` at the full table**, from per-def facts: `nok`, the N-form's
 `tyOk` and scoping (EXPR-1's `inferN`/`XOK`, NOK-COMPLETE's `nok_plain`), `AT`, and the fuel bounds -/
 theorem kindB_pd (K kf : Nat) (o : List (String × X × X)) (hcl : (recNames (groupsOf kf o)).all closeName = true)
-    (hK : 13 ≤ K)
+    (hK : 19 ≤ K)
     (hdef : ∀ (n : String) (ty val : X) (ps : List Sh) (res : Sh) (b : X), (n, ty, val) ∈ o →
       sigTy ty = some (ps, res) → strip ps.length val = some b →
       (∀ ls Mo fi z T s, b ≠ .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s)) →
@@ -450,7 +450,7 @@ theorem pdSlice (o : List (String × X × X)) (hdef : Ev2 fun K kf => PdDefOk K 
   obtain ⟨kf0, h⟩ := hdef
   refine ⟨kf0, fun kf hkf => ?_⟩
   obtain ⟨K0, hK0⟩ := h kf hkf
-  refine ⟨max K0 13, fun K hK x hx hpd => ?_⟩
+  refine ⟨max K0 19, fun K hK x hx hpd => ?_⟩
   cases x with
   | pd ps res b nn en hint =>
     exact kindB_pd K kf (renameProg o) (close_rec (renamed_names o)) (by omega)

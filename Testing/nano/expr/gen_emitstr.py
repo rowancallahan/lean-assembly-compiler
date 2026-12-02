@@ -10,13 +10,17 @@ OPS = [("HAdd.hAdd", "instHAdd", "instAddUInt64"), ("HSub.hSub", "instHSub", "in
        ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64"),
        ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")]
 P += [f" @ @ @ @ @ @ c {f}.{{0,0,0}} c UInt64 c UInt64 c UInt64 @ @ c {i}.{{0}} c UInt64 c {j}" for f, i, j in OPS]
-BEQ = " @ @ @ @ c BEq.beq.{0} c UInt64 @ @ c instBEqOfDecidableEq.{0} c UInt64 c instDecidableEqUInt64"
+# Lean 4.35.0-rc3: UInt64 `==` goes through Std.LinearOrderPackage (private instance); Nat keeps instBEqOfDecidableEq
+BEQ = (" @ @ @ @ c BEq.beq.{0} c UInt64 @ @ c Std.PreorderPackage.toBEq.{0} c UInt64"
+       " @ @ c Std.LinearPreorderPackage.toPreorderPackage.{0} c UInt64"
+       " @ @ c Std.LinearOrderPackage.toLinearPreorderPackage.{0} c UInt64"
+       " c _private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64")
+BEQN = (" @ @ @ @ c BEq.beq.{0} c Nat @ @ c instBEqOfDecidableEq.{0} c Nat c instDecidableEqNat")
 P += [" @ @ @ @ @ c ite.{1}", " @ @ @ c Eq.{1} c Bool" + BEQ, " c Bool.true @ @ c instDecidableEqBool" + BEQ,
       " c Bool.true", " @ @ @ @ c LT.lt.{0} c UInt64 c instLTUInt64", " @ @ c UInt64.decLt",
       " @ @ @ @ @ c Prod.casesOn.{1,0,0}", " @ @ @ @ c Prod.mk.{0,0}", " @ c List.nil.{0} c UInt8", " c bnew"]
 P += [f" c {n}" for n in ["len'", "rd", "len", "put", "bnew", "bsize", "bget", "bset", "bpush"]]
 P += [" @ @ @ @ c Nat.casesOn.{1} \\ c Nat", " \\ c Nat", " #", " n", " ", "R\n", " !"]
-BEQN = BEQ.replace("UInt64", "Nat")
 P += [" @ @ @ c Eq.{1} c Bool" + BEQN, " c Bool.true @ @ c instDecidableEqBool" + BEQN,
       " @ @ @ @ c LT.lt.{0} c Nat c instLTNat", " @ @ c Nat.decLt"]
 # phrases E writes as ` !<id>` (S-compact; expand.py restores S): the long fixed ones
@@ -28,7 +32,7 @@ def words(s):
     return w
 rows = []
 for i, s in enumerate(P):
-    w = words(s); assert len(w) <= 32
+    w = words(s); assert len(w) <= 48 and (len(w) <= 32 or i in ABBREV)
     inner = " else ".join(f"if j == {k} then {v}" for k, v in enumerate(w)) + " else 0"
     rows.append(f"  if i == {i} then ({inner})")
 body = "\n  else ".join(r.strip() for r in rows) + "\n  else 0"
