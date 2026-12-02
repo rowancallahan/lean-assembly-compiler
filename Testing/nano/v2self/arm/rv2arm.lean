@@ -72,18 +72,18 @@ def b4 (d i h : UInt64) : UInt64 := k15 ||| (h * k17) ||| (i <<< 5) ||| d
 def b5 (t f : UInt64) : UInt64 := k16 ||| ((f &&& 524287) <<< 5) ||| t
 -- the padding word: add x16, x16, #0
 def k0 : UInt64 := 2432696848
--- ALU op number (Gen's BIN: add 1 sub 2 mul 3 and 4 or 5 sll 6 srl 7 xor 8 divu 9 remu 10) of an R-type word, 0 if none
+-- ALU op number (Gen's BIN: add 1 sub 2 mul 3 and 4 or 5 sll 6 srl 7 xor 8) of an R-type word, 0 if none
 def b1 (f3 f7 : UInt64) : UInt64 :=
   if f7 == 0 then
     if f3 == 0 then 1 else if f3 == 7 then 4 else if f3 == 6 then 5 else if f3 == 1 then 6
     else if f3 == 5 then 7 else if f3 == 4 then 8 else 0
   else if f7 == 32 then (if f3 == 0 then 2 else 0)
-  else if f7 == 1 then (if f3 == 0 then 3 else if f3 == 5 then 9 else if f3 == 7 then 10 else 0) else 0
--- the A64 register-form base of ALU op c (9: udiv)
+  else if f7 == 1 then (if f3 == 0 then 3 else 0) else 0
+-- the A64 register-form base of ALU op c
 def b2 (c : UInt64) : UInt64 :=
   if c == 1 then 2332033024 else if c == 2 then 3405774848 else if c == 3 then 2600485888
   else if c == 4 then 2315255808 else if c == 5 then 2852126720 else if c == 6 then 2596282368
-  else if c == 7 then 2596283392 else if c == 9 then 2596276224 else 3388997632
+  else if c == 7 then 2596283392 else 3388997632
 -- b.cond condition of an RV branch funct3 (beq 0 -> eq 0, bne 1 -> ne 1, bltu 6 -> lo 3, bgeu 7 -> hs 2, blt 4 -> lt 11),
 -- 99 if none
 def b3 (f3 : UInt64) : UInt64 :=
@@ -115,8 +115,7 @@ def c0 (v i n : UInt64) : UInt64 :=
   else if p == 51 then
     if b1 f (v >>> 25) == 0 then 0 else
     if u2 (o3 v) == 0 then 0 else
-    if u2 (o4 v) == 0 then 0 else
-    if b1 f (v >>> 25) - 9 < 2 then (if o3 v == 0 then 0 else if o4 v == 0 then 0 else u2 (o1 v)) else u2 (o1 v)
+    if u2 (o4 v) == 0 then 0 else u2 (o1 v)
   else if p == 99 then
     if b3 f == 99 then 0 else
     if u2 (o3 v) == 0 then 0 else
@@ -178,8 +177,7 @@ def d3 (x : List UInt8) (o : List UInt8) (c t s f : UInt64) : List UInt8 :=
   if f < 4096 then y1 x o t (a7 g (y0 t) (u0 s) f) else y2 x o t (d1 s f) (a7 g (y0 t) 16 0)
 -- an operand register: x0 is x17, which the block zeroes first (`movz x17, #0`); register 31 is never emitted
 def z1 (r : UInt64) : UInt64 := if r == 0 then 17 else u0 r
--- J alu op rd a b (mul = madd d, a, b, x17 with x17 = 0; divu 9: cbz b,+3; udiv; b +2; sub d, b, #1;
--- remu 10: udiv x16, a, b; movz x17, #0; madd x16, x16, b, x17; sub d, a, x16 -- both need a, b != x0, checked by c0)
+-- J alu op rd a b (mul = madd d, a, b, x17 with x17 = 0)
 def d6 (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
   let r := o1 v;
   let a := o3 v;
@@ -187,8 +185,6 @@ def d6 (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
   let p := b1 (o2 v) (v >>> 25);
   let w1 := a3 (b2 p) (u0 r) (z1 a) (z1 b);
   if r == 0 then e0 x o else
-  if p == 9 then e4 x o (b5 (u0 b) 3) (a3 (b2 9) (u0 r) (u0 a) (u0 b)) (a8 335544320 2) (a2 (u0 r) (u0 b) 1) else
-  if p == 10 then e4 x o (a3 (b2 9) 16 (u0 a) (u0 b)) (a0 17 0) (a3 (b2 3) 16 16 (u0 b)) (a3 (b2 2) (u0 r) (u0 a) 16) else
   if a == 0 then e2 x o (a0 17 0) w1 else
   if b == 0 then e2 x o (a0 17 0) w1 else
   if p == 3 then e2 x o (a0 17 0) w1 else e1 x o w1

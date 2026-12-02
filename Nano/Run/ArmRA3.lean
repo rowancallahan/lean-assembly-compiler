@@ -80,7 +80,7 @@ theorem encG_lt (j : J) (hj : GoodX j) : (encG j).toNat < 2 ^ 32 := by
     omega
   | alu op rd a b =>
     obtain ⟨hd, ha, hb, ho1, ho2⟩ := hj
-    obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op ho1 ho2
+    obtain ⟨f5, f6⟩ := aluF_lt op ho1 ho2
     have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
       (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
     rw [tU (by omega), tU (by omega), tU (by omega)] at this

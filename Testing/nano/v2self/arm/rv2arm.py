@@ -35,7 +35,7 @@ def decode(w):
         assert f3 in (0, 3), hex(w)
         return ('sd' if f3 == 3 else 'sb', rs2, rs1, simm)
     if op == 0x33:
-        alu = {(0, 0): 1, (0, 32): 2, (0, 1): 3, (7, 0): 4, (6, 0): 5, (1, 0): 6, (5, 0): 7, (4, 0): 8, (5, 1): 9, (7, 1): 10}
+        alu = {(0, 0): 1, (0, 32): 2, (0, 1): 3, (7, 0): 4, (6, 0): 5, (1, 0): 6, (5, 0): 7, (4, 0): 8}
         return ('alu', alu[(f3, f7)], rd, rs1, rs2)
     if op == 0x63:
         o = sx((w >> 31) << 12 | (w >> 7 & 1) << 11 | (w >> 25 & 63) << 5 | (w >> 8 & 15) << 1, 13)
@@ -67,7 +67,6 @@ def subi(d, n, imm): assert 0 <= imm < 4096 and d != 31 and n != 31; return 0xD1
 def rr(base, d, n, m): assert 31 not in (d, n, m); return base | m << 16 | n << 5 | d
 ADD, SUB, AND, ORR, EOR, LSLV, LSRV, MUL = 0x8B000000, 0xCB000000, 0x8A000000, 0xAA000000, 0xCA000000, \
     0x9AC02000, 0x9AC02400, 0x9B004400                                                     # MUL = madd .., x17 (= 0)
-UDIV = 0x9AC00800                                                                          # udiv (x / 0 = 0)
 def subs(n, m): return rr(0xEB000000, S0, n, m)                                          # subs x16, n, m (sets NZCV)
 def ldr(t, n, off): assert off % 8 == 0 and 0 <= off < 32768 and t != 31; return 0xF9400000 | off // 8 << 10 | n << 5 | t
 def str_(t, n, off): assert off % 8 == 0 and 0 <= off < 32768 and t != 31; return 0xF9000000 | off // 8 << 10 | n << 5 | t
@@ -126,12 +125,7 @@ def block(j, pc):
     elif k == 'alu':
         _, op, rd, a, bb = j
         R(rd); R(a); R(bb)
-        if op >= 9: assert a != 0 and bb != 0, 'divu/remu with an x0 operand'
-        if rd != 0 and op == 9:                          # divu: x / 0 = all ones; test b first (rd may be b)
-            out += [cbz(R(bb), 3), rr(UDIV, R(rd), R(a), R(bb)), b(2), subi(R(rd), R(bb), 1)]
-        elif rd != 0 and op == 10:                       # remu: a - (a / b) * b
-            out += [rr(UDIV, S0, R(a), R(bb)), movz(17, 0), rr(MUL, S0, S0, R(bb)), rr(SUB, R(rd), R(a), S0)]
-        elif rd != 0:
+        if rd != 0:
             if op == 3: Z(0, out)                        # madd's addend: x17 = 0
             out.append(rr({1: ADD, 2: SUB, 3: MUL, 4: AND, 5: ORR, 6: LSLV, 7: LSRV, 8: EOR}[op], R(rd), Z(a, out), Z(bb, out)))
     elif k in ('slli', 'srli'):

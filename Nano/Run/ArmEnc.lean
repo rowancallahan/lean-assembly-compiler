@@ -78,12 +78,11 @@ def cbz (t : Nat) (f : Int) : Nat := 0xB4000000 + mo f 19 * 2^5 + t
 def brR (n : Nat) : Nat := 0xD61F0000 + n * 2^5
 /-- `add x16, x16, #0` -/
 def PAD : Nat := addi 16 16 0
-/-- the register ALU, Gen's BIN numbering: add 1, sub 2, mul 3 (`madd …, x17`), and 4, orr 5, lslv 6, lsrv 7, eor 8,
-udiv 9 (A4; J's op 9/10 blocks use it) -/
+/-- the register ALU, Gen's BIN numbering: add 1, sub 2, mul 3 (`madd …, x17`), and 4, orr 5, lslv 6, lsrv 7, eor 8 -/
 def aluC (op : Nat) : Nat :=
   match op with
   | 1 => 0x8B000000 | 2 => 0xCB000000 | 3 => 0x9B004400 | 4 => 0x8A000000 | 5 => 0xAA000000
-  | 6 => 0x9AC02000 | 7 => 0x9AC02400 | 9 => 0x9AC00800 | _ => 0xCA000000
+  | 6 => 0x9AC02000 | 7 => 0x9AC02400 | _ => 0xCA000000
 /-- x16 := x[rs] + f (rs ≠ x0, |f| < 4096) -/
 def addr16 (rs : Nat) (f : Int) : Nat := if f < 0 then subi 16 (armReg rs) f.natAbs else addi 16 (armReg rs) f.toNat
 def pad4 (l : List Nat) : List Nat := l ++ List.replicate (4 - l.length) PAD
@@ -115,13 +114,7 @@ def body : J → List Nat
   | .sb r2 r1 f =>
     zpre r2 ++ if 0 ≤ f ∧ f < 4096 then [strb (opR r2) (armReg r1) f.toNat] else [addr16 r1 f, strb (opR r2) 16 0]
   | .alu op rd a b =>
-    if rd = 0 then [] else
-    -- A4 divu (x / 0 = all ones): test the divisor first (rd may be it), `sub d, m, #1` = −1 when it is 0
-    if op = 9 then [cbz (armReg b) 3, rr (aluC 9) (armReg rd) (armReg a) (armReg b), bB 2, subi (armReg rd) (armReg b) 1]
-    -- A4 remu: a − (a / b)·b (b = 0: a)
-    else if op = 10 then [rr (aluC 9) 16 (armReg a) (armReg b), movz 17 0, rr (aluC 3) 16 16 (armReg b),
-      rr (aluC 2) (armReg rd) (armReg a) 16]
-    else zpre (if a = 0 ∨ b = 0 ∨ op = 3 then 0 else 1) ++ [rr (aluC op) (armReg rd) (opR a) (opR b)]
+    if rd = 0 then [] else zpre (if a = 0 ∨ b = 0 ∨ op = 3 then 0 else 1) ++ [rr (aluC op) (armReg rd) (opR a) (opR b)]
   | .slli rd rs sh => if rd = 0 then [] else zpre rs ++ [movz 16 sh, rr 0x9AC02000 (armReg rd) (opR rs) 16]
   | .srli rd rs sh => if rd = 0 then [] else zpre rs ++ [movz 16 sh, rr 0x9AC02400 (armReg rd) (opR rs) 16]
   | .beq a b o =>
@@ -151,7 +144,7 @@ def armOK (n pc : Nat) : J → Bool
   | .addi rd rs i => mapped rs && mapped rd && imm12 i
   | .ld rd rs f | .lbu rd rs f => rs != 0 && mapped rs && mapped rd && imm12 f
   | .sd r2 r1 f | .sb r2 r1 f => r1 != 0 && mapped r1 && mapped r2 && imm12 f
-  | .alu op rd a b => 1 ≤ op && op ≤ 10 && mapped a && mapped b && mapped rd && (op ≤ 8 || (a != 0 && b != 0))
+  | .alu op rd a b => 1 ≤ op && op ≤ 8 && mapped a && mapped b && mapped rd
   | .slli rd rs sh | .srli rd rs sh => sh < 64 && mapped rs && mapped rd
   | .beq a b o | .bne a b o | .bltu a b o | .bgeu a b o | .blt a b o =>
     mapped a && mapped b && 0 ≤ (pc : Int) + o && (pc : Int) + o < n && -65535 ≤ o && o ≤ 65535

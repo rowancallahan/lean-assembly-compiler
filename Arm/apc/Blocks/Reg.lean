@@ -142,26 +142,6 @@ theorem dm_lsrv (hK : w &&& 0xFFE0FC00#32 = 0x9AC02400#32) (hd : (fd w).toNat < 
   have := rd_gpr t hn; have := rd_gpr t hm
   evs
 
-theorem dec_udiv (hK : w &&& 0xFFE0FC00#32 = 0x9AC00800#32) (hd : (fd w).toNat < 31) (hn : (fn w).toNat < 31)
-    (hm : (fm w).toNat < 31) :
-    Arm64.decode w = some (.dataProc2 .W64 .UDIV (.gpr (fd w)) (.gpr (fn w)) (.gpr (fm w))) := by
-  decsym hK
-  simp only [fromZR' hd, fromZR' hn, fromZR' hm]
-  rfl
-
-/-- **`udiv xd, xn, xm`** (A4; x / 0 = 0, as BitVec's `/`) -/
-theorem dm_udiv (hK : w &&& 0xFFE0FC00#32 = 0x9AC00800#32) (hd : (fd w).toNat < 31) (hn : (fn w).toNat < 31)
-    (hm : (fm w).toNat < 31) (h : At t w) :
-    ∃ t', Arm64.Step Pg t t' ∧
-      abs t' = (abs t).setX (fd w).toNat ((abs t).x (fn w).toNat / (abs t).x (fm w).toNat) ∧
-      Post t t' (t.pc + 4) t.mem := by
-  refine wr1 hd (dec_udiv hK hd hn hm) h ?_
-  have := rd_gpr t hn; have := rd_gpr t hm
-  evs
-  split
-  · next h => rw [h, BitVec.udiv_zero]
-  · rfl
-
 theorem dec_madd (hK : w &&& 0xFFE08000#32 = 0x9B000000#32) (hd : (fd w).toNat < 31) (hn : (fn w).toNat < 31)
     (hm : (fm w).toNat < 31) (ha : (fa w).toNat < 31) :
     Arm64.decode w = some (.dataProc3 .W64 .MADD (.gpr (fd w)) (.gpr (fn w)) (.gpr (fm w)) (.gpr (fa w))) := by
