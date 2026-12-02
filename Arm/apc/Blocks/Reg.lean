@@ -158,6 +158,9 @@ theorem dm_udiv (hK : w &&& 0xFFE0FC00#32 = 0x9AC00800#32) (hd : (fd w).toNat < 
   refine wr1 hd (dec_udiv hK hd hn hm) h ?_
   have := rd_gpr t hn; have := rd_gpr t hm
   evs
+  split
+  · next h => rw [h, BitVec.udiv_zero]
+  · rfl
 
 theorem dec_madd (hK : w &&& 0xFFE08000#32 = 0x9B000000#32) (hd : (fd w).toNat < 31) (hn : (fn w).toNat < 31)
     (hm : (fm w).toNat < 31) (ha : (fa w).toNat < 31) :
