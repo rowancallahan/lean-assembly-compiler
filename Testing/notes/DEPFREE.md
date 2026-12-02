@@ -658,6 +658,17 @@ calls, also needs structural equality.
    - Estimate: about 300 lines on top of `y8`'s proof, more than `y8` itself because `R` now quantifies over a
      growing arena.
 
+**Progress.**
+* Part 1 (`eqL`) is done, 2026-12-02: `bridge/Depfree/LevelEq.lean`, `y9`.
+  - `y9_sound`: `LvIn` for both nodes, `Inj nms`, bounds, and `y9 n s k 0 i j ≠ U` give
+    `(y9 … == 1) = decide (l = r)`. Standard axioms, no warnings.
+  - `emitXs` ACCEPTS `[…, y8, y9, m]` (SubsetCheck).
+  - Differential test (`DiffLevel.diff9`, all pairs of 600 levels of depth ≤ 2, fuel 100000 and 3): 697,896 agree,
+    0 differ, 22,104 U (the fuel-3 runs).
+  - Cost: 280 lines, about 15 min. The `y8` pattern (`S`/`G`/`apply_ite`, irreducible `Step`, `first` over the
+    transition lemmas) carried over unchanged.
+  - Not yet in `nk_lean`. Add `LevelEq.lean` to `NK_FILES` at the rc3 regeneration, like `y8`.
+
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 

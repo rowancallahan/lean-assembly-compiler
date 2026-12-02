@@ -1,4 +1,4 @@
-import Depfree.LevelLeq
+import Depfree.LevelEq
 /-! DEPFREE M1 differential test (NOT a proof): `z1` against con-leche's `Level.isNeverZero` on every node of
 arenas built from all levels up to depth 3 over params `u`, `v`. Test-only encoder (Lean side). -/
 open ConLeche
@@ -120,3 +120,20 @@ def diff8 : Nat × Nat × Nat × Nat := Id.run do
           else if c == some (v == 1) then ok := ok + 1 else bad := bad + 1
   (ok, bad, und, nn)
 #eval diff8
+
+/-- `y9` against `Level` equality (`decide (l = r)`), on all pairs of 600 levels of depth ≤ 2, both arena orders;
+fuel 100000 and 3 (U expected when fuel runs out) -/
+def diff9 : Nat × Nat × Nat := Id.run do
+  let nms := [nmU, nmV]
+  let ls := (lvls 2).take 600
+  let mut ok := 0; let mut bad := 0; let mut und := 0
+  for l in ls do
+    for r in ls do
+      let (a, i) := encL nms l []
+      let (a, j) := encL nms r a
+      for fu in [100000, 3] do
+        let v := y9 fu a [] 0 i j
+        if v == 18446744073709551615 then und := und + 1
+        else if (v == 1) == decide (l = r) then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und)
+#eval diff9
