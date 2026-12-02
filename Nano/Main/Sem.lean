@@ -46,7 +46,8 @@ def setSlots (env : List W) (k : Nat) (vs : List W) : Except Stop (List W) :=
 def binop (op : Nat) (a b : UInt64) : Except Stop UInt64 :=
   match op with
   | 1 => .ok (a + b) | 2 => .ok (a - b) | 3 => .ok (a * b) | 4 => .ok (a &&& b) | 5 => .ok (a ||| b)
-  | 6 => .ok (a <<< b) | 7 => .ok (a >>> b) | 8 => .ok (a ^^^ b) | _ => .error .stuck
+  | 6 => .ok (a <<< b) | 7 => .ok (a >>> b) | 8 => .ok (a ^^^ b)
+  | 9 => .ok (a / b) | 10 => .ok (a % b) | _ => .error .stuck
 
 def push (κ : Nat) (l : List UInt64) (v : UInt64) : Except Stop (List W) :=
   if l.length < κ then .ok [.b (l ++ [v])] else .error .cap

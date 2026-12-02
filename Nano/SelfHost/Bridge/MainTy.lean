@@ -33,7 +33,7 @@ mutual
 inductive TyN (D : List Sig) : List (Option Kd) → Option (List Kd) → Nd → List Kd → Prop
   | const {Γ S v} : TyN D Γ S (.const v) [.w]
   | loc {Γ S s w ks} : known Γ s w ks → TyN D Γ S (.loc s w) ks
-  | bin {Γ S op a b} : 1 ≤ op → op ≤ 8 → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
+  | bin {Γ S op a b} : 1 ≤ op → op ≤ 10 → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
   | ite {Γ S c a b t e ks} : (c = 1 ∨ c = 2) → TyN D Γ none a [.w] → TyN D Γ none b [.w] →
       TyN D Γ S t ks → TyN D Γ S e ks → TyN D Γ S (.ite c a b t e) ks
   | letE {Γ S s w v b vs ks} : TyN D Γ none v vs → vs.length = w → s + w ≤ Γ.length →
@@ -141,7 +141,7 @@ theorem val_ok {ks r} (h : OutOK none ks r) : val r ≠ .error .stuck ∧ ∀ v,
   · obtain ⟨_, h, _⟩ := h3 _ rfl; cases h
   · simp_all
 
-theorem binop_ok (op : Nat) (x y : UInt64) (h1 : 1 ≤ op) (h2 : op ≤ 8) : binop op x y ≠ .error .stuck := by
+theorem binop_ok (op : Nat) (x y : UInt64) (h1 : 1 ≤ op) (h2 : op ≤ 10) : binop op x y ≠ .error .stuck := by
   unfold binop; split <;> simp_all <;> omega
 
 theorem setK_loop0 (sk : List Kd) (n : Nat) :

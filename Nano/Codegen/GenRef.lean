@@ -122,7 +122,10 @@ theorem pi_bpush (v : UInt64) : PI (fun o => bpush o v) := by intro o; simp [em,
 theorem pi_g21 : PI g21 := by intro o; simp [em, g21, bpush, bsize]
 theorem pi_g22 (d) : PI (fun o => g22 o d) := by intro o; simp [em, g22, bpush, bsize]
 theorem pi_g23 (d v) : PI (fun o => g23 o d v) := by intro o; unfold g23; split <;> simp [em, bpush]
-theorem pi_g31 (p) : PI (fun o => g31 o p) := by intro o; simp [em, g31, g30, bpush]
+theorem pi_g31 (p) : PI (fun o => g31 o p) := by
+  intro o; unfold g31 g30; by_cases h9 : p = 9 <;> simp [h9, em, bpush]
+theorem g31_len (o : Buf) (p : UInt64) : (g31 o p).length ≤ o.length + 8 := by
+  unfold g31 g30; by_cases h9 : p = 9 <;> simp [h9, bpush]
 theorem pi_comp {F G : Buf → Buf} (hF : PI F) (hG : PI G) : PI (fun o => G (F o)) := by
   intro o
   have e1 := hF o; have e2 := hG (F o)
@@ -742,7 +745,7 @@ theorem v_bin {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
   simp only at e
   rw [e]
   by_cases hbig : 2 ^ 24 ≤ (s3.o ++ em (fun o => g31 o (tg K.X (i + 1))) s3.o.length).length
-  · exact Reach.toobig ⟨hbig, by have := hI3.ol; have := em_le (fun o => g31 o (tg K.X (i + 1))) s3.o.length 5 (fun o => by simp [g31, g30, bpush]); simp; omega⟩
+  · exact Reach.toobig ⟨hbig, by have := hI3.ol; have := em_le (fun o => g31 o (tg K.X (i + 1))) s3.o.length 8 (fun o => g31_len o _); simp; omega⟩
   have ho : s3.o = s.o ++ ca ++ cb := by rw [ho3, ho2]
   have hI4 := inv_mk hI3 (g15 s3.r 6 L.length.toUInt64) s3.k (s3.o ++ em (fun o => g31 o (tg K.X (i + 1))) s3.o.length) L
     (fun j a b => by simp only [g15]; rw [rget _ hI3.rl 6 j _ (by decide), if_neg (Ne.symm b)])
