@@ -33,6 +33,11 @@ def jk : J → UInt64
   | .jalr _ _ => 14
   | .blt _ _ _ => 0
 
+/-- A4: `jk` of an alu is 8 or 0 (ops 9, 10 rejected); simp splits the test so other kinds' cases close -/
+@[simp] theorem ite8_eq (p : Prop) [Decidable p] (k : UInt64) :
+    ((if p then (8 : UInt64) else 0) = k) ↔ (p ∧ 8 = k) ∨ (¬p ∧ 0 = k) := by
+  by_cases h : p <;> simp [h]
+
 /-- field A (`e21`): the destination; the source register of `sd` / `sb`; the first operand of a branch -/
 def jA : J → UInt64
   | .addi d _ _ => d.toUInt64

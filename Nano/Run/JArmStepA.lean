@@ -195,7 +195,8 @@ theorem stepAt_3 : StepAt 3 := by
   cases j <;> try (simp [jk] at k; done)
   rename_i op d x y
   obtain ⟨⟨hd', hx', hy', ho1, ho2⟩, -⟩ := hj
-  simp only [jA, jB, jC, jop] at a1 a2 a3 a4
+  have h8 : op ≤ 8 := by simp [jk] at k; exact k
+  simp only [jA, jB, jC, jop, h8, if_true] at a1 a2 a3 a4
   rw [e37_3, a1, a2, a3] at he
   obtain ⟨he1, he3⟩ := mul_ne he
   obtain ⟨he1, he2⟩ := mul_ne he1
@@ -203,7 +204,7 @@ theorem stepAt_3 : StepAt 3 := by
   have m2 := e39_ne B hx' he2
   have m3 := e39_ne B hy' he3
   refine ⟨.alu op d x y, rfl, rfl, ?_, rfl, rfl, ?_, rfl, ?_, ?_⟩
-  · simp only [NTm.ok, m1, m2, m3, Bool.true_and]
+  · simp only [NTm.ok, m1, m2, m3, Bool.true_and]; exact decide_eq_true h8
   · unfold NTm.alen
     simp only [NTm.a]
     split <;> simp
