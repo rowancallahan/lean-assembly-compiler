@@ -834,9 +834,13 @@ the node itself. Mirroring a cutoff is optional, since it is semantically the id
 
 **PropWhen (step 2, about 400–600 lines, the main RISK).**
 * nk keeps a pool of sorted id lists (`never` is a distinguished word).
-* The proof goes through the type's PUBLIC API only (`ifAllZero`, `never`, `inter`, `bindZ`, `ifAllZero_eq_iff`).
-  If the API cannot state "this datum is `ifAllZero ps`" for an arbitrary datum, M2 needs a con-leche-side
-  accessor lemma. Check this before coding; it is an upstream request, not ours to add.
+* The proof goes through the type's PUBLIC API only. CHECKED 2026-12-02, and it is sufficient:
+  - `toList`/`toList?` and `sorted_toList` are public;
+  - `ifAllZero_toList : pw ≠ never → ifAllZero pw.toList = pw`;
+  - also `eq_of_toList`, `casesZ`, `canon`/`merge` (public, sorted by `Name.cmp`).
+
+  So every datum is `never` or `ifAllZero` of a `Name.cmp`-sorted list. Encode it as the sorted id list; no
+  upstream request is needed.
 * Functions: `zeronessOf` (tabulation over the level arena), `inter`, `substPW`.
 
 **One generic rebuild machine (step 3, about 700–900 lines, as `y12`).**
@@ -872,6 +876,17 @@ belong to M3.
 original 15–25 d.
 * Coverage on tinyg (M0) decides what can stay `U`. `instantiateRevP` and `abstractRangeP` should be confirmed as
   hot before they are done.
+
+* **HANDOFF (2026-12-02, DEPFREE-3, context long).**
+  - M1 is complete except the two items moved to M2 (above). Latest commits: `y12_sound` b9c0e24, `q17` a6dd474,
+    and the M2 plan.
+  - Build: `cd bridge && lake build Depfree.LevelEquiv` builds everything. Elan was installed by hand
+    (`~/.elan`), and `lake build ConLeche.Verify.Level` / `Nano.Expr.ExprSpec` are needed for LevelEquiv /
+    SubsetCheck.
+  - Next: M2 step 1, the Expr arena, starting with the interning-order obligation. Before coding,
+    confirm the hot `P` ops from M0's callgrind data (`Testing/depfree/m0/calls.json`).
+  - Still pending (HALT): rc3 switch of `nk_fe.sh` and `NK_FILES` += LevelLeq, LevelEq, LevelSS, LevelLeqFull,
+    LevelEquiv; regenerate the certificate.
 
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
