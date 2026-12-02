@@ -724,15 +724,18 @@ calls, also needs structural equality.
     `[…, s13, y12, m]`.
   - Differential test `diff12 25` (pairs of the first 25 distinct simplified levels, d ∈ {-1,0,1}, fuel 10000 and 3):
     2,601 agree, 0 differ, 0 cases of U against a verdict, 1,149 both none.
-  - **PERFORMANCE DEFECT, fix before the proof.** `s11`/`s13` run `z3`/`z6` over the WHOLE arena and copy the
-    whole result back, so the arena can double on every `byCases` (`diff12 120` did not finish in 10 min). Fix:
-    extract `x`'s subtree into a fresh arena first.
-    - mark: a descending pass from `x` with `bset`;
-    - compact: an ascending pass with a remap table.
+  - **Performance defect: FIXED (2026-12-02).** `s11`/`s13` used to copy the whole arena back, so the arena could
+    double per `byCases`. Now `e14` first extracts `x`'s subtree into a fresh arena:
+    - `y16`: a zero buffer;
+    - `y14`: a descending mark pass with `bset`;
+    - `y15`: an ascending compaction with a remap table.
 
-    Then run `z3`/`z6` on the small arena and copy back only that. Proof: the mark-pass invariant ("marked ⇒
-    children marked", for indices above the cursor), then an ascending invariant "marked `k` with `LvAt a k l` ⇒
-    `LvAt b remap[k] l`". Estimate: about 200 lines. `s11_ok`'s statement is unchanged.
+    `diff12 120`: 47,511 agree, 0 differ, 0 cases of U against a verdict, 38,889 both none, in about 20 s. It did not
+    finish in 10 min before the fix.
+  - Proof of `e14_ok` (std axioms): a `Sub` predicate (nodes of `x`'s tree); `MI` (tree nodes at or above the cursor
+    are marked, with marked children; `MI.step`, `y14_ok`); `CI` (tree nodes below the cursor have their copy;
+    `CI.step`, `y15_ok`). `s11_ok`'s statement is unchanged; its proof gained the extraction step. `LevelSS.lean`
+    is now 708 lines (about 340 of them for `e14`, about 1 h).
   - Then the `y12` proof, per the part-3 design above.
   - A hypothesis needed by `y12`'s proof: `nms.length < 2^64 - 1`, so no param id is `U` (mode 2 uses `U` as "no
     param").

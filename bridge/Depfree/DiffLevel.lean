@@ -177,4 +177,4 @@ def diff12 (N : Nat) : Nat × Nat × Nat × Nat := Id.run do
             if c.isNone then nn := nn + 1 else und := und + 1
           else if c == some (v == 1) then ok := ok + 1 else bad := bad + 1
   (ok, bad, und, nn)
-#eval diff12 25
+#eval diff12 120

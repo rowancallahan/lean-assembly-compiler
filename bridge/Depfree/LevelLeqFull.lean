@@ -15,9 +15,11 @@ set_option linter.unusedVariables false
 -- nk:begin
 def s13 (a : Buf) (na x : UInt64) : Buf × UInt64 × UInt64 :=
   if bsize a < 1099511627776 then
-    (let (q, g) := z6 4294967296 a bnew bnew 0 0;
-      if x < bsize q then
-        (let y := bget q x;
+    (let (a1, x1) := e14 a na x;
+      if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
+      let (q, g) := z6 4294967296 a1 bnew bnew 0 0;
+      if x1 < bsize q then
+        (let y := bget q x1;
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 4294967296 a g na 0 na;
