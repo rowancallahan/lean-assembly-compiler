@@ -34,7 +34,8 @@ theorem t0_ok (x o : List UInt8) (j : J) (n i : Nat) (hj : JOK j) (hok : armOK n
   | alu op rd a b =>
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
     obtain ⟨h1, h2, h3, h4, h5⟩ := hg
-    obtain ⟨h4', h5', ma, mb, md⟩ := hok; exact t0_alu x o op rd a b h4' h5' h1 h2 h3 md ma mb
+    obtain ⟨-, -, ma, mb, md, hx⟩ := hok; exact t0_alu x o op rd a b h4 h5 h1 h2 h3 md ma mb
+      (by simpa only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, bne_iff_ne, ne_eq] using hx)
   | slli rd rs sh =>
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
     obtain ⟨h1, h2, h3⟩ := hg
@@ -162,7 +163,7 @@ theorem c0_sb (r2 r1 : Nat) (f : Int) (i n : Nat) (hg : GoodX (.sb r2 r1 f))
 theorem c0_alu (op rd a b : Nat) (i n : Nat) (hg : GoodX (.alu op rd a b))
     (h : RA.c0 (encG (.alu op rd a b)) i.toUInt64 n.toUInt64 = 1) : armOK n i (.alu op rd a b) = true := by
   obtain ⟨hd, ha, hb, ho1, ho2⟩ := hg
-  obtain ⟨f5, f6⟩ := aluF_lt op ho1 ho2
+  obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := alu_facts op ho1 ho2
   have hV := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
     (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
   rw [tU (by omega), tU (by omega), tU (by omega)] at hV
@@ -173,18 +174,17 @@ theorem c0_alu (op rd a b : Nat) (i n : Nat) (hg : GoodX (.alu op rd a b))
     o3_eq (r := a) (by omega), o4_eq (r := b) (by omega),
     show (25 : UInt64) = (25 : Nat).toUInt64 from rfl, shr_eq (r := (aluF op).1.toNat) (by omega) (by omega),
     show (aluF op).2.toNat.toUInt64 = (aluF op).2 from u64 (tU (by omega)),
-    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), u2_eq hd, u2_eq ha, u2_eq hb] at h
-  by_cases h8 : op ≤ 8
-  · obtain ⟨f1, -, -, -, -, -, -⟩ := alu_facts op ho1 h8
-    rw [f1] at h
-    simp only [p51, show ((51:Nat).toUInt64 == 51) = true from rfl, show ((1 : UInt64) == 0) = false from rfl, if_true,
-      Bool.false_eq_true, if_false] at h
-    simp only [armOK, Bool.and_eq_true, decide_eq_true_eq]
-    by_cases e0 : mapped a = true <;> by_cases e1 : mapped b = true <;> by_cases e2 : mapped rd = true <;> simp_all
-  · rw [b1_910 op (by omega)] at h
-    simp only [p51, show ((51:Nat).toUInt64 == 51) = true from rfl, show ((0 : UInt64) == 0) = true from rfl,
-      Bool.false_eq_true, if_false, if_true] at h
-    exact absurd h (by decide)
+    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), f1, u2_eq hd, u2_eq ha, u2_eq hb,
+    beq0 (r := a) (by omega), beq0 (r := b) (by omega)] at h
+  simp only [p51, show ((51:Nat).toUInt64 == 51) = true from rfl, show ((1 : UInt64) == 0) = false from rfl, if_true,
+    Bool.false_eq_true, if_false] at h
+  have hr : (op.toUInt64 - 9 < 2) = (op = 9 ∨ op = 10) := propext (by
+    rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+  simp only [hr] at h
+  simp only [armOK, Bool.and_eq_true, decide_eq_true_eq]
+  by_cases e0 : mapped a = true <;> by_cases e1 : mapped b = true <;> by_cases e2 : mapped rd = true <;>
+    by_cases e3 : op = 9 ∨ op = 10 <;> by_cases ea : a = 0 <;> by_cases eb : b = 0 <;> simp_all <;> omega
 
 theorem c0_sh (f3 : Nat) (hf : f3 = 1 ∨ f3 = 5) (rd rs sh : Nat) (i n : Nat) (hd : rd < 32) (hs : rs < 32) (hh : sh < 64)
     (h : RA.c0 (C.g2 C.g_19 f3.toUInt64 rd.toUInt64 rs.toUInt64 sh.toUInt64) i.toUInt64 n.toUInt64 = 1) :

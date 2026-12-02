@@ -133,6 +133,7 @@ the hypotheses grouped (`emitXs src = .ok o ∧ Close.PreludeOk pre envPre`; the
 `JointCloseDM.joint_close_dm`, `nano_correct_dm` = the `_loaded` forms at `Proven.Top.armDM`, `compileNano`
 (H := `C_correct_native_release_armDM`); `JointCloseSail.joint_close_sail`, `nano_correct_sail` = the plain forms at
 `Proven.Top.armSail` (H := `C_correct_native_release_armSail`).
+Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0). ARM is proved against DeepMind only from then on (Testing/TRUST.md, "Policy").
 Their hypotheses are exactly: `hemit : emitXs src = .ok o` and `hpre : Close.PreludeOk pre envPre`.
 
 Evaluable forms at caller-given fuels `{K kf}` (kept; no `∃ kf` in the conclusion):

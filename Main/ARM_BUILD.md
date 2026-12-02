@@ -1,10 +1,13 @@
-# Building the ARM joint theorems (JointCloseDM, JointCloseSail) on Lean 4.35.0-rc3
+# Building the ARM joint theorem (JointCloseDM) on Lean 4.35.0-rc3
+
+Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0).
+The file and the Sail libraries stay in-tree; they are not a required target and are not expected to build after 051035f0.
 
 The plain `Main/lakefile.toml` + `Main/lake-manifest.json` are ARM-free: `lake build Joint` needs only the repo and `bridge/.lake/packages/con-leche`.
 The ARM versions use a second lakefile and an explicit package file, so the shared manifest is never rewritten:
 
     cd Main
-    lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM JointCloseSail
+    lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM
 
 Measured (S5, 4.35.0-rc3, branch keep_round1_final-green-arm): 1454 jobs, 0 errors; `#print axioms` of `JointCloseDM.joint_close_dm` and
 `JointCloseSail.joint_close_sail` = [propext, Classical.choice, Quot.sound]. The plain `lake build Joint` still passes (958 jobs).

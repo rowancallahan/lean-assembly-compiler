@@ -56,14 +56,12 @@ formula copied verbatim and run with `#eval`, Lean 4.34.1):
 | (2^64−1) / 3 | 6148914691236516864 | 6148914691236517205 |
 | (2^53+1) / 1 | 9007199254740992 | 9007199254740993 |
 
-Consequence: no theorem uses a division instruction on ARM. The A4 decision (coordinator, 2026-12-02) is that both ARM
-targets reject J's ops 9/10 (`armOK`, rv2arm `c0`, native `jk`), and `A64Sem` keeps ops ≤ 8. Upstream reporting is the
-owner's call. To revisit after the rc3 migration: check whether a model regenerated with current Sail / lean-sail still
-uses FakeReal for the integer divide.
-**Owner decision (2026-12-02).** The Sail ARM model stays unchanged, with this gap noted; a fix for it goes upstream later.
-Proofs of new ARM features (division first) target the DeepMind ARM model and RISC-V; Sail ARM keeps today's
-coverage (J ops ≤ 8). Planned after the rc3 migration: a DeepMind-only udiv / remainder path (per-target acceptance),
-designed and reported before it is implemented.
+**Policy (owner, 2026-12-02; supersedes the A4 decision (a)).** ARM is proved against the DeepMind model only; RISC-V
+against Sail RV. Sail ARM is no longer a required target. Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0).
+After that commit the Sail ARM proof files (Main/JointCloseSail.lean, Arm/proofs, Arm/sail) stay in-tree, outside the
+required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Division on ARM is proved on DeepMind:
+`A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`), rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10 (branch
+keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an upstream fix is the owner's call.
 
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**

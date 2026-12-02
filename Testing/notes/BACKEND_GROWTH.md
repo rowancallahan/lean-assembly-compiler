@@ -156,15 +156,15 @@ Pitfalls met (each cost a rebuild):
   branch-free, so `bin_run` stays an exact-step lemma. BIN's template is 8 J words for op 9 and 5 otherwise (`binL`); its
   value is `binR` (= Lean `/` for op 9).
 - Lean side: `Sem.binop` 9 = `/`, 10 = `%`; `binop_binR`; `TyN`/`OpV`/`SafeX`/`GoodW`/Gen `g36` admit BIN ops 1..10.
-- **ARM: both targets reject ops 9/10** (decision (a), 2026-12-02). The Sail ARM model's UDIV is computed in `Float`
-  (FakeReal), so it is wrong above 2^53 and unprovable; see TRUST.md "Known defect". `armOK` and rv2arm `c0` reject
-  (`b1 = 0`, `ArmRA.b1_910`); the native path rejects through `jk`/`jop`/`jC` = 0 (kind 0, as `blt` was before A2').
-  `A64Sem` is unchanged (ops ≤ 8). A DeepMind-only `udiv` (`dm_udiv`, `F_alu` op 9) and the ARM div/rem blocks
-  (`blk_div`/`blk_rem`, commits bed4bd5..3254b7f) stay in git history.
-- **Owner decision (2026-12-02):** Sail ARM stays as is (gap noted in TRUST.md: `Arm/model/Armv9/FakeReal.lean:6`,
-  `Instrs64.lean:34643`; (2^64−1)/1 → 9223372036854775807, (2^64−1)/3 → 6148914691236516864, (2^53+1)/1 →
-  9007199254740992); upstream fix later. New ARM features are proved on DeepMind + RISC-V. Follow-up after the rc3
-  migration: a DeepMind-only udiv/remainder path (option (c), per-target acceptance); design and report first.
+- ARM, first cut (decision (a), superseded): both ARM targets rejected ops 9/10, because the Sail ARM model's UDIV is
+  computed in `Float` (FakeReal: `Arm/model/Armv9/FakeReal.lean:6`, `Instrs64.lean:34643`), wrong above 2^53 and
+  unprovable (TRUST.md "Known defect").
+- **ARM policy (owner, 2026-12-02):** ARM is proved on DeepMind only, RISC-V on Sail RV; Sail ARM is frozen at
+  keep_round1_backend-divxor @ 051035f0 (`joint_close_sail` / `nano_correct_sail` / `nano_theorem_sail`). On
+  keep_round1_backend-armdiv: (a) rv2arm path: `A64Sem` alu op ≤ 9 with `udiv` (`dm_udiv`), blocks `blk_div`
+  (`cbz m,+3; udiv d,n,m; b +2; sub d,m,#1`) and `blk_rem` (`udiv x16,n,m; movz x17,0; madd x16,x16,m,x17;
+  sub d,n,x16`), `armOK` accepts 9/10 with a, b ≠ x0; (b) native JArm path: div/rem, designed and reported first;
+  (c) gates: S5 JointCloseDM + leanchecker, slot 6, both fixed points, test_arm, test_native, cross matrix.
 - Front end: no `^^^`, `/`, `%` tokens yet (§2(b)); the ops are reachable through the Lean-elaborator Expr entry.
 
 **Pitfalls met.**
