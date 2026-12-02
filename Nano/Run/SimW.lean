@@ -514,6 +514,12 @@ theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
   | sltu =>
     obtain ⟨t', hN⟩ := G.step_sltu hR.cfg hR.pc hok RD A B hi
     rw [xa, xb, ← sltu_bv] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
+  | divu =>
+    obtain ⟨t', hN⟩ := G.step_divu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← divu_bv] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
+  | remu =>
+    obtain ⟨t', hN⟩ := G.step_remu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← UInt64.toBitVec_mod] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 
 /-- **alu** (Gen's BIN numbering 1..8) -/
 theorem sim_aluW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)

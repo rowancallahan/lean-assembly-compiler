@@ -75,7 +75,8 @@ def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
 
 def aluf (op : Nat) (a b : UInt64) : UInt64 :=
   if op = 1 then a + b else if op = 2 then a - b else if op = 3 then a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
+  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b
+  else if op = 9 then (if b = 0 then 0 - 1 else a / b) else if op = 10 then a % b else a ^^^ b
 def lbm (m : Nat → UInt64) (a : Nat) : UInt64 := (m (a - a % 8) >>> (8 * (a % 8)).toUInt64) &&& 255
 /-- byte store: the low byte of v into byte a of the (aligned, little-endian) word cells -/
 def sbm (m : Nat → UInt64) (a : Nat) (v : UInt64) : Nat → UInt64 :=
