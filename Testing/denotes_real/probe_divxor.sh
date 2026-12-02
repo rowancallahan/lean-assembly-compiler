@@ -12,5 +12,6 @@ echo "old tinyg: $(wc -c < $H/tinyg.ndjson) bytes, $(wc -l < $H/tinyg.ndjson) li
 cp $T/tinyg.ndjson $H/tinyg_divxor.ndjson
 cd $H/../../Main
 set +e
-/usr/bin/time -f "con-leche wall %e s, maxrss %M KB" env TINYG=$H/tinyg_divxor.ndjson EXPECTED_CONSTS=0 lake env lean $H/CheckPrelude.lean
+TIMEFORMAT="con-leche wall %R s"
+time env TINYG=$H/tinyg_divxor.ndjson EXPECTED_CONSTS=0 lake env lean $H/CheckPrelude.lean
 echo "exit $? (expected nonzero: 'FAIL: N constants, expected 0' = ACCEPTED with N constants; anything else = REJECTED/parse/PreOk failure)"

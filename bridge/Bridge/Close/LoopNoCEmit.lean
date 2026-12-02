@@ -100,7 +100,7 @@ theorem allC_binX (op : Nat) {a b : X} (ha : allC P a = true) (hb : allC P b = t
   have hh_Buf : P "Buf" = true := hc "Buf" (by decide)
   have hh_Prod : P "Prod" = true := hc "Prod" (by decide)
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
-  rcases op with _|_|_|_|_|_|_|op <;> simp [binX, allC_apps, allC, hU, ha, hb, *]
+  rcases op with _|_|_|_|_|_|_|_|_|_|_|op <;> simp [binX, allC_apps, allC, hU, ha, hb, *]
 end
 
 theorem allC_inst {P : String → Bool} (v : X) (hv : allC P v = true) :
@@ -808,7 +808,7 @@ theorem sk_binX (op : Nat) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb :
   have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
-  rcases op with _|_|_|_|_|_|_|op <;> simp [binX, ExprSpec.apps, selfOk, hU, ha, hb, Gen.isSelf, *]
+  rcases op with _|_|_|_|_|_|_|_|_|_|_|op <;> simp [binX, ExprSpec.apps, selfOk, hU, ha, hb, Gen.isSelf, *]
 
 theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
     (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :

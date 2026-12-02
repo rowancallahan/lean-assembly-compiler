@@ -22,13 +22,15 @@ def binHead (op : Nat) : String × X :=
     | 3 => ("HMul.hMul", "instHMul", "instMulUInt64") | 4 => ("HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64")
     | 5 => ("HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64")
     | 6 => ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
+    | 8 => ("HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64") | 9 => ("HDiv.hDiv", "instHDiv", "instDivUInt64")
+    | 10 => ("HMod.hMod", "instHMod", "instModUInt64")
     | _ => ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")
   (f, apps (.c i [0]) [U, .c j []])
 
 theorem binX_eq (op : Nat) (a b : X) :
     binX op a b = apps (.c (binHead op).1 [0, 0, 0]) [U, U, U, (binHead op).2, a, b] := by
   unfold binX binHead
-  rcases op with _ | _ | _ | _ | _ | _ | _ | op <;> rfl
+  rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> rfl
 
 /-- value shapes -/
 inductive VSh : Sh → ExprSpec.V → Prop
@@ -45,11 +47,14 @@ inductive Fa2 {α β : Type} (r : α → β → Prop) : List α → List β → 
 /-- names that are not program defs -/
 def reserved : List String :=
   ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil", "HAdd.hAdd", "HSub.hSub", "HMul.hMul",
-   "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight",
+   "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod",
    "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
 
+/-- the operators this typed bridge covers (ops 1..7; `Wf.bin` has op ≤ 7) -/
 def binList : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
     "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+/-- every operator `binV` evaluates (A3/A4: also `^^^`, `/`, `%`) -/
+def binVList : List String := binList ++ ["HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
 def primList : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
 
 /-- the program's signatures: parameter shapes (input = `.ls`, fuel = `.nt`) and result -/
@@ -153,7 +158,7 @@ theorem prim_res {n vs r} (h : ExprSpec.prim n vs = some r) : n ∈ reserved := 
   unfold ExprSpec.prim at h; split at h <;> cases h <;> simp [reserved]
 
 theorem binHead_res (op : Nat) : (binHead op).1 ∈ reserved := by
-  unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | op <;> simp [reserved]
+  unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp [reserved]
 
 theorem binV_res {n x y z} (h : binV n x y = some z) : n ∈ reserved := by
   unfold binV at h; split at h <;> cases h <;> simp [reserved]
@@ -209,11 +214,11 @@ theorem prim_shape {p vs r} (hp0 : p ≠ 5) (hp1 : p ≠ 0) (hp2 : p ≤ 9)
 theorem nil_apps (ls : List Nat) (T : X) : X.app (.c "List.nil" ls) T = apps (.c "List.nil" ls) [T] := rfl
 
 theorem binNames {op : Nat} : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
-    "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"] := by
-  unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | op <;> simp
+    "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"] := by
+  unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp
 
-theorem binV_names {n x y z} (h : binV n x y = some z) : n ∈ binList := by
-  unfold binV at h; split at h <;> cases h <;> simp [binList]
+theorem binV_names {n x y z} (h : binV n x y = some z) : n ∈ binVList := by
+  unfold binV at h; split at h <;> cases h <;> simp [binVList, binList]
 
 theorem binList_primList {n : String} (h1 : n ∈ binList) (h2 : n ∈ primList) : False := by
   simp only [binList, List.mem_cons, List.not_mem_nil] at h1
@@ -222,6 +227,14 @@ theorem binList_primList {n : String} (h1 : n ∈ binList) (h2 : n ∈ primList)
 theorem binList_res {n : String} (h : n ∈ binList) : n ∈ reserved := by
   simp only [binList, List.mem_cons, List.not_mem_nil] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [reserved]
+
+theorem binVList_primList {n : String} (h1 : n ∈ binVList) (h2 : n ∈ primList) : False := by
+  simp only [binVList, binList, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil] at h1
+  rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [primList]
+
+theorem binVList_res {n : String} (h : n ∈ binVList) : n ∈ reserved := by
+  simp only [binVList, binList, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [reserved]
 
 theorem primList_res {n : String} (h : n ∈ primList) : n ∈ reserved := by
   simp only [primList, List.mem_cons, List.not_mem_nil] at h
@@ -252,9 +265,11 @@ macro "unif" : tactic => `(tactic| ((try simp only [apps_eq_apps, List.cons.injE
 /-- discharge a mismatched `Wf` rule -/
 macro "kill" : tactic => `(tactic| (unif; first
   | exact (binList_primList (by assumption) (by assumption)).elim
+  | exact (binVList_primList (by assumption) (by assumption)).elim
   | exact ((by assumption : _ ∉ reserved) (binList_res (by assumption))).elim
+  | exact ((by assumption : _ ∉ reserved) (binVList_res (by assumption))).elim
   | exact ((by assumption : _ ∉ reserved) (primList_res (by assumption))).elim
-  | simp_all [U, reserved, binList, primList]))
+  | simp_all [U, reserved, binList, binVList, primList]))
 
 /-- **Subject reduction.**  An Ev value of a well-formed term has the term's shape (with the program's defs
 well formed, `PWf`).  Proof: the recursor of the mutual `Ev`/`EvB`/`EvL` (the `EvB` motive is trivial). -/

@@ -14,7 +14,8 @@ open ExprSpec
 def builtins : List String :=
   ["OfNat.ofNat", "UInt64", "Nat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil", "Eq", "BEq.beq",
    "LT.lt", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush", "HAdd.hAdd", "HSub.hSub",
-   "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+   "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor",
+   "HDiv.hDiv", "HMod.hMod"]
 
 /-- the program's renamed names: its defs except the entry `m` -/
 def renDom (o : List (String × X × X)) : List String := (o.map (·.1)).filter (· != "m")
