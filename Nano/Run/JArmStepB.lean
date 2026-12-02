@@ -255,7 +255,6 @@ private theorem bM29 (j0 : J) (r : List J) (h : m29 (j0 :: r) = 1) :
   | cons j1 r' =>
     cases j1 with
     | jal rd o => exact ⟨rd, o, r', rfl, bEqb1 h⟩
-    | alu op _ _ _ => by_cases h8 : op ≤ 8 <;> simp [m29, kd, jk, h8] at h
     | _ => exact absurd (show (0 : UInt64) = 1 from h) (by decide)
 
 /-- the target of a compare over `jal 0 o` at `q + 1` -/
@@ -692,20 +691,9 @@ theorem stepAt_15 : StepAt 15 := by
         obtain ⟨⟨hd', hn', hp1, hp2⟩, -⟩ := ok1
         have a0 : e21 (Cj.map encG) q.toUInt64 = d.toUInt64 := A0
         have b0 : e22 (Cj.map encG) q.toUInt64 = n.toUInt64 := B0
-        have h8 : op ≤ 8 := by
-          by_cases hn8 : op ≤ 8
-          · exact hn8
-          · exfalso; revert hc; simp [candC, kd, jk, hn8]
-        have hc' : candC (J.alu op d n m :: J.lbu d' n' off :: r') =
-            (if (op.toUInt64 == 1) = true then (if (iu off == 0) = true then
-              (if (eqb d'.toUInt64 d.toUInt64 * eqb n'.toUInt64 d.toUInt64 == 1) = true then (15 : UInt64) else 3)
-              else 3) else 3) := by
-          simp only [candC, kd, fO, fC, fA, fB, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.map_some,
-            Option.getD_some, jk, jop, jC, jA, jB, h8, if_true]
-          rfl
+        have c0 : e23 (Cj.map encG) q.toUInt64 = m.toUInt64 := C0
         obtain ⟨h0, h1, hP⟩ := bC15 (o := op.toUInt64) (c1 := iu off)
-          (P := eqb d'.toUInt64 d.toUInt64 * eqb n'.toUInt64 d.toUInt64) (hc'.symm.trans hc)
-        have c0 : e23 (Cj.map encG) q.toUInt64 = m.toUInt64 := by simpa [jC, h8] using C0
+          (P := eqb d'.toUInt64 d.toUInt64 * eqb n'.toUInt64 d.toUInt64) hc
         obtain ⟨hP, hnd⟩ := bEqbR hP
         have e1 : d = d' := (bTUInj (by omega) (by omega) (bEqb1 hP)).symm
         have e2 : d = n' := (bTUInj (by omega) (by omega) hnd).symm
@@ -753,19 +741,8 @@ theorem stepAt_18 : StepAt 18 := by
       | alu op d' x' y' =>
         obtain ⟨⟨hd32, hn, hsh⟩, -⟩ := ok0
         obtain ⟨⟨hd', hx', hy', hop1, hop2⟩, -⟩ := ok1
-        have h8 : op ≤ 8 := by
-          by_cases hn8 : op ≤ 8
-          · exact hn8
-          · exfalso; revert hc; simp [candC, kd, jk, m26, m28, hn8]
-        have hc' : candC (J.slli d n sh :: J.alu op d' x' y' :: r') =
-            (if (eqb d.toUInt64 15 * eqb n.toUInt64 7 * eqb sh.toUInt64 3
-              * (eqb d'.toUInt64 15 * eqb x'.toUInt64 15 * eqb y'.toUInt64 5 * eqb op.toUInt64 1) == 1) = true
-              then (18 : UInt64) else 16) := by
-          simp only [candC, m26, m28, kd, fO, fC, fA, fB, List.getElem?_cons_zero, List.getElem?_cons_succ,
-            Option.map_some, Option.getD_some, jk, jop, jC, jA, jB, h8, if_true]
-          rfl
         have hP := bC18 (P := eqb d.toUInt64 15 * eqb n.toUInt64 7 * eqb sh.toUInt64 3
-          * (eqb d'.toUInt64 15 * eqb x'.toUInt64 15 * eqb y'.toUInt64 5 * eqb op.toUInt64 1)) (hc'.symm.trans hc)
+          * (eqb d'.toUInt64 15 * eqb x'.toUInt64 15 * eqb y'.toUInt64 5 * eqb op.toUInt64 1)) hc
         simp only [UInt64.mul_assoc] at hP
         obtain ⟨h1, hP⟩ := bEqbL hP
         obtain ⟨h2, hP⟩ := bEqbL hP

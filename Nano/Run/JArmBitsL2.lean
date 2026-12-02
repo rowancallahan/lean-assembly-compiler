@@ -189,7 +189,7 @@ theorem core0 (j : J) (hj : JOK j) :
   | alu op rd a b =>
     have hV := CjU.V_alu _ _ _ _ g
     obtain ⟨h1, h2, h3, h4, h5⟩ := g
-    obtain ⟨-, -, -, -, f5, f6, -⟩ := ArmRA.alu_facts op h4 h5
+    obtain ⟨f1, -, -, -, f5, f6, -⟩ := ArmRA.alu_facts op h4 h5
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 51 := x1 (r := 51) (by omega)
     have a3 : e3 v = (aluF op).2 := by
@@ -197,20 +197,13 @@ theorem core0 (j : J) (hj : JOK j) :
     have a4 : v >>> 25 = (aluF op).1 := by
       have := xsh (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
       exact this.trans (ArmRA.u64 (ArmRA.tU (by omega)))
-    have a5 : e15 (aluF op).2 (aluF op).1 = if op ≤ 8 then op.toUInt64 else 0 := by
-      rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10) with
-        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+    have a5 : e15 (aluF op).2 (aluF op).1 = op.toUInt64 := f1
+    have a6 : (op.toUInt64 == 0) = false := by rw [ArmRA.beq0 (by omega)]; simp; omega
     refine ⟨?_, ?_, ?_, ?_⟩
-    · simp only [e25o, a1, a3, a4, a5, jk]
-      by_cases h8 : op ≤ 8
-      · have a6 : (op.toUInt64 == 0) = false := by rw [ArmRA.beq0 (by omega)]; simp; omega
-        simp only [h8, if_true, a6]; jred
-      · simp only [h8, if_false]; jred
-    · by_cases h8 : op ≤ 8 <;> simp only [gA, jk, jA, h8, if_true, if_false] <;> jred <;> exact x2 (by omega)
-    · by_cases h8 : op ≤ 8 <;> simp only [gB, jk, jB, h8, if_true, if_false] <;> jred <;> exact x4 (by omega)
-    · by_cases h8 : op ≤ 8
-      · simp only [gC, jk, jC, h8, if_true]; jred; exact x5 (by omega)
-      · simp only [gC, jk, jC, h8, if_false]; jred
+    · simp only [e25o, a1, a3, a4, a5, a6, jk]; jred
+    · simp only [gA, jk, jA]; jred; exact x2 (by omega)
+    · simp only [gB, jk, jB]; jred; exact x4 (by omega)
+    · simp only [gC, jk, jC]; jred; exact x5 (by omega)
   | beq a b o =>
     have hV := CjU.V_beq _ _ _ g
     obtain ⟨h1, h2, h3⟩ := g
@@ -337,18 +330,14 @@ theorem jab_l2_op : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JO
     have hV := CjU.V_alu _ _ _ _ g
     obtain ⟨h1, h2, h3, h4, h5⟩ := g
     obtain ⟨f1, -, -, -, f5, f6, -⟩ := ArmRA.alu_facts op h4 h5
-    by_cases h8 : op ≤ 8
-    · simp only [jk, jop, h8, if_true]; jred
-      generalize encG _ = v at hV ⊢
-      have a3 : e3 v = (aluF op).2 := by
-        rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (ArmRA.tU (by omega))
-      have a4 : v >>> 25 = (aluF op).1 := by
-        have := xsh (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
-        exact this.trans (ArmRA.u64 (ArmRA.tU (by omega)))
-      rw [a3, a4]
-      rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8) with
-        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-    · simp only [jk, jop, h8, if_false]; jred
+    simp only [jk, jop]; jred
+    generalize encG _ = v at hV ⊢
+    have a3 : e3 v = (aluF op).2 := by
+      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (ArmRA.tU (by omega))
+    have a4 : v >>> 25 = (aluF op).1 := by
+      have := xsh (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
+      exact this.trans (ArmRA.u64 (ArmRA.tU (by omega)))
+    rw [a3, a4]; exact f1
   | _ => simp only [jk, jop]; jred
 
 theorem jab_l2_zero : ∀ (c : Buf) (i : UInt64), bget c i = 0 →

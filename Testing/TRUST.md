@@ -60,7 +60,8 @@ formula copied verbatim and run with `#eval`, Lean 4.34.1):
 against Sail RV. Sail ARM is no longer a required target. Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0).
 After that commit the Sail ARM proof files (Main/JointCloseSail.lean, Arm/proofs, Arm/sail) stay in-tree, outside the
 required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Division on ARM is proved on DeepMind:
-`A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`), rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10 (branch
+`A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`), rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10; the native
+compiler `compileNano` translates J ops 9/10 to 4-word blocks (`ArmNat.n_div`/`n_rem`) (branch
 keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an upstream fix is the owner's call.
 
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)

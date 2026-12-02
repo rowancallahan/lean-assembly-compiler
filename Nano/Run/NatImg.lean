@@ -26,7 +26,7 @@ inductive NTm where
   | li (d : Nat) (v : UInt64)
   /-- `addi d n imm` ↔ `add` / `sub` immediate; `n = 0`: `li` of the (sign-extended) immediate -/
   | addi (d n : Nat) (imm : Int)
-  /-- `alu op d a b` ↔ one 3-register word; mul (`op = 3`): `movz x17, #0; madd` -/
+  /-- `alu op d a b` ↔ one 3-register word; mul (`op = 3`): `movz x17, #0; madd`; divu / remu (9, 10): 4 words -/
   | alu (op d a b : Nat)
   /-- `ld d n off` ↔ `ldr` / `ldur` / `sub x16; ldr [x16]` by the offset -/
   | ld (d n : Nat) (off : Int)
@@ -129,6 +129,12 @@ def a (π : Nat → Nat) (q h : Nat) : NTm → List Nat
     else [ArmEnc.addi (armReg d) (armReg n) imm.toNat]
   | .alu op d x y =>
     if op = 3 then [ArmEnc.movz 17 0, ArmEnc.rr (aluC 3) (armReg d) (armReg x) (armReg y)]
+    -- divu (x / 0 = all ones): x16 := x / y; x17 := y / y − 1 (0, or all ones when y = 0); d := x16 + x17
+    else if op = 9 then [ArmEnc.rr (aluC 9) 16 (armReg x) (armReg y), ArmEnc.rr (aluC 9) 17 (armReg y) (armReg y),
+      ArmEnc.subi 17 17 1, ArmEnc.rr (aluC 1) (armReg d) 16 17]
+    -- remu: x − (x / y)·y (as rv2arm's `blk_rem`)
+    else if op = 10 then [ArmEnc.rr (aluC 9) 16 (armReg x) (armReg y), ArmEnc.movz 17 0,
+      ArmEnc.rr (aluC 3) 16 16 (armReg y), ArmEnc.rr (aluC 2) (armReg d) (armReg x) 16]
     else [ArmEnc.rr (aluC op) (armReg d) (armReg x) (armReg y)]
   | .ld d n off => memW false (armReg d) (armReg n) off
   | .sd s n off => if s = 0 then ArmEnc.movz 17 0 :: memW true 17 (armReg n) off else memW true (armReg s) (armReg n) off
@@ -162,7 +168,7 @@ def ok : NTm → Bool
   | .li d _ => mr d && (d == 5 || d == 6 || d == 7)
   | .addi d n imm => mr d && mapped n && decide (-4096 < imm ∧ imm < 4096) &&
       decide (n = 0 → -2048 ≤ imm ∧ imm < 2048)
-  | .alu op d x y => mr d && mr x && mr y && decide (op ≤ 8)
+  | .alu op d x y => mr d && mr x && mr y && decide (op ≤ 10)
   | .ld d n off => mr d && mr n && decide (-4096 < off ∧ off < 32768 ∧ (0 ≤ off → off % 8 = 0))
   | .sd s n off => mapped s && mr n && decide (-4096 < off ∧ off < 32768 ∧ (0 ≤ off → off % 8 = 0))
   | .ldp x y n _ => mr x && mr y && mr n && decide (x ≠ y ∧ x ≠ n ∧ y ≠ n)

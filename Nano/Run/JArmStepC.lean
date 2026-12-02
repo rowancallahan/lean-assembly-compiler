@@ -54,7 +54,7 @@ private theorem c_view_addi {l : List J} (hJ : ∀ j ∈ l, JOK j) {m d n c : Na
     have hj : JOK j := hJ j (List.mem_of_getElem? hg)
     rw [kd, hg] at hk; rw [fA, hg] at hA; rw [fB, hg] at hB; rw [fC, hg] at hC
     have hk' : jk j = 1 := hk
-    cases j <;> try (simp [jk] at hk'; done) <;> try (simp only [jk] at hk'; exact absurd hk' (by decide))
+    cases j <;> try (simp only [jk] at hk'; exact absurd hk' (by decide))
     rename_i d' n' imm
     have g : d' < 32 ∧ n' < 32 ∧ -2048 ≤ imm ∧ imm < 2048 := hj.1
     have e1 : d' = d := c_toU_inj (by omega) (by omega) hA
@@ -76,7 +76,7 @@ private theorem c_view_slli {l : List J} (hJ : ∀ j ∈ l, JOK j) {m d n : Nat}
     have hj : JOK j := hJ j (List.mem_of_getElem? hg)
     rw [kd, hg] at hk; rw [fA, hg] at hA; rw [fB, hg] at hB; rw [fC, hg] at hC
     have hk' : jk j = 2 := hk
-    cases j <;> try (simp [jk] at hk'; done) <;> try (simp only [jk] at hk'; exact absurd hk' (by decide))
+    cases j <;> try (simp only [jk] at hk'; exact absurd hk' (by decide))
     rename_i d' n' sh
     have g : d' < 32 ∧ n' < 32 ∧ sh < 64 := hj.1
     have e1 : d' = d := c_toU_inj (by omega) (by omega) hA

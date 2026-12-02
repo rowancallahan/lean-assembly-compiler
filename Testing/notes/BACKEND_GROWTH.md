@@ -163,8 +163,12 @@ Pitfalls met (each cost a rebuild):
   keep_round1_backend-divxor @ 051035f0 (`joint_close_sail` / `nano_correct_sail` / `nano_theorem_sail`). On
   keep_round1_backend-armdiv: (a) rv2arm path: `A64Sem` alu op ≤ 9 with `udiv` (`dm_udiv`), blocks `blk_div`
   (`cbz m,+3; udiv d,n,m; b +2; sub d,m,#1`) and `blk_rem` (`udiv x16,n,m; movz x17,0; madd x16,x16,m,x17;
-  sub d,n,x16`), `armOK` accepts 9/10 with a, b ≠ x0; (b) native JArm path: div/rem, designed and reported first;
-  (c) gates: S5 JointCloseDM + leanchecker, slot 6, both fixed points, test_arm, test_native, cross matrix.
+  sub d,n,x16`), `armOK` accepts 9/10 with a, b ≠ x0; (b) native JArm path (`compileNano`): J `alu 9` / `alu 10`
+  stay alu atoms with 4-word bodies (NatImg `NTm.a`): divu `udiv x16,n,m; udiv x17,m,m; sub x17,x17,#1;
+  add d,x16,x17` (branch-free, scratch only until the last word; `ArmNat.div_eq`/`n_div`), remu as `blk_rem`
+  (`n_rem`); `NTm.ok` op ≤ 10, `jk`/`jC`/`jop` unconditional again, translator `e15`/`e58`/`e40` (nano) extended; no
+  new `A64SemN` fields. J-level test: `native_arm/edge_j/divrem_j.py` (test_jarm step 5). A fused guard atom (the
+  8-word guarded `/` as one `udiv`) is a possible later optimisation; (c) gates: S5 JointCloseDM + leanchecker, slot 6, both fixed points, test_arm, test_native, cross matrix.
 - Front end: no `^^^`, `/`, `%` tokens yet (§2(b)); the ops are reachable through the Lean-elaborator Expr entry.
 
 **Pitfalls met.**

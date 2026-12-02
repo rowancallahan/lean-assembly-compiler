@@ -24,7 +24,7 @@ def jk : J → UInt64
   | .sd _ _ _ => 5
   | .sb _ _ _ => 6
   | .lbu _ _ _ => 7
-  | .alu op _ _ _ => if op ≤ 8 then 8 else 0   -- A4: divu / remu (9, 10) are rejected, as e15 does
+  | .alu _ _ _ _ => 8
   | .beq _ _ _ => 9
   | .bne _ _ _ => 10
   | .bltu _ _ _ => 11
@@ -32,11 +32,6 @@ def jk : J → UInt64
   | .jal _ _ => 13
   | .jalr _ _ => 14
   | .blt _ _ _ => 0
-
-/-- A4: `jk` of an alu is 8 or 0 (ops 9, 10 rejected); simp splits the test so other kinds' cases close -/
-@[simp] theorem ite8_eq (p : Prop) [Decidable p] (k : UInt64) :
-    ((if p then (8 : UInt64) else 0) = k) ↔ (p ∧ 8 = k) ∨ (¬p ∧ 0 = k) := by
-  by_cases h : p <;> simp [h]
 
 /-- field A (`e21`): the destination; the source register of `sd` / `sb`; the first operand of a branch -/
 def jA : J → UInt64
@@ -84,7 +79,7 @@ def jC : J → UInt64
   | .sd _ _ off => iu off
   | .sb _ _ off => iu off
   | .lbu _ _ off => iu off
-  | .alu op _ _ y => if op ≤ 8 then y.toUInt64 else 0
+  | .alu _ _ _ y => y.toUInt64
   | .beq _ _ off => iu off
   | .bne _ _ off => iu off
   | .bltu _ _ off => iu off
@@ -95,7 +90,7 @@ def jC : J → UInt64
 
 /-- the ALU op (`e24`), 0 for other instructions -/
 def jop : J → UInt64
-  | .alu op _ _ _ => if op ≤ 8 then op.toUInt64 else 0
+  | .alu op _ _ _ => op.toUInt64
   | _ => 0
 
 /-! ## the atom at the head of a J list, by the view (the text mirrors the nano translator's `e35`, so that
