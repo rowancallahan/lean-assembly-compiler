@@ -735,7 +735,7 @@ calls, also needs structural equality.
   - Proof of `e14_ok` (std axioms): a `Sub` predicate (nodes of `x`'s tree); `MI` (tree nodes at or above the cursor
     are marked, with marked children; `MI.step`, `y14_ok`); `CI` (tree nodes below the cursor have their copy;
     `CI.step`, `y15_ok`). `s11_ok`'s statement is unchanged; its proof gained the extraction step. `LevelSS.lean`
-    is now 708 lines (about 340 of them for `e14`, about 1 h).
+    is now 782 lines (about 410 of them for `e14`, about 1 h).
   - Then the `y12` proof, per the part-3 design above.
   - A hypothesis needed by `y12`'s proof: `nms.length < 2^64 - 1`, so no param id is `U` (mode 2 uses `U` as "no
     param").
