@@ -146,3 +146,27 @@ Pitfalls met (each cost a rebuild):
    - The `Apc` lib is not broken: it needs `stage.sh` first, by design (staged files are gitignored); then
      `lake build Apc.Axioms Apc.Stack` exit 0, 13 `#print axioms` lines, all standard (as `check.sh` does).
    - `Nano.Main.RvTop` / `Nano.Expr.CExprTop` build only in the root package (Sail RV), by design.
+
+## 7. A3/A4: `/`, `%` (and xor on the proof side), branch keep_round1_backend-divxor
+**Design (coordinator-approved, 2026-12-02).**
+- J level: `aluf 9` = RV `divu` (x / 0 = all ones), `aluf 10` = `remu` (= Lean `%`). One J word = one RV word (`LinkLay.lin 0`), so J
+  must carry RV's semantics.
+- Codegen zero guard (Gen `g31`, p = 9): `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1`. t1/t1 is 1, or all
+  ones when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all ones into 0 (`Call.guard_div`). The guard is
+  branch-free, so `bin_run` stays an exact-step lemma. BIN's template is 8 J words for op 9 and 5 otherwise (`binL`); its
+  value is `binR` (= Lean `/` for op 9).
+- Lean side: `Sem.binop` 9 = `/`, 10 = `%`; `binop_binR`; `TyN`/`OpV`/`SafeX`/`GoodW`/Gen `g36` admit BIN ops 1..10.
+- **ARM: both targets reject ops 9/10** (decision (a), 2026-12-02). The Sail ARM model's UDIV is computed in `Float`
+  (FakeReal), so it is wrong above 2^53 and unprovable; see TRUST.md "Known defect". `armOK` and rv2arm `c0` reject
+  (`b1 = 0`, `ArmRA.b1_910`); the native path rejects through `jk`/`jop`/`jC` = 0 (kind 0, as `blt` was before A2').
+  `A64Sem` is unchanged (ops ≤ 8). A DeepMind-only `udiv` (`dm_udiv`, `F_alu` op 9) and the ARM div/rem blocks
+  (`blk_div`/`blk_rem`, commits bed4bd5..3254b7f) stay in git history. Options for later: software division at the J
+  level (b), or a model regenerated without FakeReal.
+- Front end: no `^^^`, `/`, `%` tokens yet (§2(b)); the ops are reachable through the Lean-elaborator Expr entry.
+
+**Pitfalls met.**
+1. An `if op ≤ 8 then 8 else 0` in a view function (`NatEnc.jk`) breaks every `cases j <;> simp [jk] at k` that relied on
+   `rfl`; `NatEnc.ite8_eq` (simp) closes the other kinds' cases, and the fused atoms need op ≤ 8 derived first.
+2. rv2arm source is nano: a leading literal elaborates as `Nat` (`8 < b1 …` fails in CertArm); write `b1 … - 9 < 2`.
+3. A generic `rw [a3_eq _ _ …]` matches the FIRST `a3` in the goal; remove the branches it must not see before.
+

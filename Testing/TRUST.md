@@ -42,6 +42,25 @@ The denotational claims are relative to any V satisfying con-leche's SetTheory c
 ## Trusted tools
 Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the con-leche binary (run once on the prelude); the Sail ARM and DeepMind ARM models.
 
+**Known defect in the Sail ARM model (found on the A4 track, 2026-12-02; not used by any theorem).** The Sail→Lean
+translation implements Sail's `real` as `Float` (`Arm/model/Armv9/FakeReal.lean:6` `abbrev real := Float`), and the
+integer divide goes through it: `execute_aarch64_instrs_integer_arithmetic_div` (`Arm/model/Armv9/Instrs64.lean:34643`)
+computes `RoundTowardsZero (div_real (to_real a) (to_real b))` (`Prelude.lean:190`; `FakeReal.lean:21,30,33,36`) in IEEE
+doubles, and `round_down`/`round_up` saturate through `toInt64`. So the model's UDIV/SDIV are wrong once an operand is
+above 2^53, and nothing about them is provable (Lean's `Float` operations are opaque). Concrete values (the model's
+formula copied verbatim and run with `#eval`, Lean 4.34.1):
+
+| a / b (unsigned) | model | correct |
+|---|---|---|
+| (2^64−1) / 1 | 9223372036854775807 | 18446744073709551615 |
+| (2^64−1) / 3 | 6148914691236516864 | 6148914691236517205 |
+| (2^53+1) / 1 | 9007199254740992 | 9007199254740993 |
+
+Consequence: no theorem uses a division instruction on ARM. The A4 decision (coordinator, 2026-12-02) is that both ARM
+targets reject J's ops 9/10 (`armOK`, rv2arm `c0`, native `jk`), and `A64Sem` keeps ops ≤ 8. Upstream reporting is the
+owner's call. To revisit after the rc3 migration: check whether a model regenerated with current Sail / lean-sail still
+uses FakeReal for the integer divide.
+
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
 > Let `o` be a program table (name, type, value per def) such that
