@@ -1,4 +1,4 @@
-import Depfree.LevelEq
+import Depfree.LevelSS
 /-! DEPFREE M1 differential test (NOT a proof): `z1` against con-leche's `Level.isNeverZero` on every node of
 arenas built from all levels up to depth 3 over params `u`, `v`. Test-only encoder (Lean side). -/
 open ConLeche
@@ -137,3 +137,23 @@ def diff9 : Nat × Nat × Nat := Id.run do
         else if (v == 1) == decide (l = r) then ok := ok + 1 else bad := bad + 1
   (ok, bad, und)
 #eval diff9
+
+/-- `s11` against `simplify (subst [p] [v] l)`, v ∈ {zero, succ (param p)}, on all levels of depth ≤ 2 over u, v
+(imax included), each encoded after a prefix level so the arena already holds other nodes; also checks that
+the old arena is a prefix of the new one and the node count is consistent -/
+def diff11 : Nat × Nat × Nat := Id.run do
+  let nms := [nmU, nmV]
+  let mut ok := 0; let mut bad := 0; let mut und := 0
+  for l in lvls 2 do
+    let (a, _) := encL nms (.max (.param nmV) (.succ .zero)) []
+    let (a, i) := encL nms l a
+    for (p, pn) in [((0 : UInt64), nmU), (1, nmV)] do
+      for c in [(0 : UInt64), 1] do
+        let v : Level := if c == 0 then .zero else .succ (.param pn)
+        let (b, nb, y) := s11 a (a.length / 3).toUInt64 i p c
+        if y == 18446744073709551615 then und := und + 1
+        else if decL nms b 100 y.toNat == some (Level.simplify (l.subst [pn] [v])) && b.take a.length == a &&
+            b.length == 3 * nb.toNat then ok := ok + 1
+        else bad := bad + 1
+  (ok, bad, und)
+#eval diff11
