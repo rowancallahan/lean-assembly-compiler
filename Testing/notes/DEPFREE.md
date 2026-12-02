@@ -695,6 +695,29 @@ calls, also needs structural equality.
     - `cases` on a tuple equation;
     - an inline `show … by omega` inside `rw`, whose fix is to hoist it to a `have`.
 
+* Part 3 (the full `leqCore`, NOT STARTED; design, 2026-12-02). A new def `y12`, so that `y8` and its proof stay as
+  they are.
+  - **State.** `y8`'s state plus the arena `s` and its node count `na`; the arena is growing and part of the state.
+    Invariant: `s.length = 3·na < 2^41`.
+  - **Frames.** 7 words: kind (0 AND, 1 OR, 2 BYCASES), `l2`, `r2`, `e2`, `f2`, `p` (BYCASES only), parent.
+  - **Arms after `y8`'s** (con-leche `rest`'s last arm, then `imaxRules`). They are reached only when `l` is
+    zero/param/imax, `r` is zero/param/imax/max, and the pair is not one `y8` handles:
+    1. `imax a b` / `imax x y` with `d ≥ 0`: `y9 a x` and `y9 b y` (fuel numeral). Both equal → ret 1; any `U` → `U`.
+    2. `l = imax _ (param p)` (else `r = imax _ (param p)`): BYCASES. Push frame `(2, l, r, e, g, p)`, then
+       `l0 := s11 l p 0`, `r0 := s11 r p 0`, and task `(l0, r0, e, g)`. On return `true`: `ls := s11 l2 p 1`,
+       `rs := s11 r2 p 1`, task `(ls, rs, e2, f2)`. On return `false`: ret 0.
+    3. `l = imax a (imax x y)`: append `imax a y`, `imax x y`, then their `max`; task `(new, r, e, g)`. Same on the
+       right (rule 5).
+    4. `l = imax a (max x y)`: append `imax a x`, `imax a y`, then their `max`; `simplify` it with a simplify-only
+       `s13` (z6 plus copy, a subset of `s11`'s proof); task. Same on the right (rule 6).
+    5. Otherwise `U` (con-leche: `none`).
+  - **Semantics.** `K` gets a BYCASES arm: `some true ↦ K st (leqCore f (ss l p 1) (ss r p 1) d)`,
+    `some false ↦ K st (some false)`. A lemma unfolds `byCases`' `do` into that bind, as `rest_max` does.
+  - **Relation.** `R12` is `R8` over the current arena; `StkAt` gets the `p` word and a BYCASES case. Arena growth
+    is handled by `LvIn.mono` and a new `StkAt.monoS`.
+  - **Proof technique.** Abstract all literal fuels (`y12F`), and keep the `S`/`G`/`apply_ite` step function, the
+    irreducible `Step`, and transition lemmas per arm.
+
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 
