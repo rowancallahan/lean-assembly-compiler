@@ -187,7 +187,7 @@ theorem lookup_nodup : ∀ {o : List (String × X × X)} {n : String} {p : X × 
 theorem res_reserved : ∀ n ∈ resNames, reserved n = true := by
   intro n hn
   simp only [resNames, VType.binNames, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hn
-  rcases hn with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
+  rcases hn with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
     simp [reserved, String.any]
 theorem prim_reserved : ∀ n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], reserved n = true := by
   intro n hn
