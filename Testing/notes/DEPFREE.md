@@ -803,6 +803,76 @@ calls, also needs structural equality.
     imax included, not pre-simplified): 40,000 agree, 0 differ, 0 U.
   - Not yet in `nk_lean`: add `LevelEquiv.lean` to `NK_FILES` at the rc3 regeneration.
 
+* **M1 status (2026-12-02, DEPFREE-3).**
+  - DONE: `isNeverZero` (z1), `allParamsDefined` (z2), `subst` (z3), `simplify` (z6), structural equality (y9),
+    `ss`/simplify into the arena (s11, s13), full `leqCore` (y12; `leq` is y12 at `defaultFuel`, diff 0, see
+    `y12_leq`), `isEquiv` (q17). All proved, standard axioms.
+  - `instantiateLevelParams` is NOT a level function. It is `Expr.instantiateLevelParams` (Kernel/Level.lean:230;
+    the cached `instLevelParamsP`, ExprOpsC.lean:753) and needs the Expr arena, so it moves to M2. Its level
+    part (`vs.map (Level.subst ks us)`, sorts) is `z3`, done. Its binder part is `Level.substPW ks us m.pw`.
+  - `zeronessOf`/`substPW` also move to M2. They produce `PropWhen` (Kernel/PropWhen.lean, 1081 lines), a sealed
+    type whose canonical form is a list of names sorted by `Name.cmp`. They are used only in binder metadata.
+
+### M2 plan (draft, 2026-12-02, DEPFREE-3; not started)
+
+**What nk must refine.** `Cached.checkDecls` runs the `…XP` memo walks of `Cached/ExprOpsC.lean`. Each is proved
+equal to a pure `…P` spec (`resTerm_eq`/`resBool_eq`): `instantiate1P`, `instantiate1LiftP`, `instantiateListP`,
+`instantiateRevP`, `abstract1P`, `abstractRangeP`, `instLevelParamsP`, `wscopedBP`, `leavesSubP`. nk refines the
+`P` specs and never sees a memo. The `P` specs cut off on derived data (`bvarB ≤ d`, `fvarB`, `!hasLP`) and return
+the node itself. Mirroring a cutoff is optional, since it is semantically the identity, but it saves work.
+
+**Encoding (step 1, about 300 lines).**
+* An Expr arena separate from the level arena, with 4-word nodes `[tag, a, b, c]`:
+  - bvar `[0,i]`, fvar `[1,idx,ty]`, sort `[2,lvl]`;
+  - const `[3,name,lstart,len]`, with the level ids in a separate list buffer;
+  - app `[4,f,a]`, lam `[5,ty,body,pw]`, forallE `[6,ty,body,pw]`, letE `[7,ty,val,body]`;
+  - lit `[8,litId]`, proj `[9,sname,idx,e]`.
+* `ExAt nms lits a k e`, like `LvAt`, with `mono`, `rd_*` read lemmas and `w_new` builders, copied from
+  LevelArena/LevelSubst.
+* **Names are interned in `Name.cmp` order** (an encoder obligation, checked once on the input table). Then
+  `PropWhen`'s canonical sorted list is a sorted id list, and `inter` is an id-merge.
+
+**PropWhen (step 2, about 400–600 lines, the main RISK).**
+* nk keeps a pool of sorted id lists (`never` is a distinguished word).
+* The proof goes through the type's PUBLIC API only (`ifAllZero`, `never`, `inter`, `bindZ`, `ifAllZero_eq_iff`).
+  If the API cannot state "this datum is `ifAllZero ps`" for an arbitrary datum, M2 needs a con-leche-side
+  accessor lemma. Check this before coding; it is an upstream request, not ours to add.
+* Functions: `zeronessOf` (tabulation over the level arena), `inter`, `substPW`.
+
+**One generic rebuild machine (step 3, about 700–900 lines, as `y12`).**
+* `instantiate1P`, `instantiateListP`, `instantiateRevP`, `abstract1P`, `abstractRangeP`, `liftLooseBVars`,
+  `lowerBVars` and `instLevelParamsP` are all the same shape: a structure-preserving rebuild in which only the
+  leaves (bvar, fvar, sort, const) and the binder metadata change, and the depth grows under `lam`/`forallE`
+  bodies and the `letE` body.
+* Write ONE nk explicit-stack machine `xm op …` with an op word selecting the leaf action. Prove it once against a
+  generic Lean spec `mapD (leaf : Nat → Expr → Expr) (meta : BinderMeta → BinderMeta) d e`.
+* Then each con-leche `P` op is a pure-Lean lemma `opP … = mapD …`: about 30–80 lines each, no nk.
+* nano has no higher-order functions, so the op word is the only way to share the code. The cost is one big
+  case split in the leaf step.
+* `instantiate1`'s leaf `lift v d` is a call into the same machine (op = lift), placed into the arena first.
+
+**Bottom-up predicates (step 4, about 150 lines each, `tab` pattern).** `bvarBound` (`lam t b ↦ max (bvarBound t)
+(bvarBound b - 1)`), `hasFvar`, `hasLP`, then `wscopedBP d e` = `bvarBound e ≤ d`, by a lemma. `leavesSubP` needs
+the fvar-leaf list. Treat it in M3 with its caller.
+
+**Then `annotate` (let elimination, Checker.lean:40).** Read it first. It interleaves with `infer`, so it may
+belong to M3.
+
+**Proof-engineering rules carried over from M1.**
+1. Abstract every literal fuel (`…F n` with `rfl`).
+2. Prove one-iteration unfolding with `rfl` against a VERBATIM body copy; equation lemmas of big loop defs may
+   never generate.
+3. Use `simp (config := {etaStruct := .none})` on any body with `let (a, b) :=`.
+4. Use the step-function pattern `S`/`G`/`apply_ite` with `Step` locally irreducible and transition lemmas per arm.
+5. Pass `--tstack=400000` when checking a single file.
+6. `rw [e]; rfl` rather than `simp [e]` where `List.append_assoc` normalisation breaks a match.
+
+**Order and estimate.** 1 → 2 (check the API first) → 3 → instances → 4. About 2,500–3,000 lines. At M1's rate
+(y12: about 760 lines in about 2 h of proof work after setup) that is about 2–4 working days, well under the
+original 15–25 d.
+* Coverage on tinyg (M0) decides what can stay `U`. `instantiateRevP` and `abstractRangeP` should be confirmed as
+  hot before they are done.
+
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 
