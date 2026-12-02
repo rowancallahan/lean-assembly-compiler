@@ -44,3 +44,22 @@ and a fresh OCaml 5.2.1 switch reproduces `51c635c`. All 160 files under `LeanRV
 and `lean-toolchain` are byte-identical (`diff -r`). Only `lake-manifest.json` differs: the published one is the
 result of `lake update`. So every difference between the trusted model and this one comes from the Sail change
 `8eb1fb6b..97aa617dc` (118 commits). The RISC-V specification input is the same.
+
+
+---
+
+# 435: RISC-V model REGENERATED with Sail 8fa3dcdcc (not the trusted model), Lean 4.35.0-rc3
+
+Branch `keep_round1_deps-rv-regen435` @`dc3e7a5e`. Generated 2026-12-02 with `Testing/riscv/gen/regen435/regen.sh`. Report: `Testing/notes/RV_REGEN_435.md`.
+Only the one-line banner (same text as 434, Sail rev `8fa3dcdcc`) was added to each `.lean` file and `lakefile.toml`.
+
+| item | value |
+|---|---|
+| Sail | `rems-project/sail` `sail2` @ `8fa3dcdccdf5c299c7c73fdb1e1dfbeac2678bd0` (2026-12-01). Untagged. Targets Lean 4.34.1 / lean-sail v10; **no Sail commit targets 4.35.0-rc3** |
+| **toolchain override** | `regen.sh` replaces the generated `lean-toolchain` (`leanprover/lean4:v4.34.1`) with `leanprover/lean4:v4.35.0-rc3`, as a separate labelled step. This is the only override |
+| sail-riscv | `b7d13572fcd4a87d0999eb6303652cd05a47881e` (same as trusted model and 434) |
+| lean-sail | tag `v10` = `e4745c82fe329f162700020dcd31da6b342473b9` |
+| base | `opencompl/sail-riscv-lean` @ `51c635c460125ac87955d061fcd902ce03b8011f` |
+| tooling | OCaml 5.2.1, dune 3.25.0, zarith 1.14, menhir 20260209, lem 2026-05-01, linksem 0.8, opam 2.1.5, Z3 4.8.12, cmake 3.28.3, elan 4.5.0; cmake `-DDOWNLOAD_{CLI11,ASIO,JSONCONS}=OFF` |
+| generated tree | `MANIFEST.sha256` (sha256 of every file) on the deps branch; `Testing/notes/rvregen435/MANIFEST.sha256` is a copy. `model_hash.sh`: `5a5cbf38c8df21b822fb0d2cbb3351016b96c90829597a23a9007c5b7b85ab29 161` |
+| build | 160 `LeanRV64D` modules + `Sail`, serial, Lean 4.35.0-rc3: all pass (493 s, peak 2.8 GB). The 434 model does **not** build on rc3 (`instruction` constructor tag too big) |

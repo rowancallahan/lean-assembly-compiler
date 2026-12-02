@@ -1,0 +1,23 @@
+info: Sail: materializing new dependency
+info: Sail: fetching revision 'e4745c82fe329f162700020dcd31da6b342473b9' from https://github.com/rems-project/lean-sail
+info: Sail: checking out revision 'e4745c82fe329f162700020dcd31da6b342473b9'
+✔ [3/173] Built Sail.IntRange (609ms)
+✔ [4/173] Built Sail.Attr (825ms)
+✔ [5/173] Built Sail.BitVec (1.0s)
+✔ [6/173] Built Sail.Common (1.1s)
+✔ [7/173] Built Sail.ArchSem (1.3s)
+✔ [8/173] Built Sail.ConcurrencyInterfaceV1 (1.4s)
+✔ [9/173] Built Sail.ArchSemSequential (781ms)
+✔ [10/173] Built Sail.Sail (975ms)
+✔ [11/173] Built Sail (578ms)
+✖ [12/173] Building LeanRV64D.Defs (19s)
+trace: .> LEAN_PATH=/tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/.lake/packages/Sail/.lake/build/lib/lean:/tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/.lake/build/lib/lean /root/.elan/toolchains/leanprover--lean4---v4.35.0-rc3/bin/lean --tstack=400000 /tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/LeanRV64D/Defs.lean -o /tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/.lake/build/lib/lean/LeanRV64D/Defs.olean -i /tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/.lake/build/lib/lean/LeanRV64D/Defs.ilean -c /tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/.lake/build/ir/LeanRV64D/Defs.c --setup /tmp/claude-0/-home-user-lean-assembly-compiler/3f890e5b-57f7-586d-b37e-edfe90ad9833/scratchpad/w434/.lake/build/ir/LeanRV64D/Defs.setup.json --json
+error: LeanRV64D/Defs.lean:759:0: tag for constructor 'LeanRV64D.instruction.VIMCTYPE' is too big, this is a limitation of the current runtime
+error: LeanRV64D/Defs.lean:759:0: `LeanRV64D.instruction` was not compiled; `compileDecls` must run on inductive types first
+error: LeanRV64D/Defs.lean:759:0: `LeanRV64D.instruction` was not compiled; `compileDecls` must run on inductive types first
+error: LeanRV64D/Defs.lean:759:0: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'instruction.ctorElim', which is 'noncomputable'
+error: LeanRV64D/Defs.lean:759:0: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'instruction.ctorElim', which is 'noncomputable'
+error: LeanRV64D/Defs.lean:759:0: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'instruction.ctorElim', which is 'noncomputable'
+error: LeanRV64D/Defs.lean:759:0: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'instruction.ctorElim', which is 'noncomputable'
+error: LeanRV64D/Defs.lean:759:0: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'instruction.ctorElim', which is 'noncomputable'
+error: LeanRV64D/Defs.lean:
