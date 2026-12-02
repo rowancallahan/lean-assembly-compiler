@@ -205,9 +205,9 @@ theorem n_alu {op d n m : Nat} (hA : A[q]? = some (ArmEnc.rr (ArmEnc.aluC op) (a
     (hm : mapped m = true) (hm0 : m ≠ 0) :
     ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st d (CallProbe.aluf op (st.x n) (st.x m))) (q + 1) s' := by
   have hq := (List.getElem?_eq_some_iff.1 hA).1
-  have := S.alu s op _ _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) h1 h2
+  have := S.alu s op _ _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) h1 (by omega)
     (armReg_lt hd h0) (armReg_lt hn hn0) (armReg_lt hm hm0) (nmid_word hM hA hB)
-  rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm), aluV_eq op _ _ _ (Or.inl h3)] at this
+  rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm), aluV_eq op _ _ _ h2 (Or.inl h3)] at this
   exact nmid_set hM hd h0 this
 
 /-- `cbz xt, f` to word `q'` -/
@@ -430,7 +430,7 @@ theorem n_mul {d n m : Nat} (hA : A[q]? = some (ArmEnc.movz 17 0))
   have z17 : (M.observe s1).register 17 = 0 := by rw [o1]; simp [setReg]
   have := S.alu s1 3 _ _ _ N1.cfg (nmid_pcok N1 hB hq1) (nmid_fx N1 hB (by omega) (by omega)) (by decide) (by decide)
     (armReg_lt hd h0) (armReg_lt hn hn0) (armReg_lt hm hm0) (nmid_word N1 hA1 hB)
-  rw [N1.x n (by omega) (mapped_lt hn), N1.x m (by omega) (mapped_lt hm), z17, aluV_eq 3 _ _ _ (Or.inr rfl)] at this
+  rw [N1.x n (by omega) (mapped_lt hn), N1.x m (by omega) (mapped_lt hm), z17, aluV_eq 3 _ _ _ (by decide) (Or.inr rfl)] at this
   obtain ⟨s2, r2, N2⟩ := nmid_set N1 hd h0 this
   exact ⟨s2, Runs.trans r1 r2, N2⟩
 

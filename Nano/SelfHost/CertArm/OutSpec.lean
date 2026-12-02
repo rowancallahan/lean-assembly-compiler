@@ -85,6 +85,8 @@ def d6 (x : List UInt8) (o : Buf) (v : UInt64) : Buf  :=
   let p := b1 (o2 v) (v >>> 25);
   let w1 := a3 (b2 p) (u0 r) (z1 a) (z1 b);
   if r == 0 then e0 x o else
+  if p == 9 then e4 x o (b5 (u0 b) 3) (a3 (b2 9) (u0 r) (u0 a) (u0 b)) (a8 335544320 2) (a2 (u0 r) (u0 b) 1) else
+  if p == 10 then e4 x o (a3 (b2 9) 16 (u0 a) (u0 b)) (a0 17 0) (a3 (b2 3) 16 16 (u0 b)) (a3 (b2 2) (u0 r) (u0 a) 16) else
   if a == 0 then e2 x o (a0 17 0) w1 else
   if b == 0 then e2 x o (a0 17 0) w1 else
   if p == 3 then e2 x o (a0 17 0) w1 else e1 x o w1
