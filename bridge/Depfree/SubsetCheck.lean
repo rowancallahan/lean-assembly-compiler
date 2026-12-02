@@ -14,10 +14,10 @@ def nkRegions (src : String) : String := Id.run do
 
 #eval show IO String from do
   let mut src := ""
-  for f in ["Depfree/LevelArena.lean", "Depfree/LevelSubst.lean", "Depfree/LevelSimp.lean", "Depfree/LevelLeq.lean", "Depfree/LevelEq.lean", "Depfree/LevelSS.lean", "Depfree/LevelLeqFull.lean", "Depfree/LevelEquiv.lean"] do
+  for f in ["Depfree/LevelArena.lean", "Depfree/LevelSubst.lean", "Depfree/LevelSimp.lean", "Depfree/LevelLeq.lean", "Depfree/LevelEq.lean", "Depfree/LevelSS.lean", "Depfree/LevelLeqFull.lean", "Depfree/LevelEquiv.lean", "Depfree/ExprArena.lean"] do
     src := src ++ (← IO.FS.readFile f)
   let prog := nkRegions src ++
-    "def m (x : List UInt8) : List UInt8 := let (o, d) := z3 (len' x) bnew bnew bnew bnew bnew 0 0; let (q, f) := z6 (len' x) bnew bnew bnew 0 0; put (put (put (put (put (put (put (put (put [] (bget (z1 (len' x) bnew bnew 0) 0)) (bget (z2 (len' x) bnew bnew bnew 0) 0)) (bget o 0)) (bget q 0)) (y8 (len' x) bnew bnew 0 0 0 0 9223372036854775808 10000 0)) (y9 (len' x) bnew bnew 0 0 0)) (let (b, q) := s11 bnew 0 0 0 0; let (u, y) := q; y)) (y12 (len' x) bnew 0 bnew 0 0 0 0 9223372036854775808 10000 0)) (q17 bnew 0 0 0)"
+    "def m (x : List UInt8) : List UInt8 := let (o, d) := z3 (len' x) bnew bnew bnew bnew bnew 0 0; let (q, f) := z6 (len' x) bnew bnew bnew 0 0; put (put (put (put (put (put (put (put (put (put [] (bget (z1 (len' x) bnew bnew 0) 0)) (bget (z2 (len' x) bnew bnew bnew 0) 0)) (bget o 0)) (bget q 0)) (y8 (len' x) bnew bnew 0 0 0 0 9223372036854775808 10000 0)) (y9 (len' x) bnew bnew 0 0 0)) (let (b, q) := s11 bnew 0 0 0 0; let (u, y) := q; y)) (y12 (len' x) bnew 0 bnew 0 0 0 0 9223372036854775808 10000 0)) (q17 bnew 0 0 0)) (let (b, q) := x21 bnew bnew 0 0 0 0 0 0; let (u, y) := q; y)"
   pure <| match ExprSpec.emitXs prog.toUTF8.toList with
     | .ok o => s!"ACCEPTED: {o.map Prod.fst}"
     | .error e => s!"REJECTED: {e}"
