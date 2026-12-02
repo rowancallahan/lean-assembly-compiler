@@ -244,7 +244,7 @@ end
 mutual
 /-- every BIN op is one of Gen's eight (1 … 8) -/
 def OpV : Nd → Prop
-  | .bin op a b => 1 ≤ op ∧ op ≤ 8 ∧ OpV a ∧ OpV b
+  | .bin op a b => 1 ≤ op ∧ op ≤ 10 ∧ OpV a ∧ OpV b
   | .ite _ a b t e => OpV a ∧ OpV b ∧ OpV t ∧ OpV e
   | .letE _ _ v b => OpV v ∧ OpV b
   | .pair cs => OpL cs

@@ -1863,7 +1863,7 @@ theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
 /-- g36's tag normalization and operator-range flag -/
 def nt (c0 : UInt64) : UInt64 := if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999
 def rngA (c b : UInt64) : UInt64 :=
-  if c == 3 then (if b - 1 < 8 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
+  if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
   else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1
 
 theorem nt_toNat (t : UInt64) : (nt t).toNat =

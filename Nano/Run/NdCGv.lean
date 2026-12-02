@@ -88,7 +88,7 @@ theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB 
   obtain ⟨ei', mB, eB, oB⟩ := IB (d + 1) _ (h + ca.length) cb i' Eb nb' saB hB (by omega) (by omega)
   have ea := eA (by omega); have eb := eB (by omega); subst ea eb
   rw [t1] at hop ⊢
-  have h1 : 1 ≤ op ∧ op ≤ 8 := by
+  have h1 : 1 ≤ op ∧ op ≤ 10 := by
     have q := hop; rw [UInt64.lt_iff_toNat_lt] at q
     by_cases z : op = 0
     · subst z; exact absurd q (by decide)
