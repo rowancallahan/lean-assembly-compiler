@@ -57,7 +57,7 @@ codegen (`Gen.lean` = `self_S` g-functions) → RV/ARM (`Nano/Base/Riscv/Steps`,
 
 ### (c) Cross-cutting: prelude growth (owner decision)
 The Close/Denotes bridge checks every Lean constant a program's Expr uses against the con-leche prelude
-(`closePre tinyg`, `Testing/denotes_real/tinyg.ndjson`, 2837 constants, `check_prelude.sh`). Any feature with a new Lean
+(`closePre tinyg`, `Testing/denotes_real/tinyg.ndjson`, 2889 constants since A3/A4, `check_prelude.sh`). Any feature with a new Lean
 surface adds constants there, so it needs a re-export of tinyg, `PreludeOk` re-checked by con-leche, Denotes facts for the
 new constants, and a bridge lemma. Candidates can be batched into ONE prelude extension + one con-leche rerun (as
 `bool_sep` was, SEPARATION.md). Constants each feature would add (none is in tinyg today; checked by grep):

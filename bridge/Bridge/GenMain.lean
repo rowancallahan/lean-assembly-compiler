@@ -105,6 +105,9 @@ theorem cases_frag : Cases M φ encB o kf thms where
     · cases hb; exact GenBits.bin_or acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
     · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
     · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_xor acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_div acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_mod acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
     · cases hb
   iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev true hrb ht
   iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev false hrb he

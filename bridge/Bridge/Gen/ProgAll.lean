@@ -92,11 +92,12 @@ theorem progOnly_all' {src : List UInt8} {o : List (String × X × X)} (h : emit
     ∃ K kf, Gen.progOnlyB K kf o = true :=
   progOnly_all h (Bridge.Gen.MainSig.emitXs_main h)
 
-/-- CLOSE-B's `Close.builtins` (Close/Rename.lean), the 27 fragment names a program def may not shadow -/
+/-- CLOSE-B's `Close.builtins` (Close/Rename.lean), the 30 fragment names a program def may not shadow -/
 def builtinsL : List String :=
   ["OfNat.ofNat", "UInt64", "Nat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil", "Eq", "BEq.beq",
    "LT.lt", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush", "HAdd.hAdd", "HSub.hSub",
-   "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+   "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor",
+   "HDiv.hDiv", "HMod.hMod"]
 
 theorem builtins_reserved : builtinsL.all (fun n => reserved n) = true := by decide
 

@@ -111,7 +111,7 @@ theorem binInst_res {n : String} {i j : String} (h : binInst n = some (i, j)) :
 
 theorem bin_res {n : String} (h : n ∈ VType.binNames) : reserved n = true := by
   simp only [VType.binNames, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem prim_res {n : String} (h : VType.primSig n ≠ none) : reserved n = true := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h

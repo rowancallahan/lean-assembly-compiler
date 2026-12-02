@@ -37,7 +37,7 @@ theorem binNames_frag {n : String} (h : n ∈ binNames) : n ∈ fragNames := by
   simp only [fragNames, List.mem_append]; exact Or.inl (Or.inr h)
 theorem bin_prim {n : String} (h1 : n ∈ binNames) (h2 : n ∈ primNames) : False := by
   simp only [binNames, primNames, List.mem_cons, List.mem_nil_iff, or_false] at h1 h2
-  rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at h2
+  rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at h2
 
 theorem capps_eq {n n' : String} {ls ls' : List Nat} {as as' : List X}
     (e : apps (.c n ls) as = apps (.c n' ls') as') : n = n' ∧ ls = ls' ∧ as = as' := by

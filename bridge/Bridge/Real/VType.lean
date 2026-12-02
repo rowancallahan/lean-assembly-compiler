@@ -20,7 +20,8 @@ def valSh : V → Sh
 
 /-- the UInt64 binary operators `binV` interprets -/
 def binNames : List String :=
-  ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+  ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight",
+   "HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
 
 /-- the instance (`i`, `j`) `binX` emits for each operator the general theorem covers so far -/
 def binInst : String → Option (String × String)
@@ -31,6 +32,9 @@ def binInst : String → Option (String × String)
   | "HOr.hOr" => some ("instHOrOfOrOp", "instOrOpUInt64")
   | "HShiftLeft.hShiftLeft" => some ("instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
   | "HShiftRight.hShiftRight" => some ("instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  | "HXor.hXor" => some ("instHXorOfXorOp", "instXorOpUInt64")
+  | "HDiv.hDiv" => some ("instHDiv", "instDivUInt64")
+  | "HMod.hMod" => some ("instHMod", "instModUInt64")
   | _ => none
 
 theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by
@@ -369,7 +373,10 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       have r3 := (hP.noRes "HOr.hOr" (by decide)).2
       have r4 := (hP.noRes "HShiftLeft.hShiftLeft" (by decide)).2
       have r5 := (hP.noRes "HShiftRight.hShiftRight" (by decide)).2
-      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst, primSig, r1, r2, r3, r4, r5] at hx <;>
+      have r6 := (hP.noRes "HXor.hXor" (by decide)).2
+      have r7 := (hP.noRes "HDiv.hDiv" (by decide)).2
+      have r8 := (hP.noRes "HMod.hMod" (by decide)).2
+      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst, primSig, r1, r2, r3, r4, r5, r6, r7, r8] at hx <;>
         simp [valSh, hx]
   | _, _, _, .iteT _ ht, k, s, hx => by
     cases k with

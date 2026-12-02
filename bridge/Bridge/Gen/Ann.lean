@@ -158,7 +158,7 @@ theorem AOK_bin {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {op : N
   obtain ⟨kb, hkb⟩ := hb
   refine ⟨max ka kb, fun k' hk => ?_⟩
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
-  rcases op with _ | _ | _ | _ | _ | _ | _ | op <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
+  rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
 
 section emitInd
 variable (sig : String → Option (List Sh × Sh)) (cx : ExprSpec.Cx)
