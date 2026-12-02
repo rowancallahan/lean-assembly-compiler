@@ -1,4 +1,4 @@
-import Depfree.ExprArena
+import Depfree.ExprILP
 /-! DEPFREE M2 differential test (NOT a proof): `x21` against con-leche's `instantiate1`, `liftLooseBVars`,
 `instantiate1Lift`, `abstract1`, `abstractRange`, `instantiateList` on pseudo-random expressions encoded after a
 prefix. Test-only encoder/decoder (Lean side). -/
@@ -174,7 +174,38 @@ def diff (cnt depth : Nat) : Nat × Nat × Nat := Id.run do
       if u then und := und + 1 else if g then ok := ok + 1 else bad := bad + 1
   (ok, bad, und)
 
+
+/-- `x25` against `instantiateLevelParams` -/
+def run25 (e : Expr) (ks : List Name) (us : List Level) : Bool × Bool := Id.run do
+  let (a, _) := encE (.app (.sort .zero) (.bvar 3)) []
+  let mut a := a
+  let mut ub : Buf := []
+  for u in us do
+    let (a', i) := encL u a; a := a'; ub := ub ++ [i.toUInt64]
+  let kb : Buf := ks.map fun n => (nms.idxOf n).toUInt64
+  let (a0, x) := encE e a
+  let b := x25 kb ub a0 (a0.length / 3).toUInt64 x.toUInt64
+  let y := b.getD (b.length - 2) 0
+  let nb := b.getD (b.length - 1) 0
+  if y == Depfree.U then return (false, true)
+  let ok := b.take a0.length == a0 && b.length == 3 * nb.toNat &&
+    decE b 100000 y.toNat == some (e.instantiateLevelParams ks us)
+  (ok, false)
+
+def diff25 (cnt depth : Nat) : Nat × Nat × Nat := Id.run do
+  let mut ok := 0; let mut bad := 0; let mut und := 0; let mut r := 777
+  for _ in [0:cnt] do
+    let (e, r1) := genE depth r; r := r1
+    let (u1, r1) := genL 2 r; r := r1
+    let (u2, r1) := genL 2 r; r := r1
+    for (ks, us) in [([nmU, nmV], [u1, u2]), ([nmV], [u1]), ([nmU, nmV], [Level.succ (.param nmU), .param nmV]),
+        ([], [])] do
+      let (g, u) := run25 e ks us
+      if u then und := und + 1 else if g then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und)
+
 end DiffExpr
 
 #eval DiffExpr.diff 3000 6
+#eval DiffExpr.diff25 3000 6
 #eval (List.range 300).foldl (fun (n, r) _ => let (e, r) := DiffExpr.genE 6 r; (n + (if e.instantiateList [.sort .zero, .lit (.natVal 1)] 1 == e then 0 else 1), r)) (0, 99)
