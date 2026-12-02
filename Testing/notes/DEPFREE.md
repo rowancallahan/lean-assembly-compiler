@@ -665,7 +665,7 @@ calls, also needs structural equality.
   - `emitXs` ACCEPTS `[…, y8, y9, m]` (SubsetCheck).
   - Differential test (`DiffLevel.diff9`, all pairs of 600 levels of depth ≤ 2, fuel 100000 and 3): 697,896 agree,
     0 differ, 22,104 U (the fuel-3 runs).
-  - Cost: 280 lines, about 15 min. The `y8` pattern (`S`/`G`/`apply_ite`, irreducible `Step`, `first` over the
+  - Cost: 246 lines, about 15 min. The `y8` pattern (`S`/`G`/`apply_ite`, irreducible `Step`, `first` over the
     transition lemmas) carried over unchanged.
   - Not yet in `nk_lean`. Add `LevelEq.lean` to `NK_FILES` at the rc3 regeneration, like `y8`.
 
