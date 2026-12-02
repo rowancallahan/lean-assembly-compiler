@@ -573,6 +573,9 @@ about 30 s; the kernel checks take about 25 s.
 * The owner moves the project to 4.35.0-rc3, and nano's emitter will follow rc3's `==` instance during HALT's
   migration. After that, regenerate the certificate with `Testing/depfree/fe/nk_fe.sh` on rc3: change the
   `ELAN_TOOLCHAIN` line from 4.34.1 to rc3 and update its comment. nk keeps using `==`.
+* `y8` is NOT yet covered by `nk_lean`: `extract_nk.py`'s `NK_FILES` lists only LevelArena/LevelSubst/LevelSimp, and
+  `MAIN` does not call `y8`. At the rc3 regeneration, add `bridge/Depfree/LevelLeq.lean` to `NK_FILES` and a `y8`
+  call to `MAIN`, so it is done once rather than twice.
 
 **Code** (`bridge/Depfree/LevelLeq.lean`, `nk` region; accepted by `emitXs`, so `SubsetCheck` lists `y8`).
 * `y8 n s k z m l r e f v` is con-leche's `leqCore f l r d` restricted to the arms without `imax`. An `imax` arm, or
