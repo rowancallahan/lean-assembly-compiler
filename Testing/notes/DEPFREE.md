@@ -891,6 +891,69 @@ original 15–25 d.
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 
+### M2 progress (2026-12-02, DEPFREE-4)
+
+**Design change from the draft plan: ONE arena.** Levels and expressions share M1's 3-word arena. Level nodes
+keep tags 0–4, so every M1 lemma (`LvAt`, `y9`, `y12`, `s11`, `q17`, …) applies to the mixed arena unchanged.
+Expression nodes use tags ≥ 5, and 3-field nodes go through a helper node:
+* `[5,i,0]` bvar; `[6,idx,ty]` fvar; `[7,u,0]` sort;
+* `[8,name,ls]` const, with level lists 9 nil / `[10,u,tail]` cons;
+* `[11,f,a]` app;
+* `[12|13,ty,q]` lam/forallE with `q=[15,body,pw]`;
+* `[14,ty,q]` letE with `q=[16,val,body]`;
+* `[17,litId,0]` lit;
+* `[18,e,q]` proj with `q=[19,sname,idx]`;
+* PropWhen: 20 never, or a name list `[21,id,tail]`/`[22,0,0]` meaning `ifAllZero ns`.
+
+Spec: `ExAt nms lits a k e` (bridge/Depfree/ExprEnc.lean).
+
+**Name interning order is NOT needed for soundness.** `inter (ifAllZero ps) (ifAllZero qs) = ifAllZero (ps ++ qs)`,
+and `ifAllZero` depends only on membership (`eq_of_mem_iff`). So nk builds PropWhen lists in any order, with
+duplicates. Canonical (sorted, deduplicated) lists are only needed where M3 compares binder data for equality.
+Decide this when M3 needs it.
+
+**Slices 1–2 DONE (commits de07d52, 007a0b6): the generic depth-indexed rebuild.**
+* nk `x20`/`x21` (ExprArena.lean): one explicit-stack machine with 9-word frames. The op word selects:
+  - 0 `instantiate1`;
+  - 1 `liftLooseBVars`;
+  - 2 `instantiate1Lift`, which switches to a lift task at the hit;
+  - 3 `abstract1`;
+  - 4 `abstractRange`;
+  - 5 `instantiateList` over the first `q` values of `vb`. The hit is a nested task with the shorter prefix.
+    `instantiateRev` is this op on the reversed buffer.
+* Spec (ExprEnc.lean): `rb op c e`, plus `rb_i1/lf/i1l/a1/ar/il`, which show `rb` = con-leche's Kernel functions.
+  con-leche's own `*_spec` theorems show those equal the cached `…P` walks.
+* Proof `x21_ok` (ExprArenaPf.lean, 1002 lines): any non-`U` answer is a node of the grown arena (the old arena is
+  a prefix, `AI` holds) encoding `rb op c e`. Named instances: `x21_inst1`, `x21_lift`, `x21_inst1Lift`,
+  `x21_abstract1`, `x21_abstractRange`, `x21_instList`. Standard axioms.
+* Diff `DiffExpr.diff 3000 6`: 21,000 agree, 0 differ, 0 U. `emitXs` ACCEPTS.
+
+**Slice 3: `instantiateLevelParams` (ExprILP.lean).**
+* nk `y23`/`q23` = `Level.substPW`; `x24`/`x25` = the full rebuild (levels, level lists, fvar types, binder pw
+  via `q23`).
+* Results are the arena plus a TRAILER node `[23, result, count]`, so there are no tuple results and no
+  destructuring (avoids the y12 trap).
+* Diff `diff25 3000 6`: 12,000 agree, 0 differ. `emitXs` ACCEPTS.
+* `q23_ok` is PROVED (ExprILPPf.lean; standard axioms). It uses:
+  - `zl`/`sl`: zero-ness as `Option (List Name)`;
+  - `Eqv` (agreement up to membership);
+  - `zeronessOf_eq` and `substPW_ifAllZero`.
+
+**HANDOFF (next).**
+1. `x24` proof, the same pattern as `x20`:
+   - `S24`/`x24_succ`; `rfl` may be needed if `simp only [x24]` stalls on the `let`s in kind 5;
+   - semantic values as a sum (Expr | Level | List Level);
+   - frames for kinds 0–8;
+   - kind 5 calls `q23` and reads the trailer: `bget s1 (bsize s1 - 2)`, `bget s1 (bsize s1 - 1)`. Use `Fin23`
+     to rewrite `s1 = s ++ t ++ [23, y, nb]`.
+   - Param leaves use the `look` lemma (ExprILPPf.lean).
+2. Bottom-up predicates (`bvarBound`, `hasLP`, `allLevelParamsDefined`), then `annotate` (read it first).
+3. Still pending, HALT's: rc3 `nk_fe.sh`, and `NK_FILES` += LevelLeq, LevelEq, LevelSS, LevelLeqFull,
+   LevelEquiv, ExprArena, ExprILP.
+
+Build: `cd bridge && lake build Depfree.ExprILPPf` (elan in `~/.elan`). Single file:
+`lake env lean --tstack=400000 F`.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
