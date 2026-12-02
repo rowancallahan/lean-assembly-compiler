@@ -144,7 +144,13 @@ private theorem e40_3 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n 
     else if e24 c i == 10 then
       bpush (bpush (bpush (bpush o (e51 2596276224 16 (e42 (e22 c i)) (e42 (e23 c i)))) (e52 3531603968 17 0 0))
         (e51 2600485888 16 16 (e42 (e23 c i)))) (e51 3405774848 (e42 (e21 c i)) (e42 (e22 c i)) 16)
-    else bpush o (e51 (e58 (e24 c i)) (e42 (e21 c i)) (e42 (e22 c i)) (e42 (e23 c i))) := rfl
+    else bpush o (e51 (e58 (e24 c i)) (e42 (e21 c i)) (e42 (e22 c i)) (e42 (e23 c i))) := by
+  -- 4.35: `rfl` hits a kernel deterministic timeout on the longer if-chain (S5); same recipe as e40_2
+  have h1 : ((3 : UInt64) == 1) = false := by decide
+  have h2 : ((3 : UInt64) == 2) = false := by decide
+  have h3 : ((3 : UInt64) == 3) = true := by decide
+  unfold e40
+  simp only [h1, h2, h3, Bool.false_eq_true, ↓reduceIte]
 private theorem e40_4 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 4 =
     e57 o 0 (e42 (e21 c i)) (e42 (e22 c i)) (e23 c i) := rfl
 private theorem e40_5 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 5 =
