@@ -1,0 +1,5 @@
+reply: session_01MfKuVdL4E9qcPAidjdfXTg
+targets: (default: full root build)
+full: yes
+axioms: yes (review_axioms.sh)
+notes: bridgediv (keep_round1_backend-bridgediv @ 71056c0d = armdiv @ 1566a610 + Nano/Expr ops 8-10 (^^^ / %) + bridge/ + tinyg). Root-package changes vs armdiv: Nano/Expr (ExprSpec binX/binNames/reserved, Eval binV, DecSpec binS, EvalEmit, Correct, EvDet). Please run from clean: full root build, root tests (SelfInQuiet, SelfInPath, AuditSpace), review_axioms.sh. Deps as for A2'.
