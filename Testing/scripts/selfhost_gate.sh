@@ -19,7 +19,8 @@ export PATH=$HOME/.elan/bin:$PATH
 GEN="Nano/SelfHost $V"
 fail=0
 step() {  # step NAME FUNC : strict subshell, log in W/NAME.log
-  local rc=0; ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1 || rc=$?
+  local rc  # not `( … ) || rc=$?`: bash ignores set -e inside the left side of ||, so failures were masked
+  ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?
   if [ $rc = 0 ]; then echo "PASS  $1  $(tail -1 "$W/$1.log")"
   elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
   else echo "FAIL  $1  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi

@@ -68,8 +68,16 @@ keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an u
 leanchecker, con-leche from that toolchain), following con-leche's version. The Sail RV64 model is the regeneration
 keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`), produced by the Sail tooling for 4.35; it is
 trusted as Sail's output (MANIFEST.sha256 checked, no hand edits). Sail ARM stays at 4.34.1 (frozen, see above).
-Trusted-base change: `Bridge/Real/Tr.lean` `trName` now folds `trComp`, which turns a `0` component under a `_private`
-root into `Name.num _ 0` (needed for rc3's private UInt64 order instance); all other names translate as before.
+Trusted-base change to `trName`: see below.
+
+**Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
+Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
+After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
+`trComp n p = if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p` and `rootStr` = the first string
+component. Only the component `"0"` of a `_private.…` name becomes `Name.num _ 0` (rc3's UInt64 `==` instance is
+`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); all other names translate exactly as before. Narrower
+than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
+other numeric component occurs in the emitted names).
 
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
