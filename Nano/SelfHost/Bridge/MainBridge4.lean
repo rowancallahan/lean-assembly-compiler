@@ -208,7 +208,7 @@ theorem node_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
     simp only [List.cons_append, List.nil_append, Option.map_eq_some_iff, aluF2] at hfin
     obtain ⟨⟨r, Hr⟩, hr, hre⟩ := hfin
     simp only [Option.some.injEq, Prod.mk.injEq] at hr hre; obtain ⟨rfl, rfl⟩ := hr; obtain ⟨rfl, rfl⟩ := hre
-    have hev : ev cx (ParSpec.Nd.bin op a b) env = .ok (.inl [.w (CallProbe.aluf op x1 x2)]) := by
+    have hev : ev cx (ParSpec.Nd.bin op a b) env = .ok (.inl [.w (CallProbe.binR op x1 x2)]) := by
       simp [ev, eva, evb, val, binop_binR op x1 x2 o1 o2, bind, Except.bind, pure, Except.pure]
     rw [y1]
     refine ⟨σ2, _, hev, hA2, ?_, hE2, Ch.trans hCh1 hCh2 hM1 hM2, hM1.trans hM2, h82, hb2, ?_, ?_, hG1.trans hG2⟩
