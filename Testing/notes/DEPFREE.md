@@ -793,6 +793,16 @@ calls, also needs structural equality.
   - Not yet in `nk_lean`: add `LevelLeqFull.lean` (with LevelLeq/LevelEq/LevelSS) to `NK_FILES` at the rc3
     regeneration (pending HALT's migration).
 
+* **`isEquiv` DONE (2026-12-02, DEPFREE-3): `bridge/Depfree/LevelEquiv.lean`, nk `q17`, `q17_sound`.**
+  - `q17 s na x y`: `s13` both nodes into the arena, `y9` on the results (equal → 1), else `y12` (fuel
+    `defaultFuel` = 10000, diff 0) both ways on the simplified nodes. The `l == r` fast path is omitted: it is
+    verdict-neutral (con-leche's `isEquiv_eq_withoutPtr`, which the proof uses).
+  - `q17_sound`: `s.length = 3·na`, `s.length < 2^41`, `Inj nms`, `nms.length < 2^64 - 1`, `LvIn` for both nodes,
+    `q17 … ≠ U` give `Level.isEquiv l r = some (q17 … == 1)`. Standard axioms. 94 lines with the code; about 20 min.
+  - `emitXs` ACCEPTS `[…, y12, q17, m]`. Differential test `diff17 200` (all pairs of 200 levels of depth ≤ 2,
+    imax included, not pre-simplified): 40,000 agree, 0 differ, 0 U.
+  - Not yet in `nk_lean`: add `LevelEquiv.lean` to `NK_FILES` at the rc3 regeneration.
+
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 
