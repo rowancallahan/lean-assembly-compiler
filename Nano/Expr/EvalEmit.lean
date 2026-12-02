@@ -30,14 +30,14 @@ theorem const_case_nt (P : Prog) (f : Nat) (venv : List V) (v : UInt64) :
     evalX P (f + 1) venv (lit .nt v.toNat) = some (.n v.toNat) ∧ VR (.n v.toNat) [.w v] :=
   ⟨eval_lit_nt P f venv v.toNat, .n _ v rfl⟩
 
-/-- the bin case: an emitted operator application evaluates to Sem's `binop` (ops 1..7, all `.bin` nodes the
-parser makes) -/
+/-- the bin case: an emitted operator application evaluates to Sem's `binop` (ops 1..10; the parser makes
+1..7 today) -/
 theorem bin_case (P : Prog) (f : Nat) (venv : List V) (op : Nat) (a b : X) (x y z : UInt64)
-    (hop : 1 ≤ op ∧ op ≤ 7) (ha : evalX P f venv a = some (.w x)) (hb : evalX P f venv b = some (.w y))
+    (hop : 1 ≤ op ∧ op ≤ 10) (ha : evalX P f venv a = some (.w x)) (hb : evalX P f venv b = some (.w y))
     (hz : binop op x y = .ok z) : evalX P (f + 1) venv (binX op a b) = some (.w z) := by
   obtain ⟨h1, h7⟩ := hop
-  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp_all [binX, apps, U, evalX, spine, binV, binop]
 
 /-- the loc case: a slot read is the bvar of its binder -/
