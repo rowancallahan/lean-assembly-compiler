@@ -75,7 +75,26 @@ def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
 
 def aluf (op : Nat) (a b : UInt64) : UInt64 :=
   if op = 1 then a + b else if op = 2 then a - b else if op = 3 then a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
+  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b
+  else if op = 9 then (if b = 0 then 0 - 1 else a / b) else if op = 10 then a % b else a ^^^ b
+/-- BIN's value as its template computes it: op 9 is `divu` plus the zero guard (A4), i.e. Lean's `/` -/
+def binR (op : Nat) (a b : UInt64) : UInt64 := if op = 9 then a / b else aluf op a b
+/-- the zero guard: `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` gives Lean's `/` (t1/t1 is 1, or all ones
+when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all-ones into 0) -/
+theorem guard_div (a b : UInt64) : aluf 1 (aluf 9 a b) (aluf 7 (aluf 9 b b) (aluf 9 b b)) = a / b := by
+  simp only [aluf, show (9 : Nat) ≠ 1 by decide, show (9 : Nat) ≠ 2 by decide, show (9 : Nat) ≠ 3 by decide,
+    show (9 : Nat) ≠ 4 by decide, show (9 : Nat) ≠ 5 by decide, show (9 : Nat) ≠ 6 by decide,
+    show (9 : Nat) ≠ 7 by decide, show (7 : Nat) ≠ 1 by decide, show (7 : Nat) ≠ 2 by decide,
+    show (7 : Nat) ≠ 3 by decide, show (7 : Nat) ≠ 4 by decide, show (7 : Nat) ≠ 5 by decide,
+    show (7 : Nat) ≠ 6 by decide, if_false, if_true]
+  by_cases h : b = 0
+  · subst h; rw [if_pos rfl, if_pos rfl, UInt64.div_zero]; decide
+  · rw [if_neg h, if_neg h]
+    have e : b / b = 1 := by
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_div]
+      have : b.toNat ≠ 0 := fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))
+      simp [Nat.div_self (Nat.pos_of_ne_zero this)]
+    rw [e, show (1 : UInt64) >>> 1 = 0 from by decide]; simp
 def lbm (m : Nat → UInt64) (a : Nat) : UInt64 := (m (a - a % 8) >>> (8 * (a % 8)).toUInt64) &&& 255
 /-- byte store: the low byte of v into byte a of the (aligned, little-endian) word cells -/
 def sbm (m : Nat → UInt64) (a : Nat) (v : UInt64) : Nat → UInt64 :=

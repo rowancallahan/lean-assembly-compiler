@@ -172,7 +172,7 @@ theorem fin3X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
 
 
 theorem fin2_alu {KL : LayW} {C : List J} {q op : Nat} {Inv : St → Prop} {hb E0 : Nat} (hC : At C q (binT op))
-    (hop : 1 ≤ op ∧ op ≤ 8) : Fin2S KL C q 5 Inv hb E0 (aluF2 op) := by
+    (hop : 1 ≤ op ∧ op ≤ 10) : Fin2S KL C q (binL op) Inv hb E0 (aluF2 op) := by
   intro s2 H2 v H3 I2 z2 hR hl K2 A2 hF
   simp only [aluF2, Option.some.injEq, Prod.mk.injEq] at hF
   obtain ⟨rfl, rfl⟩ := hF

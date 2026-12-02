@@ -11,24 +11,8 @@ open NanoMain ParSpec
 theorem ok_250 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 250) :
     Spec250 inp (defMean inp κC ms PC.d250) := by
   intro a0 a1
-  refine defMean_den (C.g31 a0 a1) PC.b250 ([.b a0, .w a1] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.g31 a0 a1) PC.b250 ([.b a0, .w a1] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b250
-  den_unfold
-  den
-
-theorem ok_251 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 251) :
-    Spec251 inp (defMean inp κC ms PC.d251) := by
-  intro a0 a1 a2
-  refine defMean_den (C.g32 a0 a1 a2) PC.b251 ([.b a0, .w a1, .w a2] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b251
-  den_unfold
-  den
-
-theorem ok_252 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 252) :
-    Spec252 inp (defMean inp κC ms PC.d252) := by
-  intro a0
-  refine defMean_den (C.g33 a0) PC.b252 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b252
   den_unfold
   den
 

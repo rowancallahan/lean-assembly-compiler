@@ -514,11 +514,17 @@ theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
   | sltu =>
     obtain ⟨t', hN⟩ := G.step_sltu hR.cfg hR.pc hok RD A B hi
     rw [xa, xb, ← sltu_bv] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
+  | divu =>
+    obtain ⟨t', hN⟩ := G.step_divu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← divu_bv] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
+  | remu =>
+    obtain ⟨t', hN⟩ := G.step_remu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← UInt64.toBitVec_mod] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 
-/-- **alu** (Gen's BIN numbering 1..8) -/
+/-- **alu** (Gen's BIN numbering 1..10; 9 divu, 10 remu) -/
 theorem sim_aluW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
     {op rd a b : Nat} (hC : K.W[pc]? = some (I.r (ropOf op) rd a b).enc) (hrd : rd < 32) (ha : a < 32) (hb : b < 32)
-    (hop : 1 ≤ op ∧ op ≤ 8) (hrd0 : rd ≠ 0) :
+    (hop : 1 ≤ op ∧ op ≤ 10) (hrd0 : rd ≠ 0) :
     ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.aluf op (s.x a) (s.x b))) t' := by
   rw [aluf_eval op _ _ hop]; exact sim_rW hK hR hC hrd ha hb (fun _ => hrd0)
 

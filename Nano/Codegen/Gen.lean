@@ -132,12 +132,16 @@ def g29 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
 
 /-- pop two: t1 := top, t0 := below -/
 def g30 (o : Buf) (k : UInt64) : Buf := bpush (bpush (bpush o (g11 6 31 0)) (g11 5 31 8)) (g10 31 31 k)
-/-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8) on t0, t1 → t0, stored over the top -/
+/-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8 divu 9 remu 10) on t0, t1 → t0, stored over the
+top; divu is followed by the zero guard `divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` (x / 0 = 0) -/
 def g31 (o : Buf) (p : UInt64) : Buf :=
   let w := (if p == 1 then g1 0 0 5 5 6 else if p == 2 then g1 32 0 5 5 6 else if p == 3 then g1 1 0 5 5 6
     else if p == 4 then g1 0 7 5 5 6 else if p == 5 then g1 0 6 5 5 6 else if p == 6 then g1 0 1 5 5 6
-    else if p == 7 then g1 0 5 5 5 6 else g1 0 4 5 5 6);
-  bpush (bpush (g30 o 8) w) (g12 5 31 0)
+    else if p == 7 then g1 0 5 5 5 6 else if p == 9 then g1 1 5 5 5 6 else if p == 10 then g1 1 7 5 5 6
+    else g1 0 4 5 5 6);
+  let o1 := bpush (g30 o 8) w;
+  let o2 := (if p == 9 then bpush (bpush (bpush o1 (g1 1 5 6 6 6)) (g1 0 5 6 6 6)) (g1 0 0 5 5 6) else o1);
+  bpush o2 (g12 5 31 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def g32 (o : Buf) (p u : UInt64) : Buf :=
   if p == 1 then g22 o 29 else if p == 3 then g22 o 29
@@ -216,7 +220,7 @@ def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   (g15 (g15 r 0 (i + 16)) 6 (n + 5),
     (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
 
-/-- visit the node at the cursor in mode `m` (0 value, 1 loop/def tail); a LOOP only as the def body (item 1 of the def); BIN op 1–8, IF compare 1–2, PRIM 1–9 -/
+/-- visit the node at the cursor in mode `m` (0 value, 1 loop/def tail); a LOOP only as the def body (item 1 of the def); BIN op 1–10, IF compare 1–2, PRIM 1–9 -/
 def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let i := bget r 0;
   let n := bget r 6;
@@ -224,7 +228,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let c := (if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999);
   let z := (if c == 4 then g_1 else if c == 5 then g_1 else if c == 10 then g_1 else g_0);
   let b := bget x (i + 1);
-  let a := (if c == 3 then (if b - 1 < 8 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
+  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
   if y == 1 then

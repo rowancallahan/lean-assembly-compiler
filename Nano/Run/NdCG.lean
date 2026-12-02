@@ -99,7 +99,7 @@ theorem inv_local {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 2) :
   cases hc <;> first | exact ⟨by assumption, rfl, rfl, rfl⟩ | simp_all
 
 theorem inv_bin {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 3) :
-    ∃ ca cb i1 Ea Eb, tg K.X (i + 1) - 1 < 8 ∧ CG K (d + 2) (i + 2) h ca i1 Ea ∧
+    ∃ ca cb i1 Ea Eb, tg K.X (i + 1) - 1 < 10 ∧ CG K (d + 2) (i + 2) h ca i1 Ea ∧
       CG K (d + 1) i1 (h + ca.length) cb i' Eb ∧
       c = ca ++ cb ++ em (fun o => g31 o (tg K.X (i + 1))) (h + ca.length + cb.length) ∧ E = Ea ++ Eb := by
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
@@ -244,7 +244,7 @@ end
 mutual
 /-- every BIN op is one of Gen's eight (1 … 8) -/
 def OpV : Nd → Prop
-  | .bin op a b => 1 ≤ op ∧ op ≤ 8 ∧ OpV a ∧ OpV b
+  | .bin op a b => 1 ≤ op ∧ op ≤ 10 ∧ OpV a ∧ OpV b
   | .ite _ a b t e => OpV a ∧ OpV b ∧ OpV t ∧ OpV e
   | .letE _ _ v b => OpV v ∧ OpV b
   | .pair cs => OpL cs

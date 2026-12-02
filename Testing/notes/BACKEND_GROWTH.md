@@ -49,7 +49,8 @@ codegen (`Gen.lean` = `self_S` g-functions) → RV/ARM (`Nano/Base/Riscv/Steps`,
 | A7 | structures / Option / arrays of arrays | lean-align mapper | new shapes | R/ArgsR | slices | layout | — | big | large |
 
 ### (b) Front-end features (for later)
-- lexer token `^^^` (with A3); unary `-x`; hex literals; comments in the compiler input;
+- lexer/parser tokens `^^^`, `/`, `%` (A3/A4 back end lands first, coordinator 2026-12-02: ops 8-10 are reached through
+  the Lean-elaborator Expr entry until then; Lex2Spec unchanged in the A3/A4 batch); unary `-x`; hex literals; comments in the compiler input;
 - output helpers without the dummy `x` parameter; diagnostics naming the rejected construct (B2 is silent);
 - identifiers longer than one letter + digits; `for`/`while` sugar desugaring to fuel loops with computed fuel;
 - `Int64` surface (`a.toInt64 < b.toInt64`) for A2/A6; `structure` and pattern `let` beyond pairs.
@@ -145,3 +146,34 @@ Pitfalls met (each cost a rebuild):
    - The `Apc` lib is not broken: it needs `stage.sh` first, by design (staged files are gitignored); then
      `lake build Apc.Axioms Apc.Stack` exit 0, 13 `#print axioms` lines, all standard (as `check.sh` does).
    - `Nano.Main.RvTop` / `Nano.Expr.CExprTop` build only in the root package (Sail RV), by design.
+
+## 7. A3/A4: `/`, `%` (and xor on the proof side), branch keep_round1_backend-divxor
+**Design (coordinator-approved, 2026-12-02).**
+- J level: `aluf 9` = RV `divu` (x / 0 = all ones), `aluf 10` = `remu` (= Lean `%`). One J word = one RV word (`LinkLay.lin 0`), so J
+  must carry RV's semantics.
+- Codegen zero guard (Gen `g31`, p = 9): `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1`. t1/t1 is 1, or all
+  ones when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all ones into 0 (`Call.guard_div`). The guard is
+  branch-free, so `bin_run` stays an exact-step lemma. BIN's template is 8 J words for op 9 and 5 otherwise (`binL`); its
+  value is `binR` (= Lean `/` for op 9).
+- Lean side: `Sem.binop` 9 = `/`, 10 = `%`; `binop_binR`; `TyN`/`OpV`/`SafeX`/`GoodW`/Gen `g36` admit BIN ops 1..10.
+- ARM, first cut (decision (a), superseded): both ARM targets rejected ops 9/10, because the Sail ARM model's UDIV is
+  computed in `Float` (FakeReal: `Arm/model/Armv9/FakeReal.lean:6`, `Instrs64.lean:34643`), wrong above 2^53 and
+  unprovable (TRUST.md "Known defect").
+- **ARM policy (owner, 2026-12-02):** ARM is proved on DeepMind only, RISC-V on Sail RV; Sail ARM is frozen at
+  keep_round1_backend-divxor @ 051035f0 (`joint_close_sail` / `nano_correct_sail` / `nano_theorem_sail`). On
+  keep_round1_backend-armdiv: (a) rv2arm path: `A64Sem` alu op ≤ 9 with `udiv` (`dm_udiv`), blocks `blk_div`
+  (`cbz m,+3; udiv d,n,m; b +2; sub d,m,#1`) and `blk_rem` (`udiv x16,n,m; movz x17,0; madd x16,x16,m,x17;
+  sub d,n,x16`), `armOK` accepts 9/10 with a, b ≠ x0; (b) native JArm path (`compileNano`): J `alu 9` / `alu 10`
+  stay alu atoms with 4-word bodies (NatImg `NTm.a`): divu `udiv x16,n,m; udiv x17,m,m; sub x17,x17,#1;
+  add d,x16,x17` (branch-free, scratch only until the last word; `ArmNat.div_eq`/`n_div`), remu as `blk_rem`
+  (`n_rem`); `NTm.ok` op ≤ 10, `jk`/`jC`/`jop` unconditional again, translator `e15`/`e58`/`e40` (nano) extended; no
+  new `A64SemN` fields. J-level test: `native_arm/edge_j/divrem_j.py` (test_jarm step 5). A fused guard atom (the
+  8-word guarded `/` as one `udiv`) is a possible later optimisation; (c) gates: S5 JointCloseDM + leanchecker, slot 6, both fixed points, test_arm, test_native, cross matrix.
+- Front end: no `^^^`, `/`, `%` tokens yet (§2(b)); the ops are reachable through the Lean-elaborator Expr entry.
+
+**Pitfalls met.**
+1. An `if op ≤ 8 then 8 else 0` in a view function (`NatEnc.jk`) breaks every `cases j <;> simp [jk] at k` that relied on
+   `rfl`; `NatEnc.ite8_eq` (simp) closes the other kinds' cases, and the fused atoms need op ≤ 8 derived first.
+2. rv2arm source is nano: a leading literal elaborates as `Nat` (`8 < b1 …` fails in CertArm); write `b1 … - 9 < 2`.
+3. A generic `rw [a3_eq _ _ …]` matches the FIRST `a3` in the goal; remove the branches it must not see before.
+

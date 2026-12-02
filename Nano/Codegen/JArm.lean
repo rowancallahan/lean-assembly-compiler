@@ -56,13 +56,13 @@ def e9 (v : UInt64) : UInt64 :=
 def e14 (v : UInt64) : UInt64 := if 9223372036854775807 < v then 1 else 0
 /-- a byte offset (multiple of 4) in instructions -/
 def e13 (v : UInt64) : UInt64 := if e14 v == 1 then e_0 - ((e_0 - v) >>> 2) else v >>> 2
-/-- J's ALU op (add 1 sub 2 mul 3 and 4 or 5 sll 6 srl 7 xor 8) of funct3 / funct7, 0 if none -/
+/-- J's ALU op (add 1 sub 2 mul 3 and 4 or 5 sll 6 srl 7 xor 8 divu 9 remu 10) of funct3 / funct7, 0 if none -/
 def e15 (f3 f7 : UInt64) : UInt64 :=
   if f7 == 0 then
     if f3 == 0 then 1 else if f3 == 7 then 4 else if f3 == 6 then 5 else if f3 == 1 then 6
     else if f3 == 5 then 7 else if f3 == 4 then 8 else 0
   else if f7 == 32 then (if f3 == 0 then 2 else 0)
-  else if f7 == 1 then (if f3 == 0 then 3 else 0) else 0
+  else if f7 == 1 then (if f3 == 0 then 3 else if f3 == 5 then 9 else if f3 == 7 then 10 else 0) else 0
 
 /-! ## the J accessor layer (the only place that reads RISC-V words) -/
 /-- the J kind of word v -/
@@ -279,7 +279,7 @@ def e57 (o : Buf) (s t n f : UInt64) : Buf :=
 def e58 (p : UInt64) : UInt64 :=
   if p == 1 then 2332033024 else if p == 2 then 3405774848 else if p == 3 then 2600485888
   else if p == 4 then 2315255808 else if p == 5 then 2852126720 else if p == 6 then 2596282368
-  else if p == 7 then 2596283392 else 3388997632
+  else if p == 7 then 2596283392 else if p == 9 then 2596276224 else 3388997632
 /-- the word index of J pc t (P[t] − 1; 0 if no boundary) -/
 def e59 (z : Buf) (t : UInt64) : UInt64 := if t < bsize z then (if bget z t == 0 then 0 else bget z t - 1) else 0
 /-- **`NTm.a`**: the words of atom t at J pc i (word index h = bsize o) -/
@@ -295,6 +295,12 @@ def e40 (c : Buf) (n : UInt64) (z o : Buf) (i t : UInt64) : Buf :=
      else if e14 x == 1 then bpush o (e50 3506438144 a b (0 - x)) else bpush o (e50 2432696320 a b x))
   else if t == 3 then
     (if e24 c i == 3 then bpush (bpush o (e52 3531603968 17 0 0)) (e51 2600485888 a b (e42 x))
+     else if e24 c i == 9 then
+      bpush (bpush (bpush (bpush o (e51 2596276224 16 b (e42 x))) (e51 2596276224 17 (e42 x) (e42 x)))
+        (e50 3506438144 17 17 1)) (e51 2332033024 a 16 17)
+     else if e24 c i == 10 then
+      bpush (bpush (bpush (bpush o (e51 2596276224 16 b (e42 x))) (e52 3531603968 17 0 0))
+        (e51 2600485888 16 16 (e42 x))) (e51 3405774848 a b 16)
      else bpush o (e51 (e58 (e24 c i)) a b (e42 x)))
   else if t == 4 then e57 o 0 a b x
   else if t == 5 then (if e21 c i == 0 then e57 (bpush o (e52 3531603968 17 0 0)) 1 17 b x else e57 o 1 a b x)

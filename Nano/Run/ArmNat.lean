@@ -205,9 +205,9 @@ theorem n_alu {op d n m : Nat} (hA : A[q]? = some (ArmEnc.rr (ArmEnc.aluC op) (a
     (hm : mapped m = true) (hm0 : m ≠ 0) :
     ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st d (CallProbe.aluf op (st.x n) (st.x m))) (q + 1) s' := by
   have hq := (List.getElem?_eq_some_iff.1 hA).1
-  have := S.alu s op _ _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) h1 h2
+  have := S.alu s op _ _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) h1 (by omega)
     (armReg_lt hd h0) (armReg_lt hn hn0) (armReg_lt hm hm0) (nmid_word hM hA hB)
-  rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm), aluV_eq op _ _ _ (Or.inl h3)] at this
+  rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm), aluV_eq op _ _ _ h2 (Or.inl h3)] at this
   exact nmid_set hM hd h0 this
 
 /-- `cbz xt, f` to word `q'` -/
@@ -430,9 +430,88 @@ theorem n_mul {d n m : Nat} (hA : A[q]? = some (ArmEnc.movz 17 0))
   have z17 : (M.observe s1).register 17 = 0 := by rw [o1]; simp [setReg]
   have := S.alu s1 3 _ _ _ N1.cfg (nmid_pcok N1 hB hq1) (nmid_fx N1 hB (by omega) (by omega)) (by decide) (by decide)
     (armReg_lt hd h0) (armReg_lt hn hn0) (armReg_lt hm hm0) (nmid_word N1 hA1 hB)
-  rw [N1.x n (by omega) (mapped_lt hn), N1.x m (by omega) (mapped_lt hm), z17, aluV_eq 3 _ _ _ (Or.inr rfl)] at this
+  rw [N1.x n (by omega) (mapped_lt hn), N1.x m (by omega) (mapped_lt hm), z17, aluV_eq 3 _ _ _ (by decide) (Or.inr rfl)] at this
   obtain ⟨s2, r2, N2⟩ := nmid_set N1 hd h0 this
   exact ⟨s2, Runs.trans r1 r2, N2⟩
+
+omit S hM hB in
+/-- divu's value from ARM's `udiv` (x / 0 = 0): `x / y + (y / y − 1)` -/
+theorem div_eq (a b : UInt64) : a / b + (b / b - 1) = CallProbe.aluf 9 a b := by
+  simp only [CallProbe.aluf, show (9 : Nat) ≠ 1 by decide, show (9 : Nat) ≠ 2 by decide, show (9 : Nat) ≠ 3 by decide,
+    show (9 : Nat) ≠ 4 by decide, show (9 : Nat) ≠ 5 by decide, show (9 : Nat) ≠ 6 by decide,
+    show (9 : Nat) ≠ 7 by decide, if_false, if_true]
+  by_cases h : b = 0
+  · subst h; simp
+  · rw [if_neg h]
+    have : b / b = 1 := by
+      apply UInt64.toNat_inj.mp
+      rw [UInt64.toNat_div, Nat.div_self (Nat.pos_of_ne_zero (fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))))]
+      rfl
+    rw [this]; simp
+
+/-- divu: `udiv x16, xn, xm; udiv x17, xm, xm; sub x17, x17, #1; add xd, x16, x17` -/
+theorem n_div {d n m : Nat} (hA0 : A[q]? = some (ArmEnc.rr (ArmEnc.aluC 9) 16 (armReg n) (armReg m)))
+    (hA1 : A[q + 1]? = some (ArmEnc.rr (ArmEnc.aluC 9) 17 (armReg m) (armReg m)))
+    (hA2 : A[q + 2]? = some (ArmEnc.subi 17 17 1))
+    (hA3 : A[q + 3]? = some (ArmEnc.rr (ArmEnc.aluC 1) (armReg d) 16 17))
+    (hd : mapped d = true) (h0 : d ≠ 0) (hn : mapped n = true) (hn0 : n ≠ 0) (hm : mapped m = true) (hm0 : m ≠ 0) :
+    ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st d (CallProbe.aluf 9 (st.x n) (st.x m))) (q + 4) s' := by
+  have hq := (List.getElem?_eq_some_iff.1 hA0).1
+  have hq1 := (List.getElem?_eq_some_iff.1 hA1).1
+  have hq2 := (List.getElem?_eq_some_iff.1 hA2).1
+  have hq3 := (List.getElem?_eq_some_iff.1 hA3).1
+  have g0 := S.alu s 9 16 _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) (by decide) (by decide)
+    (by decide) (armReg_lt hn hn0) (armReg_lt hm hm0) (nmid_word hM hA0 hB)
+  rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm)] at g0
+  obtain ⟨s1, r1, N1, o1⟩ := nmid_scr hM (Or.inl rfl) g0
+  have g1 := S.alu s1 9 17 _ _ N1.cfg (nmid_pcok N1 hB hq1) (nmid_fx N1 hB (by omega) (by omega)) (by decide) (by decide)
+    (by decide) (armReg_lt hm hm0) (armReg_lt hm hm0) (nmid_word N1 hA1 hB)
+  rw [N1.x m (by omega) (mapped_lt hm)] at g1
+  obtain ⟨s2, r2, N2, o2⟩ := nmid_scr N1 (Or.inr rfl) g1
+  have g2 := S.subi s2 17 17 1 N2.cfg (nmid_pcok N2 hB hq2) (nmid_fx N2 hB (by omega) (by omega)) (by decide) (by decide)
+    (by decide) (nmid_word N2 hA2 hB)
+  obtain ⟨s3, r3, N3, o3⟩ := nmid_scr N2 (Or.inr rfl) g2
+  have g3 := S.alu s3 1 _ 16 17 N3.cfg (nmid_pcok N3 hB hq3) (nmid_fx N3 hB (by omega) (by omega)) (by decide) (by decide)
+    (armReg_lt hd h0) (by decide) (by decide) (nmid_word N3 hA3 hB)
+  have v16 : (M.observe s3).register 16 = st.x n / st.x m := by rw [o3, o2, o1]; simp [setReg, aluV]
+  have v17 : (M.observe s3).register 17 = st.x m / st.x m - 1 := by rw [o3, o2]; simp [setReg, aluV]
+  rw [v16, v17] at g3
+  simp only [aluV, if_true] at g3
+  rw [div_eq] at g3
+  obtain ⟨s4, r4, N4⟩ := nmid_set N3 hd h0 g3
+  exact ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), N4⟩
+
+/-- remu: `udiv x16, xn, xm; movz x17, #0; madd x16, x16, xm, x17; sub xd, xn, x16` -/
+theorem n_rem {d n m : Nat} (hA0 : A[q]? = some (ArmEnc.rr (ArmEnc.aluC 9) 16 (armReg n) (armReg m)))
+    (hA1 : A[q + 1]? = some (ArmEnc.movz 17 0))
+    (hA2 : A[q + 2]? = some (ArmEnc.rr (ArmEnc.aluC 3) 16 16 (armReg m)))
+    (hA3 : A[q + 3]? = some (ArmEnc.rr (ArmEnc.aluC 2) (armReg d) (armReg n) 16))
+    (hd : mapped d = true) (h0 : d ≠ 0) (hn : mapped n = true) (hn0 : n ≠ 0) (hm : mapped m = true) (hm0 : m ≠ 0) :
+    ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st d (CallProbe.aluf 10 (st.x n) (st.x m))) (q + 4) s' := by
+  have hq := (List.getElem?_eq_some_iff.1 hA0).1
+  have hq1 := (List.getElem?_eq_some_iff.1 hA1).1
+  have hq2 := (List.getElem?_eq_some_iff.1 hA2).1
+  have hq3 := (List.getElem?_eq_some_iff.1 hA3).1
+  have g0 := S.alu s 9 16 _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) (by decide) (by decide)
+    (by decide) (armReg_lt hn hn0) (armReg_lt hm hm0) (nmid_word hM hA0 hB)
+  rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm)] at g0
+  obtain ⟨s1, r1, N1, o1⟩ := nmid_scr hM (Or.inl rfl) g0
+  obtain ⟨s2, r2, N2, o2⟩ := nmid_scr N1 (Or.inr rfl) (S.movz s1 17 0 N1.cfg (nmid_pcok N1 hB hq1)
+    (nmid_fx N1 hB (by omega) (by omega)) (by decide) (by decide) (nmid_word N1 hA1 hB))
+  have g2 := S.alu s2 3 16 16 _ N2.cfg (nmid_pcok N2 hB hq2) (nmid_fx N2 hB (by omega) (by omega)) (by decide) (by decide)
+    (by decide) (by decide) (armReg_lt hm hm0) (nmid_word N2 hA2 hB)
+  rw [N2.x m (by omega) (mapped_lt hm)] at g2
+  obtain ⟨s3, r3, N3, o3⟩ := nmid_scr N2 (Or.inl rfl) g2
+  have g3 := S.alu s3 2 _ _ 16 N3.cfg (nmid_pcok N3 hB hq3) (nmid_fx N3 hB (by omega) (by omega)) (by decide) (by decide)
+    (armReg_lt hd h0) (armReg_lt hn hn0) (by decide) (nmid_word N3 hA3 hB)
+  have v16 : (M.observe s3).register 16 = 0 + st.x n / st.x m * st.x m := by
+    rw [o3, o2, o1]; simp [setReg, aluV]
+  rw [N3.x n (by omega) (mapped_lt hn), v16] at g3
+  simp only [aluV, show (2 : Nat) ≠ 1 by decide, if_false, if_true, rem_eq] at g3
+  have e : st.x n % st.x m = CallProbe.aluf 10 (st.x n) (st.x m) := by simp [CallProbe.aluf]
+  rw [e] at g3
+  obtain ⟨s4, r4, N4⟩ := nmid_set N3 hd h0 g3
+  exact ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), N4⟩
 
 /-- a readable byte (`bok`: in a work cell, or an input/output byte) as the view shows it -/
 theorem nmid_byte {a : Nat} (ha : bok K a) :

@@ -1,4 +1,4 @@
-# ARM VERSION of Main/lakefile.toml (use: `lake -f lakefile-arm.toml build JointCloseDM JointCloseSail`; setup in Main/ARM_BUILD.md).
+# ARM VERSION of Main/lakefile.toml (use: `lake -f lakefile-arm.toml build JointCloseDM` (JointCloseSail is frozen, see below); setup in Main/ARM_BUILD.md).
 # The joint end-to-end statement (keep_round1_main): back-end entry (Ev → machine) + bridge (Ev → con-leche
 # Denotes), in ONE Lean environment on con-leche's toolchain (4.35.0-rc3). It builds only the machine-generic
 # entry closure (Nano.Expr.Chk, no Sail model) and the bridge's Gen.Frag closure; the per-machine compiler proofs
@@ -78,4 +78,7 @@ moreLeanArgs = ["--tstack=400000"]
 name = "Joint"
 moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
 srcDir = "."
-roots = ["Joint", "JointCloseDM", "JointCloseSail"]
+roots = ["Joint", "JointCloseDM"]
+# JointCloseSail (Sail ARM v9.4-A) is FROZEN at keep_round1_backend-divxor @ 051035f0 (owner, 2026-12-02: ARM is proved
+# against DeepMind only; the Sail ARM model's UDIV is FakeReal Float, TRUST.md). The file and the Sail libs above stay
+# in-tree but are not a required target; `lake -f lakefile-arm.toml build JointCloseSail` builds only at that commit.

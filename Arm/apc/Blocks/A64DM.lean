@@ -62,15 +62,15 @@ theorem F_subi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : J
   rw [regv t hn]; rfl
 
 theorem F_alu (t : Arm64.State) (op d n m : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
-    (h1 : 1 ≤ op) (h2 : op ≤ 8) (hd : d < 31) (hn : n < 31) (hm : m < 31)
+    (h1 : 1 ≤ op) (h2 : op ≤ 9) (hd : d < 31) (hn : n < 31) (hm : m < 31)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.rr (ArmEnc.aluC op) d n m)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d (JT.aluV op ((O t).register n) ((O t).register m) ((O t).register 17))) := by
   have hA := fetch hc hp hw (xat hx)
   show JT.GoesK armDM XD WD t (JT.setReg (obsDM t) d (JT.aluV op ((obsDM t).register n) ((obsDM t).register m)
     ((obsDM t).register 17)))
   rw [regv t hn, regv t hm, regv t (by decide : 17 < 31)]
-  rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [ArmEnc.aluC] at hA
+  rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [ArmEnc.aluC] at hA
   · obtain ⟨ed, en, em⟩ := rr_f (c := 0x8B000000) (d := d) (n := n) (m := m) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega)
     simp only [ArmEnc.rr, ArmBlock.rr] at hA ed en em
@@ -128,6 +128,13 @@ theorem F_alu (t : Arm64.State) (op d n m : Nat) (hc : armDM.configured t) (hp :
     rw [ed, en, em] at this
     refine goes_set hd this ?_
     apply UInt64.toBitVec_inj.mp; simp [JT.aluV, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight]
+  · obtain ⟨ed, en, em⟩ := rr_f (c := 0x9AC00800) (d := d) (n := n) (m := m) (by decide) (by decide) (by decide) (by decide)
+      (by omega) (by omega) (by omega)
+    simp only [ArmEnc.rr, ArmBlock.rr] at hA ed en em
+    have := dm_udiv (by mask32) (by omega) (by omega) (by omega) hA
+    rw [ed, en, em] at this
+    refine goes_set hd this ?_
+    apply UInt64.toBitVec_inj.mp; simp [JT.aluV, UInt64.toBitVec_div]
 
 theorem ofInt_toNat (f : Int) : (UInt64.ofInt f).toNat = (f % 2 ^ 64).toNat := by
   unfold UInt64.ofInt

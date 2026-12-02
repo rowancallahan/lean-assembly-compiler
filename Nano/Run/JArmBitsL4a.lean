@@ -113,6 +113,7 @@ theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUIn
   by_cases h5 : p = 5; · subst h5; rfl
   by_cases h6 : p = 6; · subst h6; rfl
   by_cases h7 : p = 7; · subst h7; rfl
+  by_cases h9 : p = 9; · subst h9; rfl
   have hk : ∀ k : Nat, k < 2 ^ 64 → p ≠ k → (p.toUInt64 == k.toUInt64) = false := fun k hk h => by
     rw [ArmRA.beq_u k hp hk]; simpa using h
   have ha : aluC p = 0xCA000000 := by unfold aluC; split <;> first | rfl | omega
@@ -126,7 +127,8 @@ theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUIn
     if_neg (by rw [show (4 : UInt64) = (4 : Nat).toUInt64 from rfl, e4]; decide),
     if_neg (by rw [show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, e5]; decide),
     if_neg (by rw [show (6 : UInt64) = (6 : Nat).toUInt64 from rfl, e6]; decide),
-    if_neg (by rw [show (7 : UInt64) = (7 : Nat).toUInt64 from rfl, e7]; decide)]
+    if_neg (by rw [show (7 : UInt64) = (7 : Nat).toUInt64 from rfl, e7]; decide),
+    if_neg (by rw [show (9 : UInt64) = (9 : Nat).toUInt64 from rfl, hk 9 (by omega) h9]; decide)]
   rfl
 
 theorem jab_l4_e52 : ∀ cN d v j : Nat, cN < 2 ^ 32 → cN % 2 ^ 23 = 0 → d < 32 → v < 65536 → j < 4 →

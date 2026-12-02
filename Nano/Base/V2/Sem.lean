@@ -29,6 +29,7 @@ def ROp.eval : ROp → UInt64 → UInt64 → UInt64
   | .add, a, b => a + b | .sub, a, b => a - b | .mul, a, b => a * b | .and, a, b => a &&& b
   | .or, a, b => a ||| b | .xor, a, b => a ^^^ b | .sll, a, b => a <<< (b % 64) | .srl, a, b => a >>> (b % 64)
   | .sltu, a, b => if a < b then 1 else 0
+  | .divu, a, b => if b = 0 then 0 - 1 else a / b | .remu, a, b => a % b
 def IOp.eval : IOp → UInt64 → Int → UInt64
   | .addi, a, i => a + UInt64.ofInt i | .ori, a, i => a ||| UInt64.ofInt i | .andi, a, i => a &&& UInt64.ofInt i
   | .xori, a, i => a ^^^ UInt64.ofInt i | .slli, a, i => a <<< (UInt64.ofNat (i.toNat % 64))

@@ -104,8 +104,13 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
     refine GL.app (GL.app (tm_good K hnl hp a _ sc.1 op'.2.2.1) (tm_good K hnl hp b _ sc.2.1 op'.2.2.2)) ?_
-    intro i hi; simp [binT] at hi
-    rcases hi with rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+    intro i hi; simp only [binT, binG, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with ((rfl | rfl | rfl | rfl) | hg) | rfl
+    all_goals try (simp [GoodX, GoodW] <;> omega)
+    split at hg
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+      rcases hg with rfl | rfl | rfl <;> simp [GoodX, GoodW]
+    · simp at hg
   | .ite c a b t e, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
