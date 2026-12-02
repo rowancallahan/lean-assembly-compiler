@@ -1,8 +1,8 @@
 /- Bridge.Close.Prelude (CLOSE-B): **the fixed prelude, in one place.**
 
 The prelude stream `pre` of the checker-free theorem (`Close.close_frag`, `Joint.joint_close`) is
-`closePre tinyg`, where `tinyg` is the bytes of Testing/denotes_real/tinyg.ndjson (8 010 683 bytes, sha256
-42c7672b13bd2fb4…, from keep_round1_tinyg-v4 @840de28; the lean4export of Testing/denotes_real/TinyG.lean, test heads in
+`closePre tinyg`, where `tinyg` is the bytes of Testing/denotes_real/tinyg.ndjson (8 116 545 bytes, sha256
+0836705b942c4a32…, keep_round1_backend-bridgediv: tinyg-v4 @840de28 + the A3/A4 `^^^` `/` `%` lemmas; the lean4export of Testing/denotes_real/TinyG.lean, test heads in
 `NanoTest`):
 * parsed by con-leche's `parseChunks`;
 * with the records of `m` and `m_eq` dropped (the program supplies its own `m`);

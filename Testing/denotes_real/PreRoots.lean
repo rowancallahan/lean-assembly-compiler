@@ -2,10 +2,10 @@
 import Bridge.Close.Final
 import Bridge.Gen.Write
 open ConLeche ConLeche.Frontend Bridge.Close Bridge.Gen
-def nameRoot : Name → Option String
+def preRoot : Name → Option String
   | .str .anonymous s => some s
-  | .str p _ => nameRoot p
-  | .num p _ => nameRoot p
+  | .str p _ => preRoot p
+  | .num p _ => preRoot p
   | .anonymous => none
 #eval show IO Unit from do
   let txt ← IO.FS.readFile "../Testing/denotes_real/tinyg.ndjson"
@@ -16,8 +16,8 @@ def nameRoot : Name → Option String
   let .ok pp := builtinPreludeE | throw (IO.userError "prelude")
   let pre := preparePrelude pp (r.decls ++ preludeX.toArray)
   let names := (ConLeche.Cached.streamSkels pre.toList).map ConLeche.Cached.skelName
-  let roots := (names.filterMap nameRoot).eraseDups
-  IO.println s!"names {names.length} roots {roots.length} noRoot {(names.filter (nameRoot · |>.isNone)).length}"
+  let roots := (names.filterMap preRoot).eraseDups
+  IO.println s!"names {names.length} roots {roots.length} noRoot {(names.filter (preRoot · |>.isNone)).length}"
   let body := ", ".intercalate (roots.map fun r => "\"" ++ r ++ "\"")
   IO.FS.writeFile "_tmp_preroots.txt" body
   IO.println s!"has k: {roots.contains "k"} kb: {roots.contains "kb"} m: {roots.contains "m"} g: {roots.contains "g"}"
