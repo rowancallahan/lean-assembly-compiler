@@ -934,20 +934,22 @@ Decide this when M3 needs it.
 * Results are the arena plus a TRAILER node `[23, result, count]`, so there are no tuple results and no
   destructuring (avoids the y12 trap).
 * Diff `diff25 3000 6`: 12,000 agree, 0 differ. `emitXs` ACCEPTS.
-* `q23_ok` is PROVED (ExprILPPf.lean; standard axioms). It uses:
-  - `zl`/`sl`: zero-ness as `Option (List Name)`;
-  - `Eqv` (agreement up to membership);
-  - `zeronessOf_eq` and `substPW_ifAllZero`.
+* PROVED, standard axioms, no sorry:
+  - `q23_ok` (ExprILPPf.lean): `substPW`. It uses `zl`/`sl` (zero-ness as `Option (List Name)`), `Eqv`
+    (agreement up to membership), `zeronessOf_eq` and `substPW_ifAllZero`. `Fin23` includes a length bound, so
+    the trailer can be read even for a `U` result.
+  - `x25_ok` (ExprILPPf2.lean): `FinI s (x25 kb ub s na x) (.e (e.instantiateLevelParams ks us))`. Hypotheses:
+    `AI`, `KU` (the ids `kb` intern `ks`, the nodes `ub` encode `us`, equal lengths), `Inj`, `ExIn`.
+  - Values are a sum `Vx` (expr | level | level list). The frame stack is TYPED (`StkI … e`: the sort a returned
+    value must have), which is what makes the binary builds (`nb_binV`) well-sorted.
+  - Kind 5 (binder) calls `q23` and reads the trailer (`trl`).
+* Line count, M2 so far: 3,037 (code 262, proofs about 2,600, test 180).
 
 **HANDOFF (next).**
-1. `x24` proof, the same pattern as `x20`:
-   - `S24`/`x24_succ`; `rfl` may be needed if `simp only [x24]` stalls on the `let`s in kind 5;
-   - semantic values as a sum (Expr | Level | List Level);
-   - frames for kinds 0–8;
-   - kind 5 calls `q23` and reads the trailer: `bget s1 (bsize s1 - 2)`, `bget s1 (bsize s1 - 1)`. Use `Fin23`
-     to rewrite `s1 = s ++ t ++ [23, y, nb]`.
-   - Param leaves use the `look` lemma (ExprILPPf.lean).
-2. Bottom-up predicates (`bvarBound`, `hasLP`, `allLevelParamsDefined`), then `annotate` (read it first).
+1. Bottom-up predicates (`bvarBound`, `hasLP`, `allLevelParamsDefined`). Then `annotate` (Checker.lean:40):
+   read it first; it may belong to M3.
+2. Optional: corollaries linking `x21`/`x25` to the cached `…P` functions via con-leche's
+   `Verify/Cached/OpsC.lean` `*_spec` lemmas (instantiateRev = instantiateList on the reversed list).
 3. Still pending, HALT's: rc3 `nk_fe.sh`, and `NK_FILES` += LevelLeq, LevelEq, LevelSS, LevelLeqFull,
    LevelEquiv, ExprArena, ExprILP.
 

@@ -271,7 +271,7 @@ def R23 : St23 → SemP → Prop
 
 /-- the final buffer: the arena, a trailer `[23, y, nb]`; `y` a PropWhen node for the answer -/
 def Fin23 (s b : Buf) (P : PropWhen) : Prop :=
-  ∃ t y nb, b = s ++ t ++ [23, y, nb] ∧
+  ∃ t y nb, b = s ++ t ++ [23, y, nb] ∧ (s ++ t).length < 2 ^ 42 ∧
     (y ≠ U → AI (s ++ t ++ [23, y, nb]) nb ∧ PwIn nms (s ++ t ++ [23, y, nb]) y.toNat P)
 
 def Step23 (s k : Buf) (σ : SemP) : Buf ⊕ St23 → Prop
@@ -284,18 +284,18 @@ end M23
 section T23
 variable {nms : List Name} {kb ub : Buf} {ks : List Name} {us : List Level}
 
-theorem F_U {s : Buf} {P : PropWhen} : Fin23 nms s (a20 s 23 U U) P :=
-  ⟨[], U, U, by simp [a20_eq], fun h => absurd rfl h⟩
+theorem F_U {s : Buf} {P : PropWhen} (hs : s.length < 2 ^ 42) : Fin23 nms s (a20 s 23 U U) P :=
+  ⟨[], U, U, by simp [a20_eq], by simpa using hs, fun h => absurd rfl h⟩
 
 theorem F_nl {s : Buf} {na acc : UInt64} {A : List Name} (hA : AI s na) (hn : na.toNat < 2 ^ 40)
     (hacc : NlIn nms s acc.toNat A) : Fin23 nms s (a20 s 23 acc (na + 1)) (.ifAllZero A) := by
-  refine ⟨[], acc, na + 1, by simp [a20_eq], fun _ => ⟨?_, ?_⟩⟩
+  refine ⟨[], acc, na + 1, by simp [a20_eq], by simpa using hA.len, fun _ => ⟨?_, ?_⟩⟩
   · simpa using hA.new1 hn [23, acc, na + 1] rfl
   · simp only [List.append_nil]; exact ⟨.inr ⟨A, (hacc.mono _).1, rfl⟩, by have := hacc.2; simp; omega⟩
 
 theorem F_nv {s : Buf} {na : UInt64} (hA : AI s na) (hn : na.toNat < 2 ^ 40) :
     Fin23 nms s (a20 (a20 s 20 0 0) 23 na (na + 2)) .never := by
-  refine ⟨[20, 0, 0], na, na + 2, by simp [a20_eq], fun _ => ⟨?_, ?_⟩⟩
+  refine ⟨[20, 0, 0], na, na + 2, by simp [a20_eq], by have := hA.1; simp; omega, fun _ => ⟨?_, ?_⟩⟩
   · exact hA.new2 hn _ _ rfl rfl
   · have W := w_new hA.1 20 0 0
     have hs := hA.1
@@ -345,7 +345,7 @@ theorem step23_lst {s k : Buf} {na z h l acc : UInt64} {ps A : List Name} (hI : 
       obtain ⟨t21, hid, hrest⟩ := rdN_cons hh hs
       simp (config := {decide := true}) only [t21, ↓reduceIte]
       rcases look hK hI hkb hid 4294967296 with hU | ⟨hlt, hlu, hgo⟩ | ⟨heq, hgo⟩
-      · simp only [hU, U, beq_self_eq_true, ↓reduceIte]; exact F_U
+      · simp only [hU, U, beq_self_eq_true, ↓reduceIte]; exact F_U hA.len
       · generalize y3 4294967296 kb (bget s (3 * h + 1)) 0 = j at hlt hlu hgo ⊢
         simp only [kbU (j := j) hkb (by omega), Bool.false_eq_true, ↓reduceIte]
         have hb : j.toNat < (bsize kb).toNat := by
@@ -364,7 +364,7 @@ theorem step23_lst {s k : Buf} {na z h l acc : UInt64} {ps A : List Name} (hI : 
           ⟨hA.new1 hn _ rfl, hK.mono _, rfl, hrest.mono _, ?_⟩, ?_, by simp⟩
         · exact nl_new hA hid hacc
         · simp only [AnsP, sl, hgo, zl, oc_assoc]; exact eqv_move n _ A
-  · simp only [hn, ↓reduceIte]; exact F_U
+  · simp only [hn, ↓reduceIte]; exact F_U hA.len
 
 theorem pop2 {s k : Buf} {z : UInt64} {st : List Level} (H : StkL nms s k z.toNat st) (hz : z.toNat ≠ 0) :
     ∃ l st', st = l :: st' ∧ LvIn nms s (bget k (z - 1)).toNat l ∧ StkL nms s k (bget k z).toNat st' := by
@@ -442,11 +442,11 @@ theorem step23_lev {s k : Buf} {na z h l acc : UInt64} {lv : Level} {stk : List 
           ⟨hA.new1 hn _ rfl, hK.mono _, rfl, hl'.mono _, hz'.monoS _, hh.mono _, nl_new hA hid hacc⟩, ?_, by simp⟩
         have := eqv_move n (oc (zl l') (oc (zlL st') (sl ks us ps))) A
         simp only [AnsP, zl, zlL, oc_assoc] at this ⊢; exact this
-  · simp only [hn, ↓reduceIte]; exact F_U
+  · simp only [hn, ↓reduceIte]; exact F_U hA.len
 
 theorem Fin23.pre {s t b : Buf} {P : PropWhen} (h : Fin23 nms (s ++ t) b P) : Fin23 nms s b P := by
-  obtain ⟨t2, y, nb, rfl, h2⟩ := h
-  exact ⟨t ++ t2, y, nb, by simp, by simpa using h2⟩
+  obtain ⟨t2, y, nb, rfl, hl, h2⟩ := h
+  exact ⟨t ++ t2, y, nb, by simp, by simpa using hl, by simpa using h2⟩
 
 theorem oc_nil_r (a : Option (List Name)) : oc a (some []) = a := by cases a <;> simp [oc]
 
@@ -456,7 +456,11 @@ theorem y23_run (hI : Inj nms) (hkb : kb.length + 1 < 2 ^ 64) :
     Fin23 nms s (y23 n kb ub s na k z m h l acc) (optPW (AnsP ks us σ)) := by
   intro n
   induction n with
-  | zero => intro s _ _ _ _ _ _ _ _ _ _; exact F_U
+  | zero =>
+    intro s _ _ _ _ _ _ _ σ hR _
+    cases σ with
+    | lst => exact F_U hR.1.len
+    | lev => exact F_U hR.1.len
   | succ n ih =>
     intro s na k z m h l acc σ hR hk
     have hS : Step23 nms kb ub ks us s k σ (S23 kb ub s na k z m h l acc) := by
@@ -490,10 +494,10 @@ theorem q23_ok (hI : Inj nms) (hkb : kb.length + 1 < 2 ^ 64) {s : Buf} {na h : U
     simp only [t20, ↓reduceIte, Level.substPW, PropWhen.bindZ_never]
     by_cases hn : na < 1099511627776
     · simp only [hn, ↓reduceIte]
-      refine ⟨[], h, na + 1, by simp [a20_eq], fun _ => ⟨?_, ?_⟩⟩
+      refine ⟨[], h, na + 1, by simp [a20_eq], by simpa using hA.len, fun _ => ⟨?_, ?_⟩⟩
       · simpa using hA.new1 (nalt hn) [23, h, na + 1] rfl
       · simpa using hp.mono [23, h, na + 1]
-    · simp only [hn, ↓reduceIte]; exact F_U
+    · simp only [hn, ↓reduceIte]; exact F_U hA.len
   · have t20 : (bget s (3 * h) == 20) = false := by
       rw [ueq, r0]; cases hns <;> simp_all
     simp only [t20, Bool.false_eq_true, ↓reduceIte]
@@ -507,7 +511,7 @@ theorem q23_ok (hI : Inj nms) (hkb : kb.length + 1 < 2 ^ 64) {s : Buf} {na h : U
       simp only [AnsP, oc_nil_r] at this
       rw [substPW_ifAllZero, a20_eq]
       exact this.pre
-    · simp only [hn, ↓reduceIte]; exact F_U
+    · simp only [hn, ↓reduceIte]; exact F_U hA.len
 
 end S23
 
