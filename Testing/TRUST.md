@@ -70,6 +70,12 @@ keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`), produce
 trusted as Sail's output (MANIFEST.sha256 checked, no hand edits). Sail ARM stays at 4.34.1 (frozen, see above).
 Trusted-base change to `trName`: see below.
 
+**Axioms on rc3.** `Cert.sem_C` (pinned in Testing/scripts/review_axioms.txt) was `[propext, Quot.sound]` and is now
+`[propext, Classical.choice, Quot.sound]`. Choice comes from Lean core, not nano: on rc3 C's definitions elaborate UInt64
+`==` through `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64` (489 reference sites), and
+`Cert.DenT/DenK.iteEq` use `UInt64.instLawfulEqOrd`/`instLawfulOrderOrd`; each of these is
+`[propext, Classical.choice, Quot.sound]` in rc3 core. Still the standard three.
+
 **Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
 Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
 After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
