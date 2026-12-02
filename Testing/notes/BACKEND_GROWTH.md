@@ -49,7 +49,8 @@ codegen (`Gen.lean` = `self_S` g-functions) → RV/ARM (`Nano/Base/Riscv/Steps`,
 | A7 | structures / Option / arrays of arrays | lean-align mapper | new shapes | R/ArgsR | slices | layout | — | big | large |
 
 ### (b) Front-end features (for later)
-- lexer token `^^^` (with A3); unary `-x`; hex literals; comments in the compiler input;
+- lexer/parser tokens `^^^`, `/`, `%` (A3/A4 back end lands first, coordinator 2026-12-02: ops 8-10 are reached through
+  the Lean-elaborator Expr entry until then; Lex2Spec unchanged in the A3/A4 batch); unary `-x`; hex literals; comments in the compiler input;
 - output helpers without the dummy `x` parameter; diagnostics naming the rejected construct (B2 is silent);
 - identifiers longer than one letter + digits; `for`/`while` sugar desugaring to fuel loops with computed fuel;
 - `Int64` surface (`a.toInt64 < b.toInt64`) for A2/A6; `structure` and pattern `let` beyond pairs.
