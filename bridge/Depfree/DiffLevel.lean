@@ -1,4 +1,4 @@
-import Depfree.LevelSimp
+import Depfree.LevelLeq
 /-! DEPFREE M1 differential test (NOT a proof): `z1` against con-leche's `Level.isNeverZero` on every node of
 arenas built from all levels up to depth 3 over params `u`, `v`. Test-only encoder (Lean side). -/
 open ConLeche
@@ -93,3 +93,30 @@ def diff6 : Nat × Nat × Nat := Id.run do
   (ok, bad, und)
 #eval diff6
 #print axioms Depfree.z6_sound
+
+def noImax : Level → Bool
+  | .imax _ _ => false
+  | .succ a => noImax a
+  | .max a b => noImax a && noImax b
+  | _ => true
+
+/-- `y8` against `Level.leqCore` on pairs of imax-free levels (depth ≤ 2, at most 300 of them), diffs -1/0/1,
+fuel 10000 and 3. Counts: agree, differ, undetermined (U) while con-leche gave a verdict, both none. -/
+def diff8 : Nat × Nat × Nat × Nat := Id.run do
+  let nms := [nmU, nmV]
+  let ls := ((lvls 2).filter noImax).take 300
+  let mut ok := 0; let mut bad := 0; let mut und := 0; let mut nn := 0
+  for l in ls do
+    for r in ls do
+      let (a, i) := encL nms l []
+      let (a, j) := encL nms r a
+      for d in [(-1 : Int), 0, 1] do
+        for fu in [10000, 3] do
+          let e : UInt64 := (9223372036854775808 + d).toNat.toUInt64
+          let v := y8 100000 a [] 0 0 i j e (UInt64.ofNat fu) 0
+          let c := Level.leqCore fu l r d
+          if v == 18446744073709551615 then
+            if c.isNone then nn := nn + 1 else und := und + 1
+          else if c == some (v == 1) then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und, nn)
+#eval diff8

@@ -567,6 +567,71 @@ about 30 s; the kernel checks take about 25 s.
   3. Alternatively, nk could avoid `==`: x == y is ¬(x < y) ∧ ¬(y < x), and `<` elaborates identically on both
      toolchains. That would need the M1 proofs reworked, so it waits for the owner's choice on 1.
 
+### G5 pilot: `leqCore` as an explicit-stack machine (2026-12-02): code and test done, PROOF NOT STARTED (handoff)
+
+**Decisions so far.**
+* The owner moves the project to 4.35.0-rc3, and nano's emitter will follow rc3's `==` instance during HALT's
+  migration. After that, regenerate the certificate with `Testing/depfree/fe/nk_fe.sh` on rc3: change the
+  `ELAN_TOOLCHAIN` line from 4.34.1 to rc3 and update its comment. nk keeps using `==`.
+
+**Code** (`bridge/Depfree/LevelLeq.lean`, `nk` region; accepted by `emitXs`, so `SubsetCheck` lists `y8`).
+* `y8 n s k z m l r e f v` is con-leche's `leqCore f l r d` restricted to the arms without `imax`. An `imax` arm, or
+  fuel exhaustion (con-leche's `none`), returns `U`.
+* State:
+  - mode `m`: 0 = evaluate the task `(l, r, e, f)`; 1 = return the value `v`;
+  - `e` = d + 2^63;
+  - the stack is an APPEND-ONLY linked list in `k`. The frame at word `z - 1` is [kind (0 AND / 1 OR), l2, r2, e2,
+    f2, parent z]; `z = 0` means empty; push = 6 `bpush`es with the new `z = bsize k + 1`; pop = `z := parent`.
+* Arms, in con-leche's order (Kernel/Level.lean `leqCore`/`rest`):
+  1. `f = 0` → U (con-leche: `none`);
+  2. q: l zero ∧ d ≥ 0 → ret 1;
+  3. w: r zero ∧ d < 0 → ret 0;
+  4. then, with g = f - 1:
+     - param/param → ret (ids equal ∧ d ≥ 0);
+     - param/zero → 0;
+     - zero/param → ret (d ≥ 0);
+     - succ/_ → task (l.child, r, e - 1, g);
+     - _/succ → task (l, r.child, e + 1, g);
+     - max/_ → push AND (l.child2, r, e, g), then task (l.child1, r, e, g);
+     - param or zero / max → push OR (l, r.child2, e, g), then task (l, r.child1, e, g);
+     - everything else (imax) → U.
+* Return mode:
+  - `v = U` → U; empty stack → v;
+  - AND frame: if v = 1, task (frame) and pop; else ret 0 and pop;
+  - OR frame: if v = 1, ret 1 and pop; else task (frame) and pop.
+* Differential test (`DiffLevel.diff8`): pairs of imax-free levels, d ∈ {-1, 0, 1}, fuel ∈ {10000, 3}. Result:
+  207,558 agree, 0 differ, 0 cases of U against a con-leche verdict, 182,592 cases both none (fuel 3).
+
+**Proof plan** (for the next session; same style as `z3`/`z6`, reuse Tab.lean, LevelSubst.lean, LevelSimp.lean).
+1. Semantic machine on `Level`s (pure, no arena):
+   - frames: `Fr := (and? : Bool, l2 r2 : Level, d2 : Int, f2 : Nat)`;
+   - states: `.eval l r d f st | .ret b st`;
+   - `K : List Fr → Option Bool → Option Bool`:
+     - `K [] o = o`;
+     - AND: `none ↦ none`, `some true ↦ K st (leqCore f2 l2 r2 d2)`, `some false ↦ K st (some false)`;
+     - OR: `none ↦ none`, `some true ↦ K st (some true)`, `some false ↦ K st (leqCore f2 l2 r2 d2)`.
+   - `Ans (.eval l r d f st) = K st (leqCore f l r d)`, `Ans (.ret b st) = K st (some b)`.
+   - Lemma: every non-aborting semantic step preserves `Ans`. Unfold `leqCore`/`rest` through their equation
+     lemmas: `leqCore (f+1) l r d = if … then … else rest f l r d`. The AND/OR cases are exactly the `do` binds in
+     `rest`. Expect `rest`'s overlapping match to need `cases l <;> cases r` plus `simp [Level.rest]`.
+2. Encoding relation `R` between the nk state and the semantic state:
+   - `LvAt nms s` for the task nodes and frame nodes (arena `s` is read-only here);
+   - `e.toNat = d + 2^63` with `|d| ≤ F0` and `F0 < 2^62` (an invariant `|d| + f ≤ F0` holds along every path, since
+     each step lowers f by 1 and moves d by at most 1);
+   - `StkAt nms s k z st`: inductive over frames, with parent `< z`. `k` only grows, so prove `StkAt.mono` as for
+     `LvAt.mono`;
+   - `Inj nms` for the param/param id comparison.
+3. Step simulation: one `y8` iteration from an `R`-related state either returns U (no claim), or returns a final value
+   v with `Ans = some (v = 1)`, or moves to an `R`-related state with the same `Ans`.
+   - Unfolding `y8` will hit the `split`/simp blow-up seen in `z6`. Use the `both`/`iteT`/`iteF` technique, or
+     better, factor `y8`'s body into a step function as `F6` was (`z6_eq` pattern).
+   - The tuple state of the machine is (k, z, m, l, r, e, f, v).
+4. Theorem `y8_sound`: `LvAt nms s i l → LvAt nms s j r → y8 n s k 0 0 i j (2^63 + d) f 0 = v → v ≠ U →
+   Level.leqCore f l r d = some (v == 1)`, for `f ≤ F0 < 2^62`, `|d| ≤ F0 - f`.
+5. Report the cost as the G5 measurement: lines and hours against the `z3`/`z6` baseline. If it is more than about
+   2× `z6` (about 600 lines, about 5 h), recommend G5 (non-tail recursion in nano's subset), per §2's decision
+   point.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
