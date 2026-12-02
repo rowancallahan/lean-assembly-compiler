@@ -669,6 +669,32 @@ calls, also needs structural equality.
     transition lemmas) carried over unchanged.
   - Not yet in `nk_lean`. Add `LevelEq.lean` to `NK_FILES` at the rc3 regeneration, like `y8`.
 
+* Part 2 (`ss`) is done, 2026-12-02: `bridge/Depfree/LevelSS.lean`, `c10` (shifted copy) and `s11`.
+  - Guards: the arena and the simplified arena must be below 2^40 words, so all index sums are exact. Because
+    nano has no `/`, the node count travels with the arena.
+  - `s11_ok`: `Inj nms`, `nms[p] = pn`, `c ∈ {0,1}`, `a.length = 3·na`, `LvIn a x l`, `s11 a na x p c = (b, nb, y)`
+    and `y ≠ U` give:
+    - `b = a ++ _`;
+    - `b.length = 3·nb`;
+    - `b.length < 2^41`;
+    - `LvIn b y (simplify (subst [pn] [vOf c pn] l))`, where `vOf 0 = zero` and `vOf 1 = succ (param pn)`.
+
+    Standard axioms.
+  - Supporting lemmas:
+    - `z3_all` and `z6_all`: the `z3`/`z6` soundness plus the result arena's length;
+    - `c10_eq`: the copy loop equals `a ++ cp g f 0 m`;
+    - `LvAt.copy`: a shifted copy keeps meaning;
+    - `W0_ok`: the scratch value arena.
+  - `emitXs` ACCEPTS `[…, y9, c10, s11, m]`. Differential test (`diff11`, all levels of depth ≤ 2 with imax,
+    p ∈ {u, v}, both values, encoded after a prefix level; also checks the prefix and the node count):
+    4,800 agree, 0 differ, 0 U.
+  - Cost: 367 lines (with the nk code), about 1 h.
+  - Lessons for later proofs. Prove such things over a version with the loop fuel ABSTRACTED (`s11F n`, with
+    `s11 = s11F 4294967296` by `rfl`). With the literal present, three things hung for minutes:
+    - `generalize` (kernel deep recursion);
+    - `cases` on a tuple equation;
+    - an inline `show … by omega` inside `rw`, whose fix is to hoist it to a `have`.
+
 **Estimate.** About 700 lines, about 1–1.5 d at the observed rate. That is still below the G5 threshold. Re-measure
 after `eqL` and `ss`.
 
