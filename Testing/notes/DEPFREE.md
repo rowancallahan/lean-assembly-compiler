@@ -736,7 +736,34 @@ calls, also needs structural equality.
     are marked, with marked children; `MI.step`, `y14_ok`); `CI` (tree nodes below the cursor have their copy;
     `CI.step`, `y15_ok`). `s11_ok`'s statement is unchanged; its proof gained the extraction step. `LevelSS.lean`
     is now 782 lines (about 410 of them for `e14`, about 1 h).
-  - Then the `y12` proof, per the part-3 design above.
+  - `s13_ok` is proved (simplify into the growing arena; the same statement shape as `s11_ok`, with `simplify l`).
+  - **HANDOFF (2026-12-02, DEPFREE-2, context long): next is the `y12` proof.** Every building block is proved:
+    - `y9_sound` (equality);
+    - `s11_ok` (ss with v = zero / succ (param p));
+    - `s13_ok` (simplify);
+    - `LvIn.mono` (arena growth);
+    - `y8`'s whole proof pattern (`LevelLeq.lean`), to copy and extend.
+
+    Plan, in order:
+    1. Semantic lemmas: `rest`'s last arm, `imaxRules`' six arms, and `byCases` as an `Option.bind`. For example,
+       `byCases f p l r d = (leqCore f l0 r0 d).bind (fun b => if b then leqCore f ls rs d else some false)`, by
+       `simp [Level.byCases]`, as `rest_max`. The `K` BYCASES arm needs `ls`, `rs` in the frame's terms:
+       `vOf 1 pn = succ (param pn)`.
+    2. `Fr` gets a kind (and/or/bc) and `p : Name`. `StkAt` gets 7-word frames and the `p` word (`nms[p]? = some pn`
+       for bc). `StkAt.monoS`: arena growth `s → s ++ t` keeps `StkAt` (the frames' `LvIn` move by `LvIn.mono`).
+    3. `R12` = `R8` + arena invariants (`s.length = 3·na`, `s.length < 2^41`). Mode 2 (`imaxRules`) relates to the
+       semantic state `.eval l r d (f+1)` with "`rest` reached its last arm". It is simplest to make the mode-2
+       semantic state `.imx l r d f st` with `Ans = K st (rest-last-arm f l r d)`.
+    4. `S12`/`G12`/`y12_succ` via `apply_ite`, exactly as `y8_succ`. Mode 2 has `let (s1, q1) := s11 …`
+       destructurings; prove `y12_succ` first and check that `apply_ite` still reaches the leaves through the
+       matches. If not, give `G12` a `match`-commuting lemma.
+    5. Step lemmas per mode: eval (as `step_eval` plus the branches into mode 2), mode 2 (by tags of `l.c2`/`r.c2`),
+       and return (and/or/bc).
+    6. `y12_run`, then `y12_sound`. Add hypothesis `nms.length < 2^64 - 1` (so no param id is `U`) and `Inj`.
+
+    Expected cost: about 600–800 lines. Abstract every literal fuel (y9, s11 and s13 are called with literals
+    inside `y12`, but they are separate defs, so treat them through their `_ok` lemmas and never unfold them).
+
   - A hypothesis needed by `y12`'s proof: `nms.length < 2^64 - 1`, so no param id is `U` (mode 2 uses `U` as "no
     param").
 
