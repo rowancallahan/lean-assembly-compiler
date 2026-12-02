@@ -166,7 +166,7 @@ mutual
 def lnV (K : SC) : Nd → Nat
   | .const v => (liT 5 v).length + 4
   | .loc _ w => 5 * w
-  | .bin _ a b => lnV K a + lnV K b + 5
+  | .bin op a b => lnV K a + lnV K b + binL op
   | .ite c a b t e => sigLen c a b (lnV K a) (lnV K b) + 6 + lnV K t + lnV K e
   | .letE _ w v b => lnV K v + 3 * w + lnV K b
   | .pair cs => lnL K cs
@@ -246,7 +246,7 @@ mutual
 theorem tm_len (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).length = lnV K e
   | .const v, h => by simp [tm, lnV, constT, pushA, push]; try omega
   | .loc s w, h => by simp [tm, lnV, localT_len]; try omega
-  | .bin op a b, h => by simp [tm, lnV, binT, tm_len K a, tm_len K b]; try omega
+  | .bin op a b, h => by simp [tm, lnV, binT_len, tm_len K a, tm_len K b]; try omega
   | .ite c a b t e, h => by
     simp only [tm, lnV]
     split
