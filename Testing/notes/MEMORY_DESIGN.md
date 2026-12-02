@@ -134,7 +134,17 @@ Today:
 | (iii) streaming input/output | the input/output blocks become streams with read/write steps | yes, a large one; not recommended now |
 | (iv) bounds as explicit parameters (ROADMAP.md:105) | a size argument per call | yes |
 
-Recommendation: (i) now; (ii) when the self-hosted compiler must ingest inputs above 1 MiB. The ~8 MB prelude is the case: nano reading tinyg-sized inputs needs (ii). I could not find "DEPFREE" or "R3" in the repo. If DEPFREE means nano compiling or ingesting the 8 MB prelude, (ii) is its prerequisite and should be decided together with it. No streaming.
+DEPFREE's needs. DEPFREE is the prelude checker in nano's subset, on branch keep_round1_depfree, Testing/notes/DEPFREE.md. Its R3 is this decision.
+- Ladder L1 checks the prelude: tinyg is 8.0 MB, 8× the 2^20 input bound (DEPFREE.md §2 M0, §4).
+- L3 checks the full final-theorem exports: 777 MB and 14 M lines, about 740× over the bound (DEPFREE.md §7, "What L2/L3 need" 2).
+- Carrying state between chunked runs is not viable at L3: the state is the whole environment, several GB.
+- A proven compact encoder gains perhaps 3–5×, not 740×.
+- Memory at L3: con-leche peaks at 1.58 GiB, while the ARM RAM window is 1 GiB. DEPFREE's plan is compact arenas plus reclamation at declaration boundaries (DEPFREE.md §7, 3), which is exactly §3's ownership `drop` + allocator (an arena dropped at each declaration).
+
+Recommendation, by stage:
+- (i) now, for nano's own programs.
+- For DEPFREE L1 (8 MB): (ii), raising `inputSmall` to 2^24 or 2^26. This is a small Spec change. Chunking would need a glue lemma; a compact encoding alone does not get to 1 MiB.
+- For L2/L3 (777 MB): (iii) streaming input. A larger fixed bound also needs a correspondingly larger proven RAM window, because the input block must sit in it. So streaming, a read-next-block step in the Spec machine interface, is the only route that scales. It is a larger Spec change, best designed once and then used by L1 as well.
 
 ## 7. Staging (rough estimates for one engineer, including self-host regeneration and gates)
 
@@ -177,9 +187,9 @@ Recommendation: (i) now; (ii) when the self-hosted compiler must ingest inputs a
 8. **RC.**
    - Options: (a) never, sharing is forbidden by ownership; (b) add later for persistent/shared data.
    - Recommend (a) for now.
-9. **Input bound.**
-   - Options: (a) keep `inputSmall ≤ 2^20`; (b) raise it (Spec change) when nano must read the ~8 MB prelude; (c) streaming.
-   - Recommend (a) now and (b) with the DEPFREE work. Please confirm what DEPFREE and R3 refer to; I found no definition in the repo.
+9. **Input bound (DEPFREE R3).**
+   - Options: (a) keep `inputSmall ≤ 2^20` (DEPFREE stays blocked at L1); (b) raise it to 2^24–2^26, a small Spec change that unblocks L1 (8 MB) but not L3 (777 MB, over the 1 GiB ARM RAM window); (c) a streaming input interface in Spec, the only route to L3, a larger Spec change; (d) (b) now for L1, (c) designed before L2.
+   - Recommend (d). Memory for L3 additionally needs decision 4's `drop` + allocator: reclamation at declaration boundaries, as in DEPFREE.md §7.
 10. **Stage order.**
     - Options: S1 → S2 → S3 → S4 → S5 → S6 (as §7), or S2 first, which fixes the memory blow-up before adding shapes.
     - Recommend S2 first if current users hit the 16 MiB-per-`bnew` limit (BACKEND_GROWTH.md:10 says they do); otherwise S1 first.
