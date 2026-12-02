@@ -46,7 +46,7 @@ mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .const v, h => by simp [nk, keepR, tm, constT, pushA, push, dstOk, liT_ok]
   | .loc s w, h => by simp [nk, keepR, tm, localT_ok]
-  | .bin op a b, h => by simp [nk, keepR, tm, binT, dstOk, tm_ok K a, tm_ok K b]
+  | .bin op a b, h => by simp [nk, keepR, tm, binT, binG, dstOk, tm_ok K a, tm_ok K b]; intro x _ hx; rcases hx with rfl | rfl | rfl <;> rfl
   | .ite c a b t e, h => by
     simp only [tm]
     split

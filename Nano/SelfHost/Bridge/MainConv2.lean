@@ -104,7 +104,7 @@ theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
           (pairS_mo (sv_mo K hFM a) (sv_mo K hFM b) ew) (fun sp r1 _ h1 => by
             obtain ⟨σ2, x1, x2, -, -, hu, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr
               (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from h1)
-            exact ⟨0, fun sp' _ _ => ⟨([CallProbe.aluf op x1 x2], r1.2), by simp [hu, aluF2]⟩⟩)
+            exact ⟨0, fun sp' _ _ => ⟨([CallProbe.binR op x1 x2], r1.2), by simp [hu, aluF2]⟩⟩)
         simp only [sv, fin2S]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
