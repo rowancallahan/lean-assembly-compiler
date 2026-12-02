@@ -221,7 +221,7 @@ theorem stepAt_3 : StepAt 3 := by
             (aR_lt d) (aR_lt x) (aR_lt y)]
       rw [bpush, bpush, List.append_assoc]
       rfl
-    · rw [if_neg (show ¬ (op.toUInt64 == 3) = true from fun h => h3 (tU_inj (by omega) (by omega) (eq_of_beq h))), B.l4_alu op (by omega),
+    · rw [if_neg (show ¬ (op.toUInt64 == 3) = true from fun h => h3 (tU_inj (by omega) (by omega) (eq_of_beq h))), B.l4_alu op (by omega) (by omega),
         B.l4_e51 (aluC op) (armReg d) (armReg x) (armReg y) (aluC_ok op).1 (aluC_ok op).2.1 (aluC_ok op).2.2
             (aR_lt d) (aR_lt x) (aR_lt y)]
       simp only [NTm.a, if_neg h3]

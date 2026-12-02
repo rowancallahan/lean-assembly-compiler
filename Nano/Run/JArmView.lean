@@ -75,7 +75,7 @@ structure JArmBits : Prop where
   /-- three registers: `c ||| m << 16 ||| n << 5 ||| d` -/
   l4_e51 : ∀ cN d n m : Nat, cN < 2 ^ 32 → cN % 2 ^ 10 = 0 → cN / 2 ^ 16 % 32 = 0 → d < 32 → n < 32 → m < 32 →
     e51 cN.toUInt64 d.toUInt64 n.toUInt64 m.toUInt64 = (ArmEnc.rr cN d n m).toUInt64
-  l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUInt64
+  l4_alu : ∀ p : Nat, p < 2 ^ 64 → p ≤ 8 → e58 p.toUInt64 = (aluC p).toUInt64
   /-- movz / movk / movn: `c ||| j << 21 ||| v << 5 ||| d` -/
   l4_e52 : ∀ cN d v j : Nat, cN < 2 ^ 32 → cN % 2 ^ 23 = 0 → d < 32 → v < 65536 → j < 4 →
     e52 cN.toUInt64 d.toUInt64 v.toUInt64 j.toUInt64 = (cN + j * 2 ^ 21 + v * 2 ^ 5 + d).toUInt64

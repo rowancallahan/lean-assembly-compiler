@@ -162,7 +162,7 @@ def ok : NTm → Bool
   | .li d _ => mr d && (d == 5 || d == 6 || d == 7)
   | .addi d n imm => mr d && mapped n && decide (-4096 < imm ∧ imm < 4096) &&
       decide (n = 0 → -2048 ≤ imm ∧ imm < 2048)
-  | .alu _ d x y => mr d && mr x && mr y
+  | .alu op d x y => mr d && mr x && mr y && decide (op ≤ 8)
   | .ld d n off => mr d && mr n && decide (-4096 < off ∧ off < 32768 ∧ (0 ≤ off → off % 8 = 0))
   | .sd s n off => mapped s && mr n && decide (-4096 < off ∧ off < 32768 ∧ (0 ≤ off → off % 8 = 0))
   | .ldp x y n _ => mr x && mr y && mr n && decide (x ≠ y ∧ x ≠ n ∧ y ≠ n)

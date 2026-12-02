@@ -104,8 +104,8 @@ theorem jab_l4_lsl : ∀ d n sh : Nat, d < 32 → n < 32 → 0 < sh → sh < 64 
     (by omega)]
   omega
 
-theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUInt64 := by
-  intro p hp
+theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → p ≤ 8 → e58 p.toUInt64 = (aluC p).toUInt64 := by
+  intro p hp hp8
   by_cases h1 : p = 1; · subst h1; rfl
   by_cases h2 : p = 2; · subst h2; rfl
   by_cases h3 : p = 3; · subst h3; rfl
