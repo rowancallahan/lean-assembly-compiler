@@ -280,7 +280,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
           rw [g30, ha] at hs ⊢; simp only [b01, if_true, beq_self_eq_true] at hs ⊢
           cases hm : (md == 1) with
           | false =>
-            simp only [hm, b01, Bool.false_eq_true, if_false, beq_iff_eq, zero_ne_one] at hs ⊢
+            simp only [hm, b01, Bool.false_eq_true, if_false, show ((0 : UInt64) == 1) = false from rfl] at hs ⊢
             have R5 := rep_push (.selfArgs true) 1 0 R4 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs, b01]) hs
             refine ⟨[.selfArgs true], _, ?_, R5⟩
             simp [stepF, et, nm2, hnone, rows, hfd', jd, hm, ha]

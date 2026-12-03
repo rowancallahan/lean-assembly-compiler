@@ -171,7 +171,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     simp [effF, St.g] at hg; exact h_letPairSemi r (by intro e; simp [e] at hg) (cinv_stash (hR.cinv (cinv_init _))) sm1 sm6 hs
   | mkCont f' k =>
     simp [effF, St.g] at hg
-    exact h_mkCont r hD (hN rfl) (by have := hg.1.2.1; simp [St.ctx, rows] at this; omega) (by have := hg.1.1; omega) hs
+    exact h_mkCont r hD (hN rfl) (by have := hg.1.2.1; simp [St.ctx, rows] at this; omega) (by have := hg.1.1; omega) hg.1.1 hs
   | argName => exact h_argName r (hN rfl) hs
   | defs => exact absurd rfl hf
   | tyAtom => exact h_tyAtom r hs

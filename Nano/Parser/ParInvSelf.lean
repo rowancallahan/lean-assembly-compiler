@@ -3,6 +3,8 @@ The fuel argument must be a Nat binding; then CONTINUE's argument tasks are push
 import Nano.Parser.ParInvClose
 import Nano.Parser.ParInvArgName
 import Nano.Parser.ParInvMkPair
+import Nano.Parser.ParInvCont
+import Nano.Parser.ParInvLook
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -125,7 +127,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
     have e1 : st1 = leaf { st with toks := rest } 2 0 1 .nt := by simp [mkNode, leaf] at hm; exact hm.symm
     subst e1
     have tj : (st.cur.params.length - 1).toUInt64 + 1 = (st.cur.params.length - 1 + 1).toUInt64 := by
-      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp; omega
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     have R3 := rep_push (.mkCall (.df st.defs.length) (st.cur.params.length - 1 + 1)) _ _ R2 (by simp [inDefF, Frame.isDefs, hfs])
       ⟨rfl, by rw [tj]; exact tl _ (by omega)⟩ hs2
     have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs, hfs])
@@ -159,11 +161,16 @@ theorem rep_v5_hi {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
   obtain ⟨_, _, _, _, HI, _⟩ := arena_v5g h st.arena st.vals n t A B sh p w rA hle (by omega) (by omega) (by omega) hw ht hab
   simpa [b01] using HI
 
+theorem links_take (h : Buf) : ∀ (us : List UInt64) (f : UInt64) (m : Nat), Links h f us → Links h f (us.take m)
+  | [], f, m, _ => by simp [Links]
+  | u :: r, f, 0, _ => by simp [Links]
+  | u :: r, f, m + 1, ⟨e, l⟩ => ⟨e, links_take h r _ m l⟩
+
 /-- **task 54** (CONTINUE): the self-call arguments are packed (PAIR unless exactly one) under a pending CONT node of the def's
 result shape -/
 theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h ts st (.mkCont f k :: fs))
     (hfs : inDefF fs = true) (hnf : fs.all (fun f => !f.isFlat)) (hf : f = st.defs.length) (hk : k ≤ 4096)
-    (hs : bget (step h) 0 ≠ 0) :
+    (hkv : k ≤ st.vals.length) (hs : bget (step h) 0 ≠ 0) :
     ∃ k' st', stepF (.mkCont f k) st = some (k', st') ∧ Rep (step h) ts st' (k' ++ fs) := by
   obtain ⟨E, FA, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
   have FA' := frameArgs_pop r fs.length.toUInt64 FA
@@ -187,23 +194,104 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
   simp only [] at hs ⊢
   generalize hw : bget g (d7 + 8 * st.defs.length.toUInt64 + 3) = w at hs ⊢ c3
   have hrow : (rows st)[st.defs.length]? = some st.cur := by simp [rows]
-  by_cases k1 : k = 1
-  · subst k1
-    simp only [show ((1 : Nat).toUInt64 == 1) = true from rfl, if_true] at hs ⊢
-    obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf 1 11 0 0 st.cur.res true w c3 (by decide) (by decide) (by decide) (by decide) hs
-    exact ⟨[], st', by simp [stepF, hrow, hm], R2⟩
-  · have kb : (k.toUInt64 == 1) = false := by
-      simp only [beq_eq_false_iff_ne, ne_eq]; intro e; apply k1
+  have e208 := rep_opNext R1
+  by_cases hop : opNext st.toks = true
+  · simp only [e208, hop, if_true, beq_self_eq_true] at hs ⊢
+    by_cases k0 : k = 0
+    · subst k0
+      have : ((0 : Nat).toUInt64 == 0) = true := rfl
+      simp only [this, if_true] at hs
+      exact absurd (stat0' _) hs
+    have kb : (k.toUInt64 == 0) = false := by
+      simp only [beq_eq_false_iff_ne, ne_eq]; intro e; apply k0
       have := congrArg UInt64.toNat e; simp at this; omega
     simp only [kb, Bool.false_eq_true, if_false] at hs ⊢
-    have hs1 : bget (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) 0 ≠ 0 :=
-      fun e => hs (v5_stat _ _ _ _ _ _ _ e)
-    obtain ⟨st1, hm1, R2⟩ := rep_v5 R1 hnf k 6 k 0 none false 0 rfl (by decide) (by omega) (by decide) hk hs1
-    have HI := rep_v5_hi R1 k 6 k 0 none false 0 rfl (by decide) (fun _ _ => ⟨by omega, by decide⟩) hk hs1
-    have hcur1 : st1.cur = st.cur := by unfold mkNode at hm1; split at hm1 <;> cases hm1; rfl
-    have es : ShTabAgree g (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) :=
-      fun i a _ => HI i (by omega)
-    obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 1 11 0 0 st.cur.res true w (c3.frame es) (by decide) (by decide) (by decide) (by decide) hs
-    exact ⟨[], st', by simp [stepF, hrow, k1, hm1, hcur1, hm], R3⟩
+    have eb1 : k.toUInt64 + 1 = (k + 1).toUInt64 := by
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
+    rw [eb1] at hs ⊢
+    generalize hH2 : v5 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64 = H2 at hs ⊢
+    have hI9 : (bget g 9).toNat = st.arena.length := R1.2.2.2.2.2.2.2.1.1
+    have hX : (bget (v5 g 2 0 1 4 0 0) 9).toNat ≤ st.arena.length + 1 := by
+      rcases v5_c9 g 2 0 1 4 0 0 with e | e | e
+      · rw [e, UInt64.toNat_add]; simp; omega
+      · rw [e]; omega
+      · rw [e]; simp
+    have hc9 : (bget H2 9).toNat ≤ 16386 := by
+      have c2 := v5_c9 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64
+      rw [hH2] at c2
+      rcases c2 with e | e | e
+      · rw [e, UInt64.toNat_add]; simp; omega
+      · rw [e]; omega
+      · rw [e]; simp
+    have hne := fin_idx _ hc9
+    cases hchk : (v205 16777216 H2 (bget g (d3 + bget g 8 - k.toUInt64)) k.toUInt64 0 == k.toUInt64) with
+    | true => simp only [hchk, if_true] at hs; exact absurd (stat0' _) hs
+    | false =>
+      simp only [hchk, Bool.false_eq_true, if_false] at hs ⊢
+      have hs2 : bget H2 0 ≠ 0 := fun e => hs (by
+        rw [bget_bset_other _ _ _ _ hne.2, bget_bset_other _ _ _ _ hne.1]; exact e)
+      have hs1 : bget (v5 g 2 0 1 4 0 0) 0 ≠ 0 := fun e => hs2 (hH2 ▸ v5_stat _ _ _ _ _ _ _ e)
+      have hJ : st.vals.length < 4096 := by
+        have := UInt64.lt_iff_toNat_lt.mp (v5_guards g 2 0 1 4 0 0 (by omega) hs1).2.2
+        simp [d4, R1.2.2.2.2.2.2.2.1.2.2.1] at this; omega
+      have hs2' : bget (v5 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64) 0 ≠ 0 := by
+        rw [hH2]; exact hs2
+      obtain ⟨L, ES, AR, LO, HI, DR, c9e, ⟨ids, rn⟩, fz5⟩ := arena_cont g st.arena st.vals k st.defs.length st.cur.res w
+        R1.2.2.2.2.2.2.2.1 (by omega) hkv (by omega) hJ c3 (by omega) (by omega) hs1 hs2'
+      rw [hH2] at L ES AR LO HI DR c9e rn fz5
+      -- the input-count check
+      cases rn with
+      | mk a0 a1 a2 a3 a4 a6 ht hab kk =>
+      obtain ⟨us, hul, hlk, _, hur⟩ := kidsR_links kk
+      simp only [List.length_append, List.length_reverse, List.length_take, List.length_singleton, Nat.min_eq_left hkv] at hul
+      have hc : v205 16777216 H2 (fld H2 (bget g 9 + 1) 5) k.toUInt64 0 =
+          ((((st.vals.take k).reverse).filter RN.isInp).length).toUInt64 := by
+        rw [v205_eq H2 (us.take k) 16777216 _ _ 0 (by simp; omega) (by simp; omega) (links_take _ _ _ k hlk), UInt64.zero_add]
+        refine cntC_rn isInpW (us.take k) (st.vals.take k).reverse (by simp; omega) (fun i hi => ?_)
+        simp only [List.length_reverse, List.length_take, Nat.min_eq_left hkv] at hi
+        obtain ⟨ids', r', _⟩ := hur i (by simp; omega)
+        refine ⟨ids', ?_⟩
+        rw [List.getElem_append_left (by simp; omega)] at r'
+        simpa [List.getD, List.getElem?_take, hi, Nat.min_eq_left hkv] using r'
+      rw [← fz5, hc] at hchk
+      have hinp : ¬ (((st.vals.take k).reverse).filter RN.isInp).length = k := by
+        intro e; rw [e] at hchk; simp at hchk
+      rw [c9e]; simp only [UInt64.add_sub_cancel]
+      have rT := R1.2.2.2.2.2.2.2.2.2.2.2.2.2
+      have et : TokAgree g _ := ⟨LO 7 (by decide) (by decide) (by decide), fun i hi => HI i (by omega)⟩
+      let ld : RN := RN.mk 2 0 1 (some .nt) false []
+      let nd : RN := RN.mk 8 st.defs.length (k + 1) st.cur.res false (ld :: (st.vals.take k).reverse)
+      refine ⟨[], { st with vals := nd :: st.vals.drop k, arena := st.arena ++ [ld, nd] },
+        by have hinp' : ¬ (List.filter RN.isInp (List.take k st.vals)).length = k := by simpa [List.filter_reverse] using hinp
+           simp [stepF, hrow, hop, k0, hkv, hinp', ld, nd], ?_⟩
+      simp only [List.nil_append]
+      exact rep_arena R1 L (fun i a5 a8 a9 hi => by rcases hi with hi | hi; exact LO i (by omega) a8 a9; exact HI i hi) DR AR
+        (tasks_arena_ext (tasks_frame_nf rT hnf (LO 5 (by decide) (by decide) (by decide))
+          (fun i a b => LO i (by have := rT.2.1; omega) (by omega) (by omega)) et hn7 ES) ⟨_, rfl⟩) rfl
+  · have hop' : opNext st.toks = false := by simpa using hop
+    have e0 : (v208 16777216 g (bget g 3) == 1) = false := by rw [e208]; simp [hop']
+    simp only [e0, Bool.false_eq_true, if_false] at hs ⊢
+    by_cases k1 : k = 1
+    · subst k1
+      simp only [show ((1 : Nat).toUInt64 == 1) = true from rfl, if_true] at hs ⊢
+      obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf 1 11 0 0 st.cur.res true w c3 (by decide) (by decide) (by decide) (by decide) hs
+      exact ⟨[], st', by simp [stepF, hrow, hm, hop'], R2⟩
+    · have kb : (k.toUInt64 == 1) = false := by
+        simp only [beq_eq_false_iff_ne, ne_eq]; intro e; apply k1
+        have := congrArg UInt64.toNat e; simp at this; omega
+      simp only [kb, Bool.false_eq_true, if_false] at hs ⊢
+      have hs1 : bget (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) 0 ≠ 0 :=
+        fun e => hs (v5_stat _ _ _ _ _ _ _ e)
+      obtain ⟨st1, hm1, R2⟩ := rep_v5 R1 hnf k 6 k 0 none false 0 rfl (by decide) (by omega) (by decide) hk hs1
+      have HI := rep_v5_hi R1 k 6 k 0 none false 0 rfl (by decide) (fun _ _ => ⟨by omega, by decide⟩) hk hs1
+      have hcur1 : st1.cur = st.cur := by
+        by_cases c : k ≤ st.vals.length
+        · simp only [mkNode, c, if_true, Option.some.injEq] at hm1; subst hm1; rfl
+        · simp only [mkNode, c, if_false] at hm1; cases hm1
+      have es : ShTabAgree g (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) :=
+        fun i a _ => HI i (by omega)
+      obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 1 11 0 0 st.cur.res true w (c3.frame es) (by decide) (by decide) (by decide) (by decide) hs
+      exact ⟨[], st', by simp [stepF, hrow, k1, hm1, hcur1, hm, hop'], R3⟩
+
 
 end ParInv

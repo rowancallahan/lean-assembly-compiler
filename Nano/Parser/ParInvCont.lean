@@ -69,6 +69,19 @@ theorem v5_c9 (h : Buf) (c a b w t n : UInt64) :
     · simp only [g1, g2, if_true, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
   · simp only [g1, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
 
+theorem stat0' (b : Buf) : bget (bset b 0 0) 0 = 0 := by
+  rw [bget_bset]
+  have h0 : (0 : UInt64).toNat = 0 := rfl
+  by_cases hc : 0 < b.length
+  · simp [h0, hc]
+  · simp [h0, hc, bget, List.getD, Nat.le_of_not_lt hc]
+
+theorem fin_idx (c : UInt64) (hc : c.toNat ≤ 16386) :
+    (d5 + 8 * (c - 1) + 5).toNat ≠ 0 ∧ (d5 + 8 * (c - 1 - 1) + 7).toNat ≠ 0 := by
+  have hd5 : d5.toNat = 16448 := rfl
+  refine ⟨?_, ?_⟩ <;> intro e <;>
+  simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_sub, hd5] at e <;> simp at e <;> omega
+
 open ParRun in
 theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh) (w : UInt64)
     (hA : ArenaRep h arena vals) (hk1 : 1 ≤ k) (hk : k ≤ vals.length) (hl : 147520 ≤ h.length)
