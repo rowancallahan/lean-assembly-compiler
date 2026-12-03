@@ -146,7 +146,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   have gA6 : bget A1 6 = u d.nslots := by rw [← hA1]; simp [bget_bset, la]; omega
   have gA12 : bget A1 12 = u (i + 6) := by rw [← hA1, ← u_add]; simp [bget_bset, la]; rfl
   have gA13 : bget A1 13 = u ps.length := by rw [← hA1]; simp [bget_bset, h13]
-  let W : WCx := ⟨x, T1, ps, rs, K, d.npw⟩
+  let W : WCx := ⟨x, T1, ps, rs, K, d.npw, none⟩
   have hPre : Pre W A1 B1 c (i + 6) := by
     refine ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hc, ?_, by simp [W, hKl]; omega, by simp [W, hKl]; omega,
       hK2, hx40, by omega⟩

@@ -8,7 +8,8 @@ open C OwnSpec ParSpec
 def rootR (c : OwnSpec.Cx) (F0 : List Bool) : Nd → Option (List Nat)
   | .loop z s =>
     (chk c z F0).bind fun z0 => (tr z0.1 z0.2).bind fun z1 =>
-    (chk c s F0).bind fun s0 => (tr s0.1 s0.2).bind fun s1 => join z1.2 s1.2
+    (chk { c with selfR := some z1.2 } s F0).bind fun s0 => (tr s0.1 s0.2).bind fun s1 =>
+      if s1.2 = [] ∨ s1.2 = z1.2 then some z1.2 else none
   | b => (chk c b F0).bind fun x => (tr x.1 x.2).map fun (y : List Bool × List Nat) => y.2
 
 theorem tr_id (F : List Bool) : ∀ (k : List Nat), (∀ e ∈ k, e ≤ 1) → tr F k = some (F, k)
