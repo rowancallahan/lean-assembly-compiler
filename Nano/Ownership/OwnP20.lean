@@ -24,7 +24,7 @@ theorem o31_let {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) 
     show ¬ 1048575 < sl by omega, show ¬ 1048575 < w by omega, decide_false]
 
 theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b) (hs : sl < 2 ^ 20) (hw : w < 2 ^ 20)
-    {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0)
+    {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)
     (hx : W.x.drop A.i = (Nd.letE sl w a b).ser ++ rest) : Reach W (s, f, v) (Done W A (.letE sl w a b)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons, List.length_append] at hxl

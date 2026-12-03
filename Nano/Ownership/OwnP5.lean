@@ -142,6 +142,45 @@ theorem o43_err : ∀ (n : Nat) (s v : Buf) (j m : UInt64), 6 ≤ s.length → b
       intro ⟨h1, h2⟩; exact ih s1 v1 _ _ h2 h1
     · exact h
 
+/-- `o43` pushes the entries `es[j, m0)` (read from `v`, which hold them below `A.es.length`) (or an error) -/
+theorem o43_ok {W : WCx} {m0 : Nat} : ∀ (n : Nat) (A : AS) (s v : Buf) (j : Nat),
+    RS W s A → RV v A → Bnd W A → j ≤ m0 → m0 ≤ A.es.length →
+    (∃ s' v', o43 n s v (u j) (u m0) = (s', v') ∧ RS W s' { A with es := A.es ++ (A.es.take m0).drop j } ∧
+      RV v' { A with es := A.es ++ (A.es.take m0).drop j } ∧ Bnd W { A with es := A.es ++ (A.es.take m0).drop j }) ∨
+    bget (o43 n s v (u j) (u m0)).1 1 = 1 := by
+  intro n
+  induction n with
+  | zero => intro A s v j hS _ _ _ _; right; simp only [o43]; exact err_o5 (by have := hS.1; omega)
+  | succ n ih =>
+    intro A s v j hS hV hB hj hm
+    have hesb := hB.2.2.2.2.2.2.2.1
+    rw [o43]; simp only [lit]
+    by_cases hjw : j < m0
+    rotate_left
+    · have : j = m0 := by omega
+      subst this
+      have hd : (A.es.take j).drop j = [] := by simp
+      left; refine ⟨s, v, ?_, by simpa [hd] using hS, by simpa [hd] using hV, by simpa [hd] using hB⟩
+      simp only [u_lt' (show j < 2 ^ 64 by omega) (show j < 2 ^ 64 by omega), Nat.lt_irrefl, if_false]
+    simp only [u_lt' (show j < 2 ^ 64 by omega) (show m0 < 2 ^ 64 by omega), hjw, if_true, u_add]
+    rw [es_get hV (show j < A.es.length by omega) (by omega)]
+    have he := es_lt hB (q := j)
+    generalize hE : A.es.getD j 0 = e at he
+    rcases o6_ok hS hV hB (e := e) he with ⟨hl, ho6, hS1, hV1, hB1⟩ | herr
+    · rw [ho6]; simp only
+      rcases ih { A with es := A.es ++ [e] } _ _ (j + 1) hS1 hV1 hB1 (by omega) (by simp; omega) with ⟨s', v', h1, h2, h3, h4⟩ | h
+      · have key : A.es ++ (A.es.take m0).drop j = (A.es ++ [e]) ++ ((A.es ++ [e]).take m0).drop (j + 1) := by
+          rw [List.take_append_of_le_length hm,
+            drop_cons (l := A.es.take m0) (q := j) (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_take,
+            if_pos hjw, ← List.getD_eq_getElem?_getD, hE]
+          simp
+        left; refine ⟨s', v', h1, ?_, ?_, ?_⟩ <;> rw [key] <;> assumption
+      · right; exact h
+    · right
+      have hl6 : 6 ≤ (o6 s v (u e)).1.length := by rw [o6_len]; have := hS.1; omega
+      revert herr hl6; generalize o6 s v (u e) = z; obtain ⟨s1, v1⟩ := z; intro herr hl6
+      exact o43_err _ _ _ _ _ hl6 herr
+
 /-- `o20` pushes `L.drop j` read from `t` at `a` (or an error) -/
 theorem o20_ok {W : WCx} {a : Nat} {L : List Nat} (hL : ∀ j < L.length, W.t.getD (a + j) 0 = u (L.getD j 0))
     (hLv : ∀ k ∈ L, k ≤ 1) (ha : a + L.length < 2 ^ 40) : ∀ (n : Nat) (A : AS) (s v : Buf) (j : Nat),
