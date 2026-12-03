@@ -1,6 +1,7 @@
 import Bridge.Gen.NoFuel
 import Nano.Expr.Correct
 import Bridge.Gen.XshProg
+import Nano.Parser.SelfOKP
 
 namespace Bridge.Gen.NoContZ
 open ExprSpec ParSpec Bridge.Gen.NoFuel
@@ -348,11 +349,58 @@ theorem noCont_of_erase {b : Na} {da : DefA}
   have := hd z'.erase s'.erase hb.symm
   rw [noCont_erase]; exact this
 
+/- the zero arm's guard `ncs`: no CONTINUE, and every call goes to an earlier def (`callsLt`, the parser's `SelfOK`),
+whose name differs from the loop's (distinct def names) -/
+mutual
+theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
+    (hnm : ∀ i d, i < k → cx.defs[i]? = some d → nameS d.name ≠ cx.self.1) :
+    ∀ b : Na, noCont b = true → NanoMain.callsLt k b.erase = true → ncs cx b = true
+  | .const _, _, _ => by simp [ncs]
+  | .loc _ _, _, _ => by simp [ncs]
+  | .nil _, _, _ => by simp [ncs]
+  | .bin _ a b, h, h' => by
+    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm a h.1 h'.1, ncs_of hnm b h.2 h'.2]
+  | .ite _ a b t e, h, h' => by
+    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm a h.1.1.1 h'.1.1.1, ncs_of hnm b h.1.1.2 h'.1.1.2, ncs_of hnm t h.1.2 h'.1.2,
+      ncs_of hnm e h.2 h'.2]
+  | .letE _ _ _ v b, h, h' => by
+    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm v h.1 h'.1, ncs_of hnm b h.2 h'.2]
+  | .pair cs, h, h' => by
+    simp only [noCont, Na.erase, callsLt] at h h'
+    simpa [ncs] using ncsL_of hnm cs h h'
+  | .call i as, h, h' => by
+    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true, decide_eq_true_eq] at h h'
+    simp only [ncs, Bool.and_eq_true]
+    refine ⟨?_, ncsL_of hnm as h h'.2⟩
+    unfold ncalls
+    rcases hd : cx.defs[i]? with _ | d
+    · rfl
+    · simpa using hnm i d h'.1 hd
+  | .prim _ as, h, h' => by
+    simp only [noCont, Na.erase, callsLt] at h h'
+    simpa [ncs] using ncsL_of hnm as h h'
+  | .loop z s, h, h' => by
+    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm z h.1 h'.1, ncs_of hnm s h.2 h'.2]
+  | .cont _, h, _ => by simp [noCont] at h
+theorem ncsL_of {cx : ExprSpec.Cx} {k : Nat}
+    (hnm : ∀ i d, i < k → cx.defs[i]? = some d → nameS d.name ≠ cx.self.1) :
+    ∀ bs : List Na, noContL bs = true → NanoMain.callsLtL k (Na.eraseL bs) = true → ncsL cx bs = true
+  | [], _, _ => by simp [ncsL]
+  | a :: as, h, h' => by
+    simp only [noContL, Na.eraseL, callsLtL, Bool.and_eq_true] at h h'
+    simp [ncsL, ncs_of hnm a h.1 h'.1, ncsL_of hnm as h.2 h'.2]
+end
+
 theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
     {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
     (∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true) →
     ∀ j, j < as.length → ∃ di ty v nat b, ds[i + j]? = some di ∧
       o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v) ∧
+      (∃ da, as[j]? = some da ∧ b.erase = da.body) ∧
       ∀ z s : Na, b = .loop z s → noCont z = true
   | _, _, [], ([], []), o, h, _ => by simp [emitAllL] at h; subst h; simp
   | _, _, [], (_ :: _, _), o, h, _ => by simp [emitAllL] at h
@@ -374,15 +422,24 @@ theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)}
     intro j hj
     cases j with
     | zero =>
-      exact ⟨di, t, v, _, b, by simpa using h2, rfl, h3,
+      exact ⟨di, t, v, _, b, by simpa using h2, rfl, h3, ⟨da, by simp, ExprSpec.annot_erase _ _ _ _ h1⟩,
         noCont_of_erase (ExprSpec.annot_erase _ _ _ _ h1) (hd da (List.mem_cons_self ..))⟩
     | succ j =>
-      obtain ⟨di', ty', v', nat', b', e1, e2, e3, e4⟩ :=
+      obtain ⟨di', ty', v', nat', b', e1, e2, e3, ⟨da', e5, e6⟩, e4⟩ :=
         emitAllL_noContZ h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
-      exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3, e4⟩
+      exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
+        ⟨da', by simpa using e5, e6⟩, e4⟩
+
+theorem getElem?_name_ne {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) {i j : Nat} {a b : String × X × X}
+    (hij : i < j) (hi : o[i]? = some a) (hj : o[j]? = some b) : a.1 ≠ b.1 := by
+  intro heq
+  have hlen := (List.getElem?_eq_some_iff.mp hi).1
+  have := hnd.eq_of_getElem?_eq (i := i) (j := j) (by simpa using hlen) (by simp [List.getElem?_map, hi, hj, heq])
+  omega
 
 /-- every def the front end emits is a `D` line of `emitDef` on some annotated body; when that body is a loop, its zero
-arm has no CONTINUE (`noCont z`) and the emitted value `v` does not mention the fuel in either loop body. -/
+arm has no CONTINUE (`noCont z`) and no self-call, and the emitted value `v` does not mention the fuel in either loop
+body. -/
 theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∃ (ds : List DefI) (di : DefI) (nat : Nat → Bool) (b : Na),
       emitDef ds nat di b = some (ty, v) ∧
@@ -391,20 +448,38 @@ theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emit
           .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
         mentions ((binders 0 di.params []).length - 1) zx = false ∧
         mentions (binders 0 di.params []).length sx = false := by
-  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
   intro j n ty v hj
   have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)) (as.map (·.nres)))) as (sideLets toks, sideNils toks) = some o := he
-  obtain ⟨hl, -⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
+  obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
   have hjl : j < as.length := by
     have := (List.getElem?_eq_some_iff.1 hj).1; omega
-  obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4⟩ :=
+  obtain ⟨di, ty', v', nat, b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
     emitAllL_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
   rw [hj] at e2
   simp only [Option.some.injEq, Prod.mk.injEq] at e2
-  obtain ⟨-, rfl, rfl⟩ := e2
+  obtain ⟨hn, rfl, rfl⟩ := e2
   refine ⟨ds, di, nat, b, e3, fun z s hb => ?_⟩
   have hz := e4 z s hb
   subst hb
-  exact ⟨hz, emitDef_noFuel e3 hz⟩
+  have hso := ParSpec.pDefs_selfOK _ _ _ _ _ hpd j da hda
+  simp only [List.length_nil, Nat.zero_add] at hso
+  have hlt : NanoMain.callsLt j z.erase = true := by
+    simp only [Na.erase] at hera
+    unfold NanoMain.SelfOK at hso
+    rw [← hera] at hso
+    simp only [Bool.and_eq_true] at hso
+    exact hso.1
+  have hnm : ∀ i d, i < j → ds[i]? = some d → nameS d.name ≠ nameS di.name := by
+    intro i d hi hd
+    have hil : i < as.length := by omega
+    obtain ⟨d', ty2, v2, nat2, b2, f1, f2, f3⟩ := hsp i hil
+    simp only [Nat.zero_add] at f1
+    rw [hd] at f1; cases f1
+    have := getElem?_name_ne hnd hi f2 hj
+    rw [hn] at this
+    exact this
+  exact ⟨hz, emitDef_noFuel e3 (ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res
+      (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt)⟩
 
 end Bridge.Gen.NoContZ

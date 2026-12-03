@@ -294,14 +294,36 @@ theorem single_AL {bs : Bs} {x : X} (hx : AOK sig (ctx bs) x) :
 theorem nres_ne {n : String} (hn : n ∉ resNames) : n ≠ "Prod.casesOn" ∧ n ≠ "ite" :=
   ⟨fun h => hn (by simp [resNames, h]), fun h => hn (by simp [resNames, h])⟩
 
-theorem call_ann (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AA sig cx as) : EA sig cx (.call i as) := by
+theorem call_ann (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AA sig cx as)
+    (iht : ∀ a0 rest, as = a0 :: rest → AA sig cx rest) : EA sig cx (.call i as) := by
   intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  obtain ⟨hn, hs⟩ := H.defs i d h1
+  split at h
+  · -- G5 self-call: the def applied to the fuel binder and the rest
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      have hfv : AOK sig (ctx bs) (.bv fi) := AOK_leaf (fun k => by simp [annOk])
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_cons hfv (iht a0 rest rfl _ _ _ h2))
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  obtain ⟨hn, hs⟩ := H.defs i d h1
   exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (ih _ _ _ h2)
 
 theorem prim_ann (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AA sig cx as) : EA sig cx (.prim p as) := by
@@ -447,7 +469,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .pair [] => pair_other_ann (by simp)
   | .pair [_] => pair_other_ann (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other_ann (by simp)
-  | .call _ as => call_ann H (args_ann as)
+  | .call _ as => call_ann H (args_ann as) (fun _ rest h => by subst h; exact args_ann rest)
   | .prim _ as => prim_ann H (args_ann as)
   | .nil l => nil_ann l
   | .loop z s => loop_ann z s

@@ -736,11 +736,41 @@ theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP cx (.pair cs) := b
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) : EP cx (.call i as) := by
+theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) (iht : ∀ a0 rest, as = a0 :: rest → AP cx rest) :
+    EP cx (.call i as) := by
   intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  split at h
+  · -- G5 self-call: the def applied to the fuel binder and the rest
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      refine Cn_apps ?_ ?_
+      · intro m hm
+        simp only [consts, List.mem_singleton] at hm
+        exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
+      · intro y hy
+        simp only [List.mem_cons] at hy
+        rcases hy with rfl | hy
+        · intro m hm; simp [consts] at hm
+        · exact Cn_mono (iht a0 rest rfl _ _ _ h2 y hy)
+            (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
   refine Cn_apps ?_ (fun y hy => Cn_mono (ih _ _ _ h2 y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
@@ -910,7 +940,7 @@ theorem emit_calls : ∀ e : Na, EP cx e
   | .pair [] => pair_other (by simp)
   | .pair [_] => pair_other (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ as => call_case (args_calls as)
+  | .call _ as => call_case (args_calls as) (fun _ rest h => by subst h; exact args_calls rest)
   | .prim _ as => prim_case (args_calls as)
   | .nil l => nil_case l
   | .loop z s => loop_case z s
