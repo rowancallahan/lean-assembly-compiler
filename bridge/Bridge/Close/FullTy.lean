@@ -15,7 +15,7 @@ theorem sortTy_trS (ph : List (Name × Head)) (s : ParSpec.Sh) (K : Nat) (hK : 3
     rwa [tabB_nil] at this
   unfold sortTyB; rw [h']; cases s <;> rfl
 
-theorem deqB_full (ph : List (Name × Head)) (K : Nat) (hK : 13 ≤ K) : deqB (closeTab ph) Gen.fragEqs K = true := by
+theorem deqB_full (ph : List (Name × Head)) (K : Nat) (hK : 19 ≤ K) : deqB (closeTab ph) Gen.fragEqs K = true := by
   have := deqB_tab ph [] (by simp [recNames]) K hK
   rwa [tabB_nil] at this
 

@@ -90,10 +90,10 @@ theorem auxName_eq {n k : Name} (h : Gen.auxName? n = some k) : n = k.str "eq" :
   · cases h
 
 theorem trName_ne (s : String) : trName s ≠ .anonymous := by
-  have hf : ∀ (l : List String) (n : Name), n ≠ .anonymous → l.foldl (fun n p => .str n p) n ≠ .anonymous := by
+  have hf : ∀ (l : List String) (n : Name), n ≠ .anonymous → l.foldl trComp n ≠ .anonymous := by
     intro l; induction l with
     | nil => intro n h; exact h
-    | cons p l ih => intro n _; exact ih _ (fun h => by cases h)
+    | cons p l ih => intro n _; exact ih _ (by unfold trComp; split <;> exact fun h => by cases h)
   have hs : ∀ (acc l : List Char), splitDots acc l ≠ [] := by
     intro acc l; induction l generalizing acc with
     | nil => rw [splitDots.eq_1]; simp
@@ -104,7 +104,7 @@ theorem trName_ne (s : String) : trName s ≠ .anonymous := by
   unfold trName
   cases hl : splitDots [] s.toList with
   | nil => exact absurd hl (hs _ _)
-  | cons p l => exact hf l _ (fun h => by cases h)
+  | cons p l => exact hf l (trComp .anonymous p) (by unfold trComp; split <;> exact fun h => by cases h)
 
 /-- a def with an accepted entry has its own record -/
 theorem def_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)

@@ -142,10 +142,18 @@ theorem splitDots_dot : ∀ (l1 l2 acc : List Char), '.' ∉ l1 →
     rw [List.cons_append, splitDots.eq_3 _ _ _ hc, splitDots_dot l1 l2 (c :: acc) (fun e => h (List.mem_cons_of_mem _ e))]
     simp
 
+theorem root_trComp {n : Name} {r : String} (h : nameRoot n = some r) (s : String) : nameRoot (trComp n s) = some r := by
+  unfold trComp; split
+  · cases n with
+    | anonymous => simp [nameRoot] at h
+    | str p s' => rw [nameRoot] <;> first | exact h | (intro e; cases e)
+    | num p k => rw [nameRoot] <;> first | exact h | (intro e; cases e)
+  · exact root_str h s
+
 theorem root_foldl {r : String} : ∀ (l : List String) (n : Name), nameRoot n = some r →
-    nameRoot (l.foldl (fun n p => .str n p) n) = some r
+    nameRoot (l.foldl trComp n) = some r
   | [], _, h => h
-  | p :: l, n, h => root_foldl l _ (root_str h p)
+  | p :: l, n, h => root_foldl l _ (root_trComp h p)
 
 theorem defNameB_prog (s : String) : defNameB ("nanoProg." ++ s) = true := by
   unfold defNameB trName
@@ -153,8 +161,8 @@ theorem defNameB_prog (s : String) : defNameB ("nanoProg." ++ s) = true := by
     rw [String.toList_append]; rfl
   rw [this, splitDots_dot _ _ _ (by decide)]
   simp only [List.reverse_nil, List.nil_append, List.foldl_cons]
-  rw [root_foldl _ _ (show nameRoot (.str .anonymous (String.ofList "nanoProg".toList)) = some "nanoProg" by
-    simp [nameRoot])]
+  rw [root_foldl _ _ (show nameRoot (trComp .anonymous (String.ofList "nanoProg".toList)) = some "nanoProg" by
+    simp [nameRoot, trComp, rootStr])]
   rfl
 
 theorem defNameB_m : defNameB "m" = true := by decide

@@ -109,7 +109,16 @@ def iteLtNT (s : Sh) : Thm := ⟨(nm "ite_ltN").str (shN s), [natC, natC, trS s,
 def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy, x, boolC true]
 def instBC (T : Expr) (dn : String) : Expr :=
   Engine.apps (.const (nm "instBEqOfDecidableEq") [.zero]) [T, .const (nm dn) []]
-def beqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [u64C, instBC u64C "instDecidableEqUInt64", a, b]
+/-- the UInt64 `BEq` instance Lean 4.35.0-rc3 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
+leaf is the private `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`) -/
+def instBU : Expr :=
+  Engine.apps (.const (trName "Std.PreorderPackage.toBEq") [.zero]) [u64C,
+    Engine.apps (.const (trName "Std.LinearPreorderPackage.toPreorderPackage") [.zero]) [u64C,
+      Engine.apps (.const (trName "Std.LinearOrderPackage.toLinearPreorderPackage") [.zero]) [u64C,
+        .const (trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64") []]]]
+def beqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [u64C, instBU, a, b]
+/-- `instBU` is closed -/
+@[simp] theorem substB_instBU (σ : List Expr) : substB σ instBU = instBU := rfl
 def beqNatC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [natC, instBC natC "instDecidableEqNat", a, b]
 def deqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "deq" "u64") []) [a, b]
 def deqNC (a b : Expr) : Expr := Engine.apps (.const (nm2 "deq" "nat") []) [a, b]

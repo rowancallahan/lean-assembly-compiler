@@ -144,7 +144,7 @@ theorem AOK_ite {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
   have e3 := hkt k' (by omega); have e4 := hke k' (by omega)
   cases n <;> rcases hcmp with rfl | rfl <;>
-    simp [iteX, ExprSpec.apps, List.foldl, annOk, e1, e2, e3, e4, U]
+    simp [iteX, beqInstU, ExprSpec.apps, List.foldl, annOk, e1, e2, e3, e4, U]
 end aok
 
 theorem annOk_lit (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) (s : Sh) (v : Nat) :

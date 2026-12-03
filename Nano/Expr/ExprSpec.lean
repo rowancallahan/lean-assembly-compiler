@@ -77,13 +77,20 @@ def X.dropHead : X → X
   | .lt nd t v b => if b.uses 0 then .lt nd t v b else X.inst (.bv 0) 0 b.dropHead
   | e => e
 
+/-- the BEq instance Lean 4.35.0-rc3 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`; the instance is
+private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` keeps `instBEqOfDecidableEq` -/
+def beqInstU : X :=
+  apps (.c "Std.PreorderPackage.toBEq" [0]) [U, apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
+    apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
+      .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]]
+
 /-- for `<`, Lean's `UInt64.decLt` instance takes the operands with their LEADING unused `have`s dropped (observed on fuzz
 programs with `let` inside a condition); for `==` the `instDecidableEqBool` instance keeps them as they are -/
 def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
   let T := if n then X.c "Nat" [] else U
   if cmp = 1 then
-    let q := apps (.c "BEq.beq" [0]) [T, apps (.c "instBEqOfDecidableEq" [0])
-      [T, .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []], a, b]
+    let q := apps (.c "BEq.beq" [0]) [T, if n then apps (.c "instBEqOfDecidableEq" [0]) [T, .c "instDecidableEqNat" []]
+      else beqInstU, a, b]
     apps (.c "ite" [1]) [shTy r, apps (.c "Eq" [1]) [.c "Bool" [], q, .c "Bool.true" []],
       apps (.c "instDecidableEqBool" []) [q, .c "Bool.true" []], t, e]
   else

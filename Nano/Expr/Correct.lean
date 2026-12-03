@@ -339,7 +339,7 @@ theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x
     simp only [iteX, Bool.false_eq_true, h21, ↓reduceIte]
   · refine ite_of (decide (x = y)) ?_ (by simpa using hv)
     have h := EvB.eq (P := P) (env := venv) (ls := [1]) (ls' := [0]) (B := .c "Bool" []) (tr := .c "Bool.true" [])
-      (T := U) (I := apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []]) hx hy
+      (T := U) (I := beqInstU) hx hy
     rwa [show (x == y) = decide (x = y) by by_cases h' : x = y <;> simp [h']] at h
   · refine ite_of (decide (x = y)) ?_ (by simpa using hv)
     have h := EvB.eqN (P := P) (env := venv) (ls := [1]) (ls' := [0]) (B := .c "Bool" []) (tr := .c "Bool.true" [])
