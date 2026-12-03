@@ -1155,10 +1155,22 @@ contents after the call.
   (binder, `let`) use extra modes (`x33`: m = 2; `x36`: m = 2, 3, and a frame kind 9).
 * LESSON 3: `len` is reserved in nano's subset (`emitXs` says only "parse").
 
-**Open: the `x36` proof** (`x37_ok`: refines `instantiateLevelParams`, keeps `AJ`). Plan: copy ExprILPPf2's
-`RI`/`StepI`/`stepI_eval`/`stepI_ret`, with `AI` ↦ `AJ`, builds via `mk_ok` + `nbI_*` (add level/list/sort/fvar/
-const versions), FinI ↦ the `.inl` clause of `Step33`, and `RI`'s `.ret` clause extended by mode 2 (frame 9 on top,
-`PwIn v P`) and mode 3 (frame 9 with `BQ v b P`, or frame `let3` with `LQ v val b`).
+**DONE: the `x36` proof** (`ILPInternPf2.lean`, 676 lines). `x37_ok`: refines `instantiateLevelParams` and keeps
+`AJ`. ExprILPPf2's machine reused; `RJ`'s `.ret` clause has mode 1, mode 2 (frame 9 `H9` on top, `PwIn v P`), mode 3
+(frame 9 with `BQ v b P`, or `let3` with `LQ v val b`).
+
+**M3a step 4 COMPLETE (DEPFREE-6).** All of M3a is done: table (`y31`/`w31`), `ExAt_inj`, `m32`, and the ports
+`x34_ok` (+6 instances), `q35_ok`, `x37_ok`, all keeping `AJ` (hence `HC`, so `ExAt_inj` applies to every arena nk
+builds). Standard axioms, no sorry; `lake build Depfree` green. Lines: nk 251 (ExprIntern 111, ILPIntern 140),
+proofs 2,047 (Mk 119, ExprInternPf 785, ILPInternPf 467, ILPInternPf2 676), test 232.
+* The old `x20`/`x21`/`q23`/`x24`/`x25` are superseded (they build without interning). They and their proofs stay
+  for now (DiffExpr uses them); later nk code calls only `x34`/`q35`/`x37`.
+* Hypotheses the new theorems add: `AJ` on the input (an encoder must intern, see `DiffIntern.encE`), and
+  `nms.length < 2^64` for `q35_ok`/`x37_ok`.
+* For the rc3 front-end certificate (HALT's, pending): `NK_FILES` must also get Mk? (no nk region), ExprIntern,
+  ILPIntern.
+
+**Next: M3b (environment tables).**
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
