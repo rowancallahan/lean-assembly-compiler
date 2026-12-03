@@ -45,7 +45,7 @@ def VInv (x : Buf) (ps rs : List (List Nat)) (a b c t : Buf) (i : Nat) : Prop :=
 def WFD (d : DefA) : Prop := d.npw < 2 ^ 64 ∧ d.nslots < 2 ^ 64 ∧ d.nres < 2 ^ 64 ∧ WFB d.body
 
 theorem defOk_eq (ps rs : List (List Nat)) (K : List Nat) (d : DefA) (h1 : K.length = d.nslots) (h2 : d.npw ≤ d.nslots) :
-    defOk ps rs K d = (rootR ⟨ps, rs, K, d.npw⟩ (List.replicate d.nslots false) d.body).bind
+    defOk ps rs K d = (rootR ⟨ps, rs, K, d.npw, none⟩ (List.replicate d.nslots false) d.body).bind
       fun k => if k.length = d.nres then some k else none := by
   unfold defOk; rw [if_pos ⟨h1, h2⟩]; simp only; congr 1
 
@@ -185,9 +185,9 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
     · omega
   rw [if_pos (by simp [hr])] at hO
   subst hO
-  have hroot' : rootR ⟨ps, rs, K, d.npw⟩ (List.replicate d.nslots false) d.body = some ks := by
+  have hroot' : rootR ⟨ps, rs, K, d.npw, none⟩ (List.replicate d.nslots false) d.body = some ks := by
     have := hroot
-    change rootR ⟨ps, rs, K, d.npw⟩ (List.replicate K.length false) d.body = some ks at this
+    change rootR ⟨ps, rs, K, d.npw, none⟩ (List.replicate K.length false) d.body = some ks at this
     rw [hKl] at this; exact this
   refine ⟨K, ks, ?_, hK2, ?_⟩
   · rw [defOk_eq ps rs K d hKl (by omega), hroot']; simp [hr]

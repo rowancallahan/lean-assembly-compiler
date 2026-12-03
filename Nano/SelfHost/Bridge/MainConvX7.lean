@@ -47,7 +47,7 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
       have hsn : n < sigs.length := by omega
       obtain ⟨t1, t2, t3, t4⟩ := hts n ds[n] sigs[n] (List.getElem?_eq_getElem _) (List.getElem?_eq_getElem _)
       -- the def's context
-      have hCR : CallR ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n) :=
+      have hCR : CallR ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw, none⟩ (sigs.take n) :=
         (fun i P' R' hp hr => by
           have hi : i < n := by rw [← hl1]; exact (List.getElem?_eq_some_iff.1 hp).1
           obtain ⟨R0, h0, -, -, hp0, f, hf, hdr, -, -⟩ := hall i hi
@@ -58,7 +58,7 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
           rw [this] at hdr
           have hfs : (scAt P ds n).fs i = semAt P ds i := by simp [scAt, hi]
           rw [hfs]; exact hdr)
-      have hCE : CallEx ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n) :=
+      have hCE : CallEx ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw, none⟩ (sigs.take n) :=
         (fun i P' R' hp hr => by
           have hi : i < n := by rw [← hl1]; exact (List.getElem?_eq_some_iff.1 hp).1
           obtain ⟨R0, h0, -, -, hp0, f, hf, -, hdr, -⟩ := hall i hi
@@ -74,7 +74,7 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
         · exact (oD_semAt P ds m).symm
         · rfl
       have hCC : CallExC ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n)
-          (fun m => if _h : m < n then semAtF P ds m else dfltF) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n) :=
+          (fun m => if _h : m < n then semAtF P ds m else dfltF) ⟨ps, rs, K, ds[n].npw, none⟩ (sigs.take n) :=
         (fun i P' R' hp hr => by
           have hi : i < n := by rw [← hl1]; exact (List.getElem?_eq_some_iff.1 hp).1
           obtain ⟨R0, h0, -, -, hp0, f, hf, -, -, hdr⟩ := hall i hi
@@ -88,7 +88,7 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
         simp only [scAt]; split
         · exact semAt_mo P ds i a
         · exact fun _ _ _ _ h => by simp [dflt] at h
-      have hDR := def_ok ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n)
+      have hDR := def_ok ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw, none⟩ (sigs.take n)
         (fun i R' sg' hr hs => by
           have hi : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hr).1
           obtain ⟨R0, h0, -, hl0, -⟩ := hall i hi
@@ -110,7 +110,7 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
           | none => simp
           | some k => exact hK2 K hKmem k (List.mem_of_getElem? h))
         ds[n] sigs[n] R ⟨t1, t2, t3, t4⟩ hd rfl (by simp only [scAt, hda]; try rfl)
-      have hDE := def_ex ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n)
+      have hDE := def_ex ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw, none⟩ (sigs.take n)
         (fun i R' sg' hr hs => by
           have hi : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hr).1
           obtain ⟨R0, h0, -, hl0, -⟩ := hall i hi
@@ -133,7 +133,7 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
           | some k => exact hK2 K hKmem k (List.mem_of_getElem? h))
         ds[n] sigs[n] R ⟨t1, t2, t3, t4⟩ hd rfl (by simp only [scAt, hda]; try rfl)
       have hDC := def_exc ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n)
-        (fun m => if _h : m < n then semAtF P ds m else dfltF) hfX ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n)
+        (fun m => if _h : m < n then semAtF P ds m else dfltF) hfX ⟨ps, rs, K, ds[n].npw, none⟩ (sigs.take n)
         (fun i R' sg' hr hs => by
           have hi : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hr).1
           obtain ⟨R0, h0, -, hl0, -⟩ := hall i hi

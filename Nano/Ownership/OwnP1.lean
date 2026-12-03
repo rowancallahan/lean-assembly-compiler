@@ -42,7 +42,7 @@ structure WCx where
   K : List Nat
   npw : Nat
 
-def WCx.oc (W : WCx) : OwnSpec.Cx := ⟨W.ps, W.rs, W.K, W.npw⟩
+def WCx.oc (W : WCx) : OwnSpec.Cx := ⟨W.ps, W.rs, W.K, W.npw, none⟩
 abbrev WCx.ns (W : WCx) : Nat := W.K.length
 
 /-- abstract walk state -/

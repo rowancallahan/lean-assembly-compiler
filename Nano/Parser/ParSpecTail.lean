@@ -1,52 +1,173 @@
-/- Nano/Parser/ParSpecTail: pure ParSpec facts about the tail flag.  `tl_up`: a parse that succeeds with `tl = false` succeeds
-identically with `tl = true` (the flag only ADMITS self-calls).  Used by the Layer-2 refinement for `pBin`'s re-parse and the tuple re-parse. -/
+/- Nano/Parser/ParSpecTail: pure ParSpec facts about the tail flag.  `tl_same` (G5): when a parse succeeds both with
+`tl = false` and with `tl = true`, they stop at the same token and slot counter (they can differ: a self-call is a CALL
+without the flag, a CONTINUE with it; before G5 they were identical, `tl_up`).  `tl_down`: a `tl = true` parse with no
+CONTINUE on its tail spine is the `tl = false` parse.  Used by the Layer-2 refinement for `pBin`'s re-parse and the
+tuple re-parse. -/
 import Nano.Parser.ParSpec
 namespace ParSpec
 
-theorem tl_up : ∀ f, (∀ cx ts nx r, pExpr f cx false ts nx = some r → pExpr f cx true ts nx = some r) ∧
-    (∀ cx m ts nx r, pBin f cx false m ts nx = some r → pBin f cx true m ts nx = some r) ∧
-    (∀ cx ts nx r, pApp f cx false ts nx = some r → pApp f cx true ts nx = some r) ∧
-    (∀ cx ts nx r, pAtom f cx false ts nx = some r → pAtom f cx true ts nx = some r) := by
+theorem pLoop_noop' {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → opInfo t = none)
+    (h : pLoop f cx m a ta ts nx = some res) : res = (a, ta, ts, nx) := by
+  cases f with
+  | zero => simp [pLoop] at h
+  | succ f =>
+    rw [pLoop.eq_def] at h
+    simp only at h
+    split at h
+    · rw [hts _ _ rfl] at h; simp at h; exact h.symm
+    · simp at h; exact h.symm
+
+/-- G5: with the tail flag on, a self-call is a CONTINUE; off, a CALL (non-tail self-call). So the two parses can differ,
+but when both succeed they stop at the same token and slot counter. -/
+theorem tl_same : ∀ f, (∀ cx ts nx r r', pExpr f cx false ts nx = some r → pExpr f cx true ts nx = some r' →
+      r'.2.2 = r.2.2) ∧
+    (∀ cx m ts nx r r', pBin f cx false m ts nx = some r → pBin f cx true m ts nx = some r' → r'.2.2 = r.2.2) ∧
+    (∀ cx ts nx r r', pApp f cx false ts nx = some r → pApp f cx true ts nx = some r' → r'.2.2 = r.2.2) ∧
+    (∀ cx ts nx r r', pAtom f cx false ts nx = some r → pAtom f cx true ts nx = some r' → r'.2.2 = r.2.2) := by
   intro f
   induction f with
   | zero => refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pApp, pAtom]
   | succ f ih =>
     obtain ⟨iE, iB, iP, iA⟩ := ih
     refine ⟨?_, ?_, ?_, ?_⟩
-    · intro cx ts nx r h
-      rw [pExpr.eq_def] at h ⊢
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat (first
-        | (obtain ⟨_, hx, h⟩ := Option.bind_eq_some_iff.mp h
-           first | rw [hx] | rw [iE _ _ _ _ hx] | rw [iB _ _ _ _ _ hx] | rw [iP _ _ _ _ hx]
-           simp only [Option.bind_some])
-        | (obtain ⟨_, hx, rfl⟩ := Option.map_eq_some_iff.mp h
-           first | rw [hx] | rw [iE _ _ _ _ hx] | rw [iB _ _ _ _ _ hx]
-           rfl)
-        | (revert h; split <;> intro h <;> (try (simp at h; done))) ))
-    · intro cx m ts nx r h
-      rw [pBin.eq_def] at h ⊢
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (obtain ⟨_, hx, h⟩ := Option.bind_eq_some_iff.mp h; rw [iP _ _ _ _ hx]; simp only [Option.bind_some]
-                 split <;> (try split) <;> first | rfl | exact h)
-      all_goals (repeat (first
-        | (obtain ⟨_, hx, h⟩ := Option.bind_eq_some_iff.mp h
-           first | rw [hx] | rw [iE _ _ _ _ hx] | rw [iB _ _ _ _ _ hx] | rw [iP _ _ _ _ hx]
-           simp only [Option.bind_some])
-        | (obtain ⟨_, hx, rfl⟩ := Option.map_eq_some_iff.mp h
-           first | rw [hx] | rw [iE _ _ _ _ hx] | rw [iB _ _ _ _ _ hx]
-           rfl)
-        | (revert h; split <;> intro h <;> (try (simp at h; done))) ))
-    · intro cx ts nx r h
-      rw [pApp.eq_def] at h ⊢
-      (repeat' split at h) <;> (try simp_all [-Prod.forall]) <;> (try exact iA _ _ _ _ h)
-    · intro cx ts nx r h
-      rw [pAtom.eq_def] at h ⊢
-      split at h <;> (try simp_all [-Prod.forall])
-      subst_vars
-      obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
-      rw [iE _ _ _ _ hx]; simpa using h
-
+    · intro cx ts nx r r' h h'
+      rw [pExpr.eq_def] at h h'
+      split at h <;> (try simp only [Nat.succ.injEq] at *) <;> (try subst_vars) <;> (try simp only at h')
+      · simp at h
+      · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨⟨v', tv', r1', nx1'⟩, hv', h'⟩ := Option.bind_eq_some_iff.mp h'
+        rw [hv] at hv'; cases hv'
+        simp only at h h'
+        split at h
+        · rename_i s r2 heq
+          simp only [heq] at h'
+          obtain ⟨⟨b, tb, r3, nx3⟩, hb, rfl⟩ := Option.map_eq_some_iff.mp h
+          obtain ⟨⟨b', tb', r3', nx3'⟩, hb', rfl⟩ := Option.map_eq_some_iff.mp h'
+          simpa using iE _ _ _ (b, tb, r3, nx3) (b', tb', r3', nx3') hb hb'
+        · simp at h
+      · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨⟨v', tv', r1', nx1'⟩, hv', h'⟩ := Option.bind_eq_some_iff.mp h'
+        rw [hv] at hv'; cases hv'
+        simp only at h h'
+        split at h
+        · rename_i l rr r2 heq
+          simp only [heq] at h'
+          obtain ⟨⟨b, tb, r3, nx3⟩, hb, rfl⟩ := Option.map_eq_some_iff.mp h
+          obtain ⟨⟨b', tb', r3', nx3'⟩, hb', rfl⟩ := Option.map_eq_some_iff.mp h'
+          simpa using iE _ _ _ (b, tb, r3, nx3) (b', tb', r3', nx3') hb hb'
+        · simp at h
+      · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨⟨a', ta', r1', nx1'⟩, ha', h'⟩ := Option.bind_eq_some_iff.mp h'
+        rw [ha] at ha'; cases ha'
+        simp only at h h'
+        split at h
+        · rename_i c r2 hu
+          simp only [hu] at h'
+          split at h
+          · rename_i hc
+            simp only [hc, if_true] at h'
+            obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.mp h
+            obtain ⟨⟨b', tb', r3', nx2'⟩, hb', h'⟩ := Option.bind_eq_some_iff.mp h'
+            rw [hb] at hb'; cases hb'
+            simp only at h h'
+            split at h
+            · rename_i r4 hu2
+              simp only [hu2] at h'
+              obtain ⟨⟨tt, ttt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.mp h
+              obtain ⟨⟨tt', ttt', r5', nx3'⟩, ht', h'⟩ := Option.bind_eq_some_iff.mp h'
+              have e5 := iE _ _ _ (tt, ttt, r5, nx3) (tt', ttt', r5', nx3') ht ht'
+              simp only [Prod.mk.injEq] at e5; obtain ⟨rfl, rfl⟩ := e5
+              simp only at h h'
+              split at h
+              · rename_i r6
+                obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.mp h
+                obtain ⟨⟨el', te', r7', nx4'⟩, hel', h'⟩ := Option.bind_eq_some_iff.mp h'
+                have e7 := iE _ _ _ (el, te, r7, nx4) (el', te', r7', nx4') hel hel'
+                obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h
+                obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h'
+                simpa using e7
+              · simp at h
+            · simp at h
+          · simp at h
+        · simp at h
+      · exact iB _ _ _ _ _ _ h h'
+    · intro cx m ts nx r r' h h'
+      rw [pBin.eq_def] at h h'
+      split at h <;> (try simp only [Nat.succ.injEq] at *) <;> (try subst_vars)
+      · simp at h
+      · try simp only at h'
+        obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨⟨a', ta', r1', nx1'⟩, ha', h'⟩ := Option.bind_eq_some_iff.mp h'
+        have e1 := iP _ _ _ (a, ta, r1, nx1) (a', ta', r1', nx1') ha ha'
+        simp only [Prod.mk.injEq] at e1; obtain ⟨rfl, rfl⟩ := e1
+        simp only at h h'
+        split at h'
+        · rename_i t rr _
+          split at h'
+          · -- an operator follows: the true parse re-parses with the flag off, as the false parse did
+            obtain ⟨⟨a2, ta2, r2, nx2⟩, ha2, h'⟩ := Option.bind_eq_some_iff.mp h'
+            rw [ha] at ha2; cases ha2
+            rw [h] at h'; cases h'; rfl
+          · rename_i hop
+            have hts : ∀ t' r'', (Tok.k t :: rr) = .k t' :: r'' → opInfo t' = none := by
+              intro t' r'' he; cases he; simpa using hop
+            rw [pLoop_noop' hts h, pLoop_noop' hts h']
+        · rename_i hnk
+          rw [pLoop_noop' (fun t' r'' he => absurd he (hnk t' r'' rfl)) h,
+            pLoop_noop' (fun t' r'' he => absurd he (hnk t' r'' rfl)) h']
+    · intro cx ts nx r r' h h'
+      rcases ts with _ | ⟨t, rs⟩
+      · exact iA cx [] nx r r' (by simpa [pApp] using h) (by simpa [pApp] using h')
+      · cases t with
+        | k t =>
+          simp only [pApp] at h h'
+          split at h
+          · rw [‹primSig t = _›] at h'; simp only at h'; rw [h] at h'; cases h'; rfl
+          · rw [‹primSig t = none›] at h'; exact iA _ _ _ _ _ h h'
+        | num v => simp only [pApp] at h h'; exact iA _ _ _ _ _ h h'
+        | id n =>
+          simp only [pApp] at h h'
+          split at h
+          · rw [‹findEnv cx.env n = some _›] at h'; exact iA _ _ _ _ _ h h'
+          · rw [‹findEnv cx.env n = none›] at h'
+            split at h
+            · rename_i sn sps hs
+              rw [hs] at h'; simp only at h h'
+              split at h
+              · rename_i heq; simp only [heq, if_true, Bool.false_eq_true, if_false] at h h'
+                split at h
+                · rename_i fn r1
+                  simp only at h'
+                  split at h
+                  · rename_i x hf
+                    rw [hf] at h'
+                    obtain ⟨⟨as, r2, nx2⟩, hg, rfl⟩ := Option.map_eq_some_iff.mp h
+                    obtain ⟨⟨as', r2', nx2'⟩, hg', h'⟩ := Option.bind_eq_some_iff.mp h'
+                    rw [hg] at hg'; cases hg'
+                    split at h' <;> simp at h'; subst h'; rfl
+                  · simp at h
+                · simp at h
+              · rename_i heq; simp only [heq, Bool.false_eq_true, if_false] at h h'
+                rw [h] at h'; cases h'; rfl
+            · rename_i hs; rw [hs] at h'; rw [h] at h'; cases h'; rfl
+    · intro cx ts nx r r' h h'
+      rw [pAtom.eq_def] at h h'
+      split at h <;> (try simp only [Nat.succ.injEq] at *) <;> (try subst_vars) <;> (try simp only at h')
+      all_goals first
+        | (simp at h; done)
+        | (simp only [Option.some.injEq] at h h'; subst h h'; rfl)
+        | (rw [h] at h'; cases h'; rfl)
+        | skip
+      -- the parenthesised atom: the first parses agree on the remainder; `)` keeps it, `,` re-parses with the flag off
+      obtain ⟨⟨e1, t1, r1, n1⟩, hx, hc⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨e1', t1', r1', n1'⟩, hx', hc'⟩ := Option.bind_eq_some_iff.mp h'
+      have e := iE _ _ _ (e1, t1, r1, n1) (e1', t1', r1', n1') hx hx'
+      simp only [Prod.mk.injEq] at e; obtain ⟨rfl, rfl⟩ := e
+      simp only at hc hc'
+      split at hc
+      · simp only [Option.some.injEq] at hc hc'; subst hc hc'; rfl
+      · rw [hc] at hc'; cases hc'; rfl
+      · simp at hc
 
 /-- a CONTINUE on the tail spine (if branches, let body) -/
 def Nd.tailCont : Nd → Bool
@@ -152,9 +273,9 @@ theorem tl_down : ∀ f, (∀ cx ts nx r, pExpr f cx true ts nx = some r → r.1
       · rename_i tl' heq
         intro h2
         obtain ⟨y, hy, h3⟩ := Option.bind_eq_some_iff.mp h2
-        have hy' := (tl_up _).1 _ _ _ _ hy
-        rw [hx] at hy'; cases hy'
-        rw [hy]; simpa [heq] using h3
+        have e := (tl_same _).1 _ _ _ _ _ hy hx
+        have heq' : y.2.2.1 = .k 15 :: tl' := by rw [← heq, ← e]
+        rw [hy]; simp only [Option.bind_some, heq']; simpa [heq'] using h3
       · intro h2; simp at h2
 
 
