@@ -355,7 +355,7 @@ theorem node_call (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
         exact ⟨a, b⟩
       have hev : ev cx (ParSpec.Nd.call i as) env = .ok (.inl res) := by
         simp [ev, evl, hfd, hfres, bind, Except.bind, pure, Except.pure]
-      have hRw := hW R (List.mem_of_getElem? hRr)
+      have hRw := hW.2 R (List.mem_of_getElem? hRr)
       refine ⟨σ', res, hev, hA', ?_, ?_, ?_, hM1.trans mf, h8', hb', ?_, fun z hz => .inl (hRw z hz), hGr.trans hGd⟩
       · refine resI_of_idx (by omega) (by omega) hRw (fun j e x u he hx hu => ?_)
           (fun j j' l l' u u' hj a b c d f g => hdis j j' l l' u u' (by omega) a b c d f g)
