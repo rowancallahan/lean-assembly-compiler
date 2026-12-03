@@ -111,7 +111,10 @@ def main (args : List String) : IO Unit := do
   for k in [0:K - 1] do
     let j := K - 2 - k
     c := c ++ s!"  have c{j} := lex_cons lx{j} nl{j} c{j + 1}\n"
-  c := c ++ "  exact lex_fuel c0 (by simp only [src, List.length_append]; omega)\n" ++
+  -- `src` is left-nested, the chain right-nested: re-associate by rewriting (a defeq check would unfold the lists)
+  let rassoc := " ++ (".intercalate ((List.range K).map (s!"src{·}")) ++ String.mk (List.replicate (K - 1) ')')
+  c := c ++ s!"  have e : src = {rassoc} := by simp only [src, List.append_assoc]\n" ++
+    "  rw [e]; exact lex_fuel c0 (by simp only [List.length_append]; omega)\n" ++
     "theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel\n" ++
     "/-- the words desugar to themselves (no `match`; C's `ds_id`) -/\n" ++
     "theorem s_ds : DsSpec.ds ws = some ws :=\n" ++
