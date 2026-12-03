@@ -1480,7 +1480,7 @@ Build: `cd bridge && lake build Depfree`. Diff: `lake env lean Depfree/DiffKnot.
 4. Build in a fresh container: elan installation as in the M3a handoff, then `cd bridge && lake build Depfree`
    (cold, about 25 min; NKLean alone is 13 min).
 
-#### B2 rejects nk at ownership (o41): diagnosis and restructure IN PROGRESS (2026-12-03, DEPFREE-9)
+#### B2 rejects nk at ownership (o41): diagnosis and restructure (2026-12-03, DEPFREE-9; DONE by DEPFREE-10, below)
 
 **Finding (from HALT-2, via the coordinator).** emitXs accepting nk (SubsetCheck, `nk_fe.sh`) is only the Expr side.
 Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS nk.
@@ -1532,6 +1532,28 @@ Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS n
 3. `k48` (G5 form) also needs to pass B2-with-G5 once it exists. Its nested calls take tuples, but it has `m32 s …` /
    `x34 … s …` calls with reads of `s` in later arguments, for example `(mt, m32 s ht na c 11 v (bget s (3*g+2)))` is
    fine (pinned), but check each with the tool.
+
+#### B2 accepts nk: DONE (2026-12-03, DEPFREE-10)
+
+`b2_nk.sh`: **PASS b2 compiles nk (status 0)**. The fixes, by def:
+* `s11`/`s13`: `let sa := bsize a` at the top; the post-`c10` guard is `bsize b == sa + bsize g`, and its give-up
+  returns `(b, na, U)`, not the consumed `a`. `s11_ok`/`s13_ok` only speak about non-`U` results: no proof change.
+* `y12` (m = 2 arm): `sx1 sx2 sy1 sy2 := bget s (3 * x|y + 1|2)` hoisted; the `bpush s …` chains read them.
+* `x24` (h = 5): `q23` consumes `s`, so its two give-ups are `a20 s1 23 U U`. Proof: ExprILPPf2's `C24` mirrors this;
+  new `FI_U'` (a give-up on any extension of `s`).
+* `x33` (m = 0, t ∈ 11–14, 18): `sx1 sx2`, plus `sh1 sh2` in t = 12/13/14. `x36` (m = 1): `sa1 sa2 sb2`. The tuple
+  `(s, ht, na, v)` consumes `s` before the later `bget s` arguments.
+* `q17`: the first `y12` consumes `s2`, and the second one (swapped arguments) reads it. NEW def
+  `b17` (a word copy loop) gives `s3`, and the first `y12` runs on that copy. Guard: `bsize s2 < 2^32`, else `U` (the
+  copy's fuel). Proof: `b17_run`/`b17_id`, plus one `by_cases` in `q17_sound`.
+* Checks: the touched proof modules build green (standard axioms). `nk_fe.sh` regenerated: 81 defs (b17 new), PASS,
+  `nk_lean` standard axioms; committed f0155a6.
+
+**k48 ownership (by eye, since B2 cannot parse G5 yet).** Two patterns, fixed in the next commit:
+* `a` used whole after `let (mt, r0) := a; …` destructured it (ops 1-proj, 3, 5, 6, 10): replaced by the tuple
+  `(mt, s, ht, na, v)`. That is definitionally the same: `k48_ok` is stated on the tuple.
+* op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` now comes before `let r`.
+Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s ht na c (bget s …) (bget s …)` are fine.
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
