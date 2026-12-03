@@ -91,6 +91,26 @@ unchanged.
   - the axiom step imported the nonexistent `Main.Joint`;
   - fuzz_j never built `jarm_rv.bin`.
 
+**Ops tokens `^^^ / %` (keep_round1_ops-tokens, fast-forwarded to green 69b2c534).** nano source can use BIN ops 8–10;
+before, only the Lean-elaborator Expr entry reached them. Spec/ and headline statements unchanged.
+- Lexer: Lex2Spec `opTable` + Lex2 `s4`/`s5`: `^^^` tag 22, `/` 24 (the `/-` opener is still checked first), `%` 25.
+  Tags 22/24/25 were unused (their old `≠ && ||` meanings are never emitted), ≤ 47 (`okTag_le` holds).
+- Parser: ParSpec `okTag`/`opInfo`, Par1 `y8`/`y10`, ParRun `opNext`: ops 8/9/10 at Lean precedence 58/70/70.
+- Back ends: RV Gen already had 9/10. GenArm (prototype) accepted BIN 1–8 only: now `/` = `udiv` (x/0 = 0), `%` =
+  `udiv` + `msub` (x%0 = x).
+- Proofs: Lex2Sound (`s4'` mirror, `^`/`%` cases, 24 opTable entries, `s5_word`), ParInvBuild `op_corr`, MainTyP
+  `opInfo_rng` (op ≤ 10), ParInvLook `v208_eq` (helper `kw_look`).
+- Regenerated: B2 = B3 (560220 bytes, 24193bbe…), B1, Cert, SrcLink, GA_arm, B2_arm, CData, LeanC; def count 348.
+  Acceptance: 30/30 programs byte-identical with the previous green B2.
+- Tests: new `fuzz/prec_fuzz.py` (fuzz_lean step, `NP` default 300): unparenthesized chains over all 10 ops vs Lean
+  `#eval`; seed 20261203: Lean accepts 207, nano 199, all nano-accepted chains Lean-accepted with equal values on RV and
+  A64. fuzz_syntax and nanogen generate `^^^ / %`, including x/0 and x%0.
+- main_checks.sh: aliases `qemu-*-static` when only the plain names exist (qfuzz.py needs them).
+- MAIN CHECKS: HALT-2 container (ROOT=1): joint, leanchecker, root, selfhost, fuzz_lean, fuzz_qemu, fuzz_j and leanc
+  PASS. S5: JointCloseDM (1383 jobs), its axioms, and `leanchecker --fresh` of JointCloseDM, Joint and JointLean PASS;
+  `check_prelude.sh` REEXPORT=1 PASS.
+- Known: nano rejects some Lean-valid forms, e.g. `7 + (b <<< 3)`. The subset stays strict.
+
 ## Green: verified
 
 Criteria: `lake build BridgeReal`; CloseE2E (PreOk, ProgCkN, ProgCkE true on all 16 programs); `lake build Joint`;
