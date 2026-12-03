@@ -1585,6 +1585,23 @@ Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s h
   nk_fe.sh and the lakefile list the new files. **nk_fe.sh PASS, --check PASS** (82 defs, 67,005 bytes; `nk_lean`
   standard axioms). SubsetCheck: ACCEPTED.
 
+**STATE at DEPFREE-10's end (2026-12-03 ~23:00 UTC, owner timebox). Everything is pushed; keep_round1_depfree @ b9c2c34+.**
+* Green on keep_round1_depfree:
+  - b2_nk.sh PASS: the full nk, 82 defs including k48 and b17, on green's G5 B2;
+  - nk_fe.sh PASS and `--check` PASS;
+  - SubsetCheck ACCEPTED;
+  - lake build Depfree green; standard axioms, no sorry/native_decide; Spec/ untouched.
+* Diff suite, last run before the green merge (no Depfree defs changed since): every test 0 differ.
+  - DiffLevel and DiffHTab: 0 differ.
+  - DiffExpr 33k, DiffIntern 36k, DiffEnv 454,190.
+  - DiffKnot: 2,299 agree, 0 memo mismatches.
+* Coordination (coordinator, 22:43 UTC):
+  - FABLE-CERT (branch keep_round1_depfree-cert) is making the nk_fe certificate cheaper. Do not edit NK*.lean or
+    nk_fe.sh/gen_stages.lean until it reports. The memory split above (NKEmit…NKLen) may be superseded by its work.
+  - FABLE-DEFEQ (branch keep_round1_depfree-defeq) is piloting defeq in DefeqB* files. Neither touches k48/infer.
+* Next for this track: M3c infer of literals, per the handoff below. Not started; the design choice is (b), an `lk`
+  kind buffer plus `gw` global words.
+
 **HANDOFF (DEPFREE-10 → next): M3c, infer of literals (not started; design first).**
 * The arena's `lit` node (tag 17) has `[17, lit index, 0]`, and only the Lean-side `lits` list knows nat vs str.
   nk needs a kind word. Options:
