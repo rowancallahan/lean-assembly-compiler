@@ -8,7 +8,20 @@ OPEN, as named hypotheses (no `sorry`, no `axiom`):
 * `Cases`: one conversion lemma per `Ev` rule (DENOTES_GENERAL.md §2 says which exist in the library);
 * `hsem`/`hthms`: `TabOk`/`EqsOk`/`ThmsOk` for the program's tables (from the generator's Bool stream checks, §3);
 * `hwf`: the emitted well-formedness predicate at `mainX`. -/
-import Bridge.Main
+import Bridge.Real.NanoDen
+import Bridge.Real.NatPin
+import Bridge.Real.NatLit
+import Bridge.Real.NanoRDen
+import Bridge.Real.IndHeads
+import Bridge.Real.NanoLDen
+import Bridge.Real.NanoADen
+import Bridge.Real.NanoCDen
+import Bridge.Real.NanoNDen
+import Bridge.Real.NanoLetDen
+import Bridge.Real.NanoFDen
+import Bridge.Real.NanoP
+import Bridge.Real.LamDemo
+import Bridge.Real.NanoSDen
 
 namespace Bridge.General
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine

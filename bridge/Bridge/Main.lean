@@ -45,6 +45,7 @@ Shapes, side by side:
 -/
 import Bridge.Real.NanoDen
 import Bridge.Real.Data.DsM
+import Bridge.Real.NatPin
 import Bridge.Real.NatLit
 import Bridge.Real.NanoRDen
 import Bridge.Real.IndHeads
@@ -94,15 +95,6 @@ theorem nano_tiny (V : Type w) [SetTheory V] {env : Env}
   have hout : out = [1] := by have := NanoTiny.ev_main hev; cases this; rfl
   subst hout
   exact den_m (stores_of_accepted V accepted) H_natLit H_indTypes recs_dsM M hP φ ρ inp
-
-/-- a stream holding a record con-leche recognises as its pinned `Nat` block -/
-def natPin (ds : Array Declaration) : Bool := ds.any fun | .indDecl b _ => basisPinHit b == some .natK | _ => false
-
-theorem natPin_of {ds : Array Declaration} (h : natPin ds = true) :
-    ∃ b nP, Declaration.indDecl b nP ∈ ds ∧ basisPinHit b = some .natK := by
-  obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
-  match d, hp with
-  | .indDecl b nP, hp => exact ⟨b, nP, hd, by simpa using hp⟩
 
 /-- **An input-dependent nano program (first byte + 1), end to end at the Expr level, in con-leche's model.** -/
 theorem nano_input (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}

@@ -6,7 +6,19 @@
   engine's `Thm.ok` at fuel `K`.
 `GenOkC` is evaluated by `#eval` on the parsed stream (it is not kernel-reduced: DENOTES_GENERAL §4, risk 1). -/
 import Bridge.Real.NanoLetDen
-import Bridge.Main
+import Bridge.Real.NanoDen
+import Bridge.Real.NatPin
+import Bridge.Real.NatLit
+import Bridge.Real.NanoRDen
+import Bridge.Real.IndHeads
+import Bridge.Real.NanoLDen
+import Bridge.Real.NanoADen
+import Bridge.Real.NanoCDen
+import Bridge.Real.NanoNDen
+import Bridge.Real.NanoFDen
+import Bridge.Real.NanoP
+import Bridge.Real.LamDemo
+import Bridge.Real.NanoSDen
 
 namespace Bridge.Gen
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
