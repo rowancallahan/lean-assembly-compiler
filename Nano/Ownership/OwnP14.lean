@@ -48,16 +48,60 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK
     (hx : W.x.drop A.i = (Nd.call i0 as).ser ++ rest) : Reach W (s, f, v) (Done W A (.call i0 as)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2; have hT := hSt.2.2.2.1
   have h31 := o31_call hS hB hT (f := f) (v := v) hi0 hx
-  by_cases hc : i0 < W.ps.length
-  rotate_left
-  · apply reach_err1 hS
-    rw [stp_eq, o30_ph0 hS hp, h31, if_neg hc]; exact err_o5 (by have := hS.1; omega)
-  rw [if_pos hc] at h31
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons] at hxl
   have hx1 : W.x.drop (A.i + 3) = serL as ++ rest :=
     drop_hdr (hdr := [8, i0.toUInt64, as.length.toUInt64]) (by simpa [Nd.ser] using hx) rfl
   have hnd := hT.2.1
   have hrs := hT.1
+  have e : A.i + (Nd.call i0 as).ser.length = A.i + 3 + (serL as).length := by simp [Nd.ser]; omega
+  by_cases hc : i0 < W.ps.length
+  rotate_left
+  · by_cases hself : i0 = W.ps.length ∧ 0 < A.Φ.length ∧ bget s (u 16) = u 10 ∧ bget s (u 18) = u 1
+    rotate_left
+    · apply reach_err1 hS
+      rw [stp_eq, o30_ph0 hS hp, h31, if_neg hc, if_neg hself]; exact err_o5 (by have := hS.1; omega)
+    obtain ⟨hi, hpos, h16, h18⟩ := hself
+    rw [if_neg hc, if_pos ⟨hi, hpos, h16, h18⟩] at h31
+    -- the self-call is accepted only in the step arm: frame 0 is the LOOP with its zero arm done
+    obtain ⟨r0, Φ1, hΦ'⟩ : ∃ r0 Φ1, A.Φ = r0 :: Φ1 := by
+      cases h : A.Φ with
+      | nil => simp [h] at hpos
+      | cons x xs => exact ⟨x, xs, rfl⟩
+    have hsm0 := hB.2.2.2.2.2.2.2.2.2.1 r0 (by rw [hΦ']; simp)
+    have f0 : bget s (u 16) = u r0.g := by
+      have := hS.2.2.2 0 (by rw [hΦ']; simp) 0 (by omega)
+      rw [bget_u s (by omega)]; simpa [hΦ', Fr.fld] using this
+    have f2 : bget s (u 18) = u r0.c := by
+      have := hS.2.2.2 0 (by rw [hΦ']; simp) 2 (by omega)
+      rw [bget_u s (by omega)]; simpa [hΦ', Fr.fld] using this
+    have hg0 : r0.g = 10 := by
+      have := hsm0 0 (by omega); simp only [Fr.fld] at this
+      exact (u_inj (by omega) (by omega)).mp (by rw [← f0, h16])
+    have hc0 : r0.c = 1 := by
+      have := hsm0 2 (by omega); simp only [Fr.fld] at this
+      exact (u_inj (by omega) (by omega)).mp (by rw [← f2, h18])
+    obtain ⟨kz, hkz⟩ : ∃ kz, W.sR = some kz := by
+      cases hsR : W.sR with
+      | some kz => exact ⟨kz, rfl⟩
+      | none => rw [hsR] at hSI; exact absurd ⟨hg0, hc0⟩ (hSI r0 (by rw [hΦ']; rfl))
+    rw [hkz] at hSI
+    subst hi
+    apply reach_mono (sim_list hsim hSt hp (by rw [hkz]; exact hSI) (δ := 3) (g := 8) (d := 5) (a := W.ps.length)
+      (by omega) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega)
+      (fun _ => kz)
+      (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
+        have := fin_call5 h1 h2 h3 h4 h5 h6 h8 h9 h10 hSI; exact this))
+    intro σ ⟨F', acc, F2, hl, hfin, hσ⟩
+    refine ⟨F2, kz, ?_, ?_⟩
+    · have hds : dsOf W ⟨8, as.length, 0, 5, 0, 0, W.ps.length, 0⟩ = some (W.K.take W.npw) := by simp [dsOf]
+      rw [hds] at hl hfin
+      have hps : W.ps[W.ps.length]? = none := List.getElem?_eq_none (Nat.le_refl _)
+      have hrs' : W.rs[W.ps.length]? = none := List.getElem?_eq_none (by omega)
+      simp only [chk, WCx.oc, hps, hrs', hkz, beq_self_eq_true]
+      have hl' : lstA { ps := W.ps, rs := W.rs, K := W.K, npw := W.npw, selfR := some kz } as (some (W.K.take W.npw)) A.F [] = some (F', acc) := by rw [← hkz]; exact hl
+      rw [hl']; simp only [Option.bind_some]; rw [hfin]; rfl
+    · rw [e]; exact hσ
+  rw [if_pos hc] at h31
   apply reach_mono (sim_list hsim hSt hp hSI (δ := 3) (g := 8) (d := 3) (a := i0) (by omega) (by omega) (by omega)
     ⟨by simp, by simp, fun _ => hc⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => W.rs.getD i0 [])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
@@ -69,8 +113,7 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK
     simp only [chk, WCx.oc, getElem?_getD' hc [], getElem?_getD' (show i0 < W.rs.length by omega) []]
     have hl' : lstA { ps := W.ps, rs := W.rs, K := W.K, npw := W.npw, selfR := W.sR } as (some (W.ps.getD i0 [])) A.F [] = some (F', acc) := hl
     rw [hl']; simp only [Option.bind_some]; rw [hfin]; rfl
-  · have e : A.i + (Nd.call i0 as).ser.length = A.i + 3 + (serL as).length := by simp [Nd.ser]; omega
-    rw [e]; exact hσ
+  · rw [e]; exact hσ
 
 theorem o31_prim {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) {p : Nat} {as : List Nd}
     {rest : List UInt64} (hp64 : p < 2 ^ 64) (hx : W.x.drop A.i = (Nd.prim p as).ser ++ rest) :
