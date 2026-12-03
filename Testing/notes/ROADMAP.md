@@ -15,7 +15,8 @@ The project expanded too far. Until the owner says otherwise:
   - EmittedModel / MainDenotes (Main/Joint.lean).
   Machine, StartCorrect, CompileCorrect and memoryNeeded are already in Spec/.
   Before the move, shrink what moves. E.g. the NoCap lemma (prove NoCap ↔ a small NoCap' so pOf's 67k-line closure leaves the statement; swap it in during the move), and characterising lemmas for envClose.
-- TARGET SIZE: about 50k lines of code + 50k lines of proof, at most 100k + 100k. Baseline 2026-12-03 (green cb67d6f1), 1.03M .lean lines:
+- TARGET (owner, refined): excluding the Sail ARM model, ~300k lines today; cut by AT LEAST 30-40% now, with ~100k code + ~100k proof as the ceiling and ~50k + 50k as the long-term aim. ORGANIZING is the priority. DEPFREE (the nk checker) is PAUSED during consolidation.
+- (earlier wording) TARGET SIZE: about 50k lines of code + 50k lines of proof, at most 100k + 100k. Baseline 2026-12-03 (green cb67d6f1), 1.03M .lean lines:
   - 593k: frozen Sail ARM model (generated, keep but move out of the main tree; Sail RISC-V stays in its deps repo);
   - ~105k: generated data;
   - ~87k: Legacy (still imported by 288 Testing files);
