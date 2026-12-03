@@ -105,13 +105,15 @@ def a10 (o : Buf) (d : UInt64) : Buf :=
   bpush (bpush (bpush (bpush o (a2 11 11 8)) (a33 11 10)) (a16 1409286147 (h + 2) 1)) (a35 a_16 d 11 0)
 /-- pop two: x6 := top, x5 := below; x11 += k -/
 def a11 (o : Buf) (k : UInt64) : Buf := bpush (bpush o (a32 6 5 11)) (a1 11 11 k)
-/-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8) on x5, x6 → x5, stored over the top -/
+/-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8 udiv 9 urem 10 via msub) on x5, x6 → x5, stored over the top -/
 def a12 (o : Buf) (p : UInt64) : Buf :=
   let o1 := a11 o 8;
-  let o2 := (if p == 3 then bpush (bpush o1 (a4 3531603968 17 0 0)) (a35 (a3 a_11 0 0 6) 5 5 17) else
+  let o2 := (if p == 10 then bpush (bpush o1 (a3 2596276224 16 5 6)) (a3 2600506368 5 16 6) else
+    if p == 3 then bpush (bpush o1 (a4 3531603968 17 0 0)) (a35 (a3 a_11 0 0 6) 5 5 17) else
     bpush o1 (if p == 1 then a3 2332033024 5 5 6 else if p == 2 then a3 3405774848 5 5 6
       else if p == 4 then a3 2315255808 5 5 6 else if p == 5 then a3 2852126720 5 5 6
-      else if p == 6 then a3 2596282368 5 5 6 else if p == 7 then a3 2596283392 5 5 6 else a3 3388997632 5 5 6));
+      else if p == 6 then a3 2596282368 5 5 6 else if p == 7 then a3 2596283392 5 5 6
+      else if p == 9 then a3 2596276224 5 5 6 else a3 3388997632 5 5 6));
   bpush o2 (a35 4177526784 5 11 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def a13 (o : Buf) (p u : UInt64) : Buf :=
@@ -220,7 +222,7 @@ def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let c := (if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999);
   let z := (if c == 4 then g_1 else if c == 5 then g_1 else if c == 10 then g_1 else g_0);
   let b := bget x (i + 1);
-  let a := (if c == 3 then (if b - 1 < 8 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
+  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
   if y == 1 then

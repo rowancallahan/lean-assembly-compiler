@@ -13,7 +13,7 @@ R = random.Random(int(sys.argv[1]))
 N = int(sys.argv[2]); DIR = sys.argv[3]
 # letters for locals and helper names; x i o n m are reserved (input, index, accumulator, fuel, entry)
 ALPHA = 'abcdefghjklpqrstuvwyz'
-BIN = ['+', '-', '*', '&&&', '|||']   # `^^^` is rejected by B2 (see summary: GAP check)
+BIN = ['+', '-', '*', '&&&', '|||', '^^^', '/', '%']
 CMP = ['==', '<']
 G5 = os.environ.get('G5', '1') == '1'
 
@@ -41,7 +41,8 @@ class Gen:
         r = R.random()
         if ty == 'u':
             if r < 0.22:
-                return f"({s.ge('u', env, d-1)} {R.choice(BIN)} {s.ge('u', env, d-1)})"
+                op = R.choice(BIN)
+                return f"({s.ge('u', env, d-1)} {op} {'0' if op in '/%' and R.random() < 0.3 else s.ge('u', env, d-1)})"
             if r < 0.28:
                 return f"({s.ge('u', env, d-1)} {R.choice(['<<<', '>>>'])} {R.randrange(0, 64)})"
             if r < 0.40:
