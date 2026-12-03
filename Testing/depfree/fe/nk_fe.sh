@@ -8,7 +8,10 @@
 #                      30 min (leqCore's explicit-stack machine) is read via its pre-definition (lean_expr.lean N1,
 #                      ELABORATOR output, not kernel-checked; as C's u40). All other defs: kernel-checked eq_def.
 #   3. gen_leannk.py   -> bridge/Depfree/LeanNK.lean   (`ExprLeanNK.src`, `ExprLeanNK.defs`)   TRUSTED step, as for C
-#   4. gen_stages.lean -> bridge/Depfree/NKStages.lean, NKLean.lean, NKEmit/NKTok/NKNonil/NKNum/NKLen.lean (one heavy check per process, chained: memory) (stage literals; kernel checks; `nk_lean`)
+#   4. gen_stages.lean -> bridge/Depfree/NKStages.lean, NKLean.lean, NKEmit/NKTok/NKNonil/NKNum/NKLen.lean (stage literals;
+#                      kernel checks, one per source chunk / per def, chained by the composition lemmas of
+#                      Depfree/NKLex.lean and NKChunk.lean; `nk_lean`). Testing/notes/NK_CERT_SCALING.md
+#      NK_FE_TARGET=Depfree.NKLean builds only the certificate (default: all of Depfree)
 #   5. lake build Depfree; #print axioms ExprLeanNK.nk_lean (must be propext, Classical.choice, Quot.sound)
 # --check: fail if the regenerated files differ from the committed ones (run after any change to nk's source; a
 # stale certificate is a FAIL, the fix is to rerun without --check and commit). Prints PASS/FAIL, exit 1 on FAIL.
