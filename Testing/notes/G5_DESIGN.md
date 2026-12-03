@@ -505,6 +505,19 @@ Two Lean rules, both plain column checks (Lean/Parser: `checkColGt`, `many1Inden
 - Generator: fuzz_syntax already indents after every line break past every `match` / `|` column (first-line prefix
   included since 56b54fd3), so its programs satisfy R1' and R2; add a mutant family that breaks R1'/R2 on purpose.
 
-### State at the 23:55 UTC timebox
-Survey and design only; no C, spec or proof change yet. Next: LaySpec + C pre-pass + the acceptance check (all 26 files
-still accepted) + layout_probe GAPs 0, then proofs.
+### State at the 23:55 UTC timebox (handoff)
+- Done: the survey (layout_probe.sh) and a REFERENCE spec `Nano/Lexer/LaySpec.lean` (`layOk`, R1' + R2, a byte scanner
+  with codepoint columns), NOT wired into `LexesD` / `pOf` and with no C twin yet. Runner:
+  `lake env lean --run Testing/nano/v2self/fuzz/laycheck.lean FILES…` (ok / REJ per file).
+- Validated: rejects all 8 GAP probes; accepts the 26-file corpus (self_S, self_A, examples, examples_syntax, edge,
+  align kernels, nk) and all 149 Lean-valid fuzz_syntax programs of seed 20261203 (main_checks' fuzz_lean set).
+  Rejects the Lean-valid probes R1' is meant to narrow (an operator / `else` / `then` / let body / fuel arm / match
+  scrutinee / parenthesized continuation at or left of the def's column).
+- Lean subtleties the spec encodes (each found on the fuzz set): a doc comment's opener is followed by skipped
+  whitespace, `--` lines and plain block comments before its body (`/-- -- x -/ y -/` is ONE comment, as lean_check's
+  `strip`); a line-starting doc comment is the def's first token (Lean's declModifiers); only the header token that
+  starts its line sets the def column (`@[inline] private def`).
+- Next: (1) the C twin of `layOk` as a pre-pass in the driver (`m := … s10 x` gated on it) and its regeneration +
+  acceptance; (2) wire `LaySpec.layOk` into `DsSpec.LexesD` (TRUST.md entry: trusted-definition change); (3) the proof
+  C pre-pass = `layOk` (a byte scanner like Lex2Sound; `go` is fuel-recursive, one byte per step at least); (4) add
+  layout_probe.sh to main_checks' fuzz_lean step (GAP 0) and a mutant family in fuzz_syntax that breaks R1'/R2.
