@@ -49,12 +49,7 @@ theorem nsc_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = 
   | .call i as, h => by
     simp only [clt, Bool.and_eq_true, decide_eq_true_eq] at h
     simp only [nsc, Bool.and_eq_true]
-    refine ⟨?_, nscL_of_clt hj hnm hs as h.2⟩
-    unfold ncall
-    rcases hd : cx.defs[i]? with _ | d
-    · rfl
-    · have := hnm i d h.1 hd
-      simpa [hs] using this
+    exact ⟨rfl, nscL_of_clt hj hnm hs as h.2⟩
   | .prim _ as, h => by simpa [nsc, clt] using nscL_of_clt hj hnm hs as (by simpa [clt] using h)
   | .nil _, _ => by simp [nsc]
   | .loop z s, h => by
@@ -68,6 +63,25 @@ theorem nscL_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? =
   | a :: as, h => by
     simp only [cltL, Bool.and_eq_true] at h
     simp [nscL, nsc_of_clt hj hnm hs a h.1, nscL_of_clt hj hnm hs as h.2]
+end
+
+mutual
+/-- (G5) `nsc` is vacuous: `ncall` excludes nothing (the emitter's self-call branch is tested by name) -/
+theorem nsc_all (cx : ExprSpec.Cx) : ∀ e : Na, nsc cx e = true
+  | .const _ => rfl
+  | .loc _ _ => rfl
+  | .nil _ => rfl
+  | .bin _ a b => by simp [nsc, nsc_all cx a, nsc_all cx b]
+  | .ite _ a b t e => by simp [nsc, nsc_all cx a, nsc_all cx b, nsc_all cx t, nsc_all cx e]
+  | .letE _ _ _ v b => by simp [nsc, nsc_all cx v, nsc_all cx b]
+  | .pair cs => by simpa [nsc] using nscL_all cx cs
+  | .call i as => by simp [nsc, ncall, nscL_all cx as]
+  | .prim _ as => by simpa [nsc] using nscL_all cx as
+  | .loop z s => by simp [nsc, nsc_all cx z, nsc_all cx s]
+  | .cont e => by simpa [nsc] using nsc_all cx e
+theorem nscL_all (cx : ExprSpec.Cx) : ∀ es : List Na, nscL cx es = true
+  | [] => rfl
+  | a :: as => by simp [nscL, nsc_all cx a, nscL_all cx as]
 end
 
 theorem reserved_inst : reserved "instDecidableEqBool" = true := by decide
@@ -107,9 +121,7 @@ theorem emitAllL_spec' {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
       exact ⟨di', ty', v', nat', b', da', s0, s1, by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2,
         e3, by simpa using e4, e5⟩
 
-theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hP : ∀ (ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA), tokens ts = some toks →
-      pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) → ParserEarlier as) :
+theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧ ds.length = as.length ∧
       ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
         emitDef ds nat di b = some (ty, v) ∧
@@ -118,7 +130,6 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
           selfOk (renN (renDom o) (nameS di.name)) (renX (renDom o) sx) 0 = true := by
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
   obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
-  have hPE := hP ts toks ds as h2 hpd
   refine ⟨ds, _, as, _, he, hlen, fun j hj => ?_⟩
   have he' := emitAllL_spec (show emitAllL ds 0 _ as _ = some o from he)
   obtain ⟨di, ty, v, nat, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAllL_spec' he j hj
@@ -141,18 +152,7 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
     have := (hdf j di e1).2
     rw [heq, reserved_inst] at this; cases this
   -- the call fact
-  have hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true := by
-    have hclt := hPE j da _ st0 st1 g2 g3
-    simp only [clt, Bool.and_eq_true] at hclt
-    refine nsc_of_clt (j := j) (dj := di) (by simpa using e1) ?_ rfl s hclt.2
-    intro i d hij hd
-    have hil : i < as.length := by omega
-    obtain ⟨d', ty', v', nat', b', f1, f2, f3⟩ := he'.2 i hil
-    simp only [Nat.zero_add] at f1
-    simp only at hd
-    rw [hd] at f1; cases f1
-    intro heq
-    exact getElem?_name_ne hnd hij f2 e2 heq
+  have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s
   exact loop_succ_selfOk_ren (renDom o) hD (hdf j di e1).1 (hdf j di e1).2 hne hnc e3 |>.elim fun zx ⟨sx, k, hv, hok⟩ => ⟨zx, sx, k, hv, hok⟩
 
 #print axioms Bridge.Close.nsc_of_clt

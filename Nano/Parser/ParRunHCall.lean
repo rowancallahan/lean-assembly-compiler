@@ -21,9 +21,10 @@ theorem atomV_run {n : Nat} (hE : ∀ n' < n, ExprSpec n') {st st' : St} {cx : C
     obtain ⟨_, he⟩ := hr2.nil_inv
     cases he
     refine ⟨v, hpost, hltk, hsh, fun hvt => ?_⟩
-    obtain ⟨ty, hty, _, hp⟩ := hsp hvt
+    obtain ⟨ty, hty, _, _, hp⟩ := hsp hvt
     refine ⟨ty, hty, fun f hf => ?_⟩
-    have := hp (f + 1) (by omega)
+    have := hp (f + 1) (by omega) (by simp [Gd])
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at this
     rw [ht, pApp_paren] at this
     rw [ht]; simpa using this
   · obtain ⟨_, he⟩ := hrun.nil_inv
@@ -210,7 +211,7 @@ theorem hcall_prim {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     | nil => simp at this
     | cons q qs => simpa using this
   have htn := prim_toNd (p := t - 38) (sh := some (primRes (t - 38))) hinp h4
-  refine ⟨.s (primRes (t - 38)), ⟨rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun f hf => ?_⟩
+  refine ⟨.s (primRes (t - 38)), ⟨rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun _ => by rw [htn]; trivial, fun f hf _ => ?_⟩
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
   rw [ht, pApp]
   simp only [hsig]
@@ -331,7 +332,8 @@ theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List
   have hself : ∀ sn sps, cx.self = some (sn, sps) → sn ≠ x := by
     intro sn sps hs e; subst e
     rw [hc.selfFresh _ _ hs] at hfd; cases hfd
-  refine ⟨.s di.res, ⟨hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun f hf => ?_⟩
+  refine ⟨.s di.res, ⟨hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc',
+    fun _ => by rw [htn]; have := hc.dlen; simp only [Nd.SP]; omega, fun f hf _ => ?_⟩
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
   rw [ht, pApp_call henv hself, pCallDef]
   simp only [hfd]

@@ -271,19 +271,23 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
       · have c : (j.toUInt64 == bget G 12) = true := by
           apply beq_iff_eq.mpr; apply UInt64.toNat_inj.mp; rw [g12]; simp; omega
         simp only [c, if_true] at hs ⊢
-        cases hm : (md == 1) with
-        | false => simp [hm, b01] at hs; exact (dead _ rfl hs).elim
+        cases ha : st.arm with
+        | false => rw [g30, ha] at hs; simp [b01] at hs; exact (dead _ rfl hs).elim
         | true =>
-          simp only [hm, b01, if_true, beq_self_eq_true] at hs ⊢
-          cases ha : st.arm with
-          | false => rw [g30, ha] at hs; simp [b01] at hs; exact (dead _ rfl hs).elim
+          have nm2 : ¬ (md = 2 ∧ (some (Tok.id (nm.map UInt64.toNat)) = some (.k 32) ∨ some (Tok.id (nm.map UInt64.toNat)) = some (.k 2))) := by
+            simp
+          have hfd' : findD (st.defs ++ [st.cur]) (nm.map UInt64.toNat) = some j := hfd
+          rw [g30, ha] at hs ⊢; simp only [b01, if_true, beq_self_eq_true] at hs ⊢
+          cases hm : (md == 1) with
+          | false =>
+            simp only [hm, b01, Bool.false_eq_true, if_false, show ((0 : UInt64) == 1) = false from rfl] at hs ⊢
+            have R5 := rep_push (.selfArgs true) 1 0 R4 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs, b01]) hs
+            refine ⟨[.selfArgs true], _, ?_, R5⟩
+            simp [stepF, et, nm2, hnone, rows, hfd', jd, hm, ha]
           | true =>
-            rw [g30, ha] at hs ⊢; simp only [b01, if_true, beq_self_eq_true] at hs ⊢
-            have R5 := rep_push .selfArgs 0 0 R4 (by simp [inDefF, Frame.isDefs]) trivial hs
-            refine ⟨[.selfArgs], _, ?_, R5⟩
-            have nm2 : ¬ (md = 2 ∧ (some (Tok.id (nm.map UInt64.toNat)) = some (.k 32) ∨ some (Tok.id (nm.map UInt64.toNat)) = some (.k 2))) := by
-              simp
-            have hfd' : findD (st.defs ++ [st.cur]) (nm.map UInt64.toNat) = some j := hfd
+            simp only [hm, b01, if_true, beq_self_eq_true] at hs ⊢
+            have R5 := rep_push (.selfArgs false) 0 0 R4 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs, b01]) hs
+            refine ⟨[.selfArgs false], _, ?_, R5⟩
             simp [stepF, et, nm2, hnone, rows, hfd', jd, hm, ha]
       · have c : (j.toUInt64 == bget G 12) = false := by
           apply beq_false_of_ne; intro e; have := congrArg UInt64.toNat e; rw [g12] at this; simp at this; omega

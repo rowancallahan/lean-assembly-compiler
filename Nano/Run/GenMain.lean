@@ -51,7 +51,7 @@ theorem par_sc {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (P :
     have hjl : j < p.length := by omega
     have : dA p j = dj := by
       rw [NanoMain.dA_get p j hjl]; rw [List.getElem?_eq_getElem hjl] at hdj; exact Option.some.inj hdj
-    simp [scAt, this])
+    simp [scAt, scW, this])
   exact ⟨a, b⟩
 
 /-- **Gen's code runs main as `Sem`**: on g41 success for a parsed program `p` with an ownership witness (kinds ≤ 2), and

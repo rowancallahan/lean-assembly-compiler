@@ -3,6 +3,7 @@ written in it: `∀ inp, srcRun ⟨x⟩ inp = some (f inp)` — the meaning that
 Method: the lexer run `C.s10 x = ts` (kernel; sound by `s10_sound`), the reference parse checked by a Boolean equality
 `progEq (refParse ts) P = true` (kernel; `progEq_eq`), and `Sem κC P inp = .ok (f inp)` for symbolic `inp` (definitional
 unfolding, or induction for loops). -/
+import Nano.Main.SemSelf
 import Nano.Main.Compile
 import Nano.Lexer.DsSound
 
@@ -188,7 +189,11 @@ theorem f0 (inp : List UInt8) (hl : inp.length < 2 ^ 64) :
 
 theorem sem (inp : List UInt8) (hl : inp.length < 2 ^ 64) : Sem κC P inp = .ok (m inp) := by
   have h0 := f0 inp hl
-  have hm : means inp κC [] P = [defMean inp κC [] (P[0]'(by decide)), defMean inp κC [defMean inp κC [] (P[0]'(by decide))] (P[1]'(by decide))] := rfl
+  have hx0 : defMeanX inp κC [] (P[0]'(by decide)) = defMean inp κC [] (P[0]'(by decide)) := defMeanX_noself _ _ _ _ rfl
+  have hx1 : defMeanX inp κC [defMean inp κC [] (P[0]'(by decide))] (P[1]'(by decide)) =
+      defMean inp κC [defMean inp κC [] (P[0]'(by decide))] (P[1]'(by decide)) := defMeanX_noself _ _ _ _ rfl
+  have hm : means inp κC [] P = [defMean inp κC [] (P[0]'(by decide)), defMean inp κC [defMean inp κC [] (P[0]'(by decide))] (P[1]'(by decide))] := by
+    rw [← hx1, ← hx0]; rfl
   unfold Sem; rw [hm]
   simp only [List.getLast?_cons_cons, List.getLast?_singleton]
   generalize defMean inp κC [] (P[0]'(by decide)) = F at h0 ⊢

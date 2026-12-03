@@ -45,18 +45,18 @@ end
 
 mutual
 theorem sim_all (W : WCx) : (n : Nd) → WFN n → SimOK W n
-  | .const c, _ => fun _ _ _ _ _ hSt hp _ hx => sim_const hSt hp c hx
-  | .loc s w, h => fun _ _ _ _ _ hSt hp _ hx => sim_loc hSt hp h.1 h.2 hx
-  | .bin _ a b, h => fun _ _ _ _ _ hSt hp _ hx => sim_bin (sim_all W a h.1) (sim_all W b h.2) hSt hp hx
-  | .ite _ a b t e, h => fun _ _ _ _ _ hSt hp _ hx =>
-    sim_ite (sim_all W a h.1) (sim_all W b h.2.1) (sim_all W t h.2.2.1) (sim_all W e h.2.2.2) hSt hp hx
-  | .letE _ _ a b, h => fun _ _ _ _ _ hSt hp _ hx => sim_let (sim_all W a h.2.2.1) (sim_all W b h.2.2.2) h.1 h.2.1 hSt hp hx
-  | .pair cs, h => fun _ _ _ _ _ hSt hp _ hx => sim_pair (sim_allL W cs h) hSt hp hx
-  | .call _ as, h => fun _ _ _ _ _ hSt hp _ hx => sim_call (sim_allL W as h.2) hSt hp h.1 hx
-  | .prim _ as, h => fun _ _ _ _ _ hSt hp _ hx => sim_prim (sim_allL W as h.2.2) hSt hp h.1 h.2.1 hx
-  | .loop _ _, _ => fun _ _ _ _ _ hSt hp hne hx => sim_loop_in hSt hp hne hx
-  | .cont e, h => fun _ _ _ _ _ hSt hp _ hx =>
-    sim_cont (sim_all W e h) (fun cs he => by subst he; exact sim_allL W cs h) hSt hp hx
+  | .const c, _ => fun _ _ _ _ _ hSt hp _ _ hx => sim_const hSt hp c hx
+  | .loc s w, h => fun _ _ _ _ _ hSt hp _ _ hx => sim_loc hSt hp h.1 h.2 hx
+  | .bin _ a b, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_bin (sim_all W a h.1) (sim_all W b h.2) hSt hp hSI hx
+  | .ite _ a b t e, h => fun _ _ _ _ _ hSt hp _ hSI hx =>
+    sim_ite (sim_all W a h.1) (sim_all W b h.2.1) (sim_all W t h.2.2.1) (sim_all W e h.2.2.2) hSt hp hSI hx
+  | .letE _ _ a b, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_let (sim_all W a h.2.2.1) (sim_all W b h.2.2.2) h.1 h.2.1 hSt hp hSI hx
+  | .pair cs, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_pair (sim_allL W cs h) hSt hp hSI hx
+  | .call _ as, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_call (sim_allL W as h.2) hSt hp hSI h.1 hx
+  | .prim _ as, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_prim (sim_allL W as h.2.2) hSt hp hSI h.1 h.2.1 hx
+  | .loop _ _, _ => fun _ _ _ _ _ hSt hp hne _ hx => sim_loop_in hSt hp hne hx
+  | .cont e, h => fun _ _ _ _ _ hSt hp _ hSI hx =>
+    sim_cont (sim_all W e h) (fun cs he => by subst he; exact sim_allL W cs h) hSt hp hSI hx
 theorem sim_allL (W : WCx) : (cs : List Nd) → WFL cs → ∀ c ∈ cs, SimOK W c
   | [], _ => fun _ hc => absurd hc (List.not_mem_nil)
   | n :: r, h => fun c hc => by

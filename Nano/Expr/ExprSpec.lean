@@ -219,6 +219,11 @@ def inps (bs : Bs) : List Ps → Option (List X)
   | .inp :: ps => do some ((← inpX bs) :: (← inps bs ps))
   | _ => none
 
+/-- G5: the fuel argument of a non-tail self-call is the fuel binder's slot, `LOCAL s 1` -/
+def isFuelAt (s : Nat) : Na → Bool
+  | .loc s' w => s' == s && w == 1
+  | _ => false
+
 mutual
 /-- emit `e` at expected shape `exp` (none: no expected type, as for a `let` value): the Expr and the shape of its
 value (none for a CONTINUE). Every typing / slot fact the correctness proof uses is CHECKED here (none = reject):
@@ -271,6 +276,11 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
   | .pair _ => none
   | .call i as => do
     let d ← cx.defs[i]?
+    if nameS d.name = cx.self.1 then
+      -- G5: a non-tail self-call of a fuel loop, `CALL self (LOCAL 0 1, args..)`: the X of a CONTINUE, as a value
+      if cx.loop = false then none else
+      emitSelf cx bs d as
+    else
     let xs ← args cx bs d.params as
     some (apps (.c (nameS d.name) []) xs, some d.res)
   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))
@@ -306,6 +316,17 @@ def args (cx : Cx) (bs : Bs) : List Ps → List Na → Option (List X)
       if sx ≠ some (psSh p) then none else
       some (List.replicate n ix ++ x :: (← args cx bs ps' as))
     | (_, []) => none
+/-- G5: a non-tail self-call `CALL self (LOCAL s 1, args..)` (`s` = the fuel binder's slot): the def applied to the
+fuel binder (the step's predecessor) and the arguments -/
+def emitSelf (cx : Cx) (bs : Bs) (d : DefI) : List Na → Option (X × Option Sh)
+  | [] => none
+  | a0 :: rest =>
+    if d.params.head? ≠ some .fuel then none else do
+    let fi ← findB (fun b => b.2 == .fuel) bs
+    let b ← bs[fi]?
+    if isFuelAt b.1 a0 = false then none else do
+    let xs ← args cx bs (d.params.drop 1) rest
+    some (apps (.c (nameS d.name) []) (.bv fi :: xs), some d.res)
 end
 
 /-- parameter binders from slot `s` -/

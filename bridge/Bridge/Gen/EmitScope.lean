@@ -288,11 +288,33 @@ theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP cx (.pair cs) := b
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) : EP cx (.call i as) := by
+theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) (iht : ∀ a0 rest, as = a0 :: rest → AP cx rest) :
+    EP cx (.call i as) := by
   intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  split at h
+  · -- G5 self-call: the def applied to the fuel binder and the rest
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      have := iht a0 rest rfl _ _ _ h2
+      simpa [scX_apps, scX, findB_lt hfi] using this
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
   simpa [scX_apps, scX] using ih _ _ _ h2
@@ -416,7 +438,7 @@ theorem emit_sc : ∀ e : Na, EP cx e
   | .pair [] => pair_other (by simp)
   | .pair [_] => pair_other (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ as => call_case (args_sc as)
+  | .call _ as => call_case (args_sc as) (fun _ rest h => by subst h; exact args_sc rest)
   | .prim _ as => prim_case (args_sc as)
   | .nil l => nil_case l
   | .loop z s => loop_case z s

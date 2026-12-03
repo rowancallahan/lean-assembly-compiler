@@ -88,7 +88,7 @@ theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Al
 
 /-- **the meaning of rv2arm's source text** (ParSpec's parse `PC.all`, `Sem`) is the Lean function `RA.m`, up to the buffer capacity -/
 theorem sem_rv2arm (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Ref (Sem κC PC.all inp) (RA.m inp) := by
-  have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin)
+  have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin) rfl
   have h := sem_of_good (n := 74) (S := Spec74 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
   rwa [Sh.m_map] at h
 end CertArm

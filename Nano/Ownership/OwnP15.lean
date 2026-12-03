@@ -34,7 +34,7 @@ theorem o31_bin {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) 
   rfl
 
 theorem sim_bin {W : WCx} {op : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b) {A : AS} {s f v : Buf}
-    {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0)
+    {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)
     (hx : W.x.drop A.i = (Nd.bin op a b).ser ++ rest) : Reach W (s, f, v) (Done W A (.bin op a b)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
   have h31 := o31_bin hS hB (f := f) (v := v) hx
@@ -47,7 +47,7 @@ theorem sim_bin {W : WCx} {op : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b
       Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r') A'.F acc = some (F2, strip acc) ∧
         Fin W A' A.Φ A.es F2 ((fun _ => [0]) acc) σ) :=
     fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => fin_bin h1 h2 h3 h4 h5 h8 h9 h10
-  apply reach_mono (sim_list (cs := [a, b]) (fun c hc => by simp at hc; rcases hc with rfl | rfl <;> assumption) hSt hp
+  apply reach_mono (sim_list (cs := [a, b]) (fun c hc => by simp at hc; rcases hc with rfl | rfl <;> assumption) hSt hp hSI
     (δ := 2) (g := 3) (d := 1) (a := 0) (by omega) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ h31 hx1
     (by rw [hel]; omega) (by omega) (by omega) (by omega) (fun _ => [0]) hfin)
   intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩

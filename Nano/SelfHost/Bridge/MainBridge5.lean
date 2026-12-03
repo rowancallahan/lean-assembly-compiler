@@ -169,7 +169,7 @@ theorem join_len {a b k : List Nat} (h : OwnSpec.join a b = some k) (hab : a.len
 
 /-- O's result kinds agree in length with the signatures -/
 def RsOK (oc : OwnSpec.Cx) (D : List Sig) : Prop :=
-  ∀ (i : Nat) R sg, oc.rs[i]? = some R → D[i]? = some sg → R.length = sg.2.length
+  oc.selfR = none ∧ ∀ (i : Nat) R sg, oc.rs[i]? = some R → D[i]? = some sg → R.length = sg.2.length
 
 mutual
 theorem chk_len {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ S e ks}, TyN D Γ S e ks → S = none →
@@ -211,8 +211,10 @@ theorem chk_len {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ S e 
       obtain ⟨x, -, h⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨y, -, he⟩ := Option.map_eq_some_iff.1 h
       simp only [Prod.mk.injEq] at he; obtain ⟨-, rfl⟩ := he
-      exact hR i R _ hRr hd
-    · cases h
+      exact hR.2 i R _ hRr hd
+    · split at h
+      · rename_i hsR; rw [hR.1] at hsR; cases hsR
+      · cases h
   | _, _, _, _, .prim _ hp _, _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨_, _, _, _, he⟩ := h; simp only [Prod.mk.injEq] at he; obtain ⟨-, rfl⟩ := he

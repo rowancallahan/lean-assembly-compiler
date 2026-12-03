@@ -85,6 +85,17 @@ hash map → tagged dispatch (interpreter) → big numbers → SHA-256 → read 
 
 # Standing decisions (from the owner)
 
+- MAIN CHECKS (owner, 2026-12-03; the gate for EVERY merge to green; changes below Spec/ are fine when they pass):
+  1. Headline theorems: build + standard axioms + `leanchecker --fresh` for Joint, JointLean (Main/) and JointCloseDM
+     (S5, Main/lakefile-arm.toml); root `Testing/scripts/review_axioms.sh` (slot 6).
+  2. Self-hosting: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix: `Testing/scripts/selfhost_gate.sh` PASS.
+  3. Fuzzing, LIGHT (owner refinement: a few hundred programs/inputs, minutes, fixed seed): nano vs Lean
+     (`fuzz_syntax.py` + `lean_check.py`), nano vs `Sem` on QEMU RV + ARM (`qfuzz.py`), J level (`fuzz_jarm.py`,
+     `divrem_j.py`). G5 adds recursive programs (deep, shallow, out of fuel, buffer / pair results) to the generators.
+  4. Front end vs Lean's elaborator on our own program: LeanC regenerates identically (`lean_side.sh` + `gen_leanc.py`)
+     and `Nano.Expr.CLean` (C_lean_all) builds; DEPFREE's `nk_lean` when its checker lands.
+  One script: `Testing/scripts/main_checks.sh [WORKDIR]` runs what a machine can and prints SKIP for the slot-6 / S5
+  parts (`ROOT=1` / `ARM=1` run them here when the root / ARM packages build locally).
 - Toolchain (owner, 2026-12-02): Lean 4.35.0-rc3, and from now on follow con-leche's Lean version. Sail ARM stays
   frozen at 051035f0 (4.34.1); everything else moves (branch keep_round1_rc3).
 - Emitter tracks elaboration (owner, 2026-12-02, option (a)): when Lean changes how a phrase elaborates, nano's emitter

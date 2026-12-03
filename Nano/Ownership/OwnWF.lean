@@ -202,6 +202,11 @@ theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC 
          · cases h
            exact ar_mkPairFlat (ar_dropInp (fun x hx => by
              obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hm y hy) _))
+      | (obtain ⟨⟨as, r2, nx2⟩, hg, h⟩ := Option.map_eq_some_iff.1 h
+         obtain ⟨_, hm⟩ := hG _ (by omega) _ _ _ _ _ _ _ hg
+         simp only [Prod.mk.injEq] at h; obtain ⟨rfl, -, -, -⟩ := h
+         exact ⟨trivial, ar_dropInp (fun x hx => by
+           obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hm y hy) _⟩)
   · exact hT _ (by omega) _ _ _ _ _ _ _ _ h
 
 theorem qU_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QU (f + 1) := by

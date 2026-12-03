@@ -192,7 +192,15 @@ theorem qA_step (f : Nat) (hT : QT f) (hG : QG f) (hC : QC f) : QA (f + 1) := by
                     obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact t1 y hy
               · cases h
             · cases h
-          · cases h
+          · split at h
+            · split at h
+              · obtain ⟨⟨as, r2, nx2⟩, ha, h⟩ := Option.map_eq_some_iff.1 h
+                simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+                obtain ⟨-, t1⟩ := hG _ _ _ _ _ _ _ ha
+                refine ⟨trivial, (parL_iff _).2 fun x hx => ?_⟩
+                obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact t1 y hy
+              · cases h
+            · cases h
         · exact hC _ _ _ _ _ _ _ _ h
       · exact hC _ _ _ _ _ _ _ _ h
   · rename_i cx tl ts nx _ _ _ _ _ f0 heq _ _

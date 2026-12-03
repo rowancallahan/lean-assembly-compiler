@@ -259,6 +259,22 @@ other numeric component occurs in the emitted names).
 
 ## Checks after each merge
 
+**MAIN CHECKS (owner, 2026-12-03): the merge gate.** `Testing/scripts/main_checks.sh [WORKDIR]` (env: `SEED` default
+20261203, `NV`/`NM`/`NQ`/`NJ`/`ND` fuzz sizes, `ROOT=1` slot-6 root targets here, `ARM=1` JointCloseDM here). Steps and
+commands:
+1. `joint`: Main/ `lake build Joint JointLean`; `#print axioms` of Joint.nano_close, nano_close_loaded, nano_correct,
+   nano_correct_loaded, nano_theorem, nano_theorem_loaded, nano_correct_lean, ev_exists = [propext, Classical.choice,
+   Quot.sound]. `leanchecker`: `lake env leanchecker --fresh Joint`, `--fresh JointLean`. `arm` (S5):
+   `lake -f lakefile-arm.toml build JointCloseDM`, `leanchecker --fresh JointCloseDM`. `root` (slot 6): `lake build`,
+   `lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness`,
+   `Testing/scripts/review_axioms.sh`.
+2. `selfhost`: `Testing/scripts/selfhost_gate.sh` (fix, gen, arm, cross, subset, ast).
+3. `fuzz_lean`: `fuzz_syntax.py DIR SEED NV NM` + `lean_check.py DIR SEED`; `fuzz_qemu`: `qfuzz.py SEED NQ WORK 3`
+   (REFPKG = repo root); `fuzz_j`: `FAM=gen fuzz_jarm.py SEED NJ WORK`, `divrem_j.py NA ND SEED`.
+4. `leanc`: `XOUT=true lean_side.sh OUT self_S_input.txt` + `gen_leanc.py` = Nano/Expr/LeanC.lean byte for byte;
+   Main/ `lake build Nano.Expr.CLean`. `nk_lean`: DEPFREE (SKIP until its checker is in the tree).
+The older list below stays as the minimum per-merge build set.
+
 - `lake build BridgeReal` (bridge/), `lake build Joint` (Main/)
 - `#print axioms Joint.nano_close`, `Joint.nano_close_loaded` = propext, Classical.choice, Quot.sound
 - `lake env lean ../Testing/denotes_real/CloseE2E.lean` from bridge/: PreOk, ProgCkN, ProgCkE true on all programs
