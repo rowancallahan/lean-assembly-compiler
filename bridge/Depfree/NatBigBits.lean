@@ -1,7 +1,7 @@
 import Depfree.NatBig
 
 /-! DEPFREE M4 groundwork: refinement of the limb-wise bignum `land`/`lor`/`xor` of NatBig.lean
-(`n66 a b t`, `t` = 0 and, 1 or, 2 xor). -/
+(`n66 a b t`, `t` = 0 and, 1 or, otherwise xor; nano's lexer has no `^^^`, so xor is encoded, see `xor_enc`). -/
 
 set_option linter.unusedVariables false
 
@@ -39,14 +39,40 @@ theorem split_bop (t : UInt64) {x y u v : Nat} (hx : x < 4294967296) (hy : y < 4
         Nat.testBit_two_pow_mul_add _ h3]
       split <;> rfl
 
-theorem limb_bop (t x y : UInt64) :
-    (if t == 0 then x &&& y else if t == 1 then x ||| y else x ^^^ y).toNat = bop t x.toNat y.toNat := by
+/-- nano has no `^^^`: on 32-bit limbs, xor is `(x ||| y) &&& ~(x &&& y)` with `~z = 2^32 - 1 - z` -/
+theorem xor_enc {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
+    (x ||| y) &&& (4294967295 - (x &&& y)) = x ^^^ y := by
+  have h1 : x &&& y < 2 ^ 32 := Nat.and_lt_two_pow _ hy
+  have e : 4294967295 - (x &&& y) = 2 ^ 32 - ((x &&& y) + 1) := by omega
+  rw [e]
+  apply Nat.eq_of_testBit_eq; intro j
+  simp only [Nat.testBit_and, Nat.testBit_or, Nat.testBit_xor, Nat.testBit_two_pow_sub_succ h1]
+  by_cases hj : j < 32
+  · simp only [hj, decide_true, Bool.true_and]
+    cases x.testBit j <;> cases y.testBit j <;> rfl
+  · have hp : 2 ^ 32 ≤ 2 ^ j := Nat.pow_le_pow_right (by decide) (by omega)
+    have tx : x.testBit j = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx hp)
+    have ty : y.testBit j = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hy hp)
+    simp [tx, ty]
+
+theorem limb_bop (t x y : UInt64) (hx : x.toNat < 4294967296) (hy : y.toNat < 4294967296) :
+    (if t == 0 then x &&& y else if t == 1 then x ||| y else (x ||| y) &&& (4294967295 - (x &&& y))).toNat =
+      bop t x.toNat y.toNat := by
   unfold bop
   by_cases h0 : t = 0
   · simp [h0]
   · by_cases h1 : t = 1
     · simp [h1]
-    · simp [h0, h1]
+    · have h0' : (t == 0) = false := by simp [h0]
+      have h1' : (t == 1) = false := by simp [h1]
+      rw [h0', h1', if_neg h0, if_neg h1]
+      simp only [Bool.false_eq_true, ite_false]
+      have ha : x.toNat &&& y.toNat < 2 ^ 32 := Nat.and_lt_two_pow _ hy
+      have hs : ((4294967295 : UInt64) - (x &&& y)).toNat = 4294967295 - (x.toNat &&& y.toNat) := by
+        have e : (4294967295 : UInt64).toNat = 4294967295 := rfl
+        rw [UInt64.toNat_sub, UInt64.toNat_and, e]; omega
+      rw [UInt64.toNat_and, UInt64.toNat_or, hs]
+      exact xor_enc hx hy
 
 theorem n65_ok (a b : Buf) (m t : UInt64) (ha : Lim a) (hb : Lim b) (hla : a.length ≤ m.toNat) (hlb : b.length ≤ m.toNat) :
     ∀ (n : Nat) (o : Buf) (i : UInt64) (z : Buf), n65 n a b o i m t = (z, 1) →
@@ -67,9 +93,10 @@ theorem n65_ok (a b : Buf) (m t : UInt64) (ha : Lim a) (hb : Lim b) (hla : a.len
       obtain ⟨r, rfl, hv, hl, hn⟩ := ih _ _ _ h
       rw [hi1] at hv hn
       obtain ⟨hs, hlt2⟩ := split_bop t (u := val (a.drop (i.toNat + 1))) (v := val (b.drop (i.toNat + 1))) hx hy
-      have hd := limb_bop t (bget a i) (bget b i)
+      have hd := limb_bop t (bget a i) (bget b i) hx hy
       rw [bgetL, bgetL] at hd
-      refine ⟨(if t == 0 then bget a i &&& bget b i else if t == 1 then bget a i ||| bget b i else bget a i ^^^ bget b i) :: r,
+      refine ⟨(if t == 0 then bget a i &&& bget b i else if t == 1 then bget a i ||| bget b i
+        else (bget a i ||| bget b i) &&& (4294967295 - (bget a i &&& bget b i))) :: r,
         by simp [bpush], ?_, Lim_cons (by rw [hd]; exact hlt2) hl, by simp; omega⟩
       rw [val_drop a, val_drop b, hs]
       simp only [val]

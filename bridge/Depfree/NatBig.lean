@@ -109,7 +109,7 @@ def n65 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf �
     if i < m then
       let x := bget a i;
       let y := bget b i;
-      n65 n a b (bpush o (if t == 0 then x &&& y else if t == 1 then x ||| y else x ^^^ y)) (i + 1) m t
+      n65 n a b (bpush o (if t == 0 then x &&& y else if t == 1 then x ||| y else (x ||| y) &&& (4294967295 - (x &&& y)))) (i + 1) m t
     else (o, 1)
 
 def n66 (a b : Buf) (t : UInt64) : Buf × UInt64 :=
