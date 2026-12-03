@@ -121,9 +121,25 @@ def defMean (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (Li
     if v.length = d.nres then pure v else .error .stuck
   else .error .stuck
 
+/-- G5: `d`'s meaning with its own self-calls (`call ms.length …`, only in a loop's step arm, fuel = slot 0) answered at
+depth `j`; depth 0 answers them `stuck` -/
+def defMeanR (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) :
+    Nat → List W → Except Stop (List W)
+  | 0 => defMean inp κ (ms ++ [fun (_ : List W) => (Except.error Stop.stuck : Except Stop (List W))]) d
+  | j + 1 => defMean inp κ (ms ++ [defMeanR inp κ ms d j]) d
+
+/-- the depth a call needs: fuel + 1 (the fuel is the first argument word; 0 for anything else) -/
+def depthOf : List W → Nat
+  | .w n :: _ => n.toNat + 1
+  | _ => 0
+
+/-- G5: one def's meaning, self-calls included (`defMeanR` at the call's own depth) -/
+def defMeanX (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) :
+    List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthOf ps) ps
+
 def means (inp : List UInt8) (κ : Nat) : List (List W → Except Stop (List W)) → List DefA → List (List W → Except Stop (List W))
   | ms, [] => ms
-  | ms, d :: r => means inp κ (ms ++ [defMean inp κ ms d]) r
+  | ms, d :: r => means inp κ (ms ++ [defMeanX inp κ ms d]) r
 
 /-- **the meaning of a program** on input `inp`: main (the last def, no parameters) returns the output buffer;
 its words' low bytes are the output -/

@@ -252,21 +252,52 @@ end
 
 def dfltF : SemDX := fun _ _ _ => .error .stuck
 
-/-- def k's semantics with kinds -/
-def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX :=
-  defSF (dA ds k).npw (dA ds k).nslots (svF (scAt P ds k) (fun n => if _h : n < k then semAtF P ds n else dfltF)
-    (dA ds k).body)
-termination_by k
+mutual
+/-- def k's semantics with kinds: `semAtDF` at the call's own depth (G5) -/
+def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX := fun xs => semAtDF P ds k (depthU xs) xs
+termination_by (k, 1, 0)
+/-- def k's semantics with kinds, self-calls at depth `j` (depth 0: `dfltF`) -/
+def semAtDF (P : PC) (ds : List DefA) (k : Nat) : Nat → SemDX
+  | 0 => defSF (dA ds k).npw (dA ds k).nslots
+      (svF (scAt P ds k) (fun n => if _h : n < k then semAtF P ds n else dfltF) (dA ds k).body)
+  | j + 1 => defSF (dA ds k).npw (dA ds k).nslots
+      (svF (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j))
+        (fun n => if _h : n < k then semAtF P ds n else if n = k then semAtDF P ds k j else dfltF) (dA ds k).body)
+termination_by j => (k, 0, j)
+end
+
+theorem semAtF_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
+    semAtF P ds k xs = semAtDF P ds k (depthU xs) xs := by
+  rw [semAtF]
+
+theorem oD_dfltF : oD dfltF = dflt := rfl
 
 /-- **forgetting the kind gives E's semantics** -/
 theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := by
   induction k using Nat.strongRecOn with
   | _ k ih =>
-    rw [semAtF, semAt_eq, oD_def, oW_sv]
-    intro n
-    show (if _h : n < k then semAt P ds n else dflt) = oD (if _h : n < k then semAtF P ds n else dfltF)
-    split
-    · rename_i h; exact (ih n h).symm
-    · rfl
+    have hD : ∀ j, oD (semAtDF P ds k j) = semAtD P ds k j := by
+      intro j
+      induction j with
+      | zero =>
+        rw [semAtDF, semAtD_zero, oD_def, oW_sv]
+        intro n
+        simp only [scAt, scW]
+        by_cases h : n < k
+        · simp only [h, dite_true, if_true, ih n h]
+        · simp only [h, dite_false, if_false, oD_dfltF]; split <;> rfl
+      | succ j ihj =>
+        rw [semAtDF, semAtD_succ, oD_def, oW_sv]
+        intro n
+        simp only [scW]
+        by_cases h : n < k
+        · simp only [h, dite_true, if_true, ih n h]
+        · by_cases e : n = k
+          · subst e; simp only [h, dite_false, if_false, if_true, ihj]
+          · simp only [h, e, dite_false, if_false, oD_dfltF]
+    funext xs sp H
+    rw [semAt_eq, ← hD]
+    show toO (semAtF P ds k xs sp H) = toO (semAtDF P ds k (depthU xs) xs sp H)
+    rw [semAtF_eq]
 
 end Templates

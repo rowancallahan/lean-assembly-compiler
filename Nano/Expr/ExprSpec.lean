@@ -271,6 +271,16 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
   | .pair _ => none
   | .call i as => do
     let d ← cx.defs[i]?
+    if nameS d.name = cx.self.1 then
+      -- G5: a non-tail self-call of a fuel loop, `CALL self (LOCAL 0 1, args..)`: the X of a CONTINUE, as a value
+      if cx.loop = false then none else
+      match as with
+      | .loc 0 1 :: rest => do
+        let fi ← findB (fun b => b.2 == .fuel) bs
+        let xs ← args cx bs cx.self.2 rest
+        some (apps (.c cx.self.1 []) (.bv fi :: xs), some cx.res)
+      | _ => none
+    else
     let xs ← args cx bs d.params as
     some (apps (.c (nameS d.name) []) xs, some d.res)
   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))

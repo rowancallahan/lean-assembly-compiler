@@ -35,6 +35,9 @@ structure Cx where
   rs : List (List Nat)
   K : List Nat
   npw : Nat
+  /-- G5: in a loop's step arm, the result kinds of a self-call (`call ps.length …`) = the zero arm's; parameter kinds
+  = this def's first `npw` slot kinds -/
+  selfR : Option (List Nat) := none
 
 /-- destination kinds: 0 word, 1 owned transfer, 2 borrow, 3 read-only only; anything else (4) = no such argument -/
 def dest (ds : Option (List Nat)) (o : Nat) : Nat :=
@@ -141,7 +144,12 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
   | .call i as, F =>
     match c.ps[i]?, c.rs[i]? with
     | some P, some R => (lstA c as (some P) F []).bind fun x => (fin (some P) x.1 x.2).map fun y => (y.1, R)
-    | _, _ => none
+    | _, _ =>
+      match i == c.ps.length, c.selfR with
+      | true, some R =>
+        let P := c.K.take c.npw
+        (lstA c as (some P) F []).bind fun x => (fin (some P) x.1 x.2).map fun y => (y.1, R)
+      | _, _ => none
   | .prim p as, F => (lstA c as (some (dsP p)) F []).bind fun x => (fin (some (dsP p)) x.1 x.2).map fun y => (y.1, [rk p])
   | .loop _ _, _ => none
   | .cont e, F =>
@@ -159,12 +167,12 @@ end
 /-- one def with slot kinds `K`: its result kinds -/
 def defOk (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat) :=
   if K.length = d.nslots ∧ d.npw ≤ d.nslots then
-    let c : Cx := ⟨ps, rs, K, d.npw⟩
+    let c : Cx := { ps, rs, K, npw := d.npw }
     let F0 := List.replicate d.nslots false
     let r := match d.body with
       | .loop z s =>
         (chk c z F0).bind fun z0 => (tr z0.1 z0.2).bind fun z1 =>
-        (chk c s F0).bind fun s0 => (tr s0.1 s0.2).bind fun s1 => join z1.2 s1.2
+        (chk { c with selfR := some z1.2 } s F0).bind fun s0 => (tr s0.1 s0.2).bind fun s1 => join z1.2 s1.2
       | b => (chk c b F0).bind fun x => (tr x.1 x.2).map fun (y : List Bool × List Nat) => y.2
     r.bind fun k => if k.length = d.nres then some k else none
   else none

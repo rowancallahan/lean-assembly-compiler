@@ -20,21 +20,47 @@ structure PC where
 
 def dA (ds : List DefA) (n : Nat) : DefA := ds.getD n ⟨0, 0, 0, 0, 0, .const 0⟩
 
-def semAt (P : PC) (ds : List DefA) (k : Nat) : SemD :=
-  defS (dA ds k).npw (dA ds k).nslots (sv ⟨(dA ds k).npw, (dA ds k).nslots, P.κ, P.hb, P.c29, P.inp,
-    fun n => if _h : n < k then semAt P ds n else dflt, fun n => (dA ds n).npw, fun n => (dA ds n).nres, P.T, k,
-    (dA ds k).nres⟩ (dA ds k).body)
-termination_by k
+/-- the depth a call needs (G5): its first argument word (a fuel loop's fuel) + 1 -/
+def depthU : List UInt64 → Nat
+  | n :: _ => n.toNat + 1
+  | [] => 0
 
-/-- the template context of def k -/
-def scAt (P : PC) (ds : List DefA) (k : Nat) : SC :=
+/-- the template context of def k: callees below k by `low`, def k itself (G5 self-calls, `call k`) by `self` -/
+def scW (P : PC) (ds : List DefA) (k : Nat) (low : Nat → SemD) (self : SemD) : SC :=
   ⟨(dA ds k).npw, (dA ds k).nslots, P.κ, P.hb, P.c29, P.inp,
-    fun n => if _h : n < k then semAt P ds n else dflt, fun n => (dA ds n).npw, fun n => (dA ds n).nres, P.T, k,
-    (dA ds k).nres⟩
+    fun n => if n < k then low n else if n = k then self else dflt, fun n => (dA ds n).npw, fun n => (dA ds n).nres,
+    P.T, k + 1, (dA ds k).nres⟩
 
-theorem semAt_eq (P : PC) (ds : List DefA) (k : Nat) :
-    semAt P ds k = defS (dA ds k).npw (dA ds k).nslots (sv (scAt P ds k) (dA ds k).body) := by
-  rw [semAt]; rfl
+mutual
+/-- def k's semantics: `semAtD` at the call's own depth -/
+def semAt (P : PC) (ds : List DefA) (k : Nat) : SemD := fun xs => semAtD P ds k (depthU xs) xs
+termination_by (k, 1, 0)
+/-- def k's semantics with its self-calls answered at depth `j` (depth 0: `dflt`) -/
+def semAtD (P : PC) (ds : List DefA) (k : Nat) : Nat → SemD
+  | 0 => defS (dA ds k).npw (dA ds k).nslots
+      (sv (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) dflt) (dA ds k).body)
+  | j + 1 => defS (dA ds k).npw (dA ds k).nslots
+      (sv (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j)) (dA ds k).body)
+termination_by j => (k, 0, j)
+end
+
+/-- the template context of def k (the self entry at depth 0; the side conditions `OkV`, `wd`, `rd`, `tm` do not read
+the callee semantics) -/
+def scAt (P : PC) (ds : List DefA) (k : Nat) : SC :=
+  scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) dflt
+
+theorem semAt_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
+    semAt P ds k xs = semAtD P ds k (depthU xs) xs := by
+  rw [semAt]
+
+theorem semAtD_zero (P : PC) (ds : List DefA) (k : Nat) :
+    semAtD P ds k 0 = defS (dA ds k).npw (dA ds k).nslots (sv (scAt P ds k) (dA ds k).body) := by
+  rw [semAtD]; rfl
+
+theorem semAtD_succ (P : PC) (ds : List DefA) (k j : Nat) :
+    semAtD P ds k (j + 1) = defS (dA ds k).npw (dA ds k).nslots
+      (sv (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j)) (dA ds k).body) := by
+  rw [semAtD]
 
 /-- the per-def facts the node theorem needs -/
 structure DefOK (P : PC) (ds : List DefA) (C : List J) (k : Nat) : Prop where
