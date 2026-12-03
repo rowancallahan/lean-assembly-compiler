@@ -141,9 +141,9 @@ theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 :
     refine ⟨⟨fun s args H vs H' ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 => ?_⟩, fun fk hk =>
       ⟨fun s args H ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 => ?_⟩⟩
     · rw [semAt_eq] at a15
-      exact (hj (depthU args)).ok.run s args H vs H' ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
+      exact (hj (depthUD (dA ds k) args)).ok.run s args H vs H' ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
     · rw [semAtF_eq] at a15
-      exact ((hj (depthU args)).fail fk hk).cap s args H ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
+      exact ((hj (depthUD (dA ds k) args)).fail fk hk).cap s args H ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
 
 /-- on any J program holding Gen's def templates: every def, all outcomes -/
 theorem gen_defs_runO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64)

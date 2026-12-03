@@ -254,7 +254,7 @@ def dfltF : SemDX := fun _ _ _ => .error .stuck
 
 mutual
 /-- def k's semantics with kinds: `semAtDF` at the call's own depth (G5) -/
-def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX := fun xs => semAtDF P ds k (depthU xs) xs
+def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX := fun xs => semAtDF P ds k (depthUD (dA ds k) xs) xs
 termination_by (k, 1, 0)
 /-- def k's semantics with kinds, self-calls at depth `j` (depth 0: `dfltF`) -/
 def semAtDF (P : PC) (ds : List DefA) (k : Nat) : Nat → SemDX
@@ -267,7 +267,7 @@ termination_by j => (k, 0, j)
 end
 
 theorem semAtF_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
-    semAtF P ds k xs = semAtDF P ds k (depthU xs) xs := by
+    semAtF P ds k xs = semAtDF P ds k (depthUD (dA ds k) xs) xs := by
   rw [semAtF]
 
 theorem oD_dfltF : oD dfltF = dflt := rfl
@@ -299,7 +299,7 @@ theorem oD_semAt_both (P : PC) (ds : List DefA) (k : Nat) :
     refine ⟨?_, hD⟩
     funext xs sp H
     rw [semAt_eq, ← hD]
-    show toO (semAtF P ds k xs sp H) = toO (semAtDF P ds k (depthU xs) xs sp H)
+    show toO (semAtF P ds k xs sp H) = toO (semAtDF P ds k (depthUD (dA ds k) xs) xs sp H)
     rw [semAtF_eq]
 
 theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := (oD_semAt_both P ds k).1

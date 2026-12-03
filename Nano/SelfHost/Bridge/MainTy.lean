@@ -380,7 +380,7 @@ theorem defMeanX_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : Ty
     | zero => rw [defMeanR]; exact defMean_ok (ctx_snoc hc (resp_cap sg)) hd
     | succ j ih => rw [defMeanR]; exact defMean_ok (ctx_snoc hc ih) hd
   intro xs hx
-  exact key (depthOf xs) xs hx
+  exact key _ xs hx
 
 theorem means_ok (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List (List W → Except Stop (List W)))
     (D sigs : List Sig), CtxOK ⟨inp, κ, ms⟩ D → sigs.length = p.length →

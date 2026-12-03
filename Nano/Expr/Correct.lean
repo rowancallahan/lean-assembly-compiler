@@ -1344,7 +1344,7 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
       | succ jj ih =>
         exact def_ok (P := P) (κ := κ) hin (ext _ ih) (annot_erase _ _ _ _ ha) hed (hlk _ t _ (by simp))
     have hd' : DefsHyp P ⟨inp, κ, ms ++ [defMeanX inp κ ms da]⟩ ds :=
-      ext _ fun ws r vs h hA => hR (depthOf ws) ws r vs h hA
+      ext _ fun ws r vs h hA => hR _ ws r vs h hA
     obtain ⟨h1, h2⟩ := prog_inv hin as ns (j + 1) _ st1 o2 hrest (fun n t v h => hlk n t v (by simp [h])) (by simp [hl]) hd'
     simp only [means]
     exact ⟨by rw [h1]; simp; omega, h2⟩

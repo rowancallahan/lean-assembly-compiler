@@ -181,9 +181,15 @@ def depthOf : List W → Nat
   | .w n :: _ => n.toNat + 1
   | _ => 0
 
+/-- the depth a call of `d` needs: a fuel loop's (only a loop's step arm self-calls), 0 for any other body -/
+def depthD (d : DefA) (ps : List W) : Nat :=
+  match d.body with
+  | .loop _ _ => depthOf ps
+  | _ => 0
+
 /-- G5: one def's meaning, self-calls included (`defMeanR` at the call's own depth) -/
 def defMeanX (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) :
-    List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthOf ps) ps
+    List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthD d ps) ps
 
 def means (inp : List UInt8) (κ : Nat) : List (List W → Except Stop (List W)) → List DefA → List (List W → Except Stop (List W))
   | ms, [] => ms
