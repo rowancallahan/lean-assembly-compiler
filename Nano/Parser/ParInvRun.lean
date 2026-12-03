@@ -149,7 +149,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | argAtom => exact h_argAtom r (hN rfl) hs
   | args c k => exact h_args r hs
   | mkCallN c d => simp [effF, St.g] at hg; exact h_mkCallN r hg.1.1 hs
-  | selfArgs => exact h_selfArgs r hD (reach_selfP hR) hs
+  | selfArgs nt => exact h_selfArgs r hD (hN rfl) (reach_selfP hR) hs
   | argCheck c k =>
     simp [effF, St.g] at hg
     refine h_argCheck r hD hg.1.1 ?_ ?_ hs

@@ -16,11 +16,12 @@ theorem ShOpt.nt_iff {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : 
     · intro e; cases e; exact r.nt_code
 
 /-- **task 46** (self-call arguments) -/
-theorem h_selfArgs {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.selfArgs :: fs)) (hfs : inDefF fs = true)
-    (hp : st.cur.params ≠ []) (hs : bget (step h) 0 ≠ 0) :
-    ∃ k st', stepF .selfArgs st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
-  obtain ⟨E, _, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
-  generalize (taskAt h fs.length).a = a at E
+theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep h ts st (.selfArgs nt :: fs)) (hfs : inDefF fs = true)
+    (hnf : fs.all (fun f => !f.isFlat)) (hp : st.cur.params ≠ []) (hs : bget (step h) 0 ≠ 0) :
+    ∃ k st', stepF (.selfArgs nt) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
+  obtain ⟨E, FA, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
+  have ha : (taskAt h fs.length).a = b01 nt := FA
+  generalize (taskAt h fs.length).a = a at E ha
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
@@ -95,19 +96,45 @@ theorem h_selfArgs {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.s
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [c6]; simp; omega)), c6]
     simp; omega
   rw [hjv] at hs ⊢
-  have hsA : bget (v1 (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 47 st.defs.length.toUInt64
-      (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
-  have hsB : bget (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hsA (v1_zero _ _ _ _ e)
-  have tl : ∀ k : Nat, k < 4096 → (k.toUInt64).toNat = k := fun k hk => by simp; omega
-  have R3 := rep_push (.mkCont st.defs.length (st.cur.params.length - 1)) _ _ RC (by simp [inDefF, Frame.isDefs, hfs])
-    ⟨tl _ (by omega), tl _ (by omega)⟩ hsB
-  have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs, hfs])
-    ⟨rfl, tl _ (by omega)⟩ hsA
-  have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs, hfs])
-    ⟨rfl, tl _ (by omega)⟩ hs
-  refine ⟨[.args (.df st.defs.length) (st.cur.params.length - 1), .argCheck (.df st.defs.length) (st.cur.params.length - 1),
-    .mkCont st.defs.length (st.cur.params.length - 1)], _, ?_, R5⟩
-  simp [stepF, et, hfb, hnt]
+  have tl : ∀ k : Nat, k ≤ 4096 → (k.toUInt64).toNat = k := fun k hk => by simp; omega
+  cases nt
+  · have a0 : (a == 0) = true := by rw [ha]; rfl
+    simp only [a0, if_true] at hs ⊢
+    have hsA : bget (v1 (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 47 st.defs.length.toUInt64
+        (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
+    have hsB : bget (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hsA (v1_zero _ _ _ _ e)
+    have R3 := rep_push (.mkCont st.defs.length (st.cur.params.length - 1)) _ _ RC (by simp [inDefF, Frame.isDefs, hfs])
+      ⟨tl _ (by omega), tl _ (by omega)⟩ hsB
+    have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs, hfs])
+      ⟨rfl, tl _ (by omega)⟩ hsA
+    have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs, hfs])
+      ⟨rfl, tl _ (by omega)⟩ hs
+    refine ⟨[.args (.df st.defs.length) (st.cur.params.length - 1), .argCheck (.df st.defs.length) (st.cur.params.length - 1),
+      .mkCont st.defs.length (st.cur.params.length - 1)], _, ?_, R5⟩
+    simp [stepF, et, hfb, hnt]
+  · have a0 : (a == 0) = false := by rw [ha]; rfl
+    simp only [a0, Bool.false_eq_true, if_false] at hs ⊢
+    -- the fuel leaf `LOCAL 0 1` (shape `.nt`), then mkCall (j + 1) / argCheck j / args j
+    have hs3 : bget (v1 (v1 (v5 G2 2 0 1 4 0 0) 48 st.defs.length.toUInt64 ((st.cur.params.length - 1).toUInt64 + 1)) 47
+        st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
+    have hs2 : bget (v1 (v5 G2 2 0 1 4 0 0) 48 st.defs.length.toUInt64 ((st.cur.params.length - 1).toUInt64 + 1)) 0 ≠ 0 :=
+      fun e => hs3 (v1_zero _ _ _ _ e)
+    have hs1 : bget (v5 G2 (2 : Nat).toUInt64 (0 : Nat).toUInt64 (1 : Nat).toUInt64 4 (b01 false) (0 : Nat).toUInt64) 0 ≠ 0 :=
+      fun e => hs2 (v1_zero _ _ _ _ e)
+    obtain ⟨st1, hm, R2⟩ := rep_v5 RC hnf 0 2 0 1 (some .nt) false 4 ShapeCode.nt (by decide) (by decide) (by decide) (by decide) hs1
+    have e1 : st1 = leaf { st with toks := rest } 2 0 1 .nt := by simp [mkNode, leaf] at hm; exact hm.symm
+    subst e1
+    have tj : (st.cur.params.length - 1).toUInt64 + 1 = (st.cur.params.length - 1 + 1).toUInt64 := by
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp; omega
+    have R3 := rep_push (.mkCall (.df st.defs.length) (st.cur.params.length - 1 + 1)) _ _ R2 (by simp [inDefF, Frame.isDefs, hfs])
+      ⟨rfl, by rw [tj]; exact tl _ (by omega)⟩ hs2
+    have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs, hfs])
+      ⟨rfl, tl _ (by omega)⟩ hs3
+    have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs, hfs])
+      ⟨rfl, tl _ (by omega)⟩ hs
+    refine ⟨[.args (.df st.defs.length) (st.cur.params.length - 1), .argCheck (.df st.defs.length) (st.cur.params.length - 1),
+      .mkCall (.df st.defs.length) (st.cur.params.length - 1 + 1)], _, ?_, R5⟩
+    simp [stepF, et, hfb, hnt]
 
 
 /-- `v5` (node build) leaves the def table and everything above it alone -/
