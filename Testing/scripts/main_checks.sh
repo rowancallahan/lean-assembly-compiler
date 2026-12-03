@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# main_checks.sh [WORKDIR] : the owner's MAIN CHECKS (2026-12-03), the gate for every merge to green.
+# One PASS / FAIL / SKIP line per check; exit 1 on any FAIL. SKIP = needs another machine (slot 6 / S5), or an env var
+# below. Run from a clean checkout; it builds what it checks.
+#   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
+#                `leanchecker --fresh Joint`, `--fresh JointLean`; root: Testing/scripts/review_axioms.sh;
+#                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
+#   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
+#   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
+#                NM mutants), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
+#                divrem_j.py ND inputs)
+#   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
+#                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
+# Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
+# (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6).
+# Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
+set -uo pipefail
+R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
+W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
+SEED=${SEED:-20261203}; NV=${NV:-120}; NM=${NM:-60}; NQ=${NQ:-150}; NJ=${NJ:-150}; ND=${ND:-200}
+V=Testing/nano/v2self; N=$V/native_arm
+export PATH=$HOME/.elan/bin:$PATH
+# qemu user-mode under the plain names (some images ship only the -static ones)
+mkdir -p "$W/qbin"
+for a in riscv64 aarch64; do
+  command -v qemu-$a >/dev/null || { [ -x /usr/bin/qemu-$a-static ] && ln -sf /usr/bin/qemu-$a-static "$W/qbin/qemu-$a"; }
+done
+export PATH=$W/qbin:$PATH
+fail=0
+step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
+  local rc; ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?
+  if [ $rc = 0 ]; then echo "PASS  $1  $(tail -1 "$W/$1.log")"
+  elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
+  else echo "FAIL  $1  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
+}
+STD="[propext, Classical.choice, Quot.sound]"
+FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists"
+
+# 1 headline
+s_joint() {
+  ( cd Main && lake build Joint JointLean > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+  { echo "import Main.Joint"; echo "import Main.JointLean"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+  ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
+  cat "$W/ax.txt"
+  [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
+  grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
+  echo "Joint + JointLean build; $(echo $FINALS | wc -w) finals depend on $STD"
+}
+s_leanchecker() {
+  ( cd Main && lake env leanchecker --fresh Joint && lake env leanchecker --fresh JointLean )
+  echo "leanchecker --fresh Joint, JointLean: exit 0"
+}
+s_arm() {
+  [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
+  ( cd Main && lake -f lakefile-arm.toml build JointCloseDM && lake -f lakefile-arm.toml env leanchecker --fresh JointCloseDM )
+  echo "JointCloseDM build + leanchecker --fresh: exit 0"
+}
+s_root() {
+  [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }
+  lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
+  lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
+  Testing/scripts/review_axioms.sh
+}
+# 2 selfhost
+s_selfhost() { Testing/scripts/selfhost_gate.sh "$W/gate" | tee "$W/gate.out"; grep -q "SELFHOST GATE PASSED" "$W/gate.out"; }
+# 3 fuzz (light, fixed seed)
+s_fuzz_lean() {
+  [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
+  F="$W/fs"; mkdir -p "$F"
+  cp $V/B2.bin "$F/B2_new.bin"; cp $V/B2.bin "$F/B2_main.bin"; cp $N/GA_arm.bin "$F/GA_new.bin"; cp $N/GA_arm.bin "$F/GA_main.bin"
+  cp "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$F/"
+  python3 $V/fuzz/fuzz_syntax.py "$F" "$SEED" "$NV" "$NM"
+  python3 $V/fuzz/lean_check.py "$F" "$SEED"
+}
+s_fuzz_qemu() { REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
+s_fuzz_j() {
+  NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
+  python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
+}
+# 4 frontend
+s_leanc() {
+  XOUT=true Testing/nano/expr/lean_side.sh "$W/LS" $V/self_S_input.txt
+  python3 Testing/nano/expr/gen_leanc.py "$W/LS.x" "$W/LeanC.lean"
+  cmp "$W/LeanC.lean" Nano/Expr/LeanC.lean
+  ( cd Main && lake build Nano.Expr.CLean )
+  echo "LeanC regenerates identically; CLean (C_lean_all) builds"
+}
+s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
+
+step joint s_joint
+step leanchecker s_leanchecker
+step arm s_arm
+step root s_root
+step selfhost s_selfhost
+step fuzz_lean s_fuzz_lean
+step fuzz_qemu s_fuzz_qemu
+step fuzz_j s_fuzz_j
+step leanc s_leanc
+step nk_lean s_nk
+[ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
+exit $fail
