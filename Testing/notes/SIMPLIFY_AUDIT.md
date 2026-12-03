@@ -264,9 +264,18 @@ ExprSpec via Tr.lean). Est. 1 hour, mechanical.
 
 `Nano/Parser/ParInv*` 48 files / 10,987 lines, `ParRun*` 35 / 9,010, `Ownership/OwnP*` 31 / 4,594,
 `SelfHost/Bridge/Main*` 44 / 10,786, `bridge/Close/Full*` 47 / 6,030, `Close/Avoid*` 12 / 2,554. The numbered ones
-(OwnP0–30, MainBridge1–15, MainConv*, FullG1–6) are splits for build parallelism, fine. The parser has two
-complete invariant developments (`ParInv*` and `ParRun*`, 20k lines together); whether one subsumes the other was not
-analysed here and is the largest open question for line count in Nano.
+(OwnP0–30, MainBridge1–15, MainConv*, FullG1–6) are splits for build parallelism, fine. `ParInv*` and `ParRun*` are not duplicates:
+`ParRun` is layer 2 (the task machine with abstract data vs `ParSpec`, imports only `ParSpec`), `ParInv` is layer 1
+(Par1's heap cells vs the abstract machine; 15 import edges ParInv → ParRun, 0 back). No merge proposed.
+
+### 3.6 Proposal with a concrete proof: plain theorems from the `_loaded` ones
+
+`fun p c f ei eo a s call hc hcomp hst _ hfit hmem => H p c f ei eo a s call hc hcomp hst hfit hmem` turns
+`H : CompileCorrect machine compile` into `CompileCorrectLoaded machine (fun _ _ => True) (fun _ _ => True) compile`,
+and `LoaderMaps (fun _ _ => True) (fun _ _ => True) s call code` is `⟨fun _ _ _ => trivial, fun _ _ => trivial⟩`.
+Then `nano_correct`, `nano_close_ckN` (and through them `nano_close`, `nano_theorem`) are corollaries of their
+`_loaded` twins, and `entrySrc` of `entrySrc_loaded`. Removes two duplicated proofs in Joint.lean and one in
+EntrySrc.lean; statements unchanged. Not implemented (kept to three commits); est. 30 min with a built tree.
 
 ## Implemented on this branch
 
