@@ -433,3 +433,27 @@ For each: loopCkB, deqB, orig, hd, allSuf, thmOk, kb, ProgCkN, ProgCkE, GenOkF, 
 - `fuzz_syntax`: `^^^` is not nano syntax. `let` inside an operand is rejected by Gen (pre-existing).
 - A loop's step arm without any self-call is rejected by Gen (pre-existing).
 - SelfInPath hard-codes def indices; recompute with the name map (old self_S vs new) after any C change.
+
+## 15. MAIN CHECKS on keep_round1_g5 @ 4a732719 (HALT-2, this container, `ROOT=1 main_checks.sh`)
+All helper branches merged (b7l2 via b7l3, b8, b13b). Result:
+```
+PASS  joint        Joint + JointLean build; 8 finals depend on [propext, Classical.choice, Quot.sound]
+PASS  leanchecker  leanchecker --fresh Joint, JointLean: exit 0
+SKIP  arm          JointCloseDM + leanchecker --fresh JointCloseDM: S5
+PASS  root         full root build; review_axioms OK: 8 theorems, axioms as pinned
+PASS  selfhost     SELFHOST GATE PASSED (fix, gen, arm, cross 17x3x2, subset, ast)
+PASS  fuzz_lean    8 valid + 40 G5 + 1 accepted mutant, 147 runs, FAIL 0
+PASS  fuzz_qemu    qfuzz 150 programs: OK=197 REJ=80 RESOURCE=13, no ALARM/GAP
+PASS  fuzz_j       gen 150: 39 ok, 111 rejected, 0 mismatches; divu/remu 344 pairs each
+PASS  leanc        LeanC regenerates identically; CLean builds
+SKIP  nk_lean      DEPFREE's checker, not in this tree
+```
+main_checks.sh fixes made while running it (it had never run to the end):
+- the axiom step imported `Main.Joint`, which does not exist (the modules are `Joint` / `JointLean`), so the step
+  always failed;
+- the fuzz_j step never built the J → ARM translator `jarm_rv.bin`, so every case hung or crashed.
+
+fuzz_lean's low `valid` count is pre-existing: 112 of 120 random programs put `let` inside operands, which Gen
+rejects. The committed pre-G5 B2 rejects them too.
+
+Still open: ARM=1 on S5, and nk_fe.sh on a depfree + g5 merge (coordinator).
