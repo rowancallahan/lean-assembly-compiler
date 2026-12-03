@@ -1170,7 +1170,25 @@ proofs 2,047 (Mk 119, ExprInternPf 785, ILPInternPf 467, ILPInternPf2 676), test
 * For the rc3 front-end certificate (HALT's, pending): `NK_FILES` must also get Mk? (no nk region), ExprIntern,
   ILPIntern.
 
-**Next: M3b (environment tables).**
+**Next: M3b (environment tables).** Design sketch (DEPFREE-6, measured on CoreC @3b37939f; not started):
+* What the core reads. `fe.find?` 20 call sites (`defnInfo` 1, `indInfo` 3, `ctorInfo` 4, `recInfo` 3, the rest any
+  kind via `toConstantVal`); `constTyAt` 12, `constValAt` 1, `ruleRhsAt` 1 (StateC.lean:264–320: `find?` and then
+  `instLevelParamsM`, i.e. `x37` on demand; these memos are pure, nk recomputes); `findProj?` 3; the guards
+  `natLitSupportedF` 5, `strLitSupportedF` 6, `natOpStoredF` 1; `towerSlotsAllF` 3, `recSlotsAllF` 1,
+  `andRescueSlotsF` 1. Fields read: `levelParams`, `type`; defn `value`; ctor `numParams`/`numFields`; rec
+  `majorIdx`, `rulePrefix`, rules (`ctor`, `nfields`, `ctorParams`, `fire`, `rhs`, `k`, `eta`, `compareParams`);
+  caps `eta*`, `unitlike`/`unitParams`, `ruleK`, `sortZ`; proj entries (`body`, `fieldSort`, `structSort`,
+  `numParams`, `ctor`, `numFields`, `off`).
+* nk layout proposal. Name ids are dense (`nms`), so `find?` = one read: `et[id]` = record offset + 1 (0 = absent).
+  Records in one `Buf` `cb`: `[kind, counter, nLP, lp ids…, type node, kind fields…]`; expressions as arena nodes
+  (interned, `AJ`). Visibility: `counter < visibleBelow` (FEnv's prefix view; M4 needs it, M3b tests can ignore).
+  Level params are copied out to a fresh `kb` for `x37` (small loop). Rules: `[ctor id, nfields, ctorParams, fire
+  tag, k, eta, compareParams, rhs node]`; `fire = .nested lvls pins` needs a list of levels and of expressions:
+  store as level-list node and an expression-list (new node kind, or a count + node ids).
+* Spec: `EnvRel nms lits s cb et fe`: for every id `n`, `et[n]` is nonzero iff `fe.find? nms[n]` is some, and then
+  the record encodes that `ConstantInfo` (expressions via `ExIn`). Then one lemma per accessor (`find?`, `constTyAt`
+  through `x37_ok`, `findProj?`, the guards). Test: a Lean-side encoder from a hand-built `FEnv` plus the tinyg
+  prefix, `#eval` against con-leche's accessors.
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
