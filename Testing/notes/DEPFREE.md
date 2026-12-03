@@ -1647,7 +1647,12 @@ Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s h
      env, knot ops), runs nk and writes the results. Then a script that compiles nk with green's B2, runs it under qemu
      (RV, and ARM via GA_arm or native), and compares the output byte for byte with Lean `#eval` of nk and with
      con-leche, on the existing diff-test inputs.
-  2. Merge -lk after FABLE-CERT, then regenerate the nk_fe certificate (it is stale for k48's new signature).
+     **Plus a LIGHT fuzz in the same check (owner request, 23:09).** A fixed seed and a few hundred random queries per
+     category: levels; exprs/intern; env lookups; knot ops, including literal queries with a Nat/String basis in the env
+     (this closes the DiffKnot literal TODO above); and the defeq slice once merged. Every query goes through compiled
+     nk (qemu RV + ARM), Lean `#eval` nk and con-leche, and all outputs must agree byte for byte. A few minutes in total.
+     It becomes a standing DEPFREE check next to b2_nk.sh and nk_fe.sh.
+  2. Merge order: FABLE-CERT → -lk → nk_fe regen (the certificate is stale for k48's new signature).
   3. forallE/lam telescopes (instListRevM + the domain loop), per the DEPFREE-10 handoff.
 * **Before defeq joins k48** (FABLE-DEFEQ pilot, keep_round1_depfree-defeq @ 076378b, DEPFREE_DEFEQ_PILOT.md):
   - `q17` CONSUMES its arena, so B2 rejects a later use of `s`: it needs a non-consuming interface;
