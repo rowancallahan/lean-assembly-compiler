@@ -1,6 +1,7 @@
 import Depfree.NatBigMul
 import Depfree.NatBigDiv
 import Depfree.NatBigBits
+import Depfree.NatBigShift
 /-! DEPFREE M4 test (NOT a proof): the bignum ops of NatBig.lean against Lean's `Nat`, on random numbers of up to
 `w` limbs (with random high zero limbs, since the representation is not normalized).
 Run: `lake env lean Depfree/NatBigDiff.lean`. -/
@@ -20,8 +21,8 @@ def rnd (k seed : Nat) : Nat × Nat := Id.run do
     r := nx r; v := v * 4294967296 + r / 2 ^ 20 % 4294967296
   (v, r)
 
-/-- (agree, differ, give-up) over `ops` rounds, 12 checks per round (add, sub both ways, mul, land, lor, xor, divmod, beq,
-ble both ways, beq x x); `fuel` is the fuel of the two non-tail recursions (`n58` mul, `n59` divmod) -/
+/-- (agree, differ, give-up) over `ops` rounds, 14 checks per round (add, sub both ways, mul, land, lor, xor, divmod, shiftL,
+shiftR, beq, ble both ways, beq x x); `fuel` is the fuel of the two non-tail recursions (`n58` mul, `n59` divmod) -/
 def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
   let mut r := seed; let mut ok := 0; let mut bad := 0; let mut gu := 0
   for _ in [0:ops] do
@@ -42,6 +43,11 @@ def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
     else if val dm.1 == x / y && val dm.2.1 == x % y && dm.1.all (· < 4294967296) && dm.2.1.all (· < 4294967296) then
       ok := ok + 1
     else bad := bad + 1
+    -- shifts by a random amount below 200 bits (shiftR is a divmod: small `a` only)
+    r := nx r; let sh := r / 5 % 200
+    for (z, want) in [(n69 a sh.toUInt64, x <<< sh), (if ka + pa ≤ 4 then n70 a sh.toUInt64 else (bnew, 0), x >>> sh)] do
+      if z.2 != 1 then gu := gu + 1
+      else if val z.1 == want && z.1.all (· < 4294967296) then ok := ok + 1 else bad := bad + 1
     for (z, want) in [(n55 a b, x == y), (n56 a b, decide (x ≤ y)), (n55 a a, true),
         (n56 b a, decide (y ≤ x))] do
       if z == 2 then gu := gu + 1
@@ -61,3 +67,5 @@ def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
 #print axioms land_ok
 #print axioms lor_ok
 #print axioms xor_ok
+#print axioms shiftL_ok
+#print axioms shiftR_ok
