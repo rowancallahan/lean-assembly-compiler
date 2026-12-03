@@ -20,7 +20,7 @@ theorem orF_comm (a b : List Bool) : orF a b = List.zipWith (· || ·) b a := by
   unfold orF; rw [List.zipWith_comm]; congr; funext x y; exact Bool.or_comm y x
 
 theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK W b) (ht : SimOK W t) (he : SimOK W e)
-    {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0)
+    {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)
     (hx : W.x.drop A.i = (Nd.ite c a b t e).ser ++ rest) : Reach W (s, f, v) (Done W A (.ite c a b t e)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons, List.length_append] at hxl
@@ -34,7 +34,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   have hx1 : W.x.drop (A.i + 2) = serL [a, b] ++ (t.ser ++ e.ser ++ rest) :=
     drop_hdr (hdr := [4, c.toUInt64]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
   apply reach_trans (lst_sim W [a, b] (fun x hx => by simp at hx; rcases hx with rfl | rfl <;> assumption) _ σ1.1 σ1.2.1
-    σ1.2.2 _ A.Φ ⟨4, 4, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl ⟨by simp, by simp, by simp⟩ (by simp)
+    σ1.2.2 _ A.Φ ⟨4, 4, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp⟩ (by simp)
     (by simp) (by simp) (by simp) (by simp) rfl hx1)
   intro σ2 ⟨F', acc, r1, hl, ⟨a1, a2, a4, a5, a6, a7⟩, hc1, h2⟩
   simp only at a1 a2 a4 a5 a6 a7 hc1
@@ -46,7 +46,8 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   -- then-branch
   have hxt : W.x.drop (A.i + 2 + (serL [a, b]).length) = t.ser ++ (e.ser ++ rest) := by
     rw [← List.drop_drop, hx1, List.drop_left]; simp
-  apply reach_trans (ht _ σ3.1 σ3.2.1 σ3.2.2 (e.ser ++ rest) h3 rfl (by simp) hxt)
+  apply reach_trans (ht _ σ3.1 σ3.2.1 σ3.2.2 (e.ser ++ rest) h3 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨[], by simp⟩) hxt)
   intro σ4 ⟨Ft0, et, hct, h4⟩
   apply reach_trans (ph1_if_then h4 rfl (Φ0 := A.Φ) (r := (r1.set 5 r1.vb).set 7 A.sn.length) rfl (by simp [Fr.set, a1])
     (by simp [Fr.set, hc1]) (sn0 := A.sn) (S := F2) rfl (by simp [Fr.set]) (pre := A.es) (et := et) rfl
@@ -59,7 +60,8 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   intro σ6 h6
   have hxe : W.x.drop (A.i + 2 + (serL [a, b]).length + t.ser.length) = e.ser ++ rest := by
     rw [← List.drop_drop, hxt, List.drop_left]
-  apply reach_trans (he _ σ6.1 σ6.2.1 σ6.2.2 rest h6 rfl (by simp) hxe)
+  apply reach_trans (he _ σ6.1 σ6.2.1 σ6.2.2 rest h6 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨kt, by simp⟩) hxe)
   intro σ7 ⟨Fe0, ee, hce, h7⟩
   apply reach_trans (ph1_if_else h7 rfl (Φ0 := A.Φ) (r := ((((r1.set 5 r1.vb).set 7 A.sn.length).set 6
     (A.es ++ et).length).set 2 3).set 5 (A.es ++ kt).length) rfl (by simp [Fr.set, a1]) (by simp [Fr.set])
