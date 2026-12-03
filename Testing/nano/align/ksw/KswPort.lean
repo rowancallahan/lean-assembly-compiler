@@ -4,6 +4,7 @@
    The block between the BEGIN/END PORT marks must equal the non-comment lines of ksw.lean (ksw_run.sh diffs them).
    No sorry here; the open goals are in KswTodo.lean. -/
 import MapperBandProof
+import Std.Tactic.BVDecide
 namespace KswPort
 -- nano prelude (copy of Nano/Main/Prelude.lean)
 def rd (xs : List UInt8) (i : UInt64) : UInt64 := (xs.getD i.toNat 0).toUInt64
@@ -104,4 +105,77 @@ def runTest (n : Nat) (emit : Nat) : IO Unit := do
     if t < emit then IO.println s!"KSWCASE {hex x} => {hex r}"
   IO.println s!"KSWTEST ok: {n + fixed.length} cases agree, {some_} with result `some`"
 #eval runTest 3000 60
+
+/-! ## Proved part of `m x = ref x` -/
+theorem slt_bias (a b : UInt64) :
+    (a + 9223372036854775808 < b + 9223372036854775808) ↔ a.toBitVec.slt b.toBitVec = true := by
+  bv_decide
+/-- Words that stand for small integers. -/
+def Small (v : Int) : Prop := -2 ^ 62 ≤ v ∧ v < 2 ^ 62
+theorem toInt_enc (v : Int) (h : Small v) : (enc v).toBitVec.toInt = v := by
+  unfold enc; obtain ⟨h1, h2⟩ := h
+  show (BitVec.ofNat 64 (v % 2 ^ 64).toNat).toInt = v
+  rw [BitVec.toInt_eq_toNat_bmod, BitVec.toNat_ofNat]
+  have h3 : (((v % 2 ^ 64).toNat % 2 ^ 64 : Nat) : Int) = v % 2 ^ 64 := by omega
+  rw [h3, Int.bmod_def]
+  have h4 : ((2 ^ 64 : Nat) : Int) = 2 ^ 64 := by decide
+  rw [h4]
+  split <;> omega
+theorem lt_enc (a b : Int) (ha : Small a) (hb : Small b) :
+    (enc a + 9223372036854775808 < enc b + 9223372036854775808) ↔ a < b := by
+  rw [slt_bias, BitVec.slt_iff_toInt_lt, toInt_enc a ha, toInt_enc b hb]
+theorem x2_enc (a b : Int) (ha : Small a) (hb : Small b) : x2 (enc a) (enc b) = enc (max a b) := by
+  unfold x2
+  by_cases h : b < a
+  · rw [if_pos ((lt_enc b a hb ha).2 h)]; congr 1; omega
+  · rw [if_neg (fun c => h ((lt_enc b a hb ha).1 c))]; congr 1; omega
+theorem sl_enc (a t : Int) (ha : Small a) (ht : Small t) : sl (enc a) (enc t) = if a < t then 1 else 0 := by
+  unfold sl
+  by_cases h : a < t
+  · rw [if_pos ((lt_enc a t ha ht).2 h), if_pos h]
+  · rw [if_neg (fun c => h ((lt_enc a t ha ht).1 c)), if_neg h]
+theorem enc_add (a b : Int) : enc a + enc b = enc (a + b) := by unfold enc; exact (UInt64.ofInt_add a b).symm
+theorem enc_sub (a b : Int) : enc a - enc b = enc (a - b) := by
+  unfold enc; rw [Int.sub_eq_add_neg, UInt64.ofInt_add, UInt64.ofInt_neg, UInt64.sub_eq_add_neg]
+theorem i0_init : i0 21 bnew = List.replicate 21 (enc (-13)) := by decide
+theorem g8 (x : List UInt8) (v : UInt64) (o : List UInt8) : g 8 x v o = o ++ w8 v := by
+  simp [g, put, w8, List.range, List.range.loop]
+  bv_decide
+/-- The three values the port writes for one cell, from the encoded inputs (the `let v w y` of `rw`). -/
+def cellP (lr ae eq : Bool) (dn xx yy : UInt64) : UInt64 × UInt64 × UInt64 :=
+  let d := (if eq then 0 else 0 - 4) + dn
+  (if lr then (if ae then 0 else xx - 8) else if ae then yy - 8 else x2 (x2 d (xx - 8)) (yy - 8),
+   if lr then (if ae then 0 else xx - 2) else if ae then yy - 8 else x2 (x2 d (xx - 2)) (yy - 8),
+   if lr then (if ae then 0 else xx - 8) else if ae then yy - 2 else x2 (x2 d (xx - 8)) (yy - 2))
+/-- Entries stay in `[-L, 0]`. -/
+def In (L v : Int) : Prop := -L ≤ v ∧ v ≤ 0
+theorem In.small {L v : Int} (h : In L v) (hL : L < 2 ^ 61) : Small v := by
+  obtain ⟨h1, h2⟩ := h; unfold Small; omega
+theorem e8 : (8 : UInt64) = enc 8 := by decide
+theorem e2 : (2 : UInt64) = enc 2 := by decide
+theorem enc0 : enc 0 = 0 := by decide
+theorem e4 : (0 - 4 : UInt64) = enc (-4) := by decide
+/-- **Cell**: the port's cell = `cellVals` of lean-align at the default scoring, on encoded values; and the range. -/
+theorem cellP_enc (rb gb : ByteArray) (i p : Nat) (lr ae : Bool) (dN xX yY L : Int)
+    (hd : In L dN) (hx : In L xX) (hy : In L yY) (hL : L < 2 ^ 60) (hL0 : 0 ≤ L) :
+    let c := cellVals sc0 rb gb i p lr ae dN xX yY
+    cellP lr ae (rb.get! i == GRead.get gb p) (enc dN) (enc xX) (enc yY) = (enc c.1, enc c.2.1, enc c.2.2) ∧
+    In (L + 8) c.1 ∧ In (L + 8) c.2.1 ∧ In (L + 8) c.2.2 := by
+  have sx := hx.small (by omega); have sy := hy.small (by omega); have sd := hd.small (by omega)
+  obtain ⟨hd1, hd2⟩ := hd; obtain ⟨hx1, hx2⟩ := hx; obtain ⟨hy1, hy2⟩ := hy
+  have S : ∀ v : Int, -(L + 8) ≤ v → v ≤ 0 → Small v := fun v a b => by unfold Small; omega
+  have r1 : -6 + -2 + xX = xX - 8 := by omega
+  have r2 : -2 + xX = xX - 2 := by omega
+  have r3 : -6 + -2 + yY = yY - 8 := by omega
+  have r4 : -2 + yY = yY - 2 := by omega
+  cases lr <;> cases ae <;> cases hq : (rb.get! i == GRead.get gb p) <;>
+    simp only [cellVals, cellP, sc0, hq, Bool.false_eq_true, if_true, if_false, e8, e2, e4, enc0, enc_sub, enc_add, In,
+      UInt64.zero_add, Int.zero_add, r1, r2, r3, r4] <;>
+    (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
+    (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
+    (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
+    (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
+    (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
+    (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
+    refine ⟨?_, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩ <;> first | omega | (with_reducible rfl) | trivial
 end KswPort
