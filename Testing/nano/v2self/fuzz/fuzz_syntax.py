@@ -26,35 +26,46 @@ OPS = ["+", "-", "*", "&&&", "|||", "<<<", ">>>", "^^^", "/", "%"]
 class G:
     def __init__(s, rng): s.r = rng; s.n = 0
     def pin(s, e, vs):
-        return e if typed(e) else ("bin", "+", e, ("bin", "*", ("var", vs[0]), ("lit", 0)))
+        """make e UInt64-typed for Lean; into let/match bodies, since nano rejects a `let` (or a lowered match) as an operand"""
+        if typed(e): return e
+        t = e[0]
+        if t == "let": return e[:3] + (s.pin(e[3], vs),)
+        if t == "pmatch": return e[:5] + (s.pin(e[5], vs),)
+        if t == "match":
+            c = e[3]; return e[:3] + (("wild", s.pin(c[1], vs)) if c[0] == "wild" else (c[0], c[1], s.pin(c[2], vs)),)
+        return ("bin", "+", e, ("bin", "*", ("var", vs[0]), ("lit", 0)))
     def fresh(s, p="v"): s.n += 1; return f"{p}{s.n}"
-    def expr(s, d, vs, defs, nm=False):
-        """nm: no match inside (a scrutinee may not contain `match`, DsSpec.go)"""
+    def expr(s, d, vs, defs, nm=False, op=False):
+        """nm: no match inside (a scrutinee may not contain `match`, DsSpec.go).  op: an operand of an operator or a
+        comparison: no `let` (nor a match, which the old rendering lowers to one) anywhere inside, which nano mostly rejects"""
         r = s.r; k = r.random()
         if nm and k >= 0.68: k = 0.3
+        if op and (0.50 <= k < 0.60 or k >= 0.60 and not (k < 0.68 and defs)): k = r.choice([0.3, 0.45])
         if d <= 0 or k < 0.18:
             return ("var", r.choice(vs)) if vs and r.random() < 0.6 else ("lit", r.choice(LITS))
         if k < 0.38 and r.random() < 0.35:
-            es, ops = [s.expr(d - 2, vs, defs, nm)], []
+            es, ops = [s.expr(d - 2, vs, defs, nm, True)], []
             for _ in range(r.randint(2, 4)):
                 op = r.choice(OPS); ops.append(op)
                 es.append(("lit", r.randrange(64)) if op in ("<<<", ">>>") else
-                          ("lit", 0) if op in ("/", "%") and r.random() < 0.3 else s.expr(d - 2, vs, defs, nm))
+                          ("lit", 0) if op in ("/", "%") and r.random() < 0.3 else s.expr(d - 2, vs, defs, nm, True))
+            for j, o in enumerate(ops):   # a shift binds tightest: its left operand must type it (Lean and nano)
+                if o in ("<<<", ">>>"): es[j] = s.pin(es[j], vs)
             if not typed(("chain", es, ops)): es[0] = s.pin(es[0], vs)
             return ("chain", es, ops)
         if k < 0.38:
-            op, a, b = r.choice(OPS), s.expr(d - 1, vs, defs, nm), s.expr(d - 1, vs, defs, nm)
+            op, a, b = r.choice(OPS), s.expr(d - 1, vs, defs, nm, True), s.expr(d - 1, vs, defs, nm, True)
             if op in ("<<<", ">>>"): b = ("lit", r.randrange(64))  # S shifts by literal amounts only
             if op in ("/", "%") and r.random() < 0.3: b = ("lit", 0)  # x/0 = 0, x%0 = x
             if op in ("<<<", ">>>", "&&&", "|||", "^^^") and not typed(a) and not typed(b): a = s.pin(a, vs)  # Lean: no Nat default
             return ("bin", op, a, b)
-        if k < 0.50: return ("if", r.choice(["==", "<"]), s.pin(s.expr(d - 1, vs, defs, nm), vs), s.pin(s.expr(d - 1, vs, defs, nm), vs),
-                             s.expr(d - 1, vs, defs, nm), s.expr(d - 1, vs, defs, nm))
+        if k < 0.50: return ("if", r.choice(["==", "<"]), s.pin(s.expr(d - 1, vs, defs, nm, True), vs), s.pin(s.expr(d - 1, vs, defs, nm, True), vs),
+                             s.expr(d - 1, vs, defs, nm, op), s.expr(d - 1, vs, defs, nm, op))
         if k < 0.60:
             v = s.fresh(); return ("let", v, s.pin(s.expr(d - 1, vs, defs, nm), vs), s.expr(d - 1, vs + [v], defs, nm))
         if k < 0.68 and defs:
-            f, ar = r.choice(defs); return ("call", f, [s.expr(d - 2, vs, defs, nm) for _ in range(ar)])
-        if nm: return ("bin", "+", s.expr(d - 1, vs, defs, nm), s.expr(d - 1, vs, defs, nm))
+            f, ar = r.choice(defs); return ("call", f, [s.expr(d - 2, vs, defs, nm, op) for _ in range(ar)])
+        if nm: return ("bin", "+", s.expr(d - 1, vs, defs, nm, True), s.expr(d - 1, vs, defs, nm, True))
         if k < 0.75:
             p, q = s.fresh("p"), s.fresh("q")
             return ("pmatch", s.pin(s.expr(d - 1, vs, defs, True), vs), s.pin(s.expr(d - 1, vs, defs, True), vs), p, q, s.expr(d - 1, vs + [p, q], defs))
@@ -126,14 +137,35 @@ def rn(e, new, tail, cnt):
         if c[0] == "var": out += ["let", c[1], ":=", z, ";"]
         return out + rn(cbody, new, True, cnt) + [")"]
 
+# nano rejects an operator tree (bin/chain nodes, parentheses ignored) holding both a shift and a literal or untyped
+# leaf, e.g. `97 / ((c <<< 2) + i)` (both sides of a comparison form one tree): in such a tree the shifts become `&&&`
+SH = ("<<<", ">>>")
+def scan(e):
+    if e[0] == "bin" and e[1] in SH: return (True, False)
+    ps = [e[2], e[3]] if e[0] == "bin" else e[1]
+    sh, un = e[0] == "chain" and any(o in SH for o in e[2]), False
+    for x in ps:
+        a, b = scan(x) if x[0] in ("bin", "chain") else (False, x[0] == "lit" or not typed(x))
+        sh, un = sh or a, un or b
+    return sh, un
+def strip(e):
+    if e[0] not in ("bin", "chain"): return e
+    if e[0] == "bin": return ("bin", "&&&" if e[1] in SH else e[1], strip(e[2]), strip(e[3]))
+    return ("chain", [strip(x) for x in e[1]], ["&&&" if o in SH else o for o in e[2]])
+def deshift(e):
+    if not isinstance(e, tuple): return e
+    if e[0] in ("bin", "chain") and all(scan(e)): e = strip(e)
+    if e[0] == "if" and all(scan(("chain", [e[2], e[3]], ["+"]))): e = e[:2] + (strip(e[2]), strip(e[3])) + e[4:]  # a comparison is one tree
+    return tuple(deshift(x) if isinstance(x, tuple) else ([deshift(y) for y in x] if isinstance(x, list) else x) for x in e)
+
 def program(rng):
     g = G(rng); defs = []; out = []
     for i in range(rng.randint(1, 4)):
         ar = rng.choice([1, 2]); ps = ["a", "b"][:ar]; name = f"g{i}"
-        body = g.expr(rng.randint(1, 5), ps, defs)
+        body = deshift(g.expr(rng.randint(1, 5), ps, defs))
         out.append((name, ps, body)); defs.append((name, ar))
     # the byte function: h (c i : UInt64), using the helpers
-    hb = g.expr(rng.randint(2, 5), ["c", "i"], defs)
+    hb = deshift(g.expr(rng.randint(2, 5), ["c", "i"], defs))
     out.append(("h", ["c", "i"], hb))
     return out
 
