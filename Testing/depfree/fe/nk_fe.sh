@@ -8,13 +8,13 @@
 #                      30 min (leqCore's explicit-stack machine) is read via its pre-definition (lean_expr.lean N1,
 #                      ELABORATOR output, not kernel-checked; as C's u40). All other defs: kernel-checked eq_def.
 #   3. gen_leannk.py   -> bridge/Depfree/LeanNK.lean   (`ExprLeanNK.src`, `ExprLeanNK.defs`)   TRUSTED step, as for C
-#   4. gen_stages.lean -> bridge/Depfree/NKStages.lean, NKLean.lean, NKEmit/NKTok/NKNonil/NKNum.lean (one heavy check per process, chained: memory) (stage literals; kernel checks; `nk_lean`)
+#   4. gen_stages.lean -> bridge/Depfree/NKStages.lean, NKLean.lean, NKEmit/NKTok/NKNonil/NKNum/NKLen.lean (one heavy check per process, chained: memory) (stage literals; kernel checks; `nk_lean`)
 #   5. lake build Depfree; #print axioms ExprLeanNK.nk_lean (must be propext, Classical.choice, Quot.sound)
 # --check: fail if the regenerated files differ from the committed ones (run after any change to nk's source; a
 # stale certificate is a FAIL, the fix is to rerun without --check and commit). Prints PASS/FAIL, exit 1 on FAIL.
 set -euo pipefail
 R=$(cd "$(dirname "$0")/../../.." && pwd); cd "$R"
-W=$(mktemp -d); G="bridge/Depfree/LeanNK.lean bridge/Depfree/NKStages.lean bridge/Depfree/NKEmit.lean bridge/Depfree/NKTok.lean bridge/Depfree/NKNonil.lean bridge/Depfree/NKNum.lean bridge/Depfree/NKLean.lean"
+W=$(mktemp -d); G="bridge/Depfree/LeanNK.lean bridge/Depfree/NKStages.lean bridge/Depfree/NKEmit.lean bridge/Depfree/NKTok.lean bridge/Depfree/NKNonil.lean bridge/Depfree/NKNum.lean bridge/Depfree/NKLen.lean bridge/Depfree/NKLean.lean"
 RC3=/root/.elan/toolchains/leanprover--lean4---v4.35.0-rc3/bin
 [ -d "$RC3" ] || RC3=$(dirname "$(ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0-rc3 "$HOME/.elan/bin/lean" --print-prefix)/bin/lean")
 python3 -I Testing/depfree/fe/extract_nk.py "$W/nk_src.lean"
@@ -24,7 +24,7 @@ for f in $G; do cp "$f" "$W/$(basename "$f").old" 2>/dev/null || true; done
 python3 -I Testing/depfree/fe/gen_leannk.py "$W/nk_src.lean" "$W/lean.S.x" bridge/Depfree/LeanNK.lean
 ( cd bridge && PATH=$RC3:$PATH lake env lean --run ../Testing/depfree/fe/gen_stages.lean "$W/nk_src.lean" \
     Depfree/NKStages.lean Depfree/NKLean.lean Depfree/NKEmit.lean \
-    Depfree/NKTok.lean Depfree/NKNonil.lean Depfree/NKNum.lean )
+    Depfree/NKTok.lean Depfree/NKNonil.lean Depfree/NKNum.lean Depfree/NKLen.lean )
 if [ "${1:-}" = "--check" ]; then
   for f in $G; do cmp -s "$f" "$W/$(basename "$f").old" || { echo "FAIL $f is stale (nk's source changed): rerun nk_fe.sh and commit"; exit 1; }; done
 fi
