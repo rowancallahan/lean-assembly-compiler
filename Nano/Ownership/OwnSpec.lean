@@ -172,7 +172,9 @@ def defOk (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat
     let r := match d.body with
       | .loop z s =>
         (chk c z F0).bind fun z0 => (tr z0.1 z0.2).bind fun z1 =>
-        (chk { c with selfR := some z1.2 } s F0).bind fun s0 => (tr s0.1 s0.2).bind fun s1 => join z1.2 s1.2
+        (chk { c with selfR := some z1.2 } s F0).bind fun s0 => (tr s0.1 s0.2).bind fun s1 =>
+          -- G5: the def's result kinds are the zero arm's (what a self-call was given)
+          if s1.2 = [] ∨ s1.2 = z1.2 then some z1.2 else none
       | b => (chk c b F0).bind fun x => (tr x.1 x.2).map fun (y : List Bool × List Nat) => y.2
     r.bind fun k => if k.length = d.nres then some k else none
   else none
