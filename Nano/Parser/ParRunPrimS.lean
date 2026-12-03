@@ -202,7 +202,7 @@ theorem prim_sound {n : Nat} (hE : ∀ n' < n, ExprSpec n') (hcall : HCall n) : 
                    · exact absurd ht (h2' _)
   | leaf hl hb => exact prim_leaf hc hnn hl hb (by simpa using h1)
   | paren ht => exact prim_paren (fun n' hn' => hE n' (by omega)) hc hnn ht (by simpa using h1)
-  | self ht hb _ _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
+  | self ht hb _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
   | call ht hb _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
   | primTok ht h1' h2' => exact hcall md ks st fin cx h hc hnn (Or.inr ⟨_, _, ht, h1', h2'⟩)
 
