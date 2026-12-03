@@ -678,6 +678,311 @@ theorem n43_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb i : U
       | (rw [if_pos (by simp; exact UInt64.toNat_inj.mp (by rw [hk]; rfl))]; rfl)
       | (rw [if_neg (by intro h0; have := congrArg UInt64.toNat (beq_iff_eq.mp h0); rw [hk] at this; simp at this)]; rfl)
 
+/-! ## Spines (slice 3) -/
+
+/-- `xs` are expression nodes encoding `es`, pointwise -/
+inductive ExL (nms : List Name) (lits : List Literal) (s : Buf) : Buf → List Expr → Prop
+  | nil : ExL nms lits s [] []
+  | cons {x : UInt64} {e : Expr} {xs : Buf} {es : List Expr} : ExIn nms lits s x.toNat e → ExL nms lits s xs es →
+      ExL nms lits s (x :: xs) (e :: es)
+
+theorem ExL.len {nms : List Name} {lits : List Literal} {s xs : Buf} {es : List Expr} (h : ExL nms lits s xs es) :
+    xs.length = es.length := by
+  induction h <;> simp_all
+
+theorem ExL.get {nms : List Name} {lits : List Literal} {s xs : Buf} {es : List Expr} (h : ExL nms lits s xs es) :
+    ∀ (m : Nat) (hm : m < es.length), ExIn nms lits s (xs.getD m 0).toNat es[m] := by
+  induction h with
+  | nil => intro m hm; simp at hm
+  | cons hx _ ih =>
+    intro m hm
+    cases m with
+    | zero => simpa using hx
+    | succ m => simpa using ih m (by simp at hm; omega)
+
+/-- the function child of an application node -/
+theorem app_child {nms : List Name} {lits : List Literal} {s : Buf} {x : UInt64} {f a : Expr}
+    (hx : ExIn nms lits s x.toNat (.app f a)) (hs : s.length < 2 ^ 64) :
+    ExIn nms lits s (bget s (3 * x + 1)).toNat f ∧ ExIn nms lits s (bget s (3 * x + 2)).toNat a := by
+  have r := rdx hx.2 hs
+  have h2 := hx.2
+  generalize hk : x.toNat = k at hx h2 r
+  obtain ⟨h1, _⟩ := hx
+  cases h1 with
+  | app _ hf ha ef ea => rw [r.2.1, r.2.2]; exact ⟨⟨ef, by omega⟩, ⟨ea, by omega⟩⟩
+
+theorem tag_app {e : Expr} (h : tagX e = 11) : ∃ f a, e = .app f a := by
+  cases e <;> simp [tagX] at h
+  exact ⟨_, _, rfl⟩
+
+theorem notapp_fn {e : Expr} (h : ¬ tagX e = 11) : e.getAppFn = e ∧ e.getAppArgs = [] := by
+  cases e <;> simp [tagX] at h <;> simp [Expr.getAppFn, Expr.getAppArgs]
+
+/-- **`h45` is `getAppFn`**; it gives up only when the spine is at least as long as the fuel -/
+theorem h45_run {nms : List Name} {lits : List Literal} {s : Buf} (hs : s.length < 2 ^ 64) :
+    ∀ (n : Nat) (x : UInt64) (e : Expr), ExIn nms lits s x.toNat e → h45 n s x ≠ U →
+      e.getAppArgs.length < n ∧ ExIn nms lits s (h45 n s x).toNat e.getAppFn
+  | 0, x, e, hx, h => absurd rfl h
+  | n + 1, x, e, hx, h => by
+    have ht := rdX_tag hx hs
+    simp only [h45, ht] at h ⊢
+    by_cases h11 : tagX e = 11
+    · obtain ⟨f, a, rfl⟩ := tag_app h11
+      simp only [tagX, beq_self_eq_true, if_true] at h ⊢
+      obtain ⟨ih1, ih2⟩ := h45_run hs n _ f (app_child hx hs).1 h
+      simp only [Expr.getAppFn, Expr.getAppArgs, List.length_append, List.length_singleton]
+      exact ⟨by omega, ih2⟩
+    · have hne : (tagX e == 11) = false := by simpa using h11
+      simp only [hne, Bool.false_eq_true, if_false]
+      rw [(notapp_fn h11).1, (notapp_fn h11).2]
+      exact ⟨by simp, hx⟩
+
+/-- **`a45` pushes `getAppArgs` reversed** (when the spine is shorter than the fuel) -/
+theorem a45_run {nms : List Name} {lits : List Literal} {s : Buf} (hs : s.length < 2 ^ 64) :
+    ∀ (n : Nat) (x : UInt64) (e : Expr) (ab : Buf), ExIn nms lits s x.toNat e → e.getAppArgs.length < n →
+      ∃ ids, a45 n s x ab = ab ++ ids ∧ ExL nms lits s ids e.getAppArgs.reverse
+  | 0, x, e, ab, hx, h => absurd h (by omega)
+  | n + 1, x, e, ab, hx, h => by
+    have ht := rdX_tag hx hs
+    simp only [a45, ht]
+    by_cases h11 : tagX e = 11
+    · obtain ⟨f, a, rfl⟩ := tag_app h11
+      simp only [tagX, beq_self_eq_true, if_true]
+      have hc := app_child hx hs
+      simp only [Expr.getAppArgs, List.length_append, List.length_singleton] at h
+      obtain ⟨ids, h1, h2⟩ := a45_run hs n _ f (bpush ab (bget s (3 * x + 2))) hc.1 (by omega)
+      refine ⟨bget s (3 * x + 2) :: ids, by rw [h1]; simp [bpush], ?_⟩
+      simp only [Expr.getAppArgs, List.reverse_append, List.reverse_singleton, List.singleton_append]
+      exact .cons hc.2 h2
+    · have hne : (tagX e == 11) = false := by simpa using h11
+      simp only [hne, Bool.false_eq_true, if_false]
+      rw [(notapp_fn h11).2]
+      exact ⟨[], by simp, .nil⟩
+
+/-- **`d46`, the head constant's record**: unless nk gives up, the spine fits the fuel, and the answer is `f38` of
+the head's name id when the head is a constant, else 0 -/
+theorem d46_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb x : UInt64} {e : Expr}
+    (hs : s.length < 2 ^ 64) (hx : ExIn nms lits s x.toNat e) (h : d46 et cb vb s x ≠ U) :
+    ∃ hd, h45 4294967296 s x = hd ∧ e.getAppArgs.length < 4294967296 ∧
+      match e.getAppFn with
+      | .const c us => nms[(bget s (3 * hd + 1)).toNat]? = some c ∧
+          d46 et cb vb s x = f38 et cb vb (bget s (3 * hd + 1)) ∧ LsIn nms s (bget s (3 * hd + 2)).toNat us
+      | _ => d46 et cb vb s x = 0 := by
+  unfold d46 at h ⊢
+  dsimp only at h ⊢
+  generalize hh : h45 4294967296 s x = hd at h ⊢
+  have hU : hd ≠ U := by intro h0; subst h0; exact h (by simp; rfl)
+  rw [if_neg (by intro h0; exact hU (beq_iff_eq.mp h0))] at h ⊢
+  obtain ⟨hlen, hfn⟩ := h45_run hs 4294967296 x e hx (by rw [hh]; exact hU)
+  rw [hh] at hfn
+  refine ⟨hd, rfl, hlen, ?_⟩
+  have ht := rdX_tag hfn hs
+  have r := rdx hfn.2 hs
+  have hb := hfn.2
+  generalize hg : e.getAppFn = g at hfn ht
+  cases g with
+  | const c us =>
+    simp only [tagX] at ht
+    rw [if_pos (by rw [ht]; rfl)]
+    generalize hk : hd.toNat = k at hfn r hb
+    obtain ⟨h1, _⟩ := hfn
+    cases h1 with
+    | const _ hc hlt hls => exact ⟨by rw [r.2.1]; exact hc, rfl, ⟨by rw [r.2.2]; exact hls, by rw [r.2.2]; omega⟩⟩
+  | _ => simp only [tagX] at ht; rw [if_neg (by rw [ht]; decide)]
+
+/-! ### StateC's head helpers, over an abstract lookup (each `rfl`-equal to con-leche's at `fe.find?`) -/
+
+def isCtorAppF (F : Name → Option ConstantInfo) (e : Expr) : Bool :=
+  match e.getAppFn with
+  | .const cn _ => match F cn with | some (.ctorInfo _ _ _) => true | _ => false
+  | _ => false
+
+def headHintF (F : Name → Option ConstantInfo) (e : Expr) : ReducibilityHint :=
+  match e.getAppFn with
+  | .const nm _ => match F nm with | some (.defnInfo _ _ hint) => hint | _ => .opaque
+  | _ => .opaque
+
+def unfoldableHeadF (F : Name → Option ConstantInfo) (e : Expr) : Bool :=
+  match e.getAppFn with
+  | .const nm us => match F nm with | some (.defnInfo cv _ _) => us.length == cv.levelParams.length | _ => false
+  | _ => false
+
+def etaCtorShapeF (F : Name → Option ConstantInfo) (e : Expr) : Bool :=
+  match e.getAppFn with
+  | .const c _ => match F c with | some (.ctorInfo _ cnP cnF) => e.getAppArgs.length == cnP + cnF | _ => false
+  | _ => false
+
+theorem isCtorApp_eq (fe : FEnv) (e : Expr) : Cached.isCtorAppC fe e = isCtorAppF fe.find? e := rfl
+theorem headHint_eq (fe : FEnv) (e : Expr) : Cached.headHintC fe e = headHintF fe.find? e := rfl
+theorem unfoldableHead_eq (fe : FEnv) (e : Expr) : Cached.unfoldableHeadC fe e = unfoldableHeadF fe.find? e := rfl
+theorem etaCtorShape_eq (fe : FEnv) (e : Expr) : Cached.etaCtorShapeC fe e = etaCtorShapeF fe.find? e := rfl
+
+/-- the record found for the head, in the shape the four helpers need -/
+theorem head_rec {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb x : UInt64} {e : Expr}
+    {F : Name → Option ConstantInfo} (hE : EnvRel nms lits s cb et vb.toNat F) (hs : s.length < 2 ^ 64)
+    (hx : ExIn nms lits s x.toNat e) (h : d46 et cb vb s x ≠ U) :
+    ∃ hd, h45 4294967296 s x = hd ∧ e.getAppArgs.length < 4294967296 ∧
+      ((d46 et cb vb s x = 0 ∧ ∀ c us, e.getAppFn = .const c us → F c = none) ∨
+       ∃ c us ci, e.getAppFn = .const c us ∧ F c = some ci ∧ (d46 et cb vb s x).toNat ≠ 0 ∧
+         HdAt nms lits s cb (d46 et cb vb s x).toNat ci ∧ LsIn nms s (bget s (3 * hd + 2)).toNat us) := by
+  obtain ⟨hd, h1, h2, h3⟩ := d46_ok (cb := cb) (et := et) (vb := vb) hs hx h
+  refine ⟨hd, h1, h2, ?_⟩
+  generalize hg : e.getAppFn = g at h3
+  cases g with
+  | const c us =>
+    obtain ⟨hc, hdv, hls⟩ := h3
+    cases heq : F c with
+    | none =>
+      left; refine ⟨by rw [hdv]; exact f38_none hE hc heq, fun c' us' hh => ?_⟩
+      cases hh; exact heq
+    | some ci =>
+      obtain ⟨hf0, hd'⟩ := f38_hd hE hc heq
+      right; exact ⟨c, us, ci, rfl, heq, by rw [hdv]; exact hf0, by rw [hdv]; exact hd', hls⟩
+  | _ => left; exact ⟨h3, fun c us hh => by cases hh⟩
+
+theorem kind_t {cb : Buf} {f : UInt64} {ci : ConstantInfo} {c : UInt64} (hk : w cb f.toNat = kindCode ci)
+    (h : kindCode ci = c.toNat) : (bget cb f == c) = true :=
+  beq_iff_eq.mpr (UInt64.toNat_inj.mp (by rw [← h]; exact hk))
+
+theorem kind_f {cb : Buf} {f : UInt64} {ci : ConstantInfo} {c : UInt64} (hk : w cb f.toNat = kindCode ci)
+    (h : kindCode ci ≠ c.toNat) : ¬ (bget cb f == c) = true := by
+  intro h0; apply h; rw [← hk]; show (bget cb f).toNat = c.toNat; rw [beq_iff_eq.mp h0]
+
+theorem kind_ne {cb : Buf} {f : UInt64} {ci : ConstantInfo} {c : Nat} (hk : w cb f.toNat = kindCode ci)
+    (hc : c < 2 ^ 64) (h : kindCode ci ≠ c) : (bget cb f == UInt64.ofNat c) = false := by
+  simp only [beq_eq_false_iff_ne, ne_eq]; intro h0
+  apply h; rw [← hk]; show (bget cb f).toNat = c; rw [h0, UInt64.toNat_ofNat_of_lt' hc]
+
+/-- **`i46` is `isCtorAppC`** -/
+theorem i46_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb x : UInt64} {e : Expr}
+    {F : Name → Option ConstantInfo} (hE : EnvRel nms lits s cb et vb.toNat F) (hs : s.length < 2 ^ 64)
+    (hx : ExIn nms lits s x.toNat e) (h : i46 et cb vb s x ≠ U) : (i46 et cb vb s x == 1) = isCtorAppF F e := by
+  unfold i46 at h ⊢; dsimp only at h ⊢
+  have hd : d46 et cb vb s x ≠ U := by intro h0; rw [h0] at h; exact h rfl
+  rw [if_neg (by intro h0; exact hd (beq_iff_eq.mp h0))]
+  obtain ⟨_, _, _, (⟨h0, hn⟩ | ⟨c, us, ci, hg, hF, hf0, hr, _⟩)⟩ := head_rec hE hs hx hd
+  · rw [h0]; simp only [beq_self_eq_true, ite_true]; unfold isCtorAppF
+    split
+    · rename_i c us hg; rw [hn c us hg]; rfl
+    · rfl
+  · rw [if_neg (by intro h0; exact hf0 (by rw [beq_iff_eq.mp h0]; rfl))]
+    unfold isCtorAppF; rw [hg]; simp only [hF]
+    cases ci with
+    | ctorInfo => rw [if_pos (kind_t (c := 4) hr.kd rfl)]; rfl
+    | _ => rw [if_neg (kind_f (c := 4) hr.kd (by simp [kindCode]))]; rfl
+
+/-- **`k46` is `headHintC`'s code** -/
+theorem k46_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb x : UInt64} {e : Expr}
+    {F : Name → Option ConstantInfo} (hE : EnvRel nms lits s cb et vb.toNat F) (hs : s.length < 2 ^ 64)
+    (hx : ExIn nms lits s x.toNat e) (h : k46 et cb vb s x ≠ U) : (k46 et cb vb s x).toNat = hintC (headHintF F e) := by
+  unfold k46 at h ⊢; dsimp only at h ⊢
+  have hd : d46 et cb vb s x ≠ U := by intro h0; rw [h0] at h; exact h rfl
+  rw [if_neg (by intro h0; exact hd (beq_iff_eq.mp h0))]
+  obtain ⟨_, _, _, (⟨h0, hn⟩ | ⟨c, us, ci, hg, hF, hf0, hr, _⟩)⟩ := head_rec hE hs hx hd
+  · rw [h0]; simp only [beq_self_eq_true, ite_true]; unfold headHintF
+    split
+    · rename_i c us hg; rw [hn c us hg]; rfl
+    · rfl
+  · rw [if_neg (by intro h0; exact hf0 (by rw [beq_iff_eq.mp h0]; rfl))]
+    unfold headHintF; rw [hg]; simp only [hF]
+    cases ci with
+    | defnInfo cv v hh =>
+      rw [if_pos (kind_t (c := 1) hr.kd rfl)]
+      have hbd := hr.bd; have hnp := hr.np
+      simp only [ConstantInfo.toConstantVal] at hbd hnp
+      have hg1 := g40_eq (k := 1) hE.lc hbd hnp (by decide)
+      rw [hg1]; exact hr.kf.2.1
+    | _ => rw [if_neg (kind_f (c := 1) hr.kd (by simp [kindCode]))]; rfl
+
+/-- **`u46` is `unfoldableHeadC`** -/
+theorem u46_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb x : UInt64} {e : Expr}
+    {F : Name → Option ConstantInfo} (hE : EnvRel nms lits s cb et vb.toNat F) (hs : s.length < 2 ^ 64)
+    (hx : ExIn nms lits s x.toNat e) (h : u46 et cb vb s x ≠ U) : (u46 et cb vb s x == 1) = unfoldableHeadF F e := by
+  unfold u46 at h ⊢; dsimp only at h ⊢
+  have hd : d46 et cb vb s x ≠ U := by intro h0; rw [h0] at h; exact h rfl
+  rw [if_neg (by intro h0; exact hd (beq_iff_eq.mp h0))] at h ⊢
+  obtain ⟨hdn, hh, _, (⟨h0, hn⟩ | ⟨c, us, ci, hg, hF, hf0, hr, hls⟩)⟩ := head_rec hE hs hx hd
+  · rw [h0]; simp only [beq_self_eq_true, ite_true]; unfold unfoldableHeadF
+    split
+    · rename_i c us hg; rw [hn c us hg]; rfl
+    · rfl
+  · rw [if_neg (by intro h0; exact hf0 (by rw [beq_iff_eq.mp h0]; rfl))] at h ⊢
+    unfold unfoldableHeadF; rw [hg]; simp only [hF]
+    cases ci with
+    | defnInfo cv v hh' =>
+      rw [if_pos (kind_t (c := 1) hr.kd rfl)] at h ⊢
+      have hbd := hr.bd; have hnp := hr.np
+      simp only [ConstantInfo.toConstantVal] at hbd hnp
+      have hlc := hE.lc
+      generalize ho : d46 et cb vb s x = o at hbd hnp hf0 hr h
+      have hm : (bget cb (o + 2)).toNat = cv.levelParams.length := by
+        rw [← hnp]; simpa using rd_off (cb := cb) (o := o) (k := 2) (by omega)
+      generalize hmv : bget cb (o + 2) = m at h hm ⊢
+      split
+      · rename_i hm32
+        have hm' : cv.levelParams.length < 4294967295 := by rw [← hm]; simpa [UInt64.lt_iff_toNat_lt] using hm32
+        rw [hh]
+        obtain ⟨pre, hpre, hLv⟩ := u38_run (nms := nms) s hs 4294967296 (bget s (3 * hdn + 2)) 4294967295 bnew us hls
+          (by decide)
+        rw [hpre, show bnew ++ pre = pre from rfl]
+        have hl := hLv.len; rw [List.length_take, show (4294967295 : UInt64).toNat = 4294967295 from rfl] at hl
+        have hb : (bsize pre).toNat = pre.length := by simp [bsize]; omega
+        have hbe : (bsize pre == m) = (us.length == cv.levelParams.length) := by
+          apply Bool.eq_iff_iff.mpr; simp only [beq_iff_eq]
+          constructor
+          · intro h1; have := congrArg UInt64.toNat h1; rw [hb, hm, hl] at this; omega
+          · intro h1; apply UInt64.toNat_inj.mp; rw [hb, hm, hl]; omega
+        simp only [hbe]; cases (us.length == cv.levelParams.length) <;> rfl
+      · rename_i hc; simp [hc] at h; exact absurd rfl h
+    | _ => rw [if_neg (kind_f (c := 1) hr.kd (by simp [kindCode]))]; rfl
+
+/-- **`e46` is `etaCtorShapeC`** -/
+theorem e46_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb x : UInt64} {e : Expr}
+    {F : Name → Option ConstantInfo} (hE : EnvRel nms lits s cb et vb.toNat F) (hs : s.length < 2 ^ 64)
+    (hx : ExIn nms lits s x.toNat e) (h : e46 et cb vb s x ≠ U) : (e46 et cb vb s x == 1) = etaCtorShapeF F e := by
+  unfold e46 at h ⊢; dsimp only at h ⊢
+  have hd : d46 et cb vb s x ≠ U := by intro h0; rw [h0] at h; exact h rfl
+  rw [if_neg (by intro h0; exact hd (beq_iff_eq.mp h0))] at h ⊢
+  obtain ⟨hdn, hh, hlen, (⟨h0, hn⟩ | ⟨c, us, ci, hg, hF, hf0, hr, hls⟩)⟩ := head_rec hE hs hx hd
+  · rw [h0]; simp only [beq_self_eq_true, ite_true]; unfold etaCtorShapeF
+    split
+    · rename_i c us hg; rw [hn c us hg]; rfl
+    · rfl
+  · rw [if_neg (by intro h0; exact hf0 (by rw [beq_iff_eq.mp h0]; rfl))] at h ⊢
+    unfold etaCtorShapeF; rw [hg]; simp only [hF]
+    cases ci with
+    | ctorInfo cv cnP cnF =>
+      rw [if_pos (kind_t (c := 4) hr.kd rfl)] at h ⊢
+      have hbd := hr.bd; have hnp := hr.np
+      simp only [ConstantInfo.toConstantVal] at hbd hnp
+      have g0 := g40_eq (k := 0) hE.lc hbd hnp (by decide)
+      have g1 := g40_eq (k := 1) hE.lc hbd hnp (by decide)
+      have k0 := hr.kf.1; have k1 := hr.kf.2
+      simp only [ConstantInfo.toConstantVal] at k0 k1
+      rw [show (0 : UInt64).toNat = 0 from rfl, Nat.add_zero, k0] at g0
+      rw [show (1 : UInt64).toNat = 1 from rfl, k1] at g1
+      generalize hnp' : g40 cb (d46 et cb vb s x) 0 = np at h g0 ⊢
+      generalize hnf' : g40 cb (d46 et cb vb s x) 1 = nf at h g1 ⊢
+      split
+      · rename_i hp; split
+        · rename_i hq
+          have hp' : cnP < 4294967296 := by rw [← g0]; simpa [UInt64.lt_iff_toNat_lt] using hp
+          have hq' : cnF < 4294967296 := by rw [← g1]; simpa [UInt64.lt_iff_toNat_lt] using hq
+          obtain ⟨ids, h1, h2⟩ := a45_run (nms := nms) (lits := lits) hs 4294967296 x e bnew hx hlen
+          rw [h1, show bnew ++ ids = ids from rfl]
+          have hl := h2.len; rw [List.length_reverse] at hl
+          have hb : (bsize ids).toNat = ids.length := by simp [bsize]; omega
+          have hsum : (np + nf).toNat = cnP + cnF := by rw [UInt64.toNat_add, g0, g1]; simp; omega
+          have hbe : (bsize ids == np + nf) = (e.getAppArgs.length == cnP + cnF) := by
+            apply Bool.eq_iff_iff.mpr; simp only [beq_iff_eq]
+            constructor
+            · intro h1; have := congrArg UInt64.toNat h1; rw [hb, hsum, hl] at this; exact this
+            · intro h1; apply UInt64.toNat_inj.mp; rw [hb, hsum, hl, h1]
+          simp only [hbe]; cases (e.getAppArgs.length == cnP + cnF) <;> rfl
+        · rename_i hq; simp [hp, hq] at h; exact absurd rfl h
+      · rename_i hp; simp [hp] at h; exact absurd rfl h
+    | _ => rw [if_neg (kind_f (c := 4) hr.kd (by simp [kindCode]))]; rfl
+
 /-- `c39_ok` in the form `constTyAtM` computes (`Expr.instLevelParams`, the cached walk) -/
 theorem c39_ok' {nms : List Name} {lits : List Literal} {s cb et ht : Buf} {vb cp na i l : UInt64} {NN : Nat}
     {F : Name → Option ConstantInfo} {n : Name} {us : List Level} {R : Buf × Buf × UInt64 × UInt64}

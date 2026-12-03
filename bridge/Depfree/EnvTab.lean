@@ -149,6 +149,11 @@ def e46 (et cb : Buf) (vb : UInt64) (s : Buf) (x : UInt64) : UInt64 :=
   if o == 18446744073709551615 then 18446744073709551615
   else if o == 0 then 0
   else if bget cb o == 4 then
-    (if bsize (a45 4294967296 s x bnew) == g40 cb o 0 + g40 cb o 1 then 1 else 0)
+    (let np := g40 cb o 0;
+    let nf := g40 cb o 1;
+    if np < 4294967296 then
+      (if nf < 4294967296 then (if bsize (a45 4294967296 s x bnew) == np + nf then 1 else 0)
+      else 18446744073709551615)
+    else 18446744073709551615)
   else 0
 -- nk:end
