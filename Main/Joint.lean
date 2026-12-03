@@ -119,6 +119,28 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
     ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
+/-- `nano_close_ck` (below, its corollary) from the whole program check `Close.ProgCkN K kf o` (the Bool
+Testing/denotes_real/CloseE2E.lean evaluates), without using the ∀-program lemmas. -/
+theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
+    (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
+    (hemit : emitXs src = .ok o)
+    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
+    {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
+    ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
+      (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
+        Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
+      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
+        compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        Ev (progOf o) [.l inp] mainX (.l v) →
+        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
+        memoryNeeded compiled inp ≤ call.workLength →
+        (∃ finishState, Finishes machine startState call v finishState) ∧
+        DenotesMainV M inp v :=
+  by
+  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
+    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
+
 /-- **The end-to-end theorem at given fuels `K kf`, from the evaluable check `Close.ProgCkE`** (machine-generic;
 `nano_close` below chooses the fuels and needs no program check at all).
 
@@ -165,10 +187,7 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
         memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v :=
-  by
-  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
+  nano_close_ckN V H src hemit hpre (Close.progCkN_of_emit hemit hprog)
 
 /-- **THE END-TO-END THEOREM**: the program hypotheses are exactly `emitXs src = .ok o` (the
 compiler accepts the source) and the one prelude fact `Close.PreludeOk pre envPre`. The fuels are chosen inside: every
@@ -191,11 +210,11 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   exact ⟨kf, nano_close_ck V H src hemit hpre hE⟩
 
-/-- `nano_close_ck` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
-evaluates), without using the ∀-program lemmas. -/
-theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
-    (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
-    (hemit : emitXs src = .ok o)
+/-- `nano_close_loaded_ck` (below, its corollary) from the whole program check `Close.ProgCkN K kf o` (the Bool
+Testing/denotes_real/CloseE2E.lean evaluates), without using the ∀-program lemmas. -/
+theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
+    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
+    (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
     {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
     ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
@@ -204,14 +223,13 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
         Ev (progOf o) [.l inp] mainX (.l v) →
-        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
-        memoryNeeded compiled inp ≤ call.workLength →
+        StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
+        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMainV M inp v :=
-  by
+        DenotesMainV M inp v := by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
+    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
 fact (`PreludeOk`) and the same program-only check; the machine half is `entrySrc_loaded`. -/
@@ -229,10 +247,8 @@ theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp 
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMainV M inp v := by
-  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
+        DenotesMainV M inp v :=
+  nano_close_loaded_ckN V H src hemit hpre (Close.progCkN_of_emit hemit hprog)
 
 /-- **THE END-TO-END THEOREM with a loader contract**: the program hypotheses are exactly `emitXs src = .ok o` (the
 compiler accepts the source) and the one prelude fact `Close.PreludeOk pre envPre`. The fuels are chosen inside: every
@@ -254,27 +270,6 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
         DenotesMainV M inp v := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   exact ⟨kf, nano_close_loaded_ck V H src hemit hpre hE⟩
-
-/-- `nano_close_loaded_ck` from the whole program check `Close.ProgCkN K kf o` (the Bool Testing/denotes_real/CloseE2E.lean
-evaluates), without using the ∀-program lemmas. -/
-theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
-    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
-    (src : List UInt8) {o : List (String × X × X)} (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre)
-    {K kf : Nat} (hprog : Close.ProgCkN K kf o = true) :
-    ∃ M : Model V (Close.envClose envPre kf (Close.renameProg o)), CvalParams M ∧
-      (∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
-      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
-        compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
-        Ev (progOf o) [.l inp] mainX (.l v) →
-        StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
-        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Finishes machine startState call v finishState) ∧
-        DenotesMainV M inp v := by
-  obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-! ## The headline statement (`nano_correct`)
 
