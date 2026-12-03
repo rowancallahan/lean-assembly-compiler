@@ -1,4 +1,4 @@
-import Depfree.HTab
+import Depfree.Intern
 /-! DEPFREE M3a test (NOT a proof): `y31`/`w31` against an association list, random keys, small home range
 (many collisions). Run from bridge/: `lake env lean Depfree/DiffHTab.lean`. -/
 
@@ -27,3 +27,23 @@ def runH (ops c N seed : Nat) : Nat × Nat × Nat := Id.run do
 #eval runH 400 16 400 1
 #eval runH 2000 64 300 7
 #eval runH 2000 256 256 3
+
+/-- `m32` interning: (distinct triples, nodes made, triple/id mismatches, give-ups) -/
+def runM (ops c N seed : Nat) : Nat × Nat × Nat × Nat := Id.run do
+  let mut s : Buf := []; let mut ht : Buf := List.replicate (4 * N) 0; let mut na : UInt64 := 0
+  let mut seen : List ((UInt64 × UInt64 × UInt64) × UInt64) := []
+  let mut r := seed; let mut bad := 0; let mut gu := 0
+  for _ in [0:ops] do
+    r := nx r
+    let k : UInt64 × UInt64 × UInt64 := ((r / 7 % 6).toUInt64, (r / 41 % 5).toUInt64, (r / 301 % 5).toUInt64)
+    let (s', ht', na', v) := m32 s ht na c.toUInt64 k.1 k.2.1 k.2.2
+    if v == 18446744073709551615 then gu := gu + 1; continue
+    s := s'; ht := ht'; na := na'
+    match seen.lookup k with
+    | some v0 => if v0 != v then bad := bad + 1
+    | none => seen := (k, v) :: seen
+    if (bget s (3 * v), bget s (3 * v + 1), bget s (3 * v + 2)) != k then bad := bad + 1
+  (seen.length, na.toNat, bad, gu)
+
+#eval runM 3000 64 300 5
+#eval runM 3000 128 128 11

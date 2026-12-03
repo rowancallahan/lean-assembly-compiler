@@ -1111,7 +1111,20 @@ contents after the call.
 * Helpers: the inversion lemmas `ExAt.bvar_inv`/`fvar_inv`/`proj_inv`. They are needed because those
   constructors carry an arena word as data, so a second `cases` cannot unify the two nodes.
 
-**Next (step 3): `mk`, the interning constructor.** Then step 4, the port.
+**Step 3 DONE: `m32`, the interning constructor** (`Intern.lean`, about 130 lines).
+* `m32 s ht na c t a b` returns `(arena, table, count, id)`. It returns the old id on a hit; on a miss it appends
+  the node and writes the table.
+* Joint invariant `ArI c N s ht na` (`AI` + table `Inv` + "the table maps each node's triple to its id, and
+  nothing else").
+* `m32_ok`: unless it gives up, `ArI` is kept, the old arena is a prefix, and the id is a node `< na'` with triple
+  `(t, a, b)`. `ArI.hc` gives `HC`. Standard axioms. `emitXs` accepts.
+* `DiffHTab.runM`: 150 distinct triples → 150 nodes, 0 mismatches.
+* LESSON (the OOM): never let a `let r := m32 …` or a `change` expose `m32`'s literal-fuel `y31 4294967296` to
+  defeq. The kernel tried to evaluate it, and Lean was OOM-killed (exit 137). Instead, state results through an
+  equation `hr : m32 … = r`, `simp only [m32, hj] at hr` after generalizing the `y31` call, then `subst hr` per
+  branch.
+
+**Next: step 4, the port.**
 * `mk` looks up `(t, a, b)` with `y31`: a hit returns the old id; a miss appends the node and `w31`s it.
 * Joint invariant `ArI s na ht`, with `M (Tri v) = some v` for `v < na`, and `M key = some v → v < na ∧ Tri v = key`.
   HC is a corollary.
