@@ -37,7 +37,8 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   intro σ2 h2
   have hxa : W.x.drop (A.i + 3) = a.ser ++ (b.ser ++ rest) :=
     drop_hdr (hdr := [5, sl.toUInt64, w.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_trans (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) hxa)
+  apply reach_trans (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxa)
   intro σ3 ⟨F1, ev, hca, h3⟩
   apply reach_trans (ph1_let_val h3 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (ev := ev) rfl
     (by simp [Fr.set]) (by simp [Fr.set]; omega) (by simp [Fr.set]; omega))
@@ -46,7 +47,8 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   apply reach_trans (ph2_next h4 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (by simp [Fr.set]))
   intro σ5 h5
   have hxb : W.x.drop (A.i + 3 + a.ser.length) = b.ser ++ rest := by rw [← List.drop_drop, hxa, List.drop_left]
-  apply reach_trans (hb _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp) hxb)
+  apply reach_trans (hb _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxb)
   intro σ6 ⟨Fb, eb, hcb, h6⟩
   apply reach_trans (ph1_let_body h6 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (eb := eb) rfl
     (by simp [Fr.set]))

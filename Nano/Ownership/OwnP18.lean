@@ -46,7 +46,8 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   -- then-branch
   have hxt : W.x.drop (A.i + 2 + (serL [a, b]).length) = t.ser ++ (e.ser ++ rest) := by
     rw [← List.drop_drop, hx1, List.drop_left]; simp
-  apply reach_trans (ht _ σ3.1 σ3.2.1 σ3.2.2 (e.ser ++ rest) h3 rfl (by simp) hxt)
+  apply reach_trans (ht _ σ3.1 σ3.2.1 σ3.2.2 (e.ser ++ rest) h3 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨[], by simp⟩) hxt)
   intro σ4 ⟨Ft0, et, hct, h4⟩
   apply reach_trans (ph1_if_then h4 rfl (Φ0 := A.Φ) (r := (r1.set 5 r1.vb).set 7 A.sn.length) rfl (by simp [Fr.set, a1])
     (by simp [Fr.set, hc1]) (sn0 := A.sn) (S := F2) rfl (by simp [Fr.set]) (pre := A.es) (et := et) rfl
@@ -59,7 +60,8 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   intro σ6 h6
   have hxe : W.x.drop (A.i + 2 + (serL [a, b]).length + t.ser.length) = e.ser ++ rest := by
     rw [← List.drop_drop, hxt, List.drop_left]
-  apply reach_trans (he _ σ6.1 σ6.2.1 σ6.2.2 rest h6 rfl (by simp) hxe)
+  apply reach_trans (he _ σ6.1 σ6.2.1 σ6.2.2 rest h6 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨kt, by simp⟩) hxe)
   intro σ7 ⟨Fe0, ee, hce, h7⟩
   apply reach_trans (ph1_if_else h7 rfl (Φ0 := A.Φ) (r := ((((r1.set 5 r1.vb).set 7 A.sn.length).set 6
     (A.es ++ et).length).set 2 3).set 5 (A.es ++ kt).length) rfl (by simp [Fr.set, a1]) (by simp [Fr.set])
