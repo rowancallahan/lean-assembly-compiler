@@ -36,22 +36,41 @@ def RootP (W : WCx) (A : AS) (b : Nd) (σ : SB) : Prop :=
   ∃ F' e, (∀ F'' ks, tr F' e = some (F'', ks) → rootR W.oc A.F b = some ks) ∧
     St W σ.1 σ.2.1 σ.2.2 { A with i := A.i + b.ser.length, F := F', es := A.es ++ e, ph := 1 }
 
-theorem sim_root {W : WCx} {b : Nd} (hb : WFN b) (hnl : ∀ z st, b ≠ .loop z st) {A : AS} {s f v : Buf}
-    {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hx : W.x.drop A.i = b.ser ++ rest) :
+/-- `sR` is not read by the walk, only by the spec -/
+theorem St_sR {W : WCx} (x : Option (List Nat)) {s f v : Buf} {A : AS} (h : St W s f v A) : St { W with sR := x } s f v A := h
+
+theorem St_sR' {W : WCx} (x : Option (List Nat)) {s f v : Buf} {A : AS} (h : St { W with sR := x } s f v A) : St W s f v A := h
+
+theorem it_sR {W : WCx} (x : Option (List Nat)) : ∀ (k : Nat) (σ : SB), it { W with sR := x } k σ = it W k σ
+  | 0, σ => rfl
+  | k + 1, σ => by rw [it, it]; exact it_sR x k _
+
+theorem Reach_sR {W : WCx} (x : Option (List Nat)) {σ : SB} {P : SB → Prop} (h : Reach { W with sR := x } σ P) : Reach W σ P := by
+  obtain ⟨k, h1, h2⟩ := h
+  refine ⟨k, fun j hj => ?_, ?_⟩
+  · have := h1 j hj; rw [it_sR] at this; exact this
+  · rw [it_sR] at h2; exact h2
+
+theorem SI_none_nil {Φ : List Fr} {es : List Nat} (hΦ : Φ = []) (fr : Fr) (hc : fr.c ≠ 1) : SI none (Φ ++ [fr]) es := by
+  subst hΦ; intro r hr; simp at hr; subst hr; exact fun h => hc h.2
+
+theorem sim_root {W : WCx} (hsR : W.sR = none) {b : Nd} (hb : WFN b) (hnl : ∀ z st, b ≠ .loop z st) {A : AS} {s f v : Buf}
+    {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hΦ : A.Φ = []) (hx : W.x.drop A.i = b.ser ++ rest) :
     Reach W (s, f, v) (RootP W A b) := by
+  have hSI : SI W.sR A.Φ A.es := by rw [hsR, hΦ]; intro r hr; simp at hr
   have hd : Reach W (s, f, v) (Done W A b) := by
     cases b with
     | const c => exact sim_const hSt hp c hx
     | loc s0 w0 => exact sim_loc hSt hp hb.1 hb.2 hx
-    | bin _ a b => exact sim_bin (sim_all W a hb.1) (sim_all W b hb.2) hSt hp hx
+    | bin _ a b => exact sim_bin (sim_all W a hb.1) (sim_all W b hb.2) hSt hp hSI hx
     | ite _ a b t e =>
-      exact sim_ite (sim_all W a hb.1) (sim_all W b hb.2.1) (sim_all W t hb.2.2.1) (sim_all W e hb.2.2.2) hSt hp hx
-    | letE _ _ a b => exact sim_let (sim_all W a hb.2.2.1) (sim_all W b hb.2.2.2) hb.1 hb.2.1 hSt hp hx
-    | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp hx
-    | call _ as => exact sim_call (sim_allL W as hb.2) hSt hp hb.1 hx
-    | prim _ as => exact sim_prim (sim_allL W as hb.2.2) hSt hp hb.1 hb.2.1 hx
+      exact sim_ite (sim_all W a hb.1) (sim_all W b hb.2.1) (sim_all W t hb.2.2.1) (sim_all W e hb.2.2.2) hSt hp hSI hx
+    | letE _ _ a b => exact sim_let (sim_all W a hb.2.2.1) (sim_all W b hb.2.2.2) hb.1 hb.2.1 hSt hp hSI hx
+    | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp hSI hx
+    | call _ as => exact sim_call (sim_allL W as hb.2) hSt hp hSI hb.1 hx
+    | prim _ as => exact sim_prim (sim_allL W as hb.2.2) hSt hp hSI hb.1 hb.2.1 hx
     | loop z st => exact absurd rfl (hnl z st)
-    | cont e => exact sim_cont (sim_all W e hb) (fun cs he => by subst he; exact sim_allL W cs hb) hSt hp hx
+    | cont e => exact sim_cont (sim_all W e hb) (fun cs he => by subst he; exact sim_allL W cs hb) hSt hp hSI hx
   apply reach_mono hd
   intro σ ⟨F', en, hc, hσ⟩
   refine ⟨F', en, fun F'' ks htr => ?_, hσ⟩
@@ -76,7 +95,7 @@ theorem o31_rloop {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A
     show (u 10 == u 8) = false from rfl, show (u 10 == u 9) = false from rfl, show (u 10 == u 10) = true from rfl,
     show (u [].length == u 0) = true from rfl, Bool.false_eq_true, if_false, if_true]
 
-theorem sim_rloop {W : WCx} {z st : Nd} (hz : WFN z) (hs : WFN st) {A : AS} {s f v : Buf} {rest : List UInt64}
+theorem sim_rloop {W : WCx} (hsR : W.sR = none) {z st : Nd} (hz : WFN z) (hs : WFN st) {A : AS} {s f v : Buf} {rest : List UInt64}
     (hSt : St W s f v A) (hp : A.ph = 0) (hΦ : A.Φ = []) (hF : A.F = List.replicate W.ns false)
     (hx : W.x.drop A.i = (Nd.loop z st).ser ++ rest) : Reach W (s, f, v) (RootP W A (.loop z st)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
@@ -90,7 +109,7 @@ theorem sim_rloop {W : WCx} {z st : Nd} (hz : WFN z) (hs : WFN st) {A : AS} {s f
   intro σ2 h2
   have hxz : W.x.drop (A.i + 1) = z.ser ++ (st.ser ++ rest) :=
     drop_hdr (hdr := [10]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_trans (sim_all W z hz _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) hxz)
+  apply reach_trans (sim_all W z hz _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) (by rw [hsR]; exact SI_none_nil hΦ _ (by simp [Fr.set])) hxz)
   intro σ3 ⟨Fz0, ez, hcz, h3⟩
   apply reach_trans (ph1_loop_z h3 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (ez := ez) rfl
     (by simp [Fr.set]))
@@ -99,20 +118,30 @@ theorem sim_rloop {W : WCx} {z st : Nd} (hz : WFN z) (hs : WFN st) {A : AS} {s f
   apply reach_trans (ph2_loop h4 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]))
   intro σ5 h5
   have hxs : W.x.drop (A.i + 1 + z.ser.length) = st.ser ++ rest := by rw [← List.drop_drop, hxz, List.drop_left]
-  apply reach_trans (sim_all W st hs _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp) hxs)
+  apply reach_trans (Reach_sR (some kz) (sim_all { W with sR := some kz } st hs _ σ5.1 σ5.2.1 σ5.2.2 _ (St_sR (some kz) h5) rfl
+    (by simp) (by
+      simp only [SI]
+      rw [hΦ]; simp only [List.nil_append, List.head?_cons]
+      refine ⟨_, rfl, ?_, ?_, ?_, ?_, ?_⟩
+      · simp [Fr.set]
+      · simp [Fr.set]
+      · simp [Fr.set]
+      · simp [Fr.set]; have := hkz.1; omega
+      · simp only [Fr.set]
+        rw [List.take_of_length_le (by simp; have := hkz.1; omega), List.drop_left' (by simp)]) hxs))
   intro σ6 ⟨Fs0, es0, hcs, h6⟩
+  have h6 := St_sR' _ h6
   apply reach_trans (ph1_loop_s h6 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (kz := kz)
     (es := es0) (by simp) (by simp [Fr.set]) (by simp [Fr.set]; omega) (by simp [Fr.set]))
-  intro σ7 ⟨Fs, ks, k, hts, hj, h7⟩
-  have hks := tr_len' _ _ _ _ hts
+  intro σ7 ⟨Fs, ks, hts, hks, h7⟩
+  have hks' := tr_len' _ _ _ _ hts
   apply reach_mono (ph2_pop h7 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]))
   intro σ8 h8
-  refine ⟨Fs, k, fun F'' ks' htr => ?_, ?_⟩
-  · have hk1 := join_le hj hkz.2 hks.2
-    rw [tr_id Fs k hk1] at htr; simp at htr; obtain ⟨-, rfl⟩ := htr
+  refine ⟨Fs, kz, fun F'' ks' htr => ?_, ?_⟩
+  · rw [tr_id Fs kz hkz.2] at htr; simp at htr; obtain ⟨-, rfl⟩ := htr
     have hcz' : chk W.oc z (List.replicate W.ns false) = some (Fz0, ez) := hcz
-    have hcs' : chk W.oc st (List.replicate W.ns false) = some (Fs0, es0) := hcs
-    simp only [rootR, hF, hcz', Option.bind_some, htz, hcs', hts, hj]
+    have hcs' : chk { W.oc with selfR := some kz } st (List.replicate W.ns false) = some (Fs0, es0) := hcs
+    simp only [rootR, hF, hcz', Option.bind_some, htz, hcs', hts, if_pos hks]
   · have e1 : A.i + (Nd.loop z st).ser.length = A.i + 1 + z.ser.length + st.ser.length := by simp [Nd.ser]; omega
     rw [e1, hΦ]; rw [hΦ] at h8; exact h8
 
