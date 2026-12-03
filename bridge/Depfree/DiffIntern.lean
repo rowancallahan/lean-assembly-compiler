@@ -1,4 +1,4 @@
-import Depfree.ExprIntern
+import Depfree.ILPIntern
 /-! DEPFREE M3a step 4 differential test (NOT a proof): `x34` (interning port of `x21`) against con-leche, on
 arenas built by an INTERNING encoder (every node through `m32`). Checks the result, the prefix property, and the
 arena invariants HC (unique triples), Pad, Ord, Srt on the whole result arena. -/
@@ -199,6 +199,34 @@ def diff (cnt depth : Nat) : Nat × Nat × Nat := Id.run do
       if u then und := und + 1 else if g then ok := ok + 1 else bad := bad + 1
   (ok, bad, und)
 
+/-- `x37` against `instantiateLevelParams` -/
+def run37 (e : Expr) (ks : List Name) (us : List Level) : Bool × Bool := Id.run do
+  let (_, st) := (encE (.app (.sort .zero) (.bvar 3))).run a0
+  let mut st := st
+  let mut ub : Buf := []
+  for u in us do
+    let (i, st') := (encL u).run st; st := st'; ub := ub ++ [i.toUInt64]
+  let kb : Buf := ks.map fun n => (nms.idxOf n).toUInt64
+  let (x, (s0, h0, n0)) := (encE e).run st
+  let (b, _, nb, y) := x37 kb ub s0 h0 n0 C x.toUInt64
+  if y == Depfree.U then return (false, true)
+  let ok := invOk s0 n0.toNat && b.take s0.length == s0 && b.length == 3 * nb.toNat && invOk b nb.toNat &&
+    decE b 100000 y.toNat == some (e.instantiateLevelParams ks us)
+  (ok, false)
+
+def diff37 (cnt depth : Nat) : Nat × Nat × Nat := Id.run do
+  let mut ok := 0; let mut bad := 0; let mut und := 0; let mut r := 777
+  for _ in [0:cnt] do
+    let (e, r1) := genE depth r; r := r1
+    let (u1, r1) := genL 2 r; r := r1
+    let (u2, r1) := genL 2 r; r := r1
+    for (ks, us) in [([nmU, nmV], [u1, u2]), ([nmV], [u1]), ([nmU, nmV], [Level.succ (.param nmU), .param nmV]),
+        ([nmU], [.max (.param nmV) (.param nmU)]), ([], [])] do
+      let (g, u) := run37 e ks us
+      if u then und := und + 1 else if g then ok := ok + 1 else bad := bad + 1
+  (ok, bad, und)
+
 end DiffIntern
 
 #eval DiffIntern.diff 3000 6
+#eval DiffIntern.diff37 3000 6
