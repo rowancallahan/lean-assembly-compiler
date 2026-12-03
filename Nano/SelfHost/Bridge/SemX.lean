@@ -272,8 +272,9 @@ theorem semAtF_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
 
 theorem oD_dfltF : oD dfltF = dflt := rfl
 
-/-- **forgetting the kind gives E's semantics** -/
-theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := by
+/-- **forgetting the kind gives E's semantics**, at every depth and at the call's own depth -/
+theorem oD_semAt_both (P : PC) (ds : List DefA) (k : Nat) :
+    oD (semAtF P ds k) = semAt P ds k ∧ ∀ j, oD (semAtDF P ds k j) = semAtD P ds k j := by
   induction k using Nat.strongRecOn with
   | _ k ih =>
     have hD : ∀ j, oD (semAtDF P ds k j) = semAtD P ds k j := by
@@ -284,20 +285,25 @@ theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semA
         intro n
         simp only [scAt, scW]
         by_cases h : n < k
-        · simp only [h, dite_true, if_true, ih n h]
-        · simp only [h, dite_false, if_false, oD_dfltF]; split <;> rfl
+        · simp only [h, dite_true, ite_true, (ih n h).1]
+        · simp only [h, dite_false, ite_false, oD_dfltF]; split <;> rfl
       | succ j ihj =>
         rw [semAtDF, semAtD_succ, oD_def, oW_sv]
         intro n
         simp only [scW]
         by_cases h : n < k
-        · simp only [h, dite_true, if_true, ih n h]
+        · simp only [h, dite_true, ite_true, (ih n h).1]
         · by_cases e : n = k
-          · subst e; simp only [h, dite_false, if_false, if_true, ihj]
-          · simp only [h, e, dite_false, if_false, oD_dfltF]
+          · subst e; simp only [h, dite_false, ite_false, ite_true, ihj]
+          · simp only [h, e, dite_false, ite_false, oD_dfltF]
+    refine ⟨?_, hD⟩
     funext xs sp H
     rw [semAt_eq, ← hD]
     show toO (semAtF P ds k xs sp H) = toO (semAtDF P ds k (depthU xs) xs sp H)
     rw [semAtF_eq]
+
+theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := (oD_semAt_both P ds k).1
+theorem oD_semAtD (P : PC) (ds : List DefA) (k j : Nat) : oD (semAtDF P ds k j) = semAtD P ds k j :=
+  (oD_semAt_both P ds k).2 j
 
 end Templates
