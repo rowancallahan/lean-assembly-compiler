@@ -1552,7 +1552,12 @@ Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS n
 **k48 ownership (by eye, since B2 cannot parse G5 yet).** Two patterns, fixed in the next commit:
 * `a` used whole after `let (mt, r0) := a; …` destructured it (ops 1-proj, 3, 5, 6, 10): replaced by the tuple
   `(mt, s, ht, na, v)`. That is definitionally the same: `k48_ok` is stated on the tuple.
-* op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` now comes before `let r`.
+* op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` and its `U` test now come before `let r`.
+Mechanical check (coordinator's pointer): `Testing/depfree/own/b2g5_k48.sh` runs keep_round1_g5's G5 B2.bin on nk + k48
+and bisects by op arm on FAIL. It found one more case: op 10's give-up `(mt, s, ht, na, U)` sat after `let r := c40 … s …`.
+Now `m` is tested before `c40`. **b2g5_k48.sh: PASS** (provisional until the G5 B2 is merged to green). `lake build
+Depfree` green, `k48_ok` standard axioms. DiffKnot: 2,299 agree, 0 differ, 0 memo mismatches. Standing checks from now
+on: b2_nk.sh, b2g5_k48.sh, nk_fe.sh --check, the diff suite, axioms.
 Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s ht na c (bget s …) (bget s …)` are fine.
 
 **HANDOFF (DEPFREE-10 → next): M3c, infer of literals (not started; design first).**
