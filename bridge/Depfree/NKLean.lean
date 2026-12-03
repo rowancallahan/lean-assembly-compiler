@@ -5,7 +5,7 @@ gen_leannk.py on 4.35.0-rc3, as `ExprLeanC.defs` for C; TRUSTED step of EXPR.md 
 re-runs `emitXs` stage by stage (one check of the whole run exceeds memory): lex (chunk by chunk, `NKLex`),
 desugar (identity, C's `ds_id`), tokens, one `pDef` step
 per def (`chkDef`, chained by C's `SrcLink.pDefs_step`), the numeral check, the emitter and the final checks. -/
-import Depfree.NKEmit
+import Depfree.NKNum
 import Depfree.NKLex
 import Nano.Lexer.DsTok
 import Nano.Lexer.MainTokWF
@@ -113,10 +113,8 @@ theorem s_lex : lexAll (src.length + 1) src = some ws := by
   have c1 := lex_cons lx1 nl1 c2
   have c0 := lex_cons lx0 nl0 c1
   exact lex_fuel c0 (by simp only [src, List.length_append]; omega)
-theorem s_tok : tokens ws = some toks := by decide +kernel
 theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel
 theorem s_len : ws.length < 2 ^ 24 := by decide +kernel
-theorem s_nonil : DsSpec.noNilLet (ws.length + 1) ws = true := by decide +kernel
 /-- the words desugar to themselves (no `match`; C's `ds_id`) -/
 theorem s_ds : DsSpec.ds ws = some ws :=
   DsSpec.ds_id (tokL_of_tokens (lexes_tokWF (lexAll_sound s_lex)) s_tok) s_nomatch s_len s_nonil
@@ -456,7 +454,6 @@ theorem hG : toks.length + 1 - 83 + 83 = toks.length + 1 := by decide +kernel
 theorem s_parse : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (D82, L0) := by
   have h := ch0 (toks.length + 1 - 83); rw [hG] at h; rw [hF]; exact h
 theorem s_main : D82.getLast?.map isMain = some true := by decide +kernel
-theorem s_num : NumSpec.numOkP L0 = true := by decide +kernel
 theorem s_names : ((defs.map (·.1)).eraseDups.length ≠ (defs.map (·.1)).length ∨ (defs.map (·.1)).any reserved = true) = False := by
   simp only [eq_iff_iff, iff_false]; decide +kernel
 theorem s_namesB : namesB defs = true := by decide +kernel
