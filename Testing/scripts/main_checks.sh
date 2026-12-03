@@ -74,6 +74,9 @@ s_fuzz_lean() {
 }
 s_fuzz_qemu() { REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_fuzz_j() {
+  python3 $N/build_jarm.py   # the J -> ARM translator (as test_jarm.sh): B2 compiles it into the gate's native dir
+  qemu-riscv64 "$W/gate/na/shim_rv" $V/B2.bin < $N/jarm_input.txt > "$W/gate/na/jarm_rv.bin" 2>/dev/null
+  [ -s "$W/gate/na/jarm_rv.bin" ] || { echo "B2 rejects the J -> ARM translator"; exit 1; }
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
