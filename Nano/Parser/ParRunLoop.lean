@@ -2,6 +2,7 @@
 `arrows_spec`: the state types (`tyAtom`/`stateTy` loop, 61/74) are `pArrows`; the def row grows by `stAdd` per state. -/
 import Nano.Parser.ParRunHdr
 import Nano.Parser.ParRunSelf
+import Nano.Parser.ParRunDefs
 set_option backward.isDefEq.respectTransparency false
 namespace ParRun
 open ParSpec
@@ -22,8 +23,8 @@ theorem expr_star {n md : Nat} {ks : List Frame} {st fin : St} {cx : Cx} (hmd : 
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧
       Stop 0 st'.toks ∧ ShNN v.sh ∧
-      (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-        ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) ∧
+      (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+        ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks → pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) ∧
       Star (.expr 0 md :: ks, st) (ks, st') := by
   obtain ⟨X, n1, n2, hn, e1, e2⟩ := StarN.split (k := [.expr 0 md]) (ks := ks) h
   obtain ⟨v, st', n', hn', hP, hlt, h3, hS, hNN, hV⟩ := (expr_specs n1).2.2.2 md [] _ X cx hmd e1 hc hnn
@@ -536,6 +537,25 @@ theorem loopNode_toNd {sh : Option Sh} {z s : RN} (hz : z.isInp = false) (hs : s
 theorem pTy_nat (f : Nat) (r : List Tok) : pTy (f + 2) (.k 35 :: .k 17 :: r) = some (.sh .nt, .k 17 :: r) := by
   simp [pTy, pTyAtom]
 
+/-- the `.defs` step accepts only the end of the input or the next `def` (never an operator / `)` / comma) -/
+theorem defs_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.defs :: ks, st) ([], fin)) : opNext st.toks = false := by
+  match n, h with
+  | 0, h => exact absurd h.zero_nil.1 (by simp)
+  | n + 1, h =>
+  obtain ⟨k, st1, hs, _⟩ := h.head
+  simp only [stepF] at hs
+  split at hs
+  · cases hs
+  · split at hs
+    · rename_i he; rw [he]; rfl
+    · rename_i x r he; rw [he]; rfl
+    · cases hs
+
+/-- the end of a def body: the run continues at `.defs`, so no operator follows -/
+theorem defEnd_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.defEnd :: ks, st) ([], fin)) : opNext st.toks = false := by
+  obtain ⟨z, n', _, _, _, _, _, _, _, h2⟩ := defEnd_tail h
+  simpa using defs_opNext h2
+
 /-- **fuel-loop def** (61/73/74/75/76/1/77/76/1/79): from `def name :` (at `Nat →`) to `defEnd` -/
 theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {name : List Nat} {r : List Tok}
     (h : StarN n (.tyAtom :: .afterColon :: ks, st) ([], fin)) (ht : st.toks = .k 35 :: .k 17 :: r)
@@ -620,7 +640,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     exact ⟨hfuel p hp, by rw [← e]; exact (hts t ht').1, by rw [← e]; exact (hts t ht').2⟩
   have hZe : ∀ e ∈ envZ, e.2.2 ≠ .fuel ∧ psCode e.2.2 ≠ .nt := fun e he =>
     let h := hpsP _ (mkEnv_mem _ _ _ _ henvZ e he).1; ⟨h.1, h.2.1⟩
-  have hc0 : CxRel S3 ⟨defs, envZ.reverse, none⟩ := by
+  have hc0 : CxRel S3 { defs := defs, env := envZ.reverse, self := none } := by
     refine cxRel_arm hD hd3 (fun x bd hx => ?_) (fun x bd hx => ?_) (fun x => ?_) (fun _ _ h => by cases h) (fun h => ?_)
     · rw [hb3] at hx; exact (toBd_typed (pre := []) (by simp) (by simpa using hx)).1
     · rw [hb3] at hx; exact (toBd_typed (pre := []) (by simp) (by simpa using hx)).2
@@ -672,16 +692,17 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have := hfrS e.1 (mkEnv_mem _ _ _ _ henvS e he).2
     rw [heq] at this; simp [findB, nbBd] at this
   have hname : C.name = name := by rw [hfname, hcur]; rfl
-  have hc1 : CxRel S6 ⟨defs, (nb, 0, .fuel) :: envS.reverse, some (name, stateKinds false ts)⟩ := by
+  have hc1 : CxRel S6 { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, stateKinds false ts), sres := trRes res } := by
     refine cxRel_arm hD hd6 (fun x bd hx => ?_) (fun x bd hx => ?_) (fun x => ?_) (fun sn sps h => ?_) (fun _ => ?_)
     · rw [hb6] at hx; exact (toBd_typed (pre := [nbBd nb]) (by simp [nbBd]) (by simpa using hx)).1
     · rw [hb6] at hx; exact (toBd_typed (pre := [nbBd nb]) (by simp [nbBd]) (by simpa using hx)).2
     · rw [hb6]; exact env_step nb envS hSe hSn x
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact hfresh
     · refine ⟨stateKinds false ts, by rw [hc6]; simp [hname], fun e => by rw [e] at hpsl; simp at hpsl, ?_, ?_,
-        sk_nont false ts (fun t ht => (hts t ht).1)⟩
+        sk_nont false ts (fun t ht => (hts t ht).1), ?_⟩
       · rw [hc6]; simp [hP]
       · intro i hi; rw [hc6]; simp only [hP, List.tail_cons]; exact hinp i hi
+      · rw [hc6]
   have hrows6 : rows S6 = rows S3 := by simp [rows, hd6, hc6, hd3, hc3]
   have hnn6 : CxNN S6 := by
     refine ⟨fun bd hbd => ?_, fun d hd => by rw [hrows6] at hd; exact hnn3.2 d hd⟩
@@ -719,8 +740,8 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   have hnoi := nodeOK_noInp (by decide) hvt'.self
   have hzi : z.isInp = false := hnoi z (by simp)
   have hsi : s'.isInp = false := hnoi s' (by simp)
-  obtain ⟨tz, htz, _, hpz⟩ := hsp4 (hvt'.kid (by simp))
-  obtain ⟨tsx, htsx, _, hps⟩ := hsp7 (by rw [hrows6]; exact hvt'.kid (by simp))
+  obtain ⟨tz, htz, _, _, hpz⟩ := hsp4 (hvt'.kid (by simp))
+  obtain ⟨tsx, htsx, _, _, hps⟩ := hsp7 (by rw [hrows6]; exact hvt'.kid (by simp))
   have hzs : z.sh = some (trRes res) := by rw [hz, hcur4]
   have hss : s'.sh = some (trRes res) := by rw [hs7sh, hcur7]
   refine ⟨{ name, params := .fuel :: stateKinds false ts, res := trRes res, resLst := false, npw := 1 + ((stateKinds false ts).map Ps.width).foldl (· + ·) 0 }, rfl, ?_, ?_, ?_, ?_, ?_, ?_, fun f hf => ?_⟩
@@ -745,9 +766,10 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     · rfl
     · obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hq; exact (hpsP p' hp').2.2
   · have hA := hpA f (by omega)
-    have hZ := hpz f (by rw [ht3]; omega)
+    have hZ := hpz f (by rw [ht3]; omega) (by simp [Gd])
     rw [ht3, hn3] at hZ
-    have hS := hps f (by rw [ht6]; omega)
+    have hno7 : opNext S7.toks = false := by simpa using defEnd_opNext h10
+    have hS := hps f (by rw [ht6]; omega) (fun ⟨_, h, _⟩ => by rw [hno7] at h; cases h)
     rw [ht6, hn6] at hS
     rw [ht]
     simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, if_false, hA, Option.bind_some, List.reverse_append,
@@ -762,8 +784,8 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hnpw : C.npw = 1 + List.foldl (fun x1 x2 => x1 + x2) 0 (List.map Ps.width (stateKinds false ts)) := by
       rw [hfn, foldl_add_eq_sum]
     rw [hnpw] at hZ
-    simp only [show ((0 : Nat) == 1) = false from rfl] at hZ
-    simp only [show ((1 : Nat) == 1) = true from rfl] at hS
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at hZ
+    simp only [tlS, hno7, show ((1 : Nat) == 1) = true from rfl, Bool.not_false, Bool.and_self] at hS
     have hedZ : zn.eraseDups.length = zn.length := by rw [eraseDups_of_nodup hndZ]
     have hndS' : (nb :: sn).Nodup := by
       refine List.nodup_cons.mpr ⟨fun hx => ?_, hndS⟩

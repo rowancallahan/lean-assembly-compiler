@@ -199,9 +199,9 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
   dsimp only at hval
   have inv := Star.inv hstar ⟨by simp [ArenaInv, hS.arena, hS.vals], by simp [CntInv, hS.arena]⟩
   dsimp only at inv
-  have hA : st'.arena = nodes z := by rw [inv.1, hP.vals, hS.vals]; simp
+  have hA : ∀ m ∈ nodes z, m ∈ st'.arena := fun m hm => inv.1.mem_iff.mpr (by rw [hP.vals, hS.vals]; simpa using hm)
   have hall : ∀ m ∈ nodes z, cntOK m = true ∧ nodeOK (st'.defs ++ [st'.cur]) m = true := fun m hm =>
-    ⟨inv.2 m (by rw [hA]; exact hm), List.all_eq_true.mp hval m (by rw [hA]; exact hm)⟩
+    ⟨inv.2 m (hA m hm), List.all_eq_true.mp hval m (hA m hm)⟩
   obtain ⟨ty, hTy, _, hpE⟩ := hV (fun u hu => by have := (hall u hu).2; rw [hP.defs, hP.cur] at this; exact this)
   have hwords := words_body hall
   have hfr' : findDef dis x = none := by
@@ -544,9 +544,9 @@ theorem defs_spec (hLS : LoopStep) : ∀ (n : Nat) {st fin : St} {dis : List Def
           dsimp only at hval
           have inv := Star.inv hsL ⟨by simp [ArenaInv], by simp [CntInv]⟩
           dsimp only at inv
-          have hA : st''.arena = nodes z := by rw [inv.1, hv]; simp
+          have hA : ∀ m ∈ nodes z, m ∈ st''.arena := fun m hm => inv.1.mem_iff.mpr (by rw [hv]; simpa using hm)
           have hall : ∀ m ∈ nodes z, cntOK m = true ∧ nodeOK (st''.defs ++ [st''.cur]) m = true := fun m hm =>
-            ⟨inv.2 m (by rw [hA]; exact hm), List.all_eq_true.mp hval m (by rw [hA]; exact hm)⟩
+            ⟨inv.2 m (hA m hm), List.all_eq_true.mp hval m (hA m hm)⟩
           obtain ⟨di, hn, hp, hres, hnpw, hi, hnt, ⟨hrn, hpn⟩, hpd⟩ := hVT (fun u hu => (hall u hu).2) hcap1 hcap2
           have hwords := words_body hall
           refine ⟨di, { id := dis.length, npw := st''.cur.npw, nslots := st''.nx, kind := 1, nres := di.res.width, body := z.toNd },

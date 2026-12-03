@@ -54,7 +54,7 @@ theorem body_spec {n : Nat} {ks : List Frame} {st fin : St} {cx : Cx} {w : Sh} (
     refine ⟨r4, v, st', n2, by omega, ht, hw, by simpa [bodyRow, hty] using hP,
       hs0.trans (by simpa using Star.append (.defEnd :: ks) e1.toStar), e2, by simpa [bodyRow, hty] using e1.toStar,
       hNN, hS, fun hvt => ?_⟩
-    obtain ⟨ty, h4, h5, h6⟩ := hV (by simpa [bodyRow, hty, rows] using hvt)
-    exact ⟨ty, h4, h5, fun f hf => by simpa using h6 f (by simpa using hf)⟩
+    obtain ⟨ty, h4, h5, _, h6⟩ := hV (by simpa [bodyRow, hty, rows] using hvt)
+    exact ⟨ty, h4, h5, fun f hf => by simpa [tlS] using h6 f (by simpa using hf) (by simp [Gd])⟩
 
 end ParRun
