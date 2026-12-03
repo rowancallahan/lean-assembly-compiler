@@ -3,6 +3,7 @@ at most 2^20 bytes: one work bound `R` (uniform in the work base and in Gen's de
 returns `Sem`'s outcome; and at every work size, the kinded outcome is ok (agreeing with `Sem`), room, or cap exactly
 when `Sem` caps. -/
 import Nano.SelfHost.Bridge.MainConvF7
+import Nano.Parser.SelfOKP
 import Nano.Run.NdTop
 
 namespace NanoMain
@@ -31,7 +32,7 @@ theorem gen_R {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesPro
     cases e with
     | stuck => exact absurd hS (parsed_not_stuck hp κC x)
     | cap =>
-      obtain ⟨R, hR⟩ := main_capR p sigs Ks x hTy hO hK2 hil κC hκ hS
+      obtain ⟨R, hR⟩ := main_capR p sigs Ks x hTy hO hK2 hil κC hκ (ParSpec.refParse_selfOK hp) hS
       exact ⟨R, fun T base len h8 h2 h3 => ⟨fun y hy => (by cases hy),
         fun _ => hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) base len rfl rfl rfl rfl h8 h2 h3⟩⟩
 
@@ -45,6 +46,6 @@ theorem gen_all {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesP
     (semAtF P p (p.length - 1) [] sp H = .error .cap ∧ Sem κC p x = .error .cap) := by
   obtain ⟨sigs, hTy⟩ := refParse_ty hp
   obtain ⟨Ks, hO, hK2⟩ := hL
-  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) sp H h8 hhb
+  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) (ParSpec.refParse_selfOK hp) sp H h8 hhb
 
 end NanoMain

@@ -376,14 +376,35 @@ theorem pair_other_c {cs : List Na} (hc : cs.length ≠ 2) : EPc cx (.pair cs) :
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case_c {i : Nat} {as : List Na} (ih : APc cx as) : EPc cx (.call i as) := by
+theorem call_case_c {i : Nat} {as : List Na} (ih : APc cx as) (iht : ∀ a0 rest, as = a0 :: rest → APc cx rest) :
+    EPc cx (.call i as) := by
   intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  have hd := CQ_def (List.mem_of_getElem? h1)
+  split at h
+  · -- G5 self-call
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      simpa [allC_apps, allC, hd] using iht a0 rest rfl _ _ _ h2
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  have hd := CQ_def (List.mem_of_getElem? h1)
   simpa [allC_apps, allC, hd] using ih _ _ _ h2
 
 theorem nil_case_c (lst : Bool) : EPc cx (.nil lst) := by
@@ -507,7 +528,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
   | .pair [] => pair_other_c (by simp)
   | .pair [_] => pair_other_c (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other_c (by simp)
-  | .call _ as => call_case_c (args_cq as)
+  | .call _ as => call_case_c (args_cq as) (fun _ rest h => by subst h; exact args_cq rest)
   | .prim _ as => prim_case_c (args_cq as)
   | .nil l => nil_case_c l
   | .loop z s => loop_case_c z s
@@ -708,11 +729,9 @@ theorem selfOk_inst (nS : String) : ∀ (c : X) (k e : Nat), k < e → selfOk nS
     have : e - 1 + 1 = e := by omega
     rw [this]; exact h2
 
-/-- no `.call` of the body is to a def named like the loop itself -/
-def ncall (cx : ExprSpec.Cx) (i : Nat) : Bool :=
-  match cx.defs[i]? with
-  | none => true
-  | some d => nameS d.name != cx.self.1
+/-- (G5) calls to a def named like the loop need no exclusion: `emit` turns exactly those into the self form
+(`emitSelf`, tested by name), so `emit_sk` treats both branches itself; kept (vacuous) for the `nsc` plumbing -/
+def ncall (_cx : ExprSpec.Cx) (_i : Nat) : Bool := true
 
 mutual
 def nsc (cx : ExprSpec.Cx) : Na → Bool
@@ -1110,16 +1129,43 @@ theorem pair_other_s {cs : List Na} (hc : cs.length ≠ 2) : EPs cx (.pair cs) :
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.call i as) := by
+theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) (iht : ∀ a0 rest, as = a0 :: rest → APs cx rest) :
+    EPs cx (.call i as) := by
   intro hn bs d exp x os hbs h
   simp only [nsc, Bool.and_eq_true] at hn
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d' <;> rw [h1] at h <;> simp only at h
   · cases h
+  split at h
+  · rename_i hq
+    -- G5 self-call: `apps (.c self) (.bv fuel :: xs)`
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      have hfd := findB_fuel hbs
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      rw [hfi] at hfd; cases hfd
+      rcases hb : bs[d]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d'.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      have := iht a0 rest rfl (by simp only [nscL, Bool.and_eq_true] at hn; exact hn.2.2) _ _ _ _ hbs h2
+      show selfOk cx.self.1 (ExprSpec.apps (.c (nameS d'.name) []) (.bv d :: xs)) d = true
+      rw [hq]
+      exact selfOk_call cx.self.1 d xs this
+  rename_i hq
   rcases h2 : args cx bs d'.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  have hc : (nameS d'.name != cx.self.1) = true := by
-    have := hn.1; simpa [ncall, h1] using this
+  have hc : (nameS d'.name != cx.self.1) = true := by simpa using hq
   refine sk_apps (by simpa [selfOk] using hc) ?_
   exact ih hn.2 _ _ _ _ hbs h2
 
@@ -1241,7 +1287,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
   | .pair [] => pair_other_s hN (by simp)
   | .pair [_] => pair_other_s hN (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other_s hN (by simp)
-  | .call _ as => call_case_s hN (args_sk as)
+  | .call _ as => call_case_s hN (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
   | .prim _ as => prim_case_s hN (args_sk as)
   | .nil l => nil_case_s hN l
   | .loop z s => loop_case_s hN z s

@@ -186,7 +186,9 @@ theorem exc_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       simp only at hlP hfc hfb
       obtain ⟨hArgs, -, -⟩ := fin_args hR1 hE1 hr1 hS1 hM1 hfc hfb hlP (fun i e he => by simpa using hok i e he)
       exact hDC _ hd σ1 va r1.1 r1.2 hA1 h81 hb1 ((evL_ok hC tl env hE.ty).2 va el) hArgs ef
-    · cases hc
+    · split at hc
+      · rename_i hsR; rw [hW.1] at hsR; cases hsR
+      · cases hc
 
 mutual
 /-- **value mode, every node**: `ev` stopping with `cap` ⇒ E's kinded semantics reports `cap` given enough room -/

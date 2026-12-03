@@ -409,12 +409,13 @@ def v104b (h : Buf) (a b : UInt64) : Buf :=
               else
                 let j := (bget h 22) - 1;
                 if j == (bget h 12) then
-                  if b == 1 then
-                    if (bget h 30) == 1 then
+                  if (bget h 30) == 1 then
+                    if b == 1 then
                       let h := v1 h 46 (0) (0);
                       h
                     else
-                      bset h 0 0
+                      let h := v1 h 46 (1) (0);
+                      h
                   else
                     bset h 0 0
                 else
@@ -739,6 +740,8 @@ def v123 (h : Buf) (a b : UInt64) : Buf :=
   else
     v5 h (9) (a - 512) (0) (v92 (a - 512)) (0) (b)
 
+/-- a self-call of the loop being defined (after its name): the fuel binder, then the state arguments.  a = 0 (tail position):
+`v125` decides; a = 1 (G5, not tail position): CALL of this def with `LOCAL 0 1` (the fuel slot) first, of the def's result shape -/
 def v124 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h (d11 + (bget h 3) + 0)) == 14 then
     let z40 := (bget h 4);
@@ -752,17 +755,48 @@ def v124 (h : Buf) (a b : UInt64) : Buf :=
         let h := v86 16777216 h z40;
         let f := bget h 12;
         let j := bget h (d7+8*f+6) - 1;
-        let h := v1 h 54 f j;
-        let h := v1 h 47 f j;
-        let h := v1 h 44 f j;
-        h
+        if a == 0 then
+          let h := v1 h 54 f j;
+          let h := v1 h 47 f j;
+          let h := v1 h 44 f j;
+          h
+        else
+          let h := v5 h 2 0 1 4 0 0;
+          let h := v1 h 48 f (j + 1);
+          let h := v1 h 47 f j;
+          let h := v1 h 44 f j;
+          h
       else
         bset h 0 0
   else
     bset h 0 0
 
+/-- G5: 1 iff, after any `)` from token `p`, a binary operator or a tuple comma follows -/
+def v208 : Nat → Buf → UInt64 → UInt64
+  | 0, h, p => 0
+  | n + 1, h, p =>
+    if p < bget h 7 then
+      let t := bget h (d11 + p);
+      if t == 7 then v208 n h (p + 1) else if y8 t == 0 then (if t == k40 then 1 else 0) else 1
+    else 0
+
+/-- the end of a self-call in tail position (`a` = this def, `b` = its state count): CONTINUE of the states (one bare, else a
+state tuple); G5: when an operator or a comma follows (after any `)`, `v208`) the call is an operand or a tuple field, not a
+tail call (ParSpec re-parses it with `tl = false`): `CALL a (LOCAL 0 1, states)` (the fuel LOCAL becomes the first child),
+rejected when every state is the input (the tail parse needs a payload) -/
 def v125 (h : Buf) (a b : UInt64) : Buf :=
   let w := bget h (d7+8*a+3);
+  if v208 16777216 h (bget h 3) == 1 then
+    if b == 0 then bset h 0 0 else
+    let x := bget h (d3 + (bget h 8) - b);
+    let h := v5 h 2 0 1 4 0 0;
+    let h := v5 h 8 a (b + 1) w 0 (b + 1);
+    if v205 16777216 h x b 0 == b then bset h 0 0 else
+    let z := (bget h 9) - 1;
+    let l := z - 1;
+    let h := bset h (d5 + 8*z + 5) l;
+    bset h (d5 + 8*l + 7) x
+  else
   let h := if b == 1 then h else v5 h 6 b 0 0 0 b;
   v5 h 11 0 0 w 1 1
 

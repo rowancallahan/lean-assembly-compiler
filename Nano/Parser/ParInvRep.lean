@@ -126,4 +126,22 @@ def ArenaRep (h : Buf) (arena vals : List RN) : Prop :=
     (∀ k1 k2, k1 < vals.length → k2 < vals.length → opAt h k1 = opAt h k2 → k1 = k2) ∧
     (∀ k1 k2, k1 < vals.length → k2 < vals.length → k1 ≠ k2 → ∀ v, v ∈ I (opAt h k1).toNat → v ∉ I (opAt h k2).toNat)
 
+open ParRun in
+/-- `ArenaRep` with its witness `I` named -/
+def ArenaRepI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) : Prop :=
+  (bget h 9).toNat = arena.length ∧ arena.length ≤ 16384 ∧ (bget h 8).toNat = vals.length ∧ vals.length ≤ 4096 ∧
+    (∀ u (hu : u < arena.length), RNRep h u.toUInt64 (arena[u]'hu) (I u) ∧ (I u).Nodup ∧ ∀ v ∈ I u, v.toNat < arena.length) ∧
+    (∀ k (hk : k < vals.length), let r := opAt h (vals.length - 1 - k)
+      ∃ hr : r.toNat < arena.length, arena[r.toNat]'hr = vals[k]'hk ∧ ∀ u, u < arena.length → r ∈ I u → r.toNat = u) ∧
+    (∀ k1 k2, k1 < vals.length → k2 < vals.length → opAt h k1 = opAt h k2 → k1 = k2) ∧
+    (∀ k1 k2, k1 < vals.length → k2 < vals.length → k1 ≠ k2 → ∀ v, v ∈ I (opAt h k1).toNat → v ∉ I (opAt h k2).toNat)
+
+open ParRun in
+theorem ArenaRepI.rep {h : Buf} {arena vals : List RN} {I : Nat → List UInt64} (r : ArenaRepI h arena vals I) : ArenaRep h arena vals := by
+  obtain ⟨a, b, c, d, e, f, g, i⟩ := r; exact ⟨a, b, c, d, I, e, f, g, i⟩
+
+open ParRun in
+theorem ArenaRep.exI {h : Buf} {arena vals : List RN} (r : ArenaRep h arena vals) : ∃ I, ArenaRepI h arena vals I := by
+  obtain ⟨a, b, c, d, I, e, f, g, i⟩ := r; exact ⟨I, a, b, c, d, e, f, g, i⟩
+
 end ParInv

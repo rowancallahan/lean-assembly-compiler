@@ -229,11 +229,25 @@ theorem defSF_mo {p nl : Nat} {Sb : SemWX} (hb : ∀ env, MoX (Sb env)) (args : 
 /-- **room stability of E's kinded semantics**: an outcome other than `room` is the same with more stack room -/
 theorem semAtF_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (args : List UInt64), MoX (semAtF P ds k args)
   | k, args => by
-    rw [semAtF]
-    refine defSF_mo (svF_mo _ _ (fun n a => ?_) _) args
-    split
-    · exact semAtF_mo P ds n a
-    · exact fun _ _ _ _ _ _ => rfl
+    -- G5: at every self-call depth
+    have hD : ∀ j a, MoX (semAtDF P ds k j a) := by
+      intro j
+      induction j with
+      | zero =>
+        intro a; rw [semAtDF]
+        refine defSF_mo (svF_mo _ _ (fun n b => ?_) _) a
+        split
+        · exact semAtF_mo P ds n b
+        · exact fun _ _ _ _ _ _ => rfl
+      | succ j ih =>
+        intro a; rw [semAtDF]
+        refine defSF_mo (svF_mo _ _ (fun n b => ?_) _) a
+        split
+        · exact semAtF_mo P ds n b
+        · split
+          · exact ih b
+          · exact fun _ _ _ _ _ _ => rfl
+    rw [semAtF_eq]; exact hD _ args
 termination_by k => k
 
 end NanoMain

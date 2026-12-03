@@ -41,8 +41,10 @@ structure WCx where
   rs : List (List Nat)
   K : List Nat
   npw : Nat
+  /-- G5: in a loop's step arm, the zero arm's result kinds (= `OwnSpec.Cx.selfR`); else none -/
+  sR : Option (List Nat)
 
-def WCx.oc (W : WCx) : OwnSpec.Cx := ⟨W.ps, W.rs, W.K, W.npw⟩
+def WCx.oc (W : WCx) : OwnSpec.Cx := ⟨W.ps, W.rs, W.K, W.npw, W.sR⟩
 abbrev WCx.ns (W : WCx) : Nat := W.K.length
 
 /-- abstract walk state -/

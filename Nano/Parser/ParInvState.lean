@@ -38,7 +38,7 @@ def FrameArgs (h : Buf) (arena : List RN) : Frame → UInt64 → UInt64 → Prop
   | .argAtom, _, _ => True
   | .args c k, a, b => a = calleeW c ∧ b.toNat = k
   | .mkCallN c d, a, b => a = calleeW c ∧ b.toNat = d
-  | .selfArgs, _, _ => True
+  | .selfArgs nt, a, _ => a = b01 nt
   | .argCheck c k, a, b => a = calleeW c ∧ b.toNat = k
   | .mkCall c n, a, b => a = calleeW c ∧ b.toNat = n
   | .shiftNum op, a, _ => a.toNat = op

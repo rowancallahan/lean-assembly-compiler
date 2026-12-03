@@ -43,6 +43,22 @@ Statements unchanged. Interface change: `A64Sem.cmpbr` takes `c < 4 ∨ c = 11`,
 GA_arm, B2_arm, rv2arm binaries; root tests SelfInQuiet/SelfInPath/AuditSpace follow the +3 def shift. Native A64 encoder
 (JArm) still rejects `blt` (kind 0).
 
+A3/A4 (`/`, `%`; keep_round1_backend-divxor → -armdiv 1566a610 → -bridgediv 71056c0d, all on green): alu ops 9/10,
+RV `divu`/`remu` with zero guard, ARM DeepMind `udiv` (rv2arm `blk_div`/`blk_rem`, native `n_div`/`n_rem`), bridge Close
+side for ops 8–10. Sail ARM frozen at 051035f0 (see Trusted base).
+
+**rc3 migration (green 74d23956 = merge of keep_round1_gatefix b9790bd5 and keep_round1_rc3 16233746, tree = 16233746;
+final f6cd68d8).** The whole repo is on Lean 4.35.0-rc3 (root, Main, bridge, Arm/apc, Arm/model; Arm/sail frozen on
+4.34.1); RV model = keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`, MANIFEST 171/171). Owner
+decisions (ROADMAP "Standing decisions"): follow con-leche's Lean version; the emitter tracks elaboration. Changes:
+- UInt64 `==` elaborates via `Std.PreorderPackage.toBEq … _private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`:
+  `ExprSpec.beqInstU`, EmitStr phrase, bridge `instBU`/GenIte/Close/Gen simp sets, TinyG `beq_u64_pkg` (tinyg 2892
+  constants), LeanC regenerated (CData, Cert, SrcLink, self_S, B2.bin unchanged).
+- Trusted `trName` folds `trComp` (Trusted base); Close `deqB` fuel 13 → 19; InferN instance fuel 40.
+- `Cert.sem_C` axioms gain `Classical.choice` from rc3 core (review_axioms.txt note, TRUST.md "Axioms on rc3").
+- bridge/: legacy Mini spikes (Cmp, Ite, IteNat, Final*, …, TopC) parked in non-default lib `BridgeLegacy`.
+- selfhost_gate.sh step() no longer masks `set -e` (keep_round1_gatefix): gate PASS lines before b9790bd5 are not evidence.
+
 ## Green: verified
 
 Criteria: `lake build BridgeReal`; CloseE2E (PreOk, ProgCkN, ProgCkE true on all 16 programs); `lake build Joint`;
@@ -94,6 +110,20 @@ reproduced, `PreludeOk` accepted (2836 constants), `PreOk` true. Earlier, at 555
 Testing/TRUST.md. Not exported/checked by con-leche: `nano_theorem*`, `nano_correct_lean` (added after f9ee5129; thin
 wrappers of the checked theorems, kernel- and leanchecker-checked at 5d2cffd6).
 
+**rc3 (keep_round1_rc3, merged as green 74d23956)**:
+- PIPE-14 at 9cb51abc (clean): CloseE2E 16/16, PreOk true; `lake build Joint JointLean` 1033 jobs; `Joint.*` finals std
+  axioms; `leanchecker --fresh Joint` / `JointLean` exit 0. `lake build BridgeReal` failed only at FullG4 (simp set lacked
+  `instBU`), fixed at fe9e558e; then BridgeReal 815 jobs, Bridge, NanoExpr, NanoC, BridgeC build (HALT, and the coordinator
+  clean on rc3: 0 errors, 0 sorry).
+- S5 at 9bbd92ce (clean, no local patches): JointCloseDM 1374 jobs; `joint_close_dm`, `nano_correct_dm`, `nano_theorem_dm`
+  std axioms; `leanchecker --fresh JointCloseDM` and `--fresh Joint` exit 0; `REEXPORT=1 check_prelude.sh` ACCEPTED
+  (2892 constants, 2500 declarations), PreOk true. JointCloseSail not built (frozen).
+- Slot 6 (SLOT6-RC3b) at 9bbd92ce (deps dc3e7a5e, MANIFEST 171/171): clean full root `lake build` exit 0 (864 jobs,
+  0 errors, 0 sorry); `Nano.Expr.CLean`, `Nano.Tests.SelfInQuiet`, `SelfInPath`, `AuditSpace`, `SelfInWitness` exit 0
+  (674 jobs); review_axioms: only diff `Cert.sem_C` +Classical.choice, re-pinned exactly at 9cb51abc (root Lean unchanged
+  since 9bbd92ce; HALT's local check there "OK: 8 theorems").
+- Self-host (HALT, fixed gate): selfhost_gate.sh fix/gen/arm/cross/subset/ast all PASS (B2 unchanged, sha 5ac95b7e…;
+  cross 14 sources × 3 hosts × 2 compilers); test_arm.sh 74/74 OK.
 Earlier clean 5-step runs on this line: 7cd3f66b, 6bf0ed36, 555b8bcf, 85b82374.
 The `ExprSpec.emit.eq_def` rejection once reported at 445450a4 was a stale incrementally built `Correct.olean`; it does
 not reproduce on a clean build.
@@ -229,8 +259,28 @@ other numeric component occurs in the emitted names).
 
 ## Checks after each merge
 
+**MAIN CHECKS (owner, 2026-12-03): the merge gate.** `Testing/scripts/main_checks.sh [WORKDIR]` (env: `SEED` default
+20261203, `NV`/`NM`/`NQ`/`NJ`/`ND` fuzz sizes, `ROOT=1` slot-6 root targets here, `ARM=1` JointCloseDM here). Steps and
+commands:
+1. `joint`: Main/ `lake build Joint JointLean`; `#print axioms` of Joint.nano_close, nano_close_loaded, nano_correct,
+   nano_correct_loaded, nano_theorem, nano_theorem_loaded, nano_correct_lean, ev_exists = [propext, Classical.choice,
+   Quot.sound]. `leanchecker`: `lake env leanchecker --fresh Joint`, `--fresh JointLean`. `arm` (S5):
+   `lake -f lakefile-arm.toml build JointCloseDM`, `leanchecker --fresh JointCloseDM`. `root` (slot 6): `lake build`,
+   `lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness`,
+   `Testing/scripts/review_axioms.sh`.
+2. `selfhost`: `Testing/scripts/selfhost_gate.sh` (fix, gen, arm, cross, subset, ast).
+3. `fuzz_lean`: `fuzz_syntax.py DIR SEED NV NM` + `lean_check.py DIR SEED`; `fuzz_qemu`: `qfuzz.py SEED NQ WORK 3`
+   (REFPKG = repo root); `fuzz_j`: `FAM=gen fuzz_jarm.py SEED NJ WORK`, `divrem_j.py NA ND SEED`.
+4. `leanc`: `XOUT=true lean_side.sh OUT self_S_input.txt` + `gen_leanc.py` = Nano/Expr/LeanC.lean byte for byte;
+   Main/ `lake build Nano.Expr.CLean`. `nk_lean`: DEPFREE (SKIP until its checker is in the tree).
+The older list below stays as the minimum per-merge build set.
+
 - `lake build BridgeReal` (bridge/), `lake build Joint` (Main/)
 - `#print axioms Joint.nano_close`, `Joint.nano_close_loaded` = propext, Classical.choice, Quot.sound
 - `lake env lean ../Testing/denotes_real/CloseE2E.lean` from bridge/: PreOk, ProgCkN, ProgCkE true on all programs
 - `lake env leanchecker --fresh Joint` (Main/)
-- Main/JointCloseDM.lean, JointCloseSail.lean: S5, on the 4.35 ARM packages
+- Main/JointCloseDM.lean: S5, Main/lakefile-arm.toml (JointCloseSail frozen at 051035f0, not rebuilt)
+- Testing/scripts/selfhost_gate.sh (needs qemu-riscv64/qemu-aarch64 on PATH; symlink the -static binaries if only those
+  exist) and Testing/nano/v2self/arm/test_arm.sh
+- Slot 6 (root package, RV model): full `lake build`, Nano.Expr.CLean, SelfInQuiet/AuditSpace/SelfInPath/SelfInWitness,
+  Testing/scripts/review_axioms.sh
