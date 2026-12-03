@@ -3,6 +3,18 @@
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
 "Needs" = what the compiler lacks today (see `Testing/notes/ARRAYS.md` for the current language).
 
+## END GOAL (owner, 2026-12-03): the self-checking loop
+1. nano's compiler compiles itself (fixed point B3 = B2): DONE.
+2. that self-compiled compiler compiles the checker `nk` (b2_nk.sh): DONE.
+3. the compiled `nk` type-checks the export of the compiler's own correctness theorems (`nano_theorem` and the others), with no Lean elaborator or con-leche at run time.
+
+Milestones, in order:
+- (a) compiled nk runs, and matches #eval nk and con-leche byte-for-byte on the diff inputs plus a light fuzz, on RV and ARM;
+- (b) nk checks the prelude (L1). Needs M3–M6 and an input-limit raise to ~16–64 MB (a Spec change, owner);
+- (c) nk checks a lean-align proof: `bandDoublingAlign_equals_getBestAlignment` is ~2,764 decls, est. 13–22 MB; see KSW_EXPORT_SIZE.md;
+- (d) nk checks the compiler's own theorems (L3). The export was 777 MB / 41,839 decls when measured on 2026-11-30. Re-measure after the SIMPLIFY import-closure cut. Needs streaming input (Spec, owner) and memory reclamation (memory work).
+Standing DEPFREE checks: b2_nk.sh (compiled compiler compiles nk), nk_fe.sh --check (our elaborator = Lean's on nk), the differential tests vs con-leche, and (from (a)) compiled-nk = #eval = con-leche with a light fuzz.
+
 ## Invariants (owner, 2026-11-21) — every change must keep both
 1. Strict Lean compatibility: nano's language is a subset of Lean's. Every program nano accepts, Lean accepts with the
    same results (fuzz: nano-accepts ⇒ Lean-accepts and agrees; any violation is a FAIL).
