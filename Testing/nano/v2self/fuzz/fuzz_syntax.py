@@ -220,7 +220,9 @@ def render_new(rng, prog, ns, rate):
                 tv = trivia(rng)
                 s.append(bcomment(rng) if inarm and (tv.endswith("\n")) else tv)
         # Lean's offside rule: after a line break, indent past every `match` / `|` column seen so far in the def
-        txt, col, hi = "", 0, 0
+        # (columns count from the line start, the modifiers' prefix included; nano ignores columns: a known gap, TRUST.md)
+        pre = " ".join(mods) + ("\n" if mods and rng.random() < 0.5 else " ")
+        txt, col, hi = "", len(pre) - pre.rfind("\n") - 1, 0
         for piece in s:
             if txt and not txt.endswith("\n"): txt += " "; col += 1
             if piece in ("match", "|"): hi = max(hi, col)
@@ -230,7 +232,7 @@ def render_new(rng, prog, ns, rate):
                 pass
             if txt.endswith("\n"):
                 txt += " " * (hi + 2); col = hi + 2
-        lines.append(" ".join(mods) + ("\n" if mods and rng.random() < 0.5 else " ") + txt)
+        lines.append(pre + txt)
     lines.append(" ".join(LOOP))
     if sec: lines.append("end")
     if rng.random() < 0.8: lines.append(f"end {ns}")

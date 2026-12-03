@@ -105,6 +105,13 @@ fuzz_syntax (programs nano accepted and Lean rejects).
    value's field, `wlF`, field by field) waits and has a literal-only leaf (`wl`) is rejected, e.g.
    `let v := match b with …; match (a, 10 - v) with …` (a desugared `match` discriminant: Lean defaults the 10 first).
    nano cannot tell a desugared `match` from a plain `let`, so `let w := 10 - v` (v late) is rejected too.
+Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
+inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
+`let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
+**Known strictness gap (LAYOUT, open):** nano's lexer drops columns, so it accepts programs that Lean's offside rules
+reject, e.g. a later match arm `|` at a column left of the first arm's (`matchAlts` is `many1Indent`). Repro and planned
+fix (column tracking in Lex2/LexSpec + a Dsg check): Testing/notes/ROADMAP.md "Next front-end job: LAYOUT strictness".
+The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumP4
 (`u87_ok`, `shR`), NumP27 (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).
 
