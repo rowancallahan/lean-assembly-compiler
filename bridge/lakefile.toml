@@ -16,8 +16,8 @@ rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
 name = "NanoExpr"
 srcDir = ".."
 roots = ["Nano.Expr.ExprSpec", "Nano.Expr.Correct", "Nano.Expr.EvalEmit"]
-# the 24-module import closure (lake only builds modules a lib claims)
-globs = ["Nano.Codegen.BufL", "Nano.Codegen.Gen", "Nano.Expr.Correct", "Nano.Expr.Eval", "Nano.Expr.EvalEmit", "Nano.Expr.EvalLeaf", "Nano.Expr.ExprSpec", "Nano.Lexer.Dsg", "Nano.Lexer.DsSpec", "Nano.Lexer.Lex2", "Nano.Lexer.Lex2Sound", "Nano.Lexer.Lex2Spec", "Nano.Lexer.MainTokWF", "Nano.Lexer.ParTokWF", "Nano.Main.Chain", "Nano.Main.Prelude", "Nano.Main.Sem", "Nano.Ownership.Own", "Nano.Ownership.OwnSpec", "Nano.Parser.NumC", "Nano.Parser.NumSpec", "Nano.Parser.Par1", "Nano.Parser.ParInv", "Nano.Parser.ParSerLen", "Nano.Parser.ParSpec"]
+# the 25-module import closure (lake only builds modules a lib claims)
+globs = ["Nano.Codegen.BufL", "Nano.Codegen.Gen", "Nano.Expr.Correct", "Nano.Expr.Eval", "Nano.Expr.EvalEmit", "Nano.Expr.EvalLeaf", "Nano.Expr.ExprSpec", "Nano.Lexer.Dsg", "Nano.Lexer.DsSpec", "Nano.Lexer.Lex2", "Nano.Lexer.Lex2Sound", "Nano.Lexer.Lex2Spec", "Nano.Lexer.MainTokWF", "Nano.Lexer.ParTokWF", "Nano.Main.Chain", "Nano.Main.Prelude", "Nano.Main.Sem", "Nano.Main.SemCore", "Nano.Ownership.Own", "Nano.Ownership.OwnSpec", "Nano.Parser.NumC", "Nano.Parser.NumSpec", "Nano.Parser.Par1", "Nano.Parser.ParInv", "Nano.Parser.ParSerLen", "Nano.Parser.ParSpec"]
 
 # the bridge itself
 [[lean_lib]]
