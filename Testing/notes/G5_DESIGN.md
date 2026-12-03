@@ -1,0 +1,255 @@
+# G5 — non-tail self-recursion on fuel (design, before coding)
+
+Branch keep_round1_g5 from green faf8704b. Owner decision 2026-12-03: G5 next; memory work after it.
+
+## 0. Summary
+
+- **What G5 adds.** A fuel loop's step arm may call itself anywhere an expression may appear, not only in tail position:
+  `| n + 1, x, a => f n x a + f n x (a + 1)`. Plain defs still cannot recurse, and mutual recursion stays out.
+- **No Spec/ change.** The statements' text is unchanged.
+  - `memoryNeeded` is compiler-defined (`spaceC` = `Msp`, the least work size with which main never runs out of
+    room), so deeper stacks only raise it.
+  - Three trusted definitions are extended conservatively. Each gives the same value on every program accepted
+    today (§4, §9 D4):
+    - `ParSpec`/`emitXs` (the front end) accept more programs.
+    - `NanoMain.Sem`, read by the `NoCap` hypothesis, gets a meaning for the new call form.
+    - `OwnSpec` (internal) admits it.
+- **Probe result: the "hard part" holds.** The X Lean's `eq_def` gives for a non-tail def, translated by the bridge's
+  existing `Gen.genDef` (`Nat.rec`, self-call ↦ `ih`, already position-independent), passes:
+  - every CloseE2E conjunct;
+  - `GenOkF`;
+  - `con-leche --verified` (§3).
+
+  No new con-leche mechanism is needed.
+- **The machine level needs no new J instruction.** A non-tail self-call is an ordinary CALL (`jal ra` to the def's own
+  start), so the RV and DeepMind-ARM step proofs are untouched (§7).
+- **The work is in three places:**
+  - the depth-indexed self meaning in `Sem` and in the template semantics `semAt`;
+  - the inductions that become (def, fuel)-lexicographic: `eval_emit`, the program run theorem, `main_room`;
+  - the front end (ParSpec, Par1 + `parserSound`, `emitXs`) and the bridge's ∀-program lemmas.
+
+## 1. Surface syntax and what the front end accepts
+
+Accepted (new):
+- In the step arm of a fuel loop `f : Nat → S… → R`, the application `f n e1 … ek` may appear in ANY expression
+  position: operand, `if` condition operand, `let` value, tuple field, call/prim argument. `n` must be the fuel
+  binder of that arm, i.e. the predecessor; the arity and shapes are those of `f`'s parameters.
+- Several self-calls per expression are allowed (`fb n (a-1) + fb n (a-2)`).
+
+Unchanged:
+- A tail self-call is still CONTINUE, so it runs in the same frame with no stack growth.
+- The zero arm cannot call `f`: there is no predecessor binder there.
+- Rejected, with `#guard`s added to ParSpec's reject list:
+  - a self-call whose first argument is not the fuel binder (`f (n+1) …`, `f 3 …`, `f k …`);
+  - a self-call in a plain (non-loop) def;
+  - a call to a later def (mutual recursion);
+  - a fuel binder used as data.
+
+IR (no new tag): a non-tail self-call becomes `CALL k (LOCAL 0 1, e1', …)`.
+- `k` is the current def's own id, and `LOCAL 0 1` is the fuel slot, which already holds the predecessor.
+- The input argument is dropped as for every call.
+- The arity check "Σ args = callee npw" holds as is.
+- The tail case keeps producing CONTINUE.
+
+## 2. Lean elaboration and the Expr channel
+
+- **Lean.** Checked with `lean_side.sh` on rc3 for `lr` (two self-calls in a `+`) and `fb` (`if … else fb n (a-1) +
+  fb n (a-2)`).
+  - Both are structural recursion on the first Nat argument (brecOn).
+  - `getUnfoldEqnFor? (nonRec := false)` gives exactly today's loop form:
+    `λ Nat S…, Nat.casesOn (λ Nat, R) #k Z (λ Nat, S)`, with the self-calls `f #0 args` in operand position.
+  - No well-founded recursion and no extra fuel parameter.
+- **Emitter (`ExprSpec.emitXs`).** The CONTINUE case already emits `apps (.c f) (.bv fuel :: args)`. The new case
+  emits the same X from `.call k (loc 0 1 :: as)` when `k` is the current def. It has shape `some cx.res` (a value)
+  instead of `none`. Changes:
+  - `Cx` knows the self id;
+  - `args` maps `loc 0 1` against the fuel parameter to `.bv fi`.
+- **X form.** For the probe's v2 the X equals Lean's `eq_def` term exactly: the same term apart from whitespace and quote
+  escaping, compared by printing both.
+- **`LeanC`.** It changes only if C's own source uses G5; C will not (§8).
+
+## 3. con-leche `Denotes` (probed first)
+
+`Testing/denotes_real/G5Probe.lean` (run from bridge/) takes the emitted `loop` program and rewrites `lr`'s step
+body by hand:
+- v1: `lr n x a + 1`;
+- v2: `lr n x a + lr n x 1` (Lean's term, §2).
+
+Results (rc3, green faf8704b):
+
+| check | v1 | v2 |
+|---|---|---|
+| `loopCkB` (the Bool hypotheses of `loop_def_step`/`loop_eqs_step`) | true | true |
+| CloseE2E: deqB, orig, hd, allSuf, thmOk, kb, `ProgCkN`, `ProgCkE` | all true | all true |
+| `GenOkF`, `progOkB` | true | true |
+| `con-leche --verified` on the written stream (`lr`, `m`, `lr.zero`, `lr.succ`, `m.eq`) | accepted 2493 | accepted 2493 |
+
+Why it works:
+- `Close/Loop` stores a loop as `Nat.rec (λ _. Π ps, R) z' (λ k ih ps. s') fuel ps`, with `Gen.remap` turning every
+  self-call `n k` into `ih`.
+- `ih : Π ps, R`, so a self-call is well typed at any position.
+- `loop_def_step`/`loop_eqs_step` are proved over abstract minor bodies, and the generic hypotheses (`hwz`, `hws`: no
+  fuel in the bodies; `SuccTyped`) do not mention tail position.
+
+What remains is proof-level: the ∀-program lemmas that derive these Bools for EVERY `emitXs` output must accept a
+self-call node in value position (§9 B-tasks).
+
+## 4. Ev / Sem
+
+- **`Ev` (Nano/Expr/Correct.lean): no change.** `Ev.call` looks the callee up by name in the whole program (`P.lookup n`)
+  and is inductive, so a def can already call itself. A self-call's value is the def at the smaller fuel.
+- **`Sem` (Nano/Main/Sem.lean): extended conservatively.** `Ctx.defs` gets a self entry. Self-calls are answered at a
+  depth bounded by the fuel, so everything stays a total structural definition:
+
+  ```lean
+  def defMeanR (inp κ) (ms : List (List W → Except Stop (List W))) (d : DefA) :
+      Nat → List W → Except Stop (List W)
+    | 0     => defMean inp κ (ms ++ [fun _ => .error .stuck]) d
+    | j + 1 => defMean inp κ (ms ++ [defMeanR inp κ ms d j]) d
+  def depthOf : List W → Nat | .w n :: _ => n.toNat + 1 | _ => 0
+  def defMeanX inp κ ms d : List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthOf ps) ps
+  -- means: ms ++ [defMeanX inp κ ms d]   (was defMean)
+  ```
+
+  - **Stability.** If every self-call in `d` is `call |ms| (loc 0 1 :: _)` inside the step arm of `d`'s root loop
+    (`SelfOK`), then `defMeanR j ps` is the same for every `j ≥ depthOf ps`. Inside the step arm at loop fuel `f+1`,
+    slot 0 holds `f < depthOf ps - 1`; CONTINUE iterations only lower it.
+  - **Conservativity.** If `d` has no self-call, `defMeanX … d = defMean … d`, because `ev` never reads `cx.defs`
+    beyond the called ids. All of today's programs and lemmas therefore keep their values.
+  - `NoCap` (a hypothesis of the headline theorems) reads `Sem`. Its meaning is unchanged on today's programs and
+    extended to the new ones. This is a trusted-definition extension, not a Spec/ change; recorded in TRUST.md.
+
+## 5. Ownership (OwnSpec / Own o41)
+
+- `chk`'s CALL rule reads the callee's parameter/result kinds from `c.ps[i]`/`c.rs[i]`, which cover earlier defs only.
+- For `i =` self:
+  - parameter kinds = `K.take npw`, known;
+  - result kinds = the zero arm's `z1.2`, computed first (the zero arm cannot recurse).
+- `defOk` already `join`s the zero and step result kinds, so a mismatch is rejected. No fixpoint is needed.
+- Consumption/borrow rules for the arguments are those of any CALL. `defOk`'s loop branch threads `Rz` into `Cx` (one
+  new field).
+- The soundness proof (LinearK ⇒ in-place updates preserve `Sem`) gets the self case. It is the CALL case with the
+  fuel induction of §6.
+
+## 6. Codegen, calling convention, room
+
+- **Calling convention: unchanged** (NANO_V2_CG.md).
+  - The caller pushes the args, first deepest; here that is fuel then states. Then it does `jal ra, start(k)`.
+  - The callee pushes ra and s0, sets s0, reserves `nslots - npw` words, and checks room in the prologue (`defS`).
+  - The epilogue copies the `nres` result words over the args and restores s0, then `jalr ra`.
+  - Each recursion level costs `8·(2 + nslots + live expression stack)` bytes below the caller's frame.
+  - Running out of room is Gen's existing checked failure: the OOM flag. `Sem` has no room limit (`Msp` covers it).
+- **Gen (C) / GenArm.** A CALL whose id is the current def must resolve to the current def's start word. To check: Gen's
+  def table, the width pre-pass (callee npw/nres for id = current) and GenArm's label table, i.e. whether the current
+  def's entry is registered before its body is emitted. If it is, C's codegen needs no change. If not, one change each,
+  moving the registration before the body.
+- **Template semantics (Nano/Run/NdProg.lean).** `semAt P ds k` gives def `k` callees `n < k` only (`termination_by
+  k`). New, mirroring §4:
+  - `semAtR P ds k : Nat → SemD`, where depth `j+1` answers callee `k` with depth `j`, and depth 0 answers it with
+    `dflt`;
+  - `semAt P ds k := fun args … => semAtR P ds k (depthOf args) args …`;
+  - `scAt` sets `nd := k + 1` for loop defs.
+
+  `sv`'s CALL case (`callS (npwOf id) (svL as) (fs id)`) is unchanged.
+- **Run theorem.** `progRunO` (CapProg.lean) and the per-def node theorem are by induction on `k`. They become
+  lexicographic (`k`, then fuel): the CALL node lemma is used with the callee's run fact, which for `id = k` is the
+  induction hypothesis at the smaller fuel. `DefOK`'s fields are unchanged.
+- **Room.**
+  - `main_room`/`main_capR` (`gen_R`) take the room bound `R` from the actual run (`Sem = .ok y`), not from a static
+    depth, so they extend by the same induction.
+  - `Msp`/`Msp_le` are generic (`lfind` over `GoodU`): no change.
+  - The 2^32 address-space cap (`thr ≤ 2^32`) bounds how deep a run can recurse before it reports OOM. That is
+    correct behaviour, not a theorem gap.
+
+## 7. RISC-V and DeepMind-ARM
+
+- **No new instruction kinds.**
+  - A self-call is `jal ra` + `sd`/`ld`/`addi` + `jalr`, the instructions of every CALL today. They are covered by
+    `SimW` on Sail RV and by the existing ARM CALL path on DeepMind.
+  - The one new property is a BACKWARD `jal ra` target (today's calls go to earlier defs, also backward), so expected
+    nothing new. To confirm while doing A6: rv2arm's and JArm's offset range for `jal ra`, by reading the code, and
+    with the C1 tests.
+  - `CompileCorrect`'s RV/ARM instances therefore follow from the J-level run theorem as today.
+- **Nothing to re-prove** in `Riscv/Steps`, `RvTarget`, `Arm/apc` or JointCloseDM beyond rebuilding them.
+- **Native ARM.** The ARM compiler `compileNano` translates J CALL to `bl`; a backward target is fine.
+- **Tests.** Native-ARM tests (test_native, cross matrix) gain recursive sources.
+
+## 8. Self-host impact
+
+- **C's source changes:** Par1 (accept, emit CALL k), Own (self kinds), possibly Gen/GenArm (table order, §6).
+  - C does not use G5 itself (no non-tail recursion in C), so `LeanC`/`CData` change only through C's new code.
+  - Everything is regenerated: self_S, B1/B2/B3 fixed point, Cert, SrcLink, CData, LeanC, GA_arm, B2_arm. rv2arm.lean is
+    unchanged, so CertArm and rv2arm_rv.bin are unchanged.
+- **New source-level tests:**
+  - examples `fib`, `sumtree` (recursion over a byte buffer), `depth` (deep recursion until OOM: checks the OOM flag on
+    QEMU RV and ARM);
+  - edge programs (self-call in a `let` value, an `if` condition, a tuple field, a call argument; two self-calls in one
+    expression; a buffer-returning recursion);
+  - CloseE2E/LoopE2E/GenFragE2E entries;
+  - lean_side differential;
+  - shim fuzz with recursion.
+- **Proof-side regeneration:** Cert proofs (`sem_C`) follow C's new code. `selfhost_gate.sh` (fixed) on every merge.
+
+## 9. Work plan: separable tasks with interfaces
+
+**HALT** marks the design and the hard proofs. **S** marks Sonnet-able work: a precise statement, the files, and facts
+that already exist. Each S task gets its own sub-branch `keep_round1_g5-<id>` from the G5 base commit that contains its
+definitions. HALT reviews and merges, and runs all gates.
+
+**A. Definitions (HALT, first; everything else depends on them)**
+- A1 ParSpec: `Cx.self` carries the def id. In `pApp`, a self-call when `tl = false` → `.call selfId (.loc 0 1 ::
+  dropInp sps as)` with result type `.s` of the def's result. Add `#guard` accept/reject tests.
+- A2 Sem: `defMeanR`, `depthOf`, `defMeanX`; `means` uses `defMeanX`; `SelfOK d`.
+- A3 emitXs: self `.call` case and the fuel argument (§2).
+- A4 OwnSpec: `Cx.selfR`, self rule in `chk`, `defOk` threads `Rz`.
+- A5 NdProg: `semAtR`, `semAt` via `depthOf`, `scAt.nd`.
+- A6 C's code: Par1 + Own (+ Gen/GenArm if needed); build_self_S; `#guard` runs on self_S.
+
+**B. Lemmas**
+
+| id | statement (informal; exact Lean after A) | file | given | who |
+|---|---|---|---|---|
+| B1 | `ev_defs_ext`: `ev ⟨inp,κ,ms⟩ e env = ev ⟨inp,κ,ms ++ ex⟩ e env` when every `call i` in `e` has `i < ms.length` | Nano/Main/SemExt.lean | `ev`, `evL` mutual; structural on `Nd` | S |
+| B2 | `defMeanX_noself`: no self-call in `d` ⇒ `defMeanX … d = defMean … d` | same | B1 | S |
+| B3 | `defMeanR_stable`: `SelfOK d → depthOf ps ≤ j → defMeanR … j ps = defMeanR … (depthOf ps) ps` | same | `loopRun` on fuel, B1-style congruence of `ev` in the self entry | S |
+| B4 | `means` facts re-proved over `defMeanX` (`means_length`, `getLast`, the existing users) | Sem*/EvalEmit | B2 | S |
+| B5 | `refParse` `SelfOK`: every parsed def satisfies `SelfOK` | ParSpec facts | A1 | S |
+| B6 | `eval_emit` self case: (def, fuel) induction; the self-call's `Ev.call` from `defMeanR` at depth `j` | Nano/Expr/Correct.lean, EvalEmit | B3, `NodeOK` | HALT |
+| B7 | `parserSound` (Par1 = refParse) for the new `pApp` branch | Nano/Parser/ParInv* | A1, A6 | HALT (Opus-grade) |
+| B8 | Own: `o41` = OwnSpec on the self rule; LinearK soundness self case | Nano/Ownership/* | A4, B3 | S (o41 part) + HALT (soundness) |
+| B9 | `semAtR_stable` (template analogue of B3) and `semAt` unfolding | Nano/Run/NdProgR.lean | A5 | S |
+| B10 | run theorem: `progRunO`, node theorem, `main_room`/`main_capR` by (k, fuel) induction | Nano/Run/CapProg, NdTop, SelfHost/Bridge/MainConv* | B9, `call_live` | HALT |
+| B11 | Gen/GenArm table order: if A6 changes code, re-prove the Gen reference lemmas (CG/CT/GenRef) for the moved registration | Nano/V2Self/Proof/* | A6 | S |
+| B12 | bridge audit: every ∀-program lemma that cases on CONTINUE / tail position. Files: Close/LoopNoC, LoopNoCEmit, LoopParser, LoopNsc, Gen/NoFuel, Prog, NoContZ, EmitScope, Ann, XshOk, Calls, InferN. Output: a list of statements to extend for "self `.call` in value position" | bridge/ | probe §3 | HALT |
+| B13 | the B12 extensions, one per lemma, with exact statements written in the audit | bridge/ | B12 | S (several) |
+| B14 | Close conclusion: `sufOften_emitXs`, `progCkE_emitXs`, `fullOkEv_emitXs` hold for the extended `emitXs` | bridge/Close/Full* | B13 | HALT |
+
+**C. Tests, regeneration, gates (HALT)**
+- C1: tests (§8), QEMU RV + ARM, cross matrix with recursive sources.
+- C2: regeneration (§8).
+- C3: gates: root build + slot 6 (CLean, SelfIn*, AuditSpace, review_axioms); Main Joint + JointLean, leanchecker;
+  bridge BridgeReal + CloseE2E with the new entries; S5 JointCloseDM + leanchecker; check_prelude (unchanged prelude);
+  selfhost_gate (fix/gen/arm/cross/subset/ast); test_arm; test_native.
+
+Order: A1–A5 → (B1–B5, B9, B12 in parallel, Sonnet on B1–B5/B9) → A6, B6, B10, B7 → B8, B11, B13 → B14 → C.
+Sonnet sessions: at most 4 at once, each one task.
+
+## 10. Decisions to confirm (coordinator/owner)
+
+- D1 IR: reuse CALL (tag 8) with callee = own id and an explicit `LOCAL 0 1` fuel argument (no new tag; C's codegen
+  untouched if its table order allows). Alternative: a new RCALL tag; more C changes, no benefit found.
+- D2 Scope: self-recursion of fuel loops only, fuel argument = the predecessor binder; no mutual recursion, no
+  recursion in plain defs. Tail self-calls stay CONTINUE.
+- D3 Semantics: depth-indexed self meaning (§4, §6), equal on today's programs.
+- D4 Trusted-definition extensions (no Spec/ change): ParSpec/emitXs accept more; `Sem` (read by `NoCap`) extended
+  conservatively; recorded in TRUST.md/FINAL_STATUS before merge. If the owner reads the `Sem` extension as a statement
+  change, it needs their OK before merging.
+- D5 DEPFREE M3c (option B): which recursive forms does it need? Buffer results, pair results and several self-calls
+  are all in scope as designed; anything else (mutual recursion, a non-predecessor fuel) is not.
+
+## 11. Open checks (before or during A)
+
+- Gen/GenArm: is the current def's start/npw/nres registered before its body? (§6)
+- InferN / `xsh`: a self-call needs the def's own signature during inference of its body. `sigOf o` holds all defs, so
+  it is expected to work; confirm in B12.
+- `emitXs_slice` (`emitXs` ↔ `refParse` + `emit`): the self-call shape must agree between the two (A1/A3 together).
