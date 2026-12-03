@@ -47,6 +47,17 @@ theorem encL_den_unique {V : Type w} [SetTheory V] {env : Env} (M : Model V env)
     {ρ : BVarIdx → V} {bs : List UInt8} {Y Y' : V} (h : Denotes M.cval env φ ρ (encL bs) Y)
     (h' : Denotes M.cval env φ ρ (encL bs) Y') : Y = Y' := Denotes_functional h h'
 
+/-- `DenotesMainV` from the two facts `Close.close_prog` gives: main at the input denotes whatever `encL v` denotes,
+and `encL v` denotes something -/
+theorem denotesMainV_of {V : Type w} [SetTheory V] {env : Env} {M : Model V env} {inp v : List UInt8}
+    (hden : ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
+      ∀ Y, Denotes M.cval env φ ρ (encL v) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y)
+    (henc : ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y, Denotes M.cval env φ ρ (encL v) Y) :
+    DenotesMainV M inp v := fun φ ρ =>
+  let ⟨x, dx, hY⟩ := hden φ ρ
+  let ⟨Y, dY⟩ := henc φ ρ
+  ⟨x, Y, dx, dY, hY Y dY⟩
+
 /-- **joint theorem** (machine-generic) -/
 theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
@@ -157,10 +168,7 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
   by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => by
-      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
-      obtain ⟨Y, dY⟩ := henc v φ ρ
-      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
+    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **THE END-TO-END THEOREM**: the program hypotheses are exactly `emitXs src = .ok o` (the
 compiler accepts the source) and the one prelude fact `Close.PreludeOk pre envPre`. The fuels are chosen inside: every
@@ -203,10 +211,7 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
   by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, fun φ ρ => by
-      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
-      obtain ⟨Y, dY⟩ := henc v φ ρ
-      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
+    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
 fact (`PreludeOk`) and the same program-only check; the machine half is `entrySrc_loaded`. -/
@@ -227,10 +232,7 @@ theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp 
         DenotesMainV M inp v := by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hprog)
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => by
-      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
-      obtain ⟨Y, dY⟩ := henc v φ ρ
-      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
+    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **THE END-TO-END THEOREM with a loader contract**: the program hypotheses are exactly `emitXs src = .ok o` (the
 compiler accepts the source) and the one prelude fact `Close.PreludeOk pre envPre`. The fuels are chosen inside: every
@@ -272,10 +274,7 @@ theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp
         DenotesMainV M inp v := by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, fun φ ρ => by
-      obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
-      obtain ⟨Y, dY⟩ := henc v φ ρ
-      exact ⟨x, Y, dx, dY, hY Y dY⟩⟩⟩
+    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-! ## The headline statement (`nano_correct`)
 
@@ -353,10 +352,7 @@ theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : S
   refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hst hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
   obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
-  refine ⟨v, fun φ ρ => ?_, fun hfit => entrySrc H hemit hc hin hcap hev hst hfit hmem⟩
-  obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
-  obtain ⟨Y, dY⟩ := henc v φ ρ
-  exact ⟨x, Y, dx, dY, hY Y dY⟩
+  exact ⟨v, denotesMainV_of (hden inp v hev) (henc v), fun hfit => entrySrc H hemit hc hin hcap hev hst hfit hmem⟩
 
 /-- **`nano_correct` with a loader contract** (the DeepMind ARM back-end's form): the extra premise is `LoaderMaps`. -/
 theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
@@ -376,10 +372,7 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
   refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hst hload hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
   obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
-  refine ⟨v, fun φ ρ => ?_, fun hfit => entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem⟩
-  obtain ⟨x, dx, hY⟩ := hden inp v hev φ ρ
-  obtain ⟨Y, dY⟩ := henc v φ ρ
-  exact ⟨x, Y, dx, dY, hY Y dY⟩
+  exact ⟨v, denotesMainV_of (hden inp v hev) (henc v), fun hfit => entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem⟩
 
 /-! ## The headline, restated (`nano_theorem`)
 
