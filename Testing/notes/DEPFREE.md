@@ -1401,7 +1401,7 @@ per continuation op) made (A) cheap. The old 7:1 vs 3:1 estimate (M3 plan) does 
 (B):
 * `k48` runs only after G5 lands (HALT's grammar: all self-calls pass the predecessor `n`; no mutual recursion);
 * `k48` is NOT in `NK_FILES` until then. It sits in a `-- nkG5:begin/end` region. Its helpers `g47`…`b47` ARE in
-  `NK_FILES` and in SubsetCheck's `m` (certificate regenerated: NKFE_RESULT).
+  `NK_FILES` and in SubsetCheck's `m` (certificate regenerated: `nk_fe.sh` PASS for all 80 defs, 59,116 bytes, std axioms, 20 min).
 
 **Findings.**
 * `l47` (level-list length) returns `U` on fuel exhaustion, and an unguarded `l47 … == nLP` would be unsound if
