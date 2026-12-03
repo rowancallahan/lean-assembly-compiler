@@ -456,4 +456,12 @@ main_checks.sh fixes made while running it (it had never run to the end):
 fuzz_lean's low `valid` count is pre-existing: 112 of 120 random programs put `let` inside operands, which Gen
 rejects. The committed pre-G5 B2 rejects them too.
 
-Still open: ARM=1 on S5, and nk_fe.sh on a depfree + g5 merge (coordinator).
+ARM (S5, keep_round1_g5 @ af046e24; differs from 4a732719 only in main_checks.sh's fuzz_j step, proofs identical).
+Clean build (rm -rf Main/.lake/build), rc3, con-leche 3b37939f, no local patches:
+- lakefile-arm JointCloseDM: 1383 jobs. joint_close_dm, nano_correct_dm, nano_theorem_dm use only
+  [propext, Classical.choice, Quot.sound]. leanchecker --fresh JointCloseDM rc 0.
+- Joint: 1045 jobs. leanchecker --fresh Joint and --fresh JointLean rc 0.
+- REEXPORT=1 check_prelude.sh: tinyg.ndjson reproduced; PreludeOk ACCEPTED (2892 constants, 2500 declarations);
+  PreOk true.
+- JointCloseSail: not built (frozen).
+=> MAIN CHECKS complete with no FAIL. Still open after merge: nk_fe.sh on a depfree + g5 merge (coordinator).
