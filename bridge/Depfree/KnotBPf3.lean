@@ -614,7 +614,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       obtain ⟨F, hF, hF1⟩ := lvl_pred hf
       simp only [bZ hf, Bool.false_eq_true, if_false]
       have hs := s64 hA
-      have hLK : LK fe l ch d f e = whnfCoreStepI .verified (Kn fe l) fe false d.toNat (LK fe l ch d (f - 1)) e := by
+      have hLK : LK fe l ch d f e = whnfCoreStepI .verified (Kn fe l) fe ch d.toNat (LK fe l ch d (f - 1)) e := by
         simp only [LK, hF, hF1]; rfl
       rw [hLK, rdX_tag hx hs]
       cases e with
@@ -658,7 +658,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
         rw [hh] at hhx; rw [hm] at hq
         have hqn : q.toNat = nargs (.app g a) := by
           rw [hq]; simp [nargs]; omega
-        show Res _ _ _ _ _ _ _ _ _ _ _ _ _ ((Kn fe l).whnfCore false d.toNat (Expr.app g a).getAppFn >>= fun v' =>
+        show Res _ _ _ _ _ _ _ _ _ _ _ _ _ ((Kn fe l).whnfCore ch d.toNat (Expr.app g a).getAppFn >>= fun v' =>
           whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l ch d (f - 1)) v' (Expr.getAppArgsC (.app g a)))
         refine nest48 (ih 0 (cw ch) l 0 d h 0 0 0 mt s ht na v st _ (.wcore hhx) hK hv) ?_
         intro e1 st1 mt1 s1 ht1 na1 v1 hb k1 ⟨L1, p1⟩ x1 hv1
@@ -852,7 +852,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
           ((Kn fe l).whnfCore false d.toNat e >>= fun e₁ => WS fe l d (f.toNat - 1) e₁) := by
         rw [hF, whnfLoopI.eq_2]; simp only [WS, show F + 1 - 1 = F by omega]; rfl
       rw [hW]
-      refine nest48 (ih 0 (cw ch) l 0 d v 0 0 0 mt s ht na v st _ (.wcore hx) hK hv) ?_
+      refine nest48 (ih 0 0 l 0 d v 0 0 0 mt s ht na v st _ (.wcore (ch := false) hx) hK hv) ?_
       intro e1 st1 mt1 s1 ht1 na1 v1 hb k1 ⟨L1, p1⟩ x1 hv1
       rw [hb] at k1 ⊢
       exact ih 6 0 l f d 0 0 0 0 mt1 s1 ht1 na1 v1 st1 _ (.wstep x1 hf) k1 hv1
@@ -1000,6 +1000,8 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       refine ⟨e2, st2, ?_, k2, ⟨t ++ L2 ++ L3, by rw [p3, p2, hpre]; simp⟩, x2⟩
       rw [run_bind (unf_some hfn hci hlen' rc)]
       rw [show f.toNat - 1 = F by omega]; exact r2
+    | @proj ch _ _ _ _ _ _ _ k sn i pe c hx hc =>
+      exact k48_proj hG n hK hv hx hc
     | @infer _ _ _ _ _ _ _ e hx =>
       simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
       have hs := s64 hA

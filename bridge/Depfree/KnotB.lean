@@ -64,7 +64,7 @@ def b47 : Nat → Buf × Buf × UInt64 × UInt64 → UInt64 → UInt64 → UInt6
 
 -- G5 form (non-tail self-calls): checked against the G5 grammar once G5 lands, NOT by SubsetCheck today
 -- nkG5:begin
-def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
+def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
     UInt64 → Buf × Buf × Buf × UInt64 × UInt64 → Buf × Buf × Buf × UInt64 × UInt64
   | 0, et, cb, vb, pt, c, op, q, l, f, d, x, y, z, w, a =>
     (let (mt, r0) := a; let (s, r1) := r0; let (ht, r2) := r1; let (na, v) := r2;
@@ -142,7 +142,7 @@ def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
         else (mt, s, ht, na, bget mt (4 * j + 3))))
     else if op == 5 then
       (if f == 0 then (mt, s, ht, na, 18446744073709551615)
-      else k48 n et cb vb pt c 6 0 l f d 0 0 0 0 (k48 n et cb vb pt c 0 q l 0 d v 0 0 0 a))
+      else k48 n et cb vb pt c 6 0 l f d 0 0 0 0 (k48 n et cb vb pt c 0 0 l 0 d v 0 0 0 a))
     else if op == 6 then
       (let f1 := bget s (3 * v + 1);
       if bget s (3 * v) == 11 then
