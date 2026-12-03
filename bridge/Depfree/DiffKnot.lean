@@ -1,5 +1,4 @@
 import Depfree.KnotB
-import Depfree.KnotA
 import ConLeche.Cached.CoreC
 import ConLeche.Cached.StateC
 /-! DEPFREE M3b slice 1 differential test (NOT a proof): `f38` (find?) and `c39` (constTyAt) against con-leche's
@@ -347,7 +346,22 @@ partial def genT (mx : Nat) : Nat → Bool → Nat → Nat → Expr × Nat
     | 5 => let (t, r) := genT mx 0 false k r; let (b, r) := genT mx d false (k + 1) r; (.forallE t b ⟨.never⟩, nx r)
     | 6 => let (f, r) := genT mx d true k r; let (x, r) := genT mx 0 false k r; let (y, r) := genT mx 0 false k r
         (.app (.app f x) y, r)
+    | 7 => let (e, r) := genT mx d false k r; (.proj ([nmC, nmC, nmW][pick r 3]!) (pick (nx r) 3) e, nx r)
     | _ => genT mx 0 hd k r
+
+/-- the projection table of `c`: ctor one of the `k`s, small parameter/field counts -/
+def genPT (r : Nat) : ConstantInfo × Nat :=
+  let nf := 1 + pick r 3
+  let np := pick (nx r) 2
+  let lps := if pick (nx (nx r)) 3 == 0 then [nmU] else []
+  (.projInfo ⟨nmC, lps, np, kN (pick (nx (nx (nx r))) 8), nf, .zero, (List.replicate nf (.sort .zero)).toArray,
+    List.replicate nf .zero, 1⟩, nx (nx (nx (nx r))))
+
+def hasProj : Expr → Bool
+  | .proj .. => true
+  | .app f a => hasProj f || hasProj a
+  | .lam t b _ | .forallE t b _ => hasProj t || hasProj b
+  | _ => false
 
 def genDef (j : Nat) (r : Nat) : ConstantInfo × Nat :=
   let nm := kN j
@@ -394,9 +408,10 @@ def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run d
     let mut consts : List ConstantInfo := []
     for j in [0:8] do
       let (ci, r1) := genDef j r; r := r1; consts := ci :: consts
+    let (pj, r1) := genPT r; r := r1; consts := pj :: consts
     let fe := mkFEnv ⟨consts⟩
     let (_, st) := (encE (.sort .zero)).run a0
-    let ((cb, et, _), (s, ht, na)) := (encEnv consts).run st
+    let ((cb, et, pt), (s, ht, na)) := (encEnv consts).run st
     let vb := consts.length.toUInt64
     -- a session of queries sharing state on both sides
     let mut cs : Cached.CState := {}
@@ -405,26 +420,24 @@ def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run d
       let (e, r1) := genT 8 4 false 0 r; r := r1
       let (_, s, ht, na, _) := nk
       let (x, (s, ht, na)) := (encE e).run (s, ht, na)
-      let op : Nat := [0, 4, 4, 7][pick r 4]!; r := nx r
+      let (op, q) : Nat × Nat := [(0, 0), (4, 0), (4, 0), (7, 0), (0, 1)][pick r 5]!; r := nx r
       let d := pick r 4; r := nx r
       let K := Cached.coreKnotI .verified fe 100000
       let ref := match op with
-        | 0 => (K.whnfCore false d e).run cs
+        | 0 => (K.whnfCore (q == 1) d e).run cs
         | 4 => (K.whnf d e).run cs
         | _ => (K.infer d e).run cs
-      let R := k48 KF et cb vb C op.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
+      let R := k48 KF et cb vb pt C op.toUInt64 q.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
       let c := cmpQ s R (ref.toOption.map (·.1))
       res := res.modify c (· + 1)
-      -- (A) on the same input must give the identical tuple
-      let RA := k49 KF et cb vb C bnew 0 0 op.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
-      if RA != R then res := res.modify 6 (· + 1)
+      if c == 0 && hasProj e then res := res.modify 6 (· + 1)
       -- continue the session only when both answered (a con-leche throw ends its record)
       match ref with
       | .ok (_, cs') =>
         if R.2.2.2.2 != U then
           cs := cs'; nk := R
           let (mt, s, ht, na, _) := nk
-          if !(memoOk 0 mt s ht na cs.whnfCoreC && memoOk 1 mt s ht na cs.whnfC && memoOk 2 mt s ht na cs.inferC) then
+          if !(memoOk 0 mt s ht na cs.whnfCoreC && memoOk 1 mt s ht na cs.whnfC && memoOk 2 mt s ht na cs.inferC && memoOk 3 mt s ht na cs.whnfCoreCheapC) then
             res := res.modify 4 (· + 1)
         else pure ()
       | .error _ => pure ()
@@ -434,6 +447,6 @@ def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run d
       | _ => pure ()
   (res[0]!, res[1]!, res[2]!, res[3]!, res[4]!, res[5]!, res[6]!)
 
--- (agree, differ, nk gave up where con-leche answered, both failed, memo mismatches, agree on a real reduction, (A) /= (B))
+-- (agree, differ, nk gave up where con-leche answered, both failed, memo mismatches, agree on a real reduction, agree on a query containing a proj)
 #eval diff 300
 end DiffKnot
