@@ -1641,7 +1641,18 @@ Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s h
 * NOT done (coordination): the nk_fe certificate (LeanNK.lean/NK*.lean) is now STALE for k48's new signature, and
   `nk_fe.sh --check` will fail until it is regenerated. I did not touch it, because FABLE-CERT owns NK*/nk_fe.sh/gen_stages.
   Regenerate after FABLE-CERT merges.
-* Next: forallE/lam telescopes (instListRevM + the domain loop), per the DEPFREE-10 handoff.
+* **HANDOFF (DEPFREE-11 → next), in order:**
+  1. **Compiled nk as a standing check (owner priority, via the coordinator 23:09).** Today b2_nk.sh compiles nk with
+     a stub `m`. Add a real `m : List UInt8 → List UInt8` that reads a byte-encoded batch of queries (levels, exprs,
+     env, knot ops), runs nk and writes the results. Then a script that compiles nk with green's B2, runs it under qemu
+     (RV, and ARM via GA_arm or native), and compares the output byte for byte with Lean `#eval` of nk and with
+     con-leche, on the existing diff-test inputs.
+  2. Merge -lk after FABLE-CERT, then regenerate the nk_fe certificate (it is stale for k48's new signature).
+  3. forallE/lam telescopes (instListRevM + the domain loop), per the DEPFREE-10 handoff.
+* **Before defeq joins k48** (FABLE-DEFEQ pilot, keep_round1_depfree-defeq @ 076378b, DEPFREE_DEFEQ_PILOT.md):
+  - `q17` CONSUMES its arena, so B2 rejects a later use of `s`: it needs a non-consuming interface;
+  - KR needs the level-memo invariant `LI` as a field;
+  - KC/Res should be generalised over the result type (Bool / Option Bool) before defeq ops join the op word.
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
