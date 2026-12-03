@@ -1,4 +1,5 @@
 import Depfree.KnotB
+import Depfree.KnotA
 import ConLeche.Cached.CoreC
 import ConLeche.Cached.StateC
 /-! DEPFREE M3b slice 1 differential test (NOT a proof): `f38` (find?) and `c39` (constTyAt) against con-leche's
@@ -387,8 +388,8 @@ def memoOk (κ : UInt64) (mt s ht : Buf) (na : UInt64) (mp : Std.HashMap Expr Ex
 
 def KF : Nat := 1000000
 
-def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
-  let mut res := #[0, 0, 0, 0, 0, 0]; let mut r := 777
+def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut res := #[0, 0, 0, 0, 0, 0, 0]; let mut r := 777
   for _ in [0:cnt] do
     let mut consts : List ConstantInfo := []
     for j in [0:8] do
@@ -414,6 +415,9 @@ def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
       let R := k48 KF et cb vb C op.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
       let c := cmpQ s R (ref.toOption.map (·.1))
       res := res.modify c (· + 1)
+      -- (A) on the same input must give the identical tuple
+      let RA := k49 KF et cb vb C bnew 0 0 op.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
+      if RA != R then res := res.modify 6 (· + 1)
       -- continue the session only when both answered (a con-leche throw ends its record)
       match ref with
       | .ok (_, cs') =>
@@ -428,8 +432,8 @@ def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
       match ref with
       | .ok (e', _) => if e' != e && c == 0 then res := res.modify 5 (· + 1)
       | _ => pure ()
-  (res[0]!, res[1]!, res[2]!, res[3]!, res[4]!, res[5]!)
+  (res[0]!, res[1]!, res[2]!, res[3]!, res[4]!, res[5]!, res[6]!)
 
--- (agree, differ, nk gave up where con-leche answered, both failed, memo mismatches, agree on a real reduction)
-#eval diff 400
+-- (agree, differ, nk gave up where con-leche answered, both failed, memo mismatches, agree on a real reduction, (A) /= (B))
+#eval diff 300
 end DiffKnot

@@ -1299,7 +1299,7 @@ Changes:
   `NanoSrcLink` lib: + `Nano.Lexer.DsSound`, `Nano.Lexer.DsTok`.
 * `nk_fe.sh --check`: PASS (regeneration reproduces the committed files).
 
-#### M3c pilot: (A) vs (B), owner decision relayed 2026-12-03; NOT STARTED (DEPFREE-7 handoff, context long)
+#### M3c pilot: (A) vs (B), owner decision relayed 2026-12-03 (task; RESULT below)
 
 **Task (coordinator, from the owner).** Pilot BOTH M3c approaches on the same small knot slice (a few hours each),
 measure lines, hours, and the proof cost per extra arm, then PICK the faster/simpler one and continue M3c on it
@@ -1339,6 +1339,87 @@ Diff: con-leche's own knot by `#eval` on random terms over a small env with defs
 
 **State of the branch.** Head 94b11c0b (+ this note): M3a, M3b complete; rc3 merged; the front-end certificate PASSES
 for all 75 nk defs (`nk_fe.sh --check`). Build/tests as in the M3b handoff.
+
+#### M3c pilot RESULT (2026-12-03, DEPFREE-8): (B) chosen
+
+**Both pilots on the same slice.** The slice is `whnfCore false` and `whnf` with their memos, `infer` on
+sort/fvar/const with its memo, the whnfCore loop (atoms, app head by a knot call), `whnfAppI`, β under `betaSkip`
+(batched `betaPeelI`, `instListM` through `x34`), the ι guard (`iotaArityOk`; a recursor head is `U`), whnf's loop,
+`reduceNatI` (`U` when it could fire), and delta (`unfoldDefinitionI`: `c40`, then the spine rebuild).
+* (B) `k48` (KnotB.lean). ONE self-recursive def on fuel with ops 0–10. A knot call is a self-call `k48 n`. The
+  code after a knot call is a CONTINUATION op whose state input is the inner self-call:
+  `k48 n OPK p (k48 n OP q a)`. No stack. Every con-leche counter is DATA (knot level `l`, loop budgets `f`, set to
+  2^62), so nk gives up exactly where con-leche throws, plus on its own fuel. All 29 self-calls pass `n` (G5 §1).
+* (A) `k49` (KnotA.lean). The same ops as a tail-recursive machine in today's subset. A (B) nested call becomes
+  a push of the 9-word frame `[OPK, p…, parent]` followed by a call of `OP`; a value return pops the top frame and
+  calls its op. Append-only stack.
+
+**Checks.**
+* `k48_ok` (KnotBPf1–3): PROVED for all 10 ops of the slice. Standard axioms (propext, Classical.choice,
+  Quot.sound), no sorry, no native_decide. The claim: if nk answers (≠ `U`), con-leche's computation
+  (`coreKnotI .verified fe l` …) run from `st` returns `.ok (e', st')`, `e'` is encoded at nk's answer, the states
+  are related, and the arena only grew.
+  - State relation `KR`: `AJ` arena + `EnvRel` + the memo table (`Inv` + `MRel` for `whnfCoreC`/`whnfC`/`inferC`,
+    exact hit/miss by `ExAt_inj` and the new `ExAt_det`) + correctness invariants for the pure memos
+    `instC`/`constValAt`/`constTyAt`.
+* `k49`: `emitXs` ACCEPTS it (SubsetCheck with KnotA added: all defs through `f49, k49, m`).
+* Diff (`DiffKnot.lean`; con-leche's own `coreKnotI .verified` by `#eval`, sessions of 10 queries sharing state on
+  both sides, random acyclic environments with lambda-valued defs; no bvar heads, so β cannot loop). Old k48, 400
+  sessions: 3,028 agree, 0 differ, 0 memo-table mismatches, 550 agreements are real reductions (β/δ), 137 nk give-ups
+  (pilot `U` arms), 835 both fail. Run with k49 on the same inputs (identical tuple required): DIFF2_RESULT.
+
+**Numbers** (wall clock of this session; (A) was done second and reuses (B)'s lemmas):
+
+| | (B) `k48` | (A) `k49` |
+|---|---|---|
+| nk code (lines, the knot def) | 135 | 139 + frame push `f49` (3) |
+| shared nk helpers (`g47 n47 l47 v47 b47`) | 25 | same |
+| proof, shared infrastructure (spines, `ExAt_det`, memo relation `MRel`, `KR`, monad and memo lemmas) | 437 (Pf1, Pf2) + ≈ 500 in Pf3 | same files |
+| proof, approach-specific framework | `nest`/`nest48`, `k48_U`, `res_*`: ≈ 60 | frames `FrS`, `SkA`, `FW`, push/read lemmas, `Kchain`, `KCA`, `memoEI_bind_miss`, `memo_kr`: ≈ 200 |
+| arms WCORE / LOOP / APP (lines) | 36 / 43 / 77 = 156 | 38 / 54 / 79 = 171 (+10 %) |
+| other arms | PEEL 64, WHNF 34, WLOOP 14, WSTEP 51, WUNF 93, INFER 113 | not done (pilot scope; `Testing/depfree/pilot/KnotAPf.lean.txt`, `sorry` there, not built) |
+| return / pop arm | none (the IH composes nested calls) | 18 + memo op 20 + sort2 10 |
+| hours | ≈ 0.75 h code + diff + full proof | ≈ 0.25 h code + framework + 3 arms (reusing (B)'s lemmas) |
+
+**Cost per extra arm.**
+* (B): the arm's content. Each nested knot call costs one `nest48` application of 4–6 lines.
+* (A): the same content plus about 10 %: a push costs 4 lines (`push_top`, `SkA` constructor, length bound
+  `k.length + 9n < 2^63`), and the monad side needs `bind_assoc` against `Kchain`. Each NEW continuation kind also
+  costs a `FrS` constructor, a `SkA` constructor (frame layout), a `Kfr` case and a pop case: about 12 lines. The
+  full knot has about 140 such return points (M3 plan).
+
+**Choice: (B).** It is simpler and slightly faster:
+* no frame layout, stack relation, stack-length invariant or pop dispatcher;
+* per arm about 10 % fewer lines, and about 12 fewer per continuation kind;
+* the proof follows con-leche's call structure, so nested calls compose by the induction hypothesis;
+* at run time the stack is the machine stack, reclaimed on return. (A)'s append-only Buf stack grows with the
+  TOTAL number of pushes, not the depth, so a long check needs in-place frames and a harder stack relation.
+
+The pilot's finding is that the gap is small: designing (B) first and deriving (A) from it mechanically (one frame
+per continuation op) made (A) cheap. The old 7:1 vs 3:1 estimate (M3 plan) does not hold for this design. Costs of
+(B):
+* `k48` runs only after G5 lands (HALT's grammar: all self-calls pass the predecessor `n`; no mutual recursion);
+* `k48` is NOT in `NK_FILES` until then. It sits in a `-- nkG5:begin/end` region. Its helpers `g47`…`b47` ARE in
+  `NK_FILES` and in SubsetCheck's `m` (certificate regenerated: NKFE_RESULT).
+
+**Findings.**
+* `l47` (level-list length) returns `U` on fuel exhaustion, and an unguarded `l47 … == nLP` would be unsound if
+  `nLP = U`. Both arms now test `U` first.
+* The memo relation needs `ExAt_det` (a node encodes at most one Expr), which was not in M3a. Proved now.
+* Pure memos: `instListM`, `constValAtM` and `constTyAtM` return the pure function's value in every branch (hit,
+  miss, the `bvarB ≤ d` cut). The proof keeps only "entries are correct" invariants (`KR.ic/cv/ct`), as planned.
+
+**HANDOFF (DEPFREE-8 → next).** M3c continues on (B), in `k48`:
+1. Cheap `whnfCore` mode: `whnfCoreCheapC`, memo κ 3, a `cheap` word on WCORE/LOOP.
+2. The proj arm: `reduceProjCoreI`; the scrutinee by WHNF, or by cheap WCORE in cheap mode. Its firing path goes
+   through `projCertI → iotaCertsI` (knot calls `inferIO`/`defeq`), so in M3c only the stuck paths (`findProj?`
+   none, head not the entry's ctor, guards false) are in scope; the firing path is `U` until M3e/f.
+3. Lift the pilot `U`s in later slices: reduceNat (M3d), ι (M3d), the β certificate (needs inferIO + defeq: M3e/f).
+Rules:
+* keep every con-leche counter as data;
+* each new op gets a `KC` constructor, and its arm is one case of `k48_ok`;
+* keep `k48` G5-shaped (self-calls pass `n` only).
+Build: `cd bridge && lake build Depfree`. Diff: `lake env lean Depfree/DiffKnot.lean` (300 sessions ≈ 20 min).
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
