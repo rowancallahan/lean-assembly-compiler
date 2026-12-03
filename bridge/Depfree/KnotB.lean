@@ -98,8 +98,8 @@ def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
           else if m == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
           else k48 n et cb vb pt c 2 q l (f - 1) d v m 0 0 (k48 n et cb vb pt c 0 q l 0 d h 0 0 0 (mt, s, ht, na, v)))
         else if t == 18 then
-          (if q == 0 then k48 n et cb vb pt c 11 q l f d v 0 0 0 (k48 n et cb vb pt c 4 0 l 0 d (bget s (3 * v + 1)) 0 0 0 a)
-          else k48 n et cb vb pt c 11 q l f d v 0 0 0 (k48 n et cb vb pt c 0 1 l 0 d (bget s (3 * v + 1)) 0 0 0 a))
+          (if q == 0 then k48 n et cb vb pt c 11 q l f d v 0 0 0 (k48 n et cb vb pt c 4 0 l 0 d (bget s (3 * v + 1)) 0 0 0 (mt, s, ht, na, v))
+          else k48 n et cb vb pt c 11 q l f d v 0 0 0 (k48 n et cb vb pt c 0 1 l 0 d (bget s (3 * v + 1)) 0 0 0 (mt, s, ht, na, v)))
         else (mt, s, ht, na, 18446744073709551615)))
     else if op == 2 then
       (if y == 0 then (mt, s, ht, na, v)
@@ -126,7 +126,7 @@ def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
         if g == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
         else if bget s (3 * x) == 12 then
           (let lq := bget s (3 * x + 2);
-          if bget s (3 * bget s (3 * lq + 2)) == 20 then k48 n et cb vb pt c 3 q l f d (bget s (3 * lq + 1)) y z (w - 1) a
+          if bget s (3 * bget s (3 * lq + 2)) == 20 then k48 n et cb vb pt c 3 q l f d (bget s (3 * lq + 1)) y z (w - 1) (mt, s, ht, na, v)
           else (mt, s, ht, na, 18446744073709551615))
         else
           (let r := x34 (v47 4294967296 s y w z bnew) s ht na c 5 0 (z - w) x 0;
@@ -142,36 +142,37 @@ def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
         else (mt, s, ht, na, bget mt (4 * j + 3))))
     else if op == 5 then
       (if f == 0 then (mt, s, ht, na, 18446744073709551615)
-      else k48 n et cb vb pt c 6 0 l f d 0 0 0 0 (k48 n et cb vb pt c 0 0 l 0 d v 0 0 0 a))
+      else k48 n et cb vb pt c 6 0 l f d 0 0 0 0 (k48 n et cb vb pt c 0 0 l 0 d v 0 0 0 (mt, s, ht, na, v)))
     else if op == 6 then
       (let f1 := bget s (3 * v + 1);
       if bget s (3 * v) == 11 then
         (if bget s (3 * f1) == 8 then
           (if bget s (3 * bget s (3 * f1 + 2)) == 9 then (mt, s, ht, na, 18446744073709551615)
-          else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 a)
+          else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 (mt, s, ht, na, v))
         else if bget s (3 * f1) == 11 then
           (let f2 := bget s (3 * f1 + 1);
           if bget s (3 * f2) == 8 then
             (if bget s (3 * bget s (3 * f2 + 2)) == 9 then (mt, s, ht, na, 18446744073709551615)
-            else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 a)
-          else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 a)
-        else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 a)
-      else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 a)
+            else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 (mt, s, ht, na, v))
+          else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 (mt, s, ht, na, v))
+        else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 (mt, s, ht, na, v))
+      else k48 n et cb vb pt c 10 0 l f d 0 0 0 0 (mt, s, ht, na, v))
     else if op == 10 then
       (let o := d46 et cb vb s v;
       if o == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
-      else if o == 0 then a
+      else if o == 0 then (mt, s, ht, na, v)
       else if bget cb o == 1 then
         (let h := h45 4294967296 s v;
         let ln := l47 4294967296 s (bget s (3 * h + 2)) 0;
         if ln == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
         else if ln == bget cb (o + 2) then
-          (let r := c40 et cb vb s ht na c (bget s (3 * h + 1)) (bget s (3 * h + 2));
-          let m := n47 4294967296 s v 0;
+          (let m := n47 4294967296 s v 0;
           if m == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
-          else k48 n et cb vb pt c 5 0 l (f - 1) d 0 0 0 0 (mt, b47 4294967296 r c v m))
-        else a)
-      else a)
+          else
+          let r := c40 et cb vb s ht na c (bget s (3 * h + 1)) (bget s (3 * h + 2));
+          k48 n et cb vb pt c 5 0 l (f - 1) d 0 0 0 0 (mt, b47 4294967296 r c v m))
+        else (mt, s, ht, na, v))
+      else (mt, s, ht, na, v))
     else if op == 7 then
       (if l == 0 then (mt, s, ht, na, 18446744073709551615)
       else

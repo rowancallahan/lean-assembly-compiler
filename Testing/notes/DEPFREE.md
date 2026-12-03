@@ -1552,8 +1552,31 @@ Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS n
 **k48 ownership (by eye, since B2 cannot parse G5 yet).** Two patterns, fixed in the next commit:
 * `a` used whole after `let (mt, r0) := a; …` destructured it (ops 1-proj, 3, 5, 6, 10): replaced by the tuple
   `(mt, s, ht, na, v)`. That is definitionally the same: `k48_ok` is stated on the tuple.
-* op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` now comes before `let r`.
+* op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` and its `U` test now come before `let r`.
+Mechanical check (coordinator's pointer): `Testing/depfree/own/b2g5_k48.sh` runs keep_round1_g5's G5 B2.bin on nk + k48
+and bisects by op arm on FAIL. It found one more case: op 10's give-up `(mt, s, ht, na, U)` sat after `let r := c40 … s …`.
+Now `m` is tested before `c40`. **b2g5_k48.sh: PASS** (provisional until the G5 B2 is merged to green). `lake build
+Depfree` green, `k48_ok` standard axioms. DiffKnot: 2,299 agree, 0 differ, 0 memo mismatches. Standing checks from now
+on: b2_nk.sh, b2g5_k48.sh, nk_fe.sh --check, the diff suite, axioms.
 Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s ht na c (bget s …) (bget s …)` are fine.
+
+**HANDOFF (DEPFREE-10 → next): M3c, infer of literals (not started; design first).**
+* The arena's `lit` node (tag 17) has `[17, lit index, 0]`, and only the Lean-side `lits` list knows nat vs str.
+  nk needs a kind word. Options:
+  - (a) field 2 = kind (0 nat, 1 str). This touches ExprArena/ExprEnc's `lit` clause and the interning invariants
+    (HC/Ord), so it is a broad change;
+  - (b) a separate `lk` buffer indexed by lit id, plus a relation `lk[i] = kind (lits[i])`, threaded like `pt`.
+    This is local to KR.
+  Recommend (b).
+* Global words: add a `gw` buffer, `GRel`-style, holding `[natLit, strLit, natName id or U, stringName id or U]`.
+  KR then gains `GRel gw fe.find?` plus the two name-id facts.
+* Op 7, t = 17: if the word is 1, build `const natName []`. The empty level list is node tag 9, so this is
+  `m32 … 9 0 0`, then `m32 … 8 id lnil`. Then memo (op 8). If the word is 0, return `U` (con-leche throws).
+* The forallE/lam telescopes need `instListRevM` (bulk instantiate, M2's `x34`-style) and a domain loop. Each step
+  is infer, then whnf, then a sort check. These are G5 self-calls, then a fold of `imax` with the PropWhen check
+  (`inferPisOutI`). This is a larger slice.
+* Keep k48 ownership-clean: never use `a` after it is destructured, and do reads before the call that consumes the
+  buffer.
 
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
