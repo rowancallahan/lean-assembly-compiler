@@ -1,4 +1,4 @@
-import Depfree.KnotBPf2
+import Depfree.KnotBPj
 import ConLeche.Verify.Cached.OpsC
 
 /-! DEPFREE M3c pilot (B), part 3: `k48` refines con-leche's knot, by induction on nk's fuel.
@@ -14,10 +14,10 @@ set_option linter.unusedSimpArgs false
 namespace Depfree
 open ConLeche Cached
 
-abbrev Kn (fe : FEnv) (l : UInt64) : CoreFnsI := coreKnotI .verified fe l.toNat
+abbrev LK (fe : FEnv) (l : UInt64) (ch : Bool) (d f : UInt64) : Expr → CheckCM Expr :=
+  whnfCoreLoopI .verified (Kn fe l) fe ch d.toNat f.toNat
 
-abbrev LK (fe : FEnv) (l d f : UInt64) : Expr → CheckCM Expr :=
-  whnfCoreLoopI .verified (Kn fe l) fe false d.toNat f.toNat
+
 
 /-- the rest of `whnfStepI` after the `whnfCore` call (`k` = the whnf loop at budget `F`) -/
 def WS (fe : FEnv) (l d : UInt64) (F : Nat) (e₁ : Expr) : CheckCM Expr := do
@@ -40,46 +40,50 @@ section
 variable (nms : List Name) (lits : List Literal) (fe : FEnv)
 
 inductive KC (s : Buf) (v : UInt64) : UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
-    CheckCM Expr → Prop
-  | wcore {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s x.toNat e →
-      KC s v 0 l f d x y z w ((Kn fe l).whnfCore false d.toNat e)
-  | loop {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s v.toNat e → KC s v 1 l f d x y z w (LK fe l d f e)
-  | app {l f d x y z w : UInt64} {ev ee : Expr} : ExIn nms lits s v.toNat ev → ExIn nms lits s x.toNat ee →
+    UInt64 → CheckCM Expr → Prop
+  | wcore {ch : Bool} {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s x.toNat e →
+      KC s v 0 (cw ch) l f d x y z w ((Kn fe l).whnfCore ch d.toNat e)
+  | loop {ch : Bool} {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s v.toNat e →
+      KC s v 1 (cw ch) l f d x y z w (LK fe l ch d f e)
+  | app {ch : Bool} {l f d x y z w : UInt64} {ev ee : Expr} : ExIn nms lits s v.toNat ev → ExIn nms lits s x.toNat ee →
       y.toNat ≤ nargs ee → nargs ee < 4294967296 →
-      KC s v 2 l f d x y z w (whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l d f) ev (rst ee y.toNat))
-  | peel {l f d x y z w : UInt64} {te ee : Expr} : ExIn nms lits s x.toNat te → ExIn nms lits s y.toNat ee →
+      KC s v 2 (cw ch) l f d x y z w (whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l ch d f) ev (rst ee y.toNat))
+  | peel {ch : Bool} {l f d x y z w : UInt64} {te ee : Expr} : ExIn nms lits s x.toNat te → ExIn nms lits s y.toNat ee →
       w.toNat ≤ z.toNat → z.toNat ≤ nargs ee → nargs ee < 4294967296 →
-      KC s v 3 l f d x y z w
-        (betaPeelI .verified (Kn fe l) fe d.toNat (LK fe l d f) te (accL ee z.toNat w.toNat) (rst ee w.toNat))
+      KC s v 3 (cw ch) l f d x y z w
+        (betaPeelI .verified (Kn fe l) fe d.toNat (LK fe l ch d f) te (accL ee z.toNat w.toNat) (rst ee w.toNat))
   | whnf {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s x.toNat e →
-      KC s v 4 l f d x y z w ((Kn fe l).whnf d.toNat e)
+      KC s v 4 0 l f d x y z w ((Kn fe l).whnf d.toNat e)
   | wloop {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s v.toNat e →
-      KC s v 5 l f d x y z w (whnfLoopI (Kn fe l) fe d.toNat f.toNat e)
+      KC s v 5 0 l f d x y z w (whnfLoopI (Kn fe l) fe d.toNat f.toNat e)
   | wstep {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s v.toNat e → f ≠ 0 →
-      KC s v 6 l f d x y z w (WS fe l d (f.toNat - 1) e)
+      KC s v 6 0 l f d x y z w (WS fe l d (f.toNat - 1) e)
   | wunf {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s v.toNat e → f ≠ 0 →
-      KC s v 10 l f d x y z w (WU fe l d (f.toNat - 1) e)
+      KC s v 10 0 l f d x y z w (WU fe l d (f.toNat - 1) e)
   | infer {l f d x y z w : UInt64} {e : Expr} : ExIn nms lits s x.toNat e →
-      KC s v 7 l f d x y z w ((Kn fe l).infer d.toNat e)
+      KC s v 7 0 l f d x y z w ((Kn fe l).infer d.toNat e)
+  | proj {ch : Bool} {l f d x y z w : UInt64} {k : Expr → CheckCM Expr} {sn : Name} {i : Nat} {pe c : Expr} :
+      ExIn nms lits s x.toNat (.proj sn i pe) → ExIn nms lits s v.toNat c →
+      KC s v 11 (cw ch) l f d x y z w (PJ fe l d k sn i (.proj sn i pe) c)
 end
 
 section
 variable {nms : List Name} {lits : List Literal} {fe : FEnv} {cp : UInt64} {NN NM : Nat} {et cb : Buf}
-  {vb : UInt64}
+  {vb : UInt64} {pt : Buf}
 
-theorem k48_U (n : Nat) (op l f d x y z w : UInt64) (mt s ht : Buf) (na : UInt64) :
-    k48 n et cb vb cp op l f d x y z w (mt, s, ht, na, U) = (mt, s, ht, na, U) := by
+theorem k48_U (n : Nat) (op q l f d x y z w : UInt64) (mt s ht : Buf) (na : UInt64) :
+    k48 n et cb vb pt cp op q l f d x y z w (mt, s, ht, na, U) = (mt, s, ht, na, U) := by
   cases n <;> simp [k48, U]
 
 theorem res_U {a : T5} {st : CState} {m : CheckCM Expr} {mt s ht : Buf} {na : UInt64} :
-    Res nms lits fe cp NN NM et cb vb a (mt, s, ht, na, 18446744073709551615) st m := fun h => absurd rfl h
+    Res nms lits fe cp NN NM et cb vb pt a (mt, s, ht, na, 18446744073709551615) st m := fun h => absurd rfl h
 
 /-- **one nested call** `k48 n OPK … (k48 n OP … a)`: compose the two claims through `>>=` -/
 theorem nest {a b c : T5} {st : CState} {m1 : CheckCM Expr} {g : Expr → CheckCM Expr}
-    (h1 : Res nms lits fe cp NN NM et cb vb a b st m1) (hc : b.2.2.2.2 = U → c.2.2.2.2 = U)
-    (h2 : ∀ e1 st1, KR nms lits fe cp NN NM et cb vb b st1 → (∃ L, b.2.1 = a.2.1 ++ L) →
-      ExIn nms lits b.2.1 b.2.2.2.2.toNat e1 → b.2.2.2.2 ≠ U → Res nms lits fe cp NN NM et cb vb b c st1 (g e1)) :
-    Res nms lits fe cp NN NM et cb vb a c st (m1 >>= g) := by
+    (h1 : Res nms lits fe cp NN NM et cb vb pt a b st m1) (hc : b.2.2.2.2 = U → c.2.2.2.2 = U)
+    (h2 : ∀ e1 st1, KR nms lits fe cp NN NM et cb vb pt b st1 → (∃ L, b.2.1 = a.2.1 ++ L) →
+      ExIn nms lits b.2.1 b.2.2.2.2.toNat e1 → b.2.2.2.2 ≠ U → Res nms lits fe cp NN NM et cb vb pt b c st1 (g e1)) :
+    Res nms lits fe cp NN NM et cb vb pt a c st (m1 >>= g) := by
   intro hcU
   have hb : b.2.2.2.2 ≠ U := fun h => hcU (hc h)
   obtain ⟨e1, st1, r1, k1, ⟨L1, p1⟩, x1⟩ := h1 hb
@@ -88,9 +92,9 @@ theorem nest {a b c : T5} {st : CState} {m1 : CheckCM Expr} {g : Expr → CheckC
 
 /-- a value return -/
 theorem res_ret {mt s ht : Buf} {na v : UInt64} {st : CState} {m : CheckCM Expr} {e : Expr}
-    (hK : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) (hm : m.run st = .ok (e, st))
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hm : m.run st = .ok (e, st))
     (hx : ExIn nms lits s v.toNat e) {a : T5} (ha : a.2.1 = s) :
-    Res nms lits fe cp NN NM et cb vb a (mt, s, ht, na, v) st m :=
+    Res nms lits fe cp NN NM et cb vb pt a (mt, s, ht, na, v) st m :=
   fun _ => ⟨e, st, hm, hK, ⟨[], by rw [ha]; simp⟩, hx⟩
 
 /-- a node of the arena is not `U` -/
@@ -99,8 +103,8 @@ theorem node_ne_U {cp : UInt64} {NN : Nat} {s ht : Buf} {na x : UInt64} {e : Exp
   intro h; subst h; have := hx.2; have := hA.len; simp [U] at *; omega
 
 theorem KR.setv {mt s ht : Buf} {na v v' : UInt64} {st : CState}
-    (h : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v') st :=
-  ⟨h.aj, h.env, h.tab, h.ic, h.cv, h.ct⟩
+    (h : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v') st :=
+  ⟨h.aj, h.env, h.tab, h.ic, h.cv, h.ct, h.pj⟩
 
 theorem ne_of_beq_false {a b : UInt64} (h : a ≠ b) : (a == b) = false := by simpa using h
 
@@ -121,8 +125,8 @@ theorem bget_val {mt : Buf} {j : UInt64} (h : 4 * j.toNat + 3 < 2 ^ 64) : bget m
 /-- **the memo insertion op** (8): it succeeds only at a miss, and then extends the table -/
 theorem k48_memo (n : Nat) {κ x : UInt64} {mt s ht : Buf} {na v : UInt64} {M : K3 → Option UInt64}
     (hI : Inv (hc31 cp) mt NM M) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM) (hk : κ ≠ U)
-    (hR : (k48 n et cb vb cp 8 0 0 0 κ x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
-    M (κ, x, 0) = none ∧ ∃ mt', k48 n et cb vb cp 8 0 0 0 κ x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 κ x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    M (κ, x, 0) = none ∧ ∃ mt', k48 n et cb vb pt cp 8 0 0 0 0 κ x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
       Inv (hc31 cp) mt' NM (upd M (κ, x, 0) v) := by
   cases n with
   | zero => simp [k48, U] at hR
@@ -153,50 +157,97 @@ theorem k48_memo (n : Nat) {κ x : UInt64} {mt s ht : Buf} {na v : UInt64} {M : 
 /-- table, then the three memo relations, after an insertion at `(κ, x, 0)` -/
 theorem memo_core (n : Nat) (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM)
     {κ x : UInt64} (hk : κ ≠ U) {mt s ht : Buf} {na v : UInt64} {st : CState}
-    (hK : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st)
-    (hR : (k48 n et cb vb cp 8 0 0 0 κ x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
-    ∃ M mt', k48 n et cb vb cp 8 0 0 0 κ x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧ M (κ, x, 0) = none ∧
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st)
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 κ x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    ∃ M mt', k48 n et cb vb pt cp 8 0 0 0 0 κ x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧ M (κ, x, 0) = none ∧
       Inv (hc31 cp) mt' NM (upd M (κ, x, 0) v) ∧ MRel nms lits 0 M s st.whnfCoreC ∧ MRel nms lits 1 M s st.whnfC ∧
-      MRel nms lits 2 M s st.inferC := by
-  obtain ⟨M, hI, m0, m1, m2⟩ := hK.tab
+      MRel nms lits 2 M s st.inferC ∧ MRel nms lits 3 M s st.whnfCoreCheapC := by
+  obtain ⟨M, hI, m0, m1, m2, m3⟩ := hK.tab
   obtain ⟨hn, mt', he, hI'⟩ := k48_memo n hI hN hc0 hcN hk hR
-  exact ⟨M, mt', he, hn, hI', m0, m1, m2⟩
+  exact ⟨M, mt', he, hn, hI', m0, m1, m2, m3⟩
 
 theorem memo_res0 (n : Nat) (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM)
     {x : UInt64} {mt s ht : Buf} {na v : UInt64} {st : CState} {e r : Expr}
-    (hK : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
     (hv : ExIn nms lits s v.toNat r)
-    (hR : (k48 n et cb vb cp 8 0 0 0 0 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
-    st.whnfCoreC[e]? = none ∧ ∃ mt', k48 n et cb vb cp 8 0 0 0 0 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
-      KR nms lits fe cp NN NM et cb vb (mt', s, ht, na, v) { st with whnfCoreC := st.whnfCoreC.insert e r } := by
-  obtain ⟨M, mt', he, hn, hI', m0, m1, m2⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 0 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    st.whnfCoreC[e]? = none ∧ ∃ mt', k48 n et cb vb pt cp 8 0 0 0 0 0 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
+      KR nms lits fe cp NN NM et cb vb pt (mt', s, ht, na, v) { st with whnfCoreC := st.whnfCoreC.insert e r } := by
+  obtain ⟨M, mt', he, hn, hI', m0, m1, m2, m3⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
   have hA := hK.aj
   refine ⟨m0.miss hG hA hx hn, mt', he, hA, hK.env, ⟨_, hI', m0.ins hG hA hx hv hn, m1.other (by decide) _ _,
-    m2.other (by decide) _ _⟩, hK.ic, hK.cv, hK.ct⟩
+    m2.other (by decide) _ _, m3.other (by decide) _ _⟩, hK.ic, hK.cv, hK.ct, hK.pj⟩
 
 theorem memo_res1 (n : Nat) (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM)
     {x : UInt64} {mt s ht : Buf} {na v : UInt64} {st : CState} {e r : Expr}
-    (hK : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
     (hv : ExIn nms lits s v.toNat r)
-    (hR : (k48 n et cb vb cp 8 0 0 0 1 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
-    st.whnfC[e]? = none ∧ ∃ mt', k48 n et cb vb cp 8 0 0 0 1 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
-      KR nms lits fe cp NN NM et cb vb (mt', s, ht, na, v) { st with whnfC := st.whnfC.insert e r } := by
-  obtain ⟨M, mt', he, hn, hI', m0, m1, m2⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 1 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    st.whnfC[e]? = none ∧ ∃ mt', k48 n et cb vb pt cp 8 0 0 0 0 1 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
+      KR nms lits fe cp NN NM et cb vb pt (mt', s, ht, na, v) { st with whnfC := st.whnfC.insert e r } := by
+  obtain ⟨M, mt', he, hn, hI', m0, m1, m2, m3⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
   have hA := hK.aj
   refine ⟨m1.miss hG hA hx hn, mt', he, hA, hK.env, ⟨_, hI', m0.other (by decide) _ _, m1.ins hG hA hx hv hn,
-    m2.other (by decide) _ _⟩, hK.ic, hK.cv, hK.ct⟩
+    m2.other (by decide) _ _, m3.other (by decide) _ _⟩, hK.ic, hK.cv, hK.ct, hK.pj⟩
 
 theorem memo_res2 (n : Nat) (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM)
     {x : UInt64} {mt s ht : Buf} {na v : UInt64} {st : CState} {e r : Expr}
-    (hK : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
     (hv : ExIn nms lits s v.toNat r)
-    (hR : (k48 n et cb vb cp 8 0 0 0 2 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
-    st.inferC[e]? = none ∧ ∃ mt', k48 n et cb vb cp 8 0 0 0 2 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
-      KR nms lits fe cp NN NM et cb vb (mt', s, ht, na, v) { st with inferC := st.inferC.insert e r } := by
-  obtain ⟨M, mt', he, hn, hI', m0, m1, m2⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 2 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    st.inferC[e]? = none ∧ ∃ mt', k48 n et cb vb pt cp 8 0 0 0 0 2 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
+      KR nms lits fe cp NN NM et cb vb pt (mt', s, ht, na, v) { st with inferC := st.inferC.insert e r } := by
+  obtain ⟨M, mt', he, hn, hI', m0, m1, m2, m3⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
   have hA := hK.aj
   refine ⟨m2.miss hG hA hx hn, mt', he, hA, hK.env, ⟨_, hI', m0.other (by decide) _ _, m1.other (by decide) _ _,
-    m2.ins hG hA hx hv hn⟩, hK.ic, hK.cv, hK.ct⟩
+    m2.ins hG hA hx hv hn, m3.other (by decide) _ _⟩, hK.ic, hK.cv, hK.ct, hK.pj⟩
+
+theorem memo_res3 (n : Nat) (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM)
+    {x : UInt64} {mt s ht : Buf} {na v : UInt64} {st : CState} {e r : Expr}
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
+    (hv : ExIn nms lits s v.toNat r)
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 3 x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    st.whnfCoreCheapC[e]? = none ∧ ∃ mt', k48 n et cb vb pt cp 8 0 0 0 0 3 x 0 0 (mt, s, ht, na, v) = (mt', s, ht, na, v) ∧
+      KR nms lits fe cp NN NM et cb vb pt (mt', s, ht, na, v) { st with whnfCoreCheapC := st.whnfCoreCheapC.insert e r } := by
+  obtain ⟨M, mt', he, hn, hI', m0, m1, m2, m3⟩ := memo_core n hG hN hc0 hcN (by simp [U]) hK hR
+  have hA := hK.aj
+  refine ⟨m3.miss hG hA hx hn, mt', he, hA, hK.env, ⟨_, hI', m0.other (by decide) _ _, m1.other (by decide) _ _,
+    m2.other (by decide) _ _, m3.ins hG hA hx hv hn⟩, hK.ic, hK.cv, hK.ct, hK.pj⟩
+
+/-- the two `whnfCore` memos, selected by the `cheap` flag -/
+def gW : Bool → CState → Std.HashMap Expr Expr
+  | true, st => st.whnfCoreCheapC
+  | false, st => st.whnfCoreC
+
+def sW : Bool → CState → Std.HashMap Expr Expr → CState
+  | true, st, mp => { st with whnfCoreCheapC := mp }
+  | false, st, mp => { st with whnfCoreC := mp }
+
+theorem sW_sW (ch : Bool) (st : CState) (a b : Std.HashMap Expr Expr) : sW ch (sW ch st a) b = sW ch st b := by
+  cases ch <;> rfl
+
+theorem wc_memo {fe : FEnv} {l : UInt64} {L d : Nat} {e : Expr} (ch : Bool) (hL : l.toNat = L + 1) :
+    (Kn fe l).whnfCore ch d e = memoEI (gW ch) (sW ch)
+      (fun d e => whnfCoreBodyI .verified (coreKnotI .verified fe L) fe ch d e) d e := by
+  cases ch <;> (simp only [Kn, hL]; rfl)
+
+theorem mrel_W {ch : Bool} {M : K3 → Option UInt64} {s : Buf} {st : CState}
+    (m0 : MRel nms lits 0 M s st.whnfCoreC) (m3 : MRel nms lits 3 M s st.whnfCoreCheapC) :
+    MRel nms lits (3 * cw ch) M s (gW ch st) := by
+  cases ch
+  · exact m0
+  · exact m3
+
+theorem memo_resW (n : Nat) (ch : Bool) (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat)
+    (hcN : cp.toNat ≤ NM) {x : UInt64} {mt s ht : Buf} {na v : UInt64} {st : CState} {e r : Expr}
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat e)
+    (hv : ExIn nms lits s v.toNat r)
+    (hR : (k48 n et cb vb pt cp 8 0 0 0 0 (3 * cw ch) x 0 0 (mt, s, ht, na, v)).2.2.2.2 ≠ U) :
+    (gW ch st)[e]? = none ∧ ∃ mt', k48 n et cb vb pt cp 8 0 0 0 0 (3 * cw ch) x 0 0 (mt, s, ht, na, v) =
+      (mt', s, ht, na, v) ∧ KR nms lits fe cp NN NM et cb vb pt (mt', s, ht, na, v) (sW ch st ((gW ch st).insert e r)) := by
+  cases ch
+  · exact memo_res0 n hG hN hc0 hcN hK hx hv hR
+  · exact memo_res3 n hG hN hc0 hcN hK hx hv hR
 
 /-- the memo lookup of ops 0/4/7: `U`, a hit (`M` has the value), or a miss -/
 theorem look48 (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM) {M : K3 → Option UInt64} {mt : Buf}
@@ -238,12 +289,12 @@ theorem argsAcc : ∀ (e : Expr) (acc : List Expr), Expr.getAppArgsAccC e acc = 
 theorem argsC (e : Expr) : Expr.getAppArgsC e = e.getAppArgs := by simp [Expr.getAppArgsC, argsAcc]
 
 /-- `nest` for an outer `k48` call on the inner call's tuple -/
-theorem nest48 {n : Nat} {op l f d x y z w : UInt64} {a b : T5} {st : CState} {m1 : CheckCM Expr}
-    {g : Expr → CheckCM Expr} (h1 : Res nms lits fe cp NN NM et cb vb a b st m1)
-    (h2 : ∀ e1 st1 mt1 s1 ht1 na1 v1, b = (mt1, s1, ht1, na1, v1) → KR nms lits fe cp NN NM et cb vb b st1 →
+theorem nest48 {n : Nat} {op q l f d x y z w : UInt64} {a b : T5} {st : CState} {m1 : CheckCM Expr}
+    {g : Expr → CheckCM Expr} (h1 : Res nms lits fe cp NN NM et cb vb pt a b st m1)
+    (h2 : ∀ e1 st1 mt1 s1 ht1 na1 v1, b = (mt1, s1, ht1, na1, v1) → KR nms lits fe cp NN NM et cb vb pt b st1 →
       (∃ L, s1 = a.2.1 ++ L) → ExIn nms lits s1 v1.toNat e1 → v1 ≠ U →
-      Res nms lits fe cp NN NM et cb vb b (k48 n et cb vb cp op l f d x y z w b) st1 (g e1)) :
-    Res nms lits fe cp NN NM et cb vb a (k48 n et cb vb cp op l f d x y z w b) st (m1 >>= g) := by
+      Res nms lits fe cp NN NM et cb vb pt b (k48 n et cb vb pt cp op q l f d x y z w b) st1 (g e1)) :
+    Res nms lits fe cp NN NM et cb vb pt a (k48 n et cb vb pt cp op q l f d x y z w b) st (m1 >>= g) := by
   obtain ⟨mt1, s1, ht1, na1, v1⟩ := b
   refine nest h1 (fun h => by simp only at h; subst h; rw [k48_U]) ?_
   intro e1 st1 hK hL hx hv
@@ -263,6 +314,15 @@ theorem lam_child {s : Buf} {x : UInt64} {ty b : Expr} {mb : BinderMeta} (hx : E
   rw [r.1, r.2]
   exact ⟨⟨d2, by have := hx.2; omega⟩, dp⟩
 
+theorem proj_child {s : Buf} {x : UInt64} {sn : Name} {i : Nat} {pe : Expr}
+    (hx : ExIn nms lits s x.toNat (.proj sn i pe)) (hs : s.length < 2 ^ 64) :
+    ExIn nms lits s (bget s (3 * x + 1)).toNat pe := by
+  have r := (rdx hx.2 hs).2.1
+  rw [r]
+  obtain ⟨h1, h2⟩ := hx
+  cases h1 with
+  | proj _ hlt _ _ _ hc => exact ⟨hc, by omega⟩
+
 theorem pw_never {s : Buf} {k : UInt64} {pw : PropWhen} (h : PwAt nms s k.toNat pw) (hs : s.length < 2 ^ 64)
     (hk : 3 * k.toNat + 3 ≤ s.length) (h20 : bget s (3 * k) = 20) : pw = .never := by
   have r := (rdx hk hs).1
@@ -275,14 +335,14 @@ theorem skip_never : CheckMode.betaSkip .verified PropWhen.never = true := by
   simp [CheckMode.betaSkip, CheckMode.certs, CheckMode.betaGate]
 
 theorem KR.grow {mt s ht s' ht' : Buf} {na na' v v' : UInt64} {st : CState} {L : Buf}
-    (h : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) (hA : AJ cp NN s' ht' na') (hL : s' = s ++ L) :
-    KR nms lits fe cp NN NM et cb vb (mt, s', ht', na', v') st := by
+    (h : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hA : AJ cp NN s' ht' na') (hL : s' = s ++ L) :
+    KR nms lits fe cp NN NM et cb vb pt (mt, s', ht', na', v') st := by
   subst hL
-  obtain ⟨M, hI, m0, m1, m2⟩ := h.tab
-  exact ⟨hA, h.env.mono L, ⟨M, hI, m0.mono L, m1.mono L, m2.mono L⟩, h.ic, h.cv, h.ct⟩
+  obtain ⟨M, hI, m0, m1, m2, m3⟩ := h.tab
+  exact ⟨hA, h.env.mono L, ⟨M, hI, m0.mono L, m1.mono L, m2.mono L, m3.mono L⟩, h.ic, h.cv, h.ct, h.pj.mono L⟩
 
-theorem res_pre {a b c : T5} {st : CState} {m : CheckCM Expr} {L : Buf} (h : Res nms lits fe cp NN NM et cb vb b c st m)
-    (hL : b.2.1 = a.2.1 ++ L) : Res nms lits fe cp NN NM et cb vb a c st m := by
+theorem res_pre {a b c : T5} {st : CState} {m : CheckCM Expr} {L : Buf} (h : Res nms lits fe cp NN NM et cb vb pt b c st m)
+    (hL : b.2.1 = a.2.1 ++ L) : Res nms lits fe cp NN NM et cb vb pt a c st m := by
   intro hc
   obtain ⟨e', st', r, k, ⟨L', p⟩, x⟩ := h hc
   exact ⟨e', st', r, k, ⟨L ++ L', by rw [p, hL]; simp⟩, x⟩
@@ -305,14 +365,14 @@ theorem instC_self {e : Expr} {vs : List Expr} {d : Nat} (h : e.bvarB ≤ d) : E
   · simp [h]
 
 /-- `instListM` returns `instantiateList` (its memo entries are correct), touching only `instC` -/
-theorem instL_ok {a : T5} {st : CState} {e : Expr} {vs : List Expr} (hK : KR nms lits fe cp NN NM et cb vb a st) :
-    ∃ st', (instListM e vs 0).run st = .ok (e.instantiateList vs 0, st') ∧ KR nms lits fe cp NN NM et cb vb a st' := by
+theorem instL_ok {a : T5} {st : CState} {e : Expr} {vs : List Expr} (hK : KR nms lits fe cp NN NM et cb vb pt a st) :
+    ∃ st', (instListM e vs 0).run st = .ok (e.instantiateList vs 0, st') ∧ KR nms lits fe cp NN NM et cb vb pt a st' := by
   rw [← Expr.instantiateListC_spec]
   have hic := hK.ic
   have fin : ∀ X : Std.HashMap (Expr × List Expr × Nat) Expr,
       (∀ e vs d r, X[(e, vs, d)]? = some r → r = Expr.instantiateListC e vs d) →
-      KR nms lits fe cp NN NM et cb vb a { st with instC := X } :=
-    fun X hX => ⟨hK.aj, hK.env, hK.tab, hX, hK.cv, hK.ct⟩
+      KR nms lits fe cp NN NM et cb vb pt a { st with instC := X } :=
+    fun X hX => ⟨hK.aj, hK.env, hK.tab, hX, hK.cv, hK.ct, hK.pj⟩
   simp only [instListM, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure, Except.pure]
   split
   · rename_i hb; exact ⟨st, by rw [instC_self hb], hK⟩
@@ -333,11 +393,11 @@ theorem vrel_of {s ids : Buf} {es : List Expr} (h : ExL nms lits s ids es) : VRe
 
 /-- the batched β substitution of PEEL: `x34`'s `instantiateList` against `instListM` -/
 theorem pinst {mt s ht : Buf} {na v x y z w : UInt64} {st : CState} {te ee : Expr}
-    (hK : KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat te)
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hx : ExIn nms lits s x.toNat te)
     (hy : ExIn nms lits s y.toNat ee) (hwz : w.toNat ≤ z.toNat) (hz : z.toNat ≤ nargs ee) (hn : nargs ee < 4294967296)
     {R : Ar4} (hR : x34 (v47 4294967296 s y w z bnew) s ht na cp 5 0 (z - w) x 0 = R) (hRv : R.2.2.2 ≠ U) :
     ∃ st' L, (instListM te (accL ee z.toNat w.toNat) 0).run st = .ok (te.instantiateList (accL ee z.toNat w.toNat) 0, st') ∧
-      KR nms lits fe cp NN NM et cb vb (mt, R.1, R.2.1, R.2.2.1, R.2.2.2) st' ∧ R.1 = s ++ L ∧
+      KR nms lits fe cp NN NM et cb vb pt (mt, R.1, R.2.1, R.2.2.1, R.2.2.2) st' ∧ R.1 = s ++ L ∧
       ExIn nms lits R.1 R.2.2.2.toNat (te.instantiateList (accL ee z.toNat w.toNat) 0) := by
   have hA := hK.aj
   have hs := s64 hA
@@ -387,9 +447,9 @@ theorem b47_U (n : Nat) (s ht : Buf) (na c x j : UInt64) : b47 n (s, ht, na, U) 
 
 /-- `constValAtM` returns the instantiated value (its memo entries are correct), touching only `constValAt` -/
 theorem cval_ok {a : T5} {st : CState} {c : Name} {us : List Level} {cv : ConstantVal} {val : Expr}
-    {hh : ReducibilityHint} (hK : KR nms lits fe cp NN NM et cb vb a st) (hf : fe.find? c = some (.defnInfo cv val hh)) :
+    {hh : ReducibilityHint} (hK : KR nms lits fe cp NN NM et cb vb pt a st) (hf : fe.find? c = some (.defnInfo cv val hh)) :
     ∃ st', (constValAtM fe c c us).run st = .ok (Expr.instLevelParams cv.levelParams us val, st') ∧
-      KR nms lits fe cp NN NM et cb vb a st' := by
+      KR nms lits fe cp NN NM et cb vb pt a st' := by
   have hcv := hK.cv
   simp only [constValAtM, StateT.run_bind]
   have e1 : (modifyGet (fun s : CState => (s.constValAt[(c, us)]?, s)) : CheckCM _).run st =
@@ -403,7 +463,7 @@ theorem cval_ok {a : T5} {st : CState} {c : Name} {us : List Level} {cv : Consta
     simp only [hhit, hi]; rfl
   | none =>
     refine ⟨{ st with constValAt := st.constValAt.insert (c, us) (Expr.instLevelParams cv.levelParams us val) }, ?_,
-      ⟨hK.aj, hK.env, hK.tab, hK.ic, ?_, hK.ct⟩⟩
+      ⟨hK.aj, hK.env, hK.tab, hK.ic, ?_, hK.ct, hK.pj⟩⟩
     · simp only [hhit, hf]; rfl
     · intro n' us' i h'
       rw [Std.HashMap.getElem?_insert] at h'
@@ -462,15 +522,15 @@ theorem mkSort_ok {s ht : Buf} {na u : UInt64} {l : Level} {R : Ar4} (hJ : AJ cp
   refine ⟨.sort (by rw [w0]; rfl) o (by rw [w1, hL]; exact (hu.mono L).1), by omega⟩
 
 theorem k48_9 (n : Nat) {mt s ht : Buf} {na v : UInt64} (hv : v ≠ U) :
-    k48 (n + 1) et cb vb cp 9 0 0 0 0 0 0 0 (mt, s, ht, na, v) = (mt, m32 s ht na cp 7 v 0) := by
+    k48 (n + 1) et cb vb pt cp 9 0 0 0 0 0 0 0 0 (mt, s, ht, na, v) = (mt, m32 s ht na cp 7 v 0) := by
   simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
 
 /-- `constTyAtM` returns the instantiated type (its memo entries are correct), touching only `constTyAt` -/
 theorem ctyp_ok {a : T5} {st : CState} {c : Name} {us : List Level} {ci : ConstantInfo}
-    (hK : KR nms lits fe cp NN NM et cb vb a st) (hf : fe.find? c = some ci) :
+    (hK : KR nms lits fe cp NN NM et cb vb pt a st) (hf : fe.find? c = some ci) :
     ∃ st', (constTyAtM fe c c us).run st =
       .ok (Expr.instLevelParams ci.toConstantVal.levelParams us ci.toConstantVal.type, st') ∧
-      KR nms lits fe cp NN NM et cb vb a st' := by
+      KR nms lits fe cp NN NM et cb vb pt a st' := by
   have hct := hK.ct
   simp only [constTyAtM, StateT.run_bind]
   have e1 : (modifyGet (fun s : CState => (s.constTyAt[(c, us)]?, s)) : CheckCM _).run st =
@@ -485,7 +545,7 @@ theorem ctyp_ok {a : T5} {st : CState} {c : Name} {us : List Level} {ci : Consta
   | none =>
     refine ⟨{ st with constTyAt :=
         st.constTyAt.insert (c, us) (Expr.instLevelParams ci.toConstantVal.levelParams us ci.toConstantVal.type) }, ?_,
-      ⟨hK.aj, hK.env, hK.tab, hK.ic, hK.cv, ?_⟩⟩
+      ⟨hK.aj, hK.env, hK.tab, hK.ic, hK.cv, ?_, hK.pj⟩⟩
     · simp only [hhit, hf]; rfl
     · intro n' us' i h'
       rw [Std.HashMap.getElem?_insert] at h'
@@ -502,62 +562,59 @@ theorem infer_const {r : CoreFnsI} {d : Nat} {c : Name} {us : List Level} {ci : 
 /-! ## The main theorem -/
 
 theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat) (hcN : cp.toNat ≤ NM) :
-    ∀ (n : Nat) (op l f d x y z w : UInt64) (mt s ht : Buf) (na v : UInt64) (st : CState) (m : CheckCM Expr),
-      KC nms lits fe s v op l f d x y z w m → KR nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) st → v ≠ U →
-      Res nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) (k48 n et cb vb cp op l f d x y z w (mt, s, ht, na, v)) st m := by
+    ∀ (n : Nat) (op q l f d x y z w : UInt64) (mt s ht : Buf) (na v : UInt64) (st : CState) (m : CheckCM Expr),
+      KC nms lits fe s v op q l f d x y z w m → KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st → v ≠ U →
+      Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) (k48 n et cb vb pt cp op q l f d x y z w (mt, s, ht, na, v)) st m := by
   intro n
   induction n with
   | zero =>
-    intro op l f d x y z w mt s ht na v st m hC hK hv
+    intro op q l f d x y z w mt s ht na v st m hC hK hv
     simp only [k48]; exact res_U
   | succ n ih =>
-    intro op l f d x y z w mt s ht na v st m hC hK hv
+    intro op q l f d x y z w mt s ht na v st m hC hK hv
     have hA := hK.aj
     cases hC with
-    | @wcore _ _ _ _ _ _ _ e hx =>
+    | @wcore ch _ _ _ _ _ _ _ e hx =>
       simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
       by_cases hl : l = 0
       · subst hl; simp; exact res_U
       obtain ⟨L, hL, hL1⟩ := lvl_pred hl
       simp only [bZ hl, Bool.false_eq_true, if_false]
-      obtain ⟨M, hI, m0, m1, m2⟩ := hK.tab
-      generalize hj : y31 4294967296 mt 0 x 0 (h31 cp 0 x 0) = j
-      have hlk := look48 hN hc0 hcN hI 0 x hj
-      have hK0 : (Kn fe l).whnfCore false d.toNat e = memoEI (·.whnfCoreC)
-          (fun st mp => { st with whnfCoreC := mp })
-          (fun d e => whnfCoreBodyI .verified (coreKnotI .verified fe L) fe false d e) d.toNat e := by
-        simp only [Kn, hL]; rfl
+      obtain ⟨M, hI, m0, m1, m2, m3⟩ := hK.tab
+      have mW := mrel_W (ch := ch) m0 m3
+      generalize hj : y31 4294967296 mt (3 * cw ch) x 0 (h31 cp (3 * cw ch) x 0) = j
+      have hlk := look48 hN hc0 hcN hI (3 * cw ch) x hj
+      have hK0 := wc_memo (fe := fe) (d := d.toNat) (e := e) ch hL
       rcases hlk with rfl | ⟨hjU, hb, hm⟩ | ⟨hjU, hb, hm⟩
       · simp; exact res_U
       · simp only [hjU, hb, Bool.false_eq_true, if_false]
-        obtain ⟨r, hr, hrx⟩ := m0.hit hG hA hx hm
+        obtain ⟨r, hr, hrx⟩ := mW.hit hG hA hx hm
         exact res_ret hK.setv (by rw [hK0]; exact memoEI_hit hr) hrx rfl
       · simp only [hjU, hb, Bool.false_eq_true, if_false, if_true]
         have hxU := node_ne_U hA hx
-        have h1 := ih 1 (l - 1) 4611686018427387904 d 0 0 0 0 mt s ht na x st _ (.loop hx) hK.setv hxU
-        generalize k48 n et cb vb cp 1 (l - 1) 4611686018427387904 d 0 0 0 0 (mt, s, ht, na, x) = b at h1 ⊢
+        have h1 := ih 1 (cw ch) (l - 1) 4611686018427387904 d 0 0 0 0 mt s ht na x st _ (.loop hx) hK.setv hxU
+        generalize k48 n et cb vb pt cp 1 (cw ch) (l - 1) 4611686018427387904 d 0 0 0 0 (mt, s, ht, na, x) = b at h1 ⊢
         obtain ⟨mt1, s1, ht1, na1, v1⟩ := b
         intro hR
         have hv1 : v1 ≠ U := by intro e; subst e; rw [k48_U] at hR; exact hR rfl
         obtain ⟨e1, st1, r1, k1, ⟨L1, p1⟩, x1⟩ := h1 hv1
         simp only at p1 k1 x1
         subst p1
-        obtain ⟨hmiss, mt', he, hK'⟩ := memo_res0 n hG hN hc0 hcN k1 (hx.mono L1) x1 hR
+        obtain ⟨hmiss, mt', he, hK'⟩ := memo_resW n ch hG hN hc0 hcN k1 (hx.mono L1) x1 hR
         rw [he]
         refine ⟨e1, _, ?_, hK', ⟨L1, rfl⟩, x1⟩
-        rw [hK0]
-        have hmiss0 : st.whnfCoreC[e]? = none := m0.miss hG hA hx hm
-        refine memoEI_miss hmiss0 ?_
+        rw [hK0, ← sW_sW]
+        refine memoEI_miss (mW.miss hG hA hx hm) ?_
         simp only [whnfCoreBodyI]
         rw [← fuel62]; simpa [LK, Kn, hL1] using r1
-    | @loop _ _ _ _ _ _ _ e hx =>
+    | @loop ch _ _ _ _ _ _ _ e hx =>
       simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
       by_cases hf : f = 0
       · subst hf; simp; exact res_U
       obtain ⟨F, hF, hF1⟩ := lvl_pred hf
       simp only [bZ hf, Bool.false_eq_true, if_false]
       have hs := s64 hA
-      have hLK : LK fe l d f e = whnfCoreStepI .verified (Kn fe l) fe false d.toNat (LK fe l d (f - 1)) e := by
+      have hLK : LK fe l ch d f e = whnfCoreStepI .verified (Kn fe l) fe false d.toNat (LK fe l ch d (f - 1)) e := by
         simp only [LK, hF, hF1]; rfl
       rw [hLK, rdX_tag hx hs]
       cases e with
@@ -569,7 +626,24 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       | lit lt => simp (config := { decide := true }) only [tagX, if_true, if_false]; exact res_ret hK rfl hx rfl
       | bvar i => simp (config := { decide := true }) only [tagX, if_true, if_false]; exact res_U
       | letE ty b c => simp (config := { decide := true }) only [tagX, if_true, if_false]; exact res_U
-      | proj sn i b => simp (config := { decide := true }) only [tagX, if_true, if_false]; exact res_U
+      | proj sn i b =>
+        simp (config := { decide := true }) only [tagX, if_true, if_false]
+        have hpc := proj_child hx hs
+        cases ch
+        · simp only [show (cw false == 0) = true by decide, if_true]
+          show Res _ _ _ _ _ _ _ _ _ _ _ _ _ ((Kn fe l).whnf d.toNat b >>= fun c =>
+            PJ fe l d (LK fe l false d (f - 1)) sn i (.proj sn i b) c)
+          refine nest48 (ih 4 0 l 0 d _ 0 0 0 mt s ht na v st _ (.whnf hpc) hK hv) ?_
+          intro e1 st1 mt1 s1 ht1 na1 v1 hb k1 ⟨L1, p1⟩ x1 hv1
+          rw [hb] at k1 ⊢; simp only at p1; subst p1
+          exact ih 11 (cw false) l f d v 0 0 0 mt1 (s ++ L1) ht1 na1 v1 st1 _ (.proj (hx.mono L1) x1) k1 hv1
+        · simp only [show (cw true == 0) = false by decide, Bool.false_eq_true, if_false]
+          show Res _ _ _ _ _ _ _ _ _ _ _ _ _ ((Kn fe l).whnfCore true d.toNat b >>= fun c =>
+            PJ fe l d (LK fe l true d (f - 1)) sn i (.proj sn i b) c)
+          refine nest48 (ih 0 (cw true) l 0 d _ 0 0 0 mt s ht na v st _ (.wcore hpc) hK hv) ?_
+          intro e1 st1 mt1 s1 ht1 na1 v1 hb k1 ⟨L1, p1⟩ x1 hv1
+          rw [hb] at k1 ⊢; simp only at p1; subst p1
+          exact ih 11 (cw true) l f d v 0 0 0 mt1 (s ++ L1) ht1 na1 v1 st1 _ (.proj (hx.mono L1) x1) k1 hv1
       | app g a =>
         simp (config := { decide := true }) only [tagX, if_true, if_false]
         generalize hh : h45 4294967296 s v = h
@@ -584,16 +658,16 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
         rw [hh] at hhx; rw [hm] at hq
         have hqn : q.toNat = nargs (.app g a) := by
           rw [hq]; simp [nargs]; omega
-        show Res _ _ _ _ _ _ _ _ _ _ _ _ ((Kn fe l).whnfCore false d.toNat (Expr.app g a).getAppFn >>= fun v' =>
-          whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l d (f - 1)) v' (Expr.getAppArgsC (.app g a)))
-        refine nest48 (ih 0 l 0 d h 0 0 0 mt s ht na v st _ (.wcore hhx) hK hv) ?_
+        show Res _ _ _ _ _ _ _ _ _ _ _ _ _ ((Kn fe l).whnfCore false d.toNat (Expr.app g a).getAppFn >>= fun v' =>
+          whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l ch d (f - 1)) v' (Expr.getAppArgsC (.app g a)))
+        refine nest48 (ih 0 (cw ch) l 0 d h 0 0 0 mt s ht na v st _ (.wcore hhx) hK hv) ?_
         intro e1 st1 mt1 s1 ht1 na1 v1 hb k1 ⟨L1, p1⟩ x1 hv1
         rw [hb] at k1 ⊢; simp only at p1; subst p1
-        have := ih 2 l (f - 1) d v q 0 0 mt1 (s ++ L1) ht1 na1 v1 st1 _
+        have := ih 2 (cw ch) l (f - 1) d v q 0 0 mt1 (s ++ L1) ht1 na1 v1 st1 _
           (.app x1 (hx.mono L1) (by rw [hqn]; exact Nat.le_refl _) (by simp only [nargs]; omega)) k1 hv1
         rw [hqn, nargs, rst_full, ← argsC] at this
         exact this
-    | @app _ _ _ _ _ _ _ ev ee hv' hx hy hn =>
+    | @app ch _ _ _ _ _ _ _ ev ee hv' hx hy hn =>
       simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
       have hs := s64 hA
       by_cases hy0 : y = 0
@@ -622,7 +696,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
             rw [(rdh hv'.2 hs hlt).2]; have := hv'.2; omega
           have hnev := pw_never hpw hs hk h20
           rw [whnfAppI.eq_2, hnev, if_pos skip_never]
-          have := ih 3 l f d _ x y (y - 1) mt s ht na v st _ (.peel hb hx (by omega) hy hn) hK hv
+          have := ih 3 (cw ch) l f d _ x y (y - 1) mt s ht na v st _ (.peel hb hx (by omega) hy hn) hK hv
           rw [hY1, show y.toNat = Y + 1 from hY, accL_succ (by omega), accL_nil] at this
           exact this
         · simp only [ne_of_beq_false h20, Bool.false_eq_true, if_false]; exact res_U
@@ -636,23 +710,23 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
         obtain ⟨hd, -, -, hhd⟩ := head_rec hK.env hs hv' (by rw [ho]; simpa [U] using hoU)
         rw [ho] at hhd
         -- the ι guard is false, else nk gave up
-        have step : Res nms lits fe cp NN NM et cb vb (mt, s, ht, na, v)
-              (k48 n et cb vb cp 2 l f d x (y - 1) 0 0 (mt, m32 s ht na cp 11 v (bget s (3 * g + 2)))) st
-              (whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l d f) (.app ev (argD ee Y)) (rst ee Y)) := by
+        have step : Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
+              (k48 n et cb vb pt cp 2 (cw ch) l f d x (y - 1) 0 0 (mt, m32 s ht na cp 11 v (bget s (3 * g + 2)))) st
+              (whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l ch d f) (.app ev (argD ee Y)) (rst ee Y)) := by
           generalize hr : m32 s ht na cp 11 v (bget s (3 * g + 2)) = R
           obtain ⟨s', ht', na', v'⟩ := R
           by_cases hvU : v' = U
           · subst hvU; rw [k48_U]; exact res_U
           obtain ⟨hA', ⟨L, hL⟩, hx'⟩ := mkApp_ok hA hv' ha hr hvU
           simp only at hA' hL hx'
-          have := ih 2 l f d x (y - 1) 0 0 mt s' ht' na' v' st _
+          have := ih 2 (cw ch) l f d x (y - 1) 0 0 mt s' ht' na' v' st _
             (.app hx' (by rw [hL]; exact hx.mono L) (by rw [hY1]; omega) hn) (hK.grow hA' hL) hvU
           rw [hY1] at this
           exact res_pre this (by simp only; exact hL)
         have fin : iotaArityOk fe (.app ev (argD ee Y)) = false →
-            Res nms lits fe cp NN NM et cb vb (mt, s, ht, na, v)
-              (k48 n et cb vb cp 2 l f d x (y - 1) 0 0 (mt, m32 s ht na cp 11 v (bget s (3 * g + 2)))) st
-              (whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l d f) ev (argD ee Y :: rst ee Y)) := by
+            Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
+              (k48 n et cb vb pt cp 2 (cw ch) l f d x (y - 1) 0 0 (mt, m32 s ht na cp 11 v (bget s (3 * g + 2)))) st
+              (whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l ch d f) ev (argD ee Y :: rst ee Y)) := by
           intro hiof
           rw [whnfAppI.eq_3 _ _ _ _ _ _ _ _ (fun ty b mb h => hlam ⟨ty, b, mb, h⟩)]
           simp only [pure_bind, hiof, Bool.false_eq_true, if_false]
@@ -670,7 +744,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
             rw [hfn] at hc'; cases hc'
             rw [hci] at hf; cases hf
             exact h5 (beq_iff_eq.mp (kind_t hhdo.kd (by simp [kindCode])))
-    | @peel _ _ _ _ _ _ _ te ee hx hy hwz hz hn =>
+    | @peel ch _ _ _ _ _ _ _ te ee hx hy hwz hz hn =>
       simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
       have hs := s64 hA
       by_cases hw0 : w = 0
@@ -683,7 +757,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
         · subst hvU; rw [k48_U]; exact res_U
         obtain ⟨st', L, r1, k1, hL, x1⟩ := pinst hK hx hy hwz hz hn hR hvU
         simp only [UInt64.toNat_zero] at k1 hL x1 r1
-        have h2 := ih 1 l f d 0 0 0 0 mt s' ht' na' v' st' _ (.loop x1) k1 hvU
+        have h2 := ih 1 (cw ch) l f d 0 0 0 0 mt s' ht' na' v' st' _ (.loop x1) k1 hvU
         intro hc
         obtain ⟨e2, st2, r2, k2, ⟨L2, p2⟩, x2⟩ := h2 hc
         exact ⟨e2, st2, by rw [run_bind r1]; exact r2, k2, ⟨L ++ L2, by rw [p2, hL]; simp⟩, x2⟩
@@ -708,7 +782,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
             rw [(rdh hx.2 hs hlt).2]; have := hx.2; omega
           have hnev := pw_never hpw hs hk h20
           rw [betaPeelI.eq_2, hnev, if_pos skip_never]
-          have := ih 3 l f d _ y z (w - 1) mt s ht na v st _ (.peel hb hy (by omega) hz hn) hK hv
+          have := ih 3 (cw ch) l f d _ y z (w - 1) mt s ht na v st _ (.peel hb hy (by omega) hz hn) hK hv
           rw [hW1, accL_succ (show W < z.toNat by omega), show W + 1 = w.toNat by omega] at this
           exact this
         · simp only [ne_of_beq_false h20, Bool.false_eq_true, if_false]; exact res_U
@@ -724,11 +798,11 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
         simp only at k1 hL x1
         subst hL
         have hc := nest48 (n := n) (op := 2) (l := l) (f := f) (d := d) (x := y) (y := w) (z := 0) (w := 0)
-          (g := fun v => whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l d f) v (argD ee W :: rst ee W))
-          (ih 1 l f d 0 0 0 0 mt (s ++ L) ht' na' v' st' _ (.loop x1) k1 hvU) (by
+          (g := fun v => whnfAppI .verified (Kn fe l) fe d.toNat (LK fe l ch d f) v (argD ee W :: rst ee W))
+          (ih 1 (cw ch) l f d 0 0 0 0 mt (s ++ L) ht' na' v' st' _ (.loop x1) k1 hvU) (by
             intro e1 st1 mt1 s1 ht1 na1 v1 hb k2 ⟨L1, p1⟩ x2 hv1
             rw [hb] at k2 ⊢; simp only at p1; subst p1
-            have := ih 2 l f d y w 0 0 mt1 (s ++ L ++ L1) ht1 na1 v1 st1 _
+            have := ih 2 (cw ch) l f d y w 0 0 mt1 (s ++ L ++ L1) ht1 na1 v1 st1 _
               (.app x2 ((hy.mono L).mono L1) (by simp [nargs] at hz ⊢; omega) hn) k2 hv1
             rw [hrst] at this; exact this)
         intro hcU
@@ -740,7 +814,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       · subst hl; simp; exact res_U
       obtain ⟨L, hL, hL1⟩ := lvl_pred hl
       simp only [bZ hl, Bool.false_eq_true, if_false]
-      obtain ⟨M, hI, m0, m1, m2⟩ := hK.tab
+      obtain ⟨M, hI, m0, m1, m2, m3⟩ := hK.tab
       generalize hj : y31 4294967296 mt 1 x 0 (h31 cp 1 x 0) = j
       have hlk := look48 hN hc0 hcN hI 1 x hj
       have hK0 : (Kn fe l).whnf d.toNat e = memoEI (·.whnfC) (fun st mp => { st with whnfC := mp })
@@ -753,8 +827,8 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
         exact res_ret hK.setv (by rw [hK0]; exact memoEI_hit hr) hrx rfl
       · simp only [hjU, hb, Bool.false_eq_true, if_false, if_true]
         have hxU := node_ne_U hA hx
-        have h1 := ih 5 (l - 1) 4611686018427387904 d 0 0 0 0 mt s ht na x st _ (.wloop hx) hK.setv hxU
-        generalize k48 n et cb vb cp 5 (l - 1) 4611686018427387904 d 0 0 0 0 (mt, s, ht, na, x) = b at h1 ⊢
+        have h1 := ih 5 0 (l - 1) 4611686018427387904 d 0 0 0 0 mt s ht na x st _ (.wloop hx) hK.setv hxU
+        generalize k48 n et cb vb pt cp 5 0 (l - 1) 4611686018427387904 d 0 0 0 0 (mt, s, ht, na, x) = b at h1 ⊢
         obtain ⟨mt1, s1, ht1, na1, v1⟩ := b
         intro hR
         have hv1 : v1 ≠ U := by intro e; subst e; rw [k48_U] at hR; exact hR rfl
@@ -778,22 +852,22 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
           ((Kn fe l).whnfCore false d.toNat e >>= fun e₁ => WS fe l d (f.toNat - 1) e₁) := by
         rw [hF, whnfLoopI.eq_2]; simp only [WS, show F + 1 - 1 = F by omega]; rfl
       rw [hW]
-      refine nest48 (ih 0 l 0 d v 0 0 0 mt s ht na v st _ (.wcore hx) hK hv) ?_
+      refine nest48 (ih 0 (cw ch) l 0 d v 0 0 0 mt s ht na v st _ (.wcore hx) hK hv) ?_
       intro e1 st1 mt1 s1 ht1 na1 v1 hb k1 ⟨L1, p1⟩ x1 hv1
       rw [hb] at k1 ⊢
-      exact ih 6 l f d 0 0 0 0 mt1 s1 ht1 na1 v1 st1 _ (.wstep x1 hf) k1 hv1
+      exact ih 6 0 l f d 0 0 0 0 mt1 s1 ht1 na1 v1 st1 _ (.wstep x1 hf) k1 hv1
     | @wstep _ _ _ _ _ _ _ e hx hf =>
       simp (config := { decide := true }) only [k48, bU hv, Bool.false_eq_true, if_false, if_true]
       have hs := s64 hA
       have go : (∀ c b, e ≠ .app (.const c []) b) → (∀ c a b, e ≠ .app (.app (.const c []) a) b) →
-          Res nms lits fe cp NN NM et cb vb (mt, s, ht, na, v)
-            (k48 n et cb vb cp 10 l f d 0 0 0 0 (mt, s, ht, na, v)) st (WS fe l d (f.toNat - 1) e) := by
+          Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
+            (k48 n et cb vb pt cp 10 0 l f d 0 0 0 0 (mt, s, ht, na, v)) st (WS fe l d (f.toNat - 1) e) := by
         intro h1 h2
         have hW : WS fe l d (f.toNat - 1) e = (reduceNatI (Kn fe l) fe d.toNat e >>= fun r => match r with
             | some e₂ => whnfLoopI (Kn fe l) fe d.toNat (f.toNat - 1) e₂
             | none => WU fe l d (f.toNat - 1) e) := rfl
         intro hc
-        obtain ⟨e2, st2, r2, k2, p2, x2⟩ := ih 10 l f d 0 0 0 0 mt s ht na v st _ (.wunf hx hf) hK hv hc
+        obtain ⟨e2, st2, r2, k2, p2, x2⟩ := ih 10 0 l f d 0 0 0 0 mt s ht na v st _ (.wunf hx hf) hK hv hc
         exact ⟨e2, st2, by rw [hW, run_bind (rn_none h1 h2)]; exact r2, k2, p2, x2⟩
       rw [rdX_tag hx hs]
       by_cases happ : ∃ f1 b, e = .app f1 b
@@ -843,7 +917,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       rw [hWU]
       have ret_none : (∀ c us, e.getAppFn = .const c us →
           ∀ cv v hh, fe.find? c = some (.defnInfo cv v hh) → us.length ≠ cv.levelParams.length) →
-          Res nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) (mt, s, ht, na, v) st (unfoldDefinitionI fe e >>= fun r =>
+          Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) (mt, s, ht, na, v) st (unfoldDefinitionI fe e >>= fun r =>
             match r with
             | some e₂ => whnfLoopI (Kn fe l) fe d.toNat (f.toNat - 1) e₂
             | none => pure e) :=
@@ -917,9 +991,9 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       simp only at hA2 p2 hX2
       rw [hqn, rst_full, ← Expr.instLevelParams_spec] at hX2
       obtain ⟨st', rc, kc⟩ := cval_ok (us := us) hK hci
-      have hK2 : KR nms lits fe cp NN NM et cb vb (mt, s2, ht2, na2, v2) st' :=
+      have hK2 : KR nms lits fe cp NN NM et cb vb pt (mt, s2, ht2, na2, v2) st' :=
         kc.grow (L := t ++ L2) hA2 (by rw [p2, hpre]; simp)
-      have := ih 5 l (f - 1) d 0 0 0 0 mt s2 ht2 na2 v2 st' _ (.wloop hX2) hK2 hv2
+      have := ih 5 0 l (f - 1) d 0 0 0 0 mt s2 ht2 na2 v2 st' _ (.wloop hX2) hK2 hv2
       rw [hF1] at this
       intro hc
       obtain ⟨e2, st2, r2, k2, ⟨L3, p3⟩, x2⟩ := this hc
@@ -933,7 +1007,7 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       · subst hl; simp; exact res_U
       obtain ⟨L, hL, hL1⟩ := lvl_pred hl
       simp only [bZ hl, Bool.false_eq_true, if_false]
-      obtain ⟨M, hI, m0, m1, m2⟩ := hK.tab
+      obtain ⟨M, hI, m0, m1, m2, m3⟩ := hK.tab
       generalize hj : y31 4294967296 mt 2 x 0 (h31 cp 2 x 0) = j
       have hlk := look48 hN hc0 hcN hI 2 x hj
       have hK0 : (Kn fe l).infer d.toNat e = memoEI (·.inferC) (fun st mp => { st with inferC := mp })
@@ -949,8 +1023,8 @@ theorem k48_ok (hG : Glob nms lits) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toN
       -- the body result `b` (before the memo write) and its run, then the write
       have fin : ∀ (b : T5) (r : Expr) (st1 : CState), b.2.2.2.2 ≠ U →
           (inferBodyI .verified (coreKnotI .verified fe L) fe d.toNat e).run st = .ok (r, st1) →
-          KR nms lits fe cp NN NM et cb vb b st1 → (∃ L, b.2.1 = s ++ L) → ExIn nms lits b.2.1 b.2.2.2.2.toNat r →
-          Res nms lits fe cp NN NM et cb vb (mt, s, ht, na, v) (k48 n et cb vb cp 8 0 0 0 2 x 0 0 b) st
+          KR nms lits fe cp NN NM et cb vb pt b st1 → (∃ L, b.2.1 = s ++ L) → ExIn nms lits b.2.1 b.2.2.2.2.toNat r →
+          Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) (k48 n et cb vb pt cp 8 0 0 0 0 2 x 0 0 b) st
             ((Kn fe l).infer d.toNat e) := by
         intro b r st1 hbU hrun k1 ⟨L1, p1⟩ x1
         obtain ⟨mt1, s1, ht1, na1, v1⟩ := b

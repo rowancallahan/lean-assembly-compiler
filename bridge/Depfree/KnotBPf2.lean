@@ -99,24 +99,25 @@ theorem MRel.other {κ κ' : UInt64} {M : K3 → Option UInt64} {s : Buf} {mp : 
 /-! ## The state relation -/
 
 section
-variable (nms lits) (fe : FEnv) (cp : UInt64) (NN NM : Nat) (et cb : Buf) (vb : UInt64)
+variable (nms lits) (fe : FEnv) (cp : UInt64) (NN NM : Nat) (et cb : Buf) (vb : UInt64) (pt : Buf)
 
 /-- nk's state `(mt, s, ht, na, ·)` against con-leche's `CState` -/
 structure KR (a : T5) (st : CState) : Prop where
   aj : AJ cp NN a.2.1 a.2.2.1 a.2.2.2.1
   env : EnvRel nms lits a.2.1 cb et vb.toNat fe.find?
   tab : ∃ M, Inv (hc31 cp) a.1 NM M ∧ MRel nms lits 0 M a.2.1 st.whnfCoreC ∧ MRel nms lits 1 M a.2.1 st.whnfC ∧
-    MRel nms lits 2 M a.2.1 st.inferC
+    MRel nms lits 2 M a.2.1 st.inferC ∧ MRel nms lits 3 M a.2.1 st.whnfCoreCheapC
   ic : ∀ e vs d r, st.instC[(e, vs, d)]? = some r → r = Expr.instantiateListC e vs d
   cv : ∀ n us i, st.constValAt[(n, us)]? = some i →
     ∃ c v h, fe.find? n = some (.defnInfo c v h) ∧ i = Expr.instLevelParams c.levelParams us v
   ct : ∀ n us i, st.constTyAt[(n, us)]? = some i →
     ∃ ci, fe.find? n = some ci ∧ i = Expr.instLevelParams ci.toConstantVal.levelParams us ci.toConstantVal.type
+  pj : ProjRel nms lits a.2.1 cb pt vb.toNat fe.find?
 
 /-- the per-call claim: if nk answers, con-leche's computation `m` succeeds from `st` with the encoded value, the
 states stay related, and the arena only grew -/
 def Res (a b : T5) (st : CState) (m : CheckCM Expr) : Prop :=
-  b.2.2.2.2 ≠ U → ∃ e' st', m.run st = .ok (e', st') ∧ KR nms lits fe cp NN NM et cb vb b st' ∧
+  b.2.2.2.2 ≠ U → ∃ e' st', m.run st = .ok (e', st') ∧ KR nms lits fe cp NN NM et cb vb pt b st' ∧
     (∃ L, b.2.1 = a.2.1 ++ L) ∧ ExIn nms lits b.2.1 b.2.2.2.2.toNat e'
 
 end
