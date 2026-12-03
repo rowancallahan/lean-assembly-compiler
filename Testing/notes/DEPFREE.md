@@ -1076,9 +1076,10 @@ contents after the call.
     `.verified`'s mode; that fixes the mode word.
 
 **HANDOFF (DEPFREE-5 → next).**
-1. M2 is done. Next is M3a (hash-consing + maps); it does not depend on the (A)/(B) decision. Start with the table
-   in nk and its sound-and-complete lookup lemma, then `mk`, then `HC ⇒ ExAt` injectivity, then the canonical
-   PropWhen lists, then port `x20`/`x25`/`q23`.
+1. M2 is done. M3a steps 1–3 are done (table `y31`/`w31`, `ExAt_inj`, interning `m32`; see "M3a progress"
+   below). NEXT: step 4, the port of `x20`/`x25` to `m32`, plus preservation of `Pad` and `Srt`. `Srt` needs a
+   sorted, deduplicated output from `q23`. Then M3b. Neither depends on the (A)/(B) decision. (Context ran long in
+   DEPFREE-5; this is the handoff.)
 2. Ask (via the coordinator) for the owner's (A)/(B) decision before M3c.
 3. Still pending, HALT's: rc3 `nk_fe.sh`, and `NK_FILES` += LevelLeq, LevelEq, LevelSS, LevelLeqFull, LevelEquiv,
    ExprArena, ExprILP, ExprPred.
