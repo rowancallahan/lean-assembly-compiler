@@ -318,3 +318,62 @@ Sonnet sessions: at most 4 at once, each one task.
   refine (otherwise there is a whnf blowup through the `let`s).
 - `simp only [chk]` cannot unfold `chk c (.cont e)` (overlapping equations): use `rw [chk]` after `cases e`.
 - Docstrings are not allowed directly before `mutual`.
+
+## 13. HALT-2 status (2026-12-03)
+
+### A6 done (C's nano source; self-hosting holds)
+- **Par1** (`Nano/Parser/Par1.lean`):
+  - `v104b`: a name that resolves to the current def is a self-call only in a step arm (`h[30] = 1`). In tail position
+    it pushes task 46 with a = 0; otherwise a = 1.
+  - `v124` (task 46), a = 1 (non-tail): pushes the fuel leaf `LOCAL 0 1` (node `2 0 1`, shape 4), then
+    44/47/48 with arity j + 1. The result is `CALL f (LOCAL 0 1, states)` with the def's result shape.
+  - `v125` (task 54, end of a TAIL self-call): **lookahead** `v208` checks, after any `)`, whether a binary operator
+    (`y8`) or a comma follows. If so, the call is an operand or a tuple field, and ParSpec re-parses it with
+    `tl = false`. Par1 then builds the CALL directly: fuel leaf first (two field writes reorder the child chain). It
+    rejects when every state is the input (ParSpec's tail parse needs a payload).
+  - Deeper pending operands (`(if c then f n x else y) + 1`) keep the pre-G5 rejection (`v101`/`v107`). This is a Par1
+    completeness gap only; the parser theorem is soundness-only.
+  - Tried first and abandoned: converting a pending operand in the arena (a worklist rewrite). In-place mutation
+    changes the arena trees of the node and its ancestors, which Layer 2's tree-valued `arena` cannot track.
+- **Own** (`Nano/Ownership/Own.lean`):
+  - New destination source 5 (self-call). `o9`: the destinations are `f[o]` = `K.take npw`. `o29`: arity npw.
+  - `o31`: `CALL e` with `e = s[13]` is accepted only when frame 0 is a LOOP with its zero arm done (`s[16] = 10`,
+    `s[18] = 1`).
+  - `o33`: the self result kinds are the zero arm's, `v[s[20], s[22])`, pushed by `o43`.
+  - Loop end in verify mode (`o32`, g = 10, c = 1): the step's kinds must be `[]` or equal the zero arm's (`o44`), and
+    the result is the zero arm's (`OwnSpec.defOk`). Inference keeps `o28`.
+  - Inference (mode 1, heuristic) keeps the zero arm's TAGGED entries (`o45` = `o15`'s effects without the
+    stripping). A self-call's result then names its LOCAL sources, so `bpush (f n b a) a` makes `b` a buffer.
+  - `o13`: the self-call follows CONTINUE's inference rules on slot `o`.
+- **Gen/GenArm: no change.** The def's start (`bpush t h`) and widths (`bpush d p q`) are registered at the header,
+  before the body. A self CALL is a backward `jal`/`bl`.
+- **Checks:**
+  - Fixed point B3 = B2 (559008 bytes, sha256 4614c17f…). test_native: all OK. B2_arm(C) = B2.
+  - Regenerated: Cert, SrcLink, CData, LeanC, GA_arm, B2_arm.
+  - Par1 vs ParSpec: 45 hand cases. The only 5 differences are the deep pending operands, where Par1 rejects.
+  - pardiff, 1500 G5-pargen programs (seed 20261203): 0 soundness-direction disagreements. 103 programs are
+    Par1-rejects/spec-accepts; the pre-G5 generator gives 109 of the same class.
+  - QEMU: fib, deep, buffer-result and pair-result recursion are correct.
+- **Acceptance (coordinator check):** 27 programs compile to IDENTICAL code with the committed pre-G5 B2 and the new
+  B1. They are examples, examples_syntax, native_arm/edge, align, the fuzz regressions, and C's new self_S and self_A.
+  DEPFREE nk: old ParSpec = new ParSpec = new Par1 (27,514 words). Its o41 rejection predates G5: the committed pre-G5
+  B2 rejects it too. defOk's new loop rule rejected nothing.
+
+### B7 (parser proofs): Layer 2 interface fixed; proofs open
+- `ParRun.stepF` now mirrors the new Par1:
+  - `selfArgs (nt : Bool)`;
+  - `mkCont` with `opNext` (= `v208`);
+  - `runrun == B1 parse` on all 625 Par1-accepted G5 programs.
+- Failing modules (each blocks its dependents): ParRunWF, ParTreeOK, ParInvState, ParInvBuild, ParRunLoop, ParRunDef.
+  ParRunLoop and ParRunDef also need `ParSpec.Cx`'s 4th field.
+- The refinement for `mkCont`'s CALL branch needs a ParSpec lemma: when `opNext` holds after a tail self-call, the
+  enclosing re-parse (`pBin`/`pAtom` with `tl = false`) gives the same CALL.
+
+### B8 (ownership proofs): open
+- OwnP2 fails first (`o9`'s source-5 branch). Statement unchanged: `OwnP.o41_sound` / `own_stage`.
+- Proposed design:
+  - `WCx` gains `sR : Option (List Nat)`, and `WCx.oc` passes it as `selfR`.
+  - `dsOf` gives source 5 ↦ `some (W.K.take W.npw)`.
+  - Invariant while walking a loop's step arm: frame 0 = ⟨g = 10, c = 1⟩ and `es[vb₀, a₀)` = the zero arm's
+    kinds = `W.sR`. Otherwise `W.sR = none`.
+  - Mode 1 is a black box apart from its length/shape lemmas: `o45` replaces `o15` in the zero arm.
