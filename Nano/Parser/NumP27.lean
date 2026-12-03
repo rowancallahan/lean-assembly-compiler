@@ -413,6 +413,262 @@ theorem u83_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 
     · right; refine h.trans ?_; rw [← lv82_wt]; simp
   · simp only [hs, if_false]; refine ⟨hw, ?_⟩; simp
 
+/-! ## a literal-only leaf of an operand tree (`u88`, `u89`) -/
+def U88 : Nat → Buf → Buf → Buf → UInt64 → UInt64
+  | 0, x, f, w, t => 4
+  | n + 1, x, f, w, t =>
+    if t == 0 then 0
+    else
+      let q := bget w (t - 1);
+      let g := bget x q;
+      if g == 3 then
+        (if u34 x q == 1 then U88 n x f w (t - 1)
+         else
+           (let e := u15 x (q + 2);
+            if e == 0 then 4 else U88 n x f (u20 (u20 w (t - 1) e) t (q + 2)) (t + 1)))
+      else if g == 4 then
+        (let p := u15 x (u15 x (q + 2));
+         let p2 := u15 x p;
+         if p == 0 then 4 else if p2 == 0 then 4 else U88 n x f (u20 (u20 w (t - 1) p2) t p) (t + 1))
+      else if g == 1 then 1
+      else if g == 2 then
+        (if bget x (q + 2) == 1 then (if bget f (bget x (q + 1)) &&& 2 == 2 then 1 else U88 n x f w (t - 1))
+         else U88 n x f w (t - 1))
+      else U88 n x f w (t - 1)
+
+theorem U88_succ (n : Nat) (x f w : Buf) (t : UInt64) : U88 (n + 1) x f w t =
+    if t == 0 then 0
+    else
+      let q := bget w (t - 1);
+      let g := bget x q;
+      if g == 3 then
+        (if u34 x q == 1 then U88 n x f w (t - 1)
+         else
+           (let e := u15 x (q + 2);
+            if e == 0 then 4 else U88 n x f (u20 (u20 w (t - 1) e) t (q + 2)) (t + 1)))
+      else if g == 4 then
+        (let p := u15 x (u15 x (q + 2));
+         let p2 := u15 x p;
+         if p == 0 then 4 else if p2 == 0 then 4 else U88 n x f (u20 (u20 w (t - 1) p2) t p) (t + 1))
+      else if g == 1 then 1
+      else if g == 2 then
+        (if bget x (q + 2) == 1 then (if bget f (bget x (q + 1)) &&& 2 == 2 then 1 else U88 n x f w (t - 1))
+         else U88 n x f w (t - 1))
+      else U88 n x f w (t - 1) := rfl
+
+theorem u88_snd (x f : Buf) : ∀ (n : Nat) (w : Buf) (t : UInt64), (u88 n x f w t).2 = U88 n x f w t
+  | 0, _, _ => rfl
+  | n + 1, w, t => by
+    unfold u88 U88
+    dsimp only
+    repeat' split
+    all_goals first | exact u88_snd x f n _ _ | rfl | contradiction
+
+theorem u88_len (x f : Buf) : ∀ (n : Nat) (w : Buf) (t : UInt64), (u88 n x f w t).1.length ≤ w.length + 2 * n
+  | 0, w, t => by simp [u88]
+  | n + 1, w, t => by
+    unfold u88
+    dsimp only
+    repeat' split
+    all_goals first
+      | (simp; done)
+      | exact Nat.le_trans (u88_len x f n _ _) (len22 (len_u20u20 _ _ _ _ _))
+      | exact Nat.le_trans (u88_len x f n _ _) (len22 (by omega))
+
+theorem two_eq2 (b : Bool) : (two b == 2) = b := by cases b <;> rfl
+
+/-- `U88`: some leaf of the operand trees on the work stack is literal-only -/
+theorem U88_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 23) (hR : Rep F le lv) :
+    ∀ (n : Nat) (ps : List (Nd × Nat × Nat)) (w : Buf),
+    ps.map (fun p => u p.2.2) <+: w → w.length + n < 2 ^ 40 → (∀ p ∈ ps, SP x np p) →
+    U88 n x F w (u ps.length) = 4 ∨
+      U88 n x F w (u ps.length) = w2 ((ps.flatMap fun p => NumSpec.opl p.2.1 p.1).any (NumSpec.leafL le))
+  | 0, _, _, _, _, _ => Or.inl rfl
+  | n + 1, ps, w, hw, hwl, hps => by
+    rcases List.eq_nil_or_concat ps with h0 | ⟨ps0, p, h0⟩
+    · subst h0; right
+      rw [U88_succ, if_pos (show (u ([] : List (Nd × Nat × Nat)).length == 0) = true from rfl)]; rfl
+    · rw [List.concat_eq_append] at h0; subst h0
+      have hl2 := hw.length_le; simp at hl2
+      obtain ⟨⟨r, hx⟩, hf, hnb, hc⟩ := hps p (by simp)
+      have hps0 : ∀ q ∈ ps0, SP x np q := fun q hq => hps q (by simp [hq])
+      have hcl := drop_len hx (ser_pos _)
+      have ht0 : (u (ps0 ++ [p]).length == 0) = false := by rw [u0, ueq (by simp; omega) (by omega)]; simp
+      have hp0 : ps0.map (fun p => u p.2.2) <+: w :=
+        (by simp : ps0.map (fun p => u p.2.2) <+: (ps0 ++ [p]).map (fun p => u p.2.2)).trans hw
+      rw [U88_succ, ht0]
+      simp only [Bool.false_eq_true, if_false]
+      rw [pop_rd hw (by omega), tag_rd hx (by omega)]
+      rw [List.length_append, List.length_singleton, upred _ (by omega)]
+      obtain ⟨e, f, q⟩ := p
+      simp only at hx hf hnb hc hcl ⊢
+      obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by have := ser_pos e; omega⟩
+      have hL : (ps0 ++ [(e, f' + 1, q)]).flatMap (fun p => NumSpec.opl p.2.1 p.1) =
+          ps0.flatMap (fun p => NumSpec.opl p.2.1 p.1) ++ NumSpec.opl (f' + 1) e := by simp
+      rw [hL]
+      generalize hL0 : ps0.flatMap (fun p => NumSpec.opl p.2.1 p.1) = L0
+      -- a leaf that is not literal-only: the rest of the stack
+      have hpop : NumSpec.opl (f' + 1) e = [e] → NumSpec.leafL le e = false →
+          U88 n x F w (u ps0.length) = 4 ∨
+          U88 n x F w (u ps0.length) = w2 ((L0 ++ NumSpec.opl (f' + 1) e).any (NumSpec.leafL le)) := by
+        intro ho hle
+        rcases U88_ok hxl hR n ps0 w hp0 (by omega) hps0 with h | h
+        · exact Or.inl h
+        · right; rw [h, ho, hL0]; simp [hle]
+      -- the top replaced by two nodes (an operator's operands, an if's branches)
+      have hpush : ∀ (c1 c2 : Nd) (p1 p2 : Nat) (r1 r2 : Buf), x.drop p1 = c1.ser ++ r1 → x.drop p2 = c2.ser ++ r2 →
+          c1.ser.length ≤ f' → c2.ser.length ≤ f' → NB np c1 → NB np c2 → 0 < p1 → 0 < p2 →
+          NumSpec.opl (f' + 1) e = NumSpec.opl f' c2 ++ NumSpec.opl f' c1 →
+          U88 n x F (u20 (u20 w (u ps0.length) (u p1)) (u (ps0.length + 1)) (u p2)) (u (ps0.length + 1) + 1) = 4 ∨
+          U88 n x F (u20 (u20 w (u ps0.length) (u p1)) (u (ps0.length + 1)) (u p2)) (u (ps0.length + 1) + 1) =
+            w2 ((L0 ++ NumSpec.opl (f' + 1) e).any (NumSpec.leafL le)) := by
+        intro c1 c2 p1 p2 r1 r2 hx1 hx2 hf1 hf2 hn1 hn2 hp1 hp2 ho
+        obtain ⟨q1, l1⟩ := u20_push hp0 (by omega) (u p1)
+        simp only [List.length_map] at q1 l1
+        obtain ⟨q2, l2⟩ := u20_push (vs := (ps0 ++ [(c1, f', p1)]).map (fun p => u p.2.2))
+          (by simpa using q1) (by omega) (u p2)
+        simp only [List.length_map, List.length_append, List.length_singleton] at q2 l2
+        have e2 : u (ps0.length + 1) + 1 = u (ps0 ++ [(c1, f', p1), (c2, f', p2)]).length := by simp [u1, uadd]
+        rw [e2]
+        have ih := U88_ok hxl hR n (ps0 ++ [(c1, f', p1), (c2, f', p2)]) _ (by simpa using q2) (by omega) (by
+          intro p hp
+          simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hp
+          rcases hp with hp | rfl | rfl
+          · exact hps0 p hp
+          · exact ⟨⟨r1, hx1⟩, hf1, hn1, hp1⟩
+          · exact ⟨⟨r2, hx2⟩, hf2, hn2, hp2⟩)
+        rcases ih with h | h
+        · exact Or.inl h
+        · right; rw [h, ho]
+          have : (ps0 ++ [(c1, f', p1), (c2, f', p2)]).flatMap (fun p => NumSpec.opl p.2.1 p.1) =
+              L0 ++ (NumSpec.opl f' c1 ++ NumSpec.opl f' c2) := by rw [← hL0]; simp
+          rw [this]; simp only [List.any_append]
+          generalize L0.any (NumSpec.leafL le) = A
+          generalize (NumSpec.opl f' c1).any (NumSpec.leafL le) = B
+          generalize (NumSpec.opl f' c2).any (NumSpec.leafL le) = C
+          cases A <;> cases B <;> cases C <;> rfl
+      cases e with
+      | bin op a b =>
+        simp only [hdr, List.getD_cons_zero, show ((3 : UInt64) == 3) = true from rfl, if_true]
+        rw [u34_ok hx (by omega) hnb]
+        by_cases hsh : NumSpec.isShift op
+        · simp only [shN, hsh, show (w2 true == 1) = true from rfl, if_true]
+          exact hpop (by simp [NumSpec.opl, hsh]) rfl
+        · simp only [shN, hsh, show (w2 false == 1) = false from rfl, Bool.false_eq_true, if_false]
+          simp only [NB] at hnb
+          obtain ⟨-, hna, hnb1⟩ := hnb
+          have hx2 : x.drop (q + 2) = a.ser ++ (b.ser ++ r) := by
+            have h0 : x.drop q = [3, u op] ++ (a.ser ++ (b.ser ++ r)) := by rw [hx]; simp [Nd.ser, toU]
+            simpa using drop_shift h0
+          have hx3 := drop_shift hx2
+          have hf' : a.ser.length ≤ f' ∧ b.ser.length ≤ f' := by simp [Nd.ser] at hf; omega
+          have hsl : (Nd.bin op a b).ser.length = 2 + a.ser.length + b.ser.length := by simp [Nd.ser]; omega
+          rw [show u q + 2 = u (q + 2) by rw [u2, uadd]]
+          rcases u15_ok (by omega) hx2 hna with h0 | ⟨h1, -⟩
+          · left; rw [h0]; rfl
+          rw [h1]
+          have hne0 : (u (q + 2 + a.ser.length) == 0) = false := by
+            rw [u0, ueq (by omega) (by omega)]; exact decide_eq_false (by omega)
+          simp only [hne0, Bool.false_eq_true, if_false]
+          exact hpush b a _ _ r _ hx3 hx2 hf'.2 hf'.1 hnb1 hna (by omega) (by omega) (by simp [NumSpec.opl, hsh])
+      | ite cc a b t el =>
+        simp only [NB] at hnb
+        obtain ⟨-, hna, hnb1, hnt, hne⟩ := hnb
+        have hx2 : x.drop (q + 2) = a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ r))) := by
+          have h0 : x.drop q = [4, u cc] ++ (a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ r)))) := by rw [hx]; simp [Nd.ser, toU]
+          simpa using drop_shift h0
+        have hx3 := drop_shift hx2
+        have hx4 := drop_shift hx3
+        have hx5 := drop_shift hx4
+        have hf' : t.ser.length ≤ f' ∧ el.ser.length ≤ f' := by simp [Nd.ser] at hf; omega
+        have hsl : (Nd.ite cc a b t el).ser.length = 2 + a.ser.length + b.ser.length + t.ser.length + el.ser.length := by
+          simp [Nd.ser]; omega
+        simp only [hdr, List.getD_cons_zero, show ((4 : UInt64) == 3) = false from rfl,
+          show ((4 : UInt64) == 4) = true from rfl, Bool.false_eq_true, if_false, if_true]
+        rw [show u q + 2 = u (q + 2) by rw [u2, uadd]]
+        rcases u15_ok (by omega) hx2 hna with h0 | ⟨h1, -⟩
+        · left; rw [h0, u15_zero', u15_zero']; rfl
+        rw [h1]
+        rcases u15_ok (by omega) hx3 hnb1 with h0 | ⟨h1', -⟩
+        · left; rw [h0, u15_zero']; rfl
+        rw [h1']
+        have hne0 : (u (q + 2 + a.ser.length + b.ser.length) == 0) = false := by
+          rw [u0, ueq (by omega) (by omega)]; exact decide_eq_false (by omega)
+        simp only [hne0, Bool.false_eq_true, if_false]
+        rcases u15_ok (by omega) hx4 hnt with h0 | ⟨h2, -⟩
+        · left; rw [h0]; rfl
+        rw [h2]
+        have hne1 : (u (q + 2 + a.ser.length + b.ser.length + t.ser.length) == 0) = false := by
+          rw [u0, ueq (by omega) (by omega)]; exact decide_eq_false (by omega)
+        simp only [hne1, Bool.false_eq_true, if_false]
+        exact hpush el t _ _ r _ hx5 hx4 hf'.2 hf'.1 hne hnt (by omega) (by omega) (by simp [NumSpec.opl])
+      | const v =>
+        right
+        simp only [hdr, List.getD_cons_zero, show ((1 : UInt64) == 3) = false from rfl,
+          show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, Bool.false_eq_true,
+          if_false, if_true]
+        simp [NumSpec.opl, NumSpec.leafL, w2]
+      | loc s wd =>
+        simp only [hdr, List.getD_cons_zero, show ((2 : UInt64) == 3) = false from rfl,
+          show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 1) = false from rfl,
+          show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, if_false, if_true]
+        simp only [NB] at hnb
+        obtain ⟨hs, hwd⟩ := hnb
+        have h1 : bget x (u q + 1) = u s := by rw [tag1_rd hx (by omega) (by simp [hdr])]; simp [hdr]
+        have h2 : bget x (u q + 2) = u wd := by
+          rw [show u q + 2 = u (q + 2) by rw [u2, uadd], rdh hx (by omega) (k := 2) (by simp [hdr])]; simp [hdr]
+        rw [h1, h2, bget_u _ (by omega), hR s, cd_2, two_eq2, show (1 : UInt64) = u 1 from rfl, ueq (by omega) (by omega)]
+        have ho : NumSpec.opl (f' + 1) (.loc s wd) = [.loc s wd] := rfl
+        by_cases hw1 : wd = 1
+        · subst hw1
+          cases hle : le.getD s false
+          · simp only [decide_true, if_true, Bool.false_eq_true, if_false]
+            exact hpop ho (by show ((1 : Nat) == 1 && le.getD s false) = false; rw [hle]; rfl)
+          · right
+            have hl1 : NumSpec.leafL le (.loc s 1) = true := by show ((1 : Nat) == 1 && le.getD s false) = true; rw [hle]; rfl
+            rw [ho, List.any_append, List.any_cons, hl1]
+            simp [w2]; rfl
+        · simp only [hw1, decide_false, Bool.false_eq_true, if_false]
+          exact hpop ho (by simp [NumSpec.leafL, hw1])
+      | letE s w0 v bd =>
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, if_false]
+        exact hpop rfl rfl
+      | pair cs =>
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, if_false]
+        exact hpop rfl rfl
+      | call id as =>
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, if_false]
+        exact hpop rfl rfl
+      | prim pn as =>
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, if_false]
+        exact hpop rfl rfl
+      | loop z s =>
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, if_false]
+        exact hpop rfl rfl
+      | cont c =>
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, if_false]
+        exact hpop rfl rfl
+
+theorem u89_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 23) (hR : Rep F le lv) {e : Nd}
+    {f q : Nat} {r : Buf} (hx : x.drop q = e.ser ++ r) (hf : e.ser.length ≤ f) (hnb : NB np e) (hq : 0 < q) {w : Buf}
+    (hw : w.length < 2 ^ 62) :
+    (u89 x F w (u q)).1.length < 2 ^ 62 ∧
+      ((u89 x F w (u q)).2 = 4 ∨ (u89 x F w (u q)).2 = w2 ((NumSpec.opl f e).any (NumSpec.leafL le))) := by
+  unfold u89
+  have e39 : (549755813888 : UInt64) = u (2 ^ 39) := rfl
+  simp only [bsize_u, e39, ult (show w.length < 2 ^ 64 by omega) (show 2 ^ 39 < 2 ^ 64 by omega)]
+  by_cases hs : w.length < 2 ^ 39
+  · rw [if_pos hs]
+    have hp := u20_push (vs := []) (v := w) List.nil_prefix (by omega) (u q)
+    have h1 : [u q] <+: u20 w 0 (u q) := by have := hp.1; simp only [List.nil_append, List.length_nil] at this; exact this
+    have hl : (u20 w 0 (u q)).length ≤ w.length + 1 := u20_len _ _ _
+    refine ⟨by have := u88_len x F 16777216 (u20 w 0 (u q)) 1; omega, ?_⟩
+    rw [u88_snd]
+    have := U88_ok hxl hR 16777216 [(e, f, q)] (u20 w 0 (u q)) (by simpa using h1) (by omega)
+      (by intro p hp; simp at hp; subst hp; exact ⟨⟨r, hx⟩, hf, hnb, hq⟩)
+    simpa [show u 1 = 1 from rfl] using this
+  · simp only [hs, if_false]; refine ⟨hw, ?_⟩; simp
+
 theorem u78_ok : ∀ (n : Nat) (F : Buf) (s j k : Nat) (v : UInt64), j ≤ k → s + k < 2 ^ 62 → F.length < 2 ^ 62 →
     (u78 n F (u s) (u j) (u k) v).2 = 1 → (u78 n F (u s) (u j) (u k) v).1.length = F.length ∧
       ∀ p, (u78 n F (u s) (u j) (u k) v).1.getD p 0 = if s + j ≤ p ∧ p < s + k then v else F.getD p 0
@@ -454,6 +710,8 @@ theorem rep_set {F F' : Buf} {le lv : List Bool} (hR : Rep F le lv) {s k : Nat} 
     simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, show p - s < k by omega]
   · rw [if_neg hp, if_neg hp, if_neg hp]; exact hR p
 
+theorem w2_eq0 (b : Bool) : (w2 b == 0) = !b := by cases b <;> rfl
+
 /-- `u85`: one tuple field -/
 theorem u85_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {c : Nd} {q : Nat} {r : Buf}
     (hx : x.drop q = c.ser ++ r) (hnc : NB np c) (hfc : c.ser.length ≤ f0) (hq : 0 < q) {F w : Buf} {le lv : List Bool}
@@ -461,7 +719,8 @@ theorem u85_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {c : Nd}
     (u85 x F w (u q) (u s) (u j)).2.2.2 = 1 →
     (u85 x F w (u q) (u s) (u j)).2.2.1 = u (q + c.ser.length) ∧
     Rep (u85 x F w (u q) (u s) (u j)).1 (NumSpec.bind1 f0 le lv (s + j) 1 c).1 (NumSpec.bind1 f0 le lv (s + j) 1 c).2 ∧
-    (u85 x F w (u q) (u s) (u j)).2.1.length < 2 ^ 62 ∧ (u85 x F w (u q) (u s) (u j)).1.length = F.length := by
+    (u85 x F w (u q) (u s) (u j)).2.1.length < 2 ^ 62 ∧ (u85 x F w (u q) (u s) (u j)).1.length = F.length ∧
+    NumSpec.wl f0 le lv c = false := by
   have hcl := drop_len hx (ser_pos c)
   unfold u85
   obtain ⟨hw1, h83⟩ := u83_ok (f := f0) hl hR hx hfc hnc hq hw
@@ -483,11 +742,31 @@ theorem u85_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {c : Nd}
   generalize u78 16777216 F (u s) (u j) (u (j + 1)) (cd (NumSpec.wt f0 le lv c) (NumSpec.litE f0 le c)) = M at h78 ⊢
   obtain ⟨F1, ok⟩ := M
   dsimp only at h78 ⊢
-  intro hok
-  subst hok
-  obtain ⟨hl1, hg1⟩ := h78 rfl
-  refine ⟨rfl, rep_set (k := 1) hR (s := s + j) (a := NumSpec.wt f0 le lv c) (b := NumSpec.litE f0 le c)
-    (fun p => by rw [hg1 p, show s + (j + 1) = s + j + 1 by omega]), hw1, hl1⟩
+  rw [cd_1, w2_eq1]
+  by_cases hW : NumSpec.wt f0 le lv c = true
+  · rw [if_pos hW]
+    obtain ⟨hw2, h89⟩ := u89_ok (f := f0) hl hR hx hfc hnc hq hw1
+    generalize u89 x F w1 (u q) = V2 at hw2 h89 ⊢
+    obtain ⟨w2', hh⟩ := V2
+    dsimp only at hw2 h89 ⊢
+    rcases h89 with h4 | h89
+    · subst h4; rw [if_neg (by decide)]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
+    subst h89
+    rw [w2_eq0]
+    by_cases hA : (NumSpec.opl f0 c).any (NumSpec.leafL le) = true
+    · rw [if_neg (by simp [hA])]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
+    · rw [if_pos (by simpa using hA)]
+      intro hok
+      subst hok
+      obtain ⟨hl1, hg1⟩ := h78 rfl
+      refine ⟨rfl, rep_set (k := 1) hR (s := s + j) (a := NumSpec.wt f0 le lv c) (b := NumSpec.litE f0 le c)
+        (fun p => by rw [hg1 p, show s + (j + 1) = s + j + 1 by omega]), hw2, hl1, by simp [NumSpec.wl, hA]⟩
+  · rw [if_neg hW]
+    intro hok
+    subst hok
+    obtain ⟨hl1, hg1⟩ := h78 rfl
+    refine ⟨rfl, rep_set (k := 1) hR (s := s + j) (a := NumSpec.wt f0 le lv c) (b := NumSpec.litE f0 le c)
+      (fun p => by rw [hg1 p, show s + (j + 1) = s + j + 1 by omega]), hw1, hl1, by simp [NumSpec.wl, hW]⟩
 
 /-- `u76`: the fields of a tuple value, field by field -/
 theorem u76_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 s : Nat) :
@@ -498,11 +777,12 @@ theorem u76_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 s : Nat) :
     Rep (u76 n x F w (u q) (u s) (u j) (u (j + cs.length))).1 (NumSpec.bindF f0 (le, lv) (s + j) cs).1
         (NumSpec.bindF f0 (le, lv) (s + j) cs).2 ∧
       (u76 n x F w (u q) (u s) (u j) (u (j + cs.length))).2.1.length < 2 ^ 62 ∧
-      (u76 n x F w (u q) (u s) (u j) (u (j + cs.length))).1.length = F.length
+      (u76 n x F w (u q) (u s) (u j) (u (j + cs.length))).1.length = F.length ∧
+      NumSpec.wlF f0 (le, lv) (s + j) cs = true
   | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [u76] at h
   | n + 1, [], F, w, q, j, r, le, lv, _, _, _, hw, _, _, hR, _ => by
     have : ¬ (u j < u (j + ([] : List Nd).length)) := by rw [ult (by simp; omega) (by simp; omega)]; simp
-    simp only [u76]; rw [if_neg this]; exact ⟨hR, hw, rfl⟩
+    simp only [u76]; rw [if_neg this]; exact ⟨hR, hw, rfl, rfl⟩
   | n + 1, c :: cs, F, w, q, j, r, le, lv, hx, hcs, hq, hw, hF, hsj, hR, h => by
     obtain ⟨hnc, hfc⟩ := hcs c (by simp)
     have hx' : x.drop q = c.ser ++ (serL cs ++ r) := by rw [hx]; simp [serL]
@@ -518,7 +798,7 @@ theorem u76_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 s : Nat) :
     by_cases hok : ok = 1
     · subst hok
       rw [if_pos (keq rfl)] at h ⊢
-      obtain ⟨he, hR1, hw1, hl1⟩ := h85 rfl
+      obtain ⟨he, hR1, hw1, hl1, hwl⟩ := h85 rfl
       subst he
       have e1 : u j + 1 = u (j + 1) := by rw [u1, uadd]
       have e2 : u (j + (cs.length + 1)) = u (j + 1 + cs.length) := by congr 1; omega
@@ -526,17 +806,19 @@ theorem u76_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 s : Nat) :
       have ih := u76_ok hl f0 s n cs F1 w1 (q + c.ser.length) (j + 1) r _ _ hx2 (fun c' h' => hcs c' (by simp [h']))
         (by omega) hw1 (by rw [hl1]; exact hF) (by omega) hR1 h
       rw [show s + (j + 1) = s + j + 1 by omega] at ih
-      exact ⟨ih.1, ih.2.1, by rw [ih.2.2, hl1]⟩
+      refine ⟨ih.1, ih.2.1, by rw [ih.2.2.1, hl1], ?_⟩
+      simp only [NumSpec.wlF, hwl, Bool.not_false, Bool.true_and]
+      exact ih.2.2.2
     · rw [if_neg (by simpa using hok)] at h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
 
 theorem lateStep_pair (f0 : Nat) (le lv : List Bool) (ok : Bool) (s w : Nat) (cs : List Nd) (b : Nd) :
     NumSpec.lateStep f0 (le, lv, ok) (.letE s w (.pair cs) b) =
-      ((NumSpec.bindF f0 (le, lv) s cs).1, (NumSpec.bindF f0 (le, lv) s cs).2, ok) := by
+      ((NumSpec.bindF f0 (le, lv) s cs).1, (NumSpec.bindF f0 (le, lv) s cs).2, ok && NumSpec.wlF f0 (le, lv) s cs) := by
   simp only [NumSpec.lateStep]
 
 theorem lateStep_np (f0 : Nat) (le lv : List Bool) (ok : Bool) (s w : Nat) (v b : Nd) (hv : (hdr v).getD 0 0 ≠ 6) :
     NumSpec.lateStep f0 (le, lv, ok) (.letE s w v b) =
-      ((NumSpec.bind1 f0 le lv s w v).1, (NumSpec.bind1 f0 le lv s w v).2, ok) := by
+      ((NumSpec.bind1 f0 le lv s w v).1, (NumSpec.bind1 f0 le lv s w v).2, ok && !NumSpec.wl f0 le lv v) := by
   cases v <;> first | (simp [hdr] at hv; done) | rfl | simp [NumSpec.lateStep, NumSpec.bind1]
 
 /-- `u75`: the slots of `let s := v` -/
@@ -567,8 +849,9 @@ theorem u75_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {v : Nd}
       have := u76_ok hl f0 s 16777216 cs F w (q + 2) 0 r le lv hx2
         (fun c hc => ⟨(nbl_iff cs).1 hcs c hc, by have := mem_serL_len hc; omega⟩) (by omega) hw hF (by omega) hR
         (by rw [Nat.zero_add]; exact h)
-      rw [Nat.zero_add, Nat.add_zero] at this
-      exact ⟨_, _, lateStep_pair f0 le lv true s wd cs bd, this⟩
+      simp only [Nat.zero_add, Nat.add_zero] at this
+      refine ⟨_, _, ?_, this.1, this.2.1, this.2.2.1⟩
+      rw [lateStep_pair, this.2.2.2]; rfl
     | _ => simp [hdr] at hv
   · rw [if_neg (by simpa using hv)]
     obtain ⟨hw1, h83⟩ := u83_ok (f := f0) hl hR hx hf hnb hq hw
@@ -584,10 +867,33 @@ theorem u75_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {v : Nd}
     generalize u78 16777216 F (u s) 0 (u wd) (cd (NumSpec.wt f0 le lv v) (NumSpec.litE f0 le v)) = M at h78 ⊢
     obtain ⟨F1, ok⟩ := M
     dsimp only at h78 ⊢
-    intro h
-    subst h
-    obtain ⟨hl1, hg1⟩ := h78 rfl
-    exact ⟨_, _, lateStep_np f0 le lv true s wd v bd hv, rep_set hR (fun p => by rw [hg1 p, Nat.add_zero]), hw1, hl1⟩
+    rw [cd_1, w2_eq1]
+    have fin : NumSpec.wl f0 le lv v = false → ∀ wX : Buf, wX.length < 2 ^ 62 → ok = 1 →
+        ∃ le' lv', NumSpec.lateStep f0 (le, lv, true) (.letE s wd v bd) = (le', lv', true) ∧
+          Rep F1 le' lv' ∧ wX.length < 2 ^ 62 ∧ F1.length = F.length := by
+      intro hwl wX hwX h
+      subst h
+      obtain ⟨hl1, hg1⟩ := h78 rfl
+      refine ⟨(NumSpec.bind1 f0 le lv s wd v).1, (NumSpec.bind1 f0 le lv s wd v).2, ?_,
+        rep_set (k := wd) (a := NumSpec.wt f0 le lv v) (b := NumSpec.litE f0 le v) hR
+          (fun p => by rw [hg1 p, Nat.add_zero]), hwX, hl1⟩
+      rw [lateStep_np f0 le lv true s wd v bd hv, hwl]; rfl
+    by_cases hW : NumSpec.wt f0 le lv v = true
+    · rw [if_pos hW]
+      obtain ⟨hw2, h89⟩ := u89_ok (f := f0) hl hR hx hf hnb hq hw1
+      generalize u89 x F w1 (u q) = V2 at hw2 h89 ⊢
+      obtain ⟨w2', hh⟩ := V2
+      dsimp only at hw2 h89 ⊢
+      rcases h89 with h4 | h89
+      · subst h4; rw [if_neg (by decide)]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
+      subst h89
+      rw [w2_eq0]
+      by_cases hA : (NumSpec.opl f0 v).any (NumSpec.leafL le) = true
+      · rw [if_neg (by simp [hA])]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
+      · rw [if_pos (by simpa using hA)]
+        exact fin (by simp [NumSpec.wl, hA]) w2' hw2
+    · rw [if_neg hW]
+      exact fin (by simp [NumSpec.wl, hW]) w1 hw1
 
 /-- `u84`: the step at one node -/
 theorem u84_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {e : Nd} {i : Nat} {r : Buf}

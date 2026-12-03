@@ -13,10 +13,12 @@ numeral the same meaning:
   larger numerals), where the word values agree with Lean's Nat.
 * ELABORATION ORDER (shape rules, Testing/notes/SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
   a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift-left operand
-  (LEAN_DIFF M15, M16); no literal operand left of a shift in an operator tree or comparison (M12); where no type is
+  (LEAN_DIFF M15, M16); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
+  comparison (M12); where no type is
   expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits (`mixIte`);
   and no shift whose left operand waits, i.e. has no type yet: a let, a slot bound to a waiting value, or an operator
-  tree or `if` whose operands all wait or are literals, some waiting (`lateOk`). -/
+  tree or `if` whose operands all wait or are literals, some waiting (`lateOk`); nor a let value or tuple field that
+  waits and has a literal operand (`wl`: as a desugared `match` discriminant, LEAN_DIFF M17). -/
 import Nano.Parser.ParSpec
 namespace NumSpec
 open ParSpec
@@ -68,11 +70,20 @@ def leaves : Nat → Nd → List Nd
   | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
   | _, e => [e]
 
+/-- `e` holds a shift node (anywhere below, `if` conditions included): Lean postpones the shift's instance, so a
+literal operand left of `e` in an operator tree or comparison is defaulted to Nat first (also through `if` branches and
+call / prim arguments, LEAN_DIFF M12; conditions are over-approximated) -/
+def reach : Nat → Nd → Bool
+  | 0, _ => false
+  | f + 1, e => (match e with | .bin op _ _ => isShift op | _ => false) || (match e with
+    | .bin _ a b => [a, b] | .ite _ a b t e => [a, b, t, e] | .letE _ _ v b => [v, b] | .pair cs => cs
+    | .call _ as => as | .prim _ as => as | .loop z s => [z, s] | .cont e => [e] | _ => []).any (reach f)
+
 /-- the order and spine rules for the operands `ls` of one operator tree or comparison -/
 def shapeOk (f : Nat) (ws : List Nat) (env : List Bool) (ls : List Nd) : Bool :=
   !ls.any (spineLet f) && !ls.any (mixIte f ws env) &&
   !(List.range ls.length).any fun j =>
-    (match ls.getD j (.const 0) with | .bin op _ _ => isShift op | _ => false) &&
+    reach f (ls.getD j (.const 0)) &&
     (ls.take j).any (isL f ws env)
 
 /-- a group: the literal-bound slots of a literal-only expression, its demand (0 none, 1 UInt64, 2 Nat), and whether
@@ -198,13 +209,21 @@ def bind1 (f : Nat) (le lv : List Bool) (s w : Nat) (v : Nd) : List Bool × List
 def bindF (f : Nat) : List Bool × List Bool → Nat → List Nd → List Bool × List Bool
   | st, _, [] => st
   | (le, lv), s, c :: cs => bindF f (bind1 f le lv s 1 c) (s + 1) cs
-/-- one node, in pre-order: a let binds its slots; a shift's left operand must not wait -/
+/-- `e` waits and has a literal-only leaf: as a `match` discriminant (a let, after desugaring) Lean defaults the literal
+to Nat before the waiting leaf is typed, e.g. `let v := match b with …; match (a, 10 - v) with …` -/
+def wl (f : Nat) (le lv : List Bool) (e : Nd) : Bool := wt f le lv e && (opl f e).any (leafL le)
+/-- no tuple field is `wl`, field by field as `bindF` binds them -/
+def wlF (f : Nat) : List Bool × List Bool → Nat → List Nd → Bool
+  | _, _, [] => true
+  | (le, lv), s, c :: cs => !wl f le lv c && wlF f (bind1 f le lv s 1 c) (s + 1) cs
+/-- one node, in pre-order: a let binds its slots (its value, or a tuple value's fields, not `wl`); a shift's left
+operand must not wait -/
 def lateStep (f : Nat) : List Bool × List Bool × Bool → Nd → List Bool × List Bool × Bool
-  | (le, lv, ok), .letE s _ (.pair cs) _ => let (le', lv') := bindF f (le, lv) s cs; (le', lv', ok)
-  | (le, lv, ok), .letE s w v _ => let (le', lv') := bind1 f le lv s w v; (le', lv', ok)
+  | (le, lv, ok), .letE s _ (.pair cs) _ => let (le', lv') := bindF f (le, lv) s cs; (le', lv', ok && wlF f (le, lv) s cs)
+  | (le, lv, ok), .letE s w v _ => let (le', lv') := bind1 f le lv s w v; (le', lv', ok && !wl f le lv v)
   | (le, lv, ok), .bin op a _ => (le, lv, ok && !(isShift op && wt f le lv a))
   | st, _ => st
-/-- no shift's left operand waits -/
+/-- no shift's left operand waits; no let value (or tuple field) waits with a literal-only leaf -/
 def lateOk (f : Nat) (e : Nd) : Bool := ((nodes f e).foldl (lateStep f) ([], [], true)).2.2
 
 /-- a def's slot groups and shape verdict (`ks`, `ws`: each def's kind and result width) -/
