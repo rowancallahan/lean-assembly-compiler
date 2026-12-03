@@ -21,6 +21,14 @@ Legacy Lean source.
 ## Gate evidence
 - Static (done): no lakefile target, gate script, or live Lean module (Nano/, Main/, bridge/ live libs, Spec/, Arm/)
   references any removed path (greps above, recorded in the commit messages).
-- Builds (PENDING at 23:55 UTC; the full builds need about an hour): full root build, Main Joint/JointLean, bridge
-  BridgeReal, selfhost_gate.sh; main_checks.sh if time. Run in a worktree of this branch reusing the nocap build's
-  .lake artifacts. Result to be appended here.
+- Builds on this branch (a4417bd8; a worktree reusing keep_round1_nocap's build artifacts, 2026-12-04 ~00:00 UTC):
+  - full root `lake build`: PASS (exit 0);
+  - Main `lake build Joint JointLean`: PASS (exit 0);
+  - `Testing/scripts/selfhost_gate.sh`: SELFHOST GATE PASSED. fix, gen (Cert 76 / SrcLink 108 regenerate identically),
+    arm, cross (17 x 3 x 2), subset, ast all PASS;
+  - bridge `lake build BridgeReal`: FAIL, **pre-existing, not caused by this sweep**. `Bridge.Gen.NoContZ` imports
+    `Nano.Parser.SelfOKP`, which no lib of bridge/lakefile.toml claims (NanoExpr's explicit glob list). The same holds on
+    green (keep_round1_final-green), keep_round1_simplify and keep_round1_nocap. The Joint build passes because
+    Main/lakefile.toml claims `Nano.+`. Fix (not done: timebox): add `Nano.Parser.SelfOKP` (and any further closure
+    members it reports) to NanoExpr's globs.
+  - main_checks.sh: not run (timebox).
