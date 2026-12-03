@@ -750,7 +750,6 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
     if r < a then
       h
     else
-      let u := bget h (d3 + (bget h 8) - 1);
       let z40 := ((bget h 3) + 1);
       let h := bset h (3) z40;
       let h := if o == 6 then let h := v1 h 2 (a) (0);
@@ -761,7 +760,7 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
         let h := v1 h 5 (o) (0);
         let h := v1 h 1 (r + 1) (2);
         h;
-      v1 h 56 u 0
+      v1 h 56 0 0
 
 def v102 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h (d11 + (bget h 3) + 0)) == 5 then
@@ -893,7 +892,7 @@ def v105 (h : Buf) (a b : UInt64) : Buf :=
       let h := v1 h 42 (0) (0);
       let h := v1 h 90 (0) (0);
       let h := v1 h 1 (0) (0);
-      v1 h 56 (bget h (d3 + (bget h 8) - 1)) 0
+      v1 h 56 0 0
     else
       bset h 0 0
 
@@ -1204,46 +1203,53 @@ def v125 (h : Buf) (a b : UInt64) : Buf :=
   let h := if b == 1 then h else v5 h 6 b 0 0 0 b;
   v5 h 11 0 0 w 1 1
 
+def v207 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, h, g, w => bset h 0 0
+  | n + 1, h, g, w =>
+    if w == g then h else
+    let a := bget h (d1 + 3 * (w - 1));
+    let q := d5 + 8*a;
+    if bget h (q + 4) == 0 then v207 n h g (w - 1) else
+    let h := bset h (q + 4) 0;
+    let t := bget h q;
+    if t == 11 then
+      let c := bget h (q + 5);
+      let r := d5 + 8*c;
+      let sp := if bget h r == 6 then (if bget h (r + 3) == 0 then k1 else k0) else k0;
+      let m := if sp == 1 then bget h (r + 6) else 1;
+      let x := if sp == 1 then bget h (r + 5) else c;
+      let ni := if sp == 1 then v205 16777216 h x m 0 else (if bget h r == 2 then (if bget h (r + 2) == 0 then k1 else k0) else k0);
+      if m == ni then bset h 0 0 else
+      let z := bget h 9;
+      if z < d13 then
+        let p := d5 + 8*z;
+        let h := bset h p 2;
+        let h := bset h (p + 1) 0;
+        let h := bset h (p + 2) 1;
+        let h := bset h (p + 3) 4;
+        let h := bset h (p + 4) 0;
+        let h := bset h (p + 5) 0;
+        let h := bset h (p + 6) 0;
+        let h := bset h (p + 7) x;
+        let h := bset h 9 (z + 1);
+        let h := bset h q 8;
+        let h := bset h (q + 1) (bget h 12);
+        let h := bset h (q + 2) (m + 1);
+        let h := bset h (q + 5) z;
+        let h := bset h (q + 6) (m + 1);
+        v207 n h g (w - 1)
+      else bset h 0 0
+    else if t == 4 then
+      let c := bget h (d5 + 8*(bget h (q + 5)) + 7);
+      let c := bget h (d5 + 8*c + 7);
+      let e := bget h (d5 + 8*c + 7);
+      if w < d12 then v207 n (bset (bset h (d1 + 3 * (w - 1)) c) (d1 + 3 * w) e) g (w + 1) else bset h 0 0
+    else if t == 5 then v207 n (bset h (d1 + 3 * (w - 1)) (bget h (d5 + 8*(bget h (q + 5)) + 7))) g w
+    else v207 n h g (w - 1)
+
 def v206 (h : Buf) (a b : UInt64) : Buf :=
-  let q := d5 + 8*a;
-  if bget h (q + 4) == 0 then h else
-  let h := bset h (q + 4) 0;
-  let t := bget h q;
-  if t == 11 then
-    let c := bget h (q + 5);
-    let r := d5 + 8*c;
-    let sp := if bget h r == 6 then (if bget h (r + 3) == 0 then k1 else k0) else k0;
-    let n := if sp == 1 then bget h (r + 6) else 1;
-    let x := if sp == 1 then bget h (r + 5) else c;
-    let ni := if sp == 1 then v205 16777216 h x n 0 else (if bget h r == 2 then (if bget h (r + 2) == 0 then k1 else k0) else k0);
-    if n == ni then bset h 0 0 else
-    let z := bget h 9;
-    if z < d13 then
-      let p := d5 + 8*z;
-      let h := bset h p 2;
-      let h := bset h (p + 1) 0;
-      let h := bset h (p + 2) 1;
-      let h := bset h (p + 3) 4;
-      let h := bset h (p + 4) 0;
-      let h := bset h (p + 5) 0;
-      let h := bset h (p + 6) 0;
-      let h := bset h (p + 7) x;
-      let h := bset h 9 (z + 1);
-      let h := bset h q 8;
-      let h := bset h (q + 1) (bget h 12);
-      let h := bset h (q + 2) (n + 1);
-      let h := bset h (q + 5) z;
-      bset h (q + 6) (n + 1)
-    else bset h 0 0
-  else if t == 4 then
-    let c := bget h (d5 + 8*(bget h (q + 5)) + 7);
-    let c := bget h (d5 + 8*c + 7);
-    let e := bget h (d5 + 8*c + 7);
-    let h := v1 h 56 c 0;
-    v1 h 56 e 0
-  else if t == 5 then
-    v1 h 56 (bget h (d5 + 8*(bget h (q + 5)) + 7)) 0
-  else h
+  let g := bget h 5;
+  if g < d12 then v207 16777216 (bset h (d1 + 3 * g) (bget h (d3 + (bget h 8) - 1))) g (g + 1) else bset h 0 0
 
 def v126 (h : Buf) (a b : UInt64) : Buf :=
   let p := bget h 3;

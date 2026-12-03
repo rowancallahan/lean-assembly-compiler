@@ -11,7 +11,7 @@ open NanoMain ParSpec
 theorem ok_137 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 137) :
     Spec137 inp (defMean inp κC ms PC.d137) := by
   intro a0 a1 a2
-  refine defMean_den (C.v127 a0 a1 a2) PC.b137 ([.b a0, .w a1, .w a2] ++ List.replicate 29 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v126 a0 a1 a2) PC.b137 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b137
   den_unfold
   den
@@ -19,7 +19,7 @@ theorem ok_137 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_138 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 138) :
     Spec138 inp (defMean inp κC ms PC.d138) := by
   intro a0 a1 a2
-  refine defMean_den (C.v128 a0 a1 a2) PC.b138 ([.b a0, .w a1, .w a2] ++ List.replicate 17 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v127 a0 a1 a2) PC.b138 ([.b a0, .w a1, .w a2] ++ List.replicate 29 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b138
   den_unfold
   den

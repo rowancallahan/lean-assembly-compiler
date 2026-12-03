@@ -17,5 +17,9 @@ theorem lex138 : lexAll (x138.length + 1) x138 = some w138 := by decide +kernel
 theorem tok138 : tokens w138 = some S138 := by decide +kernel
 theorem nl138 : x138.getLast? = some 10 := by decide +kernel
 theorem chk138 : chkDef (pDef F D138 T138) di138 d138 T139 = true := by decide +kernel
+theorem lex139 : lexAll (x139.length + 1) x139 = some w139 := by decide +kernel
+theorem tok139 : tokens w139 = some S139 := by decide +kernel
+theorem nl139 : x139.getLast? = some 10 := by decide +kernel
+theorem chk139 : chkDef (pDef F D139 T139) di139 d139 T140 = true := by decide +kernel
 
 end SrcGen
