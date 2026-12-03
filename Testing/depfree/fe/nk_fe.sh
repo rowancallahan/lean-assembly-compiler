@@ -22,13 +22,14 @@ ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0-rc3 XOUT=true PREDEFS="y12" Testing/nano
 [ ! -s "$W/lean.S.x" ] || [ "$(wc -l < "$W/lean.S.x")" = "$(wc -l < "$W/lean.S")" ] || { echo "FAIL lean_side: Lean rejects a def"; exit 1; }
 for f in $G; do cp "$f" "$W/$(basename "$f").old" 2>/dev/null || true; done
 python3 -I Testing/depfree/fe/gen_leannk.py "$W/nk_src.lean" "$W/lean.S.x" bridge/Depfree/LeanNK.lean
+( cd bridge && PATH=$RC3:$PATH lake build Depfree.NKChunk > "$W/chunk.log" 2>&1 ) || { tail -20 "$W/chunk.log"; echo "FAIL build NKChunk"; exit 1; }
 ( cd bridge && PATH=$RC3:$PATH lake env lean --run ../Testing/depfree/fe/gen_stages.lean "$W/nk_src.lean" \
     Depfree/NKStages.lean Depfree/NKLean.lean Depfree/NKEmit.lean \
     Depfree/NKTok.lean Depfree/NKNonil.lean Depfree/NKNum.lean Depfree/NKLen.lean )
 if [ "${1:-}" = "--check" ]; then
   for f in $G; do cmp -s "$f" "$W/$(basename "$f").old" || { echo "FAIL $f is stale (nk's source changed): rerun nk_fe.sh and commit"; exit 1; }; done
 fi
-( cd bridge && PATH=$RC3:$PATH lake build Depfree > "$W/build.log" 2>&1 ) || { tail -20 "$W/build.log"; echo "FAIL build"; exit 1; }
+( cd bridge && PATH=$RC3:$PATH lake build ${NK_FE_TARGET:-Depfree} > "$W/build.log" 2>&1 ) || { tail -20 "$W/build.log"; echo "FAIL build"; exit 1; }
 printf 'import Depfree.NKLean\n#print axioms ExprLeanNK.nk_lean\n' > bridge/Depfree/AxNK.lean
 ax=$(cd bridge && PATH=$RC3:$PATH lake env lean Depfree/AxNK.lean); rm bridge/Depfree/AxNK.lean
 echo "$ax"

@@ -2,6 +2,7 @@
 DEPFREE: the parse lists of nk and the emitter check `s_em` (split from NKLean.lean for memory). -/
 import Depfree.NKStages
 import Depfree.NKLex
+import Depfree.NKChunk
 import Nano.Lexer.DsTok
 import Nano.Lexer.MainTokWF
 set_option maxRecDepth 1000000
@@ -175,7 +176,342 @@ def L3 : List ParSpec.DefA := da3 :: L4
 def L2 : List ParSpec.DefA := da2 :: L3
 def L1 : List ParSpec.DefA := da1 :: L2
 def L0 : List ParSpec.DefA := da0 :: L1
+def E82 : List (String × X × X) := []
+def E81 : List (String × X × X) := ("m", t81, v81) :: E82
+def E80 : List (String × X × X) := ("k48", t80, v80) :: E81
+def E79 : List (String × X × X) := ("b47", t79, v79) :: E80
+def E78 : List (String × X × X) := ("v47", t78, v78) :: E79
+def E77 : List (String × X × X) := ("l47", t77, v77) :: E78
+def E76 : List (String × X × X) := ("n47", t76, v76) :: E77
+def E75 : List (String × X × X) := ("g47", t75, v75) :: E76
+def E74 : List (String × X × X) := ("e46", t74, v74) :: E75
+def E73 : List (String × X × X) := ("u46", t73, v73) :: E74
+def E72 : List (String × X × X) := ("k46", t72, v72) :: E73
+def E71 : List (String × X × X) := ("i46", t71, v71) :: E72
+def E70 : List (String × X × X) := ("d46", t70, v70) :: E71
+def E69 : List (String × X × X) := ("a45", t69, v69) :: E70
+def E68 : List (String × X × X) := ("h45", t68, v68) :: E69
+def E67 : List (String × X × X) := ("t44", t67, v67) :: E68
+def E66 : List (String × X × X) := ("p42", t66, v66) :: E67
+def E65 : List (String × X × X) := ("n43", t65, v65) :: E66
+def E64 : List (String × X × X) := ("c41", t64, v64) :: E65
+def E63 : List (String × X × X) := ("r41", t63, v63) :: E64
+def E62 : List (String × X × X) := ("c40", t62, v62) :: E63
+def E61 : List (String × X × X) := ("c39", t61, v61) :: E62
+def E60 : List (String × X × X) := ("g40", t60, v60) :: E61
+def E59 : List (String × X × X) := ("i39", t59, v59) :: E60
+def E58 : List (String × X × X) := ("u38", t58, v58) :: E59
+def E57 : List (String × X × X) := ("k38", t57, v57) :: E58
+def E56 : List (String × X × X) := ("f38", t56, v56) :: E57
+def E55 : List (String × X × X) := ("x37", t55, v55) :: E56
+def E54 : List (String × X × X) := ("x36", t54, v54) :: E55
+def E53 : List (String × X × X) := ("q35", t53, v53) :: E54
+def E52 : List (String × X × X) := ("e35", t52, v52) :: E53
+def E51 : List (String × X × X) := ("y35", t51, v51) :: E52
+def E50 : List (String × X × X) := ("x34", t50, v50) :: E51
+def E49 : List (String × X × X) := ("x33", t49, v49) :: E50
+def E48 : List (String × X × X) := ("m32", t48, v48) :: E49
+def E47 : List (String × X × X) := ("w31", t47, v47) :: E48
+def E46 : List (String × X × X) := ("y31", t46, v46) :: E47
+def E45 : List (String × X × X) := ("h31", t45, v45) :: E46
+def E44 : List (String × X × X) := ("z30", t44, v44) :: E45
+def E43 : List (String × X × X) := ("c30", t43, v43) :: E44
+def E42 : List (String × X × X) := ("z29", t42, v42) :: E43
+def E41 : List (String × X × X) := ("c29", t41, v41) :: E42
+def E40 : List (String × X × X) := ("a29", t40, v40) :: E41
+def E39 : List (String × X × X) := ("z28", t39, v39) :: E40
+def E38 : List (String × X × X) := ("c28", t38, v38) :: E39
+def E37 : List (String × X × X) := ("o28", t37, v37) :: E38
+def E36 : List (String × X × X) := ("z27", t36, v36) :: E37
+def E35 : List (String × X × X) := ("c27", t35, v35) :: E36
+def E34 : List (String × X × X) := ("z26", t34, v34) :: E35
+def E33 : List (String × X × X) := ("c26", t33, v33) :: E34
+def E32 : List (String × X × X) := ("d26", t32, v32) :: E33
+def E31 : List (String × X × X) := ("m26", t31, v31) :: E32
+def E30 : List (String × X × X) := ("x25", t30, v30) :: E31
+def E29 : List (String × X × X) := ("x24", t29, v29) :: E30
+def E28 : List (String × X × X) := ("f24", t28, v28) :: E29
+def E27 : List (String × X × X) := ("q23", t27, v27) :: E28
+def E26 : List (String × X × X) := ("y23", t26, v26) :: E27
+def E25 : List (String × X × X) := ("x21", t25, v25) :: E26
+def E24 : List (String × X × X) := ("x20", t24, v24) :: E25
+def E23 : List (String × X × X) := ("g20", t23, v23) :: E24
+def E22 : List (String × X × X) := ("f20", t22, v22) :: E23
+def E21 : List (String × X × X) := ("a20", t21, v21) :: E22
+def E20 : List (String × X × X) := ("q17", t20, v20) :: E21
+def E19 : List (String × X × X) := ("b17", t19, v19) :: E20
+def E18 : List (String × X × X) := ("y12", t18, v18) :: E19
+def E17 : List (String × X × X) := ("s13", t17, v17) :: E18
+def E16 : List (String × X × X) := ("s11", t16, v16) :: E17
+def E15 : List (String × X × X) := ("c10", t15, v15) :: E16
+def E14 : List (String × X × X) := ("e14", t14, v14) :: E15
+def E13 : List (String × X × X) := ("y15", t13, v13) :: E14
+def E12 : List (String × X × X) := ("y14", t12, v12) :: E13
+def E11 : List (String × X × X) := ("y16", t11, v11) :: E12
+def E10 : List (String × X × X) := ("y9", t10, v10) :: E11
+def E9 : List (String × X × X) := ("y8", t9, v9) :: E10
+def E8 : List (String × X × X) := ("z6", t8, v8) :: E9
+def E7 : List (String × X × X) := ("g6", t7, v7) :: E8
+def E6 : List (String × X × X) := ("y5", t6, v6) :: E7
+def E5 : List (String × X × X) := ("y4", t5, v5) :: E6
+def E4 : List (String × X × X) := ("z3", t4, v4) :: E5
+def E3 : List (String × X × X) := ("y3", t3, v3) :: E4
+def E2 : List (String × X × X) := ("z2", t2, v2) :: E3
+def E1 : List (String × X × X) := ("y2", t1, v1) :: E2
+def E0 : List (String × X × X) := ("z1", t0, v0) :: E1
+theorem hE : E0 = defs := rfl
+theorem hks : L0.map (·.kind) = KS := by decide +kernel
+theorem hnr : L0.map (·.nres) = NR := by decide +kernel
+theorem hSL : sideLets toks = SL := by decide +kernel
+theorem hSN : sideNils toks = SN := by decide +kernel
+theorem es0 : emStep D82 0 (natList KS NR da0) da0 (SL.drop 0, SN.drop 0) = some (("z1", t0, v0), (SL.drop 2, SN.drop 0)) := by decide +kernel
+theorem es1 : emStep D82 1 (natList KS NR da1) da1 (SL.drop 2, SN.drop 0) = some (("y2", t1, v1), (SL.drop 2, SN.drop 0)) := by decide +kernel
+theorem es2 : emStep D82 2 (natList KS NR da2) da2 (SL.drop 2, SN.drop 0) = some (("z2", t2, v2), (SL.drop 4, SN.drop 0)) := by decide +kernel
+theorem es3 : emStep D82 3 (natList KS NR da3) da3 (SL.drop 4, SN.drop 0) = some (("y3", t3, v3), (SL.drop 4, SN.drop 0)) := by decide +kernel
+theorem es4 : emStep D82 4 (natList KS NR da4) da4 (SL.drop 4, SN.drop 0) = some (("z3", t4, v4), (SL.drop 8, SN.drop 0)) := by decide +kernel
+theorem es5 : emStep D82 5 (natList KS NR da5) da5 (SL.drop 8, SN.drop 0) = some (("y4", t5, v5), (SL.drop 8, SN.drop 0)) := by decide +kernel
+theorem es6 : emStep D82 6 (natList KS NR da6) da6 (SL.drop 8, SN.drop 0) = some (("y5", t6, v6), (SL.drop 8, SN.drop 0)) := by decide +kernel
+theorem es7 : emStep D82 7 (natList KS NR da7) da7 (SL.drop 8, SN.drop 0) = some (("g6", t7, v7), (SL.drop 10, SN.drop 0)) := by decide +kernel
+theorem es8 : emStep D82 8 (natList KS NR da8) da8 (SL.drop 10, SN.drop 0) = some (("z6", t8, v8), (SL.drop 19, SN.drop 0)) := by decide +kernel
+theorem es9 : emStep D82 9 (natList KS NR da9) da9 (SL.drop 19, SN.drop 0) = some (("y8", t9, v9), (SL.drop 28, SN.drop 0)) := by decide +kernel
+theorem es10 : emStep D82 10 (natList KS NR da10) da10 (SL.drop 28, SN.drop 0) = some (("y9", t10, v10), (SL.drop 33, SN.drop 0)) := by decide +kernel
+theorem es11 : emStep D82 11 (natList KS NR da11) da11 (SL.drop 33, SN.drop 0) = some (("y16", t11, v11), (SL.drop 33, SN.drop 0)) := by decide +kernel
+theorem es12 : emStep D82 12 (natList KS NR da12) da12 (SL.drop 33, SN.drop 0) = some (("y14", t12, v12), (SL.drop 35, SN.drop 1)) := by decide +kernel
+theorem es13 : emStep D82 13 (natList KS NR da13) da13 (SL.drop 35, SN.drop 1) = some (("y15", t13, v13), (SL.drop 38, SN.drop 1)) := by decide +kernel
+theorem es14 : emStep D82 14 (natList KS NR da14) da14 (SL.drop 38, SN.drop 1) = some (("e14", t14, v14), (SL.drop 41, SN.drop 8)) := by decide +kernel
+theorem es15 : emStep D82 15 (natList KS NR da15) da15 (SL.drop 41, SN.drop 8) = some (("c10", t15, v15), (SL.drop 43, SN.drop 8)) := by decide +kernel
+theorem es16 : emStep D82 16 (natList KS NR da16) da16 (SL.drop 43, SN.drop 8) = some (("s11", t16, v16), (SL.drop 51, SN.drop 15)) := by decide +kernel
+theorem es17 : emStep D82 17 (natList KS NR da17) da17 (SL.drop 51, SN.drop 15) = some (("s13", t17, v17), (SL.drop 56, SN.drop 17)) := by decide +kernel
+theorem es18 : emStep D82 18 (natList KS NR da18) da18 (SL.drop 56, SN.drop 17) = some (("y12", t18, v18), (SL.drop 101, SN.drop 19)) := by decide +kernel
+theorem es19 : emStep D82 19 (natList KS NR da19) da19 (SL.drop 101, SN.drop 19) = some (("b17", t19, v19), (SL.drop 101, SN.drop 19)) := by decide +kernel
+theorem es20 : emStep D82 20 (natList KS NR da20) da20 (SL.drop 101, SN.drop 19) = some (("q17", t20, v20), (SL.drop 108, SN.drop 23)) := by decide +kernel
+theorem es21 : emStep D82 21 (natList KS NR da21) da21 (SL.drop 108, SN.drop 23) = some (("a20", t21, v21), (SL.drop 108, SN.drop 23)) := by decide +kernel
+theorem es22 : emStep D82 22 (natList KS NR da22) da22 (SL.drop 108, SN.drop 23) = some (("f20", t22, v22), (SL.drop 108, SN.drop 23)) := by decide +kernel
+theorem es23 : emStep D82 23 (natList KS NR da23) da23 (SL.drop 108, SN.drop 23) = some (("g20", t23, v23), (SL.drop 108, SN.drop 23)) := by decide +kernel
+theorem es24 : emStep D82 24 (natList KS NR da24) da24 (SL.drop 108, SN.drop 23) = some (("x20", t24, v24), (SL.drop 124, SN.drop 23)) := by decide +kernel
+theorem es25 : emStep D82 25 (natList KS NR da25) da25 (SL.drop 124, SN.drop 23) = some (("x21", t25, v25), (SL.drop 124, SN.drop 24)) := by decide +kernel
+theorem es26 : emStep D82 26 (natList KS NR da26) da26 (SL.drop 124, SN.drop 24) = some (("y23", t26, v26), (SL.drop 134, SN.drop 24)) := by decide +kernel
+theorem es27 : emStep D82 27 (natList KS NR da27) da27 (SL.drop 134, SN.drop 24) = some (("q23", t27, v27), (SL.drop 134, SN.drop 25)) := by decide +kernel
+theorem es28 : emStep D82 28 (natList KS NR da28) da28 (SL.drop 134, SN.drop 25) = some (("f24", t28, v28), (SL.drop 134, SN.drop 25)) := by decide +kernel
+theorem es29 : emStep D82 29 (natList KS NR da29) da29 (SL.drop 134, SN.drop 25) = some (("x24", t29, v29), (SL.drop 147, SN.drop 25)) := by decide +kernel
+theorem es30 : emStep D82 30 (natList KS NR da30) da30 (SL.drop 147, SN.drop 25) = some (("x25", t30, v30), (SL.drop 147, SN.drop 26)) := by decide +kernel
+theorem es31 : emStep D82 31 (natList KS NR da31) da31 (SL.drop 147, SN.drop 26) = some (("m26", t31, v31), (SL.drop 147, SN.drop 26)) := by decide +kernel
+theorem es32 : emStep D82 32 (natList KS NR da32) da32 (SL.drop 147, SN.drop 26) = some (("d26", t32, v32), (SL.drop 147, SN.drop 26)) := by decide +kernel
+theorem es33 : emStep D82 33 (natList KS NR da33) da33 (SL.drop 147, SN.drop 26) = some (("c26", t33, v33), (SL.drop 148, SN.drop 26)) := by decide +kernel
+theorem es34 : emStep D82 34 (natList KS NR da34) da34 (SL.drop 148, SN.drop 26) = some (("z26", t34, v34), (SL.drop 148, SN.drop 26)) := by decide +kernel
+theorem es35 : emStep D82 35 (natList KS NR da35) da35 (SL.drop 148, SN.drop 26) = some (("c27", t35, v35), (SL.drop 149, SN.drop 26)) := by decide +kernel
+theorem es36 : emStep D82 36 (natList KS NR da36) da36 (SL.drop 149, SN.drop 26) = some (("z27", t36, v36), (SL.drop 149, SN.drop 26)) := by decide +kernel
+theorem es37 : emStep D82 37 (natList KS NR da37) da37 (SL.drop 149, SN.drop 26) = some (("o28", t37, v37), (SL.drop 149, SN.drop 26)) := by decide +kernel
+theorem es38 : emStep D82 38 (natList KS NR da38) da38 (SL.drop 149, SN.drop 26) = some (("c28", t38, v38), (SL.drop 150, SN.drop 26)) := by decide +kernel
+theorem es39 : emStep D82 39 (natList KS NR da39) da39 (SL.drop 150, SN.drop 26) = some (("z28", t39, v39), (SL.drop 150, SN.drop 26)) := by decide +kernel
+theorem es40 : emStep D82 40 (natList KS NR da40) da40 (SL.drop 150, SN.drop 26) = some (("a29", t40, v40), (SL.drop 150, SN.drop 26)) := by decide +kernel
+theorem es41 : emStep D82 41 (natList KS NR da41) da41 (SL.drop 150, SN.drop 26) = some (("c29", t41, v41), (SL.drop 151, SN.drop 26)) := by decide +kernel
+theorem es42 : emStep D82 42 (natList KS NR da42) da42 (SL.drop 151, SN.drop 26) = some (("z29", t42, v42), (SL.drop 151, SN.drop 26)) := by decide +kernel
+theorem es43 : emStep D82 43 (natList KS NR da43) da43 (SL.drop 151, SN.drop 26) = some (("c30", t43, v43), (SL.drop 152, SN.drop 26)) := by decide +kernel
+theorem es44 : emStep D82 44 (natList KS NR da44) da44 (SL.drop 152, SN.drop 26) = some (("z30", t44, v44), (SL.drop 152, SN.drop 26)) := by decide +kernel
+theorem es45 : emStep D82 45 (natList KS NR da45) da45 (SL.drop 152, SN.drop 26) = some (("h31", t45, v45), (SL.drop 152, SN.drop 26)) := by decide +kernel
+theorem es46 : emStep D82 46 (natList KS NR da46) da46 (SL.drop 152, SN.drop 26) = some (("y31", t46, v46), (SL.drop 152, SN.drop 26)) := by decide +kernel
+theorem es47 : emStep D82 47 (natList KS NR da47) da47 (SL.drop 152, SN.drop 26) = some (("w31", t47, v47), (SL.drop 152, SN.drop 26)) := by decide +kernel
+theorem es48 : emStep D82 48 (natList KS NR da48) da48 (SL.drop 152, SN.drop 26) = some (("m32", t48, v48), (SL.drop 153, SN.drop 26)) := by decide +kernel
+theorem es49 : emStep D82 49 (natList KS NR da49) da49 (SL.drop 153, SN.drop 26) = some (("x33", t49, v49), (SL.drop 185, SN.drop 26)) := by decide +kernel
+theorem es50 : emStep D82 50 (natList KS NR da50) da50 (SL.drop 185, SN.drop 26) = some (("x34", t50, v50), (SL.drop 185, SN.drop 27)) := by decide +kernel
+theorem es51 : emStep D82 51 (natList KS NR da51) da51 (SL.drop 185, SN.drop 27) = some (("y35", t51, v51), (SL.drop 195, SN.drop 27)) := by decide +kernel
+theorem es52 : emStep D82 52 (natList KS NR da52) da52 (SL.drop 195, SN.drop 27) = some (("e35", t52, v52), (SL.drop 202, SN.drop 27)) := by decide +kernel
+theorem es53 : emStep D82 53 (natList KS NR da53) da53 (SL.drop 202, SN.drop 27) = some (("q35", t53, v53), (SL.drop 207, SN.drop 29)) := by decide +kernel
+theorem es54 : emStep D82 54 (natList KS NR da54) da54 (SL.drop 207, SN.drop 29) = some (("x36", t54, v54), (SL.drop 230, SN.drop 29)) := by decide +kernel
+theorem es55 : emStep D82 55 (natList KS NR da55) da55 (SL.drop 230, SN.drop 29) = some (("x37", t55, v55), (SL.drop 230, SN.drop 30)) := by decide +kernel
+theorem es56 : emStep D82 56 (natList KS NR da56) da56 (SL.drop 230, SN.drop 30) = some (("f38", t56, v56), (SL.drop 231, SN.drop 30)) := by decide +kernel
+theorem es57 : emStep D82 57 (natList KS NR da57) da57 (SL.drop 231, SN.drop 30) = some (("k38", t57, v57), (SL.drop 231, SN.drop 30)) := by decide +kernel
+theorem es58 : emStep D82 58 (natList KS NR da58) da58 (SL.drop 231, SN.drop 30) = some (("u38", t58, v58), (SL.drop 231, SN.drop 30)) := by decide +kernel
+theorem es59 : emStep D82 59 (natList KS NR da59) da59 (SL.drop 231, SN.drop 30) = some (("i39", t59, v59), (SL.drop 234, SN.drop 32)) := by decide +kernel
+theorem es60 : emStep D82 60 (natList KS NR da60) da60 (SL.drop 234, SN.drop 32) = some (("g40", t60, v60), (SL.drop 234, SN.drop 32)) := by decide +kernel
+theorem es61 : emStep D82 61 (natList KS NR da61) da61 (SL.drop 234, SN.drop 32) = some (("c39", t61, v61), (SL.drop 235, SN.drop 32)) := by decide +kernel
+theorem es62 : emStep D82 62 (natList KS NR da62) da62 (SL.drop 235, SN.drop 32) = some (("c40", t62, v62), (SL.drop 236, SN.drop 32)) := by decide +kernel
+theorem es63 : emStep D82 63 (natList KS NR da63) da63 (SL.drop 236, SN.drop 32) = some (("r41", t63, v63), (SL.drop 236, SN.drop 32)) := by decide +kernel
+theorem es64 : emStep D82 64 (natList KS NR da64) da64 (SL.drop 236, SN.drop 32) = some (("c41", t64, v64), (SL.drop 239, SN.drop 32)) := by decide +kernel
+theorem es65 : emStep D82 65 (natList KS NR da65) da65 (SL.drop 239, SN.drop 32) = some (("n43", t65, v65), (SL.drop 240, SN.drop 32)) := by decide +kernel
+theorem es66 : emStep D82 66 (natList KS NR da66) da66 (SL.drop 240, SN.drop 32) = some (("p42", t66, v66), (SL.drop 241, SN.drop 32)) := by decide +kernel
+theorem es67 : emStep D82 67 (natList KS NR da67) da67 (SL.drop 241, SN.drop 32) = some (("t44", t67, v67), (SL.drop 242, SN.drop 32)) := by decide +kernel
+theorem es68 : emStep D82 68 (natList KS NR da68) da68 (SL.drop 242, SN.drop 32) = some (("h45", t68, v68), (SL.drop 242, SN.drop 32)) := by decide +kernel
+theorem es69 : emStep D82 69 (natList KS NR da69) da69 (SL.drop 242, SN.drop 32) = some (("a45", t69, v69), (SL.drop 242, SN.drop 32)) := by decide +kernel
+theorem es70 : emStep D82 70 (natList KS NR da70) da70 (SL.drop 242, SN.drop 32) = some (("d46", t70, v70), (SL.drop 243, SN.drop 32)) := by decide +kernel
+theorem es71 : emStep D82 71 (natList KS NR da71) da71 (SL.drop 243, SN.drop 32) = some (("i46", t71, v71), (SL.drop 244, SN.drop 32)) := by decide +kernel
+theorem es72 : emStep D82 72 (natList KS NR da72) da72 (SL.drop 244, SN.drop 32) = some (("k46", t72, v72), (SL.drop 245, SN.drop 32)) := by decide +kernel
+theorem es73 : emStep D82 73 (natList KS NR da73) da73 (SL.drop 245, SN.drop 32) = some (("u46", t73, v73), (SL.drop 248, SN.drop 33)) := by decide +kernel
+theorem es74 : emStep D82 74 (natList KS NR da74) da74 (SL.drop 248, SN.drop 33) = some (("e46", t74, v74), (SL.drop 251, SN.drop 34)) := by decide +kernel
+theorem es75 : emStep D82 75 (natList KS NR da75) da75 (SL.drop 251, SN.drop 34) = some (("g47", t75, v75), (SL.drop 251, SN.drop 34)) := by decide +kernel
+theorem es76 : emStep D82 76 (natList KS NR da76) da76 (SL.drop 251, SN.drop 34) = some (("n47", t76, v76), (SL.drop 251, SN.drop 34)) := by decide +kernel
+theorem es77 : emStep D82 77 (natList KS NR da77) da77 (SL.drop 251, SN.drop 34) = some (("l47", t77, v77), (SL.drop 251, SN.drop 34)) := by decide +kernel
+theorem es78 : emStep D82 78 (natList KS NR da78) da78 (SL.drop 251, SN.drop 34) = some (("v47", t78, v78), (SL.drop 251, SN.drop 34)) := by decide +kernel
+theorem es79 : emStep D82 79 (natList KS NR da79) da79 (SL.drop 251, SN.drop 34) = some (("b47", t79, v79), (SL.drop 257, SN.drop 34)) := by decide +kernel
+theorem es80 : emStep D82 80 (natList KS NR da80) da80 (SL.drop 257, SN.drop 34) = some (("k48", t80, v80), (SL.drop 293, SN.drop 36)) := by decide +kernel
+theorem es81 : emStep D82 81 (natList KS NR da81) da81 (SL.drop 293, SN.drop 36) = some (("m", t81, v81), (SL.drop 324, SN.drop 131)) := by decide +kernel
+theorem ea82 : emitAllL D82 82 (L82.map (natList KS NR)) L82 (SL.drop 324, SN.drop 131) = some E82 := by decide +kernel
+theorem ea81 : emitAllL D82 81 (L81.map (natList KS NR)) L81 (SL.drop 293, SN.drop 36) = some E81 :=
+  emitAllL_step es81 ea82
+theorem ea80 : emitAllL D82 80 (L80.map (natList KS NR)) L80 (SL.drop 257, SN.drop 34) = some E80 :=
+  emitAllL_step es80 ea81
+theorem ea79 : emitAllL D82 79 (L79.map (natList KS NR)) L79 (SL.drop 251, SN.drop 34) = some E79 :=
+  emitAllL_step es79 ea80
+theorem ea78 : emitAllL D82 78 (L78.map (natList KS NR)) L78 (SL.drop 251, SN.drop 34) = some E78 :=
+  emitAllL_step es78 ea79
+theorem ea77 : emitAllL D82 77 (L77.map (natList KS NR)) L77 (SL.drop 251, SN.drop 34) = some E77 :=
+  emitAllL_step es77 ea78
+theorem ea76 : emitAllL D82 76 (L76.map (natList KS NR)) L76 (SL.drop 251, SN.drop 34) = some E76 :=
+  emitAllL_step es76 ea77
+theorem ea75 : emitAllL D82 75 (L75.map (natList KS NR)) L75 (SL.drop 251, SN.drop 34) = some E75 :=
+  emitAllL_step es75 ea76
+theorem ea74 : emitAllL D82 74 (L74.map (natList KS NR)) L74 (SL.drop 248, SN.drop 33) = some E74 :=
+  emitAllL_step es74 ea75
+theorem ea73 : emitAllL D82 73 (L73.map (natList KS NR)) L73 (SL.drop 245, SN.drop 32) = some E73 :=
+  emitAllL_step es73 ea74
+theorem ea72 : emitAllL D82 72 (L72.map (natList KS NR)) L72 (SL.drop 244, SN.drop 32) = some E72 :=
+  emitAllL_step es72 ea73
+theorem ea71 : emitAllL D82 71 (L71.map (natList KS NR)) L71 (SL.drop 243, SN.drop 32) = some E71 :=
+  emitAllL_step es71 ea72
+theorem ea70 : emitAllL D82 70 (L70.map (natList KS NR)) L70 (SL.drop 242, SN.drop 32) = some E70 :=
+  emitAllL_step es70 ea71
+theorem ea69 : emitAllL D82 69 (L69.map (natList KS NR)) L69 (SL.drop 242, SN.drop 32) = some E69 :=
+  emitAllL_step es69 ea70
+theorem ea68 : emitAllL D82 68 (L68.map (natList KS NR)) L68 (SL.drop 242, SN.drop 32) = some E68 :=
+  emitAllL_step es68 ea69
+theorem ea67 : emitAllL D82 67 (L67.map (natList KS NR)) L67 (SL.drop 241, SN.drop 32) = some E67 :=
+  emitAllL_step es67 ea68
+theorem ea66 : emitAllL D82 66 (L66.map (natList KS NR)) L66 (SL.drop 240, SN.drop 32) = some E66 :=
+  emitAllL_step es66 ea67
+theorem ea65 : emitAllL D82 65 (L65.map (natList KS NR)) L65 (SL.drop 239, SN.drop 32) = some E65 :=
+  emitAllL_step es65 ea66
+theorem ea64 : emitAllL D82 64 (L64.map (natList KS NR)) L64 (SL.drop 236, SN.drop 32) = some E64 :=
+  emitAllL_step es64 ea65
+theorem ea63 : emitAllL D82 63 (L63.map (natList KS NR)) L63 (SL.drop 236, SN.drop 32) = some E63 :=
+  emitAllL_step es63 ea64
+theorem ea62 : emitAllL D82 62 (L62.map (natList KS NR)) L62 (SL.drop 235, SN.drop 32) = some E62 :=
+  emitAllL_step es62 ea63
+theorem ea61 : emitAllL D82 61 (L61.map (natList KS NR)) L61 (SL.drop 234, SN.drop 32) = some E61 :=
+  emitAllL_step es61 ea62
+theorem ea60 : emitAllL D82 60 (L60.map (natList KS NR)) L60 (SL.drop 234, SN.drop 32) = some E60 :=
+  emitAllL_step es60 ea61
+theorem ea59 : emitAllL D82 59 (L59.map (natList KS NR)) L59 (SL.drop 231, SN.drop 30) = some E59 :=
+  emitAllL_step es59 ea60
+theorem ea58 : emitAllL D82 58 (L58.map (natList KS NR)) L58 (SL.drop 231, SN.drop 30) = some E58 :=
+  emitAllL_step es58 ea59
+theorem ea57 : emitAllL D82 57 (L57.map (natList KS NR)) L57 (SL.drop 231, SN.drop 30) = some E57 :=
+  emitAllL_step es57 ea58
+theorem ea56 : emitAllL D82 56 (L56.map (natList KS NR)) L56 (SL.drop 230, SN.drop 30) = some E56 :=
+  emitAllL_step es56 ea57
+theorem ea55 : emitAllL D82 55 (L55.map (natList KS NR)) L55 (SL.drop 230, SN.drop 29) = some E55 :=
+  emitAllL_step es55 ea56
+theorem ea54 : emitAllL D82 54 (L54.map (natList KS NR)) L54 (SL.drop 207, SN.drop 29) = some E54 :=
+  emitAllL_step es54 ea55
+theorem ea53 : emitAllL D82 53 (L53.map (natList KS NR)) L53 (SL.drop 202, SN.drop 27) = some E53 :=
+  emitAllL_step es53 ea54
+theorem ea52 : emitAllL D82 52 (L52.map (natList KS NR)) L52 (SL.drop 195, SN.drop 27) = some E52 :=
+  emitAllL_step es52 ea53
+theorem ea51 : emitAllL D82 51 (L51.map (natList KS NR)) L51 (SL.drop 185, SN.drop 27) = some E51 :=
+  emitAllL_step es51 ea52
+theorem ea50 : emitAllL D82 50 (L50.map (natList KS NR)) L50 (SL.drop 185, SN.drop 26) = some E50 :=
+  emitAllL_step es50 ea51
+theorem ea49 : emitAllL D82 49 (L49.map (natList KS NR)) L49 (SL.drop 153, SN.drop 26) = some E49 :=
+  emitAllL_step es49 ea50
+theorem ea48 : emitAllL D82 48 (L48.map (natList KS NR)) L48 (SL.drop 152, SN.drop 26) = some E48 :=
+  emitAllL_step es48 ea49
+theorem ea47 : emitAllL D82 47 (L47.map (natList KS NR)) L47 (SL.drop 152, SN.drop 26) = some E47 :=
+  emitAllL_step es47 ea48
+theorem ea46 : emitAllL D82 46 (L46.map (natList KS NR)) L46 (SL.drop 152, SN.drop 26) = some E46 :=
+  emitAllL_step es46 ea47
+theorem ea45 : emitAllL D82 45 (L45.map (natList KS NR)) L45 (SL.drop 152, SN.drop 26) = some E45 :=
+  emitAllL_step es45 ea46
+theorem ea44 : emitAllL D82 44 (L44.map (natList KS NR)) L44 (SL.drop 152, SN.drop 26) = some E44 :=
+  emitAllL_step es44 ea45
+theorem ea43 : emitAllL D82 43 (L43.map (natList KS NR)) L43 (SL.drop 151, SN.drop 26) = some E43 :=
+  emitAllL_step es43 ea44
+theorem ea42 : emitAllL D82 42 (L42.map (natList KS NR)) L42 (SL.drop 151, SN.drop 26) = some E42 :=
+  emitAllL_step es42 ea43
+theorem ea41 : emitAllL D82 41 (L41.map (natList KS NR)) L41 (SL.drop 150, SN.drop 26) = some E41 :=
+  emitAllL_step es41 ea42
+theorem ea40 : emitAllL D82 40 (L40.map (natList KS NR)) L40 (SL.drop 150, SN.drop 26) = some E40 :=
+  emitAllL_step es40 ea41
+theorem ea39 : emitAllL D82 39 (L39.map (natList KS NR)) L39 (SL.drop 150, SN.drop 26) = some E39 :=
+  emitAllL_step es39 ea40
+theorem ea38 : emitAllL D82 38 (L38.map (natList KS NR)) L38 (SL.drop 149, SN.drop 26) = some E38 :=
+  emitAllL_step es38 ea39
+theorem ea37 : emitAllL D82 37 (L37.map (natList KS NR)) L37 (SL.drop 149, SN.drop 26) = some E37 :=
+  emitAllL_step es37 ea38
+theorem ea36 : emitAllL D82 36 (L36.map (natList KS NR)) L36 (SL.drop 149, SN.drop 26) = some E36 :=
+  emitAllL_step es36 ea37
+theorem ea35 : emitAllL D82 35 (L35.map (natList KS NR)) L35 (SL.drop 148, SN.drop 26) = some E35 :=
+  emitAllL_step es35 ea36
+theorem ea34 : emitAllL D82 34 (L34.map (natList KS NR)) L34 (SL.drop 148, SN.drop 26) = some E34 :=
+  emitAllL_step es34 ea35
+theorem ea33 : emitAllL D82 33 (L33.map (natList KS NR)) L33 (SL.drop 147, SN.drop 26) = some E33 :=
+  emitAllL_step es33 ea34
+theorem ea32 : emitAllL D82 32 (L32.map (natList KS NR)) L32 (SL.drop 147, SN.drop 26) = some E32 :=
+  emitAllL_step es32 ea33
+theorem ea31 : emitAllL D82 31 (L31.map (natList KS NR)) L31 (SL.drop 147, SN.drop 26) = some E31 :=
+  emitAllL_step es31 ea32
+theorem ea30 : emitAllL D82 30 (L30.map (natList KS NR)) L30 (SL.drop 147, SN.drop 25) = some E30 :=
+  emitAllL_step es30 ea31
+theorem ea29 : emitAllL D82 29 (L29.map (natList KS NR)) L29 (SL.drop 134, SN.drop 25) = some E29 :=
+  emitAllL_step es29 ea30
+theorem ea28 : emitAllL D82 28 (L28.map (natList KS NR)) L28 (SL.drop 134, SN.drop 25) = some E28 :=
+  emitAllL_step es28 ea29
+theorem ea27 : emitAllL D82 27 (L27.map (natList KS NR)) L27 (SL.drop 134, SN.drop 24) = some E27 :=
+  emitAllL_step es27 ea28
+theorem ea26 : emitAllL D82 26 (L26.map (natList KS NR)) L26 (SL.drop 124, SN.drop 24) = some E26 :=
+  emitAllL_step es26 ea27
+theorem ea25 : emitAllL D82 25 (L25.map (natList KS NR)) L25 (SL.drop 124, SN.drop 23) = some E25 :=
+  emitAllL_step es25 ea26
+theorem ea24 : emitAllL D82 24 (L24.map (natList KS NR)) L24 (SL.drop 108, SN.drop 23) = some E24 :=
+  emitAllL_step es24 ea25
+theorem ea23 : emitAllL D82 23 (L23.map (natList KS NR)) L23 (SL.drop 108, SN.drop 23) = some E23 :=
+  emitAllL_step es23 ea24
+theorem ea22 : emitAllL D82 22 (L22.map (natList KS NR)) L22 (SL.drop 108, SN.drop 23) = some E22 :=
+  emitAllL_step es22 ea23
+theorem ea21 : emitAllL D82 21 (L21.map (natList KS NR)) L21 (SL.drop 108, SN.drop 23) = some E21 :=
+  emitAllL_step es21 ea22
+theorem ea20 : emitAllL D82 20 (L20.map (natList KS NR)) L20 (SL.drop 101, SN.drop 19) = some E20 :=
+  emitAllL_step es20 ea21
+theorem ea19 : emitAllL D82 19 (L19.map (natList KS NR)) L19 (SL.drop 101, SN.drop 19) = some E19 :=
+  emitAllL_step es19 ea20
+theorem ea18 : emitAllL D82 18 (L18.map (natList KS NR)) L18 (SL.drop 56, SN.drop 17) = some E18 :=
+  emitAllL_step es18 ea19
+theorem ea17 : emitAllL D82 17 (L17.map (natList KS NR)) L17 (SL.drop 51, SN.drop 15) = some E17 :=
+  emitAllL_step es17 ea18
+theorem ea16 : emitAllL D82 16 (L16.map (natList KS NR)) L16 (SL.drop 43, SN.drop 8) = some E16 :=
+  emitAllL_step es16 ea17
+theorem ea15 : emitAllL D82 15 (L15.map (natList KS NR)) L15 (SL.drop 41, SN.drop 8) = some E15 :=
+  emitAllL_step es15 ea16
+theorem ea14 : emitAllL D82 14 (L14.map (natList KS NR)) L14 (SL.drop 38, SN.drop 1) = some E14 :=
+  emitAllL_step es14 ea15
+theorem ea13 : emitAllL D82 13 (L13.map (natList KS NR)) L13 (SL.drop 35, SN.drop 1) = some E13 :=
+  emitAllL_step es13 ea14
+theorem ea12 : emitAllL D82 12 (L12.map (natList KS NR)) L12 (SL.drop 33, SN.drop 0) = some E12 :=
+  emitAllL_step es12 ea13
+theorem ea11 : emitAllL D82 11 (L11.map (natList KS NR)) L11 (SL.drop 33, SN.drop 0) = some E11 :=
+  emitAllL_step es11 ea12
+theorem ea10 : emitAllL D82 10 (L10.map (natList KS NR)) L10 (SL.drop 28, SN.drop 0) = some E10 :=
+  emitAllL_step es10 ea11
+theorem ea9 : emitAllL D82 9 (L9.map (natList KS NR)) L9 (SL.drop 19, SN.drop 0) = some E9 :=
+  emitAllL_step es9 ea10
+theorem ea8 : emitAllL D82 8 (L8.map (natList KS NR)) L8 (SL.drop 10, SN.drop 0) = some E8 :=
+  emitAllL_step es8 ea9
+theorem ea7 : emitAllL D82 7 (L7.map (natList KS NR)) L7 (SL.drop 8, SN.drop 0) = some E7 :=
+  emitAllL_step es7 ea8
+theorem ea6 : emitAllL D82 6 (L6.map (natList KS NR)) L6 (SL.drop 8, SN.drop 0) = some E6 :=
+  emitAllL_step es6 ea7
+theorem ea5 : emitAllL D82 5 (L5.map (natList KS NR)) L5 (SL.drop 8, SN.drop 0) = some E5 :=
+  emitAllL_step es5 ea6
+theorem ea4 : emitAllL D82 4 (L4.map (natList KS NR)) L4 (SL.drop 4, SN.drop 0) = some E4 :=
+  emitAllL_step es4 ea5
+theorem ea3 : emitAllL D82 3 (L3.map (natList KS NR)) L3 (SL.drop 4, SN.drop 0) = some E3 :=
+  emitAllL_step es3 ea4
+theorem ea2 : emitAllL D82 2 (L2.map (natList KS NR)) L2 (SL.drop 2, SN.drop 0) = some E2 :=
+  emitAllL_step es2 ea3
+theorem ea1 : emitAllL D82 1 (L1.map (natList KS NR)) L1 (SL.drop 2, SN.drop 0) = some E1 :=
+  emitAllL_step es1 ea2
+theorem ea0 : emitAllL D82 0 (L0.map (natList KS NR)) L0 (SL.drop 0, SN.drop 0) = some E0 :=
+  emitAllL_step es0 ea1
 theorem s_em : emitAll D82 (L0.map (·.kind)) (L0.map (·.nres)) 0 L0 (sideLets toks, sideNils toks) = some defs := by
-  decide +kernel
+  rw [hks, hnr, hSL, hSN]; unfold emitAll; have h := ea0; simp only [List.drop_zero] at h; rw [← hE]; exact h
 
 end ExprLeanNK
