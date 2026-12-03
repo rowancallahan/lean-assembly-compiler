@@ -7,11 +7,14 @@ Each case is a random program, generated as an AST and rendered twice:
 Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
 redundant match arms): if the new compiler accepts one, Lean must accept it with the same outputs (never miscompiled).
-usage: fuzz_syntax.py DIR SEED N_VALID N_MUTANT   (DIR holds B2_new.bin B2_main.bin GA_new.bin GA_main.bin shim_rv shim_arm)"""
+G5: N_G5 recursive fuel-loop programs from templates (deep, shallow, out of fuel, buffer / pair results), checked RISC-V == A64
+and (lean_check.py) against Lean.
+usage: fuzz_syntax.py DIR SEED N_VALID N_MUTANT [N_G5 = $NG or 40]   (DIR holds B2_new.bin B2_main.bin GA_new.bin GA_main.bin shim_rv shim_arm)"""
 import os, random, subprocess, sys, json
 from multiprocessing import Pool
 
 D, SEED, NV, NM = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+NG = int(sys.argv[5]) if len(sys.argv) > 5 else int(os.environ.get("NG", "40"))   # G5 recursive programs
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 LITS = [0, 1, 2, 3, 5, 7, 10, 48, 57, 65, 97, 255, 256, 1000, 18446744073709551615]
 OPS = ["+", "-", "*", "&&&", "|||", "<<<", ">>>"]
@@ -300,10 +303,60 @@ def case_mut(i):
         outs.append([list(inp), s1, list(o1)])
     r["res"] = "accepted"; r["outs"] = outs; return r
 
+# ---------------- G5: recursive fuel loops (non-tail self-calls), from templates with random constants / operators / fuel
+G5OPS = ["+", "-", "*", "&&&", "|||"]
+def g5_program(rng, ns):
+    k = lambda: rng.choice(LITS); op = lambda: rng.choice(G5OPS)
+    small = lambda: rng.choice([0, 1, 2, 3, 5, 8, 11])            # fuel: 0/1/2 run out of fuel early (zero arm)
+    t = rng.randrange(7)
+    if t == 0:   # tree recursion (fib-like), word result
+        d = f"def r : Nat → UInt64 → UInt64\n  | 0, a => {k()}\n  | n + 1, a => if a < 2 then {k()} else r n (a - 1) {op()} r n (a - 2)"
+        mb = f"put [] (r {small()} (rd x 0 &&& 15))"
+    elif t == 1:   # deep linear recursion (depth up to the fuel), word result
+        f = rng.choice([50, 400, 3000])
+        d = f"def r : Nat → UInt64 → UInt64\n  | 0, a => {k()}\n  | n + 1, a => if a == 0 then {k()} else r n (a - 1) {op()} a"
+        mb = f"put (put [] (r {f} (rd x 0 + {rng.choice([0, 100, 2500])}))) (r {small()} 3)"
+    elif t == 2:   # buffer result, the input as a state
+        d = (f"def r : Nat → List UInt8 → Buf → UInt64 → Buf\n  | 0, x, b, a => bpush b {k()}\n"
+             f"  | n + 1, x, b, a => if a < len x then bpush (r n x b (a + 1)) (rd x a {op()} a) else b")
+        mb = f"let b := r {rng.choice([0, 3, 50])} x bnew {rng.choice([0, 1])}; put (put (put [] (bsize b)) (bget b 0)) (bget b (bsize b - 1))"
+    elif t == 3:   # pair result
+        d = (f"def r : Nat → UInt64 → UInt64 × UInt64\n  | 0, a => (a, {k()})\n"
+             f"  | n + 1, a => let (u, v) := r n (a + {rng.choice([1, 3])}); (v, u {op()} v)")
+        mb = f"let (u, v) := r {small() + rng.choice([0, 20])} (rd x 1); put (put [] u) v"
+    elif t == 4:   # tail and non-tail self-calls in one arm
+        d = (f"def r : Nat → UInt64 → UInt64 → UInt64\n  | 0, a, s => s {op()} {k()}\n"
+             f"  | n + 1, a, s => if a == 0 then s else if (a &&& 1) == 0 then r n (a >>> 1) (s + 1) else r n (a - 1) s {op()} {k()}")
+        mb = f"put [] (r {rng.choice([2, 10, 70])} (rd x 0 + rd x 1) {k()})"
+    elif t == 5:   # self-call in a let value, a call argument and an if condition
+        d = (f"def h (u : UInt64) : UInt64 := u {op()} {k()}\n"
+             f"def r : Nat → UInt64 → UInt64\n  | 0, a => a\n"
+             f"  | n + 1, a => let q := r n (a >>> 1); if r n (q &&& 7) < {rng.choice([3, 100])} then h (r n q) else q {op()} a")
+        mb = f"put [] (r {rng.choice([0, 2, 6, 9])} (rd x 2))"
+    else:          # several self-calls in one expression, a word state and the input
+        d = (f"def r : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => rd x a\n"
+             f"  | n + 1, x, a => (r n x (a + 1) {op()} r n x (a + 2)) {op()} rd x a")
+        mb = f"put [] (r {rng.choice([0, 1, 4, 7])} x 0)"
+    return f"namespace {ns}\n{d}\ndef m (x : List UInt8) : List UInt8 := {mb}\nend {ns}\n"
+
+def case_g5(i):
+    rng = random.Random(SEED * 104729 + i + 2 * 10 ** 9)
+    ns = f"Gf{i}"; src = g5_program(rng, ns); tmp = f"{D}/w/g{i}"
+    r = {"i": i, "kind": "g5", "ns": ns, "src": src}
+    rv, a = comp("B2_new.bin", False, src), comp("GA_new.bin", True, src)
+    if not rv: r["res"] = "MISMATCH g5-rejected"; return r
+    if not a: r["res"] = "MISMATCH g5-a64-rejects"; return r
+    outs = []
+    for inp in inputs(rng):
+        o1, s1 = run(rv, False, inp, tmp); o2, s2 = run(a, True, inp, tmp)
+        if (o1, s1) != (o2, s2): r["res"] = f"MISMATCH g5 rv-vs-a64 {s1} {s2}"; return r
+        outs.append([list(inp), s1, list(o1)])
+    r["res"] = "ok"; r["outs"] = outs; return r
+
 if __name__ == "__main__":
     os.makedirs(f"{D}/w", exist_ok=True)
     with Pool(int(os.environ.get("JOBS", "4"))) as pool:
-        res = pool.map(case_valid, range(NV), chunksize=8) + pool.map(case_mut, range(NM), chunksize=8)
+        res = pool.map(case_valid, range(NV), chunksize=8) + pool.map(case_mut, range(NM), chunksize=8) + pool.map(case_g5, range(NG), chunksize=4)
     json.dump(res, open(f"{D}/res_{SEED}.json", "w"))
     from collections import Counter
     print(Counter(r["res"].split(" ")[0] if r["res"].startswith("MISMATCH") else r["res"] for r in res))
