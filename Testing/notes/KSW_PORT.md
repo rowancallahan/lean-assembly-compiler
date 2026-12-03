@@ -27,7 +27,7 @@ genome letters `[p, e)`; `Rel T c v` = equal when either is ≥ T. Entry k is th
 So this is the "extension to a fixed end, all starts in the band" kernel, not a ksw_extz clone (no z-drop, no CIGAR).
 
 ## 2. The port (b)
-`ksw.lean`, 6 defs + `m`, 30 lines. Fixed parameters: scoring (0, −4, −6, −2), T = −12, B = 3 (`bandOf_default`),
+`ksw.lean`, 7 defs + `m`, 37 lines. Fixed parameters: scoring (0, −4, −6, −2), T = −12, B = 3 (`bandOf_default`),
 e = |b| (the window ends at the end of the segment).
 - Input (as ed/nw/sw): byte 0 = la, read a (la bytes), genome segment b (rest). la ≤ 255.
 - Output: `none` → one word 0; `some A` → word 1, then A[0..6]; words 8 bytes LE, Int as two's complement.
@@ -61,7 +61,7 @@ In range = any input shorter than 2^32 bytes (la < 256 holds by the format). No 
 the proof carries the invariant "every entry in [−L, 0]", L growing by 8 per cell (≤ 13 + 56·256), so the two's
 complement arithmetic never wraps.
 
-KswPort.lean, ~330 lines of proof, elaborated in ~10 s inside lean-align (`lake env lean`), not by this repo's lake:
+KswPort.lean, ~370 lines of proof, elaborated in ~10 s inside lean-align (`lake env lean`), not by this repo's lake:
 - `lt_enc`, `x2_enc`, `sl_enc`, `enc_add`, `enc_sub`: the 2^63-bias compare = signed compare; `x2` = Int `max`.
 - `cellP_enc`: the three values written for a cell = lean-align's `cellVals sc0` on encoded inputs, all 4 border cases,
   and the range step.
@@ -71,9 +71,18 @@ KswPort.lean, ~330 lines of proof, elaborated in ~10 s inside lean-align (`lake 
 - `m_eq_ref`: the assembly.
 No `native_decide`, no `bv_decide` (a first version used `bv_decide` twice; it adds native axioms, replaced).
 
-Not proved here (statements only composed on paper):
-- `bandEnd_spec` ∘ `m_eq_ref`: the port's output = the capped specification scores. Direct: rewrite with `m_eq_ref`,
-  then `bandEnd_spec` with `xs`, `gs` such that `Encodes rb xs`, `Encodes gb gs`. Est. 1–2 hours.
+Also proved: `m_spec` = `bandEnd_spec` ∘ `m_eq_ref` (same axioms). For `Inp x rb gb`, `Encodes rb xs`, `Encodes gb gs`:
+```lean
+match bandEnd sc0 (-12) 3 rb gb gb.size with
+| some A => m x = (w8 1 ++ A.toList.flatMap fun v => w8 (enc v)) ∧ A.size = 7 ∧
+    ∀ k, k < 7 → Valid xs.length 3 gs.length 0 k →
+      Rel (-12) A[k]! (cv sc0 xs gs gs.length none 0 (pOf xs.length 3 gs.length 0 k))
+| none => m x = w8 0 ∧ DeadRow sc0 (-12) xs gs gs.length 0
+```
+i.e. the port's output words are the specification's optimal affine scores of the read against the windows ending
+at the end of the segment, exact when ≥ −12.
+
+Not proved here:
 - machine code = `m`: instantiate nano's headline theorem at ksw.lean's source bytes. Needs (i) this repo built,
   (ii) `denotes`-style link between nano's semantics of the source and the Lean defs `KswPort.m` (the copy in
   KswPort.lean is over a re-declared prelude in another toolchain, v4.35.0 vs rc3; it must be restated in this repo

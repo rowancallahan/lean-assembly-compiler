@@ -3,7 +3,8 @@
 # 1. the PORT block of KswPort.lean = the non-comment lines of ksw.lean
 # 2. `lake env lean KswPort.lean` in lean-align: `m x = ref x` (ref = MapSpec.bandEnd) on 3006 inputs, prints KSWCASE lines; also checks the proof m_eq_ref
 # 3. ksw.lean compiled by B2.bin under qemu-riscv64; each KSWCASE input run on RISC-V and compared with the Lean reference
-# 4. prints the axioms of KswPort.m_eq_ref (port = bandEnd for all inputs < 2^32 bytes); fails on sorryAx
+# 4. the axioms of KswPort.m_eq_ref (port = bandEnd for all inputs < 2^32 bytes) and m_spec (port = capped spec scores)
+#    must be exactly propext, Classical.choice, Quot.sound
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$D/../../../.." && pwd); B2=${B2:-$ROOT/Testing/nano/v2self/B2.bin}
 LA=${LEANALIGN:-$ROOT/../lean-align}; T=$(mktemp -d); QRV=$(command -v qemu-riscv64-static || command -v qemu-riscv64)
@@ -24,5 +25,6 @@ while IFS= read -r l; do
   n=$((n+1))
 done < <(grep '^KSWCASE' "$T/lean.out")
 echo "KSW RISC-V ok: $n cases, B2-compiled code under qemu = lean-align bandEnd"
-grep -A1 "m_eq_ref. depends on axioms" "$T/lean.out"
+[ "$(grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$T/lean.out")" = 2 ]
+grep "depends on axioms" "$T/lean.out"
 ! grep -q sorryAx "$T/lean.out"

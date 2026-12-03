@@ -2,7 +2,7 @@
    `ref`, a differential test and the proof of `m_eq_ref : x.length < 2^32 → m x = ref x`. NOT built by this repo's lake targets (it imports
    lean-align). Check: `Testing/nano/align/ksw/ksw_run.sh` (runs `lake env lean` inside a lean-align checkout).
    The block between the BEGIN/END PORT marks must equal the non-comment lines of ksw.lean (ksw_run.sh diffs them).
-   No sorry: `m_eq_ref` (last theorem) is proved; `#print axioms` at the end shows its axioms. -/
+   No sorry: `m_eq_ref` and `m_spec` (last theorems) are proved; `#print axioms` at the end shows their axioms. -/
 import MapperBandProof
 namespace KswPort
 -- nano prelude (copy of Nano/Main/Prelude.lean)
@@ -476,5 +476,39 @@ theorem m_eq_ref (x : List UInt8) (hx : x.length < 2 ^ 32) : m x = ref x := by
     · obtain ⟨b', eb, sA, tA⟩ := hsome A hb
       have lb : 7 ≤ b'.length := by have := congrArg List.length tA; simp at this; omega
       rw [eb]; simp [g8, o7_out x b' _ lb, tA, List.flatMap_map]
+/-- The port on an input split as `la, rb, gb` = `bandEnd` on `rb`, `gb`. -/
+theorem m_eq_band (x : List UInt8) (rb gb : ByteArray) (hI : Inp x rb gb) :
+    m x = match bandEnd sc0 (-12) 3 rb gb gb.size with
+      | none => w8 0
+      | some A => w8 1 ++ A.toList.flatMap fun v => w8 (enc v) := by
+  rw [m_eq_ref x hI.2.2]
+  obtain ⟨hx, hn, hl⟩ := hI
+  have hs : rb.data.toList.length = rb.size := by simp
+  have n0 : (x.getD 0 0).toNat = rb.size := by rw [hx]; simp; omega
+  have e1 : (⟨((x.drop 1).take rb.size).toArray⟩ : ByteArray) = rb := by
+    rw [hx, List.drop_succ_cons, List.drop_zero, ← hs, List.take_left]
+  have e2 : (⟨(x.drop (1 + rb.size)).toArray⟩ : ByteArray) = gb := by
+    rw [hx, Nat.add_comm, List.drop_succ_cons, ← hs, List.drop_left]
+  unfold ref
+  simp only [n0]
+  rw [if_neg (by rw [hx]; simp), e1, e2]
+/-- **The port computes the specification's capped window scores** (`bandEnd_spec` through `m_eq_ref`): `xs`, `gs` the
+letters of the read and of the genome segment; entry `k` is the optimal affine score (`cv … 0 p`, score part of the
+specification's `bellmanAux`) of the whole read against the last `|xs| + k − 3` letters of `gs`, exact when it or the
+computed value is ≥ −12; `none` only when every window ending at the end of `gs` scores below −12. -/
+theorem m_spec (x : List UInt8) (rb gb : ByteArray) (hI : Inp x rb gb) (xs gs : List Char) (hr : Encodes rb xs)
+    (hg : Encodes gb gs) :
+    match bandEnd sc0 (-12) 3 rb gb gb.size with
+    | some A => m x = (w8 1 ++ A.toList.flatMap fun v => w8 (enc v)) ∧ A.size = 7 ∧
+        ∀ k, k < 7 → Valid xs.length 3 gs.length 0 k →
+          Rel (-12) A[k]! (cv sc0 xs gs gs.length none 0 (pOf xs.length 3 gs.length 0 k))
+    | none => m x = w8 0 ∧ DeadRow sc0 (-12) xs gs gs.length 0 := by
+  have hm := m_eq_band x rb gb hI
+  have hs := bandEnd_spec sc0 (by unfold ValidScoring sc0; decide) (-12) 3 (by unfold BandOK sc0; decide) xs gs gs.length (Nat.le_refl _) rb gb hr hg
+  rw [hg.1] at hm ⊢
+  cases hb : bandEnd sc0 (-12) 3 rb gb gs.length with
+  | none => rw [hb] at hm hs; exact ⟨hm, hs⟩
+  | some A => rw [hb] at hm hs; exact ⟨hm, hs.1, hs.2⟩
 end KswPort
 #print axioms KswPort.m_eq_ref
+#print axioms KswPort.m_spec
