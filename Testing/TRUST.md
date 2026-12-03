@@ -76,6 +76,16 @@ Trusted-base change to `trName`: see below.
 `Cert.DenT/DenK.iteEq` use `UInt64.instLawfulEqOrd`/`instLawfulOrderOrd`; each of these is
 `[propext, Classical.choice, Quot.sound]` in rc3 core. Still the standard three.
 
+**Trusted-definition change (G5, owner-approved 2026-12-03, D4): `NanoMain.Sem`** (Nano/Main/Sem.lean), read by the
+`NoCap` hypothesis of the headline theorems; their text is unchanged. Before: `means` gave def `d` the meaning
+`defMean inp κ ms d` (callees = the earlier defs `ms`). After: `means` gives it `defMeanX inp κ ms d ps =
+defMeanR inp κ ms d (depthOf ps) ps`, where `defMeanR … j` answers the def's own self-calls (`call ms.length …`, G5's
+non-tail self-calls) with `defMeanR … (j - 1)` (depth 0: `stuck`) and `depthOf ps` = first argument word + 1 (the
+fuel). The pre-G5 definitions are kept verbatim as `meansOld` / `SemOld` (Nano/Main/SemSelf.lean) and
+`Sem_old : (∀ i d, p[i]? = some d → callsLt i d.body) → Sem κ p inp = SemOld κ p inp` (axioms propext, Quot.sound):
+on every program without a self-call (all programs accepted before G5) the meaning is unchanged. Also extended for G5,
+same release: the front end (`ParSpec.pApp`, `ExprSpec.emit`) accepts non-tail self-calls; `Ev` is unchanged.
+
 **Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
 Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
 After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
