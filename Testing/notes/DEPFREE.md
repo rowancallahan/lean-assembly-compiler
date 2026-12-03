@@ -1560,6 +1560,31 @@ Depfree` green, `k48_ok` standard axioms. DiffKnot: 2,299 agree, 0 differ, 0 mem
 on: b2_nk.sh, b2g5_k48.sh, nk_fe.sh --check, the diff suite, axioms.
 Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s ht na c (bget s …) (bget s …)` are fine.
 
+#### k48 joins nk under G5 (2026-12-03, DEPFREE-10)
+* Merged green (keep_round1_final-green 61e2054e, G5) into keep_round1_depfree. Note: `lake build Nano.Expr.ExprSpec`
+  BEFORE running nk_fe.sh after such a merge. gen_stages runs on the existing oleans, and stale ones reject k48
+  (`pDef REJECT at def 80`).
+* KnotB's `-- nkG5` markers are now `-- nk`. Both `m`s (extract_nk.py, SubsetCheck.lean) call `k48`. b2g5_k48.sh is
+  retired: `b2_nk.sh` (the repo's B2.bin is now G5) covers k48. **b2_nk.sh: PASS** on the full nk (82 defs).
+* Certificate: k48 made NKLean exceed the 15 GB container. Peaks measured alone:
+
+  | Check | Peak |
+  |---|---|
+  | `s_tok` | 12.1 GB |
+  | `s_nonil` | 10.2 GB |
+  | `s_len` | 9.2 GB |
+  | `s_em` | 6.2 GB |
+  | `s_num` | 5.9 GB |
+
+  `s_lex` was 13.6 GB, because its final `exact` made the kernel unify a left-nested `src` with the chain's
+  right-nested appends, unfolding the lists. Fixes in gen_stages.lean:
+  - `s_lex` rewrites `src` by `List.append_assoc` first;
+  - the five heavy checks each go in their own module, chained by imports so lake builds them one at a time:
+    NKEmit (`D*`/`L*` and `s_em`) ← NKTok ← NKNonil ← NKNum ← NKLen ← NKLean.
+
+  nk_fe.sh and the lakefile list the new files. **nk_fe.sh PASS, --check PASS** (82 defs, 67,005 bytes; `nk_lean`
+  standard axioms). SubsetCheck: ACCEPTED.
+
 **HANDOFF (DEPFREE-10 → next): M3c, infer of literals (not started; design first).**
 * The arena's `lit` node (tag 17) has `[17, lit index, 0]`, and only the Lean-side `lits` list knows nat vs str.
   nk needs a kind word. Options:

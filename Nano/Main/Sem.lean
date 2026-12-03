@@ -121,9 +121,79 @@ def defMean (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (Li
     if v.length = d.nres then pure v else .error .stuck
   else .error .stuck
 
+/-! ## G5: self-calls -/
+mutual
+/-- every `call i` in the node has `i < n` -/
+def callsLt (n : Nat) : Nd → Bool
+  | .const _ => true
+  | .loc _ _ => true
+  | .bin _ a b => callsLt n a && callsLt n b
+  | .ite _ a b t e => callsLt n a && callsLt n b && callsLt n t && callsLt n e
+  | .letE _ _ v b => callsLt n v && callsLt n b
+  | .pair cs => callsLtL n cs
+  | .call i as => decide (i < n) && callsLtL n as
+  | .prim _ as => callsLtL n as
+  | .loop z s => callsLt n z && callsLt n s
+  | .cont e => callsLt n e
+def callsLtL (n : Nat) : List Nd → Bool
+  | [] => true
+  | c :: cs => callsLt n c && callsLtL n cs
+end
+
+mutual
+/-- inside a loop's step arm of def `k`: calls go below `k`, or to `k` itself with the fuel slot as the first argument
+(`call k (loc 0 1 :: _)`); no `let` writes slot 0 -/
+def selfOkS (k : Nat) : Nd → Bool
+  | .const _ => true
+  | .loc _ _ => true
+  | .bin _ a b => selfOkS k a && selfOkS k b
+  | .ite _ a b t e => selfOkS k a && selfOkS k b && selfOkS k t && selfOkS k e
+  | .letE s _ v b => decide (0 < s) && selfOkS k v && selfOkS k b
+  | .pair cs => selfOkSL k cs
+  | .call i as =>
+    if i = k then (match as with | .loc 0 1 :: rest => selfOkSL k rest | _ => false)
+    else decide (i < k) && selfOkSL k as
+  | .prim _ as => selfOkSL k as
+  | .loop _ _ => false
+  | .cont e => selfOkS k e
+def selfOkSL (k : Nat) : List Nd → Bool
+  | [] => true
+  | c :: cs => selfOkS k c && selfOkSL k cs
+end
+
+/-- def `d` as the `k`-th def: a fuel loop whose self-calls are only in the step arm with the fuel slot as fuel (see
+`selfOkS`), or a body that calls only earlier defs -/
+def SelfOK (k : Nat) (d : DefA) : Bool :=
+  match d.body with
+  | .loop z s => callsLt k z && selfOkS k s
+  | b => callsLt k b
+
+/-- G5: `d`'s meaning with its own self-calls (`call ms.length …`, only in a loop's step arm, fuel = slot 0) answered at
+depth `j`; depth 0 answers them `cap` (never reached: `defMeanR_stable`; `cap` keeps every self entry well-kinded for
+the progress proof `MainTy.sem_ok`) -/
+def defMeanR (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) :
+    Nat → List W → Except Stop (List W)
+  | 0 => defMean inp κ (ms ++ [fun (_ : List W) => (Except.error Stop.cap : Except Stop (List W))]) d
+  | j + 1 => defMean inp κ (ms ++ [defMeanR inp κ ms d j]) d
+
+/-- the depth a call needs: fuel + 1 (the fuel is the first argument word; 0 for anything else) -/
+def depthOf : List W → Nat
+  | .w n :: _ => n.toNat + 1
+  | _ => 0
+
+/-- the depth a call of `d` needs: a fuel loop's (only a loop's step arm self-calls), 0 for any other body -/
+def depthD (d : DefA) (ps : List W) : Nat :=
+  match d.body with
+  | .loop _ _ => depthOf ps
+  | _ => 0
+
+/-- G5: one def's meaning, self-calls included (`defMeanR` at the call's own depth) -/
+def defMeanX (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) :
+    List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthD d ps) ps
+
 def means (inp : List UInt8) (κ : Nat) : List (List W → Except Stop (List W)) → List DefA → List (List W → Except Stop (List W))
   | ms, [] => ms
-  | ms, d :: r => means inp κ (ms ++ [defMean inp κ ms d]) r
+  | ms, d :: r => means inp κ (ms ++ [defMeanX inp κ ms d]) r
 
 /-- **the meaning of a program** on input `inp`: main (the last def, no parameters) returns the output buffer;
 its words' low bytes are the output -/

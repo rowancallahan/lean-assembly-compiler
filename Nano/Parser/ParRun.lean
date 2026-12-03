@@ -70,7 +70,7 @@ inductive Frame
   | argAtom                                  -- 43
   | args (c : Callee) (k : Nat)              -- 44
   | mkCallN (c : Callee) (depth : Nat)       -- 45
-  | selfArgs                                 -- 46
+  | selfArgs (nt : Bool)                     -- 46 (a = 1: G5 non-tail self-call)
   | argCheck (c : Callee) (k : Nat)          -- 47
   | mkCall (c : Callee) (n : Nat)            -- 48
   | shiftNum (op : Nat)                      -- 49
@@ -104,7 +104,7 @@ inductive Frame
 def Frame.code : Frame → Nat
   | .expr .. => 1 | .binLoop _ => 2 | .prim _ => 3 | .rparen => 4 | .mkBin _ => 5 | .ifCmp _ => 6 | .ifThen .. => 7 | .ifElse => 8
   | .mkIte _ => 9 | .letSemi .. => 11 | .letEnd .. => 12 | .parenClose => 40 | .letStart _ => 41 | .mkPair => 42 | .argAtom => 43
-  | .args .. => 44 | .mkCallN .. => 45 | .selfArgs => 46 | .argCheck .. => 47 | .mkCall .. => 48 | .shiftNum _ => 49 | .letPairX _ => 50
+  | .args .. => 44 | .mkCallN .. => 45 | .selfArgs _ => 46 | .argCheck .. => 47 | .mkCall .. => 48 | .shiftNum _ => 49 | .letPairX _ => 50
   | .letPairY .. => 51 | .stash _ => 52 | .letPairSemi .. => 53 | .mkCont .. => 54 | .argName => 55 | .defs => 60 | .tyAtom => 61
   | .tyCross => 62 | .tyPair _ => 63 | .binders => 66 | .group _ => 67 | .assign .. => 68 | .plainBody => 70 | .afterColon => 73
   | .stateTy => 74 | .armsStart => 75 | .armBind .. => 76 | .zeroDone => 77 | .mkLoop => 79 | .defEnd => 80 | .flat _ => 81
@@ -216,6 +216,12 @@ def nodeOK (ds : List DefR) (n : RN) : Bool :=
   r && r2
 
 /-! ## the handlers -/
+/-- `v208`: after any `)`, a binary operator (`y8`) or a tuple comma follows (G5: the self-call just parsed is not a tail call) -/
+def opNext : List Tok → Bool
+  | .k 7 :: r => opNext r
+  | .k t :: _ => t = 26 ∨ t = 27 ∨ t = 10 ∨ t = 11 ∨ t = 12 ∨ t = 28 ∨ t = 29 ∨ t = 15
+  | _ => false
+
 def stepF : Frame → St → Option (List Frame × St)
   | .expr m md, st => some ([.prim md, .binLoop m], st)
   | .prim md, st =>
@@ -234,7 +240,7 @@ def stepF : Frame → St → Option (List Frame × St)
         match findD (rows st) x with
         | none => none
         | some j =>
-          if j = st.defs.length then (if tl && st.arm then some ([.selfArgs], st) else none)
+          if j = st.defs.length then (if st.arm then some ([.selfArgs !tl], st) else none)
           else some ([.args (.df j) (arity st (.df j)), .mkCallN (.df j) st.vals.length], st)
     | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 .ls)
     | .k t :: r =>
@@ -382,7 +388,7 @@ def stepF : Frame → St → Option (List Frame × St)
       | some d => (mkNode st 8 j n d.res false n).map fun st => ([], st)
       | none => none
     | .pr p => (mkNode st 9 p 0 (some (primRes p)) false n).map fun st => ([], st)
-  | .selfArgs, st =>
+  | .selfArgs nt, st =>
     match st.toks with
     | .id x :: r =>
       match findB st.binds x with
@@ -390,13 +396,23 @@ def stepF : Frame → St → Option (List Frame × St)
         if bd.sh = some .nt then
           let f := st.defs.length
           let j := st.cur.params.length - 1
-          some ([.args (.df f) j, .argCheck (.df f) j, .mkCont f j], { st with toks := r })
+          if nt then some ([.args (.df f) j, .argCheck (.df f) j, .mkCall (.df f) (j + 1)], leaf { st with toks := r } 2 0 1 .nt)
+          else some ([.args (.df f) j, .argCheck (.df f) j, .mkCont f j], { st with toks := r })
         else none
       | none => none
     | _ => none
   | .mkCont f k, st =>
     match (rows st)[f]? with
     | some d =>
+      if opNext st.toks then
+        -- G5 (`v125`/`v208`): an operator or a comma follows: `CALL f (LOCAL 0 1, states)`, the fuel leaf first
+        if k = 0 ∨ ¬ k ≤ st.vals.length then none else
+        let as := (st.vals.take k).reverse
+        if (as.filter RN.isInp).length = k then none else
+        let loc := RN.mk 2 0 1 (some .nt) false []
+        let nd := RN.mk 8 f (k + 1) d.res false (loc :: as)
+        some ([], { st with vals := nd :: st.vals.drop k, arena := st.arena ++ [loc, nd] })
+      else
       let st1 := if k = 1 then some st else mkNode st 6 k 0 none false k
       (st1.bind fun st => mkNode st 11 0 0 d.res true 1).map fun st => ([], st)
     | none => none

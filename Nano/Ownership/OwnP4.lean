@@ -277,7 +277,7 @@ theorem o29_ok {W : WCx} {s f v : Buf} {A : AS} {Φ0 : List Fr} {r : Fr} (hr : r
   unfold o29; simp only [lit] at h7 h8 h2 ⊢
   simp only [h3, h4, h6, h7, h8, h2, beq_self_eq_true, if_true]
   have e : ∀ k : Nat, k < 10 → (u r.d == u k) = decide (r.d = k) := fun k hk => u_beq (by omega) (by omega)
-  simp only [e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega), u_sub' hvb (by omega)]
+  simp only [e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega), e 5 (by omega), u_sub' hvb (by omega)]
   have hlen : (A.es.drop r.vb).length = A.es.length - r.vb := List.length_drop
   by_cases d0 : r.d = 0
   · simp only [d0, decide_true, if_true]; exact usePass (by simp [dsOf, d0])
@@ -285,7 +285,7 @@ theorem o29_ok {W : WCx} {s f v : Buf} {A : AS} {Φ0 : List Fr} {r : Fr} (hr : r
   -- the expected count `w` = the destination list's length, as a word
   have hw : ∃ l, dsOf W r = some l ∧ l.length < 2 ^ 20 ∧
       ((if r.d = 1 then u 2 else if r.d = 2 then o11 (u r.a) else if r.d = 3 then bget W.t (bget W.t (u r.a))
-        else u W.npw - u 1) = u l.length ∨ W.npw = 0 ∧ r.d = 4 ∧ l = []) := by
+        else if r.d = 5 then u W.npw else u W.npw - u 1) = u l.length ∨ W.npw = 0 ∧ r.d = 4 ∧ l = []) := by
     by_cases d1 : r.d = 1
     · exact ⟨[0, 0], by simp [dsOf, d1], by simp, .inl (by simp [d1])⟩
     by_cases d2 : r.d = 2
@@ -298,18 +298,24 @@ theorem o29_ok {W : WCx} {s f v : Buf} {A : AS} {Φ0 : List Fr} {r : Fr} (hr : r
       have ht := hT.2.2.1
       rw [bget_u _ (by omega), ha, bget_u _ (by omega), hnp]
       all_goals first | rfl | omega
+    by_cases d5 : r.d = 5
+    · have hnpw := hB.2.1; have hns := hB.1; have hnsK : W.ns = W.K.length := rfl
+      refine ⟨W.K.take W.npw, by simp [dsOf, d0, d1, d2, d3, d5], by rw [List.length_take]; omega, .inl ?_⟩
+      simp only [d1, d2, d3, d5, if_false, if_true]
+      simp; congr 1; omega
     · have d4 : r.d = 4 := by have := hr.1; omega
       have hnpw := hB.2.1; have hns := hB.1; have hnsK : W.ns = W.K.length := rfl
-      refine ⟨stD W.K W.npw, by simp [dsOf, d0, d1, d2, d3], by simp [stD]; omega, ?_⟩
-      simp only [d1, d2, d3, if_false]
+      refine ⟨stD W.K W.npw, by simp [dsOf, d0, d1, d2, d3, d4], by simp [stD]; omega, ?_⟩
+      simp only [d1, d2, d3, d5, if_false]
       by_cases hn0 : W.npw = 0
       · right; exact ⟨hn0, d4, by simp [stD, hn0]⟩
       · left; rw [u_sub' (by omega) (by omega)]; simp [stD]; congr 1; omega
   obtain ⟨l, hl', hl20, hw⟩ := hw
   generalize hW : (if r.d = 1 then u 2 else if r.d = 2 then o11 (u r.a) else if r.d = 3 then bget W.t (bget W.t (u r.a))
-        else u W.npw - u 1) = w at hw
+        else if r.d = 5 then u W.npw else u W.npw - u 1) = w at hw
   have hWgoal : (if (decide (r.d = 1)) = true then u 2 else if (decide (r.d = 2)) = true then o11 (u r.a)
-      else if (decide (r.d = 3)) = true then bget W.t (bget W.t (u r.a)) else u W.npw - u 1) = w := by
+      else if (decide (r.d = 3)) = true then bget W.t (bget W.t (u r.a))
+      else if (decide (r.d = 5)) = true then u W.npw else u W.npw - u 1) = w := by
     rw [← hW]; simp only [decide_eq_true_eq]
   rw [hWgoal]
   rcases hw with hw | ⟨hn0, d4, hl0⟩
@@ -318,7 +324,8 @@ theorem o29_ok {W : WCx} {s f v : Buf} {A : AS} {Φ0 : List Fr} {r : Fr} (hr : r
     by_cases hc : A.es.length - r.vb = l.length
     · simp only [hc, decide_true, if_true]; exact usePass (by intro l' h'; rw [hl'] at h'; cases h'; rw [hlen, hc])
     · simp only [hc, decide_false, Bool.false_eq_true, if_false]; right; rw [← lit 1]; exact err_set1 (by omega)
-  · have : w = u (2 ^ 64 - 1) := by rw [← hW]; simp [d4, hn0]; decide
+  · have d5 : ¬ r.d = 5 := by omega
+    have : w = u (2 ^ 64 - 1) := by rw [← hW]; simp [d4, d5, hn0]; decide
     subst this
     rw [u_beq (by omega) (by omega), if_neg (by simp; omega)]; right; rw [← lit 1]; exact err_set1 (by omega)
 

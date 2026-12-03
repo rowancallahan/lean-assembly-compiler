@@ -81,12 +81,10 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
     · exact absurd (reserved_prim (hres _ (lookup_mem hl))) hn
   intro e0 hm
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-  obtain ⟨di, ty, v, nat, b, e1, e2, e3, e4⟩ :=
-    Bridge.Gen.NoContZ.emitAllL_noContZ he' (Bridge.Gen.NoContZ.pDefs_loop _ _ _ _ hpd) j (by omega)
+  obtain ⟨di, ty, v, nat, b, e1, e2, e3, e4⟩ := Bridge.Gen.NoContZ.emitAllL_ncs hpd he' hnd j (by omega)
   rw [List.getElem?_eq_getElem hj, hje] at e2
   simp only [Option.some.injEq, Prod.mk.injEq] at e2
   obtain ⟨-, rfl, rfl⟩ := e2
-  simp only [Nat.zero_add] at e1
   have hty := emitDef_ty e3
   obtain ⟨bx, hv, hw, -⟩ := emitDef_scope e3
   have hbl : (binders 0 di.params []).length = di.params.length := by simp [binders_len]
@@ -98,7 +96,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
   · obtain ⟨z, s, hb⟩ : ∃ z s, b = .loop z s := 
       Classical.byContradiction fun hc => hl (fun z s hb => hc ⟨z, s, hb⟩)
     subst hb
-    obtain ⟨zx, sx, hv', hz, hs⟩ := emitDef_noFuel e3 (e4 z s rfl)
+    obtain ⟨zx, sx, hv', hz, hs⟩ := emitDef_noFuel e3 (e4 z s rfl).2
     rw [hv] at hv'
     have := lamX_inj' _ hv'
     rw [hbl] at this hz hs

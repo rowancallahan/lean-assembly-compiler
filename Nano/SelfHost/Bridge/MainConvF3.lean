@@ -231,7 +231,9 @@ theorem fail_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         rcases hDF _ hd σ1 v' r1.1 _ r1.2 fl hA1 h81 hb1 ((evL_ok hC tl env hE.ty).2 v' evl') hArgs h2 with h | ⟨rfl, he⟩
         · exact .inl h
         · exact .inr ⟨rfl, by simp [ev, evl', hfd, he, bind, Except.bind]⟩
-    · cases hc
+    · split at hc
+      · rename_i hsR; rw [hW.1] at hsR; cases hsR
+      · cases hc
 
 mutual
 /-- **value mode, every node**: E's kinded semantics fails only by room, or by cap when `ev` does -/

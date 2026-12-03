@@ -39,17 +39,19 @@ theorem nodesL_sub : ∀ (ks : List RN) (m : RN), m ∈ nodesL ks → (nodes m).
 end
 
 theorem kids_lt_arena {st : St} (hA : ArenaInv st) {m : RN} (hm : m ∈ st.arena) : m.kids.length < st.arena.length := by
-  rw [hA] at hm ⊢
+  rw [hA.length_eq]
+  replace hm := hA.mem_iff.mp hm
   rw [← nodesL_eq] at hm ⊢
   have := nodesL_sub _ m hm
   have := kids_lt_nodes m
   omega
 
-/-- CALL nodes target finished defs -/
-def CallInv (st : St) : Prop := ∀ m ∈ st.arena, m.tag = 8 → m.a < st.defs.length
+/-- G5: CALL nodes target finished defs, or (a non-tail self-call) the current def: `a ≤ |defs|` (once the def is closed the
+current row is in `defs`, so the bound is strict again) -/
+def CallInv (st : St) : Prop := ∀ m ∈ st.arena, m.tag = 8 → m.a ≤ st.defs.length
 
 theorem callInv_mkNode {st st' : St} {t a b : Nat} {sh : Option Sh} {p : Bool} {n : Nat}
-    (h : mkNode st t a b sh p n = some st') (ht : t = 8 → a < st.defs.length) (hi : CallInv st) : CallInv st' := by
+    (h : mkNode st t a b sh p n = some st') (ht : t = 8 → a ≤ st.defs.length) (hi : CallInv st) : CallInv st' := by
   unfold mkNode at h; split at h
   · cases h
     intro m hm h8
@@ -79,10 +81,10 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
       obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
       exact callInv_mkNode h2 (fun e => absurd e (by decide)) hi
     | df j =>
-      simp only [effF, Ctx.callTgt, St.ctx, rows] at hg
+      simp only [effF, Ctx.callTgtM, St.ctx, rows] at hg
       split at hg
       · rename_i hc
-        have hj : j < st.defs.length := by simp at hc; omega
+        have hj : j ≤ st.defs.length := by simp at hc; omega
         simp only [stepF] at h
         split at h
         · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
@@ -96,7 +98,28 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
       | (cases h; done)
       | (cases h; exact callInv_leaf (by decide) hi)
       | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
-         exact callInv_mkNode h2 (fun _ => findD_lt (by assumption)) hi)
+         exact callInv_mkNode h2 (fun _ => by have := findD_lt ‹findD _ _ = some _›; simp only; omega) hi)
+  case mkCont f n =>
+    simp only [effF, St.ctx, rows] at hg
+    have hf : f ≤ st.defs.length := by
+      split at hg
+      · rename_i hc; simp at hc; omega
+      · cases hg
+    simp only [stepF] at h
+    repeat' split at h
+    all_goals first
+      | (cases h; done)
+      | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+         first
+         | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
+            exact callInv_mkNode h2' (fun e => by cases e) (callInv_mkNode h1 (fun e => by cases e) hi))
+         | exact callInv_mkNode h2 (fun e => by cases e) hi)
+      | (cases h; intro m hm h8
+         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
+         rcases hm with hm | rfl | rfl
+         · exact hi m hm h8
+         · simp [RN.tag] at h8
+         · simpa [RN.a] using hf)
   all_goals simp only [stepF] at h
   all_goals (repeat' split at h)
   all_goals first

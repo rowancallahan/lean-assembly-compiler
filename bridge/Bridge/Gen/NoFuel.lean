@@ -35,6 +35,30 @@ def noContL : List Na → Bool
 end
 
 
+/-- no call to a def named like the loop itself (`cx.self.1`) -/
+def ncalls (cx : ExprSpec.Cx) (i : Nat) : Bool :=
+  match cx.defs[i]? with
+  | none => true
+  | some d => nameS d.name != cx.self.1
+
+/- no CONTINUE and no self-call (a `.call` to a def named `cx.self.1`) anywhere: the guard of the zero arm. A self-call
+(`emitSelf`) emits the innermost fuel binder `.bv fi` exactly as a CONTINUE does. -/
+mutual
+def ncs (cx : ExprSpec.Cx) : Na → Bool
+  | .const _ | .loc _ _ | .nil _ => true
+  | .bin _ a b => ncs cx a && ncs cx b
+  | .ite _ a b t e => ncs cx a && ncs cx b && ncs cx t && ncs cx e
+  | .letE _ _ _ v b => ncs cx v && ncs cx b
+  | .pair cs => ncsL cx cs
+  | .call i as => ncalls cx i && ncsL cx as
+  | .prim _ as => ncsL cx as
+  | .loop z s => ncs cx z && ncs cx s
+  | .cont _ => false
+def ncsL (cx : ExprSpec.Cx) : List Na → Bool
+  | [] => true
+  | a :: as => ncs cx a && ncsL cx as
+end
+
 /-- no `pi` (the emitter never produces one) -/
 def noPi : X → Bool
   | .bv _ | .c _ _ | .nat _ => true
@@ -249,10 +273,10 @@ theorem GD_ne {j bs} {nc : Bool} {i : Nat} {p : Ps} (h : GD j bs nc) (hi : kd bs
 variable (cx : ExprSpec.Cx)
 
 def EP (e : Na) : Prop :=
-  ∀ bs exp x os j, emit cx bs exp e = some (x, os) → GD j bs (noCont e) → OK j x
+  ∀ bs exp x os j, emit cx bs exp e = some (x, os) → GD j bs (ncs cx e) → OK j x
 
 def AP (as : List Na) : Prop :=
-  ∀ bs ps xs j, args cx bs ps as = some xs → GD j bs (noContL as) → ∀ y ∈ xs, OK j y
+  ∀ bs ps xs j, args cx bs ps as = some xs → GD j bs (ncsL cx as) → ∀ y ∈ xs, OK j y
 
 variable {cx}
 
@@ -274,7 +298,7 @@ theorem loc_case (sl w : Nat) : EP cx (.loc sl w) := by
 theorem bin_case {op : Nat} {a b : Na} (iha : EP cx a) (ihb : EP cx b) : EP cx (.bin op a b) := by
   intro bs exp x os j h hg
   simp only [emit, bind, Option.bind] at h
-  have hg' : GD j bs (noCont a && noCont b) := by simpa [noCont] using hg
+  have hg' : GD j bs (ncs cx a && ncs cx b) := by simpa [ncs, ncsL] using hg
   rcases h1 : emit cx bs (some .uw) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
@@ -288,7 +312,7 @@ theorem ite_case {c : Nat} {a b t e : Na} (iha : EP cx a) (ihb : EP cx b) (iht :
     (ihe : EP cx e) : EP cx (.ite c a b t e) := by
   intro bs exp x os j h hg
   simp only [emit, bind, Option.bind] at h
-  have hg' : GD j bs (noCont a && noCont b && noCont t && noCont e) := by simpa [noCont] using hg
+  have hg' : GD j bs (ncs cx a && ncs cx b && ncs cx t && ncs cx e) := by simpa [ncs, ncsL] using hg
   generalize hn : (natE cx.nat bs a && natE cx.nat bs b) = n at h
   generalize ho : (if n = true then Sh.nt else Sh.uw) = o at h
   rcases h1 : emit cx bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
@@ -312,7 +336,7 @@ theorem let_case {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EP cx v) (ihb : EP c
     EP cx (.letE pr sl w v b) := by
   intro bs exp x os j h hg
   simp only [emit, bind, Option.bind] at h
-  have hg' : GD j bs (noCont v && noCont b) := by simpa [noCont] using hg
+  have hg' : GD j bs (ncs cx v && ncs cx b) := by simpa [ncs, ncsL] using hg
   split at h
   · cases h
   generalize hv : (if (!pr && cx.nat sl && natE cx.nat bs v) = true then some Sh.nt else none) = ev at h
@@ -359,7 +383,7 @@ theorem let_case {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EP cx v) (ihb : EP c
 theorem pair_case {a b : Na} (iha : EP cx a) (ihb : EP cx b) : EP cx (.pair [a, b]) := by
   intro bs exp x os j h hg
   simp only [emit, bind, Option.bind] at h
-  have hg' : GD j bs (noCont a && noCont b) := by simpa [noCont, noContL] using hg
+  have hg' : GD j bs (ncs cx a && ncs cx b) := by simpa [ncs, ncsL] using hg
   rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
@@ -389,14 +413,53 @@ theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP cx (.pair cs) := b
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) : EP cx (.call i as) := by
+theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) (iht : ∀ a0 rest, as = a0 :: rest → AP cx rest) :
+    EP cx (.call i as) := by
   intro bs exp x os j h hg
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  have hgs : GD j bs (ncsL cx as) := GD_mono hg (by simp [ncs, ncsL])
+  split at h
+  · -- G5 self-call: emits the nearest fuel binder, which is not `j` since `ncalls` excludes the self-call when no CONTINUE
+    rename_i hnm
+    have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
+      rcases hg.2 with h' | h'
+      · simp [ncs, ncalls, h1, hnm] at h'
+      · exact h'
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      have hne : (fi == j) = false := by
+        obtain ⟨k, hk, hk'⟩ := hsh
+        obtain ⟨_, hle⟩ := findB_spec hfi
+        simp only [kd, Option.map_eq_some_iff] at hk'
+        obtain ⟨b, hb, hb2⟩ := hk'
+        have := hle k b hb (by simp [hb2])
+        simp; omega
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      refine OK_apps (OK_c _ _ _) ?_
+      intro y hy
+      simp only [List.mem_cons] at hy
+      rcases hy with rfl | hy
+      · exact OK_bv hne
+      · exact iht a0 rest rfl _ _ _ _ h2 (GD_mono hg (by simp [ncs, ncsL])) y hy
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  exact OK_apps (OK_c _ _ _) (ih _ _ _ _ h2 (by simpa [noCont] using hg))
+  exact OK_apps (OK_c _ _ _) (ih _ _ _ _ h2 hgs)
 
 theorem prim_case {p : Nat} {as : List Na} (ih : AP cx as) : EP cx (.prim p as) := by
   intro bs exp x os j h hg
@@ -408,7 +471,7 @@ theorem prim_case {p : Nat} {as : List Na} (ih : AP cx as) : EP cx (.prim p as) 
   simp only at h
   rcases h2 : args cx bs ps as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  exact OK_apps (OK_c _ _ _) (ih _ _ _ _ h2 (by simpa [noCont] using hg))
+  exact OK_apps (OK_c _ _ _) (ih _ _ _ _ h2 (by simpa [ncs, ncsL] using hg))
 
 theorem nil_case (lst : Bool) : EP cx (.nil lst) := by
   intro bs exp x os j h _
@@ -467,7 +530,7 @@ theorem cont_case {e : Na} (ihe : EP cx e) (hcs : ∀ cs, e = .pair cs → AP cx
   intro bs exp x os j h hg
   have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
     rcases hg.2 with h' | h'
-    · simp [noCont] at h'
+    · simp [ncs, ncsL] at h'
     · exact h'
   have hne : ∀ fi, findB (fun b => b.2 == .fuel) bs = some fi → (fi == j) = false := by
     intro fi hfi
@@ -477,7 +540,7 @@ theorem cont_case {e : Na} (ihe : EP cx e) (hcs : ∀ cs, e = .pair cs → AP cx
     obtain ⟨b, hb, hb2⟩ := hk'
     have := hle k b hb (by simp [hb2])
     simp; omega
-  have hg' : GD j bs (noCont e) := ⟨hg.1, Or.inr hsh⟩
+  have hg' : GD j bs (ncs cx e) := ⟨hg.1, Or.inr hsh⟩
   unfold emit at h
   split at h
   · cases h
@@ -511,7 +574,7 @@ theorem cont_case {e : Na} (ihe : EP cx e) (hcs : ∀ cs, e = .pair cs → AP cx
       simp only at h
       rcases ha : args cx bs sps cs with _ | xs <;> rw [ha] at h <;> simp at h
       obtain ⟨rfl, rfl⟩ := h
-      have := hcs cs rfl _ _ _ _ ha (by simpa [noCont] using hg')
+      have := hcs cs rfl _ _ _ _ ha (by simpa [ncs, ncsL] using hg')
       refine OK_apps (OK_c _ _ _) ?_
       intro y hy
       simp only [List.mem_cons] at hy
@@ -527,8 +590,8 @@ theorem args_nil_case : AP cx [] := by
 
 theorem args_cons_case {a : Na} {as : List Na} (iha : EP cx a) (ihas : AP cx as) : AP cx (a :: as) := by
   intro bs ps xs j h hg
-  have hg1 : GD j bs (noCont a) := GD_mono hg (by simp [noContL]; intro h _; exact h)
-  have hg2 : GD j bs (noContL as) := GD_mono hg (by simp [noContL])
+  have hg1 : GD j bs (ncs cx a) := GD_mono hg (by simp [ncs, ncsL]; intro h _; exact h)
+  have hg2 : GD j bs (ncsL cx as) := GD_mono hg (by simp [ncs, ncsL])
   simp only [args] at h
   rcases hl : leadInp ps with ⟨m, _ | ⟨p, ps'⟩⟩ <;> rw [hl] at h <;> simp only at h
   · cases h
@@ -574,7 +637,7 @@ theorem emit_ok : ∀ e : Na, EP cx e
   | .pair [] => pair_other (by simp)
   | .pair [_] => pair_other (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ as => call_case (args_ok as)
+  | .call _ as => call_case (args_ok as) (fun _ rest h => by subst h; exact args_ok rest)
   | .prim _ as => prim_case (args_ok as)
   | .nil l => nil_case l
   | .loop z s => loop_case z s
@@ -627,7 +690,8 @@ CONTINUE-free zero arm (the parser parses the zero arm with no self call), the z
 fuel parameter (index `bs.length - 1`) and the succ body `sx` does not mention it either (index `bs.length`, under the
 succ binder). The succ arm's CONTINUEs refer to the succ binder (index 0), the predecessor. -/
 theorem emitDef_noFuel {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
-    (h : emitDef defs nat di (.loop z s) = some (ty, v)) (hz : noCont z = true) :
+    (h : emitDef defs nat di (.loop z s) = some (ty, v))
+    (hz : ncs (ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) z = true) :
     ∃ zx sx, v = lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
         .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
       mentions ((binders 0 di.params []).length - 1) zx = false ∧
@@ -635,7 +699,7 @@ theorem emitDef_noFuel {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s 
   unfold emitDef at h
   dsimp only at h
   generalize ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
-    = cx at h
+    = cx at h hz
   split at h
   · cases h
   rename_i hhd

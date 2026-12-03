@@ -62,8 +62,8 @@ def b47 : Nat → Buf × Buf × UInt64 × UInt64 → UInt64 → UInt64 → UInt6
     else b47 n (m32 s ht na c 11 v (bget s (3 * g47 4294967296 s e (j - 1) + 2))) c e (j - 1)
 -- nk:end
 
--- G5 form (non-tail self-calls): checked against the G5 grammar once G5 lands, NOT by SubsetCheck today
--- nkG5:begin
+-- G5 form (non-tail self-calls), part of nk since G5 landed on green (61e2054e)
+-- nk:begin
 def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
     UInt64 → Buf × Buf × Buf × UInt64 × UInt64 → Buf × Buf × Buf × UInt64 × UInt64
   | 0, et, cb, vb, pt, c, op, q, l, f, d, x, y, z, w, a =>
@@ -224,4 +224,4 @@ def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
             else (mt, s, ht, na, x))
           else (mt, s, ht, na, x))))
     else (mt, s, ht, na, 18446744073709551615)
--- nkG5:end
+-- nk:end

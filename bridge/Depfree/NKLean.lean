@@ -5,7 +5,7 @@ gen_leannk.py on 4.35.0-rc3, as `ExprLeanC.defs` for C; TRUSTED step of EXPR.md 
 re-runs `emitXs` stage by stage (one check of the whole run exceeds memory): lex (chunk by chunk, `NKLex`),
 desugar (identity, C's `ds_id`), tokens, one `pDef` step
 per def (`chkDef`, chained by C's `SrcLink.pDefs_step`), the numeral check, the emitter and the final checks. -/
-import Depfree.NKStages
+import Depfree.NKLen
 import Depfree.NKLex
 import Nano.Lexer.DsTok
 import Nano.Lexer.MainTokWF
@@ -14,171 +14,6 @@ set_option maxHeartbeats 0
 set_option Elab.async false  -- one kernel check at a time (memory), as Nano/Expr/CLean.lean
 namespace ExprLeanNK
 open ParSpec ExprSpec SrcLink NanoMain
-
-def D0 : List DefI := []
-def D1 : List DefI := D0 ++ [di0]
-def D2 : List DefI := D1 ++ [di1]
-def D3 : List DefI := D2 ++ [di2]
-def D4 : List DefI := D3 ++ [di3]
-def D5 : List DefI := D4 ++ [di4]
-def D6 : List DefI := D5 ++ [di5]
-def D7 : List DefI := D6 ++ [di6]
-def D8 : List DefI := D7 ++ [di7]
-def D9 : List DefI := D8 ++ [di8]
-def D10 : List DefI := D9 ++ [di9]
-def D11 : List DefI := D10 ++ [di10]
-def D12 : List DefI := D11 ++ [di11]
-def D13 : List DefI := D12 ++ [di12]
-def D14 : List DefI := D13 ++ [di13]
-def D15 : List DefI := D14 ++ [di14]
-def D16 : List DefI := D15 ++ [di15]
-def D17 : List DefI := D16 ++ [di16]
-def D18 : List DefI := D17 ++ [di17]
-def D19 : List DefI := D18 ++ [di18]
-def D20 : List DefI := D19 ++ [di19]
-def D21 : List DefI := D20 ++ [di20]
-def D22 : List DefI := D21 ++ [di21]
-def D23 : List DefI := D22 ++ [di22]
-def D24 : List DefI := D23 ++ [di23]
-def D25 : List DefI := D24 ++ [di24]
-def D26 : List DefI := D25 ++ [di25]
-def D27 : List DefI := D26 ++ [di26]
-def D28 : List DefI := D27 ++ [di27]
-def D29 : List DefI := D28 ++ [di28]
-def D30 : List DefI := D29 ++ [di29]
-def D31 : List DefI := D30 ++ [di30]
-def D32 : List DefI := D31 ++ [di31]
-def D33 : List DefI := D32 ++ [di32]
-def D34 : List DefI := D33 ++ [di33]
-def D35 : List DefI := D34 ++ [di34]
-def D36 : List DefI := D35 ++ [di35]
-def D37 : List DefI := D36 ++ [di36]
-def D38 : List DefI := D37 ++ [di37]
-def D39 : List DefI := D38 ++ [di38]
-def D40 : List DefI := D39 ++ [di39]
-def D41 : List DefI := D40 ++ [di40]
-def D42 : List DefI := D41 ++ [di41]
-def D43 : List DefI := D42 ++ [di42]
-def D44 : List DefI := D43 ++ [di43]
-def D45 : List DefI := D44 ++ [di44]
-def D46 : List DefI := D45 ++ [di45]
-def D47 : List DefI := D46 ++ [di46]
-def D48 : List DefI := D47 ++ [di47]
-def D49 : List DefI := D48 ++ [di48]
-def D50 : List DefI := D49 ++ [di49]
-def D51 : List DefI := D50 ++ [di50]
-def D52 : List DefI := D51 ++ [di51]
-def D53 : List DefI := D52 ++ [di52]
-def D54 : List DefI := D53 ++ [di53]
-def D55 : List DefI := D54 ++ [di54]
-def D56 : List DefI := D55 ++ [di55]
-def D57 : List DefI := D56 ++ [di56]
-def D58 : List DefI := D57 ++ [di57]
-def D59 : List DefI := D58 ++ [di58]
-def D60 : List DefI := D59 ++ [di59]
-def D61 : List DefI := D60 ++ [di60]
-def D62 : List DefI := D61 ++ [di61]
-def D63 : List DefI := D62 ++ [di62]
-def D64 : List DefI := D63 ++ [di63]
-def D65 : List DefI := D64 ++ [di64]
-def D66 : List DefI := D65 ++ [di65]
-def D67 : List DefI := D66 ++ [di66]
-def D68 : List DefI := D67 ++ [di67]
-def D69 : List DefI := D68 ++ [di68]
-def D70 : List DefI := D69 ++ [di69]
-def D71 : List DefI := D70 ++ [di70]
-def D72 : List DefI := D71 ++ [di71]
-def D73 : List DefI := D72 ++ [di72]
-def D74 : List DefI := D73 ++ [di73]
-def D75 : List DefI := D74 ++ [di74]
-def D76 : List DefI := D75 ++ [di75]
-def D77 : List DefI := D76 ++ [di76]
-def D78 : List DefI := D77 ++ [di77]
-def D79 : List DefI := D78 ++ [di78]
-def D80 : List DefI := D79 ++ [di79]
-def D81 : List DefI := D80 ++ [di80]
-def L81 : List DefA := []
-def L80 : List DefA := da80 :: L81
-def L79 : List DefA := da79 :: L80
-def L78 : List DefA := da78 :: L79
-def L77 : List DefA := da77 :: L78
-def L76 : List DefA := da76 :: L77
-def L75 : List DefA := da75 :: L76
-def L74 : List DefA := da74 :: L75
-def L73 : List DefA := da73 :: L74
-def L72 : List DefA := da72 :: L73
-def L71 : List DefA := da71 :: L72
-def L70 : List DefA := da70 :: L71
-def L69 : List DefA := da69 :: L70
-def L68 : List DefA := da68 :: L69
-def L67 : List DefA := da67 :: L68
-def L66 : List DefA := da66 :: L67
-def L65 : List DefA := da65 :: L66
-def L64 : List DefA := da64 :: L65
-def L63 : List DefA := da63 :: L64
-def L62 : List DefA := da62 :: L63
-def L61 : List DefA := da61 :: L62
-def L60 : List DefA := da60 :: L61
-def L59 : List DefA := da59 :: L60
-def L58 : List DefA := da58 :: L59
-def L57 : List DefA := da57 :: L58
-def L56 : List DefA := da56 :: L57
-def L55 : List DefA := da55 :: L56
-def L54 : List DefA := da54 :: L55
-def L53 : List DefA := da53 :: L54
-def L52 : List DefA := da52 :: L53
-def L51 : List DefA := da51 :: L52
-def L50 : List DefA := da50 :: L51
-def L49 : List DefA := da49 :: L50
-def L48 : List DefA := da48 :: L49
-def L47 : List DefA := da47 :: L48
-def L46 : List DefA := da46 :: L47
-def L45 : List DefA := da45 :: L46
-def L44 : List DefA := da44 :: L45
-def L43 : List DefA := da43 :: L44
-def L42 : List DefA := da42 :: L43
-def L41 : List DefA := da41 :: L42
-def L40 : List DefA := da40 :: L41
-def L39 : List DefA := da39 :: L40
-def L38 : List DefA := da38 :: L39
-def L37 : List DefA := da37 :: L38
-def L36 : List DefA := da36 :: L37
-def L35 : List DefA := da35 :: L36
-def L34 : List DefA := da34 :: L35
-def L33 : List DefA := da33 :: L34
-def L32 : List DefA := da32 :: L33
-def L31 : List DefA := da31 :: L32
-def L30 : List DefA := da30 :: L31
-def L29 : List DefA := da29 :: L30
-def L28 : List DefA := da28 :: L29
-def L27 : List DefA := da27 :: L28
-def L26 : List DefA := da26 :: L27
-def L25 : List DefA := da25 :: L26
-def L24 : List DefA := da24 :: L25
-def L23 : List DefA := da23 :: L24
-def L22 : List DefA := da22 :: L23
-def L21 : List DefA := da21 :: L22
-def L20 : List DefA := da20 :: L21
-def L19 : List DefA := da19 :: L20
-def L18 : List DefA := da18 :: L19
-def L17 : List DefA := da17 :: L18
-def L16 : List DefA := da16 :: L17
-def L15 : List DefA := da15 :: L16
-def L14 : List DefA := da14 :: L15
-def L13 : List DefA := da13 :: L14
-def L12 : List DefA := da12 :: L13
-def L11 : List DefA := da11 :: L12
-def L10 : List DefA := da10 :: L11
-def L9 : List DefA := da9 :: L10
-def L8 : List DefA := da8 :: L9
-def L7 : List DefA := da7 :: L8
-def L6 : List DefA := da6 :: L7
-def L5 : List DefA := da5 :: L6
-def L4 : List DefA := da4 :: L5
-def L3 : List DefA := da3 :: L4
-def L2 : List DefA := da2 :: L3
-def L1 : List DefA := da1 :: L2
-def L0 : List DefA := da0 :: L1
 
 theorem lx0 : lexAll src0.length src0 = some w0 := by decide +kernel
 theorem nl0 : src0.getLast? = some 10 := by decide +kernel
@@ -235,9 +70,21 @@ theorem nl25 : src25.getLast? = some 10 := by decide +kernel
 theorem lx26 : lexAll src26.length src26 = some w26 := by decide +kernel
 theorem nl26 : src26.getLast? = some 10 := by decide +kernel
 theorem lx27 : lexAll src27.length src27 = some w27 := by decide +kernel
+theorem nl27 : src27.getLast? = some 10 := by decide +kernel
+theorem lx28 : lexAll src28.length src28 = some w28 := by decide +kernel
+theorem nl28 : src28.getLast? = some 10 := by decide +kernel
+theorem lx29 : lexAll src29.length src29 = some w29 := by decide +kernel
+theorem nl29 : src29.getLast? = some 10 := by decide +kernel
+theorem lx30 : lexAll src30.length src30 = some w30 := by decide +kernel
+theorem nl30 : src30.getLast? = some 10 := by decide +kernel
+theorem lx31 : lexAll src31.length src31 = some w31 := by decide +kernel
 /-- the whole source lexes to `ws`: the chunks, chained (`lex_cons`), with at most `src.length + 1` fuel -/
 theorem s_lex : lexAll (src.length + 1) src = some ws := by
-  have c27 := lx27
+  have c31 := lx31
+  have c30 := lex_cons lx30 nl30 c31
+  have c29 := lex_cons lx29 nl29 c30
+  have c28 := lex_cons lx28 nl28 c29
+  have c27 := lex_cons lx27 nl27 c28
   have c26 := lex_cons lx26 nl26 c27
   have c25 := lex_cons lx25 nl25 c26
   have c24 := lex_cons lx24 nl24 c25
@@ -265,11 +112,9 @@ theorem s_lex : lexAll (src.length + 1) src = some ws := by
   have c2 := lex_cons lx2 nl2 c3
   have c1 := lex_cons lx1 nl1 c2
   have c0 := lex_cons lx0 nl0 c1
-  exact lex_fuel c0 (by simp only [src, List.length_append]; omega)
-theorem s_tok : tokens ws = some toks := by decide +kernel
+  have e : src = src0 ++ (src1 ++ (src2 ++ (src3 ++ (src4 ++ (src5 ++ (src6 ++ (src7 ++ (src8 ++ (src9 ++ (src10 ++ (src11 ++ (src12 ++ (src13 ++ (src14 ++ (src15 ++ (src16 ++ (src17 ++ (src18 ++ (src19 ++ (src20 ++ (src21 ++ (src22 ++ (src23 ++ (src24 ++ (src25 ++ (src26 ++ (src27 ++ (src28 ++ (src29 ++ (src30 ++ (src31))))))))))))))))))))))))))))))) := by simp only [src, List.append_assoc]
+  rw [e]; exact lex_fuel c0 (by simp only [List.length_append]; omega)
 theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel
-theorem s_len : ws.length < 2 ^ 24 := by decide +kernel
-theorem s_nonil : DsSpec.noNilLet (ws.length + 1) ws = true := by decide +kernel
 /-- the words desugar to themselves (no `match`; C's `ds_id`) -/
 theorem s_ds : DsSpec.ds ws = some ws :=
   DsSpec.ds_id (tokL_of_tokens (lexes_tokWF (lexAll_sound s_lex)) s_tok) s_nomatch s_len s_nonil
@@ -435,183 +280,184 @@ theorem chk79 : chkDef (pDef F D79 (toks.drop c79)) di79 da79 (toks.drop c80) = 
 theorem ne79 : toks.drop c79 ≠ [] := by decide +kernel
 theorem chk80 : chkDef (pDef F D80 (toks.drop c80)) di80 da80 (toks.drop c81) = true := by decide +kernel
 theorem ne80 : toks.drop c80 ≠ [] := by decide +kernel
-theorem s_end : toks.drop c81 = [] := by decide +kernel
-theorem ch81 : ∀ G, pDefs F (G + 1) D81 (toks.drop c81) = some (D81, L81) := by
-  rw [s_end]; exact pDefs_base F D81
-theorem ch80 : ∀ G, pDefs F (G + 2) D80 (toks.drop c80) = some (D81, L80) :=
+theorem chk81 : chkDef (pDef F D81 (toks.drop c81)) di81 da81 (toks.drop c82) = true := by decide +kernel
+theorem ne81 : toks.drop c81 ≠ [] := by decide +kernel
+theorem s_end : toks.drop c82 = [] := by decide +kernel
+theorem ch82 : ∀ G, pDefs F (G + 1) D82 (toks.drop c82) = some (D82, L82) := by
+  rw [s_end]; exact pDefs_base F D82
+theorem ch81 : ∀ G, pDefs F (G + 2) D81 (toks.drop c81) = some (D82, L81) :=
+  pDefs_step (chkDef_sound chk81) ne81 ch82
+theorem ch80 : ∀ G, pDefs F (G + 3) D80 (toks.drop c80) = some (D82, L80) :=
   pDefs_step (chkDef_sound chk80) ne80 ch81
-theorem ch79 : ∀ G, pDefs F (G + 3) D79 (toks.drop c79) = some (D81, L79) :=
+theorem ch79 : ∀ G, pDefs F (G + 4) D79 (toks.drop c79) = some (D82, L79) :=
   pDefs_step (chkDef_sound chk79) ne79 ch80
-theorem ch78 : ∀ G, pDefs F (G + 4) D78 (toks.drop c78) = some (D81, L78) :=
+theorem ch78 : ∀ G, pDefs F (G + 5) D78 (toks.drop c78) = some (D82, L78) :=
   pDefs_step (chkDef_sound chk78) ne78 ch79
-theorem ch77 : ∀ G, pDefs F (G + 5) D77 (toks.drop c77) = some (D81, L77) :=
+theorem ch77 : ∀ G, pDefs F (G + 6) D77 (toks.drop c77) = some (D82, L77) :=
   pDefs_step (chkDef_sound chk77) ne77 ch78
-theorem ch76 : ∀ G, pDefs F (G + 6) D76 (toks.drop c76) = some (D81, L76) :=
+theorem ch76 : ∀ G, pDefs F (G + 7) D76 (toks.drop c76) = some (D82, L76) :=
   pDefs_step (chkDef_sound chk76) ne76 ch77
-theorem ch75 : ∀ G, pDefs F (G + 7) D75 (toks.drop c75) = some (D81, L75) :=
+theorem ch75 : ∀ G, pDefs F (G + 8) D75 (toks.drop c75) = some (D82, L75) :=
   pDefs_step (chkDef_sound chk75) ne75 ch76
-theorem ch74 : ∀ G, pDefs F (G + 8) D74 (toks.drop c74) = some (D81, L74) :=
+theorem ch74 : ∀ G, pDefs F (G + 9) D74 (toks.drop c74) = some (D82, L74) :=
   pDefs_step (chkDef_sound chk74) ne74 ch75
-theorem ch73 : ∀ G, pDefs F (G + 9) D73 (toks.drop c73) = some (D81, L73) :=
+theorem ch73 : ∀ G, pDefs F (G + 10) D73 (toks.drop c73) = some (D82, L73) :=
   pDefs_step (chkDef_sound chk73) ne73 ch74
-theorem ch72 : ∀ G, pDefs F (G + 10) D72 (toks.drop c72) = some (D81, L72) :=
+theorem ch72 : ∀ G, pDefs F (G + 11) D72 (toks.drop c72) = some (D82, L72) :=
   pDefs_step (chkDef_sound chk72) ne72 ch73
-theorem ch71 : ∀ G, pDefs F (G + 11) D71 (toks.drop c71) = some (D81, L71) :=
+theorem ch71 : ∀ G, pDefs F (G + 12) D71 (toks.drop c71) = some (D82, L71) :=
   pDefs_step (chkDef_sound chk71) ne71 ch72
-theorem ch70 : ∀ G, pDefs F (G + 12) D70 (toks.drop c70) = some (D81, L70) :=
+theorem ch70 : ∀ G, pDefs F (G + 13) D70 (toks.drop c70) = some (D82, L70) :=
   pDefs_step (chkDef_sound chk70) ne70 ch71
-theorem ch69 : ∀ G, pDefs F (G + 13) D69 (toks.drop c69) = some (D81, L69) :=
+theorem ch69 : ∀ G, pDefs F (G + 14) D69 (toks.drop c69) = some (D82, L69) :=
   pDefs_step (chkDef_sound chk69) ne69 ch70
-theorem ch68 : ∀ G, pDefs F (G + 14) D68 (toks.drop c68) = some (D81, L68) :=
+theorem ch68 : ∀ G, pDefs F (G + 15) D68 (toks.drop c68) = some (D82, L68) :=
   pDefs_step (chkDef_sound chk68) ne68 ch69
-theorem ch67 : ∀ G, pDefs F (G + 15) D67 (toks.drop c67) = some (D81, L67) :=
+theorem ch67 : ∀ G, pDefs F (G + 16) D67 (toks.drop c67) = some (D82, L67) :=
   pDefs_step (chkDef_sound chk67) ne67 ch68
-theorem ch66 : ∀ G, pDefs F (G + 16) D66 (toks.drop c66) = some (D81, L66) :=
+theorem ch66 : ∀ G, pDefs F (G + 17) D66 (toks.drop c66) = some (D82, L66) :=
   pDefs_step (chkDef_sound chk66) ne66 ch67
-theorem ch65 : ∀ G, pDefs F (G + 17) D65 (toks.drop c65) = some (D81, L65) :=
+theorem ch65 : ∀ G, pDefs F (G + 18) D65 (toks.drop c65) = some (D82, L65) :=
   pDefs_step (chkDef_sound chk65) ne65 ch66
-theorem ch64 : ∀ G, pDefs F (G + 18) D64 (toks.drop c64) = some (D81, L64) :=
+theorem ch64 : ∀ G, pDefs F (G + 19) D64 (toks.drop c64) = some (D82, L64) :=
   pDefs_step (chkDef_sound chk64) ne64 ch65
-theorem ch63 : ∀ G, pDefs F (G + 19) D63 (toks.drop c63) = some (D81, L63) :=
+theorem ch63 : ∀ G, pDefs F (G + 20) D63 (toks.drop c63) = some (D82, L63) :=
   pDefs_step (chkDef_sound chk63) ne63 ch64
-theorem ch62 : ∀ G, pDefs F (G + 20) D62 (toks.drop c62) = some (D81, L62) :=
+theorem ch62 : ∀ G, pDefs F (G + 21) D62 (toks.drop c62) = some (D82, L62) :=
   pDefs_step (chkDef_sound chk62) ne62 ch63
-theorem ch61 : ∀ G, pDefs F (G + 21) D61 (toks.drop c61) = some (D81, L61) :=
+theorem ch61 : ∀ G, pDefs F (G + 22) D61 (toks.drop c61) = some (D82, L61) :=
   pDefs_step (chkDef_sound chk61) ne61 ch62
-theorem ch60 : ∀ G, pDefs F (G + 22) D60 (toks.drop c60) = some (D81, L60) :=
+theorem ch60 : ∀ G, pDefs F (G + 23) D60 (toks.drop c60) = some (D82, L60) :=
   pDefs_step (chkDef_sound chk60) ne60 ch61
-theorem ch59 : ∀ G, pDefs F (G + 23) D59 (toks.drop c59) = some (D81, L59) :=
+theorem ch59 : ∀ G, pDefs F (G + 24) D59 (toks.drop c59) = some (D82, L59) :=
   pDefs_step (chkDef_sound chk59) ne59 ch60
-theorem ch58 : ∀ G, pDefs F (G + 24) D58 (toks.drop c58) = some (D81, L58) :=
+theorem ch58 : ∀ G, pDefs F (G + 25) D58 (toks.drop c58) = some (D82, L58) :=
   pDefs_step (chkDef_sound chk58) ne58 ch59
-theorem ch57 : ∀ G, pDefs F (G + 25) D57 (toks.drop c57) = some (D81, L57) :=
+theorem ch57 : ∀ G, pDefs F (G + 26) D57 (toks.drop c57) = some (D82, L57) :=
   pDefs_step (chkDef_sound chk57) ne57 ch58
-theorem ch56 : ∀ G, pDefs F (G + 26) D56 (toks.drop c56) = some (D81, L56) :=
+theorem ch56 : ∀ G, pDefs F (G + 27) D56 (toks.drop c56) = some (D82, L56) :=
   pDefs_step (chkDef_sound chk56) ne56 ch57
-theorem ch55 : ∀ G, pDefs F (G + 27) D55 (toks.drop c55) = some (D81, L55) :=
+theorem ch55 : ∀ G, pDefs F (G + 28) D55 (toks.drop c55) = some (D82, L55) :=
   pDefs_step (chkDef_sound chk55) ne55 ch56
-theorem ch54 : ∀ G, pDefs F (G + 28) D54 (toks.drop c54) = some (D81, L54) :=
+theorem ch54 : ∀ G, pDefs F (G + 29) D54 (toks.drop c54) = some (D82, L54) :=
   pDefs_step (chkDef_sound chk54) ne54 ch55
-theorem ch53 : ∀ G, pDefs F (G + 29) D53 (toks.drop c53) = some (D81, L53) :=
+theorem ch53 : ∀ G, pDefs F (G + 30) D53 (toks.drop c53) = some (D82, L53) :=
   pDefs_step (chkDef_sound chk53) ne53 ch54
-theorem ch52 : ∀ G, pDefs F (G + 30) D52 (toks.drop c52) = some (D81, L52) :=
+theorem ch52 : ∀ G, pDefs F (G + 31) D52 (toks.drop c52) = some (D82, L52) :=
   pDefs_step (chkDef_sound chk52) ne52 ch53
-theorem ch51 : ∀ G, pDefs F (G + 31) D51 (toks.drop c51) = some (D81, L51) :=
+theorem ch51 : ∀ G, pDefs F (G + 32) D51 (toks.drop c51) = some (D82, L51) :=
   pDefs_step (chkDef_sound chk51) ne51 ch52
-theorem ch50 : ∀ G, pDefs F (G + 32) D50 (toks.drop c50) = some (D81, L50) :=
+theorem ch50 : ∀ G, pDefs F (G + 33) D50 (toks.drop c50) = some (D82, L50) :=
   pDefs_step (chkDef_sound chk50) ne50 ch51
-theorem ch49 : ∀ G, pDefs F (G + 33) D49 (toks.drop c49) = some (D81, L49) :=
+theorem ch49 : ∀ G, pDefs F (G + 34) D49 (toks.drop c49) = some (D82, L49) :=
   pDefs_step (chkDef_sound chk49) ne49 ch50
-theorem ch48 : ∀ G, pDefs F (G + 34) D48 (toks.drop c48) = some (D81, L48) :=
+theorem ch48 : ∀ G, pDefs F (G + 35) D48 (toks.drop c48) = some (D82, L48) :=
   pDefs_step (chkDef_sound chk48) ne48 ch49
-theorem ch47 : ∀ G, pDefs F (G + 35) D47 (toks.drop c47) = some (D81, L47) :=
+theorem ch47 : ∀ G, pDefs F (G + 36) D47 (toks.drop c47) = some (D82, L47) :=
   pDefs_step (chkDef_sound chk47) ne47 ch48
-theorem ch46 : ∀ G, pDefs F (G + 36) D46 (toks.drop c46) = some (D81, L46) :=
+theorem ch46 : ∀ G, pDefs F (G + 37) D46 (toks.drop c46) = some (D82, L46) :=
   pDefs_step (chkDef_sound chk46) ne46 ch47
-theorem ch45 : ∀ G, pDefs F (G + 37) D45 (toks.drop c45) = some (D81, L45) :=
+theorem ch45 : ∀ G, pDefs F (G + 38) D45 (toks.drop c45) = some (D82, L45) :=
   pDefs_step (chkDef_sound chk45) ne45 ch46
-theorem ch44 : ∀ G, pDefs F (G + 38) D44 (toks.drop c44) = some (D81, L44) :=
+theorem ch44 : ∀ G, pDefs F (G + 39) D44 (toks.drop c44) = some (D82, L44) :=
   pDefs_step (chkDef_sound chk44) ne44 ch45
-theorem ch43 : ∀ G, pDefs F (G + 39) D43 (toks.drop c43) = some (D81, L43) :=
+theorem ch43 : ∀ G, pDefs F (G + 40) D43 (toks.drop c43) = some (D82, L43) :=
   pDefs_step (chkDef_sound chk43) ne43 ch44
-theorem ch42 : ∀ G, pDefs F (G + 40) D42 (toks.drop c42) = some (D81, L42) :=
+theorem ch42 : ∀ G, pDefs F (G + 41) D42 (toks.drop c42) = some (D82, L42) :=
   pDefs_step (chkDef_sound chk42) ne42 ch43
-theorem ch41 : ∀ G, pDefs F (G + 41) D41 (toks.drop c41) = some (D81, L41) :=
+theorem ch41 : ∀ G, pDefs F (G + 42) D41 (toks.drop c41) = some (D82, L41) :=
   pDefs_step (chkDef_sound chk41) ne41 ch42
-theorem ch40 : ∀ G, pDefs F (G + 42) D40 (toks.drop c40) = some (D81, L40) :=
+theorem ch40 : ∀ G, pDefs F (G + 43) D40 (toks.drop c40) = some (D82, L40) :=
   pDefs_step (chkDef_sound chk40) ne40 ch41
-theorem ch39 : ∀ G, pDefs F (G + 43) D39 (toks.drop c39) = some (D81, L39) :=
+theorem ch39 : ∀ G, pDefs F (G + 44) D39 (toks.drop c39) = some (D82, L39) :=
   pDefs_step (chkDef_sound chk39) ne39 ch40
-theorem ch38 : ∀ G, pDefs F (G + 44) D38 (toks.drop c38) = some (D81, L38) :=
+theorem ch38 : ∀ G, pDefs F (G + 45) D38 (toks.drop c38) = some (D82, L38) :=
   pDefs_step (chkDef_sound chk38) ne38 ch39
-theorem ch37 : ∀ G, pDefs F (G + 45) D37 (toks.drop c37) = some (D81, L37) :=
+theorem ch37 : ∀ G, pDefs F (G + 46) D37 (toks.drop c37) = some (D82, L37) :=
   pDefs_step (chkDef_sound chk37) ne37 ch38
-theorem ch36 : ∀ G, pDefs F (G + 46) D36 (toks.drop c36) = some (D81, L36) :=
+theorem ch36 : ∀ G, pDefs F (G + 47) D36 (toks.drop c36) = some (D82, L36) :=
   pDefs_step (chkDef_sound chk36) ne36 ch37
-theorem ch35 : ∀ G, pDefs F (G + 47) D35 (toks.drop c35) = some (D81, L35) :=
+theorem ch35 : ∀ G, pDefs F (G + 48) D35 (toks.drop c35) = some (D82, L35) :=
   pDefs_step (chkDef_sound chk35) ne35 ch36
-theorem ch34 : ∀ G, pDefs F (G + 48) D34 (toks.drop c34) = some (D81, L34) :=
+theorem ch34 : ∀ G, pDefs F (G + 49) D34 (toks.drop c34) = some (D82, L34) :=
   pDefs_step (chkDef_sound chk34) ne34 ch35
-theorem ch33 : ∀ G, pDefs F (G + 49) D33 (toks.drop c33) = some (D81, L33) :=
+theorem ch33 : ∀ G, pDefs F (G + 50) D33 (toks.drop c33) = some (D82, L33) :=
   pDefs_step (chkDef_sound chk33) ne33 ch34
-theorem ch32 : ∀ G, pDefs F (G + 50) D32 (toks.drop c32) = some (D81, L32) :=
+theorem ch32 : ∀ G, pDefs F (G + 51) D32 (toks.drop c32) = some (D82, L32) :=
   pDefs_step (chkDef_sound chk32) ne32 ch33
-theorem ch31 : ∀ G, pDefs F (G + 51) D31 (toks.drop c31) = some (D81, L31) :=
+theorem ch31 : ∀ G, pDefs F (G + 52) D31 (toks.drop c31) = some (D82, L31) :=
   pDefs_step (chkDef_sound chk31) ne31 ch32
-theorem ch30 : ∀ G, pDefs F (G + 52) D30 (toks.drop c30) = some (D81, L30) :=
+theorem ch30 : ∀ G, pDefs F (G + 53) D30 (toks.drop c30) = some (D82, L30) :=
   pDefs_step (chkDef_sound chk30) ne30 ch31
-theorem ch29 : ∀ G, pDefs F (G + 53) D29 (toks.drop c29) = some (D81, L29) :=
+theorem ch29 : ∀ G, pDefs F (G + 54) D29 (toks.drop c29) = some (D82, L29) :=
   pDefs_step (chkDef_sound chk29) ne29 ch30
-theorem ch28 : ∀ G, pDefs F (G + 54) D28 (toks.drop c28) = some (D81, L28) :=
+theorem ch28 : ∀ G, pDefs F (G + 55) D28 (toks.drop c28) = some (D82, L28) :=
   pDefs_step (chkDef_sound chk28) ne28 ch29
-theorem ch27 : ∀ G, pDefs F (G + 55) D27 (toks.drop c27) = some (D81, L27) :=
+theorem ch27 : ∀ G, pDefs F (G + 56) D27 (toks.drop c27) = some (D82, L27) :=
   pDefs_step (chkDef_sound chk27) ne27 ch28
-theorem ch26 : ∀ G, pDefs F (G + 56) D26 (toks.drop c26) = some (D81, L26) :=
+theorem ch26 : ∀ G, pDefs F (G + 57) D26 (toks.drop c26) = some (D82, L26) :=
   pDefs_step (chkDef_sound chk26) ne26 ch27
-theorem ch25 : ∀ G, pDefs F (G + 57) D25 (toks.drop c25) = some (D81, L25) :=
+theorem ch25 : ∀ G, pDefs F (G + 58) D25 (toks.drop c25) = some (D82, L25) :=
   pDefs_step (chkDef_sound chk25) ne25 ch26
-theorem ch24 : ∀ G, pDefs F (G + 58) D24 (toks.drop c24) = some (D81, L24) :=
+theorem ch24 : ∀ G, pDefs F (G + 59) D24 (toks.drop c24) = some (D82, L24) :=
   pDefs_step (chkDef_sound chk24) ne24 ch25
-theorem ch23 : ∀ G, pDefs F (G + 59) D23 (toks.drop c23) = some (D81, L23) :=
+theorem ch23 : ∀ G, pDefs F (G + 60) D23 (toks.drop c23) = some (D82, L23) :=
   pDefs_step (chkDef_sound chk23) ne23 ch24
-theorem ch22 : ∀ G, pDefs F (G + 60) D22 (toks.drop c22) = some (D81, L22) :=
+theorem ch22 : ∀ G, pDefs F (G + 61) D22 (toks.drop c22) = some (D82, L22) :=
   pDefs_step (chkDef_sound chk22) ne22 ch23
-theorem ch21 : ∀ G, pDefs F (G + 61) D21 (toks.drop c21) = some (D81, L21) :=
+theorem ch21 : ∀ G, pDefs F (G + 62) D21 (toks.drop c21) = some (D82, L21) :=
   pDefs_step (chkDef_sound chk21) ne21 ch22
-theorem ch20 : ∀ G, pDefs F (G + 62) D20 (toks.drop c20) = some (D81, L20) :=
+theorem ch20 : ∀ G, pDefs F (G + 63) D20 (toks.drop c20) = some (D82, L20) :=
   pDefs_step (chkDef_sound chk20) ne20 ch21
-theorem ch19 : ∀ G, pDefs F (G + 63) D19 (toks.drop c19) = some (D81, L19) :=
+theorem ch19 : ∀ G, pDefs F (G + 64) D19 (toks.drop c19) = some (D82, L19) :=
   pDefs_step (chkDef_sound chk19) ne19 ch20
-theorem ch18 : ∀ G, pDefs F (G + 64) D18 (toks.drop c18) = some (D81, L18) :=
+theorem ch18 : ∀ G, pDefs F (G + 65) D18 (toks.drop c18) = some (D82, L18) :=
   pDefs_step (chkDef_sound chk18) ne18 ch19
-theorem ch17 : ∀ G, pDefs F (G + 65) D17 (toks.drop c17) = some (D81, L17) :=
+theorem ch17 : ∀ G, pDefs F (G + 66) D17 (toks.drop c17) = some (D82, L17) :=
   pDefs_step (chkDef_sound chk17) ne17 ch18
-theorem ch16 : ∀ G, pDefs F (G + 66) D16 (toks.drop c16) = some (D81, L16) :=
+theorem ch16 : ∀ G, pDefs F (G + 67) D16 (toks.drop c16) = some (D82, L16) :=
   pDefs_step (chkDef_sound chk16) ne16 ch17
-theorem ch15 : ∀ G, pDefs F (G + 67) D15 (toks.drop c15) = some (D81, L15) :=
+theorem ch15 : ∀ G, pDefs F (G + 68) D15 (toks.drop c15) = some (D82, L15) :=
   pDefs_step (chkDef_sound chk15) ne15 ch16
-theorem ch14 : ∀ G, pDefs F (G + 68) D14 (toks.drop c14) = some (D81, L14) :=
+theorem ch14 : ∀ G, pDefs F (G + 69) D14 (toks.drop c14) = some (D82, L14) :=
   pDefs_step (chkDef_sound chk14) ne14 ch15
-theorem ch13 : ∀ G, pDefs F (G + 69) D13 (toks.drop c13) = some (D81, L13) :=
+theorem ch13 : ∀ G, pDefs F (G + 70) D13 (toks.drop c13) = some (D82, L13) :=
   pDefs_step (chkDef_sound chk13) ne13 ch14
-theorem ch12 : ∀ G, pDefs F (G + 70) D12 (toks.drop c12) = some (D81, L12) :=
+theorem ch12 : ∀ G, pDefs F (G + 71) D12 (toks.drop c12) = some (D82, L12) :=
   pDefs_step (chkDef_sound chk12) ne12 ch13
-theorem ch11 : ∀ G, pDefs F (G + 71) D11 (toks.drop c11) = some (D81, L11) :=
+theorem ch11 : ∀ G, pDefs F (G + 72) D11 (toks.drop c11) = some (D82, L11) :=
   pDefs_step (chkDef_sound chk11) ne11 ch12
-theorem ch10 : ∀ G, pDefs F (G + 72) D10 (toks.drop c10) = some (D81, L10) :=
+theorem ch10 : ∀ G, pDefs F (G + 73) D10 (toks.drop c10) = some (D82, L10) :=
   pDefs_step (chkDef_sound chk10) ne10 ch11
-theorem ch9 : ∀ G, pDefs F (G + 73) D9 (toks.drop c9) = some (D81, L9) :=
+theorem ch9 : ∀ G, pDefs F (G + 74) D9 (toks.drop c9) = some (D82, L9) :=
   pDefs_step (chkDef_sound chk9) ne9 ch10
-theorem ch8 : ∀ G, pDefs F (G + 74) D8 (toks.drop c8) = some (D81, L8) :=
+theorem ch8 : ∀ G, pDefs F (G + 75) D8 (toks.drop c8) = some (D82, L8) :=
   pDefs_step (chkDef_sound chk8) ne8 ch9
-theorem ch7 : ∀ G, pDefs F (G + 75) D7 (toks.drop c7) = some (D81, L7) :=
+theorem ch7 : ∀ G, pDefs F (G + 76) D7 (toks.drop c7) = some (D82, L7) :=
   pDefs_step (chkDef_sound chk7) ne7 ch8
-theorem ch6 : ∀ G, pDefs F (G + 76) D6 (toks.drop c6) = some (D81, L6) :=
+theorem ch6 : ∀ G, pDefs F (G + 77) D6 (toks.drop c6) = some (D82, L6) :=
   pDefs_step (chkDef_sound chk6) ne6 ch7
-theorem ch5 : ∀ G, pDefs F (G + 77) D5 (toks.drop c5) = some (D81, L5) :=
+theorem ch5 : ∀ G, pDefs F (G + 78) D5 (toks.drop c5) = some (D82, L5) :=
   pDefs_step (chkDef_sound chk5) ne5 ch6
-theorem ch4 : ∀ G, pDefs F (G + 78) D4 (toks.drop c4) = some (D81, L4) :=
+theorem ch4 : ∀ G, pDefs F (G + 79) D4 (toks.drop c4) = some (D82, L4) :=
   pDefs_step (chkDef_sound chk4) ne4 ch5
-theorem ch3 : ∀ G, pDefs F (G + 79) D3 (toks.drop c3) = some (D81, L3) :=
+theorem ch3 : ∀ G, pDefs F (G + 80) D3 (toks.drop c3) = some (D82, L3) :=
   pDefs_step (chkDef_sound chk3) ne3 ch4
-theorem ch2 : ∀ G, pDefs F (G + 80) D2 (toks.drop c2) = some (D81, L2) :=
+theorem ch2 : ∀ G, pDefs F (G + 81) D2 (toks.drop c2) = some (D82, L2) :=
   pDefs_step (chkDef_sound chk2) ne2 ch3
-theorem ch1 : ∀ G, pDefs F (G + 81) D1 (toks.drop c1) = some (D81, L1) :=
+theorem ch1 : ∀ G, pDefs F (G + 82) D1 (toks.drop c1) = some (D82, L1) :=
   pDefs_step (chkDef_sound chk1) ne1 ch2
-theorem ch0 : ∀ G, pDefs F (G + 82) D0 (toks.drop c0) = some (D81, L0) :=
+theorem ch0 : ∀ G, pDefs F (G + 83) D0 (toks.drop c0) = some (D82, L0) :=
   pDefs_step (chkDef_sound chk0) ne0 ch1
 theorem hF : 8 * toks.length + 8 = F := by decide +kernel
-theorem hG : toks.length + 1 - 82 + 82 = toks.length + 1 := by decide +kernel
-theorem s_parse : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (D81, L0) := by
-  have h := ch0 (toks.length + 1 - 82); rw [hG] at h; rw [hF]; exact h
-theorem s_main : D81.getLast?.map isMain = some true := by decide +kernel
-theorem s_num : NumSpec.numOkP L0 = true := by decide +kernel
-theorem s_em : emitAll D81 (L0.map (·.kind)) (L0.map (·.nres)) 0 L0 (sideLets toks, sideNils toks) = some defs := by
-  decide +kernel
+theorem hG : toks.length + 1 - 83 + 83 = toks.length + 1 := by decide +kernel
+theorem s_parse : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (D82, L0) := by
+  have h := ch0 (toks.length + 1 - 83); rw [hG] at h; rw [hF]; exact h
+theorem s_main : D82.getLast?.map isMain = some true := by decide +kernel
 theorem s_names : ((defs.map (·.1)).eraseDups.length ≠ (defs.map (·.1)).length ∨ (defs.map (·.1)).any reserved = true) = False := by
   simp only [eq_iff_iff, iff_false]; decide +kernel
 theorem s_namesB : namesB defs = true := by decide +kernel
-theorem s_sig : ((D81[L0.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true := by
+theorem s_sig : ((D82[L0.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true := by
   decide +kernel
 theorem s_dd : defs.all (fun e => ddAllB e.2.2) = true := by decide +kernel
 

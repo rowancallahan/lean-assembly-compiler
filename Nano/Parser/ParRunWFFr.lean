@@ -204,13 +204,13 @@ theorem bs_mkCallN {c d} {st k st'} (h : stepF (.mkCallN c d) st = some (k, st')
   step_norm <;> simp [SInv, leaf] at hi ⊢ <;> (try simp_all) <;> (try (intro bd hbd; exact hb bd (List.mem_of_mem_take hbd))) <;>
     (try (intro bd hbd; rcases hbd with hbd | hbd | hbd <;> (first | exact hb _ hbd | (subst hbd; simp [hi.1.1]) | (subst hbd; simp))))
 
-theorem ks_selfArgs {st k st'} (h : stepF .selfArgs st = some (k, st')) : KOK .selfArgs k := by
+theorem ks_selfArgs {nt} {st k st'} (h : stepF (.selfArgs nt) st = some (k, st')) : KOK (.selfArgs nt) k := by
   step_norm <;> simp [KOK, finalsLast, Frame.final, Frame.isTy] <;> omega
 
-theorem cx_selfArgs {st k st'} (h : stepF .selfArgs st = some (k, st')) : st'.ctx = st.ctx := by
+theorem cx_selfArgs {nt} {st k st'} (h : stepF (.selfArgs nt) st = some (k, st')) : st'.ctx = st.ctx := by
   step_norm <;> simp [St.ctx, rows, leaf]
 
-theorem bs_selfArgs {st k st'} (h : stepF .selfArgs st = some (k, st')) (hi : SInv st)
+theorem bs_selfArgs {nt} {st k st'} (h : stepF (.selfArgs nt) st = some (k, st')) (hi : SInv st)
     (hb : ∀ bd ∈ st.binds, bd.sh.isSome) : ∀ bd ∈ st'.binds, bd.sh.isSome := by
   step_norm <;> simp [SInv, leaf] at hi ⊢ <;> (try simp_all) <;> (try (intro bd hbd; exact hb bd (List.mem_of_mem_take hbd))) <;>
     (try (intro bd hbd; rcases hbd with hbd | hbd | hbd <;> (first | exact hb _ hbd | (subst hbd; simp [hi.1.1]) | (subst hbd; simp))))

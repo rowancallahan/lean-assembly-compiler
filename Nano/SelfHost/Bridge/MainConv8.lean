@@ -53,15 +53,35 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
   intro k
   induction k using Nat.strongRecOn with
   | _ k ih =>
-    rw [semAt_eq, semAt_eq]
-    have e : scAt ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k = { scAt P ds k with T := T' } := by
-      simp only [scAt]
-      congr 1
-      funext n
-      split
-      · exact ih n ‹_›
-      · rfl
-    rw [e, sv_T]
+    -- G5: at every self-call depth
+    have hD : ∀ j, semAtD ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k j = semAtD P ds k j := by
+      intro j
+      induction j with
+      | zero =>
+        rw [semAtD_zero, semAtD_zero]
+        have e : scAt ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k = { scAt P ds k with T := T' } := by
+          simp only [scAt, scW]
+          congr 1
+          funext n
+          by_cases h : n < k
+          · simp only [h, if_true, dif_pos h]; exact ih n h
+          · simp only [h, if_false]
+        rw [e, sv_T]
+      | succ j ihj =>
+        rw [semAtD_succ, semAtD_succ]
+        have e : scW ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k
+              (fun n => if _h : n < k then semAt ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds n else dflt)
+              (semAtD ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k j) =
+            { scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j) with T := T' } := by
+          simp only [scW]
+          congr 1
+          funext n
+          by_cases h : n < k
+          · simp only [h, if_true, dif_pos h]; exact ih n h
+          · simp only [h, if_false, ihj]
+        rw [e, sv_T]
+    funext xs
+    rw [semAt_eq, semAt_eq, hD]
 
 /-- finitely many monotone bounds have a common bound -/
 theorem unif_fin (Q : Nat → Nat → Prop) (hmono : ∀ b N N', N ≤ N' → Q b N → Q b N') :

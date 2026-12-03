@@ -73,212 +73,6 @@ theorem findDef_lt {defs : List DefI} {n : List Nat} {id : Nat} {d : DefI} (h : 
 
 macro "fixf" : tactic => `(tactic| try (have hff := Nat.succ.inj ‹_ + 1 = Nat.succ _›; subst hff))
 
-theorem pCalls (f : Nat) :
-    (∀ cx tl ts nx r, pExpr f cx tl ts nx = some r → Lt cx.defs.length r.1) ∧
-    (∀ cx tl m ts nx r, pBin f cx tl m ts nx = some r → Lt cx.defs.length r.1) ∧
-    (∀ cx m a ta ts nx r, Lt cx.defs.length a → pLoop f cx m a ta ts nx = some r → Lt cx.defs.length r.1) ∧
-    (∀ cx tl ts nx r, pApp f cx tl ts nx = some r → Lt cx.defs.length r.1) ∧
-    (∀ cx n ts nx r, pCallDef f cx n ts nx = some r → Lt cx.defs.length r.1) ∧
-    (∀ cx ps ts nx r, pArgs f cx ps ts nx = some r → ∀ p ∈ r.1, Lt cx.defs.length p.1) ∧
-    (∀ cx tl ts nx r, pAtom f cx tl ts nx = some r → Lt cx.defs.length r.1) ∧
-    (∀ cx ts nx r, pTup f cx ts nx = some r → Lt cx.defs.length r.1) := by
-  induction f with
-  | zero => refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pLoop, pApp, pCallDef, pArgs, pAtom, pTup]
-  | succ f ih =>
-    obtain ⟨ihE, ihB, ihL, ihA, ihC, ihAr, ihAt, ihT⟩ := ih
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro cx tl ts nx r h
-      unfold pExpr at h
-      split at h
-      · simp at h
-      · fixf
-        obtain ⟨⟨v, tv, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have hv := ihE _ _ _ _ _ h1
-        split at h
-        · obtain ⟨⟨b, tb, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have hb := ihE _ _ _ _ _ h3
-          simp_all
-        · simp at h
-      · fixf
-        obtain ⟨⟨v, tv, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have hv := ihE _ _ _ _ _ h1
-        split at h
-        · obtain ⟨⟨b, tb, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have hb := ihE _ _ _ _ _ h3
-          simp_all
-        · simp at h
-      · fixf
-        obtain ⟨⟨a, ta, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have ha := ihB _ _ _ _ _ _ h1
-        split at h
-        · split at h
-          · obtain ⟨⟨b, tb, r3, nx2⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-            try dsimp only at h
-            have hb := ihB _ _ _ _ _ _ h3
-            split at h
-            · obtain ⟨⟨t, tt, r5, nx3⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
-              try dsimp only at h
-              have ht := ihE _ _ _ _ _ h5
-              split at h
-              · obtain ⟨⟨e, te, r7, nx4⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                have he := ihE _ _ _ _ _ h7
-                obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.1 h
-                simp_all
-              · simp at h
-            · simp at h
-          · simp at h
-        · simp at h
-      · fixf
-        exact ihB _ _ _ _ _ _ h
-    · intro cx tl m ts nx r h
-      unfold pBin at h
-      · obtain ⟨⟨a, ta, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have ha := ihA _ _ _ _ _ h1
-        split at h
-        · split at h
-          · obtain ⟨⟨a', ta', r', nx'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-            try dsimp only at h
-            exact ihL _ _ _ _ _ _ _ (ihA _ _ _ _ _ h2) h
-          · exact ihL _ _ _ _ _ _ _ ha h
-        · exact ihL _ _ _ _ _ _ _ ha h
-    · intro cx m a ta ts nx r ha h
-      unfold pLoop at h
-      split at h
-      · split at h
-        · split at h
-          · cases h; exact ha
-          · split at h
-            · split at h
-              · split at h
-                · exact ihL _ _ _ _ _ _ _ (by simp [ha]) h
-                · simp at h
-              · obtain ⟨⟨b, tb, r', nx'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                have hb := ihB _ _ _ _ _ _ h2
-                split at h
-                · exact ihL _ _ _ _ _ _ _ (by simp [ha, hb]) h
-                · simp at h
-            · simp at h
-        · cases h; exact ha
-      · cases h; exact ha
-    · intro cx tl ts nx r h
-      unfold pApp at h
-      split at h
-      · simp at h
-      · fixf
-        split at h
-        · obtain ⟨⟨as, r1, nx1⟩, h1, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := ihAr _ _ _ _ _ h1
-          simp only [Lt_prim]
-          apply Lt_dropInp
-          simpa using this
-        · exact ihAt _ _ _ _ _ h
-      · fixf
-        split at h
-        · exact ihAt _ _ _ _ _ h
-        · split at h
-          · split at h
-            · split at h
-              · split at h
-                · split at h
-                  · obtain ⟨⟨as, r2, nx2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-                    try dsimp only at h
-                    have := ihAr _ _ _ _ _ h1
-                    split at h
-                    · simp at h
-                    · obtain rfl := Option.some.inj h
-                      simp only [Lt_cont]
-                      apply Lt_mkPairFlat
-                      apply Lt_dropInp
-                      simpa using this
-                  · simp at h
-                · simp at h
-              · simp at h
-            · exact ihC _ _ _ _ _ h
-          · exact ihC _ _ _ _ _ h
-      · fixf
-        exact ihAt _ _ _ _ _ h
-    · intro cx n ts nx r h
-      unfold pCallDef at h
-      split at h
-      · obtain ⟨⟨as, r1, nx1⟩, h1, rfl⟩ := Option.map_eq_some_iff.1 h
-        have := ihAr _ _ _ _ _ h1
-        simp only [Lt_call]
-        refine ⟨findDef_lt (by assumption), Lt_dropInp _ _ ?_⟩
-        simpa using this
-      · simp at h
-    · intro cx ps ts nx r h
-      unfold pArgs at h
-      split at h
-      · simp at h
-      · cases h; simp
-      · fixf
-        obtain ⟨⟨a, ta, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have ha := ihAt _ _ _ _ _ h1
-        split at h
-        · obtain ⟨⟨as, r2, nx2⟩, h2, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := ihAr _ _ _ _ _ h2
-          intro p hp
-          rcases List.mem_cons.1 hp with rfl | hp
-          · exact ha
-          · exact this p hp
-        · simp at h
-    · intro cx tl ts nx r h
-      unfold pAtom at h
-      split at h
-      · simp at h
-      · obtain rfl := Option.some.inj h; simp
-      · obtain rfl := Option.some.inj h; simp
-      · obtain rfl := Option.some.inj h; simp
-      · fixf
-        split at h
-        · obtain rfl := Option.some.inj h; simp
-        · obtain rfl := Option.some.inj h; simp
-        · simp at h
-        · split at h
-          · split at h
-            · obtain rfl := Option.some.inj h; simp [findDef_lt (by assumption)]
-            · simp at h
-          · simp at h
-      · fixf
-        obtain ⟨⟨e, t, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have he := ihE _ _ _ _ _ h1
-        split at h
-        · obtain rfl := Option.some.inj h; exact he
-        · obtain ⟨⟨e1, t1, r1', nx1'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-          try dsimp only at h
-          have he1 := ihE _ _ _ _ _ h2
-          split at h
-          · obtain ⟨⟨tl', st, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-            have := ihT _ _ _ _ h3
-            simp [he1, this]
-          · simp at h
-        · simp at h
-      · simp at h
-    · intro cx ts nx r h
-      unfold pTup at h
-      split at h
-      · simp at h
-      · fixf
-        obtain ⟨⟨e, t, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have he := ihE _ _ _ _ _ h1
-        split at h
-        · obtain rfl := Option.some.inj h; exact he
-        · obtain ⟨⟨rest, sr, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := ihT _ _ _ _ h3
-          simp [he, this]
-        · simp at h
-      · simp at h
-
-
 /-- the arms of a def body: a loop's zero arm has no CONTINUE (the parser parses it with no self), a plain body has none -/
 def armsOk : Nd → Prop
   | .loop z _ => ncN z = true
@@ -288,7 +82,7 @@ theorem armsOk_of_ncN {b : Nd} (h : ncN b = true) : armsOk b := by
   cases b <;> simp_all [armsOk, ncN]
 
 theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
-    (h : pDef fuel defs ts = some (di, da, r)) : da.id = defs.length ∧ Lt defs.length da.body ∧ armsOk da.body := by
+    (h : pDef fuel defs ts = some (di, da, r)) : da.id = defs.length ∧ armsOk da.body := by
   unfold pDef at h
   split at h
   · split at h
@@ -310,7 +104,6 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
                 obtain ⟨⟨z', tz, r4, nx1⟩, h4, h⟩ := Option.bind_eq_some_iff.1 h
                 try dsimp only at h
                 have hz := (pAll fuel).1 _ _ _ _ _ rfl h4
-                have hzl := (pCalls fuel).1 _ _ _ _ _ h4
                 split at h
                 · simp at h
                 · split at h
@@ -322,14 +115,13 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
                       try dsimp only at h
                       obtain ⟨⟨s', ts', r7, nx2⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
                       try dsimp only at h
-                      have hs' := (pCalls fuel).1 _ _ _ _ _ h7
                       split at h
                       · split at h
                         · simp at h
                         · have h' := Option.some.inj h
                           simp only [Prod.mk.injEq] at h'
                           obtain ⟨-, rfl, -⟩ := h'
-                          exact ⟨rfl, by simp only [Lt_loop]; exact ⟨hzl, hs'⟩, hz⟩
+                          exact ⟨rfl, hz⟩
                       · simp at h
                   · simp at h
             · simp at h
@@ -346,7 +138,6 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
             · obtain ⟨⟨b, tb, r5, nx⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
               try dsimp only at h
               have hb' := (pAll fuel).1 _ _ _ _ _ rfl h3
-              have hbl := (pCalls fuel).1 _ _ _ _ _ h3
               split at h
               · simp at h
               · split at h
@@ -354,7 +145,7 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
                 · have h' := Option.some.inj h
                   simp only [Prod.mk.injEq] at h'
                   obtain ⟨-, rfl, -⟩ := h'
-                  exact ⟨rfl, hbl, armsOk_of_ncN hb'⟩
+                  exact ⟨rfl, armsOk_of_ncN hb'⟩
           · simp at h
         · simp at h
   · simp at h
@@ -364,7 +155,7 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
 (self calls are CONTINUEs, not calls), and has no CONTINUE except in a loop's succ arm -/
 theorem pDefs_calls (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) {ds : List DefI} {as : List DefA},
     pDefs fuel f defs ts = some (ds, as) →
-    ∀ k da, as[k]? = some da → da.id = defs.length + k ∧ Lt da.id da.body ∧ armsOk da.body
+    ∀ k da, as[k]? = some da → da.id = defs.length + k ∧ armsOk da.body
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | _ + 1, defs, [], ds, as, h => by simp [pDefs] at h; obtain ⟨rfl, rfl⟩ := h; simp
   | f + 1, defs, t :: ts, ds, as, h => by
@@ -378,12 +169,120 @@ theorem pDefs_calls (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List T
     | zero =>
       simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
       subst hk
-      obtain ⟨e1, e2, e3⟩ := pDef_calls fuel defs _ h1
-      exact ⟨by simpa using e1, by rw [e1]; exact e2, e3⟩
+      obtain ⟨e1, e3⟩ := pDef_calls fuel defs _ h1
+      exact ⟨by simpa using e1, e3⟩
     | succ k =>
-      obtain ⟨e1, e2, e3⟩ := pDefs_calls fuel f _ _ h2 k da' (by simpa using hk)
-      exact ⟨by simp at e1; omega, e2, e3⟩
+      obtain ⟨e1, e3⟩ := pDefs_calls fuel f _ _ h2 k da' (by simpa using hk)
+      exact ⟨by simp at e1; omega, e3⟩
 
+
+/-! ## calls of a parsed body, from the parser's `SelfOK` -/
+mutual
+theorem callsLt_Lt (n : Nat) : ∀ x : Nd, NanoMain.callsLt n x = true → Lt n x
+  | .const _, _ => by simp
+  | .loc _ _, _ => by simp
+  | .bin _ a b, h => by
+    simp only [NanoMain.callsLt, Bool.and_eq_true] at h
+    simp [callsLt_Lt n a h.1, callsLt_Lt n b h.2]
+  | .ite _ a b t e, h => by
+    simp only [NanoMain.callsLt, Bool.and_eq_true] at h
+    simp [callsLt_Lt n a h.1.1.1, callsLt_Lt n b h.1.1.2, callsLt_Lt n t h.1.2, callsLt_Lt n e h.2]
+  | .letE _ _ v b, h => by
+    simp only [NanoMain.callsLt, Bool.and_eq_true] at h
+    simp [callsLt_Lt n v h.1, callsLt_Lt n b h.2]
+  | .pair cs, h => by simpa using callsLtL_Lt n cs (by simpa [NanoMain.callsLt] using h)
+  | .call i as, h => by
+    simp only [NanoMain.callsLt, Bool.and_eq_true, decide_eq_true_eq] at h
+    simpa [h.1] using callsLtL_Lt n as h.2
+  | .prim _ as, h => by simpa using callsLtL_Lt n as (by simpa [NanoMain.callsLt] using h)
+  | .loop z s, h => by
+    simp only [NanoMain.callsLt, Bool.and_eq_true] at h
+    simp [callsLt_Lt n z h.1, callsLt_Lt n s h.2]
+  | .cont e, h => by simpa using callsLt_Lt n e (by simpa [NanoMain.callsLt] using h)
+theorem callsLtL_Lt (n : Nat) : ∀ l : List Nd, NanoMain.callsLtL n l = true → ∀ a ∈ l, Lt n a
+  | [], _ => by simp
+  | c :: cs, h => by
+    simp only [NanoMain.callsLtL, Bool.and_eq_true] at h
+    have h1 := callsLt_Lt n c h.1
+    intro a ha
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact h1
+    · exact callsLtL_Lt n cs h.2 a ha
+end
+
+theorem selfOkS_call_self {k : Nat} {as : List Nd} (h : NanoMain.selfOkS k (.call k as) = true) :
+    ∃ rest, as = .loc 0 1 :: rest ∧ NanoMain.selfOkSL k rest = true := by
+  unfold NanoMain.selfOkS at h
+  rw [if_pos rfl] at h
+  split at h <;> first | exact ⟨_, rfl, h⟩ | cases h
+
+/- a loop step arm's calls (`selfOkS k`): go to defs `≤ k` (earlier ones, or itself) -/
+mutual
+theorem selfOkS_Lt (k : Nat) : ∀ x : Nd, NanoMain.selfOkS k x = true → Lt (k + 1) x
+  | .const _, _ => by simp
+  | .loc _ _, _ => by simp
+  | .bin _ a b, h => by
+    simp only [NanoMain.selfOkS, Bool.and_eq_true] at h
+    simp [selfOkS_Lt k a h.1, selfOkS_Lt k b h.2]
+  | .ite _ a b t e, h => by
+    simp only [NanoMain.selfOkS, Bool.and_eq_true] at h
+    simp [selfOkS_Lt k a h.1.1.1, selfOkS_Lt k b h.1.1.2, selfOkS_Lt k t h.1.2, selfOkS_Lt k e h.2]
+  | .letE _ _ v b, h => by
+    simp only [NanoMain.selfOkS, Bool.and_eq_true] at h
+    simp [selfOkS_Lt k v h.1.2, selfOkS_Lt k b h.2]
+  | .pair cs, h => by simpa using selfOkSL_Lt k cs (by simpa [NanoMain.selfOkS] using h)
+  | .call i as, h => by
+    by_cases hi : i = k
+    · subst hi
+      obtain ⟨rest, rfl, hr⟩ := selfOkS_call_self h
+      rw [Lt_call]
+      refine ⟨by omega, ?_⟩
+      intro a ha
+      rcases List.mem_cons.1 ha with rfl | ha
+      · simp
+      · exact selfOkSL_Lt i rest hr a ha
+    · have h' : (decide (i < k) && NanoMain.selfOkSL k as) = true := by
+        unfold NanoMain.selfOkS at h
+        rw [if_neg hi] at h
+        exact h
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h'
+      rw [Lt_call]
+      exact ⟨by omega, selfOkSL_Lt k as h'.2⟩
+  | .prim _ as, h => by simpa using selfOkSL_Lt k as (by simpa [NanoMain.selfOkS] using h)
+  | .loop _ _, h => by simp [NanoMain.selfOkS] at h
+  | .cont e, h => by simpa using selfOkS_Lt k e (by simpa [NanoMain.selfOkS] using h)
+theorem selfOkSL_Lt (k : Nat) : ∀ l : List Nd, NanoMain.selfOkSL k l = true → ∀ a ∈ l, Lt (k + 1) a
+  | [], _ => by simp
+  | c :: cs, h => by
+    simp only [NanoMain.selfOkSL, Bool.and_eq_true] at h
+    have h1 := selfOkS_Lt k c h.1
+    intro a ha
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact h1
+    · exact selfOkSL_Lt k cs h.2 a ha
+end
+
+/-- the calls of def `k`'s body: a loop's zero arm and a plain body call earlier defs; a step arm also its own -/
+def CallsOk (k : Nat) : Nd → Prop
+  | .loop z s => Lt k z ∧ Lt (k + 1) s
+  | b => Lt k b
+
+theorem CallsOk_of_SelfOK {k : Nat} {da : DefA} (h : NanoMain.SelfOK k da = true) : CallsOk k da.body := by
+  unfold NanoMain.SelfOK at h
+  cases hb : da.body with
+  | loop z s =>
+    rw [hb] at h
+    simp only [Bool.and_eq_true] at h
+    exact ⟨callsLt_Lt k z h.1, selfOkS_Lt k s h.2⟩
+  | _ => rw [hb] at h; first | exact callsLt_Lt k _ h
+
+theorem callsOk_loop {j : Nat} {z s : Nd} (h : CallsOk j (.loop z s)) :
+    (∀ i ∈ callIds z, i < j) ∧ ∀ i ∈ callIds s, i < j + 1 := h
+
+theorem callsOk_plain {j : Nat} {b : Nd} (h : CallsOk j b) (hne : ∀ z s, b ≠ .loop z s) : Lt j b := by
+  cases b with
+  | loop z s => exact absurd rfl (hne z s)
+  | _ => exact h
 
 /-! ## emitter side: the constants of an emitted term -/
 
@@ -736,11 +635,41 @@ theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP cx (.pair cs) := b
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) : EP cx (.call i as) := by
+theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) (iht : ∀ a0 rest, as = a0 :: rest → AP cx rest) :
+    EP cx (.call i as) := by
   intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  split at h
+  · -- G5 self-call: the def applied to the fuel binder and the rest
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      refine Cn_apps ?_ ?_
+      · intro m hm
+        simp only [consts, List.mem_singleton] at hm
+        exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
+      · intro y hy
+        simp only [List.mem_cons] at hy
+        rcases hy with rfl | hy
+        · intro m hm; simp [consts] at hm
+        · exact Cn_mono (iht a0 rest rfl _ _ _ h2 y hy)
+            (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
   refine Cn_apps ?_ (fun y hy => Cn_mono (ih _ _ _ h2 y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
@@ -910,7 +839,7 @@ theorem emit_calls : ∀ e : Na, EP cx e
   | .pair [] => pair_other (by simp)
   | .pair [_] => pair_other (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ as => call_case (args_calls as)
+  | .call _ as => call_case (args_calls as) (fun _ rest h => by subst h; exact args_calls rest)
   | .prim _ as => prim_case (args_calls as)
   | .nil l => nil_case l
   | .loop z s => loop_case z s
@@ -973,7 +902,7 @@ theorem emitDef_calls_loop {defs : List DefI} {nat : Nat → Bool} {di : DefI} {
     (h : emitDef defs nat di (.loop z s) = some (ty, v)) (hz : noCont z = true) :
     ∃ zx sx, v = lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
         .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
-      Cn defs (nameS di.name) (callIds (Na.loop z s).erase) true zx ∧
+      Cn defs (nameS di.name) (callIds z.erase) true zx ∧
       Cn defs (nameS di.name) (callIds (Na.loop z s).erase) false v := by
   unfold emitDef at h
   dsimp only at h
@@ -993,11 +922,13 @@ theorem emitDef_calls_loop {defs : List DefI} {nat : Nat → Bool} {di : DefI} {
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
+    have hzx0 : Cn defs (nameS di.name) (callIds z.erase) true zx :=
+      conv _ _ _ (Cn_mono (emit_calls _ _ _ _ _ hz') (fun i hi => hi) (fun _ => hz))
     have hzx : Cn defs (nameS di.name) (callIds (Na.loop z s).erase) true zx :=
-      conv _ _ _ (Cn_mono (emit_calls _ _ _ _ _ hz') (by intro i hi; simp [Na.erase, callIds, hi]) (fun _ => hz))
+      Cn_mono hzx0 (by intro i hi; simp [Na.erase, callIds, hi]) (fun h => h)
     have hsx : Cn defs (nameS di.name) (callIds (Na.loop z s).erase) false sx :=
       conv _ _ _ (Cn_mono (emit_calls _ _ _ _ _ hs) (by intro i hi; simp [Na.erase, callIds, hi]) (fun h => by cases h))
-    refine ⟨zx, sx, rfl, hzx, Cn_lamX (Cn_apps (Cn_c _ _ (by simp [FL])) ?_)⟩
+    refine ⟨zx, sx, rfl, hzx0, Cn_lamX (Cn_apps (Cn_c _ _ (by simp [FL])) ?_)⟩
     intro y hy
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl
@@ -1036,10 +967,10 @@ theorem emitAllL_len {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as
 
 theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
     {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
-    (∀ da ∈ as, Lt da.id da.body ∧ armsOk da.body) →
+    (∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) →
     ∀ j, j < as.length → ∃ di ty v nat b, ds[i + j]? = some di ∧
       o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v) ∧
-      Lt (i + j) b.erase ∧ armsOk b.erase
+      CallsOk (i + j) b.erase ∧ armsOk b.erase
   | _, _, [], ([], []), o, h, _ => by simp [emitAllL] at h; subst h; simp
   | _, _, [], (_ :: _, _), o, h, _ => by simp [emitAllL] at h
   | _, _, [], ([], _ :: _), o, h, _ => by simp [emitAllL] at h
@@ -1066,7 +997,7 @@ theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
       obtain ⟨hl, ha⟩ := hd da (List.mem_cons_self ..)
       rw [hid] at hl
       refine ⟨di, t, v, _, b, by simpa using h2, rfl, h3, ?_, ?_⟩
-      · rw [he]; simpa using hl
+      · rw [he]; exact hl
       · rw [he]; exact ha
     | succ j =>
       obtain ⟨di', ty', v', nat', b', e1, e2, e3, e4, e5⟩ :=
@@ -1079,7 +1010,7 @@ CONTINUEs sit in succ arms), def `j`'s value only calls constants named by EARLI
 the value is a fuel loop (`lamX ps (Nat.casesOn R f zx (fun _ => sx))`), and then only in the succ arm `sx`: every
 non-fragment constant of the zero arm `zx` names an earlier def. -/
 theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, Lt da.id da.body ∧ armsOk da.body) :
+    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) :
     ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∀ m ∈ callNames v,
       Earlier o j m ∨ (m = n ∧ ∃ P R f zx sx, v = lamX P (apps (.c "Nat.casesOn" [1]) [R, f, zx, .lam (.c "Nat" []) sx]) ∧
         ∀ m' ∈ callNames zx, Earlier o j m') := by
@@ -1087,10 +1018,8 @@ theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st :
   have hlen := emitAllL_len he
   have spec := emitAllL_calls he hp
   -- the def at index `i` of `ds` (below `j`) is named by `o[i]`
-  have earlier : ∀ j, ∀ b : Na, Lt j b.erase → ∀ i ∈ callIds b.erase, ∀ d, ds[i]? = some d →
-      j ≤ as.length → Earlier o j (nameS d.name) := by
-    intro j b hl i hi d hd hj
-    have hij : i < j := hl i hi
+  have earlier : ∀ j i, i < j → ∀ d, ds[i]? = some d → j ≤ as.length → Earlier o j (nameS d.name) := by
+    intro j i hij d hd hj
     obtain ⟨di', ty', v', nat', b', e1, e2, -, -, -⟩ := spec i (by omega)
     rw [Nat.zero_add, hd] at e1
     cases e1
@@ -1100,7 +1029,7 @@ theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st :
     have := (List.getElem?_eq_some_iff.1 hj).1; omega
   obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4, e5⟩ := spec j hjl
   rw [hj] at e2
-  rw [Nat.zero_add] at e4
+  rw [Nat.zero_add] at e4 e1
   simp only [Option.some.injEq, Prod.mk.injEq] at e2
   obtain ⟨rfl, rfl, rfl⟩ := e2
   rw [mem_callNames] at hm
@@ -1111,10 +1040,30 @@ theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st :
     have hz : noCont z = true := by
       rw [noCont_erase]
       simpa [Na.erase, armsOk] using e5
+    obtain ⟨hzl, hsl⟩ := callsOk_loop e4
     obtain ⟨zx, sx, hv, hzx, hvc⟩ := emitDef_calls_loop e3 hz
     rcases hvc m hm with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨hmn, -⟩
     · exact absurd hF hnF
-    · left; subst hmd; exact earlier j _ e4 i hi d hd (Nat.le_of_lt hjl)
+    · simp only [Na.erase, callIds, List.mem_append] at hi
+      rcases hi with hi | hi
+      · left; subst hmd; exact earlier j i (hzl i hi) d hd (Nat.le_of_lt hjl)
+      · by_cases hij : i < j
+        · left; subst hmd; exact earlier j i hij d hd (Nat.le_of_lt hjl)
+        · have : i = j := by have := hsl i hi; omega
+          rw [this] at hd
+          rw [e1] at hd
+          have hdj := (Option.some.inj hd).symm
+          rw [hdj] at hmd
+          right
+          refine ⟨hmd, di.params, _, _, zx, sx, hv, ?_⟩
+          intro m' hm'
+          rw [mem_callNames] at hm'
+          obtain ⟨hm', hfm'⟩ := hm'
+          have hnF' : m' ∉ FL := fun hx => by have := FL_frag m' hx; rw [hfm'] at this; cases this
+          rcases hzx m' hm' with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨-, h⟩
+          · exact absurd hF hnF'
+          · subst hmd; exact earlier j _ (hzl i hi) d hd (Nat.le_of_lt hjl)
+          · cases h
     · right
       refine ⟨hmn, di.params, _, _, zx, sx, hv, ?_⟩
       intro m' hm'
@@ -1123,7 +1072,7 @@ theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st :
       have hnF' : m' ∉ FL := fun hx => by have := FL_frag m' hx; rw [hfm'] at this; cases this
       rcases hzx m' hm' with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨-, h⟩
       · exact absurd hF hnF'
-      · subst hmd; exact earlier j _ e4 i hi d hd (Nat.le_of_lt hjl)
+      · subst hmd; exact earlier j _ (hzl i hi) d hd (Nat.le_of_lt hjl)
       · cases h
   · have hb' : ∀ z s, b ≠ .loop z s := fun z s h => hb ⟨z, s, h⟩
     have hn : noCont b = true := by
@@ -1133,10 +1082,14 @@ theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st :
         cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
       revert e5
       cases hbe : b.erase <;> first | (intro e5; exact e5) | (intro _; exact absurd hbe (hne _ _))
+    have hne : ∀ z s, b.erase ≠ .loop z s := by
+      intro z s h'
+      cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+    have hl := callsOk_plain e4 hne
     have hc := emitDef_calls_plain e3 hb' hn
     rcases hc m hm with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨-, h⟩
     · exact absurd hF hnF
-    · left; subst hmd; exact earlier j _ e4 i hi d hd (Nat.le_of_lt hjl)
+    · left; subst hmd; exact earlier j i (hl i hi) d hd (Nat.le_of_lt hjl)
     · cases h
 
 /-- **every program `emitXs` accepts calls only earlier defs** (a fuel loop's succ arm may also call the loop itself).
@@ -1150,12 +1103,16 @@ theorem emitXs_calls {src : List UInt8} {o : List (String × X × X)} (h : emitX
   refine emitAll_calls he ?_
   intro da hda
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda
-  obtain ⟨-, e2, e3⟩ := pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
-  exact ⟨e2, e3⟩
+  obtain ⟨-, e3⟩ := pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
+  have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
+  have hid := (pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)).1
+  simp only [List.length_nil, Nat.zero_add] at hso hid
+  rw [hid]
+  exact ⟨CallsOk_of_SelfOK hso, e3⟩
 
 /-- a constant `fragC` names is an emitter constant (`FL`), when no def name is `fragC` -/
 theorem emitAll_FL {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, Lt da.id da.body ∧ armsOk da.body)
+    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body)
     (hdef : ∀ e ∈ o, fragC e.1 = false) :
     ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
   have he : emitAllL ds 0 (as.map (natList ks ws)) as st = some o := h
@@ -1175,7 +1132,7 @@ theorem emitAll_FL {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd
   rw [e2] at hm
   rw [Nat.zero_add] at e4
   have hself : fragC (nameS di.name) = false := named j di (by rw [Nat.zero_add] at e1; exact e1) hjl
-  have case : ∀ (L : List Nat) (nc : Bool), Cn ds (nameS di.name) L nc v' → (∀ i ∈ L, i < j) → m ∈ FL := by
+  have case : ∀ (L : List Nat) (nc : Bool), Cn ds (nameS di.name) L nc v' → (∀ i ∈ L, i ≤ j) → m ∈ FL := by
     intro L nc hc hL
     rcases hc m hm with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨hmn, -⟩
     · exact hF
@@ -1186,8 +1143,14 @@ theorem emitAll_FL {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd
     have hz : noCont z = true := by
       rw [noCont_erase]
       simpa [Na.erase, armsOk] using e5
+    obtain ⟨hzl, hsl⟩ := callsOk_loop e4
     obtain ⟨zx, sx, -, -, hvc⟩ := emitDef_calls_loop e3 hz
-    exact case _ _ hvc e4
+    refine case _ _ hvc ?_
+    intro i hi
+    simp only [Na.erase, callIds, List.mem_append] at hi
+    rcases hi with hi | hi
+    · have := hzl i hi; omega
+    · have := hsl i hi; omega
   · have hb' : ∀ z s, b ≠ .loop z s := fun z s h => hb ⟨z, s, h⟩
     have hn : noCont b = true := by
       rw [noCont_erase]
@@ -1196,7 +1159,11 @@ theorem emitAll_FL {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd
         cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
       revert e5
       cases hbe : b.erase <;> first | (intro e5; exact e5) | (intro _; exact absurd hbe (hne _ _))
-    exact case _ _ (emitDef_calls_plain e3 hb' hn) e4
+    have hne : ∀ z s, b.erase ≠ .loop z s := by
+      intro z s h'
+      cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+    have hl := callsOk_plain e4 hne
+    exact case _ _ (emitDef_calls_plain e3 hb' hn) (fun i hi => Nat.le_of_lt (hl i hi))
 
 /-- `fragC` agrees with `reserved` (`reserved` contains `instDecidableEqBool`) -/
 theorem fragC_eq (n : String) : fragC n = reserved n := by
@@ -1218,8 +1185,12 @@ theorem emitXs_FL {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
   refine emitAll_FL he ?_ (emitXs_hdef h)
   intro da hda
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda
-  obtain ⟨-, e2, e3⟩ := pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
-  exact ⟨e2, e3⟩
+  obtain ⟨-, e3⟩ := pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
+  have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)
+  have hid := (pDefs_calls _ _ _ _ hpd k as[k] (List.getElem?_eq_getElem hk)).1
+  simp only [List.length_nil, Nat.zero_add] at hso hid
+  rw [hid]
+  exact ⟨CallsOk_of_SelfOK hso, e3⟩
 
 end Bridge.Gen.Calls
 

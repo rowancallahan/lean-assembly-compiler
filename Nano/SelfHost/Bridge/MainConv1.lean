@@ -207,14 +207,54 @@ theorem defS_mo {p nl : Nat} {Sb : SemW} (hb : ∀ env, Mo (Sb env)) (args : Lis
   · rw [if_pos (by omega)]; exact hb _ _ _ _ _ h (by omega) (by omega)
   · cases h
 
+theorem dflt_mo (a : List UInt64) : Mo (dflt a) := fun _ _ _ _ h => by simp [dflt] at h
+
 theorem semAt_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (args : List UInt64), Mo (semAt P ds k args)
   | k, args => by
-    rw [semAt_eq]
-    refine defS_mo (sv_mo _ (fun n a => ?_) _) args
-    simp only [scAt]
-    split
-    · exact semAt_mo P ds n a
-    · exact fun _ _ _ _ h => by simp [dflt] at h
+    -- G5: every self-call depth
+    have hD : ∀ j a, Mo (semAtD P ds k j a) := by
+      intro j
+      induction j with
+      | zero =>
+        intro a; rw [semAtD_zero]
+        refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+        simp only [scAt, scW]
+        split
+        · exact semAt_mo P ds n b
+        · split
+          · exact dflt_mo b
+          · exact dflt_mo b
+      | succ j ih =>
+        intro a; rw [semAtD_succ]
+        refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+        simp only [scW]
+        split
+        · exact semAt_mo P ds n b
+        · split
+          · exact ih b
+          · exact dflt_mo b
+    rw [semAt_eq]; exact hD _ args
 termination_by k => k
+
+/-- G5: def k's semantics at every self-call depth is monotone in the stack bound -/
+theorem semAtD_mo (P : Templates.PC) (ds : List ParSpec.DefA) (k : Nat) : ∀ j a, Mo (semAtD P ds k j a) := by
+  intro j
+  induction j with
+  | zero =>
+    intro a; rw [semAtD_zero]
+    refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+    simp only [scAt, scW]
+    split
+    · exact semAt_mo P ds n b
+    · split <;> exact dflt_mo b
+  | succ j ih =>
+    intro a; rw [semAtD_succ]
+    refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+    simp only [scW]
+    split
+    · exact semAt_mo P ds n b
+    · split
+      · exact ih b
+      · exact dflt_mo b
 
 end NanoMain

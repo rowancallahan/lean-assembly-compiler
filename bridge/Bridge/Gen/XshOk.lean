@@ -530,14 +530,40 @@ theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP sig cx (.pair cs) 
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
-theorem call_case (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AP sig cx as) : EP sig cx (.call i as) := by
+theorem call_case (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AP sig cx as)
+    (iht : ∀ a0 rest, as = a0 :: rest → AP sig cx rest) : EP sig cx (.call i as) := by
   intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
+  unfold emit at h
+  simp only [bind, Option.bind] at h
   rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
   · cases h
+  obtain ⟨hn, hs⟩ := H.defs i d h1
+  split at h
+  · -- G5: a non-tail self-call, `d` applied to the fuel binder and the rest
+    split at h
+    · cases h
+    cases as with
+    | nil => simp [emitSelf] at h
+    | cons a0 rest =>
+      simp only [emitSelf] at h
+      split at h
+      · cases h
+      rename_i hph
+      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
+      obtain ⟨rfl, rfl⟩ := h
+      have hps : d.params = .fuel :: d.params.drop 1 := by
+        rcases hp : d.params with _ | ⟨p, ps⟩ <;> simp_all
+      refine ⟨call_ok hn (.inl hs) ?_, by simp⟩
+      rw [hps]; simpa [psSh] using XL_cons hfv (iht a0 rest rfl _ _ _ h2)
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  obtain ⟨hn, hs⟩ := H.defs i d h1
   exact ⟨call_ok hn (.inl hs) (ih _ _ _ h2), by simp⟩
 
 theorem prim_names : ∀ n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], n ∉ resNames := by
@@ -702,7 +728,8 @@ theorem emit_ok : ∀ e : Na, EP sig cx e
   | .pair [] => pair_other (by simp)
   | .pair [_] => pair_other (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ as => call_case H (args_ok as)
+  | .call _ [] => call_case H (args_ok []) (fun _ _ h => by cases h)
+  | .call _ (a :: as) => call_case H (args_ok (a :: as)) (fun _ _ h => by cases h; exact args_ok as)
   | .prim _ as => prim_case H (args_ok as)
   | .nil l => nil_case H l
   | .loop z s => loop_case z s

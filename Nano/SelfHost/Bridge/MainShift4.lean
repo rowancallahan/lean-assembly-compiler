@@ -96,6 +96,42 @@ theorem def_sh {δ : Nat} (K : SC) {D : List Sig} {fsX fsX' : Nat → SemDX} (h�
     exact loopGoF_sim (stz_sh K hδ8 hδ hC tz) (st_sh K hδ8 hδ hC ts) h0 hdec hset _ env env' sp sp' H H' he hH hB hS
 
 /-! ## the program -/
+/-- a loop def's first parameter is the fuel word -/
+theorem loop_fuel_first {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {z s : ParSpec.Nd} (hTy : TyDef D d sg)
+    (hb : d.body = .loop z s) : ∃ ks, sg.1 = .w :: ks := by
+  obtain ⟨-, -, -, t4⟩ := hTy
+  rw [hb] at t4
+  cases t4 with
+  | plain tb => cases tb
+  | loop hΓ tz ts =>
+    cases h1 : sg.1 with
+    | nil =>
+      rw [h1] at hΓ
+      cases h2 : d.nslots - d.npw with
+      | zero => rw [h2] at hΓ; simp at hΓ
+      | succ m => rw [h2] at hΓ; simp [List.replicate_succ] at hΓ
+    | cons k0 ks => rw [h1] at hΓ; simp at hΓ; exact ⟨ks, by rw [hΓ.1]⟩
+
+/-- G5: related arguments ask the same self-call depth (a loop's fuel word is unshifted) -/
+theorem depthUD_LR {δ : Nat} {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {args args' : List UInt64}
+    (hTy : TyDef D d sg) (h : LR δ sg.1 args args') : depthUD d args' = depthUD d args := by
+  unfold depthUD
+  cases hb : d.body with
+  | loop z s =>
+    simp only
+    obtain ⟨ks, hks⟩ := loop_fuel_first hTy hb
+    rw [hks] at h
+    cases args with
+    | nil => simp [LR] at h
+    | cons a r =>
+      cases args' with
+      | nil => simp [LR] at h
+      | cons a' r' => simp only [LR, WR] at h; simp [depthU, h.1]
+  | _ => rfl
+
+theorem dfltF_sh {δ hb : Nat} {ps rs : List Kd} : SimD δ hb ps rs dfltF dfltF := by
+  intro args args' sp sp' H H' _ _ _ _; simp [dfltF, OutR]
+
 theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (hTy : TyProg ds sigs)
     (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) :
     ∀ k sg, sigs[k]? = some sg → SimD δ P.hb sg.1 sg.2 (semAtF P ds k) (semAtF { P with hb := P.hb + δ } ds k) := by
@@ -108,17 +144,51 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
     have hd : ds[k]? = some (dA ds k) := by
       simp [dA, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
     have hT := hts k (dA ds k) sg hd hsg
-    rw [semAtF, semAtF]
-    have e2 : ∀ f, svF (scAt { P with hb := P.hb + δ } ds k) f = svF { scAt P ds k with hb := P.hb + δ } f :=
-      fun f => funext fun b => svF_fs { scAt P ds k with hb := P.hb + δ } f (scAt { P with hb := P.hb + δ } ds k).fs b
-    rw [e2]
-    refine def_sh (scAt P ds k) hδ8 hδ ?_ (dA ds k) sg hT rfl
-    intro i ps rs hi
-    have hik : i < k := by
-      have := (List.getElem?_eq_some_iff.1 hi).1; simp at this; omega
-    rw [List.getElem?_take_of_lt hik] at hi
-    simp only [dif_pos hik]
-    exact ih i hik (ps, rs) hi
+    have hsk : (sigs.take (k + 1))[k]? = some sg := by rw [List.getElem?_take_of_lt (by omega)]; exact hsg
+    -- the callees: below k by `ih`, k itself (self-calls) by `hself`
+    have callee : ∀ (g g' : SemDX), SimD δ P.hb sg.1 sg.2 g g' →
+        CallSh δ P.hb (sigs.take (k + 1)) (fun n => if _h : n < k then semAtF P ds n else if n = k then g else dfltF)
+          (fun n => if _h : n < k then semAtF { P with hb := P.hb + δ } ds n else if n = k then g' else dfltF) := by
+      intro g g' hg i ps rs hi
+      by_cases hik : i < k
+      · rw [List.getElem?_take_of_lt (by omega)] at hi
+        simp only [dif_pos hik]
+        exact ih i hik (ps, rs) hi
+      · have hik' : i = k := by have := (List.getElem?_eq_some_iff.1 hi).1; simp at this; omega
+        subst hik'
+        rw [hsk] at hi; cases hi
+        simp only [dif_neg hik, if_true]; exact hg
+    have hD : ∀ j, SimD δ P.hb sg.1 sg.2 (semAtDF P ds k j) (semAtDF { P with hb := P.hb + δ } ds k j) := by
+      intro j
+      induction j with
+      | zero =>
+        rw [semAtDF, semAtDF]
+        have e2 : ∀ f, svF (scAt { P with hb := P.hb + δ } ds k) f = svF { scAt P ds k with hb := P.hb + δ } f :=
+          fun f => funext fun b => svF_fs { scAt P ds k with hb := P.hb + δ } f (scAt { P with hb := P.hb + δ } ds k).fs b
+        rw [e2]
+        refine def_sh (scAt P ds k) hδ8 hδ ?_ (dA ds k) sg hT rfl
+        intro i ps rs hi
+        by_cases hik : i < k
+        · rw [List.getElem?_take_of_lt (by omega)] at hi
+          simp only [dif_pos hik]; exact ih i hik (ps, rs) hi
+        · simp only [dif_neg hik]; exact dfltF_sh
+      | succ j ihj =>
+        rw [semAtDF, semAtDF]
+        have e2 : ∀ f, svF (scW { P with hb := P.hb + δ } ds k
+              (fun n => if _h : n < k then semAt { P with hb := P.hb + δ } ds n else dflt)
+              (semAtD { P with hb := P.hb + δ } ds k j)) f =
+            svF { scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j) with
+              hb := P.hb + δ } f :=
+          fun f => funext fun b => svF_fs { scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt)
+            (semAtD P ds k j) with hb := P.hb + δ } f
+            (scW { P with hb := P.hb + δ } ds k (fun n => if _h : n < k then semAt { P with hb := P.hb + δ } ds n else dflt)
+              (semAtD { P with hb := P.hb + δ } ds k j)).fs b
+        rw [e2]
+        exact def_sh (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j)) hδ8 hδ
+          (callee _ _ ihj) (dA ds k) sg hT rfl
+    intro args args' sp sp' H H' hL hH hB hS
+    rw [semAtF_eq, semAtF_eq, depthUD_LR hT hL]
+    exact hD _ args args' sp sp' H H' hL hH hB hS
 
 /-- C's main run at `hb` and at `hb + δ` reach the same failure, or both succeed -/
 theorem rs_out {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesProgram ts p) (x : List UInt8) (T : Buf)
