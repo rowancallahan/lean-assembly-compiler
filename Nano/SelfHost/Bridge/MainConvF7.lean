@@ -224,25 +224,23 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
               · exact defMeanR_ok (ctxOK_take hC n) hT1 j xs hk
               · exact resp_cap _ xs hk
             · intro σ' a' w' sp' H0 rs' H1 b1 b2 b3 b4 b5 hs
-              simp only [oD, gE] at hs
-              split at hs
-              · rename_i hle
-                rw [← oD.eq_def, oD_semAtD] at hs
-                have hdm' := depth_match (σ := σ') (P := K.take ds[n].npw) ⟨t1, t2, t3, t4⟩ b4 b5
+              have hdm' : depthD ds[n] a' = depthUD (dA ds n) w' := by
+                rw [hda]; exact depth_match (σ := σ') (P := K.take ds[n].npw) ⟨t1, t2, t3, t4⟩ b4 b5
+              by_cases hle : depthUD (dA ds n) w' ≤ j
+              · rw [oD_gE_in hle, oD_semAtD] at hs
                 obtain ⟨σ'', res, h1, rest⟩ := hJR j σ' a' w' sp' H0 rs' H1 b1 b2 b3 b4 b5 hs
-                refine ⟨σ'', res, ?_, rest⟩
-                simp only [gS]; rw [if_pos (by rw [hda.symm ▸ hdm']; exact hle)]; exact h1
-              · simp [capF, toO] at hs
+                exact ⟨σ'', res, by rw [gS_in (by rw [hdm']; exact hle)]; exact h1, rest⟩
+              · rw [oD_gE_out hle] at hs; cases hs
             · intro σ' a' w' sp' H0 fl' b1 b2 b3 b4 b5 hs
-              simp only [gE] at hs
-              have hdm' := depth_match (σ := σ') (P := K.take ds[n].npw) ⟨t1, t2, t3, t4⟩ b4 b5
-              split at hs
-              · rename_i hle
-                have := ih σ' a' w' sp' H0 fl' b1 b2 b3 b4 b5 hle hs
-                simp only [gS]; rw [if_pos (by rw [hda.symm ▸ hdm']; exact hle)]; exact this
-              · rename_i hle
-                simp [capF] at hs; subst hs
-                simp only [gS]; rw [if_neg (by rw [hda.symm ▸ hdm']; exact hle)]; exact .inr ⟨rfl, rfl⟩
+              have hdm' : depthD ds[n] a' = depthUD (dA ds n) w' := by
+                rw [hda]; exact depth_match (σ := σ') (P := K.take ds[n].npw) ⟨t1, t2, t3, t4⟩ b4 b5
+              by_cases hle : depthUD (dA ds n) w' ≤ j
+              · rw [gE_in hle] at hs
+                rw [gS_in (by rw [hdm']; exact hle)]
+                exact ih σ' a' w' sp' H0 fl' b1 b2 b3 b4 b5 hle hs
+              · rw [gE_out hle] at hs
+                simp only [capF, Except.error.injEq] at hs; subst hs
+                rw [gS_out (by rw [hdm']; exact hle)]; exact .inr ⟨rfl, rfl⟩
           | _ =>
             all_goals
               have hcl : callsLt n ds[n].body = true := by
@@ -286,6 +284,7 @@ with `Sem` stopping with `cap` -/
 theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
+    (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (sp : Nat) (H : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top) (fl : Fail)
     (h : semAtF P ds (ds.length - 1) [] sp H = .error fl) : FailOK fl (Sem P.κ ds inp) := by
   obtain ⟨hsl, hts, hlast⟩ := id hTy
@@ -294,7 +293,7 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   have hk : ds.length - 1 < ds.length := by omega
   have hsk : sigs[ds.length - 1]? = some ([], [.b]) := by
     rw [List.getLast?_eq_getElem?] at hlast; rw [← hsl]; exact hlast
-  obtain ⟨ps, rs, -, -, -, hall⟩ := prog_fail P ds sigs Ks inp hTy hO hK2 hc29 hinp hil ds.length (Nat.le_refl _)
+  obtain ⟨ps, rs, -, -, -, hall⟩ := prog_fail P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO ds.length (Nat.le_refl _)
   obtain ⟨R, -, -, -, -, f, hf, -, hDF⟩ := hall (ds.length - 1) hk
   have hsg : sigs.getD (ds.length - 1) ([], []) = ([], [.b]) := by simp [List.getD_eq_getElem?_getD, hsk]
   rw [hsg] at hDF
@@ -319,6 +318,7 @@ result, or fails by `room`, or reports `cap` exactly when `Sem` does -/
 theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
+    (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (sp : Nat) (H : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top) :
     (∃ a l H', semAtF P ds (ds.length - 1) [] sp H = .ok ([a], H') ∧ BufAt P.hb P.κ H' a l ∧
       Sem P.κ ds inp = .ok (l.map UInt64.toUInt8)) ∨
@@ -332,7 +332,7 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     obtain ⟨a, l, e, hb, hS⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H r.1 r.2 h8 hhb hs
     exact ⟨a, l, r.2, by rw [← e], hb, hS⟩
   | error fl =>
-    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H h8 hhb fl hr with rfl | ⟨rfl, hS⟩
+    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO sp H h8 hhb fl hr with rfl | ⟨rfl, hS⟩
     · exact .inr (.inl rfl)
     · exact .inr (.inr ⟨rfl, hS⟩)
 
