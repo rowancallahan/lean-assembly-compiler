@@ -9,7 +9,18 @@ import Depfree.ILPIntern
 * `f38` = `FEnv.find?` (returns `o` or 0).
 * `c39` = `constTyAtM`'s value: find, copy the level nodes of the `const`'s level list into `ub` (`u38`, at most
   `nLP` of them), copy as many level-param ids into `kb` (`k38`), then `x37`. Truncating both lists to the shorter
-  length is exact, since `Level.subst.go` zips (con-leche does not check the lengths at most `constTyAtM` calls). -/
+  length is exact, since `Level.subst.go` zips (con-leche does not check the lengths at most `constTyAtM` calls).
+  The shared tail (copies, then `x37` on a node `x`) is `i39`.
+* Kind fields start at `p = o + 4 + nLP`; `g40 cb o k` reads field `k`:
+  - defn (kind 1): `[value node, hint (0 opaque, 1 abbrev, 2 regular), height]`;
+  - ctor (4): `[numParams, numFields]`;
+  - ind (3): `[eta, etaCtor id, etaParams, etaFields, unitlike, unitParams]` (the caps CoreC reads);
+  - rec (5): `[majorIdx, rulePrefix, nRules]`, then `nRules` rules of 11 words each:
+    `[ctor id, nfields, ctorParams, fire (0 inert, 1 plain, 2 nested), k, eta, compareParams, rhs node,
+    lvls level-list node, nPins, pins offset]`; a nested rule's pin nodes are at `cb[pins offset + j]`;
+  - axiom (0), thm (2): none. Projection tables (6): slice 2b.
+* `c40` = `constValAtM` (kind 1, the value node). `c41` = `ruleRhsAtM`: kind 5, `r41` finds the FIRST rule whose
+  ctor id is `j` (= `rules.find?`, ids being injective), then its rhs. -/
 
 set_option linter.unusedVariables false
 
@@ -33,14 +44,40 @@ def u38 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
     else if bget s (3 * l) == 10 then u38 n s (bget s (3 * l + 2)) (c - 1) (bpush ub (bget s (3 * l + 1)))
     else ub
 
+def i39 (cb : Buf) (o : UInt64) (s ht : Buf) (na e l x : UInt64) : Buf × Buf × UInt64 × UInt64 :=
+  let m := bget cb (o + 2);
+  if m < 4294967296 then
+    (let ub := u38 4294967296 s l m bnew;
+    let kb := k38 4294967296 cb (o + 3) (bsize ub) bnew;
+    x37 kb ub s ht na e x)
+  else (s, ht, na, 18446744073709551615)
+
+def g40 (cb : Buf) (o k : UInt64) : UInt64 := bget cb (o + 4 + bget cb (o + 2) + k)
+
 def c39 (et cb : Buf) (vb : UInt64) (s ht : Buf) (na e i l : UInt64) : Buf × Buf × UInt64 × UInt64 :=
   let o := f38 et cb vb i;
   if o == 0 then (s, ht, na, 18446744073709551615)
-  else
-    (let m := bget cb (o + 2);
-    if m < 4294967296 then
-      (let ub := u38 4294967296 s l m bnew;
-      let kb := k38 4294967296 cb (o + 3) (bsize ub) bnew;
-      x37 kb ub s ht na e (bget cb (o + 3 + m)))
+  else i39 cb o s ht na e l (bget cb (o + 3 + bget cb (o + 2)))
+
+def c40 (et cb : Buf) (vb : UInt64) (s ht : Buf) (na e i l : UInt64) : Buf × Buf × UInt64 × UInt64 :=
+  let o := f38 et cb vb i;
+  if o == 0 then (s, ht, na, 18446744073709551615)
+  else if bget cb o == 1 then i39 cb o s ht na e l (g40 cb o 0)
+  else (s, ht, na, 18446744073709551615)
+
+def r41 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, cb, q, c, j => 0
+  | n + 1, cb, q, c, j => if c == 0 then 0 else if bget cb q == j then q else r41 n cb (q + 11) (c - 1) j
+
+def c41 (et cb : Buf) (vb : UInt64) (s ht : Buf) (na e i j l : UInt64) : Buf × Buf × UInt64 × UInt64 :=
+  let o := f38 et cb vb i;
+  if o == 0 then (s, ht, na, 18446744073709551615)
+  else if bget cb o == 5 then
+    (let c := g40 cb o 2;
+    if c < 4294967296 then
+      (let q := r41 4294967296 cb (o + 7 + bget cb (o + 2)) c j;
+      if q == 0 then (s, ht, na, 18446744073709551615)
+      else i39 cb o s ht na e l (bget cb (q + 7)))
     else (s, ht, na, 18446744073709551615))
+  else (s, ht, na, 18446744073709551615)
 -- nk:end

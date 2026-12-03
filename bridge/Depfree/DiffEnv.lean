@@ -184,10 +184,51 @@ def encEnv (consts : List ConstantInfo) : StateM A (Buf × Buf) := do
     let o := cb.length
     cb := cb ++ [(kindCode ci).toUInt64, (n - 1 - j).toUInt64, cv.levelParams.length.toUInt64] ++
       cv.levelParams.map (fun k => (nms.idxOf k).toUInt64) ++ [ty.toUInt64]
+    let u := fun (k : Nat) => k.toUInt64
+    let b := fun (x : Bool) => if x then (1 : UInt64) else 0
+    match ci with
+    | .defnInfo _ v h =>
+      let x ← encE v
+      let (hc, hh) := match h with | .opaque => (0, 0) | .abbrev => (1, 0) | .regular k => (2, k)
+      cb := cb ++ [u x, u hc, u hh]
+    | .ctorInfo _ nP nF => cb := cb ++ [u nP, u nF]
+    | .indInfo _ c =>
+      cb := cb ++ [b c.eta, if c.eta then u (nms.idxOf c.etaCtor) else 0, u c.etaParams, u c.etaFields,
+        b c.unitlike, u c.unitParams]
+    | .recInfo _ mI rP rules =>
+      cb := cb ++ [u mI, u rP, u rules.length]
+      let mut pinOff := cb.length + 11 * rules.length
+      let mut pins : Buf := []
+      for rl in rules do
+        let x ← encE rl.rhs
+        let (ft, lv, ps) := match rl.fire with
+          | .inert => (0, [], []) | .plain => (1, [], []) | .nested l p => (2, l, p)
+        let ln ← encLs lv
+        let mut pn : Buf := []
+        for e in ps do pn := pn ++ [u (← encE e)]
+        cb := cb ++ [u (nms.idxOf rl.ctor), u rl.nfields, u rl.ctorParams, u ft, b rl.k, b rl.eta,
+          b rl.compareParams, u x, u ln, u ps.length, u pinOff]
+        pins := pins ++ pn; pinOff := pinOff + ps.length
+      cb := cb ++ pins
+    | _ => pure ()
     et := et.set (nms.idxOf ci.name) o.toUInt64
   return (cb, et)
 
 def lpsOf (r : Nat) : List Name := [[], [nmU], [nmU, nmV], [nmV, nmU], [nmU, nmV, nmW], [nmW]][pick r 6]!
+
+def genRules : Nat → Nat → List RecRule × Nat
+  | 0, r => ([], r)
+  | k + 1, r =>
+    let (rhs, r) := genE 2 r
+    let (p, r) := genE 1 r
+    let (lv, r) := genL 1 r
+    let fire := match pick r 3 with | 0 => RecRuleFire.inert | 1 => .plain | _ => .nested [lv, .zero] [p, rhs]
+    let r := nx r
+    let c1 := kN (pick r 4); let nf := pick (nx r) 3; let cp := pick (nx (nx r)) 2
+    let bk := pick r 2 == 0; let be := pick (nx r) 2 == 0; let bc := pick r 5 == 0
+    let rl : RecRule := { ctor := c1, nfields := nf, ctorParams := cp, fire := fire, rhs := rhs, k := bk, eta := be, paramsBlind := bc }
+    let (rs, r) := genRules k (nx (nx (nx r)))
+    (rl :: rs, r)
 
 def genCI (nm : Name) (r : Nat) : ConstantInfo × Nat :=
   let (ty, r) := genE 3 r
@@ -199,9 +240,11 @@ def genCI (nm : Name) (r : Nat) : ConstantInfo × Nat :=
     | 0 => .axiomInfo cv
     | 1 => .defnInfo cv val .opaque
     | 2 => .thmInfo cv
-    | 3 => .indInfo cv {}
-    | 4 => .ctorInfo cv 1 2
-    | _ => .recInfo cv 3 2 []
+    | 3 => .indInfo cv (if pick r 2 == 0 then {} else
+             { eta := true, etaCtor := kN (pick (nx r) 8), etaParams := 2, etaFields := 3, unitlike := true,
+               unitParams := 1 })
+    | 4 => .ctorInfo cv (pick (nx r) 3) (pick (nx (nx r)) 4)
+    | _ => .recInfo cv 3 2 (genRules (pick (nx r) 4) (nx (nx r))).1
   (ci, nx r)
 
 def genUs (r : Nat) : List Level × Nat :=
@@ -214,6 +257,38 @@ def genUs (r : Nat) : List Level × Nat :=
 
 def projCI : ConstantInfo :=
   .projInfo ⟨nmC, [nmU], 1, kN 0, 2, .zero, #[], [], 1⟩
+
+/-- every kind field CoreC reads, through `g40` (and the rule block / pins) -/
+def fieldsOk (s : Buf) (cb : Buf) (o : UInt64) (ci : ConstantInfo) : Bool :=
+  let g := fun (k : Nat) => (g40 cb o k.toUInt64).toNat
+  let rd := fun (q : Nat) => (cb.getD q 0).toNat
+  let bb := fun (x : Bool) => if x then 1 else 0
+  match ci with
+  | .defnInfo _ v h =>
+    decE s 100000 (g 0) == some v &&
+      (match h with | .opaque => g 1 == 0 | .abbrev => g 1 == 1 | .regular k => g 1 == 2 && g 2 == k)
+  | .ctorInfo _ nP nF => g 0 == nP && g 1 == nF
+  | .indInfo _ c => g 0 == bb c.eta && (!c.eta || nms[g 1]? == some c.etaCtor) && g 2 == c.etaParams &&
+      g 3 == c.etaFields && g 4 == bb c.unitlike && g 5 == c.unitParams
+  | .recInfo _ mI rP rules => g 0 == mI && g 1 == rP && g 2 == rules.length &&
+      (rules.zipIdx.all fun (rl, j) =>
+        let q := o.toNat + 4 + rd (o.toNat + 2) + 3 + 11 * j
+        nms[rd q]? == some rl.ctor && rd (q + 1) == rl.nfields && rd (q + 2) == rl.ctorParams &&
+        rd (q + 4) == bb rl.k && rd (q + 5) == bb rl.eta && rd (q + 6) == bb rl.compareParams &&
+        decE s 100000 (rd (q + 7)) == some rl.rhs &&
+        match rl.fire with
+        | .inert => rd (q + 3) == 0
+        | .plain => rd (q + 3) == 1
+        | .nested lv ps => rd (q + 3) == 2 && decLs s 100000 (rd (q + 8)) == some lv && rd (q + 9) == ps.length &&
+            (ps.zipIdx.all fun (e, k) => decE s 100000 (rd (rd (q + 10) + k)) == some e))
+  | _ => true
+
+/-- one accessor run against con-leche's answer: `(ok?, gave up while con-leche answered?)` -/
+def cmpRun (s0 : Buf) (R : Buf × Buf × UInt64 × UInt64) (ref : Option Expr) : Bool × Bool :=
+  let (b, _, nb, y) := R
+  if y == Depfree.U then (ref.isNone, ref.isSome)
+  else (b.take s0.length == s0 && b.length == 3 * nb.toNat && invOk b nb.toNat && ref.isSome &&
+    decE b 100000 y.toNat == ref, false)
 
 /-- `(agree, differ, nk gave up where con-leche answered)` -/
 def diff (cnt : Nat) : Nat × Nat × Nat := Id.run do
@@ -236,20 +311,25 @@ def diff (cnt : Nat) : Nat × Nat × Nat := Id.run do
       -- find?
       let o := f38 et cb vbN.toUInt64 i.toUInt64
       if (o != 0) == (fe.find? n).isSome then ok := ok + 1 else bad := bad + 1
+      -- kind fields
+      match fe.find? n with
+      | some ci => if fieldsOk st.1 cb o ci then ok := ok + 1 else bad := bad + 1
+      | none => pure ()
       -- constTyAt, three level lists
       for _ in [0:3] do
         let (us, r1) := genUs r; r := r1
         let (l, (s0, h0, n0)) := (encLs us).run st
         let ref := ((Cached.constTyAtM fe n n us).run {}).toOption.map (·.1)
-        let (b, _, nb, y) := c39 et cb vbN.toUInt64 s0 h0 n0 C i.toUInt64 l.toUInt64
-        if y == Depfree.U then
-          if ref.isNone then ok := ok + 1 else und := und + 1
-        else
-          let good := b.take s0.length == s0 && b.length == 3 * nb.toNat && invOk b nb.toNat &&
-            ref.isSome && decE b 100000 y.toNat == ref
-          if good then ok := ok + 1 else bad := bad + 1
+        let refV := ((Cached.constValAtM fe n n us).run {}).toOption.map (·.1)
+        let jn := if pick r 3 == 0 then nms[pick (nx r) nms.length]! else kN (pick (nx r) 4); r := nx (nx r)
+        let refR := ((Cached.ruleRhsAtM fe n jn n jn us).run {}).toOption.map (·.1)
+        for (R, rf) in [(c39 et cb vbN.toUInt64 s0 h0 n0 C i.toUInt64 l.toUInt64, ref),
+            (c40 et cb vbN.toUInt64 s0 h0 n0 C i.toUInt64 l.toUInt64, refV),
+            (c41 et cb vbN.toUInt64 s0 h0 n0 C i.toUInt64 (nms.idxOf jn).toUInt64 l.toUInt64, refR)] do
+          let (g, u) := cmpRun s0 R rf
+          if u then und := und + 1 else if g then ok := ok + 1 else bad := bad + 1
   (ok, bad, und)
 
-#eval diff 2000
+#eval diff 1500
 
 end DiffEnv
