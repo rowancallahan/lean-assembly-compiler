@@ -33,11 +33,14 @@ theorem dest_le {W : WCx} {A : AS} (hT : RT W) (hB : Bnd W A) {r : Fr} (hr : r.o
   · simp only [h0, h1, h2, h3, if_false, if_true]
     obtain ⟨-, -, -, -, -, -, -, -, -, hk, -⟩ := hT.2.2.2 r.a (hr.2.2 h3)
     exact gl _ (fun k h => by have := hk k h; omega)
-  · simp only [h0, h1, h2, h3, if_false]
+  by_cases h4 : r.d = 4
+  · simp only [h0, h1, h2, h3, h4, if_false, if_true]
     exact gl _ (by
       intro k hk; unfold stD at hk; rw [List.mem_map] at hk; obtain ⟨a, ha, rfl⟩ := hk
       have := hB.2.2.1 a (List.mem_of_mem_drop (List.mem_of_mem_take ha))
       split <;> omega)
+  · simp only [h0, h1, h2, h3, h4, if_false]
+    exact gl _ (fun k hk => by have := hB.2.2.1 k (List.mem_of_mem_take hk); omega)
 
 /-- `o14` = `okAll` on the entries from q, or an error -/
 theorem o14_ok {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) {Φ0 : List Fr} {r : Fr}
