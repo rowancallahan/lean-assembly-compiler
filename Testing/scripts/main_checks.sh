@@ -39,7 +39,7 @@ FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_c
 # 1 headline
 s_joint() {
   ( cd Main && lake build Joint JointLean > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
-  { echo "import Main.Joint"; echo "import Main.JointLean"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+  { echo "import Joint"; echo "import JointLean"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
