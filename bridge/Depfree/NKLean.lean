@@ -11,7 +11,6 @@ import Nano.Lexer.DsTok
 import Nano.Lexer.MainTokWF
 set_option maxRecDepth 1000000
 set_option maxHeartbeats 0
-set_option Elab.async false  -- one kernel check at a time (memory), as Nano/Expr/CLean.lean
 namespace ExprLeanNK
 open ParSpec ExprSpec SrcLink NanoMain
 
@@ -113,7 +112,8 @@ theorem s_lex : lexAll (src.length + 1) src = some ws := by
   have c1 := lex_cons lx1 nl1 c2
   have c0 := lex_cons lx0 nl0 c1
   have e : src = src0 ++ (src1 ++ (src2 ++ (src3 ++ (src4 ++ (src5 ++ (src6 ++ (src7 ++ (src8 ++ (src9 ++ (src10 ++ (src11 ++ (src12 ++ (src13 ++ (src14 ++ (src15 ++ (src16 ++ (src17 ++ (src18 ++ (src19 ++ (src20 ++ (src21 ++ (src22 ++ (src23 ++ (src24 ++ (src25 ++ (src26 ++ (src27 ++ (src28 ++ (src29 ++ (src30 ++ (src31))))))))))))))))))))))))))))))) := by simp only [src, List.append_assoc]
-  rw [e]; exact lex_fuel c0 (by simp only [List.length_append]; omega)
+  have e2 : ws = w0 ++ (w1 ++ (w2 ++ (w3 ++ (w4 ++ (w5 ++ (w6 ++ (w7 ++ (w8 ++ (w9 ++ (w10 ++ (w11 ++ (w12 ++ (w13 ++ (w14 ++ (w15 ++ (w16 ++ (w17 ++ (w18 ++ (w19 ++ (w20 ++ (w21 ++ (w22 ++ (w23 ++ (w24 ++ (w25 ++ (w26 ++ (w27 ++ (w28 ++ (w29 ++ (w30 ++ (w31))))))))))))))))))))))))))))))) := by simp only [ws, List.append_assoc]
+  rw [e, e2]; exact lex_fuel c0 (by simp only [List.length_append]; omega)
 theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel
 /-- the words desugar to themselves (no `match`; C's `ds_id`) -/
 theorem s_ds : DsSpec.ds ws = some ws :=

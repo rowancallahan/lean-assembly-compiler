@@ -101,7 +101,7 @@ def main (args : List String) : IO Unit := do
     "per def (`chkDef`, chained by C's `SrcLink.pDefs_step`), the numeral check, the emitter and the final checks. -/\n" ++
     "import Depfree.NKLen\nimport Depfree.NKLex\nimport Nano.Lexer.DsTok\nimport Nano.Lexer.MainTokWF\n" ++
     "set_option maxRecDepth 1000000\nset_option maxHeartbeats 0\n" ++
-    "set_option Elab.async false  -- one kernel check at a time (memory), as Nano/Expr/CLean.lean\n" ++
+    -- no `Elab.async false` any more: every check is per chunk / per def and small, so they run in parallel
     "namespace ExprLeanNK\nopen ParSpec ExprSpec SrcLink NanoMain\n"
   -- the parse lists and the emitter check `s_em` (about 6 GB of kernel memory with k48) live in their own module
   -- NKEmit.lean (args[3]), so that check runs in a process of its own
@@ -187,7 +187,10 @@ def main (args : List String) : IO Unit := do
   -- `src` is left-nested, the chain right-nested: re-associate by rewriting (a defeq check would unfold the lists)
   let rassoc := " ++ (".intercalate ((List.range K).map (s!"src{·}")) ++ String.mk (List.replicate (K - 1) ')')
   c := c ++ s!"  have e : src = {rassoc} := by simp only [src, List.append_assoc]\n" ++
-    "  rw [e]; exact lex_fuel c0 (by simp only [List.length_append]; omega)\n" ++
+    -- `ws` too (left-nested in NKStages): left to `exact`'s defeq check, the elaborator unfolds every word list
+    -- (8 GB, 100 s); as a rewrite it is free
+    s!"  have e2 : ws = {ra "w"} := by simp only [ws, List.append_assoc]\n" ++
+    "  rw [e, e2]; exact lex_fuel c0 (by simp only [List.length_append]; omega)\n" ++
     "theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel\n" ++
     "/-- the words desugar to themselves (no `match`; C's `ds_id`) -/\n" ++
     "theorem s_ds : DsSpec.ds ws = some ws :=\n" ++
