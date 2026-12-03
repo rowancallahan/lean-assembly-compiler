@@ -37,4 +37,27 @@ theorem v208_eq (h : Buf) : ∀ (N : Nat) (p : UInt64) (toks : List Tok), TokAt 
         simp only [opNext, t7', ite_false, y8, k40, beq_iff_eq]
         repeat' split
         all_goals simp_all [e26, e27, e10, e11, e12, e28, e29, e15]
+
+theorem tokAt_len (h : Buf) (hn : (bget h 7).toNat < 2 ^ 32) {p : UInt64} {toks : List Tok} (r : TokAt h p toks) :
+    toks.length + p.toNat ≤ (bget h 7).toNat := by
+  induction r with
+  | nil e => simp [e]
+  | kw t hp ht t5 t14 ok x ih =>
+    have := UInt64.lt_iff_toNat_lt.mp hp
+    rw [UInt64.toNat_add] at ih; simp at ih; simp; omega
+  | num bs hp t5 _ _ _ x ih =>
+    have := UInt64.lt_iff_toNat_lt.mp hp
+    rw [UInt64.toNat_add] at ih; simp at ih; simp; omega
+  | id nm hn' x ih =>
+    have := hn'.2.2
+    have hl : nm.length.toUInt64.toNat = nm.length := by simp; omega
+    rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, hl] at ih; simp at ih; simp; omega
+
+/-- `v208` = Layer 2's `opNext` on the represented tokens -/
+theorem rep_opNext {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) :
+    v208 16777216 h (bget h 3) = if opNext st.toks then 1 else 0 := by
+  have h7 : (bget h 7).toNat < 2 ^ 24 := by rw [r.1.2.2.2]; simp; have := r.2.1; omega
+  have := tokAt_len h (by omega) r.2.2.2.1
+  exact v208_eq h 16777216 _ _ r.2.2.2.1 (by omega)
+
 end ParInv

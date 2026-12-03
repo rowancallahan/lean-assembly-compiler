@@ -49,10 +49,32 @@ theorem getElem_app3_ne (A0 : List RN) (a b b' : RN) (u : Nat) (hne : u ≠ A0.l
     subst this; rw [getElem_app3_a, getElem_app3_a]
 
 
+theorem bget_bset9 (b : Buf) (v : UInt64) : bget (bset b 9 v) 9 = v ∨ bget (bset b 9 v) 9 = 0 := by
+  rw [bget_bset]
+  have h9 : (9 : UInt64).toNat = 9 := rfl
+  by_cases hc : 9 < b.length
+  · left; simp [h9, hc]
+  · right; simp [h9, hc, bget, List.getD, Nat.le_of_not_lt hc]
+
+/-- `v5` only ever moves cell 9 (the arena size) up by one (or writes 0 when the heap is too short) -/
+theorem v5_c9 (h : Buf) (c a b w t n : UInt64) :
+    bget (v5 h c a b w t n) 9 = bget h 9 + 1 ∨ bget (v5 h c a b w t n) 9 = bget h 9 ∨ bget (v5 h c a b w t n) 9 = 0 := by
+  unfold v5
+  by_cases g1 : bget h 9 < d13
+  · by_cases g2 : n < bget h 8 + 1
+    · by_cases g3 : bget h 8 - n < d4
+      · simp only [g1, g2, g3, if_true]
+        exact Or.elim (bget_bset9 _ _) (fun e => Or.inl e) (fun e => Or.inr (Or.inr e))
+      · simp only [g1, g2, g3, if_true, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
+    · simp only [g1, g2, if_true, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
+  · simp only [g1, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
+
 open ParRun in
 theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh) (w : UInt64)
     (hA : ArenaRep h arena vals) (hk1 : 1 ≤ k) (hk : k ≤ vals.length) (hl : 147520 ≤ h.length)
-    (hz : arena.length + 2 ≤ 16384) (hJ : vals.length < 4096) (hw : ShOpt h w sh) (hf : f < 2 ^ 64) (hk64 : k + 1 < 2 ^ 64) :
+    (hJ : vals.length < 4096) (hw : ShOpt h w sh) (hf : f < 2 ^ 64) (hk64 : k + 1 < 2 ^ 64)
+    (hs1 : bget (v5 h 2 0 1 4 0 0) 0 ≠ 0)
+    (hs2 : bget (v5 (v5 h 2 0 1 4 0 0) 8 f.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64) 0 ≠ 0) :
     let loc : RN := RN.mk 2 0 1 (some .nt) false []
     let nd : RN := RN.mk 8 f (k + 1) sh false (loc :: (vals.take k).reverse)
     let h1 := v5 h 2 0 1 4 0 0
@@ -60,15 +82,26 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     let Hf := bset (bset h2 (d5 + 8 * (bget h 9 + 1) + 5) (bget h 9)) (d5 + 8 * bget h 9 + 7) (bget h (d3 + bget h 8 - k.toUInt64))
     Hf.length = h.length ∧ ShTabAgree h Hf ∧ ArenaRep Hf (arena ++ [loc, nd]) (nd :: vals.drop k) ∧
     (∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget Hf i = bget h i) ∧
-    (∀ i : UInt64, 147520 ≤ i.toNat → bget Hf i = bget h i) ∧ Hf.drop 184384 = h.drop 184384 := by
+    (∀ i : UInt64, 147520 ≤ i.toNat → bget Hf i = bget h i) ∧ Hf.drop 184384 = h.drop 184384 ∧
+    bget h2 9 = bget h 9 + 1 + 1 ∧
+    (∃ ids, RNRep h2 (bget h 9 + 1) (RN.mk 8 f (k + 1) sh false ((vals.take k).reverse ++ [loc])) ids) ∧
+    fld h2 (bget h 9 + 1) 5 = bget h (d3 + bget h 8 - k.toUInt64) := by
   intro loc nd h1 h2 Hf
   obtain ⟨I, hI⟩ := hA.exI
+  have hI9 : (bget h 9).toNat = arena.length := hI.1
+  have g1 := (v5_guards h 2 0 1 4 0 0 (by omega) hs1).1
+  have hz0 : arena.length < 16384 := by
+    have := UInt64.lt_iff_toNat_lt.mp g1; rw [hI9] at this; simpa [d13] using this
   have w4 : ShOpt h 4 (some .nt) := ShapeCode.nt
   obtain ⟨L1, S1, ⟨I1, A1, I1old, I1new⟩, c1, c1', d1, F51, El1, Eop1, K1⟩ :=
-    arena_v5gI h arena vals I 0 2 0 1 (some .nt) false 4 hI (Nat.zero_le _) hl (by omega) (by omega) w4 (by decide)
+    arena_v5gI h arena vals I 0 2 0 1 (some .nt) false 4 hI (Nat.zero_le _) hl hz0 (by omega) w4 (by decide)
       (by intro _ _; exact ⟨by decide, by decide⟩)
   have A1' : ArenaRepI h1 (arena ++ [loc]) (loc :: vals) I1 := A1
   have L1' : h1.length = h.length := L1
+  have A1_9' : (bget h1 9).toNat = arena.length + 1 := by have := A1'.1; simpa using this
+  have g2 := (v5_guards h1 8 f.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64 (by omega) hs2).1
+  have hz : arena.length + 2 ≤ 16384 := by
+    have := UInt64.lt_iff_toNat_lt.mp g2; rw [A1_9'] at this; simp [d13] at this; omega
   have S1' : ShTabAgree h h1 := S1
   have w' : ShOpt h1 w sh := hw.frame S1'
   obtain ⟨L2, S2, ⟨I2, A2, I2old, I2new⟩, c2, c2', d2, F52, El2, Eop2, K2⟩ :=
@@ -119,7 +152,6 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
   have hdr : Hf.drop 184384 = h.drop 184384 := by
     simp only [Hf]
     rw [drop_bset0 _ _ _ (by rw [e2]; omega), drop_bset0 _ _ _ (by rw [e1]; omega), d2', d1']
-  refine ⟨hLf, hsh, ?_, hlo, hhi, hdr⟩
   let nd0 : RN := RN.mk 8 f (k + 1) sh false (((loc :: vals).take (k + 1)).reverse)
   have A2h : ArenaRepI h2 ((arena ++ [loc]) ++ [nd0]) (nd0 :: (loc :: vals).drop (k + 1)) I2 := A2
   obtain ⟨a29, a2al, a28, a2vl, a2I, a2R, a2D, a2X⟩ := A2h
@@ -249,6 +281,18 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
         (by rw [hcz 4 (by decide) (by decide)]; exact a4) (by rw [hcz 6 (by decide) (by decide), a6, hlen]) ht hab ?_
       rw [hz5]
       exact .cons (i1 := [bget h 9]) hI3_leaf (by rw [hl7, xEq]; exact K)
+  have ex1 : bget h2 9 = bget h 9 + 1 + 1 := by
+    apply UInt64.toNat_inj.mp
+    rw [a29, UInt64.toNat_add, zt]; simp; omega
+  have ex3 : fld h2 (bget h 9 + 1) 5 = bget h (d3 + bget h 8 - k.toUInt64) := by
+    rw [← ez9, F52', K1' _ (by omega), xEq]
+  have ex2 : ∃ ids, RNRep h2 (bget h 9 + 1) (RN.mk 8 f (k + 1) sh false ((vals.take k).reverse ++ [loc])) ids := by
+    have r0 := (a2I (arena.length + 1) (by simp)).1
+    rw [getElem_app3_b] at r0
+    have eZ : (arena.length + 1).toUInt64 = bget h 9 + 1 := UInt64.toNat_inj.mp (by rw [zt]; simp; omega)
+    rw [eZ] at r0
+    have hk2 : ((loc :: vals).take (k + 1)).reverse = (vals.take k).reverse ++ [loc] := by simp
+    exact ⟨_, by rw [← hk2]; exact r0⟩
   have hop : ∀ q, q < 4096 → opAt Hf q = opAt h2 q := by
     intro q hq
     simp only [opAt]
@@ -321,6 +365,6 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
   have hv3 : (loc :: vals).drop (k + 1) = vals.drop k := rfl
   have e3a : (arena ++ [loc]) ++ [nd] = arena ++ [loc, nd] := by simp
   rw [hv3, e3a] at A3
-  exact A3.rep
+  exact ⟨hLf, hsh, A3.rep, hlo, hhi, hdr, ex1, ex2, ex3⟩
 
 end ParInv
