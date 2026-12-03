@@ -20,10 +20,11 @@ W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
 SEED=${SEED:-20261203}; NP=${NP:-300}; NV=${NV:-120}; NM=${NM:-60}; NQ=${NQ:-150}; NJ=${NJ:-150}; ND=${ND:-200}
 V=Testing/nano/v2self; N=$V/native_arm
 export PATH=$HOME/.elan/bin:$PATH
-# qemu user-mode under the plain names (some images ship only the -static ones)
+# qemu user-mode under both the plain and the -static names (images ship one or the other)
 mkdir -p "$W/qbin"
 for a in riscv64 aarch64; do
   command -v qemu-$a >/dev/null || { [ -x /usr/bin/qemu-$a-static ] && ln -sf /usr/bin/qemu-$a-static "$W/qbin/qemu-$a"; }
+  command -v qemu-$a-static >/dev/null || { [ -x /usr/bin/qemu-$a ] && ln -sf /usr/bin/qemu-$a "$W/qbin/qemu-$a-static"; }   # qfuzz.py wants -static
 done
 export PATH=$W/qbin:$PATH
 fail=0
