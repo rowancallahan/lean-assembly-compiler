@@ -63,11 +63,11 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     refine ⟨e, { stE with toks := r }, nE, by omega, ⟨hpE.vals, hpE.binds, hpE.defs, hpE.cur, hpE.arm, hpE.all,
       by have := hpE.toks; simp; omega, hpE.nx, hpE.out⟩, by simp; omega, h1, hnvE, fun hvt hnt hni => ?_⟩
     obtain ⟨s, hs, hsnn⟩ := hnvE
-    obtain ⟨t, ht, _, hf⟩ := hspE hvt
+    obtain ⟨t, ht, _, _, hf⟩ := hspE hvt
     refine ⟨s, hs, fun f hf' => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    have pE := hf g (by omega)
-    simp only [show (0 == 1) = false from rfl] at pE
+    have pE := hf g (by omega) (by simp [Gd])
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pE
     have hb : t ≠ .bot := (nobot g).1 _ _ _ _ pE
     rw [pTup_eq, pE]; simp only [Option.bind_some, comp_shape ht hs hsnn (hnt s hs) hb hni, hr]
   · -- `,`: the rest of the tuple, then the pair
@@ -106,14 +106,14 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     have hnx := hni e (by simp); have hny := hni w (by simp)
     obtain ⟨s1, hs1, hnn1⟩ := hnvE
     rw [hxl] at hs1; cases hs1
-    obtain ⟨t, ht, _, hf⟩ := hspE (hvt.kid (by simp))
+    obtain ⟨t, ht, _, _, hf⟩ := hspE (hvt.kid (by simp))
     obtain ⟨sr, hsr, hf2⟩ := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this)
       (by intro s hs; rw [hyr] at hs; cases hs; exact hrr) hny
     rw [hyr] at hsr; cases hsr
     refine ⟨.p l rr, by simp [RN.sh], fun f hf' => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    have pE := hf g (by omega)
-    simp only [show (0 == 1) = false from rfl] at pE
+    have pE := hf g (by omega) (by simp [Gd])
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pE
     have hb : t ≠ .bot := (nobot g).1 _ _ _ _ pE
     have l1 : r.length + 1 = stE.toks.length := by simp [hr]
     have p2 := hf2 g (by simp; omega)

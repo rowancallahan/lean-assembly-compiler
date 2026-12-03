@@ -361,7 +361,7 @@ theorem findB_toBd (env : List (List Nat × Nat × Ps)) (x : List Nat) :
 theorem cxrel_body {st : St} {dis : List DefI} {env : List (List Nat × Nat × Ps)} (hD : DRel st.defs dis)
     (hb : st.binds = env.map toBd) (he : ∀ e ∈ env, e.2.2 ≠ .fuel ∧ psCode e.2.2 ≠ .nt) (harm : st.arm = false) :
     CxRel st { defs := dis, env := env.reverse, self := none } := by
-  refine ⟨fun x bd h => ?_, fun x bd h hi => ?_, fun x => ?_, hD.2.1, hD.2.2, fun _ _ e => (by cases e), fun e => (by rw [harm] at e; cases e)⟩
+  refine ⟨fun x bd h => ?_, fun x bd h hi => ?_, fun x => ?_, hD.2.1, hD.2.2, fun _ _ e => (by cases e), fun e => (by rw [harm] at e; cases e), hD.1.symm⟩
   · rw [hb, findB_toBd] at h
     obtain ⟨e, _, rfl⟩ := Option.map_eq_some_iff.mp h
     simp [toBd]

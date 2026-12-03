@@ -438,7 +438,7 @@ theorem loop_toks {ks : List Frame} {S st' fin : St} {n' : Nat} {r : List Tok} (
 /-- B's loop lemma in the shape the dispatcher needs (finished-rows NN, the run prefix) -/
 def LoopStep : Prop := ∀ {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {name : List Nat} {r : List Tok},
   StarN n (.tyAtom :: .afterColon :: ks, st) ([], fin) → st.toks = .k 35 :: .k 17 :: r → st.cur = DefR.fresh name →
-  st.binds = [] → st.vals = [] → st.arena = [] → st.arm = false → CxRel st ⟨defs, [], none⟩ → DefsNN st.defs →
+  st.binds = [] → st.vals = [] → st.arena = [] → st.arm = false → CxRel st { defs := defs, env := [], self := none } → DefsNN st.defs →
   findDef defs name = none →
   ∃ lp st' n', n' < n ∧ Star (.tyAtom :: .afterColon :: ks, st) (.defEnd :: ks, st') ∧ StarN n' (.defEnd :: ks, st') ([], fin) ∧
     st'.vals = [lp] ∧ st'.defs = st.defs ∧ st'.out = st.out ∧ st'.cur.name = name ∧ st'.cur.loop = true ∧
