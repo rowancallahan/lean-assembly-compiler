@@ -252,14 +252,14 @@ theorem okBody {K : SC} {D : List Sig} (hK : KD K D) {ps : List Kd} {m : Nat} {e
 /-- **E's side conditions for every def of a parsed program**: at def `i`'s frame (`K.p` = npw, `K.nl` = nslots, the
 callees = the earlier defs, `K.q` = nres), the body satisfies `OkV` and has width `nres`; also `npw ≤ nslots`. -/
 theorem parsed_ok {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (i : Nat) (d : DefA) (hd : p[i]? = some d)
-    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i) (hq : K.q = d.nres)
-    (hc : ∀ j < i, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
+    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i + 1) (hq : K.q = d.nres)
+    (hc : ∀ j < i + 1, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
     OkV K d.body ∧ wd K d.body = d.nres ∧ d.npw ≤ d.nslots := by
   obtain ⟨sigs, hl, ht, -⟩ := refParse_ty h
   have hil : i < sigs.length := by rw [hl]; exact (List.getElem?_eq_some_iff.1 hd).1
   obtain ⟨sg, hsg⟩ : ∃ sg, sigs[i]? = some sg := ⟨_, List.getElem?_eq_getElem hil⟩
   obtain ⟨h1, h2, h3, h4⟩ := ht i d sg hd hsg
-  have hK : KD K (sigs.take i) := by
+  have hK : KD K (sigs.take (i + 1)) := by
     intro j sgj hj
     rw [List.getElem?_take] at hj
     split at hj
@@ -343,8 +343,8 @@ theorem rd_body {D : List Sig} {ps : List Kd} {m : Nat} {e : Nd} {ks : List Kd}
 
 /-- **the parser's per-def facts for E's `gen_top`**: scoping `ScV`, reads ⊆ parameters, npw ≤ nslots (plus `OkV`) -/
 theorem parsed_sc {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (i : Nat) (d : DefA) (hd : p[i]? = some d)
-    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i) (hq : K.q = d.nres)
-    (hc : ∀ j < i, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
+    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i + 1) (hq : K.q = d.nres)
+    (hc : ∀ j < i + 1, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
     ScV K d.body ∧ (∀ j, Templates.rd d.body j → j < d.npw) ∧ d.npw ≤ d.nslots := by
   obtain ⟨o1, -, o3⟩ := parsed_ok h i d hd K hp hn hi hq hc
   refine ⟨sc_of_okV K _ o1, ?_, o3⟩
