@@ -91,6 +91,8 @@ nano accepts programs that Lean's offside rules reject (a known strictness gap, 
 column, or a line-start flag), and a check in Dsg's match desugaring (every later arm's `|` at column ≥ the first's);
 lexer + desugar proofs. Survey the other offside rules in the same family (application arguments `colGt`, `fun`/`let`
 bodies, `if`/`match` continuations, `where`) and include those nano can violate.
+Survey and design: Testing/notes/G5_DESIGN.md §16 (rules R1' and R2; probes: Testing/nano/v2self/fuzz/layout_probe.sh,
+8 GAPs on 952af5d5).
 
 # Standing decisions (from the owner)
 

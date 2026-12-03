@@ -465,3 +465,46 @@ Clean build (rm -rf Main/.lake/build), rc3, con-leche 3b37939f, no local patches
   PreOk true.
 - JointCloseSail: not built (frozen).
 => MAIN CHECKS complete with no FAIL. Still open after merge: nk_fe.sh on a depfree + g5 merge (coordinator).
+
+## 16. LAYOUT strictness: survey and design (WIP, keep_round1_layout, 2026-12-03 HALT-2)
+Coordinator task: nano must reject what Lean's offside (layout) rules reject. Base: keep_round1_fuzzfix @ 952af5d5
+(the TYPE strictness, which awaits S5 and then merges).
+
+### Survey (Testing/nano/v2self/fuzz/layout_probe.sh: 13 probes, 8 GAPs = nano accepts, Lean rejects)
+Two Lean rules, both plain column checks (Lean/Parser: `checkColGt`, `many1Indent` = `withPosition` + `checkColGe`):
+- **R1 (colGt against the command)**: inside a def, a token that starts a line at a column ≤ the column of the def's first
+  token (`def`, or its `@[…]` / `private` prefix) ends the def's term in Lean wherever an application argument or
+  a match alternative's right-hand side continues. GAPs: an application argument (call or prim) at column 0, or at an
+  indented def's own column; an arm's right-hand side at column 0; an arm `|` at column 0. Parentheses reset the
+  position (`( h\na )` is fine in Lean). Lean accepts `then`, `else`, an infix operator, a let body and a fuel def's
+  arms at column 0.
+- **R2 (many1Indent of match alternatives)**: every later `|` of a term-level `match` must be at a column ≥ its first
+  `|` (also inside parentheses; also an inner match's arms against the inner first `|`). GAPs: `| 1 => 2\n | _ => 3` with
+  the second `|` left of the first; nested matches likewise. A `|` right of the first is fine.
+
+### Proposed rules (only reject more)
+- **R1' (simple, narrower than Lean)**: in a def, every line's first token (outside comments) is at a column > the def's
+  first-token column, except the next def's own header. This also rejects Lean-valid `then` / `else` / operators /
+  fuel-def arms at column 0, which no existing program writes: self_S, self_A, examples, edge, align kernels and nk
+  (26 files, scanned 2026-12-03) have no line of a def body at or left of the def's column.
+- **R2**: per term-level match, the arms' `|` columns are ≥ the first arm's `|` column (match nesting by parentheses
+  and by greedy inner matches, exactly as Dsg desugars them).
+
+### Design
+- Columns: LexSpec / Lex2 drop trivia today. Plan: a pre-pass on the raw bytes, `layOk : List UInt8 → Bool`
+  (trusted spec in a new Nano/Lexer/LaySpec.lean, a conjunct of `LexesD`), and its C twin run before `s10`.
+  It tracks the line start and the column of every non-trivia token (skipping `--` and nested `/- -/`), the current
+  def's first-token column (a line starting with `def` / `@[` / `private`), the paren depth, and a stack of open
+  matches (paren depth, first-`|` column); a `|` belongs to the innermost open match at its depth; `)` closes the
+  matches opened inside it. R1': a line-start token at column ≤ the def column that is not a def header → reject.
+  R2: a `|` left of its match's first `|` → reject.
+- Alternative (smaller trusted surface, larger change): Lex2 emits line-start columns as token annotations and Dsg
+  checks R2 where it already matches arms. Rejected for now: it changes the token stream that every parser proof sees.
+- Proofs: the C pre-pass against LaySpec (a byte scanner, like Lex2Sound but without tokens); the headline statements
+  are unchanged (pOf gains a conjunct, like numOkP).
+- Generator: fuzz_syntax already indents after every line break past every `match` / `|` column (first-line prefix
+  included since 56b54fd3), so its programs satisfy R1' and R2; add a mutant family that breaks R1'/R2 on purpose.
+
+### State at the 23:55 UTC timebox
+Survey and design only; no C, spec or proof change yet. Next: LaySpec + C pre-pass + the acceptance check (all 26 files
+still accepted) + layout_probe GAPs 0, then proofs.
