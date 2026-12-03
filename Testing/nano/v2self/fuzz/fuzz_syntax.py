@@ -138,20 +138,26 @@ def rn(e, new, tail, cnt):
         return out + rn(cbody, new, True, cnt) + [")"]
 
 # nano rejects an operator tree (bin/chain nodes, parentheses ignored) holding both a shift and a literal or untyped
-# leaf, e.g. `97 / ((c <<< 2) + i)` (both sides of a comparison form one tree): in such a tree the shifts become `&&&`
+# leaf, e.g. `97 / ((c <<< 2) + i)`, also a shift inside a leaf (`if` branches, call arguments: NumSpec.reach; both sides
+# of a comparison form one tree): in such a tree every shift becomes `&&&`
 SH = ("<<<", ">>>")
+def hasSh(e):   # a shift anywhere below (nano's NumSpec.reach)
+    if not isinstance(e, tuple): return False
+    if (e[0] == "bin" and e[1] in SH) or (e[0] == "chain" and any(o in SH for o in e[2])): return True
+    return any(hasSh(x) if isinstance(x, tuple) else (isinstance(x, list) and any(hasSh(y) for y in x)) for x in e)
 def scan(e):
     if e[0] == "bin" and e[1] in SH: return (True, False)
     ps = [e[2], e[3]] if e[0] == "bin" else e[1]
     sh, un = e[0] == "chain" and any(o in SH for o in e[2]), False
     for x in ps:
-        a, b = scan(x) if x[0] in ("bin", "chain") else (False, x[0] == "lit" or not typed(x))
+        a, b = scan(x) if x[0] in ("bin", "chain") else (hasSh(x), x[0] == "lit" or not typed(x))
         sh, un = sh or a, un or b
     return sh, un
-def strip(e):
-    if e[0] not in ("bin", "chain"): return e
+def strip(e):   # every shift below becomes `&&&`
+    if not isinstance(e, tuple): return e
     if e[0] == "bin": return ("bin", "&&&" if e[1] in SH else e[1], strip(e[2]), strip(e[3]))
-    return ("chain", [strip(x) for x in e[1]], ["&&&" if o in SH else o for o in e[2]])
+    if e[0] == "chain": return ("chain", [strip(x) for x in e[1]], ["&&&" if o in SH else o for o in e[2]])
+    return tuple(strip(x) if isinstance(x, tuple) else ([strip(y) for y in x] if isinstance(x, list) else x) for x in e)
 def deshift(e):
     if not isinstance(e, tuple): return e
     if e[0] in ("bin", "chain") and all(scan(e)): e = strip(e)
