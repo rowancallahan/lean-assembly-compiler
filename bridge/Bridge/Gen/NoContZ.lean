@@ -359,20 +359,20 @@ theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
   | .loc _ _, _, _ => by simp [ncs]
   | .nil _, _, _ => by simp [ncs]
   | .bin _ a b, h, h' => by
-    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
     simp [ncs, ncs_of hnm a h.1 h'.1, ncs_of hnm b h.2 h'.2]
   | .ite _ a b t e, h, h' => by
-    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
     simp [ncs, ncs_of hnm a h.1.1.1 h'.1.1.1, ncs_of hnm b h.1.1.2 h'.1.1.2, ncs_of hnm t h.1.2 h'.1.2,
       ncs_of hnm e h.2 h'.2]
   | .letE _ _ _ v b, h, h' => by
-    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
     simp [ncs, ncs_of hnm v h.1 h'.1, ncs_of hnm b h.2 h'.2]
   | .pair cs, h, h' => by
-    simp only [noCont, Na.erase, callsLt] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt] at h h'
     simpa [ncs] using ncsL_of hnm cs h h'
   | .call i as, h, h' => by
-    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true, decide_eq_true_eq] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true, decide_eq_true_eq] at h h'
     simp only [ncs, Bool.and_eq_true]
     refine ⟨?_, ncsL_of hnm as h h'.2⟩
     unfold ncalls
@@ -380,10 +380,10 @@ theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
     · rfl
     · simpa using hnm i d h'.1 hd
   | .prim _ as, h, h' => by
-    simp only [noCont, Na.erase, callsLt] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt] at h h'
     simpa [ncs] using ncsL_of hnm as h h'
   | .loop z s, h, h' => by
-    simp only [noCont, Na.erase, callsLt, Bool.and_eq_true] at h h'
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
     simp [ncs, ncs_of hnm z h.1 h'.1, ncs_of hnm s h.2 h'.2]
   | .cont _, h, _ => by simp [noCont] at h
 theorem ncsL_of {cx : ExprSpec.Cx} {k : Nat}
@@ -391,7 +391,7 @@ theorem ncsL_of {cx : ExprSpec.Cx} {k : Nat}
     ∀ bs : List Na, noContL bs = true → NanoMain.callsLtL k (Na.eraseL bs) = true → ncsL cx bs = true
   | [], _, _ => by simp [ncsL]
   | a :: as, h, h' => by
-    simp only [noContL, Na.eraseL, callsLtL, Bool.and_eq_true] at h h'
+    simp only [noContL, Na.eraseL, NanoMain.callsLtL, Bool.and_eq_true] at h h'
     simp [ncsL, ncs_of hnm a h.1 h'.1, ncsL_of hnm as h.2 h'.2]
 end
 
@@ -462,7 +462,7 @@ theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emit
   refine ⟨ds, di, nat, b, e3, fun z s hb => ?_⟩
   have hz := e4 z s hb
   subst hb
-  have hso := ParSpec.pDefs_selfOK _ _ _ _ _ hpd j da hda
+  have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd j da hda
   simp only [List.length_nil, Nat.zero_add] at hso
   have hlt : NanoMain.callsLt j z.erase = true := by
     simp only [Na.erase] at hera
