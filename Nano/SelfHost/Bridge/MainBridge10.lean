@@ -384,6 +384,8 @@ theorem node_call (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
           · have e2 := hCh1 _ hσ fun t l' kt ct et hq => hx' ⟨t, l', kt, ct, et, hq⟩
             rw [hn] at e2; rw [← e2] at hσ; cases hσ
         · exact (oa j' l' u hPj hv hu').2 hσ
-    · cases hc
+    · split at hc
+      · rename_i hsR; rw [hW.1] at hsR; cases hsR
+      · cases hc
 
 end NanoMain

@@ -219,6 +219,11 @@ def inps (bs : Bs) : List Ps → Option (List X)
   | .inp :: ps => do some ((← inpX bs) :: (← inps bs ps))
   | _ => none
 
+/-- G5: the fuel argument of a non-tail self-call is `LOCAL 0 1` -/
+def isFuel0 : Na → Bool
+  | .loc 0 1 => true
+  | _ => false
+
 mutual
 /-- emit `e` at expected shape `exp` (none: no expected type, as for a `let` value): the Expr and the shape of its
 value (none for a CONTINUE). Every typing / slot fact the correctness proof uses is CHECKED here (none = reject):
@@ -274,12 +279,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     if nameS d.name = cx.self.1 then
       -- G5: a non-tail self-call of a fuel loop, `CALL self (LOCAL 0 1, args..)`: the X of a CONTINUE, as a value
       if cx.loop = false then none else
-      match as with
-      | .loc 0 1 :: rest => do
-        let fi ← findB (fun b => b.2 == .fuel) bs
-        let xs ← args cx bs cx.self.2 rest
-        some (apps (.c cx.self.1 []) (.bv fi :: xs), some cx.res)
-      | _ => none
+      emitSelf cx bs as
     else
     let xs ← args cx bs d.params as
     some (apps (.c (nameS d.name) []) xs, some d.res)
@@ -316,6 +316,14 @@ def args (cx : Cx) (bs : Bs) : List Ps → List Na → Option (List X)
       if sx ≠ some (psSh p) then none else
       some (List.replicate n ix ++ x :: (← args cx bs ps' as))
     | (_, []) => none
+/-- G5: a non-tail self-call `CALL self (LOCAL 0 1, args..)` (the fuel slot first): the X of a CONTINUE, as a value -/
+def emitSelf (cx : Cx) (bs : Bs) : List Na → Option (X × Option Sh)
+  | [] => none
+  | a0 :: rest =>
+    if isFuel0 a0 = false then none else do
+    let fi ← findB (fun b => b.2 == .fuel) bs
+    let xs ← args cx bs cx.self.2 rest
+    some (apps (.c cx.self.1 []) (.bv fi :: xs), some cx.res)
 end
 
 /-- parameter binders from slot `s` -/
