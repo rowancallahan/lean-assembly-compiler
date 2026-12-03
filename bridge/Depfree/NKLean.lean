@@ -5,7 +5,7 @@ gen_leannk.py on 4.35.0-rc3, as `ExprLeanC.defs` for C; TRUSTED step of EXPR.md 
 re-runs `emitXs` stage by stage (one check of the whole run exceeds memory): lex (chunk by chunk, `NKLex`),
 desugar (identity, C's `ds_id`), tokens, one `pDef` step
 per def (`chkDef`, chained by C's `SrcLink.pDefs_step`), the numeral check, the emitter and the final checks. -/
-import Depfree.NKStages
+import Depfree.NKEmit
 import Depfree.NKLex
 import Nano.Lexer.DsTok
 import Nano.Lexer.MainTokWF
@@ -14,173 +14,6 @@ set_option maxHeartbeats 0
 set_option Elab.async false  -- one kernel check at a time (memory), as Nano/Expr/CLean.lean
 namespace ExprLeanNK
 open ParSpec ExprSpec SrcLink NanoMain
-
-def D0 : List DefI := []
-def D1 : List DefI := D0 ++ [di0]
-def D2 : List DefI := D1 ++ [di1]
-def D3 : List DefI := D2 ++ [di2]
-def D4 : List DefI := D3 ++ [di3]
-def D5 : List DefI := D4 ++ [di4]
-def D6 : List DefI := D5 ++ [di5]
-def D7 : List DefI := D6 ++ [di6]
-def D8 : List DefI := D7 ++ [di7]
-def D9 : List DefI := D8 ++ [di8]
-def D10 : List DefI := D9 ++ [di9]
-def D11 : List DefI := D10 ++ [di10]
-def D12 : List DefI := D11 ++ [di11]
-def D13 : List DefI := D12 ++ [di12]
-def D14 : List DefI := D13 ++ [di13]
-def D15 : List DefI := D14 ++ [di14]
-def D16 : List DefI := D15 ++ [di15]
-def D17 : List DefI := D16 ++ [di16]
-def D18 : List DefI := D17 ++ [di17]
-def D19 : List DefI := D18 ++ [di18]
-def D20 : List DefI := D19 ++ [di19]
-def D21 : List DefI := D20 ++ [di20]
-def D22 : List DefI := D21 ++ [di21]
-def D23 : List DefI := D22 ++ [di22]
-def D24 : List DefI := D23 ++ [di23]
-def D25 : List DefI := D24 ++ [di24]
-def D26 : List DefI := D25 ++ [di25]
-def D27 : List DefI := D26 ++ [di26]
-def D28 : List DefI := D27 ++ [di27]
-def D29 : List DefI := D28 ++ [di28]
-def D30 : List DefI := D29 ++ [di29]
-def D31 : List DefI := D30 ++ [di30]
-def D32 : List DefI := D31 ++ [di31]
-def D33 : List DefI := D32 ++ [di32]
-def D34 : List DefI := D33 ++ [di33]
-def D35 : List DefI := D34 ++ [di34]
-def D36 : List DefI := D35 ++ [di35]
-def D37 : List DefI := D36 ++ [di36]
-def D38 : List DefI := D37 ++ [di37]
-def D39 : List DefI := D38 ++ [di38]
-def D40 : List DefI := D39 ++ [di39]
-def D41 : List DefI := D40 ++ [di40]
-def D42 : List DefI := D41 ++ [di41]
-def D43 : List DefI := D42 ++ [di42]
-def D44 : List DefI := D43 ++ [di43]
-def D45 : List DefI := D44 ++ [di44]
-def D46 : List DefI := D45 ++ [di45]
-def D47 : List DefI := D46 ++ [di46]
-def D48 : List DefI := D47 ++ [di47]
-def D49 : List DefI := D48 ++ [di48]
-def D50 : List DefI := D49 ++ [di49]
-def D51 : List DefI := D50 ++ [di50]
-def D52 : List DefI := D51 ++ [di51]
-def D53 : List DefI := D52 ++ [di52]
-def D54 : List DefI := D53 ++ [di53]
-def D55 : List DefI := D54 ++ [di54]
-def D56 : List DefI := D55 ++ [di55]
-def D57 : List DefI := D56 ++ [di56]
-def D58 : List DefI := D57 ++ [di57]
-def D59 : List DefI := D58 ++ [di58]
-def D60 : List DefI := D59 ++ [di59]
-def D61 : List DefI := D60 ++ [di60]
-def D62 : List DefI := D61 ++ [di61]
-def D63 : List DefI := D62 ++ [di62]
-def D64 : List DefI := D63 ++ [di63]
-def D65 : List DefI := D64 ++ [di64]
-def D66 : List DefI := D65 ++ [di65]
-def D67 : List DefI := D66 ++ [di66]
-def D68 : List DefI := D67 ++ [di67]
-def D69 : List DefI := D68 ++ [di68]
-def D70 : List DefI := D69 ++ [di69]
-def D71 : List DefI := D70 ++ [di70]
-def D72 : List DefI := D71 ++ [di71]
-def D73 : List DefI := D72 ++ [di72]
-def D74 : List DefI := D73 ++ [di73]
-def D75 : List DefI := D74 ++ [di74]
-def D76 : List DefI := D75 ++ [di75]
-def D77 : List DefI := D76 ++ [di76]
-def D78 : List DefI := D77 ++ [di77]
-def D79 : List DefI := D78 ++ [di78]
-def D80 : List DefI := D79 ++ [di79]
-def D81 : List DefI := D80 ++ [di80]
-def D82 : List DefI := D81 ++ [di81]
-def L82 : List DefA := []
-def L81 : List DefA := da81 :: L82
-def L80 : List DefA := da80 :: L81
-def L79 : List DefA := da79 :: L80
-def L78 : List DefA := da78 :: L79
-def L77 : List DefA := da77 :: L78
-def L76 : List DefA := da76 :: L77
-def L75 : List DefA := da75 :: L76
-def L74 : List DefA := da74 :: L75
-def L73 : List DefA := da73 :: L74
-def L72 : List DefA := da72 :: L73
-def L71 : List DefA := da71 :: L72
-def L70 : List DefA := da70 :: L71
-def L69 : List DefA := da69 :: L70
-def L68 : List DefA := da68 :: L69
-def L67 : List DefA := da67 :: L68
-def L66 : List DefA := da66 :: L67
-def L65 : List DefA := da65 :: L66
-def L64 : List DefA := da64 :: L65
-def L63 : List DefA := da63 :: L64
-def L62 : List DefA := da62 :: L63
-def L61 : List DefA := da61 :: L62
-def L60 : List DefA := da60 :: L61
-def L59 : List DefA := da59 :: L60
-def L58 : List DefA := da58 :: L59
-def L57 : List DefA := da57 :: L58
-def L56 : List DefA := da56 :: L57
-def L55 : List DefA := da55 :: L56
-def L54 : List DefA := da54 :: L55
-def L53 : List DefA := da53 :: L54
-def L52 : List DefA := da52 :: L53
-def L51 : List DefA := da51 :: L52
-def L50 : List DefA := da50 :: L51
-def L49 : List DefA := da49 :: L50
-def L48 : List DefA := da48 :: L49
-def L47 : List DefA := da47 :: L48
-def L46 : List DefA := da46 :: L47
-def L45 : List DefA := da45 :: L46
-def L44 : List DefA := da44 :: L45
-def L43 : List DefA := da43 :: L44
-def L42 : List DefA := da42 :: L43
-def L41 : List DefA := da41 :: L42
-def L40 : List DefA := da40 :: L41
-def L39 : List DefA := da39 :: L40
-def L38 : List DefA := da38 :: L39
-def L37 : List DefA := da37 :: L38
-def L36 : List DefA := da36 :: L37
-def L35 : List DefA := da35 :: L36
-def L34 : List DefA := da34 :: L35
-def L33 : List DefA := da33 :: L34
-def L32 : List DefA := da32 :: L33
-def L31 : List DefA := da31 :: L32
-def L30 : List DefA := da30 :: L31
-def L29 : List DefA := da29 :: L30
-def L28 : List DefA := da28 :: L29
-def L27 : List DefA := da27 :: L28
-def L26 : List DefA := da26 :: L27
-def L25 : List DefA := da25 :: L26
-def L24 : List DefA := da24 :: L25
-def L23 : List DefA := da23 :: L24
-def L22 : List DefA := da22 :: L23
-def L21 : List DefA := da21 :: L22
-def L20 : List DefA := da20 :: L21
-def L19 : List DefA := da19 :: L20
-def L18 : List DefA := da18 :: L19
-def L17 : List DefA := da17 :: L18
-def L16 : List DefA := da16 :: L17
-def L15 : List DefA := da15 :: L16
-def L14 : List DefA := da14 :: L15
-def L13 : List DefA := da13 :: L14
-def L12 : List DefA := da12 :: L13
-def L11 : List DefA := da11 :: L12
-def L10 : List DefA := da10 :: L11
-def L9 : List DefA := da9 :: L10
-def L8 : List DefA := da8 :: L9
-def L7 : List DefA := da7 :: L8
-def L6 : List DefA := da6 :: L7
-def L5 : List DefA := da5 :: L6
-def L4 : List DefA := da4 :: L5
-def L3 : List DefA := da3 :: L4
-def L2 : List DefA := da2 :: L3
-def L1 : List DefA := da1 :: L2
-def L0 : List DefA := da0 :: L1
 
 theorem lx0 : lexAll src0.length src0 = some w0 := by decide +kernel
 theorem nl0 : src0.getLast? = some 10 := by decide +kernel
@@ -624,8 +457,6 @@ theorem s_parse : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (
   have h := ch0 (toks.length + 1 - 83); rw [hG] at h; rw [hF]; exact h
 theorem s_main : D82.getLast?.map isMain = some true := by decide +kernel
 theorem s_num : NumSpec.numOkP L0 = true := by decide +kernel
-theorem s_em : emitAll D82 (L0.map (·.kind)) (L0.map (·.nres)) 0 L0 (sideLets toks, sideNils toks) = some defs := by
-  decide +kernel
 theorem s_names : ((defs.map (·.1)).eraseDups.length ≠ (defs.map (·.1)).length ∨ (defs.map (·.1)).any reserved = true) = False := by
   simp only [eq_iff_iff, iff_false]; decide +kernel
 theorem s_namesB : namesB defs = true := by decide +kernel
