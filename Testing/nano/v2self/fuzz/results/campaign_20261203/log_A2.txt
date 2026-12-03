@@ -1,0 +1,5 @@
+== seed 111
+Counter({'old-rejects': 2224, 'rejected': 495, 'ok': 316, 'accepted': 5})
+lean(strict): 276 valid + 40 G5 + 5 accepted mutants, 963 runs; FAIL 1 {('LAYOUT', 'mut'): 1}
+FAIL ('LAYOUT', 'mut', 214)
+== seed 112

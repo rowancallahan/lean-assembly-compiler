@@ -1,0 +1,15 @@
+== FAM gen seed 311
+gen seed 311: {'ok': 209, 'rejected': 591}; static words ja 198953 ga 197541
+== FAM arith seed 311
+arith seed 311: {'rejected': 563, 'ok': 237}; static words ja 200314 ga 201025
+== FAM calls seed 311
+calls seed 311: {'rejected': 659, 'ok': 141}; static words ja 112452 ga 112875
+== FAM big seed 311
+big seed 311: {'ok': 670, 'rejected': 130}; static words ja 289034 ga 289704
+== FAM gen seed 312
+gen seed 312: {'ok': 214, 'rejected': 586}; static words ja 201316 ga 199823
+== FAM arith seed 312
+arith seed 312: {'rejected': 522, 'ok': 278}; static words ja 239792 ga 240626
+== FAM calls seed 312
+calls seed 312: {'ok': 119, 'rejected': 681}; static words ja 94011 ga 94368
+== FAM big seed 312

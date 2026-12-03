@@ -1,0 +1,31 @@
+== FAM gen seed 301
+gen seed 301: {'rejected': 213, 'ok': 87}; static words ja 28710 ga 28721
+== FAM gen seed 302
+gen seed 302: {'ok': 89, 'rejected': 211}; static words ja 29373 ga 29410
+== FAM arith seed 301
+arith seed 301: {'rejected': 201, 'ok': 99}; static words ja 87883 ga 88180
+== FAM arith seed 302
+arith seed 302: {'rejected': 199, 'ok': 101}; static words ja 88515 ga 88818
+== FAM calls seed 301
+calls seed 301: {'rejected': 259, 'ok': 41}; static words ja 31593 ga 31716
+== FAM calls seed 302
+calls seed 302: {'rejected': 246, 'ok': 54}; static words ja 45212 ga 45374
+== FAM big seed 301
+big seed 301: {'ok': 249, 'rejected': 51}; static words ja 107487 ga 107736
+== FAM big seed 302
+big seed 302: {'ok': 244, 'rejected': 56}; static words ja 105544 ga 105788
+== divrem seed 401
+PASS divu: 3144 pairs (RISC-V = translated A64 = model)
+PASS remu: 3144 pairs (RISC-V = translated A64 = model)
+== divrem seed 402
+PASS divu: 3144 pairs (RISC-V = translated A64 = model)
+PASS remu: 3144 pairs (RISC-V = translated A64 = model)
+== divrem seed 403
+PASS divu: 3144 pairs (RISC-V = translated A64 = model)
+PASS remu: 3144 pairs (RISC-V = translated A64 = model)
+== divrem seed 404
+PASS divu: 3144 pairs (RISC-V = translated A64 = model)
+PASS remu: 3144 pairs (RISC-V = translated A64 = model)
+== divrem seed 405
+PASS divu: 3144 pairs (RISC-V = translated A64 = model)
+PASS remu: 3144 pairs (RISC-V = translated A64 = model)

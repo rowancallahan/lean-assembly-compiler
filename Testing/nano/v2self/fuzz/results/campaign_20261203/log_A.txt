@@ -1,0 +1,12 @@
+== seed 101
+Counter({'old-rejects': 351, 'rejected': 198, 'ok': 89, 'accepted': 2})
+lean(strict): 49 valid + 40 G5 + 2 accepted mutants, 273 runs; FAIL 0 {}
+== seed 102
+Counter({'old-rejects': 346, 'rejected': 197, 'ok': 94, 'accepted': 3})
+lean(strict): 54 valid + 40 G5 + 3 accepted mutants, 291 runs; FAIL 0 {}
+== seed 103
+Counter({'old-rejects': 358, 'rejected': 199, 'ok': 82, 'accepted': 1})
+lean(strict): 42 valid + 40 G5 + 1 accepted mutants, 249 runs; FAIL 0 {}
+== seed 104
+Counter({'old-rejects': 350, 'rejected': 197, 'ok': 90, 'accepted': 3})
+lean(strict): 50 valid + 40 G5 + 3 accepted mutants, 279 runs; FAIL 0 {}

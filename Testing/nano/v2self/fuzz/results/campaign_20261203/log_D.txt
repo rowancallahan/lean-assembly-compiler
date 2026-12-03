@@ -1,0 +1,16 @@
+== native FAM gen seed 501
+gen seed 501: {'ok': 81, 'rejected': 219}; static words rv 315113 a64 283075
+== native FAM gen seed 502
+gen seed 502: {'ok': 73, 'rejected': 227}; static words rv 170863 a64 152233
+== native FAM arith seed 501
+arith seed 501: {'rejected': 196, 'ok': 104}; static words rv 100209 a64 85765
+== native FAM arith seed 502
+arith seed 502: {'ok': 111, 'rejected': 189}; static words rv 113182 a64 96864
+== native FAM calls seed 501
+calls seed 501: {'rejected': 245, 'ok': 55}; static words rv 53704 a64 44040
+== native FAM calls seed 502
+calls seed 502: {'rejected': 248, 'ok': 52}; static words rv 53953 a64 44768
+== native FAM big seed 501
+big seed 501: {'rejected': 44, 'ok': 256}; static words rv 134521 a64 110243
+== native FAM big seed 502
+big seed 502: {'rejected': 49, 'ok': 251}; static words rv 132505 a64 108399

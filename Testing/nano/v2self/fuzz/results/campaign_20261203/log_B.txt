@@ -1,0 +1,6 @@
+== seed 201
+prec_fuzz: 1500 chains, Lean accepts 1073, nano accepts 1028, mismatches 0
+== seed 202
+prec_fuzz: 1500 chains, Lean accepts 1091, nano accepts 1048, mismatches 0
+== seed 203
+prec_fuzz: 1500 chains, Lean accepts 1069, nano accepts 1018, mismatches 0
