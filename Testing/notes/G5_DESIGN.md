@@ -394,3 +394,42 @@ For each: loopCkB, deqB, orig, hd, allSuf, thmOk, kb, ProgCkN, ProgCkE, GenOkF, 
 - pargen.py (pardiff): non-tail self-calls (G5=0: the old generator).
 - examples/fibrec (exp OK, sem OK), native_arm/edge/rec_deep (depth 10^6 correct, 8·10^7 status −1 on RV and A64),
   edge/rec_shapes.
+
+## 14. HANDOFF (HALT-2, 2026-12-03, keep_round1_g5)
+
+### Done and pushed
+- A6 (§13): Par1 (lookahead, no arena rewriting), Own (self rule, defOk rule), regenerated binaries and certificates.
+  Acceptance: identical code on all 27 corpus programs.
+- Proofs green: Cert.Asm/All (`callsAll`), SelfInQuiet, SelfInPath, GenMain, CLean (regenerated LeanC).
+- Layer-2 `ParRun.stepF` for the new Par1.
+- Fuzz: G5 in fuzz_syntax, nanogen and pargen; examples and edge programs.
+- G5Probe re-run, all checks and con-leche accept (§13).
+- No trusted-definition change by HALT-2 (ParSpec, OwnSpec, Sem, ExprSpec untouched; HALT's are in TRUST.md).
+
+### Helpers (Sonnet, created by the coordinator; each pushes its own branch off keep_round1_g5)
+| helper | session | branch | scope |
+|---|---|---|---|
+| G5-B8 | session_01MfKuVbei5pMsNUKdTEgpsE | keep_round1_g5-b8 | OwnP2..30, OwnStage (`o41_sound` unchanged) |
+| G5-B7L2 | session_01MfKuVajx5DtQ3d8dMb82vM | keep_round1_g5-b7l2 | ParRun*, ParTreeOK (Layer 2 + the re-parse lemma) |
+| G5-B7L3 | session_01MfKuVcbGjsctsNHjUkKGV7 | keep_round1_g5-b7l3 | ParInv* up to `ParInv.parserSound` (depends on b7l2) |
+| G5-B13b | (requested) | keep_round1_g5-b13b | bridge NoFuel/EmitScope/Ann self branch + downstream |
+
+### Remaining steps
+1. Merge the four helper branches into keep_round1_g5 as they go green.
+   - Check after each: root `lake build` (all of it builds here; the Sail RV model is at ../deps), Main/
+     `lake build Joint JointLean`, and no sorry.
+2. `ROOT=1 Testing/scripts/main_checks.sh /tmp/mc` (ARM=1 too if S5's JointCloseDM builds here). Record PASS lines in
+   FINAL_STATUS-style notes; then the coordinator merges.
+   - Note for main_checks' fuzz step: SEED 20261203. The G5 family runs by default (NG=40).
+   - `fuzz_syntax.py` needs B2_main = B2_new for G5 programs (main_checks copies the same B2).
+3. Also re-run selfhost_gate.sh (main_checks runs it) after any helper touches C's source. None should: their briefs
+   forbid it.
+4. After G5 lands: DEPFREE's nk_fe.sh on a depfree+g5 merge (the coordinator schedules it).
+
+### Gotchas found
+- Own: C's own walk must pass its own ownership check. Don't reuse a buffer after passing it to a call (o32/o33
+  first drafts). Bind `bget` reads before a consuming `bset` in the same argument list.
+- Par1: v205 walks sibling links (field 7), valid only after the node is built (v5).
+- `fuzz_syntax`: `^^^` is not nano syntax. `let` inside an operand is rejected by Gen (pre-existing).
+- A loop's step arm without any self-call is rejected by Gen (pre-existing).
+- SelfInPath hard-codes def indices; recompute with the name map (old self_S vs new) after any C change.
