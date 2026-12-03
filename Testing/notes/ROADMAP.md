@@ -3,6 +3,25 @@
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
 "Needs" = what the compiler lacks today (see `Testing/notes/ARRAYS.md` for the current language).
 
+## CONSOLIDATION PHASE (owner, 2026-12-03): STOP adding, cut down first
+The project expanded too far. Until the owner says otherwise:
+- SIMPLIFY ONLY. Keep the headline theorem statements and the definitions they mention unchanged. Every step must pass the MAIN CHECKS (headline theorems + std axioms + leanchecker; self-hosting; light fuzz; front-end comparison), with the same speed or better.
+- NO new features and NO memory work until the steps below are done.
+- Before any big work beyond simplifying (memory, new language features), MOVE THE STATEMENT DEFINITIONS INTO Spec/. The owner must be present for this. Today the headline theorem (Main/Joint.lean `nano_theorem`) uses definitions outside Spec/:
+  - emitXs (Nano/Expr/ExprSpec.lean);
+  - NoCap (Nano/Expr/Entry.lean, via pOf/Sem);
+  - Finishes (Nano/Expr/EntrySrc.lean);
+  - PreludeOk / envClose (bridge/Bridge/Close/Final.lean);
+  - EmittedModel / MainDenotes (Main/Joint.lean).
+  Machine, StartCorrect, CompileCorrect and memoryNeeded are already in Spec/.
+  Before the move, shrink what moves. E.g. the NoCap lemma (prove NoCap ↔ a small NoCap' so pOf's 67k-line closure leaves the statement; swap it in during the move), and characterising lemmas for envClose.
+- TARGET SIZE: about 50k lines of code + 50k lines of proof, at most 100k + 100k. Baseline 2026-12-03 (green cb67d6f1), 1.03M .lean lines:
+  - 593k: frozen Sail ARM model (generated, keep but move out of the main tree; Sail RISC-V stays in its deps repo);
+  - ~105k: generated data;
+  - ~87k: Legacy (still imported by 288 Testing files);
+  - ~248k: hand-written.
+- Plan: (1) converge the pending branches through the gates and prune stale branches; (2) measure the baselines (export size, build time, lines by kind); (3) shrink, guided by Testing/notes/SIMPLIFY_AUDIT.md: generated data out of the statement closures, legacy/parked modules, duplicate layers; (4) organize below the top-level folders and consolidate the notes; (5) with the owner, redo Spec/; (6) then resume features.
+
 ## END GOAL (owner, 2026-12-03): the self-checking loop
 1. nano's compiler compiles itself (fixed point B3 = B2): DONE.
 2. that self-compiled compiler compiles the checker `nk` (b2_nk.sh): DONE.
