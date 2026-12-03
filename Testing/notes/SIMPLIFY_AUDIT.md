@@ -279,4 +279,49 @@ EntrySrc.lean; statements unchanged. Not implemented (kept to three commits); es
 
 ## Implemented on this branch
 
-See the commit list in the final section of this file (filled after verification).
+Each is proof-only or module-structure-only; no Spec/ change; no headline statement changed.
+
+| commit | change | verified |
+|---|---|---|
+| c52fce3 | `natPin`/`natPin_of` moved from `Bridge.Main` to new `bridge/Bridge/Real/NatPin.lean`; `Bridge.General`, `Bridge.GenMain`, `Bridge.Gen.Check` import `Bridge.Main`'s imports minus `Data.DsM`; `Bridge.Main` imports `NatPin`; `"Bridge.Real.NatPin"` added to `BridgeReal` roots in bridge/lakefile.toml | Main/: `lake build Joint` rc 0 (1044 jobs); `lake build Bridge.Main` rc 0 |
+| 6f744ab | Main/Joint.lean: new lemma `denotesMainV_of`; the 3-line `obtain/obtain/exact` block repeated in 6 proofs replaced by it | `lake build Joint` rc 0 with Joint.lean at this commit |
+| d5f47a3 | Main/Joint.lean: `nano_close_ckN` / `nano_close_loaded_ckN` moved before their `_ck` twins; `_ck` proofs are now `nano_close_ckN … (Close.progCkN_of_emit hemit hprog)` | `lake build Joint` rc 0 |
+
+At d5f47a3, `#print axioms` gives `[propext, Classical.choice, Quot.sound]` for `Joint.nano_theorem`,
+`nano_theorem_loaded`, `nano_correct`, `nano_close`, `nano_close_loaded`, `nano_close_ck`, `nano_close_ckN`,
+`nano_correct_lean`.
+
+NOT run on this branch (so not claimed): `lake build BridgeReal` inside bridge/ (the lakefile root addition is
+untested there; Main/ builds the same sources through the `Bridge.+` glob), the root targets (Spec, NanoBase, NanoSelf,
+Arm), `JointCloseDM` (needs the ARM deps), Testing/denotes_real files that import `Bridge.Main` (CheckNano, CheckLam,
+GenE2E, CheckNanoS: they still get `natPin` through `Bridge.Main`'s import of `NatPin`, not compiled here),
+con-leche `--verified` on the export, main_checks.sh. `leanchecker --fresh Joint`: see below.
+The three commits were pushed before the build finished (commit messages say "verification in progress"); the results
+above were obtained afterwards on the same tree.
+
+## Build timings (measured, this session, 4 cores)
+
+`lake build Joint` in Main/ after the `natPin` split, from an empty Main/.lake/build except ~190 Nano modules already
+built: 13m26 wall, 1044 jobs, includes con-leche. Slowest modules (seconds, lake's per-module time):
+
+| s | module |
+|--:|---|
+| 80 | Bridge.GenBits |
+| 67 | Bridge.Gen.InferN.Lit |
+| 59 | ConLeche.Verify.Cached.DiscC5 |
+| 48 | Nano.Lexer.Lex2Sound |
+| 43 | ConLeche.Frontend.Scan.Equiv |
+| 42 | ConLeche.Verify.PairM |
+| 36 | Bridge.Close.NTr |
+| 36 | Nano.Parser.ParSpecTail |
+| 36 | ConLeche.Model.InstallRun |
+| 29 | Bridge.Close.LoopNoCEmit |
+| 26 | Bridge.GenIte |
+| 25 | Bridge.Close.Prefix |
+| 15 | Bridge.Typed, Bridge.Gen.RenProg, Nano.Parser.ParRunNames |
+| 14 | Bridge.Gen.IteThmsOk, Gen.InferN.Ite, Gen.Calls, Nano.Parser.ParRunWFStep |
+
+`Bridge.Real.Data.DsM` 23 s + `Bridge.Main` 6.4 s: the build time the split removes from `lake build Joint` (the
+larger effect is on the export / leanchecker / con-leche input size, not measured before vs after).
+First things to look at: `Bridge.GenBits` (80 s) and `Gen.InferN.Lit` (67 s) are 147 s of a ~13 min build; no profile
+was taken, so the cause (kernel `decide` vs `simp`) is not established here.
