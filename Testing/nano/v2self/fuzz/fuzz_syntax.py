@@ -17,7 +17,8 @@ D, SEED, NV, NM = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[
 NG = int(sys.argv[5]) if len(sys.argv) > 5 else int(os.environ.get("NG", "40"))   # G5 recursive programs
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 LITS = [0, 1, 2, 3, 5, 7, 10, 48, 57, 65, 97, 255, 256, 1000, 18446744073709551615]
-OPS = ["+", "-", "*", "&&&", "|||", "<<<", ">>>"]
+OPS = ["+", "-", "*", "&&&", "|||", "<<<", ">>>", "^^^", "/", "%"]
+# an unparenthesized chain `a op b op c ...`: both compilers must parse it with Lean's precedence (the Lean copy is the oracle)
 
 # ---------------- AST: ("lit",n) ("var",v) ("bin",op,a,b) ("if",cmp,a,b,t,e) ("let",v,val,body) ("call",f,[args])
 #                       ("match",scrut,arms,catch) arms=[(lit,body)] catch=("wild",body)|("var",v,body)
@@ -33,10 +34,19 @@ class G:
         if nm and k >= 0.68: k = 0.3
         if d <= 0 or k < 0.18:
             return ("var", r.choice(vs)) if vs and r.random() < 0.6 else ("lit", r.choice(LITS))
+        if k < 0.38 and r.random() < 0.35:
+            es, ops = [s.expr(d - 2, vs, defs, nm)], []
+            for _ in range(r.randint(2, 4)):
+                op = r.choice(OPS); ops.append(op)
+                es.append(("lit", r.randrange(64)) if op in ("<<<", ">>>") else
+                          ("lit", 0) if op in ("/", "%") and r.random() < 0.3 else s.expr(d - 2, vs, defs, nm))
+            if not typed(("chain", es, ops)): es[0] = s.pin(es[0], vs)
+            return ("chain", es, ops)
         if k < 0.38:
             op, a, b = r.choice(OPS), s.expr(d - 1, vs, defs, nm), s.expr(d - 1, vs, defs, nm)
             if op in ("<<<", ">>>"): b = ("lit", r.randrange(64))  # S shifts by literal amounts only
-            if op in ("<<<", ">>>", "&&&", "|||") and not typed(a) and not typed(b): a = s.pin(a, vs)  # Lean: no Nat default
+            if op in ("/", "%") and r.random() < 0.3: b = ("lit", 0)  # x/0 = 0, x%0 = x
+            if op in ("<<<", ">>>", "&&&", "|||", "^^^") and not typed(a) and not typed(b): a = s.pin(a, vs)  # Lean: no Nat default
             return ("bin", op, a, b)
         if k < 0.50: return ("if", r.choice(["==", "<"]), s.pin(s.expr(d - 1, vs, defs, nm), vs), s.pin(s.expr(d - 1, vs, defs, nm), vs),
                              s.expr(d - 1, vs, defs, nm), s.expr(d - 1, vs, defs, nm))
@@ -55,7 +65,7 @@ class G:
             v = s.fresh("w"); c = ("var", v, s.expr(d - 1, vs + [v], defs, nm))
         return ("match", s.pin(s.expr(d - 1, vs, defs, True), vs), arms, c)
 
-def simple(e): return e[0] in ("lit", "var", "bin", "call")
+def simple(e): return e[0] in ("lit", "var", "bin", "chain", "call")
 
 def typed(e):
     """Lean infers UInt64 for e without an expected type (a literal-only term would default to Nat)"""
@@ -64,6 +74,7 @@ def typed(e):
     if t == "bin":
         if e[1] in ("<<<", ">>>"): return typed(e[2])
         return typed(e[2]) or typed(e[3])
+    if t == "chain": return any(typed(x) for j, x in enumerate(e[1]) if j == 0 or e[2][j - 1] not in ("<<<", ">>>"))
     if t == "if": return typed(e[4]) or typed(e[5])
     if t == "let": return typed(e[3])
     if t == "match": return any(typed(b) for _, b in e[2]) or typed(e[3][1] if e[3][0] == "wild" else e[3][2])
@@ -78,6 +89,10 @@ def rn(e, new, tail, cnt):
     if t == "lit": return [str(e[1])]
     if t == "var": return [e[1]]
     if t == "bin": return ["("] + A(rn(e[2], new, False, cnt)) + [e[1]] + A(rn(e[3], new, False, cnt)) + [")"]
+    if t == "chain":
+        out = ["("] + A(rn(e[1][0], new, False, cnt))
+        for op, x in zip(e[2], e[1][1:]): out += [op] + A(rn(x, new, False, cnt))
+        return out + [")"]
     if t == "if":
         return ["(", "if"] + A(rn(e[2], new, False, cnt)) + [e[1]] + A(rn(e[3], new, False, cnt)) + ["then"] + \
                rn(e[4], new, True, cnt) + ["else"] + rn(e[5], new, True, cnt) + [")"]
@@ -304,7 +319,7 @@ def case_mut(i):
     r["res"] = "accepted"; r["outs"] = outs; return r
 
 # ---------------- G5: recursive fuel loops (non-tail self-calls), from templates with random constants / operators / fuel
-G5OPS = ["+", "-", "*", "&&&", "|||"]
+G5OPS = ["+", "-", "*", "&&&", "|||", "^^^", "/", "%"]
 def g5_program(rng, ns):
     k = lambda: rng.choice(LITS); op = lambda: rng.choice(G5OPS)
     small = lambda: rng.choice([0, 1, 2, 3, 5, 8, 11])            # fuel: 0/1/2 run out of fuel early (zero arm)

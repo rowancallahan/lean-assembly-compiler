@@ -249,7 +249,7 @@ theorem rep_set3 {h ts : Buf} {st : St} {fs : List Frame} {q : UInt64} {toks' : 
 /-! ## operator tables: `y8` / `y10` = `opInfo` -/
 theorem op_corr (t : UInt64) :
     (y8 t = 0 ∧ opInfo t.toNat = none) ∨
-    ∃ op p, opInfo t.toNat = some (op, p) ∧ y8 t = op.toUInt64 ∧ y10 t = p.toUInt64 ∧ 1 ≤ op ∧ op ≤ 7 ∧ p ≤ 75 ∧
+    ∃ op p, opInfo t.toNat = some (op, p) ∧ y8 t = op.toUInt64 ∧ y10 t = p.toUInt64 ∧ 1 ≤ op ∧ op ≤ 10 ∧ p ≤ 75 ∧
       ((op = 6 ∨ op = 7) ↔ (t = 28 ∨ t = 29)) := by
   by_cases e27 : t = 27; · subst e27; right; exact ⟨5, 55, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
   by_cases e26 : t = 26; · subst e26; right; exact ⟨4, 60, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
@@ -258,14 +258,18 @@ theorem op_corr (t : UInt64) :
   by_cases e12 : t = 12; · subst e12; right; exact ⟨3, 70, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
   by_cases e28 : t = 28; · subst e28; right; exact ⟨6, 75, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
   by_cases e29 : t = 29; · subst e29; right; exact ⟨7, 75, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
+  by_cases e22 : t = 22; · subst e22; right; exact ⟨8, 58, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
+  by_cases e24 : t = 24; · subst e24; right; exact ⟨9, 70, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
+  by_cases e25 : t = 25; · subst e25; right; exact ⟨10, 70, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
   left
   have tn : ∀ c : UInt64, ¬ t = c → t.toNat ≠ c.toNat := fun c h e => h (UInt64.toNat_inj.mp e)
   have n27 := tn 27 e27; have n26 := tn 26 e26; have n10 := tn 10 e10; have n11 := tn 11 e11; have n12 := tn 12 e12
-  have n28 := tn 28 e28; have n29 := tn 29 e29
+  have n28 := tn 28 e28; have n29 := tn 29 e29; have n22 := tn 22 e22; have n24 := tn 24 e24; have n25 := tn 25 e25
   simp only [show (27 : UInt64).toNat = 27 from rfl, show (26 : UInt64).toNat = 26 from rfl, show (10 : UInt64).toNat = 10 from rfl,
     show (11 : UInt64).toNat = 11 from rfl, show (12 : UInt64).toNat = 12 from rfl, show (28 : UInt64).toNat = 28 from rfl,
-    show (29 : UInt64).toNat = 29 from rfl] at n27 n26 n10 n11 n12 n28 n29
-  refine ⟨by simp [y8, e27, e26, e10, e11, e12, e28, e29], ?_⟩
+    show (29 : UInt64).toNat = 29 from rfl, show (22 : UInt64).toNat = 22 from rfl, show (24 : UInt64).toNat = 24 from rfl,
+    show (25 : UInt64).toNat = 25 from rfl] at n27 n26 n10 n11 n12 n28 n29 n22 n24 n25
+  refine ⟨by simp [y8, e27, e26, e10, e11, e12, e28, e29, e22, e24, e25], ?_⟩
   unfold opInfo
   split <;> first | rfl | omega
 

@@ -219,7 +219,7 @@ def nodeOK (ds : List DefR) (n : RN) : Bool :=
 /-- `v208`: after any `)`, a binary operator (`y8`) or a tuple comma follows (G5: the self-call just parsed is not a tail call) -/
 def opNext : List Tok → Bool
   | .k 7 :: r => opNext r
-  | .k t :: _ => t = 26 ∨ t = 27 ∨ t = 10 ∨ t = 11 ∨ t = 12 ∨ t = 28 ∨ t = 29 ∨ t = 15
+  | .k t :: _ => t = 26 ∨ t = 27 ∨ t = 10 ∨ t = 11 ∨ t = 12 ∨ t = 28 ∨ t = 29 ∨ t = 22 ∨ t = 24 ∨ t = 25 ∨ t = 15
   | _ => false
 
 def stepF : Frame → St → Option (List Frame × St)

@@ -1,6 +1,6 @@
 /- Nano/Lexer: the lexer for the self-language S (Testing/notes/NANO_V2_CHECKPOINT.md, "S = self-language").
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
-ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
+ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
 [ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline.  Any other character: output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
@@ -81,7 +81,9 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 62 then if d == 62 then if f == 62 then 29 else 0 else 0
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
-    else if c == 47 then if d == 45 then 95 else 0
+    else if c == 47 then if d == 45 then 95 else 24
+    else if c == 37 then 25
+    else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
     else if c == 64 then if d == 91 then 96 else 0
     else if c < 48 then if c == 39 then s3 x p (s1 (len' x) x p) else 0
     else if c < 58 then if s2 (len' x) x p (s1 (len' x) x p) == 1 then 5 else 0
@@ -99,6 +101,9 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 27 then p + 3
   else if k == 28 then p + 3
   else if k == 29 then p + 3
+  else if k == 22 then p + 3
+  else if k == 24 then p + 1
+  else if k == 25 then p + 1
   else if k == 6 then p + 1
   else if k == 7 then p + 1
   else if k == 8 then p + 1

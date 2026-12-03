@@ -55,11 +55,11 @@ def y7 (h : Buf) (p : UInt64) : UInt64 :=
 
 def y8 (t : UInt64) : UInt64 :=
   if t == 26 then 4 else if t == 27 then 5 else if t == 10 then 1 else if t == 11 then 2 else if t == 12 then 3
-  else if t == 28 then 6 else if t == 29 then 7 else 0
+  else if t == 28 then 6 else if t == 29 then 7 else if t == 22 then 8 else if t == 24 then 9 else if t == 25 then 10 else 0
 
 def y10 (t : UInt64) : UInt64 :=
   if t == 27 then 55 else if t == 26 then 60 else if t == 10 then 65 else if t == 11 then 65 else if t == 12 then 70
-  else if t == 28 then 75 else if t == 29 then 75 else 0
+  else if t == 28 then 75 else if t == 29 then 75 else if t == 22 then 58 else if t == 24 then 70 else if t == 25 then 70 else 0
 
 def y14 : Nat → Buf → UInt64 → Buf → Buf
   | 0, x, i, h => h

@@ -7,7 +7,7 @@
 #                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
 #                divrem_j.py ND inputs)
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
@@ -17,13 +17,14 @@
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
 W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
-SEED=${SEED:-20261203}; NV=${NV:-120}; NM=${NM:-60}; NQ=${NQ:-150}; NJ=${NJ:-150}; ND=${ND:-200}
+SEED=${SEED:-20261203}; NP=${NP:-300}; NV=${NV:-120}; NM=${NM:-60}; NQ=${NQ:-150}; NJ=${NJ:-150}; ND=${ND:-200}
 V=Testing/nano/v2self; N=$V/native_arm
 export PATH=$HOME/.elan/bin:$PATH
-# qemu user-mode under the plain names (some images ship only the -static ones)
+# qemu user-mode under both the plain and the -static names (images ship one or the other)
 mkdir -p "$W/qbin"
 for a in riscv64 aarch64; do
   command -v qemu-$a >/dev/null || { [ -x /usr/bin/qemu-$a-static ] && ln -sf /usr/bin/qemu-$a-static "$W/qbin/qemu-$a"; }
+  command -v qemu-$a-static >/dev/null || { [ -x /usr/bin/qemu-$a ] && ln -sf /usr/bin/qemu-$a "$W/qbin/qemu-$a-static"; }   # qfuzz.py wants -static
 done
 export PATH=$W/qbin:$PATH
 fail=0
@@ -71,6 +72,8 @@ s_fuzz_lean() {
   cp "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$F/"
   python3 $V/fuzz/fuzz_syntax.py "$F" "$SEED" "$NV" "$NM"
   python3 $V/fuzz/lean_check.py "$F" "$SEED"
+  P="$W/pf"; mkdir -p "$P"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$P/"
+  python3 $V/fuzz/prec_fuzz.py "$P" "$SEED" "$NP"   # operator precedence: unparenthesized chains of all 10 ops vs Lean
 }
 s_fuzz_qemu() { REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_fuzz_j() {

@@ -2,7 +2,8 @@
 `refParse ts = some p` (= `ParsesProgram ts p`): the Lex2 token words `ts` (format of Lex2Spec) parse to the resolved first-order program `p`
 (`List DefA`: defs with npw / nslots / kind / nres and a resolved `Nd` body).  `serialize p` is the IR v2.1 word stream (Testing/notes/NANO_V2_IR.md).
 Written as a plain recursive descent over decoded tokens (fuel = a bound that is never reached), one clause per grammar rule:
-* tokens: Lex2's tag set minus the rejected ones (Int64 4, `≤` 21, `≠` 22, `&&` 24, `||` 25); idents `14 (1,b)* 0`, numbers `5` + 8 LE bytes;
+* tokens: Lex2's tag set (Int64 4 and `≤` 21 are never produced; 22 / 24 / 25, once `≠ && ||`, are now `^^^` `/` `%`, ops 8 / 9 / 10 with Lean's
+  precedences 58 / 70 / 70); idents `14 (1,b)* 0`, numbers `5` + 8 LE bytes;
 * types: UInt64 / Buf / Nat = one word, `A × B` right-nested; the FIRST `List UInt8` parameter (alone in its binder group) is the implicit INPUT (width 0),
   every other `List UInt8` (later parameters, tuple components, results) is a one-word byte buffer;
 * WIDTH CAP: a def's slot count (nslots) and result width are < 2^20, else rejected (see `pDef`);
@@ -27,7 +28,7 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
   deriving DecidableEq, Repr
 
 def okTag (t : Nat) : Bool :=
-  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 23 || (26 ≤ t && t ≤ 47))
+  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47))
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -100,7 +101,7 @@ abbrev Res := Option (Nd × Ty × List Tok × Nat)
 
 def opInfo : Nat → Option (Nat × Nat)
   | 27 => some (5, 55) | 26 => some (4, 60) | 10 => some (1, 65) | 11 => some (2, 65) | 12 => some (3, 70)
-  | 28 => some (6, 75) | 29 => some (7, 75) | _ => none
+  | 28 => some (6, 75) | 29 => some (7, 75) | 22 => some (8, 58) | 24 => some (9, 70) | 25 => some (10, 70) | _ => none
 
 /-- prim signatures for tags 39..47: (prim id, parameter kinds incl. the input, result shape) -/
 def primSig : Nat → Option (Nat × List Ps × Sh)
