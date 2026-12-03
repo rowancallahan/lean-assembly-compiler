@@ -1299,6 +1299,47 @@ Changes:
   `NanoSrcLink` lib: + `Nano.Lexer.DsSound`, `Nano.Lexer.DsTok`.
 * `nk_fe.sh --check`: PASS (regeneration reproduces the committed files).
 
+#### M3c pilot: (A) vs (B), owner decision relayed 2026-12-03; NOT STARTED (DEPFREE-7 handoff, context long)
+
+**Task (coordinator, from the owner).** Pilot BOTH M3c approaches on the same small knot slice (a few hours each),
+measure lines, hours, and the proof cost per extra arm, then PICK the faster/simpler one and continue M3c on it
+without waiting; report the choice and the numbers. Merge-relevant checks: `nk_fe.sh --check`, a differential test
+against con-leche per slice, std axioms / no sorry / no native_decide; Spec/ untouched; (A) must pass SubsetCheck.
+* (A) explicit-stack machine in today's subset (as `y8`/`y12`/`x36`): frames, step function, simulation proof.
+* (B) G5 form (HALT's `Testing/notes/G5_DESIGN.md` on `keep_round1_g5` @ 047e7abf, §1–2, §9): ONE fuel loop
+  `f : Nat → …` whose step arm may call `f n …` (n = the predecessor) in ANY expression position, several times; NO
+  mutual recursion, so whnf/whnfCore/infer/defeq/inferIO/annotate become ONE self-recursive def dispatching on an op
+  word. Lean elaborates it as structural recursion (brecOn); prove the Lean def now, compiling waits for G5. If the
+  syntax needed differs from G5's, message HALT (session_01MfKuVdL4E9qcPAidjdfXTg) with the exact form.
+
+**What the knot looks like (read so far, CoreC.lean @3b37939f).**
+* `coreKnotI fe (fuel+1)`: six closures over `prev () = coreKnotI fe fuel`, each wrapped in a memo:
+  `memoEI (·.whnfCoreC)` / `whnfCoreCheapC` / `whnfC` / `inferC` / `annotC` / `inferIOC` (keyed by `Expr`, shared
+  across fuel levels: a hit can return a value computed at another level) and `memoBI` for defeq. Level 0 throws.
+* `whnfCoreBodyI = whnfCoreLoopI … whnfCoreLoopFuel`, a step loop: atoms (sort/fvar/forallE/lam/const/lit) return;
+  `app`: `v ← r.whnfCore cheap depth (getAppFn e)` (KNOT call) then `whnfAppI` over `getAppArgsC e`:
+  - lam head: if `mode.betaSkip mb.pw` then `betaPeelI` (batched `instListM` = `x34` op 5) else the β CERTIFICATE
+    `ta ← r.inferIO depth a; r.defeq depth ta ty` (two KNOT calls), then peel, or stop with `mkAppNM`;
+  - other head: `iotaRecI` only when `iotaArityOk`, else accumulate `.app`;
+  - `proj`: scrutinee by `r.whnf` (or cheap `r.whnfCore`), then `reduceProjCoreI`; `letE` throws; `bvar` throws.
+* `whnfBodyI = whnfLoopI … whnfLoopFuel`: `whnfCore false`, then `reduceNatI`, then `unfoldDefinitionI` (= `c40`
+  constValAt + `mkAppNM` with the args), loop.
+* Still to read before coding: `mode.betaSkip`, `memoEI`/`memoBI` (StateC/CoreC top), `iotaArityOk`, `mkAppNM`,
+  `whnfCoreLoopFuel`/`whnfLoopFuel` values, and con-leche's own spec lemmas for these bodies
+  (`Verify/BetaSpine.lean`, `Verify/Cached/*`) which may give simpler pure mirrors to prove against.
+
+**Suggested pilot slice (same for A and B).** `whnfCore false` and `whnf` with their two memos, on: atoms; `app` with
+the head normalized by a knot call; β when `betaSkip` holds (else give up `U` in the pilot); non-lam heads with
+`iotaArityOk` false (accumulate); `whnf`'s delta step through `c40` + spine rebuild; `reduceNatI` → `U` if it would
+fire (pilot). Then "a bit of infer": `infer` on `sort`/`const` (`c39`) to see a second op word / second frame kind.
+State: arena + `AJ`, `EnvRel`, the memo tables (HTab `y31`/`w31`, key = node id by `HC`), fuel; result as a trailer.
+Spec: a relation between nk's memo tables and `CState`'s two maps (exact hit/miss, by `ExAt_inj`), and the theorem
+"nk's answer ≠ U → `((coreKnotI fe fuel).whnf d e).run st = .ok (e', st')` with e' at the result node and st' related".
+Diff: con-leche's own knot by `#eval` on random terms over a small env with defs (DiffEnv's generators reuse).
+
+**State of the branch.** Head 94b11c0b (+ this note): M3a, M3b complete; rc3 merged; the front-end certificate PASSES
+for all 75 nk defs (`nk_fe.sh --check`). Build/tests as in the M3b handoff.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
