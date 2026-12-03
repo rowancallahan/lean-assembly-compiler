@@ -1422,6 +1422,64 @@ Rules:
 * keep `k48` G5-shaped (self-calls pass `n` only).
 Build: `cd bridge && lake build Depfree`. Diff: `lake env lean Depfree/DiffKnot.lean` (300 sessions ≈ 20 min).
 
+#### M3c slice 2 (2026-12-03, DEPFREE-9): cheap `whnfCore` mode and the proj arm's stuck paths: DONE
+
+**nk (`k48`, KnotB.lean).** Two new arguments: `pt` (the projection table, M3b `p42`) after `vb`, and `q` (the
+`cheap` word, 1 = cheap) after the op word. All self-calls still pass `n` only (G5 form).
+* Cheap mode: ops 0–3 carry `q`. WCORE's memo key is `3q`: κ 3 = `whnfCoreCheapC`. The whnf family (ops 4–7, 10)
+  passes `q = 0`.
+* LOOP's `proj` arm: the scrutinee goes through WHNF (`q = 0`) or cheap WCORE (`q = 1`), then the new op 11 PROJ.
+* PROJ returns the proj node itself on `reduceProjCoreI`'s stuck paths:
+  - no table entry (`p42` = 0);
+  - the scrutinee's head is not a constant;
+  - a cheap guard is false: the head is not the entry's ctor (name ids, injective), the argument count is not
+    `numParams + numFields`, or the level count is not the table's `nLP`.
+* PROJ gives up (`U`) on a literal scrutinee (`projLitToCtorI`; M0: never fires on tinyg) and when all three cheap
+  guards hold. That is the firing path: `fireOk`, then `projCertI → iotaCertsI`, which needs inferIO/defeq (M3e/f).
+
+**Proof.**
+* `KR` gains two things:
+  - `pj : ProjRel … pt …`;
+  - a fifth memo relation, `MRel 3 … whnfCoreCheapC`.
+* KC's whnfCore-family constructors take `ch : Bool`, with `q = cw ch`. The new constructor `proj` is op 11, with
+  the continuation left abstract (`PJ`).
+* `k48_proj` (new file KnotBPj.lean) proves op 11 outside the induction, since it makes no knot call. Its
+  con-leche side is `rp_none`: `reduceProjCoreI` returns `none` and leaves the state alone under `PStuck`.
+* WCORE is generic in `ch` (`gW`/`sW`, `wc_memo`, `memo_resW`, `memo_res3`).
+* `k48_ok` is PROVED for all 11 ops and both modes. Standard axioms (propext, Classical.choice, Quot.sound), no
+  sorry, no native_decide. Spec/ untouched.
+* Cost: about 0.5 h of proof work for about 30 nk lines. KnotBPj is 210 lines; KnotBPf2/3 changed by about 90.
+
+**Checks.**
+* `nk_fe.sh --check`: PASS, 80 defs, unchanged (`k48` is still outside NK_FILES; its helpers did not change).
+  The script's full `lake build Depfree` passes, KnotA included.
+* Diff (DiffKnot.lean, 300 sessions, 17 min). Changes to the generators:
+  - the environment gains a projection table for `c` (random ctor among the `k`s, `np` ≤ 1, `nf` ≤ 3, levels
+    `[]`/`[u]`);
+  - terms gain `proj c i e` / `proj w i e` (`w` has no table);
+  - queries gain `whnfCore true`;
+  - the memo check covers key 3;
+  - the old pilot's (A) = (B) check is gone: `k49` is a frozen pilot record.
+
+  Result: 2,299 agree, **0 differ**, 122 nk give-ups, 579 both fail, **0 memo mismatches**, 323 agreements are
+  real reductions, 775 agreements are on queries containing a proj.
+
+**HANDOFF (DEPFREE-9 → next).**
+1. M3c's remaining whnf/infer arms that need no defeq/inferIO:
+   - `infer` of literals: needs the `GRel` words (`natLitSupportedF`, `strLitSupportedF`) and the name ids of
+     `Nat`/`String` as environment words, plus a `const _ []` build;
+   - the `forallE` telescope (`inferPisI`: infer, whnf, `imax` fold, PropWhen check);
+   - the `lam` telescope (`inferLamsI`/`inferLamsLeafI`);
+   - `infer` of `proj` (`typeAtI` + `isEquiv` guards).
+
+   None of these calls `defeq`/`inferIO`. `infer (app)` (`inferSpineI`) does, in `.verified`, so it is M3f.
+2. Then M3d: `reduceNatI` (64-bit with give-up), `iotaRecI`/`majorToCtorI` (ι). After that, M3e (inferIO) and M3f
+   (defeq). Those lift the remaining `U`s: the β certificate, `projCertI`, ι certificates.
+3. When G5 lands: move `k48` into NK_FILES (drop the `nkG5` markers), add it to SubsetCheck's `m` under G5's
+   checker, and regenerate the certificate (`nk_fe.sh`, then commit).
+4. Build in a fresh container: elan installation as in the M3a handoff, then `cd bridge && lake build Depfree`
+   (cold, about 25 min; NKLean alone is 13 min).
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
