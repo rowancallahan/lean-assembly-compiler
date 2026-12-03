@@ -102,6 +102,18 @@ def n59 : Nat → Buf → Buf → UInt64 → Buf × Buf × UInt64
       let (r, f) := w;
       n62 b q r f)
     else (bnew, bnew, 0)
+
+def n65 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
+  | 0, a, b, o, i, m, t => (o, 0)
+  | n + 1, a, b, o, i, m, t =>
+    if i < m then
+      let x := bget a i;
+      let y := bget b i;
+      n65 n a b (bpush o (if t == 0 then x &&& y else if t == 1 then x ||| y else x ^^^ y)) (i + 1) m t
+    else (o, 1)
+
+def n66 (a b : Buf) (t : UInt64) : Buf × UInt64 :=
+  n65 4294967296 a b bnew 0 (if bsize a < bsize b then bsize b else bsize a) t
 -- nk:end
 
 namespace Depfree.NatBig

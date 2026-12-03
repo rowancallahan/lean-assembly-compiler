@@ -1,5 +1,6 @@
 import Depfree.NatBigMul
 import Depfree.NatBigDiv
+import Depfree.NatBigBits
 /-! DEPFREE M4 test (NOT a proof): the bignum ops of NatBig.lean against Lean's `Nat`, on random numbers of up to
 `w` limbs (with random high zero limbs, since the representation is not normalized).
 Run: `lake env lean Depfree/NatBigDiff.lean`. -/
@@ -19,8 +20,8 @@ def rnd (k seed : Nat) : Nat × Nat := Id.run do
     r := nx r; v := v * 4294967296 + r / 2 ^ 20 % 4294967296
   (v, r)
 
-/-- (agree, differ, give-up) over `ops` rounds, 9 checks per round (add, sub both ways, mul, divmod, beq, ble both
-ways, beq x x); `fuel` is the fuel of the two non-tail recursions (`n58` mul, `n59` divmod) -/
+/-- (agree, differ, give-up) over `ops` rounds, 12 checks per round (add, sub both ways, mul, land, lor, xor, divmod, beq,
+ble both ways, beq x x); `fuel` is the fuel of the two non-tail recursions (`n58` mul, `n59` divmod) -/
 def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
   let mut r := seed; let mut ok := 0; let mut bad := 0; let mut gu := 0
   for _ in [0:ops] do
@@ -30,7 +31,8 @@ def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
     r := nx r; let pb := r / 3 % 3
     let (x, r1) := rnd ka r; let (y, r2) := rnd kb r1; r := r2
     let a := toLimbs (ka + pa) x; let b := toLimbs (kb + pb) y
-    for (z, want) in [(n51 a b, x + y), (n53 a b, x - y), (n53 b a, y - x), (n58 fuel a b 0, x * y)] do
+    for (z, want) in [(n51 a b, x + y), (n53 a b, x - y), (n53 b a, y - x), (n58 fuel a b 0, x * y),
+        (n66 a b 0, x &&& y), (n66 a b 1, x ||| y), (n66 a b 2, x ^^^ y)] do
       if z.2 != 1 then gu := gu + 1
       else if val z.1 == want && z.1.all (· < 4294967296) then ok := ok + 1 else bad := bad + 1
     -- divmod: depth ≤ bits of `a` + 1; `y = 0` is a give-up by fuel, so keep its fuel small. Only for `a` of ≤ 4 limbs
@@ -56,3 +58,6 @@ def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
 #print axioms ble_ok
 #print axioms mul_ok
 #print axioms divmod_ok
+#print axioms land_ok
+#print axioms lor_ok
+#print axioms xor_ok
