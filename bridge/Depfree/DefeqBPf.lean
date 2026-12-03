@@ -118,15 +118,16 @@ variable {nms : List Name} {lits : List Literal} {fe : FEnv} {cp : UInt64} {NN N
 
 /-- **`e60`'s BODY op refines `defeqBodyI .verified` on the quick slice** (same node, or `a` a sort): any answer
 other than `U` is con-leche's verdict, against ANY knot record `r` (the quick slice makes no knot call).
-`h41`/`hN1` are `q17_sound`'s size bounds (KR's arena bound is `3·(2^40+1)` words, just above `2^41`). -/
+`hN1` is `q17_sound`'s bound on the name table (`Glob` has `< 2^64`). The arena bound `q17_sound` needs
+(`< 2^41`) comes from `e60`'s own guard `bsize s < 2^32` (it copies the arena for `q17`). -/
 theorem e60_quick (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (r : CoreFnsI) (n : Nat) (l f d x y : UInt64)
-    (mt s ht : Buf) (na v : UInt64) (st : CState) (ea eb : Expr) (h41 : s.length < 2 ^ 41)
+    (mt s ht : Buf) (na v : UInt64) (st : CState) (ea eb : Expr)
     (hx : ExIn nms lits s x.toNat ea) (hy : ExIn nms lits s y.toNat eb)
     (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hL : LI st) (hv : v ≠ U)
     (hq : x = y ∨ bget s (3 * x) = 7) :
     ResD nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
       (e60 (n + 1) et cb vb pt cp 0 l f d x y (mt, s, ht, na, v)) st (defeqBodyI .verified r fe d.toNat ea eb) := by
-  have hs : s.length < 2 ^ 64 := by omega
+  have hs : s.length < 2 ^ 64 := s64 hK.aj
   simp (config := { decide := true }) only [e60, bU hv, Bool.false_eq_true, if_false, if_true]
   by_cases hxy : x = y
   · subst hxy
@@ -143,6 +144,11 @@ theorem e60_quick (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (r : Core
     obtain ⟨w, rfl⟩ := tag_sort (by rw [← rdX_tag hy hs]; exact hy7)
     have hne : u ≠ w := by
       intro h; subst h; exact hxy (node_inj hG hK.aj hx hy)
+    by_cases g : bsize s < 4294967296
+    case neg => simp only [g, if_false]; exact fun h => absurd rfl h
+    have h32 : s.length < 4294967296 := bsize_lt hs g
+    have h41 : s.length < 2 ^ 41 := by omega
+    simp only [g, if_true, b17_id h32]
     unfold ResD; dsimp only
     intro hU
     have hq17 := q17_sound (x := bget s (3 * x + 1)) (y := bget s (3 * y + 1)) hK.aj.len.1 h41 hG.inj hN1
@@ -154,14 +160,14 @@ theorem e60_quick (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (r : Core
 /-- at the knot: the body `e60` op 0 mirrors is the one `(coreKnotI .verified fe (l+1)).defeq` runs on a `defeqC`
 miss (`memoBI`); the memo itself is not mirrored in this pilot. -/
 theorem e60_quick_knot (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (n : Nat) (l f d x y : UInt64)
-    (mt s ht : Buf) (na v : UInt64) (st : CState) (ea eb : Expr) (h41 : s.length < 2 ^ 41)
+    (mt s ht : Buf) (na v : UInt64) (st : CState) (ea eb : Expr)
     (hx : ExIn nms lits s x.toNat ea) (hy : ExIn nms lits s y.toNat eb)
     (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hL : LI st) (hv : v ≠ U)
     (hq : x = y ∨ bget s (3 * x) = 7) :
     ResD nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
       (e60 (n + 1) et cb vb pt cp 0 l f d x y (mt, s, ht, na, v)) st
       (defeqBodyI .verified (Kn fe l) fe d.toNat ea eb) :=
-  e60_quick hG hN1 _ n l f d x y mt s ht na v st ea eb h41 hx hy hK hL hv hq
+  e60_quick hG hN1 _ n l f d x y mt s ht na v st ea eb hx hy hK hL hv hq
 end
 
 end Depfree

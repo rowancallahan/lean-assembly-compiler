@@ -12,7 +12,8 @@ knot they become self-calls (`e60`'s ops join `k48`'s op word).
 
 The slice: `defeq a b` with `b` a SORT.
 * 0 BODY   `x`, `y` = the nodes of `a`, `b`. Node-id equality → 1 (hash-consing: same node ⇔ same Expr). `b` not a
-           sort → U (pilot). `a` a sort → `q17` on the two levels (quickDefEqI's sort arm). Else proof irrelevance is
+           sort → U (pilot). `a` a sort → `q17` on the two levels (quickDefEqI's sort arm); `q17` CONSUMES its arena (B2's ownership
+           stage rejects `q17 s …` followed by a use of `s`), so it runs on a copy (`b17`), guarded by `bsize s < 2^32`. Else proof irrelevance is
            off (`notProofFast (sort _)`), and `a' ← whnfCore true a` (then op 1).
 * 1        subject = `a'`; `b' ← whnfCore true b` (then op 2).
 * 2        `x` = `a'`, subject = `b'`: swap (then op 3).
@@ -37,7 +38,7 @@ def e60 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
     else if op == 0 then
       (if x == y then (mt, s, ht, na, 1)
       else if bget s (3 * y) == 7 then
-        (if bget s (3 * x) == 7 then (mt, s, ht, na, q17 s na (bget s (3 * x + 1)) (bget s (3 * y + 1)))
+        (if bget s (3 * x) == 7 then (if bsize s < 4294967296 then (let r := q17 (b17 4294967296 s 0 bnew) na (bget s (3 * x + 1)) (bget s (3 * y + 1)); (mt, s, ht, na, r)) else (mt, s, ht, na, 18446744073709551615))
         else e60 n et cb vb pt c 1 l f d 0 y (k48 4294967296 et cb vb pt c 0 1 l 0 d x 0 0 0 (mt, s, ht, na, x)))
       else (mt, s, ht, na, 18446744073709551615))
     else if op == 1 then
@@ -46,7 +47,7 @@ def e60 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
     else if op == 3 then
       (if v == y then (mt, s, ht, na, 1)
       else if bget s (3 * y) == 7 then
-        (if bget s (3 * v) == 7 then (mt, s, ht, na, q17 s na (bget s (3 * v + 1)) (bget s (3 * y + 1)))
+        (if bget s (3 * v) == 7 then (if bsize s < 4294967296 then (let r := q17 (b17 4294967296 s 0 bnew) na (bget s (3 * v + 1)) (bget s (3 * y + 1)); (mt, s, ht, na, r)) else (mt, s, ht, na, 18446744073709551615))
         else if bget s (3 * v) == 8 then
           (let o := f38 et cb vb (bget s (3 * v + 1));
           let ln := l47 4294967296 s (bget s (3 * v + 2)) 0;
