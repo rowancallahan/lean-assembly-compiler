@@ -295,7 +295,7 @@ NOT run on this branch (so not claimed): `lake build BridgeReal` inside bridge/ 
 untested there; Main/ builds the same sources through the `Bridge.+` glob), the root targets (Spec, NanoBase, NanoSelf,
 Arm), `JointCloseDM` (needs the ARM deps), Testing/denotes_real files that import `Bridge.Main` (CheckNano, CheckLam,
 GenE2E, CheckNanoS: they still get `natPin` through `Bridge.Main`'s import of `NatPin`, not compiled here),
-con-leche `--verified` on the export, main_checks.sh. `leanchecker --fresh Joint`: see below.
+con-leche `--verified` on the export, main_checks.sh. `lake env leanchecker --fresh Joint` at d5f47a3: exit 0, 9m37 (final-green recorded 10m13 in TRUST.md, different machine).
 The three commits were pushed before the build finished (commit messages say "verification in progress"); the results
 above were obtained afterwards on the same tree.
 
