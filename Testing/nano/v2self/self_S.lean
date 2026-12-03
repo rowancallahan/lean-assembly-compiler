@@ -775,17 +775,19 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
     if r < a then
       h
     else
-      let z40 := ((bget h 3) + 1);
-      let h := bset h (3) z40;
-      let h := if o == 6 then let h := v1 h 2 (a) (0);
-        let h := v1 h 49 (o) (0);
-        h else if o == 7 then let h := v1 h 2 (a) (0);
-        let h := v1 h 49 (o) (0);
-        h else let h := v1 h 2 (a) (0);
-        let h := v1 h 5 (o) (0);
-        let h := v1 h 1 (r + 1) (2);
-        h;
-      v1 h 56 0 0
+      if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 4)) == 0 then
+        let z40 := ((bget h 3) + 1);
+        let h := bset h (3) z40;
+        if o == 6 then let h := v1 h 2 (a) (0);
+          let h := v1 h 49 (o) (0);
+          h else if o == 7 then let h := v1 h 2 (a) (0);
+          let h := v1 h 49 (o) (0);
+          h else let h := v1 h 2 (a) (0);
+          let h := v1 h 5 (o) (0);
+          let h := v1 h 1 (r + 1) (2);
+          h
+      else
+        bset h 0 0
 
 def v102 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h (d11 + (bget h 3) + 0)) == 5 then
@@ -918,7 +920,7 @@ def v105 (h : Buf) (a b : UInt64) : Buf :=
       let h := v1 h 42 (0) (0);
       let h := v1 h 90 (0) (0);
       let h := v1 h 1 (0) (0);
-      v1 h 56 0 0
+      h
     else
       bset h 0 0
 
@@ -1195,8 +1197,8 @@ def v123 (h : Buf) (a b : UInt64) : Buf :=
   else
     v5 h (9) (a - 512) (0) (v92 (a - 512)) (0) (b)
 
-/-- a self-call of the loop being defined (after its name): the fuel binder, then the state arguments.  a = 0 (tail):
-CONTINUE of the states; a = 1 (G5, non-tail): CALL of this def with `LOCAL 0 1` (the fuel slot) first, of the def's result shape -/
+/-- a self-call of the loop being defined (after its name): the fuel binder, then the state arguments.  a = 0 (tail position):
+`v125` decides; a = 1 (G5, not tail position): CALL of this def with `LOCAL 0 1` (the fuel slot) first, of the def's result shape -/
 def v124 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h (d11 + (bget h 3) + 0)) == 14 then
     let z40 := (bget h 4);
@@ -1226,65 +1228,34 @@ def v124 (h : Buf) (a b : UInt64) : Buf :=
   else
     bset h 0 0
 
+/-- G5: 1 iff, after any `)` from token `p`, a binary operator or a tuple comma follows -/
+def v208 : Nat → Buf → UInt64 → UInt64
+  | 0, h, p => 0
+  | n + 1, h, p =>
+    if p < bget h 7 then
+      let t := bget h (d11 + p);
+      if t == 7 then v208 n h (p + 1) else if y8 t == 0 then (if t == k40 then 1 else 0) else 1
+    else 0
+
+/-- the end of a self-call in tail position (`a` = this def, `b` = its state count): CONTINUE of the states (one bare, else a
+state tuple); G5: when an operator or a comma follows (after any `)`, `v208`) the call is an operand or a tuple field, not a
+tail call (ParSpec re-parses it with `tl = false`): `CALL a (LOCAL 0 1, states)` (the fuel LOCAL becomes the first child),
+rejected when every state is the input (the tail parse needs a payload) -/
 def v125 (h : Buf) (a b : UInt64) : Buf :=
   let w := bget h (d7+8*a+3);
+  if v208 16777216 h (bget h 3) == 1 then
+    if b == 0 then bset h 0 0 else
+    let x := bget h (d3 + (bget h 8) - b);
+    let h := v5 h 2 0 1 4 0 0;
+    let h := v5 h 8 a (b + 1) w 0 (b + 1);
+    if v205 16777216 h x b 0 == b then bset h 0 0 else
+    let z := (bget h 9) - 1;
+    let l := z - 1;
+    let h := bset h (d5 + 8*z + 5) l;
+    bset h (d5 + 8*l + 7) x
+  else
   let h := if b == 1 then h else v5 h 6 b 0 0 0 b;
   v5 h 11 0 0 w 1 1
-
-/-- G5, the worklist loop of `v206` over the task cells [d1 + 3g, d1 + 3w) above the task stack (first word of each cell):
-pop node `a`; not pending: skip it; else clear its pending bit and: CONTINUE ⇒ `CALL h[12] (LOCAL 0 1, states)` in place (a state
-tuple's children are the states; rejected when every state is the input: the tail parse needs a payload); ITE ⇒ its two
-branches; LET ⇒ its body; anything else: nothing. -/
-def v207 : Nat → Buf → UInt64 → UInt64 → Buf
-  | 0, h, g, w => bset h 0 0
-  | n + 1, h, g, w =>
-    if w == g then h else
-    let a := bget h (d1 + 3 * (w - 1));
-    let q := d5 + 8*a;
-    if bget h (q + 4) == 0 then v207 n h g (w - 1) else
-    let h := bset h (q + 4) 0;
-    let t := bget h q;
-    if t == 11 then
-      let c := bget h (q + 5);
-      let r := d5 + 8*c;
-      let sp := if bget h r == 6 then (if bget h (r + 3) == 0 then k1 else k0) else k0;
-      let m := if sp == 1 then bget h (r + 6) else 1;
-      let x := if sp == 1 then bget h (r + 5) else c;
-      let ni := if sp == 1 then v205 16777216 h x m 0 else (if bget h r == 2 then (if bget h (r + 2) == 0 then k1 else k0) else k0);
-      if m == ni then bset h 0 0 else
-      let z := bget h 9;
-      if z < d13 then
-        let p := d5 + 8*z;
-        let h := bset h p 2;
-        let h := bset h (p + 1) 0;
-        let h := bset h (p + 2) 1;
-        let h := bset h (p + 3) 4;
-        let h := bset h (p + 4) 0;
-        let h := bset h (p + 5) 0;
-        let h := bset h (p + 6) 0;
-        let h := bset h (p + 7) x;
-        let h := bset h 9 (z + 1);
-        let h := bset h q 8;
-        let h := bset h (q + 1) (bget h 12);
-        let h := bset h (q + 2) (m + 1);
-        let h := bset h (q + 5) z;
-        let h := bset h (q + 6) (m + 1);
-        v207 n h g (w - 1)
-      else bset h 0 0
-    else if t == 4 then
-      let c := bget h (d5 + 8*(bget h (q + 5)) + 7);
-      let c := bget h (d5 + 8*c + 7);
-      let e := bget h (d5 + 8*c + 7);
-      if w < d12 then v207 n (bset (bset h (d1 + 3 * (w - 1)) c) (d1 + 3 * w) e) g (w + 1) else bset h 0 0
-    else if t == 5 then v207 n (bset h (d1 + 3 * (w - 1)) (bget h (d5 + 8*(bget h (q + 5)) + 7))) g w
-    else v207 n h g (w - 1)
-
-/-- G5: the operand on top was parsed in tail position and an operator or a tuple comma follows, so it is NOT in tail position
-(ParSpec re-parses it with `tl = false`): turn the provisional self-calls (CONTINUE) of its pending part into CALLs of this
-def, in one step (`v207`, worklist above the task stack) -/
-def v206 (h : Buf) (a b : UInt64) : Buf :=
-  let g := bget h 5;
-  if g < d12 then v207 16777216 (bset h (d1 + 3 * g) (bget h (d3 + (bget h 8) - 1))) g (g + 1) else bset h 0 0
 
 def v126 (h : Buf) (a b : UInt64) : Buf :=
   let p := bget h 3;
@@ -1787,7 +1758,6 @@ def v96 (h : Buf) (c a b : UInt64) : Buf :=
     if c == 48 then v123 h a b else 
     if c == 46 then v124 h a b else 
     if c == 54 then v125 h a b else 
-    if c == 56 then v206 h a b else 
     if c == 55 then v126 h a b else 
     if c == 60 then v127 h a b else 
     if c == 61 then v128 h a b else 
