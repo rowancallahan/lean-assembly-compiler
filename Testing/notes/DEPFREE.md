@@ -1043,8 +1043,9 @@ lemmas (OpsC.lean). They are cheap and best done when M3 first calls them.
      choice and come first either way.
 5. **State in nk.** Arena, predicate tables (`z26`–`z30`, extended after each build), memo tables, fuel, and
    the result as a trailer node (the `x25` convention, so no tuple results).
-6. **Nat literals.** 64-bit values with give-up on overflow. tinyg has no literal ≥ 2^64 (the 2^64 and 2^65 − 2
-   literals are in the full export, L3, §7).
+6. **Nat literals.** 64-bit values with give-up on overflow. The known literals ≥ 2^64 (2^64, 2^64 + 1, 2^65 − 2)
+   are in the full export (L3, §7). Whether tinyg's literal arithmetic stays below 2^64 is NOT yet measured; the
+   M3d diff test will show it.
 
 **Slices, each with a differential test.**
 The test oracle runs con-leche's own knot (`coreKnotI fe checkFuel`) by `#eval`, from a fresh or a logged
@@ -1063,7 +1064,8 @@ contents after the call.
 | M3g | `annotate` (let elimination, binder PropWhen writes, telescopes) | 300 | 2,500 | 1,000 | 3–4 / 1–2 |
 | | **total** | ≈ 3,600 | ≈ 25,700 | ≈ 12,000 | **30–43 / 18–27** |
 
-* Rates are M1/M2's measured ones: M2 was estimated at 15–25 d and took about 3 agent-days. The core is less
+* Rates are M1/M2's measured ones: M2 was estimated at 15–25 d and took about 2 calendar days (2026-12-02 to
+  12-03, three sessions). The core is less
   uniform than M2 and the estimates do not assume that speed-up. The old M3 estimate was 30–50 d.
 * Arms that never fire on tinyg (M0: `strLitToConstructor`, `structEtaProjCertsI`, `projIndexedStructLike`, the
   reduce-op pins) are `U` in nk.
