@@ -1135,6 +1135,31 @@ contents after the call.
   index `na`" becomes "node `mk` returns, with the same triple". The 2^40 guards stay.
 * Then M3b (environment tables).
 
+#### M3a step 4 progress (2026-12-03, DEPFREE-6)
+
+**Done, proved, tested (commits 29b3fc8, b8f8643, 4983430):**
+* `Mk.lean`: the full arena invariant `AJ` = `ArI` + `Ord` (every pointer field points below its node) + `Pad` +
+  `Srt`, and `mk_ok` (one `m32` build keeps `AJ`; the id has the requested triple). `Ord` is NEW and needed: a
+  table HIT returns an OLD node, and `ExAt` asks for children below the node.
+* `ExprIntern.lean`: `x33`/`x34`, the port of `x20`/`x21`. `ExprInternPf.lean` (785 lines): `x34_ok` and the six
+  instances (`x34_inst1` … `x34_instList`): refines `rb` AND keeps `AJ`. Standard axioms.
+* `ILPIntern.lean`: `y35` (collect ids), `e35` (emit strictly sorted, deduplicated list by selection), `q35`
+  (= `substPW`), `x36`/`x37` (port of `x24`/`x25`). `ILPInternPf.lean`: `y35_run`, `e35_ok`, `q35_ok` PROVED.
+  `q35_ok` needs `nms.length < 2^64` (no name id equals `U`).
+* `DiffIntern.lean` (interning encoder, checks HC/Pad/Ord/Srt on every result arena): `x34` 21,000 agree,
+  `x37` 15,000 agree, 0 differ, 0 give-ups. `emitXs` accepts through `x37`.
+* LESSON 2 (OOM, again): a `let (a, b) := m32 …` match INSIDE a recursive nk body makes Lean's equation-lemma
+  generator evaluate `m32`'s literal-fuel probe (out of memory, even with `m32` irreducible). Fix used everywhere:
+  the arena state travels as ONE tuple argument `(arena, table, count, value)`; a build passes `m32 …` straight
+  into the recursive call; the next iteration destructures the (variable) tuple and stops on `U`. Two-node builds
+  (binder, `let`) use extra modes (`x33`: m = 2; `x36`: m = 2, 3, and a frame kind 9).
+* LESSON 3: `len` is reserved in nano's subset (`emitXs` says only "parse").
+
+**Open: the `x36` proof** (`x37_ok`: refines `instantiateLevelParams`, keeps `AJ`). Plan: copy ExprILPPf2's
+`RI`/`StepI`/`stepI_eval`/`stepI_ret`, with `AI` ↦ `AJ`, builds via `mk_ok` + `nbI_*` (add level/list/sort/fvar/
+const versions), FinI ↦ the `.inl` clause of `Step33`, and `RI`'s `.ret` clause extended by mode 2 (frame 9 on top,
+`PwIn v P`) and mode 3 (frame 9 with `BQ v b P`, or frame `let3` with `LQ v val b`).
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
