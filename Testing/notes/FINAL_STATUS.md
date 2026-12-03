@@ -118,9 +118,10 @@ wrappers of the checked theorems, kernel- and leanchecker-checked at 5d2cffd6).
 - S5 at 9bbd92ce (clean, no local patches): JointCloseDM 1374 jobs; `joint_close_dm`, `nano_correct_dm`, `nano_theorem_dm`
   std axioms; `leanchecker --fresh JointCloseDM` and `--fresh Joint` exit 0; `REEXPORT=1 check_prelude.sh` ACCEPTED
   (2892 constants, 2500 declarations), PreOk true. JointCloseSail not built (frozen).
-- Slot 6 (SLOT6-RC3) at 07d78e39: clean root build 864 jobs, 0 errors/sorry; review_axioms: only `Cert.sem_C` +choice
-  (re-pinned at 9cb51abc, local check "OK: 8 theorems"). HALT locally on rc3: `Nano.Expr.CLean` with the new LeanC
-  (Main package), CExprTop 771 jobs.
+- Slot 6 (SLOT6-RC3b) at 9bbd92ce (deps dc3e7a5e, MANIFEST 171/171): clean full root `lake build` exit 0 (864 jobs,
+  0 errors, 0 sorry); `Nano.Expr.CLean`, `Nano.Tests.SelfInQuiet`, `SelfInPath`, `AuditSpace`, `SelfInWitness` exit 0
+  (674 jobs); review_axioms: only diff `Cert.sem_C` +Classical.choice, re-pinned exactly at 9cb51abc (root Lean unchanged
+  since 9bbd92ce; HALT's local check there "OK: 8 theorems").
 - Self-host (HALT, fixed gate): selfhost_gate.sh fix/gen/arm/cross/subset/ast all PASS (B2 unchanged, sha 5ac95b7e…;
   cross 14 sources × 3 hosts × 2 compilers); test_arm.sh 74/74 OK.
 Earlier clean 5-step runs on this line: 7cd3f66b, 6bf0ed36, 555b8bcf, 85b82374.
