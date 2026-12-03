@@ -3,8 +3,8 @@ import Depfree.KnotBPf3
 import ConLeche.Verify.Level
 
 /-! DEPFREE defeq pilot (FABLE): `e60` refines con-leche's `defeqBodyI .verified`, on the QUICK part of the slice
-(node equality; sort/sort through `q17`). The delta loop (ops 1–4) is stated in
-Testing/depfree/pilot/DefeqBDelta.lean.txt (not built). -/
+(node equality; sort/sort through `q17`), against ANY knot record. The delta loop (ops 1–4) and the theorem for the
+whole slice (`e60_ok`, `e60_knot`) are in DefeqBPf2.lean. -/
 
 set_option linter.unusedVariables false
 set_option linter.deprecated false

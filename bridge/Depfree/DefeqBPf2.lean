@@ -3,7 +3,8 @@ import Depfree.DefeqBPf
 /-! DEPFREE defeq pilot (FABLE), part 2: the lazy-delta loop. `e60_ok`: `e60` op 0 refines `defeqBodyI .verified`
 on the whole pilot slice (`b` a sort): node equality, sort/sort by `q17`, and the loop quick → one `c40` unfolding →
 `whnfCore true` (a `k48` call, by `k48_ok`) → quick … . ASSUMPTION `LIP` (stated below): the knot keeps the
-level-memo invariant `LI`; `KR` does not carry it yet. NOT covered: the `defeqC` memo (`memoBI`). -/
+level-memo invariant `LI`; `KR` does not carry it yet. `e60_knot`: the same at the knot's `defeq` on a `defeqC`
+MISS (nk does not mirror `defeqC` yet, so a hit is not covered). -/
 
 set_option linter.unusedVariables false
 set_option linter.deprecated false
@@ -109,15 +110,42 @@ inductive DC (l d : UInt64) (K : LazyRes → CheckCM Bool) (s : Buf) (v : UInt64
       DC l d K s v 4 f x y ((Kn fe l).whnfCore true d.toNat ea >>= fun a₃ => TL (Kn fe l) fe d.toNat K f.toNat a₃ eb)
 
 /-- ASSUMED in this pilot (true of con-leche; `KR` does not carry `LI` yet, so `k48_ok` cannot give it):
-the knot's `whnfCore` and `constValAtM` keep the level-memo invariant -/
+the knot's `whnfCore` keeps the level-memo invariant -/
 def LIP (l : UInt64) : Prop :=
-  (∀ ch D e st x st', ((Kn fe l).whnfCore ch D e).run st = .ok (x, st') → LI st → LI st') ∧
-  (∀ c us st x st', (constValAtM fe c c us).run st = .ok (x, st') → LI st → LI st')
+  ∀ ch D e st x st', ((Kn fe l).whnfCore ch D e).run st = .ok (x, st') → LI st → LI st'
 end
 
 section
 variable {nms : List Name} {lits : List Literal} {fe : FEnv} {cp : UInt64} {NN NM : Nat} {et cb : Buf}
   {vb : UInt64} {pt : Buf}
+
+/-- `cval_ok` (KnotBPf3) with the level-memo invariant carried along -/
+theorem cval_okL {a : T5} {st : CState} {c : Name} {us : List Level} {cv : ConstantVal} {val : Expr}
+    {hh : ReducibilityHint} (hK : KR nms lits fe cp NN NM et cb vb pt a st) (hL : LI st)
+    (hf : fe.find? c = some (.defnInfo cv val hh)) :
+    ∃ st', (constValAtM fe c c us).run st = .ok (Expr.instLevelParams cv.levelParams us val, st') ∧
+      KR nms lits fe cp NN NM et cb vb pt a st' ∧ LI st' := by
+  have hcv := hK.cv
+  simp only [constValAtM, StateT.run_bind]
+  have e1 : (modifyGet (fun s : CState => (s.constValAt[(c, us)]?, s)) : CheckCM _).run st =
+      .ok (st.constValAt[(c, us)]?, st) := rfl
+  rw [e1]
+  cases hhit : st.constValAt[(c, us)]? with
+  | some i =>
+    obtain ⟨cv', v', h', hf', hi⟩ := hcv c us i hhit
+    rw [hf] at hf'; cases hf'
+    refine ⟨st, ?_, hK, hL⟩
+    simp only [hhit, hi]; rfl
+  | none =>
+    refine ⟨{ st with constValAt := st.constValAt.insert (c, us) (Expr.instLevelParams cv.levelParams us val) }, ?_,
+      ⟨hK.aj, hK.env, hK.tab, hK.ic, ?_, hK.ct, hK.pj⟩, ⟨hL.lsimp, hL.eqv⟩⟩
+    · simp only [hhit, hf]; rfl
+    · intro n' us' i h'
+      rw [Std.HashMap.getElem?_insert] at h'
+      split at h'
+      · rename_i heq; simp only [beq_iff_eq, Prod.mk.injEq] at heq; obtain ⟨rfl, rfl⟩ := heq
+        simp at h'; exact ⟨cv, val, hh, hf, h'.symm⟩
+      · exact hcv n' us' i h'
 
 theorem e60_U (n : Nat) (op l f d x y : UInt64) (mt s ht : Buf) (na : UInt64) :
     e60 n et cb vb pt cp op l f d x y (mt, s, ht, na, U) = (mt, s, ht, na, U) := by
@@ -151,7 +179,7 @@ theorem e60_loop (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (hN : 4 * 
       obtain ⟨e1, st1, r1, k1, ⟨L1, p1⟩, x1⟩ := h1 hv1
       simp only at p1 x1
       subst p1
-      have := ih 2 f v 0 mt1 _ ht1 na1 v1 st1 _ (.op2 (hva.mono L1) x1) k1 (hP.1 _ _ _ _ _ _ r1 hL) hv1
+      have := ih 2 f v 0 mt1 _ ht1 na1 v1 st1 _ (.op2 (hva.mono L1) x1) k1 (hP _ _ _ _ _ _ r1 hL) hv1
       intro hc
       obtain ⟨st2, r2, k2, ⟨L2, p2⟩⟩ := this hc
       exact ⟨st2, by rw [run_bind r1]; exact r2, k2, ⟨L1 ++ L2, by rw [p2]; simp⟩⟩
@@ -168,7 +196,7 @@ theorem e60_loop (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (hN : 4 * 
       obtain ⟨e1, st1, r1, k1, ⟨L1, p1⟩, x1⟩ := h1 hv1
       simp only at p1 x1
       subst p1
-      have := ih 3 f 0 y mt1 _ ht1 na1 v1 st1 _ (.op3 x1 (hy.mono L1)) k1 (hP.1 _ _ _ _ _ _ r1 hL) hv1
+      have := ih 3 f 0 y mt1 _ ht1 na1 v1 st1 _ (.op3 x1 (hy.mono L1)) k1 (hP _ _ _ _ _ _ r1 hL) hv1
       intro hc
       obtain ⟨st2, r2, k2, ⟨L2, p2⟩⟩ := this hc
       exact ⟨st2, by rw [run_bind r1]; exact r2, k2, ⟨L1 ++ L2, by rw [p2]; simp⟩⟩
@@ -242,9 +270,8 @@ theorem e60_loop (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (hN : 4 * 
         have : ln.toNat = us.length := by rw [hln1]; simp; omega
         rw [← this, heq, hnp]
       obtain ⟨F, hF1, hF2⟩ := lvl_pred hf0
-      obtain ⟨st', rc, kc⟩ := cval_ok (us := us) hK hF
+      obtain ⟨st', rc, kc, hL2⟩ := cval_okL (us := us) hK hL hF
       have hK2 : KR nms lits fe cp NN NM et cb vb pt (mt, s', ht', na', v') st' := kc.grow hA' hpre
-      have hL2 : LI st' := hP.2 _ _ _ _ _ rc hL
       rw [← Expr.instLevelParams_spec] at hX
       have := ih 4 (f - 1) 0 y mt s' ht' na' v' st' _ (.op4 hX (by rw [hpre]; exact hy.mono t)) hK2 hL2 hvU
       intro hc
@@ -294,12 +321,35 @@ theorem e60_ok (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (hN : 4 * NM
   simp only at p1 x1
   subst p1
   have := e60_loop hG hN1 hN hc0 hcN l d (K0 (Kn fe l) fe d.toNat) (fun _ => rfl) hP n 1 4611686018427387904 0 y mt1 _
-    ht1 na1 v1 st1 _ (.op1 x1 (hy.mono L1)) k1 (hP.1 _ _ _ _ _ _ r1 hL) hv1
+    ht1 na1 v1 st1 _ (.op1 x1 (hy.mono L1)) k1 (hP _ _ _ _ _ _ r1 hL) hv1
   intro hc
   obtain ⟨st2, r2, k2, ⟨L2, p2⟩⟩ := this hc
   refine ⟨st2, ?_, k2, ⟨L1 ++ L2, by rw [p2]; simp⟩⟩
   rw [body_unfold _ _ _ _ _ ha, run_bind r1, ← fuel62d]
   exact r2
+
+/-- the knot's `defeq` at level `L + 1` on a `defeqC` MISS: the body against level `L`, then the memo insert
+(`memoBI`). nk does not mirror `defeqC` yet, so a hit is not covered. -/
+theorem defeq_miss {L d : Nat} {a b : Expr} {r : Bool} {st st1 : CState} (h : st.defeqC[(a, b)]? = none)
+    (hf : (defeqBodyI .verified (coreKnotI .verified fe L) fe d a b).run st = .ok (r, st1)) :
+    ((coreKnotI .verified fe (L + 1)).defeq d a b).run st =
+      .ok (r, { st1 with defeqC := st1.defeqC.insert (a, b) r }) := by
+  simp only [coreKnotI, memoBI, StateT.run_bind, StateT.run_get]
+  simp [h, hf]; rfl
+
+/-- **at the knot**: on a `defeqC` miss, any answer of `e60` is the verdict of con-leche's
+`(coreKnotI .verified fe (l + 1)).defeq`, and the states stay related. -/
+theorem e60_knot (hG : Glob nms lits) (hN1 : nms.length < 2 ^ 64 - 1) (hN : 4 * NM + 3 < 2 ^ 64) (hc0 : 0 < cp.toNat)
+    (hcN : cp.toNat ≤ NM) (l d : UInt64) (hP : LIP fe l) (n : Nat) (x y : UInt64) (mt s ht : Buf) (na v : UInt64)
+    (st : CState) (ea eb : Expr) (hx : ExIn nms lits s x.toNat ea) (hy : ExIn nms lits s y.toNat eb)
+    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hL : LI st) (hv : v ≠ U)
+    (hm : st.defeqC[(ea, eb)]? = none) :
+    ResL nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
+      (e60 (n + 1) et cb vb pt cp 0 l 4611686018427387904 d x y (mt, s, ht, na, v)) st
+      ((coreKnotI .verified fe (l.toNat + 1)).defeq d.toNat ea eb) := by
+  intro hc
+  obtain ⟨st1, r1, k1, g1⟩ := e60_ok hG hN1 hN hc0 hcN l d hP n x y mt s ht na v st ea eb hx hy hK hL hv hc
+  exact ⟨_, defeq_miss hm r1, k1.frame ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, g1⟩
 end
 
 end Depfree
