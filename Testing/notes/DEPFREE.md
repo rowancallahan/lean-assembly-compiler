@@ -1366,7 +1366,8 @@ sort/fvar/const with its memo, the whnfCore loop (atoms, app head by a knot call
 * Diff (`DiffKnot.lean`; con-leche's own `coreKnotI .verified` by `#eval`, sessions of 10 queries sharing state on
   both sides, random acyclic environments with lambda-valued defs; no bvar heads, so β cannot loop). Old k48, 400
   sessions: 3,028 agree, 0 differ, 0 memo-table mismatches, 550 agreements are real reductions (β/δ), 137 nk give-ups
-  (pilot `U` arms), 835 both fail. Run with k49 on the same inputs (identical tuple required): DIFF2_RESULT.
+  (pilot `U` arms), 835 both fail. Current k48 + k49 on the same inputs (identical tuple required), 300 sessions: 2,277 agree, 0 differ, 0 memo
+  mismatches, 402 real reductions, 99 nk give-ups, 624 both fail, **0 (A) ≠ (B)** (12 min).
 
 **Numbers** (wall clock of this session; (A) was done second and reuses (B)'s lemmas):
 
