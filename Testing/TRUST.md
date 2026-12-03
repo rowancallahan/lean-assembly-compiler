@@ -80,11 +80,18 @@ Trusted-base change to `trName`: see below.
 `NoCap` hypothesis of the headline theorems; their text is unchanged. Before: `means` gave def `d` the meaning
 `defMean inp κ ms d` (callees = the earlier defs `ms`). After: `means` gives it `defMeanX inp κ ms d ps =
 defMeanR inp κ ms d (depthOf ps) ps`, where `defMeanR … j` answers the def's own self-calls (`call ms.length …`, G5's
-non-tail self-calls) with `defMeanR … (j - 1)` (depth 0: `cap`, never reached) and `depthOf ps` = first argument word + 1 (the
-fuel). The pre-G5 definitions are kept verbatim as `meansOld` / `SemOld` (Nano/Main/SemSelf.lean) and
+non-tail self-calls) with `defMeanR … (j - 1)` (depth 0: `cap`, never reached), at the depth `depthD d ps` =
+first argument word + 1 (the fuel) when `d`'s body is a fuel loop, 0 otherwise (only a loop's step arm self-calls).
+The pre-G5 definitions are kept verbatim as `meansOld` / `SemOld` (Nano/Main/SemSelf.lean) and
 `Sem_old : (∀ i d, p[i]? = some d → callsLt i d.body) → Sem κ p inp = SemOld κ p inp` (axioms propext, Quot.sound):
 on every program without a self-call (all programs accepted before G5) the meaning is unchanged. Also extended for G5,
-same release: the front end (`ParSpec.pApp`, `ExprSpec.emit`) accepts non-tail self-calls; `Ev` is unchanged.
+same release: the front end (`ParSpec.pApp`, `ExprSpec.emit`/`emitSelf`) accepts non-tail self-calls (`emitSelf`
+requires the fuel argument to be the fuel binder's slot `LOCAL s 1`); `Ev` is unchanged. `OwnSpec.defOk` (the walk
+behind the `LinearK` hypothesis): a loop def's self-calls get its own parameter kinds and the zero arm's result kinds,
+and the step arm's result kinds must be `[]` or equal to the zero arm's (before: `join` of the two), so a self-call's
+result contract is the def's own. This can reject a loop def whose two arms give the same result position different
+ownership tags (accepted before by `join`); not yet measured on the self-host source and the test corpus (pending:
+the A6 regeneration and the selfhost/fuzz gates).
 
 **Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
 Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).

@@ -104,10 +104,11 @@ self-call node in value position (§9 B-tasks).
   ```lean
   def defMeanR (inp κ) (ms : List (List W → Except Stop (List W))) (d : DefA) :
       Nat → List W → Except Stop (List W)
-    | 0     => defMean inp κ (ms ++ [fun _ => .error .stuck]) d
+    | 0     => defMean inp κ (ms ++ [fun _ => .error .cap]) d
     | j + 1 => defMean inp κ (ms ++ [defMeanR inp κ ms d j]) d
   def depthOf : List W → Nat | .w n :: _ => n.toNat + 1 | _ => 0
-  def defMeanX inp κ ms d : List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthOf ps) ps
+  def depthD (d : DefA) (ps : List W) : Nat := match d.body with | .loop _ _ => depthOf ps | _ => 0
+  def defMeanX inp κ ms d : List W → Except Stop (List W) := fun ps => defMeanR inp κ ms d (depthD d ps) ps
   -- means: ms ++ [defMeanX inp κ ms d]   (was defMean)
   ```
 
@@ -125,7 +126,15 @@ self-call node in value position (§9 B-tasks).
 - For `i =` self:
   - parameter kinds = `K.take npw`, known;
   - result kinds = the zero arm's `z1.2`, computed first (the zero arm cannot recurse).
-- `defOk` already `join`s the zero and step result kinds, so a mismatch is rejected. No fixpoint is needed.
+- `defOk` (as implemented): the step arm's result kinds must be `[]` or equal `z1.2`, and the def's kinds are `z1.2`.
+  (The first draft kept `join`; then a self-call's result contract `z1.2` could differ from the def's `R`, and the
+  bridge contract `DefR` is not monotone in `R`: 0 means "a word", 1 "a fresh or owned buffer".) No fixpoint is
+  needed. C's Own pass (A6) implements the same rule.
+- Implementation notes (B): the bridge works over the self-free view `{ps ++ [K.take npw], rs ++ [z1.2]}`
+  (`OwnSelf.chk_view`); each def's contracts are proved at every self-call depth; the failure / capacity contracts
+  hold only for arguments of depth ≤ j, handled by guarded self entries (`MainSelfGuard`, guard irrelevance on both
+  sides from `SemStable.loopRun_self` / `SemXSelf.loopGoF_self`, which need `SelfOK`, proved for parsed programs in
+  `Parser/SelfOKP.refParse_selfOK`).
 - Consumption/borrow rules for the arguments are those of any CALL. `defOk`'s loop branch threads `Rz` into `Cx` (one
   new field).
 - The soundness proof (LinearK ⇒ in-place updates preserve `Sem`) gets the self case. It is the CALL case with the
