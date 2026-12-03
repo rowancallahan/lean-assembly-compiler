@@ -24,7 +24,7 @@ Accepted: add1, maximum (`if n < k`), double, triple, quadruple, timesTwelve (6/
 | `Bool` result, `UInt8/32`, `Int`, `String`, `Option`, `Array` | no | no |
 | `fun`, tuple result, `structure`, `inductive`, `namespace`, `class`, `{α}` | no | no |
 | non-fuel `match` on `Nat` (`0` / `n+1` as value) | no | no |
-Counts: 11/29 survey-1 probes accepted; now 6 newly accepted from the previously rejected set (/, %, ^^^, non-tail fuel, match on scalar, signed idiom is new) -> 17 of 35 probes accepted vs 7 of the 29 listed as accepted in survey 1 (base, long name, let, `<`, tail fuel, comment, `put`). 18 probes still rejected.
+Counts: 13 of 35 probes accepted now (base, comment, `/`, `%`, `^^^`, shifts, let chain, `<`, `match` on scalar, tail fuel, non-tail fuel, fuel with `/ %`, signed idiom); 22 rejected. Survey 1 had 7 accepted of its 29 probes; the newly accepted features are `/`, `%`, `^^^`, non-tail fuel, `match` on a scalar (signed idiom is new in this list).
 
 ## 4. Re-ranked missing features (needed-by counts from survey 1's scan of 474 non-IO decls, not rescanned)
 Front end = parse/elaborate/desugar only (no proof or back-end change if it lowers to existing nodes); back end = new IR/codegen/proofs.
