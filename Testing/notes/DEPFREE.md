@@ -1633,7 +1633,8 @@ Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s h
   literal kind: GRel's flag → `natLitF`/`strLitF` true → the `inferBodyI` run is `const natName/stringName []`).
   **k48_ok and k48_proj are green, standard axioms**, with no sorry/native_decide.
 * Checks: `lake build Depfree.KnotBPf3 Depfree.KnotBPj` green; **b2_nk.sh PASS** (the extracted nk has the new k48).
-  extract_nk.py's and SubsetCheck's `m` pass `bnew bnew` for lk/gw. SubsetCheck and DiffKnot: see the STATE line below.
+  extract_nk.py's and SubsetCheck's `m` pass `bnew bnew` for lk/gw. **SubsetCheck ACCEPTED** (83 names incl. k48, m).
+  **DiffKnot: 2,299 agree, 0 differ, 0 memo mismatches** (122 nk-U/ref-ok, 579 both U; the same as the baseline).
 * DiffKnot passes the real `LK` (from its `lits`) and `gwOf fe` (con-leche's own `natLitSupportedF`/`strLitSupportedF`,
   and `nms.idxOf`). Its random environments have no Nat/String basis, so the flags are 0 and the literal path is only
   tested on the U side. TODO: add a Nat-basis environment to the generator to test the success path.
