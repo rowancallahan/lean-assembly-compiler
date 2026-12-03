@@ -167,7 +167,7 @@ theorem trName_nano {s : String} (h : '.' ∉ s.toList) :
   unfold trName
   rw [String.toList_append, nano_toList]
   simp only [List.cons_append, List.nil_append]
-  simp [splitDots, splitDots_nodot [] _ h]
+  simp [splitDots, splitDots_nodot [] _ h, trComp, rootStr]
 
 /-- no prelude name lives under `nanoProg` -/
 theorem fragPre_nano : fragPre.all (fun p => match p.1 with

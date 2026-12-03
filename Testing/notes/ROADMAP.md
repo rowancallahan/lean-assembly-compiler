@@ -85,6 +85,12 @@ hash map → tagged dispatch (interpreter) → big numbers → SHA-256 → read 
 
 # Standing decisions (from the owner)
 
+- Toolchain (owner, 2026-12-02): Lean 4.35.0-rc3, and from now on follow con-leche's Lean version. Sail ARM stays
+  frozen at 051035f0 (4.34.1); everything else moves (branch keep_round1_rc3).
+- Emitter tracks elaboration (owner, 2026-12-02, option (a)): when Lean changes how a phrase elaborates, nano's emitter
+  (ExprSpec/EmitStr) emits the new term; no compatibility shims. First case, rc3: UInt64 `==` elaborates via
+  `Std.PreorderPackage.toBEq … instLinearOrderPackageUInt64` (private, `Name.num`), so `beqInstU` is that chain, trusted
+  `trName` maps the `_private.….0.…` component to `Name.num`, and tinyg carries `beq_u64_pkg`.
 - Scope: a SUB-compiler for pure functions, bytes in → bytes out (`Spec/Encode.lean`). No IO, no OS interaction.
   The OS (or a boot stub) only loads blocks and reads the result; "a correctly functioning OS hosts the process" is a stated assumption.
 - The compiler is one pure Lean function. Any number of internal passes/optimisations is fine if proved:

@@ -251,7 +251,7 @@ theorem aux_iteCond {sig ph kf k d Γ c dd} (hΓ : ∀ g ∈ Γ, flatSh g = true
           simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
           rcases ha with rfl | rfl | rfl | rfl
           · exact argOk_noAux (by simp [noAux, U])
-          · exact argOk_noAux (by simp [noAux, ExprSpec.apps, U])
+          · exact argOk_noAux (by simp [noAux, ExprSpec.apps, U, ExprSpec.beqInstU])
           · exact argOk_sh hΓ rec hA
           · exact argOk_sh hΓ rec hB
       · exact argOk_noAux (by simp [noAux])

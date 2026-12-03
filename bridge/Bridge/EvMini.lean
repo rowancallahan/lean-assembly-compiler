@@ -103,10 +103,10 @@ def cmpV (cmp : Nat) : ExprSpec.V → ExprSpec.V → Bool
 
 theorem condX_fst (n : Bool) (cmp : Nat) (a b : X) : (condX n cmp a b).1 = if cmp = 1 then
     apps (.c "Eq" [1]) [.c "Bool" [], apps (.c "BEq.beq" [0]) [if n then X.c "Nat" [] else U,
-      apps (.c "instBEqOfDecidableEq" [0]) [if n then X.c "Nat" [] else U,
-        .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []], a, b], .c "Bool.true" []]
+      if n then apps (.c "instBEqOfDecidableEq" [0]) [X.c "Nat" [], .c "instDecidableEqNat" []] else beqInstU, a, b],
+        .c "Bool.true" []]
     else apps (.c "LT.lt" [0]) [if n then X.c "Nat" [] else U, .c (if n then "instLTNat" else "instLTUInt64") [], a, b] := by
-  unfold condX; by_cases h : cmp = 1 <;> simp [h]
+  unfold condX; by_cases h : cmp = 1 <;> cases n <;> simp [h]
 
 /-- the open per-constant lemmas, canonical arguments only.  `ρ` is any variable environment; `ρE env` the one
 of an Ev environment. -/

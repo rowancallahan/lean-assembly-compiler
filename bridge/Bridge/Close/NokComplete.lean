@@ -414,7 +414,7 @@ theorem cond_ok {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {i : Nat} {Γ
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hc2 with ⟨rfl, rfl, h1, h2⟩ | ⟨rfl, rfl, h1, h2⟩ <;>
           rcases hx with rfl | rfl | rfl | rfl
-        all_goals first | exact argI (by simp [inert, U, ExprSpec.apps]) | exact argX rec h1 | exact argX rec h2
+        all_goals first | exact argI (by simp [inert, U, ExprSpec.apps, ExprSpec.beqInstU]) | exact argX rec h1 | exact argX rec h2
       refine call_gen (by decide) hnc ht ha hdd ?_
       intro x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -705,20 +705,20 @@ set_option maxHeartbeats 2000000 in
 theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
     {Γ : List Sh} {ls : List Nat} {a b : X}
     (ha : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
-        size (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" [])))) Γ a) NanoDen.u64C = true)
+        size (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))) Γ a) NanoDen.u64C = true)
     (hb : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
-        size (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a)) Γ b) NanoDen.u64C = true) :
-    decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))).flatMap
+        size (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a)) Γ b) NanoDen.u64C = true) :
+    decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))).flatMap
         fun p => [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)])
-      (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) (.c "Bool.true" []))) = true := by
+      (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) = true := by
   have hn : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
   have hm : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
   rw [opPos.eq_2, if_pos ⟨hn, hm⟩]
-  rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) b)) hn rfl,
+  rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) hn rfl,
     GenCases.N_app (g := .app (.c "Eq" ls) (.c "Bool" [])) hn rfl,
     GenCases.N_app (g := .c "Eq" ls) hn rfl,
-    GenCases.N_app (g := .app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) a) hm rfl,
-    GenCases.N_app (g := .app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "UInt64" [])) (.c "instDecidableEqUInt64" []))) hm rfl,
+    GenCases.N_app (g := .app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) hm rfl,
+    GenCases.N_app (g := .app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) hm rfl,
     GenCases.N_app (g := .app (.c "BEq.beq" [0]) (.c "UInt64" [])) hm rfl,
     GenCases.N_app (g := .c "BEq.beq" [0]) hm rfl]
   unfold decX
@@ -728,7 +728,7 @@ theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
   rw [if_neg (by decide)]
   simp only [Bool.and_eq_true]
   refine ⟨⟨?_, ha⟩, hb⟩
-  simp only [instDEqBoolT, beqUC, instBC, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
+  simp only [instDEqBoolT, beqUC, instBU, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
   repeat' (first | (apply cong_app) | (apply cong_mem; simp; done) | (apply cong_refl; first | rfl | decide))
 
 set_option maxHeartbeats 2000000 in

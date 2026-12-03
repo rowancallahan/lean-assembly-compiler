@@ -26,7 +26,7 @@ Earlier: 555b8bcf (clean) `nano_close` 38,117 / `nano_close_loaded` 38,118 accep
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
-It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `0836705b…`, PreludeX.lean) or if the constant count is not 2889 (2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
+It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `f5f477aa…`, PreludeX.lean) or if the constant count is not 2892 (2889 before the rc3 `==` instance; 2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
 It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `Prelude.lean`.
 
 ## What Lean's kernel checks
@@ -64,6 +64,27 @@ required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Divisio
 compiler `compileNano` translates J ops 9/10 to 4-word blocks (`ArmNat.n_div`/`n_rem`) (branch
 keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an upstream fix is the owner's call.
 
+**Lean 4.35.0-rc3 + regenerated RV model (owner, 2026-12-02).** Trusted Lean is v4.35.0-rc3 (lean, lake, leanexport,
+leanchecker, con-leche from that toolchain), following con-leche's version. The Sail RV64 model is the regeneration
+keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`), produced by the Sail tooling for 4.35; it is
+trusted as Sail's output (MANIFEST.sha256 checked, no hand edits). Sail ARM stays at 4.34.1 (frozen, see above).
+Trusted-base change to `trName`: see below.
+
+**Axioms on rc3.** `Cert.sem_C` (pinned in Testing/scripts/review_axioms.txt) was `[propext, Quot.sound]` and is now
+`[propext, Classical.choice, Quot.sound]`. Choice comes from Lean core, not nano: on rc3 C's definitions elaborate UInt64
+`==` through `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64` (489 reference sites), and
+`Cert.DenT/DenK.iteEq` use `UInt64.instLawfulEqOrd`/`instLawfulOrderOrd`; each of these is
+`[propext, Classical.choice, Quot.sound]` in rc3 core. Still the standard three.
+
+**Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
+Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
+After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
+`trComp n p = if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p` and `rootStr` = the first string
+component. Only the component `"0"` of a `_private.…` name becomes `Name.num _ 0` (rc3's UInt64 `==` instance is
+`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); all other names translate exactly as before. Narrower
+than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
+other numeric component occurs in the emitted names).
+
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
 > Let `o` be a program table (name, type, value per def) such that
@@ -87,7 +108,7 @@ keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an u
 > `LoaderMaps`); that nano's parse of a source text is what Lean means by it.
 >
 > **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
-> (sha256 `0836705b…`; `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
+> (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
 >
 > **Not claimed:** anything about `compile src` for the original text; termination/return of the machine code,
 > the output length register, or untouched memory (the back-end theorem has these, the joint statement drops them);

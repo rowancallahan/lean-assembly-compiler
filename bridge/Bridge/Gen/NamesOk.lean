@@ -42,7 +42,7 @@ theorem trName_ren {s : String} (h : '.' ∉ s.toList) :
   unfold trName
   rw [String.toList_append, show "nanoProg.".toList = "nanoProg".toList ++ ['.'] from rfl, List.append_assoc,
     List.singleton_append, splitDots_app [] _ _ (by decide), splitDots_nodot [] _ h]
-  simp
+  simp [trComp, rootStr]
 
 theorem fragPre_noProg : fragPre.all (fun p => match p.1 with
     | .str (.str .anonymous "nanoProg") _ => false

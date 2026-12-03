@@ -64,8 +64,8 @@ abbrev Sig := String → Option (List Sh × Sh)
 def condX (n : Bool) (cmp : Nat) (a b : X) : X × X :=
   let T := if n then X.c "Nat" [] else U
   if cmp = 1 then
-    let q := apps (.c "BEq.beq" [0]) [T, apps (.c "instBEqOfDecidableEq" [0])
-      [T, .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []], a, b]
+    let q := apps (.c "BEq.beq" [0]) [T, if n then apps (.c "instBEqOfDecidableEq" [0]) [T, .c "instDecidableEqNat" []]
+      else beqInstU, a, b]
     (apps (.c "Eq" [1]) [.c "Bool" [], q, .c "Bool.true" []], apps (.c "instDecidableEqBool" []) [q, .c "Bool.true" []])
   else
     (apps (.c "LT.lt" [0]) [T, .c (if n then "instLTNat" else "instLTUInt64") [], a, b],

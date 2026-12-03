@@ -64,7 +64,7 @@ theorem WSL_iteThms (s : Sh) : ∀ t ∈ iteThms s, WSL t := by
     refine ⟨?_, ?_⟩
     all_goals
       simp [WSL, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, iteTC, condTC, ltNC, decNC, eqBC, beqUC, beqNatC, instBC,
-        deqUC, deqNC, natBeqC, AddOne.L1, Engine.apps, hw,
+        deqUC, deqNC, natBeqC, instBU, AddOne.L1, Engine.apps, hw,
         Bridge.Real.NanoLDen.ltC, Bridge.Real.NanoLDen.decC, Bridge.Real.NanoLDen.bleC, Bridge.Real.NanoLDen.natModC,
         Bridge.Real.NanoLDen.litC, Bridge.Real.NanoLDen.u64ofC, Bridge.Real.NanoLDen.boolC, Bridge.Real.NanoLDen.boolTy,
         Bridge.Real.NanoDen.ofNatNatC, Bridge.Real.NanoDen.u64C, Bridge.Real.Tiny.natC, Bridge.Real.NanoDen.ofNatC,

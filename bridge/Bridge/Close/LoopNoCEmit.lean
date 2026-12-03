@@ -90,6 +90,10 @@ theorem allC_binX (op : Nat) {a b : X} (ha : allC P a = true) (hb : allC P b = t
   have hh_n6 : P "HMod.hMod" = true := hc "HMod.hMod" (by decide)
   have hh_n7 : P "instHMod" = true := hc "instHMod" (by decide)
   have hh_n8 : P "instModUInt64" = true := hc "instModUInt64" (by decide)
+  have hh_q0 : P "Std.PreorderPackage.toBEq" = true := hc "Std.PreorderPackage.toBEq" (by decide)
+  have hh_q1 : P "Std.LinearPreorderPackage.toPreorderPackage" = true := hc "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
+  have hh_q2 : P "Std.LinearOrderPackage.toLinearPreorderPackage" = true := hc "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
+  have hh_q3 : P "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" = true := hc "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : P "Prod.casesOn" = true := hc "Prod.casesOn" (by decide)
   have hh_Prod_mk : P "Prod.mk" = true := hc "Prod.mk" (by decide)
   have hh_List_nil : P "List.nil" = true := hc "List.nil" (by decide)
@@ -193,6 +197,10 @@ theorem allC_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a =
   have hh_n6 : P "HMod.hMod" = true := hc "HMod.hMod" (by decide)
   have hh_n7 : P "instHMod" = true := hc "instHMod" (by decide)
   have hh_n8 : P "instModUInt64" = true := hc "instModUInt64" (by decide)
+  have hh_q0 : P "Std.PreorderPackage.toBEq" = true := hc "Std.PreorderPackage.toBEq" (by decide)
+  have hh_q1 : P "Std.LinearPreorderPackage.toPreorderPackage" = true := hc "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
+  have hh_q2 : P "Std.LinearOrderPackage.toLinearPreorderPackage" = true := hc "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
+  have hh_q3 : P "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" = true := hc "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : P "Prod.casesOn" = true := hc "Prod.casesOn" (by decide)
   have hh_Prod_mk : P "Prod.mk" = true := hc "Prod.mk" (by decide)
   have hh_List_nil : P "List.nil" = true := hc "List.nil" (by decide)
@@ -214,7 +222,7 @@ theorem allC_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a =
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
   unfold iteX
   by_cases hcm : cmp = 1 <;> cases n <;>
-    simp [hcm, allC_apps, allC, hU, hr, ha, hb, ht, he, h1, h2, *]
+    simp [hcm, beqInstU, allC_apps, allC, hU, hr, ha, hb, ht, he, h1, h2, *]
 end
 
 def CQ (cx : ExprSpec.Cx) (c : String) : Bool :=
@@ -813,6 +821,10 @@ theorem sk_binX (op : Nat) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb :
   have hh_n6 : ("HMod.hMod" != nS) = true := hN "HMod.hMod" (by decide)
   have hh_n7 : ("instHMod" != nS) = true := hN "instHMod" (by decide)
   have hh_n8 : ("instModUInt64" != nS) = true := hN "instModUInt64" (by decide)
+  have hh_q0 : ("Std.PreorderPackage.toBEq" != nS) = true := hN "Std.PreorderPackage.toBEq" (by decide)
+  have hh_q1 : ("Std.LinearPreorderPackage.toPreorderPackage" != nS) = true := hN "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
+  have hh_q2 : ("Std.LinearOrderPackage.toLinearPreorderPackage" != nS) = true := hN "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
+  have hh_q3 : ("_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" != nS) = true := hN "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
   have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
   have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
@@ -887,6 +899,10 @@ theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_n6 : ("HMod.hMod" != nS) = true := hN "HMod.hMod" (by decide)
   have hh_n7 : ("instHMod" != nS) = true := hN "instHMod" (by decide)
   have hh_n8 : ("instModUInt64" != nS) = true := hN "instModUInt64" (by decide)
+  have hh_q0 : ("Std.PreorderPackage.toBEq" != nS) = true := hN "Std.PreorderPackage.toBEq" (by decide)
+  have hh_q1 : ("Std.LinearPreorderPackage.toPreorderPackage" != nS) = true := hN "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
+  have hh_q2 : ("Std.LinearOrderPackage.toLinearPreorderPackage" != nS) = true := hN "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
+  have hh_q3 : ("_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" != nS) = true := hN "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
   have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
   have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
@@ -911,7 +927,7 @@ theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
   unfold iteX
   by_cases hcm : cmp = 1 <;> cases n <;>
-    simp [hcm, ExprSpec.apps, selfOk, hU, hr, ha, hb, ht, he, h1, h2, Gen.isSelf, *]
+    simp [hcm, beqInstU, ExprSpec.apps, selfOk, hU, hr, ha, hb, ht, he, h1, h2, Gen.isSelf, *]
 end selfInd
 
 section emitSelf

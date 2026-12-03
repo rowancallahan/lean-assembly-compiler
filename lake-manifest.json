@@ -6,7 +6,7 @@
    "name": "Lean_RV64D",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
-   "dir": "../deps/sail-riscv-lean",
+   "dir": "../deps/sail-riscv-lean-435",
    "configFile": "lakefile.toml"},
   {"url": "https://github.com/rems-project/lean-sail",
    "type": "git",

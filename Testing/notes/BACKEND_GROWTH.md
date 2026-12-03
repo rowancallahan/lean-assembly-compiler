@@ -57,7 +57,7 @@ codegen (`Gen.lean` = `self_S` g-functions) → RV/ARM (`Nano/Base/Riscv/Steps`,
 
 ### (c) Cross-cutting: prelude growth (owner decision)
 The Close/Denotes bridge checks every Lean constant a program's Expr uses against the con-leche prelude
-(`closePre tinyg`, `Testing/denotes_real/tinyg.ndjson`, 2889 constants since A3/A4, `check_prelude.sh`). Any feature with a new Lean
+(`closePre tinyg`, `Testing/denotes_real/tinyg.ndjson`, 2892 constants since rc3, `check_prelude.sh`). Any feature with a new Lean
 surface adds constants there, so it needs a re-export of tinyg, `PreludeOk` re-checked by con-leche, Denotes facts for the
 new constants, and a bridge lemma. Candidates can be batched into ONE prelude extension + one con-leche rerun (as
 `bool_sep` was, SEPARATION.md). Constants each feature would add (none is in tinyg today; checked by grep):
@@ -177,3 +177,18 @@ Pitfalls met (each cost a rebuild):
 2. rv2arm source is nano: a leading literal elaborates as `Nat` (`8 < b1 …` fails in CertArm); write `b1 … - 9 < 2`.
 3. A generic `rw [a3_eq _ _ …]` matches the FIRST `a3` in the goal; remove the branches it must not see before.
 
+
+## 8. rc3 migration notes (branch keep_round1_rc3)
+- UInt64 `==` elaborates through `Std.PreorderPackage.toBEq … _private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`
+  on rc3. `ExprSpec.beqInstU` emits that chain (owner: the emitter tracks elaboration); the `0` component is `Name.num`,
+  so trusted `trName` folds `trComp` (`"0"` under a `_private` root becomes `.num _ 0`; every other name is unchanged).
+  Close `deqB` fuel 13 → 19; InferN instance fuel 40.
+- PARKED (coordinator, 2026-12-02, option (b)): `bridge/` lib `BridgeLegacy` (not a default target, kept in-tree) holds
+  the legacy Mini-model spikes `Cmp`, `Ite`, `IteNat` and everything importing them (`Final`, `Final3`–`Final9`, `IteLt`,
+  `Len`, `Push`, `Index`, `Bytes`, `Arith`, `Shift`, `Bits`). They state UInt64 `==` with the pre-rc3
+  `instBEqOfDecidableEq` instance (`BeqEnv`), so they no longer match what rc3 elaborates. `GenIte` (BridgeReal)
+  supersedes them; no gate uses them. `TopC` (was in `BridgeC`) imports `Final9`, so it is parked too.
+  On rc3 every non-parked lib builds: Bridge (default), NanoExpr, NanoC, BridgeC, BridgeReal (815 jobs).
+- `selfhost_gate.sh` step(): the old `( set -e; f ) || rc=$?` ignored `set -e` (bash disables it on the left of `||`),
+  so a step PASSed whenever its last command did. Fixed to `( … ); rc=$?`. Gate results before this fix (8130b096 on)
+  only show that each step's final echo ran.

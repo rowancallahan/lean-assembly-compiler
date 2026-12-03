@@ -193,6 +193,15 @@ What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` an
   as the hypothesis `FrontEndOk`); machine halting is now covered (`Halted` in `Finishes`); a
   halt is `step = none`, which does not distinguish a clean stop from a model fault.
 
+**Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
+Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
+After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
+`trComp n p = if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p` and `rootStr` = the first string
+component. Only the component `"0"` of a `_private.…` name becomes `Name.num _ 0` (rc3's UInt64 `==` instance is
+`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); all other names translate exactly as before. Narrower
+than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
+other numeric component occurs in the emitted names).
+
 ## Hand-off
 
 * Branches: `keep_round1_final-green` = `keep_round1_final` (same tree) is the result. `keep_round1_final-green-b` … `-g`
