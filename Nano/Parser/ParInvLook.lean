@@ -3,6 +3,28 @@ import Nano.Parser.ParInvBuild
 namespace ParInv
 open C BufL ParSpec ParRun
 
+/-- one keyword token after a self-call: `v208`'s test = `opNext`'s (an operator tag, or `,` = 15) -/
+theorem kw_look (t : UInt64) : (if y8 t == 0 then (if t == k40 then (1 : UInt64) else 0) else 1) =
+    if (t.toNat = 26 ∨ t.toNat = 27 ∨ t.toNat = 10 ∨ t.toNat = 11 ∨ t.toNat = 12 ∨ t.toNat = 28 ∨ t.toNat = 29 ∨
+      t.toNat = 22 ∨ t.toNat = 24 ∨ t.toNat = 25 ∨ t.toNat = 15) then 1 else 0 := by
+  by_cases e26 : t = 26; · subst e26; decide
+  by_cases e27 : t = 27; · subst e27; decide
+  by_cases e10 : t = 10; · subst e10; decide
+  by_cases e11 : t = 11; · subst e11; decide
+  by_cases e12 : t = 12; · subst e12; decide
+  by_cases e28 : t = 28; · subst e28; decide
+  by_cases e29 : t = 29; · subst e29; decide
+  by_cases e22 : t = 22; · subst e22; decide
+  by_cases e24 : t = 24; · subst e24; decide
+  by_cases e25 : t = 25; · subst e25; decide
+  by_cases e15 : t = 15; · subst e15; decide
+  have tn : ∀ c : UInt64, ¬ t = c → t.toNat ≠ c.toNat := fun c h e => h (UInt64.toNat_inj.mp e)
+  have := tn 26 e26; have := tn 27 e27; have := tn 10 e10; have := tn 11 e11; have := tn 12 e12; have := tn 28 e28
+  have := tn 29 e29; have := tn 22 e22; have := tn 24 e24; have := tn 25 e25; have := tn 15 e15
+  have hy : y8 t = 0 := by simp [y8, e26, e27, e10, e11, e12, e28, e29, e22, e24, e25]
+  have hk : (t == k40) = false := by simpa [k40] using e15
+  rw [hy, hk]; simp only [UInt64.reduceToNat] at *; simp; omega
+
 theorem v208_eq (h : Buf) : ∀ (N : Nat) (p : UInt64) (toks : List Tok), TokAt h p toks → toks.length < N →
     v208 N h p = if opNext toks then 1 else 0
   | 0, _, _, _, hN => absurd hN (by omega)
@@ -25,18 +47,7 @@ theorem v208_eq (h : Buf) : ∀ (N : Nat) (p : UInt64) (toks : List Tok), TokAt 
       · have t7' : t.toNat ≠ 7 := fun e => t7 (UInt64.toNat_inj.mp e)
         have b7 : (t == 7) = false := by simpa using t7
         simp only [b7, Bool.false_eq_true, ite_false]
-        have e : ∀ c : UInt64, t.toNat = c.toNat ↔ t = c := fun c => UInt64.toNat_inj
-        have e26 : t.toNat = 26 ↔ t = 26 := e 26
-        have e27 : t.toNat = 27 ↔ t = 27 := e 27
-        have e10 : t.toNat = 10 ↔ t = 10 := e 10
-        have e11 : t.toNat = 11 ↔ t = 11 := e 11
-        have e12 : t.toNat = 12 ↔ t = 12 := e 12
-        have e28 : t.toNat = 28 ↔ t = 28 := e 28
-        have e29 : t.toNat = 29 ↔ t = 29 := e 29
-        have e15 : t.toNat = 15 ↔ t = 15 := e 15
-        simp only [opNext, t7', ite_false, y8, k40, beq_iff_eq]
-        repeat' split
-        all_goals simp_all [e26, e27, e10, e11, e12, e28, e29, e15]
+        rw [kw_look t]; simp [opNext]
 
 theorem tokAt_len (h : Buf) (hn : (bget h 7).toNat < 2 ^ 32) {p : UInt64} {toks : List Tok} (r : TokAt h p toks) :
     toks.length + p.toNat ≤ (bget h 7).toNat := by

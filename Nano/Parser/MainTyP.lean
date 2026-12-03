@@ -331,7 +331,7 @@ theorem pB_step (f : Nat) (hA : PA f) (hL : PL f) : PB (f + 1) := by
     · exact t1 Γ hΓ (by omega) none ks (sok_false _ _) hk
     · exact (hn t r' rfl rfl).elim
 
-theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : 1 ≤ op ∧ op ≤ 8 := by
+theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : 1 ≤ op ∧ op ≤ 10 := by
   unfold opInfo at h; split at h <;> cases h <;> decide
 
 theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
