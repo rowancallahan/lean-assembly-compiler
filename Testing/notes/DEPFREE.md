@@ -1620,6 +1620,28 @@ Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s h
 * Keep k48 ownership-clean: never use `a` after it is destructured, and do reads before the call that consumes the
   buffer.
 
+#### M3c literal-infer: `lk`/`gw` threaded, op 7 on literals (2026-12-03, DEPFREE-11; branch keep_round1_depfree-lk)
+* k48 is now `k48 n et cb vb pt lk gw c op …`. `lk[i]` = kind of `lits[i]` (0 nat, 1 str); `gw` =
+  `[natLit, strLit, Nat name id or U, String name id or U]`. Both are read-only, passed unchanged to every self-call.
+* KR gains `lkr : ∀ i l, lits[i]? = some l → w lk i = lkd l`, `gr : GRel gw fe.find?`, and the name-id facts
+  `gn : w gw 2 ≠ U → nms[w gw 2]? = some natName` and `gs` (the same for `gw[3]` and `stringName`).
+  Every KR construction just copies the four facts.
+* Op 7, t = 17: `g := lk[lit id]`. If `gw[g] = 1` and `gw[g+2] ≠ U`: `m32 … 9 0 0` (lnil), then `m32 … 8 gw[g+2] lnil`,
+  then MEMO (op 8). Otherwise U. con-leche throws when the flag is false. A U name id is nk's own give-up.
+  Ownership: the lnil tuple is destructured, and `s1 ht1` are consumed only by the second `m32`.
+* Proofs: new `mkNil_ok` and `mkConst0_ok` (KnotBPf3), and a `lit` arm in `k48_ok`'s infer case (a `key` lemma per
+  literal kind: GRel's flag → `natLitF`/`strLitF` true → the `inferBodyI` run is `const natName/stringName []`).
+  **k48_ok and k48_proj are green, standard axioms**, with no sorry/native_decide.
+* Checks: `lake build Depfree.KnotBPf3 Depfree.KnotBPj` green; **b2_nk.sh PASS** (the extracted nk has the new k48).
+  extract_nk.py's and SubsetCheck's `m` pass `bnew bnew` for lk/gw. SubsetCheck and DiffKnot: see the STATE line below.
+* DiffKnot passes the real `LK` (from its `lits`) and `gwOf fe` (con-leche's own `natLitSupportedF`/`strLitSupportedF`,
+  and `nms.idxOf`). Its random environments have no Nat/String basis, so the flags are 0 and the literal path is only
+  tested on the U side. TODO: add a Nat-basis environment to the generator to test the success path.
+* NOT done (coordination): the nk_fe certificate (LeanNK.lean/NK*.lean) is now STALE for k48's new signature, and
+  `nk_fe.sh --check` will fail until it is regenerated. I did not touch it, because FABLE-CERT owns NK*/nk_fe.sh/gen_stages.
+  Regenerate after FABLE-CERT merges.
+* Next: forallE/lam telescopes (instListRevM + the domain loop), per the DEPFREE-10 handoff.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**

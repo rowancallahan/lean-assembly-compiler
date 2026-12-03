@@ -98,8 +98,13 @@ theorem MRel.other {κ κ' : UInt64} {M : K3 → Option UInt64} {s : Buf} {mp : 
 
 /-! ## The state relation -/
 
+/-- the `lk` word of a literal: 0 nat, 1 str -/
+def lkd : Literal → Nat
+  | .natVal _ => 0
+  | .strVal _ => 1
+
 section
-variable (nms lits) (fe : FEnv) (cp : UInt64) (NN NM : Nat) (et cb : Buf) (vb : UInt64) (pt : Buf)
+variable (nms lits) (fe : FEnv) (cp : UInt64) (NN NM : Nat) (et cb : Buf) (vb : UInt64) (pt lk gw : Buf)
 
 /-- nk's state `(mt, s, ht, na, ·)` against con-leche's `CState` -/
 structure KR (a : T5) (st : CState) : Prop where
@@ -113,11 +118,15 @@ structure KR (a : T5) (st : CState) : Prop where
   ct : ∀ n us i, st.constTyAt[(n, us)]? = some i →
     ∃ ci, fe.find? n = some ci ∧ i = Expr.instLevelParams ci.toConstantVal.levelParams us ci.toConstantVal.type
   pj : ProjRel nms lits a.2.1 cb pt vb.toNat fe.find?
+  lkr : ∀ i l, lits[i]? = some l → w lk i = lkd l
+  gr : GRel gw fe.find?
+  gn : w gw 2 ≠ 18446744073709551615 → nms[w gw 2]? = some natName
+  gs : w gw 3 ≠ 18446744073709551615 → nms[w gw 3]? = some stringName
 
 /-- the per-call claim: if nk answers, con-leche's computation `m` succeeds from `st` with the encoded value, the
 states stay related, and the arena only grew -/
 def Res (a b : T5) (st : CState) (m : CheckCM Expr) : Prop :=
-  b.2.2.2.2 ≠ U → ∃ e' st', m.run st = .ok (e', st') ∧ KR nms lits fe cp NN NM et cb vb pt b st' ∧
+  b.2.2.2.2 ≠ U → ∃ e' st', m.run st = .ok (e', st') ∧ KR nms lits fe cp NN NM et cb vb pt lk gw b st' ∧
     (∃ L, b.2.1 = a.2.1 ++ L) ∧ ExIn nms lits b.2.1 b.2.2.2.2.toNat e'
 
 end

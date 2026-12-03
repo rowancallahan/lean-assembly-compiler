@@ -402,6 +402,12 @@ def memoOk (κ : UInt64) (mt s ht : Buf) (na : UInt64) (mp : Std.HashMap Expr Ex
 
 def KF : Nat := 1000000
 
+/-- the literal-kind buffer `lk` (0 nat, 1 str) and the global words `gw` -/
+def LK : Buf := lits.map fun | .natVal _ => 0 | .strVal _ => 1
+def nid (n : Name) : UInt64 := if nms.contains n then (nms.idxOf n).toUInt64 else U
+def gwOf (fe : FEnv) : Buf :=
+  [if natLitSupportedF fe then 1 else 0, if strLitSupportedF fe then 1 else 0, nid natName, nid stringName]
+
 def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
   let mut res := #[0, 0, 0, 0, 0, 0, 0]; let mut r := 777
   for _ in [0:cnt] do
@@ -427,7 +433,7 @@ def diff (cnt : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run d
         | 0 => (K.whnfCore (q == 1) d e).run cs
         | 4 => (K.whnf d e).run cs
         | _ => (K.infer d e).run cs
-      let R := k48 KF et cb vb pt C op.toUInt64 q.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
+      let R := k48 KF et cb vb pt LK (gwOf fe) C op.toUInt64 q.toUInt64 100000 0 d.toUInt64 x.toUInt64 0 0 0 (nk.1, s, ht, na, 0)
       let c := cmpQ s R (ref.toOption.map (·.1))
       res := res.modify c (· + 1)
       if c == 0 && hasProj e then res := res.modify 6 (· + 1)

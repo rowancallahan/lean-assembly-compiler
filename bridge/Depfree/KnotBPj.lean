@@ -102,22 +102,22 @@ end
 
 section
 variable {nms : List Name} {lits : List Literal} {fe : FEnv} {cp : UInt64} {NN NM : Nat} {et cb : Buf}
-  {vb : UInt64} {pt : Buf}
+  {vb : UInt64} {pt lk gw : Buf}
 
 set_option maxHeartbeats 1000000 in
 /-- **op 11**: nk's answer is the stuck value, or `U` -/
 theorem k48_proj (hG : Glob nms lits) (n : Nat) {q l f d x y z w : UInt64} {mt s ht : Buf} {na v : UInt64}
     {st : CState} {k : Expr → CheckCM Expr} {sn : Name} {i : Nat} {pe c : Expr}
-    (hK : KR nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) st) (hv : v ≠ U)
+    (hK : KR nms lits fe cp NN NM et cb vb pt lk gw (mt, s, ht, na, v) st) (hv : v ≠ U)
     (hx : ExIn nms lits s x.toNat (.proj sn i pe)) (hc : ExIn nms lits s v.toNat c) :
-    Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v)
-      (k48 (n + 1) et cb vb pt cp 11 q l f d x y z w (mt, s, ht, na, v)) st (PJ fe l d k sn i (.proj sn i pe) c) := by
+    Res nms lits fe cp NN NM et cb vb pt lk gw (mt, s, ht, na, v)
+      (k48 (n + 1) et cb vb pt lk gw cp 11 q l f d x y z w (mt, s, ht, na, v)) st (PJ fe l d k sn i (.proj sn i pe) c) := by
   have hA := hK.aj
   have hs : s.length < 2 ^ 64 := by have := hA.len'; simp only at this; omega
   have hret : PStuck fe sn i c → (∀ l, c ≠ .lit l) →
-      Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) (mt, s, ht, na, x) st (PJ fe l d k sn i (.proj sn i pe) c) :=
-    fun hst hl _ => ⟨_, st, pj_stuck hl hst, ⟨hK.aj, hK.env, hK.tab, hK.ic, hK.cv, hK.ct, hK.pj⟩, ⟨[], by simp⟩, hx⟩
-  have hU : Res nms lits fe cp NN NM et cb vb pt (mt, s, ht, na, v) (mt, s, ht, na, 18446744073709551615) st
+      Res nms lits fe cp NN NM et cb vb pt lk gw (mt, s, ht, na, v) (mt, s, ht, na, x) st (PJ fe l d k sn i (.proj sn i pe) c) :=
+    fun hst hl _ => ⟨_, st, pj_stuck hl hst, ⟨hK.aj, hK.env, hK.tab, hK.ic, hK.cv, hK.ct, hK.pj, hK.lkr, hK.gr, hK.gn, hK.gs⟩, ⟨[], by simp⟩, hx⟩
+  have hU : Res nms lits fe cp NN NM et cb vb pt lk gw (mt, s, ht, na, v) (mt, s, ht, na, 18446744073709551615) st
       (PJ fe l d k sn i (.proj sn i pe) c) := fun h => absurd rfl h
   have hvU : (v == 18446744073709551615) = false := by simpa [U] using hv
   simp (config := { decide := true }) only [k48, hvU, Bool.false_eq_true, if_false, if_true]
