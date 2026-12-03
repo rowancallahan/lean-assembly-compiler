@@ -167,9 +167,10 @@ def k48 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
         if ln == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
         else if ln == bget cb (o + 2) then
           (let m := n47 4294967296 s v 0;
-          let r := c40 et cb vb s ht na c (bget s (3 * h + 1)) (bget s (3 * h + 2));
           if m == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
-          else k48 n et cb vb pt c 5 0 l (f - 1) d 0 0 0 0 (mt, b47 4294967296 r c v m))
+          else
+          let r := c40 et cb vb s ht na c (bget s (3 * h + 1)) (bget s (3 * h + 2));
+          k48 n et cb vb pt c 5 0 l (f - 1) d 0 0 0 0 (mt, b47 4294967296 r c v m))
         else (mt, s, ht, na, v))
       else (mt, s, ht, na, v))
     else if op == 7 then
