@@ -262,3 +262,59 @@ Sonnet sessions: at most 4 at once, each one task.
 - InferN / `xsh`: a self-call needs the def's own signature during inference of its body. `sigOf o` holds all defs, so
   it is expected to work; confirm in B12.
 - `emitXs_slice` (`emitXs` ↔ `refParse` + `emit`): the self-call shape must agree between the two (A1/A3 together).
+
+## 12. HANDOFF (HALT, 2026-12-03, keep_round1_g5 @ 3ca13847)
+
+### State
+- Green on this branch: every module except the A6-blocked ones. That includes Main/ `lake build Joint JointLean`
+  apart from `Nano.Parser.ParRunLoop`, `Nano.Parser.ParRunDef` and `Nano.Ownership.OwnP29`.
+- Also A6-blocked, in the root build: ParInv, the other OwnP*, Cert.Asm, Tests.SelfInQuiet.
+- Main checks (axioms, leanchecker, selfhost gate, fuzz, LeanC regen) NOT run yet: they need the A6-complete build.
+- Done in B (all std axioms, no sorry):
+  - B1/B2: `Main/SemSelf.Sem_old`.
+  - B5: `Parser/SelfOKP.refParse_selfOK`.
+  - B6: `Expr/Correct`. `FuelAt` carries the fuel slot word; `call_ok` has the self case; `prog_inv` uses a depth induction.
+  - MainTyP: `DT`, the EnvT fuel conjunct, TyN weakening, take (i+1).
+  - MainOk: `K.nd = i+1`.
+  - OwnWF, MainKeep.
+  - B12–14:
+    - `Ownership/OwnSelf.chk_view`, giving the self-free view.
+    - `def_ok`/`def_ex`/`def_fail`/`def_exc` take `ps0 rs0 hpl hdo hoc`.
+    - `prog_ok`, `prog_both` (per depth).
+    - `prog_fail`, `prog_three`: bounded per-depth induction with the guarded self entries `gS`/`gE`
+      (`Bridge/MainSelfGuard`, `Bridge/SemXSelf`).
+    - `semAtF_sh`, `semAt(F)_mo`, `semAt(F)_T` per depth.
+  - Bridge `Gen/XshOk.call_case` self branch.
+
+### Definition changes in my scope (see TRUST.md)
+- `Sem.defMeanX` uses `depthD` (the fuel depth for loop bodies, 0 otherwise); `NdProg.semAt` uses `depthUD`.
+- `OwnSpec.defOk` (loop): the step result kinds must be `[]` or equal to the zero arm's; R = the zero arm's.
+- `ExprSpec.emitSelf` (mutual with emit/args): checks `d.params.head? = fuel` and that the fuel arg is
+  `LOCAL <fuel binder slot> 1`; it emits `nameS d.name` applied to `bv fi :: args (d.params.drop 1)`.
+- Depth-0 self entries: Sem `cap`, E `dflt`/`dfltF` (stuck = no claim; CapProg needs this). The failure and cap
+  bridges therefore hold only for depth-bounded args, hence the guards.
+
+### Remaining steps
+1. **A6** (C's own nano source, in Testing/nano/v2self …). Mirror the Lean reference exactly:
+   - Par1: the non-tail self-call branch of ParSpec.pApp: `call defs.length (LOCAL 0 1 :: dropInp sps args)`,
+     shape `cx.sres`, `sres := res` in the step context.
+   - Own: OwnSpec.chk's self rule (`i == ps.length`, `selfR`) and the new defOk loop-result rule.
+   - Gen/GenArm: CALL of the def's own entry (D1: CALL tag reused).
+   - Then regenerate self_S, B2, Cert, SrcLink, CData, LeanC, GA_arm, B2_arm.
+2. **B7**: ParRunLoop/ParRunDef/ParInv. `ParSpec.Cx` has a 4th explicit field `self`/`sres` (anonymous ⟨…⟩
+   constructors need it), plus the run-vs-spec simulation for the new pApp branch.
+3. **B8**: OwnP25/OwnP29…: defOk's loop branch changed (`selfR` for the step arm, the new result rule); OwnP25 still
+   quotes the old `join z1.2 s1.2`.
+4. Cert/SelfInQuiet after regeneration; then Testing/scripts/main_checks.sh (ROOT=1 on slot 6, ARM=1 on S5).
+5. **Owner/coordinator acceptance check** (required): after A6, every current program must still pass Own:
+   self_S/self_A, examples/, edge/, the align kernels, DEPFREE nk (nk_fe.sh). Report any rejection BEFORE changing the rule.
+6. Tests: recursive programs in the fuzzers and the CloseE2E/LoopE2E entries; QEMU deep recursion (expected OOM → cap).
+   Re-run Testing/denotes_real/G5Probe.lean (emitSelf changed since the probe).
+
+### Gotchas
+- `emit`'s equation lemmas break on a nested `match` in a do-branch: keep the self branch in `emitSelf`.
+- The bridge works over the self-free view; `RsW`/`RsOK` carry `selfR = none`, so the self branches are vacuous there.
+- `prog_fail`/`prog_three` need `set_option maxHeartbeats 1000000` and `clear …; clear_value oc low cxf` before the final
+  refine (otherwise there is a whnf blowup through the `let`s).
+- `simp only [chk]` cannot unfold `chk c (.cont e)` (overlapping equations): use `rw [chk]` after `cases e`.
+- Docstrings are not allowed directly before `mutual`.
