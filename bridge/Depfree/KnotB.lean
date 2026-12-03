@@ -1,0 +1,197 @@
+import Depfree.EnvTab
+
+/-! DEPFREE M3c pilot (B): the knot as ONE self-recursive def on fuel (the G5 form), on the pilot slice.
+
+`k48 n … op L f d x y z w a` dispatches on the op word. The fuel `n` only bounds nk's own recursion: every
+con-leche counter (the knot level `L`, the loop budgets `f`) is DATA, so nk gives up (`U`) exactly where
+con-leche throws, and on its own fuel running out. A knot call `r.op …` of con-leche is a self-call `k48 n …`;
+the code after it is a CONTINUATION op whose state input is that self-call (`k48 n OPK … (k48 n OP … a)`),
+so no stack is needed.
+
+State tuple `a = (mt, s, ht, na, v)`: memo table (HTab layout, keys `(κ, node, 0)`: κ 0 `whnfCoreC`, 1 `whnfC`,
+2 `inferC`), arena, interning table, node count, value. Every op first propagates `v = U`.
+
+Ops (`e` = the expression at node `x`, "subject" = the tuple's `v`):
+* 0 WCORE  `(coreKnotI fe L).whnfCore false d e`: memo κ 0; miss: LOOP at level `L-1`, budget `2^62`, then 8.
+* 1 LOOP   `whnfCoreLoopI (coreKnotI fe L) fe false d f subject`: atoms return; `app`: WCORE of the head
+           (level `L`), then APP with `k` = LOOP at `f-1`.
+* 2 APP    `whnfAppI … d k subject rest` (k = LOOP at `f`), `rest` = the last `y` args of the spine `x`.
+           lam head under `betaSkip` → PEEL; other lam → U (pilot); ι possible (head a recursor) → U (pilot).
+* 3 PEEL   `betaPeelI … d k t acc rest`, `t` = node `x`, spine `y`, `acc` = spine args at depths `w … z-1`,
+           `rest` = the last `w` args.
+* 4 WHNF   `(coreKnotI fe L).whnf d e`: memo κ 1; miss: WLOOP at level `L-1`, budget `2^62`, then 8.
+* 5 WLOOP  `whnfLoopI (coreKnotI fe L) fe d f subject`: WCORE (level `L`) then 6.
+* 6 WSTEP  rest of `whnfStepI` on `e₁` = subject: `reduceNatI` (U if it could fire, pilot), delta via `c40`
+           and the spine rebuild `b47`, then WLOOP at `f-1`.
+* 7 INFER  `(coreKnotI fe L).infer d e`: memo κ 2; `sort`, `fvar`, `const` (via `c39`); else U (pilot).
+* 8 MEMO   insert `(x, y, 0) ↦ subject` (U if the key is already present: pilot).
+* 9 SORT2  second node of `infer (sort u)`: `sort subject`. -/
+
+set_option linter.unusedVariables false
+
+-- nk:begin
+def g47 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, s, x, j => 18446744073709551615
+  | n + 1, s, x, j => if j == 0 then x else if bget s (3 * x) == 11 then g47 n s (bget s (3 * x + 1)) (j - 1)
+    else 18446744073709551615
+
+def n47 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, s, x, c => 18446744073709551615
+  | n + 1, s, x, c => if bget s (3 * x) == 11 then n47 n s (bget s (3 * x + 1)) (c + 1) else c
+
+def l47 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, s, x, c => 18446744073709551615
+  | n + 1, s, x, c => if bget s (3 * x) == 10 then l47 n s (bget s (3 * x + 2)) (c + 1) else c
+
+def v47 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, s, e, j, r0, vb => vb
+  | n + 1, s, e, j, r0, vb =>
+    if j < r0 then v47 n s e (j + 1) r0 (bpush vb (bget s (3 * g47 4294967296 s e j + 2))) else vb
+
+def b47 : Nat → Buf × Buf × UInt64 × UInt64 → UInt64 → UInt64 → UInt64 → Buf × Buf × UInt64 × UInt64
+  | 0, a, c, e, j => (let (s, r1) := a; let (ht, r2) := r1; let (na, v) := r2; (s, ht, na, 18446744073709551615))
+  | n + 1, a, c, e, j =>
+    let (s, r1) := a; let (ht, r2) := r1; let (na, v) := r2;
+    if v == 18446744073709551615 then (s, ht, na, v)
+    else if j == 0 then (s, ht, na, v)
+    else b47 n (m32 s ht na c 11 v (bget s (3 * g47 4294967296 s e (j - 1) + 2))) c e (j - 1)
+-- nk:end
+
+-- G5 form (non-tail self-calls): checked against the G5 grammar once G5 lands, NOT by SubsetCheck today
+-- nkG5:begin
+def k48 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
+    UInt64 → Buf × Buf × Buf × UInt64 × UInt64 → Buf × Buf × Buf × UInt64 × UInt64
+  | 0, et, cb, vb, c, op, l, f, d, x, y, z, w, a =>
+    (let (mt, r0) := a; let (s, r1) := r0; let (ht, r2) := r1; let (na, v) := r2;
+    (mt, s, ht, na, 18446744073709551615))
+  | n + 1, et, cb, vb, c, op, l, f, d, x, y, z, w, a =>
+    let (mt, r0) := a; let (s, r1) := r0; let (ht, r2) := r1; let (na, v) := r2;
+    if v == 18446744073709551615 then (mt, s, ht, na, v)
+    else if op == 0 then
+      (if l == 0 then (mt, s, ht, na, 18446744073709551615)
+      else
+        (let j := y31 4294967296 mt 0 x 0 (h31 c 0 x 0);
+        if j == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+        else if bget mt (4 * j) == 0 then
+          k48 n et cb vb c 8 0 0 0 0 x 0 0
+            (k48 n et cb vb c 1 (l - 1) 4611686018427387904 d 0 0 0 0 (mt, s, ht, na, x))
+        else (mt, s, ht, na, bget mt (4 * j + 3))))
+    else if op == 1 then
+      (if f == 0 then (mt, s, ht, na, 18446744073709551615)
+      else
+        (let t := bget s (3 * v);
+        if t == 7 then (mt, s, ht, na, v)
+        else if t == 6 then (mt, s, ht, na, v)
+        else if t == 13 then (mt, s, ht, na, v)
+        else if t == 12 then (mt, s, ht, na, v)
+        else if t == 8 then (mt, s, ht, na, v)
+        else if t == 17 then (mt, s, ht, na, v)
+        else if t == 11 then
+          (let h := h45 4294967296 s v;
+          let m := n47 4294967296 s v 0;
+          if h == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+          else if m == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+          else k48 n et cb vb c 2 l (f - 1) d v m 0 0 (k48 n et cb vb c 0 l 0 d h 0 0 0 (mt, s, ht, na, v)))
+        else (mt, s, ht, na, 18446744073709551615)))
+    else if op == 2 then
+      (if y == 0 then (mt, s, ht, na, v)
+      else
+        (let g := g47 4294967296 s x (y - 1);
+        if g == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+        else if bget s (3 * v) == 12 then
+          (let q := bget s (3 * v + 2);
+          if bget s (3 * bget s (3 * q + 2)) == 20 then
+            k48 n et cb vb c 3 l f d (bget s (3 * q + 1)) x y (y - 1) (mt, s, ht, na, v)
+          else (mt, s, ht, na, 18446744073709551615))
+        else
+          (let o := d46 et cb vb s v;
+          if o == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+          else if o == 0 then k48 n et cb vb c 2 l f d x (y - 1) 0 0 (mt, m32 s ht na c 11 v (bget s (3 * g + 2)))
+          else if bget cb o == 5 then (mt, s, ht, na, 18446744073709551615)
+          else k48 n et cb vb c 2 l f d x (y - 1) 0 0 (mt, m32 s ht na c 11 v (bget s (3 * g + 2))))))
+    else if op == 3 then
+      (if w == 0 then
+        (let r := x34 (v47 4294967296 s y w z bnew) s ht na c 5 0 (z - w) x 0;
+        k48 n et cb vb c 1 l f d 0 0 0 0 (mt, r))
+      else
+        (let g := g47 4294967296 s y (w - 1);
+        if g == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+        else if bget s (3 * x) == 12 then
+          (let q := bget s (3 * x + 2);
+          if bget s (3 * bget s (3 * q + 2)) == 20 then k48 n et cb vb c 3 l f d (bget s (3 * q + 1)) y z (w - 1) a
+          else (mt, s, ht, na, 18446744073709551615))
+        else
+          (let r := x34 (v47 4294967296 s y w z bnew) s ht na c 5 0 (z - w) x 0;
+          k48 n et cb vb c 2 l f d y w 0 0 (k48 n et cb vb c 1 l f d 0 0 0 0 (mt, r)))))
+    else if op == 4 then
+      (if l == 0 then (mt, s, ht, na, 18446744073709551615)
+      else
+        (let j := y31 4294967296 mt 1 x 0 (h31 c 1 x 0);
+        if j == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+        else if bget mt (4 * j) == 0 then
+          k48 n et cb vb c 8 0 0 0 1 x 0 0
+            (k48 n et cb vb c 5 (l - 1) 4611686018427387904 d 0 0 0 0 (mt, s, ht, na, x))
+        else (mt, s, ht, na, bget mt (4 * j + 3))))
+    else if op == 5 then
+      (if f == 0 then (mt, s, ht, na, 18446744073709551615)
+      else k48 n et cb vb c 6 l f d 0 0 0 0 (k48 n et cb vb c 0 l 0 d v 0 0 0 a))
+    else if op == 6 then
+      (let f1 := bget s (3 * v + 1);
+      if bget s (3 * v) == 11 then
+        (if bget s (3 * f1) == 8 then
+          (if bget s (3 * bget s (3 * f1 + 2)) == 9 then (mt, s, ht, na, 18446744073709551615)
+          else k48 n et cb vb c 10 l f d 0 0 0 0 a)
+        else if bget s (3 * f1) == 11 then
+          (let f2 := bget s (3 * f1 + 1);
+          if bget s (3 * f2) == 8 then
+            (if bget s (3 * bget s (3 * f2 + 2)) == 9 then (mt, s, ht, na, 18446744073709551615)
+            else k48 n et cb vb c 10 l f d 0 0 0 0 a)
+          else k48 n et cb vb c 10 l f d 0 0 0 0 a)
+        else k48 n et cb vb c 10 l f d 0 0 0 0 a)
+      else k48 n et cb vb c 10 l f d 0 0 0 0 a)
+    else if op == 10 then
+      (let o := d46 et cb vb s v;
+      if o == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+      else if o == 0 then a
+      else if bget cb o == 1 then
+        (let h := h45 4294967296 s v;
+        let ln := l47 4294967296 s (bget s (3 * h + 2)) 0;
+        if ln == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+        else if ln == bget cb (o + 2) then
+          (let r := c40 et cb vb s ht na c (bget s (3 * h + 1)) (bget s (3 * h + 2));
+          let m := n47 4294967296 s v 0;
+          if m == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+          else k48 n et cb vb c 5 l (f - 1) d 0 0 0 0 (mt, b47 4294967296 r c v m))
+        else a)
+      else a)
+    else if op == 7 then
+      (if l == 0 then (mt, s, ht, na, 18446744073709551615)
+      else
+        (let j := y31 4294967296 mt 2 x 0 (h31 c 2 x 0);
+        if j == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+        else if bget mt (4 * j) == 0 then
+          (let t := bget s (3 * x);
+          if t == 7 then k48 n et cb vb c 8 0 0 0 2 x 0 0 (k48 n et cb vb c 9 0 0 0 0 0 0 0
+            (mt, m32 s ht na c 1 (bget s (3 * x + 1)) 0))
+          else if t == 6 then
+            (if bget s (3 * x + 1) < d then k48 n et cb vb c 8 0 0 0 2 x 0 0 (mt, s, ht, na, bget s (3 * x + 2))
+            else (mt, s, ht, na, 18446744073709551615))
+          else if t == 8 then
+            (let o := f38 et cb vb (bget s (3 * x + 1));
+            if o == 0 then (mt, s, ht, na, 18446744073709551615)
+            else if bget cb o == 6 then (mt, s, ht, na, 18446744073709551615)
+            else if l47 4294967296 s (bget s (3 * x + 2)) 0 == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+            else if l47 4294967296 s (bget s (3 * x + 2)) 0 == bget cb (o + 2) then
+              k48 n et cb vb c 8 0 0 0 2 x 0 0
+                (mt, c39 et cb vb s ht na c (bget s (3 * x + 1)) (bget s (3 * x + 2)))
+            else (mt, s, ht, na, 18446744073709551615))
+          else (mt, s, ht, na, 18446744073709551615))
+        else (mt, s, ht, na, bget mt (4 * j + 3))))
+    else if op == 8 then
+      (let j := y31 4294967296 mt x y 0 (h31 c x y 0);
+      if j == 18446744073709551615 then (mt, s, ht, na, 18446744073709551615)
+      else if bget mt (4 * j) == 0 then (w31 mt j x y 0 v, s, ht, na, v)
+      else (mt, s, ht, na, 18446744073709551615))
+    else if op == 9 then (mt, m32 s ht na c 7 v 0)
+    else (mt, s, ht, na, 18446744073709551615)
+-- nkG5:end
