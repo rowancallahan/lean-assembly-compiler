@@ -1086,6 +1086,41 @@ contents after the call.
    `cd bridge && lake build Depfree.ExprPredPf Nano.Expr.ExprSpec`. Tests: `lake env lean Depfree/DiffExpr.lean`
    (about 20 s), `lake env lean Depfree/SubsetCheck.lean`.
 
+#### M3a progress (2026-12-03, DEPFREE-5)
+
+**Step 1 DONE (4ff6b7f): the nk finite map** (`HTab.lean`, 284 lines).
+* `h31` hashes the key (`&&& (c−1)`, `c` a power of two; the subset has no `%`/xor).
+* `y31` probes linearly WITHOUT wrap-around: slots `c … N−1` are overflow room, and running off the end returns
+  `U`. `w31` writes a slot. Slot = `[k0+1, k1, k2, v]`; 0 = empty.
+* Spec: `Inv hf ht N M` (`M : K3 → Option UInt64`). Lemmas:
+  - `y31_find`: `U`, or a hit with `M k`'s value, or a miss with `M k = none` at the empty slot that ends the probe
+    run;
+  - `w31_inv`: insertion there keeps `Inv` for `upd M k v`;
+  - `inv_empty`.
+* Standard axioms. `emitXs` accepts. `DiffHTab.lean`: 4,390 agree, 0 differ, 10 give-ups (a table with no overflow
+  room, by design).
+
+**Step 2 DONE (ffa3d0b): hash-consing ⇒ unique encodings** (`HCons.lean`, 212 lines).
+* Arena invariants, all over the first `N` nodes:
+  - `HC`: node triples are unique;
+  - `Pad`: unused words are 0;
+  - `Srt`: name-list cells strictly increase in name id;
+  - `Uniq nms`, `Uniq lits`: no duplicates in the name and literal tables.
+* Lemmas: `LvAt_inj`, `LsAt_inj`, `NlAt_inj` (equal membership ⇒ same node; the head is the id-minimum),
+  `PwAt_inj` (via con-leche's `ifAllZero_eq_iff`), `ExAt_inj`. Standard axioms.
+* Helpers: the inversion lemmas `ExAt.bvar_inv`/`fvar_inv`/`proj_inv`. They are needed because those
+  constructors carry an arena word as data, so a second `cases` cannot unify the two nodes.
+
+**Next (step 3): `mk`, the interning constructor.** Then step 4, the port.
+* `mk` looks up `(t, a, b)` with `y31`: a hit returns the old id; a miss appends the node and `w31`s it.
+* Joint invariant `ArI s na ht`, with `M (Tri v) = some v` for `v < na`, and `M key = some v → v < na ∧ Tri v = key`.
+  HC is a corollary.
+* `Pad` and `Srt` must be preserved by every builder. `Srt` needs a sorted-insert or merge of name ids in `q23`
+  (substPW). The 21-cells are built only there and in the test encoders.
+* Step 4, port `x20` (via `a20`) and `x25` to `mk`. The proofs change at the `nb_*` lemmas only, where "new node at
+  index `na`" becomes "node `mk` returns, with the same triple". The 2^40 guards stay.
+* Then M3b (environment tables).
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
