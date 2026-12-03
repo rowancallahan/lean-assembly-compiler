@@ -2971,6 +2971,28 @@ def u15 (x : Buf) (i : UInt64) : UInt64 := if i == 0 then 0 else u12 16777216 x 
 def u34 (x : Buf) (q : UInt64) : UInt64 :=
   if bget x q == 3 then (if bget x (q + 1) == 6 then 1 else if bget x (q + 1) == 7 then 1 else 0) else 0
 
+-- a shift among the next k nodes from i (1; 0 none, 2 error): `u12`'s walk
+def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 2
+  | n + 1, x, i, k =>
+    if k == 0 then 0
+    else
+      let t := bget x i;
+      if t == 1 then u86 n x (i + 2) (k - 1)
+      else if t == 2 then u86 n x (i + 3) (k - 1)
+      else if t == 3 then (if u34 x i == 1 then 1 else u86 n x (i + 2) (k + 1))
+      else if t == 4 then u86 n x (i + 2) (k + 3)
+      else if t == 5 then u86 n x (i + 3) (k + 1)
+      else if t == 6 then u86 n x (i + 2) (k - 1 + bget x (i + 1))
+      else if t == 8 then u86 n x (i + 3) (k - 1 + bget x (i + 2))
+      else if t == 9 then u86 n x (i + 2) (k - 1 + g33 (bget x (i + 1)))
+      else if t == 10 then u86 n x (i + 1) (k + 1)
+      else if t == 11 then u86 n x (i + 1) k
+      else 2
+
+-- the node at q holds a shift (reach: 1; 0 none, 2 error)
+def u87 (x : Buf) (q : UInt64) : UInt64 := u86 16777216 x q 1
+
 -- leaves: the operands of the operator trees on the work stack w (top t), written to p from pt; (p, (pt, (w, 1))), ok 0 on error
 def u13 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → Buf × (UInt64 × (Buf × UInt64))
   | 0, x, p, pt, w, t => (p, (pt, (w, 0)))
@@ -3218,7 +3240,7 @@ def u33 : Nat → Buf → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 �
              let (r, z1) := z;
              let (v1, w2) := z1;
              if r == 2 then (b1, (0, (v1, w2)))
-             else if u34 x q == 1 then (if l == 1 then (b1, (0, (v1, w2))) else u33 n x d b1 bt p (j + 1) e (l ||| r) v1 w2)
+             else if u87 x q == 1 then (if l == 1 then (b1, (0, (v1, w2))) else u33 n x d b1 bt p (j + 1) e (l ||| r) v1 w2)
              else u33 n x d b1 bt p (j + 1) e (l ||| r) v1 w2)
           else (b0, (0, (v0, w0))))
        else (b, (0, (v, w1))))
@@ -3621,6 +3643,33 @@ def u82 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf �
 def u83 (x f w : Buf) (q : UInt64) : Buf × UInt64 :=
   if bsize w < 549755813888 then u82 16777216 x f (u20 w 0 q) 1 0 2 else (w, 4)
 
+-- some leaf of the operand trees on the work stack is literal-only (1; 0 none, 4 error; f: the slot marks, 2 literal-only)
+def u88 : Nat → Buf → Buf → Buf → UInt64 → Buf × UInt64
+  | 0, x, f, w, t => (w, 4)
+  | n + 1, x, f, w, t =>
+    if t == 0 then (w, 0)
+    else
+      let q := bget w (t - 1);
+      let g := bget x q;
+      if g == 3 then
+        (if u34 x q == 1 then u88 n x f w (t - 1)
+         else
+           (let e := u15 x (q + 2);
+            if e == 0 then (w, 4) else u88 n x f (u20 (u20 w (t - 1) e) t (q + 2)) (t + 1)))
+      else if g == 4 then
+        (let p := u15 x (u15 x (q + 2));
+         let p2 := u15 x p;
+         if p == 0 then (w, 4) else if p2 == 0 then (w, 4) else u88 n x f (u20 (u20 w (t - 1) p2) t p) (t + 1))
+      else if g == 1 then (w, 1)
+      else if g == 2 then
+        (if bget x (q + 2) == 1 then (if bget f (bget x (q + 1)) &&& 2 == 2 then (w, 1) else u88 n x f w (t - 1))
+         else u88 n x f w (t - 1))
+      else u88 n x f w (t - 1)
+
+-- some leaf of the value at q is literal-only (1; 0 none, 4 error)
+def u89 (x f w : Buf) (q : UInt64) : Buf × UInt64 :=
+  if bsize w < 549755813888 then u88 16777216 x f (u20 w 0 q) 1 else (w, 4)
+
 -- f[s + j .. s + k) := v: (f, ok), ok 0 past the end of f
 def u78 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf × UInt64
   | 0, f, s, j, k, v => (f, 0)
@@ -3633,6 +3682,9 @@ def u85 (x f w : Buf) (q s j : UInt64) : Buf × (Buf × (UInt64 × UInt64)) :=
   let e := u15 x q;
   if r == 4 then (f, (w1, (e, 0)))
   else if e == 0 then (f, (w1, (e, 0)))
+  else if r &&& 1 == 1 then
+    (let (w2, h) := u89 x f w1 q;
+     if h == 0 then (let (f1, ok) := u78 16777216 f s j (j + 1) r; (f1, (w2, (e, ok)))) else (f, (w2, (e, 0))))
   else (let (f1, ok) := u78 16777216 f s j (j + 1) r; (f1, (w1, (e, ok))))
 
 -- mark slot s + j with tuple field j (from q, fields j .. k), field by field: (f, (w, ok))
@@ -3646,12 +3698,15 @@ def u76 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt6
        if ok == 1 then u76 n x f1 w1 e s (j + 1) k else (f1, (w1, 0)))
     else (f, (w, 1))
 
--- mark the slots of `let s (width wd) := the value at q`: (f, (w, ok))
+-- mark the slots of `let s (width wd) := the value at q` (it must not wait with a literal-only leaf): (f, (w, ok))
 def u75 (x f w : Buf) (q s wd : UInt64) : Buf × (Buf × UInt64) :=
   if bget x q == 6 then u76 16777216 x f w (q + 2) s 0 (bget x (q + 1))
   else
     (let (w1, r) := u83 x f w q;
      if r == 4 then (f, (w1, 0))
+     else if r &&& 1 == 1 then
+       (let (w2, h) := u89 x f w1 q;
+        if h == 0 then (let (f1, ok) := u78 16777216 f s 0 wd r; (f1, (w2, ok))) else (f, (w2, 0)))
      else (let (f1, ok) := u78 16777216 f s 0 wd r; (f1, (w1, ok))))
 
 -- the node at i: a let marks its slots, a shift's left operand must not wait: (f, (w, ok))

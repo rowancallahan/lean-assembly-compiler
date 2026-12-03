@@ -115,6 +115,15 @@ knapsack, edit distance, Floyd–Warshall, Dijkstra, max-flow.
 merge sort → word arrays (CRC-32) → calls + stack (tree evaluator) → allocator (linked list) →
 hash map → tagged dispatch (interpreter) → big numbers → SHA-256 → read con-leche / con-ron and fill gaps.
 
+## Next front-end job: LAYOUT strictness (coordinator, 2026-12-03; after keep_round1_fuzzfix merges)
+nano accepts programs that Lean's offside rules reject (a known strictness gap, Testing/TRUST.md). Repro: fuzz_syntax seed
+20261203 valid 107 (before the generator fix): a match whose first arm `| 65 =>` sits at column ~330 (behind a
+`@[reducible] private ` prefix) and a later arm `| w13 =>` at column 266; Lean's `matchAlts` is `many1Indent`
+(`checkColGe`), so it ends the match and fails on `|`. Planned fix: column tracking in Lex2 / LexSpec (each token's
+column, or a line-start flag), and a check in Dsg's match desugaring (every later arm's `|` at column ≥ the first's);
+lexer + desugar proofs. Survey the other offside rules in the same family (application arguments `colGt`, `fun`/`let`
+bodies, `if`/`match` continuations, `where`) and include those nano can violate.
+
 # Standing decisions (from the owner)
 
 - MAIN CHECKS (owner, 2026-12-03; the gate for EVERY merge to green; changes below Spec/ are fine when they pass):

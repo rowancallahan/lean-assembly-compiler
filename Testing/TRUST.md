@@ -93,6 +93,28 @@ result contract is the def's own. This can reject a loop def whose two arms give
 ownership tags (accepted before by `join`); not yet measured on the self-host source and the test corpus (pending:
 the A6 regeneration and the selfhost/fuzz gates).
 
+**Trusted-definition change (strictness, owner-approved 2026-12-03): `NumSpec.numOkP`** (Nano/Parser/NumSpec.lean), a
+conjunct of `pOf` (Nano/Main/Compile.lean): the numeral check only REJECTS more; every accepted program keeps its
+meaning and code (self_S, self_A, examples, edge, align: byte-identical; fixed point). Found by the strengthened
+fuzz_syntax (programs nano accepted and Lean rejects).
+1. `shapeOk`. Before: a literal-only operand left of an operand that IS a shift (`.bin 6|7 _ _`) in an operator tree or
+   comparison is rejected. After: left of an operand that HOLDS a shift (`reach`: the node or any node below it, `if`
+   conditions included), e.g. `1 - (if c then x else (a >>> 2))`, `1 - f (a >>> 2)` (Lean defaults the literal to Nat
+   while the shift's instance waits).
+2. `lateStep` (inside `lateOk`). Before: a let only binds its slots' marks. After: a let whose value (or a tuple
+   value's field, `wlF`, field by field) waits and has a literal-only leaf (`wl`) is rejected, e.g.
+   `let v := match b with …; match (a, 10 - v) with …` (a desugared `match` discriminant: Lean defaults the 10 first).
+   nano cannot tell a desugared `match` from a plain `let`, so `let w := 10 - v` (v late) is rejected too.
+Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
+inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
+`let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
+**Known strictness gap (LAYOUT, open):** nano's lexer drops columns, so it accepts programs that Lean's offside rules
+reject, e.g. a later match arm `|` at a column left of the first arm's (`matchAlts` is `many1Indent`). Repro and planned
+fix (column tracking in Lex2/LexSpec + a Dsg check): Testing/notes/ROADMAP.md "Next front-end job: LAYOUT strictness".
+The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
+C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumP4
+(`u87_ok`, `shR`), NumP27 (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).
+
 **Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
 Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
 After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
