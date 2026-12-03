@@ -15,7 +15,8 @@ def nmC : Name := .str .anonymous "c"
 def nmW : Name := .str .anonymous "w"
 def kN (j : Nat) : Name := .str .anonymous s!"k{j}"
 def nmP : Name := projTableName nmC
-def nms : List Name := [nmU, nmV, nmC, nmW, nmP] ++ (List.range 8).map kN
+def nmP0 : Name := projTableName (.str .anonymous "k0")
+def nms : List Name := [nmU, nmV, nmC, nmW, nmP, nmP0] ++ (List.range 8).map kN
 def lits : List Literal := [.natVal 0, .natVal 7, .strVal "s"]
 
 abbrev Ar := Buf
@@ -174,9 +175,10 @@ def kindCode : ConstantInfo → Nat
   | .recInfo .. => 5 | .projInfo .. => 6
 
 /-- records into `cb` (pad word first), `et` by name id; `consts` newest first (counter = position from the bottom) -/
-def encEnv (consts : List ConstantInfo) : StateM A (Buf × Buf) := do
+def encEnv (consts : List ConstantInfo) : StateM A (Buf × Buf × Buf) := do
   let mut cb : Buf := [0]
   let mut et : Buf := List.replicate nms.length 0
+  let mut pt : Buf := List.replicate nms.length 0
   let n := consts.length
   for (ci, j) in consts.zipIdx do
     let cv := ci.toConstantVal
@@ -210,9 +212,18 @@ def encEnv (consts : List ConstantInfo) : StateM A (Buf × Buf) := do
           b rl.compareParams, u x, u ln, u ps.length, u pinOff]
         pins := pins ++ pn; pinOff := pinOff + ps.length
       cb := cb ++ pins
+    | .projInfo t =>
+      let ss ← encL t.structSort
+      let mut bs : Buf := []
+      for e in t.bodies do bs := bs ++ [u (← encE e)]
+      let mut gs : Buf := []
+      for g in t.guards do gs := gs ++ [u (← encL g)]
+      cb := cb ++ [u t.numParams, u (nms.idxOf t.ctor), u t.numFields, u ss, u t.off, u (nms.idxOf t.structName),
+        u t.bodies.size, u t.guards.length] ++ bs ++ gs
+      pt := pt.set (nms.idxOf t.structName) o.toUInt64
     | _ => pure ()
     et := et.set (nms.idxOf ci.name) o.toUInt64
-  return (cb, et)
+  return (cb, et, pt)
 
 def lpsOf (r : Nat) : List Name := [[], [nmU], [nmU, nmV], [nmV, nmU], [nmU, nmV, nmW], [nmW]][pick r 6]!
 
@@ -255,8 +266,14 @@ def genUs (r : Nat) : List Level × Nat :=
   let (c, r) := genL 0 r
   ([a, b, c].take k, r)
 
-def projCI : ConstantInfo :=
-  .projInfo ⟨nmC, [nmU], 1, kN 0, 2, .zero, #[], [], 1⟩
+def genProj (T : Name) (r : Nat) : ConstantInfo × Nat :=
+  let nf := pick r 4
+  let (b0, r) := genE 2 (nx r)
+  let (b1, r) := genE 1 r
+  let (g0, r) := genL 1 r
+  let (ss, r) := genL 0 r
+  (.projInfo ⟨T, lpsOf r, pick (nx r) 3, kN (pick r 8), nf, ss, (#[b0, b1, b0].take nf), [g0, .zero, g0].take nf,
+    1⟩, nx (nx r))
 
 /-- every kind field CoreC reads, through `g40` (and the rule block / pins) -/
 def fieldsOk (s : Buf) (cb : Buf) (o : UInt64) (ci : ConstantInfo) : Bool :=
@@ -281,6 +298,11 @@ def fieldsOk (s : Buf) (cb : Buf) (o : UInt64) (ci : ConstantInfo) : Bool :=
         | .plain => rd (q + 3) == 1
         | .nested lv ps => rd (q + 3) == 2 && decLs s 100000 (rd (q + 8)) == some lv && rd (q + 9) == ps.length &&
             (ps.zipIdx.all fun (e, k) => decE s 100000 (rd (rd (q + 10) + k)) == some e))
+  | .projInfo t => g 0 == t.numParams && nms[g 1]? == some t.ctor && g 2 == t.numFields &&
+      decL s 100000 (g 3) == some t.structSort && g 4 == t.off && nms[g 5]? == some t.structName &&
+      g 6 == t.bodies.size && g 7 == t.guards.length &&
+      (t.bodies.toList.zipIdx.all fun (e, k) => decE s 100000 (g (8 + k)) == some e) &&
+      (t.guards.zipIdx.all fun (l, k) => decL s 100000 (g (8 + t.bodies.size + k)) == some l)
   | _ => true
 
 /-- one accessor run against con-leche's answer: `(ok?, gave up while con-leche answered?)` -/
@@ -301,16 +323,31 @@ def diff (cnt : Nat) : Nat × Nat × Nat := Id.run do
       if pick r 4 != 0 then
         let (ci, r1) := genCI (kN j) r; r := r1; consts := ci :: consts
     let (cc, r1) := genCI nmC r; r := r1
-    consts := projCI :: cc :: consts
+    let (p1, r1) := genProj nmC r; r := r1
+    consts := p1 :: cc :: consts
+    if pick r 2 == 0 then
+      let (p2, r1) := genProj (kN 0) (nx r); r := r1; consts := p2 :: consts
+    r := nx r
     let vbN := pick r (consts.length + 2); r := nx r
     let fe := (mkFEnv ⟨consts⟩).restrictTo vbN
     let (_, st) := (encE (.sort .zero)).run a0
-    let ((cb, et), st) := (encEnv consts).run st
+    let ((cb, et, pt), st) := (encEnv consts).run st
     for i in [0:nms.length] do
       let n := nms[i]!
       -- find?
       let o := f38 et cb vbN.toUInt64 i.toUInt64
       if (o != 0) == (fe.find? n).isSome then ok := ok + 1 else bad := bad + 1
+      -- natOpStoredF, findProj?, towerSlotsAllF
+      if (n43 et cb vbN.toUInt64 i.toUInt64 == 1) == natOpStoredF fe n then ok := ok + 1 else bad := bad + 1
+      for k in [0:5] do
+        let q := p42 pt cb vbN.toUInt64 i.toUInt64 k.toUInt64
+        let good := match fe.findProj? n k with
+          | none => q == 0
+          | some en => q != 0 && fieldsOk st.1 cb q (match fe.find? (projTableName n) with | some ci => ci | none => default) &&
+              decE st.1 100000 (g40 cb q (8 + k).toUInt64).toNat == some en.body &&
+              decL st.1 100000 (g40 cb q (8 + (g40 cb q 6).toNat + k).toUInt64).toNat == some en.fieldSort
+        if good then ok := ok + 1 else bad := bad + 1
+        if (t44 pt cb vbN.toUInt64 i.toUInt64 k.toUInt64 == 1) == fe.towerSlotsAllF n k then ok := ok + 1 else bad := bad + 1
       -- kind fields
       match fe.find? n with
       | some ci => if fieldsOk st.1 cb o ci then ok := ok + 1 else bad := bad + 1

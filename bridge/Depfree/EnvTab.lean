@@ -18,9 +18,15 @@ import Depfree.ILPIntern
   - rec (5): `[majorIdx, rulePrefix, nRules]`, then `nRules` rules of 11 words each:
     `[ctor id, nfields, ctorParams, fire (0 inert, 1 plain, 2 nested), k, eta, compareParams, rhs node,
     lvls level-list node, nPins, pins offset]`; a nested rule's pin nodes are at `cb[pins offset + j]`;
-  - axiom (0), thm (2): none. Projection tables (6): slice 2b.
+  - proj table (6): `[numParams, ctor id, numFields, structSort level node, off, structName id, nBodies, nGuards,
+    body nodes …, guard level nodes …]`;
+  - axiom (0), thm (2): none.
 * `c40` = `constValAtM` (kind 1, the value node). `c41` = `ruleRhsAtM`: kind 5, `r41` finds the FIRST rule whose
-  ctor id is `j` (= `rules.find?`, ids being injective), then its rhs. -/
+  ctor id is `j` (= `rules.find?`, ids being injective), then its rhs.
+* `pt` is indexed by STRUCTURE name id `T`: the record of the constant `projTableName T` (0 = none). `p42` =
+  `findProj? T i` (the record, when `i < numFields`), `t44` = `towerSlotsAllF` (1/0, O(1)), `n43` = `natOpStoredF`
+  (1/0). The two literal guards (`natLitSupportedF`, `strLitSupportedF`) are environment-level words (spec: `GRel`).
+  `recSlotsAllF` and `andRescueSlotsF` are M3d's (they need `projFnName` ids and level `isEquiv`). -/
 
 set_option linter.unusedVariables false
 
@@ -80,4 +86,17 @@ def c41 (et cb : Buf) (vb : UInt64) (s ht : Buf) (na e i j l : UInt64) : Buf × 
       else i39 cb o s ht na e l (bget cb (q + 7)))
     else (s, ht, na, 18446744073709551615))
   else (s, ht, na, 18446744073709551615)
+def n43 (et cb : Buf) (vb i : UInt64) : UInt64 :=
+  let o := f38 et cb vb i;
+  if o == 0 then 0 else if bget cb o == 1 then 1 else 0
+
+def p42 (pt cb : Buf) (vb t i : UInt64) : UInt64 :=
+  let o := f38 pt cb vb t;
+  if o == 0 then 0 else if i < g40 cb o 2 then o else 0
+
+def t44 (pt cb : Buf) (vb t nf : UInt64) : UInt64 :=
+  if nf == 0 then 1
+  else
+    (let o := f38 pt cb vb t;
+    if o == 0 then 0 else if g40 cb o 2 < nf then 0 else 1)
 -- nk:end

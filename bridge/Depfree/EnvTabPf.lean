@@ -89,6 +89,12 @@ def KdAt (nms : List Name) (lits : List Literal) (s cb : Buf) (p : Nat) : Consta
   | .recInfo _ mI rP rules => w cb p = mI ∧ w cb (p + 1) = rP ∧ w cb (p + 2) = rules.length ∧
       p + 3 + 11 * rules.length ≤ cb.length ∧
       ∀ j (h : j < rules.length), RuleAt nms lits s cb (p + 3 + 11 * j) rules[j]
+  | .projInfo t => w cb p = t.numParams ∧ nms[w cb (p + 1)]? = some t.ctor ∧ w cb (p + 2) = t.numFields ∧
+      LvIn nms s (w cb (p + 3)) t.structSort ∧ w cb (p + 4) = t.off ∧ nms[w cb (p + 5)]? = some t.structName ∧
+      w cb (p + 6) = t.bodies.size ∧ w cb (p + 7) = t.guards.length ∧
+      p + 8 + t.bodies.size + t.guards.length ≤ cb.length ∧
+      (∀ j (h : j < t.bodies.size), ExIn nms lits s (w cb (p + 8 + j)) t.bodies[j]) ∧
+      ∀ j (h : j < t.guards.length), LvIn nms s (w cb (p + 8 + t.bodies.size + j)) t.guards[j]
   | _ => True
 
 theorem FireAt.mono {nms : List Name} {lits : List Literal} {s cb : Buf} {q : Nat} {f : RecRuleFire}
@@ -108,6 +114,9 @@ theorem KdAt.mono {nms : List Name} {lits : List Literal} {s cb : Buf} {p : Nat}
     refine ⟨h1, h2, h3, h4, fun j hj => ?_⟩
     have r := h5 j hj
     exact ⟨r.ct, r.nf, r.cp, r.fi, r.kk, r.et, r.cm, r.rh.mono t, r.fa.mono t⟩
+  | projInfo tb =>
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+    exact ⟨h1, h2, h3, h4.mono t, h5, h6, h7, h8, h9, fun j hj => (h10 j hj).mono t, fun j hj => (h11 j hj).mono t⟩
   | _ => exact h
 
 /-- the record header at offset `o` of `cb` encodes `ci` (kind, level params, type) -/
@@ -503,6 +512,171 @@ theorem c41_ok {nms : List Name} {lits : List Literal} {s cb et ht : Buf} {vb cp
         · subst h; exact absurd rfl hy
       | _ => simp [kindCode] at hc
     · subst h; exact absurd rfl hy
+
+/-! ## Projection tables and the guards (slice 2b) -/
+
+/-- `FEnv.findProj?`, over an abstract lookup -/
+def findProjF (F : Name → Option ConstantInfo) (T : Name) (i : Nat) : Option ProjEntry :=
+  match F (projTableName T) with
+  | some (.projInfo tbl) => if i < tbl.numFields then some (tbl.entry i) else none
+  | _ => none
+
+theorem findProj_eq (fe : FEnv) (T : Name) (i : Nat) : fe.findProj? T i = findProjF fe.find? T i := rfl
+
+theorem towerSlots_eq (fe : FEnv) (T : Name) (nF : Nat) :
+    fe.towerSlotsAllF T nF = (List.range nF).all fun j => (findProjF fe.find? T j).isSome := rfl
+
+/-- `pt` (by structure name id) encodes the projection tables of `F` -/
+structure ProjRel (nms : List Name) (lits : List Literal) (s cb pt : Buf) (vb : Nat)
+    (F : Name → Option ConstantInfo) : Prop where
+  le : pt.length < 2 ^ 64
+  eb : ∀ i, i < pt.length → w pt i < cb.length
+  ok : ∀ i T, nms[i]? = some T →
+    (Look pt cb vb i = none ∧ ∀ tbl, F (projTableName T) ≠ some (.projInfo tbl)) ∨
+    ∃ o tbl, Look pt cb vb i = some o ∧ F (projTableName T) = some (.projInfo tbl) ∧
+      HdAt nms lits s cb o (.projInfo tbl)
+
+/-- the literal guards, as environment-level words -/
+def natLitF (F : Name → Option ConstantInfo) : Bool :=
+  natIndOk (F natName) && natZeroOk (F natZeroName) && natSuccOk (F natSuccName)
+
+def strLitF (F : Name → Option ConstantInfo) : Bool :=
+  natLitF F && stringTyOk (F stringName) && stringOfListTyOk (F stringOfListName) && listTyOk (F listName) &&
+    listNilTyOk (F listNilName) && listConsTyOk (F listConsName) && charTyOk (F charName) &&
+    charOfNatTyOk (F charOfNatName)
+
+theorem natLit_eq (fe : FEnv) : natLitSupportedF fe = natLitF fe.find? := rfl
+theorem strLit_eq (fe : FEnv) : strLitSupportedF fe = strLitF fe.find? := rfl
+
+def GRel (gw : Buf) (F : Name → Option ConstantInfo) : Prop :=
+  w gw 0 = b2n (natLitF F) ∧ w gw 1 = b2n (strLitF F)
+
+theorem ProjRel.mono {nms : List Name} {lits : List Literal} {s cb pt : Buf} {vb : Nat}
+    {F : Name → Option ConstantInfo} (h : ProjRel nms lits s cb pt vb F) (t : Buf) :
+    ProjRel nms lits (s ++ t) cb pt vb F := by
+  refine ⟨h.le, h.eb, fun i T hn => ?_⟩
+  rcases h.ok i T hn with h1 | ⟨o, tbl, h1, h2, h3⟩
+  · exact .inl h1
+  · exact .inr ⟨o, tbl, h1, h2, h3.mono t⟩
+
+theorem look_ne {et cb : Buf} {vb i o : Nat} (h : Look et cb vb i = some o) : o ≠ 0 := by
+  unfold Look at h; split at h
+  · rename_i hc; simp at h; omega
+  · simp at h
+
+/-- **`p42` is `findProj?`**: 0 iff there is no entry; else the projection-table record of `T`, with `i` in range -/
+theorem p42_ok {nms : List Name} {lits : List Literal} {s cb pt : Buf} {vb t i : UInt64}
+    {F : Name → Option ConstantInfo} {T : Name} (hP : ProjRel nms lits s cb pt vb.toNat F) (hlc : cb.length < 2 ^ 63)
+    (hn : nms[t.toNat]? = some T) :
+    (p42 pt cb vb t i = 0 ∧ findProjF F T i.toNat = none) ∨
+    ∃ tbl, F (projTableName T) = some (.projInfo tbl) ∧ i.toNat < tbl.numFields ∧
+      findProjF F T i.toNat = some (tbl.entry i.toNat) ∧ (p42 pt cb vb t i).toNat ≠ 0 ∧
+      HdAt nms lits s cb (p42 pt cb vb t i).toNat (.projInfo tbl) := by
+  have hf := f38_eq (vb := vb) (i := t) hP.le hlc hP.eb
+  unfold p42; dsimp only
+  generalize hfo : f38 pt cb vb t = f at hf
+  rcases hP.ok t.toNat T hn with ⟨h1, h2⟩ | ⟨o, tbl, h1, h2, h3⟩
+  · rw [h1] at hf
+    have : f = 0 := UInt64.toNat_inj.mp hf
+    refine .inl ⟨by rw [this]; rfl, ?_⟩
+    unfold findProjF; split
+    · rename_i tb heq; exact absurd heq (h2 tb)
+    · rfl
+  · rw [h1] at hf; simp only [Option.getD_some] at hf
+    have hf0 : f ≠ 0 := fun h0 => look_ne h1 (by rw [← hf, h0]; rfl)
+    rw [if_neg (by intro h0; exact hf0 (beq_iff_eq.mp h0))]
+    have hbd := h3.bd; simp only [ConstantInfo.toConstantVal] at hbd
+    have hnp := h3.np; simp only [ConstantInfo.toConstantVal] at hnp
+    rw [← hf] at hbd hnp h3
+    have hg := g40_eq (k := 2) hlc hbd hnp (by decide)
+    obtain ⟨_, _, hnf, _⟩ := h3.kf
+    simp only [ConstantInfo.toConstantVal] at hnf
+    rw [show (2 : UInt64).toNat = 2 from rfl, hnf] at hg
+    by_cases hi : i.toNat < tbl.numFields
+    · rw [if_pos (by rw [UInt64.lt_iff_toNat_lt, hg]; exact hi)]
+      refine .inr ⟨tbl, h2, hi, by simp [findProjF, h2, hi], fun h0 => hf0 (UInt64.toNat_inj.mp h0), h3⟩
+    · rw [if_neg (by rw [UInt64.lt_iff_toNat_lt, hg]; exact hi)]
+      exact .inl ⟨rfl, by simp [findProjF, h2, hi]⟩
+
+/-- **`t44` is `towerSlotsAllF`** -/
+theorem t44_ok {nms : List Name} {lits : List Literal} {s cb pt : Buf} {vb t nf : UInt64}
+    {F : Name → Option ConstantInfo} {T : Name} (hP : ProjRel nms lits s cb pt vb.toNat F) (hlc : cb.length < 2 ^ 63)
+    (hn : nms[t.toNat]? = some T) :
+    (t44 pt cb vb t nf == 1) = (List.range nf.toNat).all fun j => (findProjF F T j).isSome := by
+  have hall : ∀ m, ((List.range m).all fun j => (findProjF F T j).isSome) =
+      (m == 0 || match F (projTableName T) with | some (.projInfo tbl) => decide (m ≤ tbl.numFields) | _ => false) := by
+    intro m
+    unfold findProjF
+    rw [Bool.eq_iff_iff]
+    simp only [List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq]
+    split
+    · rename_i tbl heq
+      simp only [decide_eq_true_eq]
+      constructor
+      · intro h
+        by_cases h0 : m = 0
+        · exact .inl h0
+        · right; have := h (m - 1) (by omega); split at this <;> simp_all; omega
+      · intro h j hj; rcases h with h | h
+        · omega
+        · rw [if_pos (by omega)]; rfl
+    · constructor
+      · intro h
+        by_cases h0 : m = 0
+        · exact .inl h0
+        · have := h 0 (by omega); simp at this
+      · intro h j hj; rcases h with h | h
+        · omega
+        · simp at h
+  rw [hall]
+  have hf := f38_eq (vb := vb) (i := t) hP.le hlc hP.eb
+  unfold t44; dsimp only
+  by_cases hz : nf = 0
+  · subst hz; simp
+  have hz' : nf.toNat ≠ 0 := fun h => hz (UInt64.toNat_inj.mp (by rw [h]; rfl))
+  rw [if_neg (by simpa using hz)]
+  simp only [show (nf.toNat == 0) = false from by simpa using hz', Bool.false_or]
+  generalize hfo : f38 pt cb vb t = f at hf
+  rcases hP.ok t.toNat T hn with ⟨h1, h2⟩ | ⟨o, tbl, h1, h2, h3⟩
+  · rw [h1] at hf
+    have : f = 0 := UInt64.toNat_inj.mp hf
+    subst this; simp only [beq_self_eq_true, if_true]
+    first
+    | rfl
+    | (split
+       · rename_i tb heq; exact absurd heq (h2 tb)
+       · rfl)
+  · rw [h1] at hf; simp only [Option.getD_some] at hf
+    have hf0 : f ≠ 0 := fun h0 => look_ne h1 (by rw [← hf, h0]; rfl)
+    rw [if_neg (by intro h0; exact hf0 (beq_iff_eq.mp h0)), h2]
+    have hbd := h3.bd; simp only [ConstantInfo.toConstantVal] at hbd
+    have hnp := h3.np; simp only [ConstantInfo.toConstantVal] at hnp
+    rw [← hf] at hbd hnp h3
+    have hg := g40_eq (k := 2) hlc hbd hnp (by decide)
+    obtain ⟨_, _, hnf, _⟩ := h3.kf
+    simp only [ConstantInfo.toConstantVal] at hnf
+    rw [show (2 : UInt64).toNat = 2 from rfl, hnf] at hg
+    by_cases hi : tbl.numFields < nf.toNat
+    · rw [if_pos (by rw [UInt64.lt_iff_toNat_lt, hg]; exact hi)]; simp; omega
+    · rw [if_neg (by rw [UInt64.lt_iff_toNat_lt, hg]; exact hi)]; simp; omega
+
+/-- **`n43` is `natOpStoredF`** -/
+theorem n43_ok {nms : List Name} {lits : List Literal} {s cb et : Buf} {vb i : UInt64}
+    {F : Name → Option ConstantInfo} {n : Name} (hE : EnvRel nms lits s cb et vb.toNat F)
+    (hn : nms[i.toNat]? = some n) :
+    (n43 et cb vb i == 1) = (match F n with | some (.defnInfo _ _ _) => true | _ => false) := by
+  unfold n43; dsimp only
+  cases heq : F n with
+  | none => rw [f38_none hE hn heq]; rfl
+  | some ci =>
+    obtain ⟨hf0, hd⟩ := f38_hd hE hn heq
+    generalize hfo : f38 et cb vb i = f at hf0 hd
+    rw [if_neg (by intro h0; apply hf0; rw [beq_iff_eq.mp h0]; rfl)]
+    have hk : (bget cb f).toNat = kindCode ci := hd.kd
+    cases ci <;> simp only [kindCode] at hk <;>
+      first
+      | (rw [if_pos (by simp; exact UInt64.toNat_inj.mp (by rw [hk]; rfl))]; rfl)
+      | (rw [if_neg (by intro h0; have := congrArg UInt64.toNat (beq_iff_eq.mp h0); rw [hk] at this; simp at this)]; rfl)
 
 /-- `c39_ok` in the form `constTyAtM` computes (`Expr.instLevelParams`, the cached walk) -/
 theorem c39_ok' {nms : List Name} {lits : List Literal} {s cb et ht : Buf} {vb cp na i l : UInt64} {NN : Nat}
