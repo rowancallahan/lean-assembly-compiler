@@ -4,6 +4,7 @@ input-local kids. -/
 import Nano.Parser.ParInvVal
 import Nano.Parser.ParInvApi
 import Nano.Parser.ParRunArena
+import Nano.Parser.ParRunShape
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -446,9 +447,44 @@ theorem nodeC_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {n :
     simp only [RN.kids, RN.tag, RN.a, RN.sh] at h1 h2 ⊢
     rw [Bool.and_eq_true]; exact ⟨h1, h2⟩
 
+/-- at the between-defs configuration the call bound is strict (the closed row is in `defs`) -/
+theorem callInv_defs_strict {toks : List Tok} {st : St} (h : Star ([.defs], init toks) ([.defs], st)) :
+    ∀ m ∈ st.arena, m.tag = 8 → m.a < st.defs.length := by
+  let P : List Frame × St → Prop := fun c => WF c.1 c.2 ∧ CallInv c.2 ∧
+    (c.1 = [.defs] → ∀ m ∈ c.2.arena, m.tag = 8 → m.a < c.2.defs.length)
+  have key : ∀ {c d : List Frame × St}, Star c d → StkInv c → DInv c → P c → P d := by
+    intro c d h
+    induction h with
+    | refl => exact fun _ _ hp => hp
+    | @step c0 d0 e0 hs _ ih =>
+      intro hk hd hp
+      refine ih (stepS_stkinv hs hk) (stepS_dinv hs hk hd) ?_
+      obtain ⟨fs, st0⟩ := c0
+      cases fs with
+      | nil => simp [stepS] at hs
+      | cons f rest =>
+        obtain ⟨k, st', h1, rfl⟩ := stepS_some.mp hs
+        have hci := stepF_callInv hp.1 h1 hp.2.1
+        refine ⟨wf_step h1 hp.1, hci, fun he => ?_⟩
+        have he' : k ++ rest = [.defs] := he
+        have hm : Frame.defs ∈ k ++ rest := by rw [he']; simp
+        rcases List.mem_append.mp hm with hm | hm
+        · obtain ⟨_, rfl⟩ := stepF_defs_mem h1 hm
+          simp only [stepF] at h1; cases h1
+          intro m hm8 h8
+          have := hp.2.1 m hm8 h8
+          dsimp only at this ⊢
+          simp only [List.length_append, List.length_singleton]; omega
+        · have := hd (List.mem_cons_of_mem _ hm)
+          simp at this
+          rw [this.2] at hm; simp at hm
+  have := key h (stkinv_init toks) (dinv_init toks)
+    ⟨wf_init toks, fun m hm => by simp [init] at hm, fun _ m hm => by simp [init] at hm⟩
+  exact this.2.2 rfl
+
 /-- **task 60's validation**: on a heap representing the arena and the def rows, `v209 = 1` gives B's check on every arena node -/
 theorem v209_nodeOK (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} (hA : ArenaRep h st.arena st.vals) (hD : DefsRep h st bb)
-    (hI : ArenaInv st) (hC : CallInv st) (hv : v209 16777216 h 0 = 1) : st.arena.all (nodeOK st.defs) = true := by
+    (hI : ArenaInv st) (hC : ∀ m ∈ st.arena, m.tag = 8 → m.a < st.defs.length) (hv : v209 16777216 h 0 = 1) : st.arena.all (nodeOK st.defs) = true := by
   obtain ⟨h9, hle, _, _, I, hrep, _⟩ := hA
   have hall := (v209_eq h (bget h 9).toNat 16777216 0 (by simp) (by simp) (by omega)).1.mp hv
   rw [List.all_eq_true]

@@ -116,16 +116,17 @@ theorem gh_mkCallN {c d} {st k st' g1} (h : stepF (.mkCallN c d) st = some (k, s
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCallN c d) ∨ g1.le g2) := by
   ghost_auto
   cases c <;> dsimp only at * <;> simp_all
-  · rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos ⟨by omega, by simp [Callee.need1]⟩]
+  · rename_i hl
+    rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos ⟨by omega, by simp [Ctx.callTgtM]; omega, by simp [Callee.need1]⟩]
     exact ⟨_, rfl, by simp; omega, rfl, id⟩
   · rename_i hl
-    exact ⟨_, ⟨fun hp => by have := hl.2.2 hp; omega, rfl⟩, by simp; omega, rfl, id⟩
+    exact ⟨_, ⟨⟨trivial, fun hp => by have := hl.2.2 hp; omega⟩, rfl⟩, by simp; omega, rfl, id⟩
 
-theorem gh_selfArgs {st k st' g1} (h : stepF .selfArgs st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .selfArgs st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .selfArgs ∨ g1.le g2) := by
+theorem gh_selfArgs {nt} {st k st' g1} (h : stepF (.selfArgs nt) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.selfArgs nt) st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.selfArgs nt) ∨ g1.le g2) := by
   ghost_auto
-  all_goals first | exact ⟨_, ⟨by omega, rfl⟩, rfl, rfl, id⟩ | exact ⟨_, rfl, by omega, rfl, id⟩ |
-    (rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos (by omega)]; exact ⟨_, rfl, by simp, rfl, id⟩)
+  all_goals (rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos (by first | omega | exact ⟨by omega, by simp [Ctx.callTgtM]⟩)]
+             exact ⟨_, rfl, by simp <;> omega, rfl, id⟩)
 
 theorem gh_argCheck {c n} {st k st' g1} (h : stepF (.argCheck c n) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.argCheck c n) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.argCheck c n) ∨ g1.le g2) := by

@@ -20,12 +20,6 @@ theorem run_it (W : WCx) (n : Nat) : ∀ (k : Nat) (σ : SB), (∀ j < k, ¬ sto
       run_it W n k (stp W σ) (fun j hj => h (j + 1) (by omega))]
     rfl
 
-theorem len2 {s : Buf} (h : bget s 1 = 1) : 2 ≤ s.length := by
-  simp only [bget] at h; rw [show (1 : UInt64).toNat = 1 from rfl] at h
-  rcases Nat.lt_or_ge s.length 2 with hc | hc
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at h; exact absurd h (by decide)
-  · exact hc
-
 theorem err_o5'' {s : Buf} (h : 2 ≤ s.length) : bget (o5 s) 1 = 1 := err_bset (by decide) (err_set1 h)
 
 theorem run_err (W : WCx) (n : Nat) (σ : SB) (h : bget σ.1 1 = 1) : bget (run W n σ).1 1 = 1 := by

@@ -7,10 +7,10 @@ open C OwnSpec
 /-- the destinations of a frame (`dsrc` 0 transfer, 1 two words, 2 prim, 3 call, 4 CONTINUE) -/
 def dsOf (W : WCx) (r : Fr) : Option (List Nat) :=
   if r.d = 0 then none else if r.d = 1 then some [0, 0] else if r.d = 2 then some (dsP r.a)
-  else if r.d = 3 then some (W.ps.getD r.a []) else some (stD W.K W.npw)
+  else if r.d = 3 then some (W.ps.getD r.a []) else if r.d = 4 then some (stD W.K W.npw) else some (W.K.take W.npw)
 
 /-- what `o9` needs of a frame -/
-def Fr.ok (W : WCx) (r : Fr) : Prop := r.d ≤ 4 ∧ (r.d = 2 → r.a < 10) ∧ (r.d = 3 → r.a < W.ps.length)
+def Fr.ok (W : WCx) (r : Fr) : Prop := r.d ≤ 5 ∧ (r.d = 2 → r.a < 10) ∧ (r.d = 3 → r.a < W.ps.length)
 
 theorem u_b2n_beq0 (b : Bool) : (u (b2n b) == u 0) = !b := by cases b <;> decide
 
@@ -87,8 +87,18 @@ theorem o9_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (hT
     · rw [if_pos ho2]; simp only [lit, u_add]; rw [bget_u _ (by omega), hP o ho2]
       congr 1; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ho2]
     · rw [if_neg ho2]; congr 1; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show L.length ≤ o by omega)]
-  simp only [d0, d1, d2, d3, decide_false, Bool.false_eq_true, if_false, dest]
   have hK := hF.2.2.2.2.1
+  by_cases d5 : r.d = 5
+  · simp only [d5, d3, d2, d1, d0, decide_true, decide_false, Bool.false_eq_true, if_true, if_false, dest, Nat.reduceEqDiff]
+    have hnpw' : W.npw ≤ W.K.length := hnpw
+    by_cases ho1 : o < W.npw
+    · rw [if_pos ho1, bget_u _ (by omega), hK o (by omega)]
+      have : o < W.K.length := by omega
+      congr 1; simp [List.getD_eq_getElem?_getD, List.getElem?_take, ho1, List.getElem?_eq_getElem this]
+    · rw [if_neg ho1]
+      congr 1; simp [List.getD_eq_getElem?_getD, List.getElem?_take, ho1]
+  have d4 : r.d = 4 := by have := hr.1; omega
+  simp only [d0, d1, d2, d3, d4, d5, decide_false, decide_true, Bool.false_eq_true, if_false, if_true, dest, Nat.reduceEqDiff]
   have hnsK : W.ns = W.K.length := rfl
   have hlen : (stD W.K W.npw).length = W.npw - 1 := by simp [stD]; omega
   by_cases ho1 : o + 1 < W.npw

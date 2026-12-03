@@ -50,7 +50,7 @@ theorem defOk_eq (ps rs : List (List Nat)) (K : List Nat) (d : DefA) (h1 : K.len
   unfold defOk; rw [if_pos ⟨h1, h2⟩]; simp only; congr 1
 
 theorem rt_of' {x t : Buf} {ps rs : List (List Nat)} {K : List Nat} {npw : Nat} (h1 : ps.length = rs.length)
-    (hd : ps.length < 4096) (hl : t.length < 2 ^ 40) (hE : EntA ps rs t) : RT ⟨x, t, ps, rs, K, npw⟩ :=
+    (hd : ps.length < 4096) (hl : t.length < 2 ^ 40) (hE : EntA ps rs t) : RT ⟨x, t, ps, rs, K, npw, none⟩ :=
   ⟨h1, hd, hl, fun c hc => by obtain ⟨a, -, rest⟩ := hE c hc; exact ⟨a, rest⟩⟩
 
 theorem u_toNat_self (y : UInt64) : u y.toNat = y := UInt64.ofNat_toNat
@@ -146,7 +146,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   have gA6 : bget A1 6 = u d.nslots := by rw [← hA1]; simp [bget_bset, la]; omega
   have gA12 : bget A1 12 = u (i + 6) := by rw [← hA1, ← u_add]; simp [bget_bset, la]; rfl
   have gA13 : bget A1 13 = u ps.length := by rw [← hA1]; simp [bget_bset, h13]
-  let W : WCx := ⟨x, T1, ps, rs, K, d.npw⟩
+  let W : WCx := ⟨x, T1, ps, rs, K, d.npw, none⟩
   have hPre : Pre W A1 B1 c (i + 6) := by
     refine ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hc, ?_, by simp [W, hKl]; omega, by simp [W, hKl]; omega,
       hK2, hx40, by omega⟩
@@ -167,7 +167,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   have hq : bget (o35 x A1 B1 c T1 0).1 1 ≠ 1 := by
     intro hq; rw [if_pos (by rw [hq]; rfl)] at hO; subst hO; exact hok hq
   rw [if_neg (by rw [beq_iff_eq]; exact hq)] at hO
-  obtain ⟨ks, hroot, hpost⟩ := o35_ok (W := W) hPre wb hxb hq
+  obtain ⟨ks, hroot, hpost⟩ := o35_ok (W := W) rfl hPre wb hxb hq
   revert hO hpost; generalize o35 x A1 B1 c T1 0 = Q; obtain ⟨s3, f3, v3⟩ := Q; intro hO hpost
   obtain ⟨p1, p2, p3, p4, p7, p13, pf, pK, pf2, pv, pvv, pkl, pk1⟩ := hpost
   dsimp only at hO p1 p2 p3 p4 p7 p13 pf pK pf2 pv pvv
