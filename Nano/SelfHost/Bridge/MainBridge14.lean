@@ -1,5 +1,6 @@
 /- Nano/SelfHost/Bridge/MainBridge14: the Sem ⇐ sv bridge — one def meets the callee contract (`def_ok`). -/
 import Nano.SelfHost.Bridge.MainBridge13
+import Nano.Ownership.OwnSelf
 
 namespace NanoMain
 open Templates
@@ -67,19 +68,37 @@ theorem defR_of {σ σ' : AH} {P R : List Nat} {args : List W} {ws rs : List UIn
       ws[j]? = some u → u.toNat ≠ a) → σ' a = σ a) :=
   ⟨hRR.1, hRR.2.1, hRR.2.2.1, hRR.2.2.2, fun a ha hn => hFr a ha fun u ⟨j, l, x, y, z⟩ => hn j l u x y z⟩
 
+theorem zipWith_max_self : ∀ l : List Nat, List.zipWith max l l = l
+  | [] => rfl
+  | a :: l => by simp [zipWith_max_self l]
+
+/-- G5: a loop def's result kinds are the zero arm's -/
+theorem join_selfR {z s : List Nat} (h : s = [] ∨ s = z) : OwnSpec.join z s = some z := by
+  unfold OwnSpec.join
+  rcases h with rfl | rfl
+  · by_cases hz : z = [] <;> simp [hz]
+  · by_cases hz : s = [] <;> simp [hz, zipWith_max_self]
+
 /-- **one def meets its contract**: E's `defS` of the body's template ↔ `Sem`'s `defMean` -/
 theorem def_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (hX : CtxR cx K)
     (hCR : CallR cx K oc D) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (d : ParSpec.DefA) (sg : Sig) (R : List Nat)
-    (hTy : TyDef D d sg) (hdo : OwnSpec.defOk oc.ps oc.rs oc.K d = some R) (hnpw : oc.npw = d.npw) (hp : K.p = d.npw) :
+    (ps0 rs0 : List (List Nat)) (hpl : ps0.length = rs0.length) (hTy : TyDef D d sg)
+    (hdo : OwnSpec.defOk ps0 rs0 oc.K d = some R)
+    (hoc : oc = ({ ps := ps0, rs := rs0, K := oc.K, npw := d.npw } : OwnSpec.Cx).view R) (hp : K.p = d.npw) :
     DefR K.hb K.κ sg.1 (oc.K.take d.npw) R (defMean cx.inp cx.κ cx.defs d) (defS d.npw d.nslots (sv K d.body)) := by
   intro σ args ws sp H rs H' hA h8 hhb hk hArgs hs
   obtain ⟨t1, t2, t3, t4⟩ := hTy
-  have hoc : (⟨oc.ps, oc.rs, oc.K, d.npw⟩ : OwnSpec.Cx) = oc := by rw [← hnpw]
+  have hnpw : oc.npw = d.npw := by rw [hoc]; rfl
+  -- G5: the walk of the def's own context passes in the self-free view `oc` (self-calls = calls of entry `ps.length`)
+  have V : ∀ (sr : Option (List Nat)), sr = none ∨ sr = some R → ∀ e F x,
+      OwnSpec.chk { ps := ps0, rs := rs0, K := oc.K, npw := d.npw, selfR := sr } e F = some x →
+      OwnSpec.chk oc e F = some x := by
+    intro sr hsr e F x h
+    rw [hoc]; exact OwnSpec.chk_view { ps := ps0, rs := rs0, K := oc.K, npw := d.npw, selfR := sr } R hpl hsr e F x h
   unfold OwnSpec.defOk at hdo
   split at hdo
   · rename_i hcond
     obtain ⟨hKl, -⟩ := hcond
-    simp only [hoc] at hdo
     obtain ⟨k, hr, hk2⟩ := Option.bind_eq_some_iff.1 hdo
     split at hk2
     · rename_i hkl
@@ -123,10 +142,10 @@ theorem def_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
             obtain ⟨⟨y1, y2⟩, hy', he⟩ := Option.map_eq_some_iff.1 hy
             simp only at he; subst he
             obtain ⟨σ', v, evb, hA', hR, hE', hCh, hM, h8', hb', hS, -, hG⟩ :=
-              node_all cx K oc D hRs hW hX hCR _ hC hK2 _ sg.2 _ _ _ _ _ σ _ H rs H' tb hx hE0 hA h8 hhb hr0 hs
+              node_all cx K oc D hRs hW hX hCR _ hC hK2 _ sg.2 _ _ _ _ _ σ _ H rs H' tb (V none (.inl rfl) _ _ _ hx) hE0 hA h8 hhb hr0 hs
             obtain ⟨m2, hR2, r2, -, -⟩ := tr_spec hK2 _ v rs _ _ _ hR hE' hy'
             obtain ⟨-, hS2⟩ := tr_src _ _ _ _ _ _ hR hM hS hy'
-            obtain ⟨kx, tx⟩ := chk_keep hK2 hW tb rfl _ _ _ hx
+            obtain ⟨kx, tx⟩ := chk_keep hK2 hW tb rfl _ _ _ (V none (.inl rfl) _ _ _ hx)
             have kp := kx.trans (tr_keep _ _ _ _ tx hy').1
             have hRR := res_step hR2 r2 hS2 kp hOs (Grow.refl σ)
             have hFr := frame_step (fun a _ _ => rfl) (hCh.weak m2) kp hOs
@@ -147,6 +166,14 @@ theorem def_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
           obtain ⟨z1, hz1, h⟩ := Option.bind_eq_some_iff.1 h
           obtain ⟨s0, hs0, h⟩ := Option.bind_eq_some_iff.1 h
           obtain ⟨s1, hs1, hj⟩ := Option.bind_eq_some_iff.1 h
+          have hc : s1.2 = [] ∨ s1.2 = z1.2 := by
+            split at hj
+            · assumption
+            · cases hj
+          rw [if_pos hc] at hj; simp only [Option.some.injEq] at hj
+          have hj' := join_selfR hc
+          replace hz0 := V none (.inl rfl) _ _ _ hz0
+          replace hs0 := V (some z1.2) (.inr (by rw [hj])) _ _ _ hs0
           rw [hsg] at hk
           obtain ⟨x0, rest, rfl⟩ : ∃ x0 rest, args = x0 :: rest := by
             cases args with | nil => simp [kOf] at hk | cons x0 rest => exact ⟨x0, rest, rfl⟩
@@ -166,9 +193,10 @@ theorem def_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
               σ H (W.w n0 :: rest ++ List.replicate (d.nslots - d.npw) (.w 0)) (argEnv d.npw ws) :=
             ⟨hE0, hA, h8, hhb, Grow.refl σ, fun a _ _ => rfl, hOs⟩
           obtain ⟨σ', v, hlr, hA', h8', hb', hG', hFr', hRR⟩ :=
-            loop_run cx K oc D hRs hW hX hCR hC hK2 (by omega) (by omega) (by omega) tz ts hz0 hz1 hs0 hs1 hj σ _ _ rs H'
+            loop_run cx K oc D hRs hW hX hCR hC hK2 (by omega) (by omega) (by omega) tz ts hz0 hz1 hs0 hs1 hj' σ _ _ rs H'
               _ σ H _ _ hLI rfl (by simp [hw0]) hs
           obtain ⟨l1, l2, c1, c2, c3⟩ := defR_of hRR hFr'
+          rw [hj] at l1 l2 c1 c2
           refine ⟨σ', v, ?_, hA', h8', hb', l1, l2, c1, c2, c3, hG'⟩
           rw [hw0] at hlr
           have hlr' : loopRun (fun e => ev ⟨cx.inp, cx.κ, cx.defs⟩ _ e) (fun e => ev ⟨cx.inp, cx.κ, cx.defs⟩ _ e)
