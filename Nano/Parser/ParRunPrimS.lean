@@ -92,12 +92,14 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
         simp [RN.toNd, RN.toNdL, Nd.SP]; omega
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
     have hst1 : st1.toks = r' ∧ st1.nx = st.nx := by rw [hst]; exact ⟨rfl, rfl⟩
+    have hf' : ∀ g, pAtom (g + 1) cx (tlS md r') st.toks st.nx = some (v'.toNd, ty, r', st.nx) :=
+      fun g => by have := hf g; rwa [hst1.1] at this
     rw [hst1.1, hst1.2]
     cases hl with
-    | num ht => rw [ht, pApp_num, ← ht]; exact hf g
-    | nil ht => rw [ht, pApp_nil, ← ht]; exact hf g
+    | num ht => rw [ht, pApp_num, ← ht]; exact hf' g
+    | nil ht => rw [ht, pApp_nil, ← ht]; exact hf' g
     | bnew ht =>
-      rw [ht, pApp_bnew]; have := hf (g + 1); rw [ht] at this; simp [pAtom] at this
+      rw [ht, pApp_bnew]; have := hf' (g + 1); rw [ht] at this; simp [pAtom] at this
       obtain ⟨h1', h2', h3'⟩ := this; rw [← h1', ← h2', ← h3']
     | @loc x r0 bd _ ht hbd _ =>
       have henv := hc.env x; rw [hbd] at henv
@@ -107,7 +109,7 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
         · rfl
         · rw [hs]; cases s <;> rfl
       obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hps
-      rw [ht, pApp_bound (p := (bd.slot, p)) (by rw [henv]; simp [hp]), ← ht]; exact hf g
+      rw [ht, pApp_bound (p := (bd.slot, p)) (by rw [henv]; simp [hp]), ← ht]; exact hf' g
     | cst ht hbd => exact absurd (hb _ _ ht) (by simp [hbd])
 
 
@@ -144,10 +146,10 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     refine ⟨e, { stE with toks := r2 }, nE, by omega, ⟨hpE.vals, hpE.binds, hpE.defs, hpE.cur, hpE.arm, hpE.all,
       by have := hpE.toks; simp at this ⊢; omega, hpE.nx, hpE.out⟩, by simp; omega, h2, hnvE, fun hvt => ?_⟩
     obtain ⟨t, ht', hpt, hSP, hf⟩ := hspE (by simpa [ParRun.rows] using hvt)
-    refine ⟨t, ht', hpt, fun hm => hSP (by simp [bm, hm]), fun f hf' hG => ?_⟩
+    refine ⟨t, ht', hpt, fun hm => hSP (bm_eq_one.mpr hm), fun f hf' hG => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
     have hGE : Gd (bm (md == 1)) e stE.toks := by
-      intro ⟨h1, h2', h3⟩; apply hG; refine ⟨by cases md == 1 <;> simp_all [bm], ?_, h3⟩
+      intro ⟨h1, h2', h3⟩; apply hG; refine ⟨bm_eq_one.mp h1, ?_, h3⟩
       rw [hr2] at h2'; simpa [opNext] using h2'
     have pE := hf g (by simp; omega) hGE
     have e1 : tlS (bm (md == 1)) stE.toks = tlS md r2 := by rw [hr2]; simp [tlS, bm_eq, opNext]
@@ -197,7 +199,7 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
       · have := hpt hc'; rw [hxp] at this; cases this
     refine ⟨.s (.p l rr), ⟨by simp [RN.sh], by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
       (fun h' => by rw [pairNode_toNd hne hnw] at h'; simp [Nd.tailCont] at h'),
-      fun hm => by rw [pairNode_toNd hne hnw]; exact hSPe (by simp [bm, hm]), fun f hf' _ => ?_⟩
+      fun hm => by rw [pairNode_toNd hne hnw]; exact hSPe (bm_eq_one.mpr hm), fun f hf' _ => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
     have hGe : Gd (bm (md == 1)) e stE.toks := by
       intro ⟨_, _, h3⟩; rw [hxp] at h3; cases h3
@@ -212,8 +214,11 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
       cases htl : tlS md st3.toks
       · exact ⟨_, _, by simpa [htl] using pE'⟩
       · have hm : md = 1 := by
-          by_contra hne; simp [tlS, hne] at htl
-        obtain ⟨r', hr', hrem, _⟩ := (tl_up_ex g).1 cx _ _ _ pE' (hSPe (by simp [bm, hm]))
+          by_cases hne : md = 1
+          · exact hne
+          · have : tlS md st3.toks = false := tlS_not_one hne _
+            rw [this] at htl; cases htl
+        obtain ⟨r', hr', hrem, _⟩ := (tl_up_ex g).1 cx _ _ _ pE' (hSPe (bm_eq_one.mpr hm))
         obtain ⟨a', t', rr, nx'⟩ := r'
         simp only [Prod.mk.injEq] at hrem; obtain ⟨rfl, rfl⟩ := hrem
         exact ⟨a', t', by simpa [htl] using hr'⟩
