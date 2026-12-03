@@ -60,7 +60,7 @@ def Post (W : WCx) (r : Buf × (Buf × Buf)) (i1 : Nat) (ks : List Nat) : Prop :
   2 * W.ns ≤ r.2.1.length ∧ r.2.2.length < 2 ^ 62 ∧ (∀ j < ks.length, r.2.2.getD j 0 = u (ks.getD j 0)) ∧
   ks.length ≤ 2 ^ 24 ∧ ∀ e ∈ ks, e ≤ 1
 
-theorem o35_ok {W : WCx} {s f v : Buf} {i0 : Nat} (hP : Pre W s f v i0) {b : Nd} (hb : WFB b) {rest : List UInt64}
+theorem o35_ok {W : WCx} (hsR : W.sR = none) {s f v : Buf} {i0 : Nat} (hP : Pre W s f v i0) {b : Nd} (hb : WFB b) {rest : List UInt64}
     (hx : W.x.drop i0 = b.ser ++ rest) (hok : bget (o35 W.x s f v W.t 0).1 1 ≠ 1) :
     ∃ ks, rootR W.oc (List.replicate W.ns false) b = some ks ∧ Post W (o35 W.x s f v W.t 0) (i0 + b.ser.length) ks := by
   have hSt0 := st0 hP
@@ -73,9 +73,9 @@ theorem o35_ok {W : WCx} {s f v : Buf} {i0 : Nat} (hP : Pre W s f v i0) {b : Nd}
     rw [← hs1, ← hf1]; unfold o35 run; simp only [h6, h12]; rfl
   have hR : Reach W (s1, f1, v) (RootP W (A0 i0 W.ns) b) := by
     by_cases hl : ∃ z st, b = .loop z st
-    · obtain ⟨z, st, rfl⟩ := hl; exact sim_rloop hb.1 hb.2 hSt0 rfl rfl rfl hx
+    · obtain ⟨z, st, rfl⟩ := hl; exact sim_rloop hsR hb.1 hb.2 hSt0 rfl rfl rfl hx
     · have hnl : ∀ z st, b ≠ .loop z st := fun z st h => hl ⟨z, st, h⟩
-      exact sim_root (wfb_n hnl hb) hnl hSt0 rfl hx
+      exact sim_root hsR (wfb_n hnl hb) hnl hSt0 rfl rfl hx
   have hok1 : bget (run W 16777216 (s1, f1, v)).1 1 ≠ 1 := by
     intro h; apply hok; rw [e]; revert h; generalize run W 16777216 (s1, f1, v) = R; obtain ⟨s2, f2, v2⟩ := R
     intro h; simp only at h ⊢; simp [h]
