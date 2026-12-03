@@ -187,8 +187,8 @@ Pitfalls met (each cost a rebuild):
   the legacy Mini-model spikes `Cmp`, `Ite`, `IteNat` and everything importing them (`Final`, `Final3`–`Final9`, `IteLt`,
   `Len`, `Push`, `Index`, `Bytes`, `Arith`, `Shift`, `Bits`). They state UInt64 `==` with the pre-rc3
   `instBEqOfDecidableEq` instance (`BeqEnv`), so they no longer match what rc3 elaborates. `GenIte` (BridgeReal)
-  supersedes them; no gate uses them. `BridgeC`'s `TopC` imports them too (not a default target either).
-  Plain `lake build` in `bridge/` = NanoExpr + Bridge: green.
+  supersedes them; no gate uses them. `TopC` (was in `BridgeC`) imports `Final9`, so it is parked too.
+  On rc3 every non-parked lib builds: Bridge (default), NanoExpr, NanoC, BridgeC, BridgeReal (815 jobs).
 - `selfhost_gate.sh` step(): the old `( set -e; f ) || rc=$?` ignored `set -e` (bash disables it on the left of `||`),
   so a step PASSed whenever its last command did. Fixed to `( … ); rc=$?`. Gate results before this fix (8130b096 on)
   only show that each step's final echo ran.

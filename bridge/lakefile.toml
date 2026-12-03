@@ -26,10 +26,10 @@ roots = ["Bridge.EvSkeleton", "Bridge.Typed", "Bridge.EvBridge", "Bridge.MiniMod
 
 # PARKED (rc3, 2026-12-02): the legacy Mini-model spikes for ==/</ite and the Final* demos built on them. They
 # state UInt64 `==` with the pre-rc3 `instBEqOfDecidableEq` instance (BeqEnv); rc3 elaborates it through
-# Std.PreorderPackage.toBEq. GenIte (BridgeReal) supersedes them and no gate uses them. In-tree, not default.
+# Std.PreorderPackage.toBEq. GenIte (BridgeReal) supersedes them and no gate uses them. In-tree, not default. TopC (was BridgeC) imports Final9.
 [[lean_lib]]
 name = "BridgeLegacy"
-roots = ["Bridge.Cmp", "Bridge.Ite", "Bridge.Final", "Bridge.IteLt", "Bridge.Final3", "Bridge.Len", "Bridge.Push", "Bridge.Final4", "Bridge.Index", "Bridge.Bytes", "Bridge.Final5", "Bridge.Arith", "Bridge.Final6", "Bridge.Shift", "Bridge.Final7", "Bridge.Bits", "Bridge.Final8", "Bridge.IteNat", "Bridge.Final9"]
+roots = ["Bridge.Cmp", "Bridge.Ite", "Bridge.Final", "Bridge.IteLt", "Bridge.Final3", "Bridge.Len", "Bridge.Push", "Bridge.Final4", "Bridge.Index", "Bridge.Bytes", "Bridge.Final5", "Bridge.Arith", "Bridge.Final6", "Bridge.Shift", "Bridge.Final7", "Bridge.Bits", "Bridge.Final8", "Bridge.IteNat", "Bridge.Final9", "Bridge.TopC"]
 
 # C's own emitted Expr (`ExprSpec.oC`), for running the Wf checker on the compiler itself
 [[lean_lib]]
@@ -41,7 +41,7 @@ globs = ["Nano.Expr.CExpr", "Nano.Expr.CData", "Nano.SelfHost.Cert.PC"]
 # the Wf check of C's own Expr (kernel; needs NanoC)
 [[lean_lib]]
 name = "BridgeC"
-roots = ["Bridge.CheckC", "Bridge.CheckForm", "Bridge.TopC"]
+roots = ["Bridge.CheckC", "Bridge.CheckForm"]
 
 # DENOTES-3: the bridge against REAL con-leche (its Expr, Denotes, Model, model_exists)
 [[lean_lib]]
