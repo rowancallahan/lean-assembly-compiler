@@ -956,6 +956,134 @@ Decide this when M3 needs it.
 Build: `cd bridge && lake build Depfree.ExprILPPf` (elan in `~/.elan`). Single file:
 `lake env lean --tstack=400000 F`.
 
+### M2 slice 4 and the M3 plan (2026-12-03, DEPFREE-5)
+
+**Slice 4 DONE: the bottom-up predicates (commits 56f5a46 code + test, dee3aa7 proofs).**
+* nk (`ExprPred.lean`, 171 lines incl. spec): five `tab` loops over the mixed arena, one result word per node.
+  Each loop can start from a nonempty table, so the tables extend as the arena grows.
+
+  | loop | computes | values |
+  |---|---|---|
+  | `z26`/`c26` | `Expr.bvarBound` (the `bvarB` field) | exact below 2^40; ≥ 2^40 = undetermined |
+  | `z27`/`c27` | `Expr.fvarRange` (the `fvarB` field) | same |
+  | `z28`/`c28` | `Expr.hasLevelParam` (`hasLP`), `Level.hasParam`, level lists, PropWhen | 1/0, exact |
+  | `z29`/`c29` | `Expr.allLevelParamsDefined params` (params = id buffer `q`), also levels, lists, PropWhen | 1/0, 2 = undetermined |
+  | `z30`/`c30` | `wsI`, the `d`-independent half of `wscopedB`; reads the `z27` table | 1/0, 2 = undetermined |
+
+* `wscopedB_eq : e.wscopedB d = (decide (e.fvarRange ≤ d) && wsI e)`. This is what makes `wscopedB` (whose
+  cursor changes at `fvar`) bottom-up. `looseBVarsBounded k ↔ bvarBound ≤ k` and `hasFvar ↔ fvarRange ≠ 0` are
+  con-leche's own lemmas (`looseBVarsBounded_iff`, `fvarRange_bne_zero`).
+* PROVED (`ExprPredPf.lean`, 422 lines), standard axioms, no sorry: `z26_good`/`z26_sound`, `z27_good`, `z28_good`,
+  `z29_good`, `z30_good`, `ws_ok` (reads `wscopedB d e` off the two tables). Each is one `step` lemma (one case per
+  constructor of `LvAt`/`LsAt`/`NlAt`/`PwAt`/`ExAt`) plus `tab_good`. New helpers: `rdhp` (helper-node reads at
+  `p = 3k`) and the tactic `tg` (unfold a tag test).
+* Diff `DiffExpr.diffP 3000 6`: every node of the arena that decodes to an expression is checked against con-leche
+  (`bvarBound`, `fvarRange`, `hasLevelParam`, `allLevelParamsDefined` for 3 param lists, `wscopedB` for d = 0..5).
+  Result: 112,887 agree, 0 differ. The generator adds fvar annotations that contain fvars, so `wsI` is exercised.
+  The older suites still give 21,000 / 12,000 agree, 0 differ. `emitXs` ACCEPTS (z1 … z30).
+* Cost: about 2 h including container setup (elan reinstall). Lines: code 171, proofs 422, test +45.
+
+**Decision: `annotate` (and its let elimination) is M3, not M2.** `annotateBodyI` (CoreC.lean:1825) is a slot of the
+knot: its `letE` arm calls `r.infer`, `ensureSortI` and `r.defeq` before ζ-reducing with `inst1M`; the binder arms
+call `inferIO`/`ensureSortI` to write the PropWhen datum (`annotPwPiI`, `annotPwLamI`); the `proj` arm calls `whnf`.
+Its pure parts (`inst1M`, `abstractRangeM`, `instListRevM`) are M2's `x21` ops, already done.
+
+**M2 is complete.** Total M2: code ≈ 600 nk lines (`x20`, `x24`/`q23`, `z26`–`z30`), proofs ≈ 3,000 lines, tests
+≈ 260 lines. Optional leftovers: corollaries from `x21`/`x25` to the cached `…P` walks via con-leche's `*_spec`
+lemmas (OpsC.lean). They are cheap and best done when M3 first calls them.
+
+#### M3 plan: the core (whnf / infer / defeq / annotate, con-leche's `Cached/CoreC.lean`)
+
+**What is mirrored (measured, CoreC @3b37939f).**
+* 2,029 lines, 77 defs. The knot `coreKnotI fe fuel` (CoreC:1961) is a record of six closures: `whnfCore`
+  (two modes, cheap-proj or not), `whnf`, `infer`, `inferIO`, `defeq`, `annotate`. Level `n+1` calls level `n`
+  (`prev ()`); level 0 throws. So the knot fuel is the NESTING DEPTH (`checkFuel = 100000`), not a step count.
+* 136 knot call sites (`r.whnf` 33, `r.defeq` 28, `r.inferIO` 26, `r.infer` 21, `r.whnfCore` 14, `r.annotate` 14).
+  385 monadic binds in total; most of the rest are calls to M2 operations (`inst1M`, `abstractRangeM`,
+  `instListRevM`, …) or pure reads.
+* Biggest bodies: `majorToCtorI` 125, `inferBodyI` 106, `iotaRecI` 97, `annotateBodyI` 97, `reduceNatI` 75,
+  `structEtaCertWithI` 68, `inferBodyIOI` 52, `inferSpineI` 51, `proofIrrelI`, `lazyDeltaStepI`, `defeqStuckI` 49.
+* NO `try`/`catch` anywhere in CoreC, StateC, ExprOpsC or Installed. Every throw ends the record, so nk needs no
+  error values: a con-leche throw is an nk give-up (`U`). Only success paths are simulated.
+* Memo (`CState`, StateC:102). Two kinds:
+  - knot memos, keyed by `Expr` (not by depth): `whnfCoreC`, `whnfCoreCheapC`, `whnfC`, `inferC`, `inferIOC`,
+    `annotC`, and `defeqC` keyed by `(Expr × Expr)`. A hit returns a result computed at another fuel level, so these
+    can change success vs failure. **nk mirrors them exactly** (as decided under R2).
+  - pure-function memos: `lsimpC`, `lnzC`, `eqvC` (levels), `instC` (bulk instantiation, flushed at 32 M entries),
+    `constTyAt`, `constValAt`, `ruleRhsAt` (constant instances). An entry is always `(k, f k)` for a pure `f`, so
+    nk does NOT keep them. It recomputes, and the proof uses a one-line invariant per map ("entries are `f`-correct").
+  - `Expr`'s `BEq` is lawful (Expr.lean:995), so a memo is a finite map up to structural equality.
+* Flush points: `flushC` in CheckerC.lean (environment transitions), and a fresh state per phase-B record.
+
+**Design.**
+1. **Hash-consing (M3a).** Memo keys must compare in O(1). Make the arena hash-consed: every node is built by
+   `mk t a b` (look up the triple, else append). Invariant `HC`: no triple occurs twice. Lemma: `HC` ⇒ `ExAt k e ∧
+   ExAt k' e → k = k'` (by induction on `e`), so `Expr` equality is node-id equality and memo keys are node ids.
+   * Needs CANONICAL PropWhen lists: strictly sorted by name id, no duplicates. (Not `Name.cmp` order: any order
+     works, given injective ids. Two strictly sorted id lists with the same members are equal, and
+     `ifAllZero` depends only on membership.) This settles the question left open in DEPFREE-4's notes.
+   * Levels are nodes too, so `HC` also makes level equality O(1). `isEquiv` stays as M1 proved it.
+   * Rework: `x20`/`x25` build through `mk` instead of `a20`; `q23` (substPW) sorts and deduplicates its output.
+     The proofs change only at the node-building lemmas (`nb_*`); `AI` (old arena is a prefix) still holds.
+2. **Finite maps in nk (M3a).** One open-addressing table in a `Buf` (keys of 1–3 words, linear probing), used for
+   the interning table and for the 7 knot memos. Spec: an association list. Lemmas: lookup is sound AND complete
+   (a miss means absent). Completeness is required because a missed hit would desynchronise the memos.
+3. **Environment tables (M3b).** `FEnv.find?` by name id, constant kinds, level params, type and value nodes, the
+   projection table (`findProj?`), recursor rules. Constant instances (`constTyAt …`) = `x25` on demand. Built by a
+   Lean-side encoder in the tests now. M4 builds them in nk from the parsed declarations.
+4. **The knot in nk (M3c–M3g).** Two ways. This is the one decision M3 needs from the owner/coordinator:
+   * (A) **Explicit stack, as now.** One machine for the whole knot, with defunctionalised continuations: about
+     140 return-point frame kinds (one per knot call site) plus the telescope loops. Proof = per-frame transition
+     lemmas against con-leche's monadic bodies, as for `y12`/`x20`, with the memo state in the relation. In M2 the
+     ratio was about 7 proof lines per nk line (`x20`: 120 nk → 1,000 proof).
+   * (B) **G5** (non-tail recursion on fuel in nano's subset; CONLECHE_SUBSET.md, compiler side, 15–25 d of
+     someone else's time). nk then mirrors CoreC one function per function, recursion on the knot fuel. Proofs
+     are by induction on fuel, function by function, about 3 proof lines per nk line (M1's structural proofs).
+   * Recommendation: **(B) if G5 can be scheduled before M3c**, otherwise (A). M3a and M3b do not depend on the
+     choice and come first either way.
+5. **State in nk.** Arena, predicate tables (`z26`–`z30`, extended after each build), memo tables, fuel, and
+   the result as a trailer node (the `x25` convention, so no tuple results).
+6. **Nat literals.** 64-bit values with give-up on overflow. tinyg has no literal ≥ 2^64 (the 2^64 and 2^65 − 2
+   literals are in the full export, L3, §7).
+
+**Slices, each with a differential test.**
+The test oracle runs con-leche's own knot (`coreKnotI fe checkFuel`) by `#eval`, from a fresh or a logged
+`CState`, on (i) random well-scoped terms over a small hand-built environment and (ii) queries logged from a
+con-leche run on a tinyg prefix (a `dbg_trace` copy of CoreC, the M0 follow-up). It compares result and memo
+contents after the call.
+
+| slice | content | nk | proof (A) | proof (B) | days (A / B) |
+|---|---|---|---|---|---|
+| M3a | hash-consed arena, canonical PropWhen, finite maps, rework of `x20`/`x25`/`q23` | 400 | 2,000 | 2,000 | 4–6 |
+| M3b | environment tables, constant instances, `getAppFn`/args spines | 300 | 1,200 | 1,000 | 2–3 |
+| M3c | knot skeleton + memos; `whnfCore` (beta, `betaPeel`, proj of ctor, let-free), `whnf` | 500 | 4,000 | 1,500 | 4–6 / 2–3 |
+| M3d | delta (`unfoldDefinitionI`), Nat literals (`reduceNatI`, `litToCtorIfNatI`), iota (`iotaRecI`, `majorToCtorI`, certificates) | 700 | 5,500 | 2,200 | 6–8 / 3–4 |
+| M3e | `infer` (body, spine, λ/∀ telescopes, `ensureSortI`, proj, literals), `inferIO` | 600 | 4,500 | 1,800 | 5–7 / 3–4 |
+| M3f | `defeq` (quick, body, offsets, lazy delta, eta, struct eta, unit, proof/prop irrelevance, stuck) | 800 | 6,000 | 2,500 | 6–9 / 3–5 |
+| M3g | `annotate` (let elimination, binder PropWhen writes, telescopes) | 300 | 2,500 | 1,000 | 3–4 / 1–2 |
+| | **total** | ≈ 3,600 | ≈ 25,700 | ≈ 12,000 | **30–43 / 18–27** |
+
+* Rates are M1/M2's measured ones: M2 was estimated at 15–25 d and took about 3 agent-days. The core is less
+  uniform than M2 and the estimates do not assume that speed-up. The old M3 estimate was 30–50 d.
+* Arms that never fire on tinyg (M0: `strLitToConstructor`, `structEtaProjCertsI`, `projIndexedStructLike`, the
+  reduce-op pins) are `U` in nk.
+* Main risks:
+  - (A)'s stack proofs scale with the number of frame kinds;
+  - memo fidelity: exact hit/miss, and `defeqC` keyed by ordered pairs;
+  - the `ioGate` mode split (`inferIO` under its own memo only when `mode.ioGate`). nk mirrors only
+    `.verified`'s mode; that fixes the mode word.
+
+**HANDOFF (DEPFREE-5 → next).**
+1. M2 is done. Next is M3a (hash-consing + maps); it does not depend on the (A)/(B) decision. Start with the table
+   in nk and its sound-and-complete lookup lemma, then `mk`, then `HC ⇒ ExAt` injectivity, then the canonical
+   PropWhen lists, then port `x20`/`x25`/`q23`.
+2. Ask (via the coordinator) for the owner's (A)/(B) decision before M3c.
+3. Still pending, HALT's: rc3 `nk_fe.sh`, and `NK_FILES` += LevelLeq, LevelEq, LevelSS, LevelLeqFull, LevelEquiv,
+   ExprArena, ExprILP, ExprPred.
+4. Build in a fresh container: install elan (`curl … elan-init.sh -y --default-toolchain none`), then
+   `cd bridge && lake build Depfree.ExprPredPf Nano.Expr.ExprSpec`. Tests: `lake env lean Depfree/DiffExpr.lean`
+   (about 20 s), `lake env lean Depfree/SubsetCheck.lean`.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
