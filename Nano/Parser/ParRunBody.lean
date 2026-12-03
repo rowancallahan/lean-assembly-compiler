@@ -9,8 +9,8 @@ open ParSpec
 /-- G's `CxRel` does not look at the current row or the tokens while the arm flag is off -/
 theorem CxRel.cur_change {st : St} {cx : Cx} (h : CxRel st cx) (harm : st.arm = false) (c : DefR) (r : List Tok) :
     CxRel { st with cur := c, toks := r } cx := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, _⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, fun e => absurd e (by simp [harm])⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, _, h8⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, fun e => absurd e (by simp [harm]), h8⟩
 
 /-- the current row after `plainBody` / `afterColon`'s `:=` -/
 def bodyRow (st : St) : DefR := { st.cur with npw := st.nx, res := st.ty, loop := false }

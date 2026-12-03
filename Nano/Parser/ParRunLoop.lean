@@ -364,17 +364,19 @@ theorem env_step (nb : List Nat) (env : List (List Nat × Nat × Ps)) (h : ∀ e
     cases findB (env.map toBd) x <;> simp [nbBd, this]
 
 /-- the context of an arm (from the def-start context `hD` and the arm's name resolution `henv`) -/
-theorem cxRel_arm {st0 st : St} {defs : List DefI} {E : List (List Nat × Nat × Ps)} {self : Option (List Nat × List Ps)}
-    (hD : CxRel st0 ⟨defs, [], none⟩) (hd : st.defs = st0.defs)
+theorem cxRel_arm {st0 st : St} {defs : List DefI} {E : List (List Nat × Nat × Ps)} {self : Option (List Nat × List Ps)} {sres : Sh}
+    (hD : CxRel st0 { defs := defs, env := [], self := none }) (hd : st.defs = st0.defs)
     (htyped : ∀ x bd, findB st.binds x = some bd → bd.sh.isSome)
     (hinp : ∀ x bd, findB st.binds x = some bd → bd.inp = true → bd.sh = some .ls)
     (henv : ∀ x, findEnv E x = (findB st.binds x).bind fun bd => (bdPs bd).map fun p => (bd.slot, p))
     (hself : ∀ sn sps, self = some (sn, sps) → findDef defs sn = none)
     (harm : st.arm = true → ∃ sps, self = some (st.cur.name, sps) ∧ sps ≠ [] ∧
       sps.map psCode = st.cur.params.tail ∧
-      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ ∀ p ∈ sps, p ≠ .sh .nt) :
-    CxRel st ⟨defs, E, self⟩ :=
-  ⟨htyped, hinp, henv, fun x => by rw [hd]; exact hD.defs x, fun x j di hx => by rw [hd]; exact hD.row x j di hx, hself, harm⟩
+      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ (∀ p ∈ sps, p ≠ .sh .nt) ∧
+      st.cur.res = some sres) :
+    CxRel st { defs := defs, env := E, self := self, sres := sres } :=
+  ⟨htyped, hinp, henv, fun x => by rw [hd]; exact hD.defs x, fun x j di hx => by rw [hd]; exact hD.row x j di hx, hself, harm,
+    by rw [hd]; exact hD.dlen⟩
 
 theorem toBd_typed {env : List (List Nat × Nat × Ps)} {pre : List Bd} (hpre : ∀ b ∈ pre, b.sh.isSome ∧ b.inp = false)
     {x : List Nat} {bd : Bd} (h : findB (pre ++ env.map toBd) x = some bd) : bd.sh.isSome ∧ (bd.inp = true → bd.sh = some .ls) := by
@@ -538,7 +540,7 @@ theorem pTy_nat (f : Nat) (r : List Tok) : pTy (f + 2) (.k 35 :: .k 17 :: r) = s
 theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {name : List Nat} {r : List Tok}
     (h : StarN n (.tyAtom :: .afterColon :: ks, st) ([], fin)) (ht : st.toks = .k 35 :: .k 17 :: r)
     (hcur : st.cur = DefR.fresh name) (hb : st.binds = []) (hv : st.vals = []) (harm : st.arm = false)
-    (hD : CxRel st ⟨defs, [], none⟩) (hnn : ∀ d ∈ st.defs, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)
+    (hD : CxRel st { defs := defs, env := [], self := none }) (hnn : ∀ d ∈ st.defs, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)
     (hfresh : findDef defs name = none) :
     ∃ lp st' n', n' < n ∧ StarN n' (.defEnd :: ks, st') ([], fin) ∧
       Star (.tyAtom :: .afterColon :: ks, st) (.defEnd :: ks, st') ∧ st'.vals = [lp] ∧ st'.defs = st.defs ∧
