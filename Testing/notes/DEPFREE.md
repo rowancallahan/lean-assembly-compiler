@@ -1270,6 +1270,35 @@ per the M3 plan).
    syntactically; `rcases` alternatives inside a tuple need parentheses; `dsimp only` after `unfold` to zeta the
    `let`s, then `generalize` each literal-fuel call before splitting (never let it reach defeq).
 
+#### Front-end certificate on rc3, all of nk (2026-12-03, DEPFREE-7; coordinator's go-ahead after rc3 landed)
+
+`keep_round1_depfree` merged with the rc3 green (74d23956; one conflict, `bridge/lakefile.toml`, resolved by taking
+green's BridgeReal roots and keeping the Depfree/NanoSrcLink libs). Then `Testing/depfree/fe/nk_fe.sh` regenerated
+`LeanNK`/`NKStages`/`NKLean`: **PASS**, `ExprLeanNK.nk_lean : emitXs src = .ok defs` for all **75 defs** (74 nk defs
+z1 … e46 + `m`; 57,536 bytes; 28 lex chunks; 61,916 words; 19,478 tokens), axioms propext, Classical.choice,
+Quot.sound. About 10 min (lean side 1 min, kernel checks 8 min, peak ≈ 12 GB in one `decide`).
+
+Changes:
+* `extract_nk.py`: `NK_FILES` = every nk file, and `MAIN` = SubsetCheck's `m` (calls every top def), copied from
+  `Depfree/SubsetCheck.lean` so the two cannot drift.
+* `nk_fe.sh`: the Lean side on **rc3** (since the migration `==` on UInt64 goes through the rc3 instance), with
+  `PREDEFS="y12"`: `y12`'s `eq_def` (leqCore's explicit-stack machine) is not proved by Lean in 30 min, so ITS
+  Lean-side Expr is read from the stored pre-definition (lean_expr.lean N1: elaborator output, not kernel-checked; as
+  C's `u40`). Every other def is read through its kernel-checked `eq_def`.
+* `gen_leannk.py`: `src` in newline-aligned chunks (≥ 2000 bytes) `src0 ++ src1 ++ …` (one 57 KB literal exceeds the
+  elaborator's heartbeats).
+* `gen_stages.lean`: words per chunk (`w{j}`, `ws` = their concatenation; checked equal to the whole lexing at
+  generation time); `maxHeartbeats 0` on the data module.
+* `NKLean` (generated): `set_option Elab.async false` (one kernel check at a time, as `CLean`); `s_lex` from per-chunk
+  `decide`s chained by `lex_cons` and closed by `lex_fuel` (one `lexAll` of the whole source needs > 13.6 GB);
+  `s_ds : ds ws = some ws` from C's `DsSpec.ds_id` (no `match` token, < 2^24 words, no `let x := []`, each a whole-list
+  `decide`); `nk_lean := emitXs_of s_lex s_ds …`, i.e. no tactic on the concrete data (`unfold`/`delta`/`simp
+  [emitXs]` on it made the elaborator's reduction run the lexer: > 13.6 GB).
+* New hand-written `Depfree/NKLex.lean`: `lexAcc_mono`, `lexAcc_acc`, `lexAcc_app` (newline-terminated chunks
+  compose, via `SrcLink.step_app`), `lex_cons`, `lex_fuel`, `emitXs_of` (emitXs from its stages, over variables).
+  `NanoSrcLink` lib: + `Nano.Lexer.DsSound`, `Nano.Lexer.DsTok`.
+* `nk_fe.sh --check`: PASS (regeneration reproduces the committed files).
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**

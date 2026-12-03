@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # nk_fe.sh [--check] : DEPFREE's per-program front-end certificate for nk (the analogue of C's CLean / C_lean_all).
-#   1. extract_nk.py   nk's source = the `-- nk:begin`/`-- nk:end` regions of bridge/Depfree/Level*.lean + its `m`
-#   2. lean_side.sh    Lean's elaborated, normalized Expr of every def (XOUT=true), on the REFERENCE toolchain 4.34.1
-#                      (the one nano's emitter and C's certificate target; on 4.35.0-rc3 `==` on UInt64 elaborates
-#                      through Std.PreorderPackage.toBEq and no `==` def matches: DEPFREE.md §6)
+#   1. extract_nk.py   nk's source = the `-- nk:begin`/`-- nk:end` regions of every nk file (NK_FILES, the same list
+#                      and `m` as Depfree/SubsetCheck.lean)
+#   2. lean_side.sh    Lean's elaborated, normalized Expr of every def (XOUT=true), on 4.35.0-rc3 (since the rc3
+#                      migration, green 74d23956, nano's emitter and C's certificate target rc3; `==` on UInt64 goes
+#                      through the rc3 instance). PREDEFS="y12": the one def whose `eq_def` Lean does not prove in
+#                      30 min (leqCore's explicit-stack machine) is read via its pre-definition (lean_expr.lean N1,
+#                      ELABORATOR output, not kernel-checked; as C's u40). All other defs: kernel-checked eq_def.
 #   3. gen_leannk.py   -> bridge/Depfree/LeanNK.lean   (`ExprLeanNK.src`, `ExprLeanNK.defs`)   TRUSTED step, as for C
 #   4. gen_stages.lean -> bridge/Depfree/NKStages.lean, NKLean.lean (stage literals; kernel checks; `nk_lean`)
 #   5. lake build Depfree; #print axioms ExprLeanNK.nk_lean (must be propext, Classical.choice, Quot.sound)
@@ -15,7 +18,7 @@ W=$(mktemp -d); G="bridge/Depfree/LeanNK.lean bridge/Depfree/NKStages.lean bridg
 RC3=/root/.elan/toolchains/leanprover--lean4---v4.35.0-rc3/bin
 [ -d "$RC3" ] || RC3=$(dirname "$(ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0-rc3 "$HOME/.elan/bin/lean" --print-prefix)/bin/lean")
 python3 -I Testing/depfree/fe/extract_nk.py "$W/nk_src.lean"
-ELAN_TOOLCHAIN=leanprover/lean4:v4.34.1 XOUT=true Testing/nano/expr/lean_side.sh "$W/lean.S" "$W/nk_src.lean"
+ELAN_TOOLCHAIN=leanprover/lean4:v4.35.0-rc3 XOUT=true PREDEFS="y12" Testing/nano/expr/lean_side.sh "$W/lean.S" "$W/nk_src.lean"
 [ ! -s "$W/lean.S.x" ] || [ "$(wc -l < "$W/lean.S.x")" = "$(wc -l < "$W/lean.S")" ] || { echo "FAIL lean_side: Lean rejects a def"; exit 1; }
 for f in $G; do cp "$f" "$W/$(basename "$f").old" 2>/dev/null || true; done
 python3 -I Testing/depfree/fe/gen_leannk.py "$W/nk_src.lean" "$W/lean.S.x" bridge/Depfree/LeanNK.lean
