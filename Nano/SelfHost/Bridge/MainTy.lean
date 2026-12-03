@@ -372,6 +372,11 @@ theorem resp_cap (sg : Sig) : Resp (fun _ => .error .cap) sg :=
 
 /-- G5: a def typed against the earlier signatures and its own: its meaning with self-calls (`defMeanX`, every depth)
 respects its signature -/
+theorem defMeanR_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyDef (D ++ [sg]) d sg) :
+    ∀ j, Resp (defMeanR inp κ ms d j) sg
+  | 0 => by rw [defMeanR]; exact defMean_ok (ctx_snoc hc (resp_cap sg)) hd
+  | j + 1 => by rw [defMeanR]; exact defMean_ok (ctx_snoc hc (defMeanR_ok hc hd j)) hd
+
 theorem defMeanX_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyDef (D ++ [sg]) d sg) :
     Resp (defMeanX inp κ ms d) sg := by
   have key : ∀ j, Resp (defMeanR inp κ ms d j) sg := by
