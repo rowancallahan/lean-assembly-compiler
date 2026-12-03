@@ -249,7 +249,7 @@ def genCI (nm : Name) (r : Nat) : ConstantInfo × Nat :=
   let cv : ConstantVal := ⟨nm, lps, ty⟩
   let ci := match pick r 6 with
     | 0 => .axiomInfo cv
-    | 1 => .defnInfo cv val .opaque
+    | 1 => .defnInfo cv val ([ReducibilityHint.opaque, .abbrev, .regular (pick (nx r) 5)][pick (nx (nx r)) 3]!)
     | 2 => .thmInfo cv
     | 3 => .indInfo cv (if pick r 2 == 0 then {} else
              { eta := true, etaCtor := kN (pick (nx r) 8), etaParams := 2, etaFields := 3, unitlike := true,
@@ -312,6 +312,19 @@ def cmpRun (s0 : Buf) (R : Buf × Buf × UInt64 × UInt64) (ref : Option Expr) :
   else (b.take s0.length == s0 && b.length == 3 * nb.toNat && invOk b nb.toNat && ref.isSome &&
     decE b 100000 y.toNat == ref, false)
 
+/-- an application spine, usually headed by a constant of the environment -/
+def genSpine (r : Nat) : Expr × Nat :=
+  let (hd, r) := match pick r 5 with
+    | 0 => genE 1 (nx r)
+    | k => let (us, r) := genUs (nx r); (Expr.const (if k == 1 then nmC else kN (pick r 8)) us, r)
+  let na := pick r 5
+  let (args, r) := (List.range na).foldl (fun (acc : List Expr × Nat) _ =>
+    let (e, r) := genE 1 acc.2; (acc.1 ++ [e], r)) ([], nx r)
+  (Expr.mkAppN hd args, r)
+
+def hintCode : ReducibilityHint → Nat
+  | .opaque => 0 | .abbrev => 1 | .regular _ => 2
+
 /-- `(agree, differ, nk gave up where con-leche answered)` -/
 def diff (cnt : Nat) : Nat × Nat × Nat := Id.run do
   let mut ok := 0; let mut bad := 0; let mut und := 0; let mut r := 4242
@@ -337,6 +350,24 @@ def diff (cnt : Nat) : Nat × Nat × Nat := Id.run do
       -- find?
       let o := f38 et cb vbN.toUInt64 i.toUInt64
       if (o != 0) == (fe.find? n).isSome then ok := ok + 1 else bad := bad + 1
+      -- spines and the head helpers
+      if i < 4 then
+        let (e, r1) := genSpine r; r := r1
+        let (x, (s1, _, _)) := (encE e).run st
+        let hx := h45 4294967296 s1 x.toUInt64
+        let ab := a45 4294967296 s1 x.toUInt64 bnew
+        let spOk := decE s1 100000 hx.toNat == some e.getAppFn &&
+          ab.map (fun y => decE s1 100000 y.toNat) == (e.getAppArgs.reverse.map some)
+        let bit := fun (y : UInt64) (b : Bool) => y == (if b then 1 else 0)
+        let o := d46 et cb vbN.toUInt64 s1 x.toUInt64
+        let hk := k46 et cb vbN.toUInt64 s1 x.toUInt64
+        let hint := Cached.headHintC fe e
+        let hOk := hk.toNat == hintCode hint &&
+          (match hint with | .regular k => (g40 cb o 2).toNat == k | _ => true)
+        let good := spOk && hOk && bit (i46 et cb vbN.toUInt64 s1 x.toUInt64) (Cached.isCtorAppC fe e) &&
+          bit (u46 et cb vbN.toUInt64 s1 x.toUInt64) (Cached.unfoldableHeadC fe e) &&
+          bit (e46 et cb vbN.toUInt64 s1 x.toUInt64) (Cached.etaCtorShapeC fe e)
+        if good then ok := ok + 1 else bad := bad + 1
       -- natOpStoredF, findProj?, towerSlotsAllF
       if (n43 et cb vbN.toUInt64 i.toUInt64 == 1) == natOpStoredF fe n then ok := ok + 1 else bad := bad + 1
       for k in [0:5] do

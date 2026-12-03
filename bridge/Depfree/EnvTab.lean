@@ -26,7 +26,12 @@ import Depfree.ILPIntern
 * `pt` is indexed by STRUCTURE name id `T`: the record of the constant `projTableName T` (0 = none). `p42` =
   `findProj? T i` (the record, when `i < numFields`), `t44` = `towerSlotsAllF` (1/0, O(1)), `n43` = `natOpStoredF`
   (1/0). The two literal guards (`natLitSupportedF`, `strLitSupportedF`) are environment-level words (spec: `GRel`).
-  `recSlotsAllF` and `andRescueSlotsF` are M3d's (they need `projFnName` ids and level `isEquiv`). -/
+  `recSlotsAllF` and `andRescueSlotsF` are M3d's (they need `projFnName` ids and level `isEquiv`).
+* Spines: `h45` = node of `getAppFn` (`U` only when the spine is longer than the fuel), `a45` pushes the argument
+  nodes outermost FIRST (`getAppArgs` reversed). `d46` = the record of the head constant (`U` give-up, 0 = the head
+  is not a constant or not found). Then StateC's head helpers, each 1/0 or `U`: `i46` = `isCtorAppC`, `k46` =
+  `headHintC`'s code (the height is `g40 cb o 2` at `d46`'s record), `u46` = `unfoldableHeadC`, `e46` =
+  `etaCtorShapeC`. -/
 
 set_option linter.unusedVariables false
 
@@ -99,4 +104,51 @@ def t44 (pt cb : Buf) (vb t nf : UInt64) : UInt64 :=
   else
     (let o := f38 pt cb vb t;
     if o == 0 then 0 else if g40 cb o 2 < nf then 0 else 1)
+def h45 : Nat → Buf → UInt64 → UInt64
+  | 0, s, x => 18446744073709551615
+  | n + 1, s, x => if bget s (3 * x) == 11 then h45 n s (bget s (3 * x + 1)) else x
+
+def a45 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, s, x, ab => ab
+  | n + 1, s, x, ab => if bget s (3 * x) == 11 then a45 n s (bget s (3 * x + 1)) (bpush ab (bget s (3 * x + 2))) else ab
+
+def d46 (et cb : Buf) (vb : UInt64) (s : Buf) (x : UInt64) : UInt64 :=
+  let h := h45 4294967296 s x;
+  if h == 18446744073709551615 then 18446744073709551615
+  else if bget s (3 * h) == 8 then f38 et cb vb (bget s (3 * h + 1))
+  else 0
+
+def i46 (et cb : Buf) (vb : UInt64) (s : Buf) (x : UInt64) : UInt64 :=
+  let o := d46 et cb vb s x;
+  if o == 18446744073709551615 then 18446744073709551615
+  else if o == 0 then 0
+  else if bget cb o == 4 then 1
+  else 0
+
+def k46 (et cb : Buf) (vb : UInt64) (s : Buf) (x : UInt64) : UInt64 :=
+  let o := d46 et cb vb s x;
+  if o == 18446744073709551615 then 18446744073709551615
+  else if o == 0 then 0
+  else if bget cb o == 1 then g40 cb o 1
+  else 0
+
+def u46 (et cb : Buf) (vb : UInt64) (s : Buf) (x : UInt64) : UInt64 :=
+  let o := d46 et cb vb s x;
+  if o == 18446744073709551615 then 18446744073709551615
+  else if o == 0 then 0
+  else if bget cb o == 1 then
+    (let m := bget cb (o + 2);
+    if m < 4294967295 then
+      (let h := h45 4294967296 s x;
+      if bsize (u38 4294967296 s (bget s (3 * h + 2)) 4294967295 bnew) == m then 1 else 0)
+    else 18446744073709551615)
+  else 0
+
+def e46 (et cb : Buf) (vb : UInt64) (s : Buf) (x : UInt64) : UInt64 :=
+  let o := d46 et cb vb s x;
+  if o == 18446744073709551615 then 18446744073709551615
+  else if o == 0 then 0
+  else if bget cb o == 4 then
+    (if bsize (a45 4294967296 s x bnew) == g40 cb o 0 + g40 cb o 1 then 1 else 0)
+  else 0
 -- nk:end
