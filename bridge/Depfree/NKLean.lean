@@ -5,7 +5,7 @@ gen_leannk.py on 4.35.0-rc3, as `ExprLeanC.defs` for C; TRUSTED step of EXPR.md 
 re-runs `emitXs` stage by stage (one check of the whole run exceeds memory): lex (chunk by chunk, `NKLex`),
 desugar (identity, C's `ds_id`), tokens, one `pDef` step
 per def (`chkDef`, chained by C's `SrcLink.pDefs_step`), the numeral check, the emitter and the final checks. -/
-import Depfree.NKNum
+import Depfree.NKLen
 import Depfree.NKLex
 import Nano.Lexer.DsTok
 import Nano.Lexer.MainTokWF
@@ -114,7 +114,6 @@ theorem s_lex : lexAll (src.length + 1) src = some ws := by
   have c0 := lex_cons lx0 nl0 c1
   exact lex_fuel c0 (by simp only [src, List.length_append]; omega)
 theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel
-theorem s_len : ws.length < 2 ^ 24 := by decide +kernel
 /-- the words desugar to themselves (no `match`; C's `ds_id`) -/
 theorem s_ds : DsSpec.ds ws = some ws :=
   DsSpec.ds_id (tokL_of_tokens (lexes_tokWF (lexAll_sound s_lex)) s_tok) s_nomatch s_len s_nonil
