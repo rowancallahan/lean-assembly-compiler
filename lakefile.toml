@@ -33,11 +33,8 @@ path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2
 name = "Nano"
 globs = ["Nano.+"]
 
-# Legacy/: earlier compilers and chains (old Compiler/, Riscv/, Nano/ modules, Legacy/Nano/V2Self/Legacy), mirroring their old
-# layout. REFERENCE ONLY, NOT BUILT: not a default target, and nothing live imports it.
-[[lean_lib]]
-name = "Legacy"
-globs = ["Legacy.+"]
+# Legacy/ (earlier compilers and chains, never built) was removed by the cruft sweep (Testing/notes/CRUFT_SWEEP.md);
+# git history keeps it.
 
 # lean-4.34 (Lean 4.34.1): the default build is the machine-independent chain WITHOUT the RISC-V Sail model, which is
 # not built on this branch (Testing/notes/BRANCHES.md). Roots = every stage-folder module whose import closure does not
