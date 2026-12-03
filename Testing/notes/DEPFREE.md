@@ -1509,7 +1509,8 @@ Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS n
   - y9, y12, x20, y23, x24, x33, y35, x36 (`zk`/`kz*`, plus `s*` where safe);
   - y15 (`rk := bget rm (bget a (3 * k + 2))`).
 * Proofs: LevelLeq/LevelLeqPf build unchanged after y8's hoist, because simp's zeta inlines the `let`. The build of
-  the other touched modules was started at handoff; see below.
+  LevelEq, LevelLeqFull, LevelSS, LevelLeqPf, ExprArenaPf, ExprILPPf2, ExprInternPf, ILPInternPf2 and KnotBPf3
+  (70 jobs) also builds green with every hoist above: no proof needed changing.
 * B2 now accepts y8 y9 y15 x20 y23 q23 y35. Still rejected:
   - directly: `s11`, `s13`, `y12`, `x24`, `x33`, `x36`;
   - via calls: q17 x25 x34 x37 i39 c39 c40 c41.
