@@ -59,6 +59,38 @@ decisions (ROADMAP "Standing decisions"): follow con-leche's Lean version; the e
 - bridge/: legacy Mini spikes (Cmp, Ite, IteNat, Final*, …, TopC) parked in non-default lib `BridgeLegacy`.
 - selfhost_gate.sh step() no longer masks `set -e` (keep_round1_gatefix): gate PASS lines before b9790bd5 are not evidence.
 
+**G5: non-tail self-recursion on fuel (keep_round1_g5, fast-forwarded to green 61e2054e).**
+Testing/notes/G5_DESIGN.md, §12–§15. A fuel loop's step arm may call itself in any expression position (`f n e…`, `n` =
+the fuel binder). Plain defs and mutual recursion stay out; tail self-calls stay CONTINUE. Headline statements are
+unchanged.
+- Trusted-definition extensions, owner-approved D4, recorded in TRUST.md (HALT):
+  - `NanoMain.Sem`: depth-indexed self meaning `defMeanX`. `Sem_old`: unchanged on every program without a self-call.
+  - `ParSpec.pApp`: a non-tail self-call is `CALL k (LOCAL 0 1, …)`.
+  - `ExprSpec.emitSelf`.
+  - `OwnSpec.defOk`: a self-call gets the zero arm's result kinds; the step's kinds must be `[]` or equal to them.
+- C (self-hosted):
+  - Par1: non-tail self-call. At the end of a tail self-call, a `v208` lookahead builds the CALL when an operator or
+    comma follows. Deep pending operands, e.g. `(if c then f n x else y) + 1`, stay rejected: a Par1 completeness gap.
+  - Own: self-call destinations and the defOk rule.
+  - Gen/GenArm: unchanged.
+  - Regenerated: self_S, B1.lean, B2 = B3 (559008 bytes, 4614c17f…), B2_arm, GA_arm, Cert, SrcLink, CData, LeanC.
+- Acceptance: 27 programs (examples, examples_syntax, edge, align, fuzz regressions, self_S, self_A) give
+  byte-identical code with the pre-G5 B2 and the new compiler. DEPFREE nk's parse is unchanged. nk's o41 rejection
+  predates G5. Pending after merge: nk_fe.sh on depfree + g5.
+- Proofs, all statements unchanged:
+  - parser B7: Layer-2 `stepF`, ParRun*/ParInv*;
+  - ownership B8: OwnP*;
+  - bridge NoFuel/EmitScope/Ann/Calls: guard `ncs`, discharged from SelfOK and distinct names;
+  - Cert.Asm `callsAll` (no def of C calls itself), SelfInQuiet (224 push-free defs), SelfInPath (indices +4), GenMain,
+    DBPar, MainCert, AuditSpace.
+- Tests:
+  - G5 fuzz families in fuzz_syntax, nanogen and pargen;
+  - examples/fibrec; edge/rec_deep (depth 10^6 correct, 8·10^7 → OOM status −1 on RV and A64); edge/rec_shapes;
+  - G5Probe re-run on emitXs output (v1–v4, all checks true, `con-leche --verified` accepts).
+- main_checks.sh fixes:
+  - the axiom step imported the nonexistent `Main.Joint`;
+  - fuzz_j never built `jarm_rv.bin`.
+
 ## Green: verified
 
 Criteria: `lake build BridgeReal`; CloseE2E (PreOk, ProgCkN, ProgCkE true on all 16 programs); `lake build Joint`;
@@ -124,6 +156,23 @@ wrappers of the checked theorems, kernel- and leanchecker-checked at 5d2cffd6).
   since 9bbd92ce; HALT's local check there "OK: 8 theorems").
 - Self-host (HALT, fixed gate): selfhost_gate.sh fix/gen/arm/cross/subset/ast all PASS (B2 unchanged, sha 5ac95b7e…;
   cross 14 sources × 3 hosts × 2 compilers); test_arm.sh 74/74 OK.
+**G5 (keep_round1_g5, green 61e2054e)**:
+- HALT-2 container at 4a732719, `ROOT=1 Testing/scripts/main_checks.sh` (seed 20261203), no FAIL:
+  - joint: 8 `Joint.*` finals use only [propext, Classical.choice, Quot.sound];
+  - leanchecker: `--fresh` Joint and JointLean exit 0;
+  - root: full root build; review_axioms "OK: 8 theorems";
+  - selfhost: gate PASS (cross 17 × 3 × 2);
+  - fuzz_lean: 147 runs, 0 FAIL (40 G5 programs);
+  - fuzz_qemu: 150 programs, no ALARM;
+  - fuzz_j: 39 ok, 0 mismatches; divu/remu 344 pairs each;
+  - leanc: LeanC regenerates identically; CLean builds.
+- S5 at af046e24 (= 4a732719 minus the main_checks fuzz_j fix, proofs identical), clean, rc3, con-leche 3b37939f, no
+  local patches:
+  - JointCloseDM 1383 jobs; `joint_close_dm`, `nano_correct_dm`, `nano_theorem_dm` std axioms;
+    `leanchecker --fresh JointCloseDM` rc 0;
+  - Joint 1045 jobs; `leanchecker --fresh Joint` and `--fresh JointLean` rc 0;
+  - `REEXPORT=1 check_prelude.sh` ACCEPTED (2892 constants, 2500 declarations), PreOk true;
+  - JointCloseSail not built (frozen).
 Earlier clean 5-step runs on this line: 7cd3f66b, 6bf0ed36, 555b8bcf, 85b82374.
 The `ExprSpec.emit.eq_def` rejection once reported at 445450a4 was a stale incrementally built `Correct.olean`; it does
 not reproduce on a clean build.
