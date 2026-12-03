@@ -1190,6 +1190,22 @@ proofs 2,047 (Mk 119, ExprInternPf 785, ILPInternPf 467, ILPInternPf2 676), test
   through `x37_ok`, `findProj?`, the guards). Test: a Lean-side encoder from a hand-built `FEnv` plus the tinyg
   prefix, `#eval` against con-leche's accessors.
 
+**HANDOFF (DEPFREE-6 → next, 2026-12-03; context long).**
+1. M3a is COMPLETE (see "M3a step 4 progress" above; head b543a6c). All new theorems use standard axioms, no
+   sorry. `lake build Depfree` is green.
+2. NEXT: M3b. The design sketch is above, under "Next: M3b". Start with slice 1: the `find?` table `et` (indexed by
+   name id) and the record header `[kind, counter, nLP, lp ids…, type]`. Then `constTyAt` = copy the lp ids, then
+   `x37` (proof by `x37_ok`). Then the kind fields, rules, projection tables and guards. Each gets a Lean-side
+   encoder plus a `#eval` diff against con-leche's accessors.
+3. Then stop before M3c. The owner's (A)/(B) choice is still open; the coordinator has been asked.
+4. Rules learned this session (both cost an OOM or a confusing "parse"):
+   - In a recursive nk def, never destructure a call result with `let (a, b) := f …`. Pass the tuple into the
+     recursive call and destructure the variable at the top of the next iteration.
+   - `len` is a reserved word in the subset.
+5. Build: elan with `--default-toolchain none`; `cd bridge && lake build Depfree`.
+   Tests (each about 2–5 min): `lake env lean Depfree/DiffIntern.lean`, `lake env lean Depfree/SubsetCheck.lean`.
+   Run Lean under `ulimit -v 12000000` while experimenting.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
