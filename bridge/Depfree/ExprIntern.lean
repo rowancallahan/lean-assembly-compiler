@@ -19,6 +19,14 @@ def x33 : Nat → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → Buf → 
   | 0, vb, a, e, k, z, m, o, p, q, x, c =>
     (let (s, r1) := a; let (ht, r2) := r1; let (na, v) := r2; (s, ht, na, 18446744073709551615))
   | n + 1, vb, a, e, k, z, m, o, p, q, x, c =>
+    let zk := bsize k + 1;
+    let kz0 := bget k z;
+    let kz1 := bget k (z + 1);
+    let kz2 := bget k (z + 2);
+    let kz3 := bget k (z + 3);
+    let kz4 := bget k (z + 4);
+    let kz5 := bget k (z + 5);
+    let kz6 := bget k (z + 6);
     let (s, r1) := a; let (ht, r2) := r1; let (na, v) := r2;
     if v == 18446744073709551615 then (s, ht, na, 18446744073709551615)
     else if m == 0 then
@@ -60,18 +68,18 @@ def x33 : Nat → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → Buf → 
           else x33 n vb (s, ht, na, x) e k z 1 o p q x c)
         else (s, ht, na, 18446744073709551615))
       else if t == 11 then
-        x33 n vb (s, ht, na, v) e (f20 k 0 o p q (bget s (3 * x + 2)) c 0 0 z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c
+        x33 n vb (s, ht, na, v) e (f20 k 0 o p q (bget s (3 * x + 2)) c 0 0 z) zk 0 o p q (bget s (3 * x + 1)) c
       else if t == 12 then
         (let h := bget s (3 * x + 2);
-        x33 n vb (s, ht, na, v) e (f20 k 2 o p q (bget s (3 * h + 1)) c 12 (bget s (3 * h + 2)) z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c)
+        x33 n vb (s, ht, na, v) e (f20 k 2 o p q (bget s (3 * h + 1)) c 12 (bget s (3 * h + 2)) z) zk 0 o p q (bget s (3 * x + 1)) c)
       else if t == 13 then
         (let h := bget s (3 * x + 2);
-        x33 n vb (s, ht, na, v) e (f20 k 2 o p q (bget s (3 * h + 1)) c 13 (bget s (3 * h + 2)) z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c)
+        x33 n vb (s, ht, na, v) e (f20 k 2 o p q (bget s (3 * h + 1)) c 13 (bget s (3 * h + 2)) z) zk 0 o p q (bget s (3 * x + 1)) c)
       else if t == 14 then
         (let h := bget s (3 * x + 2);
-        x33 n vb (s, ht, na, v) e (f20 k 4 o p q (bget s (3 * h + 1)) c (bget s (3 * h + 2)) 0 z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c)
+        x33 n vb (s, ht, na, v) e (f20 k 4 o p q (bget s (3 * h + 1)) c (bget s (3 * h + 2)) 0 z) zk 0 o p q (bget s (3 * x + 1)) c)
       else if t == 18 then
-        x33 n vb (s, ht, na, v) e (f20 k 7 0 0 0 0 0 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c
+        x33 n vb (s, ht, na, v) e (f20 k 7 0 0 0 0 0 (bget s (3 * x + 2)) 0 z) zk 0 o p q (bget s (3 * x + 1)) c
       else x33 n vb (s, ht, na, x) e k z 1 o p q x c)
     else if m == 1 then
       (if z == 0 then (s, ht, na, v)
@@ -79,31 +87,31 @@ def x33 : Nat → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → Buf → 
       (let h := bget k (z - 1);
       let r := bget k (z + 7);
       if h == 0 then
-        x33 n vb (s, ht, na, v) e (f20 k 1 0 0 0 0 0 v 0 r) (bsize k + 1) 0 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4))
+        x33 n vb (s, ht, na, v) e (f20 k 1 0 0 0 0 0 v 0 r) zk 0 kz0 kz1 kz2 kz3 kz4
       else if h == 1 then
-        x33 n vb (m32 s ht na e 11 (bget k (z + 5)) v) e k r 1 o p q x c
+        x33 n vb (m32 s ht na e 11 kz5 v) e k r 1 o p q x c
       else if h == 2 then
         (if bget k (z + 4) < 1099511627776 then
-          x33 n vb (s, ht, na, v) e (f20 k 3 0 0 0 v 0 (bget k (z + 5)) (bget k (z + 6)) r) (bsize k + 1) 0 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4) + 1)
+          x33 n vb (s, ht, na, v) e (f20 k 3 0 0 0 v 0 kz5 kz6 r) zk 0 kz0 kz1 kz2 kz3 (kz4 + 1)
         else (s, ht, na, 18446744073709551615))
       else if h == 3 then
-        x33 n vb (m32 s ht na e 15 v (bget k (z + 6))) e k z 2 o p q x c
+        x33 n vb (m32 s ht na e 15 v kz6) e k z 2 o p q x c
       else if h == 4 then
-        x33 n vb (s, ht, na, v) e (f20 k 5 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 5)) (bget k (z + 4)) v 0 r) (bsize k + 1) 0 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4))
+        x33 n vb (s, ht, na, v) e (f20 k 5 kz0 kz1 kz2 kz5 kz4 v 0 r) zk 0 kz0 kz1 kz2 kz3 kz4
       else if h == 5 then
         (if bget k (z + 4) < 1099511627776 then
-          x33 n vb (s, ht, na, v) e (f20 k 6 0 0 0 0 0 (bget k (z + 5)) v r) (bsize k + 1) 0 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4) + 1)
+          x33 n vb (s, ht, na, v) e (f20 k 6 0 0 0 0 0 kz5 v r) zk 0 kz0 kz1 kz2 kz3 (kz4 + 1)
         else (s, ht, na, 18446744073709551615))
       else if h == 6 then
-        x33 n vb (m32 s ht na e 16 (bget k (z + 6)) v) e k z 2 o p q x c
+        x33 n vb (m32 s ht na e 16 kz6 v) e k z 2 o p q x c
       else if h == 7 then
-        x33 n vb (m32 s ht na e 18 v (bget k (z + 5))) e k r 1 o p q x c
+        x33 n vb (m32 s ht na e 18 v kz5) e k r 1 o p q x c
       else (s, ht, na, 18446744073709551615)))
     else
       (let h := bget k (z - 1);
       let r := bget k (z + 7);
-      if h == 3 then x33 n vb (m32 s ht na e (bget k (z + 5)) (bget k (z + 3)) v) e k r 1 o p q x c
-      else if h == 6 then x33 n vb (m32 s ht na e 14 (bget k (z + 5)) v) e k r 1 o p q x c
+      if h == 3 then x33 n vb (m32 s ht na e kz5 kz3 v) e k r 1 o p q x c
+      else if h == 6 then x33 n vb (m32 s ht na e 14 kz5 v) e k r 1 o p q x c
       else (s, ht, na, 18446744073709551615))
 
 def x34 (vb s ht : Buf) (na e o p q x c : UInt64) : Buf × Buf × UInt64 × UInt64 :=

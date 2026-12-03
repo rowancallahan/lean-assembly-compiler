@@ -30,11 +30,12 @@ def y14 : Nat → Buf → Buf → UInt64 → Buf
 def y15 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, a, mk, rm, b, c, k, x => (rm, b)
   | n + 1, a, mk, rm, b, c, k, x =>
+    let rk := bget rm (bget a (3 * k + 2));
     if k < x + 1 then
       (if bget mk k == 1 then
         (let t := bget a (3 * k);
           let p := (if t == 4 then bget a (3 * k + 1) else bget rm (bget a (3 * k + 1)));
-          y15 n a mk (bpush rm c) (bpush (bpush (bpush b t) p) (bget rm (bget a (3 * k + 2)))) (c + 1) (k + 1) x)
+          y15 n a mk (bpush rm c) (bpush (bpush (bpush b t) p) rk) (c + 1) (k + 1) x)
       else y15 n a mk (bpush rm 0) b c (k + 1) x)
     else (rm, b)
 

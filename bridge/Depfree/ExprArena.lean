@@ -42,6 +42,14 @@ def x20 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
     UInt64 → Buf × UInt64 × UInt64
   | 0, vb, s, na, k, z, m, o, p, q, x, c, v => (s, na, 18446744073709551615)
   | n + 1, vb, s, na, k, z, m, o, p, q, x, c, v =>
+    let zk := bsize k + 1;
+    let kz0 := bget k z;
+    let kz1 := bget k (z + 1);
+    let kz2 := bget k (z + 2);
+    let kz3 := bget k (z + 3);
+    let kz4 := bget k (z + 4);
+    let kz5 := bget k (z + 5);
+    let kz6 := bget k (z + 6);
     if m == 0 then
       (let t := bget s (3 * x);
       if t == 5 then
@@ -87,56 +95,56 @@ def x20 : Nat → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt6
           else x20 n vb s na k z 1 o p q x c x)
         else (s, na, 18446744073709551615))
       else if t == 11 then
-        x20 n vb s na (f20 k 0 o p q (bget s (3 * x + 2)) c 0 0 z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c v
+        x20 n vb s na (f20 k 0 o p q (bget s (3 * x + 2)) c 0 0 z) zk 0 o p q (bget s (3 * x + 1)) c v
       else if t == 12 then
         (let h := bget s (3 * x + 2);
-        x20 n vb s na (f20 k 2 o p q (bget s (3 * h + 1)) c 12 (bget s (3 * h + 2)) z) (bsize k + 1) 0 o p q
+        x20 n vb s na (f20 k 2 o p q (bget s (3 * h + 1)) c 12 (bget s (3 * h + 2)) z) zk 0 o p q
           (bget s (3 * x + 1)) c v)
       else if t == 13 then
         (let h := bget s (3 * x + 2);
-        x20 n vb s na (f20 k 2 o p q (bget s (3 * h + 1)) c 13 (bget s (3 * h + 2)) z) (bsize k + 1) 0 o p q
+        x20 n vb s na (f20 k 2 o p q (bget s (3 * h + 1)) c 13 (bget s (3 * h + 2)) z) zk 0 o p q
           (bget s (3 * x + 1)) c v)
       else if t == 14 then
         (let h := bget s (3 * x + 2);
-        x20 n vb s na (f20 k 4 o p q (bget s (3 * h + 1)) c (bget s (3 * h + 2)) 0 z) (bsize k + 1) 0 o p q
+        x20 n vb s na (f20 k 4 o p q (bget s (3 * h + 1)) c (bget s (3 * h + 2)) 0 z) zk 0 o p q
           (bget s (3 * x + 1)) c v)
       else if t == 18 then
-        x20 n vb s na (f20 k 7 0 0 0 0 0 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 o p q (bget s (3 * x + 1)) c v
+        x20 n vb s na (f20 k 7 0 0 0 0 0 (bget s (3 * x + 2)) 0 z) zk 0 o p q (bget s (3 * x + 1)) c v
       else x20 n vb s na k z 1 o p q x c x)
     else if z == 0 then (s, na, v)
     else
       (let h := bget k (z - 1);
       let r := bget k (z + 7);
       if h == 0 then
-        x20 n vb s na (f20 k 1 0 0 0 0 0 v 0 r) (bsize k + 1) 0 (bget k z) (bget k (z + 1)) (bget k (z + 2))
-          (bget k (z + 3)) (bget k (z + 4)) v
+        x20 n vb s na (f20 k 1 0 0 0 0 0 v 0 r) zk 0 kz0 kz1 kz2
+          kz3 kz4 v
       else if h == 1 then
-        (if na < 1099511627776 then x20 n vb (a20 s 11 (bget k (z + 5)) v) (na + 1) k r 1 o p q x c na
+        (if na < 1099511627776 then x20 n vb (a20 s 11 kz5 v) (na + 1) k r 1 o p q x c na
         else (s, na, 18446744073709551615))
       else if h == 2 then
         (if bget k (z + 4) < 1099511627776 then
-          x20 n vb s na (f20 k 3 0 0 0 v 0 (bget k (z + 5)) (bget k (z + 6)) r) (bsize k + 1) 0 (bget k z)
-            (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4) + 1) v
+          x20 n vb s na (f20 k 3 0 0 0 v 0 kz5 kz6 r) zk 0 kz0
+            kz1 kz2 kz3 (kz4 + 1) v
         else (s, na, 18446744073709551615))
       else if h == 3 then
         (if na < 1099511627776 then
-          x20 n vb (a20 (a20 s 15 v (bget k (z + 6))) (bget k (z + 5)) (bget k (z + 3)) na) (na + 2) k r 1 o p q x c
+          x20 n vb (a20 (a20 s 15 v kz6) kz5 kz3 na) (na + 2) k r 1 o p q x c
             (na + 1)
         else (s, na, 18446744073709551615))
       else if h == 4 then
-        x20 n vb s na (f20 k 5 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 5)) (bget k (z + 4)) v 0 r)
-          (bsize k + 1) 0 (bget k z) (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4)) v
+        x20 n vb s na (f20 k 5 kz0 kz1 kz2 kz5 kz4 v 0 r)
+          zk 0 kz0 kz1 kz2 kz3 kz4 v
       else if h == 5 then
         (if bget k (z + 4) < 1099511627776 then
-          x20 n vb s na (f20 k 6 0 0 0 0 0 (bget k (z + 5)) v r) (bsize k + 1) 0 (bget k z)
-            (bget k (z + 1)) (bget k (z + 2)) (bget k (z + 3)) (bget k (z + 4) + 1) v
+          x20 n vb s na (f20 k 6 0 0 0 0 0 kz5 v r) zk 0 kz0
+            kz1 kz2 kz3 (kz4 + 1) v
         else (s, na, 18446744073709551615))
       else if h == 6 then
         (if na < 1099511627776 then
-          x20 n vb (a20 (a20 s 16 (bget k (z + 6)) v) 14 (bget k (z + 5)) na) (na + 2) k r 1 o p q x c (na + 1)
+          x20 n vb (a20 (a20 s 16 kz6 v) 14 kz5 na) (na + 2) k r 1 o p q x c (na + 1)
         else (s, na, 18446744073709551615))
       else if h == 7 then
-        (if na < 1099511627776 then x20 n vb (a20 s 18 v (bget k (z + 5))) (na + 1) k r 1 o p q x c na
+        (if na < 1099511627776 then x20 n vb (a20 s 18 v kz5) (na + 1) k r 1 o p q x c na
         else (s, na, 18446744073709551615))
       else (s, na, 18446744073709551615))
 
