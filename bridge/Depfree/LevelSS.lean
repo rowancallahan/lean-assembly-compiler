@@ -30,11 +30,12 @@ def y14 : Nat → Buf → Buf → UInt64 → Buf
 def y15 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, a, mk, rm, b, c, k, x => (rm, b)
   | n + 1, a, mk, rm, b, c, k, x =>
+    let rk := bget rm (bget a (3 * k + 2));
     if k < x + 1 then
       (if bget mk k == 1 then
         (let t := bget a (3 * k);
           let p := (if t == 4 then bget a (3 * k + 1) else bget rm (bget a (3 * k + 1)));
-          y15 n a mk (bpush rm c) (bpush (bpush (bpush b t) p) (bget rm (bget a (3 * k + 2)))) (c + 1) (k + 1) x)
+          y15 n a mk (bpush rm c) (bpush (bpush (bpush b t) p) rk) (c + 1) (k + 1) x)
       else y15 n a mk (bpush rm 0) b c (k + 1) x)
     else (rm, b)
 
@@ -62,7 +63,8 @@ def c10 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
 def s11 (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
   let w := (if c == 0 then bpush (bpush (bpush bnew 0) 0) 0
     else bpush (bpush (bpush (bpush (bpush (bpush bnew 4) p) 0) 1) 0) 0);
-  if bsize a < 1099511627776 then
+  let sa := bsize a;
+  if sa < 1099511627776 then
   (let (a1, x1) := e14 a na x;
   if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
   let (o, d) := z3 4294967296 a1 (bpush bnew p) (bpush bnew c) bnew w (c + 1) 0;
@@ -75,7 +77,7 @@ def s11 (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 4294967296 a g na 0 na;
-              if bsize b == bsize a + bsize g then (b, u, na + y) else (a, na, 18446744073709551615))
+              if bsize b == sa + bsize g then (b, u, na + y) else (b, na, 18446744073709551615))
           else (a, na, 18446744073709551615))
       else (a, na, 18446744073709551615))
   else (a, na, 18446744073709551615))
@@ -622,7 +624,8 @@ theorem e14_ok {nms : List Name} {a : Buf} {na x : UInt64} {l : Level} (ha : a.l
 def s11F (n : Nat) (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
   let w := (if c == 0 then bpush (bpush (bpush bnew 0) 0) 0
     else bpush (bpush (bpush (bpush (bpush (bpush bnew 4) p) 0) 1) 0) 0);
-  if bsize a < 1099511627776 then
+  let sa := bsize a;
+  if sa < 1099511627776 then
   (let (a1, x1) := e14 a na x;
   if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
   let (o, d) := z3 n a1 (bpush bnew p) (bpush bnew c) bnew w (c + 1) 0;
@@ -635,7 +638,7 @@ def s11F (n : Nat) (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 n a g na 0 na;
-              if bsize b == bsize a + bsize g then (b, u, na + y) else (a, na, 18446744073709551615))
+              if bsize b == sa + bsize g then (b, u, na + y) else (b, na, 18446744073709551615))
           else (a, na, 18446744073709551615))
       else (a, na, 18446744073709551615))
   else (a, na, 18446744073709551615))

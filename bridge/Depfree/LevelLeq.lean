@@ -16,6 +16,7 @@ set_option linter.unusedVariables false
 def y8 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, s, k, z, m, l, r, e, f, v => 18446744073709551615
   | n + 1, s, k, z, m, l, r, e, f, v =>
+    let zk := bsize k + 1;
     if m == 0 then
       (if f == 0 then 18446744073709551615 else
       let a := bget s (3 * l);
@@ -32,20 +33,20 @@ def y8 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UIn
         else if b == 0 then y8 n s k z 1 l r e f 0
         else if b == 1 then y8 n s k z 0 l (bget s (3 * r + 1)) (e + 1) g v
         else if b == 2 then
-          y8 n s (bpush (bpush (bpush (bpush (bpush (bpush k 1) l) (bget s (3 * r + 2))) e) g) z) (bsize k + 1)
+          y8 n s (bpush (bpush (bpush (bpush (bpush (bpush k 1) l) (bget s (3 * r + 2))) e) g) z) zk
             0 l (bget s (3 * r + 1)) e g v
         else 18446744073709551615)
       else if a == 0 then
         (if b == 4 then (let t := (if e < 9223372036854775808 then 0 else 1); y8 n s k z 1 l r e f t)
         else if b == 1 then y8 n s k z 0 l (bget s (3 * r + 1)) (e + 1) g v
         else if b == 2 then
-          y8 n s (bpush (bpush (bpush (bpush (bpush (bpush k 1) l) (bget s (3 * r + 2))) e) g) z) (bsize k + 1)
+          y8 n s (bpush (bpush (bpush (bpush (bpush (bpush k 1) l) (bget s (3 * r + 2))) e) g) z) zk
             0 l (bget s (3 * r + 1)) e g v
         else 18446744073709551615)
       else if a == 1 then y8 n s k z 0 (bget s (3 * l + 1)) r (e - 1) g v
       else if b == 1 then y8 n s k z 0 l (bget s (3 * r + 1)) (e + 1) g v
       else if a == 2 then
-        y8 n s (bpush (bpush (bpush (bpush (bpush (bpush k 0) (bget s (3 * l + 2))) r) e) g) z) (bsize k + 1)
+        y8 n s (bpush (bpush (bpush (bpush (bpush (bpush k 0) (bget s (3 * l + 2))) r) e) g) z) zk
           0 (bget s (3 * l + 1)) r e g v
       else 18446744073709551615)
     else

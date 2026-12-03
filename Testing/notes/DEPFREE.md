@@ -1480,6 +1480,81 @@ Build: `cd bridge && lake build Depfree`. Diff: `lake env lean Depfree/DiffKnot.
 4. Build in a fresh container: elan installation as in the M3a handoff, then `cd bridge && lake build Depfree`
    (cold, about 25 min; NKLean alone is 13 min).
 
+#### B2 rejects nk at ownership (o41): diagnosis and restructure (2026-12-03, DEPFREE-9; DONE by DEPFREE-10, below)
+
+**Finding (from HALT-2, via the coordinator).** emitXs accepting nk (SubsetCheck, `nk_fe.sh`) is only the Expr side.
+Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS nk.
+
+**Diagnosis.**
+* Tool: `Testing/depfree/own/b2_nk.sh` (new). It runs B2 via shim_rv on qemu-riscv64. Comments are stripped, since
+  B2's lexer takes none. It adds defs one at a time onto the accepted prefix, with a stub `m`.
+* The Lean pipeline (`s10 t10 y16 u10 o41`) confirms o41 is the rejecting stage (def #9 = `y8`).
+* Originally rejected directly: `y8 y9 y12 y15 x20 y23 x24 x33 y35 x36`, and also `k49`, which is outside NK_FILES.
+  The others fail only because they call these.
+* The rule (OwnSpec, argument lists): a buffer CONSUMED by a nested argument (`bpush k …`, `f20 k …`, `a20 s …`,
+  `bpush rm c`) is dead for every later argument of the same call. Direct local arguments are pinned, so
+  `f k (bsize k)` is fine.
+* nk's stack machines push a frame and read the old stack or arena in one call:
+  `y8 n s (bpush … k …) (bsize k + 1) …`, `x33 … (f20 k …) (bsize k + 1) 0 (bget k z) …`,
+  `y23 … (a20 s …) … (bget s (3 * h + 2))`. Under in-place BPUSH these would MISCOMPILE, so the rule is right and nk
+  must change.
+
+**Fix (mechanical, semantics-preserving).** Hoist each read to the top of the fuel arm, where the buffer is still live:
+`let zk := bsize k + 1; let kz0 := bget k z; …; let sh2 := bget s (3 * h + 2); …`. Then replace the uses.
+* Tool: `Testing/depfree/own/hoist.py FILE DEF 'expr=>var' …`. It is only valid when the expression's variables are
+  parameters that are NOT rebound in the arm. Check `let`s and destructurings: x24/x36 bind `a`, y12 binds `x`, and
+  x36 binds `s` from its tuple, so its `s`-hoists go AFTER `let (s, r1) := a; …`.
+* Applied (uncommitted to the main branch; on depfree9_wip):
+  - y8 (`zk`);
+  - y9, y12, x20, y23, x24, x33, y35, x36 (`zk`/`kz*`, plus `s*` where safe);
+  - y15 (`rk := bget rm (bget a (3 * k + 2))`).
+* Proofs: LevelLeq/LevelLeqPf build unchanged after y8's hoist, because simp's zeta inlines the `let`. The build of
+  LevelEq, LevelLeqFull, LevelSS, LevelLeqPf, ExprArenaPf, ExprILPPf2, ExprInternPf, ILPInternPf2 and KnotBPf3
+  (70 jobs) also builds green with every hoist above: no proof needed changing.
+* B2 now accepts y8 y9 y15 x20 y23 q23 y35. Still rejected:
+  - directly: `s11`, `s13`, `y12`, `x24`, `x33`, `x36`;
+  - via calls: q17 x25 x34 x37 i39 c39 c40 c41.
+
+**Remaining, by def.**
+* `s11`/`s13` (LevelSimp): `c10 … a g …` consumes `a`, then `bsize a` is read and `a` is RETURNED on the failure
+  branches. Fix: hoist `bsize a`. On the post-`c10` failure branch, return something other than `a`, for example
+  `(b, na, U)`, and check the proofs' failure-case statements; or drop the redundant `bsize b == …` guard if its
+  proof shows it always holds.
+* `y12`, `x24`, `x33`, `x36`: other consumed-then-read pairs remain (for example `x33`'s `(s, ht, na, v)` tuple and
+  `e`, or reads of a `let`-bound `a`/`x`). Find each with the Lean pipeline: `owndbg` in the scratchpad runs C.o38
+  def by def and prints the cursor, about 100 s per small input. Or bisect sub-expressions with b2_nk.sh.
+
+**HANDOFF.**
+1. Finish the six defs above until `b2_nk.sh` reports PASS. Keep `lake build Depfree` green (repair proofs where a
+   hoist changes a goal's shape), then run `nk_fe.sh` (regenerate, commit) and the diff tests (DiffKnot,
+   DiffExpr, DiffEnv, …).
+2. Add `b2_nk.sh` PASS to the standing checks (coordinator's request).
+3. `k48` (G5 form) also needs to pass B2-with-G5 once it exists. Its nested calls take tuples, but it has `m32 s …` /
+   `x34 … s …` calls with reads of `s` in later arguments, for example `(mt, m32 s ht na c 11 v (bget s (3*g+2)))` is
+   fine (pinned), but check each with the tool.
+
+#### B2 accepts nk: DONE (2026-12-03, DEPFREE-10)
+
+`b2_nk.sh`: **PASS b2 compiles nk (status 0)**. The fixes, by def:
+* `s11`/`s13`: `let sa := bsize a` at the top; the post-`c10` guard is `bsize b == sa + bsize g`, and its give-up
+  returns `(b, na, U)`, not the consumed `a`. `s11_ok`/`s13_ok` only speak about non-`U` results: no proof change.
+* `y12` (m = 2 arm): `sx1 sx2 sy1 sy2 := bget s (3 * x|y + 1|2)` hoisted; the `bpush s …` chains read them.
+* `x24` (h = 5): `q23` consumes `s`, so its two give-ups are `a20 s1 23 U U`. Proof: ExprILPPf2's `C24` mirrors this;
+  new `FI_U'` (a give-up on any extension of `s`).
+* `x33` (m = 0, t ∈ 11–14, 18): `sx1 sx2`, plus `sh1 sh2` in t = 12/13/14. `x36` (m = 1): `sa1 sa2 sb2`. The tuple
+  `(s, ht, na, v)` consumes `s` before the later `bget s` arguments.
+* `q17`: the first `y12` consumes `s2`, and the second one (swapped arguments) reads it. NEW def
+  `b17` (a word copy loop) gives `s3`, and the first `y12` runs on that copy. Guard: `bsize s2 < 2^32`, else `U` (the
+  copy's fuel). Proof: `b17_run`/`b17_id`, plus one `by_cases` in `q17_sound`.
+* Checks: the touched proof modules build green (standard axioms). `nk_fe.sh` regenerated: 81 defs (b17 new), PASS,
+  `nk_lean` standard axioms; committed f0155a6.
+
+**k48 ownership (by eye, since B2 cannot parse G5 yet).** Two patterns, fixed in the next commit:
+* `a` used whole after `let (mt, r0) := a; …` destructured it (ops 1-proj, 3, 5, 6, 10): replaced by the tuple
+  `(mt, s, ht, na, v)`. That is definitionally the same: `k48_ok` is stated on the tuple.
+* op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` now comes before `let r`.
+Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s ht na c (bget s …) (bget s …)` are fine.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**

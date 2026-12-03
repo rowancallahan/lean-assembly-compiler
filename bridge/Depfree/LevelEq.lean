@@ -13,19 +13,23 @@ set_option linter.unusedVariables false
 def y9 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, s, k, z, x, y => 18446744073709551615
   | n + 1, s, k, z, x, y =>
+    let zk := bsize k + 1;
+    let kz0 := bget k z;
+    let kzm := bget k (z - 1);
+    let kz1 := bget k (z + 1);
     let c := bget s (3 * x);
     if c == bget s (3 * y) then
-      (if c == 0 then (if z == 0 then 1 else y9 n s k (bget k (z + 1)) (bget k (z - 1)) (bget k z))
+      (if c == 0 then (if z == 0 then 1 else y9 n s k kz1 kzm kz0)
       else if c == 4 then
         (if bget s (3 * x + 1) == bget s (3 * y + 1) then
-          (if z == 0 then 1 else y9 n s k (bget k (z + 1)) (bget k (z - 1)) (bget k z))
+          (if z == 0 then 1 else y9 n s k kz1 kzm kz0)
         else 0)
       else if c == 1 then y9 n s k z (bget s (3 * x + 1)) (bget s (3 * y + 1))
       else if c == 2 then
-        y9 n s (bpush (bpush (bpush k (bget s (3 * x + 2))) (bget s (3 * y + 2))) z) (bsize k + 1)
+        y9 n s (bpush (bpush (bpush k (bget s (3 * x + 2))) (bget s (3 * y + 2))) z) zk
           (bget s (3 * x + 1)) (bget s (3 * y + 1))
       else if c == 3 then
-        y9 n s (bpush (bpush (bpush k (bget s (3 * x + 2))) (bget s (3 * y + 2))) z) (bsize k + 1)
+        y9 n s (bpush (bpush (bpush k (bget s (3 * x + 2))) (bget s (3 * y + 2))) z) zk
           (bget s (3 * x + 1)) (bget s (3 * y + 1))
       else 18446744073709551615)
     else 0

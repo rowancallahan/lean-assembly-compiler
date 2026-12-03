@@ -60,9 +60,9 @@ def S24 (kb ub s : Buf) (na : UInt64) (k : Buf) (z m x v : UInt64) : Buf ⊕ St2
           let s1 := q23 kb ub s na (bget s (3 * b + 2));
           let p := bget s1 (bsize s1 - 2);
           let na1 := bget s1 (bsize s1 - 1);
-          if p == 18446744073709551615 then .inl (a20 s 23 U U)
+          if p == 18446744073709551615 then .inl (a20 s1 23 U U)
           else if na1 < 1099511627776 then C24 (a20 (a20 s1 15 v p) t a na1) (na1 + 2) k r 1 x (na1 + 1)
-          else .inl (a20 s 23 U U))
+          else .inl (a20 s1 23 U U))
         else if h == 6 then C24 s na (f24 k 7 v a 0 r) (bsize k + 1) 0 (bget s (3 * a + 1)) v
         else if h == 7 then C24 s na (f24 k 8 t v (bget s (3 * a + 2)) r) (bsize k + 1) 0 (bget s (3 * a + 2)) v
         else if h == 8 then C24 (a20 (a20 s 16 a v) 14 t na) (na + 2) k r 1 x (na + 1)
@@ -381,6 +381,9 @@ variable {nms : List Name} {lits : List Literal} {kb ub : Buf} {ks : List Name} 
 variable {s k : Buf} {na z : UInt64} {σ : SemI}
 
 theorem FI_U {r : Vx} : FinI nms lits s (a20 s 23 U U) r := ⟨[], U, U, by simp [a20_eq], fun h => absurd rfl h⟩
+
+theorem FI_U' {b : Buf} {r : Vx} (hb : ∃ t, b = s ++ t) : FinI nms lits s (a20 b 23 U U) r := by
+  obtain ⟨t, rfl⟩ := hb; exact ⟨t, U, U, by simp [a20_eq], fun h => absurd rfl h⟩
 
 theorem FI_fin {v : UInt64} {r : Vx} (hA : AI s na) (hn : na.toNat < 2 ^ 40) (hv : VAt nms lits s v.toNat r) :
     FinI nms lits s (a20 s 23 v (na + 1)) r := by
@@ -745,7 +748,7 @@ theorem stepI_ret {s k : Buf} {na z x v : UInt64} {r : Vx} {st : List FrI} (hI :
         subst heq
         rw [(trl (by omega)).1, (trl (by omega)).2]
         by_cases hyU : y = U
-        · subst hyU; simp only [U, beq_self_eq_true, ↓reduceIte]; exact FI_U
+        · subst hyU; simp only [U, beq_self_eq_true, ↓reduceIte]; exact FI_U' ⟨_, (List.append_assoc _ _ _)⟩
         have hyU' : (y == 18446744073709551615) = false := by
           rw [beq_eq_false_iff_ne]; exact hyU
         simp only [hyU', Bool.false_eq_true, ↓reduceIte]
@@ -763,7 +766,7 @@ theorem stepI_ret {s k : Buf} {na z x v : UInt64} {r : Vx} {st : List FrI} (hI :
           simp only [List.append_assoc] at hb hA2 ⊢
           exact TI_ret (r := .e (mkB l ty re ⟨Level.substPW ks us m.pw⟩)) hA2 hK hb hst'
             (by simp [KI, AnsI, apF])
-        · simp only [hn1, ↓reduceIte]; exact FI_U
+        · simp only [hn1, ↓reduceIte]; exact FI_U' ⟨_, (List.append_assoc _ _ _)⟩
       | l _ => simp [srt, expS] at he
       | ls _ => simp [srt, expS] at he
 

@@ -20,27 +20,34 @@ set_option linter.unusedVariables false
 def y35 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, kb, ub, s, k, z, m, h, l, ib => bpush ib 2
   | n + 1, kb, ub, s, k, z, m, h, l, ib =>
+    let zk := bsize k + 1;
+    let kz0 := bget k z;
+    let kzm := bget k (z - 1);
+    let sh1 := bget s (3 * h + 1);
+    let sh2 := bget s (3 * h + 2);
+    let sl1 := bget s (3 * l + 1);
+    let sl2 := bget s (3 * l + 2);
     if m == 0 then
       (let t := bget s (3 * h);
       if t == 22 then bpush ib 0
       else if t == 21 then
-        (let j := y3 4294967296 kb (bget s (3 * h + 1)) 0;
+        (let j := y3 4294967296 kb sh1 0;
         if j == 18446744073709551615 then bpush ib 2
-        else if j < bsize kb then y35 n kb ub s k 0 1 (bget s (3 * h + 2)) (bget ub j) ib
-        else y35 n kb ub s k z 0 (bget s (3 * h + 2)) l (bpush ib (bget s (3 * h + 1))))
+        else if j < bsize kb then y35 n kb ub s k 0 1 sh2 (bget ub j) ib
+        else y35 n kb ub s k z 0 sh2 l (bpush ib sh1))
       else bpush ib 2)
     else
       (let t := bget s (3 * l);
       if t == 1 then bpush ib 1
       else if t == 2 then
-        y35 n kb ub s (bpush (bpush k (bget s (3 * l + 2))) z) (bsize k + 1) 1 h (bget s (3 * l + 1)) ib
-      else if t == 3 then y35 n kb ub s k z 1 h (bget s (3 * l + 2)) ib
+        y35 n kb ub s (bpush (bpush k sl2) z) zk 1 h sl1 ib
+      else if t == 3 then y35 n kb ub s k z 1 h sl2 ib
       else if t == 0 then
         (if z == 0 then y35 n kb ub s k z 0 h l ib
-        else y35 n kb ub s k (bget k z) 1 h (bget k (z - 1)) ib)
+        else y35 n kb ub s k kz0 1 h kzm ib)
       else if t == 4 then
-        (if z == 0 then y35 n kb ub s k z 0 h l (bpush ib (bget s (3 * l + 1)))
-        else y35 n kb ub s k (bget k z) 1 h (bget k (z - 1)) (bpush ib (bget s (3 * l + 1))))
+        (if z == 0 then y35 n kb ub s k z 0 h l (bpush ib sl1)
+        else y35 n kb ub s k kz0 1 h kzm (bpush ib sl1))
       else bpush ib 2)
 
 def e35 : Nat → Buf × Buf × UInt64 × UInt64 → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UInt64 →
@@ -76,37 +83,44 @@ def x36 : Nat → Buf → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → 
   | 0, kb, ub, a, e, k, z, m, x =>
     (let (s, r1) := a; let (ht, r2) := r1; let (na, v) := r2; (s, ht, na, 18446744073709551615))
   | n + 1, kb, ub, a, e, k, z, m, x =>
+    let zk := bsize k + 1;
+    let kz0 := bget k z;
+    let kz1 := bget k (z + 1);
+    let kz2 := bget k (z + 2);
+    let kz3 := bget k (z + 3);
     let (s, r1) := a; let (ht, r2) := r1; let (na, v) := r2;
+    let sx1 := bget s (3 * x + 1);
+    let sx2 := bget s (3 * x + 2);
     if v == 18446744073709551615 then (s, ht, na, 18446744073709551615)
     else if m == 0 then
       (let t := bget s (3 * x);
       if t == 4 then
-        (let j := y3 4294967296 kb (bget s (3 * x + 1)) 0;
+        (let j := y3 4294967296 kb sx1 0;
         if j == 18446744073709551615 then (s, ht, na, 18446744073709551615)
         else if j < bsize kb then x36 n kb ub (s, ht, na, bget ub j) e k z 1 x
         else x36 n kb ub (s, ht, na, x) e k z 1 x)
-      else if t == 1 then x36 n kb ub (s, ht, na, v) e (f24 k 0 1 0 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
-      else if t == 7 then x36 n kb ub (s, ht, na, v) e (f24 k 0 7 0 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+      else if t == 1 then x36 n kb ub (s, ht, na, v) e (f24 k 0 1 0 0 z) zk 0 sx1
+      else if t == 7 then x36 n kb ub (s, ht, na, v) e (f24 k 0 7 0 0 z) zk 0 sx1
       else if t == 18 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 0 18 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 0 18 sx2 0 z) zk 0 sx1
       else if t == 6 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 1 6 (bget s (3 * x + 1)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 2))
+        x36 n kb ub (s, ht, na, v) e (f24 k 1 6 sx1 0 z) zk 0 sx2
       else if t == 8 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 1 8 (bget s (3 * x + 1)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 2))
+        x36 n kb ub (s, ht, na, v) e (f24 k 1 8 sx1 0 z) zk 0 sx2
       else if t == 2 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 2 2 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 2 2 sx2 0 z) zk 0 sx1
       else if t == 3 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 2 3 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 2 3 sx2 0 z) zk 0 sx1
       else if t == 10 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 2 10 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 2 10 sx2 0 z) zk 0 sx1
       else if t == 11 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 2 11 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 2 11 sx2 0 z) zk 0 sx1
       else if t == 12 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 4 12 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 4 12 sx2 0 z) zk 0 sx1
       else if t == 13 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 4 13 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 4 13 sx2 0 z) zk 0 sx1
       else if t == 14 then
-        x36 n kb ub (s, ht, na, v) e (f24 k 6 14 (bget s (3 * x + 2)) 0 z) (bsize k + 1) 0 (bget s (3 * x + 1))
+        x36 n kb ub (s, ht, na, v) e (f24 k 6 14 sx2 0 z) zk 0 sx1
       else x36 n kb ub (s, ht, na, x) e k z 1 x)
     else if m == 1 then
       (if z == 0 then (s, ht, na, v)
@@ -115,24 +129,27 @@ def x36 : Nat → Buf → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → 
         let t := bget k z;
         let a := bget k (z + 1);
         let r := bget k (z + 3);
+        let sa1 := bget s (3 * a + 1);
+        let sa2 := bget s (3 * a + 2);
+        let sb2 := bget s (3 * bget k (z + 2) + 2);
         if h == 0 then x36 n kb ub (m32 s ht na e t v a) e k r 1 x
         else if h == 1 then x36 n kb ub (m32 s ht na e t a v) e k r 1 x
-        else if h == 2 then x36 n kb ub (s, ht, na, v) e (f24 k 3 t v 0 r) (bsize k + 1) 0 a
+        else if h == 2 then x36 n kb ub (s, ht, na, v) e (f24 k 3 t v 0 r) zk 0 a
         else if h == 3 then x36 n kb ub (m32 s ht na e t a v) e k r 1 x
-        else if h == 4 then x36 n kb ub (s, ht, na, v) e (f24 k 5 t v a r) (bsize k + 1) 0 (bget s (3 * a + 1))
+        else if h == 4 then x36 n kb ub (s, ht, na, v) e (f24 k 5 t v a r) zk 0 sa1
         else if h == 5 then
-          x36 n kb ub (q35 kb ub (s, ht, na, v) e (bget s (3 * bget k (z + 2) + 2))) e (f24 k 9 t a v r)
-            (bsize k + 1) 2 x
-        else if h == 6 then x36 n kb ub (s, ht, na, v) e (f24 k 7 v a 0 r) (bsize k + 1) 0 (bget s (3 * a + 1))
+          x36 n kb ub (q35 kb ub (s, ht, na, v) e sb2) e (f24 k 9 t a v r)
+            zk 2 x
+        else if h == 6 then x36 n kb ub (s, ht, na, v) e (f24 k 7 v a 0 r) zk 0 sa1
         else if h == 7 then
-          x36 n kb ub (s, ht, na, v) e (f24 k 8 t v (bget s (3 * a + 2)) r) (bsize k + 1) 0 (bget s (3 * a + 2))
+          x36 n kb ub (s, ht, na, v) e (f24 k 8 t v sa2 r) zk 0 sa2
         else if h == 8 then x36 n kb ub (m32 s ht na e 16 a v) e k z 3 x
         else (s, ht, na, 18446744073709551615)))
-    else if m == 2 then x36 n kb ub (m32 s ht na e 15 (bget k (z + 2)) v) e k z 3 x
+    else if m == 2 then x36 n kb ub (m32 s ht na e 15 kz2 v) e k z 3 x
     else
       (let h := bget k (z - 1);
-      if h == 9 then x36 n kb ub (m32 s ht na e (bget k z) (bget k (z + 1)) v) e k (bget k (z + 3)) 1 x
-      else if h == 8 then x36 n kb ub (m32 s ht na e 14 (bget k z) v) e k (bget k (z + 3)) 1 x
+      if h == 9 then x36 n kb ub (m32 s ht na e kz0 kz1 v) e k kz3 1 x
+      else if h == 8 then x36 n kb ub (m32 s ht na e 14 kz0 v) e k kz3 1 x
       else (s, ht, na, 18446744073709551615))
 
 def x37 (kb ub s ht : Buf) (na e x : UInt64) : Buf × Buf × UInt64 × UInt64 :=
