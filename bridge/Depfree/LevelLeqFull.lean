@@ -14,7 +14,8 @@ set_option linter.unusedVariables false
 
 -- nk:begin
 def s13 (a : Buf) (na x : UInt64) : Buf × UInt64 × UInt64 :=
-  if bsize a < 1099511627776 then
+  let sa := bsize a;
+  if sa < 1099511627776 then
     (let (a1, x1) := e14 a na x;
       if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
       let (q, g) := z6 4294967296 a1 bnew bnew 0 0;
@@ -23,7 +24,7 @@ def s13 (a : Buf) (na x : UInt64) : Buf × UInt64 × UInt64 :=
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 4294967296 a g na 0 na;
-              if bsize b == bsize a + bsize g then (b, u, na + y) else (a, na, 18446744073709551615))
+              if bsize b == sa + bsize g then (b, u, na + y) else (b, na, 18446744073709551615))
           else (a, na, 18446744073709551615))
       else (a, na, 18446744073709551615))
   else (a, na, 18446744073709551615)
@@ -91,6 +92,10 @@ def y12 : Nat → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UI
       let b := bget s (3 * r);
       let x := bget s (3 * l + 2);
       let y := bget s (3 * r + 2);
+      let sx1 := bget s (3 * x + 1);
+      let sx2 := bget s (3 * x + 2);
+      let sy1 := bget s (3 * y + 1);
+      let sy2 := bget s (3 * y + 2);
       let p := (if a == 3 then (if bget s (3 * x) == 4 then bget s (3 * x + 1) else 18446744073709551615)
         else 18446744073709551615);
       let h := (if p == 18446744073709551615 then
@@ -102,22 +107,22 @@ def y12 : Nat → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UI
         (if a == 3 then
           (if bget s (3 * x) == 3 then
             y12 n (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush s 3) sl1)
-              (bget s (3 * x + 2))) 3) (bget s (3 * x + 1))) (bget s (3 * x + 2))) 2) na) (na + 1)) (na + 3)
+              sx2) 3) sx1) sx2) 2) na) (na + 1)) (na + 3)
               k z 0 (na + 2) r e f v
           else if bget s (3 * x) == 2 then
             (let (s1, q1) := s13 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush s 3)
-                sl1) (bget s (3 * x + 1))) 3) sl1) (bget s (3 * x + 2))) 2) na)
+                sl1) sx1) 3) sl1) sx2) 2) na)
                 (na + 1)) (na + 3) (na + 2);
               let (n1, x0) := q1;
               if x0 == 18446744073709551615 then 18446744073709551615 else y12 n s1 n1 k z 0 x0 r e f v)
           else if b == 3 then
             (if bget s (3 * y) == 3 then
               y12 n (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush s 3) sr1)
-                (bget s (3 * y + 2))) 3) (bget s (3 * y + 1))) (bget s (3 * y + 2))) 2) na) (na + 1)) (na + 3)
+                sy2) 3) sy1) sy2) 2) na) (na + 1)) (na + 3)
                 k z 0 l (na + 2) e f v
             else if bget s (3 * y) == 2 then
               (let (s1, q1) := s13 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush s 3)
-                  sr1) (bget s (3 * y + 1))) 3) sr1) (bget s (3 * y + 2))) 2) na)
+                  sr1) sy1) 3) sr1) sy2) 2) na)
                   (na + 1)) (na + 3) (na + 2);
                 let (n1, x0) := q1;
                 if x0 == 18446744073709551615 then 18446744073709551615 else y12 n s1 n1 k z 0 l x0 e f v)
@@ -126,11 +131,11 @@ def y12 : Nat → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → UI
         else if b == 3 then
           (if bget s (3 * y) == 3 then
             y12 n (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush s 3) sr1)
-              (bget s (3 * y + 2))) 3) (bget s (3 * y + 1))) (bget s (3 * y + 2))) 2) na) (na + 1)) (na + 3)
+              sy2) 3) sy1) sy2) 2) na) (na + 1)) (na + 3)
               k z 0 l (na + 2) e f v
           else if bget s (3 * y) == 2 then
             (let (s1, q1) := s13 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush s 3)
-                sr1) (bget s (3 * y + 1))) 3) sr1) (bget s (3 * y + 2))) 2) na)
+                sr1) sy1) 3) sr1) sy2) 2) na)
                 (na + 1)) (na + 3) (na + 2);
               let (n1, x0) := q1;
               if x0 == 18446744073709551615 then 18446744073709551615 else y12 n s1 n1 k z 0 l x0 e f v)
@@ -173,7 +178,8 @@ open ConLeche
 
 /-- `s13` with its loop fuels abstracted -/
 def s13F (n : Nat) (a : Buf) (na x : UInt64) : Buf × UInt64 × UInt64 :=
-  if bsize a < 1099511627776 then
+  let sa := bsize a;
+  if sa < 1099511627776 then
     (let (a1, x1) := e14 a na x;
       if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
       let (q, g) := z6 n a1 bnew bnew 0 0;
@@ -182,7 +188,7 @@ def s13F (n : Nat) (a : Buf) (na x : UInt64) : Buf × UInt64 × UInt64 :=
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 n a g na 0 na;
-              if bsize b == bsize a + bsize g then (b, u, na + y) else (a, na, 18446744073709551615))
+              if bsize b == sa + bsize g then (b, u, na + y) else (b, na, 18446744073709551615))
           else (a, na, 18446744073709551615))
       else (a, na, 18446744073709551615))
   else (a, na, 18446744073709551615)

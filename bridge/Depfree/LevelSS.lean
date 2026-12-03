@@ -63,7 +63,8 @@ def c10 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
 def s11 (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
   let w := (if c == 0 then bpush (bpush (bpush bnew 0) 0) 0
     else bpush (bpush (bpush (bpush (bpush (bpush bnew 4) p) 0) 1) 0) 0);
-  if bsize a < 1099511627776 then
+  let sa := bsize a;
+  if sa < 1099511627776 then
   (let (a1, x1) := e14 a na x;
   if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
   let (o, d) := z3 4294967296 a1 (bpush bnew p) (bpush bnew c) bnew w (c + 1) 0;
@@ -76,7 +77,7 @@ def s11 (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 4294967296 a g na 0 na;
-              if bsize b == bsize a + bsize g then (b, u, na + y) else (a, na, 18446744073709551615))
+              if bsize b == sa + bsize g then (b, u, na + y) else (b, na, 18446744073709551615))
           else (a, na, 18446744073709551615))
       else (a, na, 18446744073709551615))
   else (a, na, 18446744073709551615))
@@ -623,7 +624,8 @@ theorem e14_ok {nms : List Name} {a : Buf} {na x : UInt64} {l : Level} (ha : a.l
 def s11F (n : Nat) (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
   let w := (if c == 0 then bpush (bpush (bpush bnew 0) 0) 0
     else bpush (bpush (bpush (bpush (bpush (bpush bnew 4) p) 0) 1) 0) 0);
-  if bsize a < 1099511627776 then
+  let sa := bsize a;
+  if sa < 1099511627776 then
   (let (a1, x1) := e14 a na x;
   if x1 == 18446744073709551615 then (a, na, 18446744073709551615) else
   let (o, d) := z3 n a1 (bpush bnew p) (bpush bnew c) bnew w (c + 1) 0;
@@ -636,7 +638,7 @@ def s11F (n : Nat) (a : Buf) (na x p c : UInt64) : Buf × UInt64 × UInt64 :=
           if y == 18446744073709551615 then (a, na, 18446744073709551615) else
           if bsize g < 1099511627776 then
             (let (b, u) := c10 n a g na 0 na;
-              if bsize b == bsize a + bsize g then (b, u, na + y) else (a, na, 18446744073709551615))
+              if bsize b == sa + bsize g then (b, u, na + y) else (b, na, 18446744073709551615))
           else (a, na, 18446744073709551615))
       else (a, na, 18446744073709551615))
   else (a, na, 18446744073709551615))

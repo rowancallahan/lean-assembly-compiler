@@ -114,9 +114,9 @@ def x24 : Nat → Buf → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 �
           let s1 := q23 kb ub s na (bget s (3 * b + 2));
           let p := bget s1 (bsize s1 - 2);
           let na1 := bget s1 (bsize s1 - 1);
-          if p == 18446744073709551615 then a20 s 23 18446744073709551615 18446744073709551615
+          if p == 18446744073709551615 then a20 s1 23 18446744073709551615 18446744073709551615
           else if na1 < 1099511627776 then x24 n kb ub (a20 (a20 s1 15 v p) t a na1) (na1 + 2) k r 1 x (na1 + 1)
-          else a20 s 23 18446744073709551615 18446744073709551615)
+          else a20 s1 23 18446744073709551615 18446744073709551615)
         else if h == 6 then x24 n kb ub s na (f24 k 7 v a 0 r) zk 0 (bget s (3 * a + 1)) v
         else if h == 7 then x24 n kb ub s na (f24 k 8 t v (bget s (3 * a + 2)) r) zk 0 (bget s (3 * a + 2)) v
         else if h == 8 then x24 n kb ub (a20 (a20 s 16 a v) 14 t na) (na + 2) k r 1 x (na + 1)

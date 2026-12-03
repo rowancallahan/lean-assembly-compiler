@@ -12,6 +12,10 @@ Result 1 / 0, or `U` (undetermined: a fuel cut or a size guard). -/
 set_option linter.unusedVariables false
 
 -- nk:begin
+def b17 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, s, p, a => a
+  | n + 1, s, p, a => if p < bsize s then b17 n s (p + 1) (bpush a (bget s p)) else a
+
 def q17 (s : Buf) (na x y : UInt64) : UInt64 :=
   let (s1, q1) := s13 s na x;
   let (n1, a) := q1;
@@ -22,9 +26,12 @@ def q17 (s : Buf) (na x y : UInt64) : UInt64 :=
   let c := y9 4294967296 s2 bnew 0 a b;
   if c == 18446744073709551615 then 18446744073709551615 else
   if c == 1 then 1 else
-  let u := y12 4294967296 s2 n2 bnew 0 0 a b 9223372036854775808 10000 0;
+  if bsize s2 < 4294967296 then
+  (let s3 := b17 4294967296 s2 0 bnew;
+  let u := y12 4294967296 s3 n2 bnew 0 0 a b 9223372036854775808 10000 0;
   if u == 18446744073709551615 then 18446744073709551615 else
-  if u == 1 then y12 4294967296 s2 n2 bnew 0 0 b a 9223372036854775808 10000 0 else 0
+  if u == 1 then y12 4294967296 s2 n2 bnew 0 0 b a 9223372036854775808 10000 0 else 0)
+  else 18446744073709551615
 -- nk:end
 
 namespace Depfree
@@ -37,6 +44,28 @@ theorem y12_leq {nms : List Name} {s : Buf} {na i j : UInt64} {l r : Level}
     (hU : y12 4294967296 s na bnew 0 0 i j 9223372036854775808 10000 0 ≠ U) :
     Level.leqCore Level.defaultFuel l r 0 = some (y12 4294967296 s na bnew 0 0 i j 9223372036854775808 10000 0 == 1) :=
   y12_sound (d := 0) 4294967296 ha ha41 (by simp [bnew]) hI hN hl hr (by decide) (by decide) hU
+
+theorem b17_run (s : Buf) (hs : s.length < 2 ^ 64) : ∀ (n : Nat) (p : UInt64) (a : Buf),
+    s.length ≤ p.toNat + n → b17 n s p a = a ++ s.drop p.toNat
+  | 0, p, a, h => by simp [b17, List.drop_of_length_le (show s.length ≤ p.toNat by omega)]
+  | n + 1, p, a, h => by
+    simp only [b17]
+    by_cases g : p < bsize s
+    · rw [iteT g]
+      have hp : p.toNat < s.length := by
+        have := UInt64.lt_iff_toNat_lt.mp g; rwa [bsize_toNat hs] at this
+      have e2 : (p + 1).toNat = p.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
+      rw [b17_run s hs n (p + 1) _ (by omega), e2]
+      rw [List.drop_eq_getElem_cons hp]
+      simp [bpush, bget, List.getD_eq_getElem?_getD, hp]
+    · rw [iteF g]
+      have hp : s.length ≤ p.toNat := by
+        have : ¬ p.toNat < (bsize s).toNat := fun h' => g (UInt64.lt_iff_toNat_lt.mpr h')
+        rw [bsize_toNat hs] at this; omega
+      simp [List.drop_of_length_le hp]
+
+theorem b17_id {s : Buf} (h : s.length < 4294967296) : b17 4294967296 s 0 bnew = s := by
+  rw [b17_run s (by omega) _ 0 bnew (by simp; omega)]; simp [bnew]
 
 theorem q17_beq {c : UInt64} (h : c ≠ U) : c = 1 ∨ (c == 1) = false := by
   by_cases h1 : c = 1
@@ -73,6 +102,10 @@ theorem q17_sound {nms : List Name} {s : Buf} {na x y : UInt64} {l r : Level}
   have hleq : ∀ (p q : Level), Level.leq p q = Level.leqCore Level.defaultFuel (Level.simplify p) (Level.simplify q) 0 :=
     fun _ _ => rfl
   rw [hleq, hleq]
+  by_cases g5 : bsize (s ++ t1 ++ t2) < 4294967296
+  case neg => simp (config := {etaStruct := .none}) only [g5, ↓reduceIte]; intro h; exact absurd rfl h
+  have h32 : (s ++ t1 ++ t2).length < 4294967296 := bsize_lt (by omega) g5
+  simp (config := {etaStruct := .none}) only [g5, ↓reduceIte, b17_id h32]
   by_cases u4 : (y12 4294967296 (s ++ t1 ++ t2) n2 bnew 0 0 a b 9223372036854775808 10000 0 ==
       18446744073709551615) = true
   · simp (config := {etaStruct := .none}) only [u4, ↓reduceIte]; intro h; exact absurd rfl h

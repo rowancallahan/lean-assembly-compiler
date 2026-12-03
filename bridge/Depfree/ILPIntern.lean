@@ -129,17 +129,20 @@ def x36 : Nat → Buf → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → 
         let t := bget k z;
         let a := bget k (z + 1);
         let r := bget k (z + 3);
+        let sa1 := bget s (3 * a + 1);
+        let sa2 := bget s (3 * a + 2);
+        let sb2 := bget s (3 * bget k (z + 2) + 2);
         if h == 0 then x36 n kb ub (m32 s ht na e t v a) e k r 1 x
         else if h == 1 then x36 n kb ub (m32 s ht na e t a v) e k r 1 x
         else if h == 2 then x36 n kb ub (s, ht, na, v) e (f24 k 3 t v 0 r) zk 0 a
         else if h == 3 then x36 n kb ub (m32 s ht na e t a v) e k r 1 x
-        else if h == 4 then x36 n kb ub (s, ht, na, v) e (f24 k 5 t v a r) zk 0 (bget s (3 * a + 1))
+        else if h == 4 then x36 n kb ub (s, ht, na, v) e (f24 k 5 t v a r) zk 0 sa1
         else if h == 5 then
-          x36 n kb ub (q35 kb ub (s, ht, na, v) e (bget s (3 * bget k (z + 2) + 2))) e (f24 k 9 t a v r)
+          x36 n kb ub (q35 kb ub (s, ht, na, v) e sb2) e (f24 k 9 t a v r)
             zk 2 x
-        else if h == 6 then x36 n kb ub (s, ht, na, v) e (f24 k 7 v a 0 r) zk 0 (bget s (3 * a + 1))
+        else if h == 6 then x36 n kb ub (s, ht, na, v) e (f24 k 7 v a 0 r) zk 0 sa1
         else if h == 7 then
-          x36 n kb ub (s, ht, na, v) e (f24 k 8 t v (bget s (3 * a + 2)) r) zk 0 (bget s (3 * a + 2))
+          x36 n kb ub (s, ht, na, v) e (f24 k 8 t v sa2 r) zk 0 sa2
         else if h == 8 then x36 n kb ub (m32 s ht na e 16 a v) e k z 3 x
         else (s, ht, na, 18446744073709551615)))
     else if m == 2 then x36 n kb ub (m32 s ht na e 15 kz2 v) e k z 3 x

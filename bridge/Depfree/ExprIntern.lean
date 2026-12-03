@@ -31,6 +31,8 @@ def x33 : Nat → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → Buf → 
     if v == 18446744073709551615 then (s, ht, na, 18446744073709551615)
     else if m == 0 then
       (let t := bget s (3 * x);
+      let sx1 := bget s (3 * x + 1);
+      let sx2 := bget s (3 * x + 2);
       if t == 5 then
         (let i := bget s (3 * x + 1);
         if g20 i c p q == 1 then
@@ -68,18 +70,24 @@ def x33 : Nat → Buf → Buf × Buf × UInt64 × UInt64 → UInt64 → Buf → 
           else x33 n vb (s, ht, na, x) e k z 1 o p q x c)
         else (s, ht, na, 18446744073709551615))
       else if t == 11 then
-        x33 n vb (s, ht, na, v) e (f20 k 0 o p q (bget s (3 * x + 2)) c 0 0 z) zk 0 o p q (bget s (3 * x + 1)) c
+        x33 n vb (s, ht, na, v) e (f20 k 0 o p q sx2 c 0 0 z) zk 0 o p q sx1 c
       else if t == 12 then
-        (let h := bget s (3 * x + 2);
-        x33 n vb (s, ht, na, v) e (f20 k 2 o p q (bget s (3 * h + 1)) c 12 (bget s (3 * h + 2)) z) zk 0 o p q (bget s (3 * x + 1)) c)
+        (let h := sx2;
+        let sh1 := bget s (3 * h + 1);
+        let sh2 := bget s (3 * h + 2);
+        x33 n vb (s, ht, na, v) e (f20 k 2 o p q sh1 c 12 sh2 z) zk 0 o p q sx1 c)
       else if t == 13 then
-        (let h := bget s (3 * x + 2);
-        x33 n vb (s, ht, na, v) e (f20 k 2 o p q (bget s (3 * h + 1)) c 13 (bget s (3 * h + 2)) z) zk 0 o p q (bget s (3 * x + 1)) c)
+        (let h := sx2;
+        let sh1 := bget s (3 * h + 1);
+        let sh2 := bget s (3 * h + 2);
+        x33 n vb (s, ht, na, v) e (f20 k 2 o p q sh1 c 13 sh2 z) zk 0 o p q sx1 c)
       else if t == 14 then
-        (let h := bget s (3 * x + 2);
-        x33 n vb (s, ht, na, v) e (f20 k 4 o p q (bget s (3 * h + 1)) c (bget s (3 * h + 2)) 0 z) zk 0 o p q (bget s (3 * x + 1)) c)
+        (let h := sx2;
+        let sh1 := bget s (3 * h + 1);
+        let sh2 := bget s (3 * h + 2);
+        x33 n vb (s, ht, na, v) e (f20 k 4 o p q sh1 c sh2 0 z) zk 0 o p q sx1 c)
       else if t == 18 then
-        x33 n vb (s, ht, na, v) e (f20 k 7 0 0 0 0 0 (bget s (3 * x + 2)) 0 z) zk 0 o p q (bget s (3 * x + 1)) c
+        x33 n vb (s, ht, na, v) e (f20 k 7 0 0 0 0 0 sx2 0 z) zk 0 o p q sx1 c
       else x33 n vb (s, ht, na, x) e k z 1 o p q x c)
     else if m == 1 then
       (if z == 0 then (s, ht, na, v)
