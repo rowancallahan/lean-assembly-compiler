@@ -1,7 +1,9 @@
-/- G5 probe (G5_DESIGN.md §3): non-tail self-calls in a fuel loop through the Close checks and con-leche, before any
-front-end change. emitXs still rejects them, so the X of `loop` (CloseE2E) is patched by hand: v1 `lr n x a + 1`,
-v2 `lr n x a + lr n x 1` (v2 = Lean's own `eq_def` term for that source, checked with lean_side.sh). Prints the
-CloseE2E conjuncts and GenFragE2E's `GenOkF`, and writes _tmp/g5/v{1,2}.ndjson for `con-leche --verified`.
+/- G5 probe (G5_DESIGN.md §3): non-tail self-calls in a fuel loop through the Close checks and con-leche.
+First run (before the front end): the X of the tail loop was patched by hand (`patch`): v1 `lr n x a + 1`, v2
+`lr n x a + lr n x 1` (v2 = Lean's own `eq_def` term for that source, checked with lean_side.sh).
+Re-run (HALT-2, after emitSelf): the X now comes from `emitXs` on the G5 SOURCES themselves: v1, v2 (and checked equal
+to the patched terms), v3 a buffer-result recursion, v4 a pair-result recursion. Prints the CloseE2E conjuncts and
+GenFragE2E's `GenOkF`, and writes _tmp/g5/v{1..4}.ndjson for `con-leche --verified`.
 Run from bridge/: `lake env lean ../Testing/denotes_real/G5Probe.lean`. NOT a proof. -/
 import Bridge.Close.LoopDemo
 import Bridge.Close.Final
@@ -41,6 +43,18 @@ def oP (vr : Nat) : Option (List (String × X × X)) := do
   | [(n, ty, v), mm] => let v' ← patch vr v; pure [(n, ty, v'), mm]
   | _ => none
 
+/-- the G5 sources (emitXs on them, no patching) -/
+def srcG (vr : Nat) : String :=
+  let m := "def m (x : List UInt8) : List UInt8 := put [] (lr 3 x (rd x 0))\n"
+  if vr = 1 then "def lr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lr n x a + 1\n" ++ m
+  else if vr = 2 then "def lr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lr n x a + lr n x 1\n" ++ m
+  else if vr = 3 then "def lr : Nat → List UInt8 → Buf → UInt64 → Buf\n  | 0, x, b, a => b\n  | n + 1, x, b, a => bpush (lr n x b (a + 1)) (rd x a)\n" ++
+    "def m (x : List UInt8) : List UInt8 := put [] (bsize (lr 3 x bnew 0))\n"
+  else "def lr : Nat → List UInt8 → UInt64 → UInt64 × UInt64\n  | 0, x, a => (a, 1)\n  | n + 1, x, a => let (u, v) := lr n x (a + 1); (v, u + v)\n" ++
+    "def m (x : List UInt8) : List UInt8 := let (u, v) := lr 3 x 0; put [] (u + v)\n"
+
+def oG (vr : Nat) : Option (List (String × X × X)) := (emitXs (srcG vr).toUTF8.toList).toOption
+
 def main' : IO Unit := do
   let txt ← IO.FS.readFile "../Testing/denotes_real/tinyg.ndjson"
   let lines := (txt.splitOn "\n").toArray
@@ -50,9 +64,10 @@ def main' : IO Unit := do
   let preNames := preDs.toList.filterMap fun d => match d with
     | .defnDecl cv _ _ | .thmDecl cv _ | .axiomDecl cv | .opaqueDecl cv _ => some cv.name | _ => none
   IO.FS.createDirAll "_tmp/g5"
-  for vr in [1, 2] do
-    let some o0 := oP vr | IO.println s!"[v{vr}] patch failed"
+  for vr in [1, 2, 3, 4] do
+    let some o0 := oG vr | IO.println s!"[v{vr}] emitXs failed"
     let tag := s!"v{vr}"
+    if vr ≤ 2 then IO.println s!"[{tag}] emitXs = patched (Lean's eq_def for v2): {(oP vr).map (fun p => p.map (·.2.2) == o0.map (·.2.2))}"
     -- CloseE2E conjuncts
     let o := renameProg o0
     let R := groupsOf kf o
