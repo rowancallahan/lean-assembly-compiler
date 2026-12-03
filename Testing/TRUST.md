@@ -80,7 +80,7 @@ Trusted-base change to `trName`: see below.
 `NoCap` hypothesis of the headline theorems; their text is unchanged. Before: `means` gave def `d` the meaning
 `defMean inp κ ms d` (callees = the earlier defs `ms`). After: `means` gives it `defMeanX inp κ ms d ps =
 defMeanR inp κ ms d (depthOf ps) ps`, where `defMeanR … j` answers the def's own self-calls (`call ms.length …`, G5's
-non-tail self-calls) with `defMeanR … (j - 1)` (depth 0: `stuck`) and `depthOf ps` = first argument word + 1 (the
+non-tail self-calls) with `defMeanR … (j - 1)` (depth 0: `cap`, never reached) and `depthOf ps` = first argument word + 1 (the
 fuel). The pre-G5 definitions are kept verbatim as `meansOld` / `SemOld` (Nano/Main/SemSelf.lean) and
 `Sem_old : (∀ i d, p[i]? = some d → callsLt i d.body) → Sem κ p inp = SemOld κ p inp` (axioms propext, Quot.sound):
 on every program without a self-call (all programs accepted before G5) the meaning is unchanged. Also extended for G5,

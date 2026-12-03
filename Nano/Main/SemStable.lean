@@ -11,7 +11,7 @@ variable (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List 
 
 /-- the self entry `defMeanR` puts into `cx.defs` at depth `j` -/
 def selfE (d : DefA) : Nat → List W → Except Stop (List W)
-  | 0 => fun _ => .error .stuck
+  | 0 => fun _ => .error .cap
   | j + 1 => defMeanR inp κ ms d j
 
 theorem defMeanR_eq (d : DefA) (j : Nat) : defMeanR inp κ ms d j = defMean inp κ (ms ++ [selfE inp κ ms d j]) d := by

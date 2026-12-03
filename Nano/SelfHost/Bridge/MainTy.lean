@@ -327,9 +327,10 @@ def TyDef (D : List Sig) (d : DefA) (sg : Sig) : Prop :=
   d.npw = sg.1.length ∧ d.npw ≤ d.nslots ∧ sg.2.length = d.nres ∧
   TyB D (sg.1.map some ++ List.replicate (d.nslots - d.npw) none) d.body sg.2
 
-/-- a well-kinded program: every def against the signatures before it; main takes nothing and returns a buffer -/
+/-- a well-kinded program: every def against the signatures before it and its own (G5: self-calls); main takes nothing
+and returns a buffer -/
 def TyProg (p : List DefA) (sigs : List Sig) : Prop :=
-  sigs.length = p.length ∧ (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (sigs.take i) d sg) ∧
+  sigs.length = p.length ∧ (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (sigs.take (i + 1)) d sg) ∧
   sigs.getLast? = some ([], [.b])
 
 theorem envOK_rep (n : Nat) : EnvOK (List.replicate n (W.w 0)) (List.replicate n none) := by
@@ -351,9 +352,39 @@ theorem defMean_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyD
     simp only [e, bind, Except.bind, hv, if_true, pure, Except.pure]
     exact ⟨by simp, fun v' h => by cases h; exact k1 _ e⟩
 
+theorem ctx_snoc {inp κ ms D f sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hf : Resp f sg) :
+    CtxOK ⟨inp, κ, ms ++ [f]⟩ (D ++ [sg]) := by
+  obtain ⟨hl1, hr⟩ := hc
+  refine ⟨by simp [hl1], fun i f' sg' hf' hs => ?_⟩
+  rw [List.getElem?_append] at hf' hs
+  by_cases hi : i < ms.length
+  · have hi' : i < D.length := by simpa [hl1] using hi
+    rw [if_pos hi] at hf'; rw [if_pos hi'] at hs; exact hr i f' sg' hf' hs
+  · have hi' : ¬ i < D.length := by simpa [hl1] using hi
+    rw [if_neg hi] at hf'; rw [if_neg hi'] at hs
+    simp only at hl1; rw [hl1] at hf'
+    cases h : i - D.length with
+    | zero => rw [h] at hf' hs; simp at hf' hs; subst hf'; subst hs; exact hf
+    | succ k => rw [h] at hf'; simp at hf'
+
+theorem resp_cap (sg : Sig) : Resp (fun _ => .error .cap) sg :=
+  fun _ _ => ⟨by simp, fun v h => by cases h⟩
+
+/-- G5: a def typed against the earlier signatures and its own: its meaning with self-calls (`defMeanX`, every depth)
+respects its signature -/
+theorem defMeanX_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyDef (D ++ [sg]) d sg) :
+    Resp (defMeanX inp κ ms d) sg := by
+  have key : ∀ j, Resp (defMeanR inp κ ms d j) sg := by
+    intro j
+    induction j with
+    | zero => rw [defMeanR]; exact defMean_ok (ctx_snoc hc (resp_cap sg)) hd
+    | succ j ih => rw [defMeanR]; exact defMean_ok (ctx_snoc hc ih) hd
+  intro xs hx
+  exact key (depthOf xs) xs hx
+
 theorem means_ok (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List (List W → Except Stop (List W)))
     (D sigs : List Sig), CtxOK ⟨inp, κ, ms⟩ D → sigs.length = p.length →
-    (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (D ++ sigs.take i) d sg) →
+    (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (D ++ sigs.take (i + 1)) d sg) →
     CtxOK ⟨inp, κ, means inp κ ms p⟩ (D ++ sigs)
   | [], ms, D, sigs, hc, hl, _ => by
     have : sigs = [] := List.eq_nil_of_length_eq_zero hl
@@ -361,20 +392,8 @@ theorem means_ok (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List 
   | d :: r, ms, D, sg :: sigs, hc, hl, ht => by
     simp only [means]
     have h0 := ht 0 d sg rfl rfl
-    simp only [List.take_zero, List.append_nil] at h0
-    have hc' : CtxOK ⟨inp, κ, ms ++ [defMean inp κ ms d]⟩ (D ++ [sg]) := by
-      obtain ⟨hl1, hr⟩ := hc
-      refine ⟨by simp [hl1], fun i f sg' hf hs => ?_⟩
-      rw [List.getElem?_append] at hf hs
-      by_cases hi : i < ms.length
-      · have hi' : i < D.length := by simpa [hl1] using hi
-        rw [if_pos hi] at hf; rw [if_pos hi'] at hs; exact hr i f sg' hf hs
-      · have hi' : ¬ i < D.length := by simpa [hl1] using hi
-        rw [if_neg hi] at hf; rw [if_neg hi'] at hs
-        simp only at hl1; rw [hl1] at hf
-        cases h : i - D.length with
-        | zero => rw [h] at hf hs; simp at hf hs; subst hf; subst hs; exact defMean_ok ⟨hl1, hr⟩ h0
-        | succ k => rw [h] at hf; simp at hf
+    simp only [Nat.zero_add, List.take_succ_cons, List.take_zero] at h0
+    have hc' : CtxOK ⟨inp, κ, ms ++ [defMeanX inp κ ms d]⟩ (D ++ [sg]) := ctx_snoc hc (defMeanX_ok hc h0)
     have := means_ok inp κ r _ (D ++ [sg]) sigs hc' (by simpa using hl) (fun i d' sg' hd hs => by
       have := ht (i + 1) d' sg' (by simpa using hd) (by simpa using hs)
       simpa [List.take_succ_cons] using this)
