@@ -112,7 +112,8 @@ theorem s_lex : lexAll (src.length + 1) src = some ws := by
   have c2 := lex_cons lx2 nl2 c3
   have c1 := lex_cons lx1 nl1 c2
   have c0 := lex_cons lx0 nl0 c1
-  exact lex_fuel c0 (by simp only [src, List.length_append]; omega)
+  have e : src = src0 ++ (src1 ++ (src2 ++ (src3 ++ (src4 ++ (src5 ++ (src6 ++ (src7 ++ (src8 ++ (src9 ++ (src10 ++ (src11 ++ (src12 ++ (src13 ++ (src14 ++ (src15 ++ (src16 ++ (src17 ++ (src18 ++ (src19 ++ (src20 ++ (src21 ++ (src22 ++ (src23 ++ (src24 ++ (src25 ++ (src26 ++ (src27 ++ (src28 ++ (src29 ++ (src30 ++ (src31))))))))))))))))))))))))))))))) := by simp only [src, List.append_assoc]
+  rw [e]; exact lex_fuel c0 (by simp only [List.length_append]; omega)
 theorem s_nomatch : DsSpec.matchTok ∉ toks := by decide +kernel
 /-- the words desugar to themselves (no `match`; C's `ds_id`) -/
 theorem s_ds : DsSpec.ds ws = some ws :=
