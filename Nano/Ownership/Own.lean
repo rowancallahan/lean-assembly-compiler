@@ -60,7 +60,8 @@ def o11 (p : UInt64) : UInt64 :=
   if p == 2 then 1 else if p == 4 then 2 else if p == 6 then 1 else if p == 7 then 2
   else if p == 8 then 3 else if p == 9 then 2 else 0
 
-/-- destination of argument word o of the top frame (`OwnSpec.dest`): source 0 transfer, 1 two words, 2 prim, 3 call, 4 CONTINUE -/
+/-- destination of argument word o of the top frame (`OwnSpec.dest`): source 0 transfer, 1 two words, 2 prim, 3 call, 4 CONTINUE,
+5 self-call (G5: this def's parameter slot kinds `K.take npw`) -/
 def o9 (s f t : Buf) (o : UInt64) : UInt64 :=
   let c := o1 s 3;
   if c == 0 then 1
@@ -70,6 +71,7 @@ def o9 (s f t : Buf) (o : UInt64) : UInt64 :=
     (let a := bget t (o1 s 6);
      let p := bget t a;
      if o < p then bget t (a + 2 + p + o) else 4)
+  else if c == 5 then (if o < bget s 2 then bget f o else 4)
   else if o + 1 < bget s 2 then (let k := bget f (o + 1); if k == 2 then 3 else k) else 4
 
 /-- `OwnSpec.ok1`: entry e may reach destination d (1 = yes) -/
@@ -91,10 +93,12 @@ a CONTINUE state receiving a buffer becomes one -/
 def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
   let p := bget s 2;
   let a := bget t (o1 s 6);
+  let cs := (if c == 4 then 1 else if c == 5 then 1 else 0);
+  let oq := (if c == 5 then o else o + 1);
   if e < 4 then
-    (if c == 4 then
+    (if cs == 1 then
       (if d < 4 then
-        (if e == 1 then (if bget f (o + 1) == 1 then (s, f) else (bset s 9 1, bset f (o + 1) 1)) else (s, f))
+        (if e == 1 then (if bget f oq == 1 then (s, f) else (bset s 9 1, bset f oq 1)) else (s, f))
        else (s, f))
      else (s, f))
   else
@@ -102,7 +106,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
     let x := (e >>> 2) - 1;
     let g := (if c == 2 then (if d == 1 then 1 else if d == 2 then 2 else 0)
       else if c == 3 then (if d == 1 then 1 else if d == 2 then (if bget t (a + 2 + o) == 1 then 0 else 2) else 0)
-      else if c == 4 then (if d == 1 then 1 else 0) else 0);
+      else if cs == 1 then (if d == 1 then 1 else 0) else 0);
     let u := (if x < p then
       (if k == 2 then (if d == 1 then 1 else 2)
        else if k == 1 then 1
@@ -112,11 +116,11 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
       else if k == 0 then (if g == 0 then 0 else 1) else k);
     let s1 := (if u == k then s else bset s 9 1);
     let f1 := (if u == k then f else bset f x u);
-    if c == 4 then
+    if cs == 1 then
       (if d < 4 then
-        (let q := bget f1 (o + 1);
+        (let q := bget f1 oq;
          let r := (if u == 1 then 1 else if u == 2 then (if q == 0 then 2 else if q == 3 then 2 else q) else q);
-         if r == q then (s1, f1) else (bset s1 9 1, bset f1 (o + 1) r))
+         if r == q then (s1, f1) else (bset s1 9 1, bset f1 oq r))
        else (s1, f1))
     else (s1, f1)
 
@@ -158,6 +162,26 @@ def o15 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf × (Buf × B
       else if x < bget s 2 then o15 n (bset s 9 1) (bset f x 0) (bset v q 0) (q + 1) b
       else o15 n s f (bset v q 1) (q + 1) b
     else (s, (f, v))
+
+/-- inference (mode 1) only: `o15`'s effects on the registers and kinds, the entries [q, b) left as they are (a loop's zero arm,
+G5: a self-call's result then names their LOCAL sources) -/
+def o45 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf × Buf
+  | 0, s, f, v, q, b => (o5 s, f)
+  | n + 1, s, f, v, q, b =>
+    if q < b then
+      let e := bget v q;
+      let k := e &&& 3;
+      let x := (e >>> 2) - 1;
+      let y := bget s 6 + x;
+      if e < 4 then o45 n s f v (q + 1) b
+      else if k == 0 then o45 n s f v (q + 1) b
+      else if k == 1 then
+        (if o7 s f x == 0 then o45 n s (bset f y 1) v (q + 1) b else o45 n s f v (q + 1) b)
+      else if k == 2 then
+        (if x < bget s 2 then o45 n (bset s 9 1) (bset f x 1) v (q + 1) b else o45 n s f v (q + 1) b)
+      else if x < bget s 2 then o45 n (bset s 9 1) (bset f x 0) v (q + 1) b
+      else o45 n s f v (q + 1) b
+    else (s, f)
 
 /-- end of an argument list, pass 1 (`OwnSpec.finC`): owned pins at transfer destinations are consumed -/
 def o17 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → Buf × Buf
@@ -244,6 +268,21 @@ def o28 (s v : Buf) (a m b : UInt64) : Buf × Buf :=
   else if m - a == b - m then (bset s 7 m, o25 16777216 v a m 0 (b - m))
   else if bget s 8 == 0 then (bset (bset s 1 1) 7 m, v) else (bset s 7 m, v)
 
+/-- push the entries v[j], j < n (G5: a self-call's result kinds = the zero arm's, kept below the step arm's entries) -/
+def o43 : Nat → Buf → Buf → UInt64 → UInt64 → Buf × Buf
+  | 0, s, v, j, n => (o5 s, v)
+  | m + 1, s, v, j, n =>
+    if j < n then
+      let (s1, v1) := o6 s v (bget v j);
+      o43 m s1 v1 (j + 1) n
+    else (s, v)
+
+/-- 1 iff v[a + j] = v[m + j] for j < w (G5: a loop's step arm gives the zero arm's result kinds) -/
+def o44 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, v, a, m, j, w => 0
+  | n + 1, v, a, m, j, w =>
+    if j < w then (if bget v (a + j) == bget v (m + j) then o44 n v a m (j + 1) w else 0) else 1
+
 /-- the value of a `let` (entries from a): mode 0 checks kinds = K[x ..] and the slots live, mode 1 sets K -/
 def o26 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, s, f, v, x, j, w, a => (o5 s, f)
@@ -285,7 +324,7 @@ def o29 (s f v t : Buf) : Buf × Buf :=
   let a := o1 s 4;
   let b := bget s 7;
   let p := o1 s 6;
-  let w := (if c == 1 then 2 else if c == 2 then o11 p else if c == 3 then bget t (bget t p) else bget s 2 - 1);
+  let w := (if c == 1 then 2 else if c == 2 then o11 p else if c == 3 then bget t (bget t p) else if c == 5 then bget s 2 else bget s 2 - 1);
   if bget s 8 == 0 then
     (if c == 0 then
       (let (s1, f1) := o17 16777216 s f v t a b;
@@ -314,7 +353,11 @@ def o31 (x s f v t : Buf) : Buf × (Buf × Buf) :=
      else (o3 (bset (bset s 0 (i + 3)) 11 2) 5 2 0 e w, (f, v)))
   else if c == 6 then (o3 (bset (bset s 0 (i + 2)) 11 2) 6 e 0 0 0, (f, v))
   else if c == 8 then
-    (if e < bget s 13 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 3 e 0, (f, v)) else (o5 s, (f, v)))
+    (if e < bget s 13 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 3 e 0, (f, v))
+     else if e == bget s 13 then
+      (if 0 < n then (if bget s 16 == 10 then (if bget s 18 == 1 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 5 e 0, (f, v))
+        else (o5 s, (f, v))) else (o5 s, (f, v))) else (o5 s, (f, v)))
+     else (o5 s, (f, v)))
   else if c == 9 then
     (if 0 < e then (if e < 10 then (o3 (bset (bset s 0 (i + 2)) 11 2) 9 (o11 e) 2 e 0, (f, v)) else (o5 s, (f, v)))
      else (o5 s, (f, v)))
@@ -325,7 +368,8 @@ def o31 (x s f v t : Buf) : Buf × (Buf × Buf) :=
      else (o3 (bset (bset s 0 (i + 1)) 11 2) 11 1 4 0 0, (f, v)))
   else (o5 s, (f, v))
 
-/-- phase 1: a child of the top frame completed (entries [a, b)); no frame = the def body completed -/
+/-- phase 1: a child of the top frame completed (entries [a, b)); no frame = the def body completed.  A loop's zero arm in
+inference (mode 1): `o45` (its entries stay tagged, G5) -/
 def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
   if bget s 4 == 0 then (bset s 5 1, (f, v))
   else
@@ -370,15 +414,21 @@ def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
        (o2 (bset s1 11 2) 2 2, (f1, v1))))
   else if g == 10 then
     (if c == 0 then
-      (let (s1, z) := o15 16777216 s f v a b;
-       let (f1, v1) := z;
-       (o2 (o2 (bset s1 11 2) 6 b) 2 1, (f1, v1)))
+      (if bget s 8 == 0 then
+        (let (s1, z) := o15 16777216 s f v a b;
+         let (f1, v1) := z;
+         (o2 (o2 (bset s1 11 2) 6 b) 2 1, (f1, v1)))
+       else
+        (let (s1, f1) := o45 16777216 s f v a b;
+         (o2 (o2 (bset s1 11 2) 6 b) 2 1, (f1, v))))
      else
       (let (s1, z) := o15 16777216 s f v a b;
        let (f1, v1) := z;
        let m := o1 s1 6;
        let u := o1 s1 4;
-       let (s2, v2) := o28 s1 v1 u m b;
+       let (s2, v2) := (if bget s1 8 == 0 then (if b == m then (bset s1 7 m, v1)
+         else if m - u == b - m then (if o44 16777216 v1 u m 0 (m - u) == 1 then (bset s1 7 m, v1) else (bset (bset s1 1 1) 7 m, v1))
+         else (bset (bset s1 1 1) 7 m, v1)) else o28 s1 v1 u m b);
        (o2 (bset s2 11 2) 2 2, (f1, v2))))
   else (let (s1, f1) := o14 16777216 s f v t a b; (o2 (bset s1 11 2) 2 (c + 1), (f1, v)))
 
@@ -416,6 +466,12 @@ def o33 (x s f v t : Buf) : Buf × (Buf × Buf) :=
   else if g == 8 then
     (let (s1, f1) := o29 s f v t;
      let a := o1 s1 4;
+     if o1 s1 3 == 5 then
+      (let u0 := bget s1 20;
+       let m0 := bget s1 22;
+       let (s2, v1) := o43 16777216 (bset s1 7 a) v u0 m0;
+       (bset (bset s2 4 (q - 1)) 11 1, (f1, v1)))
+     else
      let d := bget t (o1 s1 6);
      let (s2, v1) := o20 16777216 (bset s1 7 a) v t (d + 2 + 2 * bget t d) 0 (bget t (d + 1));
      (bset (bset s2 4 (q - 1)) 11 1, (f1, v1)))
