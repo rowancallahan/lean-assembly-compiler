@@ -178,4 +178,254 @@ theorem cellP_enc (rb gb : ByteArray) (i p : Nat) (lr ae : Bool) (dN xX yY L : I
     (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
     (try rw [x2_enc _ _ (S _ (by omega) (by omega)) (S _ (by omega) (by omega))]) <;>
     refine ⟨?_, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩ <;> first | omega | (with_reducible rfl) | trivial
+theorem o7_out (x : List UInt8) (b : Buf) (o : List UInt8) (hb : 7 ≤ b.length) :
+    o7 8 x b 0 o = o ++ (b.take 7).flatMap w8 := by
+  match b, hb with
+  | a0 :: a1 :: a2 :: a3 :: a4 :: a5 :: a6 :: rest, _ =>
+    simp [o7, g8, bget, List.flatMap]
+theorem cellP_irrel (lr ae q q' : Bool) (dn xx yy : UInt64) (h : (lr || ae) = true) :
+    cellP lr ae q dn xx yy = cellP lr ae q' dn xx yy := by
+  cases lr <;> cases ae <;> simp_all [cellP]
+theorem em12 : (0 - 12 : UInt64) = enc (-12) := by decide
+theorem em6 : (0 - 6 : UInt64) = enc (-6) := by decide
+theorem em13 : (0 - 13 : UInt64) = enc (-13) := by decide
+theorem alive_enc (v w y : Int) (alive : Bool) (hv : Small v) (hw : Small w) (hy : Small y) :
+    (if sl (enc v) (0 - 12) == 0 then 1 else if sl (enc w) (0 - 6) == 0 then 1 else if sl (enc y) (0 - 6) == 0 then 1
+      else (if alive then 1 else 0 : UInt64)) =
+    if (alive || decide ((-12 : Int) ≤ v) || decide ((-12 : Int) - sc0.gapOpen ≤ w) || decide ((-12 : Int) - sc0.gapOpen ≤ y))
+      then 1 else 0 := by
+  have s12 : Small (-12) := by unfold Small; omega
+  have s6 : Small (-6) := by unfold Small; omega
+  have g : sc0.gapOpen = -6 := rfl
+  rw [em12, em6, sl_enc v _ hv s12, sl_enc w _ hw s6, sl_enc y _ hy s6, g]
+  by_cases h1 : v < -12 <;> by_cases h2 : w < -6 <;> by_cases h3 : y < -6 <;> cases alive <;>
+    simp [h1, h2, h3] <;> omega
+theorem olt (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (UInt64.ofNat a < UInt64.ofNat b) ↔ a < b := by
+  rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_ofNat', UInt64.toNat_ofNat', Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+theorem oeq (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (UInt64.ofNat a = UInt64.ofNat b) ↔ a = b := by
+  constructor
+  · intro h; have := congrArg UInt64.toNat h
+    rwa [UInt64.toNat_ofNat', UInt64.toNat_ofNat', Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+  · intro h; rw [h]
+theorem oadd (a b : Nat) : UInt64.ofNat a + UInt64.ofNat b = UInt64.ofNat (a + b) := (UInt64.ofNat_add a b).symm
+theorem osub (a b : Nat) (h : b ≤ a) : UInt64.ofNat a - UInt64.ofNat b = UInt64.ofNat (a - b) := (UInt64.ofNat_sub h).symm
+theorem arr7 (A : Array Int) (h : A.size = 7) : ∃ a0 a1 a2 a3 a4 a5 a6, A = #[a0, a1, a2, a3, a4, a5, a6] := by
+  obtain ⟨l⟩ := A
+  match l, h with
+  | [a0, a1, a2, a3, a4, a5, a6], _ => exact ⟨a0, a1, a2, a3, a4, a5, a6, rfl⟩
+/-- The Buf holds the three rows `N ++ X ++ Y`, encoded, every entry in `[-L, 0]`. -/
+def Rep (b : Buf) (N X Y : Array Int) (L : Int) : Prop :=
+  N.size = 7 ∧ X.size = 7 ∧ Y.size = 7 ∧ b = (N.toList ++ X.toList ++ Y.toList).map enc ∧
+  ∀ v ∈ N.toList ++ X.toList ++ Y.toList, In L v
+/-- The input bytes: `la`, the read, the genome segment. In range: `la < 256` (one byte), total length `< 2^32`. -/
+def Inp (x : List UInt8) (rb gb : ByteArray) : Prop :=
+  x = rb.size.toUInt8 :: (rb.data.toList ++ gb.data.toList) ∧ rb.size < 256 ∧ x.length < 2 ^ 32
+theorem Inp.gsize {x : List UInt8} {rb gb : ByteArray} (h : Inp x rb gb) : gb.size < 2 ^ 32 := by
+  obtain ⟨hx, hn, hl⟩ := h
+  rw [hx] at hl; simp at hl; have : gb.size = gb.data.size := rfl; omega
+theorem rd_rb {x : List UInt8} {rb gb : ByteArray} (h : Inp x rb gb) (i : Nat) (hi : i < rb.size) :
+    rd x (1 + UInt64.ofNat i) = (rb.get! i).toUInt64 := by
+  obtain ⟨hx, hn, hl⟩ := h
+  have e1 : (1 + UInt64.ofNat i).toNat = i + 1 := by
+    rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, oadd, UInt64.toNat_ofNat']; omega
+  have hs : rb.size = rb.data.size := rfl
+  unfold rd; rw [e1, hx]
+  simp [ByteArray.get!, List.getD, List.getElem?_append_left (by simpa using (by omega : i < rb.data.size) : i < rb.data.toList.length)]
+  simp [Array.getElem?_eq_getElem (show i < rb.data.size by omega)]
+  rw [getElem!_pos rb.data i (by omega)]
+theorem rd_gb {x : List UInt8} {rb gb : ByteArray} (h : Inp x rb gb) (p : Nat) (hp : p < gb.size) :
+    rd x (1 + UInt64.ofNat rb.size + UInt64.ofNat p) = (gb.get! p).toUInt64 := by
+  have hg := h.gsize
+  obtain ⟨hx, hn, hl⟩ := h
+  have e1 : (1 + UInt64.ofNat rb.size + UInt64.ofNat p).toNat = rb.size + p + 1 := by
+    rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, oadd, oadd, UInt64.toNat_ofNat']; omega
+  have hs : rb.size = rb.data.size := rfl
+  have hs2 : gb.size = gb.data.size := rfl
+  unfold rd; rw [e1, hx]
+  have : (rb.data.toList ++ gb.data.toList)[rb.size + p]? = gb.data[p]? := by
+    rw [List.getElem?_append_right (by simp)]; simp
+  simp [ByteArray.get!, List.getD, this, Array.getElem?_eq_getElem (show p < gb.data.size by omega)]
+  try rw [getElem!_pos gb.data p (by omega)]
+theorem Rep.mono {b : Buf} {N X Y : Array Int} {L L' : Int} (h : Rep b N X Y L) (hl : L ≤ L') : Rep b N X Y L' := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  exact ⟨h1, h2, h3, h4, fun v hv => by obtain ⟨a, c⟩ := h5 v hv; exact ⟨by omega, c⟩⟩
+theorem buf_get {b : Buf} {N X Y : Array Int} {L : Int} (h : Rep b N X Y L) (k : Nat) (hk : k < 7) :
+    bget b (UInt64.ofNat k) = enc N[k]! ∧ bget b (7 + UInt64.ofNat k) = enc X[k]! ∧
+      bget b (14 + UInt64.ofNat k) = enc Y[k]! ∧ In L N[k]! ∧ In L X[k]! ∧ In L Y[k]! := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  obtain ⟨n0, n1, n2, n3, n4, n5, n6, rfl⟩ := arr7 N h1
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, rfl⟩ := arr7 X h2
+  obtain ⟨y0, y1, y2, y3, y4, y5, y6, rfl⟩ := arr7 Y h3
+  subst h4
+  simp at h5
+  rcases k with _ | _ | _ | _ | _ | _ | _ | k
+  all_goals first
+    | omega
+    | (refine ⟨rfl, rfl, rfl, ?_, ?_, ?_⟩ <;> simp [h5])
+theorem buf_set {b : Buf} {N X Y : Array Int} {L L' : Int} (h : Rep b N X Y L) (hl : L ≤ L') (k : Nat) (hk : k < 7)
+    (v w y : Int) (hv : In L' v) (hw : In L' w) (hy : In L' y) :
+    Rep (bset (bset (bset b (UInt64.ofNat k) (enc v)) (7 + UInt64.ofNat k) (enc w)) (14 + UInt64.ofNat k) (enc y))
+      (N.set! k v) (X.set! k w) (Y.set! k y) L' := by
+  have h' := h.mono hl
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h'
+  obtain ⟨n0, n1, n2, n3, n4, n5, n6, rfl⟩ := arr7 N h1
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, rfl⟩ := arr7 X h2
+  obtain ⟨y0, y1, y2, y3, y4, y5, y6, rfl⟩ := arr7 Y h3
+  subst h4
+  simp at h5
+  rcases k with _ | _ | _ | _ | _ | _ | _ | k
+  all_goals first
+    | omega
+    | (refine ⟨rfl, rfl, rfl, rfl, ?_⟩; simp [Array.set!, Array.setIfInBounds, h5, hv, hw, hy])
+theorem bq (a c : UInt8) : (a.toUInt64 == c.toUInt64) = (a == c) := by
+  by_cases h : a = c
+  · subst h; simp
+  · have : a.toUInt64 ≠ c.toUInt64 := fun e => h (by have := congrArg UInt64.toUInt8 e; simpa using this)
+    rw [beq_eq_false_iff_ne.2 this, beq_eq_false_iff_ne.2 h]
+/-- T1 (row loop): `rw` from cell `k` = `bandRow` from cell `k`; the range grows by 8 per cell (`cellP_enc`). -/
+theorem rw_sim (x : List UInt8) (rb gb : ByteArray) (h : Inp x rb gb) (i : Nat) (hi : i ≤ rb.size) :
+    ∀ (f k : Nat) (b : Buf) (N X Y : Array Int) (alive : Bool) (L : Int), Rep b N X Y L → 13 ≤ L →
+      L + 8 * ((7 - k : Nat) : Int) < 2 ^ 59 → k ≤ 7 → 7 ≤ f + k →
+      ∃ b', rw f x (UInt64.ofNat rb.size) (UInt64.ofNat gb.size) (UInt64.ofNat i) (UInt64.ofNat k) b
+              (if alive then 1 else 0) = (b', if (bandRow sc0 (-12) 3 rb gb gb.size i k N X Y alive).2.2.2 then 1 else 0) ∧
+            Rep b' (bandRow sc0 (-12) 3 rb gb gb.size i k N X Y alive).1 (bandRow sc0 (-12) 3 rb gb gb.size i k N X Y alive).2.1
+              (bandRow sc0 (-12) 3 rb gb gb.size i k N X Y alive).2.2.1 (L + 8 * ((7 - k : Nat) : Int)) := by
+  have hg := h.gsize
+  have hn := h.2.1
+  intro f
+  induction f with
+  | zero =>
+    intro k b N X Y alive L hr hL hL2 hk hf
+    have : k = 7 := by omega
+    subst this
+    rw [bandRow]
+    exact ⟨b, by simp [KswPort.rw], by simpa using hr⟩
+  | succ f ih =>
+    intro k b N X Y alive L hr hL hL2 hk hf
+    by_cases hk7 : k = 7
+    · subst hk7
+      rw [bandRow]
+      exact ⟨b, by simp [KswPort.rw], by simpa using hr⟩
+    · have hk' : k < 7 := by omega
+      have c1 : ¬ ((6 : UInt64) < UInt64.ofNat k) := by
+        rw [show (6 : UInt64) = UInt64.ofNat 6 from rfl, olt _ _ (by omega) (by omega)]; omega
+      have k1 : UInt64.ofNat k + 1 = UInt64.ofNat (k + 1) := by rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, oadd]
+      have s1 : UInt64.ofNat gb.size + UInt64.ofNat i + 3 = UInt64.ofNat (gb.size + i + 3) := by
+        rw [show (3 : UInt64) = UInt64.ofNat 3 from rfl, oadd, oadd]
+      have s2 : UInt64.ofNat rb.size + UInt64.ofNat k = UInt64.ofNat (rb.size + k) := oadd _ _
+      have s3 : UInt64.ofNat i + 3 = UInt64.ofNat (i + 3) := by rw [show (3 : UInt64) = UInt64.ofNat 3 from rfl, oadd]
+      have c2 := olt (gb.size + i + 3) (rb.size + k) (by omega) (by omega)
+      have c3 := olt (rb.size + k) (i + 3) (by omega) (by omega)
+      rw [bandRow]
+      simp only [KswPort.rw, c1, if_false, s1, s2, s3, c2, c3, show k < 2 * 3 + 1 from by omega, if_true]
+      by_cases hv : rb.size + k ≤ gb.size + i + 3 ∧ i + 3 ≤ rb.size + k
+      · obtain ⟨hv1, hv2⟩ := hv
+        simp only [show ¬ (gb.size + i + 3 < rb.size + k) from by omega, show ¬ (rb.size + k < i + 3) from by omega,
+          if_false, hv1, hv2, and_self, if_true]
+        have hp : UInt64.ofNat (gb.size + i + 3) - UInt64.ofNat rb.size - UInt64.ofNat k
+            = UInt64.ofNat (gb.size + i + 3 - rb.size - k) := by rw [osub _ _ (by omega), osub _ _ (by omega)]
+        obtain ⟨gN, -, -, iN, -, -⟩ := buf_get hr k hk'
+        have hxx : (if (UInt64.ofNat k == 0) = true then 0 - 13 else bget b (6 + UInt64.ofNat k))
+            = enc (if k = 0 then (-12 : Int) - 1 else X[k - 1]!) ∧ In L (if k = 0 then (-12 : Int) - 1 else X[k - 1]!) := by
+          by_cases h0 : k = 0
+          · subst h0
+            rw [if_pos (show (UInt64.ofNat 0 == 0) = true from rfl), if_pos (rfl : (0 : Nat) = 0)]
+            exact ⟨by decide, by unfold In; omega⟩
+          · have e6 : 6 + UInt64.ofNat k = 7 + UInt64.ofNat (k - 1) := by
+              rw [show (6 : UInt64) = UInt64.ofNat 6 from rfl, show (7 : UInt64) = UInt64.ofNat 7 from rfl, oadd, oadd]
+              congr 1; omega
+            have kn : ¬ ((UInt64.ofNat k == 0) = true) := by
+              rw [beq_iff_eq, show (0 : UInt64) = UInt64.ofNat 0 from rfl, oeq _ _ (by omega) (by omega)]; exact h0
+            obtain ⟨-, gX, -, -, iX, -⟩ := buf_get hr (k - 1) (by omega)
+            rw [if_neg kn, if_neg h0, e6]; exact ⟨gX, iX⟩
+        have hyy : (if UInt64.ofNat k + 1 < 7 then bget b (15 + UInt64.ofNat k) else 0 - 13)
+            = enc (if k + 1 < 2 * 3 + 1 then Y[k + 1]! else (-12 : Int) - 1) ∧
+              In L (if k + 1 < 2 * 3 + 1 then Y[k + 1]! else (-12 : Int) - 1) := by
+          have kq : (UInt64.ofNat k + 1 < 7) ↔ k + 1 < 7 := by
+            rw [k1, show (7 : UInt64) = UInt64.ofNat 7 from rfl, olt _ _ (by omega) (by omega)]
+          by_cases h6 : k + 1 < 7
+          · have e15 : 15 + UInt64.ofNat k = 14 + UInt64.ofNat (k + 1) := by
+              rw [show (15 : UInt64) = UInt64.ofNat 15 from rfl, show (14 : UInt64) = UInt64.ofNat 14 from rfl, oadd, oadd]
+              congr 1; omega
+            obtain ⟨-, -, gY, -, -, iY⟩ := buf_get hr (k + 1) h6
+            rw [if_pos (kq.2 h6), if_pos (show k + 1 < 2 * 3 + 1 from h6), e15]; exact ⟨gY, iY⟩
+          · rw [if_neg (fun c => h6 (kq.1 c)), if_neg (show ¬ (k + 1 < 2 * 3 + 1) from h6)]
+            refine ⟨by decide, ?_⟩; unfold In; omega
+        have hlr : (UInt64.ofNat i == UInt64.ofNat rb.size) = (i == rb.size) := by
+          rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, oeq _ _ (by omega) (by omega)]
+        have hae : (UInt64.ofNat (gb.size + i + 3 - rb.size - k) == UInt64.ofNat gb.size) = (gb.size + i + 3 - rb.size - k == gb.size) := by
+          rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, oeq _ _ (by omega) (by omega)]
+        have hc := cellP_enc rb gb i (gb.size + i + 3 - rb.size - k) (i == rb.size) (gb.size + i + 3 - rb.size - k == gb.size)
+          N[k]! _ _ L iN hxx.2 hyy.2 (by omega) (by omega)
+        obtain ⟨hc0, i1, i2, i3⟩ := hc
+        have hcell : cellP (i == rb.size) (gb.size + i + 3 - rb.size - k == gb.size)
+            (rd x (1 + UInt64.ofNat i) == rd x (1 + UInt64.ofNat rb.size + UInt64.ofNat (gb.size + i + 3 - rb.size - k)))
+            (enc N[k]!) (enc (if k = 0 then (-12 : Int) - 1 else X[k - 1]!))
+            (enc (if k + 1 < 2 * 3 + 1 then Y[k + 1]! else (-12 : Int) - 1)) =
+            (enc (cellVals sc0 rb gb i (gb.size + i + 3 - rb.size - k) (i == rb.size) (gb.size + i + 3 - rb.size - k == gb.size)
+              N[k]! (if k = 0 then (-12 : Int) - 1 else X[k - 1]!) (if k + 1 < 2 * 3 + 1 then Y[k + 1]! else (-12 : Int) - 1)).1, enc (cellVals sc0 rb gb i (gb.size + i + 3 - rb.size - k) (i == rb.size) (gb.size + i + 3 - rb.size - k == gb.size)
+              N[k]! (if k = 0 then (-12 : Int) - 1 else X[k - 1]!) (if k + 1 < 2 * 3 + 1 then Y[k + 1]! else (-12 : Int) - 1)).2.1, enc (cellVals sc0 rb gb i (gb.size + i + 3 - rb.size - k) (i == rb.size) (gb.size + i + 3 - rb.size - k == gb.size)
+              N[k]! (if k = 0 then (-12 : Int) - 1 else X[k - 1]!) (if k + 1 < 2 * 3 + 1 then Y[k + 1]! else (-12 : Int) - 1)).2.2) := by
+          by_cases hb : ((i == rb.size) || (gb.size + i + 3 - rb.size - k == gb.size)) = true
+          · rw [cellP_irrel _ _ _ (rb.get! i == GRead.get gb (gb.size + i + 3 - rb.size - k)) _ _ _ hb]; exact hc0
+          · simp only [Bool.or_eq_true, beq_iff_eq, not_or] at hb
+            rw [rd_rb h i (by omega), rd_gb h _ (by omega), bq]; exact hc0
+        simp only [cellP, Prod.mk.injEq] at hcell
+        obtain ⟨h1, h2, h3⟩ := hcell
+        rw [hp]
+        simp only [hxx.1, hyy.1, gN, hlr, hae]
+        simp only [h1, h2, h3]
+        rw [alive_enc _ _ _ alive (i1.small (by omega)) (i2.small (by omega)) (i3.small (by omega)), k1]
+        obtain ⟨b', e1, e2⟩ := ih (k + 1) _ _ _ _ _ (L + 8) (buf_set hr (by omega) k hk' _ _ _ i1 i2 i3)
+          (by omega) (by omega) (by omega) (by omega)
+        exact ⟨b', e1, e2.mono (by omega)⟩
+      · simp only [hv, if_false]
+        obtain ⟨b', e1, e2⟩ := ih (k + 1) b N X Y alive L hr hL (by omega) (by omega) (by omega)
+        refine ⟨b', ?_, e2.mono (by omega)⟩
+        rw [← e1, k1]
+        by_cases q : gb.size + i + 3 < rb.size + k
+        · simp only [q, if_true]
+        · simp only [q, if_false, show rb.size + k < i + 3 from by omega, if_true]
+theorem rep_take {b : Buf} {N X Y : Array Int} {L : Int} (h : Rep b N X Y L) : N.size = 7 ∧ b.take 7 = N.toList.map enc := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  refine ⟨h1, ?_⟩
+  rw [h4, List.map_append, List.map_append, List.append_assoc]
+  exact List.take_left' (by simp [h1])
+/-- T2 (rows): `rs` from row `i` = `bandRows` from row `i` (56 = 7 cells × 8 per row; at most 256 rows). -/
+theorem rs_sim (x : List UInt8) (rb gb : ByteArray) (h : Inp x rb gb) :
+    ∀ (f i : Nat) (b : Buf) (N X Y : Array Int) (L : Int), Rep b N X Y L → 13 ≤ L → L + 56 * ((i : Int) + 1) < 2 ^ 59 →
+      i ≤ rb.size → i < f →
+      (bandRows sc0 (-12) 3 rb gb gb.size i N X Y = none →
+        ∃ b', rs f x (UInt64.ofNat rb.size) (UInt64.ofNat gb.size) (UInt64.ofNat i) b = (b', 0)) ∧
+      (∀ A, bandRows sc0 (-12) 3 rb gb gb.size i N X Y = some A →
+        ∃ b', rs f x (UInt64.ofNat rb.size) (UInt64.ofNat gb.size) (UInt64.ofNat i) b = (b', 1) ∧ A.size = 7 ∧
+          b'.take 7 = A.toList.map enc) := by
+  have hn := h.2.1
+  intro f
+  induction f with
+  | zero => intro i _ _ _ _ _ _ _ _ _ hf; omega
+  | succ f ih =>
+    intro i b N X Y L hr hL hL2 hi hf
+    obtain ⟨q, e1, e2⟩ := rw_sim x rb gb h i hi 8 0 b N X Y false L hr hL (by omega) (by omega) (by omega)
+    rcases hbr : bandRow sc0 (-12) 3 rb gb gb.size i 0 N X Y false with ⟨N', X', Y', al⟩
+    rw [hbr] at e1 e2
+    have e1' : rw 8 x (UInt64.ofNat rb.size) (UInt64.ofNat gb.size) (UInt64.ofNat i) 0 b 0 = (q, if al then 1 else 0) := e1
+    have e2' : Rep q N' X' Y' (L + 56) := e2.mono (by omega)
+    simp only [KswPort.rs, e1']
+    rw [bandRows, hbr]
+    cases al
+    · simp
+    · cases i with
+      | zero =>
+        refine ⟨by simp, fun A hA => ?_⟩
+        simp at hA; subst hA
+        exact ⟨q, by simp, (rep_take e2').1, (rep_take e2').2⟩
+      | succ j =>
+        have z1 : ¬ ((UInt64.ofNat (j + 1) == 0) = true) := by
+          rw [beq_iff_eq, show (0 : UInt64) = UInt64.ofNat 0 from rfl, oeq _ _ (by omega) (by omega)]; omega
+        have z2 : UInt64.ofNat (j + 1) - 1 = UInt64.ofNat j := by
+          rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, osub _ _ (by omega)]; rfl
+        have := ih j q N' X' Y' (L + 56) e2' (by omega) (by omega) (by omega) (by omega)
+        have z3 : ¬ (UInt64.ofNat j + 1 = 0) := fun hc => z1 (by rw [beq_iff_eq, ← oadd j 1]; exact hc)
+        simpa [z1, z2, z3] using this
 end KswPort
