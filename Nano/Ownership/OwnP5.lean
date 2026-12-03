@@ -131,6 +131,17 @@ theorem o20_err (t : Buf) (a n0 : UInt64) : ∀ (n : Nat) (s v : Buf) (j : UInt6
       intro ⟨h1, h2⟩; exact ih s1 v1 _ h2 h1
     · exact h
 
+theorem o43_err : ∀ (n : Nat) (s v : Buf) (j m : UInt64), 6 ≤ s.length → bget s 1 = 1 →
+    bget (o43 n s v j m).1 1 = 1 := by
+  intro n; induction n with
+  | zero => intro s v j m hl _; simp only [o43]; exact err_o5 hl
+  | succ n ih =>
+    intro s v j m hl h; rw [o43]; dsimp only; split
+    · have := o6_err (v := v) (e := bget v j) hl h
+      revert this; generalize o6 s v (bget v j) = z; obtain ⟨s1, v1⟩ := z
+      intro ⟨h1, h2⟩; exact ih s1 v1 _ _ h2 h1
+    · exact h
+
 /-- `o20` pushes `L.drop j` read from `t` at `a` (or an error) -/
 theorem o20_ok {W : WCx} {a : Nat} {L : List Nat} (hL : ∀ j < L.length, W.t.getD (a + j) 0 = u (L.getD j 0))
     (hLv : ∀ k ∈ L, k ≤ 1) (ha : a + L.length < 2 ^ 40) : ∀ (n : Nat) (A : AS) (s v : Buf) (j : Nat),

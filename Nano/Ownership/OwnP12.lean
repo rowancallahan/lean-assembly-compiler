@@ -135,7 +135,11 @@ theorem fin_call {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
   rw [show (u 8 == u 3) = false from rfl, if_neg (by decide), show (u 8 == u 6) = false from rfl, if_neg (by decide),
     show (u 8 == u 8) = true from rfl, if_pos rfl]
   rcases o29_ok hr hΦ hS hF hV hT hB (by omega) with ⟨F2, f', hfin, ho29, hF2⟩ | herr
-  · rw [ho29]; simp only [f4, f6]
+  · rw [ho29]
+    have h3 := o1_eq hS hΦ hB.2.2.2.2.2.1 (k := 3) (by omega)
+    simp only [Fr.fld, hd] at h3
+    simp only [h3, show (u 3 == u 5) = false from rfl, Bool.false_eq_true, if_false]
+    simp only [f4, f6]
     have hra : r.a < 4096 := by have := hT.2.1; omega
     rw [bget_u _ (show r.a < 2 ^ 64 by omega), hoff]
     simp only [u_add, u_mul]
@@ -157,6 +161,9 @@ theorem fin_call {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     have hl6 : 6 ≤ (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))).length := by
       rw [len_bset, o29_len]; have := hS.1; omega
     have he1 : bget (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))) 1 = 1 := err_bset (by decide) herr
-    exact err_pop (o20_err _ _ _ N _ _ _ hl6 he1) _ _
+    rcases Bool.eq_false_or_eq_true (o1 (o29 s f v W.t).1 (u 3) == u 5) with hc | hc <;>
+      simp only [hc, if_true, Bool.false_eq_true, if_false]
+    · exact err_pop (o43_err _ _ _ _ _ hl6 he1) _ _
+    · exact err_pop (o20_err _ _ _ N _ _ _ hl6 he1) _ _
 
 end OwnP
