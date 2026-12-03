@@ -58,3 +58,9 @@ roots = ["Depfree.Tab", "Depfree.LevelArena", "Depfree.LevelSubst", "Depfree.Lev
 name = "NanoSrcLink"
 srcDir = ".."
 roots = ["Nano.SelfHost.SrcLink.SrcLink", "Nano.Lexer.DsSound", "Nano.Lexer.DsTok"]
+
+# DEPFREE defeq pilot (FABLE; Testing/notes/DEPFREE_DEFEQ_PILOT.md): `e60` and its refinement lemmas. A separate lib so
+# that the Depfree roots line (other sessions edit it) is untouched.
+[[lean_lib]]
+name = "DepfreeDefeq"
+roots = ["Depfree.DefeqB", "Depfree.DefeqBPf"]
