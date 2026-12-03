@@ -1,4 +1,4 @@
-import Depfree.ExprILP
+import Depfree.ExprPred
 /-! DEPFREE M2 differential test (NOT a proof): `x21` against con-leche's `instantiate1`, `liftLooseBVars`,
 `instantiate1Lift`, `abstract1`, `abstractRange`, `instantiateList` on pseudo-random expressions encoded after a
 prefix. Test-only encoder/decoder (Lean side). -/
@@ -204,8 +204,47 @@ def diff25 (cnt depth : Nat) : Nat × Nat × Nat := Id.run do
       if u then und := und + 1 else if g then ok := ok + 1 else bad := bad + 1
   (ok, bad, und)
 
+
+/-- slice 4: the five tabulations against con-leche, at every node of the arena that decodes to an expression -/
+def runP (e : Expr) : Nat × Nat := Id.run do
+  let (a, _) := encE (.app (.sort .zero) (.bvar 3)) []
+  let (a, _) := encE e a
+  let n := a.length / 3 + 1
+  let t26 := z26 n a bnew 0
+  let t27 := z27 n a bnew 0
+  let t28 := z28 n a bnew 0
+  let qs : List (List Name) := [[], [nmU], [nmU, nmV]]
+  let t29s := qs.map fun ps => z29 n a (ps.map fun m => (nms.idxOf m).toUInt64) bnew 0
+  let t30 := z30 n a t27 bnew 0
+  let mut ok := 0; let mut bad := 0
+  for i in [0:a.length / 3] do
+    match decE a 100000 i with
+    | none => pure ()
+    | some x =>
+      let g := t26.getD i 0; let f := t27.getD i 0; let wv := t30.getD i 0
+      let c1 := g.toNat == x.bvarBound
+      let c2 := f.toNat == x.fvarRange
+      let c3 := t28.getD i 0 == (if x.hasLevelParam then 1 else 0)
+      let c4 := (qs.zip t29s).all fun (ps, t) => t.getD i 0 == (if x.allLevelParamsDefined ps then 1 else 0)
+      let c5 := (List.range 6).all fun d => ((f.toNat ≤ d) && wv == 1) == x.wscopedB d
+      if c1 && c2 && c3 && c4 && c5 then ok := ok + 1 else bad := bad + 1
+  (ok, bad)
+
+def diffP (cnt depth : Nat) : Nat × Nat := Id.run do
+  let mut ok := 0; let mut bad := 0; let mut r := 4242
+  for _ in [0:cnt] do
+    let (e, r1) := genE depth r; r := r1
+    let (ty, r1) := genE 2 r; r := r1
+    let (ty2, r1) := genE 1 r; r := r1
+    let e2 := Expr.app e (.fvar (pick r 5) (.app ty (.fvar (pick (nx r) 3) ty2))); r := nx (nx r)
+    for x in [e, e2] do
+      let (g, b) := runP x; ok := ok + g; bad := bad + b
+  (ok, bad)
+
+
 end DiffExpr
 
 #eval DiffExpr.diff 3000 6
 #eval DiffExpr.diff25 3000 6
 #eval (List.range 300).foldl (fun (n, r) _ => let (e, r) := DiffExpr.genE 6 r; (n + (if e.instantiateList [.sort .zero, .lit (.natVal 1)] 1 == e then 0 else 1), r)) (0, 99)
+#eval DiffExpr.diffP 3000 6
