@@ -377,3 +377,20 @@ Sonnet sessions: at most 4 at once, each one task.
   - Invariant while walking a loop's step arm: frame 0 = ⟨g = 10, c = 1⟩ and `es[vb₀, a₀)` = the zero arm's
     kinds = `W.sR`. Otherwise `W.sR = none`.
   - Mode 1 is a black box apart from its length/shape lemmas: `o45` replaces `o15` in the zero arm.
+
+### G5Probe re-run (HALT-2, after emitSelf; `Testing/denotes_real/G5Probe.lean`, bridge @ 78b0db51+)
+X from `emitXs` on the G5 sources themselves (no patching):
+- v1 `lr n x a + 1`, v2 `lr n x a + lr n x 1`: `emitXs` equals the hand-patched terms (v2 = Lean's `eq_def`);
+- v3 buffer result `bpush (lr n x b (a + 1)) (rd x a)`, v4 pair result `let (u, v) := lr n x (a + 1); (v, u + v)`.
+For each: loopCkB, deqB, orig, hd, allSuf, thmOk, kb, ProgCkN, ProgCkE, GenOkF, progOkB all true.
+`con-leche --verified` (3b37939f) accepts the written streams: v1 2497, v2 2497, v3 2497, v4 2501 declarations.
+
+### Fuzz (G5 additions)
+- fuzz_syntax.py: G5 family (7 recursive templates: tree, deep up to 3000, out of fuel, buffer result with the input,
+  pair result, tail + non-tail, self-call in let value / argument / if condition). 80 programs (seed 20261203): all
+  accepted, RV == A64; lean_check: Lean `#eval` agrees on all 240 runs.
+- nanogen.py (qfuzz, fuzz_jarm FAM=gen): a recursive word def with non-tail self-calls in every program. qfuzz 40
+  programs: OK 64, REJ 18, RESOURCE 2 (out of work memory), no ALARM/GAP: compiled code = `NanoMain.Sem`.
+- pargen.py (pardiff): non-tail self-calls (G5=0: the old generator).
+- examples/fibrec (exp OK, sem OK), native_arm/edge/rec_deep (depth 10^6 correct, 8·10^7 status −1 on RV and A64),
+  edge/rec_shapes.
