@@ -1,10 +1,9 @@
 /- KswPort: the nano port `ksw.lean` as Lean definitions, next to lean-align's `MapSpec.bandEnd`, with the reference
-   `ref`, a differential test and the proved part of `m x = ref x`. NOT built by this repo's lake targets (it imports
+   `ref`, a differential test and the proof of `m_eq_ref : x.length < 2^32 → m x = ref x`. NOT built by this repo's lake targets (it imports
    lean-align). Check: `Testing/nano/align/ksw/ksw_run.sh` (runs `lake env lean` inside a lean-align checkout).
    The block between the BEGIN/END PORT marks must equal the non-comment lines of ksw.lean (ksw_run.sh diffs them).
-   No sorry here; the open goals are in KswTodo.lean. -/
+   No sorry: `m_eq_ref` (last theorem) is proved; `#print axioms` at the end shows its axioms. -/
 import MapperBandProof
-import Std.Tactic.BVDecide
 namespace KswPort
 -- nano prelude (copy of Nano/Main/Prelude.lean)
 def rd (xs : List UInt8) (i : UInt64) : UInt64 := (xs.getD i.toNat 0).toUInt64
@@ -61,7 +60,10 @@ def m (x : List UInt8) : List UInt8 :=
 open MapSpec AlignmentSpec
 def sc0 : Scoring := ⟨0, -4, -6, -2⟩
 /-- 8 bytes little-endian. -/
-def w8 (v : UInt64) : List UInt8 := (List.range 8).map fun i => (v >>> (8 * i).toUInt64).toUInt8
+def w8go : Nat → UInt64 → List UInt8
+  | 0, _ => []
+  | f + 1, v => v.toUInt8 :: w8go f (v >>> 8)
+def w8 (v : UInt64) : List UInt8 := w8go 8 v
 def enc (v : Int) : UInt64 := UInt64.ofInt v
 def ref (x : List UInt8) : List UInt8 :=
   let n := (x.getD 0 0).toNat
@@ -107,23 +109,19 @@ def runTest (n : Nat) (emit : Nat) : IO Unit := do
 #eval runTest 3000 60
 
 /-! ## Proved part of `m x = ref x` -/
-theorem slt_bias (a b : UInt64) :
-    (a + 9223372036854775808 < b + 9223372036854775808) ↔ a.toBitVec.slt b.toBitVec = true := by
-  bv_decide
 /-- Words that stand for small integers. -/
 def Small (v : Int) : Prop := -2 ^ 62 ≤ v ∧ v < 2 ^ 62
-theorem toInt_enc (v : Int) (h : Small v) : (enc v).toBitVec.toInt = v := by
-  unfold enc; obtain ⟨h1, h2⟩ := h
-  show (BitVec.ofNat 64 (v % 2 ^ 64).toNat).toInt = v
-  rw [BitVec.toInt_eq_toNat_bmod, BitVec.toNat_ofNat]
-  have h3 : (((v % 2 ^ 64).toNat % 2 ^ 64 : Nat) : Int) = v % 2 ^ 64 := by omega
-  rw [h3, Int.bmod_def]
-  have h4 : ((2 ^ 64 : Nat) : Int) = 2 ^ 64 := by decide
-  rw [h4]
-  split <;> omega
+theorem toNat_enc (v : Int) (h0 : 0 ≤ v) (h1 : v < 2 ^ 64) : (enc v).toNat = v.toNat := by
+  show (UInt64.ofNat (v % 2 ^ 64).toNat).toNat = v.toNat
+  rw [UInt64.toNat_ofNat']; omega
+theorem enc_add (a b : Int) : enc a + enc b = enc (a + b) := by unfold enc; exact (UInt64.ofInt_add a b).symm
+/-- The 2^63-bias compare of the port is the signed compare. -/
 theorem lt_enc (a b : Int) (ha : Small a) (hb : Small b) :
     (enc a + 9223372036854775808 < enc b + 9223372036854775808) ↔ a < b := by
-  rw [slt_bias, BitVec.slt_iff_toInt_lt, toInt_enc a ha, toInt_enc b hb]
+  obtain ⟨a1, a2⟩ := ha; obtain ⟨b1, b2⟩ := hb
+  have H : (9223372036854775808 : UInt64) = enc (2 ^ 63) := by decide
+  rw [H, enc_add, enc_add, UInt64.lt_iff_toNat_lt, toNat_enc _ (by omega) (by omega), toNat_enc _ (by omega) (by omega)]
+  omega
 theorem x2_enc (a b : Int) (ha : Small a) (hb : Small b) : x2 (enc a) (enc b) = enc (max a b) := by
   unfold x2
   by_cases h : b < a
@@ -134,13 +132,13 @@ theorem sl_enc (a t : Int) (ha : Small a) (ht : Small t) : sl (enc a) (enc t) = 
   by_cases h : a < t
   · rw [if_pos ((lt_enc a t ha ht).2 h), if_pos h]
   · rw [if_neg (fun c => h ((lt_enc a t ha ht).1 c)), if_neg h]
-theorem enc_add (a b : Int) : enc a + enc b = enc (a + b) := by unfold enc; exact (UInt64.ofInt_add a b).symm
 theorem enc_sub (a b : Int) : enc a - enc b = enc (a - b) := by
   unfold enc; rw [Int.sub_eq_add_neg, UInt64.ofInt_add, UInt64.ofInt_neg, UInt64.sub_eq_add_neg]
 theorem i0_init : i0 21 bnew = List.replicate 21 (enc (-13)) := by decide
-theorem g8 (x : List UInt8) (v : UInt64) (o : List UInt8) : g 8 x v o = o ++ w8 v := by
-  simp [g, put, w8, List.range, List.range.loop]
-  bv_decide
+theorem g_go (x : List UInt8) : ∀ (f : Nat) (v : UInt64) (o : List UInt8), g f x v o = o ++ w8go f v
+  | 0, v, o => by simp [g, w8go]
+  | f + 1, v, o => by simp [g, w8go, put, g_go x f]
+theorem g8 (x : List UInt8) (v : UInt64) (o : List UInt8) : g 8 x v o = o ++ w8 v := g_go x 8 v o
 /-- The three values the port writes for one cell, from the encoded inputs (the `let v w y` of `rw`). -/
 def cellP (lr ae eq : Bool) (dn xx yy : UInt64) : UInt64 × UInt64 × UInt64 :=
   let d := (if eq then 0 else 0 - 4) + dn
@@ -428,4 +426,55 @@ theorem rs_sim (x : List UInt8) (rb gb : ByteArray) (h : Inp x rb gb) :
         have := ih j q N' X' Y' (L + 56) e2' (by omega) (by omega) (by omega) (by omega)
         have z3 : ¬ (UInt64.ofNat j + 1 = 0) := fun hc => z1 (by rw [beq_iff_eq, ← oadd j 1]; exact hc)
         simpa [z1, z2, z3] using this
+theorem u8 (a : UInt8) : a.toUInt64 = UInt64.ofNat a.toNat := by
+  apply UInt64.toNat_inj.1
+  rw [UInt64.toNat_ofNat']
+  have := a.toNat_lt
+  simp <;> omega
+/-- T4 (top): the port computes lean-align's `bandEnd` (default scoring, T = -12, B = 3, e = |b|) on every input
+shorter than 2^32 bytes. With `bandEnd_spec` this gives the capped window scores of the specification. -/
+theorem m_eq_ref (x : List UInt8) (hx : x.length < 2 ^ 32) : m x = ref x := by
+  have hnl := (x.getD 0 0).toNat_lt
+  have r0 : rd x 0 = UInt64.ofNat (x.getD 0 0).toNat := by unfold rd; exact u8 _
+  have l0 : len x = UInt64.ofNat x.length := rfl
+  have g0 : (len x < rd x 0 + 1) ↔ x.length < (x.getD 0 0).toNat + 1 := by
+    rw [r0, l0, show (1 : UInt64) = UInt64.ofNat 1 from rfl, oadd, olt _ _ (by omega) (by omega)]
+  unfold m ref
+  by_cases hg : x.length < (x.getD 0 0).toNat + 1
+  · simp only [g0.2 hg, hg, if_true]
+  · simp only [hg, if_false]
+    rw [if_neg (fun c => hg (g0.1 c))]
+    generalize hn0 : (x.getD 0 0).toNat = n at *
+    generalize hrb : (⟨(List.take n (List.drop 1 x)).toArray⟩ : ByteArray) = rb
+    generalize hgb : (⟨(List.drop (1 + n) x).toArray⟩ : ByteArray) = gb
+    have sr : rb.size = n := by subst hrb; simp [ByteArray.size]; omega
+    have sg : gb.size = x.length - 1 - n := by subst hgb; simp [ByteArray.size]; omega
+    have hI : Inp x rb gb := by
+      refine ⟨?_, by omega, hx⟩
+      subst hrb hgb
+      cases x with
+      | nil => simp at hg
+      | cons a t =>
+        simp at hn0 hg
+        subst hn0
+        simp [ByteArray.size]
+        refine ⟨?_, ?_⟩
+        · rw [Nat.min_eq_left (by omega)]; simp
+        · rw [Nat.add_comm 1, List.drop_succ_cons, List.take_append_drop]
+    have he : len x - 1 - rd x 0 = UInt64.ofNat gb.size := by
+      rw [r0, l0, show (1 : UInt64) = UInt64.ofNat 1 from rfl, osub _ _ (by omega), osub _ _ (by omega), sg]
+    rw [he, r0, ← sr]
+    have hR : Rep (i0 21 bnew) (Array.replicate (2 * 3 + 1) ((-12 : Int) - 1)) (Array.replicate (2 * 3 + 1) ((-12 : Int) - 1))
+        (Array.replicate (2 * 3 + 1) ((-12 : Int) - 1)) 13 := by
+      refine ⟨rfl, rfl, rfl, by rw [i0_init]; rfl, ?_⟩
+      intro v hv; simp at hv; subst hv; unfold In; omega
+    obtain ⟨hnone, hsome⟩ := rs_sim x rb gb hI (len' x) rb.size _ _ _ _ 13 hR (by omega) (by omega) (Nat.le_refl _)
+      (by unfold len'; omega)
+    rcases hb : bandEnd sc0 (-12) 3 rb gb gb.size with _ | A
+    · obtain ⟨b', eb⟩ := hnone hb
+      rw [eb]; simp [g8]
+    · obtain ⟨b', eb, sA, tA⟩ := hsome A hb
+      have lb : 7 ≤ b'.length := by have := congrArg List.length tA; simp at this; omega
+      rw [eb]; simp [g8, o7_out x b' _ lb, tA, List.flatMap_map]
 end KswPort
+#print axioms KswPort.m_eq_ref

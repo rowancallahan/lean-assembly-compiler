@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ksw check. UNPROVEN glue. usage: LEANALIGN=../lean-align-checkout ksw_run.sh   (default: <repo>/../lean-align)
 # 1. the PORT block of KswPort.lean = the non-comment lines of ksw.lean
-# 2. `lake env lean KswPort.lean` in lean-align: `m x = ref x` (ref = MapSpec.bandEnd) on 3006 inputs, prints KSWCASE lines
+# 2. `lake env lean KswPort.lean` in lean-align: `m x = ref x` (ref = MapSpec.bandEnd) on 3006 inputs, prints KSWCASE lines; also checks the proof m_eq_ref
 # 3. ksw.lean compiled by B2.bin under qemu-riscv64; each KSWCASE input run on RISC-V and compared with the Lean reference
-# 4. KswTodo.lean (sorry file) still elaborates after KswPort.lean (statements type-check)
+# 4. prints the axioms of KswPort.m_eq_ref (port = bandEnd for all inputs < 2^32 bytes); fails on sorryAx
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$D/../../../.." && pwd); B2=${B2:-$ROOT/Testing/nano/v2self/B2.bin}
 LA=${LEANALIGN:-$ROOT/../lean-align}; T=$(mktemp -d); QRV=$(command -v qemu-riscv64-static || command -v qemu-riscv64)
@@ -24,8 +24,5 @@ while IFS= read -r l; do
   n=$((n+1))
 done < <(grep '^KSWCASE' "$T/lean.out")
 echo "KSW RISC-V ok: $n cases, B2-compiled code under qemu = lean-align bandEnd"
-if [ -f "$D/KswTodo.lean" ]; then
-  sed '/^end KswPort/d' "$D/KswPort.lean" | grep -v '^#eval' > "$T/All.lean"; cat "$D/KswTodo.lean" >> "$T/All.lean"
-  (cd "$LA" && lake env lean "$T/All.lean") > "$T/todo.out" 2>&1 || { cat "$T/todo.out"; exit 1; }
-  echo "KswTodo.lean elaborates; sorry count: $(grep -c "declaration uses .sorry" "$T/todo.out" || true)"
-fi
+grep -A1 "m_eq_ref. depends on axioms" "$T/lean.out"
+! grep -q sorryAx "$T/lean.out"

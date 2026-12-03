@@ -1,6 +1,6 @@
 # KSW_PORT: lean-align's banded affine kernel in the nano subset (branch keep_round1_ksw, 2026-12-03)
 
-Files: `Testing/nano/align/ksw/{ksw.lean, KswPort.lean, KswTodo.lean, ksw_run.sh}`. Nothing in Spec/, Nano/, bridge/, Main/
+Files: `Testing/nano/align/ksw/{ksw.lean, KswPort.lean, ksw_run.sh}`. Nothing in Spec/, Nano/, bridge/, Main/
 or any lake target changed. lean-align at commit `624064e` (toolchain v4.35.0; this repo rc3; the Lean files here are
 elaborated inside the lean-align checkout, not by this repo's lake).
 
@@ -39,7 +39,8 @@ e = |b| (the window ends at the end of the segment).
 
 Checks, all passing (`LEANALIGN=<checkout> Testing/nano/align/ksw/ksw_run.sh`, ~10 s):
 1. the port text inside KswPort.lean = ksw.lean (diff);
-2. Lean `#eval`: `m x = ref x` on 3006 inputs (6 fixed + 3000 pseudo-random: la < 40 or < 256, alphabets AC / ACGT / all
+2. Lean `#eval` (now redundant with the proof `m_eq_ref`, kept as a smoke test and as the source of the RISC-V cases):
+   `m x = ref x` on 3006 inputs (6 fixed + 3000 pseudo-random: la < 40 or < 256, alphabets AC / ACGT / all
    bytes, segment = unrelated / equal / prefix added / deletion / insertion / mismatch); 2688 give `some`;
 3. RISC-V: ksw.lean compiled by `B2.bin` under qemu-riscv64 (8372 bytes of code), 60 of those inputs run under
    qemu, output = the Lean reference, exit 0.
@@ -48,33 +49,45 @@ Mismatches found: none.
 NOT checked: `semrun` (needs this repo's `Nano.Main.Sem` built; not built in this session), ARM, large inputs
 (> 255-letter reads are impossible by the la byte; long segments only cost input size), other scorings/T/B.
 
-## 3. Proof state (c)
-Goal: `m_eq_ref : x.length < 2^32 → m x = ref x`, `ref` = `bandEnd sc0 (-12) 3 rb gb gb.size` behind the byte convention.
-Then `bandEnd_spec` transfers to the port, and nano's theorem to the machine code.
+## 3. Proof state (c): DONE, no sorry
+```lean
+theorem KswPort.m_eq_ref (x : List UInt8) (hx : x.length < 2 ^ 32) : m x = ref x
+-- 'KswPort.m_eq_ref' depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+`m` = the port (the PORT block of KswPort.lean, diffed against ksw.lean, over a copy of the 10-line nano prelude);
+`ref x` = `[]` if |x| < la + 1, else `bandEnd sc0 (-12) 3 rb gb gb.size` with rb = bytes 1..la, gb = the rest,
+`none` ↦ word 0, `some A` ↦ word 1 ++ the entries as two's complement words (`w8go`: low byte, then `>>> 8`, 8 times).
+In range = any input shorter than 2^32 bytes (la < 256 holds by the format). No bound on the values is assumed:
+the proof carries the invariant "every entry in [−L, 0]", L growing by 8 per cell (≤ 13 + 56·256), so the two's
+complement arithmetic never wraps.
 
-Proved (KswPort.lean, no sorry, elaborates in lean-align):
-- `slt_bias`, `lt_enc`: the 2^63-bias compare is the signed compare; on encoded Ints in ±2^62 it is `<` on Int.
-- `x2_enc` (= Int `max`), `sl_enc`, `enc_add`, `enc_sub`, `toInt_enc`.
-- `i0_init`: the 21-word initial Buf = 21 × enc (−13). `g8`: `g 8` appends the 8 LE bytes.
-- **`cellP_enc`**: the three values the port writes for a cell = `cellVals sc0` of lean-align on encoded inputs, for
-  all 4 border cases, and entries in [−L, 0] stay in [−(L+8), 0]. This is the arithmetic core.
+KswPort.lean, ~330 lines of proof, elaborated in ~10 s inside lean-align (`lake env lean`), not by this repo's lake:
+- `lt_enc`, `x2_enc`, `sl_enc`, `enc_add`, `enc_sub`: the 2^63-bias compare = signed compare; `x2` = Int `max`.
+- `cellP_enc`: the three values written for a cell = lean-align's `cellVals sc0` on encoded inputs, all 4 border cases,
+  and the range step.
+- `buf_get`, `buf_set`, `rep_take`: the 21-word Buf = `map enc (N ++ X ++ Y)` (`Rep`); by 7 cases on k.
+- `rd_rb`, `rd_gb`: `rd` on the input = `rb.get!` / `gb.get!` (`Inp`).
+- `rw_sim`: row loop `rw` = `bandRow` (induction on fuel). `rs_sim`: `rs` = `bandRows`. `o7_out`, `g8`: output.
+- `m_eq_ref`: the assembly.
+No `native_decide`, no `bv_decide` (a first version used `bv_decide` twice; it adds native axioms, replaced).
 
-Open (KswTodo.lean, 4 sorry, statements type-checked):
-- T1 `rw_sim`: `rw` = `bandRow` under `Rep` (Buf = map enc (N ++ X ++ Y)).
-- T2 `rs_sim`: `rs` = `bandRows`. T3 `o7_out`. T4 `m_eq_ref`.
+Not proved here (statements only composed on paper):
+- `bandEnd_spec` ∘ `m_eq_ref`: the port's output = the capped specification scores. Direct: rewrite with `m_eq_ref`,
+  then `bandEnd_spec` with `xs`, `gs` such that `Encodes rb xs`, `Encodes gb gs`. Est. 1–2 hours.
+- machine code = `m`: instantiate nano's headline theorem at ksw.lean's source bytes. Needs (i) this repo built,
+  (ii) `denotes`-style link between nano's semantics of the source and the Lean defs `KswPort.m` (the copy in
+  KswPort.lean is over a re-declared prelude in another toolchain, v4.35.0 vs rc3; it must be restated in this repo
+  or checked by con-leche). Not estimated here; it is the same step as for ed/nw/sw.
 
-## 4. Remaining plan and estimate (d)
-| step | work | est. |
-|---|---|---|
-| T1 | induction on fuel; unfold `bandRow` (WF, has an equation lemma); index facts UInt64.ofNat ↔ Nat (`e+i+3 < n+k`, `p`, `k == 0`, `k+1 < 7`; all < 2^33); `rd` = `rb.get!` / `gb.get!` from `Inp`; `bget`/`bset` on `map enc (N++X++Y)` = `N[k]!`/`set!`; then `cellP_enc`; alive flag by `sl_enc` | 1–1.5 days |
-| T2 | induction on fuel, uses T1 with k = 0, f = 8; range L + 56 per row, ≤ 13 + 56·256 < 2^59 | 0.5 day |
-| T3 | 7 unfoldings + `g8` | 1 hour |
-| T4 | `rd x 0`, `len`, the guard, `i0_init`, T2 at i = n with fuel |x| ≥ n + 1, T3 | 0.5 day |
-Total ≈ 2.5–3 days of Lean work. Risk: low (no new idea needed; the only non-mechanical part, the cell arithmetic and
-the range invariant, is done). Largest cost: UInt64/Nat index bookkeeping in T1.
-
-After that, to state the result about machine code: instantiate nano's headline theorem at ksw.lean's source bytes
-(needs the source accepted by the proved front end; B2 accepts it, `semrun` not run here).
-
-Limits of the port vs the real kernel: scoring, T, B, e are constants (parameters would be extra input words; `B`
-variable needs the row loops on fuel 2B+1, straightforward); genome is a byte list, not the packed `PGen` (`GRead`).
+## 4. Caveats
+- Two toolchains: KswPort.lean cannot be a lake target of this repo (imports lean-align, v4.35.0). It is checked by
+  `ksw_run.sh` only. If it should be built here, lean-align's `MapperBandKernel`/`MapperBandSpec` closure (4 files +
+  Spec/core deps) would have to be vendored and ported to rc3.
+- The prelude and the port text are COPIES inside KswPort.lean; the diff in `ksw_run.sh` guards the port text, nothing
+  guards the prelude copy (10 lines, `Nano/Main/Prelude.lean:6-15`).
+- Fixed parameters: scoring, T, B, e are constants. Parameters would be extra input words; variable `B` needs the row
+  loops on fuel 2B+1 and a Buf of 3(2B+1) words; the proof's 7-case splits (`buf_get`/`buf_set`) would have to become
+  general list lemmas (est. 1 day).
+- Genome is a byte list, not lean-align's packed `PGen` (`GRead` instance); the proved kernel is generic over `GRead`,
+  the port uses the `ByteArray` instance.
+- RISC-V check is 60 inputs; the Lean differential test 3006. `semrun`, ARM: not run.
