@@ -578,7 +578,7 @@ set_option maxHeartbeats 400000 in
 /-- **task 60** (`v127`, between defs): validation of the previous def's arena, then either ACCEPT (end of tokens: status 2, the
 heap facts the glue needs) or OPEN the next def (`def` NAME, name not yet defined, row capacity) and push 61/73 (`: …` header) or
 66 (binders).  `hW`: B's input test mod 2^64; `hI`/`hC`: the pure arena invariants of reachable states; `hne`: def names non-empty. -/
-theorem h_defs {h ts : Buf} {st : St} (r : Rep h ts st [.defs]) (hW : IsInpW) (hI : ArenaInv st) (hC : CallInv st)
+theorem h_defs {h ts : Buf} {st : St} (r : Rep h ts st [.defs]) (hW : IsInpW) (hI : ArenaInv st) (hC : ∀ m ∈ st.arena, m.tag = 8 → m.a < st.defs.length)
     (hacc0 : st.acc = false) (hs : bget (step h) 0 ≠ 0) :
     (bget (step h) 0 = 1 → ∃ fr st', stepF .defs st = some (fr, st') ∧ Rep (step h) ts st' fr) ∧
     (bget (step h) 0 = 2 → ∃ st', stepF .defs st = some ([], st') ∧ st'.acc = true ∧

@@ -89,7 +89,7 @@ theorem si_mkCallN {c d} {st k st' g1} (h : stepF (.mkCallN c d) st = some (k, s
     (hi : SInv st) : SInv st' := by
   si_auto
 
-theorem si_selfArgs {st k st' g1} (h : stepF .selfArgs st = some (k, st')) (he : effF st.ctx .selfArgs st.g = some g1)
+theorem si_selfArgs {nt} {st k st' g1} (h : stepF (.selfArgs nt) st = some (k, st')) (he : effF st.ctx (.selfArgs nt) st.g = some g1)
     (hi : SInv st) : SInv st' := by
   si_auto
 
@@ -97,10 +97,20 @@ theorem si_argCheck {c n} {st k st' g1} (h : stepF (.argCheck c n) st = some (k,
     (hi : SInv st) : SInv st' := by
   si_auto
 
+theorem rows_res {st : St} (hi : SInv st) {j d} (hj : st.ctx.callTgtM (.df j)) (h : (rows st)[j]? = some d) : d.res.isSome := by
+  obtain ⟨hj1, hj2⟩ := hj
+  simp only [St.ctx, rows_upd_eq] at hj1 hj2 h
+  by_cases hl : j < st.defs.length
+  · exact hi.2.1 _ (rows_get_lt hl h)
+  · have e : j = st.defs.length := by simp at hj1; omega
+    subst e
+    simp at h; subst h
+    exact hi.2.2 (hj2 (by simp))
+
 theorem si_mkCall {c n} {st k st' g1} (h : stepF (.mkCall c n) st = some (k, st')) (he : effF st.ctx (.mkCall c n) st.g = some g1)
     (hi : SInv st) : SInv st' := by
   si_auto
-  exact ⟨hi.2.1 _ (rows_get_lt he.1.2.1 ‹_›), fun a ha => hi.1 a (List.mem_of_mem_drop ha)⟩
+  exact ⟨rows_res hi he.1.2.1 ‹_›, fun a ha => hi.1 a (List.mem_of_mem_drop ha)⟩
 
 theorem si_shiftNum {op} {st k st' g1} (h : stepF (.shiftNum op) st = some (k, st')) (he : effF st.ctx (.shiftNum op) st.g = some g1)
     (hi : SInv st) : SInv st' := by
@@ -126,8 +136,7 @@ theorem si_mkCont {f n} {st k st' g1} (h : stepF (.mkCont f n) st = some (k, st'
     (hi : SInv st) : SInv st' := by
   have hv := hi.1
   si_auto
-  · exact fun a ha => hv a (List.mem_of_mem_tail ha)
-  · exact fun a ha => hv a (List.mem_of_mem_drop ha)
+  all_goals first | exact fun a ha => hv a (List.mem_of_mem_drop ha) | exact fun a ha => hv a (List.mem_of_mem_tail ha)
 
 theorem si_argName {st k st' g1} (h : stepF .argName st = some (k, st')) (he : effF st.ctx .argName st.g = some g1)
     (hi : SInv st) : SInv st' := by

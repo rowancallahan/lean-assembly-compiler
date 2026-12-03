@@ -257,16 +257,21 @@ theorem mem_flat_range {Is : Nat → List UInt64} {m : Nat} {v : UInt64} (h : v 
 /-! ## B's `mkNode` is `v5` -/
 open ParRun in
 /-- **node builder**: `v5` with the fields of a Layer-2 node realises `mkNode` on the arena representation -/
-theorem arena_v5g (h : Buf) (arena vals : List RN) (n : Nat) (t A B : Nat) (sh : Option Sh) (p : Bool) (w : UInt64)
-    (hA : ArenaRep h arena vals) (hn : n ≤ vals.length) (hl : 147520 ≤ h.length) (hz : arena.length < 16384)
+theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n : Nat) (t A B : Nat) (sh : Option Sh) (p : Bool) (w : UInt64)
+    (hA : ArenaRepI h arena vals I) (hn : n ≤ vals.length) (hl : 147520 ≤ h.length) (hz : arena.length < 16384)
     (hJ : vals.length - n < 4096) (hw : ShOpt h w sh) (ht : t < 2 ^ 64) (hab : t ≠ 2 → t ≠ 5 → A < 2 ^ 64 ∧ B < 2 ^ 64) :
     let nd := RN.mk t A B sh p (vals.take n).reverse
     let h' := v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (if p then 1 else 0) n.toUInt64
-    h'.length = h.length ∧ ShTabAgree h h' ∧ ArenaRep h' (arena ++ [nd]) (nd :: vals.drop n) ∧
+    h'.length = h.length ∧ ShTabAgree h h' ∧
+    (∃ I', ArenaRepI h' (arena ++ [nd]) (nd :: vals.drop n) I' ∧ (∀ u, u < arena.length → I' u = I u) ∧
+      I' arena.length = bget h 9 :: ((List.range n).map fun i => I (opAt h (vals.length - n + i)).toNat).flatten) ∧
     (∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget h' i = bget h i) ∧
-    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop 184384 = h.drop 184384 := by
+    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop 184384 = h.drop 184384 ∧
+    fld h' (bget h 9) 5 = opAt h (vals.length - n) ∧
+    (∀ i, i + 1 < n → fld h' (opAt h (vals.length - n + i)) 7 = opAt h (vals.length - n + i + 1)) ∧
+    opAt h' (vals.length - n) = bget h 9 ∧ (∀ q, q < vals.length - n → opAt h' q = opAt h q) := by
   intro nd h'
-  obtain ⟨h9, hal, h8, hvl, I, hI, hR, hD, hX⟩ := hA
+  obtain ⟨h9, hal, h8, hvl, hI, hR, hD, hX⟩ := hA
   have en : n.toUInt64.toNat = n := by simp; omega
   have J := vals.length - n
   have hb9 : (bget h 9).toNat < 16384 := by omega
@@ -373,7 +378,7 @@ theorem arena_v5g (h : Buf) (arena vals : List RN) (n : Nat) (t A B : Nat) (sh :
   let I' : Nat → List UInt64 := fun u => if u < arena.length then I u else bget h 9 :: ids
   have hz9 : (bget h 9).toNat = arena.length := h9
   have ez : (opAt h' (vals.length - n)) = bget h 9 := Eop
-  refine ⟨EL, shtab, ⟨?_, by simp; omega, ?_, by simp; omega, I', ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨EL, shtab, ⟨I', ⟨?_, by simp; omega, ?_, by simp; omega, ?_, ?_, ?_, ?_⟩, fun u hu => by simp [I', hu], by simp [I', ids]⟩, ?_, ?_, ED, F5, Elink, Eop, opKeep⟩
   · rw [E9, tn_add _ _ (by simp; omega)]; simp; omega
   · rw [E8, tn_add _ _ (by simp; omega)]; simp; omega
   · intro u hu
@@ -452,6 +457,19 @@ theorem arena_v5g (h : Buf) (arena vals : List RN) (n : Nat) (t A B : Nat) (sh :
     exact EU i a2 a3 (by omega) (Or.inl (by rw [h9]; omega)) (fun k hk => by have := (rootAt k (by omega)).1; omega)
   · intro i a1
     exact EU i (by omega) (by omega) (by omega) (Or.inr (by rw [h9]; omega)) (fun k hk => by have := (rootAt k (by omega)).1; omega)
-  · exact ED
+
+open ParRun in
+/-- **node builder**: `v5` with the fields of a Layer-2 node realises `mkNode` on the arena representation -/
+theorem arena_v5g (h : Buf) (arena vals : List RN) (n : Nat) (t A B : Nat) (sh : Option Sh) (p : Bool) (w : UInt64)
+    (hA : ArenaRep h arena vals) (hn : n ≤ vals.length) (hl : 147520 ≤ h.length) (hz : arena.length < 16384)
+    (hJ : vals.length - n < 4096) (hw : ShOpt h w sh) (ht : t < 2 ^ 64) (hab : t ≠ 2 → t ≠ 5 → A < 2 ^ 64 ∧ B < 2 ^ 64) :
+    let nd := RN.mk t A B sh p (vals.take n).reverse
+    let h' := v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (if p then 1 else 0) n.toUInt64
+    h'.length = h.length ∧ ShTabAgree h h' ∧ ArenaRep h' (arena ++ [nd]) (nd :: vals.drop n) ∧
+    (∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget h' i = bget h i) ∧
+    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop 184384 = h.drop 184384 := by
+  obtain ⟨I, hI⟩ := hA.exI
+  obtain ⟨L, S, ⟨I', hI', _, _⟩, c1, c2, d, _⟩ := arena_v5gI h arena vals I n t A B sh p w hI hn hl hz hJ hw ht hab
+  exact ⟨L, S, hI'.rep, c1, c2, d⟩
 
 end ParInv
