@@ -156,6 +156,52 @@ theorem svLF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
 end
 end
 
+theorem decE_zero_toNat {env : Env} (h : ¬ env 0 = 0) : (decE env 0).toNat = (env 0).toNat - 1 := by
+  simp only [decE, if_true]
+  have : (env 0).toNat ≠ 0 := fun e => h (UInt64.toNat_inj.1 (by simpa using e))
+  rw [UInt64.toNat_sub_of_le _ _ (by
+    rw [UInt64.le_iff_toNat_le]; simp; omega)]
+  simp
+
+/-- **the loop**: entries agreeing below `k` and on self-calls of fuel below `N` run a `SelfOK` loop alike from any
+fuel slot ≤ `N` -/
+theorem loopGoF_self (K : SC) (k p sp : Nat) {fA fB : Nat → SemDX} {z s : Nd} (hz : callsLt k z = true)
+    (hs : selfOkS k s = true) (ho : ∀ i < k, fA i = fB i) (N : Nat)
+    (hk : ∀ m < N, ∀ rest sp H, fA k (UInt64.ofNat m :: rest) sp H = fB k (UInt64.ofNat m :: rest) sp H) :
+    ∀ n env H, (env 0).toNat ≤ N →
+      loopGoF p (stF K fA z) (stF K fA s) sp n env H = loopGoF p (stF K fB z) (stF K fB s) sp n env H := by
+  intro n
+  induction n with
+  | zero =>
+    intro env H _
+    rw [loopGoF, loopGoF, stF_lt K k ho z hz]
+  | succ n ih =>
+    intro env H hN
+    rw [loopGoF, loopGoF]
+    split
+    · rw [stF_lt K k ho z hz]
+    · rename_i h0
+      have hd := decE_zero_toNat h0
+      have hpos : 0 < (env 0).toNat := by
+        rcases Nat.eq_zero_or_pos (env 0).toNat with e | e
+        · exact absurd (UInt64.toNat_inj.1 (by simpa using e)) h0
+        · exact e
+      have hw : decE env 0 = UInt64.ofNat ((env 0).toNat - 1) := by
+        rw [← hd]; simp
+      rw [stF_self K k ho (w := decE env 0) (fun rest sp' H' => by
+        rw [hw]; exact hk _ (by omega) rest sp' H') s (decE env) hs rfl]
+      simp only [Except.bind]
+      cases hr : stF K fB s (decE env) sp H with
+      | error e => rfl
+      | ok r =>
+        dsimp only
+        split
+        · rfl
+        · rename_i st _
+          apply ih
+          simp only [setW]; rw [if_neg (by omega)]; omega
+
+#print axioms loopGoF_self
 #print axioms svF_self
 #print axioms svF_lt
 end Templates
