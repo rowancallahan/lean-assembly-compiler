@@ -1320,9 +1320,10 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
     rcases hrest : emitAllL ds (j + 1) ns as st1 with _ | o2 <;> rw [hrest] at he <;> simp only at he
     · cases he
     simp at he; subst he
-    have hthis := def_ok (P := P) (κ := κ) (ms := ms) hin hd (annot_erase _ _ _ _ ha) hed (hlk _ t _ (by simp))
-    have hd' : DefsHyp P ⟨inp, κ, ms ++ [defMean inp κ ms da]⟩ ds := by
-      intro i f d hf hdd ws r vs hfr hA
+    -- one more entry `g` (at index j = this def) meeting def j's contract
+    have ext : ∀ g : List W → Except Stop (List W), (∀ ws r vs, g ws = .ok r → ArgsR inp di.params vs ws →
+        ∃ v, EvCall P (nameS di.name) vs v ∧ R di.res v r) → DefsHyp P ⟨inp, κ, ms ++ [g]⟩ ds := by
+      intro g hg i f d hf hdd ws r vs hfr hA
       simp only at hf
       by_cases hij : i < ms.length
       · rw [List.getElem?_append_left hij] at hf; exact hd i f d hf hdd ws r vs hfr hA
@@ -1331,7 +1332,19 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
         subst hi
         rw [List.getElem?_append_right (by omega)] at hf; simp at hf; subst hf
         rw [hl, hdi] at hdd; cases hdd
-        exact hthis ws r vs hfr hA
+        exact hg ws r vs hfr hA
+    -- G5: def j at every self-call depth (depth 0: the self entry answers `cap`, never `.ok`)
+    have hR : ∀ jj ws r vs, defMeanR inp κ ms da jj ws = .ok r → ArgsR inp di.params vs ws →
+        ∃ v, EvCall P (nameS di.name) vs v ∧ R di.res v r := by
+      intro jj
+      induction jj with
+      | zero =>
+        exact def_ok (P := P) (κ := κ) hin (ext _ fun _ _ _ h => by cases h) (annot_erase _ _ _ _ ha) hed
+          (hlk _ t _ (by simp))
+      | succ jj ih =>
+        exact def_ok (P := P) (κ := κ) hin (ext _ ih) (annot_erase _ _ _ _ ha) hed (hlk _ t _ (by simp))
+    have hd' : DefsHyp P ⟨inp, κ, ms ++ [defMeanX inp κ ms da]⟩ ds :=
+      ext _ fun ws r vs h hA => hR (depthOf ws) ws r vs h hA
     obtain ⟨h1, h2⟩ := prog_inv hin as ns (j + 1) _ st1 o2 hrest (fun n t v h => hlk n t v (by simp [h])) (by simp [hl]) hd'
     simp only [means]
     exact ⟨by rw [h1]; simp; omega, h2⟩
