@@ -437,29 +437,21 @@ theorem getElem?_name_ne {o : List (String × X × X)} (hnd : (o.map (·.1)).Nod
   have := hnd.eq_of_getElem?_eq (i := i) (j := j) (by simpa using hlen) (by simp [List.getElem?_map, hi, hj, heq])
   omega
 
-/-- every def the front end emits is a `D` line of `emitDef` on some annotated body; when that body is a loop, its zero
-arm has no CONTINUE (`noCont z`) and no self-call, and the emitted value `v` does not mention the fuel in either loop
-body. -/
-theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∃ (ds : List DefI) (di : DefI) (nat : Nat → Bool) (b : Na),
-      emitDef ds nat di b = some (ty, v) ∧
-      ∀ z s : Na, b = .loop z s → noCont z = true ∧
-        ∃ zx sx, v = lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
-          .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
-        mentions ((binders 0 di.params []).length - 1) zx = false ∧
-        mentions (binders 0 di.params []).length sx = false := by
-  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
-  intro j n ty v hj
-  have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)) (as.map (·.nres)))) as (sideLets toks, sideNils toks) = some o := he
+/-- the top-level table: def `j`'s annotated body is a `D` line of `emitDef`; when it is a loop, its zero arm has no
+CONTINUE and no self-call (`ncs` in the def's own `Cx`) -/
+theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : List (List Nat)} {st : Sd}
+    {o : List (String × X × X)}
+    (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as))
+    (he' : emitAllL ds 0 ns as st = some o) (hnd : (o.map (·.1)).Nodup) :
+    ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+      emitDef ds nat di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
+        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) z = true := by
+  intro j hjl
   obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
-  have hjl : j < as.length := by
-    have := (List.getElem?_eq_some_iff.1 hj).1; omega
   obtain ⟨di, ty', v', nat, b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
     emitAllL_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
-  rw [hj] at e2
-  simp only [Option.some.injEq, Prod.mk.injEq] at e2
-  obtain ⟨hn, rfl, rfl⟩ := e2
-  refine ⟨ds, di, nat, b, e3, fun z s hb => ?_⟩
+  simp only [Nat.zero_add] at e1
+  refine ⟨di, ty', v', nat, b, e1, e2, e3, fun z s hb => ?_⟩
   have hz := e4 z s hb
   subst hb
   have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd j da hda
@@ -476,10 +468,34 @@ theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emit
     obtain ⟨d', ty2, v2, nat2, b2, f1, f2, f3⟩ := hsp i hil
     simp only [Nat.zero_add] at f1
     rw [hd] at f1; cases f1
-    have := getElem?_name_ne hnd hi f2 hj
-    rw [hn] at this
-    exact this
-  exact ⟨hz, emitDef_noFuel e3 (ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res
-      (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt)⟩
+    exact getElem?_name_ne hnd hi f2 e2
+  exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res
+      (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt⟩
+
+/-- every def the front end emits is a `D` line of `emitDef` on some annotated body; when that body is a loop, its zero
+arm has no CONTINUE (`noCont z`) and no self-call, and the emitted value `v` does not mention the fuel in either loop
+body. -/
+theorem emitXs_noFuel {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+    ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∃ (ds : List DefI) (di : DefI) (nat : Nat → Bool) (b : Na),
+      emitDef ds nat di b = some (ty, v) ∧
+      ∀ z s : Na, b = .loop z s → noCont z = true ∧
+        ∃ zx sx, v = lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
+          .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
+        mentions ((binders 0 di.params []).length - 1) zx = false ∧
+        mentions (binders 0 di.params []).length sx = false := by
+  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  intro j n ty v hj
+  have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)) (as.map (·.nres)))) as (sideLets toks, sideNils toks) = some o := he
+  obtain ⟨hl, -⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
+  have hjl : j < as.length := by
+    have := (List.getElem?_eq_some_iff.1 hj).1; omega
+  obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4⟩ := emitAllL_ncs hpd he' hnd j hjl
+  rw [hj] at e2
+  simp only [Option.some.injEq, Prod.mk.injEq] at e2
+  obtain ⟨-, rfl, rfl⟩ := e2
+  refine ⟨ds, di, nat, b, e3, fun z s hb => ?_⟩
+  obtain ⟨hz, hc⟩ := e4 z s hb
+  subst hb
+  exact ⟨hz, emitDef_noFuel e3 hc⟩
 
 end Bridge.Gen.NoContZ
