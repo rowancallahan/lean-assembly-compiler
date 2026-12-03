@@ -1555,6 +1555,24 @@ Compiling nk needs `compileNano = some`, and C's ownership stage `o41` REJECTS n
 * op 10: `n47 … s v 0` read `s` after `c40 … s …` consumed it. The `let m` now comes before `let r`.
 Pinned reads such as `m32 s ht na c 11 v (bget s (3*g+2))` and `c40 et cb vb s ht na c (bget s …) (bget s …)` are fine.
 
+**HANDOFF (DEPFREE-10 → next): M3c, infer of literals (not started; design first).**
+* The arena's `lit` node (tag 17) has `[17, lit index, 0]`, and only the Lean-side `lits` list knows nat vs str.
+  nk needs a kind word. Options:
+  - (a) field 2 = kind (0 nat, 1 str). This touches ExprArena/ExprEnc's `lit` clause and the interning invariants
+    (HC/Ord), so it is a broad change;
+  - (b) a separate `lk` buffer indexed by lit id, plus a relation `lk[i] = kind (lits[i])`, threaded like `pt`.
+    This is local to KR.
+  Recommend (b).
+* Global words: add a `gw` buffer, `GRel`-style, holding `[natLit, strLit, natName id or U, stringName id or U]`.
+  KR then gains `GRel gw fe.find?` plus the two name-id facts.
+* Op 7, t = 17: if the word is 1, build `const natName []`. The empty level list is node tag 9, so this is
+  `m32 … 9 0 0`, then `m32 … 8 id lnil`. Then memo (op 8). If the word is 0, return `U` (con-leche throws).
+* The forallE/lam telescopes need `instListRevM` (bulk instantiate, M2's `x34`-style) and a domain loop. Each step
+  is infer, then whnf, then a sort check. These are G5 self-calls, then a fold of `imax` with the PropWhen check
+  (`inferPisOutI`). This is a larger slice.
+* Keep k48 ownership-clean: never use `a` after it is destructured, and do reads before the call that consumes the
+  buffer.
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
