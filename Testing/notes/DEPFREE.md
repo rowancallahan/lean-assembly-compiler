@@ -1206,6 +1206,70 @@ proofs 2,047 (Mk 119, ExprInternPf 785, ILPInternPf 467, ILPInternPf2 676), test
    Tests (each about 2–5 min): `lake env lean Depfree/DiffIntern.lean`, `lake env lean Depfree/SubsetCheck.lean`.
    Run Lean under `ulimit -v 12000000` while experimenting.
 
+#### M3b: environment tables (2026-12-03, DEPFREE-7): COMPLETE
+
+Commits 9c2dfd7, ed7ca00 (slice 1), 9661d9b (2a), 5d27143 (2b), 14be9b9 (3). Files: `EnvTab.lean` (nk, 159 lines),
+`EnvTabPf.lean` (proofs, 997 lines), `DiffEnv.lean` (test, 403 lines). Standard axioms, no sorry; `lake build
+Depfree` green; `emitXs` ACCEPTS through `e46`.
+
+**Layout (nk).** Name ids index two tables into one record buffer `cb` (`cb[0]` is a pad word, so 0 = absent):
+* `et[id]` = record offset of the constant named `id`; `pt[T]` = record offset of `projTableName T` (by STRUCTURE id).
+* Record at `o`: `[kind, counter, nLP, lp ids…, type node, kind fields…]`; visible iff `counter < vb` (FEnv's
+  `visibleBelow`). Kind fields from `p = o + 4 + nLP` (`g40 cb o k` reads field `k`):
+  defn `[value, hint code, height]`; ctor `[numParams, numFields]`; ind `[eta, etaCtor id, etaParams, etaFields,
+  unitlike, unitParams]` (only what CoreC reads); rec `[majorIdx, rulePrefix, nRules]` + 11-word rules `[ctor id,
+  nfields, ctorParams, fire, k, eta, compareParams, rhs, lvls node, nPins, pins offset]`; proj table `[numParams, ctor
+  id, numFields, structSort node, off, structName id, nBodies, nGuards, bodies…, guards…]`.
+
+**Accessors and theorems** (each against an abstract lookup `F : Name → Option ConstantInfo`, instantiated with
+`fe.find?`; the `…F` twins are `rfl`-equal to con-leche's: `findProj_eq`, `natLit_eq`, `isCtorApp_eq`, …):
+
+| nk | con-leche | theorem |
+|---|---|---|
+| `f38` | `FEnv.find?` | `f38_ok` (0 iff absent/invisible, else `HdAt`) |
+| `c39` (via `i39`, `k38`, `u38`, `x37`) | `constTyAtM`'s value | `c39_ok`, `c39_ok'` (`Expr.instLevelParams` form) |
+| `c40` | `constValAtM` | `c40_ok` |
+| `r41`, `c41` | `ruleRhsAtM` (first rule by ctor) | `r41_ok`, `c41_ok` |
+| `n43` | `natOpStoredF` | `n43_ok` |
+| `p42` | `findProj?` | `p42_ok` |
+| `t44` | `towerSlotsAllF` (O(1)) | `t44_ok` |
+| `h45`, `a45` | `getAppFn`, `getAppArgs` (reversed) | `h45_run`, `a45_run` |
+| `d46`, `i46`, `k46`, `u46`, `e46` | head record; `isCtorAppC`, `headHintC`, `unfoldableHeadC`, `etaCtorShapeC` | `d46_ok`, `i46_ok`, … |
+
+Specs: `EnvRel` (et/cb; `HdAt` = header + `KdAt` kind fields + `RuleAt`/`FireAt`), `ProjRel` (pt), `GRel` (the two
+literal guards `natLitSupportedF`/`strLitSupportedF` as environment-level words: computing them is M4's, when nk
+builds the tables). All relations are monotone in the arena (`EnvRel.mono`, `ProjRel.mono`).
+
+**Findings.**
+* `constTyAtM` does NOT check `us.length = levelParams.length` at most CoreC call sites, and `Level.subst.go` ZIPS.
+  The first nk version gave up on a mismatch (19,756 give-ups in the diff). nk now truncates both lists to the shorter
+  one; exact by `go_take` + `ilp_cong` (instantiateLevelParams depends on `(ks, us)` only through `subst.go`).
+* `RecRule.compareParams` is a derived function (field `paramsBlind`); nk stores the derived bit.
+* UInt64 wrap: `e46` compares `args.length` with `numParams + numFields`; nk gives up unless both are `< 2^32`.
+
+**Diff** (`DiffEnv.diff 1500`: random environments of all kinds, a projection table or two, random level params,
+hints, rules incl. `.nested` fires, random visibility bound; every stored field read back; accessors compared with
+con-leche's own functions run by `#eval`): **454,190 agree, 0 differ, 0 give-ups** (about 3 min).
+
+**Deferred to M3d** (they need `projFnName` ids, resp. level `isEquiv` through `fireOk`): `recSlotsAllF`,
+`andRescueSlotsF`. Also for M3c: the `constTyAt`/`constValAt`/`ruleRhsAt` MEMOS are not kept (pure; nk recomputes,
+per the M3 plan).
+
+**Cost:** about 5 h including container setup (toolchain download, first build 2 min).
+
+**HANDOFF (DEPFREE-7 → next, 2026-12-03).**
+1. M3a and M3b are COMPLETE (head 14be9b9 + this note). STOP before M3c: it waits on the owner's (A)/(B) choice
+   (explicit-stack knot vs G5 recursion), which the coordinator will relay.
+2. M3c will call: `d46` + `g40` for head data, `c39`/`c40`/`c41` for constant instances (pass `AJ`, `EnvRel`, `LsIn`
+   of the `const` node's level list), `a45` for spines, `p42` + `g40 cb o (8 + i)` / `(8 + nBodies + i)` for a
+   projection entry's body / guard.
+3. Still pending, HALT's: the rc3 front-end certificate; `NK_FILES` now also needs `EnvTab` (nk region `f38`…`e46`).
+4. Build/tests: `cd bridge && lake build Depfree`; `lake env lean Depfree/DiffEnv.lean` (3 min);
+   `lake env lean Depfree/SubsetCheck.lean`. Proof-writing lessons this session: state a kind test as
+   `(bget cb f == c) = true` with `c : UInt64` (`kind_t`/`kind_f`), so `if_pos`/`if_neg` match the literal
+   syntactically; `rcases` alternatives inside a tuple need parentheses; `dsimp only` after `unfold` to zeta the
+   `let`s, then `generalize` each literal-fuel call before splitting (never let it reach defeq).
+
 ### M1 design note: no general recursion in nano's subset (2026-11-30)
 
 **The constraint.**
