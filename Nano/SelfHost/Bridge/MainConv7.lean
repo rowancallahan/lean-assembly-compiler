@@ -45,77 +45,119 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
       have hda := dA_get ds n (by omega)
       have hsn : n < sigs.length := by omega
       obtain ⟨t1, t2, t3, t4⟩ := hts n ds[n] sigs[n] (List.getElem?_eq_getElem _) (List.getElem?_eq_getElem _)
-      -- the def's context
-      have hCR : CallR ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n) :=
-        (fun i P' R' hp hr => by
-          have hi : i < n := by rw [← hl1]; exact (List.getElem?_eq_some_iff.1 hp).1
-          obtain ⟨R0, h0, -, -, hp0, f, hf, hdr, -⟩ := hall i hi
-          simp only at hp hr; rw [hp] at hp0; cases hp0; rw [hr] at h0; cases h0
-          refine ⟨f, by simp only; rw [List.getElem?_take_of_lt hi]; exact hf, fun sg' hs => ?_⟩
-          rw [List.getElem?_take_of_lt hi] at hs
-          have : sigs.getD i ([], []) = sg' := by simp [List.getD_eq_getElem?_getD, hs]
-          rw [this] at hdr
-          have hfs : (scAt P ds n).fs i = semAt P ds i := by simp [scAt, hi]
-          rw [hfs]; exact hdr)
-      have hCE : CallEx ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n) :=
-        (fun i P' R' hp hr => by
-          have hi : i < n := by rw [← hl1]; exact (List.getElem?_eq_some_iff.1 hp).1
-          obtain ⟨R0, h0, -, -, hp0, f, hf, -, hdr⟩ := hall i hi
-          simp only at hp hr; rw [hp] at hp0; cases hp0; rw [hr] at h0; cases h0
-          refine ⟨f, by simp only; rw [List.getElem?_take_of_lt hi]; exact hf, fun sg' hs => ?_⟩
-          rw [List.getElem?_take_of_lt hi] at hs
-          have : sigs.getD i ([], []) = sg' := by simp [List.getD_eq_getElem?_getD, hs]
-          rw [this] at hdr
-          have hfs : (scAt P ds n).fs i = semAt P ds i := by simp [scAt, hi]
-          rw [hfs]; exact hdr)
-      have hFMn : ∀ i args, Mo ((scAt P ds n).fs i args) := fun i a => by
-        simp only [scAt]; split
-        · exact semAt_mo P ds i a
-        · exact fun _ _ _ _ h => by simp [dflt] at h
-      have hDR := def_ok ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n)
-        (fun i R' sg' hr hs => by
-          have hi : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hr).1
+      -- G5: the def's context at self-call depth j: self entry `f` (Sem) / `g` (E) meeting the def's own contracts
+      have hpl : ps.length = rs.length := by rw [hl1, hl2]
+      have hmn : ((means inp P.κ [] ds).take n).length = n := by
+        rw [List.length_take, means_len]; simp; omega
+      have hDt : sigs.take (n + 1) = sigs.take n ++ [sigs[n]] := List.take_succ_eq_append_getElem hsn
+      have hT1 : TyDef (sigs.take n ++ [sigs[n]]) ds[n] sigs[n] := hDt ▸ ⟨t1, t2, t3, t4⟩
+      let oc : OwnSpec.Cx := ({ ps, rs, K, npw := ds[n].npw } : OwnSpec.Cx).view R
+      let Kg := fun g => scW P ds n (fun i => if _h : i < n then semAt P ds i else dflt) g
+      let cxf := fun (f : List W → Except Stop (List W)) => (⟨inp, P.κ, (means inp P.κ [] ds).take n ++ [f]⟩ : Ctx)
+      have hRs : RsOK oc (sigs.take (n + 1)) := ⟨rfl, fun i R' sg' hr hs => by
+        simp only [oc, OwnSpec.Cx.view] at hr
+        rcases Nat.lt_or_ge i n with hi | hi
+        · rw [List.getElem?_append_left (by omega)] at hr
           obtain ⟨R0, h0, -, hl0, -⟩ := hall i hi
-          simp only at hr; rw [hr] at h0; cases h0
-          rw [List.getElem?_take_of_lt hi] at hs
+          rw [hr] at h0; cases h0
+          rw [List.getElem?_take_of_lt (by omega)] at hs
           obtain ⟨-, -, t3', -⟩ := hts i (dA ds i) sg' (by rw [dA_get ds i (by omega)]; exact List.getElem?_eq_getElem _) hs
-          omega)
-        (fun R' hR' x hx => by
-          obtain ⟨i, hi⟩ := List.getElem?_of_mem hR'
+          omega
+        · have hin : i = n := by have := (List.getElem?_eq_some_iff.1 hr).1; simp at this; omega
+          subst hin
+          rw [List.getElem?_append_right (by omega)] at hr; simp [hl2] at hr; subst hr
+          rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem hsn] at hs; cases hs
+          omega⟩
+      have hW : RsW oc := ⟨rfl, fun R' hR' x hx => by
+        simp only [oc, OwnSpec.Cx.view, List.mem_append, List.mem_singleton] at hR'
+        rcases hR' with hR' | rfl
+        · obtain ⟨i, hi⟩ := List.getElem?_of_mem hR'
           have hi' : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hi).1
           obtain ⟨R0, h0, h01, -⟩ := hall i hi'
-          rw [hi] at h0; cases h0; exact h01 x hx)
-        ⟨rfl, by simp [scAt, hc29], by simp [scAt, hinp], hil⟩
-        hCR
-        (ctxOK_take hC n)
-        (fun s => by
-          rw [List.getD_eq_getElem?_getD]
-          cases h : K[s]? with
-          | none => simp
-          | some k => exact hK2 K hKmem k (List.mem_of_getElem? h))
-        ds[n] sigs[n] R ⟨t1, t2, t3, t4⟩ hd rfl (by simp only [scAt, hda]; try rfl)
-      have hDE := def_ex ⟨inp, P.κ, (means inp P.κ [] ds).take n⟩ (scAt P ds n) ⟨ps, rs, K, ds[n].npw⟩ (sigs.take n)
-        (fun i R' sg' hr hs => by
-          have hi : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hr).1
-          obtain ⟨R0, h0, -, hl0, -⟩ := hall i hi
-          simp only at hr; rw [hr] at h0; cases h0
-          rw [List.getElem?_take_of_lt hi] at hs
-          obtain ⟨-, -, t3', -⟩ := hts i (dA ds i) sg' (by rw [dA_get ds i (by omega)]; exact List.getElem?_eq_getElem _) hs
-          omega)
-        (fun R' hR' x hx => by
-          obtain ⟨i, hi⟩ := List.getElem?_of_mem hR'
-          have hi' : i < n := by rw [← hl2]; exact (List.getElem?_eq_some_iff.1 hi).1
-          obtain ⟨R0, h0, h01, -⟩ := hall i hi'
-          rw [hi] at h0; cases h0; exact h01 x hx)
-        ⟨rfl, by simp [scAt, hc29], by simp [scAt, hinp], hil⟩
-        hCR hCE hFMn (by simpa [scAt] using hκ)
-        (ctxOK_take hC n)
-        (fun s => by
-          rw [List.getD_eq_getElem?_getD]
-          cases h : K[s]? with
-          | none => simp
-          | some k => exact hK2 K hKmem k (List.mem_of_getElem? h))
-        ds[n] sigs[n] R ⟨t1, t2, t3, t4⟩ hd rfl (by simp only [scAt, hda]; try rfl)
+          rw [hi] at h0; cases h0; exact h01 x hx
+        · exact hR1 x hx⟩
+      have hK2' : ∀ s, oc.K.getD s 0 ≤ 2 := fun s => by
+        show K.getD s 0 ≤ 2
+        rw [List.getD_eq_getElem?_getD]
+        cases h : K[s]? with
+        | none => simp
+        | some k => exact hK2 K hKmem k (List.mem_of_getElem? h)
+      -- the callee entries of `oc`: below n from `hall`, n itself = (f, g)
+      have callee : ∀ (f : List W → Except Stop (List W)) (g : SemD) (i : Nat) P' R', oc.ps[i]? = some P' →
+          oc.rs[i]? = some R' → ∃ f', (cxf f).defs[i]? = some f' ∧ ((i < n ∧ ∃ R0, rs[i]? = some R0 ∧ R' = R0 ∧
+            P' = (Ks.getD i []).take (dA ds i).npw ∧ (means inp P.κ [] ds)[i]? = some f' ∧ (Kg g).fs i = semAt P ds i) ∨
+            (i = n ∧ P' = K.take ds[n].npw ∧ R' = R ∧ f' = f ∧ (Kg g).fs i = g)) := by
+        intro f g i P' R' hp hr
+        simp only [oc, OwnSpec.Cx.view] at hp hr
+        rcases Nat.lt_or_ge i n with hi | hi
+        · rw [List.getElem?_append_left (by omega)] at hp hr
+          obtain ⟨R0, h0, -, -, hp0, f', hf', -⟩ := hall i hi
+          rw [hp] at hp0; cases hp0
+          refine ⟨f', by simp only [cxf]; rw [List.getElem?_append_left (by omega), List.getElem?_take_of_lt hi]; exact hf',
+            .inl ⟨hi, R0, h0, by rw [hr] at h0; cases h0; rfl, rfl, hf', by simp [Kg, scW, hi]⟩⟩
+        · have hin : i = n := by have := (List.getElem?_eq_some_iff.1 hr).1; simp at this; omega
+          subst hin
+          rw [List.getElem?_append_right (by omega)] at hp hr; simp [hl1] at hp; simp [hl2] at hr
+          exact ⟨f, by simp only [cxf]; rw [List.getElem?_append_right (by omega)]; simp [hmn],
+            .inr ⟨rfl, hp.symm, hr.symm, rfl, by simp [Kg, scW]⟩⟩
+      have step : ∀ (f : List W → Except Stop (List W)) (g : SemD), Resp f sigs[n] → (∀ a, Mo (g a)) →
+          DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R f g → DefEx P.hb P.κ sigs[n].1 (K.take ds[n].npw) f g →
+          DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R
+            (defMean inp P.κ ((means inp P.κ [] ds).take n ++ [f]) ds[n])
+            (defS (dA ds n).npw (dA ds n).nslots (sv (Kg g) (dA ds n).body)) ∧
+          DefEx P.hb P.κ sigs[n].1 (K.take ds[n].npw)
+            (defMean inp P.κ ((means inp P.κ [] ds).take n ++ [f]) ds[n])
+            (defS (dA ds n).npw (dA ds n).nslots (sv (Kg g) (dA ds n).body)) := by
+        intro f g hf hgm hfr hfe
+        have hCR : CallR (cxf f) (Kg g) oc (sigs.take (n + 1)) := fun i P' R' hp hr => by
+          obtain ⟨f', hf', hc⟩ := callee f g i P' R' hp hr
+          refine ⟨f', hf', fun sg' hs => ?_⟩
+          rcases hc with ⟨hi, R0, h0, rfl, rfl, hmf, hfs⟩ | ⟨rfl, rfl, rfl, rfl, hfs⟩
+          · obtain ⟨R1, h1, -, -, -, f1, hf1, hdr, -⟩ := hall i hi
+            rw [h0] at h1; cases h1; rw [hmf] at hf1; cases hf1
+            rw [List.getElem?_take_of_lt (by omega)] at hs
+            have : sigs.getD i ([], []) = sg' := by simp [List.getD_eq_getElem?_getD, hs]
+            rw [this] at hdr; rw [hfs]; exact hdr
+          · rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem hsn] at hs; cases hs
+            rw [hfs]; exact hfr
+        have hCE : CallEx (cxf f) (Kg g) oc (sigs.take (n + 1)) := fun i P' R' hp hr => by
+          obtain ⟨f', hf', hc⟩ := callee f g i P' R' hp hr
+          refine ⟨f', hf', fun sg' hs => ?_⟩
+          rcases hc with ⟨hi, R0, h0, rfl, rfl, hmf, hfs⟩ | ⟨rfl, rfl, rfl, rfl, hfs⟩
+          · obtain ⟨R1, h1, -, -, -, f1, hf1, -, hde⟩ := hall i hi
+            rw [h0] at h1; cases h1; rw [hmf] at hf1; cases hf1
+            rw [List.getElem?_take_of_lt (by omega)] at hs
+            have : sigs.getD i ([], []) = sg' := by simp [List.getD_eq_getElem?_getD, hs]
+            rw [this] at hde; rw [hfs]; exact hde
+          · rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem hsn] at hs; cases hs
+            rw [hfs]; exact hfe
+        have hFMn : ∀ i args, Mo ((Kg g).fs i args) := fun i a => by
+          simp only [Kg, scW]
+          split
+          · exact semAt_mo P ds i a
+          · split
+            · exact hgm a
+            · exact dflt_mo a
+        have hX : CtxR (cxf f) (Kg g) := ⟨rfl, by simp [Kg, cxf, scW, hc29], by simp [Kg, cxf, scW, hinp], hil⟩
+        have hC' : CtxOK (cxf f) (sigs.take (n + 1)) := hDt ▸ ctx_snoc (ctxOK_take hC n) hf
+        have hDR := def_ok (cxf f) (Kg g) oc (sigs.take (n + 1)) hRs hW hX hCR hC' hK2' ds[n] sigs[n] R ps rs hpl
+          ⟨t1, t2, t3, t4⟩ hd rfl (by simp only [Kg, scW, hda])
+        have hDE := def_ex (cxf f) (Kg g) oc (sigs.take (n + 1)) hRs hW hX hCR hCE hFMn (by simpa [Kg, scW] using hκ) hC'
+          hK2' ds[n] sigs[n] R ⟨t1, t2, t3, t4⟩ ps rs hpl hd rfl (by simp only [Kg, scW, hda])
+        rw [← hda] at hDR hDE ⊢; exact ⟨hDR, hDE⟩
+      have hJ : ∀ j, DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R
+            (defMeanR inp P.κ ((means inp P.κ [] ds).take n) ds[n] j) (semAtD P ds n j) ∧
+          DefEx P.hb P.κ sigs[n].1 (K.take ds[n].npw)
+            (defMeanR inp P.κ ((means inp P.κ [] ds).take n) ds[n] j) (semAtD P ds n j) := by
+        intro j
+        induction j with
+        | zero =>
+          rw [defMeanR, semAtD_zero]
+          exact step _ dflt (resp_cap _) dflt_mo (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [dflt] at h)
+            (fun _ _ _ _ _ _ _ _ _ _ h => by cases h)
+        | succ j ih =>
+          rw [defMeanR, semAtD_succ]
+          exact step _ _ (defMeanR_ok (ctxOK_take hC n) hT1 j) (semAtD_mo P ds n j) ih.1 ih.2
       refine ⟨ps ++ [K.take ds[n].npw], rs ++ [R], by simp [hl1], by simp [hl2], ?_, fun i hi => ?_⟩
       · have e1 : Ks.drop (n + 1) = Ks' := by
           have := congrArg List.tail hK; simpa [List.tail_drop] using this
@@ -130,9 +172,18 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           have hmg := means_get inp P.κ ds [] i (by omega)
           simp only [List.length_nil, Nat.zero_add] at hmg
           refine ⟨_, hmg, ?_⟩
-          rw [semAt_eq, hda, show sigs.getD i ([], []) = sigs[i] by simp [List.getD_eq_getElem?_getD,
-            List.getElem?_eq_getElem hsn], hKn]
-          exact ⟨hDR, hDE⟩
+          rw [show sigs.getD i ([], []) = sigs[i] by simp [List.getD_eq_getElem?_getD,
+            List.getElem?_eq_getElem hsn], hKn, hda]
+          refine ⟨fun σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs => ?_, fun σ args ws H res a1 a2 a3 a4 a5 hf => ?_⟩
+          · rw [semAt_eq, hda] at hs
+            have hdep := depth_match (σ := σ) (P := K.take ds[i].npw) ⟨t1, t2, t3, t4⟩ a4 a5
+            simp only [defMeanX, hdep]
+            exact (hJ _).1 σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs
+          · have hdep := depth_match (σ := σ) (P := K.take ds[i].npw) ⟨t1, t2, t3, t4⟩ a4 a5
+            simp only [defMeanX, hdep] at hf
+            have E := (hJ _).2 σ args ws H res a1 a2 a3 a4 a5 hf
+            obtain ⟨N, hN⟩ := E
+            exact ⟨N, fun sp h1 h2 => by rw [semAt_eq, hda]; exact hN sp h1 h2⟩
     · simp at hpo
 
 /-- **main, existence**: if `Sem` succeeds, then from any well-formed heap above `hb`, main's E semantics succeeds

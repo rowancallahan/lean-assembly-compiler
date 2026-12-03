@@ -236,4 +236,25 @@ theorem semAt_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (ar
     rw [semAt_eq]; exact hD _ args
 termination_by k => k
 
+/-- G5: def k's semantics at every self-call depth is monotone in the stack bound -/
+theorem semAtD_mo (P : Templates.PC) (ds : List ParSpec.DefA) (k : Nat) : ∀ j a, Mo (semAtD P ds k j a) := by
+  intro j
+  induction j with
+  | zero =>
+    intro a; rw [semAtD_zero]
+    refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+    simp only [scAt, scW]
+    split
+    · exact semAt_mo P ds n b
+    · split <;> exact dflt_mo b
+  | succ j ih =>
+    intro a; rw [semAtD_succ]
+    refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+    simp only [scW]
+    split
+    · exact semAt_mo P ds n b
+    · split
+      · exact ih b
+      · exact dflt_mo b
+
 end NanoMain
