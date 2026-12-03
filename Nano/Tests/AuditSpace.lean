@@ -104,8 +104,11 @@ end
 /-- `semAtF` by structural recursion (kernel-reducible): `tab P ds k n = semAtF P ds n` for `n < k` -/
 def tab (P : Templates.PC) (ds : List DefA) : Nat → Nat → SemDX
   | 0 => fun _ => dfltF
-  | k + 1 => fun n => if n < k then tab P ds k n else
-      defSF (dA ds k).npw (dA ds k).nslots (svS (scAt P ds k) (fun m => if m < k then tab P ds k m else dfltF) (dA ds k).body)
+  | k + 1 => fun n => if n < k then tab P ds k n else fun xs =>
+      -- G5: `semAtF` answers self-calls by depth; at depth 0 (every def of a program without loops) it is the plain body
+      if depthUD (dA ds k) xs = 0 then
+        defSF (dA ds k).npw (dA ds k).nslots (svS (scAt P ds k) (fun m => if m < k then tab P ds k m else dfltF) (dA ds k).body) xs
+      else semAtF P ds k xs
 
 theorem tab_eq (P : Templates.PC) (ds : List DefA) : ∀ k n, n < k → tab P ds k n = semAtF P ds n
   | 0, _, h => absurd h (Nat.not_lt_zero _)
@@ -115,10 +118,13 @@ theorem tab_eq (P : Templates.PC) (ds : List DefA) : ∀ k n, n < k → tab P ds
     · exact tab_eq P ds k n ‹_›
     · have e : n = k := by omega
       subst e
-      rw [semAtF, svS_eq]; congr 2; funext m
-      by_cases hm : m < n
-      · rw [if_pos hm, dif_pos hm, tab_eq P ds n m hm]
-      · rw [if_neg hm, dif_neg hm]
+      funext xs
+      by_cases h0 : depthUD (dA ds n) xs = 0
+      · rw [if_pos h0, semAtF_eq, h0, semAtDF, svS_eq]; congr 3; funext m
+        by_cases hm : m < n
+        · rw [if_pos hm, dif_pos hm, tab_eq P ds n m hm]
+        · rw [if_neg hm, dif_neg hm]
+      · rw [if_neg h0]
 
 def notRoom : Except Fail (List UInt64 × Hp) → Bool
   | .error .room => false
