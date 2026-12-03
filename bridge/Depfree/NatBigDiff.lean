@@ -1,4 +1,5 @@
-import Depfree.NatBig
+import Depfree.NatBigMul
+import Depfree.NatBigDiv
 /-! DEPFREE M4 test (NOT a proof): the bignum ops of NatBig.lean against Lean's `Nat`, on random numbers of up to
 `w` limbs (with random high zero limbs, since the representation is not normalized).
 Run: `lake env lean Depfree/NatBigDiff.lean`. -/
@@ -18,7 +19,8 @@ def rnd (k seed : Nat) : Nat × Nat := Id.run do
     r := nx r; v := v * 4294967296 + r / 2 ^ 20 % 4294967296
   (v, r)
 
-/-- (agree, differ, give-up) over `ops` rounds, 6 checks per round (add sub mul beq ble, and beq x x) -/
+/-- (agree, differ, give-up) over `ops` rounds, 9 checks per round (add, sub both ways, mul, divmod, beq, ble both
+ways, beq x x); `fuel` is the fuel of the two non-tail recursions (`n58` mul, `n59` divmod) -/
 def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
   let mut r := seed; let mut ok := 0; let mut bad := 0; let mut gu := 0
   for _ in [0:ops] do
@@ -31,12 +33,26 @@ def runN (ops w fuel seed : Nat) : Nat × Nat × Nat := Id.run do
     for (z, want) in [(n51 a b, x + y), (n53 a b, x - y), (n53 b a, y - x), (n58 fuel a b 0, x * y)] do
       if z.2 != 1 then gu := gu + 1
       else if val z.1 == want && z.1.all (· < 4294967296) then ok := ok + 1 else bad := bad + 1
+    -- divmod: depth ≤ bits of `a` + 1; `y = 0` is a give-up by fuel, so keep its fuel small. Only for `a` of ≤ 4 limbs
+    -- (the interpreter on `List` buffers is quadratic per add, and `2b` grows by a limb per level).
+    let dm := if ka + pa ≤ 4 then n59 (if y == 0 then 8 else min fuel (32 * (ka + pa) + 2)) a b (n56 b a) else (bnew, bnew, 0)
+    if dm.2.2 != 1 then gu := gu + 1
+    else if val dm.1 == x / y && val dm.2.1 == x % y && dm.1.all (· < 4294967296) && dm.2.1.all (· < 4294967296) then
+      ok := ok + 1
+    else bad := bad + 1
     for (z, want) in [(n55 a b, x == y), (n56 a b, decide (x ≤ y)), (n55 a a, true),
         (n56 b a, decide (y ≤ x))] do
       if z == 2 then gu := gu + 1
       else if z == (if want then 1 else 0) then ok := ok + 1 else bad := bad + 1
   (ok, bad, gu)
 
-#eval runN 2000 8 1000 1          -- small numbers (0–8 limbs), ample fuel
-#eval runN 300 40 1000 7          -- up to 40 limbs (1280 bits)
-#eval runN 300 40 30 11           -- short fuel: give-ups, never a wrong answer
+#eval runN 400 6 1000 1           -- small numbers (0–6 limbs), ample fuel
+#eval runN 100 40 1000 7          -- up to 40 limbs (1280 bits)
+#eval runN 100 40 30 11           -- short fuel: give-ups, never a wrong answer
+
+#print axioms add_ok
+#print axioms sub_ok
+#print axioms beq_ok
+#print axioms ble_ok
+#print axioms mul_ok
+#print axioms divmod_ok

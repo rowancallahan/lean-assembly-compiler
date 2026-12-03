@@ -14,7 +14,7 @@ def nbRegions (src : String) : String := Id.run do
 #eval show IO String from do
   let src ← IO.FS.readFile "Depfree/NatBig.lean"
   let prog := nbRegions src ++
-    "def m (x : List UInt8) : List UInt8 := let (a, f) := n51 bnew bnew; let (b, g) := n53 bnew bnew; let (c, h) := n58 (len' x) bnew bnew 0; put (put (put (put (put [] f) g) h) (n55 bnew bnew)) (n56 bnew bnew)"
+    "def m (x : List UInt8) : List UInt8 := let (a, f) := n51 bnew bnew; let (b, g) := n53 bnew bnew; let (c, h) := n58 (len' x) bnew bnew 0; let (d, w) := n59 (len' x) bnew bnew 0; let (e, k) := w; put (put (put (put (put (put [] f) g) h) (n55 bnew bnew)) (n56 bnew bnew)) k"
   pure <| match ExprSpec.emitXs prog.toUTF8.toList with
     | .ok o => s!"ACCEPTED: {o.map Prod.fst}"
     | .error e => s!"REJECTED: {e}"

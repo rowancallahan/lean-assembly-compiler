@@ -72,6 +72,36 @@ def n58 : Nat → Buf → Buf → UInt64 → Buf × UInt64
       let m := (if bsize q < bsize p then bsize p else bsize q);
       if f == 1 then (if g == 1 then n50 4294967296 q p (bpush bnew h) 0 0 m 1 else (bnew, 0)) else (bnew, 0)
     else (bnew, 1)
+
+def n61 (q : Buf) (k : UInt64) : Buf × UInt64 :=
+  n50 4294967296 q q bnew 0 k (bsize q) 0
+
+def n63 (b : Buf) : Buf :=
+  let (d, e) := n51 b b;
+  if e == 1 then d else bnew
+
+def n62 (b q r : Buf) (f : UInt64) : Buf × Buf × UInt64 :=
+  if f == 1 then
+    (let k := n56 b r;
+    if k == 2 then (bnew, bnew, 0)
+    else
+      (let (s, g) := n53 r b;
+      let (t, h) := n61 q k;
+      if k == 1 then (if g == 1 then (if h == 1 then (t, s, 1) else (bnew, bnew, 0)) else (bnew, bnew, 0))
+      else (if h == 1 then (t, r, 1) else (bnew, bnew, 0))))
+  else (bnew, bnew, 0)
+
+def n59 : Nat → Buf → Buf → UInt64 → Buf × Buf × UInt64
+  | 0, a, b, l => (bnew, bnew, 0)
+  | n + 1, a, b, l =>
+    if l == 0 then (bnew, a, 1)
+    else if l == 1 then
+      (let d := n63 b;
+      let j := n56 d a;
+      let (q, w) := n59 n a d j;
+      let (r, f) := w;
+      n62 b q r f)
+    else (bnew, bnew, 0)
 -- nk:end
 
 namespace Depfree.NatBig
@@ -175,7 +205,7 @@ theorem n50_ok (a b : Buf) (m d : UInt64) (ha : Lim a) (hb : Lim b) (hd : d.toNa
 
 /-- add: any non-give-up answer decodes to the sum, and is limb-valid -/
 theorem add_ok {a b z : Buf} (ha : Lim a) (hb : Lim b) (sa : a.length < 2 ^ 64) (sb : b.length < 2 ^ 64)
-    (h : n51 a b = (z, 1)) : val z = val a + val b ∧ Lim z ∧ z.length ≤ max a.length b.length + 2 := by
+    (h : n51 a b = (z, 1)) : val z = val a + val b ∧ Lim z ∧ z.length ≤ max a.length b.length + 1 := by
   obtain ⟨m1, m2, m3⟩ := mx sa sb
   obtain ⟨r, hz, hv, hl, hn⟩ :=
     n50_ok a b _ 0 ha hb (by decide) (Nat.le_trans m1 (Nat.le_add_right _ _)) m2 _ bnew 0 0 z (by decide) h
@@ -192,7 +222,7 @@ theorem n52_ok (a b : Buf) (m : UInt64) (ha : Lim a) (hb : Lim b) (hla : a.lengt
     ∀ (n : Nat) (o : Buf) (i c : UInt64) (z : Buf) (c' : UInt64), c.toNat ≤ 1 → n52 n a b o i c m = (z, c') → c' ≠ 2 →
       ∃ r, z = o ++ r ∧ Lim r ∧
         (c' = 0 → val r + c.toNat + val (b.drop i.toNat) = val (a.drop i.toNat)) ∧
-        (c' = 1 → val (a.drop i.toNat) < c.toNat + val (b.drop i.toNat)) := by
+        (c' = 1 → val (a.drop i.toNat) < c.toNat + val (b.drop i.toNat)) ∧ r.length = m.toNat - i.toNat := by
   intro n
   induction n with
   | zero => intro o i c z c' hc h hne; simp [n52] at h; exact absurd h.2.symm hne
@@ -211,10 +241,11 @@ theorem n52_ok (a b : Buf) (m : UInt64) (ha : Lim a) (hb : Lim b) (hla : a.lengt
           1 - (L a i.toNat + 4294967296 - L b i.toNat - c.toNat) / 4294967296 := by
         have h1 : (1 : UInt64).toNat = 1 := rfl
         rw [UInt64.toNat_sub, toNat_hi, hT, h1]; omega
-      obtain ⟨r, rfl, hl, h0, h1⟩ := ih _ _ _ _ _ (by rw [hC]; omega) h hne
+      obtain ⟨r, rfl, hl, h0, h1, hn⟩ := ih _ _ _ _ _ (by rw [hC]; omega) h hne
       rw [hi1, hC] at h0 h1
+      rw [hi1] at hn
       refine ⟨((bget a i + 4294967296 - bget b i - c) &&& 4294967295) :: r, by simp [bpush],
-        Lim_cons (by rw [toNat_lo]; omega) hl, ?_, ?_⟩
+        Lim_cons (by rw [toNat_lo]; omega) hl, ?_, ?_, by simp; omega⟩
       · intro e0
         have := h0 e0
         rw [val_drop a, val_drop b]
@@ -227,13 +258,13 @@ theorem n52_ok (a b : Buf) (m : UInt64) (ha : Lim a) (hb : Lim b) (hla : a.lengt
       rw [UInt64.lt_iff_toNat_lt] at hge
       simp only [Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      refine ⟨[], by simp, Lim_nil, ?_, ?_⟩
+      refine ⟨[], by simp, Lim_nil, ?_, ?_, by simp; omega⟩
       · intro e0; rw [val_drop_ge (by omega), val_drop_ge (by omega), e0]; rfl
       · intro e1; rw [val_drop_ge (by omega), val_drop_ge (by omega), e1]; decide
 
 /-- sub: any non-give-up answer decodes to the truncated difference -/
 theorem sub_ok {a b z : Buf} (ha : Lim a) (hb : Lim b) (sa : a.length < 2 ^ 64) (sb : b.length < 2 ^ 64)
-    (h : n53 a b = (z, 1)) : val z = val a - val b ∧ Lim z := by
+    (h : n53 a b = (z, 1)) : val z = val a - val b ∧ Lim z ∧ z.length ≤ max a.length b.length := by
   obtain ⟨m1, m2, m3⟩ := mx sa sb
   simp only [n53] at h
   generalize hq : n52 4294967296 a b bnew 0 0 _ = q at h
@@ -242,24 +273,25 @@ theorem sub_ok {a b z : Buf} (ha : Lim a) (hb : Lim b) (sa : a.length < 2 ^ 64) 
   have e0 : (0 : UInt64).toNat = 0 := rfl
   by_cases c0 : c' = 0
   · subst c0
-    obtain ⟨r, hz, hl, h0, h1⟩ := n52_ok a b _ ha hb m1 m2 _ bnew 0 0 o 0 (by decide) hq (by decide)
+    obtain ⟨r, hz, hl, h0, h1, hn⟩ := n52_ok a b _ ha hb m1 m2 _ bnew 0 0 o 0 (by decide) hq (by decide)
     have hz : o = r := hz
     subst hz
     have := h0 rfl
     rw [e0] at this
     simp only [List.drop_zero] at this
     simp at h; subst h
-    exact ⟨by omega, hl⟩
+    rw [e0] at hn
+    exact ⟨by omega, hl, by omega⟩
   · by_cases c1 : c' = 1
     · subst c1
-      obtain ⟨r, hz, hl, h0, h1⟩ := n52_ok a b _ ha hb m1 m2 _ bnew 0 0 o 1 (by decide) hq (by decide)
+      obtain ⟨r, hz, hl, h0, h1, hn⟩ := n52_ok a b _ ha hb m1 m2 _ bnew 0 0 o 1 (by decide) hq (by decide)
       have hz : o = r := hz
       subst hz
       have := h1 rfl
       rw [e0] at this
       simp only [List.drop_zero] at this
       simp at h; subst h
-      exact ⟨by show (0 : Nat) = _; omega, Lim_nil⟩
+      exact ⟨by show (0 : Nat) = _; omega, Lim_nil, by simp [bnew]⟩
     · simp [c0, c1] at h
 
 /-! ## compare -/
