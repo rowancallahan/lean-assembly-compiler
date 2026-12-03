@@ -17,6 +17,23 @@ def capF : SemDX := fun _ _ _ => .error .cap
 /-- E's guarded self entry -/
 def gE (d : DefA) (j : Nat) (g : SemDX) : SemDX := fun ws => if depthUD d ws ≤ j then g ws else capF ws
 
+theorem gE_in {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : depthUD d ws ≤ j) : gE d j g ws = g ws := by
+  simp only [gE, if_pos h]
+theorem gE_out {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : ¬ depthUD d ws ≤ j) : gE d j g ws = capF ws := by
+  simp only [gE, if_neg h]
+theorem oD_gE_in {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : depthUD d ws ≤ j) :
+    oD (gE d j g) ws = oD g ws := by
+  funext sp H; simp only [oD, gE_in h]
+theorem oD_gE_out {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : ¬ depthUD d ws ≤ j) :
+    oD (gE d j g) ws = fun _ _ => none := by
+  funext sp H; simp only [oD, gE_out h, capF, toO]
+theorem gS_in {d : DefA} {j : Nat} {f : List W → Except Stop (List W)} {a : List W} (h : depthD d a ≤ j) :
+    gS d j f a = f a := by
+  simp only [gS, if_pos h]
+theorem gS_out {d : DefA} {j : Nat} {f : List W → Except Stop (List W)} {a : List W} (h : ¬ depthD d a ≤ j) :
+    gS d j f a = .error .cap := by
+  simp only [gS, if_neg h]
+
 /-- E's callee family of def k with self entry `X` -/
 def fsS (P : Templates.PC) (ds : List DefA) (k : Nat) (X : SemDX) : Nat → SemDX :=
   fun n => if _h : n < k then semAtF P ds n else if n = k then X else dfltF
