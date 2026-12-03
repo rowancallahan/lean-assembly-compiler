@@ -85,7 +85,7 @@ theorem auxIte_cond {k : Nat} (rec : RecA sig kf k) {Γ : List Sh} {c dd : X}
         rcases hc2 with ⟨rfl, rfl, h1, h2⟩ | ⟨rfl, rfl, h1, h2⟩ <;>
           rcases hx with rfl | rfl | rfl | rfl
         all_goals first
-          | exact fun i => auxIte_inert sig kf _ _ _ (by simp [inert, U, ExprSpec.apps])
+          | exact fun i => auxIte_inert sig kf _ _ _ (by simp [inert, U, ExprSpec.apps, ExprSpec.beqInstU])
           | exact fun i => rec i Γ _ _ h1 (hnb _ (by simp))
           | exact fun i => rec i Γ _ _ h2 (hnb _ (by simp))
       refine auxIte_call sig kf (by decide) _ ?_

@@ -23,6 +23,7 @@ def binS (n : String) : Option String :=
   match n with
   | "HAdd.hAdd" => some "+" | "HSub.hSub" => some "-" | "HMul.hMul" => some "*" | "HAnd.hAnd" => some "&&&"
   | "HOr.hOr" => some "|||" | "HShiftLeft.hShiftLeft" => some "<<<" | "HShiftRight.hShiftRight" => some ">>>"
+  | "HXor.hXor" => some "^^^" | "HDiv.hDiv" => some "/" | "HMod.hMod" => some "%"
   | _ => none
 
 /-- binder names: a prefix of `z`s longer than every def name, then the depth (no binder equals a def name) -/

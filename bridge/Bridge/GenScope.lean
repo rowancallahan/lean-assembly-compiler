@@ -254,9 +254,7 @@ theorem sc_iteCond (sig : String → Option (List Sh × Sh)) (k : Nat)
       have sTI : sc Γ.length (N d m1 Γ T) = true ∧ sc Γ.length (N d m2 Γ I) = true := by
         rcases h6 with ⟨hT, hI, _, _⟩ | ⟨hT, hI, _, _⟩ <;> subst hT hI
         · refine ⟨by simp [N, sc, ExprSpec.U], ?_⟩
-          exact sc_N_apps d Γ _ "instBEqOfDecidableEq" [0] 2 _ rfl (.inl (by simp))
-            (by intro x hx j; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-                rcases hx with rfl | rfl <;> simp [N, sc, ExprSpec.U]) m2
+          simp [beqInstU, ExprSpec.apps, N, sc, ExprSpec.U]
         · refine ⟨by simp [N, sc], ?_⟩
           exact sc_N_apps d Γ _ "instBEqOfDecidableEq" [0] 2 _ rfl (.inl (by simp))
             (by intro x hx j; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

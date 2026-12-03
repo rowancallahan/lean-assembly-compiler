@@ -5,7 +5,7 @@ Measured 2026-11-30, close-b `cdce74c` (merged), Lean v4.35.0-rc3, con-leche `3b
 ## The 2×2 checks
 | object \ checker | (L) Lean kernel re-check (`leanchecker --fresh`) | (C) con-leche `--verified` |
 |---|---|---|
-| (P) fixed prelude `closePre tinyg` (+ `preludeX`) | accept (TinyG module, exit 0, 65 s) | accept, 2836 constants, 2m18 (interpreted); `PreOk` = true |
+| (P) fixed prelude `closePre tinyg` (+ `preludeX`) | accept (TinyG module, exit 0, 65 s) | accept, 2837 constants (2836 before `bool_sep`), 2m32 (interpreted); `PreOk` = true |
 | (T) `Joint.nano_close` + closure | accept (whole `Joint` module, exit 0, 7m10) | accept, 36,059 declarations, 61 s, peak 0.87 GiB |
 
 Scripts: `denotes_real/check_prelude.sh`, `denotes_real/check_theorem.sh [outdir] [theorem]`. Axioms of `nano_close`: propext, Classical.choice, Quot.sound.
@@ -26,7 +26,7 @@ Earlier: 555b8bcf (clean) `nano_close` 38,117 / `nano_close_loaded` 38,118 accep
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
-It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `42c7672b…`, PreludeX.lean) or if the constant count is not 2836; `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
+It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `f5f477aa…`, PreludeX.lean) or if the constant count is not 2892 (2889 before the rc3 `==` instance; 2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
 It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `Prelude.lean`.
 
 ## What Lean's kernel checks
@@ -41,6 +41,49 @@ The denotational claims are relative to any V satisfying con-leche's SetTheory c
 
 ## Trusted tools
 Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the con-leche binary (run once on the prelude); the Sail ARM and DeepMind ARM models.
+
+**Known defect in the Sail ARM model (found on the A4 track, 2026-12-02; not used by any theorem).** The Sail→Lean
+translation implements Sail's `real` as `Float` (`Arm/model/Armv9/FakeReal.lean:6` `abbrev real := Float`), and the
+integer divide goes through it: `execute_aarch64_instrs_integer_arithmetic_div` (`Arm/model/Armv9/Instrs64.lean:34643`)
+computes `RoundTowardsZero (div_real (to_real a) (to_real b))` (`Prelude.lean:190`; `FakeReal.lean:21,30,33,36`) in IEEE
+doubles, and `round_down`/`round_up` saturate through `toInt64`. So the model's UDIV/SDIV are wrong once an operand is
+above 2^53, and nothing about them is provable (Lean's `Float` operations are opaque). Concrete values (the model's
+formula copied verbatim and run with `#eval`, Lean 4.34.1):
+
+| a / b (unsigned) | model | correct |
+|---|---|---|
+| (2^64−1) / 1 | 9223372036854775807 | 18446744073709551615 |
+| (2^64−1) / 3 | 6148914691236516864 | 6148914691236517205 |
+| (2^53+1) / 1 | 9007199254740992 | 9007199254740993 |
+
+**Policy (owner, 2026-12-02; supersedes the A4 decision (a)).** ARM is proved against the DeepMind model only; RISC-V
+against Sail RV. Sail ARM is no longer a required target. Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0).
+After that commit the Sail ARM proof files (Main/JointCloseSail.lean, Arm/proofs, Arm/sail) stay in-tree, outside the
+required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Division on ARM is proved on DeepMind:
+`A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`), rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10; the native
+compiler `compileNano` translates J ops 9/10 to 4-word blocks (`ArmNat.n_div`/`n_rem`) (branch
+keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an upstream fix is the owner's call.
+
+**Lean 4.35.0-rc3 + regenerated RV model (owner, 2026-12-02).** Trusted Lean is v4.35.0-rc3 (lean, lake, leanexport,
+leanchecker, con-leche from that toolchain), following con-leche's version. The Sail RV64 model is the regeneration
+keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`), produced by the Sail tooling for 4.35; it is
+trusted as Sail's output (MANIFEST.sha256 checked, no hand edits). Sail ARM stays at 4.34.1 (frozen, see above).
+Trusted-base change to `trName`: see below.
+
+**Axioms on rc3.** `Cert.sem_C` (pinned in Testing/scripts/review_axioms.txt) was `[propext, Quot.sound]` and is now
+`[propext, Classical.choice, Quot.sound]`. Choice comes from Lean core, not nano: on rc3 C's definitions elaborate UInt64
+`==` through `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64` (489 reference sites), and
+`Cert.DenT/DenK.iteEq` use `UInt64.instLawfulEqOrd`/`instLawfulOrderOrd`; each of these is
+`[propext, Classical.choice, Quot.sound]` in rc3 core. Still the standard three.
+
+**Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
+Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
+After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
+`trComp n p = if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p` and `rootStr` = the first string
+component. Only the component `"0"` of a `_private.…` name becomes `Name.num _ 0` (rc3's UInt64 `==` instance is
+`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); all other names translate exactly as before. Narrower
+than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
+other numeric component occurs in the emitted names).
 
 ## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
@@ -65,7 +108,7 @@ Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the 
 > `LoaderMaps`); that nano's parse of a source text is what Lean means by it.
 >
 > **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
-> (sha256 `42c7672b…`), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
+> (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
 >
 > **Not claimed:** anything about `compile src` for the original text; termination/return of the machine code,
 > the output length register, or untouched memory (the back-end theorem has these, the joint statement drops them);

@@ -235,7 +235,7 @@ theorem NTm.alen_pos (t : NTm) : 1 ≤ t.alen := by
     split
     · exact liL_pos _ (UInt64.toNat_lt _)
     · split <;> simp
-  case alu op d x y => split <;> simp
+  case alu op d x y => repeat (first | split | simp)
   case ld d n off => exact memW_pos _ _ _ _
   case sd s n off =>
     split

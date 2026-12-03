@@ -67,11 +67,11 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.GenN
 
 /-- a fuel above every `.it` record's need -/
 def itBound : List RK → Nat
-  | [] => 13
+  | [] => 19
   | .it s :: xs => max (3 * pc s + 4) (itBound xs)
   | _ :: xs => itBound xs
 
-theorem itBound_ge : ∀ (xs : List RK), 13 ≤ itBound xs ∧ ∀ s, RK.it s ∈ xs → 3 * pc s + 4 ≤ itBound xs
+theorem itBound_ge : ∀ (xs : List RK), 19 ≤ itBound xs ∧ ∀ s, RK.it s ∈ xs → 3 * pc s + 4 ≤ itBound xs
   | [] => ⟨Nat.le_refl _, fun _ h => by cases h⟩
   | x :: xs => by
     obtain ⟨h1, h2⟩ := itBound_ge xs

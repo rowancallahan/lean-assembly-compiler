@@ -87,20 +87,4 @@ theorem ok_68 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
   den_unfold
   den
 
-theorem ok_69 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 69) :
-    Spec69 inp (defMean inp κC ms PC.d69) := by
-  intro a1 a2 a3 a4 a5
-  refine defMean_den (Sh.d9 inp a1 a2 a3 a4 a5) PC.b69 ([.b a1, .w a2, .w a3, .w a4, .w a5]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b69
-  den_unfold
-  den
-
-theorem ok_70 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 70) :
-    Spec70 inp (defMean inp κC ms PC.d70) := by
-  intro a1 a2
-  refine defMean_den (Sh.d8 inp a1 a2) PC.b70 ([.b a1, .w a2] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b70
-  den_unfold
-  den
-
 end CertArm

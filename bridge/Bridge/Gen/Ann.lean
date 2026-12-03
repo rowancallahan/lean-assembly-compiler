@@ -144,7 +144,7 @@ theorem AOK_ite {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
   have e3 := hkt k' (by omega); have e4 := hke k' (by omega)
   cases n <;> rcases hcmp with rfl | rfl <;>
-    simp [iteX, ExprSpec.apps, List.foldl, annOk, e1, e2, e3, e4, U]
+    simp [iteX, beqInstU, ExprSpec.apps, List.foldl, annOk, e1, e2, e3, e4, U]
 end aok
 
 theorem annOk_lit (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) (s : Sh) (v : Nat) :
@@ -158,7 +158,7 @@ theorem AOK_bin {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {op : N
   obtain ⟨kb, hkb⟩ := hb
   refine ⟨max ka kb, fun k' hk => ?_⟩
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
-  rcases op with _ | _ | _ | _ | _ | _ | _ | op <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
+  rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
 
 section emitInd
 variable (sig : String → Option (List Sh × Sh)) (cx : ExprSpec.Cx)

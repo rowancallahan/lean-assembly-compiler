@@ -191,7 +191,7 @@ theorem splitDots_nodot : ∀ (acc cs : List Char), '.' ∉ cs → splitDots acc
 
 /-- a dot-free name is one component -/
 theorem trName_nodot {s : String} (h : '.' ∉ s.toList) : trName s = .str .anonymous s := by
-  unfold trName; rw [splitDots_nodot [] _ h]; simp
+  unfold trName; rw [splitDots_nodot [] _ h]; simp [trComp, rootStr]
 
 theorem auxName_one (s : String) : auxNameOf? ((Name.str .anonymous s).str "eq") = none := by
   simp [auxNameOf?, isAuxName]

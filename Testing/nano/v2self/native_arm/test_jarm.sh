@@ -4,6 +4,7 @@
 #  2. translator fixpoint: jarm_arm = jarm_rv(jarm_rv) reproduces itself
 #  3. C with the translator back end (self_N): N_rv (B2-built) -> N_arm -> N_arm (fixpoint), = jarm(B2(self_N))
 #  4. B2 translated compiles C's source to B2.bin exactly
+#  5. J-level divu / remu (edge_j/divrem_j.py: a patched `mul` word; RISC-V = translated = Python model)
 set -eu
 D=$(cd "$(dirname "$0")" && pwd); V=$D/..; W=${1:-$(mktemp -d)}; mkdir -p "$W"
 cc_rv=riscv64-linux-gnu-gcc; cc_arm=aarch64-linux-gnu-gcc
@@ -34,3 +35,4 @@ echo "PASS self_N fixpoint ($(wc -c < "$W/N_arm.bin") bytes) = jarm(B2(self_N))"
 A "$W/N_arm.bin" < "$V/self_S_input.txt" > "$W/B2_t.bin"; Q "$W/jarm_rv.bin" < "$V/B2.bin" | cmp -s - "$W/B2_t.bin" || fail "N_arm(C) != jarm(B2)"
 A "$W/B2_t.bin" < "$V/self_S_input.txt" | cmp -s - "$V/B2.bin" || fail "translated B2 does not give B2.bin"
 echo "PASS translated B2 compiles C's source to B2.bin"
+python3 -I "$D/edge_j/divrem_j.py" "$W" 200 1 || fail "divu / remu"

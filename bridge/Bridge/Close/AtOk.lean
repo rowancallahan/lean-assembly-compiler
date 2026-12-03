@@ -93,7 +93,7 @@ theorem iteCond_AT (sig : String → Option (List Sh × Sh)) (kf : Nat) (Γ : Li
         rcases h5 with ⟨rfl, rfl, ha, hb⟩ | ⟨rfl, rfl, ha, hb⟩ <;>
         rcases hx with rfl | rfl | rfl | rfl <;>
         first
-          | exact AT_inert sig kf Γ _ (by simp [NokC.inert, U, ExprSpec.apps])
+          | exact AT_inert sig kf Γ _ (by simp [NokC.inert, U, ExprSpec.apps, ExprSpec.beqInstU])
           | exact hr _ _ ha (Bridge.Gen.InferN.noNC_arg hncq (by simp))
           | exact hr _ _ hb (Bridge.Gen.InferN.noNC_arg hncq (by simp))
       · exact AT_inert sig kf Γ _ (by simp [NokC.inert])

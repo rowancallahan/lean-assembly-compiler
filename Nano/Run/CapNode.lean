@@ -148,7 +148,61 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     rw [← ovS Y a] at hA
     exact fin2Cap hP (pairCap hA (rA.fail fk hk) (rB.fail fk hk) sc) (fin2Cap_ofO Y.hk _)
   | .ite c a b t e, h, hok, hop, hC, hl => by
-    simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      simp only [tm, lnV, sigLen, rd, wr, wd, sv, svF, OkV, OpV, hsig] at hok hop hC hl ⊢
+      obtain ⟨⟨os, -, -, -, -⟩, ⟨os', -, -, -, -⟩, ot, oe, -, -, we, -, -, -⟩ := hok
+      obtain ⟨-, -, pt, pe⟩ := hop
+      have cA := hC.left.left.left.left.left
+      have cB := hC.left.left.left.left.right
+      have cH := hC.left.left.left.right
+      have cT := hC.left.left.right
+      have cJ := At.one hC.left.right
+      have cE := hC.right
+      simp only [List.length_append, localT_len, tm_len, ifHeadG, List.length_cons, List.length_nil] at cB cH cT cJ cE
+      have l1 : lnV K (.loc s 1) = 5 := by simp [lnV]
+      have l2 : lnV K (.loc s' 1) = 5 := by simp [lnV]
+      have cA' : At C h (tm K (.loc s 1) h) := by simpa [tm] using cA
+      have cB' : At C (h + lnV K (.loc s 1)) (tm K (.loc s' 1) (h + lnV K (.loc s 1))) := by
+        simpa [tm, lnV] using At.cast cB (show _ = h + 5 by omega)
+      have rA := runVO X Y0 (.loc s 1) h (by simpa [OkV] using os) (by simp [OpV]) cA' (by simp only [lnV]; omega)
+      have rB := runVO X Y0 (.loc s' 1) (h + lnV K (.loc s 1)) (by simpa [OkV] using os') (by simp [OpV]) cB'
+        (by simp only [lnV]; omega)
+      have l5 : lnV K (.loc s 1) + lnV K (.loc s' 1) = 10 := by simp [lnV]
+      have rT := runVO X Y0 t (h + 10 + 5) ot pt (At.cast cT (by omega)) (by omega)
+      have rE := runVO X Y0 e (h + 10 + 6 + lnV K t) oe pe (At.cast cE (by omega)) (by omega)
+      have hA := rA.ok
+      have hB := rB.ok
+      have sb : ∀ k, rd (.loc s' 1) k → ¬ wr K.p (.loc s 1) k := fun k _ h => by simp [wr] at h
+      have st' : ∀ k, rd t k → ¬ (wr K.p (.loc s 1) k ∨ wr K.p (.loc s' 1) k) := fun k _ h => by simp [wr] at h
+      have se : ∀ k, rd e k → ¬ (wr K.p (.loc s 1) k ∨ wr K.p (.loc s' 1) k) := fun k _ h => by simp [wr] at h
+      have hP := (pairX hA hB sb).wid (show 1 + 1 = 2 from rfl)
+      refine ⟨?_, fun fk hk => ?_⟩
+      · have hT := rT.ok
+        have hE := rE.ok.wid we
+        rw [(show h + 10 + 5 = h + (lnV K (.loc s 1) + lnV K (.loc s' 1)) + 5 by rw [l5])] at hT
+        rw [(show h + 10 + 6 + lnV K t = h + (lnV K (.loc s 1) + lnV K (.loc s' 1)) + 6 + lnV K t by rw [l5])] at hE
+        have r := ifX X.hI hP (At.cast cH (by omega)) hT (by rw [← cJ]; congr 1; omega) hE st' se (by omega) X.c18
+        have r' := (r.mono (R' := fun k => ((s ≤ k ∧ k < s + 1 ∨ False) ∨ s' ≤ k ∧ k < s' + 1 ∨ False) ∨ rd t k ∨ rd e k)
+          (W' := fun k => ((False ∨ False) ∨ False ∨ False) ∨ wr K.p t k ∨ wr K.p e k)
+          (fun k hk => by simpa [rd] using hk) (fun k hk => by simpa [wr] using hk)).len (show _ = 10 + 6 + lnV K t + lnV K e by omega)
+        simpa only [sv, wd] using r'
+      · have Y := Y0.cx fk hk
+        rw [← ovS Y (.loc s 1), ← ovS Y (.loc s' 1), ← oW_pair] at hP
+        rw [← ovS Y (.loc s 1)] at hA
+        have fT := rT.fail fk hk
+        have fE := rE.fail fk hk
+        rw [(show h + 10 + 5 = h + (lnV K (.loc s 1) + lnV K (.loc s' 1)) + 5 by rw [l5])] at fT
+        rw [(show h + 10 + 6 + lnV K t = h + (lnV K (.loc s 1) + lnV K (.loc s' 1)) + 6 + lnV K t by rw [l5])] at fE
+        have r := ifCap X.hI hP (pairCap hA (rA.fail fk hk) (rB.fail fk hk) sb) (At.cast cH (by omega))
+          fT fE st' se (by omega) X.c18
+        have r' := r.mono (R' := fun k => ((s ≤ k ∧ k < s + 1 ∨ False) ∨ s' ≤ k ∧ k < s' + 1 ∨ False) ∨ rd t k ∨ rd e k)
+          (fun k hk => by simpa [rd] using hk)
+        simpa only [svF, wd] using r'
+    | none =>
+    simp only [tm, lnV, sigLen, rd, wr, wd, sv, svF, OkV, OpV, hsig] at hok hop hC hl ⊢
     obtain ⟨oa, ob, ot, oe, wa, wb, we, sb, st', se⟩ := hok
     obtain ⟨pa, pb, pt, pe⟩ := hop
     have cA := hC.left.left.left.left.left
@@ -330,8 +384,59 @@ theorem runTO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     At C h (tmT K e h Xt Hd) → h + lnT K e ≤ C.length → Xt < C.length → Hd < C.length →
     EVOt KL C h K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rd e) (wr K.p e) w Xt Hd (st K e) (stF K fsX e)
   | .ite c a b t e, h, Xt, Hd, w, hok, hop, hC, hl, hX, hH => by
-    simp only [tmT, rd, wr, st, stF, OkT, OpV] at hok hop hC ⊢
-    simp only [lnT] at hl
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      simp only [tmT, rd, wr, st, stF, OkT, OkV, OpV, hsig] at hok hop hC ⊢
+      simp only [lnT, sigLen, hsig] at hl
+      obtain ⟨⟨os, -, -, -, -⟩, ⟨os', -, -, -, -⟩, ot, oe, -, -, -, -, -⟩ := hok
+      obtain ⟨-, -, pt, pe⟩ := hop
+      have cA := hC.left.left.left.left.left
+      have cB := hC.left.left.left.left.right
+      have cH := hC.left.left.left.right
+      have cT := hC.left.left.right
+      have cE := hC.right
+      simp only [List.length_append, localT_len, tmT_len, ifHeadG, List.length_cons, List.length_nil] at cB cH cT cE
+      have l1 := lnT_pos K e
+      have l5 : lnV K (.loc s 1) + lnV K (.loc s' 1) = 10 := by simp [lnV]
+      have cA' : At C h (tm K (.loc s 1) h) := by simpa [tm] using cA
+      have cB' : At C (h + lnV K (.loc s 1)) (tm K (.loc s' 1) (h + lnV K (.loc s 1))) := by
+        simpa [tm, lnV] using At.cast cB (show _ = h + 5 by omega)
+      have rA := runVO X Y0 (.loc s 1) h (by simpa [OkV] using os) (by simp [OpV]) cA' (by simp only [lnV]; omega)
+      have rB := runVO X Y0 (.loc s' 1) (h + lnV K (.loc s 1)) (by simpa [OkV] using os') (by simp [OpV]) cB'
+        (by simp only [lnV]; omega)
+      have rT := runTO X Y0 t (h + 10 + 5) Xt Hd w ot pt (At.cast cT (by omega)) (by omega) hX hH
+      have rE := runTO X Y0 e (h + 10 + 6 + lnT K t) Xt Hd w oe pe (At.cast cE (by omega)) (by omega) hX hH
+      have e5 : h + 10 + 5 = h + (lnV K (.loc s 1) + lnV K (.loc s' 1)) + 5 := by rw [l5]
+      have e6 : h + 10 + 6 + lnT K t = h + (lnV K (.loc s 1) + lnV K (.loc s' 1)) + 6 + lnT K t := by rw [l5]
+      have hA := rA.ok
+      have hB := rB.ok
+      have sb : ∀ k, rd (.loc s' 1) k → ¬ wr K.p (.loc s 1) k := fun k _ h => by simp [wr] at h
+      have st' : ∀ k, rd t k → ¬ (wr K.p (.loc s 1) k ∨ wr K.p (.loc s' 1) k) := fun k _ h => by simp [wr] at h
+      have se : ∀ k, rd e k → ¬ (wr K.p (.loc s 1) k ∨ wr K.p (.loc s' 1) k) := fun k _ h => by simp [wr] at h
+      have hP := (pairX hA hB sb).wid (show 1 + 1 = 2 from rfl)
+      refine ⟨?_, fun fk hk => ?_⟩
+      · have hT := rT.ok
+        have hE := rE.ok
+        rw [e5] at hT; rw [e6] at hE
+        have hP' := hP.mono (R' := fun k => (s ≤ k ∧ k < s + 1 ∨ False) ∨ s' ≤ k ∧ k < s' + 1 ∨ False)
+          (W' := fun k => (False ∨ False) ∨ False ∨ False) (fun k hk => by simpa [rd] using hk)
+          (fun k hk => by simpa [wr] using hk)
+        simp only [sv, wd] at hP'
+        exact ifT X.hI hP' (At.cast cH (by omega)) hT hE (fun k _ h => by simp at h) (fun k _ h => by simp at h)
+          (by omega) X.c18
+      · have Y := Y0.cx fk hk
+        rw [← ovS Y (.loc s 1), ← ovS Y (.loc s' 1), ← oW_pair] at hP
+        rw [← ovS Y (.loc s 1)] at hA
+        have r := ifTCap X.hI hP (pairCap hA (rA.fail fk hk) (rB.fail fk hk) sb) (At.cast cH (by omega))
+          ((rT.fail fk hk).pcEq e5) ((rE.fail fk hk).pcEq e6) st' se (by omega) X.c18
+        have r' := r.mono (R' := fun k => ((s ≤ k ∧ k < s + 1 ∨ False) ∨ s' ≤ k ∧ k < s' + 1 ∨ False) ∨ rd t k ∨ rd e k)
+          (fun k hk => by simpa [rd] using hk)
+        simpa only [stF, svF, wd] using r'
+    | none =>
+    simp only [tmT, rd, wr, st, stF, OkT, OpV, hsig] at hok hop hC ⊢
+    simp only [lnT, sigLen, hsig] at hl
     obtain ⟨oa, ob, ot, oe, wa, wb, sb, st', se⟩ := hok
     obtain ⟨pa, pb, pt, pe⟩ := hop
     have cA := hC.left.left.left.left.left

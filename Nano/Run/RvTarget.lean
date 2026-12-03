@@ -200,6 +200,8 @@ theorem rvSteps : rvTarget.StepLaws where
     · exact sim_beq28 hK hR hw h1 h2
   bltu a b off := rv_at fun hK hR hw hl hS hc hs => by
     jcase; obtain ⟨h1, h2, rfl⟩ := hS; exact sim_bltu8 hK hR hw h1 h2
+  blt a b off := rv_at fun hK hR hw hl hS hc hs => by
+    jcase; obtain ⟨h1, h2, rfl⟩ := hS; exact sim_blt8 hK hR hw h1 h2
   srli rd rs sh := rv_at fun hK hR hw hl hS hc hs => by
     jcase; obtain ⟨h1, h2, h3⟩ := hS
     simp only [encJX] at hw; rw [encJ_srli _ _ _ h1 h2 h3] at hw

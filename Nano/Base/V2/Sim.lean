@@ -88,6 +88,13 @@ theorem sltu_bv (a b : UInt64) :
   · rw [if_pos h, if_pos (UInt64.lt_iff_toBitVec_lt.1 h)]; rfl
   · rw [if_neg h, if_neg (fun h' => h (UInt64.lt_iff_toBitVec_lt.2 h'))]; rfl
 
+theorem divu_bv (a b : UInt64) :
+    (if b = 0 then 0 - 1 else a / b).toBitVec = G.divu a.toBitVec b.toBitVec := by
+  unfold G.divu
+  by_cases h : b = 0
+  · rw [if_pos h, if_pos (by rw [h]; rfl)]; rfl
+  · rw [if_neg h, if_neg (fun h' => h (UInt64.toBitVec_inj.1 (by rw [h']; rfl)))]; rfl
+
 /-- **R-type** -/
 theorem sim_r {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c (pc, s) t)
     {f : ROp} {rd a b : Nat} (hC : K.C[pc]? = some (.r f rd a b)) :
@@ -129,6 +136,12 @@ theorem sim_r {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok
   | sltu =>
     obtain ⟨t', hN⟩ := G.step_sltu hR.cfg hR.pc hok RD A B hi
     rw [xa, xb, ← sltu_bv] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
+  | divu =>
+    obtain ⟨t', hN⟩ := G.step_divu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← divu_bv] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
+  | remu =>
+    obtain ⟨t', hN⟩ := G.step_remu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← UInt64.toBitVec_mod] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
 
 theorem ofInt_bv (x : Int) : (UInt64.ofInt x).toBitVec = BitVec.ofInt 64 x := by
   apply BitVec.eq_of_toNat_eq

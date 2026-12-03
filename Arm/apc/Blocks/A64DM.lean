@@ -62,15 +62,15 @@ theorem F_subi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : J
   rw [regv t hn]; rfl
 
 theorem F_alu (t : Arm64.State) (op d n m : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
-    (h1 : 1 ≤ op) (h2 : op ≤ 8) (hd : d < 31) (hn : n < 31) (hm : m < 31)
+    (h1 : 1 ≤ op) (h2 : op ≤ 9) (hd : d < 31) (hn : n < 31) (hm : m < 31)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.rr (ArmEnc.aluC op) d n m)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d (JT.aluV op ((O t).register n) ((O t).register m) ((O t).register 17))) := by
   have hA := fetch hc hp hw (xat hx)
   show JT.GoesK armDM XD WD t (JT.setReg (obsDM t) d (JT.aluV op ((obsDM t).register n) ((obsDM t).register m)
     ((obsDM t).register 17)))
   rw [regv t hn, regv t hm, regv t (by decide : 17 < 31)]
-  rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [ArmEnc.aluC] at hA
+  rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [ArmEnc.aluC] at hA
   · obtain ⟨ed, en, em⟩ := rr_f (c := 0x8B000000) (d := d) (n := n) (m := m) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega)
     simp only [ArmEnc.rr, ArmBlock.rr] at hA ed en em
@@ -128,6 +128,13 @@ theorem F_alu (t : Arm64.State) (op d n m : Nat) (hc : armDM.configured t) (hp :
     rw [ed, en, em] at this
     refine goes_set hd this ?_
     apply UInt64.toBitVec_inj.mp; simp [JT.aluV, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight]
+  · obtain ⟨ed, en, em⟩ := rr_f (c := 0x9AC00800) (d := d) (n := n) (m := m) (by decide) (by decide) (by decide) (by decide)
+      (by omega) (by omega) (by omega)
+    simp only [ArmEnc.rr, ArmBlock.rr] at hA ed en em
+    have := dm_udiv (by mask32) (by omega) (by omega) (by omega) hA
+    rw [ed, en, em] at this
+    refine goes_set hd this ?_
+    apply UInt64.toBitVec_inj.mp; simp [JT.aluV, UInt64.toBitVec_div]
 
 theorem ofInt_toNat (f : Int) : (UInt64.ofInt f).toNat = (f % 2 ^ 64).toNat := by
   unfold UInt64.ofInt
@@ -181,7 +188,7 @@ theorem fetch' {t t1 : Arm64.State} {w : Nat} (hc : t1.status = .Running) (hm : 
 theorem jc_condV (c : Nat) (hc : c < 4) (x y : UInt64) : jc c x y = JT.condV c x y := by
   rcases (show c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
 
-theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
+theorem F_cmpbr4 (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
     (hx : JT.FetchX armDM XD t 8) (hc4 : c < 4) (hn : n < 31) (hm : m < 31)
     (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
     (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
@@ -228,6 +235,70 @@ theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured
     · simp only [hcv, ite_true]; apply UInt64.toBitVec_inj.mp; simp [P1.pc, O, armDM, obsDM, BitVec.add_assoc]
     · simp only [hcv, ite_false, Bool.false_eq_true]; apply UInt64.toBitVec_inj.mp
       simp [P1.pc, O, armDM, obsDM, BitVec.add_assoc]
+
+/-- A2': `subs x16, xn, xm; b.lt f` — the signed compare (condition 11, N ≠ V) -/
+theorem F_cmpbr_lt (t : Arm64.State) (n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
+    (hx : JT.FetchX armDM XD t 8) (hn : n < 31) (hm : m < 31)
+    (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
+    (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
+    (hw1 : JT.WordAt (O t) ((O t).programCounter.toNat + 4) (ArmEnc.bc 11 f)) :
+    JT.GoesK armDM XD WD t ⟨if decide (((O t).register n).toBitVec.toInt < ((O t).register m).toBitVec.toInt)
+        then (O t).programCounter + 4 + 4 * UInt64.ofInt f else (O t).programCounter + 8,
+      fun r => if r = 16 then (O t).register n - (O t).register m else (O t).register r, (O t).memory⟩ := by
+  have hx := xat hx
+  have hA := fetch hc hp hw0 (fun k hk => hx k (by omega)); simp only [ArmEnc.subsR] at hA
+  obtain ⟨ed, en, em⟩ := rr_f (c := 0xEB000000) (d := 16) (n := n) (m := m) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by omega) (by omega)
+  have h0 := dm_subsR (w := wd (0xEB000000 + m * 2 ^ 16 + n * 2 ^ 5 + 16)) (by mask32) (by omega) (by omega)
+    (by omega) hA
+  rw [ed, en, em] at h0
+  obtain ⟨t1, s1, a1, P1⟩ := h0
+  obtain ⟨p4, plo, phi⟩ : t.pc.toNat % 4 = 0 ∧ 2 ^ 31 ≤ t.pc.toNat ∧ t.pc.toNat + 4 ≤ 3 * 2 ^ 30 := by
+    have := hp; simp only [JT.PcOK, O, armDM, pc_obs] at this; exact this
+  have h8' : t.pc.toNat + 8 ≤ 3 * 2 ^ 30 := by
+    have := h8; simp only [O, armDM, pc_obs] at this; exact this
+  have pc1 : t1.pc.toNat = t.pc.toNat + 4 := by rw [P1.pc]; simp; omega
+  have hp1 : JT.PcOK armDM (obsDM t1) := by
+    simp only [JT.PcOK, armDM, pc_obs, pc1]; omega
+  have hw1' : JT.WordAt (obsDM t) (obsDM t1).programCounter.toNat (ArmEnc.bc 11 f) := by
+    rw [pc_obs, pc1]; have := hw1; simp only [O, armDM, pc_obs] at this; exact this
+  have hA1 := fetch' P1.run P1.mem hp1 hw1' (fun k hk => by rw [pc1, Nat.add_assoc]; exact hx (4 + k) (by omega))
+  simp only [ArmEnc.bc] at hA1
+  have hmo : ArmEnc.mo f 19 < 2 ^ 19 := mo_lt f 19
+  obtain ⟨t2, s2, a2, P2⟩ := dm_bc (by mask32) hA1
+  rw [show (wd (0x54000000 + ArmEnc.mo f 19 * 2 ^ 5 + 11)).extractLsb' 0 4 = BitVec.ofNat 4 11 by
+      apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega,
+    show (wd (0x54000000 + ArmEnc.mo f 19 * 2 ^ 5 + 11)).extractLsb' 5 19 = BitVec.ofNat 19 (ArmEnc.mo f 19) by
+      apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega, off19 f hf1 hf2, a1,
+    show (abs t).x n = (UInt64.ofBitVec ((abs t).x n)).toBitVec from rfl,
+    show (abs t).x m = (UInt64.ofBitVec ((abs t).x m)).toBitVec from rfl, cond_lt] at P2
+  have r2 : (abs t2).x = ((abs t).setX 16 ((abs t).x n - (abs t).x m)).x := by rw [a2, a1]; rfl
+  refine ⟨t2, runs_trans (runs_one s1 P1.run) (runs_one s2 P2.run), P2.run, ?_, keep_of_mem (P2.mem.trans P1.mem)⟩
+  show obsDM t2 = _
+  rw [obs_gen (by decide) r2 P2.pc (P2.mem.trans P1.mem) (P2.sp.trans P1.sp)]
+  have en' : (O t).register n = UInt64.ofBitVec ((abs t).x n) := regv t hn
+  have em' : (O t).register m = UInt64.ofBitVec ((abs t).x m) := regv t hm
+  rw [en', em']
+  congr 1
+  · by_cases hcv : decide ((UInt64.ofBitVec ((abs t).x n)).toBitVec.toInt < (UInt64.ofBitVec ((abs t).x m)).toBitVec.toInt) = true
+    · simp only [hcv, ite_true]; apply UInt64.toBitVec_inj.mp; simp [P1.pc, O, armDM, obsDM, BitVec.add_assoc]
+    · simp only [hcv, ite_false, Bool.false_eq_true]; apply UInt64.toBitVec_inj.mp
+      simp [P1.pc, O, armDM, obsDM, BitVec.add_assoc]
+
+/-- `subs; b.cond` for the interface's conditions: EQ/NE/HS/LO (`F_cmpbr4`) and the signed LT (`F_cmpbr_lt`) -/
+theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
+    (hx : JT.FetchX armDM XD t 8) (hc4 : c < 4 ∨ c = 11) (hn : n < 31) (hm : m < 31)
+    (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
+    (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
+    (hw1 : JT.WordAt (O t) ((O t).programCounter.toNat + 4) (ArmEnc.bc c f)) :
+    JT.GoesK armDM XD WD t ⟨if JT.condV c ((O t).register n) ((O t).register m)
+        then (O t).programCounter + 4 + 4 * UInt64.ofInt f else (O t).programCounter + 8,
+      fun r => if r = 16 then (O t).register n - (O t).register m else (O t).register r, (O t).memory⟩ := by
+  rcases hc4 with h4 | rfl
+  · exact F_cmpbr4 t c n m f hc hp hx h4 hn hm hf1 hf2 h8 hw0 hw1
+  · have e : ∀ a b : UInt64, JT.condV 11 a b = decide (a.toBitVec.toInt < b.toBitVec.toInt) := fun a b => by
+      simp only [JT.condV]; rfl
+    rw [e]; exact F_cmpbr_lt t n m f hc hp hx hn hm hf1 hf2 h8 hw0 hw1
 
 theorem F_cbz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hr : r < 31) (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18)

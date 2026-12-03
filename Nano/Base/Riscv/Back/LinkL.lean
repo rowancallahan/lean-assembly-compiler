@@ -4,6 +4,7 @@
 `Nano.Link.link_stage` chains (with `retLen = true`).  The reverse of `implements1_top` (`Riscv/Back/Top.lean`). -/
 import Nano.Base.Riscv.Back.Top
 import Nano.Base.Compiler.AllocSpec
+import Nano.Main.HaltFrame
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace Proven.Top
@@ -92,14 +93,18 @@ def CompileCorrectRV {P : Type} [Program P] (compile : P → Option CompiledA) :
       KeptRegisters riscv startState finishState ∧ Cfg finishState
 
 theorem CompileCorrectRV.correctL {P : Type} [Program P] {compile : P → Option CompiledA}
-    (h : CompileCorrectRV compile) : CompileCorrect riscv compile := by
+    (h : CompileCorrectRV compile) (hH : HaltsAbsent riscv) : CompileCorrect riscv compile := by
   intro α β program compiled f encodeInput encodeOutput argument startState call hc hf hs ho hm
   obtain ⟨finish, hr, hpc, hflag, hread, hlen, hframe, hkept, hcfg⟩ :=
     h program compiled f encodeInput encodeOutput argument startState call hc hf hs ho hm
-  refine ⟨finish, hr, hpc, hflag, hread, hlen, fun address h1 h2 => ?_, hkept, hcfg⟩
-  unfold Outside at h1 h2; dsimp only at h1 h2
-  show (finish.mem[address.toNat]?).map UInt8.ofBitVec = (startState.mem[address.toNat]?).map UInt8.ofBitVec
-  rw [hframe address.toNat h1 h2]
+  have hfr : ∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
+      Outside address (call.workAddress, call.workLength) →
+      (riscv.observe finish).memory address = (riscv.observe startState).memory address :=
+    fun address h1 h2 => by
+      unfold Outside at h1 h2; dsimp only at h1 h2
+      show (finish.mem[address.toNat]?).map UInt8.ofBitVec = (startState.mem[address.toNat]?).map UInt8.ofBitVec
+      rw [hframe address.toNat h1 h2]
+  exact ⟨finish, hr, hpc, hflag, hread, hlen, hfr, hkept, hcfg, halted_of hH hs ho hpc hfr hcfg⟩
 
 /-- **The adapter**: `CompileCorrectRV` (`CompileCorrect` with the full memory frame) for a compiler gives `Implements1With` for each compiled program -/
 theorem implements_of_compileL {P : Type} [Program P] {compile : P → Option CompiledA}
@@ -113,7 +118,7 @@ theorem implements_of_compileL {P : Type} [Program P] {compile : P → Option Co
     Implements1With encA encB code f space maxLen retLen := by
   intro a s entry ra input output work
   dsimp only
-  intro hx hcfg hpc hal hcodeB h10 h11 h12 h13 h2 h1 hra hrac hin hil hyo
+  intro hx hcfg hpc hal hcodeB h10 h11 h12 h13 h2 h1 hra hrac hraR hraA hin hil hyo
     hsp hwal hram hdisj hmo hmw
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Region.inRAM] at hram
   obtain ⟨⟨ri1, ri2⟩, ⟨ro1, ro2⟩, ⟨rw1, rw2⟩, ⟨rc1, rc2⟩⟩ := hram
@@ -157,6 +162,14 @@ theorem implements_of_compileL {P : Type} [Program P] {compile : P → Option Co
       rw [hpcObs, hcode]; unfold Apart; dsimp only; rw [hen, hcl]
       have : (UInt64.ofBitVec ra).toNat = ra.toNat := rfl
       rw [this]; exact hrac
+    returnInRam := by
+      show 0x80000000 ≤ (UInt64.ofBitVec ra).toNat ∧ (UInt64.ofBitVec ra).toNat + 4 ≤ 0x100000000
+      have : (UInt64.ofBitVec ra).toNat = ra.toNat := rfl
+      rw [this]; unfold Region.inRAM at hraR; dsimp only at hraR; omega
+    returnAbsent := by
+      show ((s.mem[(UInt64.ofBitVec ra).toNat]?).map UInt8.ofBitVec) = none
+      have : (UInt64.ofBitVec ra).toNat = ra.toNat := rfl
+      rw [this]; simp [hraA]
     inRam := by
       show ∀ block ∈ [(input.base.toUInt64, (encA a).length), (output.base.toUInt64, output.len),
         (work.base.toUInt64, work.len), ((riscvObserve s).programCounter, compiled.code.length)],

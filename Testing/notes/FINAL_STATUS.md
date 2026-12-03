@@ -30,8 +30,18 @@ Close/ProgCkSplit.lean follow ALT-A3's `ProgCk0`; Close/Final.lean = ALT-A3's + 
 | keep_round1_nano-headline | bbe93d1c | REVIEWER: `nano_theorem`, `nano_theorem_loaded`, `nano_theorem_dm`, `nano_theorem_sail` (the owner's style: explicit binders, grouped hypotheses; = `nano_correct*`); docstrings: trust boundary, NOT STATED, SET THEORY |
 | keep_round1_nano-lean2 | e9d1a5cd | ENTRY-SRC: Main/JointLean.lean only (`FrontEndOk`, `nano_correct_lean`), Joint lib root `JointLean`, NANO_LEAN.md |
 | keep_round1_trust-settheory | fbf6a317 | SECOND-OPINION + REVIEWER: Testing/TRUST.md (merged with SECOND-OPINION's refresh @2629487c: status at f9ee5129) |
+| keep_round1_separation3 | ef0adb8b (green 543c3de + separation) | ALT-A, owner-approved fix (c): `preludeX` + `PreOk` gain `bool_sep : (false = true) → False` (closePre: 2837 constants); Close/Sep.lean `encL_sep`; `close_frag`/`close_prog` separation conjunct; `EmittedModel.sep`, `EmittedModel.out_unique`; NOT STATED docstrings replaced; check_prelude.sh/check_theorem.sh/CheckPrelude.lean with the new pins; Real/DecodeL.lean (`decodeL_encL`) |
 
-Not on green: keep_round1_halt (owner-approved Spec change for halting; merged as its own step after `ProgCkE` is gone).
+Halting (owner-approved Spec change, 2026-11-30) is on green: keep_round1_halt3 @9c7bf7c, see Testing/notes/HALT.md.
+`StartCorrect` gains `returnInRam` / `returnAbsent`; `CompileCorrect` / `CompileRuns` (and the Loaded forms) end with
+`∧ Halted machine finishState` (`Halted m s := m.step s = none`); `Finishes` carries it to `nano_correct*` / `nano_theorem*`.
+
+Backend growth A2' (signed compare, coordinator-approved; keep_round1_backend-align, Testing/notes/BACKEND_GROWTH.md):
+nano's codegen recognises `b + 2^63 < a + 2^63` and emits one signed branch (new J kind `blt`; RV `blt`; ARM `subs; b.lt`).
+Statements unchanged. Interface change: `A64Sem.cmpbr` takes `c < 4 ∨ c = 11`, `condV 11` = signed `<`
+(`SignedCmp.lt_flags`); rv2arm `b3 4 = 11`. Regenerated: self_S, B1/B2 (B3 = B2), Cert, SrcLink, CertArm, Expr CData/LeanC,
+GA_arm, B2_arm, rv2arm binaries; root tests SelfInQuiet/SelfInPath/AuditSpace follow the +3 def shift. Native A64 encoder
+(JArm) still rejects `blt` (kind 0).
 
 ## Green: verified
 
@@ -54,9 +64,29 @@ first: `lake build Joint` (Joint + JointLean) pass; `#print axioms` of `Joint.na
 [propext, Classical.choice, Quot.sound]; `lake env leanchecker --fresh Joint` exit 0 and `--fresh JointLean` exit 0
 (one module per call: leanchecker refuses `--fresh` with two); `lake build BridgeReal` pass; CloseE2E 16/16, PreOk true ×2.
 `leanchecker --fresh JointCloseDM` and `--fresh JointCloseSail` at f9ee5129 (S5, ARM lakefile): exit 0 each.
+**9c7bf7c** (keep_round1_halt3: halting on e00c89f), clean run on PIPE-9: `lake build BridgeReal` exit 0; CloseE2E 16/16,
+PreOk true; `lake build Joint` pass (1032 jobs); `#print axioms` of `Joint.nano_close`, `nano_close_loaded`, `nano_correct`,
+`nano_correct_loaded`, `nano_theorem`, `nano_theorem_loaded`, `nano_correct_lean`, `ev_exists`: each [propext,
+Classical.choice, Quot.sound]; `leanchecker --fresh Joint` and `--fresh JointLean` exit 0.
+ARM (S5, halt3-sail = halt3 + JArmStepA patch): JointCloseDM + JointCloseSail build (1530 jobs); `joint_close_dm/sail`,
+`nano_correct_dm/sail`, `nano_theorem_dm/sail` std axioms; `leanchecker --fresh JointCloseDM` / `JointCloseSail` exit 0.
+Machine halting lemmas: `riscv_halts` (slot 6: full root build 859 jobs, review_axioms OK, `--fresh Nano.Main.RvTop` clean),
+`armDM_halts` (Arm/apc 604 jobs, `--fresh` clean), `armSail_halts` (S5, Arm/sail 521 jobs, std axioms).
 `nano_theorem_dm`, `nano_theorem_sail`: built by S5 at c42db87d (ARM lakefile, 1527 jobs, 0 errors), each
 [propext, Classical.choice, Quot.sound], as are `joint_close_dm`, `nano_correct_dm`, `joint_close_sail`, `nano_correct_sail`
 there; `leanchecker --fresh` on the two ARM modules was last run at f9ee5129, not at this sha.
+**A2' (keep_round1_backend-align, merged to green as the merge of 9a1c77c with green 5ebf0a8)**:
+- Main line at d1fa241 (PIPE-9, clean rebuild): `lake build BridgeReal` exit 0 (815 jobs); CloseE2E 16/16, PreOk true ×2;
+  `lake build Joint JointLean` exit 0 (1033 jobs); the 8 `Joint.*` theorems [propext, Classical.choice, Quot.sound];
+  `leanchecker --fresh Joint` / `JointLean` exit 0. After d1fa241 only Nano/Tests, fixpoint.sh/selfrun.py and notes changed.
+- Slot 6 at 9a1c77c (build-slot-6-a2d): SelfInQuiet, AuditSpace, SelfInPath, SelfInWitness, CLean exit 0; full root
+  `lake build` exit 0 (0 errors, 0 sorry); review_axioms OK (as pinned). Earlier a2b/a2c: SimW (`sim_blt8`), RvTarget, RvTop,
+  SelfC, CExprTop exit 0.
+- ARM at 36b6ada (S5, 4.35.0-rc3 + its local patches): JointCloseDM 1374 jobs, JointCloseSail 1296 jobs; `joint_close_dm/sail`,
+  `nano_correct_dm/sail`, `nano_theorem_dm/sail`, `armSail_halts` std axioms; `leanchecker --fresh` both exit 0.
+  Arm/apc (HALT): `C_correct_armDM`, `C_runs_armDM`, `a64DM`, `armSteps` std axioms; `leanchecker --fresh Blocks.ArmDMTop` 0.
+- Self-host: B3 = B2 (fixpoint.sh, fixed at e8cb192); native_arm fixpoints, cross matrix 14×3×2, test_arm.sh 44/44.
+- The merge adds only green's JArmStepA proof fix (5ebf0a8); Arm/apc `lake build Nano` after the merge: only RvTop (root-only).
 con-leche (SECOND-OPINION, fresh worktree, clean build, `con-leche --verified` on the `leanexport` of each theorem) at
 f9ee5129: `nano_close` accepted 41,791 declarations, `nano_close_loaded` 41,792, `nano_correct` 41,796,
 `nano_correct_loaded` 41,797; `leanchecker --fresh Joint` exit 0 there too; `check_prelude.sh` (REEXPORT=1): tinyg.ndjson
@@ -103,6 +133,7 @@ the hypotheses grouped (`emitXs src = .ok o ∧ Close.PreludeOk pre envPre`; the
 `JointCloseDM.joint_close_dm`, `nano_correct_dm` = the `_loaded` forms at `Proven.Top.armDM`, `compileNano`
 (H := `C_correct_native_release_armDM`); `JointCloseSail.joint_close_sail`, `nano_correct_sail` = the plain forms at
 `Proven.Top.armSail` (H := `C_correct_native_release_armSail`).
+Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0). ARM is proved against DeepMind only from then on (Testing/TRUST.md, "Policy").
 Their hypotheses are exactly: `hemit : emitXs src = .ok o` and `hpre : Close.PreludeOk pre envPre`.
 
 Evaluable forms at caller-given fuels `{K kf}` (kept; no `∃ kf` in the conclusion):
@@ -134,7 +165,7 @@ the prelude fact `PreludeOk` (checked once on tinyg.ndjson by check_prelude.sh),
 (`compile ⟨src⟩ = some compiled`, `NoCap src inp`, `StartCorrect`, the two size bounds; `Ev` in `nano_close`, not in `nano_correct`).
 
 Open items outside this file's scope: the self-host (slot-6) rebuild for EXPR-1's `ddAllB` change to `emitXs`;
-keep_round1_halt (halting Spec change); `Nano/Run/JArmStepA.lean` 4.35 fix (local patch for the ARM build, see Main/ARM_BUILD.md).
+`Nano/Run/JArmStepA.lean` 4.35 fix (local patch for the ARM build, see Main/ARM_BUILD.md).
 
 ## Trusted base
 
@@ -159,7 +190,17 @@ What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` an
 * For the ARM instances: the DeepMind semantics at code-verification b0f729a and the partitioned Sail model
   (Main/ARM_BUILD.md), and the local patch of Nano/Run/JArmStepA.lean.
 * Not covered by any theorem here: Lean's own elaboration of the user's source (`nano_correct_lean` states that step
-  as the hypothesis `FrontEndOk`); halting of the machine after `Finishes` (keep_round1_halt).
+  as the hypothesis `FrontEndOk`); machine halting is now covered (`Halted` in `Finishes`); a
+  halt is `step = none`, which does not distinguish a clean stop from a model fault.
+
+**Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
+Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
+After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
+`trComp n p = if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p` and `rootStr` = the first string
+component. Only the component `"0"` of a `_private.…` name becomes `Name.num _ 0` (rc3's UInt64 `==` instance is
+`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); all other names translate exactly as before. Narrower
+than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
+other numeric component occurs in the emitted names).
 
 ## Hand-off
 
@@ -174,9 +215,9 @@ What a reader has to trust for `nano_theorem` / `nano_correct` / `nano_close` an
      `nano_theorem_sail` were added (those build, std axioms, at c42db87d); ~15 min per module on S5's machine.
   2. Nano/Run/JArmStepA.lean: the 4.35 fix (keep_round1_lean435 @dec02b0) is a required LOCAL patch for the ARM build; it
      is not committed because nobody checked it on the root package's 4.34.1.
-  3. Merges left for the next session, one rebased branch each: ALT-A (separation: distinct byte lists ↦ distinct sets),
-     HALT (keep_round1_halt: `StartCorrect` + `returnInRam` / `returnAbsent`, `CompileCorrect` ∧ `Halted finishState`; an
-     owner-approved Spec change). Run the five clean steps + the slot-6 self-host targets after each.
+  3. Merged: HALT (9c7bf7c), ALT-A separation (keep_round1_separation3, clean 7 checks, SEPARATION.md). Then the
+     shim branch keep_round1_shim-fuzz2 @0faf3ac (Testing/ only: shim fixes, shim_min, qfuzz; see SHIM_FUZZ.md).
+     Open: the ARM modules need a rebuild by S5 after separation. Run the five clean steps + the slot-6 self-host targets after each.
   4. `nano_close_ck` / `_ckN` (evaluable forms) and `ProgCkSplit.lean`, `ProgCkEmit.lean`, the older `Close/Avoid*`,
      `LoopSuf.lean`, `FullPdIt` vs `FullP*` duplicates are no longer needed by the headline theorems; pruning them
      would shorten the build (BridgeReal is 813 jobs) but was not attempted.

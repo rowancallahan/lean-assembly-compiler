@@ -117,7 +117,43 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       obtain ⟨ka, ta'⟩ := chk_keep hK2 hW ta rfl _ _ _ hca
       obtain ⟨kb, tb'⟩ := chk_keep hK2 hW tb rfl _ _ _ hcb
       exact hr.keep ((ka.trans kb).trans (two_keep ta' tb' hy))
-    simp only [svF, ifF] at h
+    cases hsig : sigS c a b with
+    | some q =>
+    obtain ⟨s, s'⟩ := q
+    obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+    simp only [svF, hsig, ifF] at h
+    unfold pairF at h
+    simp only [locF1_eq] at h
+    by_cases c1 : H.top + 8 ≤ sp
+    · rw [if_pos c1] at h
+      dsimp only [Except.bind] at h
+      by_cases c2 : H.top + 8 ≤ sp - 8 * 1
+      · rw [if_pos c2] at h
+        dsimp only [Except.bind, List.cons_append, List.nil_append] at h
+        obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
+        obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
+        have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
+        rw [fy] at h1 h3 hry
+        have eva := sigop_val (cx := cx) hK2 hE ta wa
+        have evb := sigop_val (cx := cx) hK2 hE tb wb
+        have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+            (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
+            (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+          generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
+          generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
+          simp [ev, eva, evb, val, bind, Except.bind]
+        have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
+          unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
+        rw [hev]
+        by_cases hcmp : cmpF 3 (ew s) (ew s')
+        · rw [if_pos (hcm.1 hcmp)]; rw [if_pos hcmp] at h
+          exact hFt hC hK2 Γ ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
+        · rw [if_neg (fun q => hcmp (hcm.2 q))]; rw [if_neg hcmp] at h
+          exact hFe hC hK2 Γ ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
+      · rw [if_neg c2] at h; injection h with h; exact .inl h.symm
+    · rw [if_neg c1] at h; injection h with h; exact .inl h.symm
+    | none =>
+    simp only [svF, hsig, ifF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
     · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h

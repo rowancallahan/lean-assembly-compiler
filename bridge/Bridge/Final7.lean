@@ -48,7 +48,7 @@ theorem open6_of (E : Env7 env sig P) (Op : Open7 M sig P junk) (hbl : HasTy env
       exact core_mem L E.add E.shift.shlC (ρ := ρ) hUu (mem_ty M L E.shift.shlI (ρ := ρ) (.app .const .const)) hX hY
     -- every other op ≥ 4 is `>>>` (binHead's default)
     have hb7 : binHead op = binHead 7 := by
-      unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | op <;> first | omega | rfl
+      unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> first | omega | rfl | (simp only [binHead, Prod.mk.injEq] at hb; obtain ⟨rfl, -⟩ := hb; simp [binList] at hn)
     rw [hb7] at hb; simp only [binHead, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb
     rw [headD_inv hD]
     exact core_mem L E.add E.shift.shrC (ρ := ρ) hUu (mem_ty M L E.shift.shrI (ρ := ρ) (.app .const .const)) hX hY

@@ -48,16 +48,29 @@ import Nano.SelfHost.SrcLink.Data45
 import Nano.SelfHost.SrcLink.Data46
 import Nano.SelfHost.SrcLink.Data47
 import Nano.SelfHost.SrcLink.Data48
+import Nano.SelfHost.SrcLink.Data49
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 394400
-def T341 : List Tok := []
-def X340 : List UInt8 := x340
-def W340 : List UInt64 := w340
-def Ls341 : List DefA := []
+def F : Nat := 398576
+def T344 : List Tok := []
+def X343 : List UInt8 := x343
+def W343 : List UInt64 := w343
+def Ls344 : List DefA := []
+def T343 : List Tok := S343 ++ T344
+def Ls343 : List DefA := d343 :: Ls344
+def T342 : List Tok := S342 ++ T343
+def Ls342 : List DefA := d342 :: Ls343
+def X342 : List UInt8 := x342 ++ X343
+def W342 : List UInt64 := w342 ++ W343
+def T341 : List Tok := S341 ++ T342
+def Ls341 : List DefA := d341 :: Ls342
+def X341 : List UInt8 := x341 ++ X342
+def W341 : List UInt64 := w341 ++ W342
 def T340 : List Tok := S340 ++ T341
 def Ls340 : List DefA := d340 :: Ls341
+def X340 : List UInt8 := x340 ++ X341
+def W340 : List UInt64 := w340 ++ W341
 def T339 : List Tok := S339 ++ T340
 def Ls339 : List DefA := d339 :: Ls340
 def X339 : List UInt8 := x339 ++ X340
@@ -1760,5 +1773,8 @@ def D338 : List DefI := D337 ++ [di337]
 def D339 : List DefI := D338 ++ [di338]
 def D340 : List DefI := D339 ++ [di339]
 def D341 : List DefI := D340 ++ [di340]
+def D342 : List DefI := D341 ++ [di341]
+def D343 : List DefI := D342 ++ [di342]
+def D344 : List DefI := D343 ++ [di343]
 
 end SrcGen

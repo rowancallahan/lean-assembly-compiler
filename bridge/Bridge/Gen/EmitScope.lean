@@ -125,7 +125,7 @@ theorem scX_iteX (k : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : s
     (ht : scX k t = true) (he : scX k e = true) : scX k (iteX r n cmp a b t e) = true := by
   unfold iteX
   have := sc_dropHead a k ha; have := sc_dropHead b k hb
-  by_cases hc : cmp = 1 <;> cases n <;> simp [hc, scX_apps, scX, scX_shTy, U, ha, hb, ht, he, *]
+  by_cases hc : cmp = 1 <;> cases n <;> simp [hc, beqInstU, scX_apps, scX, scX_shTy, U, ha, hb, ht, he, *]
 
 /-! ## the induction over `emit` / `args` -/
 

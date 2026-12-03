@@ -312,8 +312,8 @@ theorem bin_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) 
     refine ⟨fun ws hws => ?_, fun st r hws _ => ?_⟩
     · obtain ⟨x, y, z, hx, hy, hz, he⟩ := key _ hws; cases he
       refine ⟨.w z, .uw, rfl, ?_, .uw z⟩
-      have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         (simp only [binop, Except.ok.injEq] at hz; subst hz; exact Ev.bin rfl hx hy)
     · obtain ⟨x, y, z, -, -, -, he⟩ := key _ hws; cases he
   · cases he
@@ -339,7 +339,7 @@ theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x
     simp only [iteX, Bool.false_eq_true, h21, ↓reduceIte]
   · refine ite_of (decide (x = y)) ?_ (by simpa using hv)
     have h := EvB.eq (P := P) (env := venv) (ls := [1]) (ls' := [0]) (B := .c "Bool" []) (tr := .c "Bool.true" [])
-      (T := U) (I := apps (.c "instBEqOfDecidableEq" [0]) [U, .c "instDecidableEqUInt64" []]) hx hy
+      (T := U) (I := beqInstU) hx hy
     rwa [show (x == y) = decide (x = y) by by_cases h' : x = y <;> simp [h']] at h
   · refine ite_of (decide (x = y)) ?_ (by simpa using hv)
     have h := EvB.eqN (P := P) (env := venv) (ls := [1]) (ls' := [0]) (B := .c "Bool" []) (tr := .c "Bool.true" [])

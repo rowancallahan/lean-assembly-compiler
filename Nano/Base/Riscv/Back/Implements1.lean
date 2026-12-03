@@ -72,7 +72,7 @@ theorem implements1_of_exec {α β : Type} (encA : α → List UInt8) (encB : β
         out'.drop (encB (f a)).length = out.drop (encB (f a)).length ∧
         (retLen = true → σ'.env 1 = BitVec.ofNat 64 (encB (f a)).length)) :
     Implements1With encA encB (rvF.codeF (rvF.compBF N [0, 3] [2] prog)) f space maxLen retLen := by
-  intro a s entry ra input output work x y codeR hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hx
+  intro a s entry ra input output work x y codeR hmax h hpc hal hcode h10 h11 h12 h13 h2 h1 hra hrad hraR hraA hx
     hil hol hws hwal hram hdis hmapO hmapW
   have hin : ∀ r ∈ [input, output, work, codeR], r.inRAM := hram
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hin

@@ -156,7 +156,15 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil]
         rw [N_spine (by decide) _ (.c "BEq.beq" [0]) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil]
-        rw [N_spine (by decide) _ (.c "instBEqOfDecidableEq" [0]) rfl]
+        rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
+            ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
+              ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
+                .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+        rw [N_spine (by decide) _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
+        simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
+        rw [N_spine (by decide) _ (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) rfl]
+        simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
+        rw [N_spine (by decide) _ (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
         rw [GenIte.decOf_eqU rfl]
         refine ite_core hfl ?_ ?_ hkT hkF
@@ -165,15 +173,15 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
           refine chk_consB (Ta := Expr.const (trName "Bool") []) ?_ rfl ?_
           · refine inf_apps (h := _) rfl rfl ?_ rfl
             refine chk_consB (.of (k := 10) rfl) rfl ?_
-            refine chk_consB (.of (k := 10) rfl) rfl ?_
-            refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
-            refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
+            refine chk_consB (.of (k := 40) rfl) rfl ?_
+            refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U, ExprSpec.beqInstU, ExprSpec.apps, size]))) rfl ?_
+            refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U, ExprSpec.beqInstU, ExprSpec.apps, size]))) rfl ?_
             exact chk_nil
           refine chk_consB (.of (k := 10) rfl) rfl ?_
           exact chk_nil
         · refine inf_apps (h := _) rfl rfl ?_ rfl
-          refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
-          refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
+          refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U, ExprSpec.beqInstU, ExprSpec.apps, size]))) rfl ?_
+          refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U, ExprSpec.beqInstU, ExprSpec.apps, size]))) rfl ?_
           exact chk_nil
       · rw [N_spine (by decide) _ (.c "Eq" [1]) rfl, N_spine (by decide) _ (.c "instDecidableEqBool" []) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil]

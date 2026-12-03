@@ -413,7 +413,10 @@ def FL : List String :=
    "HAdd.hAdd", "instHAdd", "instAddUInt64", "HSub.hSub", "instHSub", "instSubUInt64", "HMul.hMul", "instHMul",
    "instMulUInt64", "HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64", "HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64",
    "HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "HShiftRight.hShiftRight",
-   "instHShiftRightOfShiftRight", "instShiftRightUInt64", "BEq.beq", "instBEqOfDecidableEq", "instDecidableEqNat",
+   "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
+   "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
+   "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
+   "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
    "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
    "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "len'", "rd", "len", "put", "bsize",
    "bget", "bset", "bpush", "List.nil", "bnew", "Nat.casesOn"]
@@ -577,7 +580,7 @@ theorem Cn_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L
   have hs := Cn_shTy (defs := defs) (sf := sf) (L := L) (nc := nc) r
   unfold iteX
   dsimp only
-  by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts_apps, consts, U, or_imp]
+  by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts_apps, consts, U, or_imp, ExprSpec.beqInstU, ExprSpec.apps]
 
 end
 

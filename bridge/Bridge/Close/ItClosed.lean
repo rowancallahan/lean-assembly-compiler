@@ -77,7 +77,7 @@ theorem iteThms_cl (s : Sh) : ∀ t ∈ iteThms s, EngineLam.wfk 0 t.stmt = true
   all_goals
     simp only [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, Thm.stmt]
     generalize trS s = T at h1 h2
-    simp [piV, piN, nev, iteTC, condTC, eqE, eqBC, instBC, beqUC, beqNatC, deqUC, deqNC, natBeqC, ltNC, decNC,
+    simp [piV, piN, nev, iteTC, condTC, eqE, eqBC, instBC, beqUC, instBU, beqNatC, deqUC, deqNC, natBeqC, ltNC, decNC,
       Engine.apps, EngineLam.wfk, ecl, lcl, h1, h2, ltC, decC, bleC, natModC, litC, u64ofC, boolC, boolTy, u64C, ofNatNatC, natC, big, ofNatC, AddOne.L1, natName, nm]
 
 theorem itRecs_ok (s : Sh) : (iteRecs s).all (fun p => p.1 != falseName && p.1 != eqName &&

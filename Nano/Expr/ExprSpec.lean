@@ -43,6 +43,8 @@ def binX (op : Nat) (a b : X) : X :=
     | 3 => ("HMul.hMul", "instHMul", "instMulUInt64") | 4 => ("HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64")
     | 5 => ("HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64")
     | 6 => ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
+    | 8 => ("HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64") | 9 => ("HDiv.hDiv", "instHDiv", "instDivUInt64")
+    | 10 => ("HMod.hMod", "instHMod", "instModUInt64")
     | _ => ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")
   apps (.c f [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], a, b]
 
@@ -75,13 +77,20 @@ def X.dropHead : X → X
   | .lt nd t v b => if b.uses 0 then .lt nd t v b else X.inst (.bv 0) 0 b.dropHead
   | e => e
 
+/-- the BEq instance Lean 4.35.0-rc3 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`; the instance is
+private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` keeps `instBEqOfDecidableEq` -/
+def beqInstU : X :=
+  apps (.c "Std.PreorderPackage.toBEq" [0]) [U, apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
+    apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
+      .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]]
+
 /-- for `<`, Lean's `UInt64.decLt` instance takes the operands with their LEADING unused `have`s dropped (observed on fuzz
 programs with `let` inside a condition); for `==` the `instDecidableEqBool` instance keeps them as they are -/
 def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
   let T := if n then X.c "Nat" [] else U
   if cmp = 1 then
-    let q := apps (.c "BEq.beq" [0]) [T, apps (.c "instBEqOfDecidableEq" [0])
-      [T, .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []], a, b]
+    let q := apps (.c "BEq.beq" [0]) [T, if n then apps (.c "instBEqOfDecidableEq" [0]) [T, .c "instDecidableEqNat" []]
+      else beqInstU, a, b]
     apps (.c "ite" [1]) [shTy r, apps (.c "Eq" [1]) [.c "Bool" [], q, .c "Bool.true" []],
       apps (.c "instDecidableEqBool" []) [q, .c "Bool.true" []], t, e]
   else
@@ -222,7 +231,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
   | .bin op a b => do
     let (x, sa) ← emit cx bs (some .uw) a
     let (y, sb) ← emit cx bs (some .uw) b
-    if sa = some .uw ∧ sb = some .uw ∧ 1 ≤ op ∧ op ≤ 7 then some (binX op x y, some .uw) else none
+    if sa = some .uw ∧ sb = some .uw ∧ 1 ≤ op ∧ op ≤ 10 then some (binX op x y, some .uw) else none
   | .ite cmp a b t e => do
     let n := natE cx.nat bs a && natE cx.nat bs b
     let o := if n then Sh.nt else .uw
@@ -339,7 +348,8 @@ theorem natList_eq (ks ws : List Nat) (da : DefA) (s : Nat) (hs : s ≤ da.nslot
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
   n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
-    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
+    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
+    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/
@@ -360,7 +370,7 @@ def emitAll (ds : List DefI) (ks ws : List Nat) (i : Nat) (as : List DefA) (st :
   emitAllL ds i (as.map (natList ks ws)) as st
 
 def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
-  "HShiftRight.hShiftRight"]
+  "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
 def primNames : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
 /-- the constant names `Ev`'s rules read -/
 def fragNames : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil"] ++ binNames ++

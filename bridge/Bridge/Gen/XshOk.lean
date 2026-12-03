@@ -132,16 +132,16 @@ theorem nilL_ok (sig : String → Option (List Sh × Sh)) (Γ : List Sh) :
   · simp [N, sc]
 
 theorem bin_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {op : Nat} {a b : X}
-    (h1 : 1 ≤ op) (h7 : op ≤ 7) (ha : XOK sig Γ a .uw) (hb : XOK sig Γ b .uw) : XOK sig Γ (binX op a b) .uw := by
+    (h1 : 1 ≤ op) (h7 : op ≤ 10) (ha : XOK sig Γ a .uw) (hb : XOK sig Γ b .uw) : XOK sig Γ (binX op a b) .uw := by
   obtain ⟨⟨ka, hka⟩, na, sa⟩ := ha
   obtain ⟨⟨kb, hkb⟩, nb, sb⟩ := hb
-  have hop : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 := by omega
+  have hop : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
   refine ⟨⟨max ka kb + 1, fun k' hk => ?_⟩, ?_, ?_⟩
   · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
     have e1 := hka k (by omega); have e2 := hkb k (by omega)
-    rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, xsh_apps, xshApp, spine_c, binInst, e1, e2]
-  · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, noNC_apps, noNC, outside, U, na, nb]
-  · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, xsh_apps, xshApp, spine_c, binInst, e1, e2]
+  · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, noNC_apps, noNC, outside, U, na, nb]
+  · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [binX, N_spine (Γ := Γ) ⟨by decide, by decide⟩ _ _ rfl, sc_eapps, N, sc, U, sa, sb, ExprSpec.apps, List.foldl]
 
 /-! ## calls -/
@@ -320,12 +320,12 @@ theorem ite_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh}
     have e1 := hka k (by omega); have e2 := hkb k (by omega)
     have e3 := hkt k (by omega); have e4 := hke k (by omega)
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
+      simp [iteX, beqInstU, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
   · have da := noNC_dropHead a na; have db := noNC_dropHead b nb
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, noNC_apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
+      simp [iteX, beqInstU, ExprSpec.apps, noNC_apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
   · cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_kapp, sc_eapps,
+      simp [iteX, beqInstU, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_kapp, sc_eapps,
         List.all_eq_true] <;>
       exact fun x hx => sc_bvarsE _ (Nat.le_refl _) x hx
 

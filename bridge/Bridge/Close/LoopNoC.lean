@@ -47,12 +47,17 @@ theorem splitDots_join (cs : List Char) : ∀ acc : List Char, joinD (splitDots 
 def comps : Name → List String
   | .anonymous => []
   | .str p s => comps p ++ [s]
-  | .num _ _ => []
+  | .num p k => comps p ++ [toString k]
 
-theorem comps_foldl (l : List String) : ∀ n : Name, comps (l.foldl (fun n p => Name.str n p) n) = comps n ++ l := by
+theorem comps_trComp (n : Name) (p : String) : comps (trComp n p) = comps n ++ [p] := by
+  unfold trComp; split
+  · rename_i h; obtain ⟨rfl, -⟩ := h; rfl
+  · rfl
+
+theorem comps_foldl (l : List String) : ∀ n : Name, comps (l.foldl trComp n) = comps n ++ l := by
   induction l with
   | nil => intro n; simp
-  | cons a l ih => intro n; simp only [List.foldl, ih, comps]; simp
+  | cons a l ih => intro n; simp only [List.foldl, ih, comps_trComp]; simp
 
 theorem comps_trName (s : String) : comps (trName s) = splitDots [] s.toList := by
   simp [trName, comps_foldl, comps]
@@ -90,11 +95,12 @@ def DotFree (c : String) : Prop := ∀ ch ∈ c.toList, ch ≠ '.'
 instance (c : String) : Decidable (DotFree c) := by unfold DotFree; infer_instance
 
 theorem trName_dotFree {c : String} (h : DotFree c) : trName c = .str .anonymous c := by
-  simp [trName, splitDots_nodot _ h, List.foldl]
+  simp [trName, splitDots_nodot _ h, List.foldl, trComp, rootStr]
 
 theorem trName_two {a b : String} (ha : DotFree a) (hb : DotFree b) {c : String}
-    (hc : c.toList = a.toList ++ '.' :: b.toList) : trName c = .str (.str .anonymous a) b := by
-  simp [trName, hc, splitDots_one _ ha, splitDots_nodot _ hb, List.foldl]
+    (hc : c.toList = a.toList ++ '.' :: b.toList) : trName c = trComp (.str .anonymous a) b := by
+  have e : trComp .anonymous a = .str .anonymous a := by unfold trComp; simp [rootStr]
+  simp [trName, hc, splitDots_one _ ha, splitDots_nodot _ hb, List.foldl, e]
 
 /-! ## aux-shaped names -/
 
@@ -120,7 +126,9 @@ theorem nmOk_dotFree {c : String} (h : DotFree c) : nmOk c = true := by
 
 theorem nmOk_two {a b c : String} (ha : DotFree a) (hb : DotFree b) (hc : c.toList = a.toList ++ '.' :: b.toList)
     (h1 : a ≠ "k") (h2 : a ≠ "kbt") (h3 : a ≠ "kbe") : nmOk c = true := by
-  simp [nmOk, trName_two ha hb hc, auxShaped_str2 b h1 h2 h3]
+  rw [nmOk, trName_two ha hb hc]; unfold trComp; split
+  · simp [auxShaped, auxNameOf?, isAuxName]
+  · simp [auxShaped_str2 b h1 h2 h3]
 
 /-- **the renamed program names are fine**: `"nanoProg." ++ n`, `n` dot-free -/
 theorem nmOk_ren {n : String} (hn : DotFree n) : nmOk ("nanoProg." ++ n) = true :=
@@ -134,7 +142,10 @@ def emitConsts : List String :=
    "HAdd.hAdd", "instHAdd", "instAddUInt64", "HSub.hSub", "instHSub", "instSubUInt64", "HMul.hMul", "instHMul",
    "instMulUInt64", "HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64", "HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64",
    "HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "HShiftRight.hShiftRight",
-   "instHShiftRightOfShiftRight", "instShiftRightUInt64", "BEq.beq", "instBEqOfDecidableEq", "instDecidableEqNat",
+   "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
+   "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
+   "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
+   "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
    "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
    "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "List.nil", "bnew", "Nat.casesOn",
    "len'", "rd", "len", "put", "bsize", "bget", "bset", "bpush"]

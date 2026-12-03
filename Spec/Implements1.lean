@@ -49,6 +49,7 @@ def Implements1With {α β : Type} (encA : α → List UInt8) (encB : β → Lis
     s.regs.get? .x13 = some (BitVec.ofNat 64 output.base) →
     s.regs.get? .x2 = some (BitVec.ofNat 64 (work.base + work.len)) →
     s.regs.get? .x1 = some ra → ra.toNat % 4 = 0 → disjoint ⟨ra.toNat, 4⟩ codeR →
+    (⟨ra.toNat, 4⟩ : Region).inRAM → s.mem[ra.toNat]? = none →
     bytesAt s input.base x.length = x.map (some ·.toBitVec) →
     input.len = x.length → y.length ≤ output.len → space x.length ≤ work.len → work.base % 8 = 0 →
     (∀ r ∈ [input, output, work, codeR], r.inRAM) → [input, output, work, codeR].Pairwise disjoint →

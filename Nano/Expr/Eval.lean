@@ -17,7 +17,8 @@ def spine : X → X × List X
 def binV (f : String) (a b : UInt64) : Option UInt64 :=
   match f with
   | "HAdd.hAdd" => a + b | "HSub.hSub" => a - b | "HMul.hMul" => a * b | "HAnd.hAnd" => a &&& b
-  | "HOr.hOr" => a ||| b | "HShiftLeft.hShiftLeft" => a <<< b | "HShiftRight.hShiftRight" => a >>> b | _ => none
+  | "HOr.hOr" => a ||| b | "HShiftLeft.hShiftLeft" => a <<< b | "HShiftRight.hShiftRight" => a >>> b
+  | "HXor.hXor" => a ^^^ b | "HDiv.hDiv" => a / b | "HMod.hMod" => a % b | _ => none
 
 abbrev Prog := List (String × X)
 

@@ -336,7 +336,7 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
               obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
               refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
               have hbin : ∀ S, TyN (cx.defs.map sigOf) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
-                fun S => .bin hrng.1 hrng.2 (ha0 hO _ (isU_fits hu)) .const
+                fun S => .bin hrng.1 (Nat.le_trans hrng.2 (by decide)) (ha0 hO _ (isU_fits hu)) .const
               exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
             · cases h
           · obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
@@ -347,7 +347,7 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
               obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
               refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
               have hbin : ∀ S, TyN (cx.defs.map sigOf) Γ S (.bin op a b) [.w] :=
-                fun S => .bin hrng.1 hrng.2 (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
+                fun S => .bin hrng.1 (Nat.le_trans hrng.2 (by decide)) (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
               exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
             · cases h
         · cases h

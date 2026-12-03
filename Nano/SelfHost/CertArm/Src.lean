@@ -60,13 +60,13 @@ def b1 (f3 f7 : UInt64) : UInt64 :=
     if f3 == 0 then 1 else if f3 == 7 then 4 else if f3 == 6 then 5 else if f3 == 1 then 6
     else if f3 == 5 then 7 else if f3 == 4 then 8 else 0
   else if f7 == 32 then (if f3 == 0 then 2 else 0)
-  else if f7 == 1 then (if f3 == 0 then 3 else 0) else 0
+  else if f7 == 1 then (if f3 == 0 then 3 else if f3 == 5 then 9 else if f3 == 7 then 10 else 0) else 0
 def b2 (c : UInt64) : UInt64 :=
   if c == 1 then 2332033024 else if c == 2 then 3405774848 else if c == 3 then 2600485888
   else if c == 4 then 2315255808 else if c == 5 then 2852126720 else if c == 6 then 2596282368
-  else if c == 7 then 2596283392 else 3388997632
+  else if c == 7 then 2596283392 else if c == 9 then 2596276224 else 3388997632
 def b3 (f3 : UInt64) : UInt64 :=
-  if f3 == 0 then 0 else if f3 == 1 then 1 else if f3 == 6 then 3 else if f3 == 7 then 2 else 99
+  if f3 == 0 then 0 else if f3 == 1 then 1 else if f3 == 6 then 3 else if f3 == 7 then 2 else if f3 == 4 then 11 else 99
 def c2 (i : UInt64) : UInt64 := if i + 2048 < 4096 then 1 else 0
 def c3 (b : UInt64) : UInt64 := if b + 33554428 < 67108857 then 1 else 0
 def c0 (v i n : UInt64) : UInt64 :=
@@ -90,7 +90,8 @@ def c0 (v i n : UInt64) : UInt64 :=
   else if p == 51 then
     if b1 f (v >>> 25) == 0 then 0 else
     if u2 (o3 v) == 0 then 0 else
-    if u2 (o4 v) == 0 then 0 else u2 (o1 v)
+    if u2 (o4 v) == 0 then 0 else
+    if b1 f (v >>> 25) - 9 < 2 then (if o3 v == 0 then 0 else if o4 v == 0 then 0 else u2 (o1 v)) else u2 (o1 v)
   else if p == 99 then
     if b3 f == 99 then 0 else
     if u2 (o3 v) == 0 then 0 else
@@ -149,6 +150,8 @@ def d6 (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
   let p := b1 (o2 v) (v >>> 25);
   let w1 := a3 (b2 p) (u0 r) (z1 a) (z1 b);
   if r == 0 then e0 x o else
+  if p == 9 then e4 x o (b5 (u0 b) 3) (a3 (b2 9) (u0 r) (u0 a) (u0 b)) (a8 335544320 2) (a2 (u0 r) (u0 b) 1) else
+  if p == 10 then e4 x o (a3 (b2 9) 16 (u0 a) (u0 b)) (a0 17 0) (a3 (b2 3) 16 16 (u0 b)) (a3 (b2 2) (u0 r) (u0 a) 16) else
   if a == 0 then e2 x o (a0 17 0) w1 else
   if b == 0 then e2 x o (a0 17 0) w1 else
   if p == 3 then e2 x o (a0 17 0) w1 else e1 x o w1

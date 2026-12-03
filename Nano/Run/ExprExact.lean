@@ -12,7 +12,8 @@ def iu (z : Int) : UInt64 := UInt64.ofNat (z % 2 ^ 64).toNat
 
 def aluF (op : Nat) : UInt64 × UInt64 :=   -- (funct7, funct3) of g31's table
   if op = 1 then (0, 0) else if op = 2 then (32, 0) else if op = 3 then (1, 0) else if op = 4 then (0, 7)
-  else if op = 5 then (0, 6) else if op = 6 then (0, 1) else if op = 7 then (0, 5) else (0, 4)
+  else if op = 5 then (0, 6) else if op = 6 then (0, 1) else if op = 7 then (0, 5)
+  else if op = 9 then (1, 5) else if op = 10 then (1, 7) else (0, 4)
 
 def encG : J → UInt64
   | .addi rd rs imm => g10 rd.toUInt64 rs.toUInt64 (iu imm)
@@ -28,13 +29,15 @@ def encG : J → UInt64
   | .srli rd rs sh => g2 g_19 5 rd.toUInt64 rs.toUInt64 sh.toUInt64
   | .bne a b off => g4 1 a.toUInt64 b.toUInt64 (iu (4 * off))
   | .sb r2 r1 off => g3 0 r2.toUInt64 r1.toUInt64 (iu off)
+  | .blt a b off => g4 4 a.toUInt64 b.toUInt64 (iu (4 * off))
   | .jalr rd rs => g2 g_103 0 rd.toUInt64 rs.toUInt64 0
 
-theorem g31_exact (o : Buf) (p : Nat) (hp : 1 ≤ p) (hp8 : p ≤ 8) :
+theorem g31_exact (o : Buf) (p : Nat) (hp : 1 ≤ p) (hp8 : p ≤ 10) :
     g31 o p.toUInt64 = o ++ (binT p).map encG := by
   unfold g31 g30
-  rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [binT, encG, bpush, iu, aluF, g10, g11, g12, g1, g2, g3, g4, g_3, g_19, g_16, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095]
+  rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [binT, binG, encG, bpush, iu, aluF, g10, g11, g12, g1, g2, g3, g4, g_3, g_19, g_16, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095]
 
 theorem iu_toNat (z : Int) : (iu z).toNat = (z % 2 ^ 64).toNat := by
   unfold iu; simp only [UInt64.toNat_ofNat']; omega
