@@ -63,4 +63,4 @@ roots = ["Nano.SelfHost.SrcLink.SrcLink", "Nano.Lexer.DsSound", "Nano.Lexer.DsTo
 # that the Depfree roots line (other sessions edit it) is untouched.
 [[lean_lib]]
 name = "DepfreeDefeq"
-roots = ["Depfree.DefeqB", "Depfree.DefeqBPf"]
+roots = ["Depfree.DefeqB", "Depfree.DefeqBPf", "Depfree.DefeqBPf2"]
