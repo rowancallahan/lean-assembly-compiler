@@ -7,7 +7,7 @@ The plain `Main/lakefile.toml` + `Main/lake-manifest.json` are ARM-free: `lake b
 The ARM versions use a second lakefile and an explicit package file, so the shared manifest is never rewritten:
 
     cd Main
-    lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM
+    lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM ApcSrc BlocksSrc   # ApcSrc/BlocksSrc: all of Arm/apc (JointCloseDM alone does not import e.g. Blocks.ExprDM)
 
 Measured (S5, 4.35.0-rc3, branch keep_round1_final-green-arm, with the Sail libs then present): 1454 jobs, 0 errors; `#print axioms` of
 `JointCloseDM.joint_close_dm` = [propext, Classical.choice, Quot.sound]. The plain `lake build Joint` still passes (958 jobs).
@@ -18,11 +18,10 @@ Measured (S5, 4.35.0-rc3, branch keep_round1_final-green-arm, with the Sail libs
     cd code-verification && git sparse-checkout set arm64-semantics/Arm64 arm64-semantics/ProofLib && git checkout b0f729a
 (b) con-leche as for the plain build (bridge/: `lake update con-leche`, then `lake build` there; Main shares bridge/.lake/packages).
 
-## Required local patch (NOT in this branch)
-`Nano/Run/JArmStepA.lean` must be the 4.35 version from keep_round1_lean435 @dec02b0 (the `e40_2` lemma decided by `decide` + `simp` instead of `rfl`):
-without it `Nano.Run.JArmStepA` fails on 4.35 with `(kernel) deterministic timeout`, and with it the ARM closure builds. It was NOT checked on the root package's
-4.34.1, so it is left out of this branch: `git checkout origin/keep_round1_lean435 -- Nano/Run/JArmStepA.lean` before the ARM build (the plain Joint closure does not import it).
-Do not take root lean-toolchain / Arm/apc/lean-toolchain from keep_round1_lean435 (they set 4.35; RISC-V stays on 4.34.1).
+## No local patch
+Earlier notes said to check out `Nano/Run/JArmStepA.lean` from keep_round1_lean435 @dec02b0. That is no longer needed, and it no longer
+works: that version is the divxor one (ALU ops 9/10) and does not compile on this tree. The in-tree file builds on 4.35.0-rc3 without the
+kernel deterministic timeout (checked 2026-12-04 on keep_round1_proofclean: JointCloseDM 1383 jobs, `leanchecker --fresh` exit 0).
 
 ## Notes
 * `--tstack=400000` is set per library (NanoSrc, BridgeSrc, Joint) and deliberately NOT on ApcSrc/BlocksSrc: Blocks.A64DM fails with a kernel
