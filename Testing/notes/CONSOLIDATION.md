@@ -190,4 +190,30 @@ compared before/after → P5 → P9 per family. P2/P4 when the owner decides.
 
 ### 1.5 Build timings (this session)
 
-(filled below from the build log)
+`lake build -v Joint JointLean` in Main/, keep_round1_cruft @ 8726251, Lean 4.35.0-rc3, 4 cores, 15 GB, clean
+`Main/.lake/build`, con-leche (pinned 3b37939f) built in the same run: **exit 0, 1,042 modules, wall 955 s**; sum of
+per-module times 3,098 s (nano + bridge 1,934 s, con-leche 1,164 s). Slowest (s, lake's per-module time):
+
+| s | module |
+|--:|---|
+| 124 | Nano.Parser.ParRunSmall |
+| 68 | Bridge.GenBits |
+| 59 | Bridge.Gen.InferN.Lit |
+| 42 | ConLeche.Verify.Cached.DiscC5 |
+| 41 | Nano.Lexer.Lex2Sound |
+| 37 | ConLeche.Verify.PairM |
+| 35 | Nano.Codegen.GenRef |
+| 35 | ConLeche.Frontend.Scan.Equiv |
+| 32 | Bridge.Close.NTr |
+| 30 | ConLeche.Model.InstallRun |
+| 29 | ConLeche.Model.Inductives.GenRecRules |
+| 29 | Bridge.Close.LoopNoCEmit |
+| 28 | Nano.Parser.ParSpecTail |
+| 23 | Bridge.GenIte |
+| 22 | Nano.Lexer.DsSound, Bridge.Close.Prefix |
+| 18 | Nano.SelfHost.Bridge.MainConvX7, Nano.Parser.ParInvDefs |
+| 15 | Nano.Parser.ParRunCInv |
+
+`Nano.Parser.ParRunSmall` (124 s) did not appear in SIMPLIFY_AUDIT's list (that build reused ~190 prebuilt Nano
+modules); it is the first target for a profile (`lean -Dprofiler=true`). The JointCloseDM and root (RISC-V) builds
+were not timed here (no DeepMind / Sail RV deps in this container).
