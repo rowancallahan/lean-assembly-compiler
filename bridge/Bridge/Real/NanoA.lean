@@ -52,65 +52,6 @@ theorem ev_add {inp : List UInt8} {r : V} (h : Ev (progOf oA) [.l inp] addX r) :
   simp only [V.w.injEq] at e1 e2 e3 hx; subst e1 e2 e3 hx
   simp [binV] at hb hb'; rw [← hb, ← hb']; rfl
 
-theorem ev_bodyA {inp : List UInt8} {r : V} (h : Ev (progOf oA) [.l inp] bodyA r) : r = .l [outA inp] := by
-  generalize he : bodyA = e at h
-  have hk : bodyA = apps (.c "put" []) [nilX, addX] := rfl
-  cases h with
-  | prim ha hp =>
-    rw [hk] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    cases ha with
-    | cons h1 h2 =>
-      cases h2 with
-      | cons h3 h4 =>
-        cases h4
-        rw [ev_nil h1, ev_add h3] at hp
-        simp [prim] at hp; rw [← hp]; simp [outA]
-  | call ha hl =>
-    rw [hk] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    have : ("put" == "m") = false := by decide
-    simp [progOf, oA, List.lookup, this] at hl
-  | nil => cases he
-  | bv => cases he
-  | lt => cases he
-  | litU => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | litN => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | bin => rw [hk] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | iteT => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | iteF => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | mk => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | cases => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | natZ => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | natS => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
-
-theorem ev_mainA {inp : List UInt8} {r : V} (h : Ev (progOf oA) [.l inp] mainX r) : r = .l [outA inp] := by
-  generalize he : mainX = e at h
-  have hm : mainX = apps (.c "m" []) [.bv 0] := rfl
-  cases h with
-  | call ha hl hs hb =>
-    rw [hm] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    simp [progOf, oA] at hl; subst hl
-    cases ha with
-    | cons h1 h2 =>
-      cases h2
-      rw [ev_bv0 h1] at hb
-      simp [strip] at hs; subst hs
-      exact ev_bodyA hb
-  | prim ha hp =>
-    rw [hm] at he; obtain ⟨rfl, -, rfl⟩ := apps_c_inj he
-    cases ha with
-    | cons h1 h2 => cases h2; simp [prim] at hp
-  | nil => simp [mainX] at he
-  | bv => cases he
-  | lt => cases he
-  | litU => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | litN => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | bin => rw [hm] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | iteT => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | iteF => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | mk => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | cases => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | natZ => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
-  | natS => rw [hm] at he; exact absurd (apps_c_inj he).1 (by simp)
 
 theorem outA_toNat (inp : List UInt8) : (outA inp).toNat = ((inp.getD 0 0).toNat * 3 + 7) % 256 := by
   unfold outA

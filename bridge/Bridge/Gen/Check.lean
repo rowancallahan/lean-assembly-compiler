@@ -104,73 +104,8 @@ variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
   (M : Model V env)
 include acc hnat
 
-theorem preSem (hpre : preOk ds = true) : ∀ p ∈ preTabL, HeadSem M p.1 p.2 := by
-  simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
-  obtain ⟨⟨⟨hd, -⟩, -⟩, hbl⟩ := hpre
-  have hind : IndStored env (IndHeads.blockHeads genBlocks) :=
-    IndHeads.indStored_blocks V acc hbl (by decide +kernel)
-  obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
-  intro p hp
-  simp only [preTabL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with ((rfl | rfl | rfl) | hd') | hi
-  · exact h1
-  · exact h2
-  · exact h3
-  · exact headSem_defn (stores_of_accepted V acc) M (of_hasDefn (hd p hd'))
-      (List.all_eq_true.mp (show preDefs.all (fun p => headSc p.2) = true by decide +kernel) p hd')
-  · exact headSem_ind M (hind p hi)
-      (List.all_eq_true.mp (show (IndHeads.blockHeads genBlocks).all (fun p => headSc p.2) = true by
-        decide +kernel) p hi)
 
-/-- **`TabOk` from the stream check** -/
-theorem tabOk_gen {K ph pt} (h : GenOkC K ph pt ds = true) : TabOk M (genTab ph) := by
-  simp only [GenOkC, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨⟨hpre, hph⟩, -⟩, -⟩ := h
-  have hs : ∀ p ∈ genTabL ph, HeadSem M p.1 p.2 := by
-    intro p hp
-    rcases List.mem_append.mp hp with hp | hp
-    · exact preSem acc hnat M hpre p hp
-    · have := hph p hp
-      simp only [List.isEmpty_iff] at this
-      obtain ⟨⟨hd, hsc⟩, hps⟩ := this
-      exact headSem_defn (stores_of_accepted V acc) M (of_hasDefn hd) hsc
-  intro n hd hn
-  exact lookup_sem hs hn
-
-/-- `EqsOk` of the prelude's one type equation (`outParam`), as `NanoLetDen.eqsOk` -/
-theorem eqsOk_gen (hP : CvalParams M) (hpre : preOk ds = true) : EqsOk M NanoLDen.eqs := by
-  intro p hp
-  simp only [NanoLDen.eqs, List.mem_singleton] at hp; subst hp
-  refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩
-  have ht : TabOk M (genTab []) := fun n hd hn => lookup_sem (fun p hp => preSem acc hnat M hpre p (by simpa [genTabL] using hp)) hn
-  have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
-  have tyA : HasTy (genTab []) [] [] (.app (.const AddOne.outParamN [AddOne.L2]) (.sort AddOne.L1)) (.sort AddOne.L2) :=
-    infer_sound 40 _ _ (by decide +kernel)
-  obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
-  simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
-  have hrec3 := of_hasThm (hpre.1.1.2 NanoRDen.opEqT List.mem_cons_self)
-  have := etransfer (stores_of_accepted V acc) hP hnat ht h0 (Ts := []) hrec3 (by decide) (by decide)
-    (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
-    φ ρ .nil dY hX
-  rw [← this]; exact dY
 end
 
-/-- **`ThmsOk` from the stream check** -/
-theorem thmsOk_gen {ds : Array Declaration} {K ph pt} (h : GenOkC K ph pt ds = true) :
-    ThmsOk ds (genTab ph) NanoLDen.eqs (genThms pt) := by
-  simp only [GenOkC, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨⟨hpre, -⟩, hpt⟩, hok⟩ := h
-  simp only [preOk, Bool.and_eq_true, List.all_eq_true] at hpre
-  intro t ht
-  refine ⟨?_, K, hok t ht⟩
-  rcases List.mem_append.mp ht with ht | ht
-  · exact of_hasThm (hpre.1.1.2 t (List.mem_cons_of_mem _ ht))
-  · exact of_hasThm (hpt t ht)
-
-theorem natPin_gen {ds : Array Declaration} {K ph pt} (h : GenOkC K ph pt ds = true) : natPin ds = true := by
-  simp only [GenOkC, preOk, Bool.and_eq_true] at h; exact h.1.1.1.1.2
-
-theorem preOk_gen {ds : Array Declaration} {K ph pt} (h : GenOkC K ph pt ds = true) : preOk ds = true := by
-  simp only [GenOkC, Bool.and_eq_true] at h; exact h.1.1.1
 
 end Bridge.Gen

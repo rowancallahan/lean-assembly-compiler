@@ -107,40 +107,6 @@ variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
   (hind : IndStored env indHeads) (hrec : recsOk ds = true) (M : Model V env) (hP : CvalParams M)
 include acc hnat hind hrec
 
-theorem tabOk : TabOk M tab := by
-  have hs : ∀ p ∈ tabL, HeadSem M p.1 p.2 := by
-    obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
-    simp only [recsOk, Bool.and_eq_true, List.all_eq_true] at hrec
-    intro p hp
-    simp only [tabL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with ((rfl | rfl | rfl) | hd) | hi
-    · exact h1
-    · exact h2
-    · exact h3
-    · exact headSem_defn acc M (any_def (hrec.1 p hd)) (by
-        simp only [defHeads, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    · exact headSem_ind M (hind p hi) (by
-        simp only [indHeads, List.mem_cons, List.not_mem_nil, or_false] at hi
-        rcases hi with rfl | rfl | rfl | rfl | rfl <;> decide)
-  intro n hd hn
-  have : ∀ L : List (Name × Head), (∀ p ∈ L, HeadSem M p.1 p.2) → L.lookup n = some hd → HeadSem M n hd := by
-    intro L hL hl
-    induction L with
-    | nil => simp at hl
-    | cons p ps ih =>
-      simp only [List.lookup] at hl
-      split at hl
-      · rename_i hb; cases hl; rw [beq_iff_eq] at hb; rw [hb]; exact hL p List.mem_cons_self
-      · exact ih (fun q hq => hL q (List.mem_cons_of_mem _ hq)) hl
-  exact this tabL hs hn
-
-theorem thmsOk : ThmsOk ds tab [] thms := by
-  simp only [recsOk, Bool.and_eq_true, List.all_eq_true] at hrec
-  intro t ht
-  refine ⟨any_thm (hrec.2 t ht), 40, ?_⟩
-  simp only [thms, List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl <;> decide +kernel
 
 omit acc hnat hind hrec in
 

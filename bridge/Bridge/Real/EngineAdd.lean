@@ -44,28 +44,6 @@ variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
   {e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) (M : Model V env) (hP : CvalParams M)
 include acc hnat R hP
 
-theorem tabOk : TabOk M tab := by
-  obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
-  apply tabOk_of
-  simp only [tabL, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
-  exact ⟨h1, h2, h3, headSem_defn acc M R.f (by decide), headSem_defn acc M R.hAdd (by decide),
-    headSem_defn acc M R.instHAdd (by decide), headSem_defn acc M R.instAddNat (by decide),
-    headSem_defn acc M R.ofNat (by decide), headSem_defn acc M R.instOfNatNat (by decide),
-    headSem_defn acc M R.outParam (by decide)⟩
-
-theorem eqsOk : EqsOk M [opEq] := by
-  intro p hp
-  simp only [List.mem_singleton] at hp; subst hp
-  refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩
-  have ht := tabOk acc hnat R M hP
-  have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
-  have tyA : HasTy tab [] [] (.app (.const outParamN [L2]) (.sort L1)) (.sort L2) :=
-    infer_sound 40 _ _ (by decide +kernel)
-  obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
-  have := etransfer acc hP hnat ht h0 (Ts := []) R.e3 (by decide) (by decide)
-    (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
-    φ ρ .nil dY hX
-  rw [← this]; exact dY
 
 end
 

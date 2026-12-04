@@ -170,9 +170,6 @@ def recsOkL (ds : Array Declaration) : Bool :=
 
 /-! ## typing (generic in the literals) -/
 
-theorem thms_ok_all : thms.all (fun t => t.ok tab eqs 40) = true := by decide +kernel
-
-theorem thms_ok : ∀ t ∈ thms, t.ok tab eqs 40 = true := fun t ht => List.all_eq_true.mp thms_ok_all t ht
 
 theorem ty0 {e T : Expr} (h : infer tab eqs [] 40 e = some T) : HasTy tab eqs [] e T := infer_sound 40 _ _ h
 
@@ -670,72 +667,7 @@ variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
   (hind : IndStored env (IndHeads.blockHeads blocksL)) (hrec : recsOkL ds = true) (M : Model V env)
 include acc hnat hind hrec
 
-theorem tabOk : TabOk M tab := by
-  simp only [recsOkL, Bool.and_eq_true, List.all_eq_true] at hrec
-  have hs : ∀ p ∈ tabL, HeadSem M p.1 p.2 := by
-    obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
-    intro p hp
-    simp only [tabL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with (((rfl | rfl | rfl) | hd) | hr) | hi
-    · exact h1
-    · exact h2
-    · exact h3
-    · exact headSem_defn acc M (any_def (hrec.1 p (List.mem_append_left _ hd))) (by
-        simp only [defHeads, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    · exact headSem_defn acc M (any_def (hrec.1 p (List.mem_append_right _ hr))) (by
-        exact List.all_eq_true.mp (show defHeadsL.all (fun p => headSc p.2) = true by decide +kernel) p hr)
-    · exact headSem_ind M (hind p hi) (by
-        have : (IndHeads.blockHeads blocksL).all (fun p => headSc p.2) = true := by decide +kernel
-        exact List.all_eq_true.mp this p hi)
-  intro n hd hn
-  have : ∀ L : List (Name × Head), (∀ p ∈ L, HeadSem M p.1 p.2) → L.lookup n = some hd → HeadSem M n hd := by
-    intro L hL hl
-    induction L with
-    | nil => simp at hl
-    | cons p ps ih =>
-      simp only [List.lookup] at hl
-      split at hl
-      · rename_i hb; cases hl; rw [beq_iff_eq] at hb; rw [hb]; exact hL p List.mem_cons_self
-      · exact ih (fun q hq => hL q (List.mem_cons_of_mem _ hq)) hl
-  exact this _ hs hn
 
-theorem thmsOk : ThmsOk ds tab eqs thms := by
-  simp only [recsOkL, Bool.and_eq_true, List.all_eq_true] at hrec
-  intro t ht
-  exact ⟨any_thm (hrec.2 t (List.mem_cons_of_mem _ ht)), 40, thms_ok t ht⟩
-
-theorem eqsOk (hP : CvalParams M) : EqsOk M eqs := by
-  intro p hp
-  simp only [eqs, List.mem_singleton] at hp; subst hp
-  refine ⟨rfl, rfl, fun φ ρ X hX => ?_⟩
-  have ht := tabOk acc hnat hind hrec M
-  have h0 : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
-  have tyA : HasTy tab [] [] (.app (.const AddOne.outParamN [AddOne.L2]) (.sort AddOne.L1)) (.sort AddOne.L2) :=
-    infer_sound 40 _ _ (by decide +kernel)
-  obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
-  simp only [recsOkL, Bool.and_eq_true, List.all_eq_true] at hrec
-  have hrec3 := any_thm (hrec.2 NanoRDen.opEqT List.mem_cons_self)
-  have := etransfer acc hP hnat ht h0 (Ts := []) hrec3 (by decide) (by decide)
-    (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
-    φ ρ .nil dY hX
-  rw [← this]; exact dY
-
-/-- **the emitted `m` on any input denotes the encoding of `[outL inp]`** -/
-theorem den_mL (hP : CvalParams M) (φ : LevelParam → Nat) (ρ : BVarIdx → V) (inp : List UInt8) :
-    ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
-      ∀ Y, Denotes M.cval env φ ρ (encL [NanoL.outL inp]) Y →
-        Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  have ht := tabOk acc hnat hind hrec M
-  have he := eqsOk acc hnat hind hrec M hP
-  have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
-  obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat ht he (thmsOk acc hnat hind hrec) h0 (run inp)
-  obtain ⟨F, x, dF, dx, rfl⟩ := app_inv d1
-  refine ⟨x, dx, fun Y hY => ?_⟩
-  obtain rfl := Denotes_functional hY d2
-  rw [NanoDen.tr_mainX]
-  cases dF with
-  | const hf hl => exact .app (.const hf hl) .bvar
 end
 
 end Bridge.Real.NanoLDen

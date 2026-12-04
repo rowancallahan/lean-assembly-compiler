@@ -9,8 +9,6 @@ import Nano.Expr.Correct
 namespace Bridge.Real.NanoTiny
 open ExprSpec
 
-def srcM : List UInt8 := "def m (x : List UInt8) : List UInt8 :=\n  put [] 1\n".toUTF8.toList
-
 def LU8 : X := .app (.c "List" [0]) (.c "UInt8" [])
 def nilX : X := .app (.c "List.nil" [0]) (.c "UInt8" [])
 def oneX : X := apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat 1, .app (.c "UInt64.instOfNat" []) (.nat 1)]
@@ -42,25 +40,6 @@ theorem apps_c_inj {n n' : String} {ls ls' : List Nat} {as as' : List X}
   simp only [Prod.mk.injEq, X.c.injEq] at this
   exact ⟨this.1.1, this.1.2, this.2⟩
 
-theorem nilX_eq : nilX = apps (.c "List.nil" [0]) [.c "UInt8" []] := rfl
-
-theorem ev_nil {P : Prog} {env : List V} {r : V} (h : Ev P env nilX r) : r = .l [] := by
-  generalize he : nilX = e at h
-  cases h with
-  | nil => rfl
-  | bv => cases he
-  | lt => cases he
-  | litU => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | litN => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | bin => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | iteT => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | iteF => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | mk => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | cases => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | natZ => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | natS => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.2 (by simp)
-  | prim => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.1 (by simp)
-  | call => rw [nilX_eq] at he; exact absurd (apps_c_inj he).2.1 (by simp)
 
 
 
