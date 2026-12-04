@@ -2,7 +2,7 @@
 (`Spec/Alloc.lean`) yields `Implements1With encA encB code f space maxLen retLen` for every program it compiles
 (code bytes `wordBytes code`), whenever `space` bounds `memoryNeeded`.  `Implements1With` is the form
 `Nano.Link.link_stage` chains (with `retLen = true`).  The reverse of `implements1_top` (`Riscv/Back/Top.lean`). -/
-import Nano.Base.Riscv.Back.Top
+import Nano.Base.Riscv.Back.TopCore
 import Nano.Base.Compiler.AllocSpec
 import Nano.Main.HaltFrame
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
