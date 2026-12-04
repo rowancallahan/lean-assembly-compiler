@@ -16,3 +16,14 @@ Gates, scripts and records; not proofs (nothing here is imported by a headline t
 * `riscv/gen/`: provenance and tools of the regenerated RISC-V model. `bench/`, `setup/`: benchmarks, box setup.
 * `TRUST.md`: the trust statement of the main theorem. `notes/`: STATUS, ROADMAP, TRUST, DESIGN, CONSOLIDATION;
   `notes/archive/` (older notes, moved unchanged).
+
+Kind: test and **code** (scripts). Running code here: `nano/v2self/arm/rv2arm.lean` (the rv2arm translator, nano),
+`nano/v2self/boot/BootPrelude.lean` (trusted bootstrap prelude), `nano/v2self/run/` (runtime: `nanorun.c`, `shim/`),
+and every `.py` / `.sh` (gates, generators, fuzzers, cross checks; 123 files, 10,777 lines). Generated:
+`nano/v2self/self_S.lean`, `self_S_input.txt` (`scripts/generated.py`).
+
+| kind | files | lines |
+|---|--:|--:|
+| code | 2 | 258 |
+| test | 146 | 10,153 |
+| total | 148 | 10,411 |

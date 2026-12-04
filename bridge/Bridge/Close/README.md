@@ -12,3 +12,12 @@ The headline's model side: con-leche runs ONCE, on the fixed prelude (`Prelude.l
 * FullOk (checks hold at all large fuels): `Full*.lean` (`FullOkMain`, `FullLp*` loop slice, `FullP*`, `FullG1..6`),
   `NokComplete`, `Pd*`, `Avoid*`, `Prefix`, `ProgCkSplit`.
 * Demos: `Demo`, `LoopDemo`.
+
+Kind: proof (the generator and checker definitions exist for the proof; nothing here runs in the compiler), except
+`Rename.lean` (`renameProg`) and the `PreludeOk` / `envClose` definitions in `Final.lean` / `Gen.lean`, spec definitions of the headline.
+
+| kind | files | lines |
+|---|--:|--:|
+| spec | 1 | 207 |
+| proof | 123 | 23,897 |
+| total | 124 | 24,104 |

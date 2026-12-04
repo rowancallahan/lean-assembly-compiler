@@ -7,6 +7,13 @@
 * Targets: `Target` (`JTarget`), RISC-V `RvTarget`/`RvEnc`/`SimW`/`SimX`/`RvStep`; ARM via rv2arm `ArmTarget`/`ArmRA*`/
   `ArmEnc*`/`A64Sem`; native ARM `A64SemN`, `NatA/`, `NatT/`, `JArm*`, `ArmNat*`, `Nat*`.
 * Host contract: `Host*`. Entry points for `Nano/Main`: `GenRunS`, `Host*`, the targets' `JT.sim_star`.
+* Kind: all **proof** (the J machine, templates, encoders and target interfaces here are definitions FOR the proof; the
+  running code generator is `Nano/Codegen/Gen.lean`). `ArmEnc` / `A64Sem` encode the UNPROVEN rv2arm block table.
+
+| kind | files | lines |
+|---|--:|--:|
+| proof | 128 | 25,102 |
+| total | 128 | 25,102 |
 
 # Proof/Machine
 

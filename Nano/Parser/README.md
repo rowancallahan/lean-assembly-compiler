@@ -1,12 +1,19 @@
 # Nano/Parser — map (2026-12-04; the detailed notes below use older folder names: Proof/X = Nano/X)
 
-* Code: `Par1.lean` (the parser `y16`, part of C's source), `NumC.lean` (numeral typing `u10`).
-* Layer 1, the grammar: `ParSpec.lean` (`refParse`, `serialize`; a statement word of the headline via `pOf`),
-  `ParSpecLen`, `ParSpecTail`, `NumSpec`.
-* Layer 2, Par1's task machine on abstract data: `ParRun*.lean` (35 files; `ParRunWF*` well-formedness, `ParRunExprMain`).
-* Layer 3, the real machine's memory ↔ layer 2: `ParInv*.lean` (48 files; entry `ParInv.lean` `parserSound`).
-* Facts other stages take: `ParSerLen`, `MainTyP`, `DBPar`, `ParTreeOK`, `ParRep`, `SelfOKP`.
+* **code**: `Par1.lean` (the parser `y16`, part of C's source), `NumC.lean` (numeral typing `u10`).
+* **spec** — layer 1, the grammar: `ParSpec.lean` (`refParse`, `serialize`; a statement word of the headline via `pOf`),
+  `NumSpec.lean`; their lemmas `ParSpecLen`, `ParSpecTail` are proof.
+* **proof** — layer 2, Par1's task machine on abstract data: `ParRun*.lean` (35 files; `ParRunWF*` well-formedness, `ParRunExprMain`).
+* **proof** — layer 3, the real machine's memory ↔ layer 2: `ParInv*.lean` (48 files; entry `ParInv.lean` `parserSound`).
+* **proof** — facts other stages take: `ParSerLen`, `MainTyP`, `DBPar`, `ParTreeOK`, `ParRep`, `SelfOKP`.
 * Entry point for the rest of the proof: `ParInv.parserSound` (used by `Nano/Main/Compile.lean` `parStage`).
+
+| kind | files | lines |
+|---|--:|--:|
+| code | 2 | 2,252 |
+| spec | 2 | 851 |
+| proof | 120 | 30,653 |
+| total | 124 | 33,756 |
 
 # Proof/Parser — the parser stage (Par1), layers 1–2 and side facts
 

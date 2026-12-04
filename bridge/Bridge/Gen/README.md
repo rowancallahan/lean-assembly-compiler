@@ -13,3 +13,12 @@ theorem use them.
 * Demos: `Demo`, `DemoFrag`; source writers `Write`, `LeanSrc`.
 
 Used by `Bridge/Close` and, through `Frag`, by `Main/Joint.lean`.
+
+Kind: proof (the generator and checker definitions exist for the proof; nothing here runs in the compiler), except
+`Prog.lean` (`genDef`), a spec definition of the headline.
+
+| kind | files | lines |
+|---|--:|--:|
+| spec | 1 | 124 |
+| proof | 53 | 11,580 |
+| total | 54 | 11,704 |

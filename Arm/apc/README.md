@@ -11,6 +11,8 @@ DeepMind's AArch64 model (google-deepmind/code-verification @ b0f729a, not vendo
 * Two machines (F6, checked 2026-12-04): `Blocks/ArmDM.lean` defines a proof-side `Proven.Apc.Blocks.armDM` (observation
   through `abs`); `ArmDMTop.obs_spec` proves its observation equal to `Spec/ARM/DeepMind.lean`'s, and every top theorem
   is stated on Spec's `Proven.Top.armDM`. Kept: removing it would mean rewriting ~150 proof uses.
+* Kind: proof throughout (`Blocks/ArmBlockDefs.lean`, `Blocks/Enc.lean`, `Apc/Small.lean` hold the encodings / small
+  machine the proofs read; no running code).
 * Built through `Main/lakefile-arm.toml` (main_checks step `arm`, ARM=1); standalone: `lake build Blocks` here.
 
 ---

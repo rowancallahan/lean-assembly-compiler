@@ -41,6 +41,46 @@ and does not hit the capacity (`NoCap`) ends with an output `out`, main denotes 
 5. **Self-hosting.** `Nano/SelfHost` (generated certificate `Cert.sem_C` + source link), `Nano/Main/REVIEW.lean` (the
    RISC-V and self-compilation theorems, axioms pinned by `Testing/scripts/review_axioms.txt`).
 
+## Where the running code is
+
+Kinds used in every README map: **code** (definitions that run or are compiled: the compiler C, nano programs, the
+runtime), **spec** (statement-level reference definitions: `Spec/`, the grammars, `Sem`, `Ev`, `emitXs`, `tr`),
+**proof**, **generated** (never edit; `Testing/scripts/generated.py`), **test**. To work on the compiler you only need
+the code files below; none of them imports a proof module.
+
+The compiler C (the self-hosted program, written in the nano subset; pipeline order):
+
+| stage | file | entry |
+|---|---|---|
+| prelude: bytes, buffers | `Nano/Main/Prelude.lean` | `rd`, `len`, `put`, `Buf`, `bnew`, `bget`, `bset`, `bpush` |
+| stage-chaining helpers | `Nano/Main/Chain.lean` | `q0`, constants |
+| lexer | `Nano/Lexer/Lex2.lean` | `s10` |
+| desugar | `Nano/Lexer/Dsg.lean` | `t10` |
+| parser | `Nano/Parser/Par1.lean` | `y16` |
+| numerals | `Nano/Parser/NumC.lean` | `u10` |
+| ownership check | `Nano/Ownership/Own.lean` | `o41` |
+| code generator (RISC-V / J words) | `Nano/Codegen/Gen.lean` | `g41` |
+| native AArch64 generator | `Nano/Codegen/GenArm.lean` | `a31` (the native compiler GA_arm) |
+| J → AArch64 translator (prototype, unproven) | `Nano/Codegen/JArm.lean`, `JArmTop.lean` | `e64` |
+| rv2arm translator (RISC-V words → AArch64) | `Testing/nano/v2self/arm/rv2arm.lean` (→ generated `Nano/SelfHost/CertArm/Src.lean`) | `RA.m` |
+| driver `m x = g41 x (o41 (u10 (y16 (t10 (s10 x)))))` | generated into `Testing/nano/v2self/self_S.lean` by `build_self_S.py` | `C.m` |
+
+Other running code: the Expr emitter E and decoder D in nano (`Nano/Expr/Emit.lean`, `Dec.lean`); the older v2 small
+back end (`Nano/Base/V2/{Lang,Gen}.lean`); the trusted bootstrap prelude (`Testing/nano/v2self/boot/BootPrelude.lean`);
+C as one file (`Testing/nano/v2self/self_S.lean`, generated) and its binaries (`Testing/nano/v2self/B2.bin`,
+`native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/`).
+Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generators, fuzzers, cross checks: 74 of the
+123 Python/shell files; 10,777 lines of scripts in all).
+
+| kind | files | lines |
+|---|--:|--:|
+| code | 17 | 6,580 |
+| spec | 29 | 4,113 |
+| proof | 693 | 149,587 |
+| generated | 184 | 17,732 |
+| test | 156 | 11,315 |
+| total (Lean) | 1,079 | 189,327 |
+
 ## Build and check
 
 ```

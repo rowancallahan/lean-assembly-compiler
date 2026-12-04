@@ -11,3 +11,11 @@ Removed in consolidation (2026-12-04), recoverable as listed in Testing/notes/AR
 `model/`, its generator `gen/`, the Sail proofs `proofs/`, `sail/`, `shrink/`, `Main/JointCloseSail.lean`; compiler #1's
 AArch64 code generator `CompilerArm.lean` and its DeepMind instance `apc/Apc/{Wide,Opt,Calls,...}`. `Spec/ARM/Sail.lean` stays in `Spec/`, intentionally not built until the Sail ARM definitions are
 updated.
+
+Kind: all proof (machine-model lemmas and the back-end correctness proof); the ARM code generators that run are
+`Nano/Codegen/GenArm.lean` (native) and `Testing/nano/v2self/arm/rv2arm.lean` (translator).
+
+| kind | files | lines |
+|---|--:|--:|
+| proof | 40 | 4,808 |
+| total | 40 | 4,808 |
