@@ -58,10 +58,6 @@ def tr : X → E
   | .lt _ t v b => .app (.lam (tr t) (tr b)) (tr v)
   | .nat k => .lit k
 
-theorem tr_apps (f : X) : ∀ as : List X, tr (apps f as) = (as.map tr).foldl E.app (tr f)
-  | [] => rfl
-  | a :: as => tr_apps (.app f a) as
-
 variable {S : Type} {sapp : S → S → S} {mem : S → S → Prop} {lamS : S → (S → S) → S}
   {cval : String → List Nat → S}
 
@@ -69,19 +65,10 @@ variable {S : Type} {sapp : S → S → S} {mem : S → S → Prop} {lamS : S �
 def ρE (enc : ExprSpec.V → S) (junk : S) (env : List ExprSpec.V) (i : Nat) : S :=
   (env[i]?.map enc).getD junk
 
-theorem ρE_cons (enc : ExprSpec.V → S) (junk : S) (a : ExprSpec.V) (env : List ExprSpec.V) :
-    ρE enc junk (a :: env) = push (enc a) (ρE enc junk env) := by
-  funext i; cases i <;> rfl
-
 /-- `List.Forall₂` (not in core): pointwise relation of two lists -/
 inductive Fa2 {α β : Type} (r : α → β → Prop) : List α → List β → Prop
   | nil : Fa2 r [] []
   | cons {a b as bs} : r a b → Fa2 r as bs → Fa2 r (a :: as) (b :: bs)
-
-theorem Fa2_map {α β γ : Type} {r : β → γ → Prop} {f : α → β} :
-    ∀ {as : List α} {cs : List γ}, Fa2 r (as.map f) cs → Fa2 (fun a c => r (f a) c) as cs
-  | [], [], .nil => .nil
-  | _ :: _, _ :: _, .cons h t => .cons h (Fa2_map t)
 
 /-! ## inversions -/
 
@@ -90,23 +77,6 @@ theorem D_app_inv {ρ : Nat → S} {f a : E} {R : S} (h : D sapp mem lamS cval �
   cases h with
   | app hf ha => exact ⟨_, _, hf, ha, rfl⟩
 
-theorem D_const_inv {ρ : Nat → S} {n : String} {ls : List Nat} {R : S}
-    (h : D sapp mem lamS cval ρ (.const n ls) R) : R = cval n ls := by
-  cases h; rfl
-
-/-- peel a spine: `f a₁ … aₙ` denotes `F X₁ … Xₙ` -/
-theorem D_foldl_inv {ρ : Nat → S} : ∀ (as : List E) (f : E) (R : S),
-    D sapp mem lamS cval ρ (as.foldl E.app f) R →
-    ∃ F Xs, D sapp mem lamS cval ρ f F ∧ Fa2 (D sapp mem lamS cval ρ) as Xs ∧ R = Xs.foldl sapp F
-  | [], f, R, h => ⟨R, [], h, .nil, rfl⟩
-  | a :: as, f, R, h => by
-    obtain ⟨F', Xs, hF', hXs, rfl⟩ := D_foldl_inv as (.app f a) R h
-    obtain ⟨F, X, hF, hX, rfl⟩ := D_app_inv hF'
-    exact ⟨F, X :: Xs, hF, .cons hX hXs, rfl⟩
-
-/-- split a spine `apps g (as ++ [a, b])`-style: `tr (apps g [a, b] …)` is two `app`s on `tr (apps g …)` -/
-theorem tr_apps_append (g : X) (l r : List X) : tr (apps g (l ++ r)) = tr (apps (apps g l) r) := by
-  simp [apps, List.foldl_append]
 
 /-! ## the per-rule facts (open lemmas of the real bridge) -/
 
@@ -157,67 +127,7 @@ variable {P : Prog} {enc : ExprSpec.V → S} {junk : S} (F : Facts sapp mem lamS
 include F
 
 omit F in
-theorem two_args {ρ : Nat → S} {g : X} {l : List X} {a b : X} {R : S}
-    (h : D sapp mem lamS cval ρ (tr (apps g (l ++ [a, b]))) R) :
-    ∃ H A B, D sapp mem lamS cval ρ (tr (apps g l)) H ∧ D sapp mem lamS cval ρ (tr a) A ∧
-      D sapp mem lamS cval ρ (tr b) B ∧ R = sapp (sapp H A) B := by
-  rw [tr_apps_append] at h
-  obtain ⟨F1, B, h1, hb, rfl⟩ := D_app_inv h
-  obtain ⟨H, A, hH, ha, rfl⟩ := D_app_inv h1
-  exact ⟨H, A, B, hH, ha, hb, rfl⟩
 
-mutual
-theorem ev_denotes : ∀ {env e v}, Ev P env e v →
-    ∀ R, D sapp mem lamS cval (ρE enc junk env) (tr e) R → R = enc v
-  | env, _, v, .bv hi, R, h => by
-    cases h; simp [ρE, hi]
-  | env, _, _, .lt hv hb, R, h => ev_denotes hb R (F.letβ hv h)
-  | _, _, _, .litU, R, h => F.litU h
-  | _, _, _, .litN, R, h => F.litN h
-  | _, _, _, .bin (t1 := t1) (t2 := t2) (t3 := t3) (i := i) hz ha hb, R, h => by
-    obtain ⟨H, A, B, hH, hA, hB, rfl⟩ := two_args (l := [t1, t2, t3, i]) h
-    rw [ev_denotes ha A hA, ev_denotes hb B hB]; exact F.bin hz hH
-  | _, _, _, .iteT (T := T) (c := c) (d := d) hc ht, R, h => by
-    obtain ⟨H, A, B, hH, hA, hB, rfl⟩ := two_args (l := [T, c, d]) h
-    rw [F.ite hc hH]; exact ev_denotes ht A hA
-  | _, _, _, .iteF (T := T) (c := c) (d := d) hc he, R, h => by
-    obtain ⟨H, A, B, hH, hA, hB, rfl⟩ := two_args (l := [T, c, d]) h
-    rw [F.ite hc hH]; exact ev_denotes he B hB
-  | _, _, _, .mk (A := A) (B := B) ha hb, R, h => by
-    obtain ⟨H, X1, X2, hH, h1, h2, rfl⟩ := two_args (l := [A, B]) h
-    rw [ev_denotes ha X1 h1, ev_denotes hb X2 h2]; exact F.pair hH
-  | _, _, _, .cases (A := A) (B := B) (M := M) hv hbody, R, h => by
-    obtain ⟨H, X1, L, hH, h1, hL, rfl⟩ := two_args (l := [A, B, M]) h
-    rw [ev_denotes hv X1 h1] at *
-    exact ev_denotes hbody _ (by rw [ρE_cons, ρE_cons]; exact F.cases hH hL rfl)
-  | _, _, _, .natZ (M := M) hd hz, R, h => by
-    rw [show [M, _, _, _] = [M, _] ++ [_, _] from rfl] at h
-    obtain ⟨H1, Z, L, hH1, hZ, hL, rfl⟩ := two_args h
-    obtain ⟨H, X1, hH, h1, rfl⟩ := D_app_inv hH1
-    rw [ev_denotes hd X1 h1, F.natZ hH]; exact ev_denotes hz Z hZ
-  | _, _, _, .natS (M := M) hd hs, R, h => by
-    rw [show [M, _, _, _] = [M, _] ++ [_, _] from rfl] at h
-    obtain ⟨H1, Z, L, hH1, hZ, hL, rfl⟩ := two_args h
-    obtain ⟨H, X1, hH, h1, rfl⟩ := D_app_inv hH1
-    rw [ev_denotes hd X1 h1]
-    exact ev_denotes hs _ (by rw [ρE_cons]; exact F.natS hH hL rfl)
-  | _, _, _, .nil, R, h => F.nil h
-  | _, _, _, .prim hl hp, R, h => by
-    rw [tr_apps] at h
-    obtain ⟨H, Xs, hH, hXs, rfl⟩ := D_foldl_inv _ _ _ h
-    rw [D_const_inv hH, evL_denotes hl Xs (Fa2_map hXs)]; exact F.prim hp
-  | _, _, _, .call hl hlook hstrip hb, R, h => by
-    rw [tr_apps] at h
-    obtain ⟨H, Xs, hH, hXs, rfl⟩ := D_foldl_inv _ _ _ h
-    rw [D_const_inv hH, evL_denotes hl Xs (Fa2_map hXs)]
-    exact F.call hlook hstrip (ev_denotes hb)
-
-theorem evL_denotes : ∀ {env as vs}, EvL P env as vs →
-    ∀ Xs, Fa2 (fun a X => D sapp mem lamS cval (ρE enc junk env) (tr a) X) as Xs → Xs = vs.map enc
-  | _, _, _, .nil, _, .nil => rfl
-  | _, _, _, .cons ha hl, _, .cons hX hXs => by
-    rw [ev_denotes ha _ hX, evL_denotes hl _ hXs]; rfl
-end
 
 end
 

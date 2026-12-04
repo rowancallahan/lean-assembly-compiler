@@ -149,10 +149,6 @@ theorem prim_res {n vs r} (h : ExprSpec.prim n vs = some r) : n ∈ reserved := 
 
 
 
-@[simp] theorem bv_ne_apps (n : String) (ls : List Nat) (as : List X) (i : Nat) : X.bv i ≠ apps (.c n ls) as :=
-  fun h => apps_ne_bv n ls as i h.symm
-@[simp] theorem lt_ne_apps (n : String) (ls : List Nat) (as : List X) (nd t v b) : X.lt nd t v b ≠ apps (.c n ls) as :=
-  fun h => apps_ne_lt n ls as nd t v b h.symm
 
 theorem binNames {op : Nat} : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
     "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"] := by

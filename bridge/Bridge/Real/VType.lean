@@ -482,8 +482,6 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
         obtain ⟨k', hk'⟩ := hbody b (by rw [hlen]; exact hs)
         exact ev_sh hb k' s (by rw [List.map_reverse, hvs]; exact hk')
       · obtain ⟨ps, res, hsig', -⟩ := hP.defs n body hl; rw [hsig] at hsig'; cases hsig'
-theorem evB_sh : ∀ {env : List V} {c : X} {bb : Bool}, EvB P env c bb → True
-  | _, _, _, _ => trivial
 theorem evL_sh : ∀ {env : List V} {as : List X} {vs : List V}, EvL P env as vs →
     ∀ k ss, as.mapM (xsh sig k (env.map valSh)) = some ss → vs.map valSh = ss
   | _, _, _, .nil, k, ss, h => by simp at h; simp [h]

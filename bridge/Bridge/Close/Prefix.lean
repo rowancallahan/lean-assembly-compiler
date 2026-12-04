@@ -563,44 +563,6 @@ theorem cnsts_spine {e : Expr} {n : Name} (h : n ∈ cnsts e) :
 
 section
 variable {tab : Tab} {eqs : List (Expr × Expr)}
-mutual
-theorem infer_heads {Γ : List Expr} : ∀ (k : Nat) (e T : Expr), infer tab eqs Γ k e = some T →
-    ∀ n ∈ cnsts e, tab n ≠ none
-  | 0, _, _, h => by simp [infer] at h
-  | k + 1, e, T, h => by
-    intro n hn
-    unfold infer at h
-    split at h
-    · simp [cnsts] at hn
-    · simp [cnsts] at hn
-    · simp [cnsts] at hn
-    · split at h
-      · rename_i m us as hsp
-        split at h
-        · rename_i hd htn
-          split at h
-          · rename_i hc
-            rcases cnsts_spine hn with hn | ⟨a, ha, hn⟩
-            · rw [hsp] at hn; simp only [cnsts, List.mem_singleton] at hn; subst hn; rw [htn]; simp
-            · rw [hsp] at ha; exact chkArgs_heads k _ _ _ _ _ hc.2 a ha n hn
-          · cases h
-        · cases h
-      · cases h
-theorem chkArgs_heads {Γ : List Expr} : ∀ (k : Nat) (ps : List Name) (us : List Level) (Ts as done : List Expr),
-    chkArgs tab eqs Γ k ps us Ts as done = true → ∀ a ∈ as, ∀ n ∈ cnsts a, tab n ≠ none
-  | 0, _, _, _, _, _, h => by simp [chkArgs] at h
-  | _ + 1, _, _, [], [], _, _ => by simp
-  | k + 1, ps, us, T :: Ts, a :: as, done, h => by
-    simp only [chkArgs, Bool.and_eq_true] at h
-    intro b hb n hn
-    rcases List.mem_cons.mp hb with rfl | hb
-    · have h1 := h.1
-      split at h1
-      · rename_i Ta hTa; exact infer_heads k b Ta hTa n hn
-      · cases h1
-    · exact chkArgs_heads k ps us Ts as (a :: done) h.2 b hb n hn
-  | _ + 1, _, _, [], _ :: _, _, h | _ + 1, _, _, _ :: _, [], _, h => by simp [chkArgs] at h
-end
 
 end
 

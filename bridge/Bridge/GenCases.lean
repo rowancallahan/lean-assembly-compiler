@@ -340,7 +340,6 @@ theorem den_substB_last {M : Model V env} {φ ρ} {L : List Expr} {a b : Expr}
     simp at hx hy; subst hx; subst hy; exact hab Z hZ
 
 @[simp] theorem substB_const {as : List Expr} {n : Name} {us : List Level} : substB as (.const n us) = .const n us := rfl
-@[simp] theorem substB_lit {as : List Expr} {l : Literal} : substB as (.lit l) = .lit l := rfl
 
 /-- introduce `R` at any spine whose head is not `Nat.casesOn` -/
 theorem R_spine_intro {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
