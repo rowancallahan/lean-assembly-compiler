@@ -78,7 +78,7 @@ s1() {
   local P=$R/Testing/notes/MODEL_PROVENANCE.md
   SAIL_REV=$(sed -n 's/^SAIL_REV=\([0-9a-f]*\).*/\1/p' "$G/regen.sh"); ARM_REV=$(sed -n 's/^ARM_REV=\([0-9a-f]*\).*/\1/p' "$G/regen.sh")
   for h in "$SAIL_REV" "$ARM_REV" "$RV_REV" "$CV_REV"; do grep -q "${h:0:7}" "$P" || { echo "pin $h not in MODEL_PROVENANCE.md"; exit 1; }; done
-  grep -q "${CV_REV:0:7}" "$R/Arm/apc/check.sh"
+  grep -q "${CV_REV:0:7}" "$R/Arm/apc/README.md"
   [ "$(cat "$R/lean-toolchain")" = leanprover/lean4:v4.34.1 ]; [ "$(cat "$R/Arm/model/lean-toolchain")" = leanprover/lean4:v4.34.1 ]
   # opam switch for Sail (OCaml from opam; Sail's own deps are installed by regen.sh)
   command -v opam || { echo "install opam, z3, libgmp-dev, pkg-config, build-essential first (README)"; exit 1; }
