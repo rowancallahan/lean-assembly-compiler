@@ -5,15 +5,6 @@ import Bridge.Close.Gen
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ParSpec
 
-theorem suffix_map {α β : Type} (f : α → β) {l : List β} :
-    ∀ {L : List α}, l <:+ L.map f → ∃ S, S <:+ L ∧ S.map f = l
-  | [], h => ⟨[], List.nil_suffix, by simpa using h⟩
-  | a :: L, h => by
-    rcases List.suffix_cons_iff.mp h with h | h
-    · exact ⟨a :: L, List.suffix_refl _, h.symm⟩
-    · obtain ⟨S, hS, e⟩ := suffix_map f h
-      exact ⟨S, hS.trans (List.suffix_cons a L), e⟩
-
 theorem allSuf_at {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
     {kf : Nat} {R : List (List Ent)} : ∀ {L : List RK}, allSuf tabF eqs K sig kf R L = true →
     ∀ {x xs}, (x :: xs) <:+ L → (match x with

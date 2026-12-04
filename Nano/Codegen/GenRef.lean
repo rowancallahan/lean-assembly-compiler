@@ -887,7 +887,7 @@ theorem g36_if (x r o k : Buf) (hc : bget x (bget r 0) = 4) (hb : bget x (bget r
   rw [if_neg (by simp [ha]), if_neg (by decide), if_neg (by simp [hc]), if_neg (by simp [hc]), if_neg (by simp [hc]),
     if_pos (by simp [hc]), if_neg (by simp [i, hg])]
 
-theorem tg_lt' (X : Buf) (i : Nat) (h : tg X i ≠ 0) : i < X.length := by
+theorem tg_lt (X : Buf) (i : Nat) (h : tg X i ≠ 0) : i < X.length := by
   rcases Nat.lt_or_ge i X.length with h1 | h1
   · exact h1
   · exact absurd (by simp [tg, List.getD_eq_getElem?_getD, List.getElem?_eq_none h1]) h
@@ -1313,7 +1313,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
   have hsp := spat_of K.X i (by omega) hg
   have sp1 := hsp.1
   have sp15 := hsp.2.2.2.2.2.2.2.2.2.2.2.2
-  have hi15 : i + 15 < K.X.length := tg_lt' _ _ (by rw [sp15]; decide)
+  have hi15 : i + 15 < K.X.length := tg_lt _ _ (by rw [sp15]; decide)
   intro hiX s L F hI hr0 hB
   refine Reach.step (live_of hI (by simp)) ?_
   rw [st_visit hI]
@@ -2386,7 +2386,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : �
   have hsp := spat_of K.X i (by omega) hg
   have sp1 := hsp.1
   have sp15 := hsp.2.2.2.2.2.2.2.2.2.2.2.2
-  have hi15 : i + 15 < K.X.length := tg_lt' _ _ (by rw [sp15]; decide)
+  have hi15 : i + 15 < K.X.length := tg_lt _ _ (by rw [sp15]; decide)
   intro hiX s L F hL1 hI hr0 hhd hB
   refine Reach.step (live_of hI (by simp)) ?_
   rw [st_visit hI]
@@ -2899,11 +2899,6 @@ theorem v_bad {K i} (hX : K.X.length < 2 ^ 31) (hc : ∀ v : Nat, 1 ≤ v → v 
     hn 4 (by omega) (by omega), hn 5 (by omega) (by omega), hn 6 (by omega) (by omega), hn 7 (by omega) (by omega),
     hn 8 (by omega) (by omega), hn 9 (by omega) (by omega)⟩)]
   exact Reach.error (g16_err _ hl6)
-
-theorem tg_lt (X : Buf) (i : Nat) (h : tg X i ≠ 0) : i < X.length := by
-  rcases Nat.lt_or_ge i X.length with h1 | h1
-  · exact h1
-  · exact absurd (by simp [tg, List.getD_eq_getElem?_getD, List.getElem?_eq_none h1]) h
 
 /-- **the g39 visit invariant**: from any state with a visit item on top, Gen's main loop either fails (error / code
 too big) or finishes that node, having emitted exactly the reference code (CG / CT) -/

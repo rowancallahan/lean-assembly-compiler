@@ -24,17 +24,6 @@ theorem auxName_kname (d : Name) (i : Nat) : auxName? ((kname d i).str "eq") = s
 theorem auxName_kbname (d : Name) (i : Nat) (b : Bool) :
     auxName? ((kbname d i b).str "eq") = some (kbname d i b) := by cases b <;> rfl
 
-theorem lastArg_bvarsE (k : Name) : ∀ n, lastArg (Engine.apps (.const k []) (bvarsE n)) = none ∨
-    lastArg (Engine.apps (.const k []) (bvarsE n)) = some (.bvar 0)
-  | 0 => .inl rfl
-  | n + 1 => by
-    right
-    suffices ∀ (m : Nat) (g : Expr), lastArg (Engine.apps g (bvarsE (m + 1))) = some (.bvar 0) from this n _
-    intro m
-    induction m with
-    | zero => intro g; rfl
-    | succ m ih => intro g; exact ih (.app g (.bvar (m + 1)))
-
 /-- the head of a let / ite-branch aux equation -/
 theorem auxHead_auxThm {k : Name} (hk : auxName? (k.str "eq") = some k) (Ts : List Sh) (S : Sh) (rhs : Expr) :
     auxHead (auxThm k Ts S rhs) = some (k, ⟨[], (Ts.map trS).reverse, trS S⟩) := by

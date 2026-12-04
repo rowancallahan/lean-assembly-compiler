@@ -6,7 +6,7 @@ tuple re-parse. -/
 import Nano.Parser.ParSpec
 namespace ParSpec
 
-theorem pLoop_noop' {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → opInfo t = none)
+theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → opInfo t = none)
     (h : pLoop f cx m a ta ts nx = some res) : res = (a, ta, ts, nx) := by
   cases f with
   | zero => simp [pLoop] at h
@@ -111,10 +111,10 @@ theorem tl_same : ∀ f, (∀ cx ts nx r r', pExpr f cx false ts nx = some r →
           · rename_i hop
             have hts : ∀ t' r'', (Tok.k t :: rr) = .k t' :: r'' → opInfo t' = none := by
               intro t' r'' he; cases he; simpa using hop
-            rw [pLoop_noop' hts h, pLoop_noop' hts h']
+            rw [pLoop_noop hts h, pLoop_noop hts h']
         · rename_i hnk
-          rw [pLoop_noop' (fun t' r'' he => absurd he (hnk t' r'' rfl)) h,
-            pLoop_noop' (fun t' r'' he => absurd he (hnk t' r'' rfl)) h']
+          rw [pLoop_noop (fun t' r'' he => absurd he (hnk t' r'' rfl)) h,
+            pLoop_noop (fun t' r'' he => absurd he (hnk t' r'' rfl)) h']
     · intro cx ts nx r r' h h'
       rcases ts with _ | ⟨t, rs⟩
       · exact iA cx [] nx r r' (by simpa [pApp] using h) (by simpa [pApp] using h')
@@ -175,17 +175,6 @@ def Nd.tailCont : Nd → Bool
   | .ite _ _ _ t e => t.tailCont || e.tailCont
   | .letE _ _ _ b => b.tailCont
   | _ => false
-
-theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → opInfo t = none)
-    (h : pLoop f cx m a ta ts nx = some res) : res = (a, ta, ts, nx) := by
-  cases f with
-  | zero => simp [pLoop] at h
-  | succ f =>
-    rw [pLoop.eq_def] at h
-    simp only at h
-    split at h
-    · rw [hts _ _ rfl] at h; simp at h; exact h.symm
-    · simp at h; exact h.symm
 
 theorem tl_down : ∀ f, (∀ cx ts nx r, pExpr f cx true ts nx = some r → r.1.tailCont = false → pExpr f cx false ts nx = some r) ∧
     (∀ cx m ts nx r, pBin f cx true m ts nx = some r → r.1.tailCont = false → pBin f cx false m ts nx = some r) ∧
@@ -513,11 +502,11 @@ theorem tl_up_ex : ∀ f,
             have hts : ∀ t' r'', (Tok.k t :: rr) = .k t' :: r'' → opInfo t' = none := by
               intro t' r'' he; cases he; simpa using hop
             have h2 := pLoop_noop_ex hts h a' ta'
-            rw [pLoop_noop' hts h] at hsp ⊢
+            rw [pLoop_noop hts h] at hsp ⊢
             exact ⟨_, h2, rfl, R1⟩
         · rename_i hnk
           have h2 := pLoop_noop_ex (fun t' r'' he => absurd he (hnk t' r'' rfl)) h a' ta'
-          rw [pLoop_noop' (fun t' r'' he => absurd he (hnk t' r'' rfl)) h]
+          rw [pLoop_noop (fun t' r'' he => absurd he (hnk t' r'' rfl)) h]
           exact ⟨_, h2, rfl, R1⟩
     · intro cx ts nx r h hsp
       rcases ts with _ | ⟨t, rs⟩

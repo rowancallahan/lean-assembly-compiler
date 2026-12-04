@@ -15,7 +15,7 @@ theorem goodSc_auxThm (k : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : GoodSc (
     exfalso
     have : (lastArg (auxThm k Ts S rhs).lhs).bind pmkArgs? = none := by
       show (lastArg (Engine.apps (.const k []) (bvarsE Ts.length))).bind pmkArgs? = none
-      rcases lastArg_bvarsE' k Ts.length with h | h <;> rw [h] <;> rfl
+      rcases Bridge.Gen.InferN.lastArg_bvarsE k Ts.length with h | h <;> rw [h] <;> rfl
     rw [this] at h; cases h
 
 theorem goodSc_cases (k : Name) (Γ : List Sh) (l r S : Sh) (rhs : Expr) : GoodSc (casesThm k Γ l r S rhs) := by
@@ -129,7 +129,7 @@ theorem goodSc_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : S
     · intro A B h
       exfalso
       have : (lastArg (Engine.apps (.const name []) (bvarsE ps.length))).bind pmkArgs? = none := by
-        rcases lastArg_bvarsE' name ps.length with h | h <;> rw [h] <;> rfl
+        rcases Bridge.Gen.InferN.lastArg_bvarsE name ps.length with h | h <;> rw [h] <;> rfl
       simp only at h
       rw [this] at h; cases h
   split at ht

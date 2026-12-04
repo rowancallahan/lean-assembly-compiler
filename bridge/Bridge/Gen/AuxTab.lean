@@ -78,24 +78,13 @@ theorem fragTab_aux {kf : Nat} {o : List (String × X × X)} (hnd : (o.map (·.1
   refine GenNorm.lookup_of_nodup ?_ (List.mem_filterMap.2 ⟨t, ht, hh⟩)
   rw [auxKeys]; exact allNames_nodup' kf o hnd hinj hAux
 
-theorem lastArg_bvarsE' (k : Name) : ∀ n, lastArg (Engine.apps (.const k []) (bvarsE n)) = none ∨
-    lastArg (Engine.apps (.const k []) (bvarsE n)) = some (.bvar 0)
-  | 0 => .inl rfl
-  | n + 1 => by
-    right
-    suffices ∀ (m : Nat) (g : Expr), lastArg (Engine.apps g (bvarsE (m + 1))) = some (.bvar 0) from this n _
-    intro m
-    induction m with
-    | zero => intro g; rfl
-    | succ m ih => intro g; exact ih (.app g (.bvar (m + 1)))
-
 /-- a branch aux equation's lhs ends in no `Prod.mk` (it is `kb env`) -/
 def KbLhs (t : Thm) : Prop := ∀ n, auxNameOf? t.n = some n → GenIte.isKb n = true → (lastArg t.lhs).bind pmkArgs? = none
 
 theorem kbLhs_auxThm (k : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : KbLhs (auxThm k Ts S rhs) := by
   intro n _ _
   show (lastArg (Engine.apps (.const k []) (bvarsE Ts.length))).bind pmkArgs? = none
-  rcases lastArg_bvarsE' k Ts.length with h | h <;> rw [h] <;> rfl
+  rcases Bridge.Gen.InferN.lastArg_bvarsE k Ts.length with h | h <;> rw [h] <;> rfl
 
 theorem kbLhs_cases (d : Name) (i : Nat) (Γ : List Sh) (l r S : Sh) (rhs : Expr) :
     KbLhs (casesThm (kname d i) Γ l r S rhs) := by

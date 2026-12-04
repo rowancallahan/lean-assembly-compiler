@@ -25,13 +25,13 @@ theorem MemL.fwd {M : Model V env} {env' : Env} {M' : Model V env'} {φ : LevelP
   | nil => exact .nil
   | cons hA hx _ ih => exact .cons (fun ρ => htr _ _ _ (hA ρ)) hx ih
 
-theorem suffix_map' {α β : Type} (f : α → β) {l : List β} :
+theorem suffix_map {α β : Type} (f : α → β) {l : List β} :
     ∀ {L : List α}, l <:+ L.map f → ∃ S, S <:+ L ∧ S.map f = l
   | [], h => ⟨[], List.nil_suffix, by simpa using h⟩
   | a :: L, h => by
     rcases List.suffix_cons_iff.mp h with h | h
     · exact ⟨a :: L, List.suffix_refl _, h.symm⟩
-    · obtain ⟨S, hS, e⟩ := suffix_map' f h
+    · obtain ⟨S, hS, e⟩ := suffix_map f h
       exact ⟨S, hS.trans (List.suffix_cons a L), e⟩
 
 theorem find_extL_ne : ∀ (L : List (List Ent)) (env : Env) {m : Name}, m ∉ recNames L →
@@ -166,7 +166,7 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
   obtain ⟨M', hst', hB', htab', hsame', htr', -⟩ := rec_fold tabF (BB eqs R) R
     (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint))
     (fun g gs hsuf ds' env' M hstM hsub hB htab hfrg => by
-      obtain ⟨S, hS, e⟩ := suffix_map' RK.toG hsuf
+      obtain ⟨S, hS, e⟩ := suffix_map RK.toG hsuf
       match S, hS, e with
       | x :: xs, hS, e =>
         simp only [List.map_cons, List.cons.injEq] at e

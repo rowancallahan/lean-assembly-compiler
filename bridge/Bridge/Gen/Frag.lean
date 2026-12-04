@@ -412,3 +412,21 @@ theorem general_gen_frag (V : Type w) [SetTheory V] (o : List (String × X × X)
     (fun p hp => hp) (fun t ht => List.mem_append_left _ ht) (kbHeads_of hkb) (main_of hprog)
 
 end Bridge.Gen
+
+namespace Bridge.Gen.InferN
+open ConLeche Bridge Bridge.Real Bridge.Real.Engine
+open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases Bridge.GenR
+open Bridge.Real.NanoDen (nm nm2)
+
+theorem lastArg_bvarsE (k : Name) : ∀ n, lastArg (Engine.apps (.const k []) (bvarsE n)) = none ∨
+    lastArg (Engine.apps (.const k []) (bvarsE n)) = some (.bvar 0)
+  | 0 => .inl rfl
+  | n + 1 => by
+    right
+    suffices ∀ (m : Nat) (g : Expr), lastArg (Engine.apps g (bvarsE (m + 1))) = some (.bvar 0) from this n _
+    intro m
+    induction m with
+    | zero => intro g; rfl
+    | succ m ih => intro g; exact ih (.app g (.bvar (m + 1)))
+
+end Bridge.Gen.InferN

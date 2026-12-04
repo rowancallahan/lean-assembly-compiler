@@ -292,7 +292,7 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     | t n s pf => simp at hep⟩
   obtain ⟨M2, hst2, hB2, htab', hsame2, htr2, hδ2⟩ := rec_fold tab2 (BB eqs Rs) Rs (pushG ds [Ent.d n T v hint])
     (fun g gs hsuf ds' env' M' hstM hsub hB htab hfrg => by
-      obtain ⟨S, hS, e⟩ := suffix_map' RK.toG hsuf
+      obtain ⟨S, hS, e⟩ := suffix_map RK.toG hsuf
       match S, hS, e with
       | x :: xs, hS, e =>
         simp only [List.map_cons, List.cons.injEq] at e
