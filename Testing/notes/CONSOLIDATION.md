@@ -262,3 +262,24 @@ main line. By bucket: handwritten proof 136,989 → 114,899; handwritten code 22
 after §1 was measured (fuzzfix). Headline closures: Joint 482 modules / 115,920 lines, JointLean 116,041, JointCloseDM
 144,448, REVIEW 102,978 (was 121,736), RvTop 85,192 (was 104,136); union of the four required: 843 modules, 168,496 lines.
 Proof is still above the 100k ceiling (114.9k handwritten); the owner put further proof work after the organizing pass.
+
+## §4 Proof cleanup (keep_round1_proofclean, 2026-12-04; source: Testing/notes/PROOF_AUDIT.md on keep_round1_proofaudit)
+One commit per item, from green a6ec7029. After each: root `lake build`, Main `lake build Joint JointLean` (8 finals on
+`[propext, Classical.choice, Quot.sound]`), bridge `lake build BridgeReal` (+ CloseE2E 16/16 when bridge changed);
+D3a also `review_axioms.sh` (OK: 8 theorems). Lines are `git diff --shortstat` deletions − insertions.
+
+| item | commit | lines removed (net) | what | verified |
+|---|---|--:|---|---|
+| D1 | 01691b0 | 1,796 | the 208 dead declarations of list A1 (exact Lean declaration ranges) | yes |
+| W1 | 4c68ea4 | 134 | `ks_all` for the 46 `ks_*` (ParRunWFFr) | yes |
+| W2 | 3b24164 | 286 | `cx_all` / `bs_all` with `Frame.keepsCtx` / `Frame.keepsBs = true` (callers pass `rfl`) for 34 `cx_*`, 40 `bs_*` | yes |
+| P4 | 950ac19 | 29 | `pLoop_noop`, `tg_lt`, `suffix_map`, `lastArg_bvarsE` one copy each; the other pairs have no common module holding what the lemma needs (or are not true copies) | yes |
+| R1 | 355d3b2 | 1,015 | Regs.lean 1,352 → 337: the 31 identical `xval_insert_xk` proofs via one tactic macro. The `xr` table does not typecheck on the real model (`RegisterType` is a type family); per-case `simp` was 20–40% slower | yes (file 48–51 s → 50–52 s) |
+| D3a | 82c7193 + ef46e10 | 1,878 | 197 statically dead declarations of list A4 in Nano/ (44 files); `Nano/Codegen/GenArm.lean` restored (compiler source text copied into self_A: deleting its unused constants changes GA_arm.bin). Arm/apc rows not done (DeepMind only) | yes (+ selfhost gate) |
+| D3b | 1f5b106 | 1,412 | 15 gate-only bridge modules with no user (FullG1–6, FullAuxLhs, FullAuxK, FullNames, FullMono, InferN.Callees, Fold, DefShape, GenLet, DecodeL), dropped from BridgeReal's roots | yes |
+| D2 | 081460b | 2,772 | bridge demo layer (owner-approved): Bridge.Main, General, Gen.General, Real.Calls, Gen.{Demo,DemoFrag,LiftRef}, Close.{Demo,LoopDemo}; demo declarations of list A3 in Real/Nano*, Nano*Den, NanoDen, NanoTiny, AddOne, EngineAdd, LamDemo, Gen/Check; their manual drivers; ARCHIVE.md row. Kept in place (general): AddOne.{teleX_tele, dspine, dden, ttransfer, den_apps}, EngineAdd.tabOk_of, NanoDen.{any_def, any_thm} | yes |
+| D4 | 7caf216 | 315 | list A2 leftovers that build without; kept: EvDet `spine_*`, SemX `toO_err` (simp lemmas used implicitly), `termTyb`/`termTyu` (notation), Lang `repr_*` (derived) | yes |
+| B2/B3 | — | 0 | not done: the environment pass cannot see imported theorems' proof bodies (minimal imports came out wrong); the two chains cold-build in 44 s together, so little to gain; B3 only saves header lines | — |
+
+Total: 9,637 lines net over 199 files. BridgeReal 845 → 821 jobs. Full `ROOT=1` main_checks: all PASS except the
+selfhost `arm` step before ef46e10 (fixed, gate re-run PASS); ARM (JointCloseDM) on S5.
