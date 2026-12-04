@@ -20,17 +20,6 @@ theorem wd_fs : ∀ e, wd { K with fs := g } e = wd K e
   | .prim _ _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
   | .loop _ _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
   | .cont _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
-theorem wdT_fs : ∀ e, wdT { K with fs := g } e = wdT K e
-  | .ite _ _ _ t _ => by simp only [wdT, wdT_fs t]
-  | .letE _ _ _ b => by simp only [wdT, wdT_fs b]
-  | .cont _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
-  | .const _ => by simp only [wdT, wd_fs]
-  | .loc _ _ => by simp only [wdT, wd_fs]
-  | .bin _ _ _ => by simp only [wdT, wd_fs]
-  | .pair _ => by simp only [wdT, wd_fs]
-  | .call _ _ => by simp only [wdT, wd_fs]
-  | .prim _ _ => by simp only [wdT, wd_fs]
-  | .loop _ _ => by simp only [wdT, wd_fs]
 theorem wdL_fs : ∀ es, wdL { K with fs := g } es = wdL K es
   | [] => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
   | c :: cs => by simp only [wdL, wd_fs c, wdL_fs cs]

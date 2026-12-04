@@ -482,14 +482,6 @@ theorem a3N (c : UInt64) (d n b : Nat) (H M : Nat) (hc : c.toNat = H * 2 ^ 21 + 
     RA.a3 c d.toUInt64 n.toUInt64 b.toUInt64 = (rr c.toNat d n b).toUInt64 := by
   rw [a3_eq c _ _ _ H M hc hH hM (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
     (by rw [tU (by omega)]; omega), tU (by omega), tU (by omega), tU (by omega)]
-theorem alu_V (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op ≤ 10) (hd : rd < 32) (ha : a < 32) (hb : b < 32) :
-    (encG (.alu op rd a b)).toNat = rd * 2 ^ 7 + (aluF op).2.toNat * 2 ^ 12 + a * 2 ^ 15 + b * 2 ^ 20 +
-      (aluF op).1.toNat * 2 ^ 25 + 51 := by
-  obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op ho1 ho2
-  have hV := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
-    (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
-  rw [tU (by omega), tU (by omega), tU (by omega)] at hV
-  simp only [encG]; rw [hV]; omega
 
 theorem t0_alu8 (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op ≤ 8) (hd : rd < 32) (ha : a < 32)
     (hb : b < 32) (md : mapped rd = true) (ma : mapped a = true) (mb : mapped b = true) :

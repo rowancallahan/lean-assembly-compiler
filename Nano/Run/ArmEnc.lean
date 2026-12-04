@@ -181,6 +181,5 @@ example : sample.all (fun j => (blockJ j).all fun w => w % 32 != 31) = true := b
 def hex8 (v : Nat) : String :=
   let s := String.ofList (Nat.toDigits 16 v)
   "0x" ++ String.ofList (List.replicate (8 - s.length) '0') ++ s
-def sampleHex : String := "\n".intercalate (sample.map fun j => " ".intercalate ((blockJ j).map hex8))
 
 end ArmEnc

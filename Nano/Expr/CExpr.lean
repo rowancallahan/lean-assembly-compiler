@@ -18,23 +18,6 @@ def oC : List (String × X × X) := (emitAllL ExprC.ds 0 ExprC.natC Cert.PC.all 
 
 theorem emitC : emitAllL ExprC.ds 0 ExprC.natC Cert.PC.all ExprC.st = some oC := by simp [oC]
 
-theorem oC_nodup : (oC.map (·.1)).Nodup := by
-  have : (oC.map (·.1)) = ExprC.ds.map (fun d => nameS d.name) := by decide +kernel
-  rw [this]; decide +kernel
 
-theorem mainC' : (ExprC.ds[Cert.PC.all.length - 1]?.map fun d => (d.name, d.params, d.res)) = some ([109], [.inp], .ls) := by
-  decide +kernel
-
-theorem mainC : ∃ dm, ExprC.ds[Cert.PC.all.length - 1]? = some dm ∧ dm.name = [109] ∧ dm.params = [.inp] ∧ dm.res = .ls := by
-  have h := mainC'
-  rcases hd : ExprC.ds[Cert.PC.all.length - 1]? with _ | dm <;> rw [hd] at h <;> simp at h
-  exact ⟨dm, rfl, h.1, h.2.1, h.2.2⟩
-
-/-- **C's meaning is the meaning of C's emitted Expr**: whenever C's meaning on `inp` has a result (`mC inp`, the
-Lean function `C.m`), that result is the big-step meaning of the emitted Expr of `m` applied to `inp` -/
-theorem C_expr (inp : List UInt8) (hin : inp.length < 2 ^ 64) (hs : Sem κC Cert.PC.all inp = .ok (mC inp)) :
-    Ev (progOf oC) [.l inp] (.app (.c "m" []) (.bv 0)) (.l (mC inp)) := by
-  obtain ⟨dm, hm, h1, h2, h3⟩ := mainC
-  exact eval_emitL emitC oC_nodup hin hm h1 h2 h3 hs
 
 end ExprSpec

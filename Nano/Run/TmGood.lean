@@ -60,8 +60,6 @@ theorem copy_good (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ k, k ≤ q →
     refine GL.app (copy_good p q hp hq k (by omega)) ?_
     intro i hi; simp [copyJ] at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW] <;> omega
 
-theorem lst_good {l : List J} (h : ∀ i ∈ l, GoodX i) : GL l := h
-
 theorem bnewT_good (tgt q κ : Nat) : GL (bnewT tgt q κ) := by
   unfold bnewT
   refine GL.app (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (GL.app (liT_good 6 _ (by omega))

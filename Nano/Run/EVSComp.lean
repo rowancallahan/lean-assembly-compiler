@@ -17,18 +17,6 @@ theorem ofEVH {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
     have : i = 0 := by omega
     subst this; simpa using vm
 
-theorem toEVHS {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → Prop} {R W : Nat → Prop} {S : SemW}
-    (h : EVHwS KL C pc len p nl Inv hb E0 R W 1 S) : EVHS KL C pc len p nl Inv hb E0 R W (hd1 S) where
-  stable := fun env env' sp H hk => by simp only [hd1]; rw [h.stable env env' sp H hk]
-  run := fun s env H v H' I0 z0 F0 O0 R0 L0 A0 hS => by
-    simp only [hd1, Option.bind_eq_some_iff] at hS
-    obtain ⟨⟨vs, H1⟩, hS, e⟩ := hS
-    obtain ⟨s', env', r, I, z, p31, hl, vm, e8, F, ag, hR, hA, mm⟩ := h.run s env H vs H1 I0 z0 F0 O0 R0 L0 A0 hS
-    match vs, hl, e with
-    | [x], _, e =>
-      simp only [Option.some.injEq, Prod.mk.injEq] at e; obtain ⟨rfl, rfl⟩ := e
-      exact ⟨s', env', r, I, z, by rw [p31], by simpa using vm 0 (by omega), e8, F, ag, hR, hA, mm⟩
-
 theorem EVHwS.mono {KL : LayW} {C : List J} {pc len p nl hb E0 w : Nat} {Inv : St → Prop} {R W R' W' : Nat → Prop}
     {S : SemW} (h : EVHwS KL C pc len p nl Inv hb E0 R W w S) (hR : ∀ k, R k → R' k) (hW : ∀ k, W k → W' k) :
     EVHwS KL C pc len p nl Inv hb E0 R' W' w S where

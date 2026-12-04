@@ -23,11 +23,6 @@ theorem bias_lt_iff (a b : UInt64) :
   rw [UInt64.lt_iff_toNat_lt]
   exact bias_lt_iff_bv a.toBitVec b.toBitVec
 
-/-- the same as RISC-V's `blt` test (`BitVec.slt`) -/
-theorem bias_lt_iff_slt (a b : UInt64) :
-    a + 9223372036854775808 < b + 9223372036854775808 ↔ a.toBitVec.slt b.toBitVec = true := by
-  rw [bias_lt_iff, BitVec.slt_iff_toInt_lt]
-
 /-- the overflow case split behind ARM's LT (N ≠ V after `subs`), on the integer values -/
 theorem lt_core (a b : Int) (ha : -9223372036854775808 ≤ a) (ha' : a < 9223372036854775808)
     (hb : -9223372036854775808 ≤ b) (hb' : b < 9223372036854775808) :

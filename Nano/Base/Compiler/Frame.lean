@@ -94,70 +94,13 @@ structure MachineF extends Machine where
 
 /-! ## Memory writes -/
 
-theorem Mem.wr_out : ∀ {m : Mem} {a : Nat} {l : List (BitVec 8)} {x : Nat}, (x < a ∨ a + l.length ≤ x) →
-    Mem.wr m a l x = m x
-  | _, _, [], _, _ => rfl
-  | m, a, v :: l, x, h => by
-    simp only [List.length_cons] at h
-    show Mem.wr (m.upd a v) (a + 1) l x = m x
-    rw [Mem.wr_out (l := l) (by omega)]
-    unfold Mem.upd; rw [ite_neg (by omega)]
 
-theorem Mem.wr_in : ∀ {m : Mem} {a : Nat} {l : List (BitVec 8)} {i : Nat} (hi : i < l.length),
-    Mem.wr m a l (a + i) = some l[i]
-  | _, _, [], _, hi => absurd hi (Nat.not_lt_zero _)
-  | m, a, v :: l, 0, _ => by
-    show Mem.wr (m.upd a v) (a + 1) l (a + 0) = some v
-    rw [Mem.wr_out (m := m.upd a v) (a := a + 1) (l := l) (x := a + 0) (.inl (by omega))]
-    unfold Mem.upd; rw [ite_pos (by omega)]
-  | m, a, v :: l, i + 1, hi => by
-    have hi' : i < l.length := by simp only [List.length_cons] at hi; omega
-    show Mem.wr (m.upd a v) (a + 1) l (a + (i + 1)) = some l[i]
-    rw [show a + (i + 1) = a + 1 + i by omega]
-    exact Mem.wr_in hi'
 
-theorem bytes_getElem : ∀ {m : Mem} {a n i : Nat} (h : i < (bytes m a n).length), (bytes m a n)[i] = m (a + i)
-  | _, _, 0, _, h => absurd h (by rw [length_bytes]; exact Nat.not_lt_zero _)
-  | _, _, _ + 1, 0, _ => rfl
-  | m, a, n + 1, i + 1, h => by
-    have h' : i < (bytes m (a + 1) n).length := by rw [length_bytes]; rw [length_bytes] at h; omega
-    show (bytes m (a + 1) n)[i]'h' = _
-    rw [bytes_getElem, show a + 1 + i = a + (i + 1) by omega]
-
-theorem bytes_wr_self {m : Mem} {a : Nat} {l : List (BitVec 8)} : bytes (Mem.wr m a l) a l.length = l.map some := by
-  apply List.ext_getElem (by rw [length_bytes, List.length_map])
-  intro i h1 h2
-  rw [List.getElem_map, bytes_getElem]
-  rw [length_bytes] at h1
-  exact Mem.wr_in h1
-
-theorem bytes_wr_out {m : Mem} {a n x : Nat} {l : List (BitVec 8)} (h : a + n ≤ x ∨ x + l.length ≤ a) :
-    bytes (Mem.wr m x l) a n = bytes m a n :=
-  bytes_congr fun j hj => Mem.wr_out (by omega)
-
-theorem length_le8 (x : BitVec 64) : (le8 x).length = 8 := by
-  unfold le8; rw [List.length_map, List.length_range]
 
 namespace MachineF
 variable (M : MachineF)
 
-/-- the words of an extended operation -/
-def encF : XOp → List (BitVec 32)
-  | .a o => M.enc o
-  | .f o => M.encX o
 
-/-- the target words of an extended abstract program -/
-def codeF : List XOp → List (BitVec 32)
-  | [] => []
-  | o :: os => M.encF o ++ codeF os
-
-theorem codeF_append : ∀ (a b : List XOp), M.codeF (a ++ b) = M.codeF a ++ M.codeF b
-  | [], _ => rfl
-  | o :: os, b => by
-    show M.encF o ++ M.codeF (os ++ b) = (M.encF o ++ M.codeF os) ++ M.codeF b
-    rw [codeF_append os b, List.append_assoc]
-
-theorem codeF_one (o : XOp) : M.codeF [o] = M.encF o := List.append_nil _
 
 /-- the frame-aware `Done`: `keepF` instead of `keep` -/
 structure DoneF (s s' : M.S) (pc' : BitVec 64) : Prop where

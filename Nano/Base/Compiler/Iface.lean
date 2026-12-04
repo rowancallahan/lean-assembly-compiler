@@ -51,12 +51,6 @@ theorem dite_pos' {α : Type} {p : Prop} [h : Decidable p] {a : p → α} {b : �
   | isTrue _ => rfl
   | isFalse hn => exact absurd hp hn
 
-theorem dite_neg' {α : Type} {p : Prop} [h : Decidable p] {a : p → α} {b : ¬p → α} (hp : ¬p) :
-    dite p a b = b hp := by
-  cases h with
-  | isTrue h' => exact absurd h' hp
-  | isFalse _ => rfl
-
 /-- byte memory -/
 abbrev Mem := Nat → Option (BitVec 8)
 

@@ -91,8 +91,6 @@ end
 theorem ofNat_inj' {a b : Nat} (h : UInt64.ofNat a = UInt64.ofNat b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : a = b := by
   have := congrArg UInt64.toNat h; simp at this; omega
 
-theorem ofNat_toNat' (x : UInt64) : UInt64.ofNat x.toNat = x := by simp
-
 theorem g33_arity (pn : Nat) (h : pn < 2 ^ 32) : (g33 pn.toUInt64).toNat = arity pn := by
   unfold g33 arity
   by_cases h1 : pn = 1; · subst h1; rfl

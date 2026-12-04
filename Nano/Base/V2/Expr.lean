@@ -64,25 +64,6 @@ def Post (c : Cfg) (s : St) (h : Nat) (L vs : List UInt64) : Res → Prop
   | .ok s' => Stk c s' h (L ++ vs) ∧ Keep s s'
   | .jmp t _ => t = .oom
 
-/-- sequencing two contracted blocks -/
-theorem seq_ok {c : Cfg} {a b : SC} {s : St} {h : Nat} {L A B : List UInt64}
-    (ha : ∃ r, SC.Ex c a s r ∧ Post c s h L A r)
-    (hb : ∀ s1, Stk c s1 h (L ++ A) → Keep s s1 → ∃ r, SC.Ex c b s1 r ∧ Post c s1 h (L ++ A) B r)
-    (hs : Stk c s h L) : ∃ r, SC.Ex c (.seq a b) s r ∧ Post c s h L (A ++ B) r := by
-  obtain ⟨r1, e1, p1⟩ := ha
-  cases r1 with
-  | ok s1 =>
-    obtain ⟨st1, k1⟩ := p1
-    obtain ⟨r, e2, p2⟩ := hb s1 st1 k1
-    refine ⟨r, .seq e1 e2, ?_⟩
-    cases r with
-    | ok s2 =>
-      obtain ⟨st2, k2⟩ := p2
-      refine ⟨by simpa using st2, k1.trans k2 ?_⟩
-      apply UInt64.toNat.inj; rw [st1.hp, hs.hp]
-    | jmp t s2 => exact p2
-  | jmp t s1 => exact ⟨_, .seqJ e1, p1⟩
-
 theorem Stk.sp8 {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs : Stk c s h L) :
     8 ≤ (s.get 31).toNat := by
   have := hs.sp; have := hs.hsp; have := hs.hlo; have := hc.lo_pos; omega
@@ -225,50 +206,8 @@ theorem lit_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs 
   exact pre_ok (li_ok c s T0 (by decide) n) (hs.set T0 n (by decide) (by decide)) (Keep.set s T0 n (by decide) (by decide))
     (get_set_ne _ _ _ _ (by decide)) hp
 
-/-- loading the slot `o` below the top -/
-theorem ld_slot {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs : Stk c s h L) (rd o : Nat)
-    (ho : o < L.length) :
-    runL c [.ld rd SP (8 * o)] s = some (s.set rd (L.getD (L.length - 1 - o) 0)) := by
-  have hea : ea s SP (8 * o) = slotA c (L.length - 1 - o) := by
-    unfold ea slotA
-    have := toNat_addK (s.get SP) (8 * o) (by have := hc.hi_lt; have := hs.hsp; simp only [SP]; rw [hs.sp]; omega)
-    rw [show ((8 * o : Nat) : Int) = 8 * (o : Int) by push_cast; rfl] at this
-    rw [this]; simp only [SP]; rw [hs.sp]; have := hs.hsp; omega
-  have hwok : c.wok (ea s SP (8 * o)) := by
-    rw [hea]; unfold Cfg.wok slotA; have := hc.hi8; have := hs.hsp; have := hs.hlo; have := hc.lo8; omega
-  rw [hea] at hwok
-  have hq := hs.slots (L.length - 1 - o) (by omega)
-  simp only [runL, I.run, hea, if_pos hwok, Option.bind_some, hq]
-
 /-- the `m` slots from `|M| - 1 - o` on -/
 def seg (M : List UInt64) (o m : Nat) : List UInt64 := (M.drop (M.length - 1 - o)).take m
 
-theorem seg_succ (M : List UInt64) (o m : Nat) (x : UInt64) (hm : m + 1 ≤ o + 1) (ho : o < M.length) :
-    seg M o (m + 1) = M.getD (M.length - 1 - o) 0 :: seg (M ++ [x]) o m := by
-  unfold seg
-  rw [List.drop_eq_getElem_cons (by omega), List.take_succ_cons]
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show M.length - 1 - o < M.length by omega),
-    Option.getD_some, List.length_append, List.length_cons, List.length_nil]
-  congr 1
-  rw [show M.length + 1 - 1 - o = M.length - 1 - o + 1 by omega, List.drop_append_of_le_length (by omega),
-    List.take_append_of_le_length (by simp; omega)]
-
-/-- **variable**: copies the `m ≤ o + 1` slots from `o` below the top -/
-theorem varC_ok {c : Cfg} {h : Nat} (hc : c.Good) (o : Nat) (ho : o ≤ 255) :
-    ∀ m (M : List UInt64) (s : St), Stk c s h M → o < M.length → m ≤ o + 1 →
-      ∃ r, SC.Ex c (varC o m) s r ∧ Post c s h M (seg M o m) r := by
-  intro m
-  induction m with
-  | zero => intro M s hs _ _; exact ⟨_, .ins rfl, by simpa [seg] using hs, Keep.refl s⟩
-  | succ m ih =>
-    intro M s hs hoM hm
-    let x := M.getD (M.length - 1 - o) 0
-    have e1 := ld_slot hc hs T0 o hoM
-    have hs1 := hs.set T0 x (by decide) (by decide)
-    have hp := pushC_ok hc hs1
-    rw [show (s.set T0 x).get 5 = x from get_set_eq _ _ _ (by decide)] at hp
-    have h1 := pre_ok e1 hs1 (Keep.set s T0 x (by decide) (by decide)) (get_set_ne _ _ _ _ (by decide)) hp
-    rw [seg_succ M o m x hm hoM]
-    exact seq_ok (A := [x]) h1 (fun s2 hs2 _ => ih (M ++ [x]) s2 hs2 (by simp; omega) (by omega)) hs
 
 end Nano.V2B

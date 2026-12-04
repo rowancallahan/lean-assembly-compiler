@@ -9,11 +9,6 @@ theorem next_add (pc : BitVec 64) (a b : Nat) : next (next pc a) b = next pc (a 
   simp only [next]
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
 
-theorem next_zero (pc : BitVec 64) : next pc 0 = pc := by
-  simp only [next, Nat.mul_zero]; exact BitVec.add_zero pc
-
-theorem next_jmp (pc : BitVec 64) (n : Nat) : next pc n - BitVec.ofNat 64 (4 * n) = pc :=
-  BitVec.add_sub_cancel pc _
 
 namespace Core
 variable (C : Core)
@@ -21,26 +16,6 @@ variable (C : Core)
 theorem runsTo_mono {s : C.S} {P Q : C.S → Prop} (h : C.runsTo s P) (hpq : ∀ s, P s → Q s) : C.runsTo s Q :=
   C.runsTo_trans h fun s' hp => C.runsTo_of (hpq s' hp)
 
-/-- **Loop rule.**  If from every `Inv` state the machine runs to `Post` (exit) or back to `Inv` with a
-strictly smaller measure, then from every `Inv` state it runs to `Post`. -/
-theorem runsTo_loop {Inv Post : C.S → Prop} (μ : C.S → Nat)
-    (body : ∀ s, Inv s → C.runsTo s fun s' => Post s' ∨ (Inv s' ∧ μ s' < μ s)) :
-    ∀ s, Inv s → C.runsTo s Post := by
-  intro s
-  induction h : μ s using Nat.strongRecOn generalizing s with
-  | ind n ih =>
-    intro hi
-    refine C.runsTo_trans (body s hi) fun s' hs' => ?_
-    rcases hs' with hp | ⟨hi', hlt⟩
-    · exact C.runsTo_of hp
-    · exact ih _ (h ▸ hlt) s' rfl hi'
-
-/-- the loop rule with explicit head and exit PCs -/
-theorem runsTo_while {Inv Post : C.S → Prop} (head exit : BitVec 64) (μ : C.S → Nat)
-    (_hhead : ∀ s, Inv s → C.pcIs s head)
-    (body : ∀ s, Inv s → C.runsTo s fun s' => (C.pcIs s' exit ∧ Post s') ∨ (Inv s' ∧ μ s' < μ s)) :
-    ∀ s, Inv s → C.runsTo s fun s' => C.pcIs s' exit ∧ Post s' :=
-  C.runsTo_loop μ body
 
 /-! ## Addresses -/
 

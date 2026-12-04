@@ -173,11 +173,6 @@ theorem at_inner (e : tl = pre ++ x :: suf) {i : Nat} (h0 : 0 < i) (hi : i < x.t
   have := bnd_split pre x suf 0 0 _ w hm
   omega
 
-/-- the atom's words lie in the code -/
-theorem at_le (e : tl = pre ++ x :: suf) : alenL pre + x.t.alen ≤ (wordsOf tl).length := by
-  subst e
-  rw [wordsOf_len, alenL_append]; simp only [alenL]; omega
-
 end
 
 /-! ## every atom has a word -/
@@ -320,17 +315,6 @@ theorem off_low {tl : List NAt} {p : Nat} (h : (imgOf tl).off p < 2 ^ 64) : p �
 theorem isCall_eq {t : NTm} (h : t.isCall = true) : ∃ off, t = .jal 1 off := by
   cases t <;> simp [NTm.isCall] at h
   subst h; exact ⟨_, rfl⟩
-
-theorem rets_ge : ∀ (l : List NAt) (q p : Nat), p ∈ rets l q → q + 1 ≤ p
-  | [], _, _, h => by simp [rets] at h
-  | x :: l, q, p, h => by
-    have hp := x.t.j_pos
-    unfold rets at h
-    split at h
-    · rcases List.mem_cons.1 h with rfl | h
-      · omega
-      · have := rets_ge l _ p h; omega
-    · have := rets_ge l _ p h; omega
 
 /-- a return point is the J pc after a call atom -/
 theorem rets_mem : ∀ (l : List NAt) (q p : Nat), p ∈ rets l q →

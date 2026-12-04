@@ -257,19 +257,6 @@ theorem word_pc {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.S
 
 /-! ## the blocks, one per J kind -/
 
-/-- `jal x0, o`: `b 4o` -/
-theorem blk_jal0 (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc : Nat} {st : CallProbe.St} {o : Int}
-    (hM : Mid X W K C s0 (pc, st) 0 s) (hC : C[pc]? = some (.jal 0 o)) (hB : K.base + 16 * C.length ≤ 2 ^ 32)
-    (hpcl : pc < C.length) (h1 : -2 ^ 18 ≤ o) (h2 : o < 2 ^ 18) (h3 : 0 ≤ (pc : Int) + o) (h4 : (pc : Int) + o < C.length) :
-    ∃ s', Runs M s s' ∧ Mid X W K C s0 (((pc : Int) + o).toNat, st) 0 s' := by
-  have hw := mid_word hM hC 0 (by decide)
-  simp only [blockJ, body, pad4, if_true] at hw
-  rw [show K.base + 16 * pc + 4 * 0 = K.base + 16 * pc + 4 * 0 from rfl, ← mid_pcN hM (by omega)] at hw
-  have g := S.b s (4 * o) hM.cfg (mid_pcok hM hB hpcl (by omega)) (mid_fx hM hB hpcl (by omega)) (by omega) (by omega) (by simpa using hw)
-  rw [hM.pc, show K.base + 16 * pc + 4 * 0 = K.base + 16 * pc by omega, ofNat_addInt _ _ (by omega) (by omega),
-    show ((K.base + 16 * pc : Nat) + 4 * (4 * o) : Int).toNat = K.base + 16 * ((pc : Int) + o).toNat by omega] at g
-  exact mid_jump hM g
-
 /-- any block that starts with `b 4o` (`jal x0` and `beq x0, x0`) -/
 theorem blk_b (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc : Nat} {st : CallProbe.St} {o : Int} {j : J}
     (hM : Mid X W K C s0 (pc, st) 0 s) (hC : C[pc]? = some j) (hw0 : (blockJ j).getD 0 0 = bB (4 * o))

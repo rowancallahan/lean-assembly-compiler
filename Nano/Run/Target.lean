@@ -194,16 +194,4 @@ theorem Runs.trans {M : Machine} {a b c : M.State} (h1 : Runs M a b) (h2 : Runs 
   | stop => exact h2
   | step hs _ ih => exact .step hs (ih h2)
 
-/-- **a safe J run is a machine run**, keeping `Rel` (proved once, for every target) -/
-theorem sim_star {T : JTarget} (L : T.Laws) {K : LayW} {C : List J} (hl : T.lay K C) {s0 : T.M.State}
-    {a b : Nat × CallProbe.St} (h : SStarX K C a b) : ∀ {s : T.M.State}, T.Rel K C s0 a s →
-    ∃ s', Runs T.M s s' ∧ T.Rel K C s0 b s' := by
-  induction h with
-  | refl => exact fun hR => ⟨_, .stop, hR⟩
-  | head hS hs _ ih =>
-    intro s hR
-    obtain ⟨s1, r1, R1⟩ := L.step_ok hl hR hS hs
-    obtain ⟨s2, r2, R2⟩ := ih R1
-    exact ⟨s2, Runs.trans r1 r2, R2⟩
-
 end JT

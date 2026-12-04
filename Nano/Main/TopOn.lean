@@ -58,8 +58,6 @@ theorem genOK_toG {T : JTarget} {gen : List UInt8 → List UInt8} (hE : GenOK T 
     obtain ⟨e, hv⟩ := (hE x hx).2 c Cj h1 h2 h3
     exact ⟨by unfold JTarget.uimg; rw [e], hv⟩⟩⟩
 
-theorem compileOn_gen (enc : List UInt8 → List UInt8) : compileOn enc = compileGen (enc ∘ mC) := rfl
-
 /-- a post-translator of Gen's bytes is a generator -/
 theorem genOK_of_enc {T : JTarget} {enc : List UInt8 → List UInt8} (hE : EncOK T enc) : GenOK T (enc ∘ mC) :=
   fun x h => ⟨fun e => h (by rw [Function.comp_apply, e]; exact hE.1), fun c Cj hc hw hg => by

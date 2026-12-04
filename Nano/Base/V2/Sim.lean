@@ -95,54 +95,6 @@ theorem divu_bv (a b : UInt64) :
   · rw [if_pos h, if_pos (by rw [h]; rfl)]; rfl
   · rw [if_neg h, if_neg (fun h' => h (UInt64.toBitVec_inj.1 (by rw [h']; rfl)))]; rfl
 
-/-- **R-type** -/
-theorem sim_r {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c (pc, s) t)
-    {f : ROp} {rd a b : Nat} (hC : K.C[pc]? = some (.r f rd a b)) :
-    ∃ t', Retires t t' ∧ Rel K c (pc + 1, s.set rd (f.eval (s.get a) (s.get b))) t' := by
-  obtain ⟨_, hw, hi, hok⟩ := code_at hK hR hC
-  simp only [I.wf, Bool.and_eq_true, decide_eq_true_eq] at hw
-  obtain ⟨⟨hrd, ha, hb⟩, hadd⟩ := hw
-  let RD : Fin 32 := ⟨rd, hrd⟩
-  let A : Fin 32 := ⟨a, ha⟩
-  let B : Fin 32 := ⟨b, hb⟩
-  have xa : getX t A = (s.get a).toBitVec := hR.x A
-  have xb : getX t B = (s.get b).toBitVec := hR.x B
-  cases f with
-  | add =>
-    have hrd0 : RD ≠ 0 := fun h => by simp [RD] at h; simp [h] at hadd
-    obtain ⟨t', hN⟩ := G.step_add hR.cfg hR.pc hok RD A B hrd0 hi
-    rw [xa, xb, ← UInt64.toBitVec_add] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | sub =>
-    obtain ⟨t', hN⟩ := G.step_sub hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← UInt64.toBitVec_sub] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | mul =>
-    obtain ⟨t', hN⟩ := G.step_mul hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← UInt64.toBitVec_mul] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | and =>
-    obtain ⟨t', hN⟩ := G.step_and hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← UInt64.toBitVec_and] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | or =>
-    obtain ⟨t', hN⟩ := G.step_or hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← UInt64.toBitVec_or] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | xor =>
-    obtain ⟨t', hN⟩ := G.step_xor hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← UInt64.toBitVec_xor] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | sll =>
-    obtain ⟨t', hN⟩ := G.step_sll hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← shl_bv] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | srl =>
-    obtain ⟨t', hN⟩ := G.step_srl hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← shr_bv] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | sltu =>
-    obtain ⟨t', hN⟩ := G.step_sltu hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← sltu_bv] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | divu =>
-    obtain ⟨t', hN⟩ := G.step_divu hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← divu_bv] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | remu =>
-    obtain ⟨t', hN⟩ := G.step_remu hR.cfg hR.pc hok RD A B hi
-    rw [xa, xb, ← UInt64.toBitVec_mod] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-
 theorem ofInt_bv (x : Int) : (UInt64.ofInt x).toBitVec = BitVec.ofInt 64 x := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofInt, UInt64.toNat_toBitVec]
@@ -171,61 +123,6 @@ theorem shrK_bv (a : UInt64) (n : Nat) (h : n < 64) : (a >>> UInt64.ofNat n).toB
 
 theorem imm12_toNat (imm : Int) : (BitVec.ofNat 12 (bits imm 12)).toNat = bits imm 12 := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (bits_lt imm 12)]
-
-/-- **I-type ALU** -/
-theorem sim_i {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c (pc, s) t)
-    {f : IOp} {rd a : Nat} {imm : Int} (hC : K.C[pc]? = some (.i f rd a imm)) :
-    ∃ t', Retires t t' ∧ Rel K c (pc + 1, s.set rd (f.eval (s.get a) imm)) t' := by
-  obtain ⟨_, hw, hi, hok⟩ := code_at hK hR hC
-  simp only [I.wf, Bool.and_eq_true, decide_eq_true_eq] at hw
-  obtain ⟨⟨⟨hrd, ha⟩, hori⟩, himm⟩ := hw
-  let RD : Fin 32 := ⟨rd, hrd⟩
-  let A : Fin 32 := ⟨a, ha⟩
-  have xa : getX t A = (s.get a).toBitVec := hR.x A
-  cases f with
-  | addi =>
-    simp only [decide_eq_true_eq] at himm
-    have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (Proven.encI 0 (BitVec.ofNat 12 (bits imm 12)).toNat RD A) := by rw [imm12_toNat]; exact hi
-    obtain ⟨t', hN⟩ := G.step_addi hR.cfg hR.pc hok RD A _ hi'
-    rw [xa, sext_bits imm himm.1 himm.2, ← UInt64.toBitVec_add] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | andi =>
-    simp only [decide_eq_true_eq] at himm
-    have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (Proven.encI 7 (BitVec.ofNat 12 (bits imm 12)).toNat RD A) := by rw [imm12_toNat]; exact hi
-    obtain ⟨t', hN⟩ := G.step_andi hR.cfg hR.pc hok RD A _ hi'
-    rw [xa, sext_bits imm himm.1 himm.2, ← UInt64.toBitVec_and] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | ori =>
-    simp only [decide_eq_true_eq] at himm
-    have hrd0 : RD ≠ 0 := fun h => by simp [RD] at h; simp [h] at hori
-    have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (Proven.encI 6 (BitVec.ofNat 12 (bits imm 12)).toNat RD A) := by rw [imm12_toNat]; exact hi
-    obtain ⟨t', hN⟩ := G.step_ori hR.cfg hR.pc hok RD A _ hrd0 hi'
-    rw [xa, sext_bits imm himm.1 himm.2, ← UInt64.toBitVec_or] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | xori =>
-    simp only [decide_eq_true_eq] at himm
-    have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (Proven.encI 4 (BitVec.ofNat 12 (bits imm 12)).toNat RD A) := by rw [imm12_toNat]; exact hi
-    obtain ⟨t', hN⟩ := G.step_xori hR.cfg hR.pc hok RD A _ hi'
-    rw [xa, sext_bits imm himm.1 himm.2, ← UInt64.toBitVec_xor] at hN; exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-  | slli =>
-    simp only [decide_eq_true_eq] at himm
-    have hn : imm.toNat < 64 := by omega
-    have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (Proven.encI 1 (0 <<< 6 ||| (BitVec.ofNat 6 imm.toNat).toNat) RD A) := by
-      rw [show 0 <<< 6 ||| (BitVec.ofNat 6 imm.toNat).toNat = bits imm 12 by
-        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]; unfold bits; simp; omega]; exact hi
-    obtain ⟨t', hN⟩ := G.step_slli hR.cfg hR.pc hok RD A _ hi'
-    rw [xa, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, ← shlK_bv _ _ hn] at hN
-    refine ⟨t', hN.ret, ?_⟩
-    have := rel_reg hR RD _ hN
-    simpa [IOp.eval, Nat.mod_eq_of_lt hn] using this
-  | srli =>
-    simp only [decide_eq_true_eq] at himm
-    have hn : imm.toNat < 64 := by omega
-    have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (Proven.encI 5 (0 <<< 6 ||| (BitVec.ofNat 6 imm.toNat).toNat) RD A) := by
-      rw [show 0 <<< 6 ||| (BitVec.ofNat 6 imm.toNat).toNat = bits imm 12 by
-        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]; unfold bits; simp; omega]; exact hi
-    obtain ⟨t', hN⟩ := G.step_srli hR.cfg hR.pc hok RD A _ hi'
-    rw [xa, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, ← shrK_bv _ _ hn] at hN
-    refine ⟨t', hN.ret, ?_⟩
-    have := rel_reg hR RD _ hN
-    simpa [IOp.eval, Nat.mod_eq_of_lt hn] using this
 
 /-! ## memory -/
 
@@ -349,60 +246,6 @@ theorem sim_sd {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.O
   · intro k hk; apply store8_out; have := hK.iw; omega
   · intro k hk; rw [store8_out _ _ _ _ (by have := hK.wo; omega)]; exact hR.out k hk
 
-/-- **lbu** (input bytes) -/
-theorem sim_lbu {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c (pc, s) t)
-    {rd a : Nat} {off : Int} (hC : K.C[pc]? = some (.lbu rd a off))
-    (hin : c.ib ≤ ea s a off ∧ ea s a off < c.ib + c.inp.length) :
-    ∃ t', Retires t t' ∧ Rel K c (pc + 1, s.set rd (c.inp.getD (ea s a off - c.ib) 0).toUInt64) t' := by
-  obtain ⟨_, hwf, hi, hok⟩ := code_at hK hR hC
-  simp only [I.wf, decide_eq_true_eq] at hwf
-  obtain ⟨hrd, ha, h1, h2⟩ := hwf
-  let RD : Fin 32 := ⟨rd, hrd⟩
-  let A : Fin 32 := ⟨a, ha⟩
-  have hea := ea_bv hR A off h1 h2
-  have hI := hK.ilo; have hJ := hK.ihi
-  have hlt : ea s a off < 2 ^ 64 := by omega
-  have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (G.encL 4 (BitVec.ofNat 12 (bits off 12)) RD A) := by
-    unfold G.encL; rw [imm12_toNat]; exact hi
-  have hb := hR.inp (ea s a off - c.ib) (by omega)
-  rw [show c.ib + (ea s a off - c.ib) = ea s a off by omega] at hb
-  obtain ⟨t', hN⟩ := G.step_lbu hR.cfg hR.pc hok RD A _ hi' hea (by rw [toNat_lt64 hlt]; omega)
-    (by rw [toNat_lt64 hlt]; exact hb)
-  rw [← UInt8.toBitVec_toUInt64] at hN
-  exact ⟨t', hN.ret, rel_reg hR RD _ hN⟩
-
-/-- **sb** (output bytes) -/
-theorem sim_sb {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c (pc, s) t)
-    {b a : Nat} {off : Int} (hC : K.C[pc]? = some (.sb b a off))
-    (hout : c.ob ≤ ea s a off ∧ ea s a off < c.ob + c.ol) :
-    ∃ t', Retires t t' ∧
-      Rel K c (pc + 1, { s with o := fun j => if j = ea s a off then (s.get b).toUInt8 else s.o j }) t' := by
-  obtain ⟨_, hwf, hi, hok⟩ := code_at hK hR hC
-  simp only [I.wf, decide_eq_true_eq] at hwf
-  obtain ⟨hb, ha, h1, h2⟩ := hwf
-  let B : Fin 32 := ⟨b, hb⟩
-  let A : Fin 32 := ⟨a, ha⟩
-  have hea := ea_bv hR A off h1 h2
-  have hO := hK.olo; have hP := hK.ohi
-  have hlt : ea s a off < 2 ^ 64 := by omega
-  have hi' : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc)) (G.encS 0 (BitVec.ofNat 12 (bits off 12)) B A) := by
-    have e := encSt_eq 0 (by decide) B A (bits off 12) (bits_lt off 12)
-    have hi2 : instrAt t (BitVec.ofNat 64 (K.base + 4 * pc))
-        (BitVec.ofNat 32 (encSt 0 B.val A.val ((bits off 12 : Nat) : Int))) := by rw [← encSt_bits]; exact hi
-    rw [e] at hi2; exact hi2
-  obtain ⟨t', hN⟩ := G.step_sb hR.cfg hR.pc hok B A _ hi' hea (by rw [toNat_lt64 hlt]; omega)
-  rw [toNat_lt64 hlt, hR.x B] at hN
-  refine ⟨t', hN.ret, rel_mem hK hR hN rfl ?_ ?_ ?_ ?_⟩
-  · intro x hx1 hx2; rw [Std.ExtHashMap.getElem?_insert, if_neg (by have := hK.co; simp; omega)]
-  · intro a' ha' k hk
-    have := ha'.1; have := ha'.2.1
-    rw [Std.ExtHashMap.getElem?_insert, if_neg (by have := hK.wo; simp; omega)]; exact hR.w a' ha' k hk
-  · intro k hk; rw [Std.ExtHashMap.getElem?_insert, if_neg (by have := hK.io; simp; omega)]
-  · intro k hk
-    rw [Std.ExtHashMap.getElem?_insert]
-    by_cases he : ea s a off = c.ob + k
-    · rw [if_pos (by simp [he])]; simp [he]; rfl
-    · rw [if_neg (by simp [he])]; simp only [Ne.symm he, if_false]; exact hR.out k hk
 
 /-! ## control transfers -/
 
@@ -425,64 +268,6 @@ theorem boff8 : boff (4#12) = 8#64 := by decide
 
 theorem pc_plus8 (b pc : Nat) : BitVec.ofNat 64 (b + 4 * pc) + 8#64 = BitVec.ofNat 64 (b + 4 * (pc + 2)) := by
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
-
-/-- **branches** (`+8`, over the following `jal`) -/
-theorem sim_br {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c (pc, s) t)
-    {k : BOp} {a b : Nat} {off : Int} (hC : K.C[pc]? = some (.br k a b off)) :
-    ∃ t', Retires t t' ∧
-      Rel K c (if k.eval (s.get a) (s.get b) then jt pc off else pc + 1, s) t' := by
-  obtain ⟨_, hwf, hi, hok⟩ := code_at hK hR hC
-  simp only [I.wf, decide_eq_true_eq] at hwf
-  obtain ⟨ha, hb, rfl⟩ := hwf
-  let A : Fin 32 := ⟨a, ha⟩
-  let B : Fin 32 := ⟨b, hb⟩
-  have xa : getX t A = (s.get a).toBitVec := hR.x A
-  have xb : getX t B = (s.get b).toBitVec := hR.x B
-  have hj : jt pc 8 = pc + 2 := by unfold jt; omega
-  rw [hj]
-  have tk : ∀ {t'}, Next t t' (BitVec.ofNat 64 (K.base + 4 * pc) + boff 4#12) 0 0 t.mem → Rel K c (pc + 2, s) t' :=
-    fun hN => rel_jump hR (by rw [boff8, pc_plus8] at hN; exact hN)
-  have nt : ∀ {t'}, Next t t' (BitVec.ofNat 64 (K.base + 4 * pc) + 4) 0 0 t.mem → Rel K c (pc + 1, s) t' :=
-    fun hN => rel_jump hR (by rw [ofNat_pc4] at hN; exact hN)
-  cases k with
-  | beq =>
-    have e := encBt8_eq 0 (by decide) A B
-    have hi2 : instrAt t _ (BitVec.ofNat 32 (encBt 0 A.val B.val 8)) := hi
-    rw [e] at hi2
-    by_cases hc : s.get a = s.get b
-    · obtain ⟨t', hN⟩ := G.beq_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb, hc])
-      exact ⟨t', hN.ret, by simp only [BOp.eval, hc, beq_self_eq_true, if_true]; exact tk hN⟩
-    · obtain ⟨t', hN⟩ := G.beq_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (UInt64.toBitVec_inj.1 h))
-      exact ⟨t', hN.ret, by simp only [BOp.eval, beq_iff_eq, hc, if_false]; exact nt hN⟩
-  | bne =>
-    have e := encBt8_eq 1 (by decide) A B
-    have hi2 : instrAt t _ (BitVec.ofNat 32 (encBt 1 A.val B.val 8)) := hi
-    rw [e] at hi2
-    by_cases hc : s.get a = s.get b
-    · obtain ⟨t', hN⟩ := G.bne_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb, hc])
-      exact ⟨t', hN.ret, by simp only [BOp.eval, hc, bne_self_eq_false, Bool.false_eq_true, if_false]; exact nt hN⟩
-    · obtain ⟨t', hN⟩ := G.bne_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (UInt64.toBitVec_inj.1 h))
-      exact ⟨t', hN.ret, by simp only [BOp.eval, bne_iff_ne, ne_eq, hc, not_false_eq_true, if_true]; exact tk hN⟩
-  | bltu =>
-    have e := encBt8_eq 6 (by decide) A B
-    have hi2 : instrAt t _ (BitVec.ofNat 32 (encBt 6 A.val B.val 8)) := hi
-    rw [e] at hi2
-    by_cases hc : s.get a < s.get b
-    · obtain ⟨t', hN⟩ := G.bltu_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
-      exact ⟨t', hN.ret, by simp only [BOp.eval, hc, decide_true, if_true]; exact tk hN⟩
-    · obtain ⟨t', hN⟩ := G.bltu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
-      exact ⟨t', hN.ret, by simp only [BOp.eval, hc, decide_false, Bool.false_eq_true, if_false]; exact nt hN⟩
-  | bgeu =>
-    have e := encBt8_eq 7 (by decide) A B
-    have hi2 : instrAt t _ (BitVec.ofNat 32 (encBt 7 A.val B.val 8)) := hi
-    rw [e] at hi2
-    by_cases hc : s.get a < s.get b
-    · obtain ⟨t', hN⟩ := G.bgeu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
-      have : ¬ s.get b ≤ s.get a := fun h => absurd hc (UInt64.not_lt.2 h)
-      exact ⟨t', hN.ret, by simp only [BOp.eval, this, decide_false, Bool.false_eq_true, if_false]; exact nt hN⟩
-    · obtain ⟨t', hN⟩ := G.bgeu_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
-      have : s.get b ≤ s.get a := UInt64.not_lt.1 hc
-      exact ⟨t', hN.ret, by simp only [BOp.eval, this, decide_true, if_true]; exact tk hN⟩
 
 theorem joff_int (v : Nat) (hv : v < 2 ^ 20) (off : Int) (h1 : -2 ^ 20 ≤ off) (h2 : off < 2 ^ 20)
     (he : bits off 21 = 2 * v) : joff (BitVec.ofNat 20 v) = BitVec.ofInt 64 off := by
@@ -528,48 +313,6 @@ theorem sim_jal {K : Lay} {c : Cfg} {pc : Nat} {s : St} {t : Proven.St} (hK : K.
       rw [hN.x j]; simp only [show ¬ (j = (0 : Fin 32) ∧ j ≠ 0) from fun h => h.2 h.1, if_false], hN.mem⟩
   exact ⟨t', hN.ret, rel_jump hR hN'⟩
 
-/-- **one pc-level step is one retired Sail instruction** -/
-theorem sim_step {K : Lay} {c : Cfg} {p q : Nat × St} {t : Proven.St} (hK : K.Ok c) (hR : Rel K c p t)
-    (h : pstep c K.C p = some q) : ∃ t', Retires t t' ∧ Rel K c q t' := by
-  obtain ⟨pc, s⟩ := p
-  unfold pstep at h
-  cases hC : K.C[pc]? with
-  | none => simp [hC] at h
-  | some ins =>
-    simp only [hC] at h
-    cases ins with
-    | br k a b off => simp only [Option.some.injEq] at h; subst h; exact sim_br hK hR hC
-    | jal off => simp only [Option.some.injEq] at h; subst h; exact sim_jal hK hR hC
-    | r f rd a b => simp only [I.run, Option.map_some, Option.some.injEq] at h; subst h; exact sim_r hK hR hC
-    | i f rd a imm => simp only [I.run, Option.map_some, Option.some.injEq] at h; subst h; exact sim_i hK hR hC
-    | ld rd a off =>
-      simp only [I.run] at h; split at h
-      · rename_i hw; simp only [Option.map_some, Option.some.injEq] at h; subst h; exact sim_ld hK hR hC hw
-      · simp at h
-    | sd b a off =>
-      simp only [I.run] at h; split at h
-      · rename_i hw; simp only [Option.map_some, Option.some.injEq] at h; subst h; exact sim_sd hK hR hC hw
-      · simp at h
-    | lbu rd a off =>
-      simp only [I.run] at h; split at h
-      · rename_i hw; simp only [Option.map_some, Option.some.injEq] at h; subst h; exact sim_lbu hK hR hC hw
-      · simp at h
-    | sb b a off =>
-      simp only [I.run] at h; split at h
-      · rename_i hw; simp only [Option.map_some, Option.some.injEq] at h; subst h; exact sim_sb hK hR hC hw
-      · simp at h
-    | ret => simp [I.run] at h
-
-/-- **a pc-level run is a Sail run** -/
-theorem sim_star {K : Lay} {c : Cfg} (hK : K.Ok c) {p q : Nat × St} (h : PStar c K.C p q) :
-    ∀ {t : Proven.St}, Rel K c p t → ∃ n t', Steps n t t' ∧ Rel K c q t' := by
-  induction h with
-  | refl p => intro t hR; exact ⟨0, t, rfl, hR⟩
-  | step e _ ih =>
-    intro t hR
-    obtain ⟨t1, hr, hR1⟩ := sim_step hK hR e
-    obtain ⟨n, t', hs, hR'⟩ := ih hR1
-    exact ⟨n + 1, t', ⟨t1, hr, hs⟩, hR'⟩
 
 /-- the Sail model is deterministic: a state retires into at most one state -/
 theorem Retires.det {t a b : Proven.St} (ha : Retires t a) (hb : Retires t b) : a = b := by

@@ -104,9 +104,6 @@ theorem n_strb (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) (hB :
   exact nmid_store1 S hM hB hs this
 
 
-theorem wrS_ne (st : CallProbe.St) {r j : Nat} (v : UInt64) (h : j ≠ r) : (CallProbe.wr st r v).x j = st.x j := by
-  unfold CallProbe.wr; split <;> simp [CallProbe.upd, h]
-
 theorem wrS_same (st : CallProbe.St) {r : Nat} (v : UInt64) (h : r ≠ 0) : (CallProbe.wr st r v).x r = v := by
   simp [CallProbe.wr, CallProbe.upd, h]
 

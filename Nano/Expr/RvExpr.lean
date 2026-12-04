@@ -6,9 +6,5 @@ import Nano.Main.RvTop
 namespace ExprSpec
 open NanoMain Proven.Top LeanRV64D
 
-theorem expr_rv : ExprCorrect riscv compileC := correct_expr C_correctLO
-theorem self_expr_rv : SelfExpr riscv compileC := self_expr C_correctLO
-/-- the Expr entry point on RISC-V (Entry.lean) -/
-theorem entry_rv : EntryCorrect riscv compileC := entry_correct C_correctLO
 
 end ExprSpec
