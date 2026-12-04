@@ -97,6 +97,9 @@ structure MachineF extends Machine where
 
 
 
+theorem length_le8 (x : BitVec 64) : (le8 x).length = 8 := by
+  unfold le8; rw [List.length_map, List.length_range]
+
 namespace MachineF
 variable (M : MachineF)
 

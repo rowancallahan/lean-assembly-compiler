@@ -286,3 +286,8 @@ selfhost `arm` step before ef46e10 (fixed, gate re-run PASS); ARM (JointCloseDM)
 
 Cold A/B (all `.lake/build` wiped, same container, sequential): root / Main (Joint, JointLean) / bridge (BridgeReal).
 HEAD 1118 / 516 / 317 s = 1951 s; green a6ec7029 1150 / 499 / 314 s = 1963 s. No slower (−12 s, within noise).
+
+**Correction (ARM).** ARM=1 on S5 failed on 537f16f. The dead-code scans for D1, D3a and D4 looked at the RISC-V roots (Joint/JointLean, REVIEW, root modules) but not at the Arm/apc closure (`Main/lakefile-arm.toml`: JointCloseDM, Apc.+, Blocks.+). Restored verbatim from a6ec7029 (D3a):
+`Frame.length_le8` and `Mem.get_of_bytes` (used by Arm/apc/Apc/Mem8.lean); `SelfSrc`'s `SelfExprLoaded` / `self_expr_loaded` and what they need: `noMatch_CE`, `noNil_CE`, `len_CE`, `num_CE`, `pOf_C`, `SelfInE`, `sem_CE`, `self_computesE`, plus CExpr's `oC_nodup`, `mainC'`, `mainC` and `C_expr`. These are used by Arm/apc/Blocks/ExprDM.lean. SelfSrc's `SelfExpr` / `self_expr` stay deleted (no user).
+Check: every declaration deleted since a6ec7029 in a file of the ARM import closure was matched against the identifiers of that closure (853 modules), iterating to a fixpoint. The only other hits were name collisions: `ev_ite` / `ev_call` (Expr.Correct), `lookup_rd` (NanoA/NanoS), `apps_ne_lt` (Typed), and P4's moved `suffix_map` / `lastArg_bvarsE`. No deleted module is imported by the closure.
+**Rule: a dead-code scan's roots must include the Arm/apc closure (JointCloseDM + `Apc.+` + `Blocks.+`), and any deletion must pass ARM=1 before going green.**

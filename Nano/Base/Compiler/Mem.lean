@@ -28,6 +28,19 @@ theorem Out.of_eq {R : List Region} {m m' : Mem} (h : m' = m) : Out R m m' := fu
 
 
 
+theorem get_of_bytes {m : Mem} : ∀ {a n : Nat} {l : List (BitVec 8)}, bytes m a n = l.map some →
+    ∀ {i : Nat} (hi : i < l.length), m (a + i) = some l[i]
+  | _, 0, [], _, _, hi => absurd hi (Nat.not_lt_zero _)
+  | _, 0, _ :: _, h, _, _ => nomatch h
+  | _, _ + 1, [], h, _, _ => nomatch h
+  | a, n + 1, x :: l, h, i, hi => by
+    have h' : m a = some x ∧ bytes m (a + 1) n = l.map some := List.cons.inj h
+    cases i with
+    | zero => exact h'.1
+    | succ i =>
+      have := get_of_bytes h'.2 (i := i) (by simp only [List.length_cons] at hi; omega)
+      rw [show a + (i + 1) = a + 1 + i by omega]; exact this
+
 /-! ## Lists of blocks -/
 
 
