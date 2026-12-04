@@ -32,10 +32,10 @@ done
 export PATH=$W/qbin:$PATH
 fail=0
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
-  local rc; ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?
-  if [ $rc = 0 ]; then echo "PASS  $1  $(tail -1 "$W/$1.log")"
+  local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
+  if [ $rc = 0 ]; then echo "PASS  $1 $dt  $(tail -1 "$W/$1.log")"
   elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
-  else echo "FAIL  $1  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
+  else echo "FAIL  $1 $dt  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
 }
 STD="[propext, Classical.choice, Quot.sound]"
 FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists"
