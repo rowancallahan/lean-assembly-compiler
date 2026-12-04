@@ -1,3 +1,13 @@
+# Nano/Run — map (2026-12-04; the detailed notes below use older folder names: Proof/Machine = Nano/Run)
+
+* J, the abstract jump machine Gen's code runs on: `Call`, `CallA`, `Expr`, `Templates`, `Heap`, `Loop`, `NdSem`.
+* Exactness (Gen's words = templates): `ExprExact`, `CallExact`, `MachExact`, `NdCG*`; encoders `Bridge`, `TmGood`.
+* Safe-run layer (used by the top theorems): `JLay`, `SafeRun`, `EVS*`, `CapNode`, `CapProg`, `StartSafe`, `GenRunS`.
+* Exits and bounds: `RoomRun`, `Cap*`, `SemCases`, `RunsDef`, `RunsShift`.
+* Targets: `Target` (`JTarget`), RISC-V `RvTarget`/`RvEnc`/`SimW`/`SimX`/`RvStep`; ARM via rv2arm `ArmTarget`/`ArmRA*`/
+  `ArmEnc*`/`A64Sem`; native ARM `A64SemN`, `NatA/`, `NatT/`, `JArm*`, `ArmNat*`, `Nat*`.
+* Host contract: `Host*`. Entry points for `Nano/Main`: `GenRunS`, `Host*`, the targets' `JT.sim_star`.
+
 # Proof/Machine
 
 **What it does.** The bridge from Gen's emitted code to a machine run. Input: Gen's words for a parsed program
