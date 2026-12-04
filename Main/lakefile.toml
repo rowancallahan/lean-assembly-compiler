@@ -31,3 +31,11 @@ globs = ["Bridge.+"]
 name = "Joint"
 srcDir = "."
 roots = ["Joint", "JointLean"]
+
+# side corollaries (Main/Side/Corollaries): earlier forms of the joint theorem, kept for later use; no headline lib
+# imports them, and they are not a default target (`lake build Side`)
+[[lean_lib]]
+name = "Side"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "."
+globs = ["Side.+"]

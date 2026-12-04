@@ -1,19 +1,13 @@
-/- Joint (keep_round1_main): **the end-to-end statement**, machine-generic.
+/- Joint: **the end-to-end statement**, machine-generic.
 
-For an Expr program `e` (the emitter's table) that passes
-* the back-end entry check `chkD e` (Nano/Expr/Chk.lean), and
-* the bridge's generator check `GenOkF K kf e ds` on a stream `ds` that con-leche accepts as `env`
-  (bridge/Bridge/Gen/Frag.lean; `GenOkF` contains the syntactic checks `progOkB`/`sigFlatB`),
-
-there is a con-leche model `M` of `env` such that, on every machine whose compiler-correctness theorem `H` is given:
-whenever `e`'s main has the value `v` on input `inp` (`Ev`, the SAME definition in both halves:
-Nano/Expr/Correct.lean), the machine code compiled from `decText e` writes `v`, and `v` is what con-leche's `Denotes`
-gives for `tr mainX` (the emitted main applied to the input) at the input's encoding.
-
-Per machine (4.34.1 packages; those lines cannot be checked in this rc3 environment):
-* RISC-V:          `joint_gen V C_correctLO …`                         (Nano/Main/RvTop)
-* ARM (Sail):      `joint_gen V C_correct_native_release_armSail …`     (Arm/sail)
-* ARM (DeepMind):  `joint_gen_loaded V <its CompileCorrectLoaded> …`    (Arm/apc, as in `entry_armDM`) -/
+Headline theorems: `nano_theorem` / `nano_correct` / `nano_close` (and their `_loaded` forms, for machines with a loader
+contract such as DeepMind ARM). For a source the compiler accepts (`emitXs src = .ok o`) and the one prelude fact
+(`Close.PreludeOk`), there is a con-leche model of the emitted program in which main denotes the output, and on every
+machine whose compiler-correctness theorem `H` is given, the compiled code writes that output. Per machine:
+* RISC-V:          `C_correctLO : CompileCorrect riscv compileC`                   (Nano/Main/RvTop; root package)
+* ARM (DeepMind):  `C_correct_native_release_armDM` (CompileCorrectLoaded)         (Main/JointCloseDM.lean)
+The earlier forms `joint_gen`, `joint_gen_loaded` (per-program con-leche run) and `joint_close` (`chkD` + `ProgCk`) are in
+Main/Side/Corollaries/Joint.lean (not imported by the main line). -/
 import Nano.Expr.Chk
 import Nano.Expr.EntrySrc
 import Bridge.Gen.Frag
@@ -29,23 +23,10 @@ open Bridge.Real.NanoDen (encL)
 
 universe w
 
-/-- the two `mainX` are the same term -/
-theorem mainX_eq : NanoTiny.mainX = ExprSpec.mainX := rfl
-
-/-- what con-leche says `e`'s main computes: `tr mainX` at the input's encoding denotes the output's encoding -/
-def DenotesMain {V : Type w} [SetTheory V] {env : Env} (M : Model V env) (inp v : List UInt8) : Prop :=
-  ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
-    ∀ Y, Denotes M.cval env φ ρ (encL v) Y → Denotes M.cval env φ (push x ρ) (tr mainX) Y
-
 /-- **`DenotesMain`, with the output's denotation stated**: `encL v` denotes `Y`, and main at the input denotes `Y` -/
 def DenotesMainV {V : Type w} [SetTheory V] {env : Env} (M : Model V env) (inp v : List UInt8) : Prop :=
   ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x Y, Denotes M.cval env φ ρ (encL inp) x ∧
     Denotes M.cval env φ ρ (encL v) Y ∧ Denotes M.cval env φ (push x ρ) (tr mainX) Y
-
-/-- the denotation of an encoding is unique (`Denotes` is functional) -/
-theorem encL_den_unique {V : Type w} [SetTheory V] {env : Env} (M : Model V env) {φ : LevelParam → Nat}
-    {ρ : BVarIdx → V} {bs : List UInt8} {Y Y' : V} (h : Denotes M.cval env φ ρ (encL bs) Y)
-    (h' : Denotes M.cval env φ ρ (encL bs) Y') : Y = Y' := Denotes_functional h h'
 
 /-- `DenotesMainV` from the two facts `Close.close_prog` gives: main at the input denotes whatever `encL v` denotes,
 and `encL v` denotes something -/
@@ -57,67 +38,6 @@ theorem denotesMainV_of {V : Type w} [SetTheory V] {env : Env} {M : Model V env}
   let ⟨x, dx, hY⟩ := hden φ ρ
   let ⟨Y, dY⟩ := henc φ ρ
   ⟨x, Y, dx, dY, hY Y dY⟩
-
-/-- **joint theorem** (machine-generic) -/
-theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
-    (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
-    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env) {K kf : Nat} (hok : Gen.GenOkF K kf e ds = true) :
-    ∃ M : Model V env, CvalParams M ∧
-      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
-        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
-        Ev (progOf e) [.l inp] mainX (.l v) →
-        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
-        memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
-          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
-        DenotesMain M inp v := by
-  obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
-  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
-
-/-- **joint theorem**, with a loader contract (the DeepMind ARM back-end's form) -/
-theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
-    {compile : SrcC → Option CompiledA} (H : CompileCorrectLoaded machine Xp Wp compile)
-    (e : List (String × X × X)) (hchk : chkD e = true)
-    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env) {K kf : Nat} (hok : Gen.GenOkF K kf e ds = true) :
-    ∃ M : Model V env, CvalParams M ∧
-      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
-        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
-        Ev (progOf e) [.l inp] mainX (.l v) →
-        StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
-        v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
-          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
-        DenotesMain M inp v := by
-  obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
-  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
-
-/-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`
-(`accPre`, with the prelude-only check `PreOk pre`); the program takes the program-only check `ProgCk` (reads no
-stream). The program's records extend the prelude's env without a checker run (`Close.envClose`), and `M`
-interprets every emitted def by its emitted value (δ; for a fuel loop, its `Nat.rec` translation). -/
-theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
-    (H : CompileCorrect machine compile) (e : List (String × X × X)) (hchk : chkD e = true)
-    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
-    (accPre : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : Close.PreOk pre = true) {K kf : Nat}
-    (hok : Close.ProgCk K kf e = true) :
-    ∃ M : Model V (Close.envClose envPre kf e), CvalParams M ∧
-      (∀ d ∈ e, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
-      ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
-        compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
-        Ev (progOf e) [.l inp] mainX (.l v) →
-        StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
-        memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
-          readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
-        DenotesMain M inp v := by
-  obtain ⟨M, hP, hδ, hden, -⟩ := Close.close_frag V e accPre hpreOk hok
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 /-- `nano_close_ck` (below, its corollary) from the whole program check `Close.ProgCkN K kf o` (the Bool
 Testing/denotes_real/CloseE2E.lean evaluates), without using the ∀-program lemmas. -/
