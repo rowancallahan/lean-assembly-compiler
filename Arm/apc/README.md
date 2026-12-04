@@ -113,7 +113,7 @@ Instances: **`gcd_sail`** (33 words) and **`sort_sail`** (92 words, `ldrb`/`strb
 (`codeOK`); a store into the code would fault, so these laws cannot be proved on this model as stated (`law_sb` /
 `w_sb` already take `writable`). The change adds `(∀ i < 8, writable s (addr + i))` to those six laws, writability
 of the frame to `enterOK_frame` (as `WideF.enterOK_frame` already has) and to `Frm`, of word blocks to `Lay`/`PLay`/
-`Ctx` (`wwr`), of the stack area to `PLay`/`Ctx` (`stw`), and threads them through the proofs (≈ 40 changed lines). It is the "to do: give them `writable` too" of `Testing/notes/MACH.md`; RISC-V
+`Ctx` (`wwr`), of the stack area to `PLay`/`Ctx` (`stw`), and threads them through the proofs (≈ 40 changed lines). It is the "to do: give them `writable` too" of `Testing/notes/archive/MACH.md`; RISC-V
 satisfies the new hypotheses trivially (its laws ignore them; writable = in RAM). Also a 4.34 `simpa` fix in
 `Opt/Lower.lean`.
 

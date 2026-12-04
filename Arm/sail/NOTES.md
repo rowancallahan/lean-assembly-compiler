@@ -3,7 +3,7 @@
 Lean 4.34.1. `lake build ArmSail ArmSail.Axioms` from this directory, after the partitioned model is built in
 `/home/user/armv9-lean` (`python3 Arm/gen/partition.py Arm/model /home/user/armv9-lean Arm/proofs/Arm`, then
 `cp Arm/model/lake-manifest.json /home/user/armv9-lean/` and `Arm/gen/build_part.sh /home/user/armv9-lean 1` on a
-15 GB box, about 2 h; Testing/notes/ARM_FAST.md §9). Sail and `armv9` are path requirements on that build, so lake
+15 GB box, about 2 h; Testing/notes/archive/ARM_FAST.md §9). Sail and `armv9` are path requirements on that build, so lake
 reuses its oleans. Do not run `lake update` in the model directory: it moves Sail off the pinned rev.
 
 ## Statement

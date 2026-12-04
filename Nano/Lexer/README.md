@@ -16,7 +16,7 @@ keyword/operator tag facts (`op_tags`, `kw_tags`, `and255'`) are closed by `deci
 Guarantee: soundness only (no completeness: an input the lexer rejects, `s10 x = []`, is simply outside the theorem).
 Check: `lake build Nano.Lexer.MainTokWF`. Limit: inputs shorter than 2^32 bytes.
 
-Trivia (syntax-1, Testing/notes/SYNTAX_EXP.md "Reject rules"): dash-dash lines; nested block comments; doc comments with
+Trivia (syntax-1, Testing/notes/archive/SYNTAX_EXP.md "Reject rules"): dash-dash lines; nested block comments; doc comments with
 Lean's whitespace skip after the opener (`docWs`); `@[inline|reducible, …]` (`attrEnd`); `private`; each modifier only
 where Lean's `declModifiers` allows it (`declNext`), a module doc only before a command (`cmdNext`). Scope lines
 `namespace N`/`section`/`end [N]` (`scopeLine`, `nsName`) become marker tokens (48-51) that `DsSpec.frame` (stage `t10`,

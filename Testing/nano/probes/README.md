@@ -6,4 +6,4 @@ Run: `lake env lean Testing/nano/probes/<file>.lean` from the repo root (3-30 mi
 * `token_machine.lean`: what `genR` would have to be as a byte machine: tokens `(tag, arg)` expand to up to 5 records (20 bytes) with a depth
   scalar `d` threaded through the recursion. Does not finish (killed after 25 min of CPU with `maxHeartbeats 0`, cf. TINYSELF.md item 5: 8 arms of 12-byte
   chains, 44 variables / 36 slots, 388 obligations, abandoned): constant cons chains cost variables and obligations per byte.
-See `Testing/notes/NANO.md` "Self-hosting status".
+See `Testing/notes/archive/NANO.md` "Self-hosting status".

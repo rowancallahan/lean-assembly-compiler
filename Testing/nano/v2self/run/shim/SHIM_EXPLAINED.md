@@ -76,7 +76,7 @@ Same idea, other names: arguments in `x0..x3` instead of `a0..a3`, plus the work
 off with `pthread_jit_write_protect_np`, and the cache call is `sys_icache_invalidate`.
 
 ## 9. The return address, and the proved "halting" premise
-Since the halting change (Testing/notes/HALT.md), `StartCorrect` has two premises about the return address:
+Since the halting change (Testing/notes/archive/HALT.md), `StartCorrect` has two premises about the return address:
 `returnInRam` (it lies in the machine's RAM window) and `returnAbsent` (no byte is loaded there, so the machine cannot
 fetch an instruction and stops). The proved conclusion `Halted machine finishState` relies on them.
 **The shims do not meet these premises.** `jalr ra, …` / `blr …` set the return address to the next instruction of

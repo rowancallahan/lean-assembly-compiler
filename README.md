@@ -29,5 +29,5 @@ Proved on RISC-V: expressions (`compile_ok`), loops (`compileS_ok`, `gcd_ok`), b
 `msortCode_implements`), and the list front end (`compileP_ok`, `compile%`), also through the middle layer
 (`compAF_ok`). On ARM: expressions at the decode+execute layer; the full step is in progress.
 
-For agents: `Testing/notes/AGENT_OVERVIEW.md` (rules, where things live), `Testing/notes/SESSION_SUMMARY.md`
-(log), `Testing/notes/DETAILS.md` (full proved / tested / not-proved list), `Testing/notes/ROADMAP.md`.
+For agents: `Testing/notes/STATUS.md` (current state, gates), `Testing/notes/ROADMAP.md` (owner's rules),
+`Testing/notes/TRUST.md`, `Testing/notes/DESIGN.md` (index of the design notes; older notes are in `Testing/notes/archive/`).

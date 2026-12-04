@@ -14,4 +14,4 @@ The self-hosted nano compiler C and everything it is built and proved on (Lean 4
 | `Tests/` | non-vacuity witnesses |
 | `Base/` | support: `Compiler` (machine interface, Hoare logic), `Riscv` (step lemmas), `V2` (nano language, semantics, encoder) |
 
-Module = path (`Nano.Parser.ParInv`); def/theorem/namespace names are unchanged by the stage layout (namespaces: `NanoMain`, `ParSpec`, `Templates`, `Cert`, `SrcGen`, …). Index of notes: `Testing/notes/NANO_V2_STATUS.md`. The old `Legacy/Nano/V2Self` chain is not built.
+Module = path (`Nano.Parser.ParInv`); def/theorem/namespace names are unchanged by the stage layout (namespaces: `NanoMain`, `ParSpec`, `Templates`, `Cert`, `SrcGen`, …). Index of notes: `Testing/notes/archive/NANO_V2_STATUS.md`. The old `Legacy/Nano/V2Self` chain is not built.
