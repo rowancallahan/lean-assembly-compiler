@@ -5,6 +5,9 @@
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
 #                `leanchecker --fresh Joint`, `--fresh JointLean`; root: Testing/scripts/review_axioms.sh;
 #                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
+#                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
+#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
+#                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
 #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
@@ -51,6 +54,21 @@ s_leanchecker() {
   ( cd Main && lake env leanchecker --fresh Joint && lake env leanchecker --fresh JointLean )
   echo "leanchecker --fresh Joint, JointLean: exit 0"
 }
+s_bridge() {
+  ( cd bridge && lake build BridgeReal > "$W/bridge.build" 2>&1 ) || { tail -20 "$W/bridge.build"; exit 1; }
+  echo "bridge/: lake build BridgeReal: exit 0"
+}
+s_close_e2e() {
+  ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
+  O="$W/close_e2e.out"
+  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 16 ] || { echo "expected 16 fragment lines"; exit 1; }
+  ! grep -q "emit failed" "$O"
+  ! grep -q "false" "$O"
+  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 16 ]
+  grep -q "^pre: .*PreOk true" "$O"
+  grep -q "^closePre: .*PreOk true" "$O"
+  echo "CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)"
+}
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
   ( cd Main && lake -f lakefile-arm.toml build JointCloseDM && lake -f lakefile-arm.toml env leanchecker --fresh JointCloseDM )
@@ -95,6 +113,8 @@ s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
 
 step joint s_joint
 step leanchecker s_leanchecker
+step bridge s_bridge
+step close_e2e s_close_e2e
 step arm s_arm
 step root s_root
 step selfhost s_selfhost
