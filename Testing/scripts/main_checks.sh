@@ -80,8 +80,12 @@ s_root() {
   lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
   Testing/scripts/review_axioms.sh
 }
+# root modules that `lake env lean` (lean_run.sh, qfuzz.py's semrun_batch.lean) loads: with ../deps present lake env
+# uses the root package's .lake, so build them there first (without deps, lean_run.sh compiles them itself)
+RUNMODS="Nano.Main.Sem Nano.Lexer.DsSpec Nano.Parser.NumSpec Nano.Parser.ParSpec"
+prep_run() { if lake env true > /dev/null 2>&1; then lake build $RUNMODS; fi; }
 # 2 selfhost
-s_selfhost() { Testing/scripts/selfhost_gate.sh "$W/gate" | tee "$W/gate.out"; grep -q "SELFHOST GATE PASSED" "$W/gate.out"; }
+s_selfhost() { prep_run; Testing/scripts/selfhost_gate.sh "$W/gate" | tee "$W/gate.out"; grep -q "SELFHOST GATE PASSED" "$W/gate.out"; }
 # 3 fuzz (light, fixed seed)
 s_fuzz_lean() {
   [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
@@ -93,7 +97,7 @@ s_fuzz_lean() {
   P="$W/pf"; mkdir -p "$P"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$P/"
   python3 $V/fuzz/prec_fuzz.py "$P" "$SEED" "$NP"   # operator precedence: unparenthesized chains of all 10 ops vs Lean
 }
-s_fuzz_qemu() { REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
+s_fuzz_qemu() { prep_run; REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_fuzz_j() {
   python3 $N/build_jarm.py   # the J -> ARM translator (as test_jarm.sh): B2 compiles it into the gate's native dir
   qemu-riscv64 "$W/gate/na/shim_rv" $V/B2.bin < $N/jarm_input.txt > "$W/gate/na/jarm_rv.bin" 2>/dev/null
