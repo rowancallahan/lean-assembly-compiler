@@ -4,6 +4,7 @@
 # below. Run from a clean checkout; it builds what it checks.
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
 #                `leanchecker --fresh Joint`, `--fresh JointLean`; root: Testing/scripts/review_axioms.sh;
+#                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
 #                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
 #                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
@@ -49,6 +50,13 @@ s_joint() {
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
   echo "Joint + JointLean build; $(echo $FINALS | wc -w) finals depend on $STD"
+}
+s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
+  ( cd Main && lake build Nano.Expr.NoCapIff > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }
+  printf 'import Nano.Expr.NoCapIff\n#print axioms ExprSpec.noCap_iff\n' > "$W/AxN.lean"
+  ( cd Main && lake env lean "$W/AxN.lean" ) | tr -d '\n' | tee "$W/axn.txt"; echo
+  grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axn.txt"
+  echo "ExprSpec.noCap_iff builds; axioms $STD"
 }
 s_leanchecker() {
   ( cd Main && lake env leanchecker --fresh Joint && lake env leanchecker --fresh JointLean )
@@ -117,6 +125,7 @@ s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
 
 step joint s_joint
 step leanchecker s_leanchecker
+step nocap s_nocap
 step bridge s_bridge
 step close_e2e s_close_e2e
 step arm s_arm
