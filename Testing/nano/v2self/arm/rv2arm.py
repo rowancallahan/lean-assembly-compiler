@@ -6,7 +6,7 @@ Each RV word is decoded back to its J instruction and becomes a fixed block of K
 `add x16, x16, #0`), so J index pc is A64 word 4*pc and every branch offset is relocated by x4.
 Calling convention (mirrors RV): x0 input, x1 length, x2 work base, x3 output, x4 = work top (RV sp), return to
 x30; result: status x0, length x1.  sp is never used.  Link values are ARM addresses (V2: `bl` is the LAST word of its block, so it links
-the next block; `jalr x0, 0(r)` = `br r`).  Only the instructions listed in Testing/notes/NANO_V2_ARM.md's minimal set
+the next block; `jalr x0, 0(r)` = `br r`).  Only the instructions listed in Testing/notes/archive/NANO_V2_ARM.md's minimal set
 are emitted, restricted further to NANO_V2_ARM.md §0-min (no ldur/stur, no SP-relative forms, no store of xzr):
 movz/movk, add/sub imm+reg, and/orr/eor, lslv/lsrv, madd, cmp, b.cond, cbz, b, bl, br, ldr/str, ldrb/strb.  Anything outside the J encodings, or out of range, fails an assert."""
 import struct, sys

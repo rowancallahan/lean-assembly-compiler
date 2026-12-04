@@ -2,7 +2,7 @@
 """Random typed S programs (valid-biased) + token-level mutations, for the Par1 vs ParSpec differential.
 usage: pargen.py DIR N SEED [own]  -> DIR/p{i}.txt (mutated when i is odd)
 own: also Buf-typed params / lets / results reused freely (buffer ALIASING patterns for the ownership stage o41,
-Testing/notes/NANO_V2_OWN.md), no mutation, plus a fixed list of aliasing cases at the end (expected verdicts in DIR/own_expect.txt)."""
+Testing/notes/archive/NANO_V2_OWN.md), no mutation, plus a fixed list of aliasing cases at the end (expected verdicts in DIR/own_expect.txt)."""
 import random, sys, os
 R = random.Random(int(sys.argv[3]))
 OWN = len(sys.argv) > 4 and sys.argv[4] == "own"
