@@ -675,6 +675,10 @@ bite); (2) speed of compiled programs; (3) grow the parser's accepted syntax unt
   Later: restore sp (prove it unchanged / reset on exit) by exporting SP_EL0/SP_EL3/PSTATE.SP from the full_* lemmas.
 - Later: reset the memory chunks (work/scratch regions) on exit, so the caller gets them back in a defined state.
 
+## Later (owner, 2026-12-04)
+- Instantiate the headline for the CURRENT compiler source (the self-hosted program), generated at build time rather than
+  committed; replaces the removed DsM/DsTiny demo (see ARCHIVE.md).
+
 ## Order after release-434 (owner, 2026-11-20)
 1. Cleanup (low risk) that also prepares optimization: archive dead code, prune dead decls, dedupe the rv2arm table,
    and factor the Gen proofs so the room/OOM check and branch offsets sit behind a few shared lemmas
