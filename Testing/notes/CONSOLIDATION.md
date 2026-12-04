@@ -283,3 +283,6 @@ D3a also `review_axioms.sh` (OK: 8 theorems). Lines are `git diff --shortstat` d
 
 Total: 9,637 lines net over 199 files. BridgeReal 845 → 821 jobs. Full `ROOT=1` main_checks: all PASS except the
 selfhost `arm` step before ef46e10 (fixed, gate re-run PASS); ARM (JointCloseDM) on S5.
+
+Cold A/B (all `.lake/build` wiped, same container, sequential): root / Main (Joint, JointLean) / bridge (BridgeReal).
+HEAD 1118 / 516 / 317 s = 1951 s; green a6ec7029 1150 / 499 / 314 s = 1963 s. No slower (−12 s, within noise).
