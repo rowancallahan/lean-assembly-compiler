@@ -15,6 +15,8 @@
 #                divrem_j.py ND inputs)
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
+#   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
+#                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
 # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6).
 # Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
@@ -123,6 +125,8 @@ s_leanc() {
 }
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
 
+s_generated() { python3 Testing/scripts/generated.py --check; }
+step generated s_generated
 step joint s_joint
 step leanchecker s_leanchecker
 step nocap s_nocap

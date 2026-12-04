@@ -8,3 +8,7 @@ DeepMind ARM headline's path. `Testing/nano/v2self/arm/test_arm.sh` checks that 
 The meaning certificate `CertArm.sem_rv2arm` (PC, OutSpec, Specs, Defs0..3, All: the nano meaning of rv2arm's text
 refines `RA.m`) is not used by any headline theorem and was moved off the main line (consolidation, 2026-12-04; git
 tag `certarm-final`). Regenerate it with the four commands at the top of gen_cert.py.
+
+**Generated data, not proof to maintain** (owner F7, 2026-12-04): regenerate, never hand-edit. Generator commands, inputs
+and the recorded sha256s: `Testing/scripts/generated.py --list`; `--check` (a main_checks step) flags hand edits and stale
+outputs.
