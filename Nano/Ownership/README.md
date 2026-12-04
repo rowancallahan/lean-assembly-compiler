@@ -1,6 +1,6 @@
 # Proof/Own — soundness of the ownership stage `C.o41`
 
-**What / where.** `C.o41` (Nano/Ownership/Own.lean) runs between the parser and Gen. Gen's BPUSH/BSET/PUT update buffers in place, so a program must use each buffer linearly. `o41` accepts only such programs; this folder proves **accepted ⇒ `Linear`** (spec: Testing/notes/NANO_V2_OWN.md). Used by Proof/Bridge (MainBridge3) and Proof/Tests/OwnNV.
+**What / where.** `C.o41` (Nano/Ownership/Own.lean) runs between the parser and Gen. Gen's BPUSH/BSET/PUT update buffers in place, so a program must use each buffer linearly. `o41` accepts only such programs; this folder proves **accepted ⇒ `Linear`** (spec: Testing/notes/archive/NANO_V2_OWN.md). Used by Proof/Bridge (MainBridge3) and Proof/Tests/OwnNV.
 
 ## Files
 - `OwnSpec.lean` — the discipline: `Linear`, `progOk`, `chk`, `dest`, `join`, `okAll`, … (pure Lean, no machine).

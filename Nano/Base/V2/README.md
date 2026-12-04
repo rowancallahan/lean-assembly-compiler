@@ -2,7 +2,7 @@
 
 A typed stack-machine code generator for the nano v2 language, with a Lean proof that the RISC-V words it emits
 refine the language semantics on the Sail model. It is the base layer that `Nano/V2Self` reuses: `Proof/Machine/{SimW,Bridge,RvEnc}.lean`
-import `Sim`/`Enc`/`Gen`, and `Testing/nano/v2f/run.lean`, `Testing/nano/v2self/selfcompile.lean` run `Gen`. Design notes: `Testing/notes/NANO_V2_BACKEND.md`.
+import `Sim`/`Enc`/`Gen`, and `Testing/nano/v2f/run.lean`, `Testing/nano/v2self/selfcompile.lean` run `Gen`. Design notes: `Testing/notes/archive/NANO_V2_BACKEND.md`.
 
 ## Files (import order)
 | file | contents |

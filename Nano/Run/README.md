@@ -33,10 +33,10 @@
   kind: cap, room) as two fields, so `runVO`/`progRunO` derive each node's side conditions once. The fragment rules
   are not merged (success in `EVS*`, failure in `CapRun`/`RoomRun`): their proofs differ after the common prefix.
   Rejected: one contract with a `match` on the semantics' result (all ~30 fragment proofs restated). See
-  Testing/notes/OUTCOME_CONTRACT.md.
+  Testing/notes/archive/OUTCOME_CONTRACT.md.
 * Known limits: J is RISC-V-shaped (immediates ±2048, jal ±2^18 J words, fixed short branch skips in `SafeX`); code
   layout is uniform (`addr base pc = base + 4·blockLen·pc`), which blocks non-padded variable-length targets
-  (see Testing/notes/CLEANUP_PLAN.md).
+  (see Testing/notes/archive/CLEANUP_PLAN.md).
 
 **Build/check.** `lake build Nano.Main.REVIEW`, `Testing/scripts/review_axioms.sh`; ARM: `Arm/apc` `Blocks.ArmDMTop`.
 
