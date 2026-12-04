@@ -6,8 +6,6 @@ open C ParSpec OwnP
 /-- the header words of a group record -/
 def ghd (G : NumSpec.G) : List UInt64 := [u G.vs.length, u G.d, w2 G.ar]
 
-theorem encGr_eq (G : NumSpec.G) : encGr G = ghd G ++ G.vs.map u := rfl
-
 /-- reading the record of G in `encG (A ++ G :: B)` -/
 theorem rec_rd {A B : List NumSpec.G} {G : NumSpec.G} {g : Buf} (hg : g = encG (A ++ G :: B)) (hl : g.length < 2 ^ 62) :
     bget g (u (encG A).length) = u G.vs.length ∧ bget g (u (encG A).length + 1) = u G.d ∧

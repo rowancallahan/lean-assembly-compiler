@@ -46,30 +46,6 @@ theorem LtL_iff (n : Nat) : ∀ l : List Nd, (∀ i ∈ callIdsL l, i < n) ↔ �
   simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_cont (n : Nat) (e : Nd) : Lt n (.cont e) ↔ Lt n e := by simp [Lt, callIds]
 
-theorem Lt_dropInp {n : Nat} (ps : List Ps) (as : List Nd) (h : ∀ a ∈ as, Lt n a) :
-    ∀ a ∈ dropInp ps as, Lt n a := by
-  intro a ha
-  simp only [dropInp, List.mem_filterMap] at ha
-  obtain ⟨⟨p, b⟩, hm, hb⟩ := ha
-  have := h b (List.of_mem_zip hm).2
-  cases p <;> simp at hb <;> subst hb <;> exact this
-
-theorem Lt_mkPairFlat {n : Nat} (cs : List Nd) (h : ∀ a ∈ cs, Lt n a) : Lt n (mkPairFlat cs) := by
-  match cs with
-  | [c] => simpa [mkPairFlat] using h
-  | [] => simp [mkPairFlat]
-  | a :: b :: r => simpa [mkPairFlat] using h
-
-theorem findDef_lt {defs : List DefI} {n : List Nat} {id : Nat} {d : DefI} (h : findDef defs n = some (id, d)) :
-    id < defs.length := by
-  simp only [findDef, Option.map_eq_some_iff] at h
-  obtain ⟨⟨e, i⟩, hf, he⟩ := h
-  simp only [Prod.mk.injEq] at he
-  obtain ⟨rfl, -⟩ := he
-  have := List.mem_of_find?_eq_some hf
-  have := List.mem_zipIdx this
-  simp at this
-  omega
 
 macro "fixf" : tactic => `(tactic| try (have hff := Nat.succ.inj ‹_ + 1 = Nat.succ _›; subst hff))
 

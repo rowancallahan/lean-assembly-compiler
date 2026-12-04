@@ -386,15 +386,6 @@ theorem sigOf_hdr {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st :
   rw [hi] at e1; cases e1
   simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_piX]
 
-/-- the same with `m` as the last header (the form `eval_emit` / `InSlice` carry) -/
-theorem progOk_emitAll_main {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (he : emitAll ds ks ws 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
-    (hres : ∀ e ∈ o, reserved e.1 = false) {dm : DefI} (hm : ds[as.length - 1]? = some dm) (hmn : dm.name = [109])
-    (hmp : dm.params = [.inp]) (hmr : dm.res = .ls) : ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
-  have hs := sigOf_hdr he hlen hnd hm
-  rw [hmn, hmp, hmr] at hs
-  exact progOk_emitAllL he hlen hnd hres (by simpa [nameS, psSh] using hs)
-
 end
 
 end Bridge.Gen.XshProg

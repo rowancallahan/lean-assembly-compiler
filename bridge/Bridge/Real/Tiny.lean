@@ -24,8 +24,6 @@ def fTy : Expr := .forallE natC natC ⟨.never⟩
 def fEqTy (fN : Name) : Expr :=
   .forallE natC (eqE (.succ .zero) natC (.app (.const fN []) (.bvar 0)) (.app succC (.bvar 0))) ⟨.never⟩
 
-theorem substFn_nil (φ : LevelParam → Nat) : Level.substFn φ [] [] = φ := rfl
-
 /-- a stored level-free constant denotes its `cval` at `φ` -/
 theorem den_const0 {env : Env} (M : Model V env) {n : Name} {ci : ConstantInfo} (h : env.find? n = some ci)
     (hl : ci.toConstantVal.levelParams = []) (φ : LevelParam → Nat) (ρ : BVarIdx → V) :
@@ -112,20 +110,5 @@ theorem tiny {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
     · exact natV_mem M hnat φ ρ (v + 1)
   have := Denotes.app (hfden ρ) (lit_den M hnat φ ρ v)
   rw [key] at this; exact this
-
-/-- **Tiny, with the model of the main theorem.**  The model `model_exists'` builds for the accepted env (con-leche's
-own `Model.ofEnvModelM`, plus `CvalParams`) satisfies `⟦f v⟧ = ⟦v+1⟧` for every `v`. -/
-theorem tiny_model (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
-    {fN eN : Name} {fv ev : Expr} {hint : ReducibilityHint}
-    (hf : Declaration.defnDecl ⟨fN, [], fTy⟩ fv hint ∈ ds)
-    (he : Declaration.thmDecl ⟨eN, [], fEqTy fN⟩ ev ∈ ds) :
-    ∃ M : Model V env, ModelExists2.CvalParams M ∧ ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (v : Nat) (X : V),
-      Denotes M.cval env φ ρ (.lit (.natVal (v + 1))) X →
-      Denotes M.cval env φ ρ (.app (.const fN []) (.lit (.natVal v))) X := by
-  obtain ⟨M, hP⟩ := ModelExists2.model_exists' V pins ds env accepted
-  refine ⟨M, hP, fun φ ρ v X hX => ?_⟩
-  rw [Denotes_functional hX (lit_den M hnat φ ρ (v + 1))]
-  exact tiny accepted hnat hf he M φ ρ v
 
 end Bridge.Real.Tiny

@@ -273,18 +273,6 @@ theorem parsed_ok {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (i
   obtain ⟨o1, o2⟩ := okBody hK h4 (by rw [hp, h1]) (by rw [hn, ← h1]; omega) (by rw [hq, h3])
   exact ⟨o1, by rw [o2, h3], h2⟩
 
-/-- the last def of a parsed program is main: no parameters, one result word -/
-theorem parsed_main {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) :
-    ∃ d, p.getLast? = some d ∧ d.npw = 0 ∧ d.nres = 1 := by
-  obtain ⟨sigs, hl, ht, hm⟩ := refParse_ty h
-  have hne : sigs ≠ [] := by intro e; simp [e] at hm
-  have hpl : 0 < p.length := by rw [← hl]; exact List.length_pos_iff.2 hne
-  rw [List.getLast?_eq_getElem?] at hm ⊢
-  have hi : p.length - 1 < p.length := by omega
-  refine ⟨_, List.getElem?_eq_getElem hi, ?_⟩
-  obtain ⟨h1, -, h3, -⟩ := ht _ _ _ (List.getElem?_eq_getElem hi) (by rw [hl] at hm; exact hm)
-  simp at h1 h3; exact ⟨h1, h3.symm⟩
-
 /-! ## E's scoping form `ScV` (NdWidth) and reads ⊆ parameters -/
 
 mutual

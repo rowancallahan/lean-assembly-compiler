@@ -143,17 +143,6 @@ theorem thmsOk : ThmsOk ds tab [] thms := by
   rcases ht with rfl | rfl | rfl <;> decide +kernel
 
 omit acc hnat hind hrec in
-/-- every byte list's encoding has type `List UInt8` -/
-theorem encL_ty : ∀ bs : List UInt8, HasTy tab [] [] (encL bs) LU8c
-  | [] => infer_sound 40 _ _ (by decide +kernel)
-  | b :: bs => by
-    have h0 : HasTy tab [] [] u8C (.sort L1) := infer_sound 40 _ _ (by decide +kernel)
-    have h1 : HasTy tab [] [] (byteC b.toNat) u8C :=
-      HasTy.head (n := nm2 "UInt8" "ofNat") (us := []) (h := ⟨[], [natC], u8C⟩) (as := [.lit (.natVal b.toNat)])
-        (by decide +kernel) rfl (.cons .lit .nil)
-    exact HasTy.head (n := nm2 "List" "cons") (us := [.zero]) (h := (indHeads.lookup (nm2 "List" "cons")).get rfl)
-      (as := [u8C, byteC b.toNat, encL bs]) (by decide +kernel) rfl
-      (.cons h0 (.cons h1 (.cons (encL_ty bs) .nil)))
 
 omit acc hnat hind hrec in
 /-- the run of `m` on a symbolic input, as an equational derivation -/
@@ -177,20 +166,6 @@ theorem run : Conv tab [] thms [LU8c] (.app (.const (nm "m") []) (.bvar 0)) (enc
 omit acc hnat hind hrec in
 theorem tr_mainX : tr NanoTiny.mainX = .app (.const (nm "m") []) (.bvar 0) := by decide +kernel
 
-/-- **the emitted `m` on any input denotes the encoding of `[1]`** -/
-theorem den_m (hP : CvalParams M) (φ : LevelParam → Nat) (ρ : BVarIdx → V) (inp : List UInt8) :
-    ∃ x, Denotes M.cval env φ ρ (encL inp) x ∧
-      ∀ Y, Denotes M.cval env φ ρ (encL [1]) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  have ht := tabOk acc hnat hind hrec M
-  have he : EqsOk M ([] : List (Expr × Expr)) := fun _ h => by cases h
-  have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
-  obtain ⟨x, A, dx, dA, hxA⟩ := sound hP hnat ht he h0 (encL_ty inp)
-  refine ⟨x, dx, fun Y hY => ?_⟩
-  have hm : MemL M φ [LU8c] [x] := .cons (fun ρ' => closed_move (by decide) dA) hxA .nil
-  obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat ht he (thmsOk acc hnat hind hrec) (hm.gamma (ρ := ρ)) run
-  have e : X = Y := Denotes_functional (closed_move (by decide) d2) hY
-  subst e
-  rw [tr_mainX]; exact d1
 end
 
 end Bridge.Real.NanoDen

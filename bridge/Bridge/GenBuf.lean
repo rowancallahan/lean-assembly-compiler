@@ -81,8 +81,6 @@ abbrev HU (e T : Expr) : Prop := HasTy tabU eqsU [] e T
 theorem tyU {e T : Expr} (h : infer tabU eqsU [] 40 e = some T) : HU e T := infer_sound 40 _ _ h
 /-- a typing by inference, run after the other arguments are known -/
 macro "tyu" : term => `(by exact tyU rfl)
-/-- a `Buf`-typed term at `List UInt64` -/
-theorem toL {e : Expr} (h : HU e bufC) : HU e LU64C := .conv h (by simp [eqsU])
 
 /-! ## stored equations -/
 
@@ -124,9 +122,6 @@ def bsetNConsS : Thm := ⟨nm "bsetN_consS", [u64C, LU64C, natC, u64C], L1, LU64
 def thmsBuf : List Thm := [bnewL, bsizeL, bgetL, bsetL, bpushL, lenNil64, lenCons64, nilApp64, consApp64,
   bgetNNil, bgetNCons0, bgetNConsS, bsetNNil, bsetNCons0, bsetNConsS]
 def thmsU : List Thm := thmsBuf ++ thmsG
-
-/-- the stored records are well-typed in `tabU` / `eqsU` -/
-theorem thmsBuf_ok : thmsBuf.all (fun t => t.ok tabU eqsU 40) = true := by decide +kernel
 
 abbrev CU (a b T : Expr) : Prop := Conv tabU eqsU thmsU [] a b T
 

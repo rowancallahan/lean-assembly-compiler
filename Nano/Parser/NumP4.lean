@@ -31,10 +31,6 @@ theorem u63_one {p w : Buf} (hp : p.length < 2 ^ 62) (hw : w.length < 2 ^ 62) (h
   · exact hs
   · rw [if_neg hs] at h; exact absurd h (by decide)
 
-theorem u63_not {p w : Buf} (hp : p.length < 2 ^ 62) (hw : w.length < 2 ^ 62) (hs : p.length < 2 ^ 39 ∧ w.length < 2 ^ 39) :
-    (u63 p w == 1) = true := by
-  rw [u63_eq hp hw, if_pos hs]; rfl
-
 /-- `u31`: lw of the node at c -/
 theorem u31_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat} {e : Nd} {rest : Buf} {c : Nat}
     {bs : List (Nat × List Bool)} {b : Buf} (hf : e.ser.length ≤ f) (hnb : NB np e) (hx : x.drop c = e.ser ++ rest)

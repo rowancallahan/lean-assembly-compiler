@@ -22,18 +22,6 @@ inductive RmL : List Expr → List Expr → Prop
   | nil : RmL [] []
   | cons {T' T : Expr} {Ts' Ts : List Expr} : T'.resetMeta = T → RmL Ts' Ts → RmL (T' :: Ts') (T :: Ts)
 
-/-- **`resetMeta` inversion along a telescope** -/
-theorem rm_piD_inv : ∀ (Ts : List Expr) {b e : Expr}, e.resetMeta = Bridge.Real.piD Ts b →
-    ∃ (Ts' : List Expr) (ms : List BinderMeta) (b' : Expr), RmL Ts' Ts ∧
-      ms.length = Ts.length ∧ b'.resetMeta = b ∧ e = piN (Ts'.zip ms) b'
-  | [], b, e, h => ⟨[], [], e, .nil, rfl, h, rfl⟩
-  | T :: Ts, b, e, h => by
-    cases e <;> simp only [Expr.resetMeta, Bridge.Real.piD, reduceCtorEq] at h
-    case forallE T' B' m' =>
-      obtain ⟨h1, h2, -⟩ := Expr.forallE.inj h
-      obtain ⟨Ts', ms, b', hF, hl, hb, rfl⟩ := rm_piD_inv Ts h2
-      exact ⟨T' :: Ts', m' :: ms, b', .cons h1 hF, by simp [hl], hb, rfl⟩
-
 /-- **a `∀` with two different members of its body at one domain point is not a proposition** -/
 theorem regime_of_two {cval : Name → (LevelParam → Nat) → V} {env : Env} {φ : LevelParam → Nat}
     {ρ : BVarIdx → V} {t b : Expr} {m : BinderMeta} {P A x Bx y₁ y₂ : V}

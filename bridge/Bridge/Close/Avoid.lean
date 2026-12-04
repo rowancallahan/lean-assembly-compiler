@@ -64,14 +64,6 @@ theorem sortTyB_off {k : Nat} {T : Expr} (h : avoidC L T = true) :
     sortTyB (tabOff tab L) eqs k T = sortTyB tab eqs k T := by
   unfold sortTyB; rw [infer_off k T h]
 
-theorem decOk_off {Γ : List Expr} {k : Nat} {nc nd : Expr} (h : avoidC L nc = true) :
-    decOk (tabOff tab L) eqs Γ k nc nd = decOk tab eqs Γ k nc nd := by
-  unfold decOk deqOk
-  split
-  · simp only [avoidC, Bool.and_eq_true] at h
-    simp only [tyOk_off h.1.2.1.2, tyOk_off h.1.2.2]
-  · rfl
-
 theorem decX_off {Γ : List Expr} {k : Nat} {Lc : List (Expr × Expr)} {nc nd td : Expr} (h : avoidC L nc = true) :
     decX (tabOff tab L) eqs Γ k Lc nc nd td = decX tab eqs Γ k Lc nc nd td := by
   unfold decX

@@ -171,15 +171,4 @@ theorem cs_full {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allEqs 
     · simp
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_reverse.mpr (List.mem_map_of_mem hs)))
 
-/-- **FullOk's `.aux` / `.cs` half**: every `.aux` or `.cs` record of `genClose kf o` passes `kindB` at the full
-program table, at every fuel `K ≥ fuelCs (allEqs kf o)` at which the program's equations pass `Thm.ok` there -/
-theorem auxcs_full {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allEqs kf o) ≤ K)
-    (hok : (Gen.fragThms kf o).all (fun t => t.ok (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K) = true)
-    {x : RK} (hx : x ∈ genClose kf o)
-    (hkind : (∃ t k hint, x = .aux t k hint) ∨ ∃ envTs A B S rhs a0 b0 k n hint, x = .cs envTs A B S rhs a0 b0 k n hint) :
-    kindB (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K (sigOf o) kf (groupsOf kf o) x = true := by
-  rcases hkind with ⟨t, k, hint, rfl⟩ | ⟨envTs, A, B, S, rhs, a0, b0, k, n, hint, rfl⟩
-  · exact aux_full (Nat.le_trans (fuelOf_le_cs _) hK) hok hx
-  · exact cs_full hK hok hx
-
 end Bridge.Close.P

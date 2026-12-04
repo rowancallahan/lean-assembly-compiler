@@ -288,17 +288,4 @@ theorem addOne (φ : LevelParam → Nat) (ρ : BVarIdx → V) (v : Nat) :
 
 end
 
-/-- **Step 3a with the model of the main theorem.** -/
-theorem addOne_model (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
-    {fN e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) :
-    ∃ M : Model V env, CvalParams M ∧ ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (v : Nat) (X : V),
-      Denotes M.cval env φ ρ (.lit (.natVal (v + 1))) X →
-      Denotes M.cval env φ ρ (.app (.const fN []) (.lit (.natVal v))) X := by
-  have acc := stores_of_accepted V accepted
-  obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
-  refine ⟨M, hP, fun φ ρ v X hX => ?_⟩
-  rw [Denotes_functional hX (lit_den M hnat φ ρ (v + 1))]
-  exact addOne acc hnat R M hP φ ρ v
-
 end Bridge.Real.AddOne

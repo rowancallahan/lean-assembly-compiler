@@ -246,17 +246,6 @@ theorem nrec_iota_succ (M : Model V env) {c : ConstantInfo} {sn : Name} (hf : en
 
 /-! ## telescopes: closed `∀`, application, η -/
 
-theorem piV_den {M : Model V env} {φ : LevelParam → Nat} {S : Expr} {SV : V}
-    (hS : ∀ ρ, Denotes M.cval env φ ρ S SV) :
-    ∀ (Ts : List Expr), (∀ T ∈ Ts, ∃ A, ∀ ρ, Denotes M.cval env φ ρ T A) →
-      ∃ P, ∀ ρ, Denotes M.cval env φ ρ (piV Ts S) P
-  | [], _ => ⟨SV, hS⟩
-  | T :: Ts, hT => by
-    obtain ⟨A, hA⟩ := hT T List.mem_cons_self
-    obtain ⟨P', hP'⟩ := piV_den hS Ts (fun T' h => hT T' (List.mem_cons_of_mem _ h))
-    refine ⟨_, fun ρ => Denotes.pi (m := ⟨.never⟩) (hA ρ) (B := fun _ => P') (fun x _ => hP' _) ?_⟩
-    rw [EngineLam.regime_never]; intro h; cases h
-
 theorem appN_mem {M : Model V env} {φ : LevelParam → Nat} {S : Expr} {SV : V}
     (hS : ∀ ρ, Denotes M.cval env φ ρ S SV) {Ts : List Expr} {xs : List V} (hm : MemL M φ Ts xs) :
     ∀ {ρ : BVarIdx → V} {P G : V}, Denotes M.cval env φ ρ (piV Ts S) P → G ∈ˢ P → appN G xs ∈ˢ SV := by

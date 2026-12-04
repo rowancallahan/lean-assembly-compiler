@@ -74,12 +74,6 @@ theorem iteN_ne_defStr {r : String} (hr : r ∈ iteRootL) {x s : String} {n : Na
   · injection e1 with _ e4; subst e4; simp [iteRootL] at hr
   · injection e1 with e3; cases e3
 
-theorem defNm_isAux {n : Name} (hn : DefNm n) : isAuxName n = false := by
-  rcases hn with rfl | ⟨a, rfl⟩ <;> simp [isAuxName]
-
-theorem isAt_isAux {d : Name} {j : Nat} {k : Name} (h : IsAt d j k) : isAuxName k = true := by
-  obtain ⟨X, rfl, hX⟩ := isAt_form h
-  rcases hX with rfl | rfl | rfl <;> simp [isAuxName]
 
 theorem auxNameOf_eq {n k : Name} (h : auxNameOf? n = some k) : n = k.str "eq" ∧ isAuxName k = true := by
   unfold auxNameOf? at h

@@ -62,17 +62,6 @@ theorem ctxOK_take {inp : List UInt8} {κ : Nat} {ms : List (List W → Except S
 
 /-! ## O's program walk -/
 
-theorem join_le1 {a b k : List Nat} (ha : ∀ x ∈ a, x ≤ 1) (hb : ∀ x ∈ b, x ≤ 1) (h : OwnSpec.join a b = some k) :
-    ∀ x ∈ k, x ≤ 1 := by
-  unfold OwnSpec.join at h
-  split at h
-  · simp only [Option.some.injEq] at h; subst h; exact hb
-  · split at h
-    · simp only [Option.some.injEq] at h; subst h; exact ha
-    · split at h
-      · simp only [Option.some.injEq] at h; subst h; exact max_le1 _ _ ha hb
-      · cases h
-
 theorem defOk_res {ps rs : List (List Nat)} {K : List Nat} {d : ParSpec.DefA} {R : List Nat}
     (h : OwnSpec.defOk ps rs K d = some R) :
     K.length = d.nslots ∧ d.npw ≤ d.nslots ∧ R.length = d.nres ∧ ∀ x ∈ R, x ≤ 1 := by

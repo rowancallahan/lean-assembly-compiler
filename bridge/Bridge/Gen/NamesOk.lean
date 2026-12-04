@@ -19,14 +19,6 @@ theorem NamesOk.parts {o : List (String × X × X)} (h : NamesOk o) :
   ⟨h.1, fun a ha b hb => h.2.1 a.1 (List.mem_map_of_mem ha) b.1 (List.mem_map_of_mem hb),
    fun e he => h.2.2.1 e.1 (List.mem_map_of_mem he), fun e he => h.2.2.2 e.1 (List.mem_map_of_mem he)⟩
 
-/-- one-component, non-reserved names (what `emitXs` accepts) -/
-theorem namesOkL_plain {ns : List String} (hnd : ns.Nodup) (hres : ∀ a ∈ ns, reserved a = false)
-    (hdot : ∀ a ∈ ns, '.' ∉ a.toList) : NamesOkL ns := by
-  refine ⟨hnd, fun a ha b hb e => ?_, fun a ha => ?_, fun a ha hm => ?_⟩
-  · rw [trName_nodot (hdot a ha), trName_nodot (hdot b hb)] at e; simpa using e
-  · rw [trName_nodot (hdot a ha)]; exact isAux_one a
-  · rw [trName_nodot (hdot a ha)]; exact fragPre_lookup_user (hres a ha) hm
-
 theorem splitDots_app : ∀ (acc cs ds : List Char), '.' ∉ cs →
     splitDots acc (cs ++ '.' :: ds) = String.ofList (acc.reverse ++ cs) :: splitDots [] ds
   | acc, [], ds, _ => by simp [splitDots]

@@ -24,11 +24,6 @@ def cltL (j : Nat) : List Na → Bool
   | a :: as => clt j a && cltL j as
 end
 
-/-- THE remaining parser fact: in the annotated body of def `j`, every call targets an earlier def
-(from `pDefs_ok`: `TyDef ((nw.take j).map sigOf)`, `TyN.call` forces `D[i]? = some _`, then `annot_erase`) -/
-def ParserEarlier (as : List DefA) : Prop :=
-  ∀ j da b st st', as[j]? = some da → annot da.body st = some (b, st') → clt j b = true
-
 mutual
 theorem nsc_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = some dj)
     (hnm : ∀ i d, i < j → cx.defs[i]? = some d → nameS d.name ≠ nameS dj.name) (hs : nameS dj.name = cx.self.1) :

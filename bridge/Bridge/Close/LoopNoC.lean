@@ -247,10 +247,6 @@ theorem allC_remap {P} (self : Option (String × Nat × Nat)) (f : Nat → X) (h
     simp only [allC, Gen.remap, Bool.and_eq_true] at h ⊢
     exact ⟨⟨allC_remap self f hf t d h.1.1, allC_remap self f hf v d h.1.2⟩, allC_remap self f hf b (d+1) h.2⟩
 
-/-- the succ minor's substitution is made of bound variables -/
-theorem allC_sRemap_f {P} (p : Nat) (j : Nat) :
-    allC P ((fun i : Nat => (X.bv (if i = 0 then p + 1 else if i ≤ p then i - 1 else i + p + 1))) j) = true := rfl
-
 theorem allC_sRemap {P} (nS : String) (p : Nat) {s : X} (h : allC P s = true) : allC P (sRemap nS p s) = true :=
   allC_remap _ _ (fun _ => rfl) s 0 h
 

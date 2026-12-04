@@ -8,8 +8,6 @@ import Bridge.Real.NanoR
 namespace Bridge.Real.NanoL
 open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR
 
-def srcL : List UInt8 := "def m (x : List UInt8) : List UInt8 :=\n  put [] (if rd x 0 < 5 then 1 else 2)\n".toUTF8.toList
-
 def U : X := .c "UInt64" []
 def condX : X := apps (.c "LT.lt" [0]) [U, .c "instLTUInt64" [], rdX, litUX 5]
 def decX : X := apps (.c "UInt64.decLt" []) [rdX, litUX 5]

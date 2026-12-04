@@ -52,8 +52,6 @@ variable {tab tab' : Tab} {eqs : List (Expr × Expr)} (h : ∀ n hd, tab n = som
 include h
 theorem hasTy_mono {Γ : List Expr} {e T : Expr} (d : HasTy tab eqs Γ e T) : HasTy tab' eqs Γ e T :=
   hasTy_mono2 h (fun _ hp => hp) d
-theorem argsC_mono {Γ Ts as : List Expr} (d : ArgsC tab eqs Γ Ts as) : ArgsC tab' eqs Γ Ts as :=
-  argsC_mono2 h (fun _ hp => hp) d
 theorem conv_mono {thms : List Thm} {Γ : List Expr} {a b T : Expr} (c : Conv tab eqs thms Γ a b T) :
     Conv tab' eqs thms Γ a b T := conv_mono2 h (fun _ hp => hp) c
 end

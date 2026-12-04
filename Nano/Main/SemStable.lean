@@ -204,17 +204,5 @@ theorem defMeanR_stable (inp : List UInt8) (κ : Nat) (ms : List (List W → Exc
     intro ps j _
     rw [defMeanR_noself inp κ ms d h j, defMeanR_noself inp κ ms d h]
 
-theorem defMeanX_eq (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA)
-    (h : SelfOK ms.length d = true) (ps : List W) (j : Nat) (hj : depthOf ps ≤ j) :
-    defMeanX inp κ ms d ps = defMeanR inp κ ms d j ps := by
-  rw [defMeanX, depthD]
-  split
-  · rw [defMeanR_stable inp κ ms d h ps j hj]
-  · rename_i hb
-    unfold SelfOK at h
-    split at h
-    · rename_i z s hz; exact absurd hz (hb z s)
-    · rw [defMeanR_noself inp κ ms d h j, defMeanR_noself inp κ ms d h]
-
 #print axioms defMeanR_stable
 end NanoMain

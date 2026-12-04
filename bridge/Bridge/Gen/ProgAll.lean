@@ -36,12 +36,6 @@ theorem sig_res {o : List (String × X × X)} (hr : ∀ e ∈ o, reserved e.1 = 
     sigOf o "Prod.casesOn" = none ∧ sigOf o "ite" = none :=
   ⟨sigOf_reserved hr (by decide), sigOf_reserved hr (by decide)⟩
 
-/-- `emitXs` names satisfy `NamesOk` -/
-theorem namesOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) : Gen.NamesOk o := by
-  obtain ⟨hnd, hres⟩ := emitXs_names h
-  refine Gen.namesOkL_plain hnd (fun a ha => ?_) (fun a ha => nodot_of_reserved ?_) <;>
-  · obtain ⟨e, he, rfl⟩ := List.mem_map.1 ha; exact hres e he
-
 open Bridge.Gen.InferN in
 /-- **`progOnlyB` from `NamesOk`**, the main's signature, the reserved-name signatures, `progOkB` and `sigFlatB` -/
 theorem progOnly_names {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesOk o)
@@ -77,20 +71,6 @@ theorem progOnly_names {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesO
     rw [List.all_append, h1, h2]; rfl
   unfold Gen.progOnlyB
   rw [hprog, hflB, hkb, List.all_eq_true.2 fun t ht => hK0 K0 (Nat.le_refl _) t ht]; rfl
-
-/-- **`progOnlyB` for every program the front end accepts** (with the main `m : List UInt8 → List UInt8`):
-GenOkF's program-only conjuncts hold at some fuels, so they are never run per program. -/
-theorem progOnly_all {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ K kf, Gen.progOnlyB K kf o = true := by
-  obtain ⟨kf, hprog, hflB⟩ := progOk_emitXs h hmain
-  obtain ⟨K, hK⟩ := progOnly_names (namesOk_emitXs h) hmain (sig_res (emitXs_names h).2) hprog hflB
-  exact ⟨K, kf, hK⟩
-
-open Bridge.Gen.InferN in
-/-- the same without the `hmain` hypothesis: `emitXs` itself checks the main's signature -/
-theorem progOnly_all' {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∃ K kf, Gen.progOnlyB K kf o = true :=
-  progOnly_all h (Bridge.Gen.MainSig.emitXs_main h)
 
 /-- CLOSE-B's `Close.builtins` (Close/Rename.lean), the 30 fragment names a program def may not shadow -/
 def builtinsL : List String :=

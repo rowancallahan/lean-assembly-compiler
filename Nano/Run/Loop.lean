@@ -23,6 +23,5 @@ inductive LoopR (QZ QS : Env → St → Prop) (Cont : Env → Env → Prop) : En
   | cont {env env' s'} : env 0 ≠ 0 → Cont (dec env) env' → LoopR QZ QS Cont env' s' → LoopR QZ QS Cont env s'
 
 def head (off0 : Int) (dS : Int) : List J := [.ld 5 8 off0, .beq 5 0 2, .jal 0 dS]
-def stepPre (off0 : Int) : List J := [.addi 5 5 (-1), .sd 5 8 off0]
 
 end LoopT

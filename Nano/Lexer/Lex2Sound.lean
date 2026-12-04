@@ -885,10 +885,7 @@ theorem s5_op : ∀ e ∈ opTable, ∀ (x : List UInt8) (p : UInt64), s5 x p e.2
   rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [s5]
 
 theorem op_props2 : ∀ e ∈ opTable, e.2 ≠ 92 ∧ e.2 ≠ 93 ∧ e.2 ≠ 94 ∧ e.2 ≠ 95 ∧ e.2 ≠ 96 ∧ e.2 ≠ 97 ∧ e.2 ≠ 98 := by decide
-theorem op_s23 : ∀ e ∈ opTable, s23 e.2 = 0 := by decide
-theorem kw_s23 : ∀ e ∈ kwTable, s23 e.2 = 0 := by decide
 theorem kw_props2 : ∀ e ∈ kwTable, e.2 ≠ 92 ∧ e.2 ≠ 93 ∧ e.2 ≠ 94 ∧ e.2 ≠ 95 ∧ e.2 ≠ 96 ∧ e.2 ≠ 97 ∧ e.2 ≠ 98 := by decide
-theorem s5_92 (x : List UInt8) (p : UInt64) : s5 x p 92 = s1 (len' x) x p := by simp [s5]
 theorem s5_93 (x : List UInt8) (p : UInt64) : s5 x p 93 = s1 (len' x) x p := by simp [s5]
 
 theorem op_len : ∀ e ∈ opTable, e.1.length ≤ 3 := by decide
@@ -1234,10 +1231,6 @@ theorem rd_at (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi : i.t
 
 theorem rd_at0 (x : List UInt8) (i : UInt64) : rd x i = ((x.drop i.toNat).getD 0 0).toUInt64 := by
   rw [rd_eq]; simp [List.getD_eq_getElem?_getD]
-
-theorem drop_tail (x : List UInt8) (i : UInt64) (hx : x.length < 2 ^ 32) (hl : i.toNat < x.length) :
-    x.drop (i + 1).toNat = (x.drop i.toNat).tail := by
-  rw [inc_toNat hl hx, List.tail_drop]
 
 theorem blockEnd_le : ∀ (d : Nat) (l t : List UInt8), blockEnd d l = some t → t.length ≤ l.length
   | _, [], _, h => by simp [blockEnd] at h

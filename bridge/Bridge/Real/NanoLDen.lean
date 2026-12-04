@@ -187,10 +187,6 @@ theorem hty_u64of {e : Expr} (he : HasTy tab eqs [] e natC) : HasTy tab eqs [] (
   HasTy.head (n := nm2 "UInt64" "ofNat") (us := []) (h := ⟨[], [natC], u64C⟩) (as := [e]) (by decide +kernel) rfl
     (.cons he .nil)
 
-theorem hty_toU64 {e : Expr} (he : HasTy tab eqs [] e u8C) : HasTy tab eqs [] (toU64C e) u64C :=
-  HasTy.head (n := nm2 "UInt8" "toUInt64") (us := []) (h := ⟨[], [u8C], u64C⟩) (as := [e]) (by decide +kernel) rfl
-    (.cons he .nil)
-
 theorem hty_u8C : HasTy tab eqs [] u8C (.sort L1) := ty0 (by decide +kernel)
 theorem hty_u64C : HasTy tab eqs [] u64C (.sort L1) := ty0 (by decide +kernel)
 theorem hty_natC : HasTy tab eqs [] natC (.sort L1) := ty0 (by decide +kernel)
@@ -270,8 +266,6 @@ theorem cong_ble {a b a' b' : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy t
 
 theorem cong_succ {a a' : Expr} (ha : HasTy tab eqs [] a natC) (c : C a a' natC) : C (.app succC a) (.app succC a') natC :=
   .cong (h := succC) (as := [a]) (bs := [a']) (Ts := [natC]) (hty_succ ha) (.cons c .nil)
-
-theorem mem' {t : Thm} (h : t ∈ thms := by simp [thms]) : t ∈ thms := h
 
 /-! ## set-level Nat arithmetic on literals -/
 

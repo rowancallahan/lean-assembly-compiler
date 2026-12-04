@@ -18,19 +18,6 @@ theorem tr_id (F : List Bool) : ∀ (k : List Nat), (∀ e ∈ k, e ≤ 1) → t
     have he := h e (by simp)
     simp only [tr, show e < 4 by omega, he, if_true, tr_id F k (fun x hx => h x (by simp [hx])), Option.map_some]
 
-theorem join_le {a b k : List Nat} (h : join a b = some k) (ha : ∀ e ∈ a, e ≤ 1) (hb : ∀ e ∈ b, e ≤ 1) : ∀ e ∈ k, e ≤ 1 := by
-  unfold join at h
-  split at h
-  · simp at h; subst h; exact hb
-  split at h
-  · simp at h; subst h; exact ha
-  split at h
-  · simp at h; subst h; intro e he
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
-    simp only [List.getElem_zipWith]
-    exact Nat.max_le.mpr ⟨ha _ (List.getElem_mem _), hb _ (List.getElem_mem _)⟩
-  · simp at h
-
 /-- the body walked at the root: phase 1, no frames, entries `e` whose transfer is `defOk`'s result -/
 def RootP (W : WCx) (A : AS) (b : Nd) (σ : SB) : Prop :=
   ∃ F' e, (∀ F'' ks, tr F' e = some (F'', ks) → rootR W.oc A.F b = some ks) ∧

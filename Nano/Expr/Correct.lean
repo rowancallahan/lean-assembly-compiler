@@ -193,13 +193,6 @@ theorem setSlots_at {env env' : List W} {s : Nat} {x : List W} (h : setSlots env
     simp [this]
   · cases h
 
-theorem setSlots_len {env env' : List W} {s : Nat} {x : List W} (h : setSlots env s x = .ok env') :
-    env'.length = env.length := by
-  unfold setSlots at h
-  split at h
-  · rename_i hk; simp at h; subst h; simp; omega
-  · cases h
-
 /-! ## environments -/
 theorem EnvR.frame {inp env env' s x} (hs : setSlots env s x = .ok env') :
     ∀ {bs venv}, fresh s bs = true → EnvR inp env bs venv → EnvR inp env' bs venv
@@ -246,16 +239,6 @@ theorem FuelAt.push0 {bs venv env k s p v} (h : FuelAt bs venv env k) (hp : p �
 theorem FuelAt.push {bs venv env k s sh v} (h : FuelAt bs venv env k) : FuelAt ((s, .sh sh) :: bs) (v :: venv) env k :=
   h.push0 (by simp)
 
-theorem findB_get {q : Nat × Ps → Bool} : ∀ {bs : Bs} {i}, findB q bs = some i → ∃ b, bs[i]? = some b ∧ q b = true
-  | [], _, h => by simp [findB] at h
-  | b :: bs, i, h => by
-    simp only [findB] at h
-    by_cases hb : q b = true
-    · rw [if_pos hb] at h; cases h; exact ⟨b, rfl, hb⟩
-    · rw [if_neg hb] at h
-      obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.1 h
-      obtain ⟨b', h1, h2⟩ := findB_get hj; exact ⟨b', by simpa using h1, h2⟩
-
 /-- a write at a fresh slot keeps the fuel binder's slot -/
 theorem FuelAt.frame {bs venv env env' k s x} (h : FuelAt bs venv env k) (hs : setSlots env s x = .ok env')
     (hf : fresh s bs = true) : FuelAt bs venv env' k := by
@@ -285,10 +268,6 @@ def NodeOK (P : Prog) (cx : Ctx) (cxe : Cx) (res : Sh) (k : Nat) (Kont : List W 
   ∀ bs exp x sh env venv, emit cxe bs exp e = some (x, sh) → EnvR cx.inp env bs venv → FuelAt bs venv env k →
     (∀ ws, ev cx e.erase env = .ok (.inl ws) → ∃ v s', sh = some s' ∧ Ev P venv x v ∧ R s' v ws) ∧
     (∀ st r, ev cx e.erase env = .ok (.inr st) → Kont st = .ok r → ∃ v, Ev P venv x v ∧ R res v r)
-
-def ArgsOK (P : Prog) (cx : Ctx) (cxe : Cx) (as : List Na) : Prop :=
-  ∀ bs ps xs env venv, args cxe bs ps as = some xs → EnvR cx.inp env bs venv →
-    ∀ ws, evL cx (Na.eraseL as) env = .ok ws → ∃ vs, EvL P venv xs vs ∧ ArgsR cx.inp ps vs ws
 
 theorem const_ok {P cx cxe res k Kont} (v : UInt64) : NodeOK P cx cxe res k Kont (.const v) := by
   intro bs exp x sh env venv he _ _

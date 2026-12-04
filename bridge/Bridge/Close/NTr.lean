@@ -345,13 +345,6 @@ theorem auxRecs_app {sig : String → Option (List Sh × Sh)} {kf : Nat} {d : Na
   · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
   · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
 
-/-- the casesOn / ite node patterns of `N` -/
-def isCasesP : X → Bool
-  | .app (.app (.app (.app (.app (.c "Prod.casesOn" _) _) _) _) _) (.lam _ (.lam _ _)) => true
-  | _ => false
-def isIteP : X → Bool
-  | .app (.app (.app (.app (.app (.c "ite" _) _) _) _) _) _ => true
-  | _ => false
 
 /-! (app-node equation lemmas below) -/
 

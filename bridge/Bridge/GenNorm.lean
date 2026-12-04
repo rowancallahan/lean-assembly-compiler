@@ -46,9 +46,6 @@ def kname (d : Name) (i : Nat) : Name := .str (.str d "k") (toString i)
 /-- the aux def of an `ite` branch (`tag`: then / else) at node `i` of def `d` -/
 def kbname (d : Name) (i : Nat) (tag : Bool) : Name := .str (.str d (if tag then "kbt" else "kbe")) (toString i)
 
-def fstC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "fst") [.zero, .zero]) [A, B, p]
-def sndC (A B p : Expr) : Expr := apps (.const (nm2 "Prod" "snd") [.zero, .zero]) [A, B, p]
-
 /-- a `<` instance rebuilt on the normalized condition's operands (the emitter's instance may drop unused `have`s;
 Lean's definitional check of the stored equations covers the difference) -/
 def decOf (nc nd : Expr) : Expr :=

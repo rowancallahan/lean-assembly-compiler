@@ -85,8 +85,6 @@ theorem conv_byte {a b : Expr} (ha : HasTy tab eqs [] a natC) (h : Conv tab eqs 
     (.cons (.refl hty_u8C) (.cons (.cong (h := .const (nm2 "UInt8" "ofNat") []) (Ts := [natC]) (hty_u8of ha)
       (.cons h .nil)) (.cons (.refl hty_nil) .nil)))
 
-theorem mem_thms {t : Thm} (h : t ∈ thms := by simp [thms]) : t ∈ thms := h
-
 theorem ty_closed {e T : Expr} (h : infer tab eqs [] 40 e = some T) : HasTy tab eqs [] e T := infer_sound 40 _ _ h
 
 theorem run_nil : Conv tab eqs thms [] (.app (.const (nm "m") []) nilC) (encL [1]) LU8c :=

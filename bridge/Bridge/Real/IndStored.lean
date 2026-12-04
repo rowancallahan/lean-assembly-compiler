@@ -35,10 +35,6 @@ theorem annot_tele {Ts : List Expr} {ms : List BinderMeta} {B t : Expr} (hl : ms
   rw [piN_zeta _ hT' hB, piD_rm Ts ms hl hT hB] at h
   exact piD_inv Ts hT hB h
 
-theorem stripPis_piN : ∀ (ps : List (Expr × BinderMeta)) (B : Expr), Expr.stripPis ps.length (piN ps B) = some (ps, B)
-  | [], B => rfl
-  | (T, m) :: ps, B => by simp [piN, Expr.stripPis, stripPis_piN ps B]
-
 /-! ## the pushes keep what is there -/
 
 theorem consSumCtors_keep (nP : Nat) : ∀ (cs : List (ConstantVal × Nat)) (env : Env),

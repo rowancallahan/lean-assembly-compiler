@@ -130,15 +130,6 @@ theorem hty_trS {s : Sh} (h : baseSh s = true) : HasTy tab eqs [] (trS s) (.sort
   · exact HasTy.head (n := nm "Buf") (us := []) (as := []) hBuf rfl .nil
 
 
-theorem hty_iteT {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) {c d t e : Expr} (hc : HasTy tab eqs [] c (.sort .zero))
-    (hd : HasTy tab eqs [] d (.app (.const (nm "Decidable") []) c))
-    (ht : HasTy tab eqs [] t (trS s)) (he : HasTy tab eqs [] e (trS s)) :
-    HasTy tab eqs [] (iteTC (trS s) c d t e) (trS s) :=
-  HasTy.head (n := nm "ite") (us := [AddOne.L1])
-    (h := ⟨[lu], [.sort pu, .sort .zero, .app (.const (nm "Decidable") []) (.bvar 0), .bvar 2, .bvar 3], .bvar 4⟩)
-    (as := [_, c, d, t, e]) (htabE _ _ (by decide +kernel)) rfl
-    (.cons hT (.cons hc (.cons hd (.cons ht (.cons he .nil)))))
-
 theorem hty_condT {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) {c t e : Expr} (hc : HasTy tab eqs [] c boolTy)
     (ht : HasTy tab eqs [] t (trS s)) (he : HasTy tab eqs [] e (trS s)) :
     HasTy tab eqs [] (condTC (trS s) c t e) (trS s) :=
@@ -235,21 +226,6 @@ section natLt
 variable (htabI : ∀ n hd, headsI.lookup n = some hd → tab n = some hd)
 include htabI
 
-theorem hty_ltN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
-    HasTy tab eqs [] (ltNC a b) (.sort .zero) := by
-  have hinst : HasTy tab eqs [] (.const (nm "instLTNat") []) (.app (.const (nm "LT") [.zero]) natC) :=
-    HasTy.head (n := nm "instLTNat") (us := []) (as := []) (h := ⟨[], [], .app (.const (nm "LT") [.zero]) natC⟩)
-      (htabI _ _ (by decide +kernel)) rfl .nil
-  exact HasTy.head (n := nm2 "LT" "lt") (us := [.zero])
-    (h := ⟨[lu], [.sort (.succ pu), .app (.const (nm "LT") [pu]) (.bvar 0), .bvar 1, .bvar 2], .sort .zero⟩)
-    (as := [natC, .const (nm "instLTNat") [], a, b]) (htabE _ _ (by decide +kernel)) rfl
-    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_natC) (.cons hinst (.cons ha (.cons hb .nil))))
-
-theorem hty_decN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
-    HasTy tab eqs [] (decNC a b) (.app (.const (nm "Decidable") []) (ltNC a b)) :=
-  HasTy.head (n := nm2 "Nat" "decLt") (us := [])
-    (h := ⟨[], [natC, natC], .app (.const (nm "Decidable") []) (ltNC (.bvar 1) (.bvar 0))⟩)
-    (as := [a, b]) (htabI _ _ (by decide +kernel)) rfl (.cons ha (.cons hb .nil))
 
 /-- `ite (x < y) (Nat.decLt x y) t e` on literals is `t` if `x < y`, else `e` -/
 theorem conv_iteLtN {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (hmS : ∀ t ∈ iteThms s, t ∈ thms) (x y : Nat) {t e : Expr}
@@ -279,62 +255,9 @@ theorem conv_iteLtN {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (
     simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
 
 /-! ### `==`: typing and the literal conversions -/
-theorem hty_instB_u : HasTy tab eqs [] instBU (.app (.const (nm "BEq") [.zero]) u64C) :=
-  HasTy.head (n := trName "Std.PreorderPackage.toBEq") (us := [.zero]) (h := ⟨[lu], [.sort (.succ pu),
-      .app (.const (trName "Std.PreorderPackage") [pu]) (.bvar 0)], .app (.const (nm "BEq") [pu]) (.bvar 1)⟩)
-    (htabI _ _ (by decide +kernel)) rfl
-    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_u64C)
-      (.cons (HasTy.head (n := trName "Std.LinearPreorderPackage.toPreorderPackage") (us := [.zero]) (h := ⟨[lu],
-          [.sort (.succ pu), .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 0)],
-          .app (.const (trName "Std.PreorderPackage") [pu]) (.bvar 1)⟩) (htabI _ _ (by decide +kernel)) rfl
-        (.cons (TabMono.hasTy_mono2 htabE heqsE hty_u64C)
-          (.cons (HasTy.head (n := trName "Std.LinearOrderPackage.toLinearPreorderPackage") (us := [.zero]) (h := ⟨[lu],
-              [.sort (.succ pu), .app (.const (trName "Std.LinearOrderPackage") [pu]) (.bvar 0)],
-              .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 1)⟩) (htabI _ _ (by decide +kernel)) rfl
-            (.cons (TabMono.hasTy_mono2 htabE heqsE hty_u64C)
-              (.cons (HasTy.head (n := trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64") (us := []) (as := [])
-                (h := ⟨[], [], .app (.const (trName "Std.LinearOrderPackage") [.zero]) u64C⟩) (htabI _ _ (by decide +kernel)) rfl .nil)
-              .nil))) .nil))) .nil))
 
-theorem hty_instB_n : HasTy tab eqs [] (instBC natC "instDecidableEqNat") (.app (.const (nm "BEq") [.zero]) natC) :=
-  HasTy.head (n := nm "instBEqOfDecidableEq") (us := [.zero]) (as := [natC, .const (nm "instDecidableEqNat") []])
-    (h := ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
-      .app (.const (nm "BEq") [.param lu1]) (.bvar 1)⟩) (htabI _ _ (by decide +kernel)) rfl
-    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_natC)
-      (.cons (HasTy.head (n := nm "instDecidableEqNat") (us := []) (as := [])
-        (h := ⟨[], [], .app (.const (nm "DecidableEq") [AddOne.L1]) natC⟩) (htabI _ _ (by decide +kernel)) rfl .nil) .nil))
 
-theorem hty_beqU {a b : Expr} (ha : HasTy tab eqs [] a u64C) (hb : HasTy tab eqs [] b u64C) :
-    HasTy tab eqs [] (beqUC a b) boolTy :=
-  HasTy.head (n := nm2 "BEq" "beq") (us := [.zero]) (as := [u64C, _, a, b])
-    (h := ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩)
-    (htabI _ _ (by decide +kernel)) rfl
-    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_u64C) (.cons (hty_instB_u htabE heqsE hBuf hG htabI) (.cons ha (.cons hb .nil))))
 
-theorem hty_beqN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
-    HasTy tab eqs [] (beqNatC a b) boolTy :=
-  HasTy.head (n := nm2 "BEq" "beq") (us := [.zero]) (as := [natC, _, a, b])
-    (h := ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩)
-    (htabI _ _ (by decide +kernel)) rfl
-    (.cons (TabMono.hasTy_mono2 htabE heqsE hty_natC) (.cons (hty_instB_n htabE heqsE hBuf hG htabI) (.cons ha (.cons hb .nil))))
-
-theorem hty_eqB {x : Expr} (hx : HasTy tab eqs [] x boolTy) : HasTy tab eqs [] (eqBC x) (.sort .zero) :=
-  HasTy.head (n := nm "Eq") (us := [AddOne.L1]) (as := [boolTy, x, boolC true])
-    (h := ⟨[lu], [.sort pu, .bvar 0, .bvar 1], .sort .zero⟩) (htabI _ _ (by decide +kernel)) rfl
-    (.cons (TabMono.hasTy_mono2 htabE heqsE (ty0 (by decide +kernel))) (.cons hx
-      (.cons (TabMono.hasTy_mono2 htabE heqsE (ty0 (e := boolC true) (T := boolTy) (by decide +kernel))) .nil)))
-
-theorem hty_deqU {a b : Expr} (ha : HasTy tab eqs [] a u64C) (hb : HasTy tab eqs [] b u64C) :
-    HasTy tab eqs [] (deqUC a b) (.app (.const (nm "Decidable") []) (eqBC (beqUC a b))) :=
-  HasTy.head (n := nm2 "deq" "u64") (us := []) (as := [a, b])
-    (h := ⟨[], [u64C, u64C], .app (.const (nm "Decidable") []) (eqBC (beqUC (.bvar 1) (.bvar 0)))⟩)
-    (htabI _ _ (by decide +kernel)) rfl (.cons ha (.cons hb .nil))
-
-theorem hty_deqN {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
-    HasTy tab eqs [] (deqNC a b) (.app (.const (nm "Decidable") []) (eqBC (beqNatC a b))) :=
-  HasTy.head (n := nm2 "deq" "nat") (us := []) (as := [a, b])
-    (h := ⟨[], [natC, natC], .app (.const (nm "Decidable") []) (eqBC (beqNatC (.bvar 1) (.bvar 0)))⟩)
-    (htabI _ _ (by decide +kernel)) rfl (.cons ha (.cons hb .nil))
 
 theorem hty_natBeq {a b : Expr} (ha : HasTy tab eqs [] a natC) (hb : HasTy tab eqs [] b natC) :
     HasTy tab eqs [] (natBeqC a b) boolTy :=
@@ -539,9 +462,6 @@ theorem natName_eq : natName = nm "Nat" := rfl
 theorem trName_eqq : trName "Eq" = nm "Eq" := by decide +kernel
 theorem trName_beq : trName "BEq.beq" = nm2 "BEq" "beq" := by decide +kernel
 theorem trName_ibeq : trName "instBEqOfDecidableEq" = nm "instBEqOfDecidableEq" := by decide +kernel
-theorem trName_ideqU : trName "instDecidableEqUInt64" = nm "instDecidableEqUInt64" := by decide +kernel
-/-- the emitted UInt64 instance translates to `instBU` -/
-theorem tr_beqInstU : tr ExprSpec.beqInstU = instBU := by decide +kernel
 theorem trName_ideqn : trName "instDecidableEqNat" = nm "instDecidableEqNat" := by decide +kernel
 theorem trName_ideqb : trName "instDecidableEqBool" = nm "instDecidableEqBool" := by decide +kernel
 theorem trName_bool : trName "Bool" = nm "Bool" := by decide +kernel

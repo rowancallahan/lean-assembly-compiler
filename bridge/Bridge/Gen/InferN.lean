@@ -53,12 +53,6 @@ theorem infer_mono {k k' : Nat} {e T : Expr} (h : infer tab eqs Γ k e = some T)
   | refl => exact h
   | step _ ih => exact infer_succ _ _ _ ih
 
-theorem chkArgs_mono {k k' : Nat} {ps : List Name} {us : List Level} {Ts as done : List Expr}
-    (h : chkArgs tab eqs Γ k ps us Ts as done = true) (hk : k ≤ k') : chkArgs tab eqs Γ k' ps us Ts as done = true := by
-  induction hk with
-  | refl => exact h
-  | step _ ih => exact chkArgs_succ _ _ _ _ _ _ ih
-
 /-! ## "eventually" forms -/
 
 /-- `e` infers `T` at every large fuel -/
@@ -81,28 +75,6 @@ theorem inf_lit {n : Nat} : Inf tab eqs Γ (.lit (.natVal n)) Tiny.natC := .of (
 theorem chk_nil {ps : List Name} {us : List Level} {done : List Expr} : Chk tab eqs Γ ps us [] [] done :=
   ⟨1, fun K hK => by obtain ⟨j, rfl⟩ : ∃ j, K = j + 1 := ⟨K - 1, by omega⟩; simp [chkArgs]⟩
 
-theorem chk_cons {ps : List Name} {us : List Level} {T : Expr} {Ts : List Expr} {a : Expr} {as done : List Expr}
-    {Ta : Expr} (ha : Inf tab eqs Γ a Ta) (hT : Ta = substB done (inst ps us T))
-    (hr : Chk tab eqs Γ ps us Ts as (a :: done)) : Chk tab eqs Γ ps us (T :: Ts) (a :: as) done := by
-  obtain ⟨K1, h1⟩ := ha
-  obtain ⟨K2, h2⟩ := hr
-  refine ⟨K1 + K2 + 1, fun K hK => ?_⟩
-  obtain ⟨j, rfl⟩ : ∃ j, K = j + 1 := ⟨K - 1, by omega⟩
-  simp only [chkArgs, Bool.and_eq_true]
-  refine ⟨?_, h2 j (by omega)⟩
-  rw [h1 j (by omega), hT]; simp
-
-/-- an argument that infers a type equal to the expected one only by a type equation -/
-theorem chk_cons_eq {ps : List Name} {us : List Level} {T : Expr} {Ts : List Expr} {a : Expr} {as done : List Expr}
-    {Ta : Expr} (ha : Inf tab eqs Γ a Ta) (hT : (Ta, substB done (inst ps us T)) ∈ eqs)
-    (hr : Chk tab eqs Γ ps us Ts as (a :: done)) : Chk tab eqs Γ ps us (T :: Ts) (a :: as) done := by
-  obtain ⟨K1, h1⟩ := ha
-  obtain ⟨K2, h2⟩ := hr
-  refine ⟨K1 + K2 + 1, fun K hK => ?_⟩
-  obtain ⟨j, rfl⟩ : ∃ j, K = j + 1 := ⟨K - 1, by omega⟩
-  simp only [chkArgs, Bool.and_eq_true]
-  refine ⟨?_, h2 j (by omega)⟩
-  rw [h1 j (by omega)]; simp [List.contains_iff_mem, hT]
 
 /-- the argument check in its Bool form (`rfl` decides it on concrete types) -/
 theorem chk_consB {ps : List Name} {us : List Level} {T : Expr} {Ts : List Expr} {a : Expr} {as done : List Expr}

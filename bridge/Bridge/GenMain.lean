@@ -41,19 +41,10 @@ open Bridge.Real.NanoDen (encL LU8c u64C nm nm2)
 universe w
 variable {V : Type w} [SetTheory V]
 
-theorem not_frag {n : String} (hn : n ∈ outside) : ∀ as ls, noNC (ExprSpec.apps (.c n ls) as) = false := by
-  intro as ls
-  rw [noNC_apps]; simp [noNC, hn]
-
 section
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
 
-/-- an `outside` head: `R` holds vacuously -/
-theorem R_outside {vs : List ExprSpec.V} {n : String} {ls : List Nat} {as : List X} {r : ExprSpec.V}
-    (hn : n ∈ outside) (hnc : n ≠ "Nat.casesOn") :
-    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c n ls) as) r :=
-  R_spine_intro hnc (fun _ sh h _ _ => by rw [not_frag hn] at h; cases h)
 end
 
 /-- the signatures are flat (a Bool check per program) -/

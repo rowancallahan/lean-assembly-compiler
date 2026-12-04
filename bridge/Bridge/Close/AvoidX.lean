@@ -228,20 +228,4 @@ theorem hcl_of {kf : Nat} {o : List (String × X × X)} (hR : (recNames (groupsO
   show z ∈ dedupRK _
   rw [dedupRK_foldl]; exact hz
 
-/-- `hcall` from "every program-named constant of a body is an EARLIER def's name" (emitXs_calls) and
-incomparable def names -/
-theorem hcall_of {kf : Nat} {o : List (String × X × X)}
-    (hD : ∀ e ∈ o, ProgRoot (trName e.1))
-    (hInc : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ e1 ∈ o1, ∀ e' ∈ o2, Incomp (trName e1.1) (trName e'.1))
-    (hc : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
-      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true → ∃ e1 ∈ o1, trName c = trName e1.1) :
-    ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
-      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true →
-      ∀ e' ∈ o2, trName c ∉ recNames ((defRecs (sigOf o) kf e').map RK.toG) := by
-  intro o1 e o2 ho ps res b hs hb c hc' hcn e' he'
-  obtain ⟨e1, he1, hce⟩ := hc o1 e o2 ho ps res b hs hb c hc' hcn
-  rw [hce]
-  exact notMem_defRecs (sigOf o) kf (hD e1 (ho ▸ List.mem_append_left _ he1)) (hInc o1 e o2 ho e1 he1 e' he')
-    (IsPre.refl _)
-
 end Bridge.Close

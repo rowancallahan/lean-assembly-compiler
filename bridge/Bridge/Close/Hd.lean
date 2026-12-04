@@ -112,23 +112,6 @@ theorem lfree_piV : ∀ (Ts : List Expr) (B : Expr), (∀ T ∈ Ts, letFree T = 
 theorem lfree_eqE {u : Level} {S a b : Expr} (hS : letFree S = true) (ha : letFree a = true) (hb : letFree b = true) :
     letFree (eqE u S a b) = true := by simp [eqE, letFree, hS, ha, hb]
 
-theorem lfree_auxThm_stmt {name : Name} {Ts : List Sh} {S : Sh} {rhs : Expr} (hr : letFree rhs = true) :
-    letFree (auxThm name Ts S rhs).stmt = true := by
-  simp only [auxThm, Thm.stmt]
-  exact lfree_piV _ _ (fun T hT => by simp only [List.mem_reverse, List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lfree_trS s)
-    (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (lfree_bvarsE _)) hr)
-
-theorem lfree_casesThm_stmt {name : Name} {Γ : List Sh} {l r S : Sh} {rhs : Expr} (hr : letFree rhs = true) :
-    letFree (casesThm name Γ l r S rhs).stmt = true := by
-  simp only [casesThm, Thm.stmt]
-  refine lfree_piV _ _ (fun T hT => by simp only [List.mem_reverse, List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact lfree_trS s)
-    (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_)) hr)
-  rcases List.mem_append.mp ha with ha | ha
-  · exact lfree_bvarsE2 _ a ha
-  · simp only [List.mem_singleton] at ha; subst ha
-    exact lfree_apps _ _ rfl (fun b hb => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-      rcases hb with rfl | rfl | rfl | rfl <;> first | exact lfree_trS _ | rfl)
 
 /-- the forms of an aux equation -/
 def AuxForm (t : Thm) : Prop :=
@@ -223,11 +206,6 @@ theorem ent_mem {kf : Nat} {o : List (String × X × X)} {x : RK} (hx : x ∈ o.
 
 
 /-! ## every entry of a generated record is let-free -/
-
-theorem lfree_sc (k : Nat) : ∀ e : Expr, sc k e = true → letFree e = true
-  | .app f a, h => by simp only [sc, Bool.and_eq_true] at h; simp [letFree, lfree_sc k f h.1, lfree_sc k a h.2]
-  | .bvar _, _ | .sort _, _ | .const _ _, _ | .lit _, _ => rfl
-  | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h | .proj _ _ _, h => by simp [sc] at h
 
 theorem lfree_ite (s : Sh) : ∀ t ∈ iteThms s, letFree t.stmt = true := by
   intro t ht

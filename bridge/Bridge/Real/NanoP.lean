@@ -8,8 +8,6 @@ import Bridge.Real.NanoLet
 namespace Bridge.Real.NanoP
 open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR Bridge.Real.NanoL Bridge.Real.NanoA Bridge.Real.NanoF
 
-def srcP : List UInt8 := "def m (x : List UInt8) : List UInt8 := let (u, v) := (rd x 0, 3); put [] (u * v + u)\n".toUTF8.toList
-
 def mkX : X := apps (.c "Prod.mk" [0, 0]) [ExprSpec.U, ExprSpec.U, rdX, litUX 3]
 def mulP : X := apps (.c "HMul.hMul" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instMulX, .bv 1, .bv 0]
 def addP : X := apps (.c "HAdd.hAdd" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instAddX, mulP, .bv 1]

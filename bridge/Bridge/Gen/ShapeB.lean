@@ -152,10 +152,6 @@ theorem emitXs_form {src : List UInt8} {o : List (String × X × X)} (h : emitXs
   obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
   exact emitAllL_shapeB he hlen hnd hres
 
-theorem emitXs_shapeB {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    o.all shapeB = true :=
-  List.all_eq_true.mpr fun e he => shapeB_of_Form (emitXs_form h e he)
-
 /-! ## through the renaming (`ProgCkN` checks `ProgCk` on `renameProg o`) -/
 
 section ren

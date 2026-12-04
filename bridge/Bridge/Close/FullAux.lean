@@ -90,15 +90,4 @@ theorem root_ren {a : String} (h : '.' ∉ a.toList) :
   · rename_i hm; exact ⟨a, rfl, Or.inr hm⟩
   · exact ⟨"nanoProg", rfl, Or.inl rfl⟩
 
-/-- an aux name at a renamed def is a record name -/
-theorem closeName_isAt {a : String} (h : '.' ∉ a.toList) {j : Nat} {m : Name}
-    (hm : IsAt (trName (Gen.renS a)) j m) : closeName m = true := by
-  obtain ⟨r, hr, hr'⟩ := root_ren h
-  have hd : trName (Gen.renS a) ≠ .anonymous := by
-    rw [Gen.trName_renS h]; split <;> exact Name.noConfusion
-  refine closeName_root (r := r) ?_ hr'
-  unfold IsAt kname kbname at hm
-  rcases hm with rfl | rfl | rfl <;>
-    rw [nameRoot_str _ (Name.noConfusion), nameRoot_str _ hd, hr]
-
 end Bridge.Close

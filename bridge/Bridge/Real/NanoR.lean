@@ -9,8 +9,6 @@ import Bridge.Real.NanoTiny
 namespace Bridge.Real.NanoR
 open ExprSpec Bridge.Real.NanoTiny
 
-def srcR : List UInt8 := "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 + 1)\n".toUTF8.toList
-
 def litUX (k : Nat) : X := apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)]
 def rdX : X := apps (.c "rd" []) [.bv 0, litUX 0]
 def instX : X := apps (.c "instHAdd" [0]) [.c "UInt64" [], .c "instAddUInt64" []]

@@ -7,9 +7,6 @@ import Bridge.Real.NanoA
 namespace Bridge.Real.NanoF
 open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR Bridge.Real.NanoL Bridge.Real.NanoA
 
-def srcF : List UInt8 := ("def lp : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lp n x (a + 1)\n" ++
-  "def m (x : List UInt8) : List UInt8 := put [] (lp 3 x (rd x 0))\n").toUTF8.toList
-
 def NX : X := .c "Nat" []
 def litNX (k : Nat) : X := apps (.c "OfNat.ofNat" [0]) [NX, .nat k, .app (.c "instOfNatNat" []) (.nat k)]
 def addS : X := apps (.c "HAdd.hAdd" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instAddX, .bv 1, litUX 1]

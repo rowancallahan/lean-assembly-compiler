@@ -7,8 +7,6 @@ import Bridge.Real.NanoA
 namespace Bridge.Real.NanoC
 open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR Bridge.Real.NanoL Bridge.Real.NanoA
 
-def srcC : List UInt8 :=
-  "def f (a : UInt64) : UInt64 :=\n  a + 1\ndef m (x : List UInt8) : List UInt8 :=\n  put [] (f (rd x 0) * 2)\n".toUTF8.toList
 def fBodyX : X := apps (.c "HAdd.hAdd" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instAddX, .bv 0, litUX 1]
 def callX : X := apps (.c "NanoTest.f" []) [rdX]
 def mulCX : X := apps (.c "HMul.hMul" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instMulX, callX, litUX 2]

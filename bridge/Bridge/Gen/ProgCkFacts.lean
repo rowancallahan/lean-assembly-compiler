@@ -272,20 +272,6 @@ theorem heads_deq {kf : Nat} {o : List (String × ExprSpec.X × ExprSpec.X)}
     have := auxHead_name ht
     rcases hdn with h1 | h1 <;> rw [h1] at this <;> cases this
 
-/-- **ProgCk0's program-only conjuncts for every program the front end accepts**: for `o' = renameProg o`, at some
-fuels `K kf`: `progOkB kf o'`, `sigFlatB o'`, `kbOkB` and `fragThms`-ok at `closeTab (progHeadsF kf o')`. -/
-theorem emitXs_progCk_facts {src : List UInt8} {o : List (String × ExprSpec.X × ExprSpec.X)}
-    (h : ExprSpec.emitXs src = .ok o) :
-    ∃ K kf, progOkB kf (Close.renameProg o) = true ∧ GenMain.sigFlatB (Close.renameProg o) = true ∧
-      kbOkB (Close.closeTab (progHeadsF kf (Close.renameProg o))) (fragThms kf (Close.renameProg o)) = true ∧
-      (fragThms kf (Close.renameProg o)).all
-        (fun t => t.ok (Close.closeTab (progHeadsF kf (Close.renameProg o))) fragEqs K) = true := by
-  obtain ⟨hnd, hres⟩ := ProgAll.emitXs_names h
-  obtain ⟨kf, hp, hf⟩ := RenProg.emitXs_ren_prog h
-  obtain ⟨K, hK⟩ := ProgAll.progOnly_names (namesOk_ren hnd hres) (RenProg.emitXs_main_ren h)
-    (RenProg.emitXs_sig_res_ren h) hp hf
-  exact ⟨K, kf, close_of_progOnly (heads_deq hres) hK⟩
-
 /-- **the same for all large fuels**: from some `kf0` on, every `kf` has a `K0` from which on every `K` makes the four
 conjuncts true (`progOkB` is monotone in `kf`, `Thm.ok` in `K`; the rest does not read `K`) -/
 theorem emitXs_progCk_facts_ev {src : List UInt8} {o : List (String × ExprSpec.X × ExprSpec.X)}

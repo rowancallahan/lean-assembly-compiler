@@ -296,33 +296,5 @@ theorem lookup_mem {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
     · rename_i hk; cases h; simp at hk; subst hk; simp
     · exact List.mem_cons_of_mem _ (lookup_mem h)
 
-/-- the program check: every def has a signature, a non-reserved name, and a well-formed body -/
-def pwfChk (sig : Sig) (f : Nat) (P : Prog) : Bool :=
-  P.all fun (n, body) => match sig n with
-    | some (ps, r) => !decide (n ∈ Typed.reserved) &&
-        match strip ps.length body with
-        | some b => chk sig f ps.reverse b == some r
-        | none => false
-    | none => false
-
-/-- signatures with all reserved names mapped to `none` -/
-theorem pwfChk_sound {sig : Sig} {f : Nat} {P : Prog} (h : pwfChk sig f P = true)
-    (hres : ∀ {n ps r}, sig n = some (ps, r) → n ∉ Typed.reserved) : PWf sig P where
-  defs := by
-    intro n body hl
-    have hm := lookup_mem hl
-    have := List.all_eq_true.mp h _ hm
-    simp only at this
-    split at this
-    · rename_i ps r hs
-      simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at this
-      obtain ⟨-, hb⟩ := this
-      split at hb
-      · rename_i b hst
-        exact ⟨ps, r, b, hs, hst, chk_sound f (by simpa using hb)⟩
-      · cases hb
-    · cases this
-  sig_res := hres
-  sig_fun := by intro n ps r ps' r' h1 h2; rw [h1] at h2; cases h2; exact ⟨rfl, rfl⟩
 
 end Bridge.Check

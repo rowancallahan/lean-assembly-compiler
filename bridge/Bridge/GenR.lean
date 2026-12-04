@@ -59,9 +59,6 @@ theorem noNC_spine : ∀ {e : X}, noNC e = true → noNC (ExprSpec.spine e).1 = 
     simpa [ExprSpec.spine] using this
   | .bv _, h | .c _ _, h | .nat _, h | .lam _ _, h | .pi _ _, h | .lt _ _ _ _, h => by simpa [ExprSpec.spine] using h
 
-theorem flat_of_base {s : Sh} (h : baseSh s = true) : flatSh s = true := by
-  cases s <;> simp_all [baseSh, flatSh]
-
 theorem primSig_flat {n : String} {ps : List Sh} {res : Sh} (h : Bridge.Real.VType.primSig n = some (ps, res))
     (hn : n ∉ outside) : flatSh res = true := by
   unfold Bridge.Real.VType.primSig at h

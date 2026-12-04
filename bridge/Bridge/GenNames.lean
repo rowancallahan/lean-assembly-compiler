@@ -62,14 +62,6 @@ def InRange (d : Name) (a b : Nat) (L : List Name) : Prop := ∀ n ∈ L, ∃ j,
 theorem InRange.mono {d a b a' b' L} (h : InRange d a b L) (ha : a' ≤ a) (hb : b ≤ b') : InRange d a' b' L :=
   fun n hn => let ⟨j, h1, h2, h3⟩ := h n hn; ⟨j, by omega, by omega, h3⟩
 
-theorem nodup_app {d a b a' b' L L'} (h : L.Nodup ∧ InRange d a b L) (h' : L'.Nodup ∧ InRange d a' b' L')
-    (hab : b ≤ a') : (L ++ L').Nodup := by
-  refine List.nodup_append.2 ⟨h.1, h'.1, fun x hx y hy hxy => ?_⟩
-  subst hxy
-  obtain ⟨j, -, hj, h1⟩ := h.2 x hx
-  obtain ⟨j', hj', -, h2⟩ := h'.2 x hy
-  have := isAt_inj h1 h2; omega
-
 theorem inRange_app {d a b a' b' L L'} (h : InRange d a b L) (h' : InRange d a' b' L') {lo hi : Nat}
     (h1 : lo ≤ a) (h2 : b ≤ hi) (h3 : lo ≤ a') (h4 : b' ≤ hi) : InRange d lo hi (L ++ L') := by
   intro n hn
@@ -193,9 +185,6 @@ theorem splitDots_nodot : ∀ (acc cs : List Char), '.' ∉ cs → splitDots acc
 theorem trName_nodot {s : String} (h : '.' ∉ s.toList) : trName s = .str .anonymous s := by
   unfold trName; rw [splitDots_nodot [] _ h]; simp [trComp, rootStr]
 
-theorem auxName_one (s : String) : auxNameOf? ((Name.str .anonymous s).str "eq") = none := by
-  simp [auxNameOf?, isAuxName]
-
 /-- per def: the aux names are distinct and at that def -/
 theorem auxName_notAux {d : Name} (h : isAuxName d = false) : auxNameOf? (d.str "eq") = none := by
   simp [auxNameOf?, h]
@@ -264,16 +253,6 @@ theorem allNames_nodup' (k : Nat) (o : List (String × X × X)) (hnd : (o.map (�
 
 theorem isAux_one (s : String) : isAuxName (.str .anonymous s) = false := by simp [isAuxName]
 
-theorem defNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (e : String × X × X)
-    (hn : '.' ∉ e.1.toList) : (AN (defEqs sig k e)).Nodup ∧ ∀ m ∈ AN (defEqs sig k e), ∃ j, IsAt (trName e.1) j m :=
-  defNames_spec' sig k e (by rw [trName_nodot hn]; exact isAux_one _)
-
-/-- the dot-free special case -/
-theorem allNames_nodup (k : Nat) (o : List (String × X × X)) (hnd : (o.map (·.1)).Nodup)
-    (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) : (AN (allEqs k o)).Nodup :=
-  allNames_nodup' k o hnd (fun a ha b hb e => by
-      rw [trName_nodot (hdot a ha), trName_nodot (hdot b hb)] at e; simpa using e)
-    (fun e he => by rw [trName_nodot (hdot e he)]; exact isAux_one _)
 
 /-- a key-unique association list returns a member's value -/
 theorem lookup_of_nodup {α β : Type} [BEq α] [LawfulBEq α] :

@@ -3,9 +3,6 @@ namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 
-theorem itm_subst (done : List Expr) (s : Sh) : substB done (inst [] [] (trS s)) = trS s := by
-  rw [inst_nil (k := 0) (GenIte.sc_trS s), GenIte.trS_sub]
-
 def itmSort : Sh → Expr
   | .p _ _ => .sort (.max (.succ .zero) (.succ .zero))
   | _ => .sort AddOne.L1

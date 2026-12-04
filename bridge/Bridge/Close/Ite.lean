@@ -40,9 +40,6 @@ def deqNT : Thm := ⟨nm "deq_nat_eq", [natC, natC], L1, decT (eqBC (beqNatC (.b
   deqNC (.bvar 1) (.bvar 0), instDEqBoolT (beqNatC (.bvar 1) (.bvar 0))⟩
 def deqThms : List Thm := [deqUT, deqNT]
 
-theorem deqUT_stmt : deqUT.stmt = deqStmt u64C beqUC deqUC := rfl
-theorem deqNT_stmt : deqNT.stmt = deqStmt natC beqNatC deqNC := rfl
-
 /-- a `==` node: the condition is `Eq _ (BEq.beq T _ na nb) _`, the emitted instance is `instDecidableEqBool` on
 that same `BEq.beq` term, and the engine types the operands -/
 def deqOk (tab : Tab) (eqs : List (Expr × Expr)) (Γ : List Expr) (K : Nat) (nc nd : Expr) : Bool :=
@@ -113,33 +110,6 @@ theorem deqN_iff {na nb : Expr} (ha : HasTy tab eqs Γ na natC) (hb : HasTy tab 
   have d2' : Denotes M.cval env φ ρ (instDEqBoolT (beqNatC na nb)) X := d2
   exact ⟨fun h => Denotes_functional d1' h ▸ d2', fun h => Denotes_functional d2' h ▸ d1'⟩
 
-/-- **the instance `N` builds denotes what the emitted instance's N-form denotes** (`ntr`'s ite case) -/
-theorem dec_tr {K : Nat} {nc nd : Expr} (h : decOk tab eqs Γ K nc nd = true) {Z : V}
-    (hd : Denotes M.cval env φ ρ (decOf nc nd) Z) : Denotes M.cval env φ ρ nd Z := by
-  simp only [decOk, Bool.or_eq_true, decide_eq_true_eq] at h
-  rcases h with h | h
-  · rwa [h] at hd
-  · unfold deqOk at h
-    split at h
-    · rename_i n us Bo m vs T I na nb tt
-      split at h
-      · rename_i hT
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-        obtain ⟨⟨rfl, h1⟩, h2⟩ := h
-        have e : decOf (.app (.app (.app (.const n us) Bo) (.app (.app (.app (.app (.const m vs) T) I) na) nb)) tt)
-            (instDEqBoolT (beqNatC na nb)) = deqNC na nb := by
-          simp [decOf, deqNC, Engine.apps, hT]
-        rw [e] at hd
-        exact (deqN_iff acc hP hnat htab heqs hthms hΓ (tyOk_sound h1) (tyOk_sound h2) Z).mp hd
-      · rename_i hT
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-        obtain ⟨⟨rfl, h1⟩, h2⟩ := h
-        have e : decOf (.app (.app (.app (.const n us) Bo) (.app (.app (.app (.app (.const m vs) T) I) na) nb)) tt)
-            (instDEqBoolT (beqUC na nb)) = deqUC na nb := by
-          simp [decOf, deqUC, Engine.apps, hT]
-        rw [e] at hd
-        exact (deqU_iff acc hP hnat htab heqs hthms hΓ (tyOk_sound h1) (tyOk_sound h2) Z).mp hd
-    · simp at h
 end
 
 /-! ### the decision term without its own aux defs

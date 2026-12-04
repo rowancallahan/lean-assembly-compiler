@@ -51,18 +51,8 @@ theorem closeTab_pre {ph : List (Name × Head)} {n : Name} {h : Head} (hl : (Gen
   show (Gen.fragPre ++ deqHeads ++ ph).lookup n = some h
   exact Gen.lookup_append_some _ hl
 
-theorem pre_eq : ((Gen.fragPre ++ deqHeads).lookup eqName).map (fun h => h.ps.length) = some 1 := by decide +kernel
 theorem pre_prod : (Gen.fragPre ++ deqHeads).lookup (nm "Prod") = some GenIte.prodHead := by decide +kernel
 theorem pre_prodMk : (Gen.fragPre ++ deqHeads).lookup (nm2 "Prod" "mk") = some GenIte.prodMkHead := by decide +kernel
-
-theorem closeTab_eqName (ph : List (Name × Head)) :
-    (match closeTab ph eqName with | some h => h.ps.length == 1 | none => false) = true := by
-  have e := pre_eq
-  cases hl : (Gen.fragPre ++ deqHeads).lookup eqName with
-  | none => rw [hl] at e; cases e
-  | some h =>
-    rw [hl] at e; simp only [Option.map_some, Option.some.injEq] at e
-    rw [closeTab_pre hl]; simp [e]
 
 theorem closeTab_prod (ph : List (Name × Head)) :
     (closeTab ph (nm "Prod") == some GenIte.prodHead) = true ∧

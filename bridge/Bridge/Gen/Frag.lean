@@ -24,10 +24,6 @@ universe w
 /-! ## the buffer heads (the prelude's `Buf` defs) and the buffer encoding -/
 
 def bufC : Expr := .const (nm "Buf") []
-def bufHeads : List (Name × Head) :=
-  [(nm "Buf", ⟨[], [], .sort (.succ .zero)⟩), (nm "bnew", ⟨[], [], bufC⟩), (nm "bpush", ⟨[], [bufC, u64C], bufC⟩),
-   (nm "bsize", ⟨[], [bufC], u64C⟩), (nm "bget", ⟨[], [bufC, u64C], u64C⟩),
-   (nm "bset", ⟨[], [bufC, u64C, u64C], bufC⟩), (nm "len'", ⟨[], [LU8c], Tiny.natC⟩)]
 
 /-- a buffer as `bpush (… (bpush bnew w₁) …) wₙ` -/
 def encBuf (ws : List UInt64) : Expr :=

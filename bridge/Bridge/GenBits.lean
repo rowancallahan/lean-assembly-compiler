@@ -140,9 +140,6 @@ def thmsBits : List Thm := [brAnd64, brOr64, brShl64, brShr64, shlZero, shlSucc,
   brXor64, brDiv64, brMod64, lxorZL, lxorZR, lxorSS, divSmall, addDivRight, divZero, modZero]
 def thmsB : List Thm := thmsBits ++ thmsG
 
-/-- the stored records are well-typed in `tabB` -/
-theorem thmsBits_ok : thmsBits.all (fun t => t.ok tabB NanoLDen.eqs 40) = true := by decide +kernel
-
 abbrev CB (a b T : Expr) : Prop := Conv tabB NanoLDen.eqs thmsB [] a b T
 
 theorem liftB {a b T : Expr} (c : C a b T) : CB a b T :=

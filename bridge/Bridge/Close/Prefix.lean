@@ -142,14 +142,6 @@ def nokTs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) : Nat 
 section
 variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
 
-theorem deqOk_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {K : Nat} {nc nd : Expr}
-    (hc : avoidC L nc = true) : deqOk tab' eqs Γ K nc nd = deqOk tab eqs Γ K nc nd := by
-  unfold deqOk
-  split
-  · simp only [avoidC, Bool.and_eq_true] at hc
-    rw [tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.1.2, tyOk_ag hag hc.1.2.1.2]
-  · rfl
-
 theorem decX_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {K : Nat} {Lc : List (Expr × Expr)}
     {nc nd td : Expr} (hc : avoidC L nc = true) : decX tab' eqs Γ K Lc nc nd td = decX tab eqs Γ K Lc nc nd td := by
   unfold decX
@@ -157,10 +149,6 @@ theorem decX_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {
   · simp only [avoidC, Bool.and_eq_true] at hc
     rw [tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.2, tyOk_ag hag hc.1.2.1.2, tyOk_ag hag hc.1.2.1.2]
   · rfl
-
-theorem decOk_ag (hag : ∀ n, L n = false → tab' n = tab n) {Γ : List Expr} {K : Nat} {nc nd : Expr}
-    (hc : avoidC L nc = true) : decOk tab' eqs Γ K nc nd = decOk tab eqs Γ K nc nd := by
-  unfold decOk; rw [deqOk_ag hag hc]
 
 theorem nok_ag (hag : ∀ n, L n = false → tab' n = tab n) (sig : String → Option (List Sh × Sh)) (kf K : Nat)
     (d : Name) : ∀ (i : Nat) (Γ : List Sh) (x : X), (∀ e ∈ nokTs sig kf d i Γ x, avoidC L e = true) →
@@ -306,47 +294,8 @@ theorem allSuf_cons {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : St
   | lp => cases hx
   | _ => simp only [allSuf, Bool.and_eq_true]; exact ⟨h, hr⟩
 
-/-- **`allSuf` from the full table**: every non-loop record passes `kindB` at the FULL table and reads nothing of the
-table at a name of its own suffix (deps-first order); a loop group passes `lpB` at its own table (`hlp`) -/
-theorem allSuf_of_full {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {R : List (List Ent)} :
-    ∀ (xs : List RK), (∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf R x = true) →
-      (∀ x S, (x :: S) <:+ xs → x.Av (fun n => (recNames ((x :: S).map RK.toG)).contains n) sig kf) →
-      (∀ x S, (x :: S) <:+ xs → lpAt tabF eqs K sig kf R x S = true) →
-      allSuf tabF eqs K sig kf R xs = true
-  | [], _, _, _ => rfl
-  | x :: xs, hk, hav, hlp => by
-    have hr := allSuf_of_full xs (fun y hy => hk y (List.mem_cons_of_mem _ hy))
-      (fun y S h => hav y S (h.trans (List.suffix_cons _ _))) (fun y S h => hlp y S (h.trans (List.suffix_cons _ _)))
-    cases hx : x.isLp with
-    | false =>
-      refine allSuf_cons hx ?_ hr
-      rw [tabB, kindB_ag (tabOff_ag _ _) (hav x xs (List.suffix_refl _))]
-      exact hk x List.mem_cons_self hx
-    | true =>
-      have h := hlp x xs (List.suffix_refl _)
-      cases x with
-      | lp =>
-        simp only [allSuf, Bool.and_eq_true]
-        exact ⟨h, hr⟩
-      | _ => cases hx
-
 /-! ## deps-first: a name of an earlier record is not in the suffix -/
 
-theorem recNames_append (P S : List (List Ent)) : recNames (P ++ S) = recNames P ++ recNames S := by
-  simp [recNames, List.flatMap_append]
-
-/-- with distinct record names, a name of the prefix `P` (or a name no record has) is off the suffix's table cut -/
-theorem off_suffix {P S : List (List Ent)} (hnd : (recNames (P ++ S)).Nodup) {n : Name}
-    (hn : n ∈ recNames P ∨ n ∉ recNames (P ++ S)) : (recNames S).contains n = false := by
-  rw [recNames_append] at hnd hn
-  cases hc : (recNames S).contains n with
-  | false => rfl
-  | true =>
-    have hm := List.contains_iff_mem.mp hc
-    rcases hn with hn | hn
-    · exact absurd rfl ((List.nodup_append.mp hnd).2.2 n hn n hm)
-    · exact absurd (List.mem_append_right _ hm) hn
 
 /-! ## deps-first lists (naming-independent)
 
@@ -373,42 +322,6 @@ theorem df_append {α : Type} {reads keys : α → List Name} :
       · exact .inl (.inr h)
       · exact .inr h) h2)⟩
 
-/-- **deps-first gives suffix avoidance**: with distinct keys and external names off the keys, no element reads a
-key of its own suffix -/
-theorem df_suffix {α : Type} {reads keys : α → List Name} :
-    ∀ {l : List α} {ext : Name → Prop}, DF ext reads keys l → (l.flatMap keys).Nodup →
-      (∀ n, ext n → n ∉ l.flatMap keys) →
-      ∀ x S, (x :: S) <:+ l → ∀ n ∈ reads x, n ∉ (x :: S).flatMap keys
-  | [], _, _, _, _, x, S, h => by simp at h
-  | y :: l, ext, ⟨h1, h2⟩, hnd, hext, x, S, h => by
-    rw [List.flatMap_cons] at hnd
-    rcases List.suffix_cons_iff.mp h with h | h
-    · cases h
-      intro n hn
-      exact hext n (h1 n hn)
-    · refine df_suffix h2 (List.nodup_append.mp hnd).2.1 (fun n hn hm => ?_) x S h
-      rcases hn with hn | hn
-      · exact hext n hn (by rw [List.flatMap_cons]; exact List.mem_append_right _ hm)
-      · exact (List.nodup_append.mp hnd).2.2 n hn n hm rfl
-
-/-- **`allSuf` with no prefix tables and no order Bool**: full-table `kindB`, a read-set `reads` that bounds what
-`kindB` reads of the table (`hrd`), deps-first order of the records, distinct record names, and external names
-(the prelude's) off the record names -/
-theorem allSuf_of_df {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {R : List (List Ent)} (xs : List RK) (reads : RK → List Name) (ext : Name → Prop)
-    (hk : ∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf R x = true)
-    (hlp : ∀ x S, (x :: S) <:+ xs → lpAt tabF eqs K sig kf R x S = true)
-    (hrd : ∀ x ∈ xs, ∀ L : Name → Bool, (∀ n ∈ reads x, L n = false) → x.Av L sig kf)
-    (hdf : DF ext reads (fun x => gNames x.toG) xs) (hnd : (recNames (xs.map RK.toG)).Nodup)
-    (hext : ∀ n, ext n → n ∉ recNames (xs.map RK.toG)) :
-    allSuf tabF eqs K sig kf R xs = true := by
-  have e : ∀ l : List RK, recNames (l.map RK.toG) = l.flatMap fun x => gNames x.toG := fun l => by
-    simp [recNames, List.flatMap_map]
-  rw [e] at hnd hext
-  refine allSuf_of_full xs hk (fun x S h => hrd x (h.mem List.mem_cons_self) _ fun n hn => ?_) hlp
-  have := df_suffix hdf hnd hext x S h n hn
-  rw [e]
-  simpa using this
 
 /-! ## the read-set of a record -/
 
@@ -474,16 +387,6 @@ theorem RK.av_of_reads {sig : String → Option (List Sh × Sh)} {kf : Nat} {L :
     exact ⟨deqAv_of fun n hn => g n (.inr (.inl hn)), g _ (.inl rfl), avoidC_of_cnsts fun n hn => g n (.inr (.inr hn))⟩
   | .lp .., _ => trivial
 
-/-- **`allSuf` from full-table `kindB` and the deps-first order of the records' read-sets** -/
-theorem allSuf_of_order {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {R : List (List Ent)} (xs : List RK) (ext : Name → Prop)
-    (hk : ∀ x ∈ xs, x.isLp = false → kindB tabF eqs K sig kf R x = true)
-    (hlp : ∀ x S, (x :: S) <:+ xs → lpAt tabF eqs K sig kf R x S = true)
-    (hdf : DF ext (RK.reads sig kf) (fun x => gNames x.toG) xs) (hnd : (recNames (xs.map RK.toG)).Nodup)
-    (hext : ∀ n, ext n → n ∉ recNames (xs.map RK.toG)) :
-    allSuf tabF eqs K sig kf R xs = true :=
-  allSuf_of_df xs (RK.reads sig kf) ext hk hlp (fun x _ _ h => x.av_of_reads h) hdf hnd hext
-
 /-! ## `dedupRK` keeps deps-first order -/
 
 /-- the fold step of `dedupRK` (a record whose group is already present is dropped) -/
@@ -495,44 +398,6 @@ theorem dedupRK_eq (xs : List RK) : dedupRK xs = xs.foldl ddStep [] := rfl
 theorem df_single {α : Type} {ext : Name → Prop} {reads keys : α → List Name} {x : α} (h : ∀ n ∈ reads x, ext n) :
     DF ext reads keys [x] := ⟨h, trivial⟩
 
-theorem dd_df {ext : Name → Prop} {reads : RK → List Name} :
-    ∀ (rest pre acc : List RK),
-      DF ext reads (fun x => gNames x.toG) acc →
-      DF (fun n => ext n ∨ n ∈ pre.flatMap fun x => gNames x.toG) reads (fun x => gNames x.toG) rest →
-      (∀ y ∈ pre, ∃ z ∈ acc, z.toG = y.toG) →
-      DF ext reads (fun x => gNames x.toG) (rest.foldl ddStep acc)
-  | [], _, _, hacc, _, _ => hacc
-  | x :: rest, pre, acc, hacc, ⟨hx, hr⟩, hw => by
-    simp only [List.foldl_cons]
-    have hr' : DF (fun n => ext n ∨ n ∈ (pre ++ [x]).flatMap fun x => gNames x.toG) reads (fun x => gNames x.toG) rest :=
-      df_mono (fun n h => by
-        rcases h with (h | h) | h
-        · exact .inl h
-        · exact .inr (by rw [List.flatMap_append]; exact List.mem_append_left _ h)
-        · exact .inr (by rw [List.flatMap_append]; exact List.mem_append_right _ (by simpa using h))) hr
-    unfold ddStep
-    split
-    · rename_i hd
-      obtain ⟨z, hz, hzk⟩ := List.any_eq_true.mp hd
-      refine dd_df rest (pre ++ [x]) acc hacc hr' (fun y hy => ?_)
-      rcases List.mem_append.mp hy with hy | hy
-      · exact hw y hy
-      · simp only [List.mem_singleton] at hy; subst hy; exact ⟨z, hz, of_decide_eq_true hzk⟩
-    · refine dd_df rest (pre ++ [x]) (acc ++ [x]) (df_append hacc (df_single fun n hn => ?_)) hr' (fun y hy => ?_)
-      · rcases hx n hn with h | h
-        · exact .inl h
-        · obtain ⟨y, hy, hny⟩ := List.mem_flatMap.mp h
-          obtain ⟨z, hz, hzk⟩ := hw y hy
-          exact .inr (List.mem_flatMap.mpr ⟨z, hz, by rw [hzk]; exact hny⟩)
-      · rcases List.mem_append.mp hy with hy | hy
-        · obtain ⟨z, hz, e⟩ := hw y hy; exact ⟨z, List.mem_append_left _ hz, e⟩
-        · simp only [List.mem_singleton] at hy; subst hy; exact ⟨y, by simp, rfl⟩
-
-/-- **`dedupRK` keeps deps-first order** (it drops only records whose group is already present) -/
-theorem df_dedupRK {ext : Name → Prop} {reads : RK → List Name} {xs : List RK}
-    (hdf : DF ext reads (fun x => gNames x.toG) xs) : DF ext reads (fun x => gNames x.toG) (dedupRK xs) := by
-  rw [dedupRK_eq]
-  exact dd_df xs [] [] trivial (df_mono (fun n h => .inl h) hdf) (fun y hy => by simp at hy)
 
 
 /-! ## (a), (b): what the normal form and `nok` read, by position
@@ -737,12 +602,6 @@ theorem chkArgs_heads {Γ : List Expr} : ∀ (k : Nat) (ps : List Name) (us : Li
   | _ + 1, _, _, [], _ :: _, _, h | _ + 1, _, _, _ :: _, [], _, h => by simp [chkArgs] at h
 end
 
-theorem tyOk_heads {Γ : List Expr} {k : Nat} {e S : Expr} (h : Engine.tyOk tab eqs Γ k e S = true) :
-    ∀ n ∈ cnsts e, tab n ≠ none := by
-  unfold Engine.tyOk at h
-  split at h
-  · rename_i T hT; exact infer_heads k e T hT
-  · cases h
 end
 
 /-! ### (b) what `nok` reads -/

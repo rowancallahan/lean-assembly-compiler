@@ -105,10 +105,6 @@ def thmIn (R : List (List Ent)) (t : Thm) : Bool :=
 def defIn (R : List (List Ent)) (n : Name) (T v : Expr) : Bool :=
   R.any fun g => g.any fun | .d k T' v' _ => k == n && T' == T && v' == v | .t .. => false
 
-def freshB (pre : Array Declaration) (ns : List Name) : Bool :=
-  let sk := (Cached.streamSkels pre.toList).map Cached.skelName
-  ns.all fun n => !sk.contains n
-
 /-- the prelude stores `Prod.casesOn` and `pcases_mk` at the types the ι-step reads -/
 def preCasesB (pre : Array Declaration) : Bool :=
   pre.any (fun | .defnDecl cv _ _ => cv.name == nm2 "Prod" "casesOn" && cv.levelParams == pcN &&

@@ -103,17 +103,4 @@ theorem goodN_inhS : ∀ s : Sh, ∀ n ∈ consts (inhS s), goodN n = true
     · exact goodN_inhS a n h
     · exact goodN_inhS b n h
 
-theorem inhS_tyOk (ph : List (Name × Head)) (s : Sh) :
-    ∃ K0, ∀ K, K0 ≤ K → Engine.tyOk (closeTab ph) Gen.fragEqs [] K (inhS s) (trS s) = true := by
-  refine ⟨nI s, fun K hK => ?_⟩
-  exact Bridge.Gen.InferN.tyOk_tab_local (tab := closeTab []) (inhS_tab0 s K hK)
-    fun n hn => by
-      have hn' := goodN_inhS s n hn
-      simp only [goodN, Bool.and_eq_true, Bool.not_eq_true'] at hn'
-      obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hn'.2
-      show List.lookup n ((Gen.fragPre ++ deqHeads) ++ ph) = List.lookup n ((Gen.fragPre ++ deqHeads) ++ [])
-      have h1 := List.lookup_append (l₁ := Gen.fragPre ++ deqHeads) (l₂ := ph) (k := n)
-      have h2 := List.lookup_append (l₁ := Gen.fragPre ++ deqHeads) (l₂ := []) (k := n)
-      rw [h1, h2, hv]; rfl
-
 end Bridge.Close.P

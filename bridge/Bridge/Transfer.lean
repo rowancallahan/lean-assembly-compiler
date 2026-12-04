@@ -188,10 +188,4 @@ theorem tele1 {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {
     {A x : V} (hA : Denotes M.cval env φ ρ T A) (hx : x ∈ˢ A) : Tele M φ ρ [(T, m)] (push x ρ) :=
   .cons hA hx .nil
 
-theorem tele2 {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {T1 T2 : Expr} {m1 m2 : BinderMeta}
-    {A1 A2 x y : V} (h1 : Denotes M.cval env φ ρ T1 A1) (hx : x ∈ˢ A1)
-    (h2 : Denotes M.cval env φ (push x ρ) T2 A2) (hy : y ∈ˢ A2) :
-    Tele M φ ρ [(T1, m1), (T2, m2)] (push y (push x ρ)) :=
-  .cons h1 hx (.cons h2 hy .nil)
-
 end Bridge

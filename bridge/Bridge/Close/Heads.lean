@@ -55,8 +55,6 @@ theorem pd_key ps res b n en hint : (RK.pd ps res b n en hint).key = n := by sim
 theorem aux_key t k hint : (RK.aux t k hint).key = k := by simp [RK.key, RK.toG, Ent.name]
 theorem cs_key envTs A B S rhs a0 b0 k n hint : (RK.cs envTs A B S rhs a0 b0 k n hint).key = k := by
   simp [RK.key, RK.toG, Ent.name]
-theorem it_key (s : Sh) : (RK.it s).key = (nm "ite_lt").str (shN s) := by
-  simp [RK.key, RK.toG, iteRecs, iteThms, iteLtT, Ent.name]
 
 theorem auxName_ne {n k : Name} (h : Gen.auxName? n = some k) : k ≠ .anonymous := by
   unfold Gen.auxName? auxNameOf? at h

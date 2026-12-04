@@ -37,9 +37,6 @@ theorem GP_tr : ∀ x, GP (tr x)
   | .lt _ t v b => by simp only [tr, GP_app, GP_lam]; exact ⟨⟨GP_tr t, GP_tr b⟩, GP_tr v⟩
   | .nat k => GP_lit k
 
-theorem ecl_tr (x : X) : ecl (tr x) = true := (GP_tr x).1
-theorem lfE_tr (x : X) : lf (tr x) = true := (GP_tr x).2.1
-theorem letFree_tr (x : X) : letFree (tr x) = true := (GP_tr x).2.2
 
 theorem GP_trS (s : Sh) : GP (trS s) := GP_tr _
 theorem ecl_trS (s : Sh) : ecl (trS s) = true := (GP_trS s).1
@@ -134,9 +131,6 @@ theorem GP_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : GP (N d i Γ x) := by
       · rw [GP_apps]; exact ⟨GP_const.2 rfl, GP_bvarsE _⟩
   case case9 => rename_i ih2 ih1; rw [GP_app]; exact ⟨ih2, ih1⟩
 
-theorem ecl_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : ecl (N d i Γ x) = true := (GP_N d i Γ x).1
-theorem lfE_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : lf (N d i Γ x) = true := (GP_N d i Γ x).2.1
-theorem letFree_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : letFree (N d i Γ x) = true := (GP_N d i Γ x).2.2
 
 /-- scope of the normal form, from the emitter's `XOK` -/
 theorem wfk_N {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {x : X} {s : Sh}

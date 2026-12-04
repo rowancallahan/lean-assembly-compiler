@@ -6,7 +6,6 @@ import Bridge.Real.NanoL
 namespace Bridge.Real.NanoA
 open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR Bridge.Real.NanoL
 
-def srcA : List UInt8 := "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 * 3 + 7)\n".toUTF8.toList
 def instAddX : X := apps (.c "instHAdd" [0]) [ExprSpec.U, .c "instAddUInt64" []]
 def instMulX : X := apps (.c "instHMul" [0]) [ExprSpec.U, .c "instMulUInt64" []]
 def mulX : X := apps (.c "HMul.hMul" [0, 0, 0]) [ExprSpec.U, ExprSpec.U, ExprSpec.U, instMulX, rdX, litUX 3]

@@ -64,27 +64,6 @@ theorem mapM_ren {D : List String} {rec rec' : List Sh → X → Option Sh}
     obtain ⟨s, hs, ss', hss, rfl⟩ := hx
     exact ⟨s, h _ _ _ hs, ss', mapM_ren h Γ hss, rfl⟩
 
-/-- the generic arm of `xshApp` -/
-theorem xshApp_gen {sig : String → Option (List Sh × Sh)} {rec : List Sh → X → Option Sh} {Γ : List Sh}
-    {n : String} {ls : List Nat} {as : List X} (hn : n ∉ resNames) :
-    xshApp sig rec Γ (apps (.c n ls) as) = if ls = [] then
-        (match sig n with
-        | some (ps, res) => if as.mapM (rec Γ) = some ps then some res else none
-        | none => match primSig n with
-          | some (ps, res) => if as.mapM (rec Γ) = some ps then some res else none
-          | none => none) else none := by
-  have hb : n ∉ VType.binNames := fun h => hn (by simp [resNames, h])
-  simp only [xshApp, Bridge.Real.NanoTiny.spine_c]
-  split
-  all_goals first
-    | (exfalso; simp_all [resNames, VType.binNames]; done)
-    | skip
-  rename_i _ n' ls' as' _ _ _ _ _ _ _ heq
-  simp only [Prod.mk.injEq, X.c.injEq] at heq
-  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
-  simp only [binInst_none hb]
-  rfl
-
 
 theorem apps_append_one (f : X) (as : List X) (a : X) : apps f (as ++ [a]) = .app (apps f as) a := by
   induction as generalizing f with

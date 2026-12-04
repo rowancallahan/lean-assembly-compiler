@@ -359,12 +359,6 @@ def natList (ks ws : List Nat) (da : DefA) : List Nat :=
   let gs := (NumSpec.colD ks ws da).1
   let u := NumSpec.markD 1 gs da
   (List.range (da.nslots + 1)).filter fun s => gs.any (·.vs.contains s) && !u.contains s
-theorem natList_eq (ks ws : List Nat) (da : DefA) (s : Nat) (hs : s ≤ da.nslots) :
-    (natList ks ws da).contains s = NumSpec.slotNat ks ws da s := by
-  have hr : s ∈ List.range (da.nslots + 1) := List.mem_range.2 (by omega)
-  simp only [natList, NumSpec.slotNat]
-  rw [Bool.eq_iff_iff, List.contains_iff_mem, List.mem_filter]
-  simp [hr]
 
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=

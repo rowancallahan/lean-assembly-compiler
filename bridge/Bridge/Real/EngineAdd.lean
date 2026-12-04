@@ -67,28 +67,6 @@ theorem eqsOk : EqsOk M [opEq] := by
     φ ρ .nil dY hX
   rw [← this]; exact dY
 
-/-- **Step 3a through the engine.** -/
-theorem addOne' (φ : LevelParam → Nat) (ρ : BVarIdx → V) (v : Nat) :
-    Denotes M.cval env φ ρ (.app (.const fN []) (.lit (.natVal v))) (natV M φ (v + 1)) := by
-  have ht := tabOk acc hnat R M hP
-  have he := eqsOk acc hnat R M hP
-  have hx := Tiny.natV_mem M hnat φ ρ v
-  have hm : MemL M φ [natC] [natV M φ v] := .cons (Tiny.nat_den M hnat φ) hx .nil
-  -- the two sides of e1, e2 denote (engine), then transfer
-  have hΓ := hm.gamma (ρ := ρ)
-  have tyP : HasTy tab [opEq] [natC] (plus (.bvar 0)) natC := infer_sound 40 _ _ (by decide +kernel)
-  obtain ⟨P, _, dP, -, -⟩ := sound hP hnat ht he hΓ tyP
-  have dF : Denotes M.cval env φ (pushAll [natV M φ v].reverse ρ) (.app (.const fN []) (.bvar 0))
-      (app (M.cval fN φ) (natV M φ v)) :=
-    .app ((ht fN ⟨[], [natC], natC⟩ (by decide +kernel)).den φ _ [] rfl) .bvar
-  have k1 := etransfer acc hP hnat ht he (Ts := [natC]) R.e1 (by decide) (by decide)
-    (infer_sound 40 _ _ (by decide +kernel)) (infer_sound 40 _ _ (by decide +kernel)) tyP φ ρ hm dF dP
-  have k2 := etransfer acc hP hnat ht he (Ts := [natC]) R.e2 (by decide) (by decide)
-    (infer_sound 40 _ _ (by decide +kernel)) tyP (infer_sound 40 _ _ (by decide +kernel)) φ ρ hm dP
-    (.app (Tiny.succ_den M hnat φ _) .bvar)
-  have := Denotes.app ((ht fN ⟨[], [natC], natC⟩ (by decide +kernel)).den φ ρ [] rfl) (Tiny.lit_den M hnat φ ρ v)
-  change Denotes _ _ _ _ _ (app (M.cval fN φ) (natV M φ v)) at this
-  rw [k1, k2] at this; exact this
 end
 
 end Bridge.Real.EngineAdd

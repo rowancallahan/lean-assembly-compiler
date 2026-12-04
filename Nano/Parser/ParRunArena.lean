@@ -151,21 +151,5 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
                        | (subst hm; simp [RN.tag] at h8; done)
                        | (rcases hm with hm | hm <;> (subst hm; simp [RN.tag] at h8)))))
 
-/-- `CallInv` along every run from the initial configuration -/
-theorem callInv_reach {toks : List Tok} : ∀ {c d : List Frame × St}, Star c d → Star ([.defs], init toks) c → CallInv c.2 → CallInv d.2 := by
-  intro c d h
-  induction h with
-  | refl => exact fun _ hi => hi
-  | @step c c1 d hs _ ih =>
-    intro hr hi
-    obtain ⟨fs, st⟩ := c
-    cases fs with
-    | nil => simp [stepS] at hs
-    | cons f rest =>
-      obtain ⟨k, st', h1, rfl⟩ := stepS_some.mp hs
-      exact ih (hr.trans (.step hs (.refl _))) (stepF_callInv (wf_star hr) h1 hi)
-
-theorem callInv_star {toks : List Tok} {fs : List Frame} {st : St} (h : Star ([.defs], init toks) (fs, st)) : CallInv st :=
-  callInv_reach h (.refl _) (fun m hm => by simp [init] at hm)
 
 end ParRun

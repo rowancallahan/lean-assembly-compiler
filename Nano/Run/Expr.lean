@@ -144,7 +144,6 @@ def binT (op : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 
 def binL (op : Nat) : Nat := if op = 9 then 8 else 5
 theorem binT_len (op : Nat) : (binT op).length = binL op := by
   unfold binT binG binL; split <;> rfl
-theorem binL_ge (op : Nat) : 5 ≤ binL op ∧ binL op ≤ 8 := by unfold binL; split <;> omega
 /-- t1 after BIN: the popped top, or the guard bit for op 9 -/
 def bin6 (op : Nat) (y : UInt64) : UInt64 := if op = 9 then aluf 7 (aluf 9 y y) (aluf 9 y y) else y
 
@@ -203,16 +202,6 @@ theorem bin_run9 {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x 31).toNat +
   by_cases a6 : r = 6
   · subst a6; rfl
   simp only [a5, a6, if_false]
-
-/-- BIN's run, any op (`binL op` steps; t0/top := `binR op`, t1 := `bin6 op`) -/
-theorem bin_run {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63) :
-    run C (binL op) (pc, s) = some (pc + binL op,
-      ⟨upd (upd (upd (upd s.x 6 (bin6 op (s.m (s.x 31).toNat))) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
-          (binR op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
-       upd s.m ((s.x 31).toNat + 8) (binR op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
-  by_cases h : op = 9
-  · subst h; exact bin_run9 s hC hlt
-  · rw [binT_ne h] at hC; simp only [binL, bin6, binR, h, if_false]; exact bin_run5 s hC hlt
 
 /-- ISIZE / LEN (g32 p = 1, 3): push t4 (the input length) -/
 def lenT (tgt q : Nat) : List J := pushA tgt q 29

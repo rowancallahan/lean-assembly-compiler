@@ -90,10 +90,6 @@ theorem AL_replicate {Γ : List Sh} {x : X} (h : AOK sig Γ x) : ∀ n, AL sig �
   | 0 => AL_nil Γ
   | n + 1 => AL_cons h (AL_replicate h n)
 
-theorem AL_aok {Γ : List Sh} {xs : List X} (h : AL sig Γ xs) {x : X} (hx : x ∈ xs) : AOK sig Γ x := by
-  obtain ⟨k, h⟩ := h
-  exact ⟨k, fun k' hk => h k' hk x hx⟩
-
 theorem AOK_leaf {Γ : List Sh} {x : X} (h : ∀ k, annOk sig k Γ x = true) : AOK sig Γ x := ⟨0, fun k _ => h k⟩
 
 theorem AOK_apps {Γ : List Sh} {n : String} (ls : List Nat) (h1 : n ≠ "Prod.casesOn") (h2 : n ≠ "ite")
@@ -609,24 +605,6 @@ theorem emitXs_ann {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
   exact annTable he hlen hnd hres
 
-/-- the same, unfolded: every entry's body, for every `ps`/`b` it strips to -/
-theorem emitXs_ann' {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∃ k, ∀ kf, k ≤ kf → ∀ e ∈ o, ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b →
-      (annOk (sigOf o) kf ps.reverse b = true ∨
-        ∃ ls Mo fi z T s, b = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) ∧
-          annOk (sigOf o) kf ps.reverse z = true ∧ annOk (sigOf o) kf (.nt :: ps.reverse) s = true) := by
-  obtain ⟨k, hk⟩ := emitXs_ann h
-  refine ⟨k, fun kf hkf e he ps res b h1 h2 => ?_⟩
-  have := hk kf hkf e he
-  simp only [entryAnn, h1, h2, bodyAnn, Bool.or_eq_true] at this
-  rcases this with h | h
-  · exact .inl h
-  · right
-    split at h
-    · rename_i ls Mo fi z T s
-      exact ⟨ls, Mo, fi, z, T, s, rfl, by simpa using h⟩
-    · cases h
-
 theorem beq_xsh_mono {sig : String → Option (List Sh × Sh)} {k k' : Nat} {Γ : List Sh} {x : X} {s : Sh}
     (h : (xsh sig k Γ x == some s) = true) (hk : k ≤ k') : (xsh sig k' Γ x == some s) = true := by
   simpa using xsh_le (by simpa using h) k' hk
@@ -654,11 +632,3 @@ theorem progOkB_mono {o : List (String × X × X)} {k k' : Nat} (h : Gen.progOkB
       obtain ⟨⟨⟨⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, b5⟩, b6⟩, b7⟩, b8⟩ := hb
       exact ⟨⟨⟨⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, beq_xsh_mono b5 hk⟩, beq_xsh_mono b6 hk⟩, b7⟩, b8⟩
     · cases hb
-
-/-- **E1 with the program check**: one fuel serves `progOkB`, `sigFlatB` and the annotation check -/
-theorem emitXs_ann_prog {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
-    (hmain : sigOf o "m" = some ([.ls], .ls)) :
-    ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true ∧ ∀ e ∈ o, entryAnn (sigOf o) kf e = true := by
-  obtain ⟨k1, hp, hf⟩ := progOk_emitXs h hmain
-  obtain ⟨k2, hk2⟩ := emitXs_ann h
-  exact ⟨max k1 k2, progOkB_mono hp (by omega), hf, hk2 _ (by omega)⟩

@@ -39,12 +39,6 @@ theorem wfk_lamV (Ts : List Expr) {r : Expr} (hT : ∀ T ∈ Ts, EngineLam.wfk 0
 theorem wfk_piV' (Ts : List Expr) {S : Expr} (hT : ∀ T ∈ Ts, EngineLam.wfk 0 T = true)
     (hS : EngineLam.wfk 0 S = true) : EngineLam.wfk 0 (piV Ts S) = true := wfk_piV Ts hT hS
 
-theorem ecl_stmt (t : Thm) (hT : ∀ T ∈ t.Ts, ecl T = true) (hS : ecl t.S = true)
-    (hl : ecl t.lhs = true) (hr : ecl t.rhs = true) (hu : lcl t.u = true) : ecl t.stmt = true := by
-  unfold Thm.stmt
-  refine ecl_piV _ hT ?_
-  simp [eqE, ecl, hS, hl, hr, hu]
-
 theorem wfk_piV_aux : ∀ (Ts : List Expr) {B : Expr} (k : Nat), (∀ T ∈ Ts, EngineLam.wfk 0 T = true) →
     EngineLam.wfk (k + Ts.length) B = true → EngineLam.wfk k (piV Ts B) = true
   | [], _, k, _, hr => by simpa [piV, piN] using hr
@@ -53,13 +47,5 @@ theorem wfk_piV_aux : ∀ (Ts : List Expr) {B : Expr} (k : Nat), (∀ T ∈ Ts, 
       (by simpa [Nat.add_assoc, Nat.add_comm 1] using hr)
     show (EngineLam.wfk k T && EngineLam.wfk (k + 1) (piV Ts B)) = true
     rw [wfk_mono (Nat.zero_le k) (hT T List.mem_cons_self), ih]; rfl
-
-theorem wfk_stmt (t : Thm) (hT : ∀ T ∈ t.Ts, EngineLam.wfk 0 T = true)
-    (hS : EngineLam.wfk t.Ts.length t.S = true)
-    (hl : EngineLam.wfk t.Ts.length t.lhs = true) (hr : EngineLam.wfk t.Ts.length t.rhs = true) :
-    EngineLam.wfk 0 t.stmt = true := by
-  unfold Thm.stmt
-  refine wfk_piV_aux _ 0 hT ?_
-  simp [eqE, EngineLam.wfk, hS, hl, hr]
 
 end Bridge.Close

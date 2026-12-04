@@ -103,21 +103,4 @@ theorem aux_eq_true {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
     refine ⟨_, .app (.app (.app dE dS) dL) dR, pt, ?_⟩
     rw [he]; exact pt_mem_eqv_self _
 
-/-- **theorem step**: a fresh non-table constant whose closed type is inhabited at every `φ` extends the model -/
-theorem extend_thm (M : Model V env) (c : ConstantInfo)
-    (hfresh : env.find? c.name = none) (hnp : ∀ tbl, c ≠ .projInfo tbl)
-    (hF : c.name ≠ falseName) (hE : c.name ≠ eqName)
-    (hw : EngineLam.wfk 0 c.toConstantVal.type = true) (hi : ∀ φ ρ, Inhab M φ ρ c.toConstantVal.type) :
-    ∃ M' : Model V (ext env c), ∀ n, n ≠ c.name → M'.cval n = M.cval n := by
-  let ρ0 : BVarIdx → V := fun _ => empty
-  let X : (LevelParam → Nat) → V := fun φ => Classical.choose (Classical.choose_spec (hi φ ρ0)).2
-  have hX : ∀ φ ρ, ∃ T, Denotes (upd M.cval c.name X) (ext env c) φ ρ c.toConstantVal.type T ∧ X φ ∈ˢ T := by
-    intro φ ρ
-    obtain ⟨hT, hy⟩ := Classical.choose_spec (hi φ ρ0)
-    exact ⟨_, den_ext hfresh hnp X (EngineLam.den_move hw (fun i hi => absurd hi (Nat.not_lt_zero i)) hT),
-      Classical.choose_spec hy⟩
-  refine ⟨Model.extend M c hfresh hnp hF hE X hX, fun n hn => ?_⟩
-  have hb : (n == c.name) = false := by simpa [beq_iff_eq] using hn
-  simp [Model.extend_cval, upd, hb]
-
 end Bridge.Close

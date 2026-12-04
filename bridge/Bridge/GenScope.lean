@@ -100,17 +100,6 @@ theorem sc_N_apps (d : Name) (Γ : List Sh) (m : Nat) (n : String) (ls : List Na
     simp only [sc, Bool.and_eq_true]
     exact ⟨ih as hn h2 (fun b hb => ha b (by simp [hb])) _, ha a (by simp) _⟩
 
-theorem sc_decOf {n : Nat} {a b : Expr} (ha : sc n a = true) (hb : sc n b = true) : sc n (decOf a b) = true := by
-  unfold decOf
-  split
-  · rename_i na nb h1 h2 h3 h4 h5 h6 h7 h8
-    simp only [sc, Bool.and_eq_true] at ha hb ⊢
-    simp_all
-  · rename_i T na nb h1 h2 h3 h4 h5 h6 h7
-    simp only [sc, Bool.and_eq_true] at ha hb ⊢
-    simp_all
-  · exact hb
-
 theorem sc_N_shTy (d : Name) (m : Nat) (Γ : List Sh) : ∀ (s : Sh) (i : Nat), sc m (N d i Γ (shTy s)) = true
   | .uw, i | .nt, i | .bf, i => by simp [shTy, N, sc, ExprSpec.U]
   | .ls, i => by

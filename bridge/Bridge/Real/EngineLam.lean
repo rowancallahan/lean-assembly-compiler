@@ -111,66 +111,6 @@ def Reg1 (φ : LevelParam → Nat) : Expr → Prop
   | _ => True
 
 
-/-- **binder data is irrelevant once every binder is in regime 1**: such a term denotes what its
-binder-data-erased form (`resetMeta`, all `.never`) denotes, and conversely -/
-theorem den_reset : ∀ {e : Expr} {k : Nat} {ρ : BVarIdx → V} {Y : V}, wfk k e = true → Reg1 φ e →
-    (Denotes cval env φ ρ e Y ↔ Denotes cval env φ ρ e.resetMeta Y)
-  | .bvar _, _, _, _, _, _ => by simp [Expr.resetMeta]
-  | .sort _, _, _, _, _, _ => by simp [Expr.resetMeta]
-  | .const _ _, _, _, _, _, _ => by simp [Expr.resetMeta]
-  | .lit _, _, _, _, _, _ => by simp [Expr.resetMeta]
-  | .app f a, k, ρ, Y, hw, hr => by
-    simp only [wfk, Bool.and_eq_true] at hw
-    simp only [Expr.resetMeta]
-    constructor
-    · intro h; cases h with
-      | app hf ha => exact .app ((den_reset hw.1 hr.1).mp hf) ((den_reset hw.2 hr.2).mp ha)
-    · intro h; cases h with
-      | app hf ha => exact .app ((den_reset hw.1 hr.1).mpr hf) ((den_reset hw.2 hr.2).mpr ha)
-  | .lam t b m, k, ρ, Y, hw, hr => by
-    simp only [wfk, Bool.and_eq_true] at hw
-    simp only [Expr.resetMeta]
-    obtain ⟨h1, h2, h3⟩ := hr
-    constructor
-    · intro h; cases h with
-      | lam hA hF hP =>
-        rw [lamR_pos h3, ← lamR_pos (v := regime φ (⟨.never⟩ : BinderMeta).pw) (by rw [regime_never]; exact Nat.one_ne_zero)]
-        exact .lam ((den_reset hw.1 h1).mp hA) (fun x hx => (den_reset hw.2 h2).mp (hF x hx))
-          (fun h0 => by rw [regime_never] at h0; exact absurd h0 Nat.one_ne_zero)
-    · intro h; cases h with
-      | lam hA hF hP =>
-        rw [lamR_pos (by rw [regime_never]; exact Nat.one_ne_zero), ← lamR_pos h3]
-        exact .lam ((den_reset hw.1 h1).mpr hA) (fun x hx => (den_reset hw.2 h2).mpr (hF x hx))
-          (fun h0 => absurd h0 h3)
-  | .forallE t b m, k, ρ, Y, hw, hr => by
-    simp only [wfk, Bool.and_eq_true] at hw
-    simp only [Expr.resetMeta]
-    obtain ⟨h1, h2, h3⟩ := hr
-    constructor
-    · intro h; cases h with
-      | pi hA hB hP =>
-        rw [piR_pos h3, ← piR_pos (v := regime φ (⟨.never⟩ : BinderMeta).pw) (by rw [regime_never]; exact Nat.one_ne_zero)]
-        exact .pi ((den_reset hw.1 h1).mp hA) (fun x hx => (den_reset hw.2 h2).mp (hB x hx))
-          (fun h0 => by rw [regime_never] at h0; exact absurd h0 Nat.one_ne_zero)
-    · intro h; cases h with
-      | pi hA hB hP =>
-        rw [piR_pos (by rw [regime_never]; exact Nat.one_ne_zero), ← piR_pos h3]
-        exact .pi ((den_reset hw.1 h1).mpr hA) (fun x hx => (den_reset hw.2 h2).mpr (hB x hx))
-          (fun h0 => absurd h0 h3)
-  | .proj s i e, k, ρ, Y, hw, hr => by
-    simp only [wfk] at hw
-    simp only [Expr.resetMeta]
-    constructor
-    · intro h; cases h with
-      | proj_table ht h => exact .proj_table ht ((den_reset hw hr).mp h)
-      | proj_fst ht h => exact .proj_fst ht ((den_reset hw hr).mp h)
-      | proj_snd ht h => exact .proj_snd ht ((den_reset hw hr).mp h)
-    · intro h; cases h with
-      | proj_table ht h => exact .proj_table ht ((den_reset hw hr).mpr h)
-      | proj_fst ht h => exact .proj_fst ht ((den_reset hw hr).mpr h)
-      | proj_snd ht h => exact .proj_snd ht ((den_reset hw hr).mpr h)
-  | .fvar _ _, _, _, _, hw, _ => by simp [wfk] at hw
-  | .letE _ _ _, _, _, _, hw, _ => by simp [wfk] at hw
 end
 
 end Bridge.Real.EngineLam

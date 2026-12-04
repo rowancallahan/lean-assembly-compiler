@@ -18,9 +18,6 @@ theorem u42_4 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
   rw [← hR]; unfold u42; rw [hg]; zeta_only; unfold u65; zeta_only
   rw [if_neg (kne (show ((4 : UInt64) == 3) = false from rfl)), if_pos (keq (show ((4 : UInt64) == 4) = true from rfl))]
 
-theorem u15_zero (x : Buf) : u15 x 0 = 0 := by
-  unfold u15; rw [if_pos (keq (show ((0 : UInt64) == 0) = true from rfl))]
-
 theorem w2_eq1 (p : Bool) : (w2 p == 1) = p := by cases p <;> rfl
 theorem w2_eq2 (p : Bool) : (w2 p == 2) = false := by cases p <;> rfl
 

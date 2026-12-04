@@ -101,9 +101,6 @@ theorem iteCond_AT (sig : String → Option (List Sh × Sh)) (kf : Nat) (Γ : Li
   · cases h
 
 
-theorem mapM_some' {f : X → Option Sh} : ∀ {as : List X} {ps : List Sh}, as.mapM f = some ps →
-    ∀ a ∈ as, ∃ s, f a = some s := NokC.mapM_some
-
 theorem AT_app_case {sig : String → Option (List Sh × Sh)} (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
     {kf k : Nat} (hk : k + 1 ≤ kf) {Γ : List Sh} {e : X} {s : Sh}
     (rec : ∀ (Γ : List Sh) (y : X) (s' : Sh), xsh sig k Γ y = some s' → GenR.noNC y = true → AT sig kf Γ y)

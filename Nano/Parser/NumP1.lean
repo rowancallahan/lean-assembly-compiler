@@ -6,8 +6,6 @@ open Templates (NB NBL)
 
 def w2 (b : Bool) : UInt64 := if b then 1 else 0
 
-theorem w2_lt (b : Bool) : w2 b = u (if b then 1 else 0) := by cases b <;> rfl
-
 /-- a binding record: the flags, the slot, the count -/
 def encR (r : Nat × List Bool) : List UInt64 := r.2.map w2 ++ [u r.1, u r.2.length]
 def encB (bs : List (Nat × List Bool)) : List UInt64 := bs.flatMap encR
@@ -92,9 +90,6 @@ theorem u18_succ (n : Nat) (b : Buf) (t q : UInt64) : u18 (n + 1) b t q =
       else if q - s < m then bget b (t - 2 - m + (q - s))
       else u18 n b (t - 2 - m) q := rfl
 
-theorem w2_getD (ws : List Bool) (k : Nat) (hk : k < ws.length) : (ws.map w2).getD k 0 = w2 (ws.getD k false) := by
-  simp [List.getD_eq_getElem?_getD, hk]
-
 theorem getD_app_right (l1 l2 : Buf) (k : Nat) : (l1 ++ l2).getD (l1.length + k) 0 = l2.getD k 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
 
@@ -104,8 +99,6 @@ theorem encR_cnt (r : Nat × List Bool) : (encR r).getD (r.2.length + 1) 0 = u r
   simp [encR, List.getD_eq_getElem?_getD, List.getElem?_append_right]
 theorem encR_flag (r : Nat × List Bool) {k : Nat} (hk : k < r.2.length) : (encR r).getD k 0 = w2 (r.2.getD k false) := by
   simp [encR, List.getD_eq_getElem?_getD, List.getElem?_append_left (show k < (r.2.map w2).length by simpa using hk), hk]
-
-theorem w2_ne3 (v : Bool) : w2 v ≠ 3 := by cases v <;> decide
 
 theorem u18_ok : ∀ (n : Nat) (bs : List (Nat × List Bool)) (b : Buf) (q : Nat), encB bs <+: b → b.length < 2 ^ 64 →
     q < 2 ^ 64 → (∀ r ∈ bs, r.1 < 2 ^ 64) →

@@ -90,14 +90,4 @@ inductive SC.Ex (c : Cfg) : SC → St → Res → Prop
       SC.Ex c body s2 (.jmp .head s3) → SC.Ex c (.loop test dec z body) s3 r →
       SC.Ex c (.loop test dec z body) s r
 
-theorem runL_append (c : Cfg) (l₁ l₂ : List I) (s : St) :
-    runL c (l₁ ++ l₂) s = (runL c l₁ s).bind (runL c l₂) := by
-  induction l₁ generalizing s with
-  | nil => rfl
-  | cons i l ih =>
-    simp only [List.cons_append, runL]
-    cases i.run c s with
-    | none => rfl
-    | some s' => exact ih s'
-
 end Nano.V2B

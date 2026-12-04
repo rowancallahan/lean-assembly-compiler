@@ -76,11 +76,6 @@ theorem chkArgs_tab_local :
   | _ + 1, _, _, [], _ :: _, _, h, _ | _ + 1, _, _, _ :: _, [], _, h, _ => by simp [chkArgs] at h
 end
 
-theorem inf_tab_local {e T : Expr} (h : Inf tab eqs Γ e T) (hl : ∀ n ∈ consts e, tab' n = tab n) :
-    Inf tab' eqs Γ e T := by
-  obtain ⟨K0, hK⟩ := h
-  exact ⟨K0, fun K hK' => infer_tab_local K e T (hK K hK') hl⟩
-
 theorem tyOk_tab_local {k : Nat} {e S : Expr} (h : tyOk tab eqs Γ k e S = true)
     (hl : ∀ n ∈ consts e, tab' n = tab n) : tyOk tab' eqs Γ k e S = true := by
   unfold tyOk at h ⊢
@@ -116,59 +111,12 @@ def cOf : X → List (String × List Nat)
 /-- the constants `decOf` can introduce -/
 def decOfNames : List Name := [nm2 "deq" "u64", nm2 "deq" "nat"]
 
-theorem consts_tr : ∀ (x : X) (n : Name), n ∈ consts (tr x) → ∃ m ls, (m, ls) ∈ cOf x ∧ n = trName m
-  | .bv _, n, h => by simp [tr, consts] at h
-  | .nat _, n, h => by simp [tr, consts] at h
-  | .c m ls, n, h => by simp [tr, consts] at h; exact ⟨m, ls, by simp [cOf], h⟩
-  | .app f a, n, h => by
-    simp only [tr, consts, List.mem_append] at h
-    rcases h with h | h
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr f n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr a n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-  | .lam f a, n, h => by
-    simp only [tr, consts, List.mem_append] at h
-    rcases h with h | h
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr f n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr a n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-  | .pi f a, n, h => by
-    simp only [tr, consts, List.mem_append] at h
-    rcases h with h | h
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr f n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr a n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-  | .lt _ t v b, n, h => by
-    simp only [tr, consts, List.mem_append] at h
-    rcases h with (h | h) | h
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr t n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr b n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr v n h; exact ⟨m, ls, by simp [cOf, h1], h2⟩
-
 theorem consts_apps : ∀ (l : List Expr) (f : Expr), consts (Engine.apps f l) = consts f ++ l.flatMap consts
   | [], f => by simp [Engine.apps]
   | b :: l, f => by
     show consts (Engine.apps (.app f b) l) = _
     rw [consts_apps l]; simp [consts, List.append_assoc]
 
-theorem consts_bvarsE : ∀ n, (bvarsE n).flatMap consts = []
-  | 0 => rfl
-  | n + 1 => by simp [bvarsE, consts, consts_bvarsE n]
-
-theorem consts_decOf (nc nd : Expr) :
-    ∀ n ∈ consts (decOf nc nd), n ∈ consts nc ∨ n ∈ consts nd ∨ n ∈ decOfNames := by
-  intro n hn
-  unfold decOf at hn
-  split at hn
-  · simp only [consts, List.mem_append] at hn ⊢
-    rcases hn with (h | h) | h <;> simp [h]
-  · rename_i T
-    simp only [consts, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hn ⊢
-    rcases hn with (h | h) | h
-    · right; right; unfold decOfNames; simp only [List.mem_cons, List.not_mem_nil, or_false]
-      split at h
-      · simp [h]
-      · simp [h]
-    · simp [h]
-    · simp [h]
-  · exact .inr (.inl hn)
 
 /-- the disjunction of `consts_N` -/
 def PN (d : Name) (i : Nat) (x : X) (n : Name) : Prop :=
@@ -195,72 +143,6 @@ theorem N_app (d : Name) (i : Nat) (Γ : List Sh) (f a : X) :
     | (right; right; rename_i heq; injection heq with h1 h2; exact ⟨_, _, _, _, _, h1⟩)
     | (left; rename_i heq; injection heq with h1 h2; subst h1 h2; rfl)
 
-theorem consts_N_aux (d : Name) : ∀ (m : Nat) (i : Nat) (Γ : List Sh) (x : X), size x < m → ∀ n ∈ consts (N d i Γ x),
-    (∃ m ls, (m, ls) ∈ cOf x ∧ n = trName m) ∨ n = trName "ite" ∨ (∃ j, i ≤ j ∧ j < i + size x ∧ IsAt d j n) ∨
-      n ∈ decOfNames := by
-  intro m
-  induction m with
-  | zero => intro i Γ x hx; exact absurd hx (Nat.not_lt_zero _)
-  | succ m ih =>
-  intro i Γ x hx n h
-  match x with
-  | .bv _ => simp [N, consts] at h
-  | .nat _ => simp [N, consts] at h
-  | .c m ls => simp [N, consts] at h; exact .inl ⟨m, ls, by simp [cOf], h⟩
-  | .lam t b =>
-    simp only [N, consts, List.mem_append] at h
-    rcases h with h | h
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr t n h; exact .inl ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr b n h; exact .inl ⟨m, ls, by simp [cOf, h1], h2⟩
-  | .pi t b =>
-    simp only [N, consts, List.mem_append] at h
-    rcases h with h | h
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr t n h; exact .inl ⟨m, ls, by simp [cOf, h1], h2⟩
-    · obtain ⟨m, ls, h1, h2⟩ := consts_tr b n h; exact .inl ⟨m, ls, by simp [cOf, h1], h2⟩
-  | .lt nd t v b =>
-    simp only [N, consts_apps, consts, List.mem_append, List.flatMap_append, consts_bvarsE,
-      List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_singleton, List.not_mem_nil, false_or] at h
-    rcases h with h | h
-    · exact .inr (.inr (.inl ⟨i, Nat.le_refl _, by simp only [size]; omega, .inl h⟩))
-    · have := ih (i + 1 + size t) Γ v (by simp only [size] at hx; omega) n h
-      refine PN.lift this (by omega) (by simp only [size]; omega) ?_
-      intro p hp; simp [cOf, hp]
-  | .app f a =>
-    rcases N_app d i Γ f a with hx' | ⟨ls, A, B, Mo, v, t1, t2, b, rfl, rfl⟩ | ⟨ls, T, c, dd, t, rfl⟩
-    · rw [hx'] at h
-      simp only [consts, List.mem_append] at h
-      rcases h with h | h
-      · exact PN.lift (ih _ Γ f (by simp only [size] at hx; omega) n h) (by omega) (by simp only [size]; omega)
-          (by intro p hp; simp [cOf, hp])
-      · exact PN.lift (ih _ Γ a (by simp only [size] at hx; omega) n h) (by omega) (by simp only [size]; omega)
-          (by intro p hp; simp [cOf, hp])
-    · simp only [N, consts_apps, consts, List.mem_append, List.flatMap_append, consts_bvarsE,
-        List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_singleton, List.not_mem_nil, false_or] at h
-      rcases h with h | h
-      · exact .inr (.inr (.inl ⟨i, Nat.le_refl _, by simp only [size]; omega, .inl h⟩))
-      · refine PN.lift (ih _ Γ v (by simp only [size] at hx; omega) n h) (by omega) (by simp only [size]; omega) ?_
-        intro p hp; simp [cOf, hp]
-    · simp only [N, consts_apps, consts, List.mem_append, consts_bvarsE,
-        List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_singleton] at h
-      have hc : ∀ p, p ∈ cOf c → p ∈ cOf ((((((X.c "ite" ls).app T).app c).app dd).app t).app a) := by
-        intro p hp; simp [cOf, hp]
-      have hd : ∀ p, p ∈ cOf dd → p ∈ cOf ((((((X.c "ite" ls).app T).app c).app dd).app t).app a) := by
-        intro p hp; simp [cOf, hp]
-      rcases h with h | h | h | h | h | h
-      · exact .inr (.inl h)
-      · obtain ⟨m, ls', h1, h2⟩ := consts_tr T n h; exact .inl ⟨m, ls', by simp [cOf, h1], h2⟩
-      · exact PN.lift (ih _ Γ c (by simp only [size] at hx; omega) n h) (by omega) (by simp only [size]; omega) hc
-      · rcases consts_decOf _ _ n h with h | h | h
-        · exact PN.lift (ih _ Γ c (by simp only [size] at hx; omega) n h) (by omega) (by simp only [size]; omega) hc
-        · exact PN.lift (ih _ Γ dd (by simp only [size] at hx; omega) n h) (by omega) (by simp only [size]; omega) hd
-        · exact .inr (.inr (.inr h))
-      · exact .inr (.inr (.inl ⟨i, Nat.le_refl _, by simp only [size]; omega, .inr (.inl h)⟩))
-      · exact .inr (.inr (.inl ⟨i, Nat.le_refl _, by simp only [size]; omega, .inr (.inr h)⟩))
-
-theorem consts_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : ∀ n ∈ consts (N d i Γ x),
-    (∃ m ls, (m, ls) ∈ cOf x ∧ n = trName m) ∨ n = trName "ite" ∨ (∃ j, i ≤ j ∧ j < i + size x ∧ IsAt d j n) ∨
-      n ∈ decOfNames :=
-  consts_N_aux d (size x + 1) i Γ x (Nat.lt_succ_self _)
 
 end norm
 

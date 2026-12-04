@@ -6,7 +6,6 @@ import Bridge.Real.NanoC
 namespace Bridge.Real.NanoN
 open ExprSpec Bridge.Real.NanoTiny Bridge.Real.NanoR Bridge.Real.NanoL Bridge.Real.NanoA
 
-def srcN : List UInt8 := "def m (x : List UInt8) : List UInt8 :=\n  put [] (len x)\n".toUTF8.toList
 def lenX : X := apps (.c "len" []) [.bv 0]
 def bodyNX : X := apps (.c "put" []) [nilX, lenX]
 def oN : List (String × X × X) := [("m", .pi LU8 LU8, .lam LU8 bodyNX)]

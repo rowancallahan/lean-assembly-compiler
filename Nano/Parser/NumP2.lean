@@ -255,9 +255,6 @@ theorem l_zip {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W A B t ts a2 c}
   · simp only [show (ok == 1) = false by simpa using hok, Bool.false_eq_true, if_false]
     exact hQ _ (show u 0 ≠ 1 by decide)
 
-theorem k_ne {k j : Nat} (hk : k < 16) (hj : j < 16) (h : k ≠ j) : ((u k : UInt64) == u j) = false := by
-  rw [ueq (by omega) (by omega)]; simp [h]
-
 theorem encB_prefix {bs0 bs : List (Nat × List Bool)} (h : bs0 <+: bs) : encB bs0 <+: encB bs := by
   obtain ⟨r, rfl⟩ := h; simp [encB]
 

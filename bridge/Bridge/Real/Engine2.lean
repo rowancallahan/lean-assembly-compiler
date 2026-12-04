@@ -63,12 +63,6 @@ theorem headSem_defn {ds : Array Declaration}
     HeadSem M n h := by
   obtain ⟨v, hint, hm⟩ := hmem; exact headSem_rec acc M hm rfl hh
 
-theorem headSem_thm {ds : Array Declaration}
-    (acc : Stores ds env) (M : Model V env) {n : Name} {h : Head}
-    (hmem : ∃ v, Declaration.thmDecl ⟨n, h.ps, piV h.Ts h.B⟩ v ∈ ds) (hh : headSc h = true) :
-    HeadSem M n h := by
-  obtain ⟨v, hm⟩ := hmem; exact headSem_rec acc M hm rfl hh
-
 def natHead : Head := ⟨[], [], .sort (.succ .zero)⟩
 def zeroHead : Head := ⟨[], [], Tiny.natC⟩
 def succHead : Head := ⟨[], [Tiny.natC], Tiny.natC⟩

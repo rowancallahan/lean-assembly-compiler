@@ -138,23 +138,4 @@ theorem Model.extend_params {env : Env} (M : Model V env) (hP : CvalParams M) (c
     simp only [hb, Bool.false_eq_true, ite_false]
     exact hP n ci hf ψ₁ ψ₂ hp
 
-/-- **δ-faithful definition step**: if, in the old model, the value `v` denotes `X φ` and the type denotes some
-`T ∋ X φ`, then the extension stores `c` with `cval c = X`, and the value still denotes `cval c` in the new model.
-So a definition added this way means its stored value. -/
-theorem Model.extend_defn {env : Env} (M : Model V env) (c : ConstantInfo)
-    (hfresh : env.find? c.name = none) (hnp : ∀ tbl, c ≠ .projInfo tbl)
-    (hF : c.name ≠ falseName) (hE : c.name ≠ eqName) (X : (LevelParam → Nat) → V) (v : Expr)
-    (hv : ∀ φ ρ, Denotes M.cval env φ ρ v (X φ))
-    (hT : ∀ φ ρ, ∃ T, Denotes M.cval env φ ρ c.toConstantVal.type T ∧ X φ ∈ˢ T) :
-    ∃ M' : Model V (ext env c), M'.cval c.name = X ∧ (∀ n, n ≠ c.name → M'.cval n = M.cval n) ∧
-      ∀ φ ρ, Denotes M'.cval (ext env c) φ ρ v (M'.cval c.name φ) := by
-  have hX : ∀ φ ρ, ∃ T, Denotes (upd M.cval c.name X) (ext env c) φ ρ c.toConstantVal.type T ∧ X φ ∈ˢ T :=
-    fun φ ρ => (hT φ ρ).elim fun T h => ⟨T, den_ext hfresh hnp X h.1, h.2⟩
-  refine ⟨Model.extend M c hfresh hnp hF hE X hX, by simp [Model.extend_cval, upd], fun n hn => ?_,
-    fun φ ρ => ?_⟩
-  · have hb : (n == c.name) = false := by simpa [beq_iff_eq] using hn
-    simp [Model.extend_cval, upd, hb]
-  · have e : (Model.extend M c hfresh hnp hF hE X hX).cval c.name = X := by simp [Model.extend_cval, upd]
-    rw [e]; exact den_ext hfresh hnp X (hv φ ρ)
-
 end Bridge.Close
