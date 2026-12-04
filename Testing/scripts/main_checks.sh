@@ -81,7 +81,7 @@ s_close_e2e() {
 }
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
-  ( cd Main && lake -f lakefile-arm.toml build JointCloseDM && lake -f lakefile-arm.toml env leanchecker --fresh JointCloseDM )
+  ( cd Main && lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM && lake -f lakefile-arm.toml --packages=lake-packages-arm.json env leanchecker --fresh JointCloseDM )
   echo "JointCloseDM build + leanchecker --fresh: exit 0"
 }
 s_root() {

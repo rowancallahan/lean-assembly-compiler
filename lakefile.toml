@@ -6,7 +6,7 @@ moreLeanArgs = ["--tstack=400000", "--threads=2"]
 [[lean_lib]]
 name = "Spec"
 # Spec/ARM/* import the ARM models, which this project does not have: Arm/apc builds Spec.ARM.DeepMind; Spec/ARM/Sail.lean is
-# intentionally not built until the Sail ARM definitions are updated (owner, 2026-12-04; model at tag sail-arm-frozen)
+# intentionally not built until the Sail ARM definitions are updated (owner, 2026-12-04; model: Testing/notes/ARCHIVE.md)
 globs = ["Spec.Alloc", "Spec.ArrCode", "Spec.Code", "Spec.Encode", "Spec.Implements1", "Spec.Loader", "Spec.Machines", "Spec.Riscv", "Spec.RiscvMachine", "Spec.Top", "Spec.Tree", "Spec.Ty"]
 
 # the self-hosted nano compiler C (Nano/{Lexer,Parser,Ownership,Codegen,Run,SelfHost,Main,Tests}: source and proof together per stage, Main/REVIEW.lean): THE compiler of this repo

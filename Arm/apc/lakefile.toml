@@ -14,7 +14,7 @@ globs = ["Nano.Base.Compiler.Iface", "Nano.Base.Compiler.Logic", "Nano.Base.Comp
   "Nano.Base.Compiler.Frame", "Nano.Base.Compiler.MOp", "Nano.Base.Compiler.AllocSpec"]
 
 # the Apc.* middle-layer files that Blocks import (compiler #1's ARM instance `apc` and its examples were removed in
-# consolidation, 2026-12-04; git tag compiler1-final)
+# consolidation, 2026-12-04; Testing/notes/ARCHIVE.md)
 [[lean_lib]]
 name = "Apc"
 globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]
