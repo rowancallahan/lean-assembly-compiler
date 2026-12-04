@@ -5,6 +5,17 @@
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
 "Needs" = what the compiler lacks today (see `Testing/notes/ARRAYS.md` for the current language).
 
+## DESIGN DECISIONS (owner, 2026-12-04)
+* Keep the hand-proved lexer / desugar / parser (no parser-certificate approach).
+* Keep proving down to the real ISA models (Sail RISC-V, DeepMind ARM).
+* Keep the con-leche meaning link.
+* The ~20:1 proof:code ratio is acceptable: organize rather than shrink aggressively.
+* No big design changes now.
+
+LATER:
+* A reusable proof-by-enumeration gadget and a shared simulation/refinement framework (see Testing/notes/ABSTRACT_SURVEY.md when it lands).
+* Grow nano's features and use them in the parser to shrink the self-hosting proof, keeping self-hosting at every step.
+
 ## CONSOLIDATION PHASE (owner, 2026-12-03): STOP adding, cut down first
 The project expanded too far. Until the owner says otherwise:
 - SIMPLIFY ONLY. Keep the headline theorem statements and the definitions they mention unchanged. Every step must pass the MAIN CHECKS (headline theorems + std axioms + leanchecker; self-hosting; light fuzz; front-end comparison), with the same speed or better.
