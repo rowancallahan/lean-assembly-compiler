@@ -1,22 +1,10 @@
-# Proof/CertArm — meaning certificate of the ARM translator `rv2arm` (GENERATED)
+# SelfHost/CertArm — the ARM translator `rv2arm` as Lean defs (GENERATED)
 
-Everything here except this file is written by `Testing/nano/v2self/cert/gen_cert.py` from
-`Testing/nano/v2self/arm/rv2arm.lean`. Do not edit by hand; regenerate.
+`Src.lean` is written by `Testing/nano/v2self/cert/gen_cert.py` (target `arm`) from
+`Testing/nano/v2self/arm/rv2arm.lean` (comments stripped, namespace `RA`). Do not edit by hand; regenerate.
+`Nano/Run/ArmRA.lean` imports it to prove `rv2arm` correct on Gen's words (`armOK` blocks); that is on the
+DeepMind ARM headline's path. `Testing/nano/v2self/arm/test_arm.sh` checks that `Src.lean` matches the current text.
 
-| file | contents |
-|---|---|
-| `Src.lean` | `rv2arm` source as Lean defs (namespace `RA`, comments stripped) |
-| `PC.lean` | reference parse of `self_S_input.txt`: `b<i>`/`d<i>` (`Nd`/`DefA`), list `PC.all` |
-| `OutSpec.lean` | word-level (`UInt64`) shadows `q`, `e0`, … of the output-building defs, with `<f>_map` (low bytes = the `RA` def) |
-| `Specs.lean` | `Spec<i>`: per-def specification (`Ref (F args) (enc (RA.f args))`), `Cert.call_<i>` call rules, `specs inp` |
-| `Defs0..3.lean` | `ok_<i>`: def `i` meets `Spec<i>`, given the specs of the defs it calls (`Good`) |
-| `All.lean` | `all_ok` (every def meets its spec), `sem_rv2arm` (`Sem κC PC.all inp` refines `RA` on the whole program) |
-
-Where it sits: the ARM instance of the same certificate method as `Proof/Cert` (RISC-V compiler C), reusing
-`Cert.Tac`/`Cert.Asm`. `Machine/ArmRA.lean` imports `Src` to prove `rv2arm` correct on Gen's words (`armOK` blocks).
-
-Decision: certify the *source text* of `rv2arm` by evaluating its parsed program, so the translator that is run is the
-one proved, with no hand-written model; chunked into `Defs0..3` to keep each file's elaboration small.
-
-Check: `lake build Nano.SelfHost.CertArm.All`. Assumption: `inp.length < 2^64`. Limit: covers `rv2arm` as written; any
-edit to its source needs regeneration.
+The meaning certificate `CertArm.sem_rv2arm` (PC, OutSpec, Specs, Defs0..3, All: the nano meaning of rv2arm's text
+refines `RA.m`) is not used by any headline theorem and was moved off the main line (consolidation, 2026-12-04; git
+tag `certarm-final`). Regenerate it with the four commands at the top of gen_cert.py.
