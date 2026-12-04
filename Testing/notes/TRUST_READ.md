@@ -5,8 +5,8 @@ Measured on keep_round1_trim @ 81a9d816 (statements identical to green), 2026-12
 
 ## Method
 Roots: the TYPE of `Joint.nano_theorem` (Main/ package) and the TYPE of `NanoMain.C_correctLO : CompileCorrect riscv
-compileC` (root package, the RISC-V instance). ARM (`nano_theorem_dm`, Main/JointCloseDM.lean) is NOT measured: the
-DeepMind checkout (`../deps/code-verification`) is absent here; rerun on S5 with the same script.
+compileC` (root package, the RISC-V instance). ARM: the TYPE of `JointCloseDM.nano_theorem_dm` (Main/JointCloseDM.lean,
+the DeepMind instance), measured on S5 (it needs the DeepMind checkout `../deps/code-verification`); see "ARM (DeepMind)".
 Closure: for every constant reached add the constants of its type; for definitions / opaques / instances also those of
 the value; for inductives their constructors, recursor and mutual block (constructor types give the field types); for
 theorems the TYPE only, never the proof. `Expr.proj` counts its structure. Lines are Lean's declaration ranges
@@ -18,6 +18,8 @@ Testing/scripts/trust_closure.sh Main "Joint" "Joint.nano_theorem" "" a_main.tsv
 Testing/scripts/trust_closure.sh Main "Joint Nano.Main.NoCapCore" "Joint.nano_theorem NanoMain.NoCap'" "ExprSpec.NoCap" b_main.tsv
 Testing/scripts/trust_closure.sh . "Nano.Main.RvTop" "NanoMain.C_correctLO" "" a_rv.tsv
 Testing/scripts/trust_closure.sh . "Nano.Main.RvTop" "NanoMain.C_correctLO" "NanoMain.compileC" c_rv.tsv
+# ARM, on S5 (ARM=1 uses lake -f lakefile-arm.toml --packages=lake-packages-arm.json):
+ARM=1 Testing/scripts/trust_closure.sh Main "JointCloseDM" "JointCloseDM.nano_theorem_dm" "NanoMain.compileNano" dm.tsv
 python3 Testing/scripts/trust_report.py stmt.json a_main.tsv c_rv.tsv --md stmt.md
 ```
 Each TSV row: name, kind, module, first/last line, `t`/`v` (reached through a type / only through a definition body),
@@ -27,11 +29,12 @@ the parent it was first reached from (so `why is X here` is a parent chain).
 
 | run | core (Init/Std) | con-leche | Sail RV (LeanRV64D + Sail) | DeepMind | OURS constants | OURS files | OURS lines |
 |---|---:|---:|---:|---|---:|---:|---:|
-| (a) nano_theorem + C_correctLO, as is | 2,151 | 2,880 | 5,171 (4,993 + 178) | not run | 2,348 | 89 | 6,395 |
-| (b) as (a), NoCap' for NoCap | 2,151 | 2,880 | 5,171 | not run | 2,349 | 90 | 6,399 |
-| (a) without compileC's body (the reading list below) | 2,149 | 2,880 | 5,171 | not run | 1,529 | 65 | 2,660 |
+| (a) nano_theorem + C_correctLO, as is | 2,151 | 2,880 | 5,171 (4,993 + 178) | — | 2,348 | 89 | 6,395 |
+| (b) as (a), NoCap' for NoCap | 2,151 | 2,880 | 5,171 | — | 2,349 | 90 | 6,399 |
+| (a) without compileC's body (the reading list below) | 2,149 | 2,880 | 5,171 | — | 1,529 | 65 | 2,660 |
 | nano_theorem alone | 1,730 | 2,880 | 0 | — | 1,510 | 62 | 2,588 |
 | C_correctLO alone | 1,939 | 0 | 5,171 | — | 1,473 | 36 | 4,803 |
+| ARM: nano_theorem_dm, without compileNano's body (S5) | 1,866 | 2,880 | — | 826 | 1,522 | 67 | 2,631 |
 
 ## Findings
 1. **The NoCap' swap removes nothing (b).** (b) only adds `NoCap'` (4 lines); nothing drops out. ParSpec and Sem stay:
@@ -57,6 +60,18 @@ the parent it was first reached from (so `why is X here` is a parent chain).
 6. **con-leche (2,880 constants)** comes from `EmittedModel` / `MainDenotes` (its Expr, Env, Model, Denotes) and from
    `PreOk`'s use of its declaration format; it is external (pinned rev) and counted only.
 7. **Sail RV (5,171)** comes from `Proven.Top.riscv` (Spec/RiscvMachine.lean); counted only.
+
+## ARM (DeepMind)
+Measured on S5 from the TYPE of `JointCloseDM.nano_theorem_dm` (`Joint.nano_theorem_loaded` on `Proven.Top.armDM` with
+`compileNano`), without expanding `compileNano`'s body: core 1,866 | con-leche 2,880 | DeepMind 826 constants, all
+`Arm64.Trusted.ISA.*` (external, counted only) | OURS 1,522 constants / 67 files / 2,631 declaration lines.
+- 62 of the 65 RV statement files (the reading list below) are shared with ARM.
+- RV only: Nano/Main/RvTop.lean, Spec/Riscv.lean, Spec/RiscvMachine.lean.
+- ARM only: Spec/Loader.lean 31 lines, Spec/ARM/DeepMind.lean 29, Main/JointCloseDM.lean 15, Nano/Main/NativeNano.lean 2,
+  Arm/apc/Blocks/ArmDMRelease.lean 2 (79 lines in all). The loader contract (`LoaderMaps`, Spec/Loader) is the extra
+  thing an ARM reader must trust.
+- Compiler body: Nano/Codegen/JArm.lean and JArmTop.lean are the only ARM-specific files of `compileNano`'s body; as with
+  `compileC`, it is what the theorem proves correct and need not be trusted.
 
 ## Reading list (OUR declarations for (a) without compileC's body; files by depth from the roots, source order)
 Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "lines" includes the docstring.

@@ -6,7 +6,8 @@ import json, os, sys, collections
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BUCKETS = [('core', ('Init', 'Std', 'Lean')), ('con-leche', ('ConLeche',)), ('sail-rv', ('LeanRV64D', 'Sail')),
-           ('deepmind', ('Armv', 'DeepMind', 'Arm.Model')), ('ours', ('Nano', 'Spec', 'Bridge', 'Joint', 'Arm'))]
+           ('deepmind', ('Arm64',)),
+           ('ours', ('Nano', 'Spec', 'Bridge', 'Joint', 'JointCloseDM', 'Arm', 'Blocks', 'Apc'))]
 
 def bucket(mod):
     for b, ps in BUCKETS:
@@ -15,7 +16,7 @@ def bucket(mod):
 
 def path(mod):
     rel = mod.replace('.', '/') + '.lean'
-    for base in ('', 'bridge/', 'Main/'):
+    for base in ('', 'bridge/', 'Main/', 'Arm/apc/'):
         if os.path.exists(os.path.join(R, base + rel)): return base + rel
     raise SystemExit(f'no file for {mod}')
 
