@@ -1,7 +1,7 @@
 # Nano/Base/Riscv — the RISC-V (Sail RV64) side
 
 Between the Sail RV64 model (`Lean_RV64D`, `../deps/sail-riscv-lean-435`) and the RISC-V headline
-(`Nano/Main/RvTop.lean` `C_correctLO`). Compiler #1's RISC-V compilers and examples are at git tag `compiler1-final`.
+(`Nano/Main/RvTop.lean` `C_correctLO`). Compiler #1's RISC-V compilers and examples: Testing/notes/ARCHIVE.md.
 
 | folder | role |
 |---|---|

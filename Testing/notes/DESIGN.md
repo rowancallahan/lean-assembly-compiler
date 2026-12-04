@@ -2,7 +2,7 @@
 
 Current docs in this folder: STATUS.md (where things are), ROADMAP.md (owner's rules and plan), TRUST.md (what the
 theorems rest on), MODEL_PROVENANCE.md (machine models; read by release_check.sh and bigbox/verify.sh, so it stays
-here), CONSOLIDATION.md (size baseline + reorganization plan), CRUFT_SWEEP.md (consolidation phase, for owner review),
+here), CONSOLIDATION.md (size baseline + reorganization plan), ARCHIVE.md (removed pieces + recovery), CRUFT_SWEEP.md (consolidation phase, for owner review),
 this file. SIMPLIFY_AUDIT.md arrives with the keep_round1_simplify merge. Testing/TRUST.md (outside this folder) is the
 trust statement of the main theorem.
 

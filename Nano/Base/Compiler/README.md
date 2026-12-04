@@ -1,6 +1,6 @@
 # Nano/Base/Compiler — machine interface and model-free middle-layer lemmas
 
-What remains of compiler #1's middle layer (the rest is at git tag `compiler1-final`): the parts `Nano/Run` and
+What remains of compiler #1's middle layer (the rest: Testing/notes/ARCHIVE.md): the parts `Nano/Run` and
 `Arm/apc/Blocks` build on. No Sail model imported; namespaces `Proven.Mach`, `Proven`.
 
 | file | contents |

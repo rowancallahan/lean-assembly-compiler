@@ -242,8 +242,7 @@ orientation, not further cutting (no proof golfing, no module moves; lemma organ
 | 4e4fddec | moved-note pointers in 6 scripts (not in `.lean` comments: see DESIGN.md's archive rule) | 0 | generated --check |
 | fe285ad5 | orientation READMEs: root (+ MAP of the headline), Main, Nano, Nano/Base(+Compiler, Riscv), Nano/Parser, Nano/Run, bridge, bridge/Bridge/{Gen,Close}, Testing, Arm, Arm/apc | 0 | — |
 
-Recovery tags (local; pushing tags was refused by the session proxy): `certarm-final` = bea547ab, `compiler1-final` =
-d39dadcc, `sail-arm-frozen` = f1b60189.
+Recovery: ARCHIVE.md (owner: no git tags; one row per removed piece with the last commit containing it).
 
 ### 3.1 Size after the trims, in buckets (keep_round1_trim, same method as §1)
 

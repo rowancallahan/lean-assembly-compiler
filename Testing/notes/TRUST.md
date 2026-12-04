@@ -8,7 +8,7 @@ unverified C compiler — but their details are not guaranteed and should be tak
 | target | model | how it becomes Lean | caveats |
 |---|---|---|---|
 | RISC-V | official Sail RISC-V (sail-riscv) | Sail's Lean backend | backend marked **HIGHLY EXPERIMENTAL** by Sail (0.19/0.20); not a tagged release (commits in MODEL_PROVENANCE.md) |
-| ARM (Sail; REMOVED from the main line 2026-12-04, tag `sail-arm-frozen`; `Spec/ARM/Sail.lean` kept, not built) | official Arm-derived Sail ARMv9.4-A (sail-arm) | Sail's Lean backend + patch + partition | same experimental backend; hand-pinned EL3/MMU-off configuration (not reset-reached); sp not claimed (temporary exception) |
+| ARM (Sail; REMOVED from the main line 2026-12-04, ARCHIVE.md; `Spec/ARM/Sail.lean` kept, not built) | official Arm-derived Sail ARMv9.4-A (sail-arm) | Sail's Lean backend + patch + partition | same experimental backend; hand-pinned EL3/MMU-off configuration (not reset-reached); sp not claimed (temporary exception) |
 | ARM (DeepMind) | DeepMind arm64 Lean model | written in Lean by its authors | third-party model, not Arm's; coverage of what we use only |
 | x86-64 (planned) | Sail x86 translated from ACL2 x86isa | ACL2 → Sail translator → Sail Lean backend | community/translated, two generation steps, possibly incomplete or out of sync with current Sail |
 
@@ -50,9 +50,9 @@ repeated here.
 | `Joint.nano_theorem`, `nano_correct`, `nano_close` (+ `_loaded`; helpers `joint_gen*`, `joint_close`, `nano_close_ck*`) | Main/Joint.lean | Testing/TRUST.md; `main_checks.sh` axiom step |
 | `Joint.nano_correct_lean` | Main/JointLean.lean | same |
 | `JointCloseDM.nano_theorem_dm`, `nano_correct_dm`, `joint_close_dm` | Main/JointCloseDM.lean | Main/lakefile-arm.toml roots |
-| `JointCloseSail.*` (Sail ARM) | removed from the main line 2026-12-04 (owner F2); tag `sail-arm-frozen` | gated last at keep_round1_backend-divxor @ 051035f0 |
+| `JointCloseSail.*` (Sail ARM) | removed from the main line 2026-12-04 (owner F2); ARCHIVE.md | gated last at keep_round1_backend-divxor @ 051035f0 |
 | `NanoMain.C_correctLO`, `C_runsO`, `C_runs`, `self_correct_C`, `self_runs_C`, `shiftInv`, `Cert.sem_C`, `AuditSpace.spaceC_ex1_eq` | Nano/Main/REVIEW.lean (imports RvTop, SelfC, RunsTopO, Cert.All, MainShift4, Tests.AuditSpace) | Testing/scripts/review_axioms.txt |
-| `Proven.*` compiler-#1 theorems (69) | removed from the main line 2026-12-04 (owner F3); tag `compiler1-final` | no longer pinned (statement_check.sh removed) |
+| `Proven.*` compiler-#1 theorems (69) | removed from the main line 2026-12-04 (owner F3); ARCHIVE.md | no longer pinned (statement_check.sh removed) |
 | `Spec/` | Spec/*.lean | Spec/FROZEN.sha256 |
 
 ## Trusted definitions the headline statements mention

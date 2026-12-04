@@ -7,8 +7,7 @@ AArch64 for the nano compiler C. The ARM proof is against DeepMind's AArch64 mod
   `C_correct_native_release_armDM` (Blocks/ArmDMRelease.lean), which `Main/JointCloseDM.lean` plugs into the headline;
   `Apc/` = the small middle-layer files `Blocks` imports.
 
-Removed in consolidation (2026-12-04), recoverable from git tags: the Sail ARMv9.4-A model `model/`, its generator
-`gen/`, the Sail proofs `proofs/`, `sail/`, `shrink/`, `Main/JointCloseSail.lean` (tag `sail-arm-frozen`); compiler #1's
-AArch64 code generator `CompilerArm.lean` and its DeepMind instance `apc/Apc/{Wide,Opt,Calls,...}` (tag
-`compiler1-final`). `Spec/ARM/Sail.lean` stays in `Spec/`, intentionally not built until the Sail ARM definitions are
+Removed in consolidation (2026-12-04), recoverable as listed in Testing/notes/ARCHIVE.md: the Sail ARMv9.4-A model
+`model/`, its generator `gen/`, the Sail proofs `proofs/`, `sail/`, `shrink/`, `Main/JointCloseSail.lean`; compiler #1's
+AArch64 code generator `CompilerArm.lean` and its DeepMind instance `apc/Apc/{Wide,Opt,Calls,...}`. `Spec/ARM/Sail.lean` stays in `Spec/`, intentionally not built until the Sail ARM definitions are
 updated.

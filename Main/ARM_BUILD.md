@@ -1,7 +1,7 @@
 # Building the ARM joint theorem (JointCloseDM) on Lean 4.35.0-rc3
 
 The Sail ARM side (`JointCloseSail.*`, proved and gated at keep_round1_backend-divxor @ 051035f0) and the Sail ARM model were
-removed from the main line in consolidation (2026-12-04, owner F2; git tag `sail-arm-frozen`). The ARM gate is DeepMind only.
+removed from the main line in consolidation (2026-12-04, owner F2; recovery: Testing/notes/ARCHIVE.md). The ARM gate is DeepMind only.
 
 The plain `Main/lakefile.toml` + `Main/lake-manifest.json` are ARM-free: `lake build Joint` needs only the repo and `bridge/.lake/packages/con-leche`.
 The ARM versions use a second lakefile and an explicit package file, so the shared manifest is never rewritten:

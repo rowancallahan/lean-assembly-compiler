@@ -1,3 +1,5 @@
+> Removed pieces and how to recover them: [ARCHIVE.md](ARCHIVE.md). Current state: [STATUS.md](STATUS.md).
+
 # Target functions
 
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
@@ -22,7 +24,7 @@ The project expanded too far. Until the owner says otherwise:
   - ~87k: Legacy (still imported by 288 Testing files);
   - ~248k: hand-written.
 - Plan: (1) converge the pending branches through the gates and prune stale branches; (2) measure the baselines (export size, build time, lines by kind); (3) shrink, guided by Testing/notes/SIMPLIFY_AUDIT.md: generated data out of the statement closures, legacy/parked modules, duplicate layers; (4) organize below the top-level folders and consolidate the notes; (5) with the owner, redo Spec/; (6) then resume features.
-- Sail ARM model (Arm/model, 593k lines) and its proofs: removed from the main line 2026-12-04 (owner, F2); recoverable at git tag `sail-arm-frozen` = commit f1b60189. The ARM gate goes through DeepMind only.
+- Sail ARM model (Arm/model, 593k lines) and its proofs: removed from the main line 2026-12-04 (owner, F2); recoverable from commit f1b601899219d3bcb9b331f6d4392110dc32c356 (Testing/notes/ARCHIVE.md). The ARM gate goes through DeepMind only.
 
 ## END GOAL (owner, 2026-12-03): the self-checking loop
 1. nano's compiler compiles itself (fixed point B3 = B2): DONE.

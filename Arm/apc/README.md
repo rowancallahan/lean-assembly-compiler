@@ -1,5 +1,5 @@
 # Arm/apc — map (2026-12-04; the detailed notes below predate consolidation: compiler #1's `apc` instance, `check.sh`,
-`stage.sh`, `Apc/{Wide,Opt,Calls,…}`, the Sail bridges and `test/` were removed, tags `compiler1-final` / `sail-arm-frozen`)
+`stage.sh`, `Apc/{Wide,Opt,Calls,…}`, the Sail bridges and `test/` were removed; recovery: Testing/notes/ARCHIVE.md)
 
 DeepMind's AArch64 model (google-deepmind/code-verification @ b0f729a, not vendored; lakefile `arm64` require).
 * `Blocks/`: per-instruction-form step lemmas (`Base`, `Imm`, `Reg`, `Branch`, `Mem`, `MemLem`, `K*`), the rv2arm block

@@ -2,7 +2,7 @@
 
 What is left of the earlier compiler infrastructure after consolidation (2026-12-04): only modules a headline theorem
 (Joint, JointCloseDM, REVIEW) imports. Compiler #1 itself (optimiser, front ends, examples, its RISC-V and ARM
-instances) is at git tag `compiler1-final`.
+instances) is recoverable as listed in Testing/notes/ARCHIVE.md.
 
 | folder | what | used by |
 |---|---|---|

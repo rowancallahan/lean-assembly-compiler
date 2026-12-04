@@ -7,7 +7,7 @@ Rules and plan: ROADMAP.md. Trust: TRUST.md and Testing/TRUST.md. Index of desig
 A strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, its compiler written in that subset, which compiles itself
 (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64; the emitted program is
 also given a meaning in con-leche's set-theoretic model of Lean (`Denotes`). Sail ARMv9.4-A was removed from the main
-line (owner, 2026-12-04; tag `sail-arm-frozen`); `Spec/ARM/Sail.lean` stays in Spec/, intentionally not built until the
+line (owner, 2026-12-04; ARCHIVE.md); `Spec/ARM/Sail.lean` stays in Spec/, intentionally not built until the
 Sail ARM definitions are updated.
 
 ## Headline theorems (statements unchanged in this phase)
@@ -45,13 +45,11 @@ fixpoint, cross matrix, subset, code-size budget; (3) light fuzz (nano vs Lean, 
 main line): handwritten proof 114,899, handwritten code 18,716, comments/blank/other 26,217, generated 17,922, tests
 11,573. Required headline closures (Joint, JointLean, JointCloseDM, REVIEW): 843 modules, 168,496 lines.
 
-## Recovery tags (created locally; the session proxy refused tag pushes, so their commits are named here)
-`certarm-final` = bea547ab, `compiler1-final` = d39dadcc, `sail-arm-frozen` = f1b60189 (all in keep_round1_trim's history).
+## Removed pieces
+ARCHIVE.md: one row per removed piece, with the last commit that contains it (full sha) and a recovery command (owner: no git tags).
 
 ## Known open items
-- Git tags above to be pushed by someone with tag rights.
 - `Chain434` lib in lakefile.toml lists an out-of-date module set (SIMPLIFY_AUDIT 2.5).
-- main_checks' `arm` step runs `lake -f lakefile-arm.toml` without `--packages=lake-packages-arm.json` (Main/ARM_BUILD.md).
 - Comments in `.lean` files still cite moved notes as `Testing/notes/X.md` (= `Testing/notes/archive/X.md`, DESIGN.md).
 - G5's `OwnSpec.defOk` change not yet measured on the full corpus (Testing/TRUST.md).
 - Nano still rejects some Lean-valid forms (e.g. `7 + (b <<< 3)`); the subset stays strict.

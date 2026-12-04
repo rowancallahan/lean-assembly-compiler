@@ -3,6 +3,9 @@
 > **Trust note:** the theorems are relative to machine models (Sail RISC-V, DeepMind ARM) turned into Lean by tools
 > that are partly experimental. Read [Testing/notes/TRUST.md](Testing/notes/TRUST.md) and
 > [Testing/TRUST.md](Testing/TRUST.md) before citing a result.
+>
+> **Removed pieces** (compiler #1, Sail ARM, `Legacy/`, spikes, generated dumps) and how to recover each:
+> [Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md).
 
 **nano**: a strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, a compiler for it written in that subset, which
 compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and the
@@ -48,5 +51,5 @@ Testing/scripts/main_checks.sh      # the merge gate (ROOT=1 for the root steps,
 
 For agents: `Testing/notes/STATUS.md` (current state, gates), `Testing/notes/ROADMAP.md` (owner's rules),
 `Testing/notes/TRUST.md`, `Testing/notes/DESIGN.md` (index of design notes; older notes in `Testing/notes/archive/`).
-Removed in consolidation (2026-12-04) and recoverable from git: compiler #1 (tag `compiler1-final`), the Sail ARM model
-and proofs (`sail-arm-frozen`), the CertArm certificate (`certarm-final`), `Legacy/` (CRUFT_SWEEP.md).
+**Removed in consolidation (2026-12-04)** (compiler #1, the Sail ARM model and proofs, `Legacy/`, spikes, generated dumps):
+[Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md) lists each with the last commit containing it and a recovery command.
