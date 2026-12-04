@@ -17,9 +17,9 @@ CPU models. No `sorry`, no extra axioms beyond the models' own, no `native_decid
 Build and check (Lean 4.34.1; RISC-V model at `../deps/sail-riscv-lean`, see `Testing/notes/MODEL_PROVENANCE.md`):
 
 ```
-lake build                         # Spec, Nano (Base + stage folders), Arm.CompilerArm
+lake build                         # Spec, Nano (Base + stage folders)
 Testing/scripts/review_axioms.sh   # the final theorems' axioms against the pinned list
-Testing/scripts/release_check.sh   # every gate: build, axioms, ARM (DeepMind, Sail), model hashes, fixpoint, cross check
+Testing/scripts/main_checks.sh     # the merge gate: headline theorems + axioms + leanchecker, self-hosting, light fuzz, front end
 ```
 
 The sections below describe the earlier compilers (now under `Legacy/`; module names gained the `Legacy.` prefix).

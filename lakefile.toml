@@ -1,11 +1,12 @@
 name = "proven"
-defaultTargets = ["Spec", "NanoBase", "NanoSelf", "Arm"]  # everything live; Legacy is not built
+defaultTargets = ["Spec", "NanoBase", "NanoSelf"]  # everything live; Legacy is not built
 moreLeanArgs = ["--tstack=400000", "--threads=2"]
 
 # Module names follow the folders; no lib root files (globs only).
 [[lean_lib]]
 name = "Spec"
-# Spec/ARM/* import the ARM models, which this project does not have; Arm/sail and Arm/apc build them
+# Spec/ARM/* import the ARM models, which this project does not have: Arm/apc builds Spec.ARM.DeepMind; Spec/ARM/Sail.lean is
+# intentionally not built until the Sail ARM definitions are updated (owner, 2026-12-04; model at tag sail-arm-frozen)
 globs = ["Spec.Alloc", "Spec.ArrCode", "Spec.Code", "Spec.Encode", "Spec.Implements1", "Spec.Loader", "Spec.Machines", "Spec.Riscv", "Spec.RiscvMachine", "Spec.Top", "Spec.Tree", "Spec.Ty"]
 
 # the self-hosted nano compiler C (Nano/{Lexer,Parser,Ownership,Codegen,Run,SelfHost,Main,Tests}: source and proof together per stage, Main/REVIEW.lean): THE compiler of this repo
@@ -18,11 +19,6 @@ globs = ["Nano.Lexer.+", "Nano.Parser.+", "Nano.Ownership.+", "Nano.Codegen.+", 
 [[lean_lib]]
 name = "NanoBase"
 globs = ["Nano.Base.+"]
-
-# the AArch64 code generator (its proofs are in Arm/proofs, Arm/apc, Arm/sail)
-[[lean_lib]]
-name = "Arm"
-globs = ["Arm.CompilerArm"]
 
 [[require]]
 name = "Lean_RV64D"
