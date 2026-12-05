@@ -1,7 +1,7 @@
 /- Nano/Lexer: the lexer for the self-language S (Testing/notes/NANO_V2_CHECKPOINT.md, "S = self-language").
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
 ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
-[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline.  Any other character: output empty.
+[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline.  A hex numeral `0x…`/`0X…` (s36: s34 checks, s35 values) is a number token too.  Any other character: output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
 94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
@@ -131,6 +131,35 @@ def s28 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
       else s28 n x (i + 1) e (a * 10 + (rd x i - 48))
     else 1
 
+-- a hex digit's value (16: not a hex digit)
+def s33 (c : UInt64) : UInt64 :=
+  if c < 48 then 16 else if c < 58 then c - 48 else if c < 65 then 16 else if c < 71 then c - 55
+  else if c < 97 then 16 else if c < 103 then c - 87 else 16
+
+-- hex digits from i to e with a value below 2^64 (accumulated from a): 1 (0: a non-digit, or too large)
+def s34 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => 0
+  | n + 1, x, i, e, a => if i < e then
+      if s33 (rd x i) == 16 then 0
+      else if 1152921504606846975 < a then 0
+      else s34 n x (i + 1) e (a * 16 + s33 (rd x i))
+    else 1
+
+-- the value of hex digits from i to e (accumulated from a)
+def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => a
+  | n + 1, x, i, e, a => if i < e then s35 n x (i + 1) e (a * 16 + s33 (rd x i)) else a
+
+-- the word from p to e is a hex numeral `0x…` / `0X…`: 1
+def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
+  if rd x p == 48 then
+    if p + 2 < e then
+      if rd x (p + 1) == 120 then s34 (len' x) x (p + 2) e 0
+      else if rd x (p + 1) == 88 then s34 (len' x) x (p + 2) e 0
+      else 0
+    else 0
+  else 0
+
 def s7 : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
   | 0, x, i, e, o => q0 o 0
   | n + 1, x, i, e, o => if i < e then s7 n x (i + 1) e (q0 (q0 o 1) (rd x i)) else q0 o 0
@@ -241,7 +270,9 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
   | 0, x, p, o => bnew
   | n + 1, x, p, o =>
     let k := s4 x p;
-    if k == 0 then bnew
+    if k == 0 then
+      (let e := s1 (len' x) x p;
+       if s36 x p e == 1 then s9 n x e (s8 (s35 (len' x) x (p + 2) e 0) (q0 o 5)) else bnew)
     else if k == 91 then o
     else if k == 90 then s9 n x (p + 1) o
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew

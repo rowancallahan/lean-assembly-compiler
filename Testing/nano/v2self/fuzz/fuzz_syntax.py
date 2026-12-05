@@ -2,7 +2,7 @@
 """fuzz_syntax.py: differential fuzz of the syntax extensions (SYNTAX_EXP.md): trivia (comments, docstrings, attributes,
 namespace/section/open/end, private) and `match`.  UNPROVEN test glue.
 Each case is a random program, generated as an AST and rendered twice:
-  NEW = with `match` and random trivia (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
+  NEW = with `match`, random trivia and some hex numerals (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
   OLD = trivia stripped, `match` desugared by hand exactly as DsSpec.ds does, compiled by MAIN's B2 / native-ARM compiler.
 Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
@@ -97,7 +97,10 @@ ASC = [False]   # Lean copy only: ascribe `( e : UInt64 )` where Lean has no exp
 def A(toks): return ["(", "("] + toks + [")", ":", "UInt64", ")"] if ASC[0] else toks
 def rn(e, new, tail, cnt):
     t = e[0]
-    if t == "lit": return [str(e[1])]
+    if t == "lit":   # NEW: some literals as hex numerals (0x / 0X, either case), the same number token
+        if new and (e[1] * 7 + len(str(e[1]))) % 3 == 0:
+            return [("0x" if e[1] % 2 else "0X") + (f"{e[1]:x}" if e[1] % 4 < 2 else f"{e[1]:X}")]
+        return [str(e[1])]
     if t == "var": return [e[1]]
     if t == "bin": return ["("] + A(rn(e[2], new, False, cnt)) + [e[1]] + A(rn(e[3], new, False, cnt)) + [")"]
     if t == "chain":

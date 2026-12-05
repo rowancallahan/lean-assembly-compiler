@@ -124,6 +124,31 @@ def s28 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
       else s28 n x (i + 1) e (a * 10 + (rd x i - 48))
     else 1
 
+def s33 (c : UInt64) : UInt64 :=
+  if c < 48 then 16 else if c < 58 then c - 48 else if c < 65 then 16 else if c < 71 then c - 55
+  else if c < 97 then 16 else if c < 103 then c - 87 else 16
+
+def s34 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => 0
+  | n + 1, x, i, e, a => if i < e then
+      if s33 (rd x i) == 16 then 0
+      else if 1152921504606846975 < a then 0
+      else s34 n x (i + 1) e (a * 16 + s33 (rd x i))
+    else 1
+
+def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => a
+  | n + 1, x, i, e, a => if i < e then s35 n x (i + 1) e (a * 16 + s33 (rd x i)) else a
+
+def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
+  if rd x p == 48 then
+    if p + 2 < e then
+      if rd x (p + 1) == 120 then s34 (len' x) x (p + 2) e 0
+      else if rd x (p + 1) == 88 then s34 (len' x) x (p + 2) e 0
+      else 0
+    else 0
+  else 0
+
 def s7 : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
   | 0, x, i, e, o => q0 o 0
   | n + 1, x, i, e, o => if i < e then s7 n x (i + 1) e (q0 (q0 o 1) (rd x i)) else q0 o 0
@@ -234,7 +259,9 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
   | 0, x, p, o => bnew
   | n + 1, x, p, o =>
     let k := s4 x p;
-    if k == 0 then bnew
+    if k == 0 then
+      (let e := s1 (len' x) x p;
+       if s36 x p e == 1 then s9 n x e (s8 (s35 (len' x) x (p + 2) e 0) (q0 o 5)) else bnew)
     else if k == 91 then o
     else if k == 90 then s9 n x (p + 1) o
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew

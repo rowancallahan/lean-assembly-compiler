@@ -408,9 +408,13 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       rw [t1, t2]
       have sd : (c :: a0 :: r1).dropWhile isW <:+ c :: a0 :: r1 := List.dropWhile_suffix _
       split at h
-      · split at h
-        · cases h; rw [if_pos ‹_›, if_pos ‹_›]; exact ⟨rfl, suf _ sd⟩
-        · cases h
+      · rename_i hd
+        split at h
+        · cases h; rw [if_pos hd, if_pos ‹_›]; exact ⟨rfl, suf _ sd⟩
+        · rename_i hdec
+          split at h
+          · rename_i hhex; cases h; rw [if_pos hd, if_neg hdec, if_pos hhex]; exact ⟨rfl, suf _ sd⟩
+          · cases h
       · split at h
         · rename_i hd hwc
           rw [if_neg hd, if_pos hwc]

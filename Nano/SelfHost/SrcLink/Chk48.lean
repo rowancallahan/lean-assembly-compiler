@@ -17,5 +17,9 @@ theorem lex334 : lexAll (x334.length + 1) x334 = some w334 := by decide +kernel
 theorem tok334 : tokens w334 = some S334 := by decide +kernel
 theorem nl334 : x334.getLast? = some 10 := by decide +kernel
 theorem chk334 : chkDef (pDef F D334 T334) di334 d334 T335 = true := by decide +kernel
+theorem lex335 : lexAll (x335.length + 1) x335 = some w335 := by decide +kernel
+theorem tok335 : tokens w335 = some S335 := by decide +kernel
+theorem nl335 : x335.getLast? = some 10 := by decide +kernel
+theorem chk335 : chkDef (pDef F D335 T335) di335 d335 T336 = true := by decide +kernel
 
 end SrcGen

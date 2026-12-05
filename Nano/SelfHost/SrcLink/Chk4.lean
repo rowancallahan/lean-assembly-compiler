@@ -21,5 +21,9 @@ theorem lex32 : lexAll (x32.length + 1) x32 = some w32 := by decide +kernel
 theorem tok32 : tokens w32 = some S32 := by decide +kernel
 theorem nl32 : x32.getLast? = some 10 := by decide +kernel
 theorem chk32 : chkDef (pDef F D32 T32) di32 d32 T33 = true := by decide +kernel
+theorem lex33 : lexAll (x33.length + 1) x33 = some w33 := by decide +kernel
+theorem tok33 : tokens w33 = some S33 := by decide +kernel
+theorem nl33 : x33.getLast? = some 10 := by decide +kernel
+theorem chk33 : chkDef (pDef F D33 T33) di33 d33 T34 = true := by decide +kernel
 
 end SrcGen

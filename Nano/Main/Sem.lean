@@ -187,9 +187,12 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
       have hc : ∀ hc : LexSpec.isW c = true, ((c :: rr).takeWhile LexSpec.isW).length ≥ 1 := by
         intro hc; simp [hc]
       split at h
-      · split at h
-        · cases h; have := hc (isD_isW c ‹_›); simp [LexSpec.le8]; omega
-        · cases h
+      · rename_i hd
+        split at h
+        · cases h; have := hc (isD_isW c hd); simp [LexSpec.le8]; omega
+        · split at h
+          · cases h; have := hc (isD_isW c hd); simp [LexSpec.le8]; omega
+          · cases h
       · split at h
         · have := hc ‹_›
           split at h
