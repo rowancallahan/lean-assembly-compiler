@@ -12,7 +12,9 @@
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
 #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
-#                divrem_j.py ND inputs)
+#                divrem_j.py ND inputs); mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
+#                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
+#                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
@@ -132,6 +134,17 @@ s_fuzz_j() {
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
+s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, then the differential test
+  prep_run; lake build NanoLib
+  { echo "import Nano.Lib.MathProof"; for t in umin_eq umax_eq uabsdiff_eq upow_eq ugcd_toNat usqrt_toNat ulog2_eq \
+      umulmod_eq upowmod_eq upopcount_eq uclz_eq; do echo "#print axioms NanoLib.$t"; done; } > "$W/AxL.lean"
+  lake env lean "$W/AxL.lean" | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" > "$W/axl.txt"
+  [ "$(wc -l < "$W/axl.txt")" = 11 ]
+  ! grep -v -E "\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]" "$W/axl.txt"
+  ( cd bridge && lake env lean ../Testing/nano/lib/MathE2E.lean ) | tee "$W/mathe2e.out"
+  grep -q "^MathE2E: .* programs, emitXs ok" "$W/mathe2e.out"
+  python3 Testing/nano/lib/math_diff.py "$SEED" "${NL:-12}" "$W/ml"
+}
 # 4 frontend
 s_leanc() {
   XOUT=true Testing/nano/expr/lean_side.sh "$W/LS" $V/self_S_input.txt
@@ -155,6 +168,7 @@ step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step fuzz_qemu s_fuzz_qemu
 step fuzz_j s_fuzz_j
+step mathlib s_mathlib
 step leanc s_leanc
 step nk_lean s_nk
 stray_warn

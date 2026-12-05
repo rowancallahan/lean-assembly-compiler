@@ -1,5 +1,5 @@
 name = "proven"
-defaultTargets = ["Spec", "NanoBase", "NanoSelf"]  # everything live; Legacy is not built
+defaultTargets = ["Spec", "NanoBase", "NanoSelf", "NanoLib"]  # everything live; Legacy is not built
 moreLeanArgs = ["--tstack=400000", "--threads=2"]
 
 # Module names follow the folders; no lib root files (globs only).
@@ -19,6 +19,12 @@ globs = ["Nano.Lexer.+", "Nano.Parser.+", "Nano.Ownership.+", "Nano.Codegen.+", 
 [[lean_lib]]
 name = "NanoBase"
 globs = ["Nano.Base.+"]
+
+# the nano math library: Nano/Lib/Math.lean (nano source a program prepends; no prelude or statement change) and
+# Nano/Lib/MathProof.lean (each def = Lean's own definition). Imports only Lean core. Testing/notes/PRELUDE_MATH.md
+[[lean_lib]]
+name = "NanoLib"
+globs = ["Nano.Lib.+"]
 
 [[require]]
 name = "Lean_RV64D"

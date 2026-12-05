@@ -19,15 +19,16 @@ Kinds: **code** (runs / gets compiled), **spec** (reference definitions the stat
 | `Main/` | prelude, chaining, `Sem`, top theorems, `REVIEW.lean` | `Prelude.lean`, `Chain.lean` | `SemCore.lean` (`Sem`, `κC`), `Compile.lean` (`pOf`, `compileC`) | proof (`TopOn`, `RvTop`, `SelfC`, …); `REVIEW.lean` lists the theorems |
 | `Tests/` | non-vacuity witnesses, `#guard` checks | — | — | test |
 | `Base/` | machine interface, RISC-V step lemmas, nano v2 small back end | `V2/Lang.lean`, `V2/Gen.lean` | — | proof (`Base/README.md`) |
+| `Lib/` | math library for nano programs (prepended as source; Testing/notes/PRELUDE_MATH.md) | `Math.lean` | — | proof (`MathProof.lean`: each def = Lean's own) |
 
 | kind | files | lines |
 |---|--:|--:|
-| code | 15 | 6,322 |
+| code | 16 | 6,369 |
 | spec | 12 | 2,527 |
-| proof | 409 | 94,449 |
+| proof | 410 | 94,824 |
 | generated | 184 | 17,732 |
 | test | 10 | 1,162 |
-| total | 630 | 122,192 |
+| total | 632 | 122,614 |
 
 Module = path (`Nano.Parser.ParInv`); namespaces are older than the layout (`NanoMain`, `ParSpec`, `Templates`, `Cert`,
 `SrcGen`, …). Generated files (Cert, SrcLink, CertArm/Src, Expr/{CData,LeanC,EmitStr,DecStr}): never hand-edit;
