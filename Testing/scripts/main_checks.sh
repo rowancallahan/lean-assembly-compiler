@@ -33,6 +33,10 @@ for a in riscv64 aarch64; do
   command -v qemu-$a-static >/dev/null || { [ -x /usr/bin/qemu-$a ] && ln -sf /usr/bin/qemu-$a "$W/qbin/qemu-$a-static"; }   # qfuzz.py wants -static
 done
 export PATH=$W/qbin:$PATH
+# stray sources: untracked or ignored .lean files under the Lean source trees get picked up by lakefile globs and can break
+# or mask a check (S5, 2026-12-05: leftover Arm/apc/Apc/Src/). Fail before anything runs.
+stray=$(git ls-files --others -x .lake -- Arm Nano bridge Main Spec | grep '\.lean$' || true)   # --others without --exclude-standard: ignored files too
+[ -z "$stray" ] || { echo "$stray" | head -20; echo "FAIL  stray .lean files above (untracked or ignored) under Arm/ Nano/ bridge/ Main/ Spec/; remove them (git clean) and re-run"; exit 1; }
 fail=0
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"

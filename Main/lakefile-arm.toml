@@ -38,7 +38,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "ApcSrc"
 srcDir = "../Arm/apc"
-globs = ["Apc.+"]
+globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]   # explicit (as Arm/apc/lakefile.toml): a glob picks up stray files
 
 [[lean_lib]]
 name = "BlocksSrc"
