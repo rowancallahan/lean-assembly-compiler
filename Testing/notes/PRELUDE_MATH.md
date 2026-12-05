@@ -90,6 +90,20 @@ constant. So route (b) was not started. Nothing in `bridge/`, `Spec/`, `Nano/Lex
   math_diff.py with `SEED`).
 * Nano/README.md: the `Lib/` row and counts.
 
-## 5. Results
+## 5. Results (this branch, 4 cores / 15 GB container, Lean 4.35.0-rc3, deps rv-regen435 @ dc3e7a5e, con-leche 3b37939f)
 
-See the bottom of this file (filled in from the runs on this branch).
+* `Testing/scripts/main_checks.sh` with ROOT=1: **no FAIL**, wall 2,720 s. PASS: generated, joint (8 finals on the 3
+  standard axioms), leanchecker --fresh Joint/JointLean, nocap, bridge, close_e2e (16/16), root (review_axioms: 8
+  theorems, axioms as pinned), selfhost (B3 = B2, Cert/SrcLink regenerate, GA_arm fixpoint, B2_na(C) = B2.bin, cross
+  matrix, subset), fuzz_lean, fuzz_qemu, fuzz_j, **mathlib** (seed 20261203: 728 cases, 681 also against Lean's own
+  defs, 4 examples, all columns equal; MathE2E 5/5), leanc. SKIP: arm (JointCloseDM, S5), nk_lean (not in tree).
+* `math_diff.py` at its default seed 20261205: 728 cases (676 against Lean's own defs), 4 examples: RISC-V = ARM =
+  Sem = Lean #eval = Lean's own defs = Python. Negative check: with `ugcd`'s fuel cut to 40 it reports a DIFF (the
+  consecutive-Fibonacci case needs 92 Euclid steps).
+* Axioms of the eleven theorems: 7 × `[propext, Classical.choice, Quot.sound]`, `ulog2_eq` `[propext, Quot.sound]`,
+  min/max/absdiff `[propext]`. No sorry/admit/native_decide in Nano/Lib (text scan; `sorry_scan.sh` itself was
+  OOM-killed here, exit 137, loading all 616 modules in one process; it is not a main_checks step).
+* Spec/ matches FROZEN.sha256 (spec_check.sh); no file under Spec/, Main/, bridge/ changed.
+* Build cost: `lake build NanoLib` = Nano.Lib.Math 0.4 s + Nano.Lib.MathProof 1.9 s. The root build (790 jobs,
+  2,147 s here) does not import them; the Main/ and bridge/ builds do not see them. The gate gains the mathlib step
+  (133 s, mostly QEMU runs and the `Sem` batch).
