@@ -649,6 +649,7 @@ theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.
 def s4' (c d f A B : UInt64) : UInt64 :=
     if c == 32 then 90
     else if c == 10 then 90
+    else if c == 13 then if d == 10 then 90 else 0
     else if c == 40 then 6
     else if c == 41 then 7
     else if c == 43 then 10
@@ -722,7 +723,7 @@ theorem tailc (c : UInt8) (A B : UInt64) :
 
 theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     s4' c.toUInt64 d.toUInt64 f.toUInt64 A B =
-      if c = 32 ∨ c = 10 then 90
+      if c = 32 ∨ c = 10 ∨ (c = 13 ∧ d = 10) then 90
       else if c = 45 ∧ d = 45 then 94
       else if c = 47 ∧ d = 45 then 95
       else if c = 64 ∧ d = 91 then 96
@@ -733,6 +734,9 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   · subst h32; simp [s4', opTable, List.find?, List.isPrefixOf, tu2, isD_iff, s0_eq, bcomm]
   by_cases h10 : c = 10
   · subst h10; simp [s4', opTable, List.find?, List.isPrefixOf, tu2, isD_iff, s0_eq, bcomm]
+  by_cases h13 : c = 13
+  · subst h13
+    cases d10 : (d == 10) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, isD_iff, s0_eq, bcomm, d10] <;> simp_all (config := {decide := true}) [isD, isW]
   by_cases h40 : c = 40
   · subst h40; simp [s4', opTable, List.find?, List.isPrefixOf, tu2, isD_iff, s0_eq, bcomm]
   by_cases h41 : c = 41
@@ -789,6 +793,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     cases d91 : (d == 91) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, isD_iff, s0_eq, bcomm, d91] <;> simp_all (config := {decide := true}) [isD, isW]
   have b32 : (c == 32) = false := by simpa using h32
   have b10 : (c == 10) = false := by simpa using h10
+  have b13 : (c == 13) = false := by simpa using h13
   have b40 : (c == 40) = false := by simpa using h40
   have b41 : (c == 41) = false := by simpa using h41
   have b43 : (c == 43) = false := by simpa using h43
@@ -810,7 +815,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b64 : (c == 64) = false := by simpa using h64
   have b94 : (c == 94) = false := by simpa using h94
   have b37 : (c == 37) = false := by simpa using h37
-  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b32, b10, b40, b41, b43, b45, b42, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b195, b226, b47, b64, b94, b37, h32, h10, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h195, h226, h47, h64, h94, h37]
+  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b32, b10, b13, b40, b41, b43, b45, b42, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b195, b226, b47, b64, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h195, h226, h47, h64, h94, h37]
   exact tailc c A B
 
 /-! ### s4 = spec kind -/
@@ -819,7 +824,7 @@ def kind (l : List UInt8) : UInt64 :=
   match l with
   | [] => 91
   | c :: r =>
-    if c = 32 ∨ c = 10 then 90
+    if c = 32 ∨ c = 10 ∨ (c = 13 ∧ r.getD 0 0 = 10) then 90
     else if c = 45 ∧ r.getD 0 0 = 45 then 94
     else if c = 47 ∧ r.getD 0 0 = 45 then 95
     else if c = 64 ∧ r.getD 0 0 = 91 then 96
@@ -1001,11 +1006,25 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
     (kind (c :: r) = 93 ∧ step (c :: r) =
       if declNext 0 ((c :: r).dropWhile isW) then some ([], (c :: r).dropWhile isW) else none) := by
   unfold kind step
-  by_cases hws : c = 32 ∨ c = 10
-  · have : (c == 32 || c == 10) = true := by simpa using hws
-    simp [hws, this]
-  have : ¬ (c == 32 || c == 10) = true := by simpa using hws
-  simp only [hws, this, if_false, Bool.false_eq_true]
+  have e10 := head_getD r 10 (by decide)
+  by_cases hws : c = 32 ∨ c = 10 ∨ (c = 13 ∧ r.head? = some 10)
+  · have k : c = 32 ∨ c = 10 ∨ (c = 13 ∧ r.getD 0 0 = 10) := by
+      rcases hws with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr ⟨h.1, e10.1 h.2⟩)
+    have : (c == 32 || c == 10 || (c == 13 && r.head? == some 10)) = true := by
+      rcases hws with h | h | h <;> simp [h]
+    left; simp only [if_pos k, if_pos this]; simp
+  have k : ¬ (c = 32 ∨ c = 10 ∨ (c = 13 ∧ r.getD 0 0 = 10)) := fun h =>
+    hws (h.elim Or.inl (fun h => h.elim (fun h => Or.inr (Or.inl h)) (fun h => Or.inr (Or.inr ⟨h.1, e10.2 h.2⟩))))
+  have : ¬ (c == 32 || c == 10 || (c == 13 && r.head? == some 10)) = true := by
+    intro h; apply hws; simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+    rcases h with (h | h) | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inr (Or.inr ⟨h.1, by simpa using h.2⟩)
+  simp only [k, this, if_false, Bool.false_eq_true]
   have e45 := head_getD r 45 (by decide)
   have e91 := head_getD r 91 (by decide)
   by_cases a1 : c = 45 ∧ r.head? = some 45
@@ -1938,7 +1957,8 @@ theorem s22_sound (x : List UInt8) (q a b e k : UInt64) (kk : Nat) (hx : x.lengt
   rw [← a3, ← b4, ← b3, ← e3]
   unfold s22 at h
   simp only at h
-  have hv : ((x.drop e.toNat).head? = none ∨ (x.drop e.toNat).head? = some 10) ∧
+  have hv : ((x.drop e.toNat).head? = none ∨ (x.drop e.toNat).head? = some 10 ∨
+      ((x.drop e.toNat).head? = some 13 ∧ (x.drop e.toNat).tail.head? = some 10)) ∧
       (if (a == b) = true then (if (k == 92) = true then (0 : UInt64) else 1)
        else if (k == 98) = true then 0 else if (rd x q == 32) = true then s20 x a b else 0) = 1 := by
     by_cases hlt : e < len x
@@ -1948,8 +1968,19 @@ theorem s22_sound (x : List UInt8) (q a b e k : UInt64) (kk : Nat) (hx : x.lengt
       simp only [hlt, if_true, hc] at h
       by_cases h10 : (c.toUInt64 == 10) = true
       · simp only [h10, if_true] at h
-        exact ⟨.inr (by rw [hcr, g8 c 10 (by decide) h10]; rfl), by simpa using h⟩
-      · simp [h10] at h
+        exact ⟨.inr (.inl (by rw [hcr, g8 c 10 (by decide) h10]; rfl)), by simpa using h⟩
+      · simp only [h10, Bool.false_eq_true, if_false] at h
+        by_cases h13 : (c.toUInt64 == 13) = true
+        · simp only [h13, if_true] at h
+          have hd : rd x (e + 1) = (r.getD 0 0).toUInt64 := by
+            rw [rd_at x e 1 hx (by omega) (by decide), hcr]; simp
+          rw [hd] at h
+          by_cases h10' : ((r.getD 0 0).toUInt64 == 10) = true
+          · simp only [h10', if_true] at h
+            refine ⟨.inr (.inr ⟨by rw [hcr, g8 c 13 (by decide) h13]; rfl, ?_⟩), by simpa using h⟩
+            rw [hcr]; exact (head_getD r 10 (by decide)).2 (g8 _ 10 (by decide) h10')
+          · simp only [h10', Bool.false_eq_true, if_false] at h; simp at h
+        · simp [h13] at h
     · have : e.toNat = x.length := by have := (not_congr (lt_len hx (p := e))).1 hlt; omega
       simp only [hlt, if_false] at h
       exact ⟨.inl (by simp [this]), by simpa using h⟩

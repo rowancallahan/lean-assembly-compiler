@@ -124,7 +124,7 @@ s_fuzz_lean() {
   P="$W/pf"; mkdir -p "$P"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$P/"
   python3 $V/fuzz/prec_fuzz.py "$P" "$SEED" "$NP"   # operator precedence: unparenthesized chains of all 10 ops vs Lean
   python3 $V/fuzz/layout_probe.py "$P"              # Lean's layout (offside) rules: no text Lean rejects compiles (RV + A64)
-  python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, …): Lean's verdict and output (RV + A64)
+  python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, CR LF): Lean's verdict and output (RV + A64)
 }
 s_fuzz_qemu() { prep_run; REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_fuzz_j() {

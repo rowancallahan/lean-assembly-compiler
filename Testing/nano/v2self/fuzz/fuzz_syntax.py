@@ -2,7 +2,7 @@
 """fuzz_syntax.py: differential fuzz of the syntax extensions (SYNTAX_EXP.md): trivia (comments, docstrings, attributes,
 namespace/section/open/end, private) and `match`.  UNPROVEN test glue.
 Each case is a random program, generated as an AST and rendered twice:
-  NEW = with `match`, random trivia and some hex numerals (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
+  NEW = with `match`, random trivia, some hex numerals and some CR LF line ends (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
   OLD = trivia stripped, `match` desugared by hand exactly as DsSpec.ds does, compiled by MAIN's B2 / native-ARM compiler.
 Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
@@ -239,7 +239,8 @@ def render_new(rng, prog, ns, rate):
     lines.append(" ".join(LOOP))
     if sec: lines.append("end")
     if rng.random() < 0.8: lines.append(f"end {ns}")
-    return "\n".join(lines) + "\n"
+    t = "\n".join(lines) + "\n"
+    return t.replace("\n", "\r\n") if rng.random() < 0.3 else t   # some NEW texts with CR LF line ends
 
 def render_lean(prog, ns):
     """the Lean copy of NEW for #eval: the same program without trivia, with type ascriptions"""

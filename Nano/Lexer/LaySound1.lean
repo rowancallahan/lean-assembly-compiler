@@ -219,6 +219,9 @@ theorem l4_eq : ∀ (n : Nat) (x : List UInt8) (i c w : UInt64), x.length < 2 ^ 
         by_cases e32 : (byte x i.toNat == 32) = true
         · rw [if_pos e32, if_pos e32, l4_eq n x (i + 1) (c + 1) w hx (by omega) (by omega) hw, i1, c1]
         rw [if_neg e32, if_neg e32]
+        by_cases e13 : (byte x i.toNat == 13) = true
+        · rw [if_pos e13, if_pos e13, l4_eq n x (i + 1) (c + 1) w hx (by omega) (by omega) hw, i1, c1]
+        rw [if_neg e13, if_neg e13]
         by_cases e10 : (byte x i.toNat == 10) = true
         · rw [if_pos e10, if_pos e10, l4_eq n x (i + 1) 0 1 hx (by omega) (by simp) (Or.inr rfl), i1]; simp
         rw [if_neg e10, if_neg e10]
@@ -268,6 +271,9 @@ theorem pre_bnd : ∀ (n : Nat) (x : List UInt8) (i c : Nat) (nl : Bool), i ≤ 
         by_cases e32 : (byte x i == 32) = true
         · rw [if_pos e32]; have := pre_bnd n x (i + 1) (c + 1) nl (by omega) (by omega); omega
         rw [if_neg e32]
+        by_cases e13 : (byte x i == 13) = true
+        · rw [if_pos e13]; have := pre_bnd n x (i + 1) (c + 1) nl (by omega) (by omega); omega
+        rw [if_neg e13]
         by_cases e10 : (byte x i == 10) = true
         · rw [if_pos e10]; have := pre_bnd n x (i + 1) 0 true (by omega) (by omega); omega
         rw [if_neg e10]

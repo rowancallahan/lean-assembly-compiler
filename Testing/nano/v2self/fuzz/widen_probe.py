@@ -26,6 +26,21 @@ P = [
  ("hex reject: 2^64 = 0x10000000000000000 (narrow: Lean wraps)", M("put [ ] ( 0x10000000000000000 + rd x 0 )")),
  ("hex reject: binary 0b101 (narrow)", M("put [ ] ( 0b101 + rd x 0 )")),
  ("hex reject: 00x1", M("put [ ] ( 00x1 + rd x 0 )")),
+ # CR LF line ends (Lean's whitespace: a CR is whitespace only right before a LF)
+ ("crlf: one-line def", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\n")),
+ ("crlf: match arms, layout", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ =>\n    a + 1\n\n"
+   + M("put ( put [ ] ( g ( rd x 0 ) ) ) ( g ( rd x 2 ) )")).replace("\n", "\r\n")),
+ ("crlf: let block, comments", ("-- a comment\n/- block\n comment -/\n/-- doc -/\n"
+   "def m ( x : List UInt8 ) : List UInt8 :=\n  let a := rd x 0 ;\n  let b := a + rd x 1 ; -- tail\n  put [ ] b\n").replace("\n", "\r\n")),
+ ("crlf: section lines", ("section\n" + M("put [ ] ( 5 + rd x 0 )") + "end\n").replace("\n", "\r\n")),
+ ("crlf: fuel recursion", ("def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n"
+   + M("put [ ] ( f 3 ( rd x 0 ) )")).replace("\n", "\r\n")),
+ ("crlf: mixed LF and CR LF", "def k : UInt64 := 5\r\n\n" + M("put [ ] ( k + rd x 0 )")),
+ ("crlf reject: lone CR between tokens", M("put [ ]\r( rd x 0 + 1 )")),
+ ("crlf reject: lone CR line end", "def k : UInt64 := 5\r\r\n" + M("put [ ] ( k + rd x 0 )")),
+ ("crlf reject: CR CR LF", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\r\n")),
+ ("crlf reject: offside arm under CR LF", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n | _ => 1\n\n"
+   + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
 ]
 pre = open(f"{R}/Nano/Main/Prelude.lean").read()
 T = tempfile.mkdtemp()

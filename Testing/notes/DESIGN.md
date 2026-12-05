@@ -23,7 +23,7 @@ modules and branches in them may be out of date. Where a note below and STATUS/T
 | archive/HALT.md, HALT_INVENTORY.md | the machine stops at the return address (owner-approved Spec change) |
 | archive/SEPARATION.md | distinct byte lists denote distinct values (`bool_sep`, `EmittedModel.sep`) |
 | archive/G5_DESIGN.md | non-tail self-recursion on fuel (trusted `Sem` / `pApp` / `emitSelf` / `defOk` extensions) |
-| FRONTNARROW.md | front-end widenings (hex numerals, …): spec, C, proofs, probes |
+| FRONTNARROW.md | front-end widenings (hex numerals, CR LF; ascription and comparisons stopped): spec, C, proofs, probes |
 | LAYOUT.md | Lean's offside rules in nano: `LaySpec.layOk`, C's check `l10` (`l10_eq`), the gates in `mC` / `genNano` / `emitXs`, probes |
 | archive/IR_STRONG.md, OUTCOME_CONTRACT.md | strengthened `CompileCorrectL` and the chaining adapter; ok/cap/room contract |
 | archive/NANO_LEAN.md | `nano_correct_lean` (Lean's declarations = emitted ones) |

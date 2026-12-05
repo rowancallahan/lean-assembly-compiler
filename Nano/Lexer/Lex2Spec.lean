@@ -1,6 +1,6 @@
 /- Nano/Lexer/Lex2Spec: the SPECIFICATION of the S lexer (`C.s10`), independent of Lex2's code.
 `Lexes x t`: the byte list `x` lexes to the token word list `t`.  One token at a time (`step`), maximal munch:
-whitespace (space, newline) is skipped; the operator table is searched longest-first; a word is a maximal run of
+whitespace (space, newline, a carriage return before a newline: CR LF line ends) is skipped; the operator table is searched longest-first; a word is a maximal run of
 [A-Za-z0-9_'] (a keyword/prim, an identifier `14 (1,b)* 0`, or, when it starts with a digit, a decimal number
 `5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64, or
 it is a hex numeral `0x…` / `0X…` (`hexLit`, same token, value below 2^64)).
@@ -99,13 +99,14 @@ def nsName : List UInt8 → Bool
   | [] => false
 
 /-- the rest of a `namespace` (`k = 0`: a name required), `section` (`k = 1`: no name) or `end` (`k = 2`: a name
-optional) line: a space and the name (`nsName`), spaces, then a newline or the end of the text; the name and the rest
-from the newline -/
+optional) line: a space and the name (`nsName`), spaces, then a newline (or CR LF) or the end of the text; the name and
+the rest from the newline -/
 def scopeLine (k : Nat) (r : List UInt8) : Option (List UInt8 × List UInt8) :=
   let s := r.dropWhile (· == 32)
   let n := s.takeWhile isW
   let e := (s.dropWhile isW).dropWhile (· == 32)
-  if (e.head? = none ∨ e.head? = some 10) ∧ (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
+  if (e.head? = none ∨ e.head? = some 10 ∨ (e.head? = some 13 ∧ e.tail.head? = some 10)) ∧
+    (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
   then some (n, e) else none
 
 /-- the attribute names accepted: `inline`, `reducible` -/
@@ -172,7 +173,7 @@ def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
   | c :: r =>
-    if c == 32 || c == 10 then some ([], r)
+    if c == 32 || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
     else if c == 47 && r.head? == some 45 then
       (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind (blockEnd 0)

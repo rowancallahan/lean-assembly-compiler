@@ -74,6 +74,11 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
         exact K _ _ _ _ i1 (by omega) (Enc_sp E (s.col + 1))
           (Bnd_upd (Bm _ (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega) (by dsimp only; omega)) (by simp [len_bset]; omega)
       rw [if_neg c32, if_neg c32]
+      by_cases c13 : (byte x i.toNat == 13) = true
+      · rw [if_pos c13, if_pos c13]
+        exact K _ _ _ _ i1 (by omega) (Enc_sp E (s.col + 1))
+          (Bnd_upd (Bm _ (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega) (by dsimp only; omega)) (by simp [len_bset]; omega)
+      rw [if_neg c13, if_neg c13]
       by_cases c45 : (byte x i.toNat == 45) = true
       · rw [if_pos c45, if_pos c45]
         by_cases d45 : (byte x (i.toNat + 1) == 45) = true

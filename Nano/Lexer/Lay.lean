@@ -31,6 +31,7 @@ def l4 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 × (UInt
   | n + 1, x, i, c, w =>
     if i < len x then
       if rd x i == 32 then l4 n x (i + 1) (c + 1) w
+      else if rd x i == 13 then l4 n x (i + 1) (c + 1) w
       else if rd x i == 10 then l4 n x (i + 1) 0 1
       else if rd x i == 45 then (if rd x (i + 1) == 45 then l4 n x (s12 (len' x) x (i + 2) 10) c w else (i, (c, w)))
       else if rd x i == 47 then
@@ -161,6 +162,7 @@ def l9 : Nat → List UInt8 → UInt64 → Buf → UInt64
       let k := bget h 0;
       if c == 10 then l9 n x (i + 1) (bset (bset (bset h 0 0) 1 1) 3 0)
       else if c == 32 then l9 n x (i + 1) (bset (bset h 0 (k + 1)) 3 0)
+      else if c == 13 then l9 n x (i + 1) (bset (bset h 0 (k + 1)) 3 0)
       else if c == 45 then
         if rd x (i + 1) == 45 then l9 n x (s12 (len' x) x (i + 2) 10) (bset h 3 0)
         else l9 n x (i + 1) (l16 h 0 (k + 1))

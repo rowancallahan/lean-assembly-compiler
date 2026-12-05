@@ -1,7 +1,7 @@
 /- Nano/Lexer: the lexer for the self-language S (Testing/notes/NANO_V2_CHECKPOINT.md, "S = self-language").
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
 ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
-[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline.  A hex numeral `0x…`/`0X…` (s36: s34 checks, s35 values) is a number token too.  Any other character: output empty.
+[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline, CR before a newline.  A hex numeral `0x…`/`0X…` (s36: s34 checks, s35 values) is a number token too.  Any other character: output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
 94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
@@ -64,6 +64,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let f := rd x (p + 2);
     if c == 32 then 90
     else if c == 10 then 90
+    else if c == 13 then if d == 10 then 90 else 0
     else if c == 40 then 6
     else if c == 41 then 7
     else if c == 43 then 10
@@ -196,7 +197,7 @@ def s20 (x : List UInt8) (a b : UInt64) : UInt64 :=
   else 0 else 0 else 0 else 0
 
 def s22 (x : List UInt8) (q a b e k : UInt64) : UInt64 :=
-  let v := if e < len x then if rd x e == 10 then 1 else 0 else 1;
+  let v := if e < len x then (if rd x e == 10 then 1 else if rd x e == 13 then (if rd x (e + 1) == 10 then 1 else 0) else 0) else 1;
   if v == 0 then 0
   else if a == b then if k == 92 then 0 else 1
   else if k == 98 then 0 else if rd x q == 32 then s20 x a b else 0

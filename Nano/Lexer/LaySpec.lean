@@ -61,6 +61,7 @@ def pre : Nat → List UInt8 → Nat → Nat → Bool → Nat × Nat × Bool
   | f + 1, x, i, c, nl =>
     if i < x.length then
       if byte x i == 32 then pre f x (i + 1) (c + 1) nl
+      else if byte x i == 13 then pre f x (i + 1) (c + 1) nl
       else if byte x i == 10 then pre f x (i + 1) 0 true
       else if byte x i == 45 then (if byte x (i + 1) == 45 then pre f x (findB x.length x (i + 2) 10) c nl else (i, c, nl))
       else if byte x i == 47 then
@@ -177,6 +178,7 @@ def go : Nat → List UInt8 → Nat → St → Bool
       let c := byte x i
       if c == 10 then go f x (i + 1) { s with col := 0, bol := true, adj := false }
       else if c == 32 then go f x (i + 1) { s with col := s.col + 1, adj := false }
+      else if c == 13 then go f x (i + 1) { s with col := s.col + 1, adj := false }
       else if c == 45 then
         if byte x (i + 1) == 45 then go f x (findB x.length x (i + 2) 10) { s with adj := false }
         else go f x (i + 1) (opTok s 0 (s.col + 1))
