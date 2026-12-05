@@ -92,14 +92,14 @@ single-module numbers carry ±20–30% load noise.
 | `Nano/Parser/ParRunWFInv.lean` | parser | `si_<frame>`, 46 (Frame) | `si_all` + `enum_family`; the `prim`/`argAtom` hypothesis is a `match`-typed auto-param (`:= by exact trivial`), so call sites are unchanged | 226 → 78 (−148) | 8.9 s → 9.0 s (Main: 16 → 11 s) |
 | `Nano/Parser/ParRunWFPres.lean` | parser | user of both (46-arm dispatcher) | **unchanged file**, rebuilt against the generated names | 0 | 6.2 s → 3.2 s |
 | `Nano/Run/JArmStepB.lean` | J → AArch64 (codegen/opcode) | `stepAt_{8,9,10}` (`cj .geu/.ltu/.eq`), `stepAt_{13,14}` (`beqz/bnez`) | two `enum_lemmas` templates (6 and 7 placeholders: constructor, inversion lemma, condition, encoding constants) | 828 → 712 (−116) | 56 s → 39 s |
-| `Nano/Base/Riscv/Steps/Regs.lean` | RISC-V (Sail) | `xval_insert_x1..x31` (Register) + 4 proofs with 32-arm `match j` tables | `enum_lemmas R K over [(x1, 1), …]`; `enum_cases j`/`enum_cases rd` for the tables | 336 → 119 (−217) | 106 s → 120 s |
+| `Nano/Base/Riscv/Steps/Regs.lean` | RISC-V (Sail) | `xval_insert_x1..x31` (Register) + 4 proofs with 32-arm `match j` tables | `enum_lemmas R K over [(x1, 1), …]`; `enum_cases j`/`enum_cases rd` for the tables | 336 → 119 (−217) | 106 s → 120 s, 131 s (two rebuilds) |
 | `Nano/Base/Riscv/Steps/Step.lean` | RISC-V (Sail) | `Cfg.x1..x31` (Register) | `enum_lemmas` | 400 → 341 (−59) | 22 s → 23 s |
 | `bridge/Bridge/GenBits.lean` | bridge (con-leche `Denotes`) | `bin_and/or/shl/shr/xor/div/mod` (UInt64 operator) | one `enum_lemmas` template, 11 placeholders (operator, Lean head, instances, conversion facts, `toNat` law and its proof as a term) | 809 → 547 (−262) | 88 s → 99 s (Main) |
 | `Nano/Base/Enum.lean` | — | the gadget | | +131 | 1.4 s |
 
 Net: −953 proof lines in the six files, +131 for the gadget, +1 line in `bridge/lakefile.toml` (`Nano.Base.Enum` added to
 `NanoExpr`'s globs, which lists its modules explicitly). Time: no consistent change; JArmStepB and the parser files got
-faster, Regs (+14 s) and GenBits (+11 s) slower, within the noise of a loaded box. `enum_cases` on `Fin 32` costs one
+faster, GenBits (+11 s) slower within noise; Regs is consistently slower (+14 s, +25 s in two rebuilds), see next sentence. `enum_cases` on `Fin 32` costs one
 `decide` of a closed 32-way disjunction (~0.15 s per use); `simp [*]` over the 31 `r ≠ .xk` hypotheses in
 `xval_insert_other`/`xset_get_other` is the likely cause of Regs' extra time (the old proof passed one hypothesis per arm).
 
@@ -110,8 +110,8 @@ the constructor fields as implicit binders, as the hand lemmas had; `si_prim`/`s
 stated through the `match` (definitionally the old one). A first version put `enum_family`'s names in the root namespace
 (the callers still resolved, which hid it); the name check caught it, fixed.
 
-Gates (this branch, after the change): root `lake build` OK; `Main/` `lake build Joint JointLean` OK; `review_axioms.sh`
-REVIEW_RESULT; `spec_check.sh` OK (Spec/ = FROZEN.sha256, 16 files); `git diff 0d0a153 -- Spec Main` empty (headline
+Gates (this branch, after the change and after the namespace fix; root 8 m 26 s, Main 5 m 13 s incremental): root `lake build` OK; `Main/` `lake build Joint JointLean` OK; `review_axioms.sh`
+OK (8 theorems, axioms as pinned); `spec_check.sh` OK (Spec/ = FROZEN.sha256, 16 files); `git diff 0d0a153 -- Spec Main` empty (headline
 statements untouched). No `sorry`/`admit`/`native_decide`/`axiom` added. Not run: `main_checks ROOT=1` (time), the ARM
 build (`JointCloseDM`; none of the changed files is in its closure except through `Nano.Base`… not checked), bridge's
 own `lake build BridgeReal` (GenBits is in the Joint closure, which built).
