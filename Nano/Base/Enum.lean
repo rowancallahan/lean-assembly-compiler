@@ -1,4 +1,5 @@
-/- Nano/Base/Enum: one gadget for proof by enumeration (core Lean only: two `Lean.Elab` imports, ~0.2 s of load per importing module; no axioms, no `native_decide`).
+/- Nano/Base/Enum: one gadget for proof by enumeration. Core Lean only (two `Lean.Elab` imports, ~0.2 s of load per
+importing module); no axioms, no `native_decide`.
 Testing/notes/ENUM_GADGET.md has the design and the families it covers.
 
 * `enum_cases x` (tactic): split `x` into its finitely many literal cases. `x : Fin n` (n a literal) gives the n goals
@@ -94,7 +95,7 @@ private partial def subst (ph : Array Name) (row : Array Syntax) : Syntax → Sy
 syntax (name := enumFamily) "enum_family " ident " from " ident : command
 
 @[command_elab enumFamily] def elabEnumFamily : CommandElab := fun stx => do
-  let pre := stx[1].getId
+  let pre := (← getCurrNamespace) ++ stx[1].getId   -- generated names live in the current namespace, like `thm`
   let thm ← liftCoreM <| realizeGlobalConstNoOverload stx[3]
   liftTermElabM do
     let ci ← getConstInfo thm

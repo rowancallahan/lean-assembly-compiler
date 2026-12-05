@@ -81,8 +81,61 @@ What it cannot cover, and why:
 
 ## 3. Demos
 
-MEASUREMENTS_PLACEHOLDER
+Six files in four areas. Lines = `wc -l` of the file on green → on this branch. Times = lake's per-module time; "before"
+is the cold baseline build of green (root 44 m 12 s wall, Main `Joint JointLean` 31 m 34 s, the two ran in parallel for a
+while, 4 cores), "after" the incremental rebuild with the change (root 8 m 01 s, 86 modules rebuilt; Main 5 m 42 s), so
+single-module numbers carry ±20–30% load noise.
+
+| demo | area | family (case type) | gadget part | lines | module time before → after |
+|---|---|---|---|--:|---|
+| `Nano/Parser/ParRunWFStep.lean` | parser | `gh_<frame>`, 46 (Frame) | `gh_all` (one `cases`, 5 hand cases) + `enum_family gh from gh_all` | 245 → 94 (−151) | 14 s → 9.7 s (Main: 30 → 11 s) |
+| `Nano/Parser/ParRunWFInv.lean` | parser | `si_<frame>`, 46 (Frame) | `si_all` + `enum_family`; the `prim`/`argAtom` hypothesis is a `match`-typed auto-param (`:= by exact trivial`), so call sites are unchanged | 226 → 78 (−148) | 8.9 s → 9.0 s (Main: 16 → 11 s) |
+| `Nano/Parser/ParRunWFPres.lean` | parser | user of both (46-arm dispatcher) | **unchanged file**, rebuilt against the generated names | 0 | 6.2 s → 3.2 s |
+| `Nano/Run/JArmStepB.lean` | J → AArch64 (codegen/opcode) | `stepAt_{8,9,10}` (`cj .geu/.ltu/.eq`), `stepAt_{13,14}` (`beqz/bnez`) | two `enum_lemmas` templates (6 and 7 placeholders: constructor, inversion lemma, condition, encoding constants) | 828 → 712 (−116) | 56 s → 39 s |
+| `Nano/Base/Riscv/Steps/Regs.lean` | RISC-V (Sail) | `xval_insert_x1..x31` (Register) + 4 proofs with 32-arm `match j` tables | `enum_lemmas R K over [(x1, 1), …]`; `enum_cases j`/`enum_cases rd` for the tables | 336 → 119 (−217) | 106 s → 120 s |
+| `Nano/Base/Riscv/Steps/Step.lean` | RISC-V (Sail) | `Cfg.x1..x31` (Register) | `enum_lemmas` | 400 → 341 (−59) | 22 s → 23 s |
+| `bridge/Bridge/GenBits.lean` | bridge (con-leche `Denotes`) | `bin_and/or/shl/shr/xor/div/mod` (UInt64 operator) | one `enum_lemmas` template, 11 placeholders (operator, Lean head, instances, conversion facts, `toNat` law and its proof as a term) | 809 → 547 (−262) | 88 s → 99 s (Main) |
+| `Nano/Base/Enum.lean` | — | the gadget | | +131 | 1.4 s |
+
+Net: −953 proof lines in the six files, +131 for the gadget, +1 line in `bridge/lakefile.toml` (`Nano.Base.Enum` added to
+`NanoExpr`'s globs, which lists its modules explicitly). Time: no consistent change; JArmStepB and the parser files got
+faster, Regs (+14 s) and GenBits (+11 s) slower, within the noise of a loaded box. `enum_cases` on `Fin 32` costs one
+`decide` of a closed 32-way disjunction (~0.15 s per use); `simp [*]` over the 31 `r ≠ .xk` hypotheses in
+`xval_insert_other`/`xset_get_other` is the likely cause of Regs' extra time (the old proof passed one hypothesis per arm).
+
+Names. Every theorem name the six files had on green still exists with its statement (checked by `#check @…` of all 264
+old names after the build: 196 root, 68 bridge). The generated ones: `gh_*`/`si_*` (41 each, from `enum_family`),
+`stepAt_8/9/10/13/14`, `xval_insert_x1..31`, `Cfg.x1..31`, `bin_*` (from `enum_lemmas`). `enum_family`'s corollaries have
+the constructor fields as implicit binders, as the hand lemmas had; `si_prim`/`si_argAtom`'s last hypothesis is now
+stated through the `match` (definitionally the old one). A first version put `enum_family`'s names in the root namespace
+(the callers still resolved, which hid it); the name check caught it, fixed.
+
+Gates (this branch, after the change): root `lake build` OK; `Main/` `lake build Joint JointLean` OK; `review_axioms.sh`
+REVIEW_RESULT; `spec_check.sh` OK (Spec/ = FROZEN.sha256, 16 files); `git diff 0d0a153 -- Spec Main` empty (headline
+statements untouched). No `sorry`/`admit`/`native_decide`/`axiom` added. Not run: `main_checks ROOT=1` (time), the ARM
+build (`JointCloseDM`; none of the changed files is in its closure except through `Nano.Base`… not checked), bridge's
+own `lake build BridgeReal` (GenBits is in the Joint closure, which built).
 
 ## 4. Estimate for all covered families
 
-ESTIMATE_PLACEHOLDER
+Measured rate on the demos: a ≥ 0.9-uniform family loses 60–90% of its lines (gh/si 62%, Regs 65%, GenBits 32% of the
+file = ~85% of the family); a ~0.75 family only the sub-groups that share ≥ 70% of their lines (JArmStepB: 5 of 12
+lemmas, 22% of the family).
+
+| family (file) | uniformity | lines now | estimated saving |
+|---|--:|--:|--:|
+| done here (6 files) | | 2,844 file lines | −953 (measured) |
+| GenBuf `case_*` (bridge) | 0.98 | 164 | −120 |
+| NanoLDen `hty_*`, `cong_*`, GenOps/GenIte `conv_*` (bridge) | 0.7–0.8 | 376 | −120 |
+| Arm/apc `dec_*`, `dm_*` (Reg, Mem, Imm, Branch, A64DMN), Mach `ev_*`/`dec_*`/`law_*`, KMem/KBr `blk_*` (DeepMind) | 0.7–0.99 | ~1,000 | −400 (needs the ARM build to verify) |
+| JArmStepA `stepAt_*`, `e40_*`, JArmCand `acc*` | 0.71–0.91 | 409 | −150 |
+| SimW `sim_*`, ArmRA `t0_*`, ArmRA2 `c0_*`, ArmNat `n_*`, CjUnique `V_*`, ExprBridge `encG_*`, Run/Bridge `g*_enc` | 0.68–0.84 | 1,423 | −450 |
+| NumP11 `u42_*`, NumP6 `M40_*`, OwnP6 `o22_*`/`rf_*`, NumP12 `m_col_*`, NumP20 (the ≥ 0.8 numbered groups) | 0.74–0.87 | 450 | −180 |
+| in-proof literal tables (NatEnc, NdWidthB, ParSerLen, EVSRun, DsSound, …) via `enum_cases` | | ~250 | −80 |
+| 61 `rcases (by omega : j = 0 ∨ …)` splits via `enum_cases j from a to b` | | ~90 | −40 (readability, not time) |
+| **total if applied to every covered family** | | | **≈ −2.5k (−0.95k measured + ≈ −1.5k estimated)** |
+
+That is ~2% of the 115k proof lines: enumeration is a small slice of the repetition. The large repeated blocks (node-kind
+families 9.3k, numbered machine functions 5.1k, lexer 3.3k) are not enumerations of one proof and need the parametric
+abstractions of ABSTRACT_SURVEY §4 (A, B, C, D, E). The gadget's other value is maintenance: adding a register, operator
+or frame is one row or nothing, not a copied proof.
