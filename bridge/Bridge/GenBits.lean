@@ -487,7 +487,7 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
 include acc hP hnat htab heqs hthms hps htabB hG heqsE
 
-/-- `bin_and … bin_mod`: one template over the UInt64 operators (OP = name part, OE = the operator applied, SN/CA/CB =
+/- `bin_and … bin_mod`: one template over the UInt64 operators (OP = name part, OE = the operator applied, SN/CA/CB =
 its Lean head, IA/IB = its instances, CV/DC = the con-leche conversion facts, HZ/HP = the `toNat` law and its proof) -/
 enum_lemmas OP OE SN CA CB IA IB CV DC HZ HP over [
     (and, x &&& y, "HAnd.hAnd", "HAnd", "hAnd", "instHAndOfAndOp", "instAndOpUInt64", conv_and64, and64C, x.toNat % big &&& y.toNat % big, (by rw [mx, my]; exact UInt64.toNat_and x y)),

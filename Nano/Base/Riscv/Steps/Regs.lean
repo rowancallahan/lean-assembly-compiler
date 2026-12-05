@@ -91,7 +91,7 @@ theorem xval_insert_other {m : Regs} {r : Register} {v} (hr : r ∉ xregs) (j : 
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, -⟩ := hr
   enum_cases j <;> simp [xval, Std.ExtDHashMap.get?_insert, *]
 
-/-- `xval_insert_xk` for k = 1 … 31: one template over the register list (a single `∀ k` lemma does not typecheck:
+/- `xval_insert_xk` for k = 1 … 31: one template over the register list (a single `∀ k` lemma does not typecheck:
 `RegisterType` is a type family, Testing/notes/CONSOLIDATION.md §4 R1) -/
 enum_lemmas R K over [(x1, 1), (x2, 2), (x3, 3), (x4, 4), (x5, 5), (x6, 6), (x7, 7), (x8, 8), (x9, 9), (x10, 10), (x11, 11), (x12, 12), (x13, 13), (x14, 14), (x15, 15), (x16, 16), (x17, 17), (x18, 18), (x19, 19), (x20, 20), (x21, 21), (x22, 22), (x23, 23), (x24, 24), (x25, 25), (x26, 26), (x27, 27), (x28, 28), (x29, 29), (x30, 30), (x31, 31)] in
 theorem xval_insert_R {m : Regs} {v : BitVec 64} (j : Fin 32) :
