@@ -135,6 +135,8 @@ s_fuzz_j() {
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
 s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, then the differential test
+  # NanoLib is a root-package library: the root package needs ../deps/sail-riscv-lean-435 (lakefile.toml require)
+  [ -d ../deps/sail-riscv-lean-435 ] || { echo "nano math library (NanoLib build, axioms, MathE2E, math_diff): needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
   prep_run; lake build NanoLib
   { echo "import Nano.Lib.MathProof"; for t in umin_eq umax_eq uabsdiff_eq upow_eq ugcd_toNat usqrt_toNat ulog2_eq \
       umulmod_eq upowmod_eq upopcount_eq uclz_eq; do echo "#print axioms NanoLib.$t"; done; } > "$W/AxL.lean"
