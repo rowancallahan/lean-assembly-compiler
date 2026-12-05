@@ -15,31 +15,6 @@ import Nano.Run.ArmEncOK
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 
-/-- the atom code of `e35` -/
-def acode : NTm → UInt64
-  | .li _ _ => 1
-  | .addi _ _ _ => 2
-  | .alu _ _ _ _ => 3
-  | .ld _ _ _ => 4
-  | .sd _ _ _ => 5
-  | .ldp _ _ _ sw => if sw then 7 else 6
-  | .cj .geu _ _ _ => 8
-  | .cj .ltu _ _ _ => 9
-  | .cj .eq _ _ _ => 10
-  | .lpz _ _ => 11
-  | .bgeu _ _ _ => 12
-  | .beqz _ _ => 13
-  | .bnez _ _ => 14
-  | .ldrbx _ _ _ => 15
-  | .slli _ _ _ => 16
-  | .bgetI => 0
-  | .bsetI => 0
-  | .bpushI => 18
-  | .align8 _ _ => 19
-  | .jal _ _ => 20
-  | .jalr _ => 21
-  | .sb _ _ => 22
-
 /-- **the bit-level facts about the translator** -/
 structure JArmBits : Prop where
   -- L2: the accessor layer

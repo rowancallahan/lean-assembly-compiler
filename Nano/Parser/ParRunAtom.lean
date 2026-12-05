@@ -35,7 +35,10 @@ structure CxRel (st : St) (cx : Cx) : Prop where
   /-- in a step arm (box B, self-calls): the self context is the current row minus its fuel parameter -/
   self : st.arm = true → ∃ sps, cx.self = some (st.cur.name, sps) ∧ sps ≠ [] ∧
     sps.map psCode = st.cur.params.tail ∧
-    (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ ∀ p ∈ sps, p ≠ .sh .nt
+    (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ (∀ p ∈ sps, p ≠ .sh .nt) ∧
+    st.cur.res = some cx.sres
+  /-- G5: a CALL of the def being parsed has id `|defs|` -/
+  dlen : cx.defs.length = st.defs.length
 
 /-- node ↔ ParSpec type -/
 def TyRel (v : RN) : Ty → Prop

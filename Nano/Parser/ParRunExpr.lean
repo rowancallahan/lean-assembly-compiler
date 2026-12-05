@@ -78,9 +78,9 @@ theorem mkBin_inv {op st k st'} (h : stepF (.mkBin op) st = some (k, st')) :
 
 theorem CxRel.transport {st st' : St} {cx : Cx} (h : CxRel st cx) (hb : st'.binds = st.binds) (hd : st'.defs = st.defs)
     (hcu : st'.cur = st.cur) (har : st'.arm = st.arm) : CxRel st' cx := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
   exact ⟨by rw [hb]; exact h1, by rw [hb]; exact h2, by rw [hb]; exact h3, by rw [hd]; exact h4, by rw [hd]; exact h5, h6,
-    by rw [hcu, har]; exact h7⟩
+    by rw [hcu, har]; exact h7, by rw [hd]; exact h8⟩
 
 theorem TyRel.notInp {v : RN} {ty : Ty} (h : TyRel v ty) (hu : v.sh = some .uw) (hb : ty ≠ .bot) : v.isInp = false := by
   cases ty with
@@ -123,6 +123,16 @@ theorem CxNN.transport {st st' : St} (h : CxNN st) (hb : st'.binds = st.binds) (
 /-- a tail CONTINUE inside `v` makes `v` pending (what `binLoop` / `mkPair` test instead of the spec's tail flag) -/
 def PT (v : RN) : Prop := v.toNd.tailCont = true → v.pend = true
 
+/-- G5: the tail flag the machine's result corresponds to: a tail primary is parsed as a non-tail one when an operator, a comma,
+or `)` + one of those follows (`opNext`, the lookahead of `mkCont`) -/
+def tlS (md : Nat) (ts : List Tok) : Bool := md == 1 && !opNext ts
+
+/-- the equation `pApp / pExpr … (tlS …) = v` is claimed unless a tail CONTINUE inside `v` is followed by `opNext` (the run then
+fails later: operators / commas test `pend`) -/
+def Gd (md : Nat) (v : RN) (ts : List Tok) : Prop := ¬ (md = 1 ∧ opNext ts = true ∧ v.pend = true)
+
+theorem tlS_not_one {md : Nat} (h : md ≠ 1) (ts : List Tok) : tlS md ts = false := by simp [tlS, h]
+
 /-- the operator loop stopped: no operator of precedence ≥ m follows -/
 def Stop (m : Nat) (ts : List Tok) : Prop := ∀ t r op p, ts = .k t :: r → opInfo t = some (op, p) → p < m
 
@@ -137,7 +147,7 @@ def BinSpec (n : Nat) : Prop := ∀ m ks st fin cx, StarN n (.expr m 2 :: ks, st
 def LoopSpec (n : Nat) : Prop := ∀ m ks st fin cx a rest ta, StarN n (.binLoop m :: ks, st) ([], fin) → st.vals = a :: rest →
   CxRel st cx → CxNN st → ShNN a.sh → (VT (rows st) a → TyRel a ta ∧ PT a) →
   ∃ v st' n', n' < n ∧ Post st st' rest v ∧ (∀ u ∈ nodes a, u ∈ nodes v) ∧ StarN n' (ks, st') ([], fin) ∧ Stop m st'.toks ∧
-    ShNN v.sh ∧
+    ShNN v.sh ∧ (Stop m st.toks → v = a ∧ st'.toks = st.toks ∧ st'.nx = st.nx) ∧
     (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
       ∀ f, 4 * st.toks.length + 1 ≤ f → pLoop f cx m a.toNd ta st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
 
@@ -167,7 +177,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
   rcases binLoop_inv hs with ⟨hk0, hst, hlt⟩ | ⟨t, r, op, p, top, rest', ht, hop, hmp, hv', hpend, rfl, hk⟩
   · -- no operator of precedence ≥ m: the loop returns `a`
     rw [hk0, hst] at h1
-    refine ⟨a, st, n, by omega, ⟨hv, rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, fun u hu => hu, h1, hlt, hna,
+    refine ⟨a, st, n, by omega, ⟨hv, rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, fun u hu => hu, h1, hlt, hna, fun _ => ⟨rfl, rfl, rfl⟩,
       fun hvt => ⟨ta, (ha hvt).1, (ha hvt).2, fun f hf => ?_⟩⟩
     exact pLoop_stop (by omega) hlt
   · rw [hv] at hv'; injection hv' with htop hrest; subst htop hrest
@@ -188,11 +198,11 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
       obtain ⟨rfl, rfl, rfl⟩ := hv3
       simp only [List.nil_append] at h3
       have hb : TyRel (RN.mk 3 op 0 (some .uw) false [a, RN.mk 1 kv 0 (some .uw) false []]) (.s .uw) := ⟨rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
-      obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hspec⟩ := ihL n (by omega) (fun n'' hn'' => IHB n'' (by omega)) m ks _ fin cx _ _ _ h3 rfl
+      obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ := ihL n (by omega) (fun n'' hn'' => IHB n'' (by omega)) m ks _ fin cx _ _ _ h3 rfl
         (CxRel.transport hc rfl rfl rfl rfl) (CxNN.transport hnn rfl rfl rfl) ⟨.uw, rfl, rfl⟩
         (fun _ => ⟨hb, PT_bin _ _ _⟩)
       refine ⟨v, st', n', by omega, ⟨hp.vals, hp.binds, hp.defs, hp.cur, hp.arm, hp.all, ?_, hp.nx, hp.out⟩,
-        fun u hu => hsub u (kid_nodes_sub (List.mem_cons_self ..) hu), hrun, hstop, hnv, fun hvt => ?_⟩
+        fun u hu => hsub u (kid_nodes_sub (List.mem_cons_self ..) hu), hrun, hstop, hnv, (fun hS => absurd (hS t _ op p ht hop) (by omega)), fun hvt => ?_⟩
       · have := hp.toks; simp [ht, leaf] at this ⊢; omega
       obtain ⟨ty, hty, hpt, hf⟩ := hspec hvt
       refine ⟨ty, hty, hpt, fun f hf' => ?_⟩
@@ -226,7 +236,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
       have hb : TyRel (RN.mk 3 op 0 (some .uw) false [a, y]) (.s .uw) := ⟨rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
       have hc3 : CxRel st3 cx := CxRel.transport hc (by rw [hst3]; exact hp2.binds) (by rw [hst3]; exact hp2.defs) (by rw [hst3]; exact hp2.cur) (by rw [hst3]; exact hp2.arm)
       have hv3' : st3.vals = RN.mk 3 op 0 (some .uw) false [a, y] :: rest := by rw [hst3]
-      obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hspec⟩ :=
+      obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ :=
         ihL n2 (by omega) (fun n'' hn'' => IHB n'' (by omega)) m ks _ fin cx _ _ _ h3 hv3' hc3
           (CxNN.transport hnn (by rw [hst3]; exact hp2.binds) (by rw [hst3]; exact hp2.defs) (by rw [hst3]; exact hp2.cur))
           ⟨.uw, rfl, rfl⟩ (fun _ => ⟨hb, PT_bin _ _ _⟩)
@@ -235,7 +245,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
       have hsubb : ∀ u ∈ nodes (RN.mk 3 op 0 (some .uw) false [a, y]), u ∈ nodes v := hsub
       refine ⟨v, st', n', by omega, ⟨hp.vals, by rw [hp.binds, hst3]; exact hp2.binds, by rw [hp.defs, hst3]; exact hp2.defs,
         by rw [hp.cur, hst3]; exact hp2.cur, by rw [hp.arm, hst3]; exact hp2.arm, by rw [hp.all, hst3]; exact hp2.all, ?_, ?_, by rw [hp.out, hst3]; exact hp2.out⟩,
-        fun u hu => hsubb u (kid_nodes_sub (List.mem_cons_self ..) hu), hrun, hstop, hnv, fun hvt => ?_⟩
+        fun u hu => hsubb u (kid_nodes_sub (List.mem_cons_self ..) hu), hrun, hstop, hnv, (fun hS => absurd (hS t _ op p ht hop) (by omega)), fun hvt => ?_⟩
       · have h1' := hp.toks; have h2' := hp2.toks; rw [hst3] at h1'; simp [ht] at h1' h2' hlt2 ⊢; omega
       · have h1' := hp.nx; have h2' := hp2.nx; rw [hst3] at h1'; simp at h1' h2' ⊢; omega
       obtain ⟨ty, hty, hpt, hf⟩ := hspec hvt

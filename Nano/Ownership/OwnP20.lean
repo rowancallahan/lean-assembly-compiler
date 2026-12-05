@@ -24,7 +24,7 @@ theorem o31_let {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) 
     show ¬ 1048575 < sl by omega, show ¬ 1048575 < w by omega, decide_false]
 
 theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b) (hs : sl < 2 ^ 20) (hw : w < 2 ^ 20)
-    {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0)
+    {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)
     (hx : W.x.drop A.i = (Nd.letE sl w a b).ser ++ rest) : Reach W (s, f, v) (Done W A (.letE sl w a b)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons, List.length_append] at hxl
@@ -37,7 +37,8 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   intro σ2 h2
   have hxa : W.x.drop (A.i + 3) = a.ser ++ (b.ser ++ rest) :=
     drop_hdr (hdr := [5, sl.toUInt64, w.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_trans (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) hxa)
+  apply reach_trans (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxa)
   intro σ3 ⟨F1, ev, hca, h3⟩
   apply reach_trans (ph1_let_val h3 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (ev := ev) rfl
     (by simp [Fr.set]) (by simp [Fr.set]; omega) (by simp [Fr.set]; omega))
@@ -46,7 +47,8 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   apply reach_trans (ph2_next h4 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (by simp [Fr.set]))
   intro σ5 h5
   have hxb : W.x.drop (A.i + 3 + a.ser.length) = b.ser ++ rest := by rw [← List.drop_drop, hxa, List.drop_left]
-  apply reach_trans (hb _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp) hxb)
+  apply reach_trans (hb _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp)
+    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxb)
   intro σ6 ⟨Fb, eb, hcb, h6⟩
   apply reach_trans (ph1_let_body h6 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (eb := eb) rfl
     (by simp [Fr.set]))

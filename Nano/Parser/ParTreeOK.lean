@@ -29,8 +29,9 @@ theorem kid_nodes_sub {t a b : Nat} {s : Option Sh} {p : Bool} {ks : List RN} {k
   simp only [nodes, nodesL_eq, List.mem_append, List.mem_flatMap]
   exact Or.inl ⟨k, hk, hm⟩
 
-/-- the arena holds exactly the nodes of the operand trees (bottom operand first) -/
-def ArenaInv (st : St) : Prop := st.arena = st.vals.reverse.flatMap nodes
+/-- the arena holds exactly the nodes of the operand trees (bottom operand first), up to order (G5: a non-tail self-call
+allocates its fuel leaf AFTER its arguments' nodes) -/
+def ArenaInv (st : St) : Prop := st.arena.Perm (st.vals.reverse.flatMap nodes)
 
 /-- child counts per tag, as built by `mkNode` / `leaf` / `locOf` -/
 def cntOK (n : RN) : Bool :=
@@ -134,13 +135,15 @@ theorem mkNode_arena {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n :
   split at h
   · cases h
     unfold ArenaInv at *
-    simp only [hi, List.reverse_cons, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, nodes, nodesL_eq]
+    refine (hi.append_right _).trans (List.Perm.of_eq ?_)
+    simp only [List.reverse_cons, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, nodes, nodesL_eq]
     rw [← List.append_assoc, ← List.flatMap_append, ← List.reverse_append, List.take_append_drop]
   · cases h
 
 theorem leaf_arena (st : St) (t a b : Nat) (s : Sh) (hi : ArenaInv st) : ArenaInv (leaf st t a b s) := by
   unfold ArenaInv leaf at *
-  simp [hi, nodes, nodesL]
+  refine (hi.append_right _).trans (List.Perm.of_eq ?_)
+  simp [nodes, nodesL]
 
 theorem locOf_arena {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : ArenaInv st) : ArenaInv st' := by
   unfold locOf at h
@@ -148,7 +151,25 @@ theorem locOf_arena {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : A
   · cases h
   · cases h
     unfold ArenaInv at *
-    simp [hi, nodes, nodesL]
+    refine (hi.append_right _).trans (List.Perm.of_eq ?_)
+    simp [nodes, nodesL]
+
+theorem perm_aux {α : Type} (T : List α) (l n : α) : (T ++ [l, n]).Perm (l :: (T ++ [n])) := by
+  simpa using (List.perm_append_singleton l T).append_right [n]
+
+/-- G5 `mkCont` CALL branch: the fuel leaf is allocated after the arguments' nodes -/
+theorem call_arena (st : St) (k f : Nat) (r : Option Sh) (hk : k ≤ st.vals.length) (hi : ArenaInv st) :
+    ArenaInv { st with vals := RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse) :: st.vals.drop k,
+                       arena := st.arena ++ [RN.mk 2 0 1 (some .nt) false [], RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse)] } := by
+  unfold ArenaInv at *
+  have e : st.vals.reverse.flatMap nodes = (st.vals.drop k).reverse.flatMap nodes ++ (st.vals.take k).reverse.flatMap nodes := by
+    rw [← List.flatMap_append, ← List.reverse_append, List.take_append_drop]
+  rw [e] at hi
+  have := (hi.append_right [RN.mk 2 0 1 (some .nt) false [], RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse)])
+  refine this.trans ?_
+  simp only [List.reverse_cons, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, nodes, nodesL_eq, List.append_assoc]
+  refine List.Perm.append_left _ ?_
+  exact perm_aux _ _ _
 
 theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : ArenaInv st) : ArenaInv st' := by
   cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
@@ -157,6 +178,7 @@ theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     | (cases h; exact hi)
     | (cases h; exact arena_congr rfl rfl hi)
     | (cases h; exact leaf_arena _ _ _ _ _ (arena_congr rfl rfl hi))
+    | (cases h; exact call_arena st _ _ _ (by omega) hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | exact mkNode_arena h2 (arena_congr rfl rfl hi)
@@ -185,12 +207,12 @@ theorem mkNode_cnt {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
       exact hc _ (by simp; omega)
   · cases h
 
-theorem leaf_cnt (st : St) (t a b : Nat) (s : Sh) (ht : t = 1 ∨ t = 9) (hi : CntInv st) : CntInv (leaf st t a b s) := by
+theorem leaf_cnt (st : St) (t a b : Nat) (s : Sh) (ht : t = 1 ∨ t = 2 ∨ t = 9) (hi : CntInv st) : CntInv (leaf st t a b s) := by
   intro m hm
   rcases List.mem_append.mp hm with e | e
   · exact hi m e
   · rw [List.mem_singleton.mp e]
-    rcases ht with e | e <;> subst e <;> simp [cntOK, RN.tag, RN.kids]
+    rcases ht with e | e | e <;> subst e <;> simp [cntOK, RN.tag, RN.kids]
 
 theorem locOf_cnt {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : CntInv st) : CntInv st' := by
   unfold locOf at h
@@ -201,6 +223,17 @@ theorem locOf_cnt {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : Cnt
     rcases List.mem_append.mp hm with e | e
     · exact hi m e
     · rw [List.mem_singleton.mp e]; simp [cntOK, RN.tag, RN.kids]
+
+theorem call_cnt {st : St} {k f : Nat} {r : Option Sh} (hk : ¬(k = 0 ∨ ¬k ≤ st.vals.length)) (hi : CntInv st) :
+    CntInv { st with vals := RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse) :: st.vals.drop k,
+                     arena := st.arena ++ [RN.mk 2 0 1 (some .nt) false [], RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse)] } := by
+  intro m hm
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with hm | rfl | rfl
+  · exact hi m hm
+  · simp [cntOK, RN.tag, RN.kids]
+  · have : (st.vals.take k).length = k := by simp; omega
+    simp [cntOK, RN.tag, RN.kids, RN.b, this]
 
 theorem stepF_cnt {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : CntInv st) : CntInv st' := by
   cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
@@ -216,10 +249,11 @@ theorem stepF_cnt {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           exact mkNode_cnt h2' (by intro ks hk; simp [cntOK, RN.tag, RN.kids, RN.b, hk])
             (mkNode_cnt h1 (by intro ks hk; simp [cntOK, RN.tag, RN.kids, RN.b, hk]) hi)))
+    | (cases h; exact call_cnt (by assumption) hi)
     | (cases h; intro m hm; cases hm; done)
 
 theorem init_inv (toks : List Tok) : ArenaInv (init toks) ∧ CntInv (init toks) :=
-  ⟨rfl, fun m hm => by cases hm⟩
+  ⟨by simp [ArenaInv, init], fun m hm => by cases hm⟩
 
 theorem stepS_inv {c d : List Frame × St} (hs : stepS c = some d) (hi : ArenaInv c.2 ∧ CntInv c.2) : ArenaInv d.2 ∧ CntInv d.2 := by
   obtain ⟨fs, st⟩ := c

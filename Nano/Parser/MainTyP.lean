@@ -20,7 +20,13 @@ def SOK (cx : Cx) (tl : Bool) (S : Option (List Kd)) : Prop := tl = false ∨ cx
 def EnvT (env : List (List Nat × Nat × Ps)) (Γ : List (Option Kd)) (nx : Nat) : Prop :=
   (∀ e ∈ env, e.2.1 + e.2.2.width ≤ nx ∧ e.2.1 + e.2.2.width ≤ Γ.length ∧
     ∀ s, e.2.2 = .sh s → known Γ e.2.1 s.width s.kinds) ∧
-  ∀ k, nx ≤ k → k < Γ.length → Γ[k]? = some none
+  (∀ k, nx ≤ k → k < Γ.length → Γ[k]? = some none) ∧
+  -- G5: the fuel binding is slot 0, a word (a non-tail self-call passes `loc 0 1`)
+  (∀ e ∈ env, e.2.2 = .fuel → e.2.1 = 0 ∧ known Γ 0 1 [.w])
+
+/-- the signatures a parse may call (G5): the earlier defs, and in a loop's step arm the def itself -/
+def DT (cx : Cx) : List Sig :=
+  cx.defs.map sigOf ++ (match cx.self with | some (_, sps) => [(Kd.w :: sps.flatMap Ps.kinds, cx.sres.kinds)] | none => [])
 
 theorem _root_.ParSpec.Sh.kinds_length : ∀ s : Sh, s.kinds.length = s.width
   | .uw => rfl | .bf => rfl | .ls => rfl | .nt => rfl
@@ -95,7 +101,7 @@ theorem known_setK_at {Γ : List (Option Kd)} {s : Nat} {ks : List Kd} (hs : s +
   exact List.take_of_length_le (by simp)
 
 theorem EnvT.mono {env Γ nx nx'} (h : EnvT env Γ nx) (hle : nx ≤ nx') : EnvT env Γ nx' :=
-  ⟨fun e he => let ⟨a, b, c⟩ := h.1 e he; ⟨by omega, b, c⟩, fun k hk hl => h.2 k (by omega) hl⟩
+  ⟨fun e he => let ⟨a, b, c⟩ := h.1 e he; ⟨by omega, b, c⟩, fun k hk hl => h.2.1 k (by omega) hl, h.2.2⟩
 
 theorem setK_get_above {Γ : List (Option Kd)} {s : Nat} {ks : List Kd} (h : s + ks.length ≤ Γ.length) (k : Nat)
     (hk : s + ks.length ≤ k) : (setK Γ s ks)[k]? = Γ[k]? := by
@@ -106,10 +112,16 @@ theorem setK_get_above {Γ : List (Option Kd)} {s : Nat} {ks : List Kd} (h : s +
 theorem EnvT.push {env Γ nx s} (x : List Nat) (sh : Sh) (h : EnvT env Γ nx) (hs : nx ≤ s) (hΓ : s + sh.width ≤ Γ.length) :
     EnvT ((x, s, .sh sh) :: env) (setK Γ s sh.kinds) (s + sh.width) := by
   have hΓ' : s + sh.kinds.length ≤ Γ.length := by rw [Sh.kinds_length]; exact hΓ
-  refine ⟨fun e he => ?_, fun k hk hl => ?_⟩
+  refine ⟨fun e he => ?_, fun k hk hl => ?_, fun e he hf => ?_⟩
   rotate_left
   · rw [setK_get_above hΓ' k (by rw [Sh.kinds_length]; exact hk)]
-    exact h.2 k (by omega) (by rw [setK_length hΓ'] at hl; exact hl)
+    exact h.2.1 k (by omega) (by rw [setK_length hΓ'] at hl; exact hl)
+  · rcases List.mem_cons.1 he with rfl | he
+    · cases hf
+    · obtain ⟨h0, hk⟩ := h.2.2 e he hf
+      obtain ⟨a, -, -⟩ := h.1 e he
+      rw [hf, h0] at a; simp [Ps.width] at a
+      exact ⟨h0, known_setK_below hk (by omega) hΓ'⟩
   rcases List.mem_cons.1 he with rfl | he
   · refine ⟨Nat.le_refl _, by rw [setK_length hΓ']; exact hΓ, fun s' e' => ?_⟩
     cases e'; have := known_setK_at hΓ'; rwa [Sh.kinds_length] at this
@@ -177,28 +189,34 @@ theorem join_fits {a b t : Ty} {ks : List Kd} (h : a.join b = some t) (hk : t.fi
     · cases h; subst_vars; exact ⟨hk, hk⟩
     · cases h
 
+theorem DT_get {cx : Cx} {n id d} (hd : findDef cx.defs n = some (id, d)) : (DT cx)[id]? = some (sigOf d) := by
+  have h := findDef_get hd
+  have hl : id < (cx.defs.map sigOf).length := by
+    simp only [List.length_map]; exact (List.getElem?_eq_some_iff.1 h).1
+  rw [DT, List.getElem?_append_left hl, List.getElem?_map, h]; rfl
+
 /-- the statements, by parser function (`D` = signatures of the defs in scope) -/
 def PE (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pExpr f cx tl ts nx = some (e, ty, r, nx') → nx ≤ nx' ∧
-  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (cx.defs.map sigOf) Γ S e ks
+  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (DT cx) Γ S e ks
 def PB (f : Nat) : Prop := ∀ cx tl minp ts nx e ty r nx', pBin f cx tl minp ts nx = some (e, ty, r, nx') → nx ≤ nx' ∧
-  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (cx.defs.map sigOf) Γ S e ks
+  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (DT cx) Γ S e ks
 def Opf (ts : List Tok) : Prop := ∃ t r', ts = .k t :: r' ∧ (opInfo t).isSome = true
 def PL (f : Nat) : Prop := ∀ cx minp a ta ts nx e ty r nx', pLoop f cx minp a ta ts nx = some (e, ty, r, nx') → nx ≤ nx' ∧
   ∀ Γ (Q : Option (List Kd) → Prop), EnvT cx.env Γ nx → nx' ≤ Γ.length →
-    (∀ S ks, Q S → ta.fits ks → TyN (cx.defs.map sigOf) Γ S a ks) →
-    (Opf ts → ∀ ks, ta.fits ks → TyN (cx.defs.map sigOf) Γ none a ks) →
-    ∀ S ks, Q S → ty.fits ks → TyN (cx.defs.map sigOf) Γ S e ks
+    (∀ S ks, Q S → ta.fits ks → TyN (DT cx) Γ S a ks) →
+    (Opf ts → ∀ ks, ta.fits ks → TyN (DT cx) Γ none a ks) →
+    ∀ S ks, Q S → ty.fits ks → TyN (DT cx) Γ S e ks
 def PA (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pApp f cx tl ts nx = some (e, ty, r, nx') → nx ≤ nx' ∧
-  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (cx.defs.map sigOf) Γ S e ks
+  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (DT cx) Γ S e ks
 def PC (f : Nat) : Prop := ∀ cx n ts nx e ty r nx', pCallDef f cx n ts nx = some (e, ty, r, nx') → nx ≤ nx' ∧
-  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, ty.fits ks → TyN (cx.defs.map sigOf) Γ S e ks
+  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, ty.fits ks → TyN (DT cx) Γ S e ks
 def PG (f : Nat) : Prop := ∀ cx ps ts nx as r nx', pArgs f cx ps ts nx = some (as, r, nx') → nx ≤ nx' ∧ as.length = ps.length ∧
   ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ i (h1 : i < ps.length) (h2 : i < as.length),
-    as[i].2.fits ps[i].kinds ∧ ∀ ks, as[i].2.fits ks → TyN (cx.defs.map sigOf) Γ none as[i].1 ks
+    as[i].2.fits ps[i].kinds ∧ ∀ ks, as[i].2.fits ks → TyN (DT cx) Γ none as[i].1 ks
 def PT (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = some (e, ty, r, nx') → nx ≤ nx' ∧
-  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (cx.defs.map sigOf) Γ S e ks
+  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S ks, SOK cx tl S → ty.fits ks → TyN (DT cx) Γ S e ks
 def PU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → nx ≤ nx' ∧
-  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S, TyN (cx.defs.map sigOf) Γ S e sh.kinds
+  ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S, TyN (DT cx) Γ S e sh.kinds
 
 theorem pE_step (f : Nat) (hB : PB f) (hE : PE f) : PE (f + 1) := by
   intro cx tl ts nx e ty r nx' h
@@ -218,7 +236,7 @@ theorem pE_step (f : Nat) (hB : PB f) (hE : PE f) : PE (f + 1) := by
       refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
       have hw : nx1 + s.width ≤ Γ.length := by omega
       refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (Sh.kinds_length s) hw
-        (fun k h1 h2 => hΓ.2 k (by omega) (by omega)) ?_
+        (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
       exact t2 _ (EnvT.push x s (hΓ.mono m1) (Nat.le_refl _) hw) (by rw [setK_length (by rw [Sh.kinds_length]; exact hw)]; omega) S ks hS hk
     · cases h
   · rename_i cx tl nx _ _ _ _ _ f0 x y r0 heq
@@ -235,7 +253,7 @@ theorem pE_step (f : Nat) (hB : PB f) (hE : PE f) : PE (f + 1) := by
       have hw : nx1 + l.width + rr.width ≤ Γ.length := by omega
       have hl1 : nx1 + l.kinds.length + rr.kinds.length ≤ Γ.length := by rw [Sh.kinds_length, Sh.kinds_length]; exact hw
       refine TyN.letE (vs := l.kinds ++ rr.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs))
-        (by simp [Sh.kinds_length]) (by omega) (fun k h1 h2 => hΓ.2 k (by omega) (by omega)) ?_
+        (by simp [Sh.kinds_length]) (by omega) (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
       rw [setK_append _ _ _ _ hl1, Sh.kinds_length]
       have hL1 : (setK Γ nx1 l.kinds).length = Γ.length := setK_length (by rw [Sh.kinds_length]; omega)
       have e1 := EnvT.push x l (hΓ.mono m1) (Nat.le_refl _) (by omega)
@@ -313,7 +331,7 @@ theorem pB_step (f : Nat) (hA : PA f) (hL : PL f) : PB (f + 1) := by
     · exact t1 Γ hΓ (by omega) none ks (sok_false _ _) hk
     · exact (hn t r' rfl rfl).elim
 
-theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : 1 ≤ op ∧ op ≤ 8 := by
+theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : 1 ≤ op ∧ op ≤ 10 := by
   unfold opInfo at h; split at h <;> cases h <;> decide
 
 theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
@@ -335,8 +353,8 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
             · rename_i k r'
               obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
               refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
-              have hbin : ∀ S, TyN (cx.defs.map sigOf) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
-                fun S => .bin hrng.1 hrng.2 (ha0 hO _ (isU_fits hu)) .const
+              have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
+                fun S => .bin hrng.1 (Nat.le_trans hrng.2 (by decide)) (ha0 hO _ (isU_fits hu)) .const
               exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
             · cases h
           · obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
@@ -346,8 +364,8 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
               obtain ⟨m2, t2⟩ := hB _ _ _ _ _ _ _ _ _ hb
               obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
               refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
-              have hbin : ∀ S, TyN (cx.defs.map sigOf) Γ S (.bin op a b) [.w] :=
-                fun S => .bin hrng.1 hrng.2 (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
+              have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
+                fun S => .bin hrng.1 (Nat.le_trans hrng.2 (by decide)) (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
               exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
             · cases h
         · cases h
@@ -366,7 +384,7 @@ theorem pC_step (f : Nat) (hG : PG f) : PC (f + 1) := by
     obtain ⟨m1, hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
     refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
     cases hk
-    exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (by simp [findDef_get hd]; rfl)
+    exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
   · cases h
 
 theorem pG_step (f : Nat) (hT : PT f) (hG : PG f) : PG (f + 1) := by
@@ -432,11 +450,27 @@ theorem pA_step (f : Nat) (hT : PT f) (hG : PG f) (hC : PC f) : PA (f + 1) := by
                   · simp_all
                   · have hS' : S = some (sps.flatMap Ps.kinds) := by simp [hS, selfK, hself]
                     subst hS'
-                    have := dropInp_ty (D := cx.defs.map sigOf) (Γ := Γ) _ _ hl1 (t1 Γ hΓ hl)
+                    have := dropInp_ty (D := DT cx) (Γ := Γ) _ _ hl1 (t1 Γ hΓ hl)
                     exact .cont (mkPairFlat_ty this (by intro e; exact hne e))
               · cases h
             · cases h
-          · cases h
+          · -- G5: non-tail self-call
+            split at h
+            · rename_i fn r1
+              split at h
+              · rename_i fs hfs
+                obtain ⟨⟨as, r2, nx2⟩, ha, h⟩ := Option.map_eq_some_iff.1 h
+                simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+                obtain ⟨m1, hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
+                refine ⟨m1, fun Γ hΓ hl S ks _ hk => ?_⟩
+                have hk' : ks = cx.sres.kinds := by simpa [Ty.fits] using hk
+                subst hk'
+                have h0 := hΓ.2.2 _ (findEnv_mem hfs) rfl
+                refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
+                · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl))
+                · simp [DT, hself]
+              · cases h
+            · cases h
         · exact hC _ _ _ _ _ _ _ _ h |>.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
       · exact hC _ _ _ _ _ _ _ _ h |>.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
   · rename_i cx tl ts nx _ _ _ _ _ f0 heq _ _
@@ -501,7 +535,7 @@ theorem pT_step (f : Nat) (hE : PE f) (hU : PU f) : PT (f + 1) := by
           refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
           cases hk
           have hp' : d.params = [] := by simpa using hp
-          exact .call (ps := []) .nil (by simp [findDef_get hd, sigOf, hp'])
+          exact .call (ps := []) .nil (by rw [DT_get hd]; simp [sigOf, hp'])
         · cases h
       · cases h
   · rename_i cx tl nx _ _ _ _ _ f0 r0 heq
@@ -625,14 +659,41 @@ theorem flatMap_split (ps : List Ps) (i : Nat) (hi : i < ps.length) :
   conv => lhs; rw [← List.take_append_drop i ps]
   rw [List.drop_eq_getElem_cons hi, List.flatMap_append, List.flatMap_cons, List.append_assoc]
 
-theorem lay_envT {ps : List Ps} {start env} (hL : Lay ps start env) (pre : List (Option Kd)) (n : Nat) (hpre : pre.length = start) :
+theorem pickPs_nf (u s t) : (pickPs u s t).1 ≠ .fuel := by
+  cases t <;> simp only [pickPs] <;> (try split) <;> simp
+
+theorem stateKinds_nf : ∀ u ts, Ps.fuel ∉ stateKinds u ts
+  | _, [] => by simp [stateKinds]
+  | u, t :: ts => by
+    have := pickPs_nf u true t
+    have := stateKinds_nf (pickPs u true t).2 ts
+    simp only [stateKinds, List.mem_cons, not_or]; exact ⟨fun h => by simp_all, this⟩
+
+theorem go_nf (p : Ps) (hp : p ≠ .fuel) : ∀ (ns : List (List Nat)) s, Ps.fuel ∉ (bindSlots.go p s ns).2.1
+  | [], _ => by simp [bindSlots.go]
+  | n :: l, s => by
+    have := go_nf p hp l (s + p.width)
+    simp only [bindSlots.go, List.mem_cons, not_or]; exact ⟨fun h => hp h.symm, this⟩
+
+theorem bindSlots_nf : ∀ g s u, Ps.fuel ∉ (bindSlots s u g).2.1
+  | [], _, _ => by simp [bindSlots]
+  | (ns, t) :: g, s, u => by
+    have h1 := go_nf _ (pickPs_nf u (ns.length == 1) t) ns s
+    have h2 := bindSlots_nf g (bindSlots.go (pickPs u (ns.length == 1) t).1 s ns).2.2 (pickPs u (ns.length == 1) t).2
+    simp only [bindSlots, List.mem_append, not_or]; exact ⟨h1, h2⟩
+
+theorem lay_envT {ps : List Ps} {start env} (hL : Lay ps start env) (pre : List (Option Kd)) (n : Nat) (hpre : pre.length = start)
+    (hF : Ps.fuel ∉ ps) :
     EnvT env.reverse (pre ++ (ps.flatMap Ps.kinds).map some ++ List.replicate n none) (start + (ps.flatMap Ps.kinds).length) := by
-  refine ⟨fun e he => ?_, fun k hk hl => ?_⟩
+  refine ⟨fun e he => ?_, fun k hk hl => ?_, fun e he hfe => ?_⟩
   rotate_left
   · have h1 : (pre ++ (ps.flatMap Ps.kinds).map some).length = start + (ps.flatMap Ps.kinds).length := by simp [hpre]
     rw [List.getElem?_append_right (by omega), List.getElem?_replicate]
     simp only [List.length_append, List.length_replicate, List.length_map] at hl h1
     rw [if_pos (by simp only [List.length_append, List.length_map]; omega)]
+  · rw [List.mem_reverse] at he
+    obtain ⟨i, hi, h1, -⟩ := hL e he
+    have hm := List.getElem_mem hi; rw [h1, hfe] at hm; exact (hF hm).elim
   generalize hpost : List.replicate n (none : Option Kd) = post
   rw [List.mem_reverse] at he
   obtain ⟨i, hi, h1, h2⟩ := hL e he
@@ -652,6 +713,22 @@ theorem lay_envT {ps : List Ps} {start env} (hL : Lay ps start env) (pre : List 
   have hΓ : pre ++ (A ++ K ++ B).map some ++ post = (pre ++ A.map some) ++ (K.map some ++ (B.map some ++ post)) := by
     simp only [List.map_append, List.append_assoc]
   rw [h2, hΓ, List.drop_left' (by simp; omega), ← Sh.kinds_length, hk, List.take_left' (by simp)]
+
+mutual
+theorem TyN.weak {D E : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → TyN (D ++ E) Γ S e ks
+  | _, _, _, _, .const => .const
+  | _, _, _, _, .loc h => .loc h
+  | _, _, _, _, .bin h1 h2 a b => .bin h1 h2 a.weak b.weak
+  | _, _, _, _, .ite hc a b t e => .ite hc a.weak b.weak t.weak e.weak
+  | _, _, _, _, .letE v hl hs hn b => .letE v.weak hl hs hn b.weak
+  | _, _, _, _, .pair cs => .pair cs.weak
+  | _, _, _, _, .call as hi => .call as.weak (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 hi).1, hi])
+  | _, _, _, _, .prim as hp h0 => .prim as.weak hp h0
+  | _, _, _, _, .cont e => .cont e.weak
+theorem TyL.weak {D E : List Sig} : ∀ {Γ cs ks}, TyL D Γ cs ks → TyL (D ++ E) Γ cs ks
+  | _, _, _, .nil => .nil
+  | _, _, _, .cons a r => .cons a.weak r.weak
+end
 
 theorem tyOk_fits {res : Sh} {t : Ty} (h : tyOk res t = true) : t.fits res.kinds := by
   cases t with
@@ -679,7 +756,7 @@ theorem width_sum (ps : List Ps) : (ps.map Ps.width).foldl (· + ·) 0 = (ps.fla
 
 theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) :
-    TyDef (defs.map sigOf) da (sigOf di) ∧ da.id = defs.length ∧ (di.resLst = true → di.res = .ls) := by
+    TyDef (defs.map sigOf ++ [sigOf di]) da (sigOf di) ∧ da.id = defs.length ∧ (di.resLst = true → di.res = .ls) := by
   obtain ⟨hE, -⟩ := p_all fuel
   unfold pDef at h
   split at h
@@ -721,8 +798,9 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
                         · cases h
                         simp only [Option.some.injEq, Prod.mk.injEq] at h
                         obtain ⟨rfl, rfl, rfl⟩ := h
-                        generalize stateKinds false revSt.reverse = ps at hZ hS hpz hps ⊢
-                        generalize trRes resT = res at hokz hj ⊢
+                        have hF := stateKinds_nf false revSt.reverse
+                        generalize stateKinds false revSt.reverse = ps at hZ hS hpz hps hF ⊢
+                        generalize trRes resT = res at hokz hj hps ⊢
                         have hx := join_s hj; subst hx
                         simp only [width_sum] at hpz hps ⊢
                         generalize hL : ps.flatMap Ps.kinds = L at hpz hps ⊢
@@ -734,18 +812,24 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
                         have hΓ : ([Kd.w] ++ L).map some ++ List.replicate (nx2 - (1 + L.length)) none =
                             [some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none := by simp
                         rw [hΓ]
-                        have eZ := lay_envT (mkEnv_lay 1 ps zn envZ hZ) [some Kd.w] (nx2 - (1 + L.length)) rfl
-                        have eS := lay_envT (mkEnv_lay 1 ps sn envS hS) [some Kd.w] (nx2 - (1 + L.length)) rfl
+                        have eZ := lay_envT (mkEnv_lay 1 ps zn envZ hZ) [some Kd.w] (nx2 - (1 + L.length)) rfl hF
+                        have eS := lay_envT (mkEnv_lay 1 ps sn envS hS) [some Kd.w] (nx2 - (1 + L.length)) rfl hF
                         rw [hL] at eZ eS
                         have hlen : ([some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none).length = nx2 := by
                           simp only [List.length_append, List.length_map, List.length_replicate, List.length_singleton]; omega
                         refine TyB.loop (sk := L) (n := nx2 - (1 + L.length)) (by simp) ?_ ?_
-                        · exact tzz _ eZ (by omega) none _ (.inl rfl) (tyOk_fits (by simpa using hokz))
-                        · refine tss _ ?_ (by omega) (some L) _ (.inr (.inr (by simp [selfK, hL]))) (join_fits hj rfl).1
-                          refine ⟨fun e he => ?_, (eS.mono (by omega)).2⟩
-                          rcases List.mem_cons.1 he with rfl | he
-                          · exact ⟨by simp [Ps.width]; omega, by rw [hlen]; simp [Ps.width]; omega, fun s hs => by cases hs⟩
-                          · exact (eS.mono (by omega)).1 e he
+                        · have hz := tzz _ eZ (by omega) none _ (.inl rfl) (tyOk_fits (by simpa using hokz))
+                          simp only [DT, List.append_nil] at hz; exact hz.weak
+                        · have hs := tss ([some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none) ?_ (by omega)
+                            (some L) _ (.inr (.inr (by simp [selfK, hL]))) (join_fits hj rfl).1
+                          · simpa [DT, hL] using hs
+                          refine ⟨fun e he => ?_, (eS.mono (by omega)).2.1, fun e he hf => ?_⟩
+                          · rcases List.mem_cons.1 he with rfl | he
+                            · exact ⟨by simp [Ps.width]; omega, by rw [hlen]; simp [Ps.width]; omega, fun s hs => by cases hs⟩
+                            · exact (eS.mono (by omega)).1 e he
+                          · rcases List.mem_cons.1 he with rfl | he
+                            · exact ⟨rfl, by rw [hlen]; omega, by simp⟩
+                            · exact (eS.mono (by omega)).2.2 e he hf
                       · cases h
                   · cases h
             · cases h
@@ -760,6 +844,7 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
           · rename_i r4
             rcases hbs : bindSlots 0 false groups with ⟨env, ps, npw⟩
             obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 false env ps npw hbs
+            have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 false; rw [hbs] at this; exact this
             simp only [hbs] at h
             split at h
             · cases h
@@ -775,10 +860,12 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
                 simp only [Bool.not_eq_true', Bool.not_eq_false] at hok
                 obtain ⟨m, t⟩ := hE _ _ _ _ _ _ _ _ hpe
                 refine ⟨⟨by simp [sigOf, hnpw], m, by simp [sigOf, Sh.kinds_length], ?_⟩, rfl, fun hr => ?_⟩
-                · have he := lay_envT hlay [] (nx - npw) rfl
+                · have he := lay_envT hlay [] (nx - npw) rfl hF
                   rw [← hnpw] at he
                   simp only [List.nil_append] at he
-                  exact .plain <| t _ he (by simp only [List.length_append, List.length_map, List.length_replicate]; omega) none _ (.inl rfl) (tyOk_fits (by simpa using hok))
+                  have hb := t _ he (by simp only [List.length_append, List.length_map, List.length_replicate]; omega) none _ (.inl rfl) (tyOk_fits (by simpa using hok))
+                  simp only [DT, List.append_nil] at hb
+                  exact .plain hb.weak
                 · cases resT <;> simp_all [trRes]
           · cases h
         · cases h
@@ -786,7 +873,7 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
 
 theorem pDefs_ok (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∃ nw : List DefI, ds = defs ++ nw ∧ nw.length = as.length ∧
-      (∀ (i : Nat) d di, as[i]? = some d → nw[i]? = some di → TyDef ((defs ++ nw.take i).map sigOf) d (sigOf di)) ∧
+      (∀ (i : Nat) d di, as[i]? = some d → nw[i]? = some di → TyDef ((defs ++ nw.take (i + 1)).map sigOf) d (sigOf di)) ∧
       (∀ di ∈ nw, di.resLst = true → di.res = .ls)
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | f + 1, defs, [], ds, as, h => by

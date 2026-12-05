@@ -128,11 +128,29 @@ private theorem e37_22 (c : Buf) (n i : UInt64) : e37 c n i 22 = e39 (e21 c i) *
 private theorem e40_2 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 2 =
     if e22 c i == 0 then e56 o (e42 (e21 c i)) (e23 c i)
     else if e14 (e23 c i) == 1 then bpush o (e50 3506438144 (e42 (e21 c i)) (e42 (e22 c i)) (0 - e23 c i))
-    else bpush o (e50 2432696320 (e42 (e21 c i)) (e42 (e22 c i)) (e23 c i)) := rfl
+    else bpush o (e50 2432696320 (e42 (e21 c i)) (e42 (e22 c i)) (e23 c i)) := by
+  -- not `rfl`: on 4.35.0-rc3 the kernel's defeq check unfolds `ite` against the symbolic `e22 c i == 0` and times out.
+  -- Decide the two literal atom-code tests first, so only the selected branch is left.
+  have h1 : ((2 : UInt64) == 1) = false := by decide
+  have h2 : ((2 : UInt64) == 2) = true := by decide
+  unfold e40
+  simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
 private theorem e40_3 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 3 =
     if e24 c i == 3 then
       bpush (bpush o (e52 3531603968 17 0 0)) (e51 2600485888 (e42 (e21 c i)) (e42 (e22 c i)) (e42 (e23 c i)))
-    else bpush o (e51 (e58 (e24 c i)) (e42 (e21 c i)) (e42 (e22 c i)) (e42 (e23 c i))) := rfl
+    else if e24 c i == 9 then
+      bpush (bpush (bpush (bpush o (e51 2596276224 16 (e42 (e22 c i)) (e42 (e23 c i))))
+        (e51 2596276224 17 (e42 (e23 c i)) (e42 (e23 c i)))) (e50 3506438144 17 17 1)) (e51 2332033024 (e42 (e21 c i)) 16 17)
+    else if e24 c i == 10 then
+      bpush (bpush (bpush (bpush o (e51 2596276224 16 (e42 (e22 c i)) (e42 (e23 c i)))) (e52 3531603968 17 0 0))
+        (e51 2600485888 16 16 (e42 (e23 c i)))) (e51 3405774848 (e42 (e21 c i)) (e42 (e22 c i)) 16)
+    else bpush o (e51 (e58 (e24 c i)) (e42 (e21 c i)) (e42 (e22 c i)) (e42 (e23 c i))) := by
+  -- 4.35: `rfl` hits a kernel deterministic timeout on the longer if-chain (S5); same recipe as e40_2
+  have h1 : ((3 : UInt64) == 1) = false := by decide
+  have h2 : ((3 : UInt64) == 2) = false := by decide
+  have h3 : ((3 : UInt64) == 3) = true := by decide
+  unfold e40
+  simp only [h1, h2, h3, Bool.false_eq_true, ↓reduceIte]
 private theorem e40_4 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 4 =
     e57 o 0 (e42 (e21 c i)) (e42 (e22 c i)) (e23 c i) := rfl
 private theorem e40_5 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : e40 c n z o i 5 =
@@ -197,10 +215,10 @@ theorem stepAt_3 : StepAt 3 := by
   have m2 := e39_ne B hx' he2
   have m3 := e39_ne B hy' he3
   refine ⟨.alu op d x y, rfl, rfl, ?_, rfl, rfl, ?_, rfl, ?_, ?_⟩
-  · simp only [NTm.ok, m1, m2, m3, Bool.true_and]
+  · simp only [NTm.ok, m1, m2, m3, Bool.true_and, decide_eq_true_eq]; omega
   · unfold NTm.alen
     simp only [NTm.a]
-    split <;> simp
+    repeat (first | split | simp)
   · intro p hp; cases hp
   · intro z o
     rw [e40_3, a1, a2, a3, a4, B.l4_reg d (mr_mapped m1).1, B.l4_reg x (mr_mapped m2).1,
@@ -215,11 +233,41 @@ theorem stepAt_3 : StepAt 3 := by
             (aR_lt d) (aR_lt x) (aR_lt y)]
       rw [bpush, bpush, List.append_assoc]
       rfl
-    · rw [if_neg (show ¬ (op.toUInt64 == 3) = true from fun h => h3 (tU_inj (by omega) (by omega) (eq_of_beq h))), B.l4_alu op (by omega),
-        B.l4_e51 (aluC op) (armReg d) (armReg x) (armReg y) (aluC_ok op).1 (aluC_ok op).2.1 (aluC_ok op).2.2
-            (aR_lt d) (aR_lt x) (aR_lt y)]
-      simp only [NTm.a, if_neg h3]
+    rw [if_neg (show ¬ (op.toUInt64 == 3) = true from fun h => h3 (tU_inj (by omega) (by omega) (eq_of_beq h)))]
+    by_cases h9 : op = 9
+    · subst h9
+      rw [if_pos (show (Nat.toUInt64 9 == 9) = true from rfl),
+        show e51 2596276224 16 (armReg x).toUInt64 (armReg y).toUInt64 = _ from
+          B.l4_e51 (aluC 9) 16 (armReg x) (armReg y) (aluC_ok 9).1 (aluC_ok 9).2.1 (aluC_ok 9).2.2 (by omega) (aR_lt x) (aR_lt y),
+        show e51 2596276224 17 (armReg y).toUInt64 (armReg y).toUInt64 = _ from
+          B.l4_e51 (aluC 9) 17 (armReg y) (armReg y) (aluC_ok 9).1 (aluC_ok 9).2.1 (aluC_ok 9).2.2 (by omega) (aR_lt y) (aR_lt y),
+        show e50 3506438144 17 17 1 = _ from B.l4_e50 3506438144 17 17 1 (by omega) (by omega) (by omega) (by omega) (by omega),
+        show e51 2332033024 (armReg d).toUInt64 16 17 = _ from
+          B.l4_e51 (aluC 1) (armReg d) 16 17 (aluC_ok 1).1 (aluC_ok 1).2.1 (aluC_ok 1).2.2 (aR_lt d) (by omega) (by omega)]
+      rw [bpush, bpush, bpush, bpush]
+      simp only [NTm.a, List.append_assoc]
       rfl
+    rw [if_neg (show ¬ (op.toUInt64 == 9) = true from fun h => h9 (tU_inj (by omega) (by omega) (eq_of_beq h)))]
+    by_cases h10 : op = 10
+    · subst h10
+      rw [if_pos (show (Nat.toUInt64 10 == 10) = true from rfl),
+        show e51 2596276224 16 (armReg x).toUInt64 (armReg y).toUInt64 = _ from
+          B.l4_e51 (aluC 9) 16 (armReg x) (armReg y) (aluC_ok 9).1 (aluC_ok 9).2.1 (aluC_ok 9).2.2 (by omega) (aR_lt x) (aR_lt y),
+        show e52 3531603968 17 0 0 = (ArmEnc.movz 17 0).toUInt64 from
+          B.l4_e52 3531603968 17 0 0 (by omega) (by omega) (by omega) (by omega) (by omega),
+        show e51 2600485888 16 16 (armReg y).toUInt64 = _ from
+          B.l4_e51 (aluC 3) 16 16 (armReg y) (aluC_ok 3).1 (aluC_ok 3).2.1 (aluC_ok 3).2.2 (by omega) (by omega) (aR_lt y),
+        show e51 3405774848 (armReg d).toUInt64 (armReg x).toUInt64 16 = _ from
+          B.l4_e51 (aluC 2) (armReg d) (armReg x) 16 (aluC_ok 2).1 (aluC_ok 2).2.1 (aluC_ok 2).2.2 (aR_lt d) (aR_lt x) (by omega)]
+      rw [bpush, bpush, bpush, bpush]
+      simp only [NTm.a, List.append_assoc]
+      rfl
+    rw [if_neg (show ¬ (op.toUInt64 == 10) = true from fun h => h10 (tU_inj (by omega) (by omega) (eq_of_beq h))),
+      B.l4_alu op (by omega),
+      B.l4_e51 (aluC op) (armReg d) (armReg x) (armReg y) (aluC_ok op).1 (aluC_ok op).2.1 (aluC_ok op).2.2
+          (aR_lt d) (aR_lt x) (aR_lt y)]
+    simp only [NTm.a, if_neg h3, if_neg h9, if_neg h10]
+    rfl
 
 /-! ## 2: addi -/
 

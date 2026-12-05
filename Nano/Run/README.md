@@ -1,3 +1,20 @@
+# Nano/Run — map (2026-12-04; the detailed notes below use older folder names: Proof/Machine = Nano/Run)
+
+* J, the abstract jump machine Gen's code runs on: `Call`, `CallA`, `Expr`, `Templates`, `Heap`, `Loop`, `NdSem`.
+* Exactness (Gen's words = templates): `ExprExact`, `CallExact`, `MachExact`, `NdCG*`; encoders `Bridge`, `TmGood`.
+* Safe-run layer (used by the top theorems): `JLay`, `SafeRun`, `EVS*`, `CapNode`, `CapProg`, `StartSafe`, `GenRunS`.
+* Exits and bounds: `RoomRun`, `Cap*`, `SemCases`, `RunsDef`, `RunsShift`.
+* Targets: `Target` (`JTarget`), RISC-V `RvTarget`/`RvEnc`/`SimW`/`SimX`/`RvStep`; ARM via rv2arm `ArmTarget`/`ArmRA*`/
+  `ArmEnc*`/`A64Sem`; native ARM `A64SemN`, `NatA/`, `NatT/`, `JArm*`, `ArmNat*`, `Nat*`.
+* Host contract: `Host*`. Entry points for `Nano/Main`: `GenRunS`, `Host*`, the targets' `JT.sim_star`.
+* Kind: all **proof** (the J machine, templates, encoders and target interfaces here are definitions FOR the proof; the
+  running code generator is `Nano/Codegen/Gen.lean`). `ArmEnc` / `A64Sem` encode the UNPROVEN rv2arm block table.
+
+| kind | files | lines |
+|---|--:|--:|
+| proof | 128 | 25,102 |
+| total | 128 | 25,102 |
+
 # Proof/Machine
 
 **What it does.** The bridge from Gen's emitted code to a machine run. Input: Gen's words for a parsed program
@@ -33,10 +50,10 @@
   kind: cap, room) as two fields, so `runVO`/`progRunO` derive each node's side conditions once. The fragment rules
   are not merged (success in `EVS*`, failure in `CapRun`/`RoomRun`): their proofs differ after the common prefix.
   Rejected: one contract with a `match` on the semantics' result (all ~30 fragment proofs restated). See
-  Testing/notes/OUTCOME_CONTRACT.md.
+  Testing/notes/archive/OUTCOME_CONTRACT.md.
 * Known limits: J is RISC-V-shaped (immediates ±2048, jal ±2^18 J words, fixed short branch skips in `SafeX`); code
   layout is uniform (`addr base pc = base + 4·blockLen·pc`), which blocks non-padded variable-length targets
-  (see Testing/notes/CLEANUP_PLAN.md).
+  (see Testing/notes/archive/CLEANUP_PLAN.md).
 
 **Build/check.** `lake build Nano.Main.REVIEW`, `Testing/scripts/review_axioms.sh`; ARM: `Arm/apc` `Blocks.ArmDMTop`.
 

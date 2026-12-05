@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference model (Python) of the ownership stage `Linear` (Testing/notes/NANO_V2_OWN.md) over a Par1 AST dump.
+"""Reference model (Python) of the ownership stage `Linear` (Testing/notes/archive/NANO_V2_OWN.md) over a Par1 AST dump.
 usage: own_ref.py AST.bin [--verbose]  -> prints accept/reject (+ first violation). Kinds: True = may hold a buffer."""
 import struct, sys
 PA = {1: 0, 2: 1, 3: 0, 4: 2, 5: 0, 6: 1, 7: 2, 8: 3, 9: 2}

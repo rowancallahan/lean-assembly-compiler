@@ -77,11 +77,6 @@ theorem SC.flat_len (om cp : Nat) : ∀ (sc : SC) (pos hd ex : Nat), (sc.flat om
 def Tg.at (om cp hd ex : Nat) : Tg → Nat
   | .head => hd | .exit => ex | .oom => om | .cap => cp
 
-/-- **layer 3**: a structured run is a pc-level run of the flattened code -/
-def FlatPost (c : Cfg) (C : List I) (om cp hd ex : Nat) (pos : Nat) (sc : SC) (s : St) : Res → Prop
-  | .ok s' => PStar c C (pos, s) (pos + sc.len, s')
-  | .jmp t s' => PStar c C (pos, s) (t.at om cp hd ex, s')
-
 theorem At.congr {C : List I} {pos pos' : Nat} {l : List I} (h : At C pos l) (e : pos = pos') : At C pos' l := e ▸ h
 
 theorem At.getAt {C : List I} {pos : Nat} {l : List I} (h : At C pos l) {i : Nat} {x : I} (hx : l[i]? = some x)
@@ -103,9 +98,6 @@ theorem At.loop {C : List I} {om cp pos hd ex : Nat} {test dec : List I} {z body
     hA.left.left.right.congr (by simp; omega), hA.left.right.congr (by simp; omega),
     hA.right.congr (by simp [SC.flat_len]; omega)⟩
 
-theorem loop_len (test dec : List I) (z body : SC) :
-    (SC.loop test dec z body).len = test.length + 2 + dec.length + body.len + z.len := rfl
-
 theorem get0 (s : St) : s.get 0 = 0 := rfl
 
 /-- the loop test: fuel 0 goes to ZERO, else through the decrement to the body -/
@@ -123,84 +115,6 @@ theorem loop_head {c : Cfg} {C : List I} {om cp pos hd ex : Nat} {test dec : Lis
   · have hc : BOp.eval .bne (s1.get 5) (s1.get 0) = true := by
       simp only [BOp.eval, get0, bne_iff_ne, ne_eq]; exact h0
     unfold pstep; simp only [hB, hc, if_true]; congr 2
-
-theorem flat_ok {c : Cfg} {C : List I} {om cp : Nat} {sc : SC} {s : St} {r : Res} (e : SC.Ex c sc s r) :
-    ∀ pos hd ex, At C pos (sc.flat om cp pos hd ex) → FlatPost c C om cp hd ex pos sc s r := by
-  induction e with
-  | @ins l s s' h => intro pos hd ex hA; exact runL_star _ pos _ _ hA h
-  | @seq a b s s1 r e1 e2 ih1 ih2 =>
-    intro pos hd ex hA
-    simp only [SC.flat] at hA
-    have h1 := ih1 pos hd ex hA.left
-    have h2 := ih2 (pos + a.len) hd ex (hA.right.congr (by rw [SC.flat_len]))
-    cases r with
-    | ok s2 => exact h1.trans (by simpa [FlatPost, SC.len, Nat.add_assoc] using h2)
-    | jmp t s2 => exact h1.trans h2
-  | @seqJ a b s t s1 e1 ih => intro pos hd ex hA; simp only [SC.flat] at hA; exact ih pos hd ex hA.left
-  | @iteT k r1 r2 t e s r hc e1 ih =>
-    intro pos hd ex hA
-    simp only [SC.flat] at hA
-    have hb : C[pos]? = some (.br k r1 r2 8) := hA.left.left.left.getAt (i := 0) rfl _ rfl
-    have e0 : pstep c C (pos, s) = some (pos + 2, s) := by
-      unfold pstep; simp only [hb, hc, if_true]; congr 2
-    have h2 := ih (pos + 2) hd ex (hA.left.left.right.congr (by simp))
-    cases r with
-    | jmp t' s' => exact .step e0 h2
-    | ok s' =>
-      have hj : C[pos + 2 + t.len]? = some (.jal (toff (pos + 2 + t.len) (pos + 2 + t.len + 1 + e.len))) :=
-        hA.left.right.getAt (i := 0) rfl _ (by simp [SC.flat_len]; omega)
-      refine .step e0 (h2.trans (.step (q := (pos + 2 + t.len + 1 + e.len, s')) ?_ ?_))
-      · unfold pstep; simp only [hj, jt_toff]
-      · show PStar c C _ (pos + (2 + t.len + 1 + e.len), s')
-        rw [show pos + (2 + t.len + 1 + e.len) = pos + 2 + t.len + 1 + e.len by omega]; exact .refl _
-  | @iteF k r1 r2 t e s r hc e1 ih =>
-    intro pos hd ex hA
-    simp only [SC.flat] at hA
-    have hb : C[pos]? = some (.br k r1 r2 8) := hA.left.left.left.getAt (i := 0) rfl _ rfl
-    have hj : C[pos + 1]? = some (.jal (toff (pos + 1) (pos + 2 + t.len + 1))) :=
-      hA.left.left.left.getAt (i := 1) rfl _ rfl
-    have e0 : pstep c C (pos, s) = some (pos + 1, s) := by unfold pstep; simp only [hb, hc]; rfl
-    have e2 : pstep c C (pos + 1, s) = some (pos + 2 + t.len + 1, s) := by unfold pstep; simp only [hj, jt_toff]
-    have h2 := ih _ hd ex (hA.right.congr (by simp [SC.flat_len]; omega))
-    cases r with
-    | jmp t' s' => exact .step e0 (.step e2 h2)
-    | ok s' =>
-      refine .step e0 (.step e2 ?_)
-      show PStar c C _ (pos + (2 + t.len + 1 + e.len), s')
-      rw [show pos + (2 + t.len + 1 + e.len) = pos + 2 + t.len + 1 + e.len by omega]; exact h2
-  | @jmp t s =>
-    intro pos hd ex hA
-    have hj : C[pos]? = some (.jal (toff pos (t.at om cp hd ex))) :=
-      hA.getAt (i := 0) (by cases t <;> rfl) _ (by simp)
-    exact .step (by unfold pstep; simp only [hj, jt_toff]) (.refl _)
-  | @loopZ test dec z body s s1 s2 h1 h0 ez ih =>
-    intro pos hd ex hA
-    have hz := ih _ pos _ hA.loop.2.2.2.2.2
-    exact ((loop_head hA h1).1 h0).trans (by simpa [FlatPost, loop_len, Nat.add_assoc] using hz)
-  | @loopZX test dec z body s s1 s2 h1 h0 ez ih =>
-    intro pos hd ex hA
-    have hz := ih _ pos _ hA.loop.2.2.2.2.2
-    exact ((loop_head hA h1).1 h0).trans (by simpa [FlatPost, Tg.at, loop_len, Nat.add_assoc] using hz)
-  | @loopZA test dec z body s s1 t s2 h1 h0 ez ht ih =>
-    intro pos hd ex hA
-    have hz := ih _ pos _ hA.loop.2.2.2.2.2
-    rcases ht with rfl | rfl <;> exact ((loop_head hA h1).1 h0).trans hz
-  | @loopX test dec z body s s1 s2 s3 h1 h0 h2 eb ih =>
-    intro pos hd ex hA
-    have hb := ih _ pos _ hA.loop.2.2.2.2.1
-    exact ((loop_head hA h1).2 s2 h0 h2).trans (by simpa [FlatPost, Tg.at, loop_len, Nat.add_assoc] using hb)
-  | @loopA test dec z body s s1 s2 t s3 h1 h0 h2 eb ht ih =>
-    intro pos hd ex hA
-    have hb := ih _ pos _ hA.loop.2.2.2.2.1
-    rcases ht with rfl | rfl <;> exact ((loop_head hA h1).2 s2 h0 h2).trans hb
-  | @loopH test dec z body s s1 s2 s3 r h1 h0 h2 eb el ihb ihl =>
-    intro pos hd ex hA
-    have hb : PStar c C (_, s2) (pos, s3) := ihb _ pos _ hA.loop.2.2.2.2.1
-    have hl := ihl pos hd ex hA
-    have e1 := ((loop_head hA h1).2 s2 h0 h2).trans hb
-    cases r with
-    | ok s4 => exact e1.trans hl
-    | jmp t s4 => exact e1.trans hl
 
 /-! ## bytes of a word (used by the Sail layer) -/
 

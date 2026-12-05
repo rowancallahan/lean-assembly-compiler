@@ -48,16 +48,63 @@ import Nano.SelfHost.SrcLink.Data45
 import Nano.SelfHost.SrcLink.Data46
 import Nano.SelfHost.SrcLink.Data47
 import Nano.SelfHost.SrcLink.Data48
+import Nano.SelfHost.SrcLink.Data49
+import Nano.SelfHost.SrcLink.Data50
+import Nano.SelfHost.SrcLink.Data51
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 394400
-def T341 : List Tok := []
-def X340 : List UInt8 := x340
-def W340 : List UInt64 := w340
-def Ls341 : List DefA := []
+def F : Nat := 414040
+def T352 : List Tok := []
+def X351 : List UInt8 := x351
+def W351 : List UInt64 := w351
+def Ls352 : List DefA := []
+def T351 : List Tok := S351 ++ T352
+def Ls351 : List DefA := d351 :: Ls352
+def T350 : List Tok := S350 ++ T351
+def Ls350 : List DefA := d350 :: Ls351
+def X350 : List UInt8 := x350 ++ X351
+def W350 : List UInt64 := w350 ++ W351
+def T349 : List Tok := S349 ++ T350
+def Ls349 : List DefA := d349 :: Ls350
+def X349 : List UInt8 := x349 ++ X350
+def W349 : List UInt64 := w349 ++ W350
+def T348 : List Tok := S348 ++ T349
+def Ls348 : List DefA := d348 :: Ls349
+def X348 : List UInt8 := x348 ++ X349
+def W348 : List UInt64 := w348 ++ W349
+def T347 : List Tok := S347 ++ T348
+def Ls347 : List DefA := d347 :: Ls348
+def X347 : List UInt8 := x347 ++ X348
+def W347 : List UInt64 := w347 ++ W348
+def T346 : List Tok := S346 ++ T347
+def Ls346 : List DefA := d346 :: Ls347
+def X346 : List UInt8 := x346 ++ X347
+def W346 : List UInt64 := w346 ++ W347
+def T345 : List Tok := S345 ++ T346
+def Ls345 : List DefA := d345 :: Ls346
+def X345 : List UInt8 := x345 ++ X346
+def W345 : List UInt64 := w345 ++ W346
+def T344 : List Tok := S344 ++ T345
+def Ls344 : List DefA := d344 :: Ls345
+def X344 : List UInt8 := x344 ++ X345
+def W344 : List UInt64 := w344 ++ W345
+def T343 : List Tok := S343 ++ T344
+def Ls343 : List DefA := d343 :: Ls344
+def X343 : List UInt8 := x343 ++ X344
+def W343 : List UInt64 := w343 ++ W344
+def T342 : List Tok := S342 ++ T343
+def Ls342 : List DefA := d342 :: Ls343
+def X342 : List UInt8 := x342 ++ X343
+def W342 : List UInt64 := w342 ++ W343
+def T341 : List Tok := S341 ++ T342
+def Ls341 : List DefA := d341 :: Ls342
+def X341 : List UInt8 := x341 ++ X342
+def W341 : List UInt64 := w341 ++ W342
 def T340 : List Tok := S340 ++ T341
 def Ls340 : List DefA := d340 :: Ls341
+def X340 : List UInt8 := x340 ++ X341
+def W340 : List UInt64 := w340 ++ W341
 def T339 : List Tok := S339 ++ T340
 def Ls339 : List DefA := d339 :: Ls340
 def X339 : List UInt8 := x339 ++ X340
@@ -1760,5 +1807,16 @@ def D338 : List DefI := D337 ++ [di337]
 def D339 : List DefI := D338 ++ [di338]
 def D340 : List DefI := D339 ++ [di339]
 def D341 : List DefI := D340 ++ [di340]
+def D342 : List DefI := D341 ++ [di341]
+def D343 : List DefI := D342 ++ [di342]
+def D344 : List DefI := D343 ++ [di343]
+def D345 : List DefI := D344 ++ [di344]
+def D346 : List DefI := D345 ++ [di345]
+def D347 : List DefI := D346 ++ [di346]
+def D348 : List DefI := D347 ++ [di347]
+def D349 : List DefI := D348 ++ [di348]
+def D350 : List DefI := D349 ++ [di349]
+def D351 : List DefI := D350 ++ [di350]
+def D352 : List DefI := D351 ++ [di351]
 
 end SrcGen

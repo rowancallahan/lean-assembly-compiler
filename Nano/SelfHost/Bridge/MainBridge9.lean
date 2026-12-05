@@ -25,25 +25,6 @@ theorem finC_none1 {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (
     rw [if_neg (by have := hd 0 (by simp); simp_all)] at h
     exact finC_none1 _ _ _ _ (fun i hi => by have := hd (i + 1) (by simp; omega); rwa [Nat.add_assoc, Nat.add_comm 1]) h
 
-theorem finC_cons {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (es : List Nat),
-    OwnSpec.finC ds F o es = some F2 → ∀ s, OwnSpec.dead F s = false → OwnSpec.dead F2 s = true →
-    ∃ i e, es[i]? = some e ∧ OwnSpec.own e = true ∧ OwnSpec.dest ds (o + i) = 1 ∧ e / 4 - 1 = s
-  | F, F2, _, [], h, s, d0, d1 => by
-    simp only [OwnSpec.finC, Option.some.injEq] at h; subst h; rw [d0] at d1; cases d1
-  | F, F2, o, e :: es, h, s, d0, d1 => by
-    simp only [OwnSpec.finC] at h
-    split at h
-    · rename_i hc
-      simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      obtain ⟨F1, h1, h⟩ := Option.bind_eq_some_iff.1 h
-      obtain ⟨-, c1, -, c3⟩ := consume_spec h1
-      by_cases hs : s = e / 4 - 1
-      · exact ⟨0, e, rfl, hc.1, by simpa using hc.2, hs.symm⟩
-      · obtain ⟨i, e', a, b, c, d⟩ := finC_cons _ _ _ _ h s (by rw [c3 s hs, d0]) d1
-        exact ⟨i + 1, e', by simpa using a, b, by rwa [show o + (i + 1) = o + 1 + i by omega], d⟩
-    · obtain ⟨i, e', a, b, c, d⟩ := finC_cons _ _ _ _ h s d0 d1
-      exact ⟨i + 1, e', by simpa using a, b, by rwa [show o + (i + 1) = o + 1 + i by omega], d⟩
-
 theorem finC_own1 {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (es : List Nat),
     OwnSpec.finC ds F o es = some F2 → ∀ i e, es[i]? = some e → OwnSpec.own e = true → OwnSpec.dest ds (o + i) = 1 →
     OwnSpec.dead F (e / 4 - 1) = false ∧ OwnSpec.dead F2 (e / 4 - 1) = true

@@ -51,3 +51,7 @@ python3 Testing/nano/v2self/cert/gen_cert.py pc.txt` (never hand-edit `PC/Specs/
 ## Known limits
 * The generated files are not shortened here; dedupe belongs in `gen_cert.py` (e.g. repeated `den_unfold; den` tails).
 * `gen_cert.py`'s docstring still mentions a hand-written `Cert/Out.lean`; it is now `OutSpec.lean`.
+
+**Generated data, not proof to maintain** (owner F7, 2026-12-04): regenerate, never hand-edit. Generator commands, inputs
+and the recorded sha256s: `Testing/scripts/generated.py --list`; `--check` (a main_checks step) flags hand edits and stale
+outputs.

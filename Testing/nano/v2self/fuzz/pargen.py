@@ -2,7 +2,7 @@
 """Random typed S programs (valid-biased) + token-level mutations, for the Par1 vs ParSpec differential.
 usage: pargen.py DIR N SEED [own]  -> DIR/p{i}.txt (mutated when i is odd)
 own: also Buf-typed params / lets / results reused freely (buffer ALIASING patterns for the ownership stage o41,
-Testing/notes/NANO_V2_OWN.md), no mutation, plus a fixed list of aliasing cases at the end (expected verdicts in DIR/own_expect.txt)."""
+Testing/notes/archive/NANO_V2_OWN.md), no mutation, plus a fixed list of aliasing cases at the end (expected verdicts in DIR/own_expect.txt)."""
 import random, sys, os
 R = random.Random(int(sys.argv[3]))
 OWN = len(sys.argv) > 4 and sys.argv[4] == "own"
@@ -10,6 +10,7 @@ B = 'b'   # Buf (only with OWN)
 W = 'w'
 L = 'l'   # List UInt8 as a value (only in defs that also have the input)
 ALLOWL = [False]
+G5 = os.environ.get('G5', '1') == '1'   # non-tail self-calls in loop step arms (G5); G5=0: the pre-G5 generator
 def sstr(s, top=True):
     if s == W: return 'UInt64'
     if s == L: return 'List UInt8'
@@ -37,6 +38,8 @@ class G:
         if d <= 0: return s.leaf(sh, env, inp)
         if tail and s.loopctx and R.random() < 0.35:
             return s.selfcall(env, d, inp)
+        if G5 and not tail and s.loopctx and sh == s.loopctx['res'] and R.random() < 0.2:  # G5: non-tail self-call
+            r = s.selfcall(env, d, inp); return r if sh != W or R.random() < 0.5 else f"({r} + {s.expr(W, env, d-1, False, inp)})"
         if c < 0.12: return s.leaf(sh, env, inp)
         if c < 0.30:  # if
             a = s.expr(W, env, d-1, False, inp); b = s.expr(W, env, d-1, False, inp)
@@ -141,7 +144,7 @@ def gen_program():
             env = [(nm, t) for nm, (_, t) in zip(names, ps)]
             pats = ([inp] if useinp else []) + names
             z = g.expr(res, env, 2, False, inp, True)
-            g.loopctx = dict(name=name, n=n, params=(['inp'] if useinp else []) + [t for _, t in ps])
+            g.loopctx = dict(name=name, n=n, res=res, params=(['inp'] if useinp else []) + [t for _, t in ps])
             sbody = g.expr(res, env, 4, True, inp, True)
             g.loopctx = None
             zp = ", ".join(["0"] + pats); sp = ", ".join([f"{n} + 1"] + pats)

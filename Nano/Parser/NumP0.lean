@@ -84,9 +84,6 @@ theorem mem_serL_len : ∀ {cs : List Nd} {c : Nd}, c ∈ cs → c.ser.length �
 theorem kid_len {e c : Nd} (h : c ∈ kids e) : c.ser.length < e.ser.length := by
   have := mem_serL_len h; have := ser_len_kids e; omega
 
-/-- node bounds the checker needs (`NB` with every `p`), children inherit them -/
-def NBk (np : Nat) (e : Nd) : Prop := NB np e
-
 theorem nbl_iff {np : Nat} : ∀ cs : List Nd, NBL np cs ↔ ∀ c ∈ cs, NB np c
   | [] => by simp [NBL]
   | c :: cs => by simp [NBL, nbl_iff cs]

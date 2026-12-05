@@ -156,7 +156,10 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
   | .const _, env => by simp only [sv]; exact leafS_mo _ env
   | .loc s w, env => by simp only [sv]; exact localS_mo w s env
   | .bin op a b, env => by simp only [sv]; exact fin2S_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (aluF2_ind op) env
-  | .ite c a b t e, env => by simp only [sv]; exact ifS_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (sv_mo K hfs t) (sv_mo K hfs e) env
+  | .ite c a b t e, env => by
+    simp only [sv]; cases hsig : sigS c a b with
+    | some q => obtain ⟨s, s'⟩ := q; exact ifS_mo (pairS_mo (localS_mo 1 _) (localS_mo 1 _)) (sv_mo K hfs t) (sv_mo K hfs e) env
+    | none => exact ifS_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (sv_mo K hfs t) (sv_mo K hfs e) env
   | .letE s w v b, env => by simp only [sv]; exact letS_mo (sv_mo K hfs v) (sv_mo K hfs b) env
   | .pair cs, env => by simp only [sv]; exact svL_mo K hfs cs env
   | .call i as, env => by simp only [sv]; exact callS_mo (svL_mo K hfs as) (hfs i) env
@@ -180,7 +183,10 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
   | .loop z s, env => by simp only [sv]; exact loopS_mo (st_mo K hfs z) (st_mo K hfs s) env
   | .cont _, env => fun _ _ _ _ h => by simp [sv] at h
 theorem st_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.Nd) (env : Env), Mo (st K e env)
-  | .ite c a b t e, env => by simp only [st]; exact ifTS_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (st_mo K hfs t) (st_mo K hfs e) env
+  | .ite c a b t e, env => by
+    simp only [st]; cases hsig : sigS c a b with
+    | some q => obtain ⟨s, s'⟩ := q; exact ifTS_mo (pairS_mo (localS_mo 1 _) (localS_mo 1 _)) (st_mo K hfs t) (st_mo K hfs e) env
+    | none => exact ifTS_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (st_mo K hfs t) (st_mo K hfs e) env
   | .letE s w v b, env => by simp only [st]; exact letTS_mo (sv_mo K hfs v) (st_mo K hfs b) env
   | .cont e, env => by simp only [st]; exact contS_mo (sv_mo K hfs e) env
   | .const v, env => by simp only [st]; exact exitS_mo (sv_mo K hfs (.const v)) env
@@ -201,14 +207,54 @@ theorem defS_mo {p nl : Nat} {Sb : SemW} (hb : ∀ env, Mo (Sb env)) (args : Lis
   · rw [if_pos (by omega)]; exact hb _ _ _ _ _ h (by omega) (by omega)
   · cases h
 
+theorem dflt_mo (a : List UInt64) : Mo (dflt a) := fun _ _ _ _ h => by simp [dflt] at h
+
 theorem semAt_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (args : List UInt64), Mo (semAt P ds k args)
   | k, args => by
-    rw [semAt_eq]
-    refine defS_mo (sv_mo _ (fun n a => ?_) _) args
-    simp only [scAt]
-    split
-    · exact semAt_mo P ds n a
-    · exact fun _ _ _ _ h => by simp [dflt] at h
+    -- G5: every self-call depth
+    have hD : ∀ j a, Mo (semAtD P ds k j a) := by
+      intro j
+      induction j with
+      | zero =>
+        intro a; rw [semAtD_zero]
+        refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+        simp only [scAt, scW]
+        split
+        · exact semAt_mo P ds n b
+        · split
+          · exact dflt_mo b
+          · exact dflt_mo b
+      | succ j ih =>
+        intro a; rw [semAtD_succ]
+        refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+        simp only [scW]
+        split
+        · exact semAt_mo P ds n b
+        · split
+          · exact ih b
+          · exact dflt_mo b
+    rw [semAt_eq]; exact hD _ args
 termination_by k => k
+
+/-- G5: def k's semantics at every self-call depth is monotone in the stack bound -/
+theorem semAtD_mo (P : Templates.PC) (ds : List ParSpec.DefA) (k : Nat) : ∀ j a, Mo (semAtD P ds k j a) := by
+  intro j
+  induction j with
+  | zero =>
+    intro a; rw [semAtD_zero]
+    refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+    simp only [scAt, scW]
+    split
+    · exact semAt_mo P ds n b
+    · split <;> exact dflt_mo b
+  | succ j ih =>
+    intro a; rw [semAtD_succ]
+    refine defS_mo (sv_mo _ (fun n b => ?_) _) a
+    simp only [scW]
+    split
+    · exact semAt_mo P ds n b
+    · split
+      · exact ih b
+      · exact dflt_mo b
 
 end NanoMain

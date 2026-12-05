@@ -2,7 +2,8 @@
 `refParse ts = some p` (= `ParsesProgram ts p`): the Lex2 token words `ts` (format of Lex2Spec) parse to the resolved first-order program `p`
 (`List DefA`: defs with npw / nslots / kind / nres and a resolved `Nd` body).  `serialize p` is the IR v2.1 word stream (Testing/notes/NANO_V2_IR.md).
 Written as a plain recursive descent over decoded tokens (fuel = a bound that is never reached), one clause per grammar rule:
-* tokens: Lex2's tag set minus the rejected ones (Int64 4, `≤` 21, `≠` 22, `&&` 24, `||` 25); idents `14 (1,b)* 0`, numbers `5` + 8 LE bytes;
+* tokens: Lex2's tag set (Int64 4 and `≤` 21 are never produced; 22 / 24 / 25, once `≠ && ||`, are now `^^^` `/` `%`, ops 8 / 9 / 10 with Lean's
+  precedences 58 / 70 / 70); idents `14 (1,b)* 0`, numbers `5` + 8 LE bytes;
 * types: UInt64 / Buf / Nat = one word, `A × B` right-nested; the FIRST `List UInt8` parameter (alone in its binder group) is the implicit INPUT (width 0),
   every other `List UInt8` (later parameters, tuple components, results) is a one-word byte buffer;
 * WIDTH CAP: a def's slot count (nslots) and result width are < 2^20, else rejected (see `pDef`);
@@ -12,9 +13,11 @@ Written as a plain recursive descent over decoded tokens (fuel = a bound that is
   `let (a, b) := v; b` (a at the slot, b after `width a`), tuple literals (right-nested PAIR), application by juxtaposition (atoms), prims, `[]` = BNEW;
 * scoping / slots: a `let` takes the next free slot AFTER its value is parsed (never reused), `nslots` = params + all let words; the innermost binding wins
   (resolved by binding, not spelling);
-* calls: arguments match the callee's parameter shapes; the input argument is dropped (width 0); self-calls only in TAIL position of a loop's step arm
-  (inherited into `if` branches, the `let` body, parentheses; cleared for conditions, operands, call arguments, `let` values, tuple fields), exactly
-  `f n e1..ek` with `n` the fuel binder as RESOLVED, becoming `CONTINUE e` (flat PAIR of the non-input states, bare when one; a loop whose only state is the input is rejected: CONTINUE needs a payload);
+* calls: arguments match the callee's parameter shapes; the input argument is dropped (width 0); self-calls only in a loop's step arm, exactly
+  `f n e1..ek` with `n` the fuel binder as RESOLVED. In TAIL position (inherited into `if` branches, the `let` body, parentheses; cleared for
+  conditions, operands, call arguments, `let` values, tuple fields) it becomes `CONTINUE e` (flat PAIR of the non-input states, bare when one; a loop
+  whose only state is the input is rejected: CONTINUE needs a payload); elsewhere (G5) it is `CALL k (LOCAL 0 1, e1'..)`, k = this def's id (fuel =
+  slot 0, which holds the predecessor), of the loop's result shape;
 * the program is a non-empty def list ending in `m (x : List UInt8) : List UInt8`.
 Anything else is rejected (`none`). -/
 import Nano.Lexer.Lex2Spec
@@ -25,7 +28,7 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
   deriving DecidableEq, Repr
 
 def okTag (t : Nat) : Bool :=
-  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 23 || (26 ≤ t && t ≤ 47))
+  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47))
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -91,12 +94,14 @@ structure Cx where
   defs : List DefI
   env : List (List Nat × Nat × Ps)
   self : Option (List Nat × List Ps)
+  /-- the result shape of the loop being defined (G5: a non-tail self-call has this type) -/
+  sres : Sh := .uw
 
 abbrev Res := Option (Nd × Ty × List Tok × Nat)
 
 def opInfo : Nat → Option (Nat × Nat)
   | 27 => some (5, 55) | 26 => some (4, 60) | 10 => some (1, 65) | 11 => some (2, 65) | 12 => some (3, 70)
-  | 28 => some (6, 75) | 29 => some (7, 75) | _ => none
+  | 28 => some (6, 75) | 29 => some (7, 75) | 22 => some (8, 58) | 24 => some (9, 70) | 25 => some (10, 70) | _ => none
 
 /-- prim signatures for tags 39..47: (prim id, parameter kinds incl. the input, result shape) -/
 def primSig : Nat → Option (Nat × List Ps × Sh)
@@ -220,7 +225,16 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
                   | cs => some (.cont (mkPairFlat cs), .bot, r2, nx2)
               | _ => none
             | _ => none
-          else none
+          else
+            -- G5: a non-tail self-call = a CALL of this def (id = the number of earlier defs), fuel = slot 0
+            match r with
+            | .id fn :: r1 =>
+              match findEnv cx.env fn with
+              | some (_, .fuel) =>
+                (pArgs f cx sps r1 nx).map fun (as, r2, nx2) =>
+                  (.call cx.defs.length (.loc 0 1 :: dropInp sps (as.map (·.1))), .s cx.sres, r2, nx2)
+              | _ => none
+            | _ => none
         else pCallDef f cx n r nx
       | none => pCallDef f cx n r nx
   | f + 1, cx, tl, ts, nx => pAtom f cx tl ts nx
@@ -403,7 +417,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
                     (armPat 0 r5).bind fun (sn, r6) =>
                       if (nb :: sn).eraseDups.length != sn.length + 1 then none else
                       (mkEnv 1 ps sn).bind fun envS =>
-                        let cx1 : Cx := { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, ps) }
+                        let cx1 : Cx := { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, ps), sres := res }
                         (pExpr fuel cx1 true r6 nx1).bind fun (s, ts', r7, nx2) =>
                           match ts'.join (.s res) with
                           | some (.s _) =>
@@ -515,6 +529,15 @@ def ex4 : String := "def k : UInt64 := 7
 def m (x : List UInt8) : List UInt8 := let a := k; let a := (let a := a + 1; a * a); put [] a"
 #guard (parseStr ex4).isSome
 
+-- 5. G5: a non-tail self-call is `CALL 0 (LOCAL 0 1) (LOCAL 1 1)` (def 0 calls itself with the fuel slot and p) under `BIN +`
+def ex5 : String := "def g : Nat → UInt64 → UInt64
+  | 0, p => p
+  | n + 1, p => g n p + 1
+def m (x : List UInt8) : List UInt8 := put [] (g 5 7)"
+#guard parseStr ex5 = some [2,
+  20, 0, 2, 2, 1, 1,  10,  2, 1, 1,  3, 1, 8, 0, 2, 2, 0, 1, 2, 1, 1, 1, 1,  21,
+  20, 1, 0, 0, 0, 1,  9, 4, 9, 5,  8, 0, 2, 1, 5, 1, 7,  21]
+
 /-! ### rejected programs -/
 -- the five Par1 gaps found by the differential fuzz (now fixed in Par1): input as data / as the body, rd on a non-input list,
 -- `List <not UInt8>`, a loop whose only state is the input, duplicate pattern binders
@@ -534,16 +557,20 @@ def m (x : List UInt8) : List UInt8 := let a := k; let a := (let a := a + 1; a *
 #guard parseStr "def f : Nat → List UInt8 → List UInt8 → UInt64\n  | 0, z, a => 1\n  | n + 1, z, a => f n [] z\ndef m (x : List UInt8) : List UInt8 := put [] (f 3 x [])" = none
 #guard parseStr "def f : Nat → List UInt8 → List UInt8 → UInt64\n  | 0, z, a => 1\n  | n + 1, z, a => f n z z\ndef m (x : List UInt8) : List UInt8 := put [] (f 3 x [])" = none
 def mainTail : String := "\ndef m (x : List UInt8) : List UInt8 := []"
--- non-tail self-call (`f n s + 1`), also parenthesised
-#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g n p + 1" ++ mainTail) = none
-#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => (g n p) + 1" ++ mainTail) = none
--- a self-call nested in a parenthesised `if` that is the left operand of `+` is not in tail position either
-#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => (if p < 3 then g n p else p) + 1" ++ mainTail) = none
+-- G5: a non-tail self-call (`f n s + 1`, also parenthesised, inside a parenthesised `if` operand, in a `let` value) is a CALL of the def itself
+#guard (parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g n p + 1" ++ mainTail)).isSome
+#guard (parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => (g n p) + 1" ++ mainTail)).isSome
+#guard (parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => (if p < 3 then g n p else p) + 1" ++ mainTail)).isSome
+#guard (parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => let q := g n p; q" ++ mainTail)).isSome
+-- G5 rejects: fuel argument not the fuel binder (a numeral, a parenthesised binder), a self-call in the zero arm, wrong arity
+#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g 3 p + 1" ++ mainTail) = none
+#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g (n) p + 1" ++ mainTail) = none
+#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => g 0 p\n  | n + 1, p => p" ++ mainTail) = none
+#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g n + 1" ++ mainTail) = none
 -- tail self-call is fine (control)
 #guard (parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => if p < 3 then g n (p + 1) else p" ++ mainTail)).isSome
--- fuel as data; self-call in a let value; self-call with the wrong arity; fuel binder shadowed by a let
+-- fuel as data; self-call with the wrong arity; fuel binder shadowed by a let
 #guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => p + n" ++ mainTail) = none
-#guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => let q := g n p; q" ++ mainTail) = none
 #guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g n p p" ++ mainTail) = none
 #guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => let n := 5; g n p" ++ mainTail) = none
 -- unbound name, use before definition, recursion in a plain def, shift by a variable, input used as data

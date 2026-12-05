@@ -150,6 +150,11 @@ theorem qG_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) : QG
       simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
     · cases h
 
+/-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
+theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b ≤ 3 * c) :
+    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1 + 1) := by
+  have := serL_dropInp ps xs; simp only [List.length_nil]; omega
+
 theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC : ∀ g ≤ f, QC g) : QA (f + 1) := by
   intro cx tl ts nx e ty r nx' h
   unfold pApp at h
@@ -179,6 +184,11 @@ theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC 
                simp only [L, Nd.ser, List.length_cons] at *; omega
            refine Nat.le_trans (Nat.add_le_add_right (key _) _) ?_
            simp only [List.length_cons] at *; omega)
+      | (obtain ⟨⟨as, r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
+         simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
+         have ng := hG _ (by omega) _ _ _ _ _ _ _ hg
+         simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
+         exact g5_bound _ _ _ _ ng)
   · have := hT _ (by omega) _ _ _ _ _ _ _ _ h; omega
 
 theorem qU_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QU (f + 1) := by

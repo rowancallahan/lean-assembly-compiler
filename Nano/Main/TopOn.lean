@@ -13,6 +13,7 @@ work bound `Msp` and `ShiftInv` are stated for work blocks there). -/
 import Nano.Run.HostOom
 import Nano.Run.GUniform
 import Nano.Main.ParCapBnd
+import Nano.Main.HaltFrame
 import Nano.SelfHost.Bridge.MainShift4
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
@@ -56,8 +57,6 @@ theorem genOK_toG {T : JTarget} {gen : List UInt8 → List UInt8} (hE : GenOK T 
   fun x hx => ⟨(hE x hx).1, fun _ => ⟨⟨gen x, CallProbe.LinkLay.lin (T.blockLen - 1), fun _ => True, fun _ _ => False⟩, rfl, fun c Cj h1 h2 h3 => by
     obtain ⟨e, hv⟩ := (hE x hx).2 c Cj h1 h2 h3
     exact ⟨by unfold JTarget.uimg; rw [e], hv⟩⟩⟩
-
-theorem compileOn_gen (enc : List UInt8 → List UInt8) : compileOn enc = compileGen (enc ∘ mC) := rfl
 
 /-- a post-translator of Gen's bytes is a generator -/
 theorem genOK_of_enc {T : JTarget} {enc : List UInt8 → List UInt8} (hE : EncOK T enc) : GenOK T (enc ∘ mC) :=
@@ -153,12 +152,18 @@ def CompileRunsP {P : Type} [Program P] (machine : Machine) (ld : machine.State 
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 theorem cc_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) : CompileCorrect machine compile :=
-  fun program compiled f eI eO a s call h1 h2 h3 h4 h5 => h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
+    (hH : HaltsAbsent machine) (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) :
+    CompileCorrect machine compile := by
+  intro α β program compiled f eI eO a s call h1 h2 h3 h4 h5
+  obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
+  exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (h : CompileRunsP machine (fun _ _ _ _ => True) compile) : CompileRuns machine compile :=
-  fun program compiled f eI eO a s call h1 h2 h3 h4 => h program compiled f eI eO a s call h1 h2 h3 trivial h4
+    (hH : HaltsAbsent machine) (h : CompileRunsP machine (fun _ _ _ _ => True) compile) :
+    CompileRuns machine compile := by
+  intro α β program compiled f eI eO a s call h1 h2 h3 h4
+  obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4
+  exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 /-- the normal return when the work block holds at least `Msp` bytes -/
 theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)

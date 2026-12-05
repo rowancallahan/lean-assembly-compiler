@@ -74,3 +74,21 @@ Same idea, other names: arguments in `x0..x3` instead of `a0..a3`, plus the work
 `blr reg` (branch with link to register) instead of `jalr`, and a plain jump is `br`; the saved register used to park
 `sp` is `x19`. On Apple Silicon, executable memory must be requested with `MAP_JIT`, writing to it is switched on and
 off with `pthread_jit_write_protect_np`, and the cache call is `sys_icache_invalidate`.
+
+## 9. The return address, and the proved "halting" premise
+Since the halting change (Testing/notes/archive/HALT.md), `StartCorrect` has two premises about the return address:
+`returnInRam` (it lies in the machine's RAM window) and `returnAbsent` (no byte is loaded there, so the machine cannot
+fetch an instruction and stops). The proved conclusion `Halted machine finishState` relies on them.
+**The shims do not meet these premises.** `jalr ra, …` / `blr …` set the return address to the next instruction of
+the shim's own `main`, in the shim's loaded, executable text, and outside the proved RAM window. On return the CPU
+keeps running the shim, which is the point: the shim must regain control to write the output. So under QEMU or
+natively, `Halted` says nothing about these runs. The rest of the conclusion (output, length, frame, kept registers)
+does not depend on the two premises. (`nanorun` places the return address at guest `0x80000000`, inside its RAM block,
+and stops when the PC reaches it. That meets `returnInRam` but not, literally, `returnAbsent`: the 4 bytes there are
+mapped, just never executed.)
+
+## 10. Output overrun guard (2026-11-30)
+The code is not told the output block's size; the contract's hypothesis `output.length ≤ outputLength` is the caller's
+job. The shims cannot check it before the run, so the output block is now `mmap`ed with an inaccessible 64 KiB page
+right after it: an overrun faults (SIGSEGV) instead of silently overwriting other memory. Before this change a test
+program writing one byte past the block returned status 0 and the shim exited 0.

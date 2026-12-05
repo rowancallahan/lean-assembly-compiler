@@ -1,3 +1,20 @@
+# Nano/Parser — map (2026-12-04; the detailed notes below use older folder names: Proof/X = Nano/X)
+
+* **code**: `Par1.lean` (the parser `y16`, part of C's source), `NumC.lean` (numeral typing `u10`).
+* **spec** — layer 1, the grammar: `ParSpec.lean` (`refParse`, `serialize`; a statement word of the headline via `pOf`),
+  `NumSpec.lean`; their lemmas `ParSpecLen`, `ParSpecTail` are proof.
+* **proof** — layer 2, Par1's task machine on abstract data: `ParRun*.lean` (35 files; `ParRunWF*` well-formedness, `ParRunExprMain`).
+* **proof** — layer 3, the real machine's memory ↔ layer 2: `ParInv*.lean` (48 files; entry `ParInv.lean` `parserSound`).
+* **proof** — facts other stages take: `ParSerLen`, `MainTyP`, `DBPar`, `ParTreeOK`, `ParRep`, `SelfOKP`.
+* Entry point for the rest of the proof: `ParInv.parserSound` (used by `Nano/Main/Compile.lean` `parStage`).
+
+| kind | files | lines |
+|---|--:|--:|
+| code | 2 | 2,252 |
+| spec | 2 | 851 |
+| proof | 120 | 30,653 |
+| total | 124 | 33,756 |
+
 # Proof/Parser — the parser stage (Par1), layers 1–2 and side facts
 
 (`ParInv*` — layer 3, machine ↔ layer 2 — is documented in its own section below, written by its owner.)
@@ -33,7 +50,7 @@ bounds / typing / operand-count facts about `p`.
 * L2 is pure and fuel-free: frame lemmas are proved once per task code and L3 only has to show the machine implements
   `stepF`. Alternative not taken: simulating ParSpec directly from machine memory (mixes memory and grammar in one invariant).
 * ParSpec is a plain recursive descent over decoded tokens (one clause per grammar rule; fuel is a bound never reached), so it
-  reads as the language definition. Design: `Testing/notes/NANO_V2_PARINV_DESIGN.md`.
+  reads as the language definition. Design: `Testing/notes/archive/NANO_V2_PARINV_DESIGN.md`.
 * WF is preserved per frame (`ks_/cx_/bs_` in WFFr, `si_` in WFInv, `gh_` in WFStep) rather than by one big case split:
   each file stays within elaboration limits. The many same-shaped lemmas are intentional.
 * Shared helpers live in the lowest file that can host them (`ParRun.lean:findB_mem`, `RN.sh_mk`).
@@ -70,5 +87,5 @@ machine memory and the L2 state (one file per handler: `ParInvAtom`, `ParInvCall
 
 Lean compatibility (owner rule: nano accepts only what Lean accepts, with the same result): the front end's reject rules
 (misplaced modifiers, attribute whitelist, module docs, duplicate arms, doc whitespace, the scope frame) are listed with
-examples in Testing/notes/SYNTAX_EXP.md "Reject rules". Still open there: Nat defaulting of literal-only operands (B) and
+examples in Testing/notes/archive/SYNTAX_EXP.md "Reject rules". Still open there: Nat defaulting of literal-only operands (B) and
 Lean's offside rule (D).

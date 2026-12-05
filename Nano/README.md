@@ -1,17 +1,34 @@
 # Nano
 
-The self-hosted nano compiler C and everything it is built and proved on (Lean 4.34.1). One folder per compiler stage, code and proof together; start at `Main/REVIEW.lean`.
+The self-hosted nano compiler C and everything it is built and proved on (Lean 4.35.0-rc3). One folder per compiler
+stage, code and proof together. Start at `Main/REVIEW.lean` (RISC-V + self-hosting theorems) and `../Main/Joint.lean`
+(the headline).
 
-| folder | stage / role |
-|---|---|
-| `Lexer/` | bytes → tokens (`s10`), spec and soundness |
-| `Parser/` | tokens → AST (`y16`), grammar `ParSpec` and refinement proof |
-| `Ownership/` | linearity check (`o41`), `OwnSpec`, `own_stage` |
-| `Codegen/` | AST → machine bytes (`g41`), soundness on success |
-| `Run/` | Gen's code on the abstract machine J; RISC-V / ARM adapters; capacity and work bound |
-| `SelfHost/` | generated certificates and source link: C's own text compiled by C; bridge lemmas |
-| `Main/` | `Prelude`, driver, top theorems, `REVIEW.lean` |
-| `Tests/` | non-vacuity witnesses |
-| `Base/` | support: `Compiler` (machine interface, Hoare logic), `Riscv` (step lemmas), `V2` (nano language, semantics, encoder) |
+Kinds: **code** (runs / gets compiled), **spec** (reference definitions the statements use), **proof**, **generated**,
+**test**. Every code and spec file is named below; everything else in a stage folder is proof.
 
-Module = path (`Nano.Parser.ParInv`); def/theorem/namespace names are unchanged by the stage layout (namespaces: `NanoMain`, `ParSpec`, `Templates`, `Cert`, `SrcGen`, …). Index of notes: `Testing/notes/NANO_V2_STATUS.md`. The old `Legacy/Nano/V2Self` chain is not built.
+| folder | stage / role | code | spec | the rest |
+|---|---|---|---|---|
+| `Lexer/` | bytes → tokens (`s10`), desugar (`t10`) | `Lex2.lean`, `Dsg.lean` | `Lex2Spec.lean`, `DsSpec.lean` | proof (`Lex2Sound`, `DsSound`, …) |
+| `Parser/` | tokens → AST (`y16`), numerals (`u10`) | `Par1.lean`, `NumC.lean` | `ParSpec.lean`, `NumSpec.lean` | proof (ParRun*, ParInv*, NumP*, …) |
+| `Ownership/` | linearity check (`o41`) | `Own.lean` | `OwnSpec.lean` | proof (OwnP*, OwnStage, OwnWF) |
+| `Codegen/` | AST → words (`g41`); native ARM (`GenArm`); J→ARM prototype (`JArm`, `JArmTop`) | `Gen.lean`, `GenArm.lean`, `JArm.lean`, `JArmTop.lean` | — | proof (GenTop, GenRef, GenWidth, …) |
+| `Expr/` | the Expr side channel: `emitXs`, `Ev`, `NoCap`; nano programs E (emitter) and D (decoder) | `Emit.lean`, `Dec.lean` | `ExprSpec.lean`, `Eval.lean`, `DecSpec.lean`, `Entry.lean`, `EntrySrc.lean` | generated (`CData`, `LeanC`, `EmitStr`, `DecStr`); proof (`Correct`, `Chk`, `EvalEmit`, …) |
+| `Run/` | Gen's code on the abstract machine J; RISC-V / ARM targets; capacity, work bound | — | — | proof (128 files; `Run/README.md`) |
+| `SelfHost/` | C's own text: certificate, source link, bridge lemmas | — | — | generated (`Cert/` except Rules/Tac/Asm/OutSpec, `SrcLink/` except SrcLink.lean, `CertArm/Src.lean`); proof (`Bridge/`, Cert Rules/Tac/Asm/OutSpec) |
+| `Main/` | prelude, chaining, `Sem`, top theorems, `REVIEW.lean` | `Prelude.lean`, `Chain.lean` | `SemCore.lean` (`Sem`, `κC`), `Compile.lean` (`pOf`, `compileC`) | proof (`TopOn`, `RvTop`, `SelfC`, …); `REVIEW.lean` lists the theorems |
+| `Tests/` | non-vacuity witnesses, `#guard` checks | — | — | test |
+| `Base/` | machine interface, RISC-V step lemmas, nano v2 small back end | `V2/Lang.lean`, `V2/Gen.lean` | — | proof (`Base/README.md`) |
+
+| kind | files | lines |
+|---|--:|--:|
+| code | 15 | 6,322 |
+| spec | 12 | 2,527 |
+| proof | 409 | 94,449 |
+| generated | 184 | 17,732 |
+| test | 10 | 1,162 |
+| total | 630 | 122,192 |
+
+Module = path (`Nano.Parser.ParInv`); namespaces are older than the layout (`NanoMain`, `ParSpec`, `Templates`, `Cert`,
+`SrcGen`, …). Generated files (Cert, SrcLink, CertArm/Src, Expr/{CData,LeanC,EmitStr,DecStr}): never hand-edit;
+`Testing/scripts/generated.py --list`.

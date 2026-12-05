@@ -79,6 +79,8 @@ def body : J → List Nat
   | .bgeu a b o => compBr 2 a b o
   | .jal rd o => if rd = 0 then [bB (4 * o)] else [PAD, PAD, PAD, blB (4 * o - 3)]
   | .jalr _ rs => [brR (pi rs)]
+  /- signed (A2'): cond LT = 11; not in `validJ` yet -/
+  | .blt a b o => compBr 11 a b o
 
 def blockJ (j : J) : List Nat := pad4 (body j)
 
@@ -97,6 +99,8 @@ def validJ (n pc : Nat) : J → Prop
     rdOK a ∧ rdOK b ∧ 0 ≤ (pc : Int) + o ∧ (pc : Int) + o < n ∧ -65535 ≤ o ∧ o ≤ 65535
   | .jal rd o => (rd = 0 ∨ rd = 1) ∧ 0 ≤ (pc : Int) + o ∧ (pc : Int) + o < n ∧ -2 ^ 23 < o ∧ o < 2 ^ 23   -- b/bl imm26 reach (rv2arm c3)
   | .jalr rd rs => rd = 0 ∧ rs ≠ 0 ∧ pi rs < 31
+  /- A2' interim: rejected until the DeepMind N/V-flag proofs exist (same as `ArmEnc.armOK`) -/
+  | .blt _ _ _ => False
 
 /-- the J step's memory accesses hit D (8-byte: the cell itself; byte: its cell), and a `jalr` target is a block.
 Also no wrap (the no-wrap part of `JLay.SafeX`): J's `ea` clamps `x[rs] + imm` with `Int.toNat`, while the A64

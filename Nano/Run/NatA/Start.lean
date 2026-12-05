@@ -43,9 +43,9 @@ theorem n_alu16 (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) (hB 
     ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st d (CallProbe.aluf op (st.x n) z)) (q + 1) s' ∧
       (M.observe s').register 16 = z := by
   have hq := (List.getElem?_eq_some_iff.1 hA).1
-  have := S.alu s op _ _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) h1 h2
+  have := S.alu s op _ _ _ hM.cfg (nmid_pcok hM hB hq) (nmid_fx hM hB (by omega) (by omega)) h1 (by omega)
     (armReg_lt hd h0) (armReg_lt hn hn0) (by decide) (nmid_word hM hA hB)
-  rw [hM.x n (by omega) (mapped_lt hn), hz, aluV_eq op _ _ _ (Or.inl h3)] at this
+  rw [hM.x n (by omega) (mapped_lt hn), hz, aluV_eq op _ _ _ h2 (Or.inl h3)] at this
   obtain ⟨s', r, N, o⟩ := nmid_set' hM hd h0 this
   have e := (armReg_ne_scr (j := d)).1
   exact ⟨s', r, N, by rw [o]; simp [setReg, Ne.symm e, hz]⟩
@@ -103,9 +103,6 @@ theorem n_strb (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) (hB :
   rw [hbv, hv] at this
   exact nmid_store1 S hM hB hs this
 
-
-theorem wrS_ne (st : CallProbe.St) {r j : Nat} (v : UInt64) (h : j ≠ r) : (CallProbe.wr st r v).x j = st.x j := by
-  unfold CallProbe.wr; split <;> simp [CallProbe.upd, h]
 
 theorem wrS_same (st : CallProbe.St) {r : Nat} (v : UInt64) (h : r ≠ 0) : (CallProbe.wr st r v).x r = v := by
   simp [CallProbe.wr, CallProbe.upd, h]

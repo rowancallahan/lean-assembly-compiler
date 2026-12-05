@@ -67,7 +67,7 @@ theorem drop_hdr {x : Buf} {i k : Nat} {hdr l rest : List UInt64} (hx : x.drop i
   rw [← List.drop_drop, hx, ← hk, List.append_assoc, List.drop_left]
 
 theorem sim_pair {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : AS} {s f v : Buf} {rest : List UInt64}
-    (hSt : St W s f v A) (hp : A.ph = 0) (hx : W.x.drop A.i = (Nd.pair cs).ser ++ rest) :
+    (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) (hx : W.x.drop A.i = (Nd.pair cs).ser ++ rest) :
     Reach W (s, f, v) (Done W A (.pair cs)) := by
   have hB := hSt.2.2.2.2
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons] at hxl
@@ -78,7 +78,7 @@ theorem sim_pair {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : 
   intro σ1 h1
   have hx1 : W.x.drop (A.i + 2) = serL cs ++ rest := drop_hdr (hdr := [6, cs.length.toUInt64]) (by simpa [Nd.ser] using hx) rfl
   apply reach_trans (lst_sim W cs hsim _ σ1.1 σ1.2.1 σ1.2.2 rest A.Φ ⟨6, cs.length, 0, 0, A.es.length, A.es.length, 0, 0⟩
-    A.es [] h1 rfl rfl ⟨by simp, by simp, by simp⟩ (by simp) (by simp) (by simp) (by simp) (by simp) rfl hx1)
+    A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp⟩ (by simp) (by simp) (by simp) (by simp) (by simp) rfl hx1)
   intro σ2 ⟨F', acc', r', hl, haf, hc3, h2⟩
   have hok := after_ok (W := W) haf ⟨by simp, by simp, by simp⟩
   obtain ⟨a1, a2, a4, a5, a6, a7⟩ := haf
@@ -97,7 +97,7 @@ theorem sim_pair {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : 
 
 /-- any argument-list node: push (by `o31` as given), children, finish (as given) -/
 theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : AS} {s f v : Buf} {rest : List UInt64}
-    (hSt : St W s f v A) (hp : A.ph = 0) {δ g d a : Nat} (hg5 : g ≠ 5) (hg10 : g ≠ 10) (hg4 : g ≠ 4)
+    (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) {δ g d a : Nat} (hg5 : g ≠ 5) (hg10 : g ≠ 10) (hg4 : g ≠ 4)
     (hok : (⟨g, cs.length, 0, d, A.es.length, A.es.length, a, 0⟩ : Fr).ok W)
     (h31 : o31 W.x s f v W.t = (o3 (bset (bset s (u 0) (u (A.i + δ))) (u 11) (u 2)) (u g) (u cs.length) (u d) (u a) (u 0), (f, v)))
     (hx : W.x.drop (A.i + δ) = serL cs ++ rest) (hiδ : A.i + δ + (serL cs).length ≤ W.x.length) (hg : g < 2 ^ 40) (hd : d < 2 ^ 40) (ha : a < 2 ^ 40)
@@ -115,7 +115,7 @@ theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : 
   apply reach_trans (push_step hSt hp h31 (by omega) hg (by omega) hd ha (by omega))
   intro σ1 h1
   apply reach_trans (lst_sim W cs hsim _ σ1.1 σ1.2.1 σ1.2.2 rest A.Φ ⟨g, cs.length, 0, d, A.es.length, A.es.length, a, 0⟩
-    A.es [] h1 rfl rfl hok (by simpa using hg5) (by simpa using hg10) (fun h => absurd h (by simpa using hg4)) (by simp)
+    A.es [] h1 rfl rfl hSI hok (by simpa using hg5) (by simpa using hg10) (fun h => absurd h (by simpa using hg4)) (by simp)
     (by simp) (by simp) hx)
   intro σ2 ⟨F', acc', r', hl, haf, hc3, h2⟩
   have hok' := after_ok haf hok

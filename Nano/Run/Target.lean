@@ -104,6 +104,8 @@ structure StepLaws : Prop where
   srli : ∀ rd rs sh, T.StepAt (.srli rd rs sh)
   bne : ∀ a b off, T.StepAt (.bne a b off)
   sb : ∀ rs2 rs1 off, T.StepAt (.sb rs2 rs1 off)
+  /-- the signed branch (A2'); a target whose `lay` rejects it proves this vacuously -/
+  blt : ∀ a b off, T.StepAt (.blt a b off)
 
 /-- one safe J step is a machine run: the dispatch over the instruction at `pc`, once for every target -/
 theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} {s0 : T.M.State}
@@ -128,6 +130,7 @@ theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} 
     | srli rd rs sh => exact h.srli rd rs sh hl hR hc hS hs
     | bne a b off => exact h.bne a b off hl hR hc hS hs
     | sb rs2 rs1 off => exact h.sb rs2 rs1 off hl hR hc hS hs
+    | blt a b off => exact h.blt a b off hl hR hc hS hs
 
 /-- **the laws a target proves** (per instruction kind, against the generic `Rel`) -/
 structure Laws : Prop where
@@ -190,17 +193,5 @@ theorem Runs.trans {M : Machine} {a b c : M.State} (h1 : Runs M a b) (h2 : Runs 
   induction h1 with
   | stop => exact h2
   | step hs _ ih => exact .step hs (ih h2)
-
-/-- **a safe J run is a machine run**, keeping `Rel` (proved once, for every target) -/
-theorem sim_star {T : JTarget} (L : T.Laws) {K : LayW} {C : List J} (hl : T.lay K C) {s0 : T.M.State}
-    {a b : Nat × CallProbe.St} (h : SStarX K C a b) : ∀ {s : T.M.State}, T.Rel K C s0 a s →
-    ∃ s', Runs T.M s s' ∧ T.Rel K C s0 b s' := by
-  induction h with
-  | refl => exact fun hR => ⟨_, .stop, hR⟩
-  | head hS hs _ ih =>
-    intro s hR
-    obtain ⟨s1, r1, R1⟩ := L.step_ok hl hR hS hs
-    obtain ⟨s2, r2, R2⟩ := ih R1
-    exact ⟨s2, Runs.trans r1 r2, R2⟩
 
 end JT

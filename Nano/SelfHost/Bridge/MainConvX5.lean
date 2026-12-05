@@ -15,16 +15,30 @@ theorem stF_none (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}
   | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .cont _, hS, _, _, _ => by cases hS
   | _, _, _, _, .ite (c := c) (a := a) (b := b) (t := t) (e := e) _ _ _ tt te, hS, env, sp, H => by
-    simp only [stF, svF, ifTF, ifF, exitF]
-    cases h : pairF 1 (svF K fsX a) (svF K fsX b) env sp H with
-    | error x => rfl
-    | ok r =>
-      simp only [Except.bind]
-      split
-      · split
-        · rw [stF_none K fsX tt hS env sp]; rfl
-        · rw [stF_none K fsX te hS env sp]; rfl
-      · rfl
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      simp only [stF, svF, ifTF, ifF, exitF, hsig]
+      cases h : pairF 1 (localF s 1) (localF s' 1) env sp H with
+      | error x => rfl
+      | ok r =>
+        simp only [Except.bind]
+        split
+        · split
+          · rw [stF_none K fsX tt hS env sp]; rfl
+          · rw [stF_none K fsX te hS env sp]; rfl
+        · rfl
+    | none =>
+      simp only [stF, svF, ifTF, ifF, exitF, hsig]
+      cases h : pairF 1 (svF K fsX a) (svF K fsX b) env sp H with
+      | error x => rfl
+      | ok r =>
+        simp only [Except.bind]
+        split
+        · split
+          · rw [stF_none K fsX tt hS env sp]; rfl
+          · rw [stF_none K fsX te hS env sp]; rfl
+        · rfl
   | _, _, _, _, .letE (s := s) (w := w) (v := v) (b := b) _ _ _ _ tb, hS, env, sp, H => by
     simp only [stF, svF, letTF, letF, exitF]
     cases h : svF K fsX v env sp H with

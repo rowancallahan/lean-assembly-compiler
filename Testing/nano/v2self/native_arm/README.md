@@ -1,7 +1,7 @@
 # native_arm: a native AArch64 back end for C — PROTOTYPE, UNPROVEN
 
 **Nothing here is proved and nothing here is wired into the proven compiler.** `C/Gen.lean`, B2, `rv2arm` and every
-proof file are unchanged. The proof plan is `Testing/notes/NATIVE_ARM_PROOF_PLAN.md`.
+proof file are unchanged. The proof plan is `Testing/notes/archive/NATIVE_ARM_PROOF_PLAN.md`.
 
 | file | what |
 |---|---|

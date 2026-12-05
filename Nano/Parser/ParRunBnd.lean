@@ -120,7 +120,7 @@ theorem stepF_inA_nf {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st 
     | (cases h; simp [Frame.inA]; done)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp)
     | (cases h; simp only [Frame.inA, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, and_true]
-       intro m hm; rw [hA, ‹st.vals = [_]›]; simpa using hm)
+       intro m hm; exact hA.mem_iff.mpr (by rw [‹st.vals = [_]›]; simpa using hm))
 
 theorem inA_nf {A : List RN} {x : Frame} (h : x.isFl = false) : x.inA A := by
   cases x <;> simp [Frame.isFl] at h <;> trivial
@@ -207,6 +207,12 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
     | (cases h; exact hi)
     | (cases h; intro m hm; simp at hm; done)
     | (cases h; exact p9_app (by simp [RN.tag, RN.a]) hi)
+    | (cases h; intro m hm h9 ha
+       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
+       rcases hm with hm | rfl | rfl
+       · exact hi m hm h9 ha
+       · simp [RN.tag] at h9
+       · simp [RN.tag] at h9)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | exact p9_mkNode h2 (fun e => absurd e (by decide)) hi

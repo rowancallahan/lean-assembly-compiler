@@ -20,11 +20,9 @@ theorem addU {p k : UInt64} (hp : p.toNat < 16777216) (hk : k.toNat < 16777216) 
 
 theorem add1 {p : UInt64} (hp : p.toNat < 16777216) : (p + 1).toNat = p.toNat + 1 := addU (k := 1) hp (by decide)
 theorem add2 {p : UInt64} (hp : p.toNat < 16777216) : (p + 2).toNat = p.toNat + 2 := addU (k := 2) hp (by decide)
-theorem add4 {p : UInt64} (hp : p.toNat < 16777216) : (p + 4).toNat = p.toNat + 4 := addU (k := 4) hp (by decide)
 theorem add8 {p : UInt64} (hp : p.toNat < 16777216) : (p + 8).toNat = p.toNat + 8 := addU (k := 8) hp (by decide)
 theorem add9 {p : UInt64} (hp : p.toNat < 16777216) : (p + 9).toNat = p.toNat + 9 := addU (k := 9) hp (by decide)
 theorem add10 {p : UInt64} (hp : p.toNat < 16777216) : (p + 10).toNat = p.toNat + 10 := addU (k := 10) hp (by decide)
-theorem add12 {p : UInt64} (hp : p.toNat < 16777216) : (p + 12).toNat = p.toNat + 12 := addU (k := 12) hp (by decide)
 
 theorem drop_cons' {x : List UInt64} {n : Nat} (h : n < x.length) : x.drop n = x.getD n 0 :: x.drop (n + 1) := by
   rw [List.drop_eq_getElem_cons h]; simp [List.getD_eq_getElem?_getD, h]
@@ -423,7 +421,6 @@ theorem drop_bget {t : Buf} {p v : UInt64} (h : bget t p = v) (hv : v ≠ 0) : t
   rw [drop_cons' (bget_pos h hv), ← bget_eq, h]
 
 theorem beq_t {a b : UInt64} : (a == b) = true ↔ a = b := by simp
-theorem beq_f {a b : UInt64} : ¬ (a == b) = true ↔ a ≠ b := by simp
 
 set_option maxHeartbeats 1000000 in
 /-- the pair pattern `(x, y) =>` -/
@@ -859,8 +856,6 @@ theorem b11 : ((1 : UInt64) == 1) = true := by decide
 
 theorem cell_lt (c : Bool) : (cell c).toUInt64.toNat = cell c ∧ (cell c).toUInt64.toNat < 4 := by
   cases c <;> simp [cell]
-
-theorem cell_ne0 (c : Bool) : (cell c).toUInt64 ≠ 0 := by cases c <;> decide
 
 /-- the C state after an arm: cell, position, output -/
 theorem arm_step {t : Buf} {i d : UInt64} {s : Buf} {cs : List Nat} {q : UInt64} {pos : Nat} {cc : Bool}

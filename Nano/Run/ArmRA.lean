@@ -471,16 +471,24 @@ theorem t0_sb (x o : List UInt8) (r2 r1 : Nat) (f : Int) (hd : r2 < 32) (hs : r1
   rw [show (0 : UInt64) = (0 : Nat).toUInt64 from rfl, d3_eq x o 0 (by omega) md ms h1 h2 strb (fun _ _ _ => by simp [strb])]
   simp [body]
 
-theorem alu_facts (op : Nat) (h1 : 1 ≤ op) (h2 : op ≤ 8) :
+theorem alu_facts (op : Nat) (h1 : 1 ≤ op) (h2 : op ≤ 10) :
     RA.b1 (aluF op).2 (aluF op).1 = op.toUInt64 ∧ RA.b2 op.toUInt64 = (aluC op).toUInt64 ∧ aluC op % 1024 = 0 ∧
     aluC op < 2 ^ 32 ∧ (aluF op).1.toNat < 128 ∧ (aluF op).2.toNat < 8 ∧ aluC op % 2 ^ 21 < 65536 := by
-  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
-theorem t0_alu (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op ≤ 8) (hd : rd < 32) (ha : a < 32)
+theorem a3N (c : UInt64) (d n b : Nat) (H M : Nat) (hc : c.toNat = H * 2 ^ 21 + M * 2 ^ 10) (hH : H < 2048)
+    (hM : M < 64) (hd : d < 32) (hn : n < 32) (hb : b < 32) :
+    RA.a3 c d.toUInt64 n.toUInt64 b.toUInt64 = (rr c.toNat d n b).toUInt64 := by
+  rw [a3_eq c _ _ _ H M hc hH hM (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
+    (by rw [tU (by omega)]; omega), tU (by omega), tU (by omega), tU (by omega)]
+
+theorem t0_alu8 (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op ≤ 8) (hd : rd < 32) (ha : a < 32)
     (hb : b < 32) (md : mapped rd = true) (ma : mapped a = true) (mb : mapped b = true) :
     RA.t0 x o (encG (.alu op rd a b)) = emit o (body (.alu op rd a b)) := by
-  obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := alu_facts op ho1 ho2
+  have h9 : op ≠ 9 := by omega
+  have h10 : op ≠ 10 := by omega
+  obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := alu_facts op ho1 (by omega)
   have hV := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
     (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
   rw [tU (by omega), tU (by omega), tU (by omega)] at hV
@@ -494,7 +502,11 @@ theorem t0_alu (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op �
     show ((51:Nat).toUInt64 == 35) = false from rfl, show ((51:Nat).toUInt64 == 51) = true from rfl,
     Bool.false_eq_true, if_false, if_true]
   rw [show (aluF op).2.toNat.toUInt64 = (aluF op).2 from u64 (tU (by omega)),
-    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), f1, f2, u0_eq md, z1_eq ma, z1_eq mb,
+    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), f1,
+    show (9 : UInt64) = (9 : Nat).toUInt64 from rfl, beq_u 9 (by omega) (by omega),
+    show (10 : UInt64) = (10 : Nat).toUInt64 from rfl, beq_u 10 (by omega) (by omega)]
+  simp only [decide_eq_false h9, decide_eq_false h10, Bool.false_eq_true, if_false]
+  rw [f2, u0_eq md, z1_eq ma, z1_eq mb,
     a3_eq _ _ _ _ (aluC op / 2 ^ 21) (aluC op % 2 ^ 21 / 2 ^ 10) (by rw [tU (by omega)]; omega) (by omega) (by omega)
       (by rw [tU (by have := armReg_lt rd; omega)]; have := armReg_lt rd; omega)
       (by rw [tU (by have := opR_lt a; omega)]; have := opR_lt a; omega)
@@ -505,7 +517,7 @@ theorem t0_alu (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op �
     tU (show opR a < 2 ^ 64 by omega), tU (show opR b < 2 ^ 64 by omega)]
   by_cases hrd : rd = 0
   · simp [hrd, body, e0_eq]
-  simp only [hrd, decide_false, Bool.false_eq_true, if_false, body, zpre, movz17]
+  simp only [hrd, h9, h10, decide_false, Bool.false_eq_true, if_false, body, zpre, movz17]
   by_cases h0 : a = 0
   · simp [h0, e2_eq]
   by_cases h1 : b = 0
@@ -514,11 +526,73 @@ theorem t0_alu (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op �
   · simp [h0, h1, h3, e2_eq]
   · simp [h0, h1, h3, e1_eq]
 
-theorem a3N (c : UInt64) (d n b : Nat) (H M : Nat) (hc : c.toNat = H * 2 ^ 21 + M * 2 ^ 10) (hH : H < 2048)
-    (hM : M < 64) (hd : d < 32) (hn : n < 32) (hb : b < 32) :
-    RA.a3 c d.toUInt64 n.toUInt64 b.toUInt64 = (rr c.toNat d n b).toUInt64 := by
-  rw [a3_eq c _ _ _ H M hc hH hM (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
-    (by rw [tU (by omega)]; omega), tU (by omega), tU (by omega), tU (by omega)]
+/-- RA.d6 at a J `alu op rd a b` word, ops 9/10, down to its branch on `rd` and the op -/
+theorem d6_910 (x o : List UInt8) (op rd a b : Nat) (ho : op = 9 ∨ op = 10) (hd : rd < 32) (ha : a < 32) (hb : b < 32)
+    (md : mapped rd = true) (ma : mapped a = true) (mb : mapped b = true) :
+    RA.t0 x o (encG (.alu op rd a b)) =
+      if rd = 0 then RA.e0 x o else
+      if op = 9 then RA.e4 x o (RA.b5 (armReg b).toUInt64 3) (RA.a3 (RA.b2 9) (armReg rd).toUInt64 (armReg a).toUInt64 (armReg b).toUInt64)
+        (RA.a8 335544320 2) (RA.a2 (armReg rd).toUInt64 (armReg b).toUInt64 1)
+      else RA.e4 x o (RA.a3 (RA.b2 9) 16 (armReg a).toUInt64 (armReg b).toUInt64) (RA.a0 17 0)
+        (RA.a3 (RA.b2 3) 16 16 (armReg b).toUInt64) (RA.a3 (RA.b2 2) (armReg rd).toUInt64 (armReg a).toUInt64 16) := by
+  obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := alu_facts op (by omega) (by omega)
+  have hV := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
+    (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
+  rw [tU (by omega), tU (by omega), tU (by omega)] at hV
+  simp only [encG]
+  generalize C.g1 _ _ _ _ _ = v at hV ⊢
+  simp only [RA.t0, RA.d6]
+  rw [o0_eq (r := 51) (by omega), o2_eq (r := (aluF op).2.toNat) (by omega), o1_eq (r := rd) (by omega),
+    o3_eq (r := a) (by omega), o4_eq (r := b) (by omega),
+    show (25 : UInt64) = (25 : Nat).toUInt64 from rfl, shr_eq (r := (aluF op).1.toNat) (by omega) (by omega)]
+  simp only [show ((51:Nat).toUInt64 == 19) = false from rfl, show ((51:Nat).toUInt64 == 3) = false from rfl,
+    show ((51:Nat).toUInt64 == 35) = false from rfl, show ((51:Nat).toUInt64 == 51) = true from rfl,
+    Bool.false_eq_true, if_false, if_true]
+  rw [show (aluF op).2.toNat.toUInt64 = (aluF op).2 from u64 (tU (by omega)),
+    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), f1, u0_eq md, u0_eq ma, u0_eq mb,
+    beq0 (r := rd) (by omega)]
+  by_cases hrd : rd = 0
+  · simp [hrd]
+  rcases ho with rfl | rfl
+  · simp [hrd]
+  · simp [hrd]
+  done
+
+theorem t0_alu (x o : List UInt8) (op rd a b : Nat) (ho1 : 1 ≤ op) (ho2 : op ≤ 10) (hd : rd < 32) (ha : a < 32)
+    (hb : b < 32) (md : mapped rd = true) (ma : mapped a = true) (mb : mapped b = true)
+    (hx : op ≤ 8 ∨ (a ≠ 0 ∧ b ≠ 0)) :
+    RA.t0 x o (encG (.alu op rd a b)) = emit o (body (.alu op rd a b)) := by
+  by_cases h8 : op ≤ 8
+  · exact t0_alu8 x o op rd a b ho1 h8 hd ha hb md ma mb
+  have ho : op = 9 ∨ op = 10 := by omega
+  rw [d6_910 x o op rd a b ho hd ha hb md ma mb]
+  have ar := armReg_lt rd; have aa := armReg_lt a; have ab := armReg_lt b
+  by_cases hrd : rd = 0
+  · simp [hrd, body, e0_eq]
+  have e9 : (RA.b2 9).toNat = 1238 * 2 ^ 21 + 2 * 2 ^ 10 := by decide
+  have e3 : (RA.b2 3).toNat = 1240 * 2 ^ 21 + 17 * 2 ^ 10 := by decide
+  have e2 : (RA.b2 2).toNat = 1624 * 2 ^ 21 + 0 * 2 ^ 10 := by decide
+  have c9 : (RA.b2 9).toNat = aluC 9 := by decide
+  have c3 : (RA.b2 3).toNat = aluC 3 := by decide
+  have c2 : (RA.b2 2).toNat = aluC 2 := by decide
+  have s16 : (16 : UInt64) = (16 : Nat).toUInt64 := rfl
+  rcases ho with rfl | rfl
+  · have hb5 : RA.b5 (armReg b).toUInt64 3 = (cbz (armReg b) 3).toUInt64 := by
+      rw [show (3 : UInt64) = iu 3 from rfl, b5_eq _ _ (by rw [tU (by omega)]; exact ab), tU (by omega)]
+    have ha8 : RA.a8 335544320 2 = (bB 2).toUInt64 := by
+      rw [show (2 : UInt64) = iu 2 from rfl, a8_eq _ _ (by decide) (by decide)]; rfl
+    have ha2 : RA.a2 (armReg rd).toUInt64 (armReg b).toUInt64 1 = (subi (armReg rd) (armReg b) 1).toUInt64 := by
+      rw [a2_eq _ _ _ (by rw [tU (by omega)]; exact ar) (by rw [tU (by omega)]; exact ab) (by decide), tU (by omega),
+        tU (by omega)]; rfl
+    simp only [hrd, if_false, if_true]
+    rw [hb5, a3N _ _ _ _ 1238 2 e9 (by omega) (by omega) ar aa ab, ha8, ha2, c9, e4_eq]
+    simp [body, hrd]
+  · simp only [hrd, if_false, show (10 : Nat) ≠ 9 by decide]
+    rw [s16, a3N _ _ _ _ 1238 2 e9 (by omega) (by omega) (by omega) aa ab, movz17,
+      a3N _ _ _ _ 1240 17 e3 (by omega) (by omega) (by omega) (by omega) ab,
+      a3N _ _ _ _ 1624 0 e2 (by omega) (by omega) ar aa (by omega), c9, c3, c2, e4_eq]
+    simp [body, hrd]
+
 theorem a0_16 {sh : Nat} (hh : sh < 64) : RA.a0 16 sh.toUInt64 = (movz 16 sh).toUInt64 := by
   rw [show (16 : UInt64) = (16 : Nat).toUInt64 from rfl, a0_eq _ _ (by decide) (by rw [tU (by omega)]; omega),
     tU (show sh < 2 ^ 64 by omega)]; rfl
@@ -688,14 +762,15 @@ theorem t0_beq (x o : List UInt8) (a b : Nat) (off : Int) (ha : a < 32) (hb : b 
     · simp [h0, h0', body, e1_eq]
     · simp [h0, h0', body, compBr]
 
-theorem t0_cbr (x o : List UInt8) (f3 c : Nat) (hfc : (f3 = 1 ∧ c = 1) ∨ (f3 = 6 ∧ c = 3) ∨ (f3 = 7 ∧ c = 2))
+theorem t0_cbr (x o : List UInt8) (f3 c : Nat) (hfc : (f3 = 1 ∧ c = 1) ∨ (f3 = 6 ∧ c = 3) ∨ (f3 = 7 ∧ c = 2) ∨ (f3 = 4 ∧ c = 11))
     (a b : Nat) (off : Int) (ha : a < 32) (hb : b < 32) (h1 : -1000 ≤ off)
     (h2 : off ≤ 1000) (ma : mapped a = true) (mb : mapped b = true) :
     RA.t0 x o (C.g4 f3.toUInt64 a.toUInt64 b.toUInt64 (iu (4 * off))) = emit o (compBr c a b off) := by
   have hV := B_V f3 a b off (by omega) ha hb
   generalize C.g4 _ _ _ _ = v at hV ⊢
   simp only [RA.t0, RA.d8]
-  have hb3 : RA.b3 f3.toUInt64 = c.toUInt64 := by rcases hfc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+  have hb3 : RA.b3 f3.toUInt64 = c.toUInt64 := by
+    rcases hfc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
   obtain ⟨q0, q2, q3, q4⟩ := B_fields ha hb (by omega) hV
   rw [o0_eq q0, o2_eq q2, o3_eq q3, o4_eq q4, br_o7 h1 h2 (by omega) ha hb hV, hb3, beq0 (r := f3) (by omega)]
   simp only [p99, show f3 ≠ 0 by omega, decide_false, Bool.false_eq_true, if_false, if_true]

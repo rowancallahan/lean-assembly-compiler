@@ -171,8 +171,12 @@ theorem svF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args
     exact fin2F_mo (pairF_mo (svF_mo K fsX hfs a) (svF_mo K fsX hfs b))
       (fun x y sp sp' H => by simp only [aluF2_ind op x y sp sp' H]) env
   | .ite c a b t e, env => by
-    simp only [svF]
-    exact ifF_mo (pairF_mo (svF_mo K fsX hfs a) (svF_mo K fsX hfs b)) (svF_mo K fsX hfs t) (svF_mo K fsX hfs e) env
+    simp only [svF]; cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      exact ifF_mo (pairF_mo (localF_mo 1 _) (localF_mo 1 _)) (svF_mo K fsX hfs t) (svF_mo K fsX hfs e) env
+    | none =>
+      exact ifF_mo (pairF_mo (svF_mo K fsX hfs a) (svF_mo K fsX hfs b)) (svF_mo K fsX hfs t) (svF_mo K fsX hfs e) env
   | .letE s w v b, env => by simp only [svF]; exact letF_mo (svF_mo K fsX hfs v) (svF_mo K fsX hfs b) env
   | .pair cs, env => by simp only [svF]; exact svLF_mo K fsX hfs cs env
   | .call i as, env => by simp only [svF]; exact callF_mo (svLF_mo K fsX hfs as) (hfs i) env
@@ -195,8 +199,12 @@ theorem svF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args
 theorem stF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args)) :
     ∀ (e : ParSpec.Nd) (env : Env), MoX (stF K fsX e env)
   | .ite c a b t e, env => by
-    simp only [stF]
-    exact ifTF_mo (pairF_mo (svF_mo K fsX hfs a) (svF_mo K fsX hfs b)) (stF_mo K fsX hfs t) (stF_mo K fsX hfs e) env
+    simp only [stF]; cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      exact ifTF_mo (pairF_mo (localF_mo 1 _) (localF_mo 1 _)) (stF_mo K fsX hfs t) (stF_mo K fsX hfs e) env
+    | none =>
+      exact ifTF_mo (pairF_mo (svF_mo K fsX hfs a) (svF_mo K fsX hfs b)) (stF_mo K fsX hfs t) (stF_mo K fsX hfs e) env
   | .letE s w v b, env => by simp only [stF]; exact letTF_mo (svF_mo K fsX hfs v) (stF_mo K fsX hfs b) env
   | .cont e, env => by simp only [stF]; exact contF_mo (svF_mo K fsX hfs e) env
   | .const v, env => by simp only [stF]; exact exitF_mo (svF_mo K fsX hfs (.const v)) env
@@ -221,11 +229,25 @@ theorem defSF_mo {p nl : Nat} {Sb : SemWX} (hb : ∀ env, MoX (Sb env)) (args : 
 /-- **room stability of E's kinded semantics**: an outcome other than `room` is the same with more stack room -/
 theorem semAtF_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (args : List UInt64), MoX (semAtF P ds k args)
   | k, args => by
-    rw [semAtF]
-    refine defSF_mo (svF_mo _ _ (fun n a => ?_) _) args
-    split
-    · exact semAtF_mo P ds n a
-    · exact fun _ _ _ _ _ _ => rfl
+    -- G5: at every self-call depth
+    have hD : ∀ j a, MoX (semAtDF P ds k j a) := by
+      intro j
+      induction j with
+      | zero =>
+        intro a; rw [semAtDF]
+        refine defSF_mo (svF_mo _ _ (fun n b => ?_) _) a
+        split
+        · exact semAtF_mo P ds n b
+        · exact fun _ _ _ _ _ _ => rfl
+      | succ j ih =>
+        intro a; rw [semAtDF]
+        refine defSF_mo (svF_mo _ _ (fun n b => ?_) _) a
+        split
+        · exact semAtF_mo P ds n b
+        · split
+          · exact ih b
+          · exact fun _ _ _ _ _ _ => rfl
+    rw [semAtF_eq]; exact hD _ args
 termination_by k => k
 
 end NanoMain

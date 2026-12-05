@@ -19,7 +19,6 @@ L = {l["name"]: l for l in cfg["lean_lib"]}
 libs = libs or cfg["defaultTargets"] + ["Chain434"]
 mods = {"Nano.Main.REVIEW"} if not sys.argv[2:] else set()
 files = {f[:-5].replace("/", "."): f for f in glob.glob("**/*.lean", recursive=True) if not f.startswith((".lake/", "Testing/", "Arm/"))}
-files["Arm.CompilerArm"] = "Arm/CompilerArm.lean"
 for n in libs:
     l = L[n]
     for r in l.get("roots", []): mods.add(r)

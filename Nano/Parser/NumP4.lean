@@ -31,10 +31,6 @@ theorem u63_one {p w : Buf} (hp : p.length < 2 ^ 62) (hw : w.length < 2 ^ 62) (h
   · exact hs
   · rw [if_neg hs] at h; exact absurd h (by decide)
 
-theorem u63_not {p w : Buf} (hp : p.length < 2 ^ 62) (hw : w.length < 2 ^ 62) (hs : p.length < 2 ^ 39 ∧ w.length < 2 ^ 39) :
-    (u63 p w == 1) = true := by
-  rw [u63_eq hp hw, if_pos hs]; rfl
-
 /-- `u31`: lw of the node at c -/
 theorem u31_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat} {e : Nd} {rest : Buf} {c : Nat}
     {bs : List (Nat × List Bool)} {b : Buf} (hf : e.ser.length ≤ f) (hnb : NB np e) (hx : x.drop c = e.ser ++ rest)
@@ -129,6 +125,139 @@ theorem u34_ok {x : Buf} {np : Nat} {e : Nd} {r : Buf} {q : Nat} (hx : x.drop q 
       · subst h7; rfl
       · simp [h6, h7, w2]
   | _ => simp [hdr, shN, w2]
+
+/-! ### `u86` / `u87`: a shift below a node (`NumSpec.reach`) -/
+theorem u86_succ (n : Nat) (x : Buf) (i k : UInt64) : u86 (n + 1) x i k =
+    if k == 0 then 0
+    else
+      let t := bget x i;
+      if t == 1 then u86 n x (i + 2) (k - 1)
+      else if t == 2 then u86 n x (i + 3) (k - 1)
+      else if t == 3 then (if u34 x i == 1 then 1 else u86 n x (i + 2) (k + 1))
+      else if t == 4 then u86 n x (i + 2) (k + 3)
+      else if t == 5 then u86 n x (i + 3) (k + 1)
+      else if t == 6 then u86 n x (i + 2) (k - 1 + bget x (i + 1))
+      else if t == 8 then u86 n x (i + 3) (k - 1 + bget x (i + 2))
+      else if t == 9 then u86 n x (i + 2) (k - 1 + g33 (bget x (i + 1)))
+      else if t == 10 then u86 n x (i + 1) (k + 1)
+      else if t == 11 then u86 n x (i + 1) k
+      else 2 := rfl
+
+theorem reach_kids (f : Nat) (e : Nd) : NumSpec.reach (f + 1) e = (shN e || (kids e).any (NumSpec.reach f)) := by
+  cases e <;> rfl
+
+theorem any_congr' {l : List Nd} {p q : Nd → Bool} (h : ∀ c ∈ l, p c = q c) : l.any p = l.any q := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp only [List.any_cons, h a (by simp), ih (fun c hc => h c (by simp [hc]))]
+
+theorem reach_fuel : ∀ (f g : Nat) (e : Nd), e.ser.length ≤ f → e.ser.length ≤ g → NumSpec.reach f e = NumSpec.reach g e
+  | 0, _, e, hf, _ => absurd hf (by have := ser_pos e; omega)
+  | _ + 1, 0, e, _, hg => absurd hg (by have := ser_pos e; omega)
+  | f + 1, g + 1, e, hf, hg => by
+    rw [reach_kids, reach_kids]
+    congr 1
+    exact any_congr' fun c hc => reach_fuel f g c (by have := kid_len hc; omega) (by have := kid_len hc; omega)
+
+/-- one non-shift node: skip its header, its children join the pending nodes -/
+theorem u86_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.drop i = e.ser ++ r) (hnb : NB np e)
+    (hl : x.length < 2 ^ 62) (hk : k + 1 + (kids e).length < 2 ^ 64) (hs : shN e = false) (n : Nat) :
+    u86 (n + 1) x (u i) (u (k + 1)) = u86 n x (u (i + (hdr e).length)) (u (k + (kids e).length)) := by
+  have hil := drop_len hx (ser_pos e)
+  have hk0 : (u (k + 1) == u 0) = false := u_ne (by omega) (by omega) (by omega)
+  have h34 : u34 x (u i) = 0 := by rw [u34_ok hx hl hnb, hs]; rfl
+  rw [u86_succ, show (0 : UInt64) = u 0 from rfl, hk0]
+  simp only [Bool.false_eq_true, if_false]
+  rw [h34]
+  rw [ser_hdr e, List.append_assoc] at hx
+  have hil2 : i + (hdr e).length ≤ x.length := by
+    have := drop_len hx (hdr_pos e); omega
+  have r0 := rd hx (k := 0) (by have := hdr_pos e; omega) (by have := hdr_pos e; omega)
+  rw [Nat.add_zero] at r0
+  rw [r0]
+  have hsub : u (k + 1) - 1 = u k := by rw [show (1 : UInt64) = u 1 from rfl, u_sub (by omega) (by omega)]; rfl
+  have hsub' : u (k + 1) - u 1 = u k := hsub
+  have ha : ∀ m : Nat, u i + (OfNat.ofNat m : UInt64) = u (i + m) := fun m => by rw [lit, u_add]
+  cases e with
+  | const v => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | loc s w => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | pair cs =>
+    have r1 := rd hx (k := 1) (by simp [hdr]) (by simp [hdr] at hil2; omega)
+    simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at r1
+    simp only [hdr, kids, List.getD_cons_zero]; simp; rw [ha 1, r1]; simp only [lit, u_add, hsub']
+  | call id as =>
+    have r2 := rd hx (k := 2) (by simp [hdr]) (by simp [hdr] at hil2; omega)
+    simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at r2
+    simp only [hdr, kids, List.getD_cons_zero]; simp; rw [ha 2, r2]; simp only [lit, u_add, hsub']
+  | prim pn as =>
+    have r1 := rd hx (k := 1) (by simp [hdr]) (by simp [hdr] at hil2; omega)
+    simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at r1
+    obtain ⟨hp, hpa, -⟩ := hnb
+    have hg : g33 (u pn) = u as.length := by
+      rw [hpa]; simp only [toU]; unfold u; simp
+    simp only [hdr, kids, List.getD_cons_zero]; simp; rw [ha 1, r1, hg]; simp only [lit, u_add, hsub']
+  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+
+/-- a shift node -/
+theorem u86_shift {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.drop i = e.ser ++ r) (hnb : NB np e)
+    (hl : x.length < 2 ^ 62) (hk : k + 1 < 2 ^ 64) (hs : shN e = true) (n : Nat) :
+    u86 (n + 1) x (u i) (u (k + 1)) = 1 := by
+  have hk0 : (u (k + 1) == u 0) = false := u_ne (by omega) (by omega) (by omega)
+  have h34 : u34 x (u i) = 1 := by rw [u34_ok hx hl hnb, hs]; rfl
+  rw [u86_succ, show (0 : UInt64) = u 0 from rfl, hk0]
+  simp only [Bool.false_eq_true, if_false]
+  rw [h34, tag_rd hx hl]
+  cases e with
+  | bin op a b => simp [hdr]
+  | _ => simp [shN] at hs
+
+theorem u86_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 62) {F : Nat} : ∀ (n : Nat) (es : List Nd) (r : Buf) (i : Nat),
+    x.drop i = serL es ++ r → (∀ e ∈ es, NB np e) → (∀ e ∈ es, e.ser.length ≤ F) → (serL es).length < n →
+    u86 n x (u i) (u es.length) = w2 (es.any (NumSpec.reach F))
+  | 0, _, _, _, _, _, _, hn => absurd hn (by omega)
+  | n + 1, [], r, i, _, _, _, _ => by rw [u86_succ]; simp [show u 0 = 0 from rfl, w2]
+  | n + 1, e :: es, r, i, hx, hnb, hF, hn => by
+    have hx' : x.drop i = e.ser ++ (serL es ++ r) := by rw [hx]; simp [serL]
+    have hil := drop_len hx (by simp [serL]; have := ser_pos e; omega)
+    have h1 := len_le_serL (kids e ++ es)
+    rw [serL_append] at h1
+    have h2 := ser_len_kids e
+    have hp := ser_pos e
+    simp only [serL, List.length_append] at hil h1 hn
+    have heF := hF e (by simp)
+    obtain ⟨F', rfl⟩ : ∃ F', F = F' + 1 := ⟨F - 1, by omega⟩
+    cases hs : shN e
+    · have hk : es.length + 1 + (kids e).length < 2 ^ 64 := by omega
+      rw [List.length_cons, u86_node hx' (hnb e (by simp)) hl hk hs n]
+      have hx2 : x.drop (i + (hdr e).length) = serL (kids e ++ es) ++ r := by
+        rw [serL_append, List.append_assoc]; apply drop_shift; rw [hx', ser_hdr e]; simp
+      have ih := u86_ok (F := F' + 1) hl n (kids e ++ es) r _ hx2 (by
+        intro c hc; rcases List.mem_append.1 hc with hc | hc
+        · exact nb_kids (hnb e (by simp)) c hc
+        · exact hnb c (by simp [hc])) (by
+        intro c hc; rcases List.mem_append.1 hc with hc | hc
+        · have := kid_len hc; omega
+        · exact hF c (by simp [hc])) (by rw [serL_append, List.length_append]; omega)
+      rw [List.length_append, Nat.add_comm (kids e).length] at ih
+      rw [ih, List.any_cons, reach_kids, hs, Bool.false_or, List.any_append]
+      congr 2
+      exact any_congr' fun c hc => (reach_fuel F' (F' + 1) c (by have := kid_len hc; omega) (by have := kid_len hc; omega)).symm
+    · rw [List.length_cons, u86_shift hx' (hnb e (by simp)) hl (by omega) hs n]
+      simp [reach_kids, hs, w2]
+
+theorem u87_ok {np : Nat} {x : Buf} (hxl : x.length < 2 ^ 23) {e : Nd} {f q : Nat} {r : Buf}
+    (hx : x.drop q = e.ser ++ r) (hf : e.ser.length ≤ f) (hnb : NB np e) :
+    u87 x (u q) = w2 (NumSpec.reach f e) := by
+  unfold u87
+  have hcl := drop_len hx (ser_pos e)
+  have := u86_ok (np := np) (x := x) (F := f) (by omega) 16777216 [e] r q (by simpa [serL] using hx) (by simpa using hnb)
+    (by simpa using hf) (by simp [serL]; omega)
+  simpa [show u 1 = 1 from rfl] using this
+
 
 /-- a node on a work stack: its position, fuel, bounds -/
 def SP (x : Buf) (np : Nat) (p : Nd × Nat × Nat) : Prop :=
@@ -929,13 +1058,13 @@ theorem u16_len (x p : Buf) (pt : UInt64) (w : Buf) (i : UInt64) (hp : p.length 
 /-- the shape rules, left to right (l: an earlier operand is literal-only) -/
 def shR (f : Nat) (ws : List Nat) (env : List Bool) : Bool → List Nd → Bool
   | _, [] => true
-  | l, e :: es => !NumSpec.spineLet f e && !NumSpec.mixIte f ws env e && !(shN e && l) &&
+  | l, e :: es => !NumSpec.spineLet f e && !NumSpec.mixIte f ws env e && !(NumSpec.reach f e && l) &&
       shR f ws env (l || NumSpec.isL f ws env e) es
 
 theorem shR_shapeOk (f : Nat) (ws : List Nat) (env : List Bool) :
     ∀ (ls : List Nd) (l : Bool), shR f ws env l ls = true →
       (!ls.any (NumSpec.spineLet f)) = true ∧ (!ls.any (NumSpec.mixIte f ws env)) = true ∧
-      ∀ j, j < ls.length → shN (ls.getD j (.const 0)) = true → (l || (ls.take j).any (NumSpec.isL f ws env)) = false
+      ∀ j, j < ls.length → NumSpec.reach f (ls.getD j (.const 0)) = true → (l || (ls.take j).any (NumSpec.isL f ws env)) = false
   | [], _, _ => by simp
   | e :: es, l, h => by
     simp only [shR, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
@@ -964,12 +1093,9 @@ theorem shapeOk_of {f : Nat} {ws : List Nat} {env : List Bool} {ls : List Nd} (h
   simp only [List.mem_range] at hj
   have := h2 j hj
   generalize ls.getD j (Nd.const 0) = y at this ⊢
-  cases y with
-  | bin op a b =>
-    cases hs : NumSpec.isShift op
-    · simp [hs]
-    · have := this (by simp [shN, hs]); simp [hs] at this ⊢; exact this
-  | _ => simp
+  cases hs : NumSpec.reach f y
+  · simp
+  · have := this hs; simp at this ⊢; exact this
 
 theorem u33_succ (n : Nat) (x d b : Buf) (bt : UInt64) (p : Buf) (j e l : UInt64) (v w : Buf) :
     u33 (n + 1) x d b bt p j e l v w =
@@ -985,7 +1111,7 @@ theorem u33_succ (n : Nat) (x d b : Buf) (bt : UInt64) (p : Buf) (j e l : UInt64
              let (r, z1) := z;
              let (v1, w3) := z1;
              if r == 2 then (b1, (0, (v1, w3)))
-             else if u34 x q == 1 then (if l == 1 then (b1, (0, (v1, w3))) else u33 n x d b1 bt p (j + 1) e (l ||| r) v1 w3)
+             else if u87 x q == 1 then (if l == 1 then (b1, (0, (v1, w3))) else u33 n x d b1 bt p (j + 1) e (l ||| r) v1 w3)
              else u33 n x d b1 bt p (j + 1) e (l ||| r) v1 w3)
           else (b0, (0, (v0, w0))))
        else (b, (0, (v, w1))))
@@ -1058,7 +1184,7 @@ theorem u33_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat}
       have hr2' : (w2 (NumSpec.isL f ws (envOf bs) e) == 2) = false := by
         cases NumSpec.isL f ws (envOf bs) e <;> rfl
       simp only [hr2', Bool.false_eq_true, if_false]
-      rw [u34_ok hx (by omega) hnb]
+      rw [u87_ok hxl hx hf hnb]
       have hW : u W.length + 1 = u (W ++ [u q]).length := by simp [u1, uadd]
       have hE : u (W.length + ((e, q) :: ls).length) = u ((W ++ [u q]).length + ls.length) := by
         simp; congr 1; omega
@@ -1066,7 +1192,7 @@ theorem u33_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat}
       rw [hW, hE, w2_or]
       have hrec := u33_ok hC hs hpl n ls (W ++ [u q]) (l || NumSpec.isL f ws (envOf bs) e) b1 v1 w3
         (fun q hq => hls q (by simp [hq])) hb1 hbl1 (by simp; omega) (by rw [← hP]; exact hWp) (by omega) (by omega)
-      cases hsh : shN e
+      cases hsh : NumSpec.reach f e
       · simp only [show w2 false = 0 from rfl, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false]
         intro h
         obtain ⟨r1, r2, r3, r4, r5⟩ := hrec h
