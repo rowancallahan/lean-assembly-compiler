@@ -90,7 +90,9 @@ s_close_e2e() {
 }
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
-  ( cd Main && lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM ApcSrc BlocksSrc && lake -f lakefile-arm.toml --packages=lake-packages-arm.json env leanchecker --fresh JointCloseDM )
+  # Blocks.A64DM first with few threads: the unthrottled parallel build was OOM-killed (exit 137) on S5 (15 GB)
+  local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
+  ( cd Main && LEAN_NUM_THREADS=${A64DM_THREADS:-2} $L build Blocks.A64DM && $L build JointCloseDM ApcSrc BlocksSrc && $L env leanchecker --fresh JointCloseDM )
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build, leanchecker --fresh JointCloseDM: exit 0"
 }
 s_root() {
