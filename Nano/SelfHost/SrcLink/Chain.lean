@@ -51,16 +51,95 @@ import Nano.SelfHost.SrcLink.Data48
 import Nano.SelfHost.SrcLink.Data49
 import Nano.SelfHost.SrcLink.Data50
 import Nano.SelfHost.SrcLink.Data51
+import Nano.SelfHost.SrcLink.Data52
+import Nano.SelfHost.SrcLink.Data53
+import Nano.SelfHost.SrcLink.Data54
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 414040
-def T352 : List Tok := []
-def X351 : List UInt8 := x351
-def W351 : List UInt64 := w351
-def Ls352 : List DefA := []
+def F : Nat := 436824
+def T371 : List Tok := []
+def X370 : List UInt8 := x370
+def W370 : List UInt64 := w370
+def Ls371 : List DefA := []
+def T370 : List Tok := S370 ++ T371
+def Ls370 : List DefA := d370 :: Ls371
+def T369 : List Tok := S369 ++ T370
+def Ls369 : List DefA := d369 :: Ls370
+def X369 : List UInt8 := x369 ++ X370
+def W369 : List UInt64 := w369 ++ W370
+def T368 : List Tok := S368 ++ T369
+def Ls368 : List DefA := d368 :: Ls369
+def X368 : List UInt8 := x368 ++ X369
+def W368 : List UInt64 := w368 ++ W369
+def T367 : List Tok := S367 ++ T368
+def Ls367 : List DefA := d367 :: Ls368
+def X367 : List UInt8 := x367 ++ X368
+def W367 : List UInt64 := w367 ++ W368
+def T366 : List Tok := S366 ++ T367
+def Ls366 : List DefA := d366 :: Ls367
+def X366 : List UInt8 := x366 ++ X367
+def W366 : List UInt64 := w366 ++ W367
+def T365 : List Tok := S365 ++ T366
+def Ls365 : List DefA := d365 :: Ls366
+def X365 : List UInt8 := x365 ++ X366
+def W365 : List UInt64 := w365 ++ W366
+def T364 : List Tok := S364 ++ T365
+def Ls364 : List DefA := d364 :: Ls365
+def X364 : List UInt8 := x364 ++ X365
+def W364 : List UInt64 := w364 ++ W365
+def T363 : List Tok := S363 ++ T364
+def Ls363 : List DefA := d363 :: Ls364
+def X363 : List UInt8 := x363 ++ X364
+def W363 : List UInt64 := w363 ++ W364
+def T362 : List Tok := S362 ++ T363
+def Ls362 : List DefA := d362 :: Ls363
+def X362 : List UInt8 := x362 ++ X363
+def W362 : List UInt64 := w362 ++ W363
+def T361 : List Tok := S361 ++ T362
+def Ls361 : List DefA := d361 :: Ls362
+def X361 : List UInt8 := x361 ++ X362
+def W361 : List UInt64 := w361 ++ W362
+def T360 : List Tok := S360 ++ T361
+def Ls360 : List DefA := d360 :: Ls361
+def X360 : List UInt8 := x360 ++ X361
+def W360 : List UInt64 := w360 ++ W361
+def T359 : List Tok := S359 ++ T360
+def Ls359 : List DefA := d359 :: Ls360
+def X359 : List UInt8 := x359 ++ X360
+def W359 : List UInt64 := w359 ++ W360
+def T358 : List Tok := S358 ++ T359
+def Ls358 : List DefA := d358 :: Ls359
+def X358 : List UInt8 := x358 ++ X359
+def W358 : List UInt64 := w358 ++ W359
+def T357 : List Tok := S357 ++ T358
+def Ls357 : List DefA := d357 :: Ls358
+def X357 : List UInt8 := x357 ++ X358
+def W357 : List UInt64 := w357 ++ W358
+def T356 : List Tok := S356 ++ T357
+def Ls356 : List DefA := d356 :: Ls357
+def X356 : List UInt8 := x356 ++ X357
+def W356 : List UInt64 := w356 ++ W357
+def T355 : List Tok := S355 ++ T356
+def Ls355 : List DefA := d355 :: Ls356
+def X355 : List UInt8 := x355 ++ X356
+def W355 : List UInt64 := w355 ++ W356
+def T354 : List Tok := S354 ++ T355
+def Ls354 : List DefA := d354 :: Ls355
+def X354 : List UInt8 := x354 ++ X355
+def W354 : List UInt64 := w354 ++ W355
+def T353 : List Tok := S353 ++ T354
+def Ls353 : List DefA := d353 :: Ls354
+def X353 : List UInt8 := x353 ++ X354
+def W353 : List UInt64 := w353 ++ W354
+def T352 : List Tok := S352 ++ T353
+def Ls352 : List DefA := d352 :: Ls353
+def X352 : List UInt8 := x352 ++ X353
+def W352 : List UInt64 := w352 ++ W353
 def T351 : List Tok := S351 ++ T352
 def Ls351 : List DefA := d351 :: Ls352
+def X351 : List UInt8 := x351 ++ X352
+def W351 : List UInt64 := w351 ++ W352
 def T350 : List Tok := S350 ++ T351
 def Ls350 : List DefA := d350 :: Ls351
 def X350 : List UInt8 := x350 ++ X351
@@ -1818,5 +1897,24 @@ def D349 : List DefI := D348 ++ [di348]
 def D350 : List DefI := D349 ++ [di349]
 def D351 : List DefI := D350 ++ [di350]
 def D352 : List DefI := D351 ++ [di351]
+def D353 : List DefI := D352 ++ [di352]
+def D354 : List DefI := D353 ++ [di353]
+def D355 : List DefI := D354 ++ [di354]
+def D356 : List DefI := D355 ++ [di355]
+def D357 : List DefI := D356 ++ [di356]
+def D358 : List DefI := D357 ++ [di357]
+def D359 : List DefI := D358 ++ [di358]
+def D360 : List DefI := D359 ++ [di359]
+def D361 : List DefI := D360 ++ [di360]
+def D362 : List DefI := D361 ++ [di361]
+def D363 : List DefI := D362 ++ [di362]
+def D364 : List DefI := D363 ++ [di363]
+def D365 : List DefI := D364 ++ [di364]
+def D366 : List DefI := D365 ++ [di365]
+def D367 : List DefI := D366 ++ [di366]
+def D368 : List DefI := D367 ++ [di367]
+def D369 : List DefI := D368 ++ [di368]
+def D370 : List DefI := D369 ++ [di369]
+def D371 : List DefI := D370 ++ [di370]
 
 end SrcGen

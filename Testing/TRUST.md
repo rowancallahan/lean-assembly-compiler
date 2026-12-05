@@ -108,9 +108,10 @@ fuzz_syntax (programs nano accepted and Lean rejects).
 Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
 inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
 `let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
-**Known strictness gap (LAYOUT, open):** nano's lexer drops columns, so it accepts programs that Lean's offside rules
-reject, e.g. a later match arm `|` at a column left of the first arm's (`matchAlts` is `many1Indent`). Repro and planned
-fix (column tracking in Lex2/LexSpec + a Dsg check): Testing/notes/ROADMAP.md "Next front-end job: LAYOUT strictness".
+**LAYOUT (closed on keep_round1_strict-layout, Testing/notes/LAYOUT.md):** C's driver, `genNano` and `emitXs` first
+run the layout check (`C.l10 = LaySpec.layOk`, proved: `LaySpec.l10_eq`): Lean's `checkColGt` of arguments against the
+saved positions of their paren depth (declaration, `let`, first arm `|`), `many1Indent` of match arms, `checkColGe` of
+an arm's right-hand side, `checkWsBefore` of arguments. `layout_probe.py` (main_checks) checks 50 probes against Lean.
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumP4
 (`u87_ok`, `shR`), NumP27 (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).

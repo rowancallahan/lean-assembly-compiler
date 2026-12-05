@@ -6,7 +6,7 @@ Each case is a random program, generated as an AST and rendered twice:
   OLD = trivia stripped, `match` desugared by hand exactly as DsSpec.ds does, compiled by MAIN's B2 / native-ARM compiler.
 Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
-redundant match arms): if the new compiler accepts one, Lean must accept it with the same outputs (never miscompiled).
+redundant match arms, layout edits: a dedented body line or an argument glued to its function): if the new compiler accepts one, Lean must accept it with the same outputs (never miscompiled).
 G5: N_G5 recursive fuel-loop programs from templates (deep, shallow, out of fuel, buffer / pair results), checked RISC-V == A64
 and (lean_check.py) against Lean.
 usage: fuzz_syntax.py DIR SEED N_VALID N_MUTANT [N_G5 = $NG or 40]   (DIR holds B2_new.bin B2_main.bin GA_new.bin GA_main.bin shim_rv shim_arm)"""
@@ -314,6 +314,17 @@ def mutate(rng, prog, ns):
             return e
         prog2 = [(n, p, dropc(b)) for n, p, b in prog]
         return render_new(rng, prog2, ns, 0.1), "lean"
+    if k < 0.47:   # layout (LaySpec R1-R3, W): dedent a body line, or glue an argument `(` to the term before it
+        text = render_new(rng, prog, ns, 0.1).split("\n")
+        body = [j for j, l in enumerate(text) if l.startswith(" ") and l.strip()]
+        if body and rng.random() < 0.6:
+            j = rng.choice(body); l = text[j]; ind = len(l) - len(l.lstrip(" "))
+            text[j] = " " * rng.randrange(0, ind) + l.lstrip(" ")
+        else:
+            cands = [(j, q) for j, l in enumerate(text) for q in range(1, len(l)) if l.startswith(" (", q) and l[q - 1] not in " (,"]
+            if cands:
+                j, q = rng.choice(cands); text[j] = text[j][:q] + text[j][q + 1:]
+        return "\n".join(text), "lean"
     # token-level: edit one token of one def body (namespace lines untouched)
     text = render_new(rng, prog, ns, 0.0).split("\n")
     idx = [j for j, l in enumerate(text) if l.lstrip().startswith(("def g", "def h", "private", "@[", "/--")) and ":=" in l]

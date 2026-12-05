@@ -51,6 +51,10 @@ theorem emitXs_dd {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
     rotate_left
     · rw [if_neg hdd] at h; exact absurd h (hthrow _ _ _)
     rw [if_pos hdd] at h
+    by_cases hly : LaySpec.layOk src = true
+    rotate_left
+    · rw [if_neg hly] at h; exact absurd h (hthrow _ _ _)
+    rw [if_pos hly] at h
     have ho : o' = o := by cases h; rfl
     subst ho
     intro e he; exact List.all_eq_true.1 hdd e he

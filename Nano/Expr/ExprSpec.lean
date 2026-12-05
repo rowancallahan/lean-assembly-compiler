@@ -5,6 +5,7 @@ and the def names / parameter shapes (`DefI`). -/
 import Nano.Parser.ParSpec
 import Nano.Parser.NumSpec
 import Nano.Lexer.DsSpec
+import Nano.Lexer.LaySpec
 namespace ExprSpec
 open ParSpec
 
@@ -425,6 +426,7 @@ def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   unless namesB o do throw "frag names"
   unless (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls) do throw "main sig"
   unless o.all (fun e => ddAllB e.2.2) do throw "dd"
+  unless LaySpec.layOk src do throw "layout"
   pure o
 
 /-- the S text of a program: one `D name type value` line per def -/
