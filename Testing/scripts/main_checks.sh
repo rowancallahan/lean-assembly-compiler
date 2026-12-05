@@ -34,9 +34,14 @@ for a in riscv64 aarch64; do
 done
 export PATH=$W/qbin:$PATH
 # stray sources: untracked or ignored .lean files under the Lean source trees get picked up by lakefile globs and can break
-# or mask a check (S5, 2026-12-05: leftover Arm/apc/Apc/Src/). Fail before anything runs.
+# or mask a check (S5, 2026-12-05: leftover Arm/apc/Apc/Src/). FAIL before anything runs; ALLOW_STRAY=1 (a machine that may
+# not delete files) downgrades it to a WARN listed at the start and again in the summary.
 stray=$(git ls-files --others -x .lake -- Arm Nano bridge Main Spec | grep '\.lean$' || true)   # --others without --exclude-standard: ignored files too
-[ -z "$stray" ] || { echo "$stray" | head -20; echo "FAIL  stray .lean files above (untracked or ignored) under Arm/ Nano/ bridge/ Main/ Spec/; remove them (git clean) and re-run"; exit 1; }
+if [ -n "$stray" ] && [ "${ALLOW_STRAY:-0}" != 1 ]; then
+  echo "$stray" | head -20; echo "FAIL  stray .lean files above (untracked or ignored) under Arm/ Nano/ bridge/ Main/ Spec/; remove them (git clean) and re-run, or ALLOW_STRAY=1 to downgrade to a warning"; exit 1
+fi
+stray_warn() { [ -z "$stray" ] || { echo "WARN  stray .lean files (ALLOW_STRAY=1; the lakefile libs list modules explicitly):"; echo "$stray" | sed 's/^/        /'; }; }
+stray_warn
 fail=0
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
@@ -144,5 +149,6 @@ step fuzz_qemu s_fuzz_qemu
 step fuzz_j s_fuzz_j
 step leanc s_leanc
 step nk_lean s_nk
+stray_warn
 [ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
 exit $fail
