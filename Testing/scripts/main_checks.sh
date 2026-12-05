@@ -90,9 +90,15 @@ s_close_e2e() {
 }
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
-  # Blocks.A64DM first with few threads: the unthrottled parallel build was OOM-killed (exit 137) on S5 (15 GB)
+  # Memory: the unthrottled parallel build was OOM-killed (exit 137) on S5 (15 GB): Blocks.A64DM, then Blocks.A64DMN
+  # (~10 GB as one Lean process). The heavy modules are built first, one at a time (ARM_HEAVY), then the rest with a
+  # small worker pool. Lake has no -j: LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads.
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
-  ( cd Main && LEAN_NUM_THREADS=${A64DM_THREADS:-2} $L build Blocks.A64DM && $L build JointCloseDM ApcSrc BlocksSrc && $L env leanchecker --fresh JointCloseDM )
+  local H=${ARM_HEAVY:-"Blocks.A64DM Blocks.A64DMN"} m
+  ( cd Main
+    for m in $H; do LEAN_NUM_THREADS=${A64DM_THREADS:-2} $L build "$m"; done
+    LEAN_NUM_THREADS=${ARM_JOBS:-2} $L build JointCloseDM ApcSrc BlocksSrc
+    $L env leanchecker --fresh JointCloseDM )
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build, leanchecker --fresh JointCloseDM: exit 0"
 }
 s_root() {
