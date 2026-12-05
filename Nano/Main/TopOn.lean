@@ -88,7 +88,8 @@ theorem src_facts {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20
 the parsed program (the steps of `compiler_correctG`), bounded by `ParSerLen.ser_lt` -/
 theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20) :
     (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))).length < 2 ^ 31 := by
-  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => hne (by simp only [mC, e, g41_nil])
+  obtain ⟨-, hm⟩ := mC_ne hne
+  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => hne (by rw [hm, e, g41_nil])
   have hoe := o41_ne _ hy0
   have hu0 : C.u10 (C.y16 (C.t10 (C.s10 x))) ≠ [] := by rw [← hoe]; exact hy0
   have hue := u10_ne _ hu0

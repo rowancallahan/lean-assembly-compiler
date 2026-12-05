@@ -39,7 +39,7 @@ GROUPS = [
          what="C as one nano source file (the fixpoint's input; self_S_input.txt is its stripped text)",
          outputs=[f"{V}/self_S.lean", f"{V}/self_S_input.txt"],
          cmd=f"python3 {V}/build_self_S.py && {V}/boot/fixpoint.sh WORKDIR   (fixpoint.sh writes self_S_input.txt)",
-         inputs=["Nano/Main/Chain.lean", "Nano/Lexer/Lex2.lean", "Nano/Lexer/Dsg.lean", "Nano/Parser/Par1.lean",
+         inputs=["Nano/Main/Chain.lean", "Nano/Lexer/Lex2.lean", "Nano/Lexer/Lay.lean", "Nano/Lexer/Dsg.lean", "Nano/Parser/Par1.lean",
                  "Nano/Parser/NumC.lean", "Nano/Ownership/Own.lean", "Nano/Codegen/Gen.lean", f"{V}/build_self_S.py"]),
     dict(name="expr-cdata",
          what="C's def headers / Nat slots as Lean data (Nano.Expr.CExpr, Testing/denotes_real drivers)",

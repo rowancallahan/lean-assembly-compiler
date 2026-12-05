@@ -351,6 +351,10 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rotate_left
     · rw [if_neg hdd] at h; exact absurd h (hthrow _ _ _)
     rw [if_pos hdd] at h
+    by_cases hly : LaySpec.layOk src = true
+    rotate_left
+    · rw [if_neg hly] at h; exact absurd h (hthrow _ _ _)
+    rw [if_pos hly] at h
     have ho : o' = o := by cases h; rfl
     subst ho
     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup

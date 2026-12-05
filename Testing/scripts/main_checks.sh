@@ -11,7 +11,7 @@
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
 #                divrem_j.py ND inputs); mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
@@ -125,6 +125,8 @@ s_fuzz_lean() {
   python3 $V/fuzz/lean_check.py "$F" "$SEED"
   P="$W/pf"; mkdir -p "$P"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$P/"
   python3 $V/fuzz/prec_fuzz.py "$P" "$SEED" "$NP"   # operator precedence: unparenthesized chains of all 10 ops vs Lean
+  python3 $V/fuzz/layout_probe.py "$P"              # Lean's layout (offside) rules: no text Lean rejects compiles (RV + A64)
+  python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, CR LF): Lean's verdict and output (RV + A64)
 }
 s_fuzz_qemu() { prep_run; REFPKG=${REFPKG:-$R} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_fuzz_j() {

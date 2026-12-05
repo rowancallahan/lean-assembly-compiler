@@ -70,7 +70,8 @@ first measured on keep_round1_cruft @ 8726251. Sizes of import closures: CONSOLI
 | `armDM`, `ArmDMExecutable`, `ArmDMWritable` | Spec/ARM/DeepMind.lean:27, 37, 41 | 8, 2, 2 | Spec/ARM; DeepMind arm64 underneath. A second `armDM` (namespace `Proven.Apc.Blocks`) is at Arm/apc/Blocks/ArmDM.lean:29, not in a headline statement |
 | `SrcC`, `pOf`, `compileC` | Nano/Main/Compile.lean | 2, 3, 4 | `pOf` is `Classical.choose` over the relational parser spec (inside `NoCap`) |
 | `compileNano` | Nano/Main/NativeNano.lean:25 | 1 | DM headline's compiler |
-| `X`, `emit`, `emitAll`, `emitXs` | Nano/Expr/ExprSpec.lean:12, 231, 390, 421 | 3, 75, 2, 14 | the front end in the hypothesis `emitXs src = .ok o` |
+| `X`, `emit`, `emitAll`, `emitXs` | Nano/Expr/ExprSpec.lean:12, 231, 390, 416 | 3, 75, 2, 15 | the front end in the hypothesis `emitXs src = .ok o` |
+| `LaySpec.layOk` (→ `go`, `word`, `tok`, `bar`, …) | Nano/Lexer/LaySpec.lean | ~200 | `emitXs`'s last check (Lean's offside rules, Testing/notes/LAYOUT.md); C's `l10` = it (`l10_eq`) |
 | `NoCap` | Nano/Expr/Entry.lean:25 | 1 | unfolds to `pOf` + `Sem κC` |
 | `Sem`, `means`, `defMeanR`, `defMeanX`, `depthOf`, `κC`, `prim` | Nano/Main/SemCore.lean:187, 181, 161, 178, 167, 196, 43 | ~40 | reference semantics (G5 extension, TRUST) |
 | `Finishes` | Nano/Expr/EntrySrc.lean:12 | 10 | copy of `CompileCorrect`'s conclusion |

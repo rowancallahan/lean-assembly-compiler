@@ -3,6 +3,7 @@ the driver `mC` (the meaning `Sem` of a resolved program and `κC` are in Nano/M
 `ParStage`/`LinearK`/`BndP`/`OwnStage`/`BndStage`, and the lexer/driver facts.  No machine model here; the RV64
 contract (`Outcome`, `ImplementsCW`, `GenStage`, `compiler_correct`) stays in Main.lean.-/
 import Nano.Lexer.Lex2Sound
+import Nano.Lexer.Lay
 import Nano.Parser.Par1
 import Nano.Lexer.Dsg
 import Nano.Codegen.Gen
@@ -17,8 +18,18 @@ import Nano.Main.SemCore
 namespace NanoMain
 open ParSpec
 
-/-- C's driver, verbatim from `Testing/nano/v2self/build_self_S.py` (not in `C/Main.lean`, which holds the old chain) -/
-def mC (x : List UInt8) : List UInt8 := C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))
+/-- C's driver, verbatim from `Testing/nano/v2self/build_self_S.py` (not in `C/Main.lean`, which holds the old chain):
+the layout check `l10` (Nano/Lexer/Lay.lean, `= LaySpec.layOk`), then the front end and Gen -/
+def mC (x : List UInt8) : List UInt8 :=
+  if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
+
+/-- an accepted text passed the layout check, and `mC` is the front end and Gen on it -/
+theorem mC_ne {x : List UInt8} (h : mC x ≠ []) :
+    C.l10 x = 1 ∧ mC x = C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by
+  unfold mC at *
+  by_cases e : (C.l10 x == 1) = true
+  · rw [if_pos e] at *; exact ⟨beq_iff_eq.1 e, rfl⟩
+  · rw [if_neg e] at h; exact absurd rfl h
 
 
 /-! ## the stage hypotheses -/
@@ -176,9 +187,12 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
       have hc : ∀ hc : LexSpec.isW c = true, ((c :: rr).takeWhile LexSpec.isW).length ≥ 1 := by
         intro hc; simp [hc]
       split at h
-      · split at h
-        · cases h; have := hc (isD_isW c ‹_›); simp [LexSpec.le8]; omega
-        · cases h
+      · rename_i hd
+        split at h
+        · cases h; have := hc (isD_isW c hd); simp [LexSpec.le8]; omega
+        · split at h
+          · cases h; have := hc (isD_isW c hd); simp [LexSpec.le8]; omega
+          · cases h
       · split at h
         · have := hc ‹_›
           split at h

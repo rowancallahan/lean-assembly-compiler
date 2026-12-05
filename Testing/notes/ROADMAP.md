@@ -11,6 +11,7 @@ Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RIS
 * Keep the con-leche meaning link.
 * The ~20:1 proof:code ratio is acceptable: organize rather than shrink aggressively.
 * No big design changes now.
+* Build speed (owner, 2026-12-05): up to 10% slower cold build than the previous green is acceptable; no build-time optimizing yet.
 
 LATER:
 * A reusable proof-by-enumeration gadget and a shared simulation/refinement framework (see Testing/notes/ABSTRACT_SURVEY.md when it lands).
@@ -129,7 +130,7 @@ knapsack, edit distance, Floyd–Warshall, Dijkstra, max-flow.
 merge sort → word arrays (CRC-32) → calls + stack (tree evaluator) → allocator (linked list) →
 hash map → tagged dispatch (interpreter) → big numbers → SHA-256 → read con-leche / con-ron and fill gaps.
 
-## Next front-end job: LAYOUT strictness (coordinator, 2026-12-03; after keep_round1_fuzzfix merges)
+## Next front-end job: LAYOUT strictness (coordinator, 2026-12-03; after keep_round1_fuzzfix merges) — DONE on keep_round1_strict-layout (Testing/notes/LAYOUT.md)
 nano accepts programs that Lean's offside rules reject (a known strictness gap, Testing/TRUST.md). Repro: fuzz_syntax seed
 20261203 valid 107 (before the generator fix): a match whose first arm `| 65 =>` sits at column ~330 (behind a
 `@[reducible] private ` prefix) and a later arm `| w13 =>` at column 266; Lean's `matchAlts` is `many1Indent`

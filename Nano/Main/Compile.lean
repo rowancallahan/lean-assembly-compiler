@@ -82,7 +82,8 @@ theorem compiler_correctG (HB : BndStage)
       C.g41 c (serialize p) ≠ [] → Q (C.g41 c (serialize p)) p)
     (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : mC x ≠ []) :
     ∃ ts p, DsSpec.LexesD x ts ∧ ParsesProgram ts p ∧ NumSpec.numOkP p ∧ LinearK p ∧ Q (mC x) p := by
-  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => h (by simp only [mC, e, g41_nil])
+  obtain ⟨-, hm⟩ := mC_ne h
+  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => h (by rw [hm, e, g41_nil])
   have hoe := o41_ne _ hy0
   have hu0 : C.u10 (C.y16 (C.t10 (C.s10 x))) ≠ [] := by rw [← hoe]; exact hy0
   have hue := u10_ne _ hu0
@@ -96,14 +97,14 @@ theorem compiler_correctG (HB : BndStage)
     have hd := DsSpec.t10_sound _ (by omega) h0
     obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexes_tokWF hL) hd
     obtain ⟨p, hp, he⟩ := parStage _ hW hts hy
-    have hg : C.g41 x (serialize p) ≠ [] := by rw [← he, ← hue, ← hoe]; exact h
+    have hg : C.g41 x (serialize p) ≠ [] := by rw [← he, ← hue, ← hoe, ← hm]; exact h
     have hbd := HB x _ p hp hts hg
     have hsl : (serialize p).length < 2 ^ 64 := by have := ParSerLen.ser_lt hp hts; omega
     have hn := (NumP.u10_sound p (HD _ p hp hts) hsl (by rw [← he]; exact hu0)).1
     have hlin : LinearK p := ownStage _ p hp hbd hsl (by rw [← he, ← hue]; exact hy0)
     refine ⟨_, p, ⟨_, hL, hd⟩, hp, hn, hlin, ?_⟩
     have := HG x _ p hp hts hlin hg
-    rw [mC, hoe, hue, he]; exact this
+    rw [hm, hoe, hue, he]; exact this
 
 /-- the field bounds `DB` (fields < 2^32, `NB`) for every program Gen accepts -/
 def DBStage : Prop := ∀ (c : List UInt8) (ts : List UInt64) (p : List DefA), ParsesProgram ts p →

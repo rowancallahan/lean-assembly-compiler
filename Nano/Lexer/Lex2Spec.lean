@@ -1,8 +1,9 @@
 /- Nano/Lexer/Lex2Spec: the SPECIFICATION of the S lexer (`C.s10`), independent of Lex2's code.
 `Lexes x t`: the byte list `x` lexes to the token word list `t`.  One token at a time (`step`), maximal munch:
-whitespace (space, newline) is skipped; the operator table is searched longest-first; a word is a maximal run of
+whitespace (space, newline, a carriage return before a newline: CR LF line ends) is skipped; the operator table is searched longest-first; a word is a maximal run of
 [A-Za-z0-9_'] (a keyword/prim, an identifier `14 (1,b)* 0`, or, when it starts with a digit, a decimal number
-`5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64).
+`5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64, or
+it is a hex numeral `0x…` / `0X…` (`hexLit`, same token, value below 2^64)).
 Trivia (no tokens; exp-syntax, Testing/notes/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
@@ -18,6 +19,9 @@ namespace LexSpec
 def isW (b : UInt8) : Bool :=
   (65 ≤ b && b ≤ 90) || (97 ≤ b && b ≤ 122) || b == 95 || b == 39 || (48 ≤ b && b ≤ 57)
 def isD (b : UInt8) : Bool := 48 ≤ b && b ≤ 57
+/-- a hex digit [0-9a-fA-F] and its value -/
+def isHex (b : UInt8) : Bool := isD b || (97 ≤ b && b ≤ 102) || (65 ≤ b && b ≤ 70)
+def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then b.toNat - 87 else b.toNat - 55
 
 /-- operators, longest first: (bytes, tag). -/
 def opTable : List (List UInt8 × UInt64) :=
@@ -95,13 +99,14 @@ def nsName : List UInt8 → Bool
   | [] => false
 
 /-- the rest of a `namespace` (`k = 0`: a name required), `section` (`k = 1`: no name) or `end` (`k = 2`: a name
-optional) line: a space and the name (`nsName`), spaces, then a newline or the end of the text; the name and the rest
-from the newline -/
+optional) line: a space and the name (`nsName`), spaces, then a newline (or CR LF) or the end of the text; the name and
+the rest from the newline -/
 def scopeLine (k : Nat) (r : List UInt8) : Option (List UInt8 × List UInt8) :=
   let s := r.dropWhile (· == 32)
   let n := s.takeWhile isW
   let e := (s.dropWhile isW).dropWhile (· == 32)
-  if (e.head? = none ∨ e.head? = some 10) ∧ (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
+  if (e.head? = none ∨ e.head? = some 10 ∨ (e.head? = some 13 ∧ e.tail.head? = some 10)) ∧
+    (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
   then some (n, e) else none
 
 /-- the attribute names accepted: `inline`, `reducible` -/
@@ -154,6 +159,13 @@ def numVal (w : List UInt8) : Nat := w.foldl (fun a b => (a * 10 + (b.toNat - 48
 /-- the exact decimal value; a numeral of 2^64 or more is rejected (LEAN_RULES M2: Lean reads it as a Nat, e.g. as fuel,
 where nano's value would wrap) -/
 def numN (w : List UInt8) : Nat := w.foldl (fun a b => a * 10 + (b.toNat - 48)) 0
+/-- the exact value of hex digits -/
+def hexN (w : List UInt8) : Nat := w.foldl (fun a b => a * 16 + hexDig b) 0
+/-- a hex numeral `0x…` / `0X…` (Lean's `numberLit`, Lean/Parser/Basic.lean `hexNumberFn`): at least one hex digit after the
+prefix, value below 2^64 (as for decimals); `_` separators are not accepted (narrower than Lean) -/
+def hexLit (w : List UInt8) : Bool :=
+  (w.take 2 == [48, 120] || w.take 2 == [48, 88]) && w.length ≥ 3 && (w.drop 2).all isHex && decide (hexN (w.drop 2) < 2 ^ 64)
+
 /-- 8 little-endian bytes -/
 def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 256).toUInt64
 
@@ -161,7 +173,7 @@ def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
   | c :: r =>
-    if c == 32 || c == 10 then some ([], r)
+    if c == 32 || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
     else if c == 47 && r.head? == some 45 then
       (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind (blockEnd 0)
@@ -175,7 +187,9 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
       | none =>
         let w := (c :: r).takeWhile isW
         let rest := (c :: r).dropWhile isW
-        if isD c then (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest) else none)
+        if isD c then
+          (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest)
+           else if hexLit w then some (5 :: le8 (hexN (w.drop 2)), rest) else none)
         else if isW c then
           if w == OPEN then none
           else match scopeKw.lookup w with

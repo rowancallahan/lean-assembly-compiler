@@ -60,7 +60,11 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
         · cases h
           obtain ⟨l8, lb⟩ := le8_spec (LexSpec.numVal ((c :: rr).takeWhile LexSpec.isW))
           exact .num _ l8 lb ht
-        · cases h
+        · split at h
+          · cases h
+            obtain ⟨l8, lb⟩ := le8_spec (LexSpec.hexN (((c :: rr).takeWhile LexSpec.isW).drop 2))
+            exact .num _ l8 lb ht
+          · cases h
       · split at h
         · rename_i hw
           split at h

@@ -1,0 +1,228 @@
+/- Nano/Lexer/LaySpec: **Lean's layout (offside) rules on the raw source**, the SPECIFICATION of C's layout check
+(`C.l10`, Nano/Lexer/Lay.lean; `l10_eq` in Nano/Lexer/LaySound.lean).  A byte scanner: columns count codepoints
+(Lean's column: UTF-8 continuation bytes add nothing); comments (`--` lines, nested block comments, doc comments with
+Lean's whitespace skip after the opener) are trivia.  Every rule only REJECTS (nano stays a subset of Lean) and is at
+least as strict as the Lean rule it stands for (Lean/Parser/Term.lean, 4.35.0-rc3: `argument` =
+`checkWsBefore >> checkColGt >> …`; `let` = `withPosition ("let" letDecl) optSemicolon term`; `matchAlts` =
+`withPosition (many1Indent matchAlt)`, `matchAlt`'s right-hand side `checkColGe`; parentheses `withoutPosition`).
+Saved positions (Lean's `withPosition`), each with the paren depth it was saved at: the declaration's first token (its
+first modifier: doc comment, `@[`, `private`, or `def`; depth 0), each open `let` (from the `let` to its `;`), each
+open match's first `|` (a term `match`, or the arms of a fuel def; up to the `)` of its depth, the next declaration,
+or the end of the text).  Only the positions of the current paren depth apply (parentheses reset them in Lean).
+* R1 (`checkColGt` of an argument): a token that can be an argument (an identifier, number, `(` or `[`) right after
+  one that an argument can follow (an identifier, number, `)` or `]`) is right of every position of its depth.
+  Keywords (`if then else let match with`), operators, `:=`, `=>`, `,` are never arguments (Lean checks no column
+  there), so e.g. `else`, `+ b` or a `let` value on the `let`'s column are fine; the operand after them is not an
+  argument either, but the arguments that follow it are.  Stricter than Lean: all positions of the depth, not only
+  the innermost.
+* R2 (`many1Indent` of alternatives): an arm `|` is at or right of its match's first `|`.  A `|` belongs to the
+  innermost open match at its depth when that is the top position (as `Dsg` desugars them); otherwise (a fuel def's
+  first arm) it opens a match.  `||`, `|||` are operators.
+* R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
+* W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
+  between) a preceding identifier, number, `)` or `]`. -/
+import Nano.Lexer.Lex2Spec
+namespace LaySpec
+
+/-- the byte at `i` (0 past the end) -/
+def byte (x : List UInt8) (i : Nat) : Nat := (x.getD i 0).toNat
+
+/-- the column width of a byte: 0 for a UTF-8 continuation byte -/
+def cw (c : Nat) : Nat := if 127 < c then (if c < 192 then 0 else 1) else 1
+
+/-- the end of the word (`LexSpec.isW` bytes) at `i` -/
+def wordEnd : Nat → List UInt8 → Nat → Nat
+  | 0, _, i => i
+  | f + 1, x, i => if i < x.length then (if LexSpec.isW (x.getD i 0) then wordEnd f x (i + 1) else i) else i
+
+/-- the first byte `b` (or the end) at or after `i` -/
+def findB : Nat → List UInt8 → Nat → Nat → Nat
+  | 0, _, i, _ => i
+  | f + 1, x, i, b => if i < x.length then (if byte x i == b then i else findB f x (i + 1) b) else i
+
+/-- a block comment's body at nesting `d` (from after its opener): the position after its closer, the column there,
+and whether a newline was crossed (`nl`, kept if already set) -/
+def blk : Nat → List UInt8 → Nat → Nat → Nat → Bool → Nat × Nat × Bool
+  | 0, _, i, _, c, nl => (i, c, nl)
+  | f + 1, x, i, d, c, nl =>
+    if i < x.length then
+      if byte x i == 45 then
+        if byte x (i + 1) == 47 then (if d == 0 then (i + 2, c + 2, nl) else blk f x (i + 2) (d - 1) (c + 2) nl)
+        else blk f x (i + 1) d (c + 1) nl
+      else if byte x i == 47 then
+        if byte x (i + 1) == 45 then blk f x (i + 2) (d + 1) (c + 2) nl else blk f x (i + 1) d (c + 1) nl
+      else if byte x i == 10 then blk f x (i + 1) d 0 true
+      else blk f x (i + 1) d (c + cw (byte x i)) nl
+    else (i, c, nl)
+
+/-- after a doc opener, Lean skips whitespace, `--` lines and plain block comments before the body (`LexSpec.docWs`) -/
+def pre : Nat → List UInt8 → Nat → Nat → Bool → Nat × Nat × Bool
+  | 0, _, i, c, nl => (i, c, nl)
+  | f + 1, x, i, c, nl =>
+    if i < x.length then
+      if byte x i == 32 then pre f x (i + 1) (c + 1) nl
+      else if byte x i == 13 then pre f x (i + 1) (c + 1) nl
+      else if byte x i == 10 then pre f x (i + 1) 0 true
+      else if byte x i == 45 then (if byte x (i + 1) == 45 then pre f x (findB x.length x (i + 2) 10) c nl else (i, c, nl))
+      else if byte x i == 47 then
+        if byte x (i + 1) == 45 then
+          if byte x (i + 2) == 45 then (i, c, nl)
+          else if byte x (i + 2) == 33 then (i, c, nl)
+          else
+            let r := blk x.length x (i + 2) 0 (c + 2) nl
+            pre f x r.1 r.2.1 r.2.2
+        else (i, c, nl)
+      else (i, c, nl)
+    else (i, c, nl)
+
+/-- a saved position: paren depth, kind (0: a match before its first `|`, 1: a match at its first `|`'s column,
+2: an open `let` at its column), column -/
+abbrev Pos := Nat × Nat × Nat
+
+/-- 1 + the rightmost column saved at paren depth `d` (0: none); positions are saved innermost first and their depths
+never decrease towards the top, so those of depth `d` are the top segment -/
+def lim (d : Nat) : List Pos → Nat
+  | [] => 0
+  | (e, k, c) :: r => if e == d then max (if k == 0 then 0 else c + 1) (lim d r) else 0
+
+/-- the scanner's state -/
+structure St where
+  /-- the column -/
+  col : Nat
+  /-- no token yet on this line -/
+  bol : Bool
+  /-- the previous token: 1 an identifier, number, `)` or `]` (what an argument can follow), 2 `=>`, 0 other -/
+  pk : Nat
+  /-- `pk = 1` and nothing (no whitespace, no comment) after that token -/
+  adj : Bool
+  /-- the previous token is a declaration modifier or `def` -/
+  hdr : Bool
+  /-- 1 + the declaration's column (0: none) -/
+  dcol : Nat
+  /-- the paren depth -/
+  depth : Nat
+  /-- the saved positions, innermost first -/
+  ps : List Pos
+  ok : Bool
+
+/-- R1: an argument (after `pk = 1`) is right of every position of its paren depth (the declaration's: depth 0) -/
+def r1 (s : St) : Bool :=
+  s.pk != 1 || ((s.depth != 0 || decide (s.dcol ≤ s.col)) && decide (lim s.depth s.ps ≤ s.col))
+
+/-- R3: the token after `=>` is at or right of its match's first `|` -/
+def rhs (s : St) : Bool :=
+  s.pk != 2 || match s.ps with
+    | (d, 1, c) :: _ => d != s.depth || decide (c ≤ s.col)
+    | _ => true
+
+/-- a token; `arg`: it can be an argument (an identifier, a number, `(`, `[`): R1 and W; `te`: an argument can follow
+it (an identifier, a number, `)`, `]`); `c`: the column after it -/
+def tok (s : St) (arg te : Bool) (c : Nat) : St :=
+  { s with ok := s.ok && rhs s && (!arg || (r1 s && !s.adj)), bol := false, pk := if te then 1 else 0, adj := te,
+           hdr := false, col := c }
+
+/-- a declaration modifier or `def` (the first one sets the declaration's column) -/
+def hdrTok (s : St) (c : Nat) : St :=
+  { s with dcol := if s.hdr then s.dcol else s.col + 1, depth := 0, ps := [], bol := false, pk := 0, adj := false,
+           hdr := true, col := c }
+
+/-- a scope line's first word (`end`, `namespace`, `section`) -/
+def scopeTok (s : St) (c : Nat) : St :=
+  { s with dcol := 0, depth := 0, ps := [], bol := false, pk := 0, adj := false, hdr := false, col := c }
+
+/-- an operator (Lean's trailing parsers check no column); `k`: 2 for `=>` -/
+def opTok (s : St) (k c : Nat) : St := { s with bol := false, pk := k, adj := false, hdr := false, col := c }
+
+/-- an arm `|` (R2): the top position is its match (then the first `|` sets the match's column, a later one is
+checked), or it opens one -/
+def bar (s : St) : St :=
+  let g := opTok s 0 (s.col + 1)
+  match s.ps with
+  | (d, k, c) :: r =>
+    if d == s.depth then
+      if k == 0 then { g with ps := (d, 1, s.col) :: r }
+      else if k == 1 then { g with ok := g.ok && decide (c ≤ s.col) }
+      else { g with ps := (s.depth, 1, s.col) :: s.ps }
+    else { g with ps := (s.depth, 1, s.col) :: s.ps }
+  | [] => { g with ps := [(s.depth, 1, s.col)] }
+
+/-- `)` drops the positions of its depth (they are on top) -/
+def popTo (d : Nat) : List Pos → List Pos
+  | (e, k, c) :: r => if d ≤ e then popTo d r else (e, k, c) :: r
+  | [] => []
+
+/-- `;` closes the innermost `let` of depth `d` and the matches opened in its value (above it) -/
+def popLet (d : Nat) : List Pos → Option (List Pos)
+  | (e, k, _) :: r => if e == d then (if k == 2 then some r else popLet d r) else none
+  | [] => none
+
+open LexSpec in
+/-- the word from `i` to `j`: a header, a scope word (at a line start), a keyword (not an argument; `match` and `let`
+save a position), or an identifier / number / type name -/
+def word (x : List UInt8) (i j : Nat) (s : St) : St :=
+  let w := (x.drop i).take (j - i)
+  let c := s.col + (j - i)
+  if w = DEF ∨ w = PRIV then hdrTok s c
+  else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
+  else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
+  else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
+  else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then
+    tok s false false c
+  else tok s true true c
+
+/-- the scan from byte `i` -/
+def go : Nat → List UInt8 → Nat → St → Bool
+  | 0, x, i, s => if i < x.length then false else s.ok
+  | f + 1, x, i, s =>
+    if i < x.length then
+      let c := byte x i
+      if c == 10 then go f x (i + 1) { s with col := 0, bol := true, adj := false }
+      else if c == 32 then go f x (i + 1) { s with col := s.col + 1, adj := false }
+      else if c == 13 then go f x (i + 1) { s with col := s.col + 1, adj := false }
+      else if c == 45 then
+        if byte x (i + 1) == 45 then go f x (findB x.length x (i + 2) 10) { s with adj := false }
+        else go f x (i + 1) (opTok s 0 (s.col + 1))
+      else if c == 47 then
+        if byte x (i + 1) == 45 then
+          if byte x (i + 2) == 45 then
+            -- a doc comment: a declaration modifier; Lean's whitespace skip, then its body
+            let p := pre x.length x (i + 3) (s.col + 3) false
+            let r := blk x.length x p.1 0 p.2.1 p.2.2
+            go f x r.1 (hdrTok s r.2.1)
+          else if byte x (i + 2) == 33 then
+            -- a module doc: trivia
+            let p := pre x.length x (i + 3) (s.col + 3) false
+            let r := blk x.length x p.1 0 p.2.1 p.2.2
+            go f x r.1 { s with col := r.2.1, bol := r.2.2 || s.bol, adj := false }
+          else
+            let r := blk x.length x (i + 2) 0 (s.col + 2) false
+            go f x r.1 { s with col := r.2.1, bol := r.2.2 || s.bol, adj := false }
+        else go f x (i + 1) (opTok s 0 (s.col + 1))
+      else if c == 124 then
+        if byte x (i + 1) == 124 then
+          (if byte x (i + 2) == 124 then go f x (i + 3) (opTok s 0 (s.col + 3)) else go f x (i + 2) (opTok s 0 (s.col + 2)))
+        else go f x (i + 1) (bar s)
+      else if c == 64 then
+        if byte x (i + 1) == 91 then
+          -- an attribute `@[ … ]` (to its `]`, `LexSpec.attrEnd`): a declaration modifier
+          let j := findB x.length x (i + 2) 93
+          go f x (j + 1) (hdrTok s (s.col + (j + 1 - i)))
+        else go f x (i + 1) (opTok s 0 (s.col + 1))
+      else if c == 40 then go f x (i + 1) { tok s true false (s.col + 1) with depth := s.depth + 1 }
+      else if c == 41 then
+        go f x (i + 1) { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }
+      else if c == 91 then go f x (i + 1) (tok s true false (s.col + 1))
+      else if c == 93 then go f x (i + 1) (tok s false true (s.col + 1))
+      else if c == 59 then go f x (i + 1) { tok s false false (s.col + 1) with ps := (popLet s.depth s.ps).getD s.ps }
+      else if c == 61 then
+        (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
+      else if LexSpec.isW (x.getD i 0) then
+        let j := wordEnd x.length x i
+        go f x j (word x i j s)
+      else go f x (i + 1) (opTok s 0 (s.col + cw c))
+    else s.ok
+
+/-- **the layout check** of a source text -/
+def layOk (x : List UInt8) : Bool := go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩
+
+end LaySpec

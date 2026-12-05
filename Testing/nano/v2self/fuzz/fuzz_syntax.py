@@ -2,11 +2,11 @@
 """fuzz_syntax.py: differential fuzz of the syntax extensions (SYNTAX_EXP.md): trivia (comments, docstrings, attributes,
 namespace/section/open/end, private) and `match`.  UNPROVEN test glue.
 Each case is a random program, generated as an AST and rendered twice:
-  NEW = with `match` and random trivia (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
+  NEW = with `match`, random trivia, some hex numerals and some CR LF line ends (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
   OLD = trivia stripped, `match` desugared by hand exactly as DsSpec.ds does, compiled by MAIN's B2 / native-ARM compiler.
 Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
-redundant match arms): if the new compiler accepts one, Lean must accept it with the same outputs (never miscompiled).
+redundant match arms, layout edits: a dedented body line or an argument glued to its function): if the new compiler accepts one, Lean must accept it with the same outputs (never miscompiled).
 G5: N_G5 recursive fuel-loop programs from templates (deep, shallow, out of fuel, buffer / pair results), checked RISC-V == A64
 and (lean_check.py) against Lean.
 usage: fuzz_syntax.py DIR SEED N_VALID N_MUTANT [N_G5 = $NG or 40]   (DIR holds B2_new.bin B2_main.bin GA_new.bin GA_main.bin shim_rv shim_arm)"""
@@ -97,7 +97,10 @@ ASC = [False]   # Lean copy only: ascribe `( e : UInt64 )` where Lean has no exp
 def A(toks): return ["(", "("] + toks + [")", ":", "UInt64", ")"] if ASC[0] else toks
 def rn(e, new, tail, cnt):
     t = e[0]
-    if t == "lit": return [str(e[1])]
+    if t == "lit":   # NEW: some literals as hex numerals (0x / 0X, either case), the same number token
+        if new and (e[1] * 7 + len(str(e[1]))) % 3 == 0:
+            return [("0x" if e[1] % 2 else "0X") + (f"{e[1]:x}" if e[1] % 4 < 2 else f"{e[1]:X}")]
+        return [str(e[1])]
     if t == "var": return [e[1]]
     if t == "bin": return ["("] + A(rn(e[2], new, False, cnt)) + [e[1]] + A(rn(e[3], new, False, cnt)) + [")"]
     if t == "chain":
@@ -236,7 +239,8 @@ def render_new(rng, prog, ns, rate):
     lines.append(" ".join(LOOP))
     if sec: lines.append("end")
     if rng.random() < 0.8: lines.append(f"end {ns}")
-    return "\n".join(lines) + "\n"
+    t = "\n".join(lines) + "\n"
+    return t.replace("\n", "\r\n") if rng.random() < 0.3 else t   # some NEW texts with CR LF line ends
 
 def render_lean(prog, ns):
     """the Lean copy of NEW for #eval: the same program without trivia, with type ascriptions"""
@@ -314,6 +318,17 @@ def mutate(rng, prog, ns):
             return e
         prog2 = [(n, p, dropc(b)) for n, p, b in prog]
         return render_new(rng, prog2, ns, 0.1), "lean"
+    if k < 0.47:   # layout (LaySpec R1-R3, W): dedent a body line, or glue an argument `(` to the term before it
+        text = render_new(rng, prog, ns, 0.1).split("\n")
+        body = [j for j, l in enumerate(text) if l.startswith(" ") and l.strip()]
+        if body and rng.random() < 0.6:
+            j = rng.choice(body); l = text[j]; ind = len(l) - len(l.lstrip(" "))
+            text[j] = " " * rng.randrange(0, ind) + l.lstrip(" ")
+        else:
+            cands = [(j, q) for j, l in enumerate(text) for q in range(1, len(l)) if l.startswith(" (", q) and l[q - 1] not in " (,"]
+            if cands:
+                j, q = rng.choice(cands); text[j] = text[j][:q] + text[j][q + 1:]
+        return "\n".join(text), "lean"
     # token-level: edit one token of one def body (namespace lines untouched)
     text = render_new(rng, prog, ns, 0.0).split("\n")
     idx = [j for j, l in enumerate(text) if l.lstrip().startswith(("def g", "def h", "private", "@[", "/--")) and ":=" in l]
