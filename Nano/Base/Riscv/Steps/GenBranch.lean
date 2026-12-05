@@ -1,7 +1,7 @@
 /- Register-generic step lemmas for branches and jumps: `beq bne blt bge bltu bgeu rs1, rs2, off` with
 arbitrary `rs1 rs2` and symbolic offset, `jal rd, off` with arbitrary `rd`, `jalr rd, imm(rs1)` (machinery:
 `Riscv/Steps/GenTac.lean`; words `wB` / `wJ` of `Riscv/Steps/Branch.lean`, `encI` of `Spec/Code.lean`). -/
-import Nano.Base.Riscv.Steps.GenALU
+import Nano.Base.Riscv.Steps.GenEnc
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 set_option maxRecDepth 1000000

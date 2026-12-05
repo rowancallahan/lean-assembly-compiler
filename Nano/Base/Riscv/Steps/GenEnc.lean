@@ -1,0 +1,69 @@
+/- Encodings of the RV64I words as `concrete ||| symbolic fields` (`encR_eq encI_eq encSh_eq encU_eq`, `encU`) and the
+tactics `enc_bit1 enc_bits genc`; split from GenALU so GenALU, GenBranch, GenMem and GenMul build in parallel. -/
+import Nano.Base.Riscv.Steps.GenTac
+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
+
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 0
+set_option linter.unusedVariables false
+set_option linter.unusedSimpArgs false
+
+namespace Proven
+namespace G
+
+/-! ## Encodings as `concrete ||| symbolic fields` -/
+
+theorem fin32_tb (r : Fin 32) {i : Nat} (h : 5 ≤ i) : r.val.testBit i = false :=
+  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (show r.val < 2 ^ 5 from r.isLt) (Nat.pow_le_pow_right (by decide) h))
+theorem bv_tb {w : Nat} (x : BitVec w) {i : Nat} (h : w ≤ i) : x.toNat.testBit i = false :=
+  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le x.isLt (Nat.pow_le_pow_right (by decide : 2 > 0) h))
+
+theorem tb_lt128 {opc : Nat} (h : opc < 128) {i : Nat} (hi : 7 ≤ i) : opc.testBit i = false :=
+  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide : 2 > 0) hi))
+
+/-- one bit: through appends and slices, then Boolean normalisation -/
+macro "enc_bit1" : tactic => `(tactic| (
+  repeat (first | rw [BitVec.getLsbD_append] | rw [BitVec.getLsbD_extractLsb'])
+  simp (config := {decide := true}) [fin32_tb, bv_tb, BitVec.getLsbD, Bool.or_assoc, Bool.or_comm, tb_lt128, *]))
+set_option hygiene false in
+macro "enc_bits" : tactic => `(tactic| (
+  revert i
+  repeat (first | exact fa_zero | refine fa_succ (by enc_bit1) ?_)))
+
+theorem encR_eq (f7 f3 : Nat) (rd rs1 rs2 : Fin 32) :
+    encR f7 f3 rd rs1 rs2 = BitVec.ofNat 32 (f7 <<< 25 ||| f3 <<< 12 ||| 0x33) ||| fR rd rs1 rs2 := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [encR, fR, BitVec.getLsbD_ofNat, BitVec.getLsbD_or, Nat.testBit_or, Nat.testBit_shiftLeft]
+  enc_bits
+
+theorem encI_eq (f3 : Nat) (imm : BitVec 12) (rd rs1 : Fin 32) :
+    encI f3 imm.toNat rd rs1 = BitVec.ofNat 32 (f3 <<< 12 ||| 0x13) ||| fI rd rs1 imm := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [encI, fI, BitVec.getLsbD_ofNat, BitVec.getLsbD_or, Nat.testBit_or, Nat.testBit_shiftLeft]
+  enc_bits
+
+/-- RV64 shift-immediate: `imm = f6 <<< 6 ||| shamt` -/
+theorem encSh_eq (f3 f6 : Nat) (sh : BitVec 6) (rd rs1 : Fin 32) :
+    encI f3 (f6 <<< 6 ||| sh.toNat) rd rs1 = BitVec.ofNat 32 (f6 <<< 26 ||| f3 <<< 12 ||| 0x13) ||| fSh rd rs1 sh := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [encI, fSh, BitVec.getLsbD_ofNat, BitVec.getLsbD_or, Nat.testBit_or, Nat.testBit_shiftLeft]
+  enc_bits
+
+/-- U-type: `imm` is bits 31..12 of the word -/
+def encU (opc : Nat) (rd : Fin 32) (imm : BitVec 20) : BitVec 32 :=
+  BitVec.ofNat 32 (imm.toNat <<< 12 ||| rd.val <<< 7 ||| opc)
+
+theorem encU_eq (opc : Nat) (h : opc < 128) (rd : Fin 32) (imm : BitVec 20) :
+    encU opc rd imm = BitVec.ofNat 32 opc ||| fU rd imm := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  simp only [encU, fU, BitVec.getLsbD_ofNat, BitVec.getLsbD_or, Nat.testBit_or, Nat.testBit_shiftLeft]
+  enc_bits
+
+set_option hygiene false in
+macro "genc" : tactic => `(tactic| (
+  first | rw [Proven.G.encR_eq] at hi | rw [Proven.G.encI_eq] at hi | rw [Proven.G.encSh_eq] at hi |
+    rw [Proven.G.encU_eq _ (by decide)] at hi
+  try simp only [Nat.reduceShiftLeft, Nat.reduceOr, Nat.reduceMod] at hi))
+
+end G
+end Proven

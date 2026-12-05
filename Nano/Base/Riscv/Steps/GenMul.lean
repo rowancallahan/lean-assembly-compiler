@@ -10,7 +10,7 @@ every `Cfg` state.  Semantics checked against the model (`LeanRV64D/InstsEnd.lea
 * `mulhu`: high 64 bits of the unsigned 128-bit product;
 * `divu`: `a / b`, and all ones when `b = 0` (Lean's `BitVec` / `UInt64` / `Nat` give `0`: callers guard);
 * `remu`: `a % b`, and `a` when `b = 0` (= Lean's `x % 0 = x`). -/
-import Nano.Base.Riscv.Steps.GenALU
+import Nano.Base.Riscv.Steps.GenEnc
 import Nano.Base.Compiler.MOp
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
