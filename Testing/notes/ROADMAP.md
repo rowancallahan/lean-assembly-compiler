@@ -11,7 +11,7 @@ Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RIS
 * Keep the con-leche meaning link.
 * The ~20:1 proof:code ratio is acceptable: organize rather than shrink aggressively.
 * No big design changes now.
-* Build speed (owner, 2026-12-05): up to 10% slower cold build than the previous green is acceptable; no build-time optimizing yet.
+* Build speed (owner, 2026-12-06): no build-time optimizing yet. Use judgment: a slowdown is fine if the feature really needs it (even up to 2x), not if it comes from something careless. Check in with the owner at about 10% slower than the previous green.
 
 LATER:
 * A reusable proof-by-enumeration gadget and a shared simulation/refinement framework (see Testing/notes/ABSTRACT_SURVEY.md when it lands).
