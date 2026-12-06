@@ -1,5 +1,732 @@
-/- Nano/Parser/NumP4: `u31` / `u32` (lw and isL of a node), `u17` (spineLet), `u16` (leaves), `u33` (shapeOk). -/
-import Nano.Parser.NumP3
+/- Nano/Parser/NumPLw: the `lw` machine (`u28` = `NumSpec.lw`) and `u31` / `u32` / `u17` / `u16` / `u33` (shapeOk).
+(one file for the former NumP2 … NumP4; each part keeps its header, marked [name].) -/
+import Nano.Parser.NumPBase
+
+/- [NumP2] the `lw` machine `u28` computes `NumSpec.lw` (node by node, continuation style: `GL Q σ` says
+every run from σ ends in an output satisfying Q; error outputs satisfy every Q considered). -/
+namespace NumP
+open C ParSpec OwnP
+open Templates (NB NBL)
+
+/-- the body of `u28` after the checks (k, a, a2: the top task) -/
+def L28 (n : Nat) (x d b : Buf) (bt : UInt64) (v : Buf) (vt : UInt64) (t : Buf) (tt c k a a2 : UInt64) :
+    Buf × (Buf × (UInt64 × (UInt64 × (UInt64 × Buf)))) :=
+  let u := tt - 1;
+  if k == 0 then
+    (let (v1, z) := u29 x d b bt v vt t u c;
+     let (vt1, z1) := z;
+     let (t1, z2) := z1;
+     let (tt1, z3) := z2;
+     let (c1, ok) := z3;
+     if ok == 1 then u28 n x d b bt v1 vt1 t1 tt1 c1 else (b, (v1, (vt1, (c1, (0, t1))))))
+  else if k == 1 then u28 n x d b bt (u20 v a (if a < vt then bget v a else 0)) (a + 1) t u c
+  else if k == 2 then u28 n x d b bt (bset v a (bget v a &&& bget v (a + 1))) (a + 1) t u c
+  else if k == 3 then u28 n x d b bt (bset v a (vt - a - 1)) vt t u c
+  else if k == 4 then
+    (let l := bget v a;
+     let m := a + 1 + l;
+     let e := vt - m;
+     let q := (if l < e then l else e);
+     let (v1, ok) := u24 16777216 v a m 0 q;
+     if ok == 1 then u28 n x d b bt v1 (a + q) t u c else (b, (v1, (vt, (c, (0, t))))))
+  else if k == 5 then
+    (let (b1, z) := u26 b bt v a2 vt a;
+     let (bt1, ok) := z;
+     if ok == 1 then u28 n x d b1 bt1 v a2 t u c else (b1, (v, (vt, (c, (0, t))))))
+  else if k == 6 then u28 n x d b a v vt t u c
+  else if k == 7 then
+    (if a == 0 then u28 n x d b bt v vt t u c
+     else u28 n x d b bt v vt (u27 (bset t (3 * tt - 2) (a - 1)) tt 0 0 0) (tt + 1) c)
+  else (b, (v, (vt, (c, (0, t)))))
+
+theorem u28_eq (n : Nat) (x d b : Buf) (bt : UInt64) (v : Buf) (vt : UInt64) (t : Buf) (tt c : UInt64)
+    (h0 : (tt == 0) = false) (h1 : (u35 v t b == 0) = false) :
+    u28 (n + 1) x d b bt v vt t tt c =
+      L28 n x d b bt v vt t tt c (bget t (3 * tt - 3)) (bget t (3 * tt - 2)) (bget t (3 * tt - 1)) := by
+  simp only [u28, h0, h1, Bool.false_eq_true, if_false]; rfl
+
+abbrev LO := Buf × (Buf × (UInt64 × (UInt64 × (UInt64 × Buf))))
+/-- Q holds for every error output -/
+def QE (Q : LO → Prop) : Prop := ∀ r : LO, r.2.2.2.2.1 ≠ 1 → Q r
+
+def GL (x d : Buf) (Q : LO → Prop) (b : Buf) (bt : UInt64) (v : Buf) (vt : UInt64) (t : Buf) (tt c : UInt64) : Prop :=
+  ∀ n, Q (u28 n x d b bt v vt t tt c)
+
+/-- the machine invariant: the chain, the value stack and the task stack are the prefixes of their buffers -/
+structure LI (b : Buf) (bs : List (Nat × List Bool)) (v : Buf) (vs : List UInt64) (t : Buf) (ts : List T3) : Prop where
+  pb : encB bs <+: b
+  lb : b.length < 2 ^ 42
+  pv : vs <+: v
+  lv : v.length < 2 ^ 42
+  pt : encT ts <+: t
+  lt : t.length < 2 ^ 42
+  sb : ∀ r ∈ bs, r.1 < 2 ^ 32
+
+/-- the continuation: every state with these stacks and this cursor is good -/
+def LP (x d : Buf) (Q : LO → Prop) (bs : List (Nat × List Bool)) (vs : List UInt64) (ts : List T3) (c : Nat) : Prop :=
+  ∀ b v t, LI b bs v vs t ts → GL x d Q b (u (encB bs).length) v (u vs.length) t (u ts.length) (u c)
+
+theorem u35_eq {v t b : Buf} (hv : v.length < 2 ^ 42) (ht : t.length < 2 ^ 42) (hb : b.length < 2 ^ 42) :
+    (u35 v t b == 0) = !(decide (v.length < 2 ^ 40) && decide (t.length < 2 ^ 40) && decide (b.length < 2 ^ 40)) := by
+  unfold u35
+  have e : (1099511627776 : UInt64) = u (2 ^ 40) := rfl
+  simp only [bsize_u, e, ult (show v.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
+    ult (show t.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
+    ult (show b.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega)]
+  by_cases h1 : v.length < 2 ^ 40 <;> by_cases h2 : t.length < 2 ^ 40 <;> by_cases h3 : b.length < 2 ^ 40 <;> simp [h1, h2, h3]
+
+/-- one step from a state with a top task: the sizes are checked, then `L28` -/
+theorem gl_top {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b : Buf} {bs : List (Nat × List Bool)} {v : Buf}
+    {vs : List UInt64} {t : Buf} {ts : List T3} {k a a2 : UInt64} {c : UInt64}
+    (hI : LI b bs v vs t (ts ++ [(k, a, a2)]))
+    (H : v.length < 2 ^ 40 → t.length < 2 ^ 40 → b.length < 2 ^ 40 →
+      ∀ n, Q (L28 n x d b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) c k a a2)) :
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) c := by
+  intro n
+  have htl := hI.pt.length_le
+  simp only [encT_len, List.length_append, List.length_singleton] at htl
+  have lt := hI.lt
+  cases n with
+  | zero => exact hQ _ (by simp [u28])
+  | succ n =>
+    have h0 : (u (ts.length + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+    have h35 := u35_eq hI.lv hI.lt hI.lb
+    by_cases hs : v.length < 2 ^ 40 ∧ t.length < 2 ^ 40 ∧ b.length < 2 ^ 40
+    · have h1 : (u35 v t b == 0) = false := by rw [h35]; simp [hs.1, hs.2.1, hs.2.2]
+      rw [u28_eq n x d b _ v _ t _ c h0 h1]
+      obtain ⟨r1, r2, r3⟩ := top_rd hI.pt (by omega)
+      rw [r1, r2, r3]; exact H hs.1 hs.2.1 hs.2.2 n
+    · have h1 : (u35 v t b == 0) = true := by
+        rw [h35]; by_cases h1 : v.length < 2 ^ 40 <;> by_cases h2 : t.length < 2 ^ 40 <;> simp_all
+      apply hQ; simp [u28, h0, h1]
+
+theorem LI.lvs {b bs v vs t ts} (h : LI b bs v vs t ts) : vs.length < 2 ^ 42 := by
+  have := h.pv.length_le; have := h.lv; omega
+theorem LI.lts {b bs v vs t ts} (h : LI b bs v vs t ts) : ts.length < 2 ^ 41 := by
+  have := h.pt.length_le; have := h.lt; rw [encT_len] at *; omega
+theorem LI.lbs {b bs v vs t ts} (h : LI b bs v vs t ts) : (encB bs).length < 2 ^ 42 := by
+  have := h.pb.length_le; have := h.lb; omega
+
+/-- the task stack after popping: still a prefix -/
+theorem LI.pop {b bs v vs t ts r} (h : LI b bs v vs t (ts ++ [r])) : encT ts <+: t :=
+  (by rw [encT_snoc]; exact List.prefix_append _ _ : encT ts <+: encT (ts ++ [r])).trans h.pt
+
+theorem prefix_of_app {W R v : Buf} (h : W ++ R <+: v) : W <+: v := (List.prefix_append W R).trans h
+
+/-- FIRST s: the region from s becomes its first word -/
+theorem l_first {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W R t ts a2 c}
+    (hI : LI b bs v (W ++ R) t (ts ++ [(1, u W.length, a2)]))
+    (hP : LP x d Q bs (W ++ [R.getD 0 0]) ts c) :
+    GL x d Q b (u (encB bs).length) v (u (W ++ R).length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hl := hI.lvs
+  simp only [List.length_append] at hl
+  have hw : (if u W.length < u (W ++ R).length then bget v (u W.length) else 0) = R.getD 0 0 := by
+    simp only [List.length_append, ult (show W.length < 2 ^ 64 by omega) (show W.length + R.length < 2 ^ 64 by omega)]
+    by_cases hR : R = []
+    · subst hR; simp
+    · have : 0 < R.length := List.length_pos_iff.2 hR
+      rw [if_pos (by omega), bget_pre hI.pv (by simp; omega) (by omega)]
+      simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  simp only [L28, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 1) = true from rfl,
+    Bool.false_eq_true, if_false, if_true]
+  rw [hw]
+  have hp := u20_push (prefix_of_app hI.pv) (by have := hI.lv; omega) (R.getD 0 0)
+  have e1 : u W.length + 1 = u (W ++ [R.getD 0 0]).length := by simp [u1, uadd]
+  have hts := hI.lts; simp at hts
+  have hvp := hI.pv.length_le; simp at hvp
+  have e2 : u (ts.length + 1) - 1 = u ts.length := by rw [u1, usub (by omega) (by omega)]; rfl
+  rw [e1, e2]
+  exact hP _ _ _ ⟨hI.pb, hI.lb, hp.1, by have := hI.lv; omega, hI.pop, hI.lt, hI.sb⟩ n
+
+theorem pop_e (ts : List T3) (h : ts.length + 1 < 2 ^ 64) : u (ts.length + 1) - 1 = u ts.length := by
+  rw [u1, usub (by omega) h]; rfl
+
+theorem prefix_of_getD {L b : Buf} (hl : L.length ≤ b.length) (h : ∀ i, i < L.length → b.getD i 0 = L.getD i 0) :
+    L <+: b := by
+  rw [List.prefix_iff_eq_take]
+  apply List.ext_getElem (by simp; omega)
+  intro i h1 h2
+  have := h i h1
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem (show i < b.length by omega),
+    Option.getD_some] at this
+  simp [this]
+
+theorem set_prefix {W R b : Buf} {z : UInt64} (h : W ++ z :: R <+: b) (y : UInt64) :
+    W ++ y :: R <+: b.set W.length y := by
+  obtain ⟨r, rfl⟩ := h
+  rw [List.append_assoc, List.cons_append, set_mid]
+  exact ⟨r, by simp⟩
+
+/-- AND s -/
+theorem l_and {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W t ts a2 c} {p q : UInt64}
+    (hI : LI b bs v (W ++ [p, q]) t (ts ++ [(2, u W.length, a2)]))
+    (hP : LP x d Q bs (W ++ [p &&& q]) ts c) :
+    GL x d Q b (u (encB bs).length) v (u (W ++ [p, q]).length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hvp := hI.pv.length_le; simp at hvp
+  have hts := hI.lts; simp at hts
+  simp only [L28, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 1) = false from rfl,
+    show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, if_false, if_true]
+  have r1 : bget v (u W.length) = p := by
+    rw [bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  have r2 : bget v (u W.length + 1) = q := by
+    rw [u1, uadd, bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  rw [r1, r2, bset_u v (by omega), pop_e ts (by omega)]
+  have e1 : u W.length + 1 = u (W ++ [p &&& q]).length := by simp [u1, uadd]
+  rw [e1]
+  refine hP _ _ _ ⟨hI.pb, hI.lb, ?_, by simp; omega, hI.pop, hI.lt, hI.sb⟩ n
+  have := set_prefix (W := W) (R := [q]) (z := p) (by simpa using hI.pv) (p &&& q)
+  exact (List.prefix_append _ [q]).trans (by simpa using this)
+
+/-- LEN s: the word at s := the size of the region above it -/
+theorem l_len {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W R t ts a2 c} {z : UInt64}
+    (hI : LI b bs v (W ++ z :: R) t (ts ++ [(3, u W.length, a2)]))
+    (hP : LP x d Q bs (W ++ u R.length :: R) ts c) :
+    GL x d Q b (u (encB bs).length) v (u (W ++ z :: R).length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hvp := hI.pv.length_le; simp at hvp
+  have hts := hI.lts; simp at hts
+  simp only [L28, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 1) = false from rfl,
+    show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, Bool.false_eq_true, if_false, if_true]
+  have e : u (W ++ z :: R).length - u W.length - 1 = u R.length := by
+    simp only [List.length_append, List.length_cons]
+    rw [usub (by omega) (by omega), u1, usub (by omega) (by omega)]; congr 1; omega
+  rw [e, bset_u v (by omega), pop_e ts (by omega)]
+  have e2 : (W ++ z :: R).length = (W ++ u R.length :: R).length := by simp
+  rw [e2]
+  exact hP _ _ _ ⟨hI.pb, hI.lb, set_prefix hI.pv _, by simp; omega, hI.pop, hI.lt, hI.sb⟩ n
+
+theorem getD_app_lt {L R : Buf} {i : Nat} (h : i < L.length) : (L ++ R).getD i 0 = L.getD i 0 := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem getD_app_ge {L R : Buf} {i : Nat} (h : L.length ≤ i) : (L ++ R).getD i 0 = R.getD (i - L.length) 0 := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_append_right h]
+
+/-- ZIP s: the regions [s+1, m) and [m, top) (the word at s is the first one's size) become their zip -/
+theorem l_zip {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W A B t ts a2 c}
+    (hI : LI b bs v (W ++ u A.length :: (A ++ B)) t (ts ++ [(4, u W.length, a2)]))
+    (hP : LP x d Q bs (W ++ List.zipWith (· &&& ·) A B) ts c) :
+    GL x d Q b (u (encB bs).length) v (u (W ++ u A.length :: (A ++ B)).length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hvp := hI.pv.length_le; simp at hvp
+  have hts := hI.lts; simp at hts
+  simp only [L28, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 1) = false from rfl,
+    show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl,
+    show ((4 : UInt64) == 4) = true from rfl, Bool.false_eq_true, if_false, if_true]
+  have r1 : bget v (u W.length) = u A.length := by
+    rw [bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  have em : u W.length + 1 + u A.length = u (W.length + 1 + A.length) := by rw [u1, uadd, uadd]
+  have ee : u (W ++ u A.length :: (A ++ B)).length - u (W.length + 1 + A.length) = u B.length := by
+    simp only [List.length_append, List.length_cons]; rw [usub (by omega) (by omega)]; congr 1; omega
+  have eq : (if u A.length < u B.length then u A.length else u B.length) = u (min A.length B.length) := by
+    simp only [ult (show A.length < 2 ^ 64 by omega) (show B.length < 2 ^ 64 by omega)]; split <;> (congr 1; omega)
+  rw [r1, em, ee, eq, u0]
+  have hz := u24_ok v W.length (W.length + 1 + A.length) (min A.length B.length) (by omega) (by omega) (by omega)
+    16777216 0 v rfl (by omega) (by intro q; rw [if_neg (by omega)])
+  generalize u24 16777216 v _ _ _ _ = R at hz ⊢
+  obtain ⟨v1, ok⟩ := R
+  simp only at hz ⊢
+  by_cases hok : ok = 1
+  · subst hok
+    obtain ⟨hl1, hg⟩ := hz rfl
+    simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]
+    rw [pop_e ts (by omega), uadd]
+    have e3 : W.length + min A.length B.length = (W ++ List.zipWith (· &&& ·) A B).length := by simp
+    rw [e3]
+    refine hP _ _ _ ⟨hI.pb, hI.lb, ?_, by omega, hI.pop, hI.lt, hI.sb⟩ n
+    apply prefix_of_getD (by simp; omega)
+    intro i hi
+    simp only [List.length_append, List.length_zipWith] at hi
+    rw [hg i]
+    by_cases hiW : i < W.length
+    · rw [if_neg (by omega), prefix_getD hI.pv (by simp; omega), getD_app_lt hiW, getD_app_lt hiW]
+    · rw [if_pos (by omega), getD_app_ge (by omega), prefix_getD hI.pv (by simp; omega),
+        prefix_getD hI.pv (by simp; omega), getD_app_ge (by omega), getD_app_ge (by omega)]
+      simp only [show i + 1 - W.length = (i - W.length) + 1 by omega,
+        show W.length + 1 + A.length + (i - W.length) - W.length = (A.length + (i - W.length)) + 1 by omega,
+        List.getD_cons_succ]
+      rw [getD_app_lt (by omega), getD_app_ge (by omega), show A.length + (i - W.length) - A.length = i - W.length by omega]
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_zipWith]
+      rw [List.getElem?_eq_getElem (show i - W.length < A.length by omega),
+        List.getElem?_eq_getElem (show i - W.length < B.length by omega)]
+      rfl
+  · simp only [show (ok == 1) = false by simpa using hok, Bool.false_eq_true, if_false]
+    exact hQ _ (show u 0 ≠ 1 by decide)
+
+theorem encB_prefix {bs0 bs : List (Nat × List Bool)} (h : bs0 <+: bs) : encB bs0 <+: encB bs := by
+  obtain ⟨r, rfl⟩ := h; simp [encB]
+
+/-- BIND slot s0: the region from s0 is pushed as a binding of the slot -/
+theorem l_bind {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W t ts c} {lb : List Bool} {sl : Nat}
+    (hsl : sl < 2 ^ 32)
+    (hI : LI b bs v (W ++ lb.map w2) t (ts ++ [(5, u sl, u W.length)]))
+    (hP : LP x d Q (bs ++ [(sl, lb)]) W ts c) :
+    GL x d Q b (u (encB bs).length) v (u (W ++ lb.map w2).length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hvp := hI.pv.length_le; simp at hvp
+  have hts := hI.lts; simp at hts
+  have hbp := hI.pb.length_le
+  simp only [L28, show (u 5 == 0) = false from rfl, show (u 5 == 1) = false from rfl,
+    show (u 5 == 2) = false from rfl, show (u 5 == 3) = false from rfl, show (u 5 == 4) = false from rfl,
+    show (u 5 == 5) = true from rfl, Bool.false_eq_true, if_false, if_true,
+    show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 1) = false from rfl,
+    show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl,
+    show ((5 : UInt64) == 5) = true from rfl]
+  have e1 : (W ++ lb.map w2).length = W.length + (lb.map w2).length := by simp
+  rw [e1]
+  have hL : (lb.map w2).length = lb.length := by simp
+  have hWL : W.length + lb.length ≤ v.length := by have := hI.pv.length_le; simp at this; omega
+  have hb26 := u26_ok (L := lb.map w2) hI.pv hI.pb (by omega) (by omega) (by omega) (u sl)
+  generalize u26 b _ v _ _ _ = R at hb26 ⊢
+  obtain ⟨b1, bt1, ok⟩ := R
+  simp only at hb26 ⊢
+  by_cases hok : ok = 1
+  · subst hok
+    obtain ⟨p1, p2, p3⟩ := hb26 rfl
+    simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]
+    rw [pop_e ts (by omega)]
+    have e2 : bt1 = u (encB (bs ++ [(sl, lb)])).length := by
+      rw [p2, encB_snoc, List.length_append, encR_len]; simp only [List.length_map]; exact congrArg u (by omega)
+    rw [e2]
+    have hbp2 := hI.pb.length_le
+    refine hP _ _ _ ⟨?_, by omega, prefix_of_app hI.pv, by omega, hI.pop, hI.lt, ?_⟩ n
+    · rw [encB_snoc]; simpa [encR] using p1
+    · intro r hr; rcases List.mem_append.1 hr with hr | hr
+      · exact hI.sb r hr
+      · simp at hr; subst hr; exact hsl
+  · simp only [show (ok == 1) = false by simpa using hok, Bool.false_eq_true, if_false]
+    exact hQ _ (show u 0 ≠ 1 by decide)
+
+/-- UNBIND bt: back to an outer chain -/
+theorem l_unbind {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs bs0 v vs t ts a2 c}
+    (h0 : bs0 <+: bs) (hI : LI b bs v vs t (ts ++ [(6, u (encB bs0).length, a2)]))
+    (hP : LP x d Q bs0 vs ts c) :
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hts := hI.lts; simp at hts
+  simp only [L28, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 1) = false from rfl,
+    show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl,
+    show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, Bool.false_eq_true, if_false, if_true]
+  rw [pop_e ts (by omega)]
+  exact hP _ _ _ ⟨(encB_prefix h0).trans hI.pb, hI.lb, hI.pv, hI.lv, hI.pop, hI.lt,
+    fun r hr => hI.sb r (h0.subset hr)⟩ n
+
+/-- SEQ m: NODE for the next m nodes -/
+theorem l_seq0 {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v vs t ts a2 c}
+    (hI : LI b bs v vs t (ts ++ [(7, u 0, a2)])) (hP : LP x d Q bs vs ts c) :
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hts := hI.lts; simp at hts
+  simp only [L28, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl,
+    show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl,
+    show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl,
+    show ((7 : UInt64) == 7) = true from rfl, Bool.false_eq_true, if_false, if_true, show (u 0 == 0) = true from rfl]
+  rw [pop_e ts (by omega)]
+  exact hP _ _ _ ⟨hI.pb, hI.lb, hI.pv, hI.lv, hI.pop, hI.lt, hI.sb⟩ n
+
+theorem l_seq1 {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v vs t ts a2 c} {m : Nat} (hm : m < 2 ^ 32)
+    (hI : LI b bs v vs t (ts ++ [(7, u (m + 1), a2)]))
+    (hP : LP x d Q bs vs (ts ++ [(7, u m, a2), (0, 0, 0)]) c) :
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) (u c) := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hts := hI.lts; simp at hts
+  have hm0 : (u (m + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+  simp only [L28, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl,
+    show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl,
+    show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl,
+    show ((7 : UInt64) == 7) = true from rfl, Bool.false_eq_true, if_false, if_true, hm0]
+  obtain ⟨q1, q2⟩ := bset_top hI.pt (by have := hI.lt; omega) (u (m + 1) - 1)
+  have em : u (m + 1) - 1 = u m := by rw [u1, usub (by omega) (by omega)]; rfl
+  rw [em] at q1 q2 ⊢
+  have hp := u27_ok (ts := ts ++ [(7, u m, a2)]) q1 (by have := hI.lt; omega) (by simp; omega) 0 0 0
+  simp only [List.length_append, List.length_singleton] at hp
+  have e2 : u (ts.length + 1) + 1 = u (ts ++ [(7, u m, a2), (0, 0, 0)]).length := by simp [u1, uadd]
+  rw [e2]
+  refine hP _ _ _ ⟨hI.pb, hI.lb, hI.pv, hI.lv, by simpa using hp.1, ?_, hI.sb⟩ n
+  have h2 := hp.2; rw [q2] at h2; have h3 := hI.pt.length_le; simp [encT_len] at h3; omega
+
+/- [NumP3] the NODE task of the `lw` machine; `lw_ok`: the machine computes `NumSpec.lw`. -/
+/-- the fixed context: the input and the def table (word 2i+1: def i's result width) -/
+structure LC (x d : Buf) (ws : List Nat) : Prop where
+  xl : x.length < 2 ^ 23
+  dl : d.length = 2 * ws.length
+  wl : ws.length < 2 ^ 30
+  dw : ∀ i, i < ws.length → d.getD (2 * i + 1) 0 = u (ws.getD i 1)
+  wb : ∀ i, i < ws.length → ws.getD i 1 < 2 ^ 32
+
+theorem l_node {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v vs t ts c} {v1 : Buf} {vt1 : UInt64} {t1 : Buf}
+    {tt1 c1 ok : UInt64}
+    (hI : LI b bs v vs t (ts ++ [(0, 0, 0)]))
+    (h29 : v.length < 2 ^ 40 → t.length < 2 ^ 40 → b.length < 2 ^ 40 →
+      u29 x d b (u (encB bs).length) v (u vs.length) t (u ts.length) c = (v1, (vt1, (t1, (tt1, (c1, ok))))))
+    (hg : v.length < 2 ^ 40 → t.length < 2 ^ 40 → b.length < 2 ^ 40 → ok = 1 → GL x d Q b (u (encB bs).length) v1 vt1 t1 tt1 c1) :
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) c := by
+  apply gl_top hQ hI
+  intro hv ht hb n
+  have hts := hI.lts; simp at hts
+  simp only [L28, show ((0 : UInt64) == 0) = true from rfl, if_true]
+  rw [pop_e ts (by omega), h29 hv ht hb]
+  simp only
+  by_cases hok : ok = 1
+  · subst hok; simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]; exact hg hv ht hb rfl n
+  · simp only [show (ok == 1) = false by simpa using hok, Bool.false_eq_true, if_false]
+    exact hQ _ (show u 0 ≠ 1 by decide)
+
+/-- reading a header word of the node at c -/
+theorem rdh {x : Buf} {e : Nd} {rest : Buf} {c : Nat} (h : x.drop c = e.ser ++ rest) (hl : x.length < 2 ^ 62) {k : Nat}
+    (hk : k < (hdr e).length) : bget x (u (c + k)) = (hdr e).getD k 0 := by
+  rw [ser_hdr, List.append_assoc] at h
+  have := drop_len h (by omega)
+  rw [rd h hk (by omega)]
+
+theorem LI.push {b bs v vs t ts} (h : LI b bs v vs t ts) (ht : t.length < 2 ^ 41) (k a c : UInt64) :
+    LI b bs v vs (u27 t (u ts.length) k a c) (ts ++ [(k, a, c)]) ∧ (u27 t (u ts.length) k a c).length ≤ t.length + 3 := by
+  have h3 := h.pt.length_le; rw [encT_len] at h3
+  have := u27_ok h.pt (by omega) (by omega) k a c
+  exact ⟨⟨h.pb, h.lb, h.pv, h.lv, this.1, by omega, h.sb⟩, by omega⟩
+
+theorem w2_getD0 (l : List Bool) : (l.map w2).getD 0 0 = w2 (l.getD 0 false) := by cases l <;> rfl
+theorem w2_and (p q : Bool) : w2 p &&& w2 q = w2 (p && q) := by cases p <;> cases q <;> rfl
+
+/-- the NODE lemma at fuel f -/
+def LN (x d : Buf) (np : Nat) (ws : List Nat) (f : Nat) : Prop :=
+  ∀ (e : Nd) (Q : LO → Prop) (bs : List (Nat × List Bool)) (vs : List UInt64) (ts : List T3) (c : Nat) (rest b v t : Buf),
+    e.ser.length ≤ f → NB np e → QE Q → x.drop c = e.ser ++ rest → 0 < c →
+    LI b bs v vs t (ts ++ [(0, 0, 0)]) →
+    LP x d Q bs (vs ++ (NumSpec.lw f ws (envOf bs) e).map w2) ts (c + e.ser.length) →
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) (u c)
+
+theorem LP.cast {x d Q bs vs vs' ts c c'} (h : LP x d Q bs vs ts c) (h1 : vs' = vs) (h2 : c' = c) :
+    LP x d Q bs vs' ts c' := by subst h1 h2; exact h
+
+theorem GL.cast {x d Q b bt v vt vt' t tt tt' c} (h : GL x d Q b bt v vt t tt c) (h1 : vt' = vt) (h2 : tt' = tt) :
+    GL x d Q b bt v vt' t tt' c := by subst h1 h2; exact h
+
+theorem lw_seq {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) (f : Nat) (ih : LN x d np ws f) :
+    ∀ (cs : List Nd) (Q : LO → Prop) (bs : List (Nat × List Bool)) (vs : List UInt64) (ts : List T3) (c : Nat)
+      (rest b v t : Buf) (a2 : UInt64),
+    (∀ c ∈ cs, c.ser.length ≤ f ∧ NB np c) → cs.length < 2 ^ 32 → QE Q → x.drop c = serL cs ++ rest → 0 < c →
+    LI b bs v vs t (ts ++ [(7, u cs.length, a2)]) →
+    LP x d Q bs (vs ++ (cs.flatMap (NumSpec.lw f ws (envOf bs))).map w2) ts (c + (serL cs).length) →
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) (u c)
+  | [], Q, bs, vs, ts, c, rest, b, v, t, a2, _, _, hQ, _, _, hI, hP => l_seq0 hQ hI (hP.cast (by simp) (by simp [serL]))
+  | e :: cs, Q, bs, vs, ts, c, rest, b, v, t, a2, hcs, hl, hQ, hx, hc, hI, hP => by
+    apply l_seq1 hQ (m := cs.length) (by simp at hl; omega) hI
+    intro b1 v1 t1 hI1
+    have hx1 : x.drop c = e.ser ++ (serL cs ++ rest) := by rw [hx]; simp [serL]
+    have := ih e Q bs vs (ts ++ [(7, u cs.length, a2)]) c (serL cs ++ rest) b1 v1 t1 (hcs e (by simp)).1
+      (hcs e (by simp)).2 hQ hx1 hc (by simpa using hI1) (by
+        intro b2 v2 t2 hI2
+        have hx2 : x.drop (c + e.ser.length) = serL cs ++ rest := drop_shift (by rw [hx1])
+        have := lw_seq hC f ih cs Q bs (vs ++ (NumSpec.lw f ws (envOf bs) e).map w2) ts (c + e.ser.length) rest b2 v2 t2 a2
+          (fun c hc => hcs c (by simp [hc])) (by simp at hl; omega) hQ hx2 (by omega) hI2
+          (hP.cast (by simp) (by simp [serL]; omega))
+        exact this.cast rfl (by simp))
+    exact this.cast rfl (by simp)
+
+theorem GL.cast2 {x d Q b bt bt' v vt vt' t tt tt' c c'} (h : GL x d Q b bt v vt t tt c) (h0 : bt' = bt) (h1 : vt' = vt)
+    (h2 : tt' = tt) (h3 : c' = c) : GL x d Q b bt' v vt' t tt' c' := by subst h0 h1 h2 h3; exact h
+
+theorem LI.vpush {b bs v vs t ts} (h : LI b bs v vs t ts) (hv : v.length < 2 ^ 41) (w : UInt64) :
+    LI b bs (u20 v (u vs.length) w) (vs ++ [w]) t ts := by
+  have h1 := u20_push h.pv (by omega) w
+  have h2 := h.pv.length_le
+  exact ⟨h.pb, h.lb, h1.1, by have := h1.2; omega, h.pt, h.lt, h.sb⟩
+
+theorem LI.popT {b bs v vs t ts r} (h : LI b bs v vs t (ts ++ [r])) : LI b bs v vs t ts :=
+  ⟨h.pb, h.lb, h.pv, h.lv, h.pop, h.lt, h.sb⟩
+
+theorem wd_eq {x d : Buf} {ws : List Nat} (hC : LC x d ws) {id : Nat} (hid : id < 2 ^ 32) :
+    (if 2 * u id < bsize d then bget d (2 * u id + 1) else 1) = u (ws.getD id 1) := by
+  have hw := hC.wl
+  have e1 : (2 : UInt64) * u id = u (2 * id) := by rw [u2, u_mul]
+  rw [e1, bsize_u, hC.dl]
+  simp only [ult (show 2 * id < 2 ^ 64 by omega) (show 2 * ws.length < 2 ^ 64 by omega)]
+  by_cases h : id < ws.length
+  · rw [if_pos (by omega), u1, uadd, bget_u d (by omega), hC.dw id h]
+  · rw [if_neg (by omega)]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show ws.length ≤ id by omega)]; rfl
+
+theorem LI.pushw {b bs v vs t ts} (h : LI b bs v vs t ts) {n : UInt64} (hn : n = u ts.length) (ht : t.length < 2 ^ 41)
+    (k a c : UInt64) :
+    LI b bs v vs (u27 t n k a c) (ts ++ [(k, a, c)]) ∧ (u27 t n k a c).length ≤ t.length + 3 := by
+  subst hn; exact h.push ht k a c
+
+theorem LI.push4 {b bs v vs t ts} (h : LI b bs v vs t ts) (ht : t.length < 2 ^ 40) (r1 r2 r3 r4 : T3) :
+    LI b bs v vs (u27 (u27 (u27 (u27 t (u ts.length) r1.1 r1.2.1 r1.2.2) (u ts.length + 1) r2.1 r2.2.1 r2.2.2)
+      (u ts.length + 2) r3.1 r3.2.1 r3.2.2) (u ts.length + 3) r4.1 r4.2.1 r4.2.2) (ts ++ [r1, r2, r3, r4]) := by
+  have hts := h.lts
+  obtain ⟨h1, l1⟩ := h.pushw rfl (by omega) r1.1 r1.2.1 r1.2.2
+  obtain ⟨h2, l2⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by omega) r2.1 r2.2.1 r2.2.2
+  obtain ⟨h3, l3⟩ := h2.pushw (n := u ts.length + 2) (by simp [u2, uadd]) (by omega) r3.1 r3.2.1 r3.2.2
+  obtain ⟨h4, l4⟩ := h3.pushw (n := u ts.length + 3) (by simp [u3, uadd]) (by omega) r4.1 r4.2.1 r4.2.2
+  simpa using h4
+
+theorem LI.push5 {b bs v vs t ts} (h : LI b bs v vs t ts) (ht : t.length < 2 ^ 40) (r1 r2 r3 r4 r5 : T3) :
+    LI b bs v vs (u27 (u27 (u27 (u27 (u27 t (u ts.length) r1.1 r1.2.1 r1.2.2) (u ts.length + 1) r2.1 r2.2.1 r2.2.2)
+      (u ts.length + 2) r3.1 r3.2.1 r3.2.2) (u ts.length + 3) r4.1 r4.2.1 r4.2.2) (u ts.length + 4) r5.1 r5.2.1 r5.2.2)
+      (ts ++ [r1, r2, r3, r4, r5]) := by
+  have hts := h.lts
+  obtain ⟨h1, l1⟩ := h.pushw rfl (by omega) r1.1 r1.2.1 r1.2.2
+  obtain ⟨h2, l2⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by omega) r2.1 r2.2.1 r2.2.2
+  obtain ⟨h3, l3⟩ := h2.pushw (n := u ts.length + 2) (by simp [u2, uadd]) (by omega) r3.1 r3.2.1 r3.2.2
+  obtain ⟨h4, l4⟩ := h3.pushw (n := u ts.length + 3) (by simp [u3, uadd]) (by omega) r4.1 r4.2.1 r4.2.2
+  obtain ⟨h5, l5⟩ := h4.pushw (n := u ts.length + 4) (by simp [show (4 : UInt64) = u 4 from rfl, uadd]) (by omega) r5.1 r5.2.1 r5.2.2
+  simpa using h5
+
+theorem LI.castT {b bs v vs t ts ts'} (h : LI b bs v vs t ts) (e : ts = ts') : LI b bs v vs t ts' := e ▸ h
+theorem LI.castV {b bs v vs vs' t ts} (h : LI b bs v vs t ts) (e : vs = vs') : LI b bs v vs' t ts := e ▸ h
+
+theorem zip_w2 : ∀ l1 l2 : List Bool,
+    (List.zipWith (· && ·) l1 l2).map w2 = List.zipWith (· &&& ·) (l1.map w2) (l2.map w2)
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | p :: l1, q :: l2 => by simp [List.zipWith_cons_cons, zip_w2 l1 l2, w2_and]
+
+/-- nodes whose lw is [false] and that are skipped -/
+theorem l_skip0 {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {np : Nat} {e : Nd} {b bs v vs t ts rest} {c : Nat}
+    (hxl : x.length < 2 ^ 23) (hI : LI b bs v vs t (ts ++ [(0, 0, 0)])) (hx : x.drop c = e.ser ++ rest) (hnb : NB np e)
+    (h29 : v.length < 2 ^ 40 → t.length < 2 ^ 40 → b.length < 2 ^ 40 →
+      u29 x d b (u (encB bs).length) v (u vs.length) t (u ts.length) (u c) =
+        (u20 v (u vs.length) 0, (u vs.length + 1, (t, (u ts.length, (u15 x (u c), if u15 x (u c) == 0 then 0 else 1))))))
+    (hP : LP x d Q bs (vs ++ [0]) ts (c + e.ser.length)) :
+    GL x d Q b (u (encB bs).length) v (u vs.length) t (u (ts.length + 1)) (u c) := by
+  apply l_node hQ hI h29
+  intro hv ht hb hok
+  have hvs := hI.pv.length_le
+  rcases u15_ok (by omega) hx hnb with h0 | ⟨h1, -⟩
+  · rw [h0] at hok; simp at hok
+  · rw [h1]
+    exact (hP _ _ _ (hI.vpush (by omega) 0).popT).cast2 rfl (by simp [u1, uadd]) rfl rfl
+
+theorem lw_node_succ {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) (f : Nat) (ih : LN x d np ws f) :
+    LN x d np ws (f + 1) := by
+  intro e Q bs vs ts c rest b v t hf hnb hQ hx hc hI hP
+  have hxl := hC.xl
+  have hcl := drop_len hx (ser_pos e)
+  have hts := hI.lts; simp at hts
+  have hvs := hI.pv.length_le
+  have hlv := hI.lv
+  have hlt := hI.lt
+  have hlb := hI.lb
+  have tag : ∀ k, k < (hdr e).length → bget x (u c + u k) = (hdr e).getD k 0 := fun k hk => by
+    rw [uadd]; exact rdh hx (by omega) hk
+  have tag0 : bget x (u c) = (hdr e).getD 0 0 := by
+    have := tag 0 (by have := hdr_pos e; omega); rwa [show u c + u 0 = u c from by simp [show u 0 = 0 from rfl]] at this
+  cases e with
+  | const k =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    apply l_node hQ hI (v1 := u20 v (u vs.length) 1) (vt1 := u vs.length + 1) (t1 := t) (tt1 := u ts.length)
+      (c1 := u c + 2) (ok := 1) (fun _ _ _ => by simp only [u29, tag0]; rfl)
+    intro hv ht hb _
+    have hP' := hP.cast (vs' := vs ++ [1]) (c' := c + 2) (by simp [NumSpec.lw, w2]) (by simp [Nd.ser])
+    exact (hP' _ _ _ (hI.vpush (by omega) 1).popT).cast2 rfl (by simp [u1, uadd]) rfl (by simp [u2, uadd])
+  | loc s w =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    have t1 := tag 1 (by simp [hdr]); simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, ← u1] at t1
+    have t2 := tag 2 (by simp [hdr]); simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, ← u2] at t2
+    obtain ⟨hs, hw⟩ := hnb
+    have hu := u22_ok hI.pb (by have := hI.lb; omega) (fun r hr => by have := hI.sb r hr; omega) 16777216 w vs v s hI.pv
+      (by have := hI.lv; omega) (by omega) (by omega)
+    generalize hR : u22 16777216 b (u (encB bs).length) v (u vs.length) (u s) (u w) = R at hu
+    obtain ⟨v1, vt1, ok⟩ := R
+    apply l_node hQ hI (v1 := v1) (vt1 := vt1) (t1 := t) (tt1 := u ts.length) (c1 := u c + 3) (ok := ok)
+      (fun _ _ _ => by simp only [u29, tag0, t1, t2, hR]; rfl)
+    intro hv ht hb hok
+    obtain ⟨p1, p2, p3⟩ := hu hok
+    simp only at p1 p2 p3
+    have hP' := hP.cast (vs' := vs ++ (List.range w).map (fun i => w2 ((envOf bs).getD (s + i) false))) (c' := c + 3)
+      (by simp [NumSpec.lw]) (by simp [Nd.ser])
+    exact (hP' _ _ _ ⟨hI.pb, hI.lb, p1, by have := hI.lv; omega, hI.pop, hI.lt, hI.sb⟩).cast2 rfl
+      (by rw [p2]; simp) rfl (by simp [u3, uadd])
+  | bin op a b2 =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    have t1 := tag 1 (by simp [hdr]); simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, ← u1] at t1
+    have hnb0 := hnb
+    obtain ⟨hop, hna, hnb2⟩ := hnb
+    have hf' : a.ser.length ≤ f ∧ b2.ser.length ≤ f := by simp [Nd.ser] at hf; omega
+    by_cases hsh : op = 6 ∨ op = 7
+    · have h34 : u34 x (u c) = 1 := by unfold u34; rw [tag0, t1]; rcases hsh with rfl | rfl <;> rfl
+      apply l_skip0 hQ hxl hI hx hnb0 (fun _ _ _ => by simp only [u29, tag0, h34]; rfl)
+      exact hP.cast (by rcases hsh with rfl | rfl <;> simp [NumSpec.lw, NumSpec.isShift, w2]) rfl
+    · have h34 : u34 x (u c) = 0 := by
+        unfold u34; rw [tag0, t1, show (6 : UInt64) = u 6 from rfl, show (7 : UInt64) = u 7 from rfl]
+        simp only [show (3 : UInt64) == 3 from rfl, if_true, u_ne (show op < 2 ^ 64 by omega) (show 6 < 2 ^ 64 by omega) (by omega),
+          u_ne (show op < 2 ^ 64 by omega) (show 7 < 2 ^ 64 by omega) (by omega)]
+        rfl
+      have hx2 : x.drop (c + 2) = a.ser ++ (b2.ser ++ rest) := by
+        have h0 : x.drop c = [3, u op] ++ (a.ser ++ (b2.ser ++ rest)) := by rw [hx]; simp [Nd.ser, toU]
+        simpa using drop_shift h0
+      have hx3 : x.drop (c + 2 + a.ser.length) = b2.ser ++ rest := drop_shift hx2
+      apply l_node hQ hI (ok := 1) (fun _ _ _ => by simp only [u29, tag0, h34]; rfl)
+      intro hv ht hb _
+      have hI5 := hI.popT.push5 ht (2, u vs.length, 0) (1, u vs.length + 1, 0) (0, 0, 0) (1, u vs.length, 0) (0, 0, 0)
+      refine (ih a Q bs vs (ts ++ [(2, u vs.length, 0), (1, u vs.length + 1, 0), (0, 0, 0), (1, u vs.length, 0)]) (c + 2)
+        (b2.ser ++ rest) b v _ hf'.1 hna hQ hx2 (by omega) (hI5.castT (by simp)) ?_).cast2 rfl rfl (by simp [show (5 : UInt64) = u 5 from rfl, uadd]) (by simp [u2, uadd])
+      intro b1 v1 t1 hI1
+      refine (l_first hQ (W := vs) (ts := ts ++ [(2, u vs.length, 0), (1, u vs.length + 1, 0), (0, 0, 0)]) (a2 := 0)
+        (hI1.castT (by simp)) ?_).cast2 rfl rfl (by simp) rfl
+      intro b3 v3 t3 hI3
+      refine (ih b2 Q bs _ (ts ++ [(2, u vs.length, 0), (1, u vs.length + 1, 0)]) (c + 2 + a.ser.length)
+        rest b3 v3 t3 hf'.2 hnb2 hQ hx3 (by omega) (hI3.castT (by simp)) ?_).cast2 rfl rfl (by simp) rfl
+      intro b4 v4 t4 hI4
+      have e1 : u vs.length + 1 = u (vs ++ [(List.map w2 (NumSpec.lw f ws (envOf bs) a)).getD 0 0]).length := by
+        simp [u1, uadd]
+      refine (l_first hQ (W := vs ++ [(List.map w2 (NumSpec.lw f ws (envOf bs) a)).getD 0 0]) (ts := ts ++ [(2, u vs.length, 0)])
+        (a2 := 0) (hI4.castT (by simp [e1])) ?_).cast2 rfl rfl (by simp) rfl
+      intro b5 v5 t5 hI5
+      refine (l_and hQ (W := vs) (ts := ts) (a2 := 0) (p := (List.map w2 (NumSpec.lw f ws (envOf bs) a)).getD 0 0)
+        (q := (List.map w2 (NumSpec.lw f ws (envOf bs) b2)).getD 0 0) (hI5.castV (by simp)) ?_).cast2 rfl (by simp) (by simp) rfl
+      refine hP.cast ?_ (by simp only [Nd.ser, List.length_cons, List.length_append]; omega)
+      have hs : NumSpec.isShift op = false := by simp [NumSpec.isShift]; omega
+      simp only [NumSpec.lw, hs, Bool.not_false, Bool.true_and, List.map_cons, List.map_nil]
+      rw [w2_getD0, w2_getD0, w2_and]
+  | ite cc a1 b1 t1 e1 =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    simp only [NB] at hnb
+    obtain ⟨-, hna, hnb1, hnt, hne⟩ := hnb
+    have hf' : t1.ser.length ≤ f ∧ e1.ser.length ≤ f := by simp [Nd.ser] at hf; omega
+    have hx2 : x.drop (c + 2) = a1.ser ++ (b1.ser ++ (t1.ser ++ (e1.ser ++ rest))) := by
+      have h0 : x.drop c = [4, u cc] ++ (a1.ser ++ (b1.ser ++ (t1.ser ++ (e1.ser ++ rest)))) := by rw [hx]; simp [Nd.ser, toU]
+      simpa using drop_shift h0
+    have hx3 := drop_shift hx2
+    have hx4 := drop_shift hx3
+    have hx5 := drop_shift hx4
+    have hcl' : c + 2 + a1.ser.length + b1.ser.length + t1.ser.length + e1.ser.length ≤ x.length := by
+      have := drop_len hx5 (ser_pos e1); omega
+    apply l_node hQ hI (v1 := u20 v (u vs.length) 0) (vt1 := u vs.length + 1) (tt1 := u ts.length + 4)
+      (c1 := u15 x (u15 x (u c + 2))) (ok := if u15 x (u15 x (u c + 2)) == 0 then 0 else 1)
+      (fun _ _ _ => by simp only [u29, tag0]; rfl)
+    intro hv ht hb hok
+    rw [u2, uadd] at hok
+    have hp : u15 x (u15 x (u c + 2)) = u (c + 2 + a1.ser.length + b1.ser.length) := by
+      rw [u2, uadd]
+      rcases u15_ok (by omega) hx2 hna with h0 | ⟨h1, -⟩
+      · rw [h0, show u15 x 0 = 0 from rfl] at hok; simp at hok
+      · rw [h1]
+        rcases u15_ok (by omega) hx3 hnb1 with h0 | ⟨h1, -⟩
+        · rw [h1, h0] at hok; simp at hok
+        · rw [h1]
+    rw [hp]
+    have hI4 := (hI.vpush (by omega) 0).popT.push4 ht (4, u vs.length, 0) (0, 0, 0) (3, u vs.length, 0) (0, 0, 0)
+    refine (ih t1 Q bs (vs ++ [0]) (ts ++ [(4, u vs.length, 0), (0, 0, 0), (3, u vs.length, 0)])
+      (c + 2 + a1.ser.length + b1.ser.length) (e1.ser ++ rest) b _ _ hf'.1 hnt hQ hx4 (by omega) (hI4.castT (by simp))
+      ?_).cast2 rfl (by simp [u1, uadd]) (by simp [show (4 : UInt64) = u 4 from rfl, uadd]) rfl
+    intro b2 v2 t2 hI2
+    refine (l_len hQ (W := vs) (z := 0) (R := (NumSpec.lw f ws (envOf bs) t1).map w2)
+      (ts := ts ++ [(4, u vs.length, 0), (0, 0, 0)]) (a2 := 0)
+      (hI2.castT (by simp) |>.castV (by simp)) ?_).cast2 rfl (by simp) (by simp) rfl
+    intro b3 v3 t3 hI3
+    refine (ih e1 Q bs _ (ts ++ [(4, u vs.length, 0)]) (c + 2 + a1.ser.length + b1.ser.length + t1.ser.length) rest
+      b3 v3 t3 hf'.2 hne hQ hx5 (by omega) (hI3.castT (by simp)) ?_).cast2 rfl rfl (by simp) rfl
+    intro b4 v4 t4 hI4
+    refine (l_zip hQ (W := vs) (A := (NumSpec.lw f ws (envOf bs) t1).map w2) (B := (NumSpec.lw f ws (envOf bs) e1).map w2)
+      (ts := ts) (a2 := 0) (hI4.castV (by simp)) ?_).cast2 rfl (by simp) (by simp) rfl
+    refine hP.cast ?_ (by simp only [Nd.ser, List.length_cons, List.length_append]; omega)
+    simp only [NumSpec.lw, zip_w2]
+  | letE sl w v1 b1 =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    have t1 := tag 1 (by simp [hdr]); simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, ← u1] at t1
+    simp only [NB] at hnb
+    obtain ⟨hsl, -, hnv, hnb1⟩ := hnb
+    have hf' : v1.ser.length ≤ f ∧ b1.ser.length ≤ f := by simp [Nd.ser] at hf; omega
+    have hx2 : x.drop (c + 3) = v1.ser ++ (b1.ser ++ rest) := by
+      have h0 : x.drop c = [5, u sl, u w] ++ (v1.ser ++ (b1.ser ++ rest)) := by rw [hx]; simp [Nd.ser, toU]
+      simpa using drop_shift h0
+    have hx3 := drop_shift hx2
+    apply l_node hQ hI (v1 := v) (vt1 := u vs.length) (tt1 := u ts.length + 4) (c1 := u c + 3) (ok := 1)
+      (fun _ _ _ => by simp only [u29, tag0, t1]; rfl)
+    intro hv ht hb _
+    have hI4 := hI.popT.push4 ht (6, u (encB bs).length, 0) (0, 0, 0) (5, u sl, u vs.length) (0, 0, 0)
+    refine (ih v1 Q bs vs (ts ++ [(6, u (encB bs).length, 0), (0, 0, 0), (5, u sl, u vs.length)]) (c + 3)
+      (b1.ser ++ rest) b v _ hf'.1 hnv hQ hx2 (by omega) (hI4.castT (by simp)) ?_).cast2 rfl rfl
+      (by simp [show (4 : UInt64) = u 4 from rfl, uadd]) (by simp [u3, uadd])
+    intro b2 v2 t2 hI2
+    refine (l_bind hQ (W := vs) (ts := ts ++ [(6, u (encB bs).length, 0), (0, 0, 0)]) hsl
+      (hI2.castT (by simp)) ?_).cast2 rfl rfl (by simp) rfl
+    intro b3 v3 t3 hI3
+    refine (ih b1 Q _ vs (ts ++ [(6, u (encB bs).length, 0)]) (c + 3 + v1.ser.length) rest b3 v3 t3 hf'.2 hnb1 hQ hx3
+      (by omega) (hI3.castT (by simp)) ?_).cast2 rfl rfl (by simp) rfl
+    intro b4 v4 t4 hI4
+    refine (l_unbind hQ (bs0 := bs) (ts := ts) (a2 := 0) (List.prefix_append _ _) hI4 ?_).cast2 rfl rfl (by simp) rfl
+    refine hP.cast ?_ (by simp only [Nd.ser, List.length_cons, List.length_append]; omega)
+    simp only [NumSpec.lw, envOf_snoc]
+  | pair cs =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    have t1 := tag 1 (by simp [hdr]); simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, ← u1] at t1
+    simp only [NB] at hnb
+    obtain ⟨hcl2, hncs⟩ := hnb
+    rw [nbl_iff] at hncs
+    have hx2 : x.drop (c + 2) = serL cs ++ rest := by
+      have h0 : x.drop c = [6, u cs.length] ++ (serL cs ++ rest) := by rw [hx]; simp [Nd.ser, toU]
+      simpa using drop_shift h0
+    apply l_node hQ hI (v1 := v) (vt1 := u vs.length) (tt1 := u ts.length + 1) (c1 := u c + 2) (ok := 1)
+      (fun _ _ _ => by simp only [u29, tag0, t1]; rfl)
+    intro hv ht hb _
+    obtain ⟨hI1, -⟩ := hI.popT.push (by omega) 7 (u cs.length) 0
+    refine (lw_seq hC f ih cs Q bs vs ts (c + 2) rest b v _ 0 (fun c' hc' => ⟨?_, hncs c' hc'⟩) hcl2 hQ hx2 (by omega) hI1
+      ?_).cast2 rfl rfl (by simp [u1, uadd]) (by simp [u2, uadd])
+    · have := mem_serL_len hc'; simp [Nd.ser] at hf; omega
+    · refine hP.cast ?_ (by simp only [Nd.ser, List.length_cons]; omega)
+      simp [NumSpec.lw]
+  | call id as =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    have t1 := tag 1 (by simp [hdr]); simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, ← u1] at t1
+    have hnb0 := hnb
+    simp only [NB] at hnb
+    obtain ⟨hid, -, -⟩ := hnb
+    have hwd := wd_eq hC hid
+    have hwb : ws.getD id 1 < 2 ^ 32 := by
+      by_cases h : id < ws.length
+      · exact hC.wb id h
+      · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show ws.length ≤ id by omega)]
+    have hu := u23_ok 16777216 (ws.getD id 1) vs v hI.pv (by omega) (by omega)
+    generalize hR : u23 16777216 v (u vs.length) (u (ws.getD id 1)) = R at hu
+    obtain ⟨v1, vt1, ok⟩ := R
+    apply l_node hQ hI (v1 := v1) (vt1 := vt1) (tt1 := u ts.length) (c1 := u15 x (u c))
+      (ok := if u15 x (u c) == 0 then 0 else ok) (fun _ _ _ => by simp only [u29, tag0, t1, hwd, hR]; rfl)
+    intro hv ht hb hok
+    rcases u15_ok (by omega) hx hnb0 with h0 | ⟨h1, -⟩
+    · rw [h0] at hok; simp at hok
+    · rw [h1] at hok ⊢
+      have hok' : ok = 1 := by
+        have : (u (c + (Nd.call id as).ser.length) == 0) = false := by
+          rw [u0, ueq (by omega) (by omega)]; simp; omega
+        simpa [this] using hok
+      obtain ⟨p1, p2, p3⟩ := hu hok'
+      simp only at p1 p2 p3
+      refine (hP _ _ _ ⟨hI.pb, hI.lb, ?_, by omega, hI.pop, hI.lt, hI.sb⟩).cast2 rfl
+        (by rw [p2]; simp [NumSpec.lw, List.getD_eq_getElem?_getD]) rfl rfl
+      simpa [NumSpec.lw, List.map_replicate, w2] using p1
+  | prim pn as =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    apply l_skip0 hQ hxl hI hx hnb (fun _ _ _ => by simp only [u29, tag0]; rfl)
+    exact hP.cast (by simp [NumSpec.lw, w2]) rfl
+  | loop z st =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    apply l_skip0 hQ hxl hI hx hnb (fun _ _ _ => by simp only [u29, tag0]; rfl)
+    exact hP.cast (by simp [NumSpec.lw, w2]) rfl
+  | cont e1 =>
+    simp only [hdr, List.getD_cons_zero] at tag0
+    apply l_skip0 hQ hxl hI hx hnb (fun _ _ _ => by simp only [u29, tag0]; rfl)
+    exact hP.cast (by simp [NumSpec.lw, w2]) rfl
+
+theorem lw_all {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) : ∀ f, LN x d np ws f
+  | 0 => fun e _ _ _ _ _ _ _ _ _ hf => by have := ser_pos e; omega
+  | f + 1 => lw_node_succ hC f (lw_all hC f)
+
+end NumP
+
+/- [NumP4] `u31` / `u32` (lw and isL of a node), `u17` (spineLet), `u16` (leaves), `u33` (shapeOk). -/
 namespace NumP
 
 /-- reduce matches on constructors only -/

@@ -1,7 +1,6 @@
 /- Nano/Parser/NumSound: **the numeral check is sound**: `C.u10` (Nano/Parser/NumC.lean) accepts a serialized program
 only if `NumSpec.numOkP` holds, and then returns its input. -/
-import Nano.Parser.NumP26
-import Nano.Parser.NumP27
+import Nano.Parser.NumPDef
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)
