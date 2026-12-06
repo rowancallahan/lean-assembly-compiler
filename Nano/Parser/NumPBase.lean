@@ -2,7 +2,7 @@
 (one file for the former NumP0 … NumP1; each part keeps its header, marked [name].) -/
 import Nano.Parser.NumC
 import Nano.Parser.NumSpec
-import Nano.Ownership.OwnP0
+import Nano.Ownership.OwnPBase
 import Nano.Run.NdProgW
 
 /- [NumP0] basics for the soundness proof of the numeral check `C.u10` (Nano/Parser/NumC.lean) against

@@ -5,7 +5,7 @@
     written lies below Γ.length = nslots) once `nslots < 2^20` and the def count is < 2^64.  The parser does NOT bound nslots
     (nested pair lets double widths), so `nslots < 2^20` is a hypothesis (Gen gives nslots < 251).
 (3) `parsed_wfp : ParsesProgram ts p → Bnd p → WFP p`. -/
-import Nano.Ownership.OwnP26
+import Nano.Ownership.OwnPRoot
 import Nano.Parser.MainTyP
 namespace OwnWF
 open ParSpec OwnP OwnSpec NanoMain
