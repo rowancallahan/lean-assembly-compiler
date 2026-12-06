@@ -6,7 +6,7 @@
 | `Own.lean` | **code**: the ownership stage `o41` in the nano subset (was `C/Own`) |
 | `OwnSpec.lean` | spec `OwnSpec.Linear`: buffers are affine, borrowed only by `bsize`/`bget`/read-only params |
 | `OwnWF.lean`, `MainKeep.lean` | well-formedness and the "program kept" lemma |
-| `OwnP0` … `OwnP30` | the proof of the walk, split by case to stay under the module budget |
+| `OwnPBase`, `OwnPLoops`, `OwnPFrame`, `OwnPNode`, `OwnPRoot`, `OwnPProg` | the proof of the walk, by topic (the former `OwnP0` … `OwnP30`, marked `[OwnPn]` inside) |
 | `OwnStage.lean` | `own_stage`: o41 accepts ⇒ `Linear` |
 
 ## Role
