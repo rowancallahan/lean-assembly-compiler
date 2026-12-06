@@ -69,7 +69,7 @@ theorem lenX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} 
 
 /-- a frame slot is a work cell -/
 theorem slot_wok {KL : LayW} {hb E0 p nl k : Nat} {s : St} (L : Lay KL hb E0 p s) (O : FrameOK p nl s)
-    (h30 : hb ≤ (s.x 30).toNat) (room : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) (hk : k < nl) :
+    (h30 : hb ≤ (s.x 30).toNat) (h31 : (s.x 30).toNat ≤ (s.x 31).toNat) (hk : k < nl) :
     wok KL (CallProbe.slotAddr p k (s.x 8).toNat) := by
   have := L.top; have := L.a8; obtain ⟨o1, o2, o3⟩ := O
   unfold CallProbe.slotAddr
@@ -80,7 +80,7 @@ theorem local1X {KL : LayW} {C : List J} {pc p nl hb E0 k : Nat} {Inv : St → P
     (hI : InvOKH hb p Inv) (hp : p < 2 ^ 20) (hnl : nl < 251) (hk : k < nl) (hC : At C pc (localT 1 p k pc 1)) :
     EVHwS KL C pc 5 p nl Inv hb E0 (fun j => j = k) W 1 (leafS (fun env => env k)) :=
   leafX hI (fun env env' h => h k rfl) (fun s env _ hx0 hF hO room hpw L0 h30 => by
-    have hsw := slot_wok (k := k) L0 hO h30 room hk
+    have hsw := slot_wok (k := k) L0 hO h30 (by omega) hk
     obtain ⟨o1, o2, o3⟩ := hO
     have hv : CallProbe.slotAddr p k (s.x 8).toNat = slotAddr p (s.x 8).toNat k := slotAddr_eq (by omega) o2 hk
     have hkp : k < p ∨ 8 * (k - p + 1) ≤ (s.x 8).toNat := by omega

@@ -3,32 +3,6 @@ import Nano.Expr.Chk
 namespace ExprSpec
 open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 
-theorem eraseDups_len_le' {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
-    l.eraseDups.length ≤ l.length
-  | _, [], _ => by simp
-  | n + 1, a :: as, h => by
-    rw [List.eraseDups_cons]
-    have h1 := List.length_filter_le (fun b => !b == a) as
-    have h2 := eraseDups_len_le' n (as.filter fun b => !b == a) (by simp at h; omega)
-    simp; omega
-  | 0, _ :: _, h => by simp at h
-
-theorem nodup_of_eraseDups' {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
-    l.eraseDups.length = l.length → l.Nodup
-  | _, [], _, _ => List.nodup_nil
-  | 0, _ :: _, h, _ => by simp at h
-  | n + 1, a :: as, hn, h => by
-    rw [List.eraseDups_cons] at h
-    simp only [List.length_cons, Nat.add_right_cancel_iff] at h
-    have h1 := List.length_filter_le (fun b => !b == a) as
-    have h2 := eraseDups_len_le' n (as.filter fun b => !b == a) (by simp at hn; omega)
-    have hf : (as.filter fun b => !b == a).length = as.length := by omega
-    have hall : ∀ b ∈ as, (!b == a) = true := List.length_filter_eq_length_iff.mp hf
-    have hfe : as.filter (fun b => !b == a) = as := List.filter_eq_self.mpr hall
-    rw [hfe] at h
-    refine List.nodup_cons.mpr ⟨fun ha => ?_, nodup_of_eraseDups' n as (by simp at hn; omega) h⟩
-    have := hall a ha; simp at this
-
 /-- **`emitXs` runs exactly `chkText`'s steps**: what it accepts passes the slice check -/
 theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     chkText src o = true := by
@@ -83,7 +57,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rw [if_pos hly] at h
     have ho : o' = o := by cases h; rfl
     subst ho
-    have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups' _ _ (Nat.le_refl _) hdup
+    have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
     simp only [h1, h0, h2, hpd, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
     simp
   · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h

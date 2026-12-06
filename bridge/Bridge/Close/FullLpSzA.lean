@@ -38,7 +38,7 @@ theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
   have hmc : closeName n = true := by
     rcases hgn with h0 | ⟨y, hy, hny⟩ | h0 | h0
     · rw [h0]; exact closeName_of hD
-    · exact lpCtx_cl hc n (mem_recNames_map'.mpr ⟨y, hy, hny⟩)
+    · exact lpCtx_cl hc n (mem_recNames_map.mpr ⟨y, hy, hny⟩)
     · rw [h0]; exact closeName_of (progRoot_str hD _)
     · rw [h0]; exact closeName_of (progRoot_str hD _)
   rcases hn with hu | hf | ⟨j, hj1, hj2, hj⟩
@@ -60,7 +60,7 @@ theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
     rw [hmc] at this; cases this
   · have hjz : loopZPos ls Mo fi ≤ j ∧ j < loopZPos ls Mo fi + size z := ⟨hj1, hj2⟩
     have hj' : IsAt (trName e.1) j n := hj
-    obtain ⟨X, rfl, hX⟩ := isAtForm hj'
+    obtain ⟨X, rfl, hX⟩ := isAt_form hj'
     rcases hgn with h0 | ⟨y, hy, hny⟩ | h0 | h0
     · exact strNe2 _ _ _ h0
     · obtain ⟨t', ht', k, hk, hk'⟩ := lp_thm_names _ _ (List.mem_flatMap.mpr ⟨y, by simpa [lpSAux] using hy, hny⟩)

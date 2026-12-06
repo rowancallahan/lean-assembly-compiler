@@ -179,4 +179,7 @@ theorem auxEqs_ord (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name
     intro _
     simp [auxEqs, PW.nil]
 
+theorem mem_recNames_map {l : List RK} {n : Name} : n ∈ recNames (l.map RK.toG) ↔ ∃ y ∈ l, n ∈ gNames y.toG := by
+  simp only [recNames, List.flatMap_map, List.mem_flatMap]
+
 end Bridge.Close

@@ -92,13 +92,14 @@ theorem nmid_scr (hM : NMid X W K A s0 st q s) {d : Nat} (hd : d = 16 ∨ d = 17
   · rw [o]; simp only [setReg]
     rw [if_neg (by intro e; subst e; simp [armScratch] at hr; omega)]
 
-/-- a write of the register of J register `rd` (≠ x0, mapped), falling through -/
-theorem nmid_set (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapped rd = true) (h0 : rd ≠ 0) {v : UInt64}
+/-- `nmid_set` that also returns the observation -/
+theorem nmid_set' {q : Nat} (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapped rd = true) (h0 : rd ≠ 0) {v : UInt64}
     (hg : GoesK M X W s (setReg (M.observe s) (armReg rd) v)) :
-    ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st rd v) (q + 1) s' := by
+    ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st rd v) (q + 1) s' ∧
+      M.observe s' = setReg (M.observe s) (armReg rd) v := by
   obtain ⟨s', r, c, o, kp⟩ := hg
   refine ⟨s', r, nmid_regs hM c kp (by rw [o]; simp only [setReg]; rw [hM.pc, ofNat_add4]; congr 1)
-    (by rw [o]; rfl) (fun j hj0 h32 => ?_) (fun r' hr _ => ?_) ?_ ?_⟩
+    (by rw [o]; rfl) (fun j hj0 h32 => ?_) (fun r' hr _ => ?_) ?_ ?_, o⟩
   · rw [o]; simp only [setReg]
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, h0, CallProbe.upd]
@@ -108,6 +109,12 @@ theorem nmid_set (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapped rd = tru
     rw [if_neg (fun h => hr rd (by omega) (mapped_lt hrd) h.symm)]
   · simp [CallProbe.wr, h0, CallProbe.upd, hM.x0]; omega
   · simp [CallProbe.wr, h0]
+
+/-- a write of the register of J register `rd` (≠ x0, mapped), falling through -/
+theorem nmid_set (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapped rd = true) (h0 : rd ≠ 0) {v : UInt64}
+    (hg : GoesK M X W s (setReg (M.observe s) (armReg rd) v)) :
+    ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st rd v) (q + 1) s' :=
+  let ⟨s', r, m, _⟩ := nmid_set' hM hrd h0 hg; ⟨s', r, m⟩
 
 /-- a jump that changes no register, to word `q'` -/
 theorem nmid_jump (hM : NMid X W K A s0 st q s) {q' : Nat}

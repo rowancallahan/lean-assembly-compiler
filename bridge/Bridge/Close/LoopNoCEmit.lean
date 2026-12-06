@@ -1450,13 +1450,6 @@ theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s
     exact ⟨zx, sx, _, rfl, allC_mono hmono _ (emit_cq s _ _ _ _ hs')⟩
   · cases h
 
-theorem lamX_inj : ∀ (ps : List Ps) {a b : X}, lamX ps a = lamX ps b → a = b
-  | [], _, _, h => h
-  | p :: ps, a, b, h => by
-    have : X.lam (shTy (psSh p)) (lamX ps a) = X.lam (shTy (psSh p)) (lamX ps b) := h
-    injection this with _ h2
-    exact lamX_inj ps h2
-
 /-- **(B) for a loop def, after renaming**: the renamed successor body has every occurrence of the renamed own name in
 self-call form. Remaining hypothesis: `hnc` (no `.call` in the successor body to a def of the loop's own name; the
 parser only resolves calls to EARLIER defs, `TyDef`/`pDefs_ok`) and `hne` (own name is not `instDecidableEqBool`) -/

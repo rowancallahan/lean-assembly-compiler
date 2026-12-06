@@ -198,4 +198,11 @@ names `Ev` reads, and `ProgCk` holds of the renamed program -/
 def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
   (renDom o).all (fun n => !builtins.contains n) && ProgCk0 K kf (renameProg o)
 
+theorem lamX_inj : ∀ (ps : List Ps) {a b : X}, lamX ps a = lamX ps b → a = b
+  | [], _, _, h => h
+  | p :: ps, a, b, h => by
+    have : X.lam (shTy (psSh p)) (lamX ps a) = X.lam (shTy (psSh p)) (lamX ps b) := h
+    injection this with _ h2
+    exact lamX_inj ps h2
+
 end Bridge.Close

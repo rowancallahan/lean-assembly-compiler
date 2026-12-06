@@ -56,7 +56,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
       · exact absurd (reserved_prim (hres _ (lookup_mem hlk))) hn
     obtain ⟨bx', hv', hn⟩ := emitDef_plain_noNC hD2 (hD2 _ _ e1) hP hl e3
     rw [hv] at hv'
-    rw [← lamX_inj' _ hv'] at hn
+    rw [← lamX_inj _ hv'] at hn
     have := noNC_renX hD _ hn
     rw [hbody] at this
     simp [noNC, outside] at this
@@ -64,7 +64,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
       Classical.byContradiction fun hc => hl (fun z s hb => hc ⟨z, s, hb⟩)
     obtain ⟨zx, sx, k, hv', hself⟩ := e4 z' s' hb
     rw [hv] at hv'
-    have hbx := lamX_inj' _ hv'
+    have hbx := lamX_inj _ hv'
     subst hbx
     simp only [ExprSpec.apps, List.foldl, renX, renN_fix hD (n := "Nat.casesOn") (by decide), renX_shTy hD] at hbody
     simp only [X.app.injEq, X.c.injEq, X.lam.injEq, X.bv.injEq, true_and] at hbody

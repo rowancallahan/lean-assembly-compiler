@@ -487,22 +487,6 @@ theorem bindSlots_inpInv : ∀ (g : List (List (List Nat) × TyR)) (u : Bool) (s
     | cons y l => simp [List.any_replicate]
 
 
-theorem findD_snoc' (l : List DefR) (d : DefR) (x : List Nat) :
-    findD (l ++ [d]) x = if d.name = x then some l.length else findD l x := by
-  unfold findD
-  rw [List.reverse_append]
-  simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append]
-  rw [List.findIdx?_cons]
-  by_cases hd : d.name = x
-  · simp [hd]
-  · simp only [hd, beq_iff_eq, if_false, Option.map_map]
-    simp only [List.length_append, List.length_singleton]
-    cases hf : List.findIdx? (fun d => d.name == x) l.reverse with
-    | none => simp
-    | some i =>
-      have := (List.findIdx?_eq_some_iff_getElem.mp hf).1
-      simp at this ⊢; omega
-
 theorem findDef_snoc (l : List DefI) (d : DefI) (x : List Nat) :
     findDef (l ++ [d]) x = (findDef l x).or (if d.name = x then some (l.length, d) else none) := by
   unfold findDef
@@ -520,7 +504,7 @@ theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : D
   have hfr' : findDef dis cur.name = none := by
     have := hf cur.name; rw [hfr] at this; cases h : findDef dis cur.name <;> simp_all
   refine ⟨by simp [hl], fun x => ?_, fun x j d' h => ?_⟩
-  · rw [findDef_snoc, findD_snoc', hn]
+  · rw [findDef_snoc, findD_snoc, hn]
     by_cases hx : cur.name = x
     · subst hx; simp [hfr', hl]
     · rw [← hf x]; cases findDef dis x <;> simp [hx]

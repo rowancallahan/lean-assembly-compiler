@@ -1365,4 +1365,30 @@ theorem eval_emit {ds : List DefI} {ks ws : List Nat} {p : List DefA} {st : Sd} 
     (hs : Sem κ p inp = .ok out) : Ev (progOf o) [.l inp] (.app (.c "m" []) (.bv 0)) (.l out) :=
   eval_emitL he hnd hin hm hmn hmp hmr hs
 
+theorem eraseDups_len_le {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
+    l.eraseDups.length ≤ l.length
+  | _, [], _ => by simp
+  | n + 1, a :: as, h => by
+    rw [List.eraseDups_cons]
+    have h1 := List.length_filter_le (fun b => !b == a) as
+    have h2 := eraseDups_len_le n (as.filter fun b => !b == a) (by simp at h; omega)
+    simp; omega
+  | 0, _ :: _, h => by simp at h
+
+theorem nodup_of_eraseDups {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
+    l.eraseDups.length = l.length → l.Nodup
+  | _, [], _, _ => List.nodup_nil
+  | 0, _ :: _, h, _ => by simp at h
+  | n + 1, a :: as, hn, h => by
+    rw [List.eraseDups_cons] at h
+    simp only [List.length_cons, Nat.add_right_cancel_iff] at h
+    have h1 := List.length_filter_le (fun b => !b == a) as
+    have h2 := eraseDups_len_le n (as.filter fun b => !b == a) (by simp at hn; omega)
+    have hf : (as.filter fun b => !b == a).length = as.length := by omega
+    have hall : ∀ b ∈ as, (!b == a) = true := List.length_filter_eq_length_iff.mp hf
+    have hfe : as.filter (fun b => !b == a) = as := List.filter_eq_self.mpr hall
+    rw [hfe] at h
+    refine List.nodup_cons.mpr ⟨fun ha => ?_, nodup_of_eraseDups n as (by simp at hn; omega) h⟩
+    have := hall a ha; simp at this
+
 end ExprSpec

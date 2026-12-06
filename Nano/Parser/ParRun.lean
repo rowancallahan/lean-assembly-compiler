@@ -145,6 +145,29 @@ theorem findB_mem {bs : List Bd} {x bd} (h : findB bs x = some bd) : bd ∈ bs :
 def findD (ds : List DefR) (x : List Nat) : Option Nat :=
   (ds.reverse.findIdx? fun d => d.name == x).map fun i => ds.length - 1 - i
 
+theorem findD_lt {l : List DefR} {x j} (h : findD l x = some j) : j < l.length := by
+  unfold findD at h
+  cases h' : (l.reverse.findIdx? fun d => d.name == x) with
+  | none => simp [h'] at h
+  | some i => simp [h'] at h; have := List.findIdx?_eq_some_iff_findIdx_eq.mp h'; simp at this; omega
+
+/-- B's def lookup on a list extended by one row -/
+theorem findD_snoc (l : List DefR) (d : DefR) (x : List Nat) :
+    findD (l ++ [d]) x = if d.name = x then some l.length else findD l x := by
+  unfold findD
+  rw [List.reverse_append]
+  simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append]
+  rw [List.findIdx?_cons]
+  by_cases hd : d.name = x
+  · simp [hd]
+  · simp only [hd, beq_iff_eq, if_false, Option.map_map]
+    simp only [List.length_append, List.length_singleton]
+    cases hf : List.findIdx? (fun d => d.name == x) l.reverse with
+    | none => simp
+    | some i =>
+      have := (List.findIdx?_eq_some_iff_getElem.mp hf).1
+      simp at this ⊢; omega
+
 /-- the row table as `v104` sees it: finished rows and the current one (index `defs.length`) -/
 def rows (st : St) : List DefR := st.defs ++ [st.cur]
 

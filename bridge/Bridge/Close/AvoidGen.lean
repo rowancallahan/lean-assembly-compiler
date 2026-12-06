@@ -127,9 +127,6 @@ theorem dd_split : ∀ (F acc P : List RK) (x : RK) (ys : List RK), acc.length �
         subst this
         exact ⟨[], F, rfl, fun y hy => by simp at hy⟩
 
-theorem mem_recNames_map {l : List RK} {n : Name} : n ∈ recNames (l.map RK.toG) ↔ ∃ y ∈ l, n ∈ gNames y.toG := by
-  simp only [recNames, List.flatMap_map, List.mem_flatMap]
-
 theorem recNames_app (P S : List (List Ent)) : recNames (P ++ S) = recNames P ++ recNames S := by
   simp [recNames, List.flatMap_append]
 

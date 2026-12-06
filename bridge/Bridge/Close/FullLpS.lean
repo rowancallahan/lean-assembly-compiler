@@ -47,13 +47,6 @@ theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List 
       · cases h
 
 
-theorem lamX_inj' : ∀ (ps : List Ps) {a b : X}, lamX ps a = lamX ps b → a = b
-  | [], _, _, h => h
-  | p :: ps, a, b, h => by
-    have : X.lam (shTy (psSh p)) (lamX ps a) = X.lam (shTy (psSh p)) (lamX ps b) := h
-    injection this with _ h2
-    exact lamX_inj' ps h2
-
 theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX di.params (shTy di.res) ∧ e0.2.2 = lamX di.params bx ∧
       EngineLam.wfk di.params.length (tr bx) = true ∧
@@ -92,13 +85,13 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
   by_cases hl : ∀ z s, b ≠ .loop z s
   · obtain ⟨bx', hv', hn⟩ := emitDef_plain_noNC hD (hD _ _ e1) hP hl e3
     rw [hv] at hv'
-    exact .inl (by rw [lamX_inj' _ hv']; exact hn)
+    exact .inl (by rw [lamX_inj _ hv']; exact hn)
   · obtain ⟨z, s, hb⟩ : ∃ z s, b = .loop z s := 
       Classical.byContradiction fun hc => hl (fun z s hb => hc ⟨z, s, hb⟩)
     subst hb
     obtain ⟨zx, sx, hv', hz, hs⟩ := emitDef_noFuel e3 (e4 z s rfl).2
     rw [hv] at hv'
-    have := lamX_inj' _ hv'
+    have := lamX_inj _ hv'
     rw [hbl] at this hz hs
     exact .inr ⟨zx, sx, this, hz, hs⟩
 

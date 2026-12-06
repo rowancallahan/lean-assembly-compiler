@@ -35,7 +35,7 @@ theorem lpCtx_cl {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
   have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
   have hD := hD_ren hdot e he
   intro n hn
-  obtain ⟨y, hy, hny⟩ := mem_recNames_map'.mp hn
+  obtain ⟨y, hy, hny⟩ := mem_recNames_map.mp hn
   obtain ⟨t, ht, hty⟩ := List.mem_filterMap.mp hy
   have hpre := thmRK_pre _ kf _ _ _ _ (List.mem_reverse.mp ht) hty n hny
   obtain ⟨r, hr, hcr⟩ := hD
