@@ -12,10 +12,24 @@ Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RIS
 * The ~20:1 proof:code ratio is acceptable: organize rather than shrink aggressively.
 * No big design changes now.
 * Build speed (owner, 2026-12-06): no build-time optimizing yet. Use judgment: a slowdown is fine if the feature really needs it (even up to 2x), not if it comes from something careless. Check in with the owner at about 10% slower than the previous green.
+* Structure over size (owner, 2026-12-06): prefer changes that make the next feature cheaper (fewer places to touch) even if line count stays the same or grows a little.
 
 LATER:
 * A reusable proof-by-enumeration gadget and a shared simulation/refinement framework (see Testing/notes/ABSTRACT_SURVEY.md when it lands).
 * Grow nano's features and use them in the parser to shrink the self-hosting proof, keeping self-hosting at every step.
+* x86-64 backend proved against Kraken (owner, 2026-12-06): third final backend; plan in X86_PLAN.md (branch keep_round1_x86).
+
+## LANE (owner, 2026-12-06)
+nano's own lane:
+* (a) a strict Lean subset whose meaning is Lean's (con-leche `Denotes` link);
+* (b) source text through a proven lexer / layout / parser;
+* (c) the self-hosting fixpoint;
+* (d) vendor ISA models: Sail RISC-V, DeepMind ARM, and planned x86-64 on Kraken.
+
+Not competing with Lean FRO work (the owner is in contact with J. Breitner). Before starting a feature, check whether
+con-agua (github.com/leanprover/con-agua, Apache-2.0: language L, verified L→x86 compiler on Kraken; records, tiered
+arrays, counted loops, inlining, bounds-check elimination) or con-ron already has it. Reuse the idea; if code is copied,
+attribute it (file header: source repo, commit sha, Apache-2.0 notice).
 
 ## CONSOLIDATION PHASE (owner, 2026-12-03): STOP adding, cut down first
 The project expanded too far. Until the owner says otherwise:
