@@ -1,4 +1,5 @@
 /- Nano/Parser/NumP23: the machine's marking rounds compute `marked`. -/
+import Nano.Parser.NumP21
 import Nano.Parser.NumP22
 namespace NumP
 open C ParSpec OwnP

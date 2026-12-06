@@ -1,4 +1,6 @@
 /- Nano/Parser/NumP21: the class check's group loops (`u51`, `u55`, `u56`, `u58`) over the groups buffer `encG X`. -/
+import Nano.Parser.NumP13
+import Nano.Parser.NumP14
 import Nano.Parser.NumP20
 namespace NumP
 open C ParSpec OwnP

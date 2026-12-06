@@ -1,4 +1,5 @@
 /- Nano/Parser/NumP12: COL at a loop, a tuple, a prim, a call. -/
+import Nano.Parser.NumP9
 import Nano.Parser.NumP11
 namespace NumP
 open C ParSpec OwnP

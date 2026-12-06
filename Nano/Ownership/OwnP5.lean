@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnP5: entry pushes: `o6` (one entry), `o27` (= `OwnSpec.locE`), `o20` (a callee's result kinds). -/
-import Nano.Ownership.OwnP4
+import Nano.Ownership.OwnP3
 namespace OwnP
 open C OwnSpec
 

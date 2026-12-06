@@ -1,6 +1,6 @@
 /- Nano/Parser/NumP22: `marked` (membership, one round at a time; invariant under permutation of the groups) and the
 marking buffers of the machine's rounds. -/
-import Nano.Parser.NumP21
+import Nano.Parser.NumP0
 namespace NumP
 open C ParSpec OwnP
 

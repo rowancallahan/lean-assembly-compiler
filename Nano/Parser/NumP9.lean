@@ -1,5 +1,5 @@
 /- Nano/Parser/NumP9: COLSEQ over a list of nodes (pair, prim, call arguments). -/
-import Nano.Parser.NumP8
+import Nano.Parser.NumP7
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

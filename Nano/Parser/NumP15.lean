@@ -1,4 +1,6 @@
 /- Nano/Parser/NumP15: COL at fuel f + 1 from the four statements at fuel f. -/
+import Nano.Parser.NumP8
+import Nano.Parser.NumP13
 import Nano.Parser.NumP14
 namespace NumP
 open C ParSpec OwnP

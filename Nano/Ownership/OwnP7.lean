@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnP7: branch join (`o25`, `o28` = `OwnSpec.join`) and the `let` check (`o26`). -/
-import Nano.Ownership.OwnP6
+import Nano.Ownership.OwnP5
 namespace OwnP
 open C OwnSpec
 

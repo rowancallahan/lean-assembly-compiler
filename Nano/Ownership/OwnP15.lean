@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnP15: BIN node = `OwnSpec.chk` (its operands as the argument list `[a, b]`). -/
-import Nano.Ownership.OwnP14
+import Nano.Ownership.OwnP13
 namespace OwnP
 open C OwnSpec ParSpec
 

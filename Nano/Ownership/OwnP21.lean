@@ -1,4 +1,6 @@
 /- Nano/Ownership/OwnP21: LOOP below a frame is an error; every well-formed node simulates `OwnSpec.chk`. -/
+import Nano.Ownership.OwnP14
+import Nano.Ownership.OwnP18
 import Nano.Ownership.OwnP20
 namespace OwnP
 open C OwnSpec ParSpec

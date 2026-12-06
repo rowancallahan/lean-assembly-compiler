@@ -1,4 +1,6 @@
 /- Nano/Parser/NumP18: LETG (`letG`) and LPSEQ (a tuple value's fields). -/
+import Nano.Parser.NumP15
+import Nano.Parser.NumP16
 import Nano.Parser.NumP17
 namespace NumP
 open C ParSpec OwnP

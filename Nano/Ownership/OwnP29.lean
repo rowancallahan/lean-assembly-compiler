@@ -1,4 +1,5 @@
 /- Nano/Ownership/OwnP29: `o42` (the verify flags buffer: clamped kinds read from inference's f, then zero flags). -/
+import Nano.Ownership.OwnP26
 import Nano.Ownership.OwnP28
 namespace OwnP
 open C OwnSpec ParSpec

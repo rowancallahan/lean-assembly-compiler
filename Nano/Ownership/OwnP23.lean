@@ -1,5 +1,6 @@
 /- Nano/Ownership/OwnP23: `o15` does not read register 5 (the done flag). -/
-import Nano.Ownership.OwnP22
+import Nano.Ownership.OwnP0
+import Nano.Ownership.OwnSpec
 namespace OwnP
 open C OwnSpec ParSpec
 

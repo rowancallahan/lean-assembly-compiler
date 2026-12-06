@@ -1,6 +1,7 @@
 /- Nano/Ownership/OwnP25: the def body at the root (no frames): a plain body is a node; a LOOP body pushes the loop
 frame and walks its arms from fresh flags = `OwnSpec.defOk`'s body result. -/
-import Nano.Ownership.OwnP24
+import Nano.Ownership.OwnP21
+import Nano.Ownership.OwnP22
 namespace OwnP
 open C OwnSpec ParSpec
 

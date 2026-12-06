@@ -1,7 +1,8 @@
 /- Nano/Parser/NumP27: the late-slot check (`NumSpec.lateOk`): `u73` scans a body node by node (`u77`) in pre-order;
 at a let it marks the slots (`u75`, `u76`: 1 late, 2 literal-only), at a shift it checks the left operand (`u84`); the
 mark of a value is a scan of its operand-tree leaves (`u82`). -/
-import Nano.Parser.NumP26
+import Nano.Parser.NumP20
+import Nano.Parser.NumP25
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

@@ -1,4 +1,5 @@
 /- Nano/Ownership/OwnP12: finish of PAIR (strip), CALL (callee result kinds), PRIM (`rk`), CONTINUE (nothing). -/
+import Nano.Ownership.OwnP10
 import Nano.Ownership.OwnP11
 namespace OwnP
 open C OwnSpec ParSpec

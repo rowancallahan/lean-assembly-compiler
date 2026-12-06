@@ -1,4 +1,6 @@
 /- Nano/Parser/NumP26: one def: `u48` accepts only if `numOkD` holds. -/
+import Nano.Parser.NumP19
+import Nano.Parser.NumP24
 import Nano.Parser.NumP25
 namespace NumP
 open C ParSpec OwnP

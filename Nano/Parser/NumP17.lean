@@ -1,5 +1,6 @@
 /- Nano/Parser/NumP17: CMP (`cmpG`: a comparison's operands). -/
-import Nano.Parser.NumP16
+import Nano.Parser.NumP13
+import Nano.Parser.NumP14
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

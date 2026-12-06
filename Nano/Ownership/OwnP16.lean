@@ -1,6 +1,7 @@
 /- Nano/Ownership/OwnP16: the IF / LET / LOOP frame steps that are not argument-list steps: plain finish (pop),
 IF condition end + flag snapshot, IF after the then-branch (transfer, swap), after the else-branch (transfer, or, join). -/
-import Nano.Ownership.OwnP15
+import Nano.Ownership.OwnP6
+import Nano.Ownership.OwnP11
 namespace OwnP
 open C OwnSpec ParSpec
 

@@ -1,6 +1,7 @@
 /- Nano/Ownership/OwnP27: buffer loops of the def level: `o37` (append a range), `o40` (pad), `o22` mode 5 (clamp
 kinds to ≤ 2). -/
-import Nano.Ownership.OwnP26
+import Nano.Ownership.OwnP0
+import Nano.Ownership.OwnSpec
 namespace OwnP
 open C OwnSpec ParSpec
 

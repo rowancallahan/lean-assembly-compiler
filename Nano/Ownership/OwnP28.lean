@@ -1,4 +1,5 @@
 /- Nano/Ownership/OwnP28: the def table across defs: `t[c]` = offset `a ≥ 4096` of `[npw, nres, U, P, R]`. -/
+import Nano.Ownership.OwnP1
 import Nano.Ownership.OwnP27
 namespace OwnP
 open C OwnSpec ParSpec

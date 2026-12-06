@@ -2,8 +2,8 @@
 lemmas for its registers and frames.  Abstract state `AS`: cursor, frames (bottom first), dead flags, value entries,
 IF snapshots, phase; per-def context `WCx`: AST, def table, callee param / result kinds, slot kinds, npw.
 `RS` = registers + frames in `s`; `RF` = kinds | flags | snapshots in `f`; `RV` = entries in `v`; `RT` = def table. -/
-import Nano.Ownership.OwnP0
 import Nano.Ownership.OwnSpec
+import Nano.Ownership.OwnP0
 namespace OwnP
 open C
 

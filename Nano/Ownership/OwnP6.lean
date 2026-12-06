@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnP6: the flag-region loop `o22` (c = 0 copy, 1 swap, 2 or, 3 zero) on lists, then on `RF`. -/
-import Nano.Ownership.OwnP5
+import Nano.Ownership.OwnP1
 namespace OwnP
 open C OwnSpec
 

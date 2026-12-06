@@ -1,5 +1,5 @@
 /- Nano/Parser/NumP25: bounds on the spec's groups (demands below 3, slots below 2^33). -/
-import Nano.Parser.NumP24
+import Nano.Parser.NumP18
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

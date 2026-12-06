@@ -1,4 +1,5 @@
 /- Nano/Parser/NumP6: the main machine's tasks that do not read the tree: CLOSE, POPM, BINDM, COLSEQ, COLAT. -/
+import Nano.Parser.NumP4
 import Nano.Parser.NumP5
 namespace NumP
 open C ParSpec OwnP

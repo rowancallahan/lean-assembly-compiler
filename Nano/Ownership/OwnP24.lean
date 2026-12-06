@@ -1,6 +1,6 @@
 /- Nano/Ownership/OwnP24: the walk loop `o34` (fuel) against `Reach`: a run that ends without the error flag went
 through the `Reach` target; a finished body (no frames, phase 1) stops with the done flag. -/
-import Nano.Ownership.OwnP23
+import Nano.Ownership.OwnP22
 namespace OwnP
 open C OwnSpec ParSpec
 

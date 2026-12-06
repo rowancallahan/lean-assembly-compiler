@@ -1,4 +1,6 @@
 /- Nano/Ownership/OwnP26: one verify walk `o35 … 0` of a def body = `defOk`'s body result. -/
+import Nano.Ownership.OwnP23
+import Nano.Ownership.OwnP24
 import Nano.Ownership.OwnP25
 namespace OwnP
 open C OwnSpec ParSpec

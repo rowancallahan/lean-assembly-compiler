@@ -1,6 +1,6 @@
 /- Nano/Parser/NumP5: the main machine `u40`: its invariant and the tasks that do not read the tree (CLOSE, POPM, BINDM,
 COLSEQ, COLAT). -/
-import Nano.Parser.NumP4
+import Nano.Parser.NumP1
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

@@ -1,6 +1,6 @@
 /- Nano/Ownership/OwnP8: runs of the walk (`Reach`: finitely many `o30` steps, never stopped before, then P or the
 error flag) and the phase-0 steps (start a node). -/
-import Nano.Ownership.OwnP7
+import Nano.Ownership.OwnP5
 namespace OwnP
 open C OwnSpec ParSpec
 

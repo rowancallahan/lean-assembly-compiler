@@ -1,5 +1,5 @@
 /- Nano/Parser/NumP14: COL at an if and at a let. -/
-import Nano.Parser.NumP13
+import Nano.Parser.NumP12
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

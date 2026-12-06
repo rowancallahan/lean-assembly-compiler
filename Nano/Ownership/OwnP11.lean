@@ -1,6 +1,8 @@
 /- Nano/Ownership/OwnP11: frame pop and the finish of an argument-list frame (BIN 3, PAIR 6, CALL 8, PRIM 9,
 CONTINUE 11): `fin`, then the node's result entries, pop, phase 1. -/
-import Nano.Ownership.OwnP10
+import Nano.Ownership.OwnP4
+import Nano.Ownership.OwnP7
+import Nano.Ownership.OwnP9
 namespace OwnP
 open C OwnSpec ParSpec
 

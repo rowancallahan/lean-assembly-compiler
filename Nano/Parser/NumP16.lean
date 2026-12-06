@@ -1,5 +1,5 @@
 /- Nano/Parser/NumP16: LIT (`litG`: the slots and the arithmetic flag of a literal-only expression). -/
-import Nano.Parser.NumP15
+import Nano.Parser.NumP12
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

@@ -1,4 +1,5 @@
 /- Nano/Parser/NumP13: COL at an operator node (shift; operator tree). -/
+import Nano.Parser.NumP10
 import Nano.Parser.NumP12
 namespace NumP
 open C ParSpec OwnP

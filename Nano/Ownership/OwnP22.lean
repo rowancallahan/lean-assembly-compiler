@@ -1,6 +1,6 @@
 /- Nano/Ownership/OwnP22: the root LOOP frame (tag 10): each arm starts from fresh flags; after the zero arm its
 entries are transferred; after the step arm its entries are transferred and joined with the zero arm's. -/
-import Nano.Ownership.OwnP21
+import Nano.Ownership.OwnP17
 namespace OwnP
 open C OwnSpec ParSpec
 

@@ -1,5 +1,5 @@
 /- Nano/Parser/NumP20: the class check's slot loops (`u52`, `u53`, `u54`, `u59`) and `u57`. -/
-import Nano.Parser.NumP19
+import Nano.Parser.NumP1
 namespace NumP
 open C ParSpec OwnP
 

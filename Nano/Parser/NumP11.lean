@@ -1,5 +1,5 @@
 /- Nano/Parser/NumP11: COL at a node that is not literal-only: the dispatch to `u42`, the simple tags. -/
-import Nano.Parser.NumP10
+import Nano.Parser.NumP7
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)

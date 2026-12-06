@@ -1,6 +1,6 @@
 /- Nano/Ownership/OwnP19: LET frame steps (after the value: transfer + slot check; after the body: transfer) and the
 LOOP arm steps (transfer, join). -/
-import Nano.Ownership.OwnP18
+import Nano.Ownership.OwnP17
 namespace OwnP
 open C OwnSpec ParSpec
 
