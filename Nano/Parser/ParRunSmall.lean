@@ -3,6 +3,7 @@ the next slot `nx`, the parameter width `npw` and every shape the machine stores
 type register, the current row's result / params, the defs' results, pending `tyPair` frames) are below 2^20, so Par1's
 64-bit width and slot cells equal ParRun's `Nat`s (Layer 3 uses it to match Par1's cap checks). -/
 import Nano.Parser.ParRunCInv
+import Nano.Base.Enum
 namespace ParRun
 open ParSpec
 
@@ -47,68 +48,94 @@ theorem pair_small {v : RN} {n : Nat} {l r : Sh} (hv : v.sh = some (.p l r)) (hc
 
 theorem fresh_small (x : List Nat) : (DefR.fresh x).npw = 0 ∧ cw (DefR.fresh x).res = 1 ∧ (DefR.fresh x).params = [] := ⟨rfl, rfl, rfl⟩
 
+/-- the frames in four groups: `small_step` is proved per group (`small_step_0` … `small_step_3`), so that Lean elaborates
+the groups in parallel -/
+def Frame.grp : Frame → Fin 4
+  | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd ..
+  | .parenClose => 0
+  | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .shiftNum .. | .letPairX ..
+  | .letPairY .. | .stash .. => 1
+  | .letPairSemi .. | .mkCont .. | .argName | .defs | .tyAtom | .tyCross | .tyPair .. | .binders | .group .. | .assign .. | .plainBody
+  | .afterColon => 2
+  | _ => 3
+
+set_option hygiene false in
+/-- `small_step` for one frame (the goal after `cases f`) -/
+macro "small_frame" : tactic => `(tactic| (
+    simp only [stepF] at h <;> (repeat' split at h) <;>
+      first
+      | (cases h; done)
+      | (first
+         | (obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h; cases he
+            first | (have e := mkNode_eqS hm; subst e) | (have e := locOf_eqS hm; subst e))
+         | (obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h; cases he
+            obtain ⟨st1, h1', h2'⟩ := Option.bind_eq_some_iff.mp hm
+            have e2 := mkNode_eqS h2'; subst e2
+            split at h1'
+            · cases h1'
+            · have e1 := mkNode_eqS h1'; subst e1
+            · have e1 := mkNode_eqS h1'; subst e1)
+         | (obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h; cases he
+            obtain ⟨st1, h1', h2'⟩ := Option.bind_eq_some_iff.mp hm
+            have e2 := mkNode_eqS h2'; subst e2
+            have e1 := mkNode_eqS h1'; subst e1)
+         | cases h)
+        refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (try dsimp only [leaf]) <;>
+          (try simp only [List.forall_mem_cons, List.forall_mem_append, List.forall_mem_nil, List.nil_append, List.cons_append,
+            RN.sh_mk, cw_some, Sh.width, primRes_w, List.drop_zero, fresh_small, and_true, true_and]) <;>
+          (try simp only [List.mem_cons, List.mem_append, Frame.tyPair.injEq, reduceCtorEq, false_or, or_false,
+            List.not_mem_nil, false_imp_iff, implies_true, and_true, cw_none]) <;>
+          first
+          | assumption
+          | omega
+          | trivial
+          | exact h6' _
+          | exact fun b hb => h7 b (List.mem_of_mem_take hb)
+          | (intro _ hf; exact hf.elim)
+          | exact ⟨by decide, h6' _⟩
+          | exact ⟨by decide, h6⟩
+          | exact ⟨by omega, h6' _⟩
+          | exact ⟨h7 _ (findB_mem ‹_›), h6⟩
+          | exact ⟨rows_small h8 h4 ‹_›, h6' _⟩
+          | exact ⟨rows_small h8 h4 ‹_›, h6⟩
+          | exact ⟨h6 _ (by rw [‹st.vals = _›]; simp), h6' _⟩
+          | exact ty_small h3 ‹_›
+          | exact ⟨h7, by omega⟩
+          | exact ⟨h7, ty_small h3 ‹_›⟩
+          | exact ⟨h5, ty_small h3 ‹_›⟩
+          | exact ⟨h5, by decide⟩
+          | exact ⟨h7, by decide⟩
+          | exact ⟨h7, pair_small ‹_› ‹_›⟩
+          | exact ⟨h7, h5 _ (List.mem_of_getElem? ‹_›)⟩
+          | exact ⟨h8 _ (List.mem_of_getElem? ‹_›), h6⟩
+          | (intro l hl; rcases hl with rfl | hl
+             · exact ty_small h3 ‹_›
+             · exact h9' l hl)
+          | (intro b hb; rcases List.mem_or_eq_of_mem_set hb with hb | rfl
+             · exact h7 b hb
+             · exact ty_small h3 ‹_›)
+          | skip
+      | skip))
+
+enum_lemmas G over [0, 1, 2, 3] in
 set_option maxHeartbeats 1000000 in
-theorem small_step {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame} (hi : Small (f :: fs, st))
+theorem small_step_G {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame} (hf : f.grp = G) (hi : Small (f :: fs, st))
     (h : stepF f st = some (k, st')) : Small (k ++ fs, st') := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hi
   dsimp only at h1 h2 h3 h4 h5 h6 h7 h8 h9
   simp only [List.mem_cons] at h9
   have h9' : ∀ l, Frame.tyPair l ∈ fs → l.width < 2 ^ 20 := fun l hl => h9 l (Or.inr hl)
   have h6' : ∀ n, ∀ v ∈ st.vals.drop n, cw v.sh < 2 ^ 20 := fun n v hv => h6 v (List.mem_of_mem_drop hv)
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
-    first
-    | (cases h; done)
-    | (first
-       | (obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h; cases he
-          first | (have e := mkNode_eqS hm; subst e) | (have e := locOf_eqS hm; subst e))
-       | (obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h; cases he
-          obtain ⟨st1, h1', h2'⟩ := Option.bind_eq_some_iff.mp hm
-          have e2 := mkNode_eqS h2'; subst e2
-          split at h1'
-          · cases h1'
-          · have e1 := mkNode_eqS h1'; subst e1
-          · have e1 := mkNode_eqS h1'; subst e1)
-       | (obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h; cases he
-          obtain ⟨st1, h1', h2'⟩ := Option.bind_eq_some_iff.mp hm
-          have e2 := mkNode_eqS h2'; subst e2
-          have e1 := mkNode_eqS h1'; subst e1)
-       | cases h)
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (try dsimp only [leaf]) <;>
-        (try simp only [List.forall_mem_cons, List.forall_mem_append, List.forall_mem_nil, List.nil_append, List.cons_append,
-          RN.sh_mk, cw_some, Sh.width, primRes_w, List.drop_zero, fresh_small, and_true, true_and]) <;>
-        (try simp only [List.mem_cons, List.mem_append, Frame.tyPair.injEq, reduceCtorEq, false_or, or_false,
-          List.not_mem_nil, false_imp_iff, implies_true, and_true, cw_none]) <;>
-        first
-        | assumption
-        | omega
-        | trivial
-        | exact h6' _
-        | exact fun b hb => h7 b (List.mem_of_mem_take hb)
-        | (intro _ hf; exact hf.elim)
-        | exact ⟨by decide, h6' _⟩
-        | exact ⟨by decide, h6⟩
-        | exact ⟨by omega, h6' _⟩
-        | exact ⟨h7 _ (findB_mem ‹_›), h6⟩
-        | exact ⟨rows_small h8 h4 ‹_›, h6' _⟩
-        | exact ⟨rows_small h8 h4 ‹_›, h6⟩
-        | exact ⟨h6 _ (by rw [‹st.vals = _›]; simp), h6' _⟩
-        | exact ty_small h3 ‹_›
-        | exact ⟨h7, by omega⟩
-        | exact ⟨h7, ty_small h3 ‹_›⟩
-        | exact ⟨h5, ty_small h3 ‹_›⟩
-        | exact ⟨h5, by decide⟩
-        | exact ⟨h7, by decide⟩
-        | exact ⟨h7, pair_small ‹_› ‹_›⟩
-        | exact ⟨h7, h5 _ (List.mem_of_getElem? ‹_›)⟩
-        | exact ⟨h8 _ (List.mem_of_getElem? ‹_›), h6⟩
-        | (intro l hl; rcases hl with rfl | hl
-           · exact ty_small h3 ‹_›
-           · exact h9' l hl)
-        | (intro b hb; rcases List.mem_or_eq_of_mem_set hb with hb | rfl
-           · exact h7 b hb
-           · exact ty_small h3 ‹_›)
-        | skip
-    | skip
+  cases f <;> first | (cases hf; done) | small_frame
+
+theorem small_step {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame} (hi : Small (f :: fs, st))
+    (h : stepF f st = some (k, st')) : Small (k ++ fs, st') := by
+  generalize hf : f.grp = i
+  enum_cases i
+  · exact small_step_0 hf hi h
+  · exact small_step_1 hf hi h
+  · exact small_step_2 hf hi h
+  · exact small_step_3 hf hi h
 
 theorem stepS_small {c d : List Frame × St} (hs : stepS c = some d) (hi : Small c) : Small d := by
   obtain ⟨fs, st⟩ := c
