@@ -1,0 +1,13 @@
+# Phase-1 feasibility probe: nano's AArch64 forms on Kraken's AArch64 semantics (Testing/notes/ARM_KRAKEN_PLAN.md).
+# Kraken (github.com/AeneasVerif/kraken, MIT) @ 120924f9, NOT vendored: clone next to the repo, at /home/user/deps/kraken.
+# Only Kraken's semantic closure (Kraken.AArch64.Semantics/OmniSemantics, 8 modules) is built; it builds UNMODIFIED on
+# 4.35.0-rc3 (the parser's Kraken.SyntaxAffixed does not: nightly-only `mkMarkdownDocComment`, not imported here).
+name = "kraken-probe"
+defaultTargets = ["KProbe"]
+
+[[require]]
+name = "Kraken"
+path = "../../../deps/kraken"
+
+[[lean_lib]]
+name = "KProbe"
