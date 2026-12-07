@@ -8,7 +8,9 @@ Flags and xmm registers are not observable, so a compare and its conditional jum
 D1 division block (xmm spills, a 64-iteration loop) is one fact (`div`).
 The model-bound instance is `X86K.x86Sem : X86Sem x86K X86Executable X86Writable` (Kraken). -/
 import Nano.Run.A64Sem
+import Spec.X86.Kraken
 import X86K.JX86
+set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
 
@@ -16,7 +18,7 @@ open Proven.Top JT
 def bs (w : Buf) : List UInt8 := w.map UInt64.toUInt8
 
 /-- the bytes `B` are stored at address `a` -/
-def BytesAt (o : MachineState) (a : Nat) (B : List UInt8) : Prop :=
+def BytesAt (o : Proven.Top.MachineState) (a : Nat) (B : List UInt8) : Prop :=
   ∀ k (h : k < B.length), o.memory (UInt64.ofNat (a + k)) = some B[k]
 
 /-- the sign extension of the low 32 bits of `f` (an x86 imm32 / disp32 field) -/
@@ -24,15 +26,15 @@ def sx (f : UInt64) : UInt64 :=
   if f.toNat % 2 ^ 32 < 2 ^ 31 then UInt64.ofNat (f.toNat % 2 ^ 32) else UInt64.ofNat (f.toNat % 2 ^ 32 + (2 ^ 64 - 2 ^ 32))
 
 /-- `o` after a block of `n` bytes that writes register `d` with `v` -/
-def setRegX (o : MachineState) (n d : Nat) (v : UInt64) : MachineState :=
+def setRegX (o : Proven.Top.MachineState) (n d : Nat) (v : UInt64) : Proven.Top.MachineState :=
   ⟨o.programCounter + n.toUInt64, fun r => if r = d then v else o.register r, o.memory⟩
 
 /-- `o` after a jump to `t` that writes register `d` with `v` -/
-def jumpSet (o : MachineState) (d : Nat) (v t : UInt64) : MachineState :=
+def jumpSet (o : Proven.Top.MachineState) (d : Nat) (v t : UInt64) : Proven.Top.MachineState :=
   ⟨t, fun r => if r = d then v else o.register r, o.memory⟩
 
 /-- `o` after a block of `n` bytes that stores the `w` low bytes of `v` at `a` (little-endian) -/
-def storeX (o : MachineState) (n a w : Nat) (v : UInt64) : MachineState :=
+def storeX (o : Proven.Top.MachineState) (n a w : Nat) (v : UInt64) : Proven.Top.MachineState :=
   ⟨o.programCounter + n.toUInt64, o.register,
     fun u => if a ≤ u.toNat ∧ u.toNat < a + w then some (cbyte v (u.toNat - a)) else o.memory u⟩
 

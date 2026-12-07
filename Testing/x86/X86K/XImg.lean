@@ -9,6 +9,7 @@ import X86K.XSem
 import Nano.Run.GTarget
 import Nano.Run.NatEnc
 import Nano.Run.JNorm
+set_option autoImplicit false
 namespace X86K
 open Proven.Top JT SimW CallProbe
 
