@@ -112,6 +112,7 @@ s_x86() {
   ( cd Main && $L build X86K )
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
+  python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }

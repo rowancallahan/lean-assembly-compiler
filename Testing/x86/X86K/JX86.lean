@@ -100,13 +100,8 @@ def e119 (p : UInt64) : UInt64 :=
   if p == 1 then 1 else if p == 2 then 1 else if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else 0
 /-- 1 iff the jump target i + x lies in [0, n] -/
 def e127 (n i x : UInt64) : UInt64 := if n < i + x then 0 else 1
-/-- **the length of the block of the J instruction at i (0: rejected)** -/
-def e120 (c : Buf) (n i : UInt64) : UInt64 :=
-  let k := e20 c n i;
-  let g := e21 c i;
-  let b := e22 c i;
-  let x := e23 c i;
-  let p := e24 c i;
+/-- the length of the block of J instruction (kind k, fields g b x, ALU op p) at i of n, 0: rejected -/
+def e140 (n i k g b x p : UInt64) : UInt64 :=
   if k == 1 then (if e102 g == 1 then (if b == 0 then 7 else if e102 b == 1 then 8 else 0) else 0)
   else if k == 2 then e102 g * e102 b * 7
   else if k == 3 then e102 g * e102 b * 7
@@ -133,17 +128,12 @@ def e120 (c : Buf) (n i : UInt64) : UInt64 :=
 def e128 (k : UInt64) : UInt64 := if k == 9 then 4 else if k == 10 then 5 else if k == 11 then 2 else 3
 /-- the offset of J pc t (z: the offset table) -/
 def e129 (z : Buf) (t : UInt64) : UInt64 := bget z t
-/-- **the bytes of the block of the J instruction at i** (z: the offset table, valid instruction) -/
-def e121 (c : Buf) (n : UInt64) (z : Buf) (o : Buf) (i : UInt64) : Buf :=
-  let k := e20 c n i;
-  let g := e21 c i;
-  let b := e22 c i;
-  let x := e23 c i;
+/-- the bytes of the block of J instruction (kind k, fields g b x, ALU op p) at i (z: the offset table) -/
+def e141 (z o : Buf) (i k g b x p : UInt64) : Buf :=
   let t1 := e101 g;
   let t2 := e101 b;
   let t3 := e101 x;
   let h := e129 z i;
-  let p := e24 c i;
   if k == 1 then (if b == 0 then e112 o 199 0 t1 x else e107 o 141 t1 t2 x)
   else if k == 2 then e113 (e106 o 137 t2 t1) 4 t1 x
   else if k == 3 then e113 (e106 o 137 t2 t1) 5 t1 x
@@ -170,6 +160,11 @@ def e121 (c : Buf) (n : UInt64) (z : Buf) (o : Buf) (i : UInt64) : Buf :=
     (if g == 0 then e103 (bpush o 233) (e129 z (i + x) - (h + 5))
      else e135 o t1 (e129 z (i + x) - (h + 12)))
   else e116 o t2
+
+/-- **the length of the block of the J instruction at i (0: rejected)**, through the accessor layer -/
+def e120 (c : Buf) (n i : UInt64) : UInt64 := e140 n i (e20 c n i) (e21 c i) (e22 c i) (e23 c i) (e24 c i)
+/-- **the bytes of the block of the J instruction at i**, through the accessor layer -/
+def e121 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : Buf := e141 z o i (e20 c n i) (e21 c i) (e22 c i) (e23 c i) (e24 c i)
 
 /-! ## the two passes -/
 /-- **pass 1**: the offset table from J pc i (z holds the offsets of 0..i); EMPTY on reject -/

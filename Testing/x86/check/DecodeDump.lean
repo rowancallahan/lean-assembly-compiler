@@ -40,6 +40,10 @@ def opd {w} (sz : String) : Operand w → String
   | .regOrMem x => rm sz x
   | .imm c => cst c
 
+def xmmS : AvxReg .W128 → String
+  | .xmm .mm0 => "xmm0" | .xmm .mm1 => "xmm1" | .xmm .mm2 => "xmm2" | .xmm .mm3 => "xmm3"
+  | .xmm .mm4 => "xmm4" | .xmm .mm5 => "xmm5" | .xmm .mm6 => "xmm6" | .xmm .mm7 => "xmm7" | _ => "?xmm"
+
 def show1 (pc : Int) (d : X86Dec) : String :=
   match d.instr with
   | .regular _ .W64 op =>
@@ -64,11 +68,24 @@ def show1 (pc : Int) (d : X86Dec) : String :=
     | .jmp (.reg r) => "jmp " ++ regS r
     | _ => "?op"
   | .regular _ .W8 (.mov a b) => "mov " ++ rm "byte" a ++ "," ++ opd "byte" b
+  | .avx _ .W128 (.vmovIn .W64 k (.reg r)) => "vmovq " ++ xmmS k ++ "," ++ regS r
+  | .avx _ .W128 (.vmovOut .W64 (.reg r) k) => "vmovq " ++ regS r ++ "," ++ xmmS k
   | _ => "?instr"
 
 def hexByte (s : String) : UInt8 := (String.toNat? ("0x" ++ s)).getD 0 |>.toUInt8
 
+/-- linear walk over a whole image: decode at pc, print "<pc> <length> <form>", go on after the instruction -/
+partial def walk (bs : ByteArray) (pc : Nat) (acc : Array String) : Array String :=
+  if pc ≥ bs.size then acc else
+  match x86Decode (Int64.ofNat pc) ((List.range (min 16 (bs.size - pc))).map fun i => bs.get! (pc + i)) with
+  | none => acc.push (toString pc ++ " UNDECODABLE")
+  | some d => walk bs (pc + d.length) (acc.push (toString pc ++ " " ++ toString d.length ++ " " ++ show1 pc d))
+
 def main : IO Unit := do
+  if let some img ← IO.getEnv "X86_IMG" then
+    let bs ← IO.FS.readBinFile img
+    for l in walk bs 0 #[] do IO.println l
+    return
   let path ← IO.getEnv "X86_HEX"
   let mut_ ← IO.getEnv "X86_MUT"   -- mutation mode: every line at pc 0, print "<length> <form>"
   let lines ← IO.FS.lines (path.getD "x86.hex")

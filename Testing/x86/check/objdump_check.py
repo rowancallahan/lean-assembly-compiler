@@ -43,6 +43,10 @@ def forms(pc):
     out.append(([rex(1, a, 0), 0x8D, 0x05 | ((a & 7) << 3)] + le32(d), "lea %s,[rip+%d]" % (R[a], d)))
     out.append(([rex(1, 0, a), 0x81, 0xF8 | (a & 7)] + le32(i), "cmp %s,%d" % (R[a], i)))
     out.append(([rex(1, 0, a), 0xF7, 0xD8 | (a & 7)], "neg %s" % R[a]))
+    k = rnd.randrange(8)
+    out.append(([0xC4, 0xE1 if a < 8 else 0xC1, 0xF9, 0x6E, 0xC0 | (k << 3) | (a & 7)], "vmovq xmm%d,%s" % (k, R[a])))
+    out.append(([0xC4, 0xE1 if a < 8 else 0xC1, 0xF9, 0x7E, 0xC0 | (k << 3) | (a & 7)], "vmovq %s,xmm%d" % (R[a], k)))
+    out.append(([rex(1, 0, b), 0xC7, 0x84, 0x20 | (b & 7)] + le32(d) + le32(i), "mov qword [%s+%d],%d" % (R[b], d, i)))
     q = rnd.choice([0, 1, -1, 2**63 - 1, -2**63, rnd.randrange(-2**63, 2**63)])
     out.append(([rex(1, 0, a), 0xB8 | (a & 7)] + list((q & (2**64 - 1)).to_bytes(8, "little")), "mov %s,%d" % (R[a], q)))
     res, p = [], pc
@@ -110,7 +114,7 @@ def main():
     # objdump decodes from the same bytes, with the same length (the decoder may reject more than objdump, never accept
     # something else)
     muts = []
-    for bs, _ in items[: 25 * min(N, 30)]:
+    for bs, _ in items[: 28 * min(N, 30)]:
         for _ in range(3):
             m = list(bs); k = rnd.randrange(min(4, len(m))); m[k] ^= 1 << rnd.randrange(8); muts.append(m)
     with tempfile.TemporaryDirectory() as td:

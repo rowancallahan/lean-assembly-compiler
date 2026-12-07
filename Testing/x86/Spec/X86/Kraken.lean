@@ -35,7 +35,8 @@ def x86Reg (n : Nat) : Reg64 :=
   | 8 => .r8 | 9 => .r9 | 10 => .r10 | 11 => .r11 | 12 => .r12 | 13 => .r13 | 14 => .r14 | _ => .r15
 
 /-- x86-64: link r15, input rdi/rsi, work rdx, work top rsp (nano's stack pointer), output r8; result rdi (status) and
-rsi (output length); kept: rbx, rsp, rbp, r12, r13, r14 (SysV callee-saved, less the link register) -/
+rsi (output length); kept: rbx, rsp.  (Nano's J code keeps 16 registers live, so every GPR holds one: the other SysV
+callee-saved registers rbp, r12–r14 are J registers the code writes, and the host's trampoline saves them.) -/
 def x86Mapping : RegisterMapping where
   returnAddress := 15
   inputAddress := 7
@@ -45,7 +46,7 @@ def x86Mapping : RegisterMapping where
   outputAddress := 8
   status := 7
   outputLength := 6
-  kept := [3, 4, 5, 12, 13, 14]
+  kept := [3, 4]
 
 /-! ## the decoder (fixed-length forms only) -/
 
@@ -63,6 +64,12 @@ def x86Cond (n : Nat) : CondCode :=
   match n with
   | 0 => .o | 1 => .no | 2 => .c | 3 => .nc | 4 => .z | 5 => .nz | 6 => .be | 7 => .a
   | 8 => .s | 9 => .ns | 10 => .p | 11 => .np | 12 => .l | 13 => .ge | 14 => .le | _ => .g
+
+/-- the xmm register of number `n` (0–7) -/
+def x86Xmm (n : Nat) : AvxReg .W128 :=
+  match n with
+  | 0 => .xmm .mm0 | 1 => .xmm .mm1 | 2 => .xmm .mm2 | 3 => .xmm .mm3 | 4 => .xmm .mm4 | 5 => .xmm .mm5
+  | 6 => .xmm .mm6 | _ => .xmm .mm7
 
 /-- a decoded instruction: Kraken's instruction, its byte length, and the absolute target of a `jcc` (its label) -/
 structure X86Dec where
@@ -90,6 +97,15 @@ def x86Decode (pc : Int64) : List UInt8 → Option X86Dec
     if 0x80 ≤ c ∧ c ≤ 0x8F then
       some ⟨.regular .W64 .W64 (.jcc (x86Cond (c - 0x80).toNat) "t"), 6, pc + 6 + x86Imm32 r0 r1 r2 r3⟩
     else none
+  -- vmovq xmm0–7, r64 (VEX.128.66.0F.W1 6E /r) / vmovq r64, xmm0–7 (VEX.128.66.0F.W1 7E /r), register forms
+  | 0xC4 :: v1 :: v2 :: op :: m :: _ =>
+    if v1 &&& 0xDF = 0xC1 ∧ v2 = 0xF9 ∧ m &&& 0xC0 = 0xC0 then
+      let g : Reg .W64 := x86R64 ((1 - ((v1 >>> 5) &&& 1).toNat) * 8 + (m &&& 7).toNat)
+      let k := x86Xmm ((m >>> 3) &&& 7).toNat
+      if op = 0x6E then some ⟨.avx .W64 .W128 (.vmovIn .W64 k (.reg g)), 5, 0⟩
+      else if op = 0x7E then some ⟨.avx .W64 .W128 (.vmovOut .W64 (.reg g) k), 5, 0⟩
+      else none
+    else none
   -- jmp rel32
   | 0xE9 :: r0 :: r1 :: r2 :: r3 :: _ =>
     x86W (.jmp (.rel (.int64 (x86Imm32 r0 r1 r2 r3)))) 5
@@ -113,9 +129,16 @@ def x86Decode (pc : Int64) : List UInt8 → Option X86Dec
         x86W (.imul (some (.reg dst)) (.reg dst) (.reg (x86R64 (b + (m &&& 7).toNat)))) 4
       else none
     -- mov r/m64, imm32 (register form, sign-extended)
-    | 0xC7 :: m :: i0 :: i1 :: i2 :: i3 :: _ =>
+    | 0xC7 :: m :: i0 :: i1 :: i2 :: i3 :: rest' =>
       if w = 1 ∧ x = 0 ∧ r = 0 ∧ m &&& 0xF8 = 0xC0 then
         x86W (.mov (.reg (x86R64 (b + (m &&& 7).toNat))) (.imm (.int64 (x86Imm32 i0 i1 i2 i3)))) 7
+      -- mov qword [base + disp32], imm32 (sign-extended): here i0 is the SIB byte, i1 i2 i3 :: rest' the displacement
+      -- and the immediate
+      else if w = 1 ∧ x = 0 ∧ r = 0 ∧ m = 0x84 ∧ i0 &&& 0xF8 = 0x20 then
+        match rest' with
+        | d3 :: j0 :: j1 :: j2 :: j3 :: _ =>
+          x86W (.mov (.mem (x86Mem (b + (i0 &&& 7).toNat) (x86Imm32 i1 i2 i3 d3))) (.imm (.int64 (x86Imm32 j0 j1 j2 j3)))) 12
+        | _ => none
       else none
     -- shl / shr r64, imm8
     | 0xC1 :: m :: i :: _ =>
