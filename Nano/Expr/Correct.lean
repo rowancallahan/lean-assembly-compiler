@@ -320,7 +320,7 @@ theorem bin_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) 
     · obtain ⟨x, y, z, hx, hy, hz, he⟩ := key _ hws; cases he
       refine ⟨.w z, .uw, rfl, ?_, .uw z⟩
       op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;>
-        (simp only [binop, Except.ok.injEq] at hz; subst hz; exact Ev.bin rfl hx hy)
+        (simp [binop] at hz; subst hz; exact Ev.bin rfl hx hy)
     · obtain ⟨x, y, z, -, -, -, he⟩ := key _ hws; cases he
   · cases he
 
