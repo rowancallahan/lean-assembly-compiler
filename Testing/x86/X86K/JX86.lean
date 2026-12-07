@@ -167,13 +167,13 @@ def e120 (c : Buf) (n i : UInt64) : UInt64 := e140 n i (e20 c n i) (e21 c i) (e2
 def e121 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : Buf := e141 z o i (e20 c n i) (e21 c i) (e22 c i) (e23 c i) (e24 c i)
 
 /-! ## the two passes -/
-/-- **pass 1**: the offset table from J pc i (z holds the offsets of 0..i); EMPTY on reject -/
+/-- **pass 1**: the offset table from J pc i (z holds the offsets of 0..i); EMPTY on reject.  A block's length is the
+size of its bytes emitted with an empty table (the table only changes jump offsets, never lengths). -/
 def e122 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, c, n, i, z => bnew
   | k + 1, c, n, i, z =>
     if i < n then
-      let y := e120 c n i;
-      if y == 0 then bnew else e122 k c n (i + 1) (bpush z (bget z i + y))
+      if e120 c n i == 0 then bnew else e122 k c n (i + 1) (bpush z (bget z i + bsize (e121 c n bnew bnew i)))
     else if bget z n < 1073741824 then z else bnew
 /-- **pass 2**: the bytes of the blocks from J pc i -/
 def e123 : Nat → Buf → UInt64 → Buf → UInt64 → Buf → Buf
