@@ -69,4 +69,25 @@ theorem load_some1 (m : DataMem) (a : BitVec 64) (y : UInt8) (h : m[a]? = some y
   have e : a + BitVec.ofNat 64 0 = a := by simp
   simp [Std.ExtHashMap.get?_eq_getElem?, e, h, Int.ofBytes]
 
+theorem toBytes1 (v : UInt64) : Int.toBytes 1 (v.toBitVec.extractLsb' 0 8).toInt = [cbyte v 0] := by
+  have hx := BitVec.toInt_eq_toNat_cond (v.toBitVec.extractLsb' 0 8)
+  simp only [Int.toBytes, Int.take, List.cons.injEq, and_true]
+  apply UInt8.toNat_inj.1
+  simp only [cbyte, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.toUInt8, UInt8.toNat_ofNat]
+  simp only [BitVec.extractLsb'_toNat, UInt64.toNat_toBitVec] at hx
+  split at hx <;> rw [hx] <;> simp <;> omega
+
+theorem store1_get (m : DataMem) (a p : BitVec 64) (v : UInt64) :
+    (Mem.storeInt m a 1 (v.toBitVec.extractLsb' 0 8).toInt)[p]? =
+      if (p - a).toNat < 1 then some (cbyte v (p - a).toNat) else m[p]? := by
+  unfold Mem.storeInt Mem.storeBytes
+  show (m ∪ (Int.toBytes 1 (v.toBitVec.extractLsb' 0 8).toInt).At a)[p]? = _
+  rw [Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by simp [Int.toBytes_length]), toBytes1]
+  split
+  · rename_i h
+    have e : (p - a).toNat = 0 := by omega
+    simp [e]
+  · rename_i h
+    rw [List.getElem?_eq_none (by simp only [List.length_cons, List.length_nil]; omega)]; simp
+
 end X86K
