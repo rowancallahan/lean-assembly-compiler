@@ -643,7 +643,7 @@ theorem blk_rem (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
     rw [o3]; simp [setReg, aluV]
   rw [q16', M3.x a (by omega) (mapped_lt ha)] at g3
   have ev : ∀ z, aluV 2 (st.x a) (0 + st.x a / st.x b * st.x b) z = CallProbe.aluf 10 (st.x a) (st.x b) := by
-    intro z; simp only [aluV, CallProbe.aluf]; simp only [show (2 : Nat) ≠ 1 by decide, if_false, if_true]
+    intro z; simp only [aluV, CallProbe.aluf, OpTab.row]
     rw [rem_eq]; simp
   rw [ev] at g3
   obtain ⟨s4, r4, M4⟩ := mid_set M3 hrd hd g3

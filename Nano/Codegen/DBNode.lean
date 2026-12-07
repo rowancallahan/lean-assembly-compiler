@@ -44,7 +44,7 @@ theorem nb_ty (p : Nat) {D : List Sig} : ∀ {Γ S n ks}, TyN D Γ S n ks → Γ
     (S.isSome → 1 ≤ p) → n.ser.length < 2 ^ 32 → PAr n → NB p n
   | _, _, _, _, .const, _, _, _, _, _ => by simp [NB]
   | _, _, _, _, .loc hk, hΓ, _, _, _, _ => by simp only [NB]; have := hk.1; omega
-  | _, _, _, _, .bin _ o2 ha hb, hΓ, hD, _, hs, hp => by
+  | _, _, _, _, .bin _ ha hb, hΓ, hD, _, hs, hp => by
     simp only [Nd.ser, List.length_cons, List.length_append] at hs; simp only [PAr] at hp
     exact ⟨by omega, nb_ty p ha hΓ hD (by simp) (by omega) hp.1, nb_ty p hb hΓ hD (by simp) (by omega) hp.2⟩
   | _, _, _, _, .ite hc ha hb ht he, hΓ, hD, hS, hs, hp => by
