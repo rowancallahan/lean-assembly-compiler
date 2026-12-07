@@ -61,7 +61,7 @@ private theorem memW_len (st : Bool) (t n : Nat) (off : Int) : (NTm.memW st t n 
 private theorem aluC_ok (op : Nat) : aluC op < 2 ^ 32 ∧ aluC op % 2 ^ 10 = 0 ∧ aluC op / 2 ^ 16 % 32 = 0 := by
   rcases OpTab.row_cases op with h | h
   · op_cases h <;> decide
-  · simp only [aluC, h, OpTab.bad, Option.getD]; exact ⟨by omega, by omega, by omega⟩
+  · simp only [aluC, h, OpTab.bad, Option.getD]; exact ⟨by decide, by decide, by decide⟩
 
 private theorem e66_iu (B : JArmBits) (z : Int) (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63) :
     e66 (iu z) = z.toNat.toUInt64 := by

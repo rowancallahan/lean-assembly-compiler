@@ -444,9 +444,7 @@ theorem n_mul {d n m : Nat} (hA : A[q]? = some (ArmEnc.movz 17 0))
 omit S hM hB in
 /-- divu's value from ARM's `udiv` (x / 0 = 0): `x / y + (y / y − 1)` -/
 theorem div_eq (a b : UInt64) : a / b + (b / b - 1) = CallProbe.aluf 9 a b := by
-  simp only [CallProbe.aluf, show (9 : Nat) ≠ 1 by decide, show (9 : Nat) ≠ 2 by decide, show (9 : Nat) ≠ 3 by decide,
-    show (9 : Nat) ≠ 4 by decide, show (9 : Nat) ≠ 5 by decide, show (9 : Nat) ≠ 6 by decide,
-    show (9 : Nat) ≠ 7 by decide, if_false, if_true]
+  simp only [CallProbe.aluf, OpTab.row]
   by_cases h : b = 0
   · subst h; simp
   · rw [if_neg h]
@@ -483,7 +481,7 @@ theorem n_div {d n m : Nat} (hA0 : A[q]? = some (ArmEnc.rr (ArmEnc.aluC 9) 16 (a
   have v16 : (M.observe s3).register 16 = st.x n / st.x m := by rw [o3, o2, o1]; simp [setReg, aluV]
   have v17 : (M.observe s3).register 17 = st.x m / st.x m - 1 := by rw [o3, o2]; simp [setReg, aluV]
   rw [v16, v17] at g3
-  simp only [aluV, if_true] at g3
+  simp only [aluV, OpTab.row] at g3
   rw [div_eq] at g3
   obtain ⟨s4, r4, N4⟩ := nmid_set N3 hd h0 g3
   exact ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), N4⟩
@@ -514,7 +512,7 @@ theorem n_rem {d n m : Nat} (hA0 : A[q]? = some (ArmEnc.rr (ArmEnc.aluC 9) 16 (a
   have v16 : (M.observe s3).register 16 = 0 + st.x n / st.x m * st.x m := by
     rw [o3, o2, o1]; simp [setReg, aluV]
   rw [N3.x n (by omega) (mapped_lt hn), v16] at g3
-  simp only [aluV, show (2 : Nat) ≠ 1 by decide, if_false, if_true, rem_eq] at g3
+  simp only [aluV, OpTab.row, rem_eq] at g3
   have e : st.x n % st.x m = CallProbe.aluf 10 (st.x n) (st.x m) := by simp [CallProbe.aluf]
   rw [e] at g3
   obtain ⟨s4, r4, N4⟩ := nmid_set N3 hd h0 g3
