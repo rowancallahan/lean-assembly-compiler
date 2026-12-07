@@ -1,0 +1,55 @@
+# x86-64 VERSION of Main/lakefile.toml (use: `lake -f lakefile-x86.toml --packages=lake-packages-x86.json build X86K`;
+# setup in Testing/x86/README.md). Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT) is cloned next to the
+# repo (deps/kraken), NOT vendored, never edited. Nothing here is in the root build: the x86 sources live under
+# Testing/x86 (as the ARM-only sources live under Arm/apc), and only this lakefile builds them.
+name = "nano-main"
+defaultTargets = ["X86K"]
+# share con-leche's build with the bridge package (same rev, same toolchain)
+packagesDir = "../bridge/.lake/packages"
+
+[[require]]
+name = "con-leche"
+git = "https://github.com/dwijayuda/con-leche"
+rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+
+# Kraken (x86-64 semantics), next to the repo
+[[require]]
+name = "Kraken"
+path = "../../deps/kraken"
+
+# the PROPOSED Spec file Spec/X86/Kraken.lean (pending owner review), kept at Testing/x86/Spec/X86/Kraken.lean: moving
+# it into Spec/ is a pure rename. NanoSrc below lists the Spec modules by name (the root lakefile's list) instead of
+# `Spec.+`, which would claim Spec.X86.Kraken for ../Spec.
+[[lean_lib]]
+name = "X86Spec"
+srcDir = "../Testing/x86"
+globs = ["Spec.X86.+"]
+
+# nano's sources (one copy): the entry closure and the Expr modules the bridge imports
+[[lean_lib]]
+name = "NanoSrc"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = ".."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.Alloc", "Spec.ArrCode", "Spec.Code", "Spec.Encode", "Spec.Implements1", "Spec.Loader", "Spec.Machines", "Spec.Riscv", "Spec.RiscvMachine", "Spec.Top", "Spec.Tree", "Spec.Ty"]
+
+# the bridge's sources
+[[lean_lib]]
+name = "BridgeSrc"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+# the Kraken-bound x86 proofs (Testing/x86/X86K)
+[[lean_lib]]
+name = "X86K"
+srcDir = "../Testing/x86"
+globs = ["X86K.+"]
+
+# the generic joint theorem (Main/Joint.lean) and the x86 headline (Main/JointCloseX86.lean)
+[[lean_lib]]
+name = "Joint"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "."
+roots = ["Joint", "JointCloseX86"]
