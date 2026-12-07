@@ -6,6 +6,7 @@ result on top and writes only below its frame or into its own argument slots.  S
 t6 is exactly below the result, the result words are the body's, and EVERY cell at or above the caller's
 pre-argument stack pointer (the live value and the caller's frame) is unchanged; s0 and the return pc are restored.
 Registers: ra 1, t0 5, s0 8, a4 14, a5 15, t5 30 (heap top), t6 31 (expression stack). -/
+import Nano.Base.OpTab
 namespace CallProbe
 
 inductive J where
@@ -73,20 +74,14 @@ def upd {α} (f : Nat → α) (k : Nat) (v : α) : Nat → α := fun i => if i =
 def wr (s : St) (r : Nat) (v : UInt64) : St := if r = 0 then s else { s with x := upd s.x r v }
 def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
 
-def aluf (op : Nat) (a b : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b
-  else if op = 9 then (if b = 0 then 0 - 1 else a / b) else if op = 10 then a % b else a ^^^ b
-/-- BIN's value as its template computes it: op 9 is `divu` plus the zero guard (A4), i.e. Lean's `/` -/
-def binR (op : Nat) (a b : UInt64) : UInt64 := if op = 9 then a / b else aluf op a b
+/-- J's `.alu op` value (= the RISC-V instruction's): the table's `alu` column (Nano/Base/OpTab) -/
+def aluf (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).alu a b
+/-- BIN's value as its template computes it: Lean's (the table's `lean` column; op 9 is `divu` plus the zero guard, A4) -/
+def binR (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).lean a b
 /-- the zero guard: `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` gives Lean's `/` (t1/t1 is 1, or all ones
 when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all-ones into 0) -/
 theorem guard_div (a b : UInt64) : aluf 1 (aluf 9 a b) (aluf 7 (aluf 9 b b) (aluf 9 b b)) = a / b := by
-  simp only [aluf, show (9 : Nat) ≠ 1 by decide, show (9 : Nat) ≠ 2 by decide, show (9 : Nat) ≠ 3 by decide,
-    show (9 : Nat) ≠ 4 by decide, show (9 : Nat) ≠ 5 by decide, show (9 : Nat) ≠ 6 by decide,
-    show (9 : Nat) ≠ 7 by decide, show (7 : Nat) ≠ 1 by decide, show (7 : Nat) ≠ 2 by decide,
-    show (7 : Nat) ≠ 3 by decide, show (7 : Nat) ≠ 4 by decide, show (7 : Nat) ≠ 5 by decide,
-    show (7 : Nat) ≠ 6 by decide, if_false, if_true]
+  simp only [aluf, OpTab.row]
   by_cases h : b = 0
   · subst h; rw [if_pos rfl, if_pos rfl, UInt64.div_zero]; decide
   · rw [if_neg h, if_neg h]

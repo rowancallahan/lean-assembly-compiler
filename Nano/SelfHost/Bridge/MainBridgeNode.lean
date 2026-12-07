@@ -175,15 +175,14 @@ theorem word_of {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)
       simp only [VR] at vr
       exact ⟨x, rfl, by rw [e1, vr]⟩
 
-theorem binop_binR (op : Nat) (x y : UInt64) (h1 : 1 ≤ op) (h2 : op ≤ 10) : binop op x y = .ok (CallProbe.binR op x y) := by
-  unfold binop CallProbe.binR CallProbe.aluf
-  rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp_all <;> omega
+theorem binop_binR (op : Nat) (x y : UInt64) (hop : OpTab.OpOk op) : binop op x y = .ok (CallProbe.binR op x y) := by
+  simp [binop, CallProbe.binR, hop]
 
 theorem node_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (op : Nat) (a b : ParSpec.Nd)
     (iha : NodeOK cx K oc D a) (ihb : NodeOK cx K oc D b) : NodeOK cx K oc D (ParSpec.Nd.bin op a b) := by
   intro hC hK2 Γ ks F F' es env ew σ sp H vs H' hT hc hE hA h8 hhb hr hs
   cases hT with
-  | bin o1 o2 ta tb =>
+  | bin o1 ta tb =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨a0, hca, b0, hcb, y, hy, he⟩ := hc
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
@@ -212,7 +211,7 @@ theorem node_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
     obtain ⟨⟨r, Hr⟩, hr, hre⟩ := hfin
     simp only [Option.some.injEq, Prod.mk.injEq] at hr hre; obtain ⟨rfl, rfl⟩ := hr; obtain ⟨rfl, rfl⟩ := hre
     have hev : ev cx (ParSpec.Nd.bin op a b) env = .ok (.inl [.w (CallProbe.binR op x1 x2)]) := by
-      simp [ev, eva, evb, val, binop_binR op x1 x2 o1 o2, bind, Except.bind, pure, Except.pure]
+      simp [ev, eva, evb, val, binop_binR op x1 x2 o1, bind, Except.bind, pure, Except.pure]
     rw [y1]
     refine ⟨σ2, _, hev, hA2, ?_, hE2, Ch.trans hCh1 hCh2 hM1 hM2, hM1.trans hM2, h82, hb2, ?_, ?_, hG1.trans hG2⟩
     · simp [ResI, VR]
@@ -397,7 +396,7 @@ theorem chk_len {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ S e 
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
       have := congrArg List.length hk.2; have := hk.1; simp at *; simp [OwnSpec.locE]; omega
     · cases h
-  | _, _, _, _, .bin _ _ _ _, _, F, F', es, h => by
+  | _, _, _, _, .bin _ _ _, _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨_, _, _, _, _, _, he⟩ := h; simp only [Prod.mk.injEq] at he; obtain ⟨-, rfl⟩ := he; rfl
   | _, _, _, _, .ite _ _ _ ht he', hS, F, F', es, h => by
@@ -676,7 +675,7 @@ theorem sigop_val {cx : Ctx} {D : List Sig} {σ : AH} {Kk : List Nat} {F : List 
     (hw : ∀ e ∈ OwnSpec.locE Kk s 1, e = 0 ∨ (4 ≤ e ∧ e % 4 = 0)) :
     ev cx (ParSpec.Nd.bin 1 (.loc s 1) (.const u)) env = .ok (.inl [.w (ew s + u)]) := by
   cases ta with
-  | bin _ _ tl tc =>
+  | bin _ tl tc =>
     cases tl with
     | loc hk =>
       have hk1 := hk.1

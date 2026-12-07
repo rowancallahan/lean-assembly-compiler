@@ -139,18 +139,23 @@ theorem pushA_len (tgt q r : Nat) : (pushA tgt q r).length = 4 := rfl
 def constT (tgt q : Nat) (v : UInt64) : List J := liT 5 v ++ pushA tgt (q + (liT 5 v).length) 5
 
 /-! ## BIN (g30 + g31): pop two (t1 := top, t0 := below), t6 += 8, t0 := t0 op t1, store over the new top -/
-/-- A4: op 9 (`divu`) is followed by the zero guard `divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` (`guard_div`) -/
-def binG (op : Nat) : List J := if op = 9 then [.alu 9 6 6 6, .alu 7 6 6 6, .alu 1 5 5 6] else []
+/-- A4: a guarded op (the table's `guard` column: op 9, `divu`) is followed by the zero guard
+`divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` (`guard_div`) -/
+def binG (op : Nat) : List J := if (OpTab.row op).guard then [.alu 9 6 6 6, .alu 7 6 6 6, .alu 1 5 5 6] else []
 def binT (op : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6] ++ binG op ++ [.sd 5 31 0]
-/-- BIN's template length (5; 8 for op 9) -/
-def binL (op : Nat) : Nat := if op = 9 then 8 else 5
+/-- BIN's template length (5; 8 for a guarded op) -/
+def binL (op : Nat) : Nat := if (OpTab.row op).guard then 8 else 5
 theorem binT_len (op : Nat) : (binT op).length = binL op := by
   unfold binT binG binL; split <;> rfl
-/-- t1 after BIN: the popped top, or the guard bit for op 9 -/
-def bin6 (op : Nat) (y : UInt64) : UInt64 := if op = 9 then aluf 7 (aluf 9 y y) (aluf 9 y y) else y
+/-- t1 after BIN: the popped top, or the guard bit for a guarded op -/
+def bin6 (op : Nat) (y : UInt64) : UInt64 := if (OpTab.row op).guard then aluf 7 (aluf 9 y y) (aluf 9 y y) else y
+
+/-- BIN's value is the ALU's for an unguarded op -/
+theorem binR_aluf {op : Nat} (hop : OpTab.OpOk op) (h : op ≠ 9) : binR op = aluf op :=
+  funext fun a => funext fun b => (OpTab.alu_lean hop (OpTab.guard_ne h) a b).symm
 
 theorem binT_ne {op : Nat} (h : op ≠ 9) : binT op = [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6, .sd 5 31 0] := by
-  simp [binT, binG, h]
+  simp [binT, binG, OpTab.guard_ne h]
 theorem binT_9 : binT 9 = [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu 9 5 5 6, .alu 9 6 6 6, .alu 7 6 6 6,
     .alu 1 5 5 6, .sd 5 31 0] := rfl
 
@@ -196,7 +201,7 @@ theorem bin_run9 {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x 31).toNat +
     upd_other _ _ (show (5:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide),
     upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide)]
   rw [guard_div]
-  simp only [binR, bin6, if_pos, Option.some.injEq, Prod.mk.injEq, St.mk.injEq]
+  simp only [binR, bin6, OpTab.row, ↓reduceIte, Option.some.injEq, Prod.mk.injEq, St.mk.injEq]
   refine ⟨trivial, ?_, trivial, trivial, trivial⟩
   funext r; simp only [upd]
   by_cases a5 : r = 5

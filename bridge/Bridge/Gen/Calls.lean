@@ -438,14 +438,13 @@ theorem Cn_lit (s : Sh) (k : Nat) : Cn defs sf L nc (lit s k) := by
   unfold lit at hm
   split at hm <;> simp [consts_apps, consts, U] at hm <;> rcases hm with rfl | rfl | rfl | rfl <;> simp [FL]
 
-theorem Cn_binX (op : Nat) {a b : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b) :
+theorem Cn_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b) :
     Cn defs sf L nc (binX op a b) := by
-  unfold binX
-  split
-  rename_i f i j heq
-  have hF : f ∈ FL ∧ i ∈ FL ∧ j ∈ FL := by
-    revert heq
-    split <;> (intro h; simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h; decide)
+  have hF : (OpTab.row op).lc.1 ∈ FL ∧ (OpTab.row op).lc.2.1 ∈ FL ∧ (OpTab.row op).lc.2.2 ∈ FL := by
+    op_cases hop <;> decide
+  rcases hl : (OpTab.row op).lc with ⟨f, i, j⟩
+  rw [hl] at hF
+  simp only [binX, hl]
   simp_all +decide [Cn, consts_apps, consts, U, or_imp]
 
 theorem Cn_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b)
@@ -503,8 +502,8 @@ theorem bin_case {op : Nat} {a b : Na} (iha : EP cx a) (ihb : EP cx b) : EP cx (
   rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   split at h
-  · cases h
-    exact Cn_binX _ (Cn_mono (iha _ _ _ _ h1) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+  · rename_i hc; cases h
+    exact Cn_binX _ hc.2.2 (Cn_mono (iha _ _ _ _ h1) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
       (Cn_mono (ihb _ _ _ _ h2) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
   · cases h
 

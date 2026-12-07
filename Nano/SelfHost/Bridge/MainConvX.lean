@@ -438,7 +438,7 @@ theorem exc_bin (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
     NodeExC cx K fsX oc D (.bin op a b) := by
   intro hC hK2 Γ ks F F' es env ew σ H hT hc hE hA h8 hhb hr hev
   cases hT with
-  | bin o1 o2 ta tb =>
+  | bin o1 ta tb =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨a0, hca, b0, hcb, y, hy, -⟩ := hc
     simp only [ev] at hev
@@ -1009,7 +1009,7 @@ theorem texc_all (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
   | .loc s w => texc_exit (exc_all cx K fsX hf oc D hRs hW hX hCR hCE hCC hFM hκ _)
       (fun _ _ _ h => by cases h with | loc hk => exact .loc hk) (fun _ _ _ => by simp only [stF])
   | .bin op a b => texc_exit (exc_all cx K fsX hf oc D hRs hW hX hCR hCE hCC hFM hκ _)
-      (fun _ _ _ h => by cases h with | bin o1 o2 ta tb => exact .bin o1 o2 ta tb) (fun _ _ _ => by simp only [stF])
+      (fun _ _ _ h => by cases h with | bin o1 ta tb => exact .bin o1 ta tb) (fun _ _ _ => by simp only [stF])
   | .pair cs => texc_exit (exc_all cx K fsX hf oc D hRs hW hX hCR hCE hCC hFM hκ _)
       (fun _ _ _ h => by cases h with | pair tl => exact .pair tl) (fun _ _ _ => by simp only [stF])
   | .call i as => texc_exit (exc_all cx K fsX hf oc D hRs hW hX hCR hCE hCC hFM hκ _)
@@ -1023,7 +1023,7 @@ theorem stF_none (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}
     ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H
   | _, _, _, _, .const, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .loc _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .bin _ _ _ _, _, _, _, _ => by simp only [stF]
+  | _, _, _, _, .bin _ _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .pair _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .call _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [stF]

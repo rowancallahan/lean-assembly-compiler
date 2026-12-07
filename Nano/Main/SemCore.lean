@@ -2,6 +2,7 @@
 out of Nano/Main/Sem.lean (same namespace, same names, same bodies) so that it depends on the parser's AST
 (Nano.Parser.ParSpec) only, not on the compiler (Gen, Par1, Own, Lex2Sound).  Nano/Main/Sem.lean imports it. -/
 import Nano.Parser.ParSpec
+import Nano.Base.OpTab
 
 namespace NanoMain
 open ParSpec
@@ -30,11 +31,10 @@ structure Ctx where
 def setSlots (env : List W) (k : Nat) (vs : List W) : Except Stop (List W) :=
   if k + vs.length ≤ env.length then .ok (env.take k ++ vs ++ env.drop (k + vs.length)) else .error .stuck
 
+/-- a binary operator: Lean's value from the operator table (Nano/Base/OpTab, column `lean`: + - * &&& ||| <<< >>> ^^^ / %
+for codes 1..10); an unknown code is stuck -/
 def binop (op : Nat) (a b : UInt64) : Except Stop UInt64 :=
-  match op with
-  | 1 => .ok (a + b) | 2 => .ok (a - b) | 3 => .ok (a * b) | 4 => .ok (a &&& b) | 5 => .ok (a ||| b)
-  | 6 => .ok (a <<< b) | 7 => .ok (a >>> b) | 8 => .ok (a ^^^ b)
-  | 9 => .ok (a / b) | 10 => .ok (a % b) | _ => .error .stuck
+  if OpTab.OpOk op then .ok ((OpTab.row op).lean a b) else .error .stuck
 
 def push (κ : Nat) (l : List UInt64) (v : UInt64) : Except Stop (List W) :=
   if l.length < κ then .ok [.b (l ++ [v])] else .error .cap

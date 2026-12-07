@@ -15,16 +15,9 @@ import Lean
 namespace Bridge.Typed
 open ExprSpec ParSpec
 
-/-- the `.bin` op table of `binX`: head and instance -/
+/-- the `.bin` op table of `binX` (the operator table's `lc` column, Nano/Base/OpTab): head and instance -/
 def binHead (op : Nat) : String × X :=
-  let (f, i, j) := match op with
-    | 1 => ("HAdd.hAdd", "instHAdd", "instAddUInt64") | 2 => ("HSub.hSub", "instHSub", "instSubUInt64")
-    | 3 => ("HMul.hMul", "instHMul", "instMulUInt64") | 4 => ("HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64")
-    | 5 => ("HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64")
-    | 6 => ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
-    | 8 => ("HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64") | 9 => ("HDiv.hDiv", "instHDiv", "instDivUInt64")
-    | 10 => ("HMod.hMod", "instHMod", "instModUInt64")
-    | _ => ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  let (f, i, j) := (OpTab.row op).lc
   (f, apps (.c i [0]) [U, .c j []])
 
 /-- value shapes -/
@@ -150,9 +143,9 @@ theorem prim_res {n vs r} (h : ExprSpec.prim n vs = some r) : n ∈ reserved := 
 
 
 
-theorem binNames {op : Nat} : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
+theorem binNames {op : Nat} (hop : OpTab.OpOk op) : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
     "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"] := by
-  unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp
+  unfold binHead; op_cases hop <;> simp
 
 theorem binList_primList {n : String} (h1 : n ∈ binList) (h2 : n ∈ primList) : False := by
   simp only [binList, List.mem_cons, List.not_mem_nil] at h1

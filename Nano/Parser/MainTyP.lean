@@ -331,8 +331,12 @@ theorem pB_step (f : Nat) (hA : PA f) (hL : PL f) : PB (f + 1) := by
     · exact t1 Γ hΓ (by omega) none ks (sok_false _ _) hk
     · exact (hn t r' rfl rfl).elim
 
-theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : 1 ≤ op ∧ op ≤ 10 := by
+theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op := by
   unfold opInfo at h; split at h <;> cases h <;> decide
+
+/-- the parser's operator tokens are the table's (`tag`, `prec` columns): a row without its token fails here -/
+theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = some (op, (OpTab.row op).prec) := by
+  op_cases h <;> rfl
 
 theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
   intro cx minp a ta ts nx e ty r nx' h
@@ -354,7 +358,7 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
               obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
               refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
               have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
-                fun S => .bin hrng.1 (Nat.le_trans hrng.2 (by decide)) (ha0 hO _ (isU_fits hu)) .const
+                fun S => .bin hrng (ha0 hO _ (isU_fits hu)) .const
               exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
             · cases h
           · obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
@@ -365,7 +369,7 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
               obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
               refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
               have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
-                fun S => .bin hrng.1 (Nat.le_trans hrng.2 (by decide)) (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
+                fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
               exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
             · cases h
         · cases h
@@ -718,7 +722,7 @@ mutual
 theorem TyN.weak {D E : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → TyN (D ++ E) Γ S e ks
   | _, _, _, _, .const => .const
   | _, _, _, _, .loc h => .loc h
-  | _, _, _, _, .bin h1 h2 a b => .bin h1 h2 a.weak b.weak
+  | _, _, _, _, .bin h1 a b => .bin h1 a.weak b.weak
   | _, _, _, _, .ite hc a b t e => .ite hc a.weak b.weak t.weak e.weak
   | _, _, _, _, .letE v hl hs hn b => .letE v.weak hl hs hn b.weak
   | _, _, _, _, .pair cs => .pair cs.weak

@@ -503,12 +503,9 @@ theorem blk_addi (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
       exact ⟨s2, Runs.trans r1 r2, M2⟩
 
 theorem aluV_eq (op : Nat) (a b z : UInt64) (h8 : op ≤ 8) (h : op ≠ 3 ∨ z = 0) : aluV op a b z = CallProbe.aluf op a b := by
-  have h9 : op ≠ 9 := by omega
-  have h10 : op ≠ 10 := by omega
-  unfold aluV CallProbe.aluf
-  by_cases h3 : op = 3
-  · subst h3; simp at h; simp [h]
-  · simp [h3, h9, h10]
+  rcases OpTab.row_cases op with ho | hb
+  · op_cases ho <;> simp_all [aluV, CallProbe.aluf]
+  · simp [aluV, CallProbe.aluf, hb, OpTab.bad]
 
 /-- `alu op rd a b` (rd ≠ x0): [`movz x17, #0`] `add/sub/madd/and/orr/lslv/lsrv/eor` -/
 theorem blk_alu (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
@@ -643,8 +640,8 @@ theorem blk_rem (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
     rw [o3]; simp [setReg, aluV]
   rw [q16', M3.x a (by omega) (mapped_lt ha)] at g3
   have ev : ∀ z, aluV 2 (st.x a) (0 + st.x a / st.x b * st.x b) z = CallProbe.aluf 10 (st.x a) (st.x b) := by
-    intro z; simp only [aluV, CallProbe.aluf]; simp only [show (2 : Nat) ≠ 1 by decide, if_false, if_true]
-    rw [rem_eq]; simp
+    intro z; simp only [aluV, CallProbe.aluf, OpTab.row]
+    rw [rem_eq]
   rw [ev] at g3
   obtain ⟨s4, r4, M4⟩ := mid_set M3 hrd hd g3
   exact ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), mid_next M4⟩

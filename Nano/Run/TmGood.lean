@@ -100,8 +100,9 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     simp only [tm]; simp only [ScV] at sc; exact localT_good 1 K.p K.nl hnl hp s h w sc
   | .bin op a b, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
+    obtain ⟨⟨o1, o2⟩, oa, ob⟩ := op'
     simp only [tm]
-    refine GL.app (GL.app (tm_good K hnl hp a _ sc.1 op'.2.2.1) (tm_good K hnl hp b _ sc.2.1 op'.2.2.2)) ?_
+    refine GL.app (GL.app (tm_good K hnl hp a _ sc.1 oa) (tm_good K hnl hp b _ sc.2.1 ob)) ?_
     intro i hi; simp only [binT, binG, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hi
     rcases hi with ((rfl | rfl | rfl | rfl) | hg) | rfl
     all_goals try (simp [GoodX, GoodW] <;> omega)

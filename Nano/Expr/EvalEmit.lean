@@ -27,12 +27,9 @@ theorem const_case (cx : Ctx) (env : List W) (P : Prog) (f : Nat) (venv : List V
 /-- the bin case: an emitted operator application evaluates to Sem's `binop` (ops 1..10; the parser makes
 1..7 today) -/
 theorem bin_case (P : Prog) (f : Nat) (venv : List V) (op : Nat) (a b : X) (x y z : UInt64)
-    (hop : 1 ≤ op ∧ op ≤ 10) (ha : evalX P f venv a = some (.w x)) (hb : evalX P f venv b = some (.w y))
+    (hop : OpTab.OpOk op) (ha : evalX P f venv a = some (.w x)) (hb : evalX P f venv b = some (.w y))
     (hz : binop op x y = .ok z) : evalX P (f + 1) venv (binX op a b) = some (.w z) := by
-  obtain ⟨h1, h7⟩ := hop
-  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp_all [binX, apps, U, evalX, spine, binV, binop]
+  op_cases hop <;> simp_all [binX, apps, U, evalX, spine, binV, binop]
 
 /-- the loc case: a slot read is the bvar of its binder -/
 theorem loc_case (cx : Ctx) (env : List W) (P : Prog) (f : Nat) (venv : List V) (s w i : Nat) (v : V)

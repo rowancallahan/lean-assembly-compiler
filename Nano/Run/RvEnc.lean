@@ -8,22 +8,16 @@ import Nano.Base.V2.Sem
 namespace SimW
 open Nano.V2B
 
-/-- J's ALU numbering (Gen's BIN: add 1 sub 2 mul 3 and 4 or 5 sll 6 srl 7 xor 8) as nano-v2's `ROp` -/
-def ropOf (op : Nat) : ROp :=
-  if op = 1 then .add else if op = 2 then .sub else if op = 3 then .mul else if op = 4 then .and
-  else if op = 5 then .or else if op = 6 then .sll else if op = 7 then .srl
-  else if op = 9 then .divu else if op = 10 then .remu else .xor
+/-- J's ALU code as nano-v2's `ROp`: the table's `rop` column (Nano/Base/OpTab) -/
+def ropOf (op : Nat) : ROp := (OpTab.row op).rop
 
 theorem shl_mod (a b : UInt64) : a <<< b = a <<< (b % 64) := by
   apply UInt64.toBitVec_inj.1; rw [UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftLeft]; simp [BitVec.shiftLeft_eq', UInt64.toBitVec_mod]
 theorem shr_mod (a b : UInt64) : a >>> b = a >>> (b % 64) := by
   apply UInt64.toBitVec_inj.1; rw [UInt64.toBitVec_shiftRight, UInt64.toBitVec_shiftRight]; simp [BitVec.ushiftRight_eq', UInt64.toBitVec_mod]
 
-theorem aluf_eval (op : Nat) (x y : UInt64) (h : 1 ≤ op ∧ op ≤ 10) : CallProbe.aluf op x y = (ropOf op).eval x y := by
-  obtain ⟨h1, h2⟩ := h
-  rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp only [CallProbe.aluf, ropOf, ROp.eval] <;> simp
+theorem aluf_eval (op : Nat) (x y : UInt64) (h : OpTab.OpOk op) : CallProbe.aluf op x y = (ropOf op).eval x y := by
+  op_cases h <;> simp only [CallProbe.aluf, ropOf, OpTab.row, ROp.eval] <;> try simp
   · exact shl_mod x y
   · exact shr_mod x y
 

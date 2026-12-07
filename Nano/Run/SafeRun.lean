@@ -86,7 +86,7 @@ theorem len_srun {K : LayW} {C pc tgt} (s : St) (hC : At C pc (lenT tgt pc)) (hh
 /-! ## BIN -/
 
 theorem bin_srun5 {K : LayW} {C pc op} (s : St) (hC : At C pc [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6, .sd 5 31 0])
-    (hlt : (s.x 31).toNat + 16 < 2 ^ 63) (hop : 1 ≤ op ∧ op ≤ 10) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
+    (hlt : (s.x 31).toNat + 16 < 2 ^ 63) (hop : OpTab.OpOk op) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
     SStarX K C (pc, s) (pc + 5,
       ⟨upd (upd (upd (upd s.x 6 (s.m (s.x 31).toNat)) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
           (aluf op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
@@ -152,14 +152,14 @@ theorem bin_srun9 {K : LayW} {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x
     rw [this]; exact w8
 
 theorem bin_srun {K : LayW} {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63)
-    (hop : 1 ≤ op ∧ op ≤ 10) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
+    (hop : OpTab.OpOk op) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
     SStarX K C (pc, s) (pc + binL op,
       ⟨upd (upd (upd (upd s.x 6 (bin6 op (s.m (s.x 31).toNat))) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
           (binR op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
        upd s.m ((s.x 31).toNat + 8) (binR op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
   by_cases h : op = 9
   · subst h; exact bin_srun9 s hC hlt w0 w8
-  · rw [binT_ne h] at hC; simp only [binL, bin6, binR, h, if_false]; exact bin_srun5 s hC hlt hop w0 w8
+  · rw [binT_ne h] at hC; simp only [binL, bin6, binR_aluf hop h, OpTab.guard_ne h, Bool.false_eq_true, ↓reduceIte]; exact bin_srun5 s hC hlt hop w0 w8
 
 /-! ## BSIZE -/
 

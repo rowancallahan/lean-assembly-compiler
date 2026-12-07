@@ -41,7 +41,7 @@ mutual
 theorem rd_known {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → ∀ k, Templates.rd e k → ∃ kd, Γ[k]? = some (some kd)
   | _, _, _, _, .const, k, h => by simp [Templates.rd] at h
   | _, _, _, _, .loc hk, k, h => by simp only [Templates.rd] at h; exact known_get hk k h.1 h.2
-  | _, _, _, _, .bin _ _ ha hb, k, h => by
+  | _, _, _, _, .bin _ ha hb, k, h => by
     simp only [Templates.rd] at h; rcases h with h | h; exact rd_known ha k h; exact rd_known hb k h
   | _, _, _, _, .ite _ ha hb ht he, k, h => by
     simp only [Templates.rd] at h
@@ -71,7 +71,7 @@ mutual
 theorem wr_fresh {D : List Sig} (p : Nat) : ∀ {Γ S e ks}, TyN D Γ S e ks → ∀ k, wr p e k → Γ[k]? = some none
   | _, _, _, _, .const, k, h => by simp [wr] at h
   | _, _, _, _, .loc _, k, h => by simp [wr] at h
-  | _, _, _, _, .bin _ _ ha hb, k, h => by
+  | _, _, _, _, .bin _ ha hb, k, h => by
     simp only [wr] at h; rcases h with h | h; exact wr_fresh p ha k h; exact wr_fresh p hb k h
   | _, _, _, _, .ite _ ha hb ht he, k, h => by
     simp only [wr] at h
@@ -118,7 +118,7 @@ theorem wd_ok {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ 
   | _, _, _, _, .const, _ => by simp [wd, wdT]
   | _, _, _, _, .loc hk, _ => by
     have := congrArg List.length hk.2; have := hk.1; simp at *; simp [wd, wdT]; omega
-  | _, _, _, _, .bin _ _ _ _, _ => by simp [wd, wdT]
+  | _, _, _, _, .bin _ _ _, _ => by simp [wd, wdT]
   | _, _, _, _, .ite _ _ _ ht _, hS => by
     have := wd_ok hK ht hS; simp only [wd, wdT]; exact this
   | _, _, _, _, .letE _ _ _ _ hb, hS => by
@@ -137,7 +137,7 @@ mutual
 theorem okV {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S e ks → S = none → Γ.length = K.nl → OkV K e
   | _, _, _, _, .const, _, _ => by simp [OkV]
   | _, _, _, _, .loc hk, _, hl => by simp only [OkV]; have := hk.1; omega
-  | _, _, _, _, .bin h1 h2 ha hb, hS, hl => by
+  | _, _, _, _, .bin h1 ha hb, hS, hl => by
     simp only [OkV]
     exact ⟨okV hK ha rfl hl, okV hK hb rfl hl, (wd_ok hK ha rfl).1, (wd_ok hK hb rfl).1, rw_disj K.p hb ha⟩
   | _, _, _, _, .ite _ ha hb ht he, hS, hl => by
@@ -178,8 +178,8 @@ theorem okT {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S 
     have h : TyN D Γ none (.const v) [.w] := .const; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .loc hk, hl, _ => by
     have h := TyN.loc (D := D) (S := none) hk; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
-  | _, _, _, _, .bin h1 h2 ha hb, hl, _ => by
-    have h := TyN.bin (S := none) h1 h2 ha hb; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
+  | _, _, _, _, .bin h1 ha hb, hl, _ => by
+    have h := TyN.bin (S := none) h1 ha hb; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .pair hl', hl, _ => by
     have h := TyN.pair (S := none) hl'; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .call hl' hd, hl, _ => by

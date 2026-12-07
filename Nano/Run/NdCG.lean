@@ -242,9 +242,9 @@ def NBL (p : Nat) : List Nd → Prop
 end
 
 mutual
-/-- every BIN op is one of Gen's eight (1 … 8) -/
+/-- every BIN op is a row of the operator table (`OpTab.OpOk`) -/
 def OpV : Nd → Prop
-  | .bin op a b => 1 ≤ op ∧ op ≤ 10 ∧ OpV a ∧ OpV b
+  | .bin op a b => OpTab.OpOk op ∧ OpV a ∧ OpV b
   | .ite _ a b t e => OpV a ∧ OpV b ∧ OpV t ∧ OpV e
   | .letE _ _ v b => OpV v ∧ OpV b
   | .pair cs => OpL cs

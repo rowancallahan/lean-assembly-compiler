@@ -134,7 +134,7 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
   | .bin op a b, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oa, ob, wa, wb, sc⟩ := hok
-    obtain ⟨op1, op2, pa, pb⟩ := hop
+    obtain ⟨op1, pa, pb⟩ := hop
     obtain ⟨ca, cb, cu⟩ := At.mid hC
     rw [tm_len] at cb cu; rw [tm_len] at cu
     have rA := runVO X Y0 a h oa pa ca (by omega)
@@ -142,7 +142,7 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     have hA := rA.ok.wid wa
     have hB := rB.ok.wid wb
     have hP := (pairX hA hB sc).wid (show 1 + 1 = 2 from rfl)
-    refine ⟨fin2X X.hI hP (fin2_alu (by rwa [← Nat.add_assoc]) ⟨op1, op2⟩), fun fk hk => ?_⟩
+    refine ⟨fin2X X.hI hP (fin2_alu (by rwa [← Nat.add_assoc]) op1), fun fk hk => ?_⟩
     have Y := Y0.cx fk hk
     rw [← ovS Y a, ← ovS Y b, ← oW_pair] at hP
     rw [← ovS Y a] at hA

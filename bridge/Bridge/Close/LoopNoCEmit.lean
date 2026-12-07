@@ -43,7 +43,7 @@ theorem allC_lit (s : Sh) (n : Nat) : allC P (lit s n) = true := by
   all_goals rw [allC_apps]
   all_goals simp [allC, h1, h2, h3, h4, this]
 
-theorem allC_binX (op : Nat) {a b : X} (ha : allC P a = true) (hb : allC P b = true) :
+theorem allC_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : allC P a = true) (hb : allC P b = true) :
     allC P (binX op a b) = true := by
   have hU := allC_U hc
   have hh_ite : P "ite" = true := hc "ite" (by decide)
@@ -113,7 +113,7 @@ theorem allC_binX (op : Nat) {a b : X} (ha : allC P a = true) (hb : allC P b = t
   have hh_Buf : P "Buf" = true := hc "Buf" (by decide)
   have hh_Prod : P "Prod" = true := hc "Prod" (by decide)
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
-  rcases op with _|_|_|_|_|_|_|_|_|_|_|op <;> simp [binX, allC_apps, allC, hU, ha, hb, *]
+  op_cases hop <;> simp [binX, allC_apps, allC, hU, ha, hb, *]
 end
 
 theorem allC_inst {P : String → Bool} (v : X) (hv : allC P v = true) :
@@ -288,8 +288,8 @@ theorem bin_case_c {op : Nat} {a b : Na} (iha : EPc cx a) (ihb : EPc cx b) : EPc
   rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   split at h
-  · cases h
-    exact allC_binX (CQ_consts cx) _ (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
+  · rename_i hc; cases h
+    exact allC_binX (CQ_consts cx) _ hc.2.2 (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
   · cases h
 
 theorem ite_case_c {c : Nat} {a b t e : Na} (iha : EPc cx a) (ihb : EPc cx b) (iht : EPc cx t)
@@ -793,7 +793,7 @@ theorem sk_shTy (s : Sh) (d : Nat) : selfOk nS (shTy s) d = true :=
 theorem sk_lit (s : Sh) (n d : Nat) : selfOk nS (lit s n) d = true :=
   selfOk_free nS _ _ (allC_lit (P := fun c => c != nS) hN s n)
 
-theorem sk_binX (op : Nat) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb : selfOk nS b d = true) :
+theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb : selfOk nS b d = true) :
     selfOk nS (binX op a b) d = true := by
   have hU := sk_U hN d
   have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
@@ -866,7 +866,7 @@ theorem sk_binX (op : Nat) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb :
   have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
-  rcases op with _|_|_|_|_|_|_|_|_|_|_|op <;> simp [binX, ExprSpec.apps, selfOk, hU, ha, hb, Gen.isSelf, *]
+  op_cases hop <;> simp [binX, ExprSpec.apps, selfOk, hU, ha, hb, Gen.isSelf, *]
 
 theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
     (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
@@ -1019,8 +1019,8 @@ theorem bin_case_s {op : Nat} {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs
   rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   split at h
-  · cases h
-    exact sk_binX hN _ (iha hn.1 _ _ _ _ _ hbs h1) (ihb hn.2 _ _ _ _ _ hbs h2)
+  · rename_i hc; cases h
+    exact sk_binX hN _ hc.2.2 (iha hn.1 _ _ _ _ _ hbs h1) (ihb hn.2 _ _ _ _ _ hbs h2)
   · cases h
 
 theorem ite_case_s {c : Nat} {a b t e : Na} (iha : EPs cx a) (ihb : EPs cx b) (iht : EPs cx t)

@@ -35,10 +35,8 @@ def bc (c : Nat) (f : Int) : Nat := 0x54000000 + mo f 19 * 2^5 + c
 def cbz (t : Nat) (f : Int) : Nat := 0xB4000000 + mo f 19 * 2^5 + t
 def brR (n : Nat) : Nat := 0xD61F0000 + n * 2^5
 def PAD : Nat := addi 16 16 0
-def aluC (op : Nat) : Nat :=
-  match op with
-  | 1 => 0x8B000000 | 2 => 0xCB000000 | 3 => 0x9B004400 | 4 => 0x8A000000 | 5 => 0xAA000000
-  | 6 => 0x9AC02000 | 7 => 0x9AC02400 | _ => 0xCA000000
+/-- the register ALU word: the operator table's `arm` column (Nano/Base/OpTab), `eor` without one -/
+def aluC (op : Nat) : Nat := (OpTab.row op).arm.getD 0xCA000000
 /-- x16 := x[rs] + f (rs ≠ x0) -/
 def addr16 (rs : Nat) (f : Int) : Nat := if f < 0 then subi 16 (pi rs) f.natAbs else addi 16 (pi rs) f.toNat
 def pad4 (l : List Nat) : List Nat := l ++ List.replicate (4 - l.length) PAD

@@ -97,7 +97,7 @@ theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB 
   rw [em_of (B := 2 ^ 32) (t := fun _ => binT op) (fun o _ => g31_exact o op h1.1 h1.2) (by omega)]
   have lA : ca.length = lnV S a := by rw [mA.len, tm_len]
   have lB : cb.length = lnV S b := by rw [mB.len, tm_len]
-  refine ⟨by simp only [ei', Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun _ => rfl, ⟨h1.1, h1.2, oA, oB⟩⟩
+  refine ⟨by simp only [ei', Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun _ => rfl, ⟨h1, oA, oB⟩⟩
   simp only [tm, List.nil_append]
   have q := Mt.app (Mt.app (mA.retarget (h + (ca ++ cb ++ (binT op).map encG).length))
     (by rw [tm_len, ← lA]; exact mB.retarget _)) (Mt.plain (binT op) _ _)

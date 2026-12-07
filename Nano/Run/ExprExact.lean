@@ -10,10 +10,8 @@ open C
 /-- an Int offset as C's two's-complement UInt64 -/
 def iu (z : Int) : UInt64 := UInt64.ofNat (z % 2 ^ 64).toNat
 
-def aluF (op : Nat) : UInt64 × UInt64 :=   -- (funct7, funct3) of g31's table
-  if op = 1 then (0, 0) else if op = 2 then (32, 0) else if op = 3 then (1, 0) else if op = 4 then (0, 7)
-  else if op = 5 then (0, 6) else if op = 6 then (0, 1) else if op = 7 then (0, 5)
-  else if op = 9 then (1, 5) else if op = 10 then (1, 7) else (0, 4)
+/-- (funct7, funct3) of g31's table: the table's `rv` column (Nano/Base/OpTab) -/
+def aluF (op : Nat) : UInt64 × UInt64 := (OpTab.row op).rv
 
 def encG : J → UInt64
   | .addi rd rs imm => g10 rd.toUInt64 rs.toUInt64 (iu imm)

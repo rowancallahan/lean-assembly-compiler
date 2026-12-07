@@ -333,7 +333,7 @@ mutual
 theorem wfn_of {D : List Sig} (hD : D.length < 2 ^ 64) : ∀ {Γ S e ks}, TyN D Γ S e ks → Γ.length < 2 ^ 20 → NdAr e → WFN e
   | _, _, _, _, .const, _, _ => trivial
   | _, _, _, _, .loc hk, hl, _ => by have := hk.1; exact ⟨by omega, by omega⟩
-  | _, _, _, _, .bin _ _ ha hb, hl, na => ⟨wfn_of hD ha hl na.1, wfn_of hD hb hl na.2⟩
+  | _, _, _, _, .bin _ ha hb, hl, na => ⟨wfn_of hD ha hl na.1, wfn_of hD hb hl na.2⟩
   | _, _, _, _, .ite _ ha hb ht he, hl, na =>
     ⟨wfn_of hD ha hl na.1, wfn_of hD hb hl na.2.1, wfn_of hD ht hl na.2.2.1, wfn_of hD he hl na.2.2.2⟩
   | _, _, _, _, .letE (vs := vs) hv hw hs _ hb, hl, na => by

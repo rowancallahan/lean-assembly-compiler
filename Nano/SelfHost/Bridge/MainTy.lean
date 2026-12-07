@@ -33,7 +33,7 @@ mutual
 inductive TyN (D : List Sig) : List (Option Kd) → Option (List Kd) → Nd → List Kd → Prop
   | const {Γ S v} : TyN D Γ S (.const v) [.w]
   | loc {Γ S s w ks} : known Γ s w ks → TyN D Γ S (.loc s w) ks
-  | bin {Γ S op a b} : 1 ≤ op → op ≤ 10 → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
+  | bin {Γ S op a b} : OpTab.OpOk op → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
   | ite {Γ S c a b t e ks} : (c = 1 ∨ c = 2) → TyN D Γ none a [.w] → TyN D Γ none b [.w] →
       TyN D Γ S t ks → TyN D Γ S e ks → TyN D Γ S (.ite c a b t e) ks
   | letE {Γ S s w v b vs ks} : TyN D Γ none v vs → vs.length = w → s + w ≤ Γ.length →
@@ -141,8 +141,8 @@ theorem val_ok {ks r} (h : OutOK none ks r) : val r ≠ .error .stuck ∧ ∀ v,
   · obtain ⟨_, h, _⟩ := h3 _ rfl; cases h
   · simp_all
 
-theorem binop_ok (op : Nat) (x y : UInt64) (h1 : 1 ≤ op) (h2 : op ≤ 10) : binop op x y ≠ .error .stuck := by
-  unfold binop; split <;> simp_all <;> omega
+theorem binop_ok (op : Nat) (x y : UInt64) (hop : OpTab.OpOk op) : binop op x y ≠ .error .stuck := by
+  simp [binop, hop]
 
 theorem setK_loop0 (sk : List Kd) (n : Nat) :
     setK (some .w :: sk.map some ++ List.replicate n none) 0 [.w] = some .w :: sk.map some ++ List.replicate n none := by
@@ -201,7 +201,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
   | _, _, _, _, .loc hk, env, he => by
     obtain ⟨h1, h2⟩ := known_ok he hk
     simp only [ev, h1, if_true]; exact ⟨by simp, fun v e => by cases e; exact h2, by simp⟩
-  | _, _, _, _, .bin o1 o2 ha hb, env, he => by
+  | _, _, _, _, .bin o1 ha hb, env, he => by
     obtain ⟨na, ka⟩ := val_ok (ev_ok hc ha env he)
     obtain ⟨nb, kb⟩ := val_ok (ev_ok hc hb env he)
     simp only [ev]
@@ -212,7 +212,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     · simp [ea, eb, bind, Except.bind]; exact out_cap
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
-    rcases ex_cases (binop_ok _ x y o1 o2) with ec | ⟨z, ec⟩
+    rcases ex_cases (binop_ok _ x y o1) with ec | ⟨z, ec⟩
     · simp [ec]; exact out_cap
     · simp [ec, pure, Except.pure, OutOK, kOf, W.k]
   | _, _, _, _, .ite hc12 ha hb ht he', env, he => by

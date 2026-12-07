@@ -70,7 +70,7 @@ theorem F_alu (t : Arm64.State) (op d n m : Nat) (hc : armDM.configured t) (hp :
     ((obsDM t).register 17)))
   rw [regv t hn, regv t hm, regv t (by decide : 17 < 31)]
   rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [ArmEnc.aluC] at hA
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [ArmEnc.aluC, OpTab.row, Option.getD] at hA
   · obtain ⟨ed, en, em⟩ := rr_f (c := 0x8B000000) (d := d) (n := n) (m := m) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega)
     simp only [ArmEnc.rr, ArmBlock.rr] at hA ed en em
