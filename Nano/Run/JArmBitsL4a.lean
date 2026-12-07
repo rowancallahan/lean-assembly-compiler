@@ -116,7 +116,10 @@ theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUIn
   by_cases h9 : p = 9; · subst h9; rfl
   have hk : ∀ k : Nat, k < 2 ^ 64 → p ≠ k → (p.toUInt64 == k.toUInt64) = false := fun k hk h => by
     rw [ArmRA.beq_u k hp hk]; simpa using h
-  have ha : aluC p = 0xCA000000 := by unfold aluC; split <;> first | rfl | omega
+  have ha : aluC p = 0xCA000000 := by
+    rcases OpTab.row_cases p with h | h
+    · op_cases h <;> first | rfl | omega
+    · simp only [aluC, h, OpTab.bad, Option.getD]
   rw [ha]; unfold e58
   have e1 := hk 1 (by omega) h1; have e2 := hk 2 (by omega) h2; have e3 := hk 3 (by omega) h3
   have e4 := hk 4 (by omega) h4; have e5 := hk 5 (by omega) h5; have e6 := hk 6 (by omega) h6

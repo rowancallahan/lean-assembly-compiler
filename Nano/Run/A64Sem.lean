@@ -46,11 +46,8 @@ def setReg (o : MachineState) (d : Nat) (v : UInt64) : MachineState :=
 /-- `o` after a jump to `t` that writes no register -/
 def jumpTo (o : MachineState) (t : UInt64) : MachineState := ⟨t, o.register, o.memory⟩
 
-/-- the register ALU values (ArmEnc.aluC numbering): add, sub, madd (+ x17), and, orr, lslv, lsrv, eor, udiv (A4) -/
-def aluV (op : Nat) (a b z : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then z + a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else if op = 9 then a / b
-  else a ^^^ b
+/-- the register ALU values of `ArmEnc.aluC`'s words: the table's `armV` column (Nano/Base/OpTab; madd adds x17 = `z`) -/
+def aluV (op : Nat) (a b z : UInt64) : UInt64 := (OpTab.row op).armV a b z
 
 /-- the b.cond conditions the blocks use, after `subs x16, xa, xb`: EQ 0, NE 1, HS 2, LO 3, LT 11 (signed, A2') -/
 def condV (c : Nat) (a b : UInt64) : Bool :=

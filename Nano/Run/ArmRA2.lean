@@ -179,8 +179,7 @@ theorem c0_alu (op rd a b : Nat) (i n : Nat) (hg : GoodX (.alu op rd a b))
   simp only [p51, show ((51:Nat).toUInt64 == 51) = true from rfl, show ((1 : UInt64) == 0) = false from rfl, if_true,
     Bool.false_eq_true, if_false] at h
   have hr : (op.toUInt64 - 9 < 2) = (op = 9 ∨ op = 10) := propext (by
-    rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10) with
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+    op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;> decide)
   simp only [hr] at h
   simp only [armOK, Bool.and_eq_true, decide_eq_true_eq]
   by_cases e0 : mapped a = true <;> by_cases e1 : mapped b = true <;> by_cases e2 : mapped rd = true <;>

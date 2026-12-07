@@ -132,10 +132,10 @@ theorem nilL_ok (sig : String → Option (List Sh × Sh)) (Γ : List Sh) :
   · simp [N, sc]
 
 theorem bin_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {op : Nat} {a b : X}
-    (h1 : 1 ≤ op) (h7 : op ≤ 10) (ha : XOK sig Γ a .uw) (hb : XOK sig Γ b .uw) : XOK sig Γ (binX op a b) .uw := by
+    (hok : OpTab.OpOk op) (ha : XOK sig Γ a .uw) (hb : XOK sig Γ b .uw) : XOK sig Γ (binX op a b) .uw := by
   obtain ⟨⟨ka, hka⟩, na, sa⟩ := ha
   obtain ⟨⟨kb, hkb⟩, nb, sb⟩ := hb
-  have hop : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
+  have hop := OpTab.ok_cases hok
   refine ⟨⟨max ka kb + 1, fun k' hk => ?_⟩, ?_, ?_⟩
   · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
     have e1 := hka k (by omega); have e2 := hkb k (by omega)
@@ -417,9 +417,9 @@ theorem bin_case {op : Nat} {a b : Na} (iha : EP sig cx a) (ihb : EP sig cx b) :
   · cases h
   split at h
   · rename_i hc
-    obtain ⟨rfl, rfl, h1o, h7o⟩ := hc
+    obtain ⟨rfl, rfl, hok⟩ := hc
     cases h
-    exact ⟨bin_ok sig h1o h7o (iha _ _ _ _ h1).1 (ihb _ _ _ _ h2).1, by simp⟩
+    exact ⟨bin_ok sig hok (iha _ _ _ _ h1).1 (ihb _ _ _ _ h2).1, by simp⟩
   · cases h
 
 /-- a branch at the `ite`'s shape `r` -/

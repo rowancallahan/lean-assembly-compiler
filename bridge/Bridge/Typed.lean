@@ -15,16 +15,9 @@ import Lean
 namespace Bridge.Typed
 open ExprSpec ParSpec
 
-/-- the `.bin` op table of `binX`: head and instance -/
+/-- the `.bin` op table of `binX` (the operator table's `lc` column, Nano/Base/OpTab): head and instance -/
 def binHead (op : Nat) : String × X :=
-  let (f, i, j) := match op with
-    | 1 => ("HAdd.hAdd", "instHAdd", "instAddUInt64") | 2 => ("HSub.hSub", "instHSub", "instSubUInt64")
-    | 3 => ("HMul.hMul", "instHMul", "instMulUInt64") | 4 => ("HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64")
-    | 5 => ("HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64")
-    | 6 => ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
-    | 8 => ("HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64") | 9 => ("HDiv.hDiv", "instHDiv", "instDivUInt64")
-    | 10 => ("HMod.hMod", "instHMod", "instModUInt64")
-    | _ => ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  let (f, i, j) := (OpTab.row op).lc
   (f, apps (.c i [0]) [U, .c j []])
 
 /-- value shapes -/

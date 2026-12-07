@@ -150,14 +150,13 @@ theorem cj_eq (j j' : J) (h : GoodX j) (h' : GoodX j') (e : encG j = encG j') : 
 
 /-! ## equal constructors: the fields are read back -/
 
-theorem alu_code (op : Nat) (h1 : 1 ≤ op) (h2 : op ≤ 10) :
+theorem alu_code (op : Nat) (hop : OpTab.OpOk op) :
     (op = 1 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 0) ∨ (op = 2 ∧ (aluF op).1.toNat = 32 ∧ (aluF op).2.toNat = 0) ∨
     (op = 3 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 0) ∨ (op = 4 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 7) ∨
     (op = 5 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 6) ∨ (op = 6 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 1) ∨
     (op = 7 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 5) ∨ (op = 8 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 4) ∨
     (op = 9 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 5) ∨ (op = 10 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 7) := by
-  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  op_cases hop <;> decide
 
 theorem I_inj {x x' rs rs' rd rd' f3 p : Nat} (hx : x < 4096) (hx' : x' < 4096) (h1 : rs < 32) (h1' : rs' < 32)
     (h2 : rd < 32) (h2' : rd' < 32)
@@ -294,8 +293,8 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     rename_i op' rd' a' b'
     rw [V_alu _ _ _ _ g, V_alu _ _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4, h5⟩ := g; obtain ⟨h1', h2', h3', h4', h5'⟩ := g'
-    have c1 := alu_code op h4 h5
-    have c2 := alu_code op' h4' h5'
+    have c1 := alu_code op ⟨h4, h5⟩
+    have c2 := alu_code op' ⟨h4', h5'⟩
     obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op h4 h5
     obtain ⟨-, -, -, -, f5', f6', -⟩ := alu_facts op' h4' h5'
     generalize (aluF op).1.toNat = u at *

@@ -319,8 +319,7 @@ theorem bin_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) 
     refine ⟨fun ws hws => ?_, fun st r hws _ => ?_⟩
     · obtain ⟨x, y, z, hx, hy, hz, he⟩ := key _ hws; cases he
       refine ⟨.w z, .uw, rfl, ?_, .uw z⟩
-      have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;>
         (simp only [binop, Except.ok.injEq] at hz; subst hz; exact Ev.bin rfl hx hy)
     · obtain ⟨x, y, z, -, -, -, he⟩ := key _ hws; cases he
   · cases he

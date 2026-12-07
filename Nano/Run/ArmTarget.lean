@@ -506,12 +506,9 @@ theorem blk_addi (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
       exact ⟨s2, Runs.trans r1 r2, M2⟩
 
 theorem aluV_eq (op : Nat) (a b z : UInt64) (h8 : op ≤ 8) (h : op ≠ 3 ∨ z = 0) : aluV op a b z = CallProbe.aluf op a b := by
-  have h9 : op ≠ 9 := by omega
-  have h10 : op ≠ 10 := by omega
-  unfold aluV CallProbe.aluf
-  by_cases h3 : op = 3
-  · subst h3; simp at h; simp [h]
-  · simp [h3, h9, h10]
+  rcases OpTab.row_cases op with ho | hb
+  · op_cases ho <;> simp_all [aluV, CallProbe.aluf]
+  · simp [aluV, CallProbe.aluf, hb, OpTab.bad]
 
 /-- `alu op rd a b` (rd ≠ x0): [`movz x17, #0`] `add/sub/madd/and/orr/lslv/lsrv/eor` -/
 theorem blk_alu (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}

@@ -178,8 +178,8 @@ theorem okT {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S 
     have h : TyN D Γ none (.const v) [.w] := .const; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .loc hk, hl, _ => by
     have h := TyN.loc (D := D) (S := none) hk; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
-  | _, _, _, _, .bin h1 h2 ha hb, hl, _ => by
-    have h := TyN.bin (S := none) h1 h2 ha hb; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
+  | _, _, _, _, .bin h1 ha hb, hl, _ => by
+    have h := TyN.bin (S := none) h1 ha hb; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .pair hl', hl, _ => by
     have h := TyN.pair (S := none) hl'; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .call hl' hd, hl, _ => by

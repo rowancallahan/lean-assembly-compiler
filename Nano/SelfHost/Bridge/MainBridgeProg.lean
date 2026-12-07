@@ -589,7 +589,7 @@ theorem tail_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
   | .loc s w => tail_exit (node_all cx K oc D hRs hW hX hCR _) (fun _ _ _ h => by cases h with | loc hk => exact .loc hk)
       (fun _ _ _ => by simp only [st])
   | .bin op a b => tail_exit (node_all cx K oc D hRs hW hX hCR _)
-      (fun _ _ _ h => by cases h with | bin o1 o2 ta tb => exact .bin o1 o2 ta tb) (fun _ _ _ => by simp only [st])
+      (fun _ _ _ h => by cases h with | bin o1 ta tb => exact .bin o1 ta tb) (fun _ _ _ => by simp only [st])
   | .pair cs => tail_exit (node_all cx K oc D hRs hW hX hCR _)
       (fun _ _ _ h => by cases h with | pair tl => exact .pair tl) (fun _ _ _ => by simp only [st])
   | .call i as => tail_exit (node_all cx K oc D hRs hW hX hCR _)

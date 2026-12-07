@@ -474,8 +474,7 @@ theorem t0_sb (x o : List UInt8) (r2 r1 : Nat) (f : Int) (hd : r2 < 32) (hs : r1
 theorem alu_facts (op : Nat) (h1 : 1 ≤ op) (h2 : op ≤ 10) :
     RA.b1 (aluF op).2 (aluF op).1 = op.toUInt64 ∧ RA.b2 op.toUInt64 = (aluC op).toUInt64 ∧ aluC op % 1024 = 0 ∧
     aluC op < 2 ^ 32 ∧ (aluF op).1.toNat < 128 ∧ (aluF op).2.toNat < 8 ∧ aluC op % 2 ^ 21 < 65536 := by
-  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  op_cases (show OpTab.OpOk op from ⟨h1, h2⟩) <;> decide
 
 theorem a3N (c : UInt64) (d n b : Nat) (H M : Nat) (hc : c.toNat = H * 2 ^ 21 + M * 2 ^ 10) (hH : H < 2048)
     (hM : M < 64) (hd : d < 32) (hn : n < 32) (hb : b < 32) :

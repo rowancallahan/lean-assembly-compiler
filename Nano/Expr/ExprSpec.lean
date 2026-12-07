@@ -6,6 +6,7 @@ import Nano.Parser.ParSpec
 import Nano.Parser.NumSpec
 import Nano.Lexer.DsSpec
 import Nano.Lexer.LaySpec
+import Nano.Base.OpTab
 namespace ExprSpec
 open ParSpec
 
@@ -37,16 +38,9 @@ def lit (s : Sh) (k : Nat) : X :=
   | .nt => apps (.c "OfNat.ofNat" [0]) [.c "Nat" [], .nat k, .app (.c "instOfNatNat" []) (.nat k)]
   | _ => apps (.c "OfNat.ofNat" [0]) [U, .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)]
 
-/-- `.bin` op codes 1..7 → (class op, instance) -/
+/-- `.bin` op code → (class op, instance): the operator table's `lc` column (Nano/Base/OpTab) -/
 def binX (op : Nat) (a b : X) : X :=
-  let (f, i, j) := match op with
-    | 1 => ("HAdd.hAdd", "instHAdd", "instAddUInt64") | 2 => ("HSub.hSub", "instHSub", "instSubUInt64")
-    | 3 => ("HMul.hMul", "instHMul", "instMulUInt64") | 4 => ("HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64")
-    | 5 => ("HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64")
-    | 6 => ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
-    | 8 => ("HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64") | 9 => ("HDiv.hDiv", "instHDiv", "instDivUInt64")
-    | 10 => ("HMod.hMod", "instHMod", "instModUInt64")
-    | _ => ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  let (f, i, j) := (OpTab.row op).lc
   apps (.c f [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], a, b]
 
 /-- shift free bvars ≥ `c` by `d` -/
@@ -237,7 +231,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
   | .bin op a b => do
     let (x, sa) ← emit cx bs (some .uw) a
     let (y, sb) ← emit cx bs (some .uw) b
-    if sa = some .uw ∧ sb = some .uw ∧ 1 ≤ op ∧ op ≤ 10 then some (binX op x y, some .uw) else none
+    if sa = some .uw ∧ sb = some .uw ∧ OpTab.OpOk op then some (binX op x y, some .uw) else none
   | .ite cmp a b t e => do
     let n := natE cx.nat bs a && natE cx.nat bs b
     let o := if n then Sh.nt else .uw

@@ -1,0 +1,57 @@
+# TABLES: binary operators as data
+
+Branch keep_round1_tables (from keep_round1_final-green @ 50bf83ad). Structure only: no operator, comparison or
+behaviour added; C's source (`Nano/Codegen/Gen.lean`, `Par1`, `rv2arm`) and every generated file are unchanged.
+
+## The operator table (`Nano/Base/OpTab.lean`)
+
+One row per `.bin op` / J `.alu op` code (1..10). Columns:
+
+| column | read by (name kept) | meaning |
+|---|---|---|
+| `code`, `tag`, `prec` | `ParSpec.opInfo` (checked by `MainTyP.opInfo_tab`) | AST code, token tag, precedence |
+| `lean` | `NanoMain.binop` (Sem), `CallProbe.binR` | Lean's value |
+| `alu` | `CallProbe.aluf` (J `.alu` step) | the RISC-V instruction's value (`divu` by 0 = all ones) |
+| `rv`, `rop` | `CallProbe.aluF` (g31's funct7/funct3), `SimW.ropOf` | RV64 encoding |
+| `arm`, `armV` | `ArmEnc.aluC`, `ArmBlock.aluC` (Arm/apc), `JT.aluV` | one AArch64 word and its value; `none` = multi-word template |
+| `lc` | `ExprSpec.binX`, `Bridge.Typed.binHead` | Lean constants the emitter writes |
+| `guard` | `CallProbe.binG`, `binL`, `bin6` | BIN appends the zero guard (op 9) |
+| `x86` | (none yet) | hook for the Kraken x86-64 backend |
+
+* `OpOk op` (`1 ≤ op ∧ op ≤ 10`, `@[simp]`) is the only place the range is written; `op_cases h` splits a goal into
+  one per row; `row_cases op` gives `OpOk op ∨ row op = bad` for facts over every code.
+* An unknown code reads the row `bad` (zero values, no encoding). The former `else` arms (xor in `aluf`/`aluV`/
+  `aluF`/`aluC`/`ropOf`, shift-right in `binX`) are gone; every theorem about an operator takes `OpOk`.
+  `ArmEnc.aluC` still reads `eor` for a code without a word: rv2arm's `e58` (C code) does, `jab_l4_alu`.
+* `row.eq_1 … row.eq_11`, `row_big` are `@[simp]`: `simp [aluf]` on a literal code reaches the value, a symbolic
+  `row op` stays folded. `simp only [aluf]` needs `OpTab.row` added (`simp only [aluf, OpTab.row]`).
+
+## How to add a binary operator (checklist)
+
+1. `Nano/Base/OpTab.lean`: a row (all columns), raise the bound in `OpOk`, extend `ok_cases` / the `op_cases`
+   macro (one more `rfl`), move `| _ + 11 => bad` and `row_big` to the next code, add the new `row.eq_k` to the
+   `attribute [simp]` line. `row_code`, `alu_lean`, `guard_iff` re-check the table.
+2. Front end (inherent: token and C parser): `Lex2Spec.opTable`, `Lex2`, `Lex2Sound`, `ParSpec.opInfo`
+   (`MainTyP.opInfo_tab` fails until it agrees), `Par1` (C), `ParInvLook`/`ParInvBuild` (`op ≤ 10` in the C parser's
+   invariant).
+3. Code generator (inherent: C): `Gen.g31` funct table and range check `op - 1 < 10`; `ExprExact.g31_exact`,
+   `NdCGv` (the C range check). Regenerate (`Testing/scripts/generated.py`).
+4. RISC-V: nothing if `rv`/`rop` are filled (`aluf_eval`, `encG_alu`, `alu_code` are per-row `decide`).
+5. ARM (inherent: per-instruction model proofs): one-word op: `A64Sem` law bound (`op ≤ 9`), `A64DM.F_alu` (one
+   `dm_*` case), `KAlu.alu_word`, the `op ≤ 8` single-word bounds (`ArmEnc.armOK`, `ArmTarget`, `ArmRA`, `ArmNat*`,
+   `NatA/Start`, `ArmBlockDefs.validJ`); multi-word op: a template in `ArmEnc.body` / `NatImg` and its proof; rv2arm
+   (C) `e58`.
+6. Bridge coverage (optional): `Bridge/Typed.binList` (`op ≤ 7`), `Real/VType`.
+7. Sem, Expr emitter, SelfHost bridge, `Correct`, `EvalEmit`, `XshOk`, `CjUnique`, `SafeRun`, `EVSFin`, `JLay`,
+   `ExprBridge`, `SimW`, `MainTy`, `MainBridgeNode`: nothing (they read the table / take `OpOk`).
+
+## Touch count (measured)
+
+`touch.sh` (kept in the report): files outside generated code and Testing/ that hold a literal op-indexed chain
+(`if op = K then`, `| K => …`, a 10-way `op = 1 ∨ …` case list) or a literal bound on the op code (`op ≤ 8/9/10`,
+`1 ≤ op`, `op - 1 < 10`).
+
+| | chains | bounds | union |
+|---|--:|--:|--:|
+| green 50bf83ad | 20 | 28 | 34 |
+| keep_round1_tables | (see final report) | | |

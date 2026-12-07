@@ -344,7 +344,7 @@ theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
     (hEb : NodeEx cx K oc D b) : NodeEx cx K oc D (.bin op a b) := by
   intro hC hK2 Γ ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
   cases hT with
-  | bin o1 o2 ta tb =>
+  | bin o1 ta tb =>
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨a0, hca, b0, hcb, y, hy, -⟩ := hc
     simp only [ev, bind, Except.bind] at hev
@@ -982,7 +982,7 @@ theorem tex_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
   | .loc s w => tex_exit (ex_all cx K oc D hRs hW hX hCR hCE hFM hκ _)
       (fun _ _ _ h => by cases h with | loc hk => exact .loc hk) (fun _ _ _ => by simp only [st])
   | .bin op a b => tex_exit (ex_all cx K oc D hRs hW hX hCR hCE hFM hκ _)
-      (fun _ _ _ h => by cases h with | bin o1 o2 ta tb => exact .bin o1 o2 ta tb) (fun _ _ _ => by simp only [st])
+      (fun _ _ _ h => by cases h with | bin o1 ta tb => exact .bin o1 ta tb) (fun _ _ _ => by simp only [st])
   | .pair cs => tex_exit (ex_all cx K oc D hRs hW hX hCR hCE hFM hκ _)
       (fun _ _ _ h => by cases h with | pair tl => exact .pair tl) (fun _ _ _ => by simp only [st])
   | .call i as => tex_exit (ex_all cx K oc D hRs hW hX hCR hCE hFM hκ _)

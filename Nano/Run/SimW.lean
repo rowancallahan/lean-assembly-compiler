@@ -524,7 +524,7 @@ theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
 /-- **alu** (Gen's BIN numbering 1..10; 9 divu, 10 remu) -/
 theorem sim_aluW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
     {op rd a b : Nat} (hC : K.W[pc]? = some (I.r (ropOf op) rd a b).enc) (hrd : rd < 32) (ha : a < 32) (hb : b < 32)
-    (hop : 1 ≤ op ∧ op ≤ 10) (hrd0 : rd ≠ 0) :
+    (hop : OpTab.OpOk op) (hrd0 : rd ≠ 0) :
     ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.aluf op (s.x a) (s.x b))) t' := by
   rw [aluf_eval op _ _ hop]; exact sim_rW hK hR hC hrd ha hb (fun _ => hrd0)
 
