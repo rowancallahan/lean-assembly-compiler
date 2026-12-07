@@ -62,7 +62,32 @@ source to itself (fixpoint) and its output for C's source is byte-identical to B
 ## main_checks
 
 Step `x86` (opt-in, X86=1): build X86K, `build JointCloseX86` + axioms check + `leanchecker --fresh JointCloseX86`,
-objdump_check, m1_native, test_jx86.sh, image_check. Results: MAINCHECKS_TABLE.
+objdump_check, m1_native, test_jx86.sh, image_check. Results: see table below.
+
+Full run `ROOT=1 X86=1 Testing/scripts/main_checks.sh` at fb454f0 (this container, 4 cores; 84m11s wall; needs
+../deps/sail-riscv-lean-435 = worktree of keep_round1_deps-rv-regen435 @ dc3e7a5e, and qemu-user-static,
+gcc-aarch64-linux-gnu, gcc-riscv64-linux-gnu installed):
+
+| step | result | time | note |
+|---|---|--:|---|
+| generated | PASS | 0 s | 221 inputs/outputs as recorded |
+| joint | PASS | 2 s | 8 finals: propext, Classical.choice, Quot.sound |
+| leanchecker | PASS | 1143 s | Joint, JointLean exit 0 |
+| nocap | PASS | 1 s | |
+| bridge | PASS | 1 s | BridgeReal |
+| close_e2e | PASS | 31 s | 16/16 |
+| arm | SKIP | | ARM=1 not set (S5) |
+| x86 | PASS | 808 s | nano_theorem_x86 std axioms, leanchecker --fresh JointCloseX86 exit 0, test_jx86, image_check 0 mismatches |
+| root | PASS | 2481 s | 8 theorems, axioms as pinned |
+| selfhost | PASS | 133 s | |
+| fuzz_lean | PASS | 189 s | 25 probes, 0 FAIL |
+| fuzz_qemu | PASS | 52 s | OK=200 REJ=79 RESOURCE=13 |
+| fuzz_j | PASS | 35 s | |
+| mathlib | PASS | 159 s | 728 cases |
+| leanc | PASS | 15 s | |
+| nk_lean | SKIP | | not in this tree |
+
+Result: "MAIN CHECKS: no FAIL".
 
 ## Findings for the owner
 
