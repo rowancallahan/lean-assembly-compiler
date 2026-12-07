@@ -27,8 +27,8 @@ theorem dstep_inv (a b : UInt64) (j : Nat) (hj : j < 64) (q r : UInt64) (h : DIn
   have hr := r.toNat_lt
   have hD := two_pow_pos' j
   have hDD : 2 ^ (j + 1) = 2 * 2 ^ j := by rw [Nat.pow_succ]; omega
-  have hsh : ∀ v : UInt64, (v >>> j.toUInt64).toNat = v.toNat / 2 ^ j := by
-    intro v
+  have hsh : ∀ vl : UInt64, (vl >>> j.toUInt64).toNat = vl.toNat / 2 ^ j := by
+    intro vl
     have e : j.toUInt64.toNat % 64 = j := by simp; omega
     rw [UInt64.toNat_shiftRight, e, Nat.shiftRight_eq_div_pow]
   -- A / 2^j, A / 2^(j+1), A % 2^(j+1)

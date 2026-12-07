@@ -24,13 +24,13 @@ def e102 (t : UInt64) : UInt64 := if e101 t == 16 then 0 else 1
 
 /-! ## bytes (shallow terms: B2 limits the nesting depth) -/
 /-- two bytes -/
-def e133 (o : Buf) (u v : UInt64) : Buf := bpush (bpush o u) v
+def e133 (o : Buf) (u y : UInt64) : Buf := bpush (bpush o u) y
 /-- three bytes -/
-def e132 (o : Buf) (u v w : UInt64) : Buf := bpush (bpush (bpush o u) v) w
+def e132 (o : Buf) (u y w : UInt64) : Buf := bpush (bpush (bpush o u) y) w
 /-- 32-bit little-endian field -/
-def e103 (o : Buf) (v : UInt64) : Buf :=
-  let o1 := e133 o (v &&& e_6) ((v >>> 8) &&& e_6);
-  e133 o1 ((v >>> 16) &&& e_6) ((v >>> 24) &&& e_6)
+def e103 (o : Buf) (y : UInt64) : Buf :=
+  let o1 := e133 o (y &&& e_6) ((y >>> 8) &&& e_6);
+  e133 o1 ((y >>> 16) &&& e_6) ((y >>> 24) &&& e_6)
 /-- REX.W with R = bit 3 of t, B = bit 3 of b -/
 def e104 (t b : UInt64) : UInt64 := ((t >>> 3) <<< 2) + (b >>> 3) + 72
 /-- ModRM -/
@@ -58,11 +58,11 @@ def e110 (o : Buf) (b f : UInt64) : Buf :=
 /-- group opcode p with extension x on register d (neg F7/3, shl cl D3/4, shr cl D3/5) -/
 def e111 (o : Buf) (p x d : UInt64) : Buf := e132 o (e104 0 d) p (e105 3 x d)
 /-- `op r64(d), imm32` (mov C7/0, cmp 81/7) -/
-def e112 (o : Buf) (p x d v : UInt64) : Buf := e103 (e111 o p x d) v
+def e112 (o : Buf) (p x d y : UInt64) : Buf := e103 (e111 o p x d) y
 /-- `shl` / `shr` r64(d), imm8 (x = 4 / 5) -/
 def e113 (o : Buf) (x d k : UInt64) : Buf := bpush (e111 o 193 x d) k
 /-- `jcc rel32` (condition c) -/
-def e114 (o : Buf) (c v : UInt64) : Buf := e103 (e133 o 15 (c + 128)) v
+def e114 (o : Buf) (c y : UInt64) : Buf := e103 (e133 o 15 (c + 128)) y
 /-- `vmovq xmm(k), r64(t)` (y = 110) / `vmovq r64(t), xmm(k)` (y = 126) -/
 def e115 (o : Buf) (y k t : UInt64) : Buf :=
   let w := (t >>> 3) <<< 5;
@@ -71,10 +71,10 @@ def e115 (o : Buf) (y k t : UInt64) : Buf :=
 def e130 (o : Buf) (d s : UInt64) : Buf := e133 (e133 o (e104 d s) 15) 175 (e105 3 d s)
 /-- `jmp r64(t)` -/
 def e116 (o : Buf) (t : UInt64) : Buf := e132 o ((t >>> 3) + 64) 255 (e105 3 4 t)
-/-- `lea r64(t), [rip + 5]; jmp rel32 v` (jal with a link register) -/
-def e135 (o : Buf) (t v : UInt64) : Buf :=
+/-- `lea r64(t), [rip + 5]; jmp rel32 y` (jal with a link register) -/
+def e135 (o : Buf) (t y : UInt64) : Buf :=
   let o1 := e132 o (e104 t 0) 141 (e105 0 t 5);
-  e103 (bpush (e103 o1 5) 233) v
+  e103 (bpush (e103 o1 5) 233) y
 
 /-! ## the D1 division block -/
 /-- rd := g / b (q = 1) or g % b (q = 0) on the x86 registers d g b; unsigned, shift-subtract over rax (remainder),

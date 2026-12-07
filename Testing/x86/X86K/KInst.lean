@@ -21,9 +21,9 @@ macro "kexec" : tactic => `(tactic| (simp [dW, x86Resolve, Instr.interp, Operati
   RegOrMem.interp, MachineData.set, Reg64s.get, Reg.base, Reg.offset, BitVec.drop, BitVec.take, ConstExpr.interp!,
   MachineData.setReg, x86R64, Reg64s.set]))
 
-theorem rgs (regs : Reg64s) (t n : Nat) (ht : t < 16) (hn : n < 16) (v : BitVec 64) :
-    UInt64.ofBitVec ((regs.set64 (x86Reg t) v).get64 (x86Reg n)) =
-      if n = t then UInt64.ofBitVec v else UInt64.ofBitVec (regs.get64 (x86Reg n)) := by
+theorem rgs (regs : Reg64s) (t n : Nat) (ht : t < 16) (hn : n < 16) (vl : BitVec 64) :
+    UInt64.ofBitVec ((regs.set64 (x86Reg t) vl).get64 (x86Reg n)) =
+      if n = t then UInt64.ofBitVec vl else UInt64.ofBitVec (regs.get64 (x86Reg n)) := by
   rw [get64_set64]
   by_cases e : n = t
   · subst e; simp
@@ -97,15 +97,15 @@ theorem i_cmp (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16)
   · simp only [StatusFlags.from_result, rg_ofBitVec, BitVec.zero]
     exact sub_beq _ _
 
-theorem i_cmpI (s : X86KState) (d : Nat) (v : UInt64) (hd : d < 16) (hf : FetchIs s (bs (C.e112 [] 129 7 d.toUInt64 v))) :
+theorem i_cmpI (s : X86KState) (d : Nat) (vl : UInt64) (hd : d < 16) (hf : FetchIs s (bs (C.e112 [] 129 7 d.toUInt64 vl))) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 7 ∧ (∀ k < 16, rg s'.core.data k = rg s.core.data k) ∧
-      s'.core.data.status.cf = decide ((rg s.core.data d).toNat < (sx v).toNat) ∧
-      s'.core.data.status.zf = (rg s.core.data d == sx v) := by
+      s'.core.data.status.cf = decide ((rg s.core.data d).toNat < (sx vl).toNat) ∧
+      s'.core.data.status.zf = (rg s.core.data d == sx vl) := by
   obtain ⟨rest, hf⟩ := hf
-  have hb : (imm32B v).toBitVec = (sx v).toBitVec := by rw [← imm32B_sx]
+  have hb : (imm32B vl).toBitVec = (sx vl).toBitVec := by rw [← imm32B_sx]
   apply Exists.intro
   refine ⟨?_, ?_⟩
-  · rw [step_of (by rw [hf]; exact dec_movI 129 7 d (Or.inr ⟨rfl, rfl⟩) hd v _ _)]
+  · rw [step_of (by rw [hf]; exact dec_movI 129 7 d (Or.inr ⟨rfl, rfl⟩) hd vl _ _)]
     kexec
     rfl
   refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k _ => rfl, ?_, ?_⟩
@@ -237,12 +237,12 @@ theorem i_shI (s : X86KState) (x d k0 : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16
 
 /-! ## jumps -/
 
-theorem i_jcc (s : X86KState) (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (v : UInt64)
-    (hf : FetchIs s (bs (C.e114 [] c.toUInt64 v))) :
+theorem i_jcc (s : X86KState) (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (vl : UInt64)
+    (hf : FetchIs s (bs (C.e114 [] c.toUInt64 vl))) :
     ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.data = s.core.data ∧
-      s'.core.pc = (if (x86Cond c).interp s.core.data.status then s.core.pc + 6 + imm32B v else s.core.pc + 6) := by
+      s'.core.pc = (if (x86Cond c).interp s.core.data.status then s.core.pc + 6 + imm32B vl else s.core.pc + 6) := by
   obtain ⟨rest, hf⟩ := hf
-  have hdec := dec_jcc c hc v s.core.pc rest
+  have hdec := dec_jcc c hc vl s.core.pc rest
   cases h : (x86Cond c).interp s.core.data.status <;>
   · apply Exists.intro
     refine ⟨?_, ?_⟩
@@ -252,13 +252,13 @@ theorem i_jcc (s : X86KState) (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 
     refine ⟨rfl, rfl, ?_⟩
     simp
 
-theorem i_jmp (s : X86KState) (v : UInt64) (hf : FetchIs s (bs (C.e103 (bpush [] 233) v))) :
+theorem i_jmp (s : X86KState) (vl : UInt64) (hf : FetchIs s (bs (C.e103 (bpush [] 233) vl))) :
     ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.data = s.core.data ∧
-      s'.core.pc = s.core.pc + 5 + imm32B v := by
+      s'.core.pc = s.core.pc + 5 + imm32B vl := by
   obtain ⟨rest, hf⟩ := hf
   apply Exists.intro
   refine ⟨?_, ?_⟩
-  · rw [step_of (by rw [hf]; exact dec_jmp v _ _)]
+  · rw [step_of (by rw [hf]; exact dec_jmp vl _ _)]
     simp [dW, x86Resolve, Instr.interp, Operation.interp, RelRegOrMem.interp, ConstExpr.interp!]
     rfl
   exact ⟨rfl, rfl, rfl⟩
@@ -303,11 +303,11 @@ theorem i_leaRip (s : X86KState) (t : Nat) (ht : t < 16)
 /-- the low 64 bits of xmm `k` -/
 def xv (d : MachineData) (k : Nat) : UInt64 := UInt64.ofBitVec (BitVec.extractLsb' 0 64 (d.zmms.get (x86Xmm k)))
 
-theorem ext64 (v : BitVec 64) : BitVec.extractLsb' 0 64 ((BitVec.setWidth 512 v).take 128) = v := by
-  apply BitVec.eq_of_toNat_eq; simp [BitVec.take]; have := v.isLt; omega
+theorem ext64 (vl : BitVec 64) : BitVec.extractLsb' 0 64 ((BitVec.setWidth 512 vl).take 128) = vl := by
+  apply BitVec.eq_of_toNat_eq; simp [BitVec.take]; have := vl.isLt; omega
 
-theorem xv_set (d : MachineData) (k k' : Nat) (hk : 0 < k ∧ k < 8) (hk' : 0 < k' ∧ k' < 8) (v : BitVec 64) :
-    xv (d.setAvxReg (x86Xmm k) (v.zeroExtend 128)) k' = if k' = k then UInt64.ofBitVec v else xv d k' := by
+theorem xv_set (d : MachineData) (k k' : Nat) (hk : 0 < k ∧ k < 8) (hk' : 0 < k' ∧ k' < 8) (vl : BitVec 64) :
+    xv (d.setAvxReg (x86Xmm k) (vl.zeroExtend 128)) k' = if k' = k then UInt64.ofBitVec vl else xv d k' := by
   have e1 : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
   have e2 : k' = 1 ∨ k' = 2 ∨ k' = 3 ∨ k' = 4 ∨ k' = 5 ∨ k' = 6 ∨ k' = 7 := by omega
   rcases e1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases e2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -347,19 +347,19 @@ theorem i_vmovOut (s : X86KState) (t k : Nat) (hk : 0 < k ∧ k < 8) (ht : t < 1
   simp only [rg, rgs _ t k' ht hk']
   split <;> rfl
 
-theorem i_movI (s : X86KState) (d : Nat) (v : UInt64) (hd : d < 16) (hf : FetchIs s (bs (C.e112 [] 199 0 d.toUInt64 v))) :
+theorem i_movI (s : X86KState) (d : Nat) (vl : UInt64) (hd : d < 16) (hf : FetchIs s (bs (C.e112 [] 199 0 d.toUInt64 vl))) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 7 ∧
-      ∀ k < 16, rg s'.core.data k = if k = d then sx v else rg s.core.data k := by
+      ∀ k < 16, rg s'.core.data k = if k = d then sx vl else rg s.core.data k := by
   obtain ⟨rest, hf⟩ := hf
   apply Exists.intro
   refine ⟨?_, ?_⟩
-  · rw [step_of (by rw [hf]; exact dec_movI 199 0 d (Or.inl ⟨rfl, rfl⟩) hd v _ _)]
+  · rw [step_of (by rw [hf]; exact dec_movI 199 0 d (Or.inl ⟨rfl, rfl⟩) hd vl _ _)]
     kexec
     rfl
   refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k hk => ?_⟩
   simp only [rg, rgs _ d k hd hk]
   split
-  · exact imm32B_sx v
+  · exact imm32B_sx vl
   · rfl
 
 end X86K

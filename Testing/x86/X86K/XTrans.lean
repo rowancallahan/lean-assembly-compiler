@@ -73,8 +73,8 @@ theorem xoffs_bound (C : List J) : ∀ i, xoffs C i ≤ 150 * i
 
 theorem bsize_map (C : List J) : bsize (C.map encG) = C.length.toUInt64 := by simp [bsize]
 
-theorem zpre_succ (C : List J) (i : Nat) (v : UInt64) (hv : v = (xoffs C (i + 1)).toUInt64) :
-    bpush (zpre C i) v = zpre C (i + 1) := by
+theorem zpre_succ (C : List J) (i : Nat) (vl : UInt64) (hv : vl = (xoffs C (i + 1)).toUInt64) :
+    bpush (zpre C i) vl = zpre C (i + 1) := by
   simp [zpre, bpush, hv, List.range_succ]
 
 /-- **pass 1** -/

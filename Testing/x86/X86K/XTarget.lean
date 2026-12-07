@@ -103,9 +103,9 @@ theorem rel_block (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M
 /-- a block of `L` bytes that writes J register `rd` (hardware `xReg rd`) and falls through -/
 theorem rel_set {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     (hl : (x86Target M X W).lay K C I) (hR : (x86Target M X W).Rel K C I s0 (pc, st) s) (hpcl : pc < C.length)
-    {rd : Nat} (hrd : xReg rd < 16) (hrd32 : rd < 32) {v : UInt64}
-    (hg : GoesK M X W s (setRegX (M.observe s) (xblk C pc).length (xReg rd) v)) :
-    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, CallProbe.wr st rd v) s' := by
+    {rd : Nat} (hrd : xReg rd < 16) (hrd32 : rd < 32) {vl : UInt64}
+    (hg : GoesK M X W s (setRegX (M.observe s) (xblk C pc).length (xReg rd) vl)) :
+    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, CallProbe.wr st rd vl) s' := by
   obtain ⟨hI, -, -⟩ := img_facts hl
   subst hI
   obtain ⟨s', r, c, o, kp⟩ := hg
@@ -121,7 +121,7 @@ theorem rel_set {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {s
   · exact (CallProbe.wr_b _ _ _).trans hR.bb
   · exact (CallProbe.wr_w _ _ _).trans hR.lk
   · rw [o]; simp only [setRegX]
-    show (if xReg j = xReg rd then v else _) = _
+    show (if xReg j = xReg rd then vl else _) = _
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, hd0, CallProbe.upd]
     · rw [if_neg (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
@@ -152,9 +152,9 @@ theorem rel_jump {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {
 /-- a jump to J pc `pc'` that writes J register `rd` (the link of `jal`) -/
 theorem rel_jumpSet {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     (hl : (x86Target M X W).lay K C I) (hR : (x86Target M X W).Rel K C I s0 (pc, st) s) {pc' : Nat}
-    {rd : Nat} (hrd : xReg rd < 16) (hrd32 : rd < 32) {v : UInt64}
-    (hg : GoesK M X W s (jumpSet (M.observe s) (xReg rd) v (UInt64.ofNat (K.base + xoffs C pc')))) :
-    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc', CallProbe.wr st rd v) s' := by
+    {rd : Nat} (hrd : xReg rd < 16) (hrd32 : rd < 32) {vl : UInt64}
+    (hg : GoesK M X W s (jumpSet (M.observe s) (xReg rd) vl (UInt64.ofNat (K.base + xoffs C pc')))) :
+    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc', CallProbe.wr st rd vl) s' := by
   obtain ⟨hI, -, -⟩ := img_facts hl
   subst hI
   obtain ⟨s', r, c, o, kp⟩ := hg
@@ -167,7 +167,7 @@ theorem rel_jumpSet {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat
   · exact (CallProbe.wr_b _ _ _).trans hR.bb
   · exact (CallProbe.wr_w _ _ _).trans hR.lk
   · rw [o]; simp only [jumpSet]
-    show (if xReg j = xReg rd then v else _) = _
+    show (if xReg j = xReg rd then vl else _) = _
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, hd0, CallProbe.upd]
     · rw [if_neg (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
@@ -186,9 +186,9 @@ theorem code_lt {K : LayW} {C : List J} {I : Img} (hl : (x86Target M X W).lay K 
 /-- an 8-byte store to the work cell `a` with J's new value -/
 theorem rel_store8 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     (hl : (x86Target M X W).lay K C I) (hR : (x86Target M X W).Rel K C I s0 (pc, st) s) (hpcl : pc < C.length)
-    {a : Nat} (ha : wok K a) {v : UInt64} {n : Nat} (hn : n = (xblk C pc).length)
-    (hg : GoesK M X W s (storeX (M.observe s) n a 8 v)) :
-    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, { st with m := CallProbe.upd st.m a v }) s' := by
+    {a : Nat} (ha : wok K a) {vl : UInt64} {n : Nat} (hn : n = (xblk C pc).length)
+    (hg : GoesK M X W s (storeX (M.observe s) n a 8 vl)) :
+    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, { st with m := CallProbe.upd st.m a vl }) s' := by
   have hL := hl.1
   obtain ⟨hI, -, -⟩ := img_facts hl
   subst hI hn
@@ -226,9 +226,9 @@ theorem rel_store8 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
 /-- a byte store to a `sok` byte `a` (a work cell's byte or an output byte) with J's new memory -/
 theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     (hl : (x86Target M X W).lay K C I) (hR : (x86Target M X W).Rel K C I s0 (pc, st) s) (hpcl : pc < C.length)
-    {a : Nat} (ha : sok K a) {v : UInt64} {n : Nat} (hn : n = (xblk C pc).length)
-    (hg : GoesK M X W s (storeX (M.observe s) n a 1 v)) :
-    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, { st with m := CallProbe.sbm st.m a v }) s' := by
+    {a : Nat} (ha : sok K a) {vl : UInt64} {n : Nat} (hn : n = (xblk C pc).length)
+    (hg : GoesK M X W s (storeX (M.observe s) n a 1 vl)) :
+    ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, { st with m := CallProbe.sbm st.m a vl }) s' := by
   have hL := hl.1
   obtain ⟨hI, -, -⟩ := img_facts hl
   subst hI hn
@@ -238,7 +238,7 @@ theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
   have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
   have ha' : (K.lo ≤ a - a % 8 ∧ a - a % 8 + 8 ≤ K.hi) ∨ (K.ob ≤ a ∧ a < K.ob + K.ol) := by
     unfold sok wok outB at ha; omega
-  have cb : ∀ q, cbyte v (q - q) = v.toUInt8 := fun q => by simp [cbyte]
+  have cb : ∀ q, cbyte vl (q - q) = vl.toUInt8 := fun q => by simp [cbyte]
   refine ⟨s', r, ⟨c, ?_, ?_, hR.x0, hR.bb, hR.lk, fun j h0 h32 hd => by rw [o]; exact hR.x j h0 h32 hd,
     fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, ?_, ?_, ?_, perm_keep hR.inv kp⟩⟩
   · rw [o]; simp only [storeX]; rw [hR.pc]

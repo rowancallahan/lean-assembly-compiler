@@ -49,8 +49,8 @@ structure DFrame (s0 s : X86KState) : Prop where
 
 /-- an instruction that writes one of the scratch registers 0 1 2 3 7 keeps the frame -/
 theorem DFrame.step {s0 s s' : X86KState} (F : DFrame s0 s) {n d : Nat} (S : Same s s' n)
-    (hd : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 7) {v : UInt64}
-    (R : ∀ k < 16, rg s'.core.data k = if k = d then v else rg s.core.data k) : DFrame s0 s' :=
+    (hd : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 7) {vl : UInt64}
+    (R : ∀ k < 16, rg s'.core.data k = if k = d then vl else rg s.core.data k) : DFrame s0 s' :=
   ⟨S.code.trans F.code, S.dmem.trans F.dmem,
    fun k hk h0 h1 h2 h3 h7 => by rw [R k hk, if_neg (by omega)]; exact F.regs k hk h0 h1 h2 h3 h7,
    by unfold xv; rw [S.zmms]; exact F.x3, by unfold xv; rw [S.zmms]; exact F.x4, by unfold xv; rw [S.zmms]; exact F.x5,
@@ -59,7 +59,7 @@ theorem DFrame.step {s0 s s' : X86KState} (F : DFrame s0 s) {n d : Nat} (S : Sam
 /-- a flag-only instruction keeps the frame -/
 theorem DFrame.flags {s0 s s' : X86KState} (F : DFrame s0 s) {n : Nat} (S : Same s s' n)
     (R : ∀ k < 16, rg s'.core.data k = rg s.core.data k) : DFrame s0 s' :=
-  F.step (d := 0) (v := rg s.core.data 0) S (Or.inl rfl) (fun k hk => by rw [R k hk]; split <;> simp_all)
+  F.step (d := 0) (vl := rg s.core.data 0) S (Or.inl rfl) (fun k hk => by rw [R k hk]; split <;> simp_all)
 
 
 /-- the instruction lengths -/

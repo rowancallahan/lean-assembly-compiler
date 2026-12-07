@@ -15,18 +15,18 @@ theorem wr_data {s : X86KState} {a : Nat} (hw : X86Writable s a) :
     s.code (UInt64.ofNat a) = none ∧ (x86K.observe s).memory (UInt64.ofNat a) = s.core.data.dmem[(UInt64.ofNat a).toBitVec]? :=
   ⟨hw.2, obs_data hw.2⟩
 
-theorem kLd (s : X86KState) (d b : Nat) (f : UInt64) (a : Nat) (v : UInt64) (hd : d < 16) (hb : b < 16)
+theorem kLd (s : X86KState) (d b : Nat) (f : UInt64) (a : Nat) (vl : UInt64) (hd : d < 16) (hb : b < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e107 [] 139 d.toUInt64 b.toUInt64 f)))
     (ha : a = ((x86K.observe s).register b + sx f).toNat) (h8 : a + 8 ≤ 2 ^ 64)
     (hW : ∀ k < 8, X86Writable s (a + k))
-    (hm : ∀ k < 8, (x86K.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte v k)) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 8 d v) := by
+    (hm : ∀ k < 8, (x86K.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte vl k)) :
+    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 8 d vl) := by
   have hc := block_code hB
   rw [reg_obs s hb] at ha
-  have hm' : ∀ k < 8, s.core.data.dmem[(rg s.core.data b + sx f).toBitVec + BitVec.ofNat 64 k]? = some (cbyte v k) := by
+  have hm' : ∀ k < 8, s.core.data.dmem[(rg s.core.data b + sx f).toBitVec + BitVec.ofNat 64 k]? = some (cbyte vl k) := by
     intro k hk
     rw [addr_k _ a k ha (by omega), ← (wr_data (hW k hk)).2]; exact hm k hk
-  obtain ⟨s1, h1, S1, R1⟩ := i_load s d b f v hd hb hm' (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
+  obtain ⟨s1, h1, S1, R1⟩ := i_load s d b f vl hd hb hm' (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
   exact ⟨s1, runs_one h1, trivial, obs_setU s s1 8 d hd _ S1.code S1.pc S1.dmem R1, keep_dm S1.code S1.dmem⟩
 
 /-- the observation after a store of the `w` low bytes of `V` at `a` (Kraken's data memory `hdm`, no code there) -/

@@ -13,14 +13,14 @@ def rg (d : MachineData) (n : Nat) : UInt64 := UInt64.ofBitVec (d.regs.get64 (x8
 
 theorem x86Reg_inj : ∀ n < 16, ∀ m < 16, x86Reg n = x86Reg m → n = m := by decide
 
-theorem get64_set64 (regs : Reg64s) (r r' : Reg64) (v : BitVec 64) :
-    (regs.set64 r v).get64 r' = if r = r' then v else regs.get64 r' := by
+theorem get64_set64 (regs : Reg64s) (r r' : Reg64) (vl : BitVec 64) :
+    (regs.set64 r vl).get64 r' = if r = r' then vl else regs.get64 r' := by
   cases r <;> cases r' <;> simp [Reg64s.set64, Reg64s.get64]
 
-theorem rg_setReg (d : MachineData) (t n : Nat) (ht : t < 16) (hn : n < 16) (v : BitVec 64) :
-    rg (d.setReg (x86R64 t) v) n = if n = t then UInt64.ofBitVec v else rg d n := by
+theorem rg_setReg (d : MachineData) (t n : Nat) (ht : t < 16) (hn : n < 16) (vl : BitVec 64) :
+    rg (d.setReg (x86R64 t) vl) n = if n = t then UInt64.ofBitVec vl else rg d n := by
   unfold rg
-  show UInt64.ofBitVec ((d.regs.set64 (x86Reg t) v).get64 (x86Reg n)) = _
+  show UInt64.ofBitVec ((d.regs.set64 (x86Reg t) vl).get64 (x86Reg n)) = _
   rw [get64_set64]
   by_cases e : n = t
   · subst e; simp

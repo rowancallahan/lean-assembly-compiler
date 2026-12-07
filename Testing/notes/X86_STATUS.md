@@ -2,53 +2,78 @@
 
 Plan: Testing/notes/X86_PLAN.md. Owner decisions 2026-12-06/07: route (a), Kraken @ 120924f9, division D1, Spec route S1
 with the Spec file kept as a PROPOSAL outside Spec/ (Testing/x86/Spec/X86/Kraken.lean), opt-in build Main/lakefile-x86.toml.
+Coordinator decisions: J6 (t1) → rcx (shifts are `shl/shr r, cl`); xmm1..xmm7 as spill slots (`vmovq`); `cmp; jcc` and
+the D1 routine stated as fused block facts in `X86Sem`.
 
-## M1: one small program end to end on Kraken through S1 — DONE
+## M2: `nano_theorem_x86` — DONE
 
-* `Testing/x86/Spec/X86/Kraken.lean` (PROPOSED Spec file, 232 lines): `x86K : Machine` (Kraken `MachineState` + code
-  bytes + oracle for `undefined`), the fixed-length decoder `x86Decode` (25 forms: mov imm32, mov imm64, cmp imm32, neg, lea/mov/movzx/byte-store
-  with `[base+disp32]` via SIB, add/or/and/sub/xor/cmp/mov reg-reg, imul, shl/shr imm8 and cl, jcc rel32, jmp rel32,
-  jmp reg, lea rip+disp32), `x86Mapping` (link r15, input rdi/rsi, work rdx, work top rsp, output r8; status rdi,
-  length rsi; kept rbx rsp rbp r12 r13 r14), `X86Executable` / `X86Writable`.
-* `X86K.copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compileCopy` (Testing/x86/X86K/M1Top.lean):
-  the 68-byte copy loop `X86K.m1` is a correct compilation of the identity on bytes, in the repo's own statement.
-  Axioms: propext, Classical.choice, Quot.sound (`#guard_msgs` in the file). No sorry/admit/native_decide/axiom.
-* Tests: `Testing/x86/check/objdump_check.py 200`: 5000 encodings (25 forms × 200, all 16 registers, random
-  displacements/immediates/targets) decode exactly as `objdump -M intel` does, and 2250 one-bit mutants: every one the
-  decoder accepts (860) is what objdump reads, with the same length. `m1_native.sh`: the proved bytes run natively via
-  `shim_x86.c` and copy 0 B … 1 MiB inputs exactly.
-* Build: `lake -f lakefile-x86.toml --packages=lake-packages-x86.json build X86K`: X86K + Spec draft ≈ 10 s warm
-  (Kraken core ≈ 20–30 s cold, once). The root, Main, Main-arm and bridge builds are untouched (no file they glob changed).
+    theorem JointCloseX86.nano_theorem_x86 (V : Type w) [SetTheory V]
+        (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+        (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+        ∃ S : EmittedModel V envPre o,
+          ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
+            ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+              (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
+              (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
+              (memoryNeeded compiled input ≤ call.workLength)) →
+            ∃ out : List UInt8, (S.MainDenotes input out) ∧
+              ((out.length ≤ call.outputLength) →
+                (∃ finishState, Finishes Proven.Top.x86K startState call out finishState))
 
+`nano_theorem_loaded` (Joint, unchanged) applied to `X86K.C_correct_release_x86K : CompileCorrectLoaded x86K
+X86Executable X86Writable compileNanoX86`. Axioms: propext, Classical.choice, Quot.sound. `leanchecker --fresh
+JointCloseX86`: exit 0. No sorry/admit/native_decide/axiom in Testing/x86 or Main/JointCloseX86.lean.
+`x86K` is the PROPOSED machine (Testing/x86/Spec/X86/Kraken.lean, not under Spec/): the theorem is only as good as that
+file (decoder + wrapper) once the owner moves it into Spec/.
 
-## M2 (`nano_theorem_x86`): NOT done. Findings that change the plan
+### What the proof is made of (Testing/x86/X86K, lines)
 
-1. **Register pressure (the plan's "13 of 16 GPRs + 2 scratch" does not hold).** Gen keeps 16 J registers live:
-   1, 2, 5–8, 10–15, 28–31 (rv2arm's `mapped` list, Nano/Codegen/JArm.lean; 28/29 hold the input address/length for the
-   whole run, read by the RD/LEN prims, Nano/Codegen/Gen.lean `g32`/`g35`). x86-64 has 16 GPRs, rsp included, so a
-   bijective map leaves **no** scratch GPR, and `GTarget.Rel` needs every related J register in a machine register.
-   What needs scratch: register shifts (count must be in cl), `sub d a b` with d = b ≠ a (can use `neg d; add d, a`),
-   and the D1 division routine (2 scratch registers, or 1 if unrolled).
-   **Proposed resolution (no change to Gen, J, GTarget or the Spec mapping): XMM registers as spill slots.** Kraken's
-   state has the vector registers; `x86K.observe` shows only the 16 GPRs, and `KeptRegisters` only checks GPRs, so
-   `vmovq xmm_k, r64` / `vmovq r64, xmm_k` (Kraken `AvxOperation.vmovIn` / `vmovOut`, VEX-encoded) save and restore a GPR
-   with no memory traffic and nothing for the J relation to track. Cost: 2 more decoder forms (trusted, objdump-tested
-   like the others) and a target-private invariant-free argument (xmm values are never read across atoms).
-   Cheaper still for shifts: Gen's register shifts are `t0 := t0 op t1` (J 5 := 5 op 6, `g1 0 1 5 5 6` / `g1 0 5 5 5 6`),
-   so mapping J 6 (t1) to rcx makes them `shl/shr r_t0, cl` with no scratch at all; the translator rejects other shapes.
-2. **Flags are not observable** in `x86K.observe`, so the abstract record `X86Sem` (as `A64SemN`) must state
-   `cmp; jcc` (and the D1 routine) as fused facts, as ARM does for `subs; b.cond`.
-3. Decoder forms the translator will need are in (cmp r64,imm32 for x0 compares, neg, mov r64,imm64 for `li`); the
-   two vmovq forms above are not yet.
-4. Remaining work is the plan's §6 table minus M1 (~11–13k lines): X86Enc + decode∘encode per form (the M1 step
-   lemmas in X86K/M1.lean are the concrete-register prototypes: each needs generalizing over 16 registers and
-   displacements, by case split + `rfl` decode as in M1), `X86Sem` + its Kraken instance, the D1 loop proof, the
-   translator `e64x` (nano source) and its proofs (the `JArm*`/`Nat*` analogue), `x86Target : GTarget` + `Laws`,
-   `C_correct_release_x86K`, `Main/JointCloseX86.lean`.
+| layer | files | lines |
+|---|---|--:|
+| translator in nano source: `C.e124` (J words → x86-64 bytes, one block per J instruction), `C.e126` (C + translator) | JX86, JX86Top | 214 |
+| machine-independent: `X86Sem` (21 abstract block facts), image/offsets, `x86Target : GTarget`, per-kind J steps, `xLaws : Laws`, translator proof `e124_img`, `C_correct_nanoX86` | XSem, XImg, XTarget, XStep, XLaws, XTrans, XTop | 1777 |
+| Kraken-bound: decode lemmas (all 16 registers, symbolic displacements), instruction lemmas, block lemmas, D1 loop (`dloop_div`, `kDiv`), `x86Sem : X86Sem x86K …`, `C_correct_release_x86K` | KDec, KBase, KBlk1, KInst, KMem, KInstM, KBlk, KBlkM, KDivM, KDiv, KSem, XRelease | 1829 |
+| headline | Main/JointCloseX86.lean | 30 |
+| proposed Spec file (28 decoder forms: + `vmovq` in/out, `mov qword [b+d], imm32`; `kept` = rbx, rsp) | Testing/x86/Spec/X86/Kraken.lean | 278 |
 
-## M3 (native self-host): NOT done. It needs the translator `e64x` (M2 item); shim_x86.c (done) is its runner.
+Register map (`xReg`): J1 r15, J2 rsp, J5 rax, J6 rcx, J7 rbp, J8 rbx, J10 rdi, J11 rsi, J12 rdx, J13 r8, J14 r9,
+J15 r10, J28 r11, J29 r12, J30 r13, J31 r14; every other J register → "16" (reads 0, never written; the translator
+rejects programs that write one). `x86Mapping.kept` is now [rbx, rsp]: 16 live J registers use every GPR.
+D1: `divu`/`remu` are a 150-byte block (operands → xmm1/xmm2, rax rbx rcx rdx rdi spilled to xmm3..7, 64-iteration
+shift-subtract loop, result via xmm1); /0 = all ones, %0 = dividend (RISC-V).
 
-## ROOT=1 main_checks on keep_round1_x86-build (bbb3666)
+### Build times (this container, 4 cores)
 
-Cold root `lake build`: 812 jobs, 33m56s (no same-machine baseline; no root-build file changed by this branch).
-All steps PASS except SKIP arm (S5, needs ARM=1) and SKIP nk_lean (not in tree). `MAIN CHECKS: no FAIL`.
+* `lake -f lakefile-x86.toml --packages=lake-packages-x86.json build JointCloseX86` after touching 15 of the X86K
+  files (XSem, KDec, … : nearly all of X86K rebuilt): 55 s wall. KDec's decode lemmas ≈ 30 s; every other file < 10 s.
+  Kraken's core cold: 20–30 s (X86_PLAN §1).
+* Joint + Nano cold for the x86 lakefile: ≈ 25 min (once; same modules as Main's lakefile).
+* `build JointCloseX86` on top: ≈ 4 s. `leanchecker --fresh JointCloseX86`: 12m21s wall (11m40s user).
+
+## M3: native x86-64 self-host — DONE (testing side; not a theorem)
+
+`Testing/nano/v2self/native_x86/test_jx86.sh` (main_checks step `x86`, X86=1): translator examples and edge cases run
+natively, the translator compiled by itself is a fixpoint, N_x86 (C with the x86 back end, native) compiles C's own
+source to itself (fixpoint) and its output for C's source is byte-identical to B2's, divu/remu differential test.
+`Testing/x86/check/image_check.py`: the proposed decoder reads the translator's and N_x86's whole images (27820 and
+213421 instructions) exactly as objdump does. `objdump_check.py 200`: 5600 encodings, 0 mismatches; 2520 mutants,
+0 disagreements.
+
+## main_checks
+
+Step `x86` (opt-in, X86=1): build X86K, `build JointCloseX86` + axioms check + `leanchecker --fresh JointCloseX86`,
+objdump_check, m1_native, test_jx86.sh, image_check. Results: MAINCHECKS_TABLE.
+
+## Findings for the owner
+
+* Gen keeps 16 J registers live; on x86-64 that leaves no scratch GPR. Resolved without changing Gen/J/GTarget: xmm
+  spill slots (2 decoder forms) and J6 → rcx; `kept` reduced to rbx, rsp in the proposed mapping.
+* Flags are not observable in `x86K.observe`: compare-and-branch and D1 are fused block facts (as ARM's `subs; b.cond`).
+* nano/B2: in pass 1 of the translator, `e121 c n bnew bnew i` (same buffer passed twice) gave wrong results under B2
+  but not under Lean evaluation; emitting into a scratch buffer avoids it. Worth a look as a possible B2 aliasing bug.
+* The work block needs > 256 MiB for N_x86 compiling C (shim_x86.c layout enlarged).
+
+## Earlier: M1 (one program end to end on Kraken through S1) — DONE
+
+`X86K.copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compileCopy` (X86K/M1Top.lean), the 68-byte
+copy loop; native run 0 B … 1 MiB via shim_x86.c.

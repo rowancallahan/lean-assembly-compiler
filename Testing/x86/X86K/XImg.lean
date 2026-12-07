@@ -15,18 +15,18 @@ open Proven.Top JT SimW CallProbe
 
 /-! ## the emitters append -/
 
-@[simp] theorem e133_cat (o o2 : Buf) (u v : UInt64) : C.e133 (o ++ o2) u v = o ++ C.e133 o2 u v := by
+@[simp] theorem e133_cat (o o2 : Buf) (u vl : UInt64) : C.e133 (o ++ o2) u vl = o ++ C.e133 o2 u vl := by
   simp [C.e133, bpush]
-theorem e133_app (o : Buf) (u v : UInt64) : C.e133 o u v = o ++ C.e133 [] u v := by
-  simpa using e133_cat o [] u v
-@[simp] theorem e132_cat (o o2 : Buf) (u v w : UInt64) : C.e132 (o ++ o2) u v w = o ++ C.e132 o2 u v w := by
+theorem e133_app (o : Buf) (u vl : UInt64) : C.e133 o u vl = o ++ C.e133 [] u vl := by
+  simpa using e133_cat o [] u vl
+@[simp] theorem e132_cat (o o2 : Buf) (u vl w : UInt64) : C.e132 (o ++ o2) u vl w = o ++ C.e132 o2 u vl w := by
   simp [C.e132, bpush]
-theorem e132_app (o : Buf) (u v w : UInt64) : C.e132 o u v w = o ++ C.e132 [] u v w := by
-  simpa using e132_cat o [] u v w
-@[simp] theorem e103_cat (o o2 : Buf) (v : UInt64) : C.e103 (o ++ o2) v = o ++ C.e103 o2 v := by
+theorem e132_app (o : Buf) (u vl w : UInt64) : C.e132 o u vl w = o ++ C.e132 [] u vl w := by
+  simpa using e132_cat o [] u vl w
+@[simp] theorem e103_cat (o o2 : Buf) (vl : UInt64) : C.e103 (o ++ o2) vl = o ++ C.e103 o2 vl := by
   simp [C.e103, C.e133, bpush]
-theorem e103_app (o : Buf) (v : UInt64) : C.e103 o v = o ++ C.e103 [] v := by
-  simpa using e103_cat o [] v
+theorem e103_app (o : Buf) (vl : UInt64) : C.e103 o vl = o ++ C.e103 [] vl := by
+  simpa using e103_cat o [] vl
 @[simp] theorem e106_cat (o o2 : Buf) (p t b : UInt64) : C.e106 (o ++ o2) p t b = o ++ C.e106 o2 p t b := by
   simp [C.e106, C.e132, bpush]
 theorem e106_app (o : Buf) (p t b : UInt64) : C.e106 o p t b = o ++ C.e106 [] p t b := by
@@ -51,18 +51,18 @@ theorem e110_app (o : Buf) (b f : UInt64) : C.e110 o b f = o ++ C.e110 [] b f :=
   simp [C.e111, C.e132, bpush]
 theorem e111_app (o : Buf) (p x d : UInt64) : C.e111 o p x d = o ++ C.e111 [] p x d := by
   simpa using e111_cat o [] p x d
-@[simp] theorem e112_cat (o o2 : Buf) (p x d v : UInt64) : C.e112 (o ++ o2) p x d v = o ++ C.e112 o2 p x d v := by
+@[simp] theorem e112_cat (o o2 : Buf) (p x d vl : UInt64) : C.e112 (o ++ o2) p x d vl = o ++ C.e112 o2 p x d vl := by
   simp [C.e112, C.e111, C.e132, C.e103, C.e133, bpush]
-theorem e112_app (o : Buf) (p x d v : UInt64) : C.e112 o p x d v = o ++ C.e112 [] p x d v := by
-  simpa using e112_cat o [] p x d v
+theorem e112_app (o : Buf) (p x d vl : UInt64) : C.e112 o p x d vl = o ++ C.e112 [] p x d vl := by
+  simpa using e112_cat o [] p x d vl
 @[simp] theorem e113_cat (o o2 : Buf) (x d k : UInt64) : C.e113 (o ++ o2) x d k = o ++ C.e113 o2 x d k := by
   simp [C.e113, C.e111, C.e132, bpush]
 theorem e113_app (o : Buf) (x d k : UInt64) : C.e113 o x d k = o ++ C.e113 [] x d k := by
   simpa using e113_cat o [] x d k
-@[simp] theorem e114_cat (o o2 : Buf) (c v : UInt64) : C.e114 (o ++ o2) c v = o ++ C.e114 o2 c v := by
+@[simp] theorem e114_cat (o o2 : Buf) (c vl : UInt64) : C.e114 (o ++ o2) c vl = o ++ C.e114 o2 c vl := by
   simp [C.e114, C.e103, C.e133, bpush]
-theorem e114_app (o : Buf) (c v : UInt64) : C.e114 o c v = o ++ C.e114 [] c v := by
-  simpa using e114_cat o [] c v
+theorem e114_app (o : Buf) (c vl : UInt64) : C.e114 o c vl = o ++ C.e114 [] c vl := by
+  simpa using e114_cat o [] c vl
 @[simp] theorem e115_cat (o o2 : Buf) (y k t : UInt64) : C.e115 (o ++ o2) y k t = o ++ C.e115 o2 y k t := by
   simp [C.e115, C.e132, C.e133, bpush]
 theorem e115_app (o : Buf) (y k t : UInt64) : C.e115 o y k t = o ++ C.e115 [] y k t := by
@@ -75,10 +75,10 @@ theorem e116_app (o : Buf) (t : UInt64) : C.e116 o t = o ++ C.e116 [] t := by
   simp [C.e130, C.e133, bpush]
 theorem e130_app (o : Buf) (d s : UInt64) : C.e130 o d s = o ++ C.e130 [] d s := by
   simpa using e130_cat o [] d s
-@[simp] theorem e135_cat (o o2 : Buf) (t v : UInt64) : C.e135 (o ++ o2) t v = o ++ C.e135 o2 t v := by
+@[simp] theorem e135_cat (o o2 : Buf) (t vl : UInt64) : C.e135 (o ++ o2) t vl = o ++ C.e135 o2 t vl := by
   simp [C.e135, C.e132, C.e103, C.e133, bpush]
-theorem e135_app (o : Buf) (t v : UInt64) : C.e135 o t v = o ++ C.e135 [] t v := by
-  simpa using e135_cat o [] t v
+theorem e135_app (o : Buf) (t vl : UInt64) : C.e135 o t vl = o ++ C.e135 [] t vl := by
+  simpa using e135_cat o [] t vl
 @[simp] theorem e117_cat (o o2 : Buf) (q d g b : UInt64) : C.e117 (o ++ o2) q d g b = o ++ C.e117 o2 q d g b := by
   simp only [C.e117, e115_cat, e112_cat, e106_cat, e111_cat, e114_cat, e107_cat]
 theorem e117_app (o : Buf) (q d g b : UInt64) : C.e117 o q d g b = o ++ C.e117 [] q d g b := by
@@ -94,11 +94,11 @@ theorem e141_app (z o : Buf) (i k g b x q : UInt64) : C.e141 z o i k g b x q = o
 
 
 /-! ## the emitters' lengths -/
-@[simp] theorem e133_len (o : Buf) {u v : UInt64} : (C.e133 o u v).length = o.length + 2 := by
+@[simp] theorem e133_len (o : Buf) {u vl : UInt64} : (C.e133 o u vl).length = o.length + 2 := by
   simp [C.e133, bpush]
-@[simp] theorem e132_len (o : Buf) {u v w : UInt64} : (C.e132 o u v w).length = o.length + 3 := by
+@[simp] theorem e132_len (o : Buf) {u vl w : UInt64} : (C.e132 o u vl w).length = o.length + 3 := by
   simp [C.e132, bpush]
-@[simp] theorem e103_len (o : Buf) {v : UInt64} : (C.e103 o v).length = o.length + 4 := by
+@[simp] theorem e103_len (o : Buf) {vl : UInt64} : (C.e103 o vl).length = o.length + 4 := by
   simp [C.e103, C.e133, bpush]
 @[simp] theorem e106_len (o : Buf) {p t b : UInt64} : (C.e106 o p t b).length = o.length + 3 := by
   simp [C.e106, C.e132, bpush]
@@ -112,11 +112,11 @@ theorem e141_app (z o : Buf) (i k g b x q : UInt64) : C.e141 z o i k g b x q = o
   simp [C.e110, C.e132, C.e103, C.e133, bpush]
 @[simp] theorem e111_len (o : Buf) {p x d : UInt64} : (C.e111 o p x d).length = o.length + 3 := by
   simp [C.e111, C.e132, bpush]
-@[simp] theorem e112_len (o : Buf) {p x d v : UInt64} : (C.e112 o p x d v).length = o.length + 7 := by
+@[simp] theorem e112_len (o : Buf) {p x d vl : UInt64} : (C.e112 o p x d vl).length = o.length + 7 := by
   simp [C.e112, C.e111, C.e132, C.e103, C.e133, bpush]
 @[simp] theorem e113_len (o : Buf) {x d k : UInt64} : (C.e113 o x d k).length = o.length + 4 := by
   simp [C.e113, C.e111, C.e132, bpush]
-@[simp] theorem e114_len (o : Buf) {c v : UInt64} : (C.e114 o c v).length = o.length + 6 := by
+@[simp] theorem e114_len (o : Buf) {c vl : UInt64} : (C.e114 o c vl).length = o.length + 6 := by
   simp [C.e114, C.e103, C.e133, bpush]
 @[simp] theorem e115_len (o : Buf) {y k t : UInt64} : (C.e115 o y k t).length = o.length + 5 := by
   simp [C.e115, C.e132, C.e133, bpush]
@@ -124,7 +124,7 @@ theorem e141_app (z o : Buf) (i k g b x q : UInt64) : C.e141 z o i k g b x q = o
   simp [C.e116, C.e132, bpush]
 @[simp] theorem e130_len (o : Buf) {d s : UInt64} : (C.e130 o d s).length = o.length + 4 := by
   simp [C.e130, C.e133, bpush]
-@[simp] theorem e135_len (o : Buf) {t v : UInt64} : (C.e135 o t v).length = o.length + 12 := by
+@[simp] theorem e135_len (o : Buf) {t vl : UInt64} : (C.e135 o t vl).length = o.length + 12 := by
   simp [C.e135, C.e132, C.e103, C.e133, bpush]
 @[simp] theorem e117_len (o : Buf) {q d g b : UInt64} : (C.e117 o q d g b).length = o.length + 150 := by
   simp only [C.e117, e115_len, e112_len, e106_len, e111_len, e114_len, e107_len]

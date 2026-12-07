@@ -88,20 +88,20 @@ theorem dec_shI (x d k : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16) (hk : k < 64)
   have hk' : (k.toUInt64.toUInt8).toNat = k := by simp; omega
   rw [dec_shI0 x d k hx hd pc rest, hk']
 
-theorem dec_movI (p x d : Nat) (hp : (p = 199 ∧ x = 0) ∨ (p = 129 ∧ x = 7)) (hd : d < 16) (v : UInt64) (pc : Int64)
+theorem dec_movI (p x d : Nat) (hp : (p = 199 ∧ x = 0) ∨ (p = 129 ∧ x = 7)) (hd : d < 16) (vl : UInt64) (pc : Int64)
     (rest : List UInt8) :
-    x86Decode pc (bs (C.e112 [] p.toUInt64 x.toUInt64 d.toUInt64 v) ++ rest) = some (dW
-      (if p = 199 then .mov (.reg (x86R64 d)) (.imm (.int64 (imm32B v)))
-       else .cmp (.reg (x86R64 d)) (.imm (.int64 (imm32B v)))) 7) := by
+    x86Decode pc (bs (C.e112 [] p.toUInt64 x.toUInt64 d.toUInt64 vl) ++ rest) = some (dW
+      (if p = 199 then .mov (.reg (x86R64 d)) (.imm (.int64 (imm32B vl)))
+       else .cmp (.reg (x86R64 d)) (.imm (.int64 (imm32B vl)))) 7) := by
   rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases16 hd <;> rfl
 
-theorem dec_jcc (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (v : UInt64) (pc : Int64) (rest : List UInt8) :
-    x86Decode pc (bs (C.e114 [] c.toUInt64 v) ++ rest) =
-      some ⟨.regular .W64 .W64 (.jcc (x86Cond c) "t"), 6, pc + 6 + imm32B v⟩ := by
+theorem dec_jcc (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (vl : UInt64) (pc : Int64) (rest : List UInt8) :
+    x86Decode pc (bs (C.e114 [] c.toUInt64 vl) ++ rest) =
+      some ⟨.regular .W64 .W64 (.jcc (x86Cond c) "t"), 6, pc + 6 + imm32B vl⟩ := by
   rcases hc with rfl | rfl | rfl | rfl <;> rfl
 
-theorem dec_jmp (v : UInt64) (pc : Int64) (rest : List UInt8) :
-    x86Decode pc (bs (C.e103 (bpush [] 233) v) ++ rest) = some (dW (.jmp (.rel (.int64 (imm32B v)))) 5) := rfl
+theorem dec_jmp (vl : UInt64) (pc : Int64) (rest : List UInt8) :
+    x86Decode pc (bs (C.e103 (bpush [] 233) vl) ++ rest) = some (dW (.jmp (.rel (.int64 (imm32B vl)))) 5) := rfl
 
 theorem dec_jmpR (t : Nat) (ht : t < 16) (pc : Int64) (rest : List UInt8) :
     x86Decode pc (bs (C.e116 [] t.toUInt64) ++ rest) = some (dW (.jmp (.reg (x86R64 t))) 3) := by

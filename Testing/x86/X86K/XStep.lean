@@ -482,8 +482,8 @@ theorem xok_alu {N i op rd a b : Nat} (h : xok N i (.alu op rd a b)) :
 
 /-- the end of every ALU block: the register write with J's value -/
 theorem fin_set (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
-    {j : J} (A : At S K C I s0 s pc st j) {rd L : Nat} {v w : UInt64} (hrd : xReg rd < 16) (h32 : rd < 32)
-    (hL : (xblk C pc).length = L) (hv : v = w) (g : GoesK M X W s (setRegX (M.observe s) L (xReg rd) v)) :
+    {j : J} (A : At S K C I s0 s pc st j) {rd L : Nat} {vl w : UInt64} (hrd : xReg rd < 16) (h32 : rd < 32)
+    (hL : (xblk C pc).length = L) (hv : vl = w) (g : GoesK M X W s (setRegX (M.observe s) L (xReg rd) vl)) :
     ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, CallProbe.wr st rd w) s' := by
   rw [← hL, hv] at g
   exact rel_set A.hl A.hR A.hpcl hrd h32 g

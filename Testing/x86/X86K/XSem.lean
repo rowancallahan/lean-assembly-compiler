@@ -25,18 +25,18 @@ def BytesAt (o : Proven.Top.MachineState) (a : Nat) (B : List UInt8) : Prop :=
 def sx (f : UInt64) : UInt64 :=
   if f.toNat % 2 ^ 32 < 2 ^ 31 then UInt64.ofNat (f.toNat % 2 ^ 32) else UInt64.ofNat (f.toNat % 2 ^ 32 + (2 ^ 64 - 2 ^ 32))
 
-/-- `o` after a block of `n` bytes that writes register `d` with `v` -/
-def setRegX (o : Proven.Top.MachineState) (n d : Nat) (v : UInt64) : Proven.Top.MachineState :=
-  ⟨o.programCounter + n.toUInt64, fun r => if r = d then v else o.register r, o.memory⟩
+/-- `o` after a block of `n` bytes that writes register `d` with `vl` -/
+def setRegX (o : Proven.Top.MachineState) (n d : Nat) (vl : UInt64) : Proven.Top.MachineState :=
+  ⟨o.programCounter + n.toUInt64, fun r => if r = d then vl else o.register r, o.memory⟩
 
-/-- `o` after a jump to `t` that writes register `d` with `v` -/
-def jumpSet (o : Proven.Top.MachineState) (d : Nat) (v t : UInt64) : Proven.Top.MachineState :=
-  ⟨t, fun r => if r = d then v else o.register r, o.memory⟩
+/-- `o` after a jump to `t` that writes register `d` with `vl` -/
+def jumpSet (o : Proven.Top.MachineState) (d : Nat) (vl t : UInt64) : Proven.Top.MachineState :=
+  ⟨t, fun r => if r = d then vl else o.register r, o.memory⟩
 
-/-- `o` after a block of `n` bytes that stores the `w` low bytes of `v` at `a` (little-endian) -/
-def storeX (o : Proven.Top.MachineState) (n a w : Nat) (v : UInt64) : Proven.Top.MachineState :=
+/-- `o` after a block of `n` bytes that stores the `w` low bytes of `vl` at `a` (little-endian) -/
+def storeX (o : Proven.Top.MachineState) (n a w : Nat) (vl : UInt64) : Proven.Top.MachineState :=
   ⟨o.programCounter + n.toUInt64, o.register,
-    fun u => if a ≤ u.toNat ∧ u.toNat < a + w then some (cbyte v (u.toNat - a)) else o.memory u⟩
+    fun u => if a ≤ u.toNat ∧ u.toNat < a + w then some (cbyte vl (u.toNat - a)) else o.memory u⟩
 
 /-- the ALU value of x86 opcode `p` (add 01, or 09, and 21, sub 29, xor 31) -/
 def opX (p : Nat) (a b : UInt64) : UInt64 :=
@@ -60,17 +60,17 @@ structure X86Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
   map : M.mapping = x86Mapping
   ram : 2048 ≤ M.ramStart ∧ M.ramEnd ≤ 2 ^ 32
   /-- `mov r64(d), imm32` -/
-  movI : ∀ (s : M.State) (d : Nat) (v : UInt64), d < 16 → BlockAt M X s (bs (C.e112 [] 199 0 d.toUInt64 v)) →
-    GoesK M X W s (setRegX (M.observe s) 7 d (sx v))
+  movI : ∀ (s : M.State) (d : Nat) (vl : UInt64), d < 16 → BlockAt M X s (bs (C.e112 [] 199 0 d.toUInt64 vl)) →
+    GoesK M X W s (setRegX (M.observe s) 7 d (sx vl))
   /-- `lea r64(d), [b + f]` -/
   lea : ∀ (s : M.State) (d b : Nat) (f : UInt64), d < 16 → b < 16 → BlockAt M X s (bs (C.e107 [] 141 d.toUInt64 b.toUInt64 f)) →
     GoesK M X W s (setRegX (M.observe s) 8 d ((M.observe s).register b + sx f))
-  /-- `mov r64(d), qword [b + f]` (the 8 bytes at `a` hold `v`) -/
-  ld : ∀ (s : M.State) (d b : Nat) (f : UInt64) (a : Nat) (v : UInt64), d < 16 → b < 16 →
+  /-- `mov r64(d), qword [b + f]` (the 8 bytes at `a` hold `vl`) -/
+  ld : ∀ (s : M.State) (d b : Nat) (f : UInt64) (a : Nat) (vl : UInt64), d < 16 → b < 16 →
     BlockAt M X s (bs (C.e107 [] 139 d.toUInt64 b.toUInt64 f)) → a = ((M.observe s).register b + sx f).toNat →
     a + 8 ≤ 2 ^ 64 → (∀ k < 8, W s (a + k)) →
-    (∀ k < 8, (M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte v k)) →
-    GoesK M X W s (setRegX (M.observe s) 8 d v)
+    (∀ k < 8, (M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte vl k)) →
+    GoesK M X W s (setRegX (M.observe s) 8 d vl)
   /-- `mov qword [b + f], r64(t)` -/
   sd : ∀ (s : M.State) (t b : Nat) (f : UInt64) (a : Nat), t < 16 → b < 16 →
     BlockAt M X s (bs (C.e107 [] 137 t.toUInt64 b.toUInt64 f)) → a = ((M.observe s).register b + sx f).toNat →

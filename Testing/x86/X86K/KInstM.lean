@@ -13,15 +13,15 @@ theorem addr_eq (d : MachineData) (b : Nat) (f : UInt64) :
   apply BitVec.eq_of_toInt_eq
   simp [rg, BitVec.toInt_add, BitVec.signed, BitVec.toInt_ofInt]
 
-theorem i_load (s : X86KState) (d b : Nat) (f v : UInt64) (hd : d < 16) (hb : b < 16)
-    (hm : ∀ k < 8, s.core.data.dmem[(rg s.core.data b + sx f).toBitVec + BitVec.ofNat 64 k]? = some (cbyte v k))
+theorem i_load (s : X86KState) (d b : Nat) (f vl : UInt64) (hd : d < 16) (hb : b < 16)
+    (hm : ∀ k < 8, s.core.data.dmem[(rg s.core.data b + sx f).toBitVec + BitVec.ofNat 64 k]? = some (cbyte vl k))
     (hf : FetchIs s (bs (C.e107 [] 139 d.toUInt64 b.toUInt64 f))) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 8 ∧
-      ∀ k < 16, rg s'.core.data k = if k = d then v else rg s.core.data k := by
+      ∀ k < 16, rg s'.core.data k = if k = d then vl else rg s.core.data k := by
   obtain ⟨rest, hf⟩ := hf
   have hdec := dec_mem 139 d b (Or.inr (Or.inl rfl)) hd hb f s.core.pc rest
   simp only [show ¬ (139 : Nat) = 141 from by decide, if_false, if_true] at hdec
-  have hl := load8 s.core.data.dmem ((rg s.core.data b).toBitVec + (sx f).toBitVec) v (by simpa using hm)
+  have hl := load8 s.core.data.dmem ((rg s.core.data b).toBitVec + (sx f).toBitVec) vl (by simpa using hm)
   apply Exists.intro
   refine ⟨?_, ?_⟩
   · rw [step_of (by rw [hf]; exact hdec)]
