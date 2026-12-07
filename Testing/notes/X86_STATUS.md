@@ -94,8 +94,10 @@ Result: "MAIN CHECKS: no FAIL".
 * Gen keeps 16 J registers live; on x86-64 that leaves no scratch GPR. Resolved without changing Gen/J/GTarget: xmm
   spill slots (2 decoder forms) and J6 → rcx; `kept` reduced to rbx, rsp in the proposed mapping.
 * Flags are not observable in `x86K.observe`: compare-and-branch and D1 are fused block facts (as ARM's `subs; b.cond`).
-* nano/B2: in pass 1 of the translator, `e121 c n bnew bnew i` (same buffer passed twice) gave wrong results under B2
-  but not under Lean evaluation; emitting into a scratch buffer avoids it. Worth a look as a possible B2 aliasing bug.
+* nano/B2: in pass 1 of the translator, `e121 c n bnew bnew i` failed under B2 but not under Lean evaluation; emitting
+  into a scratch buffer avoids it. Resolved (Testing/notes/ALIAS_BUG.md): it was not aliasing (these are two separate
+  buffers). Each `bnew` takes 16 MiB of heap, and the run ended out of work memory (status −1), which is outside the
+  headline's `memoryNeeded` premise.
 * The work block needs > 256 MiB for N_x86 compiling C (shim_x86.c layout enlarged).
 
 ## Earlier: M1 (one program end to end on Kraken through S1) — DONE

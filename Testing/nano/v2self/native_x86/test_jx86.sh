@@ -11,15 +11,16 @@ D=$(cd "$(dirname "$0")" && pwd); V=$D/..; W=${1:-$(mktemp -d)}; mkdir -p "$W"; 
 [ "$(uname -m)" = x86_64 ] || { echo "test_jx86.sh: needs an x86-64 Linux host"; exit 77; }
 cc -O2 "$V/run/nanorun.c" -o "$W/nanorun"; cc -O2 -Wall "$V/run/shim/shim_x86.c" -o "$W/shim_x86"
 fail() { echo "FAIL: $*"; exit 1; }
-NR() { "$W/nanorun" "$@" > /dev/null 2>&1 || true; }       # NR CODE IN OUT: RISC-V run (OUT written on success)
+NR() { "$W/nanorun" "$@" > /dev/null 2> "$W/nr.log" || true; }   # NR CODE IN OUT: RISC-V run (OUT written on success)
+ST() { sed -n 's/^nanorun: //p' "$W/nr.log"; }                 # the last NR's status line (-1: out of work memory, Testing/notes/ALIAS_BUG.md)
 X() { "$W/shim_x86" "$@" 2> /dev/null; }                    # X CODE < in > out: native x86-64 run
 python3 "$D/build_jx86.py"
-NR "$V/B2.bin" "$D/jx86_input.txt" "$W/jx86_rv.bin"; [ -s "$W/jx86_rv.bin" ] || fail "B2 rejects the translator"
-NR "$V/B2.bin" "$D/self_X_input.txt" "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_X"
+NR "$V/B2.bin" "$D/jx86_input.txt" "$W/jx86_rv.bin"; [ -s "$W/jx86_rv.bin" ] || fail "B2 rejects the translator ($(ST))"
+NR "$V/B2.bin" "$D/self_X_input.txt" "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_X ($(ST))"
 n=0
 for f in "$V"/examples/*.lean "$V"/native_arm/edge/*.lean; do
   grep -v '^--' "$f" > "$W/p.src"; rm -f "$W/p.rv" "$W/p.x86"
-  NR "$V/B2.bin" "$W/p.src" "$W/p.rv"; NR "$W/jx86_rv.bin" "$W/p.rv" "$W/p.x86"; [ -s "$W/p.x86" ] || fail "translator rejects $f"
+  NR "$V/B2.bin" "$W/p.src" "$W/p.rv"; NR "$W/jx86_rv.bin" "$W/p.rv" "$W/p.x86"; [ -s "$W/p.x86" ] || fail "translator rejects $f ($(ST))"
   for x in "" "a" "hello world" "$(seq 1 300)" "$(printf '\377\376\001')"; do
     printf '%s' "$x" > "$W/in"; rm -f "$W/o1"
     s1=$("$W/nanorun" "$W/p.rv" "$W/in" "$W/o1" 2>&1 | sed -n 's/^nanorun: a0 = \(-*[0-9]*\).*/\1/p' || true); [ -f "$W/o1" ] || : > "$W/o1"
