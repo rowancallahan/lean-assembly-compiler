@@ -162,7 +162,7 @@ theorem chk_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
       exact ⟨Keep.refl _ _, locE_tags hK2 _ _⟩
     · cases h
-  | _, _, _, _, .bin _ _ ta tb, _, F, F', es, h => by
+  | _, _, _, _, .bin _ ta tb, _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨a0, ha, b0, hb, y, hy, he⟩ := h
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he

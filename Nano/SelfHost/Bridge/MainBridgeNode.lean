@@ -396,7 +396,7 @@ theorem chk_len {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ S e 
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
       have := congrArg List.length hk.2; have := hk.1; simp at *; simp [OwnSpec.locE]; omega
     · cases h
-  | _, _, _, _, .bin _ _ _ _, _, F, F', es, h => by
+  | _, _, _, _, .bin _ _ _, _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨_, _, _, _, _, _, he⟩ := h; simp only [Prod.mk.injEq] at he; obtain ⟨-, rfl⟩ := he; rfl
   | _, _, _, _, .ite _ _ _ ht he', hS, F, F', es, h => by
@@ -675,7 +675,7 @@ theorem sigop_val {cx : Ctx} {D : List Sig} {σ : AH} {Kk : List Nat} {F : List 
     (hw : ∀ e ∈ OwnSpec.locE Kk s 1, e = 0 ∨ (4 ≤ e ∧ e % 4 = 0)) :
     ev cx (ParSpec.Nd.bin 1 (.loc s 1) (.const u)) env = .ok (.inl [.w (ew s + u)]) := by
   cases ta with
-  | bin _ _ tl tc =>
+  | bin _ tl tc =>
     cases tl with
     | loc hk =>
       have hk1 := hk.1

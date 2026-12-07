@@ -14,7 +14,7 @@ theorem st_none (K : SC) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S
     ∀ env sp H, st K e env sp H = exitS (sv K e) env sp H
   | _, _, _, _, .const, _, _, _, _ => by simp only [st]
   | _, _, _, _, .loc _, _, _, _, _ => by simp only [st]
-  | _, _, _, _, .bin _ _ _ _, _, _, _, _ => by simp only [st]
+  | _, _, _, _, .bin _ _ _, _, _, _, _ => by simp only [st]
   | _, _, _, _, .pair _, _, _, _, _ => by simp only [st]
   | _, _, _, _, .call _ _, _, _, _, _ => by simp only [st]
   | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [st]
@@ -55,7 +55,7 @@ theorem chk_len_tail {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ
     ∀ F F' es, OwnSpec.chk oc e F = some (F', es) → es = [] ∨ es.length = ks.length
   | Γ, _, _, _, .const, F, F', es, h => .inr (chk_len hR (Γ := Γ) (S := none) .const rfl F F' es h)
   | _, _, _, _, .loc hk, F, F', es, h => .inr (chk_len hR (S := none) (.loc hk) rfl F F' es h)
-  | _, _, _, _, .bin o1 o2 ta tb, F, F', es, h => .inr (chk_len hR (S := none) (.bin o1 o2 ta tb) rfl F F' es h)
+  | _, _, _, _, .bin o1 ta tb, F, F', es, h => .inr (chk_len hR (S := none) (.bin o1 ta tb) rfl F F' es h)
   | _, _, _, _, .pair tl, F, F', es, h => .inr (chk_len hR (S := none) (.pair tl) rfl F F' es h)
   | _, _, _, _, .call tl hd, F, F', es, h => .inr (chk_len hR (S := none) (.call tl hd) rfl F F' es h)
   | _, _, _, _, .prim tl hp hn, F, F', es, h => .inr (chk_len hR (S := none) (.prim tl hp hn) rfl F F' es h)
@@ -603,7 +603,7 @@ theorem chk_keep_tail {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s
     ∀ {Γ S e ks}, TyN D Γ S e ks → ∀ F F' es, OwnSpec.chk oc e F = some (F', es) → Keep oc.K F F' ∧ TagsOK oc.K es
   | Γ, _, _, _, .const, F, F', es, h => chk_keep hK2 hW (D := D) (Γ := Γ) (S := none) .const rfl F F' es h
   | _, _, _, _, .loc hk, F, F', es, h => chk_keep hK2 hW (D := D) (S := none) (.loc hk) rfl F F' es h
-  | _, _, _, _, .bin o1 o2 ta tb, F, F', es, h => chk_keep hK2 hW (D := D) (S := none) (.bin o1 o2 ta tb) rfl F F' es h
+  | _, _, _, _, .bin o1 ta tb, F, F', es, h => chk_keep hK2 hW (D := D) (S := none) (.bin o1 ta tb) rfl F F' es h
   | _, _, _, _, .pair tl, F, F', es, h => chk_keep hK2 hW (D := D) (S := none) (.pair tl) rfl F F' es h
   | _, _, _, _, .call tl hd, F, F', es, h => chk_keep hK2 hW (D := D) (S := none) (.call tl hd) rfl F F' es h
   | _, _, _, _, .prim tl hp hn, F, F', es, h => chk_keep hK2 hW (D := D) (S := none) (.prim tl hp hn) rfl F F' es h

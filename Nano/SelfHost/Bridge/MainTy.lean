@@ -201,7 +201,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
   | _, _, _, _, .loc hk, env, he => by
     obtain ⟨h1, h2⟩ := known_ok he hk
     simp only [ev, h1, if_true]; exact ⟨by simp, fun v e => by cases e; exact h2, by simp⟩
-  | _, _, _, _, .bin o1 o2 ha hb, env, he => by
+  | _, _, _, _, .bin o1 ha hb, env, he => by
     obtain ⟨na, ka⟩ := val_ok (ev_ok hc ha env he)
     obtain ⟨nb, kb⟩ := val_ok (ev_ok hc hb env he)
     simp only [ev]

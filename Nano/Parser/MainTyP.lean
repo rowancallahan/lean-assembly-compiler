@@ -722,7 +722,7 @@ mutual
 theorem TyN.weak {D E : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → TyN (D ++ E) Γ S e ks
   | _, _, _, _, .const => .const
   | _, _, _, _, .loc h => .loc h
-  | _, _, _, _, .bin h1 h2 a b => .bin h1 h2 a.weak b.weak
+  | _, _, _, _, .bin h1 a b => .bin h1 a.weak b.weak
   | _, _, _, _, .ite hc a b t e => .ite hc a.weak b.weak t.weak e.weak
   | _, _, _, _, .letE v hl hs hn b => .letE v.weak hl hs hn b.weak
   | _, _, _, _, .pair cs => .pair cs.weak

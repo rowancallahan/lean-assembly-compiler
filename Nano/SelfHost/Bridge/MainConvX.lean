@@ -1023,7 +1023,7 @@ theorem stF_none (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}
     ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H
   | _, _, _, _, .const, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .loc _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .bin _ _ _ _, _, _, _, _ => by simp only [stF]
+  | _, _, _, _, .bin _ _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .pair _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .call _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [stF]
