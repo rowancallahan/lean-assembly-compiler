@@ -153,4 +153,88 @@ theorem kShC (s : X86KState) (x b d : Nat) (hb : b < 16) (hd : d < 16) (hx : x =
   · subst e; by_cases e2 : k = 1 <;> simp [e2]
   · by_cases e2 : k = d <;> simp [e, Ne.symm e, e2]
 
+/-! ## jumps -/
+
+theorem obs_jump (s s' : X86KState) (hc : s'.code = s.code) (hr : ∀ k < 16, rg s'.core.data k = rg s.core.data k)
+    (hdm : s'.core.data.dmem = s.core.data.dmem) :
+    x86K.observe s' = jumpTo (x86K.observe s) (UInt64.ofBitVec s'.core.pc.toBitVec) := by
+  show (⟨_, _, _⟩ : Proven.Top.MachineState) = ⟨_, _, _⟩
+  congr 1
+  · funext k
+    show (if k < 16 then rg _ k else 0) = (if k < 16 then rg _ k else 0)
+    by_cases hk : k < 16
+    · rw [if_pos hk, if_pos hk, hr k hk]
+    · rw [if_neg hk, if_neg hk]
+  · funext a
+    show (match s'.code a with | some b => some b | none => s'.core.data.dmem[a.toBitVec]?) =
+      (match s.code a with | some b => some b | none => s.core.data.dmem[a.toBitVec]?)
+    rw [hc, hdm]
+
+theorem pcU_imm (pc : Int64) (n : Nat) (f : UInt64) :
+    UInt64.ofBitVec (pc + Int64.ofNat n + imm32B f).toBitVec = UInt64.ofBitVec pc.toBitVec + n.toUInt64 + sx f := by
+  rw [← imm32B_sx]
+  apply UInt64.toBitVec_inj.1
+  simp [Int64.toBitVec_add]
+  rfl
+
+theorem cond_cmp (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (st : StatusFlags) (a b : UInt64)
+    (hcf : st.cf = decide (a.toNat < b.toNat)) (hzf : st.zf = (a == b)) :
+    (x86Cond c).interp st = condX c a b := by
+  rcases hc with rfl | rfl | rfl | rfl <;> simp [x86Cond, CondCode.interp, condX, hcf, hzf]
+  · by_cases h : a.toNat < b.toNat <;> simp [h] <;> omega
+  · simp [bne]
+
+theorem kBr (s : X86KState) (c a b : Nat) (f : UInt64) (ha : a < 16) (hb : b < 16) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5)
+    (hB : BlockAt x86K X86Executable s (bs (C.e114 (C.e106 [] 57 b.toUInt64 a.toUInt64) c.toUInt64 f))) :
+    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s)
+      (if condX c ((x86K.observe s).register a) ((x86K.observe s).register b)
+       then (x86K.observe s).programCounter + 9 + sx f else (x86K.observe s).programCounter + 9)) := by
+  have h0 := block_code hB
+  rw [e114_app, bs_app] at h0
+  obtain ⟨s1, h1, S1, R1, hcf, hzf⟩ := i_cmp s b a hb ha (fetch_at h0 (P := []) (Q := bs (C.e114 [] c.toUInt64 f))
+    (by simp) rfl (pc0 s) (by simp [bs]))
+  obtain ⟨s2, h2, c2, d2, p2⟩ := i_jcc s1 c hc f (fetch_at h0 (P := bs (C.e106 [] 57 b.toUInt64 a.toUInt64)) (Q := [])
+    (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
+  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
+  rw [obs_jump s s2 (c2.trans S1.code) (fun k hk => by rw [d2]; exact R1 k hk) (by rw [d2, S1.dmem]), p2,
+    cond_cmp c hc _ _ _ hcf hzf, reg_obs s ha, reg_obs s hb, obs_pc, S1.pc]
+  split
+  · congr 1; rw [← imm32B_sx]; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
+  · congr 1; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
+
+theorem kBr0 (s : X86KState) (c a : Nat) (f : UInt64) (ha : a < 16) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5)
+    (hB : BlockAt x86K X86Executable s (bs (C.e114 (C.e112 [] 129 7 a.toUInt64 0) c.toUInt64 f))) :
+    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s)
+      (if condX c ((x86K.observe s).register a) 0
+       then (x86K.observe s).programCounter + 13 + sx f else (x86K.observe s).programCounter + 13)) := by
+  have h0 := block_code hB
+  rw [e114_app, bs_app] at h0
+  obtain ⟨s1, h1, S1, R1, hcf, hzf⟩ := i_cmpI s a 0 ha (fetch_at h0 (P := []) (Q := bs (C.e114 [] c.toUInt64 f))
+    (by simp) rfl (pc0 s) (by simp [bs]))
+  obtain ⟨s2, h2, c2, d2, p2⟩ := i_jcc s1 c hc f (fetch_at h0 (P := bs (C.e112 [] 129 7 a.toUInt64 0)) (Q := [])
+    (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
+  have hsx : sx 0 = 0 := by decide
+  rw [hsx] at hcf hzf
+  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
+  rw [obs_jump s s2 (c2.trans S1.code) (fun k hk => by rw [d2]; exact R1 k hk) (by rw [d2, S1.dmem]), p2,
+    cond_cmp c hc _ _ _ hcf hzf, reg_obs s ha, obs_pc, S1.pc]
+  split
+  · congr 1; rw [← imm32B_sx]; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
+  · congr 1; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
+
+theorem kJmp (s : X86KState) (f : UInt64) (hB : BlockAt x86K X86Executable s (bs (C.e103 (bpush [] 233) f))) :
+    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s) ((x86K.observe s).programCounter + 5 + sx f)) := by
+  have hc := block_code hB
+  obtain ⟨s1, h1, c1, d1, p1⟩ := i_jmp s f (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs, bpush]))
+  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
+  rw [obs_jump s s1 c1 (fun k hk => by rw [d1]) (by rw [d1]), p1, obs_pc]
+  congr 1; rw [← imm32B_sx]; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
+
+theorem kJmpR (s : X86KState) (t : Nat) (ht : t < 16) (hB : BlockAt x86K X86Executable s (bs (C.e116 [] t.toUInt64))) :
+    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s) ((x86K.observe s).register t)) := by
+  have hc := block_code hB
+  obtain ⟨s1, h1, c1, d1, p1⟩ := i_jmpR s t ht (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
+  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
+  rw [obs_jump s s1 c1 (fun k hk => by rw [d1]) (by rw [d1]), p1, reg_obs s ht]
+
 end X86K
