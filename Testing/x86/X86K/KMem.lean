@@ -51,4 +51,22 @@ theorem store8_get (m : DataMem) (a p : BitVec 64) (v : UInt64) :
   · rename_i h
     rw [List.getElem?_eq_none (by simp only [List.length_cons, List.length_nil]; omega)]; simp
 
+theorem load_some8 (m : DataMem) (a : BitVec 64) (h : ∀ k < 8, (m[a + BitVec.ofNat 64 k]?).isSome) :
+    ∃ i, Mem.loadInt m a 8 = some i := by
+  have g : ∀ k < 8, ∃ y, m[a + BitVec.ofNat 64 k]? = some y := fun k hk => Option.isSome_iff_exists.1 (h k hk)
+  obtain ⟨y0, h0⟩ := g 0 (by decide); obtain ⟨y1, h1⟩ := g 1 (by decide); obtain ⟨y2, h2⟩ := g 2 (by decide)
+  obtain ⟨y3, h3⟩ := g 3 (by decide); obtain ⟨y4, h4⟩ := g 4 (by decide); obtain ⟨y5, h5⟩ := g 5 (by decide)
+  obtain ⟨y6, h6⟩ := g 6 (by decide); obtain ⟨y7, h7⟩ := g 7 (by decide)
+  unfold Mem.loadInt Mem.loadBytes
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_append, List.map_cons, List.map_nil,
+    List.cons_append, List.nil_append, Std.ExtHashMap.get?_eq_getElem?]
+  rw [h0, h1, h2, h3, h4, h5, h6, h7]
+  exact ⟨Int.ofBytes [y0, y1, y2, y3, y4, y5, y6, y7], by simp [List.mapM_cons]⟩
+
+theorem load_some1 (m : DataMem) (a : BitVec 64) (y : UInt8) (h : m[a]? = some y) :
+    Mem.loadInt m a 1 = some (y.toNat : Int) := by
+  unfold Mem.loadInt Mem.loadBytes
+  have e : a + BitVec.ofNat 64 0 = a := by simp
+  simp [Std.ExtHashMap.get?_eq_getElem?, e, h, Int.ofBytes]
+
 end X86K
