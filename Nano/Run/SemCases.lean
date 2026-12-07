@@ -1,9 +1,9 @@
 /- The semantic case split the machine theorems need (`SemCases`: ok / cap / out of room below a bound, for a work block
 and every code-position table).
 Machine-independent (split out of GenImpl / GenStageE). -/
-import Nano.SelfHost.Bridge.MainConvG
-import Nano.SelfHost.Bridge.MainConvX7
-import Nano.SelfHost.Bridge.MainConv8
+import Nano.SelfHost.Bridge.MainConvF
+import Nano.SelfHost.Bridge.MainConvX
+import Nano.SelfHost.Bridge.MainConv
 import Nano.SelfHost.Bridge.SemX
 import Nano.Run.NdTop
 namespace SimW

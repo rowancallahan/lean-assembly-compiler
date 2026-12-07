@@ -1,7 +1,7 @@
 /- Opus box E: Gen + E's semantics + D's `main_bridge` composed (`gen_main`): on Gen success, a parsed, linear program's
 code runs main on Sail-safe steps and returns `Sem κC p x`'s bytes, given that `semAt main` succeeds. -/
 import Nano.Run.GenRunS
-import Nano.SelfHost.Bridge.MainBridge15
+import Nano.SelfHost.Bridge.MainBridgeProg
 import Nano.SelfHost.Bridge.MainOk
 namespace Templates
 open CallProbe C GenRef ParSpec

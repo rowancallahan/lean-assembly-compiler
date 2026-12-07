@@ -41,7 +41,7 @@ Lean types `(7 : UInt64) + (b <<< 3)` while `7 + (b <<< 3)` fails (`HAdd Nat UIn
 fuel (Nat) position fails. A lexer-level strip of the ascription is therefore unsound in both directions (GAP on the
 fuel case, still narrow on the anchor case). Doing it right needs a typed-numeral token or AST anchor through ParSpec
 (`pExpr`/`pBin`), NumSpec (the numeral typing that models Lean's defaulting) and the parser C stage, with the
-ParInv*/NumP0–27 soundness proofs reworked: a multi-day proof effort, so not started.
+ParInv*/NumP* soundness proofs reworked: a multi-day proof effort, so not started.
 
 ## 4. Comparison operators (`>`, `!=`, `<=`, `>=`, `&&`, `||`) — STOPPED (not cheap)
 nano's conditions are `if A == B` / `if A < B` (ParSpec `pExpr`, `.ite 1|2`). `>` / `!=` are not lexer tokens today

@@ -1,6 +1,6 @@
 /- Nano/Ownership/MainKeep: static facts of O's walk — it kills only owned (kind 1) slots, and its tagged entries name
 their slot's kind.  Used for the read-only slots' liveness (`R2`) and for the IF branch not taken. -/
-import Nano.SelfHost.Bridge.MainBridge3
+import Nano.SelfHost.Bridge.MainBridge
 import Nano.SelfHost.Bridge.MainOk
 
 namespace NanoMain
