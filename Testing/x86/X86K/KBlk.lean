@@ -237,4 +237,32 @@ theorem kJmpR (s : X86KState) (t : Nat) (ht : t < 16) (hB : BlockAt x86K X86Exec
   refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
   rw [obs_jump s s1 c1 (fun k hk => by rw [d1]) (by rw [d1]), p1, reg_obs s ht]
 
+theorem kJal (s : X86KState) (d : Nat) (f : UInt64) (hd : d < 16) (hB : BlockAt x86K X86Executable s (bs (C.e135 [] d.toUInt64 f))) :
+    GoesK x86K X86Executable X86Writable s (jumpSet (x86K.observe s) d ((x86K.observe s).programCounter + 12)
+      ((x86K.observe s).programCounter + 12 + sx f)) := by
+  have h0 := block_code hB
+  have e : C.e135 [] d.toUInt64 f = C.e103 (C.e132 [] (C.e104 d.toUInt64 0) 141 (C.e105 0 d.toUInt64 5)) 5 ++
+      C.e103 (bpush [] 233) (f) := by
+    simp [C.e135, C.e103, C.e132, C.e133, bpush]
+  rw [e, bs_app] at h0
+  obtain ⟨s1, h1, S1, R1⟩ := i_leaRip s d hd (fetch_at h0 (P := []) (Q := bs (C.e103 (bpush [] 233) f))
+    (by simp) rfl (pc0 s) (by simp [bs]))
+  obtain ⟨s2, h2, c2, d2, p2⟩ := i_jmp s1 f (fetch_at h0
+    (P := bs (C.e103 (C.e132 [] (C.e104 d.toUInt64 0) 141 (C.e105 0 d.toUInt64 5)) 5)) (Q := [])
+    (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs, bpush]))
+  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
+  show (⟨_, _, _⟩ : Proven.Top.MachineState) = ⟨_, _, _⟩
+  congr 1
+  · rw [p2, S1.pc, obs_pc]
+    rw [← imm32B_sx]; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
+  · funext k
+    show (if k < 16 then rg _ k else 0) = if k = d then _ else (if k < 16 then rg _ k else 0)
+    by_cases hk : k < 16
+    · rw [if_pos hk, if_pos hk, d2, R1 k hk, obs_pc]
+    · rw [if_neg hk, if_neg hk, if_neg (by omega)]
+  · funext a
+    show (match s2.code a with | some b => some b | none => s2.core.data.dmem[a.toBitVec]?) =
+      (match s.code a with | some b => some b | none => s.core.data.dmem[a.toBitVec]?)
+    rw [c2, S1.code, d2, S1.dmem]
+
 end X86K
