@@ -298,4 +298,68 @@ theorem i_leaRip (s : X86KState) (t : Nat) (ht : t < 16)
     congr 1; omega
   · rfl
 
+/-! ## xmm spills -/
+
+/-- the low 64 bits of xmm `k` -/
+def xv (d : MachineData) (k : Nat) : UInt64 := UInt64.ofBitVec (BitVec.extractLsb' 0 64 (d.zmms.get (x86Xmm k)))
+
+theorem ext64 (v : BitVec 64) : BitVec.extractLsb' 0 64 ((BitVec.setWidth 512 v).take 128) = v := by
+  apply BitVec.eq_of_toNat_eq; simp [BitVec.take]; have := v.isLt; omega
+
+theorem xv_set (d : MachineData) (k k' : Nat) (hk : 0 < k ∧ k < 8) (hk' : 0 < k' ∧ k' < 8) (v : BitVec 64) :
+    xv (d.setAvxReg (x86Xmm k) (v.zeroExtend 128)) k' = if k' = k then UInt64.ofBitVec v else xv d k' := by
+  have e1 : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
+  have e2 : k' = 1 ∨ k' = 2 ∨ k' = 3 ∨ k' = 4 ∨ k' = 5 ∨ k' = 6 ∨ k' = 7 := by omega
+  rcases e1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases e2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [xv, x86Xmm, MachineData.setAvxReg, RegZmms.set, RegZmms.get, RegZmms.set512, RegZmms.get512, AvxReg.base, ext64]
+
+theorem i_vmovIn (s : X86KState) (k t : Nat) (hk : 0 < k ∧ k < 8) (ht : t < 16)
+    (hf : FetchIs s (bs (C.e115 [] 110 k.toUInt64 t.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.pc = s.core.pc + Int64.ofNat 5 ∧
+      s'.core.data.regs = s.core.data.regs ∧ s'.core.data.dmem = s.core.data.dmem ∧
+      ∀ k', 0 < k' ∧ k' < 8 → xv s'.core.data k' = if k' = k then rg s.core.data t else xv s.core.data k' := by
+  obtain ⟨rest, hf⟩ := hf
+  have hdec := dec_vmov 110 k t (Or.inl rfl) hk ht s.core.pc rest
+  simp only [if_true] at hdec
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact hdec)]
+    simp [x86Resolve, Instr.interp, AvxOperation.interp, RegOrMem.interp, Reg64s.get, Reg.base, Reg.offset,
+      BitVec.drop, BitVec.take, x86R64]
+    rfl
+  refine ⟨rfl, rfl, rfl, rfl, fun k' hk' => ?_⟩
+  have := xv_set s.core.data k k' hk hk' (s.core.data.regs.get64 (x86Reg t))
+  simpa [rg] using this
+
+theorem i_vmovOut (s : X86KState) (t k : Nat) (hk : 0 < k ∧ k < 8) (ht : t < 16)
+    (hf : FetchIs s (bs (C.e115 [] 126 k.toUInt64 t.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 5 ∧
+      ∀ k' < 16, rg s'.core.data k' = if k' = t then xv s.core.data k else rg s.core.data k' := by
+  obtain ⟨rest, hf⟩ := hf
+  have hdec := dec_vmov 126 k t (Or.inr rfl) hk ht s.core.pc rest
+  simp only [show ¬ (126 : Nat) = 110 from by decide, if_false] at hdec
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact hdec)]
+    simp [x86Resolve, Instr.interp, AvxOperation.interp, MachineData.set, MachineData.setReg, x86R64, Reg64s.set]
+    rfl
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k' hk' => ?_⟩
+  simp only [rg, rgs _ t k' ht hk']
+  split <;> rfl
+
+theorem i_movI (s : X86KState) (d : Nat) (v : UInt64) (hd : d < 16) (hf : FetchIs s (bs (C.e112 [] 199 0 d.toUInt64 v))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 7 ∧
+      ∀ k < 16, rg s'.core.data k = if k = d then sx v else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact dec_movI 199 0 d (Or.inl ⟨rfl, rfl⟩) hd v _ _)]
+    kexec
+    rfl
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k hk => ?_⟩
+  simp only [rg, rgs _ d k hd hk]
+  split
+  · exact imm32B_sx v
+  · rfl
+
 end X86K
