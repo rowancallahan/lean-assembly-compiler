@@ -13,6 +13,7 @@ Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RIS
 * No big design changes now.
 * Build speed (owner, 2026-12-06): no build-time optimizing yet. Use judgment: a slowdown is fine if the feature really needs it (even up to 2x), not if it comes from something careless. Check in with the owner at about 10% slower than the previous green.
 * Structure over size (owner, 2026-12-06): prefer changes that make the next feature cheaper (fewer places to touch) even if line count stays the same or grows a little.
+* Backends (owner, 2026-12-06): RISC-V main route = Sail; ARM main route = DeepMind; x86-64 main route = Kraken (no vendor x86 model). Kraken AArch64 only as an optional extra target.
 
 LATER:
 * A reusable proof-by-enumeration gadget and a shared simulation/refinement framework (see Testing/notes/ABSTRACT_SURVEY.md when it lands).
