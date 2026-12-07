@@ -23,18 +23,31 @@ abbrev armDMWith (o : Arm64.State → MachineState) : Machine := { armDM with ob
 theorem armDM_haltsW : HaltsAbsent (armDMWith obsDM) :=
   (funext obs_spec).symm ▸ (armDM_halts : HaltsAbsent (armDMWith armDMObserve))
 
-theorem C_correct_armDM : CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm) :=
-  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm))
+/-- **the lift to the Spec machine**: a proof-side `CompileCorrectP armDM (ArmLoader …)` (no `Halted`) gives
+`CompileCorrectLoaded` on `Proven.Top.armDM` (`Halted` by `halted_of`, the observation moved by `obs_spec`) -/
+theorem armDM_lift {P : Type} [Program P] {compile : P → Option CompiledA}
+    (h : CompileCorrectP armDM (JT.ArmLoader ArmDMExecutable ArmDMWritable) compile) :
+    CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compile :=
+  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile)
     (funext obs_spec) (by
       intro α β program compiled f eI eO a s call h1 h2 h3 hl h4 h5
-      obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := C_correct_rv2arm a64DM (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+      obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 hl h4 h5
       exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of armDM_haltsW h3 h4 hpc hfr hc⟩)
 
-theorem C_runs_armDM : CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm) :=
-  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm))
+/-- `armDM_lift` for `CompileRunsP` / `CompileRunsLoaded` (any work block) -/
+theorem armDM_lift_runs {P : Type} [Program P] {compile : P → Option CompiledA}
+    (h : CompileRunsP armDM (JT.ArmLoader ArmDMExecutable ArmDMWritable) compile) :
+    CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compile :=
+  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile)
     (funext obs_spec) (by
       intro α β program compiled f eI eO a s call h1 h2 h3 hl h4
-      obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := C_runs_rv2arm a64DM (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
+      obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 hl h4
       exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of armDM_haltsW h3 h4 hpc hfr hc⟩)
+
+theorem C_correct_armDM : CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm) :=
+  armDM_lift (C_correct_rv2arm a64DM (by decide))
+
+theorem C_runs_armDM : CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm) :=
+  armDM_lift_runs (C_runs_rv2arm a64DM (by decide))
 
 end Proven.Apc.Blocks
