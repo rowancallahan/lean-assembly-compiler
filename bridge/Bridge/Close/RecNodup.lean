@@ -27,13 +27,6 @@ theorem repr_ne {j : Nat} {s : String} (hs : ∃ c ∈ s.toList, c.isDigit = fal
 /-- a renamed def name -/
 def DefNm (n : Name) : Prop := n = .str .anonymous "m" ∨ ∃ a, n = .str (.str .anonymous "nanoProg") a
 
-theorem isAt_form {d : Name} {j : Nat} {k : Name} (h : IsAt d j k) :
-    ∃ X, k = .str (.str d X) (toString j) ∧ (X = "k" ∨ X = "kbt" ∨ X = "kbe") := by
-  rcases h with rfl | rfl | rfl
-  · exact ⟨"k", rfl, .inl rfl⟩
-  · exact ⟨"kbt", rfl, .inr (.inl rfl)⟩
-  · exact ⟨"kbe", rfl, .inr (.inr rfl)⟩
-
 theorem isAt_ne_str {d : Name} {j : Nat} {k : Name} (h : IsAt d j k) {s : String} (hs : ∃ c ∈ s.toList, c.isDigit = false) (m : Name) :
     k ≠ .str m s := by
   obtain ⟨X, rfl, -⟩ := isAt_form h

@@ -82,13 +82,6 @@ end
 theorem reserved_inst : reserved "instDecidableEqBool" = true := by decide
 
 
-theorem getElem?_name_ne {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) {i j : Nat} {a b : String × X × X}
-    (hij : i < j) (hi : o[i]? = some a) (hj : o[j]? = some b) : a.1 ≠ b.1 := by
-  intro heq
-  have hlen := (List.getElem?_eq_some_iff.mp hi).1
-  have := hnd.eq_of_getElem?_eq (i := i) (j := j) (by simpa using hlen) (by simp [List.getElem?_map, hi, hj, heq])
-  omega
-
 /-- `emitAllL_spec` with the annotation link -/
 theorem emitAllL_spec' {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
     {o : List (String × X × X)}, emitAllL ds i ns as st = some o →

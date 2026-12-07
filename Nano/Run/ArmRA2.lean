@@ -210,9 +210,6 @@ theorem tgt (i n : Nat) (o : Int) (hi : i < n) (hn : n ≤ 2 ^ 18) (h1 : -2 ^ 20
 theorem and3_iu (o : Int) : (iu (4 * o) &&& 3 == 0) = true := by
   apply beq_iff_eq.2; apply u64; wnorm; rw [CallProbe.iu_toNat]; simp; omega
 
-theorem p99' : ((99:Nat).toUInt64 == 19) = false ∧ ((99:Nat).toUInt64 == 3) = false ∧ ((99:Nat).toUInt64 == 35) = false ∧
-    ((99:Nat).toUInt64 == 51) = false ∧ ((99:Nat).toUInt64 == 99) = true := by decide
-
 theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7 ∨ f3 = 4) (a b : Nat) (off : Int) (i n : Nat)
     (ha : a < 32) (hb : b < 32) (h1 : -1000 ≤ off) (h2 : off ≤ 1000) (hi : i < n) (hn : n ≤ 2 ^ 18)
     (h : RA.c0 (C.g4 f3.toUInt64 a.toUInt64 b.toUInt64 (iu (4 * off))) i.toUInt64 n.toUInt64 = 1) :
@@ -225,7 +222,7 @@ theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7 ∨ f3 = 
   have hlim : (iu (4 * off) + 262140 < 524281) = True := by
     apply propext; simp only [iff_true]; rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, CallProbe.iu_toNat]; simp; omega
   rw [o0_eq q0] at h
-  simp only [p99', if_true, Bool.false_eq_true, if_false] at h
+  simp only [p99, if_true, Bool.false_eq_true, if_false] at h
   rw [o2_eq q2, o3_eq q3, o4_eq q4, br_o7 h1 h2 (by omega) ha hb hV, u2_eq ha, u2_eq hb] at h
   simp only [tgt i n off hi hn (by omega) (by omega), and3_iu, hlim, beq_false_of_ne hb3, if_true,
     Bool.false_eq_true, if_false] at h

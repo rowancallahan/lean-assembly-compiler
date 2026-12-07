@@ -133,6 +133,8 @@ theorem li_run {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) (
 /-- push at an absolute position: the capacity stub is word `tgt` -/
 def pushA (tgt q r : Nat) : List J := push r ((tgt : Int) - ((q : Int) + 2))
 
+theorem pushA_len (tgt q r : Nat) : (pushA tgt q r).length = 4 := rfl
+
 /-- CONST v (g21 (g23 o 5 v)) -/
 def constT (tgt q : Nat) (v : UInt64) : List J := liT 5 v ++ pushA tgt (q + (liT 5 v).length) 5
 

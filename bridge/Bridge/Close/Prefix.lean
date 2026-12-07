@@ -844,4 +844,11 @@ theorem recNames_dedup_nodup {L : List RK} (hg : ∀ r ∈ L, (gNames r.toG).Nod
   rw [e, dedupRK_eq]
   exact dd_nodup hg hf L [] (fun r h => h) (fun r h => by simp at h) (by simp)
 
+theorem isAt_form {d : Name} {j : Nat} {k : Name} (h : IsAt d j k) :
+    ∃ X, k = .str (.str d X) (toString j) ∧ (X = "k" ∨ X = "kbt" ∨ X = "kbe") := by
+  rcases h with rfl | rfl | rfl
+  · exact ⟨"k", rfl, .inl rfl⟩
+  · exact ⟨"kbt", rfl, .inr (.inl rfl)⟩
+  · exact ⟨"kbe", rfl, .inr (.inr rfl)⟩
+
 end Bridge.Close

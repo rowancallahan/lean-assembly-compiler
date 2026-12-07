@@ -8,24 +8,6 @@ variable {M : Machine} {X W : M.State → Nat → Prop} {K : LayW} {A : List Nat
 
 /-! ## for ArmNat -/
 
-/-- `nmid_set` that also returns the observation -/
-theorem nmid_set' {q : Nat} (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapped rd = true) (h0 : rd ≠ 0) {v : UInt64}
-    (hg : GoesK M X W s (setReg (M.observe s) (armReg rd) v)) :
-    ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st rd v) (q + 1) s' ∧
-      M.observe s' = setReg (M.observe s) (armReg rd) v := by
-  obtain ⟨s', r, c, o, kp⟩ := hg
-  refine ⟨s', r, nmid_regs hM c kp (by rw [o]; simp only [setReg]; rw [hM.pc, ofNat_add4]; congr 1)
-    (by rw [o]; rfl) (fun j hj0 h32 => ?_) (fun r' hr _ => ?_) ?_ ?_, o⟩
-  · rw [o]; simp only [setReg]
-    by_cases e : j = rd
-    · subst e; simp [CallProbe.wr, h0, CallProbe.upd]
-    · rw [if_neg (fun h => e (armReg_inj hrd h32 h)), hM.x j hj0 h32]
-      simp [CallProbe.wr, h0, CallProbe.upd, e]
-  · rw [o]; simp only [setReg]
-    rw [if_neg (fun h => hr rd (by omega) (mapped_lt hrd) h.symm)]
-  · simp [CallProbe.wr, h0, CallProbe.upd, hM.x0]; omega
-  · simp [CallProbe.wr, h0]
-
 /-- `movz x16/x17, #i`: the scratch register holds `i` afterwards -/
 theorem n_movzS (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) (hB : K.base + 4 * A.length ≤ 2 ^ 32)
     {d i : Nat} (hA : A[q]? = some (ArmEnc.movz d i)) (hd : d = 16 ∨ d = 17) (hi : i < 2 ^ 16) :

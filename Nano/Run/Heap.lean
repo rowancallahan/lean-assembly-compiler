@@ -11,12 +11,10 @@ def bnewT (tgt q κ : Nat) : List J :=
   [.addi 5 30 0] ++ (liT 6 W ++ ([.alu 1 6 6 30, .bgeu 31 6 2, .jal 0 ((tgt : Int) - ((q + 1 + L + 2 : Nat) : Int))] ++
     (liT 7 (UInt64.ofNat κ) ++ ([.sd 0 5 0, .sd 7 5 8, .addi 30 6 0] ++ pushA tgt (q + 1 + L + 3 + L' + 3) 5))))
 
-theorem pushA_len' (tgt q r : Nat) : (pushA tgt q r).length = 4 := rfl
-
 theorem bnewT_len (tgt q κ : Nat) : (bnewT tgt q κ).length =
     1 + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length + 3 + (liT 7 (UInt64.ofNat κ)).length + 3 + 4 := by
   unfold bnewT
-  simp only [List.length_append, pushA_len', List.length_cons, List.length_nil]
+  simp only [List.length_append, pushA_len, List.length_cons, List.length_nil]
   omega
 
 /-- BNEW with its exact step count -/

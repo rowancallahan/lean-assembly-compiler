@@ -4,12 +4,14 @@ done in the model: `br_mul64`/`br_add64` to `UInt64.ofNat` of Nat `*`/`+`, those
 (induction on literals), the byte by `put_nil`, `u8_mod` and `conv_modG`. -/
 import Bridge.Real.NanoLDen
 import Bridge.Real.NanoS
+import Bridge.Real.NanoADen
 
 namespace Bridge.Real.NanoSDen
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoRDen (litUC rdC u8ofC)
 open Bridge.Real.NanoLDen
+open Bridge.Real.NanoADen (conv_out cong_cons1 cong_u8of)
 open Bridge.Real.Tiny (natC succC natV)
 
 universe w
@@ -22,23 +24,6 @@ def thmsS : List Thm := mEqS :: thmsP
 def recsOkS (ds : Array Declaration) : Bool :=
   ((defHeads ++ defHeadsL).all fun p => ds.any fun | .defnDecl cv _ _ => cv == ⟨p.1, p.2.ps, piV p.2.Ts p.2.B⟩ | _ => false) &&
   ((NanoRDen.opEqT :: thmsS).all fun t => ds.any fun | .thmDecl cv _ => cv == ⟨t.n, [], t.stmt⟩ | _ => false)
-
-theorem cong_cons1 {a a' : Expr} (ha : HasTy NanoLDen.tab NanoLDen.eqs [] a u8C) (c : C a a' u8C) :
-    C (consC a nilC) (consC a' nilC) LU8c :=
-  .cong (h := .const (nm2 "List" "cons") [.zero]) (Ts := [.sort L1, u8C, LU8c]) (hty_cons ha hty_nil)
-    (.cons (refl' hty_u8C) (.cons c (.cons (refl' hty_nil) .nil)))
-
-theorem cong_u8of {a a' : Expr} (ha : HasTy NanoLDen.tab NanoLDen.eqs [] a natC) (c : C a a' natC) : C (u8ofC a) (u8ofC a') u8C :=
-  .cong (h := .const (nm2 "UInt8" "ofNat") []) (as := [a]) (bs := [a']) (Ts := [natC]) (hty_u8of ha) (.cons c .nil)
-
-/-- `UInt64.ofNat n` written into a fresh byte list -/
-theorem conv_out (n : Nat) : C (putC nilC (u64ofC (litC n))) (consC (u8ofC (litC (n % 256))) nilC) LU8c := by
-  have c1 : C (putC nilC (u64ofC (litC n))) (consC (u8ofC (litC n)) nilC) LU8c :=
-    .inst (t := putNil) (as := [litC n]) (by simp [thmsP]) (.cons .lit .nil)
-  have c2 : C (u8ofC (litC n)) (u8ofC (natModC (litC n) (ofNatNatC (litC 256)))) u8C :=
-    .inst (t := u8Mod) (as := [litC n]) (by simp [thmsP]) (.cons .lit .nil)
-  have c3 := cong_u8of (hty_natMod .lit (hty_ofNatNat .lit)) (conv_modG n)
-  exact .trans c1 (cong_cons1 (hty_u8of .lit) (.trans c2 c3))
 
 /-- `a + (2^64 - 3 % 2^64)` on literals -/
 theorem conv_subLit (a : Nat) :

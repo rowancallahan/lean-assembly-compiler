@@ -273,32 +273,6 @@ theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok
     have := pDefs_len fuel f _ _ h2
     simp at this ⊢; omega
 
-theorem eraseDups_len_le {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
-    l.eraseDups.length ≤ l.length
-  | _, [], _ => by simp
-  | n + 1, a :: as, h => by
-    rw [List.eraseDups_cons]
-    have h1 := List.length_filter_le (fun b => !b == a) as
-    have h2 := eraseDups_len_le n (as.filter fun b => !b == a) (by simp at h; omega)
-    simp; omega
-  | 0, _ :: _, h => by simp at h
-
-theorem nodup_of_eraseDups {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
-    l.eraseDups.length = l.length → l.Nodup
-  | _, [], _, _ => List.nodup_nil
-  | 0, _ :: _, h, _ => by simp at h
-  | n + 1, a :: as, hn, h => by
-    rw [List.eraseDups_cons] at h
-    simp only [List.length_cons, Nat.add_right_cancel_iff] at h
-    have h1 := List.length_filter_le (fun b => !b == a) as
-    have h2 := eraseDups_len_le n (as.filter fun b => !b == a) (by simp at hn; omega)
-    have hf : (as.filter fun b => !b == a).length = as.length := by omega
-    have hall : ∀ b ∈ as, (!b == a) = true := List.length_filter_eq_length_iff.mp hf
-    have hfe : as.filter (fun b => !b == a) = as := List.filter_eq_self.mpr hall
-    rw [hfe] at h
-    refine List.nodup_cons.mpr ⟨fun ha => ?_, nodup_of_eraseDups n as (by simp at hn; omega) h⟩
-    have := hall a ha; simp at this
-
 /-- **inversion of `emitXs`**: all intermediate results and checks -/
 theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ (t0 ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA),
@@ -391,5 +365,12 @@ theorem sigOf_hdr {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st :
   simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_piX]
 
 end
+
+theorem getElem?_name_ne {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) {i j : Nat} {a b : String × X × X}
+    (hij : i < j) (hi : o[i]? = some a) (hj : o[j]? = some b) : a.1 ≠ b.1 := by
+  intro heq
+  have hlen := (List.getElem?_eq_some_iff.mp hi).1
+  have := hnd.eq_of_getElem?_eq (i := i) (j := j) (by simpa using hlen) (by simp [List.getElem?_map, hi, hj, heq])
+  omega
 
 end Bridge.Gen.XshProg

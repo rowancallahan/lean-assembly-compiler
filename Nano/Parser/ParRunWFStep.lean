@@ -21,12 +21,6 @@ theorem locOf_eq {st bd st'} : locOf st bd = some st' ↔ bd.sh ≠ some .nt ∧
   · simp [hn]
   · simp only [hn, if_false, Option.some.injEq, ne_eq, not_false_eq_true, true_and]; exact eq_comm
 
-theorem findD_lt {l : List DefR} {x j} (h : findD l x = some j) : j < l.length := by
-  unfold findD at h
-  cases h' : (l.reverse.findIdx? fun d => d.name == x) with
-  | none => simp [h'] at h
-  | some i => simp [h'] at h; have := List.findIdx?_eq_some_iff_findIdx_eq.mp h'; simp at this; omega
-
 theorem rows_len (st : St) : (rows st).length = st.defs.length + 1 := by simp [rows]
 
 theorem rows_upd_eq (st : St) : rows st = st.defs ++ [st.cur] := rfl

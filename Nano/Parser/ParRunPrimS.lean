@@ -40,12 +40,6 @@ theorem pApp_bound {f cx tl x r nx p} (h : findEnv cx.env x = some p) :
 theorem pApp_bnew {f cx tl r nx} : pApp (f + 2) cx tl (.k 43 :: r) nx = some (.prim 5 [], .s .bf, r, nx) := by
   simp [pApp, primSig, pArgs, dropInp]
 
-theorem findD_ltP {l : List DefR} {x : List Nat} {j : Nat} (h : findD l x = some j) : j < l.length := by
-  unfold findD at h
-  cases h' : (l.reverse.findIdx? fun d => d.name == x) with
-  | none => simp [h'] at h
-  | some i => simp [h'] at h; have := List.findIdx?_eq_some_iff_findIdx_eq.mp h'; simp at this; omega
-
 theorem defs_sub_rows {st : St} {d : DefR} (h : d ∈ st.defs) : d ∈ rows st := by simp [rows, h]
 
 /-- a leaf atom on the primary path -/
@@ -88,7 +82,7 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
         have hdf := hc.defs x; rw [hd] at hdf
         obtain ⟨⟨j', di⟩, hfd, hj'⟩ := Option.map_eq_some_iff.mp hdf
         simp only at hj'; subst hj'
-        have h1 := findD_ltP hd; have h2 := hc.dlen
+        have h1 := findD_lt hd; have h2 := hc.dlen
         simp [RN.toNd, RN.toNdL, Nd.SP]; omega
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
     have hst1 : st1.toks = r' ∧ st1.nx = st.nx := by rw [hst]; exact ⟨rfl, rfl⟩

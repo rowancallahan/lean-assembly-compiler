@@ -8,9 +8,6 @@ import Bridge.Close.AvoidShape
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 
-theorem mem_recNames_map' {l : List RK} {n : Name} : n ∈ recNames (l.map RK.toG) ↔ ∃ y ∈ l, n ∈ gNames y.toG := by
-  simp only [recNames, List.flatMap_map, List.mem_flatMap]
-
 /-- the constants `avoidC` looks at -/
 def csK : Expr → List Name
   | .const n _ => [n]
@@ -70,8 +67,8 @@ theorem sAux_avoidK (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
   obtain ⟨k, hk, hr, -⟩ := thmRK_form ht
   have hNo : NoPre (fun n => (recNames ((x :: ys).map RK.toG)).contains n) := fun n hn => by
     refine hcl n ?_
-    obtain ⟨y, hy, hny⟩ := mem_recNames_map'.mp (List.contains_iff_mem.mp hn)
-    refine mem_recNames_map'.mpr ⟨y, ?_, hny⟩
+    obtain ⟨y, hy, hny⟩ := mem_recNames_map.mp (List.contains_iff_mem.mp hn)
+    refine mem_recNames_map.mpr ⟨y, ?_, hny⟩
     rw [eR, List.filterMap_append, List.filterMap_cons, ht]
     rcases List.mem_cons.mp hy with rfl | hy
     · exact List.mem_append_right _ List.mem_cons_self
@@ -94,7 +91,7 @@ theorem sAux_avoidK (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
     cases hc : (recNames ((x :: ys).map RK.toG)).contains n
     · rfl
     · exfalso
-      obtain ⟨y, hy, hny⟩ := mem_recNames_map'.mp (List.contains_iff_mem.mp hc)
+      obtain ⟨y, hy, hny⟩ := mem_recNames_map.mp (List.contains_iff_mem.mp hc)
       have key : ∀ t' ∈ t :: R2, ∀ r, thmRK t' = some r → n ∈ gNames r.toG → False := by
         intro t' ht' r hr' hn'
         obtain ⟨k', hk', -, hg'⟩ := thmRK_form hr'

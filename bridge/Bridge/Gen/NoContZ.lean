@@ -424,13 +424,6 @@ theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)}
       exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
         ⟨da', by simpa using e5, e6⟩, e4⟩
 
-theorem getElem?_name_ne {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) {i j : Nat} {a b : String × X × X}
-    (hij : i < j) (hi : o[i]? = some a) (hj : o[j]? = some b) : a.1 ≠ b.1 := by
-  intro heq
-  have hlen := (List.getElem?_eq_some_iff.mp hi).1
-  have := hnd.eq_of_getElem?_eq (i := i) (j := j) (by simpa using hlen) (by simp [List.getElem?_map, hi, hj, heq])
-  omega
-
 /-- the top-level table: def `j`'s annotated body is a `D` line of `emitDef`; when it is a loop, its zero arm has no
 CONTINUE and no self-call (`ncs` in the def's own `Cx`) -/
 theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : List (List Nat)} {st : Sd}
@@ -462,7 +455,7 @@ theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : L
     obtain ⟨d', ty2, v2, nat2, b2, f1, f2, f3⟩ := hsp i hil
     simp only [Nat.zero_add] at f1
     rw [hd] at f1; cases f1
-    exact getElem?_name_ne hnd hi f2 e2
+    exact XshProg.getElem?_name_ne hnd hi f2 e2
   exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res
       (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt⟩
 

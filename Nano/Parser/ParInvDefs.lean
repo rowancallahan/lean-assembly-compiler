@@ -27,23 +27,6 @@ theorem v86_skip : ∀ (nm : List UInt64) (n : Nat) (h : Buf) (a : UInt64), Name
     simp [Nat.toUInt64]; grind
   | _, 0, _, _, _, _, hn => by simp at hn
 
-/-- B's def lookup on a list extended by one row -/
-theorem findD_snoc (l : List DefR) (d : DefR) (x : List Nat) :
-    findD (l ++ [d]) x = if d.name = x then some l.length else findD l x := by
-  unfold findD
-  rw [List.reverse_append]
-  simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append]
-  rw [List.findIdx?_cons]
-  by_cases hd : d.name = x
-  · simp [hd]
-  · simp only [hd, beq_iff_eq, if_false, Option.map_map]
-    simp only [List.length_append, List.length_singleton]
-    cases hf : List.findIdx? (fun d => d.name == x) l.reverse with
-    | none => simp
-    | some i =>
-      have := (List.findIdx?_eq_some_iff_getElem.mp hf).1
-      simp at this ⊢; omega
-
 theorem map_toNat_inj : ∀ {a b : List UInt64}, a.map UInt64.toNat = b.map UInt64.toNat → a = b
   | [], [], _ => rfl
   | x :: a, y :: b, h => by

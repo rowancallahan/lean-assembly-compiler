@@ -254,12 +254,6 @@ theorem nodeOK_call {ds : List DefR} {j b : Nat} {sh : Option Sh} {pe : Bool} {k
   simp at h
   exact h.2
 
-theorem findD_ltG {l : List DefR} {x : List Nat} {j : Nat} (h : findD l x = some j) : j < l.length := by
-  unfold findD at h
-  cases h' : (l.reverse.findIdx? fun d => d.name == x) with
-  | none => simp [h'] at h
-  | some i => simp [h'] at h; have := List.findIdx?_eq_some_iff_findIdx_eq.mp h'; simp at this; omega
-
 /-- **call of a finished def** (B's `HCall`, `PrimCase.call`) -/
 theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List Frame} {st fin : St} {cx : Cx} {x : List Nat}
     {r : List Tok} {j : Nat} (h : StarN n (.prim md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st)
@@ -278,7 +272,7 @@ theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List
   have hcn : st.cur.name ≠ x := by
     intro e; rw [findD_rows, if_pos e] at hj; cases hj; exact hne rfl
   have hjd : findD st.defs x = some j := by rw [findD_rows, if_neg hcn] at hj; exact hj
-  have hjlt : j < st.defs.length := findD_ltG hjd
+  have hjlt : j < st.defs.length := findD_lt hjd
   have hdf := hc.defs x
   rw [hjd] at hdf
   obtain ⟨⟨j', di⟩, hfd, hj'⟩ := Option.map_eq_some_iff.mp hdf

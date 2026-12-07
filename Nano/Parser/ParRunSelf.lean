@@ -283,7 +283,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
   have hcn : st.cur.name = x := by
     rw [findD_rows] at hj; split at hj
     · assumption
-    · exact absurd (findD_ltG hj) (by omega)
+    · exact absurd (findD_lt hj) (by omega)
   have hmemR : st.cur ∈ rows st := List.mem_of_getElem? (rows_last st)
   have hj1 : 1 ≤ st.cur.params.length - 1 := by
     obtain ⟨sps, _, hsne, hpar, _⟩ := hc.self harm

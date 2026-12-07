@@ -71,19 +71,12 @@ theorem lenRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → P
     refine ⟨_, r, rfl, ?_, ?_, ?_, rfl, ?_⟩ <;> simp [upd, hx0])
 
 
-theorem slot_wok' {KL : LayW} {hb E0 p nl k : Nat} {s : St} (L : Lay KL hb E0 p s) (O : FrameOK p nl s)
-    (h30 : hb ≤ (s.x 30).toNat) (h31 : (s.x 30).toNat ≤ (s.x 31).toNat) (hk : k < nl) :
-    wok KL (CallProbe.slotAddr p k (s.x 8).toNat) := by
-  have := L.top; have := L.a8; obtain ⟨o1, o2, o3⟩ := O
-  unfold CallProbe.slotAddr
-  split <;> exact L.wok (by omega) (by omega) (by omega)
-
 theorem local1Room {KL : LayW} {C : List J} {pc p nl hb E0 k : Nat} {Inv G : St → Prop}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hp : p < 2 ^ 20) (hnl : nl < 251) (hk : k < nl)
     (hC : At C pc (localT 1 p k pc 1)) (h1 : 1 < C.length) (hC18 : C.length < 2 ^ 18) (hl : pc + 4 < C.length) :
     CapW .room 1 KL C pc p nl Inv G hb E0 (fun j => j = k) (leafF (fun env => env k)) :=
   leafRoom hI hG (fun env env' h => h k rfl) (fun s env hx0 _ hO L0 h30 h31 h16 hh => by
-    have hsw := slot_wok' (k := k) L0 hO h30 h31 hk
+    have hsw := slot_wok (k := k) L0 hO h30 h31 hk
     obtain ⟨o1, o2, o3⟩ := hO
     have hkp : k < p ∨ 8 * (k - p + 1) ≤ (s.x 8).toNat := by omega
     have hA : At C pc ([.ld 5 8 (offOf p k)] ++ pushA 1 (pc + 1) 5 ++ localT 1 p (k + 1) (pc + 5) 0) := hC

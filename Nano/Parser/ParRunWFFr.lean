@@ -41,16 +41,4 @@ theorem bs_all {f st k st'} (h : stepF f st = some (k, st')) (hf : f.keepsBs = t
     (try (intro bd hbd; rcases hbd with hbd | hbd | hbd <;> (first | exact hb _ hbd | (subst hbd; simp [hi.1.1]) | (subst hbd; simp))))
   all_goals (intro bd hbd; (try simp only [List.mem_append, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hbd); rcases hbd with hbd | rfl | rfl <;> first | exact hb _ hbd | simp [hi.1.1] | simp)
 
-theorem bt_rparen {st k st'} (h : stepF .rparen st = some (k, st')) : st'.binds = st.binds := by
-  step_norm <;> rfl
-
-theorem bt_tyAtom {st k st'} (h : stepF .tyAtom st = some (k, st')) : st'.binds = st.binds := by
-  step_norm <;> rfl
-
-theorem bt_tyCross {st k st'} (h : stepF .tyCross st = some (k, st')) : st'.binds = st.binds := by
-  step_norm <;> rfl
-
-theorem bt_tyPair {l} {st k st'} (h : stepF (.tyPair l) st = some (k, st')) : st'.binds = st.binds := by
-  step_norm <;> rfl
-
 end ParRun

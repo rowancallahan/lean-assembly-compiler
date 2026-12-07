@@ -58,13 +58,6 @@ theorem lp_thm_names : ∀ (l : List Thm), ∀ n ∈ (l.filterMap thmRK).flatMap
   · exact .inl rfl
   · exact .inr (auxNameOf_some hk).1
 
-theorem isAtForm {d : Name} {j : Nat} {k : Name} (h : IsAt d j k) :
-    ∃ X, k = .str (.str d X) (toString j) ∧ (X = "k" ∨ X = "kbt" ∨ X = "kbe") := by
-  rcases h with rfl | rfl | rfl
-  · exact ⟨"k", rfl, .inl rfl⟩
-  · exact ⟨"kbt", rfl, .inr (.inl rfl)⟩
-  · exact ⟨"kbe", rfl, .inr (.inr rfl)⟩
-
 theorem fixedN_not_close : fixedN.all (fun n => !closeName n) = true := by decide +kernel
 
 /-- **`hloop`**: a loop def's records avoid the names of themselves and their def's later records, given the zero
@@ -144,7 +137,7 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
         rw [hmc] at this; cases this
       · -- an aux name inside `z`'s range
         have hjz : loopZPos ls Mo fi ≤ j ∧ j < loopZPos ls Mo fi + size z := ⟨by omega, by omega⟩
-        obtain ⟨X, rfl, hX⟩ := isAtForm hj
+        obtain ⟨X, rfl, hX⟩ := isAt_form hj
         rcases hgn with h0 | ⟨t', ht', k, hk, hk'⟩ | h0 | h0
         · exact strNe2 _ _ _ h0
         · obtain ⟨j', hj1', hj2', hj'⟩ := (auxNames_spec sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).2 k
