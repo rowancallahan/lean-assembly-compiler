@@ -9,6 +9,6 @@ def e126 (c : List UInt8) (x : Buf) : List UInt8 :=
   let g := e70 x g_999;
   if e72 16777216 g 0 == 0 then [] else
   let w := e124 g;
-  e131 16777216 c w 0 []
+  e131 1073741824 c w 0 []
 
 end C

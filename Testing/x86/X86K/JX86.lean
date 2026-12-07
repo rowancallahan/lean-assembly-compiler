@@ -195,6 +195,6 @@ def e131 : Nat → List UInt8 → Buf → UInt64 → List UInt8 → List UInt8
 def e125 (c : List UInt8) : List UInt8 :=
   if (len c &&& e_5) == 0 then
     let w := e124 (e68 (len' c) c 0 bnew);
-    e131 16777216 c w 0 []
+    e131 1073741824 c w 0 []
   else []
 end C
