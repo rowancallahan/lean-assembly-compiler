@@ -46,3 +46,10 @@ globs = ["Bridge.+"]
 name = "X86K"
 srcDir = "../Testing/x86"
 globs = ["X86K.+"]
+
+# the generic joint theorem (Main/Joint.lean) and the x86 headline (Main/JointCloseX86.lean)
+[[lean_lib]]
+name = "Joint"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "."
+roots = ["Joint"]

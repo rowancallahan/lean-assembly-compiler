@@ -2,14 +2,15 @@
    Build: cc -O2 shim_x86.c -o shim_x86.   UNPROVEN GLUE (as shim_arm.c).
    Register contract = x86Mapping (Testing/x86/Spec/X86/Kraken.lean, PROPOSED Spec file): rdi input, rsi its length,
    rdx work base, rsp = work top, r8 output, r15 return address; on return rdi = status, rsi = output length.
-   Kept (preserved by the code): rbx, rsp, rbp, r12, r13, r14. Every block lies in [2^31, 3*2^30), the RAM window of
-   x86K (C_correct_g needs 2^31 <= ramStart and ramEnd <= 2^32): code 0x80000000, input 0x90000000, output 0xA0000000,
-   work 0xB0000000. The code is entered by `jmp`, not `call`: nothing is pushed. Signals would be delivered on the work
+   Kept (preserved by the code): rbx, rsp (x86Mapping.kept; the trampoline saves the other SysV callee-saved registers). Every block lies in [2^31, 3*2^30), the RAM window of
+   x86K (C_correct_g needs 2^31 <= ramStart and ramEnd <= 2^32): code 0x80000000 (15 MiB), input 0x81000000,
+   output 0x82000000 (15 MiB), work 0x88000000 .. 0xC0000000. The code is entered by `jmp`, not `call`: nothing is pushed. Signals would be delivered on the work
    stack (rsp); none are installed. */
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <sys/mman.h>
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 28 };
+enum { CODE = 15 << 20, IN = 1 << 20, OUT = 15 << 20 };
+static const unsigned long WORK = 0xC0000000UL - 0x88000000UL;   /* 896 MiB: up to the window's end */
 
 static void *at(unsigned long addr, unsigned long len, int prot) {
     void *p = mmap((void *)addr, len, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
@@ -20,12 +21,12 @@ int main(int argc, char **argv) {
     FILE *f = argc == 2 ? fopen(argv[1], "rb") : 0;
     if (!f) return fprintf(stderr, "usage: shim_x86 CODE.bin < input > output\n"), 2;
     unsigned char *code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC);
-    unsigned char *in = at(0x90000000UL, IN + 4096, PROT_READ | PROT_WRITE);
-    unsigned char *out = at(0xA0000000UL, OUT + 65536, PROT_READ | PROT_WRITE);
-    unsigned char *work = at(0xB0000000UL, WORK, PROT_READ | PROT_WRITE);
+    unsigned char *in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
+    unsigned char *out = at(0x82000000UL, OUT + 65536, PROT_READ | PROT_WRITE);
+    unsigned char *work = at(0x88000000UL, WORK, PROT_READ | PROT_WRITE);
     if (!code || !in || !out || !work) return fprintf(stderr, "shim_x86: cannot map the blocks\n"), 2;
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);
-    if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_x86: code > 4 MiB or input > 2^20 bytes\n"), 2;
+    if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_x86: code > 15 MiB or input > 2^20 bytes\n"), 2;
     /* inaccessible page after the output block: an overrun faults */
     if (mprotect(out + OUT, 65536, PROT_NONE)) return fprintf(stderr, "shim_x86: no guard page\n"), 2;
 
