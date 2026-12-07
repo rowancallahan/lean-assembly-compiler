@@ -113,4 +113,126 @@ theorem i_cmpI (s : X86KState) (d : Nat) (v : UInt64) (hd : d < 16) (hf : FetchI
   · simp only [StatusFlags.from_result, rg_ofBitVec, hb, BitVec.zero]
     exact sub_beq _ _
 
+theorem i_imul (s : X86KState) (d b : Nat) (hd : d < 16) (hb : b < 16) (hf : FetchIs s (bs (C.e130 [] d.toUInt64 b.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 4 ∧
+      ∀ k < 16, rg s'.core.data k = if k = d then rg s.core.data d * rg s.core.data b else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact dec_imul d b hd hb _ _)]
+    kexec
+    rfl
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
+  intro k hk
+  simp only [rg, rgs _ d k hd hk]
+  split <;> rfl
+
+theorem i_neg (s : X86KState) (d : Nat) (hd : d < 16) (hf : FetchIs s (bs (C.e111 [] 247 3 d.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 3 ∧
+      ∀ k < 16, rg s'.core.data k = if k = d then 0 - rg s.core.data d else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact dec_grp 247 3 d (Or.inl ⟨rfl, rfl⟩) hd _ _)]
+    kexec
+    rfl
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
+  intro k hk
+  simp only [rg, rgs _ d k hd hk]
+  split
+  · apply UInt64.toBitVec_inj.1; simp
+  · rfl
+
+theorem i_lea (s : X86KState) (d b : Nat) (f : UInt64) (hd : d < 16) (hb : b < 16)
+    (hf : FetchIs s (bs (C.e107 [] 141 d.toUInt64 b.toUInt64 f))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 8 ∧ s'.core.data.status = s.core.data.status ∧
+      ∀ k < 16, rg s'.core.data k = if k = d then rg s.core.data b + sx f else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  have hdec := dec_mem 141 d b (Or.inl rfl) hd hb f s.core.pc rest
+  simp only [if_pos rfl] at hdec
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact hdec)]
+    simp [dW, x86Resolve, Instr.interp, Operation.interp, MachineData.setReg, x86R64, Reg64s.set, x86Mem,
+      AddrExpr.interp, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take]
+    rfl
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, ?_⟩
+  intro k hk
+  simp only [rg, rgs _ d k hd hk]
+  split
+  · rw [← imm32B_sx]
+    apply UInt64.toBitVec_inj.1
+    simp only [UInt64.toBitVec_add]
+    apply BitVec.eq_of_toInt_eq
+    simp [BitVec.toInt_add, BitVec.signed, BitVec.toInt_ofInt]
+  · rfl
+
+theorem cnt_eq (x : Nat) : (x % 256 &&& 63) = x % 64 := by
+  have a6 : ∀ y : Nat, y &&& 63 = y % 64 := fun y => Nat.and_two_pow_sub_one_eq_mod y 6
+  rw [a6]; omega
+
+theorem shl_u (a c : UInt64) : UInt64.ofBitVec (a.toBitVec <<< (c.toNat % 64)) = a <<< c := by
+  apply UInt64.toBitVec_inj.1; simp [UInt64.toBitVec_shiftLeft]
+
+theorem shr_u (a c : UInt64) : UInt64.ofBitVec (a.toBitVec >>> (c.toNat % 64)) = a >>> c := by
+  apply UInt64.toBitVec_inj.1; simp [UInt64.toBitVec_shiftRight]
+
+macro "kshift" : tactic => `(tactic| (simp [dW, x86Resolve, Instr.interp, Operation.interp, Operand.interp,
+  RegOrMem.interp, MachineData.set, Reg64s.get, Reg.base, Reg.offset, BitVec.drop, BitVec.take, MachineData.setReg,
+  x86R64, Reg64s.set, ShiftCountExpr.interpMasked, ShiftCountExpr.interp, ConstExpr.interp!, cnt_eq]))
+
+theorem i_shcl (s : X86KState) (x d : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16)
+    (hf : FetchIs s (bs (C.e111 [] 211 x.toUInt64 d.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 3 ∧
+      ∀ k < 16, rg s'.core.data k = if k = d then
+        (if x = 4 then rg s.core.data d <<< rg s.core.data 1 else rg s.core.data d >>> rg s.core.data 1)
+        else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  have hdec := dec_grp 211 x d (Or.inr ⟨rfl, hx⟩) hd s.core.pc rest
+  have hr1 : s.core.data.regs.rcx = rg s.core.data 1 := rfl
+  have hlt : s.core.data.regs.rcx.toNat % 64 < 64 := Nat.mod_lt _ (by decide)
+  rcases hx with rfl | rfl <;>
+  · by_cases h0 : s.core.data.regs.rcx.toNat % 64 = 0 <;> by_cases h1 : s.core.data.regs.rcx.toNat % 64 = 1 <;>
+    · apply Exists.intro
+      refine ⟨?_, ?_⟩
+      · rw [step_of (by rw [hf]; exact hdec)]
+        kshift
+        simp [h0, h1, hlt, x86Resolve]
+        rfl
+      refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
+      intro k hk
+      simp only [rg, rgs _ d k hd hk]
+      split
+      · apply UInt64.toBitVec_inj.1
+        have e1 : x86Reg 1 = .rcx := rfl
+        simp [e1, Reg64s.get64, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight, h0, h1]
+      · rfl
+
+theorem i_shI (s : X86KState) (x d k0 : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16) (hk0 : k0 < 64)
+    (hf : FetchIs s (bs (C.e113 [] x.toUInt64 d.toUInt64 k0.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 4 ∧
+      ∀ k < 16, rg s'.core.data k = if k = d then
+        (if x = 4 then rg s.core.data d <<< k0.toUInt64 else rg s.core.data d >>> k0.toUInt64)
+        else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  have hdec := dec_shI x d k0 hx hd hk0 s.core.pc rest
+  have hc : (Int64.ofNat k0).toBitVec.toNat % 256 % 64 = k0 := by simp; omega
+  rcases hx with rfl | rfl <;>
+  · by_cases h0 : k0 = 0 <;> by_cases h1 : k0 = 1 <;> (try (exfalso; omega)) <;>
+    · apply Exists.intro
+      refine ⟨?_, ?_⟩
+      · rw [step_of (by rw [hf]; exact hdec)]
+        kshift
+        simp only [Nat.mod_eq_of_lt hk0, h0, h1, x86Resolve, if_false, if_true, hk0]
+        all_goals (try simp [x86Resolve])
+        all_goals rfl
+      refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
+      intro k hk
+      simp only [rg, rgs _ d k hd hk]
+      split
+      · apply UInt64.toBitVec_inj.1
+        have e : k0.toUInt64.toNat % 64 = k0 := by simp; omega
+        simp [hc, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight, e, h0, h1, Nat.mod_eq_of_lt hk0]
+      · rfl
+
 end X86K
