@@ -47,3 +47,8 @@ with the Spec file kept as a PROPOSAL outside Spec/ (Testing/x86/Spec/X86/Kraken
    `C_correct_release_x86K`, `Main/JointCloseX86.lean`.
 
 ## M3 (native self-host): NOT done. It needs the translator `e64x` (M2 item); shim_x86.c (done) is its runner.
+
+## ROOT=1 main_checks on keep_round1_x86-build (bbb3666)
+
+Cold root `lake build`: 812 jobs, 33m56s (no same-machine baseline; no root-build file changed by this branch).
+All steps PASS except SKIP arm (S5, needs ARM=1) and SKIP nk_lean (not in tree). `MAIN CHECKS: no FAIL`.
