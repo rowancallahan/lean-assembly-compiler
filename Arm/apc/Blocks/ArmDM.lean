@@ -121,7 +121,7 @@ theorem F_movz (t : Arm64.State) (d i : Nat) (hc : armDM.configured t) (hp : JT.
     (hx : JT.FetchX armDM XD t 4) (hd : d < 31) (hi : i < 2 ^ 16)
     (hw : JT.WordAt (armDM.observe t) (armDM.observe t).programCounter.toNat (ArmEnc.movz d i)) :
     JT.GoesK armDM XD WD t (JT.setReg (armDM.observe t) d (UInt64.ofNat i)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.movz] at hA
+  afetch ArmEnc.movz
   obtain ⟨t', s1, a1, P1⟩ := dm_movz (by mask32) (by fldt) hA
   refine goes1 ⟨t', s1, P1.run, ?_, P1.mem⟩
   rw [obs_setX (d := d) hd (by rw [a1]; congr 1; fldt) P1.pc P1.mem P1.sp]
