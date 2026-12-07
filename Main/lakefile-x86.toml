@@ -52,4 +52,4 @@ globs = ["X86K.+"]
 name = "Joint"
 moreLeanArgs = ["--tstack=400000"]
 srcDir = "."
-roots = ["Joint"]
+roots = ["Joint", "JointCloseX86"]

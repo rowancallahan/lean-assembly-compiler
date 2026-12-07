@@ -8,7 +8,8 @@
 #                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
 #                x86 (opt-in, X86=1, x86-64 Linux host with ../deps/kraken): Main/lakefile-x86.toml builds the Kraken-bound
 #                x86 back end (X86K), objdump differential check of the proposed decoder, M1 native run, and
-#                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu)
+#                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
+#                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointCloseX86)
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
 #                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
@@ -110,6 +111,11 @@ s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
   local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json"
   ( cd Main && $L build X86K )
+  # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
+  ( cd Main && $L build JointCloseX86 2>&1 | tee "$W/x86.build" | tail -3 )
+  grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
+  ( cd Main && $L env leanchecker --fresh JointCloseX86 )
+  echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
