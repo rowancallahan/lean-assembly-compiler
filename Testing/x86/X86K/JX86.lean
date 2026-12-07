@@ -167,13 +167,15 @@ def e120 (c : Buf) (n i : UInt64) : UInt64 := e140 n i (e20 c n i) (e21 c i) (e2
 def e121 (c : Buf) (n : UInt64) (z o : Buf) (i : UInt64) : Buf := e141 z o i (e20 c n i) (e21 c i) (e22 c i) (e23 c i) (e24 c i)
 
 /-! ## the two passes -/
-/-- **pass 1**: the offset table from J pc i (z holds the offsets of 0..i); EMPTY on reject.  A block's length is the
-size of its bytes emitted with an empty table (the table only changes jump offsets, never lengths). -/
-def e122 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
-  | 0, c, n, i, z => bnew
-  | k + 1, c, n, i, z =>
+/-- **pass 1**: the offset table from J pc i (z holds the offsets of 0..i), EMPTY on reject; it emits the blocks into
+o (with the partial table: jump offsets are wrong here, lengths are not), so z[i] = the size of o after i blocks. -/
+def e122 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
+  | 0, c, n, i, z, o => bnew
+  | k + 1, c, n, i, z, o =>
     if i < n then
-      if e120 c n i == 0 then bnew else e122 k c n (i + 1) (bpush z (bget z i + bsize (e121 c n bnew bnew i)))
+      if e120 c n i == 0 then bnew else
+      let o1 := e121 c n z o i;
+      e122 k c n (i + 1) (bpush z (bsize o1)) o1
     else if bget z n < 1073741824 then z else bnew
 /-- **pass 2**: the bytes of the blocks from J pc i -/
 def e123 : Nat → Buf → UInt64 → Buf → UInt64 → Buf → Buf
@@ -183,7 +185,7 @@ def e123 : Nat → Buf → UInt64 → Buf → UInt64 → Buf → Buf
 def e124 (c : Buf) : Buf :=
   let n := bsize c;
   if n == 0 then bnew else if 262144 < n then bnew else
-  let z := e122 16777216 c n 0 (bpush bnew 0);
+  let z := e122 16777216 c n 0 (bpush bnew 0) bnew;
   if bsize z == 0 then bnew else e123 16777216 c n z 0 bnew
 /-- the buffer's bytes as output -/
 def e131 : Nat → List UInt8 → Buf → UInt64 → List UInt8 → List UInt8
