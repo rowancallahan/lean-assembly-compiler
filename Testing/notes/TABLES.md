@@ -71,3 +71,26 @@ measured 64 with generated churn); after ≈ 1 + 7 + 10 ARM ≈ 18; an operator 
     G='--include=*.lean'; X='Nano/SelfHost/SrcLink/Data|Nano/SelfHost/Cert/Defs|^Testing/'
     grep -rlE $G '(if|else if) op = [0-9]+ then|^ *\| [0-9]+ => (\.ok \(a|\("H|0x[0-9A-F]+ \|)|op = [0-9] ∨ op = [0-9]+ ∨ op = [0-9]+ ∨' Nano bridge Arm | grep -vE "$X"
     grep -rlE $G '\bop'"'"'? ≤ (8|9|10)\b|1 ≤ op'"'"'?\b|op'"'"'? - 1 < 10|op ≤ 10\)' Nano bridge Arm | grep -vE "$X"
+
+## Part 2 (comparison table): stopped, large rework
+
+Not started in code; measured on this branch. `cmp` is not a self-contained code like `op`:
+
+* Sem (`SemCore.ev`, `ite`): `if c = 1 then (x = y) else if c = 2 then (x < y) else stuck`; the same literal shape
+  `if (if c = 1 then x1 = x2 else x1 < x2) …` is restated in 8 SelfHost bridge lemmas (MainBridgeNode, MainBridgeProg,
+  MainConv ×2, MainConvF ×2, MainConvX ×2) and in `Expr/Correct` (5 sites). Making the test a table lookup changes
+  each of these statements and its proof.
+* The Expr emitter's `iteX` emits a different Lean term shape per comparison (`BEq.beq` + `instDecidableEqBool` for
+  `==`; `LT.lt` + `decLt` with `dropHead` for `<`); a table row would carry a term-building function, and 4 bridge
+  files prove facts about `iteX` by its two branches.
+* The machine side has a third, internal code: the signed compare is recognised by an AST pattern (`NdSem.sigS`,
+  14 files / 48 lines; `sigLen`) and compiled as `cmp 3` (`EVX.cmpJ`/`cmpF`: 9 + 11 files, 83 lines; `ifHeadG` 11 files;
+  `GenRef.ifHd`/`ifHdS` 4 files / 57 lines, tied to C's `g4` branch choice). The `IfHd` record of STRUCTURE_SURVEY_1
+  S2 has to absorb `sigS`, i.e. the per-kind node lemmas in `NdCG*`, `CapNode`, `GenRef` (critical path).
+* 13 files test `c = 1 ∨ c = 2` / `cmp = 1` literally; most are C-coupled (`GenRef`, `NdCG`, Own/NumP walkers).
+
+Estimate (consistent with STRUCTURE_SURVEY_1 S2, 6–10 d): ~25–30 files, several proof re-structurings on the critical
+path, each verified by a 30–60 min build cycle here. Recommended order if the owner wants it: (1) `CmpTab` with
+`code / sem / rvBranch / armCond / tag` and `CmpOk`, used by `SemCore.ev`, `ExprSpec`, `MainTy`, `Correct` and the
+8 bridge lemmas (one `cmpSem c x y` instead of the nested `if`); (2) `cmpJ`/`cmpF` as lookups (signed = row 3);
+(3) `IfHd` replacing `sigS` + `ifHeadG`/`ifHdS` only after (1)–(2) are green.
