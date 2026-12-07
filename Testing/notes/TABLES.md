@@ -47,11 +47,27 @@ One row per `.bin op` / J `.alu op` code (1..10). Columns:
 
 ## Touch count (measured)
 
-`touch.sh` (kept in the report): files outside generated code and Testing/ that hold a literal op-indexed chain
-(`if op = K then`, `| K => …`, a 10-way `op = 1 ∨ …` case list) or a literal bound on the op code (`op ≤ 8/9/10`,
-`1 ≤ op`, `op - 1 < 10`).
+`touch.sh` (below): files outside generated code and Testing/ that hold a literal op-indexed chain (`if op = K then`,
+`| K => …`, a 10-way `op = 1 ∨ …` case list) or a literal bound on the op code (`op ≤ 8/9/10`, `1 ≤ op`,
+`op - 1 < 10`). Every such file must be edited when a code is added.
 
 | | chains | bounds | union |
 |---|--:|--:|--:|
-| green 50bf83ad | 20 | 28 | 34 |
-| keep_round1_tables | (see final report) | | |
+| green 50bf83ad | 20 | 28 | **34** |
+| keep_round1_tables | 6 | 15 | **15** |
+
+The 15 left: `OpTab` itself; ARM per-instruction files, touched only for an op with a one-word ARM instruction
+(`A64Sem` law, `A64DM`, `KAlu`, `ArmBlockDefs.validJ`, `ArmEnc.armOK`, `ArmTarget`, `ArmRA`, `ArmNat`, `ArmNatTm`,
+`NatA/Start`) or a multi-word template (`ArmEnc.body`, `NatImg`); the C parser/codegen range checks (`ParInvBuild`,
+`NdCGv`), which change with the C source; the bridge's coverage list (`Typed`, optional). Not counted by the grep
+but always touched for a new operator: the token (`Lex2Spec`, `Lex2`, `Lex2Sound`, `ParSpec.opInfo`, `Par1`) and
+the C code generator (`Gen.g31`, `ExprExact.g31_exact`) plus regeneration.
+
+Estimate for a new single-word ALU operator: before ≈ 34 + 7 front-end/C files ≈ 41 hand-edited files (A3/A4
+measured 64 with generated churn); after ≈ 1 + 7 + 10 ARM ≈ 18; an operator without an ARM single word (like `%`):
+≈ 1 + 7 + 2 (template) + 2 C range ≈ 12.
+
+    # touch.sh DIR
+    G='--include=*.lean'; X='Nano/SelfHost/SrcLink/Data|Nano/SelfHost/Cert/Defs|^Testing/'
+    grep -rlE $G '(if|else if) op = [0-9]+ then|^ *\| [0-9]+ => (\.ok \(a|\("H|0x[0-9A-F]+ \|)|op = [0-9] ∨ op = [0-9]+ ∨ op = [0-9]+ ∨' Nano bridge Arm | grep -vE "$X"
+    grep -rlE $G '\bop'"'"'? ≤ (8|9|10)\b|1 ≤ op'"'"'?\b|op'"'"'? - 1 < 10|op ≤ 10\)' Nano bridge Arm | grep -vE "$X"
