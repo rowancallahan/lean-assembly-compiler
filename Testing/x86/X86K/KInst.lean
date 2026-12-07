@@ -235,4 +235,67 @@ theorem i_shI (s : X86KState) (x d k0 : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16
         simp [hc, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight, e, h0, h1, Nat.mod_eq_of_lt hk0]
       · rfl
 
+/-! ## jumps -/
+
+theorem i_jcc (s : X86KState) (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (v : UInt64)
+    (hf : FetchIs s (bs (C.e114 [] c.toUInt64 v))) :
+    ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.data = s.core.data ∧
+      s'.core.pc = (if (x86Cond c).interp s.core.data.status then s.core.pc + 6 + imm32B v else s.core.pc + 6) := by
+  obtain ⟨rest, hf⟩ := hf
+  have hdec := dec_jcc c hc v s.core.pc rest
+  cases h : (x86Cond c).interp s.core.data.status <;>
+  · apply Exists.intro
+    refine ⟨?_, ?_⟩
+    · rw [step_of (by rw [hf]; exact hdec)]
+      simp [x86Resolve, Instr.interp, Operation.interp, Labels.label!, h]
+      rfl
+    refine ⟨rfl, rfl, ?_⟩
+    simp
+
+theorem i_jmp (s : X86KState) (v : UInt64) (hf : FetchIs s (bs (C.e103 (bpush [] 233) v))) :
+    ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.data = s.core.data ∧
+      s'.core.pc = s.core.pc + 5 + imm32B v := by
+  obtain ⟨rest, hf⟩ := hf
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact dec_jmp v _ _)]
+    simp [dW, x86Resolve, Instr.interp, Operation.interp, RelRegOrMem.interp, ConstExpr.interp!]
+    rfl
+  exact ⟨rfl, rfl, rfl⟩
+
+theorem i_jmpR (s : X86KState) (t : Nat) (ht : t < 16) (hf : FetchIs s (bs (C.e116 [] t.toUInt64))) :
+    ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.data = s.core.data ∧
+      UInt64.ofBitVec s'.core.pc.toBitVec = rg s.core.data t := by
+  obtain ⟨rest, hf⟩ := hf
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact dec_jmpR t ht _ _)]
+    simp [dW, x86Resolve, Instr.interp, Operation.interp, RelRegOrMem.interp, Reg64s.get, Reg.base, Reg.offset,
+      BitVec.drop, BitVec.take, x86R64]
+    rfl
+  exact ⟨rfl, rfl, by simp [rg]⟩
+
+theorem i_leaRip (s : X86KState) (t : Nat) (ht : t < 16)
+    (hf : FetchIs s (bs (C.e103 (C.e132 [] (C.e104 t.toUInt64 0) 141 (C.e105 0 t.toUInt64 5)) 5))) :
+    ∃ s', x86K.step s = some s' ∧ Same s s' 7 ∧
+      ∀ k < 16, rg s'.core.data k = if k = t then UInt64.ofBitVec s.core.pc.toBitVec + 12 else rg s.core.data k := by
+  obtain ⟨rest, hf⟩ := hf
+  apply Exists.intro
+  refine ⟨?_, ?_⟩
+  · rw [step_of (by rw [hf]; exact dec_leaRip t ht _ _)]
+    simp [dW, x86Resolve, Instr.interp, Operation.interp, MachineData.setReg, x86R64, Reg64s.set,
+      AddrExpr.interp, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take]
+    rfl
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
+  intro k hk
+  simp only [rg, rgs _ t k ht hk]
+  split
+  · apply UInt64.toBitVec_inj.1
+    have e5 : imm32B 5 = 5 := by decide
+    simp [e5]
+    apply BitVec.eq_of_toInt_eq
+    simp [BitVec.toInt_ofInt, BitVec.toInt_add]
+    congr 1; omega
+  · rfl
+
 end X86K
