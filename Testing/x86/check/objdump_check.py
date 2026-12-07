@@ -41,6 +41,10 @@ def forms(pc):
     out.append(([rex(1, 0, a), 0xD3, 0xE8 | (a & 7)], "shr %s,cl" % R[a]))
     out.append(([rex(0, 0, a), 0xFF, 0xE0 | (a & 7)], "jmp %s" % R[a]))
     out.append(([rex(1, a, 0), 0x8D, 0x05 | ((a & 7) << 3)] + le32(d), "lea %s,[rip+%d]" % (R[a], d)))
+    out.append(([rex(1, 0, a), 0x81, 0xF8 | (a & 7)] + le32(i), "cmp %s,%d" % (R[a], i)))
+    out.append(([rex(1, 0, a), 0xF7, 0xD8 | (a & 7)], "neg %s" % R[a]))
+    q = rnd.choice([0, 1, -1, 2**63 - 1, -2**63, rnd.randrange(-2**63, 2**63)])
+    out.append(([rex(1, 0, a), 0xB8 | (a & 7)] + list((q & (2**64 - 1)).to_bytes(8, "little")), "mov %s,%d" % (R[a], q)))
     res, p = [], pc
     for bs, canon in out:
         res.append((bs, canon)); p += len(bs)
@@ -66,6 +70,7 @@ def objdump_canon(line):
     args = re.sub(r"(byte|qword)\[", r"\1 [", args)
     if op.startswith("j") and re.fullmatch(r"0x[0-9a-f]+", args): args = str(int(args, 16))
     else: args = re.sub(r"(?<![\w\[+])0x([0-9a-f]+)", lambda m: str(num(m.group(1))), args)
+    if op == "movabs": op = "mov"
     return (op + " " + args).strip()
 
 def main():
@@ -105,7 +110,7 @@ def main():
     # objdump decodes from the same bytes, with the same length (the decoder may reject more than objdump, never accept
     # something else)
     muts = []
-    for bs, _ in items[: 22 * min(N, 30)]:
+    for bs, _ in items[: 25 * min(N, 30)]:
         for _ in range(3):
             m = list(bs); k = rnd.randrange(min(4, len(m))); m[k] ^= 1 << rnd.randrange(8); muts.append(m)
     with tempfile.TemporaryDirectory() as td:

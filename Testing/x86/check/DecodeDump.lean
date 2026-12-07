@@ -53,6 +53,7 @@ def show1 (pc : Int) (d : X86Dec) : String :=
     | .or a b => "or " ++ rm "qword" a ++ "," ++ opd "qword" b
     | .xor a b => "xor " ++ rm "qword" a ++ "," ++ opd "qword" b
     | .cmp a b => "cmp " ++ rm "qword" a ++ "," ++ opd "qword" b
+    | .neg a => "neg " ++ rm "qword" a
     | .imul (some a) _ b => "imul " ++ rm "qword" a ++ "," ++ opd "qword" b
     | .shl a (.imm8 e) => "shl " ++ rm "qword" a ++ "," ++ cst e
     | .shr a (.imm8 e) => "shr " ++ rm "qword" a ++ "," ++ cst e

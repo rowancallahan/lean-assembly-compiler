@@ -130,6 +130,15 @@ def x86Decode (pc : Int64) : List UInt8 → Option X86Dec
         let d : Dst .W64 := .reg (x86R64 (b + (m &&& 7).toNat))
         x86W (if m &&& 0xF8 = 0xE0 then .shl d .cl else .shr d .cl) 3
       else none
+    -- cmp r/m64, imm32 (register form, sign-extended)
+    | 0x81 :: m :: i0 :: i1 :: i2 :: i3 :: _ =>
+      if w = 1 ∧ x = 0 ∧ r = 0 ∧ m &&& 0xF8 = 0xF8 then
+        x86W (.cmp (.reg (x86R64 (b + (m &&& 7).toNat))) (.imm (.int64 (x86Imm32 i0 i1 i2 i3)))) 7
+      else none
+    -- neg r/m64 (register form)
+    | 0xF7 :: m :: _ =>
+      if w = 1 ∧ x = 0 ∧ r = 0 ∧ m &&& 0xF8 = 0xD8 then x86W (.neg (.reg (x86R64 (b + (m &&& 7).toNat)))) 3
+      else none
     -- jmp r64
     | 0xFF :: m :: _ =>
       if w = 0 ∧ x = 0 ∧ r = 0 ∧ m &&& 0xF8 = 0xE0 then
@@ -156,8 +165,22 @@ def x86Decode (pc : Int64) : List UInt8 → Option X86Dec
     | _ => none
   | _ => none
 where
+  /-- `mov r64, imm64` (B8+r, REX.W), else `x86DecodeMem2` -/
+  x86DecodeMem (pc : Int64) (rex : UInt8) : List UInt8 → Option X86Dec
+    | op :: tail =>
+      if 0xB8 ≤ op ∧ op ≤ 0xBF then
+        match tail with
+        | i0 :: i1 :: i2 :: i3 :: i4 :: i5 :: i6 :: i7 :: _ =>
+          if rex &&& 0xFE = 0x48 then
+            x86W (.mov (.reg (x86R64 ((rex &&& 1).toNat * 8 + (op &&& 7).toNat))) (.imm (.int64 (Int64.ofNat
+              (i0.toNat + 2 ^ 8 * i1.toNat + 2 ^ 16 * i2.toNat + 2 ^ 24 * i3.toNat + 2 ^ 32 * i4.toNat +
+                2 ^ 40 * i5.toNat + 2 ^ 48 * i6.toNat + 2 ^ 56 * i7.toNat))))) 10
+          else none
+        | _ => none
+      else x86DecodeMem2 pc rex (op :: tail)
+    | [] => none
   /-- lea / mov load / mov store with `[base + disp32]` (ModRM mod = 10, rm = 100, SIB without index) -/
-  x86DecodeMem (_pc : Int64) (rex : UInt8) : List UInt8 → Option X86Dec
+  x86DecodeMem2 (_pc : Int64) (rex : UInt8) : List UInt8 → Option X86Dec
     | op :: m :: sib :: d0 :: d1 :: d2 :: d3 :: _ =>
       if rex &&& 0xFA = 0x48 ∧ m &&& 0xC7 = 0x84 ∧ sib &&& 0xF8 = 0x20 then
         let reg := x86R64 (((rex >>> 2) &&& 1).toNat * 8 + ((m >>> 3) &&& 7).toNat)
