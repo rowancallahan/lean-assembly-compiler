@@ -124,7 +124,7 @@ theorem host_room (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
       rw [fo j this.1 this.2.1 this.2.2.1 this.2.2.2]; exact k2 j hj)
     (by rw [f8, k12]; exact m8) rfl wb (wb + call.workLength) (Nat.le_refl _) (by simp [KL, E0]; omega)
     [] rfl (fun i hi => absurd hi (by simp))
-  obtain ⟨-, -, -, -, -, -, hst', -⟩ := L.reg_map
+  have hst' := status_reg L
   refine ⟨s6, Runs.trans r1 (Runs.trans r5 r6), by rw [pc6, f1, k12, m12, j1], by rw [hst', q10, f10]; exact oomFlag_eq,
     fun a hw => ?_, kept, cfg⟩
   have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw
@@ -225,7 +225,7 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
       exact x2 j this.1 this.2.1 this.2.2.1 this.2.2.2)
     (x2 8 (by decide) (by decide) (by decide) (by decide)) rfl wb (wb + call.workLength) (Nat.le_refl _)
     (by simp [KL, E0]; omega) [] rfl (fun i hi => absurd hi (by simp))
-  obtain ⟨-, -, -, -, -, -, hst', -⟩ := L.reg_map
+  have hst' := status_reg L
   refine ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), by rw [pc4, r21, j1],
     by rw [hst', q10, x210]; exact oomFlag_eq, fun a hw => ?_, kept, cfg⟩
   have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw

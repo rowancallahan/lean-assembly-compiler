@@ -33,6 +33,11 @@ def Frame (p nl : Nat) (s : St) (env : Nat → UInt64) : Prop :=
 def FrameOK (p nl : Nat) (s : St) : Prop :=
   (s.x 31).toNat + 8 * (nl - p) ≤ (s.x 8).toNat ∧ p ≤ nl ∧ (s.x 8).toNat + 8 * p + 16 < 2 ^ 62
 
+/-- `FrameOK`'s fields by name -/
+theorem FrameOK.below {p nl : Nat} {s : St} (h : FrameOK p nl s) : (s.x 31).toNat + 8 * (nl - p) ≤ (s.x 8).toNat := h.1
+theorem FrameOK.pnl {p nl : Nat} {s : St} (h : FrameOK p nl s) : p ≤ nl := h.2.1
+theorem FrameOK.fit {p nl : Nat} {s : St} (h : FrameOK p nl s) : (s.x 8).toNat + 8 * p + 16 < 2 ^ 62 := h.2.2
+
 theorem slotAddr_ge {p nl S0 T k} (h : T + 8 * (nl - p) ≤ S0) (hp : p ≤ nl) (hk : k < nl) : T ≤ slotAddr p S0 k := by
   unfold slotAddr slotOff; split <;> omega
 

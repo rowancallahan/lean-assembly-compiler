@@ -40,8 +40,14 @@ theorem nmid_of_rel {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {p : Nat 
     (hq : I.off p.1 % 2 ^ 64 = 4 * q) :
     NMid X W K A s0 (mview s p.2) q s ∧ Agree (I.dead p.1) (mview s p.2) p.2 := by
   have hlen : I.code.length = 4 * A.length := by rw [hI, wordBytes_len]
-  refine ⟨⟨hR.cfg, by rw [← hq, ← ofNat_offmod]; exact hR.pc, ?_, by simp [mview], fun j h0 h32 => by simp [mview, h0, h32],
-    hR.keep, hR.w, hR.bw, hR.fr, hlen ▸ hl, (show PermOK X W K (4 * A.length) s by rw [← hlen]; exact hR.inv)⟩, ⟨fun j h0 h32 hd => ?_, rfl, hR.x0⟩⟩
+  refine ⟨{ toObsRel := ⟨⟨hR.w, hR.bw, hR.fr⟩, (by simp [mview]), hR.keep⟩
+            cfg := hR.cfg
+            pc := (by rw [← hq, ← ofNat_offmod]; exact hR.pc)
+            code := ?_
+            x := fun j h0 h32 => (by simp [mview, h0, h32])
+            lay := hlen ▸ hl
+            pm := (show PermOK X W K (4 * A.length) s by rw [← hlen]; exact hR.inv) },
+    ⟨fun j h0 h32 hd => ?_, rfl, hR.x0⟩⟩
   · intro i hi k hk
     have hlt : 4 * i + k < I.code.length := by omega
     have : (M.observe s).memory (UInt64.ofNat (K.base + (4 * i + k))) = some I.code[4 * i + k] := hR.code (4 * i + k) hlt

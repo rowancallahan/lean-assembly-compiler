@@ -42,31 +42,18 @@ theorem nmid_store1 (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) 
   have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
   have ha' : (K.lo ≤ a - a % 8 ∧ a - a % 8 + 8 ≤ K.hi) ∨ (K.ob ≤ a ∧ a < K.ob + K.ol) := by
     unfold sok wok outB at hs; omega
-  refine ⟨s', r, ⟨c, by rw [o]; simp only [store1]; rw [hM.pc, ofNat_add4]; congr 1, ?_, hM.x0,
-    fun j h0 h32 => by rw [o]; exact hM.x j h0 h32, fun r' h1 h2 => by rw [o]; exact hM.keep r' h1 h2, ?_, ?_, ?_,
-    hM.lay, perm_keep hM.pm kp⟩⟩
-  · intro i h b hb
-    rw [o]; simp only [store1]
-    rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
-    exact hM.code i h b hb
-  · intro c' hc' k' hk'
-    have hc8 : c' % 8 = 0 := hc'.2.2
-    unfold wok at hc'
-    rw [o]; simp only [store1]
-    rw [toNat_ofNat_lt (by omega), hM.w c' (by unfold wok; omega) k' hk', cbyte_sbm _ _ _ _ _ hc8 hk']
-    by_cases e : c' + k' = a
-    · rw [if_pos e, if_pos e]
-    · rw [if_neg e, if_neg e]
-  · intro x hx
-    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
-    rw [o]; simp only [store1]; rw [toNat_ofNat_lt hx64, hM.bw x hx]
-    rw [cbyte_sbm _ _ _ _ _ (by omega) (Nat.mod_lt _ (by decide)), show x - x % 8 + x % 8 = x by omega]
-    by_cases e : x = a
-    · rw [if_pos e, if_pos e]
-    · rw [if_neg e, if_neg e]
-  · intro x hx h1 h2
-    rw [o]; simp only [store1]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => by subst e; unfold sok at hs; exact hs.elim h1 h2)]; exact hM.fr x hx h1 h2
+  have Ob := hM.toObsRel.store1 hL hR hs v; rw [← o] at Ob
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := (by rw [o]; simp only [store1]; rw [hM.pc, ofNat_add4]; congr 1)
+                   code := ?_
+                   x := fun j h0 h32 => (by rw [o]; exact hM.x j h0 h32)
+                   lay := hM.lay
+                   pm := perm_keep hM.pm kp }⟩
+  intro i h b hb
+  rw [o]; simp only [store1]
+  rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
+  exact hM.code i h b hb
 
 /-- `strb wt, [xb, #f]` to the byte `a = x[b] + f` (`nt`, `nb`: any registers < 31 holding `v`, `bv`) -/
 theorem n_strb (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) (hB : K.base + 4 * A.length ≤ 2 ^ 32)

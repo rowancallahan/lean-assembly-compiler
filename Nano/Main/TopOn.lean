@@ -182,7 +182,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   obtain ⟨Ks, hO, hK2⟩ := hL
   obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
   rw [← hI] at sc hld
-  obtain ⟨-, -, -, -, c1, c2, -, -, -, -, -, -, -, -, -⟩ := blocks_of L sc
+  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
   have r32 := L.ram.2
   have wa := sc.workAligned
   have hl16 := Nat.le_max_left 16 (Msp p x)
@@ -239,7 +239,7 @@ theorem C_runs_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T g
       have startsI := startsRight
       have loadsI := loads
       rw [← hI] at startsI loadsI
-      obtain ⟨-, -, -, -, c1, c2, -, -, -, -, -, -, -, -, -⟩ := blocks_of L startsRight
+      have c1 := (blocks_of L startsRight).workLo; have c2 := (blocks_of L startsRight).workHi
       have r32 := L.ram.2
       have wa := startsRight.workAligned
       have fin : ∀ s', (T.M.observe s').register T.M.mapping.status = oomFlag →

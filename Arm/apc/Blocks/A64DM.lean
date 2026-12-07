@@ -24,7 +24,7 @@ theorem F_movk (t : Arm64.State) (d i h : Nat) (hc : armDM.configured t) (hp : J
     (hd : d < 31) (hi : i < 2 ^ 16) (hh : h < 4)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.movk d i h)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d (JT.movkV ((O t).register d) i h)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.movk] at hA
+  afetch ArmEnc.movk
   have := dm_movk (by mask32) (by fldt) hA
   rw [show ((wd (0xF2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
     show ((wd (0xF2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 21 2).toNat = h by fldt,
@@ -39,7 +39,7 @@ theorem F_addi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : J
     (hd : d < 31) (hn : n < 31) (hi : i < 4096)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.addi d n i)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d ((O t).register n + UInt64.ofNat i)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.addi] at hA
+  afetch ArmEnc.addi
   have := dm_addi (by mask32) (by fldt) (by fldt) hA
   rw [show ((wd (0x91000000 + i * 2 ^ 10 + n * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
     show ((wd (0x91000000 + i * 2 ^ 10 + n * 2 ^ 5 + d)).extractLsb' 5 5).toNat = n by fldt,
@@ -52,7 +52,7 @@ theorem F_subi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : J
     (hd : d < 31) (hn : n < 31) (hi : i < 4096)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subi d n i)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d ((O t).register n - UInt64.ofNat i)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.subi] at hA
+  afetch ArmEnc.subi
   have := dm_subi (by mask32) (by fldt) (by fldt) hA
   rw [show ((wd (0xD1000000 + i * 2 ^ 10 + n * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
     show ((wd (0xD1000000 + i * 2 ^ 10 + n * 2 ^ 5 + d)).extractLsb' 5 5).toNat = n by fldt,
@@ -305,7 +305,7 @@ theorem F_cbz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (h
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.cbz r f)) :
     JT.GoesK armDM XD WD t (JT.jumpTo (O t) (if (O t).register r = 0
       then (O t).programCounter + 4 * UInt64.ofInt f else (O t).programCounter + 4)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.cbz] at hA
+  afetch ArmEnc.cbz
   have hmo : ArmEnc.mo f 19 < 2 ^ 19 := mo_lt f 19
   obtain ⟨t1, s1, a1, P1⟩ := dm_cbz (by mask32) (by fldt) hA
   rw [show (wd (0xB4000000 + ArmEnc.mo f 19 * 2 ^ 5 + r)).extractLsb' 5 19 = BitVec.ofNat 19 (ArmEnc.mo f 19) by
@@ -324,7 +324,7 @@ theorem F_cbz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (h
 theorem F_b (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hf1 : -2 ^ 25 ≤ f) (hf2 : f < 2 ^ 25) (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.bB f)) :
     JT.GoesK armDM XD WD t (JT.jumpTo (O t) ((O t).programCounter + 4 * UInt64.ofInt f)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.bB] at hA
+  afetch ArmEnc.bB
   have hmo : ArmEnc.mo f 26 < 2 ^ 26 := mo_lt f 26
   obtain ⟨t1, s1, a1, P1⟩ := dm_b (by mask32) hA
   rw [show (wd (0x14000000 + ArmEnc.mo f 26)).extractLsb' 0 26 = BitVec.ofNat 26 (ArmEnc.mo f 26) by
@@ -335,7 +335,7 @@ theorem F_bl (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK
     (hf1 : -2 ^ 25 ≤ f) (hf2 : f < 2 ^ 25) (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.blB f)) :
     JT.GoesK armDM XD WD t ⟨(O t).programCounter + 4 * UInt64.ofInt f,
       fun r => if r = 30 then (O t).programCounter + 4 else (O t).register r, (O t).memory⟩ := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.blB] at hA
+  afetch ArmEnc.blB
   have hmo : ArmEnc.mo f 26 < 2 ^ 26 := mo_lt f 26
   obtain ⟨t1, s1, a1, P1⟩ := dm_bl (by mask32) hA
   rw [show (wd (0x94000000 + ArmEnc.mo f 26)).extractLsb' 0 26 = BitVec.ofNat 26 (ArmEnc.mo f 26) by
@@ -345,7 +345,7 @@ theorem F_bl (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK
 theorem F_br (t : Arm64.State) (n : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hn : n < 31) (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.brR n)) :
     JT.GoesK armDM XD WD t (JT.jumpTo (O t) ((O t).register n)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.brR] at hA
+  afetch ArmEnc.brR
   obtain ⟨t1, s1, a1, P1⟩ := dm_br (by mask32) (by fldt) hA
   rw [show ((wd (0xD61F0000 + n * 2 ^ 5)).extractLsb' 5 5).toNat = n by fldt] at P1
   exact goes1 ⟨t1, s1, P1.run, by rw [obs_jump a1 P1.pc P1.mem P1.sp, show (O t).register n = _ from regv t hn]; rfl, P1.mem⟩
@@ -390,7 +390,7 @@ theorem F_ldr (t : Arm64.State) (r n f : Nat) (v : UInt64) (hc : armDM.configure
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.ldr r n f)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) r v) := by
   rw [regN t hn] at hl hal hlo hhi hW hv
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.ldr] at hA
+  afetch ArmEnc.ldr
   have ee := ea_of (t := t) (c := 0xF9400000) (d := r) (n := n) (f := f) (k := 3) (by decide) (by decide) hn (by omega)
     (by simpa using hf8) (by simp; omega) hl
   simp only [show (2 : Nat) ^ 3 = 8 from rfl] at ee
@@ -416,7 +416,7 @@ theorem F_ldrb (t : Arm64.State) (r n f : Nat) (b : UInt8) (hc : armDM.configure
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.ldrb r n f)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) r b.toUInt64) := by
   rw [regN t hn] at hl hlo hhi hW hv
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.ldrb] at hA
+  afetch ArmEnc.ldrb
   have ee := ea_of (t := t) (c := 0x39400000) (d := r) (n := n) (f := f) (k := 0) (by decide) (by decide) hn (by omega)
     (by simp; omega) (by simp; omega) hl
   simp only [show (2 : Nat) ^ 0 = 1 from rfl, Nat.div_one] at ee
@@ -446,7 +446,7 @@ theorem F_str (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : JT
     JT.GoesK armDM XD WD t (JT.store8 (O t) (((O t).register n).toNat + f) ((O t).register r)) := by
   rw [regN t hn] at hl hal hlo hhi hW ⊢
   rw [show (O t).register r = UInt64.ofBitVec ((abs t).x r) from regv t hr]
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.str] at hA
+  afetch ArmEnc.str
   have ee := ea_of (t := t) (c := 0xF9000000) (d := r) (n := n) (f := f) (k := 3) (by decide) (by decide) hn (by omega)
     (by simpa using hf8) (by simp; omega) hl
   simp only [show (2 : Nat) ^ 3 = 8 from rfl] at ee
@@ -480,7 +480,7 @@ theorem F_strb (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : J
     JT.GoesK armDM XD WD t (JT.store1 (O t) (((O t).register n).toNat + f) ((O t).register r)) := by
   rw [regN t hn] at hl hlo hhi hW ⊢
   rw [show (O t).register r = UInt64.ofBitVec ((abs t).x r) from regv t hr]
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.strb] at hA
+  afetch ArmEnc.strb
   have ee := ea_of (t := t) (c := 0x39000000) (d := r) (n := n) (f := f) (k := 0) (by decide) (by decide) hn (by omega)
     (by simp; omega) (by simp; omega) hl
   simp only [show (2 : Nat) ^ 0 = 1 from rfl, Nat.div_one] at ee

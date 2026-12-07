@@ -18,6 +18,17 @@ def HI (hb : Nat) (H : Hp) (s : St) : Prop :=
 def HRel (hb : Nat) (s : St) (H : Hp) : Prop :=
   16 ≤ hb ∧ hb ≤ H.top ∧ H.top ≤ (s.x 31).toNat ∧ H.top % 8 = 0 ∧ HI hb H s
 
+section HRelFields
+variable {hb : Nat} {s : St} {H : Hp}
+/-- `HRel`'s fields by name (`R.topSp` for `R.2.2.1`, ...) -/
+theorem HRel.hb16 (h : HRel hb s H) : 16 ≤ hb := h.1
+theorem HRel.hbTop (h : HRel hb s H) : hb ≤ H.top := h.2.1
+theorem HRel.topSp (h : HRel hb s H) : H.top ≤ (s.x 31).toNat := h.2.2.1
+theorem HRel.top8 (h : HRel hb s H) : H.top % 8 = 0 := h.2.2.2.1
+theorem HRel.t5 (h : HRel hb s H) : (s.x 30).toNat = H.top := h.2.2.2.2.1
+theorem HRel.cells (h : HRel hb s H) : ∀ a v, hb ≤ a → a < H.top → H.m a = some v → s.m a = v := h.2.2.2.2.2
+end HRelFields
+
 /-- `Inv` reads only s0, x28, x29, the code base and memory outside [hb, frame top) (the code base never changes
 along a run: `Star.b`; the machine bridge's global invariant bounds it for return addresses) -/
 def InvOKH (hb p : Nat) (Inv : St → Prop) : Prop :=

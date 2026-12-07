@@ -29,4 +29,63 @@ macro "fldt" : tactic => `(tactic| (rw [fld]; omega))
 /-- an immediate equation `((wd n).extractLsb' i k).setWidth 64 = BitVec.ofNat 64 v` -/
 macro "immt" : tactic => `(tactic| (apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega))
 
+open Lean in
+/-- the subterms `BitVec.toNat x` of `e` whose `x` mentions a `wd` word (candidates for `fldnorm`) -/
+partial def wdFields (e : Expr) (acc : Array Expr := #[]) : Array Expr :=
+  if e.isAppOfArity ``BitVec.toNat 2 && !e.hasLooseBVars && (e.appArg!.find? (·.isConstOf ``wd)).isSome then
+    if acc.contains e then acc else acc.push e
+  else match e with
+    | .app f a => wdFields a (wdFields f acc)
+    | .lam _ t b _ | .forallE _ t b _ => wdFields b (wdFields t acc)
+    | .letE _ t v b _ => wdFields b (wdFields v (wdFields t acc))
+    | .mdata _ b | .proj _ _ b => wdFields b acc
+    | _ => acc
+
+open Lean Meta Elab Tactic in
+/-- `fldnorm at h` (or `fldnorm` on the goal): rewrite every field `((wd n).extractLsb' i k).toNat` (also through
+`fd`/`fn`/`fm`) to the `Nat` variable of `n` it equals, each equation proved by `fldt`; a field that no variable of `n`
+matches stays -/
+def fldnormCore (loc : Option Ident) : TacticM Unit := do
+  let mut hyp : Option FVarId ← match loc with
+    | some h => withMainContext do pure (some (← getFVarId h))
+    | none => pure none
+  let ty ← withMainContext do
+    instantiateMVars (← match hyp with | some fid => fid.getType | none => getMainTarget)
+  for f in wdFields ty do
+    let ok ← withMainContext do pure ((← whnfR f.appArg!).isAppOf ``BitVec.extractLsb')
+    unless ok do continue
+    for v in (collectFVars {} f).fvarIds do
+      let pf? ← withMainContext do
+        unless ← isDefEq (← v.getType) (mkConst ``Nat) do return none
+        let stx ← `(show $(← Term.exprToSyntax f) = $(← Term.exprToSyntax (.fvar v)) by fldt)
+        try
+          let pf ← Term.withoutErrToSorry <| Term.withSynthesize <| Term.elabTerm stx none
+          pure (some (← instantiateMVars pf))
+        catch _ => pure none
+      let some pf := pf? | continue
+      withMainContext do
+        let g ← getMainGoal
+        match hyp with
+        | some fid =>
+          let r ← g.rewrite (← fid.getType) pf
+          let res ← g.replaceLocalDecl fid r.eNew r.eqProof
+          replaceMainGoal (res.mvarId :: r.mvarIds)
+        | none =>
+          let r ← g.rewrite (← g.getType) pf
+          let g' ← g.replaceTargetEq r.eNew r.eqProof
+          replaceMainGoal (g' :: r.mvarIds)
+          evalTactic (← `(tactic| try with_reducible rfl))
+      if let some h := loc then
+        hyp ← withMainContext do pure (some (← getFVarId h))
+      break
+
+/-- `fldnorm at h`: `fldnormCore` on hypothesis `h` -/
+elab "fldnorm" " at " h:ident : tactic => fldnormCore (some h)
+/-- `fldnorm`: `fldnormCore` on the goal -/
+elab "fldnorm" : tactic => fldnormCore none
+
+set_option hygiene false in
+/-- the fetched word at the pc as `hA : At t w`, for `hw : WordAt … (ArmEnc.f …)` and `hx : FetchX …` (unfolds `f`) -/
+macro "afetch " f:ident : tactic => `(tactic| (have hA := fetch hc hp hw (xat hx); simp only [$f:ident] at hA))
+
 end Proven.Apc.Blocks
