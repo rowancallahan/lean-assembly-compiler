@@ -143,9 +143,9 @@ theorem prim_res {n vs r} (h : ExprSpec.prim n vs = some r) : n ∈ reserved := 
 
 
 
-theorem binNames {op : Nat} : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
+theorem binNames {op : Nat} (hop : OpTab.OpOk op) : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
     "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"] := by
-  unfold binHead; rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp
+  unfold binHead; op_cases hop <;> simp
 
 theorem binList_primList {n : String} (h1 : n ∈ binList) (h2 : n ∈ primList) : False := by
   simp only [binList, List.mem_cons, List.not_mem_nil] at h1

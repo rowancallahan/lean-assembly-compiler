@@ -148,13 +148,13 @@ theorem annOk_lit (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List
   unfold lit
   split <;> simp [ExprSpec.apps, List.foldl, annOk, U]
 
-theorem AOK_bin {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {op : Nat} {a b : X}
+theorem AOK_bin {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {op : Nat} {a b : X} (hop : OpTab.OpOk op)
     (ha : AOK sig Γ a) (hb : AOK sig Γ b) : AOK sig Γ (binX op a b) := by
   obtain ⟨ka, hka⟩ := ha
   obtain ⟨kb, hkb⟩ := hb
   refine ⟨max ka kb, fun k' hk => ?_⟩
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
-  rcases op with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | op <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
+  op_cases hop <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
 
 section emitInd
 variable (sig : String → Option (List Sh × Sh)) (cx : ExprSpec.Cx)
@@ -190,8 +190,8 @@ theorem bin_ann {op : Nat} {a b : Na} (iha : EA sig cx a) (ihb : EA sig cx b) : 
   rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   split at h
-  · cases h
-    exact AOK_bin (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
+  · rename_i hc; cases h
+    exact AOK_bin hc.2.2 (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
   · cases h
 
 theorem ite_ann {c : Nat} {a b t e : Na} (iha : EA sig cx a) (ihb : EA sig cx b) (iht : EA sig cx t)
