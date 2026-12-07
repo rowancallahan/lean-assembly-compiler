@@ -64,21 +64,15 @@ theorem blk_len (j : J) : (blk j).length = 4 := by simp [blk, blockJ_len]
 /-! ## the mid-block relation -/
 
 /-- `Rel` with the pc at word `k` of block `p.1` -/
-structure Mid (X W : M.State → Nat → Prop) (K : LayW) (C : List J) (s0 : M.State) (p : Nat × CallProbe.St) (k : Nat) (s : M.State) : Prop where
+structure Mid (X W : M.State → Nat → Prop) (K : LayW) (C : List J) (s0 : M.State) (p : Nat × CallProbe.St) (k : Nat) (s : M.State) : Prop
+    extends ObsRel armReg armScratch K (M.observe s0) (M.observe s) p.2 where
   cfg : M.configured s
   pc : (M.observe s).programCounter = UInt64.ofNat (K.base + 16 * p.1 + 4 * k)
   code : ∀ i (h : i < C.length) k' (hk : k' < (blk C[i]).length) b, b < 4 →
     (M.observe s).memory (UInt64.ofNat (K.base + 4 * 4 * i + 4 * k' + b)) = some (wbyte (blk C[i])[k'] b)
-  x0 : p.2.x 0 = 0
   bb : p.2.b = K.base
   ww : p.2.ly = CallProbe.LinkLay.lin 3
   x : ∀ j, 0 < j → j < 32 → (M.observe s).register (armReg j) = p.2.x j
-  keep : ∀ r, (∀ j, 0 < j → j < 32 → armReg j ≠ r) → r ∉ armScratch →
-    (M.observe s).register r = (M.observe s0).register r
-  w : ∀ a, wok K a → ∀ k < 8, (M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte (p.2.m a) k)
-  bw : ∀ a, io K a → (M.observe s).memory (UInt64.ofNat a) = some (cbyte (p.2.m (a - a % 8)) (a % 8))
-  fr : ∀ a, a < 2 ^ 64 → ¬ wok K (a - a % 8) → ¬ outB K a →
-    (M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   /-- the layout (the code and data blocks in RAM) -/
   lay : JTarget.LayOK M (16 * C.length) K
   /-- the code executable, the data readable/writable -/
@@ -86,8 +80,15 @@ structure Mid (X W : M.State → Nat → Prop) (K : LayW) (C : List J) (s0 : M.S
 
 theorem mid_of_rel {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St}
     (hl : (armTarget M X W).lay K C) (h : (armTarget M X W).Rel K C s0 p s) : Mid X W K C s0 p 0 s :=
-  ⟨h.cfg, by have := h.pc; simp only [JTarget.addr, armTarget] at this; rw [this]; congr 1, h.code, h.x0, h.bb, h.ww, h.x, h.keep, h.w, h.bw, h.fr, hl.1,
-    h.inv⟩
+  { h.obs with
+    cfg := h.cfg
+    pc := (by have := h.pc; simp only [JTarget.addr, armTarget] at this; rw [this]; congr 1)
+    code := h.code
+    bb := h.bb
+    ww := h.ww
+    x := h.x
+    lay := hl.1
+    pm := h.inv }
 
 theorem rel_of_mid {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St}
     (hl : (armTarget M X W).lay K C) (h : Mid X W K C s0 p 0 s) : (armTarget M X W).Rel K C s0 p s :=
@@ -107,20 +108,16 @@ theorem mid_regs {K : LayW} {C : List J} {s0 s s' : M.State} {p : Nat × CallPro
     (hkeep : ∀ r, (∀ j, 0 < j → j < 32 → armReg j ≠ r) → r ∉ armScratch →
       (M.observe s').register r = (M.observe s).register r)
     (h0 : st'.x 0 = 0) (hb : st'.b = p.2.b) (hw : st'.ly = p.2.ly) (hm : st'.m = p.2.m) :
-    Mid X W K C s0 (pc', st') k' s' where
-  cfg := hcfg
-  pc := hpc
-  code := fun i h k hk b hb => by rw [hmem]; exact hM.code i h k hk b hb
-  x0 := h0
-  bb := by rw [hb]; exact hM.bb
-  ww := by rw [hw]; exact hM.ww
-  x := hx
-  keep := fun r h1 h2 => by rw [hkeep r h1 h2]; exact hM.keep r h1 h2
-  w := fun a ha k hk => by rw [hmem, hm]; exact hM.w a ha k hk
-  bw := fun a ha => by rw [hmem, hm]; exact hM.bw a ha
-  fr := fun a ha h1 h2 => by rw [hmem]; exact hM.fr a ha h1 h2
-  lay := hM.lay
-  pm := perm_keep hM.pm hkp
+    Mid X W K C s0 (pc', st') k' s' :=
+  { hM.toObsRel.regs hmem hkeep h0 hm with
+    cfg := hcfg
+    pc := hpc
+    code := fun i h k hk b hb => by rw [hmem]; exact hM.code i h k hk b hb
+    bb := by rw [hb]; exact hM.bb
+    ww := by rw [hw]; exact hM.ww
+    x := hx
+    lay := hM.lay
+    pm := perm_keep hM.pm hkp }
 
 theorem ofNat_add4 (a : Nat) : UInt64.ofNat a + 4 = UInt64.ofNat (a + 4) := by
   apply UInt64.toNat_inj.1; simp [UInt64.toNat_add]
@@ -731,6 +728,73 @@ theorem W_sok {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St}
     (hM : Mid X W K C s0 p k s) {a : Nat} (ha : sok K a) : W s a :=
   hM.pm.2 _ (by unfold sok wok outB at ha; unfold DataK; omega)
 
+/-! ## stores: the memory part once (`ObsMem`, also used by ArmNat's `NMid`) -/
+
+/-- an 8-byte store of `v` to the work cell `a`: J's cell `a` becomes `v` -/
+theorem ObsMem.store8 {K : LayW} {n : Nat} {o : MachineState} {st : CallProbe.St} (hM : ObsMem K o st)
+    (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat} (ha : wok K a) (v : UInt64) :
+    ObsMem K (store8 o a v) { st with m := CallProbe.upd st.m a v } := by
+  have hwa := hL.wlo; have hwb := hL.whi
+  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
+  unfold wok at ha
+  refine ⟨?_, ?_, ?_⟩
+  · intro c' hc' k' hk'
+    unfold wok at hc'
+    simp only [JT.store8]
+    rw [toNat_ofNat_lt (by omega)]
+    by_cases e : c' = a
+    · subst e; rw [if_pos (by omega)]; simp [CallProbe.upd]
+    · rw [if_neg (by omega)]; rw [hM.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
+  · intro x hx
+    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
+    simp only [JT.store8]; rw [toNat_ofNat_lt hx64]
+    by_cases e : a ≤ x ∧ x < a + 8
+    · rw [if_pos e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
+    · rw [if_neg e, hM.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
+  · intro x hx h1 h2
+    simp only [JT.store8]; rw [toNat_ofNat_lt hx]
+    rw [if_neg (fun e => h1 (by unfold wok; omega))]; exact hM.fr x hx h1 h2
+
+/-- a byte store of `v`'s low byte to the `sok` byte `a`: J's memory becomes `sbm st.m a v` -/
+theorem ObsMem.store1 {K : LayW} {n : Nat} {o : MachineState} {st : CallProbe.St} (hM : ObsMem K o st)
+    (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat} (ha : sok K a) (v : UInt64) :
+    ObsMem K (store1 o a v) { st with m := CallProbe.sbm st.m a v } := by
+  have hwa := hL.wlo; have hwb := hL.whi; have hoc := hL.oc
+  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
+  have ha' : (K.lo ≤ a - a % 8 ∧ a - a % 8 + 8 ≤ K.hi) ∨ (K.ob ≤ a ∧ a < K.ob + K.ol) := by
+    unfold sok wok outB at ha; omega
+  refine ⟨?_, ?_, ?_⟩
+  · intro c' hc' k' hk'
+    have hc8 : c' % 8 = 0 := hc'.2.2
+    unfold wok at hc'
+    simp only [JT.store1]
+    rw [toNat_ofNat_lt (by omega), hM.w c' (by unfold wok; omega) k' hk', cbyte_sbm _ _ _ _ _ hc8 hk']
+    by_cases e : c' + k' = a
+    · rw [if_pos e, if_pos e]
+    · rw [if_neg e, if_neg e]
+  · intro x hx
+    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
+    simp only [JT.store1]; rw [toNat_ofNat_lt hx64, hM.bw x hx]
+    rw [cbyte_sbm _ _ _ _ _ (by omega) (Nat.mod_lt _ (by decide)), show x - x % 8 + x % 8 = x by omega]
+    by_cases e : x = a
+    · rw [if_pos e, if_pos e]
+    · rw [if_neg e, if_neg e]
+  · intro x hx h1 h2
+    simp only [JT.store1]; rw [toNat_ofNat_lt hx]
+    rw [if_neg (fun e => by subst e; unfold sok at ha; exact ha.elim h1 h2)]; exact hM.fr x hx h1 h2
+
+/-- `ObsMem.store8` with the registers (a store writes none) -/
+theorem ObsRel.store8 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o : MachineState} {st : CallProbe.St}
+    (hM : ObsRel reg sc K o0 o st) (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat} (ha : wok K a)
+    (v : UInt64) : ObsRel reg sc K o0 (store8 o a v) { st with m := CallProbe.upd st.m a v } :=
+  { hM.toObsMem.store8 hL hR ha v with x0 := hM.x0, keep := hM.keep }
+
+/-- `ObsMem.store1` with the registers (a store writes none) -/
+theorem ObsRel.store1 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o : MachineState} {st : CallProbe.St}
+    (hM : ObsRel reg sc K o0 o st) (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat} (ha : sok K a)
+    (v : UInt64) : ObsRel reg sc K o0 (store1 o a v) { st with m := CallProbe.sbm st.m a v } :=
+  { hM.toObsMem.store1 hL hR ha v with x0 := hM.x0, keep := hM.keep }
+
 /-- an 8-byte store to the work cell `a` with J's new value -/
 theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}
     (hM : Mid X W K C s0 (pc, st) k s) (hL : JTarget.LayOK M (16 * C.length) K) (hR : M.ramEnd ≤ 2 ^ 32)
@@ -738,34 +802,24 @@ theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : C
     (hg : GoesK M X W s (store8 (M.observe s) a v)) :
     ∃ s', Runs M s s' ∧ Mid X W K C s0 (pc, { st with m := CallProbe.upd st.m a v }) (k + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
-  have hpc := hM.pc
-  have hwa := hL.wlo; have hwb := hL.whi; have hcw := hL.cw; have hbh := hL.bhi
-  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
+  have Ob := hM.toObsRel.store8 hL hR ha v; rw [← o] at Ob
+  have hcw := hL.cw; have hbh := hL.bhi; have hwa := hL.wlo; have hwb := hL.whi
   unfold wok at ha
-  refine ⟨s', r, ⟨c, by rw [o]; simp only [store8]; rw [hpc, ofNat_add4]; congr 1, ?_, hM.x0, hM.bb, hM.ww,
-    fun j h0 h32 => by rw [o]; exact hM.x j h0 h32, fun r' h1 h2 => by rw [o]; exact hM.keep r' h1 h2, ?_, ?_, ?_, hM.lay, perm_keep hM.pm kp⟩⟩
-  · intro i h k' hk' b hb
-    rw [o]; simp only [store8]
-    rw [blk_len] at hk'
-    have hq : K.base + 4 * 4 * i + 4 * k' + b < 2 ^ 64 := by omega
-    rw [toNat_ofNat_lt hq, if_neg (by omega)]
-    exact hM.code i h k' (by rw [blk_len]; exact hk') b hb
-  · intro c' hc' k' hk'
-    unfold wok at hc'
-    rw [o]; simp only [store8]
-    rw [toNat_ofNat_lt (by omega)]
-    by_cases e : c' = a
-    · subst e; rw [if_pos (by omega)]; simp [CallProbe.upd]
-    · rw [if_neg (by omega)]; rw [hM.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
-  · intro x hx
-    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
-    rw [o]; simp only [store8]; rw [toNat_ofNat_lt hx64]
-    by_cases e : a ≤ x ∧ x < a + 8
-    · rw [if_pos e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
-    · rw [if_neg e, hM.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
-  · intro x hx h1 h2
-    rw [o]; simp only [store8]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => h1 (by unfold wok; omega))]; exact hM.fr x hx h1 h2
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := (by rw [o]; simp only [store8]; rw [hM.pc, ofNat_add4]; congr 1)
+                   code := ?_
+                   bb := hM.bb
+                   ww := hM.ww
+                   x := fun j h0 h32 => (by rw [o]; exact hM.x j h0 h32)
+                   lay := hM.lay
+                   pm := perm_keep hM.pm kp }⟩
+  intro i h k' hk' b hb
+  rw [o]; simp only [store8]
+  rw [blk_len] at hk'
+  have hq : K.base + 4 * 4 * i + 4 * k' + b < 2 ^ 64 := by omega
+  rw [toNat_ofNat_lt hq, if_neg (by omega)]
+  exact hM.code i h k' (by rw [blk_len]; exact hk') b hb
 
 /-- a byte store to a `sok` byte `a` (a work cell's byte or an output byte) with J's new memory -/
 theorem mid_store1 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}
@@ -774,37 +828,26 @@ theorem mid_store1 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : C
     (hg : GoesK M X W s (store1 (M.observe s) a v)) :
     ∃ s', Runs M s s' ∧ Mid X W K C s0 (pc, { st with m := CallProbe.sbm st.m a v }) (k + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
-  have hpc := hM.pc
-  have hwa := hL.wlo; have hwb := hL.whi; have hcw := hL.cw; have hbh := hL.bhi; have hoc := hL.oc
-  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
+  have Ob := hM.toObsRel.store1 hL hR ha v; rw [← o] at Ob
+  have hcw := hL.cw; have hbh := hL.bhi; have hoc := hL.oc; have hwa := hL.wlo; have hwb := hL.whi
+  have hob := hL.obh; have hol := hL.obl
   have ha' : (K.lo ≤ a - a % 8 ∧ a - a % 8 + 8 ≤ K.hi) ∨ (K.ob ≤ a ∧ a < K.ob + K.ol) := by
     unfold sok wok outB at ha; omega
-  refine ⟨s', r, ⟨c, by rw [o]; simp only [store1]; rw [hpc, ofNat_add4]; congr 1, ?_, hM.x0, hM.bb, hM.ww,
-    fun j h0 h32 => by rw [o]; exact hM.x j h0 h32, fun r' h1 h2 => by rw [o]; exact hM.keep r' h1 h2, ?_, ?_, ?_, hM.lay, perm_keep hM.pm kp⟩⟩
-  · intro i h k' hk' b hb
-    rw [o]; simp only [store1]
-    rw [blk_len] at hk'
-    have hq : K.base + 4 * 4 * i + 4 * k' + b < 2 ^ 64 := by omega
-    rw [toNat_ofNat_lt hq, if_neg (by omega)]
-    exact hM.code i h k' (by rw [blk_len]; exact hk') b hb
-  · intro c' hc' k' hk'
-    have hc8 : c' % 8 = 0 := hc'.2.2
-    unfold wok at hc'
-    rw [o]; simp only [store1]
-    rw [toNat_ofNat_lt (by omega), hM.w c' (by unfold wok; omega) k' hk', cbyte_sbm _ _ _ _ _ hc8 hk']
-    by_cases e : c' + k' = a
-    · rw [if_pos e, if_pos e]
-    · rw [if_neg e, if_neg e]
-  · intro x hx
-    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
-    rw [o]; simp only [store1]; rw [toNat_ofNat_lt hx64, hM.bw x hx]
-    rw [cbyte_sbm _ _ _ _ _ (by omega) (Nat.mod_lt _ (by decide)), show x - x % 8 + x % 8 = x by omega]
-    by_cases e : x = a
-    · rw [if_pos e, if_pos e]
-    · rw [if_neg e, if_neg e]
-  · intro x hx h1 h2
-    rw [o]; simp only [store1]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => by subst e; unfold sok at ha; exact ha.elim h1 h2)]; exact hM.fr x hx h1 h2
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := (by rw [o]; simp only [store1]; rw [hM.pc, ofNat_add4]; congr 1)
+                   code := ?_
+                   bb := hM.bb
+                   ww := hM.ww
+                   x := fun j h0 h32 => (by rw [o]; exact hM.x j h0 h32)
+                   lay := hM.lay
+                   pm := perm_keep hM.pm kp }⟩
+  intro i h k' hk' b hb
+  rw [o]; simp only [store1]
+  rw [blk_len] at hk'
+  have hq : K.base + 4 * 4 * i + 4 * k' + b < 2 ^ 64 := by omega
+  rw [toNat_ofNat_lt hq, if_neg (by omega)]
+  exact hM.code i h k' (by rw [blk_len]; exact hk') b hb
 
 /-- `add/sub x16, xs, #|f|`: x16 := the effective address (no wrap: J's address is ≥ 0) -/
 theorem addr_x16 (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St} {j : J}

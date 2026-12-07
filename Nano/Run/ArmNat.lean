@@ -13,18 +13,11 @@ variable {M : Machine} {X W : M.State → Nat → Prop}
 
 /-- the machine state `s` at code word `q` of the A64 words `A` shows the view `st` -/
 structure NMid (X W : M.State → Nat → Prop) (K : LayW) (A : List Nat) (s0 : M.State) (st : CallProbe.St) (q : Nat)
-    (s : M.State) : Prop where
+    (s : M.State) : Prop extends ObsRel armReg armScratch K (M.observe s0) (M.observe s) st where
   cfg : M.configured s
   pc : (M.observe s).programCounter = UInt64.ofNat (K.base + 4 * q)
   code : ∀ i (h : i < A.length), WordAt (M.observe s) (K.base + 4 * i) A[i]
-  x0 : st.x 0 = 0
   x : ∀ j, 0 < j → j < 32 → (M.observe s).register (armReg j) = st.x j
-  keep : ∀ r, (∀ j, 0 < j → j < 32 → armReg j ≠ r) → r ∉ armScratch →
-    (M.observe s).register r = (M.observe s0).register r
-  w : ∀ a, wok K a → ∀ k < 8, (M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte (st.m a) k)
-  bw : ∀ a, io K a → (M.observe s).memory (UInt64.ofNat a) = some (cbyte (st.m (a - a % 8)) (a % 8))
-  fr : ∀ a, a < 2 ^ 64 → ¬ wok K (a - a % 8) → ¬ outB K a →
-    (M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   lay : JTarget.LayOK M (4 * A.length) K
   pm : PermOK X W K (4 * A.length) s
 
@@ -38,18 +31,14 @@ theorem nmid_regs (hM : NMid X W K A s0 st q s) {s' : M.State} {st' : CallProbe.
     (hx : ∀ j, 0 < j → j < 32 → (M.observe s').register (armReg j) = st'.x j)
     (hkeep : ∀ r, (∀ j, 0 < j → j < 32 → armReg j ≠ r) → r ∉ armScratch →
       (M.observe s').register r = (M.observe s).register r)
-    (h0 : st'.x 0 = 0) (hm : st'.m = st.m) : NMid X W K A s0 st' q' s' where
-  cfg := hcfg
-  pc := hpc
-  code := fun i h b hb => by rw [hmem]; exact hM.code i h b hb
-  x0 := h0
-  x := hx
-  keep := fun r h1 h2 => by rw [hkeep r h1 h2]; exact hM.keep r h1 h2
-  w := fun a ha k hk => by rw [hmem, hm]; exact hM.w a ha k hk
-  bw := fun a ha => by rw [hmem, hm]; exact hM.bw a ha
-  fr := fun a ha h1 h2 => by rw [hmem]; exact hM.fr a ha h1 h2
-  lay := hM.lay
-  pm := perm_keep hM.pm hkp
+    (h0 : st'.x 0 = 0) (hm : st'.m = st.m) : NMid X W K A s0 st' q' s' :=
+  { hM.toObsRel.regs hmem hkeep h0 hm with
+    cfg := hcfg
+    pc := hpc
+    code := fun i h b hb => by rw [hmem]; exact hM.code i h b hb
+    x := hx
+    lay := hM.lay
+    pm := perm_keep hM.pm hkp }
 
 /-- the word at the pc -/
 theorem nmid_word (hM : NMid X W K A s0 st q s) {w : Nat} (hA : A[q]? = some w) (hB : K.base + 4 * A.length ≤ 2 ^ 32) :
@@ -275,32 +264,20 @@ theorem nmid_store8 {a : Nat} (ha : wok K a) {v : UInt64} (hg : GoesK M X W s (s
     ∃ s', Runs M s s' ∧ NMid X W K A s0 { st with m := CallProbe.upd st.m a v } (q + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
   have hL := hM.lay; have hR := S.ram.2
+  have Ob := hM.toObsRel.store8 hL hR ha v; rw [← o] at Ob
   have hwa := hL.wlo; have hwb := hL.whi; have hcw := hL.cw; have hbh := hL.bhi
-  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
   unfold wok at ha
-  refine ⟨s', r, ⟨c, by rw [o]; simp only [store8]; rw [hM.pc, ofNat_add4]; congr 1, ?_, hM.x0,
-    fun j h0 h32 => by rw [o]; exact hM.x j h0 h32, fun r' h1 h2 => by rw [o]; exact hM.keep r' h1 h2, ?_, ?_, ?_,
-    hM.lay, perm_keep hM.pm kp⟩⟩
-  · intro i h b hb
-    rw [o]; simp only [store8]
-    rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
-    exact hM.code i h b hb
-  · intro c' hc' k' hk'
-    unfold wok at hc'
-    rw [o]; simp only [store8]
-    rw [toNat_ofNat_lt (by omega)]
-    by_cases e : c' = a
-    · subst e; rw [if_pos (by omega)]; simp [CallProbe.upd]
-    · rw [if_neg (by omega)]; rw [hM.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
-  · intro x hx
-    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
-    rw [o]; simp only [store8]; rw [toNat_ofNat_lt hx64]
-    by_cases e : a ≤ x ∧ x < a + 8
-    · rw [if_pos e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
-    · rw [if_neg e, hM.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
-  · intro x hx h1 h2
-    rw [o]; simp only [store8]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => h1 (by unfold wok; omega))]; exact hM.fr x hx h1 h2
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := (by rw [o]; simp only [store8]; rw [hM.pc, ofNat_add4]; congr 1)
+                   code := ?_
+                   x := fun j h0 h32 => (by rw [o]; exact hM.x j h0 h32)
+                   lay := hM.lay
+                   pm := perm_keep hM.pm kp }⟩
+  intro i h b hb
+  rw [o]; simp only [store8]
+  rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
+  exact hM.code i h b hb
 
 /-- `ldr xd, [xb, #f]` from the work cell `a = x[b] + f` (`nb`: any register < 31 holding `bv`, e.g. x16) -/
 theorem n_ldr {d nb f a : Nat} {bv : UInt64} (hA : A[q]? = some (ArmEnc.ldr (armReg d) nb f)) (hd : mapped d = true)
