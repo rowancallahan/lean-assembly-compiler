@@ -208,3 +208,12 @@ GA_arm(self_A) = GA_rv(self_A); B2_na compiles C to B2.bin.
 | nk_lean | SKIP | – | not in this tree |
 
 \* the root targets were already built in this checkout.
+
+### Cold build A/B (`lake build`, default targets, `.lake` of the repo and of ../deps/sail-riscv-lean-435 removed first; sequential, nothing else running)
+
+| tree | exit | wall |
+|---|---|--:|
+| base e24d3637 | 0 | 2024 s |
+| keep_round1_scalarfree 8852837 | 0 | 1884 s |
+
+Not slower (−7%, within run-to-run noise; the change adds 3 small modules and grows ≈15 others).
