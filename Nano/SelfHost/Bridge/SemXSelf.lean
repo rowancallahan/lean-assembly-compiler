@@ -115,10 +115,7 @@ theorem svF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
   | .prim _ as, env, h, h0 => by
     simp only [selfOkS] at h
     simp only [svF]
-    repeat' split
-    all_goals first
-      | rfl
-      | (funext sp H; simp only [fin1F, fin2F, fin3F, svLF_self ho hk as env h h0])
+    exact relF_env (primSF_env (svLF_self ho hk as env h h0))
   | .loop _ _, _, h, _ => by simp [selfOkS] at h
   | .cont _, _, _, _ => by simp only [svF]
 theorem stF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}

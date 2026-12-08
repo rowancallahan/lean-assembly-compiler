@@ -167,8 +167,10 @@ theorem inv_call {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 8) :
   cases hc <;> first | exact ⟨_, by assumption, by assumption, by assumption, rfl⟩ | simp_all
 
 theorem inv_prim {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 9) :
-    ∃ ca, tg K.X (i + 1) - 1 < 9 ∧ CGs K (d + 1) (i + 2) h (g33 (tg K.X (i + 1))).toNat ca i' E ∧
-      c = ca ++ em (fun o => g32 o (tg K.X (i + 1)) K.u) (h + ca.length) := by
+    ∃ ca, tg K.X (i + 1) - 1 < 9 ∧
+      CGs K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat ca i' E ∧
+      c = rpre (rf K.X i) h ++ ca ++
+        em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) (h + (rpre (rf K.X i) h).length + ca.length) := by
   cases hc <;> first | exact ⟨_, by assumption, by assumption, rfl⟩ | simp_all
 
 theorem inv_loop {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 10) :
@@ -418,6 +420,29 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
   · exact g32_bget o _
   · exact g32_bset o _
   · exact g32_bpush o _ (by omega)
+
+/-- SCALAR_FREE: the restore `g60 o 1` is `restT` -/
+theorem g60_rest (o : Buf) : g60 o 1 = o ++ restT.map encG := by
+  unfold g60; simp [restT]
+  simp [encG, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103,
+    g_127, g_4095, g_15, g_1]
+
+/-- a releasing PRIM's code: `g32`, then `restT` when it releases -/
+theorem g60_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (b : Bool) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :
+    g60 (g32 o pn.toUInt64 (UInt64.ofNat S.κ)) (if b then 1 else 0) =
+      o ++ (primT S pn o.length ++ (if b then restT else [])).map encG := by
+  rw [g32_prim S pn h1 h9 o ho]
+  cases b
+  · simp [g60]
+  · simp only [if_true]; rw [g60_rest]; simp
+
+/-- the visit's push of t5 is `pushA 1 h 30` -/
+theorem rpre_push (b : Bool) (h : Nat) (hh : h < 2 ^ 32) :
+    rpre (if b then 1 else 0) h = if b then (pushA 1 h 30).map encG else [] := by
+  cases b
+  · simp [rpre]
+  · simp only [rpre, if_true]
+    exact em_of (B := 2 ^ 32) (t := fun q => pushA 1 q 30) (fun o ho => g22_exact o 30 (by decide) ho) hh
 
 /-! ## the matching theorem -/
 end Templates

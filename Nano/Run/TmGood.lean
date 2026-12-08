@@ -136,7 +136,13 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     simp only [tm]; exact GL.app (tmL_good K hnl hp as h sc.1 op') (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW])
   | .prim pn as, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
-    simp only [tm]; exact GL.app (tmL_good K hnl hp as h sc op') (primT_good K pn _)
+    simp only [tm]
+    have g := GL.app (tmL_good K hnl hp as (h + relO (relP pn as)) sc op') (primT_good K pn (h + relO (relP pn as) + lnL K as))
+    unfold relT; split
+    · refine GL.app (GL.app (by simpa [pushA] using push_good 30 ((1 : Int) - ((h : Int) + 2)) (by omega)) g) ?_
+      intro i hi; simp [restT] at hi
+      rcases hi with h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
+    · exact g
   | .loop z s, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     have r0 := slotOff_rng (p := K.p) (k := 0) (by omega) hnl hp

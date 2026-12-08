@@ -1480,8 +1480,76 @@ theorem bufAt_of {hb κ : Nat} {H : Hp} {σ : AH} (hA : AHeap hb κ H σ) {a : U
     (h : σ a.toNat = some l) : BufAt hb κ H a l := by
   have := (hA.1 _ _ h).2; rwa [UInt64.ofNat_toNat] at this
 
-theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K) (p : Nat)
-    (as : List ParSpec.Nd) (hN : ∀ n ∈ as, NodeOK cx K oc D n) : NodeOK cx K oc D (ParSpec.Nd.prim p as) := by
+/-- `NodeOK` for a given semantics `S` of the node (`NodeOK` is `NodeOKS … (sv K e)`) -/
+def NodeOKS (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.Nd) (S : SemW) : Prop :=
+  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ sp H vs H', TyN D Γ none e ks → OwnSpec.chk oc e F = some (F', es) →
+    EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top → R2 oc.K F →
+    S ew sp H = some (vs, H') →
+    ∃ σ' rv, ev cx e env = .ok (.inl rv) ∧ AHeap K.hb K.κ H' σ' ∧ ResI σ' oc.K F' Γ env ew es rv vs ∧
+      EnvI σ' oc.K F' Γ env ew ∧ Ch σ σ' Γ F F' env ew ∧ Mono F F' ∧ H'.top % 8 = 0 ∧ K.hb ≤ H'.top ∧
+      Src σ Γ F F' env ew es rv vs ∧ (∀ x ∈ es, x ≤ 1 ∨ 4 ≤ x) ∧ Grow σ σ'
+
+/-- SCALAR_FREE: a node whose result is one word keeps the bridge invariants when the heap top is restored after it:
+the ghost heap keeps the blocks below the saved top, which hold every block a readable slot or the old heap knew -/
+theorem nodeOKS_free {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} {e : ParSpec.Nd} {S : SemW}
+    (hN : NodeOKS cx K oc D e S) (hw : ∀ F F' es, OwnSpec.chk oc e F = some (F', es) → es = [0]) :
+    NodeOKS cx K oc D e (freeS S) := by
+  intro hC hK2 Γ ks F F' es env ew σ sp H vs H2 hT hc hE hA h8 hhb hr hs
+  simp only [freeS] at hs
+  split at hs
+  rotate_left; · simp at hs
+  obtain ⟨⟨vs1, H1⟩, hs1, he⟩ := Option.map_eq_some_iff.1 hs
+  simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+  obtain ⟨σ', rv, hev, hA', hR', hE', hCh, hM, -, -, hSrc, hes, hGr⟩ :=
+    hN hC hK2 Γ ks F F' es env ew σ (sp - 8) H vs1 H1 hT hc hE hA h8 hhb hr hs1
+  have e0 := hw F F' es hc; subst e0
+  -- the blocks of the old heap end below its top
+  have old : ∀ a l, σ a = some l → a + 16 + 8 * K.κ ≤ H.top := fun a l h => by
+    obtain ⟨ha, hB⟩ := hA.1 a l h; have := hB.2.2.1; rwa [toNat_ofNat_lt ha] at this
+  let σr : AH := fun a => if a + 16 + 8 * K.κ ≤ H.top then σ' a else none
+  have er : ∀ a, a + 16 + 8 * K.κ ≤ H.top → σr a = σ' a := fun a h => by simp only [σr, if_pos h]
+  refine ⟨σr, rv, hev, ⟨fun a l h => ?_, fun a b hab ha hb => ?_⟩, ?_, ?_, fun a ha hn => ?_, hM, h8, hhb, hSrc, hes,
+    fun a ha => ?_⟩
+  · simp only [σr] at h; split at h
+    · rename_i hle
+      obtain ⟨ha, b1, b2, b3, b4, b5, b6, b7, b8, b9⟩ := hA'.1 a l h
+      have ta := toNat_ofNat_lt ha
+      have inH : ∀ x, x < (UInt64.ofNat a).toNat + 16 + 8 * K.κ → (relH H.top H1).m x = H1.m x := fun x hx => by
+        simp only [relH]; rw [if_pos (by omega)]
+      refine ⟨ha, b1, b2, by simp only [relH]; rw [ta]; exact hle, b4, b5, b6, ?_, ?_, fun i hi => ?_⟩
+      · rw [inH _ (by omega)]; exact b7
+      · rw [inH _ (by omega)]; exact b8
+      · rw [inH _ (by omega)]; exact b9 i hi
+    · simp at h
+  · have h1 : (σ' a).isSome := by simp only [σr] at ha; split at ha <;> simp_all
+    have h2 : (σ' b).isSome := by simp only [σr] at hb; split at hb <;> simp_all
+    exact hA'.2 a b hab h1 h2
+  · -- the result is one word
+    obtain ⟨l1, l2⟩ := ResI.len hR'
+    obtain ⟨x, rfl⟩ := List.length_eq_one_iff.1 (show rv.length = 1 by simp at l1; omega)
+    obtain ⟨u, rfl⟩ := List.length_eq_one_iff.1 (show vs1.length = 1 by simp at l1 l2; omega)
+    obtain ⟨c1, c2, -, -, c5⟩ := hR'
+    obtain ⟨y, rfl⟩ := c2 rfl
+    exact ⟨fun _ => c1 (by decide), fun _ => ⟨y, rfl⟩, fun h => absurd h (by decide), fun h => absurd h (by decide), c5⟩
+  · refine ⟨hE'.len, hE'.ty, fun s hk hrd => ?_, hE'.dist⟩
+    obtain ⟨x, hx, hv, hw0⟩ := hE'.val s hk hrd
+    refine ⟨x, hx, ?_, hw0⟩
+    cases x with
+    | w y => exact hv
+    | b l =>
+      obtain ⟨x0, hx0, hv0, -⟩ := hE.val s hk (hrd.imp id (live_of_mono hM))
+      rw [hx] at hx0; cases hx0
+      show σr (ew s).toNat = some l
+      rw [er _ (old _ _ hv0)]; exact hv
+  · obtain ⟨l, hl⟩ := Option.isSome_iff_exists.1 ha
+    rw [er _ (old _ _ hl)]; exact hCh a ha hn
+  · obtain ⟨l, hl⟩ := Option.isSome_iff_exists.1 ha
+    rw [er _ (old _ _ hl)]; exact hGr a ha
+
+/-- a PRIM's bridge on `primS` (the code without the SCALAR_FREE wrapper) -/
+theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K) (p : Nat)
+    (as : List ParSpec.Nd) (hN : ∀ n ∈ as, NodeOK cx K oc D n) :
+    NodeOKS cx K oc D (ParSpec.Nd.prim p as) (primS K p (svL K as)) := by
   intro hC hK2 Γ ks F F' es env ew σ sp H vs H' hT hc hE hA h8 hhb hr hs
   cases hT with
   | prim tl hpk hnil =>
@@ -1498,13 +1566,13 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
       subst h0
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       obtain ⟨rfl, rfl⟩ := leafS_some hs
       refine ⟨σ, [.w cx.inp.length.toUInt64], by simp [ev, evL, prim, bind, Except.bind, pure, Except.pure], hA, ?_, hE,
         Ch.refl _ _ _ _ _, Mono.refl _, h8, hhb, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], Grow.refl _⟩
       simp [ResI, VR, OwnSpec.rk, hX.c29, Nat.toUInt64_eq]
     · -- 2 RD
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       unfold fin1S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1530,13 +1598,13 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
       subst h0
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       obtain ⟨rfl, rfl⟩ := leafS_some hs
       refine ⟨σ, [.w cx.inp.length.toUInt64], by simp [ev, evL, prim, bind, Except.bind, pure, Except.pure], hA, ?_, hE,
         Ch.refl _ _ _ _ _, Mono.refl _, h8, hhb, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], Grow.refl _⟩
       simp [ResI, VR, OwnSpec.rk, hX.c29, Nat.toUInt64_eq]
     · -- 4 PUT
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1596,7 +1664,7 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
       subst h0
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
-      simp (config := { decide := true }) only [sv, if_true, if_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
       obtain ⟨⟨a, H2⟩, hb, rfl, rfl⟩ := hs
       obtain ⟨hB, htop, hat, hfr⟩ := bnew_at hhb h8 hb
       obtain ⟨hA', hfresh⟩ := aheap_new hA hB htop hat hfr
@@ -1616,7 +1684,7 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
         · rfl
       · exact ⟨fun _ _ _ hs => (by rw [hfresh] at hs; simp at hs), trivial⟩
     · -- 6 BSIZE
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       unfold fin1S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1640,7 +1708,7 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
         hA1, ?_, hE1, hCh1, hM1, h81, hb1, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], hGr⟩
       simp [ResI, VR, OwnSpec.rk, Nat.toUInt64_eq]
     · -- 7 BGET
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1669,7 +1737,7 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
         hA1, ?_, hE1, hCh1, hM1, h81, hb1, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], hGr⟩
       simp [ResI, VR, OwnSpec.rk]
     · -- 8 BSET
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       unfold fin3S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1713,7 +1781,7 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
         · exact e1
       · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc hs, trivial⟩
     · -- 9 BPUSH
-      simp (config := { decide := true }) only [sv, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1768,6 +1836,21 @@ theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
           exact absurd (congrArg UInt64.toNat wj) (hn' j l' kj cj ej)
         · exact e1
       · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc hs, trivial⟩
+
+theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K) (p : Nat)
+    (as : List ParSpec.Nd) (hN : ∀ n ∈ as, NodeOK cx K oc D n) : NodeOK cx K oc D (ParSpec.Nd.prim p as) := by
+  have h0 := node_prim0 cx K oc D hW hX p as hN
+  show NodeOKS cx K oc D (ParSpec.Nd.prim p as) (sv K (ParSpec.Nd.prim p as))
+  simp only [sv]
+  cases hb : relP p as
+  · exact h0
+  · simp only [relS_true]
+    refine nodeOKS_free h0 fun F F' es hc => ?_
+    have h67 := relP_true hb
+    simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
+    obtain ⟨_, _, _, _, he⟩ := hc
+    simp only [Prod.mk.injEq] at he; rw [← he.2]
+    rcases h67 with rfl | rfl <;> rfl
 
 /- [MainBridge10] the Sem ⇐ sv bridge — CALL, against a callee contract `DefR` (proved per def later). -/
 /-! ## arguments by index -/

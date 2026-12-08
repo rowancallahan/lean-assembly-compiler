@@ -243,6 +243,11 @@ structure Cx where
   q : UInt64
 
 def tg (X : Buf) (i : Nat) : UInt64 := X.getD i 0
+/-- SCALAR_FREE: Gen's releasing flag of the PRIM at AST word i (`g59`) -/
+def rf (X : Buf) (i : Nat) : UInt64 :=
+  if tg X (i + 2) = 2 then g_0 else if tg X (i + 1) = 6 then g_1 else if tg X (i + 1) = 7 then g_1 else g_0
+/-- the push of the heap top (`g22 o 30`) that a releasing PRIM's visit emits at code word h -/
+def rpre (e : UInt64) (h : Nat) : List UInt64 := if e = 1 then em (fun o => g22 o 30) h else []
 /-- `jal rd` from word a to word b -/
 def jw (rd : UInt64) (a b : Nat) : UInt64 := g13 rd a.toUInt64 b.toUInt64
 /-- a slot range is inside the frame (g43 = 0) -/
@@ -306,8 +311,9 @@ inductive CG (K : Cx) : Nat → Nat → Nat → List UInt64 → Nat → List Nat
       g14 (h + c.length).toUInt64 (bget K.T (tg K.X (i + 1))) = 1 →
       CG K d i h (c ++ [g13 1 (h + c.length).toUInt64 (bget K.T (tg K.X (i + 1)))]) i' E
   | prim {d i h c i' E} : tg K.X i = 9 → tg K.X (i + 1) - 1 < 9 →
-      CGs K (d + 1) (i + 2) h (g33 (tg K.X (i + 1))).toNat c i' E →
-      CG K d i h (c ++ em (fun o => g32 o (tg K.X (i + 1)) K.u) (h + c.length)) i' E
+      CGs K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat c i' E →
+      CG K d i h (rpre (rf K.X i) h ++ c ++
+        em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) (h + (rpre (rf K.X i) h).length + c.length)) i' E
   | loop {i h cz cs i1 i2 Ez Es} : tg K.X i = 10 →
       CT K h 3 (i + 1) (h + 3) cz i1 Ez →
       CT K h 1 i1 (h + 3 + cz.length + 2) cs i2 Es →
@@ -484,6 +490,12 @@ theorem tg_u (X : Buf) (i : Nat) (hi : i < 2 ^ 64) : bget X i.toUInt64 = tg X i 
 theorem tg_u1 (X : Buf) (i j : Nat) (hi : i + j < 2 ^ 64) : bget X (i.toUInt64 + j.toUInt64) = tg X (i + j) := by
   rw [← tg_u X (i + j) hi]; congr 1; simp [Nat.toUInt64, UInt64.ofNat_add]
 
+theorem g59_rf (X : Buf) (i : Nat) (hi : i + 2 < 2 ^ 64) : g59 X i.toUInt64 = rf X i := by
+  have e1 : bget X (i.toUInt64 + 1) = tg X (i + 1) := tg_u1 X i 1 (by omega)
+  have e2 : bget X (i.toUInt64 + 2) = tg X (i + 2) := tg_u1 X i 2 (by omega)
+  unfold g59 rf; rw [e1, e2]
+  by_cases a : tg X (i + 2) = 2 <;> by_cases b : tg X (i + 1) = 6 <;> by_cases c : tg X (i + 1) = 7 <;> simp [a, b, c]
+
 theorem u_add (i j : Nat) : i.toUInt64 + j.toUInt64 = (i + j).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
 
 theorem pi_const (v : UInt64) : PI (fun o => g21 (g23 o 5 v)) := pi_comp (pi_g23 5 v) pi_g21
@@ -538,6 +550,26 @@ theorem g32_len (o : Buf) (p u : UInt64) : (g32 o p u).length ≤ o.length + 64 
     by_cases h8 : p = 8; · subst h8; simp [g32, bpush]
     simp [g32, g30, bpush, bsize, h1, h2, h3, h5, h6, h7, h8]
   rw [e]; simp; omega
+
+theorem pi_g60 (y : UInt64) : PI (fun o => g60 o y) := by
+  intro o; unfold g60; by_cases h : y = 1
+  · subst h; simp [em, bpush]
+  · simp [em, h]
+
+theorem g60_len (o : Buf) (y : UInt64) : (g60 o y).length ≤ o.length + 5 := by
+  unfold g60; by_cases h : y = 1
+  · subst h; simp [bpush]
+  · simp [h]
+
+theorem rpre_eq (o : Buf) (e : UInt64) : (if e == 1 then g22 o 30 else o) = o ++ rpre e o.length := by
+  unfold rpre; by_cases h : e = 1
+  · subst h; simpa using pi_g22 30 o
+  · simp [h]
+
+theorem rpre_len (e : UInt64) (h : Nat) : (rpre e h).length ≤ 4 := by
+  unfold rpre; split
+  · simp [em, g22, bpush, bsize]
+  · simp
 
 /-- CONST -/
 theorem v_const {K s L F d i} (hI : Inv K s (L ++ [(1, 0, 0)]) F) (hr0 : bget s.r 0 = i.toUInt64) (hi : i < 2 ^ 31) (hiX : i < K.X.length)
@@ -1567,7 +1599,9 @@ theorem g36_call (x r o k : Buf) (hc : bget x (bget r 0) = 8) :
 
 theorem g36_prim (x r o k : Buf) (hc : bget x (bget r 0) = 9) (hb : bget x (bget r 0 + 1) - 1 < 9) :
     g36 x r o k 0 = (g15 (g15 r 0 (bget r 0 + 2)) 6 (bget r 6 + 1 + g33 (bget x (bget r 0 + 1))),
-        (o, g27 256 (g18 k (bget r 6) 8 (bget x (bget r 0 + 1)) 0) (bget r 6 + 1) (g33 (bget x (bget r 0 + 1))))) := by
+        ((if g59 x (bget r 0) == 1 then g22 o 30 else o),
+          g27 256 (g18 k (bget r 6) 8 (bget x (bget r 0 + 1)) (g59 x (bget r 0))) (bget r 6 + 1)
+            (g33 (bget x (bget r 0 + 1))))) := by
   unfold g36
   extract_lets i n c0 c z b a
   have hc : c = 8 := by simp [c, c0, i, hc]
@@ -1602,15 +1636,17 @@ theorem g37_t7 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 7) :
     if_pos (by decide)]
 
 theorem g37_t8 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 8) :
-    g37 x r o k t f = (g15 r 6 (bget r 6 - 1), (g32 o (bget k ((bget r 6 - 1) * 3 + 1)) (bget (g15 r 6 (bget r 6 - 1)) 9), (k, f))) := by
+    g37 x r o k t f = (g15 r 6 (bget r 6 - 1), (g60 (g32 o (bget k ((bget r 6 - 1) * 3 + 1)) (bget (g15 r 6 (bget r 6 - 1)) 9))
+      (bget k ((bget r 6 - 1) * 3 + 2)), (k, f))) := by
   unfold g37
   extract_lets n c z y r1
   have hn : n = bget r 6 - 1 := rfl
   have hc1 : c = bget k (n * 3) := rfl
   have hz : z = bget k (n * 3 + 1) := rfl
+  have hy : y = bget k (n * 3 + 2) := rfl
   have hr1 : r1 = g15 r 6 n := rfl
   clear_value n c z y r1
-  subst hn hz hr1
+  subst hn hz hy hr1
   rw [hc] at hc1
   subst hc1
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
@@ -1722,10 +1758,10 @@ theorem st_t7_bad (s : GS) (n D : UInt64) (hn : bget s.r 6 - 1 = n) (hc : bget s
     st s = ⟨s.x, g16 (g15 s.r 6 n), s.o, s.k, s.t, s.f⟩ := by
   unfold st; rw [g37_t7 _ _ _ _ _ _ hc, ha, hn, if_neg hD]
 
-theorem st_t8 (s : GS) (n P : UInt64) (hn : bget s.r 6 - 1 = n) (hc : bget s.k ((bget s.r 6 - 1) * 3) = 8)
-    (ha : bget s.k ((bget s.r 6 - 1) * 3 + 1) = P) :
-    st s = ⟨s.x, g15 s.r 6 n, g32 s.o P (bget (g15 s.r 6 n) 9), s.k, s.t, s.f⟩ := by
-  unfold st; rw [g37_t8 _ _ _ _ _ _ hc, ha, hn]
+theorem st_t8 (s : GS) (n P Y : UInt64) (hn : bget s.r 6 - 1 = n) (hc : bget s.k ((bget s.r 6 - 1) * 3) = 8)
+    (ha : bget s.k ((bget s.r 6 - 1) * 3 + 1) = P) (hy : bget s.k ((bget s.r 6 - 1) * 3 + 2) = Y) :
+    st s = ⟨s.x, g15 s.r 6 n, g60 (g32 s.o P (bget (g15 s.r 6 n) 9)) Y, s.k, s.t, s.f⟩ := by
+  unfold st; rw [g37_t8 _ _ _ _ _ _ hc, ha, hy, hn]
 
 /-- CALL -/
 theorem v_call {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j, i < j → VS K j) (ht : tg K.X i = 8) :
@@ -1797,7 +1833,7 @@ theorem g33_lt (p : UInt64) : g33 p < 4 := by
   unfold g33
   repeat (first | split | decide)
 
-/-- PRIM -/
+/-- PRIM (SCALAR_FREE: a releasing BSIZE / BGET also emits the push of t5 at its visit, and `g60` after `g32`) -/
 theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j, i < j → VS K j) (ht : tg K.X i = 9) :
     VS K i := by
   intro hiX s L F hI hr0 hB
@@ -1810,45 +1846,53 @@ theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   · rw [g36_prim_bad _ _ _ _ _ (by rw [h0]; exact hx) (by rw [h0, hv1]; exact hb')]
     exact Reach.error (g16_err _ hl6)
   have hb : tg K.X (i + 1) - 1 < 9 := Classical.not_not.mp hb'
-  rw [g36_prim _ _ _ _ (by rw [h0]; exact hx) (by rw [h0, hv1]; exact hb), h0, h6, hv1]
+  have hrf : g59 s.x i.toUInt64 = rf K.X i := by rw [hI.x]; exact g59_rf _ _ (by omega)
+  rw [g36_prim _ _ _ _ (by rw [h0]; exact hx) (by rw [h0, hv1]; exact hb), h0, h6, hv1, hrf, rpre_eq]
   have hq : g33 (tg K.X (i + 1)) < 251 := by
     have := g33_lt (tg K.X (i + 1)); rw [UInt64.lt_iff_toNat_lt] at this ⊢; simp at this ⊢; omega
   obtain ⟨qn, qe⟩ := u_small _ hq
   have hLl := hI.Ll; simp at hLl
-  obtain ⟨sk0, kl0⟩ := stk_push s.k L 8 (tg K.X (i + 1)) 0 (stk_pop hI.stk) hI.kl (by omega)
-  have e1 : L.length.toUInt64 + 1 = (L ++ [(8, tg K.X (i + 1), 0)]).length.toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
+  have hpl := rpre_len (rf K.X i) s.o.length
+  by_cases hbig0 : 2 ^ 24 ≤ (s.o ++ rpre (rf K.X i) s.o.length).length
+  · exact Reach.toobig ⟨hbig0, by have := hI.ol; simp at hbig0 ⊢; omega⟩
+  obtain ⟨sk0, kl0⟩ := stk_push s.k L 8 (tg K.X (i + 1)) (rf K.X i) (stk_pop hI.stk) hI.kl (by omega)
+  have e1 : L.length.toUInt64 + 1 = (L ++ [(8, tg K.X (i + 1), rf K.X i)]).length.toUInt64 := by
+    simp [Nat.toUInt64, UInt64.ofNat_add]
   have hkl := hI.kl
-  obtain ⟨sk1, kl1⟩ := stk_g27 256 _ (L ++ [(8, tg K.X (i + 1), 0)]) (g33 (tg K.X (i + 1))).toNat (by omega) sk0
+  obtain ⟨sk1, kl1⟩ := stk_g27 256 _ (L ++ [(8, tg K.X (i + 1), rf K.X i)]) (g33 (tg K.X (i + 1))).toNat (by omega) sk0
     (by rw [kl0]; omega) (by simp; omega)
   rw [qe, ← e1] at sk1 kl1
   have hr1 := rset2 _ hl6 0 6 (i.toUInt64 + 2) (L.length.toUInt64 + 1 + g33 (tg K.X (i + 1))) (by decide) (by decide)
   have hI1 := inv_mk hI (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) 6 (L.length.toUInt64 + 1 + g33 (tg K.X (i + 1))))
-    _ s.o (L ++ [(8, tg K.X (i + 1), 0)] ++ List.replicate (g33 (tg K.X (i + 1))).toNat (1, 0, 0))
+    _ (s.o ++ rpre (rf K.X i) s.o.length) (L ++ [(8, tg K.X (i + 1), rf K.X i)] ++ List.replicate (g33 (tg K.X (i + 1))).toNat (1, 0, 0))
     (fun j a b => by simp only [g15]; rw [hr1, if_neg (Ne.symm b), if_neg (Ne.symm a), rget _ hI.rl 6 j _ (by decide), if_neg (Ne.symm b)])
     (len2 _ hl6 _ _ _ _) (by simp only [g15]; rw [hr1, if_pos rfl]; rw [← qe]; simp [Nat.toUInt64, UInt64.ofNat_add]; ac_rfl) sk1 kl1
-    (by simp; omega) hI.ol
+    (by simp; omega) (by omega)
   have hra : bget (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) 6 (L.length.toUInt64 + 1 + g33 (tg K.X (i + 1)))) 0 =
       (i + 2).toUInt64 := by
     simp only [g15]; rw [hr1, if_neg (by decide), if_pos rfl]; simp [Nat.toUInt64, UInt64.ofNat_add]
-  refine Reach.bind (seq (i0 := i + 2) (fun j hj => IH j (by omega)) _ (i + 2) _ (L ++ [(8, tg K.X (i + 1), 0)]) F (Nat.le_refl _) (by omega)
+  refine Reach.bind (seq (i0 := i + 2) (fun j hj => IH j (by omega)) _ (i + 2) _ (L ++ [(8, tg K.X (i + 1), rf K.X i)]) F (Nat.le_refl _) (by omega)
     hI1 hra (by simp; omega)) ?_
   rintro s2 ⟨c, i2, E, hc, hI2, ho2, hr2, hi2, hd2⟩
   refine Reach.step (live_of hI2 (by simp)) ?_
-  obtain ⟨n2, c2, a2, -⟩ := top_item hI2
-  rw [st_t8 s2 _ _ n2 c2 a2]
+  obtain ⟨n2, c2, a2, y2⟩ := top_item hI2
+  rw [st_t8 s2 _ _ _ n2 c2 a2 y2]
   obtain ⟨p1, p2, p3⟩ := r6set s2.r hI2.rl L.length.toUInt64
   have hu : bget (g15 s2.r 6 L.length.toUInt64) 9 = K.u := by simp only [g15]; rw [p3 9 (by decide), hI2.r9]
   rw [hu]
-  have e := pi_g32 (tg K.X (i + 1)) K.u s2.o
+  have e := pi_comp (pi_g32 (tg K.X (i + 1)) K.u) (pi_g60 (rf K.X i)) s2.o
   simp only at e
   rw [e]
-  by_cases hbig : 2 ^ 24 ≤ (s2.o ++ em (fun o => g32 o (tg K.X (i + 1)) K.u) s2.o.length).length
-  · exact Reach.toobig ⟨hbig, by have := hI2.ol; have := em_le (fun o => g32 o (tg K.X (i + 1)) K.u) s2.o.length 64 (fun o => g32_len o _ _); simp; omega⟩
-  have hI3 := inv_mk hI2 (g15 s2.r 6 L.length.toUInt64) s2.k (s2.o ++ em (fun o => g32 o (tg K.X (i + 1)) K.u) s2.o.length) L
+  have hFl : ∀ o : Buf, (g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)).length ≤ o.length + 69 := fun o => by
+    have := g60_len (g32 o (tg K.X (i + 1)) K.u) (rf K.X i); have := g32_len o (tg K.X (i + 1)) K.u; omega
+  by_cases hbig : 2 ^ 24 ≤ (s2.o ++ em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) s2.o.length).length
+  · exact Reach.toobig ⟨hbig, by have := hI2.ol; have := em_le (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) s2.o.length 69 hFl; simp; omega⟩
+  have hI3 := inv_mk hI2 (g15 s2.r 6 L.length.toUInt64) s2.k (s2.o ++ em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) s2.o.length) L
     (fun j a b => p3 j b) p1 (by simp only [g15]; rw [p2]) (stk_pop hI2.stk) hI2.kl (by omega) (by omega)
-  have hl2 : s2.o.length = s.o.length + c.length := by rw [ho2]; simp
-  refine Reach.done ⟨c ++ em (fun o => g32 o (tg K.X (i + 1)) K.u) (s.o.length + c.length), i2, E, ?_, hI3, ?_, ?_, by omega,
-    fun hd => ?_⟩
+  have hl2 : s2.o.length = s.o.length + (rpre (rf K.X i) s.o.length).length + c.length := by rw [ho2]; simp; omega
+  refine Reach.done ⟨rpre (rf K.X i) s.o.length ++ c ++
+      em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) (s.o.length + (rpre (rf K.X i) s.o.length).length + c.length),
+    i2, E, ?_, hI3, ?_, ?_, by omega, fun hd => ?_⟩
   · exact .prim ht hb (by simpa using hc)
   · simp only; rw [hl2, ho2]; simp
   · simp only [g15]; rw [p3 0 (by decide), hr2]

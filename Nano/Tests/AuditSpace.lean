@@ -33,12 +33,7 @@ def svS (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .letE s w v b => letF s w (svS K fsX v) (svS K fsX b)
   | .pair cs => svLS K fsX cs
   | .call id as => callF (K.npwOf id) (svLS K fsX as) (fsX id)
-  | .prim pn as =>
-    if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
-    else if pn = 5 then oneF (bnewF K.κ)
-    else if pn = 2 ∨ pn = 6 then fin1F (svLS K fsX as) (fun a sp H => ofO .stuck (primF1 K pn a sp H))
-    else if pn = 8 then fin3F (svLS K fsX as) (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
-    else fin2F (svLS K fsX as) (primF2F K pn)
+  | .prim pn as => relF (relP pn as) (primSF K pn (svLS K fsX as))
   | .loop z s => loopF K.p (stS K fsX z) (stS K fsX s)
   | .cont _ => fun _ _ _ => .error .stuck
 termination_by structural e => e
@@ -53,12 +48,7 @@ def stS (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
   | .bin op a b => exitF (fin2F (pairF 1 (svS K fsX a) (svS K fsX b)) (fun a b sp H => ofO .stuck (aluF2 op a b sp H)))
   | .pair cs => exitF (svLS K fsX cs)
   | .call id as => exitF (callF (K.npwOf id) (svLS K fsX as) (fsX id))
-  | .prim pn as => exitF (
-    if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
-    else if pn = 5 then oneF (bnewF K.κ)
-    else if pn = 2 ∨ pn = 6 then fin1F (svLS K fsX as) (fun a sp H => ofO .stuck (primF1 K pn a sp H))
-    else if pn = 8 then fin3F (svLS K fsX as) (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
-    else fin2F (svLS K fsX as) (primF2F K pn))
+  | .prim pn as => exitF (relF (relP pn as) (primSF K pn (svLS K fsX as)))
   | .loop z s => exitF (loopF K.p (stS K fsX z) (stS K fsX s))
 termination_by structural e => e
 def svLS (K : SC) (fsX : Nat → SemDX) : List Nd → SemWX

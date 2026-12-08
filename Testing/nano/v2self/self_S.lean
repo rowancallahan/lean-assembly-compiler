@@ -2834,6 +2834,17 @@ def g33 (p : UInt64) : UInt64 :=
   if p == 1 then 0 else if p == 5 then 0 else if p == 3 then 0 else if p == 2 then 1 else if p == 6 then 1
   else if p == 8 then 3 else 2
 
+/-- 1 iff the PRIM at word i releases its heap: BSIZE (6) or BGET (7) whose buffer operand (tag at i + 2) is not a
+LOCAL (Testing/notes/SCALAR_FREE.md) -/
+def g59 (x : Buf) (i : UInt64) : UInt64 :=
+  let p := bget x (i + 1);
+  if bget x (i + 2) == 2 then g_0 else if p == 6 then g_1 else if p == 7 then g_1 else g_0
+/-- after a releasing PRIM (y = 1): the result moves over the heap top saved below it, which goes back to t5
+(`ld t0,0(t6); ld t1,8(t6); t6 += 8; t5 := t1; sd t0,0(t6)`) -/
+def g60 (o : Buf) (y : UInt64) : Buf :=
+  if y == 1 then bpush (bpush (bpush (bpush (bpush o (g11 5 31 0)) (g11 6 31 8)) (g10 31 31 8)) (g10 30 6 0)) (g12 5 31 0)
+  else o
+
 /-- the code before the defs: jump to start, the out-of-memory and capacity stubs -/
 def g34 (o : Buf) : Buf :=
   let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 0) (g10 10 0 g_901)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
@@ -2932,7 +2943,9 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if c == 8 then
     let p := bget x (i + 1);
     let q := g33 p;
-    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o, g27 256 (g18 k n 8 p 0) (n + 1) q)) else
+    let e := g59 x i;
+    let o1 := (if e == 1 then g22 o 30 else o);
+    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o1, g27 256 (g18 k n 8 p e) (n + 1) q)) else
   if c == 9 then
     if n == 1 then
     let h := bsize o;
@@ -2972,7 +2985,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     (r2, (o2, (k, f))) else
   if c == 8 then
     let u := bget r1 9;
-    (r1, (g32 o z u, (k, f))) else
+    (r1, (g60 (g32 o z u) y, (k, f))) else
   if c == 9 then
     let q := bget r1 8;
     let h := bsize o;

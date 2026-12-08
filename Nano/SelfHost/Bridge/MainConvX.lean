@@ -109,6 +109,21 @@ theorem callF_mo {pa : Nat} {SA : SemWX} {g : SemDX} (ha : ∀ env, MoX (SA env)
   simp only [callF] at h ⊢
   exact bindX (ha env _ _ _ h1 h2) (fun r hr => hg _ _ _ _ (by omega) (by omega) hr) h
 
+/-- SCALAR_FREE: the releasing wrapper -/
+theorem freeF_mo {S : SemWX} (h : ∀ env, MoX (S env)) (env : Env) : MoX (freeF S env) := by
+  intro sp sp' H hs hs' hn
+  simp only [freeF] at hn ⊢
+  split at hn
+  · rename_i hc
+    rw [if_pos (by omega), if_pos hc]
+    have hi : S env (sp - 8) H ≠ .error .room := fun e => hn (by rw [e]; rfl)
+    rw [h env (sp - 8) (sp' - 8) H (by omega) (by omega) hi]
+  · exact absurd rfl hn
+theorem relF_mo {b : Bool} {S : SemWX} (h : ∀ env, MoX (S env)) (env : Env) : MoX (relF b S env) := by
+  cases b
+  · exact h env
+  · exact freeF_mo h env
+
 theorem exitF_mo {S : SemWX} (h : ∀ env, MoX (S env)) (env : Env) : MoX (exitF S env) := by
   intro sp sp' H h1 h2 hr; simp only [exitF] at hr ⊢; exact mapX _ (h env _ _ _ h1 h2) hr
 theorem contF_mo {S : SemWX} (h : ∀ env, MoX (S env)) (env : Env) : MoX (contF S env) := by
@@ -185,6 +200,8 @@ theorem svF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args
   | .call i as, env => by simp only [svF]; exact callF_mo (svLF_mo K fsX hfs as) (hfs i) env
   | .prim pn as, env => by
     simp only [svF]
+    refine relF_mo (fun env => ?_) env
+    unfold primSF
     split
     · exact leafF_mo _ env
     · split
@@ -621,8 +638,8 @@ theorem exc_pair (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
 /- [MainConvX3] the cap half — prims (a full buffer's push reports `cap`) and calls. -/
 /-- a prim whose arguments stop with `cap` stops with `cap` -/
 theorem prim_args_exc {K : SC} {fsX : Nat → SemDX} {pn : Nat} {as : List ParSpec.Nd} {ew : Env} {H : Hp}
-    (h13 : ¬ (pn = 1 ∨ pn = 3)) (h5 : pn ≠ 5) (h : ExC (svLF K fsX as ew) H) : ExC (svF K fsX (.prim pn as) ew) H := by
-  simp only [svF, if_neg h13, if_neg h5]
+    (h13 : ¬ (pn = 1 ∨ pn = 3)) (h5 : pn ≠ 5) (h : ExC (svLF K fsX as ew) H) : ExC (primSF K pn (svLF K fsX as) ew) H := by
+  simp only [primSF, if_neg h13, if_neg h5]
   split
   · exact exc_bind_of h (fun sp => rfl)
   · split
@@ -639,9 +656,19 @@ theorem bpushFF_cap {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : B
   simp only [bpushFF, hi, k1, k2]
   rw [if_neg (by omega)]
 
-theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
+/-- SCALAR_FREE: the releasing wrapper reports the `cap` of the node it wraps, given 8 bytes more room -/
+theorem exc_free {S : SemWX} {env : Env} {H : Hp} (h : ExC (S env) H) : ExC (freeF S env) H := by
+  obtain ⟨N, hN⟩ := h
+  refine ⟨N + 8, fun sp a b => ?_⟩
+  simp only [freeF, if_pos (show H.top + 8 ≤ sp by omega), hN (sp - 8) (by omega) (by omega)]; rfl
+
+/-- a PRIM's cap half on `primSF` (the code without the SCALAR_FREE wrapper) -/
+theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsW oc) (hX : CtxR cx K) (hFM : ∀ i args, Mo (K.fs i args)) (p : Nat) (as : List ParSpec.Nd)
-    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n ∧ NodeExC cx K fsX oc D n) : NodeExC cx K fsX oc D (.prim p as) := by
+    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n ∧ NodeExC cx K fsX oc D n) :
+    CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ H, TyN D Γ none (.prim p as) ks →
+    OwnSpec.chk oc (.prim p as) F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 →
+    K.hb ≤ H.top → R2 oc.K F → ev cx (.prim p as) env = .error .cap → ExC (primSF K p (svLF K fsX as) ew) H := by
   intro hC hK2 Γ ks F F' es env ew σ H hT hc hE hA h8 hhb hr hev
   cases hT with
   | prim tl hpk hnil =>
@@ -675,7 +702,7 @@ theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         subst e
         simp [prim, pure, Except.pure] at hev
       · rw [el] at hev
-        simp only [svF, show ¬ (4 = 1 ∨ 4 = 3) by decide, show (4 : Nat) ≠ 5 by decide, show ¬ (4 = 2 ∨ 4 = 6) by decide,
+        simp only [primSF, show ¬ (4 = 1 ∨ 4 = 3) by decide, show (4 : Nat) ≠ 5 by decide, show ¬ (4 = 2 ∨ 4 = 6) by decide,
           show (4 : Nat) ≠ 8 by decide, if_false]
         have hNO : ∀ n ∈ as, NodeOK cx K oc D n := fun n h => (hN n h).1
         have hNE : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n := fun n h => ⟨(hN n h).1, (hN n h).2.1⟩
@@ -719,7 +746,7 @@ theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         obtain ⟨l, x, y, rfl⟩ := kOf_bww (hk va el)
         simp [prim, pure, Except.pure] at hev
       · rw [el] at hev
-        simp only [svF, show ¬ (9 = 1 ∨ 9 = 3) by decide, show (9 : Nat) ≠ 5 by decide, show ¬ (9 = 2 ∨ 9 = 6) by decide,
+        simp only [primSF, show ¬ (9 = 1 ∨ 9 = 3) by decide, show (9 : Nat) ≠ 5 by decide, show ¬ (9 = 2 ∨ 9 = 6) by decide,
           show (9 : Nat) ≠ 8 by decide, if_false]
         have hNO : ∀ n ∈ as, NodeOK cx K oc D n := fun n h => (hN n h).1
         have hNE : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n := fun n h => ⟨(hN n h).1, (hN n h).2.1⟩
@@ -749,6 +776,16 @@ theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         exact ⟨0, fun sp' _ _ => by
           simp (config := { decide := true }) only [hu, primF2F, if_false]
           rw [bpushFF_cap (bufAt_of hA1 hσ) hge]; rfl⟩
+
+theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
+    (hW : RsW oc) (hX : CtxR cx K) (hFM : ∀ i args, Mo (K.fs i args)) (p : Nat) (as : List ParSpec.Nd)
+    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n ∧ NodeExC cx K fsX oc D n) : NodeExC cx K fsX oc D (.prim p as) := by
+  intro hC hK2 Γ ks F F' es env ew σ H hT hc hE hA h8 hhb hr hev
+  have h0 := exc_prim0 cx K fsX hf oc D hW hX hFM p as hN hC hK2 Γ ks F F' es env ew σ H hT hc hE hA h8 hhb hr hev
+  simp only [svF]
+  cases relP p as
+  · exact h0
+  · exact exc_free h0
 
 /-- a def's cap contract: on related arguments, if `Sem`'s meaning stops with `cap`, so does E's kinded def -/
 def DefExC (hb κ : Nat) (Pk : List Kd) (P : List Nat) (f : List W → Except Stop (List W)) (g : SemDX) : Prop :=

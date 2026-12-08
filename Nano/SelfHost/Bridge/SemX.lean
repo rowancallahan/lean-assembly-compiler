@@ -141,6 +141,18 @@ theorem oD_def (p nl : Nat) (Sb : SemWX) : oD (defSF p nl Sb) = defS p nl (oW Sb
 theorem oW_call (pa : Nat) (SA : SemWX) (Sd : SemDX) : oW (callF pa SA Sd) = callS pa (oW SA) (oD Sd) := by
   funext env sp H; simp only [oW, callF, callS, oD, toO_bind]
 
+/-- SCALAR_FREE: the releasing wrapper with kinds (its push of t5 fails with `room`) -/
+def freeF (S : SemWX) : SemWX := fun env sp H =>
+  if H.top + 8 ≤ sp then (S env (sp - 8) H).map fun r => (r.1, relH H.top r.2) else .error .room
+/-- `freeF` when `b` -/
+def relF (b : Bool) (S : SemWX) : SemWX := if b then freeF S else S
+@[simp] theorem relF_false (S : SemWX) : relF false S = S := rfl
+@[simp] theorem relF_true (S : SemWX) : relF true S = freeF S := rfl
+theorem oW_free (S : SemWX) : oW (freeF S) = freeS (oW S) := by
+  funext env sp H; simp only [oW, freeF, freeS]; split <;> simp [toO_map]
+theorem oW_rel (b : Bool) (S : SemWX) : oW (relF b S) = relS b (oW S) := by
+  cases b <;> simp [relF, relS, oW_free]
+
 /-! ## the prims: only BPUSH's full buffer is `cap`, BNEW's missing room is `room`; the rest cannot fail on a well-formed heap -/
 
 def bpushFF (hb : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=
@@ -167,6 +179,39 @@ theorem toO_primF2 (K : SC) (pn : Nat) : (fun a b sp H => toO (primF2F K pn a b 
   · simp
   · exact toO_bpush _ _ _ _ _
 
+/-- a PRIM's kinded semantics on its operands' `SA` (`svF` wraps it in `relF`) -/
+def primSF (K : SC) (pn : Nat) (SA : SemWX) : SemWX :=
+  if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
+  else if pn = 5 then oneF (bnewF K.κ)
+  else if pn = 2 ∨ pn = 6 then fin1F SA (fun a sp H => ofO .stuck (primF1 K pn a sp H))
+  else if pn = 8 then fin3F SA (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
+  else fin2F SA (primF2F K pn)
+
+theorem oW_primS (K : SC) (pn : Nat) (SA : SemWX) : oW (primSF K pn SA) = primS K pn (oW SA) := by
+  unfold primSF primS
+  split
+  · exact oW_leaf _
+  split
+  · simp only [oW_one]; congr; funext env sp H; simp [o1, bnewF]
+  split
+  · simp only [oW_fin1]; congr; funext a sp H; simp
+  split
+  · simp only [oW_fin3]; congr; funext a b c sp H; simp
+  · simp only [oW_fin2, toO_primF2]
+
+theorem relF_env {b : Bool} {S S' : SemWX} {env : Env} (h : S env = S' env) : relF b S env = relF b S' env := by
+  cases b
+  · exact h
+  · funext sp H; simp only [relF_true, freeF, h]
+
+theorem primSF_env {K : SC} {pn : Nat} {SA SB : SemWX} {env : Env} (h : SA env = SB env) :
+    primSF K pn SA env = primSF K pn SB env := by
+  unfold primSF
+  repeat' split
+  all_goals first
+    | rfl
+    | (funext sp H; simp only [fin1F, fin2F, fin3F, h])
+
 /-! ## E's semantics with kinds; the callees' semantics `fsX` -/
 
 mutual
@@ -180,12 +225,7 @@ def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .letE s w v b => letF s w (svF K fsX v) (svF K fsX b)
   | .pair cs => svLF K fsX cs
   | .call id as => callF (K.npwOf id) (svLF K fsX as) (fsX id)
-  | .prim pn as =>
-    if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
-    else if pn = 5 then oneF (bnewF K.κ)
-    else if pn = 2 ∨ pn = 6 then fin1F (svLF K fsX as) (fun a sp H => ofO .stuck (primF1 K pn a sp H))
-    else if pn = 8 then fin3F (svLF K fsX as) (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
-    else fin2F (svLF K fsX as) (primF2F K pn)
+  | .prim pn as => relF (relP pn as) (primSF K pn (svLF K fsX as))
   | .loop z s => loopF K.p (stF K fsX z) (stF K fsX s)
   | .cont _ => fun _ _ _ => .error .stuck
 def stF (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
@@ -215,17 +255,7 @@ theorem oW_sv (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
   | .letE s w v b => by simp only [svF, sv, oW_let, oW_sv K fsX hf v, oW_sv K fsX hf b]
   | .pair cs => by simp only [svF, sv, oW_svL K fsX hf cs]
   | .call id as => by simp only [svF, sv, oW_call, oW_svL K fsX hf as, hf]
-  | .prim pn as => by
-    simp only [svF, sv]
-    split
-    · exact oW_leaf _
-    split
-    · simp only [oW_one]; congr; funext env sp H; simp [o1, bnewF]
-    split
-    · simp only [oW_fin1, oW_svL K fsX hf as]; congr; funext a sp H; simp
-    split
-    · simp only [oW_fin3, oW_svL K fsX hf as]; congr; funext a b c sp H; simp
-    · simp only [oW_fin2, oW_svL K fsX hf as, toO_primF2]
+  | .prim pn as => by simp only [svF, sv, oW_rel, oW_primS, oW_svL K fsX hf as]
   | .loop z s => by simp only [svF, sv, oW_loop, oT_st K fsX hf z, oT_st K fsX hf s]
   | .cont _ => by funext env sp H; simp [oW, svF, sv]
 theorem oT_st (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :

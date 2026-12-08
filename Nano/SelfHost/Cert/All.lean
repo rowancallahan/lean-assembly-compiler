@@ -453,11 +453,13 @@ theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Al
    fun ms G => ⟨_, rfl, ok_372 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_373 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_374 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_375 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_376 inp ms hin G⟩,
    trivial⟩
 
 /-- **the meaning of C's source text** (ParSpec's parse `PC.all`, `Sem`) is the Lean function `mLean`, up to the buffer capacity -/
 theorem sem_C (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Ref (Sem κC PC.all inp) (Sh.mLean inp) := by
   have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin) rfl
-  have h := sem_of_good (n := 374) (S := Spec374 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
+  have h := sem_of_good (n := 376) (S := Spec376 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
   rwa [Sh.m_map] at h
 end Cert

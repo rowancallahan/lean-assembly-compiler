@@ -40,6 +40,9 @@ theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   repeat' split
   all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk, bnewT_ok]
 
+theorem relT_ok (b : Bool) (h : Nat) (t : List J) (ht : t.all dstOk = true) : (relT b h t).all dstOk = true := by
+  cases b <;> simp_all [relT, pushA, push, restT, dstOk, nk, keepR]
+
 theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; split <;> (try split) <;> rfl
 
 mutual
@@ -57,7 +60,8 @@ theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .letE s w v b, h => by simp [nk, keepR, tm, popN_ok, tm_ok K v, tm_ok K b]
   | .pair cs, h => by simp [nk, keepR, tm, tmL_ok K cs]
   | .call id as, h => by simp [nk, keepR, tm, dstOk, tmL_ok K as]
-  | .prim pn as, h => by simp [nk, keepR, tm, tmL_ok K as, primT_ok]
+  | .prim pn as, h => by
+    simp only [tm]; exact relT_ok _ _ _ (by simp [nk, keepR, tmL_ok K as, primT_ok])
   | .loop z s, h => by simp [nk, keepR, tm, loopHead, loopDec, dstOk, tmT_ok K z, tmT_ok K s]
   | .cont _, h => by simp [nk, keepR, tm]
 theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstOk = true

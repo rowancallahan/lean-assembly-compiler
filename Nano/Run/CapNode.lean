@@ -4,6 +4,7 @@ semantics `svF` / `stF` (cap: stub word 6, room: stub word 1), reaches that kind
 packaged as `EVO` / `EVOt` / `DefO` (fields `ok`, `fail`); the fragment rules stay separate (EVS* for success, CapRun /
 RoomRun for failure) and are combined here, in ONE induction on the node.  Global facts: `RunCxS` (EVSRun) and `OCx`. -/
 import Nano.Run.RoomRun
+import Nano.Run.EVSRelF
 import Nano.Run.EVSRun
 namespace Templates
 open CallProbe SimW SafeRun ParSpec
@@ -109,6 +110,114 @@ variable {K : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {c28 : UInt64} {KL 
 
 /- **The node theorem, all outcomes** (`runVO` / `runTO` / `runLO`): one induction on the node; each case derives the
 node's side conditions once, then gives the success contract and, for every failure kind, the failure contract. -/
+
+/-- a PRIM's code (Gen's g32) on its operands' fragment `rP` at word h, all outcomes; `runVO` wraps it for a
+releasing PRIM (SCALAR_FREE: `freeX` / `freeCap`) -/
+theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Nat) (as : List Nd) (h : Nat)
+    (oa : OkL K as) (wa : wdL K as = arity pn) (h0 : (pn = 1 ∨ pn = 3 ∨ pn = 5) → as = [])
+    (rP : EVO KL C h (lnL K as) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL as) (wrL K.p as) (wdL K as) (svL K as)
+      (svLF K fsX as))
+    (hU : At C (h + lnL K as) (primT K pn (h + lnL K as))) (hl : h + (lnL K as + primLen K pn) < C.length) :
+    EVO KL C h (lnL K as + primLen K pn) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL as) (wrL K.p as) 1
+      (primS K pn (svL K as)) (primSF K pn (svLF K fsX as)) := by
+    have _oa := oa
+    have hP := rP.ok
+    unfold primT at hU
+    unfold arity at wa
+    unfold primS primSF
+    refine ⟨?_, fun fk hk => ?_⟩
+    · unfold primLen
+      by_cases p13 : pn = 1 ∨ pn = 3
+      · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
+        simp only [p13, if_true] at hU ⊢
+        simp only [lnL, rdL, wrL]
+        exact (lenX (R := fun _ => False) (W := fun _ => False) X.hI (fun s hs => (X.inpP s hs).2.1)
+          (by simpa [lnL] using hU)).mono (fun _ q => q.elim) (fun _ q => q.elim)
+      simp only [p13, if_false] at hU ⊢
+      by_cases p5 : pn = 5
+      · have := h0 (Or.inr (Or.inr p5)); subst this
+        simp only [p5, if_true] at hU ⊢
+        simp only [lnL, rdL, wrL]
+        refine ((bnewX (R := fun _ => False) (W := fun _ => False) X.hI (by simpa [lnL] using hU)).mono
+          (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
+        simp [bnewT_len]
+      simp only [p5, if_false] at hU ⊢
+      have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
+      simp only [n135, if_false] at wa
+      by_cases p26 : pn = 2 ∨ pn = 6
+      · simp only [p26, if_true] at wa ⊢
+        unfold primF1
+        by_cases p2 : pn = 2
+        · simp only [p2, if_true] at hU ⊢
+          exact fin1X X.hI (hP.wid wa) (fin1_rd hU X.inpP X.inwP)
+        · have p6 : pn = 6 := by omega
+          simp only [p6, if_true] at hU ⊢
+          exact fin1X X.hI (hP.wid wa) (fin1_bsize hU)
+      simp only [p26, if_false] at wa ⊢
+      have n2 : pn ≠ 2 := by omega
+      have n6 : pn ≠ 6 := by omega
+      simp only [n2, n6, if_false] at hU ⊢
+      by_cases p8 : pn = 8
+      · simp only [p8, if_true] at wa hU ⊢
+        exact fin3X X.hI (hP.wid wa) (fin3_bset hU)
+      simp only [p8, if_false] at wa hU ⊢
+      unfold primF2
+      by_cases p7 : pn = 7
+      · simp only [p7, if_true] at hU ⊢
+        exact fin2X X.hI (hP.wid wa) (fin2_bget hU)
+      · simp only [p7, if_false] at hU ⊢
+        exact fin2X X.hI (hP.wid wa) (fin2_bpush hU)
+    · have Y := Y0.cx fk hk
+      have cP := rP.fail fk hk
+      rw [← olS Y as] at hP
+      by_cases p13 : pn = 1 ∨ pn = 3
+      · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
+        simp only [p13, if_true] at hU ⊢
+        have h6 := Y.h6
+        cases fk with
+        | cap => exact noCap (leafF_ne (by decide) _) (fun _ _ _ _ _ => rfl)
+        | stuck => exact absurd rfl Y.hk
+        | room =>
+          rw [Y.t1 rfl]
+          exact lenRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) (by omega) X.c18
+            (by unfold primLen at hl; simp [lnL, p13] at hl ⊢; omega)
+      simp only [p13, if_false] at hU ⊢
+      by_cases p5 : pn = 5
+      · have := h0 (Or.inr (Or.inr p5)); subst this
+        simp only [p5, if_true] at hU ⊢
+        have h6 := Y.h6
+        cases fk with
+        | cap =>
+          refine noCap (fun env sp H => ?_) (fun _ _ _ _ _ => rfl)
+          simp only [oneF, bnewF]; intro h; have := map_cap h; cases e : bnewS K.κ env sp H <;> simp [e, ofO] at this
+        | stuck => exact absurd rfl Y.hk
+        | room =>
+          rw [Y.t1 rfl]
+          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap X.e62 (by omega) X.c18
+            (by
+              have e := bnewT_len 1 0 K.κ; have e' := bnewT_len 1 h K.κ
+              unfold primLen at hl; rw [if_neg (by omega), if_pos p5] at hl; simp only [lnL] at hl ⊢; omega)
+      simp only [p5, if_false] at hU ⊢
+      have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
+      simp only [n135, if_false] at wa
+      by_cases p26 : pn = 2 ∨ pn = 6
+      · simp only [p26, if_true] at wa ⊢
+        exact fin1Cap (hP.wid wa) cP Y.hk
+      simp only [p26, if_false] at wa ⊢
+      have n2 : pn ≠ 2 := by omega
+      have n6 : pn ≠ 6 := by omega
+      simp only [n2, n6, if_false] at hU ⊢
+      by_cases p8 : pn = 8
+      · simp only [p8, if_true] at wa hU ⊢
+        exact fin3Cap (hP.wid wa) cP Y.hk
+      simp only [p8, if_false] at wa hU ⊢
+      unfold primF2F
+      by_cases p7 : pn = 7
+      · simp only [p7, if_true] at hU ⊢
+        exact fin2Cap (hP.wid wa) cP (fin2Cap_ofO Y.hk _)
+      · simp only [p7, if_false] at hU ⊢
+        exact fin2Cap (hP.wid wa) cP (fin2_bpushK Y.hk Y.t6 X.hI (fun _ q => q.1) hU Y.h6 X.c18 X.e62)
+
 mutual
 theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     ∀ (e : Nd) (h : Nat), OkV K e → OpV e → At C h (tm K e h) → h + lnV K e < C.length →
@@ -260,105 +369,26 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
   | .prim pn as, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oa, wa, h0⟩ := hok
-    have rP := runLO X Y0 as h oa hop hC.left
-      (by have := primT_len K pn 0; unfold primLen at hl; split at hl <;> omega)
-    have hP := rP.ok
-    have hU := hC.right
-    rw [tmL_len] at hU
-    unfold primT at hU
-    unfold arity at wa
-    refine ⟨?_, fun fk hk => ?_⟩
-    · unfold primLen
-      by_cases p13 : pn = 1 ∨ pn = 3
-      · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
-        simp only [p13, if_true] at hU ⊢
-        simp only [lnL, rdL, wrL]
-        exact (lenX (R := fun _ => False) (W := fun _ => False) X.hI (fun s hs => (X.inpP s hs).2.1)
-          (by simpa [lnL] using hU)).mono (fun _ q => q.elim) (fun _ q => q.elim)
-      simp only [p13, if_false] at hU ⊢
-      by_cases p5 : pn = 5
-      · have := h0 (Or.inr (Or.inr p5)); subst this
-        simp only [p5, if_true] at hU ⊢
-        simp only [lnL, rdL, wrL]
-        refine ((bnewX (R := fun _ => False) (W := fun _ => False) X.hI (by simpa [lnL] using hU)).mono
-          (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
-        simp [bnewT_len]
-      simp only [p5, if_false] at hU ⊢
-      have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
-      simp only [n135, if_false] at wa
-      by_cases p26 : pn = 2 ∨ pn = 6
-      · simp only [p26, if_true] at wa ⊢
-        unfold primF1
-        by_cases p2 : pn = 2
-        · simp only [p2, if_true] at hU ⊢
-          exact fin1X X.hI (hP.wid wa) (fin1_rd hU X.inpP X.inwP)
-        · have p6 : pn = 6 := by omega
-          simp only [p6, if_true] at hU ⊢
-          exact fin1X X.hI (hP.wid wa) (fin1_bsize hU)
-      simp only [p26, if_false] at wa ⊢
-      have n2 : pn ≠ 2 := by omega
-      have n6 : pn ≠ 6 := by omega
-      simp only [n2, n6, if_false] at hU ⊢
-      by_cases p8 : pn = 8
-      · simp only [p8, if_true] at wa hU ⊢
-        exact fin3X X.hI (hP.wid wa) (fin3_bset hU)
-      simp only [p8, if_false] at wa hU ⊢
-      unfold primF2
-      by_cases p7 : pn = 7
-      · simp only [p7, if_true] at hU ⊢
-        exact fin2X X.hI (hP.wid wa) (fin2_bget hU)
-      · simp only [p7, if_false] at hU ⊢
-        exact fin2X X.hI (hP.wid wa) (fin2_bpush hU)
-    · have Y := Y0.cx fk hk
-      have cP := rP.fail fk hk
-      rw [← olS Y as] at hP
-      by_cases p13 : pn = 1 ∨ pn = 3
-      · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
-        simp only [p13, if_true] at hU ⊢
-        have h6 := Y.h6
-        cases fk with
-        | cap => exact noCap (leafF_ne (by decide) _) (fun _ _ _ _ _ => rfl)
-        | stuck => exact absurd rfl Y.hk
-        | room =>
-          rw [Y.t1 rfl]
-          exact lenRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) (by omega) X.c18
-            (by unfold primLen at hl; simp [lnL, p13] at hl ⊢; omega)
-      simp only [p13, if_false] at hU ⊢
-      by_cases p5 : pn = 5
-      · have := h0 (Or.inr (Or.inr p5)); subst this
-        simp only [p5, if_true] at hU ⊢
-        have h6 := Y.h6
-        cases fk with
-        | cap =>
-          refine noCap (fun env sp H => ?_) (fun _ _ _ _ _ => rfl)
-          simp only [oneF, bnewF]; intro h; have := map_cap h; cases e : bnewS K.κ env sp H <;> simp [e, ofO] at this
-        | stuck => exact absurd rfl Y.hk
-        | room =>
-          rw [Y.t1 rfl]
-          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap X.e62 (by omega) X.c18
-            (by
-              have e := bnewT_len 1 0 K.κ; have e' := bnewT_len 1 h K.κ
-              unfold primLen at hl; rw [if_neg (by omega), if_pos p5] at hl; simp only [lnL] at hl ⊢; omega)
-      simp only [p5, if_false] at hU ⊢
-      have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
-      simp only [n135, if_false] at wa
-      by_cases p26 : pn = 2 ∨ pn = 6
-      · simp only [p26, if_true] at wa ⊢
-        exact fin1Cap (hP.wid wa) cP Y.hk
-      simp only [p26, if_false] at wa ⊢
-      have n2 : pn ≠ 2 := by omega
-      have n6 : pn ≠ 6 := by omega
-      simp only [n2, n6, if_false] at hU ⊢
-      by_cases p8 : pn = 8
-      · simp only [p8, if_true] at wa hU ⊢
-        exact fin3Cap (hP.wid wa) cP Y.hk
-      simp only [p8, if_false] at wa hU ⊢
-      unfold primF2F
-      by_cases p7 : pn = 7
-      · simp only [p7, if_true] at hU ⊢
-        exact fin2Cap (hP.wid wa) cP (fin2Cap_ofO Y.hk _)
-      · simp only [p7, if_false] at hU ⊢
-        exact fin2Cap (hP.wid wa) cP (fin2_bpushK Y.hk Y.t6 X.hI (fun _ q => q.1) hU Y.h6 X.c18 X.e62)
+    have pl := primT_len K pn 0
+    cases hb : relP pn as
+    · simp only [hb, relT_false, relS_false, relF_false, relO_false, relN_false, Nat.add_zero] at hC hl ⊢
+      have rA := runLO X Y0 as h oa hop hC.left (by unfold primLen at hl pl; split at hl <;> omega)
+      have hU := hC.right; rw [tmL_len] at hU
+      exact primO X Y0 pn as h oa wa h0 rA hU hl
+    · simp only [hb, relT, relS_true, relF_true, relO, relN, if_true] at hC hl ⊢
+      have cP := hC.left.left
+      have cI := hC.left.right
+      have cR := hC.right
+      simp only [pushA, push, List.length_cons, List.length_nil, List.length_append, tmL_len, primT_len] at cI cR
+      have rA := runLO X Y0 as (h + 4) oa hop (At.cast cI.left (by omega)) (by unfold primLen at hl pl; split at hl <;> omega)
+      have hU := cI.right; rw [tmL_len] at hU
+      have k := primO X Y0 pn as (h + 4) oa wa h0 rA (At.cast hU (by omega)) (by omega)
+      have e : 4 + (lnL K as + primLen K pn) + 5 = lnL K as + primLen K pn + 9 := by omega
+      rw [← e]
+      refine ⟨freeX X.hI cP k.ok (At.cast cR (by omega)), fun fk hk => ?_⟩
+      have Y := Y0.cx fk hk
+      have h6 := Y.h6
+      exact freeCap X.hI (fun _ q => q.1) cP (k.fail fk hk) Y.t1 (by omega) X.c18 (by omega)
   | .loop z s, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oz, os, hp, hpn, hWp, hsc⟩ := hok

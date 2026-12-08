@@ -136,6 +136,13 @@ def a13 (o : Buf) (p u : UInt64) : Buf :=
     bpush (bpush (bpush (bpush (bpush o1 (a16 1409286146 h 6)) (a34 15 5 7)) (a35 4177526784 6 15 2))
       (a1 7 7 1)) (a35 4177526784 7 5 0)
 
+/-- SCALAR_FREE (as Gen's `g60`): after a releasing PRIM (y = 1) the result moves over the saved heap top, which goes
+back to x10: `ldr x5,[x11]; ldr x6,[x11,#8]; add x11,x11,#8; add x10,x6,#0; str x5,[x11]` -/
+def a37 (o : Buf) (y : UInt64) : Buf :=
+  if y == 1 then bpush (bpush (bpush (bpush (bpush o (a35 a_15 5 11 0)) (a35 a_15 6 11 1)) (a1 11 11 8)) (a1 10 6 0))
+    (a35 a_16 5 11 0)
+  else o
+
 /-- the code before the defs: word 0 = b start (patched), the out-of-memory (1–5) and capacity (6–10) stubs -/
 def a14 (o : Buf) : Buf :=
   let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 335544320) (a4 2457862144 0 0 0)) (a4 3531603968 1 0 0))
@@ -252,7 +259,9 @@ def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if c == 8 then
     let p := bget x (i + 1);
     let q := g33 p;
-    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o, g27 256 (g18 k n 8 p 0) (n + 1) q)) else
+    let e := g59 x i;
+    let o1 := (if e == 1 then a10 o 10 else o);
+    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o1, g27 256 (g18 k n 8 p e) (n + 1) q)) else
   if c == 9 then
     if n == 1 then
     let h := bsize o;
@@ -295,7 +304,7 @@ def a25 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     (r2, (o2, (k, f))) else
   if c == 8 then
     let u := bget r1 9;
-    (r1, (a13 o z u, (k, f))) else
+    (r1, (a37 (a13 o z u) y, (k, f))) else
   if c == 9 then
     let q := bget r1 8;
     let h := bsize o;

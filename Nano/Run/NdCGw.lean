@@ -47,6 +47,30 @@ theorem cgV_call (hS : SK S K) (n : Nat) (as : List Nd) (IAS : CGL S K as) :
       (h + (ca ++ [encG (J.jal 1 ((S.T n : Int) - ((h + ca.length : Nat) : Int)))]).length))
   simpa [lA, tmL_len] using m2
 
+/-- SCALAR_FREE: Gen's releasing flag (`rf`, Gen `g59`) is the template's `relP` -/
+theorem rf_relP {pn i : Nat} {as : List Nd} (npn : pn < 2 ^ 32) (t1 : tg K.X (i + 1) = pn.toUInt64)
+    (nl : as.length = (g33 pn.toUInt64).toNat) (sa2 : SerAt K.X (i + 2) (serL as)) :
+    rf K.X i = if relP pn as then 1 else 0 := by
+  have p6 : pn.toUInt64 = 6 ↔ pn = 6 := by
+    constructor <;> intro h
+    · have := congrArg UInt64.toNat h; rw [toU_lt pn npn] at this; simpa using this
+    · subst h; rfl
+  have p7 : pn.toUInt64 = 7 ↔ pn = 7 := by
+    constructor <;> intro h
+    · have := congrArg UInt64.toNat h; rw [toU_lt pn npn] at this; simpa using this
+    · subst h; rfl
+  unfold rf relP; rw [t1]
+  match as, nl, sa2 with
+  | [], nl, _ =>
+    have h6 : pn ≠ 6 := fun h => by subst h; simp [g33] at nl
+    have h7 : pn ≠ 7 := fun h => by subst h; simp [g33] at nl
+    simp [p6, p7, h6, h7, g_0]
+  | a :: rest, _, sa2 =>
+    simp only [serL] at sa2
+    have sa := sa2.app.1
+    cases a <;> simp only [Nd.ser] at sa <;> obtain ⟨ta, -⟩ := sa.cons <;> rw [ta] <;>
+      by_cases h6 : pn = 6 <;> by_cases h7 : pn = 7 <;> simp [p6, p7, h6, h7, g_0, g_1] <;> omega
+
 theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
     CGV S K (.prim pn as) := by
   intro d i h c i' E nb sa hc hd hh
@@ -56,8 +80,10 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
   simp only [NB] at nb
   obtain ⟨npn, nl, na⟩ := nb
   obtain ⟨ca, hr, hl, rfl⟩ := inv_prim hc t0
+  have hrf := rf_relP npn t1 nl sa2
   rw [t1, ← nl] at hl
   rw [t1] at hr ⊢
+  rw [hrf] at hl hh ⊢
   have r19 : 1 ≤ pn ∧ pn ≤ 9 := by
     have q := hr; rw [UInt64.lt_iff_toNat_lt] at q
     by_cases z : pn = 0
@@ -66,17 +92,31 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
         toU_lt pn npn] at q
       simp at q; omega
   have eu : K.u = UInt64.ofNat S.κ := by rw [hS.κ]; simp
-  rw [eu, em_of (B := 2 ^ 32 - 50) (t := fun q => primT S pn q) (fun o ho => g32_prim S pn r19.1 r19.2 o (by omega))
-    (by simp at hh; omega)]
-  simp only [List.length_append, List.length_map] at hh
-  obtain ⟨e1, m, eE, oL⟩ := IAS (d + 1) (i + 2) h as.length ca i' E na rfl sa2 hl (by omega) (by omega)
+  simp only [List.length_append] at hh
+  rw [rpre_push _ _ (by omega)] at hl hh ⊢
+  rw [eu, em_of (B := 2 ^ 32 - 50) (t := fun q => primT S pn q ++ (if relP pn as then restT else []))
+    (fun o ho => g60_prim S pn r19.1 r19.2 (relP pn as) o (by omega)) (by omega)]
+  have lP : (if relP pn as then (pushA 1 h 30).map encG else []).length = relO (relP pn as) := by
+    cases relP pn as <;> simp [relO, pushA, push]
+  rw [lP] at hl hh ⊢
+  obtain ⟨e1, m, eE, oL⟩ := IAS (d + 1) (i + 2) (h + relO (relP pn as)) as.length ca i' E na rfl sa2 hl (by omega)
+    (by simp at hh; omega)
   have e0 := eE (by omega); subst e0
   have lA : ca.length = lnL S as := by rw [m.len, tmL_len]
   refine ⟨by simp only [e1, Nd.ser, List.length_cons]; omega, ?_, fun _ => rfl, oL⟩
   simp only [tm]
-  have m2 := Mt.app (m.retarget 0) (Mt.plain (primT S pn (h + lnL S as)) (h + (tmL S as h).length) 0)
-  have m3 := m2.retarget (h + (ca ++ (primT S pn (h + ca.length)).map encG).length)
-  simpa [lA, tmL_len] using m3
+  have mi := Mt.app (m.retarget 0)
+    (Mt.plain (primT S pn (h + relO (relP pn as) + lnL S as) ++ (if relP pn as then restT else []))
+      (h + relO (relP pn as) + (tmL S as (h + relO (relP pn as))).length) 0)
+  cases hb : relP pn as
+  · simp only [hb, relO, relT, if_false, Bool.false_eq_true, List.append_nil, List.nil_append, Nat.add_zero] at mi ⊢
+    have m3 := mi.retarget (h + (ca ++ (primT S pn (h + ca.length)).map encG).length)
+    simpa [lA, tmL_len] using m3
+  · simp only [hb, relO, relT, if_true] at mi ⊢
+    have mp := Mt.app (Mt.plain (pushA 1 h 30) h 0) (mi.at (by simp [pushA, push]) rfl)
+    have m3 := mp.retarget (h + ((pushA 1 h 30).map encG ++ ca ++
+      (primT S pn (h + 4 + ca.length) ++ restT).map encG).length)
+    simpa [lA, tmL_len, List.append_assoc] using m3
 
 theorem cgV_loop (hS : SK S K) (z : Nd) (s' : Nd) (IZ : CGT S K z) (IS2 : CGT S K s') :
     CGV S K (.loop z s') := by

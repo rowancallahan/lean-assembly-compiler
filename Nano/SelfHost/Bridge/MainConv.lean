@@ -96,6 +96,20 @@ theorem callS_mo {pa : Nat} {SA : SemW} {g : List UInt64 → Nat → Hp → Opti
   obtain ⟨r1, h1, h2⟩ := h
   exact ⟨r1, ha env _ _ _ _ h1 hs hs', hg _ _ _ _ _ h2 (by omega) (by omega)⟩
 
+/-- SCALAR_FREE: the releasing wrapper only gains by more room too -/
+theorem freeS_mo {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (freeS S env) := by
+  intro sp sp' H r hr hs hs'
+  simp only [freeS] at hr ⊢
+  split at hr
+  · rename_i hc; rw [if_pos (by omega)]
+    simp only [Option.map_eq_some_iff] at hr ⊢
+    obtain ⟨a, ha, e⟩ := hr; exact ⟨a, h env _ _ _ _ ha (by omega) (by omega), e⟩
+  · cases hr
+theorem relS_mo {b : Bool} {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (relS b S env) := by
+  cases b
+  · exact h env
+  · exact freeS_mo h env
+
 theorem exitS_mo {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (exitS S env) := by
   intro sp sp' H r hr hs hs'
   simp only [exitS, Option.map_eq_some_iff] at hr ⊢
@@ -167,6 +181,8 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
   | .call i as, env => by simp only [sv]; exact callS_mo (svL_mo K hfs as) (hfs i) env
   | .prim pn as, env => by
     simp only [sv]
+    refine relS_mo (fun env => ?_) env
+    unfold primS
     split
     · exact leafS_mo _ env
     · split
@@ -592,9 +608,20 @@ theorem bnew_ex (κ : Nat) (hκ : κ < 2 ^ 40) (env : Env) (H : Hp) : Ex (one (b
   ⟨8 * (κ + 2) + 8, fun sp a b => Option.ne_none_iff_exists'.1 (by
     simp [one, bnewS, show H.top + 8 * (κ + 2) + 8 ≤ sp by omega, b, hκ])⟩
 
-theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K)
+/-- SCALAR_FREE: the releasing wrapper succeeds with 8 bytes more room than the node it wraps -/
+theorem ex_free {S : SemW} {env : Env} {H : Hp} (h : Ex (S env) H) : Ex (freeS S env) H := by
+  obtain ⟨N, hN⟩ := h
+  refine ⟨N + 8, fun sp a b => ?_⟩
+  obtain ⟨r, hr⟩ := hN (sp - 8) (by omega) (by omega)
+  exact ⟨(r.1, relH H.top r.2), by simp [freeS, show H.top + 8 ≤ sp by omega, hr]⟩
+
+/-- a PRIM's existence on `primS` (the code without the SCALAR_FREE wrapper) -/
+theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K)
     (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
-    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.prim p as) := by
+    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
+    CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ H rv, TyN D Γ none (.prim p as) ks →
+    OwnSpec.chk oc (.prim p as) F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 →
+    K.hb ≤ H.top → R2 oc.K F → ev cx (.prim p as) env = .ok (.inl rv) → Ex (primS K p (svL K as) ew) H := by
   intro hC hK2 Γ ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
   cases hT with
   | prim tl hpk hnil =>
@@ -613,8 +640,8 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
     have kv := hk va el
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · simp (config := { decide := true }) only [sv, if_true, if_false]; exact leafS_ex _ _ H
-    · simp (config := { decide := true }) only [sv, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, if_true, if_false]; exact leafS_ex _ _ H
+    · simp (config := { decide := true }) only [primS, if_true, if_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a] => (primF1 K 2 a (sp' - 8) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -626,8 +653,8 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
       obtain ⟨x, rfl⟩ := kOf_w kv
       obtain ⟨u0, hu⟩ := List.length_eq_one_iff.1 (show r1.1.length = 1 by simp at ln; omega)
       exact ex_some fun sp' => by simp [hu, primF1, rdF1]
-    · simp (config := { decide := true }) only [sv, if_true, if_false]; exact leafS_ex _ _ H
-    · simp (config := { decide := true }) only [sv, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, if_true, if_false]; exact leafS_ex _ _ H
+    · simp (config := { decide := true }) only [primS, if_true, if_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 4 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -652,8 +679,8 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
       exact ex_some fun sp' => by
         simp (config := { decide := true }) only [hu, primF2, if_false]
         rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [sv, if_true, if_false]; exact bnew_ex _ hκ _ H
-    · simp (config := { decide := true }) only [sv, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, if_true, if_false]; exact bnew_ex _ hκ _ H
+    · simp (config := { decide := true }) only [primS, if_true, if_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a] => (primF1 K 6 a (sp' - 8) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -671,7 +698,7 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       exact ex_some fun sp' => by simp (config := { decide := true }) [hu, primF1, bsize_at (bufAt_of hA1 hσ)]
-    · simp (config := { decide := true }) only [sv, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, if_true, if_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 7 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -692,7 +719,7 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       exact ex_some fun sp' => by simp (config := { decide := true }) [hu, primF2, bget_at (bufAt_of hA1 hσ)]
-    · simp (config := { decide := true }) only [sv, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, if_true, if_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b, c] => (bsetF K.hb a b c (sp' - 24) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -713,7 +740,7 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
       exact ex_some fun sp' => by
         simp only [hu]
         rw [show (bsetF K.hb a iw xw (sp' - 24) r1.2) = bsetF K.hb a iw xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [sv, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, if_true, if_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 9 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -739,6 +766,16 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
         simp (config := { decide := true }) only [hu, primF2, if_false]
         rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
 
+
+theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K)
+    (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
+    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.prim p as) := by
+  intro hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
+  have h0 := ex_prim0 cx K oc D hW hX hFM hκ p as hN hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
+  simp only [sv]
+  cases relP p as
+  · exact h0
+  · exact ex_free h0
 
 /-- a def's existence contract: on related arguments, if `Sem`'s meaning succeeds, E's def succeeds with enough room -/
 def DefEx (hb κ : Nat) (Pk : List Kd) (P : List Nat) (f : List W → Except Stop (List W))

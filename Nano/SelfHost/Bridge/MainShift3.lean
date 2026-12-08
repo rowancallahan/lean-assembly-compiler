@@ -158,22 +158,24 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
   | _, _, _, _, .pair tl => by simp only [svF]; exact svL_sh tl
   | _, _, _, _, .call tl hd => by simp only [svF]; exact callF_sim (svL_sh tl) (hC _ _ _ hd)
   | _, _, _, _, .prim tl hpk hnil => by
+    simp only [svF]
+    refine relF_sim ?_
     rcases kinds_cases' hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
-    · simp (config := { decide := true }) only [svF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF1]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF1]
       exact fin1F_sim (svL_sh tl) (rd_sh _ _)
-    · simp (config := { decide := true }) only [svF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false]; exact oneF_sim (bnew_sh _ hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF1]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact oneF_sim (bnew_sh _ hδ)
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF1]
       exact fin1F_sim (svL_sh tl) bsize_sh
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bget_sh hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]
       exact fin3F_sim (svL_sh tl) (bset_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
 theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →
