@@ -33,7 +33,7 @@ def s11 : Nd := (.ite 2 (.loc 1 1) (.loc 2 1) (.ite 2 (.const 184467440737095516
 def d11 : DefA := { id := 11, npw := 4, nslots := 4, kind := 1, nres := 1, body := .loop z11 s11 }
 def b12 : Nd := (.ite 2 (.loc 0 1) (.const 48) (.const 16) (.ite 2 (.loc 0 1) (.const 58) (.bin 2 (.loc 0 1) (.const 48)) (.ite 2 (.loc 0 1) (.const 65) (.const 16) (.ite 2 (.loc 0 1) (.const 71) (.bin 2 (.loc 0 1) (.const 55)) (.ite 2 (.loc 0 1) (.const 97) (.const 16) (.ite 2 (.loc 0 1) (.const 103) (.bin 2 (.loc 0 1) (.const 87)) (.const 16)))))))
 def d12 : DefA := { id := 12, npw := 1, nslots := 1, kind := 0, nres := 1, body := b12 }
-def b13 : Nd := (.ite 1 (.loc 0 1) (.const 16) (.const 1152921504606846975) (.const 1844674407370955161))
+def b13 : Nd := (.ite 1 (.loc 0 1) (.const 16) (.const 1152921504606846975) (.ite 1 (.loc 0 1) (.const 8) (.const 2305843009213693951) (.ite 1 (.loc 0 1) (.const 2) (.const 9223372036854775807) (.const 1844674407370955161))))
 def d13 : DefA := { id := 13, npw := 1, nslots := 1, kind := 0, nres := 1, body := b13 }
 def b14 : Nd := (.ite 1 (.loc 0 1) (.const 10) (.const 5) (.bin 2 (.loc 0 1) (.const 1)))
 def d14 : DefA := { id := 14, npw := 1, nslots := 1, kind := 0, nres := 1, body := b14 }
@@ -45,7 +45,7 @@ def d16 : DefA := { id := 16, npw := 6, nslots := 6, kind := 1, nres := 1, body 
 def z17 : Nd := (.loc 3 1)
 def s17 : Nd := (.ite 2 (.loc 1 1) (.loc 2 1) (.ite 1 (.prim 2 [(.loc 1 1)]) (.const 95) (.cont (.pair [(.bin 1 (.loc 1 1) (.const 1)), (.loc 2 1), (.loc 3 1), (.loc 4 1)])) (.cont (.pair [(.bin 1 (.loc 1 1) (.const 1)), (.loc 2 1), (.bin 1 (.bin 3 (.loc 3 1) (.loc 4 1)) (.call 12 [(.prim 2 [(.loc 1 1)])])), (.loc 4 1)]))) (.loc 3 1))
 def d17 : DefA := { id := 17, npw := 5, nslots := 5, kind := 1, nres := 1, body := .loop z17 s17 }
-def b18 : Nd := (.ite 2 (.call 12 [(.prim 2 [(.loc 0 1)])]) (.const 10) (.ite 1 (.prim 2 [(.loc 0 1)]) (.const 48) (.ite 2 (.bin 1 (.loc 0 1) (.const 1)) (.loc 1 1) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 120) (.const 16) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 88) (.const 16) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 95) (.const 0) (.const 10)))) (.const 10)) (.const 10)) (.const 0))
+def b18 : Nd := (.ite 2 (.call 12 [(.prim 2 [(.loc 0 1)])]) (.const 10) (.ite 1 (.prim 2 [(.loc 0 1)]) (.const 48) (.ite 2 (.bin 1 (.loc 0 1) (.const 1)) (.loc 1 1) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 120) (.const 16) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 88) (.const 16) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 98) (.const 2) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 66) (.const 2) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 111) (.const 8) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 79) (.const 8) (.ite 1 (.prim 2 [(.bin 1 (.loc 0 1) (.const 1))]) (.const 95) (.const 0) (.const 10)))))))) (.const 10)) (.const 10)) (.const 0))
 def d18 : DefA := { id := 18, npw := 2, nslots := 2, kind := 0, nres := 1, body := b18 }
 def z19 : Nd := (.call 3 [(.loc 3 1), (.const 0)])
 def s19 : Nd := (.ite 2 (.loc 1 1) (.loc 2 1) (.cont (.pair [(.bin 1 (.loc 1 1) (.const 1)), (.loc 2 1), (.call 3 [(.call 3 [(.loc 3 1), (.const 1)]), (.prim 2 [(.loc 1 1)])])])) (.call 3 [(.loc 3 1), (.const 0)]))

@@ -2,7 +2,7 @@
 """fuzz_syntax.py: differential fuzz of the syntax extensions (SYNTAX_EXP.md): trivia (comments, docstrings, attributes,
 namespace/section/open/end, private) and `match`.  UNPROVEN test glue.
 Each case is a random program, generated as an AST and rendered twice:
-  NEW = with `match`, random trivia, some hex numerals / `_` digit separators and some CR LF line ends (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
+  NEW = with `match`, random trivia, some hex / binary / octal numerals, `_` digit separators and some CR LF line ends (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
   OLD = trivia stripped, `match` desugared by hand exactly as DsSpec.ds does, compiled by MAIN's B2 / native-ARM compiler.
 Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
@@ -100,8 +100,11 @@ def sep(d, k, lead):   # `_` separators as Lean's takeDigitsFn allows: runs of `
                    for j, c in enumerate(d))
 def rn(e, new, tail, cnt):
     t = e[0]
-    if t == "lit":   # NEW: some literals as hex numerals (0x / 0X, either case) and with `_` separators, the same number token
+    if t == "lit":   # NEW: some literals as hex (0x / 0X, either case), binary, octal numerals and with `_` separators, the same number token
         h = (e[1] * 7 + len(str(e[1]))) % 3
+        if new and e[1] % 7 == 3:   # binary / octal (0b 0B 0o 0O), some with `_`
+            d, pre = (f"{e[1]:b}", "0b" if e[1] % 4 < 2 else "0B") if e[1] % 2 else (f"{e[1]:o}", "0o" if e[1] % 4 < 2 else "0O")
+            return [pre + (sep(d, e[1], True) if e[1] % 3 == 0 else d)]
         if new and h == 0:
             d = f"{e[1]:x}" if e[1] % 4 < 2 else f"{e[1]:X}"
             return [("0x" if e[1] % 2 else "0X") + (sep(d, e[1], True) if e[1] % 5 < 2 else d)]

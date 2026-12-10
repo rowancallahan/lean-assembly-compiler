@@ -136,8 +136,10 @@ def s33 (c : UInt64) : UInt64 :=
   if c < 48 then 16 else if c < 58 then c - 48 else if c < 65 then 16 else if c < 71 then c - 55
   else if c < 97 then 16 else if c < 103 then c - 87 else 16
 
--- the largest a with a * b + (b - 1) or a * b + s38 b below 2^64: (2^64 - 1) / b, and s38 b = (2^64 - 1) % b (b = 16 or 10)
-def s37 (b : UInt64) : UInt64 := if b == 16 then 1152921504606846975 else 1844674407370955161
+-- the largest a with a * b + (b - 1) or a * b + s38 b below 2^64: (2^64 - 1) / b, and s38 b = (2^64 - 1) % b (b = 16, 8, 2 or 10)
+def s37 (b : UInt64) : UInt64 :=
+  if b == 16 then 1152921504606846975 else if b == 8 then 2305843009213693951 else if b == 2 then 9223372036854775807
+  else 1844674407370955161
 
 def s38 (b : UInt64) : UInt64 := if b == 10 then 5 else b - 1
 
@@ -163,12 +165,16 @@ def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
       if rd x i == 95 then s35 n x (i + 1) e a b else s35 n x (i + 1) e (a * b + s33 (rd x i)) b
     else a
 
--- the base of the digit-led word from p to e: 16 (`0x…` / `0X…`, digits from p + 2), 10; 0: not digit-led, or `0_…`
+-- the base of the digit-led word from p to e: 16 (`0x…` / `0X…`), 2 (`0b…` / `0B…`), 8 (`0o…` / `0O…`), digits from p + 2;
+-- 10 otherwise; 0: not digit-led, or `0_…`
 def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
   if s33 (rd x p) < 10 then
     if rd x p == 48 then
       if p + 1 < e then
-        if rd x (p + 1) == 120 then 16 else if rd x (p + 1) == 88 then 16 else if rd x (p + 1) == 95 then 0 else 10
+        if rd x (p + 1) == 120 then 16 else if rd x (p + 1) == 88 then 16
+        else if rd x (p + 1) == 98 then 2 else if rd x (p + 1) == 66 then 2
+        else if rd x (p + 1) == 111 then 8 else if rd x (p + 1) == 79 then 8
+        else if rd x (p + 1) == 95 then 0 else 10
       else 10
     else 10
   else 0

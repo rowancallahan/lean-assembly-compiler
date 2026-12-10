@@ -3,7 +3,7 @@
 whitespace (space, newline, a carriage return before a newline: CR LF line ends) is skipped; the operator table is searched longest-first; a word is a maximal run of
 [A-Za-z0-9_'] (a keyword/prim, an identifier `14 (1,b)* 0`, or, when it starts with a digit, a decimal number
 `5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64, or
-it is a numeral with `_` separators or the hex prefix `0x` / `0X` (`numLit`, Lean's `takeDigitsFn`: same token, value
+it is a numeral with `_` separators or a base prefix `0x` / `0X`, `0b` / `0B`, `0o` / `0O` (`numLit`, Lean's `takeDigitsFn`: same token, value
 `numV` below 2^64)).
 Trivia (no tokens; exp-syntax, Testing/notes/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
@@ -167,10 +167,12 @@ def sepOk (b : Nat) : List UInt8 → Bool → Bool
   | c :: r, nd => if c = 95 then sepOk b r true else isHex c && decide (hexDig c < b) && sepOk b r false
 /-- the exact value of base-`b` digits, `_` skipped (Lean's `decodeNatLitVal?`) -/
 def sepN (b : Nat) (d : List UInt8) : Nat := d.foldl (fun a c => if c = 95 then a else a * b + hexDig c) 0
-/-- the base and the digits of a digit-led word (Lean's `numberFnAux`, `decodeNatLitVal?`): `0x…` / `0X…` is hex, anything
-else decimal; `0_…` is no numeral (Lean: "ill-formed syntax") -/
+/-- the base and the digits of a digit-led word (Lean's `numberFnAux`, `decodeNatLitVal?`): `0x…` / `0X…` is hex,
+`0b…` / `0B…` binary, `0o…` / `0O…` octal, anything else decimal; `0_…` is no numeral (Lean: "ill-formed syntax") -/
 def radix : List UInt8 → Option (Nat × List UInt8)
-  | 48 :: c :: r => if c = 120 ∨ c = 88 then some (16, r) else if c = 95 then none else some (10, 48 :: c :: r)
+  | 48 :: c :: r =>
+    if c = 120 ∨ c = 88 then some (16, r) else if c = 98 ∨ c = 66 then some (2, r)
+    else if c = 111 ∨ c = 79 then some (8, r) else if c = 95 then none else some (10, 48 :: c :: r)
   | w => some (10, w)
 /-- a numeral (Lean's `numberLit`) with `_` separators and/or a base prefix: digits of its base, `_` only before a digit,
 value below 2^64 (as for plain decimals) -/

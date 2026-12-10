@@ -17,7 +17,7 @@ decimal of its value (`5` + 8 little-endian bytes), so the parser, NumSpec typin
 * Proof: Lex2Sound `s33_eq`, `s34_sound`, `s35_eq`, `hexLit_allD`, `op_not48`, `hex_step`, `hex_ok`, the new case of
   `s9_sound` (soundness: what C emits is `Lexes`); `kind_spec` keeps the decimal case (`hexLit_allD`).
 * Narrower than Lean (deliberate): `_` separators (`0x1_0`; done later, §5), values ≥ 2^64 (Lean wraps them for UInt64; nano keeps
-  rejecting ≥ 2^64 numerals, LEAN_RULES M2), binary `0b…` / octal `0o…`.
+  rejecting ≥ 2^64 numerals, LEAN_RULES M2), binary `0b…` / octal `0o…` (done later, §6).
 * Tests: widen_probe.py (8 Lean-valid hex programs: same output as Lean on RV and A64; 4 Lean-rejected forms
   rejected; 3 narrow); fuzz_syntax renders about a third of the literals of NEW programs in hex (code bytes NEW = OLD,
   outputs = Lean's `#eval` through lean_check.py).
@@ -72,3 +72,34 @@ with real Lean before writing the spec.
 * Tests: widen_probe.py +25 probes (12 Lean-valid: same output as Lean on RV, A64 and, with X86=1, native x86-64 through
   N_x86; 10 Lean-rejected: rejected; 2 narrow ≥ 2^64; 1 name); fuzz_syntax renders about a third of NEW literals with
   `_` (decimal) and some hex ones with `_` (code bytes NEW = OLD, outputs = Lean's `#eval`).
+
+## 6. Binary `0b…` / `0B…` and octal `0o…` / `0O…` numerals — DONE (keep_round1_lexsmall, 2026-12-10)
+Lean's `numberFnAux`: after `0`, `b`/`B` reads binary digits, `o`/`O` octal digits, with the same `takeDigitsFn` (at least
+one digit, `_` only before a digit) and `decodeNatLitVal?` (`decodeBinLitAux`, `decodeOctalLitAux`).
+* Spec: two more lines in `radix` (`0b`/`0B` → base 2, `0o`/`0O` → base 8); `sepOk` / `sepN` / `numLit` unchanged (a digit
+  of base `b` is a hex digit with value below `b`).
+* C: `s36` returns 2 / 8 for these prefixes, `s37` has their quotients (2^64 - 1) / 2 and / 8; the loops `s34` / `s35` are
+  the generic ones of §5.
+* Proof: `base_props` and the base hypotheses of `s39_ok` / `s34_sound` now cover 2, 8, 10, 16; `s36_spec` has the two new
+  prefixes (`finP`); `radix_allD` (a digit is none of the prefix letters).
+* Rejected, as Lean: `0b`, `0b2`, `0b12`, `0b1_`, `0b1a`, `0o`, `0o8`, `0o18`, `0o7_`, `0o_`, `00o7`; narrower than Lean:
+  values ≥ 2^64 (`0b1` + 64 zeros, `0o2000000000000000000000`). `b101`, `o17` stay names.
+* Tests: widen_probe.py +24 probes (10 Lean-valid: same output on RV, A64, x86-64; 11 Lean-rejected: rejected; 2 narrow;
+  1 name); fuzz_syntax renders about one literal in seven of NEW programs in binary or octal, some with `_`.
+
+## 7. Trivia commands (`#eval …` lines) — NOT DONE (not lexer-level; keep_round1_lexsmall)
+Asked: skip whitelisted commands that do not change the meaning of the program, e.g. `#eval`. Checked against Lean 4.35:
+* `#eval e` is accepted by Lean only if `e` elaborates and its type can be shown or run: `#eval h 1` with `h` unknown is
+  an error, `#eval g` (a function, no `Repr`) is an error, and a name defined later in the file is unknown at that point.
+  So the validity of the line depends on name resolution and typing of `e` in the scope before it. A lexer skip would make
+  nano accept programs Lean rejects (a GAP in the forbidden direction).
+* The command does not end at the line end: `#eval g⏎  1` continues on the next line (the term ends at the next command
+  keyword), so "skip to the newline" also changes which text belongs to the following definition.
+* `example : T := e` and `open N in` have the same problem (a term to elaborate; `open` changes name resolution).
+
+Doing it soundly means parsing and typing the term with nano's own parser (ParSpec / NumSpec, as a definition whose
+value is dropped) and adding the `Repr`-able type check: parser work, not a lexer widening, so it stays with
+FEATURE_BLOCKERS #23. The Spec / meaning link would not be affected (`#eval` adds no declaration), only acceptance.
+Attribute names beyond `inline` / `reducible` (`specialize`, `noinline`) are lexer-level (`attrNames`, C `s16`), and Lean
+accepts them on the probes tried, but each name needs its own argument that Lean accepts it on every nano definition
+(see the `reducible` finding below); not done here.
