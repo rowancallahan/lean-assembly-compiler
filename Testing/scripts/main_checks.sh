@@ -87,8 +87,8 @@ s_close_e2e() {
   ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
   O="$W/close_e2e.out"
   [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 16 ] || { echo "expected 16 fragment lines"; exit 1; }
-  ! grep -q "emit failed" "$O"
-  ! grep -q "false" "$O"
+  ! grep -q "emit failed" "$O" || exit 1
+  ! grep -q "false" "$O" || exit 1
   [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 16 ]
   grep -q "^pre: .*PreOk true" "$O"
   grep -q "^closePre: .*PreOk true" "$O"
@@ -168,7 +168,7 @@ s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, 
       umulmod_eq upowmod_eq upopcount_eq uclz_eq; do echo "#print axioms NanoLib.$t"; done; } > "$W/AxL.lean"
   lake env lean "$W/AxL.lean" | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" > "$W/axl.txt"
   [ "$(wc -l < "$W/axl.txt")" = 11 ]
-  ! grep -v -E "\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]" "$W/axl.txt"
+  ! grep -v -E "\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]" "$W/axl.txt" || exit 1
   ( cd bridge && lake env lean ../Testing/nano/lib/MathE2E.lean ) | tee "$W/mathe2e.out"
   grep -q "^MathE2E: .* programs, emitXs ok" "$W/mathe2e.out"
   python3 Testing/nano/lib/math_diff.py "$SEED" "${NL:-12}" "$W/ml"
