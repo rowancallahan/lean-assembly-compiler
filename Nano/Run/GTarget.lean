@@ -1,5 +1,5 @@
 /- The GENERAL machine adapter: `JTarget` (Target.lean) without the uniform-block assumptions, for targets whose code
-is not one fixed-size block per J instruction (native AArch64: `natTarget`, NatTarget.lean; x86-64: `x86Target`, Testing/x86/X86K/XTarget.lean).
+is not one fixed-size block per J instruction (native AArch64: NatTarget.lean; x86-64: Testing/x86/X86K/XTarget.lean).
 * `Img`: a program image, supplied per program by the target's `valid`: the machine code BYTES (no word size), the
   byte offset `off pc` of each J instruction (no `blockLen`), and the ANCHOR pcs `vis` (the J pcs at which the machine
   state is related to the J state; a fused template, e.g. `subs; b.cond` for `bgeu; jal`, has J pcs with no machine

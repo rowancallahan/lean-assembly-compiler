@@ -38,7 +38,7 @@ PROOF NOTES (owner rule: semantics, conventions, which lemma covers it):
   * register fields < 31: armReg's image on π's domain is {0..15} ∪ {30}, and scratch is 16/17.
   Addresses (code, data, pc) in the RAM window [0x8000_0000, 0xC000_0000) are the layout's part (`JT.LayOK`), not
   `armOK`'s: no instruction field depends on the window.
-* Per-block lemmas (`armSteps`, one field per J kind): Nano/Run/ArmTarget.lean; notes in Testing/nano/v2self/arm/PROOF_NOTES.md. -/
+* Per-block lemmas (`armSteps`, one field per J kind): ArmTarget.lean; notes: Testing/nano/v2self/arm/PROOF_NOTES.md. -/
 import Nano.Run.Call
 namespace ArmEnc
 open CallProbe
