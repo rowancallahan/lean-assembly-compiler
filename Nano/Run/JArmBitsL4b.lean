@@ -6,24 +6,6 @@ open Proven.Top SimW CallProbe ArmEnc C
 
 /-! ## L1 / L6 -/
 
-theorem jab_l1_words : ∀ ws : Buf, ws.length < 2 ^ 32 → (∀ w ∈ ws, w.toNat < 2 ^ 32) →
-    e68 (len' (ws.flatMap ArmRA.le4)) (ws.flatMap ArmRA.le4) 0 bnew = ws := by
-  intro ws hl hb
-  have := NanoMain.e68_gen ws hb (by omega) (len' (ws.flatMap ArmRA.le4)) 0 bnew (by omega)
-    (by simp only [len', NanoMain.flat_len]; omega)
-  simpa [bnew] using this
-
-theorem jab_l1_len : ∀ ws : Buf, ws.length < 2 ^ 32 → (len (ws.flatMap ArmRA.le4) &&& e_5) = 0 := by
-  intro ws hl
-  apply ArmRA.u64
-  simp only [len, NanoMain.flat_len, e_5, UInt64.toNat_and, Nat.toUInt64_eq, UInt64.toNat_ofNat', UInt64.reduceToNat,
-    ArmRA.and3]
-  omega
-
-theorem jab_l6_bytes : ∀ (k : Nat) (c : List UInt8) (w : Buf), w.length ≤ k → w.length < 2 ^ 32 →
-    e49 k c w 0 [] = w.flatMap ArmRA.le4 := by
-  intro k c w hk hl
-  rw [NanoMain.e49_wordBytes c w k (by omega) hk, NanoMain.le4_wordBytes]
 
 /-! ## the word builders -/
 

@@ -246,6 +246,22 @@ theorem core0 (j : J) (hj : JOK j) :
     · simp only [gA, jk, jA]; jred; exact x4 q3
     · simp only [gB, jk, jB]; jred; exact x5 q4
     · simp only [gC, jk, jC]; jred; rw [a8]; exact x13 (by omega) (by omega)
+  | blt a b o =>
+    have hV := CjU.V_blt _ _ _ g
+    obtain ⟨h1, h2, h3⟩ := g
+    unfold CjU.VB at hV
+    generalize hv : encG _ = v at hV ⊢
+    obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
+    have a1 : e1 v = 99 := x1 (r := 99) q0
+    have a3 : e3 v = 4 := x3 (r := 4) q2
+    have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
+    have k0 : e25o v = 0 := by
+      simp only [e25o, a1, a3, a8, and3_e]; jred
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · simp only [k0, jk]
+    · simp only [jk, jA, hv, gA]; jred; rfl
+    · simp only [jk, jB, gB]; jred; exact x4 q3
+    · simp only [jk, jC, gC]; jred
   | bgeu a b o =>
     have hV := CjU.V_bgeu _ _ _ g
     obtain ⟨h1, h2, h3⟩ := g

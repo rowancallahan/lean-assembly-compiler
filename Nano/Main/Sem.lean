@@ -1,8 +1,9 @@
 /- Nano/Main/Sem: the machine-independent half of the end-to-end statement (split out of Main.lean):
-the driver `mC`, the meaning `Sem` of a resolved program (word level, buffer capacity κ, `κC`), the stage hypotheses
+the driver `mC` (the meaning `Sem` of a resolved program and `κC` are in Nano/Main/SemCore.lean), the stage hypotheses
 `ParStage`/`LinearK`/`BndP`/`OwnStage`/`BndStage`, and the lexer/driver facts.  No machine model here; the RV64
 contract (`Outcome`, `ImplementsCW`, `GenStage`, `compiler_correct`) stays in Main.lean.-/
 import Nano.Lexer.Lex2Sound
+import Nano.Lexer.Lay
 import Nano.Parser.Par1
 import Nano.Lexer.Dsg
 import Nano.Codegen.Gen
@@ -12,130 +13,24 @@ import Nano.Parser.ParInv
 import Nano.Lexer.MainTokWF
 import Nano.Parser.ParSerLen
 import Nano.Parser.NumC
+import Nano.Main.SemCore
 
 namespace NanoMain
 open ParSpec
 
-/-- C's driver, verbatim from `Testing/nano/v2self/build_self_S.py` (not in `C/Main.lean`, which holds the old chain) -/
-def mC (x : List UInt8) : List UInt8 := C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))
+/-- C's driver, verbatim from `Testing/nano/v2self/build_self_S.py` (not in `C/Main.lean`, which holds the old chain):
+the layout check `l10` (Nano/Lexer/Lay.lean, `= LaySpec.layOk`), then the front end and Gen -/
+def mC (x : List UInt8) : List UInt8 :=
+  if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 
-/-! ## the meaning of a resolved program -/
+/-- an accepted text passed the layout check, and `mC` is the front end and Gen on it -/
+theorem mC_ne {x : List UInt8} (h : mC x ≠ []) :
+    C.l10 x = 1 ∧ mC x = C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by
+  unfold mC at *
+  by_cases e : (C.l10 x == 1) = true
+  · rw [if_pos e] at *; exact ⟨beq_iff_eq.1 e, rfl⟩
+  · rw [if_neg e] at h; exact absurd rfl h
 
-/-- a slot value: a word, or a buffer (`Buf`, and `List UInt8` other than the input, as words; `put` pushes the word,
-the final output keeps the low byte, like Lean's `put` = push `b.toUInt8`) -/
-inductive W | w (x : UInt64) | b (l : List UInt64)
-  deriving DecidableEq, Repr
-
-/-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −2), or the AST is ill-formed
-(never for a parsed program; see `NANO_V2_MAIN.md`) -/
-inductive Stop | cap | stuck
-  deriving DecidableEq, Repr
-
-/-- a node's result: a value (`inl`, flat words) or a CONTINUE payload (`inr`) -/
-abbrev Out := Except Stop (List W ⊕ List W)
-
-structure Ctx where
-  inp : List UInt8
-  κ : Nat
-  /-- meanings of the defs before the current one -/
-  defs : List (List W → Except Stop (List W))
-
-def setSlots (env : List W) (k : Nat) (vs : List W) : Except Stop (List W) :=
-  if k + vs.length ≤ env.length then .ok (env.take k ++ vs ++ env.drop (k + vs.length)) else .error .stuck
-
-def binop (op : Nat) (a b : UInt64) : Except Stop UInt64 :=
-  match op with
-  | 1 => .ok (a + b) | 2 => .ok (a - b) | 3 => .ok (a * b) | 4 => .ok (a &&& b) | 5 => .ok (a ||| b)
-  | 6 => .ok (a <<< b) | 7 => .ok (a >>> b) | 8 => .ok (a ^^^ b) | _ => .error .stuck
-
-def push (κ : Nat) (l : List UInt64) (v : UInt64) : Except Stop (List W) :=
-  if l.length < κ then .ok [.b (l ++ [v])] else .error .cap
-
-/-- prims (Gen's numbering); arguments flat, the input argument already dropped -/
-def prim (cx : Ctx) (p : Nat) (as : List W) : Except Stop (List W) :=
-  match p, as with
-  | 1, [] => .ok [.w cx.inp.length.toUInt64]
-  | 2, [.w i] => .ok [.w (cx.inp.getD i.toNat 0).toUInt64]
-  | 3, [] => .ok [.w cx.inp.length.toUInt64]
-  | 4, [.b o, .w v] => push cx.κ o v
-  | 5, [] => .ok [.b []]
-  | 6, [.b l] => .ok [.w l.length.toUInt64]
-  | 7, [.b l, .w i] => .ok [.w (l.getD i.toNat 0)]
-  | 8, [.b l, .w i, .w v] => .ok [.b (l.set i.toNat v)]
-  | 9, [.b l, .w v] => push cx.κ l v
-  | _, _ => .error .stuck
-
-def val (r : Out) : Except Stop (List W) :=
-  match r with | .ok (.inl v) => .ok v | .ok (.inr _) => .error .stuck | .error e => .error e
-
-/-- the fuel loop: zero arm at fuel 0, else the step arm with slot 0 = fuel − 1; a CONTINUE writes slots 1.. -/
-def loopRun (fz fs : List W → Out) : Nat → List W → Except Stop (List W)
-  | 0, env => val (fz env)
-  | n + 1, env => do
-    let env1 ← setSlots env 0 [.w (UInt64.ofNat n)]
-    match ← fs env1 with
-    | .inl v => pure v
-    | .inr st => loopRun fz fs n (← setSlots env1 1 st)
-
-mutual
-def ev (cx : Ctx) : Nd → List W → Out
-  | .const v, _ => .ok (.inl [.w v])
-  | .loc s w, env => if s + w ≤ env.length then .ok (.inl ((env.drop s).take w)) else .error .stuck
-  | .bin op a b, env => do
-    match ← val (ev cx a env), ← val (ev cx b env) with
-    | [.w x], [.w y] => return .inl [.w (← binop op x y)]
-    | _, _ => .error .stuck
-  | .ite c a b t e, env => do
-    match ← val (ev cx a env), ← val (ev cx b env) with
-    | [.w x], [.w y] =>
-      if c = 1 then (if x = y then ev cx t env else ev cx e env)
-      else if c = 2 then (if x < y then ev cx t env else ev cx e env)
-      else .error .stuck
-    | _, _ => .error .stuck
-  | .letE s w v b, env => do
-    let x ← val (ev cx v env)
-    if x.length = w then ev cx b (← setSlots env s x) else .error .stuck
-  | .pair cs, env => return .inl (← evL cx cs env)
-  | .call i as, env => do
-    let xs ← evL cx as env
-    match cx.defs[i]? with
-    | some f => return .inl (← f xs)
-    | none => .error .stuck
-  | .prim p as, env => do return .inl (← prim cx p (← evL cx as env))
-  | .loop z s, env =>
-    match env with
-    | .w n :: _ => return .inl (← loopRun (fun e => ev cx z e) (fun e => ev cx s e) n.toNat env)
-    | _ => .error .stuck
-  | .cont e, env => do return .inr (← val (ev cx e env))
-def evL (cx : Ctx) : List Nd → List W → Except Stop (List W)
-  | [], _ => .ok []
-  | n :: r, env => do return (← val (ev cx n env)) ++ (← evL cx r env)
-end
-
-/-- one def's meaning, given the meanings of the earlier defs -/
-def defMean (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) :
-    List W → Except Stop (List W) := fun ps =>
-  if ps.length = d.npw ∧ d.npw ≤ d.nslots then do
-    let v ← val (ev ⟨inp, κ, ms⟩ d.body (ps ++ List.replicate (d.nslots - d.npw) (.w 0)))
-    if v.length = d.nres then pure v else .error .stuck
-  else .error .stuck
-
-def means (inp : List UInt8) (κ : Nat) : List (List W → Except Stop (List W)) → List DefA → List (List W → Except Stop (List W))
-  | ms, [] => ms
-  | ms, d :: r => means inp κ (ms ++ [defMean inp κ ms d]) r
-
-/-- **the meaning of a program** on input `inp`: main (the last def, no parameters) returns the output buffer;
-its words' low bytes are the output -/
-def Sem (κ : Nat) (p : List DefA) (inp : List UInt8) : Except Stop (List UInt8) :=
-  match (means inp κ [] p).getLast? with
-  | some f => match f [] with
-    | .ok [.b l] => .ok (l.map UInt64.toUInt8)
-    | .ok _ => .error .stuck
-    | .error e => .error e
-  | none => .error .stuck
-
-/-- Gen's buffer capacity (`C.g_999`) -/
-def κC : Nat := 2097152
 
 /-! ## the stage hypotheses -/
 
@@ -292,9 +187,12 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
       have hc : ∀ hc : LexSpec.isW c = true, ((c :: rr).takeWhile LexSpec.isW).length ≥ 1 := by
         intro hc; simp [hc]
       split at h
-      · split at h
-        · cases h; have := hc (isD_isW c ‹_›); simp [LexSpec.le8]; omega
-        · cases h
+      · rename_i hd
+        split at h
+        · cases h; have := hc (isD_isW c hd); simp [LexSpec.le8]; omega
+        · split at h
+          · cases h; have := hc (isD_isW c hd); simp [LexSpec.le8]; omega
+          · cases h
       · split at h
         · have := hc ‹_›
           split at h

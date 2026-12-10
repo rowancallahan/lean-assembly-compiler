@@ -29,6 +29,7 @@ def ROp.eval : ROp → UInt64 → UInt64 → UInt64
   | .add, a, b => a + b | .sub, a, b => a - b | .mul, a, b => a * b | .and, a, b => a &&& b
   | .or, a, b => a ||| b | .xor, a, b => a ^^^ b | .sll, a, b => a <<< (b % 64) | .srl, a, b => a >>> (b % 64)
   | .sltu, a, b => if a < b then 1 else 0
+  | .divu, a, b => if b = 0 then 0 - 1 else a / b | .remu, a, b => a % b
 def IOp.eval : IOp → UInt64 → Int → UInt64
   | .addi, a, i => a + UInt64.ofInt i | .ori, a, i => a ||| UInt64.ofInt i | .andi, a, i => a &&& UInt64.ofInt i
   | .xori, a, i => a ^^^ UInt64.ofInt i | .slli, a, i => a <<< (UInt64.ofNat (i.toNat % 64))
@@ -88,15 +89,5 @@ inductive SC.Ex (c : Cfg) : SC → St → Res → Prop
   | loopH {test dec z body s s1 s2 s3 r} : runL c test s = some s1 → s1.get 5 ≠ 0 → runL c dec s1 = some s2 →
       SC.Ex c body s2 (.jmp .head s3) → SC.Ex c (.loop test dec z body) s3 r →
       SC.Ex c (.loop test dec z body) s r
-
-theorem runL_append (c : Cfg) (l₁ l₂ : List I) (s : St) :
-    runL c (l₁ ++ l₂) s = (runL c l₁ s).bind (runL c l₂) := by
-  induction l₁ generalizing s with
-  | nil => rfl
-  | cons i l ih =>
-    simp only [List.cons_append, runL]
-    cases i.run c s with
-    | none => rfl
-    | some s' => exact ih s'
 
 end Nano.V2B

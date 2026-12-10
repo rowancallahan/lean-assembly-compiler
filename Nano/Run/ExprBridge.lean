@@ -21,12 +21,13 @@ def GoodW : J → Prop
   | .bltu a b o => a < 32 ∧ b < 32 ∧ o = 2
   | .jal rd _ => rd < 32
   | .jalr rd rs => rd = 0 ∧ rs < 32
-  | .alu op rd a b => rd < 32 ∧ a < 32 ∧ b < 32 ∧ 1 ≤ op ∧ op ≤ 8
+  | .alu op rd a b => rd < 32 ∧ a < 32 ∧ b < 32 ∧ OpTab.OpOk op
   | .slli rd rs sh => rd < 32 ∧ rs < 32 ∧ sh < 64
   | .lbu rd rs off => rd < 32 ∧ rs < 32 ∧ -2048 ≤ off ∧ off < 2048
   | .srli _ _ _ => False
   | .bne _ _ _ => False
   | .sb _ _ _ => False
+  | .blt a b o => a < 32 ∧ b < 32 ∧ o = 2
 
 theorem encG_addi (rd rs : Nat) (imm : Int) (h : GoodW (.addi rd rs imm)) :
     (encG (.addi rd rs imm)).toNat = SimW.encJ (.addi rd rs imm) := by
@@ -77,6 +78,16 @@ theorem encG_bltu (a b : Nat) (o : Int) (h : GoodW (.bltu a b o)) :
   have : sI 8 = 8 := by decide
   rw [this]
 
+/-- the signed branch (A2'): `g4 4` is `encBt 4` -/
+theorem encG_blt (a b : Nat) (o : Int) (h : GoodW (.blt a b o)) :
+    (encG (.blt a b o)).toNat = SimW.encJ (.blt a b o) := by
+  obtain ⟨h1, h2, rfl⟩ := h
+  simp only [encG, SimW.encJ]
+  rw [g4_enc _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
+    toU_toNat _ (by omega), toU_toNat _ (by omega), iu8]
+  have : sI 8 = 8 := by decide
+  rw [this]; rfl
+
 theorem iu_ofInt (z : Int) : iu z = UInt64.ofInt z := by
   apply UInt64.toNat.inj; rw [iu_toNat]; unfold UInt64.ofInt; rw [UInt64.toNat_ofNat']
   have h1 : (0 : Int) ≤ z % 2 ^ 64 := Int.emod_nonneg _ (by decide)
@@ -98,12 +109,10 @@ theorem encG_alu (op rd a b : Nat) (h : GoodW (.alu op rd a b)) :
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   simp only [encG, SimW.encJ]
   have hF : (aluF op).1.toNat < 128 ∧ (aluF op).2.toNat < 8 := by
-    rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp [aluF] <;> decide
+    op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;> simp [aluF] <;> decide
   rw [g1_enc _ _ _ _ _ hF.1 hF.2 (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2)
     (by rw [toU_toNat _ (by omega)]; exact h3), toU_toNat _ (by omega), toU_toNat _ (by omega), toU_toNat _ (by omega)]
-  rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [aluF, SimW.ropOf, I.enc] <;> rfl
+  op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;> simp [aluF, SimW.ropOf, I.enc] <;> rfl
 
 theorem encG_slli (rd rs sh : Nat) (h : GoodW (.slli rd rs sh)) :
     (encG (.slli rd rs sh)).toNat = SimW.encJ (.slli rd rs sh) := by
@@ -140,5 +149,6 @@ theorem encG_encJ (i : J) (h : GoodW i) : (encG i).toNat = SimW.encJ i := by
   | srli _ _ _ => exact h.elim
   | bne _ _ _ => exact h.elim
   | sb _ _ _ => exact h.elim
+  | blt a b o => exact encG_blt _ _ _ h
 
 end CallProbe

@@ -11,13 +11,6 @@ open CallProbe C GenRef ParSpec
 def dD (ds : List DefA) (k : Nat) : List (UInt64 × UInt64) :=
   (ds.take k).map fun d => (d.npw.toUInt64, d.nres.toUInt64)
 
-theorem dD_len (ds : List DefA) (k : Nat) (hk : k ≤ ds.length) : (dD ds k).length = k := by
-  simp [dD]; omega
-
-theorem dD_get (ds : List DefA) (k n : Nat) (hn : n < k) (hk : k ≤ ds.length) :
-    (dD ds k).getD n (0, 0) = ((dA ds n).npw.toUInt64, (dA ds n).nres.toUInt64) := by
-  simp [dD, dA, List.getD_eq_getElem?_getD, List.getElem?_take, hn]
-  rw [List.getElem?_eq_getElem (by omega)]; simp
 
 theorem dD_succ (ds : List DefA) (k : Nat) (hk : k < ds.length) :
     dD ds (k + 1) = dD ds k ++ [((dA ds k).npw.toUInt64, (dA ds k).nres.toUInt64)] := by
@@ -142,13 +135,6 @@ theorem dD_get' (ds : List DefA) (k n : Nat) (hn : n < (dD ds k).length) :
   simp only [dD, List.length_map, List.length_take] at hn
   simp [dD, dA, List.getD_eq_getElem?_getD, List.getElem?_take, show n < k by omega]
   rw [List.getElem?_eq_getElem (by omega)]; simp
-
-theorem h251_dA {ds : List DefA} (h : ∀ d ∈ ds, d.npw < 251 ∧ d.nres < 251) (k : Nat) :
-    (dA ds k).npw < 251 ∧ (dA ds k).nres < 251 := by
-  unfold dA
-  rcases Nat.lt_or_ge k ds.length with hk | hk
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]; exact h _ (List.getElem_mem hk)
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hk]; simp
 
 theorem mem_ser_le : ∀ {ds : List DefA} {d : DefA}, d ∈ ds → d.ser.length ≤ (ds.flatMap DefA.ser).length
   | [], _, h => by simp at h

@@ -41,7 +41,7 @@ mutual
 theorem rd_known {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → ∀ k, Templates.rd e k → ∃ kd, Γ[k]? = some (some kd)
   | _, _, _, _, .const, k, h => by simp [Templates.rd] at h
   | _, _, _, _, .loc hk, k, h => by simp only [Templates.rd] at h; exact known_get hk k h.1 h.2
-  | _, _, _, _, .bin _ _ ha hb, k, h => by
+  | _, _, _, _, .bin _ ha hb, k, h => by
     simp only [Templates.rd] at h; rcases h with h | h; exact rd_known ha k h; exact rd_known hb k h
   | _, _, _, _, .ite _ ha hb ht he, k, h => by
     simp only [Templates.rd] at h
@@ -71,7 +71,7 @@ mutual
 theorem wr_fresh {D : List Sig} (p : Nat) : ∀ {Γ S e ks}, TyN D Γ S e ks → ∀ k, wr p e k → Γ[k]? = some none
   | _, _, _, _, .const, k, h => by simp [wr] at h
   | _, _, _, _, .loc _, k, h => by simp [wr] at h
-  | _, _, _, _, .bin _ _ ha hb, k, h => by
+  | _, _, _, _, .bin _ ha hb, k, h => by
     simp only [wr] at h; rcases h with h | h; exact wr_fresh p ha k h; exact wr_fresh p hb k h
   | _, _, _, _, .ite _ ha hb ht he, k, h => by
     simp only [wr] at h
@@ -118,7 +118,7 @@ theorem wd_ok {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ 
   | _, _, _, _, .const, _ => by simp [wd, wdT]
   | _, _, _, _, .loc hk, _ => by
     have := congrArg List.length hk.2; have := hk.1; simp at *; simp [wd, wdT]; omega
-  | _, _, _, _, .bin _ _ _ _, _ => by simp [wd, wdT]
+  | _, _, _, _, .bin _ _ _, _ => by simp [wd, wdT]
   | _, _, _, _, .ite _ _ _ ht _, hS => by
     have := wd_ok hK ht hS; simp only [wd, wdT]; exact this
   | _, _, _, _, .letE _ _ _ _ hb, hS => by
@@ -137,7 +137,7 @@ mutual
 theorem okV {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S e ks → S = none → Γ.length = K.nl → OkV K e
   | _, _, _, _, .const, _, _ => by simp [OkV]
   | _, _, _, _, .loc hk, _, hl => by simp only [OkV]; have := hk.1; omega
-  | _, _, _, _, .bin h1 h2 ha hb, hS, hl => by
+  | _, _, _, _, .bin h1 ha hb, hS, hl => by
     simp only [OkV]
     exact ⟨okV hK ha rfl hl, okV hK hb rfl hl, (wd_ok hK ha rfl).1, (wd_ok hK hb rfl).1, rw_disj K.p hb ha⟩
   | _, _, _, _, .ite _ ha hb ht he, hS, hl => by
@@ -178,8 +178,8 @@ theorem okT {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S 
     have h : TyN D Γ none (.const v) [.w] := .const; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .loc hk, hl, _ => by
     have h := TyN.loc (D := D) (S := none) hk; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
-  | _, _, _, _, .bin h1 h2 ha hb, hl, _ => by
-    have h := TyN.bin (S := none) h1 h2 ha hb; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
+  | _, _, _, _, .bin h1 ha hb, hl, _ => by
+    have h := TyN.bin (S := none) h1 ha hb; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .pair hl', hl, _ => by
     have h := TyN.pair (S := none) hl'; simp only [OkT]; exact ⟨okV hK h rfl hl, (wd_ok hK h rfl).1⟩
   | _, _, _, _, .call hl' hd, hl, _ => by
@@ -252,14 +252,14 @@ theorem okBody {K : SC} {D : List Sig} (hK : KD K D) {ps : List Kd} {m : Nat} {e
 /-- **E's side conditions for every def of a parsed program**: at def `i`'s frame (`K.p` = npw, `K.nl` = nslots, the
 callees = the earlier defs, `K.q` = nres), the body satisfies `OkV` and has width `nres`; also `npw ≤ nslots`. -/
 theorem parsed_ok {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (i : Nat) (d : DefA) (hd : p[i]? = some d)
-    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i) (hq : K.q = d.nres)
-    (hc : ∀ j < i, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
+    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i + 1) (hq : K.q = d.nres)
+    (hc : ∀ j < i + 1, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
     OkV K d.body ∧ wd K d.body = d.nres ∧ d.npw ≤ d.nslots := by
   obtain ⟨sigs, hl, ht, -⟩ := refParse_ty h
   have hil : i < sigs.length := by rw [hl]; exact (List.getElem?_eq_some_iff.1 hd).1
   obtain ⟨sg, hsg⟩ : ∃ sg, sigs[i]? = some sg := ⟨_, List.getElem?_eq_getElem hil⟩
   obtain ⟨h1, h2, h3, h4⟩ := ht i d sg hd hsg
-  have hK : KD K (sigs.take i) := by
+  have hK : KD K (sigs.take (i + 1)) := by
     intro j sgj hj
     rw [List.getElem?_take] at hj
     split at hj
@@ -272,18 +272,6 @@ theorem parsed_ok {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (i
     · cases hj
   obtain ⟨o1, o2⟩ := okBody hK h4 (by rw [hp, h1]) (by rw [hn, ← h1]; omega) (by rw [hq, h3])
   exact ⟨o1, by rw [o2, h3], h2⟩
-
-/-- the last def of a parsed program is main: no parameters, one result word -/
-theorem parsed_main {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) :
-    ∃ d, p.getLast? = some d ∧ d.npw = 0 ∧ d.nres = 1 := by
-  obtain ⟨sigs, hl, ht, hm⟩ := refParse_ty h
-  have hne : sigs ≠ [] := by intro e; simp [e] at hm
-  have hpl : 0 < p.length := by rw [← hl]; exact List.length_pos_iff.2 hne
-  rw [List.getLast?_eq_getElem?] at hm ⊢
-  have hi : p.length - 1 < p.length := by omega
-  refine ⟨_, List.getElem?_eq_getElem hi, ?_⟩
-  obtain ⟨h1, -, h3, -⟩ := ht _ _ _ (List.getElem?_eq_getElem hi) (by rw [hl] at hm; exact hm)
-  simp at h1 h3; exact ⟨h1, h3.symm⟩
 
 /-! ## E's scoping form `ScV` (NdWidth) and reads ⊆ parameters -/
 
@@ -343,8 +331,8 @@ theorem rd_body {D : List Sig} {ps : List Kd} {m : Nat} {e : Nd} {ks : List Kd}
 
 /-- **the parser's per-def facts for E's `gen_top`**: scoping `ScV`, reads ⊆ parameters, npw ≤ nslots (plus `OkV`) -/
 theorem parsed_sc {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (i : Nat) (d : DefA) (hd : p[i]? = some d)
-    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i) (hq : K.q = d.nres)
-    (hc : ∀ j < i, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
+    (K : SC) (hp : K.p = d.npw) (hn : K.nl = d.nslots) (hi : K.nd = i + 1) (hq : K.q = d.nres)
+    (hc : ∀ j < i + 1, ∀ dj, p[j]? = some dj → K.npwOf j = dj.npw ∧ K.nresOf j = dj.nres) :
     ScV K d.body ∧ (∀ j, Templates.rd d.body j → j < d.npw) ∧ d.npw ≤ d.nslots := by
   obtain ⟨o1, -, o3⟩ := parsed_ok h i d hd K hp hn hi hq hc
   refine ⟨sc_of_okV K _ o1, ?_, o3⟩

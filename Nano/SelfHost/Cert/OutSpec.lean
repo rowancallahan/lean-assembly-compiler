@@ -5,6 +5,7 @@ import Nano.Codegen.Gen
 import Nano.Ownership.Own
 import Nano.Parser.Par1
 import Nano.Lexer.Lex2
+import Nano.Lexer.Lay
 import Nano.Lexer.Dsg
 import Nano.Parser.NumC
 
@@ -31,10 +32,11 @@ def g42 (c : List UInt8) (x : Buf) (u : UInt64) : Buf :=
 
 def g41 (c : List UInt8) (x : Buf) : Buf := g42 c x C.g_999
 
-def m (x : List UInt8) : Buf := g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))
+def m (x : List UInt8) : Buf := if C.l10 x == 1 then g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else bnew
 
 /-- the driver of `build_self_S.py` as a Lean function -/
-def mLean (x : List UInt8) : List UInt8 := C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))
+def mLean (x : List UInt8) : List UInt8 :=
+  if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 
 theorem g40_map : ∀ (n : Nat) (c : List UInt8) (w : Buf) (i : UInt64) (o : Buf),
     (g40 n c w i o).map UInt64.toUInt8 = C.g40 n c w i (o.map UInt64.toUInt8)
@@ -74,6 +76,9 @@ theorem g42_map (c : List UInt8) (x : Buf) (u : UInt64) : (g42 c x u).map UInt64
   · simp only [h1]; rfl
 
 theorem m_map (x : List UInt8) : (m x).map UInt64.toUInt8 = mLean x := by
-  unfold m mLean g41 C.g41; exact g42_map _ _ _
+  unfold m mLean
+  by_cases e : (C.l10 x == 1) = true
+  · simp only [e, if_true]; unfold g41 C.g41; exact g42_map _ _ _
+  · simp only [e, Bool.false_eq_true, if_false]; rfl
 
 end Cert.Sh

@@ -35,10 +35,8 @@ def bc (c : Nat) (f : Int) : Nat := 0x54000000 + mo f 19 * 2^5 + c
 def cbz (t : Nat) (f : Int) : Nat := 0xB4000000 + mo f 19 * 2^5 + t
 def brR (n : Nat) : Nat := 0xD61F0000 + n * 2^5
 def PAD : Nat := addi 16 16 0
-def aluC (op : Nat) : Nat :=
-  match op with
-  | 1 => 0x8B000000 | 2 => 0xCB000000 | 3 => 0x9B004400 | 4 => 0x8A000000 | 5 => 0xAA000000
-  | 6 => 0x9AC02000 | 7 => 0x9AC02400 | _ => 0xCA000000
+/-- the register ALU word: the operator table's `arm` column (Nano/Base/OpTab), `eor` without one -/
+def aluC (op : Nat) : Nat := (OpTab.row op).arm.getD 0xCA000000
 /-- x16 := x[rs] + f (rs ≠ x0) -/
 def addr16 (rs : Nat) (f : Int) : Nat := if f < 0 then subi 16 (pi rs) f.natAbs else addi 16 (pi rs) f.toNat
 def pad4 (l : List Nat) : List Nat := l ++ List.replicate (4 - l.length) PAD
@@ -79,6 +77,8 @@ def body : J → List Nat
   | .bgeu a b o => compBr 2 a b o
   | .jal rd o => if rd = 0 then [bB (4 * o)] else [PAD, PAD, PAD, blB (4 * o - 3)]
   | .jalr _ rs => [brR (pi rs)]
+  /- signed (A2'): cond LT = 11; not in `validJ` yet -/
+  | .blt a b o => compBr 11 a b o
 
 def blockJ (j : J) : List Nat := pad4 (body j)
 
@@ -97,6 +97,8 @@ def validJ (n pc : Nat) : J → Prop
     rdOK a ∧ rdOK b ∧ 0 ≤ (pc : Int) + o ∧ (pc : Int) + o < n ∧ -65535 ≤ o ∧ o ≤ 65535
   | .jal rd o => (rd = 0 ∨ rd = 1) ∧ 0 ≤ (pc : Int) + o ∧ (pc : Int) + o < n ∧ -2 ^ 23 < o ∧ o < 2 ^ 23   -- b/bl imm26 reach (rv2arm c3)
   | .jalr rd rs => rd = 0 ∧ rs ≠ 0 ∧ pi rs < 31
+  /- A2' interim: rejected until the DeepMind N/V-flag proofs exist (same as `ArmEnc.armOK`) -/
+  | .blt _ _ _ => False
 
 /-- the J step's memory accesses hit D (8-byte: the cell itself; byte: its cell), and a `jalr` target is a block.
 Also no wrap (the no-wrap part of `JLay.SafeX`): J's `ea` clamps `x[rs] + imm` with `Int.toNat`, while the A64

@@ -40,8 +40,14 @@ theorem nmid_of_rel {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {p : Nat 
     (hq : I.off p.1 % 2 ^ 64 = 4 * q) :
     NMid X W K A s0 (mview s p.2) q s ∧ Agree (I.dead p.1) (mview s p.2) p.2 := by
   have hlen : I.code.length = 4 * A.length := by rw [hI, wordBytes_len]
-  refine ⟨⟨hR.cfg, by rw [← hq, ← ofNat_offmod]; exact hR.pc, ?_, by simp [mview], fun j h0 h32 => by simp [mview, h0, h32],
-    hR.keep, hR.w, hR.bw, hR.fr, hlen ▸ hl, (show PermOK X W K (4 * A.length) s by rw [← hlen]; exact hR.inv)⟩, ⟨fun j h0 h32 hd => ?_, rfl, hR.x0⟩⟩
+  refine ⟨{ toObsRel := ⟨⟨hR.w, hR.bw, hR.fr⟩, (by simp [mview]), hR.keep⟩
+            cfg := hR.cfg
+            pc := (by rw [← hq, ← ofNat_offmod]; exact hR.pc)
+            code := ?_
+            x := fun j h0 h32 => (by simp [mview, h0, h32])
+            lay := hlen ▸ hl
+            pm := (show PermOK X W K (4 * A.length) s by rw [← hlen]; exact hR.inv) },
+    ⟨fun j h0 h32 hd => ?_, rfl, hR.x0⟩⟩
   · intro i hi k hk
     have hlt : 4 * i + k < I.code.length := by omega
     have : (M.observe s).memory (UInt64.ofNat (K.base + (4 * i + k))) = some I.code[4 * i + k] := hR.code (4 * i + k) hlt
@@ -116,13 +122,13 @@ theorem mr_iff {r : Nat} : NTm.mr r = true ↔ mapped r = true ∧ r ≠ 0 := by
 theorem asim_alu (S : A64SemN M X W) {op d x y : Nat} (hok : (NTm.alu op d x y).ok = true) :
     ASim M X W (NTm.alu op d x y) := by
   intro K C A s0 s v st z n π q h D hJ hA hB hL hM hag hrd hb hft hlo htg hlk hrun hz
-  simp only [NTm.ok, Bool.and_eq_true, mr_iff] at hok
-  obtain ⟨⟨⟨hd, hd0⟩, hx, hx0⟩, hy, hy0⟩ := hok
+  simp only [NTm.ok, Bool.and_eq_true, mr_iff, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨⟨hd, hd0⟩, hx, hx0⟩, hy, hy0⟩, h10'⟩ := hok
   have c0 : C[q]? = some (.alu op d x y) := by simpa [NTm.j] using hJ 0 (by simp [NTm.j])
   cases hrun with
   | head hS hs hrest =>
   simp only [SafeX, c0] at hS
-  obtain ⟨-, -, -, ⟨h1, h2⟩, -⟩ := hS
+  obtain ⟨-, -, -, ⟨h1, -⟩, -⟩ := hS
   simp only [CallProbe.step, c0, Option.some.injEq] at hs; subst hs
   have vx : v.x x = st.x x := hag.x x (by omega) (mapped_lt hx) (fun hD => by simpa [NTm.reads] using hrd x hD)
   have vy : v.x y = st.x y := hag.x y (by omega) (mapped_lt hy) (fun hD => by simpa [NTm.reads] using hrd y hD)
@@ -141,9 +147,19 @@ theorem asim_alu (S : A64SemN M X W) {op d x y : Nat} (hok : (NTm.alu op d x y).
       simpa [NTm.a] using hA 1 (by simp [NTm.alen, NTm.a])
     obtain ⟨s', r, N⟩ := n_mul S hM hB a0 a1 hd hd0 hx hx0 hy hy0
     exact hfin r (by simpa [NTm.alen, NTm.a] using N)
+  by_cases h9 : op = 9
+  · subst h9
+    obtain ⟨s', r, N⟩ := n_div S hM hB (by simpa [NTm.a] using hA 0 (by simp [NTm.alen, NTm.a])) (by simpa [NTm.a] using hA 1 (by simp [NTm.alen, NTm.a]))
+      (by simpa [NTm.a] using hA 2 (by simp [NTm.alen, NTm.a])) (by simpa [NTm.a] using hA 3 (by simp [NTm.alen, NTm.a])) hd hd0 hx hx0 hy hy0
+    exact hfin r (by simpa [NTm.alen, NTm.a] using N)
+  by_cases h10 : op = 10
+  · subst h10
+    obtain ⟨s', r, N⟩ := n_rem S hM hB (by simpa [NTm.a] using hA 0 (by simp [NTm.alen, NTm.a])) (by simpa [NTm.a] using hA 1 (by simp [NTm.alen, NTm.a]))
+      (by simpa [NTm.a] using hA 2 (by simp [NTm.alen, NTm.a])) (by simpa [NTm.a] using hA 3 (by simp [NTm.alen, NTm.a])) hd hd0 hx hx0 hy hy0
+    exact hfin r (by simpa [NTm.alen, NTm.a] using N)
   · have a0 : A[h]? = some (ArmEnc.rr (ArmEnc.aluC op) (armReg d) (armReg x) (armReg y)) := by
-      simpa [NTm.a, h3] using hA 0 (by simp [NTm.alen, NTm.a, h3])
-    obtain ⟨s', r, N⟩ := n_alu S hM hB a0 h1 h2 h3 hd hd0 hx hx0 hy hy0
-    exact hfin r (by simpa [NTm.alen, NTm.a, h3] using N)
+      simpa [NTm.a, h3, h9, h10] using hA 0 (by simp [NTm.alen, NTm.a, h3, h9, h10])
+    obtain ⟨s', r, N⟩ := n_alu S hM hB a0 h1 (by omega) h3 hd hd0 hx hx0 hy hy0
+    exact hfin r (by simpa [NTm.alen, NTm.a, h3, h9, h10] using N)
 
 end JT

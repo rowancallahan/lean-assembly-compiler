@@ -34,11 +34,10 @@ theorem F_movn (t : Arm64.State) (d i h : Nat) (hc : armDM.configured t) (hp : J
     (hd : d < 31) (hi : i < 2 ^ 16) (hh : h < 4)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.movn d i h)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d (JT.movnV i h)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.movn] at hA
+  afetch ArmEnc.movn
   have := dm_movn (by mask32) (by fldt) hA
-  rw [show ((wd (0x92800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
-    show ((wd (0x92800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 21 2).toNat = h by fldt,
-    show ((wd (0x92800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 5 16).setWidth 64 = BitVec.ofNat 64 i by immt]
+  fldnorm at this
+  rw [show ((wd (0x92800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 5 16).setWidth 64 = BitVec.ofNat 64 i by immt]
     at this
   refine goes_set hd this ?_
   apply UInt64.toBitVec_inj.mp
@@ -48,11 +47,10 @@ theorem F_movzH (t : Arm64.State) (d i h : Nat) (hc : armDM.configured t) (hp : 
     (hd : d < 31) (hi : i < 2 ^ 16) (hh : h < 4)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.movzH d i h)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d ((UInt64.ofNat i) <<< (16 * h).toUInt64)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.movzH] at hA
+  afetch ArmEnc.movzH
   have := dm_movz (by mask32) (by fldt) hA
-  rw [show ((wd (0xD2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
-    show ((wd (0xD2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 21 2).toNat = h by fldt,
-    show ((wd (0xD2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 5 16).setWidth 64 = BitVec.ofNat 64 i by immt]
+  fldnorm at this
+  rw [show ((wd (0xD2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 5 16).setWidth 64 = BitVec.ofNat 64 i by immt]
     at this
   refine goes_set hd this ?_
   apply UInt64.toBitVec_inj.mp
@@ -85,12 +83,12 @@ theorem F_cbnz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.cbnz r f)) :
     JT.GoesK armDM XD WD t (JT.jumpTo (O t) (if (O t).register r = 0
       then (O t).programCounter + 4 else (O t).programCounter + 4 * UInt64.ofInt f)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.cbnz] at hA
+  afetch ArmEnc.cbnz
   have hmo : ArmEnc.mo f 19 < 2 ^ 19 := mo_lt f 19
   obtain ⟨t1, s1, a1, P1⟩ := dm_cbnz (by mask32) (by fldt) hA
+  fldnorm at P1
   rw [show (wd (0xB5000000 + ArmEnc.mo f 19 * 2 ^ 5 + r)).extractLsb' 5 19 = BitVec.ofNat 19 (ArmEnc.mo f 19) by
-      apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega,
-    show ((wd (0xB5000000 + ArmEnc.mo f 19 * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r by fldt, off19 f hf1 hf2] at P1
+      apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega, off19 f hf1 hf2] at P1
   refine goes1 ⟨t1, s1, P1.run, ?_, P1.mem⟩
   rw [obs_jump a1 P1.pc P1.mem P1.sp]
   have er : (O t).register r = UInt64.ofBitVec ((abs t).x r) := regv t hr
@@ -123,13 +121,11 @@ theorem F_addLsl3 (t : Arm64.State) (d n m : Nat) (hc : armDM.configured t) (hp 
     (hd : d < 31) (hn : n < 31) (hm : m < 31)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.addLsl3 d n m)) :
     JT.GoesK armDM XD WD t (JT.setReg (O t) d ((O t).register n + ((O t).register m <<< 3))) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.addLsl3] at hA
+  afetch ArmEnc.addLsl3
   show JT.GoesK armDM XD WD t (JT.setReg (obsDM t) d ((obsDM t).register n + ((obsDM t).register m <<< 3)))
   rw [regv t hn, regv t hm]
   have := dm_addL3 (by mask32) (by fldt) (by fldt) (by fldt) hA
-  rw [show (fd (wd (0x8B000C00 + m * 2 ^ 16 + n * 2 ^ 5 + d))).toNat = d by fldt,
-    show (fn (wd (0x8B000C00 + m * 2 ^ 16 + n * 2 ^ 5 + d))).toNat = n by fldt,
-    show (fm (wd (0x8B000C00 + m * 2 ^ 16 + n * 2 ^ 5 + d))).toNat = m by fldt] at this
+  fldnorm at this
   refine goes_set hd this ?_
   apply UInt64.toBitVec_inj.mp; simp [UInt64.toBitVec_shiftLeft]
 
@@ -241,8 +237,8 @@ theorem eau_of {t : Arm64.State} {c d n a : Nat} {f : Int} (hc : c < 2 ^ 32) (hc
     eau t (wd (c + ArmEnc.mo f 9 * 2 ^ 12 + n * 2 ^ 5 + d)) = ad a := by
   have hm : ArmEnc.mo f 9 < 2 ^ 9 := mo_lt f 9
   unfold eau
-  rw [show ((wd (c + ArmEnc.mo f 9 * 2 ^ 12 + n * 2 ^ 5 + d)).extractLsb' 5 5).toNat = n by fldt,
-    show (wd (c + ArmEnc.mo f 9 * 2 ^ 12 + n * 2 ^ 5 + d)).extractLsb' 12 9 = BitVec.ofNat 9 (ArmEnc.mo f 9) by
+  fldnorm
+  rw [show (wd (c + ArmEnc.mo f 9 * 2 ^ 12 + n * 2 ^ 5 + d)).extractLsb' 12 9 = BitVec.ofNat 9 (ArmEnc.mo f 9) by
       apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega]
   have hx := ((abs t).x n).isLt
   apply BitVec.eq_of_toNat_eq
@@ -267,7 +263,7 @@ theorem F_ldur (t : Arm64.State) (r n a : Nat) (f : Int) (v : UInt64) (hc : armD
     JT.GoesK armDM XD WD t (JT.setReg (O t) r v) := by
   rw [regN t hn] at ha
   have hl : a + 8 < 2 ^ 64 := by simp [armDM] at hhi; omega
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.ldur] at hA
+  afetch ArmEnc.ldur
   have ee := eau_of (t := t) (c := 0xF8400000) (d := r) (n := n) (a := a) (f := f) (by decide) (by decide) hn (by omega)
     hf1 hf2 ha (by omega)
   have hb : ∀ k < 8, t.mem.read8 (ad a + BitVec.ofNat 64 k) = v.toBitVec.extractLsb' (8 * k) 8 :=
@@ -281,7 +277,7 @@ theorem F_ldur (t : Arm64.State) (r n a : Nat) (f : Int) (v : UInt64) (hc : armD
     exact bytes8 _
   have hmo : ArmEnc.mo f 9 < 2 ^ 9 := mo_lt f 9
   have := dm_ldur (by mask32) (by fldt) (by fldt) (by rw [ee]; exact hrd) hA
-  rw [ee, hval, show ((wd (0xF8400000 + ArmEnc.mo f 9 * 2 ^ 12 + n * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r by fldt] at this
+  rw [ee, hval] at this; fldnorm at this
   exact goes_set hr this rfl
 
 theorem F_stur (t : Arm64.State) (r n e : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
@@ -294,14 +290,14 @@ theorem F_stur (t : Arm64.State) (r n e : Nat) (f : Int) (hc : armDM.configured 
   rw [regN t hn] at ha
   rw [show (O t).register r = UInt64.ofBitVec ((abs t).x r) from regv t hr]
   have hl : e + 8 < 2 ^ 64 := by simp [armDM] at hhi; omega
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.stur] at hA
+  afetch ArmEnc.stur
   have ee := eau_of (t := t) (c := 0xF8000000) (d := r) (n := n) (a := e) (f := f) (by decide) (by decide) hn (by omega)
     hf1 hf2 ha (by omega)
   have hwr : t.mem.canWrite (ad e) 8 = true :=
     canWrite_of _ 8 _ fun k hk => by rw [ad_addk _ _ (by omega)]; exact (hW k hk).2
   have hmo : ArmEnc.mo f 9 < 2 ^ 9 := mo_lt f 9
   have := dm_stur (by mask32) (by fldt) (by fldt) (by rw [ee]; exact hwr) hA
-  rw [ee, show ((wd (0xF8000000 + ArmEnc.mo f 9 * 2 ^ 12 + n * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r by fldt] at this
+  rw [ee] at this; fldnorm at this
   obtain ⟨t1, s1, a1, P1⟩ := this
   refine ⟨t1, runs_one s1 P1.run, P1.run, ?_, keep_w64 P1.mem⟩
   simp only [O, armDM, obsDM, JT.store8, a1, P1.pc, P1.mem, P1.sp]
@@ -361,15 +357,11 @@ theorem F_ldrbR (t : Arm64.State) (r n m : Nat) (b : UInt8) (hc : armDM.configur
     show (UInt64.ofBitVec ((abs t).x n) + UInt64.ofBitVec ((abs t).x m)).toNat = ((abs t).x n + (abs t).x m).toNat from rfl]
     at hlo hhi hW hv
   have hl : ((abs t).x n + (abs t).x m).toNat < 2 ^ 64 := ((abs t).x n + (abs t).x m).isLt
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.ldrbR] at hA
+  afetch ArmEnc.ldrbR
   have ee : (abs t).x n + (abs t).x m = ad ((abs t).x n + (abs t).x m).toNat := by
     apply BitVec.eq_of_toNat_eq; simp
-  have := dm_ldrbR (by mask32) (by fldt) (by fldt) (by fldt) (by
-    rw [show ((wd (0x38606800 + m * 2 ^ 16 + n * 2 ^ 5 + r)).extractLsb' 5 5).toNat = n by fldt,
-      show ((wd (0x38606800 + m * 2 ^ 16 + n * 2 ^ 5 + r)).extractLsb' 16 5).toNat = m by fldt, ee]; exact hW.1) hA
-  rw [show ((wd (0x38606800 + m * 2 ^ 16 + n * 2 ^ 5 + r)).extractLsb' 5 5).toNat = n by fldt,
-    show ((wd (0x38606800 + m * 2 ^ 16 + n * 2 ^ 5 + r)).extractLsb' 16 5).toNat = m by fldt, ee, byte_obs (by omega) hv,
-    show ((wd (0x38606800 + m * 2 ^ 16 + n * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r by fldt] at this
+  have := dm_ldrbR (by mask32) (by fldt) (by fldt) (by fldt) (by fldnorm; rw [ee]; exact hW.1) hA
+  fldnorm at this; rw [ee, byte_obs (by omega) hv] at this
   exact goes_set hr this (by apply UInt64.toBitVec_inj.mp; simp)
 
 /-! ## ldp -/
@@ -440,7 +432,7 @@ theorem F_ldp (t : Arm64.State) (r u n : Nat) (v1 v2 : UInt64) (hc : armDM.confi
   rw [regN t hn] at hal hlo hhi hW hv1 hv2
   generalize he : ((abs t).x n).toNat = e at *
   have hl : e + 16 < 2 ^ 64 := by simp [armDM] at hhi; omega
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.ldp] at hA
+  afetch ArmEnc.ldp
   have e0 : (abs t).x n = ad e := by apply BitVec.eq_of_toNat_eq; simp [← he]
   have e8 : ad e + 8#64 = ad (e + 8) := ad_addk e 8 (by omega)
   have fr : ((wd (0xA9400000 + u * 2 ^ 10 + n * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r := by fldt

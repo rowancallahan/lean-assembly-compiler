@@ -5,13 +5,6 @@ import Nano.Expr.CExpr
 set_option maxHeartbeats 0
 namespace ExprSpec
 
-/-- C's def kinds and result widths (the numeral classes' inputs) -/
-def ksC : List Nat := Cert.PC.all.map (·.kind)
-def wsC : List Nat := Cert.PC.all.map (·.nres)
 
-theorem natC_ok : Cert.PC.all.map (natList ksC wsC) = ExprC.natC := by decide +kernel
-
-theorem emitC_spec : emitAll ExprC.ds ksC wsC 0 Cert.PC.all ExprC.st = some oC := by
-  unfold emitAll; rw [natC_ok]; exact emitC
 
 end ExprSpec

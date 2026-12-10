@@ -1,6 +1,6 @@
 /- Nano/Ownership/MainKeep: static facts of O's walk — it kills only owned (kind 1) slots, and its tagged entries name
 their slot's kind.  Used for the read-only slots' liveness (`R2`) and for the IF branch not taken. -/
-import Nano.SelfHost.Bridge.MainBridge3
+import Nano.SelfHost.Bridge.MainBridge
 import Nano.SelfHost.Bridge.MainOk
 
 namespace NanoMain
@@ -14,7 +14,7 @@ def Keep (Kk : List Nat) (F F' : List Bool) : Prop :=
 def TagsOK (Kk : List Nat) (es : List Nat) : Prop := ∀ x ∈ es, 4 ≤ x → x % 4 = Kk.getD (x / 4 - 1) 0
 
 /-- O's def result kinds are plain -/
-def RsW (oc : OwnSpec.Cx) : Prop := ∀ R ∈ oc.rs, ∀ x ∈ R, x ≤ 1
+def RsW (oc : OwnSpec.Cx) : Prop := oc.selfR = none ∧ ∀ R ∈ oc.rs, ∀ x ∈ R, x ≤ 1
 
 /-- every read-only slot is live -/
 def R2 (Kk : List Nat) (F : List Bool) : Prop := ∀ s, Kk.getD s 0 = 2 → OwnSpec.dead F s = false
@@ -162,7 +162,7 @@ theorem chk_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
       exact ⟨Keep.refl _ _, locE_tags hK2 _ _⟩
     · cases h
-  | _, _, _, _, .bin _ _ ta tb, _, F, F', es, h => by
+  | _, _, _, _, .bin _ ta tb, _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨a0, ha, b0, hb, y, hy, he⟩ := h
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
@@ -206,8 +206,11 @@ theorem chk_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
       obtain ⟨y, hy, he⟩ := Option.map_eq_some_iff.1 h
       simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
       obtain ⟨k1, t1⟩ := lstA_keep hK2 hW hl _ _ _ _ _ hx (fun _ h => by simp at h)
-      exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain fun x hx => by have := hW R (List.mem_of_getElem? hRr) x hx; omega⟩
-    · cases h
+      exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain fun x hx => by
+        have := hW.2 R (List.mem_of_getElem? hRr) x hx; omega⟩
+    · split at h
+      · rename_i hsR; rw [hW.1] at hsR; cases hsR
+      · cases h
   | _, _, _, _, .prim hl _ _, _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨⟨x1, x2⟩, hx, y, hy, he⟩ := h; simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he

@@ -4,15 +4,18 @@ usage: nanogen.py SEED N DIR
 Writes DIR/g{i}.src for i < N (no comments; nanofuzz.py adds mutations and comments itself).
 Shape: helper defs (binder style, UInt64 or List UInt8 result), one fuel-recursive def in the examples' pattern,
 entry `m`.  Valid-biased: every def uses only the accepted constructs (see examples/README.md).  Not every program is
-guaranteed accepted; the driver compares the compiler with the reference semantics either way."""
+guaranteed accepted; the driver compares the compiler with the reference semantics either way.
+G5 (default; G5=0: the pre-G5 generator): also a word-valued fuel def `r…` whose step arm makes non-tail self-calls
+(operands, `let` values, `if` conditions and branches, call arguments), fuel 0..9 (0/1/2 run out of fuel), used by `m`."""
 import random, sys, os
 
 R = random.Random(int(sys.argv[1]))
 N = int(sys.argv[2]); DIR = sys.argv[3]
 # letters for locals and helper names; x i o n m are reserved (input, index, accumulator, fuel, entry)
 ALPHA = 'abcdefghjklpqrstuvwyz'
-BIN = ['+', '-', '*', '&&&', '|||']   # `^^^` is rejected by B2 (see summary: GAP check)
+BIN = ['+', '-', '*', '&&&', '|||', '^^^', '/', '%']
 CMP = ['==', '<']
+G5 = os.environ.get('G5', '1') == '1'
 
 class Gen:
     def __init__(s):
@@ -38,7 +41,8 @@ class Gen:
         r = R.random()
         if ty == 'u':
             if r < 0.22:
-                return f"({s.ge('u', env, d-1)} {R.choice(BIN)} {s.ge('u', env, d-1)})"
+                op = R.choice(BIN)
+                return f"({s.ge('u', env, d-1)} {op} {'0' if op in '/%' and R.random() < 0.3 else s.ge('u', env, d-1)})"
             if r < 0.28:
                 return f"({s.ge('u', env, d-1)} {R.choice(['<<<', '>>>'])} {R.randrange(0, 64)})"
             if r < 0.40:
@@ -121,13 +125,37 @@ class Gen:
                 f"  | 0, x, i, o => {b0}\n"
                 f"  | n + 1, x, i, o => {b1}\n")
 
+    def rbody(s, env, d, rz, top=False):
+        # G5: a word expression of the step arm with non-tail self-calls `(rz n x e)`; `let` / `if` only at the top
+        # (Gen rejects a `let` inside an operand, also without G5)
+        r = R.random()
+        if d <= 0 or r < 0.15: return s.leaf('u', env, [v for v, t in env if t == 'u'])
+        if r < 0.45 or (not top and r >= 0.7): return f"({rz} n x {s.rbody(env, d-1, rz)})"
+        if r < 0.7: return f"({s.rbody(env, d-1, rz)} {R.choice(BIN)} {s.rbody(env, d-1, rz)})"
+        if r < 0.85:
+            v = s.name()
+            return f"let {v} := {s.rbody(env, d-1, rz)}; {s.rbody(env + [(v, 'u')], d-1, rz, True)}"
+        return f"if {s.rbody(env, d-1, rz)} {R.choice(CMP)} {s.rbody(env, d-1, rz)} then {s.rbody(env, d-1, rz, True)} else {s.rbody(env, d-1, rz, True)}"
+
+    def rec(s):
+        nm = 'r' + s.name(); env = [('x', 'l'), ('a', 'u')]
+        b0 = s.ge('u', env, R.randrange(1, 3))
+        s.rz = nm
+        b1 = s.rbody(env, R.randrange(1, 4), nm, True)
+        if f"({nm} n" not in b1: b1 = f"({nm} n x {s.rbody(env, 1, nm)}) {R.choice(BIN)} {s.rbody(env, 1, nm)}"
+        return (f"def {nm} : Nat → List UInt8 → UInt64 → UInt64\n"
+                f"  | 0, x, a => {b0}\n"
+                f"  | n + 1, x, a => {b1}\n")
+
     def entry(s, fz):
         fuel = R.choice(["(len' x)", "(len' x)", str(R.randrange(0, 30))])   # B2 rejects `len' x + k` as fuel
-        return f"def m (x : List UInt8) : List UInt8 := {fz} {fuel} x 0 []\n"
+        o = f"(put [] ({s.rz} {R.randrange(0, 10)} x (rd x {R.randrange(0, 4)})))" if G5 else "[]"
+        return f"def m (x : List UInt8) : List UInt8 := {fz} {fuel} x 0 {o}\n"
 
 def program():
     g = Gen()
     out = [g.helper() for _ in range(R.randrange(0, 4))]
+    if G5: out.append(g.rec())
     out.append(g.fuel())
     out.append(g.entry(g.defs[-1][0]))
     return ''.join(out)

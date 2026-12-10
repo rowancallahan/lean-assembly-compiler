@@ -1,3 +1,22 @@
+# Arm/apc — map (2026-12-04; the detailed notes below predate consolidation: compiler #1's `apc` instance, `check.sh`,
+`stage.sh`, `Apc/{Wide,Opt,Calls,…}`, the Sail bridges and `test/` were removed; recovery: Testing/notes/ARCHIVE.md)
+
+DeepMind's AArch64 model (google-deepmind/code-verification @ b0f729a, not vendored; lakefile `arm64` require).
+* `Blocks/`: per-instruction-form step lemmas (`Base`, `Imm`, `Reg`, `Branch`, `Mem`, `MemLem`, `K*`), the rv2arm block
+  proofs (`Block`, `BlockOK`, `A64DM`), the native A64 back end (`A64DMN`, `A64Inst`), halting (`HaltDM`) and the tops:
+  `ArmDMTop` (`C_correct_armDM`, rv2arm), `ArmDMNTop`/`ArmDMNanoTop`/`ArmDMETop` (native variants),
+  **`ArmDMRelease` (`C_correct_native_release_armDM`, plugged into the headline by `Main/JointCloseDM.lean`)**,
+  `ExprDM` (`entry_armDM`); `Axioms*.lean` print the axioms of each top.
+* `Apc/`: the middle-layer files `Blocks` imports (`Small`, `Flags`, `Sym`, `Mach`, `Mem8`, `Agree`).
+* Two machines (F6, checked 2026-12-04): `Blocks/ArmDM.lean` defines a proof-side `Proven.Apc.Blocks.armDM` (observation
+  through `abs`); `ArmDMTop.obs_spec` proves its observation equal to `Spec/ARM/DeepMind.lean`'s, and every top theorem
+  is stated on Spec's `Proven.Top.armDM`. Kept: removing it would mean rewriting ~150 proof uses.
+* Kind: proof throughout (`Blocks/ArmBlockDefs.lean`, `Blocks/Enc.lean`, `Apc/Small.lean` hold the encodings / small
+  machine the proofs read; no running code).
+* Built through `Main/lakefile-arm.toml` (main_checks step `arm`, ARM=1); standalone: `lake build Blocks` here.
+
+---
+
 # `Arm/apc`: the middle layer on DeepMind's AArch64 semantics, and a bridge to the Sail ARM model
 
 Lean 4.34.1. Check everything: `Arm/apc/check.sh` (prints the axioms below). `NOTES.md` is the record of the
@@ -113,7 +132,7 @@ Instances: **`gcd_sail`** (33 words) and **`sort_sail`** (92 words, `ldrb`/`strb
 (`codeOK`); a store into the code would fault, so these laws cannot be proved on this model as stated (`law_sb` /
 `w_sb` already take `writable`). The change adds `(∀ i < 8, writable s (addr + i))` to those six laws, writability
 of the frame to `enterOK_frame` (as `WideF.enterOK_frame` already has) and to `Frm`, of word blocks to `Lay`/`PLay`/
-`Ctx` (`wwr`), of the stack area to `PLay`/`Ctx` (`stw`), and threads them through the proofs (≈ 40 changed lines). It is the "to do: give them `writable` too" of `Testing/notes/MACH.md`; RISC-V
+`Ctx` (`wwr`), of the stack area to `PLay`/`Ctx` (`stw`), and threads them through the proofs (≈ 40 changed lines). It is the "to do: give them `writable` too" of `Testing/notes/archive/MACH.md`; RISC-V
 satisfies the new hypotheses trivially (its laws ignore them; writable = in RAM). Also a 4.34 `simpa` fix in
 `Opt/Lower.lean`.
 

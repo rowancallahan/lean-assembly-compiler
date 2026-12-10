@@ -27,13 +27,6 @@ def HashRep (h : Buf) (ns : List (List Nat)) : Prop :=
   (∀ b : UInt64, b.toNat < 1024 → bget h (d9 + d10 + b) = (topR (fun i => bktN (ns.getD i []) = b) ns.length).toUInt64) ∧
   ∀ i, i < ns.length → bget h (d7 + 8 * i.toUInt64 + 7) = (topR (fun k => bktN (ns.getD k []) = bktN (ns.getD i [])) i).toUInt64
 
-theorem topR_le (p : Nat → Prop) [DecidablePred p] : ∀ m, topR p m ≤ m
-  | 0 => Nat.le_refl _
-  | m + 1 => by
-    simp only [topR]; split
-    · omega
-    · exact Nat.le_succ_of_le (topR_le p m)
-
 theorem topR_zero (p : Nat → Prop) [DecidablePred p] : ∀ m, topR p m = 0 → ∀ i, i < m → ¬ p i
   | 0, _, i, hi => absurd hi (by omega)
   | m + 1, e, i, hi => by

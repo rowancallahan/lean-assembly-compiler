@@ -46,14 +46,13 @@ def setReg (o : MachineState) (d : Nat) (v : UInt64) : MachineState :=
 /-- `o` after a jump to `t` that writes no register -/
 def jumpTo (o : MachineState) (t : UInt64) : MachineState := ⟨t, o.register, o.memory⟩
 
-/-- the register ALU values (ArmEnc.aluC numbering): add, sub, madd (+ x17), and, orr, lslv, lsrv, eor -/
-def aluV (op : Nat) (a b z : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then z + a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
+/-- the register ALU values of `ArmEnc.aluC`'s words: the table's `armV` column (Nano/Base/OpTab; madd adds x17 = `z`) -/
+def aluV (op : Nat) (a b z : UInt64) : UInt64 := (OpTab.row op).armV a b z
 
-/-- the b.cond conditions the blocks use, after `subs x16, xa, xb`: EQ 0, NE 1, HS 2, LO 3 -/
+/-- the b.cond conditions the blocks use, after `subs x16, xa, xb`: EQ 0, NE 1, HS 2, LO 3, LT 11 (signed, A2') -/
 def condV (c : Nat) (a b : UInt64) : Bool :=
-  if c = 0 then a == b else if c = 1 then a != b else if c = 2 then decide (b.toNat ≤ a.toNat) else decide (a.toNat < b.toNat)
+  if c = 0 then a == b else if c = 1 then a != b else if c = 2 then decide (b.toNat ≤ a.toNat)
+  else if c = 11 then decide (a.toBitVec.toInt < b.toBitVec.toInt) else decide (a.toNat < b.toNat)
 
 /-- `movk`'s new register value -/
 def movkV (old : UInt64) (i h : Nat) : UInt64 :=
@@ -99,13 +98,13 @@ structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
   subi : ∀ (s : M.State) (d n i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → n < 31 → i < 4096 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.subi d n i) →
     GoesK M X W s (setReg (M.observe s) d ((M.observe s).register n - UInt64.ofNat i))
-  /-- the register ALU `add/sub/madd(+x17)/and/orr/lslv/lsrv/eor xd, xn, xm` -/
-  alu : ∀ (s : M.State) (op d n m : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → 1 ≤ op → op ≤ 8 → d < 31 → n < 31 → m < 31 →
+  /-- the register ALU `add/sub/madd(+x17)/and/orr/lslv/lsrv/eor/udiv xd, xn, xm` (udiv: x / 0 = 0) -/
+  alu : ∀ (s : M.State) (op d n m : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → 1 ≤ op → op ≤ 9 → d < 31 → n < 31 → m < 31 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.rr (ArmEnc.aluC op) d n m) →
     GoesK M X W s (setReg (M.observe s) d (aluV op ((M.observe s).register n) ((M.observe s).register m)
       ((M.observe s).register 17)))
-  /-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3; f in words, from the b.cond) -/
-  cmpbr : ∀ (s : M.State) (c n m : Nat) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 8 → c < 4 → n < 31 → m < 31 →
+  /-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3, LT 11; f in words, from the b.cond) -/
+  cmpbr : ∀ (s : M.State) (c n m : Nat) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 8 → (c < 4 ∨ c = 11) → n < 31 → m < 31 →
     -2 ^ 18 ≤ f → f < 2 ^ 18 → (M.observe s).programCounter.toNat + 8 ≤ M.ramEnd →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.subsR n m) →
     WordAt (M.observe s) ((M.observe s).programCounter.toNat + 4) (ArmEnc.bc c f) →

@@ -105,7 +105,7 @@ theorem host_ok (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA}
   obtain ⟨s4, r2, pc4, q10, q11, kept, bytes, frame, cfg⟩ := fin_on L hl R1 (L.vis_ret Cj I pr hv c31) (L.live_ret Cj I pr hv c31) c31 hra kp e8 rfl wb
     (wb + call.workLength) (Nat.le_refl _) (by simp [KL, E0]; omega) y rfl
     (fun i hi => by show lbm s3.m (call.outputAddress.toNat + i) = _; rw [← x13]; exact hby i hi)
-  obtain ⟨-, -, -, -, -, -, hst, hol⟩ := L.reg_map
+  have hst := status_reg L; have hol := outLen_reg L
   refine ⟨s4, Runs.trans r1 r2, by rw [pc4, e1, j1], by rw [hst, q10, e10], by rw [hol, q11, e11],
     read_of fun i hi => bytes i hi, fun a ho hw => ?_, kept, cfg⟩
   have := frame a.toNat a.toNat_lt ho hw

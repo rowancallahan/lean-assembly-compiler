@@ -120,17 +120,6 @@ theorem step_divu (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 5 rd rs1 rs2)
     ∃ s', Next s s' (pc + 4) rd (divu (getX s rs1) (getX s rs2)) s.mem := by genc; gstep
 theorem step_remu (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 7 rd rs1 rs2)) :
     ∃ s', Next s s' (pc + 4) rd (getX s rs1 % getX s rs2) s.mem := by genc; gstep
-theorem step_div (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 4 rd rs1 rs2)) :
-    ∃ s', Next s s' (pc + 4) rd (Mach.MOp.eval .div (getX s rs1) (getX s rs2)) s.mem := by genc; gstep
-/-- the model's signed quotient as `execute_DIV` writes it -/
-theorem step_div0 (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 4 rd rs1 rs2)) :
-    ∃ s', Next s s' (pc + 4) rd (to_bits_truncate (l := 64)
-      (if (2 : Int) ^ (63 : Int) ≤ (if (getX s rs2).toInt = 0 then -1 else (getX s rs1).toInt.tdiv (getX s rs2).toInt)
-        then -9223372036854775808 else if (getX s rs2).toInt = 0 then -1 else (getX s rs1).toInt.tdiv (getX s rs2).toInt))
-      s.mem := by
-  rw [div_eq]; exact step_div h hpc hok rd rs1 rs2 hi
-theorem step_rem (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 6 rd rs1 rs2)) :
-    ∃ s', Next s s' (pc + 4) rd (Mach.MOp.eval .rem (getX s rs1) (getX s rs2)) s.mem := by genc; gstep
 
 end G
 end Proven

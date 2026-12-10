@@ -5,7 +5,7 @@
     written lies below Γ.length = nslots) once `nslots < 2^20` and the def count is < 2^64.  The parser does NOT bound nslots
     (nested pair lets double widths), so `nslots < 2^20` is a hypothesis (Gen gives nslots < 251).
 (3) `parsed_wfp : ParsesProgram ts p → Bnd p → WFP p`. -/
-import Nano.Ownership.OwnP26
+import Nano.Ownership.OwnPRoot
 import Nano.Parser.MainTyP
 namespace OwnWF
 open ParSpec OwnP OwnSpec NanoMain
@@ -75,206 +75,73 @@ def QT (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = som
 def QU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → NdAr e
 
 theorem qE_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hE : ∀ g ≤ f, QE g) : QE (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pExpr at h
-  split at h
-  · cases h
-  · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      exact ⟨hE _ (by omega) _ _ _ _ _ _ _ _ hv, hE _ (by omega) _ _ _ _ _ _ _ _ hb⟩
-    · cases h
-  · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      exact ⟨hE _ (by omega) _ _ _ _ _ _ _ _ hv, hE _ (by omega) _ _ _ _ _ _ _ _ hb⟩
-    · cases h
-  · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · split at h
-      · obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
-            obtain ⟨ty', _, he⟩ := Option.map_eq_some_iff.1 h
-            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-            exact ⟨hB _ (by omega) _ _ _ _ _ _ _ _ _ ha, hB _ (by omega) _ _ _ _ _ _ _ _ _ hb,
-              hE _ (by omega) _ _ _ _ _ _ _ _ ht, hE _ (by omega) _ _ _ _ _ _ _ _ hel⟩
-          · cases h
-        · cases h
-      · cases h
-    · cases h
-  · exact hB _ (by omega) _ _ _ _ _ _ _ _ _ h
+  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hE f (Nat.le_refl f))
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact ⟨nw, nb⟩
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact ⟨nw, nb⟩
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    exact ⟨na, nb, nt, ne⟩
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
 
 theorem qB_step (f : Nat) (hA : ∀ g ≤ f, QA g) (hL : ∀ g ≤ f, QL g) : QB (f + 1) := by
-  intro cx tl minp ts nx e ty r nx' h
-  unfold pBin at h
-  obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-  have na := hA _ (by omega) _ _ _ _ _ _ _ _ ha
-  simp only at h
-  split at h
-  · split at h
-    · obtain ⟨⟨a', ta', r', nx''⟩, ha', h⟩ := Option.bind_eq_some_iff.1 h
-      exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h (hA _ (by omega) _ _ _ _ _ _ _ _ ha')
-    · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h na
-  · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h na
+  refine pBin_step { op := ?_, one := ?_ } (hA f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
 
 theorem qL_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hL : ∀ g ≤ f, QL g) : QL (f + 1) := by
-  intro cx minp a ta ts nx e ty r nx' h na
-  unfold pLoop at h
-  split at h
-  · split at h
-    · split at h
-      · cases h; exact na
-      · split at h
-        · split at h
-          · split at h
-            · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h ⟨na, trivial⟩
-            · cases h
-          · obtain ⟨⟨b, tb, r', nx''⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h ⟨na, hB _ (by omega) _ _ _ _ _ _ _ _ _ hb⟩
-            · cases h
-        · cases h
-    · cases h; exact na
-  · cases h; exact na
+  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  · intro cx minp a ta ts nx na; exact na
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl ⟨na, trivial⟩
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl ⟨na, nb⟩
 
 theorem qC_step (f : Nat) (hG : ∀ g ≤ f, QG g) : QC (f + 1) := by
-  intro cx n ts nx e ty r nx' h
-  unfold pCallDef at h
-  split at h
-  · obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-    obtain ⟨_, hm⟩ := hG _ (by omega) _ _ _ _ _ _ _ hg
-    exact ar_dropInp (fun x hx => by
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hm y hy) _
-  · cases h
+  refine pCallDef_step { call := ?_ } (hG f (Nat.le_refl f))
+  intro cx n r nx id d as r1 nx1 _ _ ng
+  exact ar_dropInp (fun x hx => by
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _
 
 theorem qG_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) : QG (f + 1) := by
-  intro cx ps ts nx as r nx' h
-  unfold pArgs at h
-  split at h
-  · cases h
-  · cases h; exact ⟨rfl, fun _ h => by simp at h⟩
-  · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨as', r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -⟩ := he
-      obtain ⟨hl, hm⟩ := hG _ (by omega) _ _ _ _ _ _ _ hg
-      refine ⟨by simp [hl], fun x hx => ?_⟩
-      rcases List.mem_cons.1 hx with rfl | hx
-      · exact hT _ (by omega) _ _ _ _ _ _ _ _ ha
-      · exact hm x hx
-    · cases h
+  refine pArgs_step { nil := ?_, cons := ?_ } (hT f (Nat.le_refl f)) (hG f (Nat.le_refl f))
+  · intro cx ts nx; exact ⟨rfl, fun _ h => by simp at h⟩
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+    refine ⟨by simp [ng.1], fun x hx => ?_⟩
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact na
+    · exact ng.2 x hx
 
 theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC : ∀ g ≤ f, QC g) : QA (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pApp at h
-  split at h
-  · cases h
-  · split at h
-    · rename_i pid ps rs hps
-      obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      obtain ⟨hl, hm⟩ := hG _ (by omega) _ _ _ _ _ _ _ hg
-      exact ⟨prim_arity hps _ (by simp [hl]), ar_dropInp (fun x hx => by
-        obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hm y hy) _⟩
-    · exact hT _ (by omega) _ _ _ _ _ _ _ _ h
-  · repeat' (first | (cases h; done) | split at h)
-    all_goals first
-      | exact hT _ (by omega) _ _ _ _ _ _ _ _ h
-      | exact hC _ (by omega) _ _ _ _ _ _ _ _ h
-      | (obtain ⟨⟨as, r2, nx2⟩, hg, h⟩ := Option.bind_eq_some_iff.1 h
-         obtain ⟨_, hm⟩ := hG _ (by omega) _ _ _ _ _ _ _ hg
-         simp only at h
-         split at h
-         · cases h
-         · cases h
-           exact ar_mkPairFlat (ar_dropInp (fun x hx => by
-             obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hm y hy) _))
-  · exact hT _ (by omega) _ _ _ _ _ _ _ _ h
+  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } (hT f (Nat.le_refl f))
+    (hG f (Nat.le_refl f)) (hC f (Nat.le_refl f))
+  · intro cx tl t r nx pid ps rs as r1 nx1 hps _ ng
+    exact ⟨prim_arity hps _ (by simp [ng.1]), ar_dropInp (fun x hx => by
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _⟩
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+    exact ar_mkPairFlat (ar_dropInp (fun x hx => by
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _)
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+    exact ⟨trivial, ar_dropInp (fun x hx => by
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _⟩
+  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
 
 theorem qU_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QU (f + 1) := by
-  intro cx ts nx e sh r nx' h
-  unfold pTup at h
-  split at h
-  · cases h
-  · obtain ⟨⟨e1, t, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    have n1 := hE _ (by omega) _ _ _ _ _ _ _ _ he1
-    simp only at h
-    split at h
-    · cases h; exact n1
-    · obtain ⟨⟨rest, sr, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      exact ⟨n1, hU _ (by omega) _ _ _ _ _ _ _ hr, trivial⟩
-    · cases h
-  · cases h
+  refine pTup_step { last := ?_, more := ?_ } (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2; exact ⟨n1, n2, trivial⟩
 
 theorem qT_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QT (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pAtom at h
-  split at h
-  · cases h
-  · cases h; trivial
-  · cases h; exact ⟨fun _ _ => rfl, trivial⟩
-  · cases h; exact ⟨fun _ _ => rfl, trivial⟩
-  · split at h
-    · cases h; trivial
-    · cases h; trivial
-    · cases h
-    · split at h
-      · split at h
-        · cases h; trivial
-        · cases h
-      · cases h
-  · obtain ⟨⟨e1, t, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · cases h; exact hE _ (by omega) _ _ _ _ _ _ _ _ he1
-    · obtain ⟨⟨e2, t2, r2, nx2⟩, he2, h⟩ := Option.bind_eq_some_iff.1 h
-      simp only at h
-      split at h
-      · obtain ⟨⟨tl', st, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-        exact ⟨hE _ (by omega) _ _ _ _ _ _ _ _ he2, hU _ (by omega) _ _ _ _ _ _ _ hr, trivial⟩
-      · cases h
-    · cases h
-  · cases h
+  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ }
+    (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  · intros; trivial
+  · intros; exact ⟨fun _ _ => rfl, trivial⟩
+  · intros; exact ⟨fun _ _ => rfl, trivial⟩
+  · intros; trivial
+  · intros; trivial
+  · intros; trivial
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3; exact ⟨n1, n3, trivial⟩
 
-theorem q_all : ∀ f, ∀ g ≤ f, QE g ∧ QB g ∧ QL g ∧ QA g ∧ QC g ∧ QG g ∧ QT g ∧ QU g := by
-  have base : QE 0 ∧ QB 0 ∧ QL 0 ∧ QA 0 ∧ QC 0 ∧ QG 0 ∧ QT 0 ∧ QU 0 := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro _ _ _ _ _ _ _ _ h; simp [pExpr] at h
-    · intro _ _ _ _ _ _ _ _ _ h; simp [pBin] at h
-    · intro _ _ _ _ _ _ _ _ _ _ h; simp [pLoop] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pApp] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pCallDef] at h
-    · intro _ _ _ _ _ _ _ h; simp [pArgs] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pAtom] at h
-    · intro _ _ _ _ _ _ _ h; simp [pTup] at h
-  intro f
-  induction f with
-  | zero => intro g hg; rw [Nat.le_zero.1 hg]; exact base
-  | succ f ih =>
-    intro g hg
-    rcases Nat.lt_or_eq_of_le hg with hg | rfl
-    · exact ih g (by omega)
-    · have pE := fun g h => (ih g h).1; have pB := fun g h => (ih g h).2.1; have pL := fun g h => (ih g h).2.2.1
-      have pA := fun g h => (ih g h).2.2.2.1; have pC := fun g h => (ih g h).2.2.2.2.1
-      have pG := fun g h => (ih g h).2.2.2.2.2.1; have pT := fun g h => (ih g h).2.2.2.2.2.2.1
-      have pU := fun g h => (ih g h).2.2.2.2.2.2.2
-      exact ⟨qE_step f pB pE, qB_step f pA pL, qL_step f pB pL, qA_step f pT pG pC, qC_step f pG, qG_step f pT pG,
-        qT_step f pE pU, qU_step f pE pU⟩
+theorem q_all : ∀ f, ∀ g ≤ f, QE g ∧ QB g ∧ QL g ∧ QA g ∧ QC g ∧ QG g ∧ QT g ∧ QU g :=
+  p_fuel_le qE_step qB_step qL_step qA_step qC_step qG_step qT_step qU_step
 
 theorem pExpr_ar {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) : NdAr e :=
   (q_all f f (Nat.le_refl _)).1 _ _ _ _ _ _ _ _ h
@@ -328,7 +195,7 @@ mutual
 theorem wfn_of {D : List Sig} (hD : D.length < 2 ^ 64) : ∀ {Γ S e ks}, TyN D Γ S e ks → Γ.length < 2 ^ 20 → NdAr e → WFN e
   | _, _, _, _, .const, _, _ => trivial
   | _, _, _, _, .loc hk, hl, _ => by have := hk.1; exact ⟨by omega, by omega⟩
-  | _, _, _, _, .bin _ _ ha hb, hl, na => ⟨wfn_of hD ha hl na.1, wfn_of hD hb hl na.2⟩
+  | _, _, _, _, .bin _ ha hb, hl, na => ⟨wfn_of hD ha hl na.1, wfn_of hD hb hl na.2⟩
   | _, _, _, _, .ite _ ha hb ht he, hl, na =>
     ⟨wfn_of hD ha hl na.1, wfn_of hD hb hl na.2.1, wfn_of hD ht hl na.2.2.1, wfn_of hD he hl na.2.2.2⟩
   | _, _, _, _, .letE (vs := vs) hv hw hs _ hb, hl, na => by

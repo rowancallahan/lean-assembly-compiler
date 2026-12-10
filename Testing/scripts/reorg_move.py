@@ -73,7 +73,7 @@ files = subprocess.run(["git", "ls-files", "*.lean", "*.py", "*.sh", "*.md", "*.
 changed = []
 for f in files:
     if not os.path.isfile(f) or f.startswith(".lake"): continue
-    if f in ("Testing/notes/NANO_V2_REORG.md", "Testing/notes/NANO_V2_DEADCODE.md", "Testing/scripts/reorg_move.py"): continue  # old names on purpose
+    if f in ("Testing/notes/archive/NANO_V2_REORG.md", "Testing/notes/archive/NANO_V2_DEADCODE.md", "Testing/scripts/reorg_move.py"): continue  # old names on purpose
     try: s = open(f, encoding="utf-8").read()
     except UnicodeDecodeError: continue
     s2 = rewrite(s)

@@ -361,7 +361,7 @@ theorem findB_toBd (env : List (List Nat × Nat × Ps)) (x : List Nat) :
 theorem cxrel_body {st : St} {dis : List DefI} {env : List (List Nat × Nat × Ps)} (hD : DRel st.defs dis)
     (hb : st.binds = env.map toBd) (he : ∀ e ∈ env, e.2.2 ≠ .fuel ∧ psCode e.2.2 ≠ .nt) (harm : st.arm = false) :
     CxRel st { defs := dis, env := env.reverse, self := none } := by
-  refine ⟨fun x bd h => ?_, fun x bd h hi => ?_, fun x => ?_, hD.2.1, hD.2.2, fun _ _ e => (by cases e), fun e => (by rw [harm] at e; cases e)⟩
+  refine ⟨fun x bd h => ?_, fun x bd h hi => ?_, fun x => ?_, hD.2.1, hD.2.2, fun _ _ e => (by cases e), fun e => (by rw [harm] at e; cases e), hD.1.symm⟩
   · rw [hb, findB_toBd] at h
     obtain ⟨e, _, rfl⟩ := Option.map_eq_some_iff.mp h
     simp [toBd]
@@ -487,22 +487,6 @@ theorem bindSlots_inpInv : ∀ (g : List (List (List Nat) × TyR)) (u : Bool) (s
     | cons y l => simp [List.any_replicate]
 
 
-theorem findD_snoc' (l : List DefR) (d : DefR) (x : List Nat) :
-    findD (l ++ [d]) x = if d.name = x then some l.length else findD l x := by
-  unfold findD
-  rw [List.reverse_append]
-  simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append]
-  rw [List.findIdx?_cons]
-  by_cases hd : d.name = x
-  · simp [hd]
-  · simp only [hd, beq_iff_eq, if_false, Option.map_map]
-    simp only [List.length_append, List.length_singleton]
-    cases hf : List.findIdx? (fun d => d.name == x) l.reverse with
-    | none => simp
-    | some i =>
-      have := (List.findIdx?_eq_some_iff_getElem.mp hf).1
-      simp at this ⊢; omega
-
 theorem findDef_snoc (l : List DefI) (d : DefI) (x : List Nat) :
     findDef (l ++ [d]) x = (findDef l x).or (if d.name = x then some (l.length, d) else none) := by
   unfold findDef
@@ -520,7 +504,7 @@ theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : D
   have hfr' : findDef dis cur.name = none := by
     have := hf cur.name; rw [hfr] at this; cases h : findDef dis cur.name <;> simp_all
   refine ⟨by simp [hl], fun x => ?_, fun x j d' h => ?_⟩
-  · rw [findDef_snoc, findD_snoc', hn]
+  · rw [findDef_snoc, findD_snoc, hn]
     by_cases hx : cur.name = x
     · subst hx; simp [hfr', hl]
     · rw [← hf x]; cases findDef dis x <;> simp [hx]

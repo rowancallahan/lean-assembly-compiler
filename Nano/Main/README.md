@@ -1,7 +1,7 @@
 # Nano/Main: the compiler C assembled, and the final theorems
 
 ## Where to start
-`REVIEW.lean`: the final theorems, their `#print axioms`, every definition to trust (`lake build Nano.Main.REVIEW`, notes `Testing/notes/NANO_V2_REVIEW.md`). `Testing/scripts/review_axioms.sh` checks the axioms against the pin.
+`REVIEW.lean`: the final theorems, their `#print axioms`, every definition to trust (`lake build Nano.Main.REVIEW`, notes `Testing/notes/archive/NANO_V2_REVIEW.md`). `Testing/scripts/review_axioms.sh` checks the axioms against the pin.
 
 ## Contents
 | file | what |
@@ -88,9 +88,9 @@ target. It owes nothing about instruction width, block size or jump range; those
 * `Cj` is identified through Gen's RV words (`mC x = g40 … (Cj.map encG)`), and `gen x ≠ []` must imply
   `mC x ≠ []`: a native generator must still be related to C's RV output until Gen's proof is factored over an
   abstract emitter (CLEANUP_PLAN step 9).
-* `tbytes T Cj` (Machine/HostGen.lean) is `T.enc j` as 32-bit little-endian words, `blockLen` words per J
+* `tbytes T Cj` (`Nano/Run/HostGen.lean`) is `T.enc j` as 32-bit little-endian words, `blockLen` words per J
   instruction (`addr`): a variable-length target (x86-64) needs
-  `JTarget` generalised (Machine/Target.lean), not `GenOK`.
+  the general `GTarget` (`Nano/Run/{Target,GTarget}.lean`), not `JTarget`; the x86-64 instance is `Testing/x86/X86K/XTarget.lean`, plugged in by `Main/JointCloseX86.lean`.
 * `hwin : 2^31 ≤ T.M.ramStart` on `C_correct_on` / `C_runs_on` (position lemmas of the exact work bound).
 * `compileC s = some _` is not kernel-proved for any text (see REVIEW.lean).
 
@@ -105,7 +105,7 @@ Testing/scripts/review_axioms.sh        # "OK: 8 theorems, axioms as pinned"
 # Nano/V2Self/C: the compiler, written in the self-language S
 
 The compiler is S source (restricted nano v2 style: words, `Buf`s, `def`, fuel loops), so Lean runs it and it compiles itself.
-Driver: `mC x = g41 x (o41 (y16 (s10 x)))` (`Proof/Main/Sem.lean`). Each stage reads the previous stage's `Buf`; namespace `C`.
+Driver: `mC x = g41 x (o41 (y16 (s10 x)))` (`Nano/Main/Sem.lean`). Each stage reads the previous stage's `Buf`; namespace `C`.
 
 | file | stage |
 |---|---|

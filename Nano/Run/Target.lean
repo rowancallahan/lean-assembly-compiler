@@ -19,6 +19,34 @@ def wbyte (w : BitVec 32) (k : Nat) : UInt8 := UInt8.ofBitVec (w.extractLsb' (8 
 /-- byte `k` (0..7) of a J memory cell, little-endian -/
 def cbyte (v : UInt64) (k : Nat) : UInt8 := (v >>> (8 * k).toUInt64).toUInt8
 
+/-- **the memory part of the J ↔ machine relation**, for an observation `o` and a J state `st`: J memory words (`w`) and
+input/output bytes (`bw`) are in memory, the rest of memory is the entry bytes (`fr`) -/
+structure ObsMem (K : LayW) (o : MachineState) (st : CallProbe.St) : Prop where
+  w : ∀ a, wok K a → ∀ k < 8, o.memory (UInt64.ofNat (a + k)) = some (cbyte (st.m a) k)
+  bw : ∀ a, io K a → o.memory (UInt64.ofNat a) = some (cbyte (st.m (a - a % 8)) (a % 8))
+  fr : ∀ a, a < 2 ^ 64 → ¬ wok K (a - a % 8) → ¬ outB K a →
+    o.memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
+
+/-- **the J ↔ machine observation relation**, the fields shared by `JTarget.Rel`, `GTarget.Rel`, `Mid` (ArmTarget) and
+`NMid` (ArmNat): `ObsMem`, J's x0 is zero, and machine registers that are no J register's location (`reg`) and not
+scratch keep their entry values (`o0`: the entry observation). `Mid`/`NMid` extend it; `JTarget.Rel.obs` and
+`GTarget.Rel.obs` project to it. Frame lemmas: `ObsRel.regs` here, `ObsMem.store8`/`store1` in ArmTarget. -/
+structure ObsRel (reg : Nat → Nat) (scratch : List Nat) (K : LayW) (o0 o : MachineState) (st : CallProbe.St) : Prop
+    extends ObsMem K o st where
+  x0 : st.x 0 = 0
+  keep : ∀ r, (∀ j, 0 < j → j < 32 → reg j ≠ r) → r ∉ scratch → o.register r = o0.register r
+
+/-- **frame**: memory unchanged, the kept registers unchanged, J memory unchanged -/
+theorem ObsRel.regs {reg : Nat → Nat} {sc : List Nat} {K : LayW} {o0 o o' : MachineState} {st st' : CallProbe.St}
+    (h : ObsRel reg sc K o0 o st) (hmem : o'.memory = o.memory)
+    (hkeep : ∀ r, (∀ j, 0 < j → j < 32 → reg j ≠ r) → r ∉ sc → o'.register r = o.register r)
+    (h0 : st'.x 0 = 0) (hm : st'.m = st.m) : ObsRel reg sc K o0 o' st' where
+  x0 := h0
+  keep := fun r h1 h2 => by rw [hkeep r h1 h2]; exact h.keep r h1 h2
+  w := fun a ha k hk => by rw [hmem, hm]; exact h.w a ha k hk
+  bw := fun a ha => by rw [hmem, hm]; exact h.bw a ha
+  fr := fun a ha h1 h2 => by rw [hmem]; exact h.fr a ha h1 h2
+
 structure JTarget where
   M : Machine
   /-- machine words per J instruction -/
@@ -66,6 +94,11 @@ structure Rel (K : LayW) (C : List J) (s0 : T.M.State) (p : Nat × CallProbe.St)
     (T.M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   inv : T.inv K C s
 
+/-- the shared observation fields of `Rel` -/
+theorem Rel.obs {T : JTarget} {K : LayW} {C : List J} {s0 : T.M.State} {p : Nat × CallProbe.St} {s : T.M.State}
+    (h : T.Rel K C s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 :=
+  ⟨⟨h.w, h.bw, h.fr⟩, h.x0, h.keep⟩
+
 /-- the generic layout conditions (`LayW.Ok` with the machine's RAM window and `n` code bytes) -/
 structure LayOK (M : Machine) (n : Nat) (K : LayW) : Prop where
   b4 : K.base % 4 = 0
@@ -104,6 +137,8 @@ structure StepLaws : Prop where
   srli : ∀ rd rs sh, T.StepAt (.srli rd rs sh)
   bne : ∀ a b off, T.StepAt (.bne a b off)
   sb : ∀ rs2 rs1 off, T.StepAt (.sb rs2 rs1 off)
+  /-- the signed branch (A2'); a target whose `lay` rejects it proves this vacuously -/
+  blt : ∀ a b off, T.StepAt (.blt a b off)
 
 /-- one safe J step is a machine run: the dispatch over the instruction at `pc`, once for every target -/
 theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} {s0 : T.M.State}
@@ -128,6 +163,7 @@ theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} 
     | srli rd rs sh => exact h.srli rd rs sh hl hR hc hS hs
     | bne a b off => exact h.bne a b off hl hR hc hS hs
     | sb rs2 rs1 off => exact h.sb rs2 rs1 off hl hR hc hS hs
+    | blt a b off => exact h.blt a b off hl hR hc hS hs
 
 /-- **the laws a target proves** (per instruction kind, against the generic `Rel`) -/
 structure Laws : Prop where
@@ -190,17 +226,5 @@ theorem Runs.trans {M : Machine} {a b c : M.State} (h1 : Runs M a b) (h2 : Runs 
   induction h1 with
   | stop => exact h2
   | step hs _ ih => exact .step hs (ih h2)
-
-/-- **a safe J run is a machine run**, keeping `Rel` (proved once, for every target) -/
-theorem sim_star {T : JTarget} (L : T.Laws) {K : LayW} {C : List J} (hl : T.lay K C) {s0 : T.M.State}
-    {a b : Nat × CallProbe.St} (h : SStarX K C a b) : ∀ {s : T.M.State}, T.Rel K C s0 a s →
-    ∃ s', Runs T.M s s' ∧ T.Rel K C s0 b s' := by
-  induction h with
-  | refl => exact fun hR => ⟨_, .stop, hR⟩
-  | head hS hs _ ih =>
-    intro s hR
-    obtain ⟨s1, r1, R1⟩ := L.step_ok hl hR hS hs
-    obtain ⟨s2, r2, R2⟩ := ih R1
-    exact ⟨s2, Runs.trans r1 r2, R2⟩
 
 end JT

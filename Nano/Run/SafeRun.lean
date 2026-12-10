@@ -85,16 +85,16 @@ theorem len_srun {K : LayW} {C pc tgt} (s : St) (hC : At C pc (lenT tgt pc)) (hh
 
 /-! ## BIN -/
 
-theorem bin_srun {K : LayW} {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63)
-    (hop : 1 ≤ op ∧ op ≤ 8) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
+theorem bin_srun5 {K : LayW} {C pc op} (s : St) (hC : At C pc [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6, .sd 5 31 0])
+    (hlt : (s.x 31).toNat + 16 < 2 ^ 63) (hop : OpTab.OpOk op) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
     SStarX K C (pc, s) (pc + 5,
       ⟨upd (upd (upd (upd s.x 6 (s.m (s.x 31).toNat)) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
           (aluf op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
        upd s.m ((s.x 31).toNat + 8) (aluf op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
-  refine sstar_of_run (bin_run s hC hlt) fun j hj c hc => ?_
-  have h0 := hC.at 0 (by simp [binT]); have h1 := hC.at 1 (by simp [binT]); have h2 := hC.at 2 (by simp [binT])
-  have h3 := hC.at 3 (by simp [binT]); have h4 := hC.at 4 (by simp [binT])
-  simp [binT] at h0 h1 h2 h3 h4
+  refine sstar_of_run (bin_run5 s hC hlt) fun j hj c hc => ?_
+  have h0 := hC.at 0 (by simp); have h1 := hC.at 1 (by simp); have h2 := hC.at 2 (by simp)
+  have h3 := hC.at 3 (by simp); have h4 := hC.at 4 (by simp)
+  simp at h0 h1 h2 h3 h4
   have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
   have e8 : ea (s.x 31) 8 = (s.x 31).toNat + 8 := by simp [ea]; omega
   have t8' : (s.x 31 + 8).toNat = (s.x 31).toNat + 8 := by rw [UInt64.toNat_add]; simp; omega
@@ -107,7 +107,7 @@ theorem bin_srun {K : LayW} {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (
   · simp [run, step, h0, h1, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)] at hc
     subst hc
     simp [SafeX, h2, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)]; omega
-  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3]; omega
+  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3, t8] <;> omega
   · simp [run, step, h0, h1, h2, h3, wr, e0, e8, upd_same, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
       upd_other _ _ (show (31:Nat) ≠ 5 by decide)] at hc
     subst hc
@@ -115,6 +115,51 @@ theorem bin_srun {K : LayW} {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (
     refine ⟨by omega, ?_⟩
     have : ((((s.x 31).toNat : Int) + 8) % 18446744073709551616).toNat = (s.x 31).toNat + 8 := by omega
     rw [this]; exact w8
+
+theorem bin_srun9 {K : LayW} {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63)
+    (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
+    SStarX K C (pc, s) (pc + 8,
+      ⟨upd (upd (upd (upd s.x 6 (bin6 9 (s.m (s.x 31).toNat))) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
+          (binR 9 (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
+       upd s.m ((s.x 31).toNat + 8) (binR 9 (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
+  refine sstar_of_run (bin_run9 s hC hlt) fun j hj c hc => ?_
+  rw [binT_9] at hC
+  have h0 := hC.at 0 (by simp); have h1 := hC.at 1 (by simp); have h2 := hC.at 2 (by simp)
+  have h3 := hC.at 3 (by simp); have h4 := hC.at 4 (by simp); have h5 := hC.at 5 (by simp)
+  have h6 := hC.at 6 (by simp); have h7 := hC.at 7 (by simp)
+  simp at h0 h1 h2 h3 h4 h5 h6 h7
+  have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
+  have e8 : ea (s.x 31) 8 = (s.x 31).toNat + 8 := by simp [ea]; omega
+  have t8 : (UInt64.ofNat ((s.x 31).toNat + 8)).toNat = (s.x 31).toNat + 8 := by simp only [UInt64.toNat_ofNat']; omega
+  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp [run] at hc; subst hc; simp [SafeX, h0, e0]; exact w0
+  · simp [run, step, h0, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide)] at hc; subst hc
+    simp [SafeX, h1, upd_other _ _ (show (31:Nat) ≠ 6 by decide), e8]; exact ⟨by omega, w8⟩
+  · simp [run, step, h0, h1, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)] at hc
+    subst hc
+    simp [SafeX, h2, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)]; omega
+  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3, t8] <;> omega
+  · simp [run, step, h0, h1, h2, h3, wr] at hc; subst hc; simp [SafeX, h4, t8] <;> omega
+  · simp [run, step, h0, h1, h2, h3, h4, wr] at hc; subst hc; simp [SafeX, h5, t8] <;> omega
+  · simp [run, step, h0, h1, h2, h3, h4, h5, wr] at hc; subst hc; simp [SafeX, h6, t8] <;> omega
+  · simp only [run, step, h0, h1, h2, h3, h4, h5, h6, wr, e0, e8, Option.bind_some, show (6:Nat) ≠ 0 by decide,
+      show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, if_false, upd_same, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
+      upd_other _ _ (show (31:Nat) ≠ 5 by decide), Option.some.injEq] at hc
+    subst hc
+    simp [SafeX, h7, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_same, ea, t8]
+    refine ⟨by omega, ?_⟩
+    have : ((((s.x 31).toNat : Int) + 8) % 18446744073709551616).toNat = (s.x 31).toNat + 8 := by omega
+    rw [this]; exact w8
+
+theorem bin_srun {K : LayW} {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63)
+    (hop : OpTab.OpOk op) (w0 : wok K (s.x 31).toNat) (w8 : wok K ((s.x 31).toNat + 8)) :
+    SStarX K C (pc, s) (pc + binL op,
+      ⟨upd (upd (upd (upd s.x 6 (bin6 op (s.m (s.x 31).toNat))) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
+          (binR op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
+       upd s.m ((s.x 31).toNat + 8) (binR op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
+  by_cases h : op = 9
+  · subst h; exact bin_srun9 s hC hlt w0 w8
+  · rw [binT_ne h] at hC; simp only [binL, bin6, binR_aluf hop h, OpTab.guard_ne h, Bool.false_eq_true, ↓reduceIte]; exact bin_srun5 s hC hlt hop w0 w8
 
 /-! ## BSIZE -/
 

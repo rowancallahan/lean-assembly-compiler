@@ -1,12 +1,14 @@
 /- Nano/Lexer/Lex2Spec: the SPECIFICATION of the S lexer (`C.s10`), independent of Lex2's code.
 `Lexes x t`: the byte list `x` lexes to the token word list `t`.  One token at a time (`step`), maximal munch:
-whitespace (space, newline) is skipped; the operator table is searched longest-first; a word is a maximal run of
+whitespace (space, newline, a carriage return before a newline: CR LF line ends) is skipped; the operator table is searched longest-first; a word is a maximal run of
 [A-Za-z0-9_'] (a keyword/prim, an identifier `14 (1,b)* 0`, or, when it starts with a digit, a decimal number
-`5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64).
+`5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64, or
+it is a numeral with `_` separators or a base prefix `0x` / `0X`, `0b` / `0B`, `0o` / `0O` (`numLit`, Lean's `takeDigitsFn`: same token, value
+`numV` below 2^64)).
 Trivia (no tokens; exp-syntax, Testing/notes/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
-attribute `@[ name, … ]` (names `inline`, `reducible`); the word `private`.  A slash-dash-dash doc comment, an
+attribute `@[ name, … ]` (names `inline`, `reducible`, the latter at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
 attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`
 or `def` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
 rejects.  Scope lines `namespace N`, `section`, `end`, `end N` (`scopeLine`, `nsName`) become marker tokens
@@ -18,13 +20,16 @@ namespace LexSpec
 def isW (b : UInt8) : Bool :=
   (65 ≤ b && b ≤ 90) || (97 ≤ b && b ≤ 122) || b == 95 || b == 39 || (48 ≤ b && b ≤ 57)
 def isD (b : UInt8) : Bool := 48 ≤ b && b ≤ 57
+/-- a hex digit [0-9a-fA-F] and its value -/
+def isHex (b : UInt8) : Bool := isD b || (97 ≤ b && b ≤ 102) || (65 ≤ b && b ≤ 70)
+def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then b.toNat - 87 else b.toNat - 55
 
 /-- operators, longest first: (bytes, tag). -/
 def opTable : List (List UInt8 × UInt64) :=
-  [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([226, 134, 146], 17),
+  [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
-   ([124], 18), ([60], 20), ([91], 30), ([93], 31)]
+   ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25)]
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag). -/
 def kwTable : List (List UInt8 × UInt64) :=
@@ -95,13 +100,14 @@ def nsName : List UInt8 → Bool
   | [] => false
 
 /-- the rest of a `namespace` (`k = 0`: a name required), `section` (`k = 1`: no name) or `end` (`k = 2`: a name
-optional) line: a space and the name (`nsName`), spaces, then a newline or the end of the text; the name and the rest
-from the newline -/
+optional) line: a space and the name (`nsName`), spaces, then a newline (or CR LF) or the end of the text; the name and
+the rest from the newline -/
 def scopeLine (k : Nat) (r : List UInt8) : Option (List UInt8 × List UInt8) :=
   let s := r.dropWhile (· == 32)
   let n := s.takeWhile isW
   let e := (s.dropWhile isW).dropWhile (· == 32)
-  if (e.head? = none ∨ e.head? = some 10) ∧ (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
+  if (e.head? = none ∨ e.head? = some 10 ∨ (e.head? = some 13 ∧ e.tail.head? = some 10)) ∧
+    (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
   then some (n, e) else none
 
 /-- the attribute names accepted: `inline`, `reducible` -/
@@ -120,6 +126,11 @@ def attrEnd : List UInt8 → List UInt8 → Bool → Option (List UInt8)
       else if b == 44 then (if d' then attrEnd r [] false else none)
       else if b == 93 then (if d' then some r else none)
       else none
+
+/-- no repeated `reducible` in the attribute text `a` (the bytes between `@[` and `]`): Lean rejects a second one
+("failed to set `[reducible]`": the declaration is no longer `[semireducible]`), while a repeated `inline` is fine.
+Of the names in `attrNames` only `reducible` has a `b` (98), and exactly one -/
+def attrOnce (a : List UInt8) : Bool := decide (a.count 98 ≤ 1)
 
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
 def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.length).head?.map isW).getD false)
@@ -154,6 +165,32 @@ def numVal (w : List UInt8) : Nat := w.foldl (fun a b => (a * 10 + (b.toNat - 48
 /-- the exact decimal value; a numeral of 2^64 or more is rejected (LEAN_RULES M2: Lean reads it as a Nat, e.g. as fuel,
 where nano's value would wrap) -/
 def numN (w : List UInt8) : Nat := w.foldl (fun a b => a * 10 + (b.toNat - 48)) 0
+/-- Lean's `takeDigitsFn` (Lean/Parser/Basic.lean) on the digits of a word, base `b`: `many (many '_' >> many1 digit)`;
+`nd`: a digit is needed (at the start and after a `_`), so the digits are not empty and do not end with `_` -/
+def sepOk (b : Nat) : List UInt8 → Bool → Bool
+  | [], nd => !nd
+  | c :: r, nd => if c = 95 then sepOk b r true else isHex c && decide (hexDig c < b) && sepOk b r false
+/-- the exact value of base-`b` digits, `_` skipped (Lean's `decodeNatLitVal?`) -/
+def sepN (b : Nat) (d : List UInt8) : Nat := d.foldl (fun a c => if c = 95 then a else a * b + hexDig c) 0
+/-- the base and the digits of a digit-led word (Lean's `numberFnAux`, `decodeNatLitVal?`): `0x…` / `0X…` is hex,
+`0b…` / `0B…` binary, `0o…` / `0O…` octal, anything else decimal; `0_…` is no numeral (Lean: "ill-formed syntax") -/
+def radix : List UInt8 → Option (Nat × List UInt8)
+  | 48 :: c :: r =>
+    if c = 120 ∨ c = 88 then some (16, r) else if c = 98 ∨ c = 66 then some (2, r)
+    else if c = 111 ∨ c = 79 then some (8, r) else if c = 95 then none else some (10, 48 :: c :: r)
+  | w => some (10, w)
+/-- a numeral (Lean's `numberLit`) with `_` separators and/or a base prefix: digits of its base, `_` only before a digit,
+value below 2^64 (as for plain decimals) -/
+def numLit (w : List UInt8) : Bool :=
+  match radix w with
+  | some (b, d) => sepOk b d true && decide (sepN b d < 2 ^ 64)
+  | none => false
+/-- its value -/
+def numV (w : List UInt8) : Nat :=
+  match radix w with
+  | some (b, d) => sepN b d
+  | none => 0
+
 /-- 8 little-endian bytes -/
 def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 256).toUInt64
 
@@ -161,7 +198,7 @@ def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
   | c :: r =>
-    if c == 32 || c == 10 then some ([], r)
+    if c == 32 || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
     else if c == 47 && r.head? == some 45 then
       (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind (blockEnd 0)
@@ -169,13 +206,16 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
         if r.tail.head? == some 45 && !declNext 2 t then none
         else if r.tail.head? == some 33 && !cmdNext t then none else some ([], t)
     else if c == 64 && r.head? == some 91 then
-      (attrEnd r.tail [] false).bind fun t => if declNext 1 t then some ([], t) else none
+      (attrEnd r.tail [] false).bind fun t =>
+        if declNext 1 t && attrOnce (r.tail.take (r.tail.length - t.length)) then some ([], t) else none
     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
       | some (s, k) => some ([k], (c :: r).drop s.length)
       | none =>
         let w := (c :: r).takeWhile isW
         let rest := (c :: r).dropWhile isW
-        if isD c then (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest) else none)
+        if isD c then
+          (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest)
+           else if numLit w then some (5 :: le8 (numV w), rest) else none)
         else if isW c then
           if w == OPEN then none
           else match scopeKw.lookup w with

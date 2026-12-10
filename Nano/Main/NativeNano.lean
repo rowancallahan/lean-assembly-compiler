@@ -18,8 +18,9 @@ import Nano.Codegen.JArmTop
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc JT CallProbe
 
-/-- the native code generator in nano, from source text -/
-def genNano (x : List UInt8) : List UInt8 := C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))
+/-- the native code generator in nano, from source text (after the layout check, as `mC`) -/
+def genNano (x : List UInt8) : List UInt8 :=
+  if C.l10 x == 1 then C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 
 /-- **the native AArch64 compiler** -/
 noncomputable def compileNano : SrcC → Option CompiledA := compileGen genNano
@@ -79,11 +80,16 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
   -- the output as an opaque list (no unfolding of the generator in definitional checks)
   obtain ⟨Bx, hBx⟩ : ∃ Bx, Bx = genNano x := ⟨_, rfl⟩
   rw [← hBx]
-  have hgn : genNano x = C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by unfold genNano; rfl
+  have hlay : (C.l10 x == 1) = true := by
+    by_cases e : (C.l10 x == 1) = true
+    · exact e
+    · exact absurd (show genNano x = [] by unfold genNano; rw [if_neg e]) hx
+  have hgn : genNano x = C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by unfold genNano; rw [if_pos hlay]
   have hx' : C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) ≠ [] := by rw [← hgn]; exact hx
   obtain ⟨g, hg⟩ : ∃ g, g = C.e70 (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := ⟨_, rfl⟩
   have gb : mC x = C.g40 16777216 x g 0 [] := by
-    have e0 : mC x = C.g42 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := by unfold mC C.g41; rfl
+    have e0 : mC x = C.g42 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := by
+      unfold mC; rw [if_pos hlay]; unfold C.g41; rfl
     rw [e0, hg, g42_e70]
   have he71 : C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) =
       if (C.e72 16777216 g 0 == 0) = true then [] else

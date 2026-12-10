@@ -17,17 +17,9 @@ cbnz 3036676096, cbz 3019898880, br 3592355840 (br x30 = 3592356800 is the retur
 def a_1 : UInt64 := 2432696320
 def a_2 : UInt64 := 3506438144
 def a_3 : UInt64 := 2332033024
-def a_4 : UInt64 := 3405774848
-def a_5 : UInt64 := 3942645760
-def a_6 : UInt64 := 2315255808
-def a_7 : UInt64 := 2852126720
-def a_8 : UInt64 := 3388997632
 def a_9 : UInt64 := 2596282368
 def a_10 : UInt64 := 2596283392
 def a_11 : UInt64 := 2600468480
-def a_12 : UInt64 := 3531603968
-def a_13 : UInt64 := 4068474880
-def a_14 : UInt64 := 2457862144
 def a_15 : UInt64 := 4181721088
 def a_16 : UInt64 := 4177526784
 def a_17 : UInt64 := 4164943872
@@ -35,12 +27,9 @@ def a_18 : UInt64 := 4160749568
 def a_19 : UInt64 := 2839543808
 def a_20 : UInt64 := 335544320
 def a_21 : UInt64 := 2483027968
-def a_22 : UInt64 := 1409286144
 def a_23 : UInt64 := 3036676096
 def a_24 : UInt64 := 3019898880
 def a_26 : UInt64 := 3592355840
-def a_28 : UInt64 := 945842176
-def a_29 : UInt64 := 956301312
 def a_30 : UInt64 := 65535
 def a_31 : UInt64 := 511
 def a_32 : UInt64 := 7
@@ -105,13 +94,15 @@ def a10 (o : Buf) (d : UInt64) : Buf :=
   bpush (bpush (bpush (bpush o (a2 11 11 8)) (a33 11 10)) (a16 1409286147 (h + 2) 1)) (a35 a_16 d 11 0)
 /-- pop two: x6 := top, x5 := below; x11 += k -/
 def a11 (o : Buf) (k : UInt64) : Buf := bpush (bpush o (a32 6 5 11)) (a1 11 11 k)
-/-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8) on x5, x6 → x5, stored over the top -/
+/-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8 udiv 9 urem 10 via msub) on x5, x6 → x5, stored over the top -/
 def a12 (o : Buf) (p : UInt64) : Buf :=
   let o1 := a11 o 8;
-  let o2 := (if p == 3 then bpush (bpush o1 (a4 3531603968 17 0 0)) (a35 (a3 a_11 0 0 6) 5 5 17) else
+  let o2 := (if p == 10 then bpush (bpush o1 (a3 2596276224 16 5 6)) (a3 2600506368 5 16 6) else
+    if p == 3 then bpush (bpush o1 (a4 3531603968 17 0 0)) (a35 (a3 a_11 0 0 6) 5 5 17) else
     bpush o1 (if p == 1 then a3 2332033024 5 5 6 else if p == 2 then a3 3405774848 5 5 6
       else if p == 4 then a3 2315255808 5 5 6 else if p == 5 then a3 2852126720 5 5 6
-      else if p == 6 then a3 2596282368 5 5 6 else if p == 7 then a3 2596283392 5 5 6 else a3 3388997632 5 5 6));
+      else if p == 6 then a3 2596282368 5 5 6 else if p == 7 then a3 2596283392 5 5 6
+      else if p == 9 then a3 2596276224 5 5 6 else a3 3388997632 5 5 6));
   bpush o2 (a35 4177526784 5 11 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def a13 (o : Buf) (p u : UInt64) : Buf :=
@@ -144,6 +135,13 @@ def a13 (o : Buf) (p u : UInt64) : Buf :=
     let h := bsize o1;
     bpush (bpush (bpush (bpush (bpush o1 (a16 1409286146 h 6)) (a34 15 5 7)) (a35 4177526784 6 15 2))
       (a1 7 7 1)) (a35 4177526784 7 5 0)
+
+/-- SCALAR_FREE (as Gen's `g60`): after a releasing PRIM (y = 1) the result moves over the saved heap top, which goes
+back to x10: `ldr x5,[x11]; ldr x6,[x11,#8]; add x11,x11,#8; add x10,x6,#0; str x5,[x11]` -/
+def a37 (o : Buf) (y : UInt64) : Buf :=
+  if y == 1 then bpush (bpush (bpush (bpush (bpush o (a35 a_15 5 11 0)) (a35 a_15 6 11 1)) (a1 11 11 8)) (a1 10 6 0))
+    (a35 a_16 5 11 0)
+  else o
 
 /-- the code before the defs: word 0 = b start (patched), the out-of-memory (1–5) and capacity (6–10) stubs -/
 def a14 (o : Buf) : Buf :=
@@ -220,7 +218,7 @@ def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let c := (if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999);
   let z := (if c == 4 then g_1 else if c == 5 then g_1 else if c == 10 then g_1 else g_0);
   let b := bget x (i + 1);
-  let a := (if c == 3 then (if b - 1 < 8 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
+  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
   if y == 1 then
@@ -261,7 +259,9 @@ def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if c == 8 then
     let p := bget x (i + 1);
     let q := g33 p;
-    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o, g27 256 (g18 k n 8 p 0) (n + 1) q)) else
+    let e := g59 x i;
+    let o1 := (if e == 1 then a10 o 10 else o);
+    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o1, g27 256 (g18 k n 8 p e) (n + 1) q)) else
   if c == 9 then
     if n == 1 then
     let h := bsize o;
@@ -304,7 +304,7 @@ def a25 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     (r2, (o2, (k, f))) else
   if c == 8 then
     let u := bget r1 9;
-    (r1, (a13 o z u, (k, f))) else
+    (r1, (a37 (a13 o z u) y, (k, f))) else
   if c == 9 then
     let q := bget r1 8;
     let h := bsize o;

@@ -54,17 +54,20 @@ theorem g13_enc (rd : Nat) (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
 theorem jw_enc (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     jw 0 a b = encG (.jal 0 ((b : Int) - (a : Int))) := g13_enc 0 a b ha hb
 
-theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
+/-- **the IF head of every row of the comparison table** is `ifHead4 (cmpJ c)` = pop2, the row's branch `+2` -/
+theorem ifHdM_enc (c : Nat) : ifHdM c = (ifHead4 (cmpJ c)).map encG := by
   have i8 : iu 16 = 16 := by decide
   have i0 : iu 0 = 0 := by decide
   have i8' : iu 8 = 8 := by decide
   have i4 : iu (4 * 2) = 8 := by decide
-  unfold ifHd cmpJ
-  by_cases h1 : c = 1
-  · subst h1; simp [ifHead4, encG, i8, i0, i8', i4]
-  · have : (c.toUInt64 == 1) = false := by
-      simp [Nat.toUInt64]; intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [this, h1, ifHead4, encG, i8, i0, i8', i4]
+  unfold ifHdM cmpJ cmpR
+  cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [ifHead4, encG, brJ, CmpTab.Br.f3, i8, i0, i8', i4]
+
+theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
+  rw [ifHd, toU_toNat _ (by omega), ifHdM_enc]
+
+/-- A2': the signed IF's head is `ifHead4 (cmpJ 3)` = pop2, `blt t0, t1, +2` -/
+theorem ifHdS_enc : ifHdS = (ifHead4 (cmpJ 3)).map encG := ifHdM_enc 3
 
 theorem lp_enc (p : Nat) (hp : p < 251) :
     lpHd p.toUInt64 = [encG (.ld 5 8 (slotOff p 0)), encG (.beq 5 0 2)] ∧
@@ -91,12 +94,12 @@ theorem inv_local {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 2) :
   cases hc <;> first | exact ⟨by assumption, rfl, rfl, rfl⟩ | simp_all
 
 theorem inv_bin {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 3) :
-    ∃ ca cb i1 Ea Eb, tg K.X (i + 1) - 1 < 8 ∧ CG K (d + 2) (i + 2) h ca i1 Ea ∧
+    ∃ ca cb i1 Ea Eb, tg K.X (i + 1) - 1 < 10 ∧ CG K (d + 2) (i + 2) h ca i1 Ea ∧
       CG K (d + 1) i1 (h + ca.length) cb i' Eb ∧
       c = ca ++ cb ++ em (fun o => g31 o (tg K.X (i + 1))) (h + ca.length + cb.length) ∧ E = Ea ++ Eb := by
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
 
-theorem inv_ite {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) :
+theorem inv_ite {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
     ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 2 ∧
       CG K (d + 6) (i + 2) h ca i1 Ea ∧ CG K (d + 5) i1 (h + ca.length) cb i2 Eb ∧
       CG K (d + 3) i2 (h + ca.length + cb.length + 5) ct i3 Et ∧
@@ -108,6 +111,39 @@ theorem inv_ite {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) :
   cases hc <;> first
     | exact ⟨_, _, _, _, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption,
         rfl, rfl⟩
+    | (exfalso; apply hn; assumption)
+    | simp_all
+
+/-- A2': the signed IF's code (value mode) -/
+theorem inv_site {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hs : SPat K.X i) :
+    ∃ ca cb ct ce i3 Et Ee, SlotOk K (tg K.X (i + 5)) 1 ∧ SlotOk K (tg K.X (i + 12)) 1 ∧
+      ca = em (g25 256 K.p (tg K.X (i + 5)) 1) h ∧ cb = em (g25 256 K.p (tg K.X (i + 12)) 1) (h + ca.length) ∧
+      CG K (d + 3) (i + 16) (h + ca.length + cb.length + 5) ct i3 Et ∧
+      CG K (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i' Ee ∧
+      c = ca ++ cb ++ ifHdS ++
+        [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
+        [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++ ce ∧
+      E = Et ++ Ee := by
+  cases hc <;> first
+    | exact ⟨_, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, by assumption,
+        rfl, rfl⟩
+    | (exfalso; rename_i hn _ _ _ _ _ _; exact hn hs)
+    | simp_all
+
+/-- A2': the signed IF's code (tail mode) -/
+theorem invT_site {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) (hs : SPat K.X i) :
+    ∃ ca cb ct ce i3 Et Ee, SlotOk K (tg K.X (i + 5)) 1 ∧ SlotOk K (tg K.X (i + 12)) 1 ∧
+      ca = em (g25 256 K.p (tg K.X (i + 5)) 1) h ∧ cb = em (g25 256 K.p (tg K.X (i + 12)) 1) (h + ca.length) ∧
+      CT K hd (d + 3) (i + 16) (h + ca.length + cb.length + 5) ct i3 Et ∧
+      CT K hd (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i' Ee ∧
+      c = ca ++ cb ++ ifHdS ++
+        [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
+        [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++ ce ∧
+      E = Et ++ Ee := by
+  cases hc <;> first
+    | exact ⟨_, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, by assumption,
+        rfl, rfl⟩
+    | (exfalso; rename_i hn _ _ _ _ _ _; exact hn hs)
     | simp_all
 
 theorem inv_lett {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 5) :
@@ -126,8 +162,10 @@ theorem inv_call {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 8) :
   cases hc <;> first | exact ⟨_, by assumption, by assumption, by assumption, rfl⟩ | simp_all
 
 theorem inv_prim {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 9) :
-    ∃ ca, tg K.X (i + 1) - 1 < 9 ∧ CGs K (d + 1) (i + 2) h (g33 (tg K.X (i + 1))).toNat ca i' E ∧
-      c = ca ++ em (fun o => g32 o (tg K.X (i + 1)) K.u) (h + ca.length) := by
+    ∃ ca, tg K.X (i + 1) - 1 < 9 ∧
+      CGs K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat ca i' E ∧
+      c = rpre (rf K.X i) h ++ ca ++
+        em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) (h + (rpre (rf K.X i) h).length + ca.length) := by
   cases hc <;> first | exact ⟨_, by assumption, by assumption, rfl⟩ | simp_all
 
 theorem inv_loop {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 10) :
@@ -149,7 +187,7 @@ theorem invT_cont {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 
         [jw 0 (h + cv.length + (em (g26 256 K.p 1 (K.p - 1)) (h + cv.length)).length) hd] := by
   cases hc <;> first | exact ⟨_, by assumption, rfl, rfl⟩ | simp_all
 
-theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) :
+theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
     ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 2 ∧
       CG K (d + 6) (i + 2) h ca i1 Ea ∧ CG K (d + 5) i1 (h + ca.length) cb i2 Eb ∧
       CT K hd (d + 3) i2 (h + ca.length + cb.length + 5) ct i3 Et ∧
@@ -161,6 +199,7 @@ theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4
   cases hc <;> first
     | exact ⟨_, _, _, _, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption,
         rfl, rfl⟩
+    | (exfalso; apply hn; assumption)
     | simp_all
 
 theorem invT_lett {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 5) :
@@ -200,9 +239,9 @@ def NBL (p : Nat) : List Nd → Prop
 end
 
 mutual
-/-- every BIN op is one of Gen's eight (1 … 8) -/
+/-- every BIN op is a row of the operator table (`OpTab.OpOk`) -/
 def OpV : Nd → Prop
-  | .bin op a b => 1 ≤ op ∧ op ≤ 8 ∧ OpV a ∧ OpV b
+  | .bin op a b => OpTab.OpOk op ∧ OpV a ∧ OpV b
   | .ite _ a b t e => OpV a ∧ OpV b ∧ OpV t ∧ OpV e
   | .letE _ _ v b => OpV v ∧ OpV b
   | .pair cs => OpL cs
@@ -229,6 +268,110 @@ theorem SerAt.cons {X : Buf} {i : Nat} {a : UInt64} {l : List UInt64} (h : SerAt
     tg X i = a ∧ SerAt X (i + 1) l := by
   refine ⟨by simpa using h 0 (by simp), fun j hj => ?_⟩
   rw [show i + 1 + j = i + (j + 1) by omega, h _ (by simp; omega)]; simp
+
+theorem toU32_inj {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (h : a.toUInt64 = b.toUInt64) : a = b := by
+  have := congrArg UInt64.toNat h; simp [Nat.toUInt64, Nat.mod_eq_of_lt (show a < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega)] at this; exact this
+
+/-- A2': a signed IF node's words are Gen's pattern, with its two slots at i + 5, i + 12 and the then arm at i + 16 -/
+theorem sig_spat {X : Buf} {i c : Nat} {a b t e : Nd} {s s' : Nat} (sa : SerAt X i (Nd.ite c a b t e).ser)
+    (h : sigS c a b = some (s, s')) :
+    SPat X i ∧ tg X (i + 5) = s.toUInt64 ∧ tg X (i + 12) = s'.toUInt64 ∧ SerAt X (i + 16) (t.ser ++ e.ser) := by
+  unfold sigS at h
+  split at h
+  · rename_i s0 u s0' u'
+    split at h
+    · rename_i hu
+      obtain ⟨hu1, hu2⟩ := hu
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+      subst hu1 hu2
+      have q : ∀ j, j < 16 → tg X (i + j) = (Nd.ite 2 (.bin 1 (.loc s0 1) (.const 9223372036854775808))
+          (.bin 1 (.loc s0' 1) (.const 9223372036854775808)) t e).ser.getD j 0 :=
+        fun j hj => sa j (by simp [Nd.ser]; omega)
+      refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+      · simpa [Nd.ser] using q 1 (by decide)
+      · simpa [Nd.ser] using q 2 (by decide)
+      · simpa [Nd.ser] using q 3 (by decide)
+      · simpa [Nd.ser] using q 4 (by decide)
+      · simpa [Nd.ser] using q 6 (by decide)
+      · simpa [Nd.ser] using q 7 (by decide)
+      · simpa [Nd.ser, g_997] using q 8 (by decide)
+      · simpa [Nd.ser] using q 9 (by decide)
+      · simpa [Nd.ser] using q 10 (by decide)
+      · simpa [Nd.ser] using q 11 (by decide)
+      · simpa [Nd.ser] using q 13 (by decide)
+      · simpa [Nd.ser] using q 14 (by decide)
+      · simpa [Nd.ser, g_997] using q 15 (by decide)
+      · simpa [Nd.ser] using q 5 (by decide)
+      · simpa [Nd.ser] using q 12 (by decide)
+      · have s1 := sa.cons.2.cons.2
+        rw [List.append_assoc] at s1
+        have s2 := s1.app.2
+        have hl : i + 1 + 1 + ((Nd.bin 1 (.loc s0 1) (.const 9223372036854775808)).ser ++
+            (Nd.bin 1 (.loc s0' 1) (.const 9223372036854775808)).ser).length = i + 16 := by simp [Nd.ser]
+        rw [hl] at s2; exact s2
+    · simp at h
+  · simp at h
+
+theorem ser_hd {X : Buf} {j : Nat} {e : Nd} (h : SerAt X j e.ser) : tg X j = e.ser.headD 0 := by
+  have hl : 0 < e.ser.length := by cases e <;> simp [Nd.ser]
+  have := h 0 hl; simpa [List.getD_eq_getElem?_getD, List.head?_eq_getElem?] using this
+theorem ser_bin {e : Nd} (h : e.ser.headD 0 = 3) : ∃ op a b, e = .bin op a b := by
+  cases e <;> simp [Nd.ser] at h ⊢
+theorem ser_loc {e : Nd} (h : e.ser.headD 0 = 2) : ∃ s w, e = .loc s w := by
+  cases e <;> simp [Nd.ser] at h ⊢
+theorem ser_const {e : Nd} (h : e.ser.headD 0 = 1) : ∃ u, e = .const u := by
+  cases e <;> simp [Nd.ser] at h ⊢
+
+/-- one operand of a signed IF: `bin 1 (loc s 1) (const 2^63)` at word j (words j..j+6 as Gen's pattern) -/
+theorem sig_op {X : Buf} {j p : Nat} {a : Nd} (sa : SerAt X j a.ser) (na : NB p a) (h0 : tg X j = 3) (h1 : tg X (j + 1) = 1)
+    (h2 : tg X (j + 2) = 2) (h4 : tg X (j + 4) = 1) (h5 : tg X (j + 5) = 1) (h6 : tg X (j + 6) = g_997) :
+    ∃ s, a = .bin 1 (.loc s 1) (.const 9223372036854775808) := by
+  obtain ⟨op, a1, a2, rfl⟩ := ser_bin (by rw [← ser_hd sa, h0])
+  simp only [Nd.ser] at sa
+  obtain ⟨-, sa1⟩ := sa.cons
+  obtain ⟨t1, sa2⟩ := sa1.cons
+  obtain ⟨sA, sB⟩ := sa2.app
+  obtain ⟨nop, n1, n2⟩ := na
+  have eop : op = 1 := toU32_inj nop (by decide) (by rw [← t1, show j + 1 = j + 1 from rfl, h1]; rfl)
+  obtain ⟨s, w, rfl⟩ := ser_loc (by rw [← ser_hd sA, show j + 1 + 1 = j + 2 by omega, h2])
+  simp only [Nd.ser] at sA
+  have tw := (sA.cons.2.cons.2.cons).1
+  obtain ⟨-, nw⟩ := n1
+  have ew : w = 1 := toU32_inj nw (by decide) (by rw [← tw, show j + 1 + 1 + 1 + 1 = j + 4 by omega, h4]; rfl)
+  have hB : SerAt X (j + 5) a2.ser := by
+    have := sB; simp only [Nd.ser, List.length_cons, List.length_nil] at this
+    rwa [show j + 1 + 1 + (0 + 1 + 1 + 1) = j + 5 by omega] at this
+  obtain ⟨u, rfl⟩ := ser_const (by rw [← ser_hd hB, h5])
+  simp only [Nd.ser] at hB
+  have tu := (hB.cons.2.cons).1
+  rw [show j + 5 + 1 = j + 6 by omega, h6] at tu
+  subst eop ew
+  exact ⟨s, by rw [← tu]; rfl⟩
+
+/-- A2': Gen's pattern at a resolved IF node means the node is a signed IF (so `sigS` and `SPat` agree) -/
+theorem spat_sig {X : Buf} {i p c : Nat} {a b t e : Nd} (sa : SerAt X i (Nd.ite c a b t e).ser)
+    (nb : NB p (Nd.ite c a b t e)) (hs : SPat X i) : ∃ s s', sigS c a b = some (s, s') := by
+  obtain ⟨p1, p2, p3, p4, p6, p7, p8, p9, p10, p11, p13, p14, p15⟩ := hs
+  simp only [Nd.ser] at sa
+  obtain ⟨-, sa1⟩ := sa.cons
+  obtain ⟨t1, sa2⟩ := sa1.cons
+  obtain ⟨sa3, -⟩ := sa2.app
+  obtain ⟨sa4, -⟩ := sa3.app
+  obtain ⟨saA, saB⟩ := sa4.app
+  obtain ⟨nc, na, nb', -, -⟩ := nb
+  have ec : c = 2 := toU32_inj nc (by decide) (by rw [← t1, show i + 1 = i + 1 from rfl, p1]; rfl)
+  rw [show i + 1 + 1 = i + 2 by omega] at saA saB
+  obtain ⟨s, rfl⟩ := sig_op saA na p2 (by rw [show i + 2 + 1 = i + 3 by omega]; exact p3)
+    (by rw [show i + 2 + 2 = i + 4 by omega]; exact p4) (by rw [show i + 2 + 4 = i + 6 by omega]; exact p6)
+    (by rw [show i + 2 + 5 = i + 7 by omega]; exact p7) (by rw [show i + 2 + 6 = i + 8 by omega]; exact p8)
+  have hl : (Nd.bin 1 (.loc s 1) (.const 9223372036854775808)).ser.length = 7 := by simp [Nd.ser]
+  rw [hl, show i + 2 + 7 = i + 9 by omega] at saB
+  obtain ⟨s', rfl⟩ := sig_op saB nb' p9 (by rw [show i + 9 + 1 = i + 10 by omega]; exact p10)
+    (by rw [show i + 9 + 2 = i + 11 by omega]; exact p11) (by rw [show i + 9 + 4 = i + 13 by omega]; exact p13)
+    (by rw [show i + 9 + 5 = i + 14 by omega]; exact p14) (by rw [show i + 9 + 6 = i + 15 by omega]; exact p15)
+  subst ec
+  exact ⟨s, s', by simp [sigS]⟩
 
 /-- the template context agrees with Gen's def context -/
 structure SK (S : SC) (K : GenRef.Cx) : Prop where
@@ -272,6 +415,29 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
   · exact g32_bget o _
   · exact g32_bset o _
   · exact g32_bpush o _ (by omega)
+
+/-- SCALAR_FREE: the restore `g60 o 1` is `restT` -/
+theorem g60_rest (o : Buf) : g60 o 1 = o ++ restT.map encG := by
+  unfold g60; simp [restT]
+  simp [encG, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103,
+    g_127, g_4095, g_15, g_1]
+
+/-- a releasing PRIM's code: `g32`, then `restT` when it releases -/
+theorem g60_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (b : Bool) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :
+    g60 (g32 o pn.toUInt64 (UInt64.ofNat S.κ)) (if b then 1 else 0) =
+      o ++ (primT S pn o.length ++ (if b then restT else [])).map encG := by
+  rw [g32_prim S pn h1 h9 o ho]
+  cases b
+  · simp [g60]
+  · simp only [if_true]; rw [g60_rest]; simp
+
+/-- the visit's push of t5 is `pushA 1 h 30` -/
+theorem rpre_push (b : Bool) (h : Nat) (hh : h < 2 ^ 32) :
+    rpre (if b then 1 else 0) h = if b then (pushA 1 h 30).map encG else [] := by
+  cases b
+  · simp [rpre]
+  · simp only [rpre, if_true]
+    exact em_of (B := 2 ^ 32) (t := fun q => pushA 1 q 30) (fun o ho => g22_exact o 30 (by decide) ho) hh
 
 /-! ## the matching theorem -/
 end Templates

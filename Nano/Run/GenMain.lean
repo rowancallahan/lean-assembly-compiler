@@ -1,7 +1,7 @@
 /- Opus box E: Gen + E's semantics + D's `main_bridge` composed (`gen_main`): on Gen success, a parsed, linear program's
 code runs main on Sail-safe steps and returns `Sem κC p x`'s bytes, given that `semAt main` succeeds. -/
 import Nano.Run.GenRunS
-import Nano.SelfHost.Bridge.MainBridge15
+import Nano.SelfHost.Bridge.MainBridgeProg
 import Nano.SelfHost.Bridge.MainOk
 namespace Templates
 open CallProbe C GenRef ParSpec
@@ -51,7 +51,7 @@ theorem par_sc {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (P :
     have hjl : j < p.length := by omega
     have : dA p j = dj := by
       rw [NanoMain.dA_get p j hjl]; rw [List.getElem?_eq_getElem hjl] at hdj; exact Option.some.inj hdj
-    simp [scAt, this])
+    simp [scAt, scW, this])
   exact ⟨a, b⟩
 
 /-- **Gen's code runs main as `Sem`**: on g41 success for a parsed program `p` with an ownership witness (kinds ≤ 2), and

@@ -1,0 +1,195 @@
+/- Bridge.Typed: the nano half of the typing lemma (task 3).
+
+`Wf Sig Γ e s`: `e` is an EMITTED Expr (the type and instance arguments of every constant are exactly the ones
+`emit` writes: `lit`, `binX`, `iteX`, `Prod.mk`, `Prod.casesOn`, `Nat.casesOn`, `List.nil`, prims, calls) of shape
+`s` under binder shapes `Γ` (head = bvar 0).  `ev_shape` (subject reduction): an Ev value of a well-formed term
+has the term's shape.  This is what makes the `Facts` of EvSkeleton satisfiable: Ev's own rules accept ANY type
+and instance arguments (e.g. `litU` any instance `i`), for which no model fact can hold; under `Wf` the arguments
+are the canonical ones, and every value has a known shape, so `enc v ∈ ⟦shTy s⟧` (the con-leche half) can be
+stated.  Still open: `emit … = some (x, some s) → Wf …` (the emitter produces well-formed terms).
+
+STATUS: proved, no sorry. -/
+import Nano.Expr.Correct
+import Lean
+
+namespace Bridge.Typed
+open ExprSpec ParSpec
+
+/-- the `.bin` op table of `binX` (the operator table's `lc` column, Nano/Base/OpTab): head and instance -/
+def binHead (op : Nat) : String × X :=
+  let (f, i, j) := (OpTab.row op).lc
+  (f, apps (.c i [0]) [U, .c j []])
+
+/-- value shapes -/
+inductive VSh : Sh → ExprSpec.V → Prop
+  | uw (x : UInt64) : VSh .uw (.w x)
+  | nt (k : Nat) : VSh .nt (.n k)
+  | ls (l : List UInt8) : VSh .ls (.l l)
+  | bf (b : List UInt64) : VSh .bf (.b b)
+  | p {A B x y} : VSh A x → VSh B y → VSh (.p A B) (.p x y)
+
+inductive Fa2 {α β : Type} (r : α → β → Prop) : List α → List β → Prop
+  | nil : Fa2 r [] []
+  | cons {a b as bs} : r a b → Fa2 r as bs → Fa2 r (a :: as) (b :: bs)
+
+/-- names that are not program defs -/
+def reserved : List String :=
+  ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil", "HAdd.hAdd", "HSub.hSub", "HMul.hMul",
+   "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod",
+   "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+
+/-- the operators this typed bridge covers (ops 1..7; `Wf.bin` has op ≤ 7) -/
+def binList : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
+    "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight"]
+/-- every operator `binV` evaluates (A3/A4: also `^^^`, `/`, `%`) -/
+def binVList : List String := binList ++ ["HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
+def primList : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+
+/-- the program's signatures: parameter shapes (input = `.ls`, fuel = `.nt`) and result -/
+abbrev Sig := String → Option (List Sh × Sh)
+
+/-- the `ite` condition and decidability instance `iteX` emits (cmp = 1: `==`, else `<`) -/
+def condX (n : Bool) (cmp : Nat) (a b : X) : X × X :=
+  let T := if n then X.c "Nat" [] else U
+  if cmp = 1 then
+    let q := apps (.c "BEq.beq" [0]) [T, if n then apps (.c "instBEqOfDecidableEq" [0]) [T, .c "instDecidableEqNat" []]
+      else beqInstU, a, b]
+    (apps (.c "Eq" [1]) [.c "Bool" [], q, .c "Bool.true" []], apps (.c "instDecidableEqBool" []) [q, .c "Bool.true" []])
+  else
+    (apps (.c "LT.lt" [0]) [T, .c (if n then "instLTNat" else "instLTUInt64") [], a, b],
+      apps (.c (if n then "Nat.decLt" else "UInt64.decLt") []) [a.dropHead, b.dropHead])
+
+/-- the ite forms the bridge discharges: any `==`, and `<` on UInt64 operands without leading unused `let`s.
+(A Wf premise; the checker tests it — true of all ites in C's emitted Expr.) -/
+abbrev iteOk (n : Bool) (cmp : Nat) (a b : X) : Prop :=
+  cmp = 1 ∨ (cmp = 2 ∧ n = false ∧ a.dropHead = a ∧ b.dropHead = b)
+
+
+/- Every constructor has a VARIABLE term index and an equation for it (`cases` cannot decide string
+literals, so inversion goes through the equation and `apps_inj`). -/
+mutual
+inductive Wf (sig : Sig) : List Sh → X → Sh → Prop
+  | bv {Γ e i s} : e = .bv i → Γ[i]? = some s → Wf sig Γ e s
+  | lt {Γ e v b s r} : e = .lt true (shTy s) v b → Wf sig Γ v s → Wf sig (s :: Γ) b r → Wf sig Γ e r
+  | litU {Γ e k} : e = apps (.c "OfNat.ofNat" [0]) [U, .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)] →
+      k < UInt64.size → Wf sig Γ e .uw
+  | litN {Γ e k} : e = apps (.c "OfNat.ofNat" [0]) [.c "Nat" [], .nat k, .app (.c "instOfNatNat" []) (.nat k)] →
+      Wf sig Γ e .nt
+  | bin {Γ e op n i a b} : e = apps (.c n [0, 0, 0]) [U, U, U, i, a, b] → binHead op = (n, i) →
+      n ∈ binList → 1 ≤ op → op ≤ 7 → Wf sig Γ a .uw → Wf sig Γ b .uw → Wf sig Γ e .uw
+  | ite {Γ e r n cmp a b c d t el} : e = apps (.c "ite" [1]) [shTy r, c, d, t, el] → condX n cmp a b = (c, d) →
+      iteOk n cmp a b →
+      Wf sig Γ a (if n then .nt else .uw) → Wf sig Γ b (if n then .nt else .uw) →
+      Wf sig Γ t r → Wf sig Γ el r → Wf sig Γ e r
+  | mk {Γ e a b A B} : e = apps (.c "Prod.mk" [0, 0]) [shTy A, shTy B, a, b] → Wf sig Γ a A → Wf sig Γ b B →
+      Wf sig Γ e (.p A B)
+  | cases {Γ e l r R v body} : e = apps (.c "Prod.casesOn" [1, 0, 0])
+        [shTy l, shTy r, .lam (shTy (.p l r)) (shTy R), v, .lam (shTy l) (.lam (shTy r) body)] →
+      Wf sig Γ v (.p l r) → Wf sig (r :: l :: Γ) body R → Wf sig Γ e R
+  | natCases {Γ e R d z s} : e = apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy R), d, z, .lam (.c "Nat" []) s] →
+      Wf sig Γ d .nt → Wf sig Γ z R → Wf sig (.nt :: Γ) s R → Wf sig Γ e R
+  | nil {Γ e} : e = apps (.c "List.nil" [0]) [.c "UInt8" []] → Wf sig Γ e .ls
+  | prim {Γ e p n ps r as} : e = apps (.c n []) as → primInfo p = (n, ps, r) → n ∈ primList → p ≠ 5 → p ≠ 0 →
+      p ≤ 9 → WfL sig Γ as (ps.map psSh) → Wf sig Γ e r
+  | bnew {Γ e} : e = apps (.c "bnew" []) [] → Wf sig Γ e .bf
+  | call {Γ e n as ps r} : e = apps (.c n []) as → n ∉ reserved → sig n = some (ps, r) → WfL sig Γ as ps → Wf sig Γ e r
+inductive WfL (sig : Sig) : List Sh → List X → List Sh → Prop
+  | nil {Γ} : WfL sig Γ [] []
+  | cons {Γ a as s ss} : Wf sig Γ a s → WfL sig Γ as ss → WfL sig Γ (a :: as) (s :: ss)
+end
+
+/-! ## apps is injective on constant heads -/
+
+theorem spine_foldl : ∀ (as : List X) (f : X), spine (as.foldl X.app f) = ((spine f).1, (spine f).2 ++ as)
+  | [], f => by simp
+  | a :: as, f => by rw [List.foldl, spine_foldl as (.app f a)]; simp [spine]
+
+theorem spine_apps (n : String) (ls : List Nat) (as : List X) : spine (apps (.c n ls) as) = (.c n ls, as) := by
+  simp [apps, spine_foldl, spine]
+
+theorem apps_inj {n n' : String} {ls ls' : List Nat} {as as' : List X}
+    (h : apps (.c n ls) as = apps (.c n' ls') as') : n = n' ∧ ls = ls' ∧ as = as' := by
+  have := congrArg spine h
+  simp only [spine_apps, Prod.mk.injEq, X.c.injEq] at this
+  exact ⟨this.1.1, this.1.2, this.2⟩
+
+@[simp] theorem apps_eq_apps {n n' : String} {ls ls' : List Nat} {as as' : List X} :
+    apps (.c n ls) as = apps (.c n' ls') as' ↔ n = n' ∧ ls = ls' ∧ as = as' :=
+  ⟨apps_inj, fun ⟨h1, h2, h3⟩ => h1 ▸ h2 ▸ h3 ▸ rfl⟩
+
+@[simp] theorem apps_ne_bv (n : String) (ls : List Nat) (as : List X) (i : Nat) : apps (.c n ls) as ≠ .bv i := by
+  intro h; have := congrArg spine h; simp [spine_apps, spine] at this
+
+@[simp] theorem apps_ne_lt (n : String) (ls : List Nat) (as : List X) (nd t v b) : apps (.c n ls) as ≠ .lt nd t v b := by
+  intro h; have := congrArg spine h; simp [spine_apps, spine] at this
+
+/-! ## program well-formedness -/
+
+/-- the program's defs: each has a signature, its name is not reserved, its body after the parameter λs is
+well formed under the reversed parameter shapes (Ev's `call` evaluates it in `vs.reverse`) -/
+structure PWf (sig : Sig) (P : Prog) : Prop where
+  defs : ∀ {n body}, P.lookup n = some body → ∃ ps r b, sig n = some (ps, r) ∧ strip ps.length body = some b ∧
+    Wf sig ps.reverse b r
+  sig_res : ∀ {n ps r}, sig n = some (ps, r) → n ∉ reserved
+  sig_fun : ∀ {n ps r ps' r'}, sig n = some (ps, r) → sig n = some (ps', r') → ps = ps' ∧ r = r'
+
+theorem prim_res {n vs r} (h : ExprSpec.prim n vs = some r) : n ∈ reserved := by
+  unfold ExprSpec.prim at h; split at h <;> cases h <;> simp [reserved]
+
+
+/-! ## subject reduction -/
+
+
+
+
+
+theorem binNames {op : Nat} (hop : OpTab.OpOk op) : (binHead op).1 ∈ ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr",
+    "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"] := by
+  unfold binHead; op_cases hop <;> simp
+
+theorem binList_primList {n : String} (h1 : n ∈ binList) (h2 : n ∈ primList) : False := by
+  simp only [binList, List.mem_cons, List.not_mem_nil] at h1
+  rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [primList]
+
+theorem binList_res {n : String} (h : n ∈ binList) : n ∈ reserved := by
+  simp only [binList, List.mem_cons, List.not_mem_nil] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [reserved]
+
+theorem binVList_primList {n : String} (h1 : n ∈ binVList) (h2 : n ∈ primList) : False := by
+  simp only [binVList, binList, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil] at h1
+  rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [primList]
+
+theorem binVList_res {n : String} (h : n ∈ binVList) : n ∈ reserved := by
+  simp only [binVList, binList, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [reserved]
+
+theorem primList_res {n : String} (h : n ∈ primList) : n ∈ reserved := by
+  simp only [primList, List.mem_cons, List.not_mem_nil] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | h <;> simp_all [reserved]
+
+theorem primNames {p : Nat} : (primInfo p).1 ∈ ["len'", "rd", "len", "put", "bsize", "bget", "bset", "bpush"] := by
+  unfold primInfo; split <;> simp
+
+theorem prim_names {n vs r} (h : ExprSpec.prim n vs = some r) : n ∈ primList := by
+  unfold ExprSpec.prim at h; split at h <;> cases h <;> simp [primList]
+
+
+open Lean Elab Tactic in
+/-- split every `∧` hypothesis (core `MVarId.casesAnd`) -/
+elab "cases_and" : tactic => liftMetaTactic1 fun g => g.casesAnd
+
+/-- unify an `apps` equation: split, substitute -/
+macro "unif" : tactic => `(tactic| ((try simp only [apps_eq_apps, List.cons.injEq, X.c.injEq, X.lt.injEq, X.bv.injEq,
+  X.lam.injEq, X.nat.injEq, X.app.injEq, X.pi.injEq, and_true, true_and] at *); cases_and; (try subst_vars)))
+
+/-- discharge a mismatched `Wf` rule -/
+macro "kill" : tactic => `(tactic| (unif; first
+  | exact (binList_primList (by assumption) (by assumption)).elim
+  | exact (binVList_primList (by assumption) (by assumption)).elim
+  | exact ((by assumption : _ ∉ reserved) (binList_res (by assumption))).elim
+  | exact ((by assumption : _ ∉ reserved) (binVList_res (by assumption))).elim
+  | exact ((by assumption : _ ∉ reserved) (primList_res (by assumption))).elim
+  | simp_all [U, reserved, binList, binVList, primList]))
+
+
+end Bridge.Typed

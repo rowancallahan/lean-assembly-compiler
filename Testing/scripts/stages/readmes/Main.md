@@ -1,7 +1,7 @@
 # Nano/Main: the compiler C assembled, and the final theorems
 
 ## Where to start
-`REVIEW.lean`: the final theorems, their `#print axioms`, every definition to trust (`lake build Nano.Main.REVIEW`, notes `Testing/notes/NANO_V2_REVIEW.md`). `Testing/scripts/review_axioms.sh` checks the axioms against the pin.
+`REVIEW.lean`: the final theorems, their `#print axioms`, every definition to trust (`lake build Nano.Main.REVIEW`, notes `Testing/notes/archive/NANO_V2_REVIEW.md`). `Testing/scripts/review_axioms.sh` checks the axioms against the pin.
 
 ## Contents
 | file | what |

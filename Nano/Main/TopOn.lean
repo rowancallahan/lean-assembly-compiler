@@ -13,6 +13,7 @@ work bound `Msp` and `ShiftInv` are stated for work blocks there). -/
 import Nano.Run.HostOom
 import Nano.Run.GUniform
 import Nano.Main.ParCapBnd
+import Nano.Main.HaltFrame
 import Nano.SelfHost.Bridge.MainShift4
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
@@ -57,8 +58,6 @@ theorem genOK_toG {T : JTarget} {gen : List UInt8 → List UInt8} (hE : GenOK T 
     obtain ⟨e, hv⟩ := (hE x hx).2 c Cj h1 h2 h3
     exact ⟨by unfold JTarget.uimg; rw [e], hv⟩⟩⟩
 
-theorem compileOn_gen (enc : List UInt8 → List UInt8) : compileOn enc = compileGen (enc ∘ mC) := rfl
-
 /-- a post-translator of Gen's bytes is a generator -/
 theorem genOK_of_enc {T : JTarget} {enc : List UInt8 → List UInt8} (hE : EncOK T enc) : GenOK T (enc ∘ mC) :=
   fun x h => ⟨fun e => h (by rw [Function.comp_apply, e]; exact hE.1), fun c Cj hc hw hg => by
@@ -89,7 +88,8 @@ theorem src_facts {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20
 the parsed program (the steps of `compiler_correctG`), bounded by `ParSerLen.ser_lt` -/
 theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20) :
     (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))).length < 2 ^ 31 := by
-  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => hne (by simp only [mC, e, g41_nil])
+  obtain ⟨-, hm⟩ := mC_ne hne
+  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => hne (by rw [hm, e, g41_nil])
   have hoe := o41_ne _ hy0
   have hu0 : C.u10 (C.y16 (C.t10 (C.s10 x))) ≠ [] := by rw [← hoe]; exact hy0
   have hue := u10_ne _ hu0
@@ -153,12 +153,18 @@ def CompileRunsP {P : Type} [Program P] (machine : Machine) (ld : machine.State 
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 theorem cc_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) : CompileCorrect machine compile :=
-  fun program compiled f eI eO a s call h1 h2 h3 h4 h5 => h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
+    (hH : HaltsAbsent machine) (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) :
+    CompileCorrect machine compile := by
+  intro α β program compiled f eI eO a s call h1 h2 h3 h4 h5
+  obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
+  exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (h : CompileRunsP machine (fun _ _ _ _ => True) compile) : CompileRuns machine compile :=
-  fun program compiled f eI eO a s call h1 h2 h3 h4 => h program compiled f eI eO a s call h1 h2 h3 trivial h4
+    (hH : HaltsAbsent machine) (h : CompileRunsP machine (fun _ _ _ _ => True) compile) :
+    CompileRuns machine compile := by
+  intro α β program compiled f eI eO a s call h1 h2 h3 h4
+  obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4
+  exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 /-- the normal return when the work block holds at least `Msp` bytes -/
 theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
@@ -176,7 +182,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   obtain ⟨Ks, hO, hK2⟩ := hL
   obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
   rw [← hI] at sc hld
-  obtain ⟨-, -, -, -, c1, c2, -, -, -, -, -, -, -, -, -⟩ := blocks_of L sc
+  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
   have r32 := L.ram.2
   have wa := sc.workAligned
   have hl16 := Nat.le_max_left 16 (Msp p x)
@@ -233,7 +239,7 @@ theorem C_runs_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T g
       have startsI := startsRight
       have loadsI := loads
       rw [← hI] at startsI loadsI
-      obtain ⟨-, -, -, -, c1, c2, -, -, -, -, -, -, -, -, -⟩ := blocks_of L startsRight
+      have c1 := (blocks_of L startsRight).workLo; have c2 := (blocks_of L startsRight).workHi
       have r32 := L.ram.2
       have wa := startsRight.workAligned
       have fin : ∀ s', (T.M.observe s').register T.M.mapping.status = oomFlag →

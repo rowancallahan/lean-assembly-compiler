@@ -20,11 +20,9 @@ theorem addU {p k : UInt64} (hp : p.toNat < 16777216) (hk : k.toNat < 16777216) 
 
 theorem add1 {p : UInt64} (hp : p.toNat < 16777216) : (p + 1).toNat = p.toNat + 1 := addU (k := 1) hp (by decide)
 theorem add2 {p : UInt64} (hp : p.toNat < 16777216) : (p + 2).toNat = p.toNat + 2 := addU (k := 2) hp (by decide)
-theorem add4 {p : UInt64} (hp : p.toNat < 16777216) : (p + 4).toNat = p.toNat + 4 := addU (k := 4) hp (by decide)
 theorem add8 {p : UInt64} (hp : p.toNat < 16777216) : (p + 8).toNat = p.toNat + 8 := addU (k := 8) hp (by decide)
 theorem add9 {p : UInt64} (hp : p.toNat < 16777216) : (p + 9).toNat = p.toNat + 9 := addU (k := 9) hp (by decide)
 theorem add10 {p : UInt64} (hp : p.toNat < 16777216) : (p + 10).toNat = p.toNat + 10 := addU (k := 10) hp (by decide)
-theorem add12 {p : UInt64} (hp : p.toNat < 16777216) : (p + 12).toNat = p.toNat + 12 := addU (k := 12) hp (by decide)
 
 theorem drop_cons' {x : List UInt64} {n : Nat} (h : n < x.length) : x.drop n = x.getD n 0 :: x.drop (n + 1) := by
   rw [List.drop_eq_getElem_cons h]; simp [List.getD_eq_getElem?_getD, h]
@@ -423,7 +421,6 @@ theorem drop_bget {t : Buf} {p v : UInt64} (h : bget t p = v) (hv : v ≠ 0) : t
   rw [drop_cons' (bget_pos h hv), ← bget_eq, h]
 
 theorem beq_t {a b : UInt64} : (a == b) = true ↔ a = b := by simp
-theorem beq_f {a b : UInt64} : ¬ (a == b) = true ↔ a ≠ b := by simp
 
 set_option maxHeartbeats 1000000 in
 /-- the pair pattern `(x, y) =>` -/
@@ -860,8 +857,6 @@ theorem b11 : ((1 : UInt64) == 1) = true := by decide
 theorem cell_lt (c : Bool) : (cell c).toUInt64.toNat = cell c ∧ (cell c).toUInt64.toNat < 4 := by
   cases c <;> simp [cell]
 
-theorem cell_ne0 (c : Bool) : (cell c).toUInt64 ≠ 0 := by cases c <;> decide
-
 /-- the C state after an arm: cell, position, output -/
 theorem arm_step {t : Buf} {i d : UInt64} {s : Buf} {cs : List Nat} {q : UInt64} {pos : Nat} {cc : Bool}
     (ht : t.length < 16777216) (hd : d.toNat ≤ i.toNat) (hs : s.length ≤ i.toNat + 1) (hr : Rep s d cs)
@@ -1253,13 +1248,19 @@ theorem rep_reset {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) : Rep 
 
 theorem contains_mem (L : List (Nat × List UInt64)) (x : Nat × List UInt64) : L.contains x = true ↔ x ∈ L := by simp
 
+/-- a 0/1 flag stays one through an `if` (tried before `rfl`: a failing `rfl` on a long `if` chain is slow) -/
+theorem ite01 {p : Prop} [Decidable p] {a b : UInt64} (ha : (a = 0) ∨ (a = 1)) (hb : (b = 0) ∨ (b = 1)) :
+    ((if p then a else b) = 0) ∨ ((if p then a else b) = 1) := by
+  by_cases h : p
+  · rw [if_pos h]; exact ha
+  · rw [if_neg h]; exact hb
+
 theorem t12_01 : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UInt64),
     t12 n t i d s u m c = 0 ∨ t12 n t i d s u m c = 1
   | 0, _, _, _, _, _, _, _ => .inl rfl
   | n + 1, t, i, d, s, u, m, c => by
     simp only [t12]
-    repeat' split
-    all_goals first | exact .inl rfl | exact .inr rfl | exact t12_01 n _ _ _ _ _ _ _
+    repeat (first | refine ite01 ?_ ?_ | exact t12_01 n _ _ _ _ _ _ _ | exact .inl rfl | exact .inr rfl | split)
 
 /-- t12 (when it accepts) checks `dupOk` -/
 theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UInt64) (ids : List Nat)
@@ -1574,58 +1575,80 @@ theorem go_len : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (o
       have := go_len f r2 cs' false o' h3
       have := pat_len h1 h2
       subst hr; simp; omega
-    split at h
-    · split at h
-      · split at h
+    by_cases hsc : sc = true
+    · rw [if_pos hsc] at h
+      by_cases hW : a = WITH
+      · rw [if_pos hW] at h
+        split at h
         · obtain ⟨⟨p, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
           obtain ⟨⟨w, c'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
           obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
           have := go_len f r2 _ false o' h3
           have := pat_len h1 h2
-          rw [‹a = WITH›]; simp [WITH]; omega
+          rw [hW]; simp [WITH]; omega
         · cases h
-      · split at h
-        · cases h
-        · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      · rw [if_neg hW] at h
+        by_cases hM : a = MATCH ∨ a = [18] ∨ a = [19]
+        · rw [if_pos hM] at h; cases h
+        · rw [if_neg hM] at h
+          obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
           exact step a cs true o' h1 (by omega)
-    · split at h
-      · split at h
-        · cases h
-        · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := step ([2] ++ MU ++ [9]) cs true o' h1 (by rw [‹a = MATCH›]; simp [MU, MATCH])
+    rw [if_neg hsc] at h
+    by_cases hM : a = MATCH
+    · rw [if_pos hM] at h
+      by_cases hc : cs.head? = some 1
+      · rw [if_pos hc] at h; cases h
+      · rw [if_neg hc] at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        have := step ([2] ++ MU ++ [9]) cs true o' h1 (by rw [hM]; simp [MU, MATCH])
+        simpa using this
+    rw [if_neg hM] at h
+    by_cases hW : a = WITH
+    · rw [if_pos hW] at h; cases h
+    rw [if_neg hW] at h
+    by_cases h18 : a = [18]
+    · rw [if_pos h18] at h
+      by_cases hc : cs.head? = some 1
+      · rw [if_pos hc] at h
+        obtain ⟨⟨p, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨⟨w, c'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
+        have := arm [] r p r2 w false c' _ o' rfl h1 h2 h3 (by rw [h18]; simp)
+        simpa using this
+      · rw [if_neg hc] at h
+        by_cases hc2 : cs.head? = some 2
+        · rw [if_pos hc2] at h; cases h
+        · rw [if_neg hc2] at h
+          obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+          have := step [18] cs false o' h1 (by rw [h18]; simp)
           simpa using this
-      · split at h
-        · cases h
-        · split at h
-          · split at h
-            · obtain ⟨⟨p, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-              obtain ⟨⟨w, c'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-              obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
-              have := arm [] r p r2 w false c' _ o' rfl h1 h2 h3 (by rw [‹a = [18]›]; simp)
-              simpa using this
-            · split at h
-              · cases h
-              · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-                have := step [18] cs false o' h1 (by rw [‹a = [18]›]; simp)
-                simpa using this
-          · split at h
-            · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-              have := step [6] _ false o' h1 (by rw [‹a = [6]›]; simp)
-              simpa using this
-            · split at h
-              · split at h
-                · cases h
-                · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-                  have := step [7] _ false o' h1 (by rw [‹a = [7]›]; simp)
-                  simpa using this
-              · split at h
-                · split at h
-                  · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-                    have := step [1] _ false o' h1 (by rw [‹a = [1]›]; simp)
-                    simpa using this
-                  · cases h
-                · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-                  exact step a cs false o' h1 (by omega)
+    rw [if_neg h18] at h
+    by_cases h6 : a = [6]
+    · rw [if_pos h6] at h
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have := step [6] _ false o' h1 (by rw [h6]; simp)
+      simpa using this
+    rw [if_neg h6] at h
+    by_cases h7 : a = [7]
+    · rw [if_pos h7] at h
+      by_cases hc : cs.head? = some 1 ∨ cs.length ≤ 1
+      · rw [if_pos hc] at h; cases h
+      · rw [if_neg hc] at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        have := step [7] _ false o' h1 (by rw [h7]; simp)
+        simpa using this
+    rw [if_neg h7] at h
+    by_cases h1' : a = [1]
+    · rw [if_pos h1'] at h
+      by_cases hc : cs.length = 1 ∧ cs.head? ≠ some 1
+      · rw [if_pos hc] at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        have := step [1] _ false o' h1 (by rw [h1']; simp)
+        simpa using this
+      · rw [if_neg hc] at h; cases h
+    rw [if_neg h1'] at h
+    obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+    exact step a cs false o' h1 (by omega)
 
 end DsSpec
 
@@ -1639,8 +1662,8 @@ specification's `ds` -/
 theorem t21_01 : ∀ (n : Nat) (t : Buf) (i : UInt64), t21 n t i = 0 ∨ t21 n t i = 1
   | 0, _, _ => .inl rfl
   | n + 1, t, i => by
-    simp only [t21]; repeat' split
-    all_goals first | exact .inl rfl | exact .inr rfl | exact t21_01 n t _
+    simp only [t21]
+    repeat (first | refine ite01 ?_ ?_ | exact t21_01 n t _ | exact .inl rfl | exact .inr rfl | split)
 
 theorem t22_nil (t : Buf) (j : UInt64) (hj : j.toNat ≤ t.length) (ht : t.length < 16777216) (h : t22 t j ≠ 1) :
     nilAt (t.drop j.toNat) = false := by

@@ -1,4 +1,5 @@
 /- `StepAt` lemmas, group B (see JArmStep.lean). -/
+import Nano.Base.Enum
 import Nano.Run.JArmStep
 import Nano.Run.JArmInst
 namespace JT
@@ -309,93 +310,64 @@ theorem stepAt_12 : StepAt 12 := by
       rw [a0, b0, bReg mx, bReg my, hE, bSubs _ _ (ArmRA.armReg_lt x) (ArmRA.armReg_lt y), w2, bp2]
   | _ => bNo hc
 
-/-! ## 13: `beqz` -/
+/-! ## 13, 14: `beqz`, `bnez` (one template; HY = the `candC` inversion, BR = native instruction, MG/CB/CBL = encoding) -/
 
-theorem stepAt_13 : StepAt 13 := by
+enum_lemmas N CT HY BR MG CB CBL over [
+    (13, beq, bCbeq13 (a := iu off) (m := m29 (.beq x y off :: r)) hc, beqz, 3019898880, cbz, bCbz),
+    (14, bne, bC14 hc, bnez, 3036676096, cbnz, bCbnz)] in
+theorem stepAt_N : StepAt N := by
   intro Cj hJ hl q hq hc he
   obtain ⟨j0, hd, ok0, A0, B0, C0, -⟩ := bSu0 hJ hl q hq
   rw [hd] at hc ⊢
   generalize Cj.drop (q + 1) = r at hc ⊢
   cases j0 with
-  | beq x y off =>
+  | CT x y off =>
     obtain ⟨⟨hx, hy, ho⟩, -⟩ := ok0
     have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
     have c0 : e23 (Cj.map encG) q.toUInt64 = iu off := C0
-    have hy0 : y.toUInt64 = 0 := bCbeq13 (a := iu off) (m := m29 (.beq x y off :: r)) hc
+    have hy0 : y.toUInt64 = 0 := HY
     have hy0 : y = 0 := bTUInj (b := 0) (by omega) (by omega) hy0
     subst hy0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, bE39 x hx] at he'
     have mx := bMul1 he'
     obtain ⟨t1, t2⟩ := bE66 q off (by omega) (by omega) (by omega)
-    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 13 = (NTm.jt q off).toUInt64 := by
+    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 N = (NTm.jt q off).toUInt64 := by
       show e66 (q.toUInt64 + e23 (Cj.map encG) q.toUInt64) = _
       rw [c0]; exact t1
-    refine ⟨.beqz x off, rfl, rfl, mx, rfl, rfl, (by show 1 ≤ 4; omega), rfl, ?_, ?_⟩
+    refine ⟨.BR x off, rfl, rfl, mx, rfl, rfl, (by show 1 ≤ 4; omega), rfl, ?_, ?_⟩
     · intro p hp
       have hp' : p = NTm.jt q off := List.mem_singleton.1 hp
       subst hp'
       exact ⟨t2, hE⟩
     · intro z o
-      have w2 : e53 3019898880 (e59 z (NTm.jt q off).toUInt64 - bsize o) ||| (armReg x).toUInt64
-          = (cbz (armReg x) ((zpi z (NTm.jt q off) : Int) - (o.length : Int))).toUInt64 :=
-        bCbz _ (ArmRA.armReg_lt x) _ o
-      show bpush o (e53 3019898880 (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 13) - bsize o)
+      have w2 : e53 MG (e59 z (NTm.jt q off).toUInt64 - bsize o) ||| (armReg x).toUInt64
+          = (CB (armReg x) ((zpi z (NTm.jt q off) : Int) - (o.length : Int))).toUInt64 :=
+        CBL _ (ArmRA.armReg_lt x) _ o
+      show bpush o (e53 MG (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 N) - bsize o)
             ||| e42 (e21 (Cj.map encG) q.toUInt64))
-        = o ++ [(cbz (armReg x) ((zpi z (NTm.jt q off) : Int) - (o.length : Int))).toUInt64]
+        = o ++ [(CB (armReg x) ((zpi z (NTm.jt q off) : Int) - (o.length : Int))).toUInt64]
       rw [a0, bReg mx, hE, w2]; rfl
   | _ => bNo hc
 
-/-! ## 14: `bnez` -/
+/-! ## 8, 9, 10: `cj .geu`, `cj .ltu`, `cj .eq` (one template; N = instruction, CT = J constructor, HC = the `candC`
+inversion, CD = condition, MG/BC = encoding constants) -/
 
-theorem stepAt_14 : StepAt 14 := by
-  intro Cj hJ hl q hq hc he
-  obtain ⟨j0, hd, ok0, A0, B0, C0, -⟩ := bSu0 hJ hl q hq
-  rw [hd] at hc ⊢
-  generalize Cj.drop (q + 1) = r at hc ⊢
-  cases j0 with
-  | bne x y off =>
-    obtain ⟨⟨hx, hy, ho⟩, -⟩ := ok0
-    have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
-    have c0 : e23 (Cj.map encG) q.toUInt64 = iu off := C0
-    have hy0 : y.toUInt64 = 0 := bC14 hc
-    have hy0 : y = 0 := bTUInj (b := 0) (by omega) (by omega) hy0
-    subst hy0
-    have he' : e39 (e21 (Cj.map encG) q.toUInt64) ≠ 0 := he
-    rw [a0, bE39 x hx] at he'
-    have mx := bMul1 he'
-    obtain ⟨t1, t2⟩ := bE66 q off (by omega) (by omega) (by omega)
-    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 14 = (NTm.jt q off).toUInt64 := by
-      show e66 (q.toUInt64 + e23 (Cj.map encG) q.toUInt64) = _
-      rw [c0]; exact t1
-    refine ⟨.bnez x off, rfl, rfl, mx, rfl, rfl, (by show 1 ≤ 4; omega), rfl, ?_, ?_⟩
-    · intro p hp
-      have hp' : p = NTm.jt q off := List.mem_singleton.1 hp
-      subst hp'
-      exact ⟨t2, hE⟩
-    · intro z o
-      have w2 : e53 3036676096 (e59 z (NTm.jt q off).toUInt64 - bsize o) ||| (armReg x).toUInt64
-          = (cbnz (armReg x) ((zpi z (NTm.jt q off) : Int) - (o.length : Int))).toUInt64 :=
-        bCbnz _ (ArmRA.armReg_lt x) _ o
-      show bpush o (e53 3036676096 (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 14) - bsize o)
-            ||| e42 (e21 (Cj.map encG) q.toUInt64))
-        = o ++ [(cbnz (armReg x) ((zpi z (NTm.jt q off) : Int) - (o.length : Int))).toUInt64]
-      rw [a0, bReg mx, hE, w2]; rfl
-  | _ => bNo hc
-
-/-! ## 8: `cj .geu` -/
-
-theorem stepAt_8 : StepAt 8 := by
+enum_lemmas N CT HC CD MG BC over [
+    (8, bgeu, bC8 (a := iu off) (m := m29 (.bgeu x y off :: r)) hc, geu, 1409286147, 3),
+    (9, bltu, bC9 (a := iu off) (m := m29 (.bltu x y off :: r)) hc, ltu, 1409286146, 2),
+    (10, beq, bCbeq10 (a := iu off) (m := m29 (.beq x y off :: r)) (b := y.toUInt64) hc, eq, 1409286145, 1)] in
+theorem stepAt_N : StepAt N := by
   intro Cj hJ hl q hq hc he
   obtain ⟨j0, hd, ok0, A0, B0, C0, -⟩ := bSu0 hJ hl q hq
   rw [hd] at hc ⊢
   generalize hr : Cj.drop (q + 1) = r at hc ⊢
   cases j0 with
-  | bgeu x y off =>
+  | CT x y off =>
     obtain ⟨⟨hx, hy, ho⟩, -⟩ := ok0
     have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
     have b0 : e22 (Cj.map encG) q.toUInt64 = y.toUInt64 := B0
-    obtain ⟨ha, hm⟩ := bC8 (a := iu off) (m := m29 (.bgeu x y off :: r)) hc
+    obtain ⟨ha, hm⟩ := HC
     have ho2 : off = 2 := by
       have := bIuInj (k := 2) (by omega) (by omega) (by omega) ha
       omega
@@ -409,8 +381,8 @@ theorem stepAt_8 : StepAt 8 := by
     rw [a0, b0, bE39 x hx, bE39 y hy] at he'
     obtain ⟨mx, my⟩ := bMul2 he'
     obtain ⟨t1, t2⟩ := bTg1 hJ hl q hq hr
-    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 8 = (NTm.jt q (1 + o)).toUInt64 := t1
-    refine ⟨.cj .geu x y o, rfl, rfl, ?_, rfl, rfl, (by show 2 ≤ 4; omega), rfl, ?_, ?_⟩
+    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 N = (NTm.jt q (1 + o)).toUInt64 := t1
+    refine ⟨.cj .CD x y o, rfl, rfl, ?_, rfl, rfl, (by show 2 ≤ 4; omega), rfl, ?_, ?_⟩
     · show (NTm.mr x && NTm.mr y) = true
       rw [mx, my]; rfl
     · intro p hp
@@ -418,100 +390,12 @@ theorem stepAt_8 : StepAt 8 := by
       subst hp'
       exact ⟨t2, hE⟩
     · intro z o'
-      have w2 : e53 1409286147 (e59 z (NTm.jt q (1 + o)).toUInt64 - (bsize o' + 1))
-          = (bc 3 ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64 := bBc 3 (by omega) _ o'
+      have w2 : e53 MG (e59 z (NTm.jt q (1 + o)).toUInt64 - (bsize o' + 1))
+          = (bc BC ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64 := bBc BC (by omega) _ o'
       show bpush (bpush o' (e51 3942645760 16 (e42 (e21 (Cj.map encG) q.toUInt64)) (e42 (e22 (Cj.map encG) q.toUInt64))))
-          (e53 1409286147 (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 8) - (bsize o' + 1)))
+          (e53 MG (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 N) - (bsize o' + 1)))
         = o' ++ [(subsR (armReg x) (armReg y)).toUInt64,
-            (bc 3 ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64]
-      rw [a0, b0, bReg mx, bReg my, hE, bSubs _ _ (ArmRA.armReg_lt x) (ArmRA.armReg_lt y), w2, bp2]
-  | _ => bNo hc
-
-/-! ## 9: `cj .ltu` -/
-
-theorem stepAt_9 : StepAt 9 := by
-  intro Cj hJ hl q hq hc he
-  obtain ⟨j0, hd, ok0, A0, B0, C0, -⟩ := bSu0 hJ hl q hq
-  rw [hd] at hc ⊢
-  generalize hr : Cj.drop (q + 1) = r at hc ⊢
-  cases j0 with
-  | bltu x y off =>
-    obtain ⟨⟨hx, hy, ho⟩, -⟩ := ok0
-    have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
-    have b0 : e22 (Cj.map encG) q.toUInt64 = y.toUInt64 := B0
-    obtain ⟨ha, hm⟩ := bC9 (a := iu off) (m := m29 (.bltu x y off :: r)) hc
-    have ho2 : off = 2 := by
-      have := bIuInj (k := 2) (by omega) (by omega) (by omega) ha
-      omega
-    subst ho2
-    obtain ⟨rd, o, r', rfl, hrd⟩ := bM29 _ _ hm
-    obtain ⟨⟨hrd32, -⟩, -⟩ := bSu1 hJ hl q hr
-    have hrd32 : rd < 32 := hrd32
-    have hrd0 : rd = 0 := bTUInj (b := 0) (by omega) (by omega) hrd
-    subst hrd0
-    have he' : e39 (e21 (Cj.map encG) q.toUInt64) * e39 (e22 (Cj.map encG) q.toUInt64) ≠ 0 := he
-    rw [a0, b0, bE39 x hx, bE39 y hy] at he'
-    obtain ⟨mx, my⟩ := bMul2 he'
-    obtain ⟨t1, t2⟩ := bTg1 hJ hl q hq hr
-    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 9 = (NTm.jt q (1 + o)).toUInt64 := t1
-    refine ⟨.cj .ltu x y o, rfl, rfl, ?_, rfl, rfl, (by show 2 ≤ 4; omega), rfl, ?_, ?_⟩
-    · show (NTm.mr x && NTm.mr y) = true
-      rw [mx, my]; rfl
-    · intro p hp
-      have hp' : p = NTm.jt q (1 + o) := List.mem_singleton.1 hp
-      subst hp'
-      exact ⟨t2, hE⟩
-    · intro z o'
-      have w2 : e53 1409286146 (e59 z (NTm.jt q (1 + o)).toUInt64 - (bsize o' + 1))
-          = (bc 2 ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64 := bBc 2 (by omega) _ o'
-      show bpush (bpush o' (e51 3942645760 16 (e42 (e21 (Cj.map encG) q.toUInt64)) (e42 (e22 (Cj.map encG) q.toUInt64))))
-          (e53 1409286146 (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 9) - (bsize o' + 1)))
-        = o' ++ [(subsR (armReg x) (armReg y)).toUInt64,
-            (bc 2 ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64]
-      rw [a0, b0, bReg mx, bReg my, hE, bSubs _ _ (ArmRA.armReg_lt x) (ArmRA.armReg_lt y), w2, bp2]
-  | _ => bNo hc
-
-/-! ## 10: `cj .eq` -/
-
-theorem stepAt_10 : StepAt 10 := by
-  intro Cj hJ hl q hq hc he
-  obtain ⟨j0, hd, ok0, A0, B0, C0, -⟩ := bSu0 hJ hl q hq
-  rw [hd] at hc ⊢
-  generalize hr : Cj.drop (q + 1) = r at hc ⊢
-  cases j0 with
-  | beq x y off =>
-    obtain ⟨⟨hx, hy, ho⟩, -⟩ := ok0
-    have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
-    have b0 : e22 (Cj.map encG) q.toUInt64 = y.toUInt64 := B0
-    obtain ⟨ha, hm⟩ := bCbeq10 (a := iu off) (m := m29 (.beq x y off :: r)) (b := y.toUInt64) hc
-    have ho2 : off = 2 := by
-      have := bIuInj (k := 2) (by omega) (by omega) (by omega) ha
-      omega
-    subst ho2
-    obtain ⟨rd, o, r', rfl, hrd⟩ := bM29 _ _ hm
-    obtain ⟨⟨hrd32, -⟩, -⟩ := bSu1 hJ hl q hr
-    have hrd32 : rd < 32 := hrd32
-    have hrd0 : rd = 0 := bTUInj (b := 0) (by omega) (by omega) hrd
-    subst hrd0
-    have he' : e39 (e21 (Cj.map encG) q.toUInt64) * e39 (e22 (Cj.map encG) q.toUInt64) ≠ 0 := he
-    rw [a0, b0, bE39 x hx, bE39 y hy] at he'
-    obtain ⟨mx, my⟩ := bMul2 he'
-    obtain ⟨t1, t2⟩ := bTg1 hJ hl q hq hr
-    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 10 = (NTm.jt q (1 + o)).toUInt64 := t1
-    refine ⟨.cj .eq x y o, rfl, rfl, ?_, rfl, rfl, (by show 2 ≤ 4; omega), rfl, ?_, ?_⟩
-    · show (NTm.mr x && NTm.mr y) = true
-      rw [mx, my]; rfl
-    · intro p hp
-      have hp' : p = NTm.jt q (1 + o) := List.mem_singleton.1 hp
-      subst hp'
-      exact ⟨t2, hE⟩
-    · intro z o'
-      have w2 : e53 1409286145 (e59 z (NTm.jt q (1 + o)).toUInt64 - (bsize o' + 1))
-          = (bc 1 ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64 := bBc 1 (by omega) _ o'
-      show bpush (bpush o' (e51 3942645760 16 (e42 (e21 (Cj.map encG) q.toUInt64)) (e42 (e22 (Cj.map encG) q.toUInt64))))
-          (e53 1409286145 (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 10) - (bsize o' + 1)))
-        = o' ++ [(subsR (armReg x) (armReg y)).toUInt64,
-            (bc 1 ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64]
+            (bc BC ((zpi z (NTm.jt q (1 + o)) : Int) - ((o'.length : Int) + 1))).toUInt64]
       rw [a0, b0, bReg mx, bReg my, hE, bSubs _ _ (ArmRA.armReg_lt x) (ArmRA.armReg_lt y), w2, bp2]
   | _ => bNo hc
 

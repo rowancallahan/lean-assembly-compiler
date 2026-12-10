@@ -10,7 +10,7 @@
 | `DBPar`, `MainTyP` | field bounds / kind typing of parsed programs used by Codegen |
 
 ## Role
-Consumes the token `Buf` from `Nano/Lexer`, emits the serialised AST (`Testing/notes/NANO_V2_IR.md`) to `Nano/Ownership`. Spec grammar is intended to move to `Spec/Source/` later; its proof stays here.
+Consumes the token `Buf` from `Nano/Lexer`, emits the serialised AST (`Testing/notes/archive/NANO_V2_IR.md`) to `Nano/Ownership`. Spec grammar is intended to move to `Spec/Source/` later; its proof stays here.
 
 ## Decisions
 Two-step proof (heap code → abstract `ParRun` → grammar `ParSpec`) keeps each file small (module budget ≤ 5 min, 8 GB); the many `ParInv*` files are per-construct for that reason, not design.

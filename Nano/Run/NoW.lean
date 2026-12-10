@@ -40,26 +40,38 @@ theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   repeat' split
   all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk, bnewT_ok]
 
-theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; split <;> rfl
+theorem relT_ok (b : Bool) (h : Nat) (t : List J) (ht : t.all dstOk = true) : (relT b h t).all dstOk = true := by
+  cases b <;> simp_all [relT, pushA, push, restT, dstOk, nk, keepR]
+
+theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; cases (CmpTab.row c).br <;> rfl
 
 mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .const v, h => by simp [nk, keepR, tm, constT, pushA, push, dstOk, liT_ok]
   | .loc s w, h => by simp [nk, keepR, tm, localT_ok]
-  | .bin op a b, h => by simp [nk, keepR, tm, binT, dstOk, tm_ok K a, tm_ok K b]
+  | .bin op a b, h => by simp [nk, keepR, tm, binT, binG, dstOk, tm_ok K a, tm_ok K b]; intro x _ hx; rcases hx with rfl | rfl | rfl <;> rfl
   | .ite c a b t e, h => by
-    simp [nk, keepR, tm, ifHeadG, cmpJ_ok, dstOk, tm_ok K a, tm_ok K b, tm_ok K t, tm_ok K e]
-    simpa [dstOk, nk, keepR] using cmpJ_ok c
+    simp only [tm]
+    split
+    · simp [nk, keepR, ifHeadG, cmpJ_ok, dstOk, localT_ok, tm_ok K t, tm_ok K e]
+      simpa [dstOk, nk, keepR] using cmpJ_ok 3
+    · simp [nk, keepR, ifHeadG, cmpJ_ok, dstOk, tm_ok K a, tm_ok K b, tm_ok K t, tm_ok K e]
+      simpa [dstOk, nk, keepR] using cmpJ_ok c
   | .letE s w v b, h => by simp [nk, keepR, tm, popN_ok, tm_ok K v, tm_ok K b]
   | .pair cs, h => by simp [nk, keepR, tm, tmL_ok K cs]
   | .call id as, h => by simp [nk, keepR, tm, dstOk, tmL_ok K as]
-  | .prim pn as, h => by simp [nk, keepR, tm, tmL_ok K as, primT_ok]
+  | .prim pn as, h => by
+    simp only [tm]; exact relT_ok _ _ _ (by simp [nk, keepR, tmL_ok K as, primT_ok])
   | .loop z s, h => by simp [nk, keepR, tm, loopHead, loopDec, dstOk, tmT_ok K z, tmT_ok K s]
   | .cont _, h => by simp [nk, keepR, tm]
 theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstOk = true
   | .ite c a b t e, h, X, Hd => by
-    simp [nk, keepR, tmT, ifHeadG, cmpJ_ok, dstOk, tm_ok K a, tm_ok K b, tmT_ok K t, tmT_ok K e]
-    simpa [dstOk, nk, keepR] using cmpJ_ok c
+    simp only [tmT]
+    split
+    · simp [nk, keepR, ifHeadG, cmpJ_ok, dstOk, localT_ok, tmT_ok K t, tmT_ok K e]
+      simpa [dstOk, nk, keepR] using cmpJ_ok 3
+    · simp [nk, keepR, ifHeadG, cmpJ_ok, dstOk, tm_ok K a, tm_ok K b, tmT_ok K t, tmT_ok K e]
+      simpa [dstOk, nk, keepR] using cmpJ_ok c
   | .letE s w v b, h, X, Hd => by simp [nk, keepR, tmT, popN_ok, tm_ok K v, tmT_ok K b]
   | .cont e, h, X, Hd => by simp [nk, keepR, tmT, popN_ok, dstOk, tm_ok K e]
   | .const v, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.const v)]

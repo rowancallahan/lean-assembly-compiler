@@ -1,0 +1,345 @@
+import Bridge.Gen.NoFuel
+import Nano.Expr.Correct
+import Bridge.Gen.XshProg
+import Nano.Parser.SelfOKP
+import Nano.Parser.ParInduct
+
+namespace Bridge.Gen.NoContZ
+open ExprSpec ParSpec Bridge.Gen.NoFuel
+
+mutual
+def ncN : Nd → Bool
+  | .const _ | .loc _ _ => true
+  | .bin _ a b => ncN a && ncN b
+  | .ite _ a b t e => ncN a && ncN b && ncN t && ncN e
+  | .letE _ _ v b => ncN v && ncN b
+  | .pair cs => ncNL cs
+  | .call _ as => ncNL as
+  | .prim _ as => ncNL as
+  | .loop z s => ncN z && ncN s
+  | .cont _ => false
+def ncNL : List Nd → Bool
+  | [] => true
+  | a :: as => ncN a && ncNL as
+end
+
+theorem ncNL_all : ∀ l : List Nd, ncNL l = true ↔ ∀ a ∈ l, ncN a = true
+  | [] => by simp [ncNL]
+  | a :: as => by simp [ncNL, ncNL_all as]
+
+theorem ncN_dropInp (ps : List Ps) (as : List Nd) (h : ∀ a ∈ as, ncN a = true) :
+    ncNL (dropInp ps as) = true := by
+  rw [ncNL_all]
+  intro a ha
+  simp only [dropInp, List.mem_filterMap] at ha
+  obtain ⟨⟨p, b⟩, hm, hb⟩ := ha
+  have := h b (List.of_mem_zip hm).2
+  cases p <;> simp at hb <;> subst hb <;> exact this
+
+theorem pAll (f : Nat) :
+    (∀ cx tl ts nx r, cx.self = none → pExpr f cx tl ts nx = some r → ncN r.1 = true) ∧
+    (∀ cx tl m ts nx r, cx.self = none → pBin f cx tl m ts nx = some r → ncN r.1 = true) ∧
+    (∀ cx m a ta ts nx r, cx.self = none → ncN a = true → pLoop f cx m a ta ts nx = some r → ncN r.1 = true) ∧
+    (∀ cx tl ts nx r, cx.self = none → pApp f cx tl ts nx = some r → ncN r.1 = true) ∧
+    (∀ cx n ts nx r, cx.self = none → pCallDef f cx n ts nx = some r → ncN r.1 = true) ∧
+    (∀ cx ps ts nx r, cx.self = none → pArgs f cx ps ts nx = some r → ∀ p ∈ r.1, ncN p.1 = true) ∧
+    (∀ cx tl ts nx r, cx.self = none → pAtom f cx tl ts nx = some r → ncN r.1 = true) ∧
+    (∀ cx ts nx r, cx.self = none → pTup f cx ts nx = some r → ncN r.1 = true) := by
+  suffices h :
+      (HE (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HB (fun cx _ _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HL (fun cx _ a _ _ _ e _ _ _ => cx.self = none → ncN a = true → ncN e = true) f) ∧
+      (HA (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HC (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HG (fun cx _ _ _ as _ _ => cx.self = none → ∀ p ∈ as, ncN p.1 = true) f) ∧
+      (HT (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HU (fun cx _ _ e _ _ _ => cx.self = none → ncN e = true) f) from
+    ⟨fun _ _ _ _ _ hs hp => h.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ _ hs hp => h.2.1 _ _ _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ _ _ _ hs ha hp => h.2.2.1 _ _ _ _ _ _ _ _ _ _ hp hs ha,
+      fun _ _ _ _ _ hs hp => h.2.2.2.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ hs hp => h.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ _ hs hp => h.2.2.2.2.2.1 _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ _ hs hp => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ hs hp => h.2.2.2.2.2.2.2 _ _ _ _ _ _ _ hp hs⟩
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
+    simp [ncN, na hs, nb hs, nt hs, ne hs]
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  -- pBin
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
+  -- pLoop
+  · intro cx minp a ta ts nx _ ha; exact ha
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hs ha; exact nl hs (by simp [ncN, ha])
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
+    exact nl hs (by simp [ncN, ha, nb hs])
+  -- pApp (no self: the CONTINUE and self-call clauses cannot occur)
+  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
+    simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ _ hs; rw [hself] at hs; cases hs
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ hs; rw [hself] at hs; cases hs
+  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
+  -- pCallDef
+  · intro cx n r nx id d as r1 nx1 _ _ ng hs
+    simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+  -- pArgs
+  · intro cx ts nx _ p hp; cases hp
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng hs q hq
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact na hs
+    · exact ng hs q hq
+  -- pAtom
+  · intro cx tl k r nx _; simp [ncN]
+  · intro cx tl r nx _; simp [ncN, ncNL]
+  · intro cx tl r nx _; simp [ncN, ncNL]
+  · intro cx tl n r nx slot s _ _; simp [ncN]
+  · intro cx tl n r nx slot _ _; simp [ncN]
+  · intro cx tl n r nx id d _ _ _ _; simp [ncN, ncNL]
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3 hs; simp [ncN, ncNL, n1 hs, n3 hs]
+  -- pTup
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2 hs; simp [ncN, ncNL, n1 hs, n2 hs]
+
+theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
+    (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → ncN z = true := by
+  intro z s hb
+  unfold pDef at h
+  split at h
+  · split at h
+    · simp at h
+    · split at h
+      · obtain ⟨⟨tys, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+        try dsimp only at h
+        split at h
+        · try dsimp only at h
+          split at h
+          · simp at h
+          · split at h
+            · obtain ⟨⟨zn, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
+              try dsimp only at h
+              split at h
+              · simp at h
+              · obtain ⟨envZ, h3, h⟩ := Option.bind_eq_some_iff.1 h
+                try dsimp only at h
+                obtain ⟨⟨z', tz, r4, nx1⟩, h4, h⟩ := Option.bind_eq_some_iff.1 h
+                try dsimp only at h
+                have hz := (pAll fuel).1 _ _ _ _ _ rfl h4
+                split at h
+                · simp at h
+                · split at h
+                  · obtain ⟨⟨sn, r6⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
+                    try dsimp only at h
+                    split at h
+                    · simp at h
+                    · obtain ⟨envS, h6, h⟩ := Option.bind_eq_some_iff.1 h
+                      try dsimp only at h
+                      obtain ⟨⟨s', ts', r7, nx2⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
+                      try dsimp only at h
+                      split at h
+                      · split at h
+                        · simp at h
+                        · have h' := Option.some.inj h
+                          simp only [Prod.mk.injEq] at h'
+                          obtain ⟨-, rfl, -⟩ := h'
+                          have := hb
+                          simp only [Nd.loop.injEq] at this
+                          rw [← this.1]; exact hz
+                      · simp at h
+                  · simp at h
+            · simp at h
+        · simp at h
+      · obtain ⟨⟨groups, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+        try dsimp only at h
+        split at h
+        · obtain ⟨⟨resT, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
+          try dsimp only at h
+          split at h
+          · try dsimp only at h
+            split at h
+            · simp at h
+            · obtain ⟨⟨b, tb, r5, nx⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
+              try dsimp only at h
+              have hb' := (pAll fuel).1 _ _ _ _ _ rfl h3
+              split at h
+              · simp at h
+              · split at h
+                · simp at h
+                · have h' := Option.some.inj h
+                  simp only [Prod.mk.injEq] at h'
+                  obtain ⟨-, rfl, -⟩ := h'
+                  have := hb
+                  simp only at this
+                  subst this
+                  simp [ncN] at hb'
+                  exact hb'.1
+          · simp at h
+        · simp at h
+  · simp at h
+
+theorem pDefs_loop (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) {ds : List DefI} {as : List DefA},
+    pDefs fuel f defs ts = some (ds, as) → ∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true
+  | 0, _, _, _, _, h => by simp [pDefs] at h
+  | _ + 1, defs, [], ds, as, h => by simp [pDefs] at h; obtain ⟨rfl, rfl⟩ := h; simp
+  | f + 1, defs, t :: ts, ds, as, h => by
+    simp only [pDefs] at h
+    rcases h1 : pDef fuel defs (t :: ts) with _ | ⟨di, da, r⟩ <;> rw [h1] at h <;> simp only [Option.bind] at h
+    · cases h
+    rcases h2 : pDefs fuel f (defs ++ [di]) r with _ | ⟨ds', as'⟩ <;> rw [h2] at h <;> simp at h
+    obtain ⟨rfl, rfl⟩ := h
+    intro da' hda'
+    rcases List.mem_cons.1 hda' with rfl | hm
+    · exact pDef_loop fuel defs _ h1
+    · exact pDefs_loop fuel f _ _ h2 da' hm
+
+mutual
+theorem noCont_erase : ∀ b : Na, noCont b = ncN b.erase
+  | .const _ => rfl
+  | .loc _ _ => rfl
+  | .nil _ => rfl
+  | .bin _ a b => by simp [noCont, Na.erase, ncN, noCont_erase a, noCont_erase b]
+  | .ite _ a b t e => by simp [noCont, Na.erase, ncN, noCont_erase a, noCont_erase b, noCont_erase t, noCont_erase e]
+  | .letE _ _ _ v b => by simp [noCont, Na.erase, ncN, noCont_erase v, noCont_erase b]
+  | .pair cs => by simp [noCont, Na.erase, ncN, noContL_erase cs]
+  | .call _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
+  | .prim _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
+  | .loop z s => by simp [noCont, Na.erase, ncN, noCont_erase z, noCont_erase s]
+  | .cont _ => rfl
+theorem noContL_erase : ∀ bs : List Na, noContL bs = ncNL (Na.eraseL bs)
+  | [] => rfl
+  | b :: bs => by simp [noContL, Na.eraseL, ncNL, noCont_erase b, noContL_erase bs]
+end
+
+/-- the annotated body of a loop-form def has a CONTINUE-free zero arm -/
+theorem noCont_of_erase {b : Na} {da : DefA}
+    (hb : b.erase = da.body) (hd : ∀ z s, da.body = .loop z s → ncN z = true) :
+    ∀ z' s' : Na, b = .loop z' s' → noCont z' = true := by
+  intro z' s' h
+  subst h
+  have := hd z'.erase s'.erase hb.symm
+  rw [noCont_erase]; exact this
+
+/- the zero arm's guard `ncs`: no CONTINUE, and every call goes to an earlier def (`callsLt`, the parser's `SelfOK`),
+whose name differs from the loop's (distinct def names) -/
+mutual
+theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
+    (hnm : ∀ i d, i < k → cx.defs[i]? = some d → nameS d.name ≠ cx.self.1) :
+    ∀ b : Na, noCont b = true → NanoMain.callsLt k b.erase = true → ncs cx b = true
+  | .const _, _, _ => by simp [ncs]
+  | .loc _ _, _, _ => by simp [ncs]
+  | .nil _, _, _ => by simp [ncs]
+  | .bin _ a b, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm a h.1 h'.1, ncs_of hnm b h.2 h'.2]
+  | .ite _ a b t e, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm a h.1.1.1 h'.1.1.1, ncs_of hnm b h.1.1.2 h'.1.1.2, ncs_of hnm t h.1.2 h'.1.2,
+      ncs_of hnm e h.2 h'.2]
+  | .letE _ _ _ v b, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm v h.1 h'.1, ncs_of hnm b h.2 h'.2]
+  | .pair cs, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt] at h h'
+    simpa [ncs] using ncsL_of hnm cs h h'
+  | .call i as, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true, decide_eq_true_eq] at h h'
+    simp only [ncs, Bool.and_eq_true]
+    refine ⟨?_, ncsL_of hnm as h h'.2⟩
+    unfold ncalls
+    rcases hd : cx.defs[i]? with _ | d
+    · rfl
+    · simpa using hnm i d h'.1 hd
+  | .prim _ as, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt] at h h'
+    simpa [ncs] using ncsL_of hnm as h h'
+  | .loop z s, h, h' => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
+    simp [ncs, ncs_of hnm z h.1 h'.1, ncs_of hnm s h.2 h'.2]
+  | .cont _, h, _ => by simp [noCont] at h
+theorem ncsL_of {cx : ExprSpec.Cx} {k : Nat}
+    (hnm : ∀ i d, i < k → cx.defs[i]? = some d → nameS d.name ≠ cx.self.1) :
+    ∀ bs : List Na, noContL bs = true → NanoMain.callsLtL k (Na.eraseL bs) = true → ncsL cx bs = true
+  | [], _, _ => by simp [ncsL]
+  | a :: as, h, h' => by
+    simp only [noContL, Na.eraseL, NanoMain.callsLtL, Bool.and_eq_true] at h h'
+    simp [ncsL, ncs_of hnm a h.1 h'.1, ncsL_of hnm as h.2 h'.2]
+end
+
+theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
+    {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
+    (∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true) →
+    ∀ j, j < as.length → ∃ di ty v nat b, ds[i + j]? = some di ∧
+      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v) ∧
+      (∃ da, as[j]? = some da ∧ b.erase = da.body) ∧
+      ∀ z s : Na, b = .loop z s → noCont z = true
+  | _, _, [], ([], []), o, h, _ => by simp [emitAllL] at h; subst h; simp
+  | _, _, [], (_ :: _, _), o, h, _ => by simp [emitAllL] at h
+  | _, _, [], ([], _ :: _), o, h, _ => by simp [emitAllL] at h
+  | _, [], _ :: _, _, o, h, _ => by simp [emitAllL] at h
+  | i, n :: ns, da :: as, st, o, h, hd => by
+    simp only [emitAllL] at h
+    split at h
+    · cases h
+    simp only [bind, Option.bind] at h
+    rcases h1 : annot da.body st with _ | ⟨b, st1⟩ <;> rw [h1] at h <;> simp only at h
+    · cases h
+    rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
+    · cases h
+    rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
+    · cases h
+    rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
+    subst h
+    intro j hj
+    cases j with
+    | zero =>
+      exact ⟨di, t, v, _, b, by simpa using h2, rfl, h3, ⟨da, by simp, ExprSpec.annot_erase _ _ _ _ h1⟩,
+        noCont_of_erase (ExprSpec.annot_erase _ _ _ _ h1) (hd da (List.mem_cons_self ..))⟩
+    | succ j =>
+      obtain ⟨di', ty', v', nat', b', e1, e2, e3, ⟨da', e5, e6⟩, e4⟩ :=
+        emitAllL_noContZ h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
+      exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
+        ⟨da', by simpa using e5, e6⟩, e4⟩
+
+/-- the top-level table: def `j`'s annotated body is a `D` line of `emitDef`; when it is a loop, its zero arm has no
+CONTINUE and no self-call (`ncs` in the def's own `Cx`) -/
+theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : List (List Nat)} {st : Sd}
+    {o : List (String × X × X)}
+    (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as))
+    (he' : emitAllL ds 0 ns as st = some o) (hnd : (o.map (·.1)).Nodup) :
+    ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+      emitDef ds nat di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
+        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) z = true := by
+  intro j hjl
+  obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
+  obtain ⟨di, ty', v', nat, b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
+    emitAllL_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
+  simp only [Nat.zero_add] at e1
+  refine ⟨di, ty', v', nat, b, e1, e2, e3, fun z s hb => ?_⟩
+  have hz := e4 z s hb
+  subst hb
+  have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd j da hda
+  simp only [List.length_nil, Nat.zero_add] at hso
+  have hlt : NanoMain.callsLt j z.erase = true := by
+    simp only [Na.erase] at hera
+    unfold NanoMain.SelfOK at hso
+    rw [← hera] at hso
+    simp only [Bool.and_eq_true] at hso
+    exact hso.1
+  have hnm : ∀ i d, i < j → ds[i]? = some d → nameS d.name ≠ nameS di.name := by
+    intro i d hi hd
+    have hil : i < as.length := by omega
+    obtain ⟨d', ty2, v2, nat2, b2, f1, f2, f3⟩ := hsp i hil
+    simp only [Nat.zero_add] at f1
+    rw [hd] at f1; cases f1
+    exact XshProg.getElem?_name_ne hnd hi f2 e2
+  exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res
+      (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt⟩
+
+end Bridge.Gen.NoContZ

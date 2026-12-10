@@ -21,7 +21,8 @@ theorem self_runs_C (compiled : CompiledA) (a : SelfIn) (startState : riscv.Stat
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧
       ((riscv.observe finishState).register riscv.mapping.status = oomFlag ↔
         OutOfMemory compiled a.1 call.workLength) ∧
-      KeptRegisters riscv startState finishState ∧ riscv.configured finishState := by
+      KeptRegisters riscv startState finishState ∧ riscv.configured finishState ∧
+      Halted riscv finishState := by
   have h := C_runsO (α := SelfIn) (β := List UInt8) ⟨SrcGen.X0⟩ compiled (fun a : SelfIn => mC a.1) Subtype.val id a
     startState call compiles self_computes_C startsRight (by simp only [id]; exact outputFits)
   simp only [id] at h

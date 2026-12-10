@@ -30,6 +30,10 @@ def Ctx.callee (c : Ctx) : Callee → Prop
 def Ctx.callTgt (c : Ctx) : Callee → Prop
   | .df j => j + 1 < c.rows.length
   | .pr _ => True
+/-- the target of `mkCall`: a finished row, or (G5 non-tail self-call, in an arm) the current row -/
+def Ctx.callTgtM (c : Ctx) : Callee → Prop
+  | .df j => j < c.rows.length ∧ (j + 1 = c.rows.length → c.arm = true)
+  | .pr _ => True
 
 /-- prims 1..3 (`p < 4`) take at least one argument: their node's first child is read by the flattener -/
 def _root_.ParRun.Callee.need1 : Callee → Bool
@@ -41,6 +45,7 @@ def Ctx.npar (c : Ctx) : Nat := (c.rows.getLast?.map fun d => d.params.length).g
 
 instance (c : Ctx) (x : Callee) : Decidable (c.callee x) := by cases x <;> unfold Ctx.callee <;> infer_instance
 instance (c : Ctx) (x : Callee) : Decidable (c.callTgt x) := by cases x <;> unfold Ctx.callTgt <;> infer_instance
+instance (c : Ctx) (x : Callee) : Decidable (c.callTgtM x) := by cases x <;> unfold Ctx.callTgtM <;> infer_instance
 
 /-- frames below which nothing may stand (they never return to a frame below: the def header / body / close chain) -/
 def Frame.final : Frame → Bool
@@ -74,8 +79,8 @@ def effF (c : Ctx) : Frame → G → Option G
   | .argName, ⟨v, b, t⟩ => some ⟨v + 1, b, t⟩
   | .mkCallN x d, ⟨v, b, t⟩ => if d ≤ v ∧ v - d ≤ c.arity x ∧ c.callTgt x ∧ (x.need1 = true → d < v) then some ⟨d + 1, b, t⟩ else none
   | .argCheck x k, g => if k ≤ g.v ∧ k ≤ c.arity x ∧ c.callee x then some g else none
-  | .mkCall x n, ⟨v, b, t⟩ => if n ≤ v ∧ c.callTgt x ∧ (x.need1 = true → 1 ≤ n) then some ⟨v - n + 1, b, t⟩ else none
-  | .selfArgs, ⟨v, b, t⟩ => if c.arm then some ⟨v + 1, b, t⟩ else none
+  | .mkCall x n, ⟨v, b, t⟩ => if n ≤ v ∧ c.callTgtM x ∧ (x.need1 = true → 1 ≤ n) then some ⟨v - n + 1, b, t⟩ else none
+  | .selfArgs _, ⟨v, b, t⟩ => if c.arm then some ⟨v + 1, b, t⟩ else none
   | .mkCont f k, ⟨v, b, t⟩ => if k ≤ v ∧ f + 1 = c.rows.length ∧ c.arm then some ⟨v - k + 1, b, t⟩ else none
   | .tyAtom, ⟨v, b, _⟩ => some ⟨v, b, true⟩
   | .tyCross, g => if g.t then some g else none

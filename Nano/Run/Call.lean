@@ -6,6 +6,7 @@ result on top and writes only below its frame or into its own argument slots.  S
 t6 is exactly below the result, the result words are the body's, and EVERY cell at or above the caller's
 pre-argument stack pointer (the live value and the caller's frame) is unchanged; s0 and the return pc are restored.
 Registers: ra 1, t0 5, s0 8, a4 14, a5 15, t5 30 (heap top), t6 31 (expression stack). -/
+import Nano.Base.OpTab
 namespace CallProbe
 
 inductive J where
@@ -27,6 +28,9 @@ inductive J where
   | srli (rd rs sh : Nat)
   | bne (a b : Nat) (off : Int)
   | sb (rs2 rs1 : Nat) (off : Int)
+  /-- signed branch (A2', Testing/notes/BACKEND_GROWTH.md §4): Gen's IF on the biased compare
+  `a + 2^63 < b + 2^63` emits `blt a, b, +8` (Nano/Run/SignedCmp.lean) -/
+  | blt (a b : Nat) (off : Int)
 
 /-- a link layout: `off n` is the byte offset of J instruction `n` in the target's code, `un` reads it back -/
 structure LinkLay where
@@ -70,9 +74,22 @@ def upd {α} (f : Nat → α) (k : Nat) (v : α) : Nat → α := fun i => if i =
 def wr (s : St) (r : Nat) (v : UInt64) : St := if r = 0 then s else { s with x := upd s.x r v }
 def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
 
-def aluf (op : Nat) (a b : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
+/-- J's `.alu op` value (= the RISC-V instruction's): the table's `alu` column (Nano/Base/OpTab) -/
+def aluf (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).alu a b
+/-- BIN's value as its template computes it: Lean's (the table's `lean` column; op 9 is `divu` plus the zero guard, A4) -/
+def binR (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).lean a b
+/-- the zero guard: `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` gives Lean's `/` (t1/t1 is 1, or all ones
+when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all-ones into 0) -/
+theorem guard_div (a b : UInt64) : aluf 1 (aluf 9 a b) (aluf 7 (aluf 9 b b) (aluf 9 b b)) = a / b := by
+  simp only [aluf, OpTab.row]
+  by_cases h : b = 0
+  · subst h; rw [if_pos rfl, if_pos rfl, UInt64.div_zero]; decide
+  · rw [if_neg h, if_neg h]
+    have e : b / b = 1 := by
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_div]
+      have : b.toNat ≠ 0 := fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))
+      simp [Nat.div_self (Nat.pos_of_ne_zero this)]
+    rw [e, show (1 : UInt64) >>> 1 = 0 from by decide]; simp
 def lbm (m : Nat → UInt64) (a : Nat) : UInt64 := (m (a - a % 8) >>> (8 * (a % 8)).toUInt64) &&& 255
 /-- byte store: the low byte of v into byte a of the (aligned, little-endian) word cells -/
 def sbm (m : Nat → UInt64) (a : Nat) (v : UInt64) : Nat → UInt64 :=
@@ -96,6 +113,9 @@ def step (C : List J) : Nat × St → Option (Nat × St)
     | some (.srli rd rs sh) => some (pc + 1, wr s rd (s.x rs >>> sh.toUInt64))
     | some (.bne a b off) => some (if s.x a ≠ s.x b then ((pc : Int) + off).toNat else pc + 1, s)
     | some (.sb r2 r1 off) => some (pc + 1, { s with m := sbm s.m (ea (s.x r1) off) (s.x r2) })
+    /- signed `<`, stated as the biased unsigned compare (= `BitVec.slt`, SignedCmp.bias_lt_iff_slt) -/
+    | some (.blt a b off) => some (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+        then ((pc : Int) + off).toNat else pc + 1, s)
     | none => none
 
 inductive Star (C : List J) : Nat × St → Nat × St → Prop
@@ -271,8 +291,6 @@ theorem At.right {C pos l1 l2} (h : At C pos (l1 ++ l2)) : At C (pos + l1.length
   have := h (l1.length + i) (by simp; omega); rw [Nat.add_assoc, this, List.getElem?_append_right (by omega)]; simp
 
 /-! ## the prologue (`g38`): push ra, push s0, s0 := t6, t6 −= 8r (r = nslots − npw), checked -/
-def pro (r : Nat) (oom : Int) : List J :=
-  push 1 oom ++ (push 8 oom ++ [.addi 8 31 0, .addi 31 31 (-8 * (r : Int)), .bgeu 31 30 2, .jal 0 oom])
 
 theorem copy_prefix (p q : Nat) : ∀ n k, k ≤ n → ∃ l, copy p q n = copy p q k ++ l
   | 0, k, h => ⟨[], by rw [show k = 0 by omega]; simp [copy]⟩

@@ -81,22 +81,36 @@ theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks
     ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H
   | _, _, _, _, .const, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .loc _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .bin _ _ _ _, _, _, _, _ => by simp only [stF]
+  | _, _, _, _, .bin _ _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .pair _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .call _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .cont _, hS, _, _, _ => by cases hS
   | _, _, _, _, .ite (c := c) (a := a) (b := b) (t := t) (e := e) _ _ _ tt te, hS, env, sp, H => by
-    simp only [stF, svF, ifTF, ifF, exitF]
-    cases h : pairF 1 (svF K fsX a) (svF K fsX b) env sp H with
-    | error x => rfl
-    | ok r =>
-      simp only [Except.bind]
-      split
-      · split
-        · rw [stF_none' K fsX tt hS env sp]; rfl
-        · rw [stF_none' K fsX te hS env sp]; rfl
-      · rfl
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      simp only [stF, svF, ifTF, ifF, exitF, hsig]
+      cases h : pairF 1 (localF s 1) (localF s' 1) env sp H with
+      | error x => rfl
+      | ok r =>
+        simp only [Except.bind]
+        split
+        · split
+          · rw [stF_none' K fsX tt hS env sp]; rfl
+          · rw [stF_none' K fsX te hS env sp]; rfl
+        · rfl
+    | none =>
+      simp only [stF, svF, ifTF, ifF, exitF, hsig]
+      cases h : pairF 1 (svF K fsX a) (svF K fsX b) env sp H with
+      | error x => rfl
+      | ok r =>
+        simp only [Except.bind]
+        split
+        · split
+          · rw [stF_none' K fsX tt hS env sp]; rfl
+          · rw [stF_none' K fsX te hS env sp]; rfl
+        · rfl
   | _, _, _, _, .letE (s := s) (w := w) (v := v) (b := b) _ _ _ _ tb, hS, env, sp, H => by
     simp only [stF, svF, letTF, letF, exitF]
     cases h : svF K fsX v env sp H with
@@ -121,12 +135,21 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
     simp only [svF]
     have hl : ks.length = w := by have := congrArg List.length hk.2; have := hk.1; simp at *; omega
     exact localF_sim w s ks hl (fun i hi env env' he => he (s + i) _ (known_getS hk i (by omega)))
-  | _, _, _, _, .bin _ _ ta tb => by
+  | _, _, _, _, .bin _ ta tb => by
     simp only [svF]
     exact fin2F_sim (pairF_sim (sv_sh ta) (sv_sh tb)) (alu_sh _)
-  | _, _, _, _, .ite _ ta tb tt te => by
+  | _, _, _, _, .ite (c := c) (a := a) (b := b) _ ta tb tt te => by
     simp only [svF]
-    exact ifF_sim (pairF_sim (sv_sh ta) (sv_sh tb)) (sv_sh tt) (sv_sh te)
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      cases ta with | bin _ ta1 _ => cases tb with | bin _ tb1 _ =>
+      have h1 := sv_sh ta1
+      have h2 := sv_sh tb1
+      simp only [svF] at h1 h2
+      exact ifF_sim (pairF_sim h1 h2) (sv_sh tt) (sv_sh te)
+    | none => exact ifF_sim (pairF_sim (sv_sh ta) (sv_sh tb)) (sv_sh tt) (sv_sh te)
   | Γ, _, _, _, .letE (s := s) (vs := vs) hv hlen hsl _ tb => by
     simp only [svF]
     exact letF_sim (sv_sh hv) (sv_sh tb) (fun env env' r r' he hr => by
@@ -135,22 +158,24 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
   | _, _, _, _, .pair tl => by simp only [svF]; exact svL_sh tl
   | _, _, _, _, .call tl hd => by simp only [svF]; exact callF_sim (svL_sh tl) (hC _ _ _ hd)
   | _, _, _, _, .prim tl hpk hnil => by
+    simp only [svF]
+    refine relF_sim ?_
     rcases kinds_cases' hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
-    · simp (config := { decide := true }) only [svF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF1]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF1]
       exact fin1F_sim (svL_sh tl) (rd_sh _ _)
-    · simp (config := { decide := true }) only [svF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false]; exact oneF_sim (bnew_sh _ hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF1]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact oneF_sim (bnew_sh _ hδ)
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF1]
       exact fin1F_sim (svL_sh tl) bsize_sh
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bget_sh hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false]
       exact fin3F_sim (svL_sh tl) (bset_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [svF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
 theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →
@@ -164,9 +189,18 @@ end
 /-- **tail mode** (a loop's step arm) -/
 theorem st_sh : ∀ {Γ sk e ks}, TyN D Γ (some sk) e ks →
     Sim δ K.hb (ER δ Γ) (TR δ ks sk) (stF K fsX e) (stF { K with hb := K.hb + δ } fsX' e)
-  | _, _, _, _, .ite _ ta tb tt te => by
+  | _, _, _, _, .ite (c := c) (a := a) (b := b) _ ta tb tt te => by
     simp only [stF]
-    exact ifTF_sim (pairF_sim (sv_sh K hδ8 hδ hC ta) (sv_sh K hδ8 hδ hC tb)) (st_sh tt) (st_sh te)
+    cases hsig : sigS c a b with
+    | some q =>
+      obtain ⟨s, s'⟩ := q
+      obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
+      cases ta with | bin _ ta1 _ => cases tb with | bin _ tb1 _ =>
+      have h1 := sv_sh K hδ8 hδ hC ta1
+      have h2 := sv_sh K hδ8 hδ hC tb1
+      simp only [svF] at h1 h2
+      exact ifTF_sim (pairF_sim h1 h2) (st_sh tt) (st_sh te)
+    | none => exact ifTF_sim (pairF_sim (sv_sh K hδ8 hδ hC ta) (sv_sh K hδ8 hδ hC tb)) (st_sh tt) (st_sh te)
   | Γ, _, _, _, .letE (s := s) (vs := vs) hv hlen hsl _ tb => by
     simp only [stF]
     exact letTF_sim (sv_sh K hδ8 hδ hC hv) (st_sh tb) (fun env env' r r' he hr => by
@@ -175,7 +209,7 @@ theorem st_sh : ∀ {Γ sk e ks}, TyN D Γ (some sk) e ks →
   | _, _, _, _, .cont te => by simp only [stF]; exact contF_sim (sv_sh K hδ8 hδ hC te)
   | _, _, _, _, h@(.const) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
   | _, _, _, _, h@(.loc _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
-  | _, _, _, _, h@(.bin _ _ _ _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
+  | _, _, _, _, h@(.bin _ _ _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
   | _, _, _, _, h@(.pair _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
   | _, _, _, _, h@(.call _ _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
   | _, _, _, _, h@(.prim _ _ _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)

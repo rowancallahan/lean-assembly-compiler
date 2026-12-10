@@ -61,6 +61,9 @@ theorem V_bne (a b : Nat) (o : Int) (h : GoodX (.bne a b o)) : (encG (.bne a b o
 theorem V_bltu (a b : Nat) (o : Int) (h : GoodX (.bltu a b o)) : (encG (.bltu a b o)).toNat = VB 6 a b o := by
   obtain ⟨h1, h2, -⟩ := h
   exact B_V 6 a b o (by omega) h1 h2
+theorem V_blt (a b : Nat) (o : Int) (h : GoodX (.blt a b o)) : (encG (.blt a b o)).toNat = VB 4 a b o := by
+  obtain ⟨h1, h2, -⟩ := h
+  exact B_V 4 a b o (by omega) h1 h2
 theorem V_bgeu (a b : Nat) (o : Int) (h : GoodX (.bgeu a b o)) : (encG (.bgeu a b o)).toNat = VB 7 a b o := by
   obtain ⟨h1, h2, -⟩ := h
   exact B_V 7 a b o (by omega) h1 h2
@@ -85,7 +88,7 @@ def opj : J → Nat
   | .ld .. => 3 | .lbu .. => 3
   | .sd .. => 35 | .sb .. => 35
   | .alu .. => 51
-  | .beq .. => 99 | .bne .. => 99 | .bltu .. => 99 | .bgeu .. => 99
+  | .beq .. => 99 | .bne .. => 99 | .bltu .. => 99 | .bgeu .. => 99 | .blt .. => 99
   | .jal .. => 111
   | .jalr .. => 103
 
@@ -94,7 +97,7 @@ def f3j : J → Nat
   | .ld .. => 3 | .lbu .. => 4
   | .sd .. => 3 | .sb .. => 0
   | .alu .. => 9
-  | .beq .. => 0 | .bne .. => 1 | .bltu .. => 6 | .bgeu .. => 7
+  | .beq .. => 0 | .bne .. => 1 | .bltu .. => 6 | .bgeu .. => 7 | .blt .. => 4
   | .jal .. => 9
   | .jalr .. => 0
 
@@ -102,6 +105,7 @@ def f3j : J → Nat
 def cj : J → Nat
   | .addi .. => 0 | .slli .. => 1 | .srli .. => 2 | .ld .. => 3 | .lbu .. => 4 | .sd .. => 5 | .sb .. => 6
   | .alu .. => 7 | .beq .. => 8 | .bne .. => 9 | .bltu .. => 10 | .bgeu .. => 11 | .jal .. => 12 | .jalr .. => 13
+  | .blt .. => 14
 
 theorem key (j : J) (h : GoodX j) :
     (encG j).toNat % 128 = opj j ∧ (opj j ≠ 51 → opj j ≠ 111 → (encG j).toNat / 4096 % 8 = f3j j) := by
@@ -117,6 +121,7 @@ theorem key (j : J) (h : GoodX j) :
   | beq a b o => have := V_beq _ _ _ h; obtain ⟨h1, h2, h3⟩ := h; unfold VB at this; exact ⟨by simp only [opj]; omega, fun _ _ => by simp only [f3j]; omega⟩
   | bne a b o => have := V_bne _ _ _ h; obtain ⟨h1, h2, h3⟩ := h; unfold VB at this; exact ⟨by simp only [opj]; omega, fun _ _ => by simp only [f3j]; omega⟩
   | bltu a b o => have := V_bltu _ _ _ h; obtain ⟨h1, h2, h3⟩ := h; unfold VB at this; exact ⟨by simp only [opj]; omega, fun _ _ => by simp only [f3j]; omega⟩
+  | blt a b o => have := V_blt _ _ _ h; obtain ⟨h1, h2, h3⟩ := h; unfold VB at this; exact ⟨by simp only [opj]; omega, fun _ _ => by simp only [f3j]; omega⟩
   | bgeu a b o => have := V_bgeu _ _ _ h; obtain ⟨h1, h2, h3⟩ := h; unfold VB at this; exact ⟨by simp only [opj]; omega, fun _ _ => by simp only [f3j]; omega⟩
   | jal rd o => have := V_jal _ _ h; exact ⟨by simp only [opj]; omega, fun _ h2 => absurd rfl h2⟩
   | jalr rd rs => have := V_jalr _ _ h; obtain ⟨h1, h2⟩ := h; exact ⟨by simp only [opj]; omega, fun _ _ => by simp only [f3j]; omega⟩
@@ -127,7 +132,7 @@ theorem cj_of (j : J) : cj j = if opj j = 51 then 7 else if opj j = 111 then 12 
     if opj j = 3 then (if f3j j = 3 then 3 else 4) else
     if opj j = 35 then (if f3j j = 3 then 5 else 6) else
     if opj j = 103 then 13 else
-    (if f3j j = 0 then 8 else if f3j j = 1 then 9 else if f3j j = 6 then 10 else 11) := by
+    (if f3j j = 0 then 8 else if f3j j = 1 then 9 else if f3j j = 6 then 10 else if f3j j = 4 then 14 else 11) := by
   cases j <;> rfl
 
 theorem cj_eq (j j' : J) (h : GoodX j) (h' : GoodX j') (e : encG j = encG j') : cj j = cj j' := by
@@ -145,13 +150,13 @@ theorem cj_eq (j j' : J) (h : GoodX j) (h' : GoodX j') (e : encG j = encG j') : 
 
 /-! ## equal constructors: the fields are read back -/
 
-theorem alu_code (op : Nat) (h1 : 1 ≤ op) (h2 : op ≤ 8) :
+theorem alu_code (op : Nat) (hop : OpTab.OpOk op) :
     (op = 1 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 0) ∨ (op = 2 ∧ (aluF op).1.toNat = 32 ∧ (aluF op).2.toNat = 0) ∨
     (op = 3 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 0) ∨ (op = 4 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 7) ∨
     (op = 5 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 6) ∨ (op = 6 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 1) ∨
-    (op = 7 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 5) ∨ (op = 8 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 4) := by
-  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+    (op = 7 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 5) ∨ (op = 8 ∧ (aluF op).1.toNat = 0 ∧ (aluF op).2.toNat = 4) ∨
+    (op = 9 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 5) ∨ (op = 10 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 7) := by
+  op_cases hop <;> decide
 
 theorem I_inj {x x' rs rs' rd rd' f3 p : Nat} (hx : x < 4096) (hx' : x' < 4096) (h1 : rs < 32) (h1' : rs' < 32)
     (h2 : rd < 32) (h2' : rd' < 32)
@@ -288,8 +293,8 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     rename_i op' rd' a' b'
     rw [V_alu _ _ _ _ g, V_alu _ _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4, h5⟩ := g; obtain ⟨h1', h2', h3', h4', h5'⟩ := g'
-    have c1 := alu_code op h4 h5
-    have c2 := alu_code op' h4' h5'
+    have c1 := alu_code op ⟨h4, h5⟩
+    have c2 := alu_code op' ⟨h4', h5'⟩
     obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op h4 h5
     obtain ⟨-, -, -, -, f5', f6', -⟩ := alu_facts op' h4' h5'
     generalize (aluF op).1.toNat = u at *
@@ -318,6 +323,13 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i a' b' o'
     rw [V_bltu _ _ _ g, V_bltu _ _ _ g'] at eN
+    obtain ⟨h1, h2, h3⟩ := g; obtain ⟨h1', h2', h3'⟩ := g'
+    obtain ⟨q1, q2, q3⟩ := VB_inj (by omega) h1 h1' h2 h2' (by omega) (by omega) eN
+    subst q1 q2 q3; rfl
+  | blt a b o =>
+    cases j' <;> first | (simp [cj] at hc; done) | skip
+    rename_i a' b' o'
+    rw [V_blt _ _ _ g, V_blt _ _ _ g'] at eN
     obtain ⟨h1, h2, h3⟩ := g; obtain ⟨h1', h2', h3'⟩ := g'
     obtain ⟨q1, q2, q3⟩ := VB_inj (by omega) h1 h1' h2 h2' (by omega) (by omega) eN
     subst q1 q2 q3; rfl

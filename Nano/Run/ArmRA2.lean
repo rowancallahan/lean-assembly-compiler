@@ -34,7 +34,8 @@ theorem t0_ok (x o : List UInt8) (j : J) (n i : Nat) (hj : JOK j) (hok : armOK n
   | alu op rd a b =>
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
     obtain ⟨h1, h2, h3, h4, h5⟩ := hg
-    obtain ⟨-, -, ma, mb, md⟩ := hok; exact t0_alu x o op rd a b h4 h5 h1 h2 h3 md ma mb
+    obtain ⟨-, -, ma, mb, md, hx⟩ := hok; exact t0_alu x o op rd a b h4 h5 h1 h2 h3 md ma mb
+      (by simpa only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, bne_iff_ne, ne_eq] using hx)
   | slli rd rs sh =>
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
     obtain ⟨h1, h2, h3⟩ := hg
@@ -56,6 +57,11 @@ theorem t0_ok (x o : List UInt8) (j : J) (n i : Nat) (hj : JOK j) (hok : armOK n
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
     obtain ⟨h1, h2, h3⟩ := hg
     have := t0_cbr x o 6 3 (by omega) a b off h1 h2 (by omega) (by omega) hok.1 hok.2.1
+    simpa [encG, body] using this
+  | blt a b off =>
+    simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
+    obtain ⟨h1, h2, h3⟩ := hg
+    have := t0_cbr x o 4 11 (by omega) a b off h1 h2 (by omega) (by omega) hok.1 hok.2.1
     simpa [encG, body] using this
   | bgeu a b off =>
     simp only [armOK, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
@@ -168,11 +174,16 @@ theorem c0_alu (op rd a b : Nat) (i n : Nat) (hg : GoodX (.alu op rd a b))
     o3_eq (r := a) (by omega), o4_eq (r := b) (by omega),
     show (25 : UInt64) = (25 : Nat).toUInt64 from rfl, shr_eq (r := (aluF op).1.toNat) (by omega) (by omega),
     show (aluF op).2.toNat.toUInt64 = (aluF op).2 from u64 (tU (by omega)),
-    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), f1, u2_eq hd, u2_eq ha, u2_eq hb] at h
+    show (aluF op).1.toNat.toUInt64 = (aluF op).1 from u64 (tU (by omega)), f1, u2_eq hd, u2_eq ha, u2_eq hb,
+    beq0 (r := a) (by omega), beq0 (r := b) (by omega)] at h
   simp only [p51, show ((51:Nat).toUInt64 == 51) = true from rfl, show ((1 : UInt64) == 0) = false from rfl, if_true,
     Bool.false_eq_true, if_false] at h
+  have hr : (op.toUInt64 - 9 < 2) = (op = 9 ∨ op = 10) := propext (by
+    op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;> decide)
+  simp only [hr] at h
   simp only [armOK, Bool.and_eq_true, decide_eq_true_eq]
-  by_cases e0 : mapped a = true <;> by_cases e1 : mapped b = true <;> by_cases e2 : mapped rd = true <;> simp_all
+  by_cases e0 : mapped a = true <;> by_cases e1 : mapped b = true <;> by_cases e2 : mapped rd = true <;>
+    by_cases e3 : op = 9 ∨ op = 10 <;> by_cases ea : a = 0 <;> by_cases eb : b = 0 <;> simp_all <;> omega
 
 theorem c0_sh (f3 : Nat) (hf : f3 = 1 ∨ f3 = 5) (rd rs sh : Nat) (i n : Nat) (hd : rd < 32) (hs : rs < 32) (hh : sh < 64)
     (h : RA.c0 (C.g2 C.g_19 f3.toUInt64 rd.toUInt64 rs.toUInt64 sh.toUInt64) i.toUInt64 n.toUInt64 = 1) :
@@ -198,10 +209,7 @@ theorem tgt (i n : Nat) (o : Int) (hi : i < n) (hn : n ≤ 2 ^ 18) (h1 : -2 ^ 20
 theorem and3_iu (o : Int) : (iu (4 * o) &&& 3 == 0) = true := by
   apply beq_iff_eq.2; apply u64; wnorm; rw [CallProbe.iu_toNat]; simp; omega
 
-theorem p99' : ((99:Nat).toUInt64 == 19) = false ∧ ((99:Nat).toUInt64 == 3) = false ∧ ((99:Nat).toUInt64 == 35) = false ∧
-    ((99:Nat).toUInt64 == 51) = false ∧ ((99:Nat).toUInt64 == 99) = true := by decide
-
-theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7) (a b : Nat) (off : Int) (i n : Nat)
+theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7 ∨ f3 = 4) (a b : Nat) (off : Int) (i n : Nat)
     (ha : a < 32) (hb : b < 32) (h1 : -1000 ≤ off) (h2 : off ≤ 1000) (hi : i < n) (hn : n ≤ 2 ^ 18)
     (h : RA.c0 (C.g4 f3.toUInt64 a.toUInt64 b.toUInt64 (iu (4 * off))) i.toUInt64 n.toUInt64 = 1) :
     mapped a = true ∧ mapped b = true ∧ 0 ≤ (i : Int) + off ∧ (i : Int) + off < n := by
@@ -209,11 +217,11 @@ theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7) (a b : N
   generalize C.g4 _ _ _ _ = v at hV h
   obtain ⟨q0, q2, q3, q4⟩ := B_fields ha hb (by omega) hV
   simp only [RA.c0] at h
-  have hb3 : RA.b3 f3.toUInt64 ≠ 99 := by rcases hf with rfl | rfl | rfl | rfl <;> decide
+  have hb3 : RA.b3 f3.toUInt64 ≠ 99 := by rcases hf with rfl | rfl | rfl | rfl | rfl <;> decide
   have hlim : (iu (4 * off) + 262140 < 524281) = True := by
     apply propext; simp only [iff_true]; rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, CallProbe.iu_toNat]; simp; omega
   rw [o0_eq q0] at h
-  simp only [p99', if_true, Bool.false_eq_true, if_false] at h
+  simp only [p99, if_true, Bool.false_eq_true, if_false] at h
   rw [o2_eq q2, o3_eq q3, o4_eq q4, br_o7 h1 h2 (by omega) ha hb hV, u2_eq ha, u2_eq hb] at h
   simp only [tgt i n off hi hn (by omega) (by omega), and3_iu, hlim, beq_false_of_ne hb3, if_true,
     Bool.false_eq_true, if_false] at h
@@ -306,6 +314,11 @@ theorem c0_ok (j : J) (hj : JOK j) (i n : Nat) (hi : i < n) (hn : n ≤ 2 ^ 18)
     obtain ⟨h1, h2, h3⟩ := hg
     simp only [encG, show (6 : UInt64) = (6 : Nat).toUInt64 from rfl] at h
     obtain ⟨m1, m2, t1, t2⟩ := c0_br 6 (by omega) a b off i n h1 h2 (by omega) (by omega) hi hn h
+    simp only [armOK, m1, m2, Bool.and_eq_true, decide_eq_true_eq, Bool.true_and]; omega
+  | blt a b off =>
+    obtain ⟨h1, h2, h3⟩ := hg
+    simp only [encG, show (4 : UInt64) = (4 : Nat).toUInt64 from rfl] at h
+    obtain ⟨m1, m2, t1, t2⟩ := c0_br 4 (by omega) a b off i n h1 h2 (by omega) (by omega) hi hn h
     simp only [armOK, m1, m2, Bool.and_eq_true, decide_eq_true_eq, Bool.true_and]; omega
   | bgeu a b off =>
     obtain ⟨h1, h2, h3⟩ := hg

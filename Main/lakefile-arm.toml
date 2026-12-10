@@ -1,0 +1,55 @@
+# ARM VERSION of Main/lakefile.toml (use: `lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM`; setup in Main/ARM_BUILD.md).
+# The joint end-to-end statement (keep_round1_main): back-end entry (Ev → machine) + bridge (Ev → con-leche
+# Denotes), in ONE Lean environment on con-leche's toolchain (4.35.0-rc3). It builds only the machine-generic
+# entry closure (Nano.Expr.Chk, no Sail model) and the bridge's Gen.Frag closure; the per-machine compiler proofs
+# stay in their 4.34.1 packages and plug in by one line each (see Joint.lean).
+name = "nano-main"
+defaultTargets = ["Joint"]
+# share con-leche's build with the bridge package (same rev, same toolchain)
+packagesDir = "../bridge/.lake/packages"
+
+[[require]]
+name = "con-leche"
+git = "https://github.com/dwijayuda/con-leche"
+rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+
+# DeepMind's AArch64 semantics (google-deepmind/code-verification @ b0f729a, sparse checkout next to the repo, NOT vendored; see Arm/apc/README.md)
+[[require]]
+name = "arm64"
+path = "../../deps/code-verification/arm64-semantics/Arm64"
+
+# nano's sources (one copy): the entry closure and the Expr modules the bridge imports
+[[lean_lib]]
+name = "NanoSrc"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
+srcDir = ".."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.+"]
+
+# the bridge's sources
+[[lean_lib]]
+name = "BridgeSrc"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
+srcDir = "../bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+# the DeepMind back-end proof (Arm/apc: Apc.* middle layer files that Blocks import, and Blocks.*), sources from the same tree
+[[lean_lib]]
+name = "ApcSrc"
+srcDir = "../Arm/apc"
+globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]   # explicit (as Arm/apc/lakefile.toml): a glob picks up stray files
+
+[[lean_lib]]
+name = "BlocksSrc"
+srcDir = "../Arm/apc"
+globs = ["Blocks.+"]
+
+[[lean_lib]]
+name = "Joint"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
+srcDir = "."
+roots = ["Joint", "JointCloseDM"]
+# JointCloseSail (Sail ARM v9.4-A) is FROZEN at keep_round1_backend-divxor @ 051035f0 (owner, 2026-12-02: ARM is proved
+# against DeepMind only; the Sail ARM model's UDIV is FakeReal Float, TRUST.md). The file and the Sail libs above stay
+# in-tree but are not a required target; `lake -f lakefile-arm.toml build JointCloseSail` builds only at that commit.

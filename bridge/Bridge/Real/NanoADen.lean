@@ -1,0 +1,81 @@
+/- Bridge.Real.NanoADen: growth step `u64 ops` (`*`, `+` on UInt64), con-leche side.
+Same prelude as the `ite` step (`NanoLDen.thmsP`, heads `NanoLDen.tab`); only `m_eq` differs.  The arithmetic is
+done in the model: `br_mul64`/`br_add64` to `UInt64.ofNat` of Nat `*`/`+`, those by `conv_mul`/`conv_add`
+(induction on literals), the byte by `put_nil`, `u8_mod` and `conv_modG`. -/
+import Bridge.Real.NanoLDen
+import Bridge.Real.NanoA
+
+namespace Bridge.Real.NanoADen
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open Bridge.Real.NanoDen
+open Bridge.Real.NanoRDen (litUC rdC u8ofC)
+open Bridge.Real.NanoLDen
+open Bridge.Real.Tiny (natC succC natV)
+
+universe w
+variable {V : Type w} [SetTheory V]
+
+def bodyAC (x : Expr) : Expr := putC nilC (add64C (mul64C (rdC x) (litUC 3)) (litUC 7))
+def mEqA : Thm := ⟨nm "m_eq", [LU8c], L1, LU8c, .app (.const (nm "m") []) (.bvar 0), bodyAC (.bvar 0)⟩
+def thmsA : List Thm := mEqA :: thmsP
+
+def recsOkA (ds : Array Declaration) : Bool :=
+  ((defHeads ++ defHeadsL).all fun p => ds.any fun | .defnDecl cv _ _ => cv == ⟨p.1, p.2.ps, piV p.2.Ts p.2.B⟩ | _ => false) &&
+  ((NanoRDen.opEqT :: thmsA).all fun t => ds.any fun | .thmDecl cv _ => cv == ⟨t.n, [], t.stmt⟩ | _ => false)
+
+theorem cong_cons1 {a a' : Expr} (ha : HasTy NanoLDen.tab NanoLDen.eqs [] a u8C) (c : C a a' u8C) :
+    C (consC a nilC) (consC a' nilC) LU8c :=
+  .cong (h := .const (nm2 "List" "cons") [.zero]) (Ts := [.sort L1, u8C, LU8c]) (hty_cons ha hty_nil)
+    (.cons (refl' hty_u8C) (.cons c (.cons (refl' hty_nil) .nil)))
+
+theorem cong_u8of {a a' : Expr} (ha : HasTy NanoLDen.tab NanoLDen.eqs [] a natC) (c : C a a' natC) : C (u8ofC a) (u8ofC a') u8C :=
+  .cong (h := .const (nm2 "UInt8" "ofNat") []) (as := [a]) (bs := [a']) (Ts := [natC]) (hty_u8of ha) (.cons c .nil)
+
+/-- `UInt64.ofNat n` written into a fresh byte list -/
+theorem conv_out (n : Nat) : C (putC nilC (u64ofC (litC n))) (consC (u8ofC (litC (n % 256))) nilC) LU8c := by
+  have c1 : C (putC nilC (u64ofC (litC n))) (consC (u8ofC (litC n)) nilC) LU8c :=
+    .inst (t := putNil) (as := [litC n]) (by simp [thmsP]) (.cons .lit .nil)
+  have c2 : C (u8ofC (litC n)) (u8ofC (natModC (litC n) (ofNatNatC (litC 256)))) u8C :=
+    .inst (t := u8Mod) (as := [litC n]) (by simp [thmsP]) (.cons .lit .nil)
+  have c3 := cong_u8of (hty_natMod .lit (hty_ofNatNat .lit)) (conv_modG n)
+  exact .trans c1 (cong_cons1 (hty_u8of .lit) (.trans c2 c3))
+
+/-- **the run of `m` on any input, in the model** -/
+theorem run (inp : List UInt8) :
+    Conv NanoLDen.tab NanoLDen.eqs thmsA [] (.app (.const (nm "m") []) (encL inp)) (encL [NanoA.outA inp]) LU8c := by
+  have hx := hty_encL inp
+  have hR := hty_rd hx
+  have c0 : Conv NanoLDen.tab NanoLDen.eqs thmsA [] (.app (.const (nm "m") []) (encL inp)) (bodyAC (encL inp)) LU8c :=
+    .inst (t := mEqA) (as := [encL inp]) (by simp [thmsA]) (.cons hx .nil)
+  have cR := conv_rd inp
+  have c3 : C (litUC 3) (u64ofC (litC 3)) u64C := .inst (t := lit64) (as := [litC 3]) (by simp [thmsP]) (.cons .lit .nil)
+  have c7 : C (litUC 7) (u64ofC (litC 7)) u64C := .inst (t := lit64) (as := [litC 7]) (by simp [thmsP]) (.cons .lit .nil)
+  have hM := hty_mul64 hR (hty_litU 3)
+  have cM : C (mul64C (rdC (encL inp)) (litUC 3)) (u64ofC (litC ((inp.getD 0 0).toNat * 3))) u64C :=
+    .trans (cong_mul64 hR (hty_litU 3) cR c3)
+      (.trans (.inst (t := brMul64) (as := [litC _, litC 3]) (by simp [thmsP]) (.cons .lit (.cons .lit .nil)))
+        (cong_u64of (hty_natMul .lit .lit) (conv_mul _ _)))
+  have cA : C (add64C (mul64C (rdC (encL inp)) (litUC 3)) (litUC 7))
+      (u64ofC (litC ((inp.getD 0 0).toNat * 3 + 7))) u64C :=
+    .trans (cong_add64 hM (hty_litU 7) cM c7)
+      (.trans (.inst (t := brAdd64) (as := [litC _, litC 7]) (by simp [thmsP]) (.cons .lit (.cons .lit .nil)))
+        (cong_u64of (hty_natAdd .lit .lit) (conv_add _ _)))
+  have cP : C (bodyAC (encL inp)) (putC nilC (u64ofC (litC ((inp.getD 0 0).toNat * 3 + 7)))) LU8c :=
+    cong_put hty_nil (hty_add64 hM (hty_litU 7)) cA
+  have e : encL [NanoA.outA inp] = consC (u8ofC (litC (((inp.getD 0 0).toNat * 3 + 7) % 256))) nilC := by
+    simp only [encL, byteC, u8ofC, litC, NanoA.outA_toNat]
+  rw [e]
+  exact .trans c0 (Conv.mono (fun t ht => List.mem_cons_of_mem _ ht) (.trans cP (conv_out _)))
+
+/-! ## the semantic side (structure as `NanoLDen`) -/
+
+section
+variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
+  (hind : IndStored env (IndHeads.blockHeads blocksL)) (hrec : recsOkA ds = true) (M : Model V env)
+include acc hnat hind hrec
+
+
+end
+
+end Bridge.Real.NanoADen

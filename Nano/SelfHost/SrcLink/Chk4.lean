@@ -25,5 +25,21 @@ theorem lex33 : lexAll (x33.length + 1) x33 = some w33 := by decide +kernel
 theorem tok33 : tokens w33 = some S33 := by decide +kernel
 theorem nl33 : x33.getLast? = some 10 := by decide +kernel
 theorem chk33 : chkDef (pDef F D33 T33) di33 d33 T34 = true := by decide +kernel
+theorem lex34 : lexAll (x34.length + 1) x34 = some w34 := by decide +kernel
+theorem tok34 : tokens w34 = some S34 := by decide +kernel
+theorem nl34 : x34.getLast? = some 10 := by decide +kernel
+theorem chk34 : chkDef (pDef F D34 T34) di34 d34 T35 = true := by decide +kernel
+theorem lex35 : lexAll (x35.length + 1) x35 = some w35 := by decide +kernel
+theorem tok35 : tokens w35 = some S35 := by decide +kernel
+theorem nl35 : x35.getLast? = some 10 := by decide +kernel
+theorem chk35 : chkDef (pDef F D35 T35) di35 d35 T36 = true := by decide +kernel
+theorem lex36 : lexAll (x36.length + 1) x36 = some w36 := by decide +kernel
+theorem tok36 : tokens w36 = some S36 := by decide +kernel
+theorem nl36 : x36.getLast? = some 10 := by decide +kernel
+theorem chk36 : chkDef (pDef F D36 T36) di36 d36 T37 = true := by decide +kernel
+theorem lex37 : lexAll (x37.length + 1) x37 = some w37 := by decide +kernel
+theorem tok37 : tokens w37 = some S37 := by decide +kernel
+theorem nl37 : x37.getLast? = some 10 := by decide +kernel
+theorem chk37 : chkDef (pDef F D37 T37) di37 d37 T38 = true := by decide +kernel
 
 end SrcGen

@@ -1,3 +1,20 @@
+# Nano/Run — map (2026-12-04; the detailed notes below use older folder names: Proof/Machine = Nano/Run)
+
+* J, the abstract jump machine Gen's code runs on: `Call`, `CallA`, `Expr`, `Templates`, `Heap`, `Loop`, `NdSem`.
+* Exactness (Gen's words = templates): `ExprExact`, `CallExact`, `MachExact`, `NdCG*`; encoders `Bridge`, `TmGood`.
+* Safe-run layer (used by the top theorems): `JLay`, `SafeRun`, `EVS*`, `CapNode`, `CapProg`, `StartSafe`, `GenRunS`.
+* Exits and bounds: `RoomRun`, `Cap*`, `SemCases`, `RunsDef`, `RunsShift`.
+* Targets: `Target` (`JTarget`), RISC-V `RvTarget`/`RvEnc`/`SimW`/`SimX`/`RvStep`; ARM via rv2arm `ArmTarget`/`ArmRA*`/
+  `ArmEnc*`/`A64Sem`; native ARM `A64SemN`, `NatA/`, `NatT/`, `JArm*`, `ArmNat*`, `Nat*`.
+* Host contract: `Host*`. Entry points for `Nano/Main`: `GenRunS`, `Host*`, the targets' `JT.sim_star`.
+* Kind: all **proof** (the J machine, templates, encoders and target interfaces here are definitions FOR the proof; the
+  running code generator is `Nano/Codegen/Gen.lean`). `ArmEnc` / `A64Sem` encode the UNPROVEN rv2arm block table.
+
+| kind | files | lines |
+|---|--:|--:|
+| proof | 131 | 25,021 |
+| total | 131 | 25,021 |
+
 # Proof/Machine
 
 **What it does.** The bridge from Gen's emitted code to a machine run. Input: Gen's words for a parsed program
@@ -11,7 +28,9 @@
 * Safe-run layer (the one the top uses): `JLay` (`LayW`, `SafeX`, `SStarX`), `SafeRun` (leaf runs as `SStarX`),
   `EVSDefs`…`EVSLoop` (contracts `EVHwS`/`EVHtS`/`DefXS` and the success fragment rules), `EVSRun` (`RunCxS`),
   `CapNode` (outcome contracts `EVO`/`EVOt`/`DefO`, node theorem `runVO/runTO/runLO`), `CapProg` (`progRunO`),
-  `StartSafe`, `StartAllS`, `GenRunS` (whole program).
+  `StartSafe`, `StartAllS`, `GenRunS` (whole program). Releasing prims (SCALAR_FREE.md, `bsize e` / `bget e i` with a non-LOCAL
+  operand restore the heap top): `Rel` (`relP`, semantics `relS`, heap image `relH`, templates `restT`), `EVSRel` (success contract
+  `freeX`), `EVSRelF` (failure contract `freeCap`).
 * Exits: `RoomRun` (out of room → stub word 1), `CapRun`, `CapNode`, `CapProg`, `CapStart` (buffer cap → stub 6),
   `SemCases`, `RunsDef`, `RunsShift` (exact work bound).
 * Plain layer (`EVX*`, `HeapEV`, `ExprEV`, `NdRun`, `NdDef`, `NdProg`, `NdTop*`, `StartRun`, `GenRun`, `GenMain*`):
@@ -19,7 +38,9 @@
   safe layer. No tail/loop/node/def/program run theorem lives here any more (they were only consumed by a conjunct
   `gen_runS` discarded).
 * Targets: `Target`, `RvTarget` (+ `SimW`, `SimX`, `SimXB`, `RvStep`, `RvEnc`), `ArmTarget` (+ `A64Sem`, `ArmEnc*`,
-  `ArmRA*`), host lift `HostOn`, `HostGen`, `HostOk`, `HostOom`; `NoW`, `JNorm`.
+  `ArmRA*`), host lift `HostOn`, `HostGen`, `HostOk`, `HostOom`; `NoW`, `JNorm`. `Target.lean` also holds `ObsMem` / `ObsRel`, the observation fields shared by the four J ↔ machine
+  relations (`JTarget.Rel`, `GTarget.Rel`, `Mid`, `NMid`; STRUCTURE_2.md). The x86-64 target is NOT in this folder: it is a `GTarget`
+  instance in `Testing/x86/X86K/{XTarget,XLaws,XImg}.lean` (opt-in build, Testing/x86/README.md).
 
 **Design decisions.**
 * One safe-run predicate for the shared layer: `SafeX`/`SStarX` (`JLay`). The older `Safe`/`SStar` (no start-code
@@ -33,10 +54,10 @@
   kind: cap, room) as two fields, so `runVO`/`progRunO` derive each node's side conditions once. The fragment rules
   are not merged (success in `EVS*`, failure in `CapRun`/`RoomRun`): their proofs differ after the common prefix.
   Rejected: one contract with a `match` on the semantics' result (all ~30 fragment proofs restated). See
-  Testing/notes/OUTCOME_CONTRACT.md.
+  Testing/notes/archive/OUTCOME_CONTRACT.md.
 * Known limits: J is RISC-V-shaped (immediates ±2048, jal ±2^18 J words, fixed short branch skips in `SafeX`); code
   layout is uniform (`addr base pc = base + 4·blockLen·pc`), which blocks non-padded variable-length targets
-  (see Testing/notes/CLEANUP_PLAN.md).
+  (see Testing/notes/archive/CLEANUP_PLAN.md).
 
 **Build/check.** `lake build Nano.Main.REVIEW`, `Testing/scripts/review_axioms.sh`; ARM: `Arm/apc` `Blocks.ArmDMTop`.
 
@@ -47,7 +68,7 @@ What it does: states once what a machine must provide for Gen's J programs to ru
 theorems to any such machine. Two interfaces: the general `JT.GTarget` + `Laws` (per-program image: code bytes, byte
 offset per J instruction, anchor pcs; segment law) and the uniform `JT.JTarget` + `Laws` (one fixed-size block per J
 instruction; one obligation per J instruction kind). The host lift (`HostOn`, `HostGen`, `HostOk`, `HostOom`) and the
-top theorems (`Main/TopOn.lean:C_correct_g`, `C_runs_g`) are proved once, over `GTarget`; a uniform target reaches
+top theorems (`Nano/Main/TopOn.lean:C_correct_g`, `C_runs_g`) are proved once, over `GTarget`; a uniform target reaches
 them through `GUniform.lean` (`toG`, `laws_toG`), giving `C_correct_on`, `C_runs_on` as one-line corollaries. Fed by
 the J runs (`SStarX`, EVS*/Cap*).
 
@@ -117,8 +138,8 @@ Nano.Run.HostOom`, then `Nano.Main.REVIEW` and `Testing/scripts/review_axioms.sh
 
 What it does: the variable-length AArch64 back end as a `GTarget`. The native code of a J program is the encoding of
 its ATOMS; the generator is the nano J → AArch64 translator `Nano/Codegen/JArm.lean` (`C.e64`), run by the compiler
-path `C.e71` (`Codegen/JArmTop.lean`) on Gen's word buffer. Top: `Main/NativeNano.lean` (`C_correct_nano`),
-`Main/NativeRelease.lean` (no premise), `Arm/apc/Blocks/ArmDMRelease.lean` (DeepMind model).
+path `C.e71` (`Nano/Codegen/JArmTop.lean`) on Gen's word buffer. Top: `Nano/Main/NativeNano.lean` (`C_correct_nano`),
+`Nano/Main/NativeRelease.lean` (no premise), `Arm/apc/Blocks/ArmDMRelease.lean` (DeepMind model).
 
 * `NatImg.lean` — `NTm` (atom = minimal J group with an A64 boundary at both ends; `.j` its J instructions, `.a π q h`
   its words, `ok` its side conditions), `bnd` / `widx` (boundaries, word index of a J pc), `wordsOf`, `imgOf` (bytes,
@@ -138,7 +159,7 @@ path `C.e71` (`Codegen/JArmTop.lean`) on Gen's word buffer. Top: `Main/NativeNan
   table), `JArmCore` (pass 2, `e64_core`, `e64_natEncJ`), `JArmGen` (Gen's buffer: `g42_e70`, `e70_len`).
 
 Design decisions:
-* The generator is an encoder of Gen's J program, not a second code generator in lockstep with Gen (`Codegen/GenArm.lean`
+* The generator is an encoder of Gen's J program, not a second code generator in lockstep with Gen (`Nano/Codegen/GenArm.lean`
   is a test oracle only). Rejected: proving GenArm against Gen (only the node-level invariant of Gen's proof is generic
   over the encoders; and GenArm accepts sources Gen rejects, so `gen x ≠ [] → mC x ≠ []` fails).
 * The spec's atom selection is written on the view, as the translator computes it, so "translator = spec" there is a

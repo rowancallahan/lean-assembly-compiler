@@ -149,7 +149,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | argAtom => exact h_argAtom r (hN rfl) hs
   | args c k => exact h_args r hs
   | mkCallN c d => simp [effF, St.g] at hg; exact h_mkCallN r hg.1.1 hs
-  | selfArgs => exact h_selfArgs r hD (reach_selfP hR) hs
+  | selfArgs nt => exact h_selfArgs r hD (hN rfl) (reach_selfP hR) hs
   | argCheck c k =>
     simp [effF, St.g] at hg
     refine h_argCheck r hD hg.1.1 ?_ ?_ hs
@@ -161,7 +161,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     simp [effF, St.g] at hg
     refine h_mkCall r hD (hN rfl) (by have := hg.1.1; omega) ?_ hs
     cases c with
-    | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgt, St.ctx] at this ⊢; omega
+    | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgtM, St.ctx] at this ⊢; first | omega | exact this.1
     | pr p => exact reach_prim32 hR ⟨n, Or.inr rfl⟩
   | shiftNum op => exact h_shiftNum r (hN rfl) hs
   | letPairX tl => exact h_letPairX r hs
@@ -171,7 +171,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     simp [effF, St.g] at hg; exact h_letPairSemi r (by intro e; simp [e] at hg) (cinv_stash (hR.cinv (cinv_init _))) sm1 sm6 hs
   | mkCont f' k =>
     simp [effF, St.g] at hg
-    exact h_mkCont r hD (hN rfl) (by have := hg.1.2.1; simp [St.ctx, rows] at this; omega) (by have := hg.1.1; omega) hs
+    exact h_mkCont r hD (hN rfl) (by have := hg.1.2.1; simp [St.ctx, rows] at this; omega) (by have := hg.1.1; omega) hg.1.1 hs
   | argName => exact h_argName r (hN rfl) hs
   | defs => exact absurd rfl hf
   | tyAtom => exact h_tyAtom r hs
@@ -256,7 +256,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
     · subst hd
       obtain ⟨r0, hR, ha⟩ := r
       have e := reach_defs hR; subst e
-      obtain ⟨k, st', a, b⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_star hR) ha hs).1 s1
+      obtain ⟨k, st', a, b⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_defs_strict hR) ha hs).1 s1
       exact ⟨k, st', a, by simpa using b, by simpa using hR.trans (Star.one (fs := []) a), status_acc b s1⟩
     · obtain ⟨k, st', a, b⟩ := step_any hT r hd hs
       exact ⟨k, st', a, b, r.2.1.trans (Star.one a), status_acc b s1⟩
@@ -267,7 +267,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
     · subst hd
       obtain ⟨r0, hR, ha⟩ := r
       have e := reach_defs hR; subst e
-      obtain ⟨st', a, hacc, hl, hdrop, hD⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_star hR) ha hs).2 s2
+      obtain ⟨st', a, hacc, hl, hdrop, hD⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_defs_strict hR) ha hs).2 s2
       have hR' : Reach toks [] st' := by simpa using hR.trans (Star.one (fs := []) a)
       exact ⟨st', a, rfl, hacc, hl, fun _ => hdrop, fun h12 hm => main_of hD h12 hm (reach_names hT hR')⟩
     · exfalso

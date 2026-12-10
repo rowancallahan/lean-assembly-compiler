@@ -138,9 +138,6 @@ theorem g4_bne (a b v : UInt64) (ha : a.toNat < 32) (hb : b.toNat < 32) :
 theorem g4_bltu (a b v : UInt64) (ha : a.toNat < 32) (hb : b.toNat < 32) :
     (C.g4 6 a b v).toNat = (I.br .bltu a.toNat b.toNat (sI v)).enc := by
   rw [g4_enc _ _ _ _ (by decide) ha hb]; rfl
-/-- `jal x0` (C's long jumps) is nano-v2's `jal` -/
-theorem g5_jal0 (v : UInt64) : (C.g5 0 v).toNat = (I.jal (sI v)).enc := by
-  rw [g5_enc _ _ (by decide)]; simp [I.enc]
 
 /-! ## calls and returns: the Sail words of `jal rd` and `jalr x0, rs` -/
 /-- C's return `jalr x0, 0(rs)` (`g2 103 0 0 a 0`) is the word of Sail's `step_jalr` with imm 0, rd 0 -/

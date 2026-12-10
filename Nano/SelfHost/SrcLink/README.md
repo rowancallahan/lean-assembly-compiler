@@ -41,3 +41,7 @@ Regenerate: `lake env lean --run Testing/nano/v2self/srclink/gen.lean SRC OUTDIR
 - `link_pc` is only for the exact text `X0`. Changing C's source requires regenerating the folder.
 - The lexer and parser checked are the reference ones (`lexAll`, `refParse`). Relating them to the compiled C lexer and parser is outside this folder.
 - The checks are kernel-evaluated (`decide +kernel`), not by `native_decide`.
+
+**Generated data, not proof to maintain** (owner F7, 2026-12-04): regenerate, never hand-edit. Generator commands, inputs
+and the recorded sha256s: `Testing/scripts/generated.py --list`; `--check` (a main_checks step) flags hand edits and stale
+outputs.

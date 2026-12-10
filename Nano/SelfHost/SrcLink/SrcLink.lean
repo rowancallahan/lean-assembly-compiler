@@ -140,12 +140,18 @@ theorem scopeLine_app (k : Nat) (r m n e : List UInt8) (hr : (10 : UInt8) ∈ r)
     cases E with
     | nil => simp at hE
     | cons a E => rfl
-  rw [hE _ h3, hE r hr]
+  have hT : ∀ (E : List UInt8), (10 : UInt8) ∈ E →
+      ((E.head? = some 13 ∧ (E ++ m).tail.head? = some 10) ↔ (E.head? = some 13 ∧ E.tail.head? = some 10)) :=
+    fun E hE => by
+      match E, hE with
+      | [a], hE => simp at hE; subst hE; simp
+      | a :: b :: E, _ => simp
+  simp only [hT _ h3, hE _ h3, hE r hr]
   have sfx : ((r.dropWhile (· == 32)).dropWhile isW).dropWhile (· == 32) <:+ r :=
     (List.dropWhile_suffix _).trans ((List.dropWhile_suffix _).trans (List.dropWhile_suffix _))
   simp only [Option.ite_none_right_eq_some, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨hc, rfl, rfl⟩ := h
-  rw [if_pos hc]; exact ⟨rfl, sfx⟩
+  exact ⟨if_pos hc, sfx⟩
 
 theorem last_cons {c : UInt8} {r : List UInt8} (hl : (c :: r).getLast? = some 10) (hr : r ≠ []) : r.getLast? = some 10 := by
   rw [← hl, last_of_suffix (List.suffix_cons c r) hr]
@@ -284,6 +290,12 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
     have h10 : (10 : UInt8) ∈ c :: r0 := List.mem_of_getLast? hl
     simp only [step] at h ⊢
     simp only [List.cons_append]
+    have hst : (c == 32 || c == 10 || (c == 13 && (r0 ++ m).head? == some 10)) =
+        (c == 32 || c == 10 || (c == 13 && r0.head? == some 10)) := by
+      rcases r0 with _ | ⟨a, r1⟩
+      · simp at hl; subst hl; rfl
+      · rfl
+    rw [hst]
     split at h
     · rename_i hw; rw [if_pos hw]; cases h
       exact ⟨rfl, suf _ (List.suffix_cons _ _)⟩
@@ -376,16 +388,23 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
     split at h
     · rename_i h64; rw [if_pos h64]
       obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
-      obtain ⟨hdn, rfl, rfl⟩ : declNext 1 t = true ∧ e = [] ∧ t = r := by
-        cases hb2 : declNext 1 t
+      obtain ⟨hdn, hon, rfl, rfl⟩ : declNext 1 t = true ∧ attrOnce (r1.take (r1.length - t.length)) = true ∧ e = [] ∧
+          t = r := by
+        cases hb2 : (declNext 1 t && attrOnce (r1.take (r1.length - t.length)))
         · simp [hb2] at he
         · simp only [hb2, if_true, ite_true, Option.some.injEq, Prod.mk.injEq] at he
-          exact ⟨rfl, he.1.symm, he.2⟩
+          rw [Bool.and_eq_true] at hb2
+          exact ⟨hb2.1, hb2.2, he.1.symm, he.2⟩
       obtain ⟨b1, b2⟩ := attrEnd_app r1 [] false m t hb
       have st : t <:+ c :: a0 :: r1 := b2.trans sr1
       have htn : t ≠ [] := by rintro rfl; simp [declNext, docWs, startsWord, PRIV, DEF, List.isPrefixOf] at hdn
+      have hon' : attrOnce ((r1 ++ m).take ((r1 ++ m).length - (t ++ m).length)) = true := by
+        have hle := b2.length_le
+        rw [show (r1 ++ m).length - (t ++ m).length = r1.length - t.length by simp only [List.length_append]; omega,
+          List.take_append_of_le_length (by omega)]
+        exact hon
       rw [b1, Option.bind_some]
-      simp only [declNext_app 1 t m (by rw [← hl]; exact last_of_suffix st htn) hdn, if_true, ite_true]
+      simp only [declNext_app 1 t m (by rw [← hl]; exact last_of_suffix st htn) hdn, hon', Bool.and_true, if_true, ite_true]
       exact ⟨trivial, suf _ st⟩
     rename_i h64; rw [if_neg h64]
     have hf : opTable.find? (fun e => e.1.isPrefixOf (c :: a0 :: (r1 ++ m))) =
@@ -408,9 +427,13 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       rw [t1, t2]
       have sd : (c :: a0 :: r1).dropWhile isW <:+ c :: a0 :: r1 := List.dropWhile_suffix _
       split at h
-      · split at h
-        · cases h; rw [if_pos ‹_›, if_pos ‹_›]; exact ⟨rfl, suf _ sd⟩
-        · cases h
+      · rename_i hd
+        split at h
+        · cases h; rw [if_pos hd, if_pos ‹_›]; exact ⟨rfl, suf _ sd⟩
+        · rename_i hdec
+          split at h
+          · rename_i hhex; cases h; rw [if_pos hd, if_neg hdec, if_pos hhex]; exact ⟨rfl, suf _ sd⟩
+          · cases h
       · split at h
         · rename_i hd hwc
           rw [if_neg hd, if_pos hwc]

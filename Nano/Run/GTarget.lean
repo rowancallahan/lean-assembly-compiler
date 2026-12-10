@@ -85,6 +85,11 @@ structure Rel (K : LayW) (C : List J) (I : Img) (s0 : T.M.State) (p : Nat × Cal
     (T.M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   inv : T.inv K C I s
 
+/-- the shared observation fields of `Rel` (`x` is not among them: here it skips the dead registers) -/
+theorem Rel.obs {T : GTarget} {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {p : Nat × CallProbe.St}
+    {s : T.M.State} (h : T.Rel K C I s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 :=
+  ⟨⟨h.w, h.bw, h.fr⟩, h.x0, h.keep⟩
+
 /-- **the laws a general target proves** -/
 structure Laws : Prop where
   reg_map : T.reg 1 = T.M.mapping.returnAddress ∧ T.reg 2 = T.M.mapping.workTop ∧

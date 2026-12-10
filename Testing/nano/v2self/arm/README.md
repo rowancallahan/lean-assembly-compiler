@@ -3,7 +3,7 @@
 **Nothing here is proved.** The correctness theorem covers the compiler's RISC-V output on the Sail RISC-V model.
 `rv2arm.lean` translates that RISC-V output to AArch64. It is written in **nano**, so B2 compiles it and the result
 runs anywhere B2's output runs. If it has a bug, results are wrong and no proof notices. `PROOF_NOTES.md` is the
-plan for a proved version (`armTarget`, `Testing/notes/NANO_V2_ARM.md`).
+plan for a proved version (`armTarget`, `Testing/notes/archive/NANO_V2_ARM.md`).
 
 | file | what |
 |---|---|

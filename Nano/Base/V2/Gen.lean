@@ -15,7 +15,7 @@ namespace Nano.V2B
 
 /-- R-type ops -/
 inductive ROp where
-  | add | sub | mul | and | or | xor | sll | srl | sltu
+  | add | sub | mul | and | or | xor | sll | srl | sltu | divu | remu
   deriving DecidableEq, Repr
 /-- I-type ALU ops (`slli`/`srli`: imm = shift amount) -/
 inductive IOp where
@@ -308,6 +308,7 @@ def I.enc : I → Nat
     | .add => encR 0 0 rd a b | .sub => encR 32 0 rd a b | .mul => encR 1 0 rd a b
     | .and => encR 0 7 rd a b | .or => encR 0 6 rd a b | .xor => encR 0 4 rd a b
     | .sll => encR 0 1 rd a b | .srl => encR 0 5 rd a b | .sltu => encR 0 3 rd a b
+    | .divu => encR 1 5 rd a b | .remu => encR 1 7 rd a b
   | .i f rd a imm => match f with
     | .addi => encIt 0x13 0 rd a imm | .ori => encIt 0x13 6 rd a imm | .andi => encIt 0x13 7 rd a imm
     | .xori => encIt 0x13 4 rd a imm | .slli => encIt 0x13 1 rd a imm | .srli => encIt 0x13 5 rd a imm

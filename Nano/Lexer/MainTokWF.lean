@@ -33,55 +33,83 @@ inductive TokLM : List UInt64 → Prop
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
 
+/-- the two cases of an `if` that returns `some` (no `simp`, unlike `split at h`; the condition is not restated) -/
+theorem if_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} (h : (if p then a else b) = some c) :
+    (p ∧ (a = some c)) ∨ ((¬ p) ∧ (b = some c)) := by
+  by_cases hp : p
+  · rw [if_pos hp] at h; exact .inl ⟨hp, h⟩
+  · rw [if_neg hp] at h; exact .inr ⟨hp, h⟩
+
+/-- a numeral token of any form (decimal, hex, …): `5` and the 8 bytes of its value -/
+theorem num_tok (n : Nat) {t : List UInt64} (ht : TokLM t) : TokLM (5 :: LexSpec.le8 n ++ t) :=
+  .num _ (le8_spec n).1 (le8_spec n).2 ht
+
+/-- a trivia step that checks what follows (doc comment, module doc, attribute): it emits nothing -/
+theorem guard_nil {α : Type} {p q : Prop} [Decidable p] [Decidable q] {u : α} {e : List UInt64} {r : α}
+    (h : (if p then none else if q then none else some (([] : List UInt64), u)) = some (e, r)) : e = [] := by
+  rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h
+  rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h
+  · cases h; rfl
+
+/-- one step of the lexer spec emits whole tokens.  One bullet per branch of `LexSpec.step`, in its order: blank,
+line comment, block/doc comment, attribute, operator, numeral (one line per numeral form: `num_tok`), word -/
 theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec.step l = some (e, r))
     {t : List UInt64} (ht : TokLM t) : TokLM (e ++ t) := by
   match l, h with
   | c :: rr, h =>
     simp only [LexSpec.step] at h
-    split at h
+    -- blank
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · cases h; exact ht
-    split at h
+    -- line comment
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · cases h; exact ht
-    split at h
+    -- block comment, doc comment, module doc
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · obtain ⟨_, -, he⟩ := Option.bind_eq_some_iff.1 h
-      have : e = [] := by split at he <;> simp_all
-      subst this; exact ht
-    split at h
+      rw [guard_nil he]; exact ht
+    -- attribute
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · obtain ⟨_, -, he⟩ := Option.bind_eq_some_iff.1 h
-      have : e = [] := by split at he <;> simp_all
-      subst this; exact ht
+      rcases if_some he with ⟨-, he⟩ | ⟨-, he⟩
+      · cases he; exact ht
+      · cases he
     split at h
-    · rename_i s k hf
+    · -- operator
+      rename_i s k hf
       cases h
       obtain ⟨a, b, c'⟩ := op_tags _ (List.mem_of_find?_eq_some hf)
       exact .kw k a b c' ht
-    · split at h
-      · split at h
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · -- numeral: one case per form
+      rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · cases h; exact num_tok _ ht
+      rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · cases h; exact num_tok _ ht
+      · cases h
+    rcases if_some h with ⟨hw, h⟩ | ⟨-, h⟩
+    · -- word: `open`, scope line, dropped word, keyword, identifier
+      rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · cases h
+      split at h
+      · obtain ⟨⟨n, e'⟩, -, he⟩ := Option.map_eq_some_iff.1 h
+        cases he; exact .sc _ n ht
+      rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+        · cases h; exact ht
         · cases h
-          obtain ⟨l8, lb⟩ := le8_spec (LexSpec.numVal ((c :: rr).takeWhile LexSpec.isW))
-          exact .num _ l8 lb ht
-        · cases h
-      · split at h
-        · rename_i hw
-          split at h
-          · cases h
-          split at h
-          · obtain ⟨⟨n, e'⟩, -, he⟩ := Option.map_eq_some_iff.1 h
-            cases he; exact .sc _ n ht
-          split at h
-          · split at h
-            · cases h; exact ht
-            · cases h
-          cases h
-          split
-          · rename_i k hk
-            obtain ⟨a', hm⟩ := lookup_mem _ _ _ hk
-            obtain ⟨a, b, c'⟩ := kw_tags _ hm
-            exact .kw k a b c' ht
-          · have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
-            have := TokLM.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ht
-            simpa [List.flatMap_map, List.append_assoc] using this
-        · cases h
+      cases h
+      split
+      · rename_i k hk
+        obtain ⟨a', hm⟩ := lookup_mem _ _ _ hk
+        obtain ⟨a, b, c'⟩ := kw_tags _ hm
+        exact .kw k a b c' ht
+      · have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
+        have := TokLM.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ht
+        simpa [List.flatMap_map, List.append_assoc] using this
+    · cases h
 
 theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts) : TokLM ts := by
   induction h with

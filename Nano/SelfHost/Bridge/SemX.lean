@@ -141,6 +141,18 @@ theorem oD_def (p nl : Nat) (Sb : SemWX) : oD (defSF p nl Sb) = defS p nl (oW Sb
 theorem oW_call (pa : Nat) (SA : SemWX) (Sd : SemDX) : oW (callF pa SA Sd) = callS pa (oW SA) (oD Sd) := by
   funext env sp H; simp only [oW, callF, callS, oD, toO_bind]
 
+/-- SCALAR_FREE: the releasing wrapper with kinds (its push of t5 fails with `room`) -/
+def freeF (S : SemWX) : SemWX := fun env sp H =>
+  if H.top + 8 ≤ sp then (S env (sp - 8) H).map fun r => (r.1, relH H.top r.2) else .error .room
+/-- `freeF` when `b` -/
+def relF (b : Bool) (S : SemWX) : SemWX := if b then freeF S else S
+@[simp] theorem relF_false (S : SemWX) : relF false S = S := rfl
+@[simp] theorem relF_true (S : SemWX) : relF true S = freeF S := rfl
+theorem oW_free (S : SemWX) : oW (freeF S) = freeS (oW S) := by
+  funext env sp H; simp only [oW, freeF, freeS]; split <;> simp [toO_map]
+theorem oW_rel (b : Bool) (S : SemWX) : oW (relF b S) = relS b (oW S) := by
+  cases b <;> simp [relF, relS, oW_free]
+
 /-! ## the prims: only BPUSH's full buffer is `cap`, BNEW's missing room is `room`; the rest cannot fail on a well-formed heap -/
 
 def bpushFF (hb : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=
@@ -167,6 +179,39 @@ theorem toO_primF2 (K : SC) (pn : Nat) : (fun a b sp H => toO (primF2F K pn a b 
   · simp
   · exact toO_bpush _ _ _ _ _
 
+/-- a PRIM's kinded semantics on its operands' `SA` (`svF` wraps it in `relF`) -/
+def primSF (K : SC) (pn : Nat) (SA : SemWX) : SemWX :=
+  if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
+  else if pn = 5 then oneF (bnewF K.κ)
+  else if pn = 2 ∨ pn = 6 then fin1F SA (fun a sp H => ofO .stuck (primF1 K pn a sp H))
+  else if pn = 8 then fin3F SA (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
+  else fin2F SA (primF2F K pn)
+
+theorem oW_primS (K : SC) (pn : Nat) (SA : SemWX) : oW (primSF K pn SA) = primS K pn (oW SA) := by
+  unfold primSF primS
+  split
+  · exact oW_leaf _
+  split
+  · simp only [oW_one]; congr; funext env sp H; simp [o1, bnewF]
+  split
+  · simp only [oW_fin1]; congr; funext a sp H; simp
+  split
+  · simp only [oW_fin3]; congr; funext a b c sp H; simp
+  · simp only [oW_fin2, toO_primF2]
+
+theorem relF_env {b : Bool} {S S' : SemWX} {env : Env} (h : S env = S' env) : relF b S env = relF b S' env := by
+  cases b
+  · exact h
+  · funext sp H; simp only [relF_true, freeF, h]
+
+theorem primSF_env {K : SC} {pn : Nat} {SA SB : SemWX} {env : Env} (h : SA env = SB env) :
+    primSF K pn SA env = primSF K pn SB env := by
+  unfold primSF
+  repeat' split
+  all_goals first
+    | rfl
+    | (funext sp H; simp only [fin1F, fin2F, fin3F, h])
+
 /-! ## E's semantics with kinds; the callees' semantics `fsX` -/
 
 mutual
@@ -174,20 +219,19 @@ def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .const v => leafF (fun _ => v)
   | .loc s w => localF s w
   | .bin op a b => fin2F (pairF 1 (svF K fsX a) (svF K fsX b)) (fun a b sp H => ofO .stuck (aluF2 op a b sp H))
-  | .ite c a b t e => ifF c (pairF 1 (svF K fsX a) (svF K fsX b)) (svF K fsX t) (svF K fsX e)
+  | .ite c a b t e => match sigS c a b with
+    | some (s, s') => ifF 3 (pairF 1 (localF s 1) (localF s' 1)) (svF K fsX t) (svF K fsX e)
+    | none => ifF c (pairF 1 (svF K fsX a) (svF K fsX b)) (svF K fsX t) (svF K fsX e)
   | .letE s w v b => letF s w (svF K fsX v) (svF K fsX b)
   | .pair cs => svLF K fsX cs
   | .call id as => callF (K.npwOf id) (svLF K fsX as) (fsX id)
-  | .prim pn as =>
-    if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
-    else if pn = 5 then oneF (bnewF K.κ)
-    else if pn = 2 ∨ pn = 6 then fin1F (svLF K fsX as) (fun a sp H => ofO .stuck (primF1 K pn a sp H))
-    else if pn = 8 then fin3F (svLF K fsX as) (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
-    else fin2F (svLF K fsX as) (primF2F K pn)
+  | .prim pn as => relF (relP pn as) (primSF K pn (svLF K fsX as))
   | .loop z s => loopF K.p (stF K fsX z) (stF K fsX s)
   | .cont _ => fun _ _ _ => .error .stuck
 def stF (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
-  | .ite c a b t e => ifTF c (pairF 1 (svF K fsX a) (svF K fsX b)) (stF K fsX t) (stF K fsX e)
+  | .ite c a b t e => match sigS c a b with
+    | some (s, s') => ifTF 3 (pairF 1 (localF s 1) (localF s' 1)) (stF K fsX t) (stF K fsX e)
+    | none => ifTF c (pairF 1 (svF K fsX a) (svF K fsX b)) (stF K fsX t) (stF K fsX e)
   | .letE s w v b => letTF s w (svF K fsX v) (stF K fsX b)
   | .cont e => contF (svF K fsX e)
   | e => exitF (svF K fsX e)
@@ -203,28 +247,24 @@ theorem oW_sv (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
   | .loc s w => by simp only [svF, sv, oW_local]
   | .bin op a b => by
     simp only [svF, sv, oW_fin2, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, toO_ofO]
-  | .ite c a b t e => by simp only [svF, sv, oW_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oW_sv K fsX hf t,
-      oW_sv K fsX hf e]
+  | .ite c a b t e => by
+    simp only [svF, sv]
+    split
+    next s s' hs => simp only [hs, oW_if, oW_pair, oW_local, oW_sv K fsX hf t, oW_sv K fsX hf e]
+    next hs => simp only [hs, oW_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oW_sv K fsX hf t, oW_sv K fsX hf e]
   | .letE s w v b => by simp only [svF, sv, oW_let, oW_sv K fsX hf v, oW_sv K fsX hf b]
   | .pair cs => by simp only [svF, sv, oW_svL K fsX hf cs]
   | .call id as => by simp only [svF, sv, oW_call, oW_svL K fsX hf as, hf]
-  | .prim pn as => by
-    simp only [svF, sv]
-    split
-    · exact oW_leaf _
-    split
-    · simp only [oW_one]; congr; funext env sp H; simp [o1, bnewF]
-    split
-    · simp only [oW_fin1, oW_svL K fsX hf as]; congr; funext a sp H; simp
-    split
-    · simp only [oW_fin3, oW_svL K fsX hf as]; congr; funext a b c sp H; simp
-    · simp only [oW_fin2, oW_svL K fsX hf as, toO_primF2]
+  | .prim pn as => by simp only [svF, sv, oW_rel, oW_primS, oW_svL K fsX hf as]
   | .loop z s => by simp only [svF, sv, oW_loop, oT_st K fsX hf z, oT_st K fsX hf s]
   | .cont _ => by funext env sp H; simp [oW, svF, sv]
 theorem oT_st (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
     ∀ e : Nd, oT (stF K fsX e) = st K e
-  | .ite c a b t e => by simp only [stF, st, oT_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oT_st K fsX hf t,
-      oT_st K fsX hf e]
+  | .ite c a b t e => by
+    simp only [stF, st]
+    split
+    next s s' hs => simp only [hs, oT_if, oW_pair, oW_local, oT_st K fsX hf t, oT_st K fsX hf e]
+    next hs => simp only [hs, oT_if, oW_pair, oW_sv K fsX hf a, oW_sv K fsX hf b, oT_st K fsX hf t, oT_st K fsX hf e]
   | .letE s w v b => by simp only [stF, st, oT_let, oW_sv K fsX hf v, oT_st K fsX hf b]
   | .cont e => by simp only [stF, st, oT_cont, oW_sv K fsX hf e]
   | .const v => by simp only [stF, st, oT_exit, oW_sv K fsX hf (.const v)]
@@ -242,21 +282,58 @@ end
 
 def dfltF : SemDX := fun _ _ _ => .error .stuck
 
-/-- def k's semantics with kinds -/
-def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX :=
-  defSF (dA ds k).npw (dA ds k).nslots (svF (scAt P ds k) (fun n => if _h : n < k then semAtF P ds n else dfltF)
-    (dA ds k).body)
-termination_by k
+mutual
+/-- def k's semantics with kinds: `semAtDF` at the call's own depth (G5) -/
+def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX := fun xs => semAtDF P ds k (depthUD (dA ds k) xs) xs
+termination_by (k, 1, 0)
+/-- def k's semantics with kinds, self-calls at depth `j` (depth 0: `dfltF`) -/
+def semAtDF (P : PC) (ds : List DefA) (k : Nat) : Nat → SemDX
+  | 0 => defSF (dA ds k).npw (dA ds k).nslots
+      (svF (scAt P ds k) (fun n => if _h : n < k then semAtF P ds n else dfltF) (dA ds k).body)
+  | j + 1 => defSF (dA ds k).npw (dA ds k).nslots
+      (svF (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j))
+        (fun n => if _h : n < k then semAtF P ds n else if n = k then semAtDF P ds k j else dfltF) (dA ds k).body)
+termination_by j => (k, 0, j)
+end
 
-/-- **forgetting the kind gives E's semantics** -/
-theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := by
+theorem semAtF_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
+    semAtF P ds k xs = semAtDF P ds k (depthUD (dA ds k) xs) xs := by
+  rw [semAtF]
+
+theorem oD_dfltF : oD dfltF = dflt := rfl
+
+/-- **forgetting the kind gives E's semantics**, at every depth and at the call's own depth -/
+theorem oD_semAt_both (P : PC) (ds : List DefA) (k : Nat) :
+    oD (semAtF P ds k) = semAt P ds k ∧ ∀ j, oD (semAtDF P ds k j) = semAtD P ds k j := by
   induction k using Nat.strongRecOn with
   | _ k ih =>
-    rw [semAtF, semAt_eq, oD_def, oW_sv]
-    intro n
-    show (if _h : n < k then semAt P ds n else dflt) = oD (if _h : n < k then semAtF P ds n else dfltF)
-    split
-    · rename_i h; exact (ih n h).symm
-    · rfl
+    have hD : ∀ j, oD (semAtDF P ds k j) = semAtD P ds k j := by
+      intro j
+      induction j with
+      | zero =>
+        rw [semAtDF, semAtD_zero, oD_def, oW_sv]
+        intro n
+        simp only [scAt, scW]
+        by_cases h : n < k
+        · simp only [h, dite_true, ite_true, (ih n h).1]
+        · simp only [h, dite_false, ite_false, oD_dfltF]; split <;> rfl
+      | succ j ihj =>
+        rw [semAtDF, semAtD_succ, oD_def, oW_sv]
+        intro n
+        simp only [scW]
+        by_cases h : n < k
+        · simp only [h, dite_true, ite_true, (ih n h).1]
+        · by_cases e : n = k
+          · subst e; simp only [h, dite_false, ite_false, ite_true, ihj]
+          · simp only [h, e, dite_false, ite_false, oD_dfltF]
+    refine ⟨?_, hD⟩
+    funext xs sp H
+    rw [semAt_eq, ← hD]
+    show toO (semAtF P ds k xs sp H) = toO (semAtDF P ds k (depthUD (dA ds k) xs) xs sp H)
+    rw [semAtF_eq]
+
+theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := (oD_semAt_both P ds k).1
+theorem oD_semAtD (P : PC) (ds : List DefA) (k j : Nat) : oD (semAtDF P ds k j) = semAtD P ds k j :=
+  (oD_semAt_both P ds k).2 j
 
 end Templates

@@ -133,20 +133,41 @@ theorem li_run {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) (
 /-- push at an absolute position: the capacity stub is word `tgt` -/
 def pushA (tgt q r : Nat) : List J := push r ((tgt : Int) - ((q : Int) + 2))
 
+theorem pushA_len (tgt q r : Nat) : (pushA tgt q r).length = 4 := rfl
+
 /-- CONST v (g21 (g23 o 5 v)) -/
 def constT (tgt q : Nat) (v : UInt64) : List J := liT 5 v ++ pushA tgt (q + (liT 5 v).length) 5
 
 /-! ## BIN (g30 + g31): pop two (t1 := top, t0 := below), t6 += 8, t0 := t0 op t1, store over the new top -/
-def binT (op : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6, .sd 5 31 0]
+/-- A4: a guarded op (the table's `guard` column: op 9, `divu`) is followed by the zero guard
+`divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` (`guard_div`) -/
+def binG (op : Nat) : List J := if (OpTab.row op).guard then [.alu 9 6 6 6, .alu 7 6 6 6, .alu 1 5 5 6] else []
+def binT (op : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6] ++ binG op ++ [.sd 5 31 0]
+/-- BIN's template length (5; 8 for a guarded op) -/
+def binL (op : Nat) : Nat := if (OpTab.row op).guard then 8 else 5
+theorem binT_len (op : Nat) : (binT op).length = binL op := by
+  unfold binT binG binL; split <;> rfl
+/-- t1 after BIN: the popped top, or the guard bit for a guarded op -/
+def bin6 (op : Nat) (y : UInt64) : UInt64 := if (OpTab.row op).guard then aluf 7 (aluf 9 y y) (aluf 9 y y) else y
 
-theorem bin_run {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63) :
+/-- BIN's value is the ALU's for an unguarded op -/
+theorem binR_aluf {op : Nat} (hop : OpTab.OpOk op) (h : op ≠ 9) : binR op = aluf op :=
+  funext fun a => funext fun b => (OpTab.alu_lean hop (OpTab.guard_ne h) a b).symm
+
+theorem binT_ne {op : Nat} (h : op ≠ 9) : binT op = [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6, .sd 5 31 0] := by
+  simp [binT, binG, OpTab.guard_ne h]
+theorem binT_9 : binT 9 = [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu 9 5 5 6, .alu 9 6 6 6, .alu 7 6 6 6,
+    .alu 1 5 5 6, .sd 5 31 0] := rfl
+
+theorem bin_run5 {C pc op} (s : St) (hC : At C pc [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6, .sd 5 31 0])
+    (hlt : (s.x 31).toNat + 16 < 2 ^ 63) :
     run C 5 (pc, s) = some (pc + 5,
       ⟨upd (upd (upd (upd s.x 6 (s.m (s.x 31).toNat)) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
           (aluf op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
        upd s.m ((s.x 31).toNat + 8) (aluf op (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
-  have h0 := hC.at 0 (by simp [binT]); have h1 := hC.at 1 (by simp [binT]); have h2 := hC.at 2 (by simp [binT])
-  have h3 := hC.at 3 (by simp [binT]); have h4 := hC.at 4 (by simp [binT])
-  simp [binT] at h0 h1 h2 h3 h4
+  have h0 := hC.at 0 (by simp); have h1 := hC.at 1 (by simp); have h2 := hC.at 2 (by simp)
+  have h3 := hC.at 3 (by simp); have h4 := hC.at 4 (by simp)
+  simp at h0 h1 h2 h3 h4
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
   have e8 : ea (s.x 31) 8 = (s.x 31).toNat + 8 := by simp [ea]; omega
@@ -158,6 +179,36 @@ theorem bin_run {C pc op} (s : St) (hC : At C pc (binT op)) (hlt : (s.x 31).toNa
     upd_other _ _ (show (5:Nat) ≠ 31 by decide), upd_other _ _ (show (5:Nat) ≠ 6 by decide), e8', t8,
     upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide),
     upd_other _ _ (show (6:Nat) ≠ 5 by decide)]
+
+theorem bin_run9 {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x 31).toNat + 16 < 2 ^ 63) :
+    run C 8 (pc, s) = some (pc + 8,
+      ⟨upd (upd (upd (upd s.x 6 (bin6 9 (s.m (s.x 31).toNat))) 5 (s.m ((s.x 31).toNat + 8))) 31 (UInt64.ofNat ((s.x 31).toNat + 8))) 5
+          (binR 9 (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)),
+       upd s.m ((s.x 31).toNat + 8) (binR 9 (s.m ((s.x 31).toNat + 8)) (s.m (s.x 31).toNat)), s.b, s.ly⟩) := by
+  rw [binT_9] at hC
+  have h0 := hC.at 0 (by simp); have h1 := hC.at 1 (by simp); have h2 := hC.at 2 (by simp)
+  have h3 := hC.at 3 (by simp); have h4 := hC.at 4 (by simp); have h5 := hC.at 5 (by simp)
+  have h6 := hC.at 6 (by simp); have h7 := hC.at 7 (by simp)
+  simp at h0 h1 h2 h3 h4 h5 h6 h7
+  have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
+  have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
+  have e8 : ea (s.x 31) 8 = (s.x 31).toNat + 8 := by simp [ea]; omega
+  have t8 : (UInt64.ofNat ((s.x 31).toNat + 8)).toNat = (s.x 31).toNat + 8 := by simp only [UInt64.toNat_ofNat']; omega
+  have e8' : ea (UInt64.ofNat ((s.x 31).toNat + 8)) 0 = (s.x 31).toNat + 8 := by simp only [ea, t8]; omega
+  simp only [run, step, h0, h1, h2, h3, h4, h5, h6, h7, wr, e0, e8, e8', Option.bind_some, show (6:Nat) ≠ 0 by decide,
+    show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, if_false, upd_same,
+    upd_other _ _ (show (6:Nat) ≠ 31 by decide), upd_other _ _ (show (5:Nat) ≠ 31 by decide),
+    upd_other _ _ (show (5:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide),
+    upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide)]
+  rw [guard_div]
+  simp only [binR, bin6, OpTab.row, ↓reduceIte, Option.some.injEq, Prod.mk.injEq, St.mk.injEq]
+  refine ⟨trivial, ?_, trivial, trivial, trivial⟩
+  funext r; simp only [upd]
+  by_cases a5 : r = 5
+  · subst a5; rfl
+  by_cases a6 : r = 6
+  · subst a6; rfl
+  simp only [a5, a6, if_false]
 
 /-- ISIZE / LEN (g32 p = 1, 3): push t4 (the input length) -/
 def lenT (tgt q : Nat) : List J := pushA tgt q 29

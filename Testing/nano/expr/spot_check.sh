@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spot_check.sh [SEED] [N] : the Expr spot check (Testing/notes/EXPR.md §5) on C's own source, the examples
+# spot_check.sh [SEED] [N] : the Expr spot check (Testing/notes/archive/EXPR.md §5) on C's own source, the examples
 # (comment lines dropped, as run_examples.sh) and N fuzz programs of nanogen.py SEED (default 1, 300).
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); V=$D/../v2self; W=$(mktemp -d)

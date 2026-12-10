@@ -1,6 +1,6 @@
 # Proof/Tests — non-vacuity tests and audit witnesses
 
-Not imported by the final theorems; each file is named in `REVIEW.lean` or `Testing/notes/NANO_V2_AUDIT.md`.
+Not imported by the final theorems; each file is named in `REVIEW.lean` or `Testing/notes/archive/NANO_V2_AUDIT.md`.
 
 | file | contents |
 |---|---|

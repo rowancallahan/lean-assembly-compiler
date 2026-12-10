@@ -1,33 +1,99 @@
 # lean-assembly-compiler
 
-> **Trust note:** the theorems are relative to machine models (Sail RISC-V, Sail ARM, DeepMind ARM) turned into Lean by tools that are partly experimental. See [Testing/notes/TRUST.md](Testing/notes/TRUST.md) before citing a result.
+> **Trust note:** the theorems are relative to machine models (Sail RISC-V, DeepMind ARM, and for the opt-in x86-64
+> theorem Kraken's x86-64 semantics through a proposed Spec file pending owner review) turned into Lean by tools
+> that are partly experimental. Read [Testing/notes/TRUST.md](Testing/notes/TRUST.md) and
+> [Testing/TRUST.md](Testing/TRUST.md) before citing a result.
+>
+> **Removed pieces** (compiler #1, Sail ARM, `Legacy/`, spikes, generated dumps) and how to recover each:
+> [Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md).
 
-A compiler from small pure Lean programs (bytes in, bytes out) to RISC-V and AArch64 machine code, with
-kernel-checked proofs in Lean 4 that the machine code computes the Lean function on the Sail-generated
-CPU models. No `sorry`, no extra axioms beyond the models' own, no `native_decide`/`bv_decide`.
+**nano**: a strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, a compiler for it written in that subset, which
+compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and, as an
+opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theorem_x86`); the emitted program is given a meaning in con-leche's set-theoretic model of Lean (`Denotes`).
 
 | Folder | Contents |
 |---|---|
 | `Spec/` | what is proved: byte encodings, machines, `CompileCorrect` / `CompileRuns` (frozen: `Spec/FROZEN.sha256`) |
-| `Nano/` | **the compiler**: the self-hosted nano compiler C and its proofs (`Nano/{Lexer,Parser,Ownership,Codegen,Run,SelfHost,Main,Tests}`, start at `Nano/Main/REVIEW.lean`), and the support it builds on (`Nano/Base`: memory/Hoare logic, RISC-V step lemmas, the nano language) |
-| `Arm/` | AArch64: the Sail ARM v9.4-A model (`model/`, `gen/`), Sail proofs (`proofs/`, `sail/`), DeepMind-model proofs (`apc/`) |
-| `Legacy/` | earlier compilers and chains, kept for reference only: NOT built (old `Compiler/`, `Riscv/`, `Nano/` layout) |
-| `Testing/` | check scripts (`scripts/`: `release_check.sh`, `review_axioms.sh`, `bigbox/`), the self-compile fixpoint and examples (`nano/v2self/`), notes |
+| `Nano/` | the compiler C (one folder per stage, source and proof together) and the support it builds on; `Nano/README.md` |
+| `bridge/` | separate Lake package: nano's `Ev` ↔ con-leche's `Denotes` (the model side of the headline); `bridge/README.md` |
+| `Arm/` | AArch64 on DeepMind's model (`apc/`); `Arm/README.md` |
+| `Main/` | the headline theorems (`Joint.lean`, `JointLean.lean`, `JointCloseDM.lean`, opt-in `JointCloseX86.lean`); `Main/README.md` |
+| `Testing/` | gates and scripts (`scripts/main_checks.sh`), the self-compile fixpoint (`nano/v2self/`), notes, the opt-in x86-64 proofs and proposed Spec file (`x86/`) |
 
-Build and check (Lean 4.34.1; RISC-V model at `../deps/sail-riscv-lean`, see `Testing/notes/MODEL_PROVENANCE.md`):
+## MAP: how the headline theorem flows through the folders
+
+`Joint.nano_theorem` (Main/Joint.lean) says: if `emitXs src = .ok o` and the prelude fact `Close.PreludeOk` holds, there
+is a con-leche model `S` of the emitted program such that every compiled run that starts correctly, has enough memory
+and does not hit the capacity (`NoCap`) ends with an output `out`, main denotes `out` in `S`, and the machine writes it.
+
+1. **Statement words.** `Spec/` (machines, `StartCorrect`, `CompileCorrect`, `memoryNeeded`); `Nano/Expr/ExprSpec.lean`
+   (`emitXs`), `Nano/Expr/Entry.lean` (`NoCap` → `Nano/Main/SemCore.lean` `Sem`), `Nano/Expr/EntrySrc.lean`
+   (`Finishes`); `bridge/Bridge/Close/Final.lean` (`PreludeOk`, `envClose`); `Main/Joint.lean` (`EmittedModel`).
+   Full list with file:line: Testing/notes/TRUST.md.
+2. **Front end, source → Expr → `Ev`.** `Nano/Lexer` → `Nano/Parser` (`ParSpec`, layers ParRun/ParInv) →
+   `Nano/Ownership` → `Nano/Expr` (`emitXs`, `Ev`, `eval_emit`: the emitted Expr evaluates as `Sem` says).
+3. **Back end, `Ev` → machine run.** `Nano/Codegen` (Gen's words) → `Nano/Run` (Gen's code on the J machine, then a
+   target) → `Nano/Main` (`C_correct_on`). RISC-V: `Nano/Main/RvTop.lean` `C_correctLO` (+ `Nano/Base/Riscv` step lemmas,
+   root package with the Sail RV model). ARM: `Arm/apc/Blocks/ArmDMRelease.lean` `C_correct_native_release_armDM`,
+   plugged in by `Main/JointCloseDM.lean`. x86-64 (opt-in, Kraken): translator `Testing/x86/X86K/JX86.lean`, release theorem
+   `X86K.C_correct_release_x86K` (`Testing/x86/X86K/XRelease.lean`), plugged in by `Main/JointCloseX86.lean`.
+4. **Model side, `Ev` → `Denotes`.** `bridge/Bridge/Real` (`tr`, `encL`, the typing engine) → `bridge/Bridge/Gen`
+   (records of a program) → `bridge/Bridge/Close` (`close_prog`: one prelude acceptance, no per-program checker run).
+5. **Self-hosting.** `Nano/SelfHost` (generated certificate `Cert.sem_C` + source link), `Nano/Main/REVIEW.lean` (the
+   RISC-V and self-compilation theorems, axioms pinned by `Testing/scripts/review_axioms.txt`).
+
+## Where the running code is
+
+Kinds used in every README map: **code** (definitions that run or are compiled: the compiler C, nano programs, the
+runtime), **spec** (statement-level reference definitions: `Spec/`, the grammars, `Sem`, `Ev`, `emitXs`, `tr`),
+**proof**, **generated** (never edit; `Testing/scripts/generated.py`), **test**. To work on the compiler you only need
+the code files below; none of them imports a proof module.
+
+The compiler C (the self-hosted program, written in the nano subset; pipeline order):
+
+| stage | file | entry |
+|---|---|---|
+| prelude: bytes, buffers | `Nano/Main/Prelude.lean` | `rd`, `len`, `put`, `Buf`, `bnew`, `bget`, `bset`, `bpush` |
+| stage-chaining helpers | `Nano/Main/Chain.lean` | `q0`, constants |
+| lexer | `Nano/Lexer/Lex2.lean` | `s10` |
+| desugar | `Nano/Lexer/Dsg.lean` | `t10` |
+| parser | `Nano/Parser/Par1.lean` | `y16` |
+| numerals | `Nano/Parser/NumC.lean` | `u10` |
+| ownership check | `Nano/Ownership/Own.lean` | `o41` |
+| code generator (RISC-V / J words) | `Nano/Codegen/Gen.lean` | `g41` |
+| native AArch64 generator | `Nano/Codegen/GenArm.lean` | `a31` (the native compiler GA_arm) |
+| J → AArch64 translator (proved in the native ARM release theorem) | `Nano/Codegen/JArm.lean`, `JArmTop.lean` | `e64` |
+| J → x86-64 translator (opt-in back end) | `Testing/x86/X86K/JX86.lean`, `JX86Top.lean` | `e124`, `e126` |
+| rv2arm translator (RISC-V words → AArch64) | `Testing/nano/v2self/arm/rv2arm.lean` (→ generated `Nano/SelfHost/CertArm/Src.lean`) | `RA.m` |
+| driver `m x = g41 x (o41 (u10 (y16 (t10 (s10 x)))))` | generated into `Testing/nano/v2self/self_S.lean` by `build_self_S.py` | `C.m` |
+
+Other running code: the Expr emitter E and decoder D in nano (`Nano/Expr/Emit.lean`, `Dec.lean`); the older v2 small
+back end (`Nano/Base/V2/{Lang,Gen}.lean`); the trusted bootstrap prelude (`Testing/nano/v2self/boot/BootPrelude.lean`);
+C as one file (`Testing/nano/v2self/self_S.lean`, generated) and its binaries (`Testing/nano/v2self/B2.bin`,
+`native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/` with `shim_rv.c`, `shim_arm.c`, `shim_x86.c`); the operator table `Nano/Base/OpTab.lean` (data read by Sem, parser, Gen and the back ends; spec).
+Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generators, fuzzers, cross checks: 74 of the
+123 Python/shell files; 10,777 lines of scripts in all).
+
+| kind | files | lines |
+|---|--:|--:|
+| code | 20 | 6,884 |
+| spec | 31 | 4,523 |
+| proof | 634 | 146,752 |
+| generated | 195 | 18,916 |
+| test | 167 | 12,891 |
+| total (Lean) | 1,047 | 189,966 |
+
+## Build and check
 
 ```
-lake build                         # Spec, Nano (Base + stage folders), Arm.CompilerArm
-Testing/scripts/review_axioms.sh   # the final theorems' axioms against the pinned list
-Testing/scripts/release_check.sh   # every gate: build, axioms, ARM (DeepMind, Sail), model hashes, fixpoint, cross check
+lake build                          # root: Spec, Nano (needs the Sail RV model at ../deps/sail-riscv-lean-435)
+(cd Main && lake build Joint JointLean)   # the headline (needs bridge/.lake/packages/con-leche)
+Testing/scripts/main_checks.sh      # the merge gate (ROOT=1 for the root steps, ARM=1 for JointCloseDM, X86=1 for JointCloseX86)
+(cd Main && lake -f lakefile-x86.toml --packages=lake-packages-x86.json build JointCloseX86)   # x86-64, needs Kraken next to the repo (deps/kraken)
 ```
 
-The sections below describe the earlier compilers (now under `Legacy/`; module names gained the `Legacy.` prefix).
-
-Proved on RISC-V: expressions (`compile_ok`), loops (`compileS_ok`, `gcd_ok`), byte arrays and memory
-(`compileStore_ok`, `compileAF_ok`), sorting equal to `List.mergeSort` (`sortCode_implements`,
-`msortCode_implements`), and the list front end (`compileP_ok`, `compile%`), also through the middle layer
-(`compAF_ok`). On ARM: expressions at the decode+execute layer; the full step is in progress.
-
-For agents: `Testing/notes/AGENT_OVERVIEW.md` (rules, where things live), `Testing/notes/SESSION_SUMMARY.md`
-(log), `Testing/notes/DETAILS.md` (full proved / tested / not-proved list), `Testing/notes/ROADMAP.md`.
+For agents: `Testing/notes/STATUS.md` (current state, gates), `Testing/notes/ROADMAP.md` (owner's rules),
+`Testing/notes/TRUST.md`, `Testing/notes/DESIGN.md` (index of design notes; older notes in `Testing/notes/archive/`).
+**Removed in consolidation (2026-12-04)** (compiler #1, the Sail ARM model and proofs, `Legacy/`, spikes, generated dumps):
+[Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md) lists each with the last commit containing it and a recovery command.
