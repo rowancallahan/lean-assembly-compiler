@@ -517,16 +517,15 @@ theorem exc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
               rw [← pairF_eq K fsX hf, hr1]; rfl
             obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
               hE hA h8 hhb hr hr1'
-            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env =
-                (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-              rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+              ev_ite_w hc12 eva evb
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)] at hev0
+            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hCt hC hK2 Γ ks _ _ _ env ew σ2 r1.2 tt h1 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))] at hev0
+            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hCe hC hK2 Γ ks _ _ _ env ew σ2 r1.2 te h3 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
         exact exc_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
@@ -965,16 +964,15 @@ theorem texc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
               rw [← pairF_eq K fsX hf, hr1]; rfl
             obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
               hE hA h8 hhb hr hr1'
-            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env =
-                (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-              rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+              ev_ite_w hc12 eva evb
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)] at hev0
+            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hCt hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 tt h1 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))] at hev0
+            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hCe hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 te h3 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
         exact exc_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this

@@ -3,6 +3,7 @@ out of Nano/Main/Sem.lean (same namespace, same names, same bodies) so that it d
 (Nano.Parser.ParSpec) only, not on the compiler (Gen, Par1, Own, Lex2Sound).  Nano/Main/Sem.lean imports it. -/
 import Nano.Parser.ParSpec
 import Nano.Base.OpTab
+import Nano.Base.CmpTab
 
 namespace NanoMain
 open ParSpec
@@ -76,9 +77,7 @@ def ev (cx : Ctx) : Nd → List W → Out
   | .ite c a b t e, env => do
     match ← val (ev cx a env), ← val (ev cx b env) with
     | [.w x], [.w y] =>
-      if c = 1 then (if x = y then ev cx t env else ev cx e env)
-      else if c = 2 then (if x < y then ev cx t env else ev cx e env)
-      else .error .stuck
+      if CmpTab.CmpOk c then (if CmpTab.sem c x y then ev cx t env else ev cx e env) else .error .stuck
     | _, _ => .error .stuck
   | .letE s w v b, env => do
     let x ← val (ev cx v env)
@@ -194,5 +193,11 @@ def Sem (κ : Nat) (p : List DefA) (inp : List UInt8) : Except Stop (List UInt8)
 
 /-- Gen's buffer capacity (`C.g_999`) -/
 def κC : Nat := 2097152
+
+/-- an IF on evaluated operands: the comparison table's test picks the arm (the one Sem fact about `ite` the stages use) -/
+theorem ev_ite_w {cx : Ctx} {c : Nat} {a b t e : Nd} {env : List W} {x y : UInt64} (hc : CmpTab.CmpOk c)
+    (ha : ev cx a env = .ok (.inl [.w x])) (hb : ev cx b env = .ok (.inl [.w y])) :
+    ev cx (.ite c a b t e) env = (if CmpTab.sem c x y then ev cx t env else ev cx e env) := by
+  simp only [ev, ha, hb, val, bind, Except.bind, if_pos hc]
 
 end NanoMain

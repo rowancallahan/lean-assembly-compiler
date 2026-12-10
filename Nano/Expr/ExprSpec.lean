@@ -7,6 +7,7 @@ import Nano.Parser.NumSpec
 import Nano.Lexer.DsSpec
 import Nano.Lexer.LaySpec
 import Nano.Base.OpTab
+import Nano.Base.CmpTab
 namespace ExprSpec
 open ParSpec
 
@@ -240,7 +241,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let (tx, ts) ← emit cx bs exp t
     let (ex, es) ← emit cx bs exp e
     let r ← exp <|> ts <|> es
-    if sa = some o ∧ sb = some o ∧ (cmp = 1 ∨ cmp = 2) ∧ agree r ts ∧ agree r es then
+    if sa = some o ∧ sb = some o ∧ CmpTab.CmpOk cmp ∧ agree r ts ∧ agree r es then
       some (iteX r n cmp x y tx ex, some r) else none
   | .letE pr s w v b => do
     let n := !pr && cx.nat s && natE cx.nat bs v

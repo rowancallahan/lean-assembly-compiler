@@ -167,17 +167,16 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     · have hp' : pairS 1 (sv K a) (sv K b) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
-      have hev' : ev cx (ParSpec.Nd.ite c a b t e) env =
-          (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-        rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+      have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+        ev_ite_w hc12 eva evb
       rw [hev']
       rw [hu] at hq
       simp only at hq
       by_cases hcmp : cmpF c x1 x2
-      · rw [if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)]
+      · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)]
         simp only [hcmp, if_true] at hq
         exact hFt hC hK2 Γ ks _ _ _ env ew σ2 sp r.2 f tt h1 hE2 hA2 h82 hb2 hry hq
-      · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))]
+      · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
         simp only [hcmp] at hq
         exact hFe hC hK2 Γ ks _ _ _ env ew σ2 sp r.2 f te h3 hE2 hA2 h82 hb2 hry hq
 
@@ -646,17 +645,16 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     · have hp' : pairS 1 (sv K a) (sv K b) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
-      have hev' : ev cx (ParSpec.Nd.ite c a b t e) env =
-          (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-        rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+      have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+        ev_ite_w hc12 eva evb
       rw [hev']
       rw [hu] at hq
       simp only at hq
       by_cases hcmp : cmpF c x1 x2
-      · rw [if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)]
+      · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)]
         simp only [hcmp, if_true] at hq
         exact hFt hC hK2 Γ sk ks _ _ _ env ew σ2 sp r.2 f tt h1 hE2 hA2 h82 hb2 hry hq
-      · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))]
+      · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
         simp only [hcmp] at hq
         exact hFe hC hK2 Γ sk ks _ _ _ env ew σ2 sp r.2 f te h3 hE2 hA2 h82 hb2 hry hq
 
