@@ -1,6 +1,6 @@
-/- Nano/Lexer/ParTokWF: `TokWF ts`, the token-buffer well-formedness hypothesis of `ParserSound` (parser lead; D derives it
-from the lexer spec).  List-level mirror of box C's heap relation `ParInv.TokAt`: keyword words (okTag, ≠ 5, ≠ 14), numerals
-`5, b₀..b₇` with byte words < 256, identifiers `14, (1, c)*, 0` with at least one character. -/
+/- Nano/Lexer/ParTokWF: `TokWF ts`, the token-buffer well-formedness hypothesis of `ParInv.ParserSound`; derived from
+the lexer spec (`lexes_tokWF`, MainTokWF.lean; `ds_tokWF`, DsTok.lean).  List-level mirror of the heap relation
+`ParInv.TokAt`: keywords (okTag, ≠ 5, ≠ 14), numerals `5, b₀..b₇` (words < 256), identifiers `14, (1, c)*, 0` (≥ 1 character). -/
 import Nano.Parser.ParSpec
 namespace ParSpec
 

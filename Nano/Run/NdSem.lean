@@ -7,7 +7,7 @@ emits for it, and the side conditions (widths, scoping) the templates need.
   (checked pushes, BNEW's room check, the prologue's room check in `defS`).
 * `tm` / `tmT` : the J instruction list of a node at word h (exit target X, loop head Hd in tail mode); `lnV` / `lnT`
   their lengths (independent of h, X, Hd).
-* `wd` (width), `rd` (slots read before written), `wr` (slots written by lets), `OkV` / `OkT` (side conditions). -/
+* `wd` (width), `rd` (slots read before written), `wr` (slots written by lets); the side conditions `OkV` / `OkT` are in NdRun.lean. -/
 import Nano.Run.EVXP
 import Nano.Run.Rel
 import Nano.Parser.ParSpec

@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPRoot: the def body at the root: the root LOOP frame, the walk loop `o34`, one verify walk = `defOk`'s body result.
-(one file for the former OwnP22 … OwnP26; each part keeps its header, marked [name].) -/
+(parts [OwnP22] … [OwnP26]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPNode
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec

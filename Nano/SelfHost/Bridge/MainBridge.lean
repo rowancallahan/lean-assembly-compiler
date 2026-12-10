@@ -5,7 +5,7 @@ import Nano.Run.NdSem
 import Nano.Ownership.OwnSpec
 
 /- [MainBridge] the Sem ⇐ sv bridge, layer 1 — the heap representation of `Sem`'s buffers in E's heap
-image (`Templates.Hp`, Proof/HeapEV.lean) and the per-prim agreement of E's machine-level prims with `Sem`'s.
+image (`Templates.Hp`, Nano/Run/HeapEV.lean) and the per-prim agreement of E's machine-level prims with `Sem`'s.
 `BufAt hb κ H a l`: at address `a` a buffer [len][cap = κ][κ words] whose first |l| words are `l`. -/
 namespace NanoMain
 open Templates

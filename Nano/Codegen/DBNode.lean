@@ -1,4 +1,4 @@
-/- Opus box E: Gen's node bounds `NB` (NdCG) from the kind typing `TyN` (MainTy), the serialization length and the prim
+/- DBNode: Gen's node bounds `NB` (NdCG) from the kind typing `TyN` (MainTy), the serialization length and the prim
 operand counts `PAr` (a parser fact). -/
 import Nano.Main.Compile
 namespace Templates

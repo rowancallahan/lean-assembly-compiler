@@ -1,4 +1,4 @@
-/- The g39 work-item invariant (Astra-11, Gen soundness on success), part 1: the state, the step, `Reach`, the item
+/- Nano/Codegen/GenRef: the g39 work-item invariant (Gen soundness on success): the state, the step, `Reach`, the item
 stack and the fixup list as abstract lists.  Gen's main loop `g39` runs `g37` (one work item) while the stop flags are
 clear and items are pending; `Reach s P` = after finitely many items, with every intermediate state live, P holds or
 the error flag is set (then g39 returns at once and g42 outputs []).  Items are triples (tag, a, b) stored at

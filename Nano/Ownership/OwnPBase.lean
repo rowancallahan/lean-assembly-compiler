@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPBase: arithmetic / list facts and the representation of the walk state of `C.o41`.
-(one file for the former OwnP0 … OwnP1; each part keeps its header, marked [name].) -/
+(parts [OwnP0] … [OwnP1]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.Own
 import Nano.Ownership.OwnSpec
 

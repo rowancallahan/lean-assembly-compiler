@@ -1,6 +1,6 @@
 /- Nano/SelfHost/SrcLink/SrcLink: generic lemmas for the kernel-checked link between C's source text and its parse
 (`refParse (lex text) = some AST`), checked per def: (1) the reference lexer `lexAll` is sound for `LexSpec.Lexes`;
-(2) `Lexes` composes across chunks ending in a newline; (3) `tokens` composes; (4) `pDefs` composes def by def. -/
+(2) `Lexes` composes across newline-ended chunks; (3) `tokens`, (4) `pDefs` compose; (5) boolean AST equality `ndBeq`. -/
 import Nano.Parser.ParSpec
 
 namespace SrcLink

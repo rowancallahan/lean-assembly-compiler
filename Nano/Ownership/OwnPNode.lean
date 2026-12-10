@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPNode: every well-formed node simulates `OwnSpec.chk`: CALL / PRIM / CONTINUE / BIN, IF, LET, LOOP.
-(one file for the former OwnP14 … OwnP21; each part keeps its header, marked [name].) -/
+(parts [OwnP14] … [OwnP21]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPFrame
 import Nano.Ownership.OwnPLoops
 

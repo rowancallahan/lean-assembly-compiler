@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPFrame: runs of the walk (`Reach`), frame steps, argument-list frames and their finish, frame pushes.
-(one file for the former OwnP8 … OwnP13; each part keeps its header, marked [name].) -/
+(parts [OwnP8] … [OwnP13]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPLoops
 
 /- [OwnP8] runs of the walk (`Reach`: finitely many `o30` steps, never stopped before, then P or the

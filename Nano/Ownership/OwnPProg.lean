@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPProg: the def level: buffer loops, the def table, `o42`, the program loop `o39` and the stage `o41` (`LinearK`).
-(one file for the former OwnP27 … OwnP30; each part keeps its header, marked [name].) -/
+(parts [OwnP27] … [OwnP30]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec
 import Nano.Ownership.OwnPRoot
