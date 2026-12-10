@@ -113,7 +113,10 @@ run the layout check (`C.l10 = LaySpec.layOk`, proved: `LaySpec.l10_eq`): Lean's
 saved positions of their paren depth (declaration, `let`, first arm `|`), `many1Indent` of match arms, `checkColGe` of
 an arm's right-hand side, `checkWsBefore` of arguments. `layout_probe.py` (main_checks) checks 50 probes against Lean.
 **Widenings (keep_round1_frontnarrow, Testing/notes/FRONTNARROW.md):** the trusted lexer spec `LexSpec.step` reads hex
-numerals (`hexLit`, the same number token as the decimal) and CR LF line ends (CR is whitespace only before LF, as in
+numerals, binary `0b` / octal `0o` numerals and `_` digit separators (`numLit`: `radix`, `sepOk` = Lean's `takeDigitsFn`,
+value `numV`; the same number token
+as the plain decimal; keep_round1_lexsmall; the same branch makes `step` reject a second `reducible` in an attribute
+list, `attrOnce`, as Lean does) and CR LF line ends (CR is whitespace only before LF, as in
 Lean); `widen_probe.py` (main_checks) checks them against Lean.
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw

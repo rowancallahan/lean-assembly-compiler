@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow) vs REAL Lean.  Every probe is elaborated by Lean
 (Prelude inlined, plain `lean`, with `#eval m` on a fixed input) and compiled by B2 (RISC-V) and GA_arm (native A64)
-under qemu.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
-(MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm.
+under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and shim_x86.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
+(MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
 UNPROVEN test glue."""
 import os, re, subprocess, sys, tempfile
 D = sys.argv[1]
@@ -22,10 +22,67 @@ P = [
  ("hex reject: 0x (no digits)", M("put [ ] ( 0x + rd x 0 )")),
  ("hex reject: 0xG", M("put [ ] ( 0xG + rd x 0 )")),
  ("hex reject: 0x1G", M("put [ ] ( 0x1G + rd x 0 )")),
- ("hex reject: 0x1_0 (separator, narrow)", M("put [ ] ( 0x1_0 + rd x 0 )")),
  ("hex reject: 2^64 = 0x10000000000000000 (narrow: Lean wraps)", M("put [ ] ( 0x10000000000000000 + rd x 0 )")),
- ("hex reject: binary 0b101 (narrow)", M("put [ ] ( 0b101 + rd x 0 )")),
  ("hex reject: 00x1", M("put [ ] ( 00x1 + rd x 0 )")),
+ # `_` digit separators (Lean's takeDigitsFn: `_`s only before a digit; decodeNatLitVal? skips them; `0_…` is ill-formed)
+ ("sep: 1_000", M("put ( put [ ] ( 1_000 + rd x 0 ) ) ( ( 1_000 + rd x 0 ) >>> 8 )")),
+ ("sep: 1__0 double", M("put [ ] ( 1__0 + rd x 0 )")),
+ ("sep: 1_2_3 several", M("put [ ] ( 1_2_3 + rd x 0 )")),
+ ("sep: 00_1 leading zeros", M("put [ ] ( 00_1 + rd x 0 )")),
+ ("sep: largest 18_446_744_073_709_551_615", M("put [ ] ( rd x 0 + 18_446_744_073_709_551_615 )")),
+ ("sep: hex 0x1_0", M("put [ ] ( 0x1_0 + rd x 0 )")),
+ ("sep: hex 0x_1F after the prefix", M("put [ ] ( 0x_1F + rd x 0 )")),
+ ("sep: hex 0X_a__b", M("put [ ] ( 0X_a__b &&& rd x 1 )")),
+ ("sep: hex 0xFFFF_FFFF_FFFF_FFFF", M("put [ ] ( rd x 0 + 0xFFFF_FFFF_FFFF_FFFF )")),
+ ("sep: fuel 1_0", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("put [ ] ( f 1_0 ( rd x 0 ) )")),
+ ("sep: match arm pattern and value", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 1_0 => 1_1\n  | _ => 0x_A\n\n" + M("put ( put [ ] ( g ( rd x 0 + 3 ) ) ) ( g ( rd x 2 ) )")),
+ ("sep: shift amount 00_3", M("put [ ] ( rd x 1 >>> 00_3 )")),
+ ("sep reject: 1_ trailing", M("put [ ] ( 1_ + rd x 0 )")),
+ ("sep reject: 1_000_ trailing", M("put [ ] ( 1_000_ + rd x 0 )")),
+ ("sep reject: 0_1 (ill-formed in Lean)", M("put [ ] ( 0_1 + rd x 0 )")),
+ ("sep reject: 0__1", M("put [ ] ( 0__1 + rd x 0 )")),
+ ("sep reject: 0_", M("put [ ] ( 0_ + rd x 0 )")),
+ ("sep reject: 0x1_ trailing", M("put [ ] ( 0x1_ + rd x 0 )")),
+ ("sep reject: 0x_ no digit", M("put [ ] ( 0x_ + rd x 0 )")),
+ ("sep reject: 1_a", M("put [ ] ( 1_a + rd x 0 )")),
+ ("sep reject: 1_0e2 (scientific)", M("put [ ] ( 1_0e2 + rd x 0 )")),
+ ("sep reject: 2^64 = 18_446_744_073_709_551_616 (narrow: Lean wraps)", M("put [ ] ( 18_446_744_073_709_551_616 + rd x 0 )")),
+ ("sep reject: 0x1_0000_0000_0000_0000 = 2^64 (narrow: Lean wraps)", M("put [ ] ( 0x1_0000_0000_0000_0000 + rd x 0 )")),
+ ("sep: _1 is a name, not a numeral (unbound: rejected)", M("put [ ] ( _1 + rd x 0 )")),
+ ("sep: a name x_1 stays a name", "def x_1 : UInt64 := 5\n\n" + M("put [ ] ( x_1 + rd x 0 )")),
+ # binary 0b / 0B and octal 0o / 0O numerals (Lean's binNumberFn / octalNumberFn, the same takeDigitsFn)
+ ("bin: 0b101", M("put [ ] ( 0b101 + rd x 0 )")),
+ ("bin: 0B1111_0000 prefix B, separator", M("put [ ] ( 0B1111_0000 &&& rd x 1 )")),
+ ("bin: 0b_1 separator after the prefix", M("put [ ] ( 0b_1 + rd x 0 )")),
+ ("bin: 0b0", M("put [ ] ( 0b0 + rd x 3 )")),
+ ("bin: largest 2^64 - 1", M("put [ ] ( rd x 0 + 0b" + "1" * 64 + " )")),
+ ("oct: 0o17", M("put [ ] ( 0o17 + rd x 0 )")),
+ ("oct: 0O7_7 prefix O, separator", M("put [ ] ( rd x 2 * 0O7_7 )")),
+ ("oct: largest 0o1777777777777777777777", M("put [ ] ( rd x 0 + 0o1777777777777777777777 )")),
+ ("bin/oct: fuel 0b11, shift 0o3", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("put [ ] ( f 0b11 ( rd x 0 ) >>> 0o3 )")),
+ ("bin/oct: match arm pattern and value", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 0b111 => 0o70\n  | _ => 0b1010\n\n" + M("put ( put [ ] ( g ( rd x 0 ) ) ) ( g ( rd x 2 ) )")),
+ ("bin reject: 0b (no digits)", M("put [ ] ( 0b + rd x 0 )")),
+ ("bin reject: 0b2", M("put [ ] ( 0b2 + rd x 0 )")),
+ ("bin reject: 0b12", M("put [ ] ( 0b12 + rd x 0 )")),
+ ("bin reject: 0b1_ trailing", M("put [ ] ( 0b1_ + rd x 0 )")),
+ ("bin reject: 0b1a", M("put [ ] ( 0b1a + rd x 0 )")),
+ ("bin reject: 2^64 (narrow: Lean wraps)", M("put [ ] ( 0b1" + "0" * 64 + " + rd x 0 )")),
+ ("oct reject: 0o (no digits)", M("put [ ] ( 0o + rd x 0 )")),
+ ("oct reject: 0o8", M("put [ ] ( 0o8 + rd x 0 )")),
+ ("oct reject: 0o18", M("put [ ] ( 0o18 + rd x 0 )")),
+ ("oct reject: 0o7_ trailing", M("put [ ] ( 0o7_ + rd x 0 )")),
+ ("oct reject: 0o_ no digit", M("put [ ] ( 0o_ + rd x 0 )")),
+ ("oct reject: 2^64 = 0o2000000000000000000000 (narrow: Lean wraps)", M("put [ ] ( 0o2000000000000000000000 + rd x 0 )")),
+ ("oct reject: 00o7", M("put [ ] ( 00o7 + rd x 0 )")),
+ ("bin: a name b101 / o17 stays a name (unbound: rejected)", M("put [ ] ( b101 + rd x 0 )")),
+ # attribute lists (not a widening: Lean rejects a second `reducible`, "failed to set `[reducible]`"; a repeated `inline` is fine)
+ ("attr: @[reducible]", "@[reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[inline, inline]", "@[inline, inline] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[inline, reducible, inline]", "@[inline, reducible, inline] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[reducible, inline]", "@[reducible, inline] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[reducible, reducible]", "@[reducible, reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[reducible, inline, reducible]", "@[reducible, inline, reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[ reducible , reducible ] on m", "def k : UInt64 := 5\n\n@[ reducible , reducible ] " + M("put [ ] ( k + rd x 0 )")),
  # CR LF line ends (Lean's whitespace: a CR is whitespace only right before a LF)
  ("crlf: one-line def", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\n")),
  ("crlf: match arms, layout", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ =>\n    a + 1\n\n"
@@ -42,6 +99,9 @@ P = [
  ("crlf reject: offside arm under CR LF", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n | _ => 1\n\n"
    + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
 ]
+# the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
+TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]
+if os.path.exists(f"{D}/N_x86.bin") and os.path.exists(f"{D}/shim_x86"): TARGETS.append(("x86", [], "shim_x86", "N_x86.bin"))
 pre = open(f"{R}/Nano/Main/Prelude.lean").read()
 T = tempfile.mkdtemp()
 lean = os.path.expanduser("~/.elan/bin/lean")
@@ -57,18 +117,18 @@ for i, (name, src) in enumerate(P):
     lv = lv[-1].replace(" ", "") if (L == "ok" and lv) else None
     open(f"{T}/s{i}.src", "wb").write(src.encode())
     n = {}
-    for tag, q, b, c in (("rv", "qemu-riscv64", "shim_rv", "B2.bin"), ("arm", "qemu-aarch64", "shim_arm", "GA_arm.bin")):
-        code = subprocess.run([q, f"{D}/{b}", f"{D}/{c}"], input=src.encode(), capture_output=True).stdout
+    for tag, q, b, c in TARGETS:
+        code = subprocess.run(q + [f"{D}/{b}", f"{D}/{c}"], input=src.encode(), capture_output=True).stdout
         if not code: n[tag] = None; continue
         open(f"{T}/c{i}.{tag}", "wb").write(code)
-        r = subprocess.run([q, f"{D}/{b}", f"{T}/c{i}.{tag}"], input=INP, capture_output=True).stdout
+        r = subprocess.run(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], input=INP, capture_output=True).stdout
         n[tag] = "[" + ",".join(str(v) for v in r) + "]"
-    assert (n["rv"] is None) == (n["arm"] is None), f"RV and A64 compilers disagree on {name}"
+    assert len({n[t[0]] is None for t in TARGETS}) == 1, f"the compilers disagree on {name}: {n}"
     N = "REJ" if n["rv"] is None else "ok"
     flag = ""
     if L == "REJ" and N == "ok": flag = "  <== GAP"; fails += 1
     elif L == "ok" and N == "REJ": flag = "  (narrow)"; narrow += 1
-    elif L == "ok" and N == "ok" and not (lv == n["rv"] == n["arm"]): flag = f"  <== MEANING lean={lv} rv={n['rv']} arm={n['arm']}"; fails += 1
+    elif L == "ok" and N == "ok" and not all(n[t[0]] == lv for t in TARGETS): flag = f"  <== MEANING lean={lv} nano={n}"; fails += 1
     print(f"lean={L:3} nano={N:3} :: {name}{flag}")
-print(f"widen_probe: {len(P)} probes, {fails} FAIL, {narrow} narrow")
+print(f"widen_probe: {len(P)} probes on {' '.join(t[0] for t in TARGETS)}, {fails} FAIL, {narrow} narrow")
 sys.exit(1 if fails else 0)

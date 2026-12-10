@@ -136,28 +136,47 @@ def s33 (c : UInt64) : UInt64 :=
   if c < 48 then 16 else if c < 58 then c - 48 else if c < 65 then 16 else if c < 71 then c - 55
   else if c < 97 then 16 else if c < 103 then c - 87 else 16
 
--- hex digits from i to e with a value below 2^64 (accumulated from a): 1 (0: a non-digit, or too large)
-def s34 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, a => 0
-  | n + 1, x, i, e, a => if i < e then
-      if s33 (rd x i) == 16 then 0
-      else if 1152921504606846975 < a then 0
-      else s34 n x (i + 1) e (a * 16 + s33 (rd x i))
-    else 1
+-- the largest a with a * b + (b - 1) or a * b + s38 b below 2^64: (2^64 - 1) / b, and s38 b = (2^64 - 1) % b (b = 16, 8, 2 or 10)
+def s37 (b : UInt64) : UInt64 :=
+  if b == 16 then 1152921504606846975 else if b == 8 then 2305843009213693951 else if b == 2 then 9223372036854775807
+  else 1844674407370955161
 
--- the value of hex digits from i to e (accumulated from a)
-def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, a => a
-  | n + 1, x, i, e, a => if i < e then s35 n x (i + 1) e (a * 16 + s33 (rd x i)) else a
+def s38 (b : UInt64) : UInt64 := if b == 10 then 5 else b - 1
 
--- the word from p to e is a hex numeral `0x…` / `0X…`: 1
-def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
-  if rd x p == 48 then
-    if p + 2 < e then
-      if rd x (p + 1) == 120 then s34 (len' x) x (p + 2) e 0
-      else if rd x (p + 1) == 88 then s34 (len' x) x (p + 2) e 0
+-- a * b + d is below 2^64: 1 (d < b)
+def s39 (a d b : UInt64) : UInt64 :=
+  if s37 b < a then 0 else if a == s37 b then (if s38 b < d then 0 else 1) else 1
+
+-- base-b digits and `_` from i to e, a digit after each run of `_` and at the start (k = 1: a digit is needed), with a
+-- value below 2^64 (accumulated from a): 1 (0: another byte, a `_` at the end, or too large)
+def s34 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a, b, k => 0
+  | n + 1, x, i, e, a, b, k => if i < e then
+      if rd x i == 95 then s34 n x (i + 1) e a b 1
+      else if s33 (rd x i) < b then
+        if s39 a (s33 (rd x i)) b == 1 then s34 n x (i + 1) e (a * b + s33 (rd x i)) b 0 else 0
       else 0
-    else 0
+    else if k == 0 then 1 else 0
+
+-- the value of base-b digits from i to e, `_` skipped (accumulated from a)
+def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a, b => a
+  | n + 1, x, i, e, a, b => if i < e then
+      if rd x i == 95 then s35 n x (i + 1) e a b else s35 n x (i + 1) e (a * b + s33 (rd x i)) b
+    else a
+
+-- the base of the digit-led word from p to e: 16 (`0x…` / `0X…`), 2 (`0b…` / `0B…`), 8 (`0o…` / `0O…`), digits from p + 2;
+-- 10 otherwise; 0: not digit-led, or `0_…`
+def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
+  if s33 (rd x p) < 10 then
+    if rd x p == 48 then
+      if p + 1 < e then
+        if rd x (p + 1) == 120 then 16 else if rd x (p + 1) == 88 then 16
+        else if rd x (p + 1) == 98 then 2 else if rd x (p + 1) == 66 then 2
+        else if rd x (p + 1) == 111 then 8 else if rd x (p + 1) == 79 then 8
+        else if rd x (p + 1) == 95 then 0 else 10
+      else 10
+    else 10
   else 0
 
 def s7 : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
@@ -266,13 +285,21 @@ def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
     else s25 x j
   else 0
 
+-- the number of bytes `b` (98) from i to e, added to a: the number of `reducible`s in an attribute list
+def s40 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => a
+  | n + 1, x, i, e, a => if i < e then s40 n x (i + 1) e (if rd x i == 98 then a + 1 else a) else a
+
 def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
   | 0, x, p, o => bnew
   | n + 1, x, p, o =>
     let k := s4 x p;
     if k == 0 then
       (let e := s1 (len' x) x p;
-       if s36 x p e == 1 then s9 n x e (s8 (s35 (len' x) x (p + 2) e 0) (q0 o 5)) else bnew)
+       let b := s36 x p e;
+       let q := if b == 10 then p else p + 2;
+       if b == 0 then bnew
+       else if s34 (len' x) x q e 0 b 1 == 1 then s9 n x e (s8 (s35 (len' x) x q e 0 b) (q0 o 5)) else bnew)
     else if k == 91 then o
     else if k == 90 then s9 n x (p + 1) o
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew
@@ -296,7 +323,9 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o else bnew
       else s9 n x (s11 (len' x) x b 0) o
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
-      else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew
+      else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
+        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew)
+      else bnew
     else s9 n x (s5 x p k) (q0 o k)
 
 def s10 (x : List UInt8) : Buf := s9 16777216 x 0 bnew
