@@ -72,25 +72,111 @@ measured 64 with generated churn); after ≈ 1 + 7 + 10 ARM ≈ 18; an operator 
     grep -rlE $G '(if|else if) op = [0-9]+ then|^ *\| [0-9]+ => (\.ok \(a|\("H|0x[0-9A-F]+ \|)|op = [0-9] ∨ op = [0-9]+ ∨ op = [0-9]+ ∨' Nano bridge Arm | grep -vE "$X"
     grep -rlE $G '\bop'"'"'? ≤ (8|9|10)\b|1 ≤ op'"'"'?\b|op'"'"'? - 1 < 10|op ≤ 10\)' Nano bridge Arm | grep -vE "$X"
 
-## Part 2 (comparison table): stopped, large rework
+## Part 2: comparisons as data (branch keep_round1_cmptab, from keep_round1_final-green @ b6a83f8a)
 
-Not started in code; measured on this branch. `cmp` is not a self-contained code like `op`:
+Structure only: no comparison added, no behaviour change. C's source (`Gen`, `Par1`, `rv2arm`), every generated file,
+`Spec/` and the headline statements are unchanged. Steps 1–2 done; step 3 done for the machine-side run lemmas, stopped
+before the bridge (below).
 
-* Sem (`SemCore.ev`, `ite`): `if c = 1 then (x = y) else if c = 2 then (x < y) else stuck`; the same literal shape
-  `if (if c = 1 then x1 = x2 else x1 < x2) …` is restated in 8 SelfHost bridge lemmas (MainBridgeNode, MainBridgeProg,
-  MainConv ×2, MainConvF ×2, MainConvX ×2) and in `Expr/Correct` (5 sites). Making the test a table lookup changes
-  each of these statements and its proof.
-* The Expr emitter's `iteX` emits a different Lean term shape per comparison (`BEq.beq` + `instDecidableEqBool` for
-  `==`; `LT.lt` + `decLt` with `dropHead` for `<`); a table row would carry a term-building function, and 4 bridge
-  files prove facts about `iteX` by its two branches.
-* The machine side has a third, internal code: the signed compare is recognised by an AST pattern (`NdSem.sigS`,
-  14 files / 48 lines; `sigLen`) and compiled as `cmp 3` (`EVX.cmpJ`/`cmpF`: 9 + 11 files, 83 lines; `ifHeadG` 11 files;
-  `GenRef.ifHd`/`ifHdS` 4 files / 57 lines, tied to C's `g4` branch choice). The `IfHd` record of STRUCTURE_SURVEY_1
-  S2 has to absorb `sigS`, i.e. the per-kind node lemmas in `NdCG*`, `CapNode`, `GenRef` (critical path).
-* 13 files test `c = 1 ∨ c = 2` / `cmp = 1` literally; most are C-coupled (`GenRef`, `NdCG`, Own/NumP walkers).
+### The comparison table (`Nano/Base/CmpTab.lean`)
 
-Estimate (consistent with STRUCTURE_SURVEY_1 S2, 6–10 d): ~25–30 files, several proof re-structurings on the critical
-path, each verified by a 30–60 min build cycle here. Recommended order if the owner wants it: (1) `CmpTab` with
-`code / sem / rvBranch / armCond / tag` and `CmpOk`, used by `SemCore.ev`, `ExprSpec`, `MainTy`, `Correct` and the
-8 bridge lemmas (one `cmpSem c x y` instead of the nested `if`); (2) `cmpJ`/`cmpF` as lookups (signed = row 3);
-(3) `IfHd` replacing `sigS` + `ifHeadG`/`ifHdS` only after (1)–(2) are green.
+One row per `.ite cmp` code (1 `==`, 2 `<`, 3 = the signed `<` that only Gen's pattern produces). Columns:
+
+| column | read by (name kept) | meaning |
+|---|---|---|
+| `code`, `tag` | (`row_code`; `ParSpec.pExpr` still writes 23 / 20 itself, see "not done") | AST code, token tag (0: none) |
+| `src` / `CmpOk c` | `SemCore.ev`, `ExprSpec.emit`, `MainTy.TyN.ite` | a source code: parsed, meaningful, emitted |
+| `sem` | `SemCore.ev` (`CmpTab.sem`), `EVX.cmpF` | the test on the (left, right) values |
+| `br`, `swap` | `EVX.cmpJ` (`brJ`, `cmpR`), `GenRef.ifHdM` | the IF head's branch (`beq bltu bgeu blt`) and whether it reads (x6, x5) |
+| `Br.f3` | `GenRef.ifHdM`, `NdCG.ifHdM_enc` | RV64 funct3 |
+| `Br.arm`, `Br.x86` | (none yet: `ArmEnc.compBr` and the x86 translator's `e128` hold the same numbers) | AArch64 condition, x86 jcc |
+
+* `CmpOk c` is `c = 1 ∨ c = 2` (`@[simp] abbrev`; source codes need not be contiguous, 3 is machine-only).
+  `cmp_cases h` splits it; `row_cases c` covers every code (`1 | 2 | 3 | bad`).
+* `taken_iff` is the one Sem ↔ machine fact about a comparison: the row's branch on (x5, x6) is taken iff `sem`. It is
+  checked row by row inside the table; `EVX.step_cmp` is its corollary, for every row.
+* Operands are never reordered (FRONTNARROW §4): `a` is evaluated first into x5, `b` into x6. `>` and `<=` are rows
+  with `swap := true` (`bltu` / `bgeu` reading x6, x5). `bgeu` and `swap` have no row yet; every generic lemma
+  (`step_br`, `safe_cmp`, `ifHeadG_good`, `cmpJ_ok`, `ifHdM_enc`) already covers them.
+* An unknown code reads `bad` = unsigned `<` on the machine side (the former `else` arms of `cmpJ`/`cmpF`, and what C's
+  `g37` emits: `beq` for 1, `blt` for 3, else `bltu`, `GenRef.ifHdM_C`). `Sem` rejects it (`CmpOk`).
+* `GenRef.ifHdM` is `[irreducible]` after its lemmas: the inversions of the Gen relation (`NdCG.inv_ite` …) otherwise
+  unfold the table while unifying `ifHd x` with `ifHdS` (whnf timeout).
+
+### What changed, by step
+
+1. `CmpTab` (the module, nothing reads it).
+2. Lookups: `SemCore.ev` (`if CmpOk c then if CmpTab.sem c x y …`), `NanoMain.ev_ite_w` (replaces the 8 restated
+   `if (if c = 1 then x1 = x2 else x1 < x2)` in MainBridgeNode/Prog, MainConv, MainConvF, MainConvX), `Correct.ev_ite`
+   / `cond_ev` (take `CmpOk`, `CmpTab.sem`), `EVX.cmpJ` / `cmpF` / `cmpF_iff` (now `Iff.rfl`) / `step_cmp`,
+   `EVSDefs.safe_cmp` (was three copies of an unfold-and-split in EVSComp, EVSTail, CapRun), `TmGood`, `NoW`,
+   `GenRef.ifHd` / `ifHdS` = `ifHdM`, `NdCG.ifHdM_enc` (every row; `ifHd_enc` lost its `c ≠ 3` hypothesis).
+3. `NdSem.IfHd` = (table row, the two operand nodes Gen compiles); `ifHdOf c a b` is `⟨3, loc s 1, loc s' 1⟩` for the
+   signed pattern and `⟨c, a, b⟩` otherwise. `sv_ite`, `st_ite`, `tm_ite`, `tmT_ite`, `lnV_ite`, `lnT_ite`: each of
+   these functions reads an IF only through its head; `ite_hd`: an IF is, for all of them, the plain IF of its head.
+   Used in `CapNode.runVO` / `runTO`: the signed case is now "run the plain IF of the head, widen the read/write
+   sets" (CapNode +51 −95; `EVHtS.mono` added).
+
+### Step 3: where it stopped, and why
+
+`sigS` is still split by name in 15 files (`touch_cmp.sh`, last line). A new comparison with its own table row never
+reaches them (its head is `⟨c, a, b⟩`), so this is debt of the signed special case, not cost of the next comparison.
+
+* Machine side with a structural recursion (`NdSem.tm_len`, `NoW`, `TmGood`, `AuditSpace`): the head's operands are
+  not subterms, so `ite_hd` needs a well-founded recursion there (CapNode already had one). Not converted: no gain.
+* Gen relation (`GenRef.CG.sIte`, `NdCG`, `NdCGv`, `NdCGt`): the second constructor mirrors C's pattern test `g57`;
+  it goes only if C changes.
+* Bridge (`MainBridgeNode`, `MainBridgeProg`, `MainConv`, `MainConvF`, `MainConvX`, `MainShift3`, `SemXSelf`): `Sem`
+  has no code 3, so the node cannot be normalised at the `Nd` level. The shape that works: one operand lemma per
+  family, "the head's operand block yields machine values (p, q) and the Sem values (x, y) of `a`, `b` with
+  `CmpTab.sem hd.cmp p q = CmpTab.sem c x y`" (`sem_signed` for the pattern, `rfl` otherwise), after which both
+  branches of each node lemma are one. 8 node lemmas × 2 modes, each ~50 duplicated lines; estimate 2–4 d. Not started.
+
+### Not done (and why)
+
+* `ExprSpec.iteX` and `Bridge.Typed.condX` still dispatch `if cmp = 1` (the Lean term of `==` and of `<` differ in
+  shape); `bridge/Bridge/Gen/{XshOk, Calls, EmitScope, NoFuel}` unfold `iteX` and belong to the PARSE-EMIT session.
+* `ParSpec.pExpr` (`c = 23 ∨ c = 20`, `if c = 23 then 1 else 2`) does not read `tag`: parser files are the
+  PARSE-EMIT session's area. The `tag` column is therefore unchecked.
+* `Br.arm` / `Br.x86` are not read: wiring `ArmEnc.compBr` to them edits ARM-closure encoders that this session
+  cannot build (ARM step SKIP).
+
+## How to add a comparison (checklist)
+
+Case A, the machine test is a `Br` kind J already has (`==`, unsigned `< > <= >=`, signed `<`):
+
+1. `Nano/Base/CmpTab.lean`: a row (`code tag src sem br swap`), the code in `CmpOk` (source code) and in the
+   `cmp_cases` macro, one more alternative in `row_cases`, move `| _ + k => bad` / `row_big` / the `row.eq_k` simp
+   list, a `sem_k` simp lemma, one line in `taken_iff` and `ok_iff`.
+2. Front end (inherent: token and C parser): `Lex2Spec`, `Lex2`, `Lex2Sound`; `ParSpec.pExpr` (token → code),
+   `Par1` (C), `ParRunExprMain`, `ParSpecTail`, `ParInvExpr2`.
+3. Code generator (inherent: C): `Gen` / `GenArm` range check (`b - 1 < 2`) and `g37`'s compare word; `GenRef`
+   (`cmpw12`, `ifHdM_C`, the range in `CG.ite` / `CT.ite`), `NdCG.inv_ite`. Regenerate (`Testing/scripts/generated.py`).
+4. Lean term (inherent: each relation has its own instance shape): `ExprSpec.iteX`, `Correct.cond_ev`,
+   `Bridge.Typed.condX`, `Bridge/Gen/Ann`, `Bridge/Gen/XshOk`; the certificate rules `Cert/Rules` (`DenT.ite*`).
+5. Nothing: `SemCore`, `MainTy`, `EVX`, `EVSDefs`, `EVSComp`, `EVSTail`, `CapRun`, `CapNode`, `TmGood`, `NoW`, `NdSem`,
+   `NdCGv`, `NdCGt`, `MainBridge*`, `MainConv*`, `MainShift*`, `SemX`, RISC-V / ARM / x86 back ends (they translate J
+   instruction by instruction).
+
+Case B, a new branch kind (`!=` as `bne`, signed `>=`): additionally a `Br` constructor with `holds f3 arm x86`, one
+case each in `EVX.brJ` / `step_br`; and the per-instruction side conditions, which today reject it at offset +2:
+`JLay.SafeX` and `SimXB.GoodX` (`bne` only at +4), then the ARM / x86 proofs of that instruction. `!=` as `beq` with the
+arms exchanged is not a table row (the head's layout changes).
+
+Not covered: `&&`, `||` (a condition tree, STRUCTURE_SURVEY_2 P2).
+
+## Touch count for a comparison (measured, `Testing/scripts/touch_cmp.sh`)
+
+Files outside generated code and Testing/ with a per-code dispatch on `cmp` (chains) or a literal bound / token test
+(bounds). The script prints the lists; `A64Sem` and `ArmRA` are excluded by name (their `if c = 1` is not a cmp).
+
+| | chains | bounds | union |
+|---|--:|--:|--:|
+| green b6a83f8a | 23 | 7 | **27** |
+| keep_round1_cmptab | 10 | 7 | **15** |
+
+The 15: `CmpTab`; C and its mirrors (`Gen`, `GenArm`, `GenRef`, `NdCG`); parser (`ParSpec`, `ParRunExprMain`,
+`ParSpecTail`); Lean term (`ExprSpec`, `Correct`, `Typed`, `Ann`, `XshOk`); per-code rules (`Cert/Rules`,
+`Tests/SelfInPath`). Gone: `SemCore`, `MainTy`, `EVX`, `EVSComp`, `EVSTail`, `CapRun`, `TmGood`, `NoW`, and the five
+bridge files `MainBridgeNode`, `MainBridgeProg`, `MainConv`, `MainConvF`, `MainConvX`. Not counted by the grep, always
+touched: the lexer (3 files), `Par1`, `ParInvExpr2`, regeneration.
