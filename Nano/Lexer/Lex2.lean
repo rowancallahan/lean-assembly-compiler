@@ -5,7 +5,7 @@ ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&&
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
 94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
-96 `@[` (Lean's attribute grammar, names inline/reducible (s16), to the `]`: s14); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
+96 `@[` (Lean's attribute grammar, names inline/reducible (s16), to the `]`: s14; s40: at most one `reducible`); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
 module doc: s24 (a command; s25 the scope words). Tags 39-47: len' rd len put bnew bsize bget bset bpush (= IR prim id + 38). -/
 import Nano.Main.Chain
 namespace C
@@ -286,6 +286,11 @@ def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
     else s25 x j
   else 0
 
+-- the number of bytes `b` (98) from i to e, added to a: the number of `reducible`s in an attribute list
+def s40 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => a
+  | n + 1, x, i, e, a => if i < e then s40 n x (i + 1) e (if rd x i == 98 then a + 1 else a) else a
+
 def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
   | 0, x, p, o => bnew
   | n + 1, x, p, o =>
@@ -319,7 +324,9 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o else bnew
       else s9 n x (s11 (len' x) x b 0) o
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
-      else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew
+      else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
+        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew)
+      else bnew
     else s9 n x (s5 x p k) (q0 o k)
 
 def s10 (x : List UInt8) : Buf := s9 16777216 x 0 bnew

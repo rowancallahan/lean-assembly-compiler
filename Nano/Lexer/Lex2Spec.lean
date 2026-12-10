@@ -8,7 +8,7 @@ it is a numeral with `_` separators or a base prefix `0x` / `0X`, `0b` / `0B`, `
 Trivia (no tokens; exp-syntax, Testing/notes/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
-attribute `@[ name, … ]` (names `inline`, `reducible`); the word `private`.  A slash-dash-dash doc comment, an
+attribute `@[ name, … ]` (names `inline`, `reducible`, the latter at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
 attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`
 or `def` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
 rejects.  Scope lines `namespace N`, `section`, `end`, `end N` (`scopeLine`, `nsName`) become marker tokens
@@ -127,6 +127,11 @@ def attrEnd : List UInt8 → List UInt8 → Bool → Option (List UInt8)
       else if b == 93 then (if d' then some r else none)
       else none
 
+/-- no repeated `reducible` in the attribute text `a` (the bytes between `@[` and `]`): Lean rejects a second one
+("failed to set `[reducible]`": the declaration is no longer `[semireducible]`), while a repeated `inline` is fine.
+Of the names in `attrNames` only `reducible` has a `b` (98), and exactly one -/
+def attrOnce (a : List UInt8) : Bool := decide (a.count 98 ≤ 1)
+
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
 def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.length).head?.map isW).getD false)
 
@@ -201,7 +206,8 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
         if r.tail.head? == some 45 && !declNext 2 t then none
         else if r.tail.head? == some 33 && !cmdNext t then none else some ([], t)
     else if c == 64 && r.head? == some 91 then
-      (attrEnd r.tail [] false).bind fun t => if declNext 1 t then some ([], t) else none
+      (attrEnd r.tail [] false).bind fun t =>
+        if declNext 1 t && attrOnce (r.tail.take (r.tail.length - t.length)) then some ([], t) else none
     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
       | some (s, k) => some ([k], (c :: r).drop s.length)
       | none =>

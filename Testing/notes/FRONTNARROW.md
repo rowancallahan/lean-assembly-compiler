@@ -102,4 +102,18 @@ value is dropped) and adding the `Repr`-able type check: parser work, not a lexe
 FEATURE_BLOCKERS #23. The Spec / meaning link would not be affected (`#eval` adds no declaration), only acceptance.
 Attribute names beyond `inline` / `reducible` (`specialize`, `noinline`) are lexer-level (`attrNames`, C `s16`), and Lean
 accepts them on the probes tried, but each name needs its own argument that Lean accepts it on every nano definition
-(see the `reducible` finding below); not done here.
+(see §8); not done here.
+
+## 8. Fix (a narrowing): a repeated `reducible` in an attribute list — DONE (keep_round1_lexsmall, 2026-12-10)
+Found while probing §7: Lean 4.35 rejects a second `reducible` in one attribute list ("failed to set `[reducible]`, `g` is
+not currently `[semireducible]`"), while `@[inline, inline]`, `@[inline, reducible]`, `@[inline, reducible, inline]` are
+fine. nano's `attrEnd` accepted any comma list of `inline` / `reducible`, so on green afd07e0a
+`@[reducible, reducible] def g …` compiled (B2: 620 bytes) although Lean rejects it: a GAP against the strict-subset rule.
+* Spec: `LexSpec.attrOnce` (at most one byte `b` between `@[` and `]`: of the two accepted names only `reducible` has a
+  `b`, exactly one) is required by `step`'s attribute case next to `declNext`.
+* C: Lex2 `s40` (counts the `b`s between `@[` and the end `s14` found), checked in `s9`'s kind-96 branch.
+* Proof: Lex2Sound `s40_eq`, the kind-96 case of `s9_sound`, `kind_spec`'s statement; SrcLink `step` append lemma
+  (`attrOnce` of the attribute text does not change when text is appended).
+* Tests: widen_probe.py +7 probes (4 Lean-valid lists accepted with Lean's output, 3 lists with two `reducible`
+  rejected by both); fuzz_syntax inserts the four forms as mutants (Lean's verdict decides).
+This is the only item of this branch that makes nano accept less; it is its own commit.

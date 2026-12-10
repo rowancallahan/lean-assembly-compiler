@@ -311,7 +311,8 @@ def mutate(rng, prog, ns):
                     "private private", "/-- d -/ /-! m -/", "@[noinline]", "@[simp]", "@[inline,]", "@[ inline , reducible ]",
                     "/-- -- x -/", "/-- -- x -/\n y -/", "/-- --/", "/--/ x -/", "/-! /- a -/ -- b -/\n c -/",
                     "/-- /--/ -/ -/", "/-- /-! q -/ -/", "/- /-- x -/ -/", "open Nat in", "open Nat -- c", "open Nat.Foo",
-                    "namespace A.B", "@[inline -- ]\n]", "@[x.y]", "@[simp, inline]", "@[ inline ]", "/-- \r\n-- x -/\n y -/"]))
+                    "namespace A.B", "@[inline -- ]\n]", "@[x.y]", "@[simp, inline]", "@[ inline ]", "/-- \r\n-- x -/\n y -/",
+                    "@[reducible, reducible]", "@[reducible , inline , reducible]", "@[inline, inline]", "@[inline, reducible, inline]"]))
         return "\n".join(text), "lean"
     if k < 0.35:   # break a match: drop the catch-all arm or add an arm after it (re-render from the AST)
         def walk(e):
