@@ -1,7 +1,7 @@
 /- Nano/Lexer: the lexer for the self-language S (Testing/notes/NANO_V2_CHECKPOINT.md, "S = self-language").
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
 ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
-[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline, CR before a newline.  A hex numeral `0x…`/`0X…` (s36: s34 checks, s35 values) is a number token too.  Any other character: output empty.
+[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline, CR before a newline.  A numeral with `_` separators or the prefix `0x`/`0X` (s36: its base; s34 checks, s35 values, both skip `_`) is a number token too.  Any other character: output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
 94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
@@ -137,28 +137,41 @@ def s33 (c : UInt64) : UInt64 :=
   if c < 48 then 16 else if c < 58 then c - 48 else if c < 65 then 16 else if c < 71 then c - 55
   else if c < 97 then 16 else if c < 103 then c - 87 else 16
 
--- hex digits from i to e with a value below 2^64 (accumulated from a): 1 (0: a non-digit, or too large)
-def s34 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, a => 0
-  | n + 1, x, i, e, a => if i < e then
-      if s33 (rd x i) == 16 then 0
-      else if 1152921504606846975 < a then 0
-      else s34 n x (i + 1) e (a * 16 + s33 (rd x i))
-    else 1
+-- the largest a with a * b + (b - 1) or a * b + s38 b below 2^64: (2^64 - 1) / b, and s38 b = (2^64 - 1) % b (b = 16 or 10)
+def s37 (b : UInt64) : UInt64 := if b == 16 then 1152921504606846975 else 1844674407370955161
 
--- the value of hex digits from i to e (accumulated from a)
-def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, a => a
-  | n + 1, x, i, e, a => if i < e then s35 n x (i + 1) e (a * 16 + s33 (rd x i)) else a
+def s38 (b : UInt64) : UInt64 := if b == 10 then 5 else b - 1
 
--- the word from p to e is a hex numeral `0x…` / `0X…`: 1
-def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
-  if rd x p == 48 then
-    if p + 2 < e then
-      if rd x (p + 1) == 120 then s34 (len' x) x (p + 2) e 0
-      else if rd x (p + 1) == 88 then s34 (len' x) x (p + 2) e 0
+-- a * b + d is below 2^64: 1 (d < b)
+def s39 (a d b : UInt64) : UInt64 :=
+  if s37 b < a then 0 else if a == s37 b then (if s38 b < d then 0 else 1) else 1
+
+-- base-b digits and `_` from i to e, a digit after each run of `_` and at the start (k = 1: a digit is needed), with a
+-- value below 2^64 (accumulated from a): 1 (0: another byte, a `_` at the end, or too large)
+def s34 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a, b, k => 0
+  | n + 1, x, i, e, a, b, k => if i < e then
+      if rd x i == 95 then s34 n x (i + 1) e a b 1
+      else if s33 (rd x i) < b then
+        if s39 a (s33 (rd x i)) b == 1 then s34 n x (i + 1) e (a * b + s33 (rd x i)) b 0 else 0
       else 0
-    else 0
+    else if k == 0 then 1 else 0
+
+-- the value of base-b digits from i to e, `_` skipped (accumulated from a)
+def s35 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a, b => a
+  | n + 1, x, i, e, a, b => if i < e then
+      if rd x i == 95 then s35 n x (i + 1) e a b else s35 n x (i + 1) e (a * b + s33 (rd x i)) b
+    else a
+
+-- the base of the digit-led word from p to e: 16 (`0x…` / `0X…`, digits from p + 2), 10; 0: not digit-led, or `0_…`
+def s36 (x : List UInt8) (p e : UInt64) : UInt64 :=
+  if s33 (rd x p) < 10 then
+    if rd x p == 48 then
+      if p + 1 < e then
+        if rd x (p + 1) == 120 then 16 else if rd x (p + 1) == 88 then 16 else if rd x (p + 1) == 95 then 0 else 10
+      else 10
+    else 10
   else 0
 
 def s7 : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
@@ -273,7 +286,10 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
     let k := s4 x p;
     if k == 0 then
       (let e := s1 (len' x) x p;
-       if s36 x p e == 1 then s9 n x e (s8 (s35 (len' x) x (p + 2) e 0) (q0 o 5)) else bnew)
+       let b := s36 x p e;
+       let q := if b == 10 then p else p + 2;
+       if b == 0 then bnew
+       else if s34 (len' x) x q e 0 b 1 == 1 then s9 n x e (s8 (s35 (len' x) x q e 0 b) (q0 o 5)) else bnew)
     else if k == 91 then o
     else if k == 90 then s9 n x (p + 1) o
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew

@@ -5,18 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex221 : lexAll (x221.length + 1) x221 = some w221 := by decide +kernel
-theorem tok221 : tokens w221 = some S221 := by decide +kernel
-theorem nl221 : x221.getLast? = some 10 := by decide +kernel
-theorem chk221 : chkDef (pDef F D221 T221) di221 d221 T222 = true := by decide +kernel
-theorem lex222 : lexAll (x222.length + 1) x222 = some w222 := by decide +kernel
-theorem tok222 : tokens w222 = some S222 := by decide +kernel
-theorem nl222 : x222.getLast? = some 10 := by decide +kernel
-theorem chk222 : chkDef (pDef F D222 T222) di222 d222 T223 = true := by decide +kernel
-theorem lex223 : lexAll (x223.length + 1) x223 = some w223 := by decide +kernel
-theorem tok223 : tokens w223 = some S223 := by decide +kernel
-theorem nl223 : x223.getLast? = some 10 := by decide +kernel
-theorem chk223 : chkDef (pDef F D223 T223) di223 d223 T224 = true := by decide +kernel
 theorem lex224 : lexAll (x224.length + 1) x224 = some w224 := by decide +kernel
 theorem tok224 : tokens w224 = some S224 := by decide +kernel
 theorem nl224 : x224.getLast? = some 10 := by decide +kernel
@@ -29,5 +17,17 @@ theorem lex226 : lexAll (x226.length + 1) x226 = some w226 := by decide +kernel
 theorem tok226 : tokens w226 = some S226 := by decide +kernel
 theorem nl226 : x226.getLast? = some 10 := by decide +kernel
 theorem chk226 : chkDef (pDef F D226 T226) di226 d226 T227 = true := by decide +kernel
+theorem lex227 : lexAll (x227.length + 1) x227 = some w227 := by decide +kernel
+theorem tok227 : tokens w227 = some S227 := by decide +kernel
+theorem nl227 : x227.getLast? = some 10 := by decide +kernel
+theorem chk227 : chkDef (pDef F D227 T227) di227 d227 T228 = true := by decide +kernel
+theorem lex228 : lexAll (x228.length + 1) x228 = some w228 := by decide +kernel
+theorem tok228 : tokens w228 = some S228 := by decide +kernel
+theorem nl228 : x228.getLast? = some 10 := by decide +kernel
+theorem chk228 : chkDef (pDef F D228 T228) di228 d228 T229 = true := by decide +kernel
+theorem lex229 : lexAll (x229.length + 1) x229 = some w229 := by decide +kernel
+theorem tok229 : tokens w229 = some S229 := by decide +kernel
+theorem nl229 : x229.getLast? = some 10 := by decide +kernel
+theorem chk229 : chkDef (pDef F D229 T229) di229 d229 T230 = true := by decide +kernel
 
 end SrcGen
