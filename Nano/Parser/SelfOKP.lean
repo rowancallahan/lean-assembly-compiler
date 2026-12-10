@@ -103,238 +103,92 @@ theorem mT {f cx tl ts nx e ty r nx'} (h : pAtom f cx tl ts nx = some (e, ty, r,
   ((p_all f).2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ h).1
 
 theorem sE_step (f : Nat) (hB : ∀ g ≤ f, SB g) (hE : ∀ g ≤ f, SE g) : SE (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pExpr at h
-  split at h
-  · cases h
-  · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      have m1 := mE hv
-      exact SM_let (hE _ (by omega) _ _ _ _ _ _ _ _ hv) ((hE _ (by omega) _ _ _ _ _ _ _ _ hb).anti (by omega)) m1
-    · cases h
-  · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      have m1 := mE hv
-      exact SM_let (hE _ (by omega) _ _ _ _ _ _ _ _ hv) ((hE _ (by omega) _ _ _ _ _ _ _ _ hb).anti (by omega)) m1
-    · cases h
-  · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · split at h
-      · obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
-            obtain ⟨ty', _, he⟩ := Option.map_eq_some_iff.1 h
-            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-            have m1 := mB ha; have m2 := mB hb; have m3 := mE ht
-            exact SM_ite (hB _ (by omega) _ _ _ _ _ _ _ _ _ ha)
-              ((hB _ (by omega) _ _ _ _ _ _ _ _ _ hb).anti m1)
-              ((hE _ (by omega) _ _ _ _ _ _ _ _ ht).anti (by omega))
-              ((hE _ (by omega) _ _ _ _ _ _ _ _ hel).anti (by omega))
-          · cases h
-        · cases h
-      · cases h
-    · cases h
-  · exact hB _ (by omega) _ _ _ _ _ _ _ _ _ h
+  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hE f (Nat.le_refl f))
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ nw nb
+    have m1 := mE hw
+    exact SM_let nw (nb.anti (by omega)) m1
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw _ _ nw nb
+    have m1 := mE hw
+    exact SM_let nw (nb.anti (by omega)) m1
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ ht _ _ na nb nt ne
+    have m1 := mB ha; have m2 := mB hb; have m3 := mE ht
+    exact SM_ite na (nb.anti m1) (nt.anti (by omega)) (ne.anti (by omega))
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
 
 theorem sB_step (f : Nat) (hA : ∀ g ≤ f, SA g) (hL : ∀ g ≤ f, SL g) : SB (f + 1) := by
-  intro cx tl minp ts nx e ty r nx' h
-  unfold pBin at h
-  obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-  have na := hA _ (by omega) _ _ _ _ _ _ _ _ ha
-  have m1 := mA ha
-  simp only at h
-  split at h
-  · split at h
-    · obtain ⟨⟨a', ta', r', nx''⟩, ha', h⟩ := Option.bind_eq_some_iff.1 h
-      exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h nx (mA ha') (hA _ (by omega) _ _ _ _ _ _ _ _ ha')
-    · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h nx m1 na
-  · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h nx m1 na
+  refine pBin_step { op := ?_, one := ?_ } (hA f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' _ _ na' nl; exact nl nx (mA ha') na'
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl; exact nl nx (mA ha) na
 
 theorem sL_step (f : Nat) (hB : ∀ g ≤ f, SB g) (hL : ∀ g ≤ f, SL g) : SL (f + 1) := by
-  intro cx minp a ta ts nx e ty r nx' h n0 hn0 na
-  unfold pLoop at h
-  split at h
-  · split at h
-    · split at h
-      · cases h; exact na
-      · split at h
-        · split at h
-          · split at h
-            · exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h n0 hn0 (SM_bin na (SM_const _ _ _))
-            · cases h
-          · obtain ⟨⟨b, tb, r', nx''⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · have m1 := mB hb
-              exact hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h n0 (by omega)
-                (SM_bin na ((hB _ (by omega) _ _ _ _ _ _ _ _ _ hb).anti hn0))
-            · cases h
-        · cases h
-    · cases h; exact na
-  · cases h; exact na
+  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  · intro cx minp a ta ts nx n0 _ na; exact na
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl n0 hn0 na
+    exact nl n0 hn0 (SM_bin na (SM_const _ _ _))
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
+    have m1 := mB hb
+    exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
 
 theorem sC_step (f : Nat) (hG : ∀ g ≤ f, SG g) : SC (f + 1) := by
-  intro cx n ts nx e ty r nx' h
-  unfold pCallDef at h
-  split at h
-  · rename_i id d hd
-    obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-    have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
-    exact SM_call hi (SML_dropInp (SML_map (hG _ (by omega) _ _ _ _ _ _ _ hg)))
-  · cases h
+  refine pCallDef_step { call := ?_ } (hG f (Nat.le_refl f))
+  intro cx n r nx id d as r1 nx1 hd _ ng
+  have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
+  exact SM_call hi (SML_dropInp (SML_map ng))
 
 theorem sG_step (f : Nat) (hT : ∀ g ≤ f, ST g) (hG : ∀ g ≤ f, SG g) : SG (f + 1) := by
-  intro cx ps ts nx as r nx' h
-  unfold pArgs at h
-  split at h
-  · cases h
-  · cases h; exact fun _ h => by simp at h
-  · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨as', r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -⟩ := he
-      have m1 := mT ha
-      intro x hx
-      rcases List.mem_cons.1 hx with rfl | hx
-      · exact hT _ (by omega) _ _ _ _ _ _ _ _ ha
-      · exact (hG _ (by omega) _ _ _ _ _ _ _ hg x hx).anti m1
-    · cases h
+  refine pArgs_step { nil := ?_, cons := ?_ } (hT f (Nat.le_refl f)) (hG f (Nat.le_refl f))
+  · intro cx ts nx; exact fun _ h => by simp at h
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 ha _ _ na ng
+    have m1 := mT ha
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact na
+    · exact (ng x hx).anti m1
 
 theorem sA_step (f : Nat) (hT : ∀ g ≤ f, ST g) (hG : ∀ g ≤ f, SG g) (hC : ∀ g ≤ f, SC g) : SA (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pApp at h
-  split at h
-  · cases h
-  · split at h
-    · obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      exact SM_prim (SML_dropInp (SML_map (hG _ (by omega) _ _ _ _ _ _ _ hg)))
-    · exact hT _ (by omega) _ _ _ _ _ _ _ _ h
-  · split at h
-    · exact hT _ (by omega) _ _ _ _ _ _ _ _ h
-    · split at h
-      · rename_i sn sps hself
-        split at h
-        · split at h
-          · split at h
-            · split at h
-              · obtain ⟨⟨as, r2, nx2⟩, hg, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -, -, -⟩ := h
-                  exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map (hG _ (by omega) _ _ _ _ _ _ _ hg))))
-              · cases h
-            · cases h
-          · -- G5: a non-tail self-call
-            split at h
-            · split at h
-              · obtain ⟨⟨as, r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-                simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-                exact SM_self (by simp [hself]) (SML_dropInp (SML_map (hG _ (by omega) _ _ _ _ _ _ _ hg)))
-              · cases h
-            · cases h
-        · exact hC _ (by omega) _ _ _ _ _ _ _ _ h
-      · exact hC _ (by omega) _ _ _ _ _ _ _ _ h
-  · exact hT _ (by omega) _ _ _ _ _ _ _ _ h
+  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } (hT f (Nat.le_refl f))
+    (hG f (Nat.le_refl f)) (hC f (Nat.le_refl f))
+  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+    exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map ng)))
+  · -- G5: a non-tail self-call
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ ng
+    exact SM_self (by simp [hself]) (SML_dropInp (SML_map ng))
+  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
 
 theorem sU_step (f : Nat) (hE : ∀ g ≤ f, SE g) (hU : ∀ g ≤ f, SU g) : SU (f + 1) := by
-  intro cx ts nx e sh r nx' h
-  unfold pTup at h
-  split at h
-  · cases h
-  · obtain ⟨⟨e1, t, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    have n1 := hE _ (by omega) _ _ _ _ _ _ _ _ he1
-    have m1 := mE he1
-    simp only at h
-    split at h
-    · cases h; exact n1
-    · obtain ⟨⟨rest, sr, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-      refine SM_pair fun x hx => ?_
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
-      rcases hx with rfl | rfl
-      · exact n1
-      · exact (hU _ (by omega) _ _ _ _ _ _ _ hr).anti (by omega)
-    · cases h
-  · cases h
+  refine pTup_step { last := ?_, more := ?_ } (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 he _ _ n1 n2
+    have m1 := mE he
+    refine SM_pair fun x hx => ?_
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl
+    · exact n1
+    · exact n2.anti (by omega)
 
 theorem sT_step (f : Nat) (hE : ∀ g ≤ f, SE g) (hU : ∀ g ≤ f, SU g) : ST (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pAtom at h
-  split at h
-  · cases h
-  · cases h; exact SM_const _ _ _
-  · cases h; exact SM_prim (fun _ h => by simp at h)
-  · cases h; exact SM_prim (fun _ h => by simp at h)
-  · split at h
-    · cases h; exact SM_loc _ _ _ _
-    · cases h; exact SM_loc _ _ _ _
-    · cases h
-    · split at h
-      · rename_i id d hd
-        split at h
-        · cases h
-          exact SM_call (List.getElem?_eq_some_iff.1 (findDef_get hd)).1 (fun _ h => by simp at h)
-        · cases h
-      · cases h
-  · obtain ⟨⟨e1, t, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    have m1 := mE he1
-    simp only at h
-    split at h
-    · cases h; exact hE _ (by omega) _ _ _ _ _ _ _ _ he1
-    · obtain ⟨⟨e2, t2, r2, nx2⟩, he2, h⟩ := Option.bind_eq_some_iff.1 h
-      have m2 := mE he2
-      simp only at h
-      split at h
-      · obtain ⟨⟨tl', st, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, -, -⟩ := he
-        refine SM_pair fun x hx => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
-        rcases hx with rfl | rfl
-        · exact hE _ (by omega) _ _ _ _ _ _ _ _ he2
-        · exact (hU _ (by omega) _ _ _ _ _ _ _ hr).anti (by omega)
-      · cases h
-    · cases h
-  · cases h
+  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ }
+    (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  · intros; exact SM_const _ _ _
+  · intros; exact SM_prim (fun _ h => by simp at h)
+  · intros; exact SM_prim (fun _ h => by simp at h)
+  · intros; exact SM_loc _ _ _ _
+  · intros; exact SM_loc _ _ _ _
+  · intro cx tl n r nx id d _ hd _
+    exact SM_call (List.getElem?_eq_some_iff.1 (findDef_get hd)).1 (fun _ h => by simp at h)
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ he1 _ _ _ n1 n3
+    have m2 := mE he1
+    refine SM_pair fun x hx => ?_
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl
+    · exact n1
+    · exact n3.anti (by omega)
 
-theorem s_all : ∀ f, ∀ g ≤ f, SE g ∧ SB g ∧ SL g ∧ SA g ∧ SC g ∧ SG g ∧ ST g ∧ SU g := by
-  have base : SE 0 ∧ SB 0 ∧ SL 0 ∧ SA 0 ∧ SC 0 ∧ SG 0 ∧ ST 0 ∧ SU 0 := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro _ _ _ _ _ _ _ _ h; simp [pExpr] at h
-    · intro _ _ _ _ _ _ _ _ _ h; simp [pBin] at h
-    · intro _ _ _ _ _ _ _ _ _ _ h; simp [pLoop] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pApp] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pCallDef] at h
-    · intro _ _ _ _ _ _ _ h; simp [pArgs] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pAtom] at h
-    · intro _ _ _ _ _ _ _ h; simp [pTup] at h
-  intro f
-  induction f with
-  | zero => intro g hg; rw [Nat.le_zero.1 hg]; exact base
-  | succ f ih =>
-    intro g hg
-    rcases Nat.lt_or_eq_of_le hg with hg | rfl
-    · exact ih g (by omega)
-    · have pE := fun g h => (ih g h).1; have pB := fun g h => (ih g h).2.1; have pL := fun g h => (ih g h).2.2.1
-      have pA := fun g h => (ih g h).2.2.2.1; have pC := fun g h => (ih g h).2.2.2.2.1
-      have pG := fun g h => (ih g h).2.2.2.2.2.1; have pT := fun g h => (ih g h).2.2.2.2.2.2.1
-      have pU := fun g h => (ih g h).2.2.2.2.2.2.2
-      exact ⟨sE_step f pB pE, sB_step f pA pL, sL_step f pB pL, sA_step f pT pG pC, sC_step f pG, sG_step f pT pG,
-        sT_step f pE pU, sU_step f pE pU⟩
+theorem s_all : ∀ f, ∀ g ≤ f, SE g ∧ SB g ∧ SL g ∧ SA g ∧ SC g ∧ SG g ∧ ST g ∧ SU g :=
+  p_fuel_le sE_step sB_step sL_step sA_step sC_step sG_step sT_step sU_step
 
 theorem pExpr_sm {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) : SM cx nx e :=
   (s_all f f (Nat.le_refl _)).1 _ _ _ _ _ _ _ _ h

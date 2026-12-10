@@ -2,7 +2,7 @@
 `ser_len : ParsesProgram ts p → (serialize p).length ≤ 4 * ts.length + 1`.  Every expression node costs at most 3 words
 per consumed token; a def header + terminator costs 8 words for at least 2 tokens.  Widths and slot numbers are NOT
 bounded by the parser (nested pair lets double widths); only the word count is. -/
-import Nano.Parser.ParSpec
+import Nano.Parser.ParInduct
 namespace ParSerLen
 open ParSpec
 
@@ -38,117 +38,39 @@ def QT (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = som
 def QU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → L e + 3 * r.length ≤ 3 * ts.length
 
 theorem qE_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hE : ∀ g ≤ f, QE g) : QE (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pExpr at h
-  split at h
-  · cases h
-  · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    have nv := hE _ (by omega) _ _ _ _ _ _ _ _ hv
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-      have nb := hE _ (by omega) _ _ _ _ _ _ _ _ hb
-      simp only [L, Nd.ser, List.length_cons, List.length_append, List.length_cons] at nv nb ⊢; omega
-    · cases h
-  · obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    have nv := hE _ (by omega) _ _ _ _ _ _ _ _ hv
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-      have nb := hE _ (by omega) _ _ _ _ _ _ _ _ hb
-      simp only [L, Nd.ser, List.length_cons, List.length_append] at nv nb ⊢; omega
-    · cases h
-  · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    have na := hB _ (by omega) _ _ _ _ _ _ _ _ _ ha
-    simp only at h
-    split at h
-    · split at h
-      · obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        have nb := hB _ (by omega) _ _ _ _ _ _ _ _ _ hb
-        simp only at h
-        split at h
-        · obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          have nt := hE _ (by omega) _ _ _ _ _ _ _ _ ht
-          simp only at h
-          split at h
-          · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
-            have ne := hE _ (by omega) _ _ _ _ _ _ _ _ hel
-            obtain ⟨ty', _, he⟩ := Option.map_eq_some_iff.1 h
-            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-            simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
-          · cases h
-        · cases h
-      · cases h
-    · cases h
-  · exact hB _ (by omega) _ _ _ _ _ _ _ _ _ h
+  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hE f (Nat.le_refl f))
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb
+    simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
+    simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
 
 theorem qB_step (f : Nat) (hA : ∀ g ≤ f, QA g) (hL : ∀ g ≤ f, QL g) : QB (f + 1) := by
-  intro cx tl minp ts nx e ty r nx' h
-  unfold pBin at h
-  obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-  have na := hA _ (by omega) _ _ _ _ _ _ _ _ ha
-  simp only at h
-  split at h
-  · split at h
-    · obtain ⟨⟨a', ta', r', nx''⟩, ha', h⟩ := Option.bind_eq_some_iff.1 h
-      have := hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h
-      have := hA _ (by omega) _ _ _ _ _ _ _ _ ha'; simp only at *; omega
-    · have := hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h; omega
-  · have := hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h; omega
+  refine pBin_step { op := ?_, one := ?_ } (hA f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; omega
 
 theorem qL_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hL : ∀ g ≤ f, QL g) : QL (f + 1) := by
-  intro cx minp a ta ts nx e ty r nx' h
-  unfold pLoop at h
-  split at h
-  · split at h
-    · split at h
-      · cases h; omega
-      · split at h
-        · split at h
-          · split at h
-            · have := hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h
-              simp only [L, Nd.ser, List.length_cons, List.length_append, List.length_nil] at this ⊢; omega
-            · cases h
-          · obtain ⟨⟨b, tb, r', nx''⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-            have nb := hB _ (by omega) _ _ _ _ _ _ _ _ _ hb
-            simp only at h
-            split at h
-            · have := hL _ (by omega) _ _ _ _ _ _ _ _ _ _ h
-              simp only [L, Nd.ser, List.length_cons, List.length_append] at this nb ⊢; omega
-            · cases h
-        · cases h
-    · cases h; omega
-  · cases h; omega
+  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  · intro cx minp a ta ts nx; omega
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl
+    simp only [L, Nd.ser, List.length_cons, List.length_append, List.length_nil] at nl ⊢; omega
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
+    simp only [L, Nd.ser, List.length_cons, List.length_append] at nl nb ⊢; omega
 
 theorem qC_step (f : Nat) (hG : ∀ g ≤ f, QG g) : QC (f + 1) := by
-  intro cx n ts nx e ty r nx' h
-  unfold pCallDef at h
-  split at h
-  · rename_i id d _
-    obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-    have := hG _ (by omega) _ _ _ _ _ _ _ hg
-    have := serL_dropInp d.params (as.map (·.1))
-    simp only [L, Nd.ser, List.length_cons]; omega
-  · cases h
+  refine pCallDef_step { call := ?_ } (hG f (Nat.le_refl f))
+  intro cx n r nx id d as r1 nx1 _ _ ng
+  have := serL_dropInp d.params (as.map (·.1))
+  simp only [L, Nd.ser, List.length_cons]; omega
 
 theorem qG_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) : QG (f + 1) := by
-  intro cx ps ts nx as r nx' h
-  unfold pArgs at h
-  split at h
-  · cases h
-  · cases h; simp [serL]
-  · obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    have na := hT _ (by omega) _ _ _ _ _ _ _ _ ha
-    simp only at h
-    split at h
-    · obtain ⟨⟨as', r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, -⟩ := he
-      have ng := hG _ (by omega) _ _ _ _ _ _ _ hg
-      simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
-    · cases h
+  refine pArgs_step { nil := ?_, cons := ?_ } (hT f (Nat.le_refl f)) (hG f (Nat.le_refl f))
+  · intro cx ts nx; simp [serL]
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+    simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
 
 /-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
 theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b ≤ 3 * c) :
@@ -156,116 +78,36 @@ theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length
   have := serL_dropInp ps xs; simp only [List.length_nil]; omega
 
 theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC : ∀ g ≤ f, QC g) : QA (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pApp at h
-  split at h
-  · cases h
-  · split at h
-    · rename_i pid ps rs hps
-      obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-      have := hG _ (by omega) _ _ _ _ _ _ _ hg
-      have := serL_dropInp ps (as.map (·.1))
-      simp only [L, Nd.ser, List.length_cons] at *; omega
-    · have := hT _ (by omega) _ _ _ _ _ _ _ _ h; simp only [List.length_cons] at *; omega
-  · repeat' (first | (cases h; done) | split at h)
-    all_goals first
-      | (have := hT _ (by omega) _ _ _ _ _ _ _ _ h; simp only [List.length_cons] at *; omega)
-      | (have := hC _ (by omega) _ _ _ _ _ _ _ _ h; simp only [List.length_cons] at *; omega)
-      | (obtain ⟨⟨as, r2, nx2⟩, hg, h⟩ := Option.bind_eq_some_iff.1 h
-         have ng := hG _ (by omega) _ _ _ _ _ _ _ hg
-         simp only at h
-         split at h
-         · cases h
-         · cases h
-           have key : ∀ ps, L (.cont (mkPairFlat (dropInp ps (as.map (·.1))))) ≤ 3 + (serL (as.map (·.1))).length :=
-             fun ps => by
-               have := L_mkPairFlat (dropInp ps (as.map (·.1))); have := serL_dropInp ps (as.map (·.1))
-               simp only [L, Nd.ser, List.length_cons] at *; omega
-           refine Nat.le_trans (Nat.add_le_add_right (key _) _) ?_
-           simp only [List.length_cons] at *; omega)
-      | (obtain ⟨⟨as, r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-         simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-         have ng := hG _ (by omega) _ _ _ _ _ _ _ hg
-         simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
-         exact g5_bound _ _ _ _ ng)
-  · have := hT _ (by omega) _ _ _ _ _ _ _ _ h; omega
+  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } (hT f (Nat.le_refl f))
+    (hG f (Nat.le_refl f)) (hC f (Nat.le_refl f))
+  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
+    have := serL_dropInp ps (as.map (·.1))
+    simp only [L, Nd.ser, List.length_cons] at *; omega
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+    have := L_mkPairFlat (dropInp sps (as.map (·.1))); have := serL_dropInp sps (as.map (·.1))
+    simp only [L, Nd.ser, List.length_cons] at *; omega
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+    simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
+    exact g5_bound _ _ _ _ ng
+  · intro cx tl n r nx e ty r' nx' _ _ nc; simp only [List.length_cons] at *; omega
 
 theorem qU_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QU (f + 1) := by
-  intro cx ts nx e sh r nx' h
-  unfold pTup at h
-  split at h
-  · cases h
-  · obtain ⟨⟨e1, t, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    have n1 := hE _ (by omega) _ _ _ _ _ _ _ _ he1
-    simp only at h
-    split at h
-    · cases h; simp only [List.length_cons] at *; omega
-    · obtain ⟨⟨rest, sr, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-      have n2 := hU _ (by omega) _ _ _ _ _ _ _ hr
-      simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
-    · cases h
-  · cases h
+  refine pTup_step { last := ?_, more := ?_ } (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  · intro cx r nx e t r2 nx1 s _ _ n1; simp only [List.length_cons] at *; omega
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
+    simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
 
 theorem qT_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QT (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pAtom at h
-  split at h
-  · cases h
-  · cases h; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega
-  · cases h; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega
-  · cases h; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega
-  · split at h
-    · cases h; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega
-    · cases h; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega
-    · cases h
-    · split at h
-      · split at h
-        · cases h; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega
-        · cases h
-      · cases h
-  · obtain ⟨⟨e1, t, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    have n1 := hE _ (by omega) _ _ _ _ _ _ _ _ he1
-    simp only at h
-    split at h
-    · cases h; simp only [List.length_cons] at *; omega
-    · obtain ⟨⟨e2, t2, r2, nx2⟩, he2, h⟩ := Option.bind_eq_some_iff.1 h
-      have n2 := hE _ (by omega) _ _ _ _ _ _ _ _ he2
-      simp only at h
-      split at h
-      · obtain ⟨⟨tl', st, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -, rfl, -⟩ := he
-        have n3 := hU _ (by omega) _ _ _ _ _ _ _ hr
-        simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
-      · cases h
-    · cases h
-  · cases h
+  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ }
+    (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  iterate 6 (intros; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega)
+  · intro cx tl r nx e t r2 nx1 _ n1; simp only [List.length_cons] at *; omega
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ n0 n1 n3
+    simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
 
-theorem q_all : ∀ f, ∀ g ≤ f, QE g ∧ QB g ∧ QL g ∧ QA g ∧ QC g ∧ QG g ∧ QT g ∧ QU g := by
-  have base : QE 0 ∧ QB 0 ∧ QL 0 ∧ QA 0 ∧ QC 0 ∧ QG 0 ∧ QT 0 ∧ QU 0 := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro _ _ _ _ _ _ _ _ h; simp [pExpr] at h
-    · intro _ _ _ _ _ _ _ _ _ h; simp [pBin] at h
-    · intro _ _ _ _ _ _ _ _ _ _ h; simp [pLoop] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pApp] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pCallDef] at h
-    · intro _ _ _ _ _ _ _ h; simp [pArgs] at h
-    · intro _ _ _ _ _ _ _ _ h; simp [pAtom] at h
-    · intro _ _ _ _ _ _ _ h; simp [pTup] at h
-  intro f
-  induction f with
-  | zero => intro g hg; rw [Nat.le_zero.1 hg]; exact base
-  | succ f ih =>
-    intro g hg
-    rcases Nat.lt_or_eq_of_le hg with hg | rfl
-    · exact ih g (by omega)
-    · have pE := fun g h => (ih g h).1; have pB := fun g h => (ih g h).2.1; have pL := fun g h => (ih g h).2.2.1
-      have pA := fun g h => (ih g h).2.2.2.1; have pC := fun g h => (ih g h).2.2.2.2.1
-      have pG := fun g h => (ih g h).2.2.2.2.2.1; have pT := fun g h => (ih g h).2.2.2.2.2.2.1
-      have pU := fun g h => (ih g h).2.2.2.2.2.2.2
-      exact ⟨qE_step f pB pE, qB_step f pA pL, qL_step f pB pL, qA_step f pT pG pC, qC_step f pG, qG_step f pT pG,
-        qT_step f pE pU, qU_step f pE pU⟩
+theorem q_all : ∀ f, ∀ g ≤ f, QE g ∧ QB g ∧ QL g ∧ QA g ∧ QC g ∧ QG g ∧ QT g ∧ QU g :=
+  p_fuel_le qE_step qB_step qL_step qA_step qC_step qG_step qT_step qU_step
 
 theorem pExpr_len {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) :
     L e + 3 * r.length ≤ 3 * ts.length :=
