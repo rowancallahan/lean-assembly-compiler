@@ -63,8 +63,85 @@ abbrev HB (e T : Expr) : Prop := HasTy tabB NanoLDen.eqs [] e T
 
 theorem tyB {e T : Expr} (h : infer tabB NanoLDen.eqs [] 40 e = some T) : HB e T := infer_sound 40 _ _ h
 
-/-- a typing by inference, run after the other arguments are known -/
-macro "tyb" : term => `(by exact tyB rfl)
+/-! ## typing by shape
+One lemma per head, proved once from the table entry; `tyb` composes them, so no use runs `infer` (which the
+elaborator evaluated by `rfl` at ~3 s per use). `tyB rfl` stays as the last alternative for a shape without a lemma. -/
+theorem tyNat : HB natC (.sort L1) := tyB rfl
+theorem tyZero : HB (.const natZeroName []) natC := tyB rfl
+
+/-- a heterogeneous binary class method at `Nat`: `@C.f Nat Nat Nat I a b` -/
+theorem tyBinN {f C : Name} {I a b : Expr} (hf : tabB f = some (hHead C))
+    (hI : HB I (Engine.apps (.const C [.zero, .zero, .zero]) [natC, natC, natC])) (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const f [.zero, .zero, .zero]) [natC, natC, natC, I, a, b]) natC :=
+  .head (h := hHead C) hf rfl
+    (.cons tyNat (.cons tyNat (.cons (.conv tyNat (List.mem_singleton.mpr rfl)) (.cons hI (.cons ha (.cons hb .nil))))))
+
+/-- its instance `@i Nat k : C Nat Nat Nat` -/
+theorem tyInstN {i K C k : Name} (hi : tabB i = some (iHead K C))
+    (hk : tabB k = some ⟨[], [], .app (.const K [.zero]) natC⟩) :
+    HB (Engine.apps (.const i [.zero]) [natC, .const k []]) (Engine.apps (.const C [.zero, .zero, .zero]) [natC, natC, natC]) :=
+  .head (h := iHead K C) (as := [natC, .const k []]) hi rfl (.cons tyNat (.cons (.head (as := []) hk rfl .nil) .nil))
+
+theorem tyInstAdd : HB (Engine.apps (.const (nm "instHAdd") [.zero]) [natC, .const (nm "instAddNat") []])
+    (Engine.apps (.const (nm "HAdd") [.zero, .zero, .zero]) [natC, natC, natC]) :=
+  tyInstN (K := nm "Add") (by decide +kernel) (by decide +kernel)
+theorem tyInstMul : HB (Engine.apps (.const (nm "instHMul") [.zero]) [natC, .const (nm "instMulNat") []])
+    (Engine.apps (.const (nm "HMul") [.zero, .zero, .zero]) [natC, natC, natC]) :=
+  tyInstN (K := nm "Mul") (by decide +kernel) (by decide +kernel)
+theorem tyInstMod : HB (Engine.apps (.const (nm "instHMod") [.zero]) [natC, .const (nm2 "Nat" "instMod") []])
+    (Engine.apps (.const (nm "HMod") [.zero, .zero, .zero]) [natC, natC, natC]) :=
+  tyInstN (K := nm "Mod") (by decide +kernel) (by decide +kernel)
+theorem tyInstDiv : HB (Engine.apps (.const (nm "instHDiv") [.zero]) [natC, .const (nm2 "Nat" "instDiv") []])
+    (Engine.apps (.const (nm "HDiv") [.zero, .zero, .zero]) [natC, natC, natC]) :=
+  tyInstN (K := nm "Div") (by decide +kernel) (by decide +kernel)
+
+theorem tyAdd {a b : Expr} (ha : HB a natC) (hb : HB b natC) : HB (natAddC a b) natC :=
+  tyBinN (C := nm "HAdd") (by decide +kernel) tyInstAdd ha hb
+theorem tyMul {a b : Expr} (ha : HB a natC) (hb : HB b natC) : HB (natMulC a b) natC :=
+  tyBinN (C := nm "HMul") (by decide +kernel) tyInstMul ha hb
+theorem tyMod {a b : Expr} (ha : HB a natC) (hb : HB b natC) : HB (natModC a b) natC :=
+  tyBinN (C := nm "HMod") (by decide +kernel) tyInstMod ha hb
+theorem tyDivN {a b : Expr} (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const (nm2 "HDiv" "hDiv") [.zero, .zero, .zero])
+      [natC, natC, natC, Engine.apps (.const (nm "instHDiv") [.zero]) [natC, .const (nm2 "Nat" "instDiv") []], a, b]) natC :=
+  tyBinN (C := nm "HDiv") (by decide +kernel) tyInstDiv ha hb
+
+/-- a plain binary `Nat` function (`Nat.land`, ...) -/
+theorem tyNat2 {f : Name} {a b : Expr} (hf : tabB f = some nat2) (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const f []) [a, b]) natC := .head (h := nat2) hf rfl (.cons ha (.cons hb .nil))
+theorem tyLand {a b : Expr} (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const (nm2 "Nat" "land") []) [a, b]) natC := tyNat2 (by decide +kernel) ha hb
+theorem tyLor {a b : Expr} (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const (nm2 "Nat" "lor") []) [a, b]) natC := tyNat2 (by decide +kernel) ha hb
+theorem tyXor {a b : Expr} (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const (nm2 "Nat" "xor") []) [a, b]) natC := tyNat2 (by decide +kernel) ha hb
+theorem tyShl {a b : Expr} (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const (nm2 "Nat" "shiftLeft") []) [a, b]) natC := tyNat2 (by decide +kernel) ha hb
+theorem tyShr {a b : Expr} (ha : HB a natC) (hb : HB b natC) :
+    HB (Engine.apps (.const (nm2 "Nat" "shiftRight") []) [a, b]) natC := tyNat2 (by decide +kernel) ha hb
+
+theorem tySuc {a : Expr} (ha : HB a natC) : HB (.app succC a) natC :=
+  .head (n := natSuccName) (us := []) (h := succHead) (as := [a]) (by decide +kernel) rfl (.cons ha .nil)
+theorem tyOfN {a : Expr} (ha : HB a natC) : HB (ofNatNatC a) natC :=
+  .head (n := nm2 "OfNat" "ofNat") (us := [.zero]) (as := [natC, a, .app (.const (nm "instOfNatNat") []) a])
+    (tabB_ext _ _ rfl) rfl
+    (.cons tyNat (.cons ha (.cons (.head (n := nm "instOfNatNat") (us := []) (as := [a]) (tabB_ext _ _ rfl) rfl
+      (.cons ha .nil)) .nil)))
+
+/-- the shape lemmas, composed along the term -/
+syntax "tyb_tac" : tactic
+macro_rules
+  | `(tactic| tyb_tac) => `(tactic| first
+    | exact HasTy.lit | exact tyNat | exact tyZero
+    | exact tyInstAdd | exact tyInstMul | exact tyInstMod | exact tyInstDiv
+    | (refine tySuc ?_; tyb_tac) | (refine tyOfN ?_; tyb_tac)
+    | (refine tyAdd ?_ ?_ <;> tyb_tac) | (refine tyMul ?_ ?_ <;> tyb_tac) | (refine tyMod ?_ ?_ <;> tyb_tac)
+    | (refine tyDivN ?_ ?_ <;> tyb_tac) | (refine tyLand ?_ ?_ <;> tyb_tac) | (refine tyLor ?_ ?_ <;> tyb_tac)
+    | (refine tyXor ?_ ?_ <;> tyb_tac) | (refine tyShl ?_ ?_ <;> tyb_tac) | (refine tyShr ?_ ?_ <;> tyb_tac)
+    | exact tyB rfl)
+
+/-- a typing by the shape lemmas, run after the other arguments are known -/
+macro "tyb" : term => `(by tyb_tac)
 
 /-! ## terms -/
 def two : Expr := ofNatNatC (litC 2)
