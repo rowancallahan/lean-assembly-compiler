@@ -10,7 +10,7 @@
 | `OwnStage.lean` | `own_stage`: o41 accepts ⇒ `Linear` |
 
 ## Role
-Between `Nano/Parser` (AST) and `Nano/Codegen`; passes the AST through or rejects. Guarantees Codegen/Run may treat buffer updates as in-place (the machine proofs assume `Linear`). Notes: `Testing/notes/NANO_V2_OWN.md`.
+Between `Nano/Parser` (AST) and `Nano/Codegen`; passes the AST through or rejects. Guarantees Codegen/Run may treat buffer updates as in-place (the machine proofs assume `Linear`). Notes: `Testing/notes/archive/NANO_V2_OWN.md`.
 
 ## Decisions
 Checks a spec relation rather than a type system, so soundness is one theorem (`o41_sound`, via `own_stage`).

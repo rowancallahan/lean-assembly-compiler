@@ -1,3 +1,5 @@
+> The probe files listed below are not in the tree (the folder holds only this README; they depended on the removed `Legacy/`, Testing/notes/ARCHIVE.md).
+
 # Front-end probes for the self-hosting of `genR` / `nanoElab` (NOT part of the lake build; each file is one `frontx_compile`)
 Run: `lake env lean Testing/nano/probes/<file>.lean` from the repo root (3-30 min each).
 * `asm_7clauses_ok.lean`: the 10-op assembler (every `if`-chain macro has at most 7 clauses): accepted.

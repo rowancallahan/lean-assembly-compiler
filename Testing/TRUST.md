@@ -33,7 +33,7 @@ It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `P
 All proofs, incl. `joint_close` / `nano_close`.
 
 ## Empirical Denotes spot-check
-`denotes_real/spotcheck/spotcheck.sh`: 200 `theorem t_i : a op b = c := rfl` on UInt64 (ops + - * &&& ||| ^^^ / % <<< >>>; c computed in Python
+`denotes_real/spotcheck/spotcheck.sh` (not in the tree at green afd07e0a; recorded result only): 200 `theorem t_i : a op b = c := rfl` on UInt64 (ops + - * &&& ||| ^^^ / % <<< >>>; c computed in Python
 with Lean semantics, not from nano runs) exported with leanexport: con-leche accepts all; 5 wrong variants (RHS literal patched +1) are each rejected (type mismatch).
 
 ## Set theory
@@ -58,7 +58,7 @@ formula copied verbatim and run with `#eval`, Lean 4.34.1):
 
 **Policy (owner, 2026-12-02; supersedes the A4 decision (a)).** ARM is proved against the DeepMind model only; RISC-V
 against Sail RV. Sail ARM is no longer a required target. Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0).
-After that commit the Sail ARM proof files (Main/JointCloseSail.lean, Arm/proofs, Arm/sail) stay in-tree, outside the
+**Update 2026-12-10: the Sail ARM files named here (Main/JointCloseSail.lean, Arm/proofs, Arm/sail, Arm/model) were REMOVED from the tree in consolidation; recover them as listed in Testing/notes/ARCHIVE.md. The sentence below is the 2026-12-02 state.** After that commit the Sail ARM proof files stayed in-tree, outside the
 required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Division on ARM is proved on DeepMind:
 `A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`), rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10; the native
 compiler `compileNano` translates J ops 9/10 to 4-word blocks (`ArmNat.n_div`/`n_rem`) (branch
@@ -128,7 +128,7 @@ component. Only the component `"0"` of a `_private.…` name becomes `Name.num _
 than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
 other numeric component occurs in the emitted names).
 
-## Final theorem, in words (REVIEWER's draft, Testing/notes/REVIEW.md §D @78502c9)
+## Final theorem, in words (REVIEWER's draft, `Testing/notes/REVIEW.md` §D @78502c9; the file is not on green, see Testing/notes/ARCHIVE.md "Branch-only work")
 > **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
 > Let `o` be a program table (name, type, value per def) such that
 > 1. `chkD o`: nano's reference front end, run on the canonical text `decText o`, yields `o` again;
@@ -161,3 +161,6 @@ other numeric component occurs in the emitted names).
 - Compile con-leche with nano and check our own proofs with it (bootstrap / self-hosted proof check); for now the con-leche binary runs ONCE on the fixed prelude, never per program.
 - nanoda and other independent checkers (the toolchain bundles `nanoda_bin`, `lean4lean`, not yet run).
 - Re-run this table at the end.
+
+## x86-64 (opt-in; added 2026-12-10)
+`JointCloseX86.nano_theorem_x86` (Main/JointCloseX86.lean, built by Main/lakefile-x86.toml, `X86=1` gate) is the headline on Kraken's x86-64 model. It is NOT frozen and NOT part of `Spec/`: the machine `x86K` and its decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, pending owner Spec review. What a reader must trust for it: Testing/notes/TRUST_READ.md, section "x86-64 (Kraken)"; status and checks: Testing/notes/X86_STATUS.md.
