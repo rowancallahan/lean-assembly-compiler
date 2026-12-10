@@ -224,6 +224,86 @@ def tmL (K : SC) : List Nd → Nat → List J
   | c :: cs, h => tm K c h ++ tmL K cs (h + lnV K c)
 end
 
+/-! ## the IF head as data -/
+
+/-- **the head of an IF** (STRUCTURE_SURVEY_1 S2): the comparison-table row of Gen's branch and the two operand nodes Gen
+compiles. The signed IF (`sigS`, A2') has the head `⟨3, loc s 1, loc s' 1⟩`, every other IF `⟨c, a, b⟩`; a comparison
+with its own table row needs no pattern and is the second form. -/
+structure IfHd where
+  cmp : Nat
+  a : Nd
+  b : Nd
+
+def ifHdOf (c : Nat) (a b : Nd) : IfHd :=
+  match sigS c a b with
+  | some (s, s') => ⟨3, .loc s 1, .loc s' 1⟩
+  | none => ⟨c, a, b⟩
+
+theorem ifHdOf_some {c : Nat} {a b : Nd} {s s' : Nat} (h : sigS c a b = some (s, s')) :
+    ifHdOf c a b = ⟨3, .loc s 1, .loc s' 1⟩ := by simp [ifHdOf, h]
+theorem ifHdOf_none {c : Nat} {a b : Nd} (h : sigS c a b = none) : ifHdOf c a b = ⟨c, a, b⟩ := by simp [ifHdOf, h]
+
+/-- a head is a plain IF: no pattern is left in it -/
+theorem ifHdOf_plain (c : Nat) (a b : Nd) : sigS (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b = none := by
+  cases h : sigS c a b with
+  | none => rw [ifHdOf_none h]; exact h
+  | some q => obtain ⟨s, s'⟩ := q; rw [ifHdOf_some h]; rfl
+
+/-- **semantics, template and length of an IF read only its head** (one lemma per function; the node lemmas of a
+stage use these instead of splitting on `sigS`) -/
+theorem sv_ite (K : SC) (c : Nat) (a b t e : Nd) : sv K (.ite c a b t e) =
+    ifS (ifHdOf c a b).cmp (pairS 1 (sv K (ifHdOf c a b).a) (sv K (ifHdOf c a b).b)) (sv K t) (sv K e) := by
+  cases h : sigS c a b with
+  | none => simp [sv, h, ifHdOf_none h]
+  | some q => obtain ⟨s, s'⟩ := q; simp [sv, h, ifHdOf_some h]
+theorem st_ite (K : SC) (c : Nat) (a b t e : Nd) : st K (.ite c a b t e) =
+    ifTS (ifHdOf c a b).cmp (pairS 1 (sv K (ifHdOf c a b).a) (sv K (ifHdOf c a b).b)) (st K t) (st K e) := by
+  cases h : sigS c a b with
+  | none => simp [st, h, ifHdOf_none h]
+  | some q => obtain ⟨s, s'⟩ := q; simp [st, sv, h, ifHdOf_some h]
+theorem lnV_ite (K : SC) (c : Nat) (a b t e : Nd) : lnV K (.ite c a b t e) =
+    lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnV K t + lnV K e := by
+  cases h : sigS c a b with
+  | none => simp [lnV, sigLen, h, ifHdOf_none h]
+  | some q => obtain ⟨s, s'⟩ := q; simp [lnV, sigLen, h, ifHdOf_some h]
+theorem lnT_ite (K : SC) (c : Nat) (a b t e : Nd) : lnT K (.ite c a b t e) =
+    lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnT K t + lnT K e := by
+  cases h : sigS c a b with
+  | none => simp [lnT, lnV, sigLen, h, ifHdOf_none h]
+  | some q => obtain ⟨s, s'⟩ := q; simp [lnT, lnV, sigLen, h, ifHdOf_some h]
+theorem tm_ite (K : SC) (c : Nat) (a b t e : Nd) (h : Nat) : tm K (.ite c a b t e) h =
+    tm K (ifHdOf c a b).a h ++ tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a) ++ ifHeadG (ifHdOf c a b).cmp (lnV K t) ++
+      tm K t (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 5) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
+      tm K e (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnV K t) := by
+  cases hs : sigS c a b with
+  | none => simp [tm, hs, ifHdOf_none hs]
+  | some q => obtain ⟨s, s'⟩ := q; simp [tm, lnV, hs, ifHdOf_some hs]
+theorem tmT_ite (K : SC) (c : Nat) (a b t e : Nd) (h X Hd : Nat) : tmT K (.ite c a b t e) h X Hd =
+    tm K (ifHdOf c a b).a h ++ tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a) ++ ifHeadG (ifHdOf c a b).cmp (lnT K t) ++
+      tmT K t (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 5) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
+      tmT K e (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnT K t) X Hd := by
+  cases hs : sigS c a b with
+  | none => simp [tmT, hs, ifHdOf_none hs]
+  | some q => obtain ⟨s, s'⟩ := q; simp [tmT, tm, lnV, hs, ifHdOf_some hs]
+
+/-- so an IF is, for all of them, the plain IF of its head -/
+theorem ite_hd (K : SC) (c : Nat) (a b t e : Nd) :
+    sv K (.ite c a b t e) = sv K (.ite (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b t e) ∧
+    st K (.ite c a b t e) = st K (.ite (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b t e) ∧
+    lnV K (.ite c a b t e) = lnV K (.ite (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b t e) ∧
+    lnT K (.ite c a b t e) = lnT K (.ite (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b t e) ∧
+    (∀ (h : Nat), tm K (.ite c a b t e) h = tm K (.ite (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b t e) h) ∧
+    (∀ (h X Hd : Nat), tmT K (.ite c a b t e) h X Hd =
+      tmT K (.ite (ifHdOf c a b).cmp (ifHdOf c a b).a (ifHdOf c a b).b t e) h X Hd) := by
+  have p := ifHdOf_plain c a b
+  refine ⟨?_, ?_, ?_, ?_, fun h => ?_, fun h X Hd => ?_⟩
+  · rw [sv_ite]; simp only [sv, p]
+  · rw [st_ite]; simp only [st, p]
+  · rw [lnV_ite]; simp only [lnV, sigLen, p]
+  · rw [lnT_ite]; simp only [lnT, sigLen, p]
+  · rw [tm_ite]; simp only [tm, p]
+  · rw [tmT_ite]; simp only [tmT, p]
+
 /-! ## template lengths -/
 
 theorem primT_len (K : SC) (pn q : Nat) : (primT K pn q).length = primLen K pn := by
