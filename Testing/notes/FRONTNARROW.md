@@ -117,3 +117,47 @@ fine. nano's `attrEnd` accepted any comma list of `inline` / `reducible`, so on 
 * Tests: widen_probe.py +7 probes (4 Lean-valid lists accepted with Lean's output, 3 lists with two `reducible`
   rejected by both); fuzz_syntax inserts the four forms as mutants (Lean's verdict decides).
 This is the only item of this branch that makes nano accept less; it is its own commit.
+
+## 9. Results of keep_round1_lexsmall (2026-12-10, 4 cores / 15 GB container, Lean 4.35.0-rc3)
+Commits on top of green afd07e0a: e8b88455 (§5 `_`), 9b1e5ac3 (§6 `0b` / `0o`, §7 note), e14337b3 (§8 `reducible` fix).
+Spec/ unchanged (spec_check: 16 files as frozen); no new axiom, no `sorry` / `native_decide`; headline statements untouched.
+Hand-written Lean, afd07e0a → e14337b3: +609 −300 lines (Lex2 +29, Lex2Spec +26, Lex2Sound +247, SrcLink.lean +7;
+SelfInPath / SelfInQuiet: def indices renumbered, no net change).
+
+Probes vs real Lean (widen_probe.py, RISC-V + A64 under qemu + native x86-64 through N_x86): 79 probes, 0 FAIL
+(41 accepted with Lean's output on the three targets, 33 rejected by Lean and nano, 5 narrow: values ≥ 2^64).
+fuzz_syntax + lean_check (seed 20261203: 120 valid / 60 mutants; seed 7: 60 / 300): FAIL 0.
+
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh` at e14337b3: exit 0, 4492 s wall (Main/ and bridge/ built from scratch).
+
+| step | result | time | note |
+|---|---|--:|---|
+| generated | PASS | 0 s | 222 inputs/outputs as recorded |
+| joint | PASS | 954 s | 8 finals: propext, Classical.choice, Quot.sound |
+| leanchecker | PASS | 1103 s | Joint, JointLean exit 0 |
+| nocap | PASS | 2 s | |
+| bridge | PASS | 405 s | BridgeReal |
+| close_e2e | PASS | 32 s | 16/16 |
+| arm | SKIP | – | ARM=1 not set (S5) |
+| x86 | PASS | 922 s | nano_theorem_x86 std axioms, leanchecker, test_jx86 all PASS, image_check 0 mismatches |
+| root | PASS | 317 s* | 8 theorems, axioms as pinned |
+| selfhost | PASS | 96 s | B3 = B2, ARM fixpoints, cross matrix |
+| fuzz_lean | PASS | 172 s | incl. widen_probe 79 probes on rv arm x86, 0 FAIL |
+| fuzz_qemu | PASS | 47 s | |
+| fuzz_j | PASS | 27 s | |
+| mathlib | PASS | 114 s | 728 cases |
+| leanc | PASS | 300 s | LeanC regenerates identically; CLean builds |
+| nk_lean | SKIP | – | not in this tree |
+
+\* the root targets were already built (the cold build below).
+ARM-closure files touched (the `arm` step is S5's): Nano/Lexer/Lex2.lean, Lex2Spec.lean, Lex2Sound.lean, MainTokWF.lean,
+Nano/SelfHost/SrcLink/SrcLink.lean (all five are also in the Joint and x86 closures, which built here).
+
+### Cold build A/B (`lake build`, default targets, `.lake` of the repo and of ../deps/sail-riscv-lean-435 removed first)
+
+| tree | exit | wall |
+|---|---|--:|
+| base afd07e0a | 0 | 2053 s |
+| keep_round1_lexsmall e14337b3 | 0 | 1737 s |
+
+Not slower. (During A a few dozen one-file `lean` probes ran next to the build; B ran alone, so part of the −15% is noise.)
