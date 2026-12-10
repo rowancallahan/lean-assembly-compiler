@@ -179,7 +179,7 @@ all print only the standard axioms. Remove them only if no gate script reads tha
 - Heartbeat overrides by folder (files): Nano/SelfHost 76, Nano/Base 11, bridge 6, Nano/Run 4, Nano/Expr 4.
 - Only 5 of the 427 built files contain any `set_option linter` line, so the counts above are close to the unsuppressed
   truth for the built part. The opposite holds for the unbuilt part: 100 files switch `unusedVariables` off file-wide and
-  28 switch `unusedSimpArgs` off, so a root build will under-report those two kinds there.
+  31 lines switch `unusedSimpArgs` off, so a root build will under-report those two kinds there.
 - No lakefile sets linter options (`weak.linter.*`), so nothing is hidden at package level.
 - No `sorry`/`admit` in code under Nano, Spec, bridge, Main, Arm (grep hits are comments only); the build agrees.
 
