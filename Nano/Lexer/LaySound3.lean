@@ -23,6 +23,11 @@ theorem eqb (a n : UInt8) : (a = n) ↔ a.toNat = n.toNat := UInt8.toNat_inj.sym
 theorem len_w (x : List UInt8) (i j : Nat) (hj : j ≤ x.length) : ((x.drop i).take (j - i)).length = j - i := by
   simp; omega
 
+/-- an `if` on a conjunction as nested `if`s (the shape of C's byte-by-byte word tests) -/
+theorem if_and {α : Type} {p q : Prop} [Decidable p] [Decidable q] (a b : α) :
+    (if p ∧ q then a else b) = if p then (if q then a else b) else b := by
+  by_cases hp : p <;> by_cases hq : q <;> simp [hp, hq]
+
 /-- `l18`: `match` (1), `with` (2) -/
 theorem l18_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i ≤ j) (hj : j ≤ x.length) :
     l18 x i.toUInt64 j.toUInt64 = if (x.drop i).take (j - i) = [109, 97, 116, 99, 104] then 1
@@ -39,20 +44,16 @@ theorem l18_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i �
   by_cases d5 : j - i = 5
   · have hw : (x.drop i).take (j - i) = [x.getD i 0, x.getD (i + 1) 0, x.getD (i + 2) 0, x.getD (i + 3) 0, x.getD (i + 4) 0] := by
       rw [d5]; exact take5 x i (by omega)
-    rw [hw]; simp only [d5, beq_self_eq_true, if_true, List.cons.injEq, eqb, and_true, byte]
-    simp only [UInt8.reduceToNat, beq_iff_eq]
-    by_cases b0 : (x.getD i 0).toNat = 109 <;> by_cases b1 : (x.getD (i + 1) 0).toNat = 97 <;>
-      by_cases b2 : (x.getD (i + 2) 0).toNat = 116 <;> by_cases b3 : (x.getD (i + 3) 0).toNat = 99 <;>
-      by_cases b4 : (x.getD (i + 4) 0).toNat = 104 <;> simp only [b0, b1, b2, b3, b4] <;> simp
+    have n4 : (x.drop i).take (j - i) ≠ [119, 105, 116, 104] := fun e => by rw [← lw, e] at d5; exact absurd d5 (by decide)
+    rw [if_neg n4, hw]
+    simp only [d5, beq_self_eq_true, if_true, List.cons.injEq, eqb, and_true, byte, UInt8.reduceToNat, beq_iff_eq, if_and]
   · by_cases d4 : j - i = 4
     · have hw : (x.drop i).take (j - i) = [x.getD i 0, x.getD (i + 1) 0, x.getD (i + 2) 0, x.getD (i + 3) 0] := by
         rw [d4]; exact take4 x i (by omega)
-      rw [hw]; simp only [d4, beq_iff_eq, show ¬ (4 = 5) by decide, if_false, if_true, List.cons.injEq, eqb, and_true,
-        byte, and_false, reduceCtorEq]
-      simp only [UInt8.reduceToNat]
-      by_cases b0 : (x.getD i 0).toNat = 119 <;> by_cases b1 : (x.getD (i + 1) 0).toNat = 105 <;>
-        by_cases b2 : (x.getD (i + 2) 0).toNat = 116 <;> by_cases b3 : (x.getD (i + 3) 0).toNat = 104 <;>
-        simp only [b0, b1, b2, b3] <;> simp
+      have n5 : (x.drop i).take (j - i) ≠ [109, 97, 116, 99, 104] := fun e => d5 (by rw [← lw, e]; rfl)
+      rw [if_neg n5, hw]
+      simp only [d4, beq_iff_eq, show ¬ (4 = 5) by decide, if_false, if_true, List.cons.injEq, eqb, and_true, byte,
+        UInt8.reduceToNat, if_and]
     · have n5 : (x.drop i).take (j - i) ≠ [109, 97, 116, 99, 104] := fun e => d5 (by rw [← lw, e]; rfl)
       have n4 : (x.drop i).take (j - i) ≠ [119, 105, 116, 104] := fun e => d4 (by rw [← lw, e]; rfl)
       simp [d5, d4, n5, n4]

@@ -168,8 +168,8 @@ theorem go_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (o
       obtain ⟨fw, t2, hr2⟩ := pat_frag h0 h1 h2
       obtain ⟨t3, h5⟩ := go_tok f r2 cs' false o' t2 hr2 h3
       exact frag_app h4 fw _ _ h5
-    split at h
-    · split at h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
       · split at h
         · rename_i r1 _
           obtain ⟨⟨p, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
@@ -179,42 +179,42 @@ theorem go_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (o
           have := arm [13] _ p r2 w true c' _ o' _ hr1 h1 h2 h3 (fk [13] (by decide))
           simpa using this
         · cases h
-      · split at h
+      · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
         · cases h
         · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
           exact step a cs true o' h1 fa
-    · split at h
-      · split at h
+    · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
         · cases h
         · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
           have := step ([2] ++ MU ++ [9]) cs true o' h1 (frag_app (frag_app (fk [2] (by decide)) frag_MU) (fk [9] (by decide)))
           simpa using this
-      · split at h
+      · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
         · cases h
-        · split at h
-          · split at h
+        · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+          · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
             · obtain ⟨⟨p, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
               obtain ⟨⟨w, c'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
               obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
               have := arm [] r p r2 w false c' _ o' _ hr h1 h2 h3 frag_nil
               simpa using this
-            · split at h
+            · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
               · cases h
               · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
                 have := step [18] cs false o' h1 (fk [18] (by decide))
                 simpa using this
-          · split at h
+          · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
             · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
               have := step [6] _ false o' h1 (fk [6] (by decide))
               simpa using this
-            · split at h
-              · split at h
+            · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+              · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
                 · cases h
                 · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
                   have := step [7] _ false o' h1 (fk [7] (by decide))
                   simpa using this
-              · split at h
-                · split at h
+              · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+                · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
                   · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
                     have := step [1] _ false o' h1 (fk [1] (by decide))
                     simpa using this
