@@ -73,6 +73,44 @@ Measured on S5 from the TYPE of `JointCloseDM.nano_theorem_dm` (`Joint.nano_theo
 - Compiler body: Nano/Codegen/JArm.lean and JArmTop.lean are the only ARM-specific files of `compileNano`'s body; as with
   `compileC`, it is what the theorem proves correct and need not be trusted.
 
+## x86-64 (Kraken): PENDING OWNER SPEC REVIEW
+
+Added 2026-12-10 on green @ afd07e0a. Opt-in (`X86=1`, Main/lakefile-x86.toml). NOT measured with `trust_closure.sh`: that needs
+the Kraken checkout (`../deps/kraken` @ 120924f9) and the x86 lake build, neither present where this note was written, so the
+Kraken rows below carry no count; the file lines are `wc -l` of the committed files (physical lines, not the
+declaration-range lines used above, so they are not comparable to the tables above).
+
+Root: the TYPE of `JointCloseX86.nano_theorem_x86` (Main/JointCloseX86.lean, 30 lines): `Joint.nano_theorem_loaded` on
+`Proven.Top.x86K` with `X86K.compileNanoX86`. Same statement shape as `nano_theorem_dm`; axioms `propext`,
+`Classical.choice`, `Quot.sound`; `leanchecker --fresh JointCloseX86` exit 0 (X86_STATUS.md).
+
+| what a reader must trust | where | wc -l | status |
+|---|---|--:|---|
+| **the machine** `x86K : Machine`: state = Kraken `MachineState` + code bytes + oracle; `step` = decode, Kraken `Instr.interp`, resolve effects; `observe`; `ramStart` 0x80000000, `ramEnd` 0xC0000000; `configured := True`; `mapping := x86Mapping` (`kept` = rbx, rsp) | `Testing/x86/Spec/X86/Kraken.lean` (**proposed Spec file; outside `Spec/`, pending owner review**; moving it is a pure rename) | 278 (decoder `x86Decode` L94–220, machine L221–278, register map and `X86Dec` L27–93) | proposal |
+| the loader contract `LoaderMaps`, `CompileCorrectLoaded`, `StartCorrect`, `Finishes`, `memoryNeeded` | `Spec/Loader.lean`, `Spec/Top.lean`, `Spec/Alloc.lean` | shared with ARM | in `Spec/` |
+| `X86Executable` / `X86Writable` (what the loader premise asks of pages) | in Kraken.lean (above) | in the 278 | proposal |
+| **Kraken's x86-64 semantics**: `Kraken.X64.Semantics` and what it imports (`MachineState`, `Instr.interp`, `Effects`, `Operation`, flags, `NondetSupportingType`) | AeneasVerif/kraken @ 120924f9 (MIT, not vendored, never edited) | not measured (X86_PLAN §1: Kraken is about 20k lines in all, including AArch64, parser, printers and tests; the x86 core we import is smaller) | external |
+| the statement files shared with RISC-V/ARM (`emitXs`, `NoCap`, `Sem`, `Close.PreludeOk`, con-leche side) | see "Reading list" above | same statement files as ARM (not re-measured for x86) | as above |
+| the compiler body `compileNanoX86 = compileGen genNanoX86` (named by the type, **not trusted**: the theorem says what it computes is correct) | `Testing/x86/X86K/XTop.lean` L15–19; `JX86.lean` 200 + `JX86Top.lean` 14 (nano source of the J → x86-64 translator `e124` and C + translator `e126`) | 214 + 5 | proved |
+| native runner (not in the theorem; links the model to a real CPU) | `Testing/nano/v2self/run/shim/shim_x86.c` | 55 | testing |
+
+What the Spec proposal asserts, in the places where a reader should look twice:
+* **The decoder is trusted, not proved.** It accepts only the 28 fixed-length forms the back end emits and returns
+  `none` for anything else. It is checked against `objdump -d` and native runs (`Testing/x86/check`: `objdump_check.py 200`
+  5,600 encodings, 0 mismatches, 2,520 mutants, 0 disagreements; `image_check.py` decodes the translator's and N_x86's whole
+  images, 27,820 and 213,421 instructions, exactly as objdump does), never against Kraken itself or the hardware manual.
+* **`undefined` values**: the oracle is universally quantified, so every resolution of Kraken's `undefined` effects is covered.
+* **Access checks**: `require_read/write/exec_access` are taken as satisfied (as in Kraken's `Effects.All`); a load or store
+  outside Kraken's `dmem`, any fault and any unimplemented operation have no successor. So "the run exists" does not
+  claim that real hardware page permissions hold; the loader premise (`LoaderMaps`) carries that.
+* **`configured := True`**, no privilege or mode state; `rsp` is a J register (J2) and is in `kept`.
+* **Division** is a 150-byte shift-subtract routine (D1), stated as one block fact; `/0` = all ones, `%0` = dividend.
+* Kraken pin: 120924f9; its core builds in 20–30 s cold in the repo's toolchain without edits (X86_STATUS, X86_PLAN §1).
+
+Compare ARM: the DeepMind route adds `Spec/ARM/DeepMind.lean` (in `Spec/`, frozen) and a third-party model counted but not
+read; the x86 route adds one proposed Spec file (278 lines, the decoder being the largest hand-written piece) and Kraken.
+A reader of the RV headline can skip this section.
+
 ## Reading list (OUR declarations for (a) without compileC's body; files by depth from the roots, source order)
 Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "lines" includes the docstring.
 
@@ -231,7 +269,7 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 62 | `DsSpec.go` | def | 28 | the desugaring loop: `cs` the match cells per depth (innermost first), `sc` inside a scrutinee |
 | 91 | `DsSpec.dupOk` | def | 34 | **no redundant arm**: two literal arms of one match never have the same value (Lean rejects a redundant altern… |
 | 126 | `DsSpec.noMatch` | def | 7 | every token is well formed and none is `match` |
-| 134 | `DsSpec.frame` | def | 18 | **the scope frame** (Testing/notes/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) … |
+| 134 | `DsSpec.frame` | def | 18 | **the scope frame** (Testing/notes/archive/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) … |
 | 153 | `DsSpec.nilAt` | def | 4 | `let x := []` or `let x := ([])` (LEAN_DIFF M17): Lean infers `[]`'s element type only from a later use and re… |
 | 158 | `DsSpec.noNilLet` | def | 9 | no token `let`, name, `:= []` |
 | 168 | `DsSpec.ds0` | def | 8 | the match desugaring of the framed tokens |
@@ -485,7 +523,7 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 58 | `LexSpec.dropKw` | def | 2 | words that are dropped: private |
 | 61 | `LexSpec.blockEnd` | def | 8 | the rest after the dash-slash closing a block comment; `d` = comments still open inside it |
 | 70 | `LexSpec.docWs` | def | 15 | Lean's whitespace after a doc-comment opener (fuel `f`): spaces, newlines (CR LF too), dash-dash lines and pla… |
-| 86 | `LexSpec.nsName` | def | 10 | a scope name nano accepts (Testing/notes/SYNTAX_EXP.md, frame rule): one component, a capital letter, small le… |
+| 86 | `LexSpec.nsName` | def | 10 | a scope name nano accepts (Testing/notes/archive/SYNTAX_EXP.md, frame rule): one component, a capital letter, small le… |
 | 97 | `LexSpec.scopeLine` | def | 9 | the rest of a `namespace` (`k = 0`: a name required), `section` (`k = 1`: no name) or `end` (`k = 2`: a name o… |
 | 107 | `LexSpec.attrNames` | def | 2 | the attribute names accepted: `inline`, `reducible` |
 | 110 | `LexSpec.attrEnd` | def | 13 | the contents of `@[` … `]` as Lean's grammar, names from `attrNames`: `name (, name)*`, spaces around; the res… |

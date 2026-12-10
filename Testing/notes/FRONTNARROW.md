@@ -1,6 +1,6 @@
 # FRONTNARROW — cheap front-end widenings (keep_round1_frontnarrow, 2026-12-05)
 
-Source list: NANO_NARROWER.md (origin/keep_round1_narrow @ fedaeaf): Lean-valid programs B2 rejected. Rule for each
+Source list: NANO_NARROWER.md (branch keep_round1_narrow only; ARCHIVE.md) (origin/keep_round1_narrow @ fedaeaf): Lean-valid programs B2 rejected. Rule for each
 widening: Lean accepts the same programs with the same meaning; the change is below Spec/ with its proof; fuzz and
 differential tests cover it; one commit per feature; a feature that turns into a multi-day proof effort is stopped and
 reported. Probe: Testing/nano/v2self/fuzz/widen_probe.py (main_checks fuzz_lean step): real Lean (`#eval m` on a fixed

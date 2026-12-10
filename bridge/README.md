@@ -17,8 +17,8 @@ No running code here: everything is the proof that the emitted program means wha
 | kind | files | lines |
 |---|--:|--:|
 | spec | 3 | 378 |
-| proof | 240 | 49,708 |
-| total | 243 | 50,086 |
+| proof | 216 | 43,560 |
+| total | 219 | 43,938 |
 
 Build: `lake build BridgeReal` (main_checks step `bridge`), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`
 (step `close_e2e`). The one external check: `Testing/denotes_real/check_prelude.sh` (Testing/TRUST.md).

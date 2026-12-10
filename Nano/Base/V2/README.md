@@ -1,8 +1,8 @@
 # Nano/Base/V2: the "small backend" (namespace `Nano.V2B`)
 
 A typed stack-machine code generator for the nano v2 language, with a Lean proof that the RISC-V words it emits
-refine the language semantics on the Sail model. It is the base layer that `Nano/V2Self` reuses: `Proof/Machine/{SimW,Bridge,RvEnc}.lean`
-import `Sim`/`Enc`/`Gen`, and `Testing/nano/v2f/run.lean`, `Testing/nano/v2self/selfcompile.lean` run `Gen`. Design notes: `Testing/notes/archive/NANO_V2_BACKEND.md`.
+refine the language semantics on the Sail model. It is the base layer that `Nano/V2Self` reuses: `Nano/Run/{SimW,Bridge,RvEnc}.lean`
+import `Sim`/`Enc`/`Gen`, and `Testing/nano/v2self/selfcompile.sh` runs `Gen` (`Testing/nano/v2f/` holds the negative probes). Design notes: `Testing/notes/archive/NANO_V2_BACKEND.md`.
 
 ## Files (import order)
 | file | contents |

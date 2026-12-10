@@ -36,7 +36,7 @@ Where it sits: fed by the parser (the buffer `x` it serialized, `x.length < 2^31
 | `GenAll.lean:gen41_full` | **the stage's result**: `g41 c x ≠ []` ⇒ `DefsC … hs T … o ∧ WDefs … hs D …`, the output bytes are `g40 … (startW …)`, `o.length + 32 < 2^18` |
 
 Assumes from the previous stage: only `x.length < 2^31`. Guarantees to the next: `gen41_full` (consumed by
-`Machine/NdTop2.lean`).
+`Nano/Run/NdTop2.lean`).
 
 ## Design decisions
 * **Soundness on success only.** `Reach` allows the error flag at any point; nothing is proved about when Gen
@@ -54,7 +54,7 @@ Assumes from the previous stage: only `x.length < 2^31`. Guarantees to the next:
   (`GenAll.chains`) instead of threading widths through `CG`.
 
 ## Known limits
-* RISC-V-specific (from the prototype note `Testing/notes/GEN_EMIT_PROTO.md`, branch `proto-genemit`): the 40
+* RISC-V-specific (from the prototype note `GEN_EMIT_PROTO.md`, only on branch `proto-genemit`: Testing/notes/ARCHIVE.md, "Branch-only work"): the 40
   dispatch lemmas `g36_*`/`g37_t*`/`g38_*`; emitter names inside `CG`/`CT` (44 `em (…)` sites); a jump is ONE word
   (`g13`/`jw`) with range check `g14`/`JOk` (±1 MiB) and hard-coded lengths; a placeholder is ONE `0` word patched
   by one `bset`; size limits 2^24 code cells, 65536 fixups.

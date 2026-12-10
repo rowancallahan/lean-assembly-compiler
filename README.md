@@ -1,6 +1,7 @@
 # lean-assembly-compiler
 
-> **Trust note:** the theorems are relative to machine models (Sail RISC-V, DeepMind ARM) turned into Lean by tools
+> **Trust note:** the theorems are relative to machine models (Sail RISC-V, DeepMind ARM, and for the opt-in x86-64
+> theorem Kraken's x86-64 semantics through a proposed Spec file pending owner review) turned into Lean by tools
 > that are partly experimental. Read [Testing/notes/TRUST.md](Testing/notes/TRUST.md) and
 > [Testing/TRUST.md](Testing/TRUST.md) before citing a result.
 >
@@ -8,8 +9,8 @@
 > [Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md).
 
 **nano**: a strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, a compiler for it written in that subset, which
-compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and the
-emitted program is given a meaning in con-leche's set-theoretic model of Lean (`Denotes`).
+compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and, as an
+opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theorem_x86`); the emitted program is given a meaning in con-leche's set-theoretic model of Lean (`Denotes`).
 
 | Folder | Contents |
 |---|---|
@@ -17,8 +18,8 @@ emitted program is given a meaning in con-leche's set-theoretic model of Lean (`
 | `Nano/` | the compiler C (one folder per stage, source and proof together) and the support it builds on; `Nano/README.md` |
 | `bridge/` | separate Lake package: nano's `Ev` ↔ con-leche's `Denotes` (the model side of the headline); `bridge/README.md` |
 | `Arm/` | AArch64 on DeepMind's model (`apc/`); `Arm/README.md` |
-| `Main/` | the headline theorems (`Joint.lean`, `JointLean.lean`, `JointCloseDM.lean`); `Main/README.md` |
-| `Testing/` | gates and scripts (`scripts/main_checks.sh`), the self-compile fixpoint (`nano/v2self/`), notes |
+| `Main/` | the headline theorems (`Joint.lean`, `JointLean.lean`, `JointCloseDM.lean`, opt-in `JointCloseX86.lean`); `Main/README.md` |
+| `Testing/` | gates and scripts (`scripts/main_checks.sh`), the self-compile fixpoint (`nano/v2self/`), notes, the opt-in x86-64 proofs and proposed Spec file (`x86/`) |
 
 ## MAP: how the headline theorem flows through the folders
 
@@ -35,7 +36,8 @@ and does not hit the capacity (`NoCap`) ends with an output `out`, main denotes 
 3. **Back end, `Ev` → machine run.** `Nano/Codegen` (Gen's words) → `Nano/Run` (Gen's code on the J machine, then a
    target) → `Nano/Main` (`C_correct_on`). RISC-V: `Nano/Main/RvTop.lean` `C_correctLO` (+ `Nano/Base/Riscv` step lemmas,
    root package with the Sail RV model). ARM: `Arm/apc/Blocks/ArmDMRelease.lean` `C_correct_native_release_armDM`,
-   plugged in by `Main/JointCloseDM.lean`.
+   plugged in by `Main/JointCloseDM.lean`. x86-64 (opt-in, Kraken): translator `Testing/x86/X86K/JX86.lean`, release theorem
+   `X86K.C_correct_release_x86K` (`Testing/x86/X86K/XRelease.lean`), plugged in by `Main/JointCloseX86.lean`.
 4. **Model side, `Ev` → `Denotes`.** `bridge/Bridge/Real` (`tr`, `encL`, the typing engine) → `bridge/Bridge/Gen`
    (records of a program) → `bridge/Bridge/Close` (`close_prog`: one prelude acceptance, no per-program checker run).
 5. **Self-hosting.** `Nano/SelfHost` (generated certificate `Cert.sem_C` + source link), `Nano/Main/REVIEW.lean` (the
@@ -61,32 +63,34 @@ The compiler C (the self-hosted program, written in the nano subset; pipeline or
 | ownership check | `Nano/Ownership/Own.lean` | `o41` |
 | code generator (RISC-V / J words) | `Nano/Codegen/Gen.lean` | `g41` |
 | native AArch64 generator | `Nano/Codegen/GenArm.lean` | `a31` (the native compiler GA_arm) |
-| J → AArch64 translator (prototype, unproven) | `Nano/Codegen/JArm.lean`, `JArmTop.lean` | `e64` |
+| J → AArch64 translator (proved in the native ARM release theorem) | `Nano/Codegen/JArm.lean`, `JArmTop.lean` | `e64` |
+| J → x86-64 translator (opt-in back end) | `Testing/x86/X86K/JX86.lean`, `JX86Top.lean` | `e124`, `e126` |
 | rv2arm translator (RISC-V words → AArch64) | `Testing/nano/v2self/arm/rv2arm.lean` (→ generated `Nano/SelfHost/CertArm/Src.lean`) | `RA.m` |
 | driver `m x = g41 x (o41 (u10 (y16 (t10 (s10 x)))))` | generated into `Testing/nano/v2self/self_S.lean` by `build_self_S.py` | `C.m` |
 
 Other running code: the Expr emitter E and decoder D in nano (`Nano/Expr/Emit.lean`, `Dec.lean`); the older v2 small
 back end (`Nano/Base/V2/{Lang,Gen}.lean`); the trusted bootstrap prelude (`Testing/nano/v2self/boot/BootPrelude.lean`);
 C as one file (`Testing/nano/v2self/self_S.lean`, generated) and its binaries (`Testing/nano/v2self/B2.bin`,
-`native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/`).
+`native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/` with `shim_rv.c`, `shim_arm.c`, `shim_x86.c`); the operator table `Nano/Base/OpTab.lean` (data read by Sem, parser, Gen and the back ends; spec).
 Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generators, fuzzers, cross checks: 74 of the
 123 Python/shell files; 10,777 lines of scripts in all).
 
 | kind | files | lines |
 |---|--:|--:|
-| code | 17 | 6,580 |
-| spec | 29 | 4,113 |
-| proof | 693 | 149,587 |
-| generated | 184 | 17,732 |
-| test | 156 | 11,315 |
-| total (Lean) | 1,079 | 189,327 |
+| code | 20 | 6,884 |
+| spec | 31 | 4,523 |
+| proof | 634 | 146,752 |
+| generated | 195 | 18,916 |
+| test | 167 | 12,891 |
+| total (Lean) | 1,047 | 189,966 |
 
 ## Build and check
 
 ```
 lake build                          # root: Spec, Nano (needs the Sail RV model at ../deps/sail-riscv-lean-435)
 (cd Main && lake build Joint JointLean)   # the headline (needs bridge/.lake/packages/con-leche)
-Testing/scripts/main_checks.sh      # the merge gate (ROOT=1 for the root steps, ARM=1 for JointCloseDM)
+Testing/scripts/main_checks.sh      # the merge gate (ROOT=1 for the root steps, ARM=1 for JointCloseDM, X86=1 for JointCloseX86)
+(cd Main && lake -f lakefile-x86.toml --packages=lake-packages-x86.json build JointCloseX86)   # x86-64, needs Kraken next to the repo (deps/kraken)
 ```
 
 For agents: `Testing/notes/STATUS.md` (current state, gates), `Testing/notes/ROADMAP.md` (owner's rules),

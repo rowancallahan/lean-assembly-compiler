@@ -15,7 +15,7 @@
 Machine-side half of the correctness proof: connects `Nano/Codegen` to a `Machine` (RISC-V via Sail, ARM via `A64Sem`). Feeds `Nano/SelfHost` (Bridge) and `Nano/Main` (`TopOn`, `RvTop`, `ArmTop`). Target-generic by design; RISC-V-only parts to move to `Riscv/` in the per-target pass.
 
 ## Decisions
-Everything target-generic is stated over a `JTarget` with `Laws`; each target is a small adapter (`Target.lean`). Safe-run retrofit (`EVS*`) duplicates the success-path files to carry Sail-safety; merging them is a known cleanup (`Testing/notes/CLEANUP_PLAN.md`).
+Everything target-generic is stated over a `JTarget` with `Laws`; each target is a small adapter (`Target.lean`). Safe-run retrofit (`EVS*`) duplicates the success-path files to carry Sail-safety; merging them is a known cleanup (`Testing/notes/archive/CLEANUP_PLAN.md`).
 
 ## Check
 `lake build Nano.Run.GenRunS Nano.Run.HostOom`.

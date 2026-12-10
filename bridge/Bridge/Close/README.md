@@ -19,5 +19,5 @@ Kind: proof (the generator and checker definitions exist for the proof; nothing 
 | kind | files | lines |
 |---|--:|--:|
 | spec | 1 | 207 |
-| proof | 123 | 23,897 |
-| total | 124 | 24,104 |
+| proof | 110 | 22,130 |
+| total | 111 | 22,337 |

@@ -40,7 +40,7 @@ first: a new Spec file (§5), and how division is done (§3).
 
 **Route chosen: (a), translate per J instruction / atom, exactly like ARM's native route.** Deliverables:
 
-* a translator `e64x` in nano source, `Nano/Codegen/JX86.lean`;
+* a translator `e64x` in nano source, `Nano/Codegen/JX86.lean` (as built: `Testing/x86/X86K/JX86.lean`, kept outside the root build);
 * `X86Enc`;
 * an abstract record `X86Sem M X W` (per-form step facts, as `A64SemN`);
 * `x86Target : GTarget` with `Laws` from `X86Sem` + image facts (as `natTarget`/`natLaws`);

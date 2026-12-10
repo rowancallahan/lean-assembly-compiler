@@ -17,5 +17,5 @@ Kind: all proof (machine-model lemmas and the back-end correctness proof); the A
 
 | kind | files | lines |
 |---|--:|--:|
-| proof | 40 | 4,808 |
-| total | 40 | 4,808 |
+| proof | 40 | 4,846 |
+| total | 40 | 4,846 |

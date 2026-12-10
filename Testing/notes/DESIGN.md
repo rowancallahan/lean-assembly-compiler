@@ -1,9 +1,10 @@
 # DESIGN — index of the design notes
 
 Current docs in this folder: STATUS.md (where things are), ROADMAP.md (owner's rules and plan), TRUST.md (what the
-theorems rest on), MODEL_PROVENANCE.md (machine models; read by release_check.sh and bigbox/verify.sh, so it stays
+theorems rest on), MODEL_PROVENANCE.md (machine models; read by earlier release scripts (removed, ARCHIVE.md), so it stayed
 here), CONSOLIDATION.md (size baseline + reorganization plan), ARCHIVE.md (removed pieces + recovery), CRUFT_SWEEP.md (consolidation phase, for owner review),
-this file. SIMPLIFY_AUDIT.md arrives with the keep_round1_simplify merge. Testing/TRUST.md (outside this folder) is the
+TRUST_READ.md (what a reader must trust, incl. the x86 section), FEATURE_BLOCKERS.md (language features blocking Lean programs), X86_PLAN.md / X86_STATUS.md (x86-64 on Kraken), TABLES.md (operator table), STRUCTURE_2.md (structure cleanups), SCALAR_FREE.md (heap release), ALIAS_BUG.md, FRONTNARROW.md, LAYOUT.md, ENUM_GADGET.md, PRELUDE_MATH.md, MODEL_PROVENANCE.md,
+this file. Notes that exist only on branches (MEMORY_DESIGN, NANO_NARROWER, BOOK_SURVEY*, STRUCTURE_SURVEY_*, ABSTRACT_SURVEY, PROOF_AUDIT, LIB_SURVEY, ARM_KRAKEN_PLAN, GEN_EMIT_PROTO, REVIEW): ARCHIVE.md "Branch-only work". SIMPLIFY_AUDIT.md is not on green (branch keep_round1_simplify only). Testing/TRUST.md (outside this folder) is the
 trust statement of the main theorem.
 
 **Archive rule.** Everything else was moved, unchanged, to `archive/` (git keeps history: `git log --follow`). A comment
@@ -65,7 +66,7 @@ modules and branches in them may be out of date. Where a note below and STATUS/T
 | note | what |
 |---|---|
 | archive/CONLECHE_*.md, LEANSVG_*.md, LEANZIP_*.md, ZIPSVG_S1.md, SVG_S2.md, TARGETS_ASSESSMENT.md, BLOCKER_YIELD.md, assess/ | target programs and what blocks them |
-| archive/BOOK_*.md | "Functional Programming in Lean" survey |
+| archive/BOOK_*.md | "Functional Programming in Lean" survey (BOOK_SURVEY, _2 are branch-only: ARCHIVE.md) |
 | archive/FUZZ*.md, SHIM_FUZZ.md | differential testing |
 | archive/BENCH.md, BENCH_FRONTX.md | instruction counts |
 | archive/COMPCERT_MINING.md | ideas from CompCert |
