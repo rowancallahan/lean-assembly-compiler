@@ -180,3 +180,42 @@ The 15: `CmpTab`; C and its mirrors (`Gen`, `GenArm`, `GenRef`, `NdCG`); parser 
 `Tests/SelfInPath`). Gone: `SemCore`, `MainTy`, `EVX`, `EVSComp`, `EVSTail`, `CapRun`, `TmGood`, `NoW`, and the five
 bridge files `MainBridgeNode`, `MainBridgeProg`, `MainConv`, `MainConvF`, `MainConvX`. Not counted by the grep, always
 touched: the lexer (3 files), `Par1`, `ParInvExpr2`, regeneration.
+
+## Part 2 gate (measured at 916b973, same machine as the baseline)
+
+Cold root `lake build` (repo and Sail-dependency `.lake` removed, one run each):
+
+| | seconds | jobs |
+|---|---|---|
+| A: b6a83f8a | 1597 | 739 |
+| B: keep_round1_cmptab | 1744 | 740 |
+
+B is 9.2% slower: under the 10% report line, but close to it, and one run
+each says nothing about noise. The likely cost is `CmpTab` unfolding in the
+node proofs (`ifHdM` had to be made irreducible to stop `whnf` timeouts);
+re-measure before building on this.
+
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh`: exit 0.
+
+| check | result |
+|---|---|
+| generated | PASS (221 inputs/outputs as recorded; no Gen change) |
+| joint | PASS (8 finals, axioms propext, Classical.choice, Quot.sound) |
+| leanchecker | PASS |
+| nocap | PASS |
+| bridge | PASS |
+| close_e2e | PASS (16/16) |
+| arm | SKIP (no ARM model here) |
+| x86 | PASS (27939 instructions, 0 mismatches) |
+| root | PASS (8 theorems, axioms as pinned) |
+| selfhost | PASS |
+| fuzz_lean, fuzz_qemu, fuzz_j, mathlib, leanc | PASS |
+| nk_lean | SKIP (not in this tree) |
+
+ARM-closure files touched (JointCloseDM imports them; ARM not built here):
+`Nano/Base/CmpTab`, `Codegen/GenRef`, `Expr/{Correct, ExprSpec}`, `Main/SemCore`,
+`Run/{CapNode, CapRun, EVSComp, EVSDefs, EVSTail, EVX, NdCG, NdCGt, NdCGv, NdSem, NoW, TmGood}`,
+`SelfHost/Bridge/{MainBridgeNode, MainBridgeProg, MainConv, MainConvF, MainConvX, MainTy}`.
+No `Arm/` or apc file touched.
+
+`Testing/scripts/spec_check.sh`: exit 0 (`Spec/` unchanged; it is not part of `main_checks.sh`).
