@@ -2,6 +2,7 @@ import Bridge.Gen.NoFuel
 import Nano.Expr.Correct
 import Bridge.Gen.XshProg
 import Nano.Parser.SelfOKP
+import Nano.Parser.ParInduct
 
 namespace Bridge.Gen.NoContZ
 open ExprSpec ParSpec Bridge.Gen.NoFuel
@@ -35,8 +36,6 @@ theorem ncN_dropInp (ps : List Ps) (as : List Nd) (h : ∀ a ∈ as, ncN a = tru
   have := h b (List.of_mem_zip hm).2
   cases p <;> simp at hb <;> subst hb <;> exact this
 
-macro "fixf" : tactic => `(tactic| try (have hff := Nat.succ.inj ‹_ + 1 = Nat.succ _›; subst hff))
-
 theorem pAll (f : Nat) :
     (∀ cx tl ts nx r, cx.self = none → pExpr f cx tl ts nx = some r → ncN r.1 = true) ∧
     (∀ cx tl m ts nx r, cx.self = none → pBin f cx tl m ts nx = some r → ncN r.1 = true) ∧
@@ -46,184 +45,68 @@ theorem pAll (f : Nat) :
     (∀ cx ps ts nx r, cx.self = none → pArgs f cx ps ts nx = some r → ∀ p ∈ r.1, ncN p.1 = true) ∧
     (∀ cx tl ts nx r, cx.self = none → pAtom f cx tl ts nx = some r → ncN r.1 = true) ∧
     (∀ cx ts nx r, cx.self = none → pTup f cx ts nx = some r → ncN r.1 = true) := by
-  induction f with
-  | zero => refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pLoop, pApp, pCallDef, pArgs, pAtom, pTup]
-  | succ f ih =>
-    obtain ⟨ihE, ihB, ihL, ihA, ihC, ihAr, ihAt, ihT⟩ := ih
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro cx tl ts nx r hs h
-      unfold pExpr at h
-      split at h
-      · simp at h
-      · fixf
-        obtain ⟨⟨v, tv, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have hv := ihE _ _ _ _ _ (by simpa using hs) h1
-        split at h
-        · obtain ⟨⟨b, tb, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have hb := ihE _ _ _ _ _ (by simpa using hs) h3
-          simp_all [ncN]
-        · simp at h
-      · fixf
-        obtain ⟨⟨v, tv, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have hv := ihE _ _ _ _ _ (by simpa using hs) h1
-        split at h
-        · obtain ⟨⟨b, tb, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have hb := ihE _ _ _ _ _ (by simpa using hs) h3
-          simp_all [ncN]
-        · simp at h
-      · fixf
-        obtain ⟨⟨a, ta, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have ha := ihB _ _ _ _ _ _ (by simpa using hs) h1
-        split at h
-        · split at h
-          · obtain ⟨⟨b, tb, r3, nx2⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-            try dsimp only at h
-            have hb := ihB _ _ _ _ _ _ (by simpa using hs) h3
-            split at h
-            · obtain ⟨⟨t, tt, r5, nx3⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
-              try dsimp only at h
-              have ht := ihE _ _ _ _ _ (by simpa using hs) h5
-              split at h
-              · obtain ⟨⟨e, te, r7, nx4⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                have he := ihE _ _ _ _ _ (by simpa using hs) h7
-                obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.1 h
-                simp_all [ncN]
-              · simp at h
-            · simp at h
-          · simp at h
-        · simp at h
-      · fixf
-        exact ihB _ _ _ _ _ _ hs h
-    · intro cx tl m ts nx r hs h
-      unfold pBin at h
-      · obtain ⟨⟨a, ta, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have ha := ihA _ _ _ _ _ hs h1
-        split at h
-        · split at h
-          · obtain ⟨⟨a', ta', r', nx'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-            try dsimp only at h
-            exact ihL _ _ _ _ _ _ _ hs (ihA _ _ _ _ _ hs h2) h
-          · exact ihL _ _ _ _ _ _ _ hs ha h
-        · exact ihL _ _ _ _ _ _ _ hs ha h
-    · intro cx m a ta ts nx r hs ha h
-      unfold pLoop at h
-      split at h
-      · split at h
-        · split at h
-          · cases h; exact ha
-          · split at h
-            · split at h
-              · split at h
-                · exact ihL _ _ _ _ _ _ _ hs (by simp [ncN, ha]) h
-                · simp at h
-              · obtain ⟨⟨b, tb, r', nx'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                have hb := ihB _ _ _ _ _ _ hs h2
-                split at h
-                · exact ihL _ _ _ _ _ _ _ hs (by simp [ncN, ha, hb]) h
-                · simp at h
-            · simp at h
-        · cases h; exact ha
-      · cases h; exact ha
-    · intro cx tl ts nx r hs h
-      unfold pApp at h
-      split at h
-      · simp at h
-      · fixf
-        split at h
-        · obtain ⟨⟨as, r1, nx1⟩, h1, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := ihAr _ _ _ _ _ hs h1
-          simp only [ncN]
-          apply ncN_dropInp
-          simpa using this
-        · exact ihAt _ _ _ _ _ hs h
-      · fixf
-        split at h
-        · exact ihAt _ _ _ _ _ hs h
-        · split at h
-          · simp_all
-          · exact ihC _ _ _ _ _ hs h
-      · fixf
-        exact ihAt _ _ _ _ _ hs h
-    · intro cx n ts nx r hs h
-      unfold pCallDef at h
-      split at h
-      · obtain ⟨⟨as, r1, nx1⟩, h1, rfl⟩ := Option.map_eq_some_iff.1 h
-        have := ihAr _ _ _ _ _ hs h1
-        simp only [ncN]
-        apply ncN_dropInp
-        simpa using this
-      · simp at h
-    · intro cx ps ts nx r hs h
-      unfold pArgs at h
-      split at h
-      · simp at h
-      · cases h; simp
-      · fixf
-        obtain ⟨⟨a, ta, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have ha := ihAt _ _ _ _ _ hs h1
-        split at h
-        · obtain ⟨⟨as, r2, nx2⟩, h2, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := ihAr _ _ _ _ _ hs h2
-          intro p hp
-          rcases List.mem_cons.1 hp with rfl | hp
-          · exact ha
-          · exact this p hp
-        · simp at h
-    · intro cx tl ts nx r hs h
-      unfold pAtom at h
-      split at h
-      · simp at h
-      · obtain rfl := Option.some.inj h; simp [ncN]
-      · obtain rfl := Option.some.inj h; simp [ncN, ncNL]
-      · obtain rfl := Option.some.inj h; simp [ncN, ncNL]
-      · fixf
-        split at h
-        · obtain rfl := Option.some.inj h; simp [ncN]
-        · obtain rfl := Option.some.inj h; simp [ncN]
-        · simp at h
-        · split at h
-          · split at h
-            · obtain rfl := Option.some.inj h; simp [ncN, ncNL]
-            · simp at h
-          · simp at h
-      · fixf
-        obtain ⟨⟨e, t, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have he := ihE _ _ _ _ _ hs h1
-        split at h
-        · obtain rfl := Option.some.inj h; exact he
-        · obtain ⟨⟨e1, t1, r1', nx1'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-          try dsimp only at h
-          have he1 := ihE _ _ _ _ _ hs h2
-          split at h
-          · obtain ⟨⟨tl', st, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-            have := ihT _ _ _ _ hs h3
-            simp [ncN, ncNL, he1, this]
-          · simp at h
-        · simp at h
-      · simp at h
-    · intro cx ts nx r hs h
-      unfold pTup at h
-      split at h
-      · simp at h
-      · fixf
-        obtain ⟨⟨e, t, r1, nx1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        have he := ihE _ _ _ _ _ hs h1
-        split at h
-        · obtain rfl := Option.some.inj h; exact he
-        · obtain ⟨⟨rest, sr, r3, nx3⟩, h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have := ihT _ _ _ _ hs h3
-          simp [ncN, ncNL, he, this]
-        · simp at h
-      · simp at h
+  suffices h :
+      (HE (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HB (fun cx _ _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HL (fun cx _ a _ _ _ e _ _ _ => cx.self = none → ncN a = true → ncN e = true) f) ∧
+      (HA (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HC (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HG (fun cx _ _ _ as _ _ => cx.self = none → ∀ p ∈ as, ncN p.1 = true) f) ∧
+      (HT (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HU (fun cx _ _ e _ _ _ => cx.self = none → ncN e = true) f) from
+    ⟨fun _ _ _ _ _ hs hp => h.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ _ hs hp => h.2.1 _ _ _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ _ _ _ hs ha hp => h.2.2.1 _ _ _ _ _ _ _ _ _ _ hp hs ha,
+      fun _ _ _ _ _ hs hp => h.2.2.2.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ hs hp => h.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ _ hs hp => h.2.2.2.2.2.1 _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ _ hs hp => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
+      fun _ _ _ _ hs hp => h.2.2.2.2.2.2.2 _ _ _ _ _ _ _ hp hs⟩
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
+    simp [ncN, na hs, nb hs, nt hs, ne hs]
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  -- pBin
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
+  -- pLoop
+  · intro cx minp a ta ts nx _ ha; exact ha
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hs ha; exact nl hs (by simp [ncN, ha])
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
+    exact nl hs (by simp [ncN, ha, nb hs])
+  -- pApp (no self: the CONTINUE and self-call clauses cannot occur)
+  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
+    simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ _ hs; rw [hself] at hs; cases hs
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ hs; rw [hself] at hs; cases hs
+  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
+  -- pCallDef
+  · intro cx n r nx id d as r1 nx1 _ _ ng hs
+    simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+  -- pArgs
+  · intro cx ts nx _ p hp; cases hp
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng hs q hq
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact na hs
+    · exact ng hs q hq
+  -- pAtom
+  · intro cx tl k r nx _; simp [ncN]
+  · intro cx tl r nx _; simp [ncN, ncNL]
+  · intro cx tl r nx _; simp [ncN, ncNL]
+  · intro cx tl n r nx slot s _ _; simp [ncN]
+  · intro cx tl n r nx slot _ _; simp [ncN]
+  · intro cx tl n r nx id d _ _ _ _; simp [ncN, ncNL]
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3 hs; simp [ncN, ncNL, n1 hs, n3 hs]
+  -- pTup
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2 hs; simp [ncN, ncNL, n1 hs, n2 hs]
 
 theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → ncN z = true := by
