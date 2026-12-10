@@ -1,5 +1,6 @@
 import Bridge.Gen.XshProg
 import Bridge.Gen.NoContZ
+import Nano.Expr.EmitInduct
 
 namespace Bridge.Gen.Calls
 open ExprSpec ParSpec Bridge.Gen.NoFuel Bridge.Gen.NoContZ
@@ -469,6 +470,10 @@ def EP (e : Na) : Prop :=
 def AP (as : List Na) : Prop :=
   ∀ bs ps xs, args cx bs ps as = some xs → ∀ y ∈ xs, Cn cx.defs cx.self.1 (callIdsL (Na.eraseL as)) (noContL as) y
 
+/-- `EP` / `AP` as motives of the emitter's induction principle (`ExprSpec.emit_induct`) -/
+abbrev CM : MotN := fun _ _ e x _ => Cn cx.defs cx.self.1 (callIds e.erase) (noCont e) x
+abbrev CA : MotA := fun _ _ as xs => ∀ y ∈ xs, Cn cx.defs cx.self.1 (callIdsL (Na.eraseL as)) (noContL as) y
+
 variable {cx}
 
 theorem inpX_nil {bs : Bs} {x : X} (h : inpX bs = some x) : consts x = [] := by
@@ -479,120 +484,48 @@ theorem inpX_nil {bs : Bs} {x : X} (h : inpX bs = some x) : consts x = [] := by
 theorem Cn_inpX {bs : Bs} {x : X} (h : inpX bs = some x) {defs sf L nc} : Cn defs sf L nc x := by
   intro m hm; rw [inpX_nil h] at hm; cases hm
 
-theorem const_case (v : UInt64) : EP cx (.const v) := by
-  intro bs exp x os h
-  simp only [emit, Option.some.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact Cn_lit _ _
-
-theorem loc_case (sl w : Nat) : EP cx (.loc sl w) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  rcases h1 : findSlot sl bs with _ | ⟨i, sh⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  split at h
-  · cases h; intro m hm; simp [consts] at hm
-  · cases h
-
-theorem bin_case {op : Nat} {a b : Na} (iha : EP cx a) (ihb : EP cx b) : EP cx (.bin op a b) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (some .uw) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
-  · cases h
-  split at h
-  · rename_i hc; cases h
-    exact Cn_binX _ hc.2.2 (Cn_mono (iha _ _ _ _ h1) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-      (Cn_mono (ihb _ _ _ _ h2) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-  · cases h
-
-theorem ite_case {c : Nat} {a b t e : Na} (iha : EP cx a) (ihb : EP cx b) (iht : EP cx t)
-    (ihe : EP cx e) : EP cx (.ite c a b t e) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  generalize hn : (natE cx.nat bs a && natE cx.nat bs b) = n at h
-  generalize ho : (if n = true then Sh.nt else Sh.uw) = o at h
-  rcases h1 : emit cx bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : emit cx bs (some o) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;>
-    simp only at h
-  · cases h
-  rcases h3 : emit cx bs exp t with _ | ⟨xt, st⟩ <;> rw [h3] at h <;> simp only at h
-  · cases h
-  rcases h4 : emit cx bs exp e with _ | ⟨xe, se⟩ <;> rw [h4] at h <;> simp only at h
-  · cases h
-  rcases hr : (exp <|> st <|> se) with _ | r <;> rw [hr] at h <;> simp only at h
-  · cases h
-  split at h
-  · cases h
-    exact Cn_iteX _ _ _ (Cn_mono (iha _ _ _ _ h1) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-      (Cn_mono (ihb _ _ _ _ h2) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-      (Cn_mono (iht _ _ _ _ h3) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-      (Cn_mono (ihe _ _ _ _ h4) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-  · cases h
-
-theorem let_case {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EP cx v) (ihb : EP cx b) :
-    EP cx (.letE pr sl w v b) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  split at h
-  · cases h
-  generalize hv : (if (!pr && cx.nat sl && natE cx.nat bs v) = true then some Sh.nt else none) = ev at h
-  rcases h1 : emit cx bs ev v with _ | ⟨vx, vs⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases vs with _ | vsh <;> simp only at h
-  · cases h
-  have hvx := Cn_mono (L' := callIds (Na.letE pr sl w v b).erase) (nc' := noCont (.letE pr sl w v b)) (ihv _ _ _ _ h1) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
-  split at h
-  · cases h
-  cases pr with
-  | true =>
-    simp only [ite_true] at h
-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
-    all_goals try cases h
-    rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
-      simp only at h
-    · cases h
-    rcases hR : (exp <|> bsh) with _ | R <;> rw [hR] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-      have hb := Cn_mono (L' := callIds (Na.letE true sl w v b).erase) (nc' := noCont (.letE true sl w v b)) (ihb _ _ _ _ h2) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
-      refine Cn_apps (Cn_c _ _ (by simp [FL])) ?_
-      intro y hy
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
-      rcases hy with rfl | rfl | rfl | rfl | rfl
-      · exact Cn_shTy _
-      · exact Cn_shTy _
-      · exact Cn_lam (Cn_shTy _) (Cn_shTy _)
-      · exact hvx
-      · exact Cn_lam (Cn_shTy _) (Cn_lam (Cn_shTy _) hb)
-    · cases h
-  | false =>
-    simp only [Bool.false_eq_true, ite_false] at h
-    rcases h2 : emit cx ((sl, .sh vsh) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;> simp only at h
-    · cases h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    have hb := Cn_mono (L' := callIds (Na.letE false sl w v b).erase) (nc' := noCont (.letE false sl w v b)) (ihb _ _ _ _ h2) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
-    exact Cn_lt (Cn_shTy _) hvx hb
-
-theorem pair_case {a b : Na} (iha : EP cx a) (ihb : EP cx b) : EP cx (.pair [a, b]) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
-  · cases h
-  rcases sa with _ | A <;> simp only at h
-  · cases h
-  rcases sb with _ | B <;> simp only at h
-  · cases h
-  split at h
-  · cases h
-    have ha := Cn_mono (L' := callIds (Na.pair [a, b]).erase) (nc' := noCont (.pair [a, b])) (iha _ _ _ _ h1) (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
-    have hb := Cn_mono (L' := callIds (Na.pair [a, b]).erase) (nc' := noCont (.pair [a, b])) (ihb _ _ _ _ h2) (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
+/-- the emit clauses: each constant of the result is accounted for -/
+theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
+  const := fun _ _ _ => Cn_lit _ _
+  loc := by intro bs exp s w i sh _ _ m hm; simp [consts] at hm
+  bin := by
+    intro bs exp op a b x y _ _ hop na nb
+    exact Cn_binX _ hop (Cn_mono na (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+      (Cn_mono nb (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+  ite := by
+    intro bs exp cmp a b t e n x y tx ex ts es r _ _ _ _ _ _ _ _ _ na nb nt ne
+    exact Cn_iteX _ _ _ (Cn_mono na (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+      (Cn_mono nb (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+      (Cn_mono nt (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+      (Cn_mono ne (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+  let_ := by
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ n1 nb
+    have h1 := Cn_mono (L' := callIds (Na.letE false s w e1 b).erase) (nc' := noCont (.letE false s w e1 b)) n1
+      (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
+    have hb := Cn_mono (L' := callIds (Na.letE false s w e1 b).erase) (nc' := noCont (.letE false s w e1 b)) nb
+      (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
+    exact Cn_lt (Cn_shTy _) h1 hb
+  letp := by
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ _ n1 nb
+    have h1 := Cn_mono (L' := callIds (Na.letE true s w e1 b).erase) (nc' := noCont (.letE true s w e1 b)) n1
+      (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
+    have hb := Cn_mono (L' := callIds (Na.letE true s w e1 b).erase) (nc' := noCont (.letE true s w e1 b)) nb
+      (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
+    refine Cn_apps (Cn_c _ _ (by simp [FL])) ?_
+    intro y hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+    rcases hy with rfl | rfl | rfl | rfl | rfl
+    · exact Cn_shTy _
+    · exact Cn_shTy _
+    · exact Cn_lam (Cn_shTy _) (Cn_shTy _)
+    · exact h1
+    · exact Cn_lam (Cn_shTy _) (Cn_lam (Cn_shTy _) hb)
+  pair := by
+    intro bs exp a b ax bx A B _ _ _ na nb
+    have ha := Cn_mono (L' := callIds (Na.pair [a, b]).erase) (nc' := noCont (.pair [a, b])) na
+      (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
+    have hb := Cn_mono (L' := callIds (Na.pair [a, b]).erase) (nc' := noCont (.pair [a, b])) nb
+      (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
     refine Cn_apps (Cn_c _ _ (by simp [FL])) ?_
     intro y hy
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
@@ -601,238 +534,92 @@ theorem pair_case {a b : Na} (iha : EP cx a) (ihb : EP cx b) : EP cx (.pair [a, 
     · exact Cn_shTy _
     · exact ha
     · exact hb
-  · cases h
-
-theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP cx (.pair cs) := by
-  intro bs exp x os h
-  match cs, hc with
-  | [], _ => simp [emit] at h
-  | [_], _ => simp [emit] at h
-  | _ :: _ :: _ :: _, _ => simp [emit] at h
-
-theorem call_case {i : Nat} {as : List Na} (ih : AP cx as) (iht : ∀ a0 rest, as = a0 :: rest → AP cx rest) :
-    EP cx (.call i as) := by
-  intro bs exp x os h
-  unfold emit at h
-  simp only [bind, Option.bind] at h
-  rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
-  · cases h
-  split at h
-  · -- G5 self-call: the def applied to the fuel binder and the rest
-    split at h
-    · cases h
-    cases as with
-    | nil => simp [emitSelf] at h
-    | cons a0 rest =>
-      simp only [emitSelf] at h
-      split at h
-      · cases h
-      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
-      · cases h
-      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
-      · cases h
-      split at h
-      · cases h
-      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
-      obtain ⟨rfl, rfl⟩ := h
-      refine Cn_apps ?_ ?_
-      · intro m hm
-        simp only [consts, List.mem_singleton] at hm
-        exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
-      · intro y hy
-        simp only [List.mem_cons] at hy
-        rcases hy with rfl | hy
-        · intro m hm; simp [consts] at hm
-        · exact Cn_mono (iht a0 rest rfl _ _ _ h2 y hy)
-            (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
-  rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
-  obtain ⟨rfl, rfl⟩ := h
-  refine Cn_apps ?_ (fun y hy => Cn_mono (ih _ _ _ h2 y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-  intro m hm
-  simp only [consts, List.mem_singleton] at hm
-  exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
-
-theorem prim_case {p : Nat} {as : List Na} (ih : AP cx as) : EP cx (.prim p as) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  split at h
-  · cases h
-  rcases hpi : primInfo p with ⟨n, ps, r⟩
-  rw [hpi] at h
-  simp only at h
-  rcases h2 : args cx bs ps as with _ | xs <;> rw [h2] at h <;> simp at h
-  obtain ⟨rfl, rfl⟩ := h
-  refine Cn_apps ?_ (fun y hy => Cn_mono (ih _ _ _ h2 y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
-  apply Cn_c
-  have : (primInfo p).1 ∈ FL := by
-    unfold primInfo; split <;> simp [FL]
-  rw [hpi] at this; exact this
-
-theorem nil_case (lst : Bool) : EP cx (.nil lst) := by
-  intro bs exp x os h
-  simp only [emit, Option.some.injEq] at h
-  cases lst
-  · simp only [Bool.false_eq_true, ite_false, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact Cn_c _ _ (by simp [FL])
-  · simp only [ite_true, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-    exact Cn_app (Cn_c _ _ (by simp [FL])) (Cn_c _ _ (by simp [FL]))
-
-theorem loop_case (z s : Na) : EP cx (.loop z s) := by
-  intro bs exp x os h
-  simp [emit] at h
-
-theorem cont_case {e : Na} (ihe : EP cx e) (hcs : ∀ cs, e = .pair cs → AP cx cs) :
-    EP cx (.cont e) := by
-  intro bs exp x os h
-  unfold emit at h
-  split at h
-  · cases h
-  rcases hself : cx.self with ⟨n, sps⟩
-  rw [hself] at h; simp only at h
-  simp only [bind, Option.bind] at h
-  rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> simp only at h
-  · cases h
-  have key : ∀ L nc x, Cn cx.defs cx.self.1 L nc x → Cn cx.defs n L nc x := by
-    intro L nc x h; rw [hself] at h; exact h
-  have hsf : Cn cx.defs n (callIds (Na.cont e).erase) (noCont (.cont e)) (.c n []) := by
+  call := by
+    intro bs exp i as d xs h1 _ _ na
+    refine Cn_apps ?_ (fun y hy => Cn_mono (na y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
     intro m hm
     simp only [consts, List.mem_singleton] at hm
-    subst hm
-    exact Or.inr (Or.inr ⟨rfl, rfl⟩)
-  have hbv : ∀ i, Cn cx.defs n (callIds (Na.cont e).erase) (noCont (.cont e)) (.bv i) := by
-    intro i m hm; simp [consts] at hm
-  split at h
-  · rcases hp : sps.find? (· != .inp) with _ | p <;> rw [hp] at h <;> simp only at h
-    · cases h
-    rcases hee : emit cx bs (some (psSh p)) e with _ | ⟨xe, sx⟩ <;> rw [hee] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rcases hm : sps.mapM (fun q => if q == .inp then inpX bs else some xe) with _ | xs <;> rw [hm] at h <;> simp at h
-    obtain ⟨rfl, rfl⟩ := h
-    have hxe : Cn cx.defs n (callIds (Na.cont e).erase) (noCont (.cont e)) xe :=
-      key _ _ _ (Cn_mono (ihe _ _ _ _ hee) (by intro i hi; simpa [Na.erase, callIds] using hi) (by simp [noCont]))
-    refine Cn_apps hsf ?_
+    exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
+  self := by
+    -- G5 self-call: the def applied to the fuel binder and the rest
+    intro bs exp i a0 rest d fi b xs h1 _ _ _ _ _ _ _ na
+    refine Cn_apps ?_ ?_
+    · intro m hm
+      simp only [consts, List.mem_singleton] at hm
+      exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
+    · intro y hy
+      simp only [List.mem_cons] at hy
+      rcases hy with rfl | hy
+      · intro m hm; simp [consts] at hm
+      · exact Cn_mono (na y hy)
+          (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
+  nil := ⟨fun _ _ => Cn_app (Cn_c _ _ (by simp [FL])) (Cn_c _ _ (by simp [FL])), fun _ _ => Cn_c _ _ (by simp [FL])⟩
+  prim := by
+    intro bs exp p as xs _ _ na
+    refine Cn_apps ?_ (fun y hy => Cn_mono (na y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+    apply Cn_c
+    unfold primInfo; split <;> simp [FL]
+  cont := by
+    intro bs exp e fi p x xs _ _ _ _ _ _ hm ne
+    have hxe : Cn cx.defs cx.self.1 (callIds (Na.cont e).erase) (noCont (.cont e)) x :=
+      Cn_mono ne (by intro i hi; simpa [Na.erase, callIds] using hi) (by simp [noCont])
+    refine Cn_apps (fun m hm => ?_) ?_
+    · simp only [consts, List.mem_singleton] at hm
+      exact Or.inr (Or.inr ⟨hm, rfl⟩)
     intro y hy
     simp only [List.mem_cons] at hy
     rcases hy with rfl | hy
-    · exact hbv _
+    · intro m hm; simp [consts] at hm
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
       by_cases hqi : (q == .inp) = true
       · rw [if_pos hqi] at hq; exact Cn_inpX hq
       · rw [if_neg hqi] at hq; cases hq; exact hxe
-  · cases e with
-    | pair cs =>
-      simp only at h
-      rcases ha : args cx bs sps cs with _ | xs <;> rw [ha] at h <;> simp at h
-      obtain ⟨rfl, rfl⟩ := h
-      have := hcs cs rfl _ _ _ ha
-      refine Cn_apps hsf ?_
-      intro y hy
-      simp only [List.mem_cons] at hy
-      rcases hy with rfl | hy
-      · exact hbv _
-      · exact key _ _ _ (Cn_mono (this y hy) (L' := callIds (Na.cont (.pair cs)).erase) (nc' := noCont (.cont (.pair cs))) (by intro i hi; simpa [Na.erase, callIds] using hi) (by simp [noCont]))
-    | _ => simp at h
-
-theorem args_nil_case : AP cx [] := by
-  intro bs ps xs h
-  simp only [args] at h
-  intro y hy
-  have : ∀ (ps : List Ps) (xs : List X), inps bs ps = some xs → ∀ y ∈ xs, consts y = [] := by
-    intro ps
-    induction ps with
-    | nil => intro xs h; simp [inps] at h; subst h; simp
-    | cons p ps ih =>
-      intro xs h
-      cases p with
-      | inp =>
-        simp only [inps, bind, Option.bind] at h
-        rcases h1 : inpX bs with _ | x <;> rw [h1] at h <;> simp only at h
-        · cases h
-        rcases h2 : inps bs ps with _ | r <;> rw [h2] at h <;> simp at h
-        subst h
-        intro y hy
-        simp only [List.mem_cons] at hy
-        rcases hy with rfl | hy
-        · exact inpX_nil h1
-        · exact ih r h2 y hy
-      | fuel => simp [inps] at h
-      | sh _ => simp [inps] at h
-  intro m hm
-  rw [this ps xs h y hy] at hm; cases hm
-
-theorem args_cons_case {a : Na} {as : List Na} (iha : EP cx a) (ihas : AP cx as) : AP cx (a :: as) := by
-  intro bs ps xs h
-  have ma := fun {x : X} (hx : Cn cx.defs cx.self.1 (callIds a.erase) (noCont a) x) =>
-    Cn_mono hx (L' := callIdsL (Na.eraseL (a :: as))) (nc' := noContL (a :: as))
-      (by intro i hi; simp [Na.eraseL, callIdsL, hi]) (by simp_all [noContL])
-  have mas := fun {x : X} (hx : Cn cx.defs cx.self.1 (callIdsL (Na.eraseL as)) (noContL as) x) =>
-    Cn_mono hx (L' := callIdsL (Na.eraseL (a :: as))) (nc' := noContL (a :: as))
-      (by intro i hi; simp [Na.eraseL, callIdsL, hi]) (by simp_all [noContL])
-  simp only [args] at h
-  rcases hl : leadInp ps with ⟨m, _ | ⟨p, ps'⟩⟩ <;> rw [hl] at h <;> simp only at h
-  · cases h
-  simp only [bind, Option.bind] at h
-  by_cases hm : m = 0
-  · subst hm
-    simp only [ite_true] at h
-    rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
-    subst h
+  contp := by
+    intro bs exp cs fi xs _ _ _ _ _ na
+    refine Cn_apps (fun m hm => ?_) ?_
+    · simp only [consts, List.mem_singleton] at hm
+      exact Or.inr (Or.inr ⟨hm, rfl⟩)
     intro y hy
-    simp only [List.nil_append, List.mem_cons] at hy
+    simp only [List.mem_cons] at hy
     rcases hy with rfl | hy
-    · exact ma (iha _ _ _ _ h1)
-    · exact mas (ihas _ _ _ h2 y hy)
-  · simp only [hm, ite_false] at h
-    rcases hix : inpX bs with _ | ix <;> rw [hix] at h <;> simp only at h
-    · cases h
-    rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
-    subst h
-    intro y hy
+    · intro m hm; simp [consts] at hm
+    · exact Cn_mono (na y hy) (L' := callIds (Na.cont (.pair cs)).erase) (nc' := noCont (.cont (.pair cs)))
+        (by intro i hi; simpa [Na.erase, callIds] using hi) (by simp [noCont])
+  anil := by
+    intro bs ps xs h y hy
+    have : ∀ (ps : List Ps) (xs : List X), inps bs ps = some xs → ∀ y ∈ xs, consts y = [] := by
+      intro ps
+      induction ps with
+      | nil => intro xs h; simp [inps] at h; subst h; simp
+      | cons p ps ih =>
+        intro xs h
+        cases p with
+        | inp =>
+          simp only [inps, bind, Option.bind] at h
+          rcases h1 : inpX bs with _ | x <;> rw [h1] at h <;> simp only at h
+          · cases h
+          rcases h2 : inps bs ps with _ | r <;> rw [h2] at h <;> simp at h
+          subst h
+          intro y hy
+          simp only [List.mem_cons] at hy
+          rcases hy with rfl | hy
+          · exact inpX_nil h1
+          · exact ih r h2 y hy
+        | fuel => simp [inps] at h
+        | sh _ => simp [inps] at h
+    intro m hm
+    rw [this ps xs h y hy] at hm; cases hm
+  acons := by
+    intro bs ps a as n p ps' ix x rest _ hix _ _ na nas y hy
     simp only [List.mem_append, List.mem_replicate, List.mem_cons] at hy
-    rcases hy with ⟨_, rfl⟩ | rfl | hy
-    · exact Cn_inpX hix
-    · exact ma (iha _ _ _ _ h1)
-    · exact mas (ihas _ _ _ h2 y hy)
+    rcases hy with ⟨hn, rfl⟩ | rfl | hy
+    · exact Cn_inpX (hix hn)
+    · exact Cn_mono na (L' := callIdsL (Na.eraseL (a :: as))) (nc' := noContL (a :: as))
+        (by intro i hi; simp [Na.eraseL, callIdsL, hi]) (by simp_all [noContL])
+    · exact Cn_mono (nas y hy) (L' := callIdsL (Na.eraseL (a :: as))) (nc' := noContL (a :: as))
+        (by intro i hi; simp [Na.eraseL, callIdsL, hi]) (by simp_all [noContL])
 
-mutual
-theorem emit_calls : ∀ e : Na, EP cx e
-  | .const v => const_case v
-  | .loc sl w => loc_case sl w
-  | .bin _ a b => bin_case (emit_calls a) (emit_calls b)
-  | .ite _ a b t e => ite_case (emit_calls a) (emit_calls b) (emit_calls t) (emit_calls e)
-  | .letE _ _ _ v b => let_case (emit_calls v) (emit_calls b)
-  | .pair [a, b] => pair_case (emit_calls a) (emit_calls b)
-  | .pair [] => pair_other (by simp)
-  | .pair [_] => pair_other (by simp)
-  | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ as => call_case (args_calls as) (fun _ rest h => by subst h; exact args_calls rest)
-  | .prim _ as => prim_case (args_calls as)
-  | .nil l => nil_case l
-  | .loop z s => loop_case z s
-  | .cont (.pair cs) => cont_case (emit_calls (.pair cs)) (fun cs' h => by cases h; exact args_calls cs)
-  | .cont (.const v) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.loc s w) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.bin o a b) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.ite c a b t e) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.letE pr s w v b) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.call i as) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.prim p as) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.nil l) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.loop z s) => cont_case (emit_calls _) (fun _ h => by cases h)
-  | .cont (.cont e) => cont_case (emit_calls _) (fun _ h => by cases h)
-theorem args_calls : ∀ as : List Na, AP cx as
-  | [] => args_nil_case
-  | a :: as => args_cons_case (emit_calls a) (args_calls as)
-end
+theorem emit_calls : ∀ e : Na, EP cx e := (emit_induct emit_cl).1
 
 end
 

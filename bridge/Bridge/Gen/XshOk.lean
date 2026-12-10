@@ -2,6 +2,7 @@
 the emitted term checks under `xsh` at the emitted shape (a CONTINUE: the def's result), contains no `Nat.casesOn`,
 and its normal form is closed at the context's length. -/
 import Bridge.GenCases
+import Nano.Expr.EmitInduct
 
 namespace Bridge.Gen.XshOk
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -390,37 +391,11 @@ def EP (e : Na) : Prop :=
 def AP (as : List Na) : Prop :=
   ∀ bs ps xs, args cx bs ps as = some xs → XL sig (ctx bs) xs (ps.map psSh)
 
+/-- `EP` / `AP` as motives of the emitter's induction principle (`ExprSpec.emit_induct`) -/
+abbrev XM : MotN := fun bs exp _ x os => XOK sig (ctx bs) x (os.getD cx.res) ∧ (os = none → exp = some cx.res)
+abbrev XA : MotA := fun bs ps _ xs => XL sig (ctx bs) xs (ps.map psSh)
+
 variable {sig cx}
-
-theorem const_case (v : UInt64) : EP sig cx (.const v) := by
-  intro bs exp x os h
-  simp only [emit, Option.some.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  refine ⟨lit_ok sig _ v _ ?_, by simp⟩
-  split <;> simp
-
-theorem loc_case (sl w : Nat) : EP sig cx (.loc sl w) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  rcases h1 : findSlot sl bs with _ | ⟨i, sh⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  split at h
-  · cases h; exact ⟨bv_ok sig (findSlot_ctx h1), by simp⟩
-  · cases h
-
-theorem bin_case {op : Nat} {a b : Na} (iha : EP sig cx a) (ihb : EP sig cx b) : EP sig cx (.bin op a b) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (some .uw) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : emit cx bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
-  · cases h
-  split at h
-  · rename_i hc
-    obtain ⟨rfl, rfl, hok⟩ := hc
-    cases h
-    exact ⟨bin_ok sig hok (iha _ _ _ _ h1).1 (ihb _ _ _ _ h2).1, by simp⟩
-  · cases h
 
 /-- a branch at the `ite`'s shape `r` -/
 theorem branch {bs : Bs} {exp : Option Sh} {x : X} {ts : Option Sh} {r : Sh}
@@ -430,181 +405,13 @@ theorem branch {bs : Bs} {exp : Option Sh} {x : X} {ts : Option Sh} {r : Sh}
   | some t => simp [agree] at ha; subst ha; simpa using h.1
   | none => rw [hr rfl (h.2 rfl)]; simpa using h.1
 
-theorem ite_case {c : Nat} {a b t e : Na} (iha : EP sig cx a) (ihb : EP sig cx b) (iht : EP sig cx t)
-    (ihe : EP sig cx e) : EP sig cx (.ite c a b t e) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  generalize hn : (natE cx.nat bs a && natE cx.nat bs b) = n at h
-  generalize ho : (if n = true then Sh.nt else Sh.uw) = o at h
-  rcases h1 : emit cx bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : emit cx bs (some o) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;>
-    simp only at h
-  · cases h
-  rcases h3 : emit cx bs exp t with _ | ⟨xt, st⟩ <;> rw [h3] at h <;> simp only at h
-  · cases h
-  rcases h4 : emit cx bs exp e with _ | ⟨xe, se⟩ <;> rw [h4] at h <;> simp only at h
-  · cases h
-  rcases hr : (exp <|> st <|> se) with _ | r <;> rw [hr] at h <;> simp only at h
-  · cases h
-  split at h
-  · rename_i hc
-    obtain ⟨rfl, rfl, hcmp, hat, hae⟩ := hc
-    cases h
-    have ha := (iha _ _ _ _ h1).1; have hb := (ihb _ _ _ _ h2).1
-    simp only [Option.getD_some] at ha hb
-    have ht : XOK sig (ctx bs) xt r := by
-      refine branch (iht _ _ _ _ h3) (fun _ he => ?_) hat
-      subst he; simp at hr; exact hr.symm
-    have he : XOK sig (ctx bs) xe r := by
-      refine branch (ihe _ _ _ _ h4) (fun _ he => ?_) hae
-      subst he; simp at hr; exact hr.symm
-    subst ho
-    exact ⟨ite_ok sig hcmp ha hb ht he, by simp⟩
-  · cases h
-
-theorem let_case {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EP sig cx v) (ihb : EP sig cx b) :
-    EP sig cx (.letE pr sl w v b) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  split at h
-  · cases h
-  generalize hv : (if (!pr && cx.nat sl && natE cx.nat bs v) = true then some Sh.nt else none) = ev at h
-  rcases h1 : emit cx bs ev v with _ | ⟨vx, vs⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases vs with _ | vsh <;> simp only at h
-  · cases h
-  have hvx : XOK sig (ctx bs) vx vsh := by simpa using (ihv _ _ _ _ h1).1
-  split at h
-  · cases h
-  cases pr with
-  | true =>
-    simp only [ite_true] at h
-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
-    all_goals try cases h
-    rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
-      simp only at h
-    · cases h
-    rcases hR : (exp <|> bsh) with _ | R <;> rw [hR] at h <;> simp only at h
-    · cases h
-    split at h
-    · rename_i hag
-      cases h
-      have hb := ihb _ _ _ _ h2
-      have hbx : XOK sig (r :: l :: ctx bs) bx R := by
-        have := branch (bs := (sl + l.width, .sh r) :: (sl, .sh l) :: bs) hb
-          (fun hn he => by subst he; simp at hR; exact hR.symm) hag
-        simpa [ctx, psSh] using this
-      exact ⟨pairLet_ok sig hvx hbx, by simp⟩
-    · cases h
-  | false =>
-    simp only [Bool.false_eq_true, ite_false] at h
-    rcases h2 : emit cx ((sl, .sh vsh) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;> simp only at h
-    · cases h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    have hb := ihb _ _ _ _ h2
-    have hbx : XOK sig (vsh :: ctx bs) bx (bsh.getD cx.res) := by simpa [ctx, psSh] using hb.1
-    exact ⟨let_ok sig hvx hbx, hb.2⟩
-
-theorem pair_case {a b : Na} (iha : EP sig cx a) (ihb : EP sig cx b) : EP sig cx (.pair [a, b]) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
-  · cases h
-  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
-  · cases h
-  rcases sa with _ | A <;> simp only at h
-  · cases h
-  rcases sb with _ | B <;> simp only at h
-  · cases h
-  split at h
-  · cases h
-    exact ⟨pair_ok sig (by simpa using (iha _ _ _ _ h1).1) (by simpa using (ihb _ _ _ _ h2).1), by simp⟩
-  · cases h
-
-theorem pair_other {cs : List Na} (hc : cs.length ≠ 2) : EP sig cx (.pair cs) := by
-  intro bs exp x os h
-  match cs, hc with
-  | [], _ => simp [emit] at h
-  | [_], _ => simp [emit] at h
-  | _ :: _ :: _ :: _, _ => simp [emit] at h
-
-theorem call_case (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AP sig cx as)
-    (iht : ∀ a0 rest, as = a0 :: rest → AP sig cx rest) : EP sig cx (.call i as) := by
-  intro bs exp x os h
-  unfold emit at h
-  simp only [bind, Option.bind] at h
-  rcases h1 : cx.defs[i]? with _ | d <;> rw [h1] at h <;> simp only at h
-  · cases h
-  obtain ⟨hn, hs⟩ := H.defs i d h1
-  split at h
-  · -- G5: a non-tail self-call, `d` applied to the fuel binder and the rest
-    split at h
-    · cases h
-    cases as with
-    | nil => simp [emitSelf] at h
-    | cons a0 rest =>
-      simp only [emitSelf] at h
-      split at h
-      · cases h
-      rename_i hph
-      rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
-      · cases h
-      have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
-      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
-      · cases h
-      split at h
-      · cases h
-      rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
-      obtain ⟨rfl, rfl⟩ := h
-      have hps : d.params = .fuel :: d.params.drop 1 := by
-        rcases hp : d.params with _ | ⟨p, ps⟩ <;> simp_all
-      refine ⟨call_ok hn (.inl hs) ?_, by simp⟩
-      rw [hps]; simpa [psSh] using XL_cons hfv (iht a0 rest rfl _ _ _ h2)
-  rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨call_ok hn (.inl hs) (ih _ _ _ h2), by simp⟩
-
 theorem prim_names : ∀ n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], n ∉ resNames := by
   decide
-
-theorem nil_case (H : CxOK sig cx) (lst : Bool) : EP sig cx (.nil lst) := by
-  intro bs exp x os h
-  simp only [emit, Option.some.injEq] at h
-  cases lst with
-  | true => simp only [ite_true, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨nilL_ok sig _, by simp⟩
-  | false =>
-    simp only [Bool.false_eq_true, ite_false, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-    have hb : VType.primSig "bnew" = some ([], .bf) := rfl
-    exact ⟨call_ok (n := "bnew") (xs := []) (prim_names _ (by simp))
-      (.inr ⟨H.prims _ (by simp [hb]), hb⟩) (XL_nil sig _), by simp⟩
 
 theorem primInfo_ok {p : Nat} (h0 : p ≠ 0) (h5 : p ≠ 5) (h9 : p ≤ 9) :
     (primInfo p).1 ∉ resNames ∧ VType.primSig (primInfo p).1 = some ((primInfo p).2.1.map psSh, (primInfo p).2.2) := by
   have : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 := by omega
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-
-theorem prim_case (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AP sig cx as) : EP sig cx (.prim p as) := by
-  intro bs exp x os h
-  simp only [emit, bind, Option.bind] at h
-  split at h
-  · cases h
-  rename_i hp
-  have h0 : p ≠ 0 := fun h => hp (.inr (.inl h))
-  have h5 : p ≠ 5 := fun h => hp (.inl h)
-  have h9 : p ≤ 9 := by omega
-  obtain ⟨hn, hs⟩ := primInfo_ok h0 h5 h9
-  rcases hpi : primInfo p with ⟨n, ps, r⟩
-  rw [hpi] at hn hs h
-  simp only at h
-  rcases h2 : args cx bs ps as with _ | xs <;> rw [h2] at h <;> simp at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨call_ok hn (.inr ⟨H.prims _ (by simp [hs]), hs⟩) (ih _ _ _ h2), by simp⟩
-
-theorem loop_case (z s : Na) : EP sig cx (.loop z s) := by
-  intro bs exp x os h
-  simp [emit] at h
 
 theorem single_eq {sps : List Ps} {p : Ps} (h1 : (sps.filter (· != .inp)).length = 1)
     (hp : sps.find? (· != .inp) = some p) : ∀ q ∈ sps, q ≠ .inp → q = p := by
@@ -635,119 +442,97 @@ theorem single_XL {bs : Bs} {x : X} {p : Ps} (hx : XOK sig (ctx bs) x (psSh p)) 
       rw [hq q List.mem_cons_self hqi]
       exact XL_cons hx (by simpa [hq q List.mem_cons_self hqi] using hrest)
 
-theorem cont_case (H : CxOK sig cx) {e : Na} (ihe : EP sig cx e) (hcs : ∀ cs, e = .pair cs → AP sig cx cs) :
-    EP sig cx (.cont e) := by
-  intro bs exp x os h
-  unfold emit at h
-  split at h
-  · cases h
-  rename_i hg
-  simp only [not_or, Decidable.not_not, Bool.not_eq_false] at hg
-  obtain ⟨hexp, hloop⟩ := hg
-  rcases hself : cx.self with ⟨n, sps⟩
-  rw [hself] at h; simp only at h
-  have hS := H.self hloop; rw [hself] at hS; obtain ⟨hn, hsig⟩ := hS
-  simp only [bind, Option.bind] at h
-  rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> simp only at h
-  · cases h
-  have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
-  split at h
-  · rename_i hlen
-    rcases hp : sps.find? (· != .inp) with _ | p <;> rw [hp] at h <;> simp only at h
-    · cases h
-    rcases hee : emit cx bs (some (psSh p)) e with _ | ⟨xe, sx⟩ <;> rw [hee] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rename_i hsx; have hsx := Decidable.not_not.mp hsx; subst hsx
-    rcases hm : sps.mapM (fun q => if q == .inp then inpX bs else some xe) with _ | xs <;> rw [hm] at h <;> simp at h
-    obtain ⟨rfl, rfl⟩ := h
-    have hxe : XOK sig (ctx bs) xe (psSh p) := by simpa using (ihe _ _ _ _ hee).1
-    have hxs := single_XL hxe (single_eq hlen hp) hm
-    exact ⟨call_ok hn (.inl hsig) (XL_cons hfv hxs), fun _ => hexp⟩
-  · cases e with
-    | pair cs =>
-      simp only at h
-      rcases ha : args cx bs sps cs with _ | xs <;> rw [ha] at h <;> simp at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨call_ok hn (.inl hsig) (XL_cons hfv (hcs cs rfl _ _ _ ha)), fun _ => hexp⟩
-    | _ => simp at h
-
-theorem args_nil_case : AP sig cx [] := by
-  intro bs ps xs h
-  simp only [args] at h
-  exact inps_ok sig h
-
-theorem args_cons_case {a : Na} {as : List Na} (iha : EP sig cx a) (ihas : AP sig cx as) : AP sig cx (a :: as) := by
-  intro bs ps xs h
-  simp only [args] at h
-  rcases hl : leadInp ps with ⟨m, _ | ⟨p, ps'⟩⟩ <;> rw [hl] at h <;> simp only at h
-  · cases h
-  have hps := leadInp_spec hl
-  simp only [bind, Option.bind] at h
-  by_cases hm : m = 0
-  · subst hm
-    simp only [ite_true] at h
-    have hrep : XL sig (ctx bs) (List.replicate 0 (X.bv 0)) (List.replicate 0 Sh.ls) := XL_nil sig _
-    rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rename_i hsx; have hsx := Decidable.not_not.mp hsx; subst hsx
-    rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
-    subst h
-    have hx : XOK sig (ctx bs) x (psSh p) := by simpa using (iha _ _ _ _ h1).1
-    rw [hps]
-    simpa [List.map_append, List.map_replicate, psSh] using XL_append hrep (XL_cons hx (ihas _ _ _ h2))
-  · simp only [hm, ite_false] at h
-    rcases hix : inpX bs with _ | ix <;> rw [hix] at h <;> simp only at h
-    · cases h
-    have hrep : XL sig (ctx bs) (List.replicate m ix) (List.replicate m .ls) := XL_replicate (inp_ok sig hix) m
-    rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
-    · cases h
-    split at h
-    · cases h
-    rename_i hsx; have hsx := Decidable.not_not.mp hsx; subst hsx
-    rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
-    subst h
-    have hx : XOK sig (ctx bs) x (psSh p) := by simpa using (iha _ _ _ _ h1).1
-    rw [hps]
-    simpa [List.map_append, List.map_replicate, psSh] using XL_append hrep (XL_cons hx (ihas _ _ _ h2))
-
 variable (H : CxOK sig cx)
 include H
 
-mutual
-theorem emit_ok : ∀ e : Na, EP sig cx e
-  | .const v => const_case v
-  | .loc sl w => loc_case sl w
-  | .bin _ a b => bin_case (emit_ok a) (emit_ok b)
-  | .ite _ a b t e => ite_case (emit_ok a) (emit_ok b) (emit_ok t) (emit_ok e)
-  | .letE _ _ _ v b => let_case (emit_ok v) (emit_ok b)
-  | .pair [a, b] => pair_case (emit_ok a) (emit_ok b)
-  | .pair [] => pair_other (by simp)
-  | .pair [_] => pair_other (by simp)
-  | .pair (_ :: _ :: _ :: _) => pair_other (by simp)
-  | .call _ [] => call_case H (args_ok []) (fun _ _ h => by cases h)
-  | .call _ (a :: as) => call_case H (args_ok (a :: as)) (fun _ _ h => by cases h; exact args_ok as)
-  | .prim _ as => prim_case H (args_ok as)
-  | .nil l => nil_case H l
-  | .loop z s => loop_case z s
-  | .cont (.pair cs) => cont_case H (emit_ok (.pair cs)) (fun cs' h => by cases h; exact args_ok cs)
-  | .cont (.const v) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.loc s w) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.bin o a b) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.ite c a b t e) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.letE pr s w v b) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.call i as) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.prim p as) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.nil l) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.loop z s) => cont_case H (emit_ok _) (fun _ h => by cases h)
-  | .cont (.cont e) => cont_case H (emit_ok _) (fun _ h => by cases h)
-theorem args_ok : ∀ as : List Na, AP sig cx as
-  | [] => args_nil_case
-  | a :: as => args_cons_case (emit_ok a) (args_ok as)
-end
+/-- the emit clauses: the result checks under `xsh` at the emitted shape -/
+theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
+  const := by
+    intro bs exp c
+    refine ⟨lit_ok sig _ c _ ?_, by simp⟩
+    split <;> simp
+  loc := by intro bs exp s w i sh h1 _; exact ⟨bv_ok sig (findSlot_ctx h1), by simp⟩
+  bin := by intro bs exp op a b x y _ _ hok na nb; exact ⟨bin_ok sig hok na.1 nb.1, by simp⟩
+  ite := by
+    intro bs exp cmp a b t e n x y tx ex ts es r _ _ _ _ _ hr hcmp hat hae na nb nt ne
+    have ha := na.1; have hb := nb.1
+    simp only [Option.getD_some] at ha hb
+    have ht : XOK sig (ctx bs) tx r := by
+      refine branch nt (fun _ he => ?_) hat
+      subst he; simp at hr; exact hr.symm
+    have he : XOK sig (ctx bs) ex r := by
+      refine branch ne (fun _ he => ?_) hae
+      subst he; simp at hr; exact hr.symm
+    exact ⟨ite_ok sig hcmp ha hb ht he, by simp⟩
+  let_ := by
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ n1 nb
+    have h1 : XOK sig (ctx bs) x1 s1 := by simpa using n1.1
+    have hbx : XOK sig (s1 :: ctx bs) bx (bsh.getD cx.res) := by simpa [ctx, psSh] using nb.1
+    exact ⟨let_ok sig h1 hbx, nb.2⟩
+  letp := by
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ hR hag n1 nb
+    have h1 : XOK sig (ctx bs) x1 (.p l r) := by simpa using n1.1
+    have hbx : XOK sig (r :: l :: ctx bs) bx R := by
+      have := branch (bs := (s + l.width, .sh r) :: (s, .sh l) :: bs) nb
+        (fun hn he => by subst he; simp at hR; exact hR.symm) hag
+      simpa [ctx, psSh] using this
+    exact ⟨pairLet_ok sig h1 hbx, by simp⟩
+  pair := by
+    intro bs exp a b ax bx A B _ _ _ na nb
+    exact ⟨pair_ok sig (by simpa using na.1) (by simpa using nb.1), by simp⟩
+  call := by
+    intro bs exp i as d xs h1 _ _ na
+    obtain ⟨hn, hs⟩ := H.defs i d h1
+    exact ⟨call_ok hn (.inl hs) na, by simp⟩
+  self := by
+    -- G5: a non-tail self-call, `d` applied to the fuel binder and the rest
+    intro bs exp i a0 rest d fi b xs h1 _ _ hph hfi _ _ _ na
+    obtain ⟨hn, hs⟩ := H.defs i d h1
+    have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
+    have hps : d.params = .fuel :: d.params.drop 1 := by
+      cases hp : d.params with
+      | nil => rw [hp] at hph; cases hph
+      | cons p ps => rw [hp] at hph; simp only [List.head?_cons, Option.some.injEq] at hph; subst hph; rfl
+    refine ⟨call_ok hn (.inl hs) ?_, by simp⟩
+    rw [hps]; simpa [psSh] using XL_cons hfv na
+  nil := by
+    refine ⟨fun _ _ => ⟨nilL_ok sig _, by simp⟩, fun _ _ => ?_⟩
+    have hb : VType.primSig "bnew" = some ([], .bf) := rfl
+    exact ⟨call_ok (n := "bnew") (xs := []) (prim_names _ (by simp))
+      (.inr ⟨H.prims _ (by simp [hb]), hb⟩) (XL_nil sig _), by simp⟩
+  prim := by
+    intro bs exp p as xs hp _ na
+    have h0 : p ≠ 0 := fun h => hp (.inr (.inl h))
+    have h5 : p ≠ 5 := fun h => hp (.inl h)
+    have h9 : p ≤ 9 := by omega
+    obtain ⟨hn, hs⟩ := primInfo_ok h0 h5 h9
+    exact ⟨call_ok hn (.inr ⟨H.prims _ (by simp [hs]), hs⟩) na, by simp⟩
+  cont := by
+    intro bs exp e fi p x xs hexp hloop hfi hlen hp _ hm ne
+    obtain ⟨hn, hsig⟩ := H.self hloop
+    have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
+    have hxe : XOK sig (ctx bs) x (psSh p) := by simpa using ne.1
+    have hxs := single_XL hxe (single_eq hlen hp) hm
+    exact ⟨call_ok hn (.inl hsig) (XL_cons hfv hxs), fun _ => hexp⟩
+  contp := by
+    intro bs exp cs fi xs hexp hloop hfi _ _ na
+    obtain ⟨hn, hsig⟩ := H.self hloop
+    have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
+    exact ⟨call_ok hn (.inl hsig) (XL_cons hfv na), fun _ => hexp⟩
+  anil := fun _ _ _ h => inps_ok sig h
+  acons := by
+    intro bs ps a as n p ps' ix x rest hl hix _ _ na nas
+    have hps := leadInp_spec hl
+    have hrep : XL sig (ctx bs) (List.replicate n ix) (List.replicate n .ls) := by
+      by_cases hn : n = 0
+      · subst hn; exact XL_nil sig _
+      · exact XL_replicate (inp_ok sig (hix hn)) n
+    have hx : XOK sig (ctx bs) x (psSh p) := by simpa using na.1
+    show XL sig (ctx bs) _ (ps.map psSh)
+    rw [hps]
+    simpa [List.map_append, List.map_replicate, psSh] using XL_append hrep (XL_cons hx nas)
+
+theorem emit_ok : ∀ e : Na, EP sig cx e := (emit_induct (emit_cl H)).1
 
 end emitInd
 

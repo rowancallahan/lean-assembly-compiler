@@ -1,0 +1,491 @@
+/- Nano/Parser/ParInduct: ONE induction principle for the reference grammar's 8 mutual functions
+(`pExpr pBin pLoop pApp pCallDef pArgs pAtom pTup` of ParSpec).
+
+A property of the parser is given as one MOTIVE per function (a relation between the function's arguments and its
+successful result) and one OBLIGATION per equation clause of the grammar, stated on the sub-results: the clause's
+sub-calls (as equations, at the fuel of the recursive calls), its side conditions, and the motives of the sub-results.
+The fuel induction, the base cases, the `unfold` / `split` / `Option.bind` / `Option.map` plumbing are proven here, once.
+
+* `ExprCl … TupCl`: the obligations, one structure per function, one field per clause;
+* `pExpr_step … pTup_step`: fuel `f` → fuel `f + 1` for one function, given its clauses;
+* `p_fuel_le`, `p_fuel`: the 8-way fuel induction from the 8 steps;
+* `p_induct`: both together.
+
+A new grammar clause = one new field here (and its line in the step proof); each property then fails to build with
+"missing field", and needs exactly the new clause's own argument.  Users: OwnWF, SelfOKP, MainTyP, DBPar, ParSerLen. -/
+import Nano.Parser.ParSpec
+namespace ParSpec
+
+/-! ## motives: arguments, then the components of the result -/
+abbrev MotE : Type := Cx → Bool → List Tok → Nat → Nd → Ty → List Tok → Nat → Prop
+abbrev MotB : Type := Cx → Bool → Nat → List Tok → Nat → Nd → Ty → List Tok → Nat → Prop
+abbrev MotL : Type := Cx → Nat → Nd → Ty → List Tok → Nat → Nd → Ty → List Tok → Nat → Prop
+abbrev MotC : Type := Cx → List Nat → List Tok → Nat → Nd → Ty → List Tok → Nat → Prop
+abbrev MotG : Type := Cx → List Ps → List Tok → Nat → List (Nd × Ty) → List Tok → Nat → Prop
+abbrev MotU : Type := Cx → List Tok → Nat → Nd → Sh → List Tok → Nat → Prop
+
+/-- "the motive holds of every successful call at fuel `f`", per function -/
+abbrev HE (ME : MotE) (f : Nat) : Prop :=
+  ∀ cx tl ts nx e ty r nx', pExpr f cx tl ts nx = some (e, ty, r, nx') → ME cx tl ts nx e ty r nx'
+abbrev HB (MB : MotB) (f : Nat) : Prop :=
+  ∀ cx tl minp ts nx e ty r nx', pBin f cx tl minp ts nx = some (e, ty, r, nx') → MB cx tl minp ts nx e ty r nx'
+abbrev HL (ML : MotL) (f : Nat) : Prop :=
+  ∀ cx minp a ta ts nx e ty r nx', pLoop f cx minp a ta ts nx = some (e, ty, r, nx') → ML cx minp a ta ts nx e ty r nx'
+abbrev HA (MA : MotE) (f : Nat) : Prop :=
+  ∀ cx tl ts nx e ty r nx', pApp f cx tl ts nx = some (e, ty, r, nx') → MA cx tl ts nx e ty r nx'
+abbrev HC (MC : MotC) (f : Nat) : Prop :=
+  ∀ cx n ts nx e ty r nx', pCallDef f cx n ts nx = some (e, ty, r, nx') → MC cx n ts nx e ty r nx'
+abbrev HG (MG : MotG) (f : Nat) : Prop :=
+  ∀ cx ps ts nx as r nx', pArgs f cx ps ts nx = some (as, r, nx') → MG cx ps ts nx as r nx'
+abbrev HT (MT : MotE) (f : Nat) : Prop :=
+  ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = some (e, ty, r, nx') → MT cx tl ts nx e ty r nx'
+abbrev HU (MU : MotU) (f : Nat) : Prop :=
+  ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → MU cx ts nx e sh r nx'
+
+/-! ## the obligations, one field per clause (`f` = the fuel of the sub-calls) -/
+-- the hypotheses of a clause are named (documentation, named arguments); the linter would flag each name as unused
+set_option linter.unusedVariables false
+
+/-- `pExpr`: `let x := w; b`, `let (x, y) := w; b`, `if a (==|<) b then t else e`, or a binary expression -/
+structure ExprCl (ME : MotE) (MB : MotB) (f : Nat) : Prop where
+  let_ : ∀ (cx : Cx) (tl : Bool) (x : List Nat) (r : List Tok) (nx : Nat) (w : Nd) (tw : Ty) (r2 : List Tok) (nx1 : Nat)
+      (s : Sh) (b : Nd) (tb : Ty) (r3 : List Tok) (nx3 : Nat)
+      (hw : pExpr f cx false r nx = some (w, tw, .k 13 :: r2, nx1)) (hs : tyShape tw = some s)
+      (hb : pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) = some (b, tb, r3, nx3)),
+    ME cx false r nx w tw (.k 13 :: r2) nx1 →
+    ME { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) b tb r3 nx3 →
+    ME cx tl (.k 2 :: .id x :: .k 9 :: r) nx (.letE nx1 s.width w b) tb r3 nx3
+  letp : ∀ (cx : Cx) (tl : Bool) (x y : List Nat) (r : List Tok) (nx : Nat) (w : Nd) (tw : Ty) (r2 : List Tok) (nx1 : Nat)
+      (l rr : Sh) (b : Nd) (tb : Ty) (r3 : List Tok) (nx3 : Nat)
+      (hw : pExpr f cx false r nx = some (w, tw, .k 13 :: r2, nx1)) (hs : tyShape tw = some (.p l rr))
+      (hb : pExpr f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2
+        (nx1 + l.width + rr.width) = some (b, tb, r3, nx3)),
+    ME cx false r nx w tw (.k 13 :: r2) nx1 →
+    ME { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2 (nx1 + l.width + rr.width) b tb r3 nx3 →
+    ME cx tl (.k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r) nx (.letE nx1 (l.width + rr.width) w b) tb r3 nx3
+  ite : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (c : Nat) (r2 : List Tok) (nx1 : Nat)
+      (b : Nd) (tb : Ty) (r4 : List Tok) (nx2 : Nat) (t : Nd) (tt : Ty) (r6 : List Tok) (nx3 : Nat)
+      (e : Nd) (te : Ty) (r7 : List Tok) (nx4 : Nat) (ty : Ty)
+      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hua : isU ta = true) (hc : (c = 23) ∨ (c = 20))
+      (hb : pBin f cx false 0 r2 nx1 = some (b, tb, .k 33 :: r4, nx2)) (hub : isU tb = true)
+      (ht : pExpr f cx tl r4 nx2 = some (t, tt, .k 34 :: r6, nx3)) (he : pExpr f cx tl r6 nx3 = some (e, te, r7, nx4))
+      (hj : tt.join te = some ty),
+    MB cx false 0 r nx a ta (.k c :: r2) nx1 → MB cx false 0 r2 nx1 b tb (.k 33 :: r4) nx2 →
+    ME cx tl r4 nx2 t tt (.k 34 :: r6) nx3 → ME cx tl r6 nx3 e te r7 nx4 →
+    ME cx tl (.k 32 :: r) nx (.ite (if c = 23 then 1 else 2) a b t e) ty r7 nx4
+  bin : ∀ (cx : Cx) (tl : Bool) (ts : List Tok) (nx : Nat) (e : Nd) (ty : Ty) (r : List Tok) (nx' : Nat)
+      (hb : pBin f cx tl 0 ts nx = some (e, ty, r, nx')),
+    MB cx tl 0 ts nx e ty r nx' → ME cx tl ts nx e ty r nx'
+
+/-- `pBin`: the first operand, then the operator loop.  `op`: in tail position with an operator following, the operand
+is parsed again as a non-tail one; `one`: every other case -/
+structure BinCl (MB : MotB) (MA : MotE) (ML : MotL) (f : Nat) : Prop where
+  op : ∀ (cx : Cx) (minp : Nat) (ts : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (t : Nat) (r0 : List Tok) (nx1 : Nat)
+      (a' : Nd) (ta' : Ty) (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (ha : pApp f cx true ts nx = some (a, ta, .k t :: r0, nx1)) (hop : (opInfo t).isSome = true)
+      (ha' : pApp f cx false ts nx = some (a', ta', r', nx2)) (hl : pLoop f cx minp a' ta' r' nx2 = some (e, ty, rr, nxr)),
+    MA cx true ts nx a ta (.k t :: r0) nx1 → MA cx false ts nx a' ta' r' nx2 → ML cx minp a' ta' r' nx2 e ty rr nxr →
+    MB cx true minp ts nx e ty rr nxr
+  one : ∀ (cx : Cx) (tl : Bool) (minp : Nat) (ts : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat)
+      (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (ha : pApp f cx tl ts nx = some (a, ta, r1, nx1))
+      (hno : ∀ (t : Nat) (r0 : List Tok), tl = true → r1 = .k t :: r0 → (opInfo t).isSome = false)
+      (hl : pLoop f cx minp a ta r1 nx1 = some (e, ty, rr, nxr)),
+    MA cx tl ts nx a ta r1 nx1 → ML cx minp a ta r1 nx1 e ty rr nxr → MB cx tl minp ts nx e ty rr nxr
+
+/-- `pLoop`: stop (no operator, or one that binds less than `minp`), a shift by a numeral, or another operator -/
+structure LoopCl (ML : MotL) (MB : MotB) (f : Nat) : Prop where
+  ret : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (ts : List Tok) (nx : Nat), ML cx minp a ta ts nx a ta ts nx
+  shift : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t k : Nat) (r' : List Tok) (nx op p : Nat)
+      (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isU ta = true) (ht : (t = 28) ∨ (t = 29))
+      (hl : pLoop f cx minp (.bin op a (.const (UInt64.ofNat k))) (.s .uw) r' nx = some (e, ty, rr, nxr)),
+    ML cx minp (.bin op a (.const (UInt64.ofNat k))) (.s .uw) r' nx e ty rr nxr →
+    ML cx minp a ta (.k t :: .num k :: r') nx e ty rr nxr
+  bin : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
+      (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isU ta = true) (ht : ¬ ((t = 28) ∨ (t = 29)))
+      (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2)) (hub : isU tb = true)
+      (hl : pLoop f cx minp (.bin op a b) (.s .uw) r' nx2 = some (e, ty, rr, nxr)),
+    MB cx false (p + 1) r nx b tb r' nx2 → ML cx minp (.bin op a b) (.s .uw) r' nx2 e ty rr nxr →
+    ML cx minp a ta (.k t :: r) nx e ty rr nxr
+
+/-- `pApp`: a prim application, an atom, a tail self-call (CONTINUE), a non-tail self-call (G5), a call of an earlier def -/
+structure AppCl (MA : MotE) (MG : MotG) (MT : MotE) (MC : MotC) (f : Nat) : Prop where
+  prim : ∀ (cx : Cx) (tl : Bool) (t : Nat) (r : List Tok) (nx pid : Nat) (ps : List Ps) (rs : Sh) (as : List (Nd × Ty))
+      (r1 : List Tok) (nx1 : Nat)
+      (hp : primSig t = some (pid, ps, rs)) (hg : pArgs f cx ps r nx = some (as, r1, nx1)),
+    MG cx ps r nx as r1 nx1 → MA cx tl (.k t :: r) nx (.prim pid (dropInp ps (as.map (·.1)))) (.s rs) r1 nx1
+  atom : ∀ (cx : Cx) (tl : Bool) (ts : List Tok) (nx : Nat) (e : Nd) (ty : Ty) (r : List Tok) (nx' : Nat)
+      (ht : pAtom f cx tl ts nx = some (e, ty, r, nx')),
+    MT cx tl ts nx e ty r nx' → MA cx tl ts nx e ty r nx'
+  cont : ∀ (cx : Cx) (n fn : List Nat) (r1 : List Tok) (nx : Nat) (sn : List Nat) (sps : List Ps) (s0 : Nat)
+      (as : List (Nd × Ty)) (r2 : List Tok) (nx2 : Nat)
+      (hn : findEnv cx.env n = none) (hself : cx.self = some (sn, sps)) (hsn : (sn == n) = true)
+      (hfn : findEnv cx.env fn = some (s0, .fuel)) (hg : pArgs f cx sps r1 nx = some (as, r2, nx2))
+      (hne : dropInp sps (as.map (·.1)) ≠ []),
+    MG cx sps r1 nx as r2 nx2 →
+    MA cx true (.id n :: .id fn :: r1) nx (.cont (mkPairFlat (dropInp sps (as.map (·.1))))) .bot r2 nx2
+  self : ∀ (cx : Cx) (n fn : List Nat) (r1 : List Tok) (nx : Nat) (sn : List Nat) (sps : List Ps) (s0 : Nat)
+      (as : List (Nd × Ty)) (r2 : List Tok) (nx2 : Nat)
+      (hn : findEnv cx.env n = none) (hself : cx.self = some (sn, sps)) (hsn : (sn == n) = true)
+      (hfn : findEnv cx.env fn = some (s0, .fuel)) (hg : pArgs f cx sps r1 nx = some (as, r2, nx2)),
+    MG cx sps r1 nx as r2 nx2 →
+    MA cx false (.id n :: .id fn :: r1) nx (.call cx.defs.length (.loc 0 1 :: dropInp sps (as.map (·.1)))) (.s cx.sres) r2 nx2
+  call : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx : Nat) (e : Nd) (ty : Ty) (r' : List Tok) (nx' : Nat)
+      (hn : findEnv cx.env n = none) (hc : pCallDef f cx n r nx = some (e, ty, r', nx')),
+    MC cx n r nx e ty r' nx' → MA cx tl (.id n :: r) nx e ty r' nx'
+
+/-- `pCallDef`: the call of an earlier def -/
+structure CallCl (MC : MotC) (MG : MotG) (f : Nat) : Prop where
+  call : ∀ (cx : Cx) (n : List Nat) (r : List Tok) (nx id : Nat) (d : DefI) (as : List (Nd × Ty)) (r1 : List Tok) (nx1 : Nat)
+      (hd : findDef cx.defs n = some (id, d)) (hg : pArgs f cx d.params r nx = some (as, r1, nx1)),
+    MG cx d.params r nx as r1 nx1 → MC cx n r nx (.call id (dropInp d.params (as.map (·.1)))) (.s d.res) r1 nx1
+
+/-- `pArgs`: one atom per parameter -/
+structure ArgsCl (MG : MotG) (MT : MotE) (f : Nat) : Prop where
+  nil : ∀ (cx : Cx) (ts : List Tok) (nx : Nat), MG cx [] ts nx [] ts nx
+  cons : ∀ (cx : Cx) (p : Ps) (ps : List Ps) (ts : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat)
+      (as : List (Nd × Ty)) (r2 : List Tok) (nx2 : Nat)
+      (ha : pAtom f cx false ts nx = some (a, ta, r1, nx1)) (hm : tyMatch p ta = true)
+      (hg : pArgs f cx ps r1 nx1 = some (as, r2, nx2)),
+    MT cx false ts nx a ta r1 nx1 → MG cx ps r1 nx1 as r2 nx2 → MG cx (p :: ps) ts nx ((a, ta) :: as) r2 nx2
+
+/-- `pAtom`: numeral, `[]`, `bnew`, a variable, the input, a constant def, `( e )`, a tuple `( e1 , … )` -/
+structure AtomCl (MT : MotE) (ME : MotE) (MU : MotU) (f : Nat) : Prop where
+  num : ∀ (cx : Cx) (tl : Bool) (k : Nat) (r : List Tok) (nx : Nat),
+    MT cx tl (.num k :: r) nx (.const (UInt64.ofNat k)) .lit r nx
+  lnil : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat), MT cx tl (.k 30 :: .k 31 :: r) nx (.prim 5 []) (.s .ls) r nx
+  bnew : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat), MT cx tl (.k 43 :: r) nx (.prim 5 []) (.s .bf) r nx
+  var : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (s : Sh)
+      (hn : findEnv cx.env n = some (slot, .sh s)),
+    MT cx tl (.id n :: r) nx (.loc slot s.width) (.s s) r nx
+  inp : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (hn : findEnv cx.env n = some (slot, .inp)),
+    MT cx tl (.id n :: r) nx (.loc slot 0) .inp r nx
+  const : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx id : Nat) (d : DefI)
+      (hn : findEnv cx.env n = none) (hd : findDef cx.defs n = some (id, d)) (hp : d.params.isEmpty = true),
+    MT cx tl (.id n :: r) nx (.call id []) (.s d.res) r nx
+  paren : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (e : Nd) (t : Ty) (r2 : List Tok) (nx1 : Nat)
+      (he : pExpr f cx tl r nx = some (e, t, .k 7 :: r2, nx1)),
+    ME cx tl r nx e t (.k 7 :: r2) nx1 → MT cx tl (.k 6 :: r) nx e t r2 nx1
+  tup : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (e : Nd) (t : Ty) (r0 : List Tok) (nx0 : Nat)
+      (e1 : Nd) (t1 : Ty) (r1 : List Tok) (nx1 : Nat) (s1 : Sh) (e2 : Nd) (st : Sh) (r3 : List Tok) (nx3 : Nat)
+      (he : pExpr f cx tl r nx = some (e, t, .k 15 :: r0, nx0)) (he1 : pExpr f cx false r nx = some (e1, t1, r1, nx1))
+      (hs : tyShape t1 = some s1) (hu : pTup f cx r1 nx1 = some (e2, st, r3, nx3)),
+    ME cx tl r nx e t (.k 15 :: r0) nx0 → ME cx false r nx e1 t1 r1 nx1 → MU cx r1 nx1 e2 st r3 nx3 →
+    MT cx tl (.k 6 :: r) nx (.pair [e1, e2]) (.s (.p s1 st)) r3 nx3
+
+/-- `pTup`: `, e )` or `, e , …` -/
+structure TupCl (MU : MotU) (ME : MotE) (f : Nat) : Prop where
+  last : ∀ (cx : Cx) (r : List Tok) (nx : Nat) (e : Nd) (t : Ty) (r2 : List Tok) (nx1 : Nat) (s : Sh)
+      (he : pExpr f cx false r nx = some (e, t, .k 7 :: r2, nx1)) (hs : tyShape t = some s),
+    ME cx false r nx e t (.k 7 :: r2) nx1 → MU cx (.k 15 :: r) nx e s r2 nx1
+  more : ∀ (cx : Cx) (r : List Tok) (nx : Nat) (e : Nd) (t : Ty) (r2 : List Tok) (nx1 : Nat) (s : Sh)
+      (e2 : Nd) (sr : Sh) (r3 : List Tok) (nx3 : Nat)
+      (he : pExpr f cx false r nx = some (e, t, .k 15 :: r2, nx1)) (hs : tyShape t = some s)
+      (hu : pTup f cx (.k 15 :: r2) nx1 = some (e2, sr, r3, nx3)),
+    ME cx false r nx e t (.k 15 :: r2) nx1 → MU cx (.k 15 :: r2) nx1 e2 sr r3 nx3 →
+    MU cx (.k 15 :: r) nx (.pair [e, e2]) (.p s sr) r3 nx3
+
+/-! ## the steps: the plumbing, once per function -/
+set_option linter.unusedVariables true
+
+/-- the match on the fuel leaves `f + 1 = g + 1` in each branch -/
+local macro "fuel_eq" : tactic => `(tactic| (have hf := Nat.succ.inj ‹_ + 1 = Nat.succ _›; subst hf))
+
+theorem pExpr_step {ME : MotE} {MB : MotB} {f : Nat} (c : ExprCl ME MB f) (hB : HB MB f) (hE : HE ME f) : HE ME (f + 1) := by
+  intro cx tl ts nx e ty r nx' h
+  unfold pExpr at h
+  split at h
+  · cases h
+  · fuel_eq
+    obtain ⟨⟨w, tw, r1, nx1⟩, hw, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · rename_i hs
+      obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+      exact c.let_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hs hb (hE _ _ _ _ _ _ _ _ hw) (hE _ _ _ _ _ _ _ _ hb)
+    · cases h
+  · fuel_eq
+    obtain ⟨⟨w, tw, r1, nx1⟩, hw, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · rename_i hs
+      obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+      exact c.letp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hs hb (hE _ _ _ _ _ _ _ _ hw) (hE _ _ _ _ _ _ _ _ hb)
+    · cases h
+  · fuel_eq
+    obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · rename_i hua
+      split at h
+      · rename_i hc
+        obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
+        simp only at h
+        split at h
+        · rename_i hub
+          obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
+          simp only at h
+          split at h
+          · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
+            obtain ⟨ty', hj, he⟩ := Option.map_eq_some_iff.1 h
+            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+            exact c.ite _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha hua hc hb hub ht hel hj
+              (hB _ _ _ _ _ _ _ _ _ ha) (hB _ _ _ _ _ _ _ _ _ hb) (hE _ _ _ _ _ _ _ _ ht) (hE _ _ _ _ _ _ _ _ hel)
+          · cases h
+        · cases h
+      · cases h
+    · cases h
+  · fuel_eq
+    exact c.bin _ _ _ _ _ _ _ _ h (hB _ _ _ _ _ _ _ _ _ h)
+
+theorem pBin_step {MB : MotB} {MA : MotE} {ML : MotL} {f : Nat} (c : BinCl MB MA ML f) (hA : HA MA f) (hL : HL ML f) :
+    HB MB (f + 1) := by
+  intro cx tl minp ts nx e ty r nx' h
+  unfold pBin at h
+  obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
+  simp only at h
+  split at h
+  · split at h
+    · rename_i hop
+      obtain ⟨⟨a', ta', r1', nx1'⟩, ha', h⟩ := Option.bind_eq_some_iff.1 h
+      exact c.op _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha hop ha' h (hA _ _ _ _ _ _ _ _ ha) (hA _ _ _ _ _ _ _ _ ha')
+        (hL _ _ _ _ _ _ _ _ _ _ h)
+    · rename_i hop
+      refine c.one _ _ _ _ _ _ _ _ _ _ _ _ _ ha (fun t r0 _ he => ?_) h (hA _ _ _ _ _ _ _ _ ha) (hL _ _ _ _ _ _ _ _ _ _ h)
+      simp only [List.cons.injEq, Tok.k.injEq] at he; obtain ⟨rfl, -⟩ := he; simpa using hop
+  · rename_i hn
+    exact c.one _ _ _ _ _ _ _ _ _ _ _ _ _ ha (fun t r0 ht he => (hn t r0 ht he).elim) h (hA _ _ _ _ _ _ _ _ ha)
+      (hL _ _ _ _ _ _ _ _ _ _ h)
+
+theorem pLoop_step {ML : MotL} {MB : MotB} {f : Nat} (c : LoopCl ML MB f) (hB : HB MB f) (hL : HL ML f) : HL ML (f + 1) := by
+  intro cx minp a ta ts nx e ty r nx' h
+  unfold pLoop at h
+  split at h
+  · split at h
+    · rename_i hop
+      split at h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
+      · rename_i hp
+        split at h
+        · rename_i hu
+          split at h
+          · rename_i ht
+            split at h
+            · exact c.shift _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu ht h (hL _ _ _ _ _ _ _ _ _ _ h)
+            · cases h
+          · rename_i ht
+            obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
+            simp only at h
+            split at h
+            · rename_i hub
+              exact c.bin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu ht hb hub h
+                (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+            · cases h
+        · cases h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
+
+theorem pApp_step {MA : MotE} {MG : MotG} {MT : MotE} {MC : MotC} {f : Nat} (c : AppCl MA MG MT MC f) (hT : HT MT f)
+    (hG : HG MG f) (hC : HC MC f) : HA MA (f + 1) := by
+  intro cx tl ts nx e ty r nx' h
+  unfold pApp at h
+  split at h
+  · cases h
+  · fuel_eq
+    split at h
+    · rename_i hp
+      obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+      exact c.prim _ _ _ _ _ _ _ _ _ _ _ hp hg (hG _ _ _ _ _ _ _ hg)
+    · exact c.atom _ _ _ _ _ _ _ _ h (hT _ _ _ _ _ _ _ _ h)
+  · fuel_eq
+    split at h
+    · exact c.atom _ _ _ _ _ _ _ _ h (hT _ _ _ _ _ _ _ _ h)
+    · rename_i hn
+      split at h
+      · rename_i hself
+        split at h
+        · rename_i hsn
+          split at h
+          · rename_i htl; subst htl
+            split at h
+            · split at h
+              · rename_i hfn
+                obtain ⟨⟨as, r2, nx2⟩, hg, h⟩ := Option.bind_eq_some_iff.1 h
+                simp only at h
+                split at h
+                · cases h
+                · rename_i hne
+                  simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+                  exact c.cont _ _ _ _ _ _ _ _ _ _ _ hn hself hsn hfn hg
+                    (hne := fun e0 => hne e0) (hG _ _ _ _ _ _ _ hg)
+              · cases h
+            · cases h
+          · rename_i htl; simp only [Bool.not_eq_true] at htl; subst htl
+            split at h
+            · split at h
+              · rename_i hfn
+                obtain ⟨⟨as, r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
+                simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+                exact c.self _ _ _ _ _ _ _ _ _ _ _ hn hself hsn hfn hg (hG _ _ _ _ _ _ _ hg)
+              · cases h
+            · cases h
+        · exact c.call _ _ _ _ _ _ _ _ _ hn h (hC _ _ _ _ _ _ _ _ h)
+      · exact c.call _ _ _ _ _ _ _ _ _ hn h (hC _ _ _ _ _ _ _ _ h)
+  · fuel_eq
+    exact c.atom _ _ _ _ _ _ _ _ h (hT _ _ _ _ _ _ _ _ h)
+
+theorem pCallDef_step {MC : MotC} {MG : MotG} {f : Nat} (c : CallCl MC MG f) (hG : HG MG f) : HC MC (f + 1) := by
+  intro cx n ts nx e ty r nx' h
+  unfold pCallDef at h
+  split at h
+  · rename_i hd
+    obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
+    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+    exact c.call _ _ _ _ _ _ _ _ _ hd hg (hG _ _ _ _ _ _ _ hg)
+  · cases h
+
+theorem pArgs_step {MG : MotG} {MT : MotE} {f : Nat} (c : ArgsCl MG MT f) (hT : HT MT f) (hG : HG MG f) : HG MG (f + 1) := by
+  intro cx ps ts nx as r nx' h
+  unfold pArgs at h
+  split at h
+  · cases h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h; exact c.nil _ _ _
+  · fuel_eq
+    obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · rename_i hm
+      obtain ⟨⟨as0, r2, nx2⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl⟩ := he
+      exact c.cons _ _ _ _ _ _ _ _ _ _ _ _ ha hm hg (hT _ _ _ _ _ _ _ _ ha) (hG _ _ _ _ _ _ _ hg)
+    · cases h
+
+theorem pAtom_step {MT : MotE} {ME : MotE} {MU : MotU} {f : Nat} (c : AtomCl MT ME MU f) (hE : HE ME f) (hU : HU MU f) :
+    HT MT (f + 1) := by
+  intro cx tl ts nx e ty r nx' h
+  unfold pAtom at h
+  split at h
+  · cases h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.num _ _ _ _ _
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.lnil _ _ _ _
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.bnew _ _ _ _
+  · split at h
+    · rename_i hn
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.var _ _ _ _ _ _ _ hn
+    · rename_i hn
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.inp _ _ _ _ _ _ hn
+    · cases h
+    · rename_i hn
+      split at h
+      · rename_i hd
+        split at h
+        · rename_i hp
+          simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+          exact c.const _ _ _ _ _ _ _ hn hd hp
+        · cases h
+      · cases h
+  · fuel_eq
+    obtain ⟨⟨e1, t1, r1, nx1⟩, he, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact c.paren _ _ _ _ _ _ _ _ he (hE _ _ _ _ _ _ _ _ he)
+    · obtain ⟨⟨e2, t2, r2, nx2⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
+      simp only at h
+      split at h
+      · rename_i hs
+        obtain ⟨⟨rest, st, r3, nx3⟩, hu, he'⟩ := Option.map_eq_some_iff.1 h
+        simp only [Prod.mk.injEq] at he'; obtain ⟨rfl, rfl, rfl, rfl⟩ := he'
+        exact c.tup _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he he1 hs hu (hE _ _ _ _ _ _ _ _ he) (hE _ _ _ _ _ _ _ _ he1)
+          (hU _ _ _ _ _ _ _ hu)
+      · cases h
+    · cases h
+  · cases h
+
+theorem pTup_step {MU : MotU} {ME : MotE} {f : Nat} (c : TupCl MU ME f) (hE : HE ME f) (hU : HU MU f) : HU MU (f + 1) := by
+  intro cx ts nx e sh r nx' h
+  unfold pTup at h
+  split at h
+  · cases h
+  · fuel_eq
+    obtain ⟨⟨e1, t1, r1, nx1⟩, he, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · rename_i hs
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact c.last _ _ _ _ _ _ _ _ he hs (hE _ _ _ _ _ _ _ _ he)
+    · rename_i hs
+      obtain ⟨⟨rest, sr, r3, nx3⟩, hu, he'⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at he'; obtain ⟨rfl, rfl, rfl, rfl⟩ := he'
+      exact c.more _ _ _ _ _ _ _ _ _ _ _ _ he hs hu (hE _ _ _ _ _ _ _ _ he) (hU _ _ _ _ _ _ _ hu)
+    · cases h
+  · cases h
+
+/-! ## the fuel induction -/
+
+/-- the 8-way fuel induction: the base cases (fuel 0 parses nothing) and the mutual dependency, once.  The steps may use
+every smaller fuel (the form OwnWF, SelfOKP, ParSerLen state theirs in) -/
+theorem p_fuel_le {ME : MotE} {MB : MotB} {ML : MotL} {MA : MotE} {MC : MotC} {MG : MotG} {MT : MotE} {MU : MotU}
+    (sE : ∀ (f : Nat), (∀ g ≤ f, HB MB g) → (∀ g ≤ f, HE ME g) → HE ME (f + 1))
+    (sB : ∀ (f : Nat), (∀ g ≤ f, HA MA g) → (∀ g ≤ f, HL ML g) → HB MB (f + 1))
+    (sL : ∀ (f : Nat), (∀ g ≤ f, HB MB g) → (∀ g ≤ f, HL ML g) → HL ML (f + 1))
+    (sA : ∀ (f : Nat), (∀ g ≤ f, HT MT g) → (∀ g ≤ f, HG MG g) → (∀ g ≤ f, HC MC g) → HA MA (f + 1))
+    (sC : ∀ (f : Nat), (∀ g ≤ f, HG MG g) → HC MC (f + 1))
+    (sG : ∀ (f : Nat), (∀ g ≤ f, HT MT g) → (∀ g ≤ f, HG MG g) → HG MG (f + 1))
+    (sT : ∀ (f : Nat), (∀ g ≤ f, HE ME g) → (∀ g ≤ f, HU MU g) → HT MT (f + 1))
+    (sU : ∀ (f : Nat), (∀ g ≤ f, HE ME g) → (∀ g ≤ f, HU MU g) → HU MU (f + 1)) :
+    ∀ (f : Nat), ∀ g ≤ f, (HE ME g) ∧ (HB MB g) ∧ (HL ML g) ∧ (HA MA g) ∧ (HC MC g) ∧ (HG MG g) ∧ (HT MT g) ∧ (HU MU g)
+  | 0, g, hg => by
+    obtain rfl := Nat.le_zero.1 hg
+    refine ⟨fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ _ _ h => ?_,
+      fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ h => ?_,
+      fun _ _ _ _ _ _ _ h => ?_⟩
+    · rw [pExpr.eq_1] at h; cases h
+    · rw [pBin.eq_1] at h; cases h
+    · rw [pLoop.eq_1] at h; cases h
+    · rw [pApp.eq_1] at h; cases h
+    · rw [pCallDef.eq_1] at h; cases h
+    · rw [pArgs.eq_1] at h; cases h
+    · rw [pAtom.eq_1] at h; cases h
+    · rw [pTup.eq_1] at h; cases h
+  | f + 1, g, hg => by
+    have ih := p_fuel_le sE sB sL sA sC sG sT sU f
+    rcases Nat.lt_or_eq_of_le hg with hg | rfl
+    · exact ih g (by omega)
+    · have pE := fun g h => (ih g h).1; have pB := fun g h => (ih g h).2.1; have pL := fun g h => (ih g h).2.2.1
+      have pA := fun g h => (ih g h).2.2.2.1; have pC := fun g h => (ih g h).2.2.2.2.1
+      have pG := fun g h => (ih g h).2.2.2.2.2.1; have pT := fun g h => (ih g h).2.2.2.2.2.2.1
+      have pU := fun g h => (ih g h).2.2.2.2.2.2.2
+      exact ⟨sE f pB pE, sB f pA pL, sL f pB pL, sA f pT pG pC, sC f pG, sG f pT pG, sT f pE pU, sU f pE pU⟩
+
+/-- the same from steps that use only the previous fuel (the form MainTyP, DBPar state theirs in) -/
+theorem p_fuel {ME : MotE} {MB : MotB} {ML : MotL} {MA : MotE} {MC : MotC} {MG : MotG} {MT : MotE} {MU : MotU}
+    (sE : ∀ (f : Nat), HB MB f → HE ME f → HE ME (f + 1)) (sB : ∀ (f : Nat), HA MA f → HL ML f → HB MB (f + 1))
+    (sL : ∀ (f : Nat), HB MB f → HL ML f → HL ML (f + 1))
+    (sA : ∀ (f : Nat), HT MT f → HG MG f → HC MC f → HA MA (f + 1)) (sC : ∀ (f : Nat), HG MG f → HC MC (f + 1))
+    (sG : ∀ (f : Nat), HT MT f → HG MG f → HG MG (f + 1)) (sT : ∀ (f : Nat), HE ME f → HU MU f → HT MT (f + 1))
+    (sU : ∀ (f : Nat), HE ME f → HU MU f → HU MU (f + 1)) (f : Nat) :
+    (HE ME f) ∧ (HB MB f) ∧ (HL ML f) ∧ (HA MA f) ∧ (HC MC f) ∧ (HG MG f) ∧ (HT MT f) ∧ (HU MU f) :=
+  have r := Nat.le_refl
+  p_fuel_le (fun f hB hE => sE f (hB f (r f)) (hE f (r f))) (fun f hA hL => sB f (hA f (r f)) (hL f (r f)))
+    (fun f hB hL => sL f (hB f (r f)) (hL f (r f))) (fun f hT hG hC => sA f (hT f (r f)) (hG f (r f)) (hC f (r f)))
+    (fun f hG => sC f (hG f (r f))) (fun f hT hG => sG f (hT f (r f)) (hG f (r f)))
+    (fun f hE hU => sT f (hE f (r f)) (hU f (r f))) (fun f hE hU => sU f (hE f (r f)) (hU f (r f))) f f (r f)
+
+/-- **the parser's induction principle**: a motive per function and its clauses give the motive of every successful
+parse, at every fuel -/
+theorem p_induct {ME : MotE} {MB : MotB} {ML : MotL} {MA : MotE} {MC : MotC} {MG : MotG} {MT : MotE} {MU : MotU}
+    (cE : ∀ (f : Nat), ExprCl ME MB f) (cB : ∀ (f : Nat), BinCl MB MA ML f) (cL : ∀ (f : Nat), LoopCl ML MB f)
+    (cA : ∀ (f : Nat), AppCl MA MG MT MC f) (cC : ∀ (f : Nat), CallCl MC MG f) (cG : ∀ (f : Nat), ArgsCl MG MT f)
+    (cT : ∀ (f : Nat), AtomCl MT ME MU f) (cU : ∀ (f : Nat), TupCl MU ME f) (f : Nat) :
+    (HE ME f) ∧ (HB MB f) ∧ (HL ML f) ∧ (HA MA f) ∧ (HC MC f) ∧ (HG MG f) ∧ (HT MT f) ∧ (HU MU f) :=
+  p_fuel (fun f => pExpr_step (cE f)) (fun f => pBin_step (cB f)) (fun f => pLoop_step (cL f))
+    (fun f => pApp_step (cA f)) (fun f => pCallDef_step (cC f)) (fun f => pArgs_step (cG f)) (fun f => pAtom_step (cT f))
+    (fun f => pTup_step (cU f)) f
+
+end ParSpec

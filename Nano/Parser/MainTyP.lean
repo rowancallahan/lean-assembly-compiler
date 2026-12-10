@@ -1,6 +1,7 @@
 /- Nano/Parser/MainTyP: ParSpec's parser only produces WELL-KINDED programs (`NanoMain.TyProg`), hence (with
 `MainTy.sem_ok`) `ParsesProgram ts p → Sem κ p inp ≠ .error .stuck`. -/
 import Nano.SelfHost.Bridge.MainTy
+import Nano.Parser.ParInduct
 
 namespace NanoMain
 open ParSpec
@@ -219,117 +220,49 @@ def PU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, s
   ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S, TyN (DT cx) Γ S e sh.kinds
 
 theorem pE_step (f : Nat) (hB : PB f) (hE : PE f) : PE (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pExpr at h
-  split at h
-  · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 x r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · rename_i _ _ s r2 hs
-      obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      obtain ⟨m1, t1⟩ := hE _ _ _ _ _ _ _ _ hv
-      obtain ⟨m2, t2⟩ := hE _ _ _ _ _ _ _ _ hb
-      refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
-      have hw : nx1 + s.width ≤ Γ.length := by omega
-      refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (Sh.kinds_length s) hw
-        (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
-      exact t2 _ (EnvT.push x s (hΓ.mono m1) (Nat.le_refl _) hw) (by rw [setK_length (by rw [Sh.kinds_length]; exact hw)]; omega) S ks hS hk
-    · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 x y r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · rename_i _ _ l rr r2 hs
-      obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      obtain ⟨m1, t1⟩ := hE _ _ _ _ _ _ _ _ hv
-      obtain ⟨m2, t2⟩ := hE _ _ _ _ _ _ _ _ hb
-      refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
-      have hw : nx1 + l.width + rr.width ≤ Γ.length := by omega
-      have hl1 : nx1 + l.kinds.length + rr.kinds.length ≤ Γ.length := by rw [Sh.kinds_length, Sh.kinds_length]; exact hw
-      refine TyN.letE (vs := l.kinds ++ rr.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs))
-        (by simp [Sh.kinds_length]) (by omega) (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
-      rw [setK_append _ _ _ _ hl1, Sh.kinds_length]
-      have hL1 : (setK Γ nx1 l.kinds).length = Γ.length := setK_length (by rw [Sh.kinds_length]; omega)
-      have e1 := EnvT.push x l (hΓ.mono m1) (Nat.le_refl _) (by omega)
-      have e2 := EnvT.push y rr e1 (Nat.le_refl _) (by rw [hL1]; omega)
-      refine t2 _ e2 ?_ S ks hS hk
-      rw [setK_length (by rw [hL1, Sh.kinds_length]; omega), hL1]; omega
-    · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · rename_i _ _ c r2 hua
-      split at h
-      · rename_i hc
-        obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · rename_i _ _ r4 hub
-          obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · rename_i r6
-            obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
-            obtain ⟨ty', hj, he⟩ := Option.map_eq_some_iff.1 h
-            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-            obtain ⟨m1, t1⟩ := hB _ _ _ _ _ _ _ _ _ ha
-            obtain ⟨m2, t2⟩ := hB _ _ _ _ _ _ _ _ _ hb
-            obtain ⟨m3, t3⟩ := hE _ _ _ _ _ _ _ _ ht
-            obtain ⟨m4, t4⟩ := hE _ _ _ _ _ _ _ _ hel
-            refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
-            obtain ⟨k1, k2⟩ := join_fits hj hk
-            refine TyN.ite (by split <;> simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
-              (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
-              (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
-          · cases h
-        · cases h
-      · cases h
-    · cases h
-  · rename_i cx tl ts nx _ _ _ _ _ f0 heq _ _ _
-    simp at heq; subst heq
-    obtain ⟨m, t⟩ := hB _ _ _ _ _ _ _ _ _ h
-    exact ⟨m, t⟩
+  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } hB hE
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
+    have hw : nx1 + s.width ≤ Γ.length := by omega
+    refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (Sh.kinds_length s) hw
+      (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
+    exact t2 _ (EnvT.push x s (hΓ.mono m1) (Nat.le_refl _) hw) (by rw [setK_length (by rw [Sh.kinds_length]; exact hw)]; omega) S ks hS hk
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
+    have hw : nx1 + l.width + rr.width ≤ Γ.length := by omega
+    have hl1 : nx1 + l.kinds.length + rr.kinds.length ≤ Γ.length := by rw [Sh.kinds_length, Sh.kinds_length]; exact hw
+    refine TyN.letE (vs := l.kinds ++ rr.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs))
+      (by simp [Sh.kinds_length]) (by omega) (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
+    rw [setK_append _ _ _ _ hl1, Sh.kinds_length]
+    have hL1 : (setK Γ nx1 l.kinds).length = Γ.length := setK_length (by rw [Sh.kinds_length]; omega)
+    have e1 := EnvT.push x l (hΓ.mono m1) (Nat.le_refl _) (by omega)
+    have e2 := EnvT.push y rr e1 (Nat.le_refl _) (by rw [hL1]; omega)
+    refine t2 _ e2 ?_ S ks hS hk
+    rw [setK_length (by rw [hL1, Sh.kinds_length]; omega), hL1]; omega
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ hua _ _ hub _ _ hj ⟨m1, t1⟩ ⟨m2, t2⟩
+      ⟨m3, t3⟩ ⟨m4, t4⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
+    obtain ⟨k1, k2⟩ := join_fits hj hk
+    refine TyN.ite (by split <;> simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
+      (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
+      (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
 
 theorem sok_false (cx : Cx) (S : Option (List Kd)) : SOK cx false S := .inl rfl
 
 theorem pB_step (f : Nat) (hA : PA f) (hL : PL f) : PB (f + 1) := by
-  intro cx tl minp ts nx e ty r nx' h
-  unfold pBin at h
-  obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-  simp only at h
-  obtain ⟨m1, t1⟩ := hA _ _ _ _ _ _ _ _ ha
-  split at h
-  · rename_i _ c r2
-    split at h
-    · rename_i hop
-      obtain ⟨⟨a', ta', r1', nx1'⟩, ha', h⟩ := Option.bind_eq_some_iff.1 h
-      simp only at h
-      obtain ⟨m2, t2⟩ := hA _ _ _ _ _ _ _ _ ha'
-      obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
-      refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
-      exact t3 Γ (SOK cx true) (hΓ.mono m2) hl (fun S ks _ hk => t2 Γ hΓ (by omega) S ks (sok_false _ _) hk)
-        (fun _ ks hk => t2 Γ hΓ (by omega) none ks (sok_false _ _) hk) S ks hS hk
-    · rename_i hop
-      obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
-      refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
-      exact t3 Γ (SOK cx true) (hΓ.mono m1) hl (fun S ks hS hk => t1 Γ hΓ (by omega) S ks hS hk)
-        (fun ⟨t, r', he, ho⟩ => by simp at he; obtain ⟨rfl, -⟩ := he; simp_all) S ks hS hk
-  · rename_i _ hn
-    obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
+  refine pBin_step { op := ?_, one := ?_ } hA hL
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ ⟨m1, t1⟩ ⟨m2, t2⟩ ⟨m3, t3⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
+    exact t3 Γ (SOK cx true) (hΓ.mono m2) hl (fun S ks _ hk => t2 Γ hΓ (by omega) S ks (sok_false _ _) hk)
+      (fun _ ks hk => t2 Γ hΓ (by omega) none ks (sok_false _ _) hk) S ks hS hk
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno _ ⟨m1, t1⟩ ⟨m3, t3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     refine t3 Γ (SOK cx tl) (hΓ.mono m1) hl (fun S ks hS hk => t1 Γ hΓ (by omega) S ks hS hk) ?_ S ks hS hk
     rintro ⟨t, r', rfl, ho⟩ ks hk
     cases tl
     · exact t1 Γ hΓ (by omega) none ks (sok_false _ _) hk
-    · exact (hn t r' rfl rfl).elim
+    · rw [hno t r' rfl rfl] at ho; cases ho
 
 theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op := by
   unfold opInfo at h; split at h <;> cases h <;> decide
@@ -339,252 +272,106 @@ theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = 
   op_cases h <;> rfl
 
 theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
-  intro cx minp a ta ts nx e ty r nx' h
-  unfold pLoop at h
-  split at h
-  · rename_i _ t r0
-    split at h
-    · rename_i op p hop
-      have hrng := opInfo_rng hop
-      have hO : Opf (Tok.k t :: r0) := ⟨t, r0, rfl, by simp [hop]⟩
-      split at h
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-        exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
-      · split at h
-        · rename_i hu
-          split at h
-          · split at h
-            · rename_i k r'
-              obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
-              refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
-              have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
-                fun S => .bin hrng (ha0 hO _ (isU_fits hu)) .const
-              exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
-            · cases h
-          · obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · rename_i hub
-              obtain ⟨m2, t2⟩ := hB _ _ _ _ _ _ _ _ _ hb
-              obtain ⟨m3, t3⟩ := hL _ _ _ _ _ _ _ _ _ _ h
-              refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
-              have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
-                fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
-              exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
-            · cases h
-        · cases h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-    exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
+  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } hB hL
+  · intro cx minp a ta ts nx; exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
+  · intro cx minp a ta t k r' nx op p e ty rr nxr hop _ hu _ _ ⟨m3, t3⟩
+    have hrng := opInfo_rng hop
+    have hO : Opf (Tok.k t :: Tok.num k :: r') := ⟨t, _, rfl, by simp [hop]⟩
+    refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
+    have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
+      fun S => .bin hrng (ha0 hO _ (isU_fits hu)) .const
+    exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
+    have hrng := opInfo_rng hop
+    have hO : Opf (Tok.k t :: r) := ⟨t, r, rfl, by simp [hop]⟩
+    refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
+    have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
+      fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
+    exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
 
 theorem pC_step (f : Nat) (hG : PG f) : PC (f + 1) := by
-  intro cx n ts nx e ty r nx' h
-  unfold pCallDef at h
-  split at h
-  · rename_i id d hd
-    obtain ⟨⟨as, r1, nx1⟩, ha, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-    obtain ⟨m1, hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
-    refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
-    cases hk
-    exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
-  · cases h
+  refine pCallDef_step { call := ?_ } hG
+  intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
+  refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
+  cases hk
+  exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
 
 theorem pG_step (f : Nat) (hT : PT f) (hG : PG f) : PG (f + 1) := by
-  intro cx ps ts nx as r nx' h
-  unfold pArgs at h
-  split at h
-  · cases h
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
-    exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
-  · rename_i f0 p ps0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · rename_i hm
-      obtain ⟨⟨as0, r2, nx2⟩, has, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl⟩ := he
-      obtain ⟨m1, t1⟩ := hT _ _ _ _ _ _ _ _ ha
-      obtain ⟨m2, hl2, t2⟩ := hG _ _ _ _ _ _ _ has
-      refine ⟨by omega, by simp [hl2], fun Γ hΓ hl i h1 h2 => ?_⟩
-      cases i with
-      | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
-      | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
-    · cases h
+  refine pArgs_step { nil := ?_, cons := ?_ } hT hG
+  · intro cx ts nx; exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ hm _ ⟨m1, t1⟩ ⟨m2, hl2, t2⟩
+    refine ⟨by omega, by simp [hl2], fun Γ hΓ hl i h1 h2 => ?_⟩
+    cases i with
+    | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
+    | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
 
 theorem pA_step (f : Nat) (hT : PT f) (hG : PG f) (hC : PC f) : PA (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pApp at h
-  split at h
-  · cases h
-  · rename_i f0 t r0 heq
-    simp at heq; subst heq
-    split at h
-    · rename_i pid ps rs hp
-      obtain ⟨⟨as, r1, nx1⟩, ha, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      obtain ⟨m1, hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
-      refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
-      cases hk
-      exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
-    · exact hT _ _ _ _ _ _ _ _ h
-  · rename_i cx tl nx _ _ _ _ _ f0 n r0 heq
-    simp at heq; subst heq
-    split at h
-    · exact hT _ _ _ _ _ _ _ _ h
-    · split at h
-      · rename_i sn sps hself
-        split at h
-        · split at h
-          · split at h
-            · rename_i fn r1
-              split at h
-              · obtain ⟨⟨as, r2, nx2⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · rename_i _ hne
-                  simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-                  obtain ⟨m1, hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
-                  refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
-                  rcases hS with hS | hS | hS
-                  · simp_all
-                  · simp_all
-                  · have hS' : S = some (sps.flatMap Ps.kinds) := by simp [hS, selfK, hself]
-                    subst hS'
-                    have := dropInp_ty (D := DT cx) (Γ := Γ) _ _ hl1 (t1 Γ hΓ hl)
-                    exact .cont (mkPairFlat_ty this (by intro e; exact hne e))
-              · cases h
-            · cases h
-          · -- G5: non-tail self-call
-            split at h
-            · rename_i fn r1
-              split at h
-              · rename_i fs hfs
-                obtain ⟨⟨as, r2, nx2⟩, ha, h⟩ := Option.map_eq_some_iff.1 h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-                obtain ⟨m1, hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
-                refine ⟨m1, fun Γ hΓ hl S ks _ hk => ?_⟩
-                have hk' : ks = cx.sres.kinds := by simpa [Ty.fits] using hk
-                subst hk'
-                have h0 := hΓ.2.2 _ (findEnv_mem hfs) rfl
-                refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
-                · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl))
-                · simp [DT, hself]
-              · cases h
-            · cases h
-        · exact hC _ _ _ _ _ _ _ _ h |>.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
-      · exact hC _ _ _ _ _ _ _ _ h |>.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
-  · rename_i cx tl ts nx _ _ _ _ _ f0 heq _ _
-    simp at heq; subst heq
-    exact hT _ _ _ _ _ _ _ _ h
+  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } hT hG hC
+  · intro cx tl t r nx pid ps rs as r1 nx1 hp _ ⟨m1, hl1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ hne ⟨m1, hl1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
+    rcases hS with hS | hS | hS
+    · cases hS
+    · rw [hself] at hS; cases hS
+    · have hS' : S = some (sps.flatMap Ps.kinds) := by simp [hS, selfK, hself]
+      subst hS'
+      have := dropInp_ty (D := DT cx) (Γ := Γ) _ _ hl1 (t1 Γ hΓ hl)
+      exact .cont (mkPairFlat_ty this hne)
+  · -- G5: non-tail self-call
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ hfs _ ⟨m1, hl1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks _ hk => ?_⟩
+    have hk' : ks = cx.sres.kinds := by simpa [Ty.fits] using hk
+    subst hk'
+    have h0 := hΓ.2.2 _ (findEnv_mem hfs) rfl
+    refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
+    · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl))
+    · simp [DT, hself]
+  · intro cx tl n r nx e ty r' nx' _ _ nc
+    exact nc.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
 
 theorem pU_step (f : Nat) (hE : PE f) (hU : PU f) : PU (f + 1) := by
-  intro cx ts nx e sh r nx' h
-  unfold pTup at h
-  split at h
-  · cases h
-  · rename_i cx nx _ _ _ _ f0 r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨e1, t1, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    obtain ⟨m1, k1⟩ := hE _ _ _ _ _ _ _ _ he1
-    split at h
-    · rename_i s r2 hs
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      exact ⟨m1, fun Γ hΓ hl S => k1 Γ hΓ hl S _ (.inl rfl) (tyShape_fits hs)⟩
-    · rename_i s r2 hs
-      obtain ⟨⟨rest, sr, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      obtain ⟨m2, k2⟩ := hU _ _ _ _ _ _ _ hr
-      refine ⟨by omega, fun Γ hΓ hl S => ?_⟩
-      have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil)
-      simp only [List.append_nil] at this
-      exact .pair this
-    · cases h
-  · cases h
+  refine pTup_step { last := ?_, more := ?_ } hE hU
+  · intro cx r nx e t r2 nx1 s _ hs ⟨m1, k1⟩
+    exact ⟨m1, fun Γ hΓ hl S => k1 Γ hΓ hl S _ (.inl rfl) (tyShape_fits hs)⟩
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩
+    refine ⟨by omega, fun Γ hΓ hl S => ?_⟩
+    have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil)
+    simp only [List.append_nil] at this
+    exact .pair this
 
 theorem pT_step (f : Nat) (hE : PE f) (hU : PU f) : PT (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pAtom at h
-  split at h
-  · cases h
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-    exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .const⟩
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-    exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-    exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
-  · rename_i cx tl nx _ _ _ _ _ f0 n r0 heq
-    split at h
-    · rename_i slot s hf
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
-      cases hk
-      exact .loc ((hΓ.1 _ (findEnv_mem hf)).2.2 s rfl)
-    · rename_i slot hf
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
-      cases hk
-      have := (hΓ.1 _ (findEnv_mem hf)).2.1
-      exact .loc ⟨by simpa [Ps.width] using this, by simp⟩
-    · cases h
-    · split at h
-      · rename_i id d hd
-        split at h
-        · rename_i hp
-          simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-          refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
-          cases hk
-          have hp' : d.params = [] := by simpa using hp
-          exact .call (ps := []) .nil (by rw [DT_get hd]; simp [sigOf, hp'])
-        · cases h
-      · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨e1, t1, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    obtain ⟨m1, k1⟩ := hE _ _ _ _ _ _ _ _ he1
-    split at h
-    · rename_i r2
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      exact ⟨m1, k1⟩
-    · obtain ⟨⟨e2, t2, r2, nx2⟩, he2, h⟩ := Option.bind_eq_some_iff.1 h
-      simp only at h
-      obtain ⟨m2, k2⟩ := hE _ _ _ _ _ _ _ _ he2
-      split at h
-      · rename_i s1 hs
-        obtain ⟨⟨rest, st, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-        obtain ⟨m3, k3⟩ := hU _ _ _ _ _ _ _ hr
-        refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
-        cases hk
-        have := TyL.cons (k2 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k3 Γ (hΓ.mono m2) hl none) .nil)
-        simp only [List.append_nil] at this
-        exact .pair this
-      · cases h
-    · cases h
-  · cases h
+  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ } hE hU
+  · intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .const⟩
+  · intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
+  · intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
+  · intro cx tl n r nx slot s hf
+    refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    exact .loc ((hΓ.1 _ (findEnv_mem hf)).2.2 s rfl)
+  · intro cx tl n r nx slot hf
+    refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    have := (hΓ.1 _ (findEnv_mem hf)).2.1
+    exact .loc ⟨by simpa [Ps.width] using this, by simp⟩
+  · intro cx tl n r nx id d _ hd hp
+    refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    have hp' : d.params = [] := by simpa using hp
+    exact .call (ps := []) .nil (by rw [DT_get hd]; simp [sigOf, hp'])
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩ ⟨m3, k3⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    have := TyL.cons (k2 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k3 Γ (hΓ.mono m2) hl none) .nil)
+    simp only [List.append_nil] at this
+    exact .pair this
 
-theorem p_all : ∀ f, PE f ∧ PB f ∧ PL f ∧ PA f ∧ PC f ∧ PG f ∧ PT f ∧ PU f
-  | 0 => by
-    refine ⟨fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ _ _ h => ?_,
-      fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ h => ?_,
-      fun _ _ _ _ _ _ _ h => ?_⟩
-    · rw [pExpr.eq_1] at h; cases h
-    · rw [pBin.eq_1] at h; cases h
-    · rw [pLoop.eq_1] at h; cases h
-    · rw [pApp.eq_1] at h; cases h
-    · rw [pCallDef.eq_1] at h; cases h
-    · rw [pArgs.eq_1] at h; cases h
-    · rw [pAtom.eq_1] at h; cases h
-    · rw [pTup.eq_1] at h; cases h
-  | f + 1 => by
-    obtain ⟨hE, hB, hL, hA, hC, hG, hT, hU⟩ := p_all f
-    exact ⟨pE_step f hB hE, pB_step f hA hL, pL_step f hB hL, pA_step f hT hG hC, pC_step f hG, pG_step f hT hG,
-      pT_step f hE hU, pU_step f hE hU⟩
+theorem p_all : ∀ f, PE f ∧ PB f ∧ PL f ∧ PA f ∧ PC f ∧ PG f ∧ PT f ∧ PU f :=
+  p_fuel pE_step pB_step pL_step pA_step pC_step pG_step pT_step pU_step
 
 /-- every binding names a parameter `ps[i]` at its packed slot -/
 def Lay (ps : List Ps) (start : Nat) (env : List (List Nat × Nat × Ps)) : Prop :=

@@ -1,5 +1,6 @@
 /- Opus box E: parsed bodies have Gen's prim operand counts (`PAr`), by induction over the parser functions. -/
 import Nano.Codegen.DBNode
+import Nano.Parser.ParInduct
 namespace Templates
 open ParSpec
 
@@ -44,238 +45,81 @@ theorem mkPairFlat_par (cs : List Nd) (h : ∀ x ∈ cs, PAr x) : PAr (mkPairFla
   | a :: b :: l => simp only [mkPairFlat, PAr]; exact (parL_iff _).2 h
 
 theorem qE_step (f : Nat) (hB : QB f) (hE : QE f) : QE (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pExpr at h
-  split at h
-  · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 x r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact ⟨hE _ _ _ _ _ _ _ _ hv, hE _ _ _ _ _ _ _ _ hb⟩
-    · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 x y r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨v, tv, r1, nx1⟩, hv, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact ⟨hE _ _ _ _ _ _ _ _ hv, hE _ _ _ _ _ _ _ _ hb⟩
-    · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · split at h
-      · obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
-            obtain ⟨ty', hj, he⟩ := Option.map_eq_some_iff.1 h
-            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-            exact ⟨hB _ _ _ _ _ _ _ _ _ ha, hB _ _ _ _ _ _ _ _ _ hb, hE _ _ _ _ _ _ _ _ ht, hE _ _ _ _ _ _ _ _ hel⟩
-          · cases h
-        · cases h
-      · cases h
-    · cases h
-  · rename_i cx tl ts nx _ _ _ _ _ f0 heq _ _ _
-    simp at heq; subst heq
-    exact hB _ _ _ _ _ _ _ _ _ h
+  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } hB hE
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact ⟨nw, nb⟩
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact ⟨nw, nb⟩
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    exact ⟨na, nb, nt, ne⟩
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+
+/-- `QL` takes `PAr a` before the parse equation; the principle's motives take it after -/
+abbrev QLM : MotL := fun _ _ a _ _ _ e _ _ _ => PAr a → PAr e
+theorem ql_iff (f : Nat) : QL f ↔ HL QLM f :=
+  ⟨fun h _ _ _ _ _ _ _ _ _ _ hp ha => h _ _ _ _ _ _ _ _ _ _ ha hp, fun h _ _ _ _ _ _ _ _ _ _ ha hp => h _ _ _ _ _ _ _ _ _ _ hp ha⟩
 
 theorem qB_step (f : Nat) (hA : QA f) (hL : QL f) : QB (f + 1) := by
-  intro cx tl minp ts nx e ty r nx' h
-  unfold pBin at h
-  obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-  simp only at h
-  have t1 := hA _ _ _ _ _ _ _ _ ha
-  split at h
-  · split at h
-    · obtain ⟨⟨a', ta', r1', nx1'⟩, ha', h⟩ := Option.bind_eq_some_iff.1 h
-      exact hL _ _ _ _ _ _ _ _ _ _ (hA _ _ _ _ _ _ _ _ ha') h
-    · exact hL _ _ _ _ _ _ _ _ _ _ t1 h
-  · exact hL _ _ _ _ _ _ _ _ _ _ t1 h
+  refine pBin_step { op := ?_, one := ?_ } hA ((ql_iff f).1 hL)
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
 
 theorem qL_step (f : Nat) (hB : QB f) (hL : QL f) : QL (f + 1) := by
-  intro cx minp a ta ts nx e ty r nx' ha h
-  unfold pLoop at h
-  split at h
-  · split at h
-    · split at h
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact ha
-      · split at h
-        · split at h
-          · split at h
-            · exact hL _ _ _ _ _ _ _ _ _ _ (by simp only [PAr]; exact ⟨ha, trivial⟩) h
-            · cases h
-          · obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · exact hL _ _ _ _ _ _ _ _ _ _ (by simp only [PAr]; exact ⟨ha, hB _ _ _ _ _ _ _ _ _ hb⟩) h
-            · cases h
-        · cases h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact ha
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact ha
+  refine (ql_iff (f + 1)).2 (pLoop_step { ret := ?_, shift := ?_, bin := ?_ } hB ((ql_iff f).1 hL))
+  · intro cx minp a ta ts nx ha; exact ha
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl ha
+    exact nl (by simp only [PAr]; exact ⟨ha, trivial⟩)
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl ha
+    exact nl (by simp only [PAr]; exact ⟨ha, nb⟩)
 
 theorem qC_step (f : Nat) (hG : QG f) : QC (f + 1) := by
-  intro cx n ts nx e ty r nx' h
-  unfold pCallDef at h
-  split at h
-  · obtain ⟨⟨as, r1, nx1⟩, ha, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-    obtain ⟨-, t1⟩ := hG _ _ _ _ _ _ _ ha
-    exact (parL_iff _).2 fun x hx => by
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact t1 y hy
-  · cases h
+  refine pCallDef_step { call := ?_ } hG
+  intro cx n r nx id d as r1 nx1 _ _ ng
+  exact (parL_iff _).2 fun x hx => by
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact ng.2 y hy
 
 theorem qG_step (f : Nat) (hT : QT f) (hG : QG f) : QG (f + 1) := by
-  intro cx ps ts nx as r nx' h
-  unfold pArgs at h
-  split at h
-  · cases h
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
-    exact ⟨rfl, by simp⟩
-  · rename_i f0 p ps0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · obtain ⟨⟨as0, r2, nx2⟩, has, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl⟩ := he
-      obtain ⟨hl2, t2⟩ := hG _ _ _ _ _ _ _ has
-      refine ⟨by simp [hl2], ?_⟩
-      intro x hx
-      rcases List.mem_cons.1 hx with rfl | hx
-      · exact hT _ _ _ _ _ _ _ _ ha
-      · exact t2 x hx
-    · cases h
+  refine pArgs_step { nil := ?_, cons := ?_ } hT hG
+  · intro cx ts nx; exact ⟨rfl, by simp⟩
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+    refine ⟨by simp [ng.1], fun x hx => ?_⟩
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact na
+    · exact ng.2 x hx
 
 theorem qA_step (f : Nat) (hT : QT f) (hG : QG f) (hC : QC f) : QA (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pApp at h
-  split at h
-  · cases h
-  · rename_i f0 t r0 heq
-    simp at heq; subst heq
-    split at h
-    · rename_i pid ps rs hp
-      obtain ⟨⟨as, r1, nx1⟩, ha, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      obtain ⟨hl1, t1⟩ := hG _ _ _ _ _ _ _ ha
-      refine ⟨?_, (parL_iff _).2 fun x hx => ?_⟩
-      · rw [dropInp_len _ _ (by simpa using hl1), primSig_nI hp]
-      · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact t1 y hy
-    · exact hT _ _ _ _ _ _ _ _ h
-  · rename_i cx tl nx _ _ _ _ _ f0 n r0 heq
-    simp at heq; subst heq
-    split at h
-    · exact hT _ _ _ _ _ _ _ _ h
-    · split at h
-      · split at h
-        · split at h
-          · split at h
-            · split at h
-              · obtain ⟨⟨as, r2, nx2⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-                  obtain ⟨-, t1⟩ := hG _ _ _ _ _ _ _ ha
-                  exact mkPairFlat_par _ fun x hx => by
-                    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact t1 y hy
-              · cases h
-            · cases h
-          · split at h
-            · split at h
-              · obtain ⟨⟨as, r2, nx2⟩, ha, h⟩ := Option.map_eq_some_iff.1 h
-                simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-                obtain ⟨-, t1⟩ := hG _ _ _ _ _ _ _ ha
-                refine ⟨trivial, (parL_iff _).2 fun x hx => ?_⟩
-                obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact t1 y hy
-              · cases h
-            · cases h
-        · exact hC _ _ _ _ _ _ _ _ h
-      · exact hC _ _ _ _ _ _ _ _ h
-  · rename_i cx tl ts nx _ _ _ _ _ f0 heq _ _
-    simp at heq; subst heq
-    exact hT _ _ _ _ _ _ _ _ h
+  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } hT hG hC
+  · intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
+    refine ⟨?_, (parL_iff _).2 fun x hx => ?_⟩
+    · rw [dropInp_len _ _ (by simpa using ng.1), primSig_nI hp]
+    · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact ng.2 y hy
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+    exact mkPairFlat_par _ fun x hx => by
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact ng.2 y hy
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+    refine ⟨trivial, (parL_iff _).2 fun x hx => ?_⟩
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact ng.2 y hy
+  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
 
 theorem qT_step (f : Nat) (hE : QE f) (hU : QU f) : QT (f + 1) := by
-  intro cx tl ts nx e ty r nx' h
-  unfold pAtom at h
-  split at h
-  · cases h
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; trivial
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact ⟨rfl, trivial⟩
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact ⟨rfl, trivial⟩
-  · split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; trivial
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; trivial
-    · cases h
-    · split at h
-      · split at h
-        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; trivial
-        · cases h
-      · cases h
-  · rename_i cx tl nx _ _ _ _ _ f0 r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨e1, t1, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      exact hE _ _ _ _ _ _ _ _ he1
-    · obtain ⟨⟨e2, t2, r2, nx2⟩, he2, h⟩ := Option.bind_eq_some_iff.1 h
-      simp only at h
-      split at h
-      · obtain ⟨⟨rest, st, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-        exact ⟨hE _ _ _ _ _ _ _ _ he2, hU _ _ _ _ _ _ _ hr, trivial⟩
-      · cases h
-    · cases h
-  · cases h
+  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ } hE hU
+  · intros; trivial
+  · intros; exact ⟨rfl, trivial⟩
+  · intros; exact ⟨rfl, trivial⟩
+  · intros; trivial
+  · intros; trivial
+  · intros; trivial
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3; exact ⟨n1, n3, trivial⟩
 
 theorem qU_step (f : Nat) (hE : QE f) (hU : QU f) : QU (f + 1) := by
-  intro cx ts nx e sh r nx' h
-  unfold pTup at h
-  split at h
-  · cases h
-  · rename_i cx nx _ _ _ _ f0 r0 heq
-    simp at heq; subst heq
-    obtain ⟨⟨e1, t1, r1, nx1⟩, he1, h⟩ := Option.bind_eq_some_iff.1 h
-    simp only at h
-    split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      exact hE _ _ _ _ _ _ _ _ he1
-    · obtain ⟨⟨rest, sr, r3, nx3⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact ⟨hE _ _ _ _ _ _ _ _ he1, hU _ _ _ _ _ _ _ hr, trivial⟩
-    · cases h
-  · cases h
+  refine pTup_step { last := ?_, more := ?_ } hE hU
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2; exact ⟨n1, n2, trivial⟩
 
-theorem q_all : ∀ f, QE f ∧ QB f ∧ QL f ∧ QA f ∧ QC f ∧ QG f ∧ QT f ∧ QU f
-  | 0 => by
-    refine ⟨fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ _ _ _ h => ?_,
-      fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ h => ?_, fun _ _ _ _ _ _ _ _ h => ?_,
-      fun _ _ _ _ _ _ _ h => ?_⟩
-    · rw [pExpr.eq_1] at h; cases h
-    · rw [pBin.eq_1] at h; cases h
-    · rw [pLoop.eq_1] at h; cases h
-    · rw [pApp.eq_1] at h; cases h
-    · rw [pCallDef.eq_1] at h; cases h
-    · rw [pArgs.eq_1] at h; cases h
-    · rw [pAtom.eq_1] at h; cases h
-    · rw [pTup.eq_1] at h; cases h
-  | f + 1 => by
-    obtain ⟨hE, hB, hL, hA, hC, hG, hT, hU⟩ := q_all f
-    exact ⟨qE_step f hB hE, qB_step f hA hL, qL_step f hB hL, qA_step f hT hG hC, qC_step f hG, qG_step f hT hG,
-      qT_step f hE hU, qU_step f hE hU⟩
+theorem q_all : ∀ f, QE f ∧ QB f ∧ QL f ∧ QA f ∧ QC f ∧ QG f ∧ QT f ∧ QU f := fun f =>
+  have h := p_fuel qE_step (fun f hA hL => qB_step f hA ((ql_iff f).2 hL))
+    (fun f hB hL => (ql_iff (f + 1)).1 (qL_step f hB ((ql_iff f).2 hL))) qA_step qC_step qG_step qT_step qU_step f
+  ⟨h.1, h.2.1, (ql_iff f).2 h.2.2.1, h.2.2.2⟩
 
 theorem pDef_par (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : PAr da.body ∧ da.kind ≤ 1 ∧ da.id = defs.length := by
