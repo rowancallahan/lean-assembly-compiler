@@ -3,6 +3,7 @@ pointer, heap ↦ result words and heap); combinators `one`/`hd1`, `nilS`, `pair
 `ifHeadG`/`cmpJ` with `step_cmp`, and `hrel_sp`.  The fragment contract and its run theorems are the safe ones:
 `EVHwS` (EVSDefs.lean), `nilX`/`pairX`/`ifX`/`letX` (EVSComp.lean). -/
 import Nano.Run.HeapEV
+import Nano.Base.CmpTab
 namespace Templates
 open CallProbe
 
@@ -29,13 +30,23 @@ theorem hrel_sp {hb : Nat} {s : St} {H : Hp} (h : HRel hb s H) : 16 ≤ (s.x 31)
 
 /-! ## IF with multi-word arms -/
 
-/-- the compare instruction of the IF head (Gen: cmp 1 = `beq`, cmp 3 = `blt` (A2', the signed IF), otherwise `bltu`) -/
-def cmpJ (cmp : Nat) : J := if cmp = 1 then .beq 5 6 2 else if cmp = 3 then .blt 5 6 2 else .bltu 5 6 2
-/-- cmp 3 is the signed compare, stated as the biased unsigned one (`J.blt`'s semantics, Nano/Run/SignedCmp.lean) -/
-def cmpF (cmp : Nat) (a b : UInt64) : Prop :=
-  if cmp = 1 then a = b else if cmp = 3 then (a + 9223372036854775808).toNat < (b + 9223372036854775808).toNat
-  else a.toNat < b.toNat
-instance (cmp : Nat) (a b : UInt64) : Decidable (cmpF cmp a b) := by unfold cmpF; split <;> infer_instance
+/-- a branch of the comparison table as a J instruction -/
+def brJ : CmpTab.Br → Nat → Nat → Int → J
+  | .beq, a, b, o => .beq a b o
+  | .bltu, a, b, o => .bltu a b o
+  | .bgeu, a, b, o => .bgeu a b o
+  | .blt, a, b, o => .blt a b o
+/-- the registers the IF head's branch reads: (x5, x6) = (left, right) operand, exchanged in a `swap` row -/
+def cmpR (cmp : Nat) : Nat × Nat := if (CmpTab.row cmp).swap then (6, 5) else (5, 6)
+/-- the compare instruction of the IF head: the row's branch (`CmpTab`: cmp 1 = `beq`, cmp 2 = `bltu`, cmp 3 = `blt`
+(A2', the signed IF)) -/
+def cmpJ (cmp : Nat) : J := brJ (CmpTab.row cmp).br (cmpR cmp).1 (cmpR cmp).2 2
+/-- the comparison on the operand values: the row's meaning (cmp 3, the signed compare, is the biased unsigned one,
+`J.blt`'s semantics, Nano/Run/SignedCmp.lean) -/
+def cmpF (cmp : Nat) (a b : UInt64) : Prop := CmpTab.sem cmp a b = true
+instance (cmp : Nat) (a b : UInt64) : Decidable (cmpF cmp a b) := by unfold cmpF; infer_instance
+/-- the machine's comparison is Sem's (`SemCore.ev` tests `CmpTab.sem`) -/
+theorem cmpF_iff (c : Nat) (x y : UInt64) : cmpF c x y ↔ CmpTab.sem c x y = true := Iff.rfl
 
 def ifHeadG (cmp lt : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 16, cmpJ cmp, .jal 0 ((lt : Int) + 2)]
 
@@ -44,23 +55,20 @@ def ifS (cmp : Nat) (SP ST SE : SemW) : SemW :=
     | [a, b] => if cmpF cmp a b then ST env sp r.2 else SE env sp r.2
     | _ => none
 
+/-- a table branch steps by its `holds` test -/
+theorem step_br {C : List J} {q : Nat} {k : CmpTab.Br} {a b : Nat} {s : St} (hc : C[q]? = some (brJ k a b 2)) :
+    step C (q, s) = some (if k.holds (s.x a) (s.x b) then q + 2 else q + 1, s) := by
+  cases k <;> simp only [brJ] at hc <;> simp only [step, hc, CmpTab.Br.holds] <;>
+    split <;> simp only [Option.some.injEq, Prod.mk.injEq, and_true] <;> omega
+
 theorem step_cmp {C : List J} {q cmp : Nat} {s : St} (hc : C[q]? = some (cmpJ cmp)) :
     step C (q, s) = some (if cmpF cmp (s.x 5) (s.x 6) then q + 2 else q + 1, s) := by
-  by_cases h : cmp = 1
-  · simp only [cmpJ, h, if_true] at hc; simp only [cmpF, h, if_true, step, hc]
-    by_cases e : s.x 5 = s.x 6 <;> simp [e]; omega
-  · by_cases h3 : cmp = 3
-    · subst h3
-      have hc' : C[q]? = some (.blt 5 6 2) := by simpa [cmpJ] using hc
-      have e1 : cmpF 3 (s.x 5) (s.x 6) ↔
-          (s.x 5 + 9223372036854775808).toNat < (s.x 6 + 9223372036854775808).toNat := by
-        unfold cmpF; simp
-      simp only [step, hc']
-      by_cases e : (s.x 5 + 9223372036854775808).toNat < (s.x 6 + 9223372036854775808).toNat
-      · rw [if_pos e, if_pos (e1.2 e)]; simp only [Option.some.injEq, Prod.mk.injEq, and_true]; omega
-      · rw [if_neg e, if_neg (fun h => e (e1.1 h))]
-    · simp only [cmpJ, h, h3, if_false] at hc; simp only [cmpF, h, h3, if_false, step, hc]
-      by_cases e : (s.x 5).toNat < (s.x 6).toNat <;> simp [e]; omega
+  have e : (CmpTab.row cmp).br.holds (s.x (cmpR cmp).1) (s.x (cmpR cmp).2) ↔ cmpF cmp (s.x 5) (s.x 6) := by
+    rw [cmpF, ← CmpTab.taken_iff]; unfold CmpTab.taken cmpR; cases (CmpTab.row cmp).swap <;> exact Iff.rfl
+  rw [step_br hc]
+  by_cases h : cmpF cmp (s.x 5) (s.x 6)
+  · rw [if_pos h, if_pos (e.2 h)]
+  · rw [if_neg h, if_neg (fun q => h (e.1 q))]
 
 /-! ## LET of width w -/
 

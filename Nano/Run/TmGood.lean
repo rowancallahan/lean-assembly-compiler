@@ -87,7 +87,7 @@ theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
 
 theorem ifHeadG_good (c lt : Nat) : GL (ifHeadG c lt) := by
   intro i hi; simp [ifHeadG] at hi
-  rcases hi with rfl | rfl | rfl | rfl | rfl <;> first | (simp [GoodX, GoodW]; done) | (unfold cmpJ; split <;> (try split) <;> simp [GoodX, GoodW])
+  rcases hi with rfl | rfl | rfl | rfl | rfl <;> first | (simp [GoodX, GoodW]; done) | (unfold cmpJ cmpR; cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [brJ, GoodX, GoodW])
 
 theorem jal0_good (o : Int) : GL [.jal 0 o] := by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]
 

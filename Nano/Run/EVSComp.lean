@@ -167,11 +167,7 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
           simpa [this] using w1b
       · simp [run, step, c0, c1, wr, ea0, ea8, upd] at hc; subst hc; simp only [SafeX, c2]; simp [upd]; omega
       · omega))
-    have safe3 : SafeX KL C (pc + lp + 3, s2) := by
-      have hc3 := c3; unfold cmpJ at hc3
-      split at hc3
-      · simp only [SafeX, hc3]; decide
-      · split at hc3 <;> (simp only [SafeX, hc3]; decide)
+    have safe3 : SafeX KL C (pc + lp + 3, s2) := safe_cmp KL s2 c3
     have mm : ∀ a', (s.x 31).toNat ≤ a' → (∀ k, k < nl → WP k → a' ≠ slotAddr p (s.x 8).toNat k) → s2.m a' = s.m a' :=
       fun a' h1 h2 => m1 a' h1 h2
     have sc := step_cmp (s := s2) c3

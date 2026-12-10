@@ -118,7 +118,7 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   obtain ⟨-, ⟨-, ⟨ns, -⟩, -⟩, ⟨-, ⟨ns', -⟩, -⟩, nt, ne⟩ := nb
   rw [h5] at so5; rw [h12] at so12
   simp only [h5, h12] at hT hE hh ⊢
-  simp only [List.length_append, List.length_cons, List.length_nil, ifHdS] at hh
+  simp only [List.length_append, List.length_cons, List.length_nil, ifHdS, ifHdM_length] at hh
   have eA := loc1_code hS ns so5 (h := h) (by omega)
   have hlA : (List.map encG (localT 1 S.p s h 1)).length = 5 := by simp [localT_len]
   rw [eA, hlA] at hT hE hh ⊢
@@ -173,8 +173,6 @@ theorem cgV_ite (hS : SK S K) (cm : Nat) (a : Nd) (b : Nd) (t : Nd) (e : Nd) (IA
   obtain ⟨ca, cb, ct, ce, i1, i2, i3, Ea, Eb, Et, Ee, hcm, hA, hB, hT, hE, rfl, rfl⟩ := inv_ite hc t0 hsp
   simp only [NB] at nb
   obtain ⟨ncm, na, nb', nt, ne⟩ := nb
-  have h3 : cm ≠ 3 := by
-    intro e3; subst e3; rw [t1] at hcm; exact absurd hcm (by decide)
   have l4 : (ifHd (tg K.X (i + 1))).length = 4 := by simp [ifHd]
   simp only [List.length_append, List.length_cons, List.length_nil, l4] at hh
   obtain ⟨e1, mA, eA, oA⟩ := IA (d + 6) (i + 2) h ca i1 Ea na saA hA (by omega) (by omega)
@@ -193,7 +191,7 @@ theorem cgV_ite (hS : SK S K) (cm : Nat) (a : Nd) (b : Nd) (t : Nd) (e : Nd) (IA
   have lE : ce.length = lnV S e := by rw [mE.len, tm_len]
   rw [show h + ca.length + cb.length + 5 + ct.length + 1 = h + ca.length + cb.length + 6 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun _ => by simp, ⟨oA, oB, oT, oE⟩⟩
-  rw [t1, ifHd_enc cm ncm h3]
+  rw [t1, ifHd_enc cm ncm]
   simp only [tm, hnone, ifHeadG, List.nil_append]
   have m1 := Mt.app (mA.retarget 0) ((mB.retarget 0).at (by rw [tm_len, lA]) rfl)
   have m2 := Mt.app m1 (Mt.plain (ifHead4 (cmpJ cm)) _ 0)

@@ -410,9 +410,8 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       exact hr.keep ((ka.trans kb).trans (two_keep ta' tb' hy))
     obtain ⟨σ2, x1, x2, eva, evb, rfl, hA2, hE2, hCh2, hM2, h82, hb2, hG2⟩ :=
       operands2 (hAll a) (hAll b) hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr hp
-    have hev : ev cx (ParSpec.Nd.ite c a b t e) env =
-        (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-      rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+    have hev : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+      ev_ite_w hc12 eva evb
     simp only at hrest
     have mt := tr_mono _ _ _ _ h2
     have me := tr_mono _ _ _ _ h4
@@ -423,7 +422,7 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     by_cases hcmp : cmpF c x1 x2
     · rw [if_pos hcmp] at hrest
       have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = ev cx t env := by
-        rw [hev, if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)]
+        rw [hev, if_pos ((cmpF_iff c x1 x2).1 hcmp)]
       obtain ⟨σ3, out, evt, hA3, hE3, hCh3, hM3, h83, hb3, hG3, hout⟩ :=
         iht hC hK2 Γ sk ks _ _ _ env ew σ2 sp H2 r H' tt h1 hE2 hA2 h82 hb2 hry hrest
       have mo := mono_orF_l t1.1 e1.1
@@ -451,7 +450,7 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       · exact .inr ⟨st', ws, rfl, rfl, StOK.pre hCh2 hM2 ((hM3.trans mt).trans mo) (StOK.mono (mt.trans mo) hst)⟩
     · rw [if_neg hcmp] at hrest
       have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = ev cx e env := by
-        rw [hev, if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))]
+        rw [hev, if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
       obtain ⟨σ3, out, evt, hA3, hE3, hCh3, hM3, h83, hb3, hG3, hout⟩ :=
         ihe hC hK2 Γ sk ks _ _ _ env ew σ2 sp H2 r H' te h3 hE2 hA2 h82 hb2 hry hrest
       have mo := mono_orF_r t1.1 e1.1

@@ -34,7 +34,7 @@ inductive TyN (D : List Sig) : List (Option Kd) → Option (List Kd) → Nd → 
   | const {Γ S v} : TyN D Γ S (.const v) [.w]
   | loc {Γ S s w ks} : known Γ s w ks → TyN D Γ S (.loc s w) ks
   | bin {Γ S op a b} : OpTab.OpOk op → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
-  | ite {Γ S c a b t e ks} : (c = 1 ∨ c = 2) → TyN D Γ none a [.w] → TyN D Γ none b [.w] →
+  | ite {Γ S c a b t e ks} : CmpTab.CmpOk c → TyN D Γ none a [.w] → TyN D Γ none b [.w] →
       TyN D Γ S t ks → TyN D Γ S e ks → TyN D Γ S (.ite c a b t e) ks
   | letE {Γ S s w v b vs ks} : TyN D Γ none v vs → vs.length = w → s + w ≤ Γ.length →
       (∀ k, s ≤ k → k < s + w → Γ[k]? = some none) →
@@ -226,13 +226,9 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     · simp [ea, eb, bind, Except.bind]; exact out_cap
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
-    rcases hc12 with rfl | rfl
-    · simp only [if_true]; split
-      · exact ev_ok hc ht env he
-      · exact ev_ok hc he' env he
-    · simp only [show (2 : Nat) ≠ 1 by decide, if_false, if_true]; split
-      · exact ev_ok hc ht env he
-      · exact ev_ok hc he' env he
+    rw [if_pos hc12]; split
+    · exact ev_ok hc ht env he
+    · exact ev_ok hc he' env he
   | _, _, _, _, .letE (vs := vs) hv hw hs _ hb, env, he => by
     obtain ⟨nv, kv⟩ := val_ok (ev_ok hc hv env he)
     simp only [ev]

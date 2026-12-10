@@ -651,10 +651,6 @@ theorem src_join_r {σ : AH} {Γ : List (Option Kd)} {F F' : List Bool} {env : L
     exact List.zipWith_comm_of_comm (fun a b => Nat.max_comm a b)
   exact src_join hR hS h2 h1 hj'
 
-theorem cmpF_iff (c : Nat) (hc : c = 1 ∨ c = 2) (x y : UInt64) :
-    cmpF c x y ↔ (if c = 1 then x = y else x < y) := by
-  rcases hc with rfl | rfl <;> simp [cmpF, UInt64.lt_iff_toNat_lt]
-
 /-- A2': a signed-IF operand's ownership walk keeps the flags; its LOCAL entry is a word entry -/
 theorem chk_sigop {oc : OwnSpec.Cx} {F : List Bool} {s : Nat} {u : UInt64} {a0 : List Bool × List Nat}
     (h : OwnSpec.chk oc (ParSpec.Nd.bin 1 (.loc s 1) (.const u)) F = some a0) :
@@ -767,9 +763,8 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     have le := tr_len _ _ _ _ h4
     have ct := chk_len hRs tt rfl _ _ _ h1
     have ce := chk_len hRs te rfl _ _ _ h3
-    have hev : ev cx (ParSpec.Nd.ite c a b t e) env =
-        (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-      rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+    have hev : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+      ev_ite_w hc12 eva evb
     simp only at hrest
     by_cases hcmp : cmpF c x1 x2
     · rw [if_pos hcmp] at hrest
@@ -778,7 +773,7 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       obtain ⟨hRk, hk1⟩ := resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by omega) hj
       have mo := mono_orF_l t1.1 e1.1
       have sk := src_join hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h2).2 r4 (tr_le1 _ _ _ _ h4) hj
-      exact ⟨σ3, v, by rw [hev, if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
+      exact ⟨σ3, v, by rw [hev, if_pos ((cmpF_iff c x1 x2).1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
         (hE3.mono m4).mono mo, (Ch.trans hCh2 hCh3 hM2 hM3).weak (m4.trans mo),
         ((hM2.trans hM3).trans m4).trans mo, h83, hb3, Src.pre hCh2 hM2 ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz), hG2.trans hG3⟩
     · rw [if_neg hcmp] at hrest
@@ -787,7 +782,7 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       obtain ⟨hRk, hk1⟩ := resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 (by omega) hj
       have mo := mono_orF_r t1.1 e1.1
       have sk := src_join_r hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h4).2 (tr_le1 _ _ _ _ h2) r4 hj
-      exact ⟨σ3, v, by rw [hev, if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))]; exact evt, hA3, ResI.mono mo hRk,
+      exact ⟨σ3, v, by rw [hev, if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]; exact evt, hA3, ResI.mono mo hRk,
         (hE3.mono m4).mono mo, (Ch.trans hCh2 hCh3 hM2 hM3).weak (m4.trans mo),
         ((hM2.trans hM3).trans m4).trans mo, h83, hb3, Src.pre hCh2 hM2 ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz), hG2.trans hG3⟩
 

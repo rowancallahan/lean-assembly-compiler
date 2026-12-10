@@ -452,9 +452,7 @@ theorem sig_subT (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u
   · rw [if_neg (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
 
 theorem sig_cmp (x y : UInt64) : cmpF 2 (x + 9223372036854775808) (y + 9223372036854775808) ↔ cmpF 3 x y := by
-  unfold cmpF
-  rw [if_neg (by decide : (2 : Nat) ≠ 1), if_neg (by decide : (2 : Nat) ≠ 3), if_neg (by decide : (3 : Nat) ≠ 1),
-    if_pos rfl]
+  unfold cmpF; rw [CmpTab.sem_signed]
 
 theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
     (c : Nat) (a b t e : ParSpec.Nd) (hNa : NodeOK cx K oc D a) (hNb : NodeOK cx K oc D b) (hEa : NodeEx cx K oc D a)
@@ -494,16 +492,15 @@ theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
           (pairS_mo (sv_mo K hFM a) (sv_mo K hFM b) ew) (fun sp r1 _ hr1 => by
             obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
               hE hA h8 hhb hr (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from hr1)
-            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env =
-                (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-              rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+              ev_ite_w hc12 eva evb
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)] at hev0
+            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hEt hC hK2 Γ ks _ _ _ env ew σ2 r1.2 v tt h1 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))] at hev0
+            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hEe hC hK2 Γ ks _ _ _ env ew σ2 r1.2 v te h3 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
@@ -940,16 +937,15 @@ theorem tex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
           (pairS_mo (sv_mo K hFM a) (sv_mo K hFM b) ew) (fun sp r1 _ hr1 => by
             obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
               hE hA h8 hhb hr (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from hr1)
-            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env =
-                (if (if c = 1 then x1 = x2 else x1 < x2) then ev cx t env else ev cx e env) := by
-              rcases hc12 with rfl | rfl <;> simp [ev, eva, evb, val, bind, Except.bind]
+            have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
+              ev_ite_w hc12 eva evb
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c hc12 x1 x2).1 hcmp)] at hev0
+            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hEt hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 v tt h1 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c hc12 x1 x2).2 h))] at hev0
+            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hEe hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 v te h3 hE2 hA2 h82 hb2 hry hev0
               exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this

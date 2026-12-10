@@ -54,25 +54,20 @@ theorem g13_enc (rd : Nat) (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
 theorem jw_enc (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     jw 0 a b = encG (.jal 0 ((b : Int) - (a : Int))) := g13_enc 0 a b ha hb
 
-theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) (h3 : c ≠ 3) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
+/-- **the IF head of every row of the comparison table** is `ifHead4 (cmpJ c)` = pop2, the row's branch `+2` -/
+theorem ifHdM_enc (c : Nat) : ifHdM c = (ifHead4 (cmpJ c)).map encG := by
   have i8 : iu 16 = 16 := by decide
   have i0 : iu 0 = 0 := by decide
   have i8' : iu 8 = 8 := by decide
   have i4 : iu (4 * 2) = 8 := by decide
-  unfold ifHd cmpJ
-  by_cases h1 : c = 1
-  · subst h1; simp [ifHead4, encG, i8, i0, i8', i4]
-  · have : (c.toUInt64 == 1) = false := by
-      simp [Nat.toUInt64]; intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [this, h1, h3, ifHead4, encG, i8, i0, i8', i4]
+  unfold ifHdM cmpJ cmpR
+  cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [ifHead4, encG, brJ, CmpTab.Br.f3, i8, i0, i8', i4]
+
+theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
+  rw [ifHd, toU_toNat _ (by omega), ifHdM_enc]
 
 /-- A2': the signed IF's head is `ifHead4 (cmpJ 3)` = pop2, `blt t0, t1, +2` -/
-theorem ifHdS_enc : ifHdS = (ifHead4 (cmpJ 3)).map encG := by
-  have i8 : iu 16 = 16 := by decide
-  have i0 : iu 0 = 0 := by decide
-  have i8' : iu 8 = 8 := by decide
-  have i4 : iu (4 * 2) = 8 := by decide
-  simp [ifHdS, cmpJ, ifHead4, encG, i8, i0, i8', i4]
+theorem ifHdS_enc : ifHdS = (ifHead4 (cmpJ 3)).map encG := ifHdM_enc 3
 
 theorem lp_enc (p : Nat) (hp : p < 251) :
     lpHd p.toUInt64 = [encG (.ld 5 8 (slotOff p 0)), encG (.beq 5 0 2)] ∧

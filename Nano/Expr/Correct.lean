@@ -111,18 +111,17 @@ theorem ev_bin {cx op a b env r} (h : ev cx (.bin op a b) env = .ok r) :
 
 theorem ev_ite {cx c a b t e env r} (h : ev cx (.ite c a b t e) env = .ok r) :
     ∃ x y, ev cx a env = .ok (.inl [.w x]) ∧ ev cx b env = .ok (.inl [.w y]) ∧
-      ((c = 1 ∧ ev cx (if x = y then t else e) env = .ok r) ∨ (c = 2 ∧ ev cx (if x < y then t else e) env = .ok r)) := by
+      CmpTab.CmpOk c ∧ ev cx (if CmpTab.sem c x y then t else e) env = .ok r := by
   simp only [ev] at h
   rcases ha : ev cx a env with _ | (xs | xs) <;> rw [ha] at h <;> (try evsimp at h) <;> try cases h
   rcases hb : ev cx b env with _ | (ys | ys) <;> rw [hb] at h <;> (try evsimp at h) <;> try cases h
   match xs, ys, h with
   | [.w x], [.w y], h =>
     refine ⟨x, y, rfl, rfl, ?_⟩
-    by_cases h1 : c = 1
-    · subst h1; left; refine ⟨rfl, ?_⟩; simp at h; split <;> simp_all
-    · by_cases h2 : c = 2
-      · subst h2; right; refine ⟨rfl, ?_⟩; simp at h; split <;> simp_all
-      · simp [h1, h2] at h
+    dsimp only at h
+    by_cases hc : CmpTab.CmpOk c
+    · refine ⟨hc, ?_⟩; rw [if_pos hc] at h; split <;> simp_all
+    · rw [if_neg hc] at h; cases h
 
 theorem ev_let {cx s w v b env r} (h : ev cx (.letE s w v b) env = .ok r) :
     ∃ x env', ev cx v env = .ok (.inl x) ∧ x.length = w ∧ setSlots env s x = .ok env' ∧ ev cx b env' = .ok r := by
@@ -337,7 +336,7 @@ theorem ite_of {P venv T c d xt xe v} (bc : Bool) (hB : EvB P venv c bc) (hv : E
   · exact .iteT hB hv
 
 theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x)) (hy : Ev P venv xb (nv n y))
-    (hc : cmp = 1 ∨ cmp = 2) (hbc : (if cmp = 1 then decide (x = y) else decide (x < y)) = bc)
+    (hc : CmpTab.CmpOk cmp) (hbc : CmpTab.sem cmp x y = bc)
     (hv : Ev P venv (if bc then xt else xe) v) : Ev P venv (iteX r n cmp xa xb xt xe) v := by
   subst hbc
   have h21 : ((2 : Nat) = 1) = False := by decide
@@ -393,16 +392,13 @@ theorem ite_ok {P cx cxe res k Kont c a b t e} (ha : NodeOK P cx cxe res k Kont 
         | nt hk => subst hk; simpa [nv] using hvo
     have key : ∀ q, ev cx (Na.erase (.ite c a b t e)) env = .ok q →
         ∃ x y, Ev P venv xa (nv n x) ∧ Ev P venv xb (nv n y) ∧
-          ev cx (if (if c = 1 then decide (x = y) else decide (x < y)) then t.erase else e.erase) env = .ok q := by
+          ev cx (if CmpTab.sem c x y then t.erase else e.erase) env = .ok q := by
       intro q hq
-      obtain ⟨x, y, h1, h2, h3⟩ := ev_ite hq
-      refine ⟨x, y, opnd _ _ a ha hea rfl x h1, opnd _ _ b hb heb rfl y h2, ?_⟩
-      rcases h3 with ⟨rfl, h3⟩ | ⟨rfl, h3⟩
-      · simpa using h3
-      · simpa using h3
+      obtain ⟨x, y, h1, h2, -, h3⟩ := ev_ite hq
+      exact ⟨x, y, opnd _ _ a ha hea rfl x h1, opnd _ _ b hb heb rfl y h2, h3⟩
     refine ⟨fun ws hws => ?_, fun st0 r hws hk => ?_⟩
     · obtain ⟨x, y, hx, hy, hbr⟩ := key _ hws
-      generalize hbc : (if c = 1 then decide (x = y) else decide (x < y)) = bc at hbr
+      generalize hbc : CmpTab.sem c x y = bc at hbr
       cases bc
       · rw [if_neg (by decide)] at hbr
         obtain ⟨v, s', hs', hv, hR⟩ := (hel bs _ _ _ env venv hee hr hfu).1 _ hbr
@@ -411,7 +407,7 @@ theorem ite_ok {P cx cxe res k Kont c a b t e} (ha : NodeOK P cx cxe res k Kont 
         obtain ⟨v, s', hs', hv, hR⟩ := (ht bs _ _ _ env venv het hr hfu).1 _ hbr
         exact ⟨v, r0, rfl, cond_ev hx hy hcmp hbc (by simpa using hv), (agree_eq hagt hs') ▸ hR⟩
     · obtain ⟨x, y, hx, hy, hbr⟩ := key _ hws
-      generalize hbc : (if c = 1 then decide (x = y) else decide (x < y)) = bc at hbr
+      generalize hbc : CmpTab.sem c x y = bc at hbr
       cases bc
       · rw [if_neg (by decide)] at hbr
         obtain ⟨v, hv, hR⟩ := (hel bs _ _ _ env venv hee hr hfu).2 _ _ hbr hk

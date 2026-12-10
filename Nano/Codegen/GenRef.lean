@@ -6,6 +6,7 @@ k[3j..3j+2]; stale words above the count are ignored (`Stk`).  Fixups likewise (
 import Nano.Run.ExprExact
 import Nano.Codegen.Fixup
 import Nano.Run.CallExact
+import Nano.Base.CmpTab
 namespace GenRef
 open C CallProbe
 
@@ -252,10 +253,32 @@ def rpre (e : UInt64) (h : Nat) : List UInt64 := if e = 1 then em (fun o => g22 
 def jw (rd : UInt64) (a b : Nat) : UInt64 := g13 rd a.toUInt64 b.toUInt64
 /-- a slot range is inside the frame (g43 = 0) -/
 def SlotOk (K : Cx) (s w : UInt64) : Prop := w ≠ 0 ∧ s < 251 ∧ w < 251 ∧ ¬ K.ns < s + w
-/-- IF's compare + branch -/
-def ifHd (cmp : UInt64) : List UInt64 := [g11 6 31 0, g11 5 31 8, g10 31 31 16, if cmp == 1 then g4 0 5 6 8 else g4 6 5 6 8]
-/-- A2': the signed IF's compare + branch (`blt t0, t1, +8`) -/
-def ifHdS : List UInt64 := [g11 6 31 0, g11 5 31 8, g10 31 31 16, g4 4 5 6 8]
+/-- the IF head of comparison code `c` (`CmpTab`): pop2, then the row's branch over the jump to ELSE -/
+def ifHdM (c : Nat) : List UInt64 :=
+  [g11 6 31 0, g11 5 31 8, g10 31 31 16,
+    g4 (CmpTab.row c).br.f3 (if (CmpTab.row c).swap then 6 else 5) (if (CmpTab.row c).swap then 5 else 6) 8]
+@[simp] theorem ifHdM_length (c : Nat) : (ifHdM c).length = 4 := rfl
+/-- IF's compare + branch (AST word `cmp`) -/
+def ifHd (cmp : UInt64) : List UInt64 := ifHdM cmp.toNat
+/-- A2': the signed IF's compare + branch (`blt t0, t1, +8`): code 3 -/
+def ifHdS : List UInt64 := ifHdM 3
+theorem ifHdS_C : ifHdS = [g11 6 31 0, g11 5 31 8, g10 31 31 16, g4 4 5 6 8] := rfl
+/-- **C's compare word is the table's**: Gen (`g37`, item 3) emits `beq` for code 1, `blt` for code 3, else `bltu` -/
+theorem ifHdM_C (z : UInt64) : ifHdM z.toNat = [g11 6 31 0, g11 5 31 8, g10 31 31 16,
+    if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else g4 6 5 6 8] := by
+  have e1 : z.toNat = 1 → z = 1 := fun h => UInt64.toNat_inj.mp h
+  have e3 : z.toNat = 3 → z = 3 := fun h => UInt64.toNat_inj.mp h
+  by_cases h1 : z = 1
+  · subst h1; rfl
+  by_cases h3 : z = 3
+  · subst h3; rfl
+  rcases CmpTab.row_cases z.toNat with h | h | h | h
+  · exact absurd (e1 h) h1
+  · rw [h]; simp [ifHdM, CmpTab.Br.f3, h1, h3]
+  · exact absurd (e3 h) h3
+  · simp [ifHdM, h, CmpTab.bad, CmpTab.Br.f3, h1, h3]
+-- opaque to unification: the Gen relation's inversions compare IF heads by code, never by unfolding the table
+attribute [irreducible] ifHdM
 /-- A2': the AST words of the signed IF head (Gen.g57): `IF 4 2 (BIN 3 1 (LOCAL 2 s 1) (CONST 1 2^63))
 (BIN 3 1 (LOCAL 2 s' 1) (CONST 1 2^63))`; s at i + 5, s' at i + 12, the then arm at i + 16 -/
 def SPat (X : Buf) (i : Nat) : Prop :=
@@ -1227,7 +1250,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
   rw [if_pos hg1]
   -- the code so far
   have hA : s5.o = (s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))) ++ 0 :: ct := by
-    rw [ho5, ho3']; simp [g30_eq, bpush, ifHd, List.append_assoc]
+    rw [ho5, ho3', ifHd, ifHdM_C, cmpw12 _ hb]; simp [g30_eq, bpush, List.append_assoc]
   have hl3 : s3.o.length = s.o.length + ca.length + cb.length := by rw [ho3']; simp [Nat.add_assoc]
   have hol3 := hI3.ol
   have hpj : bsize s3.o + 4 = (s.o.length + ca.length + cb.length + 4).toUInt64 := by
@@ -1465,7 +1488,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
   rw [if_pos hg1]
   -- the code so far
   have hA : s5.o = (s.o ++ ca ++ cb ++ ifHdS) ++ 0 :: ct := by
-    rw [ho5, ho3']; simp [g30_eq, bpush, ifHdS, List.append_assoc]
+    rw [ho5, ho3', ifHdS_C]; simp [g30_eq, bpush, List.append_assoc]
   have hl3 : s3.o.length = s.o.length + ca.length + cb.length := by rw [ho3']; simp [Nat.add_assoc]
   have hol3 := hI3.ol
   have hpj : bsize s3.o + 4 = (s.o.length + ca.length + cb.length + 4).toUInt64 := by
@@ -2313,7 +2336,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
   rw [if_pos hg1]
   -- the code so far
   have hA : s5.o = (s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))) ++ 0 :: ct := by
-    rw [ho5, ho3']; simp [g30_eq, bpush, ifHd, List.append_assoc]
+    rw [ho5, ho3', ifHd, ifHdM_C, cmpw12 _ hb]; simp [g30_eq, bpush, List.append_assoc]
   have hl3 : s3.o.length = s.o.length + ca.length + cb.length := by rw [ho3']; simp [Nat.add_assoc]
   have hol3 := hI3.ol
   have hpj : bsize s3.o + 4 = (s.o.length + ca.length + cb.length + 4).toUInt64 := by
@@ -2547,7 +2570,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : �
   rw [if_pos hg1]
   -- the code so far
   have hA : s5.o = (s.o ++ ca ++ cb ++ ifHdS) ++ 0 :: ct := by
-    rw [ho5, ho3']; simp [g30_eq, bpush, ifHdS, List.append_assoc]
+    rw [ho5, ho3', ifHdS_C]; simp [g30_eq, bpush, List.append_assoc]
   have hl3 : s3.o.length = s.o.length + ca.length + cb.length := by rw [ho3']; simp [Nat.add_assoc]
   have hol3 := hI3.ol
   have hpj : bsize s3.o + 4 = (s.o.length + ca.length + cb.length + 4).toUInt64 := by
