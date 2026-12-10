@@ -151,4 +151,40 @@ bound that hypothesis by name.
 
 ## 6. Checks
 
-RESULTS_CHECKS
+Gate: `ROOT=1 X86=1 Testing/scripts/main_checks.sh` at 59195a5 (code = 3834ab9), exit 0, 80 min.
+
+| step | result | detail |
+|---|---|---|
+| generated | PASS | 221 inputs/outputs as recorded |
+| joint | PASS | Joint + JointLean build; 8 finals depend on [propext, Classical.choice, Quot.sound] |
+| leanchecker | PASS | leanchecker --fresh Joint, JointLean: exit 0 |
+| nocap | PASS | ExprSpec.noCap_iff builds; standard axioms |
+| bridge | PASS | lake build BridgeReal: exit 0 |
+| close_e2e | PASS | 16/16 fragments true; PreOk true |
+| arm | SKIP | JointCloseDM + leanchecker: needs ARM=1 (S5) |
+| x86 | PASS | image_check: 27939 instructions, 0 mismatches |
+| root | PASS | 8 theorems, axioms as pinned (includes DBPar) |
+| selfhost | PASS | SELFHOST GATE PASSED |
+| fuzz_lean | PASS | 25 probes, 0 FAIL, 3 narrow |
+| fuzz_qemu | PASS | OK=200 REJ=79 RESOURCE=13 |
+| fuzz_j | PASS | 344 pairs |
+| mathlib | PASS | 728 cases OK |
+| leanc | PASS | LeanC regenerates identically; CLean builds |
+| nk_lean | SKIP | not in this tree |
+
+Cold-build A/B (`Main`: `lake build Joint JointLean`, fresh worktrees, con-leche prebuilt, one run each):
+
+| | wall | sum of module times |
+|---|--:|--:|
+| b6a83f8a | 543 s | 1,819 s (426 modules) |
+| 3834ab9 | 543 s | 1,804 s (428 modules) |
+
+No slowdown. Slower modules: MainTyP 8.7 → 12 s, XshOk 8.0 → 9.0 s. New: ParInduct 5.3 s, EmitInduct 2.3 s.
+DBPar is outside the Joint closure and is not timed by the A/B.
+
+ARM-closure (JointCloseDM) files touched, NOT checked here (arm SKIP): all twelve —
+Nano/Parser/{ParInduct,SelfOKP,MainTyP,DBPar,ParSerLen}.lean, Nano/Ownership/OwnWF.lean,
+Nano/Expr/EmitInduct.lean, bridge/Bridge/Gen/{Calls,EmitScope,NoFuel,XshOk,NoContZ}.lean.
+Each of them compiles (root and bridge builds above); the JointCloseDM build and its leanchecker run are owed to S5.
+
+Not touched: Spec/, Gen/C sources, Sail/DeepMind/Kraken models, CMP-TABLE files.
