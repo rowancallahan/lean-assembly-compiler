@@ -1,6 +1,6 @@
-/- Nano/Parser/ParInvAtom: Layer 3, pieces for task 43 `argAtom` (v120), box G: `tok_num` (a numeral under the cursor),
-`v9_cw` (v9's width word = Layer 2's `cw`), `ShapeCode.nt_code`.  The handler itself waits for `rep_v5` without the
-`A, B < 2^64` bounds (a LOC node's slot is only known mod 2^64). -/
+/- Nano/Parser/ParInvAtom: Layer 3, task 43 `argAtom` (v120), box G.  Handler: `h_argAtom`.
+Pieces: `tok_num` (a numeral under the cursor), `v9_cw` (v9's width word = Layer 2's `cw`),
+`ShapeCode.nt_code` (the shape code of `.nt` is 4). -/
 import Nano.Parser.ParInvArgName
 namespace ParInv
 open C BufL ParSpec ParRun

@@ -1,4 +1,4 @@
-/- Opus box E: `C_runsO` (`CompileRuns` for C, Main/RvTop.lean) for C's own source text. -/
+/- `self_runs_C`: `C_runsO` (`CompileRuns` for C, Nano/Main/RvTop.lean) for C's own source text. -/
 import Nano.Main.RvTop
 import Nano.SelfHost.Bridge.MainShift4
 import Nano.Main.SelfC

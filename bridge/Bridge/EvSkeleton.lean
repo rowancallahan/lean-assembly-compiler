@@ -1,5 +1,5 @@
 /- Bridge.EvSkeleton: the Ev induction (DENOTES_SPIKE.md §3, task 5) against a STANDALONE trimmed copy of
-con-leche's `Denotes` (as MiniDenotes.lean; built without con-leche, owner 2026-11-23).
+con-leche's `Denotes` (`D` below; this file does not import con-leche).
 
 Shape of the result (`ev_denotes`): if `Ev P env e v`, then whatever `tr e` denotes at `ρE env` is `enc v`
 ("uniqueness" form).  EXISTENCE of the denotation is not claimed here: in the real bridge it comes from
@@ -12,9 +12,9 @@ spines, environments (`ρE`), binders (let as a beta-redex, Prod.casesOn, Nat.ca
 calls (`strip`, `vs.reverse`).
 
 STATUS: proved, no sorry (the `Facts` fields are HYPOTHESES, i.e. the open per-constant lemmas).
-SUPERSEDED for the main statement by EvBridge.lean (`Facts` here quantify over arbitrary type/instance
-arguments, so they cannot all hold in a real model; EvBridge restricts to well-formed terms).  This file keeps
-the trimmed `D`, `tr`, the inversions and `PrimFacts`/`BinFacts`. -/
+NOT on the headline path: `Facts` here quantify over arbitrary type/instance arguments, so they cannot all hold
+in a real model; the general theorem (`GenMain.general_frag`) is stated against real con-leche instead.  This file
+keeps the trimmed `D`, `tr`, the inversions and `PrimFacts`/`BinFacts`; other files use only `Fa2` (Gen/InferN). -/
 import Nano.Expr.Correct
 
 namespace Bridge.Skel

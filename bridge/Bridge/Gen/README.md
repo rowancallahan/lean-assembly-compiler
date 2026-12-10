@@ -6,11 +6,11 @@ theorem use them.
 * Records: `Prog.lean` (`genDef`: plain defs keep their value; fuel loops become their `Nat.rec` translation), `Gen.lean`
   (records + stored equations), `Infer`/`InferN`/`InferSubst` (types of aux defs; `InferN` completeness), `DefTab`,
   `AuxTab`, `MidTab`, `KDs`/`KDec`/`KProg`/`KChunk`.
-* Checks: `Check.lean` (`GenOkC`, stream check), `Frag.lean` (`GenOkF`, the one Bool check for `GenMain.general_frag`),
+* Checks: `Check.lean` (`hasDefn`, `hasThm`: stream-check helpers), `Frag.lean` (`GenOkF`, the one Bool check for `GenMain.general_frag`),
   `*Ok.lean` (`ThmOk`, `AllEqsOk`, `DefEqsOk`, `AuxEqsOk`, `PreThmsOk`, `IteThmsOk`, `XshOk`, `NamesOk`).
 * Facts for EVERY `emitXs`-accepted program (no per-program run): `ProgAll`, `ProgCkFacts`, `MainSig`, `RenProg`,
   `ShapeB`, `EmitScope`, `Ann`, `Calls`, `NoFuel`, `NoContZ`, `DdAll`, `ProgMono`.
-* Demos: `Demo`, `DemoFrag`; source writers `Write`, `LeanSrc`.
+* Source writers: `Write`, `LeanSrc`.
 
 Used by `Bridge/Close` and, through `Frag`, by `Main/Joint.lean`.
 
@@ -20,5 +20,7 @@ Kind: proof (the generator and checker definitions exist for the proof; nothing 
 | kind | files | lines |
 |---|--:|--:|
 | spec | 1 | 124 |
-| proof | 47 | 10,603 |
-| total | 48 | 10,727 |
+| proof | 47 | 9,648 |
+| total | 48 | 9,772 |
+
+Lines are `wc -l` over the `*.lean` files of this folder, `InferN/` included (spec = `Prog.lean`).

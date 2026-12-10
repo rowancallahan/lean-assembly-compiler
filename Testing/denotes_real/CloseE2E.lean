@@ -1,5 +1,5 @@
-/- CLOSE-B: `Close.CloseOk` on the GenFragE2E programs, by #eval (NOT a proof). Prelude: tinyg.ndjson minus `m`/`m_eq`,
-plus `Close.preludeX`. Run from bridge/: `lake env lean ../Testing/denotes_real/CloseE2E.lean`. Prints each conjunct. -/
+/- `Close.PreOk` and the conjuncts of the program check on the GenFragE2E programs, by #eval (NOT a proof). Prelude:
+tinyg.ndjson minus `m`/`m_eq`, plus `Close.preludeX`. From bridge/: `lake env lean ../Testing/denotes_real/CloseE2E.lean`. -/
 import Bridge.Close.Final
 import Bridge.Close.ProgCkEmit
 import Bridge.Close.Prelude

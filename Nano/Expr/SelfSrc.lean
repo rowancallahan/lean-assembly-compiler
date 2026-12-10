@@ -2,7 +2,7 @@
 `hsrc_CE` is SelfC's `hsrc_C` again (C's text `SrcGen.X0` lexes, desugars to itself and parses to the certified AST
 `Cert.PC.all`, whose numerals pass NumSpec), kept here because SelfC imports the RISC-V top. With `Cert.sem_C` (the AST
 means `mC`) and `C_expr`, on any machine with `CompileCorrect` / `CompileCorrectLoaded`: C's compiled code writes `mC a`
-and `mC a` is the value `Ev` of the Expr nano emits for C (`self_expr`, `self_expr_loaded`). -/
+and `mC a` is the value `Ev` of the Expr nano emits for C (`self_expr_loaded`; only the Loaded form is stated). -/
 import Nano.Expr.MachExpr
 import Nano.Expr.CExpr
 import Nano.SelfHost.Cert.All

@@ -1,6 +1,7 @@
 # TRUST — what must be believed for the main theorem
 
-Measured 2026-11-30, close-b `cdce74c` (merged), Lean v4.35.0-rc3, con-leche `3b37939f`, 4 cores.
+The 2×2 table below was measured 2026-11-30 at close-b `cdce74c` (merged), Lean v4.35.0-rc3, con-leche `3b37939f`,
+4 cores; the status table under it at keep_round1_final-green @f9ee5129. Neither was re-run for later commits.
 
 ## The 2×2 checks
 | object \ checker | (L) Lean kernel re-check (`leanchecker --fresh`) | (C) con-leche `--verified` |
@@ -40,9 +41,10 @@ with Lean semantics, not from nano runs) exported with leanexport: con-leche acc
 The denotational claims are relative to any V satisfying con-leche's SetTheory class (ZF + ω universes), exactly as con-leche's model_exists; no instance is constructed.
 
 ## Trusted tools
-Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the con-leche binary (run once on the prelude); the Sail ARM and DeepMind ARM models.
+Lean kernel/elaborator/compiler; lean4export (`leanexport`); `leanchecker`; the con-leche binary (run once on the prelude); the machine models: Sail RISC-V, DeepMind ARM, and Kraken x86-64 for the opt-in x86 theorem (Testing/notes/TRUST.md). The Sail ARM model is no longer used (removed from the tree, Testing/notes/ARCHIVE.md).
 
-**Known defect in the Sail ARM model (found on the A4 track, 2026-12-02; not used by any theorem).** The Sail→Lean
+**Known defect in the Sail ARM model (found on the A4 track, 2026-12-02; record only: the model and the `Arm/model`
+files cited here were removed from the tree in consolidation, Testing/notes/ARCHIVE.md; no theorem uses it).** The Sail→Lean
 translation implements Sail's `real` as `Float` (`Arm/model/Armv9/FakeReal.lean:6` `abbrev real := Float`), and the
 integer divide goes through it: `execute_aarch64_instrs_integer_arithmetic_div` (`Arm/model/Armv9/Instrs64.lean:34643`)
 computes `RoundTowardsZero (div_real (to_real a) (to_real b))` (`Prelude.lean:190`; `FakeReal.lean:21,30,33,36`) in IEEE
@@ -57,17 +59,18 @@ formula copied verbatim and run with `#eval`, Lean 4.34.1):
 | (2^53+1) / 1 | 9007199254740992 | 9007199254740993 |
 
 **Policy (owner, 2026-12-02; supersedes the A4 decision (a)).** ARM is proved against the DeepMind model only; RISC-V
-against Sail RV. Sail ARM is no longer a required target. Frozen (owner, 2026-12-02): `JointCloseSail.joint_close_sail`, `JointCloseSail.nano_correct_sail`, `JointCloseSail.nano_theorem_sail` (Sail ARM v9.4-A, `C_correct_native_release_armSail`) are proved and gated only at keep_round1_backend-divxor @ 051035f0 (S5: 1296 jobs, standard axioms, `leanchecker --fresh JointCloseSail` rc 0).
-**Update 2026-12-10: the Sail ARM files named here (Main/JointCloseSail.lean, Arm/proofs, Arm/sail, Arm/model) were REMOVED from the tree in consolidation; recover them as listed in Testing/notes/ARCHIVE.md. The sentence below is the 2026-12-02 state.** After that commit the Sail ARM proof files stayed in-tree, outside the
-required targets (`Main/lakefile-arm.toml` roots = Joint, JointCloseDM). Division on ARM is proved on DeepMind:
-`A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`), rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10; the native
-compiler `compileNano` translates J ops 9/10 to 4-word blocks (`ArmNat.n_div`/`n_rem`) (branch
-keep_round1_backend-armdiv). The Sail model is unchanged (not hand-edited); an upstream fix is the owner's call.
+against Sail RV. Sail ARM is not a target. The Sail ARM theorems (`JointCloseSail.joint_close_sail`,
+`nano_correct_sail`, `nano_theorem_sail`; Sail ARM v9.4-A, `C_correct_native_release_armSail`) were proved and gated
+only at keep_round1_backend-divxor @ 051035f0; their files (Main/JointCloseSail.lean, Arm/proofs, Arm/sail, Arm/model)
+are not in the tree (removed in consolidation; recovery: Testing/notes/ARCHIVE.md). `Main/lakefile-arm.toml` has the
+roots Joint and JointCloseDM. Division on ARM is proved on DeepMind: `A64Sem` alu op 9 = `udiv` (`Reg.dm_udiv`),
+rv2arm blocks `blk_div`/`blk_rem`, `armOK` accepts ops 9/10; the native compiler `compileNano` translates J ops 9/10
+to 4-word blocks (`ArmNat.n_div`/`n_rem`).
 
 **Lean 4.35.0-rc3 + regenerated RV model (owner, 2026-12-02).** Trusted Lean is v4.35.0-rc3 (lean, lake, leanexport,
 leanchecker, con-leche from that toolchain), following con-leche's version. The Sail RV64 model is the regeneration
 keep_round1_deps-rv-regen435 @ dc3e7a5e (`../deps/sail-riscv-lean-435`), produced by the Sail tooling for 4.35; it is
-trusted as Sail's output (MANIFEST.sha256 checked, no hand edits). Sail ARM stays at 4.34.1 (frozen, see above).
+trusted as Sail's output (MANIFEST.sha256 checked, no hand edits).
 Trusted-base change to `trName`: see below.
 
 **Axioms on rc3.** `Cert.sem_C` (pinned in Testing/scripts/review_axioms.txt) was `[propext, Quot.sound]` and is now
@@ -108,8 +111,14 @@ fuzz_syntax (programs nano accepted and Lean rejects).
 Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
 inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
 `let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
-**LAYOUT (closed on keep_round1_strict-layout, Testing/notes/LAYOUT.md):** C's driver, `genNano` and `emitXs` first
-run the layout check (`C.l10 = LaySpec.layOk`, proved: `LaySpec.l10_eq`): Lean's `checkColGt` of arguments against the
+**LAYOUT (Testing/notes/LAYOUT.md).** What is in the headline closure: `emitXs` itself runs the SPEC check
+`LaySpec.layOk` (Nano/Expr/ExprSpec.lean:424; `emitXs src = .ok o` implies `layOk src`, Nano/Expr/ChkEmit.lean:66), so
+`layOk` (Nano/Lexer/LaySpec.lean) is a trusted definition of the statement. C's driver gates on its own check
+`C.l10 x == 1` (Nano/Main/Sem.lean:23-24); the back-end proofs only use that `l10` returned 1 (`mC_ne`). What is NOT in
+the closure: `LaySpec.l10_eq : C.l10 x = bv (layOk x)` and `l10_sound` (Nano/Lexer/LaySound.lean, for texts with
+`x.length + 8 < 2^32`) are proved, but no theorem outside Nano/Lexer uses them; they are a stand-alone agreement
+result between C's check and the spec, not a link of the headline chain (nothing is lost: C only rejects more, and
+the headline gets `layOk` from `emitXs`). `layOk` is: Lean's `checkColGt` of arguments against the
 saved positions of their paren depth (declaration, `let`, first arm `|`), `many1Indent` of match arms, `checkColGe` of
 an arm's right-hand side, `checkWsBefore` of arguments. `layout_probe.py` (main_checks) checks 50 probes against Lean.
 **Widenings (keep_round1_frontnarrow, Testing/notes/FRONTNARROW.md):** the trusted lexer spec `LexSpec.step` reads hex
@@ -122,6 +131,12 @@ The fuzz generator indents such text past every `match` / `|` column (its first 
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).
 
+**Operator and comparison tables are part of the statement.** `Nano/Base/OpTab.lean` (`row`, `OpOk`) and
+`Nano/Base/CmpTab.lean` (`sem`, `CmpOk`) are read by the reference semantics `Sem` (Nano/Main/SemCore.lean:37-38
+`binop`; `ev`'s `.ite` case, :80) and by `emitXs` (Nano/Expr/ExprSpec.lean: `binX`, `emit`). A wrong `lean` / `sem`
+column changes what the headline says about a program, so both files are read as spec (they are not under `Spec/` and
+not hash-pinned). The other columns (encodings) are used by proofs only.
+
 **Trusted-base change (rc3, owner-approved 2026-12-02): `Bridge.Real.trName`** (bridge/Bridge/Real/Tr.lean).
 Before: `trName s = (splitDots [] s.toList).foldl (fun n p => .str n p) .anonymous` (every component a string).
 After: `trName s = (splitDots [] s.toList).foldl trComp .anonymous`, with
@@ -131,34 +146,40 @@ component. Only the component `"0"` of a `_private.…` name becomes `Name.num _
 than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
 other numeric component occurs in the emitted names).
 
-## Final theorem, in words (REVIEWER's draft, `Testing/notes/REVIEW.md` §D @78502c9; the file is not on green, see Testing/notes/ARCHIVE.md "Branch-only work")
-> **Theorem (`Joint.nano_close`, per machine `joint_close_dm` / `joint_close_sail`).**
-> Let `o` be a program table (name, type, value per def) such that
-> 1. `chkD o`: nano's reference front end, run on the canonical text `decText o`, yields `o` again;
-> 2. `ProgCkN K kf o` for some `K`, `kf`: a computable check that `o` is in the fragment the bridge handles
->    (run per program; not yet proved for all programs);
-> and let `pre` be a declaration list that con-leche accepts (`.verified`) and that contains the required
-> definitions and equations (`PreludeOk pre envPre`).
-> Then there is a con-leche model `M` of `envPre` extended with `o`'s definitions (renamed into `nanoProg.`, the entry
-> `m` keeps its name) such that
-> * every def's interpretation in `M` is the `Denotes` of its value (for a fuel loop: of its `Nat.rec` form);
-> * for every input `inp` (≤ 2^20 bytes) and `v` with `Ev o m inp = v` (nano's big-step semantics), if the
->   reference semantics does not hit the 2^21-word buffer cap (`NoCap`):
->   - on a correctly loaded machine with enough output and work memory, running the code compiled from `decText o`
->     reaches a state whose output block holds `v`;
->   - in `M`, `m` applied to the encoding of `inp` denotes what the encoding of `v` denotes.
+## Final theorem, in words (from the docstrings of `Joint.nano_theorem` / `nano_correct`, Main/Joint.lean)
+> **Theorem (`Joint.nano_theorem`; per machine `JointCloseDM.nano_theorem_dm`, opt-in `JointCloseX86.nano_theorem_x86`).**
+> Let `src` be a source text the reference front end accepts, `emitXs src = .ok o`, and let `pre` be a declaration
+> list that con-leche accepts (`.verified`) and that contains the required definitions and equations
+> (`PreludeOk pre envPre`). Let the machine's compiler be correct (`H : CompileCorrect machine compile`; on ARM and
+> x86-64 this is a proved theorem applied in Lean, on RISC-V it is `C_correctLO` in the root package, which no Lean
+> file applies to `nano_theorem`).
+> Then there is a con-leche model `S` of `envPre` extended with `o`'s definitions (renamed into `nanoProg.`, the entry
+> `m` keeps its name) such that for every input (≤ 2^20 bytes, from `StartCorrect`) on which the reference semantics
+> does not hit the 2^21-word buffer cap (`NoCap`), on a correctly started machine with enough work memory, there is a
+> byte list `out` with
+>   - in `S`, `m` applied to the encoding of the input denotes what the encoding of `out` denotes
+>     (`S.MainDenotes`; `out` is the only byte list shorter than 2^64 with this property, `out_unique`);
+>   - IF `out` fits the output block (`out.length ≤ call.outputLength`): the code compiled from `src` finishes with
+>     `out` there (`Finishes`: the full `CompileCorrect` conclusion: returns, no out-of-memory flag, output and its
+>     length, other memory unchanged, kept registers kept, halted). If `out` does not fit, nothing is said about
+>     the machine run.
 >
 > **Trusted:** Lean's kernel (checks all proofs; axioms propext, Classical.choice, Quot.sound); the statement's
-> definitions (`Spec/`, `Ev`, `tr`, `encL`, `PreOk`, `ProgCkN`); con-leche's `Denotes`/`Model` definitions and a
-> `SetTheory V`; the Sail / DeepMind ARM models and that the real CPU and loader match them (`StartCorrect`,
-> `LoaderMaps`); that nano's parse of a source text is what Lean means by it.
+> definitions (`Spec/`, `emitXs` with `LaySpec.layOk` and the tables `OpTab` / `CmpTab`, `Sem` (inside `NoCap`),
+> `tr`, `encL`, `PreOk`, `envClose`; list with file:line in Testing/notes/TRUST.md); con-leche's `Denotes`/`Model`
+> definitions and a `SetTheory V` (no instance is constructed); the Sail RISC-V / DeepMind ARM / Kraken x86-64 models
+> and that the real CPU and loader match them (`StartCorrect`, `LoaderMaps`); that nano's parse of a source text is
+> what Lean means by it (the link to Lean is at the level of the emitted expressions; fuzzed, not proved).
 >
 > **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
 > (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
 >
-> **Not claimed:** anything about `compile src` for the original text; termination/return of the machine code,
-> the output length register, or untouched memory (the back-end theorem has these, the joint statement drops them);
-> inputs with no `Ev` value.
+> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; anything about the machine
+> when `out` does not fit the output block; runs that hit the capacity (`NoCap` fails) or lack work memory; a return
+> into mapped caller code (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+>
+> The older form (hypotheses `chkD o` and `ProgCkN K kf o`, statement `joint_close`) is in
+> Main/Side/Corollaries/Joint.lean; it is not the headline.
 
 ## Later
 - Compile con-leche with nano and check our own proofs with it (bootstrap / self-hosted proof check); for now the con-leche binary runs ONCE on the fixed prelude, never per program.

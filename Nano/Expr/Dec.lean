@@ -1,6 +1,6 @@
 /- Nano/Expr/Dec: the DECODER D in nano's bootstrap subset (EXPR.md §9 step 3): E's S-compact output (an Expr table)
-→ nano source text, the same text as the reference `ExprSpec.decProg` (Testing/nano/expr/check_D.sh compares them
-byte for byte). Driver `m x = w99 x`. Passes: expand the ` !k` phrases into bytes `b`; tokenize `b` into `t`
+→ nano source text. Tested, not proved (check_D.sh, byte for byte), equal to the reference `ExprSpec.decProg` for
+ops 1..7 only: DecStr has no `^^^ / %`. Driver `m x = w99 x`. Passes: expand ` !k` phrases to bytes `b`; tokenize to `t`
 (5 words per token: kind, name start, name length, code or number, subtree end; kinds 1 `@`, 2 const, 3 `\`,
 4 `>`, 5 `h`, 6 `=`, 7 `#`, 8 `n`, 9 `D`, 10 def name, 11 `R`; a const's code is `dh` of its name's hash);
 subtree ends right to left; then per def a work list `s` (3 words per item: kind, node, depth; kinds 1 phrase `dw`,

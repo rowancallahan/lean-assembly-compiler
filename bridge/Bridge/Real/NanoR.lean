@@ -1,7 +1,7 @@
 /- Bridge.Real.NanoR: an INPUT-DEPENDENT nano program, nano side.
 
 Source `srcR` = "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 + 1)\n"; nano's emitter gives `oR`
-(`#eval`, Testing/denotes_real/CheckNano.lean).  `ev_mainR`: the meaning `Ev` of the emitted `m` on input `inp`
+(a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).  `ev_mainR`: the meaning `Ev` of the emitted `m` on input `inp`
 is `[outR inp]`, `outR inp = ((inp.getD 0 0).toUInt64 + 1).toUInt8` (the first byte plus one, wrapping; `1` on
 the empty input). -/
 import Bridge.Real.NanoTiny

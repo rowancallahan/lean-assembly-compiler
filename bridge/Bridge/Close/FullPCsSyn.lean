@@ -1,4 +1,4 @@
-/- Bridge.Close.FullCsSyn: scope (`wfk`) and level-closedness (`ecl`) of the three terms of a `cases` record. -/
+/- Bridge.Close.FullPCsSyn: scope (`wfk`) and level-closedness (`ecl`) of the three terms of a `cases` record. -/
 import Bridge.Close.FullPAux
 
 namespace Bridge.Close.P

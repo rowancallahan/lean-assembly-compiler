@@ -1,4 +1,4 @@
-/- Safe retrofit (EVS) P1b: the closing fragments (Opus box E).  `Fin1S/2S/3S` = HeapEV's Fin1/2/3 with SafeX runs;
+/- The closing fragments as safe runs.  `Fin1S/2S/3S`: the closing fragment of a 1/2/3-operand step as an `SStarX` run;
 premise `StkOK` (the operand cells are in the work region, t6 aligned) and `HAl` (heap cells aligned). -/
 import Nano.Run.EVSComp
 namespace Templates

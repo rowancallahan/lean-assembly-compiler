@@ -1,11 +1,11 @@
-/- Nano/Expr/EvalEmit: eval_emit (EXPR.md §6 step 2), the relation and its first cases.
+/- Nano/Expr/EvalEmit: one-step lemmas about the executable evaluator `evalX`.  Imported by no other module.
 `VR v ws`: the evaluator's structured value `v` stands for Sem's flat slot words `ws` (a pair is the concatenation;
 a byte list is a buffer whose words' low bytes are the bytes, as Sem's `put` keeps the word and the output keeps the
 low byte; a Nat is a word, as Sem's fuel). Target, per node `e` and def table:
   emit cx bs exp e = (x, _) ∧ EnvR bs env venv ∧ ev cx' e env = .ok (.inl ws) → ∃ f v, evalX P f venv x = some v ∧ VR v ws
-then per def (`defMean`) and per program (`Sem` ↔ `runX`). Proved so far: const (UInt64, Nat), loc, bin (ops 1..7), ite
-(`==`, `<`) as one-step lemmas. Next: let (single, pair), pair, call, prim, the loop (loopRun ↔ Nat.casesOn), the env relation,
-the induction over `emit`, fuel monotonicity. -/
+That target is NOT proved for `evalX`.  This file has four cases: `const_case`, `bin_case` (ops 1..10, `OpTab.OpOk`),
+`loc_case`, `pair_case`.  The full theorem is proved for the relation `Ev` instead: `eval_emit`
+(Nano/Expr/Correct.lean). -/
 import Nano.Expr.EvalLeaf
 import Nano.Main.Sem
 namespace ExprSpec

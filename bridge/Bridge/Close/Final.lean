@@ -1,7 +1,7 @@
 /- Bridge.Close.Final (CLOSE-B): **the general theorem with ONE prelude acceptance and no per-program checker run.**
 
-Hypotheses: con-leche accepts the fixed prelude stream `pre` (once, `acc`), and the Bool check `CloseOk` holds of the
-program `o` and `pre`. The env is the prelude's, extended checker-free by the program's records (`envClose`).
+Hypotheses: con-leche accepts the fixed prelude stream `pre` (once, `acc`), and the Bool checks `PreOk pre` and
+`ProgCk K kf o` hold. The env is the prelude's, extended checker-free by the program's records (`envClose`).
 Conclusion: there is a model `M` of that env such that
 * (δ) every program def `n` of `o` has `Denotes (tr v) (M.cval n)` where `v := (Gen.genDef …).val` is the value the
   generator EMITS: the source value itself for a plain def, and for a fuel loop its `Nat.rec` translation (not the

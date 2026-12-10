@@ -1,4 +1,8 @@
-# STATUS — where things are (refreshed 2026-12-10 on green @ afd07e0a; first written 2026-12-04, consolidation phase)
+# STATUS — where things are (first written 2026-12-04; state of green @ afd07e0a, 2026-12-10; docs pass keep_round1_fixdocs 2026-12-10)
+
+Not re-verified in the docs pass: the "last full verification" column and the gate results are as recorded at afd07e0a.
+Later on the integration line (keep_round1_integ2 @ 46e2b4b7): ARM build speed (ARM_SPEED.md) and the read-only review
+(Testing/notes/review/, 17 notes; its doc findings are fixed in FIXDOCS.md, the rest is open).
 
 Short and current. History: archive/FINAL_STATUS.md (integration log), archive/CHANGELOG.md, archive/SESSION_SUMMARY.md.
 Rules and plan: ROADMAP.md. Trust: TRUST.md and Testing/TRUST.md. Index of design notes: DESIGN.md.
@@ -29,7 +33,7 @@ fixpoint, cross matrix, subset, code-size budget; (3) light fuzz (nano vs Lean, 
 (4) front end: LeanC regenerates identically, `Nano.Expr.CLean`. One external run: `check_prelude.sh`
 (Testing/TRUST.md "THE ONE CHECK").
 
-## Branches of the consolidation phase (none merged to green yet unless stated by the coordinator)
+## Branches of the consolidation phase (HISTORY: all of these are on green, see the next section)
 | branch | what |
 |---|---|
 | keep_round1_final-green | the always-building line |
@@ -41,7 +45,7 @@ fixpoint, cross matrix, subset, code-size budget; (3) light fuzz (nano vs Lean, 
 | keep_round1_consol | green + gatefix + simplify + nocap + cruft + notes (CONSOL-A) |
 | keep_round1_trim | consol + the owner-approved trims (CONSOLIDATION.md §3) + orientation READMEs |
 
-## Since 2026-12-04 (all on green; the "Branches of the consolidation phase" table above is history)
+## Since 2026-12-04 (all on green)
 | change | note |
 |---|---|
 | numbered proof files merged by topic (96 → 19: NumP, OwnP, MainBridge, MainConv) | ARCHIVE.md (old part numbers); READMEs of Nano/{Parser,Ownership,SelfHost/Bridge} |
@@ -64,6 +68,8 @@ ARCHIVE.md: one row per removed piece, with the last commit that contains it (fu
 
 ## Known open items
 - `Chain434` lib in lakefile.toml lists an out-of-date module set (SIMPLIFY_AUDIT 2.5).
-- Comments in `.lean` files still cite moved notes as `Testing/notes/X.md` (= `Testing/notes/archive/X.md`, DESIGN.md).
+- Comments in hash-pinned files (Spec/, generator inputs such as Lex2/Par1/Own/Gen) still cite moved notes as
+  `Testing/notes/X.md` (= `Testing/notes/archive/X.md`, DESIGN.md); elsewhere fixed (FIXDOCS.md lists what is left).
+- Open review findings: Testing/notes/review/ (code-level items; the merge gate does not run `spec_check.sh`).
 - G5's `OwnSpec.defOk` change not yet measured on the full corpus (Testing/TRUST.md).
 - Nano still rejects some Lean-valid forms (e.g. `7 + (b <<< 3)`); the subset stays strict.

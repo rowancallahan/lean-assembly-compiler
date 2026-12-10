@@ -1,4 +1,4 @@
-# Nano/Run — map (2026-12-04; the detailed notes below use older folder names: Proof/Machine = Nano/Run)
+# Nano/Run — map
 
 * J, the abstract jump machine Gen's code runs on: `Call`, `CallA`, `Expr`, `Templates`, `Heap`, `Loop`, `NdSem`.
 * Exactness (Gen's words = templates): `ExprExact`, `CallExact`, `MachExact`, `NdCG*`; encoders `Bridge`, `TmGood`.
@@ -6,20 +6,46 @@
 * Exits and bounds: `RoomRun`, `Cap*`, `SemCases`, `RunsDef`, `RunsShift`.
 * Targets: `Target` (`JTarget`), RISC-V `RvTarget`/`RvEnc`/`SimW`/`SimX`/`RvStep`; ARM via rv2arm `ArmTarget`/`ArmRA*`/
   `ArmEnc*`/`A64Sem`; native ARM `A64SemN`, `NatA/`, `NatT/`, `JArm*`, `ArmNat*`, `Nat*`.
-* Host contract: `Host*`. Entry points for `Nano/Main`: `GenRunS`, `Host*`, the targets' `JT.sim_star`.
-* Kind: all **proof** (the J machine, templates, encoders and target interfaces here are definitions FOR the proof; the
-  running code generator is `Nano/Codegen/Gen.lean`). `ArmEnc` / `A64Sem` encode the UNPROVEN rv2arm block table.
+* Host contract: `Host*`. Entry points for `Nano/Main`: `GenRunS`, `Host*`, the general lift `JT.gsim` (`GTarget.lean`).
+* Kind: **proof, except 13 files that a reviewer of the statement must read** (next section). The J machine,
+  templates, encoders and target interfaces here are definitions FOR the proof; the running code generator is
+  `Nano/Codegen/Gen.lean`. `ArmEnc` holds the rv2arm block table (tied to rv2arm's Lean model in `ArmRA*`); `A64Sem` /
+  `A64SemN` are the step facts a model must prove (hypothesis structures).
 
-| kind | files | lines |
+| what | files | lines |
 |---|--:|--:|
-| proof | 131 | 25,021 |
-| total | 131 | 25,021 |
+| all `.lean` files | 131 | 25,049 |
+| of these, files with definitions in the statement's closure | 13 | 1,402 |
 
-# Proof/Machine
+Measured with `find Nano/Run -name '*.lean' | wc -l` and `find Nano/Run -name '*.lean' | xargs cat | wc -l`; the second
+row is `wc -l` over the 13 files listed below (whole files).
+
+## Files inside the statement (the work bound)
+
+The headline's out-of-memory clause speaks about `memoryNeeded` (`Spec/Alloc.lean`). For `compileC` it is
+`spaceC x inp = max 16 (Msp p inp)` (`Nano/Main/Compile.lean`), and `Msp` is defined in this folder:
+`Msp` → `thr` → `GoodU` (`RunsDef.lean`) → `RS` (`RunsShift.lean`) = `semAtF` (`Nano/SelfHost/Bridge/SemX.lean`) at
+the position table `pcOf` (`NdTop.lean`). `semAtF` is the kinded J-level semantics of a program, built on the node
+semantics of this folder. So the meaning of the bound is "the least work size with which this J-level semantics does
+not run out of room" (a non-computable least-search, `lfind` under `open Classical`), not a statement about the source
+language alone. A reader who wants to know what the bound is must read these definitions.
+
+`Testing/notes/TRUST_READ.md` (appendix "compileC body", measured by `Testing/scripts/trust_closure.sh`) lists the
+Run files that hold declarations of this closure. They are 13: `NdSem`, `NdProg`, `HeapEV`, `EVX`, `EVXP`, `EVXL`,
+`EVXT`, `EVXC`, `EVXF`, `RunsDef`, `RunsShift`, `Call`, `NdTop`. TRUST_READ counts 276 declaration lines in them (its
+table gives the per-file numbers); the rest of each file is proof. All 13 are in the import closure of `RunsDef`
+(checked by following the `import` lines). Outside this folder the same closure needs `SemX.lean` and `inpW`
+(`Nano/SelfHost/Bridge/MainBridge.lean`).
+
+Not in the statement: everything else here, including the encoders, the safe-run layer and the targets. The theorems
+`Msp_le` (`Msp p x ≤ R + 30` for every work size `R` that always suffices) and `lt_room` / `no_room` (`RunsDef.lean`) are proofs about the
+bound, not part of its definition.
+
+# Details
 
 **What it does.** The bridge from Gen's emitted code to a machine run. Input: Gen's words for a parsed program
-(Proof/Gen: words = templates). Output: every safe J run of those templates is a run of the target machine
-(`JT.sim_star`), lifted to the host contract (`Host*`), used by Proof/Main (`C_correct_on`, `C_runs_on`).
+(`Nano/Codegen`; here: words = templates). Output: every safe J run of those templates is a run of the target machine
+(`JT.gsim`), lifted to the host contract (`Host*`), used by `Nano/Main/TopOn.lean` (`C_correct_on`, `C_runs_on`).
 
 **Files, by layer.**
 * J and templates: `Call`, `CallA`, `Expr`, `Templates`, `Heap`, `Loop` (the IR `CallProbe.J`, Gen's templates, plain
@@ -47,17 +73,17 @@
   instructions, beq +2 only) and their Sail lift `SimW.sim_stepW`/`sim_starW` had no users left and are deleted;
   the RV adapter uses the per-instruction `sim_*` lemmas (`rvSteps`). Rejected: keeping both predicates (every
   template proved twice).
-* The tail, loop, node, def and program run theorems exist once, as safe runs. Plain-run contracts and proofs
-  remain for the leaves and compositions (`EVH` in `HeapEV`, `EVHw` in `EVX`/`EVXP`/`EVXF`, `DefX` in `EVXC`,
-  `ExprEV`, `StartRun`) next to their `…S` twins; removing them is CLEANUP_PLAN step 5 b/c.
+* The tail, loop, node, def and program run theorems exist once, as safe runs. The contracts are the safe ones of
+  `EVSDefs` (`EVHwS`, `EVHS`, `EVHtS`, `DefXS`). `Templates.lean`'s `PV` / `EV` / `EVw`, `HeapEV.Fin1` and
+  `Loop.lean`'s `LoopR` are plain-`Star` shapes with no user.
 * One node induction for all outcomes: `EVO` bundles a fragment's success contract and its failure contracts (every
   kind: cap, room) as two fields, so `runVO`/`progRunO` derive each node's side conditions once. The fragment rules
   are not merged (success in `EVS*`, failure in `CapRun`/`RoomRun`): their proofs differ after the common prefix.
   Rejected: one contract with a `match` on the semantics' result (all ~30 fragment proofs restated). See
   Testing/notes/archive/OUTCOME_CONTRACT.md.
 * Known limits: J is RISC-V-shaped (immediates ±2048, jal ±2^18 J words, fixed short branch skips in `SafeX`); code
-  layout is uniform (`addr base pc = base + 4·blockLen·pc`), which blocks non-padded variable-length targets
-  (see Testing/notes/archive/CLEANUP_PLAN.md).
+  layout of a `JTarget` is uniform (`addr base pc = base + 4·blockLen·pc`); variable-length targets use `GTarget`
+  (below).
 
 **Build/check.** `lake build Nano.Main.REVIEW`, `Testing/scripts/review_axioms.sh`; ARM: `Arm/apc` `Blocks.ArmDMTop`.
 
@@ -78,7 +104,7 @@ the J runs (`SStarX`, EVS*/Cap*).
 * `Target.lean:JTarget.Rel` — J state ↔ machine state through `observe`; `Laws` — what a target proves
   (`steps`, `addi_ok`, `ret_ok`, `lay_init`, `inv_init`, `m0_obs`, `reg_map`, `kept_map`, `ram`).
 * `Target.lean:StepAt j` — the obligation for one J instruction `j`: at `C[pc]? = some j`, a `SafeX` step is a
-  machine run keeping `Rel`. `StepLaws` — one field `StepAt (.k …)` per J constructor (14).
+  machine run keeping `Rel`. `StepLaws` — one field `StepAt (.k …)` per J constructor (15).
   `StepLaws.step_ok` / `Laws.step_ok` — the dispatch over `C[pc]?`, proved once. Tactic `jcase` reduces `hS`/`hs`
   to `j`'s clauses inside a field proof.
 * `RvTarget.lean:rv_at`, `rvSteps` — each field is one Sail simulation lemma (`SimW`/`SimX` `sim_*`).
@@ -118,7 +144,7 @@ Design decisions:
 * The step law is per J constructor (`StepLaws`), not one `step_ok` with a `cases` inside each target: a new J
   instruction adds one constructor clause in `step`/`SafeX`, one `StepLaws` field, one dispatch line, and one field
   proof per target; existing fields are untouched. Each field is stated uniformly through `SafeX`/`step`
-  (`StepAt`) instead of restating the side condition and result per kind (rejected: 14 hand-written statements
+  (`StepAt`) instead of restating the side condition and result per kind (rejected: 15 hand-written statements
   that must be kept in sync with `SafeX` and `step`). The former dispatchers `SimX.sim_stepX` and
   `ArmTarget.arm_step` are gone; their case bodies are the fields.
 
@@ -173,10 +199,12 @@ Design decisions:
 * Proof hygiene: no `rfl` / `exact` whose definitional check can unfold `e71`, `e64`, `e46`, `e47`, `e72`, `g42`, `mC`
   (fuel literal 16777216 on a symbolic buffer: `whnf` timeout); unfold and rewrite, or generalize the term first.
 
-Assumes: `A64SemN M X W` (the A64 steps of a model: DeepMind `a64DMN`; Sail: to do). Guarantees:
+Assumes: `A64SemN M X W` (the A64 steps of a model; proved for DeepMind's model: `a64DMN`, `Arm/apc/Blocks/A64DMN.lean`). Guarantees:
 `C_correct_native_release`, `C_runs_native_release` for `compileNano`.
 
 Known limits: one extra word per array get / set vs the fused form; `ld x n 0; ld y n 8` is always one `ldp`; li is
 re-encoded from Gen's 17-word byte chain; accept set = Gen's minus the encoder's checks (2^18 A64 words).
+The encoder has no atom for `blt` (Gen's signed branch): `NatEnc.jk (.blt ..) = 0`, so `natEncJ` returns `none` for a
+J program that contains `blt`. The RISC-V and rv2arm targets do handle `blt` (`rvSteps.blt`, `armSteps.blt`).
 
 Build / check: `lake build Nano.Main.NativeRelease Nano.Tests.NatEncTemplates`; `Arm/apc`: `Blocks.AxiomsDMRelease`.

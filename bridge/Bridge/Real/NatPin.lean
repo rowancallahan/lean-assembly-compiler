@@ -1,5 +1,5 @@
-/- Bridge.Real.NatPin: `natPin`, the check that a declaration stream holds con-leche's pinned `Nat` block (split out of
-Bridge.Main, so that the general theorems do not import the demo stream Bridge.Real.Data.DsM). -/
+/- Bridge.Real.NatPin: `natPin`, the check that a declaration stream holds con-leche's pinned `Nat` block. It is the
+hypothesis `hpin` of `GenMain.general_frag`; this file imports no demo stream. -/
 import ConLeche.MainTheorem
 
 namespace Bridge

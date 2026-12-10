@@ -1,4 +1,4 @@
-/- `armDM`: a `Proven.Top.Machine` on DeepMind's AArch64 semantics (outside `Spec/`; interim target). The step is
+/- `armDM`: a `Proven.Top.Machine` on DeepMind's AArch64 semantics (outside `Spec/`, proof side). The step is
 DeepMind's `Arm64.Step Pg` made a function (`Pg` has no extern hooks, so a running `Step` is the `exec` case);
 `observe` shows the pc, x0..x30 (register 31 = sp) and the mapped bytes. -/
 import Spec.Top

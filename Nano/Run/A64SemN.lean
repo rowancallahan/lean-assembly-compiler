@@ -1,7 +1,7 @@
 /- `A64SemN M X W`: `A64Sem` (the rv2arm blocks' instruction forms) PLUS the eight forms only the native generator
-`C/GenArm.lean` emits (Testing/notes/NATIVE_ARM_PROOF_PLAN.md, step A): `movn`, `movz` with a shift, `cbnz`, `ldur`, `stur`,
-`ldp`, `ldrb` (register offset), `add` (register, lsl #3).  A separate structure, not new `A64Sem` fields, so the existing
-instances and the rv2arm top theorems need nothing new; a model that proves `A64SemN` gives `A64Sem` by `toA64Sem`.
+`Nano/Codegen/GenArm.lean` emits (Testing/notes/archive/NATIVE_ARM_PROOF_PLAN.md, step A): `movn`, `movz` with a shift,
+`cbnz`, `ldur`, `stur`, `ldp`, `ldrb` (register offset), `add` (register, lsl #3).  A separate structure, not new `A64Sem`
+fields: the existing instances and the rv2arm top theorems need nothing new; `toA64Sem` gives `A64Sem` from `A64SemN`.
 Same conventions as `A64Sem`: register fields < 31, statements through `observe`, `X`/`W` permissions.
 The words are GenArm's (`a4 2457862144` (movn), `a3 a_23`, `a36 a_17/a_18`, `a32`, `a3 945842176`, `a34`), as `Nat`. -/
 import Nano.Run.A64Sem

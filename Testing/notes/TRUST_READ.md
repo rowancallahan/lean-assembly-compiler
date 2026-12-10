@@ -1,5 +1,13 @@
 # TRUST_READ: what a reader must read and trust for the headline
 
+**Stale in places (note added 2026-12-10, not re-measured).** Since the measurement: (1) the operator and comparison
+tables `Nano/Base/OpTab.lean` / `CmpTab.lean` were added and are read by `Sem` (Nano/Main/SemCore.lean `binop`, `ev`)
+and by `emitXs` (Nano/Expr/ExprSpec.lean), so they belong to the statement closure but are not listed below;
+(2) file lengths and line numbers have shifted (e.g. `PreOk` is at bridge/Bridge/Close/Gen.lean:152, `PreludeOk` at
+Close/Final.lean:349, `gen4Stmt` at Close/Ite.lean:277; Lex2 / Dsg / Lex2Spec are 334 / 216 / 235 lines by `wc -l`,
+the list below counts declaration ranges only). Regenerate with the commands under "Method" before relying on a
+line number. Summary of trusted definitions with current pointers: Testing/notes/TRUST.md.
+
 Measured on keep_round1_trim @ 81a9d816 (statements identical to green), 2026-12-04, by
 `Testing/scripts/trust_closure.lean` (closure) and `Testing/scripts/trust_report.py` (buckets, lines, this list).
 

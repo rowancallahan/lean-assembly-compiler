@@ -1,4 +1,4 @@
-/- Round 2 / T06: the compare-with-zero atoms `lpz`, `bnez`, `beqz` (Testing/notes/NATIVE_ARM_ATOM_TASKS.md). -/
+/- Round 2 / T06: the compare-with-zero atoms `lpz`, `bnez`, `beqz` (Testing/notes/archive/NATIVE_ARM_ATOM_TASKS.md). -/
 import Nano.Run.NatA.Base
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc

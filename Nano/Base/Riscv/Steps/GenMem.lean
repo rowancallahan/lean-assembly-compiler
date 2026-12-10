@@ -1,6 +1,6 @@
 /- Register-generic step lemmas for loads and stores with arbitrary base register and 12-bit offset:
 `lb lbu lh lhu lw lwu ld`, `sb sh sw sd` (machinery: `Riscv/Steps/GenTac.lean`, the memory side as in
-`Riscv/Steps/MemStep.lean` / `Arr2Step.lean`).  The data address is a variable `A` with hypotheses
+`Riscv/Steps/MemStep.lean`).  The data address is a variable `A` with hypotheses
 `hA : getX s rs1 + imm.signExtend 64 = A`, `ha : 0x80000000 ≤ A.toNat ∧ A.toNat + n ≤ 0x100000000` and,
 for `n > 1`, `hal : A.toNat % n = 0`. -/
 import Nano.Base.Riscv.Steps.GenBranch

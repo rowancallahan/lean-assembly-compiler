@@ -124,7 +124,7 @@ Reuse the earlier Expr-level work in Legacy/Riscv/Frontx (kernel-checked equatio
 * PACKED OUTPUT (owner, 2026-11-21; LATER, separate project): compiled output up to ~200 MB (cap 2^28 bytes).  Today
   every buffer has one shared capacity κ and the output is one word per byte, so output ≤ κ and memory = 8(κ+2) per
   bnew (SYNTAX_EXP.md "Design note: raising the buffer capacity κ").  Needs a byte-packed output buffer or output
-  written directly to the output region, and/or per-buffer capacities; the source bound 2^20 is Spec/Top.lean:76.
+  written directly to the output region, and/or per-buffer capacities; the input bound 2^20 is `StartCorrect.inputSmall` (Spec/Top.lean:79); the source-text bound 2^20 is in `compileC` (Nano/Main/Compile.lean:66).
   Lead / owner: per-buffer sizes (only the output buffer large) plus packed output are needed BEFORE con-leche
   (estimated 3-10 MB of code).  κ = 2^21 (2 MiB output) is the interim step.
 

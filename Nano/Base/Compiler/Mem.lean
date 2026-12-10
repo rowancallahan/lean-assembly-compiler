@@ -1,6 +1,6 @@
 /- Model-free memory reasoning for the middle layer: contiguous regions, reading `n` bytes, single-byte
-writes and the separation facts the array compiler needs.  (`Proven/MemModel.lean` cannot be imported:
-it imports `Proven/Spec.lean`, hence the Sail model; this is the minimal function-based copy.) -/
+writes and the separation facts the array compiler needs.  (`Nano/Base/Riscv/Direct/MemModel.lean` cannot be imported:
+it imports `Spec/Riscv.lean`, hence the Sail model; this is the minimal function-based copy.) -/
 import Nano.Base.Compiler.Iface
 
 namespace Proven.Mach

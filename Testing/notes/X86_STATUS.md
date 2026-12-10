@@ -1,4 +1,4 @@
-# x86-64 back end on Kraken: status (branch keep_round1_x86-build)
+# x86-64 back end on Kraken: status (2026-12-07)
 
 Plan: Testing/notes/X86_PLAN.md. Owner decisions 2026-12-06/07: route (a), Kraken @ 120924f9, division D1, Spec route S1
 with the Spec file kept as a PROPOSAL outside Spec/ (Testing/x86/Spec/X86/Kraken.lean), opt-in build Main/lakefile-x86.toml.
@@ -31,8 +31,8 @@ file (decoder + wrapper) once the owner moves it into Spec/.
 | layer | files | lines |
 |---|---|--:|
 | translator in nano source: `C.e124` (J words → x86-64 bytes, one block per J instruction), `C.e126` (C + translator) | JX86, JX86Top | 214 |
-| machine-independent: `X86Sem` (21 abstract block facts), image/offsets, `x86Target : GTarget`, per-kind J steps, `xLaws : Laws`, translator proof `e124_img`, `C_correct_nanoX86` | XSem, XImg, XTarget, XStep, XLaws, XTrans, XTop | 1777 |
-| Kraken-bound: decode lemmas (all 16 registers, symbolic displacements), instruction lemmas, block lemmas, D1 loop (`dloop_div`, `kDiv`), `x86Sem : X86Sem x86K …`, `C_correct_release_x86K` | KDec, KBase, KBlk1, KInst, KMem, KInstM, KBlk, KBlkM, KDivM, KDiv, KSem, XRelease | 1829 |
+| machine-independent: `X86Sem` (20 abstract block facts + `map`, `ram`), image/offsets, `x86Target : GTarget`, per-kind J steps, `xLaws : Laws`, translator proof `e124_img`, `C_correct_nanoX86`, the D1 loop's arithmetic (`dloop_div`) | XSem, XImg, XTarget, XStep, XLaws, XTrans, XTop, KDivM | 1917 |
+| Kraken-bound: decode lemmas (all 16 registers, symbolic displacements), instruction lemmas, block lemmas, D1 division block (`kDiv`), `x86Sem : X86Sem x86K …`, `C_correct_release_x86K` | KDec, KBase, KBlk1, KInst, KMem, KInstM, KBlk, KBlkM, KDiv, KSem, XRelease | 1689 |
 | headline | Main/JointCloseX86.lean | 30 |
 | proposed Spec file (28 decoder forms: + `vmovq` in/out, `mov qword [b+d], imm32`; `kept` = rbx, rsp) | Testing/x86/Spec/X86/Kraken.lean | 278 |
 
@@ -64,7 +64,7 @@ source to itself (fixpoint) and its output for C's source is byte-identical to B
 Step `x86` (opt-in, X86=1): build X86K, `build JointCloseX86` + axioms check + `leanchecker --fresh JointCloseX86`,
 objdump_check, m1_native, test_jx86.sh, image_check. Results: see table below.
 
-Full run `ROOT=1 X86=1 Testing/scripts/main_checks.sh` at fb454f0 (this container, 4 cores; 84m11s wall; needs
+Full run `ROOT=1 X86=1 Testing/scripts/main_checks.sh` at fb454f0 (2026-12-07, branch keep_round1_x86-build; this container, 4 cores; 84m11s wall; needs
 ../deps/sail-riscv-lean-435 = worktree of keep_round1_deps-rv-regen435 @ dc3e7a5e, and qemu-user-static,
 gcc-aarch64-linux-gnu, gcc-riscv64-linux-gnu installed):
 

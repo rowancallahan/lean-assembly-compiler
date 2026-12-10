@@ -1,5 +1,5 @@
 /- Bridge.Real.NanoS: growth step `-` (UInt64 subtraction), nano side.
-Source `srcS` = "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 - 3)\n"; emitted `oS` (`#eval`, CheckNano).
+Source `srcS` = "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 - 3)\n"; emitted `oS` (a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).
 `ev_mainS`: on input `inp`, `Ev` gives `[outS inp]`, `outS inp = ((inp.getD 0 0).toUInt64 - 3).toUInt8`. -/
 import Bridge.Real.NanoA
 

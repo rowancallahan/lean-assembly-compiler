@@ -1,4 +1,4 @@
-/- Bridge.Close.FullAuxTab (FullOk, the `.aux` half at `closeTab ph`): the table, fuel and name side conditions
+/- Bridge.Close.FullPAuxTab (FullOk, the `.aux` half at `closeTab ph`): the table, fuel and name side conditions
 of `auxStepB_of` discharged at the full program table, for an aux name (`d.k.<i>` / `d.kbt.<i>` / `d.kbe.<i>`). -/
 import Bridge.Close.FullPAux
 import Bridge.Gen.Local

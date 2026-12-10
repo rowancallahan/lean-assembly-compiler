@@ -1,5 +1,5 @@
 /- Machine bridge (Opus box E), part (B): Gen's reference code relation (GenRef's CG / CT / CGs) emits exactly the
-J templates of Proof/NdSem.lean: `Mt c l h E X` = the words c are `l.map encG`, except at the exit placeholders E
+J templates of NdSem.lean: `Mt c l h E X` = the words c are `l.map encG`, except at the exit placeholders E
 (absolute word indices, inside [h, h + |l|)), where c has 0 and l has `jal x0` to the exit target X. -/
 import Nano.Run.NdRun
 import Nano.Codegen.GenRef

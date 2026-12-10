@@ -1,10 +1,10 @@
 import Nano.Base.V2.Gen
-/- nano v2 small backend, proof layer 1: the semantics of STRUCTURED STACK CODE (`SC`, Nano/V2/Gen.lean) on an
+/- nano v2 small backend, proof layer 1: the semantics of STRUCTURED STACK CODE (`SC`, Nano/Base/V2/Gen.lean) on an
 abstract machine: registers, a WORD memory for the work block (stack + heap; only 8-aligned accesses inside
 `[lo, hi)`), the input bytes (read-only), the output bytes.  An access outside its block is stuck (`none`), so a
 proof that the code runs also proves every access valid (what the Sail refinement needs).
-Layer 2 (Nano/V2/Expr.lean): the uniform expression contract for `cE`/`cT` on this machine.
-Layer 3 (to do): `SC.flat` + `I.enc` on Sail. -/
+Layer 2 (Nano/Base/V2/Expr.lean): the uniform expression contract for `cE`/`cT` on this machine.
+Layer 3 (Flat.lean): `SC.flat` on a pc-level machine.  Layer 4 (Enc.lean, Sim.lean): `I.enc` and Sail-side lemmas. -/
 namespace Nano.V2B
 
 /-- the fixed blocks of a run -/

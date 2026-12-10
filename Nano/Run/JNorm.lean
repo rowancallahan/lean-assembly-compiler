@@ -5,7 +5,7 @@ PROOF NOTES.
   of its immediate v, through `(v >>> 20) &&& 1`, `(v >>> 1) &&& 1023`, `(v >>> 11) &&& 1` and `(v >>> 12) &&& 255`.
   Since `jw o ≡ o (mod 2^19)`, `4·jw o ≡ 4·o (mod 2^21)`, so those four fields agree, each by `toNat` and omega.
 * Why safe runs do not change (`getN`, `safeX_norm`, `sstarX_norm`): `SafeX K C (pc, s)` for a jal requires
-  `−2^18 ≤ o < 2^18` (JLay.SafeX), and on that range `jw o = o` (`jw_id`). So at every state of an `SStarX` run,
+  `−2^18 ≤ o < 2^18` (`SimW.SafeX`, JLay.lean), and on that range `jw o = o` (`jw_id`). So at every state of an `SStarX` run,
   `(C.map norm)[pc]? = C[pc]?`, with the same `SafeX` (the length is unchanged) and the same `step`.
 * What this buys: every instruction of `C.map norm` is `JOK` (`jok_norm`: `GoodX` ∧ jal offset in [−2^18, 2^18)).
   That is the range in which rv2arm's decoder (21-bit J-type immediate) reads the offset back exactly. Gen itself

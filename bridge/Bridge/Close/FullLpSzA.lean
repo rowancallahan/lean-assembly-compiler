@@ -1,4 +1,4 @@
-/- Bridge.Close.FullLpSzA (PROGCK-ALT-C): a side fact of the loop group's full-table check. -/
+/- Bridge.Close.FullLpSzA: `lpCtx_hz`: the zero arm's read-set `RDn` avoids the loop group's names (`lpParts_ctx`'s `hz`). -/
 import Bridge.Close.FullLpCtx
 import Bridge.Close.Prefix
 import Bridge.Close.FullLpK2

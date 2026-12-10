@@ -1,10 +1,10 @@
-/- Bridge.Close.Gen (CLOSE-B): the checker-free generator `genClose` and its ONE Bool check `CloseOk`.
+/- Bridge.Close.Gen: the checker-free generator `genClose` and its Bool checks `PreOk`, `ProgCk` / `ProgCkN`.
 
 `genClose kf o`: per program def (in program order), its aux record pairs deps-first (the reversed aux equations),
-then the def itself with its ORIGINAL value and `n.eq`. `CloseOk K kf o pre` is everything the end-to-end theorem
-needs besides the single acceptance of the prelude `pre`: freshness against `pre`'s installed names, one
-`kindB` per record at the table of the names present, the program checks of `GenOkF`, and that every program def
-is recorded with its original type and value. -/
+then the def itself with its ORIGINAL value and `n.eq`. `PreOk pre` is what the end-to-end theorem needs of the
+prelude `pre` besides its single acceptance. `ProgCk K kf o` reads the program only: the def-name check `defNameB`
+and `ProgCk0` (distinct record names, `allSuf` with one `kindB` per record at the full program table, `shapeB`,
+the program checks of `GenOkF`). `ProgCkN` is `ProgCk0` of the renamed program plus the built-in name check. -/
 import Bridge.Close.Kinds
 import Bridge.Close.PreM
 import Bridge.Close.PreNames
@@ -194,7 +194,7 @@ def ProgCk (K kf : Nat) (o : List (String × X × X)) : Bool :=
   o.all (fun e => defNameB e.1) && ProgCk0 K kf o
 
 /-- **the program check, on the renamed program** (`renameProg`: the defs in `nanoProg`): the renamed names avoid the
-names `Ev` reads, and `ProgCk` holds of the renamed program -/
+names `Ev` reads, and `ProgCk0` holds of the renamed program (`ProgCk` follows by `Names.lean`'s `renamed_names`) -/
 def ProgCkN (K kf : Nat) (o : List (String × X × X)) : Bool :=
   (renDom o).all (fun n => !builtins.contains n) && ProgCk0 K kf (renameProg o)
 

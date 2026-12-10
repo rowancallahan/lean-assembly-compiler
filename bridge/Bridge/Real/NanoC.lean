@@ -1,6 +1,6 @@
 /- Bridge.Real.NanoC: growth step `calls`, nano side.
 Source `srcC` = "def f (a : UInt64) : UInt64 :=\n  a + 1\ndef m (x : List UInt8) : List UInt8 :=\n  put [] (f (rd x 0) * 2)\n";
-emitted `oC` (`#eval`, CheckNano).  `ev_mainC`: `Ev` gives `[outC inp]`,
+emitted `oC` (a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).  `ev_mainC`: `Ev` gives `[outC inp]`,
 `outC inp = (((inp.getD 0 0).toUInt64 + 1) * 2).toUInt8` — through nano's `call` rule into `f`'s emitted body. -/
 import Bridge.Real.NanoA
 

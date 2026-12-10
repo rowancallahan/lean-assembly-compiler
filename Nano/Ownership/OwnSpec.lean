@@ -1,10 +1,10 @@
-/- Nano/Ownership/OwnSpec: the OWNERSHIP discipline `Linear` of a resolved program (`List ParSpec.DefA`), the
+/- Nano/Ownership/OwnSpec: the OWNERSHIP discipline `progOk` of a resolved program (`List ParSpec.DefA`), the
 specification of the ownership stage `C.o…` (Nano/Ownership/Own.lean) between the parser (Par1) and the code generator
 (Gen).  Why: Gen's BPUSH / BSET / PUT update a buffer IN PLACE, so a program whose meaning (`NanoMain.Sem`, pure)
-reads a buffer after it was passed to a mutating use is miscompiled (Testing/notes/NANO_V2_MAIN.md "FINDING").
-`Linear p` rules out every such program.  Notes: Testing/notes/NANO_V2_OWN.md.
+reads a buffer after it was passed to a mutating use is miscompiled (Testing/notes/archive/NANO_V2_MAIN.md "FINDING").
+`progOk` rules such programs out.  Proved and used: `NanoMain.LinearK` (Nano/Main/Sem.lean; `OwnP.own_stage`).
 
-The resolved AST has no types, so `Linear p` asks for KINDS (an existential witness, one list per def):
+The resolved AST has no types, so `progOk` takes KINDS (an existential witness, one list per def):
 slot kinds `K` (0 word, 1 owned buffer, 2 read-only buffer = a borrowed parameter); a def's parameter kinds are the first
 `npw` entries of its `K`; result kinds (0/1) are computed.  Kinds are STATIC per slot: every write of a slot agrees with
 its kind (a `let` value's kinds = the slot kinds; CALL arguments / CONTINUE payloads fit the parameter / state kinds), so
@@ -17,8 +17,8 @@ The walk follows `NanoMain.ev`'s evaluation order and threads DEAD flags `F` (on
 * a READ-ONLY slot may only be borrowed, or passed on to a read-only CONTINUE state;
 * inside an argument list (operands of BIN / IF conditions, pair fields, CALL / PRIM arguments, CONTINUE payload) the
   direct LOCAL arguments are PINNED: live when reached, consumed (resp. re-checked live, for borrows) only after all the
-  other arguments ran — so `f h (bget h 0)` is fine, `bset b 0 (bsize (bpush b 1))` and `f b b` are not;
-  consumptions are applied before the borrow re-checks (an owned and a borrowed copy of one buffer in one call fail);
+  other arguments ran: `f h (bget h 0)` is fine, `bset b 0 (bsize (bpush b 1))` is not.  `f b b` is rejected if a
+  parameter of `f` is owned (consumptions are applied before the borrow re-checks), accepted if both are read-only;
 * `if` branches start from the same flags, the union of deaths continues; a `let` slot must not be dead when written;
 * a fuel loop must be the whole def body; both arms start with all flags clear (each iteration rebinds the states);
 * word destinations (BIN / IF operands, indices, values) accept only words.
@@ -188,7 +188,7 @@ def progOk : List (List Nat) → List (List Nat) → List (List Nat) → List De
     | none => false
   | _, _, _, _ => false
 
-/-- **the ownership discipline**: some slot kinds make every def pass the walk -/
+/-- some slot kinds make every def pass the walk.  No user: theorems use `NanoMain.LinearK` (this plus kinds ≤ 2) -/
 def Linear (p : List DefA) : Prop := ∃ Ks, progOk [] [] Ks p = true
 
 end OwnSpec

@@ -4,7 +4,7 @@ import Nano.Ownership.Own
 import Nano.Ownership.OwnSpec
 
 /- [OwnP0] arithmetic and list facts for the soundness proof of the ownership stage `C.o41`
-(Nano/Ownership/Own.lean) against `OwnSpec` (Testing/notes/NANO_V2_OWN.md).  Machine words that hold naturals are
+(Nano/Ownership/Own.lean) against `OwnSpec` (Testing/notes/archive/NANO_V2_OWN.md).  Machine words that hold naturals are
 written `u n` (= `UInt64.ofNat n`); the `uw` simp set turns their arithmetic / comparisons into Nat facts with bound
 side conditions (`simp (disch := omega)`). -/
 namespace OwnP
@@ -32,8 +32,8 @@ theorem u_beq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (u a == u b) = d
   · have : u a ≠ u b := fun e => h ((u_inj ha hb).mp e)
     simp [h, this]
 /-- every UInt64 literal as `u n` -/
--- not a bare `rfl`: as a `rfl` (dsimp) lemma `simp only [lit]` leaves the `Decidable` instances of the `if`s
--- unrewritten on Lean 4.34 (ill-typed `rw` motives, kernel deep recursion); `id rfl` makes it a proper rewrite
+-- not a bare `rfl`: as a `rfl` (dsimp) lemma `simp only [lit]` leaves the `if`s' `Decidable` instances unrewritten
+-- (ill-typed `rw` motives, kernel deep recursion; checked on Lean 4.34.1, not re-checked on 4.35.0-rc3); so `id rfl`
 theorem lit (n : Nat) : (no_index (OfNat.ofNat n : UInt64)) = u n := id rfl
 theorem u_lt' {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (u a < u b) = (a < b) := propext (u_lt ha hb)
 theorem u_and3 {a : Nat} (ha : a < 2 ^ 64) : u a &&& u 3 = u (a % 4) := by

@@ -1,4 +1,5 @@
-# CRUFT_SWEEP (owner request 2026-12-03): branch keep_round1_cruft, NOT merged, for the owner's review
+# CRUFT_SWEEP (owner request 2026-12-03): record of branch keep_round1_cruft (MERGED: on green since consolidation, STATUS.md)
+This note is the record written on the branch before the merge; its build/gate remarks describe that time, not now.
 Base: keep_round1_nocap @ 0771d4c5 (keep_round1_simplify + the NoCap' lemma + its bridge-lakefile fix).
 Rule: delete only what no gate depends on. Gates: main_checks.sh and the scripts it calls (selfhost_gate.sh,
 review_axioms.sh, lean_run.sh, subset_check.sh, v2self boot/fixpoint.sh, cert/gen_cert.py, native_arm/test_native.sh,

@@ -1,7 +1,7 @@
 /- Bridge.Real.NanoTiny: the tiny NANO program, nano side.
 
 Source text `srcM` = "def m (x : List UInt8) : List UInt8 :=\n  put [] 1\n".  nano's emitter turns it into `oM`
-(`#eval emitXs srcM`, Testing/denotes_real/CheckNano.lean; the emitter does not reduce in the kernel).  `ev_main`: the big-step meaning `Ev` of the emitted Expr `m x` (`mainX`,
+(a literal, not re-checked here: its `#eval emitXs srcM` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).  `ev_main`: the big-step meaning `Ev` of the emitted Expr `m x` (`mainX`,
 the form `expr_rv` states the machine result in) is `[1]`, for every input. -/
 import Bridge.Real.Tr
 import Nano.Expr.Correct

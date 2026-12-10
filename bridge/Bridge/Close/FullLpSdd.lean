@@ -1,4 +1,4 @@
-/- Bridge.Close.FullLpSdd (PROGCK-ALT-C): a side fact of the loop group's full-table check. -/
+/- Bridge.Close.FullLpSdd: `lpCtx_dd`: `NokC.DdAll` of a loop's zero and succ arms (`hddz`, `hdds` of `lpParts_ctx`). -/
 import Bridge.Close.FullLpT
 import Bridge.Gen.DdAll
 

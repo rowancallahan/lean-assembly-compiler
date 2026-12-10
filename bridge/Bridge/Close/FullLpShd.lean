@@ -1,4 +1,4 @@
-/- Bridge.Close.FullLpShd (PROGCK-ALT-C): a side fact of the loop group's full-table check. -/
+/- Bridge.Close.FullLpShd: `lpCtx_hdBs`: `hdB` at the full table for the succ arm's aux records (`lpParts_ctx`'s `hdBs`). -/
 import Bridge.Close.AvoidCls
 import Bridge.Close.AvoidNames
 import Bridge.Close.AvoidDef

@@ -1,3 +1,4 @@
+-- M1: one `x86K` step per instruction form of the hand-written copy loop (`t_cmp`, `t_load`, `t_store`, ...), `cmpFlags`.
 import X86K.Step
 namespace X86K
 open Proven.Top

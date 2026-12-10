@@ -3,8 +3,8 @@ machine whose compile theorem has the owner's `CompileCorrect` (or `CompileCorre
 program's meaning `Sem` is the big-step value `Ev` of its emitted Expr) composed with the compile theorem (the machine
 code writes the meaning). The program: a source text `x` that denotes the AST `p` (`pOf`) and an emitter output `o` of
 `p` (`emitAll` with the AST's numeral classes, any headers / side flags with which it succeeds). Instances:
-Nano/Expr/RvExpr.lean (RISC-V, Sail), Arm/apc/Blocks/ExprDM.lean (native ARM, DeepMind),
-Arm/sail/ArmSail/ExprSail.lean (native ARM, Sail). -/
+Arm/apc/Blocks/ExprDM.lean (native ARM, DeepMind's model).  No RISC-V instance is stated in this tree
+(Nano/Expr/RvExpr.lean is empty). -/
 import Nano.Expr.Correct
 import Nano.Main.Compile
 import Spec.Loader

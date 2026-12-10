@@ -9,9 +9,8 @@ The headline's model side: con-leche runs ONCE, on the fixed prelude (`Prelude.l
   `Extend`, `Stores`, `Stored`, `Heads`, `Names`, `Orig`.
 * Semantics: `Step`/`StepB`/`Phi`/`Typed`/`LamTy`/`Inst`/`Lift` (denotation of records), `Ite`, `Loop*` (fuel loops),
   `Sep.lean` (distinct byte lists denote distinct values).
-* FullOk (checks hold at all large fuels): `Full*.lean` (`FullOkMain`, `FullLp*` loop slice, `FullP*`, `FullG1..6`),
+* FullOk (checks hold at all large fuels): `Full*.lean` (`FullOkMain`, `FullLp*` loop slice, `FullP*`),
   `NokComplete`, `Pd*`, `Avoid*`, `Prefix`, `ProgCkSplit`.
-* Demos: `Demo`, `LoopDemo`.
 
 Kind: proof (the generator and checker definitions exist for the proof; nothing here runs in the compiler), except
 `Rename.lean` (`renameProg`) and the `PreludeOk` / `envClose` definitions in `Final.lean` / `Gen.lean`, spec definitions of the headline.
@@ -19,5 +18,12 @@ Kind: proof (the generator and checker definitions exist for the proof; nothing 
 | kind | files | lines |
 |---|--:|--:|
 | spec | 1 | 207 |
-| proof | 110 | 22,130 |
-| total | 111 | 22,337 |
+| proof | 110 | 22,133 |
+| total | 111 | 22,340 |
+
+Lines are `wc -l` over the `*.lean` files of this folder (spec = `Rename.lean`).
+
+Tags in file headers (`CLOSE-B`, `CLOSE-B-ITE`, `CLOSE-B-LOOPS`, `CLOSE-PORT`, `PROGCK-ALT-A/B/C`, `GEN-FACTS`,
+`EXPR-1`, `G5`, `INTEGRATOR`) name the work lane that wrote the file. They carry no technical meaning. The lanes'
+notes are in `Testing/notes/archive/` (`CLOSE_B.md`, `CLOSE_B_ITE.md`, `CLOSE_B_LOOPS.md`, `CLOSE_PORT.md`,
+`PROGCK_PREFIX.md` for ALT-B, `FULLOK.md` and `FINAL_STATUS.md` for the others, `G5_DESIGN.md`).

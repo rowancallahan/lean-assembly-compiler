@@ -1,5 +1,5 @@
-/- The ARM adapter `armTarget M` over ANY machine `M` with the abstract A64 steps `A64Sem M` (Machine/A64Sem.lean).
-Words: O's `ArmEnc.blk` (rv2arm's blocks, 4 words per J instruction); registers `armReg` (π); scratch x16, x17;
+/- The ARM adapter `armTarget M` over ANY machine `M` with the abstract A64 steps `A64Sem M` (Nano/Run/A64Sem.lean).
+Words: `ArmEnc.blk` (rv2arm's blocks, 4 words per J instruction); registers `armReg` (π); scratch x16, x17;
 link width 16 (`Rel.ww`: wk = 3).  `lay` = the generic layout ∧ rv2arm's validation `progOK`.
 
 PROOF NOTES (per J kind: block, relation, lemmas) — Testing/nano/v2self/arm/PROOF_NOTES.md; here:

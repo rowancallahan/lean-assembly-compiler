@@ -4,14 +4,14 @@ Every emitted construct has its `Cases` field proved; `GenR.outside` holds only 
 fuel loop's top. Constructs: variables, `let`, literals, all 7 UInt64 operators, `[]`, `put`, `rd`, `len`, `len'`, the
 five buffer prims, `ite` on UInt64/Nat `<` and `==` (any result shape), pairs (`Prod.mk`, `Prod.casesOn`, nested), calls and fuel loops.
 
-The shape checker `xsh` fixes the fragment, and the generator runs it per program (`hm`, plus `ProgOk`). Every construct and shape the emitter produces is in the fragment, nested pairs included. Both `ite` conditions are covered: `<` on UInt64/Nat, where the instance is rebuilt on
+The shape checker `xsh` fixes the fragment (hypotheses `hm`, `ProgOk`; `Gen/XshProg.progOk_emitXs` proves the Bool form `progOkB` for every `emitXs`-accepted program). Every construct and shape the emitter produces is in the fragment, nested pairs included. Both `ite` conditions are covered: `<` on UInt64/Nat, where the instance is rebuilt on
 the condition's operands so the emitter's `dropHead` is accepted, and `==` on UInt64/Nat, where the instance becomes the
 stored monomorphic `deq.u64`/`deq.nat`. `GenNorm.decOf` does both.
 
 For ANY emitted program `o` that passes those checks: if con-leche accepts a stream `ds` that stores the generator's
 equations, then every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at the input
-(the statement of `Bridge.nano_input`). The hypotheses are about the stream and the program only, and are checked
-by the generator (DENOTES-4). -/
+(`general_frag` below). The hypotheses are about the stream and the program only; `Gen/Frag.lean`'s Bool check
+`GenOkF` gives them. -/
 import Bridge.GenTabs
 import Bridge.GenLen
 import Bridge.GenLenN

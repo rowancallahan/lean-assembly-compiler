@@ -1,4 +1,4 @@
-/- Opus box E: Gen's field bounds `DB` for parsed programs, given the width cap (nslots, nres < 2^32; O's parsed_bnd).
+/- Gen's field bounds `DB` for parsed programs, given the width cap (nslots, nres < 2^32; `parsed_bnd`, ParCapBnd.lean).
 `dbStage`: `DBStage` from that cap. -/
 import Nano.Parser.DBPar
 namespace Templates

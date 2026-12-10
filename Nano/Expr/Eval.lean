@@ -1,8 +1,8 @@
 /- Nano/Expr/Eval: an evaluator for the Expr fragment `X` (EXPR.md §6 step 1). Values are the run-time values of
 nano's types; constants are a closed table with their Lean meaning (the prelude, the ops, `ite`, `Prod`, `Nat`);
-user defs are looked up by name. Fuel bounds the evaluation (each def call costs 1), so `evalX` is total. Step 2
-(`eval_emit : evalX (emitXs p) = Sem κC p` where Sem has a result) is next; the #guards below are non-vacuity
-witnesses. -/
+user defs are looked up by name. Fuel bounds the evaluation (each def call costs 1), so `evalX` is total. `evalX` is
+an executable evaluator, used by the `#guard`s below and by EvalLeaf / EvalEmit only. The proved meaning is the
+relation `Ev` (Correct.lean, `eval_emit`); no theorem relates `evalX` to `Ev`. Correct uses `V`, `binV`, `prim`. -/
 import Nano.Expr.ExprSpec
 namespace ExprSpec
 

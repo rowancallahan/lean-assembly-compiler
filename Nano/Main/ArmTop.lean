@@ -1,10 +1,10 @@
 /- C's top-level theorems on AArch64, modulo the abstract A64 steps: for ANY machine `M` with `A64Sem M X W`
-(Machine/A64Sem.lean, over permission predicates X (executable) / W (readable-writable); supplied by a model: the
-DeepMind surrogate, W^X, or the Sail ARM model, X = W = True), the ARM adapter `armTarget M X W` (Machine/ArmTarget.lean) satisfies the generic laws, so `C_correct_on` / `C_runs_on` give
+(Nano/Run/A64Sem.lean, over permission predicates X (executable) / W (readable-writable); supplied by a model: in the
+tree, DeepMind's, Arm/apc/Blocks/ArmDMTop.lean), the ARM adapter `armTarget M X W` (Nano/Run/ArmTarget.lean) satisfies the generic laws, so `C_correct_on` / `C_runs_on` give
 `CompileCorrectP M (ArmLoader X W) (compileGen gen)` and `CompileRunsP M (ArmLoader X W) (compileGen gen)` for any
 generator `gen` with `GenOK` (`C_correct_armG` / `C_runs_armG`: where a native ARM generator plugs in), in particular
 (`compileOn enc`) for any byte translator `enc` that turns Gen's bytes into the adapter's blocks (`EncOK`, e.g. rv2arm).  Remaining premise `hwin : 2^31 ≤ ramStart`: the exact work
-bound's position lemmas (D's `shiftInvL` lowers it to 2048; then it follows from `A64Sem.ram`). -/
+bound's position lemmas.  The ARM route of the headline is Nano/Main/NativeRelease.lean, not this file. -/
 import Nano.Main.TopOn
 import Nano.Run.ArmTarget
 import Nano.Run.ArmEncOK

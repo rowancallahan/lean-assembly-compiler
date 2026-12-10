@@ -1,5 +1,5 @@
 import Nano.Base.V2.Lang
-/- nano v2 small backend: typed AST (Nano/V2/Lang.lean) → structured stack code `SC` → RISC-V words.
+/- nano v2 small backend: typed AST (Nano/Base/V2/Lang.lean) → structured stack code `SC` → RISC-V words.
 
 Calling convention (`StartCorrect`/`Implements1With`): a0 = input address, a1 = input length, a2 = work base
 (8-aligned), sp = work top, a3 = output address, ra = return.  Registers used: t0-t6, a0, a1, a4, a5 (all

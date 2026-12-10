@@ -2,8 +2,8 @@
 
 `renameProg o` renames the program's own def names `n` to `nanoProg.n` (`m`, the entry, stays). It does so in
 the defs and in every call. Freshness against the prelude is then structural: no prelude name lives under
-`nanoProg`. `ev_rename` says the run is unchanged: `Ev (progOf o) env e v → Ev (progOf (renameProg o)) env
-(ren e) v`, provided the renamed names avoid every built-in name `Ev` reads (`builtinB`). Since `ren mainX = mainX`,
+`nanoProg`. `ev_ren` says the run is unchanged: `Ev (progOf o) env e v → Ev (progOf (renameProg o)) env (renX (renDom o) e)
+v`, provided the renamed names avoid every built-in name `Ev` reads (`builtins`). Since `renX` fixes `mainX`,
 the run of `m` is the same run. -/
 import Nano.Expr.Correct
 

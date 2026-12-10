@@ -6,7 +6,7 @@ own encoding `encX`), the frame register `fr`, a weaker frame relation `keepF` (
 registers, the PC, the memory AND the frame register is unchanged: it holds while a frame is open), and one
 law per new operation.  The abstract programs are lists of `XOp` (an old `AOp` or a new `FOp`).
 
-Pure Lean (core only); compiles unchanged under Lean 4.29.0 and 4.34.1. -/
+Pure Lean (core only). -/
 import Nano.Base.Compiler.Mem
 import Nano.Base.Compiler.Exp
 

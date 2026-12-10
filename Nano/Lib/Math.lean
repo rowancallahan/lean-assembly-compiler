@@ -1,6 +1,6 @@
 -- Nano/Lib/Math: basic math for nano programs, written IN the nano subset (route (a), Testing/notes/PRELUDE_MATH.md).
 -- Use: prepend this file to a program (`cat Nano/Lib/Math.lean prog.lean`; the compiler takes no comments, so drop
--- the `--` lines, as Testing/nano/lib/math_diff.py and run_examples.sh do). No prelude or statement change: the
+-- the `--` lines, as Testing/nano/lib/math_diff.py does). No prelude or statement change: the
 -- program's defs, these included, go through the compiler and the headline theorems like any other program defs.
 -- Every def here equals Lean's own definition on every input: Nano/Lib/MathProof.lean.
 --   umin umax uabsdiff : min, max, max - min      upow a e : a ^ e.toNat (UInt64.pow, wrapping)

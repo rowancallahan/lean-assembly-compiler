@@ -1,17 +1,17 @@
-/- The ARM (AArch64) adapter's machine words (Sail-free; UNPROVEN encodings), the analogue of `RvEnc` for a future
-`armTarget : JT.JTarget` (Machine/Target.lean). The words are rv2arm's block table, the same as
+/- The ARM (AArch64) adapter's machine words, the analogue of `RvEnc`, for `armTarget : JT.JTarget`
+(Nano/Run/ArmTarget.lean; interface in Nano/Run/Target.lean). The words are rv2arm's block table, the same as
 Testing/nano/v2self/arm/ArmBlock.lean `blockJ` (checked there against the Python oracle on every instruction of B2;
 `Testing/nano/v2self/arm/check_armenc.sh` checks `ArmEnc.blk = ArmBlock.blockJ` on the same instructions).
-The tie to rv2arm's Lean model is PROVEN (E, 62b9613): ArmRA/ArmRA2/ArmRA3 show `RA.t0 (encG j)` = the bytes of
-`blockJ j` for all 14 J kinds, and that `RA.c0` accepting implies `armOK`; ArmEncOK / ArmTop `C_correct_rv2arm` use
+The tie to rv2arm's Lean model is PROVEN: ArmRA/ArmRA2/ArmRA3 show `RA.t0 (encG j)` = the bytes of
+`blockJ j` for all 15 J kinds, and that `RA.c0` accepting implies `armOK`; ArmEncOK / ArmTop `C_correct_rv2arm` use
 them. Any change to `body`, `blockJ` or `armOK` means rebuilding ArmRA* (the per-kind lemmas are in ArmRA).
 
 PROOF NOTES (owner rule: semantics, conventions, which lemma covers it):
 * Shape: `blockLen = 4`. J instruction pc ↦ byte `base + 16·pc`. The real words come first, then
   `PAD = add x16, x16, #0`, except `jal x1`, which is PAD, PAD, PAD, `bl`.
-* Links (design V2, NANO_V2_ARM.md §0a): J's link width is `St.w = 4·(wk+1)` (E, 2656e8d) and `JT.Rel.ww` fixes
-  `wk = blockLen − 1`, so w = 16 here: `jal x1` links `b + 16·(pc+1)` = the address after the block's last word `bl`,
-  and `jalr x0, r` = `br π r` jumps to `(x − b)/16` (SafeX: `x = base + 16·j`).
+* Links (design V2, Testing/notes/archive/NANO_V2_ARM.md §0a): J's link layout is `St.ly`, and `JT.Rel.ww` fixes it to
+  `LinkLay.lin (blockLen − 1)`, 16 bytes per J instruction: `jal x1` links `b + 16·(pc+1)` = the address after the
+  block's last word `bl`, and `jalr x0, r` = `br π r` jumps to `(x − b)/16` (SafeX: `x = base + 16·j`).
 * Registers `armReg` (π, = ArmBlock.pi): J 1 ↦ x30 (ra), 2 ↦ x4 (work top; Spec armMapping.workTop = 4, 1437a980),
   10..13 ↦ x0..x3, 28..31 ↦ x12, x13, x10, x11, and 5..8, 14, 15 ↦ the same number. Every other J register (3, 4, 9,
   16..27: Gen's keepR, never written) ↦ x18, which no block writes (E, 2026-11-20). So `Rel.x` holds for them through
@@ -27,7 +27,7 @@ PROOF NOTES (owner rule: semantics, conventions, which lemma covers it):
   input is RV code: |imm| < 2048 (RV I/S immediates) for addi / ld / sd / lbu / sb, so `add`/`sub` imm12 and the x16
   address forms fit; shift < 64; branch offsets within ±65535 J instructions (b.cond / cbz reach ±1 MiB); jal offsets
   within ±(2^23 − 1) J instructions (b / bl imm26; rv2arm b400ca6).
-* `armOK` ⇒ every range premise of `JT.A64Sem` (Machine/A64Sem.lean, E aba0345 / 9ddb1d4); ArmTarget derives them from
+* `armOK` ⇒ every range premise of `JT.A64Sem` (Nano/Run/A64Sem.lean); ArmTarget derives them from
   `progOK` (`progOK_at`):
   * movz imm < 2^16: `addi` from x0 emits `#imm` (0 ≤ imm < 2048) or `#(65536 − |imm|)` (1 ≤ |imm| ≤ 2048); slli/srli
     emit `movz x16, #sh` with sh < 64; `movz x17, #0`.
@@ -38,7 +38,7 @@ PROOF NOTES (owner rule: semantics, conventions, which lemma covers it):
   * register fields < 31: armReg's image on π's domain is {0..15} ∪ {30}, and scratch is 16/17.
   Addresses (code, data, pc) in the RAM window [0x8000_0000, 0xC000_0000) are the layout's part (`JT.LayOK`), not
   `armOK`'s: no instruction field depends on the window.
-* Per-block lemmas (`armTarget.step_ok`): Machine/ArmTarget.lean (E); plan in Testing/nano/v2self/arm/PROOF_NOTES.md. -/
+* Per-block lemmas (`armSteps`, one field per J kind): Nano/Run/ArmTarget.lean; notes in Testing/nano/v2self/arm/PROOF_NOTES.md. -/
 import Nano.Run.Call
 namespace ArmEnc
 open CallProbe
@@ -127,7 +127,7 @@ def body : J → List Nat
   | .bne a b o => compBr 1 a b o
   | .bltu a b o => compBr 3 a b o
   | .bgeu a b o => compBr 2 a b o
-  /- signed (A2'): cond LT = 11; not yet accepted by `armOK` (no N/V proofs yet) -/
+  /- signed (A2'): cond LT = 11; `armOK` accepts it; the step proof is `armSteps`' field `blt` (ArmTarget.lean) -/
   | .blt a b o => compBr 11 a b o
   | .jal rd o => if rd = 0 then [bB (4 * o)] else [PAD, PAD, PAD, blB (4 * o - 3)]
   | .jalr _ rs => [brR (armReg rs)]

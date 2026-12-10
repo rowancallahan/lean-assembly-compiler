@@ -3,7 +3,7 @@
   aux defs);
 * an equation `(n, ctx, res, lhs, rhs)` ↦ `thmDecl n [] (∀ ctx, lhs = rhs)` with value `fun ctx => Eq.refl lhs`
   (con-leche checks the δβι(η) step), and the `Thm` the engine reads (`Thm.stmt` is exactly the record's type).
-`gen` is pure; `GenOk` (Check.lean) compares its output with the parsed stream. -/
+`gen` is pure; `GenOkF` (Frag.lean) compares its output with the parsed stream. -/
 import Bridge.Real.Conv
 import Bridge.Real.Tr
 import Bridge.Gen.Infer

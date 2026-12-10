@@ -1,18 +1,22 @@
-# Proof/Gen — codegen soundness on success
+# Nano/Codegen: the code generator and its soundness on success (stage 4)
 
-Gen (`Nano/Codegen/Gen.lean`, functions `g10`..`g56`) turns the serialized AST of a program into RISC-V words. This
+Gen (`Nano/Codegen/Gen.lean`, functions `g1`..`g60`, constants `g_N`) turns the serialized AST of a program into RISC-V words. This
 stage proves, about Gen's own code: **if Gen's output is non-empty, the words it emitted are described by a
 relation over the AST** (`CG`/`CT`/`CGs` per node, `DefsC` per program) and the width pre-pass accepted every def
-(`W`, `WDefs`). It says nothing about what the words do when run; that is Proof/Machine.
+(`W`, `WDefs`). It says nothing about what the words do when run; that is `Nano/Run`.
 
-Where it sits: fed by the parser (the buffer `x` it serialized, `x.length < 2^31`) and by `Machine/ExprExact`,
-`Machine/CallExact`, `Machine/RvEnc` (emitter helper facts). Used by `Machine/NdCG*`, `NdProgW`, `NdWidthB`,
+Where it sits: fed by the parser (the buffer `x` it serialized, `x.length < 2^31`) and by `Nano/Run/ExprExact`,
+`Nano/Run/CallExact`, `Nano/Run/RvEnc` (emitter helper facts). Used by `Nano/Run/NdCG*`, `NdProgW`, `NdWidthB`,
 `NdTop2` (which turn `CG`/`W` into "these words are the J templates of this node") and by `Parser/DBPar`, `ParInv`.
 
 ## Files
-* `Gen.lean`, `GenArm.lean`: the code (RISC-V generator `g41`; native AArch64 back end, prototype with unproven glue).
+* `Gen.lean`: the code, the RISC-V generator `g41`. Hash-pinned generator input.
+* `GenArm.lean`: code, a direct native AArch64 generator (prototype, not on the proved path).
+* `JArm.lean`, `JArmTop.lean`: code, the J → AArch64 translator `e64` and the native compiler `e71` built on Gen's
+  words. Proved elsewhere: `e64_natEncJ` (`Nano/Run/JArmCore.lean`), `C_correct_nano` (`Nano/Main/NativeNano.lean`),
+  and on DeepMind's ARM model `C_correct_native_release_armDM` (`Arm/apc/Blocks/ArmDMRelease.lean`).
 * `BufL.lean` — `Buf` (= `List UInt64`) read/write lemmas: `bget_bset`, `length_bset`.
-* `Fixup.lean` — `off_eq`: Gen's jump displacement `(b − a) <<< 2` is `4·(b − a)` (used for `g13`/`g19`/`g20`).
+* `Fixup.lean` — `off_eq`: Gen's jump displacement `(b − a) <<< 2` is `4·(b − a)` (used in `Nano/Run/NdCG.lean`, `StartCode.lean`).
 * `GenRef.lean` — the main loop `g39` as a work-item machine, and the node relation. One work item = one `g37` call.
 * `GenTop.lean` — one def, the def loop, the start code, and the top functions `g42`/`g41`.
 * `GenWidth.lean` — the width pre-pass `g53`.
@@ -44,7 +48,7 @@ Assumes from the previous stage: only `x.length < 2^31`. Guarantees to the next:
   has `compile = some _` as a hypothesis.
 * **Relational spec over raw words.** `CG` describes the emitted list as `em (emitter call) h` and concatenations;
   the item proofs never look inside the words (they use an emitter only as append-only, with a length bound).
-  "These words are `encG` of J templates" is a separate layer (`Machine/NdCG*`, the `*_exact` lemmas). Rejected:
+  "These words are `encG` of J templates" is a separate layer (`Nano/Run/NdCG*`, the `*_exact` lemmas). Rejected:
   stating `CG` directly over J templates — it would mix Gen's control structure with instruction encoding.
 * **Work-item machine, not structural recursion.** Gen is an explicit-stack loop (`g39`), so the proof follows its
   items (`Stk`, `Inv`) and recovers the tree shape in `CG`; the AST is read from the flat buffer by index (`tg X i`).
@@ -60,12 +64,12 @@ Assumes from the previous stage: only `x.length < 2^31`. Guarantees to the next:
   by one `bset`; size limits 2^24 code cells, 65536 fixups.
 * A native generator (other encoders, multi-word or variable-length jumps) needs `CG` factored over an abstract
   emitter (`Em`: per-call cell lists, jump length independent of displacement, `hole`/`patch`) and the template
-  layer over a layout `pos` (CLEANUP_PLAN step 9). Prototyped for CONST/sequence/CALL only; IF/LOOP/tail exits
+  layer over a layout `pos` (`Testing/notes/archive/CLEANUP_PLAN.md` step 9). Prototyped for CONST/sequence/CALL only; IF/LOOP/tail exits
   (the one-cell-patch assumption) are not done.
 * No statement about Gen's failure cases or its running time.
 
 ## Build / check
 ```
 lake build Nano.Codegen.GenAll Nano.Codegen.DBNode
-lake build Nano.Main.REVIEW && Testing/scripts/review_axioms.sh    # "OK: 8 theorems, axioms as pinned"
+lake build Nano.Main.REVIEW && Testing/scripts/review_axioms.sh    # prints "OK: ..." when the axioms are as pinned
 ```

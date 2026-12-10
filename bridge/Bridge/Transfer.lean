@@ -5,12 +5,12 @@ Everything is about an ARBITRARY `Model V env` (what `model_exists` gives).  The
 denotes an inhabited set; peeling binders keeps it inhabited (`Inhab.pi`), and an inhabited
 `@Eq.{u} S a b` forces `⟦a⟧ = ⟦b⟧` (`Inhab.eq`).  The denotations of `S`, `a`, `b` come out of the type's
 own denotation (inversion), so the caller never has to build them; only the three membership facts that
-`eq_equality` asks for remain (`Typing.lean` produces those).
+`eq_equality` asks for remain (`Real/Engine.lean`'s `sound` produces those).
 
 No regime (`PropWhen`) hypothesis anywhere: `beta` below holds in both regimes, given that the redex
 denotes at all (and every redex inside a stored type does, by `mem`).
 
-STATUS: COMPILES unchanged (checked by DENOTES-S2 in its con-leche checkout, commit cdc2cf8; not part of this package's build, which does not build con-leche) (0 errors, 0 warnings, no sorry) with `lake env lean` in con-leche @3b37939, Lean 4.35.0-rc3; `#print axioms Bridge.transferN` = propext, Classical.choice, Quot.sound. -/
+STATUS: a root of `BridgeReal` (bridge/lakefile.toml, con-leche pinned there, Lean 4.35.0-rc3); no sorry. -/
 import ConLeche.Denotes
 import ConLeche.SetModel.Ops
 

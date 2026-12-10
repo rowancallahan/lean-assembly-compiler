@@ -1,4 +1,4 @@
-/- Nano/Codegen/JArm: the J → AArch64 TRANSLATOR (E3; PROTOTYPE, UNPROVEN, not part of the proven compiler).
+/- Nano/Codegen/JArm: the J → AArch64 TRANSLATOR `e64`.  Proved: `e64_natEncJ` (Nano/Run/JArmCore.lean); see JArmTop.
 Input: Gen's output (RISC-V code bytes, the J program `encJX`-encoded); output: the native A64 code bytes of the atom
 encoding `wordsOf (atomize …)` of Nano/Run/NatImg.lean + NatEnc.lean (the spec), or EMPTY (reject).
 * J is read ONLY through the accessor layer `e20` (kind) / `e21` `e22` `e23` (fields A B C) / `e24` (ALU op), so that

@@ -1,6 +1,6 @@
 /- Bridge.Real.NanoF: growth step `fuel loop`, nano side.
 Source `srcF` (below): a structural fuel loop `lp` (nano's `Nat.casesOn` with the fuel as discriminant) and
-`def m (x : List UInt8) : List UInt8 := put [] (lp 3 x (rd x 0))`; emitted `oF` (`#eval`, CheckNano).
+`def m (x : List UInt8) : List UInt8 := put [] (lp 3 x (rd x 0))`; emitted `oF` (a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).
 `ev_lp`: by induction on the fuel, `lp k x a` evaluates to `a + k`; `ev_mainF`: `Ev` gives `[outF inp]`. -/
 import Bridge.Real.NanoA
 

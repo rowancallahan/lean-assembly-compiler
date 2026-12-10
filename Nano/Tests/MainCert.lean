@@ -1,5 +1,5 @@
 /- Nano/Tests/MainCert: PER-PROGRAM MEANING CERTIFICATES.  For a concrete source text `x` and the Lean function `f`
-written in it: `∀ inp, srcRun ⟨x⟩ inp = some (f inp)` — the meaning that `C_correctL` talks about IS the Lean function.
+written in it: `∀ inp, srcRun ⟨x⟩ inp = some (f inp)` — the meaning that `C_correctLO` talks about IS the Lean function.
 Method: the lexer run `C.s10 x = ts` (kernel; sound by `s10_sound`), the reference parse checked by a Boolean equality
 `progEq (refParse ts) P = true` (kernel; `progEq_eq`), and `Sem κC P inp = .ok (f inp)` for symbolic `inp` (definitional
 unfolding, or induction for loops). -/

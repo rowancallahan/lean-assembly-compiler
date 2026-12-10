@@ -1,5 +1,5 @@
-/- Nano/Expr/RvExpr: **RISC-V (Sail model)**: for every accepted program, C's RISC-V code computes the value `Ev` of
-the program's emitted Expr (`expr_rv`), and for C itself (`self_expr_rv`; also `NanoMain.self_expr_C`). -/
+/- Nano/Expr/RvExpr: EMPTY module (no declaration).  This tree has no RISC-V instance of `ExprCorrect`.  Use the
+machine-independent `correct_expr` (Nano/Expr/MachExpr.lean); the ARM instance is Arm/apc/Blocks/ExprDM.lean. -/
 import Nano.Expr.SelfSrc
 import Nano.Expr.Entry
 import Nano.Main.RvTop

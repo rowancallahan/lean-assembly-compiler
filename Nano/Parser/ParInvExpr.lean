@@ -1,4 +1,4 @@
-/- Nano/Parser/ParInvExpr: Layer-3 handler preservation, EXPRESSION core (box C).
+/- Nano/Parser/ParInvExpr: Layer-3 handler preservation, EXPRESSION core (box C): `h_expr` (task 1, v100), `h_rparen` (4), `h_ifElse` (8).
 Shape of every lemma: `Rep h ts st (f :: fs) → st.acc = false → bget (step h) 0 ≠ 0 →
   ∃ k st', stepF f st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs)`. -/
 import Nano.Parser.ParInvStep

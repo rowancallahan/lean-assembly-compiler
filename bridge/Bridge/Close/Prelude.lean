@@ -1,14 +1,14 @@
 /- Bridge.Close.Prelude (CLOSE-B): **the fixed prelude, in one place.**
 
-The prelude stream `pre` of the checker-free theorem (`Close.close_frag`, `Joint.joint_close`) is
+The prelude stream `pre` of the checker-free theorem (`Close.close_frag`, `Joint.nano_close`) is
 `closePre tinyg`, where `tinyg` is the bytes of Testing/denotes_real/tinyg.ndjson (8 132 776 bytes, sha256
 f5f477aa0732be0b…, keep_round1_rc3: tinyg-v4 @840de28 + the A3/A4 `^^^` `/` `%` lemmas + the rc3 UInt64 `==` instance; the lean4export of Testing/denotes_real/TinyG.lean, test heads in
 `NanoTest`):
 * parsed by con-leche's `parseChunks`;
 * with the records of `m` and `m_eq` dropped (the program supplies its own `m`);
-* followed by `Close.preludeX` (pcases_mk, nrec_zero, nrec_succ, deq_u64_eq, deq_nat_eq);
+* followed by `Close.preludeX` (pcases_mk, nrec_zero, nrec_succ, deq_u64_eq, deq_nat_eq, deceq_bool, bool_sep);
 * prepared by con-leche's `preparePrelude` with its built-in prelude index.
-It is checked once, with pins `closePins` in mode `.verified`. That single check is the hypothesis `accPre`, and the
+It is checked once, with pins `closePins` in mode `.verified`. That single check is the hypothesis `PreludeOk.acc`, and the
 prelude-only Bool `PreOk` is computed on the same stream. -/
 import Bridge.Close.PreludeX
 import ConLeche.Frontend.ExportC

@@ -1,5 +1,5 @@
 /- Closing the link template ↔ Sail: for every J instruction the expression templates use, the word C's encoders emit
-(`CallProbe.encG`, Proof/ExprExact.lean) is the word nano-v2/Sail runs (`SimW.encJ`, which the `SimW.sim_*` lemmas consume). -/
+(`CallProbe.encG`, ExprExact.lean) is the word nano-v2/Sail runs (`SimW.encJ`, which the `SimW.sim_*` lemmas consume). -/
 import Nano.Run.ExprExact
 import Nano.Run.RvEnc
 import Nano.Run.JLay

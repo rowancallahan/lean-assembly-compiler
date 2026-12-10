@@ -1,4 +1,4 @@
-/- Nano/Expr/ExprSpec: the REFERENCE Expr emitter (Testing/notes/EXPR.md). `X` = the Lean `Expr` fragment, `ser` = the
+/- Nano/Expr/ExprSpec: the REFERENCE Expr emitter (Testing/notes/archive/EXPR.md). `X` = the Lean `Expr` fragment, `ser` = the
 S format, `emitProg` = for each def of `pDefs`'s output, the Expr its AST means. The IR erases three things the Expr
 needs; they come from the token stream in source order (= the IR's pre-order): `let x` vs `let (a, b)`, `[]` vs `bnew`,
 and the def names / parameter shapes (`DefI`). -/

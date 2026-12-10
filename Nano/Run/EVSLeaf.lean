@@ -1,4 +1,4 @@
-/- Safe retrofit (EVS) P1: leaves as `EVHwS` (Opus box E).  Same proofs as EVXP with SafeX runs; the pushed cell
+/- The leaves as `EVHwS` safe runs (their semantics `leafS`, `localS` are in EVXP.lean); the pushed cell
 t6 − 8 is a work cell by `Lay.wok` (hb ≤ H.top ≤ t6 − 8, t6 ≤ s0 ≤ frame top ≤ E0, aligned). -/
 import Nano.Run.EVSDefs
 namespace Templates

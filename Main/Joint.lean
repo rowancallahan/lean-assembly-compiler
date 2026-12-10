@@ -4,10 +4,10 @@ Headline theorems: `nano_theorem` / `nano_correct` / `nano_close` (and their `_l
 contract such as DeepMind ARM). For a source the compiler accepts (`emitXs src = .ok o`) and the one prelude fact
 (`Close.PreludeOk`), there is a con-leche model of the emitted program in which main denotes the output, and on every
 machine whose compiler-correctness theorem `H` is given, the compiled code writes that output. Per machine:
-* RISC-V:          `C_correctLO : CompileCorrect riscv compileC`                   (Nano/Main/RvTop; root package)
-* ARM (DeepMind):  `C_correct_native_release_armDM` (CompileCorrectLoaded)         (Main/JointCloseDM.lean)
-The earlier forms `joint_gen`, `joint_gen_loaded` (per-program con-leche run) and `joint_close` (`chkD` + `ProgCk`) are in
-Main/Side/Corollaries/Joint.lean (not imported by the main line). -/
+* RISC-V: `C_correctLO : CompileCorrect riscv compileC` (Nano/Main/RvTop; root package, NOT applied to `H` in any file)
+* ARM (DeepMind): `C_correct_native_release_armDM` (CompileCorrectLoaded), applied in Main/JointCloseDM.lean
+* x86-64 (Kraken, opt-in build): `X86K.C_correct_release_x86K`, applied in Main/JointCloseX86.lean
+Earlier forms (`joint_gen`, `joint_gen_loaded`, `joint_close`): Main/Side/Corollaries/Joint.lean (not in the main line). -/
 import Nano.Expr.Chk
 import Nano.Expr.EntrySrc
 import Bridge.Gen.Frag
@@ -66,15 +66,15 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
 
 * **The one prelude fact** `hpre : Close.PreludeOk pre envPre`: con-leche (`.verified`, `Close.closePins`) accepts the
   prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
-  list will do. check_prelude.sh checks it on `Close.closePre` of Testing/denotes_real/tinyg.ndjson (sha256
-  f5f477aa0732be0b…).
+  list will do. Testing/denotes_real/check_prelude.sh checks it (a run, not a kernel proof) on `Close.closePre` of
+  tinyg.ndjson in that folder (sha256 f5f477aa0732be0b…).
 * The program: the compiler accepts the source, `emitXs src = .ok o`: the only program hypothesis of the machine
   half (`entrySrc`: emitXs runs the slice check, `emitXs_slice`; no decoder, no `chkD`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its
   name), so they are fresh against any prelude by construction. `ProgCkE` is the part of the program-only
   Bool `ProgCkN` (reads no stream) not yet proved for every accepted program: `allSuf`, `fragThms` ok, `progOkB`,
   `kbOkB` on the renamed program. The other conjuncts are theorems (`Close.progCkN_of_emit`). `ProgCkE`
-  is the one hypothesis beyond the target (Testing/notes/FINAL_STATUS.md); `nano_close_ckN` takes `ProgCkN` whole.
+  is the one hypothesis beyond the target (Testing/notes/archive/FINAL_STATUS.md); `nano_close_ckN` takes `ProgCkN` whole.
 
 Conclusion: a con-leche model `M` of the prelude's env extended by the program's records, with
 * (δ) `M` interprets every emitted def by its EMITTED value (`Gen.genDef`'s: `val` itself, or for a fuel
@@ -86,12 +86,12 @@ Conclusion: a con-leche model `M` of the prelude's env extended by the program's
   (`Denotes` is functional, so `Y` is THE denotation of `encL v`, `encL_den_unique`; and distinct byte lists shorter
   than `2^64` denote distinct sets in `M`, `close_prog`'s last conjunct, from the stored `bool_sep`.)
 
-Quantitative assumptions carried by the back-end premises (see Testing/notes/REVIEW.md C3):
+Quantitative assumptions carried by the back-end premises (trust statement: Testing/TRUST.md):
 * `StartCorrect` includes `input.length ≤ 2^20` (inputs ≤ 1 MiB; the premise `inp.length < 2^64` is then redundant);
 * `compile` returns `none` for source text over 2^20 bytes; the ARM machines' RAM window is `0x80000000..0xC0000000`;
 * `NoCap src inp`: no buffer reaches `κC = 2^21` words in the reference semantics `Sem` (checked by running
   `Sem`; not derived from sizes);
-* `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, an existential bound, not a computed one. -/
+* `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, the least sufficient work size (noncomputable). -/
 theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
@@ -248,7 +248,7 @@ stop at the capacity (`NoCap`), there is a byte list `v` with
 TRUST BOUNDARY: the link to Lean is at the expression level only. con-leche gives meaning to the expressions `emitXs`
 produces; that they equal what Lean's elaborator produces from the same text is not proved (it is fuzzed).
 SEPARATION: distinct byte lists shorter than `2^64` denote distinct sets in the model (`S.sep`, from the prelude's
-stored `bool_sep : (false = true) → False`; Testing/notes/SEPARATION.md), so `out` (whose length is at most
+stored `bool_sep : (false = true) → False`; Testing/notes/archive/SEPARATION.md), so `out` (whose length is at most
 `call.outputLength` when it fits) is the ONLY such byte list main denotes at the input (`EmittedModel.out_unique`).
 The only hypotheses are `emitXs src = .ok o` and `Close.PreludeOk pre envPre` (see `nano_close`). -/
 theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
@@ -302,9 +302,9 @@ fits the output block, the machine finishes with `out` there.
 TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the emitted expressions).
 SET THEORY: `V` is any `SetTheory V` (ZF with an ω-chain of Tarski–Grothendieck universes), exactly as con-leche's own
 `model_exists` is stated; con-leche ships no instance, and none can be built in Lean without assuming ω inaccessibles
-(Testing/notes/REVIEW.md §SetTheory instance).
+(Testing/TRUST.md, section "Set theory"; no instance exists in this repository either).
 SEPARATION: distinct byte lists shorter than `2^64` denote distinct sets in the model (`S.sep`, from the prelude's
-stored `bool_sep : (false = true) → False`; Testing/notes/SEPARATION.md), so `out` (whose length is at most
+stored `bool_sep : (false = true) → False`; Testing/notes/archive/SEPARATION.md), so `out` (whose length is at most
 `call.outputLength` when it fits) is the ONLY such byte list main denotes at the input (`EmittedModel.out_unique`). -/
 theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
     (H : CompileCorrect machine compile)

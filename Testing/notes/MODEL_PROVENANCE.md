@@ -1,5 +1,23 @@
 # Machine-model provenance (owner: "provenance of the ARM and RISC-V models is very important")
 
+## Current pins (2026-12-10; from files in this tree, not re-derived from the model checkouts)
+
+Three models are live. None is vendored; each is a checkout next to the repo (`../deps/…`).
+
+| model | used by | pin, and the file that records it | recorded here in detail? |
+|---|---|---|---|
+| Sail RISC-V, regenerated for Lean 4.35 | root package: every RISC-V theorem (`C_correctLO`, Nano/Main/REVIEW.lean) | `../deps/sail-riscv-lean-435` = branch `keep_round1_deps-rv-regen435` @ `dc3e7a5e`; Sail `8fa3dcdcc`, sail-riscv `b7d1357` (`lakefile.toml`, comment on the `Lean_RV64D` require; Testing/TRUST.md "Lean 4.35.0-rc3 + regenerated RV model") | NO. §4 below is the 4.34 regeneration (Sail `97aa617`), not this one. Generator flags, lean-sail version, `model_hash.sh` value and MANIFEST for the 4.35 tree are not recorded in this file |
+| DeepMind arm64 | Arm/apc, `JointCloseDM.nano_theorem_dm` | `google-deepmind/code-verification` @ `b0f729a`, sparse checkout `arm64-semantics/Arm64` at `../deps/code-verification` (Main/lakefile-arm.toml, Main/ARM_BUILD.md, Arm/apc/README.md) | §3 below (written for 4.34.1; our build is now Lean 4.35.0-rc3; the paths `Arm/apc/check.sh`, `Arm/proofs` cited there are removed) |
+| Kraken x86-64 (opt-in) | Testing/x86, `JointCloseX86.nano_theorem_x86` | `AeneasVerif/kraken` @ `120924f9`, MIT, at `../deps/kraken` (Main/lakefile-x86.toml, Testing/x86/README.md) | NO section here; see Testing/notes/X86_STATUS.md and TRUST_READ.md "x86-64 (Kraken)" |
+
+Not live: Sail ARM (§2; model, generator and proofs removed from the tree 2026-12-04, Testing/notes/ARCHIVE.md); the
+Lean 4.29 Sail RISC-V model (§1) and the 4.34 regeneration (§4). §1, §2 and §4 are kept as the record of those
+models. Paths they cite that are no longer in the tree: `Testing/notes/BRANCHES.md` (now `archive/BRANCHES.md`),
+`Testing/scripts/expected-axioms.txt`, `Arm/gen/*`, `Arm/model/*`, `Arm/proofs/*`, `Arm/apc/check.sh`,
+`Testing/riscv/gen/patch_434.sh`.
+
+## Record as of 2026-11-20 (Lean 4.29 / 4.34 era; branch `nano-v2-src`)
+
 Last checked 2026-11-20 against `nano-v2-src`. Every fact cites the file or command that shows it. "Not recorded" means
 no file proves it; the line then says how it was inferred. Keep this file updated whenever a pin, patch, flag or
 toolchain changes.

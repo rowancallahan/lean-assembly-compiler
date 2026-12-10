@@ -1,6 +1,6 @@
 /- Machine bridge (Opus box E): Sail sims of the start code's extra instructions (srli, beq +28, bne +16, sb), in the
 form of SimW's sims (a J step on a matching word is one retired Sail instruction keeping `RelW`).  They are wired in per
-instruction kind by `JT.rvSteps` (Machine/RvTarget.lean), over `encJX` / `SafeX`. -/
+instruction kind by `JT.rvSteps` (Nano/Run/RvTarget.lean), over `encJX` / `SafeX`. -/
 import Nano.Run.SimW
 namespace SimW
 open Proven Nano.V2B
@@ -184,6 +184,6 @@ theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : 
 /-! ## SimW's `encJ` words of the new instructions are the `I.enc` words the sims take -/
 
 /-! ## the words of the safe layer: `encJX` (beq offsets in instructions, like bgeu) for `SafeX` (JLay: beq +2 / +7,
-srli, bne +4, sb); the per-instruction dispatch is `rvSteps`, Machine/RvTarget.lean -/
+srli, bne +4, sb); the per-instruction dispatch is `rvSteps`, Nano/Run/RvTarget.lean -/
 
 end SimW

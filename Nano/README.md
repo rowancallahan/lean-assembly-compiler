@@ -9,7 +9,7 @@ Kinds: **code** (runs / gets compiled), **spec** (reference definitions the stat
 
 | folder | stage / role | code | spec | the rest |
 |---|---|---|---|---|
-| `Lexer/` | bytes → tokens (`s10`), desugar (`t10`) | `Lex2.lean`, `Dsg.lean` | `Lex2Spec.lean`, `DsSpec.lean` | proof (`Lex2Sound`, `DsSound`, …) |
+| `Lexer/` | layout check (`l10`, the driver's gate), bytes → tokens (`s10`), desugar (`t10`) | `Lay.lean`, `Lex2.lean`, `Dsg.lean` | `LaySpec.lean`, `Lex2Spec.lean`, `DsSpec.lean` | proof (`Lex2Sound`, `DsSound`, `LaySound*`, …) |
 | `Parser/` | tokens → AST (`y16`), numerals (`u10`) | `Par1.lean`, `NumC.lean` | `ParSpec.lean`, `NumSpec.lean` | proof (ParRun*, ParInv*, NumP*, …) |
 | `Ownership/` | linearity check (`o41`) | `Own.lean` | `OwnSpec.lean` | proof (OwnP*, OwnStage, OwnWF) |
 | `Codegen/` | AST → words (`g41`); native ARM (`GenArm`); J→AArch64 translator `e64` (`JArm`, `JArmTop`; proved in the native ARM release theorem) | `Gen.lean`, `GenArm.lean`, `JArm.lean`, `JArmTop.lean` | — | proof (GenTop, GenRef, GenWidth, …) |
@@ -18,7 +18,7 @@ Kinds: **code** (runs / gets compiled), **spec** (reference definitions the stat
 | `SelfHost/` | C's own text: certificate, source link, bridge lemmas | — | — | generated (`Cert/` except Rules/Tac/Asm/OutSpec, `SrcLink/` except SrcLink.lean, `CertArm/Src.lean`); proof (`Bridge/`, Cert Rules/Tac/Asm/OutSpec) |
 | `Main/` | prelude, chaining, `Sem`, top theorems, `REVIEW.lean` | `Prelude.lean`, `Chain.lean` | `SemCore.lean` (`Sem`, `κC`), `Compile.lean` (`pOf`, `compileC`) | proof (`TopOn`, `RvTop`, `SelfC`, …); `REVIEW.lean` lists the theorems |
 | `Tests/` | non-vacuity witnesses, `#guard` checks | — | — | test |
-| `Base/` | machine interface, RISC-V step lemmas, nano v2 small back end, the binary-operator table | `V2/Lang.lean`, `V2/Gen.lean` | `OpTab.lean` (data: one row per operator, read by Sem, parser, Gen, bridge and the back ends) | proof (`Base/README.md`) |
+| `Base/` | machine interface, RISC-V step lemmas, nano v2 small back end, the binary-operator table | `V2/Lang.lean`, `V2/Gen.lean` | `OpTab.lean`, `CmpTab.lean` (data: one row per operator / comparison; read by `Sem` and `emitXs`, so part of the statement; the parser spec `ParSpec.opInfo` is its own literal table, proved to agree by `MainTyP.opInfo_tab`) | proof (`Base/README.md`) |
 | `Lib/` | math library for nano programs (prepended as source; Testing/notes/PRELUDE_MATH.md) | `Math.lean` | — | proof (`MathProof.lean`: each def = Lean's own) |
 
 | kind | files | lines |

@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvClose: task 83 (`v144`, close a def) on box C's Rep (parser lead).  The open row becomes the last finished
-row (h[12] + 1), `.defs` is pushed, `21` appended. -/
+row (h[12] + 1), `.defs` is pushed, `21` appended.  Handlers: `h_defClose` (83), `h_flatL` (task 82), `h_flat` (task 81). -/
 import Nano.Parser.ParInvHdr
 import Nano.Parser.ParInvAssign
 namespace ParInv

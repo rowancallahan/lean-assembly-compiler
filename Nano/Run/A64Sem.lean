@@ -5,7 +5,7 @@ each stated through `observe` only, like the Sail `full_*` lemmas:
   machine is `configured`, register fields are < 31 (no xzr / sp), immediates are in range;
 * the fetched bytes are executable (`FetchX`), the bytes a load or store touches are readable/writable (`W`);
 * then the machine RUNS (`GoesK`: some `Runs`, configured again, permissions kept) to the stated observable state.
-Model providers (the DeepMind surrogate `Arm/apc`, later the Sail model) instantiate it; `ArmTarget` proves the
+Model providers (the DeepMind model, in `Arm/apc`) instantiate it; `ArmTarget` proves the
 adapter's laws from it.  `subs` + `b.cond` are ONE field (`cmpbr`): NZCV is not observable, and the blocks only
 use the flags of their own `subs`. -/
 import Nano.Run.Target
@@ -70,14 +70,14 @@ def store1 (o : MachineState) (a : Nat) (v : UInt64) : MachineState :=
 /-- **the loader contract** on one start state (an ASSUMPTION about the loader / shim, not a machine fact): the code
 bytes are executable and the input, output and work blocks readable and writable.  `StartCorrect` constrains only what
 `observe` shows; on a machine with unobservable permissions (DeepMind's W^X model) the top theorems hold for the start
-states that meet it (`CompileCorrectP`); for Sail (X = W = True) it always holds. -/
+states that meet it (`CompileCorrectP`); for a model without permissions (X = W = True) it always holds. -/
 def ArmLoader {M : Machine} (X W : M.State → Nat → Prop) (s : M.State) (call : Call) (code _x : List UInt8) : Prop :=
   (∀ a, (M.observe s).programCounter.toNat ≤ a → a < (M.observe s).programCounter.toNat + code.length → X s a) ∧
   (∀ a, InBlocks call a → W s a)
 
 /-- **the A64 step facts the ARM blocks need** (all register fields < 31), over permission predicates `X`
 (byte executable) and `W` (byte readable and writable): fetches need `X` at the pc, loads and stores need `W` on the
-bytes they touch, and every step keeps both (W^X models such as DeepMind's; Sail: both `True`) -/
+bytes they touch, and every step keeps both (W^X models such as DeepMind's; no permissions: both `True`) -/
 structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
   /-- the calling convention and the RAM window -/
   map : M.mapping = armMapping

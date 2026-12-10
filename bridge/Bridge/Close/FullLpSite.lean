@@ -1,4 +1,4 @@
-/- Bridge.Close.FullLpSite (PROGCK-ALT-C): a side fact of the loop group's full-table check. -/
+/- Bridge.Close.FullLpSite: `lpCtx_ite` / `lpCtx_iteZ`: `AuxIte` of a loop's succ arm (`lpParts_ctx`'s `hite`) and zero arm. -/
 import Bridge.Close.FullLpT
 
 namespace Bridge.Close

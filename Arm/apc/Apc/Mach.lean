@@ -1,4 +1,4 @@
-/- Our machine interface (`Compiler/Iface.lean`, with the data-range proposal) on the AlphaProof-Code AArch64
+/- Our machine interface (`Nano/Base/Compiler/Iface.lean`; `writable` = the data range) on DeepMind's AArch64
 user-mode semantics (google-deepmind/code-verification b0f729a, `Arm64.Step`). -/
 import Arm64
 import Nano.Base.Compiler.Arr
@@ -93,7 +93,7 @@ def opW (op : Op) (d a b : Mach.Reg) : List (BitVec 32) :=
 def iZero (d : Mach.Reg) : BitVec 32 := BitVec.ofNat 32 (0xD2800000 ||| xn d)                 -- movz xd, #0
 def iShl (d : Mach.Reg) : BitVec 32 := rrr 0x8B000000 (xn d) (xn d) (xn d)                    -- add xd, xd, xd
 def iInc (d : Mach.Reg) : BitVec 32 := BitVec.ofNat 32 (0x91000400 ||| xn d <<< 5 ||| xn d)   -- add xd, xd, #1
-/-- load the constant `n` by doubling (the scheme of `Arm/CompilerArm.lean` `genConst`), `f` = fuel -/
+/-- load the constant `n` by doubling, `f` = fuel -/
 def gc (d : Mach.Reg) : Nat → Nat → List (BitVec 32)
   | 0, _ => [iZero d]
   | f + 1, n => if n = 0 then [iZero d] else gc d f (n / 2) ++ ([iShl d] ++ (if n % 2 = 1 then [iInc d] else []))
@@ -759,7 +759,7 @@ theorem law_li {L : Lay} {d : Mach.Reg} {c : BitVec 64} {s : Arm64.State} {pc : 
     (base L).runsTo s fun s' => (base L).Done s s' (next pc ((base L).enc (.li d c)).length) ∧
       (base L).Set1 s s' d c ∧ (base L).mem s' = (base L).mem s := li_ok d c h
 
-/-- **The AlphaProof-Code AArch64 user-mode semantics as a target of the middle layer.** -/
+/-- **DeepMind's AArch64 user-mode semantics as a target of the middle layer.** -/
 def apc (L : Lay) : Machine where
   toCore := core L
   law_mov := law_mov

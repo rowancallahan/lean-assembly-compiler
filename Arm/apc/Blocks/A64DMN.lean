@@ -1,4 +1,4 @@
-/- **`A64SemN armDM XD WD`**: the seven instruction forms only the native generator `C/GenArm.lean` emits, on
+/- **`A64SemN armDM XD WD`**: the seven instruction forms only the native generator `Nano/Codegen/GenArm.lean` emits, on
 DeepMind's model: `movn`, `cbnz`, `ldur`, `stur`, `ldp`, `ldrb` (register offset), `add` (register, lsl #3).
 Per form: `dec_*` (the decoder), `dm_*` (one `Arm64.Step`, in the shape of the other `dm_*` lemmas), `F_*` (the
 `A64SemN` field).  `a64DMN` extends `a64DM`. -/

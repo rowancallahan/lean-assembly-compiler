@@ -24,8 +24,20 @@ opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theo
 ## MAP: how the headline theorem flows through the folders
 
 `Joint.nano_theorem` (Main/Joint.lean) says: if `emitXs src = .ok o` and the prelude fact `Close.PreludeOk` holds, there
-is a con-leche model `S` of the emitted program such that every compiled run that starts correctly, has enough memory
-and does not hit the capacity (`NoCap`) ends with an output `out`, main denotes `out` in `S`, and the machine writes it.
+is a con-leche model `S` of the emitted program such that for every compiled run that starts correctly (`StartCorrect`),
+has enough work memory and does not hit the capacity (`NoCap`) there is an output `out` with: main denotes `out` in `S`,
+and, **if `out` fits the output block** (`out.length ≤ call.outputLength`), the machine finishes with `out` there
+(`Finishes`). If `out` does not fit, the theorem says nothing about the machine run (Main/Joint.lean:318-319).
+
+What the statement does not give by itself:
+* The machine's correctness is the hypothesis `H : CompileCorrect machine compile`. Lean files apply the theorem to ARM
+  (`JointCloseDM.nano_theorem_dm`) and x86-64 (`JointCloseX86.nano_theorem_x86`). For RISC-V, `C_correctLO` is proved in
+  the root package and `nano_theorem` in `Main/`; no Lean file applies one to the other (the reader joins them).
+* `Close.PreludeOk` is a hypothesis, not a Lean theorem: it is established by running
+  `Testing/denotes_real/check_prelude.sh` (con-leche on the fixed prelude).
+* `V` is any `[SetTheory V]`; no instance exists in con-leche or here, so no headline is instantiated at a concrete `V`.
+* `StartCorrect` requires that no byte is loaded at the return address (`returnAbsent`, Spec/Top.lean): the run ends
+  there (the finish state has no next step); it is not a return into mapped caller code.
 
 1. **Statement words.** `Spec/` (machines, `StartCorrect`, `CompileCorrect`, `memoryNeeded`); `Nano/Expr/ExprSpec.lean`
    (`emitXs`), `Nano/Expr/Entry.lean` (`NoCap` → `Nano/Main/SemCore.lean` `Sem`), `Nano/Expr/EntrySrc.lean`
@@ -56,6 +68,7 @@ The compiler C (the self-hosted program, written in the nano subset; pipeline or
 |---|---|---|
 | prelude: bytes, buffers | `Nano/Main/Prelude.lean` | `rd`, `len`, `put`, `Buf`, `bnew`, `bget`, `bset`, `bpush` |
 | stage-chaining helpers | `Nano/Main/Chain.lean` | `q0`, constants |
+| layout check (the driver's gate) | `Nano/Lexer/Lay.lean` | `l10` |
 | lexer | `Nano/Lexer/Lex2.lean` | `s10` |
 | desugar | `Nano/Lexer/Dsg.lean` | `t10` |
 | parser | `Nano/Parser/Par1.lean` | `y16` |
@@ -66,12 +79,12 @@ The compiler C (the self-hosted program, written in the nano subset; pipeline or
 | J → AArch64 translator (proved in the native ARM release theorem) | `Nano/Codegen/JArm.lean`, `JArmTop.lean` | `e64` |
 | J → x86-64 translator (opt-in back end) | `Testing/x86/X86K/JX86.lean`, `JX86Top.lean` | `e124`, `e126` |
 | rv2arm translator (RISC-V words → AArch64) | `Testing/nano/v2self/arm/rv2arm.lean` (→ generated `Nano/SelfHost/CertArm/Src.lean`) | `RA.m` |
-| driver `m x = g41 x (o41 (u10 (y16 (t10 (s10 x)))))` | generated into `Testing/nano/v2self/self_S.lean` by `build_self_S.py` | `C.m` |
+| driver `m x = if l10 x == 1 then g41 x (o41 (u10 (y16 (t10 (s10 x))))) else []` | generated into `Testing/nano/v2self/self_S.lean` by `build_self_S.py` | `C.m` |
 
 Other running code: the Expr emitter E and decoder D in nano (`Nano/Expr/Emit.lean`, `Dec.lean`); the older v2 small
 back end (`Nano/Base/V2/{Lang,Gen}.lean`); the trusted bootstrap prelude (`Testing/nano/v2self/boot/BootPrelude.lean`);
 C as one file (`Testing/nano/v2self/self_S.lean`, generated) and its binaries (`Testing/nano/v2self/B2.bin`,
-`native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/` with `shim_rv.c`, `shim_arm.c`, `shim_x86.c`); the operator table `Nano/Base/OpTab.lean` (data read by Sem, parser, Gen and the back ends; spec).
+`native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/` with `shim_rv.c`, `shim_arm.c`, `shim_x86.c`); the operator and comparison tables `Nano/Base/OpTab.lean`, `CmpTab.lean` (spec: read by `Sem` (`Nano/Main/SemCore.lean` `binop`, `ev`), by `emitXs` (`Nano/Expr/ExprSpec.lean`) and by the back-end proofs; the parser spec `ParSpec.opInfo` is its own literal table, proved to agree with it by `MainTyP.opInfo_tab`; C's `Gen` emits its own encodings).
 Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generators, fuzzers, cross checks: 74 of the
 123 Python/shell files; 10,777 lines of scripts in all).
 

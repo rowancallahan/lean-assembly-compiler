@@ -1,4 +1,4 @@
-/- Safe retrofit (EVS) P2: conversions, empty fragment, sequencing, LOCAL w (Opus box E).  As EVX with SafeX runs;
+/- Conversions, empty fragment, sequencing, LOCAL w as safe runs (the semantics combinators are in EVX.lean);
 `Lay` at intermediate states by `Lay.post`. -/
 import Nano.Run.EVSLeaf
 namespace Templates

@@ -1,6 +1,6 @@
 /- Nano/Tests/SelfInPath: step C towards `Nonempty SelfIn`: on the EMPTY input the meaning of C's source
-does not report `cap`.  The 169 push-free defs are exact by `SelfInQuiet.quiet` + the certificate; the 15 defs on the
-empty-input path that contain or reach a push are evaluated by hand below (`X<i>`). -/
+does not report `cap`.  The push-free defs (`SelfInQuiet.S`) are exact by `SelfInQuiet.quiet` + the certificate; the
+defs on the empty-input path that contain or reach a push are evaluated by hand below (`X<i>`). -/
 import Nano.Tests.SelfInQuiet
 import Nano.SelfHost.Cert.All
 

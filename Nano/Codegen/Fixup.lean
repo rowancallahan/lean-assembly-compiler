@@ -1,7 +1,7 @@
-/- The fixup lemma (Astra-11): Gen's jump emission and patching (`g19` / `g20`, Nano/Codegen/Gen.lean).
-A patched placeholder (`g20 r o p`, no error) is the word C emits for J's `jal x0, (h − p)` — the jump from word p to
-the current end h of the code — and every other word is unchanged; `g19` appends the same kind of word.  With
-`SimW.encJ` this is the word the Sail simulation `SimW.sim_jal` runs. -/
+/- Nano/Codegen/Fixup: one arithmetic lemma, `off_eq`: the jump offset `(b − a) <<< 2` that Gen computes when it
+emits or patches a jump (`g19` / `g20`, Nano/Codegen/Gen.lean) is the two's-complement `4·(b − a)`.
+Used by Nano/Run/NdCG.lean and Nano/Run/StartCode.lean.  This file states nothing about the patched word itself;
+the facts about Gen's emitted jump words are in Nano/Run (NdCG*, the `*_exact` lemmas). -/
 import Nano.Run.RvEnc
 import Nano.Codegen.BufL
 

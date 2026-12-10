@@ -994,7 +994,7 @@ theorem g53_ok (x : Buf) (hX : x.length < 2 ^ 31) (h : (g53 x).2 ≠ 0) :
     Dl := by decide }
   have hR := w_prog hX x.length [] 0 0 bnew s0 1 (by omega) hI rfl (by simp) (by decide)
   unfold g53 at h
-  -- Lean 4.34.1: hide the fuel from the kernel, which otherwise unfolds `g52 16777216` when re-checking `dsimp`
+  -- hide the fuel: the kernel else unfolds `g52 16777216` re-checking `dsimp` (Lean 4.34.1; not re-checked on 4.35.0-rc3)
   revert h; generalize hN : (16777216 : Nat) = N; revert N; apply id; intro N hN h
   dsimp only at h
   generalize hg : g52 N (x, (bnew, s0)) = r at h

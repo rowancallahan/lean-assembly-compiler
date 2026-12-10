@@ -1,4 +1,4 @@
-/- Bridge.Close.FullLpSann (PROGCK-ALT-C): a side fact of the loop group's full-table check. -/
+/- Bridge.Close.FullLpSann: `lpCtx_ann`: `annOk` of a loop's two arms at all large `kf` (used by `lpOk_emitXs2`). -/
 import Bridge.Close.FullLpT
 import Bridge.Gen.ShapeB
 

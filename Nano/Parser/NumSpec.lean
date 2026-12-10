@@ -1,17 +1,17 @@
-/- Nano/Parser/NumSpec: the NUMERAL TYPING check of a parsed program (owner-approved Nat step 1, Testing/notes/EXPR.md §7
-"Step 1 spec"; Testing/notes/SYNTAX_EXP.md "Nat step 1").  TRUSTED: `numOkP` is a conjunct of `pOf`.
-Lean 4.34.1 gives a numeral an open type `?α` (`OfNat ?α n`) and defaults it to Nat last (`instOfNatNat`,
-Init/Prelude.lean:1280).  `+ - * &&& |||` are `binop%` and `== <` are `binrel%` (Init/Notation.lean:302-309, 390, 394):
-one type for the whole operator tree or comparison (Lean/Elab/Extra.lean).  `<<< >>>` are plain applications
-(Notation.lean:289-290).  nano computes every numeral as a UInt64 word, so a program is accepted only when Lean gives each
-numeral the same meaning:
+/- Nano/Parser/NumSpec: the NUMERAL TYPING check of a parsed program (owner-approved Nat step 1; notes in
+Testing/notes/archive: EXPR.md §7 "Step 1 spec", SYNTAX_EXP.md "Nat step 1").  TRUSTED: `numOkP` is a conjunct of `pOf`.
+Checked on Lean 4.34.1; not re-checked on 4.35.0-rc3 (the source lines cited are 4.34.1's).  Lean gives a numeral an open
+type `?α` (`OfNat ?α n`) and defaults it to Nat last (`instOfNatNat`, Init/Prelude.lean:1280).  `+ - * &&& |||` are
+`binop%` and `== <` are `binrel%` (Init/Notation.lean:302-309, 390, 394): one type for the whole operator tree or
+comparison (Lean/Elab/Extra.lean).  `<<< >>>` are plain applications (Notation.lean:289-290).  nano computes every
+numeral as a UInt64 word, so a program is accepted only when Lean gives each numeral the same meaning:
 * CLASSES.  A literal-only expression (numerals, slots bound to one, operators/ifs/lets over them) is a GROUP; groups
   sharing a let slot are one class.  A class is UInt64 if a member meets a UInt64 position (an operator or comparison
   with a typed operand, a UInt64 parameter, prim argument, result or tuple field), Nat if it meets a fuel argument, and
   Nat by default.  Rejected: a class with both demands; a Nat class doing arithmetic (bignum Nat is not implemented);
   a literal-only shift operand.  Accepted Nat classes only compare and select literals below 2^64 (the lexer rejects
   larger numerals), where the word values agree with Lean's Nat.
-* ELABORATION ORDER (shape rules, Testing/notes/SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
+* ELABORATION ORDER (shape rules, SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
   a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift-left operand
   (LEAN_DIFF M15, M16); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
   comparison (M12); where no type is

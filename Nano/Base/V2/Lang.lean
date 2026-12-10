@@ -1,6 +1,6 @@
-/- nano v2, worker 2 (small backend): the TYPED AST the backend compiles, and its Lean meaning.
-PROVISIONAL until worker 1's frozen spec (NANO_V2_SPEC.md) lands; the backend adapts to it.  Notes:
-Testing/notes/NANO_V2_BACKEND.md.
+/- nano v2 small backend: the TYPED AST the backend compiles, and its Lean meaning.
+Design notes:
+Testing/notes/archive/NANO_V2_BACKEND.md.
 
 * Types: words, owned `Array UInt64` buffers, fixed nested products.  Everything is a 64-bit word at run time; a
   product is its components' slots side by side (no boxing).

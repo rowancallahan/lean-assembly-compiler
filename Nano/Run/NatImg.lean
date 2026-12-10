@@ -2,7 +2,7 @@
 An atom `NTm` is a minimal group of J instructions whose machine code has an A64 boundary at both ends: its J
 instructions `NTm.j` (position independent) and its A64 words `NTm.a π q h` (`q` = J pc of the atom, `h` = its word
 index, `π` = word index of a J pc, used for branch targets).  Every GenArm template is a list of atoms
-(Testing/notes/NATIVE_ARM_TEMPLATES.md); fused pairs (`bgeu; jal` → `subs; b.lo`, `ld; ld` → `ldp`, …) are ONE atom,
+(Testing/notes/archive/NATIVE_ARM_TEMPLATES.md); fused pairs (`bgeu; jal` → `subs; b.lo`, `ld; ld` → `ldp`, …) are ONE atom,
 so their interior J pcs are not anchors.
 * `NAt`: an atom with the flags "J register 5 / 6 (t0 / t1) is not related at the atom's start" (`Img.dead`).
 * `jOf`, `wordsOf`, `imgOf` (bytes little-endian; layout: anchor ↦ 4·word index, any other J pc ↦ `2^64 + pc`;

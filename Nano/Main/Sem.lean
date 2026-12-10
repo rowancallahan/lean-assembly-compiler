@@ -1,7 +1,7 @@
-/- Nano/Main/Sem: the machine-independent half of the end-to-end statement (split out of Main.lean):
+/- Nano/Main/Sem: the machine-independent half of the end-to-end statement:
 the driver `mC` (the meaning `Sem` of a resolved program and `κC` are in Nano/Main/SemCore.lean), the stage hypotheses
-`ParStage`/`LinearK`/`BndP`/`OwnStage`/`BndStage`, and the lexer/driver facts.  No machine model here; the RV64
-contract (`Outcome`, `ImplementsCW`, `GenStage`, `compiler_correct`) stays in Main.lean.-/
+`ParStage`/`LinearK`/`BndP`/`OwnStage`/`BndStage`, and the lexer/driver facts.  No machine model here; the front-end
+theorem `compiler_correctG` is in Nano/Main/Compile.lean, the machine side in Nano/Main/TopOn.lean.-/
 import Nano.Lexer.Lex2Sound
 import Nano.Lexer.Lay
 import Nano.Parser.Par1
@@ -18,7 +18,7 @@ import Nano.Main.SemCore
 namespace NanoMain
 open ParSpec
 
-/-- C's driver, verbatim from `Testing/nano/v2self/build_self_S.py` (not in `C/Main.lean`, which holds the old chain):
+/-- C's driver, the same expression as `m` in `Testing/nano/v2self/build_self_S.py`:
 the layout check `l10` (Nano/Lexer/Lay.lean, `= LaySpec.layOk`), then the front end and Gen -/
 def mC (x : List UInt8) : List UInt8 :=
   if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
@@ -34,21 +34,21 @@ theorem mC_ne {x : List UInt8} (h : mC x ≠ []) :
 
 /-! ## the stage hypotheses -/
 
-/-- the parser (boxes B/C): `ParInv.ParserSound` for well-formed token streams below 2^24 words (F: `ParInv.parserSound`) -/
+/-- the parser: `ParInv.ParserSound` for well-formed token streams below 2^24 words (proved: `ParInv.parserSound`) -/
 def ParStage : Prop := ∀ ts : List UInt64, ParSpec.TokWF ts → ts.length < 2 ^ 24 → ParInv.ParserSound ts
 
-/-- O's ownership discipline with slot kinds 0 (word) / 1 (owned) / 2 (read-only) -/
+/-- the ownership discipline (`OwnSpec.progOk`) with slot kinds 0 (word) / 1 (owned) / 2 (read-only) -/
 def LinearK (p : List DefA) : Prop := ∃ Ks, OwnSpec.progOk [] [] Ks p = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
 
-/-- size bounds O's stage needs (= `OwnWF.Bnd`): `serialize` writes numbers mod 2^64 -/
+/-- size bounds the ownership stage needs (= `OwnWF.Bnd`): `serialize` writes numbers mod 2^64 -/
 def BndP (p : List DefA) : Prop := p.length < 2 ^ 64 ∧ ∀ d ∈ p, d.nslots < 2 ^ 20 ∧ d.nres < 2 ^ 64
 
-/-- the ownership stage (box O, `OwnP.own_stage`): on a parsed program within `BndP` whose serialization is below 2^64
+/-- the ownership stage (proved: `OwnP.own_stage`): on a parsed program within `BndP` whose serialization is below 2^64
 words, a non-empty result of `o41` certifies `LinearK` -/
 def OwnStage : Prop := ∀ (ts : List UInt64) (p : List DefA), ParsesProgram ts p → BndP p → (serialize p).length < 2 ^ 64 →
   C.o41 (serialize p) ≠ [] → LinearK p
 
-/-- the size bounds `BndP` (box O: the parser's width cap `nx + w < 2^20`, pending) -/
+/-- the size bounds `BndP` (proved from the parser's width cap `nx + w < 2^20`: `bndStage`, Nano/Main/ParCapBnd.lean) -/
 def BndStage : Prop := ∀ (c : List UInt8) (ts : List UInt64) (p : List DefA), ParsesProgram ts p → ts.length < 2 ^ 24 →
   C.g41 c (serialize p) ≠ [] → BndP p
 

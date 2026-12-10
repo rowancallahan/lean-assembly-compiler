@@ -1,4 +1,4 @@
-/- C as a compiler, machine-independent (split out of MainTop): source texts `SrcC` and their meaning `srcRun`
+/- C as a compiler, machine-independent: source texts `SrcC` and their meaning `srcRun`
 (lex, parse, `Sem κC`), the explicit work bound `spaceC` (`max 16 ∘ Msp`), `compileC` (C's driver `mC`), and
 `compiler_correctG` (lexer, parser and ownership stages: an accepted text's code is Gen's code for a parsed linear
 program). -/

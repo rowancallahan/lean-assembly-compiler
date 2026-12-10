@@ -1,6 +1,6 @@
-/- Safe retrofit (EVS) P5: defs and calls (box B).  As EVXC with SafeX runs: the prologue's pushes (ra, s0) and the
+/- Defs and calls as safe runs (`DefXS`; semantics `defS` / `callS` in EVXC.lean): the prologue's pushes (ra, s0) and the
 epilogue's copy / reloads touch cells of [hb, E0) (work cells by `Lay.wok`), the epilogue's `jalr` target is the caller's
-return word (base + 4·ret), the call's `jal` lands on the callee entry (inside the code, |C| < 2^18). -/
+return word (`KL.base + s.lo ret`), the call's `jal` lands on the callee entry (inside the code, |C| < 2^18). -/
 import Nano.Run.EVSComp
 namespace Templates
 open CallProbe SimW SafeRun

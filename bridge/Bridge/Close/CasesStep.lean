@@ -3,7 +3,7 @@
 * the def `kc := λ env (p : A × B). Prod.casesOn A B (λ _. S) p (λ a b. rhs↑)` (`Gen.auxValue`), and
 * the theorem `kc.eq : ∀ env a b, kc env (Prod.mk a b) = rhs`, true by `pc_iota_at`.
 
-This file holds the semantic lemmas. The model step is `cases_step` (CasesStep2). -/
+This file holds the semantic lemmas. The model step is `cases_step` (DefThm.lean). -/
 import Bridge.Close.PairAt
 import Bridge.Close.StepB
 

@@ -1,5 +1,8 @@
 # x86-64 as a third final backend, proved against Kraken: feasibility and design (Phase 1, 2026-12-06)
 
+**Phase-1 plan, kept as written. As built (translator `e124`/`e126`, all 16 GPRs, J2 = rsp, xmm scratch): see
+Testing/notes/X86_STATUS.md.**
+
 Branch keep_round1_x86, from keep_round1_final-green @ ab8cad7b. **Verdict: feasible.** Two decisions belong to the owner
 first: a new Spec file (§5), and how division is done (§3).
 

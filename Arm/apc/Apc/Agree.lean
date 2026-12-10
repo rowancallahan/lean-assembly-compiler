@@ -1,4 +1,4 @@
-/- PROTOTYPE: the AlphaProof-Code semantics agrees with our small machine `armStep` on emitted words. -/
+/- DeepMind's AArch64 semantics agrees with our small machine `armStep` on one word of each emitted class. -/
 import Arm64
 import Apc.Small
 import Apc.Flags

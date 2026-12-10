@@ -1,7 +1,7 @@
-/- Opus box E: **C compiled by itself, for C's actual source text.**  `SrcGen.X0` is the byte list of
+/- **C compiled by itself, for C's actual source text.**  `SrcGen.X0` is the byte list of
 `Testing/nano/v2self/self_S_input.txt`: it is written as the concatenation of the per-def chunks of that file, and the
 generator `Testing/nano/v2self/srclink/gen.lean` reads the file with `IO.FS.readBinFile` and refuses to write the
-modules unless the chunks concatenate to exactly those bytes (`cut does not cover the text`).  D's kernel-checked
+modules unless the chunks concatenate to exactly those bytes (`cut does not cover the text`).  The kernel-checked
 `SrcGen.link_pc` says X0 lexes and parses to the certified AST `Cert.PC.all`; the certificate `Cert.sem_C` says that
 AST means `mC`; `C_correctLO` says compiled code runs as the meaning.  No hypotheses remain except, in `self_correct_C`,
 the ones every `CompileCorrect` statement has: `compileC ⟨X0⟩ = some compiled` (holds iff `mC X0 ≠ []`; the

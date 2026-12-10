@@ -1,5 +1,5 @@
-/- Machine bridge (Opus box E): the start code's runs are SAFE (`SimW.SStarX`), so `JT.sim_star` lifts them to
-Sail.  Layout facts: the a2 save cells are work cells, the code is short enough for Gen's jumps. -/
+/- Machine bridge (Opus box E): the start code's runs are SAFE (`SimW.SStarX`), so `JT.gsim` lifts them to
+the target machine.  Layout facts: the a2 save cells are work cells, the code is short enough for Gen's jumps. -/
 import Nano.Run.StartRun
 import Nano.Run.JLay
 namespace Templates

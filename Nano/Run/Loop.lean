@@ -1,9 +1,9 @@
-/- LOOP / CONTINUE (Astra-11, Opus box): Gen's fuel loop on the abstract machine J, by induction on the fuel.
+/- LOOP / CONTINUE: definitions for Gen's fuel loop on the abstract machine J.  This file holds no run theorem.
 Layout (g36 LOOP + g37 items 11/10): HEAD: ld t0, fuel(s0); beq t0, x0, +2; jal STEP; zero arm …(exits to E);
 STEP: addi t0, t0, −1; sd t0, fuel(s0); step arm …(exits to E, or CONTINUE: new state into the slots, jal HEAD).
-Everything about the arms is abstract: `P env s` is the loop-head invariant (frame holds env, fuel cell = env 0,
-x0 = 0, …), the arms' results are relations `QZ`, `QS`, and CONTINUE's state change is a relation `Cont` that keeps
-the (already decremented) fuel.  The result `LoopR` is the loop's semantics as an inductive relation. -/
+Contents: `upd2` (two updates at one key), `dec` (the fuel decrement), `head` (the three HEAD instructions), and
+`LoopR` (a loop semantics as an inductive relation over abstract arm results `QZ`, `QS` and a CONTINUE relation
+`Cont`; it has no user).  The loop rule in use is `loopXS` (EVSLoop.lean), with semantics `loopS` (EVXL.lean). -/
 import Nano.Run.Call
 
 namespace LoopT

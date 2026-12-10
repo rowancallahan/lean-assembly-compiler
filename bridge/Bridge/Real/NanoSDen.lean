@@ -1,7 +1,7 @@
 /- Bridge.Real.NanoSDen: growth step `u64 ops` (`-` on UInt64), con-leche side.
 Same prelude as the `ite` step (`NanoLDen.thmsP`, heads `NanoLDen.tab`); only `m_eq` differs.  The arithmetic is
-done in the model: `br_mul64`/`br_add64` to `UInt64.ofNat` of Nat `*`/`+`, those by `conv_mul`/`conv_add`
-(induction on literals), the byte by `put_nil`, `u8_mod` and `conv_modG`. -/
+done in the model: `brSub64` to `UInt64.ofNat` of Nat `a + (2^64 - 3 % 2^64)`, that by `conv_subLit` (from
+`conv_mod`, `conv_nsub`, `conv_add`), the byte by `NanoADen.conv_out`. -/
 import Bridge.Real.NanoLDen
 import Bridge.Real.NanoS
 import Bridge.Real.NanoADen

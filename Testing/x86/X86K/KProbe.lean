@@ -1,3 +1,4 @@
+-- Probe: one Kraken step of `mov r64, r64` for symbolic registers (`k_movrr`). Used by no other file.
 import X86K.KDec
 set_option autoImplicit false
 namespace X86K

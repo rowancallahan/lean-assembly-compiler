@@ -45,7 +45,10 @@ status 0 and 921 bytes.
 * **Codegen:** each `bnew` occurrence is its own BNEW (Nano/Run/Heap.lean `bnewT`). It sets `t0 := t5` and bumps the
   heap top by 8(κ+2), so the two arguments are disjoint blocks. `Sem κC` (Nano/Main/SemCore.lean, `κC = 2097152`)
   and the room bound `Msp` (Nano/Run/RunsDef.lean) model the same thing.
-* **Real aliasing** (one buffer passed to two buffer parameters) is rejected by the ownership stage:
+* **Real aliasing** (one buffer passed to two buffer parameters) is rejected by the ownership stage when at least
+  one of the two parameters is owned (the callee mutates or returns it). When both parameters are read-only the call
+  is accepted (`OwnSpec.ok1`, `finC`, `finB`); that is harmless, since neither side mutates. The regression tests cover
+  only the owned + read-only case (`f` pushes to `o` and reads `z`):
   `alias/same_var.lean` (`let b := bnew; … f b b`) and `alias/same_param.lean` (`def g (b : Buf) : Buf := f b b`).
   `emitXs` accepts both. A B2-compiled probe of the stages (`u10 ∘ y16 ∘ t10 ∘ s10`, then `o41`) shows that the parser
   accepts all three programs and `o41` rejects exactly these two. B2 gives empty code for them, so `compile = none`
@@ -71,12 +74,13 @@ No compiler or proof change is needed. The translator side was already fixed in 
 threaded buffer). Changes on `keep_round1_aliasfix`:
 * `Testing/nano/v2self/fuzz/alias_regress.sh` + `fuzz/alias/{fresh2,same_var,same_param}.lean`. It checks that o41
   rejects the two aliasing programs, that fresh2 outputs 2n for n ≤ 15 at 512 MiB, and that n = 16 gives status −1
-  with no output.
+  with no output. (Since SCALAR_FREE.md the script expects status 0 and output 2n for every n it tries, up to 1000:
+  `bsize (f bnew bnew)` releases both buffers.)
 * `native_x86/test_jx86.sh`: the "rejects" failures now print nanorun's status line, so an out-of-memory run is no
   longer read as a rejection.
 
 ## Side notes
 
-* Nano/Codegen/Gen.lean:513 says "default buffer capacity κ = 2^19 words", but `g_999` and `κC` are 2^21. The comment
-  is stale. It is left unchanged here because it is compiler source.
+* The docstring of `g41` in Nano/Codegen/Gen.lean says "default buffer capacity κ = 2^19 words", but `g_999` and `κC`
+  are 2^21. The comment is stale. It is left unchanged because Gen.lean is hash-pinned compiler source.
 * nano code should not call `bnew` in a loop body: each call costs 16 MiB for the rest of the run.

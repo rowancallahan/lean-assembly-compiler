@@ -1,9 +1,9 @@
-/- The machine interface: what the middle layer (`Proven/Mach/{Logic,Mem,Exp,Stmt,Arr}.lean`) assumes of
+/- The machine interface: what the middle layer (`Logic`, `Mem`, `Exp`, `Arr`, `Frame` in this folder) assumes of
 a target.  No Sail model here: a target is a `Machine`, i.e. a state type with a `runsTo` relation, 15
 abstract 64-bit registers, a byte memory, a PC, an encoding of every abstract operation `AOp` into 32-bit
 instruction words, and one LAW per abstract operation (what running its words does).
 
-Pure Lean (core only, no `Std`); compiles unchanged under Lean 4.29.0 and 4.34.1. -/
+Pure Lean (core only, no `Std`). -/
 import Spec.Code
 
 namespace Proven.Mach

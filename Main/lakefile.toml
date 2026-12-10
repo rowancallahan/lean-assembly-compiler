@@ -1,7 +1,7 @@
-# The joint end-to-end statement (keep_round1_main): back-end entry (Ev → machine) + bridge (Ev → con-leche
-# Denotes), in ONE Lean environment on con-leche's toolchain (4.35.0-rc3). It builds only the machine-generic
-# entry closure (Nano.Expr.Chk, no Sail model) and the bridge's Gen.Frag closure; the per-machine compiler proofs
-# stay in their 4.34.1 packages and plug in by one line each (see Joint.lean).
+# The joint end-to-end statement: back-end entry (Ev -> machine) + bridge (Ev -> con-leche Denotes), in ONE Lean
+# environment on con-leche's toolchain (4.35.0-rc3). This lakefile builds nano's sources (NanoSrc, from ../Nano and
+# ../Spec) and the bridge's (BridgeSrc); the closure of Joint is machine-generic (no machine model). The RISC-V instance is in the root package;
+# the ARM and x86-64 instances are built by lakefile-arm.toml / lakefile-x86.toml (see Main/README.md).
 name = "nano-main"
 defaultTargets = ["Joint"]
 moreLeanArgs = ["--tstack=400000"]

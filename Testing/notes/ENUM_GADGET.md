@@ -1,6 +1,7 @@
 # ENUM_GADGET: one gadget for proof by enumeration
 
-Branch `keep_round1_enumgadget` (prototype, not for merge), from `keep_round1_final-green` @ 0d0a1533, 2026-12-05.
+Written on branch `keep_round1_enumgadget` (from `keep_round1_final-green` @ 0d0a1533, 2026-12-05) as a prototype; the
+module has since been merged: `Nano/Base/Enum.lean` is in this tree.
 Module: `Nano/Base/Enum.lean` (core Lean only: `import Lean`; no Mathlib/Batteries, no new axiom, no `native_decide`).
 Builds on ABSTRACT_SURVEY.md (V1/V2), PROOF_AUDIT.md (R1, W1/W2, P5), LIB_SURVEY.md (core/Std only) (these three are on their own branches, not on green: Testing/notes/ARCHIVE.md "Branch-only work"), CONSOLIDATION.md §4.
 

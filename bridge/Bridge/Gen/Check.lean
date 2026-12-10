@@ -1,10 +1,10 @@
-/- Bridge.Gen.Check: `GenOkC`, the Bool stream check behind the generator, and what it gives the general theorem
-(`TabOk`/`EqsOk`/`ThmsOk` of `Bridge.General`), for ANY list of program heads and stored equations.
-* the prelude part is the fixed one of the growth steps (`NanoLDen.tabL`, `NanoLDen.thmsP`, `NanoLDen.eqs`);
-* the program part: each head's def record is in the stream with its declared Π type and is scoped (`headSc`);
-  each equation's theorem record is in the stream with exactly `Thm.stmt` as its type; every equation passes the
-  engine's `Thm.ok` at fuel `K`.
-`GenOkC` is evaluated by `#eval` on the parsed stream (it is not kernel-reduced: DENOTES_GENERAL §4, risk 1). -/
+/- Bridge.Gen.Check: stream-check helpers for the generator.
+* `hasDefn` / `hasThm`: a head's def record is in the stream with its declared Π type; an equation's theorem record
+  is in the stream with exactly `Thm.stmt` as its type. With `of_hasDefn`, `of_hasThm`, `lookup_sem`, these are what
+  `Gen/Frag.lean` (`GenOkF`) and `Close/` use from this file.
+* `GenOkC` / `GenOkS` / `GenOkP` with `preOk`, `genTab`, `genThms`, `preThms`, `progNames`: a stream check over the
+  growth steps' prelude (`NanoLDen.tabL`, `NanoLDen.thmsP`, `NanoLDen.eqs`). Nothing outside this file uses them.
+Such checks are evaluated by `#eval` on the parsed stream (not kernel-reduced: DENOTES_GENERAL §4, risk 1). -/
 import Bridge.Real.NanoLetDen
 import Bridge.Real.NanoDen
 import Bridge.Real.NatPin

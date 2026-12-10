@@ -1,5 +1,5 @@
 /- lean-4.34 (Lean 4.34.1): the axioms of the machine-independent and ARM top theorems (the RISC-V instances need the
-RISC-V Sail model, which is not built on this branch; see Testing/notes/BRANCHES.md).
+RISC-V Sail model). Written for the lean-4.34 branch (Testing/notes/archive/BRANCHES.md); not run by any gate now.
 usage: lake build Chain434 && lake env lean Testing/scripts/axioms434.lean -/
 import Nano.Main.TopOn
 import Nano.Main.ArmTop

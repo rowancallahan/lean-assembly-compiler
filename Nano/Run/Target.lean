@@ -1,5 +1,5 @@
-/- The machine adapter (the "few small adapters" design, Testing/notes/NANO_V2_ARM.md §0-adapter): everything from a J
-run to the owner's `CompileCorrect`/`CompileRuns` is proved ONCE over a `JTarget`.  A target supplies only
+/- The machine adapter (the "few small adapters" design, Testing/notes/archive/NANO_V2_ARM.md §0-adapter): everything
+from a J run to the owner's `CompileCorrect`/`CompileRuns` is proved ONCE over a `JTarget`.  A target supplies only
 * its machine (`M : Machine`, Spec/Top: states, step, observe, configured, calling convention, RAM window),
 * its machine words (`blockLen` words per J instruction, `enc`),
 * its register locations (`reg`: J register ↦ machine register number; `scratch`: registers its blocks may clobber),
@@ -137,7 +137,7 @@ structure StepLaws : Prop where
   srli : ∀ rd rs sh, T.StepAt (.srli rd rs sh)
   bne : ∀ a b off, T.StepAt (.bne a b off)
   sb : ∀ rs2 rs1 off, T.StepAt (.sb rs2 rs1 off)
-  /-- the signed branch (A2'); a target whose `lay` rejects it proves this vacuously -/
+  /-- the signed branch (A2'), Gen's `blt a, b, +2`; proved in `rvSteps` (RvTarget.lean) and `armSteps` (ArmTarget.lean) -/
   blt : ∀ a b off, T.StepAt (.blt a b off)
 
 /-- one safe J step is a machine run: the dispatch over the instruction at `pc`, once for every target -/
