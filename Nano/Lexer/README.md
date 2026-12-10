@@ -9,12 +9,15 @@
 | `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the `match` desugar stage `t10` |
 | `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `Lexes` then `ds`): the SPECIFICATION of the desugaring (trusted; used by `pOf`) |
 | `DsSound.lean`, `DsTok.lean` | `t10` sound for `ds`; desugared tokens stay well formed |
+| `LaySpec.lean`, `Lay.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk` and C's check `l10` |
+| `LaySound1.lean` … `LaySound3.lean`, `LaySound.lean` | `l10_eq : C.l10 x = bv (LaySpec.layOk x)`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
 
 Where it sits: first two stages of `mC x = g41 x (o41 (y16 (t10 (s10 x))))`; `Main/Sem` uses `s10_sound` + `MainTokWF`.
 Decisions: the spec is a relation, one token per `step` (not a second lexer), so soundness is the only direction needed;
 keyword/operator tag facts (`op_tags`, `kw_tags`, `and255'`) are closed by `decide` over the tables.
 Guarantee: soundness only (no completeness: an input the lexer rejects, `s10 x = []`, is simply outside the theorem).
 Check: `lake build Nano.Lexer.MainTokWF`. Limit: inputs shorter than 2^32 bytes.
+Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 
 Trivia (syntax-1, Testing/notes/archive/SYNTAX_EXP.md "Reject rules"): dash-dash lines; nested block comments; doc comments with
 Lean's whitespace skip after the opener (`docWs`); `@[inline|reducible, …]` (`attrEnd`); `private`; each modifier only
