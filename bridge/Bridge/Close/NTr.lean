@@ -626,6 +626,9 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
             exact .app (.app (.app (.app (.app dC dAV) dBV) dMo) dv) dFo
         · simp at hok
       · simp at hok
+termination_by e => e
+decreasing_by   -- explicit: the default `decreasing_tactic` took ~1 s per recursive call here (25 calls)
+  all_goals (subst_vars; simp only [X.app.sizeOf_spec, X.lt.sizeOf_spec, X.lam.sizeOf_spec]; omega)
 
 /-- **the normalizer is sound for the original terms** -/
 theorem ntr {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}

@@ -295,6 +295,80 @@ theorem pCallDef_ne_bot {f cx n ts nx r} (h : pCallDef f cx n ts nx = some r) : 
     · obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h; simp
     · simp at h
 
+/- the successor step of `nobot`, one lemma per parser function: separate theorems elaborate in parallel (as one proof
+the three large cases ran one after the other, ~4 s each) -/
+theorem nobot_E {f : Nat}
+    (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
+    (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
+    (iP : ∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot)
+    (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
+    ∀ cx ts nx r, pExpr (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
+  intro cx ts nx r h
+  rw [pExpr.eq_def] at h
+  (repeat' split at h) <;> (try simp_all [-Prod.forall])
+  all_goals (repeat' (first
+    | (split at h <;> (try (simp at h; done)))
+    | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
+    | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
+  all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
+  all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
+  all_goals (try simp only)
+  all_goals (first
+    | simp
+    | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
+    | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
+    | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
+    | exact pCallDef_ne_bot h
+    | (subst h; simp))
+
+theorem nobot_P {f : Nat}
+    (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
+    (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
+    (iP : ∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot)
+    (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
+    ∀ cx ts nx r, pApp (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
+  intro cx ts nx r h
+  rw [pApp.eq_def] at h
+  (repeat' split at h) <;> (try simp_all [-Prod.forall])
+  all_goals (repeat' (first
+    | (split at h <;> (try (simp at h; done)))
+    | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
+    | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
+  all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
+  all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
+  all_goals (try simp only)
+  all_goals (first
+    | simp
+    | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
+    | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
+    | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
+    | exact pCallDef_ne_bot h
+    | (subst h; simp))
+
+theorem nobot_A {f : Nat}
+    (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
+    (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
+    (iP : ∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot)
+    (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
+    ∀ cx ts nx r, pAtom (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
+  intro cx ts nx r h
+  rw [pAtom.eq_def] at h
+  (repeat' split at h) <;> (try simp_all [-Prod.forall])
+  all_goals (repeat' (first
+    | (split at h <;> (try (simp at h; done)))
+    | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
+    | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
+  all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
+  all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
+  all_goals (try simp only)
+  all_goals (first
+    | simp
+    | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
+    | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
+    | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
+    | exact pCallDef_ne_bot h
+    | (subst h; simp))
+
 /-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag) -/
 theorem nobot : ∀ f, (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
     (∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot) ∧
@@ -305,63 +379,12 @@ theorem nobot : ∀ f, (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.
   | zero => refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pApp, pAtom]
   | succ f ih =>
     obtain ⟨iE, iB, iP, iA⟩ := ih
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro cx ts nx r h
-      rw [pExpr.eq_def] at h
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat' (first
-        | (split at h <;> (try (simp at h; done)))
-        | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-        | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-      all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-      all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-      all_goals (try simp only)
-      all_goals (first
-        | simp
-        | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-        | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-        | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
-        | exact pCallDef_ne_bot h
-        | (subst h; simp))
-    · intro cx m ts nx r h
-      rw [pBin.eq_def] at h
-      simp only at h
-      obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
-      exact pLoop_ne_bot _ _ _ _ _ _ _ _ h (iP _ _ _ _ hx)
-    · intro cx ts nx r h
-      rw [pApp.eq_def] at h
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat' (first
-        | (split at h <;> (try (simp at h; done)))
-        | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-        | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-      all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-      all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-      all_goals (try simp only)
-      all_goals (first
-        | simp
-        | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-        | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-        | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
-        | exact pCallDef_ne_bot h
-        | (subst h; simp))
-    · intro cx ts nx r h
-      rw [pAtom.eq_def] at h
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat' (first
-        | (split at h <;> (try (simp at h; done)))
-        | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-        | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-      all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-      all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-      all_goals (try simp only)
-      all_goals (first
-        | simp
-        | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-        | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-        | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
-        | exact pCallDef_ne_bot h
-        | (subst h; simp))
+    refine ⟨nobot_E iE iB iP iA, ?_, nobot_P iE iB iP iA, nobot_A iE iB iP iA⟩
+    intro cx m ts nx r h
+    rw [pBin.eq_def] at h
+    simp only at h
+    obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
+    exact pLoop_ne_bot _ _ _ _ _ _ _ _ h (iP _ _ _ _ hx)
 
 
 /-! ## G5: the tail parse exists whenever the non-tail parse does (and no tail-spine self-call is empty) -/
