@@ -65,12 +65,12 @@ theorem case_bin {ph : List (Name × Head)} {d : Name} {p : Nat} {Γ : List Sh} 
   (try obtain ⟨rfl, rfl⟩ := hn) <;>
   (rw [N_spine (by decide) _ _ rfl]
    refine inf_apps (h := _) rfl rfl ?_ rfl
+   refine chk_consE (.of (k := 10) rfl) rfl ?_
+   refine chk_consE (.of (k := 10) rfl) rfl ?_
    refine chk_consB (.of (k := 10) rfl) rfl ?_
-   refine chk_consB (.of (k := 10) rfl) rfl ?_
-   refine chk_consB (.of (k := 10) rfl) rfl ?_
-   refine chk_consB (.of (k := 10) rfl) rfl ?_
-   refine chk_consB ha rfl ?_
-   refine chk_consB hb rfl ?_
+   refine chk_consE (.of (k := 10) rfl) rfl ?_
+   refine chk_consE ha rfl ?_
+   refine chk_consE hb rfl ?_
    exact chk_nil)
 
 end Bridge.Gen.InferN
