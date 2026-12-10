@@ -62,7 +62,7 @@ scratch version of the `movk` fact checks in 1.5 s with 68 MB.
 * `Testing/scripts/main_checks.sh`, `s_arm` only: `ARM_HEAVY` default is now `Nano.SelfHost.Cert.Defs54 Nano.Expr.SelfSrc`
   (was `Blocks.A64DM Blocks.A64DMN`). For each: its imports with the normal pool, then the module alone with
   `ARM_HEAVY_THREADS` (default 2). `ARM_JOBS` default 4 (was 2). `A64DM_THREADS` is gone. Same targets, same checks.
-* Line delta vs e7322201: 2 files, +15 −7 (plus this note).
+* Line delta vs e7322201: `Enc.lean` +3 −1, `main_checks.sh` +16 −6 (plus this note).
 
 ## Why the peak is still 12.8 GB, and a warning
 
@@ -86,3 +86,27 @@ scratch version of the `movk` fact checks in 1.5 s with 68 MB.
    seven `show`/`refine` steps at ~3.3 s each). Splitting `F_alu` per op or sharing `mask32` facts would save seconds, not minutes.
 6. The other inline `apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega` field proofs (branch
    offsets in A64DM / A64DMN) are cheap today; if a new encoding with a wide middle field gets slow, use `fld`.
+
+## Gate
+
+`LEAN_NUM_THREADS=2 ARM=1 ROOT=1 Testing/scripts/main_checks.sh`: exit 0, no FAIL. Threads capped at 2 for the root
+build (see warning above). The `arm` time here is warm (Main/.lake already built by the cold run above: 1681 s).
+
+| step | result | s |
+|---|---|---|
+| generated | PASS | 0 |
+| joint | PASS | 2 |
+| leanchecker | PASS | 966 |
+| nocap | PASS | 1 |
+| bridge | PASS | 410 |
+| close_e2e | PASS | 29 |
+| arm | PASS | 611 (warm) |
+| x86 | SKIP (X86=1 not set) | |
+| root | PASS | 2681 |
+| selfhost | PASS | 105 |
+| fuzz_lean | PASS | 160 |
+| fuzz_qemu | PASS | 50 |
+| fuzz_j | PASS | 28 |
+| mathlib | PASS | 129 |
+| leanc | PASS | 318 |
+| nk_lean | SKIP (not in this tree) | |
