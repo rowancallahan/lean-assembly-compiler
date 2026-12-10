@@ -89,6 +89,13 @@ theorem chk_consB {ps : List Name} {us : List Level} {T : Expr} {Ts : List Expr}
   refine ⟨?_, h2 j (by omega)⟩
   rw [h1 j (by omega)]; exact hT
 
+/-- the argument check with the type given as an equation: `rfl` is then a defeq check, where the Bool form
+`chk_consB` has the elaborator evaluate `DecidableEq Expr` (seconds on a class-method instance type) -/
+theorem chk_consE {ps : List Name} {us : List Level} {T : Expr} {Ts : List Expr} {a : Expr} {as done : List Expr}
+    {Ta : Expr} (ha : Inf tab eqs Γ a Ta) (hT : Ta = substB done (inst ps us T))
+    (hr : Chk tab eqs Γ ps us Ts as (a :: done)) : Chk tab eqs Γ ps us (T :: Ts) (a :: as) done :=
+  chk_consB ha (by rw [hT, beq_self_eq_true, Bool.true_or]) hr
+
 theorem spine_appsG : ∀ (bs : List Expr) (g : Expr),
     Engine.spine (Engine.apps g bs) = ((Engine.spine g).1, (Engine.spine g).2 ++ bs)
   | [], g => by simp [Engine.apps]
