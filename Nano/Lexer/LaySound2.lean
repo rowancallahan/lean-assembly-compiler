@@ -177,8 +177,7 @@ theorem l6_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (hl : h.
       · intro n
         rw [wd_bset n m (by simp [len_bset, j3]; omega), j3, wd_bset n c.toUInt64 (by simp [len_bset, j2]; omega), j2,
           wd_bset n k.toUInt64 (by simp [len_bset, j1]; omega), j1, wd_bset n d.toUInt64 (by rw [j0]; omega), j0]
-        repeat' split
-        all_goals first | rfl | omega
+        grind
       · simp [len_bset]; omega
     · next a =>
       have ja : h.length ≤ 9 + 4 * s.ps.length := by rw [ult, j0] at a; simp [bsize] at a; omega
@@ -186,15 +185,13 @@ theorem l6_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (hl : h.
       apply key
       · intro n
         simp only [wd_push, len_push]
-        repeat' split
-        all_goals first | rfl | omega
+        grind
       · simp [len_push]; omega
   intro g W hgl
   have h8 : (8 : UInt64).toNat < g.length := by simp; omega
   have Wg : ∀ n, n < 9 → wd (bset g 8 (s.ps.length.toUInt64 + 1)) n = if n = 8 then s.ps.length.toUInt64 + 1 else wd h n := by
     intro n hn; rw [wd_bset n _ h8, W n]; simp only [UInt64.reduceToNat]
-    repeat' split
-    all_goals first | rfl | omega
+    grind
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [Wg 0 (by omega)]; exact E.col
   · rw [Wg 1 (by omega)]; exact E.bol
@@ -210,8 +207,7 @@ theorem l6_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (hl : h.
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · apply EncP_frame s.ps h _ E.ps
       intro n h1 h2; rw [wd_bset n _ h8, if_neg (n8 n h1), W n]
-      repeat' split
-      all_goals first | rfl | omega
+      grind
     · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_pos rfl]
     · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_neg (by omega), if_pos rfl]
     · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_neg (by omega), if_neg (by omega), if_pos rfl]
@@ -356,8 +352,7 @@ theorem l13_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (arg te
     cases s.ok <;> cases rhs s <;> cases arg <;> cases r1 s <;> cases s.adj <;> rfl
   unfold l13; simp only [v]
   apply Enc_of (s' := tok s arg te c) E rfl (by simp [len_bset])
-  · intro n hn; slots
-    all_goals first | rfl | omega
+  · intro n hn; simp only [wd_bset', len_bset, UInt64.reduceToNat]; grind
   all_goals simp only [tok]; slots
   all_goals first | rfl | omega | assumption | (cases te <;> simp_all <;> rfl)
 
@@ -399,8 +394,7 @@ theorem l16_eq {h : Buf} {s : St} (E : Enc h s) (k c : Nat) : Enc (l16 h k.toUIn
   have e6 := E.depth; have e7 := E.ok; have e8 := E.sp
   unfold l16
   apply Enc_of (s' := opTok s k c) E rfl (by simp [len_bset])
-  · intro n hn; slots
-    all_goals first | rfl | omega
+  · intro n hn; simp only [wd_bset', len_bset, UInt64.reduceToNat]; grind
   all_goals simp only [opTok]; slots
   all_goals first | rfl | omega | assumption
 
