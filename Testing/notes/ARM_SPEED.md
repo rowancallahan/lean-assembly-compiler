@@ -62,7 +62,7 @@ scratch version of the `movk` fact checks in 1.5 s with 68 MB.
 * `Testing/scripts/main_checks.sh`, `s_arm` only: `ARM_HEAVY` default is now `Nano.SelfHost.Cert.Defs54 Nano.Expr.SelfSrc`
   (was `Blocks.A64DM Blocks.A64DMN`). For each: its imports with the normal pool, then the module alone with
   `ARM_HEAVY_THREADS` (default 2). `ARM_JOBS` default 4 (was 2). `A64DM_THREADS` is gone. Same targets, same checks.
-* Line delta vs e7322201: `Enc.lean` +3 −1, `main_checks.sh` +16 −6 (plus this note).
+* Line delta vs e7322201: `Enc.lean` +3 −1, `main_checks.sh` +12 −6 (plus this note).
 
 ## Why the peak is still 12.8 GB, and a warning
 
