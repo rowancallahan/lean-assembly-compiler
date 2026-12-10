@@ -24,8 +24,12 @@ P += [" @ @ @ @ c Nat.casesOn.{1} \\ c Nat", " \\ c Nat", " #", " n", " ", "R\n"
 P += [" @ @ @ c Eq.{1} c Bool" + BEQN, " c Bool.true @ @ c instDecidableEqBool" + BEQN,
       " @ @ @ @ c LT.lt.{0} c Nat c instLTNat", " @ @ c Nat.decLt"]
 # phrases E writes as ` !<id>` (S-compact; expand.py restores S): the long fixed ones
+# operators 8..10 (`^^^`, `/`, `%`; OpTab rows), appended so that no earlier id moves: E writes 44 + op for them
+OPS2 = [("HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64"), ("HDiv.hDiv", "instHDiv", "instDivUInt64"),
+        ("HMod.hMod", "instHMod", "instModUInt64")]
+P += [f" @ @ @ @ @ @ c {f}.{{0,0,0}} c UInt64 c UInt64 c UInt64 @ @ c {i}.{{0}} c UInt64 c {j}" for f, i, j in OPS2]
 ABBREV = [i for i in range(len(P)) if 11 < i < 32 or i in (9, 11, 41) or 47 < i]
-assert len(P) == 52 and P[22] == " @ @ @ @ @ c ite.{1}" and P[41].startswith(" @ @ @ @ c Nat.casesOn") and P[32] == " c len'"
+assert len(P) == 55 and P[22] == " @ @ @ @ @ c ite.{1}" and P[41].startswith(" @ @ @ @ c Nat.casesOn") and P[32] == " c len'"
 def words(s):
     b = s.encode(); w = [int.from_bytes(b[i:i+8], 'little') for i in range(0, len(b), 8)]
     if len(b) % 8 == 0: w.append(0)

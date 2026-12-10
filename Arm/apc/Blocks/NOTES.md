@@ -63,7 +63,8 @@ DeepMind premise into the Sail one; alignment must come from the block invariant
 
 ## Block correctness (`Frame.lean`, `Block.lean`, `K*.lean`)
 
-`ArmBlockDefs.lean` = verbatim copy of ArmBlock's definitions (`check_copy.sh`). `RelD C D K (pc, s) t` = ArmBlock's
+`ArmBlockDefs.lean` = ArmBlock's definitions (started as a copy of the draft `Testing/nano/v2self/arm/ArmBlock.lean`,
+since diverged: `aluC` through OpTab, `.blt` arms; the maintained file). `RelD C D K (pc, s) t` = ArmBlock's
 `RelA` on DeepMind's state (`abs` for registers, `Memory.canExec`/`read32` for code, `canRead`/`canWrite`/`read8` for
 the cells of `D`; x16/x17/NZCV free; x18..x29 and sp kept). `blk_<kind>`: `C[pc]? = some j`, `validJ`, `RelD` at
 `(pc, s)` ⟹ `Reach t (RelD … (J's next state))` in ≤ 4 DeepMind steps.
