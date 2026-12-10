@@ -85,8 +85,8 @@ Other running code: the Expr emitter E and decoder D in nano (`Nano/Expr/Emit.le
 back end (`Nano/Base/V2/{Lang,Gen}.lean`); the trusted bootstrap prelude (`Testing/nano/v2self/boot/BootPrelude.lean`);
 C as one file (`Testing/nano/v2self/self_S.lean`, generated) and its binaries (`Testing/nano/v2self/B2.bin`,
 `native_arm/GA_arm.bin`); the runtime shim and runner (`Testing/nano/v2self/run/`: `nanorun.c`, `shim/` with `shim_rv.c`, `shim_arm.c`, `shim_x86.c`); the operator and comparison tables `Nano/Base/OpTab.lean`, `CmpTab.lean` (spec: read by `Sem` (`Nano/Main/SemCore.lean` `binop`, `ev`), by `emitXs` (`Nano/Expr/ExprSpec.lean`) and by the back-end proofs; the parser spec `ParSpec.opInfo` is its own literal table, proved to agree with it by `MainTyP.opInfo_tab`; C's `Gen` emits its own encodings).
-Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generators, fuzzers, cross checks: 74 of the
-123 Python/shell files; 10,777 lines of scripts in all).
+Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generators, fuzzers, cross checks: 81 of the
+171 Python/shell files; 11,821 lines of scripts in all; `git ls-files '*.py' '*.sh'`, 2026-12-10).
 
 | kind | files | lines |
 |---|--:|--:|
@@ -96,6 +96,10 @@ Scripts: `Testing/scripts/` (gates), `Testing/nano/v2self/**` (fixpoint, generat
 | generated | 195 | 18,916 |
 | test | 167 | 12,891 |
 | total (Lean) | 1,047 | 189,966 |
+
+The table is the count at green @ afd07e0a (2026-12-10); the per-kind split was not re-measured. Total now
+(`git ls-files '*.lean'`, keep_round1_fixdocs): 1,051 files, 190,155 lines (Nano 582 / 123,442, bridge 219 / 43,063,
+Testing 191 / 16,941, Arm 40 / 4,849, Spec 14 / 1,208, Main 5 / 652).
 
 ## Build and check
 

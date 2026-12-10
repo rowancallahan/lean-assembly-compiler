@@ -14,7 +14,7 @@ Kinds: **code** (runs / gets compiled), **spec** (reference definitions the stat
 | `Ownership/` | linearity check (`o41`) | `Own.lean` | `OwnSpec.lean` | proof (OwnP*, OwnStage, OwnWF) |
 | `Codegen/` | AST → words (`g41`); native ARM (`GenArm`); J→AArch64 translator `e64` (`JArm`, `JArmTop`; proved in the native ARM release theorem) | `Gen.lean`, `GenArm.lean`, `JArm.lean`, `JArmTop.lean` | — | proof (GenTop, GenRef, GenWidth, …) |
 | `Expr/` | the Expr side channel: `emitXs`, `Ev`, `NoCap`; nano programs E (emitter) and D (decoder) | `Emit.lean`, `Dec.lean` | `ExprSpec.lean`, `Eval.lean`, `DecSpec.lean`, `Entry.lean`, `EntrySrc.lean` | generated (`CData`, `LeanC`, `EmitStr`, `DecStr`); proof (`Correct`, `Chk`, `EvalEmit`, …) |
-| `Run/` | Gen's code on the abstract machine J; RISC-V / ARM targets (x86-64 is outside Nano: `Testing/x86/`); capacity, work bound; releasing prims (`Rel`, `EVSRel*`) | — | — | proof (131 files; `Run/README.md`) |
+| `Run/` | Gen's code on the abstract machine J; RISC-V / ARM targets (x86-64 is outside Nano: `Testing/x86/`); capacity, work bound; releasing prims (`Rel`, `EVSRel*`) | — | — | proof, 131 files; 13 of them define the work bound `Msp` behind `memoryNeeded` and are therefore read with the statement (`Run/README.md`, "Files inside the statement") |
 | `SelfHost/` | C's own text: certificate, source link, bridge lemmas | — | — | generated (`Cert/` except Rules/Tac/Asm/OutSpec, `SrcLink/` except SrcLink.lean, `CertArm/Src.lean`); proof (`Bridge/`, Cert Rules/Tac/Asm/OutSpec) |
 | `Main/` | prelude, chaining, `Sem`, top theorems, `REVIEW.lean` | `Prelude.lean`, `Chain.lean` | `SemCore.lean` (`Sem`, `κC`), `Compile.lean` (`pOf`, `compileC`) | proof (`TopOn`, `RvTop`, `SelfC`, …); `REVIEW.lean` lists the theorems |
 | `Tests/` | non-vacuity witnesses, `#guard` checks | — | — | test |
@@ -29,6 +29,9 @@ Kinds: **code** (runs / gets compiled), **spec** (reference definitions the stat
 | generated | 195 | 18,916 |
 | test | 10 | 1,165 |
 | total | 578 | 122,412 |
+
+The table is an older count; the per-kind split was not re-measured. Total now (`git ls-files 'Nano/*.lean'`,
+2026-12-10): 582 files, 123,442 lines.
 
 Module = path (`Nano.Parser.ParInv`); namespaces are older than the layout (`NanoMain`, `ParSpec`, `Templates`, `Cert`,
 `SrcGen`, …). Generated files (Cert, SrcLink, CertArm/Src, Expr/{CData,LeanC,EmitStr,DecStr}): never hand-edit;

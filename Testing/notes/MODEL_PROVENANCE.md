@@ -12,7 +12,7 @@ Three models are live. None is vendored; each is a checkout next to the repo (`.
 
 Not live: Sail ARM (§2; model, generator and proofs removed from the tree 2026-12-04, Testing/notes/ARCHIVE.md); the
 Lean 4.29 Sail RISC-V model (§1) and the 4.34 regeneration (§4). §1, §2 and §4 are kept as the record of those
-models. Paths they cite that are no longer in the tree: `Testing/notes/BRANCHES.md` (now `archive/BRANCHES.md`),
+models. Paths they cite that are no longer in the tree: `Testing/notes/archive/BRANCHES.md` (now `archive/BRANCHES.md`),
 `Testing/scripts/expected-axioms.txt`, `Arm/gen/*`, `Arm/model/*`, `Arm/proofs/*`, `Arm/apc/check.sh`,
 `Testing/riscv/gen/patch_434.sh`.
 
@@ -52,11 +52,11 @@ Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_F
   (2026-08-20 06:16 UTC, branch `main`).
   * Shown by `git -C ../deps/sail-riscv-lean log -1` and `git remote -v`. The working tree has no local changes
     (`git status --short` is empty).
-  * Used unmodified on `nano-v2-src` and `main`. `Testing/notes/BRANCHES.md` says so; `rv434-experiment` is the only
+  * Used unmodified on `nano-v2-src` and `main`. `Testing/notes/archive/BRANCHES.md` says so; `rv434-experiment` is the only
     branch with hand edits, and it is untrusted.
 * **How this repo reaches it:** `lakefile.toml` has `[[require]] name = "Lean_RV64D", path = "../deps/sail-riscv-lean"`
   (a path dependency, so `lake-manifest.json` records no commit for it). The checkout comes from the
-  `origin/build-cache` branch (`sail-riscv-lean.tar.zst`; restore steps in `Testing/notes/BUILD_PROFILE.md` and
+  `origin/build-cache` branch (`sail-riscv-lean.tar.zst`; restore steps in `Testing/notes/archive/BUILD_PROFILE.md` and
   `BUILD_CACHE_TEST.md`).
 * **Release:** none. `git ls-remote --tags` on the repo shows no tags. Commit 51c635c is a daily bot commit
   (`.github/workflows/update-sail-build.yml`, `cron: "0 6 * * *"`).
@@ -130,7 +130,7 @@ Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_F
   * **Byte-identical regeneration has not been verified** (DIFFS.md, "Not yet verified"). `regen.sh` now prints
     `model_hash.sh $OUT` to compare with this value, and `Testing/scripts/bigbox` step 2 compares file by file.
 * **Partition step:** `Arm/gen/partition.py`, called at the end of `regen.sh`, writes `$OUT-part`. Details in
-  `Testing/notes/ARM_FAST.md` §9.
+  `Testing/notes/archive/ARM_FAST.md` §9.
   * It moves declarations verbatim into a core layer `Armv9Core.{V8Base,Instrs64,Fetch,Interrupts,Devices}` (the
     closure of the model names used by `Arm/proofs`) plus the rest. Large rests are cut into `Armv9.M.Pnn` parts.
     Names and namespaces are unchanged.
@@ -140,7 +140,7 @@ Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_F
   * **Not run:** the (name, type hash, value hash) diff of the partitioned build against an unpartitioned build
     (`dump_hashes.lean` + `dump_summary.py`). No complete unpartitioned build exists, because SysregsAutogen runs out
     of memory. The partitioned dump is ready: 45,241 constants, sha256 `76a23330…` (ARM_FAST.md §9).
-* **Built copy:** `/home/user/armv9-lean`, a built copy of `Arm/model` (`Testing/notes/AGENT_OVERVIEW.md`).
+* **Built copy:** `/home/user/armv9-lean`, a built copy of `Arm/model` (`Testing/notes/archive/AGENT_OVERVIEW.md`).
   * Agents must not rebuild it (AGENT_OVERVIEW.md, Rules).
   * It is not in every container. It is absent from this one, so `Arm/proofs` and the `Arm/apc` bridges cannot be
     checked here.

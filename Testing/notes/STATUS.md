@@ -63,6 +63,8 @@ main line): handwritten proof 114,899, handwritten code 18,716, comments/blank/o
 11,573. Required headline closures (Joint, JointLean, JointCloseDM, REVIEW): 843 modules, 168,496 lines.
 Recount 2026-12-10 (green @ afd07e0a; `git ls-files '*.lean'`, kinds as in the READMEs' tables, generated = `generated.py` outputs under Nano/): 189,966 Lean lines in 1,047 files: code 20 files / 6,884, spec 31 / 4,523, proof 634 / 146,752, generated 195 / 18,916, test 167 / 12,891 (includes the x86 proofs and the proposed Spec file; the earlier buckets above used other rules, so compare only the total, which grew by 639 lines).
 
+Recount 2026-12-10 (keep_round1_fixdocs; `git ls-files '*.lean'`): 190,155 Lean lines in 1,051 files; per-kind split not re-measured.
+
 ## Removed pieces
 ARCHIVE.md: one row per removed piece, with the last commit that contains it (full sha) and a recovery command (owner: no git tags).
 
