@@ -96,14 +96,20 @@ s_close_e2e() {
 }
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
-  # Memory: the unthrottled parallel build was OOM-killed (exit 137) on S5 (15 GB): Blocks.A64DM, then Blocks.A64DMN
-  # (~10 GB as one Lean process). The heavy modules are built first, one at a time (ARM_HEAVY), then the rest with a
-  # small worker pool. Lake has no -j: LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads.
+  # Memory (Testing/notes/ARM_SPEED.md): two modules of the closure need ~12 GB each as one Lean process
+  # (Nano.SelfHost.Cert.Defs54, Nano.Expr.SelfSrc; more with more threads: SelfSrc at 4 threads killed a 15 GB container).
+  # Each ARM_HEAVY module: first its imports with the normal pool, then the module alone with ARM_HEAVY_THREADS.
+  # Order matters: SelfSrc imports Cert.All, which contains Defs54. Everything else stays under ~5 GB per process.
+  # Blocks.A64DM / A64DMN are no longer heavy (~2 GB, 18 s / 9 s since the `immt` fix). Lake has no -j:
+  # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
-  local H=${ARM_HEAVY:-"Blocks.A64DM Blocks.A64DMN"} m
+  local H=${ARM_HEAVY:-"Nano.SelfHost.Cert.Defs54 Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
-    for m in $H; do LEAN_NUM_THREADS=${A64DM_THREADS:-2} $L build "$m"; done
-    LEAN_NUM_THREADS=${ARM_JOBS:-2} $L build JointCloseDM ApcSrc BlocksSrc
+    for m in $H; do
+      LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
+      LEAN_NUM_THREADS=${ARM_HEAVY_THREADS:-2} $L build "$m"
+    done
+    LEAN_NUM_THREADS=$J $L build JointCloseDM ApcSrc BlocksSrc
     $L env leanchecker --fresh JointCloseDM )
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build, leanchecker --fresh JointCloseDM: exit 0"
 }

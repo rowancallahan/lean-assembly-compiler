@@ -27,7 +27,9 @@ theorem fld (n i k : Nat) : ((wd n).extractLsb' i k).toNat = n % 2 ^ 32 / 2 ^ i 
 /-- a field equation `(wd n).extractLsb' i k).toNat = v` -/
 macro "fldt" : tactic => `(tactic| (rw [fld]; omega))
 /-- an immediate equation `((wd n).extractLsb' i k).setWidth 64 = BitVec.ofNat 64 v` -/
-macro "immt" : tactic => `(tactic| (apply BitVec.eq_of_toNat_eq; simp [Nat.shiftRight_eq_div_pow]; omega))
+-- by `rw`, not `simp [Nat.shiftRight_eq_div_pow]`: on a word with three fields (`movk`/`movn`/`movz` with `hw`) the kernel
+-- spent ~70 s and ~10 GB on the `simp` proof term (Testing/notes/ARM_SPEED.md)
+macro "immt" : tactic => `(tactic| (apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_setWidth, fld, BitVec.toNat_ofNat]; omega))
 
 open Lean in
 /-- the subterms `BitVec.toNat x` of `e` whose `x` mentions a `wd` word (candidates for `fldnorm`) -/
