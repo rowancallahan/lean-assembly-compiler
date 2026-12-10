@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sorryAx scan: every constant DEFINED in the given lake libraries' modules (default: the default targets, plus Chain434
+# sorryAx scan: every constant DEFINED in the given lake libraries' modules (default: the default targets
 # and Nano.Main.REVIEW) whose type or value reaches `sorryAx`, transitively through any constant (also outside the
 # libraries).  `#print axioms` checks only named theorems; this catches a module that admitted goals during error
 # recovery, an auxiliary definition, or a `decreasing_by` that fell back to `sorry`.  Also lists every `axiom`
@@ -16,7 +16,7 @@ import sys, tomllib, glob, os
 out, libs = sys.argv[1], sys.argv[2:]
 cfg = tomllib.load(open("lakefile.toml", "rb"))
 L = {l["name"]: l for l in cfg["lean_lib"]}
-libs = libs or cfg["defaultTargets"] + ["Chain434"]
+libs = libs or cfg["defaultTargets"]
 mods = {"Nano.Main.REVIEW"} if not sys.argv[2:] else set()
 files = {f[:-5].replace("/", "."): f for f in glob.glob("**/*.lean", recursive=True) if not f.startswith((".lake/", "Testing/", "Arm/"))}
 for n in libs:

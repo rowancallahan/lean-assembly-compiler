@@ -6,7 +6,7 @@ Gates, scripts and records; not proofs (nothing here is imported by a headline t
   fuzz, front end), `selfhost_gate.sh` (self-hosting: regeneration, RISC-V and ARM fixpoints, cross matrix),
   `review_axioms.sh` (+ `review_axioms.txt`, pinned axioms of the REVIEW theorems), `generated.py` (+ `generated.sha256`,
   committed generated files: generators, inputs, staleness check), `spec_check.sh` (Spec/ hash pin), `model_hash.sh`,
-  `sorry_scan.sh`, `deadcode.sh`, `lean_run.sh`, `subset_check.sh`, `stages/` (the 2026-11-20 reorganization tooling).
+  `sorry_scan.sh`, `deadcode.sh`, `lean_run.sh`, `subset_check.sh`, `archive/` (dead one-shot tooling: `stages/` of the 2026-11-20 reorganization, `reorg_move.py`, the Lean 4.34 `chain434_roots.py` / `axioms434.lean`).
 * `nano/v2self/`: the self-compile fixpoint (`boot/fixpoint.sh`: B1 → B2 = committed B2.bin, B3 = B2), C as one source
   file (`self_S.lean`), certificate and source-link generators (`cert/`, `srclink/`), native ARM (`native_arm/`),
   native x86-64 test (`native_x86/`), rv2arm (`arm/`), fuzzers (`fuzz/`), examples.
