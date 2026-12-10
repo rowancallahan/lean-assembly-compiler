@@ -50,7 +50,7 @@ No `TODO`, `FIXME`, `sorry`, `admit`, `axiom`, `native_decide`, `unsafe`, `parti
 | 8 | Lex2Sound.lean:2791 | One `example` (non-vacuity of `Lexes`). Not noise; no `#eval` / `#print` / `#check` anywhere in the folder. | None. |
 | 9 | Lex2Sound.lean (49), DsSound.lean (26), DsTok.lean (22) | `split at h` counts. FE_SPEED.md:27-29 identifies this as the main cost on long `if` chains. | `NanoMain.if_some` (already in MainTokWF) per FE_SPEED.md:216-217. |
 
-Imports: every import in the folder is used by name in the importing file, except that DsSpec.lean:10 imports
+Imports: not checked one by one (no build). One redundant import found: DsSpec.lean:10 imports
 `Nano.Main.Prelude`, which Lex2Spec.lean:17 (imported on the next line) already brings in. Harmless; drop when
 the owner next edits the spec.
 
