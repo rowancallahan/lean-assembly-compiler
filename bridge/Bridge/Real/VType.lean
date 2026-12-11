@@ -4,7 +4,7 @@
 program's def signatures; fuel `k` as in the engine's `infer`.  `ev_sh`: if `Ev P env e r` and `xsh` gives
 `s` at the env's shapes, the value's shape is `s` — so the static types the generator writes into the aux
 telescopes (`tr (shTy s)`) are the types of the run-time values' encodings.  The program-level hypotheses
-(`ProgSh`) are decidable per program (a Bool check inside `GenOk`). -/
+(`ProgSh`) are decidable per program (a Bool check inside `GenOkF`). -/
 import Bridge.Real.NanoTiny
 
 namespace Bridge.Real.VType

@@ -68,7 +68,7 @@ def putOne : Thm := ⟨nm "put_one", [], L1, LU8c, putC nilC oneC, consC (.app (
 def brLitN : Thm := ⟨nm "br_litN", [natC], L1, natC, ofNatNatC (.bvar 0), .bvar 0⟩
 def thms : List Thm := [mEq, putOne, brLitN]
 
-/-- the records the stream must hold (checked by `decide` on the parsed export in `Bridge.Main`) -/
+/-- the records the stream must hold (the hypothesis `hrec` below; no file here evaluates it) -/
 def recsOk (ds : Array Declaration) : Bool :=
   defHeads.all (fun p => ds.any fun | .defnDecl cv _ _ => cv == ⟨p.1, p.2.ps, piV p.2.Ts p.2.B⟩ | _ => false) &&
   thms.all (fun t => ds.any fun | .thmDecl cv _ => cv == ⟨t.n, [], t.stmt⟩ | _ => false)

@@ -1,10 +1,10 @@
-/- Nano/Parser/ParInv: groundwork for the parser-invariant proof (Astra 11): the entry of `y16` / `y13` and the task-machine framework.
-(1) layout facts; (2) the loading phase of `v99` (zeroed regions, token copy) proved: `v99 x b = fin x b (v97 N (v1 (entryHeap x) 60 0 0))`;
-(3) a decoded VIEW of the heap (cursor, task stack, operand stack, arena nodes) and `HeapRep` linking it to the cells;
-(4) `ParserSound` (the final theorem statement against `ParSpec`) and `Completes`, the property the per-task invariants must establish:
-   `Completes ts h` = whatever the task machine started at `h` finally ACCEPTS is `serialize p` for some `ParsesProgram ts p`.
-Entry: `Completes ts (v1 (entryHeap ts) 60 0 0)` implies `ParserSound ts`.  Every task step is a deterministic `v96`; `completes_step` reduces
-`Completes` at a state to `Completes` at its successor, so the remaining work is one lemma per task code relating the successor to ParSpec's grammar. -/
+/- Nano/Parser/ParInv: groundwork for the parser-invariant proof (Layer 3): the entry of `y16` / `y13` and the run of the task machine.
+(1) layout facts (`d1v` … `d11v`); (2) the loading phase of `v99` (zeroed regions, token copy), `v99_eq`: `v99 x b = fin x b (v97 N (v1 (entryHeap x) 60 0 0))`;
+(3) a decoded view of the heap: `Task` / `taskAt` (the task stack records) and `TokensAt` (the token region holds `ts`);
+(4) `ParserSound` (the final theorem statement against `ParSpec`): a non-empty output of `y16 ts` is `serialize p` for some `ParsesProgram ts p`;
+   `step` = one task step (pop the top task, run its handler `v96`); `v97_running` / `v97_stopped` unfold the run loop `v97`;
+(5) names and tables: `NameSeq`, `v85_name` (spelling compare), `Same`, `TabRep`, `v7_lookup` (binding lookup), `DefTabRep`.
+`ParserSound` is proved as `parserSound` in ParInvRun.lean, through `RepAPI` and `parserSound_of` (ParInvTop.lean). -/
 import Nano.Parser.Par1
 import Nano.Codegen.BufL
 import Nano.Parser.ParSpec

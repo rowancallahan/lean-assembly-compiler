@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvRep: Layer 3 (machine ↔ spec) representation relations that do not depend on the task `Frame`
-(see Testing/notes/NANO_V2_PARINV_DESIGN.md).  Box C owns this file; box D builds handler lemmas on it.
+(see Testing/notes/archive/NANO_V2_PARINV_DESIGN.md).  Box C owns this file; box D builds handler lemmas on it.
 * `TokAt h p toks`  : the token region from cursor `p` decodes to the spec tokens `toks` (numerals: 8 byte words, each < 256).
 * `RNRep h u n ids` / `KidsR h f ns ids` : the arena record u (8 words at d5 + 8u: tag, a, b, shape code, pending, first child, count,
   next) and its child chain represent box B's Layer-2 tree `n : ParRun.RN` EXACTLY; `ids` = the records read (u first).

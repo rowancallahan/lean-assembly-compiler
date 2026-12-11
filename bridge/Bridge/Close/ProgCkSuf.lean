@@ -1,4 +1,4 @@
-/- Bridge.Close.ProgCkSuf: `ProgCkE` reduced to its `allSuf` conjunct. For an `emitXs`-accepted program the other four
+/- Bridge.Close.ProgCkSuf: `ProgCkE` reduced to its `allSuf` conjunct. For an `emitXs`-accepted program the other three
 conjuncts hold at all large fuels (`ProgCkFacts.emitXs_progCk_facts_ev`), so `allSuf` at arbitrarily large fuels
 (`SufOften`) gives `ProgCkE` at some `K kf`. -/
 import Bridge.Close.ProgCkEmit

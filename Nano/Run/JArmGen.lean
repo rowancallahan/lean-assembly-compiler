@@ -1,5 +1,5 @@
 /- L8: `g42` (Gen's top function) is `g40` (the byte output) of `e70` (Gen's word buffer, `bnew` on reject), and
-`e70`'s buffer has fewer than 2^18 words (the argument of `gen_ok`, GenTop.lean, redone on `e70`). -/
+`e70`'s buffer has fewer than 2^18 words (the argument of `gen_ok`, Nano/Codegen/GenTop.lean, redone on `e70`). -/
 import Nano.Codegen.JArmTop
 import Nano.Codegen.GenTop
 namespace NanoMain

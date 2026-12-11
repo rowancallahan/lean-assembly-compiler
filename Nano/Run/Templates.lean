@@ -1,8 +1,8 @@
-/- Codegen templates beyond the expression leaves (Astra-11, Opus box): IF (value mode).  Fragments are specified by
-the value contract `PV`: with n words of stack room the code at [pc, pc+len) pushes ONE word `V s`, keeps s0 (x8),
-t5 (x30) and every cell at or above the old t6; `V` only depends on s0 and the cells at or above t6 (`stable`).
-The IF layout is Gen's (g36 visit + g37 items 3/4/5): A; B; pop2 (ld t1,0(t6); ld t0,8(t6); t6 += 16);
-beq/bltu t0,t1,+8; jal ELSE; T; jal END; ELSE: E; END. -/
+/- Slot and frame helpers for Gen's templates on J.  `slotOff` / `slotAddr`: a local slot's offset from s0 (x8) and
+its address; `Frame` / `FrameOK`: the frame holds an environment / is in range; `popSlot`, `popN` (pop w words into
+consecutive slots) with their runs `popSlot_run`, `popN_run`; `setSlots`; `At.sub`; `getD_app_l` / `getD_app_r`.
+The structures `PV`, `EV`, `EVw` are plain-`Star` value contracts with no user; the contracts in use are the safe-run
+ones of EVSDefs.lean.  There is no IF template here. -/
 import Nano.Run.Call
 
 namespace Templates

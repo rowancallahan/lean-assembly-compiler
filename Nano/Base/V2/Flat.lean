@@ -1,7 +1,7 @@
 import Nano.Base.V2.Sem
-/- nano v2 small backend, proof layer 3: the FLAT code `SC.flat` (Nano/V2/Gen.lean) on a pc-level machine.
+/- nano v2 small backend, proof layer 3: the FLAT code `SC.flat` (Nano/Base/V2/Gen.lean) on a pc-level machine.
 `pstep` executes the instruction at index `pc` of the code list (branches/jumps by their byte offsets); a big-step
-run of structured code (`SC.Ex`, Nano/V2/Sem.lean) is a pc-level run of its flattening: fall-through ends at
+run of structured code (`SC.Ex`, Nano/Base/V2/Sem.lean) is a pc-level run of its flattening: fall-through ends at
 `pos + len`, a jump ends at its label (loop head/exit, the abort stubs). -/
 namespace Nano.V2B
 

@@ -1,6 +1,6 @@
 /- **The top theorems for the native AArch64 compile** (`compileNative`: C's front end, then `C.a31`, GenArm), GENERIC
-over any machine `M` with the A64 steps `A64SemN M X W` (DeepMind: Arm/apc `Blocks/ArmDMNTop.lean`; Sail: only
-`a64SailN` is missing), given the bundle `NativeTemplatesOK M X W` of what is not proved yet:
+over any machine `M` with the A64 steps `A64SemN M X W` (DeepMind: Arm/apc/Blocks/ArmDMNTop.lean), given the bundle
+`NativeTemplatesOK M X W`, a PREMISE of this route (no proof of it in the tree; the proved route is NativeRelease.lean):
 * `V`: the image relation (GenArm's image of a J program);
 * `laws : NatLawsOK M X W V` (Run/NatTarget.lean): the image facts and the machine facts (segment law, from the
   per-template runs of Run/ArmNatTm.lean);

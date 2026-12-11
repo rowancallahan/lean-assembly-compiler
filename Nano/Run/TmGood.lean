@@ -1,5 +1,5 @@
 /- Machine bridge (Opus box E): every template instruction is `GoodX` (registers < 32, immediates in range), so
-Gen's words for the defs are the Sail layer's words (`encG_encJX`).  Needs the slot bounds (ScV, nl < 251, p ≤ nl)
+Gen's words for the defs are the RISC-V encoder's words (`encG_encJX`).  Needs the slot bounds (ScV, nl < 251, p ≤ nl)
 and the BIN op range (Gen checks it in CG; here a hypothesis `OpV`). -/
 import Nano.Run.SimXB
 import Nano.Run.NoW
@@ -216,7 +216,7 @@ theorem defsJ_good (P : PC) (ds : List DefA) (N : Nat) (hok : ∀ k, k < N → (
     obtain ⟨h1, h2, h3, h4, h5⟩ := hok k (by omega)
     exact GL.app (defT_good _ _ _ _ h1 h2 h3 h4 h5) (defsJ_good P ds N hok (k + 1) n (by omega))
 
-/-- Gen's words for a GoodX program are the Sail layer's words -/
+/-- Gen's words for a GoodX program are the RISC-V encoder's words (`SimW.encJX`) -/
 theorem words_encJX {C : List J} (h : GL C) : (C.map encG).map UInt64.toNat = C.map SimW.encJX := by
   rw [List.map_map]; apply List.map_congr_left; intro i hi; exact encG_encJX i (h i hi)
 

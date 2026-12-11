@@ -1,5 +1,5 @@
 /- Bridge.Gen.ShapeB (GEN-FACTS): every def `emitXs` accepts has the emitter's shape (`shapeB`, ALT-A's per-def
-Bool, copied verbatim here so that `Close.shapeB e = ShapeB.shapeB e` is `rfl` once both are merged):
+Bool; `Close/Gen.lean` has its own copy `Close.shapeB`, and no lemma relates the two):
 `ty = ∀ shTy ps, shTy res`, `val = λ shTy ps, b`, and a fuel loop's head is `Nat.casesOn.{1} (λ _. shTy res) …`. -/
 import Bridge.Gen.XshProg
 import Bridge.Gen.ProgAll

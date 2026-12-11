@@ -1,4 +1,4 @@
-/- OWNER REVIEW FILE: what to read and what to trust.  No new proofs.  Notes: Testing/notes/NANO_V2_REVIEW.md.
+/- OWNER REVIEW FILE: what to read and what to trust.  No new proofs.  Notes: Testing/notes/archive/NANO_V2_REVIEW.md.
 Build: `lake build Nano.Main.REVIEW`.  The #print axioms output is the authoritative axiom list. -/
 import Nano.Main.RvTop
 import Nano.SelfHost.Cert.All
@@ -27,7 +27,7 @@ it adds: OOM is reported, never a wrong answer or a crash). Spec/ incl. Spec/All
 #check @Cert.sem_C
 #print axioms Cert.sem_C
 
-/-! ## 2b. C compiled by itself (E, Proof/Main/SelfC.lean; generic versions in Proof/Main/SelfLink.lean).  `SrcGen.X0` = the bytes
+/-! ## 2b. C compiled by itself (Nano/Main/SelfC.lean; generic versions in Nano/Main/SelfLink.lean).  `SrcGen.X0` = the bytes
 of Testing/nano/v2self/self_S_input.txt (D's generator refuses to write the modules unless its chunks concatenate to
 exactly those bytes).  `SelfIn` = inputs shorter than 2^64 bytes on which `Sem κC Cert.PC.all` does not hit `cap`.
 NOT proved: `compileC ⟨X0⟩ = some compiled` (it is a hypothesis of self_correct_C; holds iff `mC X0 ≠ []`, shown only
@@ -38,7 +38,7 @@ by running B1), nor that the shipped B2.bin is `compiled.code`. -/
 #check @NanoMain.SelfIn
 #print axioms NanoMain.self_correct_C
 
-/-! ## 2c. memory (E, Proof/Main/RvTop.lean + TopOn.lean, Proof/Machine/RunsDef.lean).  `memoryNeeded` of `compileC`
+/-! ## 2c. memory (Nano/Main/RvTop.lean + TopOn.lean, Nano/Run/RunsDef.lean).  `memoryNeeded` of `compileC`
 is `spaceC x inp = max 16 (Msp p inp)`: `thr p x` = the LEAST number of usable bytes (above the 16-byte reserve) with
 which main does not run out of room at ANY admissible 8-aligned work position; `Msp` rounds `16 + thr` up to 8 bytes.
 `C_runsO`: `CompileRuns` (the owner's run statement: any work block; OOM flag exactly below `memoryNeeded`);

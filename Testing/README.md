@@ -20,7 +20,7 @@ Gates, scripts and records; not proofs (nothing here is imported by a headline t
 
 Kind: test, proof and spec (`x86/` only: `X86K/`, `Spec/X86/Kraken.lean`) and **code** (scripts). Running code here: the x86 translator `x86/X86K/JX86.lean`, `JX86Top.lean` (nano source), `nano/v2self/arm/rv2arm.lean` (the rv2arm translator, nano),
 `nano/v2self/boot/BootPrelude.lean` (trusted bootstrap prelude), `nano/v2self/run/` (runtime: `nanorun.c`, `shim/`),
-and every `.py` / `.sh` (gates, generators, fuzzers, cross checks; 123 files, 10,777 lines). Generated:
+and every `.py` / `.sh` (gates, generators, fuzzers, cross checks; 171 files, 11,821 lines by `git ls-files '*.py' '*.sh'` over the whole repo, 2026-12-10). Generated:
 `nano/v2self/self_S.lean`, `self_S_input.txt` (`scripts/generated.py`).
 
 | kind | files | lines |
@@ -30,3 +30,5 @@ and every `.py` / `.sh` (gates, generators, fuzzers, cross checks; 123 files, 10
 | proof | 29 | 4,434 |
 | test | 157 | 11,726 |
 | total | 191 | 16,910 |
+
+The per-kind split is an older count; total now (`git ls-files 'Testing/*.lean'`, 2026-12-10): 191 files, 16,941 lines.

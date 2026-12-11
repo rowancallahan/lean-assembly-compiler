@@ -1,5 +1,5 @@
 /- Bridge.Close.FullOkMain (EXPR-1): **FullOk at all large fuels for every program the front end accepts**, from the
-five slices. The loop slice (ALT-C) is the one hypothesis until it lands; then `fullOkEv_emitXs'` drops it. -/
+five slices. The loop slice is the hypothesis `hlp`; `FullLpMain.lpSlice_emitXs` proves it for every accepted program. -/
 import Bridge.Close.FullOkEv
 import Bridge.Close.FullPEv
 import Bridge.Close.PdNok

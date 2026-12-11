@@ -1,16 +1,16 @@
-/- Bridge.ModelExists2 — DRAFT, NOT BUILT (the con-leche build was denied by the session's permission classifier on
-2026-11-23 ~11:15; not in any lakefile root).
+/- Bridge.ModelExists2: `model_exists'`, the model-existence step of the headline. A root of `BridgeReal`
+(bridge/lakefile.toml); called by `GenMain.general_frag` and `Close.close_frag`.
 
-`model_exists'`: `model_exists` plus `cval_params`, the field FABLE-MINI proposed (Universe.lean / UNIVERSE_NOTE.md)
-to settle finding (a). It needs no upstream change. The proof follows `MainTheorem.model_exists`
+`model_exists'`: `model_exists` plus `cval_params` (`CvalParams`: a model's constant valuation reads only the
+constant's own level parameters). It needs no upstream change. The proof follows `MainTheorem.model_exists`
 (MainTheorem.lean:96): the model is `Model.ofEnvModelM m` (Model/Denotes.lean:379), whose
 `cval := cvalOf m.base2.acval`; `cvalOf acval n ψ = interp V (fun _ => ∅) (acval n ψ)` (Model/Denotes.lean:57). So
 `cval_params` is `congrArg` of the core carrier's own `EnvModel.acval_params` (Model/Annot/EnvModel.lean:60).
 
-Risk to check when building: `Model.ofEnvModelM` lives in a `Model/*` module, whose defs are not `@[expose]`d
-(CLAUDE.md, "The module system"). If `(Model.ofEnvModelM m).cval` does not unfold here, then either (i) add a
-one-line exposed lemma `ofEnvModelM_cval` upstream (owner decision), or (ii) build the `Model` in the bridge itself
-by copying `ofEnvModelM`'s three fields (mem / eq_equality / false_empty, ~60 lines that call only public lemmas). -/
+What it uses from con-leche: `Cached.checkDecls_sound` (an accepted stream has an `EnvModel`) and
+`EnvModel.acval_params`. `(Model.ofEnvModelM m).cval` unfolds here (`show`, then `unfold Model.cvalOf`), so no
+exposed lemma is needed upstream. The file paths and line numbers above are con-leche's, at the revision pinned
+in bridge/lakefile.toml. -/
 import ConLeche.MainTheorem
 import ConLeche.Verify.Cached.MainC
 import ConLeche.Model.Denotes

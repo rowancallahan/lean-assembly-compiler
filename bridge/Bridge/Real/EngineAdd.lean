@@ -1,5 +1,5 @@
 /- Bridge.Real.EngineAdd: step 3a again, now through the generic engine (validation of Engine/Engine2).
-Same records as `Real.AddOne.Recs` (checked present in the accepted export by Testing/denotes_real/CheckTiny.lean).
+Same records as `Real.AddOne.Recs` (CheckTiny.lean, which checked them present in the export, is removed: Testing/notes/ARCHIVE.md).
 All typing is by the Bool checker (`decide`); the only hand-work is listing heads and equations. -/
 import Bridge.Real.Engine2
 import Bridge.Real.AddOne

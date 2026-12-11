@@ -1,4 +1,4 @@
-/- Bridge.Close.LoopParser (GEN-FACTS): `emitXs_loop_selfOk` without hypotheses (G5: `nsc` is vacuous, so the old `ParserEarlier` fact is no longer needed). -/
+/- Bridge.Close.LoopParser (GEN-FACTS): `emitXs_loop_selfOk'`, restating `LoopNsc.emitXs_loop_selfOk` (no hypotheses). -/
 import Bridge.Close.LoopNsc
 import Bridge.Gen.Calls
 

@@ -2,7 +2,7 @@
 * `v5_guards` : a `v5` that leaves the status nonzero passed its three capacity / depth guards;
 * `tasks_arena_ext` / `rep_arena` : Rep after the operand stack and the arena changed (arena extended);
 * `rep_v5` : B's `mkNode` is `v5` on `Rep` (no flatten frame pending: flatten frames read sibling chains);
-* handlers: `h_mkBin` (task 5). -/
+* handlers: `h_mkBin` (task 5, v103), `h_binLoop` (task 2, v101). -/
 import Nano.Parser.ParInvCall
 namespace ParInv
 open C BufL ParSpec ParRun

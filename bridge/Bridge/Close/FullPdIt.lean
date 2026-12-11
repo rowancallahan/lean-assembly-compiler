@@ -1,6 +1,6 @@
 /- Bridge.Close.FullPdIt (PROGCK-ALT-A): the `.it` and `.pd` kinds of `FullOk` (`kindB` at the FULL program table).
 * `.it s`: `itB` at `closeTab`, from `itB_tab` (fuel `itBound`).
-* `.pd`: WIP. -/
+* `.pd s`: `pdB` at `closeTab` (`pdB_full`) and the slice `pdSlice`; `PdNok.pdSlice_emitXs` closes it. -/
 import Bridge.Close.FullOkEv
 import Bridge.Close.ItTab
 import Bridge.Close.NGood
@@ -127,7 +127,7 @@ theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
     List.all_eq_true.mpr fun s hs => hsort s (List.mem_cons_of_mem _ hs)⟩, hsort res List.mem_cons_self⟩,
     List.all_eq_true.mpr fun q hq => by simp [(hnoC q hq).1, (hnoC q hq).2]⟩
 
-/-! ## `pdB`'s aux-def conjunct: every `auxRecs` entry is a record's def (WIP) -/
+/-! ## `pdB`'s aux-def conjunct: every `auxRecs` entry is a record's def -/
 
 /-- the typing `auxRecs` and `auxEqs` agree under: every `let` body and `ite` branch it visits is shaped -/
 def AT (sig : String → Option (List Sh × Sh)) (kf : Nat) : List Sh → X → Prop

@@ -1,5 +1,5 @@
 /- Bridge.Gen.Write: con-leche `Declaration`s (defs/theorems) → lean4export-format ndjson lines, appended after a
-prelude stream. UNTRUSTED: the generator's output is read back by con-leche's own parser, and `GenOk` compares the
+prelude stream. UNTRUSTED: the generator's output is read back by con-leche's own parser, and `GenOkF` compares the
 parsed records with the expected ones, so nothing here is relied on. Fails loudly (`throw`) on any form it does not
 write (fvar, letE, proj, strVal, other declaration kinds). -/
 import ConLeche.MainTheorem

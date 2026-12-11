@@ -1,5 +1,5 @@
 /- The GENERAL machine adapter: `JTarget` (Target.lean) without the uniform-block assumptions, for targets whose code
-is not one fixed-size block per J instruction (the native AArch64 generator `C/GenArm.lean`; later x86-64).
+is not one fixed-size block per J instruction (native AArch64: NatTarget.lean; x86-64: Testing/x86/X86K/XTarget.lean).
 * `Img`: a program image, supplied per program by the target's `valid`: the machine code BYTES (no word size), the
   byte offset `off pc` of each J instruction (no `blockLen`), and the ANCHOR pcs `vis` (the J pcs at which the machine
   state is related to the J state; a fused template, e.g. `subs; b.cond` for `bgeu; jal`, has J pcs with no machine
@@ -10,7 +10,7 @@ is not one fixed-size block per J instruction (the native AArch64 generator `C/G
   target's business (`lay` / `valid`); nothing here mentions them.
 * `gsim`: a safe J run between anchors is a machine run (proved once).
 * `JTarget.toG`, `rel_toG`, `laws_toG` (GUniform.lean): every uniform target is a general one (RISC-V and rv2arm need
-  nothing new).  The host lift (`Host*.lean`) and the top theorems (Main/TopOn.lean) are proved over `GTarget` only. -/
+  nothing new).  The host lift (`Host*.lean`) and the top theorems (Nano/Main/TopOn.lean) are proved over `GTarget` only. -/
 import Nano.Run.Target
 namespace JT
 open Proven.Top SimW CallProbe

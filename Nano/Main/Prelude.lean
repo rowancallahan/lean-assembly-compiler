@@ -1,5 +1,5 @@
-/- Nano/Main: the nano compiler's stages written in the nano subset (Testing/notes/NANO_V2_CHECKPOINT.md).
-The prelude: the primitives nano's own front end knows (`Nano.V2B.frontElab`), as real Lean definitions at the root
+/- Nano/Main: the nano compiler's stages written in the nano subset (Testing/notes/archive/NANO_V2_CHECKPOINT.md).
+The prelude: the primitives nano's own front end knows, as real Lean definitions at the root
 namespace (same text as Testing/nano/v2f/Prelude.lean.txt).  Stage sources use no `namespace`/`open`; names are
 one letter + digits/`_` (locals b c d f g h i k n o p q s t u v w x y z; defs: a = asm, e = expand, j = inline,
 l = lex, r = parse, k = constants, m = main). -/

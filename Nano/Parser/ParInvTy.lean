@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvTy: Layer-3 handlers, TYPES (box G).  Task 62 `tyCross` (v129): `×` pushes 63 (with the left shape code h[25]) above
-61, any other token pops.  Generic: `rep_cursor` (move the token cursor), `tok_cell_k` (a keyword token's cell). -/
+61, any other token pops.  Handlers: `h_tyCross` (62), `h_tyAtom` (task 61, v128).  Generic: `rep_cursor` (move the token cursor), `tok_cell_k` (a keyword token's cell). -/
 import Nano.Parser.ParInvArg
 namespace ParInv
 open C BufL ParSpec ParRun

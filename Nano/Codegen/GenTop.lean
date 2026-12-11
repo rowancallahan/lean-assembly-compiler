@@ -245,10 +245,10 @@ theorem prog_run (X : Buf) (u : UInt64) (hX : X.length < 2 ^ 31) : ∀ n s i, X.
 /-! g35/g56 bind g19/g20 results with `match`; the kernel unfolds such a matcher (abbrev) before the enclosing def
 and then evaluates g14's range test on a 2^21 literal (deep recursion).  So g35 is unfolded at function level
 (`g35_fun`: both sides are lambdas, the bodies are the same term) and its matches are only met on pairs.
-Lean 4.34: the statement keeps its `let`s (`cleanup.letToHave false`: the header's let→have rewrite leaves the
-proof type a let form the kernel must reconcile by unfolding the match on `g19 …`), and the statement's own matcher
-(`g35_fun.match_1`, not `g28.match_1`) is met only with `g19` generalized, behind `id` so the kernel checks the `rfl`
-with `G` abstract and never whnf's `g19` (→ g14's 2^21 test). -/
+Checked on Lean 4.34, not re-checked on 4.35.0-rc3: the statement keeps its `let`s (`cleanup.letToHave false`: the
+header's let→have rewrite leaves the proof type a let form the kernel must reconcile by unfolding the match on
+`g19 …`), and the statement's own matcher (`g35_fun.match_1`, not `g28.match_1`) is met only with `g19` generalized,
+behind `id` so the kernel checks the `rfl` with `G` abstract and never whnf's `g19` (→ g14's 2^21 test). -/
 def stT (o3 : Buf) : Buf :=
   let o4 := bpush (bpush (bpush o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
   let h4 := bsize o4;

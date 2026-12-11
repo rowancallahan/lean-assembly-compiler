@@ -5,7 +5,7 @@ whitespace (space, newline, a carriage return before a newline: CR LF line ends)
 `5` + 8 little-endian bytes of the value, all characters of the word must then be digits and the value below 2^64, or
 it is a numeral with `_` separators or a base prefix `0x` / `0X`, `0b` / `0B`, `0o` / `0O` (`numLit`, Lean's `takeDigitsFn`: same token, value
 `numV` below 2^64)).
-Trivia (no tokens; exp-syntax, Testing/notes/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
+Trivia (no tokens; Testing/notes/archive/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
 attribute `@[ name, … ]` (names `inline`, `reducible`, the latter at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
@@ -88,10 +88,10 @@ def docWs : Nat → List UInt8 → Option (List UInt8)
       (blockEnd 0 r.tail.tail).bind (docWs f)
     else some (c :: r)
 
-/-- a scope name nano accepts (Testing/notes/SYNTAX_EXP.md, frame rule): one component, a capital letter, small
-letters, then at least one digit, and not starting `Int` or `Float`.  The only root names of this shape in Lean 4.34.1
-(`import Lean`, all constants) are Int8 Int16 Int32 Int64 Float32, so a declaration or a name inside such a namespace
-cannot meet an existing one -/
+/-- a scope name nano accepts (Testing/notes/archive/SYNTAX_EXP.md, frame rule): one component, a capital letter,
+small letters, then at least one digit, and not starting `Int` or `Float`.  The only root names of this shape (`import
+Lean`, all constants; checked on Lean 4.34.1, not re-checked on 4.35.0-rc3) are Int8 Int16 Int32 Int64 Float32, so a
+declaration or a name inside such a namespace cannot meet an existing one -/
 def nsName : List UInt8 → Bool
   | c :: r =>
     let a := r.takeWhile fun b => 97 ≤ b && b ≤ 122
@@ -162,7 +162,7 @@ def scopeTok (o : Bool) (n : List UInt8) : List UInt64 :=
 
 /-- decimal value mod 2^64 -/
 def numVal (w : List UInt8) : Nat := w.foldl (fun a b => (a * 10 + (b.toNat - 48)) % 2 ^ 64) 0
-/-- the exact decimal value; a numeral of 2^64 or more is rejected (LEAN_RULES M2: Lean reads it as a Nat, e.g. as fuel,
+/-- the exact decimal value; a numeral of 2^64 or more is rejected (Lean reads it as a Nat, e.g. as fuel,
 where nano's value would wrap) -/
 def numN (w : List UInt8) : Nat := w.foldl (fun a b => a * 10 + (b.toNat - 48)) 0
 /-- Lean's `takeDigitsFn` (Lean/Parser/Basic.lean) on the digits of a word, base `b`: `many (many '_' >> many1 digit)`;

@@ -1,6 +1,6 @@
 /- Bridge.Close.Sep (PROGCK-ALT-A): in a model of an env storing `bool_sep : (false = true) → False`
 (`Close.preludeX`), `false` and `true` denote different sets, and so (through the stored equations) do distinct
-byte lists' encodings (`encL_sep`). Testing/notes/SEPARATION.md. -/
+byte lists' encodings (`encL_sep`). Testing/notes/archive/SEPARATION.md. -/
 import Bridge.Close.DeqHead
 import Bridge.GenTabs
 import Bridge.GenLenN

@@ -1,8 +1,8 @@
 /- Bridge.Real.EngineLam: binders for the engine (DENOTES_GENERAL.md §2, "the λ piece").
 
-* `wfk k e`: every free bound variable of `e` is `< k` (no `let`, `fvar`, string literal);
-* `substD as d e`: substitute closed terms for the free variables at depth `≥ d`, under binders;
-* `den_move`: a scoped term denotes the same under environments agreeing below its scope;
+* from `Real/Scope.lean`: `wfk k e` (every free bound variable of `e` is `< k`; no `let`, `fvar`, string literal),
+  `substD as d e` (substitute closed terms for the free variables at depth `≥ d`, under binders), `den_move` (a
+  scoped term denotes the same under environments agreeing below its scope);
 * `den_substD`: substitution commutes with denotation;
 * `beta_den`: **β in either regime**: if the redex `(λ x : T. b) a` denotes `X` and `a` lies in `⟦T⟧`, then `b[a]`
   denotes `X`.  The λ's binder data is whatever the checker stored: in regime 0 the λ is `pt`, `app pt _ = pt`, and

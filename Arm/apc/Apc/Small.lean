@@ -1,5 +1,5 @@
-/- VERBATIM copy of `AState` / `armStep` from `Arm/proofs/Arm/Small.lean` (our own file; that file also imports the
-Sail model, which is not available in this Lean 4.34.0 environment) and of the word list `emitted` from `Arm/proofs/Arm/Words.lean`. -/
+/- The small AArch64 machine the DeepMind proofs read: `AState` (x0..x30, NZCV), `armStep` (the effect of one word)
+and the word list `emitted`. Imports no model. -/
 namespace Proven.Arm
 structure AState where
   x : Nat → BitVec 64

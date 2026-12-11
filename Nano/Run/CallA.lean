@@ -1,5 +1,5 @@
 /- A-variants of the prologue / call lemmas with the REAL position-indexed capacity jumps (Gen emits three different jal offsets
-to the stub word `tgt`): `proA`, `pro_runA`, `call_liveA`.  The statements of Call.lean are unchanged. -/
+to the stub word `tgt`): `proA`, `pro_runA`.  The statements of Call.lean are unchanged. -/
 import Nano.Run.Expr
 namespace CallProbe
 

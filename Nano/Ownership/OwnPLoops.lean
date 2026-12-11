@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPLoops: the inner loops of the walk in mode 0, each = an `OwnSpec` function: dest / ok, end-of-list passes, entry pushes, the flag region, joins.
-(one file for the former OwnP2 … OwnP7; each part keeps its header, marked [name].) -/
+(parts [OwnP2] … [OwnP7]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPBase
 
 /- [OwnP2] `o7` (dead), `o10`/`o9` (destinations = `OwnSpec.dest`), `o12` (= `OwnSpec.ok1`) and the

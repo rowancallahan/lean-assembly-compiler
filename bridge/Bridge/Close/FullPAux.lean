@@ -1,5 +1,5 @@
-/- Bridge.Close.FullAux (FullOk, the `.aux` / `.cs` half): the side conditions `auxStepB` / `csB` of an aux record
-at the FULL program table, from the equation's `Thm.ok` there (EXPR-1's `emitXs_progCk_facts`), the syntactic
+/- Bridge.Close.FullPAux (FullOk, the `.aux` / `.cs` half): the side conditions `auxStepB` / `csB` of an aux record
+at the FULL program table, from the equation's `Thm.ok` there (`ProgCkFacts.emitXs_progCk_facts_ev`), the syntactic
 facts of `NGood`, and the telescope's sorts. -/
 import Bridge.Close.ProgCkSplit
 import Bridge.Close.NGood

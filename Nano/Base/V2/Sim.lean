@@ -2,7 +2,7 @@ import Nano.Base.V2.Enc
 import Nano.Base.V2.Expr
 /- nano v2 small backend, Sail-side helper lemmas (bit-vector forms of the ALU ops and immediates, 8-byte stores, pc
 arithmetic) used by Nano/Run/SimW, SimX and RvStep.  The older per-instruction relation `Rel` (`Lay`, `rel_reg`,
-`rel_mem`, `rel_jump`, `sim_ld`/`sim_sd`/`sim_jal`) had no user and was removed (STRUCTURE_SURVEY_1 S3; git history keeps
+`rel_mem`, `rel_jump`, `sim_ld`/`sim_sd`/`sim_jal`) had no user and was removed (git history keeps
 it). -/
 namespace Nano.V2B
 open Proven

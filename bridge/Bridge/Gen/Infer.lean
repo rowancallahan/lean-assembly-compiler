@@ -1,6 +1,6 @@
-/- Bridge.Gen.Infer: the (closed, simple) type of an emitted `X` term, for the aux defs' declared types.
-UNTRUSTED: a wrong type makes con-leche reject the export. Per-head rules for the polymorphic library heads `emit`
-produces; program defs and prims from their declared Π types. `ctx` is innermost first (index = de Bruijn). -/
+/- Bridge.Gen.Infer: `spine`, `dropPi`, `piTele` (`piTele` is used by `Gen.lean` and `Prog.lean`), and `inferX`: the
+(closed, simple) type of an emitted `X` term, with per-head rules for the polymorphic library heads `emit` produces and
+program defs and prims from their declared Π types; `ctx` is innermost first. `inferX` has no user outside this file. -/
 import Nano.Expr.ExprSpec
 
 namespace Bridge.Gen

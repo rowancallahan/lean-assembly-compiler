@@ -1,4 +1,4 @@
-/- Safe retrofit (EVS) P3: tail mode (EVXT) as `EVHtS` (Opus box E). -/
+/- Tail mode as `EVHtS` safe runs: `valT`, `contT`, `ifT`, `letT` (semantics in EVXT.lean). -/
 import Nano.Run.EVSFin
 namespace Templates
 open CallProbe SimW SafeRun

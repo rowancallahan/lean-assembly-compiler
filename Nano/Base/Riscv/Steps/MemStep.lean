@@ -1,5 +1,5 @@
 /- `mem_word`: `step_word` for loads and stores.  The only change from `step_word_core`
-(`Proven/Step.lean`): `range_subset` is frozen and the PMA range check of the data address is
+(`Step.lean`): `range_subset` is frozen and the PMA range check of the data address is
 supplied by `in_ram`.  (Unfolding `range_subset` on a symbolic address makes `simp` produce
 `(2^64 - 0x80000000 + x.toNat) % 2^64 ≤ 0x80000000`-style terms whose definitional unfolding sends
 the kernel into "deep recursion".) -/

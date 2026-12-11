@@ -3,10 +3,10 @@ program; the nano-subset translator is proved equal to this spec).  Input: a J p
 later the generator's IR).
 * the J VIEW `jk` / `jA` / `jB` / `jC` / `jop` (kind code and fields as UInt64, what the nano translator's accessor
   layer computes); `candC`: the atom code at the head of a J list, by the view (longest fused form first), `cand` its
-  atom; `atomize`: the greedy parse, checked against the
-  J list, so `atomize_j : atomize n l = some tl → tl.flatMap NTm.j = l` holds by construction.  Register-exact: the
+  atom; `atomize`: the greedy parse, checked against the J list, so `atomize_j` holds by construction.  Register-exact:
   BGET / BSET tails are three plain atoms (`slli`, `alu`, `ld` / `sd`); the fused `bgetI` / `bsetI` are never produced.
-* `NChk` (decidable checks), `natEncJ` (the encoder), `natEncJ_img` (its output is an image of the J program). -/
+* `NChk` (decidable checks), `natEncJ` (the encoder), `natEncJ_img` (its output is an image of the J program).
+* KNOWN LIMIT: `blt` (Gen's signed branch) has kind code 0 and no atom, so `natEncJ` is `none` on a J program with `blt`. -/
 import Nano.Run.NatImgLaws
 import Nano.Run.ExprExact
 namespace JT

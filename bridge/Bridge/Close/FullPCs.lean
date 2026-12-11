@@ -1,5 +1,5 @@
-/- Bridge.Close.FullCs (FullOk, the `.cs` half): every `.cs` record of `genClose kf o` passes `csB` at the full
-program table; with `FullAuxGen.aux_full`, every `.aux` / `.cs` record passes `kindB` there (`auxcs_full`). -/
+/- Bridge.Close.FullPCs (FullOk, the `.cs` half): every `.cs` record of `genClose kf o` passes `csB` at the full
+program table (`cs_full`). `FullPEv` uses it with `aux_full` (FullPAuxGen) for the `.aux` / `.cs` kinds. -/
 import Bridge.Close.FullPAuxGen
 import Bridge.Close.FullPInh
 import Bridge.Close.FullPCsSyn

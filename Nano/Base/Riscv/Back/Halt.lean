@@ -1,6 +1,6 @@
 /- Halting on the Sail RV64 model: at a configured state whose PC is 4-aligned, in the RAM PMA region and whose
 byte is absent from Sail's memory map, the fetch's `readByte` throws `OutOfMemoryRange`, so `run_hart_active` fails
-and `riscv.step = none`. Mirrors `fetch_ok`. DRAFT: not yet checked (needs deps/sail-riscv-lean). -/
+and `riscv.step = none`. Mirrors `fetch_ok`.  Result: `riscv_halts`, used by Nano/Main/RvTop.lean. -/
 import Nano.Base.Riscv.Back.LinkL
 import Nano.Main.HaltFrame
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1

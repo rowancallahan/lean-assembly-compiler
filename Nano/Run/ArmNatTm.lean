@@ -1,4 +1,4 @@
-/- GenArm's templates as A64 runs on `NMid` (M3; `C/GenArm.lean` at native-arm d6db803): one lemma per template, a
+/- GenArm's templates as A64 runs on `NMid` (M3; `Nano/Codegen/GenArm.lean`): one lemma per template, a
 straight-line composition of ArmNat's instruction steps.  Words are stated as `A[h + i]? = some …` with ArmEnc's
 encoders (GenArm's `a1`…`a36` produce the same numbers; that equality is M4's business). -/
 import Nano.Run.ArmNat

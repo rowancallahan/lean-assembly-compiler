@@ -1,4 +1,4 @@
-/- rv2arm (`RA`, CertArm/Src.lean) on Gen's words: for a `GoodX` J instruction `j` that `armOK` accepts,
+/- rv2arm (`RA`, Nano/SelfHost/CertArm/Src.lean) on Gen's words: for a `GoodX` J instruction `j` that `armOK` accepts,
 `RA.t0` appends exactly the little-endian bytes of `ArmEnc.blockJ j`, and `RA.c0` accepts only `armOK` instructions.
 Method: every word is read through `toNat`; fields are `/ 2^k % 2^m` of a sum, closed by omega. -/
 import Nano.SelfHost.CertArm.Src

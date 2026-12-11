@@ -1,7 +1,7 @@
 # FE_SPEED: lexer-side proofs, faster to build and one case per rule (2026-12-10)
 
 Branch `keep_round1_lexspeed`, from `keep_round1_final-green` @ afd07e0a. Area: `Nano/Lexer` except `Lex2Spec`, `Lex2`,
-`Lex2Sound` (session LEX-SMALL edits those; suggestions for them are in §5). No statement, no C source
+`Lex2Sound` (not edited on this branch; suggestions for them are in §5). No statement, no C source
 (`Lex2`, `Lay`, `Dsg`), no Spec/ file, no generated file and no lakefile changed; only proofs, new helper lemmas and
 this note. `Testing/scripts/generated.py --check` passes unchanged.
 
@@ -143,6 +143,10 @@ Also:
 
 ## 5. Lex2Spec / Lex2 / Lex2Sound: suggestions (not edited here)
 
+**Status (2026-12-10): open work, no owner.** None of the six suggestions in the table is applied: the tree has no
+`ite_eq_cases`, and `s20_sound` still has its `maxHeartbeats 2000000` override (Nano/Lexer/Lex2Sound.lean). The
+paragraph "Extensibility of the spec" below is superseded where it describes the numeral branch: see the note there.
+
 Measured in a scratch copy of Lex2Sound.lean (not committed):
 
 | # | where | now | suggestion | measured |
@@ -167,7 +171,10 @@ theorem ite_eq_cases {α : Type} {p : Prop} [Decidable p] {a b c : α} (h : (if 
   rcases ite_eq_cases h with ⟨c4, h⟩ | ⟨c4, h⟩ <;> try (cases h)
 ```
 
-Extensibility of the spec (for the numeral forms LEX-SMALL adds):
+Extensibility of the spec. The first bullet is superseded: the spec has no `hexLit` / `hexN`. Current
+(Nano/Lexer/Lex2Spec.lean): `step` first takes a plain decimal (`w.all isD ∧ numN w < 2 ^ 64`, value `numVal w`), else
+`numLit w : Bool` with value `numV w`; the base comes from `radix` (`0x`, `0b`, `0o`, else decimal), digits and `_`
+separators from `sepOk` / `sepN`. A new base is one row of `radix`.
 * `LexSpec.step`'s numeral branch is `if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest) else if
   hexLit w then some (5 :: le8 (hexN (w.drop 2)), rest) else none`. With `def numLit (w : List UInt8) : Option Nat`
   (first form that matches: `[(decOk, numVal), (hexLit, hexN ∘ drop 2), …]`) the branch is
@@ -205,8 +212,8 @@ A new keyword of the layout check (as `if`, `then`, `else`, `with`): `LaySpec.wo
    block per branch of `go`, in its order.
 
 ### A new numeral form
-1. `LexSpec.step`, numeral branch: one more `else if form w then some (5 :: le8 (value w), rest)` (or one row of
-   `numLit`, §5).
+1. A new base prefix: one row of `LexSpec.radix` (Nano/Lexer/Lex2Spec.lean); `numLit` / `numV` read it. A form that
+   is not "prefix + digits of a base": one more `else if form w then some (5 :: le8 (value w), rest)` in `LexSpec.step`.
 2. The numeral case of C's lexer (Lex2.lean: `s4`'s digit test with `s2`, then the value in the scan) and its Lex2Sound case.
 3. `MainTokWF.step_tok`, bullet "numeral": one more `rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩` /
    `· cases h; exact num_tok _ ht`.

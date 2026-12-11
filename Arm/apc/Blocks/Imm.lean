@@ -1,5 +1,5 @@
-/- `movz`, `movk`, `add`/`sub` immediate (64-bit, shift 0) on DeepMind's step: the analogues of Sail's
-`full_movz`, `full_movk`, `full_addi`, `full_subi` (`Arm/proofs/Arm/BrFull.lean`). -/
+/- `movz`, `movk`, `add`/`sub` immediate (64-bit, shift 0) on DeepMind's step:
+`dm_movz`, `dm_movk`, `dm_addi`, `dm_subi` (each with its decode lemma `dec_*W`). -/
 import Blocks.Base
 set_option linter.unusedSimpArgs false
 namespace Proven.Apc.Blocks

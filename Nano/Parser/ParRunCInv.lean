@@ -1,7 +1,7 @@
 /- Nano/Parser/ParRunCInv: three Layer-2 stack invariants the Layer-3 handlers of box C need besides `WF` (pure, box C).
 * `modeOK`: every `expr _ md` / `prim md` frame has md ≤ 2 (task 3's v104 reads the mode cell);
 * `FlatOK`: flatten frames (`flat`, `flatL`) only form a top segment of the stack (node builders need no flatten frame below them);
-* `StashOK`: either the stash is set, or scanning from the top a `stash` frame comes before any `letPairSemi` (task 53 reads h[29]). -/
+* stash (in `CInv`, via `StashB`): either the stash is set, or scanning from the top a `stash` frame comes before any `letPairSemi` (task 53 reads h[29]). -/
 import Nano.Parser.ParRunShape
 set_option backward.isDefEq.respectTransparency false
 namespace ParRun

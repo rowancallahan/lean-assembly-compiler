@@ -1,13 +1,13 @@
-/- Nano/Base/OpTab: THE binary-operator table. One row per `.bin op` / J `.alu op` code; every stage reads its column
-here instead of keeping its own `if op = 1 … else` chain (Testing/notes/TABLES.md: how to add an operator).
+/- Nano/Base/OpTab: THE binary-operator table. One row per `.bin op` / J `.alu op` code; the functions below read
+their column here instead of keeping their own `if op = 1 … else` chain (Testing/notes/TABLES.md: how to add an operator).
 
 Stage functions that are lookups into this table (names kept, so `simp [aluf]`-style proofs still unfold):
   `CallProbe.aluf` (`alu`), `CallProbe.binR` (`lean`), `NanoMain.binop` (`lean`, `OpOk`), `ExprSpec.binX` and
   `Bridge.Typed.binHead` (`lc`), `CallProbe.aluF` (`rv`), `SimW.ropOf` (`rop`), `ArmEnc.aluC` (`arm`), `JT.aluV`
   (`armV`), `CallProbe.binG`/`binL`/`bin6` (`guard`).
-An unknown code reads the row `bad` (all-zero values, no encodings); every theorem about an operator takes `OpOk op`.
-On a literal code (`row 9`) `simp` reduces a lookup to the row's value (the `row.eq_k` are `@[simp]`).
-Imports only the nano-v2 instruction names (`ROp`, for the `rop` column). -/
+`Sem` reads `lean` and `OpOk` (`binop`, Nano/Main/SemCore.lean): they are part of the meaning of the source language.
+The parser's `ParSpec.opInfo` is its own literal table, checked against `tag`/`prec` by `MainTyP.opInfo_tab`; C's Gen does
+not read this table.  An unknown code reads the row `bad`.  Imports Nano.Base.V2.Gen (the v2 code generator) for `ROp`. -/
 import Nano.Base.V2.Gen
 
 namespace OpTab
@@ -44,7 +44,7 @@ def bad : Row :=
   { code := 0, tag := 0, prec := 0, lean := fun _ _ => 0, alu := fun _ _ => 0, rv := (0, 0), rop := .add,
     arm := none, armV := fun _ _ _ => 0, lc := ("", "", ""), guard := false }
 
-/-- **the table** (code order). Adding an operator: a new row here, raise the bound of `OpOk`, extend `ok_cases`. -/
+/-- **the table** (code order). Adding an operator: Testing/notes/TABLES.md, checklist step 1 (lists every place in this file). -/
 def row : Nat → Row
   | 0 => bad
   | 1 => { code := 1, tag := 10, prec := 65, lean := (· + ·), alu := (· + ·), rv := (0, 0), rop := .add,

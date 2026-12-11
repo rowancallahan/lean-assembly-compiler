@@ -1,11 +1,11 @@
 /- Register-generic step lemmas for the RV64 M extension: `mul`, `mulhu`, `divu`, `remu`
 (machinery: `Riscv/Steps/GenTac.lean`, as `GenALU.lean`).
 
-M extension: `Cfg` (`Riscv/Steps/Step.lean`) fixes `misa = 0x800000000014112F`, whose bit 12 (`M`) is set, and the
-bare-metal boot path establishes `Cfg` (`Riscv/Back/BootReset.lean`: the model's reset value of `misa` differs
-only in `V`, which the stub clears), so no extra hypothesis is needed: the words below decode and execute in
-every `Cfg` state.  Semantics checked against the model (`LeanRV64D/InstsEnd.lean`, `execute_MUL`,
-`execute_DIV`, `execute_REM`; `mult_to_bits_half` in `Arithmetic.lean`):
+M extension: `Cfg` (`Spec/Riscv.lean`) fixes `misa = 0x800000000014112F`, whose bit 12 (`M`) is set,
+so no extra hypothesis is needed: the words below decode and execute in every `Cfg` state.
+(No boot-path proof that establishes `Cfg` is in the tree.)
+Semantics checked against the Sail model's sources (`LeanRV64D/InstsEnd.lean`, `execute_MUL`,
+`execute_DIV`, `execute_REM`; `mult_to_bits_half` in its `Arithmetic.lean`):
 * `mul`: low 64 bits of the product (signed × signed, whose low half is the unsigned one) = `a * b`;
 * `mulhu`: high 64 bits of the unsigned 128-bit product;
 * `divu`: `a / b`, and all ones when `b = 0` (Lean's `BitVec` / `UInt64` / `Nat` give `0`: callers guard);

@@ -1,5 +1,5 @@
 /- Nano/Run/SignedCmp: the biased compare `a + 2^63 < b + 2^63` (UInt64, unsigned) is the signed compare of a and b.
-This is what lets the code generator (A2', Testing/notes/BACKEND_GROWTH.md §4) emit one signed branch (RV `blt`)
+This is what lets the code generator (A2', Testing/notes/archive/BACKEND_GROWTH.md §4) emit one signed branch (RV `blt`)
 for the source idiom `if b + 9223372036854775808 < a + 9223372036854775808 then …`.
 Proof note: keep the 2^64-sized numerals out of `split`/`decide` (an earlier `split <;> omega` ran out of memory). -/
 namespace SignedCmp

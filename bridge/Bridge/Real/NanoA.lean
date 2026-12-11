@@ -1,6 +1,6 @@
 /- Bridge.Real.NanoA: growth step `u64 ops`, nano side.
 Source `srcA` = "def m (x : List UInt8) : List UInt8 :=\n  put [] (rd x 0 * 3 + 7)\n"; emitted `oA`
-(`#eval`, CheckNano).  `ev_mainA`: on input `inp`, `Ev` gives `[outA inp]`, `outA inp = ((inp.getD 0 0).toUInt64 * 3 + 7).toUInt8`. -/
+(a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).  `ev_mainA`: on input `inp`, `Ev` gives `[outA inp]`, `outA inp = ((inp.getD 0 0).toUInt64 * 3 + 7).toUInt8`. -/
 import Bridge.Real.NanoL
 
 namespace Bridge.Real.NanoA

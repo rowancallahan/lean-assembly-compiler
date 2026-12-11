@@ -1,4 +1,4 @@
-/- Nano/Expr/EntryC: the slice is not empty: C's own emitted Expr table is in it, with C's source text. -/
+/- Nano/Expr/EntryC: EMPTY module (no declaration).  Slice membership in general: `emitXs_slice` (ChkEmit.lean). -/
 import Nano.Expr.Entry
 import Nano.Expr.CNat
 import Nano.Expr.SelfSrc

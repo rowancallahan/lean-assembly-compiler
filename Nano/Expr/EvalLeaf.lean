@@ -1,4 +1,4 @@
-/- Nano/Expr/EvalLeaf: first lemmas of eval_emit (EXPR.md §6 step 2): the evaluator on the emitter's leaf shapes. -/
+/- Nano/Expr/EvalLeaf: `evalX` (Eval.lean) on a UInt64 literal (`eval_lit_uw`).  Used by EvalEmit.lean only. -/
 import Nano.Expr.Eval
 namespace ExprSpec
 

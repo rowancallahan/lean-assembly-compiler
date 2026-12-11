@@ -15,7 +15,7 @@ structure LayW where
   il : Nat := 0
   ob : Nat := 0
   ol : Nat := 0
-  /-- the Sail memory at the start: bytes outside the work cells and the output bytes keep it -/
+  /-- the target machine's memory at the start: bytes outside the work cells and the output bytes keep it -/
   m0 : Nat → Option (BitVec 8) := fun _ => none
 
 def wok (K : LayW) (a : Nat) : Prop := K.lo ≤ a ∧ a + 8 ≤ K.hi ∧ a % 8 = 0

@@ -1,5 +1,5 @@
-/- Reasoning rules over the interface (`Proven/Mach/Iface.lean`), proved from the `Core` laws only:
-`runsTo` monotonicity / sequencing, the loop rule (port of `Proven/LoopRule.lean`), code placement
+/- Reasoning rules over the interface (`Iface.lean`), proved from the `Core` laws only:
+`runsTo` monotonicity / sequencing, the loop rule, code placement
 (`codeAt` / `codeOK` of concatenations), and the `Done` / `Set1` frames. -/
 import Nano.Base.Compiler.Iface
 

@@ -1,5 +1,5 @@
 /- Nano/Ownership/OwnPProg: the def level: buffer loops, the def table, `o42`, the program loop `o39` and the stage `o41` (`LinearK`).
-(one file for the former OwnP27 … OwnP30; each part keeps its header, marked [name].) -/
+(parts [OwnP27] … [OwnP30]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec
 import Nano.Ownership.OwnPRoot
@@ -225,8 +225,8 @@ theorem bget_bset (y : Buf) (k k' w : UInt64) :
     bget (bset y k w) k' = if k.toNat = k'.toNat ∧ k.toNat < y.length then w else bget y k' := by
   simp only [bget, bset]; rw [getD_set]
 
-/- Lean 4.34.1: the kernel re-checks a `dsimp` step by unfolding both sides, which runs the fuel of these functions
-(deep recursion). `fuel_hide` replaces them by variables under a binder the kernel sees; `fuel_show` puts them back. -/
+/- The kernel re-checks a `dsimp` step by unfolding both sides, which runs the fuel of these functions (deep recursion;
+checked on Lean 4.34.1, not re-checked on 4.35.0-rc3). `fuel_hide` replaces them by bound variables; `fuel_show` puts them back. -/
 set_option hygiene false in
 local macro "fuel_hide" : tactic => `(tactic| (generalize hFo35 : o35 = Fo35; generalize hFo36 : o36 = Fo36; generalize hFo37 : o37 = Fo37; generalize hFo42 : o42 = Fo42; generalize hFo22 : o22 = Fo22; revert Fo35 Fo36 Fo37 Fo42 Fo22; apply id; intro Fo35 hFo35 Fo36 hFo36 Fo37 hFo37 Fo42 hFo42 Fo22 hFo22))
 set_option hygiene false in

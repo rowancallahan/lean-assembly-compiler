@@ -1,4 +1,4 @@
-/- Bridge.Close.FullAuxGen (FullOk, the `.aux` half): every `.aux` record of `genClose kf o` passes `auxStepB` at
+/- Bridge.Close.FullPAuxGen (FullOk, the `.aux` half): every `.aux` record of `genClose kf o` passes `auxStepB` at
 the full program table, at every large fuel at which the program's equations pass `Thm.ok` there. -/
 import Bridge.Close.FullPAuxTab
 import Bridge.Close.Heads

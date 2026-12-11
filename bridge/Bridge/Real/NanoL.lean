@@ -1,7 +1,7 @@
 /- Bridge.Real.NanoL: growth step `ite`, nano side.
 
 Source `srcL` = "def m (x : List UInt8) : List UInt8 :=\n  put [] (if rd x 0 < 5 then 1 else 2)\n"; emitted `oL`
-(`#eval`, Testing/denotes_real/CheckNano.lean).  `ev_mainL`: on input `inp`, `Ev` gives `[outL inp]`,
+(a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md).  `ev_mainL`: on input `inp`, `Ev` gives `[outL inp]`,
 `outL inp = (if (inp.getD 0 0).toUInt64 < 5 then 1 else 2).toUInt8`. -/
 import Bridge.Real.NanoR
 

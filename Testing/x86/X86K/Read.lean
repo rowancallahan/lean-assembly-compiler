@@ -1,5 +1,5 @@
-/- `readMemory` bytewise (the same facts as Nano/Run/HostGen.lean and HostOk.lean, restated here so that the x86 files
-import no Nano module). -/
+/- `readMemory` bytewise (the same facts as Nano/Run/HostGen.lean and HostOk.lean, restated here so that `Read`,
+`Step` and the `M1*` files import no Nano module; the `X*` files and `JX86*` do import Nano). -/
 import Spec.Top
 namespace X86K
 open Proven.Top

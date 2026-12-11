@@ -1,6 +1,6 @@
 /- Nano/Parser/ParSpecTail: pure ParSpec facts about the tail flag.  `tl_same` (G5): when a parse succeeds both with
 `tl = false` and with `tl = true`, they stop at the same token and slot counter (they can differ: a self-call is a CALL
-without the flag, a CONTINUE with it; before G5 they were identical, `tl_up`).  `tl_down`: a `tl = true` parse with no
+without the flag, a CONTINUE with it).  `tl_down`: a `tl = true` parse with no
 CONTINUE on its tail spine is the `tl = false` parse.  Used by the Layer-2 refinement for `pBin`'s re-parse and the
 tuple re-parse. -/
 import Nano.Parser.ParSpec

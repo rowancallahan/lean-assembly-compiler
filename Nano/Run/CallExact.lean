@@ -1,4 +1,4 @@
-/- Exactness for the call/IF templates of Proof/Call.lean and Proof/Templates.lean: what Gen emits (g29 epilogue copy, the
+/- Exactness for the call/IF templates of Call.lean and Templates.lean: what Gen emits (g29 epilogue copy, the
 epilogue tail, the IF head, popSlot) is `template.map encG`.  Position-independent templates only. -/
 import Nano.Run.ExprExact
 import Nano.Run.Templates

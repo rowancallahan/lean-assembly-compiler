@@ -3,7 +3,7 @@
 # One PASS / FAIL / SKIP line per check; exit 1 on any FAIL. SKIP = needs another machine (slot 6 / S5), or an env var
 # below. Run from a clean checkout; it builds what it checks.
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
-#                `leanchecker --fresh Joint`, `--fresh JointLean`; root: Testing/scripts/review_axioms.sh;
+#                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh;
 #                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
 #                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
 #                x86 (opt-in, X86=1, x86-64 Linux host with ../deps/kraken): Main/lakefile-x86.toml builds the Kraken-bound

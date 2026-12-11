@@ -1,4 +1,4 @@
-/- Nano/SelfHost/Bridge/MainOk: E's side conditions of the node theorem (`Templates.OkV` / `OkT`, Proof/NdRun.lean) hold for
+/- Nano/SelfHost/Bridge/MainOk: E's side conditions of the node theorem (`Templates.OkV` / `OkT`, Nano/Run/NdRun.lean) hold for
 every def of a parsed program.  From the kind judgment (`MainTy.TyN`/`TyB`, produced by the parser per `MainTyP`):
 reads hit known slots, let writes hit fresh slots (so every read/write disjointness holds), widths = kind counts. -/
 import Nano.Parser.MainTyP

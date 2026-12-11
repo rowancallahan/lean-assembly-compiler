@@ -1,6 +1,6 @@
-/- JointCloseDM (CLOSE-B): `Joint.nano_close_loaded` on DeepMind's AArch64 model. This is the checker-free-per-program
-counterpart of keep_round1_main-dm's `JointDM.joint_dm`. Build it on a merge of keep_round1_close-b and
-keep_round1_main-dm, where `Blocks.ArmDMRelease` is in the Main package. The machine is `Proven.Top.armDM`
+/- JointCloseDM: the headline on DeepMind's AArch64 model: `nano_theorem_dm` (= `Joint.nano_theorem_loaded` with
+`compileNano` on `armDM`), `nano_correct_dm`, and the fuel-explicit form `joint_close_dm` (`Joint.nano_close_loaded`).
+Built only by Main/lakefile-arm.toml (setup: Main/ARM_BUILD.md). The machine is `Proven.Top.armDM`
 (Spec/ARM/DeepMind.lean), and the back-end proof is `C_correct_native_release_armDM` (Arm/apc/Blocks/ArmDMRelease.lean). -/
 import Joint
 import Blocks.ArmDMRelease
@@ -10,7 +10,7 @@ open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain
 universe w
 
 /-- **the end-to-end theorem on DeepMind ARM, checker-free per program.** Assumptions:
-* the one prelude fact `Close.PreludeOk pre envPre` (checked once by check_prelude.sh);
+* the one prelude fact `Close.PreludeOk pre envPre` (checked once by Testing/denotes_real/check_prelude.sh);
 * the compiler accepts the source (`emitXs src = .ok o`), and that is the only program hypothesis
   (with the prelude fact `Close.PreludeOk`);
 Conclusion: for some fuel `kf`, a con-leche model `M` of the prelude env extended by the program's records, with

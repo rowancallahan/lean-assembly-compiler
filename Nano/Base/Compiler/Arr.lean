@@ -1,4 +1,4 @@
-/- Middle layer, byte arrays: `AStmt` (`Proven/ArrCode.lean`: 8 variables, byte loads/stores into named
+/- Middle layer, byte arrays: `AStmt` (`Spec/ArrCode.lean`: 8 variables, byte loads/stores into named
 blocks, `while`) to abstract operations, and its correctness from the interface laws only.
 
 Variables `v_i` live in `avar i` (`r11 .. r14`, `r7 .. r10`), expression temporaries are `r0 .. r6`;

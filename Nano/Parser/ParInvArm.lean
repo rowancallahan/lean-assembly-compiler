@@ -1,5 +1,5 @@
-/- Nano/Parser/ParInvArm: Layer-3 handlers for the fuel-loop ARMS (box G, taken over from the parser lead):
-task 79 `mkLoop` (v140): the step arm's shape code equals the def's result code, then the LOOP node (tag 10, two children). -/
+/- Nano/Parser/ParInvArm: Layer-3 handlers for the fuel-loop ARMS (box G, taken over from the parser lead): `h_mkLoop` (task 79, v140:
+the step arm's shape code equals the def's result code, then the LOOP node, tag 10, two children), `h_zeroDone` (task 77, v139), `h_armBind` (task 76, v138). -/
 import Nano.Parser.ParInvPair
 import Nano.Parser.ParInvHdr
 import Nano.Parser.ParInvNum

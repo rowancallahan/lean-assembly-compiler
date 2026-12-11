@@ -1,5 +1,5 @@
 /- Opus box E: Gen + E's semantics + D's `main_bridge` composed (`gen_main`): on Gen success, a parsed, linear program's
-code runs main on Sail-safe steps and returns `Sem κC p x`'s bytes, given that `semAt main` succeeds. -/
+code runs main on safe J steps (`SStarX`) and returns `Sem κC p x`'s bytes, given that `semAt main` succeeds. -/
 import Nano.Run.GenRunS
 import Nano.SelfHost.Bridge.MainBridgeProg
 import Nano.SelfHost.Bridge.MainOk
@@ -56,7 +56,7 @@ theorem par_sc {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (P :
 
 /-- **Gen's code runs main as `Sem`**: on g41 success for a parsed program `p` with an ownership witness (kinds ≤ 2), and
 input bytes `x` at a0 (a1 = |x|): if `semAt main` succeeds in the work area, then `Sem κC p x = .ok y` and C's code
-(safe J steps, simulated on Sail) returns to ra with a1 = |y| and `y` at a3. -/
+(safe J steps, which every target simulates) returns to ra with a1 = |y| and `y` at a3. -/
 theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)

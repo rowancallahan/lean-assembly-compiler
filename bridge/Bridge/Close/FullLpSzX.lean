@@ -1,4 +1,4 @@
-/- Bridge.Close.FullLpSzX (PROGCK-ALT-C): a side fact of the loop group's full-table check. -/
+/- Bridge.Close.FullLpSzX: `lpCtx_hauxZ`: the zero arm's aux records are in the groups (`auxInB`; `lpParts_ctx`'s `haux`). -/
 import Bridge.Close.FullLpA
 import Bridge.Close.AvoidX
 import Bridge.Close.FullLpT

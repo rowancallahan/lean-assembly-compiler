@@ -1,5 +1,5 @@
-/- Nano/Base/CmpTab: THE comparison table. One row per `.ite cmp` code; every stage reads its column here instead of
-keeping its own `if cmp = 1 … else` chain (Testing/notes/TABLES.md: how to add a comparison).
+/- Nano/Base/CmpTab: THE comparison table. One row per `.ite cmp` code; the functions below read their column here.
+`Sem` reads `CmpOk` and `sem` (Nano/Main/SemCore.lean): they are part of the meaning of the source language.
 
 Stage functions that are lookups into this table (names kept):
   `SemCore.ev` (`CmpOk`, `sem`), `ExprSpec.emit` and `MainTy.TyN.ite` (`CmpOk`), `EVX.cmpF` (`sem`), `EVX.cmpJ`
@@ -9,8 +9,8 @@ Rules of the table:
   other order of the machine test (`>`, `<=`) sets `swap` (the branch reads x6, x5); nothing upstream moves.
 * a code is a SOURCE code (`src`, `CmpOk`: the parser builds it, `Sem` gives it a meaning, the emitter accepts it) or a
   machine-only code (code 3: the signed IF that Gen recognises by a pattern, Nano/Run/NdSem `IfHd`).
-* an unknown code reads the row `bad` = unsigned `<` on the machine side (the former `else` arms); `Sem` rejects it.
-Imports only Lean core. -/
+* an unknown code reads the row `bad` = unsigned `<` on the machine side; `Sem` rejects it.  Columns `tag`, `Br.arm`,
+  `Br.x86` have no reader (Testing/notes/TABLES.md: how to add a comparison).  Imports only Lean core. -/
 
 namespace CmpTab
 

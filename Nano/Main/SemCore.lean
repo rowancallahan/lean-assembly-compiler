@@ -1,6 +1,6 @@
-/- Nano/Main/SemCore: the meaning `Sem` of a resolved program (word level, buffer capacity κ, `κC`), moved VERBATIM
-out of Nano/Main/Sem.lean (same namespace, same names, same bodies) so that it depends on the parser's AST
-(Nano.Parser.ParSpec) only, not on the compiler (Gen, Par1, Own, Lex2Sound).  Nano/Main/Sem.lean imports it. -/
+/- Nano/Main/SemCore: the meaning `Sem` of a resolved program (word level, buffer capacity κ, `κC`).  It imports the
+parser's AST (Nano.Parser.ParSpec) and the tables Nano/Base/OpTab and CmpTab.  `Sem` READS the tables (`binop`, `ev`),
+so they are part of the meaning of the source language.  No compiler stage (Gen, Par1, Own, Lex2) is imported. -/
 import Nano.Parser.ParSpec
 import Nano.Base.OpTab
 import Nano.Base.CmpTab
@@ -16,7 +16,7 @@ inductive W | w (x : UInt64) | b (l : List UInt64)
   deriving DecidableEq, Repr
 
 /-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −2), or the AST is ill-formed
-(never for a parsed program; see `NANO_V2_MAIN.md`) -/
+(never for a parsed program; see `Testing/notes/archive/NANO_V2_MAIN.md`) -/
 inductive Stop | cap | stuck
   deriving DecidableEq, Repr
 

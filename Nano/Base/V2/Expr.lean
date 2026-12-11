@@ -1,5 +1,5 @@
 import Nano.Base.V2.Sem
-/- nano v2 small backend, proof layer 2: blocks of stack code on the abstract machine (Nano/V2/Sem.lean).
+/- nano v2 small backend, proof layer 2: blocks of stack code on the abstract machine (Nano/Base/V2/Sem.lean).
 The value stack `Stk c s h L`: t6 = hi - 8·|L|, slot q (deepest = 0) at hi - 8(q+1) holds L[q], heap top t5 = h
 below the stack. -/
 namespace Nano.V2B

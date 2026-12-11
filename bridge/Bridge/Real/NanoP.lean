@@ -1,6 +1,6 @@
 /- Bridge.Real.NanoP: growth step `pairs`, nano side.
 Source `srcP` = "def m (x : List UInt8) : List UInt8 := let (u, v) := (rd x 0, 3); put [] (u * v + u)\n"; emitted `oP`
-(`#eval`, CheckNano): nano's `Prod.mk` and `Prod.casesOn` (two-binder λ minor).  `ev_mainP`: `Ev` gives
+(a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md): nano's `Prod.mk` and `Prod.casesOn` (two-binder λ minor).  `ev_mainP`: `Ev` gives
 `[NanoLet.outT inp]` (the same value as the `let` step: `(y * 3 + y).toUInt8`, `y = (inp.getD 0 0).toUInt64`). -/
 import Bridge.Real.NanoF
 import Bridge.Real.NanoLet

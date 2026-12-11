@@ -1,13 +1,13 @@
 /- Shared definitions for the per-form step lemmas on DeepMind's `Arm64.Step` (Blocks/NOTES.md).
-Every form lemma has the shape of the Sail `full_*` lemmas of `Arm/proofs`: premise = the opcode mask
-`w &&& K = C` and `< 31` on the register fields (as `w.extractLsb'` slices, = Sail's `Sail.BitVec.slice w`);
+Every form lemma has the same shape: premise = the opcode mask
+`w &&& K = C` and `< 31` on the register fields (as `w.extractLsb'` slices);
 conclusion = one step to `t'` with `abs t'` = the small-machine effect on `abs t`, and `Post` (running, PC, memory, sp). -/
 import Apc.Agree
 import Apc.Sym
 namespace Proven.Apc.Blocks
 open Proven.Arm
 
-/-- the word `w` is fetchable at the PC of `t` (DeepMind side of `BridgeBr.WordAt`) -/
+/-- the word `w` is fetchable at the PC of `t` (running, PC 4-aligned, executable, `read32 = w`) -/
 structure At (t : Arm64.State) (w : BitVec 32) : Prop where
   run : t.status = .Running
   al : t.pc.toNat % 4 = 0

@@ -1,10 +1,10 @@
-/- Astra-11 probe 2 (codegen): a NON-LEAF CALL with a LIVE expression-stack value, for C's fused code generator
-(Nano/Codegen/Gen.lean, convention in Testing/notes/NANO_V2_CG.md).  Abstract machine: instruction-indexed pc,
-64-bit registers, a word memory `Nat → UInt64` (8-byte cells; addresses are Nats, every address computation is
-proved non-wrapping first).  The callee BODY is abstract (a hypothesis `Body`): it ends at the epilogue with the
-result on top and writes only below its frame or into its own argument slots.  Statement: after the call returns,
-t6 is exactly below the result, the result words are the body's, and EVERY cell at or above the caller's
-pre-argument stack pointer (the live value and the caller's frame) is unchanged; s0 and the return pc are restored.
+/- The J machine: the abstract jump machine that the code of C's code generator (Nano/Codegen/Gen.lean; calling
+convention in Testing/notes/archive/NANO_V2_CG.md) is proved on.  Instruction-indexed pc, 64-bit registers, a word
+memory `Nat → UInt64` (8-byte cells; addresses are Nats, every address computation is proved non-wrapping first).
+Contents: the instructions `J`, the link layout `LinkLay`, the state `St`, one step `step`, runs `Star` / `run`,
+code placement `At`, and the first templates with their runs: `push` (`push_run`), the epilogue's copy loop `copy`
+(`copy_run`, memory `Mc`) and the epilogue `epi` (`epi_run`: t6 ends exactly below the q result words, s0 is
+restored, the pc is the saved return address read back through the link layout).
 Registers: ra 1, t0 5, s0 8, a4 14, a5 15, t5 30 (heap top), t6 31 (expression stack). -/
 import Nano.Base.OpTab
 namespace CallProbe
@@ -28,7 +28,7 @@ inductive J where
   | srli (rd rs sh : Nat)
   | bne (a b : Nat) (off : Int)
   | sb (rs2 rs1 : Nat) (off : Int)
-  /-- signed branch (A2', Testing/notes/BACKEND_GROWTH.md §4): Gen's IF on the biased compare
+  /-- signed branch (A2', Testing/notes/archive/BACKEND_GROWTH.md §4): Gen's IF on the biased compare
   `a + 2^63 < b + 2^63` emits `blt a, b, +8` (Nano/Run/SignedCmp.lean) -/
   | blt (a b : Nat) (off : Int)
 
@@ -45,7 +45,7 @@ def LinkLay.lin (k : Nat) : LinkLay :=
 structure St where
   x : Nat → UInt64
   m : Nat → UInt64
-  /-- the code base (byte address of instruction 0): return addresses are byte addresses `b + 4·pc` -/
+  /-- the code base (byte address of instruction 0): return addresses are byte addresses `b + ly.off pc` -/
   b : Nat
   /-- the target's link layout: the return address of J instruction `n` is `b + ly.off n` (RISC-V `4n`; AArch64
   blocks of 4 words `16n`; a variable-length target: the byte offset of `n` in its code) -/

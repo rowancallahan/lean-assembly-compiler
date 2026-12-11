@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvNum: the numeral reader `v87` (box C): the machine's OR of the 8 shifted byte words is ParSpec's
-`bytesVal` (byte words < 256 are part of `TokAt`), and the value is below 2^64. -/
+`bytesVal` (byte words < 256 are part of `TokAt`), and the value is below 2^64.  Handler: `h_shiftNum` (task 49, v102). -/
 import Nano.Parser.ParInvLetSemi
 namespace ParInv
 open C BufL ParSpec ParRun

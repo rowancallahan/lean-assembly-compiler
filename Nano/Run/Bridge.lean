@@ -1,6 +1,6 @@
-/- Bridge (Astra-11): C's word encoders (Nano/Codegen/Gen.lean g1–g5, g10–g13) produce exactly nano-v2's
-`I.enc` words (Nano/V2/Gen.lean), which Nano/V2/Enc.lean + Sim.lean already tie to the Sail step lemmas.  Sail-free (the one Sail-word lemma
-`g5_wJ` lives in SimW).
+/- C's word encoders (Nano/Codegen/Gen.lean g1–g5, g10–g13) produce exactly nano-v2's `I.enc` words
+(Nano/Base/V2/Gen.lean), which Nano/Base/V2/Enc.lean + Sim.lean tie to the Sail RISC-V step lemmas.
+This file does not import Sail (the one Sail-word lemma `g5_wJ` lives in SimW).
 Immediates: C passes a UInt64 two's-complement value `v`; the instruction's signed immediate is `sI v`. -/
 import Nano.Base.V2.Gen
 import Nano.Codegen.Gen

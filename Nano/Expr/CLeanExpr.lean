@@ -1,4 +1,4 @@
-/- Nano/Expr/CLeanExpr: `C_lean` (C's emitted Expr = Lean's) with `C_expr`: the value of Lean's own Expr of C is `mC`. -/
+/- Nano/Expr/CLeanExpr: EMPTY module (no declaration).  Use `C_lean` (Nano/Expr/CLean.lean) and `C_expr` (CExpr.lean). -/
 import Nano.Expr.CLean
 set_option maxHeartbeats 400000
 namespace ExprSpec

@@ -1,6 +1,6 @@
-/- Exactness: the instruction lists of Proof/Expr.lean ARE the words Gen emits.  `encG` maps a template instruction to
+/- Exactness: the instruction lists of Expr.lean ARE the words Gen emits.  `encG` maps a template instruction to
 the word C's own encoders (g1–g5, g10–g12) produce; each lemma says: Gen's emitter appends exactly `template.map encG`.
-Together with Proof/Bridge.lean (C's encoders = nano-v2 `I.enc`, which Enc/Sim tie to Sail) this closes the gap between
+Together with Bridge.lean (C's encoders = nano-v2 `I.enc`, which Enc/Sim tie to Sail) this closes the gap between
 the abstract-machine statements of Expr.lean and the generated code. -/
 import Nano.Run.Expr
 import Nano.Codegen.Gen

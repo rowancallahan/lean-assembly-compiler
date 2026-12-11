@@ -1,4 +1,4 @@
-/- Middle layer, expressions: `AExp` (`Proven/ArrCode.lean`, 8 variables) and `Exp` (`Proven/Code.lean`, 4
+/- Middle layer, expressions: `AExp` (`Spec/ArrCode.lean`, 8 variables) and `Exp` (`Spec/Code.lean`, 4
 variables) to abstract operations, and the correctness theorems, proved from the interface laws only.
 
 `mgen8 e k` leaves the value of `e` in `r_k`, using `r_k ..` as a stack of temporaries (no spilling);

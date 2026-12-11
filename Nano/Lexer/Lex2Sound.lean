@@ -295,7 +295,7 @@ theorem tu (a : UInt8) (n : Nat) (h : n < 256) : a.toUInt64 = UInt64.ofNat n ↔
 theorem tu2 (a : UInt8) (n : Nat) (h : n < 256) :
     a.toUInt64 = (no_index (OfNat.ofNat n : UInt64)) ↔ a = (no_index (OfNat.ofNat n : UInt8)) := tu a n h
 
-/-- the keyword table s3 implements: `kwTable` plus the trivia words (92: skip the line, 93: drop) -/
+/-- the keyword table s3 implements: `kwTable` plus end 97, open 0 (reject), section 98, namespace 92, private 93 -/
 def kwX : List (List UInt8 × UInt64) :=
   kwTable ++ [([101, 110, 100], 97), ([111, 112, 101, 110], 0), ([115, 101, 99, 116, 105, 111, 110], 98),
     ([110, 97, 109, 101, 115, 112, 97, 99, 101], 92), ([112, 114, 105, 118, 97, 116, 101], 93)]

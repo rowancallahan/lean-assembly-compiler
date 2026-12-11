@@ -1,8 +1,8 @@
-/- The RISC-V adapter from `Implements1` (`Spec/Implements1.lean`) to the top-level statement (`Spec/Top.lean`).
+/- Small facts between the Sail RV64 model and the top-level statement (`Spec/Top.lean`), namespace `Proven.Top`.
 
-`implements1_top`: any `Implements1With encA encB code f space` code, loaded as the bytes `wordBytes code`, satisfies
-the top-level conclusion (run to the return address, result in the output block) and the frame facts. Split out of
-`Back/Top.lean` (which keeps compiler #1's `compile`) so the current compiler's RISC-V proof does not import compiler #1. -/
+`wordBytes` (little-endian bytes of instruction words), `mapM_some`, `register_of`, `isSome_of_cfg` (a configured
+state has its registers present), `step_of_retires` (`Retires s t` gives `riscv.step s = some t`).  The adapter
+`implements1_top` from `Implements1With` that was here is not in the tree (Testing/notes/ARCHIVE.md, compiler #1). -/
 import Spec.RiscvMachine
 import Spec.Implements1
 import Spec.Riscv

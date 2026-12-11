@@ -1,4 +1,4 @@
-/- Gen's expression templates on the abstract machine `CallProbe.J` (Proof/Call.lean; definitions reused, J gained alu/slli/lbu).
+/- Gen's expression templates on the abstract machine `CallProbe.J` (Nano/Run/Call.lean).
 Templates exactly as Nano/Codegen/Gen.lean emits them (g21/g22 push, g23 li, g25 LOCAL, g30/g31 BIN, g32 prims).
 Every lemma is stated for an ARBITRARY live stack prefix: cells at or above the pre-op sp are untouched (except the result
 cell), registers outside the written set are unchanged (s0 = x8, the heap top t5 = x30 included), and the push-type

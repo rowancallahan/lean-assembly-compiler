@@ -11,7 +11,7 @@ Unproven glue, like `examples/run_examples.sh`. Not part of the correctness theo
   `lexAll → refParse → C.o41 → Sem κC`).
 - `results/summary_*.txt`: the summaries of the runs reported below.
 
-Run (Lean 4.29.0 on PATH, `lake build Nano.Main.Sem` done, `../deps/sail-riscv-lean` at opencompl/sail-riscv-lean 51c635c):
+Run (the repo's toolchain, Lean 4.35.0-rc3, on PATH; `lake build Nano.Main.Sem` done; the root package needs the Sail RV model at `../deps/sail-riscv-lean-435`. This line was written for Lean 4.29.0 / sail-riscv-lean 51c635c and the commands below were not re-run for this note):
 
 ```
 python3 Testing/nano/v2self/fuzz/nanofuzz.py 2 400 /tmp/work

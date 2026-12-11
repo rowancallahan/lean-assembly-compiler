@@ -1,5 +1,5 @@
 /- Nano/Lexer/MainTokWF: the lexer spec's output is a well-formed token buffer (`ParSpec.TokWF`, the hypothesis of
-the parser lead's `ParserSound`), up to the scope markers: `Lexes x ts → TokLM ts`. -/
+`ParInv.ParserSound`), up to the scope markers: `Lexes x ts → TokLM ts`. -/
 import Nano.Lexer.ParTokWF
 import Nano.Lexer.Lex2Spec
 

@@ -1,9 +1,9 @@
-/- Nano/Ownership/OwnWF: well-formedness of parser outputs for the ownership-stage proof (box C, for O).
+/- Nano/Ownership/OwnWF: well-formedness of parser outputs for the ownership-stage proof.
 (1) `NdAr`: every PRIM node has its arity (`OwnP.primAr`) — a context-free fuel induction over ParSpec's expression parser
     (`Nd.ser` has no argument count for PRIM, so this is what makes the serialization readable).
 (2) `TyN → WFN`: the slot / width / call-id bounds of `OwnP.WFN` follow from D's kinding (`MainTy.TyN`, every slot read or
-    written lies below Γ.length = nslots) once `nslots < 2^20` and the def count is < 2^64.  The parser does NOT bound nslots
-    (nested pair lets double widths), so `nslots < 2^20` is a hypothesis (Gen gives nslots < 251).
+    written lies below Γ.length = nslots) once `nslots < 2^20` and the def count is < 2^64.  These bounds are the
+    hypothesis `Bnd`; `Bnd` is proved from the parser width cap in Nano/Main/ParCapBnd.lean (`bndStage`).
 (3) `parsed_wfp : ParsesProgram ts p → Bnd p → WFP p`. -/
 import Nano.Ownership.OwnPRoot
 import Nano.Parser.MainTyP
@@ -228,7 +228,7 @@ theorem wfb_of {D : List Sig} (hD : D.length < 2 ^ 64) {Γ b ks} (h : TyB D Γ b
 /-- the well-formedness the ownership-stage proof needs (header numbers, node bounds, arities) -/
 def WFP (p : List DefA) : Prop := ∀ d ∈ p, d.npw < 2 ^ 64 ∧ d.nslots < 2 ^ 64 ∧ d.nres < 2 ^ 64 ∧ WFB d.body
 
-/-- the size bounds the parser cannot give (Gen: nslots, nres < 251; the def count is below the token count) -/
+/-- the size bounds, a hypothesis here; proved from the parser width cap in Nano/Main/ParCapBnd.lean (`bndStage`) -/
 def Bnd (p : List DefA) : Prop := p.length < 2 ^ 64 ∧ ∀ d ∈ p, d.nslots < 2 ^ 20 ∧ d.nres < 2 ^ 64
 
 theorem parsed_wfp {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (hb : Bnd p) : WFP p := by

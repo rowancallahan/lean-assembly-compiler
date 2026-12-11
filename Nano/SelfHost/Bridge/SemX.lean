@@ -1,5 +1,5 @@
-/- Opus box E: E's semantics with the failure kind (`Fail`: capacity, room, stuck), for the capacity / out-of-memory
-exits.  Each combinator `…X` returns `Except Fail`; `oX` forgets the kind and gives back the `Option` combinator. -/
+/- Nano/SelfHost/Bridge/SemX: E's semantics with the failure kind (`Fail`: capacity, room, stuck), for the capacity /
+out-of-memory exits.  Each combinator `…X` returns `Except Fail`; `toO` (lifted: `oW`, `oT`, `o1`, `oD`) forgets the kind. -/
 import Nano.Run.NdProg
 namespace Templates
 open CallProbe ParSpec

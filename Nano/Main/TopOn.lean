@@ -2,7 +2,7 @@
 CompileCorrectP T.M T.loader (compileGen gen)` and `C_runs_g : CompileRunsP T.M T.loader (compileGen gen)`, for any code
 generator `gen` from source text to code bytes that meets `GenOKG`: when it emits code for a source `x`, there is an
 image `I` with those bytes (chosen from `x`, before the J program) that is valid for the J program `Cj` of `x`.
-For a uniform target (`JT.JTarget`, through `toG` / `laws_toG`, Machine/GUniform.lean) these are `C_correct_on` /
+For a uniform target (`JT.JTarget`, through `toG` / `laws_toG`, Nano/Run/GUniform.lean) these are `C_correct_on` /
 `C_runs_on` with `GenOK`: when it emits code for a source `x`, that code is `tbytes T Cj` for the J program `Cj` of
 `x` (the one C's driver `mC` derives).  `GenOK` asks nothing about instruction widths or jump ranges of the target
 (those are `T`'s business, in `tbytes`/`valid`).  Still RISC-V-shaped in it (until Gen's proof is factored over an

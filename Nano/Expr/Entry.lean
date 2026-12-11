@@ -2,7 +2,7 @@
 the slice with text `t` (`InSlice`) when `t` denotes an AST `p` whose emitted Expr table is `e`. Then, on any machine
 with the owner's `CompileCorrect` (or `CompileCorrectLoaded`): for every input on which `e`'s `m` has the value
 `.l v` (`Ev`) and the meaning does not stop at the capacity, the code C compiles from `t` writes `v`. The decoder D
-(step 3) will produce `t` from `e`; instances per machine: RvExpr / Blocks.ExprDM / ArmSail.ExprSail. -/
+(Dec.lean, DecSpec.lean) produces `t` from `e`; instance: Arm/apc/Blocks/ExprDM.lean (`entry_armDM`). -/
 import Nano.Expr.EvSem
 namespace ExprSpec
 open NanoMain ParSpec Proven.Top Proven.Top.Alloc

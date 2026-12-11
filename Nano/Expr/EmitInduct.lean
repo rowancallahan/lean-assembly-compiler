@@ -6,7 +6,7 @@ equations), the checks it passed, and the motives of the sub-results.  The `unfo
 rejected forms (`loop`, a pair that is not a 2-pair) and the structural recursion over `Na` (with its 11 `cont` patterns)
 are proven here, once.
 
-* `ConstCl … ArgsConsCl`: the 16 obligations;
+* `ConstCl … ArgsConsCl`: the 15 obligations (the fields of `EmitCl`);
 * `emit_const … args_cons`: one node kind from its obligation(s) and the motives of its children;
 * `emit_rec`: the recursion over `Na` / `List Na` from the node-kind facts;
 * `EmitCl`, `emit_induct`: all obligations in one structure, and both together.

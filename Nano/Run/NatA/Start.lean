@@ -1,5 +1,5 @@
 /- T12 (round 2): the atoms `align8` (`srli d n 3; slli d d 3` ↔ `movz x16,#3; lsrv; lslv`) and `sb` (`sb s n 0` ↔ `strb`).
-Section "for ArmNat": `nmid_set'`, `n_movzS`, `n_alu16`, `nmid_store1`, `n_strb` (to be moved into ArmNat). -/
+Section "for ArmNat": `nmid_set'`, `n_movzS`, `n_alu16`, `nmid_store1`, `n_strb` (generic `NMid` steps, kept in this file). -/
 import Nano.Run.NatA.Base
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc

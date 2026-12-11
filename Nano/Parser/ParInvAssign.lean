@@ -1,4 +1,4 @@
-/- Nano/Parser/ParInvAssign: Layer 3, pieces for task 68 `assign` (v133), box G.
+/- Nano/Parser/ParInvAssign: Layer 3, task 68 `assign` (v133), box G.  Handler: `h_assign`.
 `v201_eq`: the scan for an earlier INPUT-flagged binding = `(binds.take i).any Bd.inp`. -/
 import Nano.Parser.ParInvGroup
 namespace ParInv

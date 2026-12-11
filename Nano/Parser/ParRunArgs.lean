@@ -1,8 +1,8 @@
-/- Nano/Parser/ParRunArgs: Layer 2 → ParSpec for ARGUMENT LISTS (box G).
-`AtomSpec cx st st'`: an atom segment pushed one node `v` and is `ParSpec.pAtom` (non-tail) at all large fuels, with node `v.toNd`.
-`atomSeg_spec`: every run of `[argAtom]` is an `AtomSpec`, given the same for parenthesised atoms (`ParenH`: the open-recursion
-hypothesis that the expression induction supplies).  `args_spec`: `Atoms k` = `ParSpec.pArgs` for every parameter list the
-argument types match. -/
+/- Nano/Parser/ParRunArgs: Layer 2 → ParSpec, small facts for ARGUMENT LISTS.
+`StarN.nil_inv`: a run from the empty stack has zero steps and ends where it starts.
+`pArgs_nil`, `pArgs_cons`: one unfolding of `ParSpec.pArgs` on an empty / non-empty parameter list (each argument is a
+non-tail `pAtom` whose type must `tyMatch` its parameter).  `ArgsMatch ps vs`: the parameter kinds `ps` are matched by
+the argument types of `vs`, position by position. -/
 import Nano.Parser.ParRunAtom
 namespace ParRun
 open ParSpec

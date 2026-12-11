@@ -1,7 +1,7 @@
-/- **The chaining adapter**: a compiler with the strengthened statement `CompileCorrect riscv compile`
-(`Spec/Alloc.lean`) yields `Implements1With encA encB code f space maxLen retLen` for every program it compiles
-(code bytes `wordBytes code`), whenever `space` bounds `memoryNeeded`.  `Implements1With` is the form
-`Nano.Link.link_stage` chains (with `retLen = true`).  The reverse of `implements1_top` (`Riscv/Back/Top.lean`). -/
+/- One lemma, `obs_reg`: on a configured state of the Sail RV64 model, the observed value of integer register
+`j ≠ 0` (`riscvObserve`, Spec/RiscvMachine.lean) is `getX s j`.  Used by Nano/Run/RvTarget.lean.
+(The file name is historical: the chaining adapter from `CompileCorrect` to `Implements1With` that was here is not
+in the tree; Testing/notes/ARCHIVE.md, compiler #1.) -/
 import Nano.Base.Riscv.Back.TopCore
 import Nano.Base.Compiler.AllocSpec
 import Nano.Main.HaltFrame

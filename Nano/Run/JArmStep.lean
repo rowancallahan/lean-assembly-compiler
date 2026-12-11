@@ -1,6 +1,6 @@
-/- E4, the per-atom obligation of the nano translator (statement; one lemma per atom code, to be proved from
-`JArmBits`): at J pc `q` of Gen's words `Cj.map encG`, when the atom selection gives code `t` (`candC`, = `e35` by
-`e35_eq`) and the translator's check `e37` passes,
+/- The per-atom obligation of the nano translator: the statement `StepAt t`.  The lemmas, one per atom code, are in
+JArmStepA/B/C.lean, assembled as `stepOK` in JArmStepAll.lean.  At J pc `q` of Gen's words `Cj.map encG`, when the
+atom selection gives code `t` (`candC`, = `e35` by `e35_eq`) and the translator's check `e37` passes,
 * the spec has an atom `T` there (`mkAtom`), it is the head of the rest of the program (`atomize`'s check), `T.ok`;
 * it kills no register, has at most 4 words; `e36` is its J length; `e65` is its jump target (if any);
 * `e40` appends its A64 words `T.a π q h`, with `π p` = the translator's table lookup `e59 z p` and `h` the word count

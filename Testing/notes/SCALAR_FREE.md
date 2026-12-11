@@ -4,6 +4,13 @@ Base: `keep_round1_final-green` @ e24d3637. Branch: `keep_round1_scalarfree`. Sp
 
 ## Phase 1: soundness and the rule
 
+**Phase 1 is the plan, written before the implementation. Where it differs from Phase 2, Phase 2 and
+`Nano/Run/Rel.lean` are current.** Known differences:
+* cost per qualifying site: 9 instructions (`relN`: 4 for the checked push, 5 for the restore), not 8;
+* the restore goes through t1 (`restT`, Gen `g60`: `ld t0,0(t6); ld t1,8(t6); addi t6,t6,8; addi t5,t1,0;
+  sd t0,0(t6)`), not `ld t5,8(t6)`;
+* `GenArm` also frees (`a37`); Phase 1 says it does not.
+
 ### How heap use is counted today
 
 * Spec: `CompiledA.events`. C reports one event, `[.alloc (spaceC text inp)]` (Nano/Main/Compile.lean:66,

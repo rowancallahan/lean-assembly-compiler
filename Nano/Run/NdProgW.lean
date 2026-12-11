@@ -1,4 +1,4 @@
-/- Machine bridge (Opus box E): the program's words.  Along A's def chain `DefsC` (Proof/GenTop.lean), every def's
+/- Machine bridge (Opus box E): the program's words.  Along A's def chain `DefsC` (Nano/Codegen/GenTop.lean), every def's
 code is its template: `chainW` — for the resolved program `ds` serialized in X, the code after the def phase is the
 code before it followed by `(defsJ P ds k n).map encG`, the def templates back to back, each at its table start word. -/
 import Nano.Run.NdProg

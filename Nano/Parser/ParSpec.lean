@@ -1,6 +1,6 @@
 /- Nano/Parser/ParSpec: the REFERENCE GRAMMAR of the parser stage (Par1), independent of Par1's code.
 `refParse ts = some p` (= `ParsesProgram ts p`): the Lex2 token words `ts` (format of Lex2Spec) parse to the resolved first-order program `p`
-(`List DefA`: defs with npw / nslots / kind / nres and a resolved `Nd` body).  `serialize p` is the IR v2.1 word stream (Testing/notes/NANO_V2_IR.md).
+(`List DefA`: defs with npw / nslots / kind / nres and a resolved `Nd` body).  `serialize p` is the IR v2.1 word stream (Testing/notes/archive/NANO_V2_IR.md).
 Written as a plain recursive descent over decoded tokens (fuel = a bound that is never reached), one clause per grammar rule:
 * tokens: Lex2's tag set (Int64 4 and `≤` 21 are never produced; 22 / 24 / 25, once `≠ && ||`, are now `^^^` `/` `%`, ops 8 / 9 / 10 with Lean's
   precedences 58 / 70 / 70); idents `14 (1,b)* 0`, numbers `5` + 8 LE bytes;
@@ -502,7 +502,7 @@ def lexAll (f : Nat) (l : List UInt8) : Option (List UInt64) := lexAcc f l []
 def parseStr (s : String) : Option (List UInt64) :=
   (lexAll (s.length + 1) s.toUTF8.toList).bind fun ts => (refParse ts).map serialize
 
-/-! ### accepted programs (expected words hand-decoded against NANO_V2_IR.md) -/
+/-! ### accepted programs (expected words hand-decoded against Testing/notes/archive/NANO_V2_IR.md) -/
 -- 1. two defs: BIN, CONST, prims (RD keeps only its index; PUT/BNEW), a CALL with a prim argument; main = `DEF 0 0 nslots 0 1`
 def ex1 : String := "def a (p q : UInt64) : UInt64 := p + q * 3
 def m (x : List UInt8) : List UInt8 := put [] (a (rd x 0) 2)"

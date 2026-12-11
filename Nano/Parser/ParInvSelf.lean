@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvSelf: task 46 (`v124`, a self-call `name fuel args…` in a step arm) on box C's Rep (parser lead).
-The fuel argument must be a Nat binding; then CONTINUE's argument tasks are pushed: args / argCheck / mkCont for the current row. -/
+The fuel argument must be a Nat binding; then CONTINUE's argument tasks are pushed: args / argCheck / mkCont for the current row.  Handlers: `h_selfArgs` (46), `h_mkCont` (task 54). -/
 import Nano.Parser.ParInvClose
 import Nano.Parser.ParInvArgName
 import Nano.Parser.ParInvMkPair

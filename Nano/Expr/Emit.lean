@@ -1,6 +1,6 @@
-/- Nano/Expr/Emit: the Expr emitter E in nano's bootstrap subset (Testing/notes/EXPR.md §4). Same output as the
-reference `ExprSpec.emitProg`: one `D name type value` line per def. E = C's lexer + parser text + this text; its
-driver `m x = e99 x`. Written as Lean defs (the S text, as Nano/Lexer/Lex2.lean); the phrase table is EmitStr.
+/- Nano/Expr/Emit: the Expr emitter E in nano's bootstrap subset (EXPR.md §4): one `D name type value` line per def.
+Tested (check_E.sh), not proved, equal to the reference `ExprSpec.emitProg` for ops 1..7. NOT for ops 8..10 (`^^^ / %`):
+E writes phrase 14 + op, the table EmitStr has ops 1..7 only. E = C's lexer + parser + this text; driver `m x = e99 x`.
 Buffers: `t` tokens (s10), `r` IR (y16 = serialize p), `h` shapes, `f` def table, `g` param codes, `a` per IR word
 (end, inferred shape, side flag), `l` (globals 0..7, then per slot: shape, used, level), `s` stack (`q` its size).
 Shapes: 0 none, 1 UInt64, 2 Buf, 3 List UInt8, 4 Nat, k ≥ 5 a pair (h[1 + 3(k-5)] = left, right, width).

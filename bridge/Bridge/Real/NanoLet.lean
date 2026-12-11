@@ -1,6 +1,6 @@
 /- Bridge.Real.NanoLet: growth step `let`, nano side.
 Source `srcT` = "def m (x : List UInt8) : List UInt8 := let y := rd x 0; put [] (y * 3 + y)\n"; emitted `oT`
-(`#eval`, CheckNano): the body is nano's `.lt` (a `let`) over the `rd`.  `ev_mainT`: on input `inp`, `Ev` gives
+(a literal, not re-checked here: its `#eval` file CheckNano.lean is removed, Testing/notes/ARCHIVE.md): the body is nano's `.lt` (a `let`) over the `rd`.  `ev_mainT`: on input `inp`, `Ev` gives
 `[outT inp]`, `outT inp = (y * 3 + y).toUInt8` with `y = (inp.getD 0 0).toUInt64`. -/
 import Bridge.Real.NanoA
 

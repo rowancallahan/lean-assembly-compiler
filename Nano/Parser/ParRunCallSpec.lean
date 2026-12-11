@@ -1,7 +1,7 @@
-/- Nano/Parser/ParRunCallSpec: Layer 2 → ParSpec for CALL arguments (box G).
-`tyMatch_of`: Par1's argument check (`argOK`: shape code = parameter code, or a numeral / len' for a Nat parameter) together with the
-input rule (argument is the input local ⇔ parameter is the input: the deferred validation v210) is ParSpec's `tyMatch`.
-`toNdL_dropInp`: the flattener's "skip input locals" is ParSpec's `dropInp`. -/
+/- Nano/Parser/ParRunCallSpec: Layer 2 → ParSpec for CALL arguments.
+`InpPair ps vs`: the input rule, position by position (argument is the input local ⇔ parameter is the input: the deferred
+validation v210); read by `InpPair.get`, built by `inpPair_of`, `prim_inpPair`, `def_inpPair`.  `argsMatch_of`: a pointwise
+`tyMatch` gives `ArgsMatch`.  `toNdL_dropInp`: the flattener's "skip input locals" is ParSpec's `dropInp`. -/
 import Nano.Parser.ParRunArgs
 set_option backward.isDefEq.respectTransparency false
 namespace ParRun

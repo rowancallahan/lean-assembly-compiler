@@ -6,7 +6,7 @@
 has the term's shape.  This is what makes the `Facts` of EvSkeleton satisfiable: Ev's own rules accept ANY type
 and instance arguments (e.g. `litU` any instance `i`), for which no model fact can hold; under `Wf` the arguments
 are the canonical ones, and every value has a known shape, so `enc v ∈ ⟦shTy s⟧` (the con-leche half) can be
-stated.  Still open: `emit … = some (x, some s) → Wf …` (the emitter produces well-formed terms).
+stated.  `emit … = some (x, some s) → Wf …` does not hold in general; `Wf` is checked per program (Check.lean, `chk`).
 
 STATUS: proved, no sorry. -/
 import Nano.Expr.Correct

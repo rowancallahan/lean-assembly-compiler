@@ -1,5 +1,5 @@
-/- The NATIVE AArch64 generator's machine side (`C/GenArm.lean` at native-arm d6db803; M3 of
-Testing/notes/NATIVE_ARM_PROOF_PLAN.md): the relation `NMid` between a machine state at an absolute code WORD index
+/- The NATIVE AArch64 generator's machine side (`Nano/Codegen/GenArm.lean`; M3 of
+Testing/notes/archive/NATIVE_ARM_PROOF_PLAN.md): the relation `NMid` between a machine state at an absolute code WORD index
 `q` and a register/memory view `st` (a `CallProbe.St`: the A64 registers through `armReg`, the 8-byte cells), and the
 steps of single A64 instructions on it, from `A64SemN`.  Unlike ArmTarget's `Mid` it has no J pc: a GenArm template is
 a run `NMid … st q s → NMid … st' q' s'`, compared with the J template's run only at the template's ends (the anchors

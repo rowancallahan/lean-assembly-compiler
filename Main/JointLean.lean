@@ -1,7 +1,7 @@
 /- JointLean (ENTRY-SRC): **`nano_correct` read against Lean's own declarations**, with the front end as a
 HYPOTHESIS. `FrontEndOk o leanDecls` says: the declarations con-leche parsed from Lean's export of the program
 (`leanDecls`; the bytes → Declaration parse is con-leche's, trusted as for the prelude) agree with the emitted table
-`o` def by def, up to the normalization of Testing/notes/EXPR.md §3, applied to both sides:
+`o` def by def, up to the normalization of Testing/notes/archive/EXPR.md §3, applied to both sides:
 * N1: for a recursive def, Lean's value is the right-hand side of its `f.eq_def` theorem (λ over its binders), not
   the `brecOn`-compiled kernel value;
 * N2: matcher constants (`*.match_<i>`) are delta-unfolded (their stored value, at the use's universe levels);
@@ -10,7 +10,7 @@ HYPOTHESIS. `FrontEndOk o leanDecls` says: the declarations con-leche parsed fro
   bridge's `let` encoding (`app (lam …)`) with Lean's `letE`;
 * names: Lean's `f` is compared with the emitted entry named `f` (before the `nanoProg` renaming).
 `FrontEndOk` (bundling `emitXs src = .ok o`) is NOT proved: it is the user's front-end step, like `hemit`. It IS the trust boundary (Lean's elaborator output = nano's emitted Exprs) and is
-measured per program (Testing/nano/expr/run_check.py does this comparison on the S format; Testing/notes/NANO_LEAN.md).
+not gated: no script builds a `FrontEndOk` term (run_check.py compares on the S format; archive/NANO_LEAN.md, PAUSED).
 Conclusions stay in `EmittedModel`'s environment: `leanDecls` itself has no model (no acceptance is assumed);
 `FrontEndOk` only identifies Lean's main with the emitted one. -/
 import Joint
