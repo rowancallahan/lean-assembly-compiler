@@ -21,7 +21,6 @@ theorem u_sub {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) : u a - u b = u (a - b
     u_toNat ha, u_toNat (by omega), u_toNat (by omega)]
 theorem u_lt {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (u a < u b) ↔ a < b := by
   rw [UInt64.lt_iff_toNat_lt, u_toNat ha, u_toNat hb]
-theorem u_sub' {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) : u a - u b = u (a - b) := u_sub h ha
 theorem u_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : u a = u b ↔ a = b := by
   constructor
   · intro h; have := congrArg UInt64.toNat h; rwa [u_toNat ha, u_toNat hb] at this

@@ -424,8 +424,6 @@ theorem m_col_loop {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     (by rw [u1e]; simpa using hI2) ?_).cast rfl (by simp) rfl rfl rfl
   exact MCp.app (by simpa [Nd.ser, Nat.add_assoc, Nat.add_comm 1] using hP) hA hga
 
-theorem tag1 {x : Buf} {e : Nd} {r : Buf} {q : Nat} (hx : x.drop q = e.ser ++ r) (hl : x.length < 2 ^ 62)
-    (h : 1 < (hdr e).length) : bget x (u q + 1) = (hdr e).getD 1 0 := tag1_rd hx hl h
 theorem tag2 {x : Buf} {e : Nd} {r : Buf} {q : Nat} (hx : x.drop q = e.ser ++ r) (hl : x.length < 2 ^ 62)
     (h : 2 < (hdr e).length) : bget x (u q + 2) = (hdr e).getD 2 0 := by rw [u2, uadd]; exact rdh hx hl h
 
@@ -445,7 +443,7 @@ theorem m_col_pair {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     GM x d Q b (u (encB bs).length) t (u (ts.length + 1)) (u c) g s (u S.length) gb := by
   apply m_col_nl hK hH.hf hH.hnb hH.hQ hH.hx hH.hc hI hl
   intro b1 hb1 hbl1 hsz y y1 y2 hsc R hR _
-  rw [u42_6 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl), tag1 hH.hx (by have := hK.lc.xl; omega) (by simp [hdr])] at hR
+  rw [u42_6 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl), NumP.tag1_rd hH.hx (by have := hK.lc.xl; omega) (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
   subst hR
   refine ⟨hsc, ?_⟩
@@ -472,7 +470,7 @@ theorem m_col_prim {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   intro b1 hb1 hbl1 hsz y y1 y2 hsc R hR _
   have hnb := hH.hnb; simp only [NB] at hnb
   have hg : g33 (u pn) = u cs.length := by rw [hnb.2.1]; simp only [toU]; unfold u; simp
-  rw [u42_9 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl), tag1 hH.hx (by have := hK.lc.xl; omega) (by simp [hdr])] at hR
+  rw [u42_9 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl), NumP.tag1_rd hH.hx (by have := hK.lc.xl; omega) (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, hg] at hR
   subst hR
   refine ⟨hsc, ?_⟩
@@ -535,7 +533,7 @@ theorem m_col_call {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   intro b1 hb1 hbl1 hsz y y1 y2 hsc R hR hok
   have hnb := hH.hnb; simp only [NB] at hnb
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
-  rw [u42_8 (by rw [hH.tag hxl]; rfl), tag1 hH.hx hxl (by simp [hdr]), tag2 hH.hx hxl (by simp [hdr])] at hR
+  rw [u42_8 (by rw [hH.tag hxl]; rfl), NumP.tag1_rd hH.hx hxl (by simp [hdr]), tag2 hH.hx hxl (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
   rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
   have hts := hI.lts; simp at hts
@@ -856,7 +854,6 @@ theorem u42_4 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
   rw [if_neg (kne (show ((4 : UInt64) == 3) = false from rfl)), if_pos (keq (show ((4 : UInt64) == 4) = true from rfl))]
 
 theorem w2_eq1 (p : Bool) : (w2 p == 1) = p := by cases p <;> rfl
-theorem w2_eq2 (p : Bool) : (w2 p == 2) = false := by cases p <;> rfl
 
 /-- an IF: the mixIte rule at demand 0; CMP on the condition, COL 1 on both branches -/
 theorem m_col_ite {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hCOL : MCOL x d np ks ws f)
@@ -944,7 +941,7 @@ theorem m_col_let {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   apply m_col_nl hK hH.hf hH.hnb hH.hQ hH.hx hH.hc hI hl
   intro b1 hb1 hbl1 hsz y y1 y2 hsc R hR hok
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
-  rw [u42_5 (by rw [hH.tag hxl]; rfl), tag1 hH.hx hxl (by simp [hdr])] at hR
+  rw [u42_5 (by rw [hH.tag hxl]; rfl), NumP.tag1_rd hH.hx hxl (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
   rw [show u c + 3 = u (c + 3) by rw [u3, uadd]] at hR
   subst hR

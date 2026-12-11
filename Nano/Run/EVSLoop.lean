@@ -113,7 +113,7 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       have q : ea ((wr (wr s 5 (env_m 0)) 5 v).x 8) (slotOff p 0) = a0 := by
         simp [wr, upd]; rfl
       simp only [run, step, d0, d1, ev, Option.bind_some, q]
-      simp [wr, s4, upd2, upd_same]
+      simp [wr, s4, upd_upd, upd_same]
     have a0lo : (s.x 31).toNat ≤ a0 := slotAddr_ge (T := (s.x 31).toNat) o1 o2 (by omega)
     have a0hi : a0 < (s.x 8).toNat + 8 * p + 16 := slotAddr_lt (nl := nl) (by omega) (by omega)
     have I4 : Inv s4 := hI s s4 I0 (by simp [s4, upd]) (by simp [s4, upd]) (by simp [s4, upd]) rfl rfl (fun a ha => by

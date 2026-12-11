@@ -97,7 +97,7 @@ theorem parsed_cap {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) :
 theorem parsed_bnd {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hts : ts.length < 2 ^ 24) :
     OwnWF.Bnd p ∧ ∀ d ∈ p, DB d := by
   have hser := ParSerLen.ser_lt hp hts
-  have hpl := len_le_flatMap p
+  have hpl := NumP.len_le_ser p
   simp only [serialize, List.length_cons] at hser
   have hc := parsed_cap hp
   refine ⟨⟨by omega, fun d hd => ⟨(hc d hd).1, by have := (hc d hd).2; omega⟩⟩, parsed_DB hp hts fun d hd => ?_⟩

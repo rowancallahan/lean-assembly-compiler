@@ -209,7 +209,7 @@ theorem prim_id_setup {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st
   have hl2 : 31 < g2.length := by rw [s21.1]; exact hl1
   have hD2 : DefsRep g2 st true := by have := R2.2.2.2.2.2.2.1; rwa [hin] at this
   obtain ⟨s22, h22⟩ := v8_rows hD2 h72 hl2 hNm2
-  have R3 := rep_same R2 s22 (Or.inr rfl) (v8_drop _ _ _)
+  have R3 := rep_same R2 s22 (Or.inr rfl) (ParInv.drop_v8 _ _ _)
   generalize hg3 : v8 g2 (bget g2 12 + 1) (bget g 3) = g3 at s22 h22 R3
   have et3 : TokAgree g2 g3 := ⟨s22.2 7 (by decide) (by decide), fun i hi => s22.2 i (by omega) (by omega)⟩
   have hNm3 : NameOK g3 (bget g 3) nm := nameOK_frame et3 (by omega) hNm2

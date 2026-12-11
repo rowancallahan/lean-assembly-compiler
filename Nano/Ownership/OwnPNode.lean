@@ -771,7 +771,7 @@ theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
     obtain ⟨hkl, hkv⟩ := tr_len' _ _ _ _ htr
     have hnpw := hB.2.1
     simp only [u_lt' (show r.a < 2 ^ 64 by omega) (show W.npw < 2 ^ 64 by omega), u_add,
-      u_lt' (show W.ns < 2 ^ 64 by omega) (show r.a + r.b < 2 ^ 64 by omega), u_sub' (show r.vc ≤ A.es.length by omega)
+      u_lt' (show W.ns < 2 ^ 64 by omega) (show r.a + r.b < 2 ^ 64 by omega), OwnP.u_sub (show r.vc ≤ A.es.length by omega)
       (show A.es.length < 2 ^ 64 by omega), u_beq (show A.es.length - r.vc < 2 ^ 64 by omega) (show r.b < 2 ^ 64 by omega), r8]
     have e0 : bget (bset s (u 1) (u 1)) 1 = 1 := err_set1 (by have := hS.1; omega)
     have errk : ∀ x y z : UInt64, bget (o2 (bset (bset (bset s (u 1) (u 1)) (u 7) x) (u 11) y) (u 2) z) 1 = 1 := by

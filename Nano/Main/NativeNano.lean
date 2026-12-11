@@ -30,7 +30,7 @@ theorem e72_all : ∀ (k : Nat) (w : Buf) (i : Nat), w.length < 2 ^ 64 → C.e72
     ∀ p, i ≤ p → p < w.length → (w.getD p 0).toNat < 2 ^ 32
   | 0, _, _, _, h, _, _, _ => absurd rfl h
   | k + 1, w, i, hw, h, p, hip, hp => by
-    have hi : i.toUInt64 < bsize w := by rw [bsize_tU]; exact (tU_lt (by omega) (by omega)).2 (by omega)
+    have hi : i.toUInt64 < bsize w := by rw [GenRef.bsize_u]; exact (tU_lt (by omega) (by omega)).2 (by omega)
     simp only [C.e72] at h
     rw [if_pos hi] at h
     by_cases hb : 4294967295 < bget w i.toUInt64
@@ -123,7 +123,7 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
   by_cases d2 : 262144 < bsize g
   · rw [if_pos d2] at h64'; exact absurd rfl h64'
   have hd2 : ¬ 262144 < g.length := fun h => d2 (by
-    rw [bsize_tU]
+    rw [GenRef.bsize_u]
     apply UInt64.lt_iff_toNat_lt.2
     rw [ArmRA.toU_toNat gl]
     exact h)

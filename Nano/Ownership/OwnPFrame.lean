@@ -388,7 +388,7 @@ theorem rs_pop {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hB : Bnd W A) {Φ0 :
     RS W (bset (bset s (u 4) (u A.Φ.length - u 1)) (u 11) (u 1)) { A with Φ := Φ0, ph := 1 } := by
   have hb := hB.2.2.2.2.2.1
   have hl : A.Φ.length = Φ0.length + 1 := by rw [hΦ]; simp
-  rw [hl, u_sub' (by omega) (by omega), show Φ0.length + 1 - 1 = Φ0.length by omega]
+  rw [hl, OwnP.u_sub (by omega) (by omega), show Φ0.length + 1 - 1 = Φ0.length by omega]
   obtain ⟨h1, h2, h3, h4⟩ := h
   have hS1 : RS W (bset s (u 4) (u Φ0.length)) { A with Φ := Φ0 } := by
     rw [bset_u s (by omega)]

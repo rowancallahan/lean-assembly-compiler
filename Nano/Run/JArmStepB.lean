@@ -7,15 +7,10 @@ open Proven.Top SimW CallProbe ArmEnc C
 
 /-! ## helpers (private) -/
 
-private theorem bIuN (z : Int) : (iu z).toNat = (z % 2 ^ 64).toNat := by
-  unfold iu
-  simp
-  omega
-
 private theorem bIuInj {z : Int} {k : Nat} (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63) (hk : k < 2 ^ 63)
     (h : iu z = k.toUInt64) : z = k := by
   have e := congrArg UInt64.toNat h
-  rw [bIuN, ArmRA.toU_toNat (by omega)] at e
+  rw [CallProbe.iu_toNat, ArmRA.toU_toNat (by omega)] at e
   omega
 
 private theorem bTUInj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : a.toUInt64 = b.toUInt64) : a = b := by
@@ -43,7 +38,7 @@ private theorem bSub0 (g : UInt64) (n : Nat) : g - n.toUInt64 = iu ((g.toNat : I
 private theorem bE66 (n : Nat) (off : Int) (hn : n < 2 ^ 61) (h1 : -2 ^ 61 ≤ off) (h2 : off < 2 ^ 61) :
     e66 (n.toUInt64 + iu off) = (NTm.jt n off).toUInt64 ∧ NTm.jt n off < 2 ^ 62 := by
   have key : (n.toUInt64 + iu off).toNat = (((n : Int) + off) % 2 ^ 64).toNat := by
-    rw [UInt64.toNat_add, ArmRA.toU_toNat (by omega), bIuN]
+    rw [UInt64.toNat_add, ArmRA.toU_toNat (by omega), CallProbe.iu_toNat]
     omega
   unfold NTm.jt
   refine ⟨?_, by omega⟩

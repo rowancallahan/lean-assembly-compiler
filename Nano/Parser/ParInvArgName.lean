@@ -54,7 +54,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
     have rD := R1.2.2.2.2.2.2.1
     obtain ⟨s22, _⟩ := v8_findD rD (by omega) hl31 hNm
     have hval := v8_val rD (by omega) hl31 hNm
-    have hdrop := v8_drop g (bget g 12) (bget g 3)
+    have hdrop := ParInv.drop_v8 g (bget g 12) (bget g 3)
     have ev : step h = (if bget (v8 g (bget g 12) (bget g 3)) 22 = 0 then bset (v8 g (bget g 12) (bget g 3)) 0 0
         else if bget (v8 g (bget g 12) (bget g 3)) (d7 + 8 * (bget (v8 g (bget g 12) (bget g 3)) 22 - 1) + 6) = 0 then
           v5 (v86 16777216 (v8 g (bget g 12) (bget g 3)) (bget g 3 + 1)) (8 : Nat).toUInt64

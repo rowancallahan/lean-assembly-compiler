@@ -742,7 +742,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
   | zero =>
     intro σ H env ew sp f hI h0 he0 h
     have hz : ew 0 = 0 := UInt64.toNat_inj.1 (by simpa using h0)
-    unfold loopGoF at h; rw [if_pos hz, stF_none K fsX tz rfl] at h
+    unfold loopGoF at h; rw [if_pos hz, NanoMain.stF_none' K fsX tz rfl] at h
     simp only [loopRun]
     rcases bind_err h with h1 | ⟨r, h1, h2⟩
     · rcases fail_all cx K fsX hf oc D hRs hW hX hCR hCF z hC hK2 _ ks _ _ _ env ew σ sp H f tz hz0 hI.E hI.A hI.t8

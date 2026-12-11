@@ -27,8 +27,6 @@ theorem patchR_get (H : UInt64) : ∀ (L : List UInt64) (o : Buf) (j : Nat), (�
         simp [he, hl, Nat.mod_eq_of_lt hj, hj]
       · simp [h2]
 
-theorem toU_toNat_lt (n : Nat) (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega
-
 /-- patching a matched block's exits to its end gives the template's words -/
 theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : Buf}
     (m : Mt c l h E (h + c.length)) (ho : o0.length = h) (hb : h + c.length < 2 ^ 32) :
@@ -40,13 +38,13 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
   rw [patchR_get _ _ _ _ (fun e he => by
     simp only [List.mem_reverse, List.mem_map] at he
     obtain ⟨x, hx, rfl⟩ := he
-    have := hE x hx; rw [toU_toNat_lt x (by omega)]; simp; omega)]
+    have := hE x hx; rw [GenRef.u_toNat x (by omega)]; simp; omega)]
   have hiff : (∃ e ∈ (E.map Nat.toUInt64).reverse, e.toNat = j) ↔ j ∈ E := by
     simp only [List.mem_reverse, List.mem_map]
     constructor
     · rintro ⟨_, ⟨x, hx, rfl⟩, e⟩
-      have := hE x hx; rw [toU_toNat_lt x (by omega)] at e; subst e; exact hx
-    · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, toU_toNat_lt j (by omega)⟩
+      have := hE x hx; rw [GenRef.u_toNat x (by omega)] at e; subst e; exact hx
+    · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, GenRef.u_toNat j (by omega)⟩
   by_cases hj : j ∈ E
   · rw [if_pos (hiff.mpr hj)]
     have := hE j hj
@@ -80,7 +78,7 @@ theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : N
   -- the prologue
   have ensp : tg X (i + 3) - tg X (i + 2) = (S.nl - S.p).toUInt64 := by
     apply UInt64.toNat.inj
-    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, toU_toNat_lt _ (by omega)]
+    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, GenRef.u_toNat _ (by omega)]
   -- the epilogue
   have eq' : ∀ w : Buf, g29 512 (tg X (i + 2)) (tg X (i + 5)) 0 (bpush (bpush w (g11 14 8 8)) (g11 15 8 0)) =
       w ++ (epi S.p (tg X (i + 5)).toNat).map encG := by
