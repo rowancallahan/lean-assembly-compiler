@@ -9,7 +9,7 @@ for p in ["Base", "Lex2", "Lay", "Dsg", "Par1", "Own", "Gen", "Num", "GenArm"]:
     t = open(f"{R}/Nano/" + {"Base": "Main/Chain", "Lex2": "Lexer/Lex2", "Lay": "Lexer/Lay", "Dsg": "Lexer/Dsg", "Par1": "Parser/Par1", "Num": "Parser/NumC", "Own": "Ownership/Own",
                              "Gen": "Codegen/Gen", "GenArm": "Codegen/GenArm"}[p] + ".lean").read()
     t = re.sub(r"/-.*?-/", "", t, flags=re.S)
-    t = "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C")))
+    t = "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter.")))
     assert not re.search(r"(?<!&)&&(?!&)|(?<!\|)\|\|(?!\|)|≤|≠", t), p
     out.append(f"-- ===== {p} =====\n" + re.sub(r"\n{3,}", "\n\n", t).strip("\n") + "\n")
 out.append("-- ===== driver =====\ndef m (x : List UInt8) : List UInt8 := if l10 x == 1 then a31 x (o41 (u10 (y16 (t10 (s10 x))))) else []\n")

@@ -6,6 +6,7 @@ RV t0 t1 t2 s0 a4 a5 = x5 x6 x7 x8 x14 x15, t3/t4 (input base/length) = x12/x13,
 t6 (expression stack) = x11, ra = x30, a0..a3 = x0..x3, sp (work top) = x4.  Scratch: x16, x17.  No emitted word
 has a register field 31 (no xzr, no sp); x9, x18..x29 are never touched.  Notes and tests: `Testing/nano/v2self/native_arm/README.md`. -/
 import Nano.Codegen.Gen
+set_option linter.unusedVariables false
 namespace C
 
 /-! ## A64 encoders (64-bit forms).  Bases: add imm 2432696320, sub imm 3506438144, add reg 2332033024,

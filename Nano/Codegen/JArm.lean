@@ -14,6 +14,7 @@ encoding `wordsOf (atomize …)` of Nano/Run/NatImg.lean + NatEnc.lean (the spec
   Pass 2 (`e47`): the words, branch offsets from P (here the buffer `z`); every jump target must be a boundary.
 Register map = `ArmEnc.armReg`.  Lines are nano (B2 compiles them) and valid Lean. -/
 import Nano.Main.Prelude
+set_option linter.unusedVariables false
 namespace C
 
 /-! ## constants (`|||`/`&&&` take no bare numerals) -/

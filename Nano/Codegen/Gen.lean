@@ -9,6 +9,7 @@ s0-8(k-npw+1); the result (nres words) is copied down over the args, t6 just bel
 1–5 = out of memory (a0 = −1), 6–10 = capacity (a0 = −2).  Any unsupported form, frame over 250 words or jump beyond
 ±1 MiB ⇒ the EMPTY output. -/
 import Nano.Main.Chain
+set_option linter.unusedVariables false
 namespace C
 
 def g_0 : UInt64 := 0
