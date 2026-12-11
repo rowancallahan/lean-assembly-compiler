@@ -36,9 +36,9 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
   · rw [ite_eq_left c1] at hs ⊢
     have rA := R1.arena
     have rD : DefsRep g st true := hD ▸ R1.defs
-    have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
+    have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.nDefs]; simp
     have hres : ShOpt g (bget g (d7 + 8 * bget g 12 + 3)) st.cur.res := by
-      rw [h12]; have := rD.2.2.2.2.1; simp only [ite_true] at this; exact this.1.1.2.2.2.1
+      rw [h12]; have := rD.curRow; simp only [ite_true] at this; exact this.1.1.res
     obtain ⟨st', em, R2⟩ := rep_v5 R1 hnf 2 10 0 0 st.cur.res false _ hres (by decide) (by decide) (by decide) (by decide) hs
     obtain ⟨hle, _⟩ := mkNode_inv em
     obtain ⟨s, rest, ev2⟩ : ∃ s rest, st.vals = s :: rest := by
@@ -46,7 +46,7 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
       | s :: rest => exact ⟨s, rest, rfl⟩
       | [] => simp [hv] at hle
     have l0 : 0 < st.vals.length := by rw [ev2]; simp
-    have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
+    have o0 := opCell rA.nVals rA.valsLe 0 l0
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rs⟩ := val_rep rA 0 l0
     have fs' : ShOpt g (bget g (d5 + 8 * opAt g (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l0).sh := rs.fields.2.2.2.1
@@ -226,7 +226,7 @@ theorem zd1_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
       Rep (zd1 h) ts { st with toks := r, binds := [⟨nb, 0, some .nt, false⟩], arm := true, sslot := 1 } (.armBind true 1 :: fs) := by
   obtain ⟨hn, hl, har⟩ := rep_bounds R
   have rT := R.tokens
-  have h7 : (bget h 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; have := R.tsLen; omega
+  have h7 : (bget h 7).toNat < 2 ^ 24 := by rw [rT.count]; simp; have := R.tsLen; omega
   have p3 := R.toks.le
   unfold zd1 at hs ⊢
   simp only [UInt64.add_zero, beq_iff_eq] at hs ⊢
@@ -270,15 +270,15 @@ theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.z
   · rw [ite_eq_left c1] at hs ⊢
     have rA := R1.arena
     have rD : DefsRep g st true := hD ▸ R1.defs
-    have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
+    have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.nDefs]; simp
     have hres : ShOpt g (bget g (d7 + 8 * bget g 12 + 3)) st.cur.res := by
-      rw [h12]; have := rD.2.2.2.2.1; simp only [ite_true] at this; exact this.1.1.2.2.2.1
+      rw [h12]; have := rD.curRow; simp only [ite_true] at this; exact this.1.1.res
     obtain ⟨z, rest, ev2⟩ : ∃ z rest, st.vals = z :: rest := by
       match hv' : st.vals with
       | z :: rest => exact ⟨z, rest, rfl⟩
       | [] => exact absurd hv' hv
     have l0 : 0 < st.vals.length := by rw [ev2]; simp
-    have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
+    have o0 := opCell rA.nVals rA.valsLe 0 l0
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rs⟩ := val_rep rA 0 l0
     have fz : ShOpt g (bget g (d5 + 8 * opAt g (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l0).sh := rs.fields.2.2.2.1
@@ -510,7 +510,7 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
   have rT := R1.tokens
-  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; have := R1.tsLen; omega
+  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.count]; simp; have := R1.tsLen; omega
   have p3 := R1.toks.le
   have ev : step h = v138 g a b := by rw [E]; simp [v96]
   rw [ev, v138_eq] at hs ⊢
@@ -518,9 +518,10 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
   · rw [ite_eq_left c14] at hs ⊢
     -- the current def row
     have rD : DefsRep g st true := hD ▸ R1.defs
-    have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
-    have row := rD.2.2.2.2.1; simp only [ite_true] at row
-    obtain ⟨⟨⟨_, _, _, _, _, r6, r5, rc⟩, _⟩, _⟩ := row
+    have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.nDefs]; simp
+    have row := rD.curRow; simp only [ite_true] at row
+    obtain ⟨⟨crow, _⟩, _⟩ := row
+    have r6 := crow.nparams; have r5 := crow.pfit; have rc := crow.params
     rw [← h12] at r6 r5 rc
     have eb : b = b0.toUInt64 := by rw [← ea.2]; simp
     have hw := rc b0 hb
@@ -552,7 +553,7 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
     have s32 : bget g 32 = st.sslot.toUInt64 := R1.sslot
     generalize bset g 3 (bget g 3 + 1 + 2 * nm.length.toUInt64 + 1) = g2 at hs R2 hNm2 hw2 ⊢
     obtain ⟨hn2, hl2, _⟩ := rep_bounds R2
-    have h72 : (bget g2 7).toNat < 2 ^ 24 := by rw [R2.tokens.2.2.2]; simp; have := R2.tsLen; omega
+    have h72 : (bget g2 7).toNat < 2 ^ 24 := by rw [R2.tokens.count]; simp; have := R2.tsLen; omega
     obtain ⟨hS, hf⟩ := v7_findB R2.binds h72 (by omega) hNm2
     have hdrop := v7_drop 16777216 g2 (bget g2 4) (bget g 3)
     have R3 := rep_same R2 hS (Or.inl rfl) hdrop

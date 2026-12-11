@@ -34,11 +34,13 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
     obtain ⟨h8, hsh, hinp⟩ := hc
     have rD := R1.defs
     rw [hfs] at rD
-    obtain ⟨d12, _, _, _, dcur, _, _⟩ := rD
+    have d12 := rD.nDefs; have dcur := rD.curRow
     simp only [ite_true] at dcur
-    obtain ⟨⟨⟨_, rnpw, _, rres, rloop, _, _, _⟩, _⟩, dlt⟩ := dcur
+    obtain ⟨⟨crow, _⟩, dlt⟩ := dcur
+    have rnpw := crow.npw; have rres := crow.res; have rloop := crow.loop
     have rA := R1.arena
-    obtain ⟨a9, ale, a8, vle, I, hI, hops, _, _⟩ := rA
+    obtain ⟨I, rI⟩ := rA.exI
+    have a9 := rI.nArena; have ale := rI.arenaLe; have a8 := rI.nVals; have vle := rI.valsLe; have hI := rI.recs; have hops := rI.ops
     have hv1 : st.vals.length = 1 := by rw [← a8, h8]; rfl
     obtain ⟨zn, hvz⟩ : ∃ zn, st.vals = [zn] := by
       match hv : st.vals, hv1 with
@@ -74,7 +76,8 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
         (fun i _ a31 => bget_bset' g 31 i _ (fun e => a31 (by rw [← e]; rfl))) (drop_bset0 _ _ _ (by decide))
       have R3 := rep_push .defClose 0 0 R2 (by simp [inDefF, Frame.isDefs]) trivial (fun e => hH0 (v1_zero _ _ _ _ e))
       have hf : FrameArgs (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) st.arena (.flat zn) z 0 := by
-        obtain ⟨_, _, _, _, I3, hI3, _⟩ := R3.arena
+        obtain ⟨I3, rI3⟩ := R3.arena.exI
+        have hI3 := rI3.recs
         obtain ⟨rz3, _, hb3⟩ := hI3 z.toNat hzA
         rw [hzn, zz] at rz3
         exact ⟨I3 z.toNat, rz3, hb3⟩

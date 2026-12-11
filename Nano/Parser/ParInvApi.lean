@@ -24,7 +24,7 @@ theorem shapeCode3 {h : Buf} {s : Sh} (r : ShapeCode h 3 s) : s = .ls := by
 /-- the main-def cells (incl. the arity cell `= 1`) give `mainOK` -/
 theorem main_of {h : Buf} {st : St} {b : Bool} (hD : DefsRep h st b) (h12 : 0 < bget h 12) (hm : MainCells h)
     (hne : ∀ d ∈ st.defs, d.name ≠ []) : mainOK st = true := by
-  obtain ⟨e12, hlt, _, hrows, _⟩ := hD
+  have e12 := hD.nDefs; have hlt := hD.defsLe; have hrows := hD.row
   have hpos : 0 < st.defs.length := by
     have := UInt64.lt_iff_toNat_lt.mp h12; simp at this; omega
   obtain ⟨hrow, _⟩ := hrows (st.defs.length - 1) (by omega)
@@ -36,7 +36,7 @@ theorem main_of {h : Buf} {st : St} {b : Bool} (hD : DefsRep h st b) (h12 : 0 < 
     rw [List.getLast?_eq_getElem?]; simp
   generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at hrow hlast
   have hdn : d.name ≠ [] := hne d (by rw [← hd]; exact List.getElem_mem _)
-  obtain ⟨hname, _, hnni, hres, _, hplen, _, hpar⟩ := hrow
+  have hname := hrow.name; have hnni := hrow.nni; have hres := hrow.res; have hplen := hrow.nparams; have hpar := hrow.params
   unfold MainCells at hm
   rw [hj] at hm
   obtain ⟨m1, m2, m3, hA, m4, m5⟩ := hm

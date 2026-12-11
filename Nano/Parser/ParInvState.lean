@@ -81,11 +81,20 @@ def BindsRep (h : Buf) (bs : List Bd) : Prop :=
     NameAt h (bget h r) bd.name ∧ bget h (r + 1) = bd.slot.toUInt64 ∧ ShOpt h (bget h (r + 2)) bd.sh ∧ bget h (r + 3) = b01 bd.inp
 
 /-- def row j (8 words at d7 + 8j) ↔ `d`; parameter codes at d7 + 4096 + start + i -/
-def RowRep (h : Buf) (j : Nat) (d : DefR) : Prop :=
-  let r := d7 + 8 * j.toUInt64
-  NameAt h (bget h r) d.name ∧ bget h (r + 1) = d.npw.toUInt64 ∧ (bget h (r + 2)).toNat = d.nni ∧ ShOpt h (bget h (r + 3)) d.res ∧
-  bget h (r + 4) = b01 d.loop ∧ (bget h (r + 6)).toNat = d.params.length ∧ (bget h (r + 5)).toNat + d.params.length ≤ 4096 ∧
-  ∀ i (hi : i < d.params.length), ShapeCode h (bget h (d7 + 4096 + bget h (r + 5) + i.toUInt64)) (d.params[i]'hi)
+structure RowRep (h : Buf) (j : Nat) (d : DefR) : Prop where
+  /-- cell 0: the name position -/
+  name : NameAt h (bget h (d7 + 8 * j.toUInt64)) d.name
+  npw : bget h (d7 + 8 * j.toUInt64 + 1) = d.npw.toUInt64
+  nni : (bget h (d7 + 8 * j.toUInt64 + 2)).toNat = d.nni
+  /-- cell 3: the result shape code (0 = untyped) -/
+  res : ShOpt h (bget h (d7 + 8 * j.toUInt64 + 3)) d.res
+  loop : bget h (d7 + 8 * j.toUInt64 + 4) = b01 d.loop
+  /-- cell 6: the parameter count -/
+  nparams : (bget h (d7 + 8 * j.toUInt64 + 6)).toNat = d.params.length
+  /-- cell 5: the start of the parameter codes; the list fits the parameter area -/
+  pfit : (bget h (d7 + 8 * j.toUInt64 + 5)).toNat + d.params.length ≤ 4096
+  params : ∀ (i : Nat) (hi : i < d.params.length),
+    ShapeCode h (bget h (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64)) (d.params[i]'hi)
 
 def RowZero (h : Buf) (j : Nat) : Prop := ∀ k : UInt64, k.toNat < 8 → bget h (d7 + 8 * j.toUInt64 + k) = 0
 
@@ -99,28 +108,38 @@ def ShRows (h : Buf) : Prop :=
 
 /-- the def table: finished rows, the current row (inside a def) or a zero row (between defs), zero rows above; h[27] = next free
 parameter cell, above every row's parameter list -/
-def DefsRep (h : Buf) (st : St) (inDef : Bool) : Prop :=
-  (bget h 12).toNat = st.defs.length ∧ st.defs.length ≤ 512 ∧ (bget h 27).toNat ≤ 4096 ∧
-  (∀ j (hj : j < st.defs.length), RowRep h j (st.defs[j]'hj) ∧
-      (bget h (d7 + 8 * j.toUInt64 + 5)).toNat + (st.defs[j]'hj).params.length ≤ (bget h 27).toNat) ∧
-  (if inDef then (RowRep h st.defs.length st.cur ∧
-      (bget h (d7 + 8 * st.defs.length.toUInt64 + 5)).toNat + st.cur.params.length = (bget h 27).toNat) ∧ st.defs.length < 512
-    else st.defs.length < 512 → RowZero h st.defs.length) ∧
-  (∀ j, st.defs.length < j → j < 512 → RowZero h j) ∧
-  (∀ i : Nat, (bget h 27).toNat ≤ i → i < 4096 → bget h (d7 + 4096 + i.toUInt64) = 0) ∧
-  ShRows h ∧
-  HashRep h ((if inDef then rows st else st.defs).map DefR.name)
+structure DefTab (h : Buf) (defs : List DefR) (cur : DefR) (inDef : Bool) : Prop where
+  /-- h[12]: the number of finished rows -/
+  nDefs : (bget h 12).toNat = defs.length
+  defsLe : defs.length ≤ 512
+  /-- h[27]: the next free parameter cell -/
+  pfreeLe : (bget h 27).toNat ≤ 4096
+  /-- every finished row, its parameter list below h[27] -/
+  row : ∀ (j : Nat) (hj : j < defs.length), (RowRep h j (defs[j]'hj)) ∧
+      ((bget h (d7 + 8 * j.toUInt64 + 5)).toNat + (defs[j]'hj).params.length ≤ (bget h 27).toNat)
+  /-- the row after the finished ones: the current def (its parameter list ends at h[27]) inside a def, zero between defs -/
+  curRow : if inDef then ((RowRep h defs.length cur) ∧
+      ((bget h (d7 + 8 * defs.length.toUInt64 + 5)).toNat + cur.params.length = (bget h 27).toNat)) ∧ (defs.length < 512)
+    else defs.length < 512 → RowZero h defs.length
+  zeroAbove : ∀ (j : Nat), defs.length < j → j < 512 → RowZero h j
+  /-- the parameter cells from h[27] on are zero -/
+  pfreeZero : ∀ (i : Nat), (bget h 27).toNat ≤ i → i < 4096 → bget h (d7 + 4096 + i.toUInt64) = 0
+  shRows : ShRows h
+  hashRows : HashRep h ((if inDef then defs ++ [cur] else defs).map DefR.name)
+
+/-- the def table of a state: `DefTab` on the two `St` fields it reads (an update of any other field keeps it by `rfl`) -/
+abbrev DefsRep (h : Buf) (st : St) (inDef : Bool) : Prop := DefTab h st.defs st.cur inDef
 
 theorem rows_names {s s' : St} (a : s.defs = s'.defs) (b : s.cur.name = s'.cur.name) :
     (rows s).map DefR.name = (rows s').map DefR.name := by simp [rows, a, b]
 
 theorem DefsRep.hash {h : Buf} {st : St} {b : Bool} (r : DefsRep h st b) :
     HashRep h ((if b then rows st else st.defs).map DefR.name) := by
-  obtain ⟨_, _, _, _, _, _, _, _, hH⟩ := r; exact hH
+  exact r.hashRows
 
 theorem DefsRep.len {h : Buf} {st : St} {b : Bool} (r : DefsRep h st b) :
     ((if b then rows st else st.defs).map DefR.name).length ≤ 512 := by
-  obtain ⟨_, rl, _, _, rc, _⟩ := r
+  have rl := r.defsLe; have rc := r.curRow
   cases b
   · simpa using rl
   · simp only [ite_true] at rc; simp [rows]; omega

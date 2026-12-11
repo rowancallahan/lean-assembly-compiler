@@ -11,7 +11,7 @@ theorem rep_set11 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
   have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
   have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
+  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
   have u : (11 : UInt64).toNat = 11 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 11 → bget (bset h 11 nx.toUInt64) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 11 nx.toUInt64) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
@@ -25,7 +25,7 @@ theorem rep_set11 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
     ty := fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
     stash := fun y hy => by rw [c 29 (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
     arm := by rw [c 30 (by decide)]; exact r30, sslot := by rw [c 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1 }
+    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.arenaLe }
 
 theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List Frame} (r : Rep h ts st (.letSemi x tl :: fs))
     (hv : st.vals ≠ []) (hn20 : st.nx < 2 ^ 20) (hc20 : ∀ v ∈ st.vals, cw v.sh < 2 ^ 20) (hs : bget (step h) 0 ≠ 0) :
@@ -50,7 +50,7 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       | [] => exact absurd hq hv
       | top :: vs => exact ⟨top, vs, rfl⟩
     have l0 : 0 < st.vals.length := by rw [evs]; simp
-    have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
+    have o0 := opCell rA.nVals rA.valsLe 0 l0
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rt⟩ := val_rep rA 0 l0
     have ft : ShOpt H2 (bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3)) top.sh := by

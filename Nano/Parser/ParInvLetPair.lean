@@ -71,7 +71,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       | [] => exact absurd hq hv
       | top :: vs => exact ⟨top, vs, rfl⟩
     have l0 : 0 < st.vals.length := by rw [evs]; simp
-    have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
+    have o0 := opCell rA.nVals rA.valsLe 0 l0
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rt⟩ := val_rep rA 0 l0
     have ft : ShOpt H2 (bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3)) top.sh := by

@@ -55,7 +55,7 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   have rA := R1.arena
-  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
+  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cX
   generalize e1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = cY
   generalize p2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 4) = pX
@@ -71,7 +71,7 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
     | [_] => simp [hv] at hv2
   have lk : ∀ k, k < 2 → k < st.vals.length := fun k hk => by rw [evs]; simp; omega
   have fk : ∀ k (hk : k < 2), ∃ ids, RNRep h1 (bget h1 (d3 + bget h1 8 - (k + 1).toUInt64)) (st.vals[k]'(lk k hk)) ids := by
-    intro k hk; rw [opCell rA.2.2.1 rA.2.2.2.1 k (lk k hk)]; exact val_rep rA k (lk k hk)
+    intro k hk; rw [opCell rA.nVals rA.valsLe k (lk k hk)]; exact val_rep rA k (lk k hk)
   obtain ⟨_, rY⟩ := fk 0 (by decide); obtain ⟨_, rX⟩ := fk 1 (by decide)
   have fY := rY.fields; have fX := rX.fields
   simp only [fld, show ((0 : Nat) + 1).toUInt64 = 1 from rfl, show ((1 : Nat) + 1).toUInt64 = 2 from rfl] at fY fX

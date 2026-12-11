@@ -39,7 +39,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   have c14 : bget g (d11 + bget g 3) = 14 := Decidable.of_not_not c14
   simp only [c14, beq_self_eq_true, ite_true] at hs ⊢
   obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
-  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
+  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.count]; simp; omega
   have hB := R1.binds
   have hbl := hB.2.1
   obtain ⟨hS, hres⟩ := v7_findB hB h7 hl31 hNm
@@ -83,9 +83,10 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
     rw [← hG2, bget_bset' _ _ _ _ (by simp; omega)]; exact hS.2 i b c
   have rD := R1.defs
   rw [hfs] at rD
-  obtain ⟨d12, dlt, _, _, dcur, _, _, _⟩ := rD
+  have d12 := rD.nDefs; have dlt := rD.defsLe; have dcur := rD.curRow
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨_, _, _, _, _, c6, c57, _⟩, _⟩, d512⟩ := dcur
+  obtain ⟨⟨crow, _⟩, d512⟩ := dcur
+  have c6 := crow.nparams; have c57 := crow.pfit
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp; omega
   have r12 : bget G2 12 = st.defs.length.toUInt64 := by rw [e2 12 (by decide) (by decide) (by decide), hj]
   have ic6 : (d7 + 8 * st.defs.length.toUInt64 + 6).toNat = 147520 + 8 * st.defs.length + 6 := defCell _ (by omega) 6 (by decide)
@@ -149,7 +150,7 @@ theorem rep_v5_hi {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
   have rA := r.arena
   obtain ⟨g1, g2, g3⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
   have en : n.toUInt64.toNat = n := by simp; omega
-  have h8 := rA.2.2.1; have h9 := rA.1; have hv4 := rA.2.2.2.1
+  have h8 := rA.nVals; have h9 := rA.nArena; have hv4 := rA.valsLe
   have g1' := UInt64.lt_iff_toNat_lt.mp g1
   have g2' := UInt64.lt_iff_toNat_lt.mp g2
   rw [tn_add _ _ (by simp; omega), en] at g2'
@@ -184,9 +185,10 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
   subst hf
   have rD := R1.defs
   rw [hfs] at rD
-  obtain ⟨d12, dlt, _, _, dcur, _, _, _⟩ := rD
+  have d12 := rD.nDefs; have dlt := rD.defsLe; have dcur := rD.curRow
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨_, _, _, c3, _, _, _, _⟩, _⟩, d512⟩ := dcur
+  obtain ⟨⟨crow, _⟩, d512⟩ := dcur
+  have c3 := crow.res
   have hA : a = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [ha]; simp; omega
   have hB : b = k.toUInt64 := by apply UInt64.toNat_inj.mp; rw [hb]; simp; omega
   subst hA hB
@@ -210,7 +212,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     rw [eb1] at hs ⊢
     generalize hH2 : v5 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64 = H2 at hs ⊢
-    have hI9 : (bget g 9).toNat = st.arena.length := R1.arena.1
+    have hI9 : (bget g 9).toNat = st.arena.length := R1.arena.nArena
     have hX : (bget (v5 g 2 0 1 4 0 0) 9).toNat ≤ st.arena.length + 1 := by
       rcases v5_c9 g 2 0 1 4 0 0 with e | e | e
       · rw [e, UInt64.toNat_add]; simp; omega
@@ -233,7 +235,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       have hs1 : bget (v5 g 2 0 1 4 0 0) 0 ≠ 0 := fun e => hs2 (hH2 ▸ v5_stat _ _ _ _ _ _ _ e)
       have hJ : st.vals.length < 4096 := by
         have := UInt64.lt_iff_toNat_lt.mp (v5_guards g 2 0 1 4 0 0 (by omega) hs1).2.2
-        simp [d4, R1.arena.2.2.1] at this; omega
+        simp [d4, R1.arena.nVals] at this; omega
       have hs2' : bget (v5 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64) 0 ≠ 0 := by
         rw [hH2]; exact hs2
       obtain ⟨L, ES, AR, LO, HI, DR, c9e, ⟨ids, rn⟩, fz5⟩ := arena_cont g st.arena st.vals k st.defs.length st.cur.res w

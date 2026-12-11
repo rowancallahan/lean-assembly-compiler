@@ -183,7 +183,7 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
     fun c a b d e f => by rw [z c a b d e f]; rfl
   have h3 : bget H 3 = 0 := z 3 (by decide) (by decide) (by decide) (by decide) (by decide)
   refine {
-    tokens := ⟨hc, s0, s2, h7⟩, tsLen := hts, status := by rw [h0]; rfl, toks := ?_, nx := z 11 (by decide) (by decide) (by decide) (by decide) (by decide),
+    tokens := { word := hc, sent0 := s0, sent2 := s2, count := h7 }, tsLen := hts, status := by rw [h0]; rfl, toks := ?_, nx := z 11 (by decide) (by decide) (by decide) (by decide) (by decide),
     binds := ⟨c 4 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun i hi => by simp [ParRun.init] at hi⟩,
     defs := ?_, arena := ?_, ty := fun s hs => by simp [ParRun.init] at hs, stash := fun x hx => by simp [ParRun.init] at hx,
     arm := z 30 (by decide) (by decide) (by decide) (by decide) (by decide), sslot := z 32 (by decide) (by decide) (by decide) (by decide) (by decide),
@@ -191,9 +191,11 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
   · rw [h3]; exact tokAt_of hc hts h7 hT 0 (Nat.zero_le _) rfl
   · -- DefsRep (between defs)
     have row0 : ∀ j, j < 512 → RowZero H j := rz
-    refine ⟨c 12 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init],
-      by rw [c 27 (by decide) (by decide) (by decide) (by decide) (by decide)]; decide, fun j hj => by simp [ParRun.init] at hj, ?_,
-      fun j _ hj => row0 j hj, ?_, ?_, ?_⟩
+    refine {
+      nDefs := c 12 (by decide) (by decide) (by decide) (by decide) (by decide), defsLe := by simp [ParRun.init],
+      pfreeLe := by rw [c 27 (by decide) (by decide) (by decide) (by decide) (by decide)]; decide,
+      row := fun j hj => by simp [ParRun.init] at hj, curRow := ?_,
+      zeroAbove := fun j _ hj => row0 j hj, pfreeZero := ?_, shRows := ?_, hashRows := ?_ }
     · simp only [inDefF, List.all_cons, List.all_nil, Frame.isDefs, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false]
       exact fun _ => row0 0 (by decide)
     · intro i _ hi
@@ -208,8 +210,10 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
       apply z <;> omega
     · exact hashRep_nil (fun i a b => z i (by omega) (by omega) (by omega) (by omega) (by omega))
   · -- ArenaRep
-    refine ⟨c 9 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init],
-      c 8 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun _ => [], ?_, ?_, ?_, ?_⟩ <;>
+    refine ArenaRepI.rep (I := fun _ => []) {
+      nArena := c 9 (by decide) (by decide) (by decide) (by decide) (by decide),
+      arenaLe := by simp [ParRun.init], nVals := c 8 (by decide) (by decide) (by decide) (by decide) (by decide),
+      valsLe := by simp [ParRun.init], recs := ?_, ops := ?_, opsInj := ?_, opsSep := ?_ } <;>
       simp [ParRun.init]
   · -- OutRep
     refine ⟨by simp [ParRun.init]; omega, ?_⟩

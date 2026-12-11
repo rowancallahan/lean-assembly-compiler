@@ -27,7 +27,7 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
     (e : ∀ i : UInt64, i.toNat ≠ 12 → bget g1 i = bget g i) (et : TokAgree g g1) (hn : (bget g 7).toNat < 2 ^ 32) :
     DefsRep g1 { st with defs := st.defs ++ [st.cur] } false := by
   have hlen := rD.len
-  obtain ⟨d12, dle, d27, drows, dcur, dz, d0, dsr, dH⟩ := rD
+  have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have drows := rD.row; have dcur := rD.curRow; have dz := rD.zeroAbove; have d0 := rD.pfreeZero; have dsr := rD.shRows; have dH := rD.hashRows
   simp only [ite_true] at dcur
   obtain ⟨⟨crow, cs⟩, clt⟩ := dcur
   have es : ShTabAgree g g1 := fun i a _ => e i (by omega)
@@ -35,9 +35,11 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
   have rowF : ∀ j (hj : j < 512) (d : DefR), RowRep g j d → RowRep g1 j d := fun j hj d r =>
     rowRep_frame'' r (fun k hk => e _ (by rw [defCell j hj k hk]; omega))
       (fun i hi => e _ (by
-        have := r.2.2.2.2.2.2.1
+        have := r.pfit
         rw [parCell _ i (by omega)]; omega)) et hn es
-  refine ⟨?_, by simp; omega, by rw [c27]; exact d27, fun j hj => ?_, ?_, fun j h1 h2 => ?_, fun i h1 h2 => ?_, ?_, ?_⟩
+  refine {
+    nDefs := ?_, defsLe := by simp; omega, pfreeLe := by rw [c27]; exact d27, row := fun j hj => ?_, curRow := ?_,
+    zeroAbove := fun j h1 h2 => ?_, pfreeZero := fun i h1 h2 => ?_, shRows := ?_, hashRows := ?_ }
   · rw [e12]; simp only [List.length_append, List.length_singleton]
     rw [UInt64.toNat_add]; simp; omega
   · have hj' : j < st.defs.length + 1 := by simpa using hj
@@ -76,7 +78,7 @@ theorem repZ_frameT {h h' ts : Buf} {st : St} (r : RepZ h ts st)
   have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
   have r32 := r.sslot; have rO := r.out
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
+  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
   have c : ∀ n : UInt64, n.toNat < 64 → n.toNat ≠ 5 → bget h' n = bget h n := fun n a b => e n b (Or.inl a)
   have et : TokAgree h h' := ⟨c 7 (by decide) (by decide), fun i hi => e i (by omega) (Or.inr (by omega))⟩
   have es : ShTabAgree h h' := fun i a _ => e i (by omega) (Or.inr (by omega))
@@ -111,7 +113,7 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
   have r30 := R1.arm; have r32 := R1.sslot; have rO := R1.out; have rK := R1.tasks
   have rD' : DefsRep g st true := rD
   have d512 : st.defs.length < 512 := by
-    have := rD'.2.2.2.2.1; simp only [ite_true] at this; exact this.2
+    have := rD'.curRow; simp only [ite_true] at this; exact this.2
   generalize hg1 : bset g 12 (bget g 12 + 1) = g1 at ev
   have e : ∀ i : UInt64, i.toNat ≠ 12 → bget g1 i = bget g i := fun i hi => by rw [← hg1]; exact bget_bset' _ _ _ _ (by simp; omega)
   have e12 : bget g1 12 = bget g 12 + 1 := by rw [← hg1]; exact bget_bset_eq _ _ _ _ rfl (by simp; omega)

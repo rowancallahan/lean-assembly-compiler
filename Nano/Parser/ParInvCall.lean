@@ -62,7 +62,7 @@ theorem h_mkCallN {h ts : Buf} {st : St} {c : Callee} {d : Nat} {fs : List Frame
   simp only [Frame.code] at E
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E eb
-  have e8 : (bget h 8).toNat = st.vals.length := r.arena.2.2.1
+  have e8 : (bget h 8).toNat = st.vals.length := r.arena.nVals
   have e8' : bget (bset h 5 fs.length.toUInt64) 8 = bget h 8 := bget_bset' _ _ _ _ (by decide)
   have en : (bget h 8 - b).toNat = st.vals.length - d := by
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))]; omega

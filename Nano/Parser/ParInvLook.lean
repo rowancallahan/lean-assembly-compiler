@@ -67,7 +67,7 @@ theorem tokAt_len (h : Buf) (hn : (bget h 7).toNat < 2 ^ 32) {p : UInt64} {toks 
 /-- `v208` = Layer 2's `opNext` on the represented tokens -/
 theorem rep_opNext {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) :
     v208 16777216 h (bget h 3) = if opNext st.toks then 1 else 0 := by
-  have h7 : (bget h 7).toNat < 2 ^ 24 := by rw [r.tokens.2.2.2]; simp; have := r.tsLen; omega
+  have h7 : (bget h 7).toNat < 2 ^ 24 := by rw [r.tokens.count]; simp; have := r.tsLen; omega
   have := tokAt_len h (by omega) r.toks
   exact v208_eq h 16777216 _ _ r.toks (by omega)
 

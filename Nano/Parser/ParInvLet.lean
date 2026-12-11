@@ -22,7 +22,7 @@ theorem cur_id {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hc
     obtain ⟨nm, a, ex, tr⟩ := p3.id_inv
     have hn7 := (rep_bounds r).1
     have b1 := a.2.2
-    have h7' : (bget h 7).toNat < 2 ^ 24 := by rw [r.tokens.2.2.2]; have := r.tsLen; simp; omega
+    have h7' : (bget h 7).toNat < 2 ^ 24 := by rw [r.tokens.count]; have := r.tsLen; simp; omega
     have p1 : (bget h 3 + 1).toNat = (bget h 3).toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
     have sk := v86_skip nm 16777216 h (bget h 3 + 1) a.2.1 (by have := p1; omega) (by omega)
     refine ⟨x, rest, _, et, ⟨nm, a, ex⟩, sk, ?_⟩
@@ -89,7 +89,7 @@ theorem nameSeq_ts {h h' ts : Buf} (a1 : TokensAt h ts) (a2 : TokensAt h' ts) (h
     ∀ (l : List UInt64) (a : UInt64), a.toNat + 2 * l.length < ts.length → NameSeq h a l → NameSeq h' a l
   | [], a, ha, x => by
     simp only [NameSeq] at x ⊢
-    have e1 := a1.1 a.toNat (by omega); have e2 := a2.1 a.toNat (by omega)
+    have e1 := a1.word a.toNat (by omega); have e2 := a2.word a.toNat (by omega)
     simp only [UInt64.ofNat_toNat] at e1 e2
     rw [e2, ← e1]; exact x
   | c :: t, a, ha, x => by
@@ -98,8 +98,8 @@ theorem nameSeq_ts {h h' ts : Buf} (a1 : TokensAt h ts) (a2 : TokensAt h' ts) (h
     simp at ha
     have a2' : (a + 2).toNat = a.toNat + 2 := by rw [UInt64.toNat_add]; simp; omega
     have a1' : (a + 1).toNat = a.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
-    have e1 := a1.1 a.toNat (by omega); have e2 := a2.1 a.toNat (by omega)
-    have f1 := a1.1 (a.toNat + 1) (by omega); have f2 := a2.1 (a.toNat + 1) (by omega)
+    have e1 := a1.word a.toNat (by omega); have e2 := a2.word a.toNat (by omega)
+    have f1 := a1.word (a.toNat + 1) (by omega); have f2 := a2.word (a.toNat + 1) (by omega)
     simp only [UInt64.ofNat_toNat] at e1 e2
     have g : ∀ g : Buf, bget g (d11 + a + 1) = bget g (d11 + (a.toNat + 1).toUInt64) := by
       intro g; congr 1; apply UInt64.toNat_inj.mp; rw [d11a1 _ (by omega), d11a _ (by simp; omega)]; simp; omega
@@ -108,11 +108,11 @@ theorem nameSeq_ts {h h' ts : Buf} (a1 : TokensAt h ts) (a2 : TokensAt h' ts) (h
 theorem nameAt_ts {h h' ts : Buf} (a1 : TokensAt h ts) (a2 : TokensAt h' ts) (hts : ts.length < 2 ^ 24) {pos : UInt64} {x : List Nat}
     (n : NameAt h pos x) : NameAt h' pos x := by
   obtain ⟨nm, ⟨n1, n2, n3⟩, n4⟩ := n
-  have h7 : (bget h 7).toNat = ts.length := by rw [a1.2.2.2]; simp; omega
-  have h7' : bget h' 7 = bget h 7 := by rw [a1.2.2.2, a2.2.2.2]
+  have h7 : (bget h 7).toNat = ts.length := by rw [a1.count]; simp; omega
+  have h7' : bget h' 7 = bget h 7 := by rw [a1.count, a2.count]
   have p1 : (pos + 1).toNat = pos.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
   refine ⟨nm, ⟨?_, nameSeq_ts a1 a2 hts nm (pos + 1) (by rw [p1]; omega) n2, by rw [h7']; exact n3⟩, n4⟩
-  have e1 := a1.1 pos.toNat (by omega); have e2 := a2.1 pos.toNat (by omega)
+  have e1 := a1.word pos.toNat (by omega); have e2 := a2.word pos.toNat (by omega)
   simp only [UInt64.ofNat_toNat] at e1 e2
   rw [e2, ← e1]; exact n1
 
@@ -209,7 +209,7 @@ theorem rep_set29 {h ts : Buf} {st : St} {fs : List Frame} {pos : UInt64} {x : L
   have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r30 := r.arm; have r32 := r.sslot
   have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
+  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
   have u : (29 : UInt64).toNat = 29 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 29 → bget (bset h 29 pos) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 29 pos) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
@@ -223,7 +223,7 @@ theorem rep_set29 {h ts : Buf} {st : St} {fs : List Frame} {pos : UInt64} {x : L
     ty := fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
     stash := fun y hy => by rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp only [Option.some.injEq] at hy; subst hy; exact nameAt_frame et (by omega) hx,
     arm := by rw [c 30 (by decide)]; exact r30, sslot := by rw [c 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1 }
+    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.arenaLe }
 
 theorem h_stash {h ts : Buf} {st : St} {x : List Nat} {fs : List Frame} (r : Rep h ts st (.stash x :: fs)) :
     ∃ k st', stepF (.stash x) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by

@@ -117,7 +117,7 @@ theorem h_group {h ts : Buf} {st : St} {start : Nat} {fs : List Frame} (r : Rep 
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
   have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
   have rB4 : (bget g 4).toNat = st.binds.length := R1.binds.1
-  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
+  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.count]; simp; omega
   have p3 := r3.le
   by_cases c14 : bget g (d11 + bget g 3) = 14
   · obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14

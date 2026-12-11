@@ -38,11 +38,13 @@ end
 
 theorem arena_frameP {h h' : Buf} {arena vals : List RN} (r : ArenaRep h arena vals) (e8 : bget h' 8 = bget h 8)
     (e9 : bget h' 9 = bget h 9) (er : RegAgree h h' 12352 147520) (es : ShPres h h') : ArenaRep h' arena vals := by
-  obtain ⟨r9, ral, r8, rvl, I, hI, hR, hD, hX⟩ := r
+  obtain ⟨I, rI⟩ := r.exI
+  have r9 := rI.nArena; have ral := rI.arenaLe; have r8 := rI.nVals; have rvl := rI.valsLe; have hI := rI.recs; have hR := rI.ops; have hD := rI.opsInj; have hX := rI.opsSep
   have ea : ArenaAgree h h' := fun i a b => er i (by omega) b
   have op : ∀ k, k < 4096 → opAt h' k = opAt h k := fun k hk => er _ (by rw [d3k k hk]; omega) (by rw [d3k k hk]; omega)
-  refine ⟨by rw [e9]; exact r9, ral, by rw [e8]; exact r8, rvl, I, fun u hu => ?_, fun k hk => ?_, fun k1 k2 h1 h2 e => ?_,
-    fun k1 k2 h1 h2 h12 => ?_⟩
+  refine ArenaRepI.rep (I := I) {
+    nArena := by rw [e9]; exact r9, arenaLe := ral, nVals := by rw [e8]; exact r8, valsLe := rvl,
+    recs := fun u hu => ?_, ops := fun k hk => ?_, opsInj := fun k1 k2 h1 h2 e => ?_, opsSep := fun k1 k2 h1 h2 h12 => ?_ }
   · obtain ⟨a, b, c⟩ := hI u hu
     obtain ⟨t, et⟩ := a.head
     refine ⟨a.frameP (fun k hk => ?_) (recAgree_of ea (fun v hv => ?_)) es, b, c⟩
@@ -99,10 +101,12 @@ theorem row_frameP {h h' : Buf} {j : Nat} {d : DefR} (hj : j < 512) (r : RowRep 
   have c : ∀ k : UInt64, k.toNat < 8 → bget h' (d7 + 8 * j.toUInt64 + k) = bget h (d7 + 8 * j.toUInt64 + k) :=
     fun k hk => er _ (by rw [defCell j hj k hk]; omega) (by rw [defCell j hj k hk]; omega)
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
-  obtain ⟨a0, a1, a2, a3, a4, a6, a5, ap⟩ := r
-  refine ⟨by rw [c0]; exact nameAt_frame et (by omega) a0, by rw [c 1 (by decide)]; exact a1, by rw [c 2 (by decide)]; exact a2,
-    by rw [c 3 (by decide)]; exact a3.pres es, by rw [c 4 (by decide)]; exact a4, by rw [c 6 (by decide)]; exact a6,
-    by rw [c 5 (by decide)]; exact a5, fun i hi => ?_⟩
+  have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
+  refine {
+    name := by rw [c0]; exact nameAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
+    nni := by rw [c 2 (by decide)]; exact a2, res := by rw [c 3 (by decide)]; exact a3.pres es,
+    loop := by rw [c 4 (by decide)]; exact a4, nparams := by rw [c 6 (by decide)]; exact a6,
+    pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }
   rw [c 5 (by decide), er _ (by rw [parCell _ _ (by omega)]; omega) (by rw [parCell _ _ (by omega)]; omega)]
   exact es _ _ (ap i hi)
 
@@ -111,17 +115,21 @@ theorem defs_frameP {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
     (er : RegAgree h h' 147520 155712) (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShPres h h') (hsr : ShRows h') :
     DefsRep h' st b := by
   have hlen := r.len
-  obtain ⟨r12, rl, r27, rd, rc, rz, r0, _, rH⟩ := r
+  have r12 := r.nDefs; have rl := r.defsLe; have r27 := r.pfreeLe; have rd := r.row; have rc := r.curRow; have rz := r.zeroAbove; have r0 := r.pfreeZero; have rH := r.hashRows
   have c5 : ∀ j, j < 512 → bget h' (d7 + 8 * j.toUInt64 + 5) = bget h (d7 + 8 * j.toUInt64 + 5) :=
     fun j hj => er _ (by rw [defCell j hj 5 (by decide), show (5 : UInt64).toNat = 5 from rfl]; omega)
       (by rw [defCell j hj 5 (by decide), show (5 : UInt64).toNat = 5 from rfl]; omega)
   have zr : ∀ j, j < 512 → RowZero h j → RowZero h' j := fun j hj z k hk => by
     rw [er _ (by rw [defCell j hj k hk]; omega) (by rw [defCell j hj k hk]; omega)]; exact z k hk
-  refine ⟨by rw [e12]; exact r12, rl, by rw [e27]; exact r27, fun j hj => ⟨row_frameP (by omega) (rd j hj).1 er et hn es,
-    by rw [c5 j (by omega), e27]; exact (rd j hj).2⟩, ?_, fun j h1 h2 => zr j h2 (rz j h1 h2),
-    fun i h1 h2 => by rw [er _ (by rw [parCell0 i h2]; omega) (by rw [parCell0 i h2]; omega)]; exact r0 i (by rw [← e27]; exact h1) h2,
-    hsr, hashRep_frame hlen rH (fun i a _ => et.2 i a)
-      (fun i hi => er _ (by rw [slot7Cell i hi]; omega) (by rw [slot7Cell i hi]; omega))⟩
+  refine {
+    nDefs := by rw [e12]; exact r12, defsLe := rl, pfreeLe := by rw [e27]; exact r27,
+    row := fun j hj => ⟨row_frameP (by omega) (rd j hj).1 er et hn es, by rw [c5 j (by omega), e27]; exact (rd j hj).2⟩,
+    curRow := ?_, zeroAbove := fun j h1 h2 => zr j h2 (rz j h1 h2),
+    pfreeZero := fun i h1 h2 => by
+      rw [er _ (by rw [parCell0 i h2]; omega) (by rw [parCell0 i h2]; omega)]; exact r0 i (by rw [← e27]; exact h1) h2,
+    shRows := hsr,
+    hashRows := hashRep_frame hlen rH (fun i a _ => et.2 i a)
+      (fun i hi => er _ (by rw [slot7Cell i hi]; omega) (by rw [slot7Cell i hi]; omega)) }
   cases b with
   | true =>
     simp only [ite_true] at rc ⊢

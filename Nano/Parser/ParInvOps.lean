@@ -271,7 +271,7 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
     (∀ i, i + 1 < n → fld h' (opAt h (vals.length - n + i)) 7 = opAt h (vals.length - n + i + 1)) ∧
     opAt h' (vals.length - n) = bget h 9 ∧ (∀ q, q < vals.length - n → opAt h' q = opAt h q) := by
   intro nd h'
-  obtain ⟨h9, hal, h8, hvl, hI, hR, hD, hX⟩ := hA
+  have h9 := hA.nArena; have hal := hA.arenaLe; have h8 := hA.nVals; have hvl := hA.valsLe; have hI := hA.recs; have hR := hA.ops; have hD := hA.opsInj; have hX := hA.opsSep
   have en : n.toUInt64.toNat = n := by simp; omega
   have J := vals.length - n
   have hb9 : (bget h 9).toNat < 16384 := by omega
@@ -378,7 +378,7 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
   let I' : Nat → List UInt64 := fun u => if u < arena.length then I u else bget h 9 :: ids
   have hz9 : (bget h 9).toNat = arena.length := h9
   have ez : (opAt h' (vals.length - n)) = bget h 9 := Eop
-  refine ⟨EL, shtab, ⟨I', ⟨?_, by simp; omega, ?_, by simp; omega, ?_, ?_, ?_, ?_⟩, fun u hu => by simp [I', hu], by simp [I', ids]⟩, ?_, ?_, ED, F5, Elink, Eop, opKeep⟩
+  refine ⟨EL, shtab, ⟨I', { nArena := ?_, arenaLe := by simp; omega, nVals := ?_, valsLe := by simp; omega, recs := ?_, ops := ?_, opsInj := ?_, opsSep := ?_ }, fun u hu => by simp [I', hu], by simp [I', ids]⟩, ?_, ?_, ED, F5, Elink, Eop, opKeep⟩
   · rw [E9, tn_add _ _ (by simp; omega)]; simp; omega
   · rw [E8, tn_add _ _ (by simp; omega)]; simp; omega
   · intro u hu

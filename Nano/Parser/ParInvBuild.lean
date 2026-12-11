@@ -48,7 +48,7 @@ theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' 
   have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
   have r32 := r.sslot; have rO := r.out
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
+  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
   have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide) (Or.inl (by decide)),
     fun i hi => e i (by omega) (by omega) (by omega) (Or.inr (by omega))⟩
   have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega) (by omega) (Or.inr (by omega))
@@ -100,7 +100,7 @@ theorem rep_v5g {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (h
   have rA := r.arena
   obtain ⟨g1, g2, g3⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
   have en : n.toUInt64.toNat = n := by simp; omega
-  have h8 := rA.2.2.1; have h9 := rA.1; have hv4 := rA.2.2.2.1
+  have h8 := rA.nVals; have h9 := rA.nArena; have hv4 := rA.valsLe
   have g1' := UInt64.lt_iff_toNat_lt.mp g1
   have g2' := UInt64.lt_iff_toNat_lt.mp g2
   rw [tn_add _ _ (by simp; omega), en] at g2'
@@ -145,7 +145,8 @@ theorem shOpt_one {h : Buf} {o : Option Sh} (r : ShOpt h 1 o) : o = some .uw := 
 /-- operand k (TOP = 0) is represented by the record its stack cell names -/
 theorem val_rep {h : Buf} {arena vals : List RN} (r : ArenaRep h arena vals) (k : Nat) (hk : k < vals.length) :
     ∃ ids, RNRep h (opAt h (vals.length - 1 - k)) (vals[k]'hk) ids := by
-  obtain ⟨_, _, _, _, I, hI, hR, _, _⟩ := r
+  obtain ⟨I, rI⟩ := r.exI
+  have hI := rI.recs; have hR := rI.ops
   obtain ⟨hr, ea, _⟩ := hR k hk
   have := (hI _ hr).1
   simp only [UInt64.ofNat_toNat, ea] at this
@@ -187,17 +188,17 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
       have rA := R1.arena
       obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
       have g2' := UInt64.lt_iff_toNat_lt.mp g2
-      have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
+      have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
       rw [tn_add _ _ (by simp; omega)] at g2'
-      simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.2.2.1] at g2'
+      simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
       obtain ⟨y, x, rest, ev2⟩ : ∃ y x rest, st.vals = y :: x :: rest := by
         match hv : st.vals with
         | y :: x :: rest => exact ⟨y, x, rest, rfl⟩
         | [] => simp [hv] at g2'
         | [_] => simp [hv] at g2'
-      have h8 := rA.2.2.1
-      have o0 := opCell h8 rA.2.2.2.1 0 (by rw [ev2]; simp)
-      have o1 := opCell h8 rA.2.2.2.1 1 (by rw [ev2]; simp)
+      have h8 := rA.nVals
+      have o0 := opCell h8 rA.valsLe 0 (by rw [ev2]; simp)
+      have o1 := opCell h8 rA.valsLe 1 (by rw [ev2]; simp)
       simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl, show ((1 : Nat) + 1).toUInt64 = 2 from rfl] at o0 o1
       have l0 : 0 < st.vals.length := by rw [ev2]; simp
       have l1 : 1 < st.vals.length := by rw [ev2]; simp
@@ -229,7 +230,7 @@ theorem tok_cases {h ts : Buf} {p : UInt64} {toks : List Tok} (r : TokAt h p tok
     (∃ x rest, toks = .id x :: rest ∧ bget h (d11 + p) = 14) ∨
     (∃ t rest, toks = .k t.toNat :: rest ∧ bget h (d11 + p) = t ∧ t ≠ 0 ∧ t ≠ 5 ∧ t ≠ 14 ∧ TokAt h (p + 1) rest) := by
   cases r with
-  | nil e => left; exact ⟨rfl, by rw [e, hT.2.2.2]; exact hT.2.1⟩
+  | nil e => left; exact ⟨rfl, by rw [e, hT.count]; exact hT.sent0⟩
   | kw t _ b c d f x =>
     right; right; right
     refine ⟨t, _, rfl, b, fun e => ?_, c, d, x⟩
@@ -342,7 +343,7 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
           | top :: vs => exact ⟨top, vs, rfl⟩
         have rA := R1.arena
         have l0 : 0 < st.vals.length := by rw [evs]; simp
-        have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
+        have o0 := opCell rA.nVals rA.valsLe 0 l0
         simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
         obtain ⟨_, rt⟩ := val_rep rA 0 l0
         have fp : bget h1 (d5 + 8 * opAt h1 (st.vals.length - 1 - 0) + 4) = b01 (st.vals[0]'l0).pend := rt.fields.2.2.2.2

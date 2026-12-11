@@ -77,7 +77,7 @@ theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k 
     · exact ih t e
 
 theorem rep_tok0 {h ts : Buf} {st : St} {fs : List Frame} {toks : List Tok} (hT : TokL ts toks) (r : Rep h ts st fs) :
-    TokAt h 0 toks := tokAt_of r.tokens.1 r.tsLen r.tokens.2.2.2 hT 0 (Nat.zero_le _) rfl
+    TokAt h 0 toks := tokAt_of r.tokens.word r.tsLen r.tokens.count hT 0 (Nat.zero_le _) rfl
 
 /-- `hprev` of task 73 from the reachability obligation "the token before `afterColon` is no numeral" -/
 theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List Frame} {st : St}
@@ -120,14 +120,14 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   have hSm := hR.small (small_init _)
   obtain ⟨sm1, sm2, sm3, sm4, -, sm6, -, -, sm9⟩ := hSm
   dsimp only at sm1 sm2 sm3 sm4 sm6 sm9
-  have hv4 : st.vals.length ≤ 4096 := r.arena.2.2.2.1
+  have hv4 : st.vals.length ≤ 4096 := r.arena.valsLe
   have hnni : st.cur.nni < 2 ^ 63 := by
     have rD := r.defs
     have hfd : f.isDefs = false := by cases f <;> first | rfl | exact absurd rfl hf
     have hD2 : inDefF (f :: fs) = true := by
       simp only [inDefF, List.all_cons, hfd, Bool.not_false, Bool.true_and]; exact hD
     rw [hD2] at rD
-    have := rD.2.2.2.2.1.1.1.2.2.2.2.2.2.1
+    have := rD.curRow.1.1.pfit
     have := reach_nni hR
     unfold NniOK at this; omega
   cases f with

@@ -12,7 +12,7 @@ theorem rep_take {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
   have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
   have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
+  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
   have u : (4 : UInt64).toNat = 4 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 d.toUInt64) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 4 d.toUInt64) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
@@ -27,7 +27,7 @@ theorem rep_take {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
     ty := fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
     stash := fun y hy => by rw [c 29 (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
     arm := by rw [c 30 (by decide)]; exact r30, sslot := by rw [c 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1 }
+    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.arenaLe }
   · rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp; omega
   · simp only [List.length_take] at hi
     have hi' : i < st.binds.length := by omega
@@ -57,7 +57,7 @@ theorem h_letEnd {h ts : Buf} {st : St} {s d : Nat} {fs : List Frame} (r : Rep h
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   have rA := R1.arena
-  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
+  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   -- the words v118 reads, named
   generalize ew : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = wB
   generalize et : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 4) = tB
@@ -73,7 +73,7 @@ theorem h_letEnd {h ts : Buf} {st : St} {s d : Nat} {fs : List Frame} (r : Rep h
   have g2' := UInt64.lt_iff_toNat_lt.mp g2
   rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)] at g2'
   rw [tn_add _ _ (by simp; omega)] at g2'
-  simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.2.2.1] at g2'
+  simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
   obtain ⟨body, v, rest, evs⟩ : ∃ body v rest, st.vals = body :: v :: rest := by
     match hv : st.vals with
     | body :: v :: rest => exact ⟨body, v, rest, rfl⟩
@@ -81,8 +81,8 @@ theorem h_letEnd {h ts : Buf} {st : St} {s d : Nat} {fs : List Frame} (r : Rep h
     | [_] => simp [hv] at g2'
   have l0 : 0 < st.vals.length := by rw [evs]; simp
   have l1 : 1 < st.vals.length := by rw [evs]; simp
-  have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
-  have o1 := opCell rA.2.2.1 rA.2.2.2.1 1 l1
+  have o0 := opCell rA.nVals rA.valsLe 0 l0
+  have o1 := opCell rA.nVals rA.valsLe 1 l1
   simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl, show ((1 : Nat) + 1).toUInt64 = 2 from rfl] at o0 o1
   obtain ⟨_, rb⟩ := val_rep rA 0 l0
   obtain ⟨_, rv⟩ := val_rep rA 1 l1

@@ -31,7 +31,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   have rA := R1.arena
-  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
+  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   generalize e4 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 4) + 3) = cA
   generalize e3 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 3) + 3) = cB
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cT
@@ -50,7 +50,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
         obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
         have g2' := UInt64.lt_iff_toNat_lt.mp g2
         rw [tn_add _ _ (by simp; omega)] at g2'
-        simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.2.2.1] at g2'
+        simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
         obtain ⟨ve, vt, vb, va, rest, evs⟩ : ∃ ve vt vb va rest, st.vals = ve :: vt :: vb :: va :: rest := by
           match hv : st.vals with
           | ve :: vt :: vb :: va :: rest => exact ⟨ve, vt, vb, va, rest, rfl⟩
@@ -60,7 +60,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
           | [_, _, _] => simp [hv] at g2'
         have lk : ∀ k, k < 4 → k < st.vals.length := fun k hk => by rw [evs]; simp; omega
         have oc : ∀ k (hk : k < 4), bget h1 (d3 + bget h1 8 - (k + 1).toUInt64) = opAt h1 (st.vals.length - 1 - k) :=
-          fun k hk => opCell rA.2.2.1 rA.2.2.2.1 k (lk k hk)
+          fun k hk => opCell rA.nVals rA.valsLe k (lk k hk)
         have fk : ∀ k (hk : k < 4), ∃ ids, RNRep h1 (bget h1 (d3 + bget h1 8 - (k + 1).toUInt64)) (st.vals[k]'(lk k hk)) ids := by
           intro k hk; rw [oc k hk]; exact val_rep rA k (lk k hk)
         obtain ⟨_, rE⟩ := fk 0 (by decide); obtain ⟨_, rT⟩ := fk 1 (by decide)

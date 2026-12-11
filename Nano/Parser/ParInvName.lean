@@ -19,7 +19,7 @@ theorem rep_same {r : Nat} {h h' ts : Buf} {st : St} {fs : List Frame} (R : Rep 
   have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
   have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash; have r30 := R.arm
   have r32 := R.sslot; have rO := R.out; have rK := R.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
+  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
   have e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 22 → i.toNat ≠ 31 → bget h' i = bget h i :=
     fun i a b c => s.2 i (by omega) c
   have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide), fun i hi => e i (by omega) (by omega) (by omega)⟩
@@ -39,7 +39,7 @@ theorem rep_same {r : Nat} {h h' ts : Buf} {st : St} {fs : List Frame} (R : Rep 
     arm := by rw [c 30 (by decide) (by decide) (by decide)]; exact r30, sslot := by rw [c 32 (by decide) (by decide) (by decide)]; exact r32,
     out := out_frame rO ed,
     tasks := tasks_frame rK (c 5 (by decide) (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega) (by omega)) rA.2.1 }
+      (fun i a _ => e i (by omega) (by omega) (by omega)) rA.arenaLe }
 
 /-! ## binding lookup: v7 ↔ `findB` -/
 theorem v7_drop : ∀ (n : Nat) (h : Buf) (j x : UInt64), (v7 n h j x).drop 184384 = h.drop 184384

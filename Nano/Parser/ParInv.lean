@@ -105,9 +105,15 @@ def taskAt (h : Buf) (i : Nat) : Task :=
   ⟨bget h (d1 + 3 * i.toUInt64), bget h (d1 + 3 * i.toUInt64 + 1), bget h (d1 + 3 * i.toUInt64 + 2)⟩
 
 /-- the token region of the heap holds `ts` (followed by the sentinel 0, 2) -/
-def TokensAt (h : Buf) (ts : Buf) : Prop :=
-  (∀ i, i < ts.length → bget h (d11 + i.toUInt64) = ts.getD i 0) ∧ bget h (d11 + ts.length.toUInt64) = 0 ∧
-    bget h (d11 + ts.length.toUInt64 + 1) = 2 ∧ bget h 7 = ts.length.toUInt64
+structure TokensAt (h : Buf) (ts : Buf) : Prop where
+  /-- token word i sits at d11 + i -/
+  word : ∀ (i : Nat), i < ts.length → bget h (d11 + i.toUInt64) = ts.getD i 0
+  /-- the sentinel 0 after the last token -/
+  sent0 : bget h (d11 + ts.length.toUInt64) = 0
+  /-- the word 2 after the sentinel -/
+  sent2 : bget h (d11 + ts.length.toUInt64 + 1) = 2
+  /-- h[7]: the token count -/
+  count : bget h 7 = ts.length.toUInt64
 
 /-! ## the final statement and the run -/
 /-- what the parser finally promises -/

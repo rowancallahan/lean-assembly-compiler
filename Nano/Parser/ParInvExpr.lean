@@ -8,7 +8,7 @@ open C BufL ParSpec ParRun
 theorem rep_bounds {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) :
     (bget h 7).toNat < 2 ^ 32 ∧ 184384 ≤ h.length ∧ st.arena.length ≤ 16384 := by
   have rT := r.tokens; have rts := r.tsLen; have rA := r.arena; have rO := r.out
-  exact ⟨by rw [rT.2.2.2]; simp; omega, by rw [rO.1]; omega, rA.2.1⟩
+  exact ⟨by rw [rT.count]; simp; omega, by rw [rO.1]; omega, rA.arenaLe⟩
 
 /-- two pushes on top of a popped stack: the cells outside h[5] and the two new records are unchanged -/
 theorem push2_cells (h : Buf) (c1 a1 b1 c2 a2 b2 : UInt64) (hg : (bget h 5).toNat + 1 < 4096) (hl : 12352 ≤ h.length) :
