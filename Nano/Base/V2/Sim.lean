@@ -48,10 +48,10 @@ theorem sext_bits (imm : Int) (h1 : -2048 ≤ imm) (h2 : imm < 2048) :
 
 theorem shlK_bv (a : UInt64) (n : Nat) (h : n < 64) : (a <<< UInt64.ofNat n).toBitVec = a.toBitVec <<< n := by
   rw [UInt64.toBitVec_shiftLeft, BitVec.shiftLeft_eq']; congr 1
-  simp [UInt64.toBitVec_ofNat, BitVec.toNat_umod]; omega
+  simp [BitVec.toNat_umod]; omega
 theorem shrK_bv (a : UInt64) (n : Nat) (h : n < 64) : (a >>> UInt64.ofNat n).toBitVec = a.toBitVec >>> n := by
   rw [UInt64.toBitVec_shiftRight, BitVec.ushiftRight_eq']; congr 1
-  simp [UInt64.toBitVec_ofNat, BitVec.toNat_umod]; omega
+  simp [BitVec.toNat_umod]; omega
 
 theorem imm12_toNat (imm : Int) : (BitVec.ofNat 12 (bits imm 12)).toNat = bits imm 12 := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (bits_lt imm 12)]

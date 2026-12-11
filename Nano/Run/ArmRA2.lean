@@ -232,7 +232,7 @@ theorem c0_jal (rd : Nat) (off : Int) (i n : Nat) (hd : rd < 32) (h1 : -2 ^ 18 �
     (hi : i < n) (hn : n ≤ 2 ^ 18) (h : RA.c0 (encG (.jal rd off)) i.toUInt64 n.toUInt64 = 1) :
     rd < 2 ∧ 0 ≤ (i : Int) + off ∧ (i : Int) + off < n := by
   have hV := jal_V rd off hd
-  obtain ⟨q0, q1, q2, q3⟩ := J_fields hd (by omega) (by omega) (by omega) hV
+  obtain ⟨q0, q1, q2, q3⟩ := J_fields hd (by omega) hV
   simp only [encG] at h
   generalize C.g5 _ _ = v at hV q0 q1 q2 q3 h
   simp only [RA.c0] at h
@@ -245,7 +245,7 @@ theorem c0_jal (rd : Nat) (off : Int) (i n : Nat) (hd : rd < 32) (h1 : -2 ^ 18 �
     show ((111:Nat).toUInt64 == 35) = false from rfl, show ((111:Nat).toUInt64 == 51) = false from rfl,
     show ((111:Nat).toUInt64 == 99) = false from rfl, show ((111:Nat).toUInt64 == 111) = true from rfl,
     ite_true, Bool.false_eq_true, ite_false] at h
-  rw [o1_eq q1, o8_eq (by omega) (by omega) q2 q3, hc3] at h
+  rw [o1_eq q1, o8_eq (by omega) (by omega) q3, hc3] at h
   simp only [tgt i n off hi hn (by omega) (by omega), and3_iu, hlt, show ((1 : UInt64) == 0) = false from rfl, ite_true,
     Bool.false_eq_true, ite_false] at h
   by_cases e0 : rd < 2 <;> by_cases e2 : 0 ≤ (i : Int) + off ∧ (i : Int) + off < n <;> simp_all

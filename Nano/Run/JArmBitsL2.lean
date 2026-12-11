@@ -280,10 +280,10 @@ theorem core0 (j : J) (hj : JOK j) :
     have hV := CjU.V_jal _ _ g
     have h1 : rd < 32 := g
     obtain ⟨b1, b2⟩ := hjal rd o rfl
-    obtain ⟨q0, q1, q2, q3⟩ := ArmRA.J_fields h1 (by omega) (by omega) (by omega) hV
+    obtain ⟨q0, q1, q2, q3⟩ := ArmRA.J_fields h1 (by omega) hV
     generalize encG _ = v at hV q0 q1 q2 q3 ⊢
     have a1 : e1 v = 111 := x1 (r := 111) q0
-    have a9 : e9 v = iu (4 * o) := ArmRA.o8_eq (by omega) (by omega) q2 q3
+    have a9 : e9 v = iu (4 * o) := ArmRA.o8_eq (by omega) (by omega) q3
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a9, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 q1

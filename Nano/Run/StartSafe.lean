@@ -39,7 +39,7 @@ theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S))
     · rfl
     · rw [e16]; apply UInt64.toNat_inj.mp; simp [UInt64.toNat_add]
   all_goals simp only [SafeX]
-  all_goals simp [j0, c0, c1, c2, c3, c7, c8, c9, c10, c11, CallProbe.wr, CallProbe.upd, e0, e8, e16, z0]
+  all_goals simp [j0, c0, c1, c2, c3, c7, c8, c9, c10, c11, CallProbe.wr, CallProbe.upd, e0, e8, e16]
   all_goals have := (s0.x 10).toNat_lt
   all_goals have := (s0.x 11).toNat_lt
   all_goals first | exact hw0 | exact ⟨by omega, hw8⟩ | omega
@@ -179,13 +179,13 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     · simp [CallProbe.wr, upd_same, upd_other, e0, e8, h12, m0, m8, hb]
       intro k k1 k8; simp [upd, k1, k8]
     all_goals simp only [SafeX]
-    all_goals simp [c29, c30, CallProbe.wr, upd_same, upd_other, e0, e8, h12, m0, hb]
+    all_goals simp [c29, c30, CallProbe.wr, upd_other, e0, e8, h12, m0, hb]
     all_goals first | exact hwA0 | exact ⟨by omega, hwA8⟩
   let sa : St := ⟨upd (upd s2.x 5 P) 7 N, s2.m, s2.b, s2.ly⟩
   obtain ⟨sX, hX, eX⟩ : ∃ sX, SStarX KL C (S + 12, s2) (S + 14, sX) ∧ sX = sa := by
     refine ⟨_, hd ?_ (s_ld c12) (hd ?_ (s_ld (by simpa using c13)) (.refl _)), by simp [CallProbe.wr, sa, e0, hPd, upd_same, hNd]⟩
     all_goals simp only [SafeX]
-    all_goals simp [c12, c13, CallProbe.wr, upd_same, upd_other, e0, hPd]
+    all_goals simp [c12, c13, CallProbe.wr, upd_same, e0, hPd]
     all_goals first | exact hw31 | exact hwP
   subst eX
   by_cases hN : N = 0
@@ -196,16 +196,16 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
         (hd ?_ (s_addi (by simpa using c16)) (hd ?_ (Star.pc_step (s_jal (by simpa using c17)) ?_) (.refl _)))), ?_⟩
       rotate_left 4
       · omega
-      · simp [CallProbe.wr, sb, sa, e0, z0, upd_other, ea]
+      · simp [CallProbe.wr, sb, sa, z0, upd_other, ea]
       all_goals simp only [SafeX]
-      all_goals simp [c14, c15, c16, c17, CallProbe.wr, upd_same, upd_other, e0]
+      all_goals simp [c14, c15, c16, c17, CallProbe.wr, upd_other]
       all_goals first | (simp [sa, upd, z0]; done) | omega
     subst eY
     obtain ⟨s3, h3, b3, x1, x8, -, xk⟩ := ex sb rfl (by simp [sb, sa, upd, z0]) (by simp [sb, sa, upd]) rfl rfl
     refine ⟨s3, hX.trans (hY.trans h3), c31, b3, x1, x8, ?_, ?_, ?_, fun i hi => ?_⟩
     · rw [xk 2 (by omega) (by omega)]; simp [sb, sa, upd]
-    · rw [xk 10 (by omega) (by omega), ite_eq_left hN]; simp [sb, sa, upd]
-    · rw [xk 11 (by omega) (by omega), hN]; simp [sb, sa, upd]
+    · rw [xk 10 (by omega) (by omega), ite_eq_left hN]; simp [sb, upd]
+    · rw [xk 11 (by omega) (by omega), hN]; simp [sb, upd]
     · subst hN; simp at hi
   · let sc : St := ⟨upd (upd (upd sa.x 11 N) 6 (P + 16)) 14 (s2.x 13), s2.m, s2.b, s2.ly⟩
     have bn : step C (S + 14, sa) = some (S + 18, sa) := by
@@ -216,7 +216,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
       rotate_left 4
       · simp [CallProbe.wr, sc, sa, e0, e16, upd_same, upd_other]
       all_goals simp only [SafeX]
-      all_goals simp [c14, c18, c19, c20, CallProbe.wr, upd_same, upd_other, e0, e16]
+      all_goals simp [c14, c18, c19, c20, CallProbe.wr, upd_other, e0, e16]
       all_goals have l13 := (s2.x 13).toNat_lt
       all_goals have lN := N.toNat_lt
       all_goals simp [sa, upd]
@@ -240,7 +240,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     · rw [xk 2 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 2 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd]
     · have x0 : sd.x 0 = 0 := by rw [xd 0 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd, z0]
       rw [xk 10 (by omega) (by omega), ite_eq_right hN]; simp [CallProbe.wr, upd, ea, x0]
-    · rw [xk 11 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 11 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd]
+    · rw [xk 11 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 11 (by omega) (by omega) (by omega) (by omega)]; simp [sc, upd]
     · rw [m3]; simp only [CallProbe.wr, ite_eq_right (show (10 : Nat) ≠ 0 by omega)]
       have := byd i hi; rw [t14, t6] at this; exact this
 

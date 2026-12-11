@@ -32,15 +32,15 @@ theorem bpush_cap {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc (bpu
   have ej : ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 1 + (6 - (pc + 6 : Nat))).toNat = 6 := by omega
   have hr : ∃ s', run C 7 (pc, s) = some (6, s') ∧ s'.m = s.m ∧ s'.b = s.b ∧ s'.x 0 = 0 ∧
       ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r := by
-    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same, ej]
+    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same]
     refine ⟨_, ⟨by omega, rfl⟩, rfl, rfl, by simp [upd_ne, hx0], fun r r5 r6 r7 r14 r31 => ?_⟩
     simp [upd, r5, r6, r7, r14, r31]
   obtain ⟨s', hr, rest⟩ := hr
   refine ⟨s', (SafeRun.sstar_of_run hr ?_), rest⟩
   intro j hj c hc'
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same] at hc' <;> subst hc' <;>
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same, hx0] <;>
+    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same] at hc' <;> subst hc' <;>
+    simp [SafeX, h0, h1, h2, h3, h4, h5, h6', e0, e8, eb0, ebuf8, upd_ne, upd_same] <;>
     first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-- the stub word of a failure kind: cap → 6, room (out of memory) → 1 -/
@@ -102,7 +102,7 @@ theorem noCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : N
     (hn : ∀ env sp H, S env sp H ≠ .error fk)
     (hs : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H) :
     CapW fk tg KL C pc p nl Inv G hb E0 R S :=
-  ⟨fun s env H _ _ _ _ _ _ _ h => absurd h (hn _ _ _), hs⟩
+  ⟨fun _ _ _ _ _ _ _ _ _ _ h => absurd h (hn _ _ _), hs⟩
 
 /-- the two-operand closing at the capacity exit -/
 def Fin2Cap (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (q : Nat) (Inv G : St → Prop) (hb E0 : Nat)

@@ -82,7 +82,7 @@ theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 11).map enc
   have im : iu (-1) = g_901 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
-  simp [stH, startJ, encG, bpush, i0, i16, im, i8, i44]
+  simp [stH, startJ, encG, bpush, i0, i16, im, i8]
 
 /-- every Gen jump word is a J jal (no range condition at the word level) -/
 theorem g13_any (rd a b : UInt64) : g13 rd a b = encG (.jal rd.toNat ((b.toNat : Int) - (a.toNat : Int))) := by

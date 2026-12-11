@@ -62,7 +62,7 @@ theorem push_sr {K : LayW} {C pc s r oom} (hC : At C pc (push r oom)) (hr32 : r 
   simp at h0 h1 h3
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
-  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp [UInt64.toNat_ofNat]; omega
+  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
   · simp [run] at hc; subst hc; simp [SafeX, h0]; omega
   · simp [run, step, h0] at hc; subst hc; simp [SafeX, h1]
@@ -102,16 +102,16 @@ theorem bin_srun5 {K : LayW} {C pc op} (s : St) (hC : At C pc [.ld 6 31 0, .ld 5
   have t8 : (UInt64.ofNat ((s.x 31).toNat + 8)).toNat = (s.x 31).toNat + 8 := by simp only [UInt64.toNat_ofNat']; omega
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4) with rfl | rfl | rfl | rfl | rfl
   · simp [run] at hc; subst hc; simp [SafeX, h0, e0]; exact w0
-  · simp [run, step, h0, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide)] at hc; subst hc
+  · simp [run, step, h0, wr] at hc; subst hc
     simp [SafeX, h1, upd_other _ _ (show (31:Nat) ≠ 6 by decide), e8]; exact ⟨by omega, w8⟩
-  · simp [run, step, h0, h1, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)] at hc
+  · simp [run, step, h0, h1, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide)] at hc
     subst hc
     simp [SafeX, h2, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)]; omega
-  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3, t8] <;> omega
-  · simp [run, step, h0, h1, h2, h3, wr, e0, e8, upd_same, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
+  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3] <;> omega
+  · simp [run, step, h0, h1, h2, h3, wr, e0, e8, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
       upd_other _ _ (show (31:Nat) ≠ 5 by decide)] at hc
     subst hc
-    simp [SafeX, h4, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_same, ea, t8]
+    simp [SafeX, h4, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_same, ea]
     refine ⟨by omega, ?_⟩
     have : ((((s.x 31).toNat : Int) + 8) % 18446744073709551616).toNat = (s.x 31).toNat + 8 := by omega
     rw [this]; exact w8
@@ -133,20 +133,20 @@ theorem bin_srun9 {K : LayW} {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x
   have t8 : (UInt64.ofNat ((s.x 31).toNat + 8)).toNat = (s.x 31).toNat + 8 := by simp only [UInt64.toNat_ofNat']; omega
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp [run] at hc; subst hc; simp [SafeX, h0, e0]; exact w0
-  · simp [run, step, h0, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide)] at hc; subst hc
+  · simp [run, step, h0, wr] at hc; subst hc
     simp [SafeX, h1, upd_other _ _ (show (31:Nat) ≠ 6 by decide), e8]; exact ⟨by omega, w8⟩
-  · simp [run, step, h0, h1, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)] at hc
+  · simp [run, step, h0, h1, wr, upd_other _ _ (show (31:Nat) ≠ 6 by decide)] at hc
     subst hc
     simp [SafeX, h2, upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide)]; omega
-  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3, t8] <;> omega
-  · simp [run, step, h0, h1, h2, h3, wr] at hc; subst hc; simp [SafeX, h4, t8] <;> omega
-  · simp [run, step, h0, h1, h2, h3, h4, wr] at hc; subst hc; simp [SafeX, h5, t8] <;> omega
-  · simp [run, step, h0, h1, h2, h3, h4, h5, wr] at hc; subst hc; simp [SafeX, h6, t8] <;> omega
+  · simp [run, step, h0, h1, h2, wr] at hc; subst hc; simp [SafeX, h3] <;> omega
+  · simp [run, step, h0, h1, h2, h3, wr] at hc; subst hc; simp [SafeX, h4] <;> omega
+  · simp [run, step, h0, h1, h2, h3, h4, wr] at hc; subst hc; simp [SafeX, h5] <;> omega
+  · simp [run, step, h0, h1, h2, h3, h4, h5, wr] at hc; subst hc; simp [SafeX, h6] <;> omega
   · simp only [run, step, h0, h1, h2, h3, h4, h5, h6, wr, e0, e8, Option.bind_some, show (6:Nat) ≠ 0 by decide,
       show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, ite_false, upd_same, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
       upd_other _ _ (show (31:Nat) ≠ 5 by decide), Option.some.injEq] at hc
     subst hc
-    simp [SafeX, h7, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_same, ea, t8]
+    simp [SafeX, h7, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_same, ea]
     refine ⟨by omega, ?_⟩
     have : ((((s.x 31).toNat : Int) + 8) % 18446744073709551616).toNat = (s.x 31).toNat + 8 := by omega
     rw [this]; exact w8
@@ -205,7 +205,7 @@ theorem li_sr {K : LayW} {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hd32 : d
   · rw [hrj] at hc; simp at hc; subst hc; simp [SafeX, h0, hd32]
   · rw [show 2 + 2 * j = (1 + 2 * j) + 1 by omega, run_add hrj] at hc
     simp [run, step, h0, wr, hd] at hc; subst hc
-    simp only [SafeX, show pc + 1 + 2 * j + 1 = pc + 1 + 2 * j + 1 from rfl, h1, upd_same, hxj]
+    simp only [SafeX, h1, upd_same, hxj]
     have hAlt : v.toNat / 2 ^ (64 - 8 * j) < 2 ^ 56 := by
       rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
       calc v.toNat < 2 ^ 64 := v.toNat_lt
@@ -536,27 +536,27 @@ theorem bpush_srun {K : LayW} {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc
     apply UInt64.toNat.inj; simp [ea, UInt64.toNat_add]
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 ∨ j = 10) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16, upd_same, upd_upd, upd_ne, hlt'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run] at hc; subst hc; simp [SafeX, h0, e0] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, wr, e0] at hc; subst hc
+    simp [SafeX, h1, e8, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+    simp [SafeX, h2, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+    simp [SafeX, h3, eb0, upd_same, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, wr, e0, e8, eb0, aluf, upd_same, upd_ne] at hc; subst hc
+    simp [SafeX, h4, ebuf8, upd_same, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, h4, wr, e0, e8, eb0, ebuf8, aluf, upd_same, upd_ne] at hc; subst hc
+    simp [SafeX, h5] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, eb0, ebuf8, aluf, upd_same, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
+    simp [SafeX, h7] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, wr, e0, e8, eb0, ebuf8, aluf, upd_same, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
+    simp [SafeX, h8] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, wr, e0, e8, eb0, ebuf8, aluf, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
+    simp [SafeX, h9, ea16, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, wr, e0, e8, eb0, ebuf8, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
+    simp [SafeX, h10, upd_same, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+  · simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, wr, e0, e8, eb0, ebuf8, eL, aluf, ea16, upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega] at hc; subst hc
+    simp [SafeX, h11, eb0, upd_same, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-! ## BSET -/
 
@@ -605,38 +605,38 @@ theorem bset_srun {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc bset
     simp only [ite_eq_left hi] at hj
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8) with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run] at hc; subst hc; simp [SafeX, h0, e0] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, wr, e0] at hc; subst hc
+      simp [SafeX, h1, e8, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h2, e16, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, wr, e0, e8, e16, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h3, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, wr, e0, e8, e16, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h4, eb0, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, wr, e0, e8, e16, eb0, aluf, upd_ne, upd_same] at hc; subst hc
+      simp [SafeX, h5] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, eb0, aluf, hcc, upd_ne, upd_same] at hc; subst hc
+      simp [SafeX, h6] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, wr, e0, e8, e16, eb0, aluf, hcc, upd_ne, upd_same] at hc; subst hc
+      simp [SafeX, h7] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, wr, e0, e8, e16, eb0, aluf, hcc, upd_ne, upd_same] at hc; subst hc
+      simp [SafeX, h8, ea16, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
   · have hcc : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
     simp only [ite_eq_right hi] at hj
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5) with
       rfl | rfl | rfl | rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run] at hc; subst hc; simp [SafeX, h0, e0] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, wr, e0] at hc; subst hc
+      simp [SafeX, h1, e8, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, wr, e0, e8, upd_ne] at hc; subst hc
+      simp [SafeX, h2, e16, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, wr, e0, e8, e16, upd_ne] at hc; subst hc
+      simp [SafeX, h3, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, wr, e0, e8, e16, upd_ne] at hc; subst hc
+      simp [SafeX, h4, eb0, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, wr, e0, e8, e16, eb0, upd_ne, upd_same] at hc; subst hc
+      simp [SafeX, h5] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-! ## BGET -/
 
@@ -681,41 +681,41 @@ theorem bget_srun {K : LayW} {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 =
         = (s.m ((s.x 31).toNat + 8)).toNat + 16 + 8 * (s.m (s.x 31).toNat).toNat := by
       simp only [ea, sa]; omega
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run] at hc; subst hc; simp [SafeX, h0, e0] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, wr, e0] at hc; subst hc
+      simp [SafeX, h1, e8, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h2, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h3, e1, upd_same, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, wr, e0, e8, e1, aluf, upd_same, upd_ne] at hc; subst hc
+      simp [SafeX, h4, hx0, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne] at hc; subst hc
+      simp [SafeX, h5] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne, hcc] at hc; subst hc
+      simp [SafeX, h6] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne, hcc] at hc; subst hc
+      simp [SafeX, h7] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne, hcc] at hc; subst hc
+      simp [SafeX, h8, upd_same, s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne, hcc, ea16] at hc; subst hc
+      simp [SafeX, h9, e8'', upd_same, upd_ne, t8'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
   · simp only [ite_eq_right hi] at hj
     have hcc : (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run] at hc; subst hc; simp [SafeX, h0, e0] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, wr, e0] at hc; subst hc
+      simp [SafeX, h1, e8, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h2, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, wr, e0, e8, aluf, upd_ne] at hc; subst hc
+      simp [SafeX, h3, e1, upd_same, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, wr, e0, e8, e1, aluf, upd_same, upd_ne] at hc; subst hc
+      simp [SafeX, h4, hx0, upd_ne] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne] at hc; subst hc
+      simp [SafeX, h5] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e1, hx0, aluf, upd_same, upd_ne, hcc, show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] at hc; subst hc
+      simp [SafeX, h9, e8'', upd_same, upd_ne, t8'] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-! ## RD -/
 
@@ -742,27 +742,27 @@ theorem rd_srun {K : LayW} {C pc} (s : St) (hC : At C pc rdT) (hx0 : s.x 0 = 0) 
       rw [UInt64.toNat_add]; simp; omega
     have hcc : ¬ (s.x 29).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5) with rfl | rfl | rfl | rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run] at hc; subst hc; simp [SafeX, h0, e0] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, wr, e0] at hc; subst hc
+      simp [SafeX, h1, hx0, upd_other _ _ (show (0:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, wr, e0, e1, hx0, aluf, upd_other _ _ (show (0:Nat) ≠ 6 by decide)] at hc; subst hc
+      simp [SafeX, h2] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, wr, e0, e1, hcc, hx0, aluf, upd_same, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
+      simp [SafeX, h3] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, wr, e0, e1, hcc, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
+      simp [SafeX, h4, e1, hs, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, h3, h4, wr, e0, e1, hcc, hs, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
+      simp [SafeX, h5, e0, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
   · simp only [ite_eq_right hi] at hj
     have hcc : (s.x 29).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-    · simp [run, step, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] at hc; subst hc
-      simp [SafeX, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run] at hc; subst hc; simp [SafeX, h0, ea] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, wr, ea] at hc; subst hc
+      simp [SafeX, h1, hx0, upd_other _ _ (show (0:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, wr, hx0, ea, aluf, upd_other _ _ (show (0:Nat) ≠ 6 by decide)] at hc; subst hc
+      simp [SafeX, h2] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
+    · simp [run, step, h0, h1, h2, wr, hcc, hx0, ea, aluf, upd_same, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] at hc; subst hc
+      simp [SafeX, h5, ea, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-! ## BNEW -/
 

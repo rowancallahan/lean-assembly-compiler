@@ -73,7 +73,7 @@ theorem bget_eq_getD (s : Buf) (j : UInt64) : bget s j = s.getD j.toNat 0 := rfl
 
 theorem fidx (n j : Nat) (hn : n < 2 ^ 40) (hj : j < 4) :
     (8 + 4 * ((n + 1).toUInt64 - 1) + j.toUInt64 : UInt64).toNat = 8 + 4 * n + j := by
-  simp [Nat.toUInt64, UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_sub_of_le]
+  simp [Nat.toUInt64, UInt64.toNat_add, UInt64.toNat_mul]
   omega
 
 /-- the top frame's words -/
@@ -629,7 +629,7 @@ theorem n_cont {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   rw [ie] at hW1
   replace hI2 := WI_fr ((11 : UInt64), (0 : UInt64), w1, (0 : UInt64)) hI2 (by simp [vf])
   refine fin_pop hI2 (by decide) hc1 (fun hz => ?_) (by omega) hi1X
-  have e : w1 + 1 = p := Classical.byContradiction fun h => hz (by simp [zp, vf, h, g_1])
+  have e : w1 + 1 = p := Classical.byContradiction fun h => hz (by simp [zp, h, g_1])
   simpa [wf] using W.cont ht hW1 e
 
 theorem n_loop {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X D p q j) (ht : tg X i = 10) : NS X D p q i := by

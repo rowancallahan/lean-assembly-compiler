@@ -178,7 +178,7 @@ theorem li_ok (c : Cfg) (s : St) (r : Nat) (hr : r ≠ 0) (n : UInt64) : runL c 
     rw [show (0 + UInt64.ofInt 0).toNat = 0 from rfl]; simp only [Nat.reduceAdd, Nat.reducePow]; omega
 /-- a straight prefix that keeps the stack, then a contracted block -/
 theorem pre_ok {c : Cfg} {l : List I} {b : SC} {s s' : St} {h : Nat} {L vs : List UInt64}
-    (e : runL c l s = some s') (hs' : Stk c s' h L) (k : Keep s s') (hp : s'.get 30 = s.get 30)
+    (e : runL c l s = some s') (k : Keep s s') (hp : s'.get 30 = s.get 30)
     (hb : ∃ r, SC.Ex c b s' r ∧ Post c s' h L vs r) : ∃ r, SC.Ex c (.seq (.ins l) b) s r ∧ Post c s h L vs r := by
   obtain ⟨r, eb, pb⟩ := hb
   refine ⟨r, .seq (.ins e) eb, ?_⟩
@@ -203,7 +203,7 @@ theorem lit_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs 
     ∃ r, SC.Ex c (.seq (.ins (li T0 n)) pushC) s r ∧ Post c s h L [n] r := by
   have hp := pushC_ok hc (hs.set T0 n (by decide) (by decide))
   rw [show (s.set T0 n).get 5 = n from get_set_eq _ _ _ (by decide)] at hp
-  exact pre_ok (li_ok c s T0 (by decide) n) (hs.set T0 n (by decide) (by decide)) (Keep.set s T0 n (by decide) (by decide))
+  exact pre_ok (li_ok c s T0 (by decide) n) (Keep.set s T0 n (by decide) (by decide))
     (get_set_ne _ _ _ _ (by decide)) hp
 
 /-- the `m` slots from `|M| - 1 - o` on -/

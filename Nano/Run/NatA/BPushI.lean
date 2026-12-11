@@ -28,7 +28,7 @@ theorem wr_wr15 (s : CallProbe.St) (x y : UInt64) :
   simp [CallProbe.upd]
   split <;> rfl
 
-theorem asim_bpushI (S : A64SemN M X W) (hok : (NTm.bpushI).ok = true) : ASim M X W NTm.bpushI := by
+theorem asim_bpushI (S : A64SemN M X W) : ASim M X W NTm.bpushI := by
   intro K C A s0 s v st z n π q h D hJ hA hB hL hM hag hrd hb hft hlo htg hlk hrun hz
   have c0 : C[q]? = some (.slli 15 7 3) := by simpa [NTm.j] using hJ 0 (by simp [NTm.j])
   have c1 : C[q + 1]? = some (.alu 1 15 15 5) := by simpa [NTm.j] using hJ 1 (by simp [NTm.j])

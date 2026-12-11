@@ -86,11 +86,11 @@ theorem g32_bnew (o : Buf) (κ : Nat) (ho : o.length + 50 < 2 ^ 32) :
   simp only [show ((5 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 3) = false from rfl,
     show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, ite_true, ite_false,
     Bool.false_eq_true]
-  rw [eW, e5, g23_exact _ 6 _ (by decide)]
+  rw [eW, e5, g23_exact _ 6 _]
   simp only [hh, bpush, List.length_append, List.length_map, List.length_cons, List.length_nil]
   rw [show (o.length + (0 + 1) + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length).toUInt64 + 2 =
       UInt64.ofNat (o.length + 1 + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length) + 2 from by simp [Nat.toUInt64],
-    jal1 _ (by omega), e7, g23_exact _ 7 _ (by decide), g21_eq,
+    jal1 _ (by omega), e7, g23_exact _ 7 _, g21_eq,
     show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, g22_exact _ 5 (by simp; omega)]
   simp [bnewT, encG, iu, g10, g12, g1, g4, aluF, List.append_assoc]
   congr 2; omega

@@ -21,10 +21,9 @@ theorem rest_run {C : List J} {pc : Nat} (s : St) (hC : At C pc restT) (hlt : (s
   have ev : ∀ u : UInt64, UInt64.ofNat (ea u 0) = u := by intro u; simp [ea]
   have e8' : ea (s.x 31 + 8) 0 = (s.x 31).toNat + 8 := by simp [ea, UInt64.toNat_add]; omega
   simp [run, step, h0, h1, h2, h3, h4, wr, e0, e8, e8', ev, upd_same, upd_other _ _ (show (5:Nat) ≠ 31 by decide),
-    upd_other _ _ (show (6:Nat) ≠ 31 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide),
-    upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide),
-    upd_other _ _ (show (30:Nat) ≠ 31 by decide), upd_other _ _ (show (31:Nat) ≠ 30 by decide),
-    upd_other _ _ (show (30:Nat) ≠ 6 by decide), upd_other _ _ (show (5:Nat) ≠ 30 by decide),
+    upd_other _ _ (show (6:Nat) ≠ 31 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide),
+    upd_other _ _ (show (31:Nat) ≠ 30 by decide),
+    upd_other _ _ (show (5:Nat) ≠ 30 by decide),
     upd_other _ _ (show (5:Nat) ≠ 6 by decide)]
 
 theorem int_lt (u : UInt64) : ((u.toNat : Int) + 0) < 2 ^ 64 := by have := u.toNat_lt; omega
@@ -79,7 +78,7 @@ theorem freeX {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
     have r1 := push_srun (K := KL) (C := C) (pc := pc) (s := s) (r := 30) (oom := (1 : Int) - ((pc : Int) + 2))
       (by simpa [pushA] using hP) (by decide) (by decide) (by decide) (by omega) w8
     generalize hs1 : (⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x 30), s.b, s.ly⟩ : St) = s1 at r1
-    have t1 : (s1.x 31).toNat = (s.x 31).toNat - 8 := by subst hs1; simp [upd_same, UInt64.toNat_ofNat]; omega
+    have t1 : (s1.x 31).toNat = (s.x 31).toNat - 8 := by subst hs1; simp [upd_same]; omega
     have x1 : ∀ r, r ≠ 31 → s1.x r = s.x r := by intro r hr; subst hs1; simp [upd_other _ _ hr]
     have m1 : ∀ a, s1.m a = if a = (s.x 31).toNat - 8 then s.x 30 else s.m a := by
       intro a; subst hs1; rfl

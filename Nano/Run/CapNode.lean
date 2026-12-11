@@ -207,7 +207,7 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap X.e62 (by omega) X.c18
+          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap (by omega) X.c18
             (by
               have e := bnewT_len 1 0 K.κ; have e' := bnewT_len 1 h K.κ
               unfold primLen at hl; rw [ite_eq_right (by omega), ite_eq_left p5] at hl; simp only [lnL] at hl ⊢; omega)

@@ -160,7 +160,7 @@ theorem l3_eq : ∀ (n : Nat) (x : List UInt8) (i d c w : UInt64), x.length < 2 
             simp only [UInt64.reduceToNat]
             by_cases ed : (d.toNat == 0) = true
             · rw [ite_eq_left ed, ite_eq_left ed]; simp only [tri]; rw [bw w hw]
-              simp [u64_of _ (show i.toNat + 2 < 2 ^ 64 by omega), u64_of _ (show c.toNat + 2 < 2 ^ 64 by omega)]
+              simp
             · rw [ite_eq_right ed, ite_eq_right ed]
               have dd : (d - 1).toNat = d.toNat - 1 := usub (by simp at ed; simp; omega)
               rw [l3_eq n x (i + 2) (d - 1) (c + 2) w hx (by rw [i2]; omega) (by rw [i2, dd]; omega) (by rw [i2, c2]; omega) hw, i2, dd, c2]
@@ -182,7 +182,7 @@ theorem l3_eq : ∀ (n : Nat) (x : List UInt8) (i d c w : UInt64), x.length < 2 
               have cc : (c + l2 (rd x i)).toNat = c.toNat + cw (byte x i.toNat) := by rw [uadd (by omega), l2e]
               rw [l3_eq n x (i + 1) d (c + l2 (rd x i)) w hx (by rw [i1]; omega) (by rw [i1]; omega) (by rw [i1, cc]; omega) hw, i1, cc]
       · rw [ite_eq_right (fun e => h ((lt_len' hx).1 e)), ite_eq_right h]; simp only [tri]; rw [bw w hw]
-        simp [u64_of _ (show i.toNat < 2 ^ 64 by omega), u64_of _ (show c.toNat < 2 ^ 64 by omega)]
+        simp
 
 /-- `blk`'s result: the column stays at or below the position, the position below the end + 2 -/
 theorem blk_bnd : ∀ (n : Nat) (x : List UInt8) (i d c : Nat) (nl : Bool), i ≤ x.length + 2 → c ≤ i →

@@ -134,14 +134,14 @@ theorem g23_big (o : Buf) (d : Nat) (v : UInt64) (hv : ¬ v.toNat < 2048) :
 /-! ### CONST, LOCAL -/
 theorem g21_eq (o : Buf) : g21 o = g22 o 5 := rfl
 
-theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) (hd : d < 32) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
+theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
   by_cases hv : v.toNat < 2048
   · exact g23_small o d v hv
   · exact g23_big o d v hv
 
 theorem const_exact (o : Buf) (v : UInt64) (ho : o.length + 17 + 4 < 2 ^ 32) :
     g21 (g23 o 5 v) = o ++ (constT 1 o.length v).map encG := by
-  have h1 : g23 o (5 : Nat).toUInt64 v = o ++ (liT 5 v).map encG := g23_exact o 5 v (by decide)
+  have h1 : g23 o (5 : Nat).toUInt64 v = o ++ (liT 5 v).map encG := g23_exact o 5 v
   have hl : (liT 5 v).length ≤ 17 := by
     by_cases hv : v.toNat < 2048
     · rw [liT_len_small _ _ hv]; omega

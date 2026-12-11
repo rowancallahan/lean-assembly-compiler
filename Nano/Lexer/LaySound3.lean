@@ -329,7 +329,7 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
   | cons e r =>
     obtain ⟨d, k, c⟩ := e
     obtain ⟨t5, t6, t7, -⟩ := top_eq E Bd hp
-    have z := sp_ne0 (h := h) Bd hp
+    have z := sp_ne0 Bd hp
     rw [hp] at t5 t6 t7 z push
     have hr : r.length + 1 ≤ i := by have := Bd.len; rw [hp] at this; simp at this; omega
     have he := Bd.ps (d, k, c) (by rw [hp]; simp); simp only at he

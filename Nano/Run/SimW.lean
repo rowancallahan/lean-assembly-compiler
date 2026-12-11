@@ -423,7 +423,7 @@ theorem sim_blt8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK :
 /-- **jal rd, off** (C's `g5 d (4·off)`; J offsets are in instructions): writes the byte return address -/
 theorem sim_jal {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
     {d : Nat} {off : Int} (hd : d < 32) (hC : K.W[pc]? = some (C.g5 (UInt64.ofNat d) (UInt64.ofInt (4 * off))).toNat)
-    (ho1 : -2 ^ 18 ≤ off) (ho2 : off < 2 ^ 18) (ht0 : 0 ≤ (pc : Int) + off) (ht1 : ((pc : Int) + off) < K.W.length) :
+    (ho1 : -2 ^ 18 ≤ off) (ho2 : off < 2 ^ 18) (ht0 : 0 ≤ (pc : Int) + off) :
     ∃ t', Retires t t' ∧
       RelW K (((pc : Int) + off).toNat, CallProbe.wr s d (UInt64.ofNat (s.b + s.lo (pc + 1)))) t' := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC

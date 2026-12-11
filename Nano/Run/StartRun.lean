@@ -31,7 +31,7 @@ theorem At.dt {C : List J} {p : Nat} {l : List J} (h : At C p l) (k n : Nat) (hk
   intro i hi
   simp only [List.length_take, List.length_drop] at hi
   rw [Nat.add_assoc, h (k + i) (by omega)]
-  simp [List.getElem?_take, show i < n by omega]
+  simp [show i < n by omega]
 
 theorem Star.pc_step {C : List J} {a : Nat × St} {p p' : Nat} {t : St} (h : step C a = some (p, t)) (e : p = p') :
     step C a = some (p', t) := e ▸ h

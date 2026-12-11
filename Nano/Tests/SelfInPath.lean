@@ -235,7 +235,7 @@ theorem bget_eq (h : List UInt64) (i : UInt64) : bget h i = h[i.toNat]?.getD 0 :
 def HA : List UInt64 := (H0.set 7 0).set 0 1 ++ [0, 2]
 theorem HA_len : HA.length = 185410 := by simp [HA, H0_len]
 theorem HA_0 : HA[0]?.getD 0 = 1 := by
-  simp [HA, List.getElem?_append, H0_len, List.getElem?_set]
+  simp [HA, H0_len]
 theorem HA_z (i : Nat) (h1 : 0 < i) (h2 : i < 185408) : HA[i]?.getD 0 = 0 := by
   have := H0_get i
   simp only [HA, List.getElem?_append, List.length_set, H0_len, h2, ite_true, List.getElem?_set]
@@ -267,13 +267,13 @@ theorem HT_len : HT.length = 185410 := by simp [HT, HA_len]
 theorem H5_0 : (C.v1 HA 60 0 0)[0]?.getD 0 = 1 := by
   rw [H5_eq]; simp only [List.getElem?_set, List.length_set, HA_len]; simpa using HA_0
 theorem H5_5 : (C.v1 HA 60 0 0)[5]?.getD 0 = 1 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem H5_64 : (C.v1 HA 60 0 0)[64]?.getD 0 = 60 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem H5_65 : (C.v1 HA 60 0 0)[65]?.getD 0 = 0 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem H5_66 : (C.v1 HA 60 0 0)[66]?.getD 0 = 0 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem HT_z (i : Nat) (h1 : 0 < i) (h2 : i < 64) : HT[i]?.getD 0 = 0 := by
   have := HA_z i h1 (by omega)
   simp only [HT, List.getElem?_set, List.length_set, HA_len]
@@ -330,7 +330,7 @@ theorem X339 : F [] 379 PC.d379 [.b []] = .ok [.b []] := g339 _ _ (cal 378 379 P
 /-! the layout check on no input (`l9` at fuel 0 returns the ok slot of its state; `l10`'s state has ok = 1) -/
 theorem X48 (h : List UInt64) : F [] 56 PC.d56 [.w 0, .w 0, .b h] = .ok [.w (h[7]?.getD 0)] := by
   refine defMean_loop_ok (z := PC.z56) (s := PC.s56) rfl rfl (by decide) rfl ?_
-  simp [loopRun, PC.z56, ev, evL, NanoMain.val, prim, setSlots, bind, Except.bind, pure, Except.pure]
+  simp [loopRun, PC.z56, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
 
 theorem g49 (ms : List Fn) (G48 : Fn) (h48 : ms[56]? = some G48)
     (e48 : ∀ h : List UInt64, G48 [.w 0, .w 0, .b h] = .ok [.w (h[7]?.getD 0)]) :

@@ -97,10 +97,10 @@ theorem sbm_extract (x v : UInt64) (k j : Nat) (hk : k < 8) (hj : j < 8) :
   have e : 8 * k % 64 = 8 * k := by omega
   by_cases hjk : j = k
   · subst hjk
-    simp [BitVec.getLsbD_shiftLeft, g255', e, hi, show 8 * j + i < 64 by omega, g255e,
+    simp [e, hi, show 8 * j + i < 64 by omega, g255e,
       BitVec.getLsbD_eq_getElem, show i < 64 by omega, show ¬ 8 * j + i < 8 * j by omega]
   · simp only [ite_eq_right hjk]
-    simp [BitVec.getLsbD_shiftLeft, g255', e, hi, show 8 * j + i < 64 by omega]
+    simp [e, hi, show 8 * j + i < 64 by omega]
     by_cases h2 : 8 * j + i < 8 * k
     · simp [h2]
     · rw [g255e _ (by omega)]; simp [show ¬ 8 * j + i - 8 * k < 8 by omega]

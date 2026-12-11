@@ -24,7 +24,7 @@ noncomputable def rvTarget : JTarget where
 
 theorem obs_mem (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
     (riscvObserve t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := by
-  simp [riscvObserve, UInt64.toNat_ofNat, Nat.mod_eq_of_lt ha]
+  simp [riscvObserve, Nat.mod_eq_of_lt ha]
 
 theorem rmem (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
     (rvTarget.M.observe t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := obs_mem t ha
@@ -64,7 +64,7 @@ theorem relW_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.S
   · have hp := h.pc
     have hs := Top.isSome_of_cfg h.cfg (register := .PC) (by simp)
     have := Top.register_of hs (by simpa [rvTarget, riscv, riscvObserve] using hp)
-    rw [this]; congr 1; apply BitVec.eq_of_toNat_eq; simp [rvTarget, JTarget.addr]
+    rw [this]; congr 1; apply BitVec.eq_of_toNat_eq; simp [JTarget.addr]
   · intro i hi
     have hiC : i < C.length := by simpa using hi
     have hwi : (rvLay K C).W[i] = encJX C[i] := by simp
@@ -173,7 +173,7 @@ theorem rvSteps : rvTarget.StepLaws where
     jcase; obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hS; exact sim_sd hK hR hw h1 h2 h3 h4 h5 h6
   jal rd off := rv_at fun hK hR hw hl hS hc hs => by
     jcase; obtain ⟨h1, h2, h3, h4, h5⟩ := hS
-    exact sim_jal hK hR h1 hw h2 h3 h4 (by rw [← hl]; exact h5)
+    exact sim_jal hK hR h1 hw h2 h3 h4
   jalr rd rs := rv_at fun {K C pc s t b} hK hR hw hl hS hc hs => by
     jcase; obtain ⟨rfl, h2, j, hj⟩ := hS
     have hb : s.b = K.base := hR.bb

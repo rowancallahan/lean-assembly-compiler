@@ -12,7 +12,7 @@ import Nano.Parser.NumC
 namespace Cert.Sh
 
 def g40 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
-  | 0, c, w, i, o => o
+  | 0, _, _, _, o => o
   | n + 1, c, w, i, o =>
     if i < bsize w then
       let v := bget w i;

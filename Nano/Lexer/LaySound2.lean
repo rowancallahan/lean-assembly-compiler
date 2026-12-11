@@ -75,7 +75,7 @@ theorem wd_push (h : Buf) (v : UInt64) (n : Nat) : wd (bpush h v) n = if n = h.l
     · subst e; simp
     · simp [a, e]
       have : n - h.length ≠ 0 := by omega
-      rw [List.getElem?_eq_none (by simp; omega)]; simp [List.getElem?_eq_none (show h.length ≤ n by omega)]
+      rw [List.getElem?_eq_none (by simp; omega)]; simp
 
 theorem len_push (h : Buf) (v : UInt64) : (bpush h v).length = h.length + 1 := by simp [bpush]
 
@@ -120,9 +120,9 @@ theorem l5_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (d : Nat
     have s0 : ((r.length + 1).toUInt64 == 0) = false := by rw [ub, hlen]; simp
     simp only [List.length_cons, s0]
     have i5 : (5 + 4 * (r.length + 1).toUInt64).toNat = 9 + 4 * r.length := by
-      rw [uadd (by simp [UInt64.toNat_mul, hlen]; omega)]; simp [UInt64.toNat_mul, hlen]; omega
+      rw [uadd (by simp [UInt64.toNat_mul]; omega)]; simp [UInt64.toNat_mul]; omega
     have i8 : (8 + 4 * (r.length + 1).toUInt64).toNat = 12 + 4 * r.length := by
-      rw [uadd (by simp [UInt64.toNat_mul, hlen]; omega)]; simp [UInt64.toNat_mul, hlen]; omega
+      rw [uadd (by simp [UInt64.toNat_mul]; omega)]; simp [UInt64.toNat_mul]; omega
     simp only [bget_wd, i5, i8]; rw [P.2.1, P.2.2.2.2]
     simp only [lim]
     rw [ub, u32 he.1 hB, u32 hd hB]
@@ -264,7 +264,7 @@ theorem l11_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l11 h
   unfold l11
   simp only [p0, p2, p5, p6]
   rw [show (0 : UInt64) = (0 : Nat).toUInt64 from rfl] at q0
-  simp only [q0, qd, b1, b2, l1', l2', l3', r1, bv]
+  simp only [qd, b1, b2, l1', l3', r1, bv]
   by_cases a : s.pk = 1 <;> by_cases b : s.depth = 0 <;> simp [a, b] <;> (try subst b) <;> (repeat' split) <;> simp_all <;> omega
 
 /-- the top position's slots, addressed from the count -/
@@ -287,7 +287,7 @@ theorem top_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) {d k c 
   · rw [bget_wd]; erw [i7]; exact P.2.2.2.1
   · rw [bget_wd]; erw [i8, hp]; exact P.2.2.2.2
 
-theorem sp_ne0 {h : Buf} {s : St} {B : Nat} (Bd : Bnd s B) {e : Pos} {r : List Pos} (hp : s.ps = e :: r) :
+theorem sp_ne0 {s : St} {B : Nat} (Bd : Bnd s B) {e : Pos} {r : List Pos} (hp : s.ps = e :: r) :
     (s.ps.length.toUInt64 == 0) = false := by
   have := Bd.len; have := Bd.B32; rw [ub, u64_of _ (by omega), hp]; simp
 
@@ -309,7 +309,7 @@ theorem l12_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l12 h
     | cons e r =>
       obtain ⟨d, k, c⟩ := e
       obtain ⟨t5, t6, t7, -⟩ := top_eq E Bd hp
-      have z := sp_ne0 (h := h) Bd hp
+      have z := sp_ne0 Bd hp
       rw [hp] at t5 t6 t7 z
       have he := Bd.ps (d, k, c) (by rw [hp]; simp)
       simp only at he
@@ -457,7 +457,7 @@ theorem l7_eq : ∀ (n : Nat) (h : Buf) (s : St) (B d : Nat), Enc h s → Bnd s 
         obtain ⟨e1, k, c⟩ := e
         obtain ⟨t5, -, -, -⟩ := top_eq E Bd hp
         have he := Bd.ps (e1, k, c) (by rw [hp]; simp); simp only at he
-        rw [← hp, sp_ne0 (h := h) Bd hp, t5]
+        rw [← hp, sp_ne0 Bd hp, t5]
         simp only [Bool.false_eq_true, ite_false]
         have q : (e1.toUInt64 < d.toUInt64) ↔ (e1 < d) := nlt (by omega) (by omega)
         by_cases lt : e1 < d
@@ -493,7 +493,7 @@ theorem l8_eq : ∀ (n : Nat) (h : Buf) (t : List Pos) (B d : Nat), EncP h t →
         have sl : (r.length + 1).toUInt64.toNat = r.length + 1 := u64_of _ (by omega)
         have z : ((r.length + 1).toUInt64 == 0) = false := by rw [ub, sl]; simp
         have ix : ∀ a : Nat, a < 9 → (a.toUInt64 + 4 * (r.length + 1).toUInt64).toNat = a + 4 + 4 * r.length := by
-          intro a ha; rw [uadd (by simp [UInt64.toNat_mul, sl]; omega)]; simp [UInt64.toNat_mul, sl]; omega
+          intro a ha; rw [uadd (by simp [UInt64.toNat_mul]; omega)]; simp [UInt64.toNat_mul]; omega
         have i5 := ix 5 (by omega); have i6 := ix 6 (by omega)
         simp only [Nat.toUInt64] at i5 i6
         have g5 : bget h (5 + 4 * (r.length + 1).toUInt64) = e1.toUInt64 := by rw [bget_wd]; erw [i5]; exact P.2.1

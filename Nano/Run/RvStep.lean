@@ -39,7 +39,7 @@ theorem g40_bytes (c : List UInt8) (ws : List UInt64) (hl : ws.length < 2 ^ 64) 
       -- Lean 4.34.1: `ite_eq_left` misses (the `Decidable` instance differs), so `simp only`
       simp only [this, ↓reduceIte]
       rw [e1, g40_bytes c ws hl n (i + 1) _ (by omega) (by omega), hi]
-      simp [put, le4, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+      simp [put, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
       rw [List.drop_eq_getElem_cons h, List.flatMap_cons]; rfl
     · have : ¬ UInt64.ofNat i < ws.length.toUInt64 := by
         rw [UInt64.lt_iff_toNat_lt, hi]; simp; omega

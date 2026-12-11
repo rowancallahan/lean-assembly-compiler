@@ -32,7 +32,7 @@ theorem u_sd (p j : Nat) :
 
 def epiTail (p q : Nat) : List J := [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : Int)), .addi 8 15 0, .jalr 0 14]
 
-theorem u_sd' (p j : Nat) (hp : p < 251) (hj : j < 251) :
+theorem u_sd' (p j : Nat) :
     (UInt64.ofNat p <<< 3) + g_16 - ((UInt64.ofNat j + 1) <<< 3) = iu (8 * (p : Int) + 16 - 8 * ((j : Int) + 1)) := by
   have := u_sd p j
   simpa [Nat.toUInt64, UInt64.ofNat_add] using this
@@ -53,7 +53,7 @@ theorem g29_exact (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ (n j : Nat) (o
       rw [e, g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
       rw [show q - j = (q - (j + 1)) + 1 by omega]
       simp [copyR, copyJ, encG, bpush, u_ld q j hlt]
-      rw [u_sd' p j hp (by omega)]
+      rw [u_sd' p j]
     · have : j = q := by omega
       subst this
       simp [g29, copyR, epiTail, encG, bpush, g10, g2]

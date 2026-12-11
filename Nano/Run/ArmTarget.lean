@@ -91,7 +91,7 @@ theorem mid_of_rel {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProb
     pm := h.inv }
 
 theorem rel_of_mid {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St}
-    (hl : (armTarget M X W).lay K C) (h : Mid X W K C s0 p 0 s) : (armTarget M X W).Rel K C s0 p s :=
+    (h : Mid X W K C s0 p 0 s) : (armTarget M X W).Rel K C s0 p s :=
   ⟨h.cfg, by show (M.observe s).programCounter = _; rw [h.pc]; simp only [JTarget.addr, armTarget]; congr 1, h.code, h.x0, h.bb, h.ww, h.x, h.keep, h.w, h.bw, h.fr,
     h.pm⟩
 
@@ -795,7 +795,7 @@ theorem ObsRel.store1 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {
 /-- an 8-byte store to the work cell `a` with J's new value -/
 theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}
     (hM : Mid X W K C s0 (pc, st) k s) (hL : JTarget.LayOK M (16 * C.length) K) (hR : M.ramEnd ≤ 2 ^ 32)
-    (hpcl : pc < C.length) (hk : k < 4) {a : Nat} (ha : wok K a) {v : UInt64}
+    (hpcl : pc < C.length) {a : Nat} (ha : wok K a) {v : UInt64}
     (hg : GoesK M X W s (store8 (M.observe s) a v)) :
     ∃ s', Runs M s s' ∧ Mid X W K C s0 (pc, { st with m := CallProbe.upd st.m a v }) (k + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
@@ -821,7 +821,7 @@ theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : C
 /-- a byte store to a `sok` byte `a` (a work cell's byte or an output byte) with J's new memory -/
 theorem mid_store1 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}
     (hM : Mid X W K C s0 (pc, st) k s) (hL : JTarget.LayOK M (16 * C.length) K) (hR : M.ramEnd ≤ 2 ^ 32)
-    (hpcl : pc < C.length) (hk : k < 4) {a : Nat} (ha : sok K a) {v : UInt64}
+    (hpcl : pc < C.length) {a : Nat} (ha : sok K a) {v : UInt64}
     (hg : GoesK M X W s (store1 (M.observe s) a v)) :
     ∃ s', Runs M s s' ∧ Mid X W K C s0 (pc, { st with m := CallProbe.sbm st.m a v }) (k + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
@@ -1003,7 +1003,7 @@ theorem blk_sd (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc :
     have g := S.str s1 _ n f M1.cfg (mid_pcok M1 hB hpcl (by omega)) (mid_fx M1 hB hpcl (by omega)) (opR_lt hr2) hn hf8 hf (by omega) (by omega) (by omega) (by omega)
       (fun k' hk' => by rw [hea]; exact W_wok M1 hwk hk') w
     rw [hea, hv] at g
-    obtain ⟨s2, r2', M2⟩ := mid_store8 M1 hL hR hpcl hk hwk g
+    obtain ⟨s2, r2', M2⟩ := mid_store8 M1 hL hR hpcl hwk g
     obtain ⟨s3, r3, M3⟩ := run_pads S hC hB hpcl (4 - (k + 1)) (k + 1) s2 (by omega) M2 e2
     exact ⟨s3, Runs.trans r2' r3, M3⟩
   have xr := hM.x r1 (by omega) (mapped_lt hr1)
@@ -1066,7 +1066,7 @@ theorem blk_sb (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc :
     have g := S.strb s1 _ n f M1.cfg (mid_pcok M1 hB hpcl (by omega)) (mid_fx M1 hB hpcl (by omega)) (opR_lt hr2) hn hf (by omega) (by omega) (by omega)
       (by rw [hea]; exact W_sok M1 hwk) w
     rw [hea, hv] at g
-    obtain ⟨s2, r2', M2⟩ := mid_store1 M1 hL hR hpcl hk hwk g
+    obtain ⟨s2, r2', M2⟩ := mid_store1 M1 hL hR hpcl hwk g
     obtain ⟨s3, r3, M3⟩ := run_pads S hC hB hpcl (4 - (k + 1)) (k + 1) s2 (by omega) M2 e2
     exact ⟨s3, Runs.trans r2' r3, M3⟩
   have xr := hM.x r1 (by omega) (mapped_lt hr1)
@@ -1129,7 +1129,7 @@ theorem arm_at (S : A64Sem M X W) {j : J}
   intro K C s0 pc st s b hl hR hc hS hs
   have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega
   obtain ⟨s', r, m⟩ := h (mid_of_rel hl hR) hc hB (List.getElem?_eq_some_iff.1 hc).1 hl.1 (progOK_at hl.2 hc) hS hs
-  exact ⟨s', r, rel_of_mid hl m⟩
+  exact ⟨s', r, rel_of_mid m⟩
 
 set_option hygiene false in
 /-- `jcase`, and `hok : armOK … j = true` reduced to `j`'s clause -/
@@ -1286,7 +1286,7 @@ theorem armLaws (S : A64Sem M X W) : (armTarget M X W).Laws where
     have hok := progOK_at hl.2 hC
     simp only [armOK, imm12, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨s', r, m⟩ := blk_addi S (mid_of_rel hl hR) hC hB hpcl hok.1.2 hok.1.1 h3 h4
-    exact ⟨s', r, rel_of_mid hl m⟩
+    exact ⟨s', r, rel_of_mid m⟩
   ret_ok := by
     intro K C s0 pc st s hl hR hC h4
     have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega

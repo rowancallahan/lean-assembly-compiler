@@ -19,7 +19,7 @@ theorem push_oom_srun {K : LayW} {C : List J} {pc tgt : Nat} {r : Nat} {s : St}
   simp at h0 h1 h2
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
-  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp [UInt64.toNat_ofNat]; omega
+  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
   have c2 : ¬ (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
   · simp [CallProbe.run] at hc; subst hc; simp [SafeX, h0]; omega
@@ -60,7 +60,7 @@ theorem constRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St →
     have e31 : s1.x 31 = s.x 31 := by rw [hx1]; exact upd_other _ _ (by decide)
     have e30 : s1.x 30 = s.x 30 := by rw [hx1]; exact upd_other _ _ (by decide)
     have r2 := push_oom_srun (K := KL) (s := s1) hP (by rw [e31]; exact h16) (by rw [e31, e30]; exact hh) h1 hC18 hl
-    refine ⟨_, (hr1.trans r2), hm1, ?_, ?_, ?_, hb1, ?_⟩ <;> simp only [upd_ne, hx1] <;> simp [upd, hx0])
+    refine ⟨_, (hr1.trans r2), hm1, ?_, ?_, ?_, hb1, ?_⟩ <;> simp only [hx1] <;> simp [upd, hx0])
 
 theorem lenRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → Prop} {R : Nat → Prop} {c29 : UInt64}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C pc (lenT 1 pc)) (h1 : 1 < C.length)
@@ -257,7 +257,7 @@ theorem bnew_oom_srun {L : LayW} {C : List J} {pc tgt κ : Nat} (s : St) (hC : A
 
 theorem bnewRoom {KL : LayW} {C : List J} {pc κ p nl hb E0 : Nat} {Inv G : St → Prop} {R : Nat → Prop}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C pc (bnewT 1 pc κ)) (hκ : κ < 2 ^ 40)
-    (he : E0 < 2 ^ 62) (h1 : 1 < C.length) (hC18 : C.length < 2 ^ 18) (hl : pc + (bnewT 1 pc κ).length ≤ C.length) :
+    (h1 : 1 < C.length) (hC18 : C.length < 2 ^ 18) (hl : pc + (bnewT 1 pc κ).length ≤ C.length) :
     CapW .room 1 KL C pc p nl Inv G hb E0 R (oneF (bnewF κ)) where
   stable := fun _ _ _ _ _ => rfl
   cap := fun s env H I0 z0 F0 O0 R0 L0 A0 hS => by
@@ -352,7 +352,7 @@ theorem pro_oom_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C
     · simp [CallProbe.run] at hc; subst hc; simp [SafeX, b0]; have := (s2.x 31).toNat_lt; omega
     · simp [CallProbe.run, CallProbe.step, b0, CallProbe.wr, e0] at hc; subst hc; simp [SafeX, b1]
       simp only [upd, show (31:Nat) ≠ 8 by decide, ite_false]; rw [z31]; omega
-    · simp [CallProbe.run, CallProbe.step, b0, b1, CallProbe.wr, e0, e3] at hc; subst hc; simp [SafeX, b2]
+    · simp [CallProbe.run, CallProbe.step, b0, b1, CallProbe.wr, e0] at hc; subst hc; simp [SafeX, b2]
     · rw [run3] at hc; simp at hc; subst hc; simp [SafeX, b3']; omega)
   refine ⟨s4, r1.trans (r2.trans ss), ?_, ?_, ?_, ?_, fun a ha => zm a (by omega) (by omega)⟩
   · simp [s4, s3, upd, zx]
