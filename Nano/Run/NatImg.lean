@@ -38,6 +38,8 @@ inductive NTm where
   | cj (c : NCmp) (a b : Nat) (off : Int)
   /-- `bgeu a b off` ↔ `subs x16, xa, xb; b.hs target` (RD, BGET, BSET, start code) -/
   | bgeu (a b : Nat) (off : Int)
+  /-- `blt a b off` (signed) ↔ `subs x16, xa, xb; b.lt target` (the signed IF head; its `jal` is the next atom) -/
+  | blt (a b : Nat) (off : Int)
   /-- `beq r 0 2; jal 0 off` ↔ `cbnz xr, target` (LOOP head) -/
   | lpz (r : Nat) (off : Int)
   /-- `bne r 0 off` ↔ `cbnz xr, target` -/
@@ -76,6 +78,7 @@ def j : NTm → List J
   | .ldp a b n sw => if sw then [.ld b n 8, .ld a n 0] else [.ld a n 0, .ld b n 8]
   | .cj c a b off => [match c with | .geu => .bgeu a b 2 | .ltu => .bltu a b 2 | .eq => .beq a b 2, .jal 0 off]
   | .bgeu a b off => [.bgeu a b off]
+  | .blt a b off => [.blt a b off]
   | .lpz r off => [.beq r 0 2, .jal 0 off]
   | .bnez r off => [.bne r 0 off]
   | .beqz r off => [.beq r 0 off]
@@ -96,6 +99,7 @@ def jt (q : Nat) (off : Int) : Nat := ((q : Int) + off).toNat
 def tg (q : Nat) : NTm → List Nat
   | .cj _ _ _ off => [jt q (1 + off)]
   | .bgeu _ _ off => [jt q off]
+  | .blt _ _ off => [jt q off]
   | .lpz _ off => [jt q (1 + off)]
   | .bnez _ off => [jt q off]
   | .beqz _ off => [jt q off]
@@ -141,6 +145,7 @@ def a (π : Nat → Nat) (q h : Nat) : NTm → List Nat
   | .ldp x y n _ => [ArmEnc.ldp (armReg x) (armReg y) (armReg n)]
   | .cj c x y off => [ArmEnc.subsR (armReg x) (armReg y), ArmEnc.bc (cjC c) ((π (jt q (1 + off)) : Int) - ((h : Int) + 1))]
   | .bgeu x y off => [ArmEnc.subsR (armReg x) (armReg y), ArmEnc.bc 2 ((π (jt q off) : Int) - ((h : Int) + 1))]
+  | .blt x y off => [ArmEnc.subsR (armReg x) (armReg y), ArmEnc.bc 11 ((π (jt q off) : Int) - ((h : Int) + 1))]
   | .lpz r off => [ArmEnc.cbnz (armReg r) ((π (jt q (1 + off)) : Int) - (h : Int))]
   | .bnez r off => [ArmEnc.cbnz (armReg r) ((π (jt q off) : Int) - (h : Int))]
   | .beqz r off => [ArmEnc.cbz (armReg r) ((π (jt q off) : Int) - (h : Int))]
@@ -174,6 +179,7 @@ def ok : NTm → Bool
   | .ldp x y n _ => mr x && mr y && mr n && decide (x ≠ y ∧ x ≠ n ∧ y ≠ n)
   | .cj _ x y _ => mr x && mr y
   | .bgeu x y _ => mr x && mr y
+  | .blt x y _ => mr x && mr y
   | .lpz r _ => mr r
   | .bnez r _ => mr r
   | .beqz r _ => mr r
@@ -197,6 +203,7 @@ def reads (r : Nat) : NTm → Bool
   | .ldp _ _ n _ => n == r
   | .cj _ x y _ => x == r || y == r
   | .bgeu x y _ => x == r || y == r
+  | .blt x y _ => x == r || y == r
   | .lpz x _ => x == r
   | .bnez x _ => x == r
   | .beqz x _ => x == r

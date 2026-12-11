@@ -268,15 +268,19 @@ private theorem bLdp (t u n : Nat) (ht : t < 32) (hu : u < 32) (hn : n < 32) :
     e50 2839543808 t.toUInt64 n.toUInt64 u.toUInt64 = (ldp t u n).toUInt64 :=
   jArmBits.l4_e50 2839543808 t n u (by omega) (by omega) ht hn (by omega)
 
-/-! ## 12: `bgeu` -/
+/-! ## 12, 23: `bgeu`, `blt` (one template; N = code, CT = J constructor and atom, MG/BC = the `b.cond` word and
+condition: HS 2, LT 11) -/
 
-theorem stepAt_12 : StepAt 12 := by
+enum_lemmas N CT MG BC over [
+    (12, bgeu, 1409286146, 2),
+    (23, blt, 1409286155, 11)] in
+theorem stepAt_N : StepAt N := by
   intro Cj hJ hl q hq hc he
   obtain ⟨j0, hd, ok0, A0, B0, C0, -⟩ := bSu0 hJ hl q hq
   rw [hd] at hc ⊢
   generalize Cj.drop (q + 1) = r at hc ⊢
   cases j0 with
-  | bgeu x y off =>
+  | CT x y off =>
     obtain ⟨⟨hx, hy, ho⟩, -⟩ := ok0
     have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
     have b0 : e22 (Cj.map encG) q.toUInt64 = y.toUInt64 := B0
@@ -285,10 +289,10 @@ theorem stepAt_12 : StepAt 12 := by
     rw [a0, b0, bE39 x hx, bE39 y hy] at he'
     obtain ⟨mx, my⟩ := bMul2 he'
     obtain ⟨t1, t2⟩ := bE66 q off (by omega) (by omega) (by omega)
-    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 12 = (NTm.jt q off).toUInt64 := by
+    have hE : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 N = (NTm.jt q off).toUInt64 := by
       show e66 (q.toUInt64 + e23 (Cj.map encG) q.toUInt64) = _
       rw [c0]; exact t1
-    refine ⟨.bgeu x y off, rfl, rfl, ?_, rfl, rfl, (by show 2 ≤ 4; omega), rfl, ?_, ?_⟩
+    refine ⟨.CT x y off, rfl, rfl, ?_, rfl, rfl, (by show 2 ≤ 4; omega), rfl, ?_, ?_⟩
     · show (NTm.mr x && NTm.mr y) = true
       rw [mx, my]; rfl
     · intro p hp
@@ -296,12 +300,12 @@ theorem stepAt_12 : StepAt 12 := by
       subst hp'
       exact ⟨t2, hE⟩
     · intro z o
-      have w2 : e53 1409286146 (e59 z (NTm.jt q off).toUInt64 - (bsize o + 1))
-          = (bc 2 ((zpi z (NTm.jt q off) : Int) - ((o.length : Int) + 1))).toUInt64 := bBc 2 (by omega) _ o
+      have w2 : e53 MG (e59 z (NTm.jt q off).toUInt64 - (bsize o + 1))
+          = (bc BC ((zpi z (NTm.jt q off) : Int) - ((o.length : Int) + 1))).toUInt64 := bBc BC (by omega) _ o
       show bpush (bpush o (e51 3942645760 16 (e42 (e21 (Cj.map encG) q.toUInt64)) (e42 (e22 (Cj.map encG) q.toUInt64))))
-          (e53 1409286146 (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 12) - (bsize o + 1)))
+          (e53 MG (e59 z (e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 N) - (bsize o + 1)))
         = o ++ [(subsR (armReg x) (armReg y)).toUInt64,
-            (bc 2 ((zpi z (NTm.jt q off) : Int) - ((o.length : Int) + 1))).toUInt64]
+            (bc BC ((zpi z (NTm.jt q off) : Int) - ((o.length : Int) + 1))).toUInt64]
       rw [a0, b0, bReg mx, bReg my, hE, bSubs _ _ (ArmRA.armReg_lt x) (ArmRA.armReg_lt y), w2, bp2]
   | _ => bNo hc
 

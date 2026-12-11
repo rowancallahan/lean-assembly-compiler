@@ -19,8 +19,8 @@ How the per-machine theorems are built (affects trust):
   ArmDMWritable compileNano` (Arm/apc/Blocks/ArmDMRelease.lean), applied in Main/JointCloseDM.lean (`nano_theorem_dm`).
   `compileNano` is the native route: Gen's J words translated by the nano program `e64` (Nano/Codegen/JArm.lean), proved
   generically over the step interface `A64SemN` (Nano/Main/NativeRelease.lean `C_correct_native_release`).
-  Known limit (by reading Nano/Run/NatEnc.lean, not by a run): the native translator rejects a J program that
-  contains `blt` (signed `<`), so `compileNano` returns `none` for it and the ARM headline says nothing about it.
+  `blt` (signed `<`) is accepted since keep_round1_armblt (Testing/notes/ARM_BLT.md); before, `compileNano` was `none`
+  for a J program containing it.
   The loader contract restricts the theorem to start states where the code is mapped executable and the
   input/output/work blocks readable+writable (`Spec/ARM/DeepMind.lean`, `Spec/Loader.lean`).
 - **ARM (DeepMind), the older rv2arm route.** `C_correct_armDM` (Arm/apc/Blocks/ArmDMTop.lean): C's RISC-V words
