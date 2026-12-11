@@ -9,8 +9,9 @@
 #                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
 #                here only with ARM=1
 #                RISC-V (ROOT=1, needs ../deps/sail-riscv-lean-435): root `lake build JointCloseRV`, the headline
-#                JointCloseRV.nano_theorem_rv (Joint.nano_theorem on riscv with compileC, H := C_correctLO): the 3
-#                standard axioms, leanchecker --fresh JointCloseRV
+#                JointCloseRV.nano_theorem_rv (Joint.nano_theorem on riscv with compileC, H := C_correctLO): axioms =
+#                the pinned list of C_correctLO in review_axioms.txt (the 3 standard + the Sail RV model's own 74;
+#                the joint theorem adds none), leanchecker --fresh JointCloseRV
 #                x86 (opt-in, X86=1, x86-64 Linux host with ../deps/kraken): Main/lakefile-x86.toml builds the Kraken-bound
 #                x86 back end (X86K), objdump differential check of the proposed decoder, M1 native run, and
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
@@ -140,10 +141,16 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
   lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
   printf 'import JointCloseRV\n#print axioms JointCloseRV.nano_theorem_rv\n' > "$W/AxRV.lean"
-  lake env lean "$W/AxRV.lean" | tr -d '\n' | tee "$W/axrv.txt"; echo
-  grep -q "nano_theorem_rv' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axrv.txt"
+  # NOT the 3 standard axioms alone: the statement is about `riscv`, and the Sail RV model declares 74 axioms of its own
+  # (float primitives, reservations, platform hooks). The check: exactly the pinned list of NanoMain.C_correctLO
+  # (Testing/scripts/review_axioms.txt = the standard 3 + the model's), i.e. the joint theorem adds none.
+  lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "nano_theorem_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv.txt"
+  grep "^'NanoMain.C_correctLO' depends on axioms" Testing/scripts/review_axioms.txt | grep -o "\[[^]]*\]" > "$W/axrv.pin"
+  [ -s "$W/axrv.txt" ] && [ -s "$W/axrv.pin" ]
+  cmp "$W/axrv.txt" "$W/axrv.pin"
+  for a in propext Classical.choice Quot.sound; do grep -q "[[ ]$a[],]" "$W/axrv.txt"; done
   lake env leanchecker --fresh JointCloseRV
-  echo "nano_theorem_rv: axioms $STD; leanchecker --fresh JointCloseRV: exit 0"
+  echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker --fresh JointCloseRV: exit 0"
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }

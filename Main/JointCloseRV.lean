@@ -1,6 +1,9 @@
 /- JointCloseRV: `Joint.nano_theorem` on the Sail RISC-V machine (`Proven.Top.riscv`, Spec/RiscvMachine.lean) with the
 compiler `NanoMain.compileC` and `H := NanoMain.C_correctLO` (Nano/Main/RvTop.lean). Built only by the ROOT package
-(lakefile.toml, lib JointRV: it needs the Sail RV model, ../deps/sail-riscv-lean-435), not by Main/lakefile*.toml. -/
+(lakefile.toml, lib JointRV: it needs the Sail RV model, ../deps/sail-riscv-lean-435), not by Main/lakefile*.toml.
+AXIOMS: not the 3 standard ones alone. `riscv` is the Sail model, which declares axioms of its own (float primitives,
+reservations, platform hooks); `nano_theorem_rv` depends on exactly the axioms of `C_correctLO`
+(Testing/scripts/review_axioms.txt), checked by main_checks.sh step `rv`. -/
 import Joint
 import Nano.Main.RvTop
 
