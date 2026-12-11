@@ -9,7 +9,7 @@ Comments and markdown only: no Lean code, statement, name or script logic change
   header line (`Arm/apc/Apc/Flags.lean`, `Testing/x86/X86K/M1.lean`, `KProbe.lean`); every other edited `.lean` file
   keeps its line count, so cited line numbers stay valid.
 - `Testing/scripts/generated.py --check`: 222 inputs/outputs as recorded (no generated file or generator input touched).
-- `cd Main && lake build Joint JointLean` on Lean 4.35.0-rc3: BUILD_RESULT.
+- `cd Main && lake build Joint JointLean` on Lean 4.35.0-rc3: "Build completed successfully (976 jobs)", 0 errors (run after the last `.lean` edit).
 - Not run: root build (needs the Sail RV model), ARM and x86 builds (need DeepMind / Kraken checkouts), bridge standalone
   build, `main_checks.sh`. Comment-only edits under `Arm/`, `Testing/x86/`, `Nano/Base/Riscv`, `Nano/Run` (target files),
   `Nano/SelfHost`, `Nano/Tests` and most of `Nano/Parser` are outside the `Joint` closure and were NOT compiled here.
