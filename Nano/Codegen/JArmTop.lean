@@ -2,6 +2,7 @@
 `e64` (JArm.lean) → bytes.  Proved: `C_correct_nano` (Nano/Main/NativeNano.lean); release theorem in Arm/apc/Blocks. -/
 import Nano.Codegen.Gen
 import Nano.Codegen.JArm
+set_option linter.unusedVariables false
 namespace C
 
 /-- Gen's RISC-V words for the AST x (`g42` without the byte output), EMPTY on reject -/

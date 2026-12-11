@@ -14,6 +14,7 @@ The walk is a stack machine over the pre-order AST.  Buffers:
 `v`: value entries (OwnSpec: plain kind 0/1, or `k + 4 (s + 1)` for a LOCAL word of slot s of kind k);
 `t`: def table: t[d] = offset of [npw, nres, unused flags (inference only), param kinds, result kinds] (data from 4096). -/
 import Nano.Main.Chain
+set_option linter.unusedVariables false
 namespace C
 
 /-- set word j (j ≤ size) -/

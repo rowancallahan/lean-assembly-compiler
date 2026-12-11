@@ -13,6 +13,7 @@ positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` com
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
 has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one. -/
 import Nano.Main.Chain
+set_option linter.unusedVariables false
 namespace C
 
 def t1 : Nat → Buf → UInt64 → UInt64

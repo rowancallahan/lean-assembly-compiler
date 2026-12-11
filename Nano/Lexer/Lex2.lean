@@ -8,6 +8,7 @@ Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX
 96 `@[` (Lean's attribute grammar, names inline/reducible (s16), to the `]`: s14; s40: at most one `reducible`); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
 module doc: s24 (a command; s25 the scope words). Tags 39-47: len' rd len put bnew bsize bget bset bpush (= IR prim id + 38). -/
 import Nano.Main.Chain
+set_option linter.unusedVariables false
 namespace C
 
 def s0 (c : UInt64) : UInt64 :=

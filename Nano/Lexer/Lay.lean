@@ -6,6 +6,7 @@ State Buf `h`: 0 column, 1 at a line start, 2 previous token kind (1: an identif
 6 paren depth, 7 ok, 8 number of saved positions; position e at 9 + 4 e: depth, kind (0 match before its first
 `|`, 1 match at its first `|`, 2 let), column, 1 + rightmost column saved at its depth up to it (`LaySpec.lim`). -/
 import Nano.Lexer.Lex2
+set_option linter.unusedVariables false
 namespace C
 
 -- the column width of a byte (0: a UTF-8 continuation byte)

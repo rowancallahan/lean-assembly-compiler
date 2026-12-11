@@ -5,6 +5,7 @@ v136 loop states) fails, so every
 width and slot is exact in 64 bits (ParSpec mirrors it as nslots < 2^20 per def).  Entry: `y13` (fragments: no main required) and `y16` (whole program, last def `m`).
 Adapters: Lex2 tags (`,` 15 `×` 16 `→` 17 `|` 18 `=>` 19, Nat 35 Buf 36 List 37 UInt8 38, prims 39..47 = prim id + 38). -/
 import Nano.Main.Chain
+set_option linter.unusedVariables false
 namespace C
 
 def y5 : Nat → Buf → Buf

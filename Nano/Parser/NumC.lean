@@ -14,6 +14,7 @@ def passes, else the EMPTY Buf.  Per def (`u48`):
   `spineLet` is `u14`, `leaves` is `u13`, `shapeOk` is `u33` (all with explicit position stacks); `u12` skips nodes.
 * the classes: `u56` runs the rounds of `marked` (a slot's word = the round that marked it), `u58` checks the groups. -/
 import Nano.Codegen.Gen
+set_option linter.unusedVariables false
 namespace C
 
 -- set word j (j ≤ size)
