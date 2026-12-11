@@ -8,13 +8,6 @@ import Nano.Run.Call
 namespace Templates
 open CallProbe
 
-structure PV (C : List J) (pc len n : Nat) (V : St → UInt64) : Prop where
-  run : ∀ s : St, (s.x 30).toNat + 8 * n ≤ (s.x 31).toNat → (s.x 31).toNat < 2 ^ 62 →
-    ∃ s', Star C (pc, s) (pc + len, s') ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 ∧
-      s'.m ((s.x 31).toNat - 8) = V s ∧ s'.x 8 = s.x 8 ∧ s'.x 30 = s.x 30 ∧
-      ∀ a, (s.x 31).toNat ≤ a → s'.m a = s.m a
-  stable : ∀ s s' : St, s'.x 8 = s.x 8 → (∀ a, (s.x 31).toNat ≤ a → s'.m a = s.m a) → V s' = V s
-
 theorem At.sub {C pos l} (h : At C pos l) {i} (hi : i < l.length) {x} (hx : l[i]? = some x) : C[pos + i]? = some x := by
   rw [h.at i hi, hx]
 
@@ -47,18 +40,6 @@ theorem slotAddr_inj {p nl S0 k k'} (h : 8 * (nl - p) ≤ S0) (hk : k < nl) (hk'
 
 theorem slotAddr_lt {p nl S0 k} (h : 8 * (nl - p) ≤ S0) (hk : k < nl) : slotAddr p S0 k < S0 + 8 * p + 16 := by
   unfold slotAddr slotOff; split <;> omega
-
-/-- the ENVIRONMENT contract: the fragment pushes `V env`, where `V` reads only the slots in `R`; it may write the frame
-slots in `W` (its own lets) and nothing else at or above t6; s0 and t5 are kept; x0 = 0 and the invariant `Inv` (the
-input / heap / input-register facts a leaf's value depends on) are kept -/
-structure EV (C : List J) (pc len n p nl : Nat) (Inv : St → Prop) (R W : Nat → Prop) (V : (Nat → UInt64) → UInt64) : Prop where
-  run : ∀ (s : St) (env : Nat → UInt64), Inv s → s.x 0 = 0 → Frame p nl s env → FrameOK p nl s →
-    (s.x 30).toNat + 8 * n ≤ (s.x 31).toNat →
-    ∃ s' env', Star C (pc, s) (pc + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 ∧
-      s'.m ((s.x 31).toNat - 8) = V env ∧ s'.x 8 = s.x 8 ∧ s'.x 30 = s.x 30 ∧
-      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧
-      ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a
-  stable : ∀ env env', (∀ k, R k → env k = env' k) → V env = V env'
 
 /-- pop the top word into slot k (`g26`, w = 1) -/
 def popSlot (p k : Nat) : List J := [.ld 5 31 0, .addi 31 31 8, .sd 5 8 (slotOff p k)]
@@ -129,18 +110,6 @@ theorem popN_run {C : List J} {p k0 : Nat} : ∀ (w pc : Nat) (s : St), At C pc 
       rw [mo' a (fun j hj => ha j (by omega)), m1, if_neg (ha w (by omega))]
 
 /-! ## multi-word values (PAIR, LET of width w, CONTINUE's state) -/
-
-/-- the w-word ENVIRONMENT contract: pushes `V env` (length w; component i at old t6 − 8(i+1)) -/
-structure EVw (C : List J) (pc len n p nl : Nat) (Inv : St → Prop) (R W : Nat → Prop) (w : Nat)
-    (V : (Nat → UInt64) → List UInt64) : Prop where
-  vlen : ∀ env, (V env).length = w
-  run : ∀ (s : St) (env : Nat → UInt64), Inv s → s.x 0 = 0 → Frame p nl s env → FrameOK p nl s →
-    (s.x 30).toNat + 8 * n ≤ (s.x 31).toNat →
-    ∃ s' env', Star C (pc, s) (pc + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 * w ∧
-      (∀ i, i < w → s'.m ((s.x 31).toNat - 8 * (i + 1)) = (V env).getD i 0) ∧ s'.x 8 = s.x 8 ∧ s'.x 30 = s.x 30 ∧
-      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧
-      ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a
-  stable : ∀ env env', (∀ k, R k → env k = env' k) → V env = V env'
 
 theorem getD_app_l (a b : List UInt64) (i : Nat) (h : i < a.length) : (a ++ b).getD i 0 = a.getD i 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h]

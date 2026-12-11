@@ -187,6 +187,8 @@ def push (r : Nat) (oom : Int) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .ja
 
 theorem upd_same {α} (f : Nat → α) (k v) : upd f k v k = v := by simp [upd]
 theorem upd_other {α} (f : Nat → α) {k i} (v : α) (h : i ≠ k) : upd f k v i = f i := by simp [upd, h]
+theorem upd2 {α} (f : Nat → α) (k : Nat) (a b : α) : upd (upd f k a) k b = upd f k b := by
+  funext i; by_cases h : i = k <;> simp [upd, h]
 
 /-- deterministic runs: `run C k a = some b` gives `Star C a b` -/
 def run (C : List J) : Nat → Nat × St → Option (Nat × St)

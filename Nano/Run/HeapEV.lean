@@ -35,15 +35,6 @@ def InvOKH (hb p : Nat) (Inv : St → Prop) : Prop :=
   ∀ s s' : St, Inv s → s'.x 8 = s.x 8 → s'.x 28 = s.x 28 → s'.x 29 = s.x 29 → s'.b = s.b → s'.ly = s.ly →
     (∀ a, ¬ (hb ≤ a ∧ a < (s.x 8).toNat + 8 * p + 16) → s'.m a = s.m a) → Inv s'
 
-/-- the closing fragment of a one-operand step (rewrites the top word in place) -/
-def Fin1 (C : List J) (q lu : Nat) (Inv : St → Prop) (hb : Nat)
-    (F : UInt64 → Nat → Hp → Option (UInt64 × Hp)) : Prop :=
-  ∀ (s1 : St) (H1 : Hp) (v : UInt64) (H2 : Hp), Inv s1 → s1.x 0 = 0 → HRel hb s1 H1 →
-    F (s1.m (s1.x 31).toNat) (s1.x 31).toNat H1 = some (v, H2) →
-    ∃ s3 : St, Star C (q, s1) (q + lu, s3) ∧ s3.x 31 = s1.x 31 ∧ s3.m (s1.x 31).toNat = v ∧
-      HRel hb s3 H2 ∧ (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → s3.x r = s1.x r) ∧
-      ∀ a, a ≠ (s1.x 31).toNat → ¬ (hb ≤ a ∧ a < H2.top) → s3.m a = s1.m a
-
 /-! ## the heap prims as closing fragments -/
 
 /-- a known heap cell -/
