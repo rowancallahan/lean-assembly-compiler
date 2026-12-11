@@ -21,7 +21,7 @@ theorem keep_dm {s s' : X86KState} (hc : s'.code = s.code) (hd : s'.core.data.dm
     Keep (M := x86K) X86Executable X86Writable s s' := keep_of hc (fun a h => by rw [hd]; exact h)
 
 theorem reg_obs (s : X86KState) {b : Nat} (hb : b < 16) : (x86K.observe s).register b = rg s.core.data b := by
-  rw [obs_rg, if_pos hb]
+  rw [obs_rg, ite_eq_left hb]
 
 theorem pc0 (s : X86KState) : s.core.pc = s.core.pc + Int64.ofNat ([] : List UInt8).length := by simp
 
@@ -74,7 +74,7 @@ theorem kAlu2 (s : X86KState) (p b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : 
   rw [reg_obs s hb, reg_obs s hc]
   refine obs_setU s s2 6 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 c hc, R1 k hk]
-  simp only [if_true]
+  simp only [ite_true]
   split
   · rfl
   · rfl
@@ -93,9 +93,9 @@ theorem kNegAdd (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16) (hbd : b
   refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_dm S.code S.dmem⟩
   rw [reg_obs s hb, reg_obs s hd]
   refine obs_setU s s2 6 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
-  rw [R2 k hk, R1 d hd, R1 b hb, R1 k hk, if_neg hbd]
+  rw [R2 k hk, R1 d hd, R1 b hb, R1 k hk, ite_eq_right hbd]
   split
-  · simp only [if_true, opX]; rw [UInt64.add_comm]; simp [UInt64.sub_eq_add_neg]
+  · simp only [ite_true, opX]; rw [UInt64.add_comm]; simp [UInt64.sub_eq_add_neg]
   · rfl
 
 theorem kMul2 (s : X86KState) (b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : d < 16)
@@ -148,7 +148,7 @@ theorem kShC (s : X86KState) (x b d : Nat) (hb : b < 16) (hd : d < 16) (hx : x =
   rw [reg_obs s hb, reg_obs s (show 1 < 16 by decide)]
   refine obs_setU s s2 6 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 1 (by decide), R1 k hk]
-  simp only [if_true]
+  simp only [ite_true]
   by_cases e : d = 1
   · subst e; by_cases e2 : k = 1 <;> simp [e2]
   · by_cases e2 : k = d <;> simp [e, Ne.symm e, e2]
@@ -163,8 +163,8 @@ theorem obs_jump (s s' : X86KState) (hc : s'.code = s.code) (hr : ∀ k < 16, rg
   · funext k
     show (if k < 16 then rg _ k else 0) = (if k < 16 then rg _ k else 0)
     by_cases hk : k < 16
-    · rw [if_pos hk, if_pos hk, hr k hk]
-    · rw [if_neg hk, if_neg hk]
+    · rw [ite_eq_left hk, ite_eq_left hk, hr k hk]
+    · rw [ite_eq_right hk, ite_eq_right hk]
   · funext a
     show (match s'.code a with | some b => some b | none => s'.core.data.dmem[a.toBitVec]?) =
       (match s.code a with | some b => some b | none => s.core.data.dmem[a.toBitVec]?)
@@ -258,8 +258,8 @@ theorem kJal (s : X86KState) (d : Nat) (f : UInt64) (hd : d < 16) (hB : BlockAt 
   · funext k
     show (if k < 16 then rg _ k else 0) = if k = d then _ else (if k < 16 then rg _ k else 0)
     by_cases hk : k < 16
-    · rw [if_pos hk, if_pos hk, d2, R1 k hk, obs_pc]
-    · rw [if_neg hk, if_neg hk, if_neg (by omega)]
+    · rw [ite_eq_left hk, ite_eq_left hk, d2, R1 k hk, obs_pc]
+    · rw [ite_eq_right hk, ite_eq_right hk, ite_eq_right (by omega)]
   · funext a
     show (match s2.code a with | some b => some b | none => s2.core.data.dmem[a.toBitVec]?) =
       (match s.code a with | some b => some b | none => s.core.data.dmem[a.toBitVec]?)

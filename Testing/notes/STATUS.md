@@ -69,7 +69,6 @@ Recount 2026-12-10 (keep_round1_fixdocs; `git ls-files '*.lean'`): 190,155 Lean 
 ARCHIVE.md: one row per removed piece, with the last commit that contains it (full sha) and a recovery command (owner: no git tags).
 
 ## Known open items
-- `Chain434` lib in lakefile.toml lists an out-of-date module set (SIMPLIFY_AUDIT 2.5).
 - Comments in hash-pinned files (Spec/, generator inputs such as Lex2/Par1/Own/Gen) still cite moved notes as
   `Testing/notes/X.md` (= `Testing/notes/archive/X.md`, DESIGN.md); elsewhere fixed (FIXDOCS.md lists what is left).
 - Open review findings: Testing/notes/review/ (code-level items; the merge gate does not run `spec_check.sh`).

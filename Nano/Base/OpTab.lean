@@ -2,9 +2,8 @@
 their column here instead of keeping their own `if op = 1 … else` chain (Testing/notes/TABLES.md: how to add an operator).
 
 Stage functions that are lookups into this table (names kept, so `simp [aluf]`-style proofs still unfold):
-  `CallProbe.aluf` (`alu`), `CallProbe.binR` (`lean`), `NanoMain.binop` (`lean`, `OpOk`), `ExprSpec.binX` and
-  `Bridge.Typed.binHead` (`lc`), `CallProbe.aluF` (`rv`), `SimW.ropOf` (`rop`), `ArmEnc.aluC` (`arm`), `JT.aluV`
-  (`armV`), `CallProbe.binG`/`binL`/`bin6` (`guard`).
+  `CallProbe.aluf` (`alu`), `CallProbe.binR` (`lean`), `NanoMain.binop` (`lean`, `OpOk`), `ExprSpec.binX` (`lc`),
+  `CallProbe.aluF` (`rv`), `SimW.ropOf` (`rop`), `ArmEnc.aluC` (`arm`), `JT.aluV` (`armV`), `CallProbe.binG`/`binL`/`bin6` (`guard`).
 `Sem` reads `lean` and `OpOk` (`binop`, Nano/Main/SemCore.lean): they are part of the meaning of the source language.
 The parser's `ParSpec.opInfo` is its own literal table, checked against `tag`/`prec` by `MainTyP.opInfo_tab`; C's Gen does
 not read this table.  An unknown code reads the row `bad`.  Imports Nano.Base.V2.Gen (the v2 code generator) for `ROp`. -/

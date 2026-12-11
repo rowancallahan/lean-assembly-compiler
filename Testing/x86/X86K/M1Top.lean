@@ -26,7 +26,7 @@ theorem obs_data {s : X86KState} {a : UInt64} (h : s.code a = none) :
 theorem obs_reg (s : X86KState) (n : Nat) (h : n < 16) :
     (x86K.observe s).register n = UInt64.ofBitVec (s.core.data.regs.get64 (x86Reg n)) := by
   show (if n < 16 then _ else _) = _
-  rw [if_pos h]
+  rw [ite_eq_left h]
 
 theorem toBitVec_ofNat_add (a : UInt64) (j : Nat) :
     (UInt64.ofNat (a.toNat + j)).toBitVec = a.toBitVec + BitVec.ofNat 64 j := by
@@ -109,7 +109,7 @@ theorem copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compi
     rw [obs_data (s := t) (a := UInt64.ofNat (call.outputAddress.toNat + i)) (by rw [ft.code]; exact hw.2), ft.mem]
     have hn : (UInt64.ofNat (call.outputAddress.toNat + i)).toBitVec.toNat = call.outputAddress.toNat + i := by
       simp; omega
-    rw [if_pos (by rw [hn]; simp; omega), hn]
+    rw [ite_eq_left (by rw [hn]; simp; omega), hn]
     simp only [UInt64.toNat_toBitVec, Nat.add_sub_cancel_left]
   · show (x86K.observe t).register 6 = _
     rw [obs_reg t 6 (by decide)]
@@ -126,7 +126,7 @@ theorem copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compi
     | some b => rfl
     | none =>
       simp only
-      rw [ft.mem, if_neg]
+      rw [ft.mem, ite_eq_right]
       simp only [Outside] at h1
       simp; omega
   · intro r hr

@@ -124,10 +124,10 @@ theorem rel_set {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {s
     show (if xReg j = xReg rd then vl else _) = _
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, hd0, CallProbe.upd]
-    · rw [if_neg (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
+    · rw [ite_eq_right (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
       simp [CallProbe.wr, hd0, CallProbe.upd, e]
   · rw [o]; simp only [setRegX]
-    rw [if_neg (fun q => hr rd (by omega) hrd32 q.symm)]; exact hR.keep r' hr (by simp [x86Target])
+    rw [ite_eq_right (fun q => hr rd (by omega) hrd32 q.symm)]; exact hR.keep r' hr (by simp [x86Target])
   · rw [o]; simp only [setRegX]
     have := hR.w a ha k hk
     simp only [CallProbe.wr] at *; split <;> exact this
@@ -170,10 +170,10 @@ theorem rel_jumpSet {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat
     show (if xReg j = xReg rd then vl else _) = _
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, hd0, CallProbe.upd]
-    · rw [if_neg (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
+    · rw [ite_eq_right (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
       simp [CallProbe.wr, hd0, CallProbe.upd, e]
   · rw [o]; simp only [jumpSet]
-    rw [if_neg (fun q => hr rd (by omega) hrd32 q.symm)]; exact hR.keep r' hr (by simp [x86Target])
+    rw [ite_eq_right (fun q => hr rd (by omega) hrd32 q.symm)]; exact hR.keep r' hr (by simp [x86Target])
   · rw [o]; have := hR.w a ha k hk
     simp only [CallProbe.wr] at *; split <;> exact this
   · rw [o]; have := hR.bw a ha
@@ -204,24 +204,24 @@ theorem rel_store8 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]
   · intro x hx
     rw [o]; simp only [storeX]
-    rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
+    rw [toNat_ofNat_lt (by omega), ite_eq_right (by omega)]
     exact hR.code x hx
   · intro c' hc' k' hk'
     unfold wok at hc'
     rw [o]; simp only [storeX]
     rw [toNat_ofNat_lt (by omega)]
     by_cases e : c' = a
-    · subst e; rw [if_pos (by omega)]; simp [CallProbe.upd]
-    · rw [if_neg (by omega)]; rw [hR.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
+    · subst e; rw [ite_eq_left (by omega)]; simp [CallProbe.upd]
+    · rw [ite_eq_right (by omega)]; rw [hR.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
   · intro x hx
     have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
     rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx64]
     by_cases e : a ≤ x ∧ x < a + 8
-    · rw [if_pos e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
-    · rw [if_neg e, hR.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
+    · rw [ite_eq_left e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
+    · rw [ite_eq_right e, hR.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
   · intro x hx h1 h2
     rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => h1 (by unfold wok; omega))]; exact hR.fr x hx h1 h2
+    rw [ite_eq_right (fun e => h1 (by unfold wok; omega))]; exact hR.fr x hx h1 h2
 
 /-- a byte store to a `sok` byte `a` (a work cell's byte or an output byte) with J's new memory -/
 theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
@@ -246,7 +246,7 @@ theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]
   · intro x hx
     rw [o]; simp only [storeX]
-    rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
+    rw [toNat_ofNat_lt (by omega), ite_eq_right (by omega)]
     exact hR.code x hx
   · intro c' hc' k' hk'
     have hc8 : c' % 8 = 0 := hc'.2.2
@@ -254,18 +254,18 @@ theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
     rw [o]; simp only [storeX]
     rw [toNat_ofNat_lt (by omega), cbyte_sbm _ _ _ _ _ hc8 hk']
     by_cases e : c' + k' = a
-    · rw [if_pos (by omega), if_pos e, show c' + k' - a = 0 by omega]; simp [cbyte]
-    · rw [if_neg (by omega), if_neg e, hR.w c' (by unfold wok; omega) k' hk']
+    · rw [ite_eq_left (by omega), ite_eq_left e, show c' + k' - a = 0 by omega]; simp [cbyte]
+    · rw [ite_eq_right (by omega), ite_eq_right e, hR.w c' (by unfold wok; omega) k' hk']
   · intro x hx
     have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
     rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx64]
     rw [cbyte_sbm _ _ _ _ _ (by omega) (Nat.mod_lt _ (by decide)), show x - x % 8 + x % 8 = x by omega]
     by_cases e : x = a
-    · rw [if_pos (by omega), if_pos e, show x - a = 0 by omega]; simp [cbyte]
-    · rw [if_neg (by omega), if_neg e, hR.bw x hx]
+    · rw [ite_eq_left (by omega), ite_eq_left e, show x - a = 0 by omega]; simp [cbyte]
+    · rw [ite_eq_right (by omega), ite_eq_right e, hR.bw x hx]
   · intro x hx h1 h2
     rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => by
+    rw [ite_eq_right (fun e => by
       have : x = a := by omega
       subst this; unfold sok at ha; exact ha.elim h1 h2)]; exact hR.fr x hx h1 h2
 

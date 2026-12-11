@@ -27,8 +27,8 @@ theorem obs_set (s s' : X86KState) (n d : Nat) (hd : d < 16) (vl : BitVec 64) (h
   · funext k
     show (if k < 16 then rg _ k else 0) = if k = d then _ else (if k < 16 then rg _ k else 0)
     by_cases hk : k < 16
-    · rw [if_pos hk, if_pos hk, hr k hk]
-    · rw [if_neg hk, if_neg hk, if_neg (by omega)]
+    · rw [ite_eq_left hk, ite_eq_left hk, hr k hk]
+    · rw [ite_eq_right hk, ite_eq_right hk, ite_eq_right (by omega)]
   · funext a
     show (match s'.code a with | some b => some b | none => s'.core.data.dmem[a.toBitVec]?) =
       (match s.code a with | some b => some b | none => s.core.data.dmem[a.toBitVec]?)

@@ -633,12 +633,12 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 41 | `Bridge.Close.extG` | def | 3 |  |
 | 49 | `Bridge.Close.extL` | def | 3 |  |
 
-#### bridge/Bridge/Gen/Check.lean — 4 of 181 lines
+#### bridge/Bridge/Gen/Check.lean — 4 of 87 lines
 
 | line | declaration | kind | lines | role (docstring) |
 |---:|---|---|---:|---|
-| 30 | `Bridge.Gen.hasDefn` | def | 2 |  |
-| 32 | `Bridge.Gen.hasThm` | def | 2 |  |
+| 23 | `Bridge.Gen.hasDefn` | def | 2 |  |
+| 25 | `Bridge.Gen.hasThm` | def | 2 |  |
 
 #### bridge/Bridge/Gen/Infer.lean — 8 of 51 lines
 

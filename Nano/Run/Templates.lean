@@ -1,8 +1,7 @@
 /- Slot and frame helpers for Gen's templates on J.  `slotOff` / `slotAddr`: a local slot's offset from s0 (x8) and
 its address; `Frame` / `FrameOK`: the frame holds an environment / is in range; `popSlot`, `popN` (pop w words into
 consecutive slots) with their runs `popSlot_run`, `popN_run`; `setSlots`; `At.sub`; `getD_app_l` / `getD_app_r`.
-The structures `PV`, `EV`, `EVw` are plain-`Star` value contracts with no user; the contracts in use are the safe-run
-ones of EVSDefs.lean.  There is no IF template here. -/
+The value contracts are the safe-run ones of EVSDefs.lean.  There is no IF template here. -/
 import Nano.Run.Call
 
 namespace Templates

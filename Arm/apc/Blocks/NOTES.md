@@ -1,7 +1,7 @@
 # `Arm/apc/Blocks`: rv2arm's A64 forms on DeepMind's `Arm64.Step` (interim target; the final theorem stays on Sail)
 
-Lean 4.34.1, `lake build Blocks.Axioms` (from `Arm/apc`; DeepMind `arm64` at b0f729a as in `../README.md`).
-All lemmas: axioms `propext, Classical.choice, Quot.sound` (`lake env lean Blocks/Axioms.lean`). No `sorry`,
+Built by `BlocksSrc` (Main/lakefile-arm.toml, main_checks step `arm`; DeepMind `arm64` as in `../README.md`).
+Axioms of the tops: `propext, Classical.choice, Quot.sound` (`Blocks/AxiomsDM.lean`, `AxiomsDMRelease.lean`). No `sorry`,
 `native_decide`, `bv_decide` (`bv_omega` twice, in `add_res12`).
 
 ## Shape (chosen so a Sail lemma can replace each one)
@@ -90,8 +90,8 @@ is `JTarget.addi_ok`). `validJ` did not bound `jal`'s offset (b/bl reach ±2^23 
 
 **`blockOKD : BlockOKD`** (`BlockOK.lean`): ArmBlock's `BlockOK` verbatim in its premises (`C[pc]? = some j`,
 `validJ`, `s.wk = 3`, `AccOK`), with `RelD` for `RelA` and DeepMind steps (`Reach`, ≤ 4) for `Runs`, all 14 J kinds.
-`lake build Blocks.Axioms`: 37 s from clean Blocks oleans (4 cores); 37 theorems, axioms `propext, Classical.choice,
-Quot.sound`.
+Its axioms were printed by `Blocks/Axioms.lean` (37 theorems, `propext, Classical.choice, Quot.sound`); that file
+had no other user and was removed (Testing/notes/FIXDEAD.md); the tops' axioms are in `Blocks/AxiomsDM*.lean`.
 
 ### Transfer to Sail
 

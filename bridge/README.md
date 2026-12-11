@@ -17,8 +17,8 @@ No running code here: everything is the proof that the emitted program means wha
 | kind | files | lines |
 |---|--:|--:|
 | spec | 3 | 378 |
-| proof | 216 | 42,685 |
-| total | 219 | 43,063 |
+| proof | 201 | 41,362 |
+| total | 204 | 41,740 |
 
 Lines are `wc -l` over the `*.lean` files under `Bridge/` (spec = `Real/Tr.lean`, `Gen/Prog.lean`, `Close/Rename.lean`).
 

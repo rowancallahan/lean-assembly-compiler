@@ -28,12 +28,12 @@ theorem e131_gen (c : List UInt8) (w : Buf) (hl : w.length < 2 ^ 64) :
   | k + 1, i, o, h1, h2 => by
     simp only [C.e131]
     by_cases hi : i < w.length
-    · rw [if_pos (by rw [bsize]; exact (tU_lt (by omega) hl).2 hi), tU_succ (by omega),
+    · rw [ite_eq_left (by rw [bsize]; exact (tU_lt (by omega) hl).2 hi), tU_succ (by omega),
         e131_gen c w hl k (i + 1) _ (by omega) (by omega)]
       simp [put, bs, bget, ArmRA.toU_toNat (show i < 2 ^ 64 by omega), List.getD_eq_getElem?_getD, hi]
       rw [eq_comm, List.drop_eq_getElem_cons (l := List.map UInt64.toUInt8 w) (by simpa using hi)]
       simp
-    · rw [if_neg (fun q => hi (by rw [bsize] at q; exact (tU_lt (by omega) hl).1 q))]
+    · rw [ite_eq_right (fun q => hi (by rw [bsize] at q; exact (tU_lt (by omega) hl).1 q))]
       have : i = w.length := by omega
       subst this; simp [bs]
 
@@ -46,27 +46,27 @@ theorem genOKG_x86 : GenOKG (x86Target M X W) genNanoX86 := fun x hx => by
   have hlay : (C.l10 x == 1) = true := by
     by_cases e : (C.l10 x == 1) = true
     · exact e
-    · exact absurd (show genNanoX86 x = [] by unfold genNanoX86; rw [if_neg e]) hx
-  have hgn : genNanoX86 x = C.e126 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by unfold genNanoX86; rw [if_pos hlay]
+    · exact absurd (show genNanoX86 x = [] by unfold genNanoX86; rw [ite_eq_right e]) hx
+  have hgn : genNanoX86 x = C.e126 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by unfold genNanoX86; rw [ite_eq_left hlay]
   have hx' : C.e126 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) ≠ [] := by rw [← hgn]; exact hx
   obtain ⟨g, hg⟩ : ∃ g, g = C.e70 (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := ⟨_, rfl⟩
   have gb : mC x = C.g40 16777216 x g 0 [] := by
     have e0 : mC x = C.g42 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := by
-      unfold mC; rw [if_pos hlay]; unfold C.g41; rfl
+      unfold mC; rw [ite_eq_left hlay]; unfold C.g41; rfl
     rw [e0, hg, g42_e70]
   have he : C.e126 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) =
       if (C.e72 16777216 g 0 == 0) = true then [] else C.e131 1073741824 x (C.e124 g) 0 [] := by
     rw [hg]; simp only [C.e126]
   rw [he] at hx'
   by_cases c1 : (C.e72 16777216 g 0 == 0) = true
-  · rw [if_pos c1] at hx'; exact absurd rfl hx'
-  rw [if_neg c1] at hx' he
+  · rw [ite_eq_left c1] at hx'; exact absurd rfl hx'
+  rw [ite_eq_right c1] at hx' he
   have h72 : C.e72 16777216 g (0 : Nat).toUInt64 ≠ 0 := fun e => c1 (by
     have e' : C.e72 16777216 g 0 = 0 := e
     rw [e']; rfl)
   -- the translator's own tests: a non-empty buffer of at most 2^18 words
   have h124 : C.e124 g ≠ [] := fun e => hx' (by rw [e]; rfl)
-  have d1 : ¬ (bsize g == 0) = true := fun q => h124 (by unfold C.e124; simp only; rw [if_pos q]; rfl)
+  have d1 : ¬ (bsize g == 0) = true := fun q => h124 (by unfold C.e124; simp only; rw [ite_eq_left q]; rfl)
   have hmne : mC x ≠ [] := by
     rw [gb]
     exact g40_first x g 16777215 (fun e => d1 (by rw [e]; rfl))

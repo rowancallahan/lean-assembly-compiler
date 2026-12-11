@@ -74,8 +74,8 @@ bound, not part of its definition.
   the RV adapter uses the per-instruction `sim_*` lemmas (`rvSteps`). Rejected: keeping both predicates (every
   template proved twice).
 * The tail, loop, node, def and program run theorems exist once, as safe runs. The contracts are the safe ones of
-  `EVSDefs` (`EVHwS`, `EVHS`, `EVHtS`, `DefXS`). `Templates.lean`'s `PV` / `EV` / `EVw`, `HeapEV.Fin1` and
-  `Loop.lean`'s `LoopR` are plain-`Star` shapes with no user.
+  `EVSDefs` (`EVHwS`, `EVHS`, `EVHtS`, `DefXS`). The plain-`Star` shapes with no user
+  (`Templates.PV` / `EV` / `EVw`, `HeapEV.Fin1`, `Loop.lean`'s `LoopR`) were removed (Testing/notes/FIXDEAD.md).
 * One node induction for all outcomes: `EVO` bundles a fragment's success contract and its failure contracts (every
   kind: cap, room) as two fields, so `runVO`/`progRunO` derive each node's side conditions once. The fragment rules
   are not merged (success in `EVS*`, failure in `CapRun`/`RoomRun`): their proofs differ after the common prefix.

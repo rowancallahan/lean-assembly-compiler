@@ -90,10 +90,10 @@ theorem addiX (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.State
   have A := at_of S hl hR hc
   have h32 : rd < 32 := by omega
   have r1 : xReg rd < 16 := by rcases hrd with rfl | rfl <;> decide
-  have hB := A.blk; rw [xb_addi, if_pos (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
+  have hB := A.blk; rw [xb_addi, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
   have g := S.movI s (xReg rd) (iu imm) r1 hB
   have hx0 : st.x 0 = 0 := hR.x0
-  refine fin_set S A r1 h32 (by rw [xblk_some A.hc, xb_addi, if_pos (show (0 : Nat).toUInt64 = 0 from rfl)]; simp) ?_ g
+  refine fin_set S A r1 h32 (by rw [xblk_some A.hc, xb_addi, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)]; simp) ?_ g
   rw [hx0, sx_iu imm (by omega) (by omega)]; simp
 
 /-- the return to the host -/

@@ -52,16 +52,16 @@ theorem obs_store (s s' : X86KState) (n a w : Nat) (V : UInt64) (hc : s'.code = 
     have hsub : (u.toBitVec - (UInt64.ofNat a).toBitVec).toNat = (2 ^ 64 - a % 2 ^ 64 + u.toNat) % 2 ^ 64 := by
       simp [BitVec.toNat_sub]; try omega
     by_cases hin : a ≤ u.toNat ∧ u.toNat < a + w
-    · rw [if_pos hin]
+    · rw [ite_eq_left hin]
       have hcu : s.code u = none := by
         have := hcode (u.toNat - a) (by omega)
         rwa [show UInt64.ofNat (a + (u.toNat - a)) = u by apply UInt64.toNat_inj.1; simp; omega] at this
       rw [hcu]; simp only
-      rw [if_pos (by rw [hsub]; omega), hsub, show (2 ^ 64 - a % 2 ^ 64 + u.toNat) % 2 ^ 64 = u.toNat - a by omega]
-    · rw [if_neg hin]
+      rw [ite_eq_left (by rw [hsub]; omega), hsub, show (2 ^ 64 - a % 2 ^ 64 + u.toNat) % 2 ^ 64 = u.toNat - a by omega]
+    · rw [ite_eq_right hin]
       cases s.code u with
       | some b => rfl
-      | none => simp only; rw [if_neg (by rw [hsub]; omega)]
+      | none => simp only; rw [ite_eq_right (by rw [hsub]; omega)]
 
 theorem kSd (s : X86KState) (t b : Nat) (f : UInt64) (a : Nat) (ht : t < 16) (hb : b < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e107 [] 137 t.toUInt64 b.toUInt64 f)))

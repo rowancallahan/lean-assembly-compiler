@@ -14,7 +14,7 @@ One row per `.bin op` / J `.alu op` code (1..10). Columns:
 | `alu` | `CallProbe.aluf` (J `.alu` step) | the RISC-V instruction's value (`divu` by 0 = all ones) |
 | `rv`, `rop` | `CallProbe.aluF` (the proof-side mirror of g31's funct7/funct3; C's `Gen.g31` keeps its own chain), `SimW.ropOf` | RV64 encoding |
 | `arm`, `armV` | `ArmEnc.aluC`, `ArmBlock.aluC` (Arm/apc), `JT.aluV` | one AArch64 word and its value; `none` = multi-word template |
-| `lc` | `ExprSpec.binX`, `Bridge.Typed.binHead` | Lean constants the emitter writes |
+| `lc` | `ExprSpec.binX` | Lean constants the emitter writes |
 | `guard` | `CallProbe.binG`, `binL`, `bin6` | BIN appends the zero guard (op 9) |
 | `x86` | (none yet) | hook for the Kraken x86-64 backend |
 
@@ -47,7 +47,7 @@ One row per `.bin op` / J `.alu op` code (1..10). Columns:
    `dm_*` case), `KAlu.alu_word`, the `op ≤ 8` single-word bounds (`ArmEnc.armOK`, `ArmTarget`, `ArmRA`, `ArmNat*`,
    `NatA/Start`, `ArmBlockDefs.validJ`); multi-word op: a template in `ArmEnc.body` / `NatImg` and its proof; rv2arm
    (C) `e58`.
-6. Bridge coverage (optional): `Bridge/Typed.binList` (`op ≤ 7`), `Real/VType`.
+6. Bridge coverage (optional): `Real/VType`.
 6a. x86-64 (if the x86 headline is kept): `Testing/x86/X86K/JX86.lean` (C translator's `p == …` chain),
    `XStep.lean`, `XLaws.lean` (10-way `op = 1 ∨ …` lists). Not in `Nano/`, so the grep below does not see them.
 6b. Only for a guarded op, an op with no ARM word, or funct7 = 1: the `op = 9` / `op = 10` special cases
@@ -160,7 +160,7 @@ reaches them (its head is `⟨c, a, b⟩`), so this is debt of the signed specia
 
 ### Not done (and why)
 
-* `ExprSpec.iteX` and `Bridge.Typed.condX` still dispatch `if cmp = 1` (the Lean term of `==` and of `<` differ in
+* `ExprSpec.iteX` still dispatches `if cmp = 1` (the Lean term of `==` and of `<` differ in
   shape); `bridge/Bridge/Gen/{XshOk, Calls, EmitScope, NoFuel}` unfold `iteX` and belong to the PARSE-EMIT session.
 * `ParSpec.pExpr` (`c = 23 ∨ c = 20`, `if c = 23 then 1 else 2`) does not read `tag`: parser files are the
   PARSE-EMIT session's area. The `tag` column is therefore unchecked.
@@ -179,7 +179,7 @@ Case A, the machine test is a `Br` kind J already has (`==`, unsigned `< > <= >=
 3. Code generator (inherent: C): `Gen` / `GenArm` range check (`b - 1 < 2`) and `g37`'s compare word; `GenRef`
    (`cmpw12`, `ifHdM_C`, the range in `CG.ite` / `CT.ite`), `NdCG.inv_ite`. Regenerate (`Testing/scripts/generated.py`).
 4. Lean term (inherent: each relation has its own instance shape): `ExprSpec.iteX`, `Correct.cond_ev`,
-   `Bridge.Typed.condX`, `Bridge/Gen/Ann`, `Bridge/Gen/XshOk`; the certificate rules `Cert/Rules` (`DenT.ite*`).
+   `Bridge/Gen/Ann`, `Bridge/Gen/XshOk`; the certificate rules `Cert/Rules` (`DenT.ite*`).
 5. Nothing: `SemCore`, `MainTy`, `EVX`, `EVSDefs`, `EVSComp`, `EVSTail`, `CapRun`, `CapNode`, `TmGood`, `NoW`, `NdSem`,
    `NdCGv`, `NdCGt`, `MainBridge*`, `MainConv*`, `MainShift*`, `SemX`, RISC-V / ARM / x86 back ends (they translate J
    instruction by instruction).

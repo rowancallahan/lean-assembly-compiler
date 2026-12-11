@@ -24,7 +24,7 @@ theorem rg_setReg (d : MachineData) (t n : Nat) (ht : t < 16) (hn : n < 16) (vl 
   rw [get64_set64]
   by_cases e : n = t
   · subst e; simp
-  · rw [if_neg (fun q => e (x86Reg_inj n hn t ht q.symm)), if_neg e]
+  · rw [ite_eq_right (fun q => e (x86Reg_inj n hn t ht q.symm)), ite_eq_right e]
 
 theorem obs_pc (s : X86KState) : (x86K.observe s).programCounter = UInt64.ofBitVec s.core.pc.toBitVec := rfl
 

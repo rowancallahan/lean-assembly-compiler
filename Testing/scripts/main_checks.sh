@@ -30,7 +30,8 @@
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
-# (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6).
+# (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
+# at LEAN_NUM_THREADS=ROOT_JOBS (default 2: the 15 GB limit).
 # Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
@@ -139,7 +140,7 @@ s_x86() {
 s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV; Main/JointCloseRV.lean)
   [ "${ROOT:-0}" = 1 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
-  lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
+  LEAN_NUM_THREADS=${ROOT_JOBS:-2} lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
   printf 'import JointCloseRV\n#print axioms JointCloseRV.nano_theorem_rv\n' > "$W/AxRV.lean"
   # NOT the 3 standard axioms alone: the statement is about `riscv`, and the Sail RV model declares 74 axioms of its own
   # (float primitives, reservations, platform hooks). The check: exactly the pinned list of NanoMain.C_correctLO
@@ -154,8 +155,12 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }
-  lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
-  lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
+  # Bounded pool: Cert.Defs54/55 and Expr.SelfSrc take ~10-12 GB each, so lake's default pool runs out of memory on
+  # 15 GB. Lake has no -j: LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ROOT_JOBS, default 2;
+  # also used by the rv step, which builds most of the same closure).
+  local J=${ROOT_JOBS:-2}
+  LEAN_NUM_THREADS=$J lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
+  LEAN_NUM_THREADS=$J lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
   Testing/scripts/review_axioms.sh
 }
 # root modules that `lake env lean` (lean_run.sh, qfuzz.py's semrun_batch.lean) loads: with ../deps present lake env

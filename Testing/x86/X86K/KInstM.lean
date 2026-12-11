@@ -20,7 +20,7 @@ theorem i_load (s : X86KState) (d b : Nat) (f vl : UInt64) (hd : d < 16) (hb : b
       ∀ k < 16, rg s'.core.data k = if k = d then vl else rg s.core.data k := by
   obtain ⟨rest, hf⟩ := hf
   have hdec := dec_mem 139 d b (Or.inr (Or.inl rfl)) hd hb f s.core.pc rest
-  simp only [show ¬ (139 : Nat) = 141 from by decide, if_false, if_true] at hdec
+  simp only [show ¬ (139 : Nat) = 141 from by decide, ite_false, ite_true] at hdec
   have hl := load8 s.core.data.dmem ((rg s.core.data b).toBitVec + (sx f).toBitVec) vl (by simpa using hm)
   apply Exists.intro
   refine ⟨?_, ?_⟩
@@ -48,7 +48,7 @@ theorem i_store (s : X86KState) (t b : Nat) (f : UInt64) (ht : t < 16) (hb : b <
         (rg s.core.data t).toBitVec.toInt := by
   obtain ⟨rest, hf⟩ := hf
   have hdec := dec_mem 137 t b (Or.inr (Or.inr rfl)) ht hb f s.core.pc rest
-  simp only [show ¬ (137 : Nat) = 141 from by decide, show ¬ (137 : Nat) = 139 from by decide, if_false] at hdec
+  simp only [show ¬ (137 : Nat) = 141 from by decide, show ¬ (137 : Nat) = 139 from by decide, ite_false] at hdec
   obtain ⟨i, hl⟩ := load_some8 _ _ hm
   apply Exists.intro
   refine ⟨?_, ?_⟩

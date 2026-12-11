@@ -89,9 +89,9 @@ theorem body_mem {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i
   have hoB : (BitVec.ofNat 64 i + outA).toNat = outA.toNat + i := by
     simp [BitVec.toNat_add]; have := hC.outB; have := hC.small; omega
   constructor
-  · rw [hI.mem, if_neg (by rw [hiB]; have := hC.apart; omega), BitVec.add_comm]
+  · rw [hI.mem, ite_eq_right (by rw [hiB]; have := hC.apart; omega), BitVec.add_comm]
     exact hC.inb i hi
-  · rw [hI.mem, if_neg (by rw [hoB]; omega), BitVec.add_comm]
+  · rw [hI.mem, ite_eq_right (by rw [hoB]; omega), BitVec.add_comm]
     exact hC.out i hi
 
 theorem body {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i : Nat} (hC : Ctx s0 inA outA inp)
@@ -146,12 +146,12 @@ theorem body {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i : N
       simp [BitVec.toNat_add]; have := hC.outB; have := hC.small; omega
     by_cases ha : a = BitVec.ofNat 64 i + outA
     · subst ha
-      rw [if_pos rfl, if_pos (by rw [hoB]; omega), hoB, Nat.add_sub_cancel_left, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
+      rw [ite_eq_left rfl, ite_eq_left (by rw [hoB]; omega), hoB, Nat.add_sub_cancel_left, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
     · have hn : a.toNat ≠ outA.toNat + i := fun e => ha (BitVec.eq_of_toNat_eq (by rw [e, hoB]))
-      rw [if_neg ha]
+      rw [ite_eq_right ha]
       by_cases hr : (outA.toNat ≤ a.toNat) ∧ (a.toNat < outA.toNat + i)
-      · rw [if_pos hr, if_pos (by omega)]
-      · rw [if_neg hr, if_neg (by omega)]
+      · rw [ite_eq_left hr, ite_eq_left (by omega)]
+      · rw [ite_eq_right hr, ite_eq_right (by omega)]
 
 theorem loop {s0 : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp) :
     ∀ k i s, i + k = inp.length → Inv s0 outA inp i s → ∃ t, Runs x86K s t ∧ Inv s0 outA inp inp.length t := by
@@ -176,7 +176,7 @@ theorem entry {s0 : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : C
   · intro r h1 h2 h3
     cases r <;> first | exact absurd rfl h1 | exact absurd rfl h2 | exact absurd rfl h3 |
       simp only [MachineData.setReg, Reg64s.set, Reg64s.set64, Reg64s.get64]
-  · intro a; rw [if_neg (by omega)]; rfl
+  · intro a; rw [ite_eq_right (by omega)]; rfl
 
 /-- what the run ends with -/
 structure Fin1 (s0 : X86KState) (outA : BitVec 64) (inp : List UInt8) (t : X86KState) : Prop where

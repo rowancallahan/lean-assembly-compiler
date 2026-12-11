@@ -24,7 +24,7 @@ theorem acc_at (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) {
   refine ⟨?_, JT.jArmBits.l2_A _ _ _ hb hok, JT.jArmBits.l2_B _ _ _ hb hok,
     JT.jArmBits.l2_C _ _ _ hb hok, JT.jArmBits.l2_op _ _ _ hb hok⟩
   unfold _root_.C.e20
-  rw [if_pos ((tU_lt (by omega) (by omega)).2 hi)]
+  rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 hi)]
   show _root_.C.e25 (bget _ _) = _
   rw [hb]; exact JT.jArmBits.l2_kind _ hok
 
@@ -87,10 +87,10 @@ theorem pass1 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
   | k + 1, i, o, h1, h2, h3, h => by
     simp only [_root_.C.e122] at h ⊢
     by_cases hi : i < C.length
-    · rw [if_pos ((tU_lt (by omega) (by omega)).2 hi)] at h ⊢
+    · rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 hi)] at h ⊢
       by_cases z : (_root_.C.e120 (C.map encG) C.length.toUInt64 i.toUInt64 == 0) = true
-      · rw [if_pos z] at h; exact absurd rfl h
-      · rw [if_neg z] at h ⊢
+      · rw [ite_eq_left z] at h; exact absurd rfl h
+      · rw [ite_eq_right z] at h ⊢
         have hz : _root_.C.e120 (C.map encG) C.length.toUInt64 i.toUInt64 ≠ 0 := fun e => z (by rw [e]; rfl)
         rw [e121_at C hj hn hi] at h ⊢
         have hz' : zpre C i = zpre C i := rfl
@@ -103,16 +103,16 @@ theorem pass1 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
         rcases Nat.lt_or_eq_of_le hm1 with hlt | rfl
         · exact r1 m (by omega) hm2
         · rw [e120_at C hj hn hi] at hz; exact hz
-    · rw [if_neg (fun q => hi ((tU_lt (by omega) (by omega)).1 q))] at h ⊢
+    · rw [ite_eq_right (fun q => hi ((tU_lt (by omega) (by omega)).1 q))] at h ⊢
       have hie : i = C.length := by omega
       subst hie
       rw [zpre_get C hn] at h ⊢
       by_cases q : (xoffs C C.length).toUInt64 < 1073741824
-      · rw [if_pos q]
+      · rw [ite_eq_left q]
         have hb := xoffs_bound C C.length
         refine ⟨fun m h1 h2 => absurd h2 (by omega), ?_, rfl⟩
         rw [UInt64.lt_iff_toNat_lt, ArmRA.toU_toNat (by omega)] at q; exact q
-      · rw [if_neg q] at h; exact absurd rfl h
+      · rw [ite_eq_right q] at h; exact absurd rfl h
 
 theorem xblk_get (C : List J) {i : Nat} (hi : i < C.length) : xblk C i = xb (ztab C) i C[i] := by
   unfold xblk; rw [List.getElem?_eq_getElem hi]
@@ -130,12 +130,12 @@ theorem pass2 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
   | k + 1, i, o, h1, h2 => by
     simp only [_root_.C.e123]
     by_cases hi : i < C.length
-    · rw [if_pos ((tU_lt (by omega) (by omega)).2 hi), e121_at C hj hn hi, tU_succ (by omega),
+    · rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 hi), e121_at C hj hn hi, tU_succ (by omega),
         pass2 C hj hn k (i + 1) _ (by omega) (by omega)]
       unfold xfrom
       rw [show C.length - i = (C.length - (i + 1)) + 1 by omega, List.range'_succ, List.flatMap_cons, xblk_get C hi]
       simp
-    · rw [if_neg (fun q => hi ((tU_lt (by omega) (by omega)).1 q))]
+    · rw [ite_eq_right (fun q => hi ((tU_lt (by omega) (by omega)).1 q))]
       have : i = C.length := by omega
       subst this; simp [xfrom]
 
@@ -148,11 +148,11 @@ theorem e124_img (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50)
   unfold _root_.C.e124 at h ⊢
   simp only [bsize_map] at h ⊢
   by_cases a1 : (C.length.toUInt64 == 0) = true
-  · rw [if_pos a1] at h; exact absurd rfl h
-  rw [if_neg a1] at h ⊢
+  · rw [ite_eq_left a1] at h; exact absurd rfl h
+  rw [ite_eq_right a1] at h ⊢
   by_cases a2 : (262144 : UInt64) < C.length.toUInt64
-  · rw [if_pos a2] at h; exact absurd rfl h
-  rw [if_neg a2] at h ⊢
+  · rw [ite_eq_left a2] at h; exact absurd rfl h
+  rw [ite_eq_right a2] at h ⊢
   have hsm : C.length ≤ 262144 := by
     have : ¬ (262144 : Nat) < C.length := fun q => a2 ((tU_lt (by decide) (by omega)).2 q)
     omega
@@ -160,12 +160,12 @@ theorem e124_img (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50)
   rw [hz0] at h ⊢
   generalize hz : _root_.C.e122 16777216 (C.map encG) C.length.toUInt64 0 (zpre C 0) bnew = z at h ⊢
   by_cases a3 : (bsize z == 0) = true
-  · rw [if_pos a3] at h; exact absurd rfl h
+  · rw [ite_eq_left a3] at h; exact absurd rfl h
   have hne : _root_.C.e122 16777216 (C.map encG) C.length.toUInt64 (0 : Nat).toUInt64 (zpre C 0) bnew ≠ [] := by
     intro e; apply a3; simp only [show (0 : Nat).toUInt64 = 0 from rfl] at e; rw [← hz, e]; rfl
   obtain ⟨r1, r2, r3⟩ := pass1 C hj hn 16777216 0 bnew (by omega) (by omega) rfl hne
   simp only [show (0 : Nat).toUInt64 = 0 from rfl] at r3
-  rw [if_neg a3, ← hz, r3]
+  rw [ite_eq_right a3, ← hz, r3]
   have hpos : 0 < C.length := by
     rcases Nat.eq_zero_or_pos C.length with e | e
     · exact absurd (by rw [e]; rfl) a1

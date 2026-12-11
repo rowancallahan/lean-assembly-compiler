@@ -463,12 +463,12 @@ theorem F_str (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : JT
   rw [uad u, perm_w64]
   by_cases hu : e ≤ u.toNat ∧ u.toNat < e + 8
   · have hk : ad u.toNat = ad e + BitVec.ofNat 64 (u.toNat - e) := by rw [ad_addk _ _ (by omega)]; congr 1; omega
-    rw [if_pos hu, hk, read8_w64 _ _ _ _ (by omega), ← hk,
+    rw [ite_eq_left hu, hk, read8_w64 _ _ _ _ (by omega), ← hk,
       show (t.mem.perm (ad u.toNat)).isSome = true from mapped_of_read (by
         have := (hW (u.toNat - e) (by omega)).1; rwa [show e + (u.toNat - e) = u.toNat by omega] at this)]
     simp only [ite_true]; congr 1
     apply UInt8.toBitVec_inj.mp; rw [cbyte_bv _ _ (by omega)]
-  · rw [if_neg hu, read8_w64_ne _ _ _ _ fun k hk => by
+  · rw [ite_eq_right hu, read8_w64_ne _ _ _ _ fun k hk => by
       rw [ad_addk _ _ (by omega)]; exact ad_ne u.toNat_lt (by omega) (by omega)]
 
 theorem F_strb (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t))
@@ -494,8 +494,8 @@ theorem F_strb (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : J
   funext u
   rw [uad u, perm_w8, read_w8]
   by_cases hu : u.toNat = e
-  · rw [if_pos hu, hu, if_pos rfl, show (t.mem.perm (ad e)).isSome = true from mapped_of_read hW.1]
+  · rw [ite_eq_left hu, hu, ite_eq_left rfl, show (t.mem.perm (ad e)).isSome = true from mapped_of_read hW.1]
     simp only [ite_true]; rfl
-  · rw [if_neg hu, if_neg (ad_ne u.toNat_lt (by omega) hu)]
+  · rw [ite_eq_right hu, ite_eq_right (ad_ne u.toNat_lt (by omega) hu)]
 
 end Proven.Apc.Blocks

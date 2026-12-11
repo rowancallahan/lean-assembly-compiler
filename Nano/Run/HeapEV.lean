@@ -1,6 +1,6 @@
 /- The heap side of the fragment contracts, shared definitions.  `Hp` = heap image (top + known cells);
 `HRel hb s H` ties it to the machine: t5 = top, hb ≤ top ≤ t6, 8-aligned, and every known cell [hb, top) equals memory
-(`HRel_stack`, `hread`).  `InvOKH`, the plain-`Star` closing shape `Fin1` (no user; in use: `Fin1S/2S/3S`, EVSFin.lean),
+(`HRel_stack`, `hread`).  `InvOKH` (the closing shapes are `Fin1S/2S/3S`, EVSFin.lean),
 and the heap prim semantics `bsizeF`, `bgetF`, `bpushF`, `bsetF`, `bnewS` (`bufInfo`).  Runs: EVSFin.lean, EVSLeaf.lean. -/
 import Nano.Run.Templates
 import Nano.Run.Heap

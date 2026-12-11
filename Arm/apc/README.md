@@ -55,7 +55,6 @@ Facts about their repository and semantics: `NOTES.md`.
 | `ArmDMRelease` | the release theorems above (`ArmDMNanoTop` with `JT.stepOK`) |
 | `ExprDM` | `expr_armDM`, `self_expr_armDM`, `entry_armDM` |
 | `Axioms*.lean` | `#print axioms` of the lemmas and tops (expected: `propext, Classical.choice, Quot.sound`) |
-| `check_copy.sh` | diffs `ArmBlockDefs.lean` against `ArmBlock.lean`; run by no gate |
 
 ## Two machines
 

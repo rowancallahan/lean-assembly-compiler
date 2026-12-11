@@ -52,7 +52,7 @@ theorem DFrame.step {s0 s s' : X86KState} (F : DFrame s0 s) {n d : Nat} (S : Sam
     (hd : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 7) {vl : UInt64}
     (R : ∀ k < 16, rg s'.core.data k = if k = d then vl else rg s.core.data k) : DFrame s0 s' :=
   ⟨S.code.trans F.code, S.dmem.trans F.dmem,
-   fun k hk h0 h1 h2 h3 h7 => by rw [R k hk, if_neg (by omega)]; exact F.regs k hk h0 h1 h2 h3 h7,
+   fun k hk h0 h1 h2 h3 h7 => by rw [R k hk, ite_eq_right (by omega)]; exact F.regs k hk h0 h1 h2 h3 h7,
    by unfold xv; rw [S.zmms]; exact F.x3, by unfold xv; rw [S.zmms]; exact F.x4, by unfold xv; rw [S.zmms]; exact F.x5,
    by unfold xv; rw [S.zmms]; exact F.x6, by unfold xv; rw [S.zmms]; exact F.x7⟩
 
@@ -95,7 +95,7 @@ theorem DAt.set {s0 s s' : X86KState} {B : UInt64} {c qv rv : UInt64} {p : Nat} 
    by rw [R 0 (by decide), ← H.r0]; by_cases e : d = 0 <;> simp [e, eq_comm],
    by rw [R 1 (by decide), ← H.r1]; by_cases e : d = 1 <;> simp [e, eq_comm],
    by rw [R 2 (by decide), ← H.r2]; by_cases e : d = 2 <;> simp [e, eq_comm],
-   by rw [R 3 (by decide), ← H.r3, if_neg (by omega)]⟩
+   by rw [R 3 (by decide), ← H.r3, ite_eq_right (by omega)]⟩
 
 theorem DAt.keep {s0 s s' : X86KState} {B : UInt64} {c qv rv : UInt64} {p : Nat} (H : DAt s0 s B p c qv rv)
     {n : Nat} (S : Same s s' n) (R : ∀ k < 16, rg s'.core.data k = rg s.core.data k) :
@@ -130,32 +130,32 @@ theorem dbody {s0 : X86KState} {q d g b : Nat}
   have H1 : DAt s0 s1 B 62 j.toUInt64 (qv + qv) rv := by simpa [opX, H.r2] using H.set S1 (by decide) R1
   obtain ⟨s2, h2, S2, -, R2⟩ := i_mov s1 0 7 (by decide) (by decide) (dfetch hc 12 (by decide) rfl H1.F.code H1.pc)
   have H2 : DAt s0 s2 B 65 j.toUInt64 (qv + qv) rv := by simpa using H1.set S2 (by decide) R2
-  have r2 : rg s2.core.data 7 = rv := by rw [R2 7 (by decide), if_pos rfl, H1.r0]
+  have r2 : rg s2.core.data 7 = rv := by rw [R2 7 (by decide), ite_eq_left rfl, H1.r0]
   obtain ⟨s3, h3, S3, R3⟩ := i_shcl s2 5 7 (Or.inr rfl) (by decide) (dfetch hc 13 (by decide) rfl H2.F.code H2.pc)
   have H3 : DAt s0 s3 B 68 j.toUInt64 (qv + qv) rv := by simpa using H2.set S3 (by decide) R3
-  have r3 : rg s3.core.data 7 = rv >>> j.toUInt64 := by rw [R3 7 (by decide), if_pos rfl, r2, H2.r1]; rfl
+  have r3 : rg s3.core.data 7 = rv >>> j.toUInt64 := by rw [R3 7 (by decide), ite_eq_left rfl, r2, H2.r1]; rfl
   obtain ⟨s4, h4, S4, R4, hcf, hzf⟩ := i_cmp s3 3 7 (by decide) (by decide)
     (dfetch hc 14 (by decide) rfl H3.F.code H3.pc)
   have H4 : DAt s0 s4 B 71 j.toUInt64 (qv + qv) rv := H3.keep S4 R4
   obtain ⟨s5, h5, c5, d5, p5⟩ := i_jcc s4 2 (Or.inl rfl) 17 (dfetch hc 15 (by decide) rfl H4.F.code H4.pc)
   rw [cond_cmp 2 (Or.inl rfl) _ _ _ hcf hzf, r3, H3.r3] at p5
-  simp only [condX, if_true] at p5
+  simp only [condX, ite_true] at p5
   by_cases hlt : rv >>> j.toUInt64 < B
   · have e : dstep B j (qv, rv) = (qv + qv, rv) := by simp [dstep, hlt]
     rw [e]
-    rw [if_pos (by simpa [UInt64.lt_iff_toNat_lt] using hlt), H4.pc] at p5
+    rw [ite_eq_left (by simpa [UInt64.lt_iff_toNat_lt] using hlt), H4.pc] at p5
     exact ⟨s5, .step h1 (.step h2 (.step h3 (.step h4 (runs_one h5)))),
       H4.jump c5 d5 94 (by rw [p5]; exact i64_off _ 71 94 _ _ (by decide))⟩
   · have e : dstep B j (qv, rv) = (qv + qv + 1, rv - (B <<< j.toUInt64)) := by simp [dstep, hlt]
     rw [e]
-    rw [if_neg (by simpa [UInt64.lt_iff_toNat_lt] using hlt)] at p5
+    rw [ite_eq_right (by simpa [UInt64.lt_iff_toNat_lt] using hlt)] at p5
     have H5 : DAt s0 s5 B 77 j.toUInt64 (qv + qv) rv := H4.jump c5 d5 77 (by rw [p5, H4.pc]; exact pc_add rfl 6 77 rfl)
     obtain ⟨s6, h6, S6, -, R6⟩ := i_mov s5 3 7 (by decide) (by decide) (dfetch hc 16 (by decide) rfl H5.F.code H5.pc)
     have H6 : DAt s0 s6 B 80 j.toUInt64 (qv + qv) rv := by simpa using H5.set S6 (by decide) R6
-    have r6 : rg s6.core.data 7 = B := by rw [R6 7 (by decide), if_pos rfl, H5.r3]
+    have r6 : rg s6.core.data 7 = B := by rw [R6 7 (by decide), ite_eq_left rfl, H5.r3]
     obtain ⟨s7, h7, S7, R7⟩ := i_shcl s6 4 7 (Or.inl rfl) (by decide) (dfetch hc 17 (by decide) rfl H6.F.code H6.pc)
     have H7 : DAt s0 s7 B 83 j.toUInt64 (qv + qv) rv := by simpa using H6.set S7 (by decide) R7
-    have r7 : rg s7.core.data 7 = B <<< j.toUInt64 := by rw [R7 7 (by decide), if_pos rfl, r6, H6.r1]; rfl
+    have r7 : rg s7.core.data 7 = B <<< j.toUInt64 := by rw [R7 7 (by decide), ite_eq_left rfl, r6, H6.r1]; rfl
     obtain ⟨s8, h8, S8, R8⟩ := i_alu s7 41 7 0 (by decide) (by decide) (by decide)
       (dfetch hc 18 (by decide) rfl H7.F.code H7.pc)
     have H8 : DAt s0 s8 B 86 j.toUInt64 (qv + qv) (rv - (B <<< j.toUInt64)) := by
@@ -185,12 +185,12 @@ theorem dtail {s0 : X86KState} {q d g b : Nat}
   refine ⟨s3, .step h1 (.step h2 (runs_one h3)), H2.jump c3 d3 _ ?_⟩
   by_cases e : c = 0
   · subst e
-    rw [if_pos rfl, p3]; simp only [UInt64.zero_add, bne_self_eq_false, Bool.false_eq_true, if_false]
+    rw [ite_eq_left rfl, p3]; simp only [UInt64.zero_add, bne_self_eq_false, Bool.false_eq_true, ite_false]
     exact pc_add rfl 6 115 rfl
   · have hne : (c + (0 - 1) != (0 - 1 : UInt64)) = true := by
       rw [bne_iff_ne]; intro h; apply e
       have := congrArg (· + 1) h; simpa [UInt64.add_assoc] using this
-    rw [if_neg e, p3, if_pos hne]
+    rw [ite_eq_right e, p3, ite_eq_left hne]
     exact i64_off _ 109 59 _ _ (by decide)
 
 /-- **the loop**: from offset 59 with bit index `j`, to offset 115 with `dloop` over bits `j..0` -/
@@ -210,7 +210,7 @@ theorem dloopK {s0 : X86KState} {q d g b : Nat}
       have := congrArg UInt64.toNat h; simp at this; omega
     have e1 : (j + 1).toUInt64 + (0 - 1) = j.toUInt64 := by
       apply UInt64.toNat_inj.1; simp [UInt64.toNat_add]; omega
-    rw [if_neg e0, e1] at H2
+    rw [ite_eq_right e0, e1] at H2
     obtain ⟨s3, r3, H3⟩ := dloopK hc j (by omega) H2
     exact ⟨s3, runs_trans r1 (runs_trans r2 r3), H3⟩
 
@@ -312,7 +312,7 @@ theorem dsuf {s0 : X86KState} {q d g b : Nat}
     (by rw [eq]; exact dfetch hc 23 (by decide) rfl H.F.code H.pc)
   have q1 := pc_add H.pc 5 120 rfl; rw [← p1] at q1
   have x1 : ∀ k, 2 < k ∧ k < 8 → xv u1.core.data k = xv s.core.data k := fun k hk => by
-    rw [X1 k (by omega), if_neg (by omega)]
+    rw [X1 k (by omega), ite_eq_right (by omega)]
   have cc1 : u1.code = s0.code := c1.trans H.F.code
   obtain ⟨u2, h2, S2, R2⟩ := i_vmovOut u1 0 3 (by decide) (by decide) (dfetch hc 24 (by decide) rfl cc1 q1)
   have q2 := pc_add q1 5 125 rfl; rw [← S2.pc] at q2
@@ -342,11 +342,11 @@ theorem dsuf {s0 : X86KState} {q d g b : Nat}
     q7, S7.dmem.trans (S.dmem.trans (m1.trans H.F.dmem)), fun k hk => ?_⟩
   rw [R7 k hk]
   by_cases kd : k = d
-  · rw [if_pos kd, if_pos kd, z, X1 1 (by decide), if_pos rfl]
+  · rw [ite_eq_left kd, ite_eq_left kd, z, X1 1 (by decide), ite_eq_left rfl]
     rcases hq with rfl | rfl
     · simp [H.r0]
     · simp [H.r2]
-  rw [if_neg kd, if_neg kd, R6 k hk, R5 k hk, R4 k hk, R3 k hk, R2 k hk, z5, z4, z3, z2,
+  rw [ite_eq_right kd, ite_eq_right kd, R6 k hk, R5 k hk, R4 k hk, R3 k hk, R2 k hk, z5, z4, z3, z2,
     x1 3 (by decide), x1 4 (by decide), x1 5 (by decide), x1 6 (by decide), x1 7 (by decide),
     H.F.x3, H.F.x4, H.F.x5, H.F.x6, H.F.x7, r1]
   by_cases k7 : k = 7
@@ -359,7 +359,7 @@ theorem dsuf {s0 : X86KState} {q d g b : Nat}
   · subst k3; simp
   by_cases k0 : k = 0
   · subst k0; simp
-  simp only [if_neg k7, if_neg k2, if_neg k1, if_neg k3, if_neg k0]
+  simp only [ite_eq_right k7, ite_eq_right k2, ite_eq_right k1, ite_eq_right k3, ite_eq_right k0]
   exact H.F.regs k hk k0 k1 k2 k3 k7
 
 /-- **the D1 block on Kraken** -/

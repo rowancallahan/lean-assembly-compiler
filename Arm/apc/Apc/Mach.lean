@@ -669,7 +669,7 @@ theorem gc_ok {L : Lay} (d : Fin 11) : ∀ (f n : Nat), n < 2 ^ f → ∀ {s : A
       obtain ⟨hA3, hc4, ho4⟩ := Core.At.split (core L) hA2
       have g1 : getR s₁ (r11 d) = BitVec.ofNat 64 (n / 2) := Core.Set1.same (core L) v₁
       by_cases hodd : n % 2 = 1
-      · simp only [hodd, if_true] at hc4 ho4 ⊢
+      · simp only [hodd, ite_true] at hc4 ho4 ⊢
         rw [show ([iShl (r11 d)] ++ [iInc (r11 d)]).length = 1 + 1 from rfl, ← next_add]
         refine (core L).seq_run (pc₁ := next (next pc (gc (r11 d) f (n / 2)).length) 1)
           (P := fun s₂ => (base L).Set1 s₁ s₂ (r11 d) (BitVec.ofNat 64 (n / 2) + BitVec.ofNat 64 (n / 2)) ∧
@@ -684,7 +684,7 @@ theorem gc_ok {L : Lay} (d : Fin 11) : ∀ (f n : Nat), n < 2 ^ f → ∀ {s : A
           apply BitVec.eq_of_toNat_eq; simp; omega
         rw [ev] at b
         exact Core.Set1.trans (core L) v₁ (Core.Set1.trans (core L) v₂ b)
-      · simp only [hodd, if_false, List.append_nil] at hc4 ho4 ⊢
+      · simp only [hodd, ite_false, List.append_nil] at hc4 ho4 ⊢
         refine (core L).runsTo_mono (dbl_ok d hA3) fun s₂ ⟨a, b, c⟩ => ⟨a, ?_, c.trans m₁⟩
         rw [g1] at b
         have ev : BitVec.ofNat 64 (n / 2) + BitVec.ofNat 64 (n / 2) = BitVec.ofNat 64 n := by

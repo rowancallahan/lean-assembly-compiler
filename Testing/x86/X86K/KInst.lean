@@ -27,7 +27,7 @@ theorem rgs (regs : Reg64s) (t n : Nat) (ht : t < 16) (hn : n < 16) (vl : BitVec
   rw [get64_set64]
   by_cases e : n = t
   · subst e; simp
-  · rw [if_neg (fun q => e (x86Reg_inj n hn t ht q.symm)), if_neg e]
+  · rw [ite_eq_right (fun q => e (x86Reg_inj n hn t ht q.symm)), ite_eq_right e]
 
 theorem rg_ofBitVec (d : MachineData) (n : Nat) : (d.regs.get64 (x86Reg n)) = (rg d n).toBitVec := rfl
 
@@ -149,7 +149,7 @@ theorem i_lea (s : X86KState) (d b : Nat) (f : UInt64) (hd : d < 16) (hb : b < 1
       ∀ k < 16, rg s'.core.data k = if k = d then rg s.core.data b + sx f else rg s.core.data k := by
   obtain ⟨rest, hf⟩ := hf
   have hdec := dec_mem 141 d b (Or.inl rfl) hd hb f s.core.pc rest
-  simp only [if_pos rfl] at hdec
+  simp only [ite_eq_left rfl] at hdec
   apply Exists.intro
   refine ⟨?_, ?_⟩
   · rw [step_of (by rw [hf]; exact hdec)]
@@ -223,7 +223,7 @@ theorem i_shI (s : X86KState) (x d k0 : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16
       refine ⟨?_, ?_⟩
       · rw [step_of (by rw [hf]; exact hdec)]
         kshift
-        simp only [Nat.mod_eq_of_lt hk0, h0, h1, x86Resolve, if_false, if_true, hk0]
+        simp only [Nat.mod_eq_of_lt hk0, h0, h1, x86Resolve, ite_false, ite_true, hk0]
         all_goals (try simp [x86Resolve])
         all_goals rfl
       refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
@@ -320,7 +320,7 @@ theorem i_vmovIn (s : X86KState) (k t : Nat) (hk : 0 < k ∧ k < 8) (ht : t < 16
       ∀ k', 0 < k' ∧ k' < 8 → xv s'.core.data k' = if k' = k then rg s.core.data t else xv s.core.data k' := by
   obtain ⟨rest, hf⟩ := hf
   have hdec := dec_vmov 110 k t (Or.inl rfl) hk ht s.core.pc rest
-  simp only [if_true] at hdec
+  simp only [ite_true] at hdec
   apply Exists.intro
   refine ⟨?_, ?_⟩
   · rw [step_of (by rw [hf]; exact hdec)]
@@ -337,7 +337,7 @@ theorem i_vmovOut (s : X86KState) (t k : Nat) (hk : 0 < k ∧ k < 8) (ht : t < 1
       ∀ k' < 16, rg s'.core.data k' = if k' = t then xv s.core.data k else rg s.core.data k' := by
   obtain ⟨rest, hf⟩ := hf
   have hdec := dec_vmov 126 k t (Or.inr rfl) hk ht s.core.pc rest
-  simp only [show ¬ (126 : Nat) = 110 from by decide, if_false] at hdec
+  simp only [show ¬ (126 : Nat) = 110 from by decide, ite_false] at hdec
   apply Exists.intro
   refine ⟨?_, ?_⟩
   · rw [step_of (by rw [hf]; exact hdec)]

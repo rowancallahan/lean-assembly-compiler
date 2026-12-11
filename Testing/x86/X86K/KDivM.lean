@@ -98,7 +98,7 @@ theorem dstep_inv (a b : UInt64) (j : Nat) (hj : j < 64) (q r : UInt64) (h : DIn
     obtain ⟨h1, h2⟩ := h.2 hb
     have hb0 : b = 0 := UInt64.toNat_inj.1 (by simpa using hb)
     subst hb0
-    simp only [dstep, show ¬ (r >>> j.toUInt64 < 0) from fun h => by simp [UInt64.lt_iff_toNat_lt] at h, if_false]
+    simp only [dstep, show ¬ (r >>> j.toUInt64 < 0) from fun h => by simp [UInt64.lt_iff_toNat_lt] at h, ite_false]
     refine ⟨?_, ?_⟩
     · rw [UInt64.toNat_add, UInt64.toNat_add, h1]
       have e0 : 64 - (j + 1) = 63 - j := by omega
@@ -130,11 +130,11 @@ theorem dloop_div (a b : UInt64) : dloop b 64 (0, a) = (divX 1 a b, divX 0 a b) 
   · obtain ⟨h1, h2⟩ := h.2 hb
     have hb0 : b = 0 := UInt64.toNat_inj.1 (by simpa using hb)
     subst hb0
-    simp only [divX, if_true, if_pos rfl, Prod.mk.injEq]
+    simp only [divX, ite_true, ite_eq_left rfl, Prod.mk.injEq]
     refine ⟨UInt64.toNat_inj.1 (by rw [h1]; decide), by rw [h2]; simp⟩
   · obtain ⟨h1, h2⟩ := h.1 (by omega)
     have hb0 : b ≠ 0 := fun e => hb (by rw [e]; rfl)
-    simp only [divX, if_true, if_neg hb0, Prod.mk.injEq, show ¬ (0 : Nat) = 1 from by decide, if_false]
+    simp only [divX, ite_true, ite_eq_right hb0, Prod.mk.injEq, show ¬ (0 : Nat) = 1 from by decide, ite_false]
     refine ⟨UInt64.toNat_inj.1 (by rw [h1, UInt64.toNat_div]), UInt64.toNat_inj.1 (by rw [h2, UInt64.toNat_mod])⟩
 
 end X86K

@@ -252,9 +252,9 @@ theorem memOK_w8 {D : Nat → Prop} {m : Nat → UInt64} {mem : Arm64.Memory} (h
     simp only [sbm, ite_true]
     rw [sb_byte _ _ _ _ (by omega) hk]
     by_cases hk' : k = e % 8
-    · rw [if_pos (by rw [hk']; congr 1; omega), if_pos hk']
-    · rw [if_neg (ad_ne (by omega) (by omega) (by omega)), if_neg hk']; exact (hab k hk).2.2
-  · rw [if_neg (ad_ne (by omega) (by omega) (by omega))]
+    · rw [ite_eq_left (by rw [hk']; congr 1; omega), ite_eq_left hk']
+    · rw [ite_eq_right (ad_ne (by omega) (by omega) (by omega)), ite_eq_right hk']; exact (hab k hk).2.2
+  · rw [ite_eq_right (ad_ne (by omega) (by omega) (by omega))]
     simp only [sbm, hac, ite_false]; exact (hab k hk).2.2
 
 /-- `ldrb wd, [xn, #f']` with `x[n] + f' = e` -/

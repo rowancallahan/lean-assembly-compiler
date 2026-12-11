@@ -189,9 +189,9 @@ theorem step_addi (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M
   by_cases z : rs = 0
   · subst z
     have hx0 : st.x 0 = 0 := A.hR.x0
-    rw [if_pos (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
+    rw [ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
     have g := S.movI s (xReg rd) (iu imm) r1 hB
-    have hn : (xblk C pc).length = 7 := by rw [xblk_some A.hc, xb_addi, if_pos (show (0 : Nat).toUInt64 = 0 from rfl)]; simp
+    have hn : (xblk C pc).length = 7 := by rw [xblk_some A.hc, xb_addi, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)]; simp
     rw [← hn, sx_iu imm (by omega) (by omega)] at g
     have ev : UInt64.ofNat (CallProbe.ea (st.x 0) imm) = UInt64.ofInt imm := by
       rw [hx0, ea_wrap 0 imm (by simpa [hx0] using h5) (by simpa [hx0] using h6)]; simp
@@ -199,9 +199,9 @@ theorem step_addi (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M
     exact rel_set A.hl A.hR A.hpcl r1 h1 g
   · have hz : ¬ rs.toUInt64 = 0 := fun e => z ((toU_eq0 h2).1 e)
     have r2 := acc h2 (e2.resolve_left hz)
-    rw [if_neg hz] at hB
+    rw [ite_eq_right hz] at hB
     have g := S.lea s (xReg rd) (xReg rs) (iu imm) r1 r2 hB
-    have hn : (xblk C pc).length = 8 := by rw [xblk_some A.hc, xb_addi, if_neg hz]; simp
+    have hn : (xblk C pc).length = 8 := by rw [xblk_some A.hc, xb_addi, ite_eq_right hz]; simp
     rw [← hn, A.reg r2 h2, sx_iu imm (by omega) (by omega), ← ea_wrap _ _ h5 h6] at g
     exact rel_set A.hl A.hR A.hpcl r1 h1 g
 
@@ -219,16 +219,16 @@ theorem step_sd (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.S
   by_cases z : r2 = 0
   · subst z
     have hx0 : st.x 0 = 0 := A.hR.x0
-    rw [if_pos (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
+    rw [ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
     have g := S.sd0 s (xReg r1) (iu off) _ rb hB hA (by omega) (A.W8 h6)
     rw [hx0]
-    exact rel_store8 S A.hl A.hR A.hpcl h6 (by rw [xblk_some A.hc, xb_sd, if_pos (show (0 : Nat).toUInt64 = 0 from rfl)]; simp) g
+    exact rel_store8 S A.hl A.hR A.hpcl h6 (by rw [xblk_some A.hc, xb_sd, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)]; simp) g
   · have hz : ¬ r2.toUInt64 = 0 := fun e => z ((toU_eq0 h1).1 e)
     have rt := acc h1 (e2.resolve_left hz)
-    rw [if_neg hz] at hB
+    rw [ite_eq_right hz] at hB
     have g := S.sd s (xReg r2) (xReg r1) (iu off) _ rt rb hB hA (by omega) (A.W8 h6)
     rw [A.reg rt h1] at g
-    exact rel_store8 S A.hl A.hR A.hpcl h6 (by rw [xblk_some A.hc, xb_sd, if_neg hz]; simp) g
+    exact rel_store8 S A.hl A.hR A.hpcl h6 (by rw [xblk_some A.hc, xb_sd, ite_eq_right hz]; simp) g
 
 theorem step_lbu (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {rd rs : Nat} {off : Int} (A : At S K C I s0 s pc st (.lbu rd rs off))
@@ -397,28 +397,28 @@ theorem step_br (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.S
     have hs := xoffs_succ C hpcl
     rw [hpc64] at g
     by_cases c : cd
-    · rw [if_pos c] at g ⊢
+    · rw [ite_eq_left c] at g ⊢
       rw [jrel _ _ _ _ (by rw [hs, ← hL] at hlt1; omega) (by omega) (by omega)] at g
       exact rel_jump A.hl A.hR g
-    · rw [if_neg c] at g ⊢
+    · rw [ite_eq_right c] at g ⊢
       have e : UInt64.ofNat (K.base + xoffs C pc) + L.toUInt64 = UInt64.ofNat (K.base + xoffs C (pc + 1)) := by
         rw [ofNat_addN, hs, ← hL, Nat.add_assoc]
       rw [e] at g
       exact rel_jump A.hl A.hR g
   by_cases z : b = 0
   · subst z
-    rw [if_pos (show (0 : Nat).toUInt64 = 0 from rfl)] at hblk
+    rw [ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)] at hblk
     rw [hcc] at hblk
     have g := S.br0 s _ (xReg a) _ r1 hc4 hblk
     rw [A.reg r1 ha, ← hx0, ← hcd] at g
-    exact fin 13 (by rw [xblk_some A.hc, xb_br _ pc hk' hk hA hB hC, if_pos (show (0 : Nat).toUInt64 = 0 from rfl)]; simp)
+    exact fin 13 (by rw [xblk_some A.hc, xb_br _ pc hk' hk hA hB hC, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)]; simp)
       (by decide) g
   · have hz : ¬ b.toUInt64 = 0 := fun e => z ((toU_eq0 hb).1 e)
     have r2 := acc hb (e2.resolve_left hz)
-    rw [if_neg hz, hcc] at hblk
+    rw [ite_eq_right hz, hcc] at hblk
     have g := S.br s _ (xReg a) (xReg b) _ r1 r2 hc4 hblk
     rw [A.reg r1 ha, A.reg r2 hb, ← hcd] at g
-    exact fin 9 (by rw [xblk_some A.hc, xb_br _ pc hk' hk hA hB hC, if_neg hz]; simp) (by decide) g
+    exact fin 9 (by rw [xblk_some A.hc, xb_br _ pc hk' hk hA hB hC, ite_eq_right hz]; simp) (by decide) g
 
 theorem xok_jal {N pc rd : Nat} {off : Int} (h : xok N pc (.jal rd off)) :
     (rd.toUInt64 = 0 ∨ _root_.C.e102 rd.toUInt64 = 1) := by
@@ -449,19 +449,19 @@ theorem step_jal (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.
   have hs := xoffs_succ C hpcl
   by_cases z : rd = 0
   · subst z
-    rw [if_pos (show (0 : Nat).toUInt64 = 0 from rfl)] at hblk
+    rw [ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)] at hblk
     have g := S.jmp s _ hblk
     have hL : (xblk C pc).length = 5 := by
-      rw [xblk_some A.hc, hxb, if_pos (show (0 : Nat).toUInt64 = 0 from rfl)]; simp [bpush]
+      rw [xblk_some A.hc, hxb, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)]; simp [bpush]
     rw [hpc64, show (5 : UInt64) = (5 : Nat).toUInt64 from rfl,
       jrel _ _ _ _ (by rw [hs, hL] at hlt1; omega) (by omega) (by omega)] at g
     rw [wr_zero]
     exact rel_jump A.hl A.hR g
   · have hz : ¬ rd.toUInt64 = 0 := fun e => z ((toU_eq0 h1).1 e)
     have r1 := acc h1 ((xok_jal A.ok).resolve_left hz)
-    rw [if_neg hz] at hblk
+    rw [ite_eq_right hz] at hblk
     have g := S.jal s (xReg rd) _ r1 hblk
-    have hL : (xblk C pc).length = 12 := by rw [xblk_some A.hc, hxb, if_neg hz]; simp
+    have hL : (xblk C pc).length = 12 := by rw [xblk_some A.hc, hxb, ite_eq_right hz]; simp
     rw [hpc64, show (12 : UInt64) = (12 : Nat).toUInt64 from rfl,
       jrel _ _ _ _ (by rw [hs, hL] at hlt1; omega) (by omega) (by omega), ofNat_addN, Nat.add_assoc, ← hL, ← hs] at g
     have hlink : UInt64.ofNat (st.b + st.lo (pc + 1)) = UInt64.ofNat (K.base + xoffs C (pc + 1)) := by
@@ -516,24 +516,24 @@ theorem step_aluG (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M
   rw [hk] at hblk
   by_cases hdb : rd = b
   · by_cases hda : rd = a
-    · rw [if_pos hdb, if_pos hda] at hblk
+    · rw [ite_eq_left hdb, ite_eq_left hda] at hblk
       have g := S.alu2 s p (xReg a) (xReg b) (xReg rd) r2 r3 r1 hp5 hblk
-      refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, if_pos hdb, if_pos hda]; simp) ?_ g
-      subst hdb; subst hda; rw [if_pos rfl, A.reg r2 h2]; exact hop _ _
-    · rw [if_pos hdb, if_neg hda] at hblk
+      refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, ite_eq_left hdb, ite_eq_left hda]; simp) ?_ g
+      subst hdb; subst hda; rw [ite_eq_left rfl, A.reg r2 h2]; exact hop _ _
+    · rw [ite_eq_left hdb, ite_eq_right hda] at hblk
       by_cases h2' : op = 2
-      · rw [if_pos h2'] at hblk
+      · rw [ite_eq_left h2'] at hblk
         have g := S.negAdd s (xReg a) (xReg rd) r2 r1 (fun q => hda (xReg_inj a h2 rd h1 r2 q.symm)) hblk
-        refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, if_pos hdb, if_neg hda, if_pos h2']; simp) ?_ g
+        refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, ite_eq_left hdb, ite_eq_right hda, ite_eq_left h2']; simp) ?_ g
         subst h2'; rw [A.reg r2 h2, A.reg r1 h1, hdb]; simp [aluf]
-      · rw [if_neg h2'] at hblk
+      · rw [ite_eq_right h2'] at hblk
         have g := S.alu1 s p (xReg a) (xReg rd) r2 r1 hp5 hblk
-        refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, if_pos hdb, if_neg hda, if_neg h2']; simp) ?_ g
+        refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, ite_eq_left hdb, ite_eq_right hda, ite_eq_right h2']; simp) ?_ g
         rw [A.reg r2 h2, A.reg r1 h1, hdb]; exact hcomm h2' _ _
-  · rw [if_neg hdb] at hblk
+  · rw [ite_eq_right hdb] at hblk
     have g := S.alu2 s p (xReg a) (xReg b) (xReg rd) r2 r3 r1 hp5 hblk
-    refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, if_neg hdb]; simp) ?_ g
-    rw [if_neg (fun q => hdb (xReg_inj b h3 rd h1 r3 q.symm)), A.reg r2 h2, A.reg r3 h3]; exact hop _ _
+    refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, ite_eq_right hdb]; simp) ?_ g
+    rw [ite_eq_right (fun q => hdb (xReg_inj b h3 rd h1 r3 q.symm)), A.reg r2 h2, A.reg r3 h3]; exact hop _ _
 
 theorem step_mul (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {rd a b : Nat} (A : At S K C I s0 s pc st (.alu 3 rd a b)) (h1 : rd < 32) (h2 : a < 32) (h3 : b < 32) :
@@ -552,17 +552,17 @@ theorem step_mul (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.
     all_goals (intro e; have := congrArg UInt64.toNat e; simp at this; omega)
   rw [hk] at hblk
   by_cases q : rd = b ∧ rd ≠ a
-  · rw [if_pos q] at hblk
+  · rw [ite_eq_left q] at hblk
     have g := S.mul1 s (xReg a) (xReg rd) r2 r1 hblk
-    refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, if_pos q]; simp) ?_ g
+    refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, ite_eq_left q]; simp) ?_ g
     rw [A.reg r2 h2, A.reg r1 h1, q.1]; simp [aluf, UInt64.mul_comm]
-  · rw [if_neg q] at hblk
+  · rw [ite_eq_right q] at hblk
     have g := S.mul2 s (xReg a) (xReg b) (xReg rd) r2 r3 r1 hblk
-    refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, if_neg q]; simp) ?_ g
+    refine fin_set S A r1 h1 (by rw [xblk_some A.hc, hk, ite_eq_right q]; simp) ?_ g
     by_cases q1 : rd = b
     · have q2 : rd = a := by omega
-      subst q1; subst q2; rw [if_pos rfl, A.reg r2 h2]; simp [aluf]
-    · rw [if_neg (fun e => q1 (xReg_inj b h3 rd h1 r3 e.symm)), A.reg r2 h2, A.reg r3 h3]; simp [aluf]
+      subst q1; subst q2; rw [ite_eq_left rfl, A.reg r2 h2]; simp [aluf]
+    · rw [ite_eq_right (fun e => q1 (xReg_inj b h3 rd h1 r3 e.symm)), A.reg r2 h2, A.reg r3 h3]; simp [aluf]
 
 theorem step_shift (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {op rd a b : Nat} (A : At S K C I s0 s pc st (.alu op rd a b)) (hop : op = 6 ∨ op = 7) (h1 : rd < 32) (h2 : a < 32)
