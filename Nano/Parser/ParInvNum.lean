@@ -41,7 +41,7 @@ theorem TokAt.num_inv {h : Buf} {p : UInt64} {v : Nat} {rest : List Tok} (r : To
   | num bs a b c d f x => exact ⟨bs, a, b, c, d, f, rfl, x⟩
 
 /-- **numerals**: `v87` stores the token's value (< 2^64) in h[31] -/
-theorem v87_tok {h : Buf} {p : UInt64} {v : Nat} {rest : List Tok} (r : TokAt h p (.num v :: rest)) (hn : (bget h 7).toNat < 2 ^ 32) :
+theorem v87_tok {h : Buf} {p : UInt64} {v : Nat} {rest : List Tok} (r : TokAt h p (.num v :: rest)) :
     v87 h p = bset h 31 v.toUInt64 ∧ v < 2 ^ 64 ∧ TokAt h (p + 9) rest ∧ bget h (d11 + p) = 5 := by
   obtain ⟨bs, hp, h5, hl, hc, hb, hv, tr⟩ := r.num_inv
   have hp' := UInt64.lt_iff_toNat_lt.mp hp
@@ -80,7 +80,7 @@ theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
   · have p3 := r.2.2.2.1
     rw [et] at p3
     obtain ⟨hn7, hl, har⟩ := rep_bounds r
-    obtain ⟨E87, vl, tr, _⟩ := v87_tok p3 hn7
+    obtain ⟨E87, vl, tr, _⟩ := v87_tok p3
     rw [E87] at hs ⊢
     have g31 : bget (bset h 31 v.toUInt64) 31 = v.toUInt64 := bget_bset_eq _ _ _ _ rfl (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)
     have g3 : bget (bset h 31 v.toUInt64) 3 = bget h 3 := bget_bset' _ _ _ _ (by decide)

@@ -264,7 +264,7 @@ theorem local_srun {K : LayW} {C tgt p} : ∀ (w k pc : Nat) (st : St), At C pc 
     obtain ⟨w0, w1, o1, o2⟩ := hw 0 (by omega)
     simp only [Nat.add_zero] at hk0 hk1 w0 w1 o1 o2
     have ea0 : ea (st.x 8) (offOf p k) = slotAddr p k (st.x 8).toNat :=
-      ea_slot p k _ hs0 hp hk0 _ rfl
+      ea_slot p k _ hs0 _ rfl
     let v := st.m (slotAddr p k (st.x 8).toNat)
     let st1 : St := ⟨upd st.x 5 v, st.m, st.b, st.ly⟩
     have s1 : step C (pc, st) = some (pc + 1, st1) := by simp [step, l0, wr, ea0, v, st1]
@@ -504,7 +504,7 @@ theorem bpush_srun {K : LayW} {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc
               (s.m ((s.x 31).toNat + 8)).toNat ((s.m (s.m ((s.x 31).toNat + 8)).toNat) + 1) ∧
       (s'.x 31).toNat = (s.x 31).toNat + 8 ∧ s'.b = s.b ∧
       (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → s'.x r = s.x r) := by
-  obtain ⟨s', hr, rest⟩ := bpush_runK s hC hx0 hsp hlen hb
+  obtain ⟨s', hr, rest⟩ := bpush_runK s hC hsp hlen hb
   refine ⟨s', sstar_of_run hr ?_, rest⟩
   intro j hj c hc
 
@@ -574,7 +574,7 @@ theorem bset_srun {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc bset
               else s.m) ∧
       (s'.x 31).toNat = (s.x 31).toNat + 16 ∧ s'.b = s.b ∧
       (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r) := by
-  obtain ⟨s', hr, rest⟩ := bset_runK s hC hx0 hsp hb
+  obtain ⟨s', hr, rest⟩ := bset_runK s hC hsp hb
   refine ⟨s', sstar_of_run hr ?_, rest⟩
   intro j hj c hc
 

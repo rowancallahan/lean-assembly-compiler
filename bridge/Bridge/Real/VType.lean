@@ -159,7 +159,7 @@ def xsh (sig : String → Option (List Sh × Sh)) : Nat → List Sh → X → Op
 
 theorem apps_shape : ∀ (g : X) (as : List X), (∃ n ls, g = .c n ls) ∨ (∃ f a, g = .app f a) →
     (∃ n ls, apps g as = .c n ls) ∨ (∃ f a, apps g as = .app f a)
-  | g, [], h => h
+  | _, [], h => h
   | g, a :: as, _ => apps_shape (.app g a) as (.inr ⟨g, a, rfl⟩)
 
 theorem xsh_apps {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat}

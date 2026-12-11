@@ -313,7 +313,7 @@ theorem localT_len (tgt p : Nat) : ∀ w k q, (localT tgt p k q w).length = 5 * 
   | 0, _, _ => rfl
   | w + 1, k, q => by simp [localT, pushA, push, localT_len tgt p w]; omega
 
-theorem ea_slot (p k s0 : Nat) (hs : s0 < 2 ^ 62) (hp : p < 2 ^ 20) (hk : k < p ∨ 8 * (k - p + 1) ≤ s0) (u : UInt64)
+theorem ea_slot (p k s0 : Nat) (hs : s0 < 2 ^ 62) (u : UInt64)
     (hu : u.toNat = s0) : ea u (offOf p k) = slotAddr p k s0 := by
   unfold ea offOf slotAddr; rw [hu]; split <;> omega
 

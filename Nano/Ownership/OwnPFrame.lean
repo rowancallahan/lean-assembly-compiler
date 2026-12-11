@@ -477,7 +477,7 @@ theorem fin_bin {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph
   · rw [ho29]; simp only
     rw [f4]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
-      have := rs_es hS pre (by omega); exact rs_congr this rfl rfl rfl rfl rfl
+      have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes
     have hB1 := bnd_prefix (A := { A with F := F2 }) hB hes
     rw [← hpre]
@@ -555,7 +555,7 @@ theorem fin_cont {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     left
     refine ⟨F2, by rw [hdrop] at hfin; exact hfin, ?_⟩
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
-      have := rs_es hS pre (by omega); exact rs_congr this rfl rfl rfl rfl rfl
+      have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes
     have hB1 := bnd_prefix (A := { A with F := F2 }) hB hes
     rw [← hpre]
@@ -590,7 +590,7 @@ theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
   rcases o29_ok hr hΦ hS hF hV hT hB (by omega) with ⟨F2, f', hfin, ho29, hF2⟩ | herr
   · rw [ho29]; simp only [f4, f6, rk_eq ha]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
-      have := rs_es hS pre (by omega); exact rs_congr this rfl rfl rfl rfl rfl
+      have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes
     have hB1 := bnd_prefix (A := { A with F := F2 }) hB hes
     rw [← hpre]
@@ -637,7 +637,7 @@ theorem fin_call {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     rw [bget_u _ (show off < 2 ^ 64 by omega), hnp, bget_u _ (show off + 1 < 2 ^ 64 by omega), hnr]
     simp only [u_add, u_mul]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
-      have := rs_es hS pre (by omega); exact rs_congr this rfl rfl rfl rfl rfl
+      have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes
     have hB1 := bnd_prefix (A := { A with F := F2 }) hB hes
     rw [← hpre]
@@ -696,7 +696,7 @@ theorem fin_call5 {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.
     simp only [h3, show (u 5 == u 5) = true from rfl, ite_true]
     simp only [f4, s20, s22]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
-      have := rs_es hS pre (by omega); exact rs_congr this rfl rfl rfl rfl rfl
+      have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes
     have hB1 := bnd_prefix (A := { A with F := F2 }) hB hes
     rw [← hpre]

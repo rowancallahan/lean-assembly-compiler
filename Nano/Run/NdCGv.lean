@@ -19,7 +19,7 @@ def CGT (S : SC) (K : GenRef.Cx) (e : Nd) : Prop := ∀ (hd d i h : Nat) (c : Li
 theorem u_lt_of (n : Nat) (hn : n < 2 ^ 32) (b : UInt64) (h : n.toUInt64 < b) : n < b.toNat := by
   rw [UInt64.lt_iff_toNat_lt, toU_lt n hn] at h; exact h
 
-theorem cgV_const (hS : SK S K) (v : UInt64)  :
+theorem cgV_const (v : UInt64)  :
     CGV S K (.const v) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -72,7 +72,7 @@ theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl
     (fun o ho => local_exact _ sl 1 o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) (by decide) hsw
       (by omega)) (by omega), hS.p]
 
-theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
+theorem cgV_bin (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
     CGV S K (.bin op a b) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa

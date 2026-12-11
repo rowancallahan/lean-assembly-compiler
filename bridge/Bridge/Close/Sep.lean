@@ -128,6 +128,7 @@ theorem conv_same {a b T : Expr} (k : Conv tab eqs thms [] a b T) : SameDen M φ
   exact ⟨X, d1, d2⟩
 
 omit hGall hmS in
+omit acc hthms hBuf in
 theorem bool_ne' {X Y : V} (dX : Denotes M.cval env φ ρ (boolC false) X)
     (dY : Denotes M.cval env φ ρ (boolC true) Y) : X ≠ Y :=
   bool_ne hP hnat htab heqs
@@ -136,6 +137,7 @@ theorem bool_ne' {X Y : V} (dX : Denotes M.cval env φ ρ (boolC false) X)
     (TabMono.hasTy_mono2 (GenTabs.htabE_of htabG) heqsE (NanoLDen.hty_bool false))
     (TabMono.hasTy_mono2 (GenTabs.htabE_of htabG) heqsE (NanoLDen.hty_bool true)) fc tc φ ρ dX dY
 
+omit hmS in
 /-- **distinct `Nat` literals denote distinct sets** -/
 theorem lit_sep {m n : Nat} (h : SameDen M φ ρ (litC m) (litC n)) : m = n := by
   have htabE := GenTabs.htabE_of htabG
@@ -152,7 +154,7 @@ theorem lit_sep {m n : Nat} (h : SameDen M φ ρ (litC m) (litC n)) : m = n := b
     have e2 : (m == n) = false := beq_eq_false_iff_ne.mpr hmn
     rw [e2, beq_self_eq_true] at e
     obtain ⟨Z, d1, d2⟩ := e
-    exact bool_ne' hP hnat acc htab heqs hthms htabG heqsE hBuf fc tc φ ρ d1 d2 rfl
+    exact bool_ne' hP hnat htab heqs htabG heqsE fc tc φ ρ d1 d2 rfl
 
 /-- **distinct `UInt64` literals denote distinct sets** (through the stored `ite_beq.nat`) -/
 theorem u64_sep {p q : Nat} (hp : p < big) (hq : q < big)
@@ -177,7 +179,7 @@ theorem u64_sep {p q : Nat} (hp : p < big) (hq : q < big)
     exfalso
     have e2 : (p == q) = false := beq_eq_false_iff_ne.mpr hpq
     simp only [e2, beq_self_eq_true, ite_true] at e
-    exact absurd (lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ e) (by decide)
+    exact absurd (lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf fc tc φ ρ e) (by decide)
 
 /-- the lengths of two byte lists whose encodings denote the same set agree (`lenN`) -/
 theorem encL_len {b b' : List UInt8} (h : SameDen M φ ρ (encL b) (encL b')) : b.length = b'.length := by
@@ -185,7 +187,7 @@ theorem encL_len {b b' : List UInt8} (h : SameDen M φ ρ (encL b) (encL b')) : 
     conv_same hP hnat acc htab heqs hthms φ ρ
       (TabMono.conv_mono2 (GenTabs.htabN_of htabG) heqsE (Conv.mono (GenTabs.hGN_of hGall) (GenLenN.conv_lenN l)))
   have hpl := h.plug (GenLenN.lenNC (.bvar 0)) (by obtain ⟨Z, d, -⟩ := lift b; exact ⟨Z, d⟩)
-  exact lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ
+  exact lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf fc tc φ ρ
     ((lift b).symm.trans (hpl.trans (lift b')))
 
 /-- the bytes at a position below `2^64` agree (`rd`) -/

@@ -65,7 +65,7 @@ theorem sI_ofInt (z : Int) (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63) : Bridge.sI (U
 theorem encJ_srli (rd rs sh : Nat) (hd : rd < 32) (hs : rs < 32) (hh : sh < 64) :
     encJ (.srli rd rs sh) = (I.i .srli rd rs (sh : Int)).enc := by
   simp only [encJ]
-  rw [Bridge.g2_enc _ _ _ _ _ (by decide) (by decide) (by simp; omega) (by simp; omega), sI_ofNat _ (by omega)]
+  rw [Bridge.g2_enc _ _ _ _ _ (by decide) (by simp; omega) (by simp; omega), sI_ofNat _ (by omega)]
   simp [I.enc, UInt64.toNat_ofNat, Nat.mod_eq_of_lt (show rd < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show rs < 2 ^ 64 by omega)]; rfl
 

@@ -300,8 +300,8 @@ the three large cases ran one after the other, ~4 s each) -/
 theorem nobot_E {f : Nat}
     (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
     (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
-    (iP : ∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot)
-    (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
+
+    :
     ∀ cx ts nx r, pExpr (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
   intro cx ts nx r h
   rw [pExpr.eq_def] at h
@@ -322,9 +322,9 @@ theorem nobot_E {f : Nat}
     | (subst h; simp))
 
 theorem nobot_P {f : Nat}
-    (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
-    (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
-    (iP : ∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot)
+
+
+
     (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
     ∀ cx ts nx r, pApp (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
   intro cx ts nx r h
@@ -347,9 +347,9 @@ theorem nobot_P {f : Nat}
 
 theorem nobot_A {f : Nat}
     (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
-    (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
-    (iP : ∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot)
-    (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
+
+
+    :
     ∀ cx ts nx r, pAtom (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
   intro cx ts nx r h
   rw [pAtom.eq_def] at h
@@ -379,7 +379,7 @@ theorem nobot : ∀ f, (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.
   | zero => refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pApp, pAtom]
   | succ f ih =>
     obtain ⟨iE, iB, iP, iA⟩ := ih
-    refine ⟨nobot_E iE iB iP iA, ?_, nobot_P iE iB iP iA, nobot_A iE iB iP iA⟩
+    refine ⟨nobot_E iE iB, ?_, nobot_P iA, nobot_A iE⟩
     intro cx m ts nx r h
     rw [pBin.eq_def] at h
     simp only at h

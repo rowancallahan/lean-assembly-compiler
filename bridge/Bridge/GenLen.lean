@@ -15,8 +15,8 @@ variable {V : Type w} [SetTheory V]
 /-- **`len` on an encoded list** converts to the encoding of its value -/
 theorem conv_lenG (l : List UInt8) :
     Conv NanoLDen.tab NanoLDen.eqs thmsG2 [] (lenC (encL l)) (u64ofC (litC (l.length % big))) u64C :=
-  Conv.mono (fun t ht => List.mem_cons_of_mem _ ht)
-    (.trans (Conv.mono (fun t ht => List.mem_cons_of_mem _ ht) (conv_len l)) (conv_wrap l.length))
+  Conv.mono (fun _ ht => List.mem_cons_of_mem _ ht)
+    (.trans (Conv.mono (fun _ ht => List.mem_cons_of_mem _ ht) (conv_len l)) (conv_wrap l.length))
 
 theorem trName_len : trName "len" = nm "len" := by decide +kernel
 

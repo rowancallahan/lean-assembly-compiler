@@ -15,8 +15,8 @@ theorem rep_pop {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (r : Rep h 
       Rep (bset h 5 fs.length.toUInt64) ts st fs := by
   intro t
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  obtain ⟨E, A, T1⟩ := step_top (ts := ts) r.2.2.2.2.2.2.2.2.2.2.2.2.2 (by omega) hn har
-  refine ⟨E, A, rep_tasks r (by simp [length_bset]) (fun i h5 _ => bget_bset' _ _ _ _ (by simp; omega)) (drop_bset0 _ _ _ (by simp)) T1 hD⟩
+  obtain ⟨E, A, T1⟩ := step_top r.2.2.2.2.2.2.2.2.2.2.2.2.2 (by omega) hn har
+  refine ⟨E, A, rep_tasks r (fun i h5 _ => bget_bset' _ _ _ _ (by simp; omega)) (drop_bset0 _ _ _ (by simp)) T1 hD⟩
 
 /-- **push**: a `v1` that leaves the status nonzero extends the represented stack by its frame -/
 theorem rep_push {h ts : Buf} {st : St} {fs : List Frame} (f : Frame) (a b : UInt64) (r : Rep h ts st fs)
@@ -27,7 +27,7 @@ theorem rep_push {h ts : Buf} {st : St} {fs : List Frame} (f : Frame) (a b : UIn
   have rT := r.2.2.2.2.2.2.2.2.2.2.2.2.2
   obtain ⟨L, _, _, U⟩ := v1_eff h f.code.toUInt64 a b hg (by omega)
   have T := tasks_push f a b rT (by rw [← rT.1]; exact hg) (by omega) hn har hf
-  exact rep_tasks r L (fun i h5 hi => U i h5 (by omega)) (drop_v1 _ _ _ _ hl) T hD
+  exact rep_tasks r (fun i h5 hi => U i h5 (by omega)) (drop_v1 _ _ _ _) T hD
 
 /-! ## task 44: `args c k` (v119) -/
 theorem h_args {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Frame} (r : Rep h ts st (.args c k :: fs))

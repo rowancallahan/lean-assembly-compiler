@@ -147,7 +147,7 @@ theorem ph_assign {a sz st k st'} (h : stepF (.assign a sz) st = some (k, st'))
     obtain ⟨rfl, rfl⟩ := hw
     exact ⟨_, Nat.succ_le_of_lt (Nat.lt_of_le_of_ne hai (Ne.symm hne)), Or.inr ⟨_, List.mem_append_left _ (List.mem_singleton_self _)⟩⟩
 
-theorem wf_gen {f : Frame} {r k : List Frame} {st st' : St} {g1 : G} (hs : Shape (f :: r)) (he : effF st.ctx f st.g = some g1) (hg : (effL st.ctx r g1).isSome)
+theorem wf_gen {f : Frame} {r k : List Frame} {st st' : St} {g1 : G} (hs : Shape (f :: r)) (hg : (effL st.ctx r g1).isSome)
     (hgh : ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (f.final = true ∨ g1.le g2)) (hk : KOK f k)
     (hr : f.final = false → ∀ g g', g.le g' → (effL st.ctx r g).isSome → (effL st'.ctx r g').isSome)
     (hsi : SInv st') (hph : PhOK (k ++ r) st') : WF (k ++ r) st' := by
@@ -178,10 +178,10 @@ theorem wf_step {f r k st st'} (h : stepF f st = some (k, st')) (hw : WF (f :: r
   have hr0 : f.final = true → r = [] := (finalsLast_cons hs.1).2
   have nph := noPh hs hp
   cases f with
-  | group a => exact wf_gen hs he hg (gh_group h hi.1 he) (ks_all h) (hr_final rfl) (si_group h he hi) (by have := hr0 rfl; subst this; simp only [List.append_nil]; exact ph_group h (by simp only [effF, St.g] at he; split at he; assumption; simp at he) hp)
-  | assign a sz => exact wf_gen hs he hg (gh_assign h hi.1 he) (ks_all h) (fun _ _ _ _ _ => by obtain ⟨tys, _, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; simp [effL, effF]) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at *)) (si_assign h he hi) (by obtain ⟨tys, hty, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; exact ph_assign h hp) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at hty))
+  | group a => exact wf_gen hs hg (gh_group h hi.1 he) (ks_all h) (hr_final rfl) (si_group h he hi) (by have := hr0 rfl; subst this; simp only [List.append_nil]; exact ph_group h (by simp only [effF, St.g] at he; split at he; assumption; simp at he) hp)
+  | assign a sz => exact wf_gen hs hg (gh_assign h he) (ks_all h) (fun _ _ _ _ _ => by obtain ⟨tys, _, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; simp [effL, effF]) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at *)) (si_assign h he hi) (by obtain ⟨tys, hty, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; exact ph_assign h hp) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at hty))
   | _ =>
-    exact wf_gen hs he hg (gh_all _ h hi.1 he) (ks_all h) (by first | exact hr_ctx (cx_all h rfl) | exact hr_final rfl)
+    exact wf_gen hs hg (gh_all _ h hi.1 he) (ks_all h) (by first | exact hr_ctx (cx_all h rfl) | exact hr_final rfl)
       (by first | exact si_all _ h he hi | exact si_all _ h he hi (nph rfl (by intro _ h; cases h) (by intro _ _ h; cases h)))
       (by first
         | exact ph_of_all (bs_all h rfl hi (nph rfl (by intro _ h; cases h) (by intro _ _ h; cases h)))

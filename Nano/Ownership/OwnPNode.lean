@@ -378,7 +378,7 @@ theorem ph2_if_cond {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
       left
       refine ⟨F2, by rw [hds, hdrop] at hfin; exact hfin, ?_⟩
       have hS1 : RS W (bset s (u 7) (u r.vb)) { A with F := F2, es := pre } := by
-        have := rs_es hS pre (by omega); rw [hpre] at this; exact rs_congr this rfl rfl rfl rfl rfl
+        have := rs_es hS pre; rw [hpre] at this; exact rs_congr this rfl rfl rfl rfl rfl
       have hS2 : RS W (bset (bset s (u 7) (u r.vb)) (u 10) (u (A.sn.length + 1)))
           { A with F := F2, es := pre, sn := A.sn ++ [F2] } :=
         rs_set hS1 (r := 10) (by omega) _ (by simp [regL, hpre]) rfl
@@ -804,7 +804,7 @@ theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
       refine ⟨F2, kv, htr, by omega, by omega, take_drop_eq rfl (by omega) (fun i hi => (h2 i (by omega) (by omega)).1),
         (notDeadR_iff F2 r.a kv.length).mpr (fun i hi => (h2 i (by omega) (by omega)).2), ?_⟩
       have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
-        have := rs_es hS pre (by omega); exact rs_congr this rfl rfl rfl rfl rfl
+        have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
       have hS2 : RS W (bset (bset s (u 7) (u pre.length)) (u 11) (u 2)) { A with F := F2, es := pre, ph := 2 } :=
         rs_set hS1 (r := 11) (by omega) _ (by simp [regL]) rfl
       have hS3 := o2_eq hS2 (Φ0 := Φ0) (r := r) hΦ hB.2.2.2.2.2.1 (k := 2) (by omega) 1

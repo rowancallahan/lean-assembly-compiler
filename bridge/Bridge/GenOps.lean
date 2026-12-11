@@ -39,7 +39,7 @@ def u64Mod : Thm := ⟨nm "u64_mod", [natC], AddOne.L1, u64C, u64ofC (.bvar 0), 
 def thmsG : List Thm := u64Mod :: thmsP
 
 theorem liftP {a b T : Expr} (c : C a b T) : Conv NanoLDen.tab NanoLDen.eqs thmsG [] a b T :=
-  Conv.mono (fun t ht => List.mem_cons_of_mem _ ht) c
+  Conv.mono (fun _ ht => List.mem_cons_of_mem _ ht) c
 
 /-- `UInt64.ofNat n ≡ UInt64.ofNat (n % 2^64)` on literals -/
 theorem conv_wrap (n : Nat) : Conv NanoLDen.tab NanoLDen.eqs thmsG [] (u64ofC (litC n)) (u64ofC (litC (n % big))) u64C :=
@@ -109,6 +109,7 @@ variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UI
   (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs)
 include acc hP hnat htab heqs hthms hps htabE hG heqsE
 
+omit [SetTheory V] acc hP hnat htab heqs hthms hps in
 /-- a closed conversion of the library, in the program's tables -/
 theorem lift {a b T : Expr} (c : Conv NanoLDen.tab NanoLDen.eqs thmsG [] a b T) : Conv tab eqs thms [] a b T :=
   TabMono.conv_mono2 htabE heqsE (Conv.mono hG c)
@@ -137,7 +138,7 @@ theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) d pb (hA (b, pb) (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (lift acc hP hnat htab heqs hthms hps htabE hG heqsE (conv_add64 x.toNat y.toNat))
+      (lift htabE hG heqsE (conv_add64 x.toNat y.toNat))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N d j (vs.map valSh)
           (ExprSpec.apps (.c "HAdd.hAdd" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHAdd" [0]) [U, .c "instAddUInt64" []], a, b])) =
@@ -180,7 +181,7 @@ theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) d pb (hA (b, pb) (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (lift acc hP hnat htab heqs hthms hps htabE hG heqsE (conv_mul64 x.toNat y.toNat))
+      (lift htabE hG heqsE (conv_mul64 x.toNat y.toNat))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N d j (vs.map valSh)
           (ExprSpec.apps (.c "HMul.hMul" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHMul" [0]) [U, .c "instMulUInt64" []], a, b])) =
@@ -223,7 +224,7 @@ theorem bin_sub {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
     obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .uw (xsh_mono hbx) d pb (hA (b, pb) (by simp)) ρ
     have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
     obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
-      (lift acc hP hnat htab heqs hthms hps htabE hG heqsE (conv_sub64 x.toNat y.toNat))
+      (lift htabE hG heqsE (conv_sub64 x.toNat y.toNat))
     refine ⟨X, ?_, ?_⟩
     · have hN : substB (vs.map (encV encB)) (N d j (vs.map valSh)
           (ExprSpec.apps (.c "HSub.hSub" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHSub" [0]) [U, .c "instSubUInt64" []], a, b])) =

@@ -167,7 +167,7 @@ theorem ph1_loop_s {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A
     have hbnd : pre.length + kz.length + ks.length < 2 ^ 64 := by omega
     -- the end state
     have hS2 : RS W (bset s (u 7) (u (pre.length + kz.length))) { A with F := Fs, es := pre ++ kz } := by
-      have := rs_es hS0 (pre ++ kz) (by simp; omega); simpa using this
+      have := rs_es hS0 (pre ++ kz); simpa using this
     have hV2 : RV v' { A with F := Fs, es := pre ++ kz } := rv_prefix hV1' (pre := pre ++ kz) (acc := ks) (by simp)
     have hB2 : Bnd W { A with F := Fs, es := pre ++ kz } := bnd_prefix hB1 (pre := pre ++ kz) (acc := ks) (by simp)
     have hend : St W (o2 (bset (bset s (u 7) (u (pre.length + kz.length))) (u 11) (u 2)) (u 2) (u 2)) f' v'

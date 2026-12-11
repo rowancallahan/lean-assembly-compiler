@@ -96,8 +96,8 @@ include acc hP hnat htab heqs hthms hsf hprog htabE heqsE hGI hK htabI htabN hGN
 theorem cases_frag : Cases M φ encB o kf thms where
   bv hi := case_bv (encDen hP hnat htab heqs htabE heqsE htabI henc hlev) hi
   lt hev hv hb := case_lt acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf hev hv hb
-  litU := case_litU acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
-  litN := case_litN acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  litU := case_litU acc hP hnat htab heqs hthms (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
+  litN := case_litN acc hP hnat htab heqs hthms (hG3 hGI _ (by simp [GenRd.thmsG3, thmsG2, thmsG, NanoLDen.thmsP]))
   bin {vs n ls t1 t2 t3 i a b x y z} hb ha hb' := by
     have hGo : ∀ t ∈ thmsG, t ∈ thms := fun t ht => hG3 hGI t (hG2 t (List.mem_cons_of_mem _ ht))
     unfold binV at hb
@@ -105,13 +105,13 @@ theorem cases_frag : Cases M φ encB o kf thms where
     · cases hb; exact bin_add acc hP hnat htab heqs hthms hprog.sh htabE hGo heqsE ha hb'
     · cases hb; exact bin_sub acc hP hnat htab heqs hthms hprog.sh htabE hGo heqsE ha hb'
     · cases hb; exact bin_mul acc hP hnat htab heqs hthms hprog.sh htabE hGo heqsE ha hb'
-    · cases hb; exact GenBits.bin_and acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
-    · cases hb; exact GenBits.bin_or acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
-    · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
-    · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
-    · cases hb; exact GenBits.bin_xor acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
-    · cases hb; exact GenBits.bin_div acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
-    · cases hb; exact GenBits.bin_mod acc hP hnat htab heqs hthms hprog.sh htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_and acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_or acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_shl acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_shr acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_xor acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_div acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
+    · cases hb; exact GenBits.bin_mod acc hP hnat htab heqs hthms htabB hGB heqsE ha hb'
     · cases hb
   iteT _ hrb ht := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev true hrb ht
   iteF _ hrb he := GenIte.case_ite acc hP hnat htab heqs hthms hprog.sh htabE heqsE hGI hK htabI henc hlev false hrb he

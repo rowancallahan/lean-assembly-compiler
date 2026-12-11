@@ -27,7 +27,7 @@ theorem pairS_mo {wa : Nat} {SA SB : SemW} (ha : ∀ env, Mo (SA env)) (hb : ∀
   exact ⟨r1, ha env _ _ _ _ h1 hs hs', r2, hb env _ _ _ _ h2 (by omega) (by omega), he⟩
 
 theorem localS_mo : ∀ (w k : Nat) (env : Env), Mo (localS k w env)
-  | 0, k, env => nilS_mo env
+  | 0, _, env => nilS_mo env
   | w + 1, k, env => pairS_mo (fun e => leafS_mo _ e) (fun e => localS_mo w (k + 1) e) env
 
 theorem one_mo {S : Env → Nat → Hp → Option (UInt64 × Hp)} (h : ∀ env, Mo (S env)) (env : Env) : Mo (one S env) := by

@@ -20,7 +20,7 @@ theorem rep_cursor {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
   have u3 : (3 : UInt64).toNat = 3 := rfl
   have cells : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset g 3 p') i = bget g i := fun i a => bget_bset' _ _ _ _ (by rw [u3]; omega)
   have et' : TokAgree g (bset g 3 p') := ⟨cells 7 (by decide), fun i hi => cells i (by omega)⟩
-  refine rep_tok R (by simp [length_bset]) (fun i _ b _ => cells i b) (drop_bset0 _ _ _ (by decide))
+  refine rep_tok R (fun i _ b _ => cells i b) (drop_bset0 _ _ _ (by decide))
     (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u3]; omega)]; exact tokAt_frame et' hn hK) ?_ rfl
   exact tasks_frame R.2.2.2.2.2.2.2.2.2.2.2.2.2 (cells 5 (by decide)) (fun i a b => cells i (by omega)) et' hn
     (fun i a _ => cells i (by omega)) (fun i a _ => cells i (by omega)) har

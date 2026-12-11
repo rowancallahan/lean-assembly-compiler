@@ -91,7 +91,7 @@ theorem g32_bnew (o : Buf) (κ : Nat) (ho : o.length + 50 < 2 ^ 32) :
   rw [show (o.length + (0 + 1) + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length).toUInt64 + 2 =
       UInt64.ofNat (o.length + 1 + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length) + 2 from by simp [Nat.toUInt64],
     jal1 _ (by omega), e7, g23_exact _ 7 _ (by decide), g21_eq,
-    show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, g22_exact _ 5 (by decide) (by simp; omega)]
+    show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, g22_exact _ 5 (by simp; omega)]
   simp [bnewT, encG, iu, g10, g12, g1, g4, aluF, List.append_assoc]
   congr 2; omega
 end prims

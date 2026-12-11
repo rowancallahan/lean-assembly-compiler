@@ -230,7 +230,7 @@ theorem regs {W : WCx} {s : Buf} {A : AS} (h : RS W s A) :
    rs_get h (k := 13) rfl⟩
 
 /-! ## frames -/
-theorem frame_idx {m k : Nat} (hm : m < 2 ^ 30) (hk : k < 8) :
+theorem frame_idx {m k : Nat} (hm : m < 2 ^ 30) :
     16 + 8 * (u (m + 1) - 1) + u k = u (16 + 8 * m + k) := by
   rw [show (1 : UInt64) = u 1 from rfl, u_sub (by omega) (by omega), show m + 1 - 1 = m by omega, show (16 : UInt64) = u 16 from rfl,
     show (8 : UInt64) = u 8 from rfl, u_mul, u_add, u_add]
@@ -239,7 +239,7 @@ theorem o1_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) {Φ0 : List Fr} {r : F
     (hb : A.Φ.length ≤ 2 ^ 30) {k : Nat} (hk : k < 8) : o1 s (u k) = u (r.fld k) := by
   have h4 := (regs h).2.2.2.1
   have hl : A.Φ.length = Φ0.length + 1 := by rw [hΦ]; simp
-  unfold o1; rw [h4, hl, frame_idx (by omega) hk, bget_u s (by omega), h.2.2.2 Φ0.length (by omega) k hk, hΦ]
+  unfold o1; rw [h4, hl, frame_idx (by omega), bget_u s (by omega), h.2.2.2 Φ0.length (by omega) k hk, hΦ]
   simp [List.getD_eq_getElem?_getD]
 
 theorem o2_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) {Φ0 : List Fr} {r : Fr} (hΦ : A.Φ = Φ0 ++ [r])
@@ -248,7 +248,7 @@ theorem o2_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) {Φ0 : List Fr} {r : F
   have h4 := (regs h).2.2.2.1
   have hl : A.Φ.length = Φ0.length + 1 := by rw [hΦ]; simp
   obtain ⟨hl1, hl2, hrg, hfr⟩ := h
-  unfold o2; rw [h4, hl, frame_idx (by omega) hk, bset_u s (by omega)]
+  unfold o2; rw [h4, hl, frame_idx (by omega), bset_u s (by omega)]
   refine ⟨by simp; omega, by simp; omega, ?_, ?_⟩
   · intro k' y hk'
     have hk16 : k' < 16 := by

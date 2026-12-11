@@ -41,7 +41,7 @@ theorem tasks_arena_ext {h : Buf} {arena arena' : List RN} {fs : List Frame} (r 
 
 /-- Rep when only h[5], the task records, h[8], h[9], the operand stack and the arena changed -/
 theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' : List RN} (r : Rep h ts st fs)
-    (hl : h'.length = h.length)
+
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 8 → i.toNat ≠ 9 → (i.toNat < 64 ∨ 147520 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' := by
@@ -81,7 +81,7 @@ theorem tasks_frame_nf {h h' : Buf} {arena : List RN} {fs : List Frame} (r : Tas
   obtain ⟨r5, rl, rk⟩ := r
   refine ⟨by rw [e5]; exact r5, rl, fun k hk => ?_⟩
   have tk : taskAt h' (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-    taskAt_frame _ (by omega) (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
+    taskAt_frame _ (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
   have nf : (fs[k]'hk).isFlat = false := by
     have := List.all_eq_true.mp hnf _ (List.getElem_mem hk); simpa using this
   simp only [tk]
@@ -119,7 +119,7 @@ theorem rep_v5g {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (h
     · exact HI i hi
   have et : TokAgree h (v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (if p = true then 1 else 0) n.toUInt64) :=
     ⟨LO 7 (by decide) (by decide) (by decide), fun i hi => HI i (by omega)⟩
-  refine rep_arena r L e DR AR (tasks_arena_ext (tasks_frame_nf rT hnf (LO 5 (by decide) (by decide) (by decide))
+  refine rep_arena r e DR AR (tasks_arena_ext (tasks_frame_nf rT hnf (LO 5 (by decide) (by decide) (by decide))
     (fun i a b => LO i (by have := rT.2.1; omega) (by omega) (by omega)) et hn7 ES) ⟨_, rfl⟩) rfl
 
 theorem rep_v5 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat))
@@ -241,7 +241,7 @@ theorem rep_set3 {h ts : Buf} {st : St} {fs : List Frame} {q : UInt64} {toks' : 
   have u3 : (3 : UInt64).toNat = 3 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset h 3 q) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u3]; omega)
   have et : TokAgree h (bset h 3 q) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
-  refine rep_tok r (length_bset _ _ _) (fun i _ h3 _ => c i h3) (drop_bset0 _ _ _ (by decide))
+  refine rep_tok r (fun i _ h3 _ => c i h3) (drop_bset0 _ _ _ (by decide))
     (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u3]; omega)]; exact tokAt_frame et hn hq) ?_ rfl
   exact tasks_frame r.2.2.2.2.2.2.2.2.2.2.2.2.2 (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn
     (fun i a _ => c i (by omega)) (fun i a _ => c i (by omega)) har

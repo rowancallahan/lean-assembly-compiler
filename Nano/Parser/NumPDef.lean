@@ -158,7 +158,7 @@ def Rep (F : Buf) (le lv : List Bool) : Prop := ∀ p, F.getD p 0 = cd (lv.getD 
 
 /-! ## the leaves of an operand tree -/
 def U82 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, f, w, t, b, c => 4
+  | 0, _, _, _, _, _, _ => 4
   | n + 1, x, f, w, t, b, c =>
     if t == 0 then b ||| c
     else
@@ -477,7 +477,7 @@ theorem u83_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 
 
 /-! ## a literal-only leaf of an operand tree (`u88`, `u89`) -/
 def U88 : Nat → Buf → Buf → Buf → UInt64 → UInt64
-  | 0, x, f, w, t => 4
+  | 0, _, _, _, _ => 4
   | n + 1, x, f, w, t =>
     if t == 0 then 0
     else

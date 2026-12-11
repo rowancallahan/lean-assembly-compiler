@@ -995,7 +995,7 @@ theorem let_src1 {σ σ1 : AH} {Kk : List Nat} {F F1 G : List Bool} {Γ : List (
     obtain ⟨j, l', a, b, c, d⟩ := src_idx i hS esi et ri hs
     exact ⟨j, l', a, ⟨b.1, mG j b.2⟩, c, d⟩
 
-theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (s w : Nat)
+theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (s w : Nat)
     (v b : ParSpec.Nd) (ihv : NodeOK cx K oc D v) (ihb : NodeOK cx K oc D b) :
     NodeOK cx K oc D (ParSpec.Nd.letE s w v b) := by
   intro hC hK2 Γ ks F F' es env ew σ sp H vs H' hT hc hE hA h8 hhb hr hs
@@ -2251,7 +2251,7 @@ theorem node_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
   | .loc s w => node_loc cx K oc D s w
   | .bin op a b => node_bin cx K oc D hW op a b (node_all cx K oc D hRs hW hX hCR a) (node_all cx K oc D hRs hW hX hCR b)
   | .ite c a b t e => node_ite cx K oc D hRs hW c a b t e (node_all cx K oc D hRs hW hX hCR a) (node_all cx K oc D hRs hW hX hCR b) (node_all cx K oc D hRs hW hX hCR t) (node_all cx K oc D hRs hW hX hCR e)
-  | .letE s w v b => node_let cx K oc D hRs hW s w v b (node_all cx K oc D hRs hW hX hCR v) (node_all cx K oc D hRs hW hX hCR b)
+  | .letE s w v b => node_let cx K oc D hW s w v b (node_all cx K oc D hRs hW hX hCR v) (node_all cx K oc D hRs hW hX hCR b)
   | .pair cs => node_pair cx K oc D hW cs (nodes_all cx K oc D hRs hW hX hCR cs)
   | .call i as => node_call cx K oc D hW hCR i as (nodes_all cx K oc D hRs hW hX hCR as)
   | .prim p as => node_prim cx K oc D hW hX p as (nodes_all cx K oc D hRs hW hX hCR as)

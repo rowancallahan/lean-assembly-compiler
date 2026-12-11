@@ -26,7 +26,7 @@ def M40 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s :
     (let (b1, z) := u31 x d b bt y y1 a2;
      let (v, z1) := z;
      let (vt, z2) := z1;
-     let (e, z3) := z2;
+     let (_, z3) := z2;
      let (ok, y3) := z3;
      if ok == 1 then
        (let (b2, z4) := u26 b1 bt v 0 vt a;

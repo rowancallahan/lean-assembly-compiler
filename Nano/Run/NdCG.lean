@@ -436,7 +436,7 @@ theorem rpre_push (b : Bool) (h : Nat) (hh : h < 2 ^ 32) :
   cases b
   · simp [rpre]
   · simp only [rpre, ite_true]
-    exact em_of (B := 2 ^ 32) (t := fun q => pushA 1 q 30) (fun o ho => g22_exact o 30 (by decide) ho) hh
+    exact em_of (B := 2 ^ 32) (t := fun q => pushA 1 q 30) (fun o ho => g22_exact o 30 ho) hh
 
 /-! ## the matching theorem -/
 end Templates

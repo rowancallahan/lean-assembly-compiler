@@ -328,7 +328,7 @@ structure DefA where
 /-- binder groups `(a b : T)` -/
 def pBinders : Nat → Bool → List Tok → Option (List (List (List Nat) × TyR) × List Tok)
   | 0, _, _ => none
-  | f + 1, first, .k 6 :: r =>
+  | f + 1, _, .k 6 :: r =>
     let rec ids : List Tok → Option (List (List Nat) × List Tok)
       | .id a :: r => (ids r).map fun (l, r') => (a :: l, r')
       | r => some ([], r)

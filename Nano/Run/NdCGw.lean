@@ -7,7 +7,7 @@ variable {S : SC} {K : GenRef.Cx}
 
 set_option maxHeartbeats 1000000
 
-theorem cgV_pair (hS : SK S K) (cs : List Nd) (ICS : CGL S K cs) :
+theorem cgV_pair (cs : List Nd) (ICS : CGL S K cs) :
     CGV S K (.pair cs) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -152,7 +152,7 @@ theorem cgV_loop (hS : SK S K) (z : Nd) (s' : Nd) (IZ : CGT S K z) (IS2 : CGT S 
   refine Mt.at (h := h) (X := h + (3 + lnT S z + 2 + lnT S s')) ?_ rfl (by simp [lZ, lS]; omega)
   simpa [lZ, lS, List.append_assoc] using m3
 
-theorem cgV_cont (hS : SK S K) (e : Nd)  :
+theorem cgV_cont (e : Nd)  :
     CGV S K (.cont e) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -164,7 +164,7 @@ theorem cgL_nil : CGL S K [] := by
   obtain ⟨rfl, rfl, rfl⟩ := invS_nil hc
   exact ⟨by simp [serL], by simpa [tmL] using Mt.plain [] h h, fun _ => rfl, trivial⟩
 
-theorem cgL_cons (hS : SK S K) (x : Nd) (xs : List Nd) (IX : CGV S K x) (IL : CGL S K xs) :
+theorem cgL_cons (x : Nd) (xs : List Nd) (IX : CGV S K x) (IL : CGL S K xs) :
     CGL S K (x :: xs) := by
   intro d i h n c i' E nb hn sa hc hd hh
   subst hn

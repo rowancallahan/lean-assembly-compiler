@@ -27,7 +27,7 @@ theorem shl_lt (x k : Nat) (h : x < 2 ^ (64 - k)) (hk : k < 64) : (x <<< k) % 2 
     _ = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
 
 /-- I-type: `g2 p f3 d a v` is `encIt` with the signed immediate `sI v` -/
-theorem g2_enc (p f3 d a v : UInt64) (hp : p.toNat < 128) (hf : f3.toNat < 8) (hd : d.toNat < 32) (ha : a.toNat < 32) :
+theorem g2_enc (p f3 d a v : UInt64) (hf : f3.toNat < 8) (hd : d.toNat < 32) (ha : a.toNat < 32) :
     (C.g2 p f3 d a v).toNat = encIt p.toNat f3.toNat d.toNat a.toNat (sI v) := by
   unfold C.g2 encIt
   rw [bits_sI12]
@@ -116,10 +116,10 @@ theorem g1_enc (f7 f3 d a b : UInt64) (h7 : f7.toNat < 128) (hf : f3.toNat < 8) 
 /-! ## per instruction: C's emitters produce nano-v2's `I.enc` words (registers as Nats < 32) -/
 theorem g10_I (d a v : UInt64) (hd : d.toNat < 32) (ha : a.toNat < 32) :
     (C.g10 d a v).toNat = (I.i .addi d.toNat a.toNat (sI v)).enc := by
-  unfold C.g10; rw [g2_enc _ _ _ _ _ (by decide) (by decide) hd ha]; rfl
+  unfold C.g10; rw [g2_enc _ _ _ _ _ (by decide) hd ha]; rfl
 theorem g11_I (d a v : UInt64) (hd : d.toNat < 32) (ha : a.toNat < 32) :
     (C.g11 d a v).toNat = (I.ld d.toNat a.toNat (sI v)).enc := by
-  unfold C.g11; rw [g2_enc _ _ _ _ _ (by decide) (by decide) hd ha]; rfl
+  unfold C.g11; rw [g2_enc _ _ _ _ _ (by decide) hd ha]; rfl
 theorem g12_I (b a v : UInt64) (hb : b.toNat < 32) (ha : a.toNat < 32) :
     (C.g12 b a v).toNat = (I.sd b.toNat a.toNat (sI v)).enc := by
   unfold C.g12; rw [g3_enc _ _ _ _ (by decide) hb ha]; rfl
@@ -141,7 +141,7 @@ theorem g4_bltu (a b v : UInt64) (ha : a.toNat < 32) (hb : b.toNat < 32) :
 theorem g2_jalr (a : UInt64) (ha : a.toNat < 32) :
     BitVec.ofNat 32 (C.g2 C.g_103 0 0 a 0).toNat =
       BitVec.ofNat 32 ((0 : BitVec 12).toNat <<< 20 ||| a.toNat <<< 15 ||| (0 : Nat) <<< 7 ||| 0x67) := by
-  rw [g2_enc _ _ _ _ _ (by decide) (by decide) (by decide) ha]
+  rw [g2_enc _ _ _ _ _ (by decide) (by decide) ha]
   unfold encIt; rw [bits_sI12]; simp [show C.g_103.toNat = 0x67 from rfl]
 
 end Bridge

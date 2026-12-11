@@ -990,7 +990,7 @@ def SP (x : Buf) (np : Nat) (p : Nd × Nat × Nat) : Prop :=
 
 /-- `u14`'s result word (the old value form) -/
 def U14 : Nat → Buf → Buf → UInt64 → UInt64
-  | 0, x, w, t => 2
+  | 0, _, _, _ => 2
   | n + 1, x, w, t =>
     if t == 0 then 0
     else
@@ -1192,7 +1192,7 @@ theorem u15_zero' (x : Buf) : u15 x 0 = 0 := by
 
 /-- `u71`'s result word -/
 def U71 : Nat → Buf → Buf → UInt64 → UInt64
-  | 0, x, w, t => 2
+  | 0, _, _, _ => 2
   | n + 1, x, w, t =>
     if t == 0 then 0
     else

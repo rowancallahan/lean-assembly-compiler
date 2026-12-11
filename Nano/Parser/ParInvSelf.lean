@@ -265,7 +265,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
         by have hinp' : ¬ (List.filter RN.isInp (List.take k st.vals)).length = k := by simpa [List.filter_reverse] using hinp
            simp [stepF, hrow, hop, k0, hkv, hinp', ld, nd], ?_⟩
       simp only [List.nil_append]
-      exact rep_arena R1 L (fun i a5 a8 a9 hi => by rcases hi with hi | hi; exact LO i (by omega) a8 a9; exact HI i hi) DR AR
+      exact rep_arena R1 (fun i a5 a8 a9 hi => by rcases hi with hi | hi; exact LO i (by omega) a8 a9; exact HI i hi) DR AR
         (tasks_arena_ext (tasks_frame_nf rT hnf (LO 5 (by decide) (by decide) (by decide))
           (fun i a b => LO i (by have := rT.2.1; omega) (by omega) (by omega)) et hn7 ES) ⟨_, rfl⟩) rfl
   · have hop' : opNext st.toks = false := by simpa using hop

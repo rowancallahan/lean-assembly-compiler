@@ -48,7 +48,7 @@ theorem jal_off (q : Nat) (hq : q < 2 ^ 32) :
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq]
   omega
 
-theorem g22_exact (o : Buf) (d : Nat) (hd : d < 32) (ho : o.length < 2 ^ 32) :
+theorem g22_exact (o : Buf) (d : Nat) (ho : o.length < 2 ^ 32) :
     g22 o d.toUInt64 = o ++ (pushA 1 o.length d).map encG := by
   unfold g22 g13
   have hh : bsize o = o.length.toUInt64 := rfl
@@ -63,10 +63,10 @@ section prims
 local macro "gsimp" : tactic => `(tactic| simp [encG, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095, g_15, g_1])
 
 theorem g32_len (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 1 u = o ++ (lenT 1 o.length).map encG := by
-  unfold g32; simp only [lenT]; have := g22_exact o 29 (by decide) ho; simpa using this
+  unfold g32; simp only [lenT]; have := g22_exact o 29 ho; simpa using this
 
 theorem g32_len3 (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 3 u = o ++ (lenT 1 o.length).map encG := by
-  unfold g32; simp only [lenT]; have := g22_exact o 29 (by decide) ho; simpa using this
+  unfold g32; simp only [lenT]; have := g22_exact o 29 ho; simpa using this
 
 theorem g32_rd (o : Buf) (u : UInt64) : g32 o 2 u = o ++ rdT.map encG := by
   unfold g32; simp [rdT]; gsimp
@@ -97,13 +97,13 @@ theorem sh8 (v : UInt64) (j : Nat) (m : UInt64) (hm : m.toNat = 8 * j) (hj : j <
   have : v.toNat / 2 ^ (8 * j) % 256 < 2 ^ 64 := by omega
   rw [Nat.mod_eq_of_lt this]
 
-theorem g23_small (o : Buf) (d : Nat) (v : UInt64) (hd : d < 32) (hv : v.toNat < 2048) :
+theorem g23_small (o : Buf) (d : Nat) (v : UInt64) (hv : v.toNat < 2048) :
     g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
   have hv' : v < 2048 := by rw [UInt64.lt_iff_toNat_lt]; simpa using hv
   have : iu (v.toNat : Int) = v := by rw [iu_nat _ v.toNat_lt]; simp
   simp [g23, hv', liT, hv, encG, bpush, this]
 
-theorem g23_big (o : Buf) (d : Nat) (v : UInt64) (hd : d < 32) (hv : ¬ v.toNat < 2048) :
+theorem g23_big (o : Buf) (d : Nat) (v : UInt64) (hv : ¬ v.toNat < 2048) :
     g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
   have hv' : ¬ v < 2048 := by rw [UInt64.lt_iff_toNat_lt]; simpa using hv
   have b56 : (v >>> 56) &&& g_255 = UInt64.ofNat ((v.toNat / 72057594037927936) % 256) := by
@@ -136,8 +136,8 @@ theorem g21_eq (o : Buf) : g21 o = g22 o 5 := rfl
 
 theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) (hd : d < 32) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
   by_cases hv : v.toNat < 2048
-  · exact g23_small o d v hd hv
-  · exact g23_big o d v hd hv
+  · exact g23_small o d v hv
+  · exact g23_big o d v hv
 
 theorem const_exact (o : Buf) (v : UInt64) (ho : o.length + 17 + 4 < 2 ^ 32) :
     g21 (g23 o 5 v) = o ++ (constT 1 o.length v).map encG := by
@@ -148,7 +148,7 @@ theorem const_exact (o : Buf) (v : UInt64) (ho : o.length + 17 + 4 < 2 ^ 32) :
     · rw [liT_len_big _ _ hv]; omega
   rw [g21_eq]
   have e5 : (5 : UInt64) = (5 : Nat).toUInt64 := rfl
-  rw [e5, h1, g22_exact _ 5 (by decide) (by simp; omega)]
+  rw [e5, h1, g22_exact _ 5 (by simp; omega)]
   simp [constT]
 
 theorem g24_off (p s : Nat) (hp : p < 251) (hs : s < 251) : g24 p.toUInt64 s.toUInt64 = iu (offOf p s) := by
@@ -182,7 +182,7 @@ theorem g25_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ 
       have hv : g11 5 8 (g24 p.toUInt64 s.toUInt64) = encG (.ld 5 8 (offOf p s)) := by
         rw [g24_off p s hp (by omega)]; simp [encG]
       have hL : (o ++ [encG (.ld 5 8 (offOf p s))]).length < 2 ^ 32 := by simp; omega
-      have hpush := g22_exact (o ++ [encG (.ld 5 8 (offOf p s))]) 5 (by decide) hL
+      have hpush := g22_exact (o ++ [encG (.ld 5 8 (offOf p s))]) 5 hL
       simp only [g25, hne, ite_false, Bool.false_eq_true]
       rw [e1, e2, g21_eq]
       simp only [bpush, hv]

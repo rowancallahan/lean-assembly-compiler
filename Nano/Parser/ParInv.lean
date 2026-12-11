@@ -135,7 +135,7 @@ def NameSeq (h : Buf) : UInt64 → List UInt64 → Prop
   | a, [] => bget h (d11 + a) = 0
   | a, c :: t => bget h (d11 + a) = 1 ∧ bget h (d11 + a + 1) = c ∧ NameSeq h (a + 2) t
 
-theorem add2_toNat (a z : UInt64) (h : a.toNat < z.toNat) : (a + 2).toNat = a.toNat + 2 ∨ z.toNat ≤ a.toNat + 2 := by
+theorem add2_toNat (a z : UInt64) : (a + 2).toNat = a.toNat + 2 ∨ z.toNat ≤ a.toNat + 2 := by
   have := z.toNat_lt
   by_cases hh : a.toNat + 2 < 2 ^ 64
   · left; rw [UInt64.toNat_add]; simp; omega
@@ -172,8 +172,8 @@ theorem v85_name : ∀ (l1 l2 : List UInt64) (n : Nat) (h : Buf) (a b : UInt64),
       obtain ⟨hb1, hb2, hb3⟩ := hb
       by_cases hcd : c = d
       · subst hcd
-        have a2 := add2_toNat a (bget h 7) (by simp at ba; omega)
-        have b2 := add2_toNat b (bget h 7) (by simp at bb; omega)
+        have a2 := add2_toNat a (bget h 7)
+        have b2 := add2_toNat b (bget h 7)
         have a2' : (a + 2).toNat = a.toNat + 2 := by simp at ba; omega
         have b2' : (b + 2).toNat = b.toNat + 2 := by simp at bb; omega
         have ih := v85_name t u n h (a + 2) (b + 2) (by simp at hn; omega) ha3 hb3 (by rw [a2']; simp at ba; omega) (by rw [b2']; simp at bb; omega)

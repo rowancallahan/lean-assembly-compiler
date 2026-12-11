@@ -79,7 +79,7 @@ theorem tasks_frameP {h h' : Buf} {arena : List RN} {fs : List Frame} (r : Tasks
   obtain ⟨r5, rl, rk⟩ := r
   refine ⟨by rw [e5]; exact r5, rl, fun k hk => ?_⟩
   have tk : taskAt h' (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-    taskAt_frame _ (by omega) (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
+    taskAt_frame _ (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
   simp only [tk]
   exact ⟨(rk k hk).1, frameArgs_frameP et hn es ea har _ _ _ (rk k hk).2⟩
 

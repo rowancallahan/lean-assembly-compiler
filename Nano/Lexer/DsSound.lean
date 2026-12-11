@@ -33,7 +33,7 @@ theorem getD_none {x : List UInt64} {n : Nat} (h : x.length ≤ n) : x.getD n 0 
 /-- the words `[i, e)` -/
 def slice (t : Buf) (i e : Nat) : List UInt64 := (t.drop i).take (e - i)
 
-theorem slice_app {t : Buf} {i e : Nat} (h1 : i ≤ e) (h2 : e ≤ t.length) : t.drop i = slice t i e ++ t.drop e := by
+theorem slice_app {t : Buf} {i e : Nat} (h1 : i ≤ e) : t.drop i = slice t i e ++ t.drop e := by
   unfold slice
   have : t.drop e = (t.drop i).drop (e - i) := by rw [List.drop_drop]; congr 1; omega
   rw [this, List.take_append_drop]
@@ -523,7 +523,7 @@ theorem qpack (pos : Nat) (c : UInt64) (hp : pos < 16777216) (hc : c.toNat < 4) 
     (pos.toUInt64 * 4 + c) >>> 2 = pos.toUInt64 ∧ (pos.toUInt64 * 4 + c) &&& 3 = c :=
   qdec _ c (by simp; omega) hc
 
-theorem pos_pack (e : UInt64) (k : UInt64) (he : e.toNat + 1 < 16777216) (hk : k.toNat < 4) :
+theorem pos_pack (e : UInt64) (k : UInt64) (he : e.toNat + 1 < 16777216) :
     (e + 1) * 4 + k = (e.toNat + 1).toUInt64 * 4 + k := by
   have : e + 1 = (e.toNat + 1).toUInt64 := by
     apply UInt64.toNat_inj.1; rw [add1 (by omega)]; first | omega | (simp; omega) | simp
@@ -531,7 +531,7 @@ theorem pos_pack (e : UInt64) (k : UInt64) (he : e.toNat + 1 < 16777216) (hk : k
 
 set_option maxHeartbeats 2000000 in
 /-- one match arm: the pattern after `|` and its code -/
-theorem t7_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216) (hj : j.toNat ≤ t.length)
+theorem t7_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
     (q : UInt64) (o1 : Buf) (h : t7 t j f o = (q, o1)) (hq : q ≠ 0) :
     ∃ p pos w c, pat (t.drop j.toNat) = some (p, t.drop pos) ∧ armCode (f == 1) p = some (w, c) ∧ o1 = o ++ w ∧
       j.toNat < pos ∧ pos ≤ t.length ∧ q = pos.toUInt64 * 4 + (cell c).toUInt64 := by
@@ -571,7 +571,7 @@ theorem t7_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216) (
     have l2 := bget_pos c2 (by decide)
     refine ⟨_, E.toNat + 1, _, false, rfl, rfl, ?_, by omega, by omega, ?_⟩
     · rw [t6_eq _ t _ _ _ ht e2 (by omega) (by omega), t5_eq, hP, hA]; simp [bpush]
-    · rw [pos_pack E 1 (by omega) (by decide)]; rfl
+    · rw [pos_pack E 1 (by omega)]; rfl
   rw [ite_eq_right (by simpa using k5)] at h
   have nh5 : ¬ A.head? = some 5 := by rw [hhead]; simpa using k5
   rw [ite_eq_right nh5]
@@ -589,7 +589,7 @@ theorem t7_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216) (
     have l2 := bget_pos c2 (by decide)
     refine ⟨_, E.toNat + 1, _, true, rfl, rfl, ?_, by omega, by omega, ?_⟩
     · rw [hP]
-    · rw [pos_pack E 2 (by omega) (by decide)]; rfl
+    · rw [pos_pack E 2 (by omega)]; rfl
   rw [ite_eq_right kw] at h ⊢
   rw [ite_eq_right (show ¬ ((0 : UInt64) == 1) = true by decide)] at h
   by_cases k14 : bget t j = 14
@@ -606,7 +606,7 @@ theorem t7_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216) (
     have l2 := bget_pos c2 (by decide)
     refine ⟨_, E.toNat + 1, _, true, rfl, rfl, ?_, by omega, by omega, ?_⟩
     · rw [t5_eq, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), hP, hA]; simp [bpush]
-    · rw [pos_pack E 2 (by omega) (by decide)]; rfl
+    · rw [pos_pack E 2 (by omega)]; rfl
   rw [ite_eq_right (by simpa using k14)] at h
   have nh14 : ¬ A.head? = some 14 := by rw [hhead]; simpa using k14
   rw [ite_eq_right nh14]
@@ -936,7 +936,7 @@ theorem t9_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (c : UInt64)
             simp only at hne
             have hq : q ≠ 0 := by intro e'; simp [e', bnew] at hne
             simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at hne ⊢
-            obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t E 0 o ht e2 q o1 hT hq
+            obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t E 0 o ht q o1 hT hq
             obtain ⟨a1, a2, a3, a4⟩ := arm_step ht (by omega) (by omega) hr (by omega) s5 s6
             rw [s1]
             simp only [Option.bind_some]
@@ -1033,7 +1033,7 @@ theorem t9_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (c : UInt64)
             have hq : q ≠ 0 := by intro e'; simp [e', bnew] at hne
             simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at hne ⊢
             have l18 := bget_pos h18 (by decide)
-            obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t (E + 1) 1 _ ht (by omega) q o1 hT hq
+            obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t (E + 1) 1 _ ht q o1 hT hq
             rw [hE1] at s1 s4
             obtain ⟨a1, a2, a3, a4⟩ := arm_step ht (by omega) (by omega) hr (by omega) s5 s6
             rw [s1]
@@ -1345,7 +1345,7 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
             simp only at h
             have hq : q ≠ 0 := by intro e'; simp [e'] at h
             simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
-            obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t E 0 bnew ht e2 q o1 hT hq
+            obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t E 0 bnew ht q o1 hT hq
             obtain ⟨a1, a2, a3, a4⟩ := arm_step (cs := ids) ht (by omega) (by omega) hr (by omega) s5 s6
             have hq2 : q >>> 2 = pos.toUInt64 := by apply UInt64.toNat_inj.1; rw [a1]; simp; omega
             rw [s1]
@@ -1435,7 +1435,7 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
               simp only at h
               have hq : q ≠ 0 := by intro e'; simp [e'] at h
               simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
-              obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t (E + 1) 1 bnew ht (by omega) q o1 hT hq
+              obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t (E + 1) 1 bnew ht q o1 hT hq
               rw [hE1] at s1 s4
               obtain ⟨a1, a2, a3, a4⟩ := arm_step (cs := ids) ht (by omega) (by omega) hr (by omega) s5 s6
               rw [s1]
@@ -1808,7 +1808,7 @@ theorem t19_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 
       have hph2 : ph ≠ 2 := by omega
       rw [drop_cons' hl] at e3 ⊢
       simp only [frame, hk'.1, hk'.2.1, hk'.2.2.1, hk'.2.2.2, hph2, ite_false, e3, IH, Option.map_some]
-      rw [← drop_cons' hl, ← slice_app (Nat.le_of_lt e1) e2]
+      rw [← drop_cons' hl, ← slice_app (Nat.le_of_lt e1)]
     · have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
       rw [this]; simp [frame]
 

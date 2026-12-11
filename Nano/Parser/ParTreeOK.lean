@@ -155,10 +155,10 @@ theorem locOf_arena {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : A
     simp [nodes, nodesL]
 
 theorem perm_aux {α : Type} (T : List α) (l n : α) : (T ++ [l, n]).Perm (l :: (T ++ [n])) := by
-  simpa using (List.perm_append_singleton l T).append_right [n]
+  simp
 
 /-- G5 `mkCont` CALL branch: the fuel leaf is allocated after the arguments' nodes -/
-theorem call_arena (st : St) (k f : Nat) (r : Option Sh) (hk : k ≤ st.vals.length) (hi : ArenaInv st) :
+theorem call_arena (st : St) (k f : Nat) (r : Option Sh) (hi : ArenaInv st) :
     ArenaInv { st with vals := RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse) :: st.vals.drop k,
                        arena := st.arena ++ [RN.mk 2 0 1 (some .nt) false [], RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse)] } := by
   unfold ArenaInv at *
@@ -178,7 +178,7 @@ theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     | (cases h; exact hi)
     | (cases h; exact arena_congr rfl rfl hi)
     | (cases h; exact leaf_arena _ _ _ _ _ (arena_congr rfl rfl hi))
-    | (cases h; exact call_arena st _ _ _ (by omega) hi)
+    | (cases h; exact call_arena st _ _ _ hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | exact mkNode_arena h2 (arena_congr rfl rfl hi)

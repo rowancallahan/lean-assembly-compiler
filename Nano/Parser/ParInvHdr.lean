@@ -6,7 +6,7 @@ namespace ParInv
 open C BufL ParSpec ParRun
 
 /-- `rowRep_frame'` with agreement only on the row's own parameter cells -/
-theorem rowRep_frame'' {h h' : Buf} {j : Nat} {d : DefR} (hj : j < 512) (r : RowRep h j d)
+theorem rowRep_frame'' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
     (c : ∀ k : UInt64, k.toNat < 8 → bget h' (d7 + 8 * j.toUInt64 + k) = bget h (d7 + 8 * j.toUInt64 + k))
     (cc : ∀ i : Nat, i < d.params.length → bget h' (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64) =
       bget h (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64))
@@ -72,7 +72,7 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
   · have hj : j < st.defs.length := hj
     obtain ⟨rr, rs⟩ := drows j hj
     have a5 := rr.2.2.2.2.2.2.1
-    refine ⟨rowRep_frame'' (by omega) rr (fun k' hk' => e _ (by rw [defCell j (by omega) k' hk']; omega)
+    refine ⟨rowRep_frame'' rr (fun k' hk' => e _ (by rw [defCell j (by omega) k' hk']; omega)
         (Or.inl (by rw [defCell j (by omega) k' hk']; omega)) (Or.inl (by rw [defCell j (by omega) k' hk']; omega)))
         (fun i (hi : i < (st.defs[j]'hj).params.length) => by
           have pc := parCell (bget h (d7 + 8 * j.toUInt64 + 5)) i (by omega)
@@ -704,7 +704,7 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
   simp only [t5, beq_self_eq_true, ite_true] at hs ⊢
   obtain ⟨v, r2, et2⟩ := tok_num hKX RC.1 t5
   rw [et2] at hKX
-  obtain ⟨e87, vl, kr2, _⟩ := v87_tok hKX hnX
+  obtain ⟨e87, vl, kr2, _⟩ := v87_tok hKX
   rw [e87] at hs ⊢
   have y31 : bget (bset X 31 v.toUInt64) 31 = v.toUInt64 := bget_bset_eq _ _ _ _ rfl (by have := (rep_bounds RC).2.1; simp; omega)
   have y3 : bget (bset X 31 v.toUInt64) 3 = p + 1 := by rw [bget_bset' _ _ _ _ (by decide), x3]

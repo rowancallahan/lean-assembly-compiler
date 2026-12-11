@@ -46,7 +46,7 @@ theorem pairF_mo {wa : Nat} {SA SB : SemWX} (ha : ∀ env, MoX (SA env)) (hb : �
   refine bindX (ha env _ _ _ h1 h2) (fun r1 hr => bindX (hb env _ _ _ (by omega) (by omega)) (fun _ _ => rfl) hr) h
 
 theorem localF_mo : ∀ (w k : Nat) (env : Env), MoX (localF k w env)
-  | 0, k, env => nilF_mo env
+  | 0, _, env => nilF_mo env
   | w + 1, k, env => pairF_mo (fun e => leafF_mo _ e) (fun e => localF_mo w (k + 1) e) env
 
 theorem oneF_mo {S : Sem1X} (h : ∀ env, MoX (S env)) (env : Env) : MoX (oneF S env) := by

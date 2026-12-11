@@ -94,7 +94,7 @@ theorem iu_ofInt (z : Int) : iu z = UInt64.ofInt z := by
   have h2 : z % 2 ^ 64 < 2 ^ 64 := Int.emod_lt_of_pos _ (by decide)
   omega
 
-theorem encG_jal (rd : Nat) (off : Int) (h : GoodW (.jal rd off)) :
+theorem encG_jal (rd : Nat) (off : Int) :
     (encG (.jal rd off)).toNat = SimW.encJ (.jal rd off) := by
   simp only [encG, SimW.encJ, iu_ofInt]
 
@@ -118,7 +118,7 @@ theorem encG_slli (rd rs sh : Nat) (h : GoodW (.slli rd rs sh)) :
     (encG (.slli rd rs sh)).toNat = SimW.encJ (.slli rd rs sh) := by
   obtain ⟨h1, h2, h3⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g2_enc _ _ _ _ _ (by decide) (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
+  rw [g2_enc _ _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
     toU_toNat _ (by omega), toU_toNat _ (by omega)]
   have : sI (sh.toUInt64) = (sh : Int) := by
     unfold sI; rw [toU_toNat _ (by omega)]; split <;> omega
@@ -128,7 +128,7 @@ theorem encG_lbu (rd rs : Nat) (off : Int) (h : GoodW (.lbu rd rs off)) :
     (encG (.lbu rd rs off)).toNat = SimW.encJ (.lbu rd rs off) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g2_enc _ _ _ _ _ (by decide) (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
+  rw [g2_enc _ _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
     toU_toNat _ (by omega), toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
   rfl
 
@@ -141,7 +141,7 @@ theorem encG_encJ (i : J) (h : GoodW i) : (encG i).toNat = SimW.encJ i := by
   | bgeu a b o => exact encG_bgeu _ _ _ h
   | beq a b o => exact encG_beq _ _ _ h
   | bltu a b o => exact encG_bltu _ _ _ h
-  | jal rd off => exact encG_jal _ _ h
+  | jal rd off => exact encG_jal _ _
   | jalr rd rs => exact encG_jalr _ _ h
   | alu op rd a b => exact encG_alu _ _ _ _ h
   | slli rd rs sh => exact encG_slli _ _ _ h

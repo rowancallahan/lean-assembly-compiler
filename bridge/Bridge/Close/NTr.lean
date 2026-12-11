@@ -27,6 +27,7 @@ def envList (ρ : BVarIdx → V) : Nat → List V
   | 0 => []
   | n + 1 => ρ n :: envList ρ n
 
+omit [SetTheory V] in
 theorem envList_length (ρ : BVarIdx → V) : ∀ n, (envList ρ n).length = n
   | 0 => rfl
   | n + 1 => by simp [envList, envList_length ρ n]
@@ -49,6 +50,7 @@ theorem den_envList {M : Model V env} {φ : LevelParam → Nat} (ρ : BVarIdx �
   | 0 => .nil
   | n + 1 => .cons .bvar (den_envList ρ n)
 
+omit [SetTheory V] in
 theorem envList_succ (ρ : BVarIdx → V) : ∀ n, envList ρ (n + 1) = envList (fun i => ρ (i + 1)) n ++ [ρ 0]
   | 0 => rfl
   | n + 1 => by
@@ -234,7 +236,7 @@ def opPos (i : Nat) : X → List (Nat × X)
     if n ≠ "Prod.casesOn" ∧ n ≠ "ite" then
       [(i + 1 + 1 + size (.app (.app (.c n ls) T) I), a), (i + 1 + size (.app (.app (.app (.c n ls) T) I) a), b)]
     else []
-  | .app (.app (.app (.c n ls) Bo) (.app (.app (.app (.app (.c m vs) T) I) a) b)) tt =>
+  | .app (.app (.app (.c n ls) Bo) (.app (.app (.app (.app (.c m vs) T) I) a) b)) _ =>
     if (n ≠ "Prod.casesOn" ∧ n ≠ "ite") ∧ (m ≠ "Prod.casesOn" ∧ m ≠ "ite") then
       [(i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + 1 + size (.app (.app (.c m vs) T) I), a),
        (i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + size (.app (.app (.app (.c m vs) T) I) a), b)]

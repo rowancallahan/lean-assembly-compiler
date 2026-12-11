@@ -679,7 +679,7 @@ theorem o29_ok {W : WCx} {s f v : Buf} {A : AS} {Φ0 : List Fr} {r : Fr} (hr : r
     rw [u_beq (by omega) (by omega), ite_eq_right (by simp; omega)]; right; rw [← lit 1]; exact err_set1 (by omega)
 
 /- [OwnP5] entry pushes: `o6` (one entry), `o27` (= `OwnSpec.locE`), `o20` (a callee's result kinds). -/
-theorem rs_es {W : WCx} {s : Buf} {A : AS} (hS : RS W s A) (es' : List Nat) (hl : es'.length < 2 ^ 62) :
+theorem rs_es {W : WCx} {s : Buf} {A : AS} (hS : RS W s A) (es' : List Nat) :
     RS W (bset s (u 7) (u es'.length)) { A with es := es' } :=
   rs_set hS (r := 7) (by omega) _ (by simp [regL]) rfl
 
@@ -715,7 +715,7 @@ theorem o6_ok {W : WCx} {s v : Buf} {A : AS} (hS : RS W s A) (hV : RV v A) (hB :
     simp only [u_lt' (show A.es.length < 2 ^ 64 by omega) (show 16777216 < 2 ^ 64 by omega), show A.es.length < 16777216 by omega,
       ite_true, u_add]
     refine ⟨trivial, trivial, ?_, rv_push hV e (by omega), bnd_push hB he hl⟩
-    have := rs_es hS (A.es ++ [e]) (by simp; omega); simpa using this
+    have := rs_es hS (A.es ++ [e]); simpa using this
   · right
     simp only [u_lt' (show A.es.length < 2 ^ 64 by omega) (show 16777216 < 2 ^ 64 by omega), show ¬ A.es.length < 16777216 by omega,
       ite_false]
@@ -1208,7 +1208,7 @@ theorem o28_ok {W : WCx} {s v : Buf} {A : AS} (hS : RS W s A) (hV : RV v A) (hB 
     left
     have htl : t.length = e.length := by omega
     refine ⟨List.zipWith max t e, _, _, by simp [join, ht, he, htl], rfl, ?_, ?_, ?_⟩
-    · have := rs_es hS (pre ++ List.zipWith max t e) (by simp; omega)
+    · have := rs_es hS (pre ++ List.zipWith max t e)
       have hz : (pre ++ List.zipWith max t e).length = pre.length + t.length := by simp [htl]
       rw [← hz]; exact this
     · obtain ⟨h1, h2, h3⟩ := hV

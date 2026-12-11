@@ -14,7 +14,7 @@ theorem frag_app {a b : List UInt64} (ha : Frag a) (hb : Frag b) : Frag (a ++ b)
   obtain ⟨t2, h2⟩ := ha _ t1 h1
   exact ⟨t2, by simpa [List.append_assoc] using h2⟩
 theorem frag_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : okTag k.toNat = true) : Frag [k] :=
-  fun _ toks h => ⟨_, TokL.kw k h5 h14 hok h⟩
+  fun _ _ h => ⟨_, TokL.kw k h5 h14 hok h⟩
 theorem frag_MU : Frag MU := fun r toks h => by
   have := TokL.id [36] (by simp) h
   exact ⟨_, by simpa [MU] using this⟩

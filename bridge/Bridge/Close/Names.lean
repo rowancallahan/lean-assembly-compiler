@@ -153,7 +153,7 @@ theorem root_trComp {n : Name} {r : String} (h : nameRoot n = some r) (s : Strin
 theorem root_foldl {r : String} : ∀ (l : List String) (n : Name), nameRoot n = some r →
     nameRoot (l.foldl trComp n) = some r
   | [], _, h => h
-  | p :: l, n, h => root_foldl l _ (root_trComp h p)
+  | p :: l, _, h => root_foldl l _ (root_trComp h p)
 
 theorem defNameB_prog (s : String) : defNameB ("nanoProg." ++ s) = true := by
   unfold defNameB trName

@@ -1001,6 +1001,7 @@ theorem const_case_s (v : UInt64) : EPs cx (.const v) := by
   obtain ⟨rfl, rfl⟩ := h
   exact sk_lit hN _ _ _
 
+omit hN in
 theorem loc_case_s (sl w : Nat) : EPs cx (.loc sl w) := by
   intro _ bs d exp x os _ h
   simp only [emit, bind, Option.bind] at h
@@ -1122,6 +1123,7 @@ theorem pair_case_s {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.pair
     · exact ihb hn.2 _ _ _ _ _ hbs h2
   · cases h
 
+omit hN in
 theorem pair_other_s {cs : List Na} (hc : cs.length ≠ 2) : EPs cx (.pair cs) := by
   intro _ bs d exp x os _ h
   match cs, hc with
@@ -1129,6 +1131,7 @@ theorem pair_other_s {cs : List Na} (hc : cs.length ≠ 2) : EPs cx (.pair cs) :
   | [_], _ => simp [emit] at h
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
+omit hN in
 theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) (iht : ∀ a0 rest, as = a0 :: rest → APs cx rest) :
     EPs cx (.call i as) := by
   intro hn bs d exp x os hbs h
@@ -1190,10 +1193,12 @@ theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p 
   refine sk_apps (by simpa [selfOk] using hc) ?_
   exact ih hn _ _ _ _ hbs h2
 
+omit hN in
 theorem loop_case_s (z s : Na) : EPs cx (.loop z s) := by
   intro _ bs d exp x os _ h
   simp [emit] at h
 
+omit hN in
 theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → APs cx cs) : EPs cx (.cont e) := by
   intro hn bs d exp x os hbs h
   simp only [nsc] at hn
@@ -1234,11 +1239,13 @@ theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → AP
       exact selfOk_call n d xs this
     | _ => simp at h
 
+omit hN in
 theorem args_nil_case_s : APs cx [] := by
   intro _ bs d ps xs _ h
   simp only [args] at h
   exact inps_s h
 
+omit hN in
 theorem args_cons_case_s {a : Na} {as : List Na} (iha : EPs cx a) (ihas : APs cx as) : APs cx (a :: as) := by
   intro hn bs d ps xs hbs h
   simp only [nscL, Bool.and_eq_true] at hn
@@ -1279,32 +1286,32 @@ theorem args_cons_case_s {a : Na} {as : List Na} (iha : EPs cx a) (ihas : APs cx
 mutual
 theorem emit_sk : ∀ e : Na, EPs cx e
   | .const v => const_case_s hN v
-  | .loc sl w => loc_case_s hN sl w
+  | .loc sl w => loc_case_s sl w
   | .bin _ a b => bin_case_s hN (emit_sk a) (emit_sk b)
   | .ite _ a b t e => ite_case_s hN (emit_sk a) (emit_sk b) (emit_sk t) (emit_sk e)
   | .letE _ _ _ v b => let_case_s hN (emit_sk v) (emit_sk b)
   | .pair [a, b] => pair_case_s hN (emit_sk a) (emit_sk b)
-  | .pair [] => pair_other_s hN (by simp)
-  | .pair [_] => pair_other_s hN (by simp)
-  | .pair (_ :: _ :: _ :: _) => pair_other_s hN (by simp)
-  | .call _ as => call_case_s hN (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
+  | .pair [] => pair_other_s (by simp)
+  | .pair [_] => pair_other_s (by simp)
+  | .pair (_ :: _ :: _ :: _) => pair_other_s (by simp)
+  | .call _ as => call_case_s (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
   | .prim _ as => prim_case_s hN (args_sk as)
   | .nil l => nil_case_s hN l
-  | .loop z s => loop_case_s hN z s
-  | .cont (.pair cs) => cont_case_s hN (emit_sk (.pair cs)) (fun cs' h => by cases h; exact args_sk cs)
-  | .cont (.const v) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.loc s w) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.bin o a b) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.ite c a b t e) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.letE pr s w v b) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.call i as) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.prim p as) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.nil l) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.loop z s) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
-  | .cont (.cont e) => cont_case_s hN (emit_sk _) (fun _ h => by cases h)
+  | .loop z s => loop_case_s z s
+  | .cont (.pair cs) => cont_case_s (emit_sk (.pair cs)) (fun cs' h => by cases h; exact args_sk cs)
+  | .cont (.const v) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.loc s w) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.bin o a b) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.ite c a b t e) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.letE pr s w v b) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.call i as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.prim p as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.nil l) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.loop z s) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.cont e) => cont_case_s (emit_sk _) (fun _ h => by cases h)
 theorem args_sk : ∀ as : List Na, APs cx as
-  | [] => args_nil_case_s hN
-  | a :: as => args_cons_case_s hN (emit_sk a) (args_sk as)
+  | [] => args_nil_case_s
+  | a :: as => args_cons_case_s (emit_sk a) (args_sk as)
 end
 
 end emitSelf

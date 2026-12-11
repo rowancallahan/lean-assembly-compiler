@@ -249,7 +249,7 @@ inductive Sub : X → X → Prop
 
 theorem sub_apps_head {y g : X} (h : Sub y g) : ∀ as : List X, Sub y (ExprSpec.apps g as)
   | [] => h
-  | b :: as => sub_apps_head (.appL h) as
+  | _ :: as => sub_apps_head (.appL h) as
 
 theorem sub_apps_arg {y a : X} (h : Sub y a) : ∀ (as : List X) (g : X), a ∈ as → Sub y (ExprSpec.apps g as)
   | [], _, ha => absurd ha (by simp)

@@ -144,14 +144,10 @@ theorem tab2 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.len
       rw [e1, List.append_assoc, getD_app_left (by simp; omega), getD_set, ite_eq_left ⟨rfl, by omega⟩]
     have gL : t1.getD t.length 0 = u P.length := by
       rw [e1, List.append_assoc]
-      have := getD_app_right (l := t.set ps.length (u t.length))
-        (m := [u P.length, u R.length] ++ ((List.range' 0 P.length).map fun q => g37 (u 1) (f2.getD q 0))) (k := 0)
-      simpa using this
+      simp
     have gL1 : t1.getD (t.length + 1) 0 = u R.length := by
       rw [e1, List.append_assoc]
-      have := getD_app_right (l := t.set ps.length (u t.length))
-        (m := [u P.length, u R.length] ++ ((List.range' 0 P.length).map fun q => g37 (u 1) (f2.getD q 0))) (k := 1)
-      simpa using this
+      simp
     refine ⟨t.length, h.2.1, ?_, by simp; omega, hp, hr, ?_, ?_, fun j hj => ?_, fun j hj => ?_, hP2, hR1⟩
     · rw [List.append_assoc, getD_app_left (by omega)]; exact g0
     · rw [List.append_assoc, getD_app_left (by omega)]; exact gL

@@ -182,7 +182,7 @@ theorem zd3_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
   · rw [ite_eq_left c] at hs ⊢
     obtain ⟨v, t4, et⟩ := tok_num R.2.2.2.1 R.1 c
     have r3 := R.2.2.2.1; rw [et] at r3
-    obtain ⟨e87, hv, tr, _⟩ := v87_tok r3 hn
+    obtain ⟨e87, hv, tr, _⟩ := v87_tok r3
     rw [e87] at hs ⊢
     have c31 : ∀ j : UInt64, j.toNat ≠ 31 → bget (bset h 31 v.toUInt64) j = bget h j := fun j a => bget_bset' _ _ _ _ (by simp; omega)
     rw [bb31 h (by omega), c31 3 (by decide)] at hs ⊢

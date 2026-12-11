@@ -33,7 +33,7 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
   have es : ShTabAgree g g1 := fun i a _ => e i (by omega)
   have c27 : bget g1 27 = bget g 27 := e 27 (by decide)
   have rowF : ∀ j (hj : j < 512) (d : DefR), RowRep g j d → RowRep g1 j d := fun j hj d r =>
-    rowRep_frame'' hj r (fun k hk => e _ (by rw [defCell j hj k hk]; omega))
+    rowRep_frame'' r (fun k hk => e _ (by rw [defCell j hj k hk]; omega))
       (fun i hi => e _ (by
         have := r.2.2.2.2.2.2.1
         rw [parCell _ i (by omega)]; omega)) et hn es
@@ -129,7 +129,7 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
   have hg : (bget g1 5).toNat < 4096 := by omega
   obtain ⟨L, _, _, U⟩ := v1_eff g1 (Frame.defs).code.toUInt64 0 0 hg (by omega)
   have RZ2 := repZ_frameT RZ (fun i a b => U i a (by rw [hg5]; rcases b with b | b <;> omega))
-    (drop_v1 _ _ _ _ (by omega))
+    (drop_v1 _ _ _ _)
   have R2 := rep_of_repZ RZ2 T2
   exact ⟨[.defs], _, rfl, by rw [ev]; exact rep_append R2 [21]⟩
 
@@ -144,7 +144,7 @@ theorem frameArgs_pop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
 
 /-- **task 82** (flatten a sibling chain): an input local is skipped, any other node is flattened (task 81) before the rest -/
 theorem h_flatL {h ts : Buf} {st : St} {ns : List RN} {fs : List Frame} (r : Rep h ts st (.flatL ns :: fs))
-    (hfs : inDefF fs = true) (hs : bget (step h) 0 ≠ 0) :
+    (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF (.flatL ns) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨E, FA, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
   have FA' := frameArgs_pop r fs.length.toUInt64 FA
@@ -192,7 +192,7 @@ theorem toU_eq_iff {m k : Nat} (hm : m < 2 ^ 64) (hk : k < 2 ^ 64) : m.toUInt64 
 
 /-- **task 81** (flatten one node): a 1-component PAIR is transparent; otherwise the node's words are emitted and its kids
 (without a prim's implicit first argument) flattened -/
-theorem h_flat {h ts : Buf} {st : St} {n : RN} {fs : List Frame} (r : Rep h ts st (.flat n :: fs)) (hfs : inDefF fs = true)
+theorem h_flat {h ts : Buf} {st : St} {n : RN} {fs : List Frame} (r : Rep h ts st (.flat n :: fs))
     (hkl : n.kids.length < 16384) (hk : n.tag = 9 → n.a < 4 → n.kids ≠ [])
     (hc8 : n.tag = 8 → (n.kids.filter RN.isInp).length ≤ n.b) (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF (.flat n) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by

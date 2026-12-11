@@ -57,7 +57,7 @@ theorem argsC_enc {tab : Tab} {eqs : List (Expr × Expr)} {encB : List UInt64 �
 
 /-- flatness of values from their shapes -/
 theorem flat_of_sh {vs : List ExprSpec.V} {ps : List Sh} (h : vs.map valSh = ps) (hp : ∀ p ∈ ps, flatSh p = true) :
-    ∀ v ∈ vs, flatSh (valSh v) = true := fun v hv => hp _ (h ▸ List.mem_map_of_mem hv)
+    ∀ v ∈ vs, flatSh (valSh v) = true := fun _ hv => hp _ (h ▸ List.mem_map_of_mem hv)
 
 theorem flat_map {vs : List ExprSpec.V} (h : ∀ v ∈ vs, flatSh (valSh v) = true) : ∀ g ∈ vs.map valSh, flatSh g = true := by
   intro g hg; obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hg; exact h v hv
@@ -717,6 +717,7 @@ theorem case_call (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
   · exact call_loop acc hP hnat htab heqs hthms hty hps hsf hprog ha hpw hl hs hb hlo hty' hs0 hbeq hfi hhd hzn hsn
       hzx hsx hzs hss
 
+omit hty hps hsf in
 theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "UInt64" [], .nat k, i]) (.w (UInt64.ofNat k)) := by
   refine R_spine_intro (by decide) (fun _ sh _ hx dd ii _ ρ => ?_)
@@ -744,6 +745,7 @@ theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSp
         simp [encV, hk', Bridge.Real.NanoLDen.lit64, substB, Bridge.Real.NanoLDen.litC, Bridge.Real.NanoLDen.u64ofC]
       rw [e]; exact d2
 
+omit hty hps hsf in
 theorem case_litN (hlit : NanoDen.brLitN ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k) := by
   refine R_spine_intro (by decide) (fun _ sh _ hx dd ii _ ρ => ?_)

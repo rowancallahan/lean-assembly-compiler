@@ -484,7 +484,7 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
           · exact src_join_r hR4 sT (tr_le1 _ _ _ _ h2) r4 hj
       · exact .inr ⟨st', ws, rfl, rfl, StOK.pre hCh2 hM2 ((hM3.trans me).trans mo) (StOK.mono (me.trans mo) hst)⟩
 
-theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc)
+theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc)
     (hAll : ∀ n, NodeOK cx K oc D n) (s w : Nat) (v b : ParSpec.Nd) (ihb : TailOK cx K oc D b) :
     TailOK cx K oc D (ParSpec.Nd.letE s w v b) := by
   intro hC hK2 Γ sk ks F F' es env ew σ sp H rr H' hT hc hE hA h8 hhb hr hs
@@ -579,7 +579,7 @@ theorem tail_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     (hCR : CallR cx K oc D) : ∀ e : ParSpec.Nd, TailOK cx K oc D e
   | .ite c a b t e => tail_ite cx K oc D hRs hW (node_all cx K oc D hRs hW hX hCR) c a b t e
       (tail_all cx K oc D hRs hW hX hCR t) (tail_all cx K oc D hRs hW hX hCR e)
-  | .letE s w v b => tail_let cx K oc D hRs hW (node_all cx K oc D hRs hW hX hCR) s w v b
+  | .letE s w v b => tail_let cx K oc D hW (node_all cx K oc D hRs hW hX hCR) s w v b
       (tail_all cx K oc D hRs hW hX hCR b)
   | .cont e => tail_cont hW (node_all cx K oc D hRs hW hX hCR) e
   | .loop z s => tail_loop cx K oc D z s

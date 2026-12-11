@@ -301,7 +301,7 @@ theorem conv_natBeq : ∀ a b : Nat, Conv tab eqs thms [] (natBeqC (litC a) (lit
     have := Conv.trans c1 (Conv.trans (by simpa [natBeqC, Tiny.succC, litC] using c2) c3)
     simpa [litC] using this
 /-- the closing step of an `ite` on a Boolean literal -/
-theorem conv_condB {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (hmS : ∀ t ∈ iteThms s, t ∈ thms) (bb : Bool) {t e : Expr}
+theorem conv_condB {s : Sh} (hmS : ∀ t ∈ iteThms s, t ∈ thms) (bb : Bool) {t e : Expr}
     (ht : HasTy tab eqs [] t (trS s)) (he : HasTy tab eqs [] e (trS s)) :
     Conv tab eqs thms [] (condTC (trS s) (boolC bb) t e) (if bb then t else e) (trS s) := by
   cases bb with
@@ -338,7 +338,7 @@ theorem conv_iteBeq {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (
       (hty_condT htabE heqsE hBuf hT (hty_natBeq htabE heqsE hBuf hG htabI (TabMono.hasTy_mono2 htabE heqsE hx')
         (TabMono.hasTy_mono2 htabE heqsE hy')) ht he)
       (.cons (.refl hT) (.cons cb (.cons (.refl ht) (.cons (.refl he) .nil))))
-  refine .trans ?_ (.trans c2 (conv_condB htabE heqsE hBuf hG htabI hT hmS _ ht he))
+  refine .trans ?_ (.trans c2 (conv_condB htabE heqsE hBuf hG htabI hmS _ ht he))
   simpa [iteTC, condTC, eqBC, beqUC, instBC, deqUC, natBeqC, natModC, ofNatNatC, u64ofC, litC, NanoDen.u64C, Tiny.natC,
     ofNatC, boolC, boolTy, substB_instBU] using c1
 
@@ -356,7 +356,7 @@ theorem conv_iteBeqN {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) 
     .cong (h := .const (nm "cond") [AddOne.L1]) (Ts := [.sort AddOne.L1, boolTy, trS s, trS s])
       (hty_condT htabE heqsE hBuf hT (hty_natBeq htabE heqsE hBuf hG htabI .lit .lit) ht he)
       (.cons (.refl hT) (.cons (conv_natBeq htabE heqsE hBuf hG htabI x y) (.cons (.refl ht) (.cons (.refl he) .nil))))
-  refine .trans ?_ (.trans c2 (conv_condB htabE heqsE hBuf hG htabI hT hmS _ ht he))
+  refine .trans ?_ (.trans c2 (conv_condB htabE heqsE hBuf hG htabI hmS _ ht he))
   simpa [iteTC, condTC, eqBC, beqNatC, instBC, deqNC, natBeqC, litC, Tiny.natC, boolC, boolTy] using c1
 end natLt
 end conv
@@ -387,7 +387,7 @@ theorem argsTy_flat : ∀ (ws : List ExprSpec.V) (done : List Expr), (∀ w ∈ 
     refine .cons ?_ (argsTy_flat ws _ (fun v hv => hf v (List.mem_cons_of_mem _ hv)))
     rw [trS_fix]; exact hty_flat htabE heqsE htabI henc hlev w hw
 
-theorem hty_kb {n : Name} {ws : List ExprSpec.V} {s : Sh} (hs : flatSh s = true)
+theorem hty_kb {n : Name} {ws : List ExprSpec.V} {s : Sh}
     (hk : tab n = some ⟨[], ws.map (fun v => trS (valSh v)), trS s⟩) (hw : ∀ w ∈ ws, flatSh (valSh w) = true) :
     HasTy tab eqs [] (Engine.apps (.const n []) (ws.map (encV encB))) (trS s) := by
   have := HasTy.head (us := []) (as := ws.map (encV encB)) hk rfl (argsTy_flat htabE heqsE hBuf henc htabI hlev ws [] hw)
@@ -686,7 +686,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
         intro b rhs hm
         have hk := hK _ hm (kbname nd ni b) rfl (by cases b <;> rfl)
         rw [hTs] at hk
-        refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hfa hk hflr, ?_⟩
+        refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hk hflr, ?_⟩
         have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
           (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE heqsE htabI henc hlev) _ hflr)
         have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]
@@ -819,7 +819,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
         intro b rhs hm
         have hk := hK _ hm (kbname nd ni b) rfl (by cases b <;> rfl)
         rw [hTs] at hk
-        refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hfa hk hflr, ?_⟩
+        refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hk hflr, ?_⟩
         have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
           (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE heqsE htabI henc hlev) _ hflr)
         have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]
@@ -930,7 +930,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
         intro b rhs hm
         have hk := hK _ hm (kbname nd ni b) rfl (by cases b <;> rfl)
         rw [hTs] at hk
-        refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hfa hk hflr, ?_⟩
+        refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hk hflr, ?_⟩
         have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
           (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE heqsE htabI henc hlev) _ hflr)
         have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]
@@ -1036,7 +1036,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
     intro b rhs hm
     have hk := hK _ hm (kbname nd ni b) rfl (by cases b <;> rfl)
     rw [hTs] at hk
-    refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hfa hk hflr, ?_⟩
+    refine ⟨hty_kb htabE heqsE hBuf henc htabI hlev hk hflr, ?_⟩
     have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := [])
       (as := vs.reverse.map (encV encB)) hm (hTs b rhs ▸ argsC_enc (hty_flat htabE heqsE htabI henc hlev) _ hflr)
     have e1 : (vs.reverse.map (encV encB)).reverse = vs.map (encV encB) := by simp [List.map_reverse]

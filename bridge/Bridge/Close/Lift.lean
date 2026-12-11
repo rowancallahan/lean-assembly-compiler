@@ -12,6 +12,7 @@ variable {V : Type w} [SetTheory V]
 def insAt (c : Nat) (x : V) (ρ : BVarIdx → V) : BVarIdx → V :=
   fun i => if i < c then ρ i else if i = c then x else ρ (i - 1)
 
+omit [SetTheory V] in
 theorem push_insAt (c : Nat) (x y : V) (ρ : BVarIdx → V) :
     push y (insAt c x ρ) = insAt (c + 1) x (push y ρ) := by
   funext i

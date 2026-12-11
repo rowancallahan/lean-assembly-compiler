@@ -2448,7 +2448,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
 
 
 /-- A2': the signed IF (tail mode) -/
-theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j, i < j → VS K j)
+theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length)
     (IHT : ∀ j, i < j → TS K hd j) (ht : tg K.X i = 4) (hg : g57 K.X i.toUInt64 = 1) : TS K hd i := by
   have hsp := spat_of K.X i (by omega) hg
   have sp1 := hsp.1
@@ -3012,7 +3012,7 @@ theorem visit_all (K : Cx) (hX : K.X.length < 2 ^ 31) (i : Nat) : VS K i ∧ ∀
   refine ⟨hV, fun hd => ?_⟩
   by_cases h4 : tg K.X i = 4
   · by_cases hg : g57 K.X i.toUInt64 = 1
-    · exact t_sif hX (tg_lt _ _ (by rw [h4]; decide)) IH (IHT hd) h4 hg
+    · exact t_sif hX (tg_lt _ _ (by rw [h4]; decide)) (IHT hd) h4 hg
     · exact t_if hX (tg_lt _ _ (by rw [h4]; decide)) IH (IHT hd) h4 hg
   by_cases h5 : tg K.X i = 5
   · exact t_let hX (tg_lt _ _ (by rw [h5]; decide)) IH (IHT hd) h5

@@ -18,13 +18,13 @@ theorem copy_eq_copyR (p q : Nat) : ∀ k, copy p q k = copyR p q 0 k := by
     | succ k ih => intro j; rw [show j + (k + 1) = (j + 1) + k by omega, ih (j + 1)]; simp [copy, copyR, List.append_assoc]
   intro k; have := gen k 0; simp [copy] at this; exact this
 
-theorem u_ld (q j : Nat) (hj : j < q) (hq : q < 251) :
+theorem u_ld (q j : Nat) (hj : j < q) :
     ((q.toUInt64 - 1 - j.toUInt64) <<< 3) = iu (8 * ((q - 1 - j : Nat) : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, Nat.shiftLeft_eq, Nat.toUInt64]
   omega
 
-theorem u_sd (p j : Nat) (hp : p < 251) (hj : j < 251) :
+theorem u_sd (p j : Nat) :
     (p.toUInt64 <<< 3) + g_16 - ((j + 1).toUInt64 <<< 3) = iu (8 * (p : Int) + 16 - 8 * ((j + 1 : Nat) : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq, g_16, Nat.toUInt64]
@@ -34,10 +34,10 @@ def epiTail (p q : Nat) : List J := [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : I
 
 theorem u_sd' (p j : Nat) (hp : p < 251) (hj : j < 251) :
     (UInt64.ofNat p <<< 3) + g_16 - ((UInt64.ofNat j + 1) <<< 3) = iu (8 * (p : Int) + 16 - 8 * ((j : Int) + 1)) := by
-  have := u_sd p j hp hj
+  have := u_sd p j
   simpa [Nat.toUInt64, UInt64.ofNat_add] using this
 
-theorem u_tail' (p q : Nat) (hp : p < 251) (hq : q < 251) :
+theorem u_tail' (p q : Nat) :
     (UInt64.ofNat p <<< 3) + g_16 - (UInt64.ofNat q <<< 3) = iu (8 * (p : Int) + 16 - 8 * (q : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq, g_16]; omega
@@ -52,12 +52,12 @@ theorem g29_exact (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ (n j : Nat) (o
       have e : j.toUInt64 + 1 = (j + 1).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
       rw [e, g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
       rw [show q - j = (q - (j + 1)) + 1 by omega]
-      simp [copyR, copyJ, encG, bpush, u_ld q j hlt hq]
+      simp [copyR, copyJ, encG, bpush, u_ld q j hlt]
       rw [u_sd' p j hp (by omega)]
     · have : j = q := by omega
       subst this
       simp [g29, copyR, epiTail, encG, bpush, g10, g2]
-      rw [u_tail' p j hp hq]
+      rw [u_tail' p j]
       have i0 : iu 0 = 0 := by decide
       simp [i0]
 
@@ -83,10 +83,10 @@ theorem pro_exact (o : Buf) (r : Nat) (hr : r < 251) (ho : o.length + 12 < 2 ^ 3
     bpush (bpush (bpush (bpush (g22 (g22 o 1) 8) (g10 8 31 0)) (g10 31 31 (g_0 - (r.toUInt64 <<< 3)))) (g4 7 31 30 8))
       (g13 0 (bsize (g22 (g22 o 1) 8) + 3) 1) = o ++ (proA 1 o.length r).map encG := by
   have e1 : g22 o 1 = o ++ (pushA 1 o.length 1).map encG := by
-    have := g22_exact o 1 (by decide) (by omega); simpa using this
+    have := g22_exact o 1 (by omega); simpa using this
   have e2 : g22 (g22 o 1) 8 = (o ++ (pushA 1 o.length 1).map encG) ++ (pushA 1 (o.length + 4) 8).map encG := by
     rw [e1]
-    have := g22_exact (o ++ (pushA 1 o.length 1).map encG) 8 (by decide) (by simp [pushA_len]; omega)
+    have := g22_exact (o ++ (pushA 1 o.length 1).map encG) 8 (by simp [pushA_len]; omega)
     simpa [pushA_len] using this
   have hh1 : bsize (g22 (g22 o 1) 8) = (o.length + 8).toUInt64 := by
     rw [e2]; simp [bsize, pushA_len]

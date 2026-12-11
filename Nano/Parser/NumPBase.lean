@@ -353,7 +353,7 @@ theorem range_succ_shift (g : Nat → UInt64) (s k : Nat) :
     g s :: (List.range k).map (fun i => g (s + 1 + i)) = (List.range (k + 1)).map (fun i => g (s + i)) := by
   rw [List.range_succ_eq_map]; simp [Function.comp_def]; intro i _; congr 1; omega
 
-theorem lookW_w2 (bs : List (Nat × List Bool)) (q : Nat) (h : lookW bs q ≠ 3) :
+theorem lookW_w2 (bs : List (Nat × List Bool)) (q : Nat) :
     (if lookW bs q == 1 then (1 : UInt64) else 0) = w2 ((envOf bs).getD q false) := by
   rw [env_look]; unfold lookW at *
   cases look bs q with
@@ -381,7 +381,7 @@ theorem u22_ok {bs : List (Nat × List Bool)} {b : Buf} (hb : encB bs <+: b) (hb
       have hn3 : lookW bs s ≠ 3 := by intro e; rw [e] at h; simp at h
       have hn3' : (lookW bs s == 3) = false := by simp [hn3]
       simp only [hn3', Bool.false_eq_true, ite_false] at h ⊢
-      rw [lookW_w2 bs s hn3] at h ⊢
+      rw [lookW_w2 bs s] at h ⊢
       obtain ⟨hp1, hl1⟩ := u20_push hv (by omega) (w2 ((envOf bs).getD s false))
       have e1 : u vs.length + 1 = u (vs ++ [w2 ((envOf bs).getD s false)]).length := by simp [u1, uadd]
       have e2 : u s + 1 = u (s + 1) := by rw [u1, uadd]

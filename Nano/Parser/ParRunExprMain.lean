@@ -371,7 +371,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     · intro hm1
       rw [iteNode_toNd hna hnb hnt hne]
       have hb1 : bm (md == 1) = 1 := bm_eq_one.mpr hm1
-      exact ⟨by simpa using hSPt (by simpa [bm, hm1] using hb1), by simpa using hSPe (by simpa [bm, hm1] using hb1)⟩
+      exact ⟨by simpa using hSPt (by simp [bm, hm1]), by simpa using hSPe (by simp [bm, hm1])⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have pA := hfA g (by simp; omega)
     have pB := hfB g (by simp; omega)
@@ -520,7 +520,7 @@ theorem body_rel {t a w : Nat} {sh : Option Sh} {p : Bool} {kids : List RN} {b :
   | bot => exact hrel
 
 
-theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r} (hmd : md < 2)
+theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st) (ht : st.toks = .k 2 :: .id x :: .k 9 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
@@ -643,7 +643,7 @@ theorem pExpr_letpair {f cx tl x y r nx} :
       | _, _ => none := by
   simp only [pExpr]; rfl
 
-theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x y r} (hmd : md < 2)
+theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x y r}
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st)
     (ht : st.toks = .k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
@@ -834,8 +834,8 @@ theorem expr_sound {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, Exp
   by_cases h2 : ∃ r, st.toks = .k 2 :: r
   · obtain ⟨r, ht⟩ := h2
     rcases let_forms h ht with ⟨x, r', rfl⟩ | ⟨x, y, r', rfl⟩
-    · exact expr_let hE hmd h hc hnn ht
-    · exact expr_letpair hE hmd h hc hnn ht
+    · exact expr_let hE h hc hnn ht
+    · exact expr_letpair hE h hc hnn ht
   exact expr_other hP hL hmd h hc hnn (fun r h' => h32 ⟨r, h'⟩) (fun r h' => h2 ⟨r, h'⟩)
 
 end ParRun
