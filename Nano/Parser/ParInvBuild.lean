@@ -44,26 +44,9 @@ theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' 
 
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 8 → i.toNat ≠ 9 → (i.toNat < 64 ∨ 147520 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
-    (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' := by
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
-  have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide) (Or.inl (by decide)),
-    fun i hi => e i (by omega) (by omega) (by omega) (Or.inr (by omega))⟩
-  have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega) (by omega) (Or.inr (by omega))
-  have c : ∀ n : UInt64, n.toNat < 64 → n.toNat ≠ 5 → n.toNat ≠ 8 → n.toNat ≠ 9 → bget h' n = bget h n :=
-    fun n hn h5 h8 h9 => e _ h5 h8 h9 (Or.inl hn)
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    toks := by rw [c 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn r3,
-    nx := by rw [c 11 (by decide) (by decide) (by decide) (by decide)]; exact r11,
-    binds := binds_frame rB (c 4 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (Or.inr (by omega))) et hn es,
-    defs := (by rw [hd]; exact defs_frame rD (c 12 (by decide) (by decide) (by decide) (by decide)) (c 27 (by decide) (by decide) (by decide) (by decide)) (c 26 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (Or.inr (by omega))) et hn es),
-    arena := hA, ty := fun s hs => by rw [c 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [c 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [c 30 (by decide) (by decide) (by decide) (by decide)]; exact r30,
-    sslot := by rw [c 32 (by decide) (by decide) (by decide) (by decide)]; exact r32, out := out_frame rO ed, tasks := hT }
+    (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' :=
+  r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 8) ∧ (i.toNat ≠ 9) ∧ ((i.toNat < 64) ∨ (147520 ≤ i.toNat)))
+    (fun i k => e i k.1 k.2.1 k.2.2.1 k.2.2.2) ed (arena := .inr hA) (tasks := .inr hT)
 
 /-- frame arguments of non-flatten frames do not read the arena records -/
 theorem frameArgs_frame_nf {h h' : Buf} {arena : List RN} (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32)

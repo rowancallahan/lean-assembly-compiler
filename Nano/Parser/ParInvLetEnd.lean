@@ -9,25 +9,16 @@ open C BufL ParSpec ParRun
 /-- restoring the binding depth h[4] to `d ≤ |binds|` represents `binds.take d` -/
 theorem rep_take {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (d : Nat) (hd : d ≤ st.binds.length) :
     Rep (bset h 4 d.toUInt64) ts { st with binds := st.binds.take d } fs := by
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
+  have rB := r.binds
+  have rO := r.out
+  have hn : (bget h 7).toNat < 2 ^ 32 := (rep_bounds r).1
   have u : (4 : UInt64).toNat = 4 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 d.toUInt64) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 4 d.toUInt64) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
   have es : ShTabAgree h (bset h 4 d.toUInt64) := fun i a _ => c i (by omega)
-  have ea : ArenaAgree h (bset h 4 d.toUInt64) := fun i a _ => c i (by omega)
   obtain ⟨b4, bl, bk⟩ := rB
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide)]; exact r0, toks := by rw [c 3 (by decide)]; exact tokAt_frame et hn r3,
-    nx := by rw [c 11 (by decide)]; exact r11, binds := ⟨?_, by simp; omega, fun i hi => ?_⟩,
-    defs := defs_frame rD (c 12 (by decide)) (c 27 (by decide)) (c 26 (by decide)) (fun i a _ => c i (by omega)) et hn es,
-    arena := arena_frame rA (c 8 (by decide)) (c 9 (by decide)) (fun i a _ => c i (by omega)) es,
-    ty := fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
-    stash := fun y hy => by rw [c 29 (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
-    arm := by rw [c 30 (by decide)]; exact r30, sslot := by rw [c 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.arenaLe }
+  refine r.frame (K := fun i => i.toNat ≠ 4) c (drop_bset0 _ _ _ (by decide))
+    (binds := .inr (⟨?_, by simp; omega, fun i hi => ?_⟩))
   · rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp; omega
   · simp only [List.length_take] at hi
     have hi' : i < st.binds.length := by omega

@@ -52,9 +52,7 @@ theorem rep_v6 {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (x 
     (sh : Option Sh) (hx : NameAt g x name) (hsl : s = slot.toUInt64) (hw : ShOpt g w sh) (hs : bget (v6 g x s w) 0 ≠ 0) :
     Rep (v6 g x s w) ts { st with binds := st.binds ++ [⟨name, slot, sh, false⟩] } fs := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
-  have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
-  have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash; have r30 := R.arm
-  have r32 := R.sslot; have rO := R.out; have rK := R.tasks
+  have rB := R.binds
   obtain ⟨b4, bl, brows⟩ := rB
   have hlt := v6_ok g x s w (by omega) hs
   rw [b4] at hlt
@@ -64,18 +62,8 @@ theorem rep_v6 {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (x 
     fun i a b => U i a (by omega)
   have et : TokAgree g (v6 g x s w) := ⟨e 7 (by decide) (Or.inl (by decide)), fun i hi => e i (by omega) (Or.inr hi)⟩
   have es : ShTabAgree g (v6 g x s w) := fun i a _ => e i (by omega) (Or.inl (by omega))
-  have cc : ∀ n : UInt64, n.toNat < 64 → n.toNat ≠ 4 → bget (v6 g x s w) n = bget g n := fun n a b => e n b (Or.inl (by omega))
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [cc 0 (by decide) (by decide)]; exact r0,
-    toks := by rw [cc 3 (by decide) (by decide)]; exact tokAt_frame et hn7 r3, nx := by rw [cc 11 (by decide) (by decide)]; exact r11,
-    binds := ⟨by rw [e4]; simp; omega, by simp; omega, fun i hi => ?_⟩,
-    defs := defs_frame rD (cc 12 (by decide) (by decide)) (cc 27 (by decide) (by decide)) (cc 26 (by decide) (by decide)) (fun i a b => e i (by omega) (Or.inl (by omega))) et hn7 es,
-    arena := arena_frame rA (cc 8 (by decide) (by decide)) (cc 9 (by decide) (by decide)) (fun i a b => e i (by omega) (Or.inl (by omega))) es,
-    ty := fun s' hs' => by rw [cc 25 (by decide) (by decide)]; exact (r25 s' hs').frame es,
-    stash := fun y hy => by rw [cc 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
-    arm := by rw [cc 30 (by decide) (by decide)]; exact r30, sslot := by rw [cc 32 (by decide) (by decide)]; exact r32, out := out_frame rO D,
-    tasks := tasks_frame rK (cc 5 (by decide) (by decide)) (fun i a b => e i (by omega) (Or.inl (by have := rK.2.1; omega))) et hn7 es
-      (fun i a b => e i (by omega) (Or.inl (by omega))) har }
+  refine R.frame (K := fun i => (i.toNat ≠ 4) ∧ ((i.toNat < 180288) ∨ (184384 ≤ i.toNat))) (fun i k => e i k.1 k.2) D
+    (binds := .inr (⟨by rw [e4]; simp; omega, by simp; omega, fun i hi => ?_⟩))
   simp only [List.length_append, List.length_singleton] at hi
   by_cases hin : i < st.binds.length
   · have c : ∀ k : UInt64, k.toNat < 4 → bget (v6 g x s w) (d9 + 4 * i.toUInt64 + k) = bget g (d9 + 4 * i.toUInt64 + k) :=

@@ -9,25 +9,8 @@ open C BufL ParSpec ParRun
 /-- `Rep` ignores the scratch cells 21 and 31 -/
 theorem rep_scratch {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 31 → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs := by
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
-  have et : TokAgree h h' := ⟨e 7 (by decide) (by decide), fun i hi => e i (by omega) (by omega)⟩
-  have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega)
-  have c : ∀ n : UInt64, n.toNat ≠ 21 → n.toNat ≠ 31 → bget h' n = bget h n := e
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide)]; exact r0,
-    toks := by rw [c 3 (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := by rw [c 11 (by decide) (by decide)]; exact r11,
-    binds := binds_frame rB (c 4 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
-    defs := defs_frame rD (c 12 (by decide) (by decide)) (c 27 (by decide) (by decide)) (c 26 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
-    arena := arena_frame rA (c 8 (by decide) (by decide)) (c 9 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) es,
-    ty := fun s hs => by rw [c 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [c 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [c 30 (by decide) (by decide)]; exact r30, sslot := by rw [c 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed,
-    tasks := tasks_frame rK (c 5 (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega)) rA.arenaLe }
+    (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs :=
+  r.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 31)) (fun i k => e i k.1 k.2) ed
 
 theorem bb31 (g : Buf) (hl : 31 < g.length) (v : UInt64) : bget (bset g 31 v) 31 = v := bget_bset_same _ _ _ hl
 theorem bb31' (g : Buf) (hl : 31 < g.length) (u v : UInt64) : bget (bset (bset g 31 u) 31 v) 31 = v :=

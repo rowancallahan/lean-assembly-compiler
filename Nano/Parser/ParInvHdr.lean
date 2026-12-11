@@ -39,9 +39,7 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (hc : ∀ i (hi : i < k), ShapeCode h' (bget h' (d7 + 4096 + (bget h 27) + i.toUInt64)) (cur'.params[st.cur.params.length + i]'(by omega))) :
     Rep h' ts { st with cur := cur' } fs := by
   obtain ⟨hn, hlen, har⟩ := rep_bounds r
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3' := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
+  have rD := r.defs
   rw [hD] at rD
   have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have drows := rD.row; have dcur := rD.curRow; have dz := rD.zeroAbove; have d0 := rD.pfreeZero; have dsr := rD.shRows; have dH := rD.hashRows
   simp only [ite_true] at dH
@@ -62,16 +60,8 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     have := e (d7 + 8 * st.defs.length.toUInt64 + 0) (by rw [rc0]; omega) (Or.inl (by rw [rc0]; omega))
       (Or.inl (by rw [rc0]; omega))
     simpa using this
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [low 0 (by decide) (by decide)]; exact r0,
-    toks := by rw [low 3 (by decide) (by decide)]; exact tokAt_frame et hn r3', nx := by rw [low 11 (by decide) (by decide)]; exact r11,
-    binds := binds_frame rB (low 4 (by decide) (by decide)) (fun i a _ => big i (by omega)) et hn es, defs := ?_,
-    arena := arena_frame rA (low 8 (by decide) (by decide)) (low 9 (by decide) (by decide)) (fun i a b => low i b (by omega)) es,
-    ty := fun s hs => by rw [low 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [low 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [low 30 (by decide) (by decide)]; exact r30, sslot := by rw [low 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed,
-    tasks := tasks_frame rK (low 5 (by decide) (by decide)) (fun i a b => low i (by have := rK.2.1; omega) (by omega)) et hn es
-      (fun i a b => low i b (by omega)) har }
+  refine r.frame (K := fun i => (i.toNat ≠ 27) ∧ ((i.toNat < 147520 + 8 * st.defs.length + 1) ∨ (147520 + 8 * st.defs.length + 7 ≤ i.toNat) ∨ (i.toNat = 147520 + 8 * st.defs.length + 5)) ∧ ((i.toNat < 151616 + (bget h 27).toNat) ∨ (151616 + (bget h 27).toNat + k ≤ i.toNat))) (fun i k => e i k.1 k.2.1 k.2.2) ed
+    (defs := .inr (?_))
   show DefsRep h' { st with cur := cur' } (inDefF fs)
   rw [hD]
   refine {
@@ -618,27 +608,9 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
 theorem rep_nxss {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (nx' ss' : Nat)
     (e : ∀ i : UInt64, i.toNat ≠ 11 → i.toNat ≠ 21 → i.toNat ≠ 31 → i.toNat ≠ 32 → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (h11 : bget h' 11 = nx'.toUInt64) (h32 : bget h' 32 = ss'.toUInt64) :
-    Rep h' ts { st with nx := nx', sslot := ss' } fs := by
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.count]; simp; omega
-  have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide) (by decide), fun i hi => e i (by omega) (by omega) (by omega) (by omega)⟩
-  have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega) (by omega) (by omega)
-  have c : ∀ n : UInt64, n.toNat ≠ 11 → n.toNat ≠ 21 → n.toNat ≠ 31 → n.toNat ≠ 32 → bget h' n = bget h n := e
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    toks := by rw [c 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := h11,
-    binds := binds_frame rB (c 4 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
-    defs := defs_frame rD (c 12 (by decide) (by decide) (by decide) (by decide)) (c 27 (by decide) (by decide) (by decide) (by decide))
-      (c 26 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
-    arena := arena_frame rA (c 8 (by decide) (by decide) (by decide) (by decide)) (c 9 (by decide) (by decide) (by decide) (by decide))
-      (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) es,
-    ty := fun s hs => by rw [c 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [c 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [c 30 (by decide) (by decide) (by decide) (by decide)]; exact r30, sslot := h32, out := out_frame rO ed,
-    tasks := tasks_frame rK (c 5 (by decide) (by decide) (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) rA.arenaLe }
+    Rep h' ts { st with nx := nx', sslot := ss' } fs :=
+  r.frame (K := fun i => (i.toNat ≠ 11) ∧ (i.toNat ≠ 21) ∧ (i.toNat ≠ 31) ∧ (i.toNat ≠ 32))
+    (fun i k => e i k.1 k.2.1 k.2.2.1 k.2.2.2) ed (nx := .inr h11) (sslot := .inr h32)
 
 /-- **task 75** (arms start `| 0, s => …`): res := ty, nx := npw (state slots start after the parameters), `| 0 ,` read,
 sslot := 1; push armBind (stop = false, b = 1) -/
