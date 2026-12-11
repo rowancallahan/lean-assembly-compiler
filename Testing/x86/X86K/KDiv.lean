@@ -134,11 +134,11 @@ theorem dbody {s0 : X86KState} {q d g b : Nat}
   obtain ⟨s3, h3, S3, R3⟩ := i_shcl s2 5 7 (Or.inr rfl) (by decide) (dfetch hc 13 (by decide) rfl H2.F.code H2.pc)
   have H3 : DAt s0 s3 B 68 j.toUInt64 (qv + qv) rv := by simpa using H2.set S3 (by decide) R3
   have r3 : rg s3.core.data 7 = rv >>> j.toUInt64 := by rw [R3 7 (by decide), ite_eq_left rfl, r2, H2.r1]; rfl
-  obtain ⟨s4, h4, S4, R4, hcf, hzf⟩ := i_cmp s3 3 7 (by decide) (by decide)
+  obtain ⟨s4, h4, S4, R4, hcf, hzf, hlt⟩ := i_cmp s3 3 7 (by decide) (by decide)
     (dfetch hc 14 (by decide) rfl H3.F.code H3.pc)
   have H4 : DAt s0 s4 B 71 j.toUInt64 (qv + qv) rv := H3.keep S4 R4
   obtain ⟨s5, h5, c5, d5, p5⟩ := i_jcc s4 2 (Or.inl rfl) 17 (dfetch hc 15 (by decide) rfl H4.F.code H4.pc)
-  rw [cond_cmp 2 (Or.inl rfl) _ _ _ hcf hzf, r3, H3.r3] at p5
+  rw [cond_cmp 2 (Or.inl rfl) _ _ _ hcf hzf hlt, r3, H3.r3] at p5
   simp only [condX, ite_true] at p5
   by_cases hlt : rv >>> j.toUInt64 < B
   · have e : dstep B j (qv, rv) = (qv + qv, rv) := by simp [dstep, hlt]
@@ -176,12 +176,12 @@ theorem dtail {s0 : X86KState} {q d g b : Nat}
     ∃ t, Runs x86K s t ∧ DAt s0 t B (if c = 0 then 115 else 59) (c + (0 - 1)) qv rv := by
   obtain ⟨s1, h1, S1, -, R1⟩ := i_lea s 1 1 C.e_14 (by decide) (by decide) (dfetch hc 20 (by decide) rfl H.F.code H.pc)
   have H1 : DAt s0 s1 B 102 (c + (0 - 1)) qv rv := by simpa [H.r1, sx14] using H.set S1 (by decide) R1
-  obtain ⟨s2, h2, S2, R2, hcf, hzf⟩ := i_cmpI s1 1 C.e_14 (by decide) (dfetch hc 21 (by decide) rfl H1.F.code H1.pc)
+  obtain ⟨s2, h2, S2, R2, hcf, hzf, hlt⟩ := i_cmpI s1 1 C.e_14 (by decide) (dfetch hc 21 (by decide) rfl H1.F.code H1.pc)
   have H2 : DAt s0 s2 B 109 (c + (0 - 1)) qv rv := H1.keep S2 R2
-  obtain ⟨s3, h3, c3, d3, p3⟩ := i_jcc s2 5 (Or.inr (Or.inr (Or.inr rfl))) (C.e_0 - 56)
+  obtain ⟨s3, h3, c3, d3, p3⟩ := i_jcc s2 5 (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) (C.e_0 - 56)
     (dfetch hc 22 (by decide) rfl H2.F.code H2.pc)
   have hcx : ∀ x y : UInt64, condX 5 x y = (x != y) := fun _ _ => rfl
-  rw [cond_cmp 5 (Or.inr (Or.inr (Or.inr rfl))) _ _ _ hcf hzf, H1.r1, sx14, H2.pc, hcx] at p3
+  rw [cond_cmp 5 (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) _ _ _ hcf hzf hlt, H1.r1, sx14, H2.pc, hcx] at p3
   refine ⟨s3, .step h1 (.step h2 (runs_one h3)), H2.jump c3 d3 _ ?_⟩
   by_cases e : c = 0
   · subst e

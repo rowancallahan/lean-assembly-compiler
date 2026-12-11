@@ -98,9 +98,6 @@ theorem xok_jalr {N i d n : Nat} (h : xok N i (.jalr d n)) : C.e102 n.toUInt64 =
   unfold xok at h; simp [C.e140, jk, jA, jB, jC] at h
   rcases e102_01 n.toUInt64 with b | b <;> simp_all
 
-theorem xok_blt {N i a b : Nat} {o : Int} (h : xok N i (.blt a b o)) : False := by
-  unfold xok at h; simp [C.e140, jk] at h
-
 /-- the frame of a step: the J instruction at the pc, its validity, its block at the machine's pc -/
 structure At (S : X86Sem M X W) (K : LayW) (C : List J) (I : Img) (s0 s : M.State) (pc : Nat) (st : CallProbe.St)
     (j : J) : Prop where
@@ -345,28 +342,28 @@ theorem e127_ok {n pc : Nat} {off : Int} (hn : n < 2 ^ 60) (h0 : 0 ≤ (pc : Int
     rw [tgt_toU h0 h1 hpc, UInt64.lt_iff_toNat_lt] at h'
     simp at h'; omega
 
-theorem xok_br {N pc a b : Nat} {off : Int} {j : J} (hk : jk j = 9 ∨ jk j = 10 ∨ jk j = 11 ∨ jk j = 12)
+theorem xok_br {N pc a b : Nat} {off : Int} {j : J} (hk : jk j = 9 ∨ jk j = 10 ∨ jk j = 11 ∨ jk j = 12 ∨ jk j = 15)
     (hA : jA j = a.toUInt64) (hB : jB j = b.toUInt64) (hC : jC j = iu off) (h : xok N pc j) :
     C.e102 a.toUInt64 = 1 ∧ (b.toUInt64 = 0 ∨ C.e102 b.toUInt64 = 1) ∧ C.e127 N.toUInt64 pc.toUInt64 (iu off) ≠ 0 := by
   unfold xok at h; rw [hA, hB, hC] at h
   rcases e102_01 a.toUInt64 with h1 | h1 <;> rcases e102_01 b.toUInt64 with h2 | h2 <;>
-    rcases hk with k | k | k | k <;> rw [k] at h <;> simp [C.e140, h1, h2] at h <;> simp_all
+    rcases hk with k | k | k | k | k <;> rw [k] at h <;> simp [C.e140, h1, h2] at h <;> simp_all
   all_goals (intro e; simp [e] at h)
 
 theorem xb_br (z : Buf) (pc : Nat) {a b : Nat} {off : Int} {j : J} {k : UInt64} (hk' : jk j = k)
-    (hk : k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12) (hA : jA j = a.toUInt64) (hB : jB j = b.toUInt64) (hC : jC j = iu off) :
+    (hk : k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 15) (hA : jA j = a.toUInt64) (hB : jB j = b.toUInt64) (hC : jC j = iu off) :
     xb z pc j = if b.toUInt64 = 0
       then C.e114 (C.e112 [] 129 7 (xReg a).toUInt64 0) (C.e128 k)
         (bget z (pc.toUInt64 + iu off) - (bget z pc.toUInt64 + 13))
       else C.e114 (C.e106 [] 57 (xReg b).toUInt64 (xReg a).toUInt64) (C.e128 k)
         (bget z (pc.toUInt64 + iu off) - (bget z pc.toUInt64 + 9)) := by
   unfold xb; rw [hk', hA, hB, hC]
-  rcases hk with rfl | rfl | rfl | rfl <;> simp [C.e141, C.e129, xReg_toU]
+  rcases hk with rfl | rfl | rfl | rfl | rfl <;> simp [C.e141, C.e129, xReg_toU]
 
 /-- **a conditional branch** (cond `cd` of the J step = `condX c` of the jcc) -/
 theorem step_br (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {a b : Nat} {off : Int} {j : J} {k : UInt64} (A : At S K C I s0 s pc st j) (hk' : jk j = k)
-    (hk : k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12) (hA : jA j = a.toUInt64) (hB : jB j = b.toUInt64) (hC : jC j = iu off)
+    (hk : k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 15) (hA : jA j = a.toUInt64) (hB : jB j = b.toUInt64) (hC : jC j = iu off)
     (ha : a < 32) (hb : b < 32) (ho : 0 < off ∧ off < 8) {cd : Bool}
     (hcd : cd = condX (_root_.C.e128 k).toNat (st.x a) (st.x b)) :
     ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (if cd then ((pc : Int) + off).toNat else pc + 1, st) s' := by
@@ -376,8 +373,9 @@ theorem step_br (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.S
   have hn := hW.small; have hsz := hW.size; have hpcl := A.hpcl
   have htg := e127_ok (by omega) (by omega) (by omega) (by omega) e3
   have hcc : _root_.C.e128 k = (_root_.C.e128 k).toNat.toUInt64 := by simp
-  have hc4 : (_root_.C.e128 k).toNat = 2 ∨ (_root_.C.e128 k).toNat = 3 ∨ (_root_.C.e128 k).toNat = 4 ∨ (_root_.C.e128 k).toNat = 5 := by
-    rcases hk with rfl | rfl | rfl | rfl <;> decide
+  have hc4 : (_root_.C.e128 k).toNat = 2 ∨ (_root_.C.e128 k).toNat = 3 ∨ (_root_.C.e128 k).toNat = 4 ∨ (_root_.C.e128 k).toNat = 5 ∨
+      (_root_.C.e128 k).toNat = 12 := by
+    rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
   have hblk := A.blk; rw [xb_br _ pc hk' hk hA hB hC, tgt_toU (by omega) (by omega) (by omega),
     ztab_get C htg (by omega), ztab_get C (by omega) (by omega)] at hblk
   have hpcN := A.pcN

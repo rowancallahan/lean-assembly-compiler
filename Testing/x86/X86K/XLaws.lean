@@ -59,8 +59,12 @@ theorem stepX (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.Sta
       jcase
       obtain ⟨h1, h2, h3⟩ := hS
       rw [ite_dec]
-      exact step_br S A (k := 12) rfl (Or.inr (Or.inr (Or.inr rfl))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
-    | blt a b o => exact absurd A.ok (fun h => xok_blt h)
+      exact step_br S A (k := 12) rfl (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
+    | blt a b o =>
+      jcase
+      obtain ⟨h1, h2, h3⟩ := hS
+      rw [ite_dec]
+      exact step_br S A (k := 15) rfl (Or.inr (Or.inr (Or.inr (Or.inr rfl)))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128])
     | alu op rd a b =>
       jcase
       obtain ⟨h1, h2, h3, h4, h5⟩ := hS

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # test_jx86.sh [WORKDIR]: build the J -> x86-64 translator (Testing/x86/X86K/JX86.lean) with B2 and check it natively
 # on an x86-64 Linux host (UNPROVEN glue; RISC-V code runs on nanorun, x86-64 code natively through shim_x86):
-#  1. examples + edge: translated code runs like B2's RISC-V code, 5 inputs each
+#  1. examples + edge + edge_blt (the signed compare, Gen's `blt`: `cmp; jl`): translated code runs like B2's RISC-V code,
+#     5 inputs each
 #  2. translator fixpoint: jx86_x86 = jx86_rv(jx86_rv) reproduces itself
 #  3. C with the translator back end (self_X): N_rv (B2-built) -> N_x86 -> N_x86 (fixpoint), = jx86(B2(self_X))
 #  4. B2 translated (= N_x86 on C's source) compiles C's source to B2.bin exactly
@@ -18,7 +19,7 @@ python3 "$D/build_jx86.py"
 NR "$V/B2.bin" "$D/jx86_input.txt" "$W/jx86_rv.bin"; [ -s "$W/jx86_rv.bin" ] || fail "B2 rejects the translator ($(ST))"
 NR "$V/B2.bin" "$D/self_X_input.txt" "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_X ($(ST))"
 n=0
-for f in "$V"/examples/*.lean "$V"/native_arm/edge/*.lean; do
+for f in "$V"/examples/*.lean "$V"/native_arm/edge/*.lean "$V"/native_arm/edge_blt/*.lean; do
   grep -v '^--' "$f" > "$W/p.src"; rm -f "$W/p.rv" "$W/p.x86"
   NR "$V/B2.bin" "$W/p.src" "$W/p.rv"; NR "$W/jx86_rv.bin" "$W/p.rv" "$W/p.x86"; [ -s "$W/p.x86" ] || fail "translator rejects $f ($(ST))"
   for x in "" "a" "hello world" "$(seq 1 300)" "$(printf '\377\376\001')"; do
@@ -29,7 +30,7 @@ for f in "$V"/examples/*.lean "$V"/native_arm/edge/*.lean; do
     { [ "$s1" != 0 ] && [ "$s1" != 1 ]; } || cmp -s "$W/o1" "$W/o2" || fail "run $f [$x]: output"
   done; n=$((n + 1))
 done
-echo "PASS examples + edge: $n programs x 5 inputs (RISC-V = translated x86-64, status and output)"
+echo "PASS examples + edge + edge_blt: $n programs x 5 inputs (RISC-V = translated x86-64, status and output)"
 NR "$W/jx86_rv.bin" "$W/jx86_rv.bin" "$W/jx86_x86.bin"; X "$W/jx86_x86.bin" < "$W/jx86_rv.bin" | cmp -s - "$W/jx86_x86.bin" || fail "translator fixpoint"
 echo "PASS translator fixpoint ($(wc -c < "$W/jx86_x86.bin") bytes)"
 NR "$W/jx86_rv.bin" "$W/N_rv.bin" "$W/N_x86.bin"; X "$W/N_x86.bin" < "$D/self_X_input.txt" | cmp -s - "$W/N_x86.bin" || fail "self_X fixpoint"

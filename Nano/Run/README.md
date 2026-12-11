@@ -206,6 +206,6 @@ Known limits: one extra word per array get / set vs the fused form; `ld x n 0; l
 re-encoded from Gen's 17-word byte chain; accept set = Gen's minus the encoder's checks (2^18 A64 words).
 `blt` (Gen's signed branch) is the atom `NTm.blt` (kind 15, atom code 23): `subs x16, xa, xb; b.lt`, not fused with the
 `jal` after it (one word more than a fused `b.ge` would be; `A64Sem.cmpbr` has LT only). Proofs: `asim_blt`
-(NatA/Bgeu.lean), `stepAt_23` (JArmStepB.lean). The x86 translator still rejects `blt` (`X86K.xok_blt`).
+(NatA/Bgeu.lean), `stepAt_23` (JArmStepB.lean). The x86 translator accepts `blt` too (`cmp; jl`, Testing/notes/X86_BLT.md).
 
 Build / check: `lake build Nano.Main.NativeRelease Nano.Tests.NatEncTemplates`; `Arm/apc`: `Blocks.AxiomsDMRelease`.
