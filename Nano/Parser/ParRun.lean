@@ -100,6 +100,11 @@ inductive Frame
   | defClose                                 -- 83
   | tupRest                                  -- 90
 
+/-- the frames that may stand above `assign` (a binder group's type) -/
+def Frame.isTy : Frame → Bool
+  | .tyAtom | .tyCross | .tyPair _ | .rparen => true
+  | _ => false
+
 /-- the task code of a frame (the `c` cell) -/
 def Frame.code : Frame → Nat
   | .expr .. => 1 | .binLoop _ => 2 | .prim _ => 3 | .rparen => 4 | .mkBin _ => 5 | .ifCmp _ => 6 | .ifThen .. => 7 | .ifElse => 8

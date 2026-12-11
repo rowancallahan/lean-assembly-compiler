@@ -12,10 +12,6 @@ theorem mkNode_eqO {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
 theorem locOf_eqO {st st' : St} {bd : Bd} (h : locOf st bd = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } := by
   unfold locOf at h; split at h <;> cases h; exact ⟨_, _, rfl⟩
 
-def isTyF : Frame → Bool
-  | .tyAtom | .tyCross | .tyPair _ | .rparen => true
-  | _ => false
-
 /-- per-handler facts behind the four obligations -/
 theorem stepF_obl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (st.ty.isSome = true → st'.ty.isSome = true) ∧
@@ -151,7 +147,7 @@ theorem reach_selfP {toks : List Tok} {b : Bool} {fs : List Frame} {st : St}
 /-! ## prev: above `.afterColon` only type frames run, and each leaves a keyword token just before the cursor -/
 def PInv (c : List Frame × St) : Prop :=
   (∃ pre, c.2.all = pre ++ c.2.toks) ∧
-  (Frame.afterColon ∈ c.1 → (∀ g ∈ c.1, g = .afterColon ∨ isTyF g = true) ∧
+  (Frame.afterColon ∈ c.1 → (∀ g ∈ c.1, g = .afterColon ∨ Frame.isTy g = true) ∧
     (c.1.head? ≠ some .tyAtom → ∃ t, prevTok c.2 = some t ∧ ∀ v, t ≠ .num v))
 
 theorem prevTok_eq {st : St} {pre : List Tok} (h : st.all = pre ++ st.toks) : prevTok st = pre.getLast? := by
@@ -181,18 +177,18 @@ theorem stepS_pinv {c d : List Frame × St} (hs : stepS c = some d) (hk : StkInv
     have : rest = [] := by have := hd (by simp); simpa using this
     subst this
     refine ⟨fun g hg => ?_, fun hh => absurd rfl hh⟩
-    simp at hg; rcases hg with rfl | rfl <;> simp [isTyF]
+    simp at hg; rcases hg with rfl | rfl <;> simp [Frame.isTy]
   · obtain ⟨hall, hpv⟩ := hac (List.mem_cons_of_mem _ hm)
-    have hrest : ∀ g ∈ rest, g = .afterColon ∨ isTyF g = true := fun g hg => hall g (List.mem_cons_of_mem _ hg)
+    have hrest : ∀ g ∈ rest, g = .afterColon ∨ Frame.isTy g = true := fun g hg => hall g (List.mem_cons_of_mem _ hg)
     rcases hall f (by simp) with rfl | hf
     · rcases stackOK_cons hk.1 with ⟨rfl, _⟩ | ⟨_, hD, _⟩
       · cases hm
       · simp [isD] at hD
-    cases f <;> simp [isTyF] at hf <;> simp only [stepF] at h1 <;> (repeat' split at h1) <;> (try cases h1) <;>
+    cases f <;> simp [Frame.isTy] at hf <;> simp only [stepF] at h1 <;> (repeat' split at h1) <;> (try cases h1) <;>
       (refine ⟨fun g hg => ?_, fun hh => ?_⟩
        · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hg
          rcases hg with hg | hg
-         · first | (subst hg; simp [isTyF]) | (rcases hg with rfl | rfl | rfl <;> simp [isTyF]) | (rcases hg with rfl | rfl <;> simp [isTyF])
+         · first | (subst hg; simp [Frame.isTy]) | (rcases hg with rfl | rfl | rfl <;> simp [Frame.isTy]) | (rcases hg with rfl | rfl <;> simp [Frame.isTy])
          · exact hrest g hg
        · first
          | exact absurd rfl hh
