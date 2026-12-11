@@ -106,4 +106,41 @@ and its doc) and the field docs were added.
 
 ## Verification
 
-(main_checks.sh still running when this was committed; table follows in the next commit.)
+Machine: 4 cores, 15 GB, Lean 4.35.0-rc3, no `../deps/sail-riscv-lean-435` (so no root package: `ROOT=1` not possible).
+
+- `cd Main && lake build Joint JointLean`: green before (958 jobs, from empty) and after (958 jobs, 7 min 10 s incremental, 0 errors).
+- Each `ParInv*` module also compiled one at a time after every step (structures, frame lemma, each batch of sites).
+- No `sorry` / `admit` / `native_decide` / new axiom; `joint` below prints the axioms of the 8 finals.
+- `Testing/scripts/main_checks.sh`, on the final sources:
+
+| step | result | detail |
+|---|---|---|
+| generated | PASS | [0s]  generated files: 222 inputs/outputs as recorded |
+| spec | PASS | [0s]    Spec/ matches FROZEN.sha256 (16 files) |
+| joint | PASS | [2s]  Joint + JointLean build; 8 finals depend on [propext, Classical.choice, Quot.sound] |
+| leanchecker | PASS | [1229s]  leanchecker --fresh Joint, JointLean: exit 0 |
+| nocap | PASS | [1s]  ExprSpec.noCap_iff builds; axioms [propext, Classical.choice, Quot.sound] |
+| bridge | PASS | [1s]  bridge/: lake build BridgeReal: exit 0 |
+| close_e2e | PASS | [43s]  CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre) |
+| prelude | PASS | [204s]  check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; PreludeOk: acc ACCEPTED (2892 constants, 2500 declarations), ok PreOk = true) |
+| prelude_reexport | SKIP | REEXPORT=1 check_prelude.sh (TinyG.lean re-export = pinned tinyg.ndjson): needs leanexport (lean4export v4.35.0-rc3) on PATH; not present |
+| arm | SKIP | JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here |
+| x86 | SKIP | x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here |
+| rv | SKIP | RISC-V headline JointCloseRV.nano_theorem_rv (root package, Sail RV model): slot 6; set ROOT=1 to run here |
+| root | SKIP | full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here |
+| selfhost | PASS | [132s]  SELFHOST GATE PASSED |
+| fuzz_lean | PASS | [226s]  widen_probe: 79 probes on rv arm, 0 FAIL, 5 narrow |
+| fuzz_qemu | PASS | [73s]  qfuzz seed 20261203 n 150 nin 3: OK=200 REJ=79 RESOURCE=13 |
+| fuzz_j | PASS | [38s]  PASS remu: 344 pairs (RISC-V = translated A64 = model) |
+| mathlib | SKIP | nano math library (NanoLib build, axioms, MathE2E, math_diff): needs ../deps/sail-riscv-lean-435 (root package dep); not present |
+| leanc | PASS | [17s]  LeanC regenerates identically; CLean (C_lean_all) builds |
+| nk_lean | SKIP | nk_lean: DEPFREE's checker, not in this tree |
+
+`MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)`
+
+A first run of the script failed `selfhost`, `fuzz_lean`, `fuzz_qemu`, `fuzz_j` because this container had no
+`qemu-{riscv64,aarch64}-static` and no `aarch64-linux-gnu-gcc` (its Lean steps all passed); after installing them the
+run above is the full second run. SKIPs: `rv`, `root`, `mathlib` need the Sail RISC-V model (`../deps`), absent here;
+`arm`, `x86` are opt-in (S5 / Kraken); `prelude_reexport` needs `leanexport`; `nk_lean` is not in this tree. The root
+package (`lake build` at the top, `review_axioms.sh`) was NOT built: `ParInv*` is in it too (lib `NanoSelf`), from the
+same sources as `Main/`'s `NanoSrc`.
