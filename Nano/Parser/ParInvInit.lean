@@ -182,11 +182,12 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
   have c : ∀ c : UInt64, c.toNat < 185408 → c.toNat ≠ 0 → c.toNat ≠ 5 → c.toNat ≠ 7 → c.toNat ≠ 64 → (bget H c).toNat = 0 :=
     fun c a b d e f => by rw [z c a b d e f]; rfl
   have h3 : bget H 3 = 0 := z 3 (by decide) (by decide) (by decide) (by decide) (by decide)
-  refine ⟨⟨hc, s0, s2, h7⟩, hts, by rw [h0]; rfl, ?_, z 11 (by decide) (by decide) (by decide) (by decide) (by decide),
-    ⟨c 4 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun i hi => by simp [ParRun.init] at hi⟩,
-    ?_, ?_, fun s hs => by simp [ParRun.init] at hs, fun x hx => by simp [ParRun.init] at hx,
-    z 30 (by decide) (by decide) (by decide) (by decide) (by decide), z 32 (by decide) (by decide) (by decide) (by decide) (by decide),
-    ?_, ?_⟩
+  refine {
+    tokens := ⟨hc, s0, s2, h7⟩, tsLen := hts, status := by rw [h0]; rfl, toks := ?_, nx := z 11 (by decide) (by decide) (by decide) (by decide) (by decide),
+    binds := ⟨c 4 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun i hi => by simp [ParRun.init] at hi⟩,
+    defs := ?_, arena := ?_, ty := fun s hs => by simp [ParRun.init] at hs, stash := fun x hx => by simp [ParRun.init] at hx,
+    arm := z 30 (by decide) (by decide) (by decide) (by decide) (by decide), sslot := z 32 (by decide) (by decide) (by decide) (by decide) (by decide),
+    out := ?_, tasks := ?_ }
   · rw [h3]; exact tokAt_of hc hts h7 hT 0 (Nat.zero_le _) rfl
   · -- DefsRep (between defs)
     have row0 : ∀ j, j < 512 → RowZero H j := rz

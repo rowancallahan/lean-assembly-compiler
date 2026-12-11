@@ -22,7 +22,7 @@ theorem rep_cursor {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
   have et' : TokAgree g (bset g 3 p') := ⟨cells 7 (by decide), fun i hi => cells i (by omega)⟩
   refine rep_tok R (fun i _ b _ => cells i b) (drop_bset0 _ _ _ (by decide))
     (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u3]; omega)]; exact tokAt_frame et' hn hK) ?_ rfl
-  exact tasks_frame R.2.2.2.2.2.2.2.2.2.2.2.2.2 (cells 5 (by decide)) (fun i a b => cells i (by omega)) et' hn
+  exact tasks_frame R.tasks (cells 5 (by decide)) (fun i a b => cells i (by omega)) et' hn
     (fun i a _ => cells i (by omega)) (fun i a _ => cells i (by omega)) har
 
 /-! ## task 62: `tyCross` (v129) -/
@@ -35,7 +35,7 @@ theorem h_tyCross {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ty
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rT := R1.1; have rts := R1.2.1; have r3 := R1.2.2.2.1; have r25 := R1.2.2.2.2.2.2.2.2.1
+  have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks; have r25 := R1.ty
   have ev : step h = (if bget g (d11 + bget g 3) = 16 then v1 (v1 (bset g 3 (bget g 3 + 1)) 63 (bget g 25) 0) 61 0 0 else g) := by
     rw [E]; simp [v96, v129, k41]
   rw [ev] at hs ⊢
@@ -62,22 +62,25 @@ theorem h_tyCross {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ty
 theorem rep_ty {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (w : UInt64) (s : Sh) (hw : ShapeCode h w s) :
     Rep (bset h 25 w) ts { st with ty := some s } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
+  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   have u25 : (25 : UInt64).toNat = 25 := rfl
   have e : ∀ i : UInt64, i.toNat ≠ 25 → bget (bset h 25 w) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u25]; omega)
   have et : TokAgree h (bset h 25 w) := ⟨e 7 (by decide), fun i hi => e i (by omega)⟩
   have es : ShTabAgree h (bset h 25 w) := fun i a _ => e i (by omega)
-  exact ⟨tokensAt_frame rT et rts, rts, by rw [e 0 (by decide)]; exact r0,
-    by rw [e 3 (by decide)]; exact tokAt_frame et hn r3, by rw [e 11 (by decide)]; exact r11,
-    binds_frame rB (e 4 (by decide)) (fun i a _ => e i (by omega)) et hn es,
-    defs_frame rD (e 12 (by decide)) (e 27 (by decide)) (e 26 (by decide)) (fun i a _ => e i (by omega)) et hn es,
-    arena_frame rA (e 8 (by decide)) (e 9 (by decide)) (fun i a _ => e i (by omega)) es,
-    fun s' hs' => by
+  exact {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [e 0 (by decide)]; exact r0,
+    toks := by rw [e 3 (by decide)]; exact tokAt_frame et hn r3, nx := by rw [e 11 (by decide)]; exact r11,
+    binds := binds_frame rB (e 4 (by decide)) (fun i a _ => e i (by omega)) et hn es,
+    defs := defs_frame rD (e 12 (by decide)) (e 27 (by decide)) (e 26 (by decide)) (fun i a _ => e i (by omega)) et hn es,
+    arena := arena_frame rA (e 8 (by decide)) (e 9 (by decide)) (fun i a _ => e i (by omega)) es,
+    ty := fun s' hs' => by
       cases hs'
       rw [bget_bset_eq _ _ _ _ rfl (by rw [u25]; omega)]; exact hw.frame es,
-    fun x hx => by rw [e 29 (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    by rw [e 30 (by decide)]; exact r30, by rw [e 32 (by decide)]; exact r32, out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks_frame rK (e 5 (by decide)) (fun i _ _ => e i (by omega)) et hn es (fun i a _ => e i (by omega)) har⟩
+    stash := fun x hx => by rw [e 29 (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
+    arm := by rw [e 30 (by decide)]; exact r30, sslot := by rw [e 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
+    tasks := tasks_frame rK (e 5 (by decide)) (fun i _ _ => e i (by omega)) et hn es (fun i a _ => e i (by omega)) har }
 
 /-- a leaf type: scratch write, cursor move, type cell, then task 62 -/
 theorem ty_leaf {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs) (w : UInt64) (s : Sh) (hw : ShapeCode g w s)
@@ -103,7 +106,7 @@ theorem h_tyAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.tyA
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rT := R1.1; have rts := R1.2.1; have r3 := R1.2.2.2.1
+  have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
   have p3 : (bget g 3).toNat < 2 ^ 40 := by have := r3.le; omega
   have hl31 : 31 < g.length := by omega
   have g3 : ∀ w, bget (bset g 31 w) 3 = bget g 3 := fun w => bget_bset' _ _ _ _ (by decide)

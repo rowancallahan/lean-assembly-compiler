@@ -54,7 +54,7 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   generalize (taskAt h fs.length).b = b at E
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have rA := R1.2.2.2.2.2.2.2.1
+  have rA := R1.arena
   have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cX
   generalize e1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = cY
@@ -93,7 +93,7 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
       have hrw : rr.width < 2 ^ 20 := by have := hc20 vy (by rw [evs]; simp); rw [hyr] at this; exact this
       obtain ⟨nl, nr, hsum, R2⟩ := rep_intern R1 cX cY l rr sX sY hlw hrw hs2
       have w2 : ShOpt (v10 16777216 h1 cX cY 0) (bget (v10 16777216 h1 cX cY 0) 25) (some (.p l rr)) :=
-        R2.2.2.2.2.2.2.2.2.1 _ rfl
+        R2.ty _ rfl
       obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 2 6 2 0 (some (.p l rr)) false _ w2 (by decide) (fun _ _ => ⟨by decide, by decide⟩)
         (by decide) hs
       refine ⟨[], st', ?_, R3⟩

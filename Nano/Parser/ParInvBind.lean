@@ -13,8 +13,8 @@ theorem h_binders {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.bi
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rT := R1.1; have rts := R1.2.1; have r3 := R1.2.2.2.1
-  have rB4 : (bget g 4).toNat = st.binds.length := R1.2.2.2.2.2.1.1
+  have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
+  have rB4 : (bget g 4).toNat = st.binds.length := R1.binds.1
   have g4 : ∀ v, bget (bset g 3 v) 4 = bget g 4 := fun v => bget_bset' _ _ _ _ (by decide)
   by_cases c6 : bget g (d11 + bget g 3) = 6
   · have ev : step h = v1 (bset g 3 (bget g 3 + 1)) 67 (bget g 4) 0 := by rw [E]; simp [v96, v131, c6, g4]

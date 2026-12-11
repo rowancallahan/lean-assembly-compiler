@@ -7,7 +7,7 @@ open C BufL ParSpec ParRun
 
 theorem rep_bounds {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) :
     (bget h 7).toNat < 2 ^ 32 ∧ 184384 ≤ h.length ∧ st.arena.length ≤ 16384 := by
-  obtain ⟨rT, rts, _, _, _, _, _, rA, _, _, _, _, rO, _⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have rA := r.arena; have rO := r.out
   exact ⟨by rw [rT.2.2.2]; simp; omega, by rw [rO.1]; omega, rA.2.1⟩
 
 /-- two pushes on top of a popped stack: the cells outside h[5] and the two new records are unchanged -/
@@ -48,7 +48,7 @@ theorem h_expr {h ts : Buf} {st : St} {m md : Nat} {fs : List Frame} (r : Rep h 
     (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF (.expr m md) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  have rT := r.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have rT := r.tasks
   obtain ⟨E, ⟨ea, eb⟩, T1⟩ := step_top rT (by omega) hn har
   simp only [Frame.code] at E
   generalize (taskAt h fs.length).a = a at E ea
@@ -90,20 +90,20 @@ theorem expect_tok {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (T : UIn
     (hs : bget (step h) 0 ≠ 0) :
     ∃ rest, st.toks = .k T.toNat :: rest ∧ Rep (step h) ts { st with toks := rest } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  have rT := r.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have rT := r.tasks
   obtain ⟨E, _, T1⟩ := step_top rT (by omega) hn har
   rw [E, ev] at hs ⊢
   simp only [] at hs ⊢
   have fl := T1.2.1
   have g3 : bget (bset h 5 fs.length.toUInt64) 3 = bget h 3 := bget_bset' _ _ _ _ (by decide)
-  have p3 := r.2.2.2.1
+  have p3 := r.toks
   have hK : (bget h 3).toNat ≤ (bget h 7).toNat := p3.le
   have gc : bget (bset h 5 fs.length.toUInt64) (d11 + bget h 3 + 0) = bget h (d11 + bget h 3) := by
     rw [UInt64.add_zero]; exact bget_bset' _ _ _ _ (by rw [d11a _ (by omega), show (5 : UInt64).toNat = 5 from rfl]; omega)
   rw [g3, gc] at hs ⊢
   by_cases hc : bget h (d11 + bget h 3) = T
   · simp only [hc, beq_self_eq_true, ite_true] at hs ⊢
-    obtain ⟨rest, et, tr⟩ := tok_kw p3 r.1 r.2.1 hc T0 T5 T14
+    obtain ⟨rest, et, tr⟩ := tok_kw p3 r.tokens r.tsLen hc T0 T5 T14
     refine ⟨rest, et, ?_⟩
     have l1 : (bset h 5 fs.length.toUInt64).length = h.length := length_bset _ _ _
     have u3 : (3 : UInt64).toNat = 3 := rfl

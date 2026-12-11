@@ -29,7 +29,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rT := R1.1; have rts := R1.2.1; have r3 := R1.2.2.2.1
+  have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
   have p3 : (bget g 3).toNat < 2 ^ 40 := by have := r3.le; omega
   have hl31 : 31 < g.length := by omega
   by_cases c30 : bget g (d11 + bget g 3) = 30
@@ -51,7 +51,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
   by_cases c14 : bget g (d11 + bget g 3) = 14
   · obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
     have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
-    have rD := R1.2.2.2.2.2.2.1
+    have rD := R1.defs
     obtain ⟨s22, _⟩ := v8_findD rD (by omega) hl31 hNm
     have hval := v8_val rD (by omega) hl31 hNm
     have hdrop := ParInv.drop_v8 g (bget g 12) (bget g 3)

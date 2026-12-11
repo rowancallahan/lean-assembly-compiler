@@ -37,7 +37,9 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (hc : ∀ i (hi : i < k), ShapeCode h' (bget h' (d7 + 4096 + (bget h 27) + i.toUInt64)) (cur'.params[st.cur.params.length + i]'(by omega))) :
     Rep h' ts { st with cur := cur' } fs := by
   obtain ⟨hn, hlen, har⟩ := rep_bounds r
-  obtain ⟨rT, rts, r0, r3', r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3' := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
+  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   rw [hD] at rD
   obtain ⟨d12, dle, d27, drows, dcur, dz, d0, dsr, dH⟩ := rD
   simp only [ite_true] at dH
@@ -57,15 +59,16 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     have := e (d7 + 8 * st.defs.length.toUInt64 + 0) (by rw [rc0]; omega) (Or.inl (by rw [rc0]; omega))
       (Or.inl (by rw [rc0]; omega))
     simpa using this
-  refine ⟨tokensAt_frame rT et rts, rts, by rw [low 0 (by decide) (by decide)]; exact r0,
-    by rw [low 3 (by decide) (by decide)]; exact tokAt_frame et hn r3', by rw [low 11 (by decide) (by decide)]; exact r11,
-    binds_frame rB (low 4 (by decide) (by decide)) (fun i a _ => big i (by omega)) et hn es, ?_,
-    arena_frame rA (low 8 (by decide) (by decide)) (low 9 (by decide) (by decide)) (fun i a b => low i b (by omega)) es,
-    fun s hs => by rw [low 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    fun x hx => by rw [low 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    by rw [low 30 (by decide) (by decide)]; exact r30, by rw [low 32 (by decide) (by decide)]; exact r32, out_frame rO ed,
-    tasks_frame rK (low 5 (by decide) (by decide)) (fun i a b => low i (by have := rK.2.1; omega) (by omega)) et hn es
-      (fun i a b => low i b (by omega)) har⟩
+  refine {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [low 0 (by decide) (by decide)]; exact r0,
+    toks := by rw [low 3 (by decide) (by decide)]; exact tokAt_frame et hn r3', nx := by rw [low 11 (by decide) (by decide)]; exact r11,
+    binds := binds_frame rB (low 4 (by decide) (by decide)) (fun i a _ => big i (by omega)) et hn es, defs := ?_,
+    arena := arena_frame rA (low 8 (by decide) (by decide)) (low 9 (by decide) (by decide)) (fun i a b => low i b (by omega)) es,
+    ty := fun s hs => by rw [low 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
+    stash := fun x hx => by rw [low 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
+    arm := by rw [low 30 (by decide) (by decide)]; exact r30, sslot := by rw [low 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed,
+    tasks := tasks_frame rK (low 5 (by decide) (by decide)) (fun i a b => low i (by have := rK.2.1; omega) (by omega)) et hn es
+      (fun i a b => low i b (by omega)) har }
   show DefsRep h' { st with cur := cur' } (inDefF fs)
   rw [hD]
   refine ⟨by rw [low 12 (by decide) (by decide)]; exact d12, dle, by rw [e27]; omega, fun j hj => ?_, ?_, fun j h1 h2 => ?_, ?_, ?_, ?_⟩
@@ -141,14 +144,14 @@ theorem plain_core {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs
     {w : Sh} (hty : st.ty = some w) (a b : UInt64) (hs : bget (v134 g a b) 0 ≠ 0) :
     ∃ st', stepF .plainBody st = some ([.expr 0 0, .defEnd], st') ∧ Rep (v134 g a b) ts st' ([.expr 0 0, .defEnd] ++ fs) := by
   obtain ⟨hn, hlen, har⟩ := rep_bounds R1
-  have rD := R1.2.2.2.2.2.2.1
+  have rD := R1.defs
   rw [hfs] at rD
   obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
   simp only [ite_true] at dcur
   obtain ⟨⟨⟨_, _, c2, _, _, c6, _, _⟩, _⟩, dlt⟩ := dcur
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp [Nat.toUInt64]; omega
-  have r11 : bget g 11 = st.nx.toUInt64 := R1.2.2.2.2.1
-  have sw : ShapeCode g (bget g 25) w := R1.2.2.2.2.2.2.2.2.1 w hty
+  have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
+  have sw : ShapeCode g (bget g 25) w := R1.ty w hty
   unfold v134 at hs ⊢
   by_cases h4 : bget g 25 = 4
   · simp only [h4, beq_self_eq_true, ite_true] at hs; exact absurd (status_bset0 g) hs
@@ -191,11 +194,11 @@ theorem plain_core {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs
     (fun i _ c _ => eH i (by omega) (by omega) (by omega)) (by rw [eH 27 (by (try simp) <;> omega) (by (try simp) <;> omega) (by (try simp) <;> omega)]; rfl) g1
     (by rw [k2]; exact c2) (by rw [g3]; exact sw.frame es) (by rw [g4]; rfl) (by rw [k6]; exact c6) (fun i hi => absurd hi (Nat.not_lt_zero _))
   have p3 : bget H 3 = bget g 3 := eH 3 (by (try simp) <;> omega) (by (try simp) <;> omega) (by (try simp) <;> omega)
-  have hK : TokAt H (bget g 3) st.toks := by rw [← p3]; exact RH.2.2.2.1
-  have hT := RH.1
+  have hK : TokAt H (bget g 3) st.toks := by rw [← p3]; exact RH.toks
+  have hT := RH.tokens
   rw [UInt64.add_zero] at hs ⊢
   by_cases ht : bget H (d11 + bget g 3) = 9
-  · obtain ⟨rest, et, kr⟩ := tok_kw hK hT RH.2.1 ht (by decide) (by decide) (by decide)
+  · obtain ⟨rest, et, kr⟩ := tok_kw hK hT RH.tsLen ht (by decide) (by decide) (by decide)
     simp only [ht, beq_self_eq_true, ite_true] at hs ⊢
     have R2 := rep_cursor RH (bget g 3 + 1) kr
     have hs1 : bget (v1 (bset H 3 (bget g 3 + 1)) 80 0 0) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
@@ -225,7 +228,7 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
     ∃ k st', stepF .afterColon st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨E, _, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
   have ev : step h = v135 (bset h 5 fs.length.toUInt64) (taskAt h fs.length).a (taskAt h fs.length).b := by rw [E]; rfl
-  have hp : (bget h 3).toNat ≤ (bget h 7).toNat := r.2.2.2.1.le
+  have hp : (bget h 3).toNat ≤ (bget h 7).toNat := r.toks.le
   have hn7 := (rep_bounds r).1
   have ip : (d11 + bget h 3 - 1).toNat = 185407 + (bget h 3).toNat := by
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [UInt64.toNat_add]; simp [show d11.toNat = 185408 from rfl]; omega)),
@@ -240,14 +243,14 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
   generalize (taskAt h fs.length).b = b at hs ⊢
   generalize bset h 5 fs.length.toUInt64 = g at R1 hs hprev' ⊢
   obtain ⟨hn, hlen, har⟩ := rep_bounds R1
-  have hK : TokAt g (bget g 3) st.toks := R1.2.2.2.1
-  have hT := R1.1
-  have sw : ShapeCode g (bget g 25) w := R1.2.2.2.2.2.2.2.2.1 w hty
+  have hK : TokAt g (bget g 3) st.toks := R1.toks
+  have hT := R1.tokens
+  have sw : ShapeCode g (bget g 25) w := R1.ty w hty
   unfold v135 at hs ⊢
   simp only [] at hs ⊢
   by_cases t9 : bget g (d11 + bget g 3) = 9
   · simp only [t9, beq_self_eq_true, ite_true] at hs ⊢
-    obtain ⟨rest, et, _⟩ := tok_kw hK hT R1.2.1 t9 (by decide) (by decide) (by decide)
+    obtain ⟨rest, et, _⟩ := tok_kw hK hT R1.tsLen t9 (by decide) (by decide) (by decide)
     simp only [show (9 : UInt64).toNat = 9 from rfl] at et
     obtain ⟨st', e1, e2⟩ := plain_core R1 hfs hty 0 0 hs
     refine ⟨_, st', ?_, e2⟩
@@ -270,9 +273,9 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
   simp only [w4, beq_self_eq_true, ite_true, show (bget g (d11 + bget g 3) == k42) = true from by simpa [k42] using t17, t35] at hs ⊢
   have wnt : w = .nt := by rw [w4] at sw; exact ShapeCode.det sw .nt
   subst wnt
-  obtain ⟨rest, et, kr⟩ := tok_kw hK hT R1.2.1 t17 (by decide) (by decide) (by decide)
+  obtain ⟨rest, et, kr⟩ := tok_kw hK hT R1.tsLen t17 (by decide) (by decide) (by decide)
   have R2 := rep_cursor R1 (bget g 3 + 1) kr
-  have rD := R1.2.2.2.2.2.2.1
+  have rD := R1.defs
   rw [hfs] at rD
   obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
   simp only [ite_true] at dcur
@@ -421,10 +424,10 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
   generalize (taskAt h fs.length).b = b at hs ⊢
   generalize bset h 5 fs.length.toUInt64 = g at R1 hs ⊢
   obtain ⟨hn, hlen, har⟩ := rep_bounds R1
-  have hK : TokAt g (bget g 3) st.toks := R1.2.2.2.1
-  have hT := R1.1
-  have sw : ShapeCode g (bget g 25) w := R1.2.2.2.2.2.2.2.2.1 w hty
-  have rD := R1.2.2.2.2.2.2.1
+  have hK : TokAt g (bget g 3) st.toks := R1.toks
+  have hT := R1.tokens
+  have sw : ShapeCode g (bget g 25) w := R1.ty w hty
+  have rD := R1.defs
   rw [hfs] at rD
   obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
   simp only [ite_true] at dcur
@@ -589,8 +592,8 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
   have pt : bget H (d11 + bget g 3) = 17 := by
     rw [cH _ (by rw [it]; omega) (by rw [it]; omega) (by rw [it]; omega) (by rw [it]; omega) (by rw [it]; omega),
       e1 _ (by rw [it]; omega), t17]
-  have hKH : TokAt H (bget g 3) st.toks := by rw [← p3]; exact RC.2.2.2.1
-  obtain ⟨rest, et, kr⟩ := tok_kw hKH RC.1 RC.2.1 pt (by decide) (by decide) (by decide)
+  have hKH : TokAt H (bget g 3) st.toks := by rw [← p3]; exact RC.toks
+  obtain ⟨rest, et, kr⟩ := tok_kw hKH RC.tokens RC.tsLen pt (by decide) (by decide) (by decide)
   have R3 := rep_cursor RC (bget g 3 + 1) kr
   have hs1 : bget (v1 (bset H 3 (bget g 3 + 1)) 74 0 0) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
   have R4 := rep_push .stateTy 0 0 R3 (by simp [inDefF, Frame.isDefs]) trivial hs1
@@ -607,23 +610,26 @@ theorem rep_nxss {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs
     (e : ∀ i : UInt64, i.toNat ≠ 11 → i.toNat ≠ 21 → i.toNat ≠ 31 → i.toNat ≠ 32 → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (h11 : bget h' 11 = nx'.toUInt64) (h32 : bget h' 32 = ss'.toUInt64) :
     Rep h' ts { st with nx := nx', sslot := ss' } fs := by
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
+  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
   have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide) (by decide), fun i hi => e i (by omega) (by omega) (by omega) (by omega)⟩
   have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega) (by omega) (by omega)
   have c : ∀ n : UInt64, n.toNat ≠ 11 → n.toNat ≠ 21 → n.toNat ≠ 31 → n.toNat ≠ 32 → bget h' n = bget h n := e
-  refine ⟨tokensAt_frame rT et rts, rts, by rw [c 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    by rw [c 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn r3, h11,
-    binds_frame rB (c 4 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
-    defs_frame rD (c 12 (by decide) (by decide) (by decide) (by decide)) (c 27 (by decide) (by decide) (by decide) (by decide))
+  refine {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
+    toks := by rw [c 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := h11,
+    binds := binds_frame rB (c 4 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
+    defs := defs_frame rD (c 12 (by decide) (by decide) (by decide) (by decide)) (c 27 (by decide) (by decide) (by decide) (by decide))
       (c 26 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
-    arena_frame rA (c 8 (by decide) (by decide) (by decide) (by decide)) (c 9 (by decide) (by decide) (by decide) (by decide))
+    arena := arena_frame rA (c 8 (by decide) (by decide) (by decide) (by decide)) (c 9 (by decide) (by decide) (by decide) (by decide))
       (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) es,
-    fun s hs => by rw [c 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s hs).frame es,
-    fun x hx => by rw [c 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    by rw [c 30 (by decide) (by decide) (by decide) (by decide)]; exact r30, h32, out_frame rO ed,
-    tasks_frame rK (c 5 (by decide) (by decide) (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) rA.2.1⟩
+    ty := fun s hs => by rw [c 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s hs).frame es,
+    stash := fun x hx => by rw [c 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
+    arm := by rw [c 30 (by decide) (by decide) (by decide) (by decide)]; exact r30, sslot := h32, out := out_frame rO ed,
+    tasks := tasks_frame rK (c 5 (by decide) (by decide) (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es
+      (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) rA.2.1 }
 
 /-- **task 75** (arms start `| 0, s => …`): res := ty, nx := npw (state slots start after the parameters), `| 0 ,` read,
 sslot := 1; push armBind (stop = false, b = 1) -/
@@ -637,8 +643,8 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
   generalize (taskAt h fs.length).b = b at hs ⊢
   generalize bset h 5 fs.length.toUInt64 = g at R1 hs ⊢
   obtain ⟨hn, hlen, har⟩ := rep_bounds R1
-  have sw : ShapeCode g (bget g 25) w := R1.2.2.2.2.2.2.2.2.1 w hty
-  have rD := R1.2.2.2.2.2.2.1
+  have sw : ShapeCode g (bget g 25) w := R1.ty w hty
+  have rD := R1.defs
   rw [hfs] at rD
   obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
   simp only [ite_true] at dcur
@@ -676,9 +682,9 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
   have e2 : ∀ i : UInt64, i.toNat ≠ 11 → bget H2 i = bget H1 i := fun i hi => by rw [← hH2, ex _ _ _ _ (by (try simp) <;> omega)]
   have RB := rep_nxss (h' := H2) RA st.cur.npw st.sslot (fun i a _ _ _ => e2 i a)
     (by rw [← hH2]; exact drop_bset0 _ _ _ (by decide)) (by rw [← hH2]; exact bget_bset_eq _ _ _ _ rfl (by simp [length_bset, ← hH1]; omega))
-    (by rw [e2 32 (by decide), e1 32 (by (try simp) <;> omega)]; exact R1.2.2.2.2.2.2.2.2.2.2.2.1)
-  have hK2 : TokAt H2 (bget H2 3) st.toks := RB.2.2.2.1
-  have hT2 := RB.1
+    (by rw [e2 32 (by decide), e1 32 (by (try simp) <;> omega)]; exact R1.sslot)
+  have hK2 : TokAt H2 (bget H2 3) st.toks := RB.toks
+  have hT2 := RB.tokens
   have hn2 := (rep_bounds RB).1
   have hl2 := (rep_bounds RB).2.1
   generalize hp : bget H2 3 = p at hs hK2
@@ -689,12 +695,12 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
     exact absurd (status_bset0 _) hs
   have t18 : bget H2 (d11 + p) = 18 := Decidable.of_not_not t18
   simp only [show (bget H2 (d11 + p) == k43) = true from by simpa [k43] using t18, ite_true] at hs ⊢
-  obtain ⟨r1, et1, kr1⟩ := tok_kw hK2 hT2 RB.2.1 t18 (by decide) (by decide) (by decide)
+  obtain ⟨r1, et1, kr1⟩ := tok_kw hK2 hT2 RB.tsLen t18 (by decide) (by decide) (by decide)
   have RC := rep_cursor RB (p + 1) kr1
   have x3 : bget (bset H2 3 (p + 1)) 3 = p + 1 := bget_bset_eq _ _ _ _ rfl (by simp; omega)
   rw [x3] at hs ⊢
   generalize hX : bset H2 3 (p + 1) = X at RC hs x3 ⊢
-  have hKX : TokAt X (p + 1) r1 := by have := RC.2.2.2.1; rw [x3] at this; exact this
+  have hKX : TokAt X (p + 1) r1 := by have := RC.toks; rw [x3] at this; exact this
   have hnX := (rep_bounds RC).1
   -- `0`
   by_cases t5 : ¬ bget X (d11 + (p + 1)) = 5
@@ -702,7 +708,7 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
     exact absurd (status_bset0 _) hs
   have t5 : bget X (d11 + (p + 1)) = 5 := Decidable.of_not_not t5
   simp only [t5, beq_self_eq_true, ite_true] at hs ⊢
-  obtain ⟨v, r2, et2⟩ := tok_num hKX RC.1 t5
+  obtain ⟨v, r2, et2⟩ := tok_num hKX RC.tokens t5
   rw [et2] at hKX
   obtain ⟨e87, vl, kr2, _⟩ := v87_tok hKX
   rw [e87] at hs ⊢
@@ -728,19 +734,19 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
     bget_bset_eq _ _ _ _ rfl (by rw [← hY, length_bset]; exact Nat.lt_of_lt_of_le (by decide) (rep_bounds RC).2.1)
   rw [z3] at hs ⊢
   generalize hZ : bset Y 3 (p + 1 + 9) = Z at RE hs z3 ⊢
-  have hKZ : TokAt Z (p + 1 + 9) r2 := by have := RE.2.2.2.1; rw [z3] at this; exact this
+  have hKZ : TokAt Z (p + 1 + 9) r2 := by have := RE.toks; rw [z3] at this; exact this
   -- `,`
   by_cases t15 : ¬ bget Z (d11 + (p + 1 + 9)) = 15
   · simp only [show (bget Z (d11 + (p + 1 + 9)) == k40) = false from by simpa [k40] using t15, Bool.false_eq_true, ite_false] at hs
     exact absurd (status_bset0 _) hs
   have t15 : bget Z (d11 + (p + 1 + 9)) = 15 := Decidable.of_not_not t15
   simp only [show (bget Z (d11 + (p + 1 + 9)) == k40) = true from by simpa [k40] using t15, ite_true] at hs ⊢
-  obtain ⟨r3, et3, kr3⟩ := tok_kw hKZ RE.1 RE.2.1 t15 (by decide) (by decide) (by decide)
+  obtain ⟨r3, et3, kr3⟩ := tok_kw hKZ RE.tokens RE.tsLen t15 (by decide) (by decide) (by decide)
   have RF := rep_cursor RE (p + 1 + 9 + 1) kr3
   generalize hW : bset Z 3 (p + 1 + 9 + 1) = W at RF hs ⊢
   have lW := (rep_bounds RF).2.1
   have RG := rep_nxss (h' := bset W 32 1) RF st.cur.npw 1 (fun i _ _ _ a => bget_bset' _ _ _ _ (fun e => a (by rw [← e]; rfl)))
-    (drop_bset0 _ _ _ (by decide)) (by rw [bget_bset' _ _ _ _ (by decide)]; exact RF.2.2.2.2.1)
+    (drop_bset0 _ _ _ (by decide)) (by rw [bget_bset' _ _ _ _ (by decide)]; exact RF.nx)
     (bget_bset_eq _ _ _ _ rfl (by simp; omega))
   have R5 := rep_push (.armBind false 1) 0 1 RG (by simp [inDefF, Frame.isDefs]) ⟨rfl, rfl⟩ hs
   refine ⟨[.armBind false 1], _, ?_, R5⟩

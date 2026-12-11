@@ -8,7 +8,7 @@ open C BufL ParSpec ParRun
 theorem cur_tok {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (T : UInt64) (hc : bget h (d11 + bget h 3) = T)
     (T0 : T ≠ 0) (T5 : T ≠ 5) (T14 : T ≠ 14) :
     ∃ rest, st.toks = .k T.toNat :: rest ∧ Rep (bset h 3 (bget h 3 + 1)) ts { st with toks := rest } fs := by
-  obtain ⟨rest, et, tr⟩ := tok_kw r.2.2.2.1 r.1 r.2.1 hc T0 T5 T14
+  obtain ⟨rest, et, tr⟩ := tok_kw r.toks r.tokens r.tsLen hc T0 T5 T14
   exact ⟨rest, et, rep_set3 r tr⟩
 
 theorem b01_toNat (b : Bool) : (b01 b).toNat = bm b := by cases b <;> rfl

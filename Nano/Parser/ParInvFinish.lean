@@ -32,12 +32,12 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
   by_cases hc : bget g 8 = 1 ∧ bget g ((d5 + 8 * z) + 3) = bget g ((d7 + 8 * bget g 12) + 3) ∧ inpC g z ≠ 1
   · rw [ite_eq_left hc] at hs ⊢
     obtain ⟨h8, hsh, hinp⟩ := hc
-    have rD := R1.2.2.2.2.2.2.1
+    have rD := R1.defs
     rw [hfs] at rD
     obtain ⟨d12, _, _, _, dcur, _, _⟩ := rD
     simp only [ite_true] at dcur
     obtain ⟨⟨⟨_, rnpw, _, rres, rloop, _, _, _⟩, _⟩, dlt⟩ := dcur
-    have rA := R1.2.2.2.2.2.2.2.1
+    have rA := R1.arena
     obtain ⟨a9, ale, a8, vle, I, hI, hops, _, _⟩ := rA
     have hv1 : st.vals.length = 1 := by rw [← a8, h8]; rfl
     obtain ⟨zn, hvz⟩ : ∃ zn, st.vals = [zn] := by
@@ -64,7 +64,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
       cases hi : zn.isInp
       · rfl
       · rw [hi] at this; exact absurd this hinp
-    have r11 : bget g 11 = st.nx.toUInt64 := R1.2.2.2.2.1
+    have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
     rw [rnpw, r11, rloop, cwC_eq rres] at hs ⊢
     have hH0 : bget (v1 (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) 81 z 0) 0 ≠ 0 := by
       rw [bget_append_lt _ _ _ (by simp [v1_length, length_bset]; omega)] at hs; exact hs
@@ -74,7 +74,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
         (fun i _ a31 => bget_bset' g 31 i _ (fun e => a31 (by rw [← e]; rfl))) (drop_bset0 _ _ _ (by decide))
       have R3 := rep_push .defClose 0 0 R2 (by simp [inDefF, Frame.isDefs]) trivial (fun e => hH0 (v1_zero _ _ _ _ e))
       have hf : FrameArgs (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) st.arena (.flat zn) z 0 := by
-        obtain ⟨_, _, _, _, I3, hI3, _⟩ := R3.2.2.2.2.2.2.2.1
+        obtain ⟨_, _, _, _, I3, hI3, _⟩ := R3.arena
         obtain ⟨rz3, _, hb3⟩ := hI3 z.toNat hzA
         rw [hzn, zz] at rz3
         exact ⟨I3 z.toNat, rz3, hb3⟩

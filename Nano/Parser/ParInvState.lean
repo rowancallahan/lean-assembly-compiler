@@ -138,20 +138,31 @@ def _root_.ParRun.Frame.isDefs : Frame → Bool
 /-- inside a def: no `defs` frame on the stack (between defs — top frame `defs` — the current row is still zero) -/
 def inDefF (fs : List Frame) : Bool := fs.all fun f => !f.isDefs
 
-/-- **the invariant** -/
-def Rep (h : Buf) (ts : Buf) (st : St) (fs : List Frame) : Prop :=
-  TokensAt h ts ∧ ts.length < 2 ^ 24 ∧
-  bget h 0 = (if st.acc then 2 else 1) ∧
-  TokAt h (bget h 3) st.toks ∧
-  bget h 11 = st.nx.toUInt64 ∧
-  BindsRep h st.binds ∧
-  DefsRep h st (inDefF fs) ∧
-  ArenaRep h st.arena st.vals ∧
-  (∀ s, st.ty = some s → ShapeCode h (bget h 25) s) ∧
-  (∀ x, st.stash = some x → NameAt h (bget h 29) x) ∧
-  bget h 30 = b01 st.arm ∧
-  bget h 32 = st.sslot.toUInt64 ∧
-  OutRep h ts st.out ∧
-  TasksRep h st.arena fs
+/-- **the invariant**. A structure: read a component by its field name (`r.binds`) and build with named fields
+(`{ tokens := …, … }`), never by position; a new `St` field or heap cell is then one new field here plus the lemmas
+that build a `Rep`. `RepZ` (ParInvDefs) uses the same field names. -/
+structure Rep (h : Buf) (ts : Buf) (st : St) (fs : List Frame) : Prop where
+  /-- the token words sit in the heap -/
+  tokens : TokensAt h ts
+  tsLen : ts.length < 2 ^ 24
+  /-- h[0]: 1 = running, 2 = accepted -/
+  status : bget h 0 = (if st.acc then 2 else 1)
+  /-- h[3]: the cursor -/
+  toks : TokAt h (bget h 3) st.toks
+  /-- h[11]: next fresh slot -/
+  nx : bget h 11 = st.nx.toUInt64
+  binds : BindsRep h st.binds
+  defs : DefsRep h st (inDefF fs)
+  arena : ArenaRep h st.arena st.vals
+  /-- h[25]: the pending shape code -/
+  ty : ∀ (s : Sh), st.ty = some s → ShapeCode h (bget h 25) s
+  /-- h[29]: the stashed name -/
+  stash : ∀ (x : List Nat), st.stash = some x → NameAt h (bget h 29) x
+  /-- h[30] -/
+  arm : bget h 30 = b01 st.arm
+  /-- h[32] -/
+  sslot : bget h 32 = st.sslot.toUInt64
+  out : OutRep h ts st.out
+  tasks : TasksRep h st.arena fs
 
 end ParInv

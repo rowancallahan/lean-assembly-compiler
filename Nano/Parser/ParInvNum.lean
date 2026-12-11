@@ -75,9 +75,9 @@ theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
     ∃ v rest, st.toks = .num v :: rest ∧
       Rep (v5 (bset (v87 h (bget h 3)) 3 (bget (v87 h (bget h 3)) 3 + 9)) 1 (bget (v87 h (bget h 3)) 31) 0 1 0 0) ts
         (leaf { st with toks := rest } 1 v 0 .uw) fs := by
-  rcases tok_cases r.2.2.2.1 r.1 with ⟨_, h0⟩ | ⟨v, rest, et, _⟩ | ⟨_, _, _, h14⟩ | ⟨t, _, _, ht, _, t5, _, _⟩
+  rcases tok_cases r.toks r.tokens with ⟨_, h0⟩ | ⟨v, rest, et, _⟩ | ⟨_, _, _, h14⟩ | ⟨t, _, _, ht, _, t5, _, _⟩
   · rw [hc] at h0; exact absurd h0 (by decide)
-  · have p3 := r.2.2.2.1
+  · have p3 := r.toks
     rw [et] at p3
     obtain ⟨hn7, hl, har⟩ := rep_bounds r
     obtain ⟨E87, vl, tr, _⟩ := v87_tok p3

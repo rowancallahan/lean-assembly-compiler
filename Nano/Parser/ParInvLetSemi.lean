@@ -8,21 +8,24 @@ open C BufL ParSpec ParRun
 /-- the slot counter h[11] (mod 2^64) -/
 theorem rep_set11 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (nx : Nat) :
     Rep (bset h 11 nx.toUInt64) ts { st with nx := nx } fs := by
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
+  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
   have u : (11 : UInt64).toNat = 11 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 11 → bget (bset h 11 nx.toUInt64) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 11 nx.toUInt64) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
   have es : ShTabAgree h (bset h 11 nx.toUInt64) := fun i a _ => c i (by omega)
   have ea : ArenaAgree h (bset h 11 nx.toUInt64) := fun i a _ => c i (by omega)
-  exact ⟨tokensAt_frame rT et rts, rts, by rw [c 0 (by decide)]; exact r0, by rw [c 3 (by decide)]; exact tokAt_frame et hn r3,
-    bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega), binds_frame rB (c 4 (by decide)) (fun i a _ => c i (by omega)) et hn es,
-    defs_frame rD (c 12 (by decide)) (c 27 (by decide)) (c 26 (by decide)) (fun i a _ => c i (by omega)) et hn es,
-    arena_frame rA (c 8 (by decide)) (c 9 (by decide)) (fun i a _ => c i (by omega)) es,
-    fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
-    fun y hy => by rw [c 29 (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
-    by rw [c 30 (by decide)]; exact r30, by rw [c 32 (by decide)]; exact r32, out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1⟩
+  exact {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide)]; exact r0, toks := by rw [c 3 (by decide)]; exact tokAt_frame et hn r3,
+    nx := bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega), binds := binds_frame rB (c 4 (by decide)) (fun i a _ => c i (by omega)) et hn es,
+    defs := defs_frame rD (c 12 (by decide)) (c 27 (by decide)) (c 26 (by decide)) (fun i a _ => c i (by omega)) et hn es,
+    arena := arena_frame rA (c 8 (by decide)) (c 9 (by decide)) (fun i a _ => c i (by omega)) es,
+    ty := fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
+    stash := fun y hy => by rw [c 29 (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
+    arm := by rw [c 30 (by decide)]; exact r30, sslot := by rw [c 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
+    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1 }
 
 theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List Frame} (r : Rep h ts st (.letSemi x tl :: fs))
     (hv : st.vals ≠ []) (hn20 : st.nx < 2 ^ 20) (hc20 : ∀ v ∈ st.vals, cw v.sh < 2 ^ 20) (hs : bget (step h) 0 ≠ 0) :
@@ -31,7 +34,7 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E eb
   subst eb
-  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a x := nameAt_ts r.1 R1.1 r.2.1 ea
+  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a x := nameAt_ts r.tokens R1.tokens r.tsLen ea
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1 ea1
   have ev : step h = v116 h1 a (b01 tl) := by rw [E]; simp [Frame.code, v96]
   rw [ev] at hs ⊢
@@ -41,7 +44,7 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
   · simp only [c13, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, R2⟩ := cur_tok R1 13 c13 (by decide) (by decide) (by decide)
     generalize hH2 : bset h1 3 (bget h1 3 + 1) = H2 at hs R2 ⊢
-    have rA := R2.2.2.2.2.2.2.2.1
+    have rA := R2.arena
     obtain ⟨top, vs, evs⟩ : ∃ top vs, st.vals = top :: vs := by
       match hq : st.vals with
       | [] => exact absurd hq hv
@@ -59,8 +62,8 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       simp only [nw, Bool.false_eq_true, ite_false] at hs ⊢
       have nnt : top.sh ≠ some .nt := by
         intro e; rw [e] at ft; exact w4 (ShapeCode.nt_code ft)
-      have s11 : bget H2 11 = st.nx.toUInt64 := R2.2.2.2.2.1
-      have j4 : (bget H2 4).toNat = st.binds.length := R2.2.2.2.2.2.1.1
+      have s11 : bget H2 11 = st.nx.toUInt64 := R2.nx
+      have j4 : (bget H2 4).toNat = st.binds.length := R2.binds.1
       rw [s11] at hs ⊢
       have hl2 := (rep_bounds R2).2.1
       -- status survives backwards through the tail writes
@@ -116,7 +119,7 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       have sh6 : ShTabAgree H4 (bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64) :=
         fun i x y => by rw [bget_bset' _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
           bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
-      have R7 := rep_v6 R6 a st.nx.toUInt64 w x st.nx top.sh (nameAt_ts R1.1 R6.1 R1.2.1 ea1) rfl (ft4.frame sh6) hs
+      have R7 := rep_v6 R6 a st.nx.toUInt64 w x st.nx top.sh (nameAt_ts R1.tokens R6.tokens R1.tsLen ea1) rfl (ft4.frame sh6) hs
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R7⟩
       simp [stepF, et, evs, nnt, hcapN]
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
