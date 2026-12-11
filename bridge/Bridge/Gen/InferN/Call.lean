@@ -1,5 +1,11 @@
 import Bridge.Gen.InferN
-import Bridge.EvSkeleton
+namespace Bridge.Skel
+/-- `List.Forall₂` (not in core): pointwise relation of two lists -/
+inductive Fa2 {α β : Type} (r : α → β → Prop) : List α → List β → Prop
+  | nil : Fa2 r [] []
+  | cons {a b as bs} : r a b → Fa2 r as bs → Fa2 r (a :: as) (b :: bs)
+end Bridge.Skel
+
 namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases

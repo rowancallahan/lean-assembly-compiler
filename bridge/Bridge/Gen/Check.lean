@@ -5,7 +5,6 @@
   each equation's theorem record is in the stream with exactly `Thm.stmt` as its type; every equation passes the
   engine's `Thm.ok` at fuel `K`.
 `GenOkC` is evaluated by `#eval` on the parsed stream (it is not kernel-reduced: DENOTES_GENERAL §4, risk 1). -/
-import Bridge.Real.NanoLetDen
 import Bridge.Real.NanoDen
 import Bridge.Real.NatPin
 import Bridge.Real.NatLit
@@ -13,12 +12,6 @@ import Bridge.Real.NanoRDen
 import Bridge.Real.IndHeads
 import Bridge.Real.NanoLDen
 import Bridge.Real.NanoADen
-import Bridge.Real.NanoCDen
-import Bridge.Real.NanoNDen
-import Bridge.Real.NanoFDen
-import Bridge.Real.NanoP
-import Bridge.Real.LamDemo
-import Bridge.Real.NanoSDen
 
 namespace Bridge.Gen
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
@@ -71,23 +64,6 @@ def preOk (ds : Array Declaration) : Bool :=
   preDefs.all (hasDefn ds) &&
   (NanoRDen.opEqT :: preThms).all (hasThm ds) &&
   natPin ds && IndHeads.blocksOk ds genBlocks
-
-def genTabL (ph : List (Name × Head)) : List (Name × Head) := preTabL ++ ph
-def genTab (ph : List (Name × Head)) : Tab := fun n => (genTabL ph).lookup n
-def genThms (pt : List Thm) : List Thm := preThms ++ pt
-
-/-- **the generator's stream check**: prelude + the program's heads and equations -/
-def GenOkC (K : Nat) (ph : List (Name × Head)) (pt : List Thm) (ds : Array Declaration) : Bool :=
-  preOk ds && ph.all (fun p => hasDefn ds p && headSc p.2 && p.2.ps.isEmpty) && pt.all (hasThm ds) &&
-  (genThms pt).all (fun t => t.ok (genTab ph) NanoLDen.eqs K)
-
-/-- the part about the stream (`#eval` on the parsed export) -/
-def GenOkS (ph : List (Name × Head)) (pt : List Thm) (ds : Array Declaration) : Bool :=
-  preOk ds && ph.all (hasDefn ds) && pt.all (hasThm ds)
-
-/-- the part about the generated program only (no stream; `decide +kernel` per program) -/
-def GenOkP (K : Nat) (ph : List (Name × Head)) (pt : List Thm) : Bool :=
-  ph.all (fun p => headSc p.2 && p.2.ps.isEmpty) && (genThms pt).all (fun t => t.ok (genTab ph) NanoLDen.eqs K)
 
 theorem lookup_sem {P : Name → Head → Prop} {n : Name} {h : Head} :
     ∀ {L : List (Name × Head)}, (∀ p ∈ L, P p.1 p.2) → L.lookup n = some h → P n h

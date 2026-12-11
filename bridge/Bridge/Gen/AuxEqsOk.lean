@@ -49,7 +49,7 @@ theorem sc_bvarsE2 : ∀ (n : Nat), ∀ a ∈ bvarsE2 n, sc (n + 2) a = true
     simp only [bvarsE2, List.mem_cons] at h
     rcases h with rfl | h
     · simp [sc]
-    · exact GenNorm.sc_mono (by omega) (sc_bvarsE2 n a h)
+    · exact Engine.sc_mono (by omega) (sc_bvarsE2 n a h)
 
 theorem cases_scs {Γ : List Sh} {name : Name} {l r S : Sh} {rhs : Expr} (hsc : sc (Γ.length + 2) rhs = true) :
     (casesThm name Γ l r S rhs).Ts.all (sc 0) = true ∧ sc 0 (casesThm name Γ l r S rhs).S = true ∧
@@ -67,7 +67,7 @@ theorem cases_scs {Γ : List Sh} {name : Name} {l r S : Sh} {rhs : Expr} (hsc : 
       have h1 := GenIte.sc_trS l
       have h2 := GenIte.sc_trS r
       simp only [pmkC, sc_apps_iff, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-      refine ⟨rfl, GenNorm.sc_mono (Nat.zero_le _) h1, GenNorm.sc_mono (Nat.zero_le _) h2, ?_, ?_⟩ <;> simp [sc]
+      refine ⟨rfl, Engine.sc_mono (Nat.zero_le _) h1, Engine.sc_mono (Nat.zero_le _) h2, ?_, ?_⟩ <;> simp [sc]
   · simpa [casesThm] using hsc
 
 section

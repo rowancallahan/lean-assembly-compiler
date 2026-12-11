@@ -229,7 +229,7 @@ theorem defEq_succ_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name
   · refine (sc_apps_iff _ _ _).2 ⟨rfl, fun a ha => ?_⟩
     rcases List.mem_cons.1 ha with rfl | ha
     · simp [sc, Tiny.succC]
-    · exact GenNorm.sc_mono (by simp) (sc_bvarsE _ a ha)
+    · exact Engine.sc_mono (by simp) (sc_bvarsE _ a ha)
   · have hlen : (Sh.nt :: rest).length - 1 = rest.length := by simp
     refine sc_substB (m := (Sh.nt :: rest).length) ?_ (by simpa [loopSub, hlen] using hsc)
     intro a ha
