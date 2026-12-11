@@ -204,5 +204,4 @@ theorem defMeanR_stable (inp : List UInt8) (κ : Nat) (ms : List (List W → Exc
     intro ps j _
     rw [defMeanR_noself inp κ ms d h j, defMeanR_noself inp κ ms d h]
 
-#print axioms defMeanR_stable
 end NanoMain

@@ -198,7 +198,4 @@ theorem loopGoF_self (K : SC) (k p sp : Nat) {fA fB : Nat → SemDX} {z s : Nd} 
           apply ih
           simp only [setW]; rw [if_neg (by omega)]; omega
 
-#print axioms loopGoF_self
-#print axioms svF_self
-#print axioms svF_lt
 end Templates

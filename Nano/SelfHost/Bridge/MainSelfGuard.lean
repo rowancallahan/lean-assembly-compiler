@@ -128,6 +128,4 @@ theorem bodyX_guard (P : Templates.PC) (ds : List DefA) (k : Nat) {z s : Nd} (hb
     omega
   · rfl
 
-#print axioms defMeanR_guard
-#print axioms bodyX_guard
 end NanoMain

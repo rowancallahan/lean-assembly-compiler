@@ -119,6 +119,4 @@ theorem Sem_old (κ : Nat) (p : List DefA) (inp : List UInt8)
     · rfl
     · rcases ws with _ | ⟨_ | l, _ | _⟩ <;> rfl
 
-#print axioms Sem_old
-#print axioms defMeanX_noself
 end NanoMain

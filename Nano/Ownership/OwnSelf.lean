@@ -92,5 +92,4 @@ theorem lstA_view : ∀ (cs : List ParSpec.Nd) ds (F : List Bool) es x,
 end
 end
 
-#print axioms chk_view
 end OwnSpec
