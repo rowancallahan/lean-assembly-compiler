@@ -413,9 +413,9 @@ theorem conv_ite (a : Nat) (ha : a < big) :
   refine .trans c1 (.trans c2 ?_)
   unfold outV
   by_cases h : 5 ≤ a
-  · simp only [h, decide_true, if_true]
+  · simp only [h, decide_true, ite_true]
     exact .inst (t := condT) (as := [litUC 2, litUC 1]) (by simp [thmsP]) (.cons (hty_litU 2) (.cons (hty_litU 1) .nil))
-  · simp only [h, decide_false, if_false]
+  · simp only [h, decide_false, ite_false]
     exact .inst (t := condF) (as := [litUC 2, litUC 1]) (by simp [thmsP]) (.cons (hty_litU 2) (.cons (hty_litU 1) .nil))
 
 theorem outL_toNat (inp : List UInt8) : (NanoL.outL inp).toNat = outV (inp.getD 0 0).toNat := by
@@ -425,10 +425,10 @@ theorem outL_toNat (inp : List UInt8) : (NanoL.outL inp).toNat = outV (inp.getD 
   by_cases h : 5 ≤ b.toNat
   · have : ¬ b.toUInt64 < 5 := by
       rw [UInt64.lt_iff_toNat_lt]; simp; omega
-    rw [if_neg this, if_pos h]; rfl
+    rw [ite_eq_right this, ite_eq_left h]; rfl
   · have : b.toUInt64 < 5 := by
       rw [UInt64.lt_iff_toNat_lt]; simp; omega
-    rw [if_pos this, if_neg h]; rfl
+    rw [ite_eq_left this, ite_eq_right h]; rfl
 
 /-- **the run of `m` on any input, as an equational derivation in the model** -/
 theorem run (inp : List UInt8) :

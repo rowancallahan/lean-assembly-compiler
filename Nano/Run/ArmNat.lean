@@ -77,9 +77,9 @@ theorem nmid_scr (hM : NMid X W K A s0 st q s) {d : Nat} (hd : d = 16 ∨ d = 17
     (by rw [o]; rfl) (fun j h0 h32 => ?_) (fun r' _ hr => ?_) hM.x0 rfl
   · rw [o]; simp only [setReg]
     have := @armReg_ne_scr j
-    rw [if_neg (by omega)]; exact hM.x j h0 h32
+    rw [ite_eq_right (by omega)]; exact hM.x j h0 h32
   · rw [o]; simp only [setReg]
-    rw [if_neg (by intro e; subst e; simp [armScratch] at hr; omega)]
+    rw [ite_eq_right (by intro e; subst e; simp [armScratch] at hr; omega)]
 
 /-- `nmid_set` that also returns the observation -/
 theorem nmid_set' {q : Nat} (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapped rd = true) (h0 : rd ≠ 0) {v : UInt64}
@@ -92,10 +92,10 @@ theorem nmid_set' {q : Nat} (hM : NMid X W K A s0 st q s) {rd : Nat} (hrd : mapp
   · rw [o]; simp only [setReg]
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, h0, CallProbe.upd]
-    · rw [if_neg (fun h => e (armReg_inj hrd h32 h)), hM.x j hj0 h32]
+    · rw [ite_eq_right (fun h => e (armReg_inj hrd h32 h)), hM.x j hj0 h32]
       simp [CallProbe.wr, h0, CallProbe.upd, e]
   · rw [o]; simp only [setReg]
-    rw [if_neg (fun h => hr rd (by omega) (mapped_lt hrd) h.symm)]
+    rw [ite_eq_right (fun h => hr rd (by omega) (mapped_lt hrd) h.symm)]
   · simp [CallProbe.wr, h0, CallProbe.upd, hM.x0]; omega
   · simp [CallProbe.wr, h0]
 
@@ -217,8 +217,8 @@ theorem n_cbz {t q' : Nat} (hA : A[q]? = some (ArmEnc.cbz (armReg t) ((q' : Int)
     show ((K.base + 4 * q : Nat) : Int) + 4 * ((q' : Int) - q) = ((K.base + 4 * q' : Nat) : Int) by omega,
     Int.toNat_natCast, ofNat_add4] at this
   split
-  · rename_i h; rw [if_pos h] at this; exact nmid_jump hM this
-  · rename_i h; rw [if_neg h] at this; exact nmid_jump hM (by rw [show K.base + 4 * (q + 1) = K.base + 4 * q + 4 by omega]; exact this)
+  · rename_i h; rw [ite_eq_left h] at this; exact nmid_jump hM this
+  · rename_i h; rw [ite_eq_right h] at this; exact nmid_jump hM (by rw [show K.base + 4 * (q + 1) = K.base + 4 * q + 4 by omega]; exact this)
 
 /-- `cbnz xt, f` to word `q'` -/
 theorem n_cbnz {t q' : Nat} (hA : A[q]? = some (ArmEnc.cbnz (armReg t) ((q' : Int) - q))) (ht : mapped t = true)
@@ -231,8 +231,8 @@ theorem n_cbnz {t q' : Nat} (hA : A[q]? = some (ArmEnc.cbnz (armReg t) ((q' : In
     show ((K.base + 4 * q : Nat) : Int) + 4 * ((q' : Int) - q) = ((K.base + 4 * q' : Nat) : Int) by omega,
     Int.toNat_natCast, ofNat_add4] at this
   split
-  · rename_i h; rw [if_pos h] at this; exact nmid_jump hM (by rw [show K.base + 4 * (q + 1) = K.base + 4 * q + 4 by omega]; exact this)
-  · rename_i h; rw [if_neg h] at this; exact nmid_jump hM this
+  · rename_i h; rw [ite_eq_left h] at this; exact nmid_jump hM (by rw [show K.base + 4 * (q + 1) = K.base + 4 * q + 4 by omega]; exact this)
+  · rename_i h; rw [ite_eq_right h] at this; exact nmid_jump hM this
 
 /-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3) to word `q'` (offset from the `b.cond`) -/
 theorem n_cmpbr {c n m q' : Nat} (hA : A[q]? = some (ArmEnc.subsR (armReg n) (armReg m)))
@@ -255,9 +255,9 @@ theorem n_cmpbr {c n m q' : Nat} (hA : A[q]? = some (ArmEnc.subsR (armReg n) (ar
     · rw [hM.pc]; apply UInt64.toNat_inj.1; simp; omega
   · rw [o]; simp only []
     have := @armReg_ne_scr j
-    rw [if_neg (by omega)]; exact hM.x j h0 h32
+    rw [ite_eq_right (by omega)]; exact hM.x j h0 h32
   · rw [o]; simp only []
-    rw [if_neg (by intro e; subst e; simp [armScratch] at hr)]
+    rw [ite_eq_right (by intro e; subst e; simp [armScratch] at hr)]
 
 /-- an 8-byte store to the work cell `a` -/
 theorem nmid_store8 {a : Nat} (ha : wok K a) {v : UInt64} (hg : GoesK M X W s (store8 (M.observe s) a v)) :
@@ -276,7 +276,7 @@ theorem nmid_store8 {a : Nat} (ha : wok K a) {v : UInt64} (hg : GoesK M X W s (s
                    pm := perm_keep hM.pm kp }⟩
   intro i h b hb
   rw [o]; simp only [store8]
-  rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
+  rw [toNat_ofNat_lt (by omega), ite_eq_right (by omega)]
   exact hM.code i h b hb
 
 /-- `ldr xd, [xb, #f]` from the work cell `a = x[b] + f` (`nb`: any register < 31 holding `bv`, e.g. x16) -/
@@ -359,14 +359,14 @@ theorem n_ldp {dt du nb : Nat} {bv : UInt64} (hA : A[q]? = some (ArmEnc.ldp (arm
   · rw [o]; simp only [setReg2]
     by_cases e : j = du
     · subst e; simp [CallProbe.wr, hu0, CallProbe.upd]
-    · rw [if_neg (fun h => e (armReg_inj hdu h32 h))]
+    · rw [ite_eq_right (fun h => e (armReg_inj hdu h32 h))]
       by_cases e2 : j = dt
       · subst e2; simp [CallProbe.wr, hu0, ht0, CallProbe.upd, e]
-      · rw [if_neg (fun h => e2 (armReg_inj hdt h32 h)), hM.x j hj0 h32]
+      · rw [ite_eq_right (fun h => e2 (armReg_inj hdt h32 h)), hM.x j hj0 h32]
         simp [CallProbe.wr, hu0, ht0, CallProbe.upd, e, e2]
   · rw [o]; simp only [setReg2]
-    rw [if_neg (fun h => hr du (by omega) (mapped_lt hdu) h.symm),
-      if_neg (fun h => hr dt (by omega) (mapped_lt hdt) h.symm)]
+    rw [ite_eq_right (fun h => hr du (by omega) (mapped_lt hdu) h.symm),
+      ite_eq_right (fun h => hr dt (by omega) (mapped_lt hdt) h.symm)]
   · simp [CallProbe.wr, hu0, ht0, CallProbe.upd, hM.x0, Ne.symm hu0, Ne.symm ht0]
   · simp [CallProbe.wr, hu0, ht0]
 
@@ -385,11 +385,11 @@ theorem n_bl {q' : Nat} (hA : A[q]? = some (ArmEnc.blB ((q' : Int) - q))) (hq' :
     by_cases e : j = 1
     · subst e
       have : ∀ v, (CallProbe.wr st 1 v).x 1 = v := fun v => by simp [CallProbe.wr, CallProbe.upd]
-      rw [this, if_pos (show armReg 1 = 30 from rfl)]; congr 1
-    · rw [if_neg (show armReg j ≠ 30 from fun h => e (armReg_inj (r := 1) (by decide) h32 h)), hM.x j hj0 h32]
+      rw [this, ite_eq_left (show armReg 1 = 30 from rfl)]; congr 1
+    · rw [ite_eq_right (show armReg j ≠ 30 from fun h => e (armReg_inj (r := 1) (by decide) h32 h)), hM.x j hj0 h32]
       simp [CallProbe.wr, CallProbe.upd, e]
   · rw [o]; simp only []
-    rw [if_neg (show r' ≠ 30 from fun h => hr 1 (by omega) (by omega) h.symm)]
+    rw [ite_eq_right (show r' ≠ 30 from fun h => hr 1 (by omega) (by omega) h.symm)]
   · simp [CallProbe.wr, CallProbe.upd, hM.x0]
   · simp [CallProbe.wr]
 
@@ -424,7 +424,7 @@ theorem div_eq (a b : UInt64) : a / b + (b / b - 1) = CallProbe.aluf 9 a b := by
   simp only [CallProbe.aluf, OpTab.row]
   by_cases h : b = 0
   · subst h; simp
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     have : b / b = 1 := by
       apply UInt64.toNat_inj.mp
       rw [UInt64.toNat_div, Nat.div_self (Nat.pos_of_ne_zero (fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))))]

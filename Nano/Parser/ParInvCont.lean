@@ -63,11 +63,11 @@ theorem v5_c9 (h : Buf) (c a b w t n : UInt64) :
   by_cases g1 : bget h 9 < d13
   · by_cases g2 : n < bget h 8 + 1
     · by_cases g3 : bget h 8 - n < d4
-      · simp only [g1, g2, g3, if_true]
+      · simp only [g1, g2, g3, ite_true]
         exact Or.elim (bget_bset9 _ _) (fun e => Or.inl e) (fun e => Or.inr (Or.inr e))
-      · simp only [g1, g2, g3, if_true, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
-    · simp only [g1, g2, if_true, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
-  · simp only [g1, if_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
+      · simp only [g1, g2, g3, ite_true, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
+    · simp only [g1, g2, ite_true, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
+  · simp only [g1, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
 
 theorem stat0' (b : Buf) : bget (bset b 0 0) 0 = 0 := by
   rw [bget_bset]
@@ -233,9 +233,9 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     rwa [Nat.sub_add_cancel hk1, show vals.length - 1 - (k - 1) = vals.length - k by omega] at this
   let I3 : Nat → List UInt64 := fun u => if u = arena.length + 1 then (bget h 9 + 1) :: bget h 9 :: ids_as else I2 u
   have I3lo : ∀ u, u < arena.length → I3 u = I u := fun u hu => by
-    simp only [I3, show u ≠ arena.length + 1 by omega, if_false]; exact I2lo u hu
+    simp only [I3, show u ≠ arena.length + 1 by omega, ite_false]; exact I2lo u hu
   have I3l : I3 arena.length = [bget h 9] := by
-    simp only [I3, show arena.length ≠ arena.length + 1 by omega, if_false]; exact I2l
+    simp only [I3, show arena.length ≠ arena.length + 1 by omega, ite_false]; exact I2l
   have I3z : I3 (arena.length + 1) = (bget h 9 + 1) :: bget h 9 :: ids_as := by simp [I3]
   have I3sub : ∀ u, ∀ v ∈ I3 u, v ∈ I2 u := by
     intro u v hv
@@ -248,7 +248,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
           rcases List.mem_cons.mp e with e' | e'
           · rw [e']; exact List.mem_append_right _ (List.mem_singleton_self _)
           · exact List.mem_append_left _ e')
-    · simp only [I3, c, if_false] at hv; exact hv
+    · simp only [I3, c, ite_false] at hv; exact hv
   have hI3_old : ∀ u (hu : u < arena.length), RNRep Hf u.toUInt64 (arena[u]'hu) (I u) := by
     intro u hu
     have r := (a2I u (by simp; omega)).1

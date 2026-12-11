@@ -34,10 +34,10 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   unfold v124 at hs ⊢
   simp only [UInt64.add_zero] at hs ⊢
   by_cases c14 : ¬ bget g (d11 + bget g 3) = 14
-  · simp only [show (bget g (d11 + bget g 3) == 14) = false from by simpa using c14, Bool.false_eq_true, if_false] at hs
+  · simp only [show (bget g (d11 + bget g 3) == 14) = false from by simpa using c14, Bool.false_eq_true, ite_false] at hs
     exact absurd (stat0 _ (by omega)) hs
   have c14 : bget g (d11 + bget g 3) = 14 := Decidable.of_not_not c14
-  simp only [c14, beq_self_eq_true, if_true] at hs ⊢
+  simp only [c14, beq_self_eq_true, ite_true] at hs ⊢
   obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
   have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
   have hB := R1.2.2.2.2.2.1
@@ -50,7 +50,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   have h21' : bget G1 21 ≠ 0 := by rw [h21]; intro e; have := congrArg UInt64.toNat e; simp at this; omega
   have hi1 : bget G1 21 - 1 = i.toUInt64 := by
     rw [h21]; apply UInt64.toNat_inj.mp; simp
-  simp only [show (bget G1 21 == 0) = false from by simpa using h21', Bool.false_eq_true, if_false, hi1] at hs ⊢
+  simp only [show (bget G1 21 == 0) = false from by simpa using h21', Bool.false_eq_true, ite_false, hi1] at hs ⊢
   obtain ⟨_, _, hBr⟩ := hB
   obtain ⟨_, _, hsh, _⟩ := hBr i hi
   have ic : (d9 + 4 * i.toUInt64 + 2).toNat = 180288 + 4 * i + 2 := by
@@ -59,11 +59,11 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   have hk : bget G1 (d9 + 4 * i.toUInt64 + 2) = bget g (d9 + 4 * i.toUInt64 + 2) := hS.2 _ (by rw [ic]; omega) (by rw [ic]; omega)
   rw [hk] at hs ⊢
   by_cases c4 : ¬ bget g (d9 + 4 * i.toUInt64 + 2) = 4
-  · simp only [show (bget g (d9 + 4 * i.toUInt64 + 2) == 4) = false from by simpa using c4, Bool.false_eq_true, if_false] at hs
+  · simp only [show (bget g (d9 + 4 * i.toUInt64 + 2) == 4) = false from by simpa using c4, Bool.false_eq_true, ite_false] at hs
     exact (dead hs).elim
   have c4 : bget g (d9 + 4 * i.toUInt64 + 2) = 4 := Decidable.of_not_not c4
   have hnt : (st.binds[i]'hi).sh = some .nt := hsh.nt_iff.mp c4
-  simp only [c4, beq_self_eq_true, if_true] at hs ⊢
+  simp only [c4, beq_self_eq_true, ite_true] at hs ⊢
   obtain ⟨hn14, hseq, hbnd⟩ := hNm
   have g3 : bget G1 3 = bget g 3 := hS.2 3 (by decide) (by decide)
   have g7 : bget G1 7 = bget g 7 := hS.2 7 (by decide) (by decide)
@@ -84,7 +84,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   have rD := R1.2.2.2.2.2.2.1
   rw [hfs] at rD
   obtain ⟨d12, dlt, _, _, dcur, _, _, _⟩ := rD
-  simp only [if_true] at dcur
+  simp only [ite_true] at dcur
   obtain ⟨⟨⟨_, _, _, _, _, c6, c57, _⟩, _⟩, d512⟩ := dcur
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp; omega
   have r12 : bget G2 12 = st.defs.length.toUInt64 := by rw [e2 12 (by decide) (by decide) (by decide), hj]
@@ -101,7 +101,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   have tl : ∀ k : Nat, k ≤ 4096 → (k.toUInt64).toNat = k := fun k hk => by simp; omega
   cases nt
   · have a0 : (a == 0) = true := by rw [ha]; rfl
-    simp only [a0, if_true] at hs ⊢
+    simp only [a0, ite_true] at hs ⊢
     have hsA : bget (v1 (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 47 st.defs.length.toUInt64
         (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
     have hsB : bget (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hsA (v1_zero _ _ _ _ e)
@@ -115,7 +115,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
       .mkCont st.defs.length (st.cur.params.length - 1)], _, ?_, R5⟩
     simp [stepF, et, hfb, hnt]
   · have a0 : (a == 0) = false := by rw [ha]; rfl
-    simp only [a0, Bool.false_eq_true, if_false] at hs ⊢
+    simp only [a0, Bool.false_eq_true, ite_false] at hs ⊢
     -- the fuel leaf `LOCAL 0 1` (shape `.nt`), then mkCall (j + 1) / argCheck j / args j
     have hs3 : bget (v1 (v1 (v5 G2 2 0 1 4 0 0) 48 st.defs.length.toUInt64 ((st.cur.params.length - 1).toUInt64 + 1)) 47
         st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
@@ -185,7 +185,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
   have rD := R1.2.2.2.2.2.2.1
   rw [hfs] at rD
   obtain ⟨d12, dlt, _, _, dcur, _, _, _⟩ := rD
-  simp only [if_true] at dcur
+  simp only [ite_true] at dcur
   obtain ⟨⟨⟨_, _, _, c3, _, _, _, _⟩, _⟩, d512⟩ := dcur
   have hA : a = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [ha]; simp; omega
   have hB : b = k.toUInt64 := by apply UInt64.toNat_inj.mp; rw [hb]; simp; omega
@@ -196,16 +196,16 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
   have hrow : (rows st)[st.defs.length]? = some st.cur := by simp [rows]
   have e208 := rep_opNext R1
   by_cases hop : opNext st.toks = true
-  · simp only [e208, hop, if_true, beq_self_eq_true] at hs ⊢
+  · simp only [e208, hop, ite_true, beq_self_eq_true] at hs ⊢
     by_cases k0 : k = 0
     · subst k0
       have : ((0 : Nat).toUInt64 == 0) = true := rfl
-      simp only [this, if_true] at hs
+      simp only [this, ite_true] at hs
       exact absurd (stat0' _) hs
     have kb : (k.toUInt64 == 0) = false := by
       simp only [beq_eq_false_iff_ne, ne_eq]; intro e; apply k0
       have := congrArg UInt64.toNat e; simp at this; omega
-    simp only [kb, Bool.false_eq_true, if_false] at hs ⊢
+    simp only [kb, Bool.false_eq_true, ite_false] at hs ⊢
     have eb1 : k.toUInt64 + 1 = (k + 1).toUInt64 := by
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     rw [eb1] at hs ⊢
@@ -225,9 +225,9 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       · rw [e]; simp
     have hne := fin_idx _ hc9
     cases hchk : (v205 16777216 H2 (bget g (d3 + bget g 8 - k.toUInt64)) k.toUInt64 0 == k.toUInt64) with
-    | true => simp only [hchk, if_true] at hs; exact absurd (stat0' _) hs
+    | true => simp only [hchk, ite_true] at hs; exact absurd (stat0' _) hs
     | false =>
-      simp only [hchk, Bool.false_eq_true, if_false] at hs ⊢
+      simp only [hchk, Bool.false_eq_true, ite_false] at hs ⊢
       have hs2 : bget H2 0 ≠ 0 := fun e => hs (by
         rw [bget_bset_other _ _ _ _ hne.2, bget_bset_other _ _ _ _ hne.1]; exact e)
       have hs1 : bget (v5 g 2 0 1 4 0 0) 0 ≠ 0 := fun e => hs2 (hH2 ▸ v5_stat _ _ _ _ _ _ _ e)
@@ -270,24 +270,24 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
           (fun i a b => LO i (by have := rT.2.1; omega) (by omega) (by omega)) et hn7 ES) ⟨_, rfl⟩) rfl
   · have hop' : opNext st.toks = false := by simpa using hop
     have e0 : (v208 16777216 g (bget g 3) == 1) = false := by rw [e208]; simp [hop']
-    simp only [e0, Bool.false_eq_true, if_false] at hs ⊢
+    simp only [e0, Bool.false_eq_true, ite_false] at hs ⊢
     by_cases k1 : k = 1
     · subst k1
-      simp only [show ((1 : Nat).toUInt64 == 1) = true from rfl, if_true] at hs ⊢
+      simp only [show ((1 : Nat).toUInt64 == 1) = true from rfl, ite_true] at hs ⊢
       obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf 1 11 0 0 st.cur.res true w c3 (by decide) (by decide) (by decide) (by decide) hs
       exact ⟨[], st', by simp [stepF, hrow, hm, hop'], R2⟩
     · have kb : (k.toUInt64 == 1) = false := by
         simp only [beq_eq_false_iff_ne, ne_eq]; intro e; apply k1
         have := congrArg UInt64.toNat e; simp at this; omega
-      simp only [kb, Bool.false_eq_true, if_false] at hs ⊢
+      simp only [kb, Bool.false_eq_true, ite_false] at hs ⊢
       have hs1 : bget (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) 0 ≠ 0 :=
         fun e => hs (v5_stat _ _ _ _ _ _ _ e)
       obtain ⟨st1, hm1, R2⟩ := rep_v5 R1 hnf k 6 k 0 none false 0 rfl (by decide) (by omega) (by decide) hk hs1
       have HI := rep_v5_hi R1 k 6 k 0 none false 0 rfl (by decide) (fun _ _ => ⟨by omega, by decide⟩) hk hs1
       have hcur1 : st1.cur = st.cur := by
         by_cases c : k ≤ st.vals.length
-        · simp only [mkNode, c, if_true, Option.some.injEq] at hm1; subst hm1; rfl
-        · simp only [mkNode, c, if_false] at hm1; cases hm1
+        · simp only [mkNode, c, ite_true, Option.some.injEq] at hm1; subst hm1; rfl
+        · simp only [mkNode, c, ite_false] at hm1; cases hm1
       have es : ShTabAgree g (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) :=
         fun i a _ => HI i (by omega)
       obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 1 11 0 0 st.cur.res true w (c3.frame es) (by decide) (by decide) (by decide) (by decide) hs

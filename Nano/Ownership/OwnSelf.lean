@@ -87,7 +87,7 @@ theorem lstA_view : ∀ (cs : List ParSpec.Nd) ds (F : List Bool) es x,
     obtain ⟨y, hy, h⟩ := h
     refine ⟨y, chk_view n F y hy, ?_⟩
     split at h
-    · rw [if_pos (by assumption)]; exact lstA_view r ds _ _ x h
+    · rw [ite_eq_left (by assumption)]; exact lstA_view r ds _ _ x h
     · cases h
 end
 end

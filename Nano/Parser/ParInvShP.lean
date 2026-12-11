@@ -124,10 +124,10 @@ theorem defs_frameP {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
       (fun i hi => er _ (by rw [slot7Cell i hi]; omega) (by rw [slot7Cell i hi]; omega))⟩
   cases b with
   | true =>
-    simp only [if_true] at rc ⊢
+    simp only [ite_true] at rc ⊢
     have hl := rc.2
     exact ⟨⟨row_frameP hl rc.1.1 er et hn es, by rw [c5 _ hl, e27]; exact rc.1.2⟩, hl⟩
-  | false => simp only [Bool.false_eq_true, if_false] at rc ⊢; exact fun hl => zr _ hl (rc hl)
+  | false => simp only [Bool.false_eq_true, ite_false] at rc ⊢; exact fun hl => zr _ hl (rc hl)
 
 /-- **allocation frame**: if the pair rows below `n` are unchanged and every row from `n` on had a zero left cell, all shape codes
 keep their meaning (no code can refer to a row ≥ n: its left component would be code 0) -/

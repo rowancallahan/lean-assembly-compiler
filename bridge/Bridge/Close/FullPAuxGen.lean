@@ -42,7 +42,7 @@ theorem thm_of_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e :
       · rename_i ls Mo fi z T0 s
         split at h
         · rename_i hc
-          simp only [hc, and_self, if_true]
+          simp only [hc, and_self, ite_true]
           simp only [List.mem_append, List.mem_filterMap, List.mem_reverse, List.mem_cons, List.not_mem_nil,
             or_false] at h
           rcases h with (⟨u, -, hu⟩ | ⟨u, hu, hx⟩) | rfl

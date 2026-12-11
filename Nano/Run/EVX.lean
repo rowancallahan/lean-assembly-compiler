@@ -67,8 +67,8 @@ theorem step_cmp {C : List J} {q cmp : Nat} {s : St} (hc : C[q]? = some (cmpJ cm
     rw [cmpF, ← CmpTab.taken_iff]; unfold CmpTab.taken cmpR; cases (CmpTab.row cmp).swap <;> exact Iff.rfl
   rw [step_br hc]
   by_cases h : cmpF cmp (s.x 5) (s.x 6)
-  · rw [if_pos h, if_pos (e.2 h)]
-  · rw [if_neg h, if_neg (fun q => h (e.1 q))]
+  · rw [ite_eq_left h, ite_eq_left (e.2 h)]
+  · rw [ite_eq_right h, ite_eq_right (fun q => h (e.1 q))]
 
 /-! ## LET of width w -/
 

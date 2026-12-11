@@ -46,21 +46,21 @@ theorem flat_run (n : RN) (ks : List Frame) (st : St) :
   | .mk t a b sh p kd =>
     by_cases h6 : t = 6 ∧ kd.length - (kd.filter RN.isInp).length = 1
     · have hs : stepF (.flat (.mk t a b sh p kd)) st = some ([.flatL kd], st) := by
-        simp only [stepF, RN.kids, RN.tag]; rw [if_pos h6]
+        simp only [stepF, RN.kids, RN.tag]; rw [ite_eq_left h6]
       refine (Star.one hs).trans ?_
-      rw [RN.words_mk, if_pos h6]
+      rw [RN.words_mk, ite_eq_left h6]
       exact flatL_run kd ks st
     · have hs : stepF (.flat (.mk t a b sh p kd)) st =
           some ([.flatL (if t = 9 ∧ a < 4 then kd.tail else kd)], { st with out := st.out ++ hdr t a b kd.length (kd.filter RN.isInp).length }) := by
-        simp only [stepF, RN.kids, RN.tag, RN.a, RN.b]; rw [if_neg h6]; simp [hdr]
+        simp only [stepF, RN.kids, RN.tag, RN.a, RN.b]; rw [ite_eq_right h6]; simp [hdr]
       refine (Star.one hs).trans ?_
-      rw [RN.words_mk, if_neg h6, RN.tail_words]
+      rw [RN.words_mk, ite_eq_right h6, RN.tail_words]
       by_cases hp : t = 9 ∧ a < 4
-      · simp only [if_pos hp]
+      · simp only [ite_eq_left hp]
         match kd with
         | [] => simpa using flatL_run [] ks { st with out := st.out ++ hdr t a b 0 0 }
         | k0 :: r => simpa using flatL_run r ks { st with out := st.out ++ hdr t a b (k0 :: r).length ((k0 :: r).filter RN.isInp).length }
-      · simp only [if_neg hp]
+      · simp only [ite_eq_right hp]
         simpa using flatL_run kd ks { st with out := st.out ++ hdr t a b kd.length (kd.filter RN.isInp).length }
 theorem flatL_run (ns : List RN) (ks : List Frame) (st : St) :
     Star (.flatL ns :: ks, st) (ks, { st with out := st.out ++ RN.wordsL ns }) := by
@@ -72,11 +72,11 @@ theorem flatL_run (ns : List RN) (ks : List Frame) (st : St) :
     by_cases hi : n.isInp
     · have hs : stepF (.flatL (n :: r)) st = some ([.flatL r], st) := by simp [stepF, hi]
       refine (Star.one hs).trans ?_
-      rw [RN.wordsL_cons, if_pos hi, List.nil_append]; exact flatL_run r ks st
+      rw [RN.wordsL_cons, ite_eq_left hi, List.nil_append]; exact flatL_run r ks st
     · have hs : stepF (.flatL (n :: r)) st = some ([.flat n, .flatL r], st) := by simp [stepF, hi]
       refine (Star.one hs).trans ?_
       refine (flat_run n (.flatL r :: ks) st).trans ?_
-      rw [RN.wordsL_cons, if_neg hi, ← List.append_assoc]; exact flatL_run r ks { st with out := st.out ++ n.words }
+      rw [RN.wordsL_cons, ite_eq_right hi, ← List.append_assoc]; exact flatL_run r ks { st with out := st.out ++ n.words }
 end
 
 /-! ## decoding the arena tree as a ParSpec node -/
@@ -173,7 +173,7 @@ theorem RN.words_eq (n : RN) (h : n.ok) : n.words = (n.toNd).ser := by
     · subst h2; simp at h; subst h; simp [hdr, Nd.ser, RN.wordsL]
     by_cases h6 : t = 6
     · subst h6
-      simp only [true_and, show ¬ (6 = 9 ∧ a < 4) by omega, if_false, if_true, show (6:Nat) ≠ 1 by omega, show (6:Nat) ≠ 2 by omega,
+      simp only [true_and, show ¬ (6 = 9 ∧ a < 4) by omega, ite_false, ite_true, show (6:Nat) ≠ 1 by omega, show (6:Nat) ≠ 2 by omega,
         show (6:Nat) ≠ 3 by omega, show (6:Nat) ≠ 4 by omega, show (6:Nat) ≠ 5 by omega]
       split
       · next hc =>
@@ -187,50 +187,50 @@ theorem RN.words_eq (n : RN) (h : n.ok) : n.words = (n.toNd).ser := by
         · simp [hdr, Nd.ser, hlen]
     by_cases h9 : t = 9
     · subst h9
-      simp only [show ¬ ((9:Nat) = 6 ∧ _) by omega, if_false, true_and, show (9:Nat) ≠ 1 by omega, show (9:Nat) ≠ 2 by omega,
+      simp only [show ¬ ((9:Nat) = 6 ∧ _) by omega, ite_false, true_and, show (9:Nat) ≠ 1 by omega, show (9:Nat) ≠ 2 by omega,
         show (9:Nat) ≠ 3 by omega, show (9:Nat) ≠ 4 by omega, show (9:Nat) ≠ 5 by omega, show (9:Nat) ≠ 6 by omega,
-        show (9:Nat) ≠ 8 by omega, if_true]
+        show (9:Nat) ≠ 8 by omega, ite_true]
       by_cases ha : a < 4
-      · simp only [ha, if_true]
+      · simp only [ha, ite_true]
         match ks, hk with
         | [], _ => simp [hdr, Nd.ser, RN.wordsL, RN.toNdL, serL]
         | k :: r, hk =>
           rw [RN.okL_cons, Bool.and_eq_true] at hk
           simp [hdr, Nd.ser, RN.wordsL_eq r hk.2]
-      · simp only [ha, if_false]; rw [hL]; simp [hdr, Nd.ser]
+      · simp only [ha, ite_false]; rw [hL]; simp [hdr, Nd.ser]
     have h69 : ¬ (t = 6 ∧ ks.length - (ks.filter RN.isInp).length = 1) := fun hc => h6 hc.1
     have h9' : ¬ (t = 9 ∧ a < 4) := fun hc => h9 hc.1
-    simp only [h69, h9', if_false, h1, h2, h6, h9]
+    simp only [h69, h9', ite_false, h1, h2, h6, h9]
     rw [hL]
     have hni : ∀ m, ks.length - (ks.filter RN.isInp).length = m → (RN.toNdL ks).length = m := by
       intro m hm; omega
     have h12 : ¬ (t = 1 ∨ t = 2) := by omega
     by_cases h3 : t = 3 ∨ t = 5 ∨ t = 10
-    · simp only [if_neg h12, if_pos h3, Bool.and_eq_true, decide_eq_true_eq] at h
+    · simp only [ite_eq_right h12, ite_eq_left h3, Bool.and_eq_true, decide_eq_true_eq] at h
       obtain ⟨x, y, hxy⟩ : ∃ x y, RN.toNdL ks = [x, y] := by
         match hc : RN.toNdL ks, hni 2 h.1 with
         | [x, y], _ => exact ⟨x, y, rfl⟩
       rw [hxy]
       rcases h3 with rfl | rfl | rfl <;> simp [hdr, Nd.ser, serL]
     by_cases h4 : t = 4
-    · simp only [if_neg h12, if_neg h3, if_pos h4, Bool.and_eq_true, decide_eq_true_eq] at h
+    · simp only [ite_eq_right h12, ite_eq_right h3, ite_eq_left h4, Bool.and_eq_true, decide_eq_true_eq] at h
       subst h4
       obtain ⟨x, y, u, v, hxy⟩ : ∃ x y u v, RN.toNdL ks = [x, y, u, v] := by
         match hc : RN.toNdL ks, hni 4 h.1 with
         | [x, y, u, v], _ => exact ⟨x, y, u, v, rfl⟩
       rw [hxy]; simp [hdr, Nd.ser, serL]
     by_cases h11 : t = 11
-    · simp only [if_neg h12, if_neg h3, if_neg h4, if_pos h11, Bool.and_eq_true, decide_eq_true_eq] at h
+    · simp only [ite_eq_right h12, ite_eq_right h3, ite_eq_right h4, ite_eq_left h11, Bool.and_eq_true, decide_eq_true_eq] at h
       subst h11
       obtain ⟨x, hx⟩ : ∃ x, RN.toNdL ks = [x] := by
         match hc : RN.toNdL ks, hni 1 h.1 with
         | [x], _ => exact ⟨x, rfl⟩
       rw [hx]; simp [hdr, Nd.ser, serL]
     by_cases h8 : t = 8
-    · simp only [if_neg h12, if_neg h3, if_neg h4, if_neg h11, if_pos h8, decide_eq_true_eq] at h
+    · simp only [ite_eq_right h12, ite_eq_right h3, ite_eq_right h4, ite_eq_right h11, ite_eq_left h8, decide_eq_true_eq] at h
       subst h8
       simp [hdr, Nd.ser, h, hlen]
-    simp only [if_neg h12, if_neg h3, if_neg h4, if_neg h11, if_neg h8, if_neg h9, decide_eq_true_eq] at h
+    simp only [ite_eq_right h12, ite_eq_right h3, ite_eq_right h4, ite_eq_right h11, ite_eq_right h8, ite_eq_right h9, decide_eq_true_eq] at h
     exact absurd h h6
 theorem RN.wordsL_eq (ks : List RN) (h : RN.okL ks) : RN.wordsL ks = serL (RN.toNdL ks) := by
   match ks with

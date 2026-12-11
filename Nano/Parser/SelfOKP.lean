@@ -59,7 +59,7 @@ theorem SM_cont {cx nx e} (h : SM cx nx e) : SM cx nx (.cont e) :=
 theorem SM_call {cx nx i as} (hi : i < cx.defs.length) (h : SML cx nx as) : SM cx nx (.call i as) :=
   ⟨fun hs => by simp only [callsLt, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hi, h.calls hs⟩,
    fun hs h1 => by
-    unfold selfOkS; rw [if_neg (Nat.ne_of_lt hi)]
+    unfold selfOkS; rw [ite_eq_right (Nat.ne_of_lt hi)]
     simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hi, h.self hs h1⟩, nofun⟩
 
 /-- the G5 self-call -/

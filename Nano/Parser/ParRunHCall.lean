@@ -144,7 +144,7 @@ theorem argsV {N : Nat} (hE : ∀ n' < N, ExprSpec n') {cx : Cx} : ∀ {k m : Na
         cases hps with
         | cons hm1 hrest =>
           rw [pArgs_cons, hpa g (by omega)]
-          simp only [Option.bind_some, hm1, if_true]
+          simp only [Option.bind_some, hm1, ite_true]
           rw [hpargs _ hrest g (by omega)]
           rfl
 
@@ -229,7 +229,7 @@ theorem findD_rows (st : St) (x : List Nat) :
   rw [List.findIdx?_cons]
   by_cases hd : st.cur.name = x
   · simp [hd]
-  · simp only [hd, beq_iff_eq, if_false, Option.map_map]
+  · simp only [hd, beq_iff_eq, ite_false, Option.map_map]
     simp only [List.length_append, List.length_singleton]
     cases hf : List.findIdx? (fun d => d.name == x) st.defs.reverse with
     | none => simp
@@ -270,8 +270,8 @@ theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List
   rw [hstep] at hs; cases hs
   -- the callee
   have hcn : st.cur.name ≠ x := by
-    intro e; rw [findD_rows, if_pos e] at hj; cases hj; exact hne rfl
-  have hjd : findD st.defs x = some j := by rw [findD_rows, if_neg hcn] at hj; exact hj
+    intro e; rw [findD_rows, ite_eq_left e] at hj; cases hj; exact hne rfl
+  have hjd : findD st.defs x = some j := by rw [findD_rows, ite_eq_right hcn] at hj; exact hj
   have hjlt : j < st.defs.length := findD_lt hjd
   have hdf := hc.defs x
   rw [hjd] at hdf

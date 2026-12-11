@@ -30,7 +30,7 @@ theorem zpi_eq {Z : Buf} {p w : Nat} (hp : p < Z.length) (hZ : Z.length < 2 ^ 63
     rw [ArmRA.toU_toNat hw] at this
     exact absurd this (by simp)
   unfold zpi e59
-  rw [if_pos (by rw [bsize_tU]; exact (tU_lt (by omega) (by omega)).2 hp), hb, if_neg (by simpa using hne),
+  rw [ite_eq_left (by rw [bsize_tU]; exact (tU_lt (by omega) (by omega)).2 hp), hb, ite_eq_right (by simpa using hne),
     ← tU_succ hw]
   have e : w.toUInt64 + 1 - 1 = w.toUInt64 := by
     apply ArmRA.u64
@@ -51,7 +51,7 @@ theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 �
     · have hlt : bsize (List.replicate m (0 : UInt64)) < L.toUInt64 + 1 := by
         rw [bsize_tU, List.length_replicate, tU_succ (by omega)]
         exact (tU_lt (by omega) (by omega)).2 hm
-      rw [if_pos hlt]
+      rw [ite_eq_left hlt]
       have : bpush (List.replicate m (0 : UInt64)) 0 = List.replicate (m + 1) 0 := by
         unfold bpush; rw [List.replicate_succ']
       rw [this]
@@ -61,7 +61,7 @@ theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 �
       have hnl : ¬ bsize (List.replicate (L + 1) (0 : UInt64)) < L.toUInt64 + 1 := by
         rw [bsize_tU, List.length_replicate, tU_succ (by omega)]
         exact fun h => absurd ((tU_lt (by omega) (by omega)).1 h) (by omega)
-      rw [if_neg hnl]
+      rw [ite_eq_right hnl]
 
 theorem rep_getD (m p : Nat) : (List.replicate m (0 : UInt64)).getD p 0 = 0 := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
@@ -89,9 +89,9 @@ theorem e47_s (k q : Nat) (Z o : Buf) (hq : q < Cj.length)
     rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e47]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he]
-  rw [if_neg (by simpa using h48)]
+  rw [ite_eq_right (by simpa using h48)]
 
 /-- pass 2 rejects a target that is no boundary -/
 theorem e47_f (k q : Nat) (Z o : Buf) (hq : q < Cj.length)
@@ -101,7 +101,7 @@ theorem e47_f (k q : Nat) (Z o : Buf) (hq : q < Cj.length)
     rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e47]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he, h48]
   rfl
 
@@ -119,16 +119,16 @@ theorem tgt_of_e48 (Z : Buf) (q p : Nat) (t : UInt64) (hp : p < 2 ^ 62)
     omega
   unfold e48 at h48
   simp only [he] at h48
-  rw [if_neg (by simpa using hne)] at h48
+  rw [ite_eq_right (by simpa using hne)] at h48
   by_cases hlt : p.toUInt64 < bsize (gw Cj) + 1
-  · rw [if_pos hlt] at h48
+  · rw [ite_eq_left hlt] at h48
     rw [bsize_gw, tU_succ (by omega)] at hlt
     have hle := (tU_lt (by omega) (by omega)).1 hlt
     refine ⟨by omega, fun hz => h48 ?_⟩
     have hb : bget Z p.toUInt64 = 0 := by
       unfold bget; rw [ArmRA.toU_toNat (by omega)]; exact hz
     rw [hb]; rfl
-  · rw [if_neg hlt] at h48
+  · rw [ite_eq_right hlt] at h48
     exact absurd rfl h48
 
 /-- **pass 2**: a non-empty result is the words of the trace, and every jump target is a table entry -/
@@ -219,7 +219,7 @@ theorem atomize_tr : ∀ (ts : List NTm) (q k : Nat), Tr Cj q ts → Cj.length -
         simp only [atomize, cand]
         rw [hmk']
         simp only []
-        rw [if_pos htk, ed]
+        rw [ite_eq_left htk, ed]
         have ih' : atomize k' (Cj.drop (q + T'.j.length)) = some ts := ih
         rw [ih']
         rfl
@@ -229,14 +229,14 @@ theorem e64_core (hne : e64 (gw Cj) ≠ []) :
     ∃ ts, atomize Cj.length Cj = some ts ∧ NChk (ats ts) ∧ e64 (gw Cj) = (wordsOf (ats ts)).map Nat.toUInt64 := by
   rw [e64_eq] at hne ⊢
   by_cases c1 : (bsize (gw Cj) == 0) = true
-  · rw [if_pos c1] at hne; exact absurd rfl hne
-  rw [if_neg c1] at hne ⊢
+  · rw [ite_eq_left c1] at hne; exact absurd rfl hne
+  rw [ite_eq_right c1] at hne ⊢
   by_cases c2 : 262144 < bsize (gw Cj)
-  · rw [if_pos c2] at hne; exact absurd rfl hne
-  rw [if_neg c2] at hne ⊢
+  · rw [ite_eq_left c2] at hne; exact absurd rfl hne
+  rw [ite_eq_right c2] at hne ⊢
   by_cases c3 : (bsize (e46 16777216 (gw Cj) (bsize (gw Cj)) 0 (e44 16777216 bnew (bsize (gw Cj))) bnew).1 == 0) = true
-  · rw [if_pos c3] at hne; exact absurd rfl hne
-  rw [if_neg c3] at hne ⊢
+  · rw [ite_eq_left c3] at hne; exact absurd rfl hne
+  rw [ite_eq_right c3] at hne ⊢
   have hZ0 : e44 16777216 bnew (bsize (gw Cj)) = List.replicate (Cj.length + 1) 0 := by
     rw [bsize_gw]
     exact e44_rep Cj.length (by omega) 16777216 0 (by omega) (by omega)
@@ -296,7 +296,7 @@ theorem e64_natEncJ (hne : e64 (gw Cj) ≠ []) :
   unfold natEncJ
   rw [hat]
   show (if NChk (ats ts) then some (wordBytes (wordsOf (ats ts))) else none) = _
-  rw [if_pos hch]
+  rw [ite_eq_left hch]
 
 end
 

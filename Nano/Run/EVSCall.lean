@@ -41,7 +41,7 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
     have hS1 : Sb env1 (s1.x 31).toNat H = some (vs, H') := by
       rw [h31, ← hS]; apply hB.stable; intro k hk
       have hkp := hR k hk
-      simp only [env1, argEnv, hkp, if_true]
+      simp only [env1, argEnv, hkp, ite_true]
       rw [slotAddr_param hkp, m1 _ (by omega) (by omega), ← ha k hkp]; congr 1; omega
     obtain ⟨s2, env2, r2, I2, z2, p2, l2, v2, e82, F2, ag2, R2, A2, m2⟩ := hB.run s1 env1 H vs H' I1 z1 F1 O1 R1 L1 A0 hS1
     rw [h31] at p2 v2 m2

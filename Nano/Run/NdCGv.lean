@@ -137,7 +137,7 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_, fun _ => by simp,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
-  simp only [tm, sigS, ifHeadG, List.nil_append, if_true, and_self]
+  simp only [tm, sigS, ifHeadG, List.nil_append, ite_true, and_self]
   have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h 0)
     ((Mt.plain (localT 1 S.p s' (h + 5) 1) (h + 5) 0).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain (ifHead4 (cmpJ 3)) _ 0)

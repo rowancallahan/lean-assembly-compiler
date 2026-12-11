@@ -19,7 +19,7 @@ theorem locOf_eq {st bd st'} : locOf st bd = some st' ↔ bd.sh ≠ some .nt ∧
                     arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []] } := by
   unfold locOf; by_cases hn : bd.sh = some .nt
   · simp [hn]
-  · simp only [hn, if_false, Option.some.injEq, ne_eq, not_false_eq_true, true_and]; exact eq_comm
+  · simp only [hn, ite_false, Option.some.injEq, ne_eq, not_false_eq_true, true_and]; exact eq_comm
 
 theorem rows_len (st : St) : (rows st).length = st.defs.length + 1 := by simp [rows]
 
@@ -52,7 +52,7 @@ theorem gh_mkCallN {c d} {st k st' g1} (h : stepF (.mkCallN c d) st = some (k, s
   ghost_auto
   cases c <;> dsimp only at * <;> simp_all
   · rename_i hl
-    rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos ⟨by omega, by simp [Ctx.callTgtM]; omega, by simp [Callee.need1]⟩]
+    rw [ite_eq_left (by omega)]; simp only [Option.bind_some]; rw [ite_eq_left ⟨by omega, by simp [Ctx.callTgtM]; omega, by simp [Callee.need1]⟩]
     exact ⟨_, rfl, by simp; omega, rfl, id⟩
   · rename_i hl
     exact ⟨_, ⟨⟨trivial, fun hp => by have := hl.2.2 hp; omega⟩, rfl⟩, by simp; omega, rfl, id⟩
@@ -60,7 +60,7 @@ theorem gh_mkCallN {c d} {st k st' g1} (h : stepF (.mkCallN c d) st = some (k, s
 theorem gh_selfArgs {nt} {st k st' g1} (h : stepF (.selfArgs nt) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.selfArgs nt) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.selfArgs nt) ∨ g1.le g2) := by
   ghost_auto
-  all_goals (rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos (by first | omega | exact ⟨by omega, by simp [Ctx.callTgtM]⟩)]
+  all_goals (rw [ite_eq_left (by omega)]; simp only [Option.bind_some]; rw [ite_eq_left (by first | omega | exact ⟨by omega, by simp [Ctx.callTgtM]⟩)]
              exact ⟨_, rfl, by simp <;> omega, rfl, id⟩)
 
 theorem gh_argCheck {c n} {st k st' g1} (h : stepF (.argCheck c n) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.argCheck c n) st.g = some g1) :

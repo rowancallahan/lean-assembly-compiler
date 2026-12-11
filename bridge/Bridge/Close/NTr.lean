@@ -122,7 +122,7 @@ theorem uses_inst0 : ∀ (e : X) (m k : Nat), m ≤ k → e.uses (k + 1) = false
     (X.inst (.bv 0) m e).uses k = false
   | .bv i, m, k, hmk, h1, h2 => by
     simp only [X.uses, decide_eq_false_iff_not] at h1 h2
-    simp only [X.inst, h2, if_false]
+    simp only [X.inst, h2, ite_false]
     by_cases hi : i < m <;> simp [hi, X.uses] <;> omega
   | .app f a, m, k, hmk, h1, h2 => by
     simp only [X.uses, Bool.or_eq_false_iff] at h1 h2
@@ -147,7 +147,7 @@ theorem uses_inst0 : ∀ (e : X) (m k : Nat), m ≤ k → e.uses (k + 1) = false
 theorem uses_dropHead : ∀ (e : X) (k : Nat), e.uses k = false → e.dropHead.uses k = false
   | .lt nd t v b, k, h => by
     by_cases hu : b.uses 0 = true
-    · simp only [X.dropHead, hu, if_true]; exact h
+    · simp only [X.dropHead, hu, ite_true]; exact h
     · simp only [X.dropHead, hu]
       simp only [X.uses, Bool.or_eq_false_iff] at h
       exact uses_inst0 b.dropHead 0 k (Nat.zero_le _) (uses_dropHead b (k + 1) h.2)
@@ -168,13 +168,13 @@ theorem den_drop {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam �
     simp only [X.uses, decide_eq_false_iff_not] at hu
     have h : Denotes cval env φ ρ (.bvar i) Y := h
     cases h
-    simp only [X.inst, hu, if_false]
+    simp only [X.inst, hu, ite_false]
     by_cases hi : i < k
-    · simp only [hi, if_true, tr]; rw [← h1 i hi]; exact .bvar
+    · simp only [hi, ite_true, tr]; rw [← h1 i hi]; exact .bvar
     · have hk : k ≤ i - 1 := by omega
       have e1 : i - 1 + 1 = i := by omega
       have e : ρ' (i - 1) = ρ i := by rw [h2 (i - 1) hk, e1]
-      simp only [hi, if_false, tr]; rw [← e]; exact .bvar
+      simp only [hi, ite_false, tr]; rw [← e]; exact .bvar
   | .c n ls, k, ρ, ρ', Y, _, _, _, h =>
     EngineLam.den_move (k := 0) (e := tr (.c n ls)) rfl (fun _ h => absurd h (Nat.not_lt_zero _)) h
   | .nat n, k, ρ, ρ', Y, _, _, _, h =>

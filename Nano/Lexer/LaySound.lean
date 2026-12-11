@@ -251,7 +251,7 @@ theorem step_rp (K : Next n x) (A : At x i h s) :
     simp only [z0]
     by_cases z : s.depth = 0
     · simp [z]
-    · simp only [beq_iff_eq, z, if_false]; apply UInt64.toNat_inj.1
+    · simp only [beq_iff_eq, z, ite_false]; apply UInt64.toNat_inj.1
       rw [usub (by rw [u64_of _ (by omega)]; simp; omega), u64_of _ (by omega), u64_of _ (by omega)]; simp
   rw [dd]
   have Bp := Bnd_suffix Bt (popTo_suffix s.depth s.ps).choose_spec
@@ -288,7 +288,7 @@ theorem step_semi (K : Next n x) (A : At x i h s) :
   | none =>
     simp only [Option.map_none, Option.getD_none]
     have e : ({ tok s false false (s.col + 1) with ps := s.ps } : St) = tok s false false (s.col + 1) := rfl
-    rw [show ((0 : Nat).toUInt64 == 0) = true from rfl, if_pos rfl, e]
+    rw [show ((0 : Nat).toUInt64 == 0) = true from rfl, ite_eq_left rfl, e]
     exact K _ _ _ _ i1 (by omega) Et Bt (by rw [len_l13]; omega)
   | some r =>
     simp only [Option.map_some, Option.getD_some]
@@ -297,7 +297,7 @@ theorem step_semi (K : Next n x) (A : At x i h s) :
     have z : ((r.length + 1).toUInt64 == 0) = false := by rw [ub, u64_of _ (by omega)]; simp
     have m1 : (r.length + 1).toUInt64 - 1 = r.length.toUInt64 := UInt64.toNat_inj.1 (by
         rw [usub (by rw [u64_of _ (by omega)]; simp), u64_of _ (by omega), u64_of _ (by omega)]; simp)
-    simp only [z, Bool.false_eq_true, if_false, m1]
+    simp only [z, Bool.false_eq_true, ite_false, m1]
     exact K _ _ _ _ i1 (by omega) (Enc_suffix Et (pre := pre) hpre) (Bnd_suffix Bt (pre := pre) hpre)
       (by rw [len_bset, len_l13]; omega)
 
@@ -341,16 +341,16 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
   | 0, x, i, h, s, hx, hi, E, Bd, hl => by
       simp only [l9, go]
       by_cases a : i.toNat < x.length
-      · rw [if_pos ((toNat_lt_len (by omega)).2 a), if_pos a]; rfl
-      · rw [if_neg (fun e => a ((toNat_lt_len (by omega)).1 e)), if_neg a]; exact E.ok
+      · rw [ite_eq_left ((toNat_lt_len (by omega)).2 a), ite_eq_left a]; rfl
+      · rw [ite_eq_right (fun e => a ((toNat_lt_len (by omega)).1 e)), ite_eq_right a]; exact E.ok
   | n + 1, x, i, h, s, hx, hi, E, Bd, hl => by
       have hx' : x.length < 2 ^ 32 := by omega
       have K : Next n x := by
         intro j' h' s' j hj a b c d; subst hj; exact l9_eq n x j' h' s' hx a b c d
       simp only [l9, go]
       by_cases a : i.toNat < x.length
-      case neg => rw [if_neg (fun e => a ((toNat_lt_len hx').1 e)), if_neg a]; exact E.ok
-      rw [if_pos ((toNat_lt_len hx').2 a), if_pos a]
+      case neg => rw [ite_eq_right (fun e => a ((toNat_lt_len hx').1 e)), ite_eq_right a]; exact E.ok
+      rw [ite_eq_left ((toNat_lt_len hx').2 a), ite_eq_left a]
       have A : At x i h s := ⟨hx, a, E, Bd, hl⟩
       -- C's reads as the spec's: the bytes at `i`, `i + 1`, `i + 2`, the column, the line-start flag, the depth
       have i1 := A.i1; have i2 := A.i2
@@ -365,72 +365,72 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
       simp only [rdb, i1, i2, p0, p1, p6, k1, k2, k3, w0, UInt64.reduceToNat]
       -- the table: byte → case lemma
       by_cases c10 : (byte x i.toNat == 10) = true
-      · rw [if_pos c10, if_pos c10]; exact step_nl K A
-      rw [if_neg c10, if_neg c10]
+      · rw [ite_eq_left c10, ite_eq_left c10]; exact step_nl K A
+      rw [ite_eq_right c10, ite_eq_right c10]
       by_cases c32 : (byte x i.toNat == 32) = true
-      · rw [if_pos c32, if_pos c32]; exact step_sp K A
-      rw [if_neg c32, if_neg c32]
+      · rw [ite_eq_left c32, ite_eq_left c32]; exact step_sp K A
+      rw [ite_eq_right c32, ite_eq_right c32]
       by_cases c13 : (byte x i.toNat == 13) = true
-      · rw [if_pos c13, if_pos c13]; exact step_sp K A
-      rw [if_neg c13, if_neg c13]
+      · rw [ite_eq_left c13, ite_eq_left c13]; exact step_sp K A
+      rw [ite_eq_right c13, ite_eq_right c13]
       by_cases c45 : (byte x i.toNat == 45) = true
-      · rw [if_pos c45, if_pos c45]
+      · rw [ite_eq_left c45, ite_eq_left c45]
         by_cases d45 : (byte x (i.toNat + 1) == 45) = true
-        · rw [if_pos d45, if_pos d45]; exact step_line K A d45
-        · rw [if_neg d45, if_neg d45]; exact step_op1 K A 0 (by omega)
-      rw [if_neg c45, if_neg c45]
+        · rw [ite_eq_left d45, ite_eq_left d45]; exact step_line K A d45
+        · rw [ite_eq_right d45, ite_eq_right d45]; exact step_op1 K A 0 (by omega)
+      rw [ite_eq_right c45, ite_eq_right c45]
       by_cases c47 : (byte x i.toNat == 47) = true
-      · rw [if_pos c47, if_pos c47]
+      · rw [ite_eq_left c47, ite_eq_left c47]
         by_cases d45 : (byte x (i.toNat + 1) == 45) = true
-        · rw [if_pos d45, if_pos d45]
+        · rw [ite_eq_left d45, ite_eq_left d45]
           by_cases e45 : (byte x (i.toNat + 2) == 45) = true
-          · rw [if_pos e45, if_pos e45]; exact step_doc K A d45 e45
-          rw [if_neg e45, if_neg e45]
+          · rw [ite_eq_left e45, ite_eq_left e45]; exact step_doc K A d45 e45
+          rw [ite_eq_right e45, ite_eq_right e45]
           by_cases e33 : (byte x (i.toNat + 2) == 33) = true
-          · rw [if_pos e33, if_pos e33]; exact step_mdoc K A d45 e33
-          · rw [if_neg e33, if_neg e33]; exact step_blk K A d45
-        · rw [if_neg d45, if_neg d45]; exact step_op1 K A 0 (by omega)
-      rw [if_neg c47, if_neg c47]
+          · rw [ite_eq_left e33, ite_eq_left e33]; exact step_mdoc K A d45 e33
+          · rw [ite_eq_right e33, ite_eq_right e33]; exact step_blk K A d45
+        · rw [ite_eq_right d45, ite_eq_right d45]; exact step_op1 K A 0 (by omega)
+      rw [ite_eq_right c47, ite_eq_right c47]
       by_cases c124 : (byte x i.toNat == 124) = true
-      · rw [if_pos c124, if_pos c124]
+      · rw [ite_eq_left c124, ite_eq_left c124]
         by_cases d124 : (byte x (i.toNat + 1) == 124) = true
-        · rw [if_pos d124, if_pos d124]
+        · rw [ite_eq_left d124, ite_eq_left d124]
           have hl1 : i.toNat + 1 < x.length := byte_pos (by simp at d124; omega)
           by_cases e124 : (byte x (i.toNat + 2) == 124) = true
-          · rw [if_pos e124, if_pos e124]; exact step_op K A 0 3 (by omega) (by omega) (by omega) (by omega)
-          · rw [if_neg e124, if_neg e124]; exact step_op K A 0 2 (by omega) (by omega) (by omega) (by omega)
-        · rw [if_neg d124, if_neg d124]; exact step_bar K A
-      rw [if_neg c124, if_neg c124]
+          · rw [ite_eq_left e124, ite_eq_left e124]; exact step_op K A 0 3 (by omega) (by omega) (by omega) (by omega)
+          · rw [ite_eq_right e124, ite_eq_right e124]; exact step_op K A 0 2 (by omega) (by omega) (by omega) (by omega)
+        · rw [ite_eq_right d124, ite_eq_right d124]; exact step_bar K A
+      rw [ite_eq_right c124, ite_eq_right c124]
       by_cases c64 : (byte x i.toNat == 64) = true
-      · rw [if_pos c64, if_pos c64]
+      · rw [ite_eq_left c64, ite_eq_left c64]
         by_cases d91 : (byte x (i.toNat + 1) == 91) = true
-        · rw [if_pos d91, if_pos d91]; exact step_attr K A d91
-        · rw [if_neg d91, if_neg d91]; exact step_op1 K A 0 (by omega)
-      rw [if_neg c64, if_neg c64]
+        · rw [ite_eq_left d91, ite_eq_left d91]; exact step_attr K A d91
+        · rw [ite_eq_right d91, ite_eq_right d91]; exact step_op1 K A 0 (by omega)
+      rw [ite_eq_right c64, ite_eq_right c64]
       by_cases c40 : (byte x i.toNat == 40) = true
-      · rw [if_pos c40, if_pos c40]; exact step_lp K A
-      rw [if_neg c40, if_neg c40]
+      · rw [ite_eq_left c40, ite_eq_left c40]; exact step_lp K A
+      rw [ite_eq_right c40, ite_eq_right c40]
       by_cases c41 : (byte x i.toNat == 41) = true
-      · rw [if_pos c41, if_pos c41]; exact step_rp K A
-      rw [if_neg c41, if_neg c41]
+      · rw [ite_eq_left c41, ite_eq_left c41]; exact step_rp K A
+      rw [ite_eq_right c41, ite_eq_right c41]
       by_cases c91 : (byte x i.toNat == 91) = true
-      · rw [if_pos c91, if_pos c91]; exact step_tok K A true false
-      rw [if_neg c91, if_neg c91]
+      · rw [ite_eq_left c91, ite_eq_left c91]; exact step_tok K A true false
+      rw [ite_eq_right c91, ite_eq_right c91]
       by_cases c93 : (byte x i.toNat == 93) = true
-      · rw [if_pos c93, if_pos c93]; exact step_tok K A false true
-      rw [if_neg c93, if_neg c93]
+      · rw [ite_eq_left c93, ite_eq_left c93]; exact step_tok K A false true
+      rw [ite_eq_right c93, ite_eq_right c93]
       by_cases c59 : (byte x i.toNat == 59) = true
-      · rw [if_pos c59, if_pos c59]; exact step_semi K A
-      rw [if_neg c59, if_neg c59]
+      · rw [ite_eq_left c59, ite_eq_left c59]; exact step_semi K A
+      rw [ite_eq_right c59, ite_eq_right c59]
       by_cases c61 : (byte x i.toNat == 61) = true
-      · rw [if_pos c61, if_pos c61]
+      · rw [ite_eq_left c61, ite_eq_left c61]
         by_cases d62 : (byte x (i.toNat + 1) == 62) = true
-        · rw [if_pos d62, if_pos d62]; exact step_op K A 2 2 (by omega) (by omega) (by omega) (by omega)
-        · rw [if_neg d62, if_neg d62]; exact step_op1 K A 0 (by omega)
-      rw [if_neg c61, if_neg c61]
+        · rw [ite_eq_left d62, ite_eq_left d62]; exact step_op K A 2 2 (by omega) (by omega) (by omega) (by omega)
+        · rw [ite_eq_right d62, ite_eq_right d62]; exact step_op1 K A 0 (by omega)
+      rw [ite_eq_right c61, ite_eq_right c61]
       by_cases cw0 : LexSpec.isW (x.getD i.toNat 0) = true
-      · rw [if_pos cw0, if_pos cw0]; exact step_word K A cw0
-      · rw [if_neg cw0, if_neg cw0]; exact step_other K A
+      · rw [ite_eq_left cw0, ite_eq_left cw0]; exact step_word K A cw0
+      · rw [ite_eq_right cw0, ite_eq_right cw0]; exact step_other K A
 
 /-- **C's layout check is the spec** -/
 theorem l10_eq (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) : l10 x = bv (layOk x) := by

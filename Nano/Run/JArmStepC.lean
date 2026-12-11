@@ -22,20 +22,20 @@ private theorem c_m26 {l : List J} {m : Nat} {k a b x : UInt64} (h : m26 l m k a
     kd l m = k ∧ fA l m = a ∧ fB l m = b ∧ fC l m = x := by
   unfold m26 at h
   by_cases hk : (kd l m == k) = true
-  · rw [if_pos hk] at h
+  · rw [ite_eq_left hk] at h
     obtain ⟨h1, h3⟩ := c_mul_ne h
     obtain ⟨h1, h2⟩ := c_mul_ne h1
     refine ⟨eq_of_beq hk, ?_, ?_, ?_⟩
     · unfold eqb at h1; by_cases e : (fA l m == a) = true
       · exact eq_of_beq e
-      · rw [if_neg e] at h1; exact absurd rfl h1
+      · rw [ite_eq_right e] at h1; exact absurd rfl h1
     · unfold eqb at h2; by_cases e : (fB l m == b) = true
       · exact eq_of_beq e
-      · rw [if_neg e] at h2; exact absurd rfl h2
+      · rw [ite_eq_right e] at h2; exact absurd rfl h2
     · unfold eqb at h3; by_cases e : (fC l m == x) = true
       · exact eq_of_beq e
-      · rw [if_neg e] at h3; exact absurd rfl h3
-  · rw [if_neg hk] at h; exact absurd rfl h
+      · rw [ite_eq_right e] at h3; exact absurd rfl h3
+  · rw [ite_eq_right hk] at h; exact absurd rfl h
 
 private theorem c_toU_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : a.toUInt64 = b.toUInt64) : a = b := by
   have := congrArg UInt64.toNat h
@@ -237,7 +237,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       (Cj.drop q).take (liT d (liV 8 (Cj.drop q) 1 0)).length = liT d (liV 8 (Cj.drop q) 1 0) := by
     unfold e34 at h34
     by_cases hv : liV 8 (Cj.drop q) 1 0 < 2048
-    · rw [if_pos hv, e0] at h34
+    · rw [ite_eq_left hv, e0] at h34
       obtain ⟨k1, a1, b1, x1⟩ := c_m26 h34
       have hv' : (liV 8 (Cj.drop q) 1 0).toNat < 2048 := UInt64.lt_iff_toNat_lt.1 hv
       rw [← c_toU_self (liV 8 (Cj.drop q) 1 0)] at x1
@@ -245,9 +245,9 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       refine ⟨_, _, g, ?_⟩
       have hc := c_drop_cons g
       rw [List.drop_zero] at hc
-      rw [liT, if_pos hv']
+      rw [liT, ite_eq_left hv']
       exact c_take1 hc
-    · rw [if_neg hv] at h34
+    · rw [ite_eq_right hv] at h34
       obtain ⟨c1, c2⟩ := c_mul_ne h34
       rw [e0] at c1
       obtain ⟨k1, a1, b1, x1⟩ := c_m26 c1
@@ -259,19 +259,19 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       rw [c_s1 q (by omega)] at c2
       have hp := c_e33 hJ hl q d hd32 8 1 _ (by omega) c2
       rw [c_liF8] at hp
-      rw [liT_len_big d _ hv', liT, if_neg hv']
+      rw [liT_len_big d _ hv', liT, ite_eq_right hv']
       exact c_take17 hc hp
   obtain ⟨n, imm, g, htake⟩ := hlist
   refine ⟨.li d (liV 8 (Cj.drop q) 1 0), c_mkAtom g, htake, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · rcases hd with rfl | rfl | rfl <;> rfl
   · exact (liL_length _ (UInt64.toNat_lt _)).2
   · unfold e36
-    simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]
+    simp only [show ((1 : UInt64) == 1) = true from rfl, ite_true]
     rw [h32]
     show _ = (liT d (liV 8 (Cj.drop q) 1 0)).length.toUInt64
     by_cases hv : liV 8 (Cj.drop q) 1 0 < 2048
-    · rw [if_pos hv, liT_len_small d _ (UInt64.lt_iff_toNat_lt.1 hv)]; rfl
-    · rw [if_neg hv, liT_len_big d _ (fun h => hv (UInt64.lt_iff_toNat_lt.2 h))]; rfl
+    · rw [ite_eq_left hv, liT_len_small d _ (UInt64.lt_iff_toNat_lt.1 hv)]; rfl
+    · rw [ite_eq_right hv, liT_len_big d _ (fun h => hv (UInt64.lt_iff_toNat_lt.2 h))]; rfl
   · intro p hp
     simp [NTm.tg] at hp
   · intro z o
@@ -279,7 +279,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       jArmBits.l4_reg d (by rcases hd with rfl | rfl | rfl <;> rfl)
     have hr32 : armReg d < 32 := by rcases hd with rfl | rfl | rfl <;> decide
     unfold e40
-    simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]
+    simp only [show ((1 : UInt64) == 1) = true from rfl, ite_true]
     rw [a0, hA, hreg, h32]
     exact jArmBits.l4_li o (armReg d) _ hr32
 
@@ -290,26 +290,26 @@ theorem stepAt_1 : StepAt 1 := by
   intro Cj hJ hl q hq _ h37
   have a0 : e21 (Cj.map encG) q.toUInt64 = fA (Cj.drop q) 0 := c_a21 hJ hl q 0 (by omega)
   unfold e37 at h37
-  simp only [show ((1 : UInt64) == 1) = true from rfl, if_true] at h37
+  simp only [show ((1 : UInt64) == 1) = true from rfl, ite_true] at h37
   rw [a0] at h37
   by_cases h5 : (fA (Cj.drop q) 0 == 5) = true
-  · rw [if_pos h5] at h37
+  · rw [ite_eq_left h5] at h37
     have hA : fA (Cj.drop q) 0 = (5 : Nat).toUInt64 := eq_of_beq h5
     rw [hA] at h37
     exact c_core hJ hl q hq 5 (by omega) hA h37
-  · rw [if_neg h5] at h37
+  · rw [ite_eq_right h5] at h37
     by_cases h6 : (fA (Cj.drop q) 0 == 6) = true
-    · rw [if_pos h6] at h37
+    · rw [ite_eq_left h6] at h37
       have hA : fA (Cj.drop q) 0 = (6 : Nat).toUInt64 := eq_of_beq h6
       rw [hA] at h37
       exact c_core hJ hl q hq 6 (by omega) hA h37
-    · rw [if_neg h6] at h37
+    · rw [ite_eq_right h6] at h37
       by_cases h7 : (fA (Cj.drop q) 0 == 7) = true
-      · rw [if_pos h7] at h37
+      · rw [ite_eq_left h7] at h37
         have hA : fA (Cj.drop q) 0 = (7 : Nat).toUInt64 := eq_of_beq h7
         rw [hA] at h37
         exact c_core hJ hl q hq 7 (by omega) hA h37
-      · rw [if_neg h7] at h37
+      · rw [ite_eq_right h7] at h37
         exact absurd rfl h37
 
 end JT

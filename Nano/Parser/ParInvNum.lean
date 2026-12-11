@@ -111,11 +111,11 @@ theorem h_shiftNum {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep 
   simp only [v102, UInt64.add_zero] at hs ⊢
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   by_cases c5 : bget h1 (d11 + bget h1 3) = 5
-  · simp only [c5, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c5, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨v, rest, et, R2⟩ := rep_const R1 hnf c5 (pushOK hs)
     have R3 := rep_push (.mkBin op) a 0 R2 (by simp [inDefF, Frame.isDefs]) ea hs
     exact ⟨[.mkBin op], _, by simp [stepF, et], R3⟩
   · have n : (bget h1 (d11 + bget h1 3) == 5) = false := by simpa using c5
-    simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+    simp only [n, ite_false] at hs; exact absurd (stat0 _ (by omega)) hs
 
 end ParInv

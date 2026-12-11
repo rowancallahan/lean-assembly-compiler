@@ -98,7 +98,7 @@ theorem dd_split : ∀ (F acc P : List RK) (x : RK) (ys : List RK), acc.length �
       obtain ⟨z, hz, hzf⟩ := List.any_eq_true.mp hd
       refine ⟨f :: A, B, by rw [e]; rfl, fun y hy => ?_⟩
       rcases List.mem_cons.mp hy with rfl | hy
-      · rw [if_pos hd] at hpre
+      · rw [ite_eq_left hd] at hpre
         have hzP : z ∈ P :=
           (List.prefix_of_prefix_length_le hpre (List.prefix_append P (x :: ys)) hl).subset hz
         exact ⟨z, hzP, of_decide_eq_true hzf⟩
@@ -108,7 +108,7 @@ theorem dd_split : ∀ (F acc P : List RK) (x : RK) (ys : List RK), acc.length �
       · obtain ⟨A, B, e, hA⟩ := dd_split F (acc ++ [f]) P x ys (by simp; omega) h
         refine ⟨f :: A, B, by rw [e]; rfl, fun y hy => ?_⟩
         rcases List.mem_cons.mp hy with rfl | hy
-        · rw [if_neg hd] at hpre
+        · rw [ite_eq_right hd] at hpre
           obtain ⟨t, ht⟩ := hpre
           refine ⟨y, ?_, rfl⟩
           have hlen : acc.length < P.length := hlt
@@ -117,7 +117,7 @@ theorem dd_split : ∀ (F acc P : List RK) (x : RK) (ys : List RK), acc.length �
           rw [List.getElem_append_left hlen] at this
           exact this ▸ List.getElem_mem hlen
         · exact hA y hy
-      · rw [if_neg hd] at hpre
+      · rw [ite_eq_right hd] at hpre
         obtain ⟨t, ht⟩ := hpre
         have hPl : P.length = acc.length := by omega
         have : (P ++ x :: ys)[acc.length]'(by simp; omega) = f := by

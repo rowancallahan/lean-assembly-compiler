@@ -62,7 +62,7 @@ theorem lpCtx_hauxZ {o : List (String × X × X)} {kf : Nat} {e : String × X ×
     have hrD : r ∈ defRecs (sigOf (renameProg o)) kf (n, ty, v) := by
       unfold defRecs
       rw [hsig]; simp only; rw [hbody]; simp only
-      rw [if_pos hshape]
+      rw [ite_eq_left hshape]
       refine List.mem_append_left _ (List.mem_append_right _ ?_)
       exact List.mem_filterMap.2 ⟨t, List.mem_reverse.2 ht, hr⟩
     have hrF : r ∈ (renameProg o).flatMap (defRecs (sigOf (renameProg o)) kf) :=

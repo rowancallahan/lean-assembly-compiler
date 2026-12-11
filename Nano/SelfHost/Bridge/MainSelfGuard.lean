@@ -18,9 +18,9 @@ def capF : SemDX := fun _ _ _ => .error .cap
 def gE (d : DefA) (j : Nat) (g : SemDX) : SemDX := fun ws => if depthUD d ws ≤ j then g ws else capF ws
 
 theorem gE_in {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : depthUD d ws ≤ j) : gE d j g ws = g ws := by
-  simp only [gE, if_pos h]
+  simp only [gE, ite_eq_left h]
 theorem gE_out {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : ¬ depthUD d ws ≤ j) : gE d j g ws = capF ws := by
-  simp only [gE, if_neg h]
+  simp only [gE, ite_eq_right h]
 theorem oD_gE_in {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : depthUD d ws ≤ j) :
     oD (gE d j g) ws = oD g ws := by
   funext sp H; simp only [oD, gE_in h]
@@ -29,10 +29,10 @@ theorem oD_gE_out {d : DefA} {j : Nat} {g : SemDX} {ws : List UInt64} (h : ¬ de
   funext sp H; simp only [oD, gE_out h, capF, toO]
 theorem gS_in {d : DefA} {j : Nat} {f : List W → Except Stop (List W)} {a : List W} (h : depthD d a ≤ j) :
     gS d j f a = f a := by
-  simp only [gS, if_pos h]
+  simp only [gS, ite_eq_left h]
 theorem gS_out {d : DefA} {j : Nat} {f : List W → Except Stop (List W)} {a : List W} (h : ¬ depthD d a ≤ j) :
     gS d j f a = .error .cap := by
-  simp only [gS, if_neg h]
+  simp only [gS, ite_eq_right h]
 
 /-- E's callee family of def k with self entry `X` -/
 def fsS (P : Templates.PC) (ds : List DefA) (k : Nat) (X : SemDX) : Nat → SemDX :=
@@ -59,7 +59,7 @@ theorem bodyX_noself (P : Templates.PC) (ds : List DefA) (k : Nat) (h : callsLt 
     bodyX P ds k X = bodyX P ds k Y := by
   unfold bodyX
   rw [svF_lt (scAt P ds k) k (fA := fsS P ds k X) (fB := fsS P ds k Y)
-    (fun i hi => by simp only [fsS, dif_pos hi]) _ h]
+    (fun i hi => by simp only [fsS, dite_eq_left hi]) _ h]
 
 /-- no self-call: the self entry is irrelevant (`Sem`) -/
 theorem defMeanR_noself_any (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA)
@@ -97,7 +97,7 @@ theorem defMeanR_guard (inp : List UInt8) (κ : Nat) (ms : List (List W → Exce
         rw [loopRun_self (inp := inp) (κ := κ) (ms := ms) (gA := defMeanR inp κ ms d j)
           (gB := gS d j (defMeanR inp κ ms d j)) hz hs n.toNat (fun m hm rest' => by
           simp only [gS, hb]
-          rw [if_pos]
+          rw [ite_eq_left]
           simp only [depthD, hb, depthOf, UInt64.toNat_ofNat_of_lt' (show m < 2 ^ 64 by
             have := n.toNat_lt; omega)]
           have := hN n rest rfl; omega) n.toNat (Nat.le_refl _) _]
@@ -119,10 +119,10 @@ theorem bodyX_guard (P : Templates.PC) (ds : List DefA) (k : Nat) {z s : Nd} (hb
         | nil => simp
         | cons u r => simp [depthU] at hd; simp; omega
       · simp
-    apply loopGoF_self (scAt P ds k) k _ _ hz hs (fun i hi => by simp only [fsS, dif_pos hi]) _ ?_ _ _ _ (Nat.le_refl _)
+    apply loopGoF_self (scAt P ds k) k _ _ hz hs (fun i hi => by simp only [fsS, dite_eq_left hi]) _ ?_ _ _ _ (Nat.le_refl _)
     intro m hm rest sp' H'
-    simp only [fsS, dif_neg (Nat.lt_irrefl k), if_true, gE]
-    rw [if_pos]
+    simp only [fsS, dite_eq_right (Nat.lt_irrefl k), ite_true, gE]
+    rw [ite_eq_left]
     simp only [depthUD, hb, depthU, UInt64.toNat_ofNat_of_lt' (show m < 2 ^ 64 by
       have := (argEnv (dA ds k).npw ws 0).toNat_lt; omega)]
     omega

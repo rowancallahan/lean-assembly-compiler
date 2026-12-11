@@ -55,7 +55,7 @@ theorem v2_eff : ∀ (N : Nat) (h : Buf) (j : Nat) (z c : UInt64), c.toNat < N �
       simp only [Nat.add_zero] at hx
       have wa : (d5 + 8 * opAt h j + 7).toNat = 16448 + 8 * (opAt h j).toNat + 7 := recNext _ hx
       have hv : v2 (N + 1) h j.toUInt64 z c = v2 N (bset h (d5 + 8 * opAt h j + 7) (opAt h (j + 1))) (j + 1).toUInt64 z (c - 1) := by
-        simp only [v2, c0, beq_iff_eq, if_false, opAt, e1]
+        simp only [v2, c0, beq_iff_eq, ite_false, opAt, e1]
         congr 2
         simp [UInt64.add_assoc]
       obtain ⟨h1, h1d⟩ : ∃ h1, h1 = bset h (d5 + 8 * opAt h j + 7) (opAt h (j + 1)) := ⟨_, rfl⟩
@@ -185,7 +185,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
     show v5 h c a b w t n = _
     unfold v5
     have g3' : J.toUInt64 < d4 := by rw [← ej]; exact g3
-    simp only [g1, g2, ej, g3', if_true, e2, e1]
+    simp only [g1, g2, ej, g3', ite_true, e2, e1]
     rfl
   have l2 : 147520 ≤ H2.length := by omega
   have top : ∀ i : UInt64, i.toNat ≠ 8 → i.toNat ≠ 9 → i.toNat ≠ 12352 + J → bget h' i = bget H2 i := by
@@ -384,12 +384,12 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
   · intro u hu
     simp only [List.length_append, List.length_cons, List.length_nil] at hu
     by_cases hua : u < arena.length
-    · simp only [I', hua, if_true]
+    · simp only [I', hua, ite_true]
       rw [List.getElem_append_left hua]
       exact ⟨arenaFrame u hua, (hI u hua).2.1, fun v hv => by have := (hI u hua).2.2 v hv; simp; omega⟩
     · have ue : u = arena.length := by omega
       subst ue
-      simp only [I', Nat.lt_irrefl, if_false]
+      simp only [I', Nat.lt_irrefl, ite_false]
       rw [List.getElem_append_right (by omega)]
       simp only [Nat.sub_self, List.getElem_cons_zero]
       rw [← zN]
@@ -408,7 +408,7 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
       · simp only [List.getElem_cons_zero]
         rw [List.getElem_append_right (by omega)]; simp [hz9]
       · by_cases hua : u < arena.length
-        · simp only [I', hua, if_true] at hm; have := (hI u hua).2.2 _ hm; omega
+        · simp only [I', hua, ite_true] at hm; have := (hI u hua).2.2 _ hm; omega
         · simp at hu; omega
     | succ k =>
       have pq : vals.length - n + 1 - 1 - (k + 1) = vals.length - n - 1 - k := by omega
@@ -420,8 +420,8 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
         simp only [List.getElem_cons_succ, List.getElem_drop]
         congr 1; omega
       · by_cases hua : u < arena.length
-        · simp only [I', hua, if_true] at hm; exact hu u hua hm
-        · simp only [I', hua, if_false] at hm
+        · simp only [I', hua, ite_true] at hm; exact hu u hua hm
+        · simp only [I', hua, ite_false] at hm
           rcases List.mem_cons.mp hm with e | e
           · rw [e] at hr; omega
           · obtain ⟨i, hi, hv⟩ := mem_flat_range e
@@ -441,7 +441,7 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
     have side : ∀ q, q < vals.length - n → v ∈ I (opAt h q).toNat → v ∉ I' (opAt h' (vals.length - n)).toNat := by
       intro q hq hv hv'
       rw [ez, hz9] at hv'
-      simp only [I', Nat.lt_irrefl, if_false] at hv'
+      simp only [I', Nat.lt_irrefl, ite_false] at hv'
       rcases List.mem_cons.mp hv' with e | e
       · have := (hI _ (oldRoot q hq).1).2.2 v hv; rw [e] at this; omega
       · obtain ⟨i, hi, hv3⟩ := mem_flat_range e

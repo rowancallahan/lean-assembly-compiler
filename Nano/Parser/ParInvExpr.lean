@@ -102,7 +102,7 @@ theorem expect_tok {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (T : UIn
     rw [UInt64.add_zero]; exact bget_bset' _ _ _ _ (by rw [d11a _ (by omega), show (5 : UInt64).toNat = 5 from rfl]; omega)
   rw [g3, gc] at hs ⊢
   by_cases hc : bget h (d11 + bget h 3) = T
-  · simp only [hc, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [hc, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, tr⟩ := tok_kw p3 r.1 r.2.1 hc T0 T5 T14
     refine ⟨rest, et, ?_⟩
     have l1 : (bset h 5 fs.length.toUInt64).length = h.length := length_bset _ _ _

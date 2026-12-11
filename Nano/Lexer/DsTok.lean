@@ -33,12 +33,12 @@ theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) {a r
   cases ht with
   | nil => simp [splitTok] at h
   | @kw r0 toks0 k h5 h14 hok h0 =>
-    simp only [splitTok, h5, h14, if_false, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [splitTok, h5, h14, ite_false, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨frag_kw k h5 h14 hok, _, h0⟩
   | @num r0 toks0 bs h8 hb h0 =>
-    simp only [List.cons_append, splitTok, if_true, List.length_append, h8] at h
-    rw [if_pos (by omega)] at h
+    simp only [List.cons_append, splitTok, ite_true, List.length_append, h8] at h
+    rw [ite_eq_left (by omega)] at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have e1 : (bs ++ r0).take 8 = bs := List.take_left' h8
@@ -51,7 +51,7 @@ theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) {a r
       intro m r'; induction m with
       | nil => simp [identTok]
       | cons c m ih => simp [identTok, ih]
-    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, if_false, if_true, List.append_eq, hi,
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, List.append_eq, hi,
       Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨fun r toks hr => ⟨_, by simpa using TokL.id nm hne hr⟩, _, h0⟩
@@ -88,7 +88,7 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
   have one : ∀ (r' : List UInt64), r = 19 :: r' → ∃ toks', TokL r' toks' := by
     intro r' e; subst e; exact tokL_tail hr (by decide) (by decide)
   by_cases c5 : a.head? = some 5
-  · rw [if_pos c5] at hp
+  · rw [ite_eq_left c5] at hp
     split at hp
     · simp only [Option.some.injEq, Prod.mk.injEq] at hp; obtain ⟨rfl, rfl⟩ := hp
       simp only [armCode, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
@@ -96,17 +96,17 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
       exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) frag_MU) (fk [23] (by decide))) fa)
         (fk [33] (by decide))
     · cases hp
-  rw [if_neg c5] at hp
+  rw [ite_eq_right c5] at hp
   by_cases cw : a = WILD
-  · rw [if_pos cw] at hp
+  · rw [ite_eq_left cw] at hp
     split at hp
     · simp only [Option.some.injEq, Prod.mk.injEq] at hp; obtain ⟨rfl, rfl⟩ := hp
       simp only [armCode, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
       exact ⟨fpre b, one _ rfl⟩
     · cases hp
-  rw [if_neg cw] at hp
+  rw [ite_eq_right cw] at hp
   by_cases c14 : a.head? = some 14
-  · rw [if_pos c14] at hp
+  · rw [ite_eq_left c14] at hp
     split at hp
     · simp only [Option.some.injEq, Prod.mk.injEq] at hp; obtain ⟨rfl, rfl⟩ := hp
       simp only [armCode, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
@@ -114,9 +114,9 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
       exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [2] (by decide))) fa) (fk [9] (by decide))) frag_MU)
         (fk [13] (by decide))
     · cases hp
-  rw [if_neg c14] at hp
+  rw [ite_eq_right c14] at hp
   by_cases c6 : a = [6]
-  · rw [if_pos c6] at hp
+  · rw [ite_eq_left c6] at hp
     obtain ⟨⟨x, r1'⟩, hx, hp⟩ := Option.bind_eq_some_iff.1 hp
     simp only at hp
     obtain ⟨fx, tx, hrx⟩ := split_frag hr hx
@@ -133,7 +133,7 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
             obtain ⟨t4, hr4⟩ := tokL_tail hr3 (by decide) (by decide)
             cases b
             · simp [armCode] at ha
-            · simp only [armCode, if_true, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
+            · simp only [armCode, ite_true, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
               refine ⟨?_, _, hr4⟩
               exact frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fk [2, 6] (by decide)) fx)
                 (fk [15] (by decide))) fy) (fk [7, 9] (by decide))) frag_MU) (fk [13] (by decide))
@@ -141,7 +141,7 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
         · cases hp
       · cases hp
     · cases hp
-  · rw [if_neg c6] at hp; cases hp
+  · rw [ite_eq_right c6] at hp; cases hp
 
 /-- the code `go` emits is a well-formed token buffer -/
 theorem go_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (out : List UInt64) (toks : List Tok),
@@ -254,7 +254,7 @@ theorem split_sc (n : List UInt8) (r : List UInt64) :
     simp [List.flatMap_map]
   rw [e]
   simp only [List.append_assoc, List.singleton_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide,
-    if_false, if_true, identTok_flat, Option.map_some, List.cons_append, List.nil_append]
+    ite_false, ite_true, identTok_flat, Option.map_some, List.cons_append, List.nil_append]
 
 /-- the scope frame removes the scope markers: its output is a token buffer -/
 theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b, frame f ts ph st = some b → TokWF b := by
@@ -272,10 +272,10 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       have hk := okTag_le k hok
       have n : k ≠ 48 ∧ k ≠ 49 ∧ k ≠ 50 ∧ k ≠ 51 := by
         refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro e; subst e; simp at hk)
-      simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2, if_false] at h
+      simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2, ite_false] at h
       split at h
       · cases h
-      simp only [splitTok, h5, h14, if_false] at h
+      simp only [splitTok, h5, h14, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨toks, ht'⟩ := ih f 1 st b' h1
       exact ⟨_, .kw k h5 h14 hok ht'⟩
@@ -285,11 +285,11 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
     | zero => simp [frame] at h
     | succ f =>
       simp only [List.cons_append, frame, show ¬ ((5 : UInt64) = 48) by decide, show ¬ ((5 : UInt64) = 49) by decide,
-        show ¬ ((5 : UInt64) = 50) by decide, show ¬ ((5 : UInt64) = 51) by decide, if_false] at h
+        show ¬ ((5 : UInt64) = 50) by decide, show ¬ ((5 : UInt64) = 51) by decide, ite_false] at h
       split at h
       · cases h
-      simp only [splitTok, if_true, List.length_append, h8] at h
-      rw [if_pos (by omega)] at h
+      simp only [splitTok, ite_true, List.length_append, h8] at h
+      rw [ite_eq_left (by omega)] at h
       have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
       have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
       simp only [e1, e2] at h
@@ -302,10 +302,10 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
     | zero => simp [frame] at h
     | succ f =>
       simp only [List.cons_append, frame, show ¬ ((14 : UInt64) = 48) by decide, show ¬ ((14 : UInt64) = 49) by decide,
-        show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, if_false] at h
+        show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, ite_false] at h
       split at h
       · cases h
-      simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, if_false, if_true, List.append_eq, identTok_flat,
+      simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, List.append_eq, identTok_flat,
         Option.map_some] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨toks, ht'⟩ := ih f 1 st b' h1
@@ -318,21 +318,21 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       unfold LexSpec.scopeTok at h
       split at h
       · cases o
-        · simp (config := {decide := true}) only [Bool.false_eq_true, if_false, if_true, List.singleton_append, frame] at h
+        · simp (config := {decide := true}) only [Bool.false_eq_true, ite_false, ite_true, List.singleton_append, frame] at h
           split at h
           · exact ih _ _ _ _ h
           · cases h
-        · simp (config := {decide := true}) only [if_false, if_true, List.singleton_append, frame] at h
+        · simp (config := {decide := true}) only [ite_false, ite_true, List.singleton_append, frame] at h
           split at h
           · exact ih _ _ _ _ h
           · cases h
       · cases o
-        · simp (config := {decide := true}) only [Bool.false_eq_true, if_false, if_true, List.cons_append, frame,
+        · simp (config := {decide := true}) only [Bool.false_eq_true, ite_false, ite_true, List.cons_append, frame,
             split_sc] at h
           split at h
           · exact ih _ _ _ _ h
           · cases h
-        · simp (config := {decide := true}) only [if_false, if_true, List.cons_append, frame] at h
+        · simp (config := {decide := true}) only [ite_false, ite_true, List.cons_append, frame] at h
           split at h
           · simp only [split_sc] at h; exact ih _ _ _ _ h
           · cases h
@@ -367,13 +367,13 @@ theorem noMatch_tok {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm
   | nil => intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [noMatch]
   | @kw r toks k h5 h14 _ _ ih =>
     intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    simp only [noMatch, splitTok, h5, h14, if_false]
+    simp only [noMatch, splitTok, h5, h14, ite_false]
     rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
     simp [MATCH]
   | @num r toks bs h8 _ _ ih =>
     intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    simp only [List.cons_append, noMatch, splitTok, if_true, List.length_append, h8]
-    rw [if_pos (by omega)]
+    simp only [List.cons_append, noMatch, splitTok, ite_true, List.length_append, h8]
+    rw [ite_eq_left (by omega)]
     simp only
     have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
     have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
@@ -386,7 +386,7 @@ theorem noMatch_tok {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm
       intro m r'; induction m with
       | nil => simp [identTok]
       | cons c m ih => simp [identTok, ih]
-    simp only [List.cons_append, noMatch, splitTok, show ¬ ((14 : UInt64) = 5) by decide, if_false, if_true, List.append_eq,
+    simp only [List.cons_append, noMatch, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, List.append_eq,
       hi, Option.map_some]
     rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
     simp only [Bool.and_true, bne_iff_ne, ne_eq]
@@ -410,15 +410,15 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
     have n : k ≠ 48 ∧ k ≠ 49 ∧ k ≠ 50 ∧ k ≠ 51 := by
       refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro e; subst e; simp at hk)
     have h2 : ph ≠ 2 := by omega
-    simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2, h2, if_false, splitTok, h5, h14]
+    simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2, h2, ite_false, splitTok, h5, h14]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; rfl
   | @num r toks bs h8 _ _ ih =>
     intro f hf ph hph st; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have h2 : ph ≠ 2 := by omega
     simp only [List.cons_append, frame, show ¬ ((5 : UInt64) = 48) by decide, show ¬ ((5 : UInt64) = 49) by decide,
-      show ¬ ((5 : UInt64) = 50) by decide, show ¬ ((5 : UInt64) = 51) by decide, h2, if_false, splitTok, if_true,
+      show ¬ ((5 : UInt64) = 50) by decide, show ¬ ((5 : UInt64) = 51) by decide, h2, ite_false, splitTok, ite_true,
       List.length_append, h8]
-    rw [if_pos (by omega)]
+    rw [ite_eq_left (by omega)]
     have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
     have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
     simp only [e1, e2]
@@ -427,14 +427,14 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
     intro f hf ph hph st; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have h2 : ph ≠ 2 := by omega
     simp only [List.cons_append, frame, show ¬ ((14 : UInt64) = 48) by decide, show ¬ ((14 : UInt64) = 49) by decide,
-      show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, h2, if_false, splitTok,
-      show ¬ ((14 : UInt64) = 5) by decide, if_true, List.append_eq, identTok_flat, Option.map_some]
+      show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, h2, ite_false, splitTok,
+      show ¬ ((14 : UInt64) = 5) by decide, ite_true, List.append_eq, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
 /-- a token buffer without the name `match` and without `let x := []` desugars to itself -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
     (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
   unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-  unfold ds0; rw [hn, if_neg (by simp), if_pos hl, if_pos (noMatch_tok ht hm _ (by omega))]
+  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
 
 end DsSpec

@@ -48,7 +48,7 @@ theorem g29_exact (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ (n j : Nat) (o
   | n + 1, j, o, hj, hn => by
     by_cases hlt : j < q
     · have hl : j.toUInt64 < q.toUInt64 := by rw [UInt64.lt_iff_toNat_lt]; simp [Nat.toUInt64]; omega
-      simp only [g29, hl, if_true]
+      simp only [g29, hl, ite_true]
       have e : j.toUInt64 + 1 = (j + 1).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
       rw [e, g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
       rw [show q - j = (q - (j + 1)) + 1 by omega]

@@ -416,7 +416,7 @@ theorem own_d (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) 
       have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
         simp [GenR.noNC, GenR.outside] at hbo
         exact hbo.1.1.1.1.1.1
-      rw [if_pos hc]
+      rw [ite_eq_left hc]
       refine ⟨_, List.mem_append_right _ List.mem_cons_self, ?_⟩
       obtain ⟨-, hhd⟩ := hc
       cases ps with
@@ -502,7 +502,7 @@ theorem def_heads (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
         rename_i heq
         cases heq
         by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
-        · rw [if_pos hc] at ht ⊢
+        · rw [ite_eq_left hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
           · simp at hkn
@@ -514,7 +514,7 @@ theorem def_heads (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
             refine ⟨_, List.mem_append_right _ List.mem_cons_self, ⟨v, hint, ?_⟩, hps, hsc⟩
             simp only [RK.toG, List.mem_cons, List.mem_append, List.mem_flatten, List.mem_map]
             exact .inr (.inl ⟨_, ⟨x, List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr ht, hx⟩, rfl⟩, hd⟩)
-        · rw [if_neg hc] at ht; simp at ht
+        · rw [ite_eq_right hc] at ht; simp at ht
       · rename_i hnl
         split at ht
         · exact absurd rfl (hnl _ _ _ _ _ _)

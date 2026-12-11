@@ -190,7 +190,7 @@ end
 theorem selfOkS_call_self {k : Nat} {as : List Nd} (h : NanoMain.selfOkS k (.call k as) = true) :
     ∃ rest, as = .loc 0 1 :: rest ∧ NanoMain.selfOkSL k rest = true := by
   unfold NanoMain.selfOkS at h
-  rw [if_pos rfl] at h
+  rw [ite_eq_left rfl] at h
   split at h <;> first | exact ⟨_, rfl, h⟩ | cases h
 
 /- a loop step arm's calls (`selfOkS k`): go to defs `≤ k` (earlier ones, or itself) -/
@@ -220,7 +220,7 @@ theorem selfOkS_Lt (k : Nat) : ∀ x : Nd, NanoMain.selfOkS k x = true → Lt (k
       · exact selfOkSL_Lt i rest hr a ha
     · have h' : (decide (i < k) && NanoMain.selfOkSL k as) = true := by
         unfold NanoMain.selfOkS at h
-        rw [if_neg hi] at h
+        rw [ite_eq_right hi] at h
         exact h
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h'
       rw [Lt_call]
@@ -572,8 +572,8 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     · intro m hm; simp [consts] at hm
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
       by_cases hqi : (q == .inp) = true
-      · rw [if_pos hqi] at hq; exact Cn_inpX hq
-      · rw [if_neg hqi] at hq; cases hq; exact hxe
+      · rw [ite_eq_left hqi] at hq; exact Cn_inpX hq
+      · rw [ite_eq_right hqi] at hq; cases hq; exact hxe
   contp := by
     intro bs exp cs fi xs _ _ _ _ _ na
     refine Cn_apps (fun m hm => ?_) ?_

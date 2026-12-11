@@ -120,13 +120,13 @@ theorem popN_run {C : List J} {p k0 : Nat} : ∀ (w pc : Nat) (s : St), At C pc 
       rw [x81] at ms' mo'
       by_cases hjw : j = w
       · subst hjw
-        rw [mo' _ (fun j' hj' e => by have := hinj j j' (by omega) (by omega) e; omega), m1, if_pos rfl]
+        rw [mo' _ (fun j' hj' e => by have := hinj j j' (by omega) (by omega) e; omega), m1, ite_eq_left rfl]
         congr 1; omega
-      · rw [ms' j (by omega), t1, m1, if_neg (by have := hdis w (w - j) (by omega) (by omega); omega)]
+      · rw [ms' j (by omega), t1, m1, ite_eq_right (by have := hdis w (w - j) (by omega) (by omega); omega)]
         congr 1; omega
     · intro a ha
       rw [x81] at mo'
-      rw [mo' a (fun j hj => ha j (by omega)), m1, if_neg (ha w (by omega))]
+      rw [mo' a (fun j hj => ha j (by omega)), m1, ite_eq_right (ha w (by omega))]
 
 /-! ## multi-word values (PAIR, LET of width w, CONTINUE's state) -/
 

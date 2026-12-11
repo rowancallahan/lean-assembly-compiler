@@ -30,12 +30,12 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
   simp only [] at hs ⊢
   generalize hz : bget g (d3 + bget g 8 - 1) = z at hs ⊢
   by_cases hc : bget g 8 = 1 ∧ bget g ((d5 + 8 * z) + 3) = bget g ((d7 + 8 * bget g 12) + 3) ∧ inpC g z ≠ 1
-  · rw [if_pos hc] at hs ⊢
+  · rw [ite_eq_left hc] at hs ⊢
     obtain ⟨h8, hsh, hinp⟩ := hc
     have rD := R1.2.2.2.2.2.2.1
     rw [hfs] at rD
     obtain ⟨d12, _, _, _, dcur, _, _⟩ := rD
-    simp only [if_true] at dcur
+    simp only [ite_true] at dcur
     obtain ⟨⟨⟨_, rnpw, _, rres, rloop, _, _, _⟩, _⟩, dlt⟩ := dcur
     have rA := R1.2.2.2.2.2.2.2.1
     obtain ⟨a9, ale, a8, vle, I, hI, hops, _, _⟩ := rA
@@ -80,7 +80,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
         exact ⟨I3 z.toNat, rz3, hb3⟩
       have R4 := rep_push (.flat zn) z 0 R3 (by simp [inDefF, Frame.isDefs]) hf hH0
       exact R4
-  · rw [if_neg hc] at hs; exact absurd (status_bset0 g) hs
+  · rw [ite_eq_right hc] at hs; exact absurd (status_bset0 g) hs
 
 
 /-- **task 80** (FINISH a def) on C's Rep, including the output append -/

@@ -85,7 +85,7 @@ theorem e25_o {v : UInt64} (h : v.toNat < 2 ^ 32) : e25 v = e25o v := by
   have hl : ¬ (4294967295 : UInt64) < v := by
     rw [UInt64.lt_iff_toNat_lt]; simp; omega
   show (if 4294967295 < v then 0 else e25o v) = _
-  rw [if_neg hl]
+  rw [ite_eq_right hl]
 
 /-! ## the accessor layer, per constructor -/
 theorem core0 (j : J) (hj : JOK j) :
@@ -302,7 +302,7 @@ theorem core (j : J) (hj : JOK j) :
 theorem jab_l2_big : ∀ v : UInt64, 4294967295 < v → e25 v = 0 := by
   intro v h
   show (if 4294967295 < v then 0 else e25o v) = _
-  rw [if_pos h]
+  rw [ite_eq_left h]
 
 theorem jab_l2_kind : ∀ j : J, JOK j → e25 (encG j) = jk j := fun j hj => (core j hj).1
 

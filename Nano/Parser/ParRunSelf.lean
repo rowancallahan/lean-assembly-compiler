@@ -18,9 +18,9 @@ theorem selfArgs_inv {nt st k st'} (h : stepF (.selfArgs nt) st = some (k, st'))
       split at h
       · rename_i hsh
         cases nt
-        · simp only [Bool.false_eq_true, if_false, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        · simp only [Bool.false_eq_true, ite_false, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
           exact ⟨fn, r1, bd, ht, hb, hsh, Or.inr ⟨rfl, rfl, rfl⟩⟩
-        · simp only [if_true, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        · simp only [ite_true, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
           exact ⟨fn, r1, bd, ht, hb, hsh, Or.inl ⟨rfl, rfl, rfl⟩⟩
       · cases h
     · cases h
@@ -84,19 +84,19 @@ theorem mkCont_run {f j n : Nat} {ks : List Frame} {st fin : St} {vs base : List
   | 0, h => exact absurd h.zero_nil.1 (by simp)
   | n + 1, h =>
   obtain ⟨k, st1, hs, hrun⟩ := h.head
-  simp only [stepF, hrow, hno, Bool.false_eq_true, if_false] at hs
+  simp only [stepF, hrow, hno, Bool.false_eq_true, ite_false] at hs
   by_cases h1 : j = 1
   · subst h1
     obtain ⟨v0, rfl⟩ : ∃ v0, vs = [v0] := by
       match vs, hl with
       | [v0], _ => exact ⟨v0, rfl⟩
-    simp only [if_true, Option.bind_some] at hs
+    simp only [ite_true, Option.bind_some] at hs
     obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp hs
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     obtain ⟨_, rfl⟩ := mkNode_inv hm
     refine ⟨v0, st.arena ++ [RN.mk 11 0 0 d.res true [v0]], n, by omega, fun _ => rfl, fun h => absurd rfl h, ?_⟩
     simpa [hv] using hrun
-  · simp only [h1, if_false] at hs
+  · simp only [h1, ite_false] at hs
     obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp hs
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     obtain ⟨st3, hm1, hm2⟩ := Option.bind_eq_some_iff.mp hm
@@ -132,10 +132,10 @@ theorem mkCont_call_run {f j n : Nat} {ks : List Frame} {st fin : St} {vs base :
   have e2 : st.vals.drop j = base := by rw [hv, ← hl, ← List.length_reverse]; exact List.drop_left
   have hle : j ≤ st.vals.length := by rw [hv]; simp [hl]
   have hz : ¬ (j = 0 ∨ ¬ j ≤ st.vals.length) := by omega
-  simp only [stepF, hrow, hon, if_true, hz, if_false, e1, e2, List.reverse_reverse] at hs
+  simp only [stepF, hrow, hon, ite_true, hz, ite_false, e1, e2, List.reverse_reverse] at hs
   by_cases hni : (List.filter RN.isInp vs).length = j
-  · simp only [hni, if_true] at hs; cases hs
-  · simp only [hni, if_false, Option.some.injEq, Prod.mk.injEq] at hs
+  · simp only [hni, ite_true] at hs; cases hs
+  · simp only [hni, ite_false, Option.some.injEq, Prod.mk.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
     exact ⟨hni, n, by omega, hrun⟩
 
@@ -145,19 +145,19 @@ theorem pApp_self {g : Nat} {cx : Cx} {x fn : List Nat} {r1 : List Tok} {nx sl :
       match dropInp sps (as.map (·.1)) with
       | [] => none
       | cs => some (.cont (mkPairFlat cs), .bot, r2, nx2) := by
-  simp only [pApp, henv, hs, hf, beq_self_eq_true, if_true]; rfl
+  simp only [pApp, henv, hs, hf, beq_self_eq_true, ite_true]; rfl
 
 theorem pApp_self_nt {g : Nat} {cx : Cx} {x fn : List Nat} {r1 : List Tok} {nx sl : Nat} {sps : List Ps}
     (henv : findEnv cx.env x = none) (hs : cx.self = some (x, sps)) (hf : findEnv cx.env fn = some (sl, .fuel)) :
     pApp (g + 1) cx false (.id x :: .id fn :: r1) nx = (pArgs g cx sps r1 nx).map fun (as, r2, nx2) =>
       (.call cx.defs.length (.loc 0 1 :: dropInp sps (as.map (·.1))), .s cx.sres, r2, nx2) := by
-  simp only [pApp, henv, hs, hf, beq_self_eq_true, if_true, Bool.false_eq_true, if_false]
+  simp only [pApp, henv, hs, hf, beq_self_eq_true, ite_true, Bool.false_eq_true, ite_false]
 
 theorem toNd_spair {k : Nat} {kids : List RN} : (RN.mk 6 k 0 none false kids).toNd = mkPairFlat (RN.toNdL kids) := by
   rw [RN.toNd_mk]; simp only
-  rw [if_neg (by omega)]
+  rw [ite_eq_right (by omega)]
   simp only [show ¬((6 : Nat) = 1) by omega, show ¬((6 : Nat) = 2) by omega, show ¬((6 : Nat) = 3) by omega,
-    show ¬((6 : Nat) = 4) by omega, show ¬((6 : Nat) = 5) by omega, if_true, if_false]
+    show ¬((6 : Nat) = 4) by omega, show ¬((6 : Nat) = 5) by omega, ite_true, ite_false]
   cases RN.toNdL kids with
   | nil => rfl
   | cons a l => cases l <;> rfl
@@ -244,9 +244,9 @@ theorem toNdL_ne_nil {vs : List RN} (h : (vs.filter RN.isInp).length ≠ vs.leng
   | cons v r ih =>
     rw [toNdL_cons]
     by_cases hv : v.isInp = true
-    · rw [if_pos hv]; apply ih
+    · rw [ite_eq_left hv]; apply ih
       intro e; apply h; simp [List.filter_cons, hv, e]
-    · rw [if_neg hv]; simp
+    · rw [ite_eq_right hv]; simp
 
 theorem inpMatch_loc {ps : List Sh} {vs : List RN} (h : inpMatch ps false (selfLoc :: vs) = true) :
     inpMatch ps.tail false vs = true := by

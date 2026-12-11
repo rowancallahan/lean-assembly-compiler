@@ -69,7 +69,7 @@ theorem def_sh {δ : Nat} (K : SC) {D : List Sig} {fsX fsX' : Nat → SemDX} (h�
       simp only [decE]
       by_cases k0 : k = 0
       · subst k0; simp at hk; subst hk; simp only [WR]; rw [h0 env env' he]
-      · rw [if_neg k0, if_neg k0]; exact he k o hk
+      · rw [ite_eq_right k0, ite_eq_right k0]; exact he k o hk
     have hsl : sk.length + 1 = K.p := by
       have hf : ∀ l : List Kd, ((l.map some).filter Option.isSome).length = l.length := by
         intro l; induction l <;> simp [*]
@@ -152,12 +152,12 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
       intro g g' hg i ps rs hi
       by_cases hik : i < k
       · rw [List.getElem?_take_of_lt (by omega)] at hi
-        simp only [dif_pos hik]
+        simp only [dite_eq_left hik]
         exact ih i hik (ps, rs) hi
       · have hik' : i = k := by have := (List.getElem?_eq_some_iff.1 hi).1; simp at this; omega
         subst hik'
         rw [hsk] at hi; cases hi
-        simp only [dif_neg hik, if_true]; exact hg
+        simp only [dite_eq_right hik, ite_true]; exact hg
     have hD : ∀ j, SimD δ P.hb sg.1 sg.2 (semAtDF P ds k j) (semAtDF { P with hb := P.hb + δ } ds k j) := by
       intro j
       induction j with
@@ -170,8 +170,8 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
         intro i ps rs hi
         by_cases hik : i < k
         · rw [List.getElem?_take_of_lt (by omega)] at hi
-          simp only [dif_pos hik]; exact ih i hik (ps, rs) hi
-        · simp only [dif_neg hik]; exact dfltF_sh
+          simp only [dite_eq_left hik]; exact ih i hik (ps, rs) hi
+        · simp only [dite_eq_right hik]; exact dfltF_sh
       | succ j ihj =>
         rw [semAtDF, semAtDF]
         have e2 : ∀ f, svF (scW { P with hb := P.hb + δ } ds k

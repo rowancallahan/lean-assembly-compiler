@@ -25,7 +25,7 @@ theorem g26_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ 
       have g := g24_off p (s + w) hp (by omega)
       have hoff : offOf p (s + w) = slotOff p (s + w) := by
         unfold offOf slotOff; split <;> rfl
-      simp only [g26, hne, if_false, Bool.false_eq_true]
+      simp only [g26, hne, ite_false, Bool.false_eq_true]
       rw [e1, e2, g, g26_exact p hp n w s _ (by omega) (by omega)]
       simp [popN, popSlot, encG, bpush, hoff, iu, g10, g11, g12]
 
@@ -84,7 +84,7 @@ theorem g32_bnew (o : Buf) (κ : Nat) (ho : o.length + 50 < 2 ^ 32) :
   have l3 := liT_le 6 ((UInt64.ofNat κ + 2) * 8)
   unfold g32
   simp only [show ((5 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 3) = false from rfl,
-    show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, if_true, if_false,
+    show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, ite_true, ite_false,
     Bool.false_eq_true]
   rw [eW, e5, g23_exact _ 6 _ (by decide)]
   simp only [hh, bpush, List.length_append, List.length_map, List.length_cons, List.length_nil]

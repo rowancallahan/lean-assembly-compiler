@@ -120,8 +120,8 @@ theorem ev_ite {cx c a b t e env r} (h : ev cx (.ite c a b t e) env = .ok r) :
     refine ⟨x, y, rfl, rfl, ?_⟩
     dsimp only at h
     by_cases hc : CmpTab.CmpOk c
-    · refine ⟨hc, ?_⟩; rw [if_pos hc] at h; split <;> simp_all
-    · rw [if_neg hc] at h; cases h
+    · refine ⟨hc, ?_⟩; rw [ite_eq_left hc] at h; split <;> simp_all
+    · rw [ite_eq_right hc] at h; cases h
 
 theorem ev_let {cx s w v b env r} (h : ev cx (.letE s w v b) env = .ok r) :
     ∃ x env', ev cx v env = .ok (.inl x) ∧ x.length = w ∧ setSlots env s x = .ok env' ∧ ev cx b env' = .ok r := by
@@ -231,7 +231,7 @@ theorem FuelAt.push0 {bs venv env k s p v} (h : FuelAt bs venv env k) (hp : p �
     FuelAt ((s, p) :: bs) (v :: venv) env k := by
   intro fi hf
   have hq : ((s, p).2 == Ps.fuel) = false := by simpa using hp
-  simp only [findB, hq, Bool.false_eq_true, if_false] at hf
+  simp only [findB, hq, Bool.false_eq_true, ite_false] at hf
   obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.1 hf
   simpa using h j hj
 
@@ -400,19 +400,19 @@ theorem ite_ok {P cx cxe res k Kont c a b t e} (ha : NodeOK P cx cxe res k Kont 
     · obtain ⟨x, y, hx, hy, hbr⟩ := key _ hws
       generalize hbc : CmpTab.sem c x y = bc at hbr
       cases bc
-      · rw [if_neg (by decide)] at hbr
+      · rw [ite_eq_right (by decide)] at hbr
         obtain ⟨v, s', hs', hv, hR⟩ := (hel bs _ _ _ env venv hee hr hfu).1 _ hbr
         exact ⟨v, r0, rfl, cond_ev hx hy hcmp hbc (by simpa using hv), (agree_eq hage hs') ▸ hR⟩
-      · rw [if_pos rfl] at hbr
+      · rw [ite_eq_left rfl] at hbr
         obtain ⟨v, s', hs', hv, hR⟩ := (ht bs _ _ _ env venv het hr hfu).1 _ hbr
         exact ⟨v, r0, rfl, cond_ev hx hy hcmp hbc (by simpa using hv), (agree_eq hagt hs') ▸ hR⟩
     · obtain ⟨x, y, hx, hy, hbr⟩ := key _ hws
       generalize hbc : CmpTab.sem c x y = bc at hbr
       cases bc
-      · rw [if_neg (by decide)] at hbr
+      · rw [ite_eq_right (by decide)] at hbr
         obtain ⟨v, hv, hR⟩ := (hel bs _ _ _ env venv hee hr hfu).2 _ _ hbr hk
         exact ⟨v, cond_ev hx hy hcmp hbc (by simpa using hv), hR⟩
-      · rw [if_pos rfl] at hbr
+      · rw [ite_eq_left rfl] at hbr
         obtain ⟨v, hv, hR⟩ := (ht bs _ _ _ env venv het hr hfu).2 _ _ hbr hk
         exact ⟨v, cond_ev hx hy hcmp hbc (by simpa using hv), hR⟩
   · cases he
@@ -558,7 +558,7 @@ theorem args_ok {P cx cxe res k Kont} : ∀ (ps : List Ps) (as : List Na), (∀ 
         some (List.replicate n ix ++ x :: (← args cxe bs ps' as))) = some xs := by
       by_cases hn : n = 0
       · subst hn; exact ⟨.bv 0, fun h => absurd rfl h, by simpa using he⟩
-      · rw [if_neg hn] at he
+      · rw [ite_eq_right hn] at he
         rcases hi : inpX bs with _ | ix <;> rw [hi] at he <;> simp only [bind, Option.bind] at he
         · cases he
         exact ⟨ix, fun _ => rfl, he⟩
@@ -706,7 +706,7 @@ theorem call_ok {P cx cxe res k Kont i as} (H : Hyp P cx cxe res k Kont)
   · cases he
   by_cases hn : nameS d.name = cxe.self.1
   · -- G5: a non-tail self-call, `CALL i (LOCAL s 1, rest)` with `s` the fuel binder's slot
-    rw [if_pos hn] at he
+    rw [ite_eq_left hn] at he
     split at he
     · cases he
     cases as with
@@ -750,7 +750,7 @@ theorem call_ok {P cx cxe res k Kont i as} (H : Hyp P cx cxe res k Kont)
       refine ⟨fun ws hws => ?_, fun st r1 hws _ => ?_⟩
       · obtain ⟨v, ys, hv, hR, he⟩ := key _ hws; cases he; exact ⟨v, d.res, rfl, hv, hR⟩
       · obtain ⟨_, _, _, _, he⟩ := key _ hws; cases he
-  rw [if_neg hn] at he
+  rw [ite_eq_right hn] at he
   rcases hxs : args cxe bs d.params as with _ | xs <;> rw [hxs] at he <;> simp only [bind, Option.bind] at he
   · cases he
   simp at he; obtain ⟨rfl, rfl⟩ := he
@@ -1017,7 +1017,7 @@ theorem params_env {inp} : ∀ {ps vs ws}, ArgsR inp ps vs ws → ∀ (s0 : Nat)
 theorem FuelAt.head {bs venv env s k} (hk : k < 2 ^ 64) (h : (env.drop s).take 1 = [.w (UInt64.ofNat k)]) :
     FuelAt ((s, .fuel) :: bs) (.n k :: venv) env k := by
   intro fi hf
-  simp only [findB, beq_self_eq_true, if_true, Option.some.injEq] at hf
+  simp only [findB, beq_self_eq_true, ite_true, Option.some.injEq] at hf
   subst hf; exact ⟨rfl, hk, s, rfl, h⟩
 
 /-- the parameter binders: the innermost fuel binder holds its word (from the arguments' `R .nt`) -/

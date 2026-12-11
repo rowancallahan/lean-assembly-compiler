@@ -123,7 +123,7 @@ theorem DefsRep.len {h : Buf} {st : St} {b : Bool} (r : DefsRep h st b) :
   obtain ⟨_, rl, _, _, rc, _⟩ := r
   cases b
   · simpa using rl
-  · simp only [if_true] at rc; simp [rows]; omega
+  · simp only [ite_true] at rc; simp [rows]; omega
 
 
 

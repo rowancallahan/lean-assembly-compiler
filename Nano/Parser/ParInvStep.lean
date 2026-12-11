@@ -150,7 +150,7 @@ theorem v1_eff (h : Buf) (c a b : UInt64) (hg : (bget h 5).toNat < 4096) (hl : 1
   have hv : h' = bset (bset (bset (bset h (d1 + 3 * g.toUInt64) c) (d1 + 3 * g.toUInt64 + 1) a) (d1 + 3 * g.toUInt64 + 2) b) 5
       (g.toUInt64 + 1) := by
     show v1 h c a b = _
-    unfold v1; simp only [g1, if_true]; rw [eg]
+    unfold v1; simp only [g1, ite_true]; rw [eg]
     congr 1
     · rw [bget_bset' _ _ _ _ (by rw [c2, u5]; omega), bget_bset' _ _ _ _ (by rw [c1, u5]; omega), bget_bset' _ _ _ _ (by rw [c0, u5]; omega), eg]
   refine ⟨by rw [hv]; simp [length_bset], ?_, ?_, ?_⟩
@@ -328,10 +328,10 @@ theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
       exact ⟨l, r, by rw [c0]; exact a.frame es, by rw [c 1 (by decide)]; exact b.frame es, by rw [c 2 (by decide)]; exact w⟩)⟩, hH'⟩
   cases b with
   | true =>
-    simp only [if_true] at rc ⊢
+    simp only [ite_true] at rc ⊢
     have hl := rc.2
     exact ⟨⟨row_frameN hl rc.1.1 er et hn es, by rw [c5 _ hl, e27]; exact rc.1.2⟩, hl⟩
-  | false => simp only [Bool.false_eq_true, if_false] at rc ⊢; exact fun hl => rowZero_frame hl (rc hl) er
+  | false => simp only [Bool.false_eq_true, ite_false] at rc ⊢; exact fun hl => rowZero_frame hl (rc hl) er
 
 theorem defs_frame {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 : bget h' 12 = bget h 12) (e27 : bget h' 27 = bget h 27)
     (e26 : bget h' 26 = bget h 26)
@@ -431,7 +431,7 @@ theorem v1_ok (h : Buf) (c a b : UInt64) (hs : bget (v1 h c a b) 0 ≠ 0) : (bge
   exfalso
   have hc := hc0
   have : ¬ bget h 5 < d12 := fun x => hc (by have := UInt64.lt_iff_toNat_lt.mp x; exact this)
-  apply hs; unfold v1; simp only [this, if_false]; rw [bget_bset]; split <;> simp_all [bget, List.getD]
+  apply hs; unfold v1; simp only [this, ite_false]; rw [bget_bset]; split <;> simp_all [bget, List.getD]
 
 /-! ## tokens at the cursor -/
 /-- a keyword cell (not 0 / 5 / 14) at the cursor is the spec token `.k t` -/

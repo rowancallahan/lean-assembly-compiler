@@ -22,7 +22,7 @@ theorem ex1_compiles (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
   have hne : mC Witness.x2 ≠ [] := Witness.w2.2.2 hy
   have hlen : Witness.x2.length ≤ 2 ^ 20 := by decide +kernel
   unfold compileC src
-  rw [if_pos ⟨hne, hlen⟩]
+  rw [ite_eq_left ⟨hne, hlen⟩]
 
 /-- `C_correctLO` for `ex1`: C's code for this text computes `Ex1.m` on the Sail machine -/
 theorem ex1_applies (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (inp : List UInt8) (startState : riscv.State) (call : Call)

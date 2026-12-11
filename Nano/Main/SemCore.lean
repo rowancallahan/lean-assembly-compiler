@@ -198,6 +198,6 @@ def κC : Nat := 2097152
 theorem ev_ite_w {cx : Ctx} {c : Nat} {a b t e : Nd} {env : List W} {x y : UInt64} (hc : CmpTab.CmpOk c)
     (ha : ev cx a env = .ok (.inl [.w x])) (hb : ev cx b env = .ok (.inl [.w y])) :
     ev cx (.ite c a b t e) env = (if CmpTab.sem c x y then ev cx t env else ev cx e env) := by
-  simp only [ev, ha, hb, val, bind, Except.bind, if_pos hc]
+  simp only [ev, ha, hb, val, bind, Except.bind, ite_eq_left hc]
 
 end NanoMain

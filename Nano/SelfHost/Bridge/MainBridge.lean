@@ -28,8 +28,8 @@ theorem bufInfo_at {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : Bu
   have e2 : hread hb H (a.toNat + 8) = some (UInt64.ofNat κ) := hread_of (by omega) (by omega) h8
   have k1 : (UInt64.ofNat κ).toNat = κ := toNat_ofNat_lt (by omega)
   have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
-  simp only [bufInfo, h1, h2, and_self, if_true, e1, e2, Option.bind_some, k1, k2]
-  rw [if_pos ⟨h5, h3⟩]
+  simp only [bufInfo, h1, h2, and_self, ite_true, e1, e2, Option.bind_some, k1, k2]
+  rw [ite_eq_left ⟨h5, h3⟩]
 
 /-- BSIZE -/
 theorem bsize_at {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) (sp : Nat) :
@@ -44,9 +44,9 @@ theorem bget_at {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt
   have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
   simp only [bgetF, hread_of h1 (by omega) h7, Option.bind_some, k2]
   by_cases hi : i.toNat < l.length
-  · rw [if_pos hi, if_pos (by omega), hread_of (by omega) (by omega) (h9 _ hi)]
+  · rw [ite_eq_left hi, ite_eq_left (by omega), hread_of (by omega) (by omega) (h9 _ hi)]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  · rw [if_neg hi]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : l.length ≤ i.toNat)]
+  · rw [ite_eq_right hi]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : l.length ≤ i.toNat)]
 
 /-- the cells of a buffer region -/
 def InBuf (κ : Nat) (a : UInt64) (x : Nat) : Prop := a.toNat ≤ x ∧ x < a.toNat + 16 + 8 * κ
@@ -60,20 +60,20 @@ theorem bpush_at {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufA
   have k1 : (UInt64.ofNat κ).toNat = κ := toNat_ofNat_lt (by omega)
   have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
   simp only [bpushF, hi, Option.bind_some, k1, k2]
-  rw [if_pos ⟨hl, by omega⟩]
+  rw [ite_eq_left ⟨hl, by omega⟩]
   refine ⟨_, rfl, ⟨h1, h2, h3, h4, by simp; omega, h6, ?_, ?_, ?_⟩, rfl, ?_⟩
-  · simp only [if_true, List.length_append, List.length_singleton]
+  · simp only [ite_true, List.length_append, List.length_singleton]
     congr 1; apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, k2, toNat_ofNat_lt (by omega)]
     simp; omega
-  · simp only [show a.toNat + 8 ≠ a.toNat by omega, if_false, show a.toNat + 8 ≠ a.toNat + 16 + 8 * l.length by omega, h8]
+  · simp only [show a.toNat + 8 ≠ a.toNat by omega, ite_false, show a.toNat + 8 ≠ a.toNat + 16 + 8 * l.length by omega, h8]
   · intro i hi
-    simp only [show a.toNat + 16 + 8 * i ≠ a.toNat by omega, if_false]
+    simp only [show a.toNat + 16 + 8 * i ≠ a.toNat by omega, ite_false]
     by_cases e : i = l.length
     · subst e; simp
     · have hi' : i < l.length := by simp at hi; omega
-      rw [if_neg (by omega), h9 i hi', List.getElem_append_left hi']
+      rw [ite_eq_right (by omega), h9 i hi', List.getElem_append_left hi']
   · intro x hx; simp only [InBuf] at hx
-    dsimp only; rw [if_neg (by omega), if_neg (by omega)]
+    dsimp only; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
 
 /-- BSET: in range ⇒ `l.set i v` at the same address, else unchanged (like `List.set`) -/
 theorem bset_at {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) (i v : UInt64) (sp : Nat) :
@@ -84,17 +84,17 @@ theorem bset_at {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt
   have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
   simp only [bsetF, hi, Option.bind_some, k2]
   by_cases hil : i.toNat < l.length
-  · rw [if_pos hil, if_pos (by omega)]
+  · rw [ite_eq_left hil, ite_eq_left (by omega)]
     refine ⟨_, rfl, ⟨h1, h2, h3, h4, by simp; omega, h6, ?_, ?_, ?_⟩, rfl, ?_⟩
-    · dsimp only; rw [if_neg (by omega)]; simpa using h7
-    · dsimp only; rw [if_neg (by omega)]; exact h8
+    · dsimp only; rw [ite_eq_right (by omega)]; simpa using h7
+    · dsimp only; rw [ite_eq_right (by omega)]; exact h8
     · intro j hj
       simp only [List.length_set] at hj
       by_cases e : j = i.toNat
       · subst e; simp
-      · dsimp only; rw [if_neg (by omega), h9 j hj, List.getElem_set_ne (by omega)]
-    · intro x hx; simp only [InBuf] at hx; dsimp only; rw [if_neg (by omega)]
-  · rw [if_neg hil]
+      · dsimp only; rw [ite_eq_right (by omega), h9 j hj, List.getElem_set_ne (by omega)]
+    · intro x hx; simp only [InBuf] at hx; dsimp only; rw [ite_eq_right (by omega)]
+  · rw [ite_eq_right hil]
     refine ⟨H, rfl, ?_, rfl, fun _ _ => rfl⟩
     rw [List.set_eq_of_length_le (by omega)]; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
@@ -110,7 +110,7 @@ theorem bnew_at {hb κ : Nat} {H H' : Hp} {a : UInt64} {env : Env} {sp : Nat} (h
     refine ⟨⟨by omega, by omega, by dsimp only; omega, by omega, by simp, hc.2.2, ?_, ?_, by simp⟩, by dsimp only; omega, ht, ?_⟩
     · simp [ht]
     · simp [ht]
-    · intro x hx; dsimp only; rw [if_neg (by omega), if_neg (by omega), if_pos hx]
+    · intro x hx; dsimp only; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hx]
   · simp at h
 
 /-- the input as E sees it: length word and bytes as words -/

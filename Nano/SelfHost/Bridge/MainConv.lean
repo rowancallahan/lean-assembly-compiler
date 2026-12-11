@@ -14,7 +14,7 @@ def Mo {α : Type} (S : Nat → Hp → Option α) : Prop :=
 theorem leafS_mo (V : Env → UInt64) (env : Env) : Mo (leafS V env) := by
   intro sp sp' H r h hs hs'
   unfold leafS at h ⊢; split at h
-  · rw [if_pos (by omega)]; exact h
+  · rw [ite_eq_left (by omega)]; exact h
   · cases h
 
 theorem nilS_mo (env : Env) : Mo (nilS env) := fun _ _ _ _ h _ _ => h
@@ -38,7 +38,7 @@ theorem one_mo {S : Env → Nat → Hp → Option (UInt64 × Hp)} (h : ∀ env, 
 theorem bnewS_mo (κ : Nat) (env : Env) : Mo (bnewS κ env) := by
   intro sp sp' H r h hs hs'
   unfold bnewS at h ⊢; split at h
-  · rename_i hc; rw [if_pos (by omega)]; exact h
+  · rename_i hc; rw [ite_eq_left (by omega)]; exact h
   · cases h
 
 theorem ifS_mo {c : Nat} {SP ST SE : SemW} (hp : ∀ env, Mo (SP env)) (ht : ∀ env, Mo (ST env))
@@ -50,8 +50,8 @@ theorem ifS_mo {c : Nat} {SP ST SE : SemW} (hp : ∀ env, Mo (SP env)) (ht : ∀
   split at h2
   · rename_i hc
     split at h2
-    · rename_i hcmp; simp only [hcmp, if_true]; exact ht env _ _ _ _ h2 hs hs'
-    · rename_i hcmp; simp only [hcmp, if_false]; exact he env _ _ _ _ h2 hs hs'
+    · rename_i hcmp; simp only [hcmp, ite_true]; exact ht env _ _ _ _ h2 hs hs'
+    · rename_i hcmp; simp only [hcmp, ite_false]; exact he env _ _ _ _ h2 hs hs'
   · cases h2
 
 theorem letS_mo {k w : Nat} {SV SB : SemW} (hv : ∀ env, Mo (SV env)) (hb : ∀ env, Mo (SB env)) (env : Env) :
@@ -101,7 +101,7 @@ theorem freeS_mo {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (freeS S 
   intro sp sp' H r hr hs hs'
   simp only [freeS] at hr ⊢
   split at hr
-  · rename_i hc; rw [if_pos (by omega)]
+  · rename_i hc; rw [ite_eq_left (by omega)]
     simp only [Option.map_eq_some_iff] at hr ⊢
     obtain ⟨a, ha, e⟩ := hr; exact ⟨a, h env _ _ _ _ ha (by omega) (by omega), e⟩
   · cases hr
@@ -126,8 +126,8 @@ theorem ifTS_mo {c : Nat} {SP : SemW} {ST SE : SemT} (hp : ∀ env, Mo (SP env))
   refine ⟨r1, hp env _ _ _ _ h1 hs hs', ?_⟩
   split at h2
   · split at h2
-    · rename_i hcmp; simp only [hcmp, if_true]; exact ht env _ _ _ _ h2 hs hs'
-    · rename_i hcmp; simp only [hcmp, if_false]; exact he env _ _ _ _ h2 hs hs'
+    · rename_i hcmp; simp only [hcmp, ite_true]; exact ht env _ _ _ _ h2 hs hs'
+    · rename_i hcmp; simp only [hcmp, ite_false]; exact he env _ _ _ _ h2 hs hs'
   · cases h2
 theorem letTS_mo {k w : Nat} {SV : SemW} {SB : SemT} (hv : ∀ env, Mo (SV env)) (hb : ∀ env, Mo (SB env)) (env : Env) :
     Mo (letTS k w SV SB env) := by
@@ -142,10 +142,10 @@ theorem loopGo_mo {p : Nat} {SZ SS : SemT} (hz : ∀ env, Mo (SZ env)) (hs : ∀
   | n, env, sp, sp', H, r, h, h1, h2 => by
     unfold loopGo at h ⊢
     split at h
-    · rename_i h0; rw [if_pos h0]
+    · rename_i h0; rw [ite_eq_left h0]
       simp only [Option.bind_eq_some_iff] at h ⊢
       obtain ⟨r1, a, b⟩ := h; exact ⟨r1, hz env _ _ _ _ a h1 h2, b⟩
-    · rename_i h0; rw [if_neg h0]
+    · rename_i h0; rw [ite_eq_right h0]
       cases n with
       | zero => cases h
       | succ n =>
@@ -222,7 +222,7 @@ end
 theorem defS_mo {p nl : Nat} {Sb : SemW} (hb : ∀ env, Mo (Sb env)) (args : List UInt64) : Mo (defS p nl Sb args) := by
   intro sp sp' H r h h1 h2
   unfold defS at h ⊢; split at h
-  · rw [if_pos (by omega)]; exact hb _ _ _ _ _ h (by omega) (by omega)
+  · rw [ite_eq_left (by omega)]; exact hb _ _ _ _ _ h (by omega) (by omega)
   · cases h
 
 theorem dflt_mo (a : List UInt64) : Mo (dflt a) := fun _ _ _ _ h => by simp [dflt] at h
@@ -383,7 +383,7 @@ theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
 theorem loc1_eq (s : Nat) (env : Env) (sp : Nat) (H : Hp) :
     localS s 1 env sp H = if H.top + 8 ≤ sp then some ([env s], H) else none := by
   unfold localS localS pairS leafS nilS
-  by_cases c : H.top + 8 ≤ sp <;> simp only [c, if_true, if_false, Option.bind_some, Option.bind_none] <;> rfl
+  by_cases c : H.top + 8 ≤ sp <;> simp only [c, ite_true, ite_false, Option.bind_some, Option.bind_none] <;> rfl
 
 theorem binc_eq (K : SC) (s : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp) :
     sv K (.bin 1 (.loc s 1) (.const u)) env sp H =
@@ -392,9 +392,9 @@ theorem binc_eq (K : SC) (s : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp) 
   unfold fin2S pairS; rw [loc1_eq]; unfold leafS
   by_cases c1 : H.top + 8 ≤ sp
   · by_cases c2 : H.top + 8 ≤ sp - 8
-    · simp only [c1, c2, and_self, if_true, Option.bind_some]; rfl
-    · simp only [c1, c2, and_false, if_true, if_false, Option.bind_some, Option.bind_none]
-  · simp only [c1, false_and, if_false, Option.bind_none]
+    · simp only [c1, c2, and_self, ite_true, Option.bind_some]; rfl
+    · simp only [c1, c2, and_false, ite_true, ite_false, Option.bind_some, Option.bind_none]
+  · simp only [c1, false_and, ite_false, Option.bind_none]
 
 /-- A2': the signed IF's operand block (two LOCALs) needs less room than the biased one (LOCAL + u, twice) and, when
 `cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y` (u = 2^63, `sig_cmp`), gives the same comparison, so it succeeds with the same
@@ -409,21 +409,21 @@ theorem sig_sub (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u)
   simp only [Nat.mul_one] at h ⊢
   by_cases c1 : H.top + 8 ≤ sp
   · by_cases c2 : H.top + 8 ≤ sp - 8
-    · rw [if_pos ⟨c1, c2⟩, Option.bind_some] at h
+    · rw [ite_eq_left ⟨c1, c2⟩, Option.bind_some] at h
       dsimp only at h
       by_cases c3 : H.top + 8 ≤ sp - 8 - 8
-      · rw [if_pos ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
+      · rw [ite_eq_left ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
         dsimp only [List.cons_append, List.nil_append] at h
-        rw [if_pos c1, Option.bind_some]
+        rw [ite_eq_left c1, Option.bind_some]
         dsimp only
-        rw [if_pos c2, Option.bind_some, Option.bind_some]
+        rw [ite_eq_left c2, Option.bind_some, Option.bind_some]
         dsimp only [List.cons_append, List.nil_append]
         by_cases hc : cmpF 3 (env s) (env s')
-        · rw [if_pos ((hu _ _).2 hc)] at h; rw [if_pos hc]; exact h
-        · rw [if_neg (fun q => hc ((hu _ _).1 q))] at h; rw [if_neg hc]; exact h
-      · rw [if_neg (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
-    · rw [if_neg (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
-  · rw [if_neg (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
+        · rw [ite_eq_left ((hu _ _).2 hc)] at h; rw [ite_eq_left hc]; exact h
+        · rw [ite_eq_right (fun q => hc ((hu _ _).1 q))] at h; rw [ite_eq_right hc]; exact h
+      · rw [ite_eq_right (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
+    · rw [ite_eq_right (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
+  · rw [ite_eq_right (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
 
 /-- the same for a tail-mode IF -/
 theorem sig_subT (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
@@ -435,21 +435,21 @@ theorem sig_subT (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u
   simp only [Nat.mul_one] at h ⊢
   by_cases c1 : H.top + 8 ≤ sp
   · by_cases c2 : H.top + 8 ≤ sp - 8
-    · rw [if_pos ⟨c1, c2⟩, Option.bind_some] at h
+    · rw [ite_eq_left ⟨c1, c2⟩, Option.bind_some] at h
       dsimp only at h
       by_cases c3 : H.top + 8 ≤ sp - 8 - 8
-      · rw [if_pos ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
+      · rw [ite_eq_left ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
         dsimp only [List.cons_append, List.nil_append] at h
-        rw [if_pos c1, Option.bind_some]
+        rw [ite_eq_left c1, Option.bind_some]
         dsimp only
-        rw [if_pos c2, Option.bind_some, Option.bind_some]
+        rw [ite_eq_left c2, Option.bind_some, Option.bind_some]
         dsimp only [List.cons_append, List.nil_append]
         by_cases hc : cmpF 3 (env s) (env s')
-        · rw [if_pos ((hu _ _).2 hc)] at h; rw [if_pos hc]; exact h
-        · rw [if_neg (fun q => hc ((hu _ _).1 q))] at h; rw [if_neg hc]; exact h
-      · rw [if_neg (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
-    · rw [if_neg (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
-  · rw [if_neg (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
+        · rw [ite_eq_left ((hu _ _).2 hc)] at h; rw [ite_eq_left hc]; exact h
+        · rw [ite_eq_right (fun q => hc ((hu _ _).1 q))] at h; rw [ite_eq_right hc]; exact h
+      · rw [ite_eq_right (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
+    · rw [ite_eq_right (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
+  · rw [ite_eq_right (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
 
 theorem sig_cmp (x y : UInt64) : cmpF 2 (x + 9223372036854775808) (y + 9223372036854775808) ↔ cmpF 3 x y := by
   unfold cmpF; rw [CmpTab.sem_signed]
@@ -497,12 +497,12 @@ theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
+            · rw [ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hEt hC hK2 Γ ks _ _ _ env ew σ2 r1.2 v tt h1 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_true]; exact hN sp' a b⟩
+            · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hEe hC hK2 Γ ks _ _ _ env ew σ2 r1.2 v te h3 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_false]; exact hN sp' a b⟩)
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
@@ -537,7 +537,7 @@ theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
             have hxl : x.length = w := by rw [← kOf_length, hk, htv]
             have hel := hE.len
             have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [setSlots]; rw [if_pos (by omega)]
+              simp only [setSlots]; rw [ite_eq_left (by omega)]
             obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
             rw [hss] at e1; cases e1
             rw [hk] at he1
@@ -546,7 +546,7 @@ theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
               exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
             have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
             have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [ev, evx, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]
+              simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
             exact hEb hC hK2 _ ks _ _ _ _ _ σ1 r1.2 vv hb hcb hEb' hA1 h81 hb1 hrv hev0)
         simp only [sv, letS]
@@ -637,8 +637,8 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
     have kv := hk va el
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · simp (config := { decide := true }) only [primS, if_true, if_false]; exact leafS_ex _ _ H
-    · simp (config := { decide := true }) only [primS, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact leafS_ex _ _ H
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a] => (primF1 K 2 a (sp' - 8) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -650,8 +650,8 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       obtain ⟨x, rfl⟩ := kOf_w kv
       obtain ⟨u0, hu⟩ := List.length_eq_one_iff.1 (show r1.1.length = 1 by simp at ln; omega)
       exact ex_some fun sp' => by simp [hu, primF1, rdF1]
-    · simp (config := { decide := true }) only [primS, if_true, if_false]; exact leafS_ex _ _ H
-    · simp (config := { decide := true }) only [primS, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact leafS_ex _ _ H
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 4 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -674,10 +674,10 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
         · exfalso; simp [prim, push, Nat.not_lt.2 h] at hev
       obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
       exact ex_some fun sp' => by
-        simp (config := { decide := true }) only [hu, primF2, if_false]
+        simp (config := { decide := true }) only [hu, primF2, ite_false]
         rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [primS, if_true, if_false]; exact bnew_ex _ hκ _ H
-    · simp (config := { decide := true }) only [primS, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact bnew_ex _ hκ _ H
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a] => (primF1 K 6 a (sp' - 8) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -695,7 +695,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       exact ex_some fun sp' => by simp (config := { decide := true }) [hu, primF1, bsize_at (bufAt_of hA1 hσ)]
-    · simp (config := { decide := true }) only [primS, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 7 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -716,7 +716,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       exact ex_some fun sp' => by simp (config := { decide := true }) [hu, primF2, bget_at (bufAt_of hA1 hσ)]
-    · simp (config := { decide := true }) only [primS, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b, c] => (bsetF K.hb a b c (sp' - 24) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -737,7 +737,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       exact ex_some fun sp' => by
         simp only [hu]
         rw [show (bsetF K.hb a iw xw (sp' - 24) r1.2) = bsetF K.hb a iw xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [primS, if_true, if_false]
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 9 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -760,7 +760,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
         · exfalso; simp [prim, push, Nat.not_lt.2 h] at hev
       obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
       exact ex_some fun sp' => by
-        simp (config := { decide := true }) only [hu, primF2, if_false]
+        simp (config := { decide := true }) only [hu, primF2, ite_false]
         rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
 
 
@@ -942,12 +942,12 @@ theorem tex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
+            · rw [ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hEt hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 v tt h1 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_true]; exact hN sp' a b⟩
+            · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hEe hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 v te h3 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_false]; exact hN sp' a b⟩)
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
@@ -982,7 +982,7 @@ theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
             have hxl : x.length = w := by rw [← kOf_length, hk, htv]
             have hel := hE.len
             have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [setSlots]; rw [if_pos (by omega)]
+              simp only [setSlots]; rw [ite_eq_left (by omega)]
             obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
             rw [hss] at e1; cases e1
             rw [hk] at he1
@@ -991,7 +991,7 @@ theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
               exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
             have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
             have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [ev, evx, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]
+              simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
             exact hEb hC hK2 _ sk ks _ _ _ _ _ σ1 r1.2 vv hb hcb hEb' hA1 h81 hb1 hrv hev0)
         simp only [st, letTS]
@@ -1049,14 +1049,14 @@ theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
     have E := ex_all cx K oc D hRs hW hX hCR hCE hFM hκ z hC hK2 _ ks _ _ _ env ew σ H v tz hz0 hI.E hI.A hI.t8 hI.tb
       hr0 evz
     refine ex_of_eq (fun sp => ?_) (ex_map id E)
-    rw [loopGo, if_pos hz, st_none K tz rfl]
+    rw [loopGo, ite_eq_left hz, st_none K tz rfl]
     cases h : sv K z ew sp H <;> simp [h, exitS, exitOnly]
   | succ N ih =>
     intro σ H env ew v hI h0 he0 hrun
     have hnz : ew 0 ≠ 0 := fun q => by rw [q] at h0; simp at h0
     obtain ⟨x0, tl, rfl⟩ : ∃ x0 tl, env = x0 :: tl := by
       cases env with | nil => simp at he0 | cons x0 tl => exact ⟨x0, tl, rfl⟩
-    have hdec : decE ew 0 = UInt64.ofNat N := by simp only [decE, if_true]; exact dec_word h0
+    have hdec : decE ew 0 = UInt64.ofNat N := by simp only [decE, ite_true]; exact dec_word h0
     have hE1 := envI_slot0 (y := UInt64.ofNat N) hI.E (by simp) hdec (fun k hk => by simp [decE, hk])
     have hO1 : OwnSt σ0 OA oc.K (some Kd.w :: sk.map some ++ List.replicate m none) (.w (UInt64.ofNat N) :: tl)
         (decE ew) := by
@@ -1077,7 +1077,7 @@ theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
         | .inl vs => some (vs, H')
         | .inr st' => loopGo K.p (st K z) (st K s) sp' N (setW (decE ew) 1 (K.p - 1) st') H') 0 Prod.snd ES
       (st_mo K hFM s _) fun sp r1 _ hss => ?_)
-    · rw [loopGo, if_neg hnz]; simp only [Nat.sub_zero]; rfl
+    · rw [loopGo, ite_eq_right hnz]; simp only [Nat.sub_zero]; rfl
     obtain ⟨σ2, out, evs, hA2, hE2, hCh2, hM2, h82, hb2, hG2, hout⟩ :=
       tail_all cx K oc D hRs hW hX hCR s hC hK2 _ sk ks _ _ _ _ _ σ sp H r1.1 r1.2 ts hs0 hE1 hI.A hI.t8 hI.tb hr0 hss
     rw [evo] at evs; cases evs
@@ -1094,7 +1094,7 @@ theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
       simp only [List.length_cons, List.length_append, List.length_map, List.length_replicate] at hl1
       have hss2 : setSlots (.w (UInt64.ofNat N) :: tl) 1 st' =
           .ok ((.w (UInt64.ofNat N) :: tl).take 1 ++ st' ++ (.w (UInt64.ofNat N) :: tl).drop (1 + st'.length)) := by
-        simp only [setSlots]; rw [if_pos (by simp; omega)]
+        simp only [setSlots]; rw [ite_eq_left (by simp; omega)]
       have hA' : ArgsR σ2 (OwnSpec.stD oc.K (1 + sk.length)) st' ws := by rw [← hnpw]; exact hst.1
       have hEn := envI_cont (F := List.replicate (1 + sk.length + m) false) (ew1 := decE ew) hlen hE1.ty
         (by simp [hdec]) kst hA'
@@ -1110,10 +1110,10 @@ theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
           rw [loopΓ_get] at h
           by_cases a : j = 0
           · omega
-          · rw [if_neg a] at h
+          · rw [ite_eq_right a] at h
             by_cases b : j < 1 + sk.length
             · exact b
-            · rw [if_neg b] at h; split at h <;> simp at h
+            · rw [ite_eq_right b] at h; split at h <;> simp at h
         rcases j with _ | i
         · simp at ej
         · have hi : i < sk.length := by omega
@@ -1127,7 +1127,7 @@ theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
           rw [wi]
           have pi := stD_get (Kk := oc.K) (npw := 1 + sk.length) (i := i) (by omega) (by omega)
           rw [show 1 + i = i + 1 by omega, k1] at pi
-          simp only [show (1 : Nat) ≠ 2 by decide, if_false] at pi
+          simp only [show (1 : Nat) ≠ 2 by decide, ite_false] at pi
           by_cases hs : (σ (ws[i]'(by omega)).toNat).isSome
           · obtain ⟨j', l', kj', cj', ej', wj'⟩ := hst.2.1 i l _ (by rw [← hnpw] at pi; exact pi) es'
               (List.getElem?_eq_getElem _) hs
@@ -1146,7 +1146,7 @@ theorem defS_ex {p nl : Nat} {Sb : SemW} {args : List UInt64} {H : Hp} (h : Ex (
     Ex (defS p nl Sb args) H := by
   obtain ⟨N, hN⟩ := h
   refine ⟨16 + 8 * (nl - p) + N, fun sp a b => ?_⟩
-  unfold defS; rw [if_pos (by omega)]
+  unfold defS; rw [ite_eq_left (by omega)]
   exact hN _ (by omega) (by omega)
 
 theorem def_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (hX : CtxR cx K)
@@ -1183,7 +1183,7 @@ theorem def_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
           if v.length = d.nres then pure v else .error .stuck
         else .error .stuck := rfl
     rw [hdm] at hf
-    simp only [hal, t2, and_self, if_true, bind, Except.bind] at hf
+    simp only [hal, t2, and_self, ite_true, bind, Except.bind] at hf
     cases evb : val (ev ⟨cx.inp, cx.κ, cx.defs⟩ d.body (args ++ List.replicate (d.nslots - d.npw) (.w 0))) with
     | error e => rw [evb] at hf; cases hf
     | ok v =>
@@ -1227,7 +1227,7 @@ theorem def_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
         split at hj
         · assumption
         · cases hj
-      rw [if_pos hc] at hj; simp only [Option.some.injEq] at hj
+      rw [ite_eq_left hc] at hj; simp only [Option.some.injEq] at hj
       have hj' := join_selfR hc
       have hzR : z1.2 = R := by
         rw [hj]; split at hk2
@@ -1549,8 +1549,8 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
           congr 1
           funext n
           by_cases h : n < k
-          · simp only [h, if_true, dif_pos h]; exact ih n h
-          · simp only [h, if_false]
+          · simp only [h, ite_true, dite_eq_left h]; exact ih n h
+          · simp only [h, ite_false]
         rw [e, sv_T]
       | succ j ihj =>
         rw [semAtD_succ, semAtD_succ]
@@ -1562,8 +1562,8 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
           congr 1
           funext n
           by_cases h : n < k
-          · simp only [h, if_true, dif_pos h]; exact ih n h
-          · simp only [h, if_false, ihj]
+          · simp only [h, ite_true, dite_eq_left h]; exact ih n h
+          · simp only [h, ite_false, ihj]
         rw [e, sv_T]
     funext xs
     rw [semAt_eq, semAt_eq, hD]

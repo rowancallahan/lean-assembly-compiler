@@ -44,41 +44,41 @@ theorem g40_map : ∀ (n : Nat) (c : List UInt8) (w : Buf) (i : UInt64) (o : Buf
   | n + 1, c, w, i, o => by
     simp only [g40, C.g40]
     by_cases h : i < bsize w
-    · simp only [h, if_true]; rw [g40_map n]; simp [bpush, put]
-    · simp only [h, if_false]
+    · simp only [h, ite_true]; rw [g40_map n]; simp [bpush, put]
+    · simp only [h, ite_false]
 
 theorem g42_map (c : List UInt8) (x : Buf) (u : UInt64) : (g42 c x u).map UInt64.toUInt8 = C.g42 c x u := by
   unfold g42 C.g42
   -- keep the fuel opaque: `simp` must not unfold the loops
   generalize hN : (16777216 : Nat) = N; revert N; apply id; intro N hN
   by_cases h0 : 2147483647 < bsize x
-  · simp only [h0, if_true]; rfl
-  simp only [h0, if_false]
+  · simp only [h0, ite_true]; rfl
+  simp only [h0, ite_false]
   by_cases h1 : (bget x 0 == 2) = true
-  · simp only [h1, if_true]
+  · simp only [h1, ite_true]
     rcases C.g53 x with ⟨x2, w⟩
     simp only []
     by_cases h2 : (w == 0) = true
-    · simp only [h2, if_true]; rfl
+    · simp only [h2, ite_true]; rfl
     · simp only [h2]
       rcases C.g39 N x2 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u)
         (C.g34 bnew) bnew bnew bnew with ⟨r1, o⟩
       simp only []
       by_cases h3 : (bget r1 4 == 1) = true
-      · simp only [h3, if_true]; rfl
+      · simp only [h3, ite_true]; rfl
       · simp only [h3]
         by_cases h4 : 16777215 < bsize o
-        · simp only [h4, if_true]; rfl
+        · simp only [h4, ite_true]; rfl
         · simp only [h4]
           by_cases h5 : 262143 < bsize o
-          · simp only [h5, if_true]; rfl
+          · simp only [h5, ite_true]; rfl
           · simp only [h5]; exact g40_map _ _ _ _ _
   · simp only [h1]; rfl
 
 theorem m_map (x : List UInt8) : (m x).map UInt64.toUInt8 = mLean x := by
   unfold m mLean
   by_cases e : (C.l10 x == 1) = true
-  · simp only [e, if_true]; unfold g41 C.g41; exact g42_map _ _ _
-  · simp only [e, Bool.false_eq_true, if_false]; rfl
+  · simp only [e, ite_true]; unfold g41 C.g41; exact g42_map _ _ _
+  · simp only [e, Bool.false_eq_true, ite_false]; rfl
 
 end Cert.Sh

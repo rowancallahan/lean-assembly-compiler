@@ -294,9 +294,9 @@ theorem nInv (B : List (Nat × Nat)) (R : List Nat) (pc : Nat) : nUn B (nOff B R
   split
   · rename_i h
     unfold nUn
-    rw [if_pos h.2.1, h.2.2]; rfl
+    rw [ite_eq_left h.2.1, h.2.2]; rfl
   · unfold nUn
-    split <;> (rw [if_neg (by omega)]; omega)
+    split <;> (rw [ite_eq_right (by omega)]; omega)
 
 /-- the dead flags at the atom starts, from J pc `q` -/
 def dl : List NAt → Nat → List (Nat × NAt)

@@ -65,7 +65,7 @@ theorem tl_same : ∀ f, (∀ cx ts nx r r', pExpr f cx false ts nx = some r →
           simp only [hu] at h'
           split at h
           · rename_i hc
-            simp only [hc, if_true] at h'
+            simp only [hc, ite_true] at h'
             obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.mp h
             obtain ⟨⟨b', tb', r3', nx2'⟩, hb', h'⟩ := Option.bind_eq_some_iff.mp h'
             rw [hb] at hb'; cases hb'
@@ -134,7 +134,7 @@ theorem tl_same : ∀ f, (∀ cx ts nx r r', pExpr f cx false ts nx = some r →
             · rename_i sn sps hs
               rw [hs] at h'; simp only at h h'
               split at h
-              · rename_i heq; simp only [heq, if_true, Bool.false_eq_true, if_false] at h h'
+              · rename_i heq; simp only [heq, ite_true, Bool.false_eq_true, ite_false] at h h'
                 split at h
                 · rename_i fn r1
                   simp only at h'
@@ -147,7 +147,7 @@ theorem tl_same : ∀ f, (∀ cx ts nx r r', pExpr f cx false ts nx = some r →
                     split at h' <;> simp at h'; subst h'; rfl
                   · simp at h
                 · simp at h
-              · rename_i heq; simp only [heq, Bool.false_eq_true, if_false] at h h'
+              · rename_i heq; simp only [heq, Bool.false_eq_true, ite_false] at h h'
                 rw [h] at h'; cases h'; rfl
             · rename_i hs; rw [hs] at h'; rw [h] at h'; cases h'; rfl
     · intro cx ts nx r r' h h'
@@ -497,7 +497,7 @@ theorem tl_up_ex : ∀ f,
                 obtain ⟨⟨e', te', r7', nx4'⟩, hel', e7, R7⟩ := iE _ _ _ _ hel hsp.2
                 obtain ⟨z', hz', Rz⟩ := join_R R5 R7 hty
                 refine ⟨(.ite (if c = 23 then 1 else 2) a b t' e', z', r7', nx4'), ?_, e7, Rz⟩
-                rw [ha]; simp only [Option.bind_some, hu, hc, if_true]
+                rw [ha]; simp only [Option.bind_some, hu, hc, ite_true]
                 rw [hb]; simp only [Option.bind_some, hu2]
                 rw [ht']; simp only [Option.bind_some]
                 rw [hel']; simp only [Option.bind_some, hz']; rfl

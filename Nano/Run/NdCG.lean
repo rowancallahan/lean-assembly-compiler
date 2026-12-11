@@ -405,7 +405,7 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
   unfold primT
   rcases (show pn = 1 ∨ pn = 2 ∨ pn = 3 ∨ pn = 4 ∨ pn = 5 ∨ pn = 6 ∨ pn = 7 ∨ pn = 8 ∨ pn = 9 by omega) with
     e | e | e | e | e | e | e | e | e <;> subst e <;> simp only [Nat.reduceEqDiff, or_self, or_false, false_or,
-      if_true, if_false]
+      ite_true, ite_false]
   · exact g32_len o _ hl
   · exact g32_rd o _
   · exact g32_len3 o _ hl
@@ -429,14 +429,14 @@ theorem g60_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (b : Bool) 
   rw [g32_prim S pn h1 h9 o ho]
   cases b
   · simp [g60]
-  · simp only [if_true]; rw [g60_rest]; simp
+  · simp only [ite_true]; rw [g60_rest]; simp
 
 /-- the visit's push of t5 is `pushA 1 h 30` -/
 theorem rpre_push (b : Bool) (h : Nat) (hh : h < 2 ^ 32) :
     rpre (if b then 1 else 0) h = if b then (pushA 1 h 30).map encG else [] := by
   cases b
   · simp [rpre]
-  · simp only [rpre, if_true]
+  · simp only [rpre, ite_true]
     exact em_of (B := 2 ^ 32) (t := fun q => pushA 1 q 30) (fun o ho => g22_exact o 30 (by decide) ho) hh
 
 /-! ## the matching theorem -/

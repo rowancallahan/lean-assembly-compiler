@@ -38,7 +38,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         else bset g 0 0) := by rw [E]; simp [v96, v126, c30, b01]
     rw [ev] at hs ⊢
     by_cases c31 : bget g (d11 + bget g 3 + 1) = 31
-    · rw [if_pos c31] at hs ⊢
+    · rw [ite_eq_left c31] at hs ⊢
       obtain ⟨rest1, et1, tr1⟩ := tok_kw r3 rT rts c30 (by decide) (by decide) (by decide)
       obtain ⟨rest, et, tr⟩ := tok_kw (t := 31) tr1 rT rts (by rw [← UInt64.add_assoc]; exact c31) (by decide) (by decide) (by decide)
       subst et
@@ -47,7 +47,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 0 9 5 0 (some .ls) false 3 ShapeCode.ls (by decide) (by decide) (by decide) (by decide) hs
       rw [mkNode_leaf] at hm; cases hm
       exact ⟨[], _, by simp [stepF, et1], R3⟩
-    · rw [if_neg c31] at hs; exact absurd (stat0 _ (by omega)) hs
+    · rw [ite_eq_right c31] at hs; exact absurd (stat0 _ (by omega)) hs
   by_cases c14 : bget g (d11 + bget g 3) = 14
   · obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
     have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
@@ -68,7 +68,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
     cases hf : findD st.defs (nm.map UInt64.toNat) with
     | none =>
       rw [hf] at hval
-      rw [if_pos (by simpa using hval)] at hs
+      rw [ite_eq_left (by simpa using hval)] at hs
       exact (dead hs).elim
     | some j =>
       rw [hf] at hval
@@ -80,7 +80,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       have hj1 : bget g1 22 - 1 = j.toUInt64 := by
         rw [hval]; apply UInt64.toNat_inj.mp
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; simp; omega
-      rw [if_neg hne, hj1] at hs ⊢
+      rw [ite_eq_right hne, hj1] at hs ⊢
       obtain ⟨_, _, _, rres, _, rcnt, _, _⟩ := (rD.2.2.2.1 j jlt).1
       have c6 := defCell j j512 6 (by decide)
       have c3 := defCell j j512 3 (by decide)
@@ -90,7 +90,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         s22.2 _ (by rw [c3]; simp; omega) (by rw [c3]; simp; omega)
       rw [e6, e3] at hs ⊢
       by_cases hp0 : bget g (d7 + 8 * j.toUInt64 + 6) = 0
-      · rw [if_pos hp0] at hs ⊢
+      · rw [ite_eq_left hp0] at hs ⊢
         have hpl : (st.defs[j]'jlt).params.length = 0 := by rw [← rcnt, hp0]; rfl
         have e7 : bget g1 7 = bget g 7 := s22.2 7 (by decide) (by decide)
         have hseq : NameSeq g1 (bget g 3 + 1) nm :=
@@ -110,9 +110,9 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 0 8 j 0 (st.defs[j]'jlt).res false _ (rres.frame es) (by decide) (by omega)
           (by decide) (by decide) hs
         refine ⟨[], st', ?_, R3⟩
-        simp only [stepF, et, hf, List.getElem?_eq_getElem jlt, hpl, if_true]
+        simp only [stepF, et, hf, List.getElem?_eq_getElem jlt, hpl, ite_true]
         rw [hm]; rfl
-      · rw [if_neg hp0] at hs; exact (dead hs).elim
+      · rw [ite_eq_right hp0] at hs; exact (dead hs).elim
   by_cases c43 : bget g (d11 + bget g 3) = 43
   · have ev : step h = v5 (bset (bset g 31 5) 3 (bget g 3 + 1)) (9 : Nat).toUInt64 (5 : Nat).toUInt64 (0 : Nat).toUInt64 2 (b01 false)
         (0 : Nat).toUInt64 := by rw [E]; simp [v96, v126, v0, c43, b01, bb31 g hl31]

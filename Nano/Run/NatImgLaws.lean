@@ -192,11 +192,11 @@ theorem walk0_nil {t V e : Nat} (h : walk0 t V e 4 0 = []) :
 theorem liL_pos (t : Nat) {V : Nat} (hV : V < 2 ^ 64) : 1 ≤ (liL t V).length := by
   unfold liL
   by_cases h1 : V < 65536
-  · rw [if_pos h1]; simp
-  · rw [if_neg h1]
+  · rw [ite_eq_left h1]; simp
+  · rw [ite_eq_right h1]
     by_cases h2 : 2 ^ 64 - 1 - V < 65536
-    · rw [if_pos h2]; simp
-    · rw [if_neg h2]
+    · rw [ite_eq_left h2]; simp
+    · rw [ite_eq_right h2]
       split
       · cases hl : walk0 t V 65535 4 0 with
         | nil =>
@@ -281,7 +281,7 @@ theorem vis_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hs : (wordsOf tl).len
   unfold nOff
   split
   · omega
-  · rw [if_pos (by omega)]; omega
+  · rw [ite_eq_left (by omega)]; omega
 
 /-- the byte offset of a return point (a link value) -/
 theorem ret_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hr : p ∈ rets tl 0) (hs : (wordsOf tl).length < 2 ^ 18) :
@@ -290,7 +290,7 @@ theorem ret_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hr : p ∈ rets tl 0)
   have hle := vis_le h
   show nOff (bnd tl 0 0) (rets tl 0) p = _
   unfold nOff
-  rw [if_pos]
+  rw [ite_eq_left]
   refine ⟨hr, by omega, ?_⟩
   cases hf : (bnd tl 0 0).find? (fun y => 4 * y.2 == 4 * widx (bnd tl 0 0) p) with
   | none => exact absurd (by simp) (List.find?_eq_none.1 hf _ hm)

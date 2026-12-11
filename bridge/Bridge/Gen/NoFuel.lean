@@ -416,8 +416,8 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     · exact OK_bv (findB_ne hsh hfi)
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
       by_cases hqi : (q == .inp) = true
-      · rw [if_pos hqi] at hq; exact inpX_OK hq hg'
-      · rw [if_neg hqi] at hq; cases hq; exact hxe
+      · rw [ite_eq_left hqi] at hq; exact inpX_OK hq hg'
+      · rw [ite_eq_right hqi] at hq; cases hq; exact hxe
   contp := by
     intro bs exp cs fi xs _ _ hfi _ _ na j hg
     have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by

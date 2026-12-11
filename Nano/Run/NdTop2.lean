@@ -15,7 +15,7 @@ def dD (ds : List DefA) (k : Nat) : List (UInt64 × UInt64) :=
 theorem dD_succ (ds : List DefA) (k : Nat) (hk : k < ds.length) :
     dD ds (k + 1) = dD ds k ++ [((dA ds k).npw.toUInt64, (dA ds k).nres.toUInt64)] := by
   simp only [dD, dA]
-  rw [List.take_succ, List.map_append]
+  rw [List.take_add_one, List.map_append]
   rw [List.getElem?_eq_getElem hk]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
 
 theorem Sk.cast' {X : Buf} {i a b : Nat} (h : Sk X i a) (e : a = b) : Sk X i b := e ▸ h

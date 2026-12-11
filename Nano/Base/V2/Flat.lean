@@ -114,7 +114,7 @@ theorem loop_head {c : Cfg} {C : List I} {om cp pos hd ex : Nat} {test dec : Lis
   · unfold pstep; simp only [hJ, jt_toff]
   · have hc : BOp.eval .bne (s1.get 5) (s1.get 0) = true := by
       simp only [BOp.eval, get0, bne_iff_ne, ne_eq]; exact h0
-    unfold pstep; simp only [hB, hc, if_true]; congr 2
+    unfold pstep; simp only [hB, hc, ite_true]; congr 2
 
 /-! ## bytes of a word (used by the Sail layer) -/
 

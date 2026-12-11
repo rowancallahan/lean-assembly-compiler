@@ -324,7 +324,7 @@ theorem pro_oom_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C
   have z31 : (s2.x 31).toNat = (s.x 31).toNat - 16 := by rw [← hs2]; simp [upd_same, y31]; omega
   have z30 : s2.x 30 = s.x 30 := by rw [← hs2]; simp [upd, y30]
   have zm : ∀ a, a ≠ (s.x 31).toNat - 8 → a ≠ (s.x 31).toNat - 16 → s2.m a = s.m a := by
-    intro a h1 h2; rw [← hs2]; simp only [upd, y31]; rw [if_neg (by omega)]; exact ym a h1
+    intro a h1 h2; rw [← hs2]; simp only [upd, y31]; rw [ite_eq_right (by omega)]; exact ym a h1
   have zx : ∀ i, i ≠ 31 → s2.x i = s.x i := by intro i hi; rw [← hs2]; simp [upd, hi, yx]
   have zb : s2.b = s.b := by rw [← hs2]; simp [yb]
   have b0 := A3.at 0 (by simp); have b1 := A3.at 1 (by simp); have b2 := A3.at 2 (by simp); have b3 := A3.at 3 (by simp)
@@ -351,7 +351,7 @@ theorem pro_oom_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl
     · simp [CallProbe.run] at hc; subst hc; simp [SafeX, b0]; have := (s2.x 31).toNat_lt; omega
     · simp [CallProbe.run, CallProbe.step, b0, CallProbe.wr, e0] at hc; subst hc; simp [SafeX, b1]
-      simp only [upd, show (31:Nat) ≠ 8 by decide, if_false]; rw [z31]; omega
+      simp only [upd, show (31:Nat) ≠ 8 by decide, ite_false]; rw [z31]; omega
     · simp [CallProbe.run, CallProbe.step, b0, b1, CallProbe.wr, e0, e3] at hc; subst hc; simp [SafeX, b2]
     · rw [run3] at hc; simp at hc; subst hc; simp [SafeX, b3']; omega)
   refine ⟨s4, r1.trans (r2.trans ss), ?_, ?_, ?_, ?_, fun a ha => zm a (by omega) (by omega)⟩
@@ -416,7 +416,7 @@ theorem defCapK {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : 
       have hS1 : Sb env1 (s1.x 31).toNat H = .error .room := by
         rw [h31, ← hS]; apply hB.stable; intro k hk
         have hkp := hR k hk
-        simp only [env1, argEnv, hkp, if_true]
+        simp only [env1, argEnv, hkp, ite_true]
         rw [slotAddr_param hkp, m1 _ (by omega) (by omega), ← ha k hkp]; congr 1; omega
       obtain ⟨s2, r2, I2, z2⟩ := hB.cap s1 env1 H I1 z1 F1 O1 R1 L1 A0 hS1
       exact ⟨s2, (hr1).trans r2, I2, z2⟩

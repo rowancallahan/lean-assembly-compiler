@@ -42,9 +42,9 @@ theorem v10_scan (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64
         rw [v10]; simp only [hne]
         by_cases a1 : bget g (d7 + 8192 + 3 * j.toUInt64) = x
         · have a2 : ¬ bget g (d7 + 8192 + 3 * j.toUInt64 + 1) = y := fun q => hm ⟨a1, q⟩
-          simp only [a1, a2, beq_self_eq_true, if_true, if_false, beq_iff_eq, Bool.false_eq_true]
+          simp only [a1, a2, beq_self_eq_true, ite_true, ite_false, beq_iff_eq, Bool.false_eq_true]
           rw [e1]
-        · simp only [a1, if_false, beq_iff_eq, Bool.false_eq_true]
+        · simp only [a1, ite_false, beq_iff_eq, Bool.false_eq_true]
           rw [e1]
       rcases ih N' (j + 1) (by omega) (by omega) with ⟨i, h1, h2, h3, h4, h5⟩ | ⟨h1, h2⟩
       · refine Or.inl ⟨i, by omega, h2, h3, fun i' a b => ?_, by rw [step, h5]⟩

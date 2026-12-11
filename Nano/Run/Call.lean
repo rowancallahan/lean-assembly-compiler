@@ -83,8 +83,8 @@ when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all-ones into
 theorem guard_div (a b : UInt64) : aluf 1 (aluf 9 a b) (aluf 7 (aluf 9 b b) (aluf 9 b b)) = a / b := by
   simp only [aluf, OpTab.row]
   by_cases h : b = 0
-  · subst h; rw [if_pos rfl, if_pos rfl, UInt64.div_zero]; decide
-  · rw [if_neg h, if_neg h]
+  · subst h; rw [ite_eq_left rfl, ite_eq_left rfl, UInt64.div_zero]; decide
+  · rw [ite_eq_right h, ite_eq_right h]
     have e : b / b = 1 := by
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_div]
       have : b.toNat ≠ 0 := fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))

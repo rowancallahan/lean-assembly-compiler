@@ -183,7 +183,7 @@ theorem g25_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ 
         rw [g24_off p s hp (by omega)]; simp [encG]
       have hL : (o ++ [encG (.ld 5 8 (offOf p s))]).length < 2 ^ 32 := by simp; omega
       have hpush := g22_exact (o ++ [encG (.ld 5 8 (offOf p s))]) 5 (by decide) hL
-      simp only [g25, hne, if_false, Bool.false_eq_true]
+      simp only [g25, hne, ite_false, Bool.false_eq_true]
       rw [e1, e2, g21_eq]
       simp only [bpush, hv]
       have e5 : (5 : UInt64) = (5 : Nat).toUInt64 := rfl

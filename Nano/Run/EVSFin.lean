@@ -202,8 +202,8 @@ theorem fin1_rd {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 : 
       (if (s1.m (s1.x 31).toNat).toNat < c29.toNat then inp (s1.m (s1.x 31).toNat).toNat else 0) := by
     rw [h29, h28]
     by_cases hi : (s1.m (s1.x 31).toNat).toNat < c29.toNat
-    · simp only [hi, if_true]; rw [hin _ hi]
-    · simp only [hi, if_false]
+    · simp only [hi, ite_true]; rw [hin _ hi]
+    · simp only [hi, ite_false]
   rw [ev] at hk
   refine ⟨_, hk, ?_, ?_, ?_, A1, ?_, ?_⟩
   · simp [upd_ne]
@@ -262,45 +262,45 @@ theorem fin2_bget {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 
       (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * (s2.m (s2.x 31).toNat).toNat < 2 ^ 63 := by
     intro hg; rw [hbuf] at hg
     by_cases hi : (s2.m (s2.x 31).toNat).toNat < len.toNat
-    · simp only [hi, if_true] at hF
+    · simp only [hi, ite_true] at hF
       by_cases hc : (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * (s2.m (s2.x 31).toNat).toNat < 2 ^ 62
       · omega
-      · simp only [hc, if_false] at hF; exact absurd hF (by simp)
+      · simp only [hc, ite_false] at hF; exact absurd hF (by simp)
     · omega
   have h31 : hb ≤ (s2.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
   have wel : (s2.m (s2.x 31).toNat).toNat < (s2.m (s2.m ((s2.x 31).toNat + 8)).toNat).toNat →
       wok KL ((s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * (s2.m (s2.x 31).toNat).toNat) := by
     intro hg; rw [hbuf] at hg
-    simp only [hg, if_true] at hF
+    simp only [hg, ite_true] at hF
     by_cases hc : (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * (s2.m (s2.x 31).toNat).toNat < 2 ^ 62
-    · simp only [hc, if_true, Option.map_eq_some_iff] at hF
+    · simp only [hc, ite_true, Option.map_eq_some_iff] at hF
       obtain ⟨w, hw, _⟩ := hF
       exact hread_wok hR K2 A2 hw
-    · simp only [hc, if_false] at hF; exact absurd hF (by simp)
+    · simp only [hc, ite_false] at hF; exact absurd hF (by simp)
   obtain ⟨s3, hk, hm, hx, hxr⟩ := bget_srun (K := KL) s2 hC z2 hl key (by simpa using K2.wok h31 (i := 0) (by omega))
     (K2.wok h31 (i := 1) (by omega)) (hread_wok hR K2 A2 hlen) wel
   have lt64 := (s2.x 31).toNat_lt
   have hv : s3.m ((s2.x 31).toNat + 8) = v := by
     rw [hm, upd_same]
     by_cases hi : (s2.m (s2.x 31).toNat).toNat < len.toNat
-    · simp only [hi, if_true] at hF
+    · simp only [hi, ite_true] at hF
       by_cases hc : (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * (s2.m (s2.x 31).toNat).toNat < 2 ^ 62
-      · simp only [hc, if_true, Option.map_eq_some_iff] at hF
+      · simp only [hc, ite_true, Option.map_eq_some_iff] at hF
         obtain ⟨w, hw, hwv⟩ := hF
         simp only [Prod.mk.injEq] at hwv
-        rw [hbuf, if_pos hi, hread_mem hR hw]; exact hwv.1
-      · simp only [hc, if_false] at hF; exact absurd hF (by simp)
-    · simp only [hi, if_false, Option.some.injEq, Prod.mk.injEq] at hF
-      rw [hbuf, if_neg hi]; exact hF.1
+        rw [hbuf, ite_eq_left hi, hread_mem hR hw]; exact hwv.1
+      · simp only [hc, ite_false] at hF; exact absurd hF (by simp)
+    · simp only [hi, ite_false, Option.some.injEq, Prod.mk.injEq] at hF
+      rw [hbuf, ite_eq_right hi]; exact hF.1
   have hH : H3 = H2 := by
     by_cases hi : (s2.m (s2.x 31).toNat).toNat < len.toNat
-    · simp only [hi, if_true] at hF
+    · simp only [hi, ite_true] at hF
       by_cases hc : (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * (s2.m (s2.x 31).toNat).toNat < 2 ^ 62
-      · simp only [hc, if_true, Option.map_eq_some_iff] at hF
+      · simp only [hc, ite_true, Option.map_eq_some_iff] at hF
         obtain ⟨w, hw, hwv⟩ := hF
         simp only [Prod.mk.injEq] at hwv; exact hwv.2.symm
-      · simp only [hc, if_false] at hF; exact absurd hF (by simp)
-    · simp only [hi, if_false, Option.some.injEq, Prod.mk.injEq] at hF; exact hF.2.symm
+      · simp only [hc, ite_false] at hF; exact absurd hF (by simp)
+    · simp only [hi, ite_false, Option.some.injEq, Prod.mk.injEq] at hF; exact hF.2.symm
   subst hH
   have x31 : (s3.x 31).toNat = (s2.x 31).toNat + 8 := by rw [hx]; simp only [UInt64.toNat_ofNat']; omega
   refine ⟨s3, hk, x31, hv, ?_, A2, ?_, ?_⟩
@@ -319,7 +319,7 @@ theorem fin2_bpush {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0
   have mc := hread_mem hR hrc
   dsimp only at hF
   by_cases hg : len.toNat < cap.toNat ∧ (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * len.toNat < 2 ^ 62
-  · simp only [hg, and_self, if_true, Option.some.injEq, Prod.mk.injEq] at hF
+  · simp only [hg, and_self, ite_true, Option.some.injEq, Prod.mk.injEq] at hF
     obtain ⟨hv, hH⟩ := hF
     subst hH
     have h31 : hb ≤ (s2.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
@@ -346,13 +346,13 @@ theorem fin2_bpush {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0
       rw [hm]
       by_cases ha : a = buf.toNat
       · subst ha
-        simp only [if_true, Option.some.injEq] at hw
+        simp only [ite_true, Option.some.injEq] at hw
         rw [← hw, upd_same]
       · by_cases hac : a = c
         · subst hac
-          simp only [ha, if_false, if_true, Option.some.injEq] at hw
+          simp only [ha, ite_false, ite_true, Option.some.injEq] at hw
           rw [← hw, upd_other _ _ (Ne.symm hne), upd_same]
-        · simp only [ha, hac, if_false] at hw
+        · simp only [ha, hac, ite_false] at hw
           rw [upd_other _ _ ha, upd_other _ _ hac]; exact hR.cells a w h1 h2 hw
     · intro a w hw
       simp only [] at hw
@@ -360,11 +360,11 @@ theorem fin2_bpush {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0
       · omega
       · by_cases hac : a = c
         · omega
-        · simp only [ha, hac, if_false] at hw; exact A2 a w hw
+        · simp only [ha, hac, ite_false] at hw; exact A2 a w hw
     · intro r h5 h6 h7 h14 h15 h31; exact hxr r h5 h6 h7 h14 h15 h31
     · intro a ha hn; have hn' : ¬(hb ≤ a ∧ a < H2.top) := hn
       rw [hm]; rw [upd_other _ _ (by omega), upd_other _ _ (by omega)]
-  · simp only [hg, if_false] at hF; exact absurd hF (by simp)
+  · simp only [hg, ite_false] at hF; exact absurd hF (by simp)
 
 theorem fin3_bset {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 : Nat} (hC : At C q bsetT) :
     Fin3S KL C q 9 Inv hb E0 (bsetF hb) := by
@@ -380,10 +380,10 @@ theorem fin3_bset {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 
       ¬ (s3.m ((s3.x 31).toNat + 8)).toNat < len.toNat := by
     by_cases hi : (s3.m ((s3.x 31).toNat + 8)).toNat < len.toNat
     · left
-      simp only [hi, if_true] at hF
+      simp only [hi, ite_true] at hF
       by_cases hc : (s3.m ((s3.x 31).toNat + 16)).toNat + 16 + 8 * (s3.m ((s3.x 31).toNat + 8)).toNat < 2 ^ 62
       · exact hc
-      · simp only [hc, if_false] at hF; exact absurd hF (by simp)
+      · simp only [hc, ite_false] at hF; exact absurd hF (by simp)
     · right; exact hi
   have h31 : hb ≤ (s3.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
   have hal := bufInfo_al hbi
@@ -405,11 +405,11 @@ theorem fin3_bset {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 
       rcases hB with h | h
       · exact h
       · exact absurd hi h
-    simp only [hi, hc, if_true, Option.some.injEq, Prod.mk.injEq] at hF
+    simp only [hi, hc, ite_true, Option.some.injEq, Prod.mk.injEq] at hF
     obtain ⟨hv, hH⟩ := hF
     subst hH
     have hcT : buf.toNat + 16 + 8 * idx.toNat + 8 ≤ H3.top := by omega
-    rw [if_pos hi] at hm
+    rw [ite_eq_left hi] at hm
     refine ⟨s4, hk, x31, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hm, upd_other _ _ (by omega), hbuf, hv]
     · refine ⟨hR.hb16, hR.hbTop, (by show H3.top ≤ (s4.x 31).toNat; omega), hR.top8, by rw [e30]; exact hR.t5, ?_⟩
@@ -417,22 +417,22 @@ theorem fin3_bset {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 
       rw [hm]
       by_cases hac : a = buf.toNat + 16 + 8 * idx.toNat
       · subst hac
-        simp only [if_true, Option.some.injEq] at hy
+        simp only [ite_true, Option.some.injEq] at hy
         rw [← hy, upd_same]
-      · simp only [hac, if_false] at hy
+      · simp only [hac, ite_false] at hy
         rw [upd_other _ _ hac]; exact hR.cells a y h1 h2 hy
     · intro a y hy
       simp only [] at hy
       by_cases hac : a = buf.toNat + 16 + 8 * idx.toNat
       · omega
-      · simp only [hac, if_false] at hy; exact A3 a y hy
+      · simp only [hac, ite_false] at hy; exact A3 a y hy
     · intro r h5 h6 h7 h14 h15 h31; exact hxr r h5 h6 h7 h14 h31
     · intro a ha hn; have hn' : ¬(hb ≤ a ∧ a < H3.top) := hn
       rw [hm, upd_other _ _ (by omega)]
-  · simp only [hi, if_false, Option.some.injEq, Prod.mk.injEq] at hF
+  · simp only [hi, ite_false, Option.some.injEq, Prod.mk.injEq] at hF
     obtain ⟨hv, hH⟩ := hF
     subst hH
-    rw [if_neg hi] at hm
+    rw [ite_eq_right hi] at hm
     refine ⟨s4, hk, x31, ?_, ?_, A3, ?_, ?_⟩
     · rw [hm, hbuf, hv]
     · refine ⟨hR.hb16, hR.hbTop, (by show H3.top ≤ (s4.x 31).toNat; omega), hR.top8, by rw [e30]; exact hR.t5, ?_⟩
@@ -451,7 +451,7 @@ theorem bnew_EVH {KL : LayW} {C : List J} {pc tgt κ p nl hb E0 : Nat} {Inv : St
     obtain ⟨hb16, hb1, htop, hal, hx30, hcells⟩ := hR
     simp only [bnewS] at hS
     by_cases hg : H.top + 8 * (κ + 2) + 8 ≤ (s.x 31).toNat ∧ (s.x 31).toNat < 2 ^ 62 ∧ κ < 2 ^ 40
-    · simp only [hg, and_self, if_true, Option.some.injEq, Prod.mk.injEq] at hS
+    · simp only [hg, and_self, ite_true, Option.some.injEq, Prod.mk.injEq] at hS
       obtain ⟨hv, hH⟩ := hS
       subst hH
       obtain ⟨hr, hsp, hk⟩ := hg
@@ -489,16 +489,16 @@ theorem bnew_EVH {KL : LayW} {C : List J} {pc tgt κ p nl hb E0 : Nat} {Inv : St
           rw [hm]
           have h2' : a < H.top + 8 * (κ + 2) := h2
           by_cases ha : a = H.top
-          · subst ha; simp only [if_true, Option.some.injEq] at hw
+          · subst ha; simp only [ite_true, Option.some.injEq] at hw
             rw [← hw, upd_other _ _ (by omega), upd_other _ _ (by omega), upd_same]
           · by_cases hb8 : a = H.top + 8
-            · subst hb8; simp only [ha, if_false, if_true, Option.some.injEq] at hw
+            · subst hb8; simp only [ha, ite_false, ite_true, Option.some.injEq] at hw
               rw [← hw, upd_other _ _ (by omega), upd_same]
             · by_cases hlt : a < H.top
-              · simp only [ha, hb8, hlt, if_false, if_true] at hw
+              · simp only [ha, hb8, hlt, ite_false, ite_true] at hw
                 rw [upd_other _ _ (by omega), upd_other _ _ (by omega), upd_other _ _ (by omega)]
                 exact hcells a w h1 hlt hw
-              · simp only [ha, hb8, hlt, if_false] at hw; exact absurd hw (by simp)
+              · simp only [ha, hb8, hlt, ite_false] at hw; exact absurd hw (by simp)
       · intro a w hw
         simp only [] at hw
         by_cases ha : a = H.top
@@ -506,11 +506,11 @@ theorem bnew_EVH {KL : LayW} {C : List J} {pc tgt κ p nl hb E0 : Nat} {Inv : St
         · by_cases hb8 : a = H.top + 8
           · omega
           · by_cases hlt : a < H.top
-            · simp only [ha, hb8, hlt, if_false, if_true] at hw; exact A0 a w hw
-            · simp only [ha, hb8, hlt, if_false] at hw; exact absurd hw (by simp)
+            · simp only [ha, hb8, hlt, ite_false, ite_true] at hw; exact A0 a w hw
+            · simp only [ha, hb8, hlt, ite_false] at hw; exact absurd hw (by simp)
       · intro a ha _
         rw [hm, upd_other _ _ (by omega), upd_other _ _ (by omega), upd_other _ _ (by omega)]
-    · simp only [hg, if_false] at hS; exact absurd hS (by simp)
+    · simp only [hg, ite_false] at hS; exact absurd hS (by simp)
 
 
 /-- BNEW κ -/

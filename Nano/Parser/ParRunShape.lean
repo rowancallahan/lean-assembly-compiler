@@ -80,12 +80,12 @@ theorem stepS_stkinv {c d : List Frame × St} (hs : stepS c = some d) (hi : StkI
     obtain ⟨hp, ha⟩ := stepF_shape h1
     obtain ⟨hok, hacc⟩ := hi
     rcases stackOK_cons hok with ⟨rfl, hD⟩ | ⟨hne, hD, hr⟩
-    · simp only [PushOK, hD, if_true] at hp
+    · simp only [PushOK, hD, ite_true] at hp
       refine ⟨by simpa using hp, fun e => ?_⟩
       rcases ha e with e2 | ⟨rfl, rfl⟩
       · exact absurd (hacc e2) (by simp)
       · rfl
-    · simp only [PushOK, hD, Bool.false_eq_true, if_false] at hp
+    · simp only [PushOK, hD, Bool.false_eq_true, ite_false] at hp
       refine ⟨stackOK_append hp hr hne, fun e => ?_⟩
       rcases ha e with e2 | ⟨rfl, rfl⟩
       · exact absurd (hacc e2) (by simp)

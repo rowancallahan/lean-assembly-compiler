@@ -108,7 +108,7 @@ theorem fin_keep {Kk : List Nat} {ds : Option (List Nat)} {F F2 : List Bool} {es
     · simp at h
   cases ds with
   | none =>
-    simp only [OwnSpec.fin, if_true, Option.bind_eq_some_iff] at h
+    simp only [OwnSpec.fin, ite_true, Option.bind_eq_some_iff] at h
     obtain ⟨F3, h3, h⟩ := h; exact key F3 h3 h
   | some l =>
     simp only [OwnSpec.fin, Option.bind_eq_some_iff] at h

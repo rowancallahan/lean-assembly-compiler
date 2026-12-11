@@ -109,7 +109,7 @@ theorem entry_eq (ts : Buf) : entryHeap ts = ((entryBase ts).set 7 (bsize ts)).s
 theorem base_lo (ts : Buf) (i : Nat) (hi : i < 185408) : (entryBase ts).getD i 0 = 0 := by
   unfold entryBase
   rw [List.append_assoc, List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [List.length_replicate]; exact hi),
-    List.getElem?_replicate, if_pos hi]
+    List.getElem?_replicate, ite_eq_left hi]
   rfl
 
 theorem base_tok (ts : Buf) (i : Nat) : (entryBase ts).getD (185408 + i) 0 = (ts ++ [0, 2]).getD i 0 := by
@@ -131,7 +131,7 @@ theorem entry_cells (ts : Buf) : (v1 (entryHeap ts) 60 0 0).length = 185410 + ts
   rw [e]
   have h5 : bget (bset (bset B 7 (bsize ts)) 0 1) 5 = 0 := by
     rw [bget_bset, bget_bset]; simpa using b5
-  simp only [v1, h5, show (0 : UInt64) < d12 from by decide, if_true]
+  simp only [v1, h5, show (0 : UInt64) < d12 from by decide, ite_true]
   refine ⟨by simp only [length_bset]; omega, fun i => ?_⟩
   simp only [bget_bset, length_bset, hl, d1]
   have c5 : i.toNat = 5 → bget B i = 0 := fun h => by rw [show i = 5 from UInt64.toNat_inj.mp h]; exact b5
@@ -146,14 +146,14 @@ theorem entry_cells (ts : Buf) : (v1 (entryHeap ts) 60 0 0).length = 185410 + ts
 
 theorem init_lo (ts : Buf) (i : UInt64) (h1 : i.toNat < 185408) (h0 : i.toNat ≠ 0) (h5 : i.toNat ≠ 5) (h7 : i.toNat ≠ 7)
     (h64 : i.toNat ≠ 64) : bget (v1 (entryHeap ts) 60 0 0) i = 0 := by
-  rw [(entry_cells ts).2]; simp only [h0, h5, h7, h64, false_or, if_false]; exact base_lo ts _ h1
+  rw [(entry_cells ts).2]; simp only [h0, h5, h7, h64, false_or, ite_false]; exact base_lo ts _ h1
 
 theorem init_tok (ts : Buf) (hts : ts.length < 2 ^ 24) (i : Nat) (hi : i < ts.length + 2) :
     bget (v1 (entryHeap ts) 60 0 0) (d11 + i.toUInt64) = (ts ++ [0, 2]).getD i 0 := by
   have e : (d11 + i.toUInt64).toNat = 185408 + i := by rw [d11a _ (by simp; omega)]; simp; omega
   rw [(entry_cells ts).2, e]
   simp only [show ¬(185408 + i = 0 ∨ 185408 + i = 5) by omega, show 185408 + i ≠ 7 by omega, show 185408 + i ≠ 64 by omega,
-    if_false]
+    ite_false]
   simp only [bget, e]; exact base_tok ts i
 
 theorem rowZero_init (ts : Buf) (j : Nat) (hj : j < 512) : RowZero (v1 (entryHeap ts) 60 0 0) j := by
@@ -197,7 +197,7 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
     refine ⟨c 12 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init],
       by rw [c 27 (by decide) (by decide) (by decide) (by decide) (by decide)]; decide, fun j hj => by simp [ParRun.init] at hj, ?_,
       fun j _ hj => row0 j hj, ?_, ?_, ?_⟩
-    · simp only [inDefF, List.all_cons, List.all_nil, Frame.isDefs, Bool.not_true, Bool.false_and, Bool.false_eq_true, if_false]
+    · simp only [inDefF, List.all_cons, List.all_nil, Frame.isDefs, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false]
       exact fun _ => row0 0 (by decide)
     · intro i _ hi
       apply z

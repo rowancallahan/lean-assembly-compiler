@@ -40,7 +40,7 @@ theorem h_tyCross {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ty
     rw [E]; simp [v96, v129, k41]
   rw [ev] at hs ⊢
   by_cases hc : bget g (d11 + bget g 3) = 16
-  · rw [if_pos hc] at hs ⊢
+  · rw [ite_eq_left hc] at hs ⊢
     obtain ⟨rest, et, tr⟩ := tok_kw r3 rT rts hc (by decide) (by decide) (by decide)
     obtain ⟨l, hl'⟩ := Option.isSome_iff_exists.mp hty
     have R2 := rep_cursor R1 (bget g 3 + 1) tr
@@ -50,7 +50,7 @@ theorem h_tyCross {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ty
     have R4 := rep_push .tyAtom 0 0 R3 rfl trivial hs
     refine ⟨[.tyAtom, .tyPair l], { st with toks := rest }, ?_, R4⟩
     simp [stepF, et, hl']
-  · rw [if_neg hc]
+  · rw [ite_eq_right hc]
     refine ⟨[], st, ?_, R1⟩
     simp only [stepF]
     split
@@ -143,12 +143,12 @@ theorem h_tyAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.tyA
       rw [E]; simp [v96, v128, v94, c37, bb31 g hl31, k1, g3, gn]
     rw [ev] at hs ⊢
     by_cases c38 : bget g (d11 + bget g 3 + 1) = 38
-    · rw [if_pos c38] at hs ⊢
+    · rw [ite_eq_left c38] at hs ⊢
       obtain ⟨rest1, et1, tr1⟩ := tok_kw r3 rT rts c37 (by decide) (by decide) (by decide)
       obtain ⟨rest, et, tr⟩ := tok_kw (t := 38) tr1 rT rts (by rw [← UInt64.add_assoc]; exact c38) (by decide) (by decide) (by decide)
       subst et
       exact ⟨[.tyCross], _, by simp [stepF, et1], ty_leaf R1 3 .ls .ls 3 _ tr hs⟩
-    · rw [if_neg c38] at hs; exact (dead _ hs).elim
+    · rw [ite_eq_right c38] at hs; exact (dead _ hs).elim
   · have ev : step h = bset (bset g 31 0) 0 0 := by
       rw [E]; simp [v96, v128, v94, c6, c3, c36, c35, c37, bb31 g hl31]
     rw [ev] at hs; exact (dead _ hs).elim

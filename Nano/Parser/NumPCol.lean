@@ -23,11 +23,11 @@ theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   obtain ⟨b1, r, y3, y4⟩ := U
   rw [u49_0, u41_eq hUe]
   by_cases hr2 : r = 2
-  · subst hr2; rw [if_pos (keq rfl)]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
+  · subst hr2; rw [ite_eq_left (keq rfl)]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
   obtain ⟨hr, hb1, hbl1, hy3, hy4⟩ := hU hr2
   simp only at hr hb1 hbl1 hy3 hy4
   rw [hl] at hr; subst hr
-  rw [if_neg (kne (show (w2 true == 2) = false from rfl)), if_pos (keq (show (w2 true == 1) = true from rfl))]
+  rw [ite_eq_right (kne (show (w2 true == 2) = false from rfl)), ite_eq_left (keq (show (w2 true == 1) = true from rfl))]
   intro _
   refine ⟨⟨by dsimp only; omega, by dsimp only; omega, hsc.2.2⟩, ?_⟩
   dsimp only
@@ -51,7 +51,7 @@ theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   rw [List.length_append, List.length_singleton]
   refine m_close hQ (by omega) (S0 := S) (SL := L.1.1) hI2 ?_
   intro hI3
-  rw [col_succ, if_pos hl, hL] at hP
+  rw [col_succ, ite_eq_left hl, hL] at hP
   refine hP hr2 _ _ _ _ hI3 ?_
   obtain ⟨X, hX, rfl⟩ := hga
   refine ⟨X ++ [⟨L.1.1, dd, L.1.2⟩], ?_, by simp [encG]⟩
@@ -129,11 +129,11 @@ theorem u43_ok (p : Buf) (hp : p.length < 2 ^ 62) : ∀ (n j : Nat) (ts : List T
       have : 3 * ts.length + 3 < 2 ^ 41 := by omega
       have := Nat.le_trans h2 (Nat.max_le.2 ⟨Nat.le_of_lt htl, Nat.le_of_lt this⟩); omega
     have ih := u43_ok p hp n j (ts ++ [(8, p.getD j 0, 0)]) _ hj1 hn1 h1.1 ht1 (by simp; omega)
-    simp only [u43, hj0, Bool.false_eq_true, if_false]
+    simp only [u43, hj0, Bool.false_eq_true, ite_false]
     rw [hrd, upred _ (by omega), e1]
     have et : colat (p.take (j + 1)) = (8, p.getD j 0, 0) :: colat (p.take j) := by
       have : p.take (j + 1) = p.take j ++ [p.getD j 0] := by
-        rw [List.take_succ, List.getElem?_eq_getElem (by omega)]
+        rw [List.take_add_one, List.getElem?_eq_getElem (by omega)]
         simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show j < p.length by omega)]
       simp [colat, this]
     refine ⟨ih.1, by rw [et]; simpa using ih.2.1, ?_, by rw [ih.2.2.2]; congr 1; simp; omega⟩
@@ -202,7 +202,7 @@ theorem lvP_lt {x : Buf} {np : Nat} {f : Nat} {op : Nat} {a b : Nd} {pos : Nat} 
     (hsh : NumSpec.isShift op = false) :
     ∀ q ∈ lvP (f + 1) (Nd.bin op a b) pos, q.1.ser.length < (Nd.bin op a b).ser.length := by
   intro q hq
-  simp only [lvP, hsh, Bool.false_eq_true, if_false] at hq
+  simp only [lvP, hsh, Bool.false_eq_true, ite_false] at hq
   obtain ⟨-, hna, hnb1⟩ := hnb
   have hx2 : x.drop (pos + 2) = a.ser ++ (b.ser ++ r) := by
     have h0 : x.drop pos = [3, u op] ++ (a.ser ++ (b.ser ++ r)) := by rw [hx]; simp [Nd.ser, toU]
@@ -247,52 +247,52 @@ variable {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {st gb 
 
 theorem u42_2 (hg : bget x c = 2) : u42 x d b bt t tt c s st gb e y y1 y2 = (b, (bt, (t, (tt, (c + 3, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((2 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((2 : UInt64) == 4) = false from rfl)),
-    if_neg (kne (show ((2 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((2 : UInt64) == 6) = false from rfl)),
-    if_neg (kne (show ((2 : UInt64) == 8) = false from rfl)), if_neg (kne (show ((2 : UInt64) == 9) = false from rfl)),
-    if_neg (kne (show ((2 : UInt64) == 10) = false from rfl)), if_neg (kne (show ((2 : UInt64) == 11) = false from rfl)),
-    if_neg (kne (show ((2 : UInt64) == 1) = false from rfl)), if_pos (keq (show ((2 : UInt64) == 2) = true from rfl))]
+  rw [ite_eq_right (kne (show ((2 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((2 : UInt64) == 4) = false from rfl)),
+    ite_eq_right (kne (show ((2 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((2 : UInt64) == 6) = false from rfl)),
+    ite_eq_right (kne (show ((2 : UInt64) == 8) = false from rfl)), ite_eq_right (kne (show ((2 : UInt64) == 9) = false from rfl)),
+    ite_eq_right (kne (show ((2 : UInt64) == 10) = false from rfl)), ite_eq_right (kne (show ((2 : UInt64) == 11) = false from rfl)),
+    ite_eq_right (kne (show ((2 : UInt64) == 1) = false from rfl)), ite_eq_left (keq (show ((2 : UInt64) == 2) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 theorem u42_6 (hg : bget x c = 6) :
     u42 x d b bt t tt c s st gb e y y1 y2 = (b, (bt, (u27 t tt 7 (bget x (c + 1)) 0, (tt + 1, (c + 2, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((6 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((6 : UInt64) == 4) = false from rfl)),
-    if_neg (kne (show ((6 : UInt64) == 5) = false from rfl)), if_pos (keq (show ((6 : UInt64) == 6) = true from rfl))]
+  rw [ite_eq_right (kne (show ((6 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((6 : UInt64) == 4) = false from rfl)),
+    ite_eq_right (kne (show ((6 : UInt64) == 5) = false from rfl)), ite_eq_left (keq (show ((6 : UInt64) == 6) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 theorem u42_9 (hg : bget x c = 9) :
     u42 x d b bt t tt c s st gb e y y1 y2 = (b, (bt, (u27 t tt 7 (g33 (bget x (c + 1))) 0, (tt + 1, (c + 2, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((9 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((9 : UInt64) == 4) = false from rfl)),
-    if_neg (kne (show ((9 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((9 : UInt64) == 6) = false from rfl)),
-    if_neg (kne (show ((9 : UInt64) == 8) = false from rfl)), if_pos (keq (show ((9 : UInt64) == 9) = true from rfl))]
+  rw [ite_eq_right (kne (show ((9 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((9 : UInt64) == 4) = false from rfl)),
+    ite_eq_right (kne (show ((9 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((9 : UInt64) == 6) = false from rfl)),
+    ite_eq_right (kne (show ((9 : UInt64) == 8) = false from rfl)), ite_eq_left (keq (show ((9 : UInt64) == 9) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 theorem u42_10 (hg : bget x c = 10) :
     u42 x d b bt t tt c s st gb e y y1 y2 = (b, (bt, (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0, (tt + 2, (c + 1, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((10 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((10 : UInt64) == 4) = false from rfl)),
-    if_neg (kne (show ((10 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((10 : UInt64) == 6) = false from rfl)),
-    if_neg (kne (show ((10 : UInt64) == 8) = false from rfl)), if_neg (kne (show ((10 : UInt64) == 9) = false from rfl)),
-    if_pos (keq (show ((10 : UInt64) == 10) = true from rfl))]
+  rw [ite_eq_right (kne (show ((10 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((10 : UInt64) == 4) = false from rfl)),
+    ite_eq_right (kne (show ((10 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((10 : UInt64) == 6) = false from rfl)),
+    ite_eq_right (kne (show ((10 : UInt64) == 8) = false from rfl)), ite_eq_right (kne (show ((10 : UInt64) == 9) = false from rfl)),
+    ite_eq_left (keq (show ((10 : UInt64) == 10) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 theorem u42_11 (hg : bget x c = 11) :
     u42 x d b bt t tt c s st gb e y y1 y2 = (b, (bt, (u27 t tt 0 1 0, (tt + 1, (c + 1, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((11 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((11 : UInt64) == 4) = false from rfl)),
-    if_neg (kne (show ((11 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((11 : UInt64) == 6) = false from rfl)),
-    if_neg (kne (show ((11 : UInt64) == 8) = false from rfl)), if_neg (kne (show ((11 : UInt64) == 9) = false from rfl)),
-    if_neg (kne (show ((11 : UInt64) == 10) = false from rfl)), if_pos (keq (show ((11 : UInt64) == 11) = true from rfl))]
+  rw [ite_eq_right (kne (show ((11 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((11 : UInt64) == 4) = false from rfl)),
+    ite_eq_right (kne (show ((11 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((11 : UInt64) == 6) = false from rfl)),
+    ite_eq_right (kne (show ((11 : UInt64) == 8) = false from rfl)), ite_eq_right (kne (show ((11 : UInt64) == 9) = false from rfl)),
+    ite_eq_right (kne (show ((11 : UInt64) == 10) = false from rfl)), ite_eq_left (keq (show ((11 : UInt64) == 11) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 theorem u42_5 (hg : bget x c = 5) :
     u42 x d b bt t tt c s st gb e y y1 y2 = (b, (bt, (u27 (u27 (u27 (u27 t tt 5 bt 0) (tt + 1) 0 e 0) (tt + 2) 6 (bget x (c + 1)) (c + 3))
       (tt + 3) 3 (bget x (c + 1)) 0, (tt + 4, (c + 3, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((5 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((5 : UInt64) == 4) = false from rfl)),
-    if_pos (keq (show ((5 : UInt64) == 5) = true from rfl))]
+  rw [ite_eq_right (kne (show ((5 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((5 : UInt64) == 4) = false from rfl)),
+    ite_eq_left (keq (show ((5 : UInt64) == 5) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 theorem u42_8 (hg : bget x c = 8) :
@@ -301,9 +301,9 @@ theorem u42_8 (hg : bget x c = 8) :
         (if 2 * bget x (c + 1) < bsize d then (if bget d (2 * bget x (c + 1)) == 1 then 2 else 1) else 1) 0,
         (tt + 2, (c + 3, (s, (st, (gb, (1, (y, (y1, y2))))))))))) := by
   unfold u42; rw [hg]; zeta_only
-  rw [if_neg (kne (show ((8 : UInt64) == 3) = false from rfl)), if_neg (kne (show ((8 : UInt64) == 4) = false from rfl)),
-    if_neg (kne (show ((8 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((8 : UInt64) == 6) = false from rfl)),
-    if_pos (keq (show ((8 : UInt64) == 8) = true from rfl))]
+  rw [ite_eq_right (kne (show ((8 : UInt64) == 3) = false from rfl)), ite_eq_right (kne (show ((8 : UInt64) == 4) = false from rfl)),
+    ite_eq_right (kne (show ((8 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((8 : UInt64) == 6) = false from rfl)),
+    ite_eq_left (keq (show ((8 : UInt64) == 8) = true from rfl))]
   all_goals (try (unfold u65; rfl))
 
 end
@@ -327,11 +327,11 @@ theorem m_col_nl {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {
   obtain ⟨b1, r, y3, y4⟩ := U
   rw [u49_0, u41_eq hUe]
   by_cases hr2 : r = 2
-  · subst hr2; rw [if_pos (keq rfl)]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
+  · subst hr2; rw [ite_eq_left (keq rfl)]; intro h; exact absurd h (show (0 : UInt64) ≠ 1 by decide)
   obtain ⟨hr, hb1, hbl1, hy3, hy4⟩ := hU hr2
   simp only at hr hb1 hbl1 hy3 hy4
   rw [hl] at hr; subst hr
-  rw [if_neg (kne (show (w2 false == 2) = false from rfl)), if_neg (kne (show (w2 false == 1) = false from rfl))]
+  rw [ite_eq_right (kne (show (w2 false == 2) = false from rfl)), ite_eq_right (kne (show (w2 false == 1) = false from rfl))]
   exact H b1 hb1 hbl1 hsz y3 y4 y2 ⟨by omega, by omega, hsc.2.2⟩ _ rfl
 
 theorem MI.withb {b bs t ts g s S} (h : MI b bs t ts g s S) {b1 : Buf} (h1 : encB bs <+: b1) (h2 : b1.length < 2 ^ 42) :
@@ -360,7 +360,7 @@ theorem m_col_loc {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   rw [u42_2 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl)] at hR
   subst hR
   refine ⟨hsc, ?_⟩
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   exact (hP rfl b1 t g s (hI.pop.withb hb1 hbl1) (GA.nil g)).cast rfl rfl (by simp [Nd.ser, u3, uadd]) rfl rfl
 
 theorem m_col_const {ws : List Nat} {f : Nat} {v : UInt64} {env : List Bool} (hf : (Nd.const v).ser.length ≤ f)
@@ -380,7 +380,7 @@ theorem m_col_cont {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   rw [u42_11 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl)] at hR
   subst hR
   refine ⟨hsc, ?_⟩
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   have hts := hI.lts; simp at hts
   obtain ⟨h1, -⟩ := (hI.pop.withb hb1 hbl1).pushw rfl (by have := hsz.2.1; omega) 0 1 0
   have hx1 : x.drop (c + 1) = a.ser ++ rest := by
@@ -407,7 +407,7 @@ theorem m_col_loop {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   rw [u42_10 (by rw [hH.tag (by have := hK.lc.xl; omega)]; rfl)] at hR
   subst hR
   refine ⟨hsc, ?_⟩
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   have hts := hI.lts; simp at hts
   obtain ⟨h1, l1⟩ := (hI.pop.withb hb1 hbl1).pushw rfl (by have := hsz.2.1; omega) 0 1 0
   obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0 1 0
@@ -449,7 +449,7 @@ theorem m_col_pair {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
   subst hR
   refine ⟨hsc, ?_⟩
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   rw [colL_attach] at hP
   have hts := hI.lts; simp at hts
   obtain ⟨h1, -⟩ := (hI.pop.withb hb1 hbl1).pushw rfl (by have := hsz.2.1; omega) 7 (u cs.length) 0
@@ -476,7 +476,7 @@ theorem m_col_prim {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero, hg] at hR
   subst hR
   refine ⟨hsc, ?_⟩
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   rw [colL_attach] at hP
   have hts := hI.lts; simp at hts
   obtain ⟨h1, -⟩ := (hI.pop.withb hb1 hbl1).pushw rfl (by have := hsz.2.1; omega) 7 (u cs.length) 0
@@ -498,7 +498,7 @@ theorem call_rest (f : Nat) (ks ws : List Nat) (env : List Bool) (id : Nat) :
     have ih := call_rest f ks ws env id as (n + 1) (by omega)
     have hn0 : (n == 0) = false := by simp; omega
     simp only [List.zipIdx_cons, List.attach_cons, List.foldr_cons, List.foldr_map, hn0, Bool.and_false,
-      Bool.false_eq_true, if_false, colL] at ih ⊢
+      Bool.false_eq_true, ite_false, colL] at ih ⊢
     rw [ih]
 
 theorem call_spec (f : Nat) (ks ws : List Nat) (env : List Bool) (id : Nat) (a : Nd) (as : List Nd) :
@@ -518,11 +518,11 @@ theorem dem_eq {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) {id : Nat} (hi
   have hlt : (u (2 * id) < u d.length) = (2 * id < d.length) := ult (by omega) (by omega)
   rw [e2, bsize_u]; simp only [hlt]
   by_cases hi : id < ws.length
-  · rw [if_pos (by omega), bget_u _ (by omega), hK.dk id hi, u1, ueq (by have := hK.kb id hi; omega) (by omega)]
+  · rw [ite_eq_left (by omega), bget_u _ (by omega), hK.dk id hi, u1, ueq (by have := hK.kb id hi; omega) (by omega)]
     by_cases hk : ks.getD id 0 = 1
-    · rw [if_pos (by simp only [decide_eq_true_eq]; exact hk), if_pos (by simp only [beq_iff_eq]; exact hk)]; rfl
-    · rw [if_neg (by simp only [decide_eq_true_eq]; exact hk), if_neg (by simp only [beq_iff_eq]; exact hk)]
-  · rw [if_neg (by omega), getD_ge _ (by rw [hK.kl]; omega)]; rfl
+    · rw [ite_eq_left (by simp only [decide_eq_true_eq]; exact hk), ite_eq_left (by simp only [beq_iff_eq]; exact hk)]; rfl
+    · rw [ite_eq_right (by simp only [decide_eq_true_eq]; exact hk), ite_eq_right (by simp only [beq_iff_eq]; exact hk)]
+  · rw [ite_eq_right (by omega), getD_ge _ (by rw [hK.kl]; omega)]; rfl
 
 /-- a CALL: COL at the first argument's demand, then COLSEQ over the others -/
 theorem m_col_call {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hCOL : MCOL x d np ks ws f)
@@ -537,7 +537,7 @@ theorem m_col_call {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
   rw [u42_8 (by rw [hH.tag hxl]; rfl), tag1 hH.hx hxl (by simp [hdr]), tag2 hH.hx hxl (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   have hts := hI.lts; simp at hts
   have hf := hH.hf; simp [Nd.ser] at hf
   have hx1 : x.drop (c + 3) = serL cs ++ rest :=
@@ -545,14 +545,14 @@ theorem m_col_call {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hI0 := hI.pop.withb hb1 hbl1
   cases cs with
   | nil =>
-    rw [if_pos (keq (show (u ([] : List Nd).length == 0) = true from rfl))] at hR
+    rw [ite_eq_left (keq (show (u ([] : List Nd).length == 0) = true from rfl))] at hR
     subst hR
     refine ⟨hsc, ?_⟩
     exact (hP rfl b1 t g s hI0 (GA.nil g)).cast rfl rfl (by simp [Nd.ser, serL, u3, uadd]) rfl rfl
   | cons a as =>
     have h0 : (u (a :: as).length == 0) = false := by
       rw [u0, ueq (by have := hnb.2.1; omega) (by omega)]; simp
-    rw [if_neg (kne h0), dem_eq hK hnb.1, show u (a :: as).length - 1 = u as.length from upred _ (by have := hnb.2.1; simp at this; omega)] at hR
+    rw [ite_eq_right (kne h0), dem_eq hK hnb.1, show u (a :: as).length - 1 = u as.length from upred _ (by have := hnb.2.1; simp at this; omega)] at hR
     subst hR
     refine ⟨hsc, ?_⟩
     rw [call_spec] at hP
@@ -620,7 +620,7 @@ theorem u42_3 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
           else u64 b1 t s y3 y5 p)
        else u64 b t s y y4 p)) : R12) = R := by
   rw [← hR]; unfold u42; rw [hg]; zeta_only; unfold u65; zeta_only
-  rw [if_pos (keq (show ((3 : UInt64) == 3) = true from rfl))]
+  rw [ite_eq_left (keq (show ((3 : UInt64) == 3) = true from rfl))]
 
 /-- a SHIFT: the left operand must be neither literal-only nor a spine let; COL 1 on both operands -/
 theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hCOL : MCOL x d np ks ws f)
@@ -635,7 +635,7 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
   have hR' := u42_3 (by rw [hH.tag hxl]; rfl) R hR
   rw [u34_ok hH.hx hxl hH.hnb, show shN (.bin op a bb) = true from hsh,
-    if_pos (keq (show (w2 true == 1) = true from rfl))] at hR'
+    ite_eq_left (keq (show (w2 true == 1) = true from rfl))] at hR'
   have hnb := hH.hnb; simp only [NB] at hnb
   have hx1 : x.drop (c + 2) = a.ser ++ (bb.ser ++ rest) := by
     have h0 : x.drop c = [3, u op] ++ (a.ser ++ (bb.ser ++ rest)) := by rw [hH.hx]; simp [Nd.ser, toU]
@@ -650,12 +650,12 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
   simp only at hU
   dsimp only at hR'
   by_cases hr2 : r = 2
-  · subst hr2; rw [if_neg (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+  · subst hr2; rw [ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
     subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
   obtain ⟨hr, hb2, hbl2, hy3, hy4⟩ := hU hr2
   subst hr
   cases hla : NumSpec.isL f ws (envOf bs) a
-  · rw [hla, if_pos (keq (show (w2 false == 0) = true from rfl))] at hR'
+  · rw [hla, ite_eq_left (keq (show (w2 false == 0) = true from rfl))] at hR'
     have hx23 : x.length < 2 ^ 23 := hK.lc.xl
     obtain ⟨hy5, h17⟩ := u17_ok (f := f) hx23 hx1 (by omega) hnb.2.1 (by omega) (w := y4) (by omega)
     generalize hVe : u17 x y4 (u (c + 2)) = V at hy5 h17 hR'
@@ -674,13 +674,13 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
       by_cases h0 : hv = 0
       · by_cases h1 : ma = 0
         · by_cases h2 : mb = 0
-          · subst h0 h1 h2; simp only [show ((0 : UInt64) == 0) = true from rfl, if_true] at hR'
+          · subst h0 h1 h2; simp only [show ((0 : UInt64) == 0) = true from rfl, ite_true] at hR'
             subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-          · rw [if_pos (by simp [h0]), if_pos (by simp [h1]), if_neg (by simpa using h2)] at hR'
+          · rw [ite_eq_left (by simp [h0]), ite_eq_left (by simp [h1]), ite_eq_right (by simpa using h2)] at hR'
             subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-        · rw [if_pos (by simp [h0]), if_neg (by simpa using h1)] at hR'
+        · rw [ite_eq_left (by simp [h0]), ite_eq_right (by simpa using h1)] at hR'
           subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-      · rw [if_neg (by simpa using h0)] at hR'
+      · rw [ite_eq_right (by simpa using h0)] at hR'
         subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     have hne : (u (c + 2 + a.ser.length) == 0) = false := by
       rw [u0, ueq (by omega) (by omega)]; exact decide_eq_false (by omega)
@@ -689,21 +689,21 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     · generalize u70 _ _ _ _ _ _ _ = M2 at hR'
       obtain ⟨b4, mb, y8, y9⟩ := M2
       dsimp only at hR'
-      rw [h17, if_neg (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+      rw [h17, ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     cases hsa : NumSpec.spineLet f a
     rotate_left
     · generalize u70 _ _ _ _ _ _ _ = M2 at hR'
       obtain ⟨b4, mb, y8, y9⟩ := M2
       dsimp only at hR'
-      rw [h17, hsa, if_neg (kne (show (w2 true == 0) = false from rfl))] at hR'
+      rw [h17, hsa, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-    rw [h17, hsa, if_pos (keq (show (w2 false == 0) = true from rfl))] at hR'
+    rw [h17, hsa, ite_eq_left (keq (show (w2 false == 0) = true from rfl))] at hR'
     by_cases hm12 : ma = 2
     · generalize u70 _ _ _ _ _ _ _ = M2 at hR'
       obtain ⟨b4, mb, y8, y9⟩ := M2
       dsimp only at hR'
-      rw [hm12, if_neg (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+      rw [hm12, ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     obtain ⟨hma, hb3, hbl3, hy6, hy7⟩ := hM1 hm12
     have hM2 := u70_ok hK.lc (f := f) (by omega) hnb.2.2 hx2 (by omega) hb3 hbl3 hI.sb (v := y6) (w := y7) hy6 hy7
@@ -712,22 +712,22 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     dsimp only at hR' hM2
     cases hmA : NumSpec.mixIte f ws (envOf bs) a
     rotate_left
-    · rw [hma, hmA, if_neg (kne (show (w2 true == 0) = false from rfl))] at hR'
+    · rw [hma, hmA, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-    rw [hma, hmA, if_pos (keq (show (w2 false == 0) = true from rfl))] at hR'
+    rw [hma, hmA, ite_eq_left (keq (show (w2 false == 0) = true from rfl))] at hR'
     by_cases hm22 : mb = 2
-    · rw [hm22, if_neg (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+    · rw [hm22, ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     obtain ⟨hmb, hb4, hbl4, hy8, hy9⟩ := hM2 hm22
     cases hmB : NumSpec.mixIte f ws (envOf bs) bb
     rotate_left
-    · rw [hmb, hmB, if_neg (kne (show (w2 true == 0) = false from rfl))] at hR'
+    · rw [hmb, hmB, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-    rw [hmb, hmB, if_pos (keq (show (w2 false == 0) = true from rfl)), if_neg (kne hne)] at hR'
+    rw [hmb, hmB, ite_eq_left (keq (show (w2 false == 0) = true from rfl)), ite_eq_right (kne hne)] at hR'
     subst hR'
     refine ⟨⟨by dsimp only; omega, by dsimp only; omega, hsc.2.2⟩, ?_⟩
-    rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
-    rw [if_pos hsh, hla, hsa, hmA, hmB] at hP
+    rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
+    rw [ite_eq_left hsh, hla, hsa, hmA, hmB] at hP
     have hts := hI.lts; simp at hts
     obtain ⟨h1, l1⟩ := (hI.pop.withb hb4 hbl4).pushw rfl (by have := hsz.2.1; omega) 0 1 0
     obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0 1 0
@@ -740,7 +740,7 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     have hP2 := MCp.app (A := ([], true)) hP rfl (GA.nil g)
     have e : c + 2 + a.ser.length + bb.ser.length = c + (Nd.bin op a bb).ser.length := by simp [Nd.ser]; omega
     rw [e]; exact MCp.app hP2 hA hga
-  · rw [hla, if_neg (kne (show (w2 true == 0) = false from rfl))] at hR'
+  · rw [hla, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
     subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
 
 theorem lvP_len : ∀ (f : Nat) (e : Nd) (pos : Nat), (lvP f e pos).length ≤ e.ser.length
@@ -766,7 +766,7 @@ theorem m_col_tree {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
   have hR' := u42_3 (by rw [hH.tag hxl]; rfl) R hR
   rw [u34_ok hH.hx hxl hH.hnb, show shN (.bin op a bb) = false from hsh,
-    if_neg (kne (show (w2 false == 1) = false from rfl))] at hR'
+    ite_eq_right (kne (show (w2 false == 1) = false from rfl))] at hR'
   have hf := hH.hf
   have hV := u16_ok (f := f) (by have := hK.lc.xl; omega) (P := []) (p := y2) (w := y1) hH.hx hf hH.hnb hH.hc
     List.nil_prefix hsc.2.2 hsc.2.1
@@ -778,9 +778,9 @@ theorem m_col_tree {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   dsimp only at hVl
   by_cases hok1 : ok = 1
   rotate_left
-  · rw [if_neg (by simpa using hok1)] at hR'; subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
+  · rw [ite_eq_right (by simpa using hok1)] at hR'; subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
   subst hok1
-  rw [if_pos (keq (show ((1 : UInt64) == 1) = true from rfl))] at hR'
+  rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))] at hR'
   obtain ⟨hp, hpt⟩ := hV rfl
   simp only [List.nil_append] at hp hpt
   generalize hls : lvP f (Nd.bin op a bb) c = ls at *
@@ -802,11 +802,11 @@ theorem m_col_tree {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   iota_only at hR' h33
   by_cases hh : h = 1
   rotate_left
-  · rw [if_neg (by simpa using hh)] at hR'; subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
+  · rw [ite_eq_right (by simpa using hh)] at hR'; subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
   subst hh
   obtain ⟨hshp, hb2, hbl2, hy3, hy5⟩ := h33 rfl
   simp only at hb2 hbl2 hy3 hy5
-  rw [if_pos (keq (show ((1 : UInt64) == 1) = true from rfl))] at hR'
+  rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))] at hR'
   have hts := hI.pop.pt.length_le; rw [encT_len] at hts
   have hpl := hp.length_le; simp only [List.length_map] at hpl
   have h43 := u43_ok p hVl.1 16777216 ls.length ts t hpl (by omega) hI.pop.pt
@@ -825,8 +825,8 @@ theorem m_col_tree {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hI1 : MI b2 bs t1 (ts ++ colat (ls.map fun q => u q.2)) g s S :=
     ⟨hb2, by omega, hI.sb, q2, by have := q3 (2 ^ 41) (by have := hsz.2.1; omega) (by have := hsz.2.1; omega); omega,
       hI.lg, hI.ps, hI.ls⟩
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
-  rw [if_neg (by simp [hsh]), colL_attach, ← lvP_fst f _ c, hls] at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
+  rw [ite_eq_right (by simp [hsh]), colL_attach, ← lvP_fst f _ c, hls] at hP
   have hshape : NumSpec.shapeOk f ws (envOf bs) (ls.map Prod.fst) = true := shapeOk_of hshp
   rw [hshape] at hP
   have hP2 := MCp.app (A := ([], true)) hP rfl (GA.nil g)
@@ -853,7 +853,7 @@ theorem u42_4 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
      else (b, (bt, (u27 (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) 2 0 0, (tt + 3, (c + 2, (s, (st, (gb, (1, (y, (y1, y2)))))))))))) :
       R12) = R := by
   rw [← hR]; unfold u42; rw [hg]; zeta_only; unfold u65; zeta_only
-  rw [if_neg (kne (show ((4 : UInt64) == 3) = false from rfl)), if_pos (keq (show ((4 : UInt64) == 4) = true from rfl))]
+  rw [ite_eq_right (kne (show ((4 : UInt64) == 3) = false from rfl)), ite_eq_left (keq (show ((4 : UInt64) == 4) = true from rfl))]
 
 theorem w2_eq1 (p : Bool) : (w2 p == 1) = p := by cases p <;> rfl
 theorem w2_eq2 (p : Bool) : (w2 p == 2) = false := by cases p <;> rfl
@@ -883,7 +883,7 @@ theorem m_col_ite {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   have hx3 := drop_shift hx2
   have hx4 := drop_shift hx3
   have hcl := drop_len hH.hx (ser_pos _); simp [Nd.ser] at hcl
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   -- the pushed state
   have hgo : ∀ b3 y5 y8 : Buf, encB bs <+: b3 → b3.length < 2 ^ 42 → SC y5 y8 y2 →
       ((b3, (u (encB bs).length, (u27 (u27 (u27 t (u ts.length) 0 1 0) (u ts.length + 1) 0 1 0) (u ts.length + 2) 2 0 0,
@@ -915,21 +915,21 @@ theorem m_col_ite {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
     rw [e]; exact hP3
   by_cases hd0 : dd = 0
   · subst hd0
-    rw [if_pos (keq (show (u 0 == 0) = true from rfl))] at hR'
+    rw [ite_eq_left (keq (show (u 0 == 0) = true from rfl))] at hR'
     have hM := u70_ok hK.lc (f := f) hH.hf hH.hnb hH.hx hH.hc hb1 hbl1 hI.sb hsc.1 hsc.2.1
     generalize u70 x d b1 (u (encB bs).length) y y1 (u c) = M at hM hR'
     obtain ⟨b3, mx, y5, y8⟩ := M
     dsimp only at hM hR'
     by_cases hm2 : mx = 2
-    · subst hm2; rw [if_neg (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+    · subst hm2; rw [ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     obtain ⟨hm, hb3, hbl3, hy5, hy8⟩ := hM hm2
     cases hX : NumSpec.mixIte f ws (envOf bs) (.ite cm a bb tb eb)
-    · rw [hm, hX, if_pos (keq (show (w2 false == 0) = true from rfl))] at hR'
+    · rw [hm, hX, ite_eq_left (keq (show (w2 false == 0) = true from rfl))] at hR'
       exact hgo b3 y5 y8 hb3 hbl3 ⟨hy5, hy8, hsc.2.2⟩ hR' (by simp [hX])
-    · rw [hm, hX, if_neg (kne (show (w2 true == 0) = false from rfl))] at hR'
+    · rw [hm, hX, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-  · rw [if_neg (kne (by rw [u0, ueq (by omega) (by omega)]; simp [hd0]))] at hR'
+  · rw [ite_eq_right (kne (by rw [u0, ueq (by omega) (by omega)]; simp [hd0]))] at hR'
     exact hgo b1 y y1 hb1 hbl1 hsc hR' (by simp [hd0])
 
 /-- a LET: LETG on the value, BINDM, COL dd on the body, POPM -/
@@ -957,7 +957,7 @@ theorem m_col_let {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
     have h0 : x.drop c = [5, u sl, u w] ++ (v.ser ++ (bd.ser ++ rest)) := by rw [hH.hx]; simp [Nd.ser, toU]
     simpa using drop_shift h0
   have hx2 := drop_shift hx1
-  rw [col_succ, if_neg (by simp [hl])] at hP; dsimp only at hP
+  rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   have hts := hI.lts; simp at hts
   have hI0 := hI.pop.withb hb1 hbl1
   obtain ⟨k1, l1⟩ := hI0.pushw rfl (by have := hsz.2.1; omega) 5 (u (encB bs).length) 0

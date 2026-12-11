@@ -160,7 +160,7 @@ theorem findD_snoc (l : List DefR) (d : DefR) (x : List Nat) :
   rw [List.findIdx?_cons]
   by_cases hd : d.name = x
   · simp [hd]
-  · simp only [hd, beq_iff_eq, if_false, Option.map_map]
+  · simp only [hd, beq_iff_eq, ite_false, Option.map_map]
     simp only [List.length_append, List.length_singleton]
     cases hf : List.findIdx? (fun d => d.name == x) l.reverse with
     | none => simp

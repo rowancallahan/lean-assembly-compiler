@@ -39,7 +39,7 @@ theorem cgT_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGT S K t) (IE : 
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
-  simp only [tmT, sigS, ifHeadG, List.nil_append, if_true, and_self]
+  simp only [tmT, sigS, ifHeadG, List.nil_append, ite_true, and_self]
   have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h X)
     ((Mt.plain (localT 1 S.p s' (h + 5) 1) (h + 5) X).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain (ifHead4 (cmpJ 3)) _ X)

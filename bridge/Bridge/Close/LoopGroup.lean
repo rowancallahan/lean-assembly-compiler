@@ -211,11 +211,11 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     · refine tabOk_sub htab fun m hd hm => ?_
       simp only [tabOff] at hm ⊢
       by_cases hc : (m == n || (recNames Rs).contains m) = true
-      · rw [if_pos hc] at hm; cases hm
-      · rw [if_neg hc] at hm
+      · rw [ite_eq_left hc] at hm; cases hm
+      · rw [ite_eq_right hc] at hm
         have hmz : m ≠ zn := fun e => by rw [e, hz0] at hm; cases hm
         have hms : m ≠ sn := fun e => by rw [e, hs0] at hm; cases hm
-        rw [if_neg (fun h => by
+        rw [ite_eq_right (fun h => by
           have h' := (hmemG m).mp (List.contains_iff_mem.mp h)
           simp only [Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem] at hc
           rcases h' with h' | h' | h' | h'
@@ -263,8 +263,8 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     intro m hd hm
     simp only [tabB, tabOff] at hm
     by_cases hc : (recNames Rs).contains m = true
-    · rw [if_pos hc] at hm; cases hm
-    · rw [if_neg hc] at hm
+    · rw [ite_eq_left hc] at hm; cases hm
+    · rw [ite_eq_right hc] at hm
       by_cases e : m = n
       · subst e
         rw [hm] at hhN
@@ -275,7 +275,7 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
         have hmz : m ≠ zn := fun e => by rw [e, hz0] at hm; cases hm
         have hms : m ≠ sn := fun e => by rw [e, hs0] at hm; cases hm
         show (if (gNames G).contains m = true then none else tab2 m) = some hd
-        rw [if_neg (fun h => by
+        rw [ite_eq_right (fun h => by
           rcases (hmemG m).mp (List.contains_iff_mem.mp h) with h' | h' | h' | h'
           · exact e h'
           · exact hc (List.contains_iff_mem.mpr h')
@@ -367,8 +367,8 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     fun φ ρ e x h => htr3 φ ρ e x (htr02 φ ρ e x h), fun p hp φ ρ => ?_⟩
   · simp only [A, tabOff] at hm
     by_cases hc : (gNames G).contains m = true
-    · rw [if_pos hc] at hm; cases hm
-    · rw [if_neg hc] at hm; exact hm
+    · rw [ite_eq_left hc] at hm; cases hm
+    · rw [ite_eq_right hc] at hm; exact hm
   · have h3 : m ∉ gNames [Ent.t zn (stmtZ nS rest res z iz) (.bvar 0), Ent.t sn (stmtS nS rest res s isu) (.bvar 0)] :=
       fun h => by simp [gNames, Ent.name] at h; exact hm ((hmemG m).mpr (.inr (.inr h)))
     rw [hsame3 m h3, hsame02 m hm]

@@ -244,7 +244,7 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
        · rename_i a b ha hb; simp only [h _ _ _ ha, h _ _ _ hb]
          split at hx
          · rename_i hc
-           rw [if_pos ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, iteCond_mono (h Γ) hc.2.2.2.2⟩]; exact hx
+           rw [ite_eq_left ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, iteCond_mono (h Γ) hc.2.2.2.2⟩]; exact hx
          · cases hx
        · cases hx
        done)
@@ -264,22 +264,22 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
          dsimp only at hx ⊢
          by_cases hc : ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (.c i [0]) [U, .c j []] ∧
              rec Γ a = some .uw ∧ rec Γ b = some .uw
-         · rw [if_pos hc] at hx
-           rw [if_pos ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, h _ _ _ hc.2.2.2.2.2.1,
+         · rw [ite_eq_left hc] at hx
+           rw [ite_eq_left ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, h _ _ _ hc.2.2.2.2.2.1,
              h _ _ _ hc.2.2.2.2.2.2⟩]
            exact hx
-         · rw [if_neg hc] at hx; cases hx
+         · rw [ite_eq_right hc] at hx; cases hx
        | none =>
          rw [hbi] at hx; dsimp only at hx ⊢
          by_cases hl : ls = []
-         · rw [if_pos hl] at hx ⊢
+         · rw [ite_eq_left hl] at hx ⊢
            cases hs : sig n with
            | some q =>
              obtain ⟨ps, res⟩ := q
              rw [hs] at hx; dsimp only at hx ⊢
              by_cases hm : as.mapM (rec Γ) = some ps
-             · rw [if_pos hm] at hx; rw [if_pos (mapM_mono (h Γ) hm)]; exact hx
-             · rw [if_neg hm] at hx; cases hx
+             · rw [ite_eq_left hm] at hx; rw [ite_eq_left (mapM_mono (h Γ) hm)]; exact hx
+             · rw [ite_eq_right hm] at hx; cases hx
            | none =>
              rw [hs] at hx; dsimp only at hx ⊢
              cases hp : primSig n with
@@ -287,10 +287,10 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
                obtain ⟨ps, res⟩ := q
                rw [hp] at hx; dsimp only at hx ⊢
                by_cases hm : as.mapM (rec Γ) = some ps
-               · rw [if_pos hm] at hx; rw [if_pos (mapM_mono (h Γ) hm)]; exact hx
-               · rw [if_neg hm] at hx; cases hx
+               · rw [ite_eq_left hm] at hx; rw [ite_eq_left (mapM_mono (h Γ) hm)]; exact hx
+               · rw [ite_eq_right hm] at hx; cases hx
              | none => rw [hp] at hx; cases hx
-         · rw [if_neg hl] at hx; cases hx
+         · rw [ite_eq_right hl] at hx; cases hx
        done)
 
 /-- more fuel never changes a successful check -/

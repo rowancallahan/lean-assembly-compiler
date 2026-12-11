@@ -32,7 +32,7 @@ theorem stages (x : List UInt8) (ts a : List UInt64) (Ks : List (List Nat)) (hx 
   refine ⟨?_, ⟨p, hp1, hp2, hlin, hp2 ▸ hoa, hp2 ▸ hne⟩, fun hy => ?_⟩
   · exact ⟨ts, LexSpec.s10_sound x hx ts hl hts, by
       have := DsSpec.t10_sound ts (by omega) (by rw [hd]; exact hts); rwa [hd] at this⟩
-  · simp only [mC, hlay, if_true, hl, hd, hy, hua, hoa]; exact hne
+  · simp only [mC, hlay, ite_true, hl, hd, hy, hua, hoa]; exact hne
 
 set_option maxRecDepth 100000
 

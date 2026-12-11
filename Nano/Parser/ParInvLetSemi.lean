@@ -38,7 +38,7 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
   simp only [v116, v9, UInt64.add_zero] at hs ⊢
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   by_cases c13 : bget h1 (d11 + bget h1 3) = 13
-  · simp only [c13, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c13, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, R2⟩ := cur_tok R1 13 c13 (by decide) (by decide) (by decide)
     generalize hH2 : bset h1 3 (bget h1 3 + 1) = H2 at hs R2 ⊢
     have rA := R2.2.2.2.2.2.2.2.1
@@ -54,9 +54,9 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       have := rt.fields.2.2.2.1; simp only [fld] at this; rw [o0]; simpa [evs] using this
     generalize ew : bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3) = w at hs ft ⊢
     by_cases w4 : w = 4
-    · simp only [w4, beq_self_eq_true, if_true] at hs; exact absurd (stat0 _ (by rw [← hH2]; simp [length_bset]; omega)) hs
+    · simp only [w4, beq_self_eq_true, ite_true] at hs; exact absurd (stat0 _ (by rw [← hH2]; simp [length_bset]; omega)) hs
     · have nw : (w == 4) = false := by simpa using w4
-      simp only [nw, Bool.false_eq_true, if_false] at hs ⊢
+      simp only [nw, Bool.false_eq_true, ite_false] at hs ⊢
       have nnt : top.sh ≠ some .nt := by
         intro e; rw [e] at ft; exact w4 (ShapeCode.nt_code ft)
       have s11 : bget H2 11 = st.nx.toUInt64 := R2.2.2.2.2.1
@@ -104,8 +104,8 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
         apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
       rw [en] at hs ⊢
       by_cases ccap : (1048575 : UInt64) < (st.nx + cw top.sh).toUInt64
-      · rw [if_pos ccap] at hs; exact absurd (status_bset0 _) hs
-      rw [if_neg ccap] at hs ⊢
+      · rw [ite_eq_left ccap] at hs; exact absurd (status_bset0 _) hs
+      rw [ite_eq_right ccap] at hs ⊢
       have hcapN : ¬ 2 ^ 20 ≤ st.nx + cw top.sh := by
         have ht := hc20 top (by rw [evs]; simp)
         intro hle; apply ccap
@@ -120,6 +120,6 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R7⟩
       simp [stepF, et, evs, nnt, hcapN]
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
-    simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+    simp only [n, ite_false] at hs; exact absurd (stat0 _ (by omega)) hs
 
 end ParInv

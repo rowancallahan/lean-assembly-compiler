@@ -152,17 +152,17 @@ theorem l6_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (hl : h.
     by_cases k0 : k = 0
     · subst k0; simp
     · have : (k.toUInt64 == 0) = false := by rw [ub, u32 hk (by omega)]; simp [k0]
-      rw [this]; simp only [Bool.false_eq_true, if_false, if_neg k0]; rw [uadd (by rw [u32 hc hB]; simp; omega), u32 hc hB]; simp
+      rw [this]; simp only [Bool.false_eq_true, ite_false, ite_eq_right k0]; rw [uadd (by rw [u32 hc hB]; simp; omega), u32 hc hB]; simp
   generalize hm : (if (lim d s.ps).toUInt64 < (if (k.toUInt64 == 0) = true then 0 else c.toUInt64 + 1) then
       (if (k.toUInt64 == 0) = true then 0 else c.toUInt64 + 1) else (lim d s.ps).toUInt64) = m
   have hm' : m = (lim d ((d, k, c) :: s.ps)).toUInt64 := by
     rw [← hm]; apply UInt64.toNat_inj.1
     have target : lim d ((d, k, c) :: s.ps) = max (if k = 0 then 0 else c + 1) (lim d s.ps) := by
-      simp only [lim, beq_self_eq_true, if_true]; by_cases k0 : k = 0 <;> simp [k0]
+      simp only [lim, beq_self_eq_true, ite_true]; by_cases k0 : k = 0 <;> simp [k0]
     rw [target, u64_of _ (by have := hlimB; split <;> omega)]
     by_cases hlt : (lim d s.ps).toUInt64 < (if (k.toUInt64 == 0) = true then (0 : UInt64) else c.toUInt64 + 1)
-    · rw [if_pos hlt]; rw [ult, hLn, hon] at hlt; rw [hon]; omega
-    · rw [if_neg hlt]; rw [ult, hLn, hon] at hlt; rw [hLn]; omega
+    · rw [ite_eq_left hlt]; rw [ult, hLn, hon] at hlt; rw [hon]; omega
+    · rw [ite_eq_right hlt]; rw [ult, hLn, hon] at hlt; rw [hLn]; omega
   -- the Buf after the four writes: one characterization for both branches
   suffices key : ∀ g : Buf, (∀ n, wd g n = if n = 9 + 4 * s.ps.length then d.toUInt64 else if n = 10 + 4 * s.ps.length
       then k.toUInt64 else if n = 11 + 4 * s.ps.length then c.toUInt64 else if n = 12 + 4 * s.ps.length then m
@@ -201,17 +201,17 @@ theorem l6_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (hl : h.
   · rw [Wg 5 (by omega)]; exact E.dcol
   · rw [Wg 6 (by omega)]; exact E.depth
   · rw [Wg 7 (by omega)]; exact E.ok
-  · rw [Wg 8 (by omega)]; simp only [if_true, List.length_cons]
+  · rw [Wg 8 (by omega)]; simp only [ite_true, List.length_cons]
     apply UInt64.toNat_inj.1; rw [uadd (by rw [sl]; simp; omega), sl, u64_of _ (by omega)]; simp
   · have n8 : ∀ j, 9 ≤ j → ¬ (8 : UInt64).toNat = j := fun j hj => by simp only [UInt64.reduceToNat]; omega
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · apply EncP_frame s.ps h _ E.ps
-      intro n h1 h2; rw [wd_bset n _ h8, if_neg (n8 n h1), W n]
+      intro n h1 h2; rw [wd_bset n _ h8, ite_eq_right (n8 n h1), W n]
       grind
-    · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_pos rfl]
-    · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_neg (by omega), if_pos rfl]
-    · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_neg (by omega), if_neg (by omega), if_pos rfl]
-    · rw [wd_bset _ _ h8, if_neg (n8 _ (by omega)), W, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos rfl]
+    · rw [wd_bset _ _ h8, ite_eq_right (n8 _ (by omega)), W, ite_eq_left rfl]
+    · rw [wd_bset _ _ h8, ite_eq_right (n8 _ (by omega)), W, ite_eq_right (by omega), ite_eq_left rfl]
+    · rw [wd_bset _ _ h8, ite_eq_right (n8 _ (by omega)), W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left rfl]
+    · rw [wd_bset _ _ h8, ite_eq_right (n8 _ (by omega)), W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left rfl]
       exact hm'
   · rw [len_bset, hgl, hw]; exact ⟨max w (s.ps.length + 1), by omega, by simp only [List.length_cons]; omega⟩
   · rw [len_bset, hgl]; omega
@@ -220,7 +220,7 @@ theorem wd_bset' (h : Buf) (j v : UInt64) (n : Nat) :
     wd (bset h j v) n = if j.toNat = n ∧ j.toNat < h.length then v else wd h n := by
   by_cases a : j.toNat < h.length
   · rw [wd_bset n v a]; simp [a]
-  · simp only [a, and_false, if_false, wd, bset]
+  · simp only [a, and_false, ite_false, wd, bset]
     rw [List.set_eq_of_length_le (by omega)]
 
 /-- the scalar slots of `h'` hold `s'`, which keeps `s`'s positions -/
@@ -303,7 +303,7 @@ theorem l12_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l12 h
   unfold l12
   simp only [p0, p2, p6, p8, b2, rhs, bv]
   by_cases a : s.pk = 2
-  · simp only [a, beq_self_eq_true, if_true, bne_self_eq_false, Bool.false_or]
+  · simp only [a, beq_self_eq_true, ite_true, bne_self_eq_false, Bool.false_or]
     cases hp : s.ps with
     | nil => simp [List.length_nil]
     | cons e r =>
@@ -316,7 +316,7 @@ theorem l12_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l12 h
       have kb : (k.toUInt64 == 1) = (k == 1) := nbeq (b := 1) (by omega) (by omega)
       have db : (d.toUInt64 == s.depth.toUInt64) = (d == s.depth) := nbeq (by omega) (by omega)
       have cb : (s.col.toUInt64 < c.toUInt64) ↔ s.col < c := nlt (by omega) (by omega)
-      simp only [z, Bool.false_eq_true, if_false, t5, t6, t7, kb, db, cb]
+      simp only [z, Bool.false_eq_true, ite_false, t5, t6, t7, kb, db, cb]
       by_cases k1 : k = 1
       · subst k1
         by_cases dd : d = s.depth
@@ -458,13 +458,13 @@ theorem l7_eq : ∀ (n : Nat) (h : Buf) (s : St) (B d : Nat), Enc h s → Bnd s 
         obtain ⟨t5, -, -, -⟩ := top_eq E Bd hp
         have he := Bd.ps (e1, k, c) (by rw [hp]; simp); simp only at he
         rw [← hp, sp_ne0 (h := h) Bd hp, t5]
-        simp only [Bool.false_eq_true, if_false]
+        simp only [Bool.false_eq_true, ite_false]
         have q : (e1.toUInt64 < d.toUInt64) ↔ (e1 < d) := nlt (by omega) (by omega)
         by_cases lt : e1 < d
-        · rw [if_pos (q.2 lt)]
+        · rw [ite_eq_left (q.2 lt)]
           have e : { s with ps := popTo d s.ps } = s := by rw [hp]; simp [popTo, show ¬ d ≤ e1 by omega]; rw [← hp]
           rw [e]; exact ⟨E, rfl⟩
-        · rw [if_neg (fun x => lt (q.1 x))]
+        · rw [ite_eq_right (fun x => lt (q.1 x))]
           have hl : (s.ps.length.toUInt64 - 1) = r.length.toUInt64 := by
             apply UInt64.toNat_inj.1; have := Bd.len; rw [hp] at this ⊢; simp at this
             rw [usub (by simp; omega)]; simp; omega
@@ -472,7 +472,7 @@ theorem l7_eq : ∀ (n : Nat) (h : Buf) (s : St) (B d : Nat), Enc h s → Bnd s 
           have E' := Enc_suffix E (pre := [(e1, k, c)]) (r := r) (by rw [hp]; rfl)
           have B' := Bnd_suffix Bd (pre := [(e1, k, c)]) (r := r) (by rw [hp]; rfl)
           obtain ⟨E2, L2⟩ := l7_eq n _ _ B d E' B' hd (by rw [hp] at hn; simp at hn; simp only; omega)
-          simp only [hp, popTo, show d ≤ e1 by omega, if_true]
+          simp only [hp, popTo, show d ≤ e1 by omega, ite_true]
           exact ⟨E2, by rw [L2, len_bset]⟩
 
 /-- `l8` finds the innermost let of depth `d` among the positions `t` (a suffix): their number up to it -/
@@ -500,12 +500,12 @@ theorem l8_eq : ∀ (n : Nat) (h : Buf) (t : List Pos) (B d : Nat), EncP h t →
         have g6 : bget h (6 + 4 * (r.length + 1).toUInt64) = k.toUInt64 := by rw [bget_wd]; erw [i6]; exact P.2.2.1
         have eb : (e1.toUInt64 == d.toUInt64) = (e1 == d) := nbeq (by omega) (by omega)
         have kb : (k.toUInt64 == 2) = (k == 2) := nbeq (b := 2) (by omega) (by omega)
-        simp only [z, Bool.false_eq_true, if_false, g5, g6, popLet, eb, kb]
+        simp only [z, Bool.false_eq_true, ite_false, g5, g6, popLet, eb, kb]
         by_cases a : e1 = d
-        · subst a; simp only [beq_self_eq_true, if_true]
+        · subst a; simp only [beq_self_eq_true, ite_true]
           by_cases k2 : k = 2
           · subst k2; simp
-          · simp only [beq_iff_eq, k2, if_false]
+          · simp only [beq_iff_eq, k2, ite_false]
             have hl' : (r.length + 1).toUInt64 - 1 = r.length.toUInt64 := by
               apply UInt64.toNat_inj.1; rw [usub (by rw [sl]; simp), sl]; simp; omega
             rw [hl']

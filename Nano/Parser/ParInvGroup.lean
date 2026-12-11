@@ -22,7 +22,7 @@ theorem v6_eff (g : Buf) (x s w : UInt64) (n : Nat) (hn : bget g 4 = n.toUInt64)
       (d9 + 4 * n.toUInt64 + 3) 0) 4 (n.toUInt64 + 1) := by
     show v6 g x s w = _
     unfold v6
-    simp only [hlt, if_true]
+    simp only [hlt, ite_true]
     rw [bget_bset' _ _ 4 _ (by rw [hn, c3, u4]; omega), bget_bset' _ _ 4 _ (by rw [hn, c2, u4]; omega),
       bget_bset' _ _ 4 _ (by rw [hn, c1, u4]; omega), bget_bset' _ _ 4 _ (by rw [hn, c0, u4]; omega), hn]
   rw [eg]
@@ -45,7 +45,7 @@ theorem v6_eff (g : Buf) (x s w : UInt64) (n : Nat) (hn : bget g 4 = n.toUInt64)
 theorem v6_ok (g : Buf) (x s w : UInt64) (hl : 0 < g.length) (hs : bget (v6 g x s w) 0 ≠ 0) : (bget g 4).toNat < 1024 := by
   by_cases hc : bget g 4 < d14
   · exact UInt64.lt_iff_toNat_lt.mp hc
-  · exfalso; apply hs; unfold v6; simp only [hc, if_false]; exact stat0 _ hl
+  · exfalso; apply hs; unfold v6; simp only [hc, ite_false]; exact stat0 _ hl
 
 /-- **binding append**: a `v6` that leaves the status nonzero adds one non-input binding row -/
 theorem rep_v6 {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (x s w : UInt64) (name : List Nat) (slot : Nat)
@@ -139,7 +139,7 @@ theorem h_group {h ts : Buf} {st : St} {start : Nat} {fs : List Frame} (r : Rep 
       rw [E]; simp [v96, v132, c8, g4, v1_cell4]
     rw [ev] at hs ⊢
     by_cases ca : a < bget g 4
-    · rw [if_pos ca] at hs ⊢
+    · rw [ite_eq_left ca] at hs ⊢
       have ca' := UInt64.lt_iff_toNat_lt.mp ca
       rw [ea, rB4] at ca'
       obtain ⟨rest, et, tr⟩ := tok_kw r3 rT rts c8 (by decide) (by decide) (by decide)
@@ -153,7 +153,7 @@ theorem h_group {h ts : Buf} {st : St} {start : Nat} {fs : List Frame} (r : Rep 
       have R6 := rep_push .tyAtom 0 0 R5 rfl trivial hs
       exact ⟨[.tyAtom, .rparen, .assign start (st.binds.length - start), .binders], { st with toks := rest },
         by simp [stepF, et, ca'], R6⟩
-    · rw [if_neg ca] at hs; exact absurd (stat0 _ (by simp [length_bset]; omega)) hs
+    · rw [ite_eq_right ca] at hs; exact absurd (stat0 _ (by simp [length_bset]; omega)) hs
   · have ev : step h = bset g 0 0 := by rw [E]; simp [v96, v132, c14, c8]
     rw [ev] at hs; exact absurd (stat0 _ (by omega)) hs
 

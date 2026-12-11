@@ -43,14 +43,14 @@ theorem y14_eq (x : Buf) (hx : x.length < 2 ^ 64) :
         rw [UInt64.lt_iff_toNat_lt]; simp [bsize, UInt64.toNat_ofNat']; omega
       have hs : (i + 1).toNat = i.toNat + 1 := by
         rw [UInt64.toNat_add]; simp; omega
-      simp only [y14, hlt, if_true]
+      simp only [y14, hlt, ite_true]
       rw [y14_eq x hx n (i + 1) (bpush h (bget x i)) (by omega) (by omega)]
       simp only [bpush, bget, hs, List.append_assoc]
       congr 1
       rw [List.drop_eq_getElem_cons hi]; simp [List.getD, hi]
     · have hlt : ¬ i < bsize x := by
         rw [UInt64.lt_iff_toNat_lt]; simp [bsize, UInt64.toNat_ofNat']; omega
-      simp only [y14, hlt, if_false]
+      simp only [y14, hlt, ite_false]
       simp [List.drop_eq_nil_of_le (show x.length ≤ i.toNat by omega)]
 
 /-- the heap right after loading: 185,408 zero cells (the layout), the tokens, h[7] = their number, h[0] = 1, then the sentinel 0 and the IRV word 2 -/
@@ -92,7 +92,7 @@ theorem v99_eq (x : Buf) (b : UInt64) (hx : x.length ≤ 16777216) :
     simp only [bsize, List.length_append, List.length_replicate, UInt64.toNat_add, UInt64.toNat_ofNat', e]
     omega
   unfold v99
-  simp only [hy, hsz, beq_self_eq_true, if_true, fin, entryHeap]
+  simp only [hy, hsz, beq_self_eq_true, ite_true, fin, entryHeap]
   try rfl -- Lean 4.34.1 leaves an rfl goal here; 4.29 closes it in simp
 
 /-! ## decoded view of the machine state -/
@@ -121,7 +121,7 @@ def step (h : Buf) : Buf :=
   v96 (bset h 5 (g - 1)) (bget h j) (bget h (j + 1)) (bget h (j + 2))
 
 theorem v97_running (n : Nat) (h : Buf) (hs : bget h 0 = 1) (hg : bget h 5 ≠ 0) : v97 (n + 1) h = v97 n (step h) := by
-  simp only [v97, hs, beq_self_eq_true, if_true]
+  simp only [v97, hs, beq_self_eq_true, ite_true]
   have : (bget h 5 == 0) = false := by simpa using hg
   simp [this, step]
 
@@ -251,7 +251,7 @@ theorem v7_lookup (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List U
   | 0, n + 1, h, j, hj, _, _, _, h31, _, _, _, _ => by
     have : j = 0 := UInt64.toNat_inj.mp (by simpa using hj)
     subst this
-    simp only [v7, beq_self_eq_true, if_true, idxOf]
+    simp only [v7, beq_self_eq_true, ite_true, idxOf]
     refine ⟨same_bset 21 h 21 0 (Or.inl rfl), ?_⟩
     rw [bget_bset_same _ _ _ (by simpa using (by omega : 21 < h.length))]; rfl
   | m + 1, n + 1, h, j, hj, hjt, hl, hn, h31, h7, tr, nm, nl => by
@@ -274,22 +274,22 @@ theorem v7_lookup (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List U
     have l31 : (31 : UInt64).toNat < h.length := h31
     have l21 : (21 : UInt64).toNat < h.length := by show 21 < h.length; omega
     by_cases hq : (tab[m]'(by omega)).2 = nx
-    · have eq85' : v85 16777216 h ((tab[m]'(by omega)).1 + 1) (x + 1) = bset h 31 1 := by rw [eq85, if_pos hq]
+    · have eq85' : v85 16777216 h ((tab[m]'(by omega)).1 + 1) (x + 1) = bset h 31 1 := by rw [eq85, ite_eq_left hq]
       have e31 : bget (bset h 31 1) 31 = 1 := bget_bset_same h 31 1 l31
       have stp : v7 (n + 1) h j x = bset (bset h 31 1) 21 j := by
-        simp only [v7, hj0, Bool.false_eq_true, if_false, hcell, eq85', e31, beq_self_eq_true, if_true]
+        simp only [v7, hj0, Bool.false_eq_true, ite_false, hcell, eq85', e31, beq_self_eq_true, ite_true]
       rw [stp]
       have s1 := same_bset 21 h 31 1 (Or.inr rfl)
       have s2 := same_bset 21 (bset h 31 1) 21 j (Or.inl rfl)
       refine ⟨s1.trans s2, ?_⟩
       have l21' : (21 : UInt64).toNat < (bset h 31 1).length := by simpa [bset] using l21
       rw [bget_bset_same _ _ _ l21']
-      simp only [idxOf, getD, hq, if_true]
+      simp only [idxOf, getD, hq, ite_true]
       apply UInt64.toNat_inj.mp; simp [UInt64.toNat_ofNat', hj]; omega
-    · have eq85' : v85 16777216 h ((tab[m]'(by omega)).1 + 1) (x + 1) = bset h 31 0 := by rw [eq85, if_neg hq]
+    · have eq85' : v85 16777216 h ((tab[m]'(by omega)).1 + 1) (x + 1) = bset h 31 0 := by rw [eq85, ite_eq_right hq]
       have e31 : bget (bset h 31 0) 31 = 0 := bget_bset_same h 31 0 l31
       have stp : v7 (n + 1) h j x = v7 n (bset h 31 0) (j - 1) x := by
-        simp only [v7, hj0, Bool.false_eq_true, if_false, hcell, eq85', e31]
+        simp only [v7, hj0, Bool.false_eq_true, ite_false, hcell, eq85', e31]
         have : ((0 : UInt64) == 1) = false := by decide
         simp [this]
       rw [stp]
@@ -298,7 +298,7 @@ theorem v7_lookup (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List U
         (by simpa [bset] using h31) (by rw [(s1.2 7 (by decide) (by decide))]; exact h7)
         (tabRep_same s1 ⟨by omega, by omega⟩ h7 hl tr) (nameOK_same s1 ⟨by omega, by omega⟩ h7 ⟨n1, n2, n3⟩) nl
       refine ⟨s1.trans ih.1, ?_⟩
-      rw [ih.2]; simp only [idxOf, getD, hq, if_false]
+      rw [ih.2]; simp only [idxOf, getD, hq, ite_false]
 
 
 /-- the def table (entries `d7 + 8 i`: name token position, …) holds the names `tab` (bottom first) -/

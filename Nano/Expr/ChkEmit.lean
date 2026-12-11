@@ -31,30 +31,30 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rcases he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
-    rw [if_pos trivial] at h
+    rw [ite_eq_left trivial] at h
     have hthrow : ∀ {α : Type} (m : String) (k : Unit → Except String α) (r : α), (throw m >>= k) ≠ Except.ok r :=
       fun _ _ _ e => by cases e
     by_cases hnm : ((o'.map (·.1)).eraseDups.length ≠ (o'.map (·.1)).length ∨ (o'.map (·.1)).any reserved = true)
-    · rw [if_pos hnm] at h; exact absurd h (hthrow _ _ _)
-    rw [if_neg hnm] at h
+    · rw [ite_eq_left hnm] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_right hnm] at h
     simp only [not_or, Decidable.not_not, Bool.not_eq_true] at hnm
     obtain ⟨hdup, hres⟩ := hnm
     by_cases hfn : namesB o' = true
     rotate_left
-    · rw [if_neg hfn] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hfn] at h
+    · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hfn] at h
     by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
     rotate_left
-    · rw [if_neg hsig] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hsig] at h
+    · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hsig] at h
     by_cases hdd : (o'.all fun e => ddAllB e.2.2) = true
     rotate_left
-    · rw [if_neg hdd] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hdd] at h
+    · rw [ite_eq_right hdd] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hdd] at h
     by_cases hly : LaySpec.layOk src = true
     rotate_left
-    · rw [if_neg hly] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hly] at h
+    · rw [ite_eq_right hly] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hly] at h
     have ho : o' = o := by cases h; rfl
     subst ho
     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
@@ -90,30 +90,30 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rcases he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
-    rw [if_pos trivial] at h
+    rw [ite_eq_left trivial] at h
     have hthrow : ∀ {α : Type} (m : String) (k : Unit → Except String α) (r : α), (throw m >>= k) ≠ Except.ok r :=
       fun _ _ _ e => by cases e
     by_cases hnm : ((o'.map (·.1)).eraseDups.length ≠ (o'.map (·.1)).length ∨ (o'.map (·.1)).any reserved = true)
-    · rw [if_pos hnm] at h; exact absurd h (hthrow _ _ _)
-    rw [if_neg hnm] at h
+    · rw [ite_eq_left hnm] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_right hnm] at h
     simp only [not_or, Decidable.not_not, Bool.not_eq_true] at hnm
     obtain ⟨hdup, hres⟩ := hnm
     by_cases hfn : namesB o' = true
     rotate_left
-    · rw [if_neg hfn] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hfn] at h
+    · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hfn] at h
     by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
     rotate_left
-    · rw [if_neg hsig] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hsig] at h
+    · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hsig] at h
     by_cases hdd : (o'.all fun e => ddAllB e.2.2) = true
     rotate_left
-    · rw [if_neg hdd] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hdd] at h
+    · rw [ite_eq_right hdd] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hdd] at h
     by_cases hly : LaySpec.layOk src = true
     rotate_left
-    · rw [if_neg hly] at h; exact absurd h (hthrow _ _ _)
-    rw [if_pos hly] at h
+    · rw [ite_eq_right hly] at h; exact absurd h (hthrow _ _ _)
+    rw [ite_eq_left hly] at h
     exact hly
   · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
     cases h

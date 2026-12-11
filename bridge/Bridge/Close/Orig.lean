@@ -56,7 +56,7 @@ theorem own_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
         have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
           simp [GenR.noNC, GenR.outside] at hbo
           exact hbo.1.1.1.1.1.1
-        rw [if_pos hc]
+        rw [ite_eq_left hc]
         refine ⟨_, _, rfl, trivial, lp_key .., ?_⟩
         -- the generator's loop def
         obtain ⟨hfi, hhd⟩ := hc

@@ -176,7 +176,7 @@ theorem u64_sep {p q : Nat} (hp : p < big) (hq : q < big)
   | isFalse hpq =>
     exfalso
     have e2 : (p == q) = false := beq_eq_false_iff_ne.mpr hpq
-    simp only [e2, beq_self_eq_true, if_true] at e
+    simp only [e2, beq_self_eq_true, ite_true] at e
     exact absurd (lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ e) (by decide)
 
 /-- the lengths of two byte lists whose encodings denote the same set agree (`lenN`) -/

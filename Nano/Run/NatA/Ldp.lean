@@ -15,7 +15,7 @@ theorem wr_comm {st : CallProbe.St} {a b : Nat} {X Y : UInt64} (ha0 : a ≠ 0) (
     by_cases e1 : i = a
     · subst e1; simp [hab]
     · simp [e1]
-  simp only [CallProbe.wr, ha0, hb0, if_false]
+  simp only [CallProbe.wr, ha0, hb0, ite_false]
   show ({ st with x := CallProbe.upd (CallProbe.upd st.x a X) b Y } : CallProbe.St) =
     { st with x := CallProbe.upd (CallProbe.upd st.x b Y) a X }
   rw [this]

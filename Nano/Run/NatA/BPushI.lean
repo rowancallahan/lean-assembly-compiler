@@ -22,7 +22,7 @@ theorem n_addLsl3 {K : LayW} {A : List Nat} {s0 s : M.State} {st : CallProbe.St}
 theorem wr_wr15 (s : CallProbe.St) (x y : UInt64) :
     CallProbe.wr (CallProbe.wr s 15 x) 15 y = CallProbe.wr s 15 y := by
   simp only [CallProbe.wr]
-  rw [if_neg (by decide), if_neg (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide)]
   congr 1
   funext i
   simp [CallProbe.upd]

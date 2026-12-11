@@ -30,7 +30,7 @@ theorem v9_cw {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) :
     | nt => rfl
     | pr h5 _ _ _ hw _ _ =>
       have : ¬ w < 5 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
-      simp only [this, if_false, hw, cw, Sh.width]
+      simp only [this, ite_false, hw, cw, Sh.width]
 
 theorem tok_cell_num {h : Buf} {p : UInt64} {toks : List Tok} (r : TokAt h p toks) {v : Nat} {rest : List Tok}
     (e : toks = .num v :: rest) : bget h (d11 + p) = 5 := by
@@ -85,11 +85,11 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
     rw [ev] at hs ⊢
     unfold v120 at hs ⊢
     simp only [UInt64.add_zero, c14, show ((14 : UInt64) == 6) = false from rfl, show ((14 : UInt64) == 5) = false from rfl,
-      beq_self_eq_true, if_true, Bool.false_eq_true, if_false, k0, beq_iff_eq] at hs ⊢
+      beq_self_eq_true, ite_true, Bool.false_eq_true, ite_false, k0, beq_iff_eq] at hs ⊢
     generalize v7 16777216 g (bget g 4) (bget g 3) = g1 at s21 hfb hdrop hs ⊢
     have R1' : Rep g1 ts st fs := rep_same R1 s21 (Or.inl rfl) hdrop
     rcases hfb with ⟨h0, hnone⟩ | ⟨i, hi1, hilt, hsome⟩
-    · rw [if_pos h0] at hs ⊢
+    · rw [ite_eq_left h0] at hs ⊢
       have R2 := rep_push .argName 0 0 R1' rfl trivial hs
       exact ⟨[.argName], st, by simp [stepF, et, hnone], R2⟩
     · have hne : bget g1 21 ≠ 0 := by
@@ -101,7 +101,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         nameSeq_same s21 (by decide) nm _ (by have := hNm.2.2; rw [tn_add _ _ (by simp; omega)]; simp; omega) hNm.2.1
       have hskip := v86_skip nm 16777216 g1 (bget g 3 + 1) hseq
         (by rw [e7, tn_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
-      rw [if_neg hne, e3, hskip] at hs ⊢
+      rw [ite_eq_right hne, e3, hskip] at hs ⊢
       generalize hP : bget g 3 + 1 + 2 * nm.length.toUInt64 + 1 = P at hs ⊢
       have c2g : ∀ j : UInt64, j.toNat ≠ 3 → bget (bset g1 3 P) j = bget g1 j := fun j a => bget_bset' _ _ _ _ (by simp; omega)
       have hj1 : (i + 1).toUInt64 - 1 = i.toUInt64 := by
@@ -114,9 +114,9 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       simp only [c2g 21 (by decide), hi1, hj1, rc 1 (by decide), rc 2 (by decide)] at hs ⊢
       generalize hwv : bget g (d9 + 4 * i.toUInt64 + 2) = wv at hs a2 ⊢
       by_cases cw4 : wv = 4
-      · rw [if_pos cw4] at hs
+      · rw [ite_eq_left cw4] at hs
         exact absurd (stat0 _ (by simp only [length_bset]; rw [s21.1]; omega)) hs
-      rw [if_neg cw4] at hs ⊢
+      rw [ite_eq_right cw4] at hs ⊢
       have hnt : (st.binds[i]'hilt).sh ≠ some .nt := by
         intro e; rw [e] at a2; exact cw4 (ShapeCode.nt_code a2)
       have es2 : ShTabAgree g (bset g1 3 P) := fun j a _ => by rw [c2g j (by omega), s21.2 j (by omega) (by omega)]
@@ -146,7 +146,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         (st.binds[i]'hilt).sh false wv (a2.frame es3) (by decide) (fun h2 => absurd rfl h2) (by decide) hs
       refine ⟨[], st', ?_, R4⟩
       obtain ⟨_, rfl⟩ := mkNode_inv hm
-      simp only [stepF, et, hsome, locOf, if_neg hnt]
+      simp only [stepF, et, hsome, locOf, ite_eq_right hnt]
       simp
   · have ev : step h = v1 g 55 0 0 := by rw [E]; simp [v96, v120, c6, c5, c14]
     rw [ev] at hs ⊢

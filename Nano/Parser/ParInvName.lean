@@ -85,7 +85,7 @@ theorem idxOf_findB (tab : List (UInt64 × List UInt64)) (bs : List Bd) (nx : Li
       exact Or.inr ⟨j, by simp [hq], by omega, by simp [this]⟩
     · have : ¬ (bs[j]'(by omega)).name = x := by
         intro c; apply hq; apply map_toNat_inj; rw [e, c, hx]
-      simp only [hq, this, if_false]
+      simp only [hq, this, ite_false]
       exact idxOf_findB tab bs nx x hx hl hn j (by omega)
 
 /-- a table of name positions and spellings for the bindings -/

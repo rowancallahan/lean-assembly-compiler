@@ -161,7 +161,7 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
       · refine htab1 m hd ?_
         have e' : (m == trName nS) = false := by simpa [beq_iff_eq] using e
         show (if (m == trName nS || (recNames (Ls.map RK.toG)).contains m) = true then none else tabF m) = some hd
-        rw [e', Bool.false_or, if_neg hc]; exact hm
+        rw [e', Bool.false_or, ite_eq_right hc]; exact hm
   -- the aux records of `s`
   obtain ⟨M', hst', hB', htab', hsame', htr', -⟩ := rec_fold tabF (BB eqs R) R
     (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint))

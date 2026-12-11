@@ -15,7 +15,7 @@ theorem v98_eq : ∀ (n : Nat) (h : Buf) (j : UInt64) (o : Buf), h.length < 2 ^ 
         rw [UInt64.lt_iff_toNat_lt]; simp [bsize, UInt64.toNat_ofNat']; omega
       have hs : (j + 1).toNat = j.toNat + 1 := by
         rw [UInt64.toNat_add]; simp; omega
-      simp only [v98, hlt, if_true]
+      simp only [v98, hlt, ite_true]
       rcases v98_eq n h (j + 1) (bpush o (bget h j)) hl (by omega) with e | e
       · exact Or.inl e
       · right
@@ -25,7 +25,7 @@ theorem v98_eq : ∀ (n : Nat) (h : Buf) (j : UInt64) (o : Buf), h.length < 2 ^ 
         rw [List.drop_eq_getElem_cons hi]; simp [List.getD, hi]
     · have hlt : ¬ j < bsize h := by
         rw [UInt64.lt_iff_toNat_lt]; simp [bsize, UInt64.toNat_ofNat']; omega
-      simp only [v98, hlt, if_false]
+      simp only [v98, hlt, ite_false]
       right; simp [List.drop_eq_nil_of_le (show h.length ≤ j.toNat by omega)]
 
 /-- the cells `fin` checks on the last def row: name spelled `m`, no non-input parameter, exactly one parameter, its code 3 (List), result code 3 -/
@@ -40,17 +40,17 @@ theorem fin_ne (ts h : Buf) (hl : h.length < 2 ^ 64) (hj : (d11 + bsize ts + 1).
   unfold fin at hne ⊢
   simp only [] at hne ⊢
   have one : ((1 : UInt64) == 0) = false := by decide
-  simp only [one, Bool.false_eq_true, if_false] at hne ⊢
+  simp only [one, Bool.false_eq_true, ite_false] at hne ⊢
   by_cases h0 : bget h 0 = 2
   · by_cases h12 : 0 < bget h 12
-    · simp only [h0, beq_self_eq_true, if_true, h12] at hne ⊢
+    · simp only [h0, beq_self_eq_true, ite_true, h12] at hne ⊢
       by_cases c1 : bget h (d11 + bget h (d7 + 8 * (bget h 12 - 1)) + 2) = 109
       · by_cases c2 : bget h (d11 + bget h (d7 + 8 * (bget h 12 - 1)) + 3) = 0
         · by_cases c3 : bget h (d7 + 8 * (bget h 12 - 1) + 2) = 0
           · by_cases c6 : bget h (d7 + 8 * (bget h 12 - 1) + 6) = 1
             · by_cases c4 : bget h (d7 + 4096 + bget h (d7 + 8 * (bget h 12 - 1) + 5)) = 3
               · by_cases c5 : bget h (d7 + 8 * (bget h 12 - 1) + 3) = 3
-                · simp only [c1, c2, c3, c6, c4, c5, beq_self_eq_true, if_true] at hne ⊢
+                · simp only [c1, c2, c3, c6, c4, c5, beq_self_eq_true, ite_true] at hne ⊢
                   refine ⟨trivial, trivial, ⟨c1, c2, c3, c6, c4, c5⟩, ?_⟩
                   rcases v98_eq 16777216 h (d11 + bsize ts + 1) bnew hl hj with e | e
                   · exact absurd e hne

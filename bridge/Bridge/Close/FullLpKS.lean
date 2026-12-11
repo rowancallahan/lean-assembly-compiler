@@ -89,7 +89,7 @@ theorem lp_hkS {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {
     obtain ⟨n, ty, val⟩ := e
     simp only at hs hb
     unfold defEqs
-    simp only [hs, hb, hsh, and_self, if_true]
+    simp only [hs, hb, hsh, and_self, ite_true]
     exact List.mem_append_right _ hu'
   exact P.kind_thmRK (by omega) hok hu' (List.mem_flatMap.mpr ⟨e, hc.mem, hue⟩) hrk _ _ _
 

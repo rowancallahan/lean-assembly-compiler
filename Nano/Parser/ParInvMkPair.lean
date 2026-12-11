@@ -11,7 +11,7 @@ theorem v2_stat : ∀ (N : Nat) (h : Buf) (j z c : UInt64), bget h 0 = 0 → bge
     rw [v2]
     by_cases c0 : c = 0
     · simp [c0, h0]
-    · simp only [c0, beq_iff_eq, if_false]
+    · simp only [c0, beq_iff_eq, ite_false]
       apply v2_stat N _ _ _ _
       rw [bget_bset' _ _ _ _ ?_, h0]
       generalize bget h (d3 + j) = x
@@ -23,7 +23,7 @@ theorem v5_stat (h : Buf) (c a b w t n : UInt64) (h0 : bget h 0 = 0) : bget (v5 
   by_cases g1 : bget h 9 < d13
   · by_cases g2 : n < bget h 8 + 1
     · by_cases g3 : bget h 8 - n < d4
-      · simp only [g1, g2, g3, if_true]
+      · simp only [g1, g2, g3, ite_true]
         have z1 := UInt64.lt_iff_toNat_lt.mp g1
         have j1 := UInt64.lt_iff_toNat_lt.mp g3
         simp only [d13, d4, show (16384 : UInt64).toNat = 16384 from rfl, show (4096 : UInt64).toNat = 4096 from rfl] at z1 j1
@@ -40,9 +40,9 @@ theorem v5_stat (h : Buf) (c a b w t n : UInt64) (h0 : bget h 0 = 0) : bget (v5 
         rw [bget_bset' _ _ _ _ (ne 6 (by decide)), bget_bset' _ _ _ _ (ne 5 (by decide)), bget_bset' _ _ _ _ (ne 4 (by decide)),
           bget_bset' _ _ _ _ (ne 3 (by decide)), bget_bset' _ _ _ _ (ne 2 (by decide)), bget_bset' _ _ _ _ (ne 1 (by decide)),
           bget_bset' _ _ _ _ (by simpa using ne 0 (by decide)), h0]
-      · simp only [g1, g2, g3, if_true, if_false]; exact status_bset0 h
-    · simp only [g1, g2, if_true, if_false]; exact status_bset0 h
-  · simp only [g1, if_false]; exact status_bset0 h
+      · simp only [g1, g2, g3, ite_true, ite_false]; exact status_bset0 h
+    · simp only [g1, g2, ite_true, ite_false]; exact status_bset0 h
+  · simp only [g1, ite_false]; exact status_bset0 h
 
 /-! ## task 42: `mkPair` (v107) -/
 theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkPair :: fs))
@@ -87,7 +87,7 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   · cases hpy : vy.pend
     · have zx : pX = 0 := by rw [fX.2.2.2.2, hpx]; rfl
       have zy : pY = 0 := by rw [fY.2.2.2.2, hpy]; rfl
-      simp only [zx, zy, beq_self_eq_true, if_true] at hs ⊢
+      simp only [zx, zy, beq_self_eq_true, ite_true] at hs ⊢
       have hs2 : bget (v10 16777216 h1 cX cY 0) 0 ≠ 0 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
       have hlw : l.width < 2 ^ 20 := by have := hc20 vx (by rw [evs]; simp); rw [hxl] at this; exact this
       have hrw : rr.width < 2 ^ 20 := by have := hc20 vy (by rw [evs]; simp); rw [hyr] at this; exact this
@@ -97,12 +97,12 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
       obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 2 6 2 0 (some (.p l rr)) false _ w2 (by decide) (fun _ _ => ⟨by decide, by decide⟩)
         (by decide) hs
       refine ⟨[], st', ?_, R3⟩
-      simp only [stepF, evs, hxl, hyr, hpx, hpy, Bool.or_false, Bool.false_eq_true, if_false, nl, nr, or_self,
+      simp only [stepF, evs, hxl, hyr, hpx, hpy, Bool.or_false, Bool.false_eq_true, ite_false, nl, nr, or_self,
         show ¬ 2 ^ 20 ≤ l.width + rr.width by omega]
       rw [show (vy :: vx :: rest) = st.vals from evs.symm, em]; rfl
     · have zy : pY = 1 := by rw [fY.2.2.2.2, hpy]; rfl
       have zx : pX = 0 := by rw [fX.2.2.2.2, hpx]; rfl
-      simp only [zx, zy, beq_self_eq_true, if_true] at hs; exact absurd dead (by simpa using hs)
+      simp only [zx, zy, beq_self_eq_true, ite_true] at hs; exact absurd dead (by simpa using hs)
   · have zx : pX = 1 := by rw [fX.2.2.2.2, hpx]; rfl
     simp only [zx] at hs; exact absurd dead (by simpa using hs)
 

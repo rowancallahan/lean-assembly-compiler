@@ -143,7 +143,7 @@ theorem bin_srun9 {K : LayW} {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x
   · simp [run, step, h0, h1, h2, h3, h4, wr] at hc; subst hc; simp [SafeX, h5, t8] <;> omega
   · simp [run, step, h0, h1, h2, h3, h4, h5, wr] at hc; subst hc; simp [SafeX, h6, t8] <;> omega
   · simp only [run, step, h0, h1, h2, h3, h4, h5, h6, wr, e0, e8, Option.bind_some, show (6:Nat) ≠ 0 by decide,
-      show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, if_false, upd_same, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
+      show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, ite_false, upd_same, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
       upd_other _ _ (show (31:Nat) ≠ 5 by decide), Option.some.injEq] at hc
     subst hc
     simp [SafeX, h7, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_same, ea, t8]
@@ -425,7 +425,7 @@ theorem copy_sr {K : LayW} {C pc p q} (s : St) (hq : ∀ k, k ≤ q → At C pc 
         have : ea (s.x 31) (8 * ((q - 1 - k : Nat) : Int)) = (s.x 31).toNat + 8 * (q - 1 - k) := by simp only [ea]; omega
         rw [this]; exact w1
       · simp [run, step, h0] at hc; subst hc
-        simp only [SafeX, h1, wr, show (5 : Nat) ≠ 0 by decide, if_false, upd_other _ _ (show (8:Nat) ≠ 5 by decide), x8]
+        simp only [SafeX, h1, wr, show (5 : Nat) ≠ 0 by decide, ite_false, upd_other _ _ (show (8:Nat) ≠ 5 by decide), x8]
         refine ⟨by decide, by decide, by omega, by omega, by omega, ?_⟩
         have : ea (s.x 8) (8 * (p : Int) + 16 - 8 * ((k + 1 : Nat) : Int)) = (s.x 8).toNat + 8 * p + 16 - 8 * (k + 1) := by
           simp only [ea]; omega
@@ -481,7 +481,7 @@ theorem epi_srun {K : LayW} {C e p q} (s : St) (hC : At C e (epi p q))
       generalize (wr s'' 31 _).x 15 = z
       have := z.toNat_lt; omega
     · simp [run, step, c0, c1] at hc; subst hc
-      simp only [SafeX, c2, wr, show (31 : Nat) ≠ 0 by decide, show (8 : Nat) ≠ 0 by decide, if_false,
+      simp only [SafeX, c2, wr, show (31 : Nat) ≠ 0 by decide, show (8 : Nat) ≠ 0 by decide, ite_false,
         upd_other _ _ (show (14:Nat) ≠ 8 by decide), upd_other _ _ (show (14:Nat) ≠ 31 by decide), y14]
       obtain ⟨j0, hj0⟩ := hra
       have wk2 : s''.ly = s.ly := (run_star hr').w
@@ -602,7 +602,7 @@ theorem bset_srun {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc bset
         = (s.m ((s.x 31).toNat + 16)).toNat + 16 + 8 * (s.m ((s.x 31).toNat + 8)).toNat := by
       simp only [ea, sa]; omega
     have hcc : ¬ (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
-    simp only [if_pos hi] at hj
+    simp only [ite_eq_left hi] at hj
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8) with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
@@ -623,7 +623,7 @@ theorem bset_srun {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc bset
     · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] at hc; subst hc
       simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
   · have hcc : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
-    simp only [if_neg hi] at hj
+    simp only [ite_eq_right hi] at hj
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5) with
       rfl | rfl | rfl | rfl | rfl | rfl
     · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hcc, hi, upd_ne, upd_same] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
@@ -670,7 +670,7 @@ theorem bget_srun {K : LayW} {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 =
   by_cases hi : (s.m (s.x 31).toNat).toNat < (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat
   · have hb' := hb hi
     have w3' := w3 hi
-    simp only [if_pos hi] at hj
+    simp only [ite_eq_left hi] at hj
     have s3 : (s.m (s.x 31).toNat <<< 3).toNat = 8 * (s.m (s.x 31).toNat).toNat := by
       simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
     have hcc : ¬ (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
@@ -700,7 +700,7 @@ theorem bget_srun {K : LayW} {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 =
       simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
     · simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] at hc; subst hc
       simp [SafeX, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', s3, ea16] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp only [if_neg hi] at hj
+  · simp only [ite_eq_right hi] at hj
     have hcc : (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hcc, t8, t8', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
@@ -736,7 +736,7 @@ theorem rd_srun {K : LayW} {C pc} (s : St) (hC : At C pc rdT) (hx0 : s.x 0 = 0) 
   have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
   have e1 : ∀ b : UInt64, ea b 0 = b.toNat := by intro b; simp [ea]
   by_cases hi : (s.m (s.x 31).toNat).toNat < (s.x 29).toNat
-  · simp only [if_pos hi] at hj
+  · simp only [ite_eq_left hi] at hj
     have w1' := w1 hi
     have hs : (s.x 28 + s.m (s.x 31).toNat).toNat = (s.x 28).toNat + (s.m (s.x 31).toNat).toNat := by
       rw [UInt64.toNat_add]; simp; omega
@@ -753,7 +753,7 @@ theorem rd_srun {K : LayW} {C pc} (s : St) (hC : At C pc rdT) (hx0 : s.x 0 = 0) 
       simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
     · simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] at hc; subst hc
       simp [SafeX, h0, h1, h2, h3, h4, h5, wr, e0, e1, hcc, hs, hi, hx0, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide)] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩
-  · simp only [if_neg hi] at hj
+  · simp only [ite_eq_right hi] at hj
     have hcc : (s.x 29).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl
     · simp [run] at hc; subst hc; simp [SafeX, h0, h1, h2, h5, wr, e0, e1, hcc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega] <;> first | omega | assumption | exact ⟨by omega, by assumption⟩

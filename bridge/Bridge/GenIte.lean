@@ -213,11 +213,11 @@ theorem conv_iteLt {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (h
   refine .trans ?_ (.trans c2 ?_)
   · simpa [iteTC, condTC, ltC, decC, bleC, natModC, ofNatNatC, u64ofC, litC, NanoDen.u64C, Tiny.natC, ofNatC] using c1
   by_cases h : x < y
-  · rw [if_pos h, show decide (y ≤ x) = false by simp; omega]
+  · rw [ite_eq_left h, show decide (y ≤ x) = false by simp; omega]
     have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condFT s) (as := [e, t]) (hmS _ (by simp [iteThms]))
       (.cons he (.cons ht .nil))
     simpa [condFT, condTC, substB_apps, substB, trS_sub, boolC] using c3
-  · rw [if_neg h, show decide (y ≤ x) = true by simp; omega]
+  · rw [ite_eq_right h, show decide (y ≤ x) = true by simp; omega]
     have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condTT s) (as := [e, t]) (hmS _ (by simp [iteThms]))
       (.cons he (.cons ht .nil))
     simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
@@ -245,11 +245,11 @@ theorem conv_iteLtN {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (
   refine .trans ?_ (.trans c2 ?_)
   · simpa [iteTC, condTC, ltNC, decNC, bleC, litC, Tiny.natC] using c1
   by_cases h : x < y
-  · rw [if_pos h, show decide (y ≤ x) = false by simp; omega]
+  · rw [ite_eq_left h, show decide (y ≤ x) = false by simp; omega]
     have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condFT s) (as := [e, t]) (hmS _ (by simp [iteThms]))
       (.cons he (.cons ht .nil))
     simpa [condFT, condTC, substB_apps, substB, trS_sub, boolC] using c3
-  · rw [if_neg h, show decide (y ≤ x) = true by simp; omega]
+  · rw [ite_eq_right h, show decide (y ≤ x) = true by simp; omega]
     have c3 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := condTT s) (as := [e, t]) (hmS _ (by simp [iteThms]))
       (.cons he (.cons ht .nil))
     simpa [condTT, condTC, substB_apps, substB, trS_sub, boolC] using c3
@@ -275,7 +275,7 @@ theorem conv_natBeq : ∀ a b : Nat, Conv tab eqs thms [] (natBeqC (litC a) (lit
     have c1 := cong_natBeq htabE heqsE hBuf hG htabI .lit .lit .lit0 .lit0
     have c2 := Conv.inst (tab := tab) (eqs := eqs) (Γ := []) (t := beqZZ) (as := []) (hG _ (by simp [thmsI, thmsIte])) .nil
     have := Conv.trans c1 c2
-    simp only [beqZZ, boolC, substB, natBeqC, if_true] at this ⊢
+    simp only [beqZZ, boolC, substB, natBeqC, ite_true] at this ⊢
     exact this
   | 0, b + 1 => by
     have c1 := cong_natBeq htabE heqsE hBuf hG htabI .lit .lit .lit0 (.litS (k := b))
@@ -323,7 +323,7 @@ theorem conv_iteBeq {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) (
     (hmS _ (by simp [iteThms])) (.cons .lit (.cons .lit (.cons ht (.cons he .nil))))
   simp only [iteBeqT, iteTC, condTC, eqBC, beqUC, instBC, deqUC, natBeqC, natModC, ofNatNatC, u64ofC, litC, substB_apps,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, List.map_cons, List.map_nil, substB,
-    List.getD_cons_succ, List.getD_cons_zero, trS_sub, NanoDen.u64C, Tiny.natC, substB_const, ofNatC, boolC, boolTy, if_true,
+    List.getD_cons_succ, List.getD_cons_zero, trS_sub, NanoDen.u64C, Tiny.natC, substB_const, ofNatC, boolC, boolTy, ite_true,
     substB_instBU] at c1
   have hx' : HasTy NanoLDen.tab NanoLDen.eqs [] (natModC (litC x) (ofNatNatC (litC big))) natC := hty_natMod .lit (hty_ofNatNat .lit)
   have hy' : HasTy NanoLDen.tab NanoLDen.eqs [] (natModC (litC y) (ofNatNatC (litC big))) natC := hty_natMod .lit (hty_ofNatNat .lit)
@@ -351,7 +351,7 @@ theorem conv_iteBeqN {s : Sh} (hT : HasTy tab eqs [] (trS s) (.sort AddOne.L1)) 
     (hmS _ (by simp [iteThms])) (.cons .lit (.cons .lit (.cons ht (.cons he .nil))))
   simp only [iteBeqNT, iteTC, condTC, eqBC, beqNatC, instBC, deqNC, natBeqC, litC, substB_apps,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, List.map_cons, List.map_nil, substB,
-    List.getD_cons_succ, List.getD_cons_zero, trS_sub, Tiny.natC, substB_const, boolC, boolTy, if_true] at c1
+    List.getD_cons_succ, List.getD_cons_zero, trS_sub, Tiny.natC, substB_const, boolC, boolTy, ite_true] at c1
   have c2 : Conv tab eqs thms [] (condTC (trS s) (natBeqC (litC x) (litC y)) t e) (condTC (trS s) (boolC (x == y)) t e) (trS s) :=
     .cong (h := .const (nm "cond") [AddOne.L1]) (Ts := [.sort AddOne.L1, boolTy, trS s, trS s])
       (hty_condT htabE heqsE hBuf hT (hty_natBeq htabE heqsE hBuf hG htabI .lit .lit) ht he)
@@ -710,12 +710,12 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
         cases bb with
         | true =>
           have hxy : (x.toNat == y.toNat) = true := by rw [hlt]; exact hbb.symm
-          rw [if_pos hxy] at ci
+          rw [ite_eq_left hxy] at ci
           obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
           exact ⟨X, d1, by simpa using d2⟩
         | false =>
           have hxy : ¬ (x.toNat == y.toNat) = true := by rw [hlt, ← hbb]; simp
-          rw [if_neg hxy] at ci
+          rw [ite_eq_right hxy] at ci
           obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
           exact ⟨X, d1, by simpa using d2⟩
       obtain ⟨Y, dY1, dY2⟩ := hbr'
@@ -841,12 +841,12 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
         cases bb with
         | true =>
           have hxy : (x == y) = true := hbb.symm
-          rw [if_pos hxy] at ci
+          rw [ite_eq_left hxy] at ci
           obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
           exact ⟨X, d1, by simpa using d2⟩
         | false =>
           have hxy : ¬ (x == y) = true := by rw [← hbb]; simp
-          rw [if_neg hxy] at ci
+          rw [ite_eq_right hxy] at ci
           obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
           exact ⟨X, d1, by simpa using d2⟩
       obtain ⟨Y, dY1, dY2⟩ := hbr'
@@ -953,12 +953,12 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
         cases bb with
         | true =>
           have hxy : x < y := hlt.1 (by simpa using hbb.symm)
-          rw [if_pos hxy] at ci
+          rw [ite_eq_left hxy] at ci
           obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
           exact ⟨X, d1, by simpa using d2⟩
         | false =>
           have hxy : ¬ x < y := fun h => by simp [hlt.2 h] at hbb
-          rw [if_neg hxy] at ci
+          rw [ite_eq_right hxy] at ci
           obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
           exact ⟨X, d1, by simpa using d2⟩
       obtain ⟨Y, dY1, dY2⟩ := hbr'
@@ -1060,12 +1060,12 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
     cases bb with
     | true =>
       have hxy : x.toNat < y.toNat := hlt.1 (by simpa using hbb.symm)
-      rw [if_pos hxy] at ci
+      rw [ite_eq_left hxy] at ci
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cT)
       exact ⟨X, d1, by simpa using d2⟩
     | false =>
       have hxy : ¬ x.toNat < y.toNat := fun h => by simp [hlt.2 h] at hbb
-      rw [if_neg hxy] at ci
+      rw [ite_eq_right hxy] at ci
       obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0 (.trans ci cE)
       exact ⟨X, d1, by simpa using d2⟩
   obtain ⟨Y, dY1, dY2⟩ := hbr'

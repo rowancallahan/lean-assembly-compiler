@@ -216,12 +216,12 @@ theorem bset_runK {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT) (hx0 : s
     have ea16 : ea ((s.m ((s.x 31).toNat + 16)) + (s.m ((s.x 31).toNat + 8)) <<< 3) 16
         = (s.m ((s.x 31).toNat + 16)).toNat + 16 + 8 * (s.m ((s.x 31).toNat + 8)).toNat := by
       simp only [ea, sa]; omega
-    simp only [if_pos hi]
+    simp only [ite_eq_left hi]
     have hc : ¬ (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
     simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hc, hi, upd_ne, upd_same]
     intro r h5 h6 h7 h14 h31
     simp [upd, h5, h6, h7, h14, h31]
-  · simp only [if_neg hi]
+  · simp only [ite_eq_right hi]
     have hc : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
     simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hc, hi, upd_ne, upd_same,
       show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega]

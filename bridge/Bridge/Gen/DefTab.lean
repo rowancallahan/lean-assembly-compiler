@@ -19,7 +19,7 @@ theorem defKeys_sub (o : List (String × X × X)) :
     simp only [List.filterMap_cons, List.map_cons]
     cases hs : sigTy e.2.1 with
     | none => exact ih.cons _
-    | some q => simp only [Option.map_some, List.map_cons]; exact ih.cons₂ _
+    | some q => simp only [Option.map_some, List.map_cons]; exact ih.cons_cons _
 
 
 end Bridge.Gen

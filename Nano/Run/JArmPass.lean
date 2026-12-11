@@ -56,9 +56,9 @@ theorem e46_s (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.drop 
     rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e46]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he]
-  rw [if_neg (by simpa using h0), if_neg (by simpa using h37)]
+  rw [ite_eq_right (by simpa using h0), ite_eq_right (by simpa using h37)]
 
 /-- pass 1 rejects where no atom is selected -/
 theorem e46_f0 (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.drop q) = 0) :
@@ -67,7 +67,7 @@ theorem e46_f0 (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.drop
     rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e46]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he, h0]
   rfl
 
@@ -79,9 +79,9 @@ theorem e46_f37 (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.dro
     rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e46]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he]
-  rw [if_neg (by simpa using h0), h37]
+  rw [ite_eq_right (by simpa using h0), h37]
   rfl
 
 /-- pass 1 at the end of the program -/
@@ -143,7 +143,7 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
       rw [← bsize_gw] at h ⊢
       rw [ee] at h ⊢
       by_cases hs : bsize o < 262144
-      · rw [if_pos hs] at h ⊢
+      · rw [ite_eq_left hs] at h ⊢
         have hs' : o.length < 262144 := by
           have := UInt64.lt_iff_toNat_lt.1 hs
           rw [bsize_tU, ArmRA.toU_toNat (by omega)] at this
@@ -157,7 +157,7 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
         · intro p hp
           have hpq : Cj.length ≠ p := fun e => hp o.length (by rw [← e]; simp [ats, bnd])
           exact getD_set_ne _ _ _ _ hpq
-      · rw [if_neg hs] at h
+      · rw [ite_eq_right hs] at h
         exact absurd rfl h
 
 end

@@ -55,7 +55,7 @@ theorem nmid_of_rel {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {p : Nat 
     have e := wordBytes_get A i hi k hk
     rw [← hI, List.getElem?_eq_getElem hlt] at e
     exact e
-  · simp only [mview, h0, h32, and_self, if_true]; exact hR.x j h0 h32 hd
+  · simp only [mview, h0, h32, and_self, ite_true]; exact hR.x j h0 h32 hd
 
 /-- **from the view to the relation**: at an anchor `pc` at word `q` -/
 theorem rel_of_nmid {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {A : List Nat} {q pc : Nat}

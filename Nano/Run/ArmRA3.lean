@@ -136,19 +136,19 @@ theorem c1_all (x : List UInt8) (n : Nat) (hn : n < 2 ^ 63) : ∀ fuel i, i ≤ 
   | fuel + 1, i, h0, h => by
     simp only [RA.c1]
     by_cases hi : i < n
-    · rw [if_pos (by rw [ltU (by omega) (by omega)]; exact hi), succU (by omega)]
+    · rw [ite_eq_left (by rw [ltU (by omega) (by omega)]; exact hi), succU (by omega)]
       by_cases hc : RA.c0 (RA.w x i.toUInt64) i.toUInt64 n.toUInt64 = 1
-      · rw [if_pos (by rw [hc]; rfl), c1_all x n hn fuel (i + 1) (by omega) (by omega)]
+      · rw [ite_eq_left (by rw [hc]; rfl), c1_all x n hn fuel (i + 1) (by omega) (by omega)]
         constructor
         · intro H k h1 h2; by_cases e : k = i
           · subst e; exact hc
           · exact H k (by omega) h2
         · intro H k h1 h2; exact H k (by omega) h2
-      · rw [if_neg (by intro e; exact hc (beq_iff_eq.1 e))]
+      · rw [ite_eq_right (by intro e; exact hc (beq_iff_eq.1 e))]
         constructor
         · intro e; exact absurd e (by decide)
         · intro H; exact absurd (H i (Nat.le_refl _) hi) hc
-    · rw [if_neg (by rw [ltU (by omega) (by omega)]; exact hi)]
+    · rw [ite_eq_right (by rw [ltU (by omega) (by omega)]; exact hi)]
       simp only [true_iff]; intro k h1 h2; omega
 
 theorem l0_eq (x : List UInt8) (n : UInt64) (e : Nat) (he : e < 2 ^ 63) (F : Nat → List UInt8) :
@@ -160,10 +160,10 @@ theorem l0_eq (x : List UInt8) (n : UInt64) (e : Nat) (he : e < 2 ^ 63) (F : Nat
   | fuel + 1, i, o, h0, h, H => by
     simp only [RA.l0]
     by_cases hi : i < e
-    · rw [if_pos (by rw [ltU (by omega) (by omega)]; exact hi), succU (by omega), H i (Nat.le_refl _) hi,
+    · rw [ite_eq_left (by rw [ltU (by omega) (by omega)]; exact hi), succU (by omega), H i (Nat.le_refl _) hi,
         l0_eq x n e he F fuel (i + 1) _ (by omega) (by omega) (fun k h1 h2 => H k (by omega) h2)]
       rw [show e - i = (e - (i + 1)) + 1 by omega, List.range'_succ, List.flatMap_cons, List.append_assoc]
-    · rw [if_neg (by rw [ltU (by omega) (by omega)]; exact hi), show e - i = 0 by omega]; simp
+    · rw [ite_eq_right (by rw [ltU (by omega) (by omega)]; exact hi), show e - i = 0 by omega]; simp
 
 theorem flat_len (ws : List UInt64) : (ws.flatMap le4).length = 4 * ws.length := by
   induction ws with
@@ -195,8 +195,8 @@ theorem m_eq (c : Nat) (hc : c < 2 ^ 18) (ws : List UInt64) (hn : ws.length < 2 
     rw [hb 0 0 rfl (by omega), hb 1 1 rfl (by omega), hb 2 2 rfl (by omega), hb 3 3 rfl (by omega)]
     exact word_back c.toUInt64 (by rw [tU (by omega)]; omega)
   unfold RA.m RA.l1
-  rw [hlen, hhd, if_neg (by rw [UInt64.lt_iff_toNat_lt, tU (by omega)]; simp),
-    if_pos (by apply beq_iff_eq.2; apply u64; wnorm; omega),
+  rw [hlen, hhd, ite_eq_right (by rw [UInt64.lt_iff_toNat_lt, tU (by omega)]; simp),
+    ite_eq_left (by apply beq_iff_eq.2; apply u64; wnorm; omega),
     show ((4 + 4 * ws.length).toUInt64 - 4) >>> 2 = ws.length.toUInt64 from
       u64 (by wnorm; rw [UInt64.toNat_sub, UInt64.toNat_ofNat']; simp; omega)]
   simp only []
@@ -213,11 +213,11 @@ theorem m_eq (c : Nat) (hc : c < 2 ^ 18) (ws : List UInt64) (hn : ws.length < 2 
   rw [hs, he]
   have hc1 := c1_all x ws.length (by omega) (len' x) 0 (by omega) (by unfold len'; omega)
   by_cases hV : ∀ k (h : k < ws.length), RA.c0 ws[k] k.toUInt64 ws.length.toUInt64 = 1
-  · rw [if_pos hV, if_pos (by
+  · rw [ite_eq_left hV, ite_eq_left (by
       apply beq_iff_eq.2; apply hc1.2; intro k _ h2; rw [hwx k h2]; exact hV k h2)]
     rw [l0_eq x _ _ (by omega) F (len' x) (c * 32000) [] (by omega) (by unfold len'; omega)
       (fun k _ h2 o' => by rw [hwx k (by omega), ← hx]; exact hF k (by omega) (hV k (by omega)) o'), List.nil_append]
-  · rw [if_neg hV, if_neg]
+  · rw [ite_eq_right hV, ite_eq_right]
     intro e; apply hV; intro k h
     have := (hc1.1 (beq_iff_eq.1 e)) k (by omega) h
     rwa [hwx k h] at this
@@ -284,7 +284,7 @@ theorem rv2arm_ok (Cj : List J) (hn : Cj.length < 2 ^ 18) (hJ : ∀ j ∈ Cj, JO
     m_eq c (by omega) _ (by simp; omega) hw F (by simp; omega) (hF c)
   rw [fm_congr _ (fun c hc => hm c (List.mem_range.1 hc))] at hne ⊢
   by_cases hV : ∀ k (h : k < (Cj.map encG).length), RA.c0 (Cj.map encG)[k] k.toUInt64 (Cj.map encG).length.toUInt64 = 1
-  · rw [fm_congr _ (fun c _ => if_pos hV)]
+  · rw [fm_congr _ (fun c _ => ite_eq_left hV)]
     simp only [List.length_map]
     rw [chunks F Cj.length, show min ((Cj.length + 31999) / 32000 * 32000) Cj.length = Cj.length by omega]
     refine ⟨?_, ?_⟩
@@ -296,5 +296,5 @@ theorem rv2arm_ok (Cj : List J) (hn : Cj.length < 2 ^ 18) (hJ : ∀ j ∈ Cj, JO
       have hc := hV i (by simpa using hi)
       rw [List.getElem_map] at hc; simp only [List.length_map] at hc
       exact c0_ok _ (hJk i hi) i Cj.length hi (by omega) hc
-  · rw [fm_congr _ (fun c _ => if_neg hV)] at hne; simp at hne
+  · rw [fm_congr _ (fun c _ => ite_eq_right hV)] at hne; simp at hne
 end ArmRA

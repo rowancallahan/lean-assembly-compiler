@@ -119,11 +119,11 @@ theorem inv_movk {V e j : Nat} {r : UInt64} (hc : chk V j ≠ e) (hj : j < 4) (h
   intro i hi
   rw [movk_bit r (chk_lt V j) hj hi]
   by_cases h1 : 16 * j ≤ i ∧ i < 16 * j + 16
-  · rw [if_pos h1, if_pos (by omega)]
+  · rw [ite_eq_left h1, ite_eq_left (by omega)]
     have := chk_bit (V := V) (j := j) (b := i - 16 * j) (by omega)
     rw [show 16 * j + (i - 16 * j) = i by omega] at this
     exact this
-  · rw [if_neg h1, hI i hi]
+  · rw [ite_eq_right h1, hI i hi]
     by_cases h3 : i < 16 * j
     · simp [h3, show i < 16 * (j + 1) by omega]
     · simp [h3, show ¬ i < 16 * (j + 1) by omega]
@@ -133,7 +133,7 @@ theorem inv_eq {V r : UInt64} {e : Nat} (hI : Inv V.toNat e r 4) : r = V := by
   apply Nat.eq_of_testBit_eq
   intro i
   by_cases hi : i < 64
-  · have := hI i hi; rw [if_pos (by omega)] at this; exact this
+  · have := hI i hi; rw [ite_eq_left (by omega)] at this; exact this
   · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le r.toNat_lt (Nat.pow_le_pow_right (by omega) (by omega))),
       Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le V.toNat_lt (Nat.pow_le_pow_right (by omega) (by omega)))]
 
@@ -214,7 +214,7 @@ theorem walk_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d 
       have key : ∃ s1 r1, Runs M s s1 ∧ NMid X W K A s0 (CallProbe.wr st0 d r1) (h + 1) s1 ∧ Inv V e r1 (j + 1) := by
         by_cases he0 : e = 0
         · subst he0
-          rw [if_pos rfl] at a0
+          rw [ite_eq_left rfl] at a0
           obtain ⟨s1, r1, N1⟩ := n_movzH S hM hB a0 hd h0 (chk_lt V j) hj4
           rw [wr_wr] at N1
           refine ⟨s1, _, r1, N1, ?_⟩
@@ -229,7 +229,7 @@ theorem walk_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d 
               exact this
             · simp [h1, h2, fb, show 16 * j ≤ i by omega]
               exact ge16 (chk_lt V j) (by omega)
-        · rw [if_neg he0] at a0
+        · rw [ite_eq_right he0] at a0
           have he65 : e = 65535 := by omega
           subst he65
           obtain ⟨s1, r1, N1⟩ := n_movn S hM hB a0 hd h0 (by omega) hj4
@@ -310,9 +310,9 @@ theorem n_li (S : A64SemN M X W) {h d n : Nat} {v : UInt64} (hM : NMid X W K A s
         if cnt v.toNat 0 < cnt v.toNat 65535 then walk0 (armReg d) v.toNat 65535 4 0 else walk0 (armReg d) v.toNat 0 4 0 := by
       simp [liL, c1, c2]
     by_cases c3 : cnt v.toNat 0 < cnt v.toNat 65535
-    · rw [hl, if_pos c3] at hA ⊢
+    · rw [hl, ite_eq_left c3] at hA ⊢
       exact walk_all S hB hd hd0 v (Or.inr rfl) (by omega) (by omega) hM hA
-    · rw [hl, if_neg c3] at hA ⊢
+    · rw [hl, ite_eq_right c3] at hA ⊢
       exact walk_all S hB hd hd0 v (Or.inl rfl) (by omega) (by omega) hM hA
 
 /-- `n_li` with the constant as a natural number and the words given directly -/
@@ -347,13 +347,13 @@ theorem walk_len (t V e : Nat) : ∀ n j, (walk0 t V e n j).length ≤ n ∧
     have h2 := chain_len t V e n (j + 1)
     simp only [walk0]
     by_cases hc : chk V j = e
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       refine ⟨by omega, fun ⟨k, a, b, c⟩ => h1.2 ⟨k, ?_, by omega, c⟩⟩
       rcases Nat.lt_or_ge j k with h | h
       · omega
       · have : k = j := by omega
         subst this; exact absurd hc c
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       exact ⟨by simp; omega, fun _ => by simp⟩
 
 /-- `li` is 1 to 4 words -/
@@ -363,7 +363,7 @@ theorem liL_length (t : Nat) {v : Nat} (hv : v < 2 ^ 64) : 1 ≤ (liL t v).lengt
   · simp [c1]
   by_cases c2 : 2 ^ 64 - 1 - v < 65536
   · simp [c1, c2]
-  rw [if_neg c1, if_neg c2]
+  rw [ite_eq_right c1, ite_eq_right c2]
   split
   · have := walk_len t v 65535 4 0
     obtain ⟨k, a, b, c⟩ := exists_ne hv (Or.inr rfl) (by omega) (by omega)

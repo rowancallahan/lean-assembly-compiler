@@ -65,41 +65,41 @@ theorem ok_of_nodes (ds : List DefR) : ∀ n : RN, (∀ m ∈ nodes n, cntOK m =
     rw [RN.ok_mk, hk, Bool.true_and]
     by_cases h12 : t = 1 ∨ t = 2
     · simpa [h12] using hc
-    simp only [h12, if_false] at hc ⊢
+    simp only [h12, ite_false] at hc ⊢
     by_cases h3 : t = 3 ∨ t = 5 ∨ t = 10
     · have hm : (ks.filter RN.isInp).length = 0 := by
         by_cases hm : (ks.filter RN.isInp).length = 0
         · exact hm
         · rcases h3 with e | e | e <;> subst e <;> simp [hm] at hr
-      simp only [h3, if_true] at hc ⊢
+      simp only [h3, ite_true] at hc ⊢
       simp at hc
       simp [hc, hm, filter_len0 hm]
-    simp only [h3, if_false] at hc ⊢
+    simp only [h3, ite_false] at hc ⊢
     by_cases h4 : t = 4
     · have hm : (ks.filter RN.isInp).length = 0 := by
         by_cases hm : (ks.filter RN.isInp).length = 0
         · exact hm
         · subst h4; simp [hm] at hr
-      simp only [h4, if_true] at hc ⊢
+      simp only [h4, ite_true] at hc ⊢
       simp at hc
       simp [hc, hm, filter_len0 hm]
-    simp only [h4, if_false] at hc ⊢
+    simp only [h4, ite_false] at hc ⊢
     by_cases h11 : t = 11
     · have hm : (ks.filter RN.isInp).length = 0 := by
         by_cases hm : (ks.filter RN.isInp).length = 0
         · exact hm
         · subst h11; simp [hm] at hr
-      simp only [h11, if_true] at hc ⊢
+      simp only [h11, ite_true] at hc ⊢
       simp at hc
       simp [hc, hm, filter_len0 hm]
-    simp only [h11, if_false] at hc ⊢
+    simp only [h11, ite_false] at hc ⊢
     by_cases h6 : t = 6
     · simp [h6]
-    simp only [h6, if_false] at hc ⊢
+    simp only [h6, ite_false] at hc ⊢
     by_cases h8 : t = 8
-    · simp only [h8, if_true] at hc ⊢
+    · simp only [h8, ite_true] at hc ⊢
       simpa using hc
-    simp only [h8, if_false] at hc ⊢
+    simp only [h8, ite_false] at hc ⊢
     by_cases h9 : t = 9
     · subst h9
       by_cases ha : a < 4

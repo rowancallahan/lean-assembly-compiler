@@ -17,15 +17,15 @@ theorem shr_bv (a b : UInt64) : (a >>> (b % 64)).toBitVec = a.toBitVec >>> (b.to
 theorem sltu_bv (a b : UInt64) :
     (if a < b then (1 : UInt64) else 0).toBitVec = if a.toBitVec < b.toBitVec then 1 else 0 := by
   by_cases h : a < b
-  · rw [if_pos h, if_pos (UInt64.lt_iff_toBitVec_lt.1 h)]; rfl
-  · rw [if_neg h, if_neg (fun h' => h (UInt64.lt_iff_toBitVec_lt.2 h'))]; rfl
+  · rw [ite_eq_left h, ite_eq_left (UInt64.lt_iff_toBitVec_lt.1 h)]; rfl
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h (UInt64.lt_iff_toBitVec_lt.2 h'))]; rfl
 
 theorem divu_bv (a b : UInt64) :
     (if b = 0 then 0 - 1 else a / b).toBitVec = G.divu a.toBitVec b.toBitVec := by
   unfold G.divu
   by_cases h : b = 0
-  · rw [if_pos h, if_pos (by rw [h]; rfl)]; rfl
-  · rw [if_neg h, if_neg (fun h' => h (UInt64.toBitVec_inj.1 (by rw [h']; rfl)))]; rfl
+  · rw [ite_eq_left h, ite_eq_left (by rw [h]; rfl)]; rfl
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h (UInt64.toBitVec_inj.1 (by rw [h']; rfl)))]; rfl
 
 theorem ofInt_bv (x : Int) : (UInt64.ofInt x).toBitVec = BitVec.ofInt 64 x := by
   apply BitVec.eq_of_toNat_eq
@@ -68,10 +68,10 @@ theorem storeBytes_get : ∀ (m : Mem) (a : Nat) (l : List (BitVec 8)) (x : Nat)
     by_cases hx : x = a
     · subst hx; simp; omega
     · by_cases h1 : a + 1 ≤ x ∧ x < a + 1 + l.length
-      · rw [if_pos h1, if_pos (by simp; omega)]
+      · rw [ite_eq_left h1, ite_eq_left (by simp; omega)]
         simp only [List.getD_eq_getElem?_getD]
         rw [show x - a = (x - (a + 1)) + 1 by omega, List.getElem?_cons_succ]
-      · rw [if_neg h1, if_neg (by simp; omega)]
+      · rw [ite_eq_right h1, ite_eq_right (by simp; omega)]
         simp; intro h3 h4; omega
 
 theorem le8_getD (v : BitVec 64) (k : Nat) (hk : k < 8) : (le8 v).getD k 0 = v.extractLsb' (8 * k) 8 := by
@@ -82,10 +82,10 @@ theorem toNat_lt64 {a : Nat} (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a :=
 
 theorem store8_out (m : Mem) (A : Nat) (v : BitVec 64) (x : Nat) (h : x < A ∨ A + 8 ≤ x) :
     (storeBytes m A (le8 v))[x]? = m[x]? := by
-  rw [storeBytes_get, if_neg (by simp [le8]; omega)]
+  rw [storeBytes_get, ite_eq_right (by simp [le8]; omega)]
 theorem store8_in (m : Mem) (A : Nat) (v : BitVec 64) (k : Nat) (hk : k < 8) :
     (storeBytes m A (le8 v))[A + k]? = some (v.extractLsb' (8 * k) 8) := by
-  rw [storeBytes_get, if_pos (by simp [le8]; omega), show A + k - A = k by omega, le8_getD v k hk]
+  rw [storeBytes_get, ite_eq_left (by simp [le8]; omega), show A + k - A = k by omega, le8_getD v k hk]
 
 theorem encSt_bits (f3 b a : Nat) (off : Int) : encSt f3 b a off = encSt f3 b a ((bits off 12 : Nat) : Int) := by
   unfold encSt; rw [bits_nat _ 12 (bits_lt off 12)]

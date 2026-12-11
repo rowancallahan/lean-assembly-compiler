@@ -76,12 +76,12 @@ theorem atomLeaf_spec {st st1 : St} {cx : Cx} (hc : CxRel st cx) (h : AtomLeaf s
       obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp (hc.typed x bd hb)
       by_cases hi : bd.inp = true
       · have hls := hc.inp x bd hb hi
-        simp only [Option.bind_some, bdPs, hi, if_true, Option.map_some] at henv
+        simp only [Option.bind_some, bdPs, hi, ite_true, Option.map_some] at henv
         refine ⟨_, .inp, r, rfl, ⟨by simp [RN.isInp, RN.tag, RN.b, hi], hls⟩, rfl, fun f => ?_⟩
         rw [ht]; simp [pAtom, henv, RN.toNd, hi]
       · have hi' : bd.inp = false := by simpa using hi
         have hps : bdPs bd = some (.sh s) := by
-          unfold bdPs; rw [hs] at hnt ⊢; simp only [hi', Bool.false_eq_true, if_false]
+          unfold bdPs; rw [hs] at hnt ⊢; simp only [hi', Bool.false_eq_true, ite_false]
           cases s <;> first | rfl | exact absurd rfl hnt
         simp only [Option.bind_some, hps, Option.map_some] at henv
         have hw := Sh.width_pos s

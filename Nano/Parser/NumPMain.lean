@@ -61,54 +61,54 @@ theorem u40_unf (n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) 
       else M40 16777216 n x d b bt t tt c g s st gb (bget t (3 * tt - 3)) (bget t (3 * tt - 2)) (bget t (3 * tt - 1)) y y1 y2 := by
   rw [u40]; unfold u81 M40
   by_cases h0 : (tt == 0) = true
-  · rw [if_pos h0, if_pos h0]; rfl
-  rw [if_neg h0, if_neg h0]
+  · rw [ite_eq_left h0, ite_eq_left h0]; rfl
+  rw [ite_eq_right h0, ite_eq_right h0]
   by_cases h1 : (u36 b t g s == 0) = true
-  · rw [if_pos h1, if_pos h1]; rfl
-  rw [if_neg h1, if_neg h1]
+  · rw [ite_eq_left h1, ite_eq_left h1]; rfl
+  rw [ite_eq_right h1, ite_eq_right h1]
   dsimp (config := {iota := false, proj := false, etaStruct := .none, beta := false, eta := false}) only
   by_cases h4 : (bget t (3 * tt - 3) == 4) = true
-  · rw [if_pos h4, if_pos h4]
+  · rw [ite_eq_left h4, ite_eq_left h4]
     generalize u47 16777216 _ s (gb + 1) st = R
     obtain ⟨g1, ok⟩ := R
     dsimp (config := {zeta := false, proj := false, etaStruct := .none, eta := false}) only
     by_cases h : (ok == 1) = true
-    · rw [if_pos h, if_pos h]; rfl
-    · rw [if_neg h, if_neg h]; rfl
-  rw [if_neg h4, if_neg h4]
+    · rw [ite_eq_left h, ite_eq_left h]; rfl
+    · rw [ite_eq_right h, ite_eq_right h]; rfl
+  rw [ite_eq_right h4, ite_eq_right h4]
   by_cases h5 : (bget t (3 * tt - 3) == 5) = true
-  · rw [if_pos h5, if_pos h5]; rfl
-  rw [if_neg h5, if_neg h5]
+  · rw [ite_eq_left h5, ite_eq_left h5]; rfl
+  rw [ite_eq_right h5, ite_eq_right h5]
   by_cases h6 : (bget t (3 * tt - 3) == 6) = true
-  · rw [if_pos h6, if_pos h6]
+  · rw [ite_eq_left h6, ite_eq_left h6]
     generalize u31 x d b bt y y1 (bget t (3 * tt - 1)) = R
     obtain ⟨b1, v, vt, e, ok, y3⟩ := R
     dsimp (config := {zeta := false, proj := false, etaStruct := .none, eta := false}) only
     by_cases h : (ok == 1) = true
-    · rw [if_pos h, if_pos h]
+    · rw [ite_eq_left h, ite_eq_left h]
       generalize u26 b1 bt v 0 vt (bget t (3 * tt - 2)) = R
       obtain ⟨b2, bt1, ok1⟩ := R
       dsimp (config := {zeta := false, proj := false, etaStruct := .none, eta := false}) only
       by_cases h' : (ok1 == 1) = true
-      · rw [if_pos h', if_pos h']; rfl
-      · rw [if_neg h', if_neg h']; rfl
-    · rw [if_neg h, if_neg h]; rfl
-  rw [if_neg h6, if_neg h6]
+      · rw [ite_eq_left h', ite_eq_left h']; rfl
+      · rw [ite_eq_right h', ite_eq_right h']; rfl
+    · rw [ite_eq_right h, ite_eq_right h]; rfl
+  rw [ite_eq_right h6, ite_eq_right h6]
   by_cases h7 : (bget t (3 * tt - 3) == 7) = true
-  · rw [if_pos h7, if_pos h7]
+  · rw [ite_eq_left h7, ite_eq_left h7]
     by_cases h : (bget t (3 * tt - 2) == 0) = true
-    · rw [if_pos h, if_pos h]; rfl
-    · rw [if_neg h, if_neg h]; rfl
-  rw [if_neg h7, if_neg h7]
+    · rw [ite_eq_left h, ite_eq_left h]; rfl
+    · rw [ite_eq_right h, ite_eq_right h]; rfl
+  rw [ite_eq_right h7, ite_eq_right h7]
   by_cases h8 : (bget t (3 * tt - 3) == 8) = true
-  · rw [if_pos h8, if_pos h8]; rfl
-  rw [if_neg h8, if_neg h8]
+  · rw [ite_eq_left h8, ite_eq_left h8]; rfl
+  rw [ite_eq_right h8, ite_eq_right h8]
   generalize u49 x d b bt t (tt - 1) c s st gb _ _ _ y y1 y2 = R
   obtain ⟨b1, bt1, t1, tt1, c1, s1, st1, gb1, ok, y3, y4, y5⟩ := R
   dsimp (config := {zeta := false, proj := false, etaStruct := .none, eta := false}) only
   by_cases h : (ok == 1) = true
-  · rw [if_pos h, if_pos h]; rfl
-  · rw [if_neg h, if_neg h]; rfl
+  · rw [ite_eq_left h, ite_eq_left h]; rfl
+  · rw [ite_eq_right h, ite_eq_right h]; rfl
 
 theorem u40_zero (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s : Buf) (st gb : UInt64) (y y1 y2 : Buf) :
     u40 0 x d b bt t tt c g s st gb y y1 y2 = (g, (c, (0, (b, (t, (s, (y, (y1, y2)))))))) := rfl
@@ -193,10 +193,10 @@ theorem M40_4 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) 
       if (u47 N (bpush (bpush (bpush g (st - gb - 1)) a) (bget s gb)) s (gb + 1) st).2 == 1 then
         u40 n x d b bt t (tt - 1) c (u47 N (bpush (bpush (bpush g (st - gb - 1)) a) (bget s gb)) s (gb + 1) st).1 s gb a2 y y1 y2
       else (((u47 N (bpush (bpush (bpush g (st - gb - 1)) a) (bget s gb)) s (gb + 1) st).1), (c, (0, (b, (t, (s, (y, (y1, y2)))))))) := by
-  unfold M40; rw [if_pos (keq (show ((4 : UInt64) == 4) = true from rfl))]
+  unfold M40; rw [ite_eq_left (keq (show ((4 : UInt64) == 4) = true from rfl))]
 theorem M40_5 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s : Buf) (st gb a a2 : UInt64) (y y1 y2 : Buf) :
     M40 N n x d b bt t tt c g s st gb 5 a a2 y y1 y2 = u40 n x d b a t (tt - 1) c g s st gb y y1 y2 := by
-  unfold M40; rw [if_neg (kne (show ((5 : UInt64) == 4) = false from rfl)), if_pos (keq (show ((5 : UInt64) == 5) = true from rfl))]
+  unfold M40; rw [ite_eq_right (kne (show ((5 : UInt64) == 4) = false from rfl)), ite_eq_left (keq (show ((5 : UInt64) == 5) = true from rfl))]
 theorem M40_6 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s : Buf) (st gb a a2 : UInt64) (y y1 y2 : Buf)
     (R : LO) (hR : u31 x d b bt y y1 a2 = R) (R2 : Buf × (UInt64 × UInt64)) (hR2 : u26 R.1 bt R.2.1 0 R.2.2.1 a = R2) :
     M40 N n x d b bt t tt c g s st gb 6 a a2 y y1 y2 =
@@ -205,8 +205,8 @@ theorem M40_6 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) 
          else (g, (c, (0, (R2.1, (t, (s, (R.2.1, (R.2.2.2.2.2, y2)))))))))
       else (g, (c, (0, (R.1, (t, (s, (R.2.1, (R.2.2.2.2.2, y2)))))))) := by
   unfold M40
-  rw [if_neg (kne (show ((6 : UInt64) == 4) = false from rfl)), if_neg (kne (show ((6 : UInt64) == 5) = false from rfl)),
-    if_pos (keq (show ((6 : UInt64) == 6) = true from rfl)), hR]
+  rw [ite_eq_right (kne (show ((6 : UInt64) == 4) = false from rfl)), ite_eq_right (kne (show ((6 : UInt64) == 5) = false from rfl)),
+    ite_eq_left (keq (show ((6 : UInt64) == 6) = true from rfl)), hR]
   clear hR
   obtain ⟨b1, v, vt, e, ok, w1⟩ := R
   replace hR2 : u26 b1 bt v 0 vt a = R2 := hR2
@@ -217,10 +217,10 @@ theorem M40_6 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) 
 theorem M40_7 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s : Buf) (st gb a a2 : UInt64) (y y1 y2 : Buf) :
     M40 N n x d b bt t tt c g s st gb 7 a a2 y y1 y2 = (if a == 0 then u40 n x d b bt t (tt - 1) c g s st gb y y1 y2
      else u40 n x d b bt (u27 (bset t (3 * tt - 2) (a - 1)) tt 0 1 0) (tt + 1) c g s st gb y y1 y2) := by
-  unfold M40; rw [if_neg (kne (show ((7 : UInt64) == 4) = false from rfl)), if_neg (kne (show ((7 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((7 : UInt64) == 6) = false from rfl)), if_pos (keq (show ((7 : UInt64) == 7) = true from rfl))]
+  unfold M40; rw [ite_eq_right (kne (show ((7 : UInt64) == 4) = false from rfl)), ite_eq_right (kne (show ((7 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((7 : UInt64) == 6) = false from rfl)), ite_eq_left (keq (show ((7 : UInt64) == 7) = true from rfl))]
 theorem M40_8 (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s : Buf) (st gb a a2 : UInt64) (y y1 y2 : Buf) :
     M40 N n x d b bt t tt c g s st gb 8 a a2 y y1 y2 = u40 n x d b bt (u27 t (tt - 1) 0 1 0) tt a g s st gb y y1 y2 := by
-  unfold M40; rw [if_neg (kne (show ((8 : UInt64) == 4) = false from rfl)), if_neg (kne (show ((8 : UInt64) == 5) = false from rfl)), if_neg (kne (show ((8 : UInt64) == 6) = false from rfl)), if_neg (kne (show ((8 : UInt64) == 7) = false from rfl)), if_pos (keq (show ((8 : UInt64) == 8) = true from rfl))]
+  unfold M40; rw [ite_eq_right (kne (show ((8 : UInt64) == 4) = false from rfl)), ite_eq_right (kne (show ((8 : UInt64) == 5) = false from rfl)), ite_eq_right (kne (show ((8 : UInt64) == 6) = false from rfl)), ite_eq_right (kne (show ((8 : UInt64) == 7) = false from rfl)), ite_eq_left (keq (show ((8 : UInt64) == 8) = true from rfl))]
 abbrev R12 := Buf × (UInt64 × (Buf × (UInt64 × (UInt64 × (Buf × (UInt64 × (UInt64 × (UInt64 × (Buf × (Buf × Buf))))))))))
 /-- the tasks that read the tree: k ∈ {0, 1, 2, 3, 9} -/
 theorem M40_r (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (g s : Buf) (st gb k a a2 : UInt64)
@@ -232,7 +232,7 @@ theorem M40_r (N n : Nat) (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) 
         R.2.2.2.2.2.2.2.1 R.2.2.2.2.2.2.2.2.2.1 R.2.2.2.2.2.2.2.2.2.2.1 R.2.2.2.2.2.2.2.2.2.2.2
       else (g, (R.2.2.2.2.1, (0, (R.1, (R.2.2.1, (R.2.2.2.2.2.1, (R.2.2.2.2.2.2.2.2.2.1, (R.2.2.2.2.2.2.2.2.2.2.1, R.2.2.2.2.2.2.2.2.2.2.2)))))))) := by
   unfold M40
-  rw [if_neg (by simp [h4]), if_neg (by simp [h5]), if_neg (by simp [h6]), if_neg (by simp [h7]), if_neg (by simp [h8]), hR]
+  rw [ite_eq_right (by simp [h4]), ite_eq_right (by simp [h5]), ite_eq_right (by simp [h6]), ite_eq_right (by simp [h7]), ite_eq_right (by simp [h8]), hR]
 
 theorem u47_ok : ∀ (n : Nat) (L W g s : Buf), W ++ L <+: s → s.length < 2 ^ 62 →
     (u47 n g s (u W.length) (u (W.length + L.length))).2 = 1 → (u47 n g s (u W.length) (u (W.length + L.length))).1 = g ++ L
@@ -251,7 +251,7 @@ theorem u47_ok : ∀ (n : Nat) (L W g s : Buf), W ++ L <+: s → s.length < 2 ^ 
     have e3 : u (W.length + (w :: L).length) = u ((W ++ [w]).length + L.length) := by
       simp only [List.length_cons, List.length_append, List.length_nil]; congr 1; omega
     simp only [u47] at h ⊢
-    simp only [c1, if_true] at h ⊢
+    simp only [c1, ite_true] at h ⊢
     rw [r1, e2, e3] at h ⊢
     rw [u47_ok n L (W ++ [w]) _ s (by simpa using hv) hl h]; simp [bpush]
 
@@ -289,7 +289,7 @@ theorem m_colseq0 {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s S a2 
   apply gm_top hQ hI
   intro _ y y1 y2 hsc n
   have hts := hI.lts; simp at hts
-  rw [M40_7, if_pos (keq (show (u 0 == 0) = true from rfl)), upred _ (by omega)]
+  rw [M40_7, ite_eq_left (keq (show (u 0 == 0) = true from rfl)), upred _ (by omega)]
   exact hP hI.pop y y1 y2 hsc n
 
 /-- COLSEQ m+1: COL 1 on the next node, then COLSEQ m -/
@@ -302,7 +302,7 @@ theorem m_colseq1 {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s S a2 
   intro hsz y y1 y2 hsc n
   have hts := hI.lts; simp at hts
   have hm0 : (u (m + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
-  rw [M40_7, if_neg (kne hm0)]
+  rw [M40_7, ite_eq_right (kne hm0)]
   obtain ⟨q1, q2⟩ := bset_top hI.pt (by have := hI.lt; omega) (u (m + 1) - 1)
   rw [upred _ (by omega)] at q1 q2 ⊢
   have hp := u27_ok (ts := ts ++ [(7, u m, a2)]) q1 (by have := hsz.2.1; omega) (by simp; omega) 0 1 0
@@ -341,13 +341,13 @@ theorem m_close {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s c} {S0 
   · subst hok
     have hg := hc rfl
     simp only at hg
-    rw [if_pos (keq (show ((1 : UInt64) == 1) = true from rfl))]
+    rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))]
     have hge : g1 = g ++ encGr ⟨SL, dd, ar⟩ := by rw [hg]; simp [bpush, encGr]
     rw [hge, upred _ (by omega)]
     have hgl : (g ++ encGr ⟨SL, dd, ar⟩).length < 2 ^ 42 := by
       have := hsz.2.2.1; have := hsz.2.2.2; simp [encGr]; omega
     exact hP ⟨hI.pb, hI.lb, hI.sb, hI.pop.pt, hI.lt, hgl, (List.prefix_append _ _).trans hI.ps, hI.ls⟩ y y1 y2 hsc n
-  · rw [if_neg (by simpa using hok)]; exact hQ _ (show u 0 ≠ 1 by decide)
+  · rw [ite_eq_right (by simpa using hok)]; exact hQ _ (show u 0 ≠ 1 by decide)
 
 /-- BINDM slot pos: bind the slot to lw of the value at pos -/
 theorem m_bindm {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s S c gb}
@@ -377,7 +377,7 @@ theorem m_bindm {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {Q : MO 
     obtain ⟨b2, bt2, ok2⟩ := R2
     rw [M40_6 16777216 n x d b _ t _ c g s _ gb _ _ y y1 y2 _ hRe _ (show u26 b1 (u (encB bs).length) vv 0
       (u (List.map w2 (NumSpec.lw f ws (envOf bs) v)).length) (u sl) = (b2, bt2, ok2) from hR2e)]
-    rw [if_pos (keq (show ((1 : UInt64) == 1) = true from rfl))]
+    rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))]
     by_cases hok2 : ok2 = 1
     · subst hok2
       obtain ⟨q1, q2, q3⟩ := hR2 rfl
@@ -385,7 +385,7 @@ theorem m_bindm {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {Q : MO 
       have hbs := hI.pb.length_le
       have hb := hsz.1
       simp only [List.length_map] at q3 hL
-      rw [if_pos (keq (show ((1 : UInt64) == 1) = true from rfl)), upred _ (by omega)]
+      rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl)), upred _ (by omega)]
       have e2 : bt2 = u (encB (bs ++ [(sl, NumSpec.lw f ws (envOf bs) v)])).length := by
         rw [q2, encB_snoc, List.length_append, encR_len]; simp only [List.length_map]; exact congrArg u (by omega)
       rw [e2]
@@ -394,8 +394,8 @@ theorem m_bindm {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {Q : MO 
       · intro r hr; rcases List.mem_append.1 hr with hr | hr
         · exact hI.sb r hr
         · simp at hr; subst hr; exact hsl
-    · rw [if_neg (by simpa using hok2)]; exact hQ _ (show u 0 ≠ 1 by decide)
-  · rw [M40_6 16777216 n x d b _ t _ c g s _ gb _ _ y y1 y2 _ hRe _ rfl, if_neg (by simpa using hok)]
+    · rw [ite_eq_right (by simpa using hok2)]; exact hQ _ (show u 0 ≠ 1 by decide)
+  · rw [M40_6 16777216 n x d b _ t _ c g s _ gb _ _ y y1 y2 _ hRe _ rfl, ite_eq_right (by simpa using hok)]
     exact hQ _ (show u 0 ≠ 1 by decide)
 
 /- [NumP7] the main machine walks `col` / `litG` / `cmpG` / `letG` (statements; COL cases). -/
@@ -420,7 +420,7 @@ theorem GA.nil (g : Buf) : GA g g [] := ⟨[], List.Perm.refl _, by simp [encG]�
 
 theorem u49_0 (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (s : Buf) (st gb a a2 : UInt64) (y y1 y2 : Buf) :
     u49 x d b bt t tt c s st gb 0 a a2 y y1 y2 = u41 x d b bt t tt c s st gb a y y1 y2 := by
-  unfold u49; rw [if_pos (keq (show ((0 : UInt64) == 0) = true from rfl))]
+  unfold u49; rw [ite_eq_left (keq (show ((0 : UInt64) == 0) = true from rfl))]
 
 theorem u41_eq {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {st gb e : UInt64} {y y1 y2 : Buf}
     {b1 : Buf} {r : UInt64} {y3 y4 : Buf}
@@ -453,8 +453,8 @@ theorem m_read {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s S} {k a 
   have hR := hg hsz y y1 y2 hsc _ rfl
   generalize u49 x d b (u (encB bs).length) t (u ts.length) c s (u S.length) gb k a a2 y y1 y2 = R at hR ⊢
   by_cases hok : R.2.2.2.2.2.2.2.2.1 = 1
-  · rw [if_pos (by simp [hok])]; obtain ⟨h1, h2⟩ := hR hok; exact h2 _ _ _ h1 n
-  · rw [if_neg (by simpa using hok)]; exact hQ _ (show u 0 ≠ 1 by decide)
+  · rw [ite_eq_left (by simp [hok])]; obtain ⟨h1, h2⟩ := hR hok; exact h2 _ _ _ h1 n
+  · rw [ite_eq_right (by simpa using hok)]; exact hQ _ (show u 0 ≠ 1 by decide)
 
 /-! ## the spec, one fuel step -/
 theorem col_succ (f : Nat) (ks ws : List Nat) (env : List Bool) (dd : Nat) (e : Nd) : NumSpec.col (f + 1) ks ws env dd e =

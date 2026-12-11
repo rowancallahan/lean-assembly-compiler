@@ -126,7 +126,7 @@ theorem def_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
         have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
           simp [GenR.noNC, GenR.outside] at hbo
           exact hbo.1.1.1.1.1.1
-        rw [if_pos hc]
+        rw [ite_eq_left hc]
         exact ⟨_, List.mem_append_right _ List.mem_cons_self, lp_key ..⟩
       · exact ⟨_, List.mem_append_right _ List.mem_cons_self, pd_key ..⟩
 
@@ -162,7 +162,7 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
         rename_i heq
         cases heq
         by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
-        · rw [if_pos hc] at ht ⊢
+        · rw [ite_eq_left hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
           · simp [Gen.auxName?, auxNameOf?] at hk
@@ -180,7 +180,7 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
               simp only [RK.toG, gNames, List.map_cons, List.map_append, List.mem_cons, List.mem_append,
                 List.map_flatten, List.mem_flatten, List.map_map]
               exact .inr (.inl ⟨_, List.mem_map.mpr ⟨x, hxm, rfl⟩, this⟩)
-        · rw [if_neg hc] at ht; simp at ht
+        · rw [ite_eq_right hc] at ht; simp at ht
       · rename_i hnl
         try dsimp only
         split at ht

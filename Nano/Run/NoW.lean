@@ -97,7 +97,7 @@ theorem startJ_ok (S w : Nat) : (startJ S w).all dstOk = true := by simp [nk, ke
 theorem wr_keep {s : St} {d r : Nat} {v : UInt64} (h : nk d = true) (hr : keepR r = true) :
     (CallProbe.wr s d v).x r = s.x r := by
   unfold CallProbe.wr; split; · rfl
-  simp only [upd]; rw [if_neg]; simp [nk, keepR] at h hr; omega
+  simp only [upd]; rw [ite_eq_right]; simp [nk, keepR] at h hr; omega
 
 theorem step_keep {C : List J} (hC : C.all dstOk = true) {a c : Nat × St} (h : step C a = some c) {r : Nat}
     (hr : keepR r = true) : c.2.x r = a.2.x r := by

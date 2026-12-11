@@ -79,8 +79,8 @@ def wr (b : Buf) (j : Nat) (v : UInt64) : Buf := if j < b.length then b.set j v 
 theorem o0_u (b : Buf) {j : Nat} (hj : j < 2 ^ 64) (hb : b.length < 2 ^ 64) (v : UInt64) : o0 b (u j) v = wr b j v := by
   unfold o0 wr
   by_cases h : j < b.length
-  · simp only [bsize_u, u_lt hj hb, h, if_true, bset_u b hj]
-  · simp only [bsize_u, u_lt hj hb, h, if_false, bpush]
+  · simp only [bsize_u, u_lt hj hb, h, ite_true, bset_u b hj]
+  · simp only [bsize_u, u_lt hj hb, h, ite_false, bpush]
 
 theorem wr_getD {b : Buf} {j : Nat} (h : j ≤ b.length) (v : UInt64) (k : Nat) :
     (wr b j v).getD k 0 = if k = j then v else b.getD k 0 := by
@@ -212,13 +212,13 @@ theorem rs_set {W : WCx} {s : Buf} {A A' : AS} (h : RS W s A) {r : Nat} (hr : r 
     by_cases hkr : r = k
     · subst hkr
       have : r < (regL W A).length := by rw [regL_len]; exact hr
-      simp only [if_true, this] at hk
+      simp only [ite_true, this] at hk
       have : r < s.length := by omega
-      simp only [true_and, this, if_true]; simpa using hk
-    · simp only [hkr, if_false] at hk
-      simp only [hkr, false_and, if_false]; exact hrg k y hk
+      simp only [true_and, this, ite_true]; simpa using hk
+    · simp only [hkr, ite_false] at hk
+      simp only [hkr, false_and, ite_false]; exact hrg k y hk
   · intro j hj k hk
-    rw [getD_set, if_neg (by omega), hΦ]; exact hfr j (hΦ ▸ hj) k hk
+    rw [getD_set, ite_eq_right (by omega), hΦ]; exact hfr j (hΦ ▸ hj) k hk
 
 /-- the register facts with literal indices -/
 theorem regs {W : WCx} {s : Buf} {A : AS} (h : RS W s A) :
@@ -253,7 +253,7 @@ theorem o2_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) {Φ0 : List Fr} {r : F
   · intro k' y hk'
     have hk16 : k' < 16 := by
       have := (List.getElem?_eq_some_iff.mp hk').1; simpa [regL_len] using this
-    rw [getD_set, if_neg (by omega)]
+    rw [getD_set, ite_eq_right (by omega)]
     apply hrg k' y
     simpa [regL, hl] using hk'
   · intro j hj k2 hk2
@@ -263,9 +263,9 @@ theorem o2_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) {Φ0 : List Fr} {r : F
     · subst hjm
       by_cases hkk : k2 = k
       · subst hkk; simp [List.getD_eq_getElem?_getD, Fr.fld_set _ hk, show 16 + 8 * Φ0.length + k2 < s.length by omega]
-      · rw [if_neg (by omega), hfr _ (by rw [hl]; omega) k2 hk2, hΦ]
+      · rw [ite_eq_right (by omega), hfr _ (by rw [hl]; omega) k2 hk2, hΦ]
         simp [List.getD_eq_getElem?_getD, Fr.fld_set _ hk, hkk]
-    · rw [if_neg (by omega), hfr j (by rw [hl]; omega) k2 hk2, hΦ]
+    · rw [ite_eq_right (by omega), hfr j (by rw [hl]; omega) k2 hk2, hΦ]
       simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (show j < Φ0.length by omega)]
 
 /-- one `o0` write at `j ≤ length` -/
@@ -281,7 +281,7 @@ theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 
   obtain ⟨hl1, hl2, hrg, hfr⟩ := h
   have hq : u A.Φ.length < 1073741824 := by
     rw [show (1073741824 : UInt64) = u 1073741824 from rfl, u_lt (by omega) (by omega)]; omega
-  unfold o3; simp only [h4, h7, hq, if_true]
+  unfold o3; simp only [h4, h7, hq, ite_true]
   generalize hm : A.Φ.length = m at *
   generalize he : A.es.length = e at *
   rw [show (16 : UInt64) + 8 * u m = u (16 + 8 * m) by
@@ -320,16 +320,16 @@ theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 
       have := (List.getElem?_eq_some_iff.mp hk).1; simpa [regL_len] using this
     rw [getD_set]
     by_cases k4 : 4 = k
-    · subst k4; simp only [true_and, show 4 < b8.length by omega, if_true]
+    · subst k4; simp only [true_and, show 4 < b8.length by omega, ite_true]
       simp [regL] at hk; rw [← hk]; simp [hm]
-    · rw [if_neg (by omega), hget]
-      simp (disch := omega) only [if_neg]
+    · rw [ite_eq_right (by omega), hget]
+      simp (disch := omega) only [ite_eq_right]
       apply hrg k y
       have hR : regL W { A with Φ := A.Φ ++ [⟨g, n, 0, d, e, e, a, b⟩] } = (regL W A).set 4 (some (u (m + 1))) := by
         simp [regL, hm]
-      rw [hR, List.getElem?_set, if_neg k4] at hk; exact hk
+      rw [hR, List.getElem?_set, ite_eq_right k4] at hk; exact hk
   · intro j hj k hk
-    rw [getD_set, if_neg (by omega), hget]
+    rw [getD_set, ite_eq_right (by omega), hget]
     simp only [List.length_append, List.length_singleton] at hj
     by_cases hjm : j = m
     · subst hjm
@@ -337,8 +337,8 @@ theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 
         simp [List.getD_eq_getElem?_getD, ← hm]
       simp only [hfl]
       rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) with h | h | h | h | h | h | h | h <;>
-        subst h <;> simp (disch := omega) only [if_neg, if_pos] <;> simp [Fr.fld] <;> rfl
-    · simp (disch := omega) only [if_neg]
+        subst h <;> simp (disch := omega) only [ite_eq_right, ite_eq_left] <;> simp [Fr.fld] <;> rfl
+    · simp (disch := omega) only [ite_eq_right]
       rw [hfr j (by omega) k hk]
       simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (show j < A.Φ.length by omega)]
 

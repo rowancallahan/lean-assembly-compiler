@@ -144,7 +144,7 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
     Wf sig Γ (apps (.c n ls) as) s := by
   unfold node at h
   by_cases h1 : n = "OfNat.ofNat"
-  · subst h1; rw [if_pos rfl] at h
+  · subst h1; rw [ite_eq_left rfl] at h
     split at h
     · rename_i T k i
       split at h
@@ -153,9 +153,9 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
         · rename_i hc; obtain ⟨rfl, rfl, rfl⟩ := hc; cases h; exact .litN rfl
         · cases h
     · cases h
-  rw [if_neg h1] at h
+  rw [ite_eq_right h1] at h
   by_cases h2 : n ∈ binList
-  · rw [if_pos h2] at h
+  · rw [ite_eq_left h2] at h
     split at h
     · split at h
       · rename_i T1 T2 T3 i a b hc
@@ -163,9 +163,9 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
         exact .bin rfl hb h2 h3 h4 (hg _ _ _ ha') (hg _ _ _ hb')
       · cases h
     · cases h
-  rw [if_neg h2] at h
+  rw [ite_eq_right h2] at h
   by_cases h3 : n = "ite"
-  · subst h3; rw [if_pos rfl] at h
+  · subst h3; rw [ite_eq_left rfl] at h
     split at h
     · rename_i T c d t el
       simp only [bind, Option.bind] at h
@@ -178,14 +178,14 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
       by_cases hh : ls = [1] ∧ T = shTy r ∧ condX nb cmp a b = (c, d) ∧ iteOk nb cmp a b ∧
           g Γ a = some (if nb then .nt else .uw) ∧ g Γ b = some (if nb then .nt else .uw) ∧ g Γ t = some r ∧
           g Γ el = some r
-      · rw [if_pos hh] at h
+      · rw [ite_eq_left hh] at h
         obtain ⟨rfl, rfl, hcd, hcmp, ha, hb, ht, he⟩ := hh; cases h
         exact .ite rfl hcd hcmp (hg _ _ _ ha) (hg _ _ _ hb) (hg _ _ _ ht) (hg _ _ _ he)
-      · rw [if_neg hh] at h; cases h
+      · rw [ite_eq_right hh] at h; cases h
     · cases h
-  rw [if_neg h3] at h
+  rw [ite_eq_right h3] at h
   by_cases h4 : n = "Prod.mk"
-  · subst h4; rw [if_pos rfl] at h
+  · subst h4; rw [ite_eq_left rfl] at h
     split at h
     · rename_i A B a b
       simp only [bind, Option.bind] at h
@@ -199,9 +199,9 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
       · rename_i hh; obtain ⟨rfl, rfl, rfl⟩ := hh; cases h; exact .mk rfl (hg _ _ _ ha) (hg _ _ _ hb)
       · cases h
     · cases h
-  rw [if_neg h4] at h
+  rw [ite_eq_right h4] at h
   by_cases h5 : n = "Prod.casesOn"
-  · subst h5; rw [if_pos rfl] at h
+  · subst h5; rw [ite_eq_left rfl] at h
     split at h
     · rename_i A B T0 RT v T1 T2 body
       simp only [bind, Option.bind] at h
@@ -219,9 +219,9 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
         exact .cases rfl (hg _ _ _ hv) (hg _ _ _ hb)
       · cases h
     · cases h
-  rw [if_neg h5] at h
+  rw [ite_eq_right h5] at h
   by_cases h6 : n = "Nat.casesOn"
-  · subst h6; rw [if_pos rfl] at h
+  · subst h6; rw [ite_eq_left rfl] at h
     split at h
     · rename_i T0 RT d z T1 sb
       simp only [bind, Option.bind] at h
@@ -233,28 +233,28 @@ theorem node_sound {sig : Sig} {g : List Sh → X → Option Sh}
         exact .natCases rfl (hg _ _ _ hd) (hg _ _ _ hz) (hg _ _ _ hs)
       · cases h
     · cases h
-  rw [if_neg h6] at h
+  rw [ite_eq_right h6] at h
   by_cases h7 : n = "List.nil"
-  · subst h7; rw [if_pos rfl] at h
+  · subst h7; rw [ite_eq_left rfl] at h
     split at h
     · rename_i hh; obtain ⟨rfl, rfl⟩ := hh; cases h; exact .nil rfl
     · cases h
-  rw [if_neg h7] at h
+  rw [ite_eq_right h7] at h
   by_cases h8 : n = "bnew"
-  · subst h8; rw [if_pos rfl] at h
+  · subst h8; rw [ite_eq_left rfl] at h
     split at h
     · rename_i hh; obtain ⟨rfl, rfl⟩ := hh; cases h; exact .bnew rfl
     · cases h
-  rw [if_neg h8] at h
+  rw [ite_eq_right h8] at h
   by_cases h9 : n ∈ primList
-  · rw [if_pos h9] at h
+  · rw [ite_eq_left h9] at h
     rcases hp : primInfo (primOf n) with ⟨n', ps, r⟩
     rw [hp] at h; simp only at h
     split at h
     · rename_i hh; obtain ⟨rfl, rfl, h0, h1', h2', hl⟩ := hh; cases h
       exact .prim rfl hp h9 h0 h1' h2' (chkL_sound (fun e s he => hg Γ e s he) hl)
     · cases h
-  rw [if_neg h9] at h
+  rw [ite_eq_right h9] at h
   split at h
   · rename_i hh; obtain ⟨hres, rfl⟩ := hh
     split at h

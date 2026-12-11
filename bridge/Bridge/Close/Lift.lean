@@ -25,7 +25,7 @@ theorem push_insAt (c : Nat) (x y : V) (ρ : BVarIdx → V) :
       · subst h2; simp
       · have h3 : ¬ i + 1 < c + 1 := by omega
         have h4 : i + 1 ≠ c + 1 := by omega
-        simp only [h1, h2, h3, h4, if_false]
+        simp only [h1, h2, h3, h4, ite_false]
         cases i with
         | zero => omega
         | succ j => simp [push]

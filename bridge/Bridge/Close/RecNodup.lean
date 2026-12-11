@@ -645,7 +645,7 @@ theorem renN_trName {o : List (String × X × X)} {a : String} (ha : a ∈ o.map
   · subst hm; simp [trName_nodot hdot]
   · have : (List.filter (fun x => x != "m") (List.map (fun x => x.1) o)).contains a = true := by
       simp only [List.contains_iff_mem, List.mem_filter]; exact ⟨ha, by simp [hm]⟩
-    rw [if_pos this, if_neg hm]; exact Gen.trName_ren hdot
+    rw [ite_eq_left this, ite_eq_right hm]; exact Gen.trName_ren hdot
 
 theorem defNm_ren {o : List (String × X × X)} (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) :
     ∀ e ∈ renameProg o, DefNm (trName e.1) := by

@@ -109,7 +109,7 @@ theorem li_loop {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) 
       have eb2 : UInt64.ofNat (ea (UInt64.ofNat (A * 256)) (b : Int)) = UInt64.ofNat (A * 256 + b) := by rw [eb]
       refine ⟨⟨upd s.x d (UInt64.ofNat (A * 256 + b)), s.m, s.b, s.ly⟩, ?_, ?_, rfl, rfl⟩
       · rw [show 1 + 2 * (j + 1) = (1 + 2 * j) + 2 by omega, run_add hr]
-        simp only [run, step, h0, h1, wr, if_neg hd, Option.bind_some, hxd, hm, hshift, eb2, show pc + 1 + 2 * j + 1 + 1 = pc + 1 + 2 * (j + 1) by omega]
+        simp only [run, step, h0, h1, wr, ite_eq_right hd, Option.bind_some, hxd, hm, hshift, eb2, show pc + 1 + 2 * j + 1 + 1 = pc + 1 + 2 * (j + 1) by omega]
         rw [upd_same, eb2]
         congr 3
         all_goals try exact hww
@@ -196,7 +196,7 @@ theorem bin_run9 {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x 31).toNat +
   have t8 : (UInt64.ofNat ((s.x 31).toNat + 8)).toNat = (s.x 31).toNat + 8 := by simp only [UInt64.toNat_ofNat']; omega
   have e8' : ea (UInt64.ofNat ((s.x 31).toNat + 8)) 0 = (s.x 31).toNat + 8 := by simp only [ea, t8]; omega
   simp only [run, step, h0, h1, h2, h3, h4, h5, h6, h7, wr, e0, e8, e8', Option.bind_some, show (6:Nat) ≠ 0 by decide,
-    show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, if_false, upd_same,
+    show (5:Nat) ≠ 0 by decide, show (31:Nat) ≠ 0 by decide, ite_false, upd_same,
     upd_other _ _ (show (6:Nat) ≠ 31 by decide), upd_other _ _ (show (5:Nat) ≠ 31 by decide),
     upd_other _ _ (show (5:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide),
     upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide)]
@@ -208,7 +208,7 @@ theorem bin_run9 {C pc} (s : St) (hC : At C pc (binT 9)) (hlt : (s.x 31).toNat +
   · subst a5; rfl
   by_cases a6 : r = 6
   · subst a6; rfl
-  simp only [a5, a6, if_false]
+  simp only [a5, a6, ite_false]
 
 /-- ISIZE / LEN (g32 p = 1, 3): push t4 (the input length) -/
 def lenT (tgt q : Nat) : List J := pushA tgt q 29
@@ -240,7 +240,7 @@ theorem rd_runK {C pc} (s : St) (hC : At C pc rdT) (hx0 : s.x 0 = 0) (hb : (s.x 
   have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
   have e1 : ∀ b : UInt64, ea b 0 = b.toNat := by intro b; simp [ea]
   by_cases hi : (s.m (s.x 31).toNat).toNat < (s.x 29).toNat
-  · rw [if_pos hi]
+  · rw [ite_eq_left hi]
     have hs : (s.x 28 + s.m (s.x 31).toNat).toNat = (s.x 28).toNat + (s.m (s.x 31).toNat).toNat := by
       rw [UInt64.toNat_add]; simp; omega
     have hc : ¬ (s.x 29).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
@@ -249,7 +249,7 @@ theorem rd_runK {C pc} (s : St) (hC : At C pc rdT) (hx0 : s.x 0 = 0) (hb : (s.x 
       upd_other _ _ (show (28:Nat) ≠ 5 by decide), upd_other _ _ (show (28:Nat) ≠ 6 by decide),
       upd_other _ _ (show (6:Nat) ≠ 5 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide),
       upd_other _ _ (show (29:Nat) ≠ 6 by decide)]
-  · rw [if_neg hi]
+  · rw [ite_eq_right hi]
     have hc : (s.x 29).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     simp [run, step, h0, h1, h2, h5, wr, e0, e1, hc, hi, hx0, ea, aluf, upd_same, upd_upd, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (0:Nat) ≠ 5 by decide),
       upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide),
@@ -284,7 +284,7 @@ theorem bget_runK {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 = 0) (hlt : 
   have e1 : ∀ b : UInt64, ea b 0 = b.toNat := by intro b; simp [ea]
   by_cases hi : (s.m (s.x 31).toNat).toNat < (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat
   · have hb' := hb hi
-    simp only [if_pos hi]
+    simp only [ite_eq_left hi]
     have s3 : (s.m (s.x 31).toNat <<< 3).toNat = 8 * (s.m (s.x 31).toNat).toNat := by
       simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
     have hc : ¬ (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
@@ -297,7 +297,7 @@ theorem bget_runK {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 = 0) (hlt : 
     simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hc, t8, t8', s3, ea16]
     intro r h5' h6' h7' h14' h31'
     simp [upd, h5', h6', h7', h14', h31']
-  · simp only [if_neg hi]
+  · simp only [ite_eq_right hi]
     have hc : (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat ≤ (s.m (s.x 31).toNat).toNat := by omega
     simp [run, step, h0, h1, h2, h3, h4, h5, h9, wr, e0, e8, e8'', e1, hx0, aluf, upd_same, upd_upd, upd_ne, hi, hc, t8, t8',
       show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega]

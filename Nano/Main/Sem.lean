@@ -28,8 +28,8 @@ theorem mC_ne {x : List UInt8} (h : mC x ≠ []) :
     C.l10 x = 1 ∧ mC x = C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by
   unfold mC at *
   by_cases e : (C.l10 x == 1) = true
-  · rw [if_pos e] at *; exact ⟨beq_iff_eq.1 e, rfl⟩
-  · rw [if_neg e] at h; exact absurd rfl h
+  · rw [ite_eq_left e] at *; exact ⟨beq_iff_eq.1 e, rfl⟩
+  · rw [ite_eq_right e] at h; exact absurd rfl h
 
 
 /-! ## the stage hypotheses -/
@@ -59,16 +59,16 @@ theorem o41_ne (x : Buf) (h : C.o41 x ≠ []) : C.o41 x = x := by
   have key : ∀ r : UInt64, (if (r == 1) = true then x else bnew) ≠ [] → (if (r == 1) = true then x else bnew) = x := by
     intro r hr
     by_cases hc : (r == 1) = true
-    · rw [if_pos hc]
-    · rw [if_neg hc] at hr; exact absurd rfl hr
+    · rw [ite_eq_left hc]
+    · rw [ite_eq_right hc] at hr; exact absurd rfl hr
   exact key _ h
 
 /-- `u10` returns its input or nothing -/
 theorem u10_ne (x : Buf) (h : C.u10 x ≠ []) : C.u10 x = x := by
   unfold C.u10 at *
   by_cases hc : (C.u11 x == 1) = true
-  · rw [if_pos hc]
-  · rw [if_neg hc] at h; exact absurd rfl h
+  · rw [ite_eq_left hc]
+  · rw [ite_eq_right hc] at h; exact absurd rfl h
 
 theorem g41_nil (c : List UInt8) : C.g41 c [] = [] := by
   simp [C.g41, C.g42, bget]

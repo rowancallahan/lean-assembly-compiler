@@ -27,12 +27,12 @@ theorem asim_bnez (S : A64SemN M X W) {r : Nat} {off : Int} (hok : (NTm.bnez r o
   rw [vr] at N
   have hft1 : π (q + 1) = h + 1 := by simpa [NTm.j, NTm.alen, NTm.a] using hft
   by_cases e : st.x r = 0
-  · rw [if_pos e] at N
-    rw [hag.x0, if_neg (fun hne => hne e)] at hrest
+  · rw [ite_eq_left e] at N
+    rw [hag.x0, ite_eq_right (fun hne => hne e)] at hrest
     exact ⟨0, (q + 1, st), v, s', Nat.zero_le _, hrest, rn,
       by show NMid X W K A s0 v (π (q + 1)) s'; rw [hft1]; exact N, hag', rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
-  · rw [if_neg e] at N
-    rw [hag.x0, if_pos e] at hrest
+  · rw [ite_eq_right e] at N
+    rw [hag.x0, ite_eq_left e] at hrest
     exact ⟨0, (((q : Int) + off).toNat, st), v, s', Nat.zero_le _, hrest, rn, N, hag', rfl, rfl,
       Or.inr (Or.inl (by simp [NTm.tg, NTm.jt]))⟩
 
@@ -57,12 +57,12 @@ theorem asim_beqz (S : A64SemN M X W) {r : Nat} {off : Int} (hok : (NTm.beqz r o
   rw [vr] at N
   have hft1 : π (q + 1) = h + 1 := by simpa [NTm.j, NTm.alen, NTm.a] using hft
   by_cases e : st.x r = 0
-  · rw [if_pos e] at N
-    rw [hag.x0, if_pos e] at hrest
+  · rw [ite_eq_left e] at N
+    rw [hag.x0, ite_eq_left e] at hrest
     exact ⟨0, (((q : Int) + off).toNat, st), v, s', Nat.zero_le _, hrest, rn, N, hag', rfl, rfl,
       Or.inr (Or.inl (by simp [NTm.tg, NTm.jt]))⟩
-  · rw [if_neg e] at N
-    rw [hag.x0, if_neg e] at hrest
+  · rw [ite_eq_right e] at N
+    rw [hag.x0, ite_eq_right e] at hrest
     exact ⟨0, (q + 1, st), v, s', Nat.zero_le _, hrest, rn,
       by show NMid X W K A s0 v (π (q + 1)) s'; rw [hft1]; exact N, hag', rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
 
@@ -88,13 +88,13 @@ theorem asim_lpz (S : A64SemN M X W) {r : Nat} {off : Int} (hok : (NTm.lpz r off
   rw [vr] at N
   have hft2 : π (q + 2) = h + 1 := by simpa [NTm.j, NTm.alen, NTm.a] using hft
   by_cases e : st.x r = 0
-  · rw [if_pos e] at N
+  · rw [ite_eq_left e] at N
     have h2 : ((q : Int) + 2).toNat = q + 2 := by omega
-    rw [hag.x0, if_pos e, h2] at hrest
+    rw [hag.x0, ite_eq_left e, h2] at hrest
     exact ⟨0, (q + 2, st), v, s', Nat.zero_le _, hrest, rn,
       by show NMid X W K A s0 v (π (q + 2)) s'; rw [hft2]; exact N, hag', rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
-  · rw [if_neg e] at N
-    rw [hag.x0, if_neg e] at hrest
+  · rw [ite_eq_right e] at N
+    rw [hag.x0, ite_eq_right e] at hrest
     cases hrest with
     | refl => exact absurd rfl (hz 1 (by omega) (by simp [NTm.j]))
     | head hS2 hs2 hrest2 =>

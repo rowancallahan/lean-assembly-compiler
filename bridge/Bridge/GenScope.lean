@@ -402,11 +402,11 @@ theorem sc_N_key (sig : String → Option (List Sh × Sh)) (hsig : sig "ite" = n
           rcases hy with rfl | rfl <;> simp [N, sc, ExprSpec.U]
         · exact ih d j' Γ _ _ hc.2.2.2.2.2.1 (ha _ (by simp))
         · exact ih d j' Γ _ _ hc.2.2.2.2.2.2 (ha _ (by simp))
-      · rw [if_neg hc] at hx; cases hx
+      · rw [ite_eq_right hc] at hx; cases hx
     | none =>
       rw [hbi] at hx; dsimp only at hx
       by_cases hl : ls = []
-      · rw [if_pos hl] at hx
+      · rw [ite_eq_left hl] at hx
         cases hs : sig n with
         | some q =>
           obtain ⟨ps, res⟩ := q
@@ -415,7 +415,7 @@ theorem sc_N_key (sig : String → Option (List Sh × Sh)) (hsig : sig "ite" = n
           · refine call ps hm ⟨?_, ?_⟩
             · rintro rfl; rw [hsig.2] at hs; cases hs
             · rintro rfl; rw [hsig.1] at hs; cases hs
-          · rw [if_neg hm] at hx; cases hx
+          · rw [ite_eq_right hm] at hx; cases hx
         | none =>
           rw [hs] at hx; dsimp only at hx
           cases hp : primSig n with
@@ -425,9 +425,9 @@ theorem sc_N_key (sig : String → Option (List Sh × Sh)) (hsig : sig "ite" = n
             by_cases hm : as.mapM (xsh sig k Γ) = some ps
             · have := primSig_names hp
               refine call ps hm ⟨?_, ?_⟩ <;> (intro h; subst h; simp at this)
-            · rw [if_neg hm] at hx; cases hx
+            · rw [ite_eq_right hm] at hx; cases hx
           | none => rw [hp] at hx; cases hx
-      · rw [if_neg hl] at hx; cases hx
+      · rw [ite_eq_right hl] at hx; cases hx
   case h_9 => cases hx
 
 /-- **the normal form of a checked fragment term is scoped** (needs `sig` not to define `ite` / `Prod.casesOn`,

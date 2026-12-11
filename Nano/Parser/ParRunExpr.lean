@@ -106,7 +106,7 @@ theorem pLoop_stop {f cx m a ta ts nx} (hf : 1 ≤ f) (hs : ∀ t r op p, ts = .
   split
   · rename_i t r
     split
-    · rw [if_pos (hs t r _ _ rfl ‹opInfo _ = some _›)]
+    · rw [ite_eq_left (hs t r _ _ rfl ‹opInfo _ = some _›)]
     · rfl
   · rfl
 
@@ -158,7 +158,7 @@ theorem binNode_toNd {op : Nat} {x y : RN} (hx : x.isInp = false) (hy : y.isInp 
 theorem PT_bin (op : Nat) (x y : RN) : PT (RN.mk 3 op 0 (some .uw) false [x, y]) := by
   intro h
   rw [RN.toNd_mk] at h
-  simp only [show ¬ (3 = 9 ∧ op < 4) by omega, if_false, show (3 : Nat) ≠ 1 by omega, show (3 : Nat) ≠ 2 by omega, if_true] at h
+  simp only [show ¬ (3 = 9 ∧ op < 4) by omega, ite_false, show (3 : Nat) ≠ 1 by omega, show (3 : Nat) ≠ 2 by omega, ite_true] at h
   generalize RN.toNdL [x, y] = l at h
   rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, l⟩⟩⟩ <;> simp [Nd.tailCont] at h
 
@@ -215,7 +215,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
         | _ => exact hta.notInp hx (by simp)
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       rw [ht, pLoop.eq_def]; simp only [hop]
-      rw [if_neg (by omega), if_pos hu, if_pos hsh]
+      rw [ite_eq_right (by omega), ite_eq_left hu, ite_eq_left hsh]
       have := hf g (by simp [ht, leaf] at hf' ⊢; omega)
       rw [binNode_toNd hni rfl] at this
       simpa [RN.toNd_mk, leaf] using this
@@ -270,9 +270,9 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
         | bot => exact absurd rfl hnb
       have hniy : y.isInp = false := htyy.notInp hy hnb
       rw [ht, pLoop.eq_def]; simp only [hop]
-      rw [if_neg (by omega), if_pos hu, if_neg hsh]
+      rw [ite_eq_right (by omega), ite_eq_left hu, ite_eq_right hsh]
       simp only at hpy
-      rw [hpy]; simp only [Option.bind_some, huy, if_true]
+      rw [hpy]; simp only [Option.bind_some, huy, ite_true]
       have := hf g (by rw [hst3]; simp [ht] at hf' hlt2 ⊢; omega)
       rw [hst3] at this
       rw [binNode_toNd hni hniy] at this

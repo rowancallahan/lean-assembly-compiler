@@ -28,8 +28,8 @@ theorem den_substD {as : List Expr} :
     cases h
     simp only [wfk, decide_eq_true_eq] at hw
     by_cases hj : j < d
-    · simp only [substD, hj, if_true]; rw [he j hj]; exact .bvar
-    · simp only [substD, hj, if_false]
+    · simp only [substD, hj, ite_true]; rw [he j hj]; exact .bvar
+    · simp only [substD, hj, ite_false]
       have hl : j - d < as.length := by omega
       have hget : as[j - d]? = some (as[j - d]'hl) := List.getElem?_eq_getElem hl
       have := ha (j - d) _ hget ρ'

@@ -109,10 +109,10 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
     (Mt.plain (primT S pn (h + relO (relP pn as) + lnL S as) ++ (if relP pn as then restT else []))
       (h + relO (relP pn as) + (tmL S as (h + relO (relP pn as))).length) 0)
   cases hb : relP pn as
-  · simp only [hb, relO, relT, if_false, Bool.false_eq_true, List.append_nil, List.nil_append, Nat.add_zero] at mi ⊢
+  · simp only [hb, relO, relT, ite_false, Bool.false_eq_true, List.append_nil, List.nil_append, Nat.add_zero] at mi ⊢
     have m3 := mi.retarget (h + (ca ++ (primT S pn (h + ca.length)).map encG).length)
     simpa [lA, tmL_len] using m3
-  · simp only [hb, relO, relT, if_true] at mi ⊢
+  · simp only [hb, relO, relT, ite_true] at mi ⊢
     have mp := Mt.app (Mt.plain (pushA 1 h 30) h 0) (mi.at (by simp [pushA, push]) rfl)
     have m3 := mp.retarget (h + ((pushA 1 h 30).map encG ++ ca ++
       (primT S pn (h + 4 + ca.length) ++ restT).map encG).length)

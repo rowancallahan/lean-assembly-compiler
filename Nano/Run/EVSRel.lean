@@ -88,14 +88,14 @@ theorem freeX {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
     have hne : ∀ k, k < nl → slotAddr p (s.x 8).toNat k ≠ (s.x 31).toNat - 8 := fun k hk => by
       have := slotAddr_ge (T := (s.x 31).toNat) (by have := O0.below; omega) O0.pnl hk; omega
     have I1 : Inv s1 := hI s s1 I0 (x1 8 (by decide)) (x1 28 (by decide)) (x1 29 (by decide)) b1 ly1 (fun a ha => by
-      rw [m1, if_neg]; intro e; apply ha; refine ⟨by have := R0.hbTop; omega, ?_⟩; have := O0.below; omega)
+      rw [m1, ite_eq_right]; intro e; apply ha; refine ⟨by have := R0.hbTop; omega, ?_⟩; have := O0.below; omega)
     have F1 : Frame p nl s1 env := fun k hk => by
       show s1.m (slotAddr p (s1.x 8).toNat k) = env k
-      rw [x1 8 (by decide), m1, if_neg (hne k hk)]; exact F0 k hk
+      rw [x1 8 (by decide), m1, ite_eq_right (hne k hk)]; exact F0 k hk
     have O1 : FrameOK p nl s1 := ⟨by rw [t1, x1 8 (by decide)]; have := O0.below; omega, O0.pnl,
       by rw [x1 8 (by decide)]; exact O0.fit⟩
     have R1 : HRel hb s1 H := HRel_stack R0 (x1 30 (by decide)) (by rw [t1]; omega)
-      (fun a _ h2 => by rw [m1, if_neg (by omega)])
+      (fun a _ h2 => by rw [m1, ite_eq_right (by omega)])
     have L1 : Lay KL hb E0 p s1 := L0.post (x1 8 (by decide)) b1 (w := 1) (by rw [t1]) (by have := R0.hbTop; have := R0.hb16; omega)
     have z1 : s1.x 0 = 0 := by rw [x1 0 (by decide)]; exact z0
     obtain ⟨s2, env2, r2, I2, z2, p2, l2, v2, e82, F2, ag2, R2, A2, m2⟩ :=
@@ -104,7 +104,7 @@ theorem freeX {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
     have t2 : (s2.x 31).toNat = (s.x 31).toNat - 16 := by rw [p2, t1]; omega
     have sv8 : s2.m ((s2.x 31).toNat + 8) = s.x 30 := by
       rw [t2, show (s.x 31).toNat - 16 + 8 = (s1.x 31).toNat by omega, m2 _ (Nat.le_refl _)
-        (fun k hk _ => by rw [x1 8 (by decide), t1]; exact (hne k hk).symm), m1, t1, if_pos rfl]
+        (fun k hk _ => by rw [x1 8 (by decide), t1]; exact (hne k hk).symm), m1, t1, ite_eq_left rfl]
     have L2 : Lay KL hb E0 p s2 := L1.post e82 r2.star.b (w := 1) p2 (by rw [t1]; have := R1.hbTop; have := R0.hb16; omega)
     have w20 : wok KL (s2.x 31).toNat := L2.wok (by have := R2.hbTop; have := R2.topSp; omega)
       (by rw [t2]; have := L0.top; have := O0.below; omega) L2.a31
@@ -130,16 +130,16 @@ theorem freeX {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
       rw [e82, x1 8 (by decide)]; exact hne k hk
     have F3 : Frame p nl s3 env2 := fun k hk => by
       show s3.m (slotAddr p (s3.x 8).toNat k) = env2 k
-      rw [x3 8 (by decide) (by decide) (by decide) (by decide), m3, if_neg (hne2 k hk)]; exact F2 k hk
+      rw [x3 8 (by decide) (by decide) (by decide) (by decide), m3, ite_eq_right (hne2 k hk)]; exact F2 k hk
     refine ⟨s3, env2, ?_, ?_, ?_, by rw [t3], l2, ?_, ?_, F3, ag2, ?_, ?_, ?_⟩
     · exact (r1.trans r2).trans (by simpa [Nat.add_assoc] using r3)
     · exact hI s2 s3 I2 (x3 8 (by decide) (by decide) (by decide) (by decide)) (x3 28 (by decide) (by decide) (by decide) (by decide))
         (x3 29 (by decide) (by decide) (by decide) (by decide)) b3 ly3 (fun a ha => by
-          rw [m3, if_neg]; intro e; apply ha; rw [e82, x1 8 (by decide)]
+          rw [m3, ite_eq_right]; intro e; apply ha; rw [e82, x1 8 (by decide)]
           refine ⟨by have := R0.hbTop; omega, ?_⟩; have := O0.below; omega)
     · rw [x3 0 (by decide) (by decide) (by decide) (by decide)]; exact z2
     · intro i hi; have : i = 0 := by omega
-      subst this; rw [m3, if_pos (by omega), hv1]
+      subst this; rw [m3, ite_eq_left (by omega), hv1]
     · rw [x3 8 (by decide) (by decide) (by decide) (by decide), e82, x1 8 (by decide)]
     · refine ⟨R0.hb16, R0.hbTop, by simp [relH]; omega, by simp [relH]; exact R0.top8, ?_, ?_⟩
       · rw [x30]; exact top0
@@ -147,13 +147,13 @@ theorem freeX {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
         simp only [relH] at ha2 hv
         split at hv
         · rename_i hlt
-          rw [m3, if_neg (by omega)]; exact R2.cells a u ha1 hlt hv
+          rw [m3, ite_eq_right (by omega)]; exact R2.cells a u ha1 hlt hv
         · simp at hv
     · intro a u hv; simp only [relH] at hv; split at hv
       · exact A2 a u hv
       · simp at hv
     · intro a ha hW
-      rw [m3, if_neg (by omega)]
-      rw [m2 a (by rw [t1]; omega) (fun k hk hk' => by rw [x1 8 (by decide)]; exact hW k hk hk'), m1, if_neg (by omega)]
+      rw [m3, ite_eq_right (by omega)]
+      rw [m2 a (by rw [t1]; omega) (fun k hk hk' => by rw [x1 8 (by decide)]; exact hW k hk hk'), m1, ite_eq_right (by omega)]
 
 end Templates

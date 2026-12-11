@@ -173,8 +173,8 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     intro n hd hn
     simp only [tabB, tabOff] at hn
     by_cases hc : (recNames (groupsOf kf o)).contains n = true
-    · rw [if_pos hc] at hn; cases hn
-    · rw [if_neg hc] at hn
+    · rw [ite_eq_left hc] at hn; cases hn
+    · rw [ite_eq_right hc] at hn
       have hm : n ≠ nm "m" := fun e => hc (e ▸ hmR)
       simp only [closeTab, closeTabL, List.append_assoc] at hn
       cases hl : Gen.fragPre.lookup n with

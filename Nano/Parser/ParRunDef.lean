@@ -209,7 +209,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
   refine ⟨{ name := x, params := PS, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw := NPW },
     { id := dis.length, npw := NPW, nslots := st'.nx, kind := 0, nres := (trRes resT).width, body := z.toNd },
     fun f hf => ?_, ?_, ?_, ?_⟩
-  · simp only [pDef, hfr', Option.isSome_none, Bool.false_eq_true, if_false]
+  · simp only [pDef, hfr', Option.isSome_none, Bool.false_eq_true, ite_false]
     · have hzres : z.sh = some (trRes resT) := by rw [hzs, hP.cur]
       have hok : tyOk (trRes resT) ty = true := by
         cases ty with
@@ -231,7 +231,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
       subst ht4
       simp only [List.length_cons] at hl3
       rw [hpT f (by omega)]
-      simp only [Option.bind_some, hbs, hN1, hN2, Bool.or_false, Bool.false_eq_true, if_false]
+      simp only [Option.bind_some, hbs, hN1, hN2, Bool.or_false, Bool.false_eq_true, ite_false]
       rw [hpE f (by omega)]
       have hw20 : (trRes resT).width < 2 ^ 20 := by
         have := hcap2; rw [hP.cur] at this; simpa [cw] using this
@@ -243,7 +243,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
     have hc := hP.cur
     have hd := hP.defs
     dsimp only at hc hd
-    simp only [eo, defHdr, hc, hd, hD.1, DefA.ser, hwords, cw, List.append_assoc, Bool.false_eq_true, if_false]
+    simp only [eo, defHdr, hc, hd, hD.1, DefA.ser, hwords, cw, List.append_assoc, Bool.false_eq_true, ite_false]
     rfl
   · have hc := hP.cur
     have hd := hP.defs
@@ -552,7 +552,7 @@ theorem defs_spec (hLS : LoopStep) : ∀ (n : Nat) {st fin : St} {dis : List Def
           refine ⟨di, { id := dis.length, npw := st''.cur.npw, nslots := st''.nx, kind := 1, nres := di.res.width, body := z.toNd },
             fun F hF => ?_, ?_, ?_, ?_⟩
           · rw [ht]; exact hpd F (by rw [ht] at hF; simp at hF ⊢; omega)
-          · simp only [ho, defHdr, hd, hD.1, hloop, hres, DefA.ser, hwords, cw, List.append_assoc, if_true]
+          · simp only [ho, defHdr, hd, hD.1, hloop, hres, DefA.ser, hwords, cw, List.append_assoc, ite_true]
             rfl
           · show DRel (st''.defs ++ [st''.cur]) _
             rw [hd]
