@@ -2,7 +2,8 @@
 import Bridge.Close.FullLpCtx
 import Bridge.Close.FullAux
 import Bridge.Close.FullSide
-import Bridge.Close.FullTy
+import Bridge.Close.FullIt
+import Bridge.Close.StepB
 import Bridge.Close.ItTab
 import Bridge.Gen.ProgAll
 import Bridge.Close.AvoidShape

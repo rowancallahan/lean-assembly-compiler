@@ -285,15 +285,6 @@ def lpAt (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Op
   | .lp nS rest res z s iz isu sAux hint => lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint
   | _ => true
 
-/-- the `allSuf` entry of a record at the head of a suffix -/
-theorem allSuf_cons {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {R : List (List Ent)} {x : RK} {xs : List RK} (hx : x.isLp = false)
-    (h : kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x = true) (hr : allSuf tabF eqs K sig kf R xs = true) :
-    allSuf tabF eqs K sig kf R (x :: xs) = true := by
-  cases x with
-  | lp => cases hx
-  | _ => simp only [allSuf, Bool.and_eq_true]; exact ⟨h, hr⟩
-
 /-! ## deps-first: a name of an earlier record is not in the suffix -/
 
 
@@ -394,9 +385,6 @@ def ddStep (acc : List RK) (x : RK) : List RK :=
   if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]
 
 theorem dedupRK_eq (xs : List RK) : dedupRK xs = xs.foldl ddStep [] := rfl
-
-theorem df_single {α : Type} {ext : Name → Prop} {reads keys : α → List Name} {x : α} (h : ∀ n ∈ reads x, ext n) :
-    DF ext reads keys [x] := ⟨h, trivial⟩
 
 
 
@@ -556,10 +544,6 @@ theorem N_cnsts (d : Name) : ∀ (i : Nat) (Γ : List Sh) (x : X), ∀ n ∈ cns
           exact (N_cnsts d _ Γ v n h).wk (fun s hs => by simp [xcs, hs]) (by omega) (by simp [size]; omega)
 
 /-! ### (a2) an engine-typed term has a table head for each constant -/
-
-theorem cnsts_spine {e : Expr} {n : Name} (h : n ∈ cnsts e) :
-    n ∈ cnsts (spine e).1 ∨ ∃ a ∈ (spine e).2, n ∈ cnsts a := by
-  rw [spine_apps e] at h; exact cnsts_apps h
 
 section
 variable {tab : Tab} {eqs : List (Expr × Expr)}

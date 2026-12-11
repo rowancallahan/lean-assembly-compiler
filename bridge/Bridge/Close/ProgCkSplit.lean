@@ -43,9 +43,5 @@ def FullOk (K kf : Nat) (o : List (String × X × X)) : Prop :=
 
 
 
-/-- `ProgCkN` without `allSuf` -/
-def ProgCkN' (K kf : Nat) (o : List (String × X × X)) : Bool :=
-  (renDom o).all (fun n => !builtins.contains n) && ProgCk0' K kf (renameProg o)
-
 
 end Bridge.Close
