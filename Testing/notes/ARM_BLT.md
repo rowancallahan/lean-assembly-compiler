@@ -52,3 +52,11 @@ C's front end + `C.a31`): a relation `V`, `laws : NatLawsOK M X W V` and `gen : 
 the J program Gen emits for the same source, i.e. a lockstep proof of GenArm (`a24`/`a25`, 400 lines of nano) against Gen.
 Not small; not attempted. It is not on the headline path (`C_correct_native_release` uses the translator and needs no
 premise); its only use is `Arm/apc/Blocks/ArmDMNTop.lean`.
+
+## main_checks result (this box, 15 GB, ARM=1 ARM_JOBS=2 X86=1)
+
+No FAIL. PASS: generated, spec, joint, leanchecker, nocap, bridge, close_e2e,
+arm (JointCloseDM + all of Arm/apc, leanchecker --fresh), x86, selfhost,
+fuzz_lean, fuzz_qemu, fuzz_j, leanc.
+SKIP (S5 must run with ROOT=1): rv, root, mathlib — `../deps/sail-riscv-lean-435`
+is not on this box. nk_lean is not in this tree.
