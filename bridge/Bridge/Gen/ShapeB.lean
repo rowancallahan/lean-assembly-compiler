@@ -24,7 +24,7 @@ theorem lamX_eq (b : X) : ∀ ps : List Ps, lamX ps b = Gen.genDef.lamX' ((ps.ma
 
 theorem strip_lamX' (b : X) : ∀ ts : List X, strip ts.length (Gen.genDef.lamX' ts b) = some b
   | [] => rfl
-  | t :: ts => strip_lamX' b ts
+  | _ :: ts => strip_lamX' b ts
 
 /-- a body without `Nat.casesOn` passes the loop-head check -/
 theorem loopHeadB_of_noNC (res : Sh) {b : X} (h : noNC b = true) : loopHeadB res b = true := by

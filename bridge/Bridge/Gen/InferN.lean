@@ -28,7 +28,7 @@ theorem infer_succ : ∀ (k : Nat) (e T : Expr), infer tab eqs Γ k e = some T �
         · rename_i hd htn
           split at h
           · rename_i hc
-            rw [if_pos ⟨hc.1, chkArgs_succ k _ _ _ _ _ hc.2⟩]; exact h
+            rw [ite_eq_left ⟨hc.1, chkArgs_succ k _ _ _ _ _ hc.2⟩]; exact h
           · cases h
         · cases h
       · cases h
@@ -127,7 +127,7 @@ theorem inf_apps {n : Name} {us : List Level} {as : List Expr} {h : Head} {T : E
   · rename_i i hi; exact absurd hi (hne i)
   · rename_i u hu; exact absurd hu (hns u)
   · rename_i m hm; exact absurd hm (hnl m)
-  · rw [hsp]; simp only [htab]; rw [if_pos ⟨hl, hK j (by omega)⟩, hB]
+  · rw [hsp]; simp only [htab]; rw [ite_eq_left ⟨hl, hK j (by omega)⟩, hB]
 end
 
 /-! ## the per-node goal -/

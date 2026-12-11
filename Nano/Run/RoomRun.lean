@@ -19,7 +19,7 @@ theorem push_oom_srun {K : LayW} {C : List J} {pc tgt : Nat} {r : Nat} {s : St}
   simp at h0 h1 h2
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
-  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp [UInt64.toNat_ofNat]; omega
+  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
   have c2 : ¬ (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
   · simp [CallProbe.run] at hc; subst hc; simp [SafeX, h0]; omega
@@ -60,7 +60,7 @@ theorem constRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St →
     have e31 : s1.x 31 = s.x 31 := by rw [hx1]; exact upd_other _ _ (by decide)
     have e30 : s1.x 30 = s.x 30 := by rw [hx1]; exact upd_other _ _ (by decide)
     have r2 := push_oom_srun (K := KL) (s := s1) hP (by rw [e31]; exact h16) (by rw [e31, e30]; exact hh) h1 hC18 hl
-    refine ⟨_, (hr1.trans r2), hm1, ?_, ?_, ?_, hb1, ?_⟩ <;> simp only [upd_ne, hx1] <;> simp [upd, hx0])
+    refine ⟨_, (hr1.trans r2), hm1, ?_, ?_, ?_, hb1, ?_⟩ <;> simp only [hx1] <;> simp [upd, hx0])
 
 theorem lenRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → Prop} {R : Nat → Prop} {c29 : UInt64}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C pc (lenT 1 pc)) (h1 : 1 < C.length)
@@ -82,7 +82,7 @@ theorem local1Room {KL : LayW} {C : List J} {pc p nl hb E0 k : Nat} {Inv G : St 
     have hA : At C pc ([.ld 5 8 (offOf p k)] ++ pushA 1 (pc + 1) 5 ++ localT 1 p (k + 1) (pc + 5) 0) := hC
     have l0 := hA.left.left.at 0 (by simp); simp at l0
     have hP : At C (pc + 1) (push 5 ((1 : Int) - ((pc + 1 : Nat) + 2))) := by simpa [pushA] using hA.left.right
-    have ea0 : ea (s.x 8) (offOf p k) = CallProbe.slotAddr p k (s.x 8).toNat := ea_slot p k _ (by omega) hp hkp _ rfl
+    have ea0 : ea (s.x 8) (offOf p k) = CallProbe.slotAddr p k (s.x 8).toNat := ea_slot p k _ (by omega) _ rfl
     let s1 : St := ⟨upd s.x 5 (s.m (CallProbe.slotAddr p k (s.x 8).toNat)), s.m, s.b, s.ly⟩
     have st1 : CallProbe.step C (pc, s) = some (pc + 1, s1) := by simp [CallProbe.step, l0, CallProbe.wr, ea0, s1]
     have sf1 : SafeX KL C (pc, s) := by
@@ -257,7 +257,7 @@ theorem bnew_oom_srun {L : LayW} {C : List J} {pc tgt κ : Nat} (s : St) (hC : A
 
 theorem bnewRoom {KL : LayW} {C : List J} {pc κ p nl hb E0 : Nat} {Inv G : St → Prop} {R : Nat → Prop}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C pc (bnewT 1 pc κ)) (hκ : κ < 2 ^ 40)
-    (he : E0 < 2 ^ 62) (h1 : 1 < C.length) (hC18 : C.length < 2 ^ 18) (hl : pc + (bnewT 1 pc κ).length ≤ C.length) :
+    (h1 : 1 < C.length) (hC18 : C.length < 2 ^ 18) (hl : pc + (bnewT 1 pc κ).length ≤ C.length) :
     CapW .room 1 KL C pc p nl Inv G hb E0 R (oneF (bnewF κ)) where
   stable := fun _ _ _ _ _ => rfl
   cap := fun s env H I0 z0 F0 O0 R0 L0 A0 hS => by
@@ -324,7 +324,7 @@ theorem pro_oom_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C
   have z31 : (s2.x 31).toNat = (s.x 31).toNat - 16 := by rw [← hs2]; simp [upd_same, y31]; omega
   have z30 : s2.x 30 = s.x 30 := by rw [← hs2]; simp [upd, y30]
   have zm : ∀ a, a ≠ (s.x 31).toNat - 8 → a ≠ (s.x 31).toNat - 16 → s2.m a = s.m a := by
-    intro a h1 h2; rw [← hs2]; simp only [upd, y31]; rw [if_neg (by omega)]; exact ym a h1
+    intro a h1 h2; rw [← hs2]; simp only [upd, y31]; rw [ite_eq_right (by omega)]; exact ym a h1
   have zx : ∀ i, i ≠ 31 → s2.x i = s.x i := by intro i hi; rw [← hs2]; simp [upd, hi, yx]
   have zb : s2.b = s.b := by rw [← hs2]; simp [yb]
   have b0 := A3.at 0 (by simp); have b1 := A3.at 1 (by simp); have b2 := A3.at 2 (by simp); have b3 := A3.at 3 (by simp)
@@ -351,8 +351,8 @@ theorem pro_oom_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl
     · simp [CallProbe.run] at hc; subst hc; simp [SafeX, b0]; have := (s2.x 31).toNat_lt; omega
     · simp [CallProbe.run, CallProbe.step, b0, CallProbe.wr, e0] at hc; subst hc; simp [SafeX, b1]
-      simp only [upd, show (31:Nat) ≠ 8 by decide, if_false]; rw [z31]; omega
-    · simp [CallProbe.run, CallProbe.step, b0, b1, CallProbe.wr, e0, e3] at hc; subst hc; simp [SafeX, b2]
+      simp only [upd, show (31:Nat) ≠ 8 by decide, ite_false]; rw [z31]; omega
+    · simp [CallProbe.run, CallProbe.step, b0, b1, CallProbe.wr, e0] at hc; subst hc; simp [SafeX, b2]
     · rw [run3] at hc; simp at hc; subst hc; simp [SafeX, b3']; omega)
   refine ⟨s4, r1.trans (r2.trans ss), ?_, ?_, ?_, ?_, fun a ha => zm a (by omega) (by omega)⟩
   · simp [s4, s3, upd, zx]
@@ -416,7 +416,7 @@ theorem defCapK {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : 
       have hS1 : Sb env1 (s1.x 31).toNat H = .error .room := by
         rw [h31, ← hS]; apply hB.stable; intro k hk
         have hkp := hR k hk
-        simp only [env1, argEnv, hkp, if_true]
+        simp only [env1, argEnv, hkp, ite_true]
         rw [slotAddr_param hkp, m1 _ (by omega) (by omega), ← ha k hkp]; congr 1; omega
       obtain ⟨s2, r2, I2, z2⟩ := hB.cap s1 env1 H I1 z1 F1 O1 R1 L1 A0 hS1
       exact ⟨s2, (hr1).trans r2, I2, z2⟩

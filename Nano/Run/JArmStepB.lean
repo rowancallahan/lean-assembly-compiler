@@ -48,7 +48,7 @@ private theorem bE66 (n : Nat) (off : Int) (hn : n < 2 ^ 61) (h1 : -2 ^ 61 ≤ o
       rw [UInt64.lt_iff_toNat_lt, key]
       show 9223372036854775807 < _
       omega
-    rw [if_pos hlt]
+    rw [ite_eq_left hlt]
     have : ((n : Int) + off).toNat = 0 := by omega
     rw [this]
     rfl
@@ -56,7 +56,7 @@ private theorem bE66 (n : Nat) (off : Int) (hn : n < 2 ^ 61) (h1 : -2 ^ 61 ≤ o
       rw [UInt64.lt_iff_toNat_lt, key]
       show ¬ 9223372036854775807 < _
       omega
-    rw [if_neg hlt]
+    rw [ite_eq_right hlt]
     apply ArmRA.u64
     show (n.toUInt64 + iu off).toNat = _
     rw [key, ArmRA.toU_toNat (by omega)]

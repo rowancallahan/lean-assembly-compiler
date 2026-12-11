@@ -52,7 +52,7 @@ theorem nmid_store1 (S : A64SemN M X W) {q : Nat} (hM : NMid X W K A s0 st q s) 
                    pm := perm_keep hM.pm kp }⟩
   intro i h b hb
   rw [o]; simp only [store1]
-  rw [toNat_ofNat_lt (by omega), if_neg (by omega)]
+  rw [toNat_ofNat_lt (by omega), ite_eq_right (by omega)]
   exact hM.code i h b hb
 
 /-- `strb wt, [xb, #f]` to the byte `a = x[b] + f` (`nt`, `nb`: any registers < 31 holding `v`, `bv`) -/

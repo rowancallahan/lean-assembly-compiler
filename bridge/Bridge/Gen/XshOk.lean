@@ -116,8 +116,8 @@ theorem lit_ok (sig : String → Option (List Sh × Sh)) (Γ : List Sh) (v : UIn
   · refine ⟨⟨2, fun k' hk => ?_⟩, ?_, ?_⟩
     · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
       simp [lit, xsh_apps, xshApp, spine_c]
-    · simp [lit, ExprSpec.apps, List.foldl, U, noNC, outside]
-    · simp [lit, ExprSpec.apps, List.foldl, U, N, sc]
+    · simp [lit, ExprSpec.apps, List.foldl, noNC, outside]
+    · simp [lit, ExprSpec.apps, List.foldl, N, sc]
   · refine ⟨⟨2, fun k' hk => ?_⟩, ?_, ?_⟩
     · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
       simp [lit, U, xsh_apps, xshApp, spine_c, v.toNat_lt]
@@ -143,7 +143,7 @@ theorem bin_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {op : Na
     rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, xsh_apps, xshApp, spine_c, binInst, e1, e2]
   · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, noNC_apps, noNC, outside, U, na, nb]
   · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp [binX, N_spine (Γ := Γ) ⟨by decide, by decide⟩ _ _ rfl, sc_eapps, N, sc, U, sa, sb, ExprSpec.apps, List.foldl]
+      simp [binX, N_spine (Γ := Γ) ⟨by decide, by decide⟩ _ _ rfl, N, sc, U, sa, sb, ExprSpec.apps, List.foldl]
 
 /-! ## calls -/
 
@@ -324,9 +324,9 @@ theorem ite_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh}
       simp [iteX, beqInstU, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
   · have da := noNC_dropHead a na; have db := noNC_dropHead b nb
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, beqInstU, ExprSpec.apps, noNC_apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
+      simp [iteX, beqInstU, ExprSpec.apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
   · cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, beqInstU, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_kapp, sc_eapps,
+      simp [iteX, beqInstU, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_eapps,
         List.all_eq_true] <;>
       exact fun x hx => sc_bvarsE _ (Nat.le_refl _) x hx
 

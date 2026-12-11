@@ -160,7 +160,7 @@ theorem stepS (cx : Ctx) (n p : UInt64) :
   · have h' : p < UInt64.ofNat cx.inp.length := h
     simp [S, ev, val, evL, prim, binop, h, h', bind, Except.bind, pure, Except.pure]
   · have h' : ¬ p < UInt64.ofNat cx.inp.length := h
-    simp [S, ev, val, evL, prim, binop, h, h', bind, Except.bind, pure, Except.pure]
+    simp [S, ev, val, evL, prim, h, h', bind, Except.bind, pure, Except.pure]
 theorem loop (cx : Ctx) : ∀ n p F, loopRun (fun e => ev cx Z e) (fun e => ev cx S e) n [.w F, .w p] = .ok [.w (g n cx.inp p)]
   | 0, p, F => rfl
   | n + 1, p, F => by
@@ -168,15 +168,15 @@ theorem loop (cx : Ctx) : ∀ n p F, loopRun (fun e => ev cx Z e) (fun e => ev c
     have e2 : setSlots [W.w (UInt64.ofNat n), W.w p] 1 [.w (p + 1)] = .ok [.w (UInt64.ofNat n), .w (p + 1)] := rfl
     simp only [loopRun, e1, bind, Except.bind, stepS]
     by_cases h : p < len cx.inp
-    · simp only [h, if_true, e2]; rw [loop cx n (p + 1)]; simp [g, h]
-    · simp only [h, if_false, pure, Except.pure]; simp [g, h]
+    · simp only [h, ite_true, e2]; rw [loop cx n (p + 1)]; simp [g, h]
+    · simp only [h, ite_false, pure, Except.pure]; simp [g, h]
 theorem f0 (inp : List UInt8) (hl : inp.length < 2 ^ 64) :
     defMean inp κC [] (P[0]'(by decide)) [.w (UInt64.ofNat inp.length), .w 0] = .ok [.w (g inp.length inp 0)] := by
   have := loop ⟨inp, κC, []⟩ (UInt64.ofNat inp.length).toNat 0 (UInt64.ofNat inp.length)
   have ht : (UInt64.ofNat inp.length).toNat = inp.length := by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
   rw [ht] at this
   unfold defMean
-  rw [if_pos ⟨rfl, by decide⟩]
+  rw [ite_eq_left ⟨rfl, by decide⟩]
   have hb : (P[0]'(by decide)).body = .loop Z S := rfl
   have hn : (P[0]'(by decide)).nslots - (P[0]'(by decide)).npw = 0 := rfl
   have hr : (P[0]'(by decide)).nres = 1 := rfl
@@ -199,7 +199,7 @@ theorem sem (inp : List UInt8) (hl : inp.length < 2 ^ 64) : Sem κC P inp = .ok 
   generalize defMean inp κC [] (P[0]'(by decide)) = F at h0 ⊢
   have h0' : F [.w inp.length.toUInt64, .w 0] = .ok [.w (g inp.length inp 0)] := h0
   unfold defMean
-  rw [if_pos ⟨rfl, by decide⟩]
+  rw [ite_eq_left ⟨rfl, by decide⟩]
   have hb : (P[1]'(by decide)).body = .prim 4 [.prim 5 [], .call 0 [.prim 1 [], .const 0]] := rfl
   have hn : (P[1]'(by decide)).nslots - (P[1]'(by decide)).npw = 0 := rfl
   rw [hb, hn, List.replicate_zero, List.append_nil]

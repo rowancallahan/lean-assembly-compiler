@@ -142,9 +142,9 @@ theorem cj_eq (j j' : J) (h : GoodX j) (h' : GoodX j') (e : encG j = encG j') : 
   have eo : opj j = opj j' := a1.symm.trans a2
   rw [cj_of j, cj_of j', eo]
   by_cases c1 : opj j' = 51
-  · rw [if_pos c1, if_pos c1]
+  · rw [ite_eq_left c1, ite_eq_left c1]
   by_cases c2 : opj j' = 111
-  · rw [if_neg c1, if_neg c1, if_pos c2, if_pos c2]
+  · rw [ite_eq_right c1, ite_eq_right c1, ite_eq_left c2, ite_eq_left c2]
   have ef : f3j j = f3j j' := (b1 (eo ▸ c1) (eo ▸ c2)).symm.trans (b2 c1 c2)
   rw [ef]
 

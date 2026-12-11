@@ -110,7 +110,7 @@ theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Parse
     · rfl
     · have : UInt64.ofNat (b :: l).length ≠ 0 := fun e => by
         have := congrArg UInt64.toNat e; rw [hN] at this; simp at this
-      rw [if_neg this, if_neg (by simp)]
+      rw [ite_eq_right this, ite_eq_right (by simp)]
   · rw [r6 i (by rw [hN]; exact hi)]
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
       Option.getD_some]

@@ -128,12 +128,12 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
       · refine inf_apps (h := _) rfl rfl ?_ rfl
         refine chk_consB (.of (k := 10) rfl) rfl ?_
         refine chk_consB (.of (k := 10) rfl) rfl ?_
-        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
-        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
+        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs]))) rfl ?_
+        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs]))) rfl ?_
         exact chk_nil
       · refine inf_apps (h := _) rfl rfl ?_ rfl
-        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
-        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
+        refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs]))) rfl ?_
+        refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs]))) rfl ?_
         exact chk_nil
   · rename_i ls' Bo q tt hsp
     split at hc
@@ -150,7 +150,7 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
         "Eq" [1] (by decide) rfl hQc
       have QA := hQ _ (.c "BEq.beq" [0]) [T2, I, A, B] "BEq.beq" [0] (by decide) rfl
         (QE (ExprSpec.apps (.c "BEq.beq" [0]) [T2, I, A, B],
-          (i + 4 + size (.app (.c "ite" [1]) (shTy s))) + 2 + size (.app (.c "Eq" [1]) (.c "Bool" []))) (by simp [spArgs, U]))
+          (i + 4 + size (.app (.c "ite" [1]) (shTy s))) + 2 + size (.app (.c "Eq" [1]) (.c "Bool" []))) (by simp [spArgs]))
       rcases hc with ⟨rfl, rfl, hA, hB⟩ | ⟨rfl, rfl, hA, hB⟩
       · rw [N_spine (by decide) _ (.c "Eq" [1]) rfl, N_spine (by decide) _ (.c "instDecidableEqBool" []) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil]
@@ -163,9 +163,9 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
         rw [N_spine (by decide) _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
         rw [N_spine (by decide) _ (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) rfl]
-        simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
+        simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c]
         rw [N_spine (by decide) _ (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) rfl]
-        simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
+        simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c]
         rw [GenIte.decOf_eqU rfl]
         refine ite_core hfl ?_ ?_ hkT hkF
         · refine inf_apps (h := _) rfl rfl ?_ rfl
@@ -197,14 +197,14 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
           · refine inf_apps (h := _) rfl rfl ?_ rfl
             refine chk_consB (.of (k := 10) rfl) rfl ?_
             refine chk_consB (.of (k := 10) rfl) rfl ?_
-            refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
-            refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
+            refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs]))) rfl ?_
+            refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs]))) rfl ?_
             exact chk_nil
           refine chk_consB (.of (k := 10) rfl) rfl ?_
           exact chk_nil
         · refine inf_apps (h := _) rfl rfl ?_ rfl
-          refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs, U]))) rfl ?_
-          refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs, U]))) rfl ?_
+          refine chk_consB (hr _ _ _ hA (QA (A, _) (by simp [spArgs]))) rfl ?_
+          refine chk_consB (hr _ _ _ hB (QA (B, _) (by simp [spArgs]))) rfl ?_
           exact chk_nil
     · cases hc
   · exact absurd hc (by simp)

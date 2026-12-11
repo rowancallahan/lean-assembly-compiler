@@ -132,7 +132,7 @@ theorem infer_prod {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B
   have hcond : [Level.zero, Level.zero].length = GenIte.prodHead.ps.length ∧
       chkArgs tab eqs Γ (i + 3) GenIte.prodHead.ps [Level.zero, Level.zero] GenIte.prodHead.Ts [A, B] [] = true :=
     ⟨rfl, hc⟩
-  exact (if_pos hcond).trans rfl
+  exact (ite_eq_left hcond).trans rfl
 
 theorem infer_trS : ∀ (s : Sh) (K : Nat), 3 * pc s + 4 ≤ K →
     infer (closeTab []) Gen.fragEqs [] K (trS s) = some (shT s)
@@ -179,7 +179,7 @@ theorem itB_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames
   have h4 := itRecs_ok s
   have h5 := itRecs_nodup s
   simp only [beq_iff_eq] at h2
-  simp only [itB, h1, h2, h3, h4, h5, beq_self_eq_true, Bool.and_true, Bool.true_and]
+  simp only [itB, h1, h2, h3, h4, h5, beq_self_eq_true, Bool.and_true]
 
 end Bridge.Close
 

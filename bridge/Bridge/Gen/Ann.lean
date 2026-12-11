@@ -311,7 +311,7 @@ theorem call_ann (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AA sig cx as)
       rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
       · cases h
       have hfv : AOK sig (ctx bs) (.bv fi) := AOK_leaf (fun k => by simp [annOk])
-      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only at h)
       · cases h
       split at h
       · cases h

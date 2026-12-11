@@ -165,8 +165,8 @@ theorem rec_fold (tabF : Tab) (B : ∀ {env : Env}, Model V env → Prop) (L0 : 
       intro m hd hm
       simp only [tabB, tabOff] at hm
       by_cases hc : (recNames gs).contains m = true
-      · rw [if_pos hc] at hm; cases hm
-      · rw [if_neg hc] at hm
+      · rw [ite_eq_left hc] at hm; cases hm
+      · rw [ite_eq_right hc] at hm
         by_cases hg : m ∈ gNames g
         · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
           have hh := (hhd g hgL e he).2
@@ -179,7 +179,7 @@ theorem rec_fold (tabF : Tab) (B : ∀ {env : Env}, Model V env → Prop) (L0 : 
           | t n s pf => simp only [Ent.name] at hm; rw [hh] at hm; cases hm
         · refine htab2 m hd ?_
           simp only [tabB, tabOff, hnames]
-          rw [if_neg (by simpa [List.contains_append] using And.intro hg (by simpa using hc))]
+          rw [ite_eq_right (by simpa [List.contains_append] using And.intro hg (by simpa using hc))]
           exact hm
     have hfr' : ∀ m ∈ recNames gs, (extG env g).find? m = none := fun m hm => by
       rw [find_extG_ne (fun h => hdis h hm)]

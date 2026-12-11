@@ -68,7 +68,7 @@ def N (d : Name) : Nat → List Sh → X → Expr
   | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam _ (.lam _ _)) =>
     apps (.const (kname d i) [])
       (bvarsE Γ.length ++ [N d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v])
-  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) _ =>
+  | i, Γ, .app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) _) _ =>
     Engine.apps (.const (trName "ite") (ls.map trLevel))
       [tr T, N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c,
         decOf (N d (i + 4 + size (.app (.c "ite" ls) T)) Γ c)

@@ -85,7 +85,7 @@ theorem e25_o {v : UInt64} (h : v.toNat < 2 ^ 32) : e25 v = e25o v := by
   have hl : ¬ (4294967295 : UInt64) < v := by
     rw [UInt64.lt_iff_toNat_lt]; simp; omega
   show (if 4294967295 < v then 0 else e25o v) = _
-  rw [if_neg hl]
+  rw [ite_eq_right hl]
 
 /-! ## the accessor layer, per constructor -/
 theorem core0 (j : J) (hj : JOK j) :
@@ -280,10 +280,10 @@ theorem core0 (j : J) (hj : JOK j) :
     have hV := CjU.V_jal _ _ g
     have h1 : rd < 32 := g
     obtain ⟨b1, b2⟩ := hjal rd o rfl
-    obtain ⟨q0, q1, q2, q3⟩ := ArmRA.J_fields h1 (by omega) (by omega) (by omega) hV
+    obtain ⟨q0, q1, q2, q3⟩ := ArmRA.J_fields h1 (by omega) hV
     generalize encG _ = v at hV q0 q1 q2 q3 ⊢
     have a1 : e1 v = 111 := x1 (r := 111) q0
-    have a9 : e9 v = iu (4 * o) := ArmRA.o8_eq (by omega) (by omega) q2 q3
+    have a9 : e9 v = iu (4 * o) := ArmRA.o8_eq (by omega) (by omega) q3
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a9, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 q1
@@ -302,7 +302,7 @@ theorem core (j : J) (hj : JOK j) :
 theorem jab_l2_big : ∀ v : UInt64, 4294967295 < v → e25 v = 0 := by
   intro v h
   show (if 4294967295 < v then 0 else e25o v) = _
-  rw [if_pos h]
+  rw [ite_eq_left h]
 
 theorem jab_l2_kind : ∀ j : J, JOK j → e25 (encG j) = jk j := fun j hj => (core j hj).1
 

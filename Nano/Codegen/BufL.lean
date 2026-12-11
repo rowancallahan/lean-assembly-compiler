@@ -20,7 +20,7 @@ theorem bget_bset (b : Buf) (i j v : UInt64) :
     · have : i = j := UInt64.toNat_inj.mp h1
       subst this; simp [bget_bset_same _ _ _ h2, h2]
     · have h3 : ¬ j.toNat < b.length := by omega
-      simp [bget, bset, List.getD, h1, h2, h3]
+      simp [bget, bset, List.getD, h1, h3]
   · simp [bget_bset_other _ _ _ _ h1, h1]
 
 theorem length_bset (b : Buf) (i v : UInt64) : (bset b i v).length = b.length := by simp [bset]

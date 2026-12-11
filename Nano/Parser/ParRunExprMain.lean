@@ -25,7 +25,7 @@ theorem bin_of {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSp
   have hta : VT (rows st1) a → TyRel a ta ∧ PT a := fun hva => by
     have hr : rows st1 = rows st := by simp [rows, hp1.defs, hp1.cur]
     rw [hr] at hva
-    simp only [ta, dif_pos hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
+    simp only [ta, dite_eq_left hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
   obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ :=
     hL n1 (by omega) m ks st1 fin cx a st.vals ta h2 hp1.vals (CxRel.transport hc hp1.binds hp1.defs hp1.cur hp1.arm)
       (CxNN.transport hnn hp1.binds hp1.defs hp1.cur) hna hta
@@ -43,7 +43,7 @@ theorem bin_of {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSp
   rw [pBin.eq_def]; simp only
   rw [hpa]; simp only [Option.bind_some]
   have := hf g (by omega)
-  simp only [ta, dif_pos hva] at this
+  simp only [ta, dite_eq_left hva] at this
   exact this
 
 
@@ -106,7 +106,7 @@ theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, Lo
   have hr : rows st1 = rows st := by simp [rows, hp1.defs, hp1.cur]
   have hta : VT (rows st1) a → TyRel a ta ∧ PT a := fun hva => by
     rw [hr] at hva
-    simp only [ta, dif_pos hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
+    simp only [ta, dite_eq_left hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
   -- the first step of the loop decides whether an operator follows
   obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ :=
     hL n1 (by omega) 0 ks st1 fin cx a st.vals ta h2' hp1.vals (CxRel.transport hc hp1.binds hp1.defs hp1.cur hp1.arm)
@@ -120,11 +120,11 @@ theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, Lo
   have hspA := (Classical.choose_spec (hspa hva)).2.2.1
   refine ⟨ty, hty, hpt, fun hm1 => ?_, fun f hf' hG => ?_⟩
   · have hl := hf (4 * st1.toks.length + 1) (Nat.le_refl _)
-    simp only [ta, dif_pos hva] at hl
+    simp only [ta, dite_eq_left hva] at hl
     exact pLoop_SP _ _ _ _ _ _ _ _ hl (hspA hm1)
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
   have hloop := hf g (by omega)
-  simp only [ta, dif_pos hva] at hloop
+  simp only [ta, dite_eq_left hva] at hloop
   have hpa0 := (Classical.choose_spec (hspa hva)).2.2.2 g (by omega)
   generalize Classical.choose (hspa hva) = tyA at hpa0 hloop
   rw [pExpr_other h32 h2, pBin.eq_def]; simp only
@@ -150,7 +150,7 @@ theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, Lo
         obtain ⟨a', ta', rr, nx'⟩ := r'
         simp only [Prod.mk.injEq] at hrem
         obtain ⟨rfl, -⟩ := hrem
-        simp only [hrt, hop, Option.isSome_some, if_true, hpa, Option.bind_some]
+        simp only [hrt, hop, Option.isSome_some, ite_true, hpa, Option.bind_some]
         first | exact hloop | (rw [hrt] at hloop; exact hloop)
     · have hstopA : Stop 0 st1.toks := fun t r op p h1 h2 => absurd ⟨t, r, op, p, h1, h2⟩ hopn
       obtain ⟨hva', htk, hnx⟩ := hstay hstopA
@@ -183,14 +183,14 @@ theorem nodeOK_noInp {ds : List DefR} {t a b : Nat} {sh : Option Sh} {p : Bool} 
       intro h0; rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at h0; have := h0 k hk; simp [hki] at this
     simp only [nodeOK, RN.kids, RN.tag, Bool.and_eq_true] at h
     obtain ⟨h1, _⟩ := h
-    simp only [hm, decide_false, if_false, ht.1, ht.2.1, ht.2.2, Bool.false_eq_true] at h1
+    simp only [hm, ite_false, ht.1, ht.2.1, ht.2.2, Bool.false_eq_true] at h1
 
 theorem VT.self {ds : List DefR} {v : RN} (h : VT ds v) : nodeOK ds v = true := h v (self_mem_nodes v)
 
 theorem iteNode_toNd {c : Nat} {sh : Option Sh} {p : Bool} {a b t e : RN}
     (ha : a.isInp = false) (hb : b.isInp = false) (ht : t.isInp = false) (he : e.isInp = false) :
     (RN.mk 4 c 0 sh p [a, b, t, e]).toNd = .ite c a.toNd b.toNd t.toNd e.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, ha, hb, ht, he]
+  rw [RN.toNd_mk]; simp [RN.toNdL, ha, hb, ht, he]
 
 theorem bm_eq (tl : Bool) : (bm tl == 1) = tl := by cases tl <;> rfl
 
@@ -371,7 +371,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     · intro hm1
       rw [iteNode_toNd hna hnb hnt hne]
       have hb1 : bm (md == 1) = 1 := bm_eq_one.mpr hm1
-      exact ⟨by simpa using hSPt (by simpa [bm, hm1] using hb1), by simpa using hSPe (by simpa [bm, hm1] using hb1)⟩
+      exact ⟨by simpa using hSPt (by simp [bm, hm1]), by simpa using hSPe (by simp [bm, hm1])⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have pA := hfA g (by simp; omega)
     have pB := hfB g (by simp; omega)
@@ -428,12 +428,12 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
       | bot => exact absurd rfl hnbB
     rw [ht, pExpr_if, pA]; simp only [Option.bind_some, huA]
     rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
-    · rw [hcA]; simp only [show (23 = 23 ∨ 23 = 20) from Or.inl rfl, if_true]
+    · rw [hcA]; simp only [ite_true]
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
       simp [hstI]
-    · rw [hcA]; simp only [show (20 = 23 ∨ 20 = 20) from Or.inr rfl, if_true]
+    · rw [hcA]; simp only
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
@@ -476,7 +476,7 @@ theorem CxRel.push {st st' : St} {cx : Cx} {x : List Nat} {slot : Nat} {s : Sh} 
     by_cases hxy : x = y
     · subst hxy; simp [hps]
     · have : (x == y) = false := by simpa using hxy
-      simp only [this, Bool.false_eq_true, if_false]; exact h3 y
+      simp only [this, Bool.false_eq_true, ite_false]; exact h3 y
 
 theorem CxNN.push {st st' : St} {bd : Bd} (h : CxNN st) (hbd : ShNN bd.sh) (hb : st'.binds = st.binds ++ [bd])
     (hd : st'.defs = st.defs) (hcu : st'.cur = st.cur) : CxNN st' := by
@@ -498,7 +498,7 @@ theorem pExpr_let {f cx tl x r nx} : pExpr (f + 1) cx tl (.k 2 :: .id x :: .k 9 
 
 theorem letNode_toNd {s w : Nat} {sh : Option Sh} {p : Bool} {v b : RN} (hv : v.isInp = false) (hb : b.isInp = false) :
     (RN.mk 5 s w sh p [v, b]).toNd = .letE s w v.toNd b.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, hv, hb]
+  rw [RN.toNd_mk]; simp [RN.toNdL, hv, hb]
 
 /-- the value of a `let` has a storable ParSpec shape equal to its machine shape -/
 theorem let_shape {v : RN} {tv : Ty} {s : Sh} (hrel : TyRel v tv) (hsh : v.sh = some s) (hnn : s.nnt = true) (hnt : s ≠ .nt)
@@ -520,7 +520,7 @@ theorem body_rel {t a w : Nat} {sh : Option Sh} {p : Bool} {kids : List RN} {b :
   | bot => exact hrel
 
 
-theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r} (hmd : md < 2)
+theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st) (ht : st.toks = .k 2 :: .id x :: .k 9 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
@@ -643,7 +643,7 @@ theorem pExpr_letpair {f cx tl x y r nx} :
       | _, _ => none := by
   simp only [pExpr]; rfl
 
-theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x y r} (hmd : md < 2)
+theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x y r}
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st)
     (ht : st.toks = .k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
@@ -772,10 +772,10 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     have hnnt : (Sh.p l rr).nnt = true := by simp [Sh.nnt, hl, hrr, hlnn, hrnn]
     have hshape := let_shape htv hsv hnnt (by simp) hvb hvi
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
-    rw [hsv] at pB; simp only [cw, Sh.width, Nat.add_assoc] at pB
+    rw [hsv] at pB; simp only [cw, Sh.width] at pB
     simp only [Nat.add_assoc]
     rw [pB]; simp only [Option.map_some, letNode_toNd hnv hnb, hsL, hsv, cw, Sh.width]
-    simp [hstL, Nat.add_assoc]
+    simp [hstL]
   | ifs _ ht' => rw [ht] at ht'; cases ht'
   | leaf hl _ => cases hl <;> simp_all
   | paren ht' => rw [ht] at ht'; cases ht'
@@ -834,8 +834,8 @@ theorem expr_sound {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, Exp
   by_cases h2 : ∃ r, st.toks = .k 2 :: r
   · obtain ⟨r, ht⟩ := h2
     rcases let_forms h ht with ⟨x, r', rfl⟩ | ⟨x, y, r', rfl⟩
-    · exact expr_let hE hmd h hc hnn ht
-    · exact expr_letpair hE hmd h hc hnn ht
+    · exact expr_let hE h hc hnn ht
+    · exact expr_letpair hE h hc hnn ht
   exact expr_other hP hL hmd h hc hnn (fun r h' => h32 ⟨r, h'⟩) (fun r h' => h2 ⟨r, h'⟩)
 
 end ParRun

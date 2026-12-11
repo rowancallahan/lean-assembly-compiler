@@ -19,9 +19,9 @@ theorem v5_guards (h : Buf) (c a b w t n : UInt64) (hl : 0 < h.length) (hs : bge
   · by_cases g2 : n < bget h 8 + 1
     · by_cases g3 : bget h 8 - n < d4
       · exact ⟨g1, g2, g3⟩
-      · simp only [g1, g2, g3, if_true, if_false] at hs; exact absurd (stat0 _ hl) hs
-    · simp only [g1, g2, if_true, if_false] at hs; exact absurd (stat0 _ hl) hs
-  · simp only [g1, if_false] at hs; exact absurd (stat0 _ hl) hs
+      · simp only [g1, g2, g3, ite_true, ite_false] at hs; exact absurd (stat0 _ hl) hs
+    · simp only [g1, g2, ite_true, ite_false] at hs; exact absurd (stat0 _ hl) hs
+  · simp only [g1, ite_false] at hs; exact absurd (stat0 _ hl) hs
 
 /-- the frame arguments survive an arena extension (no flatten frames: those read sibling chains) -/
 theorem tasks_arena_ext {h : Buf} {arena arena' : List RN} {fs : List Frame} (r : TasksRep h arena fs)
@@ -41,7 +41,7 @@ theorem tasks_arena_ext {h : Buf} {arena arena' : List RN} {fs : List Frame} (r 
 
 /-- Rep when only h[5], the task records, h[8], h[9], the operand stack and the arena changed -/
 theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' : List RN} (r : Rep h ts st fs)
-    (hl : h'.length = h.length)
+
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 8 → i.toNat ≠ 9 → (i.toNat < 64 ∨ 147520 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' := by
@@ -81,7 +81,7 @@ theorem tasks_frame_nf {h h' : Buf} {arena : List RN} {fs : List Frame} (r : Tas
   obtain ⟨r5, rl, rk⟩ := r
   refine ⟨by rw [e5]; exact r5, rl, fun k hk => ?_⟩
   have tk : taskAt h' (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-    taskAt_frame _ (by omega) (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
+    taskAt_frame _ (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
   have nf : (fs[k]'hk).isFlat = false := by
     have := List.all_eq_true.mp hnf _ (List.getElem_mem hk); simpa using this
   simp only [tk]
@@ -119,7 +119,7 @@ theorem rep_v5g {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (h
     · exact HI i hi
   have et : TokAgree h (v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (if p = true then 1 else 0) n.toUInt64) :=
     ⟨LO 7 (by decide) (by decide) (by decide), fun i hi => HI i (by omega)⟩
-  refine rep_arena r L e DR AR (tasks_arena_ext (tasks_frame_nf rT hnf (LO 5 (by decide) (by decide) (by decide))
+  refine rep_arena r e DR AR (tasks_arena_ext (tasks_frame_nf rT hnf (LO 5 (by decide) (by decide) (by decide))
     (fun i a b => LO i (by have := rT.2.1; omega) (by omega) (by omega)) et hn7 ES) ⟨_, rfl⟩) rfl
 
 theorem rep_v5 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat))
@@ -180,7 +180,7 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
   rw [ev] at hs ⊢
   by_cases c1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = 1
   · by_cases c2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = 1
-    · simp only [c1, c2, beq_self_eq_true, if_true] at hs ⊢
+    · simp only [c1, c2, beq_self_eq_true, ite_true] at hs ⊢
       have rA := R1.2.2.2.2.2.2.2.1
       obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
       have g2' := UInt64.lt_iff_toNat_lt.mp g2
@@ -212,10 +212,10 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
       obtain ⟨st', em, R2⟩ := rep_v5 R1 hnf 2 3 op 0 (some .uw) false 1 .uw (by decide) (by omega) (by decide) (by decide)
         (by simpa [b01] using hs)
       refine ⟨[], st', ?_, by simpa [b01] using R2⟩
-      simp only [stepF, ev2, sx, sy, and_self, if_true]
+      simp only [stepF, ev2, sx, sy, and_self, ite_true]
       rw [em]; rfl
     · have : (bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) == 1) = false := by simpa using c2
-      simp only [c1, this, beq_self_eq_true, if_true] at hs; exact absurd (stat0 _ (by omega)) hs
+      simp only [c1, this, beq_self_eq_true, ite_true] at hs; exact absurd (stat0 _ (by omega)) hs
   · have : (bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) == 1) = false := by simpa using c1
     simp only [this] at hs; exact absurd (stat0 _ (by omega)) hs
 
@@ -241,7 +241,7 @@ theorem rep_set3 {h ts : Buf} {st : St} {fs : List Frame} {q : UInt64} {toks' : 
   have u3 : (3 : UInt64).toNat = 3 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset h 3 q) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u3]; omega)
   have et : TokAgree h (bset h 3 q) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
-  refine rep_tok r (length_bset _ _ _) (fun i _ h3 _ => c i h3) (drop_bset0 _ _ _ (by decide))
+  refine rep_tok r (fun i _ h3 _ => c i h3) (drop_bset0 _ _ _ (by decide))
     (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u3]; omega)]; exact tokAt_frame et hn hq) ?_ rfl
   exact tasks_frame r.2.2.2.2.2.2.2.2.2.2.2.2.2 (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn
     (fun i a _ => c i (by omega)) (fun i a _ => c i (by omega)) har
@@ -309,27 +309,27 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
   have idle : ∀ (hst : stepF (.binLoop m) st = some ([], st)), ∃ k st', stepF (.binLoop m) st = some (k, st') ∧ Rep h1 ts st' (k ++ fs) :=
     fun hst => ⟨[], st, hst, R1⟩
   rcases tok_cases p3 R1.1 with ⟨et, hc⟩ | ⟨v, rest, et, hc⟩ | ⟨x, rest, et, hc⟩ | ⟨t, rest, et, hc, t0, t5, t14, tr⟩
-  · rw [hc] at hs ⊢; simp only [show y8 0 = 0 from rfl, beq_self_eq_true, if_true]
+  · rw [hc] at hs ⊢; simp only [show y8 0 = 0 from rfl, beq_self_eq_true, ite_true]
     exact idle (by simp [stepF, et])
-  · rw [hc] at hs ⊢; simp only [show y8 5 = 0 from rfl, beq_self_eq_true, if_true]
+  · rw [hc] at hs ⊢; simp only [show y8 5 = 0 from rfl, beq_self_eq_true, ite_true]
     exact idle (by simp [stepF, et])
-  · rw [hc] at hs ⊢; simp only [show y8 14 = 0 from rfl, beq_self_eq_true, if_true]
+  · rw [hc] at hs ⊢; simp only [show y8 14 = 0 from rfl, beq_self_eq_true, ite_true]
     exact idle (by simp [stepF, et])
   · rw [hc] at hs ⊢
     rcases op_corr t with ⟨y0, oi⟩ | ⟨op, pr, oi, yo, yp, o1, o7, p75, osh⟩
-    · simp only [y0, beq_self_eq_true, if_true]
+    · simp only [y0, beq_self_eq_true, ite_true]
       exact idle (by simp [stepF, et, oi])
     · have yn : (y8 t == 0) = false := by
         rw [yo]; apply beq_false_of_ne; intro e; have := congrArg UInt64.toNat e
         rw [show (0 : UInt64).toNat = 0 from rfl] at this; simp at this; omega
-      simp only [yn, if_false] at hs ⊢
+      simp only [yn] at hs ⊢
       rw [yp] at hs ⊢
       by_cases lt : pr.toUInt64 < a
-      · simp only [lt, if_true]
+      · simp only [lt, ite_true]
         have pe : pr.toUInt64.toNat = pr := by simp; omega
         have : pr < m := by have := UInt64.lt_iff_toNat_lt.mp lt; rw [pe] at this; omega
         exact idle (by simp [stepF, et, oi, this])
-      · simp only [lt, if_false] at hs ⊢
+      · simp only [lt, ite_false] at hs ⊢
         have pe : pr.toUInt64.toNat = pr := by simp; omega
         have nlt : ¬ pr < m := by
           intro c; apply lt; apply UInt64.lt_iff_toNat_lt.mpr; rw [pe]; omega
@@ -348,13 +348,13 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
         cases hp : top.pend with
         | true => simp only [hp, b01] at hs; simp at hs; exact absurd (stat0 _ (by omega)) hs
         | false =>
-          simp only [hp, b01, Bool.false_eq_true, if_false, beq_self_eq_true, if_true] at hs ⊢
+          simp only [hp, b01, Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true] at hs ⊢
           have R2 := rep_set3 R1 tr
           have p0 : ¬ (pr < m) := nlt
           rw [yo] at hs ⊢
           by_cases sh : op = 6 ∨ op = 7
           · have c : (op.toUInt64 == 6 ∨ op.toUInt64 == 7) := by rcases sh with e | e <;> subst e <;> simp
-            simp only [c, if_true] at hs ⊢
+            simp only [c, ite_true] at hs ⊢
             have tsh := osh.mp sh
             have tsh' : t.toNat = 28 ∨ t.toNat = 29 := by rcases tsh with e | e <;> subst e <;> simp
             have R3 : Rep (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) ts { st with toks := rest } (.binLoop m :: fs) :=
@@ -369,7 +369,7 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
               rcases e with e | e
               · left; have := congrArg UInt64.toNat (eq_of_beq e); simp at this; omega
               · right; have := congrArg UInt64.toNat (eq_of_beq e); simp at this; omega
-            simp only [c, if_false] at hs ⊢
+            simp only [c, ite_false] at hs ⊢
             have tsh' : ¬ (t.toNat = 28 ∨ t.toNat = 29) := by
               intro e; apply sh; apply osh.mpr
               rcases e with e | e

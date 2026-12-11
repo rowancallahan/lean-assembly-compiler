@@ -37,8 +37,8 @@ inductive TokLM : List UInt64 → Prop
 theorem if_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} (h : (if p then a else b) = some c) :
     (p ∧ (a = some c)) ∨ ((¬ p) ∧ (b = some c)) := by
   by_cases hp : p
-  · rw [if_pos hp] at h; exact .inl ⟨hp, h⟩
-  · rw [if_neg hp] at h; exact .inr ⟨hp, h⟩
+  · rw [ite_eq_left hp] at h; exact .inl ⟨hp, h⟩
+  · rw [ite_eq_right hp] at h; exact .inr ⟨hp, h⟩
 
 /-- a numeral token of any form (decimal, hex, …): `5` and the 8 bytes of its value -/
 theorem num_tok (n : Nat) {t : List UInt64} (ht : TokLM t) : TokLM (5 :: LexSpec.le8 n ++ t) :=
@@ -131,7 +131,7 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have a5 : t.toNat ≠ 5 := toNat_ne (by decide) h5
     have a14 : t.toNat ≠ 14 := toNat_ne (by decide) h14
-    simp only [List.map_cons, detokA, a5, a14, hok, if_false, if_true] at h
+    simp only [List.map_cons, detokA, a5, a14, hok, ite_false, ite_true] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by simp at hf; omega) h
     exact ⟨_, .kw t h5 h14 hok h'⟩
   | @num r bs h8 hb _ ih =>
@@ -139,7 +139,7 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     simp only [List.length_cons, List.length_append, h8] at hf
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     have e1 : (bs.map UInt64.toNat ++ r.map UInt64.toNat).drop 8 = r.map UInt64.toNat := List.drop_left' (by simp [h8])
-    simp only [List.map_cons, List.map_append, List.cons_append, detokA, show ((5 : UInt64).toNat = 5) from rfl, if_true,
+    simp only [List.map_cons, List.map_append, List.cons_append, detokA, show ((5 : UInt64).toNat = 5) from rfl, ite_true,
       List.length_append, List.length_map, h8, show 8 ≤ 8 + r.length by omega, e1] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by omega) h
     exact ⟨_, .num bs h8 hb h'⟩
@@ -148,7 +148,7 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     simp only [List.length_cons, List.length_append, flat2_len'] at hf
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     simp only [List.map_cons, List.map_append, List.cons_append, detokA, show ((14 : UInt64).toNat = 14) from rfl,
-      show ((0 : UInt64).toNat = 0) from rfl, if_true, show ¬ (14 = 5) by decide, if_false, idn_flat, Option.bind_some] at h
+      show ((0 : UInt64).toNat = 0) from rfl, ite_true, show ¬ (14 = 5) by decide, ite_false, idn_flat, Option.bind_some] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by omega) h
     exact ⟨_, .id nm hne h'⟩
   | @sc r o n _ _ =>

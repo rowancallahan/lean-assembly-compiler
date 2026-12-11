@@ -119,7 +119,7 @@ theorem finC_nocons (F : List Bool) : ∀ (o : Nat) (es : List Nat), (∀ k, o �
   | _, [], _ => rfl
   | o, e :: r, h => by
     simp only [OwnSpec.finC]
-    rw [if_neg (by simp only [Bool.and_eq_true, beq_iff_eq, not_and]; intro _; exact h o (Nat.le_refl _))]
+    rw [ite_eq_right (by simp only [Bool.and_eq_true, beq_iff_eq, not_and]; intro _; exact h o (Nat.le_refl _))]
     exact finC_nocons F (o + 1) r fun k hk => h k (by omega)
 
 theorem dest00 (k : Nat) : OwnSpec.dest (some [0, 0]) k ≠ 1 := by
@@ -366,10 +366,10 @@ theorem fin_len {ds : Option (List Nat)} {F F' : List Bool} {es es' : List Nat} 
     · simp at h2
   cases ds with
   | none =>
-    simp only [OwnSpec.fin, if_true, Option.bind_eq_some_iff] at h
+    simp only [OwnSpec.fin, ite_true, Option.bind_eq_some_iff] at h
     obtain ⟨F2, -, h2⟩ := h; exact key F2 h2
   | some l =>
-    simp only [OwnSpec.fin, Option.bind_eq_some_iff] at h
+    simp only [OwnSpec.fin] at h
     split at h
     · obtain ⟨F2, -, h2⟩ := Option.bind_eq_some_iff.1 h; exact key F2 h2
     · simp at h
@@ -728,25 +728,25 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     have ct := chk_len hRs tt rfl _ _ _ h1
     have ce := chk_len hRs te rfl _ _ _ h3
     by_cases hcmp : cmpF 3 (ew s) (ew s')
-    · rw [if_pos hcmp] at hrest
+    · rw [ite_eq_left hcmp] at hrest
       obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
         iht hC hK2 Γ ks _ _ _ env ew σ sp H2' vs H' tt h1 hE hA h8 hhb hr hrest
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h2
       obtain ⟨hRk, hk1⟩ := resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by omega) hj
       have mo := mono_orF_l t1.1 e1.1
       have sk := src_join hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h2).2 r4 (tr_le1 _ _ _ _ h4) hj
-      exact ⟨σ3, v, by rw [hev, if_pos (hcm.1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
+      exact ⟨σ3, v, by rw [hev, ite_eq_left (hcm.1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
         (hE3.mono m4).mono mo, hCh3.weak (m4.trans mo), (hM3.trans m4).trans mo, h83, hb3,
         Src.pre (Ch.refl _ _ _ _ _) (Mono.refl _) ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz),
         hG3⟩
-    · rw [if_neg hcmp] at hrest
+    · rw [ite_eq_right hcmp] at hrest
       obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
         ihe hC hK2 Γ ks _ _ _ env ew σ sp H2' vs H' te h3 hE hA h8 hhb hr hrest
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h4
       obtain ⟨hRk, hk1⟩ := resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 (by omega) hj
       have mo := mono_orF_r t1.1 e1.1
       have sk := src_join_r hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h4).2 (tr_le1 _ _ _ _ h2) r4 hj
-      exact ⟨σ3, v, by rw [hev, if_neg (fun h => hcmp (hcm.2 h))]; exact evt, hA3, ResI.mono mo hRk,
+      exact ⟨σ3, v, by rw [hev, ite_eq_right (fun h => hcmp (hcm.2 h))]; exact evt, hA3, ResI.mono mo hRk,
         (hE3.mono m4).mono mo, hCh3.weak (m4.trans mo), (hM3.trans m4).trans mo, h83, hb3,
         Src.pre (Ch.refl _ _ _ _ _) (Mono.refl _) ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz),
         hG3⟩
@@ -767,22 +767,22 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       ev_ite_w hc12 eva evb
     simp only at hrest
     by_cases hcmp : cmpF c x1 x2
-    · rw [if_pos hcmp] at hrest
+    · rw [ite_eq_left hcmp] at hrest
       obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ := iht hC hK2 Γ ks _ _ _ env ew σ2 sp H2 vs H' tt h1 hE2 hA2 h82 hb2 hry hrest
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h2
       obtain ⟨hRk, hk1⟩ := resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by omega) hj
       have mo := mono_orF_l t1.1 e1.1
       have sk := src_join hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h2).2 r4 (tr_le1 _ _ _ _ h4) hj
-      exact ⟨σ3, v, by rw [hev, if_pos ((cmpF_iff c x1 x2).1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
+      exact ⟨σ3, v, by rw [hev, ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)]; exact evt, hA3, ResI.mono mo hRk,
         (hE3.mono m4).mono mo, (Ch.trans hCh2 hCh3 hM2 hM3).weak (m4.trans mo),
         ((hM2.trans hM3).trans m4).trans mo, h83, hb3, Src.pre hCh2 hM2 ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz), hG2.trans hG3⟩
-    · rw [if_neg hcmp] at hrest
+    · rw [ite_eq_right hcmp] at hrest
       obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ := ihe hC hK2 Γ ks _ _ _ env ew σ2 sp H2 vs H' te h3 hE2 hA2 h82 hb2 hry hrest
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h4
       obtain ⟨hRk, hk1⟩ := resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 (by omega) hj
       have mo := mono_orF_r t1.1 e1.1
       have sk := src_join_r hR4 (tr_src _ _ _ _ _ _ hR3 hM3 hS3 h4).2 (tr_le1 _ _ _ _ h2) r4 hj
-      exact ⟨σ3, v, by rw [hev, if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]; exact evt, hA3, ResI.mono mo hRk,
+      exact ⟨σ3, v, by rw [hev, ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]; exact evt, hA3, ResI.mono mo hRk,
         (hE3.mono m4).mono mo, (Ch.trans hCh2 hCh3 hM2 hM3).weak (m4.trans mo),
         ((hM2.trans hM3).trans m4).trans mo, h83, hb3, Src.pre hCh2 hM2 ((hM3.trans m4).trans mo) (Src.mono mo sk), fun z hz => .inl (hk1 z hz), hG2.trans hG3⟩
 
@@ -892,7 +892,7 @@ theorem setW_in (ew : Env) (s w : Nat) (r : List UInt64) (i : Nat) (hi : i < w) 
   simp [setW, hi]
 
 theorem setW_out (ew : Env) (s w : Nat) (r : List UInt64) (k : Nat) (hk : k < s ∨ s + w ≤ k) : setW ew s w r k = ew k := by
-  simp only [setW]; rw [if_neg (by omega)]
+  simp only [setW]; rw [ite_eq_right (by omega)]
 
 theorem let_outer {Γ : List (Option Kd)} {env x : List W} {ew : Env} {s w : Nat} {tv : List Kd} {r : List UInt64}
     (hxl : x.length = w) (htv : tv.length = w) (hsl : s + w ≤ Γ.length) (hel : env.length = Γ.length)
@@ -995,7 +995,7 @@ theorem let_src1 {σ σ1 : AH} {Kk : List Nat} {F F1 G : List Bool} {Γ : List (
     obtain ⟨j, l', a, b, c, d⟩ := src_idx i hS esi et ri hs
     exact ⟨j, l', a, ⟨b.1, mG j b.2⟩, c, d⟩
 
-theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (s w : Nat)
+theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (s w : Nat)
     (v b : ParSpec.Nd) (ihv : NodeOK cx K oc D v) (ihb : NodeOK cx K oc D b) :
     NodeOK cx K oc D (ParSpec.Nd.letE s w v b) := by
   intro hC hK2 Γ ks F F' es env ew σ sp H vs H' hT hc hE hA h8 hhb hr hs
@@ -1019,7 +1019,7 @@ theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       have hxl : x.length = w := by rw [← kOf_length, hk, htv]
       have hel := hE.len
       have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-        simp only [setSlots]; rw [if_pos (by omega)]
+        simp only [setSlots]; rw [ite_eq_left (by omega)]
       obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
       rw [hss] at e1; cases e1
       rw [hk] at he1
@@ -1037,7 +1037,7 @@ theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       have S1 := let_src1 (σ := σ) hR2 hS2 hv12 r2 hxl hsK htv hsl hel mF1 mG
       have hCh1' := hCh1.weak m2
       have hev : ev cx (ParSpec.Nd.letE s w v b) env = .ok (.inl y) := by
-        simp only [ev, evv, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]; exact evb
+        simp only [ev, evv, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]; exact evb
       refine ⟨σ2, y, hev, hA2, resI_restrict P hR4 (fun e he => by have := r4 e he; omega),
         envI_restrict P (hE3.mono m4) hel hE.ty, ?_, mF1.trans mG, h83, hb3, ?_, fun z hz => .inl (r4 z hz), hG1.trans hG3⟩
       · intro a ha hn
@@ -1211,24 +1211,24 @@ theorem tr_finC : ∀ (es : List Nat) (F : List Bool) (o : Nat), (∀ e ∈ es, 
     have he := h e (by simp)
     simp only [OwnSpec.tr, OwnSpec.finC, OwnSpec.strip, List.map_cons, OwnSpec.own, OwnSpec.dest]
     by_cases h4 : e < 4
-    · rw [if_pos h4, if_pos (he.1 h4), ih]
-      simp only [show (4 ≤ e) = False by simp; omega, decide_false, Bool.false_and, if_false, Option.map_map]
-      rw [if_pos h4]; rfl
-    · rw [if_neg h4]
+    · rw [ite_eq_left h4, ite_eq_left (he.1 h4), ih]
+      simp only [show (4 ≤ e) = False by simp; omega, decide_false, Bool.false_and, Option.map_map]
+      rw [ite_eq_left h4]; rfl
+    · rw [ite_eq_right h4]
       by_cases h0 : e % 4 = 0
-      · rw [if_pos h0, ih]
-        simp only [h0, Option.map_map, show ((0 : Nat) == 1) = false from rfl, Bool.and_false, if_false]
-        rw [if_neg h4]; rfl
+      · rw [ite_eq_left h0, ih]
+        simp only [h0, Option.map_map, show ((0 : Nat) == 1) = false from rfl, Bool.and_false]
+        rw [ite_eq_right h4]; rfl
       · have h1 : e % 4 = 1 := by have := he.2 (by omega); omega
-        rw [if_neg h0, if_pos h1]
-        simp only [h1, show 4 ≤ e by omega, decide_true, Bool.true_and, beq_self_eq_true, if_true]
+        rw [ite_eq_right h0, ite_eq_left h1]
+        simp only [h1, show 4 ≤ e by omega, decide_true, Bool.true_and, beq_self_eq_true, ite_true]
         cases hc : OwnSpec.consume1 F (e / 4 - 1) with
         | none => rfl
-        | some F1 => simp only [Option.bind_some, ih, Option.map_map]; rw [if_neg h4]; rfl
+        | some F1 => simp only [Option.bind_some, ih, Option.map_map]; rw [ite_eq_right h4]; rfl
 
 theorem fin_none_tr {F F2 : List Bool} {es es2 : List Nat} (h : ∀ e ∈ es, (e < 4 → e ≤ 1) ∧ (4 ≤ e → e % 4 ≤ 1))
     (hf : OwnSpec.fin none F es = some (F2, es2)) : OwnSpec.tr F es = some (F2, es2) := by
-  simp only [OwnSpec.fin, if_true, Option.bind_eq_some_iff, finB_none] at hf
+  simp only [OwnSpec.fin, ite_true, Option.bind_eq_some_iff, finB_none] at hf
   obtain ⟨F3, h3, he⟩ := hf
   simp only [Option.some.injEq, Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
   rw [tr_finC es F 0 h, h3]; rfl
@@ -1276,7 +1276,7 @@ theorem finC_none1 {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (
   | F, F2, _, [], _, h => by simp only [OwnSpec.finC, Option.some.injEq] at h; exact h.symm
   | F, F2, o, e :: es, hd, h => by
     simp only [OwnSpec.finC] at h
-    rw [if_neg (by have := hd 0 (by simp); simp_all)] at h
+    rw [ite_eq_right (by have := hd 0 (by simp); simp_all)] at h
     exact finC_none1 _ _ _ _ (fun i hi => by have := hd (i + 1) (by simp; omega); rwa [Nat.add_assoc, Nat.add_comm 1]) h
 
 theorem finC_own1 {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (es : List Nat),
@@ -1287,7 +1287,7 @@ theorem finC_own1 {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (e
     simp only [List.getElem?_cons_zero, Option.some.injEq] at he; subst he
     simp only [Nat.add_zero] at hd
     simp only [OwnSpec.finC] at h
-    rw [if_pos (by simp [ho, hd])] at h
+    rw [ite_eq_left (by simp [ho, hd])] at h
     obtain ⟨F1, h1, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨c0, c1, -, -⟩ := consume_spec h1
     exact ⟨c0, finC_mono _ _ _ _ h _ c1⟩
@@ -1316,7 +1316,7 @@ theorem finB_own2 {ds : Option (List Nat)} {F : List Bool} : ∀ (o : Nat) (es :
 
 theorem fin_some {l : List Nat} {F F2 : List Bool} {es es2 : List Nat} (h : OwnSpec.fin (some l) F es = some (F2, es2)) :
     es.length = l.length ∧ OwnSpec.finC (some l) F 0 es = some F2 ∧ OwnSpec.finB (some l) F2 0 es = true := by
-  simp only [OwnSpec.fin, Option.bind_eq_some_iff] at h
+  simp only [OwnSpec.fin] at h
   split at h
   · rename_i hl
     obtain ⟨F3, h3, h⟩ := Option.bind_eq_some_iff.1 h
@@ -1350,16 +1350,16 @@ theorem arg_buf {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)
   · obtain ⟨ua, ex, ek, kn⟩ := resI_tag i hR he hv hu h4
     have rd : Rd Kk F (e / 4 - 1) := by
       unfold OwnSpec.ok1 at hok
-      rw [if_neg (by omega)] at hok
+      rw [ite_eq_right (by omega)] at hok
       by_cases h0 : e % 4 = 0
       · exact .inl (by omega)
-      · rw [if_neg h0] at hok
+      · rw [ite_eq_right h0] at hok
         by_cases h1 : e % 4 = 1
         · exact .inr (hlive (by simp [OwnSpec.own, h1]; omega))
-        · rw [if_neg h1] at hok
+        · rw [ite_eq_right h1] at hok
           by_cases h2 : e % 4 = 2
           · exact .inr (hr _ (by omega))
-          · rw [if_neg h2] at hok; cases hok
+          · rw [ite_eq_right h2] at hok; cases hok
     obtain ⟨y, hy, vr, wd⟩ := hE.val _ kn rd
     rw [ex] at hy; cases hy
     rw [ua]; exact vr
@@ -1425,7 +1425,7 @@ theorem VR.upd_ne {σ : AH} {a : Nat} {l' : List UInt64} {x : W} {u : UInt64} (h
     (hn : ∀ l, x = .b l → u.toNat ≠ a) : VR (upd σ a l') x u := by
   cases x with
   | w y => exact h
-  | b l => show (if u.toNat = a then some l' else σ u.toNat) = some l; rw [if_neg (hn l rfl)]; exact h
+  | b l => show (if u.toNat = a then some l' else σ u.toNat) = some l; rw [ite_eq_right (hn l rfl)]; exact h
 
 /-- the frame after a block update that no readable buffer slot holds -/
 theorem EnvI.upd {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env}
@@ -1502,7 +1502,7 @@ theorem nodeOKS_free {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} {e : P
   have old : ∀ a l, σ a = some l → a + 16 + 8 * K.κ ≤ H.top := fun a l h => by
     obtain ⟨ha, hB⟩ := hA.1 a l h; have := hB.2.2.1; rwa [toNat_ofNat_lt ha] at this
   let σr : AH := fun a => if a + 16 + 8 * K.κ ≤ H.top then σ' a else none
-  have er : ∀ a, a + 16 + 8 * K.κ ≤ H.top → σr a = σ' a := fun a h => by simp only [σr, if_pos h]
+  have er : ∀ a, a + 16 + 8 * K.κ ≤ H.top → σr a = σ' a := fun a h => by simp only [σr, ite_eq_left h]
   refine ⟨σr, rv, hev, ⟨fun a l h => ?_, fun a b hab ha hb => ?_⟩, ?_, ?_, fun a ha hn => ?_, hM, h8, hhb, hSrc, hes,
     fun a ha => ?_⟩
   · simp only [σr] at h; split at h
@@ -1510,7 +1510,7 @@ theorem nodeOKS_free {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} {e : P
       obtain ⟨ha, b1, b2, b3, b4, b5, b6, b7, b8, b9⟩ := hA'.1 a l h
       have ta := toNat_ofNat_lt ha
       have inH : ∀ x, x < (UInt64.ofNat a).toNat + 16 + 8 * K.κ → (relH H.top H1).m x = H1.m x := fun x hx => by
-        simp only [relH]; rw [if_pos (by omega)]
+        simp only [relH]; rw [ite_eq_left (by omega)]
       refine ⟨ha, b1, b2, by simp only [relH]; rw [ta]; exact hle, b4, b5, b6, ?_, ?_, fun i hi => ?_⟩
       · rw [inH _ (by omega)]; exact b7
       · rw [inH _ (by omega)]; exact b8
@@ -1561,13 +1561,13 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       subst h0
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
       obtain ⟨rfl, rfl⟩ := leafS_some hs
       refine ⟨σ, [.w cx.inp.length.toUInt64], by simp [ev, evL, prim, bind, Except.bind, pure, Except.pure], hA, ?_, hE,
         Ch.refl _ _ _ _ _, Mono.refl _, h8, hhb, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], Grow.refl _⟩
       simp [ResI, VR, OwnSpec.rk, hX.c29, Nat.toUInt64_eq]
     · -- 2 RD
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
       unfold fin1S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1581,7 +1581,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       obtain ⟨G, hG⟩ := hok 0 e0 rfl
       have := arg_word hR1 hE1 (i := 0) rfl rfl rfl (by simpa [OwnSpec.dest, OwnSpec.dsP] using hG)
       cases this
-      simp (config := { decide := true }) only [primF1, if_true, hX.c29, hX.inp, rd_agree _ hX.inl, Option.map_some, Option.some.injEq,
+      simp (config := { decide := true }) only [primF1, ite_true, hX.c29, hX.inp, rd_agree _ hX.inl, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
       have := finC_none1 _ _ _ _ (fun i hi => by simp at hi; subst hi; simp [OwnSpec.dest, OwnSpec.dsP]) hfc; subst this
@@ -1593,13 +1593,13 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       subst h0
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
       obtain ⟨rfl, rfl⟩ := leafS_some hs
       refine ⟨σ, [.w cx.inp.length.toUInt64], by simp [ev, evL, prim, bind, Except.bind, pure, Except.pure], hA, ?_, hE,
         Ch.refl _ _ _ _ _, Mono.refl _, h8, hhb, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], Grow.refl _⟩
       simp [ResI, VR, OwnSpec.rk, hX.c29, Nat.toUInt64_eq]
     · -- 4 PUT
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1622,7 +1622,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have hlt : l.length < K.κ := by
         obtain ⟨-, -, -, -, b5, b6, -⟩ := id hB
         have h7 : (7 : Nat) ≠ 4 := by decide
-        simp only [primF2, if_neg h7.symm] at hrest
+        simp only [primF2, ite_eq_right h7.symm] at hrest
         cases h' : bpushF K.hb a xw (sp - 16) H1 with
         | none => rw [h'] at hrest; cases hrest
         | some r =>
@@ -1633,7 +1633,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
           · omega
           · cases h'
       obtain ⟨H2, hp, hB2, ht2, hfr2⟩ := bpush_at hB hlt xw (sp - 16)
-      simp (config := { decide := true }) only [primF2, if_false, hp, Option.map_some, Option.some.injEq,
+      simp (config := { decide := true }) only [primF2, ite_false, hp, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
       have hev : ev cx (ParSpec.Nd.prim 4 as) env = .ok (.inl [.b (l ++ [xw])]) := by
@@ -1659,7 +1659,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       subst h0
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
-      simp (config := { decide := true }) only [primS, if_true, if_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
+      simp (config := { decide := true }) only [primS, ite_true, ite_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
       obtain ⟨⟨a, H2⟩, hb, rfl, rfl⟩ := hs
       obtain ⟨hB, htop, hat, hfr⟩ := bnew_at hhb h8 hb
       obtain ⟨hA', hfresh⟩ := aheap_new hA hB htop hat hfr
@@ -1679,7 +1679,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
         · rfl
       · exact ⟨fun _ _ _ hs => (by rw [hfresh] at hs; simp at hs), trivial⟩
     · -- 6 BSIZE
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
       unfold fin1S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1696,14 +1696,14 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have := finC_none1 _ _ _ _ (fun i hi => by simp at hi; subst hi; simp [OwnSpec.dest, OwnSpec.dsP]) hfc; subst this
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl rfl hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
-      simp (config := { decide := true }) only [primF1, if_false, bsize_at (bufAt_of hA1 hσ), Option.map_some,
+      simp (config := { decide := true }) only [primF1, ite_false, bsize_at (bufAt_of hA1 hσ), Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
       refine ⟨σ1, [.w l.length.toUInt64], by simp [ev, evl, prim, bind, Except.bind, pure, Except.pure],
         hA1, ?_, hE1, hCh1, hM1, h81, hb1, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], hGr⟩
       simp [ResI, VR, OwnSpec.rk, Nat.toUInt64_eq]
     · -- 7 BGET
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1725,14 +1725,14 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       subst this
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl rfl hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
-      simp (config := { decide := true }) only [primF2, if_true, bget_at (bufAt_of hA1 hσ), Option.map_some,
+      simp (config := { decide := true }) only [primF2, ite_true, bget_at (bufAt_of hA1 hσ), Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
       refine ⟨σ1, [.w (l.getD iw.toNat 0)], by simp [ev, evl, prim, bind, Except.bind, pure, Except.pure],
         hA1, ?_, hE1, hCh1, hM1, h81, hb1, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], hGr⟩
       simp [ResI, VR, OwnSpec.rk]
     · -- 8 BSET
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
       unfold fin3S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1776,7 +1776,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
         · exact e1
       · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc hs, trivial⟩
     · -- 9 BPUSH
-      simp (config := { decide := true }) only [primS, if_true, if_false] at hs
+      simp (config := { decide := true }) only [primS, ite_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1799,7 +1799,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have hlt : l.length < K.κ := by
         obtain ⟨-, -, -, -, b5, b6, -⟩ := id hB
         have h7 : (7 : Nat) ≠ 9 := by decide
-        simp only [primF2, if_neg h7.symm] at hrest
+        simp only [primF2, ite_eq_right h7.symm] at hrest
         cases h' : bpushF K.hb a xw (sp - 16) H1 with
         | none => rw [h'] at hrest; cases hrest
         | some r =>
@@ -1810,7 +1810,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
           · omega
           · cases h'
       obtain ⟨H2, hp, hB2, ht2, hfr2⟩ := bpush_at hB hlt xw (sp - 16)
-      simp (config := { decide := true }) only [primF2, if_false, hp, Option.map_some, Option.some.injEq,
+      simp (config := { decide := true }) only [primF2, ite_false, hp, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
       have hev : ev cx (ParSpec.Nd.prim 9 as) env = .ok (.inl [.b (l ++ [xw])]) := by
@@ -1861,16 +1861,16 @@ theorem arg_vr {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)}
   · obtain ⟨ua, ex, ek, kn⟩ := resI_tag i hR he hv hu h4
     have rd : Rd Kk F (e / 4 - 1) := by
       unfold OwnSpec.ok1 at hok
-      rw [if_neg (by omega)] at hok
+      rw [ite_eq_right (by omega)] at hok
       by_cases h0 : e % 4 = 0
       · exact .inl (by omega)
-      · rw [if_neg h0] at hok
+      · rw [ite_eq_right h0] at hok
         by_cases h1 : e % 4 = 1
         · exact .inr (hlive (by simp [OwnSpec.own, h1]; omega))
-        · rw [if_neg h1] at hok
+        · rw [ite_eq_right h1] at hok
           by_cases h2 : e % 4 = 2
           · exact .inr (hr _ (by omega))
-          · rw [if_neg h2] at hok; cases hok
+          · rw [ite_eq_right h2] at hok; cases hok
     obtain ⟨y, hy, vr, -⟩ := hE.val _ kn rd
     rw [ex] at hy; cases hy
     rw [ua]; exact vr
@@ -1925,7 +1925,7 @@ theorem finC_two {ds : Option (List Nat)} : ∀ (F F2 : List Bool) (o : Nat) (es
     simp only [List.getElem?_cons_succ] at he'
     simp only [Nat.add_zero] at hd
     simp only [OwnSpec.finC] at h
-    rw [if_pos (by simp [ho, hd])] at h
+    rw [ite_eq_left (by simp [ho, hd])] at h
     obtain ⟨F1, h1, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨-, c1, -, -⟩ := consume_spec h1
     obtain ⟨d0, -⟩ := finC_own1 _ _ _ _ h i' e' he' ho' (by rwa [show o + (i' + 1) = o + 1 + i' by omega] at hd')
@@ -1961,24 +1961,24 @@ theorem pin_live {σ : AH} {Kk : List Nat} {x1 yF : List Bool} {Γ : List (Optio
   obtain ⟨ua, ex, ek, kn⟩ := resI_tag j hR1 he hv hu h4
   have mf := finC_mono _ _ _ _ hfc
   unfold OwnSpec.ok1 at hG
-  rw [if_neg (by omega)] at hG
+  rw [ite_eq_right (by omega)] at hG
   by_cases h0 : e % 4 = 0
   · exfalso
     obtain ⟨y, hy, -, wd⟩ := hE1.val _ kn (.inl (by omega))
     rw [ex] at hy; cases hy; obtain ⟨z, hz⟩ := wd (by omega); cases hz
-  · rw [if_neg h0] at hG
+  · rw [ite_eq_right h0] at hG
     by_cases h1 : e % 4 = 1
-    · rw [if_pos h1] at hG
+    · rw [ite_eq_left h1] at hG
       simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hG
       have ho : OwnSpec.own e = true := by simp [OwnSpec.own, h1]; omega
       rcases hG.1 with hd | hd
       · exact ⟨(finC_own1 _ _ _ _ hfc j e he ho (by simpa using hd)).1, by omega, fun _ => .inl hd⟩
       · have := finB_own2 0 es hfb j e he ho (by simpa using hd)
         exact ⟨live_of_mono mf this, by omega, fun _ => .inr ⟨hd, this⟩⟩
-    · rw [if_neg h1] at hG
+    · rw [ite_eq_right h1] at hG
       by_cases h2 : e % 4 = 2
       · exact ⟨hr1 _ (by omega), by omega, fun h => absurd h h1⟩
-      · rw [if_neg h2] at hG; cases hG
+      · rw [ite_eq_right h2] at hG; cases hG
 
 /-- an owned argument's block differs from every other buffer argument's -/
 theorem args_distinct {σ : AH} {Kk : List Nat} {x1 yF : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env}
@@ -2008,7 +2008,7 @@ theorem args_distinct {σ : AH} {Kk : List Nat} {x1 yF : List Bool} {Γ : List (
     obtain ⟨-, -, c3⟩ := resI_idx j hR1 he hv hu
     rcases Nat.lt_or_ge e' 4 with h4' | h4'
     · have e1' : e' = 1 := by
-        unfold OwnSpec.ok1 at hG'; rw [if_pos h4'] at hG'
+        unfold OwnSpec.ok1 at hG'; rw [ite_eq_left h4'] at hG'
         simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hG'
         rcases hG' with ⟨rfl, -⟩ | ⟨rfl, -⟩
         · obtain ⟨y, hy⟩ := (resI_idx j' hR1 he' hv' hu').2.1 rfl; cases hy
@@ -2032,7 +2032,7 @@ theorem args_distinct {σ : AH} {Kk : List Nat} {x1 yF : List Bool} {Γ : List (
     obtain ⟨-, dk⟩ := finC_own1 _ _ _ _ hfc j e he ho (by simpa using dj)
     rcases Nat.lt_or_ge e' 4 with h4' | h4'
     · have e1' : e' = 1 := by
-        unfold OwnSpec.ok1 at hG'; rw [if_pos h4'] at hG'
+        unfold OwnSpec.ok1 at hG'; rw [ite_eq_left h4'] at hG'
         simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hG'
         rcases hG' with ⟨rfl, -⟩ | ⟨rfl, -⟩
         · obtain ⟨y, hy⟩ := (resI_idx j' hR1 he' hv' hu').2.1 rfl; cases hy
@@ -2170,7 +2170,7 @@ theorem node_call (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW
         intro j e he ho
         obtain ⟨G, hG⟩ := hok' j e he
         simp only [OwnSpec.own, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at ho
-        unfold OwnSpec.ok1 at hG; rw [if_neg (by omega), if_neg (by omega), if_pos ho.2] at hG
+        unfold OwnSpec.ok1 at hG; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left ho.2] at hG
         simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hG
         rcases hG.1 with hd | hd
         · exact (finC_own1 _ _ _ _ hfc j e he (by simp [OwnSpec.own, ho.2]; omega) (by simpa using hd)).1
@@ -2251,7 +2251,7 @@ theorem node_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
   | .loc s w => node_loc cx K oc D s w
   | .bin op a b => node_bin cx K oc D hW op a b (node_all cx K oc D hRs hW hX hCR a) (node_all cx K oc D hRs hW hX hCR b)
   | .ite c a b t e => node_ite cx K oc D hRs hW c a b t e (node_all cx K oc D hRs hW hX hCR a) (node_all cx K oc D hRs hW hX hCR b) (node_all cx K oc D hRs hW hX hCR t) (node_all cx K oc D hRs hW hX hCR e)
-  | .letE s w v b => node_let cx K oc D hRs hW s w v b (node_all cx K oc D hRs hW hX hCR v) (node_all cx K oc D hRs hW hX hCR b)
+  | .letE s w v b => node_let cx K oc D hW s w v b (node_all cx K oc D hRs hW hX hCR v) (node_all cx K oc D hRs hW hX hCR b)
   | .pair cs => node_pair cx K oc D hW cs (nodes_all cx K oc D hRs hW hX hCR cs)
   | .call i as => node_call cx K oc D hW hCR i as (nodes_all cx K oc D hRs hW hX hCR as)
   | .prim p as => node_prim cx K oc D hW hX p as (nodes_all cx K oc D hRs hW hX hCR as)

@@ -34,7 +34,7 @@ theorem mapX {α β : Type} {x x' : Except Fail α} (f : α → β) (hx : x ≠ 
 theorem leafF_mo (V : Env → UInt64) (env : Env) : MoX (leafF V env) := by
   intro sp sp' H h1 h2 h
   unfold leafF at h ⊢; split at h
-  · rw [if_pos (by omega), if_pos ‹_›]
+  · rw [ite_eq_left (by omega), ite_eq_left ‹_›]
   · exact absurd rfl h
 
 theorem nilF_mo (env : Env) : MoX (nilF env) := fun _ _ _ _ _ _ => rfl
@@ -46,7 +46,7 @@ theorem pairF_mo {wa : Nat} {SA SB : SemWX} (ha : ∀ env, MoX (SA env)) (hb : �
   refine bindX (ha env _ _ _ h1 h2) (fun r1 hr => bindX (hb env _ _ _ (by omega) (by omega)) (fun _ _ => rfl) hr) h
 
 theorem localF_mo : ∀ (w k : Nat) (env : Env), MoX (localF k w env)
-  | 0, k, env => nilF_mo env
+  | 0, _, env => nilF_mo env
   | w + 1, k, env => pairF_mo (fun e => leafF_mo _ e) (fun e => localF_mo w (k + 1) e) env
 
 theorem oneF_mo {S : Sem1X} (h : ∀ env, MoX (S env)) (env : Env) : MoX (oneF S env) := by
@@ -58,7 +58,7 @@ theorem bnewF_mo (κ : Nat) (env : Env) : MoX (bnewF κ env) := by
   intro sp sp' H h1 h2 h
   simp only [bnewF] at h ⊢
   unfold bnewS at h ⊢; split at h
-  · rename_i hc; rw [if_pos (by omega), if_pos hc]
+  · rename_i hc; rw [ite_eq_left (by omega), ite_eq_left hc]
   · exact absurd rfl h
 
 theorem ifF_mo {c : Nat} {SP ST SE : SemWX} (hp : ∀ env, MoX (SP env)) (ht : ∀ env, MoX (ST env))
@@ -68,7 +68,7 @@ theorem ifF_mo {c : Nat} {SP ST SE : SemWX} (hp : ∀ env, MoX (SP env)) (ht : �
   refine bindX (hp env _ _ _ h1 h2) (fun r hr => ?_) h
   split at hr
   · split at hr
-    · rename_i hcmp; simp only [hcmp, if_true] at hr ⊢; exact ht env _ _ _ h1 h2 hr
+    · rename_i hcmp; simp only [hcmp, ite_true] at hr ⊢; exact ht env _ _ _ h1 h2 hr
     · rename_i hcmp; simp only [hcmp] at hr ⊢; exact he env _ _ _ h1 h2 hr
   · rfl
 
@@ -115,7 +115,7 @@ theorem freeF_mo {S : SemWX} (h : ∀ env, MoX (S env)) (env : Env) : MoX (freeF
   simp only [freeF] at hn ⊢
   split at hn
   · rename_i hc
-    rw [if_pos (by omega), if_pos hc]
+    rw [ite_eq_left (by omega), ite_eq_left hc]
     have hi : S env (sp - 8) H ≠ .error .room := fun e => hn (by rw [e]; rfl)
     rw [h env (sp - 8) (sp' - 8) H (by omega) (by omega) hi]
   · exact absurd rfl hn
@@ -135,7 +135,7 @@ theorem ifTF_mo {c : Nat} {SP : SemWX} {ST SE : SemTX} (hp : ∀ env, MoX (SP en
   refine bindX (hp env _ _ _ h1 h2) (fun r hr => ?_) h
   split at hr
   · split at hr
-    · rename_i hcmp; simp only [hcmp, if_true] at hr ⊢; exact ht env _ _ _ h1 h2 hr
+    · rename_i hcmp; simp only [hcmp, ite_true] at hr ⊢; exact ht env _ _ _ h1 h2 hr
     · rename_i hcmp; simp only [hcmp] at hr ⊢; exact he env _ _ _ h1 h2 hr
   · rfl
 theorem letTF_mo {k w : Nat} {SV : SemWX} {SB : SemTX} (hv : ∀ env, MoX (SV env)) (hb : ∀ env, MoX (SB env))
@@ -150,9 +150,9 @@ theorem loopGoF_mo {p : Nat} {SZ SS : SemTX} (hz : ∀ env, MoX (SZ env)) (hs : 
   | n, env, sp, sp', H, h1, h2, h => by
     unfold loopGoF at h ⊢
     split at h
-    · rename_i h0; simp only [h0, if_true]
+    · rename_i h0; simp only [h0, ite_true]
       exact bindX (hz env _ _ _ h1 h2) (fun _ _ => rfl) h
-    · rename_i h0; simp only [h0, if_false]
+    · rename_i h0; simp only [h0, ite_false]
       cases n with
       | zero => rfl
       | succ n =>
@@ -243,7 +243,7 @@ end
 theorem defSF_mo {p nl : Nat} {Sb : SemWX} (hb : ∀ env, MoX (Sb env)) (args : List UInt64) : MoX (defSF p nl Sb args) := by
   intro sp sp' H h1 h2 h
   unfold defSF at h ⊢; split at h
-  · rw [if_pos (by omega), if_pos ‹_›]; exact hb _ _ _ _ (by omega) (by omega) h
+  · rw [ite_eq_left (by omega), ite_eq_left ‹_›]; exact hb _ _ _ _ (by omega) (by omega) h
   · exact absurd rfl h
 
 /-- **room stability of E's kinded semantics**: an outcome other than `room` is the same with more stack room -/
@@ -311,8 +311,8 @@ theorem locF1_eq (s : Nat) (env : Env) (sp : Nat) (H : Hp) :
     localF s 1 env sp H = if H.top + 8 ≤ sp then .ok ([env s], H) else .error .room := by
   unfold localF localF pairF leafF nilF
   by_cases c : H.top + 8 ≤ sp
-  · rw [if_pos c]; rfl
-  · rw [if_neg c]; rfl
+  · rw [ite_eq_left c]; rfl
+  · rw [ite_eq_right c]; rfl
 
 theorem bincF_eq (K : SC) (fsX : Nat → SemDX) (s : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp) :
     svF K fsX (.bin 1 (.loc s 1) (.const u)) env sp H =
@@ -321,9 +321,9 @@ theorem bincF_eq (K : SC) (fsX : Nat → SemDX) (s : Nat) (u : UInt64) (env : En
   unfold fin2F pairF; rw [locF1_eq]; unfold leafF
   by_cases c1 : H.top + 8 ≤ sp
   · by_cases c2 : H.top + 8 ≤ sp - 8
-    · rw [if_pos c1, if_pos ⟨c1, c2⟩]; dsimp only [Except.bind]; rw [if_pos c2]; rfl
-    · rw [if_pos c1, if_neg (fun q => c2 q.2)]; dsimp only [Except.bind]; rw [if_neg c2]
-  · rw [if_neg c1, if_neg (fun q => c1 q.1)]; rfl
+    · rw [ite_eq_left c1, ite_eq_left ⟨c1, c2⟩]; dsimp only [Except.bind]; rw [ite_eq_left c2]; rfl
+    · rw [ite_eq_left c1, ite_eq_right (fun q => c2 q.2)]; dsimp only [Except.bind]; rw [ite_eq_right c2]
+  · rw [ite_eq_right c1, ite_eq_right (fun q => c1 q.1)]; rfl
 
 /-- A2': with room for the biased operand block (24 bytes), the signed IF's kinded semantics equals the biased one's -/
 theorem sig_eqF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
@@ -331,28 +331,28 @@ theorem sig_eqF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : �
     ifF 3 (pairF 1 (localF s 1) (localF s' 1)) T E env sp H =
       ifF 2 (pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (svF K fsX (.bin 1 (.loc s' 1) (.const u)))) T E env sp H := by
   unfold ifF pairF
-  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 by omega), if_pos (show H.top + 8 ≤ sp by omega)]
+  rw [bincF_eq, locF1_eq, ite_eq_left (show H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 by omega), ite_eq_left (show H.top + 8 ≤ sp by omega)]
   dsimp only [Except.bind]
-  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp - 8 * 1 ∧ H.top + 8 ≤ sp - 8 * 1 - 8 by omega),
-    if_pos (show H.top + 8 ≤ sp - 8 * 1 by omega)]
+  rw [bincF_eq, locF1_eq, ite_eq_left (show H.top + 8 ≤ sp - 8 * 1 ∧ H.top + 8 ≤ sp - 8 * 1 - 8 by omega),
+    ite_eq_left (show H.top + 8 ≤ sp - 8 * 1 by omega)]
   dsimp only [List.cons_append, List.nil_append]
   by_cases hc : cmpF 3 (env s) (env s')
-  · rw [if_pos hc, if_pos ((hu _ _).2 hc)]
-  · rw [if_neg hc, if_neg (fun q => hc ((hu _ _).1 q))]
+  · rw [ite_eq_left hc, ite_eq_left ((hu _ _).2 hc)]
+  · rw [ite_eq_right hc, ite_eq_right (fun q => hc ((hu _ _).1 q))]
 
 theorem sig_eqTF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
     (T E : SemTX) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 24 ≤ sp) :
     ifTF 3 (pairF 1 (localF s 1) (localF s' 1)) T E env sp H =
       ifTF 2 (pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (svF K fsX (.bin 1 (.loc s' 1) (.const u)))) T E env sp H := by
   unfold ifTF pairF
-  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 by omega), if_pos (show H.top + 8 ≤ sp by omega)]
+  rw [bincF_eq, locF1_eq, ite_eq_left (show H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 by omega), ite_eq_left (show H.top + 8 ≤ sp by omega)]
   dsimp only [Except.bind]
-  rw [bincF_eq, locF1_eq, if_pos (show H.top + 8 ≤ sp - 8 * 1 ∧ H.top + 8 ≤ sp - 8 * 1 - 8 by omega),
-    if_pos (show H.top + 8 ≤ sp - 8 * 1 by omega)]
+  rw [bincF_eq, locF1_eq, ite_eq_left (show H.top + 8 ≤ sp - 8 * 1 ∧ H.top + 8 ≤ sp - 8 * 1 - 8 by omega),
+    ite_eq_left (show H.top + 8 ≤ sp - 8 * 1 by omega)]
   dsimp only [List.cons_append, List.nil_append]
   by_cases hc : cmpF 3 (env s) (env s')
-  · rw [if_pos hc, if_pos ((hu _ _).2 hc)]
-  · rw [if_neg hc, if_neg (fun q => hc ((hu _ _).1 q))]
+  · rw [ite_eq_left hc, ite_eq_left ((hu _ _).2 hc)]
+  · rw [ite_eq_right hc, ite_eq_right (fun q => hc ((hu _ _).1 q))]
 
 section
 variable (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n))
@@ -522,12 +522,12 @@ theorem exc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
+            · rw [ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hCt hC hK2 Γ ks _ _ _ env ew σ2 r1.2 tt h1 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_true]; exact hN sp' a b⟩
+            · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hCe hC hK2 Γ ks _ _ _ env ew σ2 r1.2 te h3 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_false]; exact hN sp' a b⟩)
         exact exc_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem exc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
@@ -568,7 +568,7 @@ theorem exc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
             have hxl : x.length = w := by rw [← kOf_length, hk, htv]
             have hel := hE.len
             have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [setSlots]; rw [if_pos (by omega)]
+              simp only [setSlots]; rw [ite_eq_left (by omega)]
             obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
             rw [hss] at e1; cases e1
             rw [hk] at he1
@@ -577,7 +577,7 @@ theorem exc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
               exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
             have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
             have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [ev, evx, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]
+              simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
             exact hCb hC hK2 _ ks _ _ _ _ _ σ1 r1.2 hb hcb hEb' hA1 h81 hb1 hrv hev0)
         exact exc_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
@@ -638,7 +638,7 @@ theorem exc_pair (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
 /-- a prim whose arguments stop with `cap` stops with `cap` -/
 theorem prim_args_exc {K : SC} {fsX : Nat → SemDX} {pn : Nat} {as : List ParSpec.Nd} {ew : Env} {H : Hp}
     (h13 : ¬ (pn = 1 ∨ pn = 3)) (h5 : pn ≠ 5) (h : ExC (svLF K fsX as ew) H) : ExC (primSF K pn (svLF K fsX as) ew) H := by
-  simp only [primSF, if_neg h13, if_neg h5]
+  simp only [primSF, ite_eq_right h13, ite_eq_right h5]
   split
   · exact exc_bind_of h (fun sp => rfl)
   · split
@@ -653,13 +653,13 @@ theorem bpushFF_cap {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : B
   have k1 : (UInt64.ofNat κ).toNat = κ := toNat_ofNat_lt (by omega)
   have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
   simp only [bpushFF, hi, k1, k2]
-  rw [if_neg (by omega)]
+  rw [ite_eq_right (by omega)]
 
 /-- SCALAR_FREE: the releasing wrapper reports the `cap` of the node it wraps, given 8 bytes more room -/
 theorem exc_free {S : SemWX} {env : Env} {H : Hp} (h : ExC (S env) H) : ExC (freeF S env) H := by
   obtain ⟨N, hN⟩ := h
   refine ⟨N + 8, fun sp a b => ?_⟩
-  simp only [freeF, if_pos (show H.top + 8 ≤ sp by omega), hN (sp - 8) (by omega) (by omega)]; rfl
+  simp only [freeF, ite_eq_left (show H.top + 8 ≤ sp by omega), hN (sp - 8) (by omega) (by omega)]; rfl
 
 /-- a PRIM's cap half on `primSF` (the code without the SCALAR_FREE wrapper) -/
 theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
@@ -702,7 +702,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         simp [prim, pure, Except.pure] at hev
       · rw [el] at hev
         simp only [primSF, show ¬ (4 = 1 ∨ 4 = 3) by decide, show (4 : Nat) ≠ 5 by decide, show ¬ (4 = 2 ∨ 4 = 6) by decide,
-          show (4 : Nat) ≠ 8 by decide, if_false]
+          show (4 : Nat) ≠ 8 by decide, ite_false]
         have hNO : ∀ n ∈ as, NodeOK cx K oc D n := fun n h => (hN n h).1
         have hNE : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n := fun n h => ⟨(hN n h).1, (hN n h).2.1⟩
         have LE := lst_ex cx K oc D hC hK2 hW hFM as hNE tl hl hE hA h8 hhb hr el
@@ -729,7 +729,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           · exfalso; simp [prim, push, h, pure, Except.pure] at hev
           · rw [hX.κ]; exact h
         exact ⟨0, fun sp' _ _ => by
-          simp (config := { decide := true }) only [hu, primF2F, if_false]
+          simp (config := { decide := true }) only [hu, primF2F, ite_false]
           rw [bpushFF_cap (bufAt_of hA1 hσ) hge]; rfl⟩
       · rw [el] at hev; exfalso
         have e : va = [] := by have := hk va el; simpa [kOf] using this
@@ -746,7 +746,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         simp [prim, pure, Except.pure] at hev
       · rw [el] at hev
         simp only [primSF, show ¬ (9 = 1 ∨ 9 = 3) by decide, show (9 : Nat) ≠ 5 by decide, show ¬ (9 = 2 ∨ 9 = 6) by decide,
-          show (9 : Nat) ≠ 8 by decide, if_false]
+          show (9 : Nat) ≠ 8 by decide, ite_false]
         have hNO : ∀ n ∈ as, NodeOK cx K oc D n := fun n h => (hN n h).1
         have hNE : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n := fun n h => ⟨(hN n h).1, (hN n h).2.1⟩
         have LE := lst_ex cx K oc D hC hK2 hW hFM as hNE tl hl hE hA h8 hhb hr el
@@ -773,7 +773,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           · exfalso; simp [prim, push, h, pure, Except.pure] at hev
           · rw [hX.κ]; exact h
         exact ⟨0, fun sp' _ _ => by
-          simp (config := { decide := true }) only [hu, primF2F, if_false]
+          simp (config := { decide := true }) only [hu, primF2F, ite_false]
           rw [bpushFF_cap (bufAt_of hA1 hσ) hge]; rfl⟩
 
 theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
@@ -969,12 +969,12 @@ theorem texc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
             rw [hev'] at hev0
             simp only [hu]
             by_cases hcmp : cmpF c x1 x2
-            · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)] at hev0
+            · rw [ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)] at hev0
               obtain ⟨N, hN⟩ := hCt hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 tt h1 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_true]; exact hN sp' a b⟩
-            · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_true]; exact hN sp' a b⟩
+            · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))] at hev0
               obtain ⟨N, hN⟩ := hCe hC hK2 Γ sk ks _ _ _ env ew σ2 r1.2 te h3 hE2 hA2 h82 hb2 hry hev0
-              exact ⟨N, fun sp' a b => by simp only [hcmp, if_false]; exact hN sp' a b⟩)
+              exact ⟨N, fun sp' a b => by simp only [hcmp, ite_false]; exact hN sp' a b⟩)
         exact exc_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem texc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
@@ -1015,7 +1015,7 @@ theorem texc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
             have hxl : x.length = w := by rw [← kOf_length, hk, htv]
             have hel := hE.len
             have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [setSlots]; rw [if_pos (by omega)]
+              simp only [setSlots]; rw [ite_eq_left (by omega)]
             obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
             rw [hss] at e1; cases e1
             rw [hk] at he1
@@ -1024,7 +1024,7 @@ theorem texc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
               exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
             have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
             have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-              simp only [ev, evx, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]
+              simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
             exact hCb hC hK2 _ sk ks _ _ _ _ _ σ1 r1.2 hb hcb hEb' hA1 h81 hb1 hrv hev0)
         exact exc_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
@@ -1085,14 +1085,14 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       hI.tb hr0 (val_cap hrun)
     obtain ⟨N0, hN0⟩ := E
     refine ⟨N0, fun sp a b => ?_⟩
-    unfold loopGoF; dsimp only; rw [if_pos hz, NanoMain.stF_none' K fsX tz rfl]
+    unfold loopGoF; dsimp only; rw [ite_eq_left hz, NanoMain.stF_none' K fsX tz rfl]
     simp only [exitF, hN0 sp a b]; rfl
   | succ N ih =>
     intro σ H env ew hI h0 he0 hrun
     have hnz : ew 0 ≠ 0 := fun q => by rw [q] at h0; simp at h0
     obtain ⟨x0, tl, rfl⟩ : ∃ x0 tl, env = x0 :: tl := by
       cases env with | nil => simp at he0 | cons x0 tl => exact ⟨x0, tl, rfl⟩
-    have hdec : decE ew 0 = UInt64.ofNat N := by simp only [decE, if_true]; exact dec_word h0
+    have hdec : decE ew 0 = UInt64.ofNat N := by simp only [decE, ite_true]; exact dec_word h0
     have hE1 := envI_slot0 (y := UInt64.ofNat N) hI.E (by simp) hdec (fun k hk => by simp [decE, hk])
     have hO1 : OwnSt σ0 OA oc.K (some Kd.w :: sk.map some ++ List.replicate m none) (.w (UInt64.ofNat N) :: tl)
         (decE ew) := by
@@ -1108,7 +1108,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       rw [evo] at hrun; cases hrun
       have EC := texc_all cx K fsX hf oc D hRs hW hX hCR hCE hCC hFM hκ s hC hK2 _ sk ks _ _ _ _ _ σ H ts hs0 hE1 hI.A
         hI.t8 hI.tb hr0 evo
-      exact exc_bind_of EC (fun sp => by unfold loopGoF; rw [if_neg hnz])
+      exact exc_bind_of EC (fun sp => by unfold loopGoF; rw [ite_eq_right hnz])
     | ok out0 =>
     rw [evo] at hrun
     have ES := tex_all cx K oc D hRs hW hX hCR hCE hFM hκ s hC hK2 _ sk ks _ _ _ _ _ σ H out0 ts hs0 hE1 hI.A hI.t8
@@ -1122,7 +1122,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         | .inr st' => loopGoF K.p (stF K fsX z) (stF K fsX s) sp' N (setW (decE ew) 1 (K.p - 1) st') H') 0 Prod.snd ESF
       MSF fun sp r1 _ hssF => ?_)
     · conv => rhs; rw [loopGoF.eq_def]
-      dsimp only; rw [if_neg hnz]; simp only [Nat.sub_zero]; rfl
+      dsimp only; rw [ite_eq_right hnz]; simp only [Nat.sub_zero]; rfl
     have hss : st K s (decE ew) sp H = some r1 := by rw [← stF_eq K fsX hf, hssF]; rfl
     obtain ⟨σ2, out, evs, hA2, hE2, hCh2, hM2, h82, hb2, hG2, hout⟩ :=
       tail_all cx K oc D hRs hW hX hCR s hC hK2 _ sk ks _ _ _ _ _ σ sp H r1.1 r1.2 ts hs0 hE1 hI.A hI.t8 hI.tb hr0 hss
@@ -1140,7 +1140,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       simp only [List.length_cons, List.length_append, List.length_map, List.length_replicate] at hl1
       have hss2 : setSlots (.w (UInt64.ofNat N) :: tl) 1 st' =
           .ok ((.w (UInt64.ofNat N) :: tl).take 1 ++ st' ++ (.w (UInt64.ofNat N) :: tl).drop (1 + st'.length)) := by
-        simp only [setSlots]; rw [if_pos (by simp; omega)]
+        simp only [setSlots]; rw [ite_eq_left (by simp; omega)]
       have hA' : ArgsR σ2 (OwnSpec.stD oc.K (1 + sk.length)) st' ws := by rw [← hnpw]; exact hst.1
       have hEn := envI_cont (F := List.replicate (1 + sk.length + m) false) (ew1 := decE ew) hlen hE1.ty
         (by simp [hdec]) kst hA'
@@ -1156,10 +1156,10 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           rw [loopΓ_get] at h
           by_cases a : j = 0
           · omega
-          · rw [if_neg a] at h
+          · rw [ite_eq_right a] at h
             by_cases b : j < 1 + sk.length
             · exact b
-            · rw [if_neg b] at h; split at h <;> simp at h
+            · rw [ite_eq_right b] at h; split at h <;> simp at h
         rcases j with _ | i
         · simp at ej
         · have hi : i < sk.length := by omega
@@ -1173,7 +1173,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           rw [wi]
           have pi := stD_get (Kk := oc.K) (npw := 1 + sk.length) (i := i) (by omega) (by omega)
           rw [show 1 + i = i + 1 by omega, k1] at pi
-          simp only [show (1 : Nat) ≠ 2 by decide, if_false] at pi
+          simp only [show (1 : Nat) ≠ 2 by decide, ite_false] at pi
           by_cases hs : (σ (ws[i]'(by omega)).toNat).isSome
           · obtain ⟨j', l', kj', cj', ej', wj'⟩ := hst.2.1 i l _ (by rw [← hnpw] at pi; exact pi) es'
               (List.getElem?_eq_getElem _) hs
@@ -1192,7 +1192,7 @@ theorem defSF_exc {p nl : Nat} {Sb : SemWX} {ws : List UInt64} {H : Hp} (h : ExC
     ExC (defSF p nl Sb ws) H := by
   obtain ⟨N, hN⟩ := h
   refine ⟨N + 16 + 8 * (nl - p), fun sp a b => ?_⟩
-  simp only [defSF]; rw [if_pos (by omega)]; exact hN _ (by omega) (by omega)
+  simp only [defSF]; rw [ite_eq_left (by omega)]; exact hN _ (by omega) (by omega)
 
 theorem def_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hRs : RsOK oc D) (hW : RsW oc) (hX : CtxR cx K)
@@ -1230,7 +1230,7 @@ theorem def_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n =
           if v.length = d.nres then pure v else .error .stuck
         else .error .stuck := rfl
     rw [hdm] at hf
-    simp only [hal, t2, and_self, if_true, bind, Except.bind] at hf
+    simp only [hal, t2, and_self, ite_true, bind, Except.bind] at hf
     cases evb : val (ev ⟨cx.inp, cx.κ, cx.defs⟩ d.body (args ++ List.replicate (d.nslots - d.npw) (.w 0))) with
     | ok v => rw [evb] at hf; simp only at hf; split at hf <;> cases hf
     | error e =>
@@ -1275,7 +1275,7 @@ theorem def_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n =
         split at hj
         · assumption
         · cases hj
-      rw [if_pos hc] at hj; simp only [Option.some.injEq] at hj
+      rw [ite_eq_left hc] at hj; simp only [Option.some.injEq] at hj
       have hj' := join_selfR hc
       have hzR : z1.2 = R := by
         rw [hj]; split at hk2
@@ -1495,8 +1495,8 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
         have hfX : ∀ m, (scW P ds n low (oD X)).fs m = oD (fsS P ds n X m) := by
           intro m; simp only [scW, low, fsS]
           by_cases hm : m < n
-          · simp only [hm, if_true, dif_pos hm]; exact (oD_semAt P ds m).symm
-          · simp only [hm, if_false, dif_neg hm]; split <;> rfl
+          · simp only [hm, ite_true]; exact (oD_semAt P ds m).symm
+          · simp only [hm, ite_false]; split <;> rfl
         have hCC : CallExC (cxf f) (scW P ds n low (oD X)) (fsS P ds n X) oc (sigs.take (n + 1)) :=
           fun i P' R' hp hr => by
             obtain ⟨f', hf', hc⟩ := callee f i P' R' hp hr
@@ -1507,9 +1507,9 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
               rw [List.getElem?_take_of_lt (by omega)] at hs
               have : sigs.getD i ([], []) = sg' := by simp [List.getD_eq_getElem?_getD, hs]
               rw [this] at hdc
-              simp only [fsS, dif_pos hi]; exact hdc
+              simp only [fsS, dite_eq_left hi]; exact hdc
             · rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem hsn] at hs; cases hs
-              simp only [fsS, dif_neg (Nat.lt_irrefl i), if_true]; exact hfc
+              simp only [fsS, dite_eq_right (Nat.lt_irrefl i), ite_true]; exact hfc
         have hDC := def_exc (cxf f) (scW P ds n low (oD X)) (fsS P ds n X) hfX oc (sigs.take (n + 1)) hRs hW
           (hX f (oD X)) (hCR f (oD X) hfr) (hCE f (oD X) hfe) hCC (hFM (oD X) hxm) (by simpa [scW] using hκ)
           (hDt ▸ ctx_snoc (ctxOK_take hC n) hf) hK2' ds[n] sigs[n] R ⟨t1, t2, t3, t4⟩ ps rs hpl hd rfl (hp' (oD X))

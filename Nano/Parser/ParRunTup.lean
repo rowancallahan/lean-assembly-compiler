@@ -19,7 +19,7 @@ theorem nodeOK_pair_noInp {ds : List DefR} {a b : Nat} {s : Sh} {p : Bool} {ks :
 
 theorem pairNode_toNd {s : Option Sh} {x y : RN} (hx : x.isInp = false) (hy : y.isInp = false) :
     (RN.mk 6 2 0 s false [x, y]).toNd = .pair [x.toNd, y.toNd] := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, hx, hy]
+  rw [RN.toNd_mk]; simp [RN.toNdL, hx, hy]
 
 theorem pTup_eq {f cx r nx} : pTup (f + 1) cx (.k 15 :: r) nx =
     (pExpr f cx false r nx).bind fun (e, t, r1, nx1) =>

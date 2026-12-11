@@ -79,7 +79,7 @@ theorem idxOf_skip (tab : List (UInt64 × List UInt64)) (nx : List UInt64) (a : 
   | b + 1, hab, e => by
     by_cases q : a = b + 1
     · subst q; rfl
-    · simp only [idxOf, if_neg (e b (by omega) (by omega))]
+    · simp only [idxOf, ite_eq_right (e b (by omega) (by omega))]
       exact idxOf_skip tab nx a b (by omega) (fun i i1 i2 => e i i1 (by omega))
 
 theorem idxOf_none (tab : List (UInt64 × List UInt64)) (nx : List UInt64) (b : Nat)
@@ -94,7 +94,7 @@ theorem v84_hash : ∀ (l : List UInt64) (n : Nat) (h : Buf) (a s : UInt64), l.l
   | c :: t, n + 1, h, a, s, hn, e => by
     simp only [NameSeq] at e
     obtain ⟨e1, e2, e3⟩ := e
-    simp only [v84, e1, beq_self_eq_true, if_true, e2, hashL]
+    simp only [v84, e1, beq_self_eq_true, ite_true, e2, hashL]
     exact v84_hash t n h (a + 2) (s * 33 + c) (by simp at hn; omega) e3
 
 theorem bkt_lt (nm : List UInt64) : (bkt nm).toNat < 1024 := by
@@ -134,7 +134,7 @@ theorem v83_walk (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List UI
     cases c with
     | zero =>
       have z := topR_zero _ m hc
-      simp only [v83, show ((0 : Nat).toUInt64 == 0) = true from rfl, if_true]
+      simp only [v83, show ((0 : Nat).toUInt64 == 0) = true from rfl, ite_true]
       refine ⟨same_bset 22 h 22 0 (Or.inl rfl), ?_⟩
       rw [bget_bset_same _ _ _ l22, idxOf_none tab nx _ (fun i hi => nomt i (z i (by omega)))]; rfl
     | succ k =>
@@ -157,7 +157,7 @@ theorem v83_walk (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List UI
       by_cases jc : j < (k + 1).toUInt64
       · have jk : jn ≤ k := by rw [UInt64.lt_iff_toNat_lt] at jc; simp [UInt64.toNat_ofNat'] at jc; omega
         have stp : v83 (n + 1) h j x (k + 1).toUInt64 = v83 n h j x (topR (fun i => bkt (tab.getD i (0, [])).2 = bkt nx) k).toUInt64 := by
-          simp only [v83, cne, Bool.false_eq_true, if_false, jc, if_true, csub, nxt]
+          simp only [v83, cne, Bool.false_eq_true, ite_false, jc, ite_true, csub, nxt]
         rw [stp]
         have ih := v83_walk tab x nx jn j hj n k h (by omega) hl (by omega) h31 h7 tr ch nm nl
         refine ⟨ih.1, ?_⟩
@@ -174,18 +174,18 @@ theorem v83_walk (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List UI
         have hcell : bget h (d7 + 8 * k.toUInt64) = (tab[k]'(by omega)).1 := t1
         by_cases hq : (tab[k]'(by omega)).2 = nx
         · have stp : v83 (n + 1) h j x (k + 1).toUInt64 = bset (bset h 31 1) 22 (k + 1).toUInt64 := by
-            simp only [v83, cne, Bool.false_eq_true, if_false, jc, csub, hcell, eq85, if_pos hq]
+            simp only [v83, cne, Bool.false_eq_true, ite_false, jc, csub, hcell, eq85, ite_eq_left hq]
             rw [bget_bset_same _ _ _ l31]; rfl
           rw [stp]
           refine ⟨(same_bset 22 h 31 1 (Or.inr rfl)).trans (same_bset 22 _ 22 _ (Or.inl rfl)), ?_⟩
           rw [bget_bset_same _ _ _ (by simpa [bset] using l22), skipm, show min jn (k + 1) = k + 1 by omega]
-          simp only [idxOf, getD, hq, if_true]
+          simp only [idxOf, getD, hq, ite_true]
         · have stp : v83 (n + 1) h j x (k + 1).toUInt64 =
               v83 n (bset h 31 0) j x (topR (fun i => bkt (tab.getD i (0, [])).2 = bkt nx) k).toUInt64 := by
-            simp only [v83, cne, Bool.false_eq_true, if_false, jc, csub, hcell, eq85, if_neg hq]
+            simp only [v83, cne, Bool.false_eq_true, ite_false, jc, csub, hcell, eq85, ite_eq_right hq]
             rw [bget_bset_same _ _ _ l31]
             have : ((0 : UInt64) == 1) = false := by decide
-            simp only [this, Bool.false_eq_true, if_false]
+            simp only [this, Bool.false_eq_true, ite_false]
             rw [bget_bset_other _ _ _ _ (by
               have := row_cell k hk20
               rw [UInt64.toNat_add, this]; simp; omega), nxt]
@@ -197,7 +197,7 @@ theorem v83_walk (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List UI
             (nameOK_same s1 ⟨by omega, by omega⟩ h7 ⟨n1, n2, n3⟩) nl
           refine ⟨s1.trans ih.1, ?_⟩
           rw [ih.2, skipm, show min jn (k + 1) = k + 1 by omega, show min jn k = k by omega]
-          simp only [idxOf, getD, hq, if_false]
+          simp only [idxOf, getD, hq, ite_false]
 
 /-- **v8 = innermost-def lookup** among the first `j` of the rows `tab`, through the name's bucket chain; only the scratch
 cells h[22], h[31] change -/

@@ -134,6 +134,7 @@ theorem MemL.teleX {M : Model V env} {φ : LevelParam → Nat} : ∀ {Ts : List 
       simp [pushAll, List.foldr_append]
     rw [e]; exact .cons (hA ρ) hx this
 
+omit [SetTheory V] in
 theorem pushAll_len (x : V) (ρ : BVarIdx → V) : ∀ ys : List V, pushAll ys (push x ρ) ys.length = x
   | [] => rfl
   | y :: ys => by simpa [pushAll, push] using pushAll_len x ρ ys

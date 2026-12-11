@@ -20,7 +20,7 @@ theorem v201_eq {h : Buf} {bs : List Bd} (hB : BindsRep h bs) :
     cases hin : (bs[i]'(by omega)).inp with
     | true => simp [b01, hin]
     | false =>
-      simp only [b01, Bool.false_eq_true, if_false, List.any_cons, List.any_nil, hin, Bool.or_false]
+      simp only [b01, Bool.false_eq_true, ite_false, List.any_cons, List.any_nil, hin, Bool.or_false]
       have := v201_eq ⟨‹_›, bl, brows⟩ i n (by omega) (by omega)
       simpa using this
 
@@ -89,20 +89,20 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
         ((d7 + 4096) + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) = bget g (d7 + 8 * bget g 12 + 2) :=
     fun x1 x2 x3 z v pv jv => C x1 x2 x3 z v pv jv _ (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega)
   unfold v133 v9 asgHeap
-  simp only [beq_iff_eq, hne, hw4, k0, k1, if_false, hgd]
+  simp only [beq_iff_eq, hne, hw4, k0, k1, ite_false, hgd]
   by_cases h5 : bget g 25 < 5
-  · simp only [h5, if_true]
-    simp only [B11, B27, j4, if_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, if_true] at hc; rw [if_neg hc]
+  · simp only [h5, ite_true]
+    simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
+    have hc := hcap; simp only [h5, ite_true] at hc; rw [ite_eq_right hc]
   · have h5' : 5 ≤ (bget g 25).toNat := by
       rcases Nat.lt_or_ge (bget g 25).toNat 5 with h | h
       · exact absurd (UInt64.lt_iff_toNat_lt.mpr h) h5
       · exact h
     have sr := shapeRow (bget g 25) h5' hwb 2 (by decide)
-    simp only [h5, if_false]
+    simp only [h5, ite_false]
     rw [A _ _ _ _ (Or.inl (by rw [sr]; simp; omega))]
-    simp only [B11, B27, j4, if_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, if_false] at hc; rw [if_neg hc]
+    simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
+    have hc := hcap; simp only [h5, ite_false] at hc; rw [ite_eq_right hc]
 
 theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < 512) (h27 : bget g 27 = J.toUInt64) (hJ : J < 4096) (hl : 184384 ≤ g.length) (hne : a ≠ bget g 4)
@@ -160,20 +160,20 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
         ((d7 + 4096) + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) = bget g (d7 + 8 * bget g 12 + 2) :=
     fun x1 x2 x3 z v pv jv => C x1 x2 x3 z v pv jv _ (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega)
   unfold v133 v9
-  simp only [beq_iff_eq, hne, hw4, k0, k1, if_false, hgd]
+  simp only [beq_iff_eq, hne, hw4, k0, k1, ite_false, hgd]
   by_cases h5 : bget g 25 < 5
-  · simp only [h5, if_true]
-    simp only [B11, B27, j4, if_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, if_true] at hc; rw [if_pos hc]; exact status_bset0 _
+  · simp only [h5, ite_true]
+    simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
+    have hc := hcap; simp only [h5, ite_true] at hc; rw [ite_eq_left hc]; exact status_bset0 _
   · have h5' : 5 ≤ (bget g 25).toNat := by
       rcases Nat.lt_or_ge (bget g 25).toNat 5 with h | h
       · exact absurd (UInt64.lt_iff_toNat_lt.mpr h) h5
       · exact h
     have sr := shapeRow (bget g 25) h5' hwb 2 (by decide)
-    simp only [h5, if_false]
+    simp only [h5, ite_false]
     rw [A _ _ _ _ (Or.inl (by rw [sr]; simp; omega))]
-    simp only [B11, B27, j4, if_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, if_false] at hc; rw [if_pos hc]; exact status_bset0 _
+    simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
+    have hc := hcap; simp only [h5, ite_false] at hc; rw [ite_eq_left hc]; exact status_bset0 _
 
 /-- the cells of `asgHeap` -/
 theorem asg_eff (g : Buf) (a wv n1 z : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
@@ -245,8 +245,8 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
   rw [hD] at rD
   obtain ⟨b4, bl, brows⟩ := rB
   obtain ⟨d12, dl, d27, drows, dcur, dzero, dz0, ⟨ds26, dsz, dsd⟩, dH⟩ := rD
-  simp only [if_true] at dH
-  simp only [if_true] at dcur
+  simp only [ite_true] at dH
+  simp only [ite_true] at dcur
   obtain ⟨⟨⟨k0, k1, k2, k3, k4, k6, k5, kp⟩, kJ⟩, dl'⟩ := dcur
   have i1024 : i0 < 1024 := by omega
   have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← d12]; simp
@@ -340,7 +340,7 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
         have cq0 := cq 0 (by decide); simp only [UInt64.add_zero] at cq0
         exact ⟨l, r, by rw [cq0]; exact sa.frame es, by rw [cq 1 (by decide)]; exact sb.frame es, by rw [cq 2 (by decide)]; exact sw⟩⟩,
       by
-        simp only [if_true]
+        simp only [ite_true]
         have rn : ∀ s : St, s.defs = st.defs → s.cur.name = st.cur.name → (rows s).map DefR.name = (rows st).map DefR.name :=
           fun s a b => rows_names a b
         rw [rn _ (by rfl) (by rfl)]
@@ -351,7 +351,7 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
       refine ⟨row_frame' (drows j hj).1 (fun k hk => cDef j (by omega) k hk (Or.inl (by omega)))
         (fun i hi' => cPar _ i (by omega) (by omega)) et hn7 es, ?_⟩
       rw [cDef j (by omega) 5 (by decide) (Or.inl (by omega)), e27n]; omega
-    · simp only [if_true]
+    · simp only [ite_true]
       have c := fun k hk hne => cDef st.defs.length dl' k hk (Or.inr hne)
       have c0 := c 0 (by decide) (by decide); simp only [UInt64.add_zero] at c0
       have c5 := c 5 (by decide) (by decide)
@@ -361,7 +361,7 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
         cases n1 with
         | true => simpa [b01] using k2
         | false =>
-          simp only [b01, Bool.false_eq_true, if_false, UInt64.sub_zero]
+          simp only [b01, Bool.false_eq_true, ite_false, UInt64.sub_zero]
           rw [tn_add _ _ (by rw [k2]; simp; omega), k2]; rfl
       · rw [ec6, tn_add _ _ (by rw [k6]; simp; omega), k6]; simp
       · rw [c5]; simp only [List.length_append, List.length_singleton]; omega
@@ -402,15 +402,15 @@ theorem v133_full (g : Buf) (a b : UInt64) (i0 : Nat) (ha : a = i0.toUInt64) (hi
       rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by rw [r3, show (27 : UInt64).toNat = 27 from rfl]; omega),
         bget_bset' _ _ _ _ (by rw [r2, show (27 : UInt64).toNat = 27 from rfl]; omega), bget_bset' _ _ _ _ (by rw [r1, show (27 : UInt64).toNat = 27 from rfl]; omega)]
   unfold v133 v9
-  simp only [beq_iff_eq, hne, if_false, k0, k1]
+  simp only [beq_iff_eq, hne, ite_false, k0, k1]
   by_cases c4 : bget g 25 = 4
-  · simp only [c4, if_true]; exact stat0 _ (by omega)
-  simp only [c4, if_false]
+  · simp only [c4, ite_true]; exact stat0 _ (by omega)
+  simp only [c4, ite_false]
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
-  · simp only [cg, if_true]; exact stat0 _ (by omega)
-  simp only [cg, if_false]
+  · simp only [cg, ite_true]; exact stat0 _ (by omega)
+  simp only [cg, ite_false]
   apply ite0 _ _ _ (status_bset0 _)
-  simp only [B27, hJ, if_false]
+  simp only [B27, hJ, ite_false]
   exact v1_zero _ _ _ _ (stat0 _ (by simp only [length_bset]; omega))
 
 /-! ## task 68: `assign i sz` (v133) -/
@@ -449,10 +449,10 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
   have dead : ∀ X : Buf, X.length = g.length → bget X 0 ≠ 0 → X ≠ bset g 0 0 := fun X _ hx e => hx (by rw [e]; exact stat0 _ (by omega))
   by_cases c4 : bget g 25 = 4
-  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, if_false, c4, if_true]; exact stat0 _ (by omega)
+  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, c4, ite_true]; exact stat0 _ (by omega)
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
-  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, if_false, c4, k0, k1, cg, if_true]; exact stat0 _ (by omega)
-  have dlt : st.defs.length < 512 := by have := rD.2.2.2.2.1; simp only [if_true] at this; exact this.2
+  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, c4, k0, k1, cg, ite_true]; exact stat0 _ (by omega)
+  have dlt : st.defs.length < 512 := by have := rD.2.2.2.2.1; simp only [ite_true] at this; exact this.2
   by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d7 + 8192) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d7 + 8192) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)
   · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq c4 sc.bound cg hcp) hs
   rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq c4 sc.bound cg hcp] at hs ⊢
@@ -481,18 +481,18 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
       else st.nx + w.width) := by
     rw [en1, ez, r11] at hcp
     cases hn1 : (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp))
-    · simp only [hn1, b01, Bool.false_eq_true, if_false] at hcp ⊢
+    · simp only [hn1, b01, Bool.false_eq_true, ite_false] at hcp ⊢
       intro hle; apply hcp
       rw [UInt64.lt_iff_toNat_lt, show (1048575 : UInt64).toNat = 1048575 from rfl]
       simp [Nat.toUInt64, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show st.nx < 2 ^ 64 by omega),
         Nat.mod_eq_of_lt (show w.width < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show st.nx + w.width < 2 ^ 64 by omega)]
       omega
-    · simp only [if_true]; omega
+    · simp only [ite_true]; omega
   rw [en1, ez, ha] at hs ⊢
   have R2 := rep_asg R1 hD i0 hilt w hw (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) hnni hJ'
   have ea1 : (i0.toUInt64 + 1).toNat = i0 + 1 := by rw [tn_add _ _ (by simp; omega)]; simp; omega
   have R3 := rep_push (.assign (i0 + 1) sz) (i0.toUInt64 + 1) b R2 rfl ⟨ea1, eb⟩ hs
   refine ⟨[.assign (i0 + 1) sz], _, ?_, R3⟩
-  simp only [stepF, if_neg hne, hw, List.getElem?_eq_getElem hilt, if_neg hwnt, if_neg hgj, capN, if_false, ↓reduceIte]
+  simp only [stepF, ite_eq_right hne, hw, List.getElem?_eq_getElem hilt, ite_eq_right hwnt, ite_eq_right hgj, capN, ↓reduceIte]
 
 end ParInv

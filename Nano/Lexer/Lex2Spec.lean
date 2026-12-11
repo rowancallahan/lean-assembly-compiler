@@ -169,7 +169,7 @@ def numN (w : List UInt8) : Nat := w.foldl (fun a b => a * 10 + (b.toNat - 48)) 
 `nd`: a digit is needed (at the start and after a `_`), so the digits are not empty and do not end with `_` -/
 def sepOk (b : Nat) : List UInt8 → Bool → Bool
   | [], nd => !nd
-  | c :: r, nd => if c = 95 then sepOk b r true else isHex c && decide (hexDig c < b) && sepOk b r false
+  | c :: r, _ => if c = 95 then sepOk b r true else isHex c && decide (hexDig c < b) && sepOk b r false
 /-- the exact value of base-`b` digits, `_` skipped (Lean's `decodeNatLitVal?`) -/
 def sepN (b : Nat) (d : List UInt8) : Nat := d.foldl (fun a c => if c = 95 then a else a * b + hexDig c) 0
 /-- the base and the digits of a digit-led word (Lean's `numberFnAux`, `decodeNatLitVal?`): `0x…` / `0X…` is hex,

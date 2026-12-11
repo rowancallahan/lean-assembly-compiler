@@ -481,7 +481,7 @@ theorem lay_envT {ps : List Ps} {start env} (hL : Lay ps start env) (pre : List 
   · have h1 : (pre ++ (ps.flatMap Ps.kinds).map some).length = start + (ps.flatMap Ps.kinds).length := by simp [hpre]
     rw [List.getElem?_append_right (by omega), List.getElem?_replicate]
     simp only [List.length_append, List.length_replicate, List.length_map] at hl h1
-    rw [if_pos (by simp only [List.length_append, List.length_map]; omega)]
+    rw [ite_eq_left (by simp only [List.length_append, List.length_map]; omega)]
   · rw [List.mem_reverse] at he
     obtain ⟨i, hi, h1, -⟩ := hL e he
     have hm := List.getElem_mem hi; rw [h1, hfe] at hm; exact (hF hm).elim

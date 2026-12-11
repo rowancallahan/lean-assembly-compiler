@@ -35,19 +35,19 @@ theorem n_memLd (S : A64SemN M X W) {h d n a : Nat} {off : Int} (hM : NMid X W K
   have hn8 := hM.x n (by omega) (mapped_lt hn)
   by_cases c1 : off % 8 = 0 ∧ 0 ≤ off ∧ off < 32768
   · have e : NTm.memW false (armReg d) (armReg n) off = [ArmEnc.ldr (armReg d) (armReg n) off.toNat] := by
-      unfold NTm.memW; rw [if_pos c1]; simp
+      unfold NTm.memW; rw [ite_eq_left c1]; simp
     rw [e] at hA ⊢
     have a0 : A[h]? = some (ArmEnc.ldr (armReg d) (armReg n) off.toNat) := by simpa using hA 0 (by simp)
     exact n_ldr S hM hB a0 hd hd0 (armReg_lt hn hn0) hn8 (by omega) (by omega) (by omega) hw
   by_cases c2 : -256 ≤ off ∧ off < 0
   · have e : NTm.memW false (armReg d) (armReg n) off = [ArmEnc.ldur (armReg d) (armReg n) off] := by
-      unfold NTm.memW; rw [if_neg c1, if_pos c2]; simp
+      unfold NTm.memW; rw [ite_eq_right c1, ite_eq_left c2]; simp
     rw [e] at hA ⊢
     have a0 : A[h]? = some (ArmEnc.ldur (armReg d) (armReg n) off) := by simpa using hA 0 (by simp)
     exact n_ldur S hM hB a0 hd hd0 (armReg_lt hn hn0) hn8 (by omega) (by omega) ha hw
   · have e : NTm.memW false (armReg d) (armReg n) off =
         [ArmEnc.subi 16 (armReg n) (-off).toNat, ArmEnc.ldr (armReg d) 16 0] := by
-      unfold NTm.memW; rw [if_neg c1, if_neg c2]; simp
+      unfold NTm.memW; rw [ite_eq_right c1, ite_eq_right c2]; simp
     rw [e] at hA ⊢
     have a0 : A[h]? = some (ArmEnc.subi 16 (armReg n) (-off).toNat) := by simpa using hA 0 (by simp)
     have a1 : A[h + 1]? = some (ArmEnc.ldr (armReg d) 16 0) := by simpa using hA 1 (by simp)
@@ -69,18 +69,18 @@ theorem n_memSt (S : A64SemN M X W) {h t n a : Nat} {v : UInt64} {off : Int} (hM
   have hn8 := hM.x n (by omega) (mapped_lt hn)
   by_cases c1 : off % 8 = 0 ∧ 0 ≤ off ∧ off < 32768
   · have e : NTm.memW true t (armReg n) off = [ArmEnc.str t (armReg n) off.toNat] := by
-      unfold NTm.memW; rw [if_pos c1]; simp
+      unfold NTm.memW; rw [ite_eq_left c1]; simp
     rw [e] at hA ⊢
     have a0 : A[h]? = some (ArmEnc.str t (armReg n) off.toNat) := by simpa using hA 0 (by simp)
     exact n_str S hM hB a0 ht hv (armReg_lt hn hn0) hn8 (by omega) (by omega) (by omega) hw
   by_cases c2 : -256 ≤ off ∧ off < 0
   · have e : NTm.memW true t (armReg n) off = [ArmEnc.stur t (armReg n) off] := by
-      unfold NTm.memW; rw [if_neg c1, if_pos c2]; simp
+      unfold NTm.memW; rw [ite_eq_right c1, ite_eq_left c2]; simp
     rw [e] at hA ⊢
     have a0 : A[h]? = some (ArmEnc.stur t (armReg n) off) := by simpa using hA 0 (by simp)
     exact n_stur S hM hB a0 ht hv (armReg_lt hn hn0) hn8 (by omega) (by omega) ha hw
   · have e : NTm.memW true t (armReg n) off = [ArmEnc.subi 16 (armReg n) (-off).toNat, ArmEnc.str t 16 0] := by
-      unfold NTm.memW; rw [if_neg c1, if_neg c2]; simp
+      unfold NTm.memW; rw [ite_eq_right c1, ite_eq_right c2]; simp
     rw [e] at hA ⊢
     have a0 : A[h]? = some (ArmEnc.subi 16 (armReg n) (-off).toNat) := by simpa using hA 0 (by simp)
     have a1 : A[h + 1]? = some (ArmEnc.str t 16 0) := by simpa using hA 1 (by simp)

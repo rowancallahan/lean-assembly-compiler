@@ -91,7 +91,7 @@ theorem mid_of_rel {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProb
     pm := h.inv }
 
 theorem rel_of_mid {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St}
-    (hl : (armTarget M X W).lay K C) (h : Mid X W K C s0 p 0 s) : (armTarget M X W).Rel K C s0 p s :=
+    (h : Mid X W K C s0 p 0 s) : (armTarget M X W).Rel K C s0 p s :=
   ⟨h.cfg, by show (M.observe s).programCounter = _; rw [h.pc]; simp only [JTarget.addr, armTarget]; congr 1, h.code, h.x0, h.bb, h.ww, h.x, h.keep, h.w, h.bw, h.fr,
     h.pm⟩
 
@@ -136,9 +136,9 @@ theorem mid_scr {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.S
     (by rw [o]; rfl) (fun j h0 h32 => ?_) (fun r' _ hr => ?_) hM.x0 rfl rfl rfl)
   · rw [o]; simp only [setReg]
     have := @armReg_ne_scr j
-    rw [if_neg (by omega)]; exact hM.x j h0 h32
+    rw [ite_eq_right (by omega)]; exact hM.x j h0 h32
   · rw [o]; simp only [setReg]
-    rw [if_neg (by intro e; subst e; simp [armScratch] at hr; omega)]
+    rw [ite_eq_right (by intro e; subst e; simp [armScratch] at hr; omega)]
 
 /-- a write of a J register `rd` (≠ x0, mapped) with J's new value, falling through -/
 theorem mid_set {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St} {k : Nat}
@@ -151,11 +151,11 @@ theorem mid_set {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.S
   · rw [o]; simp only [setReg]
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, h0, CallProbe.upd]
-    · rw [if_neg (fun q => e (armReg_inj hrd h32 q)), hM.x j hj0 h32]
+    · rw [ite_eq_right (fun q => e (armReg_inj hrd h32 q)), hM.x j hj0 h32]
       simp [CallProbe.wr, h0, CallProbe.upd, e]
   · rw [o]; simp only [setReg]
     have hlt : rd < 32 := by rcases mapped_iff.1 hrd with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> omega
-    rw [if_neg (fun q => hr rd (by omega) hlt q.symm)]
+    rw [ite_eq_right (fun q => hr rd (by omega) hlt q.symm)]
   · simp [CallProbe.wr, h0, CallProbe.upd, hM.x0]; omega
   · exact CallProbe.wr_b _ _ _
   · exact CallProbe.wr_w _ _ _
@@ -284,11 +284,11 @@ theorem blk_jal1 (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
   · rw [o2]; dsimp only
     by_cases e : j = 1
     · subst e
-      rw [if_pos (show armReg 1 = 30 from rfl), hpc1, ofNat_add4, CallProbe.wr, if_neg (by decide)]; dsimp only
+      rw [ite_eq_left (show armReg 1 = 30 from rfl), hpc1, ofNat_add4, CallProbe.wr, ite_eq_right (by decide)]; dsimp only
       rw [CallProbe.upd_same, hw16, M1.bb]; congr 1
-    · rw [if_neg (show ¬ armReg j = 30 from fun q => e (armReg_inj (r := 1) rfl h32 q)), M1.x j h0 h32]
+    · rw [ite_eq_right (show ¬ armReg j = 30 from fun q => e (armReg_inj (r := 1) rfl h32 q)), M1.x j h0 h32]
       simp [CallProbe.wr, CallProbe.upd, e]
-  · rw [o2]; dsimp only; rw [if_neg (fun q => hr 1 (by decide) (by decide) q.symm)]
+  · rw [o2]; dsimp only; rw [ite_eq_right (fun q => hr 1 (by decide) (by decide) q.symm)]
   · simpa [CallProbe.wr, CallProbe.upd] using M1.x0
   · exact CallProbe.wr_b _ _ _
   · exact CallProbe.wr_w _ _ _
@@ -343,19 +343,19 @@ theorem cmp_tail (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
   obtain ⟨s2, r2, c2, o2, kp2⟩ := g
   have hpcA := hM.pc
   have hx : ∀ j, 0 < j → j < 32 → (M.observe s2).register (armReg j) = st.x j := fun j h0 h32 => by
-    rw [o2]; dsimp only; rw [if_neg (by have := @armReg_ne_scr j; omega)]; exact hM.x j h0 h32
+    rw [o2]; dsimp only; rw [ite_eq_right (by have := @armReg_ne_scr j; omega)]; exact hM.x j h0 h32
   have hkeep : ∀ r, (∀ j, 0 < j → j < 32 → armReg j ≠ r) → r ∉ armScratch →
       (M.observe s2).register r = (M.observe s).register r := fun r _ hr => by
-    rw [o2]; dsimp only; rw [if_neg (by intro e; subst e; simp [armScratch] at hr)]
+    rw [o2]; dsimp only; rw [ite_eq_right (by intro e; subst e; simp [armScratch] at hr)]
   by_cases hcond : condV c (st.x a) (st.x b) = true
-  · rw [if_pos hcond]
+  · rw [ite_eq_left hcond]
     refine ⟨s2, r2, mid_regs hM c2 kp2 ?_ (by rw [o2]) hx hkeep hM.x0 rfl rfl rfl⟩
     rw [o2]; dsimp only
-    rw [if_pos hcond, hpcA, ofNat_add4, ofNat_addInt _ _ (by omega) (by omega)]; congr 1; omega
-  · rw [if_neg hcond]
+    rw [ite_eq_left hcond, hpcA, ofNat_add4, ofNat_addInt _ _ (by omega) (by omega)]; congr 1; omega
+  · rw [ite_eq_right hcond]
     have M2 : Mid X W K C s0 (pc, st) (k + 2) s2 := by
       refine mid_regs hM c2 kp2 ?_ (by rw [o2]) hx hkeep hM.x0 rfl rfl rfl
-      rw [o2]; dsimp only; rw [if_neg hcond, hpcA]; apply UInt64.toNat_inj.1; simp; omega
+      rw [o2]; dsimp only; rw [ite_eq_right hcond, hpcA]; apply UInt64.toNat_inj.1; simp; omega
     obtain ⟨s3, r3, M3⟩ := run_pads S hC hB hpcl (4 - (k + 2)) (k + 2) s2 (by omega) M2 hpad
     exact ⟨s3, Runs.trans r2 r3, M3⟩
 
@@ -369,7 +369,7 @@ theorem blk_cmp (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
       Mid X W K C s0 (if condV c (st.x a) (st.x b) = true then ((pc : Int) + o).toNat else pc + 1, st) 0 s' := by
   unfold compBr at hblk
   by_cases hz : a = 0 ∨ b = 0
-  · rw [if_pos hz] at hblk
+  · rw [ite_eq_left hz] at hblk
     have w0 := word_pc hM hC hB hpcl (by decide) (w := movz 17 0) (by rw [hblk]; rfl)
     obtain ⟨s1, r1, M1, o1⟩ := mid_scr hM (Or.inr rfl) (S.movz s 17 0 hM.cfg (mid_pcok hM hB hpcl (by omega)) (mid_fx hM hB hpcl (by omega)) (by decide) (by decide) w0)
     have r17 : (M.observe s1).register 17 = 0 := by rw [o1]; simp [setReg]
@@ -378,7 +378,7 @@ theorem blk_cmp (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
       (fun i h1 h2 => by rw [show i = 3 by omega, hblk]; rfl)
       (opR_val M1 ha (fun _ => r17)) (opR_val M1 hb (fun _ => r17)) h1 h2 h3 h4
     exact ⟨s2, Runs.trans r1 r2, M2⟩
-  · rw [if_neg hz] at hblk
+  · rw [ite_eq_right hz] at hblk
     have a0 : a ≠ 0 := fun e => hz (Or.inl e)
     have b0 : b ≠ 0 := fun e => hz (Or.inr e)
     exact cmp_tail S hM (Nat.zero_le _) hC hB hpcl hc (armReg_lt ha a0) (armReg_lt hb b0)
@@ -398,16 +398,16 @@ theorem blk_cbz (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
   rw [hM.x a (by omega) (mapped_lt ha)] at o1
   have hpcA := hM.pc
   by_cases hz : st.x a = 0
-  · rw [if_pos hz]
+  · rw [ite_eq_left hz]
     refine ⟨s1, r1, mid_regs hM c1 kp1 ?_ (by rw [o1]; rfl) (fun j h0 h32 => by rw [o1]; exact hM.x j h0 h32)
       (fun r _ _ => by rw [o1]; rfl) hM.x0 rfl rfl rfl⟩
-    rw [o1]; simp only [jumpTo, if_pos hz]
+    rw [o1]; simp only [jumpTo, ite_eq_left hz]
     rw [hpcA, ofNat_addInt _ _ (by omega) (by omega)]; congr 1; omega
-  · rw [if_neg hz]
+  · rw [ite_eq_right hz]
     have M1 : Mid X W K C s0 (pc, st) 1 s1 := by
       refine mid_regs hM c1 kp1 ?_ (by rw [o1]; rfl) (fun j h0 h32 => by rw [o1]; exact hM.x j h0 h32)
         (fun r _ _ => by rw [o1]; rfl) hM.x0 rfl rfl rfl
-      rw [o1]; simp only [jumpTo, if_neg hz]; rw [hpcA, ofNat_add4]
+      rw [o1]; simp only [jumpTo, ite_eq_right hz]; rw [hpcA, ofNat_add4]
     obtain ⟨s2, r2, M2⟩ := run_pads S hC hB hpcl 3 1 s1 (by decide) M1
       (fun i h1 h2 => by rcases (by omega : i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl <;> rw [hblk] <;> rfl)
     exact ⟨s2, Runs.trans r1 r2, M2⟩
@@ -579,7 +579,7 @@ theorem blk_div (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
   · have M3 : Mid X W K C s0 (pc, st) 3 s1 := by
       refine mid_regs hM c1 kp1 ?_ (by rw [o1]; rfl) (fun j h0 h32 => by rw [o1]; exact hM.x j h0 h32)
         (fun r _ _ => by rw [o1]; rfl) hM.x0 rfl rfl rfl
-      rw [o1]; simp only [jumpTo, if_pos hz]
+      rw [o1]; simp only [jumpTo, ite_eq_left hz]
       rw [hpcA, ofNat_addInt _ _ (by omega) (by omega)]; congr 1
     have w3 := word_pc M3 hC hB hpcl (by decide) (w := subi (armReg rd) (armReg b) 1) (by rw [hbk]; rfl)
     have g := S.subi s1 (armReg rd) (armReg b) 1 M3.cfg (mid_pcok M3 hB hpcl (by omega)) (mid_fx M3 hB hpcl (by omega))
@@ -591,7 +591,7 @@ theorem blk_div (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
   · have M1 : Mid X W K C s0 (pc, st) 1 s1 := by
       refine mid_regs hM c1 kp1 ?_ (by rw [o1]; rfl) (fun j h0 h32 => by rw [o1]; exact hM.x j h0 h32)
         (fun r _ _ => by rw [o1]; rfl) hM.x0 rfl rfl rfl
-      rw [o1]; simp only [jumpTo, if_neg hz]; rw [hpcA, ofNat_add4]
+      rw [o1]; simp only [jumpTo, ite_eq_right hz]; rw [hpcA, ofNat_add4]
     have w1 := word_pc M1 hC hB hpcl (by decide) (w := rr (aluC 9) (armReg rd) (armReg a) (armReg b)) (by rw [hbk]; rfl)
     have g := S.alu s1 9 _ _ _ M1.cfg (mid_pcok M1 hB hpcl (by omega)) (mid_fx M1 hB hpcl (by omega)) (by decide)
       (by decide) (armReg_lt hrd hd) (armReg_lt ha a0) (armReg_lt hb b0) w1
@@ -740,17 +740,17 @@ theorem ObsMem.store8 {K : LayW} {n : Nat} {o : MachineState} {st : CallProbe.St
     simp only [JT.store8]
     rw [toNat_ofNat_lt (by omega)]
     by_cases e : c' = a
-    · subst e; rw [if_pos (by omega)]; simp [CallProbe.upd]
-    · rw [if_neg (by omega)]; rw [hM.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
+    · subst e; rw [ite_eq_left (by omega)]; simp [CallProbe.upd]
+    · rw [ite_eq_right (by omega)]; rw [hM.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
   · intro x hx
     have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
     simp only [JT.store8]; rw [toNat_ofNat_lt hx64]
     by_cases e : a ≤ x ∧ x < a + 8
-    · rw [if_pos e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
-    · rw [if_neg e, hM.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
+    · rw [ite_eq_left e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
+    · rw [ite_eq_right e, hM.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
   · intro x hx h1 h2
     simp only [JT.store8]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => h1 (by unfold wok; omega))]; exact hM.fr x hx h1 h2
+    rw [ite_eq_right (fun e => h1 (by unfold wok; omega))]; exact hM.fr x hx h1 h2
 
 /-- a byte store of `v`'s low byte to the `sok` byte `a`: J's memory becomes `sbm st.m a v` -/
 theorem ObsMem.store1 {K : LayW} {n : Nat} {o : MachineState} {st : CallProbe.St} (hM : ObsMem K o st)
@@ -767,18 +767,18 @@ theorem ObsMem.store1 {K : LayW} {n : Nat} {o : MachineState} {st : CallProbe.St
     simp only [JT.store1]
     rw [toNat_ofNat_lt (by omega), hM.w c' (by unfold wok; omega) k' hk', cbyte_sbm _ _ _ _ _ hc8 hk']
     by_cases e : c' + k' = a
-    · rw [if_pos e, if_pos e]
-    · rw [if_neg e, if_neg e]
+    · rw [ite_eq_left e, ite_eq_left e]
+    · rw [ite_eq_right e, ite_eq_right e]
   · intro x hx
     have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
     simp only [JT.store1]; rw [toNat_ofNat_lt hx64, hM.bw x hx]
     rw [cbyte_sbm _ _ _ _ _ (by omega) (Nat.mod_lt _ (by decide)), show x - x % 8 + x % 8 = x by omega]
     by_cases e : x = a
-    · rw [if_pos e, if_pos e]
-    · rw [if_neg e, if_neg e]
+    · rw [ite_eq_left e, ite_eq_left e]
+    · rw [ite_eq_right e, ite_eq_right e]
   · intro x hx h1 h2
     simp only [JT.store1]; rw [toNat_ofNat_lt hx]
-    rw [if_neg (fun e => by subst e; unfold sok at ha; exact ha.elim h1 h2)]; exact hM.fr x hx h1 h2
+    rw [ite_eq_right (fun e => by subst e; unfold sok at ha; exact ha.elim h1 h2)]; exact hM.fr x hx h1 h2
 
 /-- `ObsMem.store8` with the registers (a store writes none) -/
 theorem ObsRel.store8 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o : MachineState} {st : CallProbe.St}
@@ -795,7 +795,7 @@ theorem ObsRel.store1 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {
 /-- an 8-byte store to the work cell `a` with J's new value -/
 theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}
     (hM : Mid X W K C s0 (pc, st) k s) (hL : JTarget.LayOK M (16 * C.length) K) (hR : M.ramEnd ≤ 2 ^ 32)
-    (hpcl : pc < C.length) (hk : k < 4) {a : Nat} (ha : wok K a) {v : UInt64}
+    (hpcl : pc < C.length) {a : Nat} (ha : wok K a) {v : UInt64}
     (hg : GoesK M X W s (store8 (M.observe s) a v)) :
     ∃ s', Runs M s s' ∧ Mid X W K C s0 (pc, { st with m := CallProbe.upd st.m a v }) (k + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
@@ -815,13 +815,13 @@ theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : C
   rw [o]; simp only [store8]
   rw [blk_len] at hk'
   have hq : K.base + 4 * 4 * i + 4 * k' + b < 2 ^ 64 := by omega
-  rw [toNat_ofNat_lt hq, if_neg (by omega)]
+  rw [toNat_ofNat_lt hq, ite_eq_right (by omega)]
   exact hM.code i h k' (by rw [blk_len]; exact hk') b hb
 
 /-- a byte store to a `sok` byte `a` (a work cell's byte or an output byte) with J's new memory -/
 theorem mid_store1 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}
     (hM : Mid X W K C s0 (pc, st) k s) (hL : JTarget.LayOK M (16 * C.length) K) (hR : M.ramEnd ≤ 2 ^ 32)
-    (hpcl : pc < C.length) (hk : k < 4) {a : Nat} (ha : sok K a) {v : UInt64}
+    (hpcl : pc < C.length) {a : Nat} (ha : sok K a) {v : UInt64}
     (hg : GoesK M X W s (store1 (M.observe s) a v)) :
     ∃ s', Runs M s s' ∧ Mid X W K C s0 (pc, { st with m := CallProbe.sbm st.m a v }) (k + 1) s' := by
   obtain ⟨s', r, c, o, kp⟩ := hg
@@ -843,7 +843,7 @@ theorem mid_store1 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : C
   rw [o]; simp only [store1]
   rw [blk_len] at hk'
   have hq : K.base + 4 * 4 * i + 4 * k' + b < 2 ^ 64 := by omega
-  rw [toNat_ofNat_lt hq, if_neg (by omega)]
+  rw [toNat_ofNat_lt hq, ite_eq_right (by omega)]
   exact hM.code i h k' (by rw [blk_len]; exact hk') b hb
 
 /-- `add/sub x16, xs, #|f|`: x16 := the effective address (no wrap: J's address is ≥ 0) -/
@@ -863,14 +863,14 @@ theorem addr_x16 (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
     have w := word_pc hM hC hB hpcl hk hw
     obtain ⟨s1, r1, M1, o1⟩ := mid_scr hM (Or.inl rfl) (S.subi s 16 _ _ hM.cfg (mid_pcok hM hB hpcl (by omega)) (mid_fx hM hB hpcl (by omega)) (by decide) hsl (by omega) w)
     refine ⟨s1, r1, M1, ?_, by rw [o1]; simp [setReg]⟩
-    rw [o1]; simp only [setReg, if_true]; rw [xr]
+    rw [o1]; simp only [setReg, ite_true]; rw [xr]
     apply UInt64.toNat_inj.1
     rw [UInt64.toNat_sub]; simp [CallProbe.ea]; omega
   · rename_i hn
     have w := word_pc hM hC hB hpcl hk hw
     obtain ⟨s1, r1, M1, o1⟩ := mid_scr hM (Or.inl rfl) (S.addi s 16 _ _ hM.cfg (mid_pcok hM hB hpcl (by omega)) (mid_fx hM hB hpcl (by omega)) (by decide) hsl (by omega) w)
     refine ⟨s1, r1, M1, ?_, by rw [o1]; simp [setReg]⟩
-    rw [o1]; simp only [setReg, if_true]; rw [xr]
+    rw [o1]; simp only [setReg, ite_true]; rw [xr]
     apply UInt64.toNat_inj.1
     simp [CallProbe.ea, UInt64.toNat_add]; omega
 
@@ -1003,14 +1003,14 @@ theorem blk_sd (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc :
     have g := S.str s1 _ n f M1.cfg (mid_pcok M1 hB hpcl (by omega)) (mid_fx M1 hB hpcl (by omega)) (opR_lt hr2) hn hf8 hf (by omega) (by omega) (by omega) (by omega)
       (fun k' hk' => by rw [hea]; exact W_wok M1 hwk hk') w
     rw [hea, hv] at g
-    obtain ⟨s2, r2', M2⟩ := mid_store8 M1 hL hR hpcl hk hwk g
+    obtain ⟨s2, r2', M2⟩ := mid_store8 M1 hL hR hpcl hwk g
     obtain ⟨s3, r3, M3⟩ := run_pads S hC hB hpcl (4 - (k + 1)) (k + 1) s2 (by omega) M2 e2
     exact ⟨s3, Runs.trans r2' r3, M3⟩
   have xr := hM.x r1 (by omega) (mapped_lt hr1)
   by_cases e : r2 = 0
   · subst e
     have w0 := word_pc hM hC hB hpcl (by decide) (w := movz 17 0) (by
-      simp only [blockJ, body, zpre, if_true, pad4]; split <;> rfl)
+      simp only [blockJ, body, zpre, ite_true, pad4]; split <;> rfl)
     obtain ⟨s1, rr1, M1, o1⟩ := mid_scr hM (Or.inr rfl) (S.movz s 17 0 hM.cfg (mid_pcok hM hB hpcl (by omega)) (mid_fx hM hB hpcl (by omega)) (by decide) (by decide) w0)
     have z1 : (M.observe s1).register 17 = 0 := by rw [o1]; simp [setReg]
     by_cases d : off % 8 = 0 ∧ 0 ≤ off ∧ off < 32768
@@ -1066,14 +1066,14 @@ theorem blk_sb (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc :
     have g := S.strb s1 _ n f M1.cfg (mid_pcok M1 hB hpcl (by omega)) (mid_fx M1 hB hpcl (by omega)) (opR_lt hr2) hn hf (by omega) (by omega) (by omega)
       (by rw [hea]; exact W_sok M1 hwk) w
     rw [hea, hv] at g
-    obtain ⟨s2, r2', M2⟩ := mid_store1 M1 hL hR hpcl hk hwk g
+    obtain ⟨s2, r2', M2⟩ := mid_store1 M1 hL hR hpcl hwk g
     obtain ⟨s3, r3, M3⟩ := run_pads S hC hB hpcl (4 - (k + 1)) (k + 1) s2 (by omega) M2 e2
     exact ⟨s3, Runs.trans r2' r3, M3⟩
   have xr := hM.x r1 (by omega) (mapped_lt hr1)
   by_cases e : r2 = 0
   · subst e
     have w0 := word_pc hM hC hB hpcl (by decide) (w := movz 17 0) (by
-      simp only [blockJ, body, zpre, if_true, pad4]; split <;> rfl)
+      simp only [blockJ, body, zpre, ite_true, pad4]; split <;> rfl)
     obtain ⟨s1, rr1, M1, o1⟩ := mid_scr hM (Or.inr rfl) (S.movz s 17 0 hM.cfg (mid_pcok hM hB hpcl (by omega)) (mid_fx hM hB hpcl (by omega)) (by decide) (by decide) w0)
     have z1 : (M.observe s1).register 17 = 0 := by rw [o1]; simp [setReg]
     by_cases d : 0 ≤ off ∧ off < 4096
@@ -1129,7 +1129,7 @@ theorem arm_at (S : A64Sem M X W) {j : J}
   intro K C s0 pc st s b hl hR hc hS hs
   have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega
   obtain ⟨s', r, m⟩ := h (mid_of_rel hl hR) hc hB (List.getElem?_eq_some_iff.1 hc).1 hl.1 (progOK_at hl.2 hc) hS hs
-  exact ⟨s', r, rel_of_mid hl m⟩
+  exact ⟨s', r, rel_of_mid m⟩
 
 set_option hygiene false in
 /-- `jcase`, and `hok : armOK … j = true` reduced to `j`'s clause -/
@@ -1228,7 +1228,7 @@ theorem armSteps (S : A64Sem M X W) : (armTarget M X W).StepLaws where
     obtain ⟨⟨⟨⟨⟨ha, hb⟩, h3⟩, h4⟩, h1⟩, h2⟩ := hok
     by_cases ea : a = 0 <;> by_cases eb : b = 0
     · subst ea; subst eb
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       exact blk_b S hM hc (by simp [blockJ, body, pad4]) hB hpcl (by omega) (by omega) h3 h4
     · subst ea
       obtain ⟨s', r, m⟩ := blk_cbz S hM hc hB hpcl (a := b) (o := o) hb eb (by simp [blockJ, body, pad4, eb]) h1 h2 h3 h4
@@ -1286,7 +1286,7 @@ theorem armLaws (S : A64Sem M X W) : (armTarget M X W).Laws where
     have hok := progOK_at hl.2 hC
     simp only [armOK, imm12, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨s', r, m⟩ := blk_addi S (mid_of_rel hl hR) hC hB hpcl hok.1.2 hok.1.1 h3 h4
-    exact ⟨s', r, rel_of_mid hl m⟩
+    exact ⟨s', r, rel_of_mid m⟩
   ret_ok := by
     intro K C s0 pc st s hl hR hC h4
     have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega

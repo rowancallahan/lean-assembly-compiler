@@ -154,6 +154,7 @@ variable {pins : List NatOpPinSet} {ds : Array Declaration}
   {Γ : List Expr} {φ : LevelParam → Nat} {ρ : BVarIdx → V} (hΓ : GammaOk M φ ρ Γ)
 include acc hP hnat htab heqs hthms hΓ
 
+omit acc hthms in
 theorem argsC_sound : ∀ {Ts as : List Expr}, ArgsC tab eqs Γ Ts as → (∀ T ∈ Ts, sc 0 T = true) →
     ∃ xs, DenL M φ ρ as xs ∧ MemL M φ Ts xs
   | _, _, .nil, _ => ⟨[], .nil, .nil⟩
@@ -196,10 +197,10 @@ theorem conv_sound : ∀ {a b T : Expr}, Conv tab eqs thms Γ a b T →
     exact ⟨X, A, d1, EngineLam.beta_den hb h0 d2 dT da hma, dA, hm⟩
   | _, _, _, .inst (t := t) (as := as) hmem hargs => by
     obtain ⟨hrec, k, hok⟩ := hthms t hmem
-    simp only [Thm.ok, Bool.and_eq_true, beq_iff_eq] at hok
+    simp only [Thm.ok, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨⟨⟨⟨hTs, hS⟩, hl⟩, hr⟩, tS⟩, tl⟩, tr⟩ := hok
     have hTs' : ∀ T ∈ t.Ts, sc 0 T = true := List.all_eq_true.mp hTs
-    obtain ⟨xs, hd, hmL⟩ := argsC_sound acc hP hnat htab heqs hthms hΓ hargs hTs'
+    obtain ⟨xs, hd, hmL⟩ := argsC_sound hP hnat htab heqs hΓ hargs hTs'
     have hΓ' := hmL.gamma (ρ := ρ)
     have tyS := tyOk_sound tS
     have tyl := tyOk_sound tl

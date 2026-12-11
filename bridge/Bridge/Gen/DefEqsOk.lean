@@ -233,8 +233,7 @@ theorem defEq_succ_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name
   · have hlen : (Sh.nt :: rest).length - 1 = rest.length := by simp
     refine sc_substB (m := (Sh.nt :: rest).length) ?_ (by simpa [loopSub, hlen] using hsc)
     intro a ha
-    simp only [loopSub, hlen, List.mem_cons, List.mem_append, List.mem_map, List.mem_range,
-      List.mem_singleton] at ha
+    simp only [loopSub, hlen, List.mem_cons, List.mem_append, List.mem_map, List.mem_range] at ha
     rcases ha with rfl | ⟨j, hj, rfl⟩ | rfl | h
     · simp [sc]
     · simp only [sc, decide_eq_true_eq]; simp; omega

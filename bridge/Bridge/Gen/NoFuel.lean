@@ -135,7 +135,7 @@ theorem uses_eq_mentions : ∀ (x : X) (k : Nat), X.uses k x = mentions k x
   | .nat _, _ => rfl
 
 theorem noPi_inst : ∀ (y : X) (k : Nat), noPi y = true → noPi (X.inst (.bv 0) k y) = true
-  | .bv i, k, _ => by simp [X.inst, X.lift, noPi]; split <;> simp [noPi]
+  | .bv i, k, _ => by simp [X.inst, X.lift]; split <;> simp [noPi]
   | .app f a, k, h => by
     simp only [noPi, Bool.and_eq_true] at h
     simp [X.inst, noPi, noPi_inst f k h.1, noPi_inst a k h.2]
@@ -207,7 +207,7 @@ theorem OK_iteX (j : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X}
   have hu : OK j U := ⟨rfl, rfl⟩
   have hN : OK j (X.c "Nat" []) := ⟨rfl, rfl⟩
   cases n <;> simp only [iteX] <;> split <;>
-    simp [beqInstU, OK_apps_iff, OK_c, ha, hb, ht, he, hda, hdb, hr, hu, hN, OK_app]
+    simp [beqInstU, OK_apps_iff, OK_c, ha, hb, ht, he, hda, hdb, hr, hu, hN]
 
 /-! ## binder kinds -/
 
@@ -383,7 +383,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     · exact hb
   call := by
     intro bs exp i as d xs _ _ _ na j hg
-    exact OK_apps (OK_c _ _ _) (na j (GD_mono hg (by simp [ncs, ncsL])))
+    exact OK_apps (OK_c _ _ _) (na j (GD_mono hg (by simp [ncs])))
   self := by
     -- G5 self-call: emits the nearest fuel binder, which is not `j` since `ncalls` excludes the self-call when no CONTINUE
     intro bs exp i a0 rest d fi b xs h1 hnm _ _ hfi _ _ _ na j hg
@@ -405,7 +405,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     intro bs exp e fi p x xs _ _ hfi _ _ _ hm ne j hg
     have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
       rcases hg.2 with h' | h'
-      · simp [ncs, ncsL] at h'
+      · simp [ncs] at h'
       · exact h'
     have hg' : GD j bs (ncs cx e) := ⟨hg.1, Or.inr hsh⟩
     have hxe := ne j hg'
@@ -416,13 +416,13 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     · exact OK_bv (findB_ne hsh hfi)
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
       by_cases hqi : (q == .inp) = true
-      · rw [if_pos hqi] at hq; exact inpX_OK hq hg'
-      · rw [if_neg hqi] at hq; cases hq; exact hxe
+      · rw [ite_eq_left hqi] at hq; exact inpX_OK hq hg'
+      · rw [ite_eq_right hqi] at hq; cases hq; exact hxe
   contp := by
     intro bs exp cs fi xs _ _ hfi _ _ na j hg
     have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
       rcases hg.2 with h' | h'
-      · simp [ncs, ncsL] at h'
+      · simp [ncs] at h'
       · exact h'
     have hg' : GD j bs (ncs cx (.pair cs)) := ⟨hg.1, Or.inr hsh⟩
     have := na j (by simpa [ncs, ncsL] using hg')
@@ -435,8 +435,8 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
   anil := fun _ ps xs h _ hg => inps_OK hg ps xs h
   acons := by
     intro bs ps a as n p ps' ix x rest _ hix _ _ na nas j hg y hy
-    have hg1 : GD j bs (ncs cx a) := GD_mono hg (by simp [ncs, ncsL]; intro h _; exact h)
-    have hg2 : GD j bs (ncsL cx as) := GD_mono hg (by simp [ncs, ncsL])
+    have hg1 : GD j bs (ncs cx a) := GD_mono hg (by simp [ncsL]; intro h _; exact h)
+    have hg2 : GD j bs (ncsL cx as) := GD_mono hg (by simp [ncsL])
     simp only [List.mem_append, List.mem_replicate, List.mem_cons] at hy
     rcases hy with ⟨hn, rfl⟩ | rfl | hy
     · exact inpX_OK (hix hn) hg

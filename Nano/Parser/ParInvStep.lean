@@ -150,7 +150,7 @@ theorem v1_eff (h : Buf) (c a b : UInt64) (hg : (bget h 5).toNat < 4096) (hl : 1
   have hv : h' = bset (bset (bset (bset h (d1 + 3 * g.toUInt64) c) (d1 + 3 * g.toUInt64 + 1) a) (d1 + 3 * g.toUInt64 + 2) b) 5
       (g.toUInt64 + 1) := by
     show v1 h c a b = _
-    unfold v1; simp only [g1, if_true]; rw [eg]
+    unfold v1; simp only [g1, ite_true]; rw [eg]
     congr 1
     · rw [bget_bset' _ _ _ _ (by rw [c2, u5]; omega), bget_bset' _ _ _ _ (by rw [c1, u5]; omega), bget_bset' _ _ _ _ (by rw [c0, u5]; omega), eg]
   refine ⟨by rw [hv]; simp [length_bset], ?_, ?_, ?_⟩
@@ -167,7 +167,7 @@ theorem v1_eff (h : Buf) (c a b : UInt64) (hg : (bget h 5).toNat < 4096) (hl : 1
     rw [hv, bget_bset' _ _ _ _ (by rw [u5]; omega), bget_bset' _ _ _ _ (by rw [c2]; omega), bget_bset' _ _ _ _ (by rw [c1]; omega),
       bget_bset' _ _ _ _ (by rw [c0]; omega)]
 
-theorem taskAt_frame {h h' : Buf} (i : Nat) (hi : i < 4096)
+theorem taskAt_frame {h h' : Buf} (i : Nat)
     (e : ∀ k : UInt64, k.toNat < 3 → bget h' (d1 + 3 * i.toUInt64 + k) = bget h (d1 + 3 * i.toUInt64 + k)) : taskAt h' i = taskAt h i := by
   have e0 := e 0 (by decide); have e1 := e 1 (by decide); have e2 := e 2 (by decide)
   simp only [UInt64.add_zero] at e0
@@ -181,7 +181,7 @@ theorem tasks_frameN {h h' : Buf} {arena : List RN} {fs : List Frame} (r : Tasks
   obtain ⟨r5, rl, rk⟩ := r
   refine ⟨by rw [e5]; exact r5, rl, fun k hk => ?_⟩
   have tk : taskAt h' (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-    taskAt_frame _ (by omega) (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
+    taskAt_frame _ (fun c hc => er _ (by rw [taskCell _ (by omega) c hc]; omega) (by rw [taskCell _ (by omega) c hc]; omega))
   simp only [tk]
   exact ⟨(rk k hk).1, frameArgs_frameN et hn es ea har _ _ _ (rk k hk).2⟩
 
@@ -214,13 +214,13 @@ theorem tasks_push {h : Buf} {arena : List RN} {fs : List Frame} (f : Frame) (a 
     simp only [List.length_cons, List.getElem_cons_succ] at hk ⊢
     rw [show fs.length + 1 - 1 - (k + 1) = fs.length - 1 - k by omega]
     have tk : taskAt (v1 h f.code.toUInt64 a b) (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-      taskAt_frame _ (by omega) (fun c hc => U _ (by rw [taskCell _ (by omega) c hc]; omega)
+      taskAt_frame _ (fun c hc => U _ (by rw [taskCell _ (by omega) c hc]; omega)
         (Or.inl (by rw [taskCell _ (by omega) c hc, r5]; omega)))
     rw [tk]
     exact ⟨(rk k (by omega)).1, frameArgs_frame et hn es ea har _ _ _ (rk k (by omega)).2⟩
 
 /-- **pop**: a running machine with `Rep` on `f :: fs` steps into the handler of `f` with the decoded arguments -/
-theorem step_top {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (r : TasksRep h st.arena (f :: fs)) (hl : 12352 ≤ h.length)
+theorem step_top {h : Buf} {st : St} {f : Frame} {fs : List Frame} (r : TasksRep h st.arena (f :: fs)) (hl : 12352 ≤ h.length)
     (hn : (bget h 7).toNat < 2 ^ 32) (har : st.arena.length ≤ 16384) :
     let t := taskAt h fs.length
     step h = v96 (bset h 5 fs.length.toUInt64) f.code.toUInt64 t.a t.b ∧ FrameArgs h st.arena f t.a t.b ∧
@@ -241,7 +241,7 @@ theorem step_top {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (r : Tasks
   · have u5 : (5 : UInt64).toNat = 5 := rfl
     refine ⟨by rw [bget_bset_eq _ _ _ _ rfl (by rw [u5]; omega)]; simp; omega, by omega, fun k hk => ?_⟩
     have tk : taskAt (bset h 5 fs.length.toUInt64) (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-      taskAt_frame _ (by omega) (fun c hc => bget_bset' _ _ _ _ (by rw [taskCell _ (by omega) c hc, u5]; omega))
+      taskAt_frame _ (fun c hc => bget_bset' _ _ _ _ (by rw [taskCell _ (by omega) c hc, u5]; omega))
     have := rk (k + 1) (by simp; omega)
     simp only [List.length_cons, List.getElem_cons_succ, show fs.length + 1 - 1 - (k + 1) = fs.length - 1 - k by omega] at this
     rw [tk]
@@ -328,10 +328,10 @@ theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
       exact ⟨l, r, by rw [c0]; exact a.frame es, by rw [c 1 (by decide)]; exact b.frame es, by rw [c 2 (by decide)]; exact w⟩)⟩, hH'⟩
   cases b with
   | true =>
-    simp only [if_true] at rc ⊢
+    simp only [ite_true] at rc ⊢
     have hl := rc.2
     exact ⟨⟨row_frameN hl rc.1.1 er et hn es, by rw [c5 _ hl, e27]; exact rc.1.2⟩, hl⟩
-  | false => simp only [Bool.false_eq_true, if_false] at rc ⊢; exact fun hl => rowZero_frame hl (rc hl) er
+  | false => simp only [Bool.false_eq_true, ite_false] at rc ⊢; exact fun hl => rowZero_frame hl (rc hl) er
 
 theorem defs_frame {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 : bget h' 12 = bget h 12) (e27 : bget h' 27 = bget h 27)
     (e26 : bget h' 26 = bget h 26)
@@ -392,7 +392,7 @@ theorem tokensAt_frame {h h' ts : Buf} (r : TokensAt h ts) (et : TokAgree h h') 
   tokensAt_frameN r et.n hts
 
 /-! ## Rep when only the task stack changed -/
-theorem rep_tasks {h h' ts : Buf} {st : St} {fs fs' : List Frame} (r : Rep h ts st fs) (hl : h'.length = h.length)
+theorem rep_tasks {h h' ts : Buf} {st : St} {fs fs' : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hT : TasksRep h' st.arena fs') (hd : inDefF fs' = inDefF fs) : Rep h' ts st fs' := by
   obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, _⟩ := r
@@ -431,7 +431,7 @@ theorem v1_ok (h : Buf) (c a b : UInt64) (hs : bget (v1 h c a b) 0 ≠ 0) : (bge
   exfalso
   have hc := hc0
   have : ¬ bget h 5 < d12 := fun x => hc (by have := UInt64.lt_iff_toNat_lt.mp x; exact this)
-  apply hs; unfold v1; simp only [this, if_false]; rw [bget_bset]; split <;> simp_all [bget, List.getD]
+  apply hs; unfold v1; simp only [this, ite_false]; rw [bget_bset]; split <;> simp_all [bget, List.getD]
 
 /-! ## tokens at the cursor -/
 /-- a keyword cell (not 0 / 5 / 14) at the cursor is the spec token `.k t` -/
@@ -445,7 +445,7 @@ theorem tok_kw {h ts : Buf} {p t : UInt64} {toks : List Tok} (r : TokAt h p toks
   | id _ a _ => rw [a.1] at hc; exact absurd hc.symm t14
 
 /-- Rep when only the cursor h[3], h[5] and task records changed (the cursor now represents `toks'`) -/
-theorem rep_tok {h h' ts : Buf} {st : St} {fs fs' : List Frame} {toks' : List Tok} (r : Rep h ts st fs) (hl : h'.length = h.length)
+theorem rep_tok {h h' ts : Buf} {st : St} {fs fs' : List Frame} {toks' : List Tok} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 3 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hK : TokAt h' (bget h' 3) toks') (hT : TasksRep h' st.arena fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with toks := toks' } fs' := by

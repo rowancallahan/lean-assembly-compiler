@@ -33,8 +33,8 @@ theorem jab_l4_neg : ∀ z : Int, -2 ^ 63 ≤ z → z < 2 ^ 63 → e14 (iu z) = 
   unfold e14
   have e := CallProbe.iu_toNat z
   by_cases hz : z < 0
-  · rw [if_pos hz, if_pos (by rw [UInt64.lt_iff_toNat_lt, e]; simp; omega)]
-  · rw [if_neg hz, if_neg (by rw [UInt64.lt_iff_toNat_lt, e]; simp; omega)]
+  · rw [ite_eq_left hz, ite_eq_left (by rw [UInt64.lt_iff_toNat_lt, e]; simp; omega)]
+  · rw [ite_eq_right hz, ite_eq_right (by rw [UInt64.lt_iff_toNat_lt, e]; simp; omega)]
 
 theorem jab_l4_reg : ∀ r : Nat, mapped r = true → e42 r.toUInt64 = (armReg r).toUInt64 := by
   intro r hm
@@ -53,13 +53,13 @@ theorem jab_l4_al : ∀ off : Int, -2048 ≤ off → off < 2048 →
   unfold e41
   rw [jab_l4_neg off (by omega) (by omega)]
   by_cases hz : off < 0
-  · rw [if_pos hz, if_pos (fun h => by omega)]; rfl
-  · rw [if_neg hz]
-    simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, e60]
+  · rw [ite_eq_left hz, ite_eq_left (fun h => by omega)]; rfl
+  · rw [ite_eq_right hz]
+    simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false, e60]
     rw [show e_3 = 7 from rfl, ArmRA.iu_and7 h1 h2]
     by_cases h8 : off % 8 = 0
-    · rw [if_pos (by simpa using h8), if_pos (fun _ => h8)]
-    · rw [if_neg (by simpa using h8), if_neg (by intro h; exact h8 (h (by omega)))]
+    · rw [ite_eq_left (by simpa using h8), ite_eq_left (fun _ => h8)]
+    · rw [ite_eq_right (by simpa using h8), ite_eq_right (by intro h; exact h8 (h (by omega)))]
 
 /-! ## the word encoders -/
 
@@ -124,14 +124,14 @@ theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUIn
   have e1 := hk 1 (by omega) h1; have e2 := hk 2 (by omega) h2; have e3 := hk 3 (by omega) h3
   have e4 := hk 4 (by omega) h4; have e5 := hk 5 (by omega) h5; have e6 := hk 6 (by omega) h6
   have e7 := hk 7 (by omega) h7
-  rw [if_neg (by rw [show (1 : UInt64) = (1 : Nat).toUInt64 from rfl, e1]; decide),
-    if_neg (by rw [show (2 : UInt64) = (2 : Nat).toUInt64 from rfl, e2]; decide),
-    if_neg (by rw [show (3 : UInt64) = (3 : Nat).toUInt64 from rfl, e3]; decide),
-    if_neg (by rw [show (4 : UInt64) = (4 : Nat).toUInt64 from rfl, e4]; decide),
-    if_neg (by rw [show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, e5]; decide),
-    if_neg (by rw [show (6 : UInt64) = (6 : Nat).toUInt64 from rfl, e6]; decide),
-    if_neg (by rw [show (7 : UInt64) = (7 : Nat).toUInt64 from rfl, e7]; decide),
-    if_neg (by rw [show (9 : UInt64) = (9 : Nat).toUInt64 from rfl, hk 9 (by omega) h9]; decide)]
+  rw [ite_eq_right (by rw [show (1 : UInt64) = (1 : Nat).toUInt64 from rfl, e1]; decide),
+    ite_eq_right (by rw [show (2 : UInt64) = (2 : Nat).toUInt64 from rfl, e2]; decide),
+    ite_eq_right (by rw [show (3 : UInt64) = (3 : Nat).toUInt64 from rfl, e3]; decide),
+    ite_eq_right (by rw [show (4 : UInt64) = (4 : Nat).toUInt64 from rfl, e4]; decide),
+    ite_eq_right (by rw [show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, e5]; decide),
+    ite_eq_right (by rw [show (6 : UInt64) = (6 : Nat).toUInt64 from rfl, e6]; decide),
+    ite_eq_right (by rw [show (7 : UInt64) = (7 : Nat).toUInt64 from rfl, e7]; decide),
+    ite_eq_right (by rw [show (9 : UInt64) = (9 : Nat).toUInt64 from rfl, hk 9 (by omega) h9]; decide)]
   rfl
 
 theorem jab_l4_e52 : ∀ cN d v j : Nat, cN < 2 ^ 32 → cN % 2 ^ 23 = 0 → d < 32 → v < 65536 → j < 4 →

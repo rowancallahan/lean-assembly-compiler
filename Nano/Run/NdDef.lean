@@ -18,13 +18,13 @@ theorem patchR_get (H : UInt64) : ∀ (L : List UInt64) (o : Buf) (j : Nat), (�
     simp only [bset, List.mem_cons, exists_eq_or_imp]
     by_cases h1 : ∃ e' ∈ L, e'.toNat = j
     · simp [h1]
-    · simp only [h1, or_false, if_false]
+    · simp only [h1, or_false, ite_false]
       rw [List.getElem?_set]
       by_cases h2 : e.toNat = j
       · have he : e = j.toUInt64 := by subst h2; simp [Nat.toUInt64]
         have hl : j < o.length := by rw [← h2]; exact hL e (by simp)
         have hj : j < 2 ^ 64 := by rw [← h2]; exact e.toNat_lt
-        simp [he, hl, Nat.mod_eq_of_lt hj, hj]
+        simp [he, hl, Nat.mod_eq_of_lt hj]
       · simp [h2]
 
 /-- patching a matched block's exits to its end gives the template's words -/
@@ -46,7 +46,7 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
       have := hE x hx; rw [GenRef.u_toNat x (by omega)] at e; subst e; exact hx
     · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, GenRef.u_toNat j (by omega)⟩
   by_cases hj : j ∈ E
-  · rw [if_pos (hiff.mpr hj)]
+  · rw [ite_eq_left (hiff.mpr hj)]
     have := hE j hj
     obtain ⟨q1, q2⟩ := (hf (j - h) (by omega)).1 (by rw [show h + (j - h) = j by omega]; exact hj)
     rw [List.getElem?_append_right (by omega), List.getElem?_map, ho, q2, hb',
@@ -54,7 +54,7 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
     rw [show g13 0 j.toUInt64 (h + c.length).toUInt64 = encG (J.jal 0 (((h + c.length : Nat) : Int) - (j : Int)))
       from g13_enc 0 j _ (by omega) hb]
     rfl
-  · rw [if_neg (fun q => hj (hiff.mp q))]
+  · rw [ite_eq_right (fun q => hj (hiff.mp q))]
     by_cases hjh : j < h
     · rw [List.getElem?_append_left (by omega), List.getElem?_append_left (by omega)]
     · rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), ho]

@@ -56,17 +56,17 @@ theorem tbt_nat (n : Nat) : (to_bits_truncate (l := 64) (n : Int)) = BitVec.ofNa
   by_cases hb : b = 0
   · subst hb; simp [to_bits_truncate, Sail.get_slice_int]
   · have hb' : b.toNat ≠ 0 := fun e => hb (BitVec.eq_of_toNat_eq (by simpa using e))
-    rw [if_neg hb', if_neg hb, ← Int.natCast_ediv, tbt_nat]
+    rw [ite_eq_right hb', ite_eq_right hb, ← Int.natCast_ediv, tbt_nat]
     apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_udiv]
     have := Nat.div_le_self a.toNat b.toNat; have := a.isLt; omega
 
 @[simp] theorem remu_eq (a b : BitVec 64) :
     to_bits_truncate (l := 64) (if b.toNat = 0 then (a.toNat : Int) else (a.toNat : Int).tmod (b.toNat : Int)) = a % b := by
   by_cases hb : b.toNat = 0
-  · rw [if_pos hb, tbt_nat]
+  · rw [ite_eq_left hb, tbt_nat]
     have : b = 0 := BitVec.eq_of_toNat_eq (by simpa using hb)
     subst this; simp
-  · rw [if_neg hb, ← Int.ofNat_tmod, tbt_nat]
+  · rw [ite_eq_right hb, ← Int.ofNat_tmod, tbt_nat]
     apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_umod]
     have := Nat.mod_le a.toNat b.toNat; have := a.isLt; omega
 
@@ -85,7 +85,7 @@ theorem tbt_int (z : Int) : (to_bits_truncate (l := 64) z) = BitVec.ofInt 64 z :
   by_cases hb : b = 0
   · subst hb; simp
   · have hb' : b.toInt ≠ 0 := fun e => hb (BitVec.eq_of_toInt_eq (by simpa using e))
-    simp only [if_neg hb', if_neg hb]
+    simp only [ite_eq_right hb', ite_eq_right hb]
     split
     · have h1 : (a.toInt.tdiv b.toInt).natAbs = a.toInt.natAbs / b.toInt.natAbs := Int.natAbs_tdiv _ _
       have h2 := Nat.div_le_self a.toInt.natAbs b.toInt.natAbs

@@ -100,7 +100,7 @@ where
   | .call i as, env, h, h0 => by
     rw [selfOkS_call] at h
     by_cases hi : i = ms.length
-    · rw [if_pos hi] at h
+    · rw [ite_eq_left hi] at h
       obtain ⟨rest, has, hr⟩ := selfArgs h
       have hasL : selfOkSL ms.length as = true := by rw [has]; simp [selfOkSL, selfOkS, hr]
       simp only [ev, goL as env hasL h0]
@@ -109,7 +109,7 @@ where
       rcases evL ⟨inp, κ, ms ++ [gB]⟩ rest env with err | ys
       · rfl
       · simp only [Except.map, bind, Except.bind]; rw [H]
-    · rw [if_neg hi] at h
+    · rw [ite_eq_right hi] at h
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h
       simp only [ev, goL as env h.2 h0, List.getElem?_append_left h.1]
   | .prim p as, env, h, h0 => by

@@ -79,7 +79,7 @@ theorem deq_conv {t : Thm} (ht : t ∈ deqThms) {na nb : Expr} (hargs : ArgsC ta
     ∃ X, Denotes M.cval env φ ρ (substB [nb, na] t.lhs) X ∧ Denotes M.cval env φ ρ (substB [nb, na] t.rhs) X := by
   obtain ⟨hrec, tS, tl, tr⟩ := hthms t ht
   obtain ⟨hTs, hS, hl, hr⟩ := deqThms_sc t ht
-  obtain ⟨xs, hd, hmL⟩ := argsC_sound acc hP hnat htab heqs (thms := []) (fun _ h => by simp at h) hΓ hargs
+  obtain ⟨xs, hd, hmL⟩ := argsC_sound hP hnat htab heqs hΓ hargs
     (List.all_eq_true.mp hTs)
   have hΓ' := hmL.gamma (ρ := ρ)
   obtain ⟨X, A, dX, dA, hm⟩ := sound hP hnat htab heqs hΓ' tl

@@ -15,7 +15,7 @@ theorem namesB_ok {e : List (String × X × X)} (h : namesB e = true) : NamesOK 
   have : n ∈ e.map (·.1) := by simpa using hm
   simp only [namesB, List.all_eq_true] at h
   have := h n this
-  simp [List.contains_iff_mem, hn] at this
+  simp [hn] at this
 
 /-- **the slice check**: `t` lexes, desugars, parses (with `m` as main) and passes NumSpec, and its emitted Expr
 table is `e` (distinct, non-fragment names; `m : List UInt8 → List UInt8`) -/

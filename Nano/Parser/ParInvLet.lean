@@ -55,13 +55,13 @@ theorem h_letStart {h ts : Buf} {st : St} {tl : Bool} {fs : List Frame} (r : Rep
   simp only [v112, UInt64.add_zero] at hs ⊢
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   by_cases c14 : bget h1 (d11 + bget h1 3) = 14
-  · simp only [c14, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c14, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨x, r0, q, et, nx, sk, R2⟩ := cur_id R1 c14
     rw [sk] at hs ⊢
     generalize hH2 : bset h1 3 q = H2 at hs R2 ⊢
     have hn2 := (rep_bounds R2)
     by_cases c9 : bget H2 (d11 + bget H2 3) = 9
-    · simp only [c9, beq_self_eq_true, if_true] at hs ⊢
+    · simp only [c9, beq_self_eq_true, ite_true] at hs ⊢
       obtain ⟨r1, et2, R3⟩ := cur_tok R2 9 c9 (by decide) (by decide) (by decide)
       have ta : TokAgree h1 (bset H2 3 (bget H2 3 + 1)) := by
         rw [← hH2]; exact ⟨by rw [(tokAgree_set3 _ _).1, (tokAgree_set3 _ _).1],
@@ -73,16 +73,16 @@ theorem h_letStart {h ts : Buf} {st : St} {tl : Bool} {fs : List Frame} (r : Rep
       have et2' : r0 = .k 9 :: r1 := et2
       simp [stepF, et, et2']
     · have n9 : (bget H2 (d11 + bget H2 3) == 9) = false := by simpa using c9
-      simp only [n9, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+      simp only [n9] at hs; exact absurd (stat0 _ (by omega)) hs
   · have n14 : (bget h1 (d11 + bget h1 3) == 14) = false := by simpa using c14
-    simp only [n14, if_false] at hs ⊢
+    simp only [n14] at hs ⊢
     by_cases c6 : bget h1 (d11 + bget h1 3) = 6
-    · simp only [c6, beq_self_eq_true, if_true] at hs ⊢
+    · simp only [c6, beq_self_eq_true, ite_true] at hs ⊢
       obtain ⟨r1, et, R2⟩ := cur_tok R1 6 c6 (by decide) (by decide) (by decide)
       have R3 := rep_push (.letPairX tl) 0 (b01 tl) R2 (by simp [inDefF, Frame.isDefs]) rfl hs
       exact ⟨[.letPairX tl], _, by simp [stepF, et], R3⟩
     · have n6 : (bget h1 (d11 + bget h1 3) == 6) = false := by simpa using c6
-      simp only [n6, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+      simp only [n6] at hs; exact absurd (stat0 _ (by omega)) hs
 
 /-- token-region names depend only on the token words -/
 theorem nameSeq_ts {h h' ts : Buf} (a1 : TokensAt h ts) (a2 : TokensAt h' ts) (hts : ts.length < 2 ^ 24) :
@@ -135,13 +135,13 @@ theorem h_letPairX {h ts : Buf} {st : St} {tl : Bool} {fs : List Frame} (r : Rep
   simp only [v113, UInt64.add_zero, k40] at hs ⊢
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   by_cases c14 : bget h1 (d11 + bget h1 3) = 14
-  · simp only [c14, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c14, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨x, r0, q, et, nx, sk, R2⟩ := cur_id R1 c14
     rw [sk] at hs ⊢
     generalize hH2 : bset h1 3 q = H2 at hs R2 ⊢
     have hn2 := rep_bounds R2
     by_cases c15 : bget H2 (d11 + bget H2 3) = 15
-    · simp only [c15, beq_self_eq_true, if_true] at hs ⊢
+    · simp only [c15, beq_self_eq_true, ite_true] at hs ⊢
       obtain ⟨r1, et2, R3⟩ := cur_tok R2 15 c15 (by decide) (by decide) (by decide)
       have ta : TokAgree h1 (bset H2 3 (bget H2 3 + 1)) := by rw [← hH2]; exact tokAgree_set33 _ _ _
       have R4 := rep_push (.letPairY x tl) (bget h1 3) (b01 tl) R3 (by simp [inDefF, Frame.isDefs])
@@ -150,9 +150,9 @@ theorem h_letPairX {h ts : Buf} {st : St} {tl : Bool} {fs : List Frame} (r : Rep
       have et2' : r0 = .k 15 :: r1 := et2
       simp [stepF, et, et2']
     · have n : (bget H2 (d11 + bget H2 3) == 15) = false := by simpa using c15
-      simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+      simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
   · have n : (bget h1 (d11 + bget h1 3) == 14) = false := by simpa using c14
-    simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+    simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
 
 /-! ## task 51: `letPairY x tl` (v114): `y ) :=`, then the value, the stash of x, the binder -/
 theorem h_letPairY {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List Frame} (r : Rep h ts st (.letPairY x tl :: fs))
@@ -171,18 +171,18 @@ theorem h_letPairY {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List 
   simp only [v114, UInt64.add_zero] at hs ⊢
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   by_cases c14 : bget h1 (d11 + bget h1 3) = 14
-  · simp only [c14, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c14, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨y, r0, q, et, ny, sk, R2⟩ := cur_id R1 c14
     rw [sk] at hs ⊢
     generalize hH2 : bset h1 3 q = H2 at hs R2 ⊢
     have hn2 := rep_bounds R2
     by_cases c7 : bget H2 (d11 + bget H2 3) = 7
-    · simp only [c7, beq_self_eq_true, if_true] at hs ⊢
+    · simp only [c7, beq_self_eq_true, ite_true] at hs ⊢
       obtain ⟨r1, et2, R3⟩ := cur_tok R2 7 c7 (by decide) (by decide) (by decide)
       generalize hH3 : bset H2 3 (bget H2 3 + 1) = H3 at hs R3 ⊢
       have hn3 := rep_bounds R3
       by_cases c9 : bget H3 (d11 + bget H3 3) = 9
-      · simp only [c9, beq_self_eq_true, if_true] at hs ⊢
+      · simp only [c9, beq_self_eq_true, ite_true] at hs ⊢
         obtain ⟨r2, et3, R4⟩ := cur_tok R3 9 c9 (by decide) (by decide) (by decide)
         have ta : TokAgree h1 (bset H3 3 (bget H3 3 + 1)) := by
           rw [← hH3, ← hH2]
@@ -197,11 +197,11 @@ theorem h_letPairY {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List 
         have et3' : r1 = .k 9 :: r2 := et3
         simp [stepF, et, et2', et3']
       · have n : (bget H3 (d11 + bget H3 3) == 9) = false := by simpa using c9
-        simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+        simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
     · have n : (bget H2 (d11 + bget H2 3) == 7) = false := by simpa using c7
-      simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+      simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
   · have n : (bget h1 (d11 + bget h1 3) == 14) = false := by simpa using c14
-    simp only [n, if_false] at hs; exact absurd (stat0 _ (by omega)) hs
+    simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
 
 /-! ## task 52: `stash x` (v115): h[29] := the position of x -/
 theorem rep_set29 {h ts : Buf} {st : St} {fs : List Frame} {pos : UInt64} {x : List Nat} (r : Rep h ts st fs) (hx : NameAt h pos x) :
@@ -222,7 +222,7 @@ theorem rep_set29 {h ts : Buf} {st : St} {fs : List Frame} {pos : UInt64} {x : L
     by rw [c 30 (by decide)]; exact r30, by rw [c 32 (by decide)]; exact r32, out_frame rO (drop_bset0 _ _ _ (by decide)),
     tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1⟩
 
-theorem h_stash {h ts : Buf} {st : St} {x : List Nat} {fs : List Frame} (r : Rep h ts st (.stash x :: fs)) (hs : bget (step h) 0 ≠ 0) :
+theorem h_stash {h ts : Buf} {st : St} {x : List Nat} {fs : List Frame} (r : Rep h ts st (.stash x :: fs)) :
     ∃ k st', stepF (.stash x) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨E, ea, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
   simp only [FrameArgs] at ea

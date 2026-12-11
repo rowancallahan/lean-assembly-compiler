@@ -25,7 +25,7 @@ theorem toNdL_dropInp : ∀ {ps : List Ps} {vs : List RN}, InpPair ps vs → RN.
     · have := hp.mpr hv; subst this
       simp [hv, dropInp]
     · have hne : p ≠ .inp := fun e => hv (hp.mp e)
-      simp only [hv, Bool.false_eq_true, if_false]
+      simp only [hv, Bool.false_eq_true, ite_false]
       cases p with
       | inp => exact absurd rfl hne
       | fuel => simp [dropInp]
@@ -63,13 +63,13 @@ theorem primPar_ne_nt (p i : Nat) : primPar p i ≠ .nt := by
 theorem toNd_prim1 (p b : Nat) (sh : Option Sh) (pe : Bool) (kids : List RN) (hp : p < 4) :
     (RN.mk 9 p b sh pe kids).toNd = .prim p (RN.toNdL kids.tail) := by
   rw [RN.toNd.eq_def]
-  simp only [hp, and_self, if_true]
+  simp only [hp, and_self, ite_true]
   cases kids <;> simp [RN.toNdL]
 
 theorem toNd_prim2 (p b : Nat) (sh : Option Sh) (pe : Bool) (kids : List RN) (hp : ¬ p < 4) :
     (RN.mk 9 p b sh pe kids).toNd = .prim p (RN.toNdL kids) := by
   rw [RN.toNd.eq_def]
-  simp only [hp, and_false, if_false]
+  simp only [hp, and_false, ite_false]
   simp
 
 theorem prim_toNd {p : Nat} {sh : Option Sh} {ps : List Ps} {kids : List RN} (hi : InpPair ps kids)
@@ -120,7 +120,7 @@ theorem prim_inpPair {t : Nat} (h1 : 38 < t) (h2 : t < 48) {ps : List Ps} {rs : 
   by_cases h4 : t - 38 < 4
   · by_cases hm : (kids.filter RN.isInp).length = 0
     · simp [hm, h4] at hok
-    · simp only [hm, if_false, h4, if_true, show ¬ (9 : Nat) = 8 from by decide, show ¬ (9 : Nat) = 6 from by decide, show ¬ (9 : Nat) = 11 from by decide,
+    · simp only [hm, ite_false, h4, ite_true, show ¬ (9 : Nat) = 8 from by decide, show ¬ (9 : Nat) = 6 from by decide, show ¬ (9 : Nat) = 11 from by decide,
         Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at hok
       obtain ⟨hm1, hp0⟩ := hok
       cases kids with
@@ -128,7 +128,7 @@ theorem prim_inpPair {t : Nat} (h1 : 38 < t) (h2 : t < 48) {ps : List Ps} {rs : 
       | cons k0 r =>
         simp only at hp0
         have hr : (r.filter RN.isInp).length = 0 := by
-          simp only [List.filter_cons, hp0, if_true, List.length_cons] at hm1; omega
+          simp only [List.filter_cons, hp0, ite_true, List.length_cons] at hm1; omega
         cases i with
         | zero => simp [h4, hp0]
         | succ i =>

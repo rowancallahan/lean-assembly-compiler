@@ -65,41 +65,41 @@ theorem ok_of_nodes (ds : List DefR) : ∀ n : RN, (∀ m ∈ nodes n, cntOK m =
     rw [RN.ok_mk, hk, Bool.true_and]
     by_cases h12 : t = 1 ∨ t = 2
     · simpa [h12] using hc
-    simp only [h12, if_false] at hc ⊢
+    simp only [h12, ite_false] at hc ⊢
     by_cases h3 : t = 3 ∨ t = 5 ∨ t = 10
     · have hm : (ks.filter RN.isInp).length = 0 := by
         by_cases hm : (ks.filter RN.isInp).length = 0
         · exact hm
         · rcases h3 with e | e | e <;> subst e <;> simp [hm] at hr
-      simp only [h3, if_true] at hc ⊢
+      simp only [h3, ite_true] at hc ⊢
       simp at hc
       simp [hc, hm, filter_len0 hm]
-    simp only [h3, if_false] at hc ⊢
+    simp only [h3, ite_false] at hc ⊢
     by_cases h4 : t = 4
     · have hm : (ks.filter RN.isInp).length = 0 := by
         by_cases hm : (ks.filter RN.isInp).length = 0
         · exact hm
         · subst h4; simp [hm] at hr
-      simp only [h4, if_true] at hc ⊢
+      simp only [h4, ite_true] at hc ⊢
       simp at hc
       simp [hc, hm, filter_len0 hm]
-    simp only [h4, if_false] at hc ⊢
+    simp only [h4, ite_false] at hc ⊢
     by_cases h11 : t = 11
     · have hm : (ks.filter RN.isInp).length = 0 := by
         by_cases hm : (ks.filter RN.isInp).length = 0
         · exact hm
         · subst h11; simp [hm] at hr
-      simp only [h11, if_true] at hc ⊢
+      simp only [h11, ite_true] at hc ⊢
       simp at hc
       simp [hc, hm, filter_len0 hm]
-    simp only [h11, if_false] at hc ⊢
+    simp only [h11, ite_false] at hc ⊢
     by_cases h6 : t = 6
     · simp [h6]
-    simp only [h6, if_false] at hc ⊢
+    simp only [h6, ite_false] at hc ⊢
     by_cases h8 : t = 8
-    · simp only [h8, if_true] at hc ⊢
+    · simp only [h8, ite_true] at hc ⊢
       simpa using hc
-    simp only [h8, if_false] at hc ⊢
+    simp only [h8, ite_false] at hc ⊢
     by_cases h9 : t = 9
     · subst h9
       by_cases ha : a < 4
@@ -155,10 +155,10 @@ theorem locOf_arena {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : A
     simp [nodes, nodesL]
 
 theorem perm_aux {α : Type} (T : List α) (l n : α) : (T ++ [l, n]).Perm (l :: (T ++ [n])) := by
-  simpa using (List.perm_append_singleton l T).append_right [n]
+  simp
 
 /-- G5 `mkCont` CALL branch: the fuel leaf is allocated after the arguments' nodes -/
-theorem call_arena (st : St) (k f : Nat) (r : Option Sh) (hk : k ≤ st.vals.length) (hi : ArenaInv st) :
+theorem call_arena (st : St) (k f : Nat) (r : Option Sh) (hi : ArenaInv st) :
     ArenaInv { st with vals := RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse) :: st.vals.drop k,
                        arena := st.arena ++ [RN.mk 2 0 1 (some .nt) false [], RN.mk 8 f (k + 1) r false (RN.mk 2 0 1 (some .nt) false [] :: (st.vals.take k).reverse)] } := by
   unfold ArenaInv at *
@@ -178,7 +178,7 @@ theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     | (cases h; exact hi)
     | (cases h; exact arena_congr rfl rfl hi)
     | (cases h; exact leaf_arena _ _ _ _ _ (arena_congr rfl rfl hi))
-    | (cases h; exact call_arena st _ _ _ (by omega) hi)
+    | (cases h; exact call_arena st _ _ _ hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | exact mkNode_arena h2 (arena_congr rfl rfl hi)

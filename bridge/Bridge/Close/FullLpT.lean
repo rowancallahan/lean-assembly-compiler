@@ -22,7 +22,7 @@ def AuxIte (sig : String → Option (List Sh × Sh)) (kf : Nat) : Nat → List S
   | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body)) =>
     match xsh sig kf Γ v with
     | some (.p l r) => match xsh sig kf (r :: l :: Γ) body with
-      | some sb => AuxIte sig kf (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v ∧
+      | some _ => AuxIte sig kf (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v ∧
             AuxIte sig kf (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body
       | none => True
     | _ => True

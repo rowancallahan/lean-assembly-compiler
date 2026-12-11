@@ -62,7 +62,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hst
   by_cases c13 : bget h1 (d11 + bget h1 3) = 13
-  · simp only [c13, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c13, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, R2⟩ := cur_tok R1 13 c13 (by decide) (by decide) (by decide)
     generalize hH2 : bset h1 3 (bget h1 3 + 1) = H2 at hs R2 ⊢
     have rA := R2.2.2.2.2.2.2.2.1
@@ -114,8 +114,8 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     rw [en] at hs ⊢
     by_cases ccap : (1048575 : UInt64) < (st.nx + cw top.sh).toUInt64
-    · rw [if_pos ccap] at hs; exact absurd (status_bset0 _) hs
-    rw [if_neg ccap] at hs ⊢
+    · rw [ite_eq_left ccap] at hs; exact absurd (status_bset0 _) hs
+    rw [ite_eq_right ccap] at hs ⊢
     have hcapN : ¬ 2 ^ 20 ≤ st.nx + cw top.sh := by
       have ht := hc20 top (by rw [evs]; simp)
       intro hle; apply ccap
@@ -128,7 +128,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
         bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
     generalize hH6 : bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64 = H6 at hs R6 sh6 ⊢
     by_cases w4 : 4 < w
-    · simp only [w4, if_true] at hs ⊢
+    · simp only [w4, ite_true] at hs ⊢
       have ft6 : ShOpt H6 w top.sh := ft4.frame sh6
       cases hts : top.sh with
       | none => rw [hts] at ft6; simp only [ShOpt] at ft6; subst ft6; exact absurd w4 (by decide)
@@ -163,8 +163,8 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R9⟩
       rw [hts] at hcapN
       simp [stepF, et, evs, hx, hts, hcapN]
-    · simp only [w4, if_false] at hs; exact absurd (status_bset0 _) hs
+    · simp only [w4, ite_false] at hs; exact absurd (status_bset0 _) hs
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
-    simp only [n, if_false] at hs; exact absurd (status_bset0 _) hs
+    simp only [n] at hs; exact absurd (status_bset0 _) hs
 
 end ParInv

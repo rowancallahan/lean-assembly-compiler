@@ -26,7 +26,7 @@ theorem dropInp_len : ∀ (ps : List Ps) (xs : List Nd), xs.length = ps.length �
   | p :: ps, x :: xs, h => by
     have ih := dropInp_len ps xs (by simpa using h)
     unfold dropInp nI at *
-    cases p <;> simp [List.filterMap_cons, List.filter_cons, ih]
+    cases p <;> simp [ih]
 
 theorem dropInp_mem : ∀ (ps : List Ps) (xs : List Nd) x, x ∈ dropInp ps xs → x ∈ xs := by
   intro ps xs x h

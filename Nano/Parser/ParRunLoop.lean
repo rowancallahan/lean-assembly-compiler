@@ -75,7 +75,7 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
     simp only [stepF, St.withTy] at hs
     by_cases hp : st.cur.params.length = 1
     · simp [hp] at hs
-    · simp only [hp, if_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+    · simp only [hp, ite_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
       obtain ⟨ts, res, r2, n', hn', h'⟩ := hfin [] (by simp) hp (by simpa [St.withTy] using h2) rfl hs0
       exact ⟨ts, res, r2, n', by omega, h'⟩
   | cons tk r1 =>
@@ -86,8 +86,8 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
       · simp [hw] at hs
       · by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw
             else st.cur.npw + (trRes t).width)
-        · simp only [hw, hcap, ↓reduceIte, if_false] at hs; cases hs
-        simp only [hw, hcap, ↓reduceIte, if_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+        · simp only [hw, hcap, ↓reduceIte] at hs; cases hs
+        simp only [hw, hcap, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
         obtain ⟨ts, res, r2, n', hn', hlt2, hp2, hts, hres, hnil, h3, hT3⟩ := ih m (by omega) h2
         refine ⟨t :: ts, res, r2, n', by omega, by simp at hlt2 hlt ⊢; omega, fun f hf => ?_, ?_, hres, by simp, ?_, ?_⟩
         · obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
@@ -108,7 +108,7 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
       rw [hs'] at hs
       by_cases hp : st.cur.params.length = 1
       · simp [hp] at hs
-      · simp only [hp, if_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+      · simp only [hp, ite_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
         obtain ⟨ts, res, r2, n', hn', h'⟩ := hfin _ hnot hp (by simpa using h2) rfl (by rw [hs']; simp [hp])
         exact ⟨ts, res, r2, n', by omega, h'⟩
 
@@ -144,7 +144,7 @@ theorem fold_stAdd : ∀ (ts : List TyR), (∀ t ∈ ts, t ≠ .sh .ls) → ∀ 
       | sh s =>
         have : s ≠ .ls := fun e => ht (by rw [e])
         simp [pickPs, trRes, this, Ps.width]; omega
-      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, hh, Ps.width, Sh.width] <;> omega
+      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, Ps.width, Sh.width] <;> omega
 
 theorem stateKinds_length : ∀ (u : Bool) (ts : List TyR), (stateKinds u ts).length = ts.length
   | _, [] => rfl
@@ -234,11 +234,11 @@ theorem n1_iff (Q : List Sh) (c : Nat) (h : c < Q.length) :
   · rintro ⟨h1, h2⟩
     refine ⟨by rw [List.getElem?_eq_getElem h, h1], fun j hj => ?_⟩
     have := h2 j (by simp; omega)
-    rwa [List.getElem?_take, if_pos hj] at this
+    rwa [List.getElem?_take, ite_eq_left hj] at this
   · rintro ⟨h1, h2⟩
     refine ⟨by rw [List.getElem?_eq_getElem h] at h1; simpa using h1, fun j hj => ?_⟩
     simp at hj
-    rw [List.getElem?_take, if_pos (by omega)]; exact h2 j (by omega)
+    rw [List.getElem?_take, ite_eq_left (by omega)]; exact h2 j (by omega)
 
 theorem mkEnv_cons (start : Nat) (p : Ps) (ps : List Ps) (x : List Nat) (ns : List (List Nat)) :
     mkEnv start (p :: ps) (x :: ns) = (mkEnv (start + p.width) ps ns).map fun e => (x, start, p) :: e := by
@@ -360,7 +360,7 @@ theorem env_step (nb : List Nat) (env : List (List Nat × Nat × Ps)) (h : ∀ e
   · subst hx
     rw [findB_toBd_none hd]; simp [nbBd, bdPs]
   · have : (nb == x) = false := by simpa using hx
-    simp only [this, Bool.false_eq_true, if_false]
+    simp only [this, Bool.false_eq_true, ite_false]
     rw [env_toBd env h x]
     cases findB (env.map toBd) x <;> simp [nbBd, this]
 
@@ -772,7 +772,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hS := hps f (by rw [ht6]; omega) (fun ⟨_, h, _⟩ => by rw [hno7] at h; cases h)
     rw [ht6, hn6] at hS
     rw [ht]
-    simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, if_false, hA, Option.bind_some, List.reverse_append,
+    simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, ite_false, hA, Option.bind_some, List.reverse_append,
       List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.reverse_reverse]
     have hN1 : (trRes res).hasN = false := Sh.hasN_of_nnt hres (fun e => hty (by rw [e]))
     have hN2 : ∀ p ∈ stateKinds false ts, (match p with | Ps.sh s => s.hasN | _ => false) = false := by
@@ -794,7 +794,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have htz0 : tyOk (trRes res) tz = true := tyOk_of htz ((nobot f).1 _ _ _ _ hZ) hzi hzs
     obtain ⟨xj, hxj⟩ := join_s_of htsx hsi hss
     simp only [hr1, hpatZ, Option.bind_some, hedZ, bne_self_eq_false, henvZ, hZ, htz0, Bool.not_true, ht4, hpatS, hedS,
-      henvS, hS, hxj, Bool.false_eq_true, if_false]
+      henvS, hS, hxj, Bool.false_eq_true, ite_false]
     split
     · rename_i hcond
       exfalso
@@ -809,6 +809,6 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     · rw [hcur7, loopNode_toNd hzi hsi]
       have hw20 : (trRes res).width < 2 ^ 20 := by have := hcap2; rw [hcur7] at this; simpa [cw] using this
       have hn20 : S7.nx < 2 ^ 20 := by simpa using hcap1
-      simp only [hnpw, show ¬ (2 ^ 20 ≤ S7.nx ∨ 2 ^ 20 ≤ (trRes res).width) by omega, if_false]
+      simp only [hnpw, show ¬ (2 ^ 20 ≤ S7.nx ∨ 2 ^ 20 ≤ (trRes res).width) by omega, ite_false]
 
 end ParRun

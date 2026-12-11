@@ -12,6 +12,7 @@ variable {V : Type w} [SetTheory V]
 def insAt (c : Nat) (x : V) (ρ : BVarIdx → V) : BVarIdx → V :=
   fun i => if i < c then ρ i else if i = c then x else ρ (i - 1)
 
+omit [SetTheory V] in
 theorem push_insAt (c : Nat) (x y : V) (ρ : BVarIdx → V) :
     push y (insAt c x ρ) = insAt (c + 1) x (push y ρ) := by
   funext i
@@ -25,10 +26,10 @@ theorem push_insAt (c : Nat) (x y : V) (ρ : BVarIdx → V) :
       · subst h2; simp
       · have h3 : ¬ i + 1 < c + 1 := by omega
         have h4 : i + 1 ≠ c + 1 := by omega
-        simp only [h1, h2, h3, h4, if_false]
+        simp only [h1, h2, h3, h4, ite_false]
         cases i with
         | zero => omega
-        | succ j => simp [push]
+        | succ j => simp
 
 /-- terms the lift lemma covers: no projection, `let`, free variable or string literal -/
 def lf : Expr → Bool

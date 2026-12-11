@@ -4,7 +4,7 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 
 set_option maxRecDepth 100000 in
-theorem case_ofNatU {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} {k : Nat} (hk : k < 18446744073709551616) :
+theorem case_ofNatU {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} {k : Nat} :
     IH ph d i Γ (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)]) .uw := by
   unfold IH
   rw [N_spine (by decide) _ (.c "OfNat.ofNat" [0]) rfl]
@@ -21,7 +21,7 @@ theorem case_ofNatU {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List S
     · exact chk_consB inf_lit rfl chk_nil
     · rfl
   refine chk_consB hI ?_ chk_nil
-  simp [N, inst, substB, Engine.apps, trLevel, trName_u64, NanoDen.pu, NanoDen.u64C, NanoDen.nm]
+  simp [N, inst, Engine.apps, trLevel, trName_u64, NanoDen.pu, NanoDen.u64C, NanoDen.nm]
   left; rfl
 
 set_option maxRecDepth 100000 in
@@ -42,7 +42,7 @@ theorem case_ofNatN {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List S
     · exact chk_consB inf_lit rfl chk_nil
     · rfl
   refine chk_consB hI ?_ chk_nil
-  simp [N, inst, Engine.apps, trLevel, trName_nat, NanoDen.pu, NanoDen.nm, natName]
+  simp [N, inst, Engine.apps, trLevel, trName_nat, NanoDen.pu, NanoDen.nm]
   left; rfl
 
 set_option maxRecDepth 100000 in

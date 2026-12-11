@@ -27,7 +27,7 @@ theorem shl_lt (x k : Nat) (h : x < 2 ^ (64 - k)) (hk : k < 64) : (x <<< k) % 2 
     _ = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
 
 /-- I-type: `g2 p f3 d a v` is `encIt` with the signed immediate `sI v` -/
-theorem g2_enc (p f3 d a v : UInt64) (hp : p.toNat < 128) (hf : f3.toNat < 8) (hd : d.toNat < 32) (ha : a.toNat < 32) :
+theorem g2_enc (p f3 d a v : UInt64) (hf : f3.toNat < 8) (hd : d.toNat < 32) (ha : a.toNat < 32) :
     (C.g2 p f3 d a v).toNat = encIt p.toNat f3.toNat d.toNat a.toNat (sI v) := by
   unfold C.g2 encIt
   rw [bits_sI12]
@@ -71,11 +71,11 @@ theorem g4_enc (f3 a b v : UInt64) (hf : f3.toNat < 8) (ha : a.toNat < 32) (hb :
     show C.g_1.toNat = 1 from rfl, show C.g_63.toNat = 63 from rfl, show C.g_15.toNat = 15 from rfl,
     show C.g_99.toNat = 0x63 from rfl,
     show (31 : UInt64).toNat = 31 from rfl, show (25 : UInt64).toNat = 25 from rfl,
-    show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
+    show (20 : UInt64).toNat = 20 from rfl,
     show (15 : UInt64).toNat = 15 from rfl, show (12 : UInt64).toNat = 12 from rfl,
     show (11 : UInt64).toNat = 11 from rfl, show (8 : UInt64).toNat = 8 from rfl,
     show (7 : UInt64).toNat = 7 from rfl, show (5 : UInt64).toNat = 5 from rfl,
-    show (1 : UInt64).toNat = 1 from rfl, land1, land15, land63, land255, land1023, shr]
+    show (1 : UInt64).toNat = 1 from rfl, land1, land15, land63, shr]
   rw [shl_lt _ 31 (by omega) (by omega), shl_lt _ 25 (by omega) (by omega), shl_lt _ 20 (by omega) (by omega),
     shl_lt _ 15 (by omega) (by omega), shl_lt _ 12 (by omega) (by omega), shl_lt _ 8 (by omega) (by omega),
     shl_lt _ 7 (by omega) (by omega)]
@@ -92,12 +92,9 @@ theorem g5_enc (d v : UInt64) (hd : d.toNat < 32) :
   simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight, UInt64.toNat_and,
     show C.g_1.toNat = 1 from rfl, show C.g_1023.toNat = 1023 from rfl,
     show C.g_255.toNat = 255 from rfl, show C.g_111.toNat = 0x6f from rfl,
-    show (31 : UInt64).toNat = 31 from rfl, show (25 : UInt64).toNat = 25 from rfl,
-    show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
-    show (15 : UInt64).toNat = 15 from rfl, show (12 : UInt64).toNat = 12 from rfl,
-    show (11 : UInt64).toNat = 11 from rfl, show (8 : UInt64).toNat = 8 from rfl,
-    show (7 : UInt64).toNat = 7 from rfl, show (5 : UInt64).toNat = 5 from rfl,
-    show (1 : UInt64).toNat = 1 from rfl, land1, land15, land63, land255, land1023, shr]
+    show (31 : UInt64).toNat = 31 from rfl, show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
+    show (12 : UInt64).toNat = 12 from rfl,
+    show (11 : UInt64).toNat = 11 from rfl, show (7 : UInt64).toNat = 7 from rfl, show (1 : UInt64).toNat = 1 from rfl, land1, land255, land1023, shr]
   rw [shl_lt _ 31 (by omega) (by omega), shl_lt _ 21 (by omega) (by omega), shl_lt _ 20 (by omega) (by omega),
     shl_lt _ 12 (by omega) (by omega), shl_lt _ 7 (by omega) (by omega)]
   rw [show v.toNat / 2 ^ 20 % 2 = v.toNat % 2097152 / 2 ^ 20 % 2 by omega,
@@ -119,10 +116,10 @@ theorem g1_enc (f7 f3 d a b : UInt64) (h7 : f7.toNat < 128) (hf : f3.toNat < 8) 
 /-! ## per instruction: C's emitters produce nano-v2's `I.enc` words (registers as Nats < 32) -/
 theorem g10_I (d a v : UInt64) (hd : d.toNat < 32) (ha : a.toNat < 32) :
     (C.g10 d a v).toNat = (I.i .addi d.toNat a.toNat (sI v)).enc := by
-  unfold C.g10; rw [g2_enc _ _ _ _ _ (by decide) (by decide) hd ha]; rfl
+  unfold C.g10; rw [g2_enc _ _ _ _ _ (by decide) hd ha]; rfl
 theorem g11_I (d a v : UInt64) (hd : d.toNat < 32) (ha : a.toNat < 32) :
     (C.g11 d a v).toNat = (I.ld d.toNat a.toNat (sI v)).enc := by
-  unfold C.g11; rw [g2_enc _ _ _ _ _ (by decide) (by decide) hd ha]; rfl
+  unfold C.g11; rw [g2_enc _ _ _ _ _ (by decide) hd ha]; rfl
 theorem g12_I (b a v : UInt64) (hb : b.toNat < 32) (ha : a.toNat < 32) :
     (C.g12 b a v).toNat = (I.sd b.toNat a.toNat (sI v)).enc := by
   unfold C.g12; rw [g3_enc _ _ _ _ (by decide) hb ha]; rfl
@@ -144,7 +141,7 @@ theorem g4_bltu (a b v : UInt64) (ha : a.toNat < 32) (hb : b.toNat < 32) :
 theorem g2_jalr (a : UInt64) (ha : a.toNat < 32) :
     BitVec.ofNat 32 (C.g2 C.g_103 0 0 a 0).toNat =
       BitVec.ofNat 32 ((0 : BitVec 12).toNat <<< 20 ||| a.toNat <<< 15 ||| (0 : Nat) <<< 7 ||| 0x67) := by
-  rw [g2_enc _ _ _ _ _ (by decide) (by decide) (by decide) ha]
+  rw [g2_enc _ _ _ _ _ (by decide) (by decide) ha]
   unfold encIt; rw [bits_sI12]; simp [show C.g_103.toNat = 0x67 from rfl]
 
 end Bridge

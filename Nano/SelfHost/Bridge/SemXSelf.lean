@@ -8,7 +8,7 @@ namespace Templates
 open CallProbe ParSpec NanoMain
 
 theorem setW_zero {env : Env} {s w : Nat} {vs : List UInt64} (hs : 0 < s) : setW env s w vs 0 = env 0 := by
-  simp only [setW]; rw [if_neg (by omega)]
+  simp only [setW]; rw [ite_eq_right (by omega)]
 
 /-- a self-call's argument words start with the fuel slot -/
 theorem svLF_loc0 (K : SC) (f : Nat → SemDX) (rest : List Nd) (env : Env) (sp : Nat) (H : Hp) {r : List UInt64 × Hp}
@@ -154,7 +154,7 @@ end
 end
 
 theorem decE_zero_toNat {env : Env} (h : ¬ env 0 = 0) : (decE env 0).toNat = (env 0).toNat - 1 := by
-  simp only [decE, if_true]
+  simp only [decE, ite_true]
   have : (env 0).toNat ≠ 0 := fun e => h (UInt64.toNat_inj.1 (by simpa using e))
   rw [UInt64.toNat_sub_of_le _ _ (by
     rw [UInt64.le_iff_toNat_le]; simp; omega)]
@@ -196,6 +196,6 @@ theorem loopGoF_self (K : SC) (k p sp : Nat) {fA fB : Nat → SemDX} {z s : Nd} 
         · rfl
         · rename_i st _
           apply ih
-          simp only [setW]; rw [if_neg (by omega)]; omega
+          simp only [setW]; rw [ite_eq_right (by omega)]; omega
 
 end Templates

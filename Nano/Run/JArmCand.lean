@@ -45,9 +45,9 @@ theorem acc20 (p : Nat) (hp : p < 2 ^ 63) :
   unfold e20 e0 kd
   rw [hb]
   by_cases h : p < Cj.length
-  · rw [if_pos ((tU_lt (by omega) (by omega)).2 h), bget_c B hJ hl p (by omega), List.getElem?_eq_getElem h]
+  · rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 h), bget_c B hJ hl p (by omega), List.getElem?_eq_getElem h]
     exact B.l2_kind _ (hJ _ (List.getElem_mem h))
-  · rw [if_neg (fun h' => h ((tU_lt (by omega) (by omega)).1 h')), List.getElem?_eq_none (by omega)]
+  · rw [ite_eq_right (fun h' => h ((tU_lt (by omega) (by omega)).1 h')), List.getElem?_eq_none (by omega)]
     rfl
 
 theorem acc21 (p : Nat) (hp : p < 2 ^ 63) : e21 (Cj.map encG) p.toUInt64 = fA Cj p := by

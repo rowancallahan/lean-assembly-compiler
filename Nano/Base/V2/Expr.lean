@@ -69,9 +69,9 @@ theorem Stk.sp8 {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs
   have := hs.sp; have := hs.hsp; have := hs.hlo; have := hc.lo_pos; omega
 
 theorem get_set_eq (s : St) (r : Nat) (v : UInt64) (h : r ≠ 0) : (s.set r v).get r = v := by
-  rw [get_set, if_pos ⟨rfl, h⟩]
+  rw [get_set, ite_eq_left ⟨rfl, h⟩]
 theorem get_set_ne (s : St) (r j : Nat) (v : UInt64) (h : j ≠ r) : (s.set r v).get j = s.get j := by
-  rw [get_set, if_neg (fun h' => h h'.1)]
+  rw [get_set, ite_eq_right (fun h' => h h'.1)]
 
 theorem getD_append_lt (L : List UInt64) (v : UInt64) (q : Nat) (h : q < L.length) :
     (L ++ [v]).getD q 0 = L.getD q 0 := by
@@ -95,7 +95,7 @@ theorem Stk.push {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hs : Stk c s h 
     · have hq' : q < L.length := by omega
       have : slotA c q ≠ slotA c L.length := by
         unfold slotA; have := hs.hsp; omega
-      simp only [this, if_false]; rw [hs.slots q hq', getD_append_lt _ _ _ hq']
+      simp only [this, ite_false]; rw [hs.slots q hq', getD_append_lt _ _ _ hq']
 
 /-- `pushC`: t6 -= 8, bound check, [t6] := t0 -/
 theorem pushC_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs : Stk c s h L) :
@@ -118,7 +118,7 @@ theorem pushC_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (h
       rw [hea]; unfold Cfg.wok; have := hc.hi8; have := hs.hsp; have := hs.hlo; have := hc.lo8; omega
     let s2 : St := { s1 with w := fun j => if j = ea s1 SP 0 then s1.get T0 else s1.w j }
     have e2 : runL c [.sd T0 SP 0] s1 = some s2 := by
-      simp only [runL, I.run, if_pos hwok]; rfl
+      simp only [runL, I.run, ite_eq_left hwok]; rfl
     refine ⟨.ok s2, SC.Ex.seq (SC.Ex.ins e1) (SC.Ex.seq (SC.Ex.iteT hb (SC.Ex.ins rfl)) (SC.Ex.ins e2)), ?_, ?_⟩
     · refine hs.push _ hfit s2 ?_ ?_ ?_
       · show (s1.get 31).toNat = _; rw [g31]; omega
@@ -133,7 +133,7 @@ theorem pushC_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (h
       · intro a ha; show (if a = ea s1 SP 0 then _ else s1.w a) = _
         rw [hs.hp] at ha
         have hne : a ≠ ea s1 SP 0 := by rw [hea]; omega
-        rw [if_neg hne]; simp [s1]
+        rw [ite_eq_right hne]; simp [s1]
   · have hb : BOp.eval .bgeu (s1.get SP) (s1.get HP) = false := by
       simp only [BOp.eval, decide_eq_false_iff_not, UInt64.le_iff_toNat_le, SP, HP]
       rw [g31, g30, hs.hp]; have := hs.hlo; have := hc.lo_pos; have := hs.hsp; omega
@@ -160,14 +160,14 @@ theorem li_ok (c : Cfg) (s : St) (r : Nat) (hr : r ≠ 0) (n : UInt64) : runL c 
   split
   · next h =>
     simp only [runL, I.run, IOp.eval, Option.bind_some]
-    congr 1; congr 1; unfold St.get; simp only [if_true]
+    congr 1; congr 1; unfold St.get; simp only [ite_true]
     apply UInt64.toNat.inj; rw [UInt64.toNat_add, ofInt_nat]; simp
   · next h =>
     simp only [List.range, List.range.loop, List.reverse_cons, List.reverse_nil, List.nil_append, List.flatMap_cons,
       List.flatMap_nil, List.cons_append, List.append_nil, runL, I.run, IOp.eval, Option.bind_some,
       get_set_eq _ _ _ hr, set_set]
     congr 1; congr 1
-    unfold St.get; simp only [if_true]
+    unfold St.get; simp only [ite_true]
     apply UInt64.toNat.inj
     have hn := n.toNat_lt
     have hk : ∀ k, n.toNat / 256 ^ k < 2 ^ 64 := fun k => Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn
@@ -178,7 +178,7 @@ theorem li_ok (c : Cfg) (s : St) (r : Nat) (hr : r ≠ 0) (n : UInt64) : runL c 
     rw [show (0 + UInt64.ofInt 0).toNat = 0 from rfl]; simp only [Nat.reduceAdd, Nat.reducePow]; omega
 /-- a straight prefix that keeps the stack, then a contracted block -/
 theorem pre_ok {c : Cfg} {l : List I} {b : SC} {s s' : St} {h : Nat} {L vs : List UInt64}
-    (e : runL c l s = some s') (hs' : Stk c s' h L) (k : Keep s s') (hp : s'.get 30 = s.get 30)
+    (e : runL c l s = some s') (k : Keep s s') (hp : s'.get 30 = s.get 30)
     (hb : ∃ r, SC.Ex c b s' r ∧ Post c s' h L vs r) : ∃ r, SC.Ex c (.seq (.ins l) b) s r ∧ Post c s h L vs r := by
   obtain ⟨r, eb, pb⟩ := hb
   refine ⟨r, .seq (.ins e) eb, ?_⟩
@@ -203,7 +203,7 @@ theorem lit_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs 
     ∃ r, SC.Ex c (.seq (.ins (li T0 n)) pushC) s r ∧ Post c s h L [n] r := by
   have hp := pushC_ok hc (hs.set T0 n (by decide) (by decide))
   rw [show (s.set T0 n).get 5 = n from get_set_eq _ _ _ (by decide)] at hp
-  exact pre_ok (li_ok c s T0 (by decide) n) (hs.set T0 n (by decide) (by decide)) (Keep.set s T0 n (by decide) (by decide))
+  exact pre_ok (li_ok c s T0 (by decide) n) (Keep.set s T0 n (by decide) (by decide))
     (get_set_ne _ _ _ _ (by decide)) hp
 
 /-- the `m` slots from `|M| - 1 - o` on -/

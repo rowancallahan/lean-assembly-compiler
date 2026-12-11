@@ -34,7 +34,7 @@ theorem LtL_iff (n : Nat) : ∀ l : List Nd, (∀ i ∈ callIdsL l, i < n) ↔ �
 @[simp] theorem Lt_bin (n op : Nat) (a b : Nd) : Lt n (.bin op a b) ↔ Lt n a ∧ Lt n b := by
   simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_ite (n c : Nat) (a b t e : Nd) : Lt n (.ite c a b t e) ↔ Lt n a ∧ Lt n b ∧ Lt n t ∧ Lt n e := by
-  simp [Lt, callIds, or_imp, forall_and, and_assoc]
+  simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_letE (n s w : Nat) (v b : Nd) : Lt n (.letE s w v b) ↔ Lt n v ∧ Lt n b := by
   simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_pair (n : Nat) (cs : List Nd) : Lt n (.pair cs) ↔ ∀ a ∈ cs, Lt n a := by
@@ -190,7 +190,7 @@ end
 theorem selfOkS_call_self {k : Nat} {as : List Nd} (h : NanoMain.selfOkS k (.call k as) = true) :
     ∃ rest, as = .loc 0 1 :: rest ∧ NanoMain.selfOkSL k rest = true := by
   unfold NanoMain.selfOkS at h
-  rw [if_pos rfl] at h
+  rw [ite_eq_left rfl] at h
   split at h <;> first | exact ⟨_, rfl, h⟩ | cases h
 
 /- a loop step arm's calls (`selfOkS k`): go to defs `≤ k` (earlier ones, or itself) -/
@@ -220,7 +220,7 @@ theorem selfOkS_Lt (k : Nat) : ∀ x : Nd, NanoMain.selfOkS k x = true → Lt (k
       · exact selfOkSL_Lt i rest hr a ha
     · have h' : (decide (i < k) && NanoMain.selfOkSL k as) = true := by
         unfold NanoMain.selfOkS at h
-        rw [if_neg hi] at h
+        rw [ite_eq_right hi] at h
         exact h
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h'
       rw [Lt_call]
@@ -455,7 +455,7 @@ theorem Cn_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L
   have hs := Cn_shTy (defs := defs) (sf := sf) (L := L) (nc := nc) r
   unfold iteX
   dsimp only
-  by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts_apps, consts, U, or_imp, ExprSpec.beqInstU, ExprSpec.apps]
+  by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts, U, or_imp, ExprSpec.beqInstU, ExprSpec.apps]
 
 end
 
@@ -572,8 +572,8 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     · intro m hm; simp [consts] at hm
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
       by_cases hqi : (q == .inp) = true
-      · rw [if_pos hqi] at hq; exact Cn_inpX hq
-      · rw [if_neg hqi] at hq; cases hq; exact hxe
+      · rw [ite_eq_left hqi] at hq; exact Cn_inpX hq
+      · rw [ite_eq_right hqi] at hq; cases hq; exact hxe
   contp := by
     intro bs exp cs fi xs _ _ _ _ _ na
     refine Cn_apps (fun m hm => ?_) ?_

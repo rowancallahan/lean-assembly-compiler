@@ -7,7 +7,7 @@ variable {S : SC} {K : GenRef.Cx}
 
 set_option maxHeartbeats 1000000
 
-theorem cgV_pair (hS : SK S K) (cs : List Nd) (ICS : CGL S K cs) :
+theorem cgV_pair (cs : List Nd) (ICS : CGL S K cs) :
     CGV S K (.pair cs) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -109,10 +109,10 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
     (Mt.plain (primT S pn (h + relO (relP pn as) + lnL S as) ++ (if relP pn as then restT else []))
       (h + relO (relP pn as) + (tmL S as (h + relO (relP pn as))).length) 0)
   cases hb : relP pn as
-  · simp only [hb, relO, relT, if_false, Bool.false_eq_true, List.append_nil, List.nil_append, Nat.add_zero] at mi ⊢
+  · simp only [hb, relO, relT, ite_false, Bool.false_eq_true, List.append_nil, List.nil_append, Nat.add_zero] at mi ⊢
     have m3 := mi.retarget (h + (ca ++ (primT S pn (h + ca.length)).map encG).length)
     simpa [lA, tmL_len] using m3
-  · simp only [hb, relO, relT, if_true] at mi ⊢
+  · simp only [hb, relO, relT, ite_true] at mi ⊢
     have mp := Mt.app (Mt.plain (pushA 1 h 30) h 0) (mi.at (by simp [pushA, push]) rfl)
     have m3 := mp.retarget (h + ((pushA 1 h 30).map encG ++ ca ++
       (primT S pn (h + 4 + ca.length) ++ restT).map encG).length)
@@ -152,7 +152,7 @@ theorem cgV_loop (hS : SK S K) (z : Nd) (s' : Nd) (IZ : CGT S K z) (IS2 : CGT S 
   refine Mt.at (h := h) (X := h + (3 + lnT S z + 2 + lnT S s')) ?_ rfl (by simp [lZ, lS]; omega)
   simpa [lZ, lS, List.append_assoc] using m3
 
-theorem cgV_cont (hS : SK S K) (e : Nd)  :
+theorem cgV_cont (e : Nd)  :
     CGV S K (.cont e) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -164,7 +164,7 @@ theorem cgL_nil : CGL S K [] := by
   obtain ⟨rfl, rfl, rfl⟩ := invS_nil hc
   exact ⟨by simp [serL], by simpa [tmL] using Mt.plain [] h h, fun _ => rfl, trivial⟩
 
-theorem cgL_cons (hS : SK S K) (x : Nd) (xs : List Nd) (IX : CGV S K x) (IL : CGL S K xs) :
+theorem cgL_cons (x : Nd) (xs : List Nd) (IX : CGV S K x) (IL : CGL S K xs) :
     CGL S K (x :: xs) := by
   intro d i h n c i' E nb hn sa hc hd hh
   subst hn

@@ -50,8 +50,8 @@ theorem takeWhile_app {p : UInt8 → Bool} : ∀ (l m : List UInt8), (∃ x ∈ 
         · rw [hx] at hpy; cases hpy
         · exact ⟨y, h, hpy⟩
       obtain ⟨h1, h2⟩ := takeWhile_app l m this
-      simp [List.takeWhile_cons, List.dropWhile_cons, hx, h1, h2]
-    · simp [List.takeWhile_cons, List.dropWhile_cons, hx]
+      simp [hx, h1, h2]
+    · simp [hx]
 
 theorem op_no10 : ∀ e ∈ opTable, 10 ∉ e.1 := by decide
 
@@ -86,14 +86,14 @@ theorem blockEnd_app : ∀ (d : Nat) (l m t : List UInt8), blockEnd d l = some t
     have s1 : r <:+ c :: c' :: r := (List.suffix_cons _ _).trans (List.suffix_cons _ _)
     have s2 : c' :: r <:+ c :: c' :: r := List.suffix_cons _ _
     split at h
-    · rename_i h1; rw [if_pos h1]
+    · rename_i h1; rw [ite_eq_left h1]
       split at h
-      · rename_i h2; rw [if_pos h2]; cases h; exact ⟨rfl, s1⟩
-      · rename_i h2; rw [if_neg h2]; obtain ⟨a, b⟩ := blockEnd_app _ r m t h; exact ⟨a, b.trans s1⟩
-    · rename_i h1; rw [if_neg h1]
+      · rename_i h2; rw [ite_eq_left h2]; cases h; exact ⟨rfl, s1⟩
+      · rename_i h2; rw [ite_eq_right h2]; obtain ⟨a, b⟩ := blockEnd_app _ r m t h; exact ⟨a, b.trans s1⟩
+    · rename_i h1; rw [ite_eq_right h1]
       split at h
-      · rename_i h2; rw [if_pos h2]; obtain ⟨a, b⟩ := blockEnd_app _ r m t h; exact ⟨a, b.trans s1⟩
-      · rename_i h2; rw [if_neg h2]
+      · rename_i h2; rw [ite_eq_left h2]; obtain ⟨a, b⟩ := blockEnd_app _ r m t h; exact ⟨a, b.trans s1⟩
+      · rename_i h2; rw [ite_eq_right h2]
         obtain ⟨a, b⟩ := blockEnd_app _ (c' :: r) m t h
         simp only [List.cons_append] at a; exact ⟨a, b.trans s2⟩
 
@@ -105,21 +105,21 @@ theorem attrEnd_app : ∀ (l w : List UInt8) (d : Bool) (m t : List UInt8), attr
     have IH := fun w d h => attrEnd_app r w d m t h
     have sr := List.suffix_cons b r
     split at h
-    · rename_i h1; rw [if_pos h1]; split at h
+    · rename_i h1; rw [ite_eq_left h1]; split at h
       · cases h
-      · rename_i h2; rw [if_neg h2]; obtain ⟨a, b'⟩ := IH _ _ h; exact ⟨a, b'.trans sr⟩
-    · rename_i h1; rw [if_neg h1]; split at h
+      · rename_i h2; rw [ite_eq_right h2]; obtain ⟨a, b'⟩ := IH _ _ h; exact ⟨a, b'.trans sr⟩
+    · rename_i h1; rw [ite_eq_right h1]; split at h
       · cases h
-      · rename_i h2; rw [if_neg h2]
+      · rename_i h2; rw [ite_eq_right h2]
         split at h
-        · rename_i h3; rw [if_pos h3]; obtain ⟨a, b'⟩ := IH _ _ h; exact ⟨a, b'.trans sr⟩
-        · rename_i h3; rw [if_neg h3]; split at h
-          · rename_i h4; rw [if_pos h4]; split at h
-            · rename_i h5; rw [if_pos h5]; obtain ⟨a, b'⟩ := IH _ _ h; exact ⟨a, b'.trans sr⟩
+        · rename_i h3; rw [ite_eq_left h3]; obtain ⟨a, b'⟩ := IH _ _ h; exact ⟨a, b'.trans sr⟩
+        · rename_i h3; rw [ite_eq_right h3]; split at h
+          · rename_i h4; rw [ite_eq_left h4]; split at h
+            · rename_i h5; rw [ite_eq_left h5]; obtain ⟨a, b'⟩ := IH _ _ h; exact ⟨a, b'.trans sr⟩
             · cases h
-          · rename_i h4; rw [if_neg h4]; split at h
-            · rename_i h5; rw [if_pos h5]; split at h
-              · rename_i h6; rw [if_pos h6]; cases h; exact ⟨rfl, sr⟩
+          · rename_i h4; rw [ite_eq_right h4]; split at h
+            · rename_i h5; rw [ite_eq_left h5]; split at h
+              · rename_i h6; rw [ite_eq_left h6]; cases h; exact ⟨rfl, sr⟩
               · cases h
             · cases h
 
@@ -151,7 +151,7 @@ theorem scopeLine_app (k : Nat) (r m n e : List UInt8) (hr : (10 : UInt8) ∈ r)
     (List.dropWhile_suffix _).trans ((List.dropWhile_suffix _).trans (List.dropWhile_suffix _))
   simp only [Option.ite_none_right_eq_some, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨hc, rfl, rfl⟩ := h
-  exact ⟨if_pos hc, sfx⟩
+  exact ⟨ite_eq_left hc, sfx⟩
 
 theorem last_cons {c : UInt8} {r : List UInt8} (hl : (c :: r).getLast? = some 10) (hr : r ≠ []) : r.getLast? = some 10 := by
   rw [← hl, last_of_suffix (List.suffix_cons c r) hr]
@@ -171,7 +171,7 @@ theorem docWs_app : ∀ (F F' : Nat) (l m t : List UInt8), F ≤ F' → l.getLas
     · subst hr0
       simp at hl; subst hl
       simp only [docWs] at h
-      rw [if_pos (by simp)] at h; exact absurd (docWs_nil f t h) ht
+      rw [ite_eq_left (by simp)] at h; exact absurd (docWs_nil f t h) ht
     have hlr := last_cons hl hr0
     have hh : (r ++ m).head? = r.head? := by
       cases r with
@@ -193,15 +193,15 @@ theorem docWs_app : ∀ (F F' : Nat) (l m t : List UInt8), F ≤ F' → l.getLas
     simp only [List.cons_append, docWs] at h ⊢
     rw [hh, htl]
     split at h
-    · rename_i h1; rw [if_pos h1]
+    · rename_i h1; rw [ite_eq_left h1]
       obtain ⟨a, b⟩ := docWs_app f f' r m t (by omega) hlr h ht
       exact ⟨a, b.trans sr⟩
-    rename_i h1; rw [if_neg h1]
+    rename_i h1; rw [ite_eq_right h1]
     split at h
     · cases h
-    rename_i h1'; rw [if_neg h1']
+    rename_i h1'; rw [ite_eq_right h1']
     split at h
-    · rename_i h2; rw [if_pos h2]
+    · rename_i h2; rw [ite_eq_left h2]
       have h10 : (10 : UInt8) ∈ r := List.mem_of_getLast? hlr
       obtain ⟨-, d2⟩ := takeWhile_app (p := (· != 10)) r m ⟨10, h10, by decide⟩
       rw [d2]
@@ -210,10 +210,10 @@ theorem docWs_app : ∀ (F F' : Nat) (l m t : List UInt8), F ≤ F' → l.getLas
         rw [e] at h; exact ht (docWs_nil f t h)
       obtain ⟨a, b⟩ := docWs_app f f' _ m t (by omega) (by rw [← hlr]; exact last_of_suffix sd hne) h ht
       exact ⟨a, b.trans (sd.trans sr)⟩
-    rename_i h2; rw [if_neg h2]
+    rename_i h2; rw [ite_eq_right h2]
     split at h
     · rename_i h3
-      rw [hh2 h3.2.1, if_pos h3]
+      rw [hh2 h3.2.1, ite_eq_left h3]
       have htt : (r.tail ++ m).tail = r.tail.tail ++ m := List.tail_append_of_ne_nil (t45 h3.2.1)
       rw [htt]
       obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 h
@@ -226,7 +226,7 @@ theorem docWs_app : ∀ (F F' : Nat) (l m t : List UInt8), F ≤ F' → l.getLas
     · rename_i h3
       have h3' : ¬ (c = 47 ∧ r.head? = some 45 ∧ (r.tail ++ m).head? ≠ some 45 ∧ (r.tail ++ m).head? ≠ some 33) := by
         intro e; rw [hh2 e.2.1] at e; exact h3 e
-      rw [if_neg h3']; cases h; exact ⟨rfl, List.suffix_refl _⟩
+      rw [ite_eq_right h3']; cases h; exact ⟨rfl, List.suffix_refl _⟩
 
 theorem startsWord_app (w u m : List UInt8) (hw : 10 ∉ w) (hu : u.getLast? = some 10) :
     startsWord w (u ++ m) = startsWord w u := by
@@ -297,9 +297,9 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       · rfl
     rw [hst]
     split at h
-    · rename_i hw; rw [if_pos hw]; cases h
+    · rename_i hw; rw [ite_eq_left hw]; cases h
       exact ⟨rfl, suf _ (List.suffix_cons _ _)⟩
-    rename_i hw; rw [if_neg hw]
+    rename_i hw; rw [ite_eq_right hw]
     have hne : r0 ≠ [] := by
       rintro rfl; simp at hl; subst hl; exact hw (by decide)
     obtain ⟨a0, r1, rfl⟩ : ∃ a0 r1, r0 = a0 :: r1 := by
@@ -314,7 +314,7 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       · exact e
     have sr1 : r1 <:+ c :: a0 :: r1 := (List.suffix_cons _ _).trans (List.suffix_cons _ _)
     split at h
-    · rename_i h45; rw [if_pos h45]; cases h
+    · rename_i h45; rw [ite_eq_left h45]; cases h
       have ha0 : a0 = 45 := by simp at h45; exact h45.2
       have hm : (10 : UInt8) ∈ r1 := by
         rcases List.mem_cons.1 h10r with e | e
@@ -322,15 +322,15 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
         · exact e
       obtain ⟨-, t2⟩ := takeWhile_app (p := (· != 10)) r1 m ⟨10, hm, by decide⟩
       rw [t2]; exact ⟨rfl, suf _ ((List.dropWhile_suffix _).trans sr1)⟩
-    rename_i h45; rw [if_neg h45]
+    rename_i h45; rw [ite_eq_right h45]
     split at h
-    · rename_i h47; rw [if_pos h47]
+    · rename_i h47; rw [ite_eq_left h47]
       obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨hdn, hcn, rfl, rfl⟩ : (r1.head? = some 45 → declNext 2 t = true) ∧
           (r1.head? = some 33 → cmdNext t = true) ∧ e = [] ∧ t = r := by
         cases hb2 : (r1.head? == some 45 && !declNext 2 t)
         · cases hb3 : (r1.head? == some 33 && !cmdNext t)
-          · simp only [hb2, hb3, Bool.false_eq_true, if_false, ite_false, Option.some.injEq, Prod.mk.injEq] at he
+          · simp only [hb2, hb3, Bool.false_eq_true, ite_false, ite_false, Option.some.injEq, Prod.mk.injEq] at he
             exact ⟨fun e => by simpa [e] using hb2, fun e => by simpa [e] using hb3, he.1.symm, he.2⟩
           · simp [hb2, hb3] at he
         · simp [hb2] at he
@@ -342,7 +342,7 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
         | cons a r => rfl
       simp only [hh]
       by_cases hc : (r1.head? == some 45 || r1.head? == some 33) = true
-      · rw [if_pos hc]; simp only [hc, ite_true] at hb
+      · rw [ite_eq_left hc]; simp only [hc, ite_true] at hb
         obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 hb
         have hune : u ≠ [] := fun e => by rw [e] at hd; simp [blockEnd] at hd
         have hr1t : r1.tail ≠ [] := fun e => by rw [e] at hu; exact hune (docWs_nil _ _ hu)
@@ -367,8 +367,8 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
             have htn : t ≠ [] := by rintro rfl; simp [cmdNext, docWs, List.isPrefixOf, startsWord, PRIV, DEF, NS, SEC, END] at d
             simp [cmdNext_app t m (by rw [← hl]; exact last_of_suffix st htn) d]
           · simp [e]
-        simp only [hdn', hcn', Bool.false_eq_true, if_false]; exact ⟨trivial, suf _ st⟩
-      · rw [if_neg hc]
+        simp only [hdn', hcn', Bool.false_eq_true, ite_false]; exact ⟨trivial, suf _ st⟩
+      · rw [ite_eq_right hc]
         have hc' : (r1.head? == some 45 || r1.head? == some 33) = false := by simpa using hc
         simp only [hc', Bool.false_eq_true, ite_false] at hb
         have htl : (r1 ++ m).tail = r1.tail ++ m := List.tail_append_of_ne_nil hr1
@@ -382,17 +382,17 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
           cases e : r1.head? == some 33
           · rfl
           · exact absurd (by simp [e]) hc
-        rw [b1, Option.bind_some]; simp only [n45, n33, Bool.false_and, Bool.false_eq_true, if_false]
+        rw [b1, Option.bind_some]; simp only [n45, n33, Bool.false_and, Bool.false_eq_true, ite_false]
         exact ⟨trivial, suf _ (b2.trans ((List.tail_suffix _).trans sr1))⟩
-    rename_i h47; rw [if_neg h47]
+    rename_i h47; rw [ite_eq_right h47]
     split at h
-    · rename_i h64; rw [if_pos h64]
+    · rename_i h64; rw [ite_eq_left h64]
       obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨hdn, hon, rfl, rfl⟩ : declNext 1 t = true ∧ attrOnce (r1.take (r1.length - t.length)) = true ∧ e = [] ∧
           t = r := by
         cases hb2 : (declNext 1 t && attrOnce (r1.take (r1.length - t.length)))
         · simp [hb2] at he
-        · simp only [hb2, if_true, ite_true, Option.some.injEq, Prod.mk.injEq] at he
+        · simp only [hb2, ite_true, ite_true, Option.some.injEq, Prod.mk.injEq] at he
           rw [Bool.and_eq_true] at hb2
           exact ⟨hb2.1, hb2.2, he.1.symm, he.2⟩
       obtain ⟨b1, b2⟩ := attrEnd_app r1 [] false m t hb
@@ -404,9 +404,9 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
           List.take_append_of_le_length (by omega)]
         exact hon
       rw [b1, Option.bind_some]
-      simp only [declNext_app 1 t m (by rw [← hl]; exact last_of_suffix st htn) hdn, hon', Bool.and_true, if_true, ite_true]
+      simp only [declNext_app 1 t m (by rw [← hl]; exact last_of_suffix st htn) hdn, hon', Bool.and_true, ite_true, ite_true]
       exact ⟨trivial, suf _ st⟩
-    rename_i h64; rw [if_neg h64]
+    rename_i h64; rw [ite_eq_right h64]
     have hf : opTable.find? (fun e => e.1.isPrefixOf (c :: a0 :: (r1 ++ m))) =
         opTable.find? (fun e => e.1.isPrefixOf (c :: a0 :: r1)) :=
       find?_congr _ (fun x hx => by
@@ -429,17 +429,17 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       split at h
       · rename_i hd
         split at h
-        · cases h; rw [if_pos hd, if_pos ‹_›]; exact ⟨rfl, suf _ sd⟩
+        · cases h; rw [ite_eq_left hd, ite_eq_left ‹_›]; exact ⟨rfl, suf _ sd⟩
         · rename_i hdec
           split at h
-          · rename_i hhex; cases h; rw [if_pos hd, if_neg hdec, if_pos hhex]; exact ⟨rfl, suf _ sd⟩
+          · rename_i hhex; cases h; rw [ite_eq_left hd, ite_eq_right hdec, ite_eq_left hhex]; exact ⟨rfl, suf _ sd⟩
           · cases h
       · split at h
         · rename_i hd hwc
-          rw [if_neg hd, if_pos hwc]
+          rw [ite_eq_right hd, ite_eq_left hwc]
           split at h
           · cases h
-          rename_i hop; rw [if_neg hop]
+          rename_i hop; rw [ite_eq_right hop]
           have hm := mem_dropWhile (p := isW) _ h10 (by decide)
           rcases hsk : scopeKw.lookup ((c :: a0 :: r1).takeWhile isW) with _ | k
           · simp only [hsk] at h ⊢
@@ -447,12 +447,12 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
             · rename_i hdk
               split at h
               · rename_i hdn
-                cases h; rw [if_pos hdk]
+                cases h; rw [ite_eq_left hdk]
                 have hne : (c :: a0 :: r1).dropWhile isW ≠ [] := fun e => by rw [e] at hm; simp at hm
-                rw [if_pos (declNext_app 0 _ m (by rw [← hl]; exact last_of_suffix sd hne) hdn)]
+                rw [ite_eq_left (declNext_app 0 _ m (by rw [← hl]; exact last_of_suffix sd hne) hdn)]
                 exact ⟨rfl, suf _ sd⟩
               · cases h
-            · cases h; rw [if_neg ‹_›]; exact ⟨rfl, suf _ sd⟩
+            · cases h; rw [ite_eq_right ‹_›]; exact ⟨rfl, suf _ sd⟩
           · simp only [hsk] at h ⊢
             obtain ⟨⟨n, e'⟩, hs, he⟩ := Option.map_eq_some_iff.1 h
             simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
@@ -505,15 +505,15 @@ theorem detokA_mono : ∀ (f k : Nat) (l : List Nat) (acc out : List Tok), detok
     rw [show f + 1 + k = (f + k) + 1 by omega]
     simp only [detokA] at h ⊢
     split at h
-    · rw [if_pos ‹_›]; split at h
-      · rw [if_pos ‹_›]; exact detokA_mono f k _ _ _ h
+    · rw [ite_eq_left ‹_›]; split at h
+      · rw [ite_eq_left ‹_›]; exact detokA_mono f k _ _ _ h
       · cases h
-    · rw [if_neg ‹_›]; split at h
-      · rw [if_pos ‹_›]
+    · rw [ite_eq_right ‹_›]; split at h
+      · rw [ite_eq_left ‹_›]
         obtain ⟨⟨n, r'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
         rw [h1]; exact detokA_mono f k _ _ _ h
-      · rw [if_neg ‹_›]; split at h
-        · rw [if_pos ‹_›]; exact detokA_mono f k _ _ _ h
+      · rw [ite_eq_right ‹_›]; split at h
+        · rw [ite_eq_left ‹_›]; exact detokA_mono f k _ _ _ h
         · cases h
 
 theorem detokA_len : ∀ (f : Nat) (l : List Nat) (acc out : List Tok), detokA f l acc = some out →
@@ -523,22 +523,22 @@ theorem detokA_len : ∀ (f : Nat) (l : List Nat) (acc out : List Tok), detokA f
   | f + 1, t :: r, acc, out, h => by
     simp only [detokA, List.length_cons] at h ⊢
     split at h
-    · rw [if_pos ‹_›]; split at h
-      · rename_i h8; rw [if_pos h8]
+    · rw [ite_eq_left ‹_›]; split at h
+      · rename_i h8; rw [ite_eq_left h8]
         have := detokA_mono _ (r.length - (r.drop 8).length) _ _ _ (detokA_len f _ _ _ h)
         rw [show (r.drop 8).length + 1 + (r.length - (r.drop 8).length) = r.length + 1 by simp; omega] at this
         exact this
       · cases h
-    · rw [if_neg ‹_›]; split at h
-      · rw [if_pos ‹_›]
+    · rw [ite_eq_right ‹_›]; split at h
+      · rw [ite_eq_left ‹_›]
         obtain ⟨⟨n, r'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
         rw [h1]; simp only [Option.bind_some]
         have hl := idn_len r h1
         have := detokA_mono _ (r.length - r'.length) _ _ _ (detokA_len f _ _ _ h)
         rw [show r'.length + 1 + (r.length - r'.length) = r.length + 1 by omega] at this
         exact this
-      · rw [if_neg ‹_›]; split at h
-        · rw [if_pos ‹_›]; exact detokA_len f _ _ _ h
+      · rw [ite_eq_right ‹_›]; split at h
+        · rw [ite_eq_left ‹_›]; exact detokA_len f _ _ _ h
         · cases h
 
 theorem detokA_acc2 : ∀ (f : Nat) (l : List Nat) (acc acc2 : List Tok),
@@ -575,19 +575,19 @@ theorem detokA_app : ∀ (f g : Nat) (a b : List Nat) (acc out res : List Tok), 
     rw [show f + 1 + g = (f + g) + 1 by omega]
     simp only [detokA, List.cons_append] at h ⊢
     split at h
-    · rw [if_pos ‹_›]; split at h
+    · rw [ite_eq_left ‹_›]; split at h
       · rename_i h8
-        rw [if_pos (by simp; omega)]
+        rw [ite_eq_left (by simp; omega)]
         rw [List.drop_append_of_le_length h8, List.take_append_of_le_length h8]
         exact detokA_app f g _ b _ out res h h2
       · cases h
-    · rw [if_neg ‹_›]; split at h
-      · rw [if_pos ‹_›]
+    · rw [ite_eq_right ‹_›]; split at h
+      · rw [ite_eq_left ‹_›]
         obtain ⟨⟨n, r'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
         rw [idn_app r b h1]; simp only [Option.bind_some]
         exact detokA_app f g _ b _ out res h h2
-      · rw [if_neg ‹_›]; split at h
-        · rw [if_pos ‹_›]; exact detokA_app f g _ b _ out res h h2
+      · rw [ite_eq_right ‹_›]; split at h
+        · rw [ite_eq_left ‹_›]; exact detokA_app f g _ b _ out res h h2
         · cases h
 
 /-- `tokens` of a concatenation -/

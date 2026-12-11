@@ -166,7 +166,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | shiftNum op => exact h_shiftNum r (hN rfl) hs
   | letPairX tl => exact h_letPairX r hs
   | letPairY x tl => exact h_letPairY r hs
-  | stash x => exact h_stash r hs
+  | stash x => exact h_stash r
   | letPairSemi y tl =>
     simp [effF, St.g] at hg; exact h_letPairSemi r (by intro e; simp [e] at hg) (cinv_stash (hR.cinv (cinv_init _))) sm1 sm6 hs
   | mkCont f' k =>
@@ -202,8 +202,8 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | zeroDone => simp [effF, St.g] at hg; exact h_zeroDone r hD (by intro e; simp [e] at hg) hs
   | mkLoop => exact h_mkLoop r hD (hN rfl) hs
   | defEnd => exact h_defEnd r hD sm1 sm4 hs
-  | flat n => obtain ⟨a, b, c⟩ := reach_flat hR; exact h_flat r hD (by have := (rep_bounds r).2.2; omega) b c hs
-  | flatL ns => exact h_flatL r hD hs
+  | flat n => obtain ⟨a, b, c⟩ := reach_flat hR; exact h_flat r (by have := (rep_bounds r).2.2; omega) b c hs
+  | flatL ns => exact h_flatL r hs
   | defClose => exact absurd rfl hf2
   | tupRest => exact h_tupRest r hs
 

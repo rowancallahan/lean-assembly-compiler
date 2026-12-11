@@ -275,7 +275,7 @@ theorem sound {Γ : List Expr} {ρ : BVarIdx → V} (hΓ : GammaOk M φ ρ Γ) :
     have hFB : ∀ x (h : x ∈ˢ A), Denotes M.cval env φ (push x ρ) b (F x) ∧ Denotes M.cval env φ (push x ρ) S (B x) ∧
         F x ∈ˢ B x := by
       intro x h
-      simp only [F, B, h, dif_pos]
+      simp only [F, B, h, dite_eq_left]
       exact Classical.choose_spec (Classical.choose_spec (hx x h))
     have hr : regime φ (⟨.never⟩ : BinderMeta).pw ≠ 0 := by rw [EngineLam.regime_never]; exact Nat.one_ne_zero
     refine ⟨_, _, .lam dT (fun x h => (hFB x h).1) (fun h0 => absurd h0 hr),

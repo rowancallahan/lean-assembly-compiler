@@ -574,6 +574,7 @@ enum_lemmas OP OE SN CA CB IA IB CV DC HZ HP over [
     (xor, x ^^^ y, "HXor.hXor", "HXor", "hXor", "instHXorOfXorOp", "instXorOpUInt64", conv_xor64, xor64C, Nat.xor (x.toNat % big) (y.toNat % big), (by rw [mx, my]; exact UInt64.toNat_xor x y)),
     (div, x / y, "HDiv.hDiv", "HDiv", "hDiv", "instHDiv", "instDivUInt64", conv_div64, div64C, x.toNat % big / (y.toNat % big), (by rw [mx, my]; exact UInt64.toNat_div x y)),
     (mod, x % y, "HMod.hMod", "HMod", "hMod", "instHMod", "instModUInt64", conv_mod64, mod64C, x.toNat % big % (y.toNat % big), (by rw [mx, my]; exact UInt64.toNat_mod x y))] in
+omit hps in
 theorem bin_OP {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
     (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c SN ls) [t1, t2, t3, i, a, b]) (.w (OE)) := by

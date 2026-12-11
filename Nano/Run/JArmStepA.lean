@@ -18,7 +18,7 @@ private theorem mul_ne {a b : UInt64} (h : a * b ≠ 0) : a ≠ 0 ∧ b ≠ 0 :=
 private theorem ite_ne {p : Prop} [Decidable p] (h : (if p then (1 : UInt64) else 0) ≠ 0) : p := by
   by_cases hp : p
   · exact hp
-  · rw [if_neg hp] at h; exact absurd rfl h
+  · rw [ite_eq_right hp] at h; exact absurd rfl h
 
 private theorem mr_mapped {r : Nat} (h : NTm.mr r = true) : mapped r = true ∧ r ≠ 0 := by
   unfold NTm.mr at h
@@ -68,10 +68,10 @@ private theorem e66_iu (B : JArmBits) (z : Int) (h1 : -2 ^ 63 ≤ z) (h2 : z < 2
   unfold e66
   rw [B.l4_neg z h1 h2]
   by_cases h : z < 0
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     have : z.toNat = 0 := by omega
     rw [this]; rfl
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     exact ArmRA.iu_nn (by omega) h2
 
 /-! ## the kind of the head instruction, from the atom code -/
@@ -227,7 +227,7 @@ theorem stepAt_3 : StepAt 3 := by
       B.l4_reg y (mr_mapped m3).1]
     by_cases h3 : op = 3
     · subst h3
-      rw [if_pos (show (Nat.toUInt64 3 == 3) = true from rfl),
+      rw [ite_eq_left (show (Nat.toUInt64 3 == 3) = true from rfl),
         show e52 3531603968 17 0 0 = (ArmEnc.movz 17 0).toUInt64 from
           B.l4_e52 3531603968 17 0 0 (by omega) (by omega) (by omega) (by omega) (by omega),
         show e51 2600485888 (armReg d).toUInt64 (armReg x).toUInt64 (armReg y).toUInt64 = _ from
@@ -235,10 +235,10 @@ theorem stepAt_3 : StepAt 3 := by
             (aR_lt d) (aR_lt x) (aR_lt y)]
       rw [bpush, bpush, List.append_assoc]
       rfl
-    rw [if_neg (show ¬ (op.toUInt64 == 3) = true from fun h => h3 (tU_inj (by omega) (by omega) (eq_of_beq h)))]
+    rw [ite_eq_right (show ¬ (op.toUInt64 == 3) = true from fun h => h3 (tU_inj (by omega) (by omega) (eq_of_beq h)))]
     by_cases h9 : op = 9
     · subst h9
-      rw [if_pos (show (Nat.toUInt64 9 == 9) = true from rfl),
+      rw [ite_eq_left (show (Nat.toUInt64 9 == 9) = true from rfl),
         show e51 2596276224 16 (armReg x).toUInt64 (armReg y).toUInt64 = _ from
           B.l4_e51 (aluC 9) 16 (armReg x) (armReg y) (aluC_ok 9).1 (aluC_ok 9).2.1 (aluC_ok 9).2.2 (by omega) (aR_lt x) (aR_lt y),
         show e51 2596276224 17 (armReg y).toUInt64 (armReg y).toUInt64 = _ from
@@ -249,10 +249,10 @@ theorem stepAt_3 : StepAt 3 := by
       rw [bpush, bpush, bpush, bpush]
       simp only [NTm.a, List.append_assoc]
       rfl
-    rw [if_neg (show ¬ (op.toUInt64 == 9) = true from fun h => h9 (tU_inj (by omega) (by omega) (eq_of_beq h)))]
+    rw [ite_eq_right (show ¬ (op.toUInt64 == 9) = true from fun h => h9 (tU_inj (by omega) (by omega) (eq_of_beq h)))]
     by_cases h10 : op = 10
     · subst h10
-      rw [if_pos (show (Nat.toUInt64 10 == 10) = true from rfl),
+      rw [ite_eq_left (show (Nat.toUInt64 10 == 10) = true from rfl),
         show e51 2596276224 16 (armReg x).toUInt64 (armReg y).toUInt64 = _ from
           B.l4_e51 (aluC 9) 16 (armReg x) (armReg y) (aluC_ok 9).1 (aluC_ok 9).2.1 (aluC_ok 9).2.2 (by omega) (aR_lt x) (aR_lt y),
         show e52 3531603968 17 0 0 = (ArmEnc.movz 17 0).toUInt64 from
@@ -264,11 +264,11 @@ theorem stepAt_3 : StepAt 3 := by
       rw [bpush, bpush, bpush, bpush]
       simp only [NTm.a, List.append_assoc]
       rfl
-    rw [if_neg (show ¬ (op.toUInt64 == 10) = true from fun h => h10 (tU_inj (by omega) (by omega) (eq_of_beq h))),
+    rw [ite_eq_right (show ¬ (op.toUInt64 == 10) = true from fun h => h10 (tU_inj (by omega) (by omega) (eq_of_beq h))),
       B.l4_alu op (by omega),
       B.l4_e51 (aluC op) (armReg d) (armReg x) (armReg y) (aluC_ok op).1 (aluC_ok op).2.1 (aluC_ok op).2.2
           (aR_lt d) (aR_lt x) (aR_lt y)]
-    simp only [NTm.a, if_neg h3, if_neg h9, if_neg h10]
+    simp only [NTm.a, ite_eq_right h3, ite_eq_right h9, ite_eq_right h10]
     rfl
 
 /-! ## 2: addi -/
@@ -278,8 +278,8 @@ private theorem liL_small (t : Nat) (imm : Int) (h1 : -2048 ≤ imm) (h2 : imm <
   rw [← iu_ofInt, iu_toNat]
   unfold liL
   by_cases h : 0 ≤ imm
-  · rw [if_pos (by omega)]; simp
-  · rw [if_neg (by omega), if_pos (by omega)]; simp
+  · rw [ite_eq_left (by omega)]; simp
+  · rw [ite_eq_right (by omega), ite_eq_left (by omega)]; simp
 
 theorem stepAt_2 : StepAt 2 := by
   intro Cj hJ hl q hq hc he
@@ -309,20 +309,20 @@ theorem stepAt_2 : StepAt 2 := by
     rw [e40_2, a1, a2, a3, B.l4_reg d (mr_mapped m1).1]
     by_cases h0 : n = 0
     · subst h0
-      rw [if_pos (show (Nat.toUInt64 0 == 0) = true from rfl), B.l4_li o (armReg d) (iu imm) (aR_lt d), iu_ofInt]
+      rw [ite_eq_left (show (Nat.toUInt64 0 == 0) = true from rfl), B.l4_li o (armReg d) (iu imm) (aR_lt d), iu_ofInt]
       rfl
-    · rw [if_neg (show ¬ (n.toUInt64 == 0) = true from fun h => h0 (tU_inj (by omega) (by omega) (eq_of_beq h))),
+    · rw [ite_eq_right (show ¬ (n.toUInt64 == 0) = true from fun h => h0 (tU_inj (by omega) (by omega) (eq_of_beq h))),
         B.l4_reg n m2,
         B.l4_neg imm (by omega) (by omega)]
-      simp only [NTm.a, if_neg h0]
+      simp only [NTm.a, ite_eq_right h0]
       by_cases hn : imm < 0
       · have e : 0 - iu imm = imm.natAbs.toUInt64 := by
           apply ArmRA.u64; rw [UInt64.toNat_sub, iu_toNat, ArmRA.toU_toNat (by omega)]; simp; omega
-        rw [if_pos hn, if_pos (show ((1 : UInt64) == 1) = true from rfl), if_pos hn, e,
+        rw [ite_eq_left hn, ite_eq_left (show ((1 : UInt64) == 1) = true from rfl), ite_eq_left hn, e,
           show e50 3506438144 (armReg d).toUInt64 (armReg n).toUInt64 imm.natAbs.toUInt64 = _ from
             B.l4_e50 3506438144 (armReg d) (armReg n) imm.natAbs (by omega) (by omega) (aR_lt d) (aR_lt n) (by omega)]
         rfl
-      · rw [if_neg hn, if_neg (show ¬ ((0 : UInt64) == 1) = true from by decide), if_neg hn, ArmRA.iu_nn (by omega) (by omega),
+      · rw [ite_eq_right hn, ite_eq_right (show ¬ ((0 : UInt64) == 1) = true from by decide), ite_eq_right hn, ArmRA.iu_nn (by omega) (by omega),
           show e50 2432696320 (armReg d).toUInt64 (armReg n).toUInt64 imm.toNat.toUInt64 = _ from
             B.l4_e50 2432696320 (armReg d) (armReg n) imm.toNat (by omega) (by omega) (aR_lt d) (aR_lt n) (by omega)]
         rfl
@@ -389,7 +389,7 @@ theorem stepAt_5 : StepAt 5 := by
     rw [e40_5, a1, a2, a3, B.l4_reg n (mr_mapped m2).1]
     by_cases h0 : s = 0
     · subst h0
-      rw [if_pos (show (Nat.toUInt64 0 == 0) = true from rfl),
+      rw [ite_eq_left (show (Nat.toUInt64 0 == 0) = true from rfl),
         show e52 3531603968 17 0 0 = (ArmEnc.movz 17 0).toUInt64 from
           B.l4_e52 3531603968 17 0 0 (by omega) (by omega) (by omega) (by omega) (by omega)]
       have e := B.l4_mem (bpush o (ArmEnc.movz 17 0).toUInt64) true 17 (armReg n) off (by omega) (aR_lt n) (by omega)
@@ -397,9 +397,9 @@ theorem stepAt_5 : StepAt 5 := by
       refine e.trans ?_
       rw [bpush, List.append_assoc]
       rfl
-    · rw [if_neg (show ¬ (s.toUInt64 == 0) = true from fun h => h0 (tU_inj (by omega) (by omega) (eq_of_beq h))),
+    · rw [ite_eq_right (show ¬ (s.toUInt64 == 0) = true from fun h => h0 (tU_inj (by omega) (by omega) (eq_of_beq h))),
         B.l4_reg s m1]
-      simp only [NTm.a, if_neg h0]
+      simp only [NTm.a, ite_eq_right h0]
       exact B.l4_mem o true (armReg s) (armReg n) off (aR_lt s) (aR_lt n) (by omega) (by omega) hal
 
 /-! ## 20: jal -/
@@ -444,11 +444,11 @@ theorem stepAt_20 : StepAt 20 := by
     rw [e40_20, a1, e65', eg]
     by_cases h0 : rd = 0
     · subst h0
-      rw [if_pos (show (Nat.toUInt64 0 == 0) = true from rfl), show e63 335544320 _ = _ from B.l4_e63 335544320 _ (by omega) (by omega)]
+      rw [ite_eq_left (show (Nat.toUInt64 0 == 0) = true from rfl), show e63 335544320 _ = _ from B.l4_e63 335544320 _ (by omega) (by omega)]
       rfl
     · have h1 : rd = 1 := by omega
       subst h1
-      rw [if_neg (show ¬ (Nat.toUInt64 1 == 0) = true from by decide), show e63 2483027968 _ = _ from B.l4_e63 2483027968 _ (by omega) (by omega)]
+      rw [ite_eq_right (show ¬ (Nat.toUInt64 1 == 0) = true from by decide), show e63 2483027968 _ = _ from B.l4_e63 2483027968 _ (by omega) (by omega)]
       rfl
 
 /-! ## 21: jalr -/
@@ -468,7 +468,7 @@ theorem stepAt_21 : StepAt 21 := by
   have hr : rs = 1 ∨ rs = 14 := by
     by_cases h1 : (rs.toUInt64 == 1) = true
     · exact Or.inl (tU_inj (by omega) (by omega) (eq_of_beq h1))
-    · rw [if_neg h1] at he
+    · rw [ite_eq_right h1] at he
       unfold e60 at he
       exact Or.inr (tU_inj (by omega) (by omega) (eq_of_beq (ite_ne he)))
   have hm : mapped rs = true := by rcases hr with rfl | rfl <;> rfl

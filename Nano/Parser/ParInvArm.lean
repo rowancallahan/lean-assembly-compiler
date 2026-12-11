@@ -33,12 +33,12 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
       else bset g 0 0) := by rw [E]; simp [v96, v140, b01]
   rw [ev] at hs ⊢
   by_cases c1 : bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = bget g (d7 + 8 * bget g 12 + 3)
-  · rw [if_pos c1] at hs ⊢
+  · rw [ite_eq_left c1] at hs ⊢
     have rA := R1.2.2.2.2.2.2.2.1
     have rD : DefsRep g st true := hD ▸ R1.2.2.2.2.2.2.1
     have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
     have hres : ShOpt g (bget g (d7 + 8 * bget g 12 + 3)) st.cur.res := by
-      rw [h12]; have := rD.2.2.2.2.1; simp only [if_true] at this; exact this.1.1.2.2.2.1
+      rw [h12]; have := rD.2.2.2.2.1; simp only [ite_true] at this; exact this.1.1.2.2.2.1
     obtain ⟨st', em, R2⟩ := rep_v5 R1 hnf 2 10 0 0 st.cur.res false _ hres (by decide) (by decide) (by decide) (by decide) hs
     obtain ⟨hle, _⟩ := mkNode_inv em
     obtain ⟨s, rest, ev2⟩ : ∃ s rest, st.vals = s :: rest := by
@@ -54,7 +54,7 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
     have hsh := ShOpt.same fs' hres
     simp only [ev2, List.getElem_cons_zero] at hsh
     exact ⟨[], st', by simp [stepF, ev2, hsh, em], R2⟩
-  · rw [if_neg c1] at hs; exact absurd (stat0 _ (by omega)) hs
+  · rw [ite_eq_right c1] at hs; exact absurd (stat0 _ (by omega)) hs
 
 /-- the arm flag h[30] -/
 theorem rep_arm {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (a : Bool) :
@@ -145,11 +145,11 @@ theorem zd4_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
   unfold zd4 at hs ⊢
   simp only [UInt64.add_zero, k40, beq_iff_eq] at hs ⊢
   by_cases c : bget h (d11 + bget h 3) = 15
-  · rw [if_pos c] at hs ⊢
+  · rw [ite_eq_left c] at hs ⊢
     obtain ⟨r, et, tr⟩ := tok_kw R.2.2.2.1 R.1 R.2.1 c (by decide) (by decide) (by decide)
     have R2 := rep_sslot (rep_cursor R (bget h 3 + 1) tr) 1
     exact ⟨r, et, rep_push (.armBind true 1) 1 1 R2 rfl ⟨rfl, rfl⟩ hs⟩
-  · rw [if_neg c] at hs; exact absurd (stat0 _ (by omega)) hs
+  · rw [ite_eq_right c] at hs; exact absurd (stat0 _ (by omega)) hs
 
 theorem zd4_zero (h : Buf) (hl : 12352 ≤ h.length) (h0 : bget h 0 = 0) : bget (zd4 h) 0 = 0 := by
   unfold zd4
@@ -179,15 +179,15 @@ theorem zd3_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
   unfold zd3 at hs ⊢
   simp only [UInt64.add_zero, beq_iff_eq] at hs ⊢
   by_cases c : bget h (d11 + bget h 3) = 5
-  · rw [if_pos c] at hs ⊢
+  · rw [ite_eq_left c] at hs ⊢
     obtain ⟨v, t4, et⟩ := tok_num R.2.2.2.1 R.1 c
     have r3 := R.2.2.2.1; rw [et] at r3
-    obtain ⟨e87, hv, tr, _⟩ := v87_tok r3 hn
+    obtain ⟨e87, hv, tr, _⟩ := v87_tok r3
     rw [e87] at hs ⊢
     have c31 : ∀ j : UInt64, j.toNat ≠ 31 → bget (bset h 31 v.toUInt64) j = bget h j := fun j a => bget_bset' _ _ _ _ (by simp; omega)
     rw [bb31 h (by omega), c31 3 (by decide)] at hs ⊢
     by_cases c1 : v.toUInt64 = 1
-    · rw [if_pos c1] at hs ⊢
+    · rw [ite_eq_left c1] at hs ⊢
       have hv1 : v = 1 := u_one hv (c := 1) (by decide) c1
       subst hv1
       have R2 : Rep (bset h 31 (1 : Nat).toUInt64) ts st fs := rep_scratch R (fun j _ a => c31 j a) (drop_bset0 _ _ _ (by decide))
@@ -196,8 +196,8 @@ theorem zd3_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
       have R3 := rep_arm (rep_cursor R2 (bget h 3 + 9) tr') true
       obtain ⟨r, et4, R4⟩ := zd4_ok R3 hs
       exact ⟨r, by rw [et]; simp only at et4; rw [et4], R4⟩
-    · rw [if_neg c1] at hs; exact absurd (stat0 _ (by simp only [length_bset]; omega)) hs
-  · rw [if_neg c] at hs; exact absurd (stat0 _ (by omega)) hs
+    · rw [ite_eq_right c1] at hs; exact absurd (stat0 _ (by simp only [length_bset]; omega)) hs
+  · rw [ite_eq_right c] at hs; exact absurd (stat0 _ (by omega)) hs
 
 theorem zd2_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs : bget (zd2 h) 0 ≠ 0) :
     ∃ r, st.toks = .k 10 :: .num 1 :: .k 15 :: r ∧
@@ -206,11 +206,11 @@ theorem zd2_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
   unfold zd2 at hs ⊢
   simp only [UInt64.add_zero, beq_iff_eq] at hs ⊢
   by_cases c : bget h (d11 + bget h 3) = 10
-  · rw [if_pos c] at hs ⊢
+  · rw [ite_eq_left c] at hs ⊢
     obtain ⟨t3, et, tr⟩ := tok_kw R.2.2.2.1 R.1 R.2.1 c (by decide) (by decide) (by decide)
     obtain ⟨r, et3, R3⟩ := zd3_ok (rep_cursor R (bget h 3 + 1) tr) hs
     exact ⟨r, by rw [et]; simp only at et3; rw [et3]; rfl, R3⟩
-  · rw [if_neg c] at hs; exact absurd (stat0 _ (by omega)) hs
+  · rw [ite_eq_right c] at hs; exact absurd (stat0 _ (by omega)) hs
 
 theorem zd1_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs : bget (zd1 h) 0 ≠ 0) :
     ∃ nb r, st.toks = .id nb :: .k 10 :: .num 1 :: .k 15 :: r ∧
@@ -222,7 +222,7 @@ theorem zd1_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
   unfold zd1 at hs ⊢
   simp only [UInt64.add_zero, beq_iff_eq] at hs ⊢
   by_cases c : bget h (d11 + bget h 3) = 14
-  · rw [if_pos c] at hs ⊢
+  · rw [ite_eq_left c] at hs ⊢
     obtain ⟨nm, t2, et, hNm, tr⟩ := tok_id R.2.2.2.1 rT c
     have hskip := v86_skip nm 16777216 h (bget h 3 + 1) hNm.2.1
       (by rw [tn_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
@@ -239,12 +239,12 @@ theorem zd1_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
     have lg : 12352 ≤ g.length := by rw [← hg]; simp only [length_bset]; omega
     have hs6 : bget (v6 g (bget h 3) 0 4) 0 ≠ 0 := fun z => hs (zd2_zero _ (by
       by_cases q : bget g 4 < d14
-      · unfold v6; simp only [q, if_true, length_bset]; exact lg
-      · unfold v6; simp only [q, if_false, length_bset]; exact lg) z)
+      · unfold v6; simp only [q, ite_true, length_bset]; exact lg
+      · unfold v6; simp only [q, ite_false, length_bset]; exact lg) z)
     have R3 := rep_v6 R2 (bget h 3) 0 4 (nm.map UInt64.toNat) 0 (some .nt) hx rfl ShapeCode.nt hs6
     obtain ⟨r, et2, R4⟩ := zd2_ok R3 hs
     exact ⟨nm.map UInt64.toNat, r, by rw [et]; simp only at et2; rw [et2], R4⟩
-  · rw [if_neg c] at hs; exact absurd (stat0 _ (by omega)) hs
+  · rw [ite_eq_right c] at hs; exact absurd (stat0 _ (by omega)) hs
 
 theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.zeroDone :: fs)) (hD : inDefF fs = true)
     (hv : st.vals ≠ []) (hs : bget (step h) 0 ≠ 0) :
@@ -258,12 +258,12 @@ theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.z
   have ev : step h = v139 g a b := by rw [E]; simp [v96]
   rw [ev, v139_eq] at hs ⊢
   by_cases c1 : bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = bget g (d7 + 8 * bget g 12 + 3)
-  · rw [if_pos c1] at hs ⊢
+  · rw [ite_eq_left c1] at hs ⊢
     have rA := R1.2.2.2.2.2.2.2.1
     have rD : DefsRep g st true := hD ▸ R1.2.2.2.2.2.2.1
     have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
     have hres : ShOpt g (bget g (d7 + 8 * bget g 12 + 3)) st.cur.res := by
-      rw [h12]; have := rD.2.2.2.2.1; simp only [if_true] at this; exact this.1.1.2.2.2.1
+      rw [h12]; have := rD.2.2.2.2.1; simp only [ite_true] at this; exact this.1.1.2.2.2.1
     obtain ⟨z, rest, ev2⟩ : ∃ z rest, st.vals = z :: rest := by
       match hv' : st.vals with
       | z :: rest => exact ⟨z, rest, rfl⟩
@@ -277,13 +277,13 @@ theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.z
     have hsh := ShOpt.same fz hres
     simp only [ev2, List.getElem_cons_zero] at hsh
     by_cases c18 : bget g (d11 + bget g 3) = 18
-    · rw [if_pos c18] at hs ⊢
+    · rw [ite_eq_left c18] at hs ⊢
       obtain ⟨t1, et, tr⟩ := tok_kw R1.2.2.2.1 R1.1 R1.2.1 c18 (by decide) (by decide) (by decide)
       obtain ⟨nb, rr, et1, R2⟩ := zd1_ok (rep_cursor R1 (bget g 3 + 1) tr) hs
       simp only at et1
       exact ⟨[.armBind true 1], _, by simp [stepF, ev2, hsh, et, et1], R2⟩
-    · rw [if_neg c18] at hs; exact absurd (stat0 _ (by omega)) hs
-  · rw [if_neg c1] at hs; exact absurd (stat0 _ (by omega)) hs
+    · rw [ite_eq_right c18] at hs; exact absurd (stat0 _ (by omega)) hs
+  · rw [ite_eq_right c1] at hs; exact absurd (stat0 _ (by omega)) hs
 
 /-! ### task 76 `armBind` (`v138`) -/
 
@@ -325,33 +325,33 @@ theorem ab2_ok {h ts : Buf} {st : St} {fs : List Frame} {a b z : UInt64} {stp : 
   have fl : ∀ {P : Prop}, bget (bset (bset h 3 (bget h 3 + 1)) 0 0) 0 ≠ 0 → P := fun x => absurd (stat0 _ (by simp [length_bset]; omega)) x
   unfold ab2 at hs ⊢
   by_cases c : b + 1 < z
-  · rw [if_pos c] at hs ⊢
+  · rw [ite_eq_left c] at hs ⊢
     by_cases c15 : bget h (d11 + bget h 3) = 15
-    · rw [if_pos c15] at hs ⊢
+    · rw [ite_eq_left c15] at hs ⊢
       obtain ⟨r, et, tr⟩ := tok_kw R.2.2.2.1 R.1 R.2.1 c15 (by decide) (by decide) (by decide)
       have R2 := rep_cursor R (bget h 3 + 1) tr
-      exact ⟨_, r, [.armBind stp (b0 + 1)], et, by rw [if_pos (lt.mp c)]; exact if_pos rfl, rep_push (.armBind stp (b0 + 1)) a (b + 1) R2 rfl ⟨ha, b1⟩ hs⟩
-    · rw [if_neg c15] at hs; exact fl hs
-  · rw [if_neg c] at hs ⊢
+      exact ⟨_, r, [.armBind stp (b0 + 1)], et, by rw [ite_eq_left (lt.mp c)]; exact ite_eq_left rfl, rep_push (.armBind stp (b0 + 1)) a (b + 1) R2 rfl ⟨ha, b1⟩ hs⟩
+    · rw [ite_eq_right c15] at hs; exact fl hs
+  · rw [ite_eq_right c] at hs ⊢
     by_cases c19 : bget h (d11 + bget h 3) = 19
-    · rw [if_pos c19] at hs ⊢
+    · rw [ite_eq_left c19] at hs ⊢
       obtain ⟨r, et, tr⟩ := tok_kw R.2.2.2.1 R.1 R.2.1 c19 (by decide) (by decide) (by decide)
       have R2 := rep_cursor R (bget h 3 + 1) tr
       cases stp with
       | false =>
         have a0 : a = 0 := ha
-        rw [if_pos a0] at hs ⊢
+        rw [ite_eq_left a0] at hs ⊢
         have R3 := rep_push .zeroDone 0 0 R2 rfl trivial (fun z => hs (v1_zero _ _ _ _ z))
         have R4 := rep_push (.expr 0 0) 0 0 R3 rfl ⟨rfl, rfl⟩ hs
-        exact ⟨_, r, [.expr 0 0, .zeroDone], et, by rw [if_neg (fun x => c (lt.mpr x))]; exact if_pos rfl, R4⟩
+        exact ⟨_, r, [.expr 0 0, .zeroDone], et, by rw [ite_eq_right (fun x => c (lt.mpr x))]; exact ite_eq_left rfl, R4⟩
       | true =>
         have a0 : a ≠ 0 := by rw [ha]; decide
-        rw [if_neg a0] at hs ⊢
+        rw [ite_eq_right a0] at hs ⊢
         have R3 := rep_push .defEnd 0 0 R2 rfl trivial (fun z => hs (v1_zero _ _ _ _ (v1_zero _ _ _ _ z)))
         have R4 := rep_push .mkLoop 0 0 R3 rfl trivial (fun z => hs (v1_zero _ _ _ _ z))
         have R5 := rep_push (.expr 0 1) 0 1 R4 rfl ⟨rfl, rfl⟩ hs
-        exact ⟨_, r, [.expr 0 1, .mkLoop, .defEnd], et, by rw [if_neg (fun x => c (lt.mpr x))]; exact if_pos rfl, R5⟩
-    · rw [if_neg c19] at hs; exact fl hs
+        exact ⟨_, r, [.expr 0 1, .mkLoop, .defEnd], et, by rw [ite_eq_right (fun x => c (lt.mpr x))]; exact ite_eq_left rfl, R5⟩
+    · rw [ite_eq_right c19] at hs; exact fl hs
 
 /-- the input flag of the newest binding row may be rewritten -/
 theorem rep_flag {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (bs : List Bd) (bd : Bd) (hb : st.binds = bs ++ [bd])
@@ -408,17 +408,17 @@ theorem ab2_zero (h : Buf) (a b z : UInt64) (h0 : bget h 0 = 0) (hl : 12352 ≤ 
   have fl : bget (bset (bset h 3 (bget h 3 + 1)) 0 0) 0 = 0 := stat0 _ (by simp [length_bset]; omega)
   unfold ab2
   by_cases c : b + 1 < z
-  · rw [if_pos c]
+  · rw [ite_eq_left c]
     by_cases c15 : bget h (d11 + bget h 3) = 15
-    · rw [if_pos c15]; exact v1_zero _ _ _ _ e3
-    · rw [if_neg c15]; exact fl
-  · rw [if_neg c]
+    · rw [ite_eq_left c15]; exact v1_zero _ _ _ _ e3
+    · rw [ite_eq_right c15]; exact fl
+  · rw [ite_eq_right c]
     by_cases c19 : bget h (d11 + bget h 3) = 19
-    · rw [if_pos c19]
+    · rw [ite_eq_left c19]
       by_cases a0 : a = 0
-      · rw [if_pos a0]; exact v1_zero _ _ _ _ (v1_zero _ _ _ _ e3)
-      · rw [if_neg a0]; exact v1_zero _ _ _ _ (v1_zero _ _ _ _ (v1_zero _ _ _ _ e3))
-    · rw [if_neg c19]; exact fl
+      · rw [ite_eq_left a0]; exact v1_zero _ _ _ _ (v1_zero _ _ _ _ e3)
+      · rw [ite_eq_right a0]; exact v1_zero _ _ _ _ (v1_zero _ _ _ _ (v1_zero _ _ _ _ e3))
+    · rw [ite_eq_right c19]; exact fl
 
 /-- `v6` followed by the flag write leaves the status and the shape table alone -/
 theorem v6flag_sh {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (p s w n : UInt64) (q : bget h 4 < d14) :
@@ -450,7 +450,7 @@ theorem ab1_ok {h ts : Buf} {st : St} {fs : List Frame} {p s wc n1c a b z : UInt
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
   subst hn1
   unfold ab1 at hs ⊢
-  rw [if_pos h21] at hs ⊢
+  rw [ite_eq_left h21] at hs ⊢
   unfold v9 at hs ⊢
   simp only [] at hs ⊢
   by_cases q : bget h 4 < d14
@@ -481,7 +481,7 @@ theorem ab1_ok {h ts : Buf} {st : St} {fs : List Frame} {p s wc n1c a b z : UInt
       have q' : ¬ (bget h 4).toNat < 1024 := fun x => q (UInt64.lt_iff_toNat_lt.mpr x)
       show (bget h 4).toNat = 1024
       omega
-    have v6e : v6 h p s wc = bset h 0 0 := by unfold v6; rw [if_neg q]
+    have v6e : v6 h p s wc = bset h 0 0 := by unfold v6; rw [ite_eq_right q]
     rw [v6e, show bget (bset h 0 0) 4 = 1024 from by rw [bget_bset' _ _ _ _ (by decide)]; exact e4]
     apply ab2_zero _ _ _ _ _ (by simp [length_bset]; omega)
     rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)]
@@ -503,11 +503,11 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
   have ev : step h = v138 g a b := by rw [E]; simp [v96]
   rw [ev, v138_eq] at hs ⊢
   by_cases c14 : bget g (d11 + bget g 3) = 14
-  · rw [if_pos c14] at hs ⊢
+  · rw [ite_eq_left c14] at hs ⊢
     -- the current def row
     have rD : DefsRep g st true := hD ▸ R1.2.2.2.2.2.2.1
     have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
-    have row := rD.2.2.2.2.1; simp only [if_true] at row
+    have row := rD.2.2.2.2.1; simp only [ite_true] at row
     obtain ⟨⟨⟨_, _, _, _, _, r6, r5, rc⟩, _⟩, _⟩ := row
     rw [← h12] at r6 r5 rc
     have eb : b = b0.toUInt64 := by rw [← ea.2]; simp
@@ -520,8 +520,8 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
         b01 (st.cur.params[b0] == .ls && !(hasLs ((st.cur.params.take b0).map some))) := by
       rw [hv]
       by_cases cl : st.cur.params[b0] = .ls
-      · rw [if_pos (hw.ls_iff.mpr cl)]; cases hasLs ((st.cur.params.take b0).map some) <;> simp [cl, b01]
-      · rw [if_neg (fun x => cl (hw.ls_iff.mp x))]; simp [cl, b01]
+      · rw [ite_eq_left (hw.ls_iff.mpr cl)]; cases hasLs ((st.cur.params.take b0).map some) <;> simp [cl, b01]
+      · rw [ite_eq_right (fun x => cl (hw.ls_iff.mp x))]; simp [cl, b01]
     rw [hn1] at hs ⊢
     generalize bget g (d7 + 4096 + bget g (d7 + 8 * bget g 12 + 5) + b) = wc at hs hw ⊢
     -- the name
@@ -564,7 +564,7 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
         have hle : st.binds.length ≤ 1024 := R3.2.2.2.2.2.1.2.1
         have hi' : i < st.binds.length := hi
         simp at t1; omega
-      unfold ab1; rw [if_neg ne]; exact stat0 _ (by omega)
-  · rw [if_neg c14] at hs; exact absurd (stat0 _ (by omega)) hs
+      unfold ab1; rw [ite_eq_right ne]; exact stat0 _ (by omega)
+  · rw [ite_eq_right c14] at hs; exact absurd (stat0 _ (by omega)) hs
 
 end ParInv

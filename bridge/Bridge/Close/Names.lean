@@ -52,7 +52,7 @@ theorem names_it (a b : Sh) : ∀ en ∈ (RK.it (.p a b)).toG, closeName en.name
   simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
   · unfold closeName
-    simp only [Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm, nameRoot, iteRoots, closeRoots]
+    simp only [Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm, nameRoot, iteRoots]
     simp [hp]
 
 theorem names_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG, closeName en.name = true := by
@@ -153,7 +153,7 @@ theorem root_trComp {n : Name} {r : String} (h : nameRoot n = some r) (s : Strin
 theorem root_foldl {r : String} : ∀ (l : List String) (n : Name), nameRoot n = some r →
     nameRoot (l.foldl trComp n) = some r
   | [], _, h => h
-  | p :: l, n, h => root_foldl l _ (root_trComp h p)
+  | p :: l, _, h => root_foldl l _ (root_trComp h p)
 
 theorem defNameB_prog (s : String) : defNameB ("nanoProg." ++ s) = true := by
   unfold defNameB trName

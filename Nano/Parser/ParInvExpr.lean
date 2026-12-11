@@ -29,7 +29,7 @@ theorem push2_cells (h : Buf) (c1 a1 b1 c2 a2 b2 : UInt64) (hg : (bget h 5).toNa
     · exact Or.inr (by omega)
   rw [U2 i h5 q1, U1 i h5 q2]
 
-theorem drop_v1 (h : Buf) (c a b : UInt64) (hl : 184384 ≤ h.length) : (v1 h c a b).drop 184384 = h.drop 184384 := by
+theorem drop_v1 (h : Buf) (c a b : UInt64) : (v1 h c a b).drop 184384 = h.drop 184384 := by
   unfold v1
   split
   · rename_i hg
@@ -49,7 +49,7 @@ theorem h_expr {h ts : Buf} {st : St} {m md : Nat} {fs : List Frame} (r : Rep h 
     ∃ k st', stepF (.expr m md) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have rT := r.2.2.2.2.2.2.2.2.2.2.2.2.2
-  obtain ⟨E, ⟨ea, eb⟩, T1⟩ := step_top (ts := ts) rT (by omega) hn har
+  obtain ⟨E, ⟨ea, eb⟩, T1⟩ := step_top rT (by omega) hn har
   simp only [Frame.code] at E
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E eb
@@ -73,10 +73,10 @@ theorem h_expr {h ts : Buf} {st : St} {m md : Nat} {fs : List Frame} (r : Rep h 
   simp only [show (Frame.prim md).code.toUInt64 = 3 from rfl] at T3
   have fl2 : fs.length + 1 < 4096 := by have := T2.1; rw [List.length_cons] at this; omega
   obtain ⟨PL, PU⟩ := push2_cells (bset h 5 fs.length.toUInt64) 2 a 0 3 0 b (by omega) l1
-  refine rep_tasks r (by rw [PL]; simp [length_bset]) (fun i h5 hi => by rw [PU i h5 hi, bget_bset' _ _ _ _ (by simp; omega)]) ?_ T3
+  refine rep_tasks r (fun i h5 hi => by rw [PU i h5 hi, bget_bset' _ _ _ _ (by simp; omega)]) ?_ T3
     (by simp [inDefF, Frame.isDefs])
-  rw [drop_v1 _ _ _ _ (by obtain ⟨L, _⟩ := v1_eff _ 2 a 0 o1 l1; rw [L]; simp [length_bset]; omega),
-    drop_v1 _ _ _ _ (by simp [length_bset]; omega), drop_bset0 _ _ _ (by simp)]
+  rw [drop_v1 _ _ _ _,
+    drop_v1 _ _ _ _, drop_bset0 _ _ _ (by simp)]
 
 /-! ## tasks 4 / 8: expect `)` / `else` -/
 theorem stat0 (h : Buf) (hl : 0 < h.length) : bget (bset h 0 0) 0 = 0 := bget_bset_eq _ _ _ _ rfl (by simpa using hl)
@@ -91,7 +91,7 @@ theorem expect_tok {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (T : UIn
     ∃ rest, st.toks = .k T.toNat :: rest ∧ Rep (step h) ts { st with toks := rest } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have rT := r.2.2.2.2.2.2.2.2.2.2.2.2.2
-  obtain ⟨E, _, T1⟩ := step_top (ts := ts) rT (by omega) hn har
+  obtain ⟨E, _, T1⟩ := step_top rT (by omega) hn har
   rw [E, ev] at hs ⊢
   simp only [] at hs ⊢
   have fl := T1.2.1
@@ -102,7 +102,7 @@ theorem expect_tok {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (T : UIn
     rw [UInt64.add_zero]; exact bget_bset' _ _ _ _ (by rw [d11a _ (by omega), show (5 : UInt64).toNat = 5 from rfl]; omega)
   rw [g3, gc] at hs ⊢
   by_cases hc : bget h (d11 + bget h 3) = T
-  · simp only [hc, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [hc, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, tr⟩ := tok_kw p3 r.1 r.2.1 hc T0 T5 T14
     refine ⟨rest, et, ?_⟩
     have l1 : (bset h 5 fs.length.toUInt64).length = h.length := length_bset _ _ _
@@ -112,7 +112,7 @@ theorem expect_tok {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (T : UIn
       fun i a b => by rw [bget_bset' _ _ _ _ (by rw [u3]; omega), bget_bset' _ _ _ _ (by rw [u5]; omega)]
     have et' : TokAgree h (bset (bset h 5 fs.length.toUInt64) 3 (bget h 3 + 1)) :=
       ⟨cells 7 (by decide) (by decide), fun i hi => cells i (by omega) (by omega)⟩
-    refine rep_tok r (by simp [length_bset]) (fun i a b _ => cells i a b) (by rw [drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)])
+    refine rep_tok r (fun i a b _ => cells i a b) (by rw [drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)])
       (by rw [bget_bset_eq _ _ _ _ rfl (by rw [l1, u3]; omega)]; exact tokAt_frame et' hn tr) ?_ (by simp [inDefF, hf])
     refine tasks_frame T1 (by rw [bget_bset' _ _ _ _ (by decide)]) (fun i a b => bget_bset' _ _ _ _ (by rw [u3]; omega))
       ⟨by rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)], fun i hi => bget_bset' _ _ _ _ (by rw [u3]; omega)⟩

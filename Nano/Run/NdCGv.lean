@@ -19,7 +19,7 @@ def CGT (S : SC) (K : GenRef.Cx) (e : Nd) : Prop := ∀ (hd d i h : Nat) (c : Li
 theorem u_lt_of (n : Nat) (hn : n < 2 ^ 32) (b : UInt64) (h : n.toUInt64 < b) : n < b.toNat := by
   rw [UInt64.lt_iff_toNat_lt, toU_lt n hn] at h; exact h
 
-theorem cgV_const (hS : SK S K) (v : UInt64)  :
+theorem cgV_const (v : UInt64)  :
     CGV S K (.const v) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -72,7 +72,7 @@ theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl
     (fun o ho => local_exact _ sl 1 o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) (by decide) hsw
       (by omega)) (by omega), hS.p]
 
-theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
+theorem cgV_bin (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
     CGV S K (.bin op a b) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -137,7 +137,7 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_, fun _ => by simp,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
-  simp only [tm, sigS, ifHeadG, List.nil_append, if_true, and_self]
+  simp only [tm, sigS, ifHeadG, List.nil_append, ite_true, and_self]
   have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h 0)
     ((Mt.plain (localT 1 S.p s' (h + 5) 1) (h + 5) 0).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain (ifHead4 (cmpJ 3)) _ 0)

@@ -155,7 +155,7 @@ theorem pDef_ar {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)
        | exact ⟨pExpr_ar (by assumption), pExpr_ar (by assumption)⟩
        | exact pExpr_ar (by assumption))
     | split at h
-    | (simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists] at h
+    | (simp only [Option.bind_eq_some_iff, Prod.exists] at h
        repeat (obtain ⟨_, h⟩ := h)))
 
 theorem pDefs_ar (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),

@@ -60,9 +60,9 @@ theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0
         (if n < k then (if _h : n < k then semAt P ds n else dflt) else if n = k then self else dflt)
       have hn' : n < k + 1 := hn
       by_cases h : n < k
-      · rw [if_pos h, dif_pos h]; exact (ih n h).ok
+      · rw [ite_eq_left h, dite_eq_left h]; exact (ih n h).ok
       · have e : n = k := by omega
-        subst e; rw [if_neg h, if_pos rfl]; exact hS
+        subst e; rw [ite_eq_right h, ite_eq_left rfl]; exact hS
     tl := fun n hn => by
       have hn' : n < k + 1 := hn
       by_cases h : n < k
@@ -75,19 +75,19 @@ theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0
         oD (fsXk P ds k selfX n)
       unfold fsXk
       by_cases h : n < k
-      · rw [if_pos h, dif_pos h, dif_pos h]; exact (oD_semAt P ds n).symm
-      · rw [if_neg h, dif_neg h]
+      · rw [ite_eq_left h, dite_eq_left h, dite_eq_left h]; exact (oD_semAt P ds n).symm
+      · rw [ite_eq_right h, dite_eq_right h]
         by_cases e : n = k
-        · rw [if_pos e, if_pos e, hso]
-        · rw [if_neg e, if_neg e]; rfl
+        · rw [ite_eq_left e, ite_eq_left e, hso]
+        · rw [ite_eq_right e, ite_eq_right e]; rfl
     defs := fun n hn fk hfk => by
       have hn' : n < k + 1 := hn
       show CapD fk (stubW fk) KL C (P.T n) (dA ds n).npw IG P.hb E0 (fsXk P ds k selfX n)
       unfold fsXk
       by_cases h : n < k
-      · rw [dif_pos h]; exact (ih n h).fail fk hfk
+      · rw [dite_eq_left h]; exact (ih n h).fail fk hfk
       · have e : n = k := by omega
-        subst e; rw [dif_neg h, if_pos rfl]; exact hSX fk hfk
+        subst e; rw [dite_eq_right h, ite_eq_left rfl]; exact hSX fk hfk
     h6 := h6, kap := kap, hb2k := hb2k }
   have hok : OkV (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) self) (dA ds k).body := by
     rw [hK, OkV_fs]; exact D.base.ok

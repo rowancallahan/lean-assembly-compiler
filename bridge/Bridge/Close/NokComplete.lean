@@ -249,7 +249,7 @@ inductive Sub : X → X → Prop
 
 theorem sub_apps_head {y g : X} (h : Sub y g) : ∀ as : List X, Sub y (ExprSpec.apps g as)
   | [] => h
-  | b :: as => sub_apps_head (.appL h) as
+  | _ :: as => sub_apps_head (.appL h) as
 
 theorem sub_apps_arg {y a : X} (h : Sub y a) : ∀ (as : List X) (g : X), a ∈ as → Sub y (ExprSpec.apps g as)
   | [], _, ha => absurd ha (by simp)
@@ -688,7 +688,7 @@ theorem decX_lt {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : N
   show decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b)).flatMap
       fun p => [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)]) (N d pc Γ (.app (.app (.app (.app (.c "LT.lt" ls) T) I) a) b))
       (N d pd Γ (.app (.app (.c dn []) a.dropHead) b.dropHead)) (tr (.app (.app (.c dn []) a.dropHead) b.dropHead)) = true
-  rw [opPos.eq_1, if_pos hn]
+  rw [opPos.eq_1, ite_eq_left hn]
   rw [GenCases.N_app (g := .app (.app (.app (.c "LT.lt" ls) T) I) a) hn rfl,
     GenCases.N_app (g := .app (.app (.c "LT.lt" ls) T) I) hn rfl,
     GenCases.N_app (g := .app (.c "LT.lt" ls) T) hn rfl,
@@ -713,7 +713,7 @@ theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
       (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) = true := by
   have hn : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
   have hm : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
-  rw [opPos.eq_2, if_pos ⟨hn, hm⟩]
+  rw [opPos.eq_2, ite_eq_left ⟨hn, hm⟩]
   rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) hn rfl,
     GenCases.N_app (g := .app (.c "Eq" ls) (.c "Bool" [])) hn rfl,
     GenCases.N_app (g := .c "Eq" ls) hn rfl,
@@ -725,7 +725,7 @@ theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
   simp only [Bool.or_eq_true]
   right
   simp only [N.eq_2, List.map_nil]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   simp only [Bool.and_eq_true]
   refine ⟨⟨?_, ha⟩, hb⟩
   simp only [instDEqBoolT, beqUC, instBU, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
@@ -743,7 +743,7 @@ theorem decX_eqN {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
       (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "Nat" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "Nat" [])) (.c "instDecidableEqNat" []))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "Nat" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "Nat" [])) (.c "instDecidableEqNat" []))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "Nat" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "Nat" [])) (.c "instDecidableEqNat" []))) a) b)) (.c "Bool.true" []))) = true := by
   have hn : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
   have hm : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
-  rw [opPos.eq_2, if_pos ⟨hn, hm⟩]
+  rw [opPos.eq_2, ite_eq_left ⟨hn, hm⟩]
   rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "Nat" [])) (.app (.app (.c "instBEqOfDecidableEq" [0]) (.c "Nat" [])) (.c "instDecidableEqNat" []))) a) b)) hn rfl,
     GenCases.N_app (g := .app (.c "Eq" ls) (.c "Bool" [])) hn rfl,
     GenCases.N_app (g := .c "Eq" ls) hn rfl,
@@ -755,7 +755,7 @@ theorem decX_eqN {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
   simp only [Bool.or_eq_true]
   right
   simp only [N.eq_2, List.map_nil]
-  rw [if_pos (by first | rfl | decide)]
+  rw [ite_eq_left (by first | rfl | decide)]
   simp only [Bool.and_eq_true]
   refine ⟨⟨?_, ha⟩, hb⟩
   simp only [instDEqBoolT, beqNatC, instBC, Engine.apps, tr, List.map_cons, List.map_nil, NanoLDen.boolC]
@@ -888,7 +888,7 @@ theorem nok_plain {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesOk o)
     rcases hann with h | h
     · exact h
     · split at h
-      · simp_all [ExprSpec.apps, noNC, outside]
+      · simp_all [noNC, outside]
       · cases h
   exact nok_complete' hdef hsr (progHeads_deq hnm) (trName n) (Nat.le_refl kf) hx hnc hK ha hdd
 

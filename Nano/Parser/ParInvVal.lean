@@ -37,7 +37,7 @@ theorem v205_eq (h : Buf) : ∀ (us : List UInt64) (N : Nat) (f c m : UInt64), u
   | u :: r, N + 1, f, c, m, hN, hc, hl => by
     obtain ⟨rfl, hl⟩ := hl
     have hc0 := ne0_of_toNat c r.length (by simpa using hc)
-    simp only [v205, hc0, Bool.false_eq_true, if_false]
+    simp only [v205, hc0, Bool.false_eq_true, ite_false]
     rw [v205_eq h r N _ (c - 1) _ (by simp at hN; omega) (sub1_toNat c r.length (by simpa using hc)) hl]
     simp only [cntC, inpC, UInt64.add_assoc]
 
@@ -80,11 +80,11 @@ theorem v210_eq (h : Buf) (s1 c : UInt64) : ∀ (us ws : List UInt64) (N : Nat) 
           simp [UInt64.toNat_add, Nat.toUInt64]; omega
         rw [e] at this
         simpa using this)
-    simp only [v210, hic, Bool.false_eq_true, if_false, hw0, List.map_cons, imC, inpC]
+    simp only [v210, hic, Bool.false_eq_true, ite_false, hw0, List.map_cons, imC, inpC]
     by_cases hq : ((if w == 3 then (if g == 0 then k1 else k0) else k0) ==
         (if bget h ((d5 + 8*f) + 0) == 2 then if bget h ((d5 + 8*f) + 2) == 0 then k1 else k0 else k0)) = true
-    · rw [if_pos hq, if_pos hq]; exact ih
-    · rw [if_neg hq, if_neg hq]
+    · rw [ite_eq_left hq, ite_eq_left hq]; exact ih
+    · rw [ite_eq_right hq, ite_eq_right hq]
 
 /-- the first per-node check of `v209` (verbatim): where an input-local child is allowed -/
 def rC (h : Buf) (u : UInt64) : UInt64 :=
@@ -134,7 +134,7 @@ theorem v209_eq (h : Buf) : ∀ (k N : Nat) (u : UInt64), (bget h 9).toNat - u.t
     (v209 N h u = 1 ↔ ∀ j : Nat, u.toNat ≤ j → j < (bget h 9).toNat → nodeC h j.toUInt64 = true) ∧ (v209 N h u = 1 ∨ v209 N h u = 0)
   | 0, N + 1, u, hk, hu, _ => by
     have hlt : ¬ u < bget h 9 := by rw [UInt64.lt_iff_toNat_lt]; omega
-    rw [v209_succ, if_neg hlt]
+    rw [v209_succ, ite_eq_right hlt]
     exact ⟨⟨fun _ j h1 h2 => by omega, fun _ => rfl⟩, Or.inl rfl⟩
   | k + 1, N + 1, u, hk, hu, hN => by
     have hlt : u < bget h 9 := by rw [UInt64.lt_iff_toNat_lt]; omega
@@ -142,15 +142,15 @@ theorem v209_eq (h : Buf) : ∀ (k N : Nat) (u : UInt64), (bget h 9).toNat - u.t
       have := (bget h 9).toNat_lt
       rw [UInt64.toNat_add]; simp; omega
     have ih := v209_eq h k N (u + 1) (by rw [hu1]; omega) (by rw [hu1]; omega) (by omega)
-    rw [v209_succ, if_pos hlt]
+    rw [v209_succ, ite_eq_left hlt]
     have huu : u.toNat.toUInt64 = u := by apply UInt64.toNat_inj.mp; simp [Nat.toUInt64]
     by_cases hc : nodeC h u = true
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       refine ⟨⟨fun e j h1 h2 => ?_, fun e => ih.1.mpr (fun j h1 h2 => e j (by rw [hu1] at h1; omega) h2)⟩, ih.2⟩
       by_cases hj : j = u.toNat
       · subst hj; rw [huu]; exact hc
       · exact ih.1.mp e j (by rw [hu1]; omega) h2
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       refine ⟨⟨fun e => by simp at e, fun e => ?_⟩, Or.inr rfl⟩
       exact absurd (by have := e u.toNat (Nat.le_refl _) (by omega); rwa [huu] at this) hc
 

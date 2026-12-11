@@ -126,7 +126,7 @@ theorem scX_iteX (k : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : s
     (ht : scX k t = true) (he : scX k e = true) : scX k (iteX r n cmp a b t e) = true := by
   unfold iteX
   have := sc_dropHead a k ha; have := sc_dropHead b k hb
-  by_cases hc : cmp = 1 <;> cases n <;> simp [hc, beqInstU, scX_apps, scX, scX_shTy, U, ha, hb, ht, he, *]
+  by_cases hc : cmp = 1 <;> cases n <;> simp [beqInstU, scX_apps, scX, scX_shTy, U, *]
 
 /-! ## the induction over `emit` / `args` -/
 
@@ -309,7 +309,7 @@ theorem emitDef_scope {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na}
       simp only [List.length_cons] at h2
       rw [hbl] at h1 h2 ⊢
       have hl : di.params.length - 1 < di.params.length := by rw [hps]; simp
-      simp [scX_apps, scX, scX_shTy, hbl, h1, h2, hl]
+      simp [scX_apps, scX, scX_shTy, h1, h2, hl]
     · cases h
   · simp only [bind, Option.bind] at h
     rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h

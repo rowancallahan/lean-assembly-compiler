@@ -110,11 +110,11 @@ theorem tab_eq (P : Templates.PC) (ds : List DefA) : ∀ k n, n < k → tab P ds
       subst e
       funext xs
       by_cases h0 : depthUD (dA ds n) xs = 0
-      · rw [if_pos h0, semAtF_eq, h0, semAtDF, svS_eq]; congr 3; funext m
+      · rw [ite_eq_left h0, semAtF_eq, h0, semAtDF, svS_eq]; congr 3; funext m
         by_cases hm : m < n
-        · rw [if_pos hm, dif_pos hm, tab_eq P ds n m hm]
-        · rw [if_neg hm, dif_neg hm]
-      · rw [if_neg h0]
+        · rw [ite_eq_left hm, dite_eq_left hm, tab_eq P ds n m hm]
+        · rw [ite_eq_right hm, dite_eq_right hm]
+      · rw [ite_eq_right h0]
 
 def notRoom : Except Fail (List UInt64 × Hp) → Bool
   | .error .room => false

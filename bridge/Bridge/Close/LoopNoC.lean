@@ -26,7 +26,7 @@ theorem splitDots_ne (acc cs : List Char) : ∃ h t, splitDots acc cs = h :: t :
     by_cases hc : c = '.'
     · subst hc; exact ⟨_, _, rfl⟩
     · obtain ⟨h, t, e⟩ := ih (c :: acc)
-      exact ⟨h, t, by simp only [splitDots, hc, e]⟩
+      exact ⟨h, t, by simp only [splitDots, e]⟩
 
 theorem splitDots_join (cs : List Char) : ∀ acc : List Char, joinD (splitDots acc cs) = acc.reverse ++ cs := by
   induction cs with
@@ -41,7 +41,7 @@ theorem splitDots_join (cs : List Char) : ∀ acc : List Char, joinD (splitDots 
       simp only [joinD, this]; simp
     · have := ih (c :: acc)
       have e : splitDots acc (c :: cs) = splitDots (c :: acc) cs := by
-        simp [splitDots, hc]
+        simp [splitDots]
       rw [e, this]; simp
 
 def comps : Name → List String
@@ -78,7 +78,7 @@ theorem splitDots_nodot (cs : List Char) (hcs : ∀ ch ∈ cs, ch ≠ '.') :
     intro acc
     have hc : c ≠ '.' := hcs c List.mem_cons_self
     have := ih (fun ch h => hcs ch (List.mem_cons_of_mem _ h)) (c :: acc)
-    simp [splitDots, hc, this]
+    simp [splitDots, this]
 
 theorem splitDots_one (cs : List Char) (hcs : ∀ ch ∈ cs, ch ≠ '.') (r : List Char) :
     ∀ acc : List Char, splitDots acc (cs ++ '.' :: r) = String.ofList (acc.reverse ++ cs) :: splitDots [] r := by
@@ -88,7 +88,7 @@ theorem splitDots_one (cs : List Char) (hcs : ∀ ch ∈ cs, ch ≠ '.') (r : Li
     intro acc
     have hc : c ≠ '.' := hcs c List.mem_cons_self
     have := ih (fun ch h => hcs ch (List.mem_cons_of_mem _ h)) (c :: acc)
-    simp [splitDots, hc, this]
+    simp [splitDots, this]
 
 /-- no `.` in the string -/
 def DotFree (c : String) : Prop := ∀ ch ∈ c.toList, ch ≠ '.'
@@ -118,7 +118,7 @@ theorem auxShaped_str1 (c : String) : auxShaped (.str .anonymous c) = false := b
 theorem auxShaped_str2 {a : String} (b : String) (h1 : a ≠ "k") (h2 : a ≠ "kbt") (h3 : a ≠ "kbe") :
     auxShaped (.str (.str .anonymous a) b) = false := by
   by_cases hb : b = "eq"
-  · subst hb; simp [auxShaped, auxNameOf?, isAuxName, h1, h2, h3, auxShaped_str1]
+  · subst hb; simp [auxShaped, auxNameOf?, isAuxName, h1, h2, h3]
   · simp [auxShaped, auxName_str hb, isAuxName, h1, h2, h3]
 
 theorem nmOk_dotFree {c : String} (h : DotFree c) : nmOk c = true := by

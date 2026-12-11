@@ -120,7 +120,7 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
       obtain ⟨k, st1, h1, h2⟩ := h.head
       have hs1 := Star.one (fs := ks) h1
       have hl : a = st.binds.length := by rw [hb, ha]; simp
-      simp only [stepF, hl, if_true] at h1
+      simp only [stepF, hl, ite_true] at h1
       cases h1
       have e : ({ st with
           binds := P ++ List.map toBd (bindSlots.go (pickPs used (sz == 1) t).1 st.nx []).1
@@ -141,7 +141,7 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
       have hne : a ≠ st.binds.length := by rw [hb, ha]; simp
       have hget : st.binds[a]? = some (phB x) := by rw [hb, ha]; simp
       have htake : st.binds.take a = P := by rw [hb, ha]; simp
-      simp only [stepF, hne, if_false, hty, hget, htake] at h1
+      simp only [stepF, hne, ite_false, hty, hget, htake] at h1
       split at h1
       · cases h1
       rename_i hnt

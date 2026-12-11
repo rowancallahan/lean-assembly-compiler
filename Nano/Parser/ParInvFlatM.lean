@@ -13,7 +13,7 @@ theorem bget_append_lt (h ws : Buf) (i : UInt64) (hi : i.toNat < h.length) : bge
   simp [bget, List.getD, List.getElem?_append_left hi]
 
 theorem bset_append_lt (h ws : Buf) (i v : UInt64) (hi : i.toNat < h.length) : bset (h ++ ws) i v = bset h i v ++ ws := by
-  simp [bset, List.set_append, hi]
+  simp [bset, hi]
 
 theorem bpush_eq (h : Buf) (v : UInt64) : bpush h v = h ++ [v] := rfl
 theorem k0v : k0 = 0 := rfl
@@ -66,7 +66,7 @@ theorem v143_eq (h : Buf) (a b : UInt64) :
   unfold v143 inpC
   by_cases hb : b = 0
   · simp [hb]
-  · simp only [hb, if_false, beq_iff_eq]
+  · simp only [hb, ite_false, beq_iff_eq]
 
 /-- the header words of task 81 (`v142`): tag, then the count (PAIR) / payload 1 (tags < 10), then payload 2 (LOCAL, LET) or
 `p2 − #input children` (CALL) -/
@@ -108,7 +108,7 @@ theorem v142_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) (t x y z n c
     by_cases e : n - c = 1
     · simp [e]
     · simp [e, hdrW]
-  · simp only [h6, false_and, if_false, beq_iff_eq]
+  · simp only [h6, false_and, ite_false, beq_iff_eq]
     have hw : hdrW t x y n (if t = 8 then c else 0) = hdrW t x y (n - c) c := by
       unfold hdrW
       by_cases h8 : t = 8
@@ -151,9 +151,9 @@ theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
   rw [v1_append _ _ _ _ _ (by rw [length_bset]; exact hl), v1_append _ _ _ _ _ (by rw [v1_length, length_bset]; exact hl)]
   unfold inpC
   by_cases h8 : bget h 8 = 1
-  · simp only [h8, beq_self_eq_true, if_true, true_and, beq_iff_eq]
+  · simp only [h8, beq_self_eq_true, ite_true, true_and, beq_iff_eq]
     by_cases hs : bget h (d5 + 8 * z + 3) = bget h (d7 + 8 * bget h 12 + 3)
-    · simp only [hs, if_true, true_and]
+    · simp only [hs, ite_true, true_and]
       split <;> simp_all
     · simp [hs]
   · simp [h8]

@@ -36,7 +36,7 @@ theorem renN_renS {o : List (String × X × X)} {n : String} (hn : n ∈ o.map (
   · subst hm; simp
   · have : (List.filter (fun x => x != "m") (List.map (fun x => x.1) o)).contains n = true := by
       simp only [List.contains_iff_mem, List.mem_filter, bne_iff_ne, ne_eq]; exact ⟨hn, hm⟩
-    rw [if_pos this, if_neg hm]
+    rw [ite_eq_left this, ite_eq_right hm]
 
 theorem pshape_ren {s : String} (h : '.' ∉ s.toList) : PShape (trName (renS s)) := by
   rw [trName_renS h]; split

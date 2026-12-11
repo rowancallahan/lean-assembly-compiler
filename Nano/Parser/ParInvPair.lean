@@ -17,28 +17,28 @@ theorem v10_alloc (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt6
     (hl : 31 < g.length) (hw : ¬ (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
     v10 1 g x y n.toUInt64 = allocHeap g x y (v9w g x) (v9w (bset g 31 (v9w g x)) y) n := by
   have hc : n.toUInt64 < d15 := by rw [UInt64.lt_iff_toNat_lt]; simp [show d15.toNat = 8192 from rfl]; omega
-  have hw' := hw; simp only [v9w, bb31 g hl, bb31' g hl] at hw'
+  have hw' := hw; simp only [v9w] at hw'
   rw [v10]
-  simp only [hn, beq_self_eq_true, if_true, beq_iff_eq, hx4, hy4, if_false, hc, v9, allocHeap, v9w, bb31 g hl, bb31' g hl, hw']
+  simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq, hx4, hy4, ite_false, hc, v9, allocHeap, v9w, bb31 g hl, bb31' g hl, hw']
 
 /-- WIDTH CAP: a pair of width ≥ 2^20 is not allocated (status 0) -/
 theorem v10_capdead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64) (hx4 : x ≠ 4) (hy4 : y ≠ 4) (hcap : n < 8192)
     (hl : 31 < g.length) (hw : (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
     bget (v10 1 g x y n.toUInt64) 0 = 0 := by
   have hc : n.toUInt64 < d15 := by rw [UInt64.lt_iff_toNat_lt]; simp [show d15.toNat = 8192 from rfl]; omega
-  have hw' := hw; simp only [v9w, bb31 g hl, bb31' g hl] at hw'
+  have hw' := hw; simp only [v9w] at hw'
   rw [v10]
-  simp only [hn, beq_self_eq_true, if_true, beq_iff_eq, hx4, hy4, if_false, hc, v9, bb31 g hl, bb31' g hl, hw']
+  simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq, hx4, hy4, ite_false, hc, v9, bb31 g hl, bb31' g hl, hw']
   exact stat0 _ (by simp [length_bset]; omega)
 
 theorem v10_dead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64) (hn2 : n < 2 ^ 32) (hl : 0 < g.length)
     (hf : x = 4 ∨ y = 4 ∨ ¬ n < 8192) : bget (v10 1 g x y n.toUInt64) 0 = 0 := by
   rw [v10]
-  simp only [hn, beq_self_eq_true, if_true, beq_iff_eq]
+  simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq]
   by_cases hx : x = 4
-  · simp only [hx, if_true]; exact stat0 _ hl
+  · simp only [hx, ite_true]; exact stat0 _ hl
   by_cases hy : y = 4
-  · simp only [hx, hy, if_true, if_false]; exact stat0 _ hl
+  · simp only [hx, hy, ite_true, ite_false]; exact stat0 _ hl
   have hc : ¬ n.toUInt64 < d15 := by
     rcases hf with h | h | h
     · exact absurd h hx
@@ -47,7 +47,7 @@ theorem v10_dead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64
       have e : n.toUInt64.toNat = n := by simp; omega
       rw [e, show d15.toNat = 8192 from rfl] at q
       exact q
-  simp only [hx, hy, hc, if_false]; exact stat0 _ hl
+  simp only [hx, hy, hc, ite_false]; exact stat0 _ hl
 
 theorem alloc_eff (g : Buf) (x y zx zy : UInt64) (n : Nat) (hcap : n < 8192) (hl : 184384 ≤ g.length) :
     ∀ G, G = allocHeap g x y zx zy n →
@@ -106,8 +106,8 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     have el := ShapeCode.det sa hx; have er := ShapeCode.det sb hy
     subst el er
     by_cases hw : (1048575 : UInt64) < bget g (d7 + 8192 + 3 * i.toUInt64 + 2)
-    · rw [if_pos hw] at hs; exact absurd (stat0 _ (by omega)) hs
-    rw [if_neg hw] at hs ⊢
+    · rw [ite_eq_left hw] at hs; exact absurd (stat0 _ (by omega)) hs
+    rw [ite_eq_right hw] at hs ⊢
     have hsum : l'.width + r'.width < 2 ^ 20 := by
       rw [sw, UInt64.lt_iff_toNat_lt, show (1048575 : UInt64).toNat = 1048575 from rfl, Nat.toUInt64, UInt64.toNat_ofNat',
         Nat.mod_eq_of_lt (by omega)] at hw

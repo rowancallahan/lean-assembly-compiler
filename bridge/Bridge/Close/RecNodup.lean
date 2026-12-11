@@ -466,8 +466,7 @@ section
 variable {sig : String → Option (List Sh × Sh)} {kf : Nat}
 
 theorem it_nodup (s : Sh) : (gNames (RK.it s).toG).Nodup := by
-  simp only [RK.toG, iteRecs, iteThms, gNames, List.map_map, List.map_cons, List.map_nil, Function.comp_def,
-    Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT]
+  simp only [RK.toG, iteRecs, iteThms, gNames, List.map_cons, List.map_nil, Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT]
   simp [nm, List.nodup_cons]
 
 theorem group_nodup {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trName e.1)) :
@@ -506,7 +505,7 @@ theorem group_nodup {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trNa
         rw [flat_names, filterMap_thmRK_names] at hm
         obtain ⟨k, hk, hmk⟩ := List.mem_flatMap.mp hm
         obtain ⟨j, hj⟩ := hA1r k hk
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hmk
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hmk
         exact aux_main hj hd hmk hmd
       rw [← hdn] at hSn
       simp only [RK.toG, gNames, List.map_cons, List.map_append, List.map_nil, Ent.name]
@@ -645,7 +644,7 @@ theorem renN_trName {o : List (String × X × X)} {a : String} (ha : a ∈ o.map
   · subst hm; simp [trName_nodot hdot]
   · have : (List.filter (fun x => x != "m") (List.map (fun x => x.1) o)).contains a = true := by
       simp only [List.contains_iff_mem, List.mem_filter]; exact ⟨ha, by simp [hm]⟩
-    rw [if_pos this, if_neg hm]; exact Gen.trName_ren hdot
+    rw [ite_eq_left this, ite_eq_right hm]; exact Gen.trName_ren hdot
 
 theorem defNm_ren {o : List (String × X × X)} (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) :
     ∀ e ∈ renameProg o, DefNm (trName e.1) := by

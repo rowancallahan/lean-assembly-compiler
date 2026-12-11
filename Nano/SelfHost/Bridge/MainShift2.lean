@@ -22,8 +22,8 @@ variable {δ hb : Nat}
 theorem hread_sh {H H' : Hp} (hH : HR δ hb H H') (a : Nat) : hread (hb + δ) H' (a + δ) = hread hb H a := by
   unfold hread
   by_cases h : hb ≤ a ∧ a < H.top
-  · rw [if_pos h, if_pos ⟨by omega, by rw [hH.1]; omega⟩, hH.2 a h.1]
-  · rw [if_neg h, if_neg (fun h' => h ⟨by omega, by rw [hH.1] at h'; omega⟩)]
+  · rw [ite_eq_left h, ite_eq_left ⟨by omega, by rw [hH.1]; omega⟩, hH.2 a h.1]
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨by omega, by rw [hH.1] at h'; omega⟩)]
 
 theorem bsize_sh : Sim1 δ hb .b .w (fun a sp H => ofO .stuck (bsizeF hb a sp H))
     (fun a sp H => ofO .stuck (bsizeF (hb + δ) a sp H)) := by
@@ -64,15 +64,15 @@ theorem bget_sh (hδ : δ ≤ 2 ^ 32) : Sim2 δ hb .b .w .w (fun a b sp H => ofO
       rw [e, hread_sh hH]
       by_cases h1 : a.toNat + 16 + 8 * i.toNat < 2 ^ 62
       · by_cases h2 : a.toNat + 16 + 8 * i.toNat + δ < 2 ^ 62
-        · rw [if_pos h1, if_pos h2]
+        · rw [ite_eq_left h1, ite_eq_left h2]
           cases hread hb H (a.toNat + 16 + 8 * i.toNat) with
           | none => exact .inl ⟨rfl, rfl⟩
           | some w => exact .inr ⟨w, w, H, H', rfl, rfl, rfl, hH, hB, Nat.le_refl _⟩
-        · rw [if_pos h1, if_neg h2]
+        · rw [ite_eq_left h1, ite_eq_right h2]
           have : hread hb H (a.toNat + 16 + 8 * i.toNat) = none := by
-            unfold hread; rw [if_neg (by unfold Bnd at hB; omega)]
+            unfold hread; rw [ite_eq_right (by unfold Bnd at hB; omega)]
           rw [this]; exact .inl ⟨rfl, rfl⟩
-      · rw [if_neg h1, if_neg (by omega)]; exact .inl ⟨rfl, rfl⟩
+      · rw [ite_eq_right h1, ite_eq_right (by omega)]; exact .inl ⟨rfl, rfl⟩
     · exact .inr ⟨0, 0, H, H', rfl, rfl, rfl, hH, hB, Nat.le_refl _⟩
 
 theorem bufInfo_sh (hδ8 : δ % 8 = 0) {H H' : Hp} (hH : HR δ hb H H') {a a' : UInt64} (ha : a'.toNat = a.toNat + δ) :
@@ -80,13 +80,13 @@ theorem bufInfo_sh (hδ8 : δ % 8 = 0) {H H' : Hp} (hH : HR δ hb H H') {a a' : 
   unfold bufInfo
   rw [ha]
   by_cases h : hb ≤ a.toNat ∧ a.toNat % 8 = 0
-  · rw [if_pos h, if_pos ⟨by omega, by omega⟩, hread_sh hH, show a.toNat + δ + 8 = a.toNat + 8 + δ by omega,
+  · rw [ite_eq_left h, ite_eq_left ⟨by omega, by omega⟩, hread_sh hH, show a.toNat + δ + 8 = a.toNat + 8 + δ by omega,
       hread_sh hH, hH.1]
     congr 1; funext l; congr 1; funext c
     by_cases h2 : l.toNat ≤ c.toNat ∧ a.toNat + 16 + 8 * c.toNat ≤ H.top
-    · rw [if_pos h2, if_pos ⟨h2.1, by omega⟩]
-    · rw [if_neg h2, if_neg (fun h' => h2 ⟨h'.1, by omega⟩)]
-  · rw [if_neg h, if_neg (fun h' => h ⟨by omega, by omega⟩)]
+    · rw [ite_eq_left h2, ite_eq_left ⟨h2.1, by omega⟩]
+    · rw [ite_eq_right h2, ite_eq_right (fun h' => h2 ⟨h'.1, by omega⟩)]
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨by omega, by omega⟩)]
 
 theorem bufInfo_top {H : Hp} {a l c : UInt64} (h : bufInfo hb H a = some (l, c)) :
     hb ≤ a.toNat ∧ l.toNat ≤ c.toNat ∧ a.toNat + 16 + 8 * c.toNat ≤ H.top := by
@@ -109,15 +109,15 @@ theorem bpush_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim2 δ hb .b .w .b
       simp only [bpushF, hbi, Option.bind_some]
       rw [bufInfo_sh hδ8 hH ha, hbi]; simp only [Option.bind_some]
       have hB0 := hB; unfold Bnd at hB0
-      rw [if_pos ⟨hlt, by omega⟩, if_pos ⟨hlt, by rw [ha]; omega⟩]
+      rw [ite_eq_left ⟨hlt, by omega⟩, ite_eq_left ⟨hlt, by rw [ha]; omega⟩]
       refine .inr ⟨_, _, _, _, rfl, rfl, ha, ⟨hH.1, fun x hx => ?_⟩, hB, Nat.le_refl _⟩
       simp only [ha]
       by_cases e1 : x = a.toNat
-      · rw [if_pos (by omega), if_pos e1]
-      · rw [if_neg (by omega), if_neg e1]
+      · rw [ite_eq_left (by omega), ite_eq_left e1]
+      · rw [ite_eq_right (by omega), ite_eq_right e1]
         by_cases e2 : x = a.toNat + 16 + 8 * l.toNat
-        · rw [if_pos (by omega), if_pos e2]
-        · rw [if_neg (by omega), if_neg e2, hH.2 x hx]
+        · rw [ite_eq_left (by omega), ite_eq_left e2]
+        · rw [ite_eq_right (by omega), ite_eq_right e2, hH.2 x hx]
     · exact rfl
 
 theorem bset_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim3 δ hb .b .w .w .b (fun a b c sp H => ofO .stuck (bsetF hb a b c sp H))
@@ -136,12 +136,12 @@ theorem bset_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim3 δ hb .b .w .w 
     simp only [Option.bind_some]
     split
     · rename_i hlt
-      rw [if_pos (by omega), if_pos (by rw [ha]; omega)]
+      rw [ite_eq_left (by omega), ite_eq_left (by rw [ha]; omega)]
       refine .inr ⟨_, _, _, _, rfl, rfl, ha, ⟨hH.1, fun x hx => ?_⟩, hB, Nat.le_refl _⟩
       simp only [ha]
       by_cases e2 : x = a.toNat + 16 + 8 * i.toNat
-      · rw [if_pos (by omega), if_pos e2]
-      · rw [if_neg (by omega), if_neg e2, hH.2 x hx]
+      · rw [ite_eq_left (by omega), ite_eq_left e2]
+      · rw [ite_eq_right (by omega), ite_eq_right e2, hH.2 x hx]
     · exact .inr ⟨a, a', H, H', rfl, rfl, ha, hH, hB, Nat.le_refl _⟩
 
 theorem bnew_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {RE : Env → Env → Prop} :
@@ -156,7 +156,7 @@ theorem bnew_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {RE : Env → Env → Prop} :
       rcases hS with h' | ⟨h1, -⟩
       · exact h'
       · omega
-    rw [if_pos h, if_pos ⟨by have := hr.1 (by omega); omega, by omega, h.2.2⟩]
+    rw [ite_eq_left h, ite_eq_left ⟨by have := hr.1 (by omega); omega, by omega, h.2.2⟩]
     have w1 : WR δ .b (UInt64.ofNat H.top) (UInt64.ofNat H'.top) := by
       simp only [WR, hH.1]
       have e1 : (UInt64.ofNat (H.top + δ)).toNat = H.top + δ := by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show H.top + δ < 2 ^ 64 by omega)]
@@ -170,15 +170,15 @@ theorem bnew_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {RE : Env → Env → Prop} :
       (if x = H.top then some 0 else if x = H.top + 8 then some (UInt64.ofNat κ) else if x < H.top then H.m x else none)
     simp only [hH.1]
     by_cases e1 : x = H.top
-    · rw [if_pos (by omega), if_pos e1]
-    · rw [if_neg (by omega), if_neg e1]
+    · rw [ite_eq_left (by omega), ite_eq_left e1]
+    · rw [ite_eq_right (by omega), ite_eq_right e1]
       by_cases e2 : x = H.top + 8
-      · rw [if_pos (by omega), if_pos e2]
-      · rw [if_neg (by omega), if_neg e2]
+      · rw [ite_eq_left (by omega), ite_eq_left e2]
+      · rw [ite_eq_right (by omega), ite_eq_right e2]
         by_cases e3 : x < H.top
-        · rw [if_pos (by omega), if_pos e3, hH.2 x hx]
-        · rw [if_neg (by omega), if_neg e3]
-  · rw [if_neg h, if_neg (fun h' => h ⟨by have := hr.2 (by omega); omega, by
+        · rw [ite_eq_left (by omega), ite_eq_left e3, hH.2 x hx]
+        · rw [ite_eq_right (by omega), ite_eq_right e3]
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨by have := hr.2 (by omega); omega, by
       rcases hS with h'' | ⟨h1, h2⟩
       · omega
       · omega, h'.2.2⟩)]

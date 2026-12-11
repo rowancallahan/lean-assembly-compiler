@@ -127,8 +127,8 @@ theorem defMean_loop_ok {ms : List Fn} {d : DefA} {z s : Nd} {w0 : UInt64} {rest
       (W.w w0 :: (rest ++ List.replicate (d.nslots - d.npw) (.w 0))) = .ok v) :
     defMean [] κC ms d (W.w w0 :: rest) = .ok v := by
   unfold defMean
-  rw [if_pos ⟨hlen, hk⟩, hb]
-  simp only [List.cons_append, ev, hr, NanoMain.val, bind, Except.bind, pure, Except.pure, hv, if_true]
+  rw [ite_eq_left ⟨hlen, hk⟩, hb]
+  simp only [List.cons_append, ev, hr, NanoMain.val, bind, Except.bind, pure, Except.pure, hv, ite_true]
 
 theorem X15 : F [] 81 PC.d81 [.w 185408, .b []] = .ok [.b H0] := by
   have h := push_loop (fz := fun e => ev ⟨[], κC, Pre [] 54⟩ PC.z81 e) (fs := fun e => ev ⟨[], κC, Pre [] 54⟩ PC.s81 e)
@@ -178,8 +178,8 @@ theorem defMean_plain_ok {ms : List Fn} {d : DefA} {e : Nd} {ps v : List W} (hb 
     (hk : d.npw ≤ d.nslots) (hv : v.length = d.nres)
     (hr : ev ⟨[], κC, ms⟩ e (ps ++ List.replicate (d.nslots - d.npw) (.w 0)) = .ok (.inl v)) : defMean [] κC ms d ps = .ok v := by
   unfold defMean
-  rw [if_pos ⟨hlen, hk⟩, hb]
-  simp only [hr, NanoMain.val, bind, Except.bind, pure, Except.pure, hv, if_true]
+  rw [ite_eq_left ⟨hlen, hk⟩, hb]
+  simp only [hr, NanoMain.val, bind, Except.bind, pure, Except.pure, hv, ite_true]
 
 /-- an `==` test that fails / succeeds: step into the branch without looking at the other one -/
 theorem ev_ite_ne {cx : Ctx} {a b t e : Nd} {env : List W} {x y : UInt64} (ha : ev cx a env = .ok (.inl [.w x]))
@@ -235,10 +235,10 @@ theorem bget_eq (h : List UInt64) (i : UInt64) : bget h i = h[i.toNat]?.getD 0 :
 def HA : List UInt64 := (H0.set 7 0).set 0 1 ++ [0, 2]
 theorem HA_len : HA.length = 185410 := by simp [HA, H0_len]
 theorem HA_0 : HA[0]?.getD 0 = 1 := by
-  simp [HA, List.getElem?_append, H0_len, List.getElem?_set]
+  simp [HA, H0_len]
 theorem HA_z (i : Nat) (h1 : 0 < i) (h2 : i < 185408) : HA[i]?.getD 0 = 0 := by
   have := H0_get i
-  simp only [HA, List.getElem?_append, List.length_set, H0_len, h2, if_true, List.getElem?_set]
+  simp only [HA, List.getElem?_append, List.length_set, H0_len, h2, ite_true, List.getElem?_set]
   split
   · omega
   · split
@@ -253,7 +253,7 @@ theorem H5_eq : C.v1 HA 60 0 0 = (((HA.set 64 60).set 65 0).set 66 0).set 5 1 :=
     simp only [List.getElem?_set, List.length_set, HA_len]
     simpa using HA_z 5 (by decide) (by decide)
   unfold C.v1
-  rw [a5, if_pos (by decide)]
+  rw [a5, ite_eq_left (by decide)]
   simp only [dj]
   have e1 : (64 : UInt64) + 1 = 65 := by decide
   have e2 : (64 : UInt64) + 2 = 66 := by decide
@@ -267,13 +267,13 @@ theorem HT_len : HT.length = 185410 := by simp [HT, HA_len]
 theorem H5_0 : (C.v1 HA 60 0 0)[0]?.getD 0 = 1 := by
   rw [H5_eq]; simp only [List.getElem?_set, List.length_set, HA_len]; simpa using HA_0
 theorem H5_5 : (C.v1 HA 60 0 0)[5]?.getD 0 = 1 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem H5_64 : (C.v1 HA 60 0 0)[64]?.getD 0 = 60 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem H5_65 : (C.v1 HA 60 0 0)[65]?.getD 0 = 0 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem H5_66 : (C.v1 HA 60 0 0)[66]?.getD 0 = 0 := by
-  rw [H5_eq]; simp [List.getElem?_set, HA_len]
+  rw [H5_eq]; simp [HA_len]
 theorem HT_z (i : Nat) (h1 : 0 < i) (h2 : i < 64) : HT[i]?.getD 0 = 0 := by
   have := HA_z i h1 (by omega)
   simp only [HT, List.getElem?_set, List.length_set, HA_len]
@@ -286,7 +286,7 @@ theorem v127_cases (h : List UInt64) (a b : UInt64) (e : bget h 3 = bget h 7) :
   unfold C.v127
   split
   · exact Or.inl rfl
-  · rw [if_pos (by rw [e]; exact beq_self_eq_true _)]; exact Or.inr rfl
+  · rw [ite_eq_left (by rw [e]; exact beq_self_eq_true _)]; exact Or.inr rfl
 
 theorem R_facts : (C.v127 ((C.v1 HA 60 0 0).set 5 0) 0 0)[0]?.getD 0 ≠ 1 ∧ (C.v127 ((C.v1 HA 60 0 0).set 5 0) 0 0)[12]?.getD 0 = 0 := by
   have eT : (C.v1 HA 60 0 0).set 5 0 = HT := by rw [H5_eq]; rfl
@@ -330,7 +330,7 @@ theorem X339 : F [] 379 PC.d379 [.b []] = .ok [.b []] := g339 _ _ (cal 378 379 P
 /-! the layout check on no input (`l9` at fuel 0 returns the ok slot of its state; `l10`'s state has ok = 1) -/
 theorem X48 (h : List UInt64) : F [] 56 PC.d56 [.w 0, .w 0, .b h] = .ok [.w (h[7]?.getD 0)] := by
   refine defMean_loop_ok (z := PC.z56) (s := PC.s56) rfl rfl (by decide) rfl ?_
-  simp [loopRun, PC.z56, ev, evL, NanoMain.val, prim, setSlots, bind, Except.bind, pure, Except.pure]
+  simp [loopRun, PC.z56, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
 
 theorem g49 (ms : List Fn) (G48 : Fn) (h48 : ms[56]? = some G48)
     (e48 : ∀ h : List UInt64, G48 [.w 0, .w 0, .b h] = .ok [.w (h[7]?.getD 0)]) :

@@ -21,7 +21,7 @@ theorem known_getS {Γ : List (Option Kd)} {s w : Nat} {ks : List Kd} (h : known
   have hl : ks.length = w := by have := congrArg List.length h2; simp at this; omega
   have := congrArg (·[i]?) h2
   simp only [List.getElem?_take, List.getElem?_drop, List.getElem?_map] at this
-  rw [if_pos (by omega)] at this
+  rw [ite_eq_left (by omega)] at this
   rw [this, List.getElem?_eq_getElem hi]; rfl
 
 theorem er_set {δ : Nat} {Γ : List (Option Kd)} {env env' : Env} {s : Nat} {vs : List Kd} {r r' : List UInt64}
@@ -31,14 +31,14 @@ theorem er_set {δ : Nat} {Γ : List (Option Kd)} {env env' : Env} {s : Nat} {vs
   simp only [setK] at hk
   simp only [setW]
   by_cases h1 : s ≤ k ∧ k < s + vs.length
-  · rw [if_pos h1, if_pos h1]
+  · rw [ite_eq_left h1, ite_eq_left h1]
     rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_right (by simp; omega)] at hk
     simp only [List.length_take, List.getElem?_map] at hk
     rw [show k - min s Γ.length = k - s by omega] at hk
     rw [List.getElem?_eq_getElem (show k - s < vs.length by omega)] at hk
     simp at hk; subst hk
     exact LR.get hr (k - s) (by omega)
-  · rw [if_neg h1, if_neg h1]
+  · rw [ite_eq_right h1, ite_eq_right h1]
     apply he k o
     by_cases h2 : k < s
     · rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_left (by simp; omega),
@@ -52,7 +52,7 @@ theorem er_arg {δ : Nat} {ps : List Kd} {n : Nat} {args args' : List UInt64} (h
   intro k o hk
   simp only [argEnv]
   by_cases hk2 : k < ps.length
-  · rw [if_pos hk2, if_pos hk2]
+  · rw [ite_eq_left hk2, ite_eq_left hk2]
     rw [List.getElem?_append_left (by simpa using hk2), List.getElem?_map, List.getElem?_eq_getElem hk2] at hk
     simp at hk; subst hk
     exact LR.get h k hk2
@@ -162,20 +162,20 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
     refine relF_sim ?_
     rcases kinds_cases' hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
-    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF1]
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact leafF_sim (fun _ _ _ => rfl)
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF1]
       exact fin1F_sim (svL_sh tl) (rd_sh _ _)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact leafF_sim (fun _ _ _ => rfl)
+    · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false]; exact oneF_sim (bnew_sh _ hδ)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF1]
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact oneF_sim (bnew_sh _ hδ)
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF1]
       exact fin1F_sim (svL_sh tl) bsize_sh
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bget_sh hδ)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false]
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false]
       exact fin3F_sim (svL_sh tl) (bset_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
 theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →

@@ -45,7 +45,7 @@ theorem infer_mk {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B a
   have hcond : [Level.zero, Level.zero].length = GenIte.prodMkHead.ps.length ∧
       chkArgs tab eqs Γ (i + 5) GenIte.prodMkHead.ps [Level.zero, Level.zero] GenIte.prodMkHead.Ts [A, B, a, b] [] = true :=
     ⟨rfl, hc⟩
-  exact (if_pos hcond).trans rfl
+  exact (ite_eq_left hcond).trans rfl
 
 theorem infer_inhS : ∀ (s : Sh) (K : Nat), nI s ≤ K →
     infer (closeTab []) Gen.fragEqs [] K (inhS s) = some (trS s)

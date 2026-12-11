@@ -27,6 +27,7 @@ def envList (ρ : BVarIdx → V) : Nat → List V
   | 0 => []
   | n + 1 => ρ n :: envList ρ n
 
+omit [SetTheory V] in
 theorem envList_length (ρ : BVarIdx → V) : ∀ n, (envList ρ n).length = n
   | 0 => rfl
   | n + 1 => by simp [envList, envList_length ρ n]
@@ -49,6 +50,7 @@ theorem den_envList {M : Model V env} {φ : LevelParam → Nat} (ρ : BVarIdx �
   | 0 => .nil
   | n + 1 => .cons .bvar (den_envList ρ n)
 
+omit [SetTheory V] in
 theorem envList_succ (ρ : BVarIdx → V) : ∀ n, envList ρ (n + 1) = envList (fun i => ρ (i + 1)) n ++ [ρ 0]
   | 0 => rfl
   | n + 1 => by
@@ -122,7 +124,7 @@ theorem uses_inst0 : ∀ (e : X) (m k : Nat), m ≤ k → e.uses (k + 1) = false
     (X.inst (.bv 0) m e).uses k = false
   | .bv i, m, k, hmk, h1, h2 => by
     simp only [X.uses, decide_eq_false_iff_not] at h1 h2
-    simp only [X.inst, h2, if_false]
+    simp only [X.inst, h2, ite_false]
     by_cases hi : i < m <;> simp [hi, X.uses] <;> omega
   | .app f a, m, k, hmk, h1, h2 => by
     simp only [X.uses, Bool.or_eq_false_iff] at h1 h2
@@ -147,7 +149,7 @@ theorem uses_inst0 : ∀ (e : X) (m k : Nat), m ≤ k → e.uses (k + 1) = false
 theorem uses_dropHead : ∀ (e : X) (k : Nat), e.uses k = false → e.dropHead.uses k = false
   | .lt nd t v b, k, h => by
     by_cases hu : b.uses 0 = true
-    · simp only [X.dropHead, hu, if_true]; exact h
+    · simp only [X.dropHead, hu, ite_true]; exact h
     · simp only [X.dropHead, hu]
       simp only [X.uses, Bool.or_eq_false_iff] at h
       exact uses_inst0 b.dropHead 0 k (Nat.zero_le _) (uses_dropHead b (k + 1) h.2)
@@ -168,13 +170,13 @@ theorem den_drop {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam �
     simp only [X.uses, decide_eq_false_iff_not] at hu
     have h : Denotes cval env φ ρ (.bvar i) Y := h
     cases h
-    simp only [X.inst, hu, if_false]
+    simp only [X.inst, hu, ite_false]
     by_cases hi : i < k
-    · simp only [hi, if_true, tr]; rw [← h1 i hi]; exact .bvar
+    · simp only [hi, ite_true, tr]; rw [← h1 i hi]; exact .bvar
     · have hk : k ≤ i - 1 := by omega
       have e1 : i - 1 + 1 = i := by omega
       have e : ρ' (i - 1) = ρ i := by rw [h2 (i - 1) hk, e1]
-      simp only [hi, if_false, tr]; rw [← e]; exact .bvar
+      simp only [hi, ite_false, tr]; rw [← e]; exact .bvar
   | .c n ls, k, ρ, ρ', Y, _, _, _, h =>
     EngineLam.den_move (k := 0) (e := tr (.c n ls)) rfl (fun _ h => absurd h (Nat.not_lt_zero _)) h
   | .nat n, k, ρ, ρ', Y, _, _, _, h =>
@@ -234,7 +236,7 @@ def opPos (i : Nat) : X → List (Nat × X)
     if n ≠ "Prod.casesOn" ∧ n ≠ "ite" then
       [(i + 1 + 1 + size (.app (.app (.c n ls) T) I), a), (i + 1 + size (.app (.app (.app (.c n ls) T) I) a), b)]
     else []
-  | .app (.app (.app (.c n ls) Bo) (.app (.app (.app (.app (.c m vs) T) I) a) b)) tt =>
+  | .app (.app (.app (.c n ls) Bo) (.app (.app (.app (.app (.c m vs) T) I) a) b)) _ =>
     if (n ≠ "Prod.casesOn" ∧ n ≠ "ite") ∧ (m ≠ "Prod.casesOn" ∧ m ≠ "ite") then
       [(i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + 1 + size (.app (.app (.c m vs) T) I), a),
        (i + 1 + 1 + size (.app (.c n ls) Bo) + 1 + size (.app (.app (.app (.c m vs) T) I) a), b)]
@@ -459,7 +461,7 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
         simp only [ADel] at hdel
         rw [auxRecs.eq_3] at hdel
         simp only [Del_cons, Del_append] at hdel
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+        simp only [Bool.and_eq_true] at hok
         obtain ⟨⟨⟨⟨⟨hdec, hokc⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
         obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨hdc, hdt⟩, hdf⟩ := hdel
         -- the condition's operands: `ntr` on them (subterms of `c`)
@@ -532,7 +534,7 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
                   refine (fun r => ⟨r, r⟩) ?_
                   show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr dx)) (tr t)) (tr a)) _
                   exact .app (.app (.app (.app (.app dH dT) tc) td) tt) tf
-    · simp only [Classical.not_forall, Classical.not_imp] at hc
+    · simp only [Classical.not_forall] at hc
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha, -⟩ := hc; subst hf ha
       rw [nok.eq_7] at hok
       simp only [ADel] at hdel

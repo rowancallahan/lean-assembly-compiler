@@ -32,11 +32,11 @@ theorem ite_lt : ∀ (a b : Nat) (t e : UInt64),
   have hlt : (UInt64.ofNat a < UInt64.ofNat b) ↔ a % 18446744073709551616 < b % 18446744073709551616 := by
     rw [UInt64.lt_iff_toNat_lt]; simp
   by_cases h : UInt64.ofNat a < UInt64.ofNat b
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     have : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) = false := by
       have := hlt.mp h; cases hb : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) <;> simp_all [Nat.ble_eq] <;> omega
     rw [this]; rfl
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     have : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) = true := by
       have := mt hlt.mpr h; rw [Nat.ble_eq]; omega
     rw [this]; rfl
@@ -223,11 +223,11 @@ theorem ite_lt_gen {α : Type} (a b : Nat) (t e : α) :
   have hlt : (UInt64.ofNat a < UInt64.ofNat b) ↔ a % 18446744073709551616 < b % 18446744073709551616 := by
     rw [UInt64.lt_iff_toNat_lt]; simp
   by_cases h : UInt64.ofNat a < UInt64.ofNat b
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     have : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) = false := by
       have := hlt.mp h; cases hb : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) <;> simp_all [Nat.ble_eq] <;> omega
     rw [this]; rfl
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     have : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) = true := by
       have := mt hlt.mpr h; rw [Nat.ble_eq]; omega
     rw [this]; rfl
@@ -248,9 +248,9 @@ theorem ite_beq_gen {α : Type} (a b : Nat) (t e : α) :
 theorem ite_ltN_gen {α : Type} (a b : Nat) (t e : α) :
     @ite α (a < b) (Nat.decLt a b) t e = cond (Nat.ble b a) e t := by
   by_cases h : a < b
-  · rw [if_pos h]; have : Nat.ble b a = false := by cases hb : Nat.ble b a <;> simp_all [Nat.ble_eq] <;> omega
+  · rw [ite_eq_left h]; have : Nat.ble b a = false := by cases hb : Nat.ble b a <;> simp_all [Nat.ble_eq] <;> omega
     rw [this]; rfl
-  · rw [if_neg h]; have : Nat.ble b a = true := by rw [Nat.ble_eq]; omega
+  · rw [ite_eq_right h]; have : Nat.ble b a = true := by rw [Nat.ble_eq]; omega
     rw [this]; rfl
 theorem ite_beqN_gen {α : Type} (a b : Nat) (t e : α) :
     @ite α (@BEq.beq Nat (@instBEqOfDecidableEq Nat instDecidableEqNat) a b = true) (instDecidableEqBool _ true) t e

@@ -48,11 +48,11 @@ theorem sim_beq28 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [boff28, pc_plus28] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos hc, show ((pc : Int) + 7).toNat = pc + 7 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left hc, show ((pc : Int) + 7).toNat = pc + 7 by omega]; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.beq_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (UInt64.toBitVec_inj.1 h))
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0] at this; rw [if_neg hc]; exact ⟨t', hN.ret, this⟩
+    rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **bne a, b, +16** (the start code's empty-buffer check) -/
 theorem sim_bne16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
@@ -71,15 +71,15 @@ theorem sim_bne16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
   · obtain ⟨t', hN⟩ := G.bne_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb, hc])
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0] at this; rw [if_neg (by simpa using hc)]; exact ⟨t', hN.ret, this⟩
+    rw [w0] at this; rw [ite_eq_right (by simpa using hc)]; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.bne_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (UInt64.toBitVec_inj.1 h))
     rw [boff16, pc_plus16] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos hc, show ((pc : Int) + 4).toNat = pc + 4 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left hc, show ((pc : Int) + 4).toNat = pc + 4 by omega]; exact ⟨t', hN.ret, this⟩
 
 theorem _root_.CallProbe.sbm_other' (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) :
-    CallProbe.sbm m a v c = m c := by unfold CallProbe.sbm; rw [if_neg h]
+    CallProbe.sbm m a v c = m c := by unfold CallProbe.sbm; rw [ite_eq_right h]
 
 theorem g255' (j : Nat) : (255#64).getLsbD j = decide (j < 8) := by
   rw [BitVec.getLsbD_ofNat, show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.testBit_two_pow_sub_one]
@@ -97,10 +97,10 @@ theorem sbm_extract (x v : UInt64) (k j : Nat) (hk : k < 8) (hj : j < 8) :
   have e : 8 * k % 64 = 8 * k := by omega
   by_cases hjk : j = k
   · subst hjk
-    simp [BitVec.getLsbD_shiftLeft, g255', e, hi, show 8 * j + i < 64 by omega, g255e,
+    simp [e, hi, show 8 * j + i < 64 by omega, g255e,
       BitVec.getLsbD_eq_getElem, show i < 64 by omega, show ¬ 8 * j + i < 8 * j by omega]
-  · simp only [if_neg hjk]
-    simp [BitVec.getLsbD_shiftLeft, g255', e, hi, show 8 * j + i < 64 by omega]
+  · simp only [ite_eq_right hjk]
+    simp [e, hi, show 8 * j + i < 64 by omega]
     by_cases h2 : 8 * j + i < 8 * k
     · simp [h2]
     · rw [g255e _ (by omega)]; simp [show ¬ 8 * j + i - 8 * k < 8 by omega]
@@ -143,35 +143,35 @@ theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : 
       have hd := hK.cw
       obtain ⟨c0, c1, c2, c3⟩ := hc
       refine ⟨?_, ?_, ?_, ?_⟩ <;>
-        (rw [Std.ExtHashMap.getElem?_insert, if_neg (by simp; omega)]; assumption)
+        (rw [Std.ExtHashMap.getElem?_insert, ite_eq_right (by simp; omega)]; assumption)
     x0 := hR.x0
     bb := hR.bb
     ww := hR.ww
     x := fun j => by
-      rw [hN.x j]; simp only [show ¬ (j = 0 ∧ j ≠ 0) from fun h => h.2 h.1, if_false]; exact hR.x j
+      rw [hN.x j]; simp only [show ¬ (j = 0 ∧ j ≠ 0) from fun h => h.2 h.1, ite_false]; exact hR.x j
     w := fun c hc k hk => by
       rw [hN.mem, Std.ExtHashMap.getElem?_insert]
       unfold wok at hc
       by_cases ec : c = E - E % 8
       · subst ec
-        have hs : CallProbe.sbm s.m E (s.x b) (E - E % 8) = _ := if_pos rfl
+        have hs : CallProbe.sbm s.m E (s.x b) (E - E % 8) = _ := ite_eq_left rfl
         simp only; rw [hs, sbm_extract _ _ _ _ hk8 hk]
         by_cases ek : k = E % 8
-        · subst ek; rw [if_pos (by simp; omega), if_pos rfl]
-        · rw [if_neg (by simp; omega), if_neg ek]; exact hR.w _ hc k hk
-      · rw [if_neg (by simp; omega)]
+        · subst ek; rw [ite_eq_left (by simp; omega), ite_eq_left rfl]
+        · rw [ite_eq_right (by simp; omega), ite_eq_right ek]; exact hR.w _ hc k hk
+      · rw [ite_eq_right (by simp; omega)]
         simp only; rw [CallProbe.sbm_other' s.m E c (s.x b) ec]; exact hR.w c hc k hk
     bw := fun c hc => by
       rw [hN.mem, Std.ExtHashMap.getElem?_insert]
       have hc8 : c % 8 < 8 := Nat.mod_lt _ (by decide)
       by_cases ec : c - c % 8 = E - E % 8
-      · have hs : CallProbe.sbm s.m E (s.x b) (c - c % 8) = _ := if_pos ec
+      · have hs : CallProbe.sbm s.m E (s.x b) (c - c % 8) = _ := ite_eq_left ec
         simp only; rw [hs, sbm_extract _ _ _ _ hk8 hc8]
         by_cases ek : c = E
-        · subst ek; rw [if_pos (by simp), if_pos rfl]
-        · rw [if_neg (by simp; omega), if_neg (by omega)]
+        · subst ek; rw [ite_eq_left (by simp), ite_eq_left rfl]
+        · rw [ite_eq_right (by simp; omega), ite_eq_right (by omega)]
           exact hR.bw c hc
-      · rw [if_neg (by simp; omega)]
+      · rw [ite_eq_right (by simp; omega)]
         simp only; rw [CallProbe.sbm_other' s.m E _ (s.x b) ec]; exact hR.bw c hc
     fr := fun c h1 h2 => by
       rw [hN.mem, Std.ExtHashMap.getElem?_insert]
@@ -179,7 +179,7 @@ theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : 
         rintro rfl; rcases hw with hw | hw
         · exact h1 hw
         · exact h2 hw
-      rw [if_neg (by simp; omega)]; exact hR.fr c h1 h2 }
+      rw [ite_eq_right (by simp; omega)]; exact hR.fr c h1 h2 }
 
 /-! ## SimW's `encJ` words of the new instructions are the `I.enc` words the sims take -/
 

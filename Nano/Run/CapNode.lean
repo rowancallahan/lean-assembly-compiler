@@ -143,50 +143,50 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
     · unfold primLen
       by_cases p13 : pn = 1 ∨ pn = 3
       · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
-        simp only [p13, if_true] at hU ⊢
+        simp only [p13, ite_true] at hU ⊢
         simp only [lnL, rdL, wrL]
         exact (lenX (R := fun _ => False) (W := fun _ => False) X.hI (fun s hs => (X.inpP s hs).2.1)
           (by simpa [lnL] using hU)).mono (fun _ q => q.elim) (fun _ q => q.elim)
-      simp only [p13, if_false] at hU ⊢
+      simp only [p13, ite_false] at hU ⊢
       by_cases p5 : pn = 5
       · have := h0 (Or.inr (Or.inr p5)); subst this
-        simp only [p5, if_true] at hU ⊢
+        simp only [p5, ite_true] at hU ⊢
         simp only [lnL, rdL, wrL]
         refine ((bnewX (R := fun _ => False) (W := fun _ => False) X.hI (by simpa [lnL] using hU)).mono
           (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
         simp [bnewT_len]
-      simp only [p5, if_false] at hU ⊢
+      simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
-      simp only [n135, if_false] at wa
+      simp only [n135, ite_false] at wa
       by_cases p26 : pn = 2 ∨ pn = 6
-      · simp only [p26, if_true] at wa ⊢
+      · simp only [p26, ite_true] at wa ⊢
         unfold primF1
         by_cases p2 : pn = 2
-        · simp only [p2, if_true] at hU ⊢
+        · simp only [p2, ite_true] at hU ⊢
           exact fin1X X.hI (hP.wid wa) (fin1_rd hU X.inpP X.inwP)
         · have p6 : pn = 6 := by omega
-          simp only [p6, if_true] at hU ⊢
+          simp only [p6, ite_true] at hU ⊢
           exact fin1X X.hI (hP.wid wa) (fin1_bsize hU)
-      simp only [p26, if_false] at wa ⊢
+      simp only [p26, ite_false] at wa ⊢
       have n2 : pn ≠ 2 := by omega
       have n6 : pn ≠ 6 := by omega
-      simp only [n2, n6, if_false] at hU ⊢
+      simp only [n2, n6, ite_false] at hU ⊢
       by_cases p8 : pn = 8
-      · simp only [p8, if_true] at wa hU ⊢
+      · simp only [p8, ite_true] at wa hU ⊢
         exact fin3X X.hI (hP.wid wa) (fin3_bset hU)
-      simp only [p8, if_false] at wa hU ⊢
+      simp only [p8, ite_false] at wa hU ⊢
       unfold primF2
       by_cases p7 : pn = 7
-      · simp only [p7, if_true] at hU ⊢
+      · simp only [p7, ite_true] at hU ⊢
         exact fin2X X.hI (hP.wid wa) (fin2_bget hU)
-      · simp only [p7, if_false] at hU ⊢
+      · simp only [p7, ite_false] at hU ⊢
         exact fin2X X.hI (hP.wid wa) (fin2_bpush hU)
     · have Y := Y0.cx fk hk
       have cP := rP.fail fk hk
       rw [← olS Y as] at hP
       by_cases p13 : pn = 1 ∨ pn = 3
       · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
-        simp only [p13, if_true] at hU ⊢
+        simp only [p13, ite_true] at hU ⊢
         have h6 := Y.h6
         cases fk with
         | cap => exact noCap (leafF_ne (by decide) _) (fun _ _ _ _ _ => rfl)
@@ -195,10 +195,10 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
           rw [Y.t1 rfl]
           exact lenRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) (by omega) X.c18
             (by unfold primLen at hl; simp [lnL, p13] at hl ⊢; omega)
-      simp only [p13, if_false] at hU ⊢
+      simp only [p13, ite_false] at hU ⊢
       by_cases p5 : pn = 5
       · have := h0 (Or.inr (Or.inr p5)); subst this
-        simp only [p5, if_true] at hU ⊢
+        simp only [p5, ite_true] at hU ⊢
         have h6 := Y.h6
         cases fk with
         | cap =>
@@ -207,29 +207,29 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap X.e62 (by omega) X.c18
+          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap (by omega) X.c18
             (by
               have e := bnewT_len 1 0 K.κ; have e' := bnewT_len 1 h K.κ
-              unfold primLen at hl; rw [if_neg (by omega), if_pos p5] at hl; simp only [lnL] at hl ⊢; omega)
-      simp only [p5, if_false] at hU ⊢
+              unfold primLen at hl; rw [ite_eq_right (by omega), ite_eq_left p5] at hl; simp only [lnL] at hl ⊢; omega)
+      simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
-      simp only [n135, if_false] at wa
+      simp only [n135, ite_false] at wa
       by_cases p26 : pn = 2 ∨ pn = 6
-      · simp only [p26, if_true] at wa ⊢
+      · simp only [p26, ite_true] at wa ⊢
         exact fin1Cap (hP.wid wa) cP Y.hk
-      simp only [p26, if_false] at wa ⊢
+      simp only [p26, ite_false] at wa ⊢
       have n2 : pn ≠ 2 := by omega
       have n6 : pn ≠ 6 := by omega
-      simp only [n2, n6, if_false] at hU ⊢
+      simp only [n2, n6, ite_false] at hU ⊢
       by_cases p8 : pn = 8
-      · simp only [p8, if_true] at wa hU ⊢
+      · simp only [p8, ite_true] at wa hU ⊢
         exact fin3Cap (hP.wid wa) cP Y.hk
-      simp only [p8, if_false] at wa hU ⊢
+      simp only [p8, ite_false] at wa hU ⊢
       unfold primF2F
       by_cases p7 : pn = 7
-      · simp only [p7, if_true] at hU ⊢
+      · simp only [p7, ite_true] at hU ⊢
         exact fin2Cap (hP.wid wa) cP (fin2Cap_ofO Y.hk _)
-      · simp only [p7, if_false] at hU ⊢
+      · simp only [p7, ite_false] at hU ⊢
         exact fin2Cap (hP.wid wa) cP (fin2_bpushK Y.hk Y.t6 X.hI (fun _ q => q.1) hU Y.h6 X.c18 X.e62)
 
 mutual
@@ -358,7 +358,7 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
       have rA := runLO X Y0 as h oa hop hC.left (by unfold primLen at hl pl; split at hl <;> omega)
       have hU := hC.right; rw [tmL_len] at hU
       exact primO X Y0 pn as h oa wa h0 rA hU hl
-    · simp only [hb, relT, relS_true, relF_true, relO, relN, if_true] at hC hl ⊢
+    · simp only [hb, relT, relS_true, relF_true, relO, relN, ite_true] at hC hl ⊢
       have cP := hC.left.left
       have cI := hC.left.right
       have cR := hC.right

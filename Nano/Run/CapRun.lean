@@ -32,15 +32,15 @@ theorem bpush_cap {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc (bpu
   have ej : ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 1 + (6 - (pc + 6 : Nat))).toNat = 6 := by omega
   have hr : ∃ s', run C 7 (pc, s) = some (6, s') ∧ s'.m = s.m ∧ s'.b = s.b ∧ s'.x 0 = 0 ∧
       ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r := by
-    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same, ej]
+    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same]
     refine ⟨_, ⟨by omega, rfl⟩, rfl, rfl, by simp [upd_ne, hx0], fun r r5 r6 r7 r14 r31 => ?_⟩
     simp [upd, r5, r6, r7, r14, r31]
   obtain ⟨s', hr, rest⟩ := hr
   refine ⟨s', (SafeRun.sstar_of_run hr ?_), rest⟩
   intro j hj c hc'
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same] at hc' <;> subst hc' <;>
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same, hx0] <;>
+    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same] at hc' <;> subst hc' <;>
+    simp [SafeX, h0, h1, h2, h3, h4, h5, h6', e0, e8, eb0, ebuf8, upd_ne, upd_same] <;>
     first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-- the stub word of a failure kind: cap → 6, room (out of memory) → 1 -/
@@ -102,7 +102,7 @@ theorem noCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : N
     (hn : ∀ env sp H, S env sp H ≠ .error fk)
     (hs : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H) :
     CapW fk tg KL C pc p nl Inv G hb E0 R S :=
-  ⟨fun s env H _ _ _ _ _ _ _ h => absurd h (hn _ _ _), hs⟩
+  ⟨fun _ _ _ _ _ _ _ _ _ _ h => absurd h (hn _ _ _), hs⟩
 
 /-- the two-operand closing at the capacity exit -/
 def Fin2Cap (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (q : Nat) (Inv G : St → Prop) (hb E0 : Nat)
@@ -270,9 +270,9 @@ theorem ifHeadS {KL : LayW} {C : List J} {q lt p nl hb E0 cmp : Nat} {Inv : St �
   rw [x5, x6] at sc
   have L2 : Lay KL hb E0 p s2 := L0.post' x8 (by show s1.b = s.b; exact eb) (by rw [x31])
   by_cases hc : cmpF cmp a b
-  · rw [if_pos hc] at sc ⊢
+  · rw [ite_eq_left hc] at sc ⊢
     exact ⟨s2, st2.trans (.head safe3 sc (.refl _)), I2, z2, x31, x8, rfl, eb, F2, O2, R2, L2⟩
-  · rw [if_neg hc] at sc ⊢
+  · rw [ite_eq_right hc] at sc ⊢
     have sj0 : CallProbe.step C (q + 4, s2) = some (q + 6 + lt, CallProbe.wr s2 0 (UInt64.ofNat (s2.b + s2.lo (q + 4 + 1)))) := by
       simp [CallProbe.step, c4]; omega
     have w2 : CallProbe.wr s2 0 (UInt64.ofNat (s2.b + s2.lo (q + 4 + 1))) = s2 := by simp [CallProbe.wr]
@@ -315,12 +315,12 @@ theorem ifCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp lt p nl hb 
     obtain ⟨s2, st2, I2, z2, x31, x8, _, _, F2, O2, R2, L2⟩ :=
       ifHeadS hI hH hCl hC18 s s1 env1 H1 a b O0 L0 I1 z1 p1 va vb e81 F1 R1 r1.star.b
     by_cases hc : cmpF cmp a b
-    · rw [if_pos hc] at h2 st2
+    · rw [ite_eq_left hc] at h2 st2
       have hST : ST env1 (s2.x 31).toNat H1 = .error fk := by
         rw [x31, cT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact h2
       obtain ⟨s3, r3, I3, z3⟩ := cT.cap s2 env1 H1 I2 z2 F2 O2 R2 L2 A1 hST
       exact ⟨s3, r1.trans (st2.trans r3), I3, z3⟩
-    · rw [if_neg hc] at h2 st2
+    · rw [ite_eq_right hc] at h2 st2
       have hSE : SE env1 (s2.x 31).toNat H1 = .error fk := by
         rw [x31, cE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact h2
       obtain ⟨s3, r3, I3, z3⟩ := cE.cap s2 env1 H1 I2 z2 F2 O2 R2 L2 A1 hSE
@@ -370,7 +370,7 @@ theorem letMid {KL : LayW} {C : List J} {q p nl hb E0 k0 w : Nat} {Inv : St → 
         v1 (k - k0) (by omega)]
       simp [setW, e]
     · rw [mo2 _ (fun j hj h => e (by have := slotAddr_inj (nl := nl) (by omega) hk (by omega) h; omega))]
-      simp only [setW, e, if_false]; rw [← e81]; exact F1 k hk
+      simp only [setW, e, ite_false]; rw [← e81]; exact F1 k hk
   have slot_hi : ∀ j, j < w → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (k0 + j) ∧
       slotAddr p (s.x 8).toNat (k0 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
     ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega) (by omega)⟩
@@ -418,7 +418,7 @@ theorem letCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lv p nl hb E0
       simp only [setW]
       by_cases e : k0 ≤ k ∧ k < k0 + w
       · simp [e]
-      · simp only [e, if_false]; exact ag1 k (hsc k hk e)
+      · simp only [e, ite_false]; exact ag1 k (hsc k hk e)
     obtain ⟨s3, r3, I3, z3⟩ := cb.cap s2 _ H1 I2 z2 F2 O2 R2 L2 A1 hSB2
     exact ⟨s3, (r1.trans ss2).trans r3, I3, z3⟩
 
@@ -471,12 +471,12 @@ theorem ifTCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp lt p nl hb
     obtain ⟨s2, env2, st2, I2, z2, x31, x8, F2, O2, R2, L2, A2, ag2, _⟩ :=
       ifPre hI hP hH s env H a b H1 I0 z0 F0 O0 R0 L0 A0 (by simp [oW, hSP]) hCl hC18
     by_cases hc : cmpF cmp a b
-    · rw [if_pos hc] at h2 st2
+    · rw [ite_eq_left hc] at h2 st2
       have hST : ST env2 (s2.x 31).toNat H1 = .error fk := by
         rw [x31, cT.stable env2 env _ _ (fun k hk => ag2 k (sT k hk))]; exact h2
       obtain ⟨s3, r3, I3, z3⟩ := cT.cap s2 env2 H1 I2 z2 F2 O2 R2 L2 A2 hST
       exact ⟨s3, st2.trans r3, I3, z3⟩
-    · rw [if_neg hc] at h2 st2
+    · rw [ite_eq_right hc] at h2 st2
       have hSE : SE env2 (s2.x 31).toNat H1 = .error fk := by
         rw [x31, cE.stable env2 env _ _ (fun k hk => ag2 k (sE k hk))]; exact h2
       obtain ⟨s3, r3, I3, z3⟩ := cE.cap s2 env2 H1 I2 z2 F2 O2 R2 L2 A2 hSE
@@ -511,7 +511,7 @@ theorem letTCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lv p nl hb E
       simp only [setW]
       by_cases e : k0 ≤ k ∧ k < k0 + w
       · simp [e]
-      · simp only [e, if_false]; exact ag1 k (hsc k hk e)
+      · simp only [e, ite_false]; exact ag1 k (hsc k hk e)
     obtain ⟨s3, r3, I3, z3⟩ := cb.cap s2 _ H1 I2 z2 F2 O2 R2 L2 A2 hSB2
     exact ⟨s3, st2.trans r3, I3, z3⟩
 
@@ -581,15 +581,15 @@ theorem loopCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {h S len p nl hb
   | zero =>
     intro env_s env_m s H I0 z0 F0 O0 R0 L0 A0 ag hS
     by_cases hz : env_s 0 = 0
-    · simp only [loopGoF, hz, if_true] at hS
+    · simp only [loopGoF, hz, ite_true] at hS
       exact zc env_s env_m s H I0 z0 F0 O0 R0 L0 A0 ag hz hS
     · simp [loopGoF, hz] at hS; exact (hk hS.symm).elim
   | succ n ih =>
     intro env_s env_m s H I0 z0 F0 O0 R0 L0 A0 ag hS
     by_cases hz : env_s 0 = 0
-    · simp only [loopGoF, hz, if_true] at hS
+    · simp only [loopGoF, hz, ite_true] at hS
       exact zc env_s env_m s H I0 z0 F0 O0 R0 L0 A0 ag hz hS
-    simp only [loopGoF, hz, if_false] at hS
+    simp only [loopGoF, hz, ite_false] at hS
     have sx1' := sx1 s H O0 R0 L0
     have e0 : env_m 0 = env_s 0 := ag 0 n0
     have hz' : env_m 0 ≠ 0 := by rw [e0]; exact hz
@@ -777,7 +777,7 @@ theorem defCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : N
     have hS1 : Sb env1 (s1.x 31).toNat H = .error fk := by
       rw [h31, ← hS]; apply hB.stable; intro k hk
       have hkp := hR k hk
-      simp only [env1, argEnv, hkp, if_true]
+      simp only [env1, argEnv, hkp, ite_true]
       rw [slotAddr_param hkp, m1 _ (by omega) (by omega), ← ha k hkp]; congr 1; omega
     obtain ⟨s2, r2, I2, z2⟩ := hB.cap s1 env1 H I1 z1 F1 O1 R1 L1 A0 hS1
     exact ⟨s2, (hr1).trans r2, I2, z2⟩

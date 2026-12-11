@@ -29,11 +29,11 @@ theorem asim_bgeu (S : A64SemN M X W) {a b : Nat} {off : Int} (hok : (NTm.bgeu a
   have hag' : Agree (outD (NTm.bgeu a b off) D) v st :=
     hag.mono (fun r hr => Or.inl ⟨hr, by simp [NTm.writes]⟩)
   by_cases hc : (st.x b).toNat ≤ (st.x a).toNat
-  · rw [if_pos hc] at hs; subst hs
-    rw [if_pos (decide_eq_true hc)] at N
+  · rw [ite_eq_left hc] at hs; subst hs
+    rw [ite_eq_left (decide_eq_true hc)] at N
     exact ⟨0, _, v, s', Nat.zero_le _, by simpa using hrest, r, N, hag', rfl, rfl, Or.inr (Or.inl (by simp [NTm.tg, NTm.jt]))⟩
-  · rw [if_neg hc] at hs; subst hs
-    rw [if_neg (by simpa using hc)] at N
+  · rw [ite_eq_right hc] at hs; subst hs
+    rw [ite_eq_right (by simpa using hc)] at N
     exact ⟨0, _, v, s', Nat.zero_le _, by simpa using hrest, r, by rw [hft']; exact N, hag', rfl, rfl,
       Or.inl ⟨by simp [NTm.j], rfl⟩⟩
 

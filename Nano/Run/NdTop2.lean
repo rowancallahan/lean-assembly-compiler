@@ -15,7 +15,7 @@ def dD (ds : List DefA) (k : Nat) : List (UInt64 × UInt64) :=
 theorem dD_succ (ds : List DefA) (k : Nat) (hk : k < ds.length) :
     dD ds (k + 1) = dD ds k ++ [((dA ds k).npw.toUInt64, (dA ds k).nres.toUInt64)] := by
   simp only [dD, dA]
-  rw [List.take_succ, List.map_append]
+  rw [List.take_add_one, List.map_append]
   rw [List.getElem?_eq_getElem hk]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
 
 theorem Sk.cast' {X : Buf} {i a b : Nat} (h : Sk X i a) (e : a = b) : Sk X i b := e ▸ h
@@ -133,7 +133,7 @@ theorem wchain {X : Buf} {ds : List DefA} :
 theorem dD_get' (ds : List DefA) (k n : Nat) (hn : n < (dD ds k).length) :
     (dD ds k).getD n (0, 0) = ((dA ds n).npw.toUInt64, (dA ds n).nres.toUInt64) := by
   simp only [dD, List.length_map, List.length_take] at hn
-  simp [dD, dA, List.getD_eq_getElem?_getD, List.getElem?_take, show n < k by omega]
+  simp [dD, dA, List.getD_eq_getElem?_getD, show n < k by omega]
   rw [List.getElem?_eq_getElem (by omega)]; simp
 
 theorem mem_ser_le : ∀ {ds : List DefA} {d : DefA}, d ∈ ds → d.ser.length ≤ (ds.flatMap DefA.ser).length

@@ -91,6 +91,6 @@ theorem emitXs_renDom {src : List UInt8} {o : List (String × X × X)} (h : emit
   obtain ⟨-, hres⟩ := emitXs_names h
   refine List.all_eq_true.2 fun n hn => ?_
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
-  simp [List.contains_iff_mem, not_builtin (hres e he)]
+  simp [not_builtin (hres e he)]
 
 end Bridge.Gen.ProgAll

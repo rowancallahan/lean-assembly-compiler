@@ -50,8 +50,8 @@ theorem asim_cj (S : A64SemN M X W) {c : NCmp} {x y : Nat} {off : Int} (hok : (N
   rw [cj_step0 c x y st c0] at hs
   simp only [Option.some.injEq] at hs
   by_cases hcv : condV (NTm.cjC c) (st.x x) (st.x y) = true
-  · rw [if_pos hcv] at hs; subst hs
-    rw [if_pos hcv] at N
+  · rw [ite_eq_left hcv] at hs; subst hs
+    rw [ite_eq_left hcv] at N
     cases hrest with
     | refl => exact ((hz 1 (by omega) (by simp [cj_j])) rfl).elim
     | head hS' hs' hrest' =>
@@ -60,8 +60,8 @@ theorem asim_cj (S : A64SemN M X W) {c : NCmp} {x y : Nat} {off : Int} (hok : (N
       rw [e, wr_zero] at hrest'
       refine ⟨1, (NTm.jt q (1 + off), st), v, s', by omega, by simpa using hrest', r, N, hag', rfl, rfl, Or.inr (Or.inl ?_)⟩
       simp [NTm.tg]
-  · rw [if_neg hcv] at hs; subst hs
-    rw [if_neg hcv] at N
+  · rw [ite_eq_right hcv] at hs; subst hs
+    rw [ite_eq_right hcv] at N
     refine ⟨0, _, v, s', Nat.zero_le _, hrest, r, ?_, hag', rfl, rfl, Or.inl ⟨by simp [cj_j], rfl⟩⟩
     rw [hft2]; exact N
 

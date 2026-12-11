@@ -81,16 +81,16 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
   | zero =>
     intro env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hS
     by_cases hz : env_s 0 = 0
-    · simp only [loopGo, hz, if_true] at hS
+    · simp only [loopGo, hz, ite_true] at hS
       exact zc env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hz hS
     · simp [loopGo, hz] at hS
   | succ n ih =>
     intro env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hS
     have sx1' := sx1 s H O0 R0 L0
     by_cases hz : env_s 0 = 0
-    · simp only [loopGo, hz, if_true] at hS
+    · simp only [loopGo, hz, ite_true] at hS
       exact zc env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hz hS
-    simp only [loopGo, hz, if_false, Option.bind_eq_some_iff] at hS
+    simp only [loopGo, hz, ite_false, Option.bind_eq_some_iff] at hS
     obtain ⟨⟨r, H1⟩, hSS, hS⟩ := hS
     have e0 : env_m 0 = env_s 0 := ag 0 n0
     have hz' : env_m 0 ≠ 0 := by rw [e0]; exact hz
@@ -169,7 +169,7 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       rw [x314] at p' v'; rw [x84] at e8'
       refine ⟨s', env', pre.trans r', I', z', p', l', v', e8', F', ?_, R', A', ?_⟩
       · intro k hk; simp only [not_or] at hk
-        rw [ag' k hk.2.1]; simp only [decE, show k ≠ 0 by omega, if_false]
+        rw [ag' k hk.2.1]; simp only [decE, show k ≠ 0 by omega, ite_false]
       · intro a ha hW
         rw [m' a (by rw [x314]; exact ha) (fun k hk wk => by rw [x84]; exact hW k hk (Or.inr (Or.inl wk)))]
         exact mm4 a (hW 0 (by omega) (Or.inr (Or.inr hp)))
@@ -190,8 +190,8 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       refine ⟨s', env', (pre.trans r5).trans r', I', z', p', l', v', e8', F', ?_, R', A', ?_⟩
       · intro k hk; simp only [not_or] at hk
         rw [ag' k (by simp only [not_or]; exact hk)]
-        simp only [setW, show ¬ (1 ≤ k ∧ k < 1 + (p - 1)) by omega, if_false]
-        rw [ag5 k hk.2.1]; simp only [decE, show k ≠ 0 by omega, if_false]
+        simp only [setW, show ¬ (1 ≤ k ∧ k < 1 + (p - 1)) by omega, ite_false]
+        rw [ag5 k hk.2.1]; simp only [decE, show k ≠ 0 by omega, ite_false]
       · intro a ha hW
         rw [m' a (by rw [p5]; exact ha) (fun k hk wk => by rw [e85]; exact hW k hk wk)]
         rw [m5 a (by rw [x314]; exact ha) (fun k hk wk => by

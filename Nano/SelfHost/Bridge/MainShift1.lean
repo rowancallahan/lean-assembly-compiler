@@ -96,7 +96,7 @@ theorem LR.split {δ : Nat} : ∀ {ka kb v v'}, LR δ (ka ++ kb) v v' →
 
 theorem LR.ww {δ : Nat} {v v' : List UInt64} (h : LR δ [.w, .w] v v') : ∃ a b, v = [a, b] ∧ v' = [a, b] := by
   rcases v with _ | ⟨a, _ | ⟨b, _ | ⟨c, v⟩⟩⟩ <;> rcases v' with _ | ⟨a', _ | ⟨b', _ | ⟨c', v'⟩⟩⟩ <;>
-    simp only [LR, WR, and_true, false_and, and_false] at h
+    simp only [LR, WR, and_true, and_false] at h
   exact ⟨_, _, rfl, by rw [h.1, h.2]⟩
 
 theorem LR.len {δ : Nat} : ∀ {ks v v'}, LR δ ks v v' → v.length = ks.length ∧ v'.length = ks.length
@@ -128,8 +128,8 @@ theorem leafF_sim {k : Kd} {V V' : Env → UInt64} (hV : ∀ env env', RE env en
   simp only [leafF]
   have := room_iff (c := 8) hH.1 hS
   by_cases h : H.top + 8 ≤ sp
-  · rw [if_pos h, if_pos (this.1 h)]; exact ⟨⟨hV env env' he, trivial⟩, hH, hB, Nat.le_refl _⟩
-  · rw [if_neg h, if_neg (fun h' => h (this.2 h'))]; exact rfl
+  · rw [ite_eq_left h, ite_eq_left (this.1 h)]; exact ⟨⟨hV env env' he, trivial⟩, hH, hB, Nat.le_refl _⟩
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h (this.2 h'))]; exact rfl
 
 theorem nilF_sim : Sim δ hb RE (LR δ []) nilF nilF :=
   fun _ _ _ _ _ _ _ hH hB _ => ⟨trivial, hH, hB, Nat.le_refl _⟩
@@ -220,7 +220,7 @@ theorem freeF_sim {α : Type} {R : α → α → Prop} {RE : Env → Env → Pro
   intro env env' sp sp' H H' he hH hB hS
   have hr := room_iff (c := 8) hH.1 hS
   by_cases hc : H.top + 8 ≤ sp
-  · simp only [if_pos hc, if_pos (hr.1 hc)]
+  · simp only [ite_eq_left hc, ite_eq_left (hr.1 hc)]
     have hS8 : SpR δ H (sp - 8) (sp' - 8) := spR_sub 8 hS (Nat.le_refl _) (by have := hB.1; have := hB.2.1; omega)
     have hi := h env env' (sp - 8) (sp' - 8) H H' he hH hB hS8
     revert hi
@@ -232,9 +232,9 @@ theorem freeF_sim {α : Type} {R : α → α → Prop} {RE : Env → Env → Pro
     refine ⟨hv, ⟨hH.1, fun a ha => ?_⟩, hB, Nat.le_refl _⟩
     simp only [relH]
     by_cases hlt : a < H1.top
-    · rw [if_pos (by omega), if_pos hlt]; exact hm1 a ha
-    · rw [if_neg (by omega), if_neg hlt]
-  · simp only [if_neg hc, if_neg (fun h' => hc (hr.2 h'))]; rfl
+    · rw [ite_eq_left (by omega), ite_eq_left hlt]; exact hm1 a ha
+    · rw [ite_eq_right (by omega), ite_eq_right hlt]
+  · simp only [ite_eq_right hc, ite_eq_right (fun h' => hc (hr.2 h'))]; rfl
 
 theorem relF_sim {b : Bool} {R : List UInt64 → List UInt64 → Prop} {S S' : SemWX} (h : Sim δ hb RE R S S') :
     Sim δ hb RE R (relF b S) (relF b S') := by
@@ -276,12 +276,12 @@ theorem defSF_sim {p nl : Nat} {ps rs : List Kd} {RE0 : Env → Env → Prop} {S
   simp only [defSF]
   have := room_iff (c := 16 + 8 * (nl - p)) hH.1 hS
   by_cases h : H.top + 16 + 8 * (nl - p) ≤ sp
-  · rw [if_pos h, if_pos (by have := this.1 (by omega); omega)]
+  · rw [ite_eq_left h, ite_eq_left (by have := this.1 (by omega); omega)]
     have e1 : sp - 16 - 8 * (nl - p) = sp - (16 + 8 * (nl - p)) := by omega
     have e2 : sp' - 16 - 8 * (nl - p) = sp' - (16 + 8 * (nl - p)) := by omega
     rw [e1, e2]
     exact hB _ _ _ _ H H' (hE args args' ha) hH hBd (spR_sub _ hS (Nat.le_refl _) (by unfold Bnd at hBd; omega))
-  · rw [if_neg h, if_neg (fun h' => h (by have := this.2 (by omega); omega))]; exact rfl
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h (by have := this.2 (by omega); omega))]; exact rfl
 
 /-! ## tail mode -/
 def TR (δ : Nat) (ks sk : List Kd) : TRes → TRes → Prop

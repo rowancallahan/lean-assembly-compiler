@@ -204,7 +204,7 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
     · simp [CallProbe.run] at hc; subst hc; simp [SafeX, q0]; omega
     all_goals simp [CallProbe.run, CallProbe.step, q0, c0, c1, c2, e12, CallProbe.wr, CallProbe.upd] at hc
     all_goals subst hc
-    all_goals simp [SafeX, c0, c1, c2, c3, CallProbe.wr, CallProbe.upd]
+    all_goals simp [SafeX, c0, c1, c2, c3]
     all_goals omega)
   obtain ⟨v4, v5, v6⟩ := L.vis_err Cj I (S0 + 4) (-1) hv c4 c5
   obtain ⟨s1, r1, R1⟩ := gsim L hl hsx (L.entry Cj I hv).1 v4 hR0

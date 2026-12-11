@@ -137,7 +137,7 @@ def bpushT (tgt q : Nat) : List J :=
    .slli 15 7 3, .alu 1 15 15 5, .sd 6 15 16, .addi 7 7 1, .sd 7 5 0]
 
 /-- BPUSH with its exact step count -/
-theorem bpush_runK {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tgt pc)) (hx0 : s.x 0 = 0)
+theorem bpush_runK {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tgt pc))
     (hsp : (s.x 31).toNat + 16 < 2 ^ 63)
     (hlen : (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat < (s.m ((s.m ((s.x 31).toNat + 8)).toNat + 8)).toNat)
     (hb : (s.m ((s.x 31).toNat + 8)).toNat + 16 + 8 * (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat < 2 ^ 62) :
@@ -173,7 +173,7 @@ theorem bpush_runK {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tg
   have eL : UInt64.ofNat (ea (s.m (s.m ((s.x 31).toNat + 8)).toNat) 1) = s.m (s.m ((s.x 31).toNat + 8)).toNat + 1 := by
     have := (s.m ((s.m ((s.x 31).toNat + 8)).toNat + 8)).toNat_lt
     apply UInt64.toNat.inj; simp [ea, UInt64.toNat_add]
-  simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16,
+  simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, aluf, ea16,
     upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega]
   intro r h5 h6 h7 h14 h15 h31
   simp [upd, h5, h6, h7, h14, h15, h31]
@@ -183,7 +183,7 @@ def bsetT : List J :=
   [.ld 14 31 0, .ld 6 31 8, .ld 5 31 16, .addi 31 31 16, .ld 7 5 0, .bgeu 6 7 4, .slli 6 6 3, .alu 1 6 5 6, .sd 14 6 16]
 
 /-- BSET with its exact step count (9 in range, 6 out of range) -/
-theorem bset_runK {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT) (hx0 : s.x 0 = 0)
+theorem bset_runK {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT)
     (hsp : (s.x 31).toNat + 24 < 2 ^ 62)
     (hb : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat > (s.m ((s.x 31).toNat + 8)).toNat →
       (s.m ((s.x 31).toNat + 16)).toNat + 16 + 8 * (s.m ((s.x 31).toNat + 8)).toNat < 2 ^ 62) :
@@ -216,14 +216,14 @@ theorem bset_runK {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT) (hx0 : s
     have ea16 : ea ((s.m ((s.x 31).toNat + 16)) + (s.m ((s.x 31).toNat + 8)) <<< 3) 16
         = (s.m ((s.x 31).toNat + 16)).toNat + 16 + 8 * (s.m ((s.x 31).toNat + 8)).toNat := by
       simp only [ea, sa]; omega
-    simp only [if_pos hi]
+    simp only [ite_eq_left hi]
     have hc : ¬ (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
-    simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hc, hi, upd_ne, upd_same]
+    simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hc, upd_ne, upd_same]
     intro r h5 h6 h7 h14 h31
     simp [upd, h5, h6, h7, h14, h31]
-  · simp only [if_neg hi]
+  · simp only [ite_eq_right hi]
     have hc : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
-    simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hc, hi, upd_ne, upd_same,
+    simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hc, upd_ne, upd_same,
       show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega]
     intro r h5 h6 h7 h14 h31
     simp [upd, h5, h6, h7, h14, h31]

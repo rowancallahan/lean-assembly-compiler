@@ -69,8 +69,8 @@ theorem tabOk_preM (hpre : preOkM ds = true) (L : List (Name × Head)) (hL : ∀
   intro n hd hn
   simp only [tabOff] at hn
   by_cases hm : mOff n = true
-  · rw [if_pos hm] at hn; cases hn
-  · rw [if_neg hm] at hn
+  · rw [ite_eq_left hm] at hn; cases hn
+  · rw [ite_eq_right hm] at hn
     simp only [mOff] at hm
     exact lookup_sem (P := fun n h => n ≠ nm "m" → HeadSem M n h)
       (fun p hp hm' => fragPreSemM acc hnat M hpre p (hL p hp) hm') hn (by simpa using hm)

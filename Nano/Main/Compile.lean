@@ -44,7 +44,7 @@ noncomputable def pOf (x : List UInt8) : Option (List DefA) :=
 theorem pOf_eq {x : List UInt8} {ts : List UInt64} {p : List DefA} (hl : DsSpec.LexesD x ts) (hp : ParsesProgram ts p)
     (hn : NumSpec.numOkP p) : pOf x = some p := by
   have h : ∃ p, ∃ ts, DsSpec.LexesD x ts ∧ ParsesProgram ts p ∧ NumSpec.numOkP p := ⟨p, ts, hl, hp, hn⟩
-  unfold pOf; rw [dif_pos h]
+  unfold pOf; rw [dite_eq_left h]
   obtain ⟨ts', hl', hp', -⟩ := Classical.choose_spec h
   rw [lexesD_det hl hl'] at hp
   unfold ParsesProgram at hp hp'; rw [hp'] at hp; cases hp; rfl

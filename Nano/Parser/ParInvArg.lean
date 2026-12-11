@@ -51,7 +51,7 @@ theorem v122_eq (g : Buf) (a b : UInt64) (hb : b ≠ 0) (hl : 31 < g.length) :
          else bset (arG g a b) 0 0)
       else bset (arG g a b) 0 0 := by
   unfold v122 v15 v14 arG arW arAr
-  simp only [beq_iff_eq, hb, if_false, bb31 g hl, bb31' g hl]
+  simp only [beq_iff_eq, hb, ite_false, bb31 g hl, bb31' g hl]
 
 theorem arG_get (g : Buf) (a b i : UInt64) (hi : i.toNat ≠ 31) : bget (arG g a b) i = bget g i := by
   unfold arG; rw [bget_bset' _ _ _ _ (by simpa using Ne.symm hi), bget_bset' _ _ _ _ (by simpa using Ne.symm hi)]
@@ -80,7 +80,7 @@ theorem row_rep {g : Buf} {st : St} {j : Nat} {d : DefR} (rD : DefsRep g st true
     have : j = st.defs.length := by omega
     subst this
     simp at hj; subst hj
-    exact ⟨(if_pos rfl ▸ hcur).2, (if_pos rfl ▸ hcur).1.1⟩
+    exact ⟨(ite_eq_left rfl ▸ hcur).2, (ite_eq_left rfl ▸ hcur).1.1⟩
 
 theorem u_sub {x b : UInt64} {n m : Nat} (hx : x.toNat = n) (hb : b.toNat = m) (hm : m ≤ n) : x - b = (n - m).toUInt64 := by
   apply UInt64.toNat_inj.mp
@@ -115,7 +115,7 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
     have cp := parCell (bget g (d7 + 8 * j.toUInt64 + 5)) (d.params.length - (k + 1)) (by omega)
     refine ⟨d.params[d.params.length - (k + 1)], by simp [parCode, hd], ?_⟩
     unfold arW arAr
-    simp only [calleeW, a512, if_true]
+    simp only [calleeW, a512, ite_true]
     rw [ei, bget_bset' _ _ (d7 + 8 * j.toUInt64 + 5) _ (by rw [c5]; simp; omega), bget_bset' _ _ _ _ (by rw [cp]; simp; omega)]
     exact rpar _ hi
   | pr p =>
@@ -134,7 +134,7 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
       u_sub (by rw [v91_eq (by omega)]; simp; omega) eb hka
     refine ⟨primPar p (primAr p - (k + 1)), rfl, ?_⟩
     unfold arW arAr
-    simp only [calleeW, a512, if_false, ep, ei]
+    simp only [calleeW, a512, ite_false, ep, ei]
     exact v90_code g (by omega) (by omega)
 
 /-- the record of operand `k` (0 = top), addressed as the machine does (`h[8] − (k+1)`) -/
@@ -208,31 +208,31 @@ theorem h_argCheck {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Fram
       have R3 := rep_push (.argCheck c k) a (b - 1) R2 rfl ⟨ea, eb1⟩ hs'
       refine ⟨[.argCheck c k], st, ?_, R3⟩
       simp only [stepF, hv, hpc, RN.sh, RN.tag, RN.a]
-      exact if_pos hcond
+      exact ite_eq_left hcond
     have dead : bget (bset (arG g a b) 0 0) 0 ≠ 0 → False := fun x => x (stat0 _ (by rw [arG_len]; omega))
     by_cases c1 : bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 3) = arW g a b
-    · rw [if_pos c1] at hs ⊢
+    · rw [ite_eq_left c1] at hs ⊢
       refine fin (Or.inl ?_) hs
       have fsh' : ShOpt g (arW g a b) sh := by rw [← c1]; exact fsh
       cases sh with
       | none => exact absurd fsh' hw.ne0
       | some s => exact congrArg some (ShapeCode.det fsh' hw)
-    · rw [if_neg c1] at hs ⊢
+    · rw [ite_eq_right c1] at hs ⊢
       by_cases c2 : arW g a b = 4
-      · rw [if_pos c2] at hs ⊢
+      · rw [ite_eq_left c2] at hs ⊢
         have wnt : wS = .nt := ShapeCode.det (c2 ▸ hw) .nt
         by_cases c3 : t.toUInt64 = 1
-        · rw [if_pos c3] at hs ⊢; exact fin (Or.inr ⟨wnt, Or.inl (u_one ht (c := 1) (by decide) c3)⟩) hs
-        · rw [if_neg c3] at hs ⊢
+        · rw [ite_eq_left c3] at hs ⊢; exact fin (Or.inr ⟨wnt, Or.inl (u_one ht (c := 1) (by decide) c3)⟩) hs
+        · rw [ite_eq_right c3] at hs ⊢
           by_cases c4 : t.toUInt64 = 9
-          · rw [if_pos c4] at hs ⊢
+          · rw [ite_eq_left c4] at hs ⊢
             by_cases c5 : A.toUInt64 = 1
-            · rw [if_pos c5] at hs ⊢
+            · rw [ite_eq_left c5] at hs ⊢
               have t9 := u_one ht (c := 9) (by decide) c4
               exact fin (Or.inr ⟨wnt, Or.inr ⟨t9, u_one (hA (by omega) (by omega)) (c := 1) (by decide) c5⟩⟩) hs
-            · rw [if_neg c5] at hs; exact (dead hs).elim
-          · rw [if_neg c4] at hs; exact (dead hs).elim
-      · rw [if_neg c2] at hs; exact (dead hs).elim
+            · rw [ite_eq_right c5] at hs; exact (dead hs).elim
+          · rw [ite_eq_right c4] at hs; exact (dead hs).elim
+      · rw [ite_eq_right c2] at hs; exact (dead hs).elim
 
 /-! ## task 48: `mkCall c n` (v123) -/
 theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame} (r : Rep h ts st (.mkCall c n :: fs))

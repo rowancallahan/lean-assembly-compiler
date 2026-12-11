@@ -45,14 +45,14 @@ theorem l18_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i �
   · have hw : (x.drop i).take (j - i) = [x.getD i 0, x.getD (i + 1) 0, x.getD (i + 2) 0, x.getD (i + 3) 0, x.getD (i + 4) 0] := by
       rw [d5]; exact take5 x i (by omega)
     have n4 : (x.drop i).take (j - i) ≠ [119, 105, 116, 104] := fun e => by rw [← lw, e] at d5; exact absurd d5 (by decide)
-    rw [if_neg n4, hw]
-    simp only [d5, beq_self_eq_true, if_true, List.cons.injEq, eqb, and_true, byte, UInt8.reduceToNat, beq_iff_eq, if_and]
+    rw [ite_eq_right n4, hw]
+    simp only [d5, beq_self_eq_true, ite_true, List.cons.injEq, eqb, and_true, byte, UInt8.reduceToNat, beq_iff_eq, if_and]
   · by_cases d4 : j - i = 4
     · have hw : (x.drop i).take (j - i) = [x.getD i 0, x.getD (i + 1) 0, x.getD (i + 2) 0, x.getD (i + 3) 0] := by
         rw [d4]; exact take4 x i (by omega)
       have n5 : (x.drop i).take (j - i) ≠ [109, 97, 116, 99, 104] := fun e => d5 (by rw [← lw, e]; rfl)
-      rw [if_neg n5, hw]
-      simp only [d4, beq_iff_eq, show ¬ (4 = 5) by decide, if_false, if_true, List.cons.injEq, eqb, and_true, byte,
+      rw [ite_eq_right n5, hw]
+      simp only [d4, beq_iff_eq, show ¬ (4 = 5) by decide, ite_false, ite_true, List.cons.injEq, eqb, and_true, byte,
         UInt8.reduceToNat, if_and]
     · have n5 : (x.drop i).take (j - i) ≠ [109, 97, 116, 99, 104] := fun e => d5 (by rw [← lw, e]; rfl)
       have n4 : (x.drop i).take (j - i) ≠ [119, 105, 116, 104] := fun e => d4 (by rw [← lw, e]; rfl)
@@ -174,16 +174,16 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   · subst a1; simpa using O_hdr
   by_cases a2 : w = LexSpec.PRIV
   · subst a2; simpa using O_hdr
-  simp only [a1, a2, decide_false, Bool.false_eq_true, if_false, false_or]
+  simp only [a1, a2, decide_false, Bool.false_eq_true, ite_false, false_or]
   by_cases bl : s.bol = true
-  · simp only [bl, if_true, true_and]
+  · simp only [bl, ite_true, true_and]
     by_cases b1 : w = LexSpec.END
     · subst b1; simpa using O_sc
     by_cases b2 : w = LexSpec.NS
     · subst b2; simpa using O_sc
     by_cases b3 : w = LexSpec.SEC
     · subst b3; simpa using O_sc
-    simp only [b1, b2, b3, decide_false, Bool.false_eq_true, if_false, or_self, if_false]
+    simp only [b1, b2, b3, decide_false, Bool.false_eq_true, ite_false, or_self, ite_false]
     by_cases m1 : w = [109, 97, 116, 99, 104]
     · subst m1; simpa using O_m
     by_cases l1 : w = [108, 101, 116]
@@ -196,9 +196,9 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst f3; simpa using O_kw
     by_cases f4 : w = [119, 105, 116, 104]
     · subst f4; simpa using O_kw
-    simp only [m1, l1, f1, f2, f3, f4, decide_false, Bool.false_eq_true, if_false, or_self]
+    simp only [m1, l1, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
     simpa using O_id
-  · simp only [bl, Bool.false_eq_true, false_and, if_false]
+  · simp only [bl, Bool.false_eq_true, false_and, ite_false]
     by_cases m1 : w = [109, 97, 116, 99, 104]
     · subst m1; simpa using O_m
     by_cases l1 : w = [108, 101, 116]
@@ -211,7 +211,7 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst f3; simpa using O_kw
     by_cases f4 : w = [119, 105, 116, 104]
     · subst f4; simpa using O_kw
-    simp only [m1, l1, f1, f2, f3, f4, decide_false, Bool.false_eq_true, if_false, or_self]
+    simp only [m1, l1, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
     simpa using O_id
 
 
@@ -326,7 +326,7 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
   | cons e r =>
     obtain ⟨d, k, c⟩ := e
     obtain ⟨t5, t6, t7, -⟩ := top_eq E Bd hp
-    have z := sp_ne0 (h := h) Bd hp
+    have z := sp_ne0 Bd hp
     rw [hp] at t5 t6 t7 z push
     have hr : r.length + 1 ≤ i := by have := Bd.len; rw [hp] at this; simp at this; omega
     have he := Bd.ps (d, k, c) (by rw [hp]; simp); simp only at he
@@ -334,11 +334,11 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
     have k0 : (k.toUInt64 == 0) = (k == 0) := nbeq (b := 0) (by omega) (by omega)
     have k1 : (k.toUInt64 == 1) = (k == 1) := nbeq (b := 1) (by omega) (by omega)
     have cl : (s.col.toUInt64 < c.toUInt64) ↔ s.col < c := nlt (by omega) (by omega)
-    simp only [z, Bool.false_eq_true, if_false, t5, t6, t7, db, k0, k1, cl]
+    simp only [z, Bool.false_eq_true, ite_false, t5, t6, t7, db, k0, k1, cl]
     by_cases dd : d = s.depth
-    · subst dd; simp only [beq_self_eq_true, if_true]
+    · subst dd; simp only [beq_self_eq_true, ite_true]
       by_cases kk : k = 0
-      · subst kk; simp only [beq_self_eq_true, if_true]
+      · subst kk; simp only [beq_self_eq_true, ite_true]
         have hl' : ((s.depth, 0, c) :: r).length.toUInt64 - 1 = r.length.toUInt64 := by
           apply UInt64.toNat_inj.1; rw [usub (by rw [u64_of _ (by simp; omega)]; simp), u64_of _ (by simp; omega),
             u64_of _ (by omega)]; simp
@@ -348,11 +348,11 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
         obtain ⟨E2, L2⟩ := l6_eq Es Bs (by rw [len_bset, Lg]; omega) s.depth 1 s.col (by omega) (by omega) (by omega)
           (by have := Bd.len; rw [hp] at this; simp at this; simp only; omega)
         exact ⟨E2, L2⟩
-      · simp only [show (k == 0) = false from by simp [kk], Bool.false_eq_true, if_false]
+      · simp only [show (k == 0) = false from by simp [kk], Bool.false_eq_true, ite_false]
         by_cases kk1 : k = 1
-        · subst kk1; simp only [beq_self_eq_true, if_true]
+        · subst kk1; simp only [beq_self_eq_true, ite_true]
           by_cases lt : s.col < c
-          · simp only [lt, if_true]
+          · simp only [lt, ite_true]
             have := Enc_ok0 Eg
             refine ⟨?_, by rw [len_bset, Lg]; omega⟩
             have e : ({ opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && decide (c ≤ s.col) } : St) =
@@ -360,13 +360,13 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
               have hcl : ¬ c ≤ s.col := by omega
               simp only [hcl, decide_false, Bool.and_false]
             rw [e]; exact this
-          · simp only [lt, if_false]
+          · simp only [lt, ite_false]
             have e : ({ opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && decide (c ≤ s.col) } : St) =
                 opTok s 0 (s.col + 1) := by
               have hcl : c ≤ s.col := by omega
               simp only [hcl, decide_true, Bool.and_true]
             rw [e]; exact ⟨Eg, by rw [Lg]; omega⟩
-        · simp only [show (k == 1) = false from by simp [kk1], Bool.false_eq_true, if_false]; exact push
-    · simp only [show (d == s.depth) = false from by simp [dd], Bool.false_eq_true, if_false]; exact push
+        · simp only [show (k == 1) = false from by simp [kk1], Bool.false_eq_true, ite_false]; exact push
+    · simp only [show (d == s.depth) = false from by simp [dd], Bool.false_eq_true, ite_false]; exact push
 
 end LaySpec

@@ -230,7 +230,7 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
         rename_i heq
         cases heq
         by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
-        · rw [if_pos hc] at ht ⊢
+        · rw [ite_eq_left hc] at ht ⊢
           obtain ⟨hfi, hhd⟩ := hc
           cases ps with
           | nil => simp at hhd
@@ -242,7 +242,7 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
             obtain ⟨tz, tsu, aux, hde, hzn, hsn, hzs, hss⟩ := defEqs_loop sig kf n ty val rest res ls Mo T z s hs hb
             have h2 := hde
             unfold defEqs at h2; simp only at h2; rw [hs] at h2; simp only at h2; rw [hb] at h2; simp only at h2
-            rw [if_pos ⟨rfl, rfl⟩] at h2
+            rw [ite_eq_left ⟨rfl, rfl⟩] at h2
             simp only [List.cons_append, List.nil_append, List.cons.injEq] at h2
             obtain ⟨-, -, ea⟩ := h2
             rw [hde] at ht0
@@ -262,7 +262,7 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
                   (List.mem_filterMap.mpr ⟨_, List.mem_append_right _ hl, itRK_lt a c⟩)))
                 (fun u hu x hx => ⟨_, List.mem_append_right _ List.mem_cons_self,
                   fun h => lp_has (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩) h⟩)
-        · rw [if_neg hc] at ht; simp at ht
+        · rw [ite_eq_right hc] at ht; simp at ht
       · rename_i hnl
         split at ht
         · exact absurd rfl (hnl _ _ _ _ _ _)

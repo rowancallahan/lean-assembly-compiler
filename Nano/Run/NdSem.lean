@@ -269,7 +269,7 @@ theorem lnV_ite (K : SC) (c : Nat) (a b t e : Nd) : lnV K (.ite c a b t e) =
 theorem lnT_ite (K : SC) (c : Nat) (a b t e : Nd) : lnT K (.ite c a b t e) =
     lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnT K t + lnT K e := by
   cases h : sigS c a b with
-  | none => simp [lnT, lnV, sigLen, h, ifHdOf_none h]
+  | none => simp [lnT, sigLen, h, ifHdOf_none h]
   | some q => obtain ⟨s, s'⟩ := q; simp [lnT, lnV, sigLen, h, ifHdOf_some h]
 theorem tm_ite (K : SC) (c : Nat) (a b t e : Nd) (h : Nat) : tm K (.ite c a b t e) h =
     tm K (ifHdOf c a b).a h ++ tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a) ++ ifHeadG (ifHdOf c a b).cmp (lnV K t) ++
@@ -310,19 +310,19 @@ theorem primT_len (K : SC) (pn q : Nat) : (primT K pn q).length = primLen K pn :
   unfold primT primLen
   by_cases h1 : pn = 1 ∨ pn = 3
   · simp [h1, lenT, pushA, push]
-  · simp only [h1, if_false]
+  · simp only [h1, ite_false]
     by_cases h5 : pn = 5
     · simp [h5, bnewT_len]
-    · simp only [h5, if_false]
+    · simp only [h5, ite_false]
       by_cases h2 : pn = 2
       · simp [h2, rdT]
-      · simp only [h2, if_false]
+      · simp only [h2, ite_false]
         by_cases h6 : pn = 6
         · simp [h6, bsizeT]
-        · simp only [h6, if_false]
+        · simp only [h6, ite_false]
           by_cases h7 : pn = 7
           · simp [h7, bgetT]
-          · simp only [h7, if_false]
+          · simp only [h7, ite_false]
             by_cases h8 : pn = 8
             · simp [h8, bsetT]
             · simp [h8, bpushT]

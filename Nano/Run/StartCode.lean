@@ -40,20 +40,20 @@ theorem byte_other (x : UInt64) (k k' : Nat) (hk : k < 8) (hk' : k' < 8) (hne : 
 
 /-- a byte store is read back -/
 theorem lbm_sbm_same (m : Nat → UInt64) (a : Nat) (v : UInt64) : lbm (sbm m a v) a = v &&& 255 := by
-  unfold lbm sbm; simp only [if_true]
+  unfold lbm sbm; simp only [ite_true]
   exact byte_get _ (a % 8) (Nat.mod_lt _ (by decide)) v
 
 /-- and leaves every other byte -/
 theorem lbm_sbm_other (m : Nat → UInt64) (a a' : Nat) (v : UInt64) (h : a' ≠ a) : lbm (sbm m a v) a' = lbm m a' := by
   unfold lbm sbm
   by_cases hc : a' - a' % 8 = a - a % 8
-  · rw [if_pos hc, hc]
+  · rw [ite_eq_left hc, hc]
     exact byte_other _ (a % 8) (a' % 8) (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide)) (by omega) v
-  · rw [if_neg hc]
+  · rw [ite_eq_right hc]
 
 /-- and every other word cell -/
 theorem sbm_other (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) : sbm m a v c = m c := by
-  unfold sbm; rw [if_neg h]
+  unfold sbm; rw [ite_eq_right h]
 
 end CallProbe
 
@@ -82,7 +82,7 @@ theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 11).map enc
   have im : iu (-1) = g_901 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
-  simp [stH, startJ, encG, bpush, i0, i16, im, i8, i44]
+  simp [stH, startJ, encG, bpush, i0, i16, im, i8]
 
 /-- every Gen jump word is a J jal (no range condition at the word level) -/
 theorem g13_any (rd a b : UInt64) : g13 rd a b = encG (.jal rd.toNat ((b.toNat : Int) - (a.toNat : Int))) := by

@@ -130,10 +130,10 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     unfold pairF at h
     simp only [locF1_eq] at h
     by_cases c1 : H.top + 8 ≤ sp
-    · rw [if_pos c1] at h
+    · rw [ite_eq_left c1] at h
       dsimp only [Except.bind] at h
       by_cases c2 : H.top + 8 ≤ sp - 8 * 1
-      · rw [if_pos c2] at h
+      · rw [ite_eq_left c2] at h
         dsimp only [Except.bind, List.cons_append, List.nil_append] at h
         obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
         obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
@@ -151,12 +151,12 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
         rw [hev]
         by_cases hcmp : cmpF 3 (ew s) (ew s')
-        · rw [if_pos (hcm.1 hcmp)]; rw [if_pos hcmp] at h
+        · rw [ite_eq_left (hcm.1 hcmp)]; rw [ite_eq_left hcmp] at h
           exact hFt hC hK2 Γ ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
-        · rw [if_neg (fun q => hcmp (hcm.2 q))]; rw [if_neg hcmp] at h
+        · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
           exact hFe hC hK2 Γ ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
-      · rw [if_neg c2] at h; injection h with h; exact .inl h.symm
-    · rw [if_neg c1] at h; injection h with h; exact .inl h.symm
+      · rw [ite_eq_right c2] at h; injection h with h; exact .inl h.symm
+    · rw [ite_eq_right c1] at h; injection h with h; exact .inl h.symm
     | none =>
     simp only [svF, hsig, ifF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
@@ -173,10 +173,10 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       rw [hu] at hq
       simp only at hq
       by_cases hcmp : cmpF c x1 x2
-      · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)]
-        simp only [hcmp, if_true] at hq
+      · rw [ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)]
+        simp only [hcmp, ite_true] at hq
         exact hFt hC hK2 Γ ks _ _ _ env ew σ2 sp r.2 f tt h1 hE2 hA2 h82 hb2 hry hq
-      · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
+      · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
         simp only [hcmp] at hq
         exact hFe hC hK2 Γ ks _ _ _ env ew σ2 sp r.2 f te h3 hE2 hA2 h82 hb2 hry hq
 
@@ -207,7 +207,7 @@ theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         have hxl : x.length = w := by rw [← kOf_length, hk, htv]
         have hel := hE.len
         have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-          simp only [setSlots]; rw [if_pos (by omega)]
+          simp only [setSlots]; rw [ite_eq_left (by omega)]
         obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
         rw [hss] at e1; cases e1
         rw [hk] at he1
@@ -216,7 +216,7 @@ theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
         have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
         have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-          simp only [ev, evx, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]
+          simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
         rw [hle]
         exact hFb hC hK2 _ ks _ _ _ _ _ σ1 sp r1.2 f hb hcb hEb' hA1 h81 hb1 hrv h2
     · cases hc
@@ -300,11 +300,11 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
     have hNF := hN
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, leafF] at h
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, leafF] at h
       split at h
       · cases h
       · cases h; exact .inl rfl
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, fin1F] at h
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -319,11 +319,11 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         obtain ⟨x, rfl⟩ := kOf_w kv
         obtain ⟨u0, hu⟩ := List.length_eq_one_iff.1 (show r1.1.length = 1 by simp at ln; omega)
         rw [hu] at h2; simp [primF1, rdF1, ofO] at h2; try cases h2
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, leafF] at h
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, leafF] at h
       split at h
       · cases h
       · cases h; exact .inl rfl
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, fin2F] at h
+    · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -344,14 +344,14 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         have hd : OwnSpec.dest (some (OwnSpec.dsP 4)) 0 = 1 := by simp [OwnSpec.dest, OwnSpec.dsP]
         obtain ⟨hσ, -, -⟩ := own0 hR1 hE1 hS1 hM1 hfc hd (e0 := e0) (l := l) (a := a) rfl rfl (by rw [hu]; rfl) hG
         rw [hu] at h2
-        simp (config := { decide := true }) only [primF2F, if_false] at h2
+        simp (config := { decide := true }) only [primF2F, ite_false] at h2
         rcases Nat.lt_or_ge l.length K.κ with hlt | hge
         · obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
           have e := map_err h2
           unfold bpushFF at e
           rw [bufInfo_at (bufAt_of hA1 hσ)] at e
           simp only at e
-          rw [if_pos (by rw [toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega),
+          rw [ite_eq_left (by rw [toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega),
             toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega)]; exact hlt)] at e
           rw [show (bpushF K.hb a xw (sp - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp] at e
           cases e
@@ -360,12 +360,12 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           refine .inr ⟨rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
           simp [ev, evl', prim, push, hge', bind, Except.bind]
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, oneF, bnewF] at h
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF, bnewF] at h
       have := map_err h
       cases hb : bnewS K.κ ew sp H with
       | some _ => rw [hb] at this; cases this
       | none => rw [hb] at this; cases this; exact .inl rfl
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, fin1F] at h
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -386,7 +386,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
           (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
         rw [hu] at h2; simp (config := { decide := true }) [primF1, bsize_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, fin2F] at h
+    · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -410,7 +410,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
           (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
         rw [hu] at h2; simp (config := { decide := true }) [primF2F, bget_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, fin3F] at h
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin3F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -435,7 +435,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         simp only at h2
         rw [show (bsetF K.hb a iw xw (sp - 24) r1.2) = bsetF K.hb a iw xw 0 r1.2 from rfl, hp] at h2
         simp [ofO] at h2; try cases h2
-    · simp (config := { decide := true }) only [primSF, if_true, if_false, fin2F] at h
+    · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -456,14 +456,14 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         have hd : OwnSpec.dest (some (OwnSpec.dsP 9)) 0 = 1 := by simp [OwnSpec.dest, OwnSpec.dsP]
         obtain ⟨hσ, -, -⟩ := own0 hR1 hE1 hS1 hM1 hfc hd (e0 := e0) (l := l) (a := a) rfl rfl (by rw [hu]; rfl) hG
         rw [hu] at h2
-        simp (config := { decide := true }) only [primF2F, if_false] at h2
+        simp (config := { decide := true }) only [primF2F, ite_false] at h2
         rcases Nat.lt_or_ge l.length K.κ with hlt | hge
         · obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
           have e := map_err h2
           unfold bpushFF at e
           rw [bufInfo_at (bufAt_of hA1 hσ)] at e
           simp only at e
-          rw [if_pos (by rw [toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega),
+          rw [ite_eq_left (by rw [toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega),
             toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega)]; exact hlt)] at e
           rw [show (bpushF K.hb a xw (sp - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp] at e
           cases e
@@ -608,10 +608,10 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     unfold pairF at h
     simp only [locF1_eq] at h
     by_cases c1 : H.top + 8 ≤ sp
-    · rw [if_pos c1] at h
+    · rw [ite_eq_left c1] at h
       dsimp only [Except.bind] at h
       by_cases c2 : H.top + 8 ≤ sp - 8 * 1
-      · rw [if_pos c2] at h
+      · rw [ite_eq_left c2] at h
         dsimp only [Except.bind, List.cons_append, List.nil_append] at h
         obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
         obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
@@ -629,12 +629,12 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
         rw [hev]
         by_cases hcmp : cmpF 3 (ew s) (ew s')
-        · rw [if_pos (hcm.1 hcmp)]; rw [if_pos hcmp] at h
+        · rw [ite_eq_left (hcm.1 hcmp)]; rw [ite_eq_left hcmp] at h
           exact hFt hC hK2 Γ sk ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
-        · rw [if_neg (fun q => hcmp (hcm.2 q))]; rw [if_neg hcmp] at h
+        · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
           exact hFe hC hK2 Γ sk ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
-      · rw [if_neg c2] at h; injection h with h; exact .inl h.symm
-    · rw [if_neg c1] at h; injection h with h; exact .inl h.symm
+      · rw [ite_eq_right c2] at h; injection h with h; exact .inl h.symm
+    · rw [ite_eq_right c1] at h; injection h with h; exact .inl h.symm
     | none =>
     simp only [stF, hsig, ifTF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
@@ -651,10 +651,10 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       rw [hu] at hq
       simp only at hq
       by_cases hcmp : cmpF c x1 x2
-      · rw [if_pos ((cmpF_iff c x1 x2).1 hcmp)]
-        simp only [hcmp, if_true] at hq
+      · rw [ite_eq_left ((cmpF_iff c x1 x2).1 hcmp)]
+        simp only [hcmp, ite_true] at hq
         exact hFt hC hK2 Γ sk ks _ _ _ env ew σ2 sp r.2 f tt h1 hE2 hA2 h82 hb2 hry hq
-      · rw [if_neg (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
+      · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
         simp only [hcmp] at hq
         exact hFe hC hK2 Γ sk ks _ _ _ env ew σ2 sp r.2 f te h3 hE2 hA2 h82 hb2 hry hq
 
@@ -685,7 +685,7 @@ theorem tfail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         have hxl : x.length = w := by rw [← kOf_length, hk, htv]
         have hel := hE.len
         have hss : setSlots env s x = .ok (env.take s ++ x ++ env.drop (s + x.length)) := by
-          simp only [setSlots]; rw [if_pos (by omega)]
+          simp only [setSlots]; rw [ite_eq_left (by omega)]
         obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
         rw [hss] at e1; cases e1
         rw [hk] at he1
@@ -694,7 +694,7 @@ theorem tfail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
         have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
         have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-          simp only [ev, evx, val, bind, Except.bind]; rw [if_pos hxl]; simp only [hss]
+          simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
         rw [hle]
         exact hFb hC hK2 _ sk ks _ _ _ _ _ σ1 sp r1.2 f hb hcb hEb' hA1 h81 hb1 hrv h2
     · cases hc
@@ -742,7 +742,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
   | zero =>
     intro σ H env ew sp f hI h0 he0 h
     have hz : ew 0 = 0 := UInt64.toNat_inj.1 (by simpa using h0)
-    unfold loopGoF at h; rw [if_pos hz, NanoMain.stF_none' K fsX tz rfl] at h
+    unfold loopGoF at h; rw [ite_eq_left hz, NanoMain.stF_none' K fsX tz rfl] at h
     simp only [loopRun]
     rcases bind_err h with h1 | ⟨r, h1, h2⟩
     · rcases fail_all cx K fsX hf oc D hRs hW hX hCR hCF z hC hK2 _ ks _ _ _ env ew σ sp H f tz hz0 hI.E hI.A hI.t8
@@ -758,7 +758,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     have hnz : ew 0 ≠ 0 := fun q => by rw [q] at h0; simp at h0
     obtain ⟨x0, tl, rfl⟩ : ∃ x0 tl, env = x0 :: tl := by
       cases env with | nil => simp at he0 | cons x0 tl => exact ⟨x0, tl, rfl⟩
-    have hdec : decE ew 0 = UInt64.ofNat N := by simp only [decE, if_true]; exact dec_word h0
+    have hdec : decE ew 0 = UInt64.ofNat N := by simp only [decE, ite_true]; exact dec_word h0
     have hE1 := envI_slot0 (y := UInt64.ofNat N) hI.E (by simp) hdec (fun k hk => by simp [decE, hk])
     have hO1 : OwnSt σ0 OA oc.K (some Kd.w :: sk.map some ++ List.replicate m none) (.w (UInt64.ofNat N) :: tl)
         (decE ew) := by
@@ -770,7 +770,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       simp [setSlots]
     simp only [loopRun, hss1, bind, Except.bind]
     conv at h => rw [loopGoF.eq_def]
-    simp only [if_neg hnz] at h
+    simp only [ite_eq_right hnz] at h
     rcases bind_err h with h1 | ⟨r1, hssF, h2⟩
     · rcases tfail_all cx K fsX hf oc D hRs hW hX hCR hCF s hC hK2 _ sk ks _ _ _ _ _ σ sp H f ts hs0 hE1 hI.A hI.t8 hI.tb
         hr0 h1 with h | ⟨rfl, he⟩
@@ -793,7 +793,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       simp only [List.length_cons, List.length_append, List.length_map, List.length_replicate] at hl1
       have hss2 : setSlots (.w (UInt64.ofNat N) :: tl) 1 st' =
           .ok ((.w (UInt64.ofNat N) :: tl).take 1 ++ st' ++ (.w (UInt64.ofNat N) :: tl).drop (1 + st'.length)) := by
-        simp only [setSlots]; rw [if_pos (by simp; omega)]
+        simp only [setSlots]; rw [ite_eq_left (by simp; omega)]
       have hA' : ArgsR σ2 (OwnSpec.stD oc.K (1 + sk.length)) st' ws := by rw [← hnpw]; exact hst.1
       have hEn := envI_cont (F := List.replicate (1 + sk.length + m) false) (ew1 := decE ew) hlen hE1.ty
         (by simp [hdec]) kst hA'
@@ -809,10 +809,10 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           rw [loopΓ_get] at h
           by_cases a : j = 0
           · omega
-          · rw [if_neg a] at h
+          · rw [ite_eq_right a] at h
             by_cases b : j < 1 + sk.length
             · exact b
-            · rw [if_neg b] at h; split at h <;> simp at h
+            · rw [ite_eq_right b] at h; split at h <;> simp at h
         rcases j with _ | i
         · simp at ej
         · have hi : i < sk.length := by omega
@@ -826,7 +826,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           rw [wi]
           have pi := stD_get (Kk := oc.K) (npw := 1 + sk.length) (i := i) (by omega) (by omega)
           rw [show 1 + i = i + 1 by omega, k1] at pi
-          simp only [show (1 : Nat) ≠ 2 by decide, if_false] at pi
+          simp only [show (1 : Nat) ≠ 2 by decide, ite_false] at pi
           by_cases hs : (σ (ws[i]'(by omega)).toNat).isSome
           · obtain ⟨j', l', kj', cj', ej', wj'⟩ := hst.2.1 i l _ (by rw [← hnpw] at pi; exact pi) es'
               (List.getElem?_eq_getElem _) hs
@@ -873,15 +873,15 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
     by_cases hfr : fl = .room
     · exact .inl hfr
     have hroom : H.top + 16 + 8 * (d.nslots - d.npw) ≤ sp :=
-      Classical.byContradiction fun c => by rw [if_neg c] at hx; cases hx; exact hfr rfl
-    rw [if_pos hroom] at hx
+      Classical.byContradiction fun c => by rw [ite_eq_right c] at hx; cases hx; exact hfr rfl
+    rw [ite_eq_left hroom] at hx
     have hdm : defMean cx.inp cx.κ cx.defs d = fun ps =>
         if ps.length = d.npw ∧ d.npw ≤ d.nslots then do
           let v ← val (ev ⟨cx.inp, cx.κ, cx.defs⟩ d.body (ps ++ List.replicate (d.nslots - d.npw) (.w 0)))
           if v.length = d.nres then pure v else .error .stuck
         else .error .stuck := rfl
     rw [hdm]
-    simp only [hal, t2, and_self, if_true, bind, Except.bind]
+    simp only [hal, t2, and_self, ite_true, bind, Except.bind]
     suffices hO : FailOK fl (ev ⟨cx.inp, cx.κ, cx.defs⟩ d.body (args ++ List.replicate (d.nslots - d.npw) (.w 0))) by
       rcases hO with h' | ⟨h1, h2⟩
       · exact .inl h'
@@ -925,7 +925,7 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
         split at hj
         · assumption
         · cases hj
-      rw [if_pos hc] at hj; simp only [Option.some.injEq] at hj
+      rw [ite_eq_left hc] at hj; simp only [Option.some.injEq] at hj
       have hj' := join_selfR hc
       have hzR : z1.2 = R := by
         rw [hj]; split at hk2
@@ -1110,8 +1110,8 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
         have hfX : ∀ m, (scW P ds n low (oD X)).fs m = oD (fsS P ds n X m) := by
           intro m; simp only [scW, low, fsS]
           by_cases hm : m < n
-          · simp only [hm, if_true, dif_pos hm]; exact (oD_semAt P ds m).symm
-          · simp only [hm, if_false, dif_neg hm]; split <;> rfl
+          · simp only [hm, ite_true]; exact (oD_semAt P ds m).symm
+          · simp only [hm, ite_false]; split <;> rfl
         have hCF : CallFail (cxf f) (scW P ds n low (oD X)) (fsS P ds n X) oc (sigs.take (n + 1)) :=
           fun i P' R' hp hr => by
             obtain ⟨f', hf', hc⟩ := callee f i P' R' hp hr
@@ -1122,9 +1122,9 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
               rw [List.getElem?_take_of_lt (by omega)] at hs
               have : sigs.getD i ([], []) = sg' := by simp [List.getD_eq_getElem?_getD, hs]
               rw [this] at hdf
-              simp only [fsS, dif_pos hi]; exact hdf
+              simp only [fsS, dite_eq_left hi]; exact hdf
             · rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem hsn] at hs; cases hs
-              simp only [fsS, dif_neg (Nat.lt_irrefl i), if_true]; exact hff
+              simp only [fsS, dite_eq_right (Nat.lt_irrefl i), ite_true]; exact hff
         have hDC := def_fail (cxf f) (scW P ds n low (oD X)) (fsS P ds n X) hfX oc (sigs.take (n + 1)) hRs hW
           (hX f (oD X)) (hCR f (oD X) hfr) hCF (hDt ▸ ctx_snoc (ctxOK_take hC n) hf) hK2' ds[n] sigs[n] R
           ⟨t1, t2, t3, t4⟩ ps rs hpl hd rfl (hp' (oD X))

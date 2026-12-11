@@ -73,7 +73,7 @@ theorem bget_eq_getD (s : Buf) (j : UInt64) : bget s j = s.getD j.toNat 0 := rfl
 
 theorem fidx (n j : Nat) (hn : n < 2 ^ 40) (hj : j < 4) :
     (8 + 4 * ((n + 1).toUInt64 - 1) + j.toUInt64 : UInt64).toNat = 8 + 4 * n + j := by
-  simp [Nat.toUInt64, UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_sub_of_le]
+  simp [Nat.toUInt64, UInt64.toNat_add, UInt64.toNat_mul]
   omega
 
 /-- the top frame's words -/
@@ -95,20 +95,20 @@ theorem WI_set {D p q d s FL} (hI : WI D p q d s FL) (j : UInt64) (v : UInt64) (
     (h3 : j ≠ 3) (h4 : j ≠ 4) (h5 : j ≠ 5) : WI D p q d (bset s j v) FL := by
   have hs8 : 8 ≤ s.length := by have := hI.fs.1; omega
   have hb : ∀ i : UInt64, i ≠ j → bget (bset s j v) i = bget s i := fun i hi => by
-    rw [BufL.bget_bset, if_neg]; intro ⟨e, _⟩; exact hi (UInt64.toNat.inj e).symm
+    rw [BufL.bget_bset, ite_eq_right]; intro ⟨e, _⟩; exact hi (UInt64.toNat.inj e).symm
   exact { dl := hI.dl, dv := hI.dv
           e1 := by rw [hb 1 (Ne.symm h1)]; exact hI.e1
           r2 := by rw [hb 2 (Ne.symm h2)]; exact hI.r2
           r3 := by rw [hb 3 (Ne.symm h3)]; exact hI.r3
           r4 := by rw [hb 4 (Ne.symm h4)]; exact hI.r4
           r5 := by rw [hb 5 (Ne.symm h5)]; exact hI.r5
-          fs := FS_mono hI.fs (by simp [bset]) (fun m hm _ => by rw [getD_bset, if_neg (by omega)])
+          fs := FS_mono hI.fs (by simp [bset]) (fun m hm _ => by rw [getD_bset, ite_eq_right (by omega)])
           sl := by simp [bset]; exact hI.sl
           Dl := hI.Dl }
 
 theorem cur_set {D p q d s FL} (hI : WI D p q d s FL) (v : UInt64) : bget (bset s 0 v) 0 = v := by
   have hs8 : 8 ≤ s.length := by have := hI.fs.1; omega
-  rw [BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩]
+  rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
 
 theorem WI_cur {D p q d s FL} (hI : WI D p q d s FL) (v : UInt64) : WI D p q d (bset s 0 v) FL :=
   WI_set hI 0 v (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -150,26 +150,26 @@ theorem WI_push {D p q d s FL} (hI : WI D p q d s FL) (hF : FL.length < 2 ^ 32) 
     ((8 + 4 * FL.length).toUInt64 + 2) c) ((8 + 4 * FL.length).toUInt64 + 3) e = s4 at hl hg
   have h4 : 4 < s4.length := by rw [hl]; omega
   have hb : ∀ i : UInt64, i.toNat < 8 → i ≠ 4 → bget (bset s4 4 (bget s 4 + 1)) i = bget s i := fun i hi h4' => by
-    rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => h4' (UInt64.toNat.inj e).symm), bget_eq_getD, bget_eq_getD, hg,
-      if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => h4' (UInt64.toNat.inj e).symm), bget_eq_getD, bget_eq_getD, hg,
+      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   refine ⟨{ dl := hI.dl, dv := hI.dv
             e1 := by rw [hb 1 (by decide) (by decide)]; exact hI.e1
             r2 := by rw [hb 2 (by decide) (by decide)]; exact hI.r2
             r3 := by rw [hb 3 (by decide) (by decide)]; exact hI.r3
             r4 := by
-              rw [BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩, hI.r4]; simp [Nat.toUInt64]
+              rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩, hI.r4]; simp [Nat.toUInt64]
             r5 := by rw [hb 5 (by decide) (by decide)]; exact hI.r5
             fs := ⟨by simp [bset]; rw [hl]; omega, fun j hj k hk => ?_⟩
             sl := by simp [bset]; rw [hl]; omega
             Dl := hI.Dl }, hb 0 (by decide) (by decide)⟩
   simp only [List.length_append, List.length_singleton] at hj
-  rw [getD_bset, if_neg (by simp; omega), hg]
+  rw [getD_bset, ite_eq_right (by simp; omega), hg]
   by_cases hjF : j = FL.length
   · subst hjF
     simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
     rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3) with rfl | rfl | rfl | rfl <;> simp [fk]
   · have hj' : j < FL.length := by omega
-    rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), hI.fs.2 j hj' k hk]
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), hI.fs.2 j hj' k hk]
     simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hj']
 
 def fset (f : Fr) (j : Nat) (v : UInt64) : Fr :=
@@ -194,7 +194,7 @@ theorem WI_g46 {D p q d s FL f} (hI : WI D p q d s (FL ++ [f])) (j : Nat) (hj : 
   have hix : (8 + 4 * (bget s 4 - 1) + j.toUInt64 : UInt64).toNat = 8 + 4 * FL.length + j := by
     rw [hI.r4, show (FL ++ [f]).length = FL.length + 1 by simp]; exact fidx _ _ hl hj
   have hb : ∀ i : UInt64, i.toNat < 8 → bget (bset s (8 + 4 * (bget s 4 - 1) + j.toUInt64) v) i = bget s i := fun i hi => by
-    rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by rw [hix] at e; omega)]
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by rw [hix] at e; omega)]
   refine ⟨{ dl := hI.dl, dv := hI.dv
             e1 := by rw [hb 1 (by decide)]; exact hI.e1
             r2 := by rw [hb 2 (by decide)]; exact hI.r2
@@ -211,11 +211,11 @@ theorem WI_g46 {D p q d s FL f} (hI : WI D p q d s (FL ++ [f])) (j : Nat) (hj : 
     rw [show (FL ++ [fset f j v]).getD FL.length (0, 0, 0, 0) = fset f j v by simp [List.getD_eq_getElem?_getD],
       fk_fset _ _ _ _ hj hk]
     by_cases hjk : j = k
-    · subst hjk; rw [if_pos ⟨rfl, by omega⟩, if_pos rfl]
-    · rw [if_neg (by omega), if_neg hjk, hI.fs.2 FL.length (by simp) k hk]
+    · subst hjk; rw [ite_eq_left ⟨rfl, by omega⟩, ite_eq_left rfl]
+    · rw [ite_eq_right (by omega), ite_eq_right hjk, hI.fs.2 FL.length (by simp) k hk]
       simp [List.getD_eq_getElem?_getD]
   · have hi' : i < FL.length := by omega
-    rw [if_neg (by omega), hI.fs.2 i (by simp; omega) k hk]
+    rw [ite_eq_right (by omega), hI.fs.2 i (by simp; omega) k hk]
     simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hi']
 
 /-- pop the top frame -/
@@ -224,23 +224,23 @@ theorem WI_pop {D p q d s FL f} (hI : WI D p q d s (FL ++ [f])) :
   have hf := hI.fs.1
   simp only [List.length_append, List.length_singleton] at hf
   have hb : ∀ i : UInt64, i ≠ 4 → bget (bset s 4 (bget s 4 - 1)) i = bget s i := fun i hi => by
-    rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => hi (UInt64.toNat.inj e).symm)]
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => hi (UInt64.toNat.inj e).symm)]
   refine ⟨{ dl := hI.dl, dv := hI.dv
             e1 := by rw [hb 1 (by decide)]; exact hI.e1
             r2 := by rw [hb 2 (by decide)]; exact hI.r2
             r3 := by rw [hb 3 (by decide)]; exact hI.r3
             r4 := by
-              rw [BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩, hI.r4]
+              rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩, hI.r4]
               simp [Nat.toUInt64]
             r5 := by rw [hb 5 (by decide)]; exact hI.r5
             fs := ⟨by simp [bset]; omega, fun i hi k hk => ?_⟩
             sl := by simp [bset]; exact hI.sl
             Dl := hI.Dl }, hb 0 (by decide)⟩
-  rw [getD_bset, if_neg (by simp; omega), hI.fs.2 i (by simp; omega) k hk]
+  rw [getD_bset, ite_eq_right (by simp; omega), hI.fs.2 i (by simp; omega) k hk]
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
 
 theorem err_g48 (s : Buf) (h : 2 ≤ s.length) : bget (g48 s) 1 = 1 := by
-  unfold g48; rw [BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩]
+  unfold g48; rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
 
 /-! ## g49 (deliver a child's width to the top frame), g50 (pop) -/
 
@@ -275,7 +275,7 @@ theorem g49_ok {D p q d s FL t r a e} (hI : WI D p q d s (FL ++ [(t, r, a, e)]))
   have hs1 : s1 = g46 s 1 (r' - 1) := rfl
   clear_value z v s1
   subst hz' hv hs1
-  rw [if_neg (by simpa using hz)]
+  rw [ite_eq_right (by simpa using hz)]
   exact ⟨h2, h2'.trans h1'⟩
 
 theorem g49_bad {D p q d s FL t r a e} (hI : WI D p q d s (FL ++ [(t, r, a, e)])) (c : UInt64) (hz : zf t r a e c q = 1) :
@@ -296,7 +296,7 @@ theorem g49_bad {D p q d s FL t r a e} (hI : WI D p q d s (FL ++ [(t, r, a, e)])
   have hs1 : s1 = g46 s 1 (r' - 1) := rfl
   clear_value z s1
   subst hz' hs1
-  rw [if_pos (by simp [hz])]
+  rw [ite_eq_left (by simp [hz])]
   exact err_g48 _ (by unfold g46; rw [BufL.length_bset]; have := hI.fs.1; omega)
 
 /-! ## the pass as a state machine -/
@@ -348,7 +348,7 @@ theorem g52_step (x : Buf) (st : WSt) (h : wlive st) (n : Nat) :
   obtain ⟨d, s⟩ := st
   obtain ⟨h1, h5, -⟩ := h
   simp only [g52]
-  rw [if_neg (by simpa using h1), if_neg (by simpa using h5)]
+  rw [ite_eq_right (by simpa using h1), ite_eq_right (by simpa using h5)]
   unfold wst
   generalize g51 x d s = r
   obtain ⟨_, _⟩ := r
@@ -364,7 +364,7 @@ theorem g52_iter (x : Buf) : ∀ (m n : Nat) (st : WSt), (∀ j < m, wlive (wit 
 /-- an error state stays one -/
 theorem g52_err (x : Buf) (st : WSt) (h : werr st) : ∀ n, bget (g52 n (x, st)).2.2 1 = 1
   | 0 => by obtain ⟨d, s⟩ := st; simp only [g52]; exact err_g48 _ h.2
-  | n + 1 => by obtain ⟨d, s⟩ := st; simp only [g52]; rw [if_pos (by simpa using h.1)]; exact h.1
+  | n + 1 => by obtain ⟨d, s⟩ := st; simp only [g52]; rw [ite_eq_left (by simpa using h.1)]; exact h.1
 
 /-- the bridge: a pass ending without error passed through every `WReach` claim -/
 theorem wreach_run {x st} {P : WSt → Prop} (h : WReach x st P) (N : Nat) (hok : bget (g52 N (x, st)).2.2 1 ≠ 1) :
@@ -416,7 +416,7 @@ theorem g51_node (x : Buf) {D p q d s FL f} (hI : WI D p q d s (FL ++ [f])) (hr 
     rw [show g44 s 1 = f.2.1 from g44_top hI 1 (by decide)]; simpa using hr
   unfold g51
   extract_lets i c e h p' q' f' u v
-  rw [if_neg h4, if_neg h1]
+  rw [ite_eq_right h4, ite_eq_right h1]
   rfl
 
 /-- g51 when the top frame has all its children: pop (g50) -/
@@ -428,8 +428,8 @@ theorem g51_pop (x : Buf) {D p q d s FL t a e} (hI : WI D p q d s (FL ++ [(t, 0,
   have h1 : (g44 s 1 == 0) = true := by rw [g44_1 hI]; rfl
   unfold g51
   extract_lets i c e' h p' q' f' u v
-  rw [if_neg h4, if_pos h1]
-  have hf : f' = e := by simp only [f']; rw [if_neg h4, g44_3 hI]
+  rw [ite_eq_right h4, ite_eq_left h1]
+  have hf : f' = e := by simp only [f']; rw [ite_eq_right h4, g44_3 hI]
   simp only [u, v, hf]
 
 /-- g50's check on the popped frame (CALL arity, CONTINUE = npw − 1) -/
@@ -449,14 +449,14 @@ theorem g50_eq (x : Buf) {D p q d s FL t r a e} (hI : WI D p q d s (FL ++ [(t, r
   have h4 : q' = q := hI.r3
   clear_value t' a' e' p' q'
   subst h1 h2 h3 h4
-  rw [if_neg (by simpa using ht)]
+  rw [ite_eq_right (by simpa using ht)]
   rfl
 
 theorem g50_root (x : Buf) {D p q d s FL r a e} (hI : WI D p q d s (FL ++ [(100, r, a, e)])) (u v : UInt64) :
     g50 x s u v = if a == q then (if bget x (bget s 0) == 21 then bset (bset s 4 (bget s 4 - 1)) 0 (bget s 0 + 1)
       else g48 (bset s 4 (bget s 4 - 1))) else g48 (bset s 4 (bget s 4 - 1)) := by
   have hb : bget (bset s 4 (bget s 4 - 1)) 0 = bget s 0 := by
-    rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by simp at e)]
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e)]
   unfold g50
   extract_lets t' a' e' p' q' s1 i
   have h1 : t' = 100 := g44_0 hI
@@ -465,7 +465,7 @@ theorem g50_root (x : Buf) {D p q d s FL r a e} (hI : WI D p q d s (FL ++ [(100,
   have hi : i = bget s 0 := hb
   clear_value t' a' e' p' q' i
   subst h1 h2 h4 hi
-  rw [if_pos (by decide)]
+  rw [ite_eq_left (by decide)]
 
 theorem g49_len (s : Buf) (c : UInt64) : (g49 s c).length = s.length := by
   unfold g49; extract_lets t r a e q s1 z v
@@ -508,7 +508,7 @@ theorem n_const {X D p q i} (hX : X.length < 2 ^ 31) (ht : tg X i = 1) : NS X D 
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht]
-  unfold gnode; rw [if_pos (by decide)]
+  unfold gnode; rw [ite_eq_left (by decide)]
   have hI1 := WI_cur hI (i.toUInt64 + 2)
   exact fin_node hI1 (by rw [cur_set hI, uk2]) (W.const ht) (by omega) (by omega)
 
@@ -518,7 +518,7 @@ theorem n_local {X D p q i} (hX : X.length < 2 ^ 31) (ht : tg X i = 2) : NS X D 
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht, tk2 X i (by omega)]
-  unfold gnode; rw [if_neg (by decide), if_pos (by decide)]
+  unfold gnode; rw [ite_eq_right (by decide), ite_eq_left (by decide)]
   have hI1 := WI_cur hI (i.toUInt64 + 3)
   exact fin_node hI1 (by rw [cur_set hI, uk3]) (W.local ht) (by omega) (by omega)
 
@@ -532,9 +532,9 @@ theorem fin_pop {X D p q d s FL f t a e i i'} (hI : WI D p q d s ((FL ++ [f]) ++
   rw [g51_pop X hI, g50_eq X hI ht]
   obtain ⟨hI1, h0⟩ := WI_pop hI
   by_cases hz : zp t a (bget d (2 * e)) p = 1
-  · rw [if_pos (by simp [hz])]
+  · rw [ite_eq_left (by simp [hz])]
     exact WReach.error (werr_of (err_g48 _ (by have := WI_len hI1; omega)) (by unfold g48; simp [bset]; have := WI_len hI; omega))
-  rw [if_neg (by simpa using hz)]
+  rw [ite_eq_right (by simpa using hz)]
   exact fin_node hI1 (by rw [h0, hc]) (hW hz) hii hiX
 
 theorem WI_fr {D p q d s FL f} (f' : Fr) (h : WI D p q d s (FL ++ [f])) (e : f = f') : WI D p q d s (FL ++ [f']) := e ▸ h
@@ -547,7 +547,7 @@ theorem n_bin {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X D
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht]
-  unfold gnode; rw [if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  unfold gnode; rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 2)) (by simp at hl ⊢; omega) 3 2 0 0
   refine (IH (i + 2) (by omega) (by omega) _ _ _ _ hI1 (by rw [h0, cur_set hI, uk2]) (by decide) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨w1, i1, hW1, hi1, hi1X, rfl, hc1, hz1, hI2⟩
@@ -567,7 +567,7 @@ theorem n_ite {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X D
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht]
-  unfold gnode; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  unfold gnode; rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 2)) (by simp at hl ⊢; omega) 4 4 0 0
   refine (IH (i + 2) (by omega) (by omega) _ _ _ _ hI1 (by rw [h0, cur_set hI, uk2]) (by decide) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨w1, i1, hW1, hi1, hi1X, rfl, hc1, hz1, hI2⟩
@@ -600,7 +600,7 @@ theorem n_let {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X D
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht, tk2 X i (by omega)]
-  unfold gnode; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  unfold gnode; rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 3)) (by simp at hl ⊢; omega) 5 2 0 (tg X (i + 2))
   refine (IH (i + 3) (by omega) (by omega) _ _ _ _ hI1 (by rw [h0, cur_set hI, uk3]) (by simp) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨w1, i1, hW1, hi1, hi1X, rfl, hc1, hz1, hI2⟩
@@ -621,15 +621,15 @@ theorem n_cont {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht]
   unfold gnode
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
-    if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 1)) (by simp at hl ⊢; omega) 11 1 0 0
   refine (IH (i + 1) (by omega) (by omega) _ _ _ _ hI1 (by rw [h0, cur_set hI, uk1]) (by decide) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨w1, i1, hW1, hi1, hi1X, rfl, hc1, -, hI2⟩
   rw [ie] at hW1
   replace hI2 := WI_fr ((11 : UInt64), (0 : UInt64), w1, (0 : UInt64)) hI2 (by simp [vf])
   refine fin_pop hI2 (by decide) hc1 (fun hz => ?_) (by omega) hi1X
-  have e : w1 + 1 = p := Classical.byContradiction fun h => hz (by simp [zp, vf, h, g_1])
+  have e : w1 + 1 = p := Classical.byContradiction fun h => hz (by simp [zp, h, g_1])
   simpa [wf] using W.cont ht hW1 e
 
 theorem n_loop {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X D p q j) (ht : tg X i = 10) : NS X D p q i := by
@@ -639,10 +639,10 @@ theorem n_loop {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht]
   unfold gnode
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
-    if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   rcases FL with _ | ⟨g, FL'⟩
-  · rw [if_pos (by rw [hI.r4]; rfl)]
+  · rw [ite_eq_left (by rw [hI.r4]; rfl)]
     obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 1)) (by simp) 10 2 0 0
     refine (IH (i + 1) (by omega) (by omega) _ _ _ _ hI1 (by rw [h0, cur_set hI, uk1]) (by decide) (by simp at hl ⊢; omega)).bind ?_
     rintro ⟨d1, s1⟩ ⟨w1, i1, hW1, hi1, hi1X, rfl, hc1, hz1, hI2⟩
@@ -658,7 +658,7 @@ theorem n_loop {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
     subst e2
     replace hI3 := WI_fr ((10 : UInt64), (0 : UInt64), w2, (0 : UInt64)) hI3 (by simp [vf])
     exact fin_pop hI3 (by decide) hc2 (fun _ => by simpa [wf, vf] using W.loop ht hW1 hW2) (by omega) hi2X
-  · rw [if_neg]
+  · rw [ite_eq_right]
     · exact WReach.error (werr_of (err_g48 _ (by have := WI_len hI; omega)) (by unfold g48; simp [bset]; have := WI_len hI; omega))
     · rw [hI.r4]; simp [Nat.toUInt64]; intro e; have := congrArg UInt64.toNat e; simp at this
       have := hI.fs.1; have := hI.sl; simp at *; omega
@@ -718,7 +718,7 @@ theorem n_pair {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht, tk1 X i (by omega)]
   unfold gnode
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 2)) (by simp at hl ⊢; omega) 6 (tg X (i + 1)) 0 0
   replace hI1 := WI_fr ((6 : UInt64), (tg X (i + 1)).toNat.toUInt64, (0 : UInt64), (0 : UInt64)) hI1 (by rw [toNat_toUInt64])
   refine (wseq IH 6 0 (by simp) (FL ++ [f]) (by simp) _ (i + 2) d _ 0 (by omega) (by omega) (UInt64.toNat_lt _) hI1
@@ -733,8 +733,8 @@ theorem n_prim {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht, tk1 X i (by omega)]
   unfold gnode
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
-    if_neg (by decide), if_pos (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 2)) (by simp at hl ⊢; omega) 9 (g33 (tg X (i + 1))) 0 0
   replace hI1 := WI_fr ((9 : UInt64), (g33 (tg X (i + 1))).toNat.toUInt64, (0 : UInt64), (0 : UInt64)) hI1
     (by rw [toNat_toUInt64])
@@ -764,13 +764,13 @@ theorem n_call {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega), ht, tk1 X i (by omega), tk2 X i (by omega), nd_eq hI]
   unfold gnode
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
-    if_pos (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide),
+    ite_eq_left (by decide)]
   by_cases he : ¬ tg X (i + 1) < D.length.toUInt64
-  · rw [if_neg he]
+  · rw [ite_eq_right he]
     exact WReach.error (werr_of (err_g48 _ (by have := WI_len hI; omega)) (by unfold g48; simp [bset]; have := WI_len hI; omega))
   rw [Classical.not_not] at he
-  rw [if_pos he]
+  rw [ite_eq_left he]
   have he' : (tg X (i + 1)).toNat < D.length := by
     have := UInt64.lt_iff_toNat_lt.mp he; rw [u_toNat _ (by have := hI.Dl; omega)] at this; exact this
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 3)) (by simp at hl ⊢; omega) 8 (tg X (i + 2)) 0 (tg X (i + 1))
@@ -783,7 +783,7 @@ theorem n_call {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   rw [u1] at hz
   have hs : ws.foldl (· + ·) 0 = (D.getD (tg X (i + 1)).toNat (0, 0)).1 := by
     rw [← foldl_vf8]
-    exact Classical.byContradiction fun h => hz (by unfold zp; rw [if_pos (by decide), if_neg (by simpa using h)]; rfl)
+    exact Classical.byContradiction fun h => hz (by unfold zp; rw [ite_eq_left (by decide), ite_eq_right (by simpa using h)]; rfl)
   simpa [wf, u2] using W.call ht he' hWs hlen hs
 
 theorem n_bad {X D p q i} (hX : X.length < 2 ^ 31) (h1 : tg X i ≠ 1) (h2 : tg X i ≠ 2) (h3 : tg X i ≠ 3) (h4 : tg X i ≠ 4) (h5 : tg X i ≠ 5)
@@ -793,9 +793,9 @@ theorem n_bad {X D p q i} (hX : X.length < 2 ^ 31) (h1 : tg X i ≠ 1) (h2 : tg 
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega)]
   unfold gnode
-  rw [if_neg (by simpa using h1), if_neg (by simpa using h2), if_neg (by simpa using h3), if_neg (by simpa using h4),
-    if_neg (by simpa using h5), if_neg (by simpa using h6), if_neg (by simpa using h8), if_neg (by simpa using h9),
-    if_neg (by simpa using h10), if_neg (by simpa using h11)]
+  rw [ite_eq_right (by simpa using h1), ite_eq_right (by simpa using h2), ite_eq_right (by simpa using h3), ite_eq_right (by simpa using h4),
+    ite_eq_right (by simpa using h5), ite_eq_right (by simpa using h6), ite_eq_right (by simpa using h8), ite_eq_right (by simpa using h9),
+    ite_eq_right (by simpa using h10), ite_eq_right (by simpa using h11)]
   exact WReach.error (werr_of (err_g48 _ (by have := WI_len hI; omega)) (by unfold g48; simp [bset]; have := WI_len hI; omega))
 
 /-- **every node**: from a frame wanting a child at cursor i, the pass errs or delivers the node's width (W) -/
@@ -837,15 +837,15 @@ theorem g51_top (x : Buf) {D p q d s} (hI : WI D p q d s []) :
   have h4 : (bget s 4 == 0) = true := by rw [hI.r4]; rfl
   unfold g51
   extract_lets i c e h p' q' f' u v
-  rw [if_pos h4]
+  rw [ite_eq_left h4]
 
 /-- a new def: npw, nres registers, its (npw, nres) appended to d -/
 theorem WI_def {D p q d s} (hI : WI D p q d s []) (a b : UInt64) (hD : D.length + 1 < 2 ^ 32) :
     WI (D ++ [(a, b)]) a b (bpush (bpush d a) b) (bset (bset s 2 a) 3 b) [] := by
   have hs8 := WI_len hI
   have hb : ∀ i : UInt64, i ≠ 2 → i ≠ 3 → bget (bset (bset s 2 a) 3 b) i = bget s i := fun i h2 h3 => by
-    rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => h3 (UInt64.toNat.inj e).symm), BufL.bget_bset,
-      if_neg (fun ⟨e, _⟩ => h2 (UInt64.toNat.inj e).symm)]
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => h3 (UInt64.toNat.inj e).symm), BufL.bget_bset,
+      ite_eq_right (fun ⟨e, _⟩ => h2 (UInt64.toNat.inj e).symm)]
   exact { dl := by simp [bpush, hI.dl]; omega
           dv := fun j hj => by
             have e : bpush (bpush d a) b = d ++ [a, b] := by simp [bpush]
@@ -870,8 +870,8 @@ theorem WI_def {D p q d s} (hI : WI D p q d s []) (a b : UInt64) (hD : D.length 
               rw [q1, q2, q3]
               simp
           e1 := by rw [hb 1 (by decide) (by decide)]; exact hI.e1
-          r2 := by rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by simp at e), BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩]
-          r3 := by rw [BufL.bget_bset, if_pos ⟨rfl, by rw [BufL.length_bset]; simp; omega⟩]
+          r2 := by rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e), BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
+          r3 := by rw [BufL.bget_bset, ite_eq_left ⟨rfl, by rw [BufL.length_bset]; simp; omega⟩]
           r4 := by rw [hb 4 (by decide) (by decide)]; exact hI.r4
           r5 := by rw [hb 5 (by decide) (by decide)]; exact hI.r5
           fs := ⟨by simp [bset]; omega, fun j hj => by simp at hj⟩
@@ -895,9 +895,9 @@ theorem n_err {X D p q i} (hi : i < 2 ^ 40) (h1 : tg X i ≠ 1) (h2 : tg X i ≠
   unfold wst; dsimp only
   rw [g51_node X hI hr, hr0, tg_u _ _ (by omega)]
   unfold gnode
-  rw [if_neg (by simpa using h1), if_neg (by simpa using h2), if_neg (by simpa using h3), if_neg (by simpa using h4),
-    if_neg (by simpa using h5), if_neg (by simpa using h6), if_neg (by simpa using h8), if_neg (by simpa using h9),
-    if_neg (by simpa using h10), if_neg (by simpa using h11)]
+  rw [ite_eq_right (by simpa using h1), ite_eq_right (by simpa using h2), ite_eq_right (by simpa using h3), ite_eq_right (by simpa using h4),
+    ite_eq_right (by simpa using h5), ite_eq_right (by simpa using h6), ite_eq_right (by simpa using h8), ite_eq_right (by simpa using h9),
+    ite_eq_right (by simpa using h10), ite_eq_right (by simpa using h11)]
   exact WReach.error (werr_g48 hI d)
 
 /-- one def -/
@@ -905,16 +905,16 @@ theorem w_def {X D p q d s i} (hX : X.length < 2 ^ 31) (hI : WI D p q d s []) (h
     (hi : i < X.length) (hD : D.length ≤ i) : WReach X (d, s) (DP X D d i) := by
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
-  rw [g51_top X hI, hr0, if_pos (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi),
+  rw [g51_top X hI, hr0, ite_eq_left (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi),
     tg_u _ _ (by omega)]
   by_cases h20 : ¬ tg X i = 20
-  · rw [if_neg (by simpa using h20)]
+  · rw [ite_eq_right (by simpa using h20)]
     exact WReach.error (werr_of (err_g48 _ (by have := WI_len hI; omega)) (by unfold g48; simp [bset]; have := WI_len hI; omega))
   rw [Classical.not_not] at h20
-  rw [if_pos (by simp [h20]), tk2 X i (by omega), tk5 X i (by omega)]
+  rw [ite_eq_left (by simp [h20]), tk2 X i (by omega), tk5 X i (by omega)]
   have hI0 := WI_def (WI_cur hI (i.toUInt64 + 6)) (tg X (i + 2)) (tg X (i + 5)) (by omega)
   have hc0 : bget (bset (bset (bset s 0 (i.toUInt64 + 6)) 2 (tg X (i + 2))) 3 (tg X (i + 5))) 0 = (i + 6).toUInt64 := by
-    rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by simp at e), BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by simp at e),
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e), BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e),
       cur_set hI, uk6]
   obtain ⟨hI1, h0⟩ := WI_push hI0 (by simp) 100 1 0 0
   by_cases hfar : X.length + 3 < i + 6
@@ -930,16 +930,16 @@ theorem w_def {X D p q d s i} (hX : X.length < 2 ^ 31) (hI : WI D p q d s []) (h
   rw [g51_pop X hI2, g50_root X hI2]
   obtain ⟨hI3, h3⟩ := WI_pop (FL := []) hI2
   by_cases hq : ¬ w = tg X (i + 5)
-  · rw [if_neg (by simpa using hq)]
+  · rw [ite_eq_right (by simpa using hq)]
     exact WReach.error (werr_g48 hI3 _)
   rw [Classical.not_not] at hq
   subst hq
-  rw [if_pos (by simp), hc1, tg_u _ _ (by omega)]
+  rw [ite_eq_left (by simp), hc1, tg_u _ _ (by omega)]
   by_cases h21 : ¬ tg X i1 = 21
-  · rw [if_neg (by simpa using h21)]
+  · rw [ite_eq_right (by simpa using h21)]
     exact WReach.error (werr_g48 hI3 _)
   rw [Classical.not_not] at h21
-  rw [if_pos (by simp [h21])]
+  rw [ite_eq_left (by simp [h21])]
   have hi1l := tg_lt X i1 (by rw [h21]; decide)
   exact WReach.done ⟨i1, h20, hW, h21, hi1, hi1l, rfl, by rw [cur_set hI3, uk1], WI_cur hI3 _⟩
 
@@ -955,21 +955,21 @@ theorem w_prog {X} (hX : X.length < 2 ^ 31) : ∀ n D p q d s i, X.length - i �
     intro D p q d s i hn hI hr0 _ hi
     refine WReach.step (wlive_of hI) ?_
     unfold wst; dsimp only
-    rw [g51_top X hI, hr0, if_neg (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; omega)]
+    rw [g51_top X hI, hr0, ite_eq_right (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; omega)]
     have hs8 := WI_len hI
     exact WReach.done ⟨[], D, i, .nil, by omega,
-      by rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by simp at e)]; exact hI.e1,
-      by rw [BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩]⟩
+      by rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e)]; exact hI.e1,
+      by rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]⟩
   | succ n ih =>
     intro D p q d s i hn hI hr0 hD hi
     by_cases hiX : ¬ i < X.length
     · refine WReach.step (wlive_of hI) ?_
       unfold wst; dsimp only
-      rw [g51_top X hI, hr0, if_neg (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; omega)]
+      rw [g51_top X hI, hr0, ite_eq_right (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; omega)]
       have hs8 := WI_len hI
       exact WReach.done ⟨[], D, i, .nil, by omega,
-        by rw [BufL.bget_bset, if_neg (fun ⟨e, _⟩ => by simp at e)]; exact hI.e1,
-        by rw [BufL.bget_bset, if_pos ⟨rfl, by simp; omega⟩]⟩
+        by rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e)]; exact hI.e1,
+        by rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]⟩
     rw [Classical.not_not] at hiX
     refine (w_def hX hI hr0 hiX hD).bind ?_
     rintro ⟨d1, s1⟩ ⟨i1, h20, hW, h21, hi1, hi1l, hd1, hc1, hI1⟩
@@ -1001,7 +1001,7 @@ theorem g53_ok (x : Buf) (hX : x.length < 2 ^ 31) (h : (g53 x).2 ≠ 0) :
   obtain ⟨x1, d1, s1⟩ := r
   dsimp only at h
   have hok : bget (g52 N (x, (bnew, s0))).2.2 1 ≠ 1 := by
-    rw [hg]; intro e; apply h; simp only at e; rw [if_pos (by simp [e])]; rfl
+    rw [hg]; intro e; apply h; simp only at e; rw [ite_eq_left (by simp [e])]; rfl
   obtain ⟨m, -, ⟨hs, D, i', hD, hi', -⟩, -⟩ := wreach_run hR N hok
   exact ⟨hs, D, i', hD, hi'⟩
 

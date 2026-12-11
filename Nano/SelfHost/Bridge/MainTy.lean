@@ -200,7 +200,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
   | _, _, _, _, .const, env, he => by simp [ev, OutOK, kOf, W.k]
   | _, _, _, _, .loc hk, env, he => by
     obtain ⟨h1, h2⟩ := known_ok he hk
-    simp only [ev, h1, if_true]; exact ⟨by simp, fun v e => by cases e; exact h2, by simp⟩
+    simp only [ev, h1, ite_true]; exact ⟨by simp, fun v e => by cases e; exact h2, by simp⟩
   | _, _, _, _, .bin o1 ha hb, env, he => by
     obtain ⟨na, ka⟩ := val_ok (ev_ok hc ha env he)
     obtain ⟨nb, kb⟩ := val_ok (ev_ok hc hb env he)
@@ -226,7 +226,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     · simp [ea, eb, bind, Except.bind]; exact out_cap
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
-    rw [if_pos hc12]; split
+    rw [ite_eq_left hc12]; split
     · exact ev_ok hc ht env he
     · exact ev_ok hc he' env he
   | _, _, _, _, .letE (vs := vs) hv hw hs _ hb, env, he => by
@@ -238,7 +238,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     have hxl : x.length = vs.length := by rw [← kOf_length, hk]
     obtain ⟨env', e1, he'⟩ := setSlots_ok he (vs := x) (by rw [hxl, hw]; exact hs)
     rw [hk] at he'
-    simp only [ev', bind, Except.bind]; rw [if_pos (by rw [hxl]; exact hw)]; simp only [e1]
+    simp only [ev', bind, Except.bind]; rw [ite_eq_left (by rw [hxl]; exact hw)]; simp only [e1]
     exact ev_ok hc hb env' he'
   | _, _, _, _, .pair hl, env, he => by
     obtain ⟨n1, k1⟩ := evL_ok hc hl env he
@@ -341,11 +341,11 @@ theorem defMean_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyD
   have he : EnvOK (xs ++ List.replicate (d.nslots - d.npw) (W.w 0)) (sg.1.map some ++ List.replicate (d.nslots - d.npw) none) := by
     rw [← hx]; exact (f2_kOf xs).append (envOK_rep _)
   obtain ⟨n1, k1⟩ := val_ok (evB_ok hc h4 _ he)
-  simp only [defMean, hl, h2, and_self, if_true]
+  simp only [defMean, hl, h2, and_self, ite_true]
   rcases ex_cases n1 with e | ⟨v, e⟩
   · simp [e, bind, Except.bind]
   · have hv : v.length = d.nres := by rw [← kOf_length, k1 _ e, h3]
-    simp only [e, bind, Except.bind, hv, if_true, pure, Except.pure]
+    simp only [e, bind, Except.bind, hv, ite_true, pure, Except.pure]
     exact ⟨by simp, fun v' h => by cases h; exact k1 _ e⟩
 
 theorem ctx_snoc {inp κ ms D f sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hf : Resp f sg) :
@@ -355,9 +355,9 @@ theorem ctx_snoc {inp κ ms D f sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hf : Resp 
   rw [List.getElem?_append] at hf' hs
   by_cases hi : i < ms.length
   · have hi' : i < D.length := by simpa [hl1] using hi
-    rw [if_pos hi] at hf'; rw [if_pos hi'] at hs; exact hr i f' sg' hf' hs
+    rw [ite_eq_left hi] at hf'; rw [ite_eq_left hi'] at hs; exact hr i f' sg' hf' hs
   · have hi' : ¬ i < D.length := by simpa [hl1] using hi
-    rw [if_neg hi] at hf'; rw [if_neg hi'] at hs
+    rw [ite_eq_right hi] at hf'; rw [ite_eq_right hi'] at hs
     simp only at hl1; rw [hl1] at hf'
     cases h : i - D.length with
     | zero => rw [h] at hf' hs; simp at hf' hs; subst hf'; subst hs; exact hf

@@ -57,7 +57,7 @@ theorem argsC_enc {tab : Tab} {eqs : List (Expr × Expr)} {encB : List UInt64 �
 
 /-- flatness of values from their shapes -/
 theorem flat_of_sh {vs : List ExprSpec.V} {ps : List Sh} (h : vs.map valSh = ps) (hp : ∀ p ∈ ps, flatSh p = true) :
-    ∀ v ∈ vs, flatSh (valSh v) = true := fun v hv => hp _ (h ▸ List.mem_map_of_mem hv)
+    ∀ v ∈ vs, flatSh (valSh v) = true := fun _ hv => hp _ (h ▸ List.mem_map_of_mem hv)
 
 theorem flat_map {vs : List ExprSpec.V} (h : ∀ v ∈ vs, flatSh (valSh v) = true) : ∀ g ∈ vs.map valSh, flatSh g = true := by
   intro g hg; obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hg; exact h v hv
@@ -279,7 +279,7 @@ theorem defEqs_plain {sig : String → Option (List Sh × Sh)} {k : Nat} {n : St
       ∀ t ∈ auxEqs sig k (trName n) 0 ps.reverse b, t ∈ defEqs sig k (n, ty, body) := by
   simp only [defEqs, hty, hs]
   split
-  · simp [noNC, noNC_apps, outside] at hnc
+  · simp [noNC, outside] at hnc
   · exact ⟨List.mem_cons_self, fun t ht => List.mem_cons_of_mem _ ht⟩
 
 /-- introduce `R` at a call whose head is not `Nat.casesOn` -/
@@ -508,7 +508,7 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
   have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
   refine R_call_intro hnc0 (fun hfl sh hnc hx dd ii haux ρ => ?_)
   rw [noNC_apps] at hnc
-  simp only [noNC, Bool.and_eq_true, bne_iff_ne, ne_eq] at hnc
+  simp only [noNC, Bool.and_eq_true] at hnc
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -541,7 +541,7 @@ theorem call_plain (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String
         (by rw [List.map_reverse, hvs]; intro t ht; exact hin t (hauxb t ht))
       simp only [List.map_reverse, hvs] at hbm
       obtain ⟨Y, dY1, dY2⟩ := hbm ρ
-      simp only [List.map_reverse] at d2
+      simp only at d2
       obtain rfl := Denotes_functional d2 dY1
       refine ⟨X, ?_, dY2⟩
       -- the call term
@@ -574,7 +574,7 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
   have hnc0 : n ≠ "Nat.casesOn" := fun h => hn (by simp [resNames, h])
   refine R_call_intro hnc0 (fun hfl sh hnc hx dd ii haux ρ => ?_)
   rw [noNC_apps] at hnc
-  simp only [noNC, Bool.and_eq_true, bne_iff_ne, ne_eq] at hnc
+  simp only [noNC, Bool.and_eq_true] at hnc
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
@@ -667,7 +667,7 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
           rw [show (substB (encV encB (ExprSpec.V.n k') :: List.map (encV encB) rest').reverse ∘ Expr.bvar) =
               (fun j => substB (encV encB (ExprSpec.V.n k') :: List.map (encV encB) rest').reverse (.bvar j)) from rfl,
             range_subst _ (by simp)]
-          simp [substB, Tiny.succC, List.getD_eq_getElem?_getD, List.map_reverse]
+          simp [substB, Tiny.succC, List.getD_eq_getElem?_getD]
         have hL2 : ((ExprSpec.V.n k' :: (ExprSpec.V.n (k' + 1) :: rest').reverse)).map (encV encB) =
             (encV encB (.n k') :: (rest'.map (encV encB)).reverse) ++ [encV encB (.n (k' + 1))] := by
           simp [List.map_reverse]
@@ -685,7 +685,7 @@ theorem call_loop (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
             (substB (encV encB (ExprSpec.V.n k') :: List.map (encV encB) rest').reverse) = rest'.map (encV encB) := by
           simp only [List.tail_cons, List.length_map]
           rw [bvarsE_take _ (by simp)]
-          simp [List.map_reverse, List.take_append_of_le_length]
+          simp
         rw [hrest] at d1
         rw [N_call hpc, substB_apps, List.map_map]
         obtain ⟨F, ys, dF, dys, rfl⟩ := apps_inv d1
@@ -717,6 +717,7 @@ theorem case_call (hprog : ProgOk o kf thms) {vs : List ExprSpec.V} {n : String}
   · exact call_loop acc hP hnat htab heqs hthms hty hps hsf hprog ha hpw hl hs hb hlo hty' hs0 hbeq hfi hhd hzn hsn
       hzx hsx hzs hss
 
+omit hty hps hsf in
 theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "UInt64" [], .nat k, i]) (.w (UInt64.ofNat k)) := by
   refine R_spine_intro (by decide) (fun _ sh _ hx dd ii _ ρ => ?_)
@@ -730,7 +731,7 @@ theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSp
           (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)])) =
           Bridge.Real.NanoRDen.litUC k := by
         rw [N_spine (n := "OfNat.ofNat") (by decide) _ _ rfl]
-        simp [N, spArgs, size, trName_ofNat, trName_u64, trName_u64inst, trLevel, substB_apps, substB, Engine.apps,
+        simp [N, spArgs, size, trName_ofNat, trName_u64, trName_u64inst, trLevel, substB, Engine.apps,
           Bridge.Real.NanoRDen.litUC, NanoDen.ofNatC, NanoDen.u64C, NanoDen.nm, NanoDen.nm2]
       rw [hN]
       have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := Bridge.Real.NanoLDen.lit64)
@@ -744,6 +745,7 @@ theorem case_litU (hlit : Bridge.Real.NanoLDen.lit64 ∈ thms) {vs : List ExprSp
         simp [encV, hk', Bridge.Real.NanoLDen.lit64, substB, Bridge.Real.NanoLDen.litC, Bridge.Real.NanoLDen.u64ofC]
       rw [e]; exact d2
 
+omit hty hps hsf in
 theorem case_litN (hlit : NanoDen.brLitN ∈ thms) {vs : List ExprSpec.V} {ls : List Nat} {k : Nat} {i : X} :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k) := by
   refine R_spine_intro (by decide) (fun _ sh _ hx dd ii _ ρ => ?_)
@@ -757,7 +759,7 @@ theorem case_litN (hlit : NanoDen.brLitN ∈ thms) {vs : List ExprSpec.V} {ls : 
           (ExprSpec.apps (.c "OfNat.ofNat" [0]) [.c "Nat" [], .nat k, .app (.c "instOfNatNat" []) (.nat k)])) =
           NanoDen.ofNatNatC (.lit (.natVal k)) := by
         rw [N_spine (n := "OfNat.ofNat") (by decide) _ _ rfl]
-        simp [N, spArgs, size, trName_ofNat, trName_nat, trName_natinst, trLevel, substB_apps, substB, Engine.apps,
+        simp [N, spArgs, size, trName_ofNat, trName_nat, trName_natinst, trLevel, substB, Engine.apps,
           NanoDen.ofNatNatC, NanoDen.ofNatC, Tiny.natC, NanoDen.nm, NanoDen.nm2, natName]
       rw [hN]
       have c := Conv.inst (tab := tab) (eqs := eqs) (thms := thms) (Γ := []) (t := NanoDen.brLitN)

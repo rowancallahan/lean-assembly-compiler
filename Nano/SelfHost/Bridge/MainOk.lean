@@ -28,7 +28,7 @@ theorem known_get {Γ : List (Option Kd)} {s w : Nat} {ks : List Kd} (h : known 
   obtain ⟨hl, he⟩ := h
   have := congrArg (·[k - s]?) he
   simp only [List.getElem?_take, List.getElem?_drop, List.getElem?_map] at this
-  rw [if_pos (by omega), show s + (k - s) = k by omega] at this
+  rw [ite_eq_left (by omega), show s + (k - s) = k by omega] at this
   cases hk : ks[k - s]? with
   | none =>
     rw [hk] at this

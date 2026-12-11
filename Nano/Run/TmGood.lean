@@ -75,13 +75,13 @@ theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
     | exact bnewT_good _ _ _
     | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
        rcases hi with h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
-    | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
+    | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT] at hi
        rcases hi with h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
-    | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
+    | (intro i hi; simp [rdT, bsizeT, bsetT] at hi
        rcases hi with h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
-    | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
+    | (intro i hi; simp [rdT, bsizeT] at hi
        rcases hi with h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
-    | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
+    | (intro i hi; simp [bsizeT] at hi
        rcases hi with h | h | h <;> subst h <;> simp [GoodX, GoodW])
 
 

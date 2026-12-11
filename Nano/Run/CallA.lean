@@ -25,7 +25,7 @@ theorem pro_runA {C : List J} {f r tgt : Nat} {s : St} (hC : At C f (proA tgt f 
   have t16 : (UInt64.ofNat ((s.x 31).toNat - 8 - 8)).toNat = (s.x 31).toNat - 16 := by simp; omega
   have r2 := push_run (s := ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x 1), s.b, s.ly⟩) A2 (by decide) (by decide)
     (by simp [upd, t8]; omega)
-  simp only [upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), upd_other _ _ (show (8:Nat) ≠ 31 by decide), t8] at r2
+  simp only [upd_same, upd_other _ _ (show (8:Nat) ≠ 31 by decide), t8] at r2
   have r12 := run_add (l := 3) r1
   rw [r2] at r12
   have b0 := A3.at 0 (by simp); have b1 := A3.at 1 (by simp); have b2 := A3.at 2 (by simp)
@@ -43,8 +43,7 @@ theorem pro_runA {C : List J} {f r tgt : Nat} {s : St} (hC : At C f (proA tgt f 
       simp only [ea, t16']; omega
     have c : (s.x 30).toNat ≤ (s.x 31).toNat - 16 - 8 * r := by omega
     simp [run, step, b0, b1, b2, wr, upd_same, upd_other _ _ (show (31:Nat) ≠ 8 by decide), ea1, ea2,
-      upd_other _ _ (show (30:Nat) ≠ 31 by decide), upd_other _ _ (show (30:Nat) ≠ 8 by decide), t16r, c,
-      show ((f : Int) + 8 + 2 + 2).toNat = f + 12 by omega]
+      upd_other _ _ (show (30:Nat) ≠ 31 by decide), upd_other _ _ (show (30:Nat) ≠ 8 by decide), t16r, c]
     omega
   · simp [upd_same, t16r]
   · simp [upd_same, upd_other _ _ (show (8:Nat) ≠ 31 by decide), t16']

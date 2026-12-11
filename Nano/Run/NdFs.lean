@@ -27,8 +27,8 @@ end
 
 mutual
 theorem lnV_fs : ∀ e, lnV { K with fs := g } e = lnV K e
-  | .const _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
-  | .loc _ _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
+  | .const _ => by first | rfl | simp only [lnV]
+  | .loc _ _ => by first | rfl | simp only [lnV]
   | .bin _ a b => by simp only [lnV, lnV_fs a, lnV_fs b]
   | .ite _ a b t e => by simp only [lnV, lnV_fs a, lnV_fs b, lnV_fs t, lnV_fs e]
   | .letE _ _ v b => by simp only [lnV, lnV_fs v, lnV_fs b]
@@ -49,14 +49,14 @@ theorem lnT_fs : ∀ e, lnT { K with fs := g } e = lnT K e
   | .prim pn as => by simp only [lnT, lnV_fs (.prim pn as)]
   | .loop z s => by simp only [lnT, lnV_fs (.loop z s)]
 theorem lnL_fs : ∀ es, lnL { K with fs := g } es = lnL K es
-  | [] => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
+  | [] => by first | rfl | simp only [lnL]
   | c :: cs => by simp only [lnL, lnV_fs c, lnL_fs cs]
 end
 
 mutual
 theorem tm_fs : ∀ e h, tm { K with fs := g } e h = tm K e h
-  | .const _, _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
-  | .loc _ _, _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
+  | .const _, _ => by first | rfl | simp only [tm]
+  | .loc _ _, _ => by first | rfl | simp only [tm]
   | .bin _ a b, h => by simp only [tm, tm_fs a, tm_fs b, lnV_fs]
   | .ite c a b t e, h => by
     simp only [tm, tm_fs a, tm_fs b, tm_fs t, tm_fs e, lnV_fs]
@@ -79,14 +79,14 @@ theorem tmT_fs : ∀ e h X Hd, tmT { K with fs := g } e h X Hd = tmT K e h X Hd
   | .prim pn as, h, X, Hd => by simp only [tmT, tm_fs (.prim pn as) h, lnV_fs]
   | .loop z s, h, X, Hd => by simp only [tmT, tm_fs (.loop z s) h, lnV_fs]
 theorem tmL_fs : ∀ es h, tmL { K with fs := g } es h = tmL K es h
-  | [], _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
+  | [], _ => by first | rfl | simp only [tmL]
   | c :: cs, h => by simp only [tmL, tm_fs c, tmL_fs cs, lnV_fs]
 end
 
 mutual
 theorem OkV_fs : ∀ e, OkV { K with fs := g } e = OkV K e
-  | .const _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
-  | .loc _ _ => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
+  | .const _ => by first | rfl | simp only [OkV]
+  | .loc _ _ => by first | rfl | simp only [OkV]
   | .bin _ a b => by simp only [OkV, OkV_fs a, OkV_fs b, wd_fs]
   | .ite _ a b t e => by simp only [OkV, OkV_fs a, OkV_fs b, OkV_fs t, OkV_fs e, wd_fs]
   | .letE _ _ v b => by simp only [OkV, OkV_fs v, OkV_fs b, wd_fs]
@@ -107,7 +107,7 @@ theorem OkT_fs : ∀ e w, OkT { K with fs := g } e w = OkT K e w
   | .prim pn as, w => by simp only [OkT, OkV_fs (.prim pn as), wd_fs]
   | .loop z s, w => by simp only [OkT, OkV_fs (.loop z s), wd_fs]
 theorem OkL_fs : ∀ es, OkL { K with fs := g } es = OkL K es
-  | [] => by first | rfl | simp only [wd, wdT, wdL, lnV, lnT, lnL, tm, tmT, tmL, OkV, OkT, OkL]
+  | [] => by first | rfl | simp only [OkL]
   | c :: cs => by simp only [OkL, OkV_fs c, OkL_fs cs]
 end
 

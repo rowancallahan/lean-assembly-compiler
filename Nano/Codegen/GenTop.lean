@@ -36,7 +36,7 @@ theorem g29_len : ∀ (n : Nat) (p q j : UInt64) (o : Buf), (g29 n p q j o).leng
     · simp [bpush]
 
 theorem bset_keep4 (r : Buf) (j v : UInt64) (hj : j ≠ 4) (h : bget r 4 = 1) : bget (bset r j v) 4 = 1 := by
-  rw [BufL.bget_bset, if_neg]; · exact h
+  rw [BufL.bget_bset, ite_eq_right]; · exact h
   intro ⟨e, _⟩; exact hj (UInt64.toNat.inj e)
 
 /-- the state after ENDDEF -/
@@ -56,18 +56,18 @@ theorem end_step {K s F i1} (hI : Inv K s [(12, 0, 0)] F) (hr0 : bget s.r 0 = i1
   have hc : bget s.k ((bget s.r 6 - 1) * 3) = 12 := by rw [hn]; simpa [bget] using t0
   have l1 : (g15 s.r 6 0).length = 10 := by simp only [g15]; rw [BufL.length_bset]; exact hI.rl
   have h10 : bget (g15 s.r 6 0) 0 = i1.toUInt64 := by
-    simp only [g15]; rw [rget _ hI.rl 6 0 _ (by decide), if_neg (by decide), hr0]
+    simp only [g15]; rw [rget _ hI.rl 6 0 _ (by decide), ite_eq_right (by decide), hr0]
   have hx : bget s.x (bget (g15 s.r 6 0) 0) = tg K.X i1 := by rw [h10, hI.x, tg_u _ _ (by omega)]
   have hF : F.length ≤ 65536 := by have := hI.fx.1; have := hI.fl; omega
   have h8' : bget (g15 s.r 6 0) 8 = F.length.toUInt64 := by
-    simp only [g15]; rw [rget _ hI.rl 6 8 _ (by decide), if_neg (by decide), hI.r8]
+    simp only [g15]; rw [rget _ hI.rl 6 8 _ (by decide), ite_eq_right (by decide), hI.r8]
   by_cases h21 : tg K.X i1 = 21
   · have hif : (if bget s.x (bget (g15 s.r 6 0) 0) == 21 then g15 (g15 s.r 6 0) 0 (bget (g15 s.r 6 0) 0 + 1)
         else g16 (g15 s.r 6 0)) = g15 (g15 s.r 6 0) 0 (i1 + 1).toUInt64 := by
-      rw [if_pos (by rw [hx, h21]; rfl), h10, ← u_add]; rfl
+      rw [ite_eq_left (by rw [hx, h21]; rfl), h10, ← u_add]; rfl
     obtain ⟨l2, hg2⟩ := end_regs s.r hI.rl (i1 + 1).toUInt64
     generalize hR2 : g15 (g15 s.r 6 0) 0 (i1 + 1).toUInt64 = R2 at hif l2 hg2
-    have h8 : bget R2 8 = F.length.toUInt64 := by rw [hg2, if_neg (by decide), if_neg (by decide), hI.r8]
+    have h8 : bget R2 8 = F.length.toUInt64 := by rw [hg2, ite_eq_right (by decide), ite_eq_right (by decide), hI.r8]
     obtain ⟨a1, a2, a3⟩ := g28_ok 65536 F s.f R2 s.o hF (by omega) hI.fx.2
     generalize hg : g28 65536 F.length.toUInt64 (s.f, (R2, s.o)) = res at a1 a2 a3
     obtain ⟨f1, r3, o3⟩ := res
@@ -78,8 +78,8 @@ theorem end_step {K s F i1} (hI : Inv K s [(12, 0, 0)] F) (hr0 : bget s.r 0 = i1
     rw [hst]
     rcases a3 with ⟨a3, a5⟩ | a3
     · rw [a3]; subst a2 a1
-      have hp : bget R2 1 = K.p := by rw [hg2, if_neg (by decide), if_neg (by decide), hI.r1]
-      have hq : bget R2 2 = K.q := by rw [hg2, if_neg (by decide), if_neg (by decide), hI.r2]
+      have hp : bget R2 1 = K.p := by rw [hg2, ite_eq_right (by decide), ite_eq_right (by decide), hI.r1]
+      have hq : bget R2 2 = K.q := by rw [hg2, ite_eq_right (by decide), ite_eq_right (by decide), hI.r2]
       rw [hp, hq]
       have hol := g29_len 512 K.p K.q 0 (bpush (bpush (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0))
       have hpl := patchR_len (bsize s.o) F.reverse s.o
@@ -92,16 +92,16 @@ theorem end_step {K s F i1} (hI : Inv K s [(12, 0, 0)] F) (hr0 : bget s.r 0 = i1
       obtain ⟨l3, hg3⟩ : (g15 R2 8 0).length = 10 ∧ ∀ j : UInt64, bget (g15 R2 8 0) j = if 8 = j then 0 else bget R2 j :=
         ⟨by simp only [g15]; rw [BufL.length_bset]; exact l2, fun j => by simp only [g15]; rw [rget _ l2 8 j _ (by decide)]⟩
       refine Reach.done ⟨h21, rfl, rfl, rfl, rfl, rfl, by dsimp only; omega, l3, ?_, ?_, ?_, fun j j0 j6 j8 => ?_, a5⟩
-      · rw [hg3, if_neg (by decide), hg2, if_pos rfl]
-      · rw [hg3, if_neg (by decide), hg2, if_neg (by decide), if_pos rfl]
-      · rw [hg3, if_pos rfl]
-      · rw [hg3, if_neg (Ne.symm j8), hg2, if_neg (Ne.symm j0), if_neg (Ne.symm j6)]
+      · rw [hg3, ite_eq_right (by decide), hg2, ite_eq_left rfl]
+      · rw [hg3, ite_eq_right (by decide), hg2, ite_eq_right (by decide), ite_eq_left rfl]
+      · rw [hg3, ite_eq_left rfl]
+      · rw [hg3, ite_eq_right (Ne.symm j8), hg2, ite_eq_right (Ne.symm j0), ite_eq_right (Ne.symm j6)]
     · exact Reach.error (bset_keep4 _ _ _ (by decide) (a3 (by rw [l2]; omega)))
   · have hif : (if bget s.x (bget (g15 s.r 6 0) 0) == 21 then g15 (g15 s.r 6 0) 0 (bget (g15 s.r 6 0) 0 + 1)
         else g16 (g15 s.r 6 0)) = g16 (g15 s.r 6 0) := by
-      rw [if_neg (by rw [hx]; simpa using h21)]
+      rw [ite_eq_right (by rw [hx]; simpa using h21)]
     have h8 : bget (g16 (g15 s.r 6 0)) 8 = F.length.toUInt64 := by
-      unfold g16; rw [rget _ l1 4 8 _ (by decide), if_neg (by decide), h8']
+      unfold g16; rw [rget _ l1 4 8 _ (by decide), ite_eq_right (by decide), h8']
     have l2 : (g16 (g15 s.r 6 0)).length = 10 := by unfold g16; rw [BufL.length_bset]; exact l1
     obtain ⟨a1, a2, a3⟩ := g28_ok 65536 F s.f (g16 (g15 s.r 6 0)) s.o hF (by omega) hI.fx.2
     generalize hg : g28 65536 F.length.toUInt64 (s.f, (g16 (g15 s.r 6 0), s.o)) = res at a1 a2 a3
@@ -129,8 +129,8 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
     (ht : 8 * s.t.length ≤ i) : Run s (DPost X u s i) := by
   have h0 : g55 s.x s.r s.o = 0 := by
     unfold g55
-    rw [if_neg (by simpa using hB.r5), if_neg (by simpa using hB.r4), if_neg (bsize_ok _ hB.ol), if_pos (by simp [hB.r6]),
-      if_pos (by rw [hr0, hB.x, bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi)]
+    rw [ite_eq_right (by simpa using hB.r5), ite_eq_right (by simpa using hB.r4), ite_eq_right (bsize_ok _ hB.ol), ite_eq_left (by simp [hB.r6]),
+      ite_eq_left (by rw [hr0, hB.x, bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi)]
     rfl
   refine Run.stepDef h0 hB.r6 (by rw [hB.rl]; omega) ?_
   by_cases hd : ¬ HdOk s.x s.t (bget s.r 0)
@@ -307,19 +307,19 @@ theorem g56_res (r o t : Buf) (hl : r.length = 10) (h5 : bget r 5 ≠ 1) (h4 : b
     (hok : bget (g56 r o t).1 4 ≠ 1) :
     bsize t ≠ 0 ∧ bget r 1 = 0 ∧ bget r 2 = 1 ∧ (g56 r o t).2 = startW (bset o 0 (g13 0 0 (bsize o))) (bget t (bsize t - 1)) := by
   unfold g56 at hok ⊢
-  rw [if_neg (by simpa using h5), if_neg (by simpa using h4), if_neg hb] at hok ⊢
+  rw [ite_eq_right (by simpa using h5), ite_eq_right (by simpa using h4), ite_eq_right hb] at hok ⊢
   extract_lets w m at hok ⊢
   have hw' : w = bsize t := rfl
   have hm : m = (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) := rfl
   clear_value w m
   subst hw' hm
   by_cases hw : (bsize t == 0) = true
-  · rw [if_pos hw] at hok; exact absurd (g16_err _ hl) hok
-  rw [if_neg hw] at hok ⊢
+  · rw [ite_eq_left hw] at hok; exact absurd (g16_err _ hl) hok
+  rw [ite_eq_right hw] at hok ⊢
   by_cases h12 : bget r 1 = 0 ∧ bget r 2 = 1
   · have hm : (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) = 1 := by
       simp [h12.1, h12.2, g_1]
-    rw [hm, if_neg (by decide)] at hok ⊢
+    rw [hm, ite_eq_right (by decide)] at hok ⊢
     refine ⟨by simpa using hw, h12.1, h12.2, ?_⟩
     rw [m28 (g20 r o 0) (fun r1 o1 => g28.match_1 (fun _ => Buf × Buf) (g35 r1 o1 (bget t (bsize t - 1)))
       (fun r2 o2 => (g15 r2 5 1, o2)))]
@@ -329,9 +329,9 @@ theorem g56_res (r o t : Buf) (hl : r.length = 10) (h5 : bget r 5 ≠ 1) (h4 : b
   · have hm : (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) = 0 := by
       by_cases h1 : bget r 1 = 0
       · have h2 : ¬ bget r 2 = 1 := fun h2 => h12 ⟨h1, h2⟩
-        simp only [h1, h2, beq_self_eq_true, if_true, beq_iff_eq, if_false]; rfl
-      · simp only [beq_iff_eq, h1, if_false]; rfl
-    rw [hm, if_pos (by decide)] at hok
+        simp only [h1, h2, beq_self_eq_true, ite_true, beq_iff_eq, ite_false]; rfl
+      · simp only [beq_iff_eq, h1, ite_false]; rfl
+    rw [hm, ite_eq_left (by decide)] at hok
     exact absurd (g16_err _ hl) hok
 
 /-- a stopped boundary state: the next g39 step is g56 -/
@@ -339,10 +339,10 @@ theorem G_stop {X u s} (hB : Bnd X u s) (hr0 : bget s.r 0 = X.length.toUInt64) (
     G (n + 1) s = g56 s.r s.o s.t := by
   have h1 : g55 s.x s.r s.o = 1 := by
     unfold g55
-    rw [if_neg (by simpa using hB.r5), if_neg (by simpa using hB.r4), if_neg (bsize_ok _ hB.ol), if_pos (by simp [hB.r6]),
-      if_neg (by rw [hr0, hB.x, bsize_u]; exact Nat.lt_irrefl _)]
+    rw [ite_eq_right (by simpa using hB.r5), ite_eq_right (by simpa using hB.r4), ite_eq_right (bsize_ok _ hB.ol), ite_eq_left (by simp [hB.r6]),
+      ite_eq_right (by rw [hr0, hB.x, bsize_u]; exact Nat.lt_irrefl _)]
     rfl
-  unfold G; rw [g39, h1, if_pos (by decide)]
+  unfold G; rw [g39, h1, ite_eq_left (by decide)]
 
 theorem g52_x : ∀ (n : Nat) (y : Buf × (Buf × Buf)), (g52 n y).1 = y.1
   | 0, (x, (d, s)) => rfl
@@ -370,12 +370,12 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
       o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 := by
   unfold g42 at h ⊢
   by_cases hbig : 2147483647 < bsize x
-  · rw [if_pos hbig] at h; exact absurd rfl h
-  rw [if_neg hbig] at h ⊢
+  · rw [ite_eq_left hbig] at h; exact absurd rfl h
+  rw [ite_eq_right hbig] at h ⊢
   by_cases h0 : ¬ (bget x 0 == 2) = true
-  · rw [if_neg h0] at h; exact absurd rfl h
+  · rw [ite_eq_right h0] at h; exact absurd rfl h
   rw [Classical.not_not] at h0
-  rw [if_pos h0] at h ⊢
+  rw [ite_eq_left h0] at h ⊢
   refine ⟨by simpa using h0, ?_⟩
   have hx := g53_x x
   generalize g53 x = p at h hx ⊢
@@ -383,8 +383,8 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   simp only at hx; subst x2
   dsimp only at h ⊢
   by_cases hw : (w == 0) = true
-  · rw [if_pos hw] at h; exact absurd rfl h
-  rw [if_neg hw] at h ⊢
+  · rw [ite_eq_left hw] at h; exact absurd rfl h
+  rw [ite_eq_right hw] at h ⊢
   refine ⟨by simpa using hw, ?_⟩
   let s0 : GS := ⟨x, bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u,
     g34 bnew, bnew, bnew, bnew⟩
@@ -394,14 +394,14 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   obtain ⟨r1, o1⟩ := R
   dsimp only at h ⊢
   by_cases he : (bget r1 4 == 1) = true
-  · rw [if_pos he] at h; exact absurd rfl h
-  rw [if_neg he] at h ⊢
+  · rw [ite_eq_left he] at h; exact absurd rfl h
+  rw [ite_eq_right he] at h ⊢
   by_cases hz : 16777215 < bsize o1
-  · rw [if_pos hz] at h; exact absurd rfl h
-  rw [if_neg hz] at h ⊢
+  · rw [ite_eq_left hz] at h; exact absurd rfl h
+  rw [ite_eq_right hz] at h ⊢
   by_cases hz2 : 262143 < bsize o1
-  · rw [if_pos hz2] at h; exact absurd rfl h
-  rw [if_neg hz2]
+  · rw [ite_eq_left hz2] at h; exact absurd rfl h
+  rw [ite_eq_right hz2]
   have hx1 : 1 ≤ x.length := by
     have : bget x 0 = 2 := by simpa using h0
     rcases x with _ | ⟨a, x⟩

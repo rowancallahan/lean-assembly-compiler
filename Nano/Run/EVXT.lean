@@ -27,6 +27,6 @@ theorem setW_agree {env env1 : Env} {k0 w : Nat} {u : List UInt64} {Rb Wv : Nat 
   intro k hk; simp only [setW]
   by_cases e : k0 ≤ k ∧ k < k0 + w
   · simp [e]
-  · simp only [e, if_false]; exact ag1 k (hsc k hk e)
+  · simp only [e, ite_false]; exact ag1 k (hsc k hk e)
 
 end Templates

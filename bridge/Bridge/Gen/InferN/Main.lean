@@ -112,7 +112,7 @@ theorem case_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : 
   split at hx
   case h_1 ls kk i' =>
     subst he; split at hx
-    · rename_i hc; obtain ⟨rfl, rfl, hkk⟩ := hc; cases hx; exact case_ofNatU hkk
+    · rename_i hc; obtain ⟨rfl, rfl, hkk⟩ := hc; cases hx; exact case_ofNatU
     · cases hx
   case h_2 ls kk i' =>
     subst he; split at hx
