@@ -30,8 +30,6 @@ theorem byte_pos {x : List UInt8} {j : Nat} (h : byte x j ≠ 0) : j < x.length 
   apply Classical.byContradiction; intro hj; apply h
   unfold byte; simp [List.getD, List.getElem?_eq_none (show x.length ≤ j by omega)]
 
-theorem len_eq {x : List UInt8} (hx : x.length < 2 ^ 32) : (len x).toNat = x.length := LexSpec.len_toNat hx
-
 theorem lt_len' {x : List UInt8} {i : UInt64} (hx : x.length < 2 ^ 32) : (i < len x) ↔ (i.toNat < x.length) :=
   LexSpec.lt_len hx
 
