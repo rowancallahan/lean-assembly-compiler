@@ -234,15 +234,15 @@ theorem n_cbnz {t q' : Nat} (hA : A[q]? = some (ArmEnc.cbnz (armReg t) ((q' : In
   · rename_i h; rw [ite_eq_left h] at this; exact nmid_jump hM (by rw [show K.base + 4 * (q + 1) = K.base + 4 * q + 4 by omega]; exact this)
   · rename_i h; rw [ite_eq_right h] at this; exact nmid_jump hM this
 
-/-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3) to word `q'` (offset from the `b.cond`) -/
+/-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3, LT 11) to word `q'` (offset from the `b.cond`) -/
 theorem n_cmpbr {c n m q' : Nat} (hA : A[q]? = some (ArmEnc.subsR (armReg n) (armReg m)))
-    (hA1 : A[q + 1]? = some (ArmEnc.bc c ((q' : Int) - (q + 1)))) (hc : c < 4) (hn : mapped n = true) (hn0 : n ≠ 0)
+    (hA1 : A[q + 1]? = some (ArmEnc.bc c ((q' : Int) - (q + 1)))) (hc : c < 4 ∨ c = 11) (hn : mapped n = true) (hn0 : n ≠ 0)
     (hm : mapped m = true) (hm0 : m ≠ 0) (hq' : q' ≤ A.length) (hL : A.length < 2 ^ 18) :
     ∃ s', Runs M s s' ∧ NMid X W K A s0 st (if condV c (st.x n) (st.x m) then q' else q + 2) s' := by
   have hq1 := (List.getElem?_eq_some_iff.1 hA1).1
   have hR := S.ram.2; have hbh := hM.lay.bhi
   have hg := S.cmpbr s c _ _ ((q' : Int) - (q + 1)) hM.cfg (nmid_pcok hM hB (by omega)) (nmid_fx hM hB (by omega) (by omega))
-    (Or.inl hc) (armReg_lt hn hn0) (armReg_lt hm hm0) (by omega) (by omega)
+    hc (armReg_lt hn hn0) (armReg_lt hm hm0) (by omega) (by omega)
     (by rw [nmid_pcN hM hB (by omega)]; omega) (nmid_word hM hA hB) (nmid_word1 hM hA1 hB)
   rw [hM.x n (by omega) (mapped_lt hn), hM.x m (by omega) (mapped_lt hm)] at hg
   obtain ⟨s', r, cf, o, kp⟩ := hg

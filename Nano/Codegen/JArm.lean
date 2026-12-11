@@ -3,12 +3,12 @@ Input: Gen's output (RISC-V code bytes, the J program `encJX`-encoded); output: 
 encoding `wordsOf (atomize …)` of Nano/Run/NatImg.lean + NatEnc.lean (the spec), or EMPTY (reject).
 * J is read ONLY through the accessor layer `e20` (kind) / `e21` `e22` `e23` (fields A B C) / `e24` (ALU op), so that
   it can later read an explicit IR instead of RISC-V words.  Kinds: 1 addi, 2 slli, 3 srli, 4 ld, 5 sd, 6 sb, 7 lbu,
-  8 alu, 9 beq, 10 bne, 11 bltu, 12 bgeu, 13 jal, 14 jalr; 0 = no J instruction (or past the end).
+  8 alu, 9 beq, 10 bne, 11 bltu, 12 bgeu, 13 jal, 14 jalr, 15 blt (signed); 0 = no J instruction (or past the end).
   Fields: addi/slli/srli/ld/lbu d n imm; sd/sb s n off; alu d x y (op in e24); branches x y off; jal rd off; jalr 0 rs.
   Immediates as UInt64 two's complement, branch offsets in J instructions.
 * `e35` = `cand` (the atom at J pc i, longest fused form first), atom codes: 1 li, 2 addi, 3 alu, 4 ld, 5 sd,
   6 ldp, 7 ldp (swapped), 8 cj geu, 9 cj ltu, 10 cj eq, 11 lpz, 12 bgeu, 13 beqz, 14 bnez, 15 ldrbx, 16 bgetI,
-  17 bsetI, 18 bpushI, 19 align8, 20 jal, 21 jalr, 22 sb.  `e36` its J length, `e37` its side conditions (`NTm.ok`, and
+  17 bsetI, 18 bpushI, 19 align8, 20 jal, 21 jalr, 22 sb, 23 blt.  `e36` its J length, `e37` its side conditions (`NTm.ok`, and
   `li`'s list check), `e39` its jump target, `e40` its A64 words (`NTm.a`).
 * Pass 1 (`e46`): atom boundaries, P[q] = 1 + word index of J pc q at every boundary (end included), 0 elsewhere.
   Pass 2 (`e47`): the words, branch offsets from P (here the buffer `z`); every jump target must be a boundary.
@@ -79,7 +79,7 @@ def e25 (v : UInt64) : UInt64 :=
   else if p == 51 then (if e15 f (v >>> 25) == 0 then 0 else 8)
   else if p == 99 then
     (if (e8 v &&& e_5) == 0 then
-      (if f == 0 then 9 else if f == 1 then 10 else if f == 6 then 11 else if f == 7 then 12 else 0)
+      (if f == 0 then 9 else if f == 1 then 10 else if f == 6 then 11 else if f == 7 then 12 else if f == 4 then 15 else 0)
      else 0)
   else if p == 111 then (if (e9 v &&& e_5) == 0 then 13 else 0)
   else if p == 103 then (if f == 0 then (if (v >>> 20) == 0 then (if e2 v == 0 then 14 else 0) else 0) else 0)
@@ -90,12 +90,12 @@ def e20 (c : Buf) (n i : UInt64) : UInt64 := if i < n then e25 (e0 c i) else 0
 def e21 (c : Buf) (i : UInt64) : UInt64 :=
   let v := e0 c i;
   let k := e25 v;
-  if k == 5 then e5 v else if k == 6 then e5 v else if 8 < k then (if k < 13 then e4 v else e2 v) else e2 v
+  if k == 5 then e5 v else if k == 6 then e5 v else if 8 < k then (if k < 13 then e4 v else if k == 15 then e4 v else e2 v) else e2 v
 /-- **field B** -/
 def e22 (c : Buf) (i : UInt64) : UInt64 :=
   let v := e0 c i;
   let k := e25 v;
-  if k == 13 then 0 else if 8 < k then (if k < 13 then e5 v else e4 v) else e4 v
+  if k == 13 then 0 else if 8 < k then (if k < 13 then e5 v else if k == 15 then e5 v else e4 v) else e4 v
 /-- **field C** -/
 def e23 (c : Buf) (i : UInt64) : UInt64 :=
   let v := e0 c i;
@@ -105,7 +105,7 @@ def e23 (c : Buf) (i : UInt64) : UInt64 :=
   else if k == 5 then e7 v else if k == 6 then e7 v
   else if k == 8 then e5 v
   else if k == 13 then e13 (e9 v)
-  else if 8 < k then (if k < 13 then e13 (e8 v) else 0) else 0
+  else if 8 < k then (if k < 13 then e13 (e8 v) else if k == 15 then e13 (e8 v) else 0) else 0
 /-- **ALU op** -/
 def e24 (c : Buf) (i : UInt64) : UInt64 := let v := e0 c i; if e25 v == 8 then e15 (e3 v) (v >>> 25) else 0
 
@@ -182,6 +182,7 @@ def e35 (c : Buf) (n i : UInt64) : UInt64 :=
   else if k == 13 then 20
   else if k == 14 then 21
   else if k == 6 then (if e23 c i == 0 then 22 else 0)
+  else if k == 15 then 23
   else 0
 /-- the J length of atom t at i -/
 def e36 (c : Buf) (n i t : UInt64) : UInt64 :=
@@ -225,18 +226,20 @@ def e37 (c : Buf) (n i t : UInt64) : UInt64 :=
   else if t == 20 then (if a < 2 then 1 else 0)
   else if t == 21 then (if b == 1 then 1 else e60 b 14)
   else if t == 22 then e39 a * e39 b
+  else if t == 23 then e39 a * e39 b
   else 0
 /-- the J pc atom t at i jumps to, raw (no wrap check) -/
 def e43 (c : Buf) (n i t : UInt64) : UInt64 :=
   if t == 8 then i + 1 + e23 c (i + 1) else if t == 9 then i + 1 + e23 c (i + 1)
   else if t == 10 then i + 1 + e23 c (i + 1) else if t == 11 then i + 1 + e23 c (i + 1)
   else if t == 12 then i + e23 c i else if t == 13 then i + e23 c i else if t == 14 then i + e23 c i
-  else if t == 20 then i + e23 c i else e_0
+  else if t == 20 then i + e23 c i else if t == 23 then i + e23 c i else e_0
 /-- a negative J pc as 0 (`Int.toNat`) -/
 def e66 (v : UInt64) : UInt64 := if e14 v == 1 then 0 else v
 /-- `jt`: the J pc atom t at i jumps to (`tg`), e_14 if none -/
 def e65 (c : Buf) (n i t : UInt64) : UInt64 :=
-  if t < 8 then e_14 else if t < 15 then e66 (e43 c n i t) else if t == 20 then e66 (e43 c n i t) else e_14
+  if t < 8 then e_14 else if t < 15 then e66 (e43 c n i t) else if t == 20 then e66 (e43 c n i t)
+  else if t == 23 then e66 (e43 c n i t) else e_14
 
 /-! ## A64 words (64-bit forms) -/
 /-- c ||| v << 10 ||| n << 5 ||| d (add/sub imm, uimm ldr/str, strb) -/
@@ -320,6 +323,7 @@ def e40 (c : Buf) (n : UInt64) (z o : Buf) (i t : UInt64) : Buf :=
   else if t == 16 then bpush o (e50 3544186880 a b (63 - x) ||| (((64 - x) &&& e_4) <<< 16))
   else if t == 18 then bpush o (e51 2332036096 15 5 7)
   else if t == 19 then bpush (bpush (bpush o (e52 3531603968 16 3 0)) (e51 2596283392 a b 16)) (e51 2596282368 a a 16)
+  else if t == 23 then bpush (bpush o (e51 3942645760 16 a b)) (e53 1409286155 (g - (h + 1)))
   else bpush o (e50 956301312 a b 0)
 
 /-! ## the two passes -/

@@ -38,6 +38,7 @@ theorem asim_all (S : A64SemN M X W) : ∀ t : NTm, t.ok = true → ASim M X W t
   | .ldp _ _ _ _, h => asim_ldp S h
   | .cj _ _ _ _, h => asim_cj S h
   | .bgeu _ _ _, h => asim_bgeu S h
+  | .blt _ _ _, h => asim_blt S h
   | .lpz _ _, h => asim_lpz S h
   | .bnez _ _, h => asim_bnez S h
   | .beqz _ _, h => asim_beqz S h

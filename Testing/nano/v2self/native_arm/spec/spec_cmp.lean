@@ -19,7 +19,8 @@ def dec (v : Nat) : Option J :=
       else if f = 5 then 7 else if f = 4 then 8 else 0) else if f7 = 32 ∧ f = 0 then 2 else if f7 = 1 ∧ f = 0 then 3 else 0
     if op = 0 then none else some (.alu op rd r1 r2)
   else if p = 99 then (if f = 0 then some (.beq r1 r2 (bo / 4)) else if f = 1 then some (.bne r1 r2 (bo / 4))
-    else if f = 6 then some (.bltu r1 r2 (bo / 4)) else if f = 7 then some (.bgeu r1 r2 (bo / 4)) else none)
+    else if f = 6 then some (.bltu r1 r2 (bo / 4)) else if f = 7 then some (.bgeu r1 r2 (bo / 4))
+    else if f = 4 then some (.blt r1 r2 (bo / 4)) else none)
   else if p = 111 then some (.jal rd (jo / 4))
   else if p = 103 then some (.jalr rd r1) else none
 def words (b : ByteArray) : List Nat :=

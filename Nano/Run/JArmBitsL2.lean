@@ -12,15 +12,17 @@ macro "jred" : tactic => `(tactic| simp (config := { decide := true }) only [red
 
 /-! ## the bodies of `e21` / `e22` / `e23` as functions of the word and its kind -/
 def gA (v k : UInt64) : UInt64 :=
-  if k == 5 then e5 v else if k == 6 then e5 v else if 8 < k then (if k < 13 then e4 v else e2 v) else e2 v
-def gB (v k : UInt64) : UInt64 := if k == 13 then 0 else if 8 < k then (if k < 13 then e5 v else e4 v) else e4 v
+  if k == 5 then e5 v else if k == 6 then e5 v
+  else if 8 < k then (if k < 13 then e4 v else if k == 15 then e4 v else e2 v) else e2 v
+def gB (v k : UInt64) : UInt64 :=
+  if k == 13 then 0 else if 8 < k then (if k < 13 then e5 v else if k == 15 then e5 v else e4 v) else e4 v
 def gC (v k : UInt64) : UInt64 :=
   if k == 1 then e6 v else if k == 4 then e6 v else if k == 7 then e6 v
   else if k == 2 then (v >>> 20) &&& e_4 else if k == 3 then (v >>> 20) &&& e_4
   else if k == 5 then e7 v else if k == 6 then e7 v
   else if k == 8 then e5 v
   else if k == 13 then e13 (e9 v)
-  else if 8 < k then (if k < 13 then e13 (e8 v) else 0) else 0
+  else if 8 < k then (if k < 13 then e13 (e8 v) else if k == 15 then e13 (e8 v) else 0) else 0
 
 theorem e21_f (c : Buf) (i : UInt64) : e21 c i = gA (bget c i) (e25 (bget c i)) := rfl
 theorem e22_f (c : Buf) (i : UInt64) : e22 c i = gB (bget c i) (e25 (bget c i)) := rfl
@@ -75,7 +77,7 @@ def e25o (v : UInt64) : UInt64 :=
   else if p == 51 then (if e15 f (v >>> 25) == 0 then 0 else 8)
   else if p == 99 then
     (if (e8 v &&& e_5) == 0 then
-      (if f == 0 then 9 else if f == 1 then 10 else if f == 6 then 11 else if f == 7 then 12 else 0)
+      (if f == 0 then 9 else if f == 1 then 10 else if f == 6 then 11 else if f == 7 then 12 else if f == 4 then 15 else 0)
      else 0)
   else if p == 111 then (if (e9 v &&& e_5) == 0 then 13 else 0)
   else if p == 103 then (if f == 0 then (if (v >>> 20) == 0 then (if e2 v == 0 then 14 else 0) else 0) else 0)
@@ -250,18 +252,16 @@ theorem core0 (j : J) (hj : JOK j) :
     have hV := CjU.V_blt _ _ _ g
     obtain ⟨h1, h2, h3⟩ := g
     unfold CjU.VB at hV
-    generalize hv : encG _ = v at hV ⊢
+    generalize encG _ = v at hV ⊢
     obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
     have a1 : e1 v = 99 := x1 (r := 99) q0
     have a3 : e3 v = 4 := x3 (r := 4) q2
     have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
-    have k0 : e25o v = 0 := by
-      simp only [e25o, a1, a3, a8, and3_e]; jred
     refine ⟨?_, ?_, ?_, ?_⟩
-    · simp only [k0, jk]
-    · simp only [jk, jA, hv, gA]; jred; rfl
-    · simp only [jk, jB, gB]; jred; exact x4 q3
-    · simp only [jk, jC, gC]; jred
+    · simp only [e25o, a1, a3, a8, and3_e, jk]; jred
+    · simp only [gA, jk, jA]; jred; exact x4 q3
+    · simp only [gB, jk, jB]; jred; exact x5 q4
+    · simp only [gC, jk, jC]; jred; rw [a8]; exact x13 (by omega) (by omega)
   | bgeu a b o =>
     have hV := CjU.V_bgeu _ _ _ g
     obtain ⟨h1, h2, h3⟩ := g
