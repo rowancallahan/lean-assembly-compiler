@@ -50,7 +50,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
     · rw [ite_eq_right c31] at hs; exact absurd (stat0 _ (by omega)) hs
   by_cases c14 : bget g (d11 + bget g 3) = 14
   · obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
-    have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
+    have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.count]; simp; omega
     have rD := R1.defs
     obtain ⟨s22, _⟩ := v8_findD rD (by omega) hl31 hNm
     have hval := v8_val rD (by omega) hl31 hNm
@@ -74,14 +74,14 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       rw [hf] at hval
       simp only [Option.map_some, Option.getD_some] at hval
       have jlt := findD_lt hf
-      have j512 : j < 512 := by have := rD.2.1; omega
+      have j512 : j < 512 := by have := rD.defsLe; omega
       have hne : bget g1 22 ≠ 0 := by
         rw [hval]; intro e; have := congrArg UInt64.toNat e; simp at this; omega
       have hj1 : bget g1 22 - 1 = j.toUInt64 := by
         rw [hval]; apply UInt64.toNat_inj.mp
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; simp; omega
       rw [ite_eq_right hne, hj1] at hs ⊢
-      obtain ⟨_, _, _, rres, _, rcnt, _, _⟩ := (rD.2.2.2.1 j jlt).1
+      have rres := ((rD.row j jlt).1).res; have rcnt := ((rD.row j jlt).1).nparams
       have c6 := defCell j j512 6 (by decide)
       have c3 := defCell j j512 3 (by decide)
       have e6 : bget g1 (d7 + 8 * j.toUInt64 + 6) = bget g (d7 + 8 * j.toUInt64 + 6) :=

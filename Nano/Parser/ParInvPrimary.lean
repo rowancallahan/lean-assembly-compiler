@@ -133,7 +133,7 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
       have hp : T.toNat - 38 < 2 ^ 64 := by omega
       have ecw : calleeW (.pr (T.toNat - 38)) = 512 + (T - 38) := by
         simp only [calleeW]; apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, ej]; simp <;> omega
-      have e8 := R2.arena.2.2.1
+      have e8 := R2.arena.nVals
       have R3 := rep_push (.mkCallN (.pr (T.toNat - 38)) st.vals.length) (512 + (T - 38)) (bget (bset (bset g 31 (T - 38)) 3 (bget g 3 + 1)) 8)
         R2 (by simp [inDefF, Frame.isDefs]) ⟨ecw.symm, e8⟩ (pushOK hs)
       have ev91 : v91 (T - 38) = (primAr (T.toNat - 38)).toUInt64 := by
@@ -169,7 +169,7 @@ theorem v8_rows {h : Buf} {st : St} {p : UInt64} {nm : List UInt64} (hD : DefsRe
     (h7 : (bget h 7).toNat < 2 ^ 24) (hl : 31 < h.length) (hn : NameOK h p nm) :
     Same 22 h (v8 h (bget h 12 + 1) p) ∧
     bget (v8 h (bget h 12 + 1) p) 22 = (((findD (rows st) (nm.map UInt64.toNat)).map (· + 1)).getD 0).toUInt64 := by
-  have e12 := hD.1; have hlt := hD.2.1
+  have e12 := hD.nDefs; have hlt := hD.defsLe
   have hr : (rows st).length = st.defs.length + 1 := by simp [rows]
   have w := v8_find hD h7 hl hn (bget h 12 + 1) (st.defs.length + 1)
     (by rw [tn_add _ _ (by simp; omega), e12]; rfl) (by simp only [ite_true]; omega)
@@ -191,7 +191,7 @@ theorem prim_id_setup {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st
       bget g3 22 = (((findD (rows st) (nm.map UInt64.toNat)).map (· + 1)).getD 0).toUInt64 ∧
       Same 21 g g2 ∧ Same 22 g2 g3 := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [R1.tokens.2.2.2]; have := R1.tsLen; simp; omega
+  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [R1.tokens.count]; have := R1.tsLen; simp; omega
   obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id R1.toks R1.tokens c14
   have z0 : v0 g (bget g 3) = bset g 31 0 := by simp [v0, c14]
   have R1' := rep_31 R1 0
@@ -245,11 +245,11 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
     (bget (v7 16777216 (bset g 31 0) (bget (bset g 31 0) 4) (bget g 3)) 12 + 1) (bget g 3)) 3 q = G at hs R4 hfb h22 ⊢
   obtain ⟨hn4, hl4, har4⟩ := rep_bounds R4
   have dead : ∀ X : Buf, X = bset G 0 0 → bget X 0 ≠ 0 → False := fun X e hx => hx (by rw [e]; exact stat0 _ (by omega))
-  have g12 : (bget G 12).toNat = st.defs.length := R4.defs.1
+  have g12 : (bget G 12).toNat = st.defs.length := R4.defs.nDefs
   have g30 : bget G 30 = b01 st.arm := R4.arm
-  have g8 : (bget G 8).toNat = st.vals.length := R4.arena.2.2.1
+  have g8 : (bget G 8).toNat = st.vals.length := R4.arena.nVals
   have hdl : st.defs.length < 512 := by
-    have := R4.defs.2.2.2.2.1; rw [hin] at this; simp only [ite_true] at this; exact this.2
+    have := R4.defs.curRow; rw [hin] at this; simp only [ite_true] at this; exact this.2
   rcases hfb with ⟨h21, hnone⟩ | ⟨i, h21, hi, hsome⟩
   · rw [h21] at hs ⊢; simp only [beq_self_eq_true, ite_true] at hs ⊢
     cases hfd : findD (rows st) (nm.map UInt64.toNat) with
@@ -298,8 +298,8 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
         have cell6 : bget (v1 G 45 j.toUInt64 (bget G 8)) (d7 + 8 * j.toUInt64 + 6) = bget G (d7 + 8 * j.toUInt64 + 6) :=
           U1 _ (by rw [defCell j (by omega) 6 (by decide)]; simp) (Or.inr (by rw [defCell j (by omega) 6 (by decide)]; omega))
         rw [cell6] at hs ⊢
-        have rowj := (R4.defs.2.2.2.1 j jlt).1
-        have a6 : (bget G (d7 + 8 * j.toUInt64 + 6)).toNat = (st.defs[j]'jlt).params.length := rowj.2.2.2.2.2.1
+        have rowj := (R4.defs.row j jlt).1
+        have a6 : (bget G (d7 + 8 * j.toUInt64 + 6)).toNat = (st.defs[j]'jlt).params.length := rowj.nparams
         have R5 := rep_push (.mkCallN (.df j) st.vals.length) j.toUInt64 (bget G 8) R4 (by simp [inDefF, Frame.isDefs])
           ⟨rfl, g8⟩ (pushOK hs)
         have ar : arity { st with toks := rest } (.df j) = (st.defs[j]'jlt).params.length := by

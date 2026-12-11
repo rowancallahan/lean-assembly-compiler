@@ -9,25 +9,8 @@ open C BufL ParSpec ParRun
 /-- `Rep` ignores the scratch cells 21 and 31 -/
 theorem rep_scratch {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 31 → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs := by
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
-  have et : TokAgree h h' := ⟨e 7 (by decide) (by decide), fun i hi => e i (by omega) (by omega)⟩
-  have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega)
-  have c : ∀ n : UInt64, n.toNat ≠ 21 → n.toNat ≠ 31 → bget h' n = bget h n := e
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide)]; exact r0,
-    toks := by rw [c 3 (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := by rw [c 11 (by decide) (by decide)]; exact r11,
-    binds := binds_frame rB (c 4 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
-    defs := defs_frame rD (c 12 (by decide) (by decide)) (c 27 (by decide) (by decide)) (c 26 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
-    arena := arena_frame rA (c 8 (by decide) (by decide)) (c 9 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) es,
-    ty := fun s hs => by rw [c 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [c 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [c 30 (by decide) (by decide)]; exact r30, sslot := by rw [c 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed,
-    tasks := tasks_frame rK (c 5 (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega)) rA.2.1 }
+    (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs :=
+  r.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 31)) (fun i ⟨a, b⟩ => e i a b) ed
 
 theorem bb31 (g : Buf) (hl : 31 < g.length) (v : UInt64) : bget (bset g 31 v) 31 = v := bget_bset_same _ _ _ hl
 theorem bb31' (g : Buf) (hl : 31 < g.length) (u v : UInt64) : bget (bset (bset g 31 u) 31 v) 31 = v :=
@@ -70,7 +53,7 @@ theorem ShapeCode.ne0 {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c 
 /-- the row of a callee: a finished def or the current one -/
 theorem row_rep {g : Buf} {st : St} {j : Nat} {d : DefR} (rD : DefsRep g st true) (hj : (rows st)[j]? = some d) :
     j < 512 ∧ RowRep g j d := by
-  obtain ⟨_, hlen, _, hrows, hcur, _⟩ := rD
+  have hlen := rD.defsLe; have hrows := rD.row; have hcur := rD.curRow
   simp only [rows] at hj
   by_cases hlt : j < st.defs.length
   · rw [List.getElem?_append_left hlt, List.getElem?_eq_getElem hlt] at hj
@@ -106,7 +89,8 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
   | df j =>
     have hjl : j < (rows st).length := hc
     obtain ⟨d, hd⟩ : ∃ d, (rows st)[j]? = some d := ⟨_, List.getElem?_eq_getElem hjl⟩
-    obtain ⟨hj512, _, _, _, _, _, rcnt, rbnd, rpar⟩ := row_rep rD hd
+    obtain ⟨hj512, rrow⟩ := row_rep rD hd
+    have rcnt := rrow.nparams; have rbnd := rrow.pfit; have rpar := rrow.params
     have har : arity st (.df j) = d.params.length := by simp [arity, hd]
     rw [har] at hka ⊢
     subst ea
@@ -146,7 +130,8 @@ theorem operand_fld {g : Buf} {arena vals : List RN} (rA : ArenaRep g arena vals
     ∃ t A B sh p ks, vals[k]? = some (RN.mk t A B sh p ks) ∧ fld g (bget g (d3 + bget g 8 - b)) 0 = t.toUInt64 ∧
       fld g (bget g (d3 + bget g 8 - b)) 1 = A.toUInt64 ∧ ShOpt g (fld g (bget g (d3 + bget g 8 - b)) 3) sh ∧ t < 2 ^ 64 ∧ (t ≠ 2 → t ≠ 5 → A < 2 ^ 64) ∧
       (bget g (d3 + bget g 8 - b)).toNat < 16384 ∧ (d3 + bget g 8 - b).toNat = 12352 + (vals.length - 1 - k) := by
-  obtain ⟨h9, hal, h8, hvl, I, hI, hR, _, _⟩ := rA
+  obtain ⟨I, rI⟩ := rA.exI
+  have h9 := rI.nArena; have hal := rI.arenaLe; have h8 := rI.nVals; have hvl := rI.valsLe; have hI := rI.recs; have hR := rI.ops
   obtain ⟨hr, earr, _⟩ := hR k hk
   have ecell : d3 + bget g 8 - b = d3 + (vals.length - 1 - k).toUInt64 := by
     apply UInt64.toNat_inj.mp
@@ -254,7 +239,8 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
   | df j =>
     have hjl : j < (rows st).length := hc
     obtain ⟨d, hd⟩ : ∃ d, (rows st)[j]? = some d := ⟨_, List.getElem?_eq_getElem hjl⟩
-    obtain ⟨hj512, _, _, _, rres, _⟩ := row_rep rD hd
+    obtain ⟨hj512, rrow⟩ := row_rep rD hd
+    have rres := rrow.res
     have a512 : j.toUInt64 < 512 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
     have ev : step h = v5 g (8 : Nat).toUInt64 j.toUInt64 n.toUInt64 (bget g (d7 + 8 * j.toUInt64 + 3)) (b01 false) n.toUInt64 := by
       rw [E]; simp [v96, v123, calleeW, a512, b01]

@@ -12,10 +12,12 @@ theorem rowRep_frame'' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
       bget h (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64))
     (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') : RowRep h' j d := by
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
-  obtain ⟨a0, a1, a2, a3, a4, a6, a5, ap⟩ := r
-  refine ⟨by rw [c0]; exact nameAt_frame et (by omega) a0, by rw [c 1 (by decide)]; exact a1, by rw [c 2 (by decide)]; exact a2,
-    by rw [c 3 (by decide)]; exact a3.frame es, by rw [c 4 (by decide)]; exact a4, by rw [c 6 (by decide)]; exact a6,
-    by rw [c 5 (by decide)]; exact a5, fun i hi => ?_⟩
+  have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
+  refine {
+    name := by rw [c0]; exact nameAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
+    nni := by rw [c 2 (by decide)]; exact a2, res := by rw [c 3 (by decide)]; exact a3.frame es,
+    loop := by rw [c 4 (by decide)]; exact a4, nparams := by rw [c 6 (by decide)]; exact a6,
+    pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }
   rw [c 5 (by decide), cc i hi]
   exact (ap i hi).frame es
 
@@ -37,14 +39,13 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (hc : ∀ i (hi : i < k), ShapeCode h' (bget h' (d7 + 4096 + (bget h 27) + i.toUInt64)) (cur'.params[st.cur.params.length + i]'(by omega))) :
     Rep h' ts { st with cur := cur' } fs := by
   obtain ⟨hn, hlen, har⟩ := rep_bounds r
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3' := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
+  have rD := r.defs
   rw [hD] at rD
-  obtain ⟨d12, dle, d27, drows, dcur, dz, d0, dsr, dH⟩ := rD
+  have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have drows := rD.row; have dcur := rD.curRow; have dz := rD.zeroAbove; have d0 := rD.pfreeZero; have dsr := rD.shRows; have dH := rD.hashRows
   simp only [ite_true] at dH
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨c0, c1, c2, c3, c4, c6, c5, cc⟩, cs⟩, dlt⟩ := dcur
+  obtain ⟨⟨crow, cs⟩, dlt⟩ := dcur
+  have c0 := crow.name; have c1 := crow.npw; have c2 := crow.nni; have c3 := crow.res; have c4 := crow.loop; have c6 := crow.nparams; have c5 := crow.pfit; have cc := crow.params
   have big : ∀ i : UInt64, 155712 ≤ i.toNat → bget h' i = bget h i := fun i hi => e i (by omega) (by omega) (by omega)
   have low : ∀ i : UInt64, i.toNat < 147520 → i.toNat ≠ 27 → bget h' i = bget h i := fun i hi a => e i a (by omega) (by omega)
   have et : TokAgree h h' := ⟨low 7 (by decide) (by decide), fun i hi => big i (by omega)⟩
@@ -59,22 +60,16 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     have := e (d7 + 8 * st.defs.length.toUInt64 + 0) (by rw [rc0]; omega) (Or.inl (by rw [rc0]; omega))
       (Or.inl (by rw [rc0]; omega))
     simpa using this
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [low 0 (by decide) (by decide)]; exact r0,
-    toks := by rw [low 3 (by decide) (by decide)]; exact tokAt_frame et hn r3', nx := by rw [low 11 (by decide) (by decide)]; exact r11,
-    binds := binds_frame rB (low 4 (by decide) (by decide)) (fun i a _ => big i (by omega)) et hn es, defs := ?_,
-    arena := arena_frame rA (low 8 (by decide) (by decide)) (low 9 (by decide) (by decide)) (fun i a b => low i b (by omega)) es,
-    ty := fun s hs => by rw [low 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [low 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [low 30 (by decide) (by decide)]; exact r30, sslot := by rw [low 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed,
-    tasks := tasks_frame rK (low 5 (by decide) (by decide)) (fun i a b => low i (by have := rK.2.1; omega) (by omega)) et hn es
-      (fun i a b => low i b (by omega)) har }
+  refine r.frame (K := fun i => (i.toNat ≠ 27) ∧ ((i.toNat < 147520 + 8 * st.defs.length + 1) ∨ (147520 + 8 * st.defs.length + 7 ≤ i.toNat) ∨ (i.toNat = 147520 + 8 * st.defs.length + 5)) ∧ ((i.toNat < 151616 + (bget h 27).toNat) ∨ (151616 + (bget h 27).toNat + k ≤ i.toNat))) (fun i ⟨a, b, c⟩ => e i a b c) ed
+    (defs := .inr (?_))
   show DefsRep h' { st with cur := cur' } (inDefF fs)
   rw [hD]
-  refine ⟨by rw [low 12 (by decide) (by decide)]; exact d12, dle, by rw [e27]; omega, fun j hj => ?_, ?_, fun j h1 h2 => ?_, ?_, ?_, ?_⟩
+  refine {
+    nDefs := by rw [low 12 (by decide) (by decide)]; exact d12, defsLe := dle, pfreeLe := by rw [e27]; omega,
+    row := fun j hj => ?_, curRow := ?_, zeroAbove := fun j h1 h2 => ?_, pfreeZero := ?_, shRows := ?_, hashRows := ?_ }
   · have hj : j < st.defs.length := hj
     obtain ⟨rr, rs⟩ := drows j hj
-    have a5 := rr.2.2.2.2.2.2.1
+    have a5 := rr.pfit
     refine ⟨rowRep_frame'' rr (fun k' hk' => e _ (by rw [defCell j (by omega) k' hk']; omega)
         (Or.inl (by rw [defCell j (by omega) k' hk']; omega)) (Or.inl (by rw [defCell j (by omega) k' hk']; omega)))
         (fun i (hi : i < (st.defs[j]'hj).params.length) => by
@@ -84,7 +79,9 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
       (Or.inl (by rw [defCell j (by omega) 5 (by decide)]; simp; omega)), e27]
     exact Nat.le_trans rs (Nat.le_add_right _ _)
   · simp only [ite_true]
-    refine ⟨⟨⟨by rw [c0', hname]; exact nameAt_frame et (by omega) c0, r1, r2, r3, r4, r6, by rw [c5', hk]; omega, fun i hi => ?_⟩, ?_⟩, dlt⟩
+    refine ⟨⟨{
+      name := by rw [c0', hname]; exact nameAt_frame et (by omega) c0, npw := r1, nni := r2, res := r3, loop := r4, nparams := r6,
+      pfit := by rw [c5', hk]; omega, params := fun i hi => ?_ }, ?_⟩, dlt⟩
     · have hi : i < cur'.params.length := hi
       rw [c5']
       by_cases hio : i < st.cur.params.length
@@ -128,15 +125,14 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
       exact ⟨l, r, by rw [cq0]; exact sa.frame es, by rw [cq 1 (by decide)]; exact sb.frame es, by rw [cq 2 (by decide)]; exact sw⟩
   · -- the bucket chains: same names, cells untouched
     simp only [ite_true]
-    have rn : ∀ s : St, s.defs = st.defs → s.cur.name = st.cur.name → (rows s).map DefR.name = (rows st).map DefR.name :=
-      fun s a b => rows_names a b
+    have rn : ∀ (c : DefR), c.name = st.cur.name → (st.defs ++ [c]).map DefR.name = (rows st).map DefR.name :=
+      fun c e => by simp [rows, e]
     rw [rn]
     · exact hashRep_frame (by simp [rows]; omega) dH (fun i a _ => big i (by omega)) (fun i hi => by
         have c7 := slot7Cell i hi
         by_cases q : i < st.defs.length
         · exact e _ (by rw [c7]; omega) (Or.inl (by rw [c7]; omega)) (Or.inl (by rw [c7]; omega))
         · exact e _ (by rw [c7]; omega) (Or.inr (Or.inl (by rw [c7]; omega))) (Or.inl (by rw [c7]; omega)))
-    · rfl
     · exact hname
 
 /-- core of task 70 on the popped heap -/
@@ -146,9 +142,10 @@ theorem plain_core {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs
   obtain ⟨hn, hlen, har⟩ := rep_bounds R1
   have rD := R1.defs
   rw [hfs] at rD
-  obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
+  have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have dcur := rD.curRow
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨_, _, c2, _, _, c6, _, _⟩, _⟩, dlt⟩ := dcur
+  obtain ⟨⟨crow, _⟩, dlt⟩ := dcur
+  have c2 := crow.nni; have c6 := crow.nparams
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp [Nat.toUInt64]; omega
   have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
   have sw : ShapeCode g (bget g 25) w := R1.ty w hty
@@ -277,9 +274,10 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
   have R2 := rep_cursor R1 (bget g 3 + 1) kr
   have rD := R1.defs
   rw [hfs] at rD
-  obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
+  have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have dcur := rD.curRow
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨_, _, c2, c3, _, c6, c5, _⟩, cs⟩, dlt⟩ := dcur
+  obtain ⟨⟨crow, cs⟩, dlt⟩ := dcur
+  have c2 := crow.nni; have c3 := crow.res; have c6 := crow.nparams; have c5 := crow.pfit
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp [Nat.toUInt64]; omega
   have rk : ∀ k : UInt64, k.toNat < 8 → (d7 + 8 * st.defs.length.toUInt64 + k).toNat = 147520 + 8 * st.defs.length + k.toNat :=
     fun k hk => defCell _ dlt k hk
@@ -429,9 +427,10 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
   have sw : ShapeCode g (bget g 25) w := R1.ty w hty
   have rD := R1.defs
   rw [hfs] at rD
-  obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
+  have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have dcur := rD.curRow
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨_, c1, c2, c3, c4, c6, c5, cp⟩, cs⟩, dlt⟩ := dcur
+  obtain ⟨⟨crow, cs⟩, dlt⟩ := dcur
+  have c1 := crow.npw; have c2 := crow.nni; have c3 := crow.res; have c4 := crow.loop; have c6 := crow.nparams; have c5 := crow.pfit; have cp := crow.params
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp [Nat.toUInt64]; omega
   have rk : ∀ k : UInt64, k.toNat < 8 → (d7 + 8 * st.defs.length.toUInt64 + k).toNat = 147520 + 8 * st.defs.length + k.toNat :=
     fun k hk => defCell _ dlt k hk
@@ -609,27 +608,9 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
 theorem rep_nxss {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (nx' ss' : Nat)
     (e : ∀ i : UInt64, i.toNat ≠ 11 → i.toNat ≠ 21 → i.toNat ≠ 31 → i.toNat ≠ 32 → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (h11 : bget h' 11 = nx'.toUInt64) (h32 : bget h' 32 = ss'.toUInt64) :
-    Rep h' ts { st with nx := nx', sslot := ss' } fs := by
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
-  have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide) (by decide), fun i hi => e i (by omega) (by omega) (by omega) (by omega)⟩
-  have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega) (by omega) (by omega)
-  have c : ∀ n : UInt64, n.toNat ≠ 11 → n.toNat ≠ 21 → n.toNat ≠ 31 → n.toNat ≠ 32 → bget h' n = bget h n := e
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    toks := by rw [c 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := h11,
-    binds := binds_frame rB (c 4 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
-    defs := defs_frame rD (c 12 (by decide) (by decide) (by decide) (by decide)) (c 27 (by decide) (by decide) (by decide) (by decide))
-      (c 26 (by decide) (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es,
-    arena := arena_frame rA (c 8 (by decide) (by decide) (by decide) (by decide)) (c 9 (by decide) (by decide) (by decide) (by decide))
-      (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) es,
-    ty := fun s hs => by rw [c 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s hs).frame es,
-    stash := fun x hx => by rw [c 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [c 30 (by decide) (by decide) (by decide) (by decide)]; exact r30, sslot := h32, out := out_frame rO ed,
-    tasks := tasks_frame rK (c 5 (by decide) (by decide) (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega) (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega) (by omega) (by omega)) rA.2.1 }
+    Rep h' ts { st with nx := nx', sslot := ss' } fs :=
+  r.frame (K := fun i => (i.toNat ≠ 11) ∧ (i.toNat ≠ 21) ∧ (i.toNat ≠ 31) ∧ (i.toNat ≠ 32))
+    (fun i ⟨a, b, c, d⟩ => e i a b c d) ed (nx := .inr h11) (sslot := .inr h32)
 
 /-- **task 75** (arms start `| 0, s => …`): res := ty, nx := npw (state slots start after the parameters), `| 0 ,` read,
 sslot := 1; push armBind (stop = false, b = 1) -/
@@ -646,9 +627,10 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
   have sw : ShapeCode g (bget g 25) w := R1.ty w hty
   have rD := R1.defs
   rw [hfs] at rD
-  obtain ⟨d12, dle, d27, _, dcur, _, _, _⟩ := rD
+  have d12 := rD.nDefs; have dle := rD.defsLe; have d27 := rD.pfreeLe; have dcur := rD.curRow
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨_, c1, c2, c3, c4, c6, c5, cp⟩, cs⟩, dlt⟩ := dcur
+  obtain ⟨⟨crow, cs⟩, dlt⟩ := dcur
+  have c1 := crow.npw; have c2 := crow.nni; have c3 := crow.res; have c4 := crow.loop; have c6 := crow.nparams; have c5 := crow.pfit; have cp := crow.params
   have hj : bget g 12 = st.defs.length.toUInt64 := by apply UInt64.toNat_inj.mp; rw [d12]; simp [Nat.toUInt64]; omega
   have rk : ∀ k : UInt64, k.toNat < 8 → (d7 + 8 * st.defs.length.toUInt64 + k).toNat = 147520 + 8 * st.defs.length + k.toNat :=
     fun k hk => defCell _ dlt k hk

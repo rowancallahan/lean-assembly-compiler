@@ -13,10 +13,10 @@ theorem rep_append {H ts : Buf} {st : St} {fs : List Frame} (r : Rep H ts st fs)
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
   have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   obtain ⟨rl, rd⟩ := rO
-  have h7 : (bget H 7).toNat = ts.length := by rw [rT.2.2.2]; simp; omega
+  have h7 : (bget H 7).toNat = ts.length := by rw [rT.count]; simp; omega
   have hout : 1 ≤ st.out.length := by
     rcases Nat.eq_zero_or_pos st.out.length with hz' | hp
-    · have := rT.2.2.1
+    · have := rT.sent2
       have hi : (d11 + ts.length.toUInt64 + 1).toNat = 185409 + ts.length := by rw [d11a1 _ (by simp; omega)]; simp; omega
       rw [show bget H (d11 + ts.length.toUInt64 + 1) = 0 by
         simp only [bget, List.getD_eq_getElem?_getD]; rw [List.getElem?_eq_none (by rw [hi]; omega)]; rfl] at this

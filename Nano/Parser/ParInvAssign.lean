@@ -224,10 +224,12 @@ theorem row_frame' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
       bget h (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64))
     (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') : RowRep h' j d := by
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
-  obtain ⟨a0, a1, a2, a3, a4, a6, a5, ap⟩ := r
-  refine ⟨by rw [c0]; exact nameAt_frame et (by omega) a0, by rw [c 1 (by decide)]; exact a1, by rw [c 2 (by decide)]; exact a2,
-    by rw [c 3 (by decide)]; exact a3.frame es, by rw [c 4 (by decide)]; exact a4, by rw [c 6 (by decide)]; exact a6,
-    by rw [c 5 (by decide)]; exact a5, fun i hi => ?_⟩
+  have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
+  refine {
+    name := by rw [c0]; exact nameAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
+    nni := by rw [c 2 (by decide)]; exact a2, res := by rw [c 3 (by decide)]; exact a3.frame es,
+    loop := by rw [c 4 (by decide)]; exact a4, nparams := by rw [c 6 (by decide)]; exact a6,
+    pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }
   rw [c 5 (by decide), cp i hi]
   exact (ap i hi).frame es
 
@@ -241,15 +243,17 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
                 nx := if n1 then st.nx else st.nx + w.width,
                 cur := { st.cur with params := st.cur.params ++ [w], nni := if n1 then st.cur.nni else st.cur.nni + 1 } } fs := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
-  have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
-  have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash; have r30 := R.arm
-  have r32 := R.sslot; have rO := R.out; have rK := R.tasks
+  have r11 := R.nx
+  have rB := R.binds; have rD := R.defs; have r25 := R.ty
   rw [hD] at rD
   obtain ⟨b4, bl, brows⟩ := rB
-  obtain ⟨d12, dl, d27, drows, dcur, dzero, dz0, ⟨ds26, dsz, dsd⟩, dH⟩ := rD
+  have d12 := rD.nDefs; have dl := rD.defsLe; have d27 := rD.pfreeLe; have drows := rD.row; have dcur := rD.curRow; have dzero := rD.zeroAbove; have dz0 := rD.pfreeZero
+  obtain ⟨ds26, dsz, dsd⟩ := rD.shRows
+  have dH := rD.hashRows
   simp only [ite_true] at dH
   simp only [ite_true] at dcur
-  obtain ⟨⟨⟨k0, k1, k2, k3, k4, k6, k5, kp⟩, kJ⟩, dl'⟩ := dcur
+  obtain ⟨⟨crow, kJ⟩, dl'⟩ := dcur
+  have k0 := crow.name; have k1 := crow.npw; have k2 := crow.nni; have k3 := crow.res; have k4 := crow.loop; have k6 := crow.nparams; have k5 := crow.pfit; have kp := crow.params
   have i1024 : i0 < 1024 := by omega
   have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← d12]; simp
   have h27 : bget g 27 = (bget g 27).toNat.toUInt64 := by simp
@@ -268,19 +272,17 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
   have cSh : ∀ j : UInt64, 155712 ≤ j.toNat → j.toNat < 180288 → bget G j = bget g j :=
     fun j a b => U j (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inl (by omega))
   have et : TokAgree g G := ⟨cS 7 (by decide) (by decide) (by decide) (by decide), fun j hj => cHi j hj⟩
+  have eK : ∀ (i : UInt64), (((i.toNat < 147520) ∧ (i.toNat ≠ 11) ∧ (i.toNat ≠ 27) ∧ (i.toNat ≠ 31)) ∨ ((155712 ≤ i.toNat) ∧ (i.toNat < 180288)) ∨ (184384 ≤ i.toNat)) → bget G i = bget g i := fun i k => by
+    rcases k with ⟨a, b, c, d⟩ | ⟨a, b⟩ | a
+    · by_cases q : i.toNat < 64
+      · exact cS i q b c d
+      · exact cLo i (by omega) a
+    · exact cSh i a b
+    · exact cHi i a
   have es : ShTabAgree g G := fun j a b => cSh j a (by omega)
   have scG : ShapeCode G (bget g 25) w := sc.frame es
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [cS 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    toks := by rw [cS 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn7 r3, nx := ?_, binds := ?_, defs := ?_,
-    arena := arena_frame rA (cS 8 (by decide) (by decide) (by decide) (by decide)) (cS 9 (by decide) (by decide) (by decide) (by decide))
-      (fun j a b => cLo j (by omega) b) es,
-    ty := fun s' hs' => by rw [cS 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s' hs').frame es,
-    stash := fun y hy => by rw [cS 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
-    arm := by rw [cS 30 (by decide) (by decide) (by decide) (by decide)]; exact r30,
-    sslot := by rw [cS 32 (by decide) (by decide) (by decide) (by decide)]; exact r32, out := out_frame rO Dr,
-    tasks := tasks_frame rK (cS 5 (by decide) (by decide) (by decide) (by decide)) (fun j a b => cLo j a (by have := rK.2.1; omega)) et hn7 es
-      (fun j a b => cLo j (by omega) b) har }
+  refine R.frame eK Dr
+    (nx := .inr ?_) (binds := .inr ?_) (defs := .inr ?_)
   · -- h[11]
     rw [e11, r11]
     cases n1 with
@@ -322,15 +324,17 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
       exact U _ (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega)
         (Or.inl (by rw [c]; omega))
     have e27n : (bget G 27).toNat = (bget g 27).toNat + 1 := by rw [e27, tn_add _ _ (by simp; omega)]; rfl
-    refine ⟨by rw [cS 12 (by decide) (by decide) (by decide) (by decide)]; exact d12, dl, by rw [e27n]; omega, fun j hj => ?_, ?_,
-      fun j h1 h2 k hk => by rw [cDef j h2 k hk (Or.inl (by omega))]; exact dzero j h1 h2 k hk,
-      fun i h1 h2 => by
+    refine {
+      nDefs := by rw [cS 12 (by decide) (by decide) (by decide) (by decide)]; exact d12, defsLe := dl, pfreeLe := by rw [e27n]; omega,
+      row := fun j hj => ?_, curRow := ?_,
+      zeroAbove := fun j h1 h2 k hk => by rw [cDef j h2 k hk (Or.inl (by omega))]; exact dzero j h1 h2 k hk,
+      pfreeZero := fun i h1 h2 => by
         rw [e27n] at h1
         have c := parCell0 i h2
         rw [U _ (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega)
           (Or.inl (by rw [c]; omega))]
         exact dz0 i (by omega) h2,
-      ⟨by rw [cS 26 (by decide) (by decide) (by decide) (by decide)]; exact ds26,
+      shRows := ⟨by rw [cS 26 (by decide) (by decide) (by decide) (by decide)]; exact ds26,
       fun k h1 h2 => by
         rw [cS 26 (by decide) (by decide) (by decide) (by decide)] at h1
         have c := shRow0 k h2
@@ -342,14 +346,14 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
           fun q hq => cSh _ (by rw [shRowK k (by omega) q hq]; omega) (by rw [shRowK k (by omega) q hq]; omega)
         have cq0 := cq 0 (by decide); simp only [UInt64.add_zero] at cq0
         exact ⟨l, r, by rw [cq0]; exact sa.frame es, by rw [cq 1 (by decide)]; exact sb.frame es, by rw [cq 2 (by decide)]; exact sw⟩⟩,
-      by
+      hashRows := by
         simp only [ite_true]
-        have rn : ∀ s : St, s.defs = st.defs → s.cur.name = st.cur.name → (rows s).map DefR.name = (rows st).map DefR.name :=
-          fun s a b => rows_names a b
-        rw [rn _ (by rfl) (by rfl)]
+        have rn : ∀ (c : DefR), c.name = st.cur.name → (st.defs ++ [c]).map DefR.name = (rows st).map DefR.name :=
+          fun c e => by simp [rows, e]
+        rw [rn _ (by rfl)]
         exact hashRep_frame (by simp [rows]; omega) dH (fun j a _ => cHi j a) (fun i hi => by
           have c := cDef i hi 7 (by decide) (Or.inr ⟨by decide, by decide⟩)
-          simpa using c)⟩
+          simpa using c) }
     · have hb := (drows j hj).2
       refine ⟨row_frame' (drows j hj).1 (fun k hk => cDef j (by omega) k hk (Or.inl (by omega)))
         (fun i hi' => cPar _ i (by omega) (by omega)) et hn7 es, ?_⟩
@@ -358,8 +362,10 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
       have c := fun k hk hne => cDef st.defs.length dl' k hk (Or.inr hne)
       have c0 := c 0 (by decide) (by decide); simp only [UInt64.add_zero] at c0
       have c5 := c 5 (by decide) (by decide)
-      refine ⟨⟨⟨by rw [c0]; exact nameAt_frame et (by omega) k0, by rw [c 1 (by decide) (by decide)]; exact k1, ?_,
-        by rw [c 3 (by decide) (by decide)]; exact k3.frame es, by rw [c 4 (by decide) (by decide)]; exact k4, ?_, ?_, ?_⟩, ?_⟩, dl'⟩
+      refine ⟨⟨{
+        name := by rw [c0]; exact nameAt_frame et (by omega) k0, npw := by rw [c 1 (by decide) (by decide)]; exact k1, nni := ?_,
+        res := by rw [c 3 (by decide) (by decide)]; exact k3.frame es, loop := by rw [c 4 (by decide) (by decide)]; exact k4,
+        nparams := ?_, pfit := ?_, params := ?_ }, ?_⟩, dl'⟩
       · rw [ec2]
         cases n1 with
         | true => simpa [b01] using k2
@@ -449,13 +455,13 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hty
   have sc := R1.ty w hw
   have rD : DefsRep g st true := hD ▸ R1.defs
-  have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
+  have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.nDefs]; simp
   have dead : ∀ X : Buf, X.length = g.length → bget X 0 ≠ 0 → X ≠ bset g 0 0 := fun X _ hx e => hx (by rw [e]; exact stat0 _ (by omega))
   by_cases c4 : bget g 25 = 4
   · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, c4, ite_true]; exact stat0 _ (by omega)
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
   · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, c4, k0, k1, cg, ite_true]; exact stat0 _ (by omega)
-  have dlt : st.defs.length < 512 := by have := rD.2.2.2.2.1; simp only [ite_true] at this; exact this.2
+  have dlt : st.defs.length < 512 := by have := rD.curRow; simp only [ite_true] at this; exact this.2
   by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d7 + 8192) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d7 + 8192) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)
   · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq c4 sc.bound cg hcp) hs
   rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq c4 sc.bound cg hcp] at hs ⊢

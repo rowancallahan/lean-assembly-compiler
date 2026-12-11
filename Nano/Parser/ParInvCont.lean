@@ -101,7 +101,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     fld h2 (bget h 9 + 1) 5 = bget h (d3 + bget h 8 - k.toUInt64) := by
   intro loc nd h1 h2 Hf
   obtain ⟨I, hI⟩ := hA.exI
-  have hI9 : (bget h 9).toNat = arena.length := hI.1
+  have hI9 : (bget h 9).toNat = arena.length := hI.nArena
   have g1 := (v5_guards h 2 0 1 4 0 0 (by omega) hs1).1
   have hz0 : arena.length < 16384 := by
     have := UInt64.lt_iff_toNat_lt.mp g1; rw [hI9] at this; simpa [d13] using this
@@ -111,7 +111,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
       (by intro _ _; exact ⟨by decide, by decide⟩)
   have A1' : ArenaRepI h1 (arena ++ [loc]) (loc :: vals) I1 := A1
   have L1' : h1.length = h.length := L1
-  have A1_9' : (bget h1 9).toNat = arena.length + 1 := by have := A1'.1; simpa using this
+  have A1_9' : (bget h1 9).toNat = arena.length + 1 := by have := A1'.nArena; simpa using this
   have g2 := (v5_guards h1 8 f.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64 (by omega) hs2).1
   have hz : arena.length + 2 ≤ 16384 := by
     have := UInt64.lt_iff_toNat_lt.mp g2; rw [A1_9'] at this; simp [d13] at this; omega
@@ -136,10 +136,10 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     intro i hi; have e := El2 i hi; rw [hl1] at e; exact e
   have Eop2' : opAt h2 (vals.length - k) = bget h1 9 := by have e := Eop2; rw [hl1] at e; exact e
   have K2' : ∀ q, q < vals.length - k → opAt h2 q = opAt h1 q := fun q hq => K2 q (by simp; omega)
-  have hI9 : (bget h 9).toNat = arena.length := hI.1
-  have hI8 : (bget h 8).toNat = vals.length := hI.2.2.1
+  have hI9 : (bget h 9).toNat = arena.length := hI.nArena
+  have hI8 : (bget h 8).toNat = vals.length := hI.nVals
   have hz1 : arena.length + 1 < 16384 := by omega
-  have A1_9 : (bget h1 9).toNat = arena.length + 1 := by have := A1'.1; simpa using this
+  have A1_9 : (bget h1 9).toNat = arena.length + 1 := by have := A1'.nArena; simpa using this
   have ez9 : bget h1 9 = bget h 9 + 1 := by
     apply UInt64.toNat_inj.mp; rw [A1_9, UInt64.toNat_add, hI9]; simp; omega
   have zt : (bget h 9 + 1).toNat = arena.length + 1 := by rw [← ez9]; exact A1_9
@@ -167,15 +167,15 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     rw [drop_bset0 _ _ _ (by rw [e2]; omega), drop_bset0 _ _ _ (by rw [e1]; omega), d2', d1']
   let nd0 : RN := RN.mk 8 f (k + 1) sh false (((loc :: vals).take (k + 1)).reverse)
   have A2h : ArenaRepI h2 ((arena ++ [loc]) ++ [nd0]) (nd0 :: (loc :: vals).drop (k + 1)) I2 := A2
-  obtain ⟨a29, a2al, a28, a2vl, a2I, a2R, a2D, a2X⟩ := A2h
+  have a29 := A2h.nArena; have a2al := A2h.arenaLe; have a28 := A2h.nVals; have a2vl := A2h.valsLe; have a2I := A2h.recs; have a2R := A2h.ops; have a2D := A2h.opsInj; have a2X := A2h.opsSep
   have I2old' : ∀ u, u < arena.length + 1 → I2 u = I1 u := fun u hu => I2old u (by simpa using hu)
   have I2new' : I2 (arena.length + 1) = bget h1 9 :: ((List.range (k + 1)).map fun i =>
       I1 (opAt h1 (vals.length - k + i)).toNat).flatten := by
     have := I2new
     simpa [hl1] using this
-  have hIR := hI.2.2.2.2.2.1
-  have hIa := hI.2.2.2.2.1
-  have hIX := hI.2.2.2.2.2.2.2
+  have hIR := hI.ops
+  have hIa := hI.recs
+  have hIX := hI.opsSep
   have rootAt : ∀ i (hi : i < k), ∃ hr : (opAt h (vals.length - k + i)).toNat < arena.length,
       arena[(opAt h (vals.length - k + i)).toNat]'hr = vals[k - 1 - i]'(by omega) ∧
       ∀ u, u < arena.length → opAt h (vals.length - k + i) ∈ I u → (opAt h (vals.length - k + i)).toNat = u := by
@@ -344,7 +344,9 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
   have hlen2 : (nd0 :: (loc :: vals).drop (k + 1)).length = vals.length - k + 1 := by simp
   have lenE : (nd :: (loc :: vals).drop (k + 1)).length = (nd0 :: (loc :: vals).drop (k + 1)).length := rfl
   have A3 : ArenaRepI Hf ((arena ++ [loc]) ++ [nd]) (nd :: (loc :: vals).drop (k + 1)) I3 := by
-    refine ⟨by rw [c9, a29]; simp, by simp; omega, by rw [c8]; exact a28, a2vl, hI3, ?_, ?_, ?_⟩
+    refine {
+      nArena := by rw [c9, a29]; simp, arenaLe := by simp; omega, nVals := by rw [c8]; exact a28, valsLe := a2vl, recs := hI3,
+      ops := ?_, opsInj := ?_, opsSep := ?_ }
     · intro k' hk'
       obtain ⟨hr, ea, hu⟩ := a2R k' hk'
       dsimp only at hr ea hu ⊢

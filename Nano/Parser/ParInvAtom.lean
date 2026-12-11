@@ -8,7 +8,7 @@ open C BufL ParSpec ParRun
 theorem tok_num {h ts : Buf} {p : UInt64} {toks : List Tok} (r : TokAt h p toks) (hT : TokensAt h ts) (hc : bget h (d11 + p) = 5) :
     ∃ v rest, toks = .num v :: rest := by
   cases r with
-  | nil e => exfalso; rw [e, hT.2.2.2, hT.2.1] at hc; exact absurd hc (by decide)
+  | nil e => exfalso; rw [e, hT.count, hT.sent0] at hc; exact absurd hc (by decide)
   | kw t _ b t5 _ _ _ => rw [b] at hc; exact absurd hc t5
   | num _ _ _ => exact ⟨_, _, rfl⟩
   | id _ a _ => rw [a.1] at hc; exact absurd hc (by decide)
@@ -59,7 +59,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
   have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
-  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
+  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.count]; simp; omega
   have p3 := r3.le
   have hl31 : 31 < g.length := by omega
   by_cases c6 : bget g (d11 + bget g 3) = 6

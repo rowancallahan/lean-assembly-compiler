@@ -264,7 +264,7 @@ theorem lastRow_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {f : UInt64} {k
   obtain ⟨us, hl, hlk, _, hr⟩ := kidsR_links k
   have hr' : ∀ i (hi : i < ks.length), ∃ ids', RNRep h (us.getD i 0) (ks[i]'hi) ids' :=
     fun i hi => by obtain ⟨ids', r', _⟩ := hr i hi; exact ⟨ids', r'⟩
-  obtain ⟨e12, hlt, _, hrows, _⟩ := hD
+  have e12 := hD.nDefs; have hlt := hD.defsLe; have hrows := hD.row
   have k0' : k0 = 0 := rfl
   by_cases hz : bget h 12 = 0
   · simp [hz, k0'] at hc
@@ -278,7 +278,7 @@ theorem lastRow_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {f : UInt64} {k
       rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]
       simp [Nat.toUInt64, e12]; omega
     rw [hj] at hc
-    obtain ⟨⟨_, _, _, _, _, h6', hs5, hcodes⟩, _⟩ := hrows (st.defs.length - 1) (by omega)
+    have h6' := ((hrows (st.defs.length - 1) (by omega)).1).nparams; have hs5 := ((hrows (st.defs.length - 1) (by omega)).1).pfit; have hcodes := ((hrows (st.defs.length - 1) (by omega)).1).params
     rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem (by omega)]
     simp only [Bool.and_eq_true, decide_eq_true_eq]
     generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at h6' hs5 hcodes
@@ -320,7 +320,7 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
   obtain ⟨us, hl, hlk, _, hr⟩ := kidsR_links k
   have hr' : ∀ i (hi : i < ks.length), ∃ ids', RNRep h (us.getD i 0) (ks[i]'hi) ids' :=
     fun i hi => by obtain ⟨ids', r', _⟩ := hr i hi; exact ⟨ids', r'⟩
-  obtain ⟨e12, hlt, _, hrows, _⟩ := hD
+  have e12 := hD.nDefs; have hlt := hD.defsLe; have hrows := hD.row
   have k0' : k0 = 0 := rfl
   have k1' : k1 = 1 := rfl
   unfold r2C at hc
@@ -330,7 +330,7 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
     simp only [show ((8 : Nat).toUInt64 == 8) = true from rfl, ite_true] at hc
     simp only [ite_true]
     have haD := hcall rfl
-    obtain ⟨⟨_, _, _, _, _, h6, hs5, hcodes⟩, _⟩ := hrows a haD
+    have h6 := ((hrows a haD).1).nparams; have hs5 := ((hrows a haD).1).pfit; have hcodes := ((hrows a haD).1).params
     rw [List.getElem?_eq_getElem haD]
     simp only [Bool.and_eq_true, decide_eq_true_eq]
     generalize hd : st.defs[a]'haD = d at h6 hs5 hcodes
@@ -365,7 +365,7 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
           rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]
           simp [Nat.toUInt64, e12]; omega
         rw [hj] at hc
-        obtain ⟨⟨_, _, _, _, _, h6', hs5, hcodes⟩, _⟩ := hrows (st.defs.length - 1) (by omega)
+        have h6' := ((hrows (st.defs.length - 1) (by omega)).1).nparams; have hs5 := ((hrows (st.defs.length - 1) (by omega)).1).pfit; have hcodes := ((hrows (st.defs.length - 1) (by omega)).1).params
         rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem (by omega)]
         simp only [Bool.and_eq_true, decide_eq_true_eq]
         generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at h6' hs5 hcodes
@@ -485,7 +485,8 @@ theorem callInv_defs_strict {toks : List Tok} {st : St} (h : Star ([.defs], init
 /-- **task 60's validation**: on a heap representing the arena and the def rows, `v209 = 1` gives B's check on every arena node -/
 theorem v209_nodeOK (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} (hA : ArenaRep h st.arena st.vals) (hD : DefsRep h st bb)
     (hI : ArenaInv st) (hC : ∀ m ∈ st.arena, m.tag = 8 → m.a < st.defs.length) (hv : v209 16777216 h 0 = 1) : st.arena.all (nodeOK st.defs) = true := by
-  obtain ⟨h9, hle, _, _, I, hrep, _⟩ := hA
+  obtain ⟨I, rI⟩ := hA.exI
+  have h9 := rI.nArena; have hle := rI.arenaLe; have hrep := rI.recs
   have hall := (v209_eq h (bget h 9).toNat 16777216 0 (by simp) (by simp) (by omega)).1.mp hv
   rw [List.all_eq_true]
   intro m hm

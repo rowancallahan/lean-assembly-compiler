@@ -62,25 +62,13 @@ theorem h_tyCross {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ty
 theorem rep_ty {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (w : UInt64) (s : Sh) (hw : ShapeCode h w s) :
     Rep (bset h 25 w) ts { st with ty := some s } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
-  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
-  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   have u25 : (25 : UInt64).toNat = 25 := rfl
   have e : ∀ i : UInt64, i.toNat ≠ 25 → bget (bset h 25 w) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u25]; omega)
-  have et : TokAgree h (bset h 25 w) := ⟨e 7 (by decide), fun i hi => e i (by omega)⟩
   have es : ShTabAgree h (bset h 25 w) := fun i a _ => e i (by omega)
-  exact {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [e 0 (by decide)]; exact r0,
-    toks := by rw [e 3 (by decide)]; exact tokAt_frame et hn r3, nx := by rw [e 11 (by decide)]; exact r11,
-    binds := binds_frame rB (e 4 (by decide)) (fun i a _ => e i (by omega)) et hn es,
-    defs := defs_frame rD (e 12 (by decide)) (e 27 (by decide)) (e 26 (by decide)) (fun i a _ => e i (by omega)) et hn es,
-    arena := arena_frame rA (e 8 (by decide)) (e 9 (by decide)) (fun i a _ => e i (by omega)) es,
-    ty := fun s' hs' => by
+  exact r.frame (K := fun i => i.toNat ≠ 25) e (drop_bset0 _ _ _ (by decide))
+    (ty := .inr (fun s' hs' => by
       cases hs'
-      rw [bget_bset_eq _ _ _ _ rfl (by rw [u25]; omega)]; exact hw.frame es,
-    stash := fun x hx => by rw [e 29 (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    arm := by rw [e 30 (by decide)]; exact r30, sslot := by rw [e 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks := tasks_frame rK (e 5 (by decide)) (fun i _ _ => e i (by omega)) et hn es (fun i a _ => e i (by omega)) har }
+      rw [bget_bset_eq _ _ _ _ rfl (by rw [u25]; omega)]; exact hw.frame es))
 
 /-- a leaf type: scratch write, cursor move, type cell, then task 62 -/
 theorem ty_leaf {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs) (w : UInt64) (s : Sh) (hw : ShapeCode g w s)
