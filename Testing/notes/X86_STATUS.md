@@ -50,6 +50,9 @@ shift-subtract loop, result via xmm1); /0 = all ones, %0 = dividend (RISC-V).
 * Joint + Nano cold for the x86 lakefile: ≈ 25 min (once; same modules as Main's lakefile).
 * `build JointCloseX86` on top: ≈ 4 s. `leanchecker --fresh JointCloseX86`: 12m21s wall (11m40s user).
 
+Since X86_BLT.md (2026-12-11) the translator also accepts J's signed branch `blt` (kind 15: `cmp; jl`); `condX 12` in
+`X86Sem.br` / `br0`. The line counts and times in this file are from before that change.
+
 ## M3: native x86-64 self-host — DONE (testing side; not a theorem)
 
 `Testing/nano/v2self/native_x86/test_jx86.sh` (main_checks step `x86`, X86=1): translator examples and edge cases run

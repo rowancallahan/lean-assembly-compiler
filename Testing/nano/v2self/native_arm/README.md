@@ -15,7 +15,7 @@ proof file are unchanged. The proof plan is `Testing/notes/archive/NATIVE_ARM_PR
 | `diff_run.sh` | one program, one input: RISC-V (B2) vs native A64, status + output bytes |
 | `fuzz_native.py` | differential fuzzer, families `FAM=gen` (nanogen + mutation + mutated examples / C's source), `arith` (UInt64 expressions + Python model), `calls` (helper DAGs, recursion), `big` (big buffers, inputs to 64 KB) |
 | `dyn_count.sh` | dynamic instruction count of generated code under QEMU (exec log, one instruction per TB) |
-| `edge_blt/` | signed compare programs (Gen's `blt`), run by `test_jarm.sh` only: the x86 translator, whose test also runs `edge/`, rejects `blt` |
+| `edge_blt/` | signed compare programs (Gen's `blt`), run by `test_jarm.sh` and by `native_x86/test_jx86.sh` |
 | `edge/` | targeted programs: large constants (movz/movn/movk paths), frames past the ldur range, OOM (−1), capacity (−2) |
 
 ## How it fits

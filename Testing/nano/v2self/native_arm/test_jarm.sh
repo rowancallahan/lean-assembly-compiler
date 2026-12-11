@@ -1,7 +1,7 @@
 #!/bin/sh
 # test_jarm.sh [WORKDIR]: build the J -> ARM translator (Nano/Codegen/JArm.lean) with B2 and check it (UNPROVEN glue):
 #  1. examples + edge + edge_blt: translated code runs like B2's RISC-V code and GenArm's (GA_arm.bin), 5 inputs each
-#     (edge_blt: the signed compare, Gen's `blt`; not in edge/, which test_jx86.sh also runs: the x86 translator rejects `blt`)
+#     (edge_blt: the signed compare, Gen's `blt`; test_jx86.sh runs edge/ and edge_blt/ too)
 #  2. translator fixpoint: jarm_arm = jarm_rv(jarm_rv) reproduces itself
 #  3. C with the translator back end (self_N): N_rv (B2-built) -> N_arm -> N_arm (fixpoint), = jarm(B2(self_N))
 #  4. B2 translated compiles C's source to B2.bin exactly

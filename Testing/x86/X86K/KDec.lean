@@ -95,10 +95,10 @@ theorem dec_movI (p x d : Nat) (hp : (p = 199 ∧ x = 0) ∨ (p = 129 ∧ x = 7)
        else .cmp (.reg (x86R64 d)) (.imm (.int64 (imm32B vl)))) 7) := by
   rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases16 hd <;> rfl
 
-theorem dec_jcc (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (vl : UInt64) (pc : Int64) (rest : List UInt8) :
+theorem dec_jcc (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12) (vl : UInt64) (pc : Int64) (rest : List UInt8) :
     x86Decode pc (bs (C.e114 [] c.toUInt64 vl) ++ rest) =
       some ⟨.regular .W64 .W64 (.jcc (x86Cond c) "t"), 6, pc + 6 + imm32B vl⟩ := by
-  rcases hc with rfl | rfl | rfl | rfl <;> rfl
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
 
 theorem dec_jmp (vl : UInt64) (pc : Int64) (rest : List UInt8) :
     x86Decode pc (bs (C.e103 (bpush [] 233) vl) ++ rest) = some (dW (.jmp (.rel (.int64 (imm32B vl)))) 5) := rfl

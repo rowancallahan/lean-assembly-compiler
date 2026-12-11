@@ -81,26 +81,45 @@ theorem cf_sub (x y : UInt64) : (BitVec.unsigned (x.toBitVec - y.toBitVec) != x.
   simp only [cmpFlags, StatusFlags.from_result] at this
   simpa using this
 
+/-- `jl` after `cmp x, y` (SF ≠ OF) is J's `blt`: the unsigned `<` of the operands biased by 2^63 -/
+theorem lt_sub (x y : UInt64) :
+    ((x.toBitVec - y.toBitVec).msb != (BitVec.signed (x.toBitVec - y.toBitVec) != x.toBitVec.signed - y.toBitVec.signed)) =
+      decide ((x + 9223372036854775808).toNat < (y + 9223372036854775808).toNat) := by
+  have hx := x.toNat_lt; have hy := y.toNat_lt
+  have bne_dec : ∀ (i j : Int), (i != j) = decide (i ≠ j) := fun i j => by by_cases h : i = j <;> simp [h]
+  simp only [BitVec.signed, bne_dec]
+  rw [BitVec.msb_eq_decide, BitVec.toInt_eq_toNat_cond, BitVec.toInt_eq_toNat_cond, BitVec.toInt_eq_toNat_cond]
+  simp only [BitVec.toNat_sub, UInt64.toNat_toBitVec, UInt64.toNat_add, UInt64.toNat_ofNat]
+  rw [Bool.eq_iff_iff]
+  simp only [bne_iff_ne, ne_eq, decide_eq_decide, decide_eq_true_eq]
+  generalize x.toNat = a at *; generalize y.toNat = b at *
+  omega
+
 theorem i_cmp (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16)
     (hf : FetchIs s (bs (C.e106 [] 57 b.toUInt64 d.toUInt64))) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 3 ∧ (∀ k < 16, rg s'.core.data k = rg s.core.data k) ∧
       s'.core.data.status.cf = decide ((rg s.core.data d).toNat < (rg s.core.data b).toNat) ∧
-      s'.core.data.status.zf = (rg s.core.data d == rg s.core.data b) := by
+      s'.core.data.status.zf = (rg s.core.data d == rg s.core.data b) ∧
+      (s'.core.data.status.sf != s'.core.data.status.of) =
+        decide ((rg s.core.data d + 9223372036854775808).toNat < (rg s.core.data b + 9223372036854775808).toNat) := by
   obtain ⟨rest, hf⟩ := hf
   apply Exists.intro
   refine ⟨?_, ?_⟩
   · rw [step_of (by rw [hf]; exact dec_rr 57 b d (by decide) hb hd _ _)]
     kexec
     rfl
-  refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k _ => rfl, ?_, ?_⟩
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k _ => rfl, ?_, ?_, ?_⟩
   · simp only [StatusFlags.from_result, rg_ofBitVec, cf_sub]
   · simp only [StatusFlags.from_result, rg_ofBitVec, BitVec.zero]
     exact sub_beq _ _
+  · simp only [StatusFlags.from_result, rg_ofBitVec, lt_sub]
 
 theorem i_cmpI (s : X86KState) (d : Nat) (vl : UInt64) (hd : d < 16) (hf : FetchIs s (bs (C.e112 [] 129 7 d.toUInt64 vl))) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 7 ∧ (∀ k < 16, rg s'.core.data k = rg s.core.data k) ∧
       s'.core.data.status.cf = decide ((rg s.core.data d).toNat < (sx vl).toNat) ∧
-      s'.core.data.status.zf = (rg s.core.data d == sx vl) := by
+      s'.core.data.status.zf = (rg s.core.data d == sx vl) ∧
+      (s'.core.data.status.sf != s'.core.data.status.of) =
+        decide ((rg s.core.data d + 9223372036854775808).toNat < (sx vl + 9223372036854775808).toNat) := by
   obtain ⟨rest, hf⟩ := hf
   have hb : (imm32B vl).toBitVec = (sx vl).toBitVec := by rw [← imm32B_sx]
   apply Exists.intro
@@ -108,10 +127,11 @@ theorem i_cmpI (s : X86KState) (d : Nat) (vl : UInt64) (hd : d < 16) (hf : Fetch
   · rw [step_of (by rw [hf]; exact dec_movI 129 7 d (Or.inr ⟨rfl, rfl⟩) hd vl _ _)]
     kexec
     rfl
-  refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k _ => rfl, ?_, ?_⟩
+  refine ⟨⟨rfl, rfl, rfl, rfl⟩, fun k _ => rfl, ?_, ?_, ?_⟩
   · simp only [StatusFlags.from_result, rg_ofBitVec, hb, cf_sub]
   · simp only [StatusFlags.from_result, rg_ofBitVec, hb, BitVec.zero]
     exact sub_beq _ _
+  · simp only [StatusFlags.from_result, rg_ofBitVec, hb, lt_sub]
 
 theorem i_imul (s : X86KState) (d b : Nat) (hd : d < 16) (hb : b < 16) (hf : FetchIs s (bs (C.e130 [] d.toUInt64 b.toUInt64))) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 4 ∧
@@ -237,7 +257,7 @@ theorem i_shI (s : X86KState) (x d k0 : Nat) (hx : x = 4 ∨ x = 5) (hd : d < 16
 
 /-! ## jumps -/
 
-theorem i_jcc (s : X86KState) (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) (vl : UInt64)
+theorem i_jcc (s : X86KState) (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12) (vl : UInt64)
     (hf : FetchIs s (bs (C.e114 [] c.toUInt64 vl))) :
     ∃ s', x86K.step s = some s' ∧ s'.code = s.code ∧ s'.core.data = s.core.data ∧
       s'.core.pc = (if (x86Cond c).interp s.core.data.status then s.core.pc + 6 + imm32B vl else s.core.pc + 6) := by

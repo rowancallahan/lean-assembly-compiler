@@ -42,10 +42,12 @@ def storeX (o : Proven.Top.MachineState) (n a w : Nat) (vl : UInt64) : Proven.To
 def opX (p : Nat) (a b : UInt64) : UInt64 :=
   if p = 1 then a + b else if p = 9 then a ||| b else if p = 33 then a &&& b else if p = 41 then a - b else a ^^^ b
 
-/-- the jcc conditions the translator uses, after `cmp a, b`: b (2), ae (3), e (4), ne (5) -/
+/-- the jcc conditions the translator uses, after `cmp a, b`: b (2), ae (3), e (4), ne (5), and l (12; signed `<`,
+stated as J's `blt` states it: the unsigned `<` of the operands biased by 2^63) -/
 def condX (c : Nat) (a b : UInt64) : Bool :=
   if c = 2 then decide (a.toNat < b.toNat) else if c = 3 then decide (b.toNat ≤ a.toNat)
-  else if c = 4 then a == b else a != b
+  else if c = 4 then a == b else if c = 5 then a != b
+  else decide ((a + 9223372036854775808).toNat < (b + 9223372036854775808).toNat)
 
 /-- the D1 block's value: `divu` (q = 1; /0 = all ones) or `remu` (q = 0; %0 = a) -/
 def divX (q : Nat) (a b : UInt64) : UInt64 := if q = 1 then (if b = 0 then 0 - 1 else a / b) else a % b
@@ -123,12 +125,12 @@ structure X86Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
       (if x = 4 then (M.observe s).register b <<< (if d = 1 then (M.observe s).register b else (M.observe s).register 1)
        else (M.observe s).register b >>> (if d = 1 then (M.observe s).register b else (M.observe s).register 1)))
   /-- `cmp r64(a), r64(b); jcc rel32` -/
-  br : ∀ (s : M.State) (c a b : Nat) (f : UInt64), a < 16 → b < 16 → (c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) →
+  br : ∀ (s : M.State) (c a b : Nat) (f : UInt64), a < 16 → b < 16 → (c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12) →
     BlockAt M X s (bs (C.e114 (C.e106 [] 57 b.toUInt64 a.toUInt64) c.toUInt64 f)) →
     GoesK M X W s (jumpTo (M.observe s) (if condX c ((M.observe s).register a) ((M.observe s).register b)
       then (M.observe s).programCounter + 9 + sx f else (M.observe s).programCounter + 9))
   /-- `cmp r64(a), 0; jcc rel32` -/
-  br0 : ∀ (s : M.State) (c a : Nat) (f : UInt64), a < 16 → (c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) →
+  br0 : ∀ (s : M.State) (c a : Nat) (f : UInt64), a < 16 → (c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12) →
     BlockAt M X s (bs (C.e114 (C.e112 [] 129 7 a.toUInt64 0) c.toUInt64 f)) →
     GoesK M X W s (jumpTo (M.observe s) (if condX c ((M.observe s).register a) 0
       then (M.observe s).programCounter + 13 + sx f else (M.observe s).programCounter + 13))

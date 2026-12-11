@@ -7,6 +7,7 @@ offsets = prefix sums of the lengths.
   15 r10, 28 r11, 29 r12, 30 r13, 31 r14; anything else 16 (rejected);
 * pass 1 `e122`: the offset table z (z[i] = byte offset of J pc i, i = 0..n), rejecting invalid instructions
   (`e120` = 0) and jump targets outside [0, n]; pass 2 `e123`: the bytes (`e121`).
+* branches (kinds 9..12 and 15 = `blt`, signed): `cmp; jcc rel32` (`e128`: je, jne, jb, jae, jl);
 * divu / remu: the D1 block `e117` (shift-subtract on fixed registers, operands and spills in xmm1..xmm7).
 Lines are nano (B2 compiles them) and valid Lean. -/
 import Nano.Codegen.JArm
@@ -118,14 +119,16 @@ def e140 (n i k g b x p : UInt64) : UInt64 :=
        else if p == 9 then 150 else if p == 10 then 150 else 0)
      else 0)
   else if 8 < k then
-    (if k < 13 then
-      (if e102 g == 1 then (if b == 0 then e127 n i x * 13 else e102 b * e127 n i x * 9) else 0)
-     else if k == 13 then
+    (if k == 13 then
       (if g == 0 then e127 n i x * 5 else e102 g * e127 n i x * 12)
-     else if k == 14 then e102 b * 3 else 0)
+     else if k == 14 then e102 b * 3
+     else if k < 16 then
+      (if e102 g == 1 then (if b == 0 then e127 n i x * 13 else e102 b * e127 n i x * 9) else 0)
+     else 0)
   else 0
-/-- the jcc condition of J branch kind k (beq je 4, bne jne 5, bltu jb 2, bgeu jae 3) -/
-def e128 (k : UInt64) : UInt64 := if k == 9 then 4 else if k == 10 then 5 else if k == 11 then 2 else 3
+/-- the jcc condition of J branch kind k (beq je 4, bne jne 5, bltu jb 2, bgeu jae 3, blt jl 12) -/
+def e128 (k : UInt64) : UInt64 :=
+  if k == 9 then 4 else if k == 10 then 5 else if k == 11 then 2 else if k == 12 then 3 else 12
 /-- the offset of J pc t (z: the offset table) -/
 def e129 (z : Buf) (t : UInt64) : UInt64 := bget z t
 /-- the bytes of the block of J instruction (kind k, fields g b x, ALU op p) at i (z: the offset table) -/
@@ -153,13 +156,12 @@ def e141 (z o : Buf) (i k g b x p : UInt64) : Buf :=
      else if p == 6 then e111 (e106 o 137 t2 t1) 211 4 t1
      else if p == 7 then e111 (e106 o 137 t2 t1) 211 5 t1
      else e117 o (if p == 9 then 1 else 0) t1 t2 t3)
-  else if k < 13 then
-    (if b == 0 then e114 (e112 o 129 7 t1 0) (e128 k) (e129 z (i + x) - (h + 13))
-     else e114 (e106 o 57 t2 t1) (e128 k) (e129 z (i + x) - (h + 9)))
   else if k == 13 then
     (if g == 0 then e103 (bpush o 233) (e129 z (i + x) - (h + 5))
      else e135 o t1 (e129 z (i + x) - (h + 12)))
-  else e116 o t2
+  else if k == 14 then e116 o t2
+  else if b == 0 then e114 (e112 o 129 7 t1 0) (e128 k) (e129 z (i + x) - (h + 13))
+  else e114 (e106 o 57 t2 t1) (e128 k) (e129 z (i + x) - (h + 9))
 
 /-- **the length of the block of the J instruction at i (0: rejected)**, through the accessor layer -/
 def e120 (c : Buf) (n i : UInt64) : UInt64 := e140 n i (e20 c n i) (e21 c i) (e22 c i) (e23 c i) (e24 c i)
