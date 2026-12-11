@@ -30,7 +30,7 @@ theorem zpi_eq {Z : Buf} {p w : Nat} (hp : p < Z.length) (hZ : Z.length < 2 ^ 63
     rw [ArmRA.toU_toNat hw] at this
     exact absurd this (by simp)
   unfold zpi e59
-  rw [if_pos (by rw [bsize_tU]; exact (tU_lt (by omega) (by omega)).2 hp), hb, if_neg (by simpa using hne),
+  rw [if_pos (by rw [GenRef.bsize_u]; exact (tU_lt (by omega) (by omega)).2 hp), hb, if_neg (by simpa using hne),
     ← tU_succ hw]
   have e : w.toUInt64 + 1 - 1 = w.toUInt64 := by
     apply ArmRA.u64
@@ -49,7 +49,7 @@ theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 �
     simp only [e44]
     by_cases hm : m < L + 1
     · have hlt : bsize (List.replicate m (0 : UInt64)) < L.toUInt64 + 1 := by
-        rw [bsize_tU, List.length_replicate, tU_succ (by omega)]
+        rw [GenRef.bsize_u, List.length_replicate, tU_succ (by omega)]
         exact (tU_lt (by omega) (by omega)).2 hm
       rw [if_pos hlt]
       have : bpush (List.replicate m (0 : UInt64)) 0 = List.replicate (m + 1) 0 := by
@@ -59,7 +59,7 @@ theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 �
     · have : m = L + 1 := by omega
       subst this
       have hnl : ¬ bsize (List.replicate (L + 1) (0 : UInt64)) < L.toUInt64 + 1 := by
-        rw [bsize_tU, List.length_replicate, tU_succ (by omega)]
+        rw [GenRef.bsize_u, List.length_replicate, tU_succ (by omega)]
         exact fun h => absurd ((tU_lt (by omega) (by omega)).1 h) (by omega)
       rw [if_neg hnl]
 

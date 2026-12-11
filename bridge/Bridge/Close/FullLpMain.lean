@@ -36,5 +36,3 @@ theorem progCkE_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emi
   progCkE_of_suf h (sufOften_emitXs h)
 
 end Bridge.Close
-
-#print axioms Bridge.Close.progCkE_emitXs

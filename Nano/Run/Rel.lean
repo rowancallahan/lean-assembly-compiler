@@ -38,9 +38,6 @@ def relO (b : Bool) : Nat := if b then 4 else 0
 theorem relT_len (b : Bool) (h : Nat) (t : List J) : (relT b h t).length = t.length + relN b := by
   cases b <;> simp [relT, relN, pushA, push, restT] <;> omega
 
-theorem relP_of {pn : Nat} (as : List Nd) (h6 : pn ≠ 6) (h7 : pn ≠ 7) : relP pn as = false := by
-  unfold relP; split <;> simp [h6, h7]
-
 theorem relP_true {pn : Nat} {as : List Nd} (h : relP pn as = true) : pn = 6 ∨ pn = 7 := by
   unfold relP at h; split at h
   · cases h

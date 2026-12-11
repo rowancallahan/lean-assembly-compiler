@@ -22,12 +22,6 @@ def PArL : List Nd → Prop
   | c :: cs => PAr c ∧ PArL cs
 end
 
-theorem nd_ser_pos (n : Nd) : 1 ≤ n.ser.length := by cases n <;> simp [Nd.ser]
-
-theorem serL_len : ∀ cs : List Nd, cs.length ≤ (serL cs).length
-  | [] => by simp
-  | c :: cs => by have := nd_ser_pos c; have := serL_len cs; simp [serL]; omega
-
 theorem setK_length (Γ : List (Option Kd)) (s : Nat) (ks : List Kd) (h : s + ks.length ≤ Γ.length) :
     (setK Γ s ks).length = Γ.length := by
   simp [setK]; omega
@@ -58,11 +52,11 @@ theorem nb_ty (p : Nat) {D : List Sig} : ∀ {Γ S n ks}, TyN D Γ S n ks → Γ
       nb_ty p hb (by omega) hD hS (by omega) hp.2⟩
   | _, _, _, _, .pair (cs := cs) hl, hΓ, hD, _, hs, hp => by
     simp only [Nd.ser, List.length_cons] at hs; simp only [PAr] at hp
-    have := serL_len cs
+    have := OwnP.serL_len_ge cs
     exact ⟨by omega, nbl_ty p hl hΓ hD (by omega) hp⟩
   | _, _, _, _, .call (as := as) hl hi, hΓ, hD, _, hs, hp => by
     simp only [Nd.ser, List.length_cons] at hs; simp only [PAr] at hp
-    have := serL_len as
+    have := OwnP.serL_len_ge as
     have := (List.getElem?_eq_some_iff.1 hi).1
     exact ⟨by omega, by omega, nbl_ty p hl hΓ hD (by omega) hp⟩
   | _, _, _, _, .prim hl hk _, hΓ, hD, _, hs, hp => by

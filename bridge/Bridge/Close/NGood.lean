@@ -132,11 +132,6 @@ theorem GP_N (d : Name) (i : Nat) (Γ : List Sh) (x : X) : GP (N d i Γ x) := by
   case case9 => rename_i ih2 ih1; rw [GP_app]; exact ⟨ih2, ih1⟩
 
 
-/-- scope of the normal form, from the emitter's `XOK` -/
-theorem wfk_N {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {x : X} {s : Sh}
-    (h : Bridge.Gen.XshOk.XOK sig Γ x s) (d : Name) (i : Nat) : EngineLam.wfk Γ.length (N d i Γ x) = true :=
-  Bridge.Real.TySubst.sc_wfk (h.2.2 d i)
-
 
 /-! ### the aux equations -/
 

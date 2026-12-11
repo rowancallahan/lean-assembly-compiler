@@ -143,6 +143,4 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
   have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s
   exact loop_succ_selfOk_ren (renDom o) hD (hdf j di e1).1 (hdf j di e1).2 hne hnc e3 |>.elim fun zx ⟨sx, k, hv, hok⟩ => ⟨zx, sx, k, hv, hok⟩
 
-#print axioms Bridge.Close.nsc_of_clt
-#print axioms Bridge.Close.emitXs_loop_selfOk
 end Bridge.Close

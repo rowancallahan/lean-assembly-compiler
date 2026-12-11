@@ -35,8 +35,6 @@ theorem getD_set_ne (l : List UInt64) (i j : Nat) (v : UInt64) (h : i ≠ j) : (
 
 theorem bsize_gw (Cj : List J) : bsize (gw Cj) = Cj.length.toUInt64 := by simp [bsize, gw]
 
-theorem bsize_tU (o : Buf) : bsize o = o.length.toUInt64 := rfl
-
 theorem bset_tU (z : Buf) (q : Nat) (v : UInt64) (hq : q < 2 ^ 64) : bset z q.toUInt64 v = z.set q v := by
   unfold bset; rw [ArmRA.toU_toNat hq]
 
@@ -115,7 +113,7 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
             omega
           have hjp := T.j_pos
           have es := e46_s B S hJ hl k q z o hlt h0 h37
-          rw [h36, tU_add (by omega), h40 _ o, bsize_tU o, tU_succ (by omega), bset_tU z q _ (by omega)] at es
+          rw [h36, tU_add (by omega), h40 _ o, GenRef.bsize_u o, tU_succ (by omega), bset_tU z q _ (by omega)] at es
           rw [es] at h ⊢
           have hlen : (o ++ (T.a (zpi (z.set q (o.length + 1).toUInt64)) q o.length).map Nat.toUInt64).length
               = o.length + T.alen := by
@@ -146,9 +144,9 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
       · rw [if_pos hs] at h ⊢
         have hs' : o.length < 262144 := by
           have := UInt64.lt_iff_toNat_lt.1 hs
-          rw [bsize_tU, ArmRA.toU_toNat (by omega)] at this
+          rw [GenRef.bsize_u, ArmRA.toU_toNat (by omega)] at this
           exact this
-        rw [bsize_gw, bsize_tU o, tU_succ (by omega), bset_tU z _ _ (by omega)]
+        rw [bsize_gw, GenRef.bsize_u o, tU_succ (by omega), bset_tU z _ _ (by omega)]
         refine ⟨[], rfl, by rw [List.length_set]; exact hz, ?_, ?_, by simp only [ats, List.map_nil, alenL]; omega⟩
         · intro p w hm
           simp only [ats, List.map_nil, bnd, List.mem_singleton, Prod.mk.injEq] at hm

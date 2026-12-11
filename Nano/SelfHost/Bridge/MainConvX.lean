@@ -1053,46 +1053,6 @@ theorem texc_all (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       (fun _ _ _ h => by cases h with | prim tl hp hn => exact .prim tl hp hn) (fun _ _ _ => by simp only [stF])
 
 /- [MainConvX5] the cap half — the fuel loop. -/
-/-- a value-mode expression's kinded tail semantics is its value semantics, exiting -/
-theorem stF_none (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S = none →
-    ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H
-  | _, _, _, _, .const, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .loc _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .bin _ _ _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .pair _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .call _ _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .prim _ _ _, _, _, _, _ => by simp only [stF]
-  | _, _, _, _, .cont _, hS, _, _, _ => by cases hS
-  | _, _, _, _, .ite (c := c) (a := a) (b := b) (t := t) (e := e) _ _ _ tt te, hS, env, sp, H => by
-    cases hsig : sigS c a b with
-    | some q =>
-      obtain ⟨s, s'⟩ := q
-      simp only [stF, svF, ifTF, ifF, exitF, hsig]
-      cases h : pairF 1 (localF s 1) (localF s' 1) env sp H with
-      | error x => rfl
-      | ok r =>
-        simp only [Except.bind]
-        split
-        · split
-          · rw [stF_none K fsX tt hS env sp]; rfl
-          · rw [stF_none K fsX te hS env sp]; rfl
-        · rfl
-    | none =>
-      simp only [stF, svF, ifTF, ifF, exitF, hsig]
-      cases h : pairF 1 (svF K fsX a) (svF K fsX b) env sp H with
-      | error x => rfl
-      | ok r =>
-        simp only [Except.bind]
-        split
-        · split
-          · rw [stF_none K fsX tt hS env sp]; rfl
-          · rw [stF_none K fsX te hS env sp]; rfl
-        · rfl
-  | _, _, _, _, .letE (s := s) (w := w) (v := v) (b := b) _ _ _ _ tb, hS, env, sp, H => by
-    simp only [stF, svF, letTF, letF, exitF]
-    cases h : svF K fsX v env sp H with
-    | error x => rfl
-    | ok r => simp only [Except.bind]; rw [stF_none K fsX tb hS _ sp]; rfl
 
 theorem stF_eq (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (e : ParSpec.Nd) (env : Env) (sp : Nat)
     (H : Hp) : toO (stF K fsX e env sp H) = st K e env sp H :=
@@ -1125,7 +1085,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       hI.tb hr0 (val_cap hrun)
     obtain ⟨N0, hN0⟩ := E
     refine ⟨N0, fun sp a b => ?_⟩
-    unfold loopGoF; dsimp only; rw [if_pos hz, stF_none K fsX tz rfl]
+    unfold loopGoF; dsimp only; rw [if_pos hz, NanoMain.stF_none' K fsX tz rfl]
     simp only [exitF, hN0 sp a b]; rfl
   | succ N ih =>
     intro σ H env ew hI h0 he0 hrun

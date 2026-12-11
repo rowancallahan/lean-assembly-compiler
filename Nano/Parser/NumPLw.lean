@@ -1844,8 +1844,6 @@ theorem u33_succ (n : Nat) (x d b : Buf) (bt : UInt64) (p : Buf) (j e l : UInt64
        else (b, (0, (v, w1))))
     else (b, (1, (v, w))) := rfl
 
-theorem w2_or (p q : Bool) : w2 p ||| w2 q = w2 (p || q) := by cases p <;> cases q <;> rfl
-
 /-- what `u33` returns -/
 def U33Q (bs : List (Nat × List Bool)) (f : Nat) (ws : List Nat) (l : Bool) (ls : List (Nd × Nat))
     (R : Buf × (UInt64 × (Buf × Buf))) : Prop :=
@@ -1916,7 +1914,7 @@ theorem u33_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat}
       have hE : u (W.length + ((e, q) :: ls).length) = u ((W ++ [u q]).length + ls.length) := by
         simp; congr 1; omega
       have hP : W ++ ((e, q) :: ls).map (fun q => u q.2) = (W ++ [u q]) ++ ls.map (fun q => u q.2) := by simp
-      rw [hW, hE, w2_or]
+      rw [hW, hE, NumP.w2_or']
       have hrec := u33_ok hC hs hpl n ls (W ++ [u q]) (l || NumSpec.isL f ws (envOf bs) e) b1 v1 w3
         (fun q hq => hls q (by simp [hq])) hb1 hbl1 (by simp; omega) (by rw [← hP]; exact hWp) (by omega) (by omega)
       cases hsh : NumSpec.reach f e

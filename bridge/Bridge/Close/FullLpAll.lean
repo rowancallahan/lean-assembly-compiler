@@ -36,7 +36,7 @@ theorem lpParts_ctx {o : List (String × X × X)} {kf : Nat} {e : String × X ×
   obtain ⟨a, hN⟩ := lpPartsN_full hc
   obtain ⟨b, hS⟩ := lpPartsS_full hc
   obtain ⟨c, hH⟩ := lpPartsH_full hc
-  obtain ⟨d, hC⟩ := lpPartsC_full hc hself
+  obtain ⟨d, hC⟩ := Bridge.Close.lpPartsC_of_selfOk hc hself
   obtain ⟨f, hT'⟩ := hT
   obtain ⟨g, hA⟩ := lpPartsA_full hc ⟨f, hT'⟩ haux hz
   obtain ⟨i, hK⟩ := lpPartsK_full hc hkS hdBs (lpCtx_sA hc) (lpCtx_cl hc)

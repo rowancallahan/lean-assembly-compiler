@@ -1472,7 +1472,3 @@ theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {
   exact ⟨zx, sx, k, hv, selfOk_renX D _ (by simp [Okc, hdi]) sx 0 hok hsk⟩
 
 end Bridge.Close
-
-#print axioms Bridge.Close.emitXs_allC_nmOk
-#print axioms Bridge.Close.emitDef_loop_selfOk
-#print axioms Bridge.Close.loop_succ_selfOk_ren

@@ -110,7 +110,7 @@ theorem m_lit_loc {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   apply m_lit_read hH.hQ hI
   intro hsz y y1 y2 R hR hok
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
-  rw [u44_2 (tag_rd hH.hx hxl), tag1 hH.hx hxl (by simp [hdr])] at hR
+  rw [u44_2 (tag_rd hH.hx hxl), NumP.tag1_rd hH.hx hxl (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
   subst hR
   dsimp only
@@ -232,7 +232,7 @@ theorem m_lit_let {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   apply m_lit_read hH.hQ hI
   intro hsz y y1 y2 R hR hok
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
-  rw [u44_5 (tag_rd hH.hx hxl), tag1 hH.hx hxl (by simp [hdr])] at hR
+  rw [u44_5 (tag_rd hH.hx hxl), NumP.tag1_rd hH.hx hxl (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
   rw [show u c + 3 = u (c + 3) by rw [u3, uadd]] at hR
   subst hR
@@ -423,11 +423,11 @@ theorem m_cmp_succ {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   obtain ⟨ela, hb2, hbl2, hy7, hy8⟩ := hU1 hla
   have hU2 := u32_ok hK.lc (f := f) (by omega) ne hxe (by omega) hb2 hbl2 hI.sb (v := y7) (w := y8) (by omega) (by omega)
   rw [hU2e] at hU2; simp only at hU2
-  rw [if_neg (kne (by rw [ela]; exact w2_eq2 _))] at hR'
+  rw [if_neg (kne (by rw [ela]; exact NumP.w2_ne2 _))] at hR'
   by_cases hlb : lb = 2
   · subst hlb; rw [if_pos (keq (show ((2 : UInt64) == 2) = true from rfl))] at hR'; exact (rej _ _ _ _ _ _ hR').elim
   obtain ⟨elb, hb3, hbl3, hy9, hy10⟩ := hU2 hlb
-  rw [if_neg (kne (by rw [elb]; exact w2_eq2 _)), ela, elb, w2_and, w2_eq1] at hR'
+  rw [if_neg (kne (by rw [elb]; exact NumP.w2_ne2 _)), ela, elb, w2_and, w2_eq1] at hR'
   -- the spec
   rw [cmpG_succ] at hP
   have hsh : NumSpec.shapeOk f ws (envOf bs) (NumSpec.leaves f a ++ NumSpec.leaves f e2) = true := by
@@ -613,7 +613,7 @@ theorem m_lpseq {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     obtain ⟨er, hb1, hbl1, hy3, hy4⟩ := hU hr2
     subst er
-    rw [if_neg (kne (w2_eq2 _))] at hR'
+    rw [if_neg (kne (NumP.w2_ne2 _))] at hR'
     rw [lpL_cons] at hP
     have hts := hI.lts; simp at hts
     have hI0 := hI.pop.withb hb1 hbl1
@@ -699,7 +699,7 @@ theorem m_letg_np {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
     subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
   obtain ⟨er, hb1, hbl1, hy3, hy4⟩ := hU hr2
   subst er
-  rw [if_neg (kne (w2_eq2 _))] at hR'
+  rw [if_neg (kne (NumP.w2_ne2 _))] at hR'
   have hts := hI.lts; simp at hts
   have hI0 := hI.pop.withb hb1 hbl1
   cases hle : NumSpec.isL f ws (envOf bs) v
@@ -747,7 +747,7 @@ theorem m_letg_succ {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     intro hsz y y1 y2 hsc R0 hR0
     subst hR0
     have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
-    rw [u49_3, u46_6 (tag_rd hx hxl), tag1 hx hxl (by simp [hdr])]
+    rw [u49_3, u46_6 (tag_rd hx hxl), NumP.tag1_rd hx hxl (by simp [hdr])]
     simp only [hdr, List.getD_cons_succ, List.getD_cons_zero]
     intro _
     refine ⟨hsc, ?_⟩

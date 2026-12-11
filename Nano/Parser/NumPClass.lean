@@ -345,12 +345,12 @@ theorem u58_ok {g : Buf} (f h : Buf) (hl : g.length < 2 ^ 62) : ∀ (m : Nat) (A
     rcases hA with hA | hA
     · subst hA; rw [if_pos (keq (show ((2 : UInt64) == 2) = true from rfl))] at hr; exact absurd hr (by decide)
     subst hA
-    rw [if_neg (kne (w2_eq2 _))] at hr
+    rw [if_neg (kne (NumP.w2_ne2 _))] at hr
     rcases hO with hO | hO
     · subst hO; rw [if_pos (keq (show ((2 : UInt64) == 2) = true from rfl))] at hr
       exact absurd hr (by decide)
     subst hO
-    rw [if_neg (kne (w2_eq2 _)), w2_eq1, w2_eq1] at hr
+    rw [if_neg (kne (NumP.w2_ne2 _)), w2_eq1, w2_eq1] at hr
     intro G' hG'
     simp only [List.mem_cons] at hG'
     rcases hG' with rfl | hG'

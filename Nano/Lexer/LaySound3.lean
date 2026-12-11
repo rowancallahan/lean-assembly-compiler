@@ -119,9 +119,6 @@ theorem Bnd_push {s : St} {B : Nat} (Bd : Bnd s B) {d k c : Nat} (hd : d ≤ B) 
 
 /-! ### a word -/
 
-theorem bv_f : (0 : UInt64) = bv false := rfl
-theorem bv_t : (1 : UInt64) = bv true := rfl
-
 /-- `l19` is `word` -/
 theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < j) (hj : j ≤ x.length) {h : Buf}
     {s : St} (E : Enc h s) (Bd : Bnd s i) (hl : h.length ≤ 9 + 4 * i) :

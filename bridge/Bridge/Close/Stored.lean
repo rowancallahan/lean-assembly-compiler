@@ -147,15 +147,13 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
 
 /-! ## `ite` instances at a pair shape: the `.it` group -/
 
-theorem trS_p (a b : Sh) : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
-
 theorem shOfE_trS : ∀ s : Sh, shOfE (trS s) = some s
   | .uw => rfl
   | .nt => rfl
   | .ls => rfl
   | .bf => rfl
   | .p a b => by
-    rw [trS_p]
+    rw [Bridge.GenIte.trS_p]
     show shOfE (.app (.app (.const (trName "Prod") [.zero, .zero]) (trS a)) (trS b)) = _
     unfold shOfE
     simp only [shOfE_trS a, shOfE_trS b]

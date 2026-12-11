@@ -8,10 +8,6 @@ theorem len_flatMap_mem {d : DefA} : ∀ {p : List DefA}, d ∈ p → d.ser.leng
   | _ :: _, .head _ => by simp
   | _ :: _, .tail _ h => by have := len_flatMap_mem h; simp only [List.flatMap_cons, List.length_append]; omega
 
-theorem len_le_flatMap : ∀ p : List DefA, p.length ≤ (p.flatMap DefA.ser).length
-  | [] => by simp
-  | d :: p => by have := len_le_flatMap p; simp only [List.flatMap_cons, List.length_append, List.length_cons, DefA.ser]; omega
-
 theorem nb_tyB {D : List Sig} {Γ : List (Option Kd)} {b : Nd} {ks : List Kd} (np : Nat) (h : TyB D Γ b ks)
     (hΓ : Γ.length < 2 ^ 32) (hD : D.length < 2 ^ 32) (hs : b.ser.length < 2 ^ 32) (hp : PAr b)
     (hloop : ∀ z s, b = .loop z s → 1 ≤ np) : NB np b := by
@@ -26,7 +22,7 @@ theorem parsed_DB {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (
   intro d hd
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hd
   have hser := ParSerLen.ser_lt hp hts
-  have hpl := len_le_flatMap p
+  have hpl := NumP.len_le_ser p
   have hdl := len_flatMap_mem hd
   simp only [serialize, List.length_cons] at hser
   obtain ⟨hpa, hk, hid⟩ := parsed_par hp i _ (List.getElem?_eq_getElem hi)

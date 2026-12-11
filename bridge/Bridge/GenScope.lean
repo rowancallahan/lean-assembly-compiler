@@ -11,19 +11,6 @@ theorem sc_apps_iff (n : Nat) : ∀ (as : List Expr) (f : Expr),
   | a :: as, f => by
     simp only [Engine.apps, sc_apps_iff n as, sc, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp, and_assoc]
 
-theorem sc_mono {k m : Nat} (h : k ≤ m) : ∀ {e : Expr}, sc k e = true → sc m e = true
-  | .bvar j, he => by simp only [sc, decide_eq_true_eq] at he ⊢; omega
-  | .sort _, _ | .const _ _, _ => rfl
-  | .lit (.natVal _), _ => rfl
-  | .app f a, he => by
-    simp only [sc, Bool.and_eq_true] at he ⊢; exact ⟨sc_mono h he.1, sc_mono h he.2⟩
-  | .fvar _ _, he => by simp [sc] at he
-  | .lit (.strVal _), he => by simp [sc] at he
-  | .lam .., he => by simp [sc] at he
-  | .forallE .., he => by simp [sc] at he
-  | .letE .., he => by simp [sc] at he
-  | .proj .., he => by simp [sc] at he
-
 theorem sc_bvarsE : ∀ n, ∀ a ∈ bvarsE n, sc n a = true
   | 0, a, h => by simp [bvarsE] at h
   | n + 1, a, h => by

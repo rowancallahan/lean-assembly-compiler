@@ -103,11 +103,6 @@ def effL (c : Ctx) : List Frame → G → Option G
   | [], g => some g
   | f :: r, g => (effF c f g).bind (effL c r)
 
-/-- the frames that may stand above `assign` (a binder group's type) -/
-def Frame.isTy : Frame → Bool
-  | .tyAtom | .tyCross | .tyPair _ | .rparen => true
-  | _ => false
-
 /-- the shape of a task stack: final frames only at the bottom, a binder group's `group` frame alone, `assign` only directly
 above `binders` with type frames above it -/
 def finalsLast : List Frame → Bool

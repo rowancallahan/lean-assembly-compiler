@@ -374,11 +374,3 @@ theorem selfOk_call (nS : String) (d : Nat) (xs : List X) (hx : ∀ x ∈ xs, se
   selfOk_apps nS d xs _ (by simp [selfOk, Gen.isSelf]) hx
 
 end Bridge.Close
-
-#print axioms Bridge.Close.trName_inj
-#print axioms Bridge.Close.nmOk_emitConsts
-#print axioms Bridge.Close.nmOk_builtins
-#print axioms Bridge.Close.allC_renX
-#print axioms Bridge.Close.lp_noC
-#print axioms Bridge.Close.lp_noCs
-#print axioms Bridge.Close.selfOk_call

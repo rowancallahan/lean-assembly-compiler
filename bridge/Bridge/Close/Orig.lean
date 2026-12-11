@@ -2,7 +2,7 @@
 value (`defIn … (tr (genDef …).ty) (tr (genDef …).val)`), from `progOkB` and the emitter's shape (`shapeB`). Replaces the `ProgCk` conjunct `o.all (defIn R …)`. -/
 import Bridge.Close.Heads
 import Bridge.Close.LoopGen
-import Bridge.Check
+import Bridge.GenScope
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
@@ -96,7 +96,7 @@ theorem own_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
           simp only
           split
           · rename_i R j z s heq
-            have := Bridge.Check.spine_eq ((gspine_eq b).symm.trans heq)
+            have := spine_eq' ((gspine_eq b).symm.trans heq)
             simp only [ExprSpec.apps, List.foldl_cons, List.foldl_nil] at this
             exact absurd this (hnl _ _ _ _ _ _)
           · rfl

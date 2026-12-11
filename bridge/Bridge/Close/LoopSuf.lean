@@ -162,7 +162,7 @@ theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
   have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
   have hcalls : ∀ j n ty v, o[j]? = some (n, ty, v) → ∀ m ∈ callNames v, Earlier o j m ∨ m = n :=
     fun j n ty v hj m hm => (Bridge.Gen.Calls.emitXs_calls h j n ty v hj m hm).imp id (fun h' => h'.1)
-  have hfrag := hfrag_of hFL (hdef_emitXs h)
+  have hfrag := hfrag_of hFL (Bridge.Gen.Calls.emitXs_hdef h)
   obtain ⟨o1, e, o2, Aj, Bj, ho, hd, hsuf⟩ := suffix_names hnd hsx
   obtain ⟨rfl, rfl, ps, res', ls, Mo, fi, T0, hs', hb, rfl⟩ := lp_in_defRecs hd
   have he : e ∈ renameProg o := ho ▸ List.mem_append_right _ List.mem_cons_self

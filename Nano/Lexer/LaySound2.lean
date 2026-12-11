@@ -99,9 +99,6 @@ theorem EncP_suffix : ∀ (pre r : List Pos) (h : Buf), EncP h (pre ++ r) → En
 
 theorem u32 {n B : Nat} (h : n ≤ B) (hB : B < 2 ^ 32) : n.toUInt64.toNat = n := u64_of n (by omega)
 
-theorem bv1 (b : Bool) : (bv b == 1) = b := by cases b <;> decide
-theorem bv0 (b : Bool) : (bv b == 0) = !b := by cases b <;> decide
-
 /-- `l5`: 1 + the rightmost column saved at depth `d` -/
 theorem l5_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (d : Nat) (hd : d ≤ B) :
     l5 h d.toUInt64 = (lim d s.ps).toUInt64 := by
@@ -325,12 +322,8 @@ theorem l12_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l12 h
       · rcases k with _ | _ | k <;> simp_all
   · simp [a]
 
-/-- C's bit for a Bool condition -/
-theorem bv_ite (b : Bool) : (if b = true then (1 : UInt64) else 0) = bv b := rfl
-
 theorem bvb1 (b : Bool) : (bv b == 1) = b := by cases b <;> decide
 theorem bvb0 (b : Bool) : (bv b == 0) = !b := by cases b <;> decide
-theorem bv_nat (b : Bool) : bv b = (if b then 1 else 0 : Nat).toUInt64 := by cases b <;> rfl
 
 /-- rewrite the slots of a chain of scalar writes -/
 macro "slots" : tactic =>

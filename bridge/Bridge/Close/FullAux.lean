@@ -11,21 +11,6 @@ theorem closeTab_mid (ph : List (Name × Head)) : closeTab ph = Gen.midTab deqHe
 
 theorem deqHeads_aux : ∀ p ∈ deqHeads, isAuxName p.1 = false := by decide
 
-/-- every program equation is `ok` at the full table -/
-theorem thmOk_close {K kf : Nat} {o : List (String × X × X)} (h : Gen.progOnlyB K kf o = true)
-    (hD : ∀ e ∈ o, deqHeads.lookup (trName e.1) = none) {t : Thm} (ht : t ∈ allEqs kf o) :
-    t.ok (closeTab (Gen.progHeadsF kf o)) Gen.fragEqs K = true := by
-  have := (Gen.progOnly_mid (D := deqHeads) h hD deqHeads_aux).2
-  rw [closeTab_mid]
-  exact List.all_eq_true.1 this t (List.mem_append_right _ ht)
-
-/-- the three `auxStepB` / `csB` conjuncts `Thm.ok` carries -/
-theorem thmOk_parts {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {t : Thm} (h : t.ok tab eqs K = true) :
-    t.Ts.all (sc 0) = true ∧ tyOk tab eqs t.Ts.reverse K t.S (.sort t.u) = true ∧
-      tyOk tab eqs t.Ts.reverse K t.rhs t.S = true := by
-  simp only [Thm.ok, Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1.1, h.1.1.2, h.2⟩
-
 end Bridge.Close
 
 namespace Bridge.Close

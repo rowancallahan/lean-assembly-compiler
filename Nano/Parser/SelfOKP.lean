@@ -302,6 +302,4 @@ theorem refParse_selfOK {ts : List UInt64} {p : List DefA} (h : refParse ts = so
     · cases h
   · cases h
 
-#print axioms refParse_selfOK
-
 end ParSpec

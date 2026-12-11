@@ -11,10 +11,6 @@ theorem tn24 {p : Nat} (hp : p < 2 ^ 64) : p.toUInt64.toNat = p := by simp; omeg
 theorem tu_add (p k : Nat) (hp : p + k < 2 ^ 64) : p.toUInt64 + k.toUInt64 = (p + k).toUInt64 := by
   apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, tn24 (by omega), tn24 (by omega), tn24 hp]; omega
 
-theorem flat2_len : ∀ nm : List UInt64, (nm.flatMap (fun c => [1, c])).length = 2 * nm.length
-  | [] => rfl
-  | c :: t => by rw [List.flatMap_cons, List.length_append, flat2_len t]; simp; omega
-
 section
 variable {h ts : Buf} (hc : ∀ i, i < ts.length → bget h (d11 + i.toUInt64) = ts.getD i 0) (hts : ts.length < 2 ^ 24)
 include hc hts
@@ -74,7 +70,7 @@ theorem tokAt_of (h7 : bget h 7 = ts.length.toUInt64) {r : List UInt64} {toks : 
     · rw [show p.toUInt64 + 9 = (p + 9).toUInt64 from tu_add p 9 (by omega)]; exact ih (p + 9) (by omega) hd9
   | @id r toks nm hne _ ih =>
     intro p hp hd
-    have hfl := flat2_len nm
+    have hfl := ParSpec.flat2_len' nm
     have hl := congrArg List.length hd; simp only [List.length_drop, List.length_cons, List.length_append, hfl] at hl
     have hd1 : ts.drop (p + 1) = nm.flatMap (fun c => [1, c]) ++ 0 :: r := by rw [← List.drop_drop, hd]; simp
     have hdr : ts.drop (p + 2 + 2 * nm.length) = r := by
