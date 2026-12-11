@@ -217,6 +217,6 @@ d9cac9cd9fed618812ac6a93d168c4dbe06a7a3f0c3ca8e48cf553985122f64b  expr-leanc:in 
 462e698407d1f2f53eda11631172c0568f616464c425bf1a8d17a0001d0ed44a  expr-leanc:in  Testing/nano/expr/gen_leanc.py
 25748456d82e3537be14e1b83070af135549fa90797f88adadf116ccc327852b  expr-leanc:out  Nano/Expr/LeanC.lean
 823ce3913138b6c896991e5652038cd5672e3b7e2c5216a8d7b697c92ee6425b  expr-tables:in  Testing/nano/expr/gen_emitstr.py
-587fc8abea97402ff1c29bc0c9f553b81d9791021a46b15cf3743e21fcb08675  expr-tables:in  Testing/nano/expr/gen_decstr.py
+fad399f2515681eb9c346d0666a85587167511610b4bf811b15fa598e9b4007f  expr-tables:in  Testing/nano/expr/gen_decstr.py
 f8eec4c1048e543fc9380fc1873bce55de39e8aa23701c40e4eac094e2de2e8f  expr-tables:out  Nano/Expr/EmitStr.lean
-dec00e9890d52e91aa230de540fd3782c0f9db5b636ce54bd95e8c21ba7f5403  expr-tables:out  Nano/Expr/DecStr.lean
+7371673d1174e1b0b8c4d67b8b7be6c07469e9c6fad22cb13464a9100d75f2e6  expr-tables:out  Nano/Expr/DecStr.lean

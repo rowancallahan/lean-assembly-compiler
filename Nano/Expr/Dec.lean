@@ -229,10 +229,10 @@ def w25 (t r s : Buf) (q p d : UInt64) : Buf × (Buf × UInt64) :=
           (q + 12) 1 37 0) (q + 15) 2 v d) (q + 18) 1 10 0) (q + 21) 2 body (d + 2)) (q + 24) 1 11 0, q + 27)))
      else if code == 8 then (r1, (w21 s q 1 20 0, q + 3))
      else if 10 < code then
-       (if code < 18 then
+       (if code < 21 then
          (let a := bget r1 (c - 5);
           let b := bget r1 (c - 6);
-          (r1, (w21 (w21 (w21 (w21 (w21 s q 1 18 0) (q + 3) 2 a d) (q + 6) 1 (code + 18) 0) (q + 9) 2 b d) (q + 12) 1 11 0,
+          (r1, (w21 (w21 (w21 (w21 (w21 s q 1 18 0) (q + 3) 2 a d) (q + 6) 1 (if code < 18 then code + 18 else code + 22) 0) (q + 9) 2 b d) (q + 12) 1 11 0,
             q + 15)))
         else
           (if c == 0 then (r1, (w21 s q 5 h 0, q + 3))
