@@ -4,11 +4,13 @@
 2^64; 0: not a fragment name). Ids and codes are fixed: Nano/Expr/Dec.lean uses them."""
 P = ["def ", " : ", " := ", "Nat → ", " → ", "\n  | 0, ", " => ", "\n  | ", " + 1, ", "(let ", "; ", ")", "(if ",
      " == ", " < ", " then ", " else ", ", ", "(", " ", "[]", "UInt64", "Buf", "Nat", "List UInt8", " × ", "\n\n",
-     "\n", " (", " + ", " - ", " * ", " &&& ", " ||| ", " <<< ", " >>> ", "(let (", ") := ", "z", "R\n"]
-assert len(P) == 40 and P[29] == " + " and P[36] == "(let ("
+     "\n", " (", " + ", " - ", " * ", " &&& ", " ||| ", " <<< ", " >>> ", "(let (", ") := ", "z", "R\n",
+     " ^^^ ", " / ", " % "]   # operators 8..10, appended so that no earlier id moves (head codes 18..20 -> 40..42)
+assert len(P) == 43 and P[29] == " + " and P[36] == "(let ("
 NAMES = {"OfNat.ofNat": 1, "ite": 2, "Eq": 3, "BEq.beq": 4, "LT.lt": 5, "Prod.mk": 6, "Prod.casesOn": 7,
          "List.nil": 8, "bnew": 9, "Nat.casesOn": 10, "HAdd.hAdd": 11, "HSub.hSub": 12, "HMul.hMul": 13,
          "HAnd.hAnd": 14, "HOr.hOr": 15, "HShiftLeft.hShiftLeft": 16, "HShiftRight.hShiftRight": 17,
+         "HXor.hXor": 18, "HDiv.hDiv": 19, "HMod.hMod": 20,
          "UInt64": 21, "Buf": 22, "Nat": 23, "List": 24, "UInt8": 25, "Prod": 26}
 def h(s):
     v = 0

@@ -2,10 +2,16 @@
 # main_checks.sh [WORKDIR] : the owner's MAIN CHECKS (2026-12-03), the gate for every merge to green.
 # One PASS / FAIL / SKIP line per check; exit 1 on any FAIL. SKIP = needs another machine (slot 6 / S5), or an env var
 # below. Run from a clean checkout; it builds what it checks.
+#   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
 #                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh;
 #                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
-#                JointCloseDM (+ leanchecker): S5 (Main/lakefile-arm.toml), run here only with ARM=1
+#                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
+#                here only with ARM=1
+#                RISC-V (ROOT=1, needs ../deps/sail-riscv-lean-435): root `lake build JointCloseRV`, the headline
+#                JointCloseRV.nano_theorem_rv (Joint.nano_theorem on riscv with compileC, H := C_correctLO): axioms =
+#                the pinned list of C_correctLO in review_axioms.txt (the 3 standard + the Sail RV model's own 74;
+#                the joint theorem adds none), leanchecker --fresh JointCloseRV
 #                x86 (opt-in, X86=1, x86-64 Linux host with ../deps/kraken): Main/lakefile-x86.toml builds the Kraken-bound
 #                x86 back end (X86K), objdump differential check of the proposed decoder, M1 native run, and
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
@@ -42,9 +48,9 @@ export PATH=$W/qbin:$PATH
 # stray sources: untracked or ignored .lean files under the Lean source trees get picked up by lakefile globs and can break
 # or mask a check (S5, 2026-12-05: leftover Arm/apc/Apc/Src/). FAIL before anything runs; ALLOW_STRAY=1 (a machine that may
 # not delete files) downgrades it to a WARN listed at the start and again in the summary.
-stray=$(git ls-files --others -x .lake -- Arm Nano bridge Main Spec | grep '\.lean$' || true)   # --others without --exclude-standard: ignored files too
+stray=$(git ls-files --others -x .lake -- Arm Nano bridge Main Spec Testing/x86/X86K Testing/x86/Spec | grep '\.lean$' || true)   # --others without --exclude-standard: ignored files too
 if [ -n "$stray" ] && [ "${ALLOW_STRAY:-0}" != 1 ]; then
-  echo "$stray" | head -20; echo "FAIL  stray .lean files above (untracked or ignored) under Arm/ Nano/ bridge/ Main/ Spec/; remove them (git clean) and re-run, or ALLOW_STRAY=1 to downgrade to a warning"; exit 1
+  echo "$stray" | head -20; echo "FAIL  stray .lean files above (untracked or ignored) under Arm/ Nano/ bridge/ Main/ Spec/ Testing/x86/{X86K,Spec}/; remove them (git clean) and re-run, or ALLOW_STRAY=1 to downgrade to a warning"; exit 1
 fi
 stray_warn() { [ -z "$stray" ] || { echo "WARN  stray .lean files (ALLOW_STRAY=1; the lakefile libs list modules explicitly):"; echo "$stray" | sed 's/^/        /'; }; }
 stray_warn
@@ -111,7 +117,11 @@ s_arm() {
     done
     LEAN_NUM_THREADS=$J $L build JointCloseDM ApcSrc BlocksSrc
     $L env leanchecker --fresh JointCloseDM )
-  echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build, leanchecker --fresh JointCloseDM: exit 0"
+  # the headline nano_theorem_dm: the 3 standard axioms (as the joint and x86 steps; leanchecker does not reject an added axiom)
+  printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n' > "$W/AxDM.lean"
+  ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
+  grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
+  echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointCloseDM: exit 0"
 }
 s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
@@ -125,6 +135,22 @@ s_x86() {
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
+}
+s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV; Main/JointCloseRV.lean)
+  [ "${ROOT:-0}" = 1 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
+  [ -d ../deps/sail-riscv-lean-435 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
+  lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
+  printf 'import JointCloseRV\n#print axioms JointCloseRV.nano_theorem_rv\n' > "$W/AxRV.lean"
+  # NOT the 3 standard axioms alone: the statement is about `riscv`, and the Sail RV model declares 74 axioms of its own
+  # (float primitives, reservations, platform hooks). The check: exactly the pinned list of NanoMain.C_correctLO
+  # (Testing/scripts/review_axioms.txt = the standard 3 + the model's), i.e. the joint theorem adds none.
+  lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "nano_theorem_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv.txt"
+  grep "^'NanoMain.C_correctLO' depends on axioms" Testing/scripts/review_axioms.txt | grep -o "\[[^]]*\]" > "$W/axrv.pin"
+  [ -s "$W/axrv.txt" ] && [ -s "$W/axrv.pin" ]
+  cmp "$W/axrv.txt" "$W/axrv.pin"
+  for a in propext Classical.choice Quot.sound; do grep -q "[[ ]$a[],]" "$W/axrv.txt"; done
+  lake env leanchecker --fresh JointCloseRV
+  echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker --fresh JointCloseRV: exit 0"
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }
@@ -184,7 +210,9 @@ s_leanc() {
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
 
 s_generated() { python3 Testing/scripts/generated.py --check; }
+s_spec() { Testing/scripts/spec_check.sh; }
 step generated s_generated
+step spec s_spec
 step joint s_joint
 step leanchecker s_leanchecker
 step nocap s_nocap
@@ -192,6 +220,7 @@ step bridge s_bridge
 step close_e2e s_close_e2e
 step arm s_arm
 step x86 s_x86
+step rv s_rv
 step root s_root
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean

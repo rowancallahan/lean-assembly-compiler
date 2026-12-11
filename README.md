@@ -18,7 +18,7 @@ opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theo
 | `Nano/` | the compiler C (one folder per stage, source and proof together) and the support it builds on; `Nano/README.md` |
 | `bridge/` | separate Lake package: nano's `Ev` ↔ con-leche's `Denotes` (the model side of the headline); `bridge/README.md` |
 | `Arm/` | AArch64 on DeepMind's model (`apc/`); `Arm/README.md` |
-| `Main/` | the headline theorems (`Joint.lean`, `JointLean.lean`, `JointCloseDM.lean`, opt-in `JointCloseX86.lean`); `Main/README.md` |
+| `Main/` | the headline theorems (`Joint.lean`, `JointLean.lean`, `JointCloseDM.lean`, `JointCloseRV.lean` (built by the root package), opt-in `JointCloseX86.lean`); `Main/README.md` |
 | `Testing/` | gates and scripts (`scripts/main_checks.sh`), the self-compile fixpoint (`nano/v2self/`), notes, the opt-in x86-64 proofs and proposed Spec file (`x86/`) |
 
 ## MAP: how the headline theorem flows through the folders
@@ -106,7 +106,8 @@ Testing 191 / 16,941, Arm 40 / 4,849, Spec 14 / 1,208, Main 5 / 652).
 ```
 lake build                          # root: Spec, Nano (needs the Sail RV model at ../deps/sail-riscv-lean-435)
 (cd Main && lake build Joint JointLean)   # the headline (needs bridge/.lake/packages/con-leche)
-Testing/scripts/main_checks.sh      # the merge gate (ROOT=1 for the root steps, ARM=1 for JointCloseDM, X86=1 for JointCloseX86)
+lake build JointCloseRV             # root: the RISC-V headline nano_theorem_rv (Sail RV model + con-leche)
+Testing/scripts/main_checks.sh      # the merge gate (ROOT=1 for the root steps incl. JointCloseRV, ARM=1 for JointCloseDM, X86=1 for JointCloseX86)
 (cd Main && lake -f lakefile-x86.toml --packages=lake-packages-x86.json build JointCloseX86)   # x86-64, needs Kraken next to the repo (deps/kraken)
 ```
 

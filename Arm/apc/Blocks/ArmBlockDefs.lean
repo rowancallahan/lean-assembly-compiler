@@ -1,6 +1,9 @@
-/- Copy of the definitions of `Testing/nano/v2self/arm/ArmBlock.lean` (π, the A64 word encoders, `body`, `blockJ`,
-`validJ`, `AccOK`), without `stepW`/`RelA`/`BlockOK` (`Block.lean` states the DeepMind version). Not verbatim: here
-`aluC` reads `OpTab.row` and `body`, `validJ` have a `.blt` arm, so `Blocks/check_copy.sh` prints that diff. -/
+/- The definitions of the J → A64 block translation (π, the A64 word encoders, `body`, `blockJ`, `validJ`, `AccOK`).
+STARTED as a copy of the draft `Testing/nano/v2self/arm/ArmBlock.lean` (without `stepW`/`RelA`/`BlockOK`: those need
+`Spec.Top`'s `Machine`; `Block.lean` states the DeepMind version) and has DIVERGED from it; THIS file is the maintained
+one. Differences from the draft today: `aluC` reads the operator table's `arm` column (Nano/Base/OpTab) instead of a
+literal match, and `body` / `validJ` have a `.blt` arm (J's signed branch, rejected by `validJ`). The former
+`Blocks/check_copy.sh` (which claimed to check a verbatim copy, and could not fail) is removed. -/
 import Nano.Run.Call
 namespace ArmBlock
 open CallProbe

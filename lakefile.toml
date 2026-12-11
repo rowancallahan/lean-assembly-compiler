@@ -30,6 +30,26 @@ globs = ["Nano.Lib.+"]
 name = "Lean_RV64D"
 path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2026-12-02; Sail 8fa3dcdcc, sail-riscv b7d1357)
 
+# con-leche (the same pin as bridge/ and Main/), only for the RISC-V headline below; not a default target
+[[require]]
+name = "con-leche"
+git = "https://github.com/dwijayuda/con-leche"
+rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+
+# the RISC-V headline `JointCloseRV.nano_theorem_rv` (Main/JointCloseRV.lean): `Joint.nano_theorem` on `riscv` with
+# `compileC` and `H := NanoMain.C_correctLO`, in ONE environment with the Sail RV model. Not a default target:
+# `lake build JointCloseRV` (main_checks.sh step `rv`, ROOT=1). BridgeRV = the bridge's sources, as Main/lakefile.toml.
+[[lean_lib]]
+name = "BridgeRV"
+srcDir = "bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+[[lean_lib]]
+name = "JointRV"
+srcDir = "Main"
+roots = ["Joint", "JointCloseRV"]
+
 # all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
 [[lean_lib]]
 name = "Nano"

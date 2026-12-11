@@ -1,12 +1,13 @@
-/- Nano/Expr/Emit: the Expr emitter E in nano's bootstrap subset (EXPR.md §4): one `D name type value` line per def.
-Tested (check_E.sh), not proved, equal to the reference `ExprSpec.emitProg` for ops 1..7. NOT for ops 8..10 (`^^^ / %`):
-E writes phrase 14 + op, the table EmitStr has ops 1..7 only. E = C's lexer + parser + this text; driver `m x = e99 x`.
-Buffers: `t` tokens (s10), `r` IR (y16 = serialize p), `h` shapes, `f` def table, `g` param codes, `a` per IR word
+/- Nano/Expr/Emit: the Expr emitter E in nano's bootstrap subset (Testing/notes/EXPR.md §4). Same output as the
+reference `ExprSpec.emitProg`: one `D name type value` line per def. E = C's lexer + desugarer + parser text + this text; its
+driver `m x = if l10 x == 1 then e99 x else []` (build_E.py). Written as Lean defs (the S text, as Nano/Lexer/Lex2.lean); the phrase table is EmitStr.
+Buffers: `t` tokens (t10 ∘ s10, desugared as in C), `r` IR (y16 = serialize p), `h` shapes, `f` def table, `g` param codes, `a` per IR word
 (end, inferred shape, side flag), `l` (globals 0..7, then per slot: shape, used, level), `s` stack (`q` its size).
 Shapes: 0 none, 1 UInt64, 2 Buf, 3 List UInt8, 4 Nat, k ≥ 5 a pair (h[1 + 3(k-5)] = left, right, width).
 Parameter codes: 2 * shape + 1 for the input. Work items (4 words): 1 phrase, 2 type, 3 node (p, exp, depth),
 4 bvar, 5 nat literal, 6 node with leading unused `have`s dropped, 7 identifier at a token position. -/
 import Nano.Lexer.Lex2
+import Nano.Lexer.Dsg
 import Nano.Parser.Par1
 import Nano.Parser.NumC
 import Nano.Expr.EmitStr
@@ -422,7 +423,7 @@ def e48 (r f g a h : Buf) (s : Buf) (q : UInt64) (l : Buf) (p e d : UInt64) : Bu
     (if bget r (p + 2) == 0 then (e41 s q 4 (d - bget l 0) 0 0, (q + 4, l))
      else (e41 s q 4 (d - bget l (10 + 3 * (bget r (p + 1)))) 0 0, (q + 4, l)))
   else if bget r p == 3 then
-    (e41 (e41 (e41 s q 1 (14 + bget r (p + 1)) 0 0) (q + 4) 3 (p + 2) 1 d) (q + 8) 3 (bget a (3 * (p + 2))) 1 d, (q + 12, l))
+    (e41 (e41 (e41 s q 1 (if bget r (p + 1) < 8 then 14 + bget r (p + 1) else 44 + bget r (p + 1)) 0 0) (q + 4) 3 (p + 2) 1 d) (q + 8) 3 (bget a (3 * (p + 2))) 1 d, (q + 12, l))
   else if bget r p == 4 then
     (let k2 := bget a (3 * (p + 2));
      let k3 := bget a (3 * k2);
@@ -461,9 +462,14 @@ def e48 (r f g a h : Buf) (s : Buf) (q : UInt64) (l : Buf) (p e d : UInt64) : Bu
       (q + 20, l)))
   else if bget r p == 8 then
     (let i := bget r (p + 1);
-     let (s1, q1) := e44 1048576 s q 0 (bget f (4 * i + 2));
-     let (s2, q2) := e47 1048576 (e41 (e41 s1 q1 1 1 0 0) (q1 + 4) 7 (bget f (4 * i)) 0 0) (q1 + 8) a g l h 0 (bget f (4 * i + 1)) 0 (bget f (4 * i + 2)) (p + 3) d;
-     (s2, (q2, l)))
+     let m := bget f (4 * i + 2);
+     let (s1, q1) := e44 1048576 s q 0 m;
+     if i == bget l 2 then
+       (let (s2, q2) := e47 1048576 (e41 (e41 (e41 s1 q1 1 1 0 0) (q1 + 4) 7 (bget f (4 * i)) 0 0) (q1 + 8) 4 (d - bget l 1) 0 0) (q1 + 12) a g l h 0 (bget f (4 * i + 1)) 1 (m - 1) (bget a (3 * (p + 3))) d;
+        (s2, (q2, l)))
+     else
+       (let (s2, q2) := e47 1048576 (e41 (e41 s1 q1 1 1 0 0) (q1 + 4) 7 (bget f (4 * i)) 0 0) (q1 + 8) a g l h 0 (bget f (4 * i + 1)) 0 m (p + 3) d;
+        (s2, (q2, l))))
   else if bget r p == 9 then
     (if bget r (p + 1) == 5 then
       (if bget a (3 * p + 2) == 1 then (e41 s q 1 30 0 0, (q + 4, l)) else (e41 s q 1 31 0 0, (q + 4, l)))
@@ -687,9 +693,9 @@ def e55 : Nat → List UInt8 → Buf → Buf → Buf → Buf → Buf → Buf →
     else o
 
 def e99 (x : List UInt8) : List UInt8 :=
-  let r := u10 (y16 (s10 x));
+  let t := t10 (s10 x);
+  let r := u10 (y16 t);
   if bsize r == 0 then e2 4 x [] 46 0 else
-  let t := s10 x;
   let (f, z) := e27 16777216 t 0 bnew bnew (bpush bnew 0) (bpush bnew 2000);
   let (g, z1) := z;
   let (h, s) := z1;

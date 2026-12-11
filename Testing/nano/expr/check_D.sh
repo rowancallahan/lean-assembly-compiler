@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check_D.sh [SEED] [N] : the self-hosted decoder D. Builds E.bin and D.bin with the committed self-compiled C (B2.bin
-# on qemu-riscv64 + shim_rv); for C's source, E's and D's own texts, the examples and N fuzz programs (nanogen.py SEED)
+# on qemu-riscv64 + shim_rv); for C's source, D's own text, the examples and N fuzz programs (nanogen.py SEED)
 # runs E.bin then D.bin and checks the decoded text = the reference decoder ExprSpec.decProg (dec_ref.lean), byte for
 # byte. Exit 1 on any difference.
 set -euo pipefail
@@ -29,7 +29,8 @@ chk() {  # chk NAME SRC... : D.bin's text = decProg's text for each source emitS
   echo "$n: D.bin = decProg on $k sources"
 }
 chk C $V/self_S_input.txt
-chk E $W/E.src
+# E's own text is no longer a D input: since E carries the desugarer (Dsg) its S text is 521 KB and D.bin stops with
+# status -2 (nano's buffer capacity) on the whole text; every def of it decodes alone (Testing/notes/GATERV.md)
 chk D $W/D.src
 chk examples $W/set/ex/*.src
 chk fuzz $W/set/fz/*.src

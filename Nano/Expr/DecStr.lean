@@ -44,6 +44,9 @@ def dw (i j : UInt64) : UInt64 :=
   else if i == 37 then (if j == 0 then 138466172969 else 0)
   else if i == 38 then (if j == 0 then 122 else 0)
   else if i == 39 then (if j == 0 then 2642 else 0)
+  else if i == 40 then (if j == 0 then 139022196256 else 0)
+  else if i == 41 then (if j == 0 then 2109216 else 0)
+  else if i == 42 then (if j == 0 then 2106656 else 0)
   else 0
 
 def dh (h : UInt64) : UInt64 :=
@@ -64,6 +67,9 @@ def dh (h : UInt64) : UInt64 :=
   else if h == 366963204269048 then 15
   else if h == 17941329464582172986 then 16
   else if h == 10900504107906394678 then 17
+  else if h == 6303401556698878778 then 18
+  else if h == 6290130135099611474 then 19
+  else if h == 6296118327744925958 then 20
   else if h == 3301004402380 then 21
   else if h == 1148055 then 22
   else if h == 1351381 then 23

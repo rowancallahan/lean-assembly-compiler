@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""build_E.py OUT : E's source text in nano's self-language: C's base + lexer + parser text (as build_self_S.py),
+"""build_E.py OUT : E's source text in nano's self-language: C's base + lexer + desugarer (t10) + parser text (as build_self_S.py),
 the numeral check NumC (with Gen's g33), the phrase table, the emitter, and the driver `m x = if l10 x == 1 then e99 x else []` (the layout check first, as C). Lean-only lines (imports, namespace, set_option,
 comments) are dropped, as in boot/fixpoint.sh."""
 import os, re, sys
 OUT = os.path.abspath(sys.argv[1])
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
-parts = ["Nano/Main/Chain", "Nano/Lexer/Lex2", "Nano/Lexer/Lay", "Nano/Parser/Par1", "Nano/Parser/NumC", "Nano/Expr/EmitStr", "Nano/Expr/Emit"]
+parts = ["Nano/Main/Chain", "Nano/Lexer/Lex2", "Nano/Lexer/Lay", "Nano/Lexer/Dsg", "Nano/Parser/Par1", "Nano/Parser/NumC", "Nano/Expr/EmitStr", "Nano/Expr/Emit"]
 out = []
 # NumC (u10, the numeral check) calls Gen's prim-arity table g33 only
 g = open("Nano/Codegen/Gen.lean").read()
