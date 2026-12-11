@@ -473,7 +473,7 @@ theorem Rep.frame {h h' ts : Buf} {st st' : St} {fs fs' : List Frame} (r : Rep h
 theorem rep_tasks {h h' ts : Buf} {st : St} {fs fs' : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hT : TasksRep h' st.arena fs') (hd : inDefF fs' = inDefF fs) : Rep h' ts st fs' :=
-  r.frame (K := fun i => (i.toNat ≠ 5) ∧ ((i.toNat < 64) ∨ (12352 ≤ i.toNat))) (fun i k => e i k.1 k.2) ed (tasks := .inr hT)
+  r.frame (K := fun i => (i.toNat ≠ 5) ∧ ((i.toNat < 64) ∨ (12352 ≤ i.toNat))) (fun i ⟨a, b⟩ => e i a b) ed (tasks := .inr hT)
 
 /-- the status stays 0 through a push -/
 theorem v1_zero (h : Buf) (c a b : UInt64) (h0 : bget h 0 = 0) : bget (v1 h c a b) 0 = 0 := by
@@ -515,7 +515,7 @@ theorem rep_tok {h h' ts : Buf} {st : St} {fs fs' : List Frame} {toks' : List To
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 3 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) (hK : TokAt h' (bget h' 3) toks') (hT : TasksRep h' st.arena fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with toks := toks' } fs' :=
-  r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 3) ∧ ((i.toNat < 64) ∨ (12352 ≤ i.toNat))) (fun i k => e i k.1 k.2.1 k.2.2) ed
+  r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 3) ∧ ((i.toNat < 64) ∨ (12352 ≤ i.toNat))) (fun i ⟨a, b, c⟩ => e i a b c) ed
     (toks := .inr hK) (tasks := .inr hT)
 
 end ParInv

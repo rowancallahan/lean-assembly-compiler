@@ -62,8 +62,8 @@ theorem rep_v6 {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (x 
     fun i a b => U i a (by omega)
   have et : TokAgree g (v6 g x s w) := ⟨e 7 (by decide) (Or.inl (by decide)), fun i hi => e i (by omega) (Or.inr hi)⟩
   have es : ShTabAgree g (v6 g x s w) := fun i a _ => e i (by omega) (Or.inl (by omega))
-  refine R.frame (K := fun i => (i.toNat ≠ 4) ∧ ((i.toNat < 180288) ∨ (184384 ≤ i.toNat))) (fun i k => e i k.1 k.2) D
-    (binds := .inr (⟨by rw [e4]; simp; omega, by simp; omega, fun i hi => ?_⟩))
+  refine R.frame (K := fun i => (i.toNat ≠ 4) ∧ ((i.toNat < 180288) ∨ (184384 ≤ i.toNat))) (fun i ⟨a, b⟩ => e i a b) D
+    (binds := .inr ⟨by rw [e4]; simp; omega, by simp; omega, fun i hi => ?_⟩)
   simp only [List.length_append, List.length_singleton] at hi
   by_cases hin : i < st.binds.length
   · have c : ∀ k : UInt64, k.toNat < 4 → bget (v6 g x s w) (d9 + 4 * i.toUInt64 + k) = bget g (d9 + 4 * i.toUInt64 + k) :=

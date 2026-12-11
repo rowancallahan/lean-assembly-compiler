@@ -10,7 +10,7 @@ open C BufL ParSpec ParRun
 theorem rep_scratch {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 31 → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs :=
-  r.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 31)) (fun i k => e i k.1 k.2) ed
+  r.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 31)) (fun i ⟨a, b⟩ => e i a b) ed
 
 theorem bb31 (g : Buf) (hl : 31 < g.length) (v : UInt64) : bget (bset g 31 v) 31 = v := bget_bset_same _ _ _ hl
 theorem bb31' (g : Buf) (hl : 31 < g.length) (u v : UInt64) : bget (bset (bset g 31 u) 31 v) 31 = v :=

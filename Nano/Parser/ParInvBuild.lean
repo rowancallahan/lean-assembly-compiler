@@ -46,7 +46,7 @@ theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' 
     (ed : h'.drop 184384 = h.drop 184384) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' :=
   r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 8) ∧ (i.toNat ≠ 9) ∧ ((i.toNat < 64) ∨ (147520 ≤ i.toNat)))
-    (fun i k => e i k.1 k.2.1 k.2.2.1 k.2.2.2) ed (arena := .inr hA) (tasks := .inr hT)
+    (fun i ⟨a, b, c, d⟩ => e i a b c d) ed (arena := .inr hA) (tasks := .inr hT)
 
 /-- frame arguments of non-flatten frames do not read the arena records -/
 theorem frameArgs_frame_nf {h h' : Buf} {arena : List RN} (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32)

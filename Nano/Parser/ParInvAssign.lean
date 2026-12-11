@@ -243,9 +243,8 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
                 nx := if n1 then st.nx else st.nx + w.width,
                 cur := { st.cur with params := st.cur.params ++ [w], nni := if n1 then st.cur.nni else st.cur.nni + 1 } } fs := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
-  have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
-  have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash; have r30 := R.arm
-  have r32 := R.sslot; have rO := R.out; have rK := R.tasks
+  have r11 := R.nx
+  have rB := R.binds; have rD := R.defs; have r25 := R.ty
   rw [hD] at rD
   obtain ⟨b4, bl, brows⟩ := rB
   have d12 := rD.nDefs; have dl := rD.defsLe; have d27 := rD.pfreeLe; have drows := rD.row; have dcur := rD.curRow; have dzero := rD.zeroAbove; have dz0 := rD.pfreeZero
@@ -273,19 +272,17 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
   have cSh : ∀ j : UInt64, 155712 ≤ j.toNat → j.toNat < 180288 → bget G j = bget g j :=
     fun j a b => U j (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (Or.inl (by omega))
   have et : TokAgree g G := ⟨cS 7 (by decide) (by decide) (by decide) (by decide), fun j hj => cHi j hj⟩
+  have eK : ∀ (i : UInt64), (((i.toNat < 147520) ∧ (i.toNat ≠ 11) ∧ (i.toNat ≠ 27) ∧ (i.toNat ≠ 31)) ∨ ((155712 ≤ i.toNat) ∧ (i.toNat < 180288)) ∨ (184384 ≤ i.toNat)) → bget G i = bget g i := fun i k => by
+    rcases k with ⟨a, b, c, d⟩ | ⟨a, b⟩ | a
+    · by_cases q : i.toNat < 64
+      · exact cS i q b c d
+      · exact cLo i (by omega) a
+    · exact cSh i a b
+    · exact cHi i a
   have es : ShTabAgree g G := fun j a b => cSh j a (by omega)
   have scG : ShapeCode G (bget g 25) w := sc.frame es
-  refine {
-    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [cS 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    toks := by rw [cS 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn7 r3, nx := ?_, binds := ?_, defs := ?_,
-    arena := arena_frame rA (cS 8 (by decide) (by decide) (by decide) (by decide)) (cS 9 (by decide) (by decide) (by decide) (by decide))
-      (fun j a b => cLo j (by omega) b) es,
-    ty := fun s' hs' => by rw [cS 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s' hs').frame es,
-    stash := fun y hy => by rw [cS 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
-    arm := by rw [cS 30 (by decide) (by decide) (by decide) (by decide)]; exact r30,
-    sslot := by rw [cS 32 (by decide) (by decide) (by decide) (by decide)]; exact r32, out := out_frame rO Dr,
-    tasks := tasks_frame rK (cS 5 (by decide) (by decide) (by decide) (by decide)) (fun j a b => cLo j a (by have := rK.2.1; omega)) et hn7 es
-      (fun j a b => cLo j (by omega) b) har }
+  refine R.frame eK Dr
+    (nx := .inr ?_) (binds := .inr ?_) (defs := .inr ?_)
   · -- h[11]
     rw [e11, r11]
     cases n1 with

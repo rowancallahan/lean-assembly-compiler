@@ -60,7 +60,7 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     have := e (d7 + 8 * st.defs.length.toUInt64 + 0) (by rw [rc0]; omega) (Or.inl (by rw [rc0]; omega))
       (Or.inl (by rw [rc0]; omega))
     simpa using this
-  refine r.frame (K := fun i => (i.toNat ≠ 27) ∧ ((i.toNat < 147520 + 8 * st.defs.length + 1) ∨ (147520 + 8 * st.defs.length + 7 ≤ i.toNat) ∨ (i.toNat = 147520 + 8 * st.defs.length + 5)) ∧ ((i.toNat < 151616 + (bget h 27).toNat) ∨ (151616 + (bget h 27).toNat + k ≤ i.toNat))) (fun i k => e i k.1 k.2.1 k.2.2) ed
+  refine r.frame (K := fun i => (i.toNat ≠ 27) ∧ ((i.toNat < 147520 + 8 * st.defs.length + 1) ∨ (147520 + 8 * st.defs.length + 7 ≤ i.toNat) ∨ (i.toNat = 147520 + 8 * st.defs.length + 5)) ∧ ((i.toNat < 151616 + (bget h 27).toNat) ∨ (151616 + (bget h 27).toNat + k ≤ i.toNat))) (fun i ⟨a, b, c⟩ => e i a b c) ed
     (defs := .inr (?_))
   show DefsRep h' { st with cur := cur' } (inDefF fs)
   rw [hD]
@@ -610,7 +610,7 @@ theorem rep_nxss {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs
     (ed : h'.drop 184384 = h.drop 184384) (h11 : bget h' 11 = nx'.toUInt64) (h32 : bget h' 32 = ss'.toUInt64) :
     Rep h' ts { st with nx := nx', sslot := ss' } fs :=
   r.frame (K := fun i => (i.toNat ≠ 11) ∧ (i.toNat ≠ 21) ∧ (i.toNat ≠ 31) ∧ (i.toNat ≠ 32))
-    (fun i k => e i k.1 k.2.1 k.2.2.1 k.2.2.2) ed (nx := .inr h11) (sslot := .inr h32)
+    (fun i ⟨a, b, c, d⟩ => e i a b c d) ed (nx := .inr h11) (sslot := .inr h32)
 
 /-- **task 75** (arms start `| 0, s => …`): res := ty, nx := npw (state slots start after the parameters), `| 0 ,` read,
 sslot := 1; push armBind (stop = false, b = 1) -/

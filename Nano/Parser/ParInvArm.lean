@@ -81,7 +81,7 @@ theorem rep_binds_clear {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts s
   have u : (4 : UInt64).toNat = 4 := rfl
   have e : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 0) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u]; omega)
   exact r.frame (K := fun i => i.toNat ≠ 4) e (drop_bset0 _ _ _ (by decide))
-    (binds := .inr (⟨by rw [bget_bset_eq _ _ _ _ rfl (by rw [u]; omega)]; rfl, by simp, fun i hi => absurd hi (by simp)⟩))
+    (binds := .inr ⟨by rw [bget_bset_eq _ _ _ _ rfl (by rw [u]; omega)]; rfl, by simp, fun i hi => absurd hi (by simp)⟩)
 
 /-! ## task 77: `zeroDone` (v139), in stages -/
 /-- stage 4: `,` then task 76 (step arm, state index 1) with the state-slot counter 1 -/
@@ -345,7 +345,7 @@ theorem rep_flag {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (
   have es : ShTabAgree g G := fun i a _ => e i (by omega)
   have cc : ∀ n : UInt64, n.toNat < 64 → bget G n = bget g n := fun n a => e n (by omega)
   refine R.frame (K := fun i => i.toNat ≠ 180288 + 4 * bs.length + 3) e (by rw [← hG]; exact drop_bset0 _ _ _ (by rw [ci]; omega))
-    (binds := .inr (⟨by rw [cc 4 (by decide)]; simp; omega, by simp; omega, fun i hi => ?_⟩))
+    (binds := .inr ⟨by rw [cc 4 (by decide)]; simp; omega, by simp; omega, fun i hi => ?_⟩)
   simp only [List.length_append, List.length_singleton] at hi
   by_cases hin : i < bs.length
   · have c : ∀ k : UInt64, k.toNat < 4 → bget G (d9 + 4 * i.toUInt64 + k) = bget g (d9 + 4 * i.toUInt64 + k) :=

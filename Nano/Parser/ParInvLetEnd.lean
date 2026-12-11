@@ -18,7 +18,7 @@ theorem rep_take {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
   have es : ShTabAgree h (bset h 4 d.toUInt64) := fun i a _ => c i (by omega)
   obtain ⟨b4, bl, bk⟩ := rB
   refine r.frame (K := fun i => i.toNat ≠ 4) c (drop_bset0 _ _ _ (by decide))
-    (binds := .inr (⟨?_, by simp; omega, fun i hi => ?_⟩))
+    (binds := .inr ⟨?_, by simp; omega, fun i hi => ?_⟩)
   · rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp; omega
   · simp only [List.length_take] at hi
     have hi' : i < st.binds.length := by omega

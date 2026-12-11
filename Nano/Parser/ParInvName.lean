@@ -16,7 +16,7 @@ theorem v8_val {h : Buf} {st : St} {bb : Bool} {p : UInt64} {nm : List UInt64} (
 /-- `Rep` ignores the scratch cells 21, 22 and 31 -/
 theorem rep_same {r : Nat} {h h' ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (s : Same r h h')
     (hr : r = 21 ∨ r = 22) (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs :=
-  R.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 22) ∧ (i.toNat ≠ 31)) (fun i k => s.2 i (by omega) k.2.2) ed
+  R.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 22) ∧ (i.toNat ≠ 31)) (fun i ⟨a, b, c⟩ => s.2 i (by omega) c) ed
 
 /-! ## binding lookup: v7 ↔ `findB` -/
 theorem v7_drop : ∀ (n : Nat) (h : Buf) (j x : UInt64), (v7 n h j x).drop 184384 = h.drop 184384
