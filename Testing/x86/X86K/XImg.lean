@@ -196,7 +196,7 @@ noncomputable def xun (C : List J) (a : Nat) : Nat := if h : ∃ p, xoffs C p = 
 
 theorem xinv (C : List J) (p : Nat) : xun C (xoffs C p) = p := by
   have h : ∃ q, xoffs C q = xoffs C p := ⟨p, rfl⟩
-  unfold xun; rw [dite_cond_eq_true (eq_true h)]
+  unfold xun; rw [dite_eq_left_of_eq_true (eq_true h)]
   exact xoffs_inj C (Classical.choose_spec h)
 
 /-- **the image**: every J pc an anchor, nothing dead -/
