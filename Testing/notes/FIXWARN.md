@@ -73,3 +73,9 @@ generated PASS, joint PASS (8 finals, 3 standard axioms), leanchecker PASS, noca
 root PASS (review_axioms: 8 theorems, axioms as pinned), selfhost PASS (fixpoints), fuzz_lean PASS, fuzz_qemu PASS,
 fuzz_j PASS, mathlib PASS, leanc PASS; arm SKIP (no DeepMind model), x86 SKIP (no Kraken), nk_lean SKIP (not in tree).
 `spec_check.sh`: Spec/ matches FROZEN.sha256.
+
+## Exception: Testing/denotes_real (reverted after merge)
+TinyA..TinyT.lean and genl/*.lean keep the deprecated names (if_pos/if_neg/...). They are the source of the pinned
+prelude export tinyg.ndjson (EXP_TINYG in check_prelude.sh); renaming lemmas changes the exported terms, so
+`REEXPORT=1 check_prelude.sh` failed on the sha pin. Re-pinning would mean re-running the con-leche acceptance; the
+warnings are not worth that.

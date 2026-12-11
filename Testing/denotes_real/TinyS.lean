@@ -27,11 +27,11 @@ theorem ite_lt : ∀ (a b : Nat) (t e : UInt64),
   have hlt : (UInt64.ofNat a < UInt64.ofNat b) ↔ a % 18446744073709551616 < b % 18446744073709551616 := by
     rw [UInt64.lt_iff_toNat_lt]; simp
   by_cases h : UInt64.ofNat a < UInt64.ofNat b
-  · rw [ite_eq_left h]
+  · rw [if_pos h]
     have : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) = false := by
       have := hlt.mp h; cases hb : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) <;> simp_all [Nat.ble_eq] <;> omega
     rw [this]; rfl
-  · rw [ite_eq_right h]
+  · rw [if_neg h]
     have : Nat.ble (b % 18446744073709551616) (a % 18446744073709551616) = true := by
       have := mt hlt.mpr h; rw [Nat.ble_eq]; omega
     rw [this]; rfl
