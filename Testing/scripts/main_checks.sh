@@ -19,6 +19,11 @@
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
 #                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
+#                prelude: Testing/denotes_real/check_prelude.sh (the ONE external prelude fact `Close.PreludeOk`: sha256 pins of
+#                tinyg.ndjson and PreludeX.lean, con-leche --verified accepts, PreOk true, constant count);
+#                prelude_reexport: the same with REEXPORT=1 (TinyG.lean re-exported with leanexport must reproduce the
+#                pinned tinyg.ndjson: catches ANY edit of the pinned prelude sources, renames included); SKIP without
+#                `leanexport` (lean4export v4.35.0-rc3) on PATH
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
 #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
@@ -100,6 +105,22 @@ s_close_e2e() {
   grep -q "^pre: .*PreOk true" "$O"
   grep -q "^closePre: .*PreOk true" "$O"
   echo "CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)"
+}
+s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
+  [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
+  Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
+  ! grep -q "FAIL" "$W/prelude.out" || exit 1
+  [ "$(grep -c '^sha256 ok: ' "$W/prelude.out")" = 2 ]
+  echo "check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; $(tail -1 "$W/prelude.out"))"
+}
+s_prelude_reexport() {
+  [ -d bridge/.lake/packages/con-leche ] || { echo "REEXPORT=1 check_prelude.sh: needs con-leche in bridge/.lake/packages; not present"; exit 77; }
+  command -v leanexport >/dev/null || { echo "REEXPORT=1 check_prelude.sh (TinyG.lean re-export = pinned tinyg.ndjson): needs leanexport (lean4export v4.35.0-rc3) on PATH; not present"; exit 77; }
+  REEXPORT=1 Testing/denotes_real/check_prelude.sh > "$W/prelude_reexport.out" 2>&1 || { tail -20 "$W/prelude_reexport.out"; exit 1; }
+  ! grep -q "FAIL" "$W/prelude_reexport.out" || exit 1
+  grep -q "^re-export of TinyG.lean reproduces tinyg.ndjson" "$W/prelude_reexport.out"
+  [ "$(grep -c '^sha256 ok: ' "$W/prelude_reexport.out")" = 3 ]
+  echo "REEXPORT=1 check_prelude.sh: exit 0 (re-export of TinyG.lean reproduces the pinned tinyg.ndjson)"
 }
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
@@ -223,6 +244,8 @@ step leanchecker s_leanchecker
 step nocap s_nocap
 step bridge s_bridge
 step close_e2e s_close_e2e
+step prelude s_prelude
+step prelude_reexport s_prelude_reexport
 step arm s_arm
 step x86 s_x86
 step rv s_rv

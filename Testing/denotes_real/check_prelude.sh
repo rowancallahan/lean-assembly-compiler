@@ -2,6 +2,10 @@
 # THE ONE CHECK: `Close.PreludeOk pre envPre` for pre = closePre tinyg (acc: con-leche --verified accepts; ok: PreOk = true).
 # Exits nonzero on any failure, hash mismatch or constant-count mismatch. Run from anywhere; needs the rc3 toolchain and `lake build Joint` in Main/.
 # Optional: REEXPORT=1 re-exports TinyG.lean with leanexport and checks its sha256 equals the committed tinyg.ndjson (R5).
+# PINNED SOURCES: TinyG.lean is the source of the pinned export tinyg.ndjson (EXP_TINYG); the other Tiny*.lean and
+# genl/*.lean are the sources of the other committed exports. Any edit of these files, including renames of
+# (deprecated) lemma names in proofs, changes the exported terms: it requires re-export and re-pin (new EXP_TINYG,
+# EXPECTED_CONSTS, a new con-leche run). Gate: main_checks.sh steps `prelude` and `prelude_reexport`.
 set -e
 # NOTE: run on a CLEAN lake build (see Testing/TRUST.md); a stale incremental olean once failed leanchecker/con-leche.
 H=$(cd "$(dirname "$0")" && pwd); cd $H/../../Main
