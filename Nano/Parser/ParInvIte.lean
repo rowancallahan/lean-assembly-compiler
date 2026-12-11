@@ -30,7 +30,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
   subst ea'
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have rA := R1.2.2.2.2.2.2.2.1
+  have rA := R1.arena
   have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
   generalize e4 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 4) + 3) = cA
   generalize e3 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 3) + 3) = cB

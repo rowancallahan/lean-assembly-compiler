@@ -77,7 +77,7 @@ theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k 
     · exact ih t e
 
 theorem rep_tok0 {h ts : Buf} {st : St} {fs : List Frame} {toks : List Tok} (hT : TokL ts toks) (r : Rep h ts st fs) :
-    TokAt h 0 toks := tokAt_of r.1.1 r.2.1 r.1.2.2.2 hT 0 (Nat.zero_le _) rfl
+    TokAt h 0 toks := tokAt_of r.tokens.1 r.tsLen r.tokens.2.2.2 hT 0 (Nat.zero_le _) rfl
 
 /-- `hprev` of task 73 from the reachability obligation "the token before `afterColon` is no numeral" -/
 theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List Frame} {st : St}
@@ -93,7 +93,7 @@ theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List F
   have hne : pre ≠ [] := by intro e; simp [e] at ht
   obtain ⟨hn, _, _⟩ := rep_bounds r
   have x : TokAt h 0 (pre ++ st.toks) := by rw [hpre]; exact rep_tok0 hT r
-  rcases prev_cell hn x r.2.2.2.1 hne with ⟨t', e1, e2⟩ | ⟨y, e1, e2⟩ | ⟨v, e1⟩
+  rcases prev_cell hn x r.toks hne with ⟨t', e1, e2⟩ | ⟨y, e1, e2⟩ | ⟨v, e1⟩
   · rw [e1] at ht ⊢
     have hm : Tok.k t' ∈ toks := by rw [← hpre]; exact List.mem_append_left _ (List.mem_of_getLast? e1)
     have := tokL_kw hT t' hm
@@ -120,9 +120,9 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   have hSm := hR.small (small_init _)
   obtain ⟨sm1, sm2, sm3, sm4, -, sm6, -, -, sm9⟩ := hSm
   dsimp only at sm1 sm2 sm3 sm4 sm6 sm9
-  have hv4 : st.vals.length ≤ 4096 := r.2.2.2.2.2.2.2.1.2.2.2.1
+  have hv4 : st.vals.length ≤ 4096 := r.arena.2.2.2.1
   have hnni : st.cur.nni < 2 ^ 63 := by
-    have rD := r.2.2.2.2.2.2.1
+    have rD := r.defs
     have hfd : f.isDefs = false := by cases f <;> first | rfl | exact absurd rfl hf
     have hD2 : inDefF (f :: fs) = true := by
       simp only [inDefF, List.all_cons, hfd, Bool.not_false, Bool.true_and]; exact hD
@@ -222,13 +222,13 @@ theorem reach_defClose {toks : List Tok} {fs : List Frame} {st : St} (hR : Reach
   | cons x r => simp [finalsLast, Frame.final] at this
 
 theorem status_acc {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (e : bget h 0 = 1) : st.acc = false := by
-  have := r.2.2.1; rw [e] at this
+  have := r.status; rw [e] at this
   cases ha : st.acc
   · rfl
   · rw [ha] at this; exact absurd this (by decide)
 
 theorem status_acc2 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (e : bget h 0 = 2) : st.acc = true := by
-  have := r.2.2.1; rw [e] at this
+  have := r.status; rw [e] at this
   cases ha : st.acc
   · rw [ha] at this; exact absurd this (by decide)
   · rfl
@@ -247,8 +247,8 @@ theorem step_any {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {f : Frame} 
 theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
     RepAPI ts toks (RepR ts toks) where
   init := ⟨rep_init ts toks hT hts, .refl _, rfl⟩
-  running := fun r => by have := r.1.2.2.1; rw [r.2.2] at this; simpa using this
-  ntasks := fun r => ntasks_of r.1.2.2.2.2.2.2.2.2.2.2.2.2.2
+  running := fun r => by have := r.1.status; rw [r.2.2] at this; simpa using this
+  ntasks := fun r => ntasks_of r.1.tasks
   step := by
     intro h f fs st r s1
     have hs : bget (step h) 0 ≠ 0 := by rw [s1]; decide

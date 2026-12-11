@@ -85,15 +85,15 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
   have n6 : (bget g (d11 + bget g 3) == 6) = false := by simpa using c6
   have n14 : (bget g (d11 + bget g 3) == 14) = false := by simpa using c14
   simp only [n6, n14, Bool.false_eq_true, ite_false] at hs ⊢
-  have p3le := R1.2.2.2.1.le
+  have p3le := R1.toks.le
   by_cases c30 : bget g (d11 + bget g 3) = 30
   · simp only [c30, beq_self_eq_true, ite_true] at hs ⊢
-    obtain ⟨rest, et, tr⟩ := tok_kw R1.2.2.2.1 R1.1 R1.2.1 c30 (by decide) (by decide) (by decide)
+    obtain ⟨rest, et, tr⟩ := tok_kw R1.toks R1.tokens R1.tsLen c30 (by decide) (by decide) (by decide)
     have ea : d11 + bget g 3 + 1 = d11 + (bget g 3 + 1) := by rw [UInt64.add_assoc]
     rw [ea] at hs ⊢
     by_cases c31 : bget g (d11 + (bget g 3 + 1)) = 31
     · simp only [c31, beq_self_eq_true, ite_true] at hs ⊢
-      obtain ⟨rest2, et2, tr2⟩ := tok_kw tr R1.1 R1.2.1 c31 (by decide) (by decide) (by decide)
+      obtain ⟨rest2, et2, tr2⟩ := tok_kw tr R1.tokens R1.tsLen c31 (by decide) (by decide) (by decide)
       have e2 : bget g 3 + 1 + 1 = bget g 3 + 2 := by rw [UInt64.add_assoc]; rfl
       rw [e2] at tr2
       have R2 := rep_set3 R1 tr2
@@ -133,7 +133,7 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
       have hp : T.toNat - 38 < 2 ^ 64 := by omega
       have ecw : calleeW (.pr (T.toNat - 38)) = 512 + (T - 38) := by
         simp only [calleeW]; apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, ej]; simp <;> omega
-      have e8 := R2.2.2.2.2.2.2.2.1.2.2.1
+      have e8 := R2.arena.2.2.1
       have R3 := rep_push (.mkCallN (.pr (T.toNat - 38)) st.vals.length) (512 + (T - 38)) (bget (bset (bset g 31 (T - 38)) 3 (bget g 3 + 1)) 8)
         R2 (by simp [inDefF, Frame.isDefs]) ⟨ecw.symm, e8⟩ (pushOK hs)
       have ev91 : v91 (T - 38) = (primAr (T.toNat - 38)).toUInt64 := by
@@ -191,8 +191,8 @@ theorem prim_id_setup {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st
       bget g3 22 = (((findD (rows st) (nm.map UInt64.toNat)).map (· + 1)).getD 0).toUInt64 ∧
       Same 21 g g2 ∧ Same 22 g2 g3 := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [R1.1.2.2.2]; have := R1.2.1; simp; omega
-  obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id R1.2.2.2.1 R1.1 c14
+  have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [R1.tokens.2.2.2]; have := R1.tsLen; simp; omega
+  obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id R1.toks R1.tokens c14
   have z0 : v0 g (bget g 3) = bset g 31 0 := by simp [v0, c14]
   have R1' := rep_31 R1 0
   have e31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 0) i = bget g i := fun i hi => bget_bset' _ _ _ _ (by simp; omega)
@@ -200,14 +200,14 @@ theorem prim_id_setup {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st
   have hNm1 : NameOK (bset g 31 0) (bget g 3) nm := nameOK_frame et1 (by omega) hNm
   have h71 : (bget (bset g 31 0) 7).toNat < 2 ^ 24 := by rw [e31 7 (by decide)]; exact h7
   have hl1 : 31 < (bset g 31 0).length := by simp [length_bset]; omega
-  obtain ⟨s21, hfb⟩ := v7_findB R1'.2.2.2.2.2.1 h71 hl1 hNm1
+  obtain ⟨s21, hfb⟩ := v7_findB R1'.binds h71 hl1 hNm1
   have R2 := rep_same R1' s21 (Or.inl rfl) (v7_drop _ _ _ _)
   generalize hg2 : v7 16777216 (bset g 31 0) (bget (bset g 31 0) 4) (bget g 3) = g2 at s21 hfb R2
   have et2 : TokAgree (bset g 31 0) g2 := ⟨s21.2 7 (by decide) (by decide), fun i hi => s21.2 i (by omega) (by omega)⟩
   have hNm2 : NameOK g2 (bget g 3) nm := nameOK_frame et2 (by omega) hNm1
   have h72 : (bget g2 7).toNat < 2 ^ 24 := by rw [et2.1]; exact h71
   have hl2 : 31 < g2.length := by rw [s21.1]; exact hl1
-  have hD2 : DefsRep g2 st true := by have := R2.2.2.2.2.2.2.1; rwa [hin] at this
+  have hD2 : DefsRep g2 st true := by have := R2.defs; rwa [hin] at this
   obtain ⟨s22, h22⟩ := v8_rows hD2 h72 hl2 hNm2
   have R3 := rep_same R2 s22 (Or.inr rfl) (ParInv.drop_v8 _ _ _)
   generalize hg3 : v8 g2 (bget g2 12 + 1) (bget g 3) = g3 at s22 h22 R3
@@ -245,11 +245,11 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
     (bget (v7 16777216 (bset g 31 0) (bget (bset g 31 0) 4) (bget g 3)) 12 + 1) (bget g 3)) 3 q = G at hs R4 hfb h22 ⊢
   obtain ⟨hn4, hl4, har4⟩ := rep_bounds R4
   have dead : ∀ X : Buf, X = bset G 0 0 → bget X 0 ≠ 0 → False := fun X e hx => hx (by rw [e]; exact stat0 _ (by omega))
-  have g12 : (bget G 12).toNat = st.defs.length := R4.2.2.2.2.2.2.1.1
-  have g30 : bget G 30 = b01 st.arm := R4.2.2.2.2.2.2.2.2.2.2.1
-  have g8 : (bget G 8).toNat = st.vals.length := R4.2.2.2.2.2.2.2.1.2.2.1
+  have g12 : (bget G 12).toNat = st.defs.length := R4.defs.1
+  have g30 : bget G 30 = b01 st.arm := R4.arm
+  have g8 : (bget G 8).toNat = st.vals.length := R4.arena.2.2.1
   have hdl : st.defs.length < 512 := by
-    have := R4.2.2.2.2.2.2.1.2.2.2.2.1; rw [hin] at this; simp only [ite_true] at this; exact this.2
+    have := R4.defs.2.2.2.2.1; rw [hin] at this; simp only [ite_true] at this; exact this.2
   rcases hfb with ⟨h21, hnone⟩ | ⟨i, h21, hi, hsome⟩
   · rw [h21] at hs ⊢; simp only [beq_self_eq_true, ite_true] at hs ⊢
     cases hfd : findD (rows st) (nm.map UInt64.toNat) with
@@ -298,7 +298,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
         have cell6 : bget (v1 G 45 j.toUInt64 (bget G 8)) (d7 + 8 * j.toUInt64 + 6) = bget G (d7 + 8 * j.toUInt64 + 6) :=
           U1 _ (by rw [defCell j (by omega) 6 (by decide)]; simp) (Or.inr (by rw [defCell j (by omega) 6 (by decide)]; omega))
         rw [cell6] at hs ⊢
-        have rowj := (R4.2.2.2.2.2.2.1.2.2.2.1 j jlt).1
+        have rowj := (R4.defs.2.2.2.1 j jlt).1
         have a6 : (bget G (d7 + 8 * j.toUInt64 + 6)).toNat = (st.defs[j]'jlt).params.length := rowj.2.2.2.2.2.1
         have R5 := rep_push (.mkCallN (.df j) st.vals.length) j.toUInt64 (bget G 8) R4 (by simp [inDefF, Frame.isDefs])
           ⟨rfl, g8⟩ (pushOK hs)
@@ -311,7 +311,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
           simp
         have hfd' : findD (st.defs ++ [st.cur]) (nm.map UInt64.toNat) = some j := hfd
         simp [stepF, et, hnone, rows, hfd', jd]
-  · have rB := R4.2.2.2.2.2.1
+  · have rB := R4.binds
     have i1024 : i < 1024 := by have := rB.2.1; simp at this; omega
     have n0 : (bget G 21 == 0) = false := by
       rw [h21]; apply beq_false_of_ne; intro e; have := congrArg UInt64.toNat e; simp at this; omega

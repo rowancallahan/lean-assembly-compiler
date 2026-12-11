@@ -73,24 +73,28 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
 theorem repZ_frameT {h h' ts : Buf} {st : St} (r : RepZ h ts st)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) : RepZ h' ts st := by
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
+  have r32 := r.sslot; have rO := r.out
   have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
   have c : ∀ n : UInt64, n.toNat < 64 → n.toNat ≠ 5 → bget h' n = bget h n := fun n a b => e n b (Or.inl a)
   have et : TokAgree h h' := ⟨c 7 (by decide) (by decide), fun i hi => e i (by omega) (Or.inr (by omega))⟩
   have es : ShTabAgree h h' := fun i a _ => e i (by omega) (Or.inr (by omega))
-  exact ⟨tokensAt_frame rT et rts, rts, by rw [c 0 (by decide) (by decide)]; exact r0,
-    by rw [c 3 (by decide) (by decide)]; exact tokAt_frame et hn r3, by rw [c 11 (by decide) (by decide)]; exact r11,
-    binds_frame rB (c 4 (by decide) (by decide)) (fun i a _ => e i (by omega) (Or.inr (by omega))) et hn es,
-    defs_frame rD (c 12 (by decide) (by decide)) (c 27 (by decide) (by decide)) (c 26 (by decide) (by decide))
+  exact {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide)]; exact r0,
+    toks := by rw [c 3 (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := by rw [c 11 (by decide) (by decide)]; exact r11,
+    binds := binds_frame rB (c 4 (by decide) (by decide)) (fun i a _ => e i (by omega) (Or.inr (by omega))) et hn es,
+    defs := defs_frame rD (c 12 (by decide) (by decide)) (c 27 (by decide) (by decide)) (c 26 (by decide) (by decide))
       (fun i a _ => e i (by omega) (Or.inr (by omega))) et hn es,
-    arena_frame rA (c 8 (by decide) (by decide)) (c 9 (by decide) (by decide)) (fun i a _ => e i (by omega) (Or.inr (by omega))) es,
-    fun s hs => by rw [c 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    fun x hx => by rw [c 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    by rw [c 30 (by decide) (by decide)]; exact r30, by rw [c 32 (by decide) (by decide)]; exact r32, out_frame rO ed⟩
+    arena := arena_frame rA (c 8 (by decide) (by decide)) (c 9 (by decide) (by decide)) (fun i a _ => e i (by omega) (Or.inr (by omega))) es,
+    ty := fun s hs => by rw [c 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
+    stash := fun x hx => by rw [c 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
+    arm := by rw [c 30 (by decide) (by decide)]; exact r30, sslot := by rw [c 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed }
 
 theorem rep_of_repZ {h ts : Buf} {st : St} (R : RepZ h ts st) (T : TasksRep h st.arena [.defs]) : Rep h ts st [.defs] :=
-  ⟨R.1, R.2.1, R.2.2.1, R.2.2.2.1, R.2.2.2.2.1, R.2.2.2.2.2.1, R.2.2.2.2.2.2.1, R.2.2.2.2.2.2.2.1, R.2.2.2.2.2.2.2.2.1,
-    R.2.2.2.2.2.2.2.2.2.1, R.2.2.2.2.2.2.2.2.2.2.1, R.2.2.2.2.2.2.2.2.2.2.2.1, R.2.2.2.2.2.2.2.2.2.2.2.2, T⟩
+  {
+    tokens := R.tokens, tsLen := R.tsLen, status := R.status, toks := R.toks, nx := R.nx, binds := R.binds, defs := R.defs, arena := R.arena, ty := R.ty,
+    stash := R.stash, arm := R.arm, sslot := R.sslot, out := R.out, tasks := T }
 
 /-- **task 83** (close a def): the open row is finished, `.defs` pushed, `21` emitted -/
 theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
@@ -102,7 +106,9 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
   obtain ⟨hn, hlen, har⟩ := rep_bounds R1
   have ev : step h = v144 g a b := by rw [E]; rfl
   rw [v144_eq g a b (by omega)] at ev
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := R1
+  have rT := R1.tokens; have rts := R1.tsLen; have r0 := R1.status; have r3 := R1.toks; have r11 := R1.nx
+  have rB := R1.binds; have rD := R1.defs; have rA := R1.arena; have r25 := R1.ty; have r29 := R1.stash
+  have r30 := R1.arm; have r32 := R1.sslot; have rO := R1.out; have rK := R1.tasks
   have rD' : DefsRep g st true := rD
   have d512 : st.defs.length < 512 := by
     have := rD'.2.2.2.2.1; simp only [ite_true] at this; exact this.2
@@ -113,15 +119,16 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
   have et : TokAgree g g1 := ⟨e 7 (by decide), fun i hi => e i (by omega)⟩
   have es : ShTabAgree g g1 := fun i a _ => e i (by omega)
   have RZ : RepZ g1 ts { st with defs := st.defs ++ [st.cur] } :=
-    ⟨tokensAt_frame rT et rts, rts, by rw [e 0 (by decide)]; exact r0, by rw [e 3 (by decide)]; exact tokAt_frame et hn r3,
-      by rw [e 11 (by decide)]; exact r11,
-      binds_frame rB (e 4 (by decide)) (fun i a _ => e i (by omega)) et hn es,
-      defsRep_close rD' e12 e et hn,
-      arena_frame rA (e 8 (by decide)) (e 9 (by decide)) (fun i a _ => e i (by omega)) es,
-      fun s hs => by rw [e 25 (by decide)]; exact (r25 s hs).frame es,
-      fun x hx => by rw [e 29 (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-      by rw [e 30 (by decide)]; exact r30, by rw [e 32 (by decide)]; exact r32,
-      out_frame rO (by rw [← hg1]; exact drop_bset0 _ _ _ (by decide))⟩
+    {
+      tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [e 0 (by decide)]; exact r0, toks := by rw [e 3 (by decide)]; exact tokAt_frame et hn r3,
+      nx := by rw [e 11 (by decide)]; exact r11,
+      binds := binds_frame rB (e 4 (by decide)) (fun i a _ => e i (by omega)) et hn es,
+      defs := defsRep_close rD' e12 e et hn,
+      arena := arena_frame rA (e 8 (by decide)) (e 9 (by decide)) (fun i a _ => e i (by omega)) es,
+      ty := fun s hs => by rw [e 25 (by decide)]; exact (r25 s hs).frame es,
+      stash := fun x hx => by rw [e 29 (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
+      arm := by rw [e 30 (by decide)]; exact r30, sslot := by rw [e 32 (by decide)]; exact r32,
+      out := out_frame rO (by rw [← hg1]; exact drop_bset0 _ _ _ (by decide)) }
   have T1 : TasksRep g1 st.arena [] := tasks_frame rK (e 5 (by decide)) (fun i a b => by simp at b; omega) et hn es
     (fun i a b => e i (by omega)) har
   have T2 := tasks_push .defs 0 0 T1 (by decide) (by omega) (by rw [e 7 (by decide)]; exact hn) har trivial

@@ -27,7 +27,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rT := R1.1; have rts := R1.2.1; have r3 := R1.2.2.2.1
+  have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
   have hl31 : 31 < g.length := by omega
   have ev0 : step h = v124 g a b := by rw [E]; rfl
   rw [ev0] at hs ⊢
@@ -40,7 +40,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   simp only [c14, beq_self_eq_true, ite_true] at hs ⊢
   obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
   have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
-  have hB := R1.2.2.2.2.2.1
+  have hB := R1.binds
   have hbl := hB.2.1
   obtain ⟨hS, hres⟩ := v7_findB hB h7 hl31 hNm
   generalize hG1 : v7 16777216 g (bget g 4) (bget g 3) = G1 at hS hres hs ⊢
@@ -81,7 +81,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   generalize hG2 : bset G1 3 (bget g 3 + 2 + 2 * nm.length.toUInt64) = G2 at RC hs ⊢
   have e2 : ∀ i : UInt64, i.toNat ≠ 3 → i.toNat ≠ 21 → i.toNat ≠ 31 → bget G2 i = bget g i := fun i a b c => by
     rw [← hG2, bget_bset' _ _ _ _ (by simp; omega)]; exact hS.2 i b c
-  have rD := R1.2.2.2.2.2.2.1
+  have rD := R1.defs
   rw [hfs] at rD
   obtain ⟨d12, dlt, _, _, dcur, _, _, _⟩ := rD
   simp only [ite_true] at dcur
@@ -146,7 +146,7 @@ theorem rep_v5_hi {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (hs : bget (v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (b01 p) n.toUInt64) 0 ≠ 0) :
     ∀ i : UInt64, 147520 ≤ i.toNat → bget (v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (b01 p) n.toUInt64) i = bget h i := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds r
-  have rA := r.2.2.2.2.2.2.2.1
+  have rA := r.arena
   obtain ⟨g1, g2, g3⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
   have en : n.toUInt64.toNat = n := by simp; omega
   have h8 := rA.2.2.1; have h9 := rA.1; have hv4 := rA.2.2.2.1
@@ -182,7 +182,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
   have ev : step h = v125 g a b := by rw [E]; rfl
   rw [ev] at hs ⊢
   subst hf
-  have rD := R1.2.2.2.2.2.2.1
+  have rD := R1.defs
   rw [hfs] at rD
   obtain ⟨d12, dlt, _, _, dcur, _, _, _⟩ := rD
   simp only [ite_true] at dcur
@@ -210,7 +210,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     rw [eb1] at hs ⊢
     generalize hH2 : v5 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64 = H2 at hs ⊢
-    have hI9 : (bget g 9).toNat = st.arena.length := R1.2.2.2.2.2.2.2.1.1
+    have hI9 : (bget g 9).toNat = st.arena.length := R1.arena.1
     have hX : (bget (v5 g 2 0 1 4 0 0) 9).toNat ≤ st.arena.length + 1 := by
       rcases v5_c9 g 2 0 1 4 0 0 with e | e | e
       · rw [e, UInt64.toNat_add]; simp; omega
@@ -233,11 +233,11 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       have hs1 : bget (v5 g 2 0 1 4 0 0) 0 ≠ 0 := fun e => hs2 (hH2 ▸ v5_stat _ _ _ _ _ _ _ e)
       have hJ : st.vals.length < 4096 := by
         have := UInt64.lt_iff_toNat_lt.mp (v5_guards g 2 0 1 4 0 0 (by omega) hs1).2.2
-        simp [d4, R1.2.2.2.2.2.2.2.1.2.2.1] at this; omega
+        simp [d4, R1.arena.2.2.1] at this; omega
       have hs2' : bget (v5 (v5 g 2 0 1 4 0 0) 8 st.defs.length.toUInt64 (k + 1).toUInt64 w 0 (k + 1).toUInt64) 0 ≠ 0 := by
         rw [hH2]; exact hs2
       obtain ⟨L, ES, AR, LO, HI, DR, c9e, ⟨ids, rn⟩, fz5⟩ := arena_cont g st.arena st.vals k st.defs.length st.cur.res w
-        R1.2.2.2.2.2.2.2.1 (by omega) hkv (by omega) hJ c3 (by omega) (by omega) hs1 hs2'
+        R1.arena (by omega) hkv (by omega) hJ c3 (by omega) (by omega) hs1 hs2'
       rw [hH2] at L ES AR LO HI DR c9e rn fz5
       -- the input-count check
       cases rn with
@@ -257,7 +257,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       have hinp : ¬ (((st.vals.take k).reverse).filter RN.isInp).length = k := by
         intro e; rw [e] at hchk; simp at hchk
       rw [c9e]; simp only [UInt64.add_sub_cancel]
-      have rT := R1.2.2.2.2.2.2.2.2.2.2.2.2.2
+      have rT := R1.tasks
       have et : TokAgree g _ := ⟨LO 7 (by decide) (by decide) (by decide), fun i hi => HI i (by omega)⟩
       let ld : RN := RN.mk 2 0 1 (some .nt) false []
       let nd : RN := RN.mk 8 st.defs.length (k + 1) st.cur.res false (ld :: (st.vals.take k).reverse)

@@ -58,7 +58,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rT := R1.1; have rts := R1.2.1; have r3 := R1.2.2.2.1
+  have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
   have h7 : (bget g 7).toNat < 2 ^ 24 := by rw [rT.2.2.2]; simp; omega
   have p3 := r3.le
   have hl31 : 31 < g.length := by omega
@@ -78,7 +78,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
     exact ⟨[.prim 0], st, by simp [stepF, et], R2⟩
   by_cases c14 : bget g (d11 + bget g 3) = 14
   · obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id r3 rT c14
-    have rB := R1.2.2.2.2.2.1
+    have rB := R1.binds
     obtain ⟨s21, hfb⟩ := v7_findB rB h7 hl31 hNm
     have hdrop := v7_drop 16777216 g (bget g 4) (bget g 3)
     have ev : step h = v120 g a b := by rw [E]; simp [v96]

@@ -14,15 +14,15 @@ theorem TokAt.id_inv {h : Buf} {p : UInt64} {x : List Nat} {rest : List Tok} (r 
 theorem cur_id {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hc : bget h (d11 + bget h 3) = 14) :
     ∃ x rest q, st.toks = .id x :: rest ∧ NameAt h (bget h 3) x ∧ v86 16777216 h (bget h 3 + 1) = bset h 3 q ∧
       Rep (bset h 3 q) ts { st with toks := rest } fs := by
-  rcases tok_cases r.2.2.2.1 r.1 with ⟨_, h0⟩ | ⟨_, _, _, h5⟩ | ⟨x, rest, et, _⟩ | ⟨t, _, _, ht, _, _, t14, _⟩
+  rcases tok_cases r.toks r.tokens with ⟨_, h0⟩ | ⟨_, _, _, h5⟩ | ⟨x, rest, et, _⟩ | ⟨t, _, _, ht, _, _, t14, _⟩
   · rw [hc] at h0; exact absurd h0 (by decide)
   · rw [hc] at h5; exact absurd h5 (by decide)
-  · have p3 := r.2.2.2.1
+  · have p3 := r.toks
     rw [et] at p3
     obtain ⟨nm, a, ex, tr⟩ := p3.id_inv
     have hn7 := (rep_bounds r).1
     have b1 := a.2.2
-    have h7' : (bget h 7).toNat < 2 ^ 24 := by rw [r.1.2.2.2]; have := r.2.1; simp; omega
+    have h7' : (bget h 7).toNat < 2 ^ 24 := by rw [r.tokens.2.2.2]; have := r.tsLen; simp; omega
     have p1 : (bget h 3 + 1).toNat = (bget h 3).toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
     have sk := v86_skip nm 16777216 h (bget h 3 + 1) a.2.1 (by have := p1; omega) (by omega)
     refine ⟨x, rest, _, et, ⟨nm, a, ex⟩, sk, ?_⟩
@@ -190,7 +190,7 @@ theorem h_letPairY {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List 
             fun i hi => by rw [(tokAgree_set3 _ _).2 i hi, (tokAgree_set3 _ _).2 i hi, (tokAgree_set3 _ _).2 i hi]⟩
         have R5 := rep_push (.letPairSemi y tl) (bget h1 3) (b01 tl) R4 (by simp [inDefF, Frame.isDefs])
           ⟨nameAt_rep R1 ta ny, rfl⟩ (pushOK (pushOK hs))
-        have R6 := rep_push (.stash x) a (b01 tl) R5 (by simp [inDefF, Frame.isDefs]) (nameAt_ts R1.1 R5.1 R1.2.1 ea1) (pushOK hs)
+        have R6 := rep_push (.stash x) a (b01 tl) R5 (by simp [inDefF, Frame.isDefs]) (nameAt_ts R1.tokens R5.tokens R1.tsLen ea1) (pushOK hs)
         have R7 := rep_push (.expr 0 0) 0 0 R6 (by simp [inDefF, Frame.isDefs]) ⟨rfl, rfl⟩ hs
         refine ⟨[.expr 0 0, .stash x, .letPairSemi y tl], _, ?_, R7⟩
         have et2' : r0 = .k 7 :: r1 := et2
@@ -206,21 +206,24 @@ theorem h_letPairY {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List 
 /-! ## task 52: `stash x` (v115): h[29] := the position of x -/
 theorem rep_set29 {h ts : Buf} {st : St} {fs : List Frame} {pos : UInt64} {x : List Nat} (r : Rep h ts st fs) (hx : NameAt h pos x) :
     Rep (bset h 29 pos) ts { st with stash := some x } fs := by
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, _, r30, r32, rO, rK⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r30 := r.arm; have r32 := r.sslot
+  have rO := r.out; have rK := r.tasks
   have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
   have u : (29 : UInt64).toNat = 29 := rfl
   have c : ∀ i : UInt64, i.toNat ≠ 29 → bget (bset h 29 pos) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 29 pos) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
   have es : ShTabAgree h (bset h 29 pos) := fun i a _ => c i (by omega)
   have ea : ArenaAgree h (bset h 29 pos) := fun i a _ => c i (by omega)
-  refine ⟨tokensAt_frame rT et rts, rts, by rw [c 0 (by decide)]; exact r0, by rw [c 3 (by decide)]; exact tokAt_frame et hn r3,
-    by rw [c 11 (by decide)]; exact r11, binds_frame rB (c 4 (by decide)) (fun i a _ => c i (by omega)) et hn es,
-    defs_frame rD (c 12 (by decide)) (c 27 (by decide)) (c 26 (by decide)) (fun i a _ => c i (by omega)) et hn es,
-    arena_frame rA (c 8 (by decide)) (c 9 (by decide)) (fun i a _ => c i (by omega)) es,
-    fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
-    fun y hy => by rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp only [Option.some.injEq] at hy; subst hy; exact nameAt_frame et (by omega) hx,
-    by rw [c 30 (by decide)]; exact r30, by rw [c 32 (by decide)]; exact r32, out_frame rO (drop_bset0 _ _ _ (by decide)),
-    tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1⟩
+  refine {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide)]; exact r0, toks := by rw [c 3 (by decide)]; exact tokAt_frame et hn r3,
+    nx := by rw [c 11 (by decide)]; exact r11, binds := binds_frame rB (c 4 (by decide)) (fun i a _ => c i (by omega)) et hn es,
+    defs := defs_frame rD (c 12 (by decide)) (c 27 (by decide)) (c 26 (by decide)) (fun i a _ => c i (by omega)) et hn es,
+    arena := arena_frame rA (c 8 (by decide)) (c 9 (by decide)) (fun i a _ => c i (by omega)) es,
+    ty := fun s hs => by rw [c 25 (by decide)]; exact (r25 s hs).frame es,
+    stash := fun y hy => by rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp only [Option.some.injEq] at hy; subst hy; exact nameAt_frame et (by omega) hx,
+    arm := by rw [c 30 (by decide)]; exact r30, sslot := by rw [c 32 (by decide)]; exact r32, out := out_frame rO (drop_bset0 _ _ _ (by decide)),
+    tasks := tasks_frame rK (c 5 (by decide)) (fun i a _ => c i (by omega)) et hn es ea rA.2.1 }
 
 theorem h_stash {h ts : Buf} {st : St} {x : List Nat} {fs : List Frame} (r : Rep h ts st (.stash x :: fs)) :
     ∃ k st', stepF (.stash x) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
@@ -228,7 +231,7 @@ theorem h_stash {h ts : Buf} {st : St} {x : List Nat} {fs : List Frame} (r : Rep
   simp only [FrameArgs] at ea
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E
-  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a x := nameAt_ts r.1 R1.1 r.2.1 ea
+  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a x := nameAt_ts r.tokens R1.tokens r.tsLen ea
   generalize bset h 5 fs.length.toUInt64 = h1 at E R1 ea1
   have ev : step h = bset h1 29 a := by rw [E]; simp [Frame.code, v96, v115]
   rw [ev]

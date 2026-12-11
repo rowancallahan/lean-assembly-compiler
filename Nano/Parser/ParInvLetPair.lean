@@ -54,7 +54,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E eb
   subst eb
-  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a y := nameAt_ts r.1 R1.1 r.2.1 ea
+  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a y := nameAt_ts r.tokens R1.tokens r.tsLen ea
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1 ea1
   have ev : step h = v117 h1 a (b01 tl) := by rw [E]; simp [Frame.code, v96]
   rw [ev] at hs ⊢
@@ -65,7 +65,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
   · simp only [c13, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, R2⟩ := cur_tok R1 13 c13 (by decide) (by decide) (by decide)
     generalize hH2 : bset h1 3 (bget h1 3 + 1) = H2 at hs R2 ⊢
-    have rA := R2.2.2.2.2.2.2.2.1
+    have rA := R2.arena
     obtain ⟨top, vs, evs⟩ : ∃ top vs, st.vals = top :: vs := by
       match hq : st.vals with
       | [] => exact absurd hq hv
@@ -77,8 +77,8 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
     have ft : ShOpt H2 (bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3)) top.sh := by
       have := rt.fields.2.2.2.1; simp only [fld] at this; rw [o0]; simpa [evs] using this
     generalize ew : bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3) = w at hs ft ⊢
-    have s11 : bget H2 11 = st.nx.toUInt64 := R2.2.2.2.2.1
-    have j4 : (bget H2 4).toNat = st.binds.length := R2.2.2.2.2.2.1.1
+    have s11 : bget H2 11 = st.nx.toUInt64 := R2.nx
+    have j4 : (bget H2 4).toNat = st.binds.length := R2.binds.1
     rw [s11] at hs ⊢
     have hl2 := (rep_bounds R2).2.1
     have st4 : bget (v1 (v1 H2 12 st.nx.toUInt64 (bget H2 4)) 1 0 (b01 tl)) 0 ≠ 0 := by
@@ -148,7 +148,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       have e29 : bget (bset H6 31 (cw (some la)).toUInt64) 29 = bget H6 29 :=
         bget_bset' _ _ _ _ (by decide)
       have hxN : NameAt (bset H6 31 (cw (some la)).toUInt64) (bget H6 29) x := by
-        have := R7.2.2.2.2.2.2.2.2.2.1 x (by simpa using hx); rwa [e29] at this
+        have := R7.stash x (by simpa using hx); rwa [e29] at this
       have slO : ShOpt (bset H6 31 (cw (some la)).toUInt64) L (some la) := ShapeCode.frame sl sh7
       have hs8 : bget (v6 (bset H6 31 (cw (some la)).toUInt64) (bget H6 29) st.nx.toUInt64 L) 0 ≠ 0 :=
         fun z => hs (v6_stat _ _ _ _ z)
@@ -158,7 +158,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       have ez : st.nx.toUInt64 + (cw (some la)).toUInt64 = (st.nx + la.width).toUInt64 := by
         apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp [cw]
       rw [ez] at hs ⊢
-      have R9 := rep_v6 R8 a (st.nx + la.width).toUInt64 Rr y (st.nx + la.width) (some rb) (nameAt_ts R1.1 R8.1 R1.2.1 ea1) rfl
+      have R9 := rep_v6 R8 a (st.nx + la.width).toUInt64 Rr y (st.nx + la.width) (some rb) (nameAt_ts R1.tokens R8.tokens R1.tsLen ea1) rfl
         srO hs
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R9⟩
       rw [hts] at hcapN

@@ -94,7 +94,7 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     (hs : bget (v10 16777216 g x y 0) 0 ≠ 0) :
     l ≠ .nt ∧ r ≠ .nt ∧ l.width + r.width < 2 ^ 20 ∧ Rep (v10 16777216 g x y 0) ts { st with ty := some (.p l r) } fs := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
-  obtain ⟨d12, dl, d27, drows, dcur, dzero, dz0, ⟨s26, sz, sd⟩, _⟩ := R.2.2.2.2.2.2.1
+  obtain ⟨d12, dl, d27, drows, dcur, dzero, dz0, ⟨s26, sz, sd⟩, _⟩ := R.defs
   have hn : bget g 26 = (bget g 26).toNat.toUInt64 := by simp
   generalize hnn : (bget g 26).toNat = n at hn s26 sz sd
   have hsc := v10_scan g x y n hn (by omega) n 16777216 0 (by omega) (by omega)
@@ -140,7 +140,9 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
       omega
     obtain ⟨L, e25, e26, eb0, eb1, eb2, U, Dr⟩ := alloc_eff g x y l.width.toUInt64 r.width.toUInt64 n hcap hl _ rfl
     generalize allocHeap g x y l.width.toUInt64 r.width.toUInt64 n = G at L e25 e26 eb0 eb1 eb2 U Dr ⊢
-    obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := R
+    have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
+    have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash
+    have r30 := R.arm; have r32 := R.sslot; have rO := R.out; have rK := R.tasks
     have cS : ∀ j : UInt64, j.toNat < 64 → j.toNat ≠ 25 → j.toNat ≠ 26 → j.toNat ≠ 31 → bget G j = bget g j :=
       fun j a b c d => U j b c d (Or.inl (by omega))
     have cLo : ∀ j : UInt64, 64 ≤ j.toNat → j.toNat < 155712 → bget G j = bget g j :=
@@ -199,7 +201,7 @@ theorem h_tyPair {h ts : Buf} {st : St} {l : Sh} {fs : List Frame} (r : Rep h ts
   have ea' : ShapeCode (bset h 5 fs.length.toUInt64) a l := ea.frame (fun j a _ => bget_bset' _ _ _ _ (by simp; omega))
   generalize bset h 5 fs.length.toUInt64 = g at E R1 ea'
   obtain ⟨rr, hr⟩ := Option.isSome_iff_exists.mp hty
-  have sc := R1.2.2.2.2.2.2.2.2.1 rr hr
+  have sc := R1.ty rr hr
   have ev : step h = v10 16777216 g a (bget g 25) 0 := by rw [E]; simp [v96, v130]
   rw [ev] at hs ⊢
   have hrw : rr.width < 2 ^ 20 := by rw [hr] at hty20; exact hty20

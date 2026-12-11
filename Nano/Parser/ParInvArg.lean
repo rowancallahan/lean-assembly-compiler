@@ -10,21 +10,24 @@ open C BufL ParSpec ParRun
 theorem rep_scratch {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 31 → bget h' i = bget h i)
     (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs := by
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := r
+  have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
+  have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
+  have r32 := r.sslot; have rO := r.out; have rK := r.tasks
   have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
   have et : TokAgree h h' := ⟨e 7 (by decide) (by decide), fun i hi => e i (by omega) (by omega)⟩
   have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega)
   have c : ∀ n : UInt64, n.toNat ≠ 21 → n.toNat ≠ 31 → bget h' n = bget h n := e
-  refine ⟨tokensAt_frame rT et rts, rts, by rw [c 0 (by decide) (by decide)]; exact r0,
-    by rw [c 3 (by decide) (by decide)]; exact tokAt_frame et hn r3, by rw [c 11 (by decide) (by decide)]; exact r11,
-    binds_frame rB (c 4 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
-    defs_frame rD (c 12 (by decide) (by decide)) (c 27 (by decide) (by decide)) (c 26 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
-    arena_frame rA (c 8 (by decide) (by decide)) (c 9 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) es,
-    fun s hs => by rw [c 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
-    fun x hx => by rw [c 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    by rw [c 30 (by decide) (by decide)]; exact r30, by rw [c 32 (by decide) (by decide)]; exact r32, out_frame rO ed,
-    tasks_frame rK (c 5 (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega)) rA.2.1⟩
+  refine {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [c 0 (by decide) (by decide)]; exact r0,
+    toks := by rw [c 3 (by decide) (by decide)]; exact tokAt_frame et hn r3, nx := by rw [c 11 (by decide) (by decide)]; exact r11,
+    binds := binds_frame rB (c 4 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
+    defs := defs_frame rD (c 12 (by decide) (by decide)) (c 27 (by decide) (by decide)) (c 26 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) et hn es,
+    arena := arena_frame rA (c 8 (by decide) (by decide)) (c 9 (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega)) es,
+    ty := fun s hs => by rw [c 25 (by decide) (by decide)]; exact (r25 s hs).frame es,
+    stash := fun x hx => by rw [c 29 (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
+    arm := by rw [c 30 (by decide) (by decide)]; exact r30, sslot := by rw [c 32 (by decide) (by decide)]; exact r32, out := out_frame rO ed,
+    tasks := tasks_frame rK (c 5 (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega)) et hn es
+      (fun i a _ => e i (by omega) (by omega)) rA.2.1 }
 
 theorem bb31 (g : Buf) (hl : 31 < g.length) (v : UInt64) : bget (bset g 31 v) 31 = v := bget_bset_same _ _ _ hl
 theorem bb31' (g : Buf) (hl : 31 < g.length) (u v : UInt64) : bget (bset (bset g 31 u) 31 v) 31 = v :=
@@ -98,7 +101,7 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
     (hD : inDefF fs = true) (ea : a = calleeW c) (eb : b.toNat = k + 1) (hka : k + 1 ≤ arity st c)
     (hc : calleeOK st c) :
     ∃ wS, parCode st c (arity st c - (k + 1)) = some wS ∧ ShapeCode g (arW g a b) wS := by
-  have rD : DefsRep g st true := hD ▸ R.2.2.2.2.2.2.1
+  have rD : DefsRep g st true := hD ▸ R.defs
   cases c with
   | df j =>
     have hjl : j < (rows st).length := hc
@@ -189,7 +192,7 @@ theorem h_argCheck {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Fram
     obtain ⟨hn, hl, har⟩ := rep_bounds R1
     have eb1 : (b - 1).toNat = k := by
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; simp; omega
-    obtain ⟨t, A, B, sh, p, ks, hv, f0, f1, fsh, ht, hA, hu, hcell⟩ := operand_fld R1.2.2.2.2.2.2.2.1 (k := k) (by omega) eb
+    obtain ⟨t, A, B, sh, p, ks, hv, f0, f1, fsh, ht, hA, hu, hcell⟩ := operand_fld R1.arena (k := k) (by omega) eb
     obtain ⟨wS, hpc, hw⟩ := arW_code R1 hD ea eb hka hc
     have e8 : bget (arG g a b) 8 = bget g 8 := arG_get g a b 8 (by decide)
     have eu : bget (arG g a b) (d3 + bget g 8 - b) = bget g (d3 + bget g 8 - b) := arG_get g a b _ (by rw [hcell]; omega)
@@ -245,7 +248,7 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
   generalize (taskAt h fs.length).b = b at E eb
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   have ebn : b = n.toUInt64 := by rw [← eb]; simp
-  have rD : DefsRep g st true := hD ▸ R1.2.2.2.2.2.2.1
+  have rD : DefsRep g st true := hD ▸ R1.defs
   subst ea ebn
   cases c with
   | df j =>

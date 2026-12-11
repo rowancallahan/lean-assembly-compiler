@@ -241,7 +241,9 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
                 nx := if n1 then st.nx else st.nx + w.width,
                 cur := { st.cur with params := st.cur.params ++ [w], nni := if n1 then st.cur.nni else st.cur.nni + 1 } } fs := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := R
+  have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
+  have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash; have r30 := R.arm
+  have r32 := R.sslot; have rO := R.out; have rK := R.tasks
   rw [hD] at rD
   obtain ⟨b4, bl, brows⟩ := rB
   obtain ⟨d12, dl, d27, drows, dcur, dzero, dz0, ⟨ds26, dsz, dsd⟩, dH⟩ := rD
@@ -268,16 +270,17 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
   have et : TokAgree g G := ⟨cS 7 (by decide) (by decide) (by decide) (by decide), fun j hj => cHi j hj⟩
   have es : ShTabAgree g G := fun j a b => cSh j a (by omega)
   have scG : ShapeCode G (bget g 25) w := sc.frame es
-  refine ⟨tokensAt_frame rT et rts, rts, by rw [cS 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
-    by rw [cS 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn7 r3, ?_, ?_, ?_,
-    arena_frame rA (cS 8 (by decide) (by decide) (by decide) (by decide)) (cS 9 (by decide) (by decide) (by decide) (by decide))
+  refine {
+    tokens := tokensAt_frame rT et rts, tsLen := rts, status := by rw [cS 0 (by decide) (by decide) (by decide) (by decide)]; exact r0,
+    toks := by rw [cS 3 (by decide) (by decide) (by decide) (by decide)]; exact tokAt_frame et hn7 r3, nx := ?_, binds := ?_, defs := ?_,
+    arena := arena_frame rA (cS 8 (by decide) (by decide) (by decide) (by decide)) (cS 9 (by decide) (by decide) (by decide) (by decide))
       (fun j a b => cLo j (by omega) b) es,
-    fun s' hs' => by rw [cS 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s' hs').frame es,
-    fun y hy => by rw [cS 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
-    by rw [cS 30 (by decide) (by decide) (by decide) (by decide)]; exact r30,
-    by rw [cS 32 (by decide) (by decide) (by decide) (by decide)]; exact r32, out_frame rO Dr,
-    tasks_frame rK (cS 5 (by decide) (by decide) (by decide) (by decide)) (fun j a b => cLo j a (by have := rK.2.1; omega)) et hn7 es
-      (fun j a b => cLo j (by omega) b) har⟩
+    ty := fun s' hs' => by rw [cS 25 (by decide) (by decide) (by decide) (by decide)]; exact (r25 s' hs').frame es,
+    stash := fun y hy => by rw [cS 29 (by decide) (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 y hy),
+    arm := by rw [cS 30 (by decide) (by decide) (by decide) (by decide)]; exact r30,
+    sslot := by rw [cS 32 (by decide) (by decide) (by decide) (by decide)]; exact r32, out := out_frame rO Dr,
+    tasks := tasks_frame rK (cS 5 (by decide) (by decide) (by decide) (by decide)) (fun j a b => cLo j a (by have := rK.2.1; omega)) et hn7 es
+      (fun j a b => cLo j (by omega) b) har }
   · -- h[11]
     rw [e11, r11]
     cases n1 with
@@ -424,7 +427,7 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   generalize (taskAt h fs.length).b = b at E eb
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have rB := R1.2.2.2.2.2.1
+  have rB := R1.binds
   have b4 := rB.1; have bl := rB.2.1
   have ev : step h = v133 g a b := by rw [E]; simp [v96]
   rw [ev] at hs ⊢
@@ -444,8 +447,8 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   have hJ' := UInt64.lt_iff_toNat_lt.mp hJ
   simp only [show (4096 : UInt64).toNat = 4096 from rfl] at hJ'
   obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hty
-  have sc := R1.2.2.2.2.2.2.2.2.1 w hw
-  have rD : DefsRep g st true := hD ▸ R1.2.2.2.2.2.2.1
+  have sc := R1.ty w hw
+  have rD : DefsRep g st true := hD ▸ R1.defs
   have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.1]; simp
   have dead : ∀ X : Buf, X.length = g.length → bget X 0 ≠ 0 → X ≠ bset g 0 0 := fun X _ hx e => hx (by rw [e]; exact stat0 _ (by omega))
   by_cases c4 : bget g 25 = 4
@@ -475,7 +478,7 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
     simp [hw3, hb1, q1, q2, q3]
   have ez : (if bget g 25 < 5 then 1 else bget g ((d7 + 8192) + 3 * (bget g 25 - 5) + 2)) = w.width.toUInt64 :=
     v9_cw (o := some w) sc
-  have r11 : bget g 11 = st.nx.toUInt64 := R1.2.2.2.2.1
+  have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
   have hw20 : w.width < 2 ^ 20 := by rw [hw] at hty20; exact hty20
   have capN : ¬ 2 ^ 20 ≤ (if (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) = true then st.nx
       else st.nx + w.width) := by
