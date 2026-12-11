@@ -162,32 +162,13 @@ theorem close_of_progOnly {K kf : Nat} {o : List (String × ExprSpec.X × ExprSp
 
 theorem nano_toList : "nanoProg.".toList = ['n', 'a', 'n', 'o', 'P', 'r', 'o', 'g', '.'] := by decide
 
-theorem trName_nano {s : String} (h : '.' ∉ s.toList) :
-    trName ("nanoProg." ++ s) = .str (.str .anonymous "nanoProg") s := by
-  unfold trName
-  rw [String.toList_append, nano_toList]
-  simp only [List.cons_append, List.nil_append]
-  simp [splitDots, splitDots_nodot [] _ h, trComp, rootStr]
-
-/-- no prelude name lives under `nanoProg` -/
-theorem fragPre_nano : fragPre.all (fun p => match p.1 with
-    | .str (.str .anonymous r) _ => r != "nanoProg"
-    | _ => true) = true := by decide +kernel
-
-theorem fragPre_lookup_nano (s : String) : fragPre.lookup (.str (.str .anonymous "nanoProg") s) = none :=
-  lookup_none_of fun hm => by
-    obtain ⟨p, hp, e⟩ := List.mem_map.1 hm
-    have := List.all_eq_true.1 fragPre_nano p hp
-    rw [e] at this
-    simp at this
-
 /-- the renamed name of a dot-free name -/
 theorem trName_renS {a : String} (h : '.' ∉ a.toList) :
     trName (RenProg.renS a) = if a = "m" then .str .anonymous a else .str (.str .anonymous "nanoProg") a := by
   unfold RenProg.renS
   split
   · exact trName_nodot h
-  · exact trName_nano h
+  · exact Bridge.Gen.trName_ren h
 
 /-- **`NamesOk` of the renamed program** (from dot-free, distinct, non-reserved names) -/
 theorem namesOk_ren {o : List (String × ExprSpec.X × ExprSpec.X)} (hnd : (o.map (·.1)).Nodup)
@@ -220,7 +201,7 @@ theorem namesOk_ren {o : List (String × ExprSpec.X × ExprSpec.X)} (hnd : (o.ma
     rw [trName_renS (hdot a ha)]
     split
     · rename_i h; exact absurd (by simp [RenProg.renS, h]) hm
-    · exact fragPre_lookup_nano a
+    · exact Bridge.Gen.fragPre_lookup_ren a
 
 /-- an aux head's name is an aux name -/
 theorem auxHead_name {t : Thm} {p : Name × Head} (h : auxHead t = some p) : isAuxName p.1 = true := by

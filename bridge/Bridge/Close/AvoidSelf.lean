@@ -319,14 +319,6 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
 open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames)
 
-/-- **`hdef`**: no def has a fragment name (`reserved` covers `instDecidableEqBool`) -/
-theorem hdef_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∀ e ∈ o, fragC e.1 = false := by
-  intro e he
-  have hr := (Gen.ProgAll.emitXs_names h).2 e he
-  simp only [fragC, hr, Bool.false_or, beq_eq_false_iff_ne, ne_eq]
-  intro hc; rw [hc] at hr; exact absurd hr (by decide)
-
 /-- **`ProgCkE`'s `allSuf` for every program `emitXs` accepts**, from the full-table typing (`hk`), the loop groups'
 own check (`hlp`) and the emitter's FL fact (`hFL`) -/
 theorem allSuf_emitXs'' {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) (kf K : Nat)
@@ -339,6 +331,6 @@ theorem allSuf_emitXs'' {src : List UInt8} {o : List (String × X × X)} (h : em
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) :
     allSuf (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
       (groupsOf kf (renameProg o)) (genClose kf (renameProg o)) = true :=
-  allSuf_emitXs' h kf K hk hlp hFL (hdef_emitXs h)
+  allSuf_emitXs' h kf K hk hlp hFL (Bridge.Gen.Calls.emitXs_hdef h)
 
 end Bridge.Close

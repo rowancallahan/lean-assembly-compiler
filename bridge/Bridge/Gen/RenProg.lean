@@ -450,20 +450,13 @@ theorem shOf_eq : ∀ (x : X) (s : Sh), sigTy.shOf x = some s → x = shTy s
 termination_by x => sizeOf x
 decreasing_by all_goals (simp_wf; subst_vars; simp; omega)
 
-theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some s
-  | .uw | .nt | .bf | .ls => rfl
-  | .p a b => by
-    show sigTy.shOf (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = _
-    simp only [sigTy.shOf, shOf_shTy a, shOf_shTy b]
-    rfl
-
 theorem sigTy_shTy (s : Sh) : sigTy (shTy s) = some ([], s) := by
   cases s with
   | p a b =>
     show sigTy (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = _
     simp only [sigTy, Functor.map, Option.map]
     rw [show sigTy.shOf (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = some (.p a b) from
-      shOf_shTy (.p a b)]
+      Bridge.Gen.XshProg.shOf_shTy (.p a b)]
   | _ => rfl
 
 theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : X) :
@@ -498,7 +491,6 @@ open Bridge.Close (renN_inj lookup_map_inj lookup_some_mem renX_mainX strip_renX
 theorem nano_head (s : String) : ("nanoProg." ++ s).toList.head? = some 'n' := by
   simp [String.toList_append]
 
-theorem resNames_res : ∀ n ∈ resNames, reserved n = true := by decide
 theorem resNames_head : ∀ n ∈ resNames, n.toList.head? ≠ some 'n' := by decide
 theorem prim_head {n : String} (h : VType.primSig n ≠ none) : n.toList.head? ≠ some 'n' := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
@@ -580,7 +572,7 @@ theorem sigOf_ren {n : String} {p : List Sh × Sh} (h : sigOf o n = some p) :
   · have hr := hres _ (Bridge.GenCases.lookup_mem hl)
     simp only at hr
     rcases renN_cases (renDom o) n with h' | h'
-    · rw [h'] at hm; rw [resNames_res _ hm] at hr; cases hr
+    · rw [h'] at hm; rw [Bridge.Gen.XshProg.res_reserved _ hm] at hr; cases hr
     · rw [h'] at hm; exact resNames_head _ hm (nano_head _)
 
 theorem prim_ren {n : String} (hp : VType.primSig n ≠ none) (_ : sigOf o n = none) :
@@ -661,7 +653,7 @@ theorem progOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat}
       | none => rfl
       | some q => exact absurd (nano_head _) (prim_head (by rw [hp]; simp))
   · intro n hn
-    have := ren_lookup_none hres (resNames_res n hn) (resNames_head n hn)
+    have := ren_lookup_none hres (Bridge.Gen.XshProg.res_reserved n hn) (resNames_head n hn)
     simp [this]
   · have := xsh_prog hres hB _ _ _ _ h4
     rwa [renX_mainX o] at this

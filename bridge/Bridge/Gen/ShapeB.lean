@@ -3,26 +3,12 @@ Bool, copied verbatim here so that `Close.shapeB e = ShapeB.shapeB e` is `rfl` o
 `ty = ∀ shTy ps, shTy res`, `val = λ shTy ps, b`, and a fuel loop's head is `Nat.casesOn.{1} (λ _. shTy res) …`. -/
 import Bridge.Gen.XshProg
 import Bridge.Gen.ProgAll
-import Bridge.Close.Rename
+import Bridge.Close.Gen
 
 namespace Bridge.Gen.ShapeB
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.Gen.XshOk Bridge.Gen.XshProg
-
-/-- a fuel loop's head is the emitter's: `Nat.casesOn.{1} (λ _. res) …` -/
-def loopHeadB (res : Sh) : X → Bool
-  | .app (.app (.app (.app (.c "Nat.casesOn" ls) (.lam _ Rt)) (.bv _)) _) (.lam _ _) => ls == [1] && Rt == shTy res
-  | .app (.app (.app (.app (.c "Nat.casesOn" _) _) (.bv _)) _) (.lam _ _) => false
-  | _ => true
-
-/-- an emitted def has the emitter's shape: `ty = ∀ shTy ps, shTy res`, `val = λ shTy ps, b` -/
-def shapeB (e : String × X × X) : Bool :=
-  match sigTy e.2.1 with
-  | some (ps, res) => e.2.1 == Gen.genDef.piX' (ps.map shTy) (shTy res) &&
-      match strip ps.length e.2.2 with
-      | some b => e.2.2 == Gen.genDef.lamX' (ps.map shTy) b && loopHeadB res b
-      | none => true
-  | none => true
+open Bridge.Close (loopHeadB shapeB)
 
 theorem piX_eq (r : X) : ∀ ps : List Ps, piX ps r = Gen.genDef.piX' ((ps.map psSh).map shTy) r
   | [] => rfl

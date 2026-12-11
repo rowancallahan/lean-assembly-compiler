@@ -41,11 +41,4 @@ theorem lpPartsC_of_selfOk {o : List (String × X × X)} {kf : Nat} {e : String 
   obtain ⟨a, _, ha⟩ := hr
   exact ⟨a, ha⟩
 
-theorem lpPartsC_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
-    {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
-    (hself : selfOk e.1 s 0 = true) :
-    ∃ K0, ∀ K, K0 ≤ K → LpPartsC (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
-  exact lpPartsC_of_selfOk hc hself
-
 end Bridge.Close
