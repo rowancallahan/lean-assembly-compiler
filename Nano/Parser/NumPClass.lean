@@ -89,7 +89,7 @@ theorem u53_ok (f : Buf) (k : UInt64) : ∀ (m : Nat) (L W g : Buf), W ++ L <+: 
       · rw [ite_eq_right hk]
         rcases ih with h | h
         · exact Or.inl h
-        · right; rw [h]; simp [hw, hk]
+        · right; rw [h]; simp [hk]
 
 /-- `u54`: mark the unmarked slots with k -/
 def mk54 (k : UInt64) (f : Buf) (L : List UInt64) : Buf := L.foldl (fun f w => if bget f w == 0 then bset f w k else f) f
@@ -101,7 +101,7 @@ theorem u54_ok (k : UInt64) : ∀ (m : Nat) (L W g f : Buf), W ++ L <+: g → g.
   | m + 1, [], W, g, f, hv, _, _ => by
     have := hv.length_le; simp at this
     have : (u W.length < u (W.length + 0)) = False := by rw [ult (by omega) (by omega)]; simp
-    simp [u54, this, mk54]
+    simp [u54, mk54]
   | m + 1, w :: L, W, g, f, hv, hl, h => by
     have hl2 := hv.length_le; simp at hl2
     have c1 : (u W.length < u (W.length + (w :: L).length)) = True := by
@@ -158,19 +158,19 @@ theorem rec_rd {A B : List NumSpec.G} {G : NumSpec.G} {g : Buf} (hg : g = encG (
     (encG A ++ ghd G).length + (G.vs.map u).length = (encG (A ++ [G])).length ∧
     (encG A).length < g.length := by
   have hg' : g = (encG A ++ ghd G) ++ G.vs.map u ++ encG B := by
-    rw [hg]; simp [encG_app, encG, encGr, ghd]
+    rw [hg]; simp [encG, encGr, ghd]
   have hpre : (encG A ++ ghd G) ++ G.vs.map u <+: g := by rw [hg']; exact List.prefix_append _ _
   have hlen := hpre.length_le; simp [ghd] at hlen
   have r0 : bget g (u (encG A).length) = u G.vs.length := by
-    rw [bget_pre hpre (by simp [ghd]) (by omega)]; simp [ghd, List.getD_eq_getElem?_getD, List.getElem?_append_right]
+    rw [bget_pre hpre (by simp [ghd]) (by omega)]; simp [ghd, List.getD_eq_getElem?_getD]
   have r1 : bget g (u (encG A).length + 1) = u G.d := by
     rw [u1, uadd, bget_pre hpre (by simp [ghd]) (by omega)]
-    simp [ghd, List.getD_eq_getElem?_getD, List.getElem?_append_right, List.getElem?_append_left]
+    simp [ghd, List.getD_eq_getElem?_getD]
   have r2 : bget g (u (encG A).length + 2) = w2 G.ar := by
     rw [u2, uadd, bget_pre hpre (by simp [ghd]) (by omega)]
-    simp [ghd, List.getD_eq_getElem?_getD, List.getElem?_append_right, List.getElem?_append_left]
+    simp [ghd, List.getD_eq_getElem?_getD]
   refine ⟨r0, r1, r2, hpre, by simp [ghd, u3, uadd], by simp [uadd], ?_, by omega⟩
-  simp [encG_app, encG, encGr, ghd]; omega
+  simp [encG, encGr, ghd]; omega
 
 theorem gend {g : Buf} {X : List NumSpec.G} (hg : g = encG X) (hl : g.length < 2 ^ 62) :
     ¬ (u (encG X).length < bsize g) := by

@@ -240,7 +240,7 @@ theorem u47_ok : ∀ (n : Nat) (L W g s : Buf), W ++ L <+: s → s.length < 2 ^ 
   | n + 1, [], W, g, s, hv, _, _ => by
     have := hv.length_le
     have : (u W.length < u (W.length + 0)) = False := by rw [ult (by simp at *; omega) (by simp at *; omega)]; simp
-    simp [u47, this]
+    simp [u47]
   | n + 1, w :: L, W, g, s, hv, hl, h => by
     have hl2 := hv.length_le; simp at hl2
     have c1 : (u W.length < u (W.length + (w :: L).length)) = True := by
@@ -328,7 +328,7 @@ theorem m_close {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s c} {S0 
     simp only [List.length_append, List.length_cons, List.length_map]
     rw [usub (by omega) (by omega), u1, usub (by omega) (by omega)]; congr 1; omega
   have e2 : bget s (u S0.length) = w2 ar := by
-    rw [bget_pre hI.ps (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+    rw [bget_pre hI.ps (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
   have e3 : u S0.length + 1 = u (S0 ++ [w2 ar]).length := by simp [u1, uadd]
   have e4 : u (S0 ++ w2 ar :: SL.map u).length = u ((S0 ++ [w2 ar]).length + (SL.map u).length) := by
     simp only [List.length_append, List.length_cons, List.length_map, List.length_nil]; congr 1; omega

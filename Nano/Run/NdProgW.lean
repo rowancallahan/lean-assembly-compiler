@@ -141,7 +141,7 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
       simp at q; omega
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [ih1, eo1]
-      simp only [bpush, List.length_append, List.length_singleton, List.length_cons, defsJ, hd, t5, toU_lt _ dnr, pT,
+      simp only [bpush, List.length_append, List.length_cons, defsJ, hd, t5, toU_lt _ dnr, pT,
         List.map_append, List.append_assoc, List.length_nil, Nat.zero_add]
     · intro j hj
       rcases j with _ | j

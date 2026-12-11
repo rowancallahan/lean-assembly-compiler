@@ -87,7 +87,7 @@ theorem xcs_sub {x y : X} (h : ∀ L : Name → Bool, avoidX L x = true → avoi
     ∀ c ∈ xcsA y, ∃ c' ∈ xcsA x, trName c' = trName c := by
   intro c hc
   have hx : avoidX (fun n => !((xcsA x).map trName).contains n) x = true :=
-    avoidX_of fun c' hc' => by simp [List.contains_iff_mem]; exact ⟨c', hc', rfl⟩
+    avoidX_of fun c' hc' => by simp; exact ⟨c', hc', rfl⟩
   have := avoidX_consts (h _ hx) c hc
   simp only [Bool.not_eq_false', List.contains_iff_mem, List.mem_map] at this
   exact this

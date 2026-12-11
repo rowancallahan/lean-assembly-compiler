@@ -323,7 +323,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       split at h
       · cases h
       · cases h; exact .inl rfl
-    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin2F] at h
+    · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -386,7 +386,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
           (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
         rw [hu] at h2; simp (config := { decide := true }) [primF1, bsize_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
-    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin2F] at h
+    · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -435,7 +435,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         simp only at h2
         rw [show (bsetF K.hb a iw xw (sp - 24) r1.2) = bsetF K.hb a iw xw 0 r1.2 from rfl, hp] at h2
         simp [ofO] at h2; try cases h2
-    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin2F] at h
+    · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
@@ -1110,8 +1110,8 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
         have hfX : ∀ m, (scW P ds n low (oD X)).fs m = oD (fsS P ds n X m) := by
           intro m; simp only [scW, low, fsS]
           by_cases hm : m < n
-          · simp only [hm, ite_true, dite_eq_left hm]; exact (oD_semAt P ds m).symm
-          · simp only [hm, ite_false, dite_eq_right hm]; split <;> rfl
+          · simp only [hm, ite_true]; exact (oD_semAt P ds m).symm
+          · simp only [hm, ite_false]; split <;> rfl
         have hCF : CallFail (cxf f) (scW P ds n low (oD X)) (fsS P ds n X) oc (sigs.take (n + 1)) :=
           fun i P' R' hp hr => by
             obtain ⟨f', hf', hc⟩ := callee f i P' R' hp hr

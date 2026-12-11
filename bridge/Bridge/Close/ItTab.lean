@@ -179,7 +179,7 @@ theorem itB_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames
   have h4 := itRecs_ok s
   have h5 := itRecs_nodup s
   simp only [beq_iff_eq] at h2
-  simp only [itB, h1, h2, h3, h4, h5, beq_self_eq_true, Bool.and_true, Bool.true_and]
+  simp only [itB, h1, h2, h3, h4, h5, beq_self_eq_true, Bool.and_true]
 
 end Bridge.Close
 

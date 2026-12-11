@@ -21,13 +21,13 @@ theorem copy_eq_copyR (p q : Nat) : ∀ k, copy p q k = copyR p q 0 k := by
 theorem u_ld (q j : Nat) (hj : j < q) (hq : q < 251) :
     ((q.toUInt64 - 1 - j.toUInt64) <<< 3) = iu (8 * ((q - 1 - j : Nat) : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
-  simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq, Nat.toUInt64]
+  simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, Nat.shiftLeft_eq, Nat.toUInt64]
   omega
 
 theorem u_sd (p j : Nat) (hp : p < 251) (hj : j < 251) :
     (p.toUInt64 <<< 3) + g_16 - ((j + 1).toUInt64 <<< 3) = iu (8 * (p : Int) + 16 - 8 * ((j + 1 : Nat) : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
-  simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq, g_16, Nat.toUInt64, UInt64.size]
+  simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq, g_16, Nat.toUInt64]
   omega
 
 def epiTail (p q : Nat) : List J := [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : Int)), .addi 8 15 0, .jalr 0 14]
@@ -76,7 +76,7 @@ theorem epi_exact (o : Buf) (p q : Nat) (hp : p < 251) (hq : q < 251) :
 theorem u_neg (r : Nat) (hr : r < 251) : g_0 - (r.toUInt64 <<< 3) = iu (-8 * (r : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
   have hsz : UInt64.size = 18446744073709551616 := rfl
-  simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, Nat.shiftLeft_eq, g_0, Nat.toUInt64, hsz]; omega
+  simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, g_0, Nat.toUInt64, hsz]; omega
 
 /-- the prologue as g38 emits it (`g22 (g22 o 1) 8`, `addi s0 t6 0`, `addi t6 t6 −8r`, `bgeu t6 t5 +8`, `jal` to the stub) -/
 theorem pro_exact (o : Buf) (r : Nat) (hr : r < 251) (ho : o.length + 12 < 2 ^ 32) :

@@ -243,7 +243,7 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
     have h31' := o31_cont_np hS hB hnp (f := f) (v := v) hx
     have hx1 : W.x.drop (A.i + 1) = serL [e] ++ rest :=
       drop_hdr (hdr := [11]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
-    have hel : (serL [e]).length = e.ser.length := by simp [serL_cons, serL]
+    have hel : (serL [e]).length = e.ser.length := by simp [serL]
     apply reach_mono (sim_list (cs := [e]) (fun c hc => by simp at hc; subst hc; exact hsimE) hSt hp hSI (δ := 1) (g := 11)
       (d := 4) (a := 0) (by omega) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ (by simpa using h31') hx1
       (by rw [hel]; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
@@ -298,7 +298,7 @@ theorem sim_bin {W : WCx} {op : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons, List.length_append] at hxl
   have hx1 : W.x.drop (A.i + 2) = serL [a, b] ++ rest :=
     drop_hdr (hdr := [3, op.toUInt64]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
-  have hel : (serL [a, b]).length = a.ser.length + b.ser.length := by simp [serL_cons, serL]
+  have hel : (serL [a, b]).length = a.ser.length + b.ser.length := by simp [serL]
   have hfin : ∀ (A' : AS) (s f v : Buf) (r' : Fr) (acc : List Nat), St W s f v A' → A'.ph = 2 → A'.Φ = A.Φ ++ [r'] →
       r'.ok W → r'.g = 3 → r'.d = 1 → r'.a = 0 → r'.c = r'.n → A'.es = A.es ++ acc → A.es.length = r'.vb →
       Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r') A'.F acc = some (F2, strip acc) ∧
@@ -560,7 +560,7 @@ theorem ph1_if_else {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
     have hV1' : RV v' { A with F := Fe, es := pre ++ kt ++ ke, sn := sn0 } := hV1
     have hlen : A.es.length = ({ A with F := Fe, es := pre ++ kt ++ ke, sn := sn0 } : AS).es.length := by
       simp [hesl, hkl]; omega
-    simp only [u_mul, u_add, ← ha, ← hvb, ← hvc]
+    simp only [u_mul, u_add, ← ha, ← hvb]
     rw [hlen]
     rcases o28_ok hS1 hV1' hB1 (pre := pre) (t := kt) (e := ke) rfl with ⟨k, s', v'', hj, ho28, hS2, hV2, hB2⟩ | herr
     · rw [ho28]; left; refine ⟨Fe, ke, k, htr, hj, ?_⟩
@@ -622,7 +622,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   apply reach_trans (ph2_if_cond h2 rfl (Φ0 := A.Φ) (r := r1) rfl ⟨by omega, by omega, by omega⟩ a1 a4 (by simpa using hc1)
     a2 (pre := A.es) (acc := acc) rfl (by rw [a5]))
   intro σ3 ⟨F2, hfin, h3⟩
-  have hab : (serL [a, b]).length = a.ser.length + b.ser.length := by simp [serL_cons, serL]
+  have hab : (serL [a, b]).length = a.ser.length + b.ser.length := by simp [serL]
   -- then-branch
   have hxt : W.x.drop (A.i + 2 + (serL [a, b]).length) = t.ser ++ (e.ser ++ rest) := by
     rw [← List.drop_drop, hx1, List.drop_left]; simp
@@ -780,19 +780,16 @@ theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
         err_bset (by decide) (err_bset (by decide) e0)
       exact o2_err e1 (k := 2) (by omega) (by omega) z
     by_cases c1 : r.a < W.npw
-    · simp only [c1, ite_true, show ((u 0 : UInt64) == u 1) = false from rfl, Bool.false_eq_true, ite_false,
-        show (u 0 == u 0) = true from rfl]
+    · simp only [c1, ite_true, show (u 0 == u 0) = true from rfl]
       right; exact errk _ _ _
     by_cases c2 : W.ns < r.a + r.b
-    · simp only [c1, c2, ite_true, ite_false, show ((u 0 : UInt64) == u 1) = false from rfl, Bool.false_eq_true,
-        show (u 0 == u 0) = true from rfl]
+    · simp only [c1, c2, ite_true, ite_false, show (u 0 == u 0) = true from rfl]
       right; exact errk _ _ _
     by_cases c3 : A.es.length - r.vc = r.b
     rotate_left
-    · simp only [c1, c2, c3, decide_false, ite_false, Bool.false_eq_true, show ((u 0 : UInt64) == u 1) = false from rfl,
-        show (u 0 == u 0) = true from rfl, ite_true]
+    · simp only [c1, c2, c3, decide_false, ite_false, Bool.false_eq_true, show (u 0 == u 0) = true from rfl, ite_true]
       right; exact errk _ _ _
-    simp only [c1, c2, c3, decide_true, ite_false, ite_true, show ((u 1 : UInt64) == u 1) = true from rfl]
+    simp only [c1, c2, c3, decide_true, ite_false, ite_true]
     have hkb : kv.length = r.b := by omega
     have hS0 : RS W s { A with F := F2, es := pre ++ kv } := rs_congr hS rfl rfl (by simp [hesl, hkl]) rfl rfl
     have hB0 : Bnd W { A with F := F2, es := pre ++ kv } := by
@@ -851,7 +848,7 @@ theorem o31_let {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) 
     show (u 5 == u 4) = false from rfl, show (u 5 == u 5) = true from rfl, Bool.false_eq_true, ite_false, ite_true,
     u_lt' (show 1048575 < 2 ^ 64 by omega) (show sl < 2 ^ 64 by omega),
     u_lt' (show 1048575 < 2 ^ 64 by omega) (show w < 2 ^ 64 by omega),
-    show ¬ 1048575 < sl by omega, show ¬ 1048575 < w by omega, decide_false]
+    show ¬ 1048575 < sl by omega, show ¬ 1048575 < w by omega]
 
 theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b) (hs : sl < 2 ^ 20) (hw : w < 2 ^ 20)
     {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)

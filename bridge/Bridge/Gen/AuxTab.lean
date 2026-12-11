@@ -158,10 +158,10 @@ theorem kbLhs_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : St
     · cases ht
     · split at ht
       · split at ht
-        · simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append, or_assoc] at ht
+        · simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
-          · intro m hm; simp [auxNameOf?, auxName_str] at hm
-          · intro m hm; simp [auxNameOf?, auxName_str] at hm
+          · intro m hm; simp [auxNameOf?] at hm
+          · intro m hm; simp [auxNameOf?] at hm
           · exact kbLhs_auxEqs sig k _ _ _ _ t ht
           · exact kbLhs_auxEqs sig k _ _ _ _ t ht
         · cases ht

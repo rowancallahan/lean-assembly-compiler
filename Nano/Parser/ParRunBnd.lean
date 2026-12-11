@@ -21,7 +21,7 @@ theorem stepF_pr {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = so
     first
     | (cases h; done)
     | (cases h; simp [Frame.prOK, Callee.small] at hf ⊢; try omega)
-    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp [Frame.prOK])
+    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp)
 
 theorem Star.pr {c d : List Frame × St} (h : Star c d) (hi : c.1.all Frame.prOK = true) : d.1.all Frame.prOK = true := by
   induction h with

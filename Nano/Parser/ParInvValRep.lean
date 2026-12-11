@@ -122,7 +122,7 @@ theorem imC_inpMatch {h : Buf} : ∀ (ps : List Sh) (ws : List UInt64) (ks : Lis
       · exact hrec true (by simpa using hi)
     · have hw3 : w ≠ 3 := fun e => hp (e3.mp e)
       have hpl : (p == Sh.ls) = false := by simpa using hp
-      cases g <;> cases hki : k.isInp <;> simp [hki, hw3, hpl, k0', k1'] at hi ⊢
+      cases g <;> cases hki : k.isInp <;> simp [hki, hw3, hpl, k0'] at hi ⊢
       · exact hrec false (by simpa using hi)
       · exact hrec true (by simpa using hi)
   | [], _, _ :: _, _, _, hk, _, _ => by simp at hk
@@ -173,7 +173,7 @@ theorem rC_ok (hW : IsInpW) {h : Buf} {u : UInt64} {t a b : Nat} {sh : Option Sh
     · subst h9
       have ha : a < 2 ^ 64 := (hab (by decide) (by decide)).1
       by_cases ha4 : a < 4
-      · simp [(toU_lt4 ha).mpr ha4, k0', k1'] at hc
+      · simp [(toU_lt4 ha).mpr ha4, k0'] at hc
       · simp [ha4]
     · simp [h9]
   · have hmw : (M.toUInt64 == 0) = false := by
@@ -193,7 +193,7 @@ theorem rC_ok (hW : IsInpW) {h : Buf} {u : UInt64} {t a b : Nat} {sh : Option Sh
       | none => rfl
       | some s =>
         have := shapeCode_ne0 (show ShapeCode h (fld h u 3) s from a3)
-        simp [this, k0', k1'] at hc
+        simp [this, k0'] at hc
     have h6w : (t.toUInt64 == 6) = false := by
       simp only [beq_eq_false_iff_ne, ne_eq]; intro e; exact h6 ((toU_eq ht (by decide)).mp e)
     simp only [h6w, h6, ite_false, Bool.false_eq_true] at hc ⊢
@@ -226,11 +226,11 @@ theorem rC_ok (hW : IsInpW) {h : Buf} {u : UInt64} {t a b : Nat} {sh : Option Sh
               · simp [hi]
         · have hmw1 : (M.toUInt64 == 1) = false := by
             simp only [beq_eq_false_iff_ne, ne_eq]; intro e; exact hm1 ((toU_eq hM64 (by decide)).mp e)
-          simp [hmw1, k0', k1'] at hc
-      · simp [(show ¬ (a.toUInt64 < 4) from fun e => ha4 ((toU_lt4 ha).mp e)), k0', k1'] at hc
+          simp [hmw1, k0'] at hc
+      · simp [(show ¬ (a.toUInt64 < 4) from fun e => ha4 ((toU_lt4 ha).mp e)), k0'] at hc
     · have h9w : (t.toUInt64 == 9) = false := by
         simp only [beq_eq_false_iff_ne, ne_eq]; intro e; exact h9 ((toU_eq ht (by decide)).mp e)
-      simp [h9w, k0', k1'] at hc
+      simp [h9w, k0'] at hc
 
 /-- `v210` over a represented chain and a represented parameter-code list gives B's `inpMatch` -/
 theorem v210_inpMatch (hW : IsInpW) {h : Buf} {f s1 : UInt64} {us : List UInt64} {ks : List RN} {ps : List Sh}

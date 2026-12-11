@@ -23,7 +23,7 @@ theorem tabB_cons (tabF : Tab) (g : List Ent) (gs : List (List Ent)) :
   show (if (recNames (g :: gs)).contains m = true then none else tabF m) =
     (if (gNames g).contains m = true then none else (if (recNames gs).contains m = true then none else tabF m))
   have e : (recNames (g :: gs)).contains m = ((gNames g).contains m || (recNames gs).contains m) := by
-    simp [recNames, List.contains_append]
+    simp [recNames]
   rw [e]
   cases (gNames g).contains m <;> cases (recNames gs).contains m <;> rfl
 

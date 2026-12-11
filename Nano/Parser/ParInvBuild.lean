@@ -322,7 +322,7 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
     · have yn : (y8 t == 0) = false := by
         rw [yo]; apply beq_false_of_ne; intro e; have := congrArg UInt64.toNat e
         rw [show (0 : UInt64).toNat = 0 from rfl] at this; simp at this; omega
-      simp only [yn, ite_false] at hs ⊢
+      simp only [yn] at hs ⊢
       rw [yp] at hs ⊢
       by_cases lt : pr.toUInt64 < a
       · simp only [lt, ite_true]

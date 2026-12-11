@@ -72,11 +72,11 @@ theorem MemL.split2 {M : Model V env} {φ : LevelParam → Nat} {A B : Expr} :
 
 theorem pushAll_app2 (xs : List V) (a b : V) (ρ : BVarIdx → V) :
     pushAll (xs ++ [a, b]).reverse ρ = push b (push a (pushAll xs.reverse ρ)) := by
-  simp [pushAll, List.foldr_append]
+  simp [pushAll]
 
 theorem pushAll_app1 (xs : List V) (a : V) (ρ : BVarIdx → V) :
     pushAll (xs ++ [a]).reverse ρ = push a (pushAll xs.reverse ρ) := by
-  simp [pushAll, List.foldr_append]
+  simp [pushAll]
 
 theorem insAt2 (p x y : V) (E : BVarIdx → V) : insAt 2 p (push y (push x E)) = push y (push x (push p E)) := by
   funext i

@@ -28,7 +28,7 @@ theorem push_insAt (c : Nat) (x y : V) (ρ : BVarIdx → V) :
         simp only [h1, h2, h3, h4, ite_false]
         cases i with
         | zero => omega
-        | succ j => simp [push]
+        | succ j => simp
 
 /-- terms the lift lemma covers: no projection, `let`, free variable or string literal -/
 def lf : Expr → Bool

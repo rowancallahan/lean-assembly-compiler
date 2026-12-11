@@ -105,11 +105,11 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
     have hsA : bget (v1 (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 47 st.defs.length.toUInt64
         (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
     have hsB : bget (v1 G2 54 st.defs.length.toUInt64 (st.cur.params.length - 1).toUInt64) 0 ≠ 0 := fun e => hsA (v1_zero _ _ _ _ e)
-    have R3 := rep_push (.mkCont st.defs.length (st.cur.params.length - 1)) _ _ RC (by simp [inDefF, Frame.isDefs, hfs])
+    have R3 := rep_push (.mkCont st.defs.length (st.cur.params.length - 1)) _ _ RC (by simp [inDefF, Frame.isDefs])
       ⟨tl _ (by omega), tl _ (by omega)⟩ hsB
-    have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs, hfs])
+    have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, tl _ (by omega)⟩ hsA
-    have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs, hfs])
+    have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, tl _ (by omega)⟩ hs
     refine ⟨[.args (.df st.defs.length) (st.cur.params.length - 1), .argCheck (.df st.defs.length) (st.cur.params.length - 1),
       .mkCont st.defs.length (st.cur.params.length - 1)], _, ?_, R5⟩
@@ -124,15 +124,15 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
     have hs1 : bget (v5 G2 (2 : Nat).toUInt64 (0 : Nat).toUInt64 (1 : Nat).toUInt64 4 (b01 false) (0 : Nat).toUInt64) 0 ≠ 0 :=
       fun e => hs2 (v1_zero _ _ _ _ e)
     obtain ⟨st1, hm, R2⟩ := rep_v5 RC hnf 0 2 0 1 (some .nt) false 4 ShapeCode.nt (by decide) (by decide) (by decide) (by decide) hs1
-    have e1 : st1 = leaf { st with toks := rest } 2 0 1 .nt := by simp [mkNode, leaf] at hm; exact hm.symm
+    have e1 : st1 = leaf { st with toks := rest } 2 0 1 .nt := by simp [mkNode] at hm; exact hm.symm
     subst e1
     have tj : (st.cur.params.length - 1).toUInt64 + 1 = (st.cur.params.length - 1 + 1).toUInt64 := by
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
-    have R3 := rep_push (.mkCall (.df st.defs.length) (st.cur.params.length - 1 + 1)) _ _ R2 (by simp [inDefF, Frame.isDefs, hfs])
+    have R3 := rep_push (.mkCall (.df st.defs.length) (st.cur.params.length - 1 + 1)) _ _ R2 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, by rw [tj]; exact tl _ (by omega)⟩ hs2
-    have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs, hfs])
+    have R4 := rep_push (.argCheck (.df st.defs.length) (st.cur.params.length - 1)) _ _ R3 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, tl _ (by omega)⟩ hs3
-    have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs, hfs])
+    have R5 := rep_push (.args (.df st.defs.length) (st.cur.params.length - 1)) _ _ R4 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, tl _ (by omega)⟩ hs
     refine ⟨[.args (.df st.defs.length) (st.cur.params.length - 1), .argCheck (.df st.defs.length) (st.cur.params.length - 1),
       .mkCall (.df st.defs.length) (st.cur.params.length - 1 + 1)], _, ?_, R5⟩
@@ -291,7 +291,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       have es : ShTabAgree g (v5 g (6 : Nat).toUInt64 k.toUInt64 (0 : Nat).toUInt64 0 (b01 false) k.toUInt64) :=
         fun i a _ => HI i (by omega)
       obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 1 11 0 0 st.cur.res true w (c3.frame es) (by decide) (by decide) (by decide) (by decide) hs
-      exact ⟨[], st', by simp [stepF, hrow, k1, hm1, hcur1, hm, hop'], R3⟩
+      exact ⟨[], st', by simp [stepF, hrow, k1, hm1, hm, hop'], R3⟩
 
 
 end ParInv

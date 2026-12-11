@@ -96,7 +96,7 @@ theorem LR.split {δ : Nat} : ∀ {ka kb v v'}, LR δ (ka ++ kb) v v' →
 
 theorem LR.ww {δ : Nat} {v v' : List UInt64} (h : LR δ [.w, .w] v v') : ∃ a b, v = [a, b] ∧ v' = [a, b] := by
   rcases v with _ | ⟨a, _ | ⟨b, _ | ⟨c, v⟩⟩⟩ <;> rcases v' with _ | ⟨a', _ | ⟨b', _ | ⟨c', v'⟩⟩⟩ <;>
-    simp only [LR, WR, and_true, false_and, and_false] at h
+    simp only [LR, WR, and_true, and_false] at h
   exact ⟨_, _, rfl, by rw [h.1, h.2]⟩
 
 theorem LR.len {δ : Nat} : ∀ {ks v v'}, LR δ ks v v' → v.length = ks.length ∧ v'.length = ks.length

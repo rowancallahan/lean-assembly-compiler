@@ -187,7 +187,7 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     · have := h2.1; simp [h] at this
   obtain ⟨hzR, hsR, hzs⟩ := hzsR
   have hmemG : ∀ m, m ∈ gNames G ↔ m = n ∨ m ∈ recNames Rs ∨ m = zn ∨ m = sn := by
-    intro m; rw [hGn]; simp [or_assoc]
+    intro m; rw [hGn]; simp
   have hfrN : env.find? n = none := hfr n ((hmemG n).mpr (.inl rfl))
   have hfrR : ∀ m ∈ recNames Rs, env.find? m = none := fun m hm => hfr m ((hmemG m).mpr (.inr (.inl hm)))
   have hfz : env.find? zn = none := hfr zn ((hmemG zn).mpr (.inr (.inr (.inl rfl))))
@@ -365,7 +365,7 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
   rw [eenv]
   refine ⟨M3, hP3, hnat3, tabOk_sub htab3 fun m hd hm => ?_, heqs3, fun m hm => ?_,
     fun φ ρ e x h => htr3 φ ρ e x (htr02 φ ρ e x h), fun p hp φ ρ => ?_⟩
-  · simp only [A, tabOff] at hm
+  · simp only [tabOff] at hm
     by_cases hc : (gNames G).contains m = true
     · rw [ite_eq_left hc] at hm; cases hm
     · rw [ite_eq_right hc] at hm; exact hm

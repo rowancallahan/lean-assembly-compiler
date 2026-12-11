@@ -178,7 +178,7 @@ theorem v85_name : ∀ (l1 l2 : List UInt64) (n : Nat) (h : Buf) (a b : UInt64),
         have b2' : (b + 2).toNat = b.toNat + 2 := by simp at bb; omega
         have ih := v85_name t u n h (a + 2) (b + 2) (by simp at hn; omega) ha3 hb3 (by rw [a2']; simp at ba; omega) (by rw [b2']; simp at bb; omega)
         have hne : (1 : UInt64) ≠ 0 := by decide
-        simp [v85, hz, hz2, ha1, hb1, ha2, hb2, hne, ih]
+        simp [v85, hz, hz2, ha1, hb1, ha2, hb2, ih]
       · have : (c :: t ≠ d :: u) := fun e => hcd (List.cons.inj e).1
         simp [v85, hz, hz2, ha1, hb1, ha2, hb2, hcd, this]
   | _, _, 0, h, a, b, hn, _, _, _, _ => by simp at hn

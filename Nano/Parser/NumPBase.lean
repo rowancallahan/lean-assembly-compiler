@@ -26,7 +26,7 @@ theorem wr_prefix {L b : Buf} (h : L <+: b) (v : UInt64) : L ++ [v] <+: OwnP.wr 
   unfold wr
   cases r with
   | nil => simp
-  | cons a r => simp [List.set_append_right, List.prefix_append]
+  | cons a r => simp [List.set_append_right]
 
 theorem wr_len_le (b : Buf) (j : Nat) (v : UInt64) : (OwnP.wr b j v).length ≤ max b.length (j + 1) := by
   unfold wr; split <;> simp <;> omega
@@ -134,9 +134,9 @@ theorem u12_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.dro
   cases e with
   | const v => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
   | loc s w => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
+  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
+  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
   | pair cs =>
     have r1 := rd hx (k := 1) (by simp [hdr]) (by simp [hdr] at hil2; omega)
     simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at r1
@@ -152,8 +152,8 @@ theorem u12_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.dro
     have hg : g33 (u pn) = u as.length := by
       rw [hpa]; simp only [toU]; unfold u; simp
     simp only [hdr, kids, List.getD_cons_zero]; simp; rw [ha 1, r1, hg]; simp only [lit, u_add, hsub']
-  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
+  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
 
 theorem u12_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 64) : ∀ (n : Nat) (es : List Nd) (r : Buf) (i : Nat),
     x.drop i = serL es ++ r → (∀ e ∈ es, NB np e) →
@@ -286,9 +286,9 @@ theorem getD_app_right (l1 l2 : Buf) (k : Nat) : (l1 ++ l2).getD (l1.length + k)
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
 
 theorem encR_slot (r : Nat × List Bool) : (encR r).getD r.2.length 0 = u r.1 := by
-  simp [encR, List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  simp [encR, List.getD_eq_getElem?_getD]
 theorem encR_cnt (r : Nat × List Bool) : (encR r).getD (r.2.length + 1) 0 = u r.2.length := by
-  simp [encR, List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  simp [encR, List.getD_eq_getElem?_getD]
 theorem encR_flag (r : Nat × List Bool) {k : Nat} (hk : k < r.2.length) : (encR r).getD k 0 = w2 (r.2.getD k false) := by
   simp [encR, List.getD_eq_getElem?_getD, List.getElem?_append_left (show k < (r.2.map w2).length by simpa using hk), hk]
 
@@ -464,7 +464,7 @@ theorem u25_ok : ∀ (n : Nat) (L W B b v : Buf), W ++ L <+: v → B <+: b → b
   | 0, _, _, _, _, _, _, _, _, _, _, h => by simp [u25] at h
   | n + 1, [], W, B, b, v, _, hB, _, _, _, _ => by
     have : (u W.length < u (W.length + 0)) = False := by rw [ult (by omega) (by omega)]; simp
-    simp [u25, this, hB]; omega
+    simp [u25, hB]; omega
   | n + 1, w :: L, W, B, b, v, hv, hB, hbl, h1, h2, h => by
     simp only [List.length_cons] at h1 h2
     have hBl := hB.length_le

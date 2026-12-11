@@ -24,7 +24,7 @@ theorem patchR_get (H : UInt64) : ∀ (L : List UInt64) (o : Buf) (j : Nat), (�
       · have he : e = j.toUInt64 := by subst h2; simp [Nat.toUInt64]
         have hl : j < o.length := by rw [← h2]; exact hL e (by simp)
         have hj : j < 2 ^ 64 := by rw [← h2]; exact e.toNat_lt
-        simp [he, hl, Nat.mod_eq_of_lt hj, hj]
+        simp [he, hl, Nat.mod_eq_of_lt hj]
       · simp [h2]
 
 theorem toU_toNat_lt (n : Nat) (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega

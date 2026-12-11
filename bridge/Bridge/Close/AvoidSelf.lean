@@ -218,7 +218,7 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
           · exact hE
           · have e' := tele_eq P (ps.map shTy) _ _ (by intro t c h'; simp [ExprSpec.apps] at h')
               (by intro t c h'; cases h') (hv.symm.trans hval)
-            simp only [ExprSpec.apps, X.app.injEq] at e'
+            simp only [ExprSpec.apps] at e'
             obtain ⟨⟨⟨-, -⟩, rfl⟩, -⟩ := e'
             exact hzx m (mem_callNames.mpr ⟨hm, hf⟩)
         obtain ⟨j', hj', e1⟩ := hE

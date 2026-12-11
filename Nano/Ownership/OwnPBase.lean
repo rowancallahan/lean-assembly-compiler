@@ -59,7 +59,7 @@ theorem getD_set (b : Buf) (j k : Nat) (v : UInt64) :
   · subst h1
     by_cases h2 : j < b.length
     · simp [h2]
-    · simp [h2, List.getElem?_eq_none (show b.length ≤ j by omega)]
+    · simp [h2]
   · simp [h1]
 
 theorem getD_append_single (b : Buf) (k : Nat) (v : UInt64) :
@@ -71,7 +71,7 @@ theorem getD_append_single (b : Buf) (k : Nat) (v : UInt64) :
     · subst h2; simp
     · have e1 : [v][k - b.length]? = none := List.getElem?_eq_none (by simp; omega)
       have e2 : b[k]? = none := List.getElem?_eq_none (by omega)
-      simp [h, h2, e1, e2]
+      simp [h, h2, e1]
 
 /-- `o0` = write at an index not beyond the end -/
 def wr (b : Buf) (j : Nat) (v : UInt64) : Buf := if j < b.length then b.set j v else b ++ [v]
@@ -337,7 +337,7 @@ theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 
         simp [List.getD_eq_getElem?_getD, ← hm]
       simp only [hfl]
       rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7) with h | h | h | h | h | h | h | h <;>
-        subst h <;> simp (disch := omega) only [ite_eq_right, ite_eq_left] <;> simp [Fr.fld] <;> rfl
+        subst h <;> simp (disch := omega) only [ite_eq_right] <;> simp [Fr.fld] <;> rfl
     · simp (disch := omega) only [ite_eq_right]
       rw [hfr j (by omega) k hk]
       simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (show j < A.Φ.length by omega)]

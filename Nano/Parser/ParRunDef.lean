@@ -123,11 +123,11 @@ theorem stepF_toks {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = 
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | (obtain ⟨e1, e2⟩ := mkNode_toks h2; rw [e1, e2]; simp_all [List.suffix_cons_iff]; done)
-       | (obtain ⟨e1, e2⟩ := locOf_toks h2; rw [e1, e2]; simp_all [List.suffix_cons_iff]; done)
+       | (obtain ⟨e1, e2⟩ := locOf_toks h2; rw [e1, e2]; simp_all; done)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           obtain ⟨e1, e2⟩ := mkNode_toks h1
           obtain ⟨e3, e4⟩ := mkNode_toks h2'
-          rw [e3, e4, e1, e2]; simp_all [List.suffix_cons_iff]))
+          rw [e3, e4, e1, e2]; simp_all))
 
 
 theorem Star.toks {c d : List Frame × St} (h : Star c d) : d.2.all = c.2.all ∧ d.2.toks <:+ c.2.toks := by
@@ -185,7 +185,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
       rcases hd with hd | rfl
       · exact hNN d hd
       · refine ⟨⟨_, rfl, hnnt⟩, fun p hp => ?_⟩
-        simp only [bodyRow, St.withTy, hcur0, List.nil_append, List.mem_map] at hp
+        simp only [bodyRow, hcur0, List.nil_append, List.mem_map] at hp
         obtain ⟨q, hq, rfl⟩ := hp
         exact (hps q hq).2.2)
   simp only [St.withTy, bodyRow] at hP hV hstar ht4 hw
@@ -231,7 +231,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
       subst ht4
       simp only [List.length_cons] at hl3
       rw [hpT f (by omega)]
-      simp only [Option.bind_some, hbs, hN1, hN2, Bool.or_false, Bool.false_eq_true, ite_false]
+      simp only [Option.bind_some, hbs, hN1]
       rw [hpE f (by omega)]
       have hw20 : (trRes resT).width < 2 ^ 20 := by
         have := hcap2; rw [hP.cur] at this; simpa [cw] using this
@@ -371,7 +371,7 @@ theorem pTy_nt_form : ∀ (f : Nat) (T R : List Tok), pTy f T = some (.sh .nt, R
       split at h1
       all_goals first
         | (cases h1; done)
-        | (simp only [Option.some.injEq, Prod.mk.injEq, TyR.sh.injEq] at h1; obtain ⟨h1a, rfl⟩ := h1; cases h1a; done)
+        | (simp only [Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨h1a, rfl⟩ := h1; cases h1a; done)
         | (simp only [Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨h1a, rfl⟩ := h1; cases h1a; done)
         | (simp only [Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨_, rfl⟩ := h1
            exact ⟨[.k 35], rfl, Or.inl rfl⟩)

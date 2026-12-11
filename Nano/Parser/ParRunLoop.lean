@@ -86,8 +86,8 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
       · simp [hw] at hs
       · by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw
             else st.cur.npw + (trRes t).width)
-        · simp only [hw, hcap, ↓reduceIte, ite_false] at hs; cases hs
-        simp only [hw, hcap, ↓reduceIte, ite_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+        · simp only [hw, hcap, ↓reduceIte] at hs; cases hs
+        simp only [hw, hcap, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
         obtain ⟨ts, res, r2, n', hn', hlt2, hp2, hts, hres, hnil, h3, hT3⟩ := ih m (by omega) h2
         refine ⟨t :: ts, res, r2, n', by omega, by simp at hlt2 hlt ⊢; omega, fun f hf => ?_, ?_, hres, by simp, ?_, ?_⟩
         · obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
@@ -144,7 +144,7 @@ theorem fold_stAdd : ∀ (ts : List TyR), (∀ t ∈ ts, t ≠ .sh .ls) → ∀ 
       | sh s =>
         have : s ≠ .ls := fun e => ht (by rw [e])
         simp [pickPs, trRes, this, Ps.width]; omega
-      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, hh, Ps.width, Sh.width] <;> omega
+      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, Ps.width, Sh.width] <;> omega
 
 theorem stateKinds_length : ∀ (u : Bool) (ts : List TyR), (stateKinds u ts).length = ts.length
   | _, [] => rfl

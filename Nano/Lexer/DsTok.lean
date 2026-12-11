@@ -51,7 +51,7 @@ theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) {a r
       intro m r'; induction m with
       | nil => simp [identTok]
       | cons c m ih => simp [identTok, ih]
-    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, List.append_eq, hi,
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, hi,
       Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨fun r toks hr => ⟨_, by simpa using TokL.id nm hne hr⟩, _, h0⟩
@@ -253,7 +253,7 @@ theorem split_sc (n : List UInt8) (r : List UInt64) :
   have e : (n.flatMap fun b => [1, b.toUInt64]) = (n.map UInt8.toUInt64).flatMap (fun c => [1, c]) := by
     simp [List.flatMap_map]
   rw [e]
-  simp only [List.append_assoc, List.singleton_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide,
+  simp only [List.append_assoc, splitTok, show ¬ ((14 : UInt64) = 5) by decide,
     ite_false, ite_true, identTok_flat, Option.map_some, List.cons_append, List.nil_append]
 
 /-- the scope frame removes the scope markers: its output is a token buffer -/
@@ -305,7 +305,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
         show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, ite_false] at h
       split at h
       · cases h
-      simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, List.append_eq, identTok_flat,
+      simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
         Option.map_some] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨toks, ht'⟩ := ih f 1 st b' h1
@@ -318,7 +318,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       unfold LexSpec.scopeTok at h
       split at h
       · cases o
-        · simp (config := {decide := true}) only [Bool.false_eq_true, ite_false, ite_true, List.singleton_append, frame] at h
+        · simp (config := {decide := true}) only [ite_false, ite_true, List.singleton_append, frame] at h
           split at h
           · exact ih _ _ _ _ h
           · cases h
@@ -327,7 +327,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
           · exact ih _ _ _ _ h
           · cases h
       · cases o
-        · simp (config := {decide := true}) only [Bool.false_eq_true, ite_false, ite_true, List.cons_append, frame,
+        · simp (config := {decide := true}) only [ite_false, ite_true, List.cons_append, frame,
             split_sc] at h
           split at h
           · exact ih _ _ _ _ h
@@ -354,7 +354,7 @@ theorem flat0_inj : ∀ (a b : List UInt64), a.flatMap (fun c => [1, c]) ++ [0] 
   | [], _ :: _, h => by simp at h
   | _ :: _, [], h => by simp at h
   | x :: a, y :: b, h => by
-    simp only [List.flatMap_cons, List.cons_append, List.nil_append, List.append_assoc, List.cons.injEq, true_and] at h
+    simp only [List.flatMap_cons, List.cons_append, List.nil_append, List.cons.injEq, true_and] at h
     obtain ⟨rfl, h⟩ := h
     rw [flat0_inj a b (by simpa using h)]
 
@@ -386,8 +386,7 @@ theorem noMatch_tok {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm
       intro m r'; induction m with
       | nil => simp [identTok]
       | cons c m ih => simp [identTok, ih]
-    simp only [List.cons_append, noMatch, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, List.append_eq,
-      hi, Option.map_some]
+    simp only [List.cons_append, noMatch, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, hi, Option.map_some]
     rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
     simp only [Bool.and_true, bne_iff_ne, ne_eq]
     intro e
@@ -428,7 +427,7 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
     have h2 : ph ≠ 2 := by omega
     simp only [List.cons_append, frame, show ¬ ((14 : UInt64) = 48) by decide, show ¬ ((14 : UInt64) = 49) by decide,
       show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, h2, ite_false, splitTok,
-      show ¬ ((14 : UInt64) = 5) by decide, ite_true, List.append_eq, identTok_flat, Option.map_some]
+      show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
 /-- a token buffer without the name `match` and without `let x := []` desugars to itself -/

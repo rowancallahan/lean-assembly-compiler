@@ -397,7 +397,7 @@ theorem m_cmp_succ {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hI0 := hI.pop
   have h33 := u33_ok hK.lc (f := f) hI.sb (p := p2) hV2l.1 16777216 ls [] false b y y4 hsp hI.pb (by have := hsz.1; omega)
     (by simp; omega) (by simpa using hp2) hsc.1 hV2l.2
-  simp only [List.nil_append, List.length_nil, Nat.zero_add] at h33
+  simp only [List.length_nil, Nat.zero_add] at h33
   generalize hWe : u33 16777216 x d b (u (encB bs).length) p2 0 (u ls.length) 0 y y4 = W at hR'
   have hW : u33 16777216 x d b (u (encB bs).length) p2 (u 0) (u ls.length) (w2 false) y y4 = W := hWe
   rw [hW] at h33

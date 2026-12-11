@@ -369,7 +369,7 @@ theorem fin_len {ds : Option (List Nat)} {F F' : List Bool} {es es' : List Nat} 
     simp only [OwnSpec.fin, ite_true, Option.bind_eq_some_iff] at h
     obtain ⟨F2, -, h2⟩ := h; exact key F2 h2
   | some l =>
-    simp only [OwnSpec.fin, Option.bind_eq_some_iff] at h
+    simp only [OwnSpec.fin] at h
     split at h
     · obtain ⟨F2, -, h2⟩ := Option.bind_eq_some_iff.1 h; exact key F2 h2
     · simp at h
@@ -1212,12 +1212,12 @@ theorem tr_finC : ∀ (es : List Nat) (F : List Bool) (o : Nat), (∀ e ∈ es, 
     simp only [OwnSpec.tr, OwnSpec.finC, OwnSpec.strip, List.map_cons, OwnSpec.own, OwnSpec.dest]
     by_cases h4 : e < 4
     · rw [ite_eq_left h4, ite_eq_left (he.1 h4), ih]
-      simp only [show (4 ≤ e) = False by simp; omega, decide_false, Bool.false_and, ite_false, Option.map_map]
+      simp only [show (4 ≤ e) = False by simp; omega, decide_false, Bool.false_and, Option.map_map]
       rw [ite_eq_left h4]; rfl
     · rw [ite_eq_right h4]
       by_cases h0 : e % 4 = 0
       · rw [ite_eq_left h0, ih]
-        simp only [h0, Option.map_map, show ((0 : Nat) == 1) = false from rfl, Bool.and_false, ite_false]
+        simp only [h0, Option.map_map, show ((0 : Nat) == 1) = false from rfl, Bool.and_false]
         rw [ite_eq_right h4]; rfl
       · have h1 : e % 4 = 1 := by have := he.2 (by omega); omega
         rw [ite_eq_right h0, ite_eq_left h1]
@@ -1316,7 +1316,7 @@ theorem finB_own2 {ds : Option (List Nat)} {F : List Bool} : ∀ (o : Nat) (es :
 
 theorem fin_some {l : List Nat} {F F2 : List Bool} {es es2 : List Nat} (h : OwnSpec.fin (some l) F es = some (F2, es2)) :
     es.length = l.length ∧ OwnSpec.finC (some l) F 0 es = some F2 ∧ OwnSpec.finB (some l) F2 0 es = true := by
-  simp only [OwnSpec.fin, Option.bind_eq_some_iff] at h
+  simp only [OwnSpec.fin] at h
   split at h
   · rename_i hl
     obtain ⟨F3, h3, h⟩ := Option.bind_eq_some_iff.1 h
@@ -1599,7 +1599,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
         Ch.refl _ _ _ _ _, Mono.refl _, h8, hhb, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], Grow.refl _⟩
       simp [ResI, VR, OwnSpec.rk, hX.c29, Nat.toUInt64_eq]
     · -- 4 PUT
-      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
+      simp (config := { decide := true }) only [primS, ite_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1703,7 +1703,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
         hA1, ?_, hE1, hCh1, hM1, h81, hb1, by simp [Src, OwnSpec.rk], by simp [OwnSpec.rk], hGr⟩
       simp [ResI, VR, OwnSpec.rk, Nat.toUInt64_eq]
     · -- 7 BGET
-      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
+      simp (config := { decide := true }) only [primS, ite_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -1776,7 +1776,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
         · exact e1
       · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc hs, trivial⟩
     · -- 9 BPUSH
-      simp (config := { decide := true }) only [primS, ite_true, ite_false] at hs
+      simp (config := { decide := true }) only [primS, ite_false] at hs
       unfold fin2S at hs
       obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
       obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=

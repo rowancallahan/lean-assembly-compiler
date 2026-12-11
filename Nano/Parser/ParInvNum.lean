@@ -116,6 +116,6 @@ theorem h_shiftNum {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep 
     have R3 := rep_push (.mkBin op) a 0 R2 (by simp [inDefF, Frame.isDefs]) ea hs
     exact ⟨[.mkBin op], _, by simp [stepF, et], R3⟩
   · have n : (bget h1 (d11 + bget h1 3) == 5) = false := by simpa using c5
-    simp only [n, ite_false] at hs; exact absurd (stat0 _ (by omega)) hs
+    simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
 
 end ParInv

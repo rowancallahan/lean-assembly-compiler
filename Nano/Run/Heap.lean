@@ -173,7 +173,7 @@ theorem bpush_runK {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tg
   have eL : UInt64.ofNat (ea (s.m (s.m ((s.x 31).toNat + 8)).toNat) 1) = s.m (s.m ((s.x 31).toNat + 8)).toNat + 1 := by
     have := (s.m ((s.m ((s.x 31).toNat + 8)).toNat + 8)).toNat_lt
     apply UInt64.toNat.inj; simp [ea, UInt64.toNat_add]
-  simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, hx0, aluf, ea16,
+  simp [run, step, h0, h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, wr, e0, e8, eb0, ebuf8, t8, eL, aluf, ea16,
     upd_same, upd_upd, upd_ne, hlt', show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 2).toNat = pc + 7 by omega]
   intro r h5 h6 h7 h14 h15 h31
   simp [upd, h5, h6, h7, h14, h15, h31]
@@ -218,12 +218,12 @@ theorem bset_runK {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT) (hx0 : s
       simp only [ea, sa]; omega
     simp only [ite_eq_left hi]
     have hc : ¬ (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
-    simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hc, hi, upd_ne, upd_same]
+    simp [run, step, h0, h1, h2, h3, h4, h5, h6, h7, h8, wr, e0, e8, e16, t16, eb0, aluf, ea16, hc, upd_ne, upd_same]
     intro r h5 h6 h7 h14 h31
     simp [upd, h5, h6, h7, h14, h31]
   · simp only [ite_eq_right hi]
     have hc : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat ≤ (s.m ((s.x 31).toNat + 8)).toNat := by omega
-    simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hc, hi, upd_ne, upd_same,
+    simp [run, step, h0, h1, h2, h3, h4, h5, wr, e0, e8, e16, t16, eb0, hc, upd_ne, upd_same,
       show ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 4).toNat = pc + 9 by omega]
     intro r h5 h6 h7 h14 h31
     simp [upd, h5, h6, h7, h14, h31]

@@ -280,15 +280,15 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
           rw [g30, ha] at hs ⊢; simp only [b01, ite_true, beq_self_eq_true] at hs ⊢
           cases hm : (md == 1) with
           | false =>
-            simp only [hm, b01, Bool.false_eq_true, ite_false, show ((0 : UInt64) == 1) = false from rfl] at hs ⊢
+            simp only [hm, Bool.false_eq_true, ite_false, show ((0 : UInt64) == 1) = false from rfl] at hs ⊢
             have R5 := rep_push (.selfArgs true) 1 0 R4 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs, b01]) hs
             refine ⟨[.selfArgs true], _, ?_, R5⟩
-            simp [stepF, et, nm2, hnone, rows, hfd', jd, hm, ha]
+            simp [stepF, et, hnone, rows, hfd', jd, hm, ha]
           | true =>
-            simp only [hm, b01, ite_true, beq_self_eq_true] at hs ⊢
+            simp only [hm, ite_true, beq_self_eq_true] at hs ⊢
             have R5 := rep_push (.selfArgs false) 0 0 R4 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs, b01]) hs
             refine ⟨[.selfArgs false], _, ?_, R5⟩
-            simp [stepF, et, nm2, hnone, rows, hfd', jd, hm, ha]
+            simp [stepF, et, hnone, rows, hfd', jd, hm, ha]
       · have c : (j.toUInt64 == bget G 12) = false := by
           apply beq_false_of_ne; intro e; have := congrArg UInt64.toNat e; rw [g12] at this; simp at this; omega
         simp only [c, Bool.false_eq_true, ite_false] at hs ⊢
@@ -310,7 +310,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
         have nm2 : ¬ (md = 2 ∧ (some (Tok.id (nm.map UInt64.toNat)) = some (.k 32) ∨ some (Tok.id (nm.map UInt64.toNat)) = some (.k 2))) := by
           simp
         have hfd' : findD (st.defs ++ [st.cur]) (nm.map UInt64.toNat) = some j := hfd
-        simp [stepF, et, nm2, hnone, rows, hfd', jd]
+        simp [stepF, et, hnone, rows, hfd', jd]
   · have rB := R4.2.2.2.2.2.1
     have i1024 : i < 1024 := by have := rB.2.1; simp at this; omega
     have n0 : (bget G 21 == 0) = false := by
@@ -351,7 +351,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
       simp
     simp only [mkNode, Nat.zero_le, ite_true, List.take_zero, List.reverse_nil, List.drop_zero] at hm
     cases hm
-    simp [stepF, et, nm2, hsome, locOf, hnt]
+    simp [stepF, et, hsome, locOf, hnt]
 
 
 /-! ## task 3: `prim md` (v104: operand mode 2 rejects `if` / `let`, then v104b) -/

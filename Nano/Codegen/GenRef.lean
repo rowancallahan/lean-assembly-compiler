@@ -909,7 +909,7 @@ theorem v_let {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
         simpa [hem, Nat.add_assoc] using hcb
       exact .lett ht hs hcv' hcb'
     · rw [List.map_append, ← List.append_assoc]; exact hI4
-    · rw [ho4, ho2]; simp [hem, List.append_assoc]
+    · rw [ho4, ho2]; simp [List.append_assoc]
     · obtain ⟨ev, r3a⟩ := hd2 (by simp)
       obtain ⟨eb, r3b⟩ := hd4 hd
       refine ⟨by rw [ev, eb]; rfl, ?_⟩
@@ -1236,7 +1236,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
   obtain ⟨n5, c5, a5, -⟩ := top_item hI5'
   simp only [List.length_append, List.length_cons, List.length_nil] at n5
   have hidx5 : ((L.length + 2).toUInt64 - 2) * 3 + 1 = (3 * L.length + 1).toUInt64 := by
-    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_sub, UInt64.toNat_mul, UInt64.toNat_add]; omega
+    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_mul, UInt64.toNat_add]; omega
   have hst5 : st s5 = ⟨s5.x, if g14 (bsize s3.o + 4) (bsize (bpush s5.o 0)) == 1 then g15 s5.r 6 (L.length + 2).toUInt64
       else g16 (g15 s5.r 6 (L.length + 2).toUInt64),
       bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))),
@@ -1323,7 +1323,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
         ((s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct) ++ 0 :: ce by simp]
     rw [bset_mid _ _ _ _ _ hQ]
-    simp only [jw, List.append_assoc, List.cons_append, List.singleton_append, List.nil_append]
+    simp only [jw, List.append_assoc, List.cons_append, List.nil_append]
   rw [ho8]
   by_cases hbig8 : 2 ^ 24 ≤ (s.o ++ (ca ++ cb ++ ifHd (tg K.X (i + 1)) ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
@@ -1474,7 +1474,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
   obtain ⟨n5, c5, a5, -⟩ := top_item hI5'
   simp only [List.length_append, List.length_cons, List.length_nil] at n5
   have hidx5 : ((L.length + 2).toUInt64 - 2) * 3 + 1 = (3 * L.length + 1).toUInt64 := by
-    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_sub, UInt64.toNat_mul, UInt64.toNat_add]; omega
+    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_mul, UInt64.toNat_add]; omega
   have hst5 : st s5 = ⟨s5.x, if g14 (bsize s3.o + 4) (bsize (bpush s5.o 0)) == 1 then g15 s5.r 6 (L.length + 2).toUInt64
       else g16 (g15 s5.r 6 (L.length + 2).toUInt64),
       bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))),
@@ -1561,7 +1561,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
         ((s.o ++ ca ++ cb ++ ifHdS) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct) ++ 0 :: ce by simp]
     rw [bset_mid _ _ _ _ _ hQ]
-    simp only [jw, List.append_assoc, List.cons_append, List.singleton_append, List.nil_append]
+    simp only [jw, List.append_assoc, List.cons_append, List.nil_append]
   rw [ho8]
   by_cases hbig8 : 2 ^ 24 ≤ (s.o ++ (ca ++ cb ++ ifHdS ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
@@ -2322,7 +2322,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
   obtain ⟨n5, c5, a5, -⟩ := top_item hI5'
   simp only [List.length_append, List.length_cons, List.length_nil] at n5
   have hidx5 : ((L.length + 2).toUInt64 - 2) * 3 + 1 = (3 * L.length + 1).toUInt64 := by
-    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_sub, UInt64.toNat_mul, UInt64.toNat_add]; omega
+    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_mul, UInt64.toNat_add]; omega
   have hst5 : st s5 = ⟨s5.x, if g14 (bsize s3.o + 4) (bsize (bpush s5.o 0)) == 1 then g15 s5.r 6 (L.length + 2).toUInt64
       else g16 (g15 s5.r 6 (L.length + 2).toUInt64),
       bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))),
@@ -2411,7 +2411,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
         ((s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct) ++ 0 :: ce by simp]
     rw [bset_mid _ _ _ _ _ hQ]
-    simp only [jw, List.append_assoc, List.cons_append, List.singleton_append, List.nil_append]
+    simp only [jw, List.append_assoc, List.cons_append, List.nil_append]
   rw [ho8]
   by_cases hbig8 : 2 ^ 24 ≤ (s.o ++ (ca ++ cb ++ ifHd (tg K.X (i + 1)) ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
@@ -2556,7 +2556,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : �
   obtain ⟨n5, c5, a5, -⟩ := top_item hI5'
   simp only [List.length_append, List.length_cons, List.length_nil] at n5
   have hidx5 : ((L.length + 2).toUInt64 - 2) * 3 + 1 = (3 * L.length + 1).toUInt64 := by
-    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_sub, UInt64.toNat_mul, UInt64.toNat_add]; omega
+    apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_mul, UInt64.toNat_add]; omega
   have hst5 : st s5 = ⟨s5.x, if g14 (bsize s3.o + 4) (bsize (bpush s5.o 0)) == 1 then g15 s5.r 6 (L.length + 2).toUInt64
       else g16 (g15 s5.r 6 (L.length + 2).toUInt64),
       bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))),
@@ -2645,7 +2645,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : �
         ((s.o ++ ca ++ cb ++ ifHdS) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct) ++ 0 :: ce by simp]
     rw [bset_mid _ _ _ _ _ hQ]
-    simp only [jw, List.append_assoc, List.cons_append, List.singleton_append, List.nil_append]
+    simp only [jw, List.append_assoc, List.cons_append, List.nil_append]
   rw [ho8]
   by_cases hbig8 : 2 ^ 24 ≤ (s.o ++ (ca ++ cb ++ ifHdS ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
@@ -2757,7 +2757,7 @@ theorem t_let {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : �
         simpa [hem, Nat.add_assoc] using hcb
       exact .lett ht hs hcv' hcb'
     · rw [List.map_append, ← List.append_assoc]; exact hI4
-    · rw [ho4, ho2]; simp [hem, List.append_assoc]
+    · rw [ho4, ho2]; simp [List.append_assoc]
     · rw [r3b]; simp only [g15]; rw [rget _ hI2.rl 6 3 _ (by decide), ite_eq_right (by decide), r3a]
       simp only [g15]
       rw [rset2 _ hl6 0 6 _ _ (by decide) (by decide), ite_eq_right (by decide), ite_eq_right (by decide), rget _ hI.rl 6 3 _ (by decide), ite_eq_right (by decide)]
@@ -3242,7 +3242,7 @@ theorem g38_ok (x r o k t : Buf) (h : HdOk x t (bget r 0)) :
   unfold g38
   extract_lets i d p s q v z0 z1 z2 z3 z4
   have hz : (z4 == 0) = false := by
-    simp [z4, z3, z2, z1, z0, v, i, d, p, s, q, h1, h2, h3, h4, h5, g_1, g_0]
+    simp [z4, z3, z2, z1, z0, v, i, d, p, s, q, h1, h2, h3, h4, h5, g_1]
   rw [ite_eq_right (by simp [hz])]
   rfl
 

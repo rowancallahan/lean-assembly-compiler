@@ -165,6 +165,6 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       simp [stepF, et, evs, hx, hts, hcapN]
     · simp only [w4, ite_false] at hs; exact absurd (status_bset0 _) hs
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
-    simp only [n, ite_false] at hs; exact absurd (status_bset0 _) hs
+    simp only [n] at hs; exact absurd (status_bset0 _) hs
 
 end ParInv

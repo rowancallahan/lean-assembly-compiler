@@ -459,7 +459,7 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
         simp only [ADel] at hdel
         rw [auxRecs.eq_3] at hdel
         simp only [Del_cons, Del_append] at hdel
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+        simp only [Bool.and_eq_true] at hok
         obtain ⟨⟨⟨⟨⟨hdec, hokc⟩, hokt⟩, hokf⟩, hwt⟩, hwf⟩ := hok
         obtain ⟨⟨ht1, ht2⟩, ⟨hf1, hf2⟩, ⟨hdc, hdt⟩, hdf⟩ := hdel
         -- the condition's operands: `ntr` on them (subterms of `c`)
@@ -532,7 +532,7 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
                   refine (fun r => ⟨r, r⟩) ?_
                   show Denotes M.cval env φ ρ (.app (.app (.app (.app (.app (tr (.c "ite" ls)) (tr T)) (tr c)) (tr dx)) (tr t)) (tr a)) _
                   exact .app (.app (.app (.app (.app dH dT) tc) td) tt) tf
-    · simp only [Classical.not_forall, Classical.not_imp] at hc
+    · simp only [Classical.not_forall] at hc
       obtain ⟨ls, A, B, Mo, v, T1, T2, b, hf, ha, -⟩ := hc; subst hf ha
       rw [nok.eq_7] at hok
       simp only [ADel] at hdel

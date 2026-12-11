@@ -89,7 +89,7 @@ theorem g37_0 (e : UInt64) : g37 (u 0) e = e := rfl
 
 theorem getD_map_range' (y : Buf) {p j : Nat} (hj : j < p) :
     ((List.range' 0 p).map fun q => y.getD q 0).getD j 0 = y.getD j 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_range', hj]
+  simp [List.getD_eq_getElem?_getD, hj]
 
 /-- the table during the verify walk of def `d = |ps|`: its offset and header set, its unused flags appended -/
 theorem tab1 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.length < 4096) {p r : Nat}
@@ -361,7 +361,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
     (fun q hq => by
       rw [hPl] at hq
       have := pK q (by show q < K.length; omega)
-      rw [this]; simp [List.getD_eq_getElem?_getD, List.getElem?_take, hq]; rfl)
+      rw [this]; simp [List.getD_eq_getElem?_getD, hq]; rfl)
     pvv
   rw [hPl, hr, hT1u] at h2
   dsimp only

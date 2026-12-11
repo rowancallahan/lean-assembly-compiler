@@ -171,9 +171,9 @@ theorem l_and {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W t ts a2 c} {p 
   simp only [L28, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 1) = false from rfl,
     show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, ite_false, ite_true]
   have r1 : bget v (u W.length) = p := by
-    rw [bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+    rw [bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
   have r2 : bget v (u W.length + 1) = q := by
-    rw [u1, uadd, bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+    rw [u1, uadd, bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
   rw [r1, r2, bset_u v (by omega), pop_e ts (by omega)]
   have e1 : u W.length + 1 = u (W ++ [p &&& q]).length := by simp [u1, uadd]
   rw [e1]
@@ -219,7 +219,7 @@ theorem l_zip {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W A B t ts a2 c}
     show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl,
     show ((4 : UInt64) == 4) = true from rfl, Bool.false_eq_true, ite_false, ite_true]
   have r1 : bget v (u W.length) = u A.length := by
-    rw [bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+    rw [bget_pre hI.pv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
   have em : u W.length + 1 + u A.length = u (W.length + 1 + A.length) := by rw [u1, uadd, uadd]
   have ee : u (W ++ u A.length :: (A ++ B)).length - u (W.length + 1 + A.length) = u B.length := by
     simp only [List.length_append, List.length_cons]; rw [usub (by omega) (by omega)]; congr 1; omega
@@ -272,9 +272,7 @@ theorem l_bind {x d : Buf} {Q : LO → Prop} (hQ : QE Q) {b bs v W t ts c} {lb :
   have hvp := hI.pv.length_le; simp at hvp
   have hts := hI.lts; simp at hts
   have hbp := hI.pb.length_le
-  simp only [L28, show (u 5 == 0) = false from rfl, show (u 5 == 1) = false from rfl,
-    show (u 5 == 2) = false from rfl, show (u 5 == 3) = false from rfl, show (u 5 == 4) = false from rfl,
-    show (u 5 == 5) = true from rfl, Bool.false_eq_true, ite_false, ite_true,
+  simp only [L28, Bool.false_eq_true, ite_false, ite_true,
     show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 1) = false from rfl,
     show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl,
     show ((5 : UInt64) == 5) = true from rfl]
@@ -908,9 +906,9 @@ theorem u86_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.dro
   cases e with
   | const v => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
   | loc s w => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
+  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
+  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
   | pair cs =>
     have r1 := rd hx (k := 1) (by simp [hdr]) (by simp [hdr] at hil2; omega)
     simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at r1
@@ -926,8 +924,8 @@ theorem u86_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.dro
     have hg : g33 (u pn) = u as.length := by
       rw [hpa]; simp only [toU]; unfold u; simp
     simp only [hdr, kids, List.getD_cons_zero]; simp; rw [ha 1, r1, hg]; simp only [lit, u_add, hsub']
-  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
-  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub']
+  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
+  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
 
 /-- a shift node -/
 theorem u86_shift {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.drop i = e.ser ++ r) (hnb : NB np e)
@@ -1058,7 +1056,7 @@ theorem pop_rd {ps : List (Nd × Nat × Nat)} {p : Nd × Nat × Nat} {w : Buf}
     bget w (u (ps ++ [p]).length - 1) = u p.2.2 := by
   have hl2 := h.length_le; simp at hl2
   rw [List.length_append, List.length_singleton, upred _ (by omega), bget_pre h (by simp) (by omega)]
-  simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  simp [List.getD_eq_getElem?_getD]
 
 /-- `U14`: spineLet of the nodes on the work stack (any) -/
 theorem U14_ok {x : Buf} {np : Nat} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (ps : List (Nd × Nat × Nat)) (w : Buf),
@@ -1158,7 +1156,7 @@ theorem U14_ok {x : Buf} {np : Nat} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (p
         simp only [List.length_map, List.length_append, List.length_cons, List.length_nil] at this ⊢
         rcases this with h | h
         · exact Or.inl h
-        · right; rw [h]; simp [List.any_append, NumSpec.spineLet, Bool.or_comm, Bool.or_left_comm]
+        · right; rw [h]; simp [List.any_append, NumSpec.spineLet, Bool.or_comm]
       | const _ => exact hpop (by simp [hdr]) (by simp [hdr]) (by simp [NumSpec.spineLet])
       | loc _ _ => exact hpop (by simp [hdr]) (by simp [hdr]) (by simp [NumSpec.spineLet])
       | bin _ _ _ => exact hpop (by simp [hdr]) (by simp [hdr]) (by simp [NumSpec.spineLet])
@@ -1863,7 +1861,7 @@ theorem u33_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat}
   | 0, _, _, _, _, _, _, _, _, _, _, _, _, _ => by intro h; simp [u33] at h
   | n + 1, [], W, l, b, v, w, _, hb, hbl, _, _, hv, hw => by
     have : (u W.length < u (W.length + 0)) = False := by rw [ult (by omega) (by omega)]; simp
-    simp [U33Q, u33_succ, this, shR, hb, hbl, hv, hw]
+    simp [U33Q, u33_succ, shR, hb, hbl, hv, hw]
   | n + 1, (e, q) :: ls, W, l, b, v, w, hls, hb, hbl, hWl, hWp, hv, hw => by
     unfold U33Q
     have hxl := hC.xl
@@ -1874,7 +1872,7 @@ theorem u33_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat}
     have hc1 : (u W.length < u (W.length + ((e, q) :: ls).length)) = True := by
       rw [ult (by omega) (by simp; omega)]; simp
     have hrd : bget p (u W.length) = u q := by
-      rw [bget_pre hWp (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+      rw [bget_pre hWp (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
     rw [u33_succ]
     simp only [hc1, ite_true, hrd]
     obtain ⟨hw1, h17⟩ := u17_ok hxl hx hf hnb hq hw

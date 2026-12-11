@@ -122,7 +122,7 @@ theorem pTy_le : ∀ f, (∀ ts t r, pTyAtom f ts = some (t, r) → r.length < t
     refine ⟨fun ts t r h => ?_, fun ts t r h => ?_⟩
     · unfold pTyAtom at h
       split at h
-      all_goals (try (simp only [Nat.add_right_cancel_iff, Nat.succ.injEq] at *; subst_vars))
+      all_goals (try (simp only [Nat.succ.injEq] at *; subst_vars))
       all_goals first
         | (cases h; simp only [List.length_cons]; omega)
         | (obtain ⟨⟨t1, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
@@ -167,7 +167,7 @@ theorem pBinders_le : ∀ f b ts g r, pBinders f b ts = some (g, r) → r.length
   | f + 1, b, ts, g, r, h => by
     unfold pBinders at h
     split at h
-    all_goals (try (simp only [Nat.add_right_cancel_iff, Nat.succ.injEq] at *; subst_vars))
+    all_goals (try (simp only [Nat.succ.injEq] at *; subst_vars))
     · cases h
     · obtain ⟨⟨ns, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
       have e1 := ids_le _ _ _ h1

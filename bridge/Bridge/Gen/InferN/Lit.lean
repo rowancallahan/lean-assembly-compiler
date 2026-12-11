@@ -21,7 +21,7 @@ theorem case_ofNatU {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List S
     · exact chk_consB inf_lit rfl chk_nil
     · rfl
   refine chk_consB hI ?_ chk_nil
-  simp [N, inst, substB, Engine.apps, trLevel, trName_u64, NanoDen.pu, NanoDen.u64C, NanoDen.nm]
+  simp [N, inst, Engine.apps, trLevel, trName_u64, NanoDen.pu, NanoDen.u64C, NanoDen.nm]
   left; rfl
 
 set_option maxRecDepth 100000 in
@@ -42,7 +42,7 @@ theorem case_ofNatN {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List S
     · exact chk_consB inf_lit rfl chk_nil
     · rfl
   refine chk_consB hI ?_ chk_nil
-  simp [N, inst, Engine.apps, trLevel, trName_nat, NanoDen.pu, NanoDen.nm, natName]
+  simp [N, inst, Engine.apps, trLevel, trName_nat, NanoDen.pu, NanoDen.nm]
   left; rfl
 
 set_option maxRecDepth 100000 in

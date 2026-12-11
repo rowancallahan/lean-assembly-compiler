@@ -71,11 +71,11 @@ theorem g4_enc (f3 a b v : UInt64) (hf : f3.toNat < 8) (ha : a.toNat < 32) (hb :
     show C.g_1.toNat = 1 from rfl, show C.g_63.toNat = 63 from rfl, show C.g_15.toNat = 15 from rfl,
     show C.g_99.toNat = 0x63 from rfl,
     show (31 : UInt64).toNat = 31 from rfl, show (25 : UInt64).toNat = 25 from rfl,
-    show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
+    show (20 : UInt64).toNat = 20 from rfl,
     show (15 : UInt64).toNat = 15 from rfl, show (12 : UInt64).toNat = 12 from rfl,
     show (11 : UInt64).toNat = 11 from rfl, show (8 : UInt64).toNat = 8 from rfl,
     show (7 : UInt64).toNat = 7 from rfl, show (5 : UInt64).toNat = 5 from rfl,
-    show (1 : UInt64).toNat = 1 from rfl, land1, land15, land63, land255, land1023, shr]
+    show (1 : UInt64).toNat = 1 from rfl, land1, land15, land63, shr]
   rw [shl_lt _ 31 (by omega) (by omega), shl_lt _ 25 (by omega) (by omega), shl_lt _ 20 (by omega) (by omega),
     shl_lt _ 15 (by omega) (by omega), shl_lt _ 12 (by omega) (by omega), shl_lt _ 8 (by omega) (by omega),
     shl_lt _ 7 (by omega) (by omega)]
@@ -92,12 +92,9 @@ theorem g5_enc (d v : UInt64) (hd : d.toNat < 32) :
   simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight, UInt64.toNat_and,
     show C.g_1.toNat = 1 from rfl, show C.g_1023.toNat = 1023 from rfl,
     show C.g_255.toNat = 255 from rfl, show C.g_111.toNat = 0x6f from rfl,
-    show (31 : UInt64).toNat = 31 from rfl, show (25 : UInt64).toNat = 25 from rfl,
-    show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
-    show (15 : UInt64).toNat = 15 from rfl, show (12 : UInt64).toNat = 12 from rfl,
-    show (11 : UInt64).toNat = 11 from rfl, show (8 : UInt64).toNat = 8 from rfl,
-    show (7 : UInt64).toNat = 7 from rfl, show (5 : UInt64).toNat = 5 from rfl,
-    show (1 : UInt64).toNat = 1 from rfl, land1, land15, land63, land255, land1023, shr]
+    show (31 : UInt64).toNat = 31 from rfl, show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
+    show (12 : UInt64).toNat = 12 from rfl,
+    show (11 : UInt64).toNat = 11 from rfl, show (7 : UInt64).toNat = 7 from rfl, show (1 : UInt64).toNat = 1 from rfl, land1, land255, land1023, shr]
   rw [shl_lt _ 31 (by omega) (by omega), shl_lt _ 21 (by omega) (by omega), shl_lt _ 20 (by omega) (by omega),
     shl_lt _ 12 (by omega) (by omega), shl_lt _ 7 (by omega) (by omega)]
   rw [show v.toNat / 2 ^ 20 % 2 = v.toNat % 2097152 / 2 ^ 20 % 2 by omega,

@@ -96,7 +96,7 @@ theorem defMeanR_guard (inp : List UInt8) (κ : Nat) (ms : List (List W → Exce
         simp only
         rw [loopRun_self (inp := inp) (κ := κ) (ms := ms) (gA := defMeanR inp κ ms d j)
           (gB := gS d j (defMeanR inp κ ms d j)) hz hs n.toNat (fun m hm rest' => by
-          simp only [gS, hb]
+          simp only [gS]
           rw [ite_eq_left]
           simp only [depthD, hb, depthOf, UInt64.toNat_ofNat_of_lt' (show m < 2 ^ 64 by
             have := n.toNat_lt; omega)]

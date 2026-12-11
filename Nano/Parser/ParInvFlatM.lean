@@ -13,7 +13,7 @@ theorem bget_append_lt (h ws : Buf) (i : UInt64) (hi : i.toNat < h.length) : bge
   simp [bget, List.getD, List.getElem?_append_left hi]
 
 theorem bset_append_lt (h ws : Buf) (i v : UInt64) (hi : i.toNat < h.length) : bset (h ++ ws) i v = bset h i v ++ ws := by
-  simp [bset, List.set_append, hi]
+  simp [bset, hi]
 
 theorem bpush_eq (h : Buf) (v : UInt64) : bpush h v = h ++ [v] := rfl
 theorem k0v : k0 = 0 := rfl

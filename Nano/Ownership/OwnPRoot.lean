@@ -249,7 +249,7 @@ theorem o15_ag : ∀ (n : Nat) (s s' f v : Buf) (q b : UInt64), Ag s s' →
     intro s s' f v q b h
     rw [o15, o15]
     simp only [ag_get h (k := 8) (by decide), ag_get h (k := 2) (by decide), ag_get h (k := 6) (by decide), ag_o7 h]
-    repeat' (split <;> rename_i hc <;> try simp only [hc])
+    repeat' (split <;> rename_i hc <;> try simp only)
     all_goals first
       | exact ih _ _ _ _ _ _ h
       | exact ih _ _ _ _ _ _ (ag_set h _ _)
@@ -487,7 +487,7 @@ theorem st0 {W : WCx} {s f v : Buf} {i0 : Nat} (hP : Pre W s f v i0) :
     have l11 : 11 < s.length := by omega
     rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨
       k = 12 ∨ k = 13 ∨ k = 14 ∨ k = 15) with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;>
-      subst h <;> simp [regL, A0] at hk <;> subst hk <;> simp [bset, getD_set, hu, List.getElem?_set, show (u 0).toNat = 0 from rfl, show (u 4).toNat = 4 from rfl, show (u 5).toNat = 5 from rfl, show (u 7).toNat = 7 from rfl, show (u 8).toNat = 8 from rfl, show (u 9).toNat = 9 from rfl, show (u 10).toNat = 10 from rfl, show (u 11).toNat = 11 from rfl, l0, l4, l5, l7, l8, l9, l10, l11, h1, h2, h6, h13] <;> rfl
+      subst h <;> simp [regL, A0] at hk <;> subst hk <;> simp [bset, show (u 0).toNat = 0 from rfl, show (u 4).toNat = 4 from rfl, show (u 5).toNat = 5 from rfl, show (u 7).toNat = 7 from rfl, show (u 8).toNat = 8 from rfl, show (u 9).toNat = 9 from rfl, show (u 10).toNat = 10 from rfl, show (u 11).toNat = 11 from rfl, l0, l4, l5, l7, l8, l10, l11, h1, h2, h6, h13] <;> rfl
   · rw [z.2, ite_eq_right (by omega)]; exact hK q hq
   · rw [z.2, ite_eq_left (by omega)]; simp [A0, List.getD_eq_getElem?_getD, hq, b2n]; rfl
 
@@ -559,7 +559,7 @@ theorem o35_ok {W : WCx} (hsR : W.sR = none) {s f v : Buf} {i0 : Nat} (hP : Pre 
     have ag1 := ag_get ha (k := 1) (by decide)
     have ag7 := ag_get ha (k := 7) (by decide)
     have ag13 := ag_get ha (k := 13) (by decide)
-    refine ⟨by rw [ha.1]; simp [bset, A0] at hl16 ⊢; omega, by rw [ha.1]; simp [bset]; exact hS.2.1, ?_, ?_, ?_, ?_,
+    refine ⟨by rw [ha.1]; simp [A0] at hl16 ⊢; omega, by rw [ha.1]; simp; exact hS.2.1, ?_, ?_, ?_, ?_,
       hF1.2.2.2.1, hF1.2.2.2.2.1, by have := hF1.2.2.1; simp at this; omega, hV1.2.1, fun j hj => ?_, by
         have := hB.2.2.2.2.2.2.2.1; simp at this; omega, hk1⟩
     · rw [ag0]; simpa [A0, lit] using r.1

@@ -76,7 +76,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
   obtain ⟨di, ty, v, nat, b, e1, e2, e3, e4⟩ := Bridge.Gen.NoContZ.emitAllL_ncs hpd he' hnd j (by omega)
   rw [List.getElem?_eq_getElem hj, hje] at e2
-  simp only [Option.some.injEq, Prod.mk.injEq] at e2
+  simp only [Option.some.injEq] at e2
   obtain ⟨-, rfl, rfl⟩ := e2
   have hty := emitDef_ty e3
   obtain ⟨bx, hv, hw, -⟩ := emitDef_scope e3
@@ -371,7 +371,7 @@ theorem lpS_stmtZ (nS : String) (rest : List Sh) (res : Sh) (z : X) (iz : Nat)
   constructor
   · unfold stmtZ
     refine wfk_piV_aux _ 0 (lpS_wfk_trs 0 rest) ?_
-    simp only [List.length_map, List.length_range, Nat.zero_add]
+    simp only [List.length_map, Nat.zero_add]
     have hb := lpS_wfk_substB rest.length
       (List.map (fun i => Expr.bvar i) (List.range rest.length) ++ [Expr.lit (.natVal 0)])
       (fun a ha => by

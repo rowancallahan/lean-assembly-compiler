@@ -490,8 +490,8 @@ theorem cnsts_decOf {nc nd : Expr} {n : Name} (h : n ∈ cnsts (decOf nc nd)) :
     · split at h
       · exact .inr (.inr (.inr h))
       · exact .inr (.inr (.inl h))
-    · exact .inl (by simp [cnsts, h])
-    · exact .inl (by simp [cnsts, h])
+    · exact .inl (by simp [h])
+    · exact .inl (by simp [h])
   · exact .inr (.inl h)
 
 /-- **(a1) the constants of a normal form** -/

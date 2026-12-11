@@ -153,7 +153,7 @@ theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
         (L := [u64C, u64C, u64C, Engine.apps (.const (nm "instHAdd") [.zero]) [u64C, .const (nm "instAddUInt64") []]])
         (by simpa [add64C, Engine.apps] using d1) ea da eb db
     · have hz : (x + y).toNat = (x.toNat + y.toNat) % big := by
-        simp [big, UInt64.toNat_add, UInt64.toNat_mul]
+        simp [big, UInt64.toNat_add]
       simpa [encV, hz] using d2
 
 theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
@@ -196,7 +196,7 @@ theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
         (L := [u64C, u64C, u64C, Engine.apps (.const (nm "instHMul") [.zero]) [u64C, .const (nm "instMulUInt64") []]])
         (by simpa [mul64C, Engine.apps] using d1) ea da eb db
     · have hz : (x * y).toNat = (x.toNat * y.toNat) % big := by
-        simp [big, UInt64.toNat_add, UInt64.toNat_mul]
+        simp [big, UInt64.toNat_mul]
       simpa [encV, hz] using d2
 
 theorem bin_sub {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}

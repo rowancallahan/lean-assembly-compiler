@@ -34,7 +34,7 @@ theorem LtL_iff (n : Nat) : ∀ l : List Nd, (∀ i ∈ callIdsL l, i < n) ↔ �
 @[simp] theorem Lt_bin (n op : Nat) (a b : Nd) : Lt n (.bin op a b) ↔ Lt n a ∧ Lt n b := by
   simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_ite (n c : Nat) (a b t e : Nd) : Lt n (.ite c a b t e) ↔ Lt n a ∧ Lt n b ∧ Lt n t ∧ Lt n e := by
-  simp [Lt, callIds, or_imp, forall_and, and_assoc]
+  simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_letE (n s w : Nat) (v b : Nd) : Lt n (.letE s w v b) ↔ Lt n v ∧ Lt n b := by
   simp [Lt, callIds, or_imp, forall_and]
 @[simp] theorem Lt_pair (n : Nat) (cs : List Nd) : Lt n (.pair cs) ↔ ∀ a ∈ cs, Lt n a := by
@@ -455,7 +455,7 @@ theorem Cn_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L
   have hs := Cn_shTy (defs := defs) (sf := sf) (L := L) (nc := nc) r
   unfold iteX
   dsimp only
-  by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts_apps, consts, U, or_imp, ExprSpec.beqInstU, ExprSpec.apps]
+  by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts, U, or_imp, ExprSpec.beqInstU, ExprSpec.apps]
 
 end
 

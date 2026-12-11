@@ -121,7 +121,7 @@ theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
     intro q hq
     exact ⟨fragEqs_noC' hn q hq, fragEqs_noC' hn' q hq⟩
   unfold pdB
-  simp only [hProd, hdeq, hnok, haux, hty, hecl1, hecl2, hecl3, hw1, hw2, hw3, Bool.and_eq_true, beq_self_eq_true,
+  simp only [hProd, hdeq, hnok, hty, hecl1, hecl2, hecl3, hw1, hw2, hw3, Bool.and_eq_true, beq_self_eq_true,
     bne_iff_ne, ne_eq, true_and, and_true]
   exact ⟨⟨⟨⟨⟨⟨⟨⟨str_ne_self' n "eq", hF⟩, hE⟩, hF'⟩, hE'⟩, haux⟩,
     List.all_eq_true.mpr fun s hs => hsort s (List.mem_cons_of_mem _ hs)⟩, hsort res List.mem_cons_self⟩,

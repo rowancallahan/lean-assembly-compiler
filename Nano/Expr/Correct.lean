@@ -189,7 +189,7 @@ theorem setSlots_at {env env' : List W} {s : Nat} {x : List W} (h : setSlots env
   · rename_i hk; simp at h; subst h
     have : (env.take s).length = s := by simp; omega
     rw [List.drop_append_of_le_length (by omega), List.drop_of_length_le (by omega)]
-    simp [this]
+    simp
   · cases h
 
 /-! ## environments -/
@@ -302,7 +302,7 @@ theorem bin_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) 
   unfold emit at he
   rcases hea : emit cxe bs (some .uw) a with _ | ⟨xa, sa⟩ <;> rw [hea] at he <;> simp only [bind, Option.bind] at he
   · cases he
-  rcases heb : emit cxe bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;> simp only [bind, Option.bind] at he
+  rcases heb : emit cxe bs (some .uw) b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;> simp only at he
   · cases he
   split at he
   · rename_i hc; simp at he; obtain ⟨rfl, rfl⟩ := he
@@ -340,7 +340,7 @@ theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x
     (hv : Ev P venv (if bc then xt else xe) v) : Ev P venv (iteX r n cmp xa xb xt xe) v := by
   subst hbc
   have h21 : ((2 : Nat) = 1) = False := by decide
-  rcases hc with rfl | rfl <;> cases n <;> simp only [nv, Bool.false_eq_true, h21, ↓reduceIte] at hx hy hv <;>
+  rcases hc with rfl | rfl <;> cases n <;> simp only [nv, Bool.false_eq_true, ↓reduceIte] at hx hy hv <;>
     simp only [iteX, Bool.false_eq_true, h21, ↓reduceIte]
   · refine ite_of (decide (x = y)) ?_ (by simpa using hv)
     have h := EvB.eq (P := P) (env := venv) (ls := [1]) (ls' := [0]) (B := .c "Bool" []) (tr := .c "Bool.true" [])
@@ -368,11 +368,11 @@ theorem ite_ok {P cx cxe res k Kont c a b t e} (ha : NodeOK P cx cxe res k Kont 
     simp only [bind, Option.bind] at he
   · cases he
   rcases heb : emit cxe bs (some o) b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;>
-    simp only [bind, Option.bind] at he
+    simp only at he
   · cases he
-  rcases het : emit cxe bs exp t with _ | ⟨xt, st⟩ <;> rw [het] at he <;> simp only [bind, Option.bind] at he
+  rcases het : emit cxe bs exp t with _ | ⟨xt, st⟩ <;> rw [het] at he <;> simp only at he
   · cases he
-  rcases hee : emit cxe bs exp e with _ | ⟨xe, se⟩ <;> rw [hee] at he <;> simp only [bind, Option.bind] at he
+  rcases hee : emit cxe bs exp e with _ | ⟨xe, se⟩ <;> rw [hee] at he <;> simp only at he
   · cases he
   rcases hr0 : exp <|> st <|> se with _ | r0 <;> rw [hr0] at he <;> simp only at he
   · cases he
@@ -451,7 +451,7 @@ theorem let_ok {P cx cxe res k Kont pr s w v b} (hv : NodeOK P cx cxe res k Kont
   cases pr with
   | false =>
     simp only [Bool.false_eq_true, ite_false] at he
-    rcases heb : emit cxe ((s, .sh vsh) :: bs) exp b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;> simp only [bind, Option.bind] at he
+    rcases heb : emit cxe ((s, .sh vsh) :: bs) exp b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;> simp only at he
     · cases he
     simp at he; obtain ⟨rfl, rfl⟩ := he
     have env_ok : ∀ a xs env', R vsh a xs → setSlots env s xs = .ok env' →
@@ -471,7 +471,7 @@ theorem let_ok {P cx cxe res k Kont pr s w v b} (hv : NodeOK P cx cxe res k Kont
     rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
     all_goals try cases he
     rcases heb : emit cxe ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨xb, sb⟩ <;>
-      rw [heb] at he <;> simp only [bind, Option.bind] at he
+      rw [heb] at he <;> simp only at he
     · cases he
     rcases hR0 : exp <|> sb with _ | R0 <;> rw [hR0] at he <;> simp only at he
     · cases he
@@ -590,7 +590,7 @@ theorem pair_ok {P cx cxe res k Kont a b} (ha : NodeOK P cx cxe res k Kont a) (h
   simp only at he
   rcases hea : emit cxe bs ea a with _ | ⟨xa, sa⟩ <;> simp only [hea, bind, Option.bind] at he
   · cases he
-  rcases heb : emit cxe bs eb b with _ | ⟨xb, sb⟩ <;> simp only [heb, bind, Option.bind] at he
+  rcases heb : emit cxe bs eb b with _ | ⟨xb, sb⟩ <;> simp only [heb] at he
   · cases he
   rcases sa with _ | A <;> simp only at he
   · cases he
@@ -724,7 +724,7 @@ theorem call_ok {P cx cxe res k Kont i as} (H : Hyp P cx cxe res k Kont)
       · cases he
       rename_i ha0
       rcases hxs : args cxe bs (d.params.drop 1) rest with _ | xs <;> rw [hxs] at he <;>
-        simp only [bind, Option.bind] at he
+        simp only at he
       · cases he
       simp at he; obtain ⟨rfl, rfl⟩ := he
       have ha0' : a0 = .loc s0 1 := by
@@ -739,7 +739,7 @@ theorem call_ok {P cx cxe res k Kont i as} (H : Hyp P cx cxe res k Kont)
         obtain ⟨ws, f, ys, h1, hf, h2, rfl⟩ := ev_call (by simpa [Na.erase] using hq)
         obtain ⟨x0, wr, e0, e1, rfl⟩ := evL_cons (by simpa [Na.eraseL, Na.erase] using h1)
         obtain ⟨-, e0'⟩ := ev_loc e0
-        simp only [Except.ok.injEq, Sum.inl.injEq] at e0'
+        simp only [Sum.inl.injEq] at e0'
         rw [hs0] at e0'; subst e0'
         obtain ⟨vs, hvs, hA⟩ := args_ok (d.params.drop 1) rest (fun a h => hall a (by simp [h])) bs xs env venv hxs
           hr hfu wr e1
@@ -751,7 +751,7 @@ theorem call_ok {P cx cxe res k Kont i as} (H : Hyp P cx cxe res k Kont)
       · obtain ⟨v, ys, hv, hR, he⟩ := key _ hws; cases he; exact ⟨v, d.res, rfl, hv, hR⟩
       · obtain ⟨_, _, _, _, he⟩ := key _ hws; cases he
   rw [ite_eq_right hn] at he
-  rcases hxs : args cxe bs d.params as with _ | xs <;> rw [hxs] at he <;> simp only [bind, Option.bind] at he
+  rcases hxs : args cxe bs d.params as with _ | xs <;> rw [hxs] at he <;> simp only at he
   · cases he
   simp at he; obtain ⟨rfl, rfl⟩ := he
   have key : ∀ q, ev cx (Na.erase (.call i as)) env = .ok q →
@@ -784,7 +784,7 @@ theorem allInp_args {P inp venv bs x} (hi : ∀ y, inpX bs = some y → Ev P ven
       subst h
       obtain ⟨vs, hvs, hA⟩ := allInp_args hi sps ys hf h2
       exact ⟨_, .cons (hi y h1) hvs, .inp hA⟩
-    · simp [List.filter_cons, hq] at hf
+    · simp [hq] at hf
 
 theorem single_args {P inp venv bs x v ws p} (hi : ∀ y, inpX bs = some y → Ev P venv y (.l inp))
     (hx : Ev P venv x v) (hR : R (psSh p) v ws) :
@@ -833,9 +833,9 @@ theorem cont_ok {P cx cxe res k Kont e} (H : Hyp P cx cxe res k Kont) (he0 : Nod
   have hfv := (hfu fi hfi).1
   split at he
   · rename_i hlen
-    rcases hp : sps.find? (· != .inp) with _ | p <;> rw [hp] at he <;> simp only [bind, Option.bind] at he
+    rcases hp : sps.find? (· != .inp) with _ | p <;> rw [hp] at he <;> simp only at he
     · cases he
-    rcases hee : emit cxe bs (some (psSh p)) e with _ | ⟨xe, sx⟩ <;> rw [hee] at he <;> simp only [bind, Option.bind] at he
+    rcases hee : emit cxe bs (some (psSh p)) e with _ | ⟨xe, sx⟩ <;> rw [hee] at he <;> simp only at he
     · cases he
     split at he
     · cases he
@@ -1113,7 +1113,7 @@ theorem fuelLoop_ok {P : Prog} {cx : Ctx} {ds : List DefI} {nat : Nat → Bool} 
         .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) v ∧ R di.res v r := by
   have hidx : ∀ (svs : List V) (m : Nat), svs.length = sps.length →
       (svs.reverse ++ [V.n m])[(binders 0 di.params []).length - 1]? = some (.n m) := by
-    intro svs m h; rw [binders_len, hps]; simp [List.getElem?_append_right, h]
+    intro svs m h; rw [binders_len, hps]; simp [h]
   have hdefs' : ∀ k Kont, (∀ st r vs, Kont st = .ok r → ArgsR cx.inp (di.params.drop 1) vs st →
       ∃ v, EvCall P (nameS di.name) (.n k :: vs) v ∧ R di.res v r) →
       Hyp P cx ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.params.head? == some .fuel, nat⟩ di.res k Kont :=
@@ -1206,7 +1206,7 @@ theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → E
       rw [hz] at he <;> simp only [bind, Option.bind] at he
     · cases he
     rcases hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.params.head? == some .fuel, nat⟩ ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;>
-      rw [hs] at he <;> simp only [bind, Option.bind] at he
+      rw [hs] at he <;> simp only at he
     · cases he
     split at he
     · rename_i hc; simp at he; obtain ⟨-, rfl⟩ := he
@@ -1219,7 +1219,7 @@ theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → E
       rcases hA with _ | _ | @⟨p, ps, v0, svs, xs, ws', hp0, h0, hA'⟩
       rcases h0 with _ | _ | _ | @⟨k, u, hu⟩
       obtain ⟨n, rest, r', henv0, hrun, hr⟩ := ev_loop (by simpa [Na.erase] using hev)
-      simp only [List.cons_append, List.nil_append, List.cons.injEq, W.w.injEq] at henv0
+      simp only [List.cons.injEq, W.w.injEq] at henv0
       obtain ⟨hun, hrest⟩ := henv0
       subst hun; cases hr
       have henv' : EnvR inp (W.w u :: (ws' ++ List.replicate (da.nslots - da.npw) (.w 0))) (binders 0 di.params [])

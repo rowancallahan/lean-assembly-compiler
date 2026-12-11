@@ -794,7 +794,7 @@ theorem m_col_tree {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have h33 := u33_ok hK.lc (f := f) hI.sb (p := p) hVl.1 16777216 ls [] false b1 y y4 (fun q hq => by
       obtain ⟨h1, h2, h3, h4⟩ := hsp q hq; exact ⟨h1, by omega, h3, h4⟩) hb1 hbl1 (by simp; omega) (by simpa using hp)
       hsc.1 hVl.2
-  simp only [List.nil_append, List.length_nil, Nat.zero_add] at h33
+  simp only [List.length_nil, Nat.zero_add] at h33
   generalize hWe : u33 16777216 x d b1 (u (encB bs).length) p 0 (u ls.length) 0 y y4 = W at hR'
   have hW : u33 16777216 x d b1 (u (encB bs).length) p (u 0) (u ls.length) (w2 false) y y4 = W := hWe
   rw [hW] at h33

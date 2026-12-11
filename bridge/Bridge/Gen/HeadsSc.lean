@@ -138,7 +138,7 @@ theorem goodSc_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : S
     · cases ht
     · split at ht
       · split at ht
-        · simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append, or_assoc] at ht
+        · simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
           · refine ⟨?_, GenIte.sc_trS _, ?_⟩
             · simp only [List.all_eq_true, List.mem_map]

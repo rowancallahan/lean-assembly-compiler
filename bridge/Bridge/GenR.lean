@@ -287,7 +287,7 @@ theorem general {env : Env} (M : Model V env) (φ : LevelParam → Nat) {encB : 
   have hR := ev_R hcases hev
   have hS : Same M φ encB (substB [encL inp] (N .anonymous 0 [.ls] NanoTiny.mainX)) (.l out) :=
     hR (by simp [valSh, flatSh, baseSh]) .ls (by decide) hm .anonymous 0
-      (by intro t ht; simp [NanoTiny.mainX, ExprSpec.apps, auxEqs] at ht)
+      (by intro t ht; simp [auxEqs] at ht)
   rw [N_mainX] at hS
   exact final_of_same hS ρ
 

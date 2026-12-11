@@ -80,10 +80,10 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
         simp only [stepF, evs, sa, sb, stE, and_self, ite_true]
         rw [em]; rfl
       · have n : (cT == cE) = false := by simpa using ct
-        simp only [ca, cb, n, beq_self_eq_true, ite_true, ite_false] at hs; exact (dead _ rfl hs).elim
+        simp only [ca, cb, n, beq_self_eq_true, ite_true] at hs; exact (dead _ rfl hs).elim
     · have n : (cB == 1) = false := by simpa using cb
-      simp only [ca, n, beq_self_eq_true, ite_true, ite_false] at hs; exact (dead _ rfl hs).elim
+      simp only [ca, n, beq_self_eq_true, ite_true] at hs; exact (dead _ rfl hs).elim
   · have n : (cA == 1) = false := by simpa using ca
-    simp only [n, ite_false] at hs; exact (dead _ rfl hs).elim
+    simp only [n] at hs; exact (dead _ rfl hs).elim
 
 end ParInv

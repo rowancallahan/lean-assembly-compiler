@@ -633,7 +633,7 @@ theorem fin_call {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     simp only [f4, f6]
     have hra : r.a < 4096 := by have := hT.2.1; omega
     rw [bget_u _ (show r.a < 2 ^ 64 by omega), hoff]
-    simp only [u_add, u_mul]
+    simp only [u_add]
     rw [bget_u _ (show off < 2 ^ 64 by omega), hnp, bget_u _ (show off + 1 < 2 ^ 64 by omega), hnr]
     simp only [u_add, u_mul]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by

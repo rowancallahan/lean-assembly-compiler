@@ -88,9 +88,9 @@ theorem u77_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.dro
   cases e with
   | const v => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
   | loc s w => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
-  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
-  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
-  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
+  | bin op a b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, and_self]
+  | ite c a b t el => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, and_self]
+  | letE s w v b => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, and_self]
   | pair cs =>
     have r1 := rd hx (k := 1) (by simp [hdr]) (by simp [hdr] at hil2; omega)
     simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at r1
@@ -106,8 +106,8 @@ theorem u77_node {np : Nat} {x : Buf} {e : Nd} {r : Buf} {i k : Nat} (hx : x.dro
     have hg : g33 (u pn) = u as.length := by
       rw [hpa]; simp only [toU]; unfold u; simp
     simp only [hdr, kids, List.getD_cons_zero]; simp; rw [ha 1, r1, hg]; simp only [lit, u_add, hsub', and_self]
-  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
-  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, hsub', and_self]
+  | loop z s => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add, and_self]
+  | cont e => simp only [hdr, kids, List.getD_cons_zero]; simp; simp only [lit, u_add]
 
 /-- the facts about the pending nodes that a scan's step needs -/
 theorem scan_step {np : Nat} {x : Buf} {e : Nd} {es : List Nd} {r : Buf} {i : Nat}
@@ -438,19 +438,19 @@ theorem U82_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 
           rw [w2_or', two_and]
           exact hleaf _ _ rfl hn rfl rfl
       | pair cs =>
-        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact (lv82_none le lv L0 _ B C rfl rfl).symm
       | call id as =>
-        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact (lv82_none le lv L0 _ B C rfl rfl).symm
       | prim pn as =>
-        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact (lv82_none le lv L0 _ B C rfl rfl).symm
       | loop z s =>
-        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact (lv82_none le lv L0 _ B C rfl rfl).symm
       | cont c =>
-        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        right; simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact (lv82_none le lv L0 _ B C rfl rfl).symm
 
 theorem u83_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 23) (hR : Rep F le lv) {e : Nd}
@@ -693,22 +693,22 @@ theorem U88_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 
         · simp only [hw1, decide_false, Bool.false_eq_true, ite_false]
           exact hpop ho (by simp [NumSpec.leafL, hw1])
       | letE s w0 v bd =>
-        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact hpop rfl rfl
       | pair cs =>
-        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact hpop rfl rfl
       | call id as =>
-        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact hpop rfl rfl
       | prim pn as =>
-        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact hpop rfl rfl
       | loop z s =>
-        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact hpop rfl rfl
       | cont c =>
-        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+        simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
         exact hpop rfl rfl
 
 theorem u89_ok {x F : Buf} {np : Nat} {le lv : List Bool} (hxl : x.length < 2 ^ 23) (hR : Rep F le lv) {e : Nd}
@@ -769,7 +769,7 @@ theorem rep_set {F F' : Buf} {le lv : List Bool} (hR : Rep F le lv) {s k : Nat} 
   simp only [List.length_replicate]
   by_cases hp : s ≤ p ∧ p < s + k
   · rw [ite_eq_left hp, ite_eq_left hp, ite_eq_left hp]
-    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, show p - s < k by omega]
+    simp [List.getD_eq_getElem?_getD, show p - s < k by omega]
   · rw [ite_eq_right hp, ite_eq_right hp, ite_eq_right hp]; exact hR p
 
 theorem w2_eq0 (b : Bool) : (w2 b == 0) = !b := by cases b <;> rfl
@@ -1010,7 +1010,7 @@ theorem u84_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {e : Nd}
       intro _
       exact ⟨le, lv, by simp [NumSpec.lateStep, hsh], hR, hw, by simp⟩
   | _ =>
-    simp (config := {decide := true}) only [hdr, List.getD_cons_zero, Bool.false_eq_true, ite_false]
+    simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_false]
     rw [u34_ok hx (by omega) hnb]
     simp only [shN, show (w2 false == 1) = false from rfl, Bool.false_eq_true, ite_false]
     intro _

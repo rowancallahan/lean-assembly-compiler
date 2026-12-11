@@ -38,10 +38,10 @@ theorem stepF_shape {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     | (cases h; refine ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl ?_⟩; simpa [leaf] using e)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
-       | exact ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl (by rw [← mkNode_acc h2]; exact e)⟩
-       | exact ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl (by rw [← locOf_acc h2]; exact e)⟩
+       | exact ⟨by simp [PushOK, isD], fun e => Or.inl (by rw [← mkNode_acc h2]; exact e)⟩
+       | exact ⟨by simp [PushOK, isD], fun e => Or.inl (by rw [← locOf_acc h2]; exact e)⟩
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
-          exact ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl (by rw [← mkNode_acc h1, ← mkNode_acc h2']; exact e)⟩))
+          exact ⟨by simp [PushOK, isD], fun e => Or.inl (by rw [← mkNode_acc h1, ← mkNode_acc h2']; exact e)⟩))
 
 theorem stackOK_cons {f : Frame} {rest : List Frame} (h : StackOK (f :: rest) = true) :
     (rest = [] ∧ isD f = true) ∨ (rest ≠ [] ∧ isD f = false ∧ StackOK rest = true) := by

@@ -70,42 +70,42 @@ theorem iteThms_ok {ph : List (Name × Head)} {s : Sh} (hs : flatSh s = true) :
   simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl
   · refine thmOk_of ?_ ?_ ?_ ?_ (hT _) ?_ ?_
-    · simp [iteLtT, sc0, sc]; try decide +kernel
+    · simp [iteLtT, sc0]; try decide +kernel
     · simp [iteLtT, sc0]
     · simp [iteLtT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · simp [iteLtT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · exact tyE_exact (itm_ite hs (.of (k := 20) rfl) (.of (k := 20) rfl) (bv rfl) (bv rfl))
     · exact tyE_exact (itm_cond hs (.of (k := 20) rfl) (bv rfl) (bv rfl))
   · refine thmOk_of ?_ ?_ ?_ ?_ (hT _) ?_ ?_
-    · simp [condTT, sc0, sc]; try decide +kernel
+    · simp [condTT, sc0]; try decide +kernel
     · simp [condTT, sc0]
-    · simp [condTT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
-    · simp [condTT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
+    · simp [condTT, sc, Engine.apps, condTC, sck]; try decide +kernel
+    · simp [condTT, sc, Engine.apps, condTC]; try decide +kernel
     · exact tyE_exact (itm_cond hs (.of (k := 20) rfl) (bv rfl) (bv rfl))
     · exact tyE_exact (bv rfl)
   · refine thmOk_of ?_ ?_ ?_ ?_ (hT _) ?_ ?_
-    · simp [condFT, sc0, sc]; try decide +kernel
+    · simp [condFT, sc0]; try decide +kernel
     · simp [condFT, sc0]
-    · simp [condFT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
-    · simp [condFT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
+    · simp [condFT, sc, Engine.apps, condTC, sck]; try decide +kernel
+    · simp [condFT, sc, Engine.apps, condTC]; try decide +kernel
     · exact tyE_exact (itm_cond hs (.of (k := 20) rfl) (bv rfl) (bv rfl))
     · exact tyE_exact (bv rfl)
   · refine thmOk_of ?_ ?_ ?_ ?_ (hT _) ?_ ?_
-    · simp [iteLtNT, sc0, sc]; try decide +kernel
+    · simp [iteLtNT, sc0]; try decide +kernel
     · simp [iteLtNT, sc0]
     · simp [iteLtNT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · simp [iteLtNT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · exact tyE_exact (itm_ite hs (.of (k := 20) rfl) (.of (k := 20) rfl) (bv rfl) (bv rfl))
     · exact tyE_exact (itm_cond hs (.of (k := 20) rfl) (bv rfl) (bv rfl))
   · refine thmOk_of ?_ ?_ ?_ ?_ (hT _) ?_ ?_
-    · simp [iteBeqT, sc0, sc]; try decide +kernel
+    · simp [iteBeqT, sc0]; try decide +kernel
     · simp [iteBeqT, sc0]
     · simp [iteBeqT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · simp [iteBeqT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · exact tyE_exact (itm_ite hs (.of (k := 20) rfl) (.of (k := 20) rfl) (bv rfl) (bv rfl))
     · exact tyE_exact (itm_cond hs (.of (k := 20) rfl) (bv rfl) (bv rfl))
   · refine thmOk_of ?_ ?_ ?_ ?_ (hT _) ?_ ?_
-    · simp [iteBeqNT, sc0, sc]; try decide +kernel
+    · simp [iteBeqNT, sc0]; try decide +kernel
     · simp [iteBeqNT, sc0]
     · simp [iteBeqNT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel
     · simp [iteBeqNT, sc, Engine.apps, iteTC, condTC, sck]; try decide +kernel

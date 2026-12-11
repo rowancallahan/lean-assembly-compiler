@@ -120,6 +120,6 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R7⟩
       simp [stepF, et, evs, nnt, hcapN]
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
-    simp only [n, ite_false] at hs; exact absurd (stat0 _ (by omega)) hs
+    simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
 
 end ParInv

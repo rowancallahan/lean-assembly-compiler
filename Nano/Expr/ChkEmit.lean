@@ -58,7 +58,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     have ho : o' = o := by cases h; rfl
     subst ho
     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
-    simp only [h1, h0, h2, hpd, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
+    simp only [h0, h2, hpd, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
     simp
   · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
     cases h

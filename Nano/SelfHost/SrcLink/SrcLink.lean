@@ -50,8 +50,8 @@ theorem takeWhile_app {p : UInt8 → Bool} : ∀ (l m : List UInt8), (∃ x ∈ 
         · rw [hx] at hpy; cases hpy
         · exact ⟨y, h, hpy⟩
       obtain ⟨h1, h2⟩ := takeWhile_app l m this
-      simp [List.takeWhile_cons, List.dropWhile_cons, hx, h1, h2]
-    · simp [List.takeWhile_cons, List.dropWhile_cons, hx]
+      simp [hx, h1, h2]
+    · simp [hx]
 
 theorem op_no10 : ∀ e ∈ opTable, 10 ∉ e.1 := by decide
 

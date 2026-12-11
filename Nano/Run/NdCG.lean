@@ -49,7 +49,7 @@ theorem g13_enc (rd : Nat) (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
   unfold g13; simp only [encG]; congr 1
   rw [Fixup.off_eq, iu_ofInt]
   congr 1
-  simp [Nat.toUInt64, UInt64.toNat_ofNat]; omega
+  simp [Nat.toUInt64]; omega
 
 theorem jw_enc (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     jw 0 a b = encG (.jal 0 ((b : Int) - (a : Int))) := g13_enc 0 a b ha hb
@@ -61,7 +61,7 @@ theorem ifHdM_enc (c : Nat) : ifHdM c = (ifHead4 (cmpJ c)).map encG := by
   have i8' : iu 8 = 8 := by decide
   have i4 : iu (4 * 2) = 8 := by decide
   unfold ifHdM cmpJ cmpR
-  cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [ifHead4, encG, brJ, CmpTab.Br.f3, i8, i0, i8', i4]
+  cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [ifHead4, encG, brJ, CmpTab.Br.f3, i8, i0, i8']
 
 theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
   rw [ifHd, toU_toNat _ (by omega), ifHdM_enc]
@@ -78,7 +78,7 @@ theorem lp_enc (p : Nat) (hp : p < 251) :
   have ho : offOf p 0 = slotOff p 0 := by unfold offOf slotOff; split <;> rfl
   have i4 : iu (4 * 2) = 8 := by decide
   have im : iu (-1) = g_901 := by decide
-  refine ⟨?_, ?_⟩ <;> simp [lpHd, lpDec, encG, g, ho, i4, im] <;> rfl
+  refine ⟨?_, ?_⟩ <;> simp [lpHd, lpDec, encG, g, ho, im] <;> rfl
 
 /-! ## inversion of the reference relation, one lemma per node tag -/
 section inv
@@ -419,8 +419,7 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
 /-- SCALAR_FREE: the restore `g60 o 1` is `restT` -/
 theorem g60_rest (o : Buf) : g60 o 1 = o ++ restT.map encG := by
   unfold g60; simp [restT]
-  simp [encG, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103,
-    g_127, g_4095, g_15, g_1]
+  simp [encG, bpush, iu, g10, g11, g12, g2, g3, g_3, g_19, g_31, g_35, g_127, g_4095]
 
 /-- a releasing PRIM's code: `g32`, then `restT` when it releases -/
 theorem g60_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (b : Bool) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :

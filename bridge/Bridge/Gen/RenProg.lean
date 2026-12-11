@@ -46,7 +46,7 @@ theorem spine_renX (D : List String) : ∀ e : X,
     simp only [renX, ExprSpec.spine]
     rcases hs : ExprSpec.spine f with ⟨h, as⟩
     rw [hs] at this
-    simp only [Prod.mk.injEq] at this
+    simp only at this
     simp [this]
   | .c _ _ | .bv _ | .lam _ _ | .pi _ _ | .lt _ _ _ _ | .nat _ => rfl
 
@@ -314,7 +314,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
       simpa [renX, renN_res hD (n := "UInt8") (by decide), h1] using hx
     · rw [ite_eq_right hc] at hx; cases hx
   · rename_i _ n ls as' _ _ _ _ _ _ _ heq
-    simp only [Prod.mk.injEq, X.c.injEq] at heq
+    simp only [Prod.mk.injEq] at heq
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
     rw [renX_apps']
     cases hbi : binInst n with

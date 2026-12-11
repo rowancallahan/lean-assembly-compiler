@@ -52,7 +52,7 @@ theorem names_it (a b : Sh) : ∀ en ∈ (RK.it (.p a b)).toG, closeName en.name
   simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
   · unfold closeName
-    simp only [Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm, nameRoot, iteRoots, closeRoots]
+    simp only [Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm, nameRoot, iteRoots]
     simp [hp]
 
 theorem names_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG, closeName en.name = true := by

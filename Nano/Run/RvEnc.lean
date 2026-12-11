@@ -54,7 +54,7 @@ def encJ : CallProbe.J → Nat
   | .blt a b _ => encBt 4 a b 8
 
 theorem sI_ofNat (n : Nat) (h : n < 2 ^ 63) : Bridge.sI (UInt64.ofNat n) = n := by
-  unfold Bridge.sI; simp [UInt64.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), h]
+  unfold Bridge.sI; simp [Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), h]
 
 theorem sI_ofInt (z : Int) (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63) : Bridge.sI (UInt64.ofInt z) = z := by
   unfold Bridge.sI
@@ -73,7 +73,7 @@ theorem encJ_bne (a b : Nat) (ha : a < 32) (hb : b < 32) :
     encJ (.bne a b 4) = (I.br .bne a b 16).enc := by
   simp only [encJ]
   rw [Bridge.g4_bne _ _ _ (by simp; omega) (by simp; omega), sI_ofInt _ (by omega) (by omega)]
-  simp [UInt64.toNat_ofNat, Nat.mod_eq_of_lt (show a < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega)]
+  simp [Nat.mod_eq_of_lt (show a < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega)]
 
 theorem encJ_sb (b a : Nat) (off : Int) (hb : b < 32) (ha : a < 32) (h1 : -2048 ≤ off) (h2 : off < 2048) :
     encJ (.sb b a off) = (I.sb b a off).enc := by

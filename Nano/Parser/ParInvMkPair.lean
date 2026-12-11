@@ -15,7 +15,7 @@ theorem v2_stat : ∀ (N : Nat) (h : Buf) (j z c : UInt64), bget h 0 = 0 → bge
       apply v2_stat N _ _ _ _
       rw [bget_bset' _ _ _ _ ?_, h0]
       generalize bget h (d3 + j) = x
-      simp only [d5, d3, d1, d2, d4, UInt64.toNat_add, UInt64.toNat_mul]
+      simp only [d5, UInt64.toNat_add, UInt64.toNat_mul]
       simp; omega
 
 theorem v5_stat (h : Buf) (c a b w t n : UInt64) (h0 : bget h 0 = 0) : bget (v5 h c a b w t n) 0 = 0 := by
@@ -28,9 +28,9 @@ theorem v5_stat (h : Buf) (c a b w t n : UInt64) (h0 : bget h 0 = 0) : bget (v5 
         have j1 := UInt64.lt_iff_toNat_lt.mp g3
         simp only [d13, d4, show (16384 : UInt64).toNat = 16384 from rfl, show (4096 : UInt64).toNat = 4096 from rfl] at z1 j1
         have ne : ∀ k : UInt64, k.toNat < 7 → (d5 + 8 * bget h 9 + k).toNat ≠ (0 : UInt64).toNat := by
-          intro k hk; simp only [d5, d3, d1, d2, d4, UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
+          intro k hk; simp only [d5, UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
         have nj : (d3 + (bget h 8 - n)).toNat ≠ (0 : UInt64).toNat := by
-          simp only [d3, d1, d2, UInt64.toNat_add]; simp; omega
+          simp only [d3, UInt64.toNat_add]; simp; omega
         rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ nj]
         have hb : ∀ g : Buf, bget g 0 = 0 → bget (if n == 0 then g else v2 16777216 g (bget h 8 - n) (bget h 9) (n - 1)) 0 = 0 := by
           intro g g0; split

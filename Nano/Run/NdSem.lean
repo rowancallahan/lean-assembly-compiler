@@ -269,7 +269,7 @@ theorem lnV_ite (K : SC) (c : Nat) (a b t e : Nd) : lnV K (.ite c a b t e) =
 theorem lnT_ite (K : SC) (c : Nat) (a b t e : Nd) : lnT K (.ite c a b t e) =
     lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnT K t + lnT K e := by
   cases h : sigS c a b with
-  | none => simp [lnT, lnV, sigLen, h, ifHdOf_none h]
+  | none => simp [lnT, sigLen, h, ifHdOf_none h]
   | some q => obtain ⟨s, s'⟩ := q; simp [lnT, lnV, sigLen, h, ifHdOf_some h]
 theorem tm_ite (K : SC) (c : Nat) (a b t e : Nd) (h : Nat) : tm K (.ite c a b t e) h =
     tm K (ifHdOf c a b).a h ++ tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a) ++ ifHeadG (ifHdOf c a b).cmp (lnV K t) ++

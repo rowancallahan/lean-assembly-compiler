@@ -153,7 +153,7 @@ def LoopSpec (n : Nat) : Prop := ∀ m ks st fin cx a rest ta, StarN n (.binLoop
 
 theorem binNode_toNd {op : Nat} {x y : RN} (hx : x.isInp = false) (hy : y.isInp = false) :
     (RN.mk 3 op 0 (some .uw) false [x, y]).toNd = .bin op x.toNd y.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, hx, hy]
+  rw [RN.toNd_mk]; simp [RN.toNdL, hx, hy]
 
 theorem PT_bin (op : Nat) (x y : RN) : PT (RN.mk 3 op 0 (some .uw) false [x, y]) := by
   intro h

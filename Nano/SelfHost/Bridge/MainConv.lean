@@ -377,7 +377,7 @@ theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
             obtain ⟨σ2, x1, x2, -, -, hu, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr
               (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from h1)
             exact ⟨0, fun sp' _ _ => ⟨([CallProbe.binR op x1 x2], r1.2), by simp [hu, aluF2]⟩⟩)
-        simp only [sv, fin2S]
+        simp only [sv]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
 
 theorem loc1_eq (s : Nat) (env : Env) (sp : Nat) (H : Hp) :
@@ -549,7 +549,7 @@ theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
               simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
             exact hEb hC hK2 _ ks _ _ _ _ _ σ1 r1.2 vv hb hcb hEb' hA1 h81 hb1 hrv hev0)
-        simp only [sv, letS]
+        simp only [sv]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
     · cases hc
 
@@ -651,7 +651,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       obtain ⟨u0, hu⟩ := List.length_eq_one_iff.1 (show r1.1.length = 1 by simp at ln; omega)
       exact ex_some fun sp' => by simp [hu, primF1, rdF1]
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact leafS_ex _ _ H
-    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
+    · simp (config := { decide := true }) only [primS, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 4 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -695,7 +695,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       exact ex_some fun sp' => by simp (config := { decide := true }) [hu, primF1, bsize_at (bufAt_of hA1 hσ)]
-    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
+    · simp (config := { decide := true }) only [primS, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 7 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -737,7 +737,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       exact ex_some fun sp' => by
         simp only [hu]
         rw [show (bsetF K.hb a iw xw (sp' - 24) r1.2) = bsetF K.hb a iw xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [primS, ite_true, ite_false]
+    · simp (config := { decide := true }) only [primS, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a, b] => (primF2 K 9 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
       obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
@@ -994,7 +994,7 @@ theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
               simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
             exact hEb hC hK2 _ sk ks _ _ _ _ _ σ1 r1.2 vv hb hcb hEb' hA1 h81 hb1 hrv hev0)
-        simp only [st, letTS]
+        simp only [st]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
     · cases hc
 
@@ -1549,7 +1549,7 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
           congr 1
           funext n
           by_cases h : n < k
-          · simp only [h, ite_true, dite_eq_left h]; exact ih n h
+          · simp only [h, ite_true]; exact ih n h
           · simp only [h, ite_false]
         rw [e, sv_T]
       | succ j ihj =>
@@ -1562,7 +1562,7 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
           congr 1
           funext n
           by_cases h : n < k
-          · simp only [h, ite_true, dite_eq_left h]; exact ih n h
+          · simp only [h, ite_true]; exact ih n h
           · simp only [h, ite_false, ihj]
         rw [e, sv_T]
     funext xs

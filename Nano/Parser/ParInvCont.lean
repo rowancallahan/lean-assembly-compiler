@@ -54,7 +54,7 @@ theorem bget_bset9 (b : Buf) (v : UInt64) : bget (bset b 9 v) 9 = v ∨ bget (bs
   have h9 : (9 : UInt64).toNat = 9 := rfl
   by_cases hc : 9 < b.length
   · left; simp [h9, hc]
-  · right; simp [h9, hc, bget, List.getD, Nat.le_of_not_lt hc]
+  · right; simp [h9, hc, bget, List.getD]
 
 /-- `v5` only ever moves cell 9 (the arena size) up by one (or writes 0 when the heap is too short) -/
 theorem v5_c9 (h : Buf) (c a b w t n : UInt64) :
@@ -74,7 +74,7 @@ theorem stat0' (b : Buf) : bget (bset b 0 0) 0 = 0 := by
   have h0 : (0 : UInt64).toNat = 0 := rfl
   by_cases hc : 0 < b.length
   · simp [h0, hc]
-  · simp [h0, hc, bget, List.getD, Nat.le_of_not_lt hc]
+  · simp [h0, hc, bget, List.getD]
 
 theorem fin_idx (c : UInt64) (hc : c.toNat ≤ 16386) :
     (d5 + 8 * (c - 1) + 5).toNat ≠ 0 ∧ (d5 + 8 * (c - 1 - 1) + 7).toNat ≠ 0 := by

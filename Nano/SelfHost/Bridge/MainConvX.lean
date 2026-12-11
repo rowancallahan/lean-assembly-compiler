@@ -1535,8 +1535,8 @@ theorem prog_three (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig)
         have hfX : ∀ m, (scW P ds n low (oD X)).fs m = oD (fsS P ds n X m) := by
           intro m; simp only [scW, low, fsS]
           by_cases hm : m < n
-          · simp only [hm, ite_true, dite_eq_left hm]; exact (oD_semAt P ds m).symm
-          · simp only [hm, ite_false, dite_eq_right hm]; split <;> rfl
+          · simp only [hm, ite_true]; exact (oD_semAt P ds m).symm
+          · simp only [hm, ite_false]; split <;> rfl
         have hCC : CallExC (cxf f) (scW P ds n low (oD X)) (fsS P ds n X) oc (sigs.take (n + 1)) :=
           fun i P' R' hp hr => by
             obtain ⟨f', hf', hc⟩ := callee f i P' R' hp hr

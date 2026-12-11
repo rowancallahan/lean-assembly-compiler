@@ -156,7 +156,7 @@ theorem pApp_self_nt {g : Nat} {cx : Cx} {x fn : List Nat} {r1 : List Tok} {nx s
 theorem toNd_spair {k : Nat} {kids : List RN} : (RN.mk 6 k 0 none false kids).toNd = mkPairFlat (RN.toNdL kids) := by
   rw [RN.toNd_mk]; simp only
   rw [ite_eq_right (by omega)]
-  simp only [show ¬((6 : Nat) = 1) by omega, show ¬((6 : Nat) = 2) by omega, show ¬((6 : Nat) = 3) by omega,
+  simp only [show ¬((6 : Nat) = 2) by omega, show ¬((6 : Nat) = 3) by omega,
     show ¬((6 : Nat) = 4) by omega, show ¬((6 : Nat) = 5) by omega, ite_true, ite_false]
   cases RN.toNdL kids with
   | nil => rfl
@@ -245,7 +245,7 @@ theorem toNdL_ne_nil {vs : List RN} (h : (vs.filter RN.isInp).length ≠ vs.leng
     rw [toNdL_cons]
     by_cases hv : v.isInp = true
     · rw [ite_eq_left hv]; apply ih
-      intro e; apply h; simp [List.filter_cons, hv, e]
+      intro e; apply h; simp [hv, e]
     · rw [ite_eq_right hv]; simp
 
 theorem inpMatch_loc {ps : List Sh} {vs : List RN} (h : inpMatch ps false (selfLoc :: vs) = true) :

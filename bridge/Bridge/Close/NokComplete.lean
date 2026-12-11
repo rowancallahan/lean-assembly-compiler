@@ -888,7 +888,7 @@ theorem nok_plain {kf : Nat} {o : List (String × X × X)} (hN : Gen.NamesOk o)
     rcases hann with h | h
     · exact h
     · split at h
-      · simp_all [ExprSpec.apps, noNC, outside]
+      · simp_all [noNC, outside]
       · cases h
   exact nok_complete' hdef hsr (progHeads_deq hnm) (trName n) (Nat.le_refl kf) hx hnc hK ha hdd
 

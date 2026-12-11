@@ -166,7 +166,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF1]
       exact fin1F_sim (svL_sh tl) (rd_sh _ _)
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact leafF_sim (fun _ _ _ => rfl)
-    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact oneF_sim (bnew_sh _ hδ)
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF1]
@@ -175,7 +175,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
       exact fin2F_sim (svL_sh tl) (bget_sh hδ)
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false]
       exact fin3F_sim (svL_sh tl) (bset_sh hδ8 hδ)
-    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF2F]
+    · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
 theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →

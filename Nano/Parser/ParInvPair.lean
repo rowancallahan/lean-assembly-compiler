@@ -17,7 +17,7 @@ theorem v10_alloc (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt6
     (hl : 31 < g.length) (hw : ¬ (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
     v10 1 g x y n.toUInt64 = allocHeap g x y (v9w g x) (v9w (bset g 31 (v9w g x)) y) n := by
   have hc : n.toUInt64 < d15 := by rw [UInt64.lt_iff_toNat_lt]; simp [show d15.toNat = 8192 from rfl]; omega
-  have hw' := hw; simp only [v9w, bb31 g hl, bb31' g hl] at hw'
+  have hw' := hw; simp only [v9w] at hw'
   rw [v10]
   simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq, hx4, hy4, ite_false, hc, v9, allocHeap, v9w, bb31 g hl, bb31' g hl, hw']
 
@@ -26,7 +26,7 @@ theorem v10_capdead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUIn
     (hl : 31 < g.length) (hw : (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
     bget (v10 1 g x y n.toUInt64) 0 = 0 := by
   have hc : n.toUInt64 < d15 := by rw [UInt64.lt_iff_toNat_lt]; simp [show d15.toNat = 8192 from rfl]; omega
-  have hw' := hw; simp only [v9w, bb31 g hl, bb31' g hl] at hw'
+  have hw' := hw; simp only [v9w] at hw'
   rw [v10]
   simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq, hx4, hy4, ite_false, hc, v9, bb31 g hl, bb31' g hl, hw']
   exact stat0 _ (by simp [length_bset]; omega)

@@ -376,7 +376,7 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
       have r6 := (hP.noRes "HXor.hXor" (by decide)).2
       have r7 := (hP.noRes "HDiv.hDiv" (by decide)).2
       have r8 := (hP.noRes "HMod.hMod" (by decide)).2
-      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst, primSig, r1, r2, r3, r4, r5, r6, r7, r8] at hx <;>
+      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst] at hx <;>
         simp [valSh, hx]
   | _, _, _, .iteT _ ht, k, s, hx => by
     cases k with

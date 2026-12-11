@@ -183,14 +183,14 @@ theorem nodeOK_noInp {ds : List DefR} {t a b : Nat} {sh : Option Sh} {p : Bool} 
       intro h0; rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at h0; have := h0 k hk; simp [hki] at this
     simp only [nodeOK, RN.kids, RN.tag, Bool.and_eq_true] at h
     obtain ⟨h1, _⟩ := h
-    simp only [hm, decide_false, ite_false, ht.1, ht.2.1, ht.2.2, Bool.false_eq_true] at h1
+    simp only [hm, ite_false, ht.1, ht.2.1, ht.2.2, Bool.false_eq_true] at h1
 
 theorem VT.self {ds : List DefR} {v : RN} (h : VT ds v) : nodeOK ds v = true := h v (self_mem_nodes v)
 
 theorem iteNode_toNd {c : Nat} {sh : Option Sh} {p : Bool} {a b t e : RN}
     (ha : a.isInp = false) (hb : b.isInp = false) (ht : t.isInp = false) (he : e.isInp = false) :
     (RN.mk 4 c 0 sh p [a, b, t, e]).toNd = .ite c a.toNd b.toNd t.toNd e.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, ha, hb, ht, he]
+  rw [RN.toNd_mk]; simp [RN.toNdL, ha, hb, ht, he]
 
 theorem bm_eq (tl : Bool) : (bm tl == 1) = tl := by cases tl <;> rfl
 
@@ -428,12 +428,12 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
       | bot => exact absurd rfl hnbB
     rw [ht, pExpr_if, pA]; simp only [Option.bind_some, huA]
     rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
-    · rw [hcA]; simp only [show (23 = 23 ∨ 23 = 20) from Or.inl rfl, ite_true]
+    · rw [hcA]; simp only [ite_true]
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
       simp [hstI]
-    · rw [hcA]; simp only [show (20 = 23 ∨ 20 = 20) from Or.inr rfl, ite_true]
+    · rw [hcA]; simp only
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
@@ -498,7 +498,7 @@ theorem pExpr_let {f cx tl x r nx} : pExpr (f + 1) cx tl (.k 2 :: .id x :: .k 9 
 
 theorem letNode_toNd {s w : Nat} {sh : Option Sh} {p : Bool} {v b : RN} (hv : v.isInp = false) (hb : b.isInp = false) :
     (RN.mk 5 s w sh p [v, b]).toNd = .letE s w v.toNd b.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, hv, hb]
+  rw [RN.toNd_mk]; simp [RN.toNdL, hv, hb]
 
 /-- the value of a `let` has a storable ParSpec shape equal to its machine shape -/
 theorem let_shape {v : RN} {tv : Ty} {s : Sh} (hrel : TyRel v tv) (hsh : v.sh = some s) (hnn : s.nnt = true) (hnt : s ≠ .nt)
@@ -772,10 +772,10 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     have hnnt : (Sh.p l rr).nnt = true := by simp [Sh.nnt, hl, hrr, hlnn, hrnn]
     have hshape := let_shape htv hsv hnnt (by simp) hvb hvi
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
-    rw [hsv] at pB; simp only [cw, Sh.width, Nat.add_assoc] at pB
+    rw [hsv] at pB; simp only [cw, Sh.width] at pB
     simp only [Nat.add_assoc]
     rw [pB]; simp only [Option.map_some, letNode_toNd hnv hnb, hsL, hsv, cw, Sh.width]
-    simp [hstL, Nat.add_assoc]
+    simp [hstL]
   | ifs _ ht' => rw [ht] at ht'; cases ht'
   | leaf hl _ => cases hl <;> simp_all
   | paren ht' => rw [ht] at ht'; cases ht'

@@ -493,6 +493,6 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   have ea1 : (i0.toUInt64 + 1).toNat = i0 + 1 := by rw [tn_add _ _ (by simp; omega)]; simp; omega
   have R3 := rep_push (.assign (i0 + 1) sz) (i0.toUInt64 + 1) b R2 rfl ⟨ea1, eb⟩ hs
   refine ⟨[.assign (i0 + 1) sz], _, ?_, R3⟩
-  simp only [stepF, ite_eq_right hne, hw, List.getElem?_eq_getElem hilt, ite_eq_right hwnt, ite_eq_right hgj, capN, ite_false, ↓reduceIte]
+  simp only [stepF, ite_eq_right hne, hw, List.getElem?_eq_getElem hilt, ite_eq_right hwnt, ite_eq_right hgj, capN, ↓reduceIte]
 
 end ParInv

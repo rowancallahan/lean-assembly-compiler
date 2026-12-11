@@ -113,7 +113,7 @@ theorem allC_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : allC P a = tr
   have hh_Buf : P "Buf" = true := hc "Buf" (by decide)
   have hh_Prod : P "Prod" = true := hc "Prod" (by decide)
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
-  op_cases hop <;> simp [binX, allC_apps, allC, hU, ha, hb, *]
+  op_cases hop <;> simp [binX, allC_apps, allC, *]
 end
 
 theorem allC_inst {P : String → Bool} (v : X) (hv : allC P v = true) :
@@ -222,14 +222,14 @@ theorem allC_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a =
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
   unfold iteX
   by_cases hcm : cmp = 1 <;> cases n <;>
-    simp [hcm, beqInstU, allC_apps, allC, hU, hr, ha, hb, ht, he, h1, h2, *]
+    simp [beqInstU, allC_apps, allC, *]
 end
 
 def CQ (cx : ExprSpec.Cx) (c : String) : Bool :=
   emitConsts.contains c || cx.defs.any (fun d => nameS d.name == c) || c == cx.self.1
 
 theorem CQ_consts (cx : ExprSpec.Cx) : ∀ c ∈ emitConsts, CQ cx c = true := by
-  intro c hc; simp [CQ, List.contains_iff_mem, hc]
+  intro c hc; simp [CQ, hc]
 
 theorem CQ_def {cx : ExprSpec.Cx} {d : DefI} (hd : d ∈ cx.defs) : CQ cx (nameS d.name) = true := by
   simp only [CQ, Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
@@ -396,7 +396,7 @@ theorem call_case_c {i : Nat} {as : List Na} (ih : APc cx as) (iht : ∀ a0 rest
       · cases h
       rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
       · cases h
-      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      rcases hb : bs[fi]? with _ | b <;> rw [hb] at h <;> (try simp only at h)
       · cases h
       split at h
       · cases h
@@ -497,7 +497,7 @@ theorem args_cons_case_c {a : Na} {as : List Na} (iha : EPc cx a) (ihas : APc cx
     rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
     subst h
     intro y hy
-    simp only [List.replicate_zero, List.nil_append, List.mem_cons] at hy
+    simp only [List.mem_cons] at hy
     rcases hy with rfl | hy
     · exact iha _ _ _ _ h1
     · exact ihas _ _ _ h2 y hy
@@ -707,8 +707,8 @@ theorem selfOk_inst (nS : String) : ∀ (c : X) (k e : Nat), k < e → selfOk nS
         have hne : ¬ e = k := by omega
         have h2 : ¬ e < k := by omega
         simp [X.inst, selfOk, Gen.isSelf, hne, h2]
-    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true, Bool.false_eq_true] at h
-      simp only [X.inst, selfOk, Bool.and_eq_true]
+    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true] at h
+      simp only [X.inst, selfOk]
       have := selfOk_inst nS f k e hk h.1
       have := selfOk_inst nS a k e hk h.2
       simp [*]
@@ -866,7 +866,7 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
   have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
-  op_cases hop <;> simp [binX, ExprSpec.apps, selfOk, hU, ha, hb, Gen.isSelf, *]
+  op_cases hop <;> simp [binX, ExprSpec.apps, selfOk, Gen.isSelf, *]
 
 theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
     (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
@@ -946,7 +946,7 @@ theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
   unfold iteX
   by_cases hcm : cmp = 1 <;> cases n <;>
-    simp [hcm, beqInstU, ExprSpec.apps, selfOk, hU, hr, ha, hb, ht, he, h1, h2, Gen.isSelf, *]
+    simp [beqInstU, ExprSpec.apps, selfOk, Gen.isSelf, *]
 end selfInd
 
 section emitSelf
@@ -1152,7 +1152,7 @@ theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) (iht : ∀ a0 rest
       rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> (try simp only [bind, Option.bind] at h)
       · cases h
       rw [hfi] at hfd; cases hfd
-      rcases hb : bs[d]? with _ | b <;> rw [hb] at h <;> (try simp only [bind, Option.bind] at h)
+      rcases hb : bs[d]? with _ | b <;> rw [hb] at h <;> (try simp only at h)
       · cases h
       split at h
       · cases h
@@ -1256,7 +1256,7 @@ theorem args_cons_case_s {a : Na} {as : List Na} (iha : EPs cx a) (ihas : APs cx
     rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
     subst h
     intro y hy
-    simp only [List.replicate_zero, List.nil_append, List.mem_cons] at hy
+    simp only [List.mem_cons] at hy
     rcases hy with rfl | hy
     · exact iha hn.1 _ _ _ _ _ hbs h1
     · exact ihas hn.2 _ _ _ _ hbs h2 y hy
@@ -1379,7 +1379,7 @@ theorem append_cancel_str {a b : String} (h : "nanoProg." ++ a = "nanoProg." ++ 
 theorem renN_injOk (D : List String) {c n : String} (hc : Okc c = true) (hn : Okc n = true)
     (h : renN D c = renN D n) : c = n := by
   unfold renN at h
-  by_cases h1 : D.contains c = true <;> by_cases h2 : D.contains n = true <;> simp only [h1, h2, ite_true, ite_false] at h
+  by_cases h1 : D.contains c = true <;> by_cases h2 : D.contains n = true <;> simp only [h1, h2, ite_true] at h
   · exact append_cancel_str h
   · exact (Okc_pre hn h.symm).elim
   · exact (Okc_pre hc h).elim
@@ -1403,8 +1403,8 @@ theorem selfOk_renX (D : List String) (n : String) (hn : Okc n = true) :
         simp only [Gen.isSelf, Bool.and_eq_true, beq_iff_eq] at hs
         obtain ⟨rfl, rfl⟩ := hs
         simp [renX, selfOk, Gen.isSelf]
-    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true, Bool.false_eq_true] at h
-      simp only [renX, selfOk, Bool.and_eq_true]
+    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true] at h
+      simp only [renX, selfOk]
       have := selfOk_renX D n hn f d hok.1 h.1
       have := selfOk_renX D n hn a d hok.2 h.2
       simp [*]
@@ -1462,7 +1462,7 @@ theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {
         .lam (.c "Nat" []) sx]) ∧ selfOk (renN D (nameS di.name)) (renX D sx) 0 = true := by
   obtain ⟨zx, sx, k, hv, hsk⟩ := emitDef_loop_selfOk (hN_of_reserved hr hne) hnc h
   obtain ⟨zx', sx', k', hv', hok⟩ := emitDef_loop_allC (P := Okc)
-    (fun c hc => by simp [Okc, List.contains_iff_mem, hc]) (fun d hd => by simp [Okc, hD d hd])
+    (fun c hc => by simp [Okc, hc]) (fun d hd => by simp [Okc, hD d hd])
     (by simp [Okc, hdi]) h
   rw [hv] at hv'
   have hinj := lamX_inj _ hv'

@@ -839,7 +839,7 @@ theorem r2_init {Kk : List Nat} {n : Nat} (hl : Kk.length = n) : R2 Kk (List.rep
   have : s < Kk.length := by
     refine Nat.lt_of_not_le fun h => ?_
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h] at hs; simp at hs
-  simp [OwnSpec.dead, List.getD_eq_getElem?_getD, List.getElem?_replicate, show s < n by omega]
+  simp [OwnSpec.dead, List.getD_eq_getElem?_getD, show s < n by omega]
 
 theorem loop_run (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc)
     (hX : CtxR cx K) (hCR : CallR cx K oc D) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
@@ -1047,14 +1047,14 @@ theorem defR_of {σ σ' : AH} {P R : List Nat} {args : List W} {ws rs : List UIn
 
 theorem zipWith_max_self : ∀ l : List Nat, List.zipWith max l l = l
   | [] => rfl
-  | a :: l => by simp [zipWith_max_self l]
+  | a :: l => by simp
 
 /-- G5: a loop def's result kinds are the zero arm's -/
 theorem join_selfR {z s : List Nat} (h : s = [] ∨ s = z) : OwnSpec.join z s = some z := by
   unfold OwnSpec.join
   rcases h with rfl | rfl
   · by_cases hz : z = [] <;> simp [hz]
-  · by_cases hz : s = [] <;> simp [hz, zipWith_max_self]
+  · by_cases hz : s = [] <;> simp [hz]
 
 /-- **one def meets its contract**: E's `defS` of the body's template ↔ `Sem`'s `defMean` -/
 theorem def_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (hX : CtxR cx K)

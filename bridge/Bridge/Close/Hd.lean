@@ -194,7 +194,7 @@ theorem inj_nodup {α β : Type} (f : α → β) : ∀ {L : List α}, (L.map f).
 theorem uniq {R : List (List Ent)} (hnd : (recNames R).Nodup) {g1 g2 : List Ent} (hg1 : g1 ∈ R) (hg2 : g2 ∈ R)
     {e1 e2 : Ent} (h1 : e1 ∈ g1) (h2 : e2 ∈ g2) (hn : e1.name = e2.name) : e1 = e2 := by
   have : recNames R = R.flatten.map Ent.name := by
-    simp only [recNames, List.flatMap_def, List.map_flatten, List.map_map]; rfl
+    simp only [recNames, List.flatMap_def, List.map_flatten]; rfl
   rw [this] at hnd
   exact inj_nodup Ent.name hnd (List.mem_flatten.mpr ⟨_, hg1, h1⟩) (List.mem_flatten.mpr ⟨_, hg2, h2⟩) hn
 
@@ -298,8 +298,7 @@ theorem auxForm_lf {t : Thm} (h : AuxForm t) : LfThm t := by
   · simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl <;>
     refine ⟨?_, lfree_trS _, ?_, ?_⟩ <;>
-    simp [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, letFree, lfree_trS, Bridge.eqE,
-      iteTC, condTC, ltNC, decNC, natBeqC, deqUC, deqNC, Engine.apps, ltC, decC, bleC, natModC, litC, u64ofC, boolC,
+    simp [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, letFree, lfree_trS, iteTC, condTC, ltNC, decNC, natBeqC, deqUC, deqNC, Engine.apps, ltC, decC, bleC, natModC, litC, u64ofC, boolC,
       ofNatNatC, eqBC, beqUC, beqNatC, Bridge.Real.Tiny.natC] <;> decide
   · refine ⟨fun T hT => ?_, lfree_trS _, lfree_apps _ _ rfl (lfree_bvarsE _), hr⟩
     simp only [auxThm, List.mem_reverse] at hT; exact lfree_trS_list _ T hT
@@ -367,8 +366,7 @@ theorem ent_lf (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String 
               · rcases List.mem_cons.mp ha with rfl | ha
                 · rfl
                 · exact lfree_bvarsE _ a ha
-              · simp only [loopSub, List.mem_cons, List.mem_append, List.mem_map, List.mem_singleton,
-                  List.not_mem_nil, or_false] at ha
+              · simp only [loopSub, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at ha
                 rcases ha with rfl | ⟨i, -, rfl⟩ | rfl <;> rfl
         · simp at hx
       · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx

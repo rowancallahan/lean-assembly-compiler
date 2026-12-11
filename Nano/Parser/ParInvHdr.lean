@@ -358,7 +358,7 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
     (fun i hi => by
       have i0 : i = 0 := by omega
       subst i0
-      simp only [g27, show (0 : Nat).toUInt64 = 0 from rfl, UInt64.add_zero, qP, Nat.add_zero, List.getElem_append_right]
+      simp only [g27, show (0 : Nat).toUInt64 = 0 from rfl, UInt64.add_zero, qP, Nat.add_zero]
       simp
       exact .nt)
   have hs1 : bget (v1 H 74 0 0) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
@@ -472,7 +472,7 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
       cases hl : hasLs (st.cur.params.map some) <;> simp [this, b01, k0, k1]
     · have : ¬ bget g 25 = 3 := fun e => wl (sw.ls_iff.mp e)
       have wb : (w == .ls) = false := by simpa using wl
-      simp [this, wb, b01, k0, k1]
+      simp [this, wb, b01, k0]
   generalize hn1' : (w == .ls && !(hasLs (st.cur.params.map some))) = n1 at hn1
   simp only [hn1] at hs ⊢
   have e9 : v9 g (bget g 25) = bset g 31 w.width.toUInt64 := by unfold v9; rw [v9_cw (o := some w) sw]; rfl

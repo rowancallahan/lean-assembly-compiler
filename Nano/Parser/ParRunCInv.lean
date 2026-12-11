@@ -40,7 +40,7 @@ theorem stepF_mode {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = 
     first
     | (cases h; done)
     | (cases h; simp [Frame.modeOK, bm_le] at hf ⊢; try omega)
-    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp [Frame.modeOK])
+    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp)
 
 theorem stepF_flat {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (f.isFl = true → k.all Frame.isFl = true) ∧ (f.isFl = false → FlatOK k = true) := by

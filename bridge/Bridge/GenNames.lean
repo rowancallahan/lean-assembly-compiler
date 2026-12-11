@@ -117,9 +117,9 @@ theorem auxNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (d : N
         have h2 := Spec.app (Spec.one (isAt_kname d i)) h1 (by omega) (lo := i) (hi := i + size (.lt nd t v b))
           (by omega) (by simp [size] <;> omega)
         exact h2.perm (by simp only [Option.toList_some, List.singleton_append]; exact List.perm_middle.symm)
-      · simp only [AN_append, AN, List.filterMap_nil, List.append_nil]
+      · simp only [AN, List.append_nil]
         exact ihv.mono (by omega) (by simp [size] <;> omega)
-    · simp only [AN_append, AN, List.filterMap_nil, List.append_nil]
+    · simp only [AN, List.append_nil]
       exact ihv.mono (by omega) (by simp [size] <;> omega)
   | case2 i Γ ls A B Mo v T1 T2 body ihv ihb =>
     simp only [auxEqs]
@@ -136,9 +136,9 @@ theorem auxNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (d : N
           (hi := i + size (.app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam T1 (.lam T2 body))))
           (by omega) (by simp [size] <;> omega)
         exact h2.perm (by simp only [Option.toList_some, List.singleton_append]; exact List.perm_middle.symm)
-      · simp only [AN, List.filterMap_nil, List.append_nil]
+      · simp only [AN, List.append_nil]
         exact ihv.mono (by omega) (by simp [size] <;> omega)
-    · simp only [AN, List.filterMap_nil, List.append_nil]
+    · simp only [AN, List.append_nil]
       exact ihv.mono (by omega) (by simp [size] <;> omega)
   | case3 i Γ ls T c dd t f ihc iht ihf =>
     simp only [auxEqs]
@@ -163,7 +163,7 @@ theorem auxNames_spec (sig : String → Option (List Sh × Sh)) (k : Nat) (d : N
       have h2 := Spec.app hkb hall (by omega) (lo := i)
         (hi := i + size (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) f)) (by omega) (by simp [size] <;> omega)
       exact h2.perm (List.perm_iff_count.2 fun a => by simp [List.count_append, List.count_cons]; omega)
-    · simp only [AN, List.filterMap_nil, List.append_nil]
+    · simp only [AN, List.append_nil]
       exact ihc.mono (by simp [size] <;> omega) (by simp [size] <;> omega)
   | case4 i Γ f a _ _ ihf iha =>
     rw [auxEqs.eq_4 _ _ _ _ _ f a (by assumption) (by assumption)]

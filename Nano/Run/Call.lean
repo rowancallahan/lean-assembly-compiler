@@ -219,7 +219,7 @@ theorem push_run {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
   have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by
-    simp [UInt64.toNat_ofNat]; omega
+    simp; omega
   have e0 : ea (UInt64.ofNat ((s.x 31).toNat - 8)) 0 = (s.x 31).toNat - 8 := by simp [ea, t6']
   have h0 := hC.at 0 (by simp [push]); have h1 := hC.at 1 (by simp [push])
   have h2 := hC.at 2 (by simp [push]); have h3 := hC.at 3 (by simp [push])
@@ -229,8 +229,7 @@ theorem push_run {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0
   have md : ((s.x 31).toNat - 8) % 18446744073709551616 = (s.x 31).toNat - 8 := by omega
   have c2 : (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
   have p3 : pc + 1 + 1 + 1 = pc + 3 := by omega
-  simp [run, step, h0, h1, h3, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), md, c2, p3,
-    show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega]
+  simp [run, step, h0, h1, h3, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), md, c2, show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega]
   rw [e0, upd_other _ _ hr]
 
 /-! ## the epilogue's result copy (`g29`): for j < q, t0 := [t6 + 8(q−1−j)]; [s0 + 8p + 16 − 8(j+1)] := t0 -/
@@ -344,7 +343,7 @@ theorem epi_run {C e p q} (s : St) (hC : At C e (epi p q))
   · have b2 : s''.b = s.b := hbb
     have w2 : s''.ly = s.ly := (run_star hr).w
     rw [show 2 + 2 * q + 3 = (2 + 2 * q) + 3 by omega, run_add r22]
-    simp [run, step, c0, c1, c2, wr, y8, eA, upd_same, upd_other _ _ (show (15:Nat) ≠ 31 by decide),
+    simp [run, step, c0, c1, c2, wr, y8, eA, upd_other _ _ (show (15:Nat) ≠ 31 by decide),
       upd_other _ _ (show (14:Nat) ≠ 8 by decide), upd_other _ _ (show (14:Nat) ≠ 31 by decide), y14, y15, eB, b2, w2, St.lo]
   · exact hbb
   · simp [upd, tA]

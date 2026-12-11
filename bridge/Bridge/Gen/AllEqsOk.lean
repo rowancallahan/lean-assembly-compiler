@@ -34,7 +34,7 @@ theorem defEqs_all_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name
         unfold defEqs at ht
         simp only [hty, hb] at ht
         split at ht
-        · simp [noNC, noNC_apps, outside] at hnc
+        · simp [noNC, outside] at hnc
         · rcases List.mem_cons.1 ht with rfl | ht
           · exact defEq_plain_ok hdef hres hsig (by rw [hsn, hty]) hx hnc (hKsub hsub)
           · exact auxEqs_ok hdef hres hsig _ 0 _ b res hflat hx hnc (hKsub hsub) t ht

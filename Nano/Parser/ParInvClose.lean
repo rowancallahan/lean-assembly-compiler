@@ -172,10 +172,10 @@ theorem h_flatL {h ts : Buf} {st : St} {ns : List RN} {fs : List Frame} (r : Rep
       rw [inpC_isInp isInpW hn] at hs ⊢
       by_cases hi : n.isInp
       · simp only [hi, ite_true] at hs ⊢
-        exact ⟨[.flatL rest], st, by simp [stepF, hi], rep_push (.flatL rest) _ _ R1 (by simp [inDefF, Frame.isDefs, hfs]) FAr hs⟩
+        exact ⟨[.flatL rest], st, by simp [stepF, hi], rep_push (.flatL rest) _ _ R1 (by simp [inDefF, Frame.isDefs]) FAr hs⟩
       · simp only [hi, Bool.false_eq_true, ite_false, show ((0 : UInt64) = 1) = False from by decide] at hs ⊢
         have hs1 : bget (v1 g 82 (fld g a 7) (b - 1)) 0 ≠ 0 := fun e => hs (v1_zero _ _ _ _ e)
-        have R2 := rep_push (.flatL rest) _ _ R1 (by simp [inDefF, Frame.isDefs, hfs]) FAr hs1
+        have R2 := rep_push (.flatL rest) _ _ R1 (by simp [inDefF, Frame.isDefs]) FAr hs1
         obtain ⟨hn7, hlg, har⟩ := rep_bounds R1
         have hg := v1_ok _ _ _ _ hs1
         obtain ⟨et, es, ea⟩ := v1_agree g 82 (fld g a 7) (b - 1) hg (by omega)
@@ -236,7 +236,7 @@ theorem h_flat {h ts : Buf} {st : St} {n : RN} {fs : List Frame} (r : Rep h ts s
   · have c1' : t.toUInt64 = 6 ∧ (ks.length - ni).toUInt64 = 1 := ⟨e6.mpr c1.1, e1.mpr c1.2⟩
     rw [ite_eq_left c1'] at hs ⊢
     refine ⟨[.flatL ks], st, by simp [stepF, RN.kids, RN.tag, hni', c1], ?_⟩
-    exact rep_push (.flatL ks) _ _ R1 (by simp [inDefF, Frame.isDefs, hfs]) ⟨hlen64, ids', kR, hidsK⟩ hs
+    exact rep_push (.flatL ks) _ _ R1 (by simp [inDefF, Frame.isDefs]) ⟨hlen64, ids', kR, hidsK⟩ hs
   · have c1' : ¬ (t.toUInt64 = 6 ∧ (ks.length - ni).toUInt64 = 1) := fun e => c1 ⟨e6.mp e.1, e1.mp e.2⟩
     rw [ite_eq_right c1'] at hs ⊢
     have hw : hdrW t.toUInt64 x.toUInt64 y.toUInt64 (ks.length - ni).toUInt64 ni.toUInt64 =
@@ -279,13 +279,13 @@ theorem h_flat {h ts : Buf} {st : St} {n : RN} {fs : List Frame} (r : Rep h ts s
           ⟨by simp at hkl ⊢; omega, ids2, hrest, fun v hv => hidsK v (List.mem_append_right _ hv)⟩
         have hs1 : bget (v1 g 82 (fld g (fld g a 5) 7) ((k0 :: ks').length.toUInt64 - 1)) 0 ≠ 0 := by
           rwa [bget_append_lt _ _ _ (by rw [v1_length]; simp; omega)] at hs
-        have R2 := rep_push (.flatL ks') _ _ R1 (by simp [inDefF, Frame.isDefs, hfs]) FAr hs1
+        have R2 := rep_push (.flatL ks') _ _ R1 (by simp [inDefF, Frame.isDefs]) FAr hs1
         refine ⟨[.flatL ks'], _, ?_, rep_append R2 _⟩
-        simp [stepF, RN.kids, RN.tag, RN.a, RN.b, hni', c1, c9]
+        simp [stepF, RN.kids, RN.tag, RN.a, hni', c9]
     · rw [ite_eq_right (fun e => c9 (e9.mp e)), ite_eq_right (fun e => c9 (e9.mp e))] at hs ⊢
       have hs1 : bget (v1 g 82 (fld g a 5) ks.length.toUInt64) 0 ≠ 0 := by
         rwa [bget_append_lt _ _ _ (by rw [v1_length]; simp; omega)] at hs
-      have R2 := rep_push (.flatL ks) _ _ R1 (by simp [inDefF, Frame.isDefs, hfs]) ⟨hlen64, ids', kR, hidsK⟩ hs1
+      have R2 := rep_push (.flatL ks) _ _ R1 (by simp [inDefF, Frame.isDefs]) ⟨hlen64, ids', kR, hidsK⟩ hs1
       refine ⟨[.flatL ks], _, ?_, rep_append R2 _⟩
       simp [stepF, RN.kids, RN.tag, RN.a, RN.b, hni', c1, c9]
 
