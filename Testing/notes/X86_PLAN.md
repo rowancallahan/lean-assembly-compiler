@@ -83,7 +83,8 @@ Gen, J, the front end, `C_correct_g` and `Joint` are reused unchanged.
   * **D2: ask Kraken upstream for `div`/`idiv`.** They must model #DE on zero/overflow. We would wait on a third party and re-pin.
 
   Gen already guards division by zero, and `binR` defines /0 = all-ones; D1 must reproduce that guard.
-* `blt` (signed) is rejected by the ARM translator today. x86 can follow that, or use `jl`.
+* `blt` (signed) was rejected by the ARM translator when this was written; it accepts it since ARM_BLT.md (kind 15). x86 still
+  rejects kind 15 (`xok_blt`); `jl` would be the x86 form.
 
 ## 4. Running on x86-64 Linux, and self-hosting
 
