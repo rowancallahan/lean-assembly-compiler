@@ -64,12 +64,14 @@ def strip_comments(s):
 
 
 def split_stmt(toks):
-    """(statement tokens, body tokens): cut at the first depth-0 `:=`, `where` or `|`"""
-    d = 0
+    """(statement tokens, body tokens): cut at the first depth-0 `:=`, `where` or `|` (not the `:=` of a `let` in the statement)"""
+    d = lets = 0
     for i, t in enumerate(toks):
         if t in OPEN or t == "⟨": d += 1
         elif t in CLOSE or t == "⟩": d -= 1
+        elif d == 0 and t == "let": lets += 1
         elif d == 0 and (t == "|" or t == "where" or (t == ":" and i + 1 < len(toks) and toks[i + 1] == "=")):
+            if t == ":" and lets: lets -= 1; continue
             return toks[:i], toks[i:]
     return toks, []
 
