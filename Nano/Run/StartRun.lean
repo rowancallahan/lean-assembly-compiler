@@ -5,9 +5,6 @@ import Nano.Run.StartCode
 namespace Templates
 open CallProbe
 
-theorem At.get {C : List J} {h : Nat} {l : List J} (hC : At C h l) (j : Nat) (hj : j < l.length) :
-    C[h + j]? = l[j]? := hC j hj
-
 /-- the state at main's entry -/
 structure Entry (s0 s1 : St) (S : Nat) : Prop where
   x0 : s1.x 0 = 0

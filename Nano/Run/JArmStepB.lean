@@ -320,7 +320,7 @@ theorem stepAt_N : StepAt N := by
     have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
     have c0 : e23 (Cj.map encG) q.toUInt64 = iu off := C0
     have hy0 : y.toUInt64 = 0 := HY
-    have hy0 : y = 0 := U64.toU_inj _ _ (b := 0) (by omega) (by omega) hy0
+    have hy0 : y = 0 := U64.toU_inj _ 0 (by omega) (by omega) hy0
     subst hy0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, bE39 x hx] at he'
@@ -369,7 +369,7 @@ theorem stepAt_N : StepAt N := by
     obtain ⟨rd, o, r', rfl, hrd⟩ := bM29 _ _ hm
     obtain ⟨⟨hrd32, -⟩, -⟩ := bSu1 hJ hl q hr
     have hrd32 : rd < 32 := hrd32
-    have hrd0 : rd = 0 := U64.toU_inj _ _ (b := 0) (by omega) (by omega) hrd
+    have hrd0 : rd = 0 := U64.toU_inj _ 0 (by omega) (by omega) hrd
     subst hrd0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) * e39 (e22 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, b0, bE39 x hx, bE39 y hy] at he'
@@ -409,12 +409,12 @@ theorem stepAt_11 : StepAt 11 := by
       have := bIuInj (k := 2) (by omega) (by omega) (by omega) ha
       omega
     subst ho2
-    have hy0 : y = 0 := U64.toU_inj _ _ (b := 0) (by omega) (by omega) hy0
+    have hy0 : y = 0 := U64.toU_inj _ 0 (by omega) (by omega) hy0
     subst hy0
     obtain ⟨rd, o, r', rfl, hrd⟩ := bM29 _ _ hm
     obtain ⟨⟨hrd32, -⟩, -⟩ := bSu1 hJ hl q hr
     have hrd32 : rd < 32 := hrd32
-    have hrd0 : rd = 0 := U64.toU_inj _ _ (b := 0) (by omega) (by omega) hrd
+    have hrd0 : rd = 0 := U64.toU_inj _ 0 (by omega) (by omega) hrd
     subst hrd0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, bE39 x hx] at he'
@@ -575,7 +575,7 @@ theorem stepAt_15 : StepAt 15 := by
         obtain ⟨hP, hnd⟩ := bEqbR hP
         have e1 : d = d' := (U64.toU_inj _ _ (by omega) (by omega) (bEqb1 hP)).symm
         have e2 : d = n' := (U64.toU_inj _ _ (by omega) (by omega) hnd).symm
-        have e3 : op = 1 := U64.toU_inj _ _ (b := 1) (by omega) (by omega) h0
+        have e3 : op = 1 := U64.toU_inj _ 1 (by omega) (by omega) h0
         have e4 : off = 0 := by
           have := bIuInj (k := 0) (by omega) (by omega) (by omega) h1
           omega
@@ -629,13 +629,13 @@ theorem stepAt_18 : StepAt 18 := by
         obtain ⟨h5, hP⟩ := bEqbL hP
         obtain ⟨h6, hP⟩ := bEqbL hP
         have h7 := bEqb1 hP
-        have e1 : d = 15 := U64.toU_inj _ _ (b := 15) (by omega) (by omega) h1
-        have e2 : n = 7 := U64.toU_inj _ _ (b := 7) (by omega) (by omega) h2
-        have e3 : sh = 3 := U64.toU_inj _ _ (b := 3) (by omega) (by omega) h3
-        have e4 : d' = 15 := U64.toU_inj _ _ (b := 15) (by omega) (by omega) h4
-        have e5 : x' = 15 := U64.toU_inj _ _ (b := 15) (by omega) (by omega) h5
-        have e6 : y' = 5 := U64.toU_inj _ _ (b := 5) (by omega) (by omega) h6
-        have e7 : op = 1 := U64.toU_inj _ _ (b := 1) (by omega) (by omega) h7
+        have e1 : d = 15 := U64.toU_inj _ 15 (by omega) (by omega) h1
+        have e2 : n = 7 := U64.toU_inj _ 7 (by omega) (by omega) h2
+        have e3 : sh = 3 := U64.toU_inj _ 3 (by omega) (by omega) h3
+        have e4 : d' = 15 := U64.toU_inj _ 15 (by omega) (by omega) h4
+        have e5 : x' = 15 := U64.toU_inj _ 15 (by omega) (by omega) h5
+        have e6 : y' = 5 := U64.toU_inj _ 5 (by omega) (by omega) h6
+        have e7 : op = 1 := U64.toU_inj _ 1 (by omega) (by omega) h7
         subst e1 e2 e3 e4 e5 e6 e7
         refine ⟨.bpushI, rfl, rfl, rfl, rfl, rfl, (by show 1 ≤ 4; omega), rfl, ?_, ?_⟩
         · intro p hp
@@ -672,8 +672,8 @@ theorem stepAt_19 : StepAt 19 := by
         obtain ⟨hP, hnd⟩ := bEqbR hP
         have e1 : d = d' := (U64.toU_inj _ _ (by omega) (by omega) (bEqb1 hP)).symm
         have e2 : d = n' := (U64.toU_inj _ _ (by omega) (by omega) hnd).symm
-        have e3 : sh = 3 := U64.toU_inj _ _ (b := 3) (by omega) (by omega) h0
-        have e4 : sh' = 3 := U64.toU_inj _ _ (b := 3) (by omega) (by omega) h1
+        have e3 : sh = 3 := U64.toU_inj _ 3 (by omega) (by omega) h0
+        have e4 : sh' = 3 := U64.toU_inj _ 3 (by omega) (by omega) h1
         subst e1 e2 e3 e4
         have he' : e39 (e21 (Cj.map encG) q.toUInt64) * e39 (e22 (Cj.map encG) q.toUInt64) ≠ 0 := he
         rw [a0, b0, bE39 d hd32, bE39 n hn] at he'

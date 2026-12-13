@@ -80,7 +80,7 @@ theorem acc24 (p : Nat) (hp : p < 2 ^ 63) : e24 (Cj.map encG) p.toUInt64 = fO Cj
 /-- **the translator's atom selection is the spec's**: `e35` at J pc `q` = `candC` of the rest of the program -/
 theorem e35_eq (q : Nat) (hq : q < 2 ^ 62) :
     e35 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 = candC (Cj.drop q) := by
-  have s1 := U64.toU_succ _ (q := q) (by omega)
+  have s1 := U64.toU_succ q (by omega)
   have k0 := acc20 B hJ hl q (by omega)
   have k1 := acc20 B hJ hl (q + 1) (by omega)
   have a0 := acc21 B hJ hl q (by omega)

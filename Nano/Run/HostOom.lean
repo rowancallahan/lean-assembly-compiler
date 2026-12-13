@@ -179,10 +179,10 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
   -- the start code's size check
   have hsw := hss
   have q0 : Cj[0]? = some (.jal 0 (S0 : Int)) := by have := hst 0 (by simp [stubJ]); simpa [stubJ] using this
-  have c0 := At.get hsw 0 (by simp [startPre]); have c1 := At.get hsw 1 (by simp [startPre])
-  have c2 := At.get hsw 2 (by simp [startPre]); have c3 := At.get hsw 3 (by simp [startPre])
-  have c4 := At.get hsw 4 (by simp [startPre]); have c5 := At.get hsw 5 (by simp [startPre])
-  have c6 := At.get hsw 6 (by simp [startPre])
+  have c0 := At.at hsw 0 (by simp [startPre]); have c1 := At.at hsw 1 (by simp [startPre])
+  have c2 := At.at hsw 2 (by simp [startPre]); have c3 := At.at hsw 3 (by simp [startPre])
+  have c4 := At.at hsw 4 (by simp [startPre]); have c5 := At.at hsw 5 (by simp [startPre])
+  have c6 := At.at hsw 6 (by simp [startPre])
   simp only [startPre, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c4 c5 c6
   have l12 : (s0.x 12).toNat + 16 < 2 ^ 64 := by rw [x12]; omega
   have e12 : CallProbe.ea (s0.x 12) 16 = (s0.x 12).toNat + 16 := by simp [CallProbe.ea]; omega
