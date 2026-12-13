@@ -54,6 +54,29 @@ theorem par_sc {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (P :
     simp [scAt, scW, this])
   exact ⟨a, b⟩
 
+/-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
+from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `Sem κC p x = .ok y` and `C` runs on safe
+J steps to its return `pr` with `y` at a3; if `semAtF main` fails with `fk`, `C` runs to the stub of `fk` -/
+def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
+  ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
+    2048 ≤ (s0.x 12).toNat →
+    (s0.x 12).toNat + 16 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
+    (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
+    ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
+    KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
+    (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
+    (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p (p.length - 1) [] E0 ⟨(s0.x 12).toNat + 16, fun _ => none⟩ = some (vs, H') →
+    ∃ y, NanoMain.Sem NanoMain.κC p x = .ok y ∧
+      ((s0.x 13).toNat + y.length < 2 ^ 64 →
+       ((s0.x 13).toNat + y.length ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
+       (∀ i, i < y.length → SimW.sok KL ((s0.x 13).toNat + i)) →
+       ∃ s3, SimW.SStarX KL C (0, s0) (pr, s3) ∧ C[pr]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
+         s3.x 8 = s0.x 8 ∧ s3.x 10 = (if y = [] then 1 else 0) ∧ s3.x 11 = UInt64.ofNat y.length ∧
+         (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64))) ∧
+    (∀ fk, fk ≠ .stuck → semAtF (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p (p.length - 1) [] E0 ⟨(s0.x 12).toNat + 16, fun _ => none⟩ = .error fk →
+     ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
+       s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)
+
 /-- **Gen's code runs main as `Sem`**: on g41 success for a parsed program `p` with an ownership witness (kinds ≤ 2), and
 input bytes `x` at a0 (a1 = |x|): if `semAt main` succeeds in the work area, then `Sem κC p x = .ok y` and C's code
 (safe J steps, which every target simulates) returns to ra with a1 = |y| and `y` at a3. -/
@@ -63,33 +86,16 @@ theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Parse
     (s0 : St) (x : List UInt8) (hx11 : s0.x 11 = UInt64.ofNat x.length) (hxl : x.length < 2 ^ 64)
     (hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64) :
     ∃ (C : List J) (pr S : Nat) (T : Buf),
-      let P := pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T
       g41 c (serialize p) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
       (∃ w, At C S (startJ S w)) ∧ S + 32 ≤ C.length ∧ GL C ∧
-      ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
-        2048 ≤ (s0.x 12).toNat →
-        (s0.x 12).toNat + 16 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
-        (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
-        ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
-        KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
-        (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
-        (∀ vs H', semAt P p (p.length - 1) [] E0 ⟨(s0.x 12).toNat + 16, fun _ => none⟩ = some (vs, H') →
-        ∃ y, NanoMain.Sem NanoMain.κC p x = .ok y ∧
-          ((s0.x 13).toNat + y.length < 2 ^ 64 →
-           ((s0.x 13).toNat + y.length ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
-           (∀ i, i < y.length → SimW.sok KL ((s0.x 13).toNat + i)) →
-           ∃ s3, SimW.SStarX KL C (0, s0) (pr, s3) ∧ C[pr]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-             s3.x 8 = s0.x 8 ∧ s3.x 10 = (if y = [] then 1 else 0) ∧ s3.x 11 = UInt64.ofNat y.length ∧
-             (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64))) ∧
-        (∀ fk, fk ≠ .stuck → semAtF P p (p.length - 1) [] E0 ⟨(s0.x 12).toNat + 16, fun _ => none⟩ = .error fk →
-         ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
-           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b) := by
+      MainRuns C pr T p s0 x := by
   have hx11' : (s0.x 11).toNat = x.length := by rw [hx11]; exact NanoMain.toNat_ofNat_lt hxl
   obtain ⟨hs, T, o, hD, hne, hg, hc18, hst, hss, h32, hwd, hrun⟩ := gen_runS c p hXl h hdb s0 (NanoMain.inpW x)
     (fun i hi => by rw [hx11'] at hi; exact hxm i hi)
   have hsl := hs_len c p hXl h hdb hD
   refine ⟨_, 11 + (defsJ (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p 0 hs.length).length + 31, _, T, hg, hc18, hst, ⟨_, hss⟩, h32,
     hwd (fun k hk => (par_sc hP _ k (by omega)).1), ?_⟩
+  unfold MainRuns
   intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   have hR := hrun KL (fun k hk => par_sc hP _ k (by omega)) E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   refine ⟨fun vs H' hSd => ?_, fun fk hk hSd => hR.2 fk hk (by rw [hsl]; exact hSd)⟩

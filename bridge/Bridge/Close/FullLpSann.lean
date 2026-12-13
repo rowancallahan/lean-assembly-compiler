@@ -151,21 +151,11 @@ private theorem renX_eq_c {D : List String} {x : X} {n : String} {ls : List Nat}
   · rename_i m l; obtain ⟨h1, rfl⟩ := h; exact ⟨m, rfl, h1⟩
 
 
-private theorem renN_prod {D : List String} {n : String} (h : renN D n = "Prod.casesOn") : n = "Prod.casesOn" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
+private theorem renN_prod {D : List String} {n : String} (h : renN D n = "Prod.casesOn") : n = "Prod.casesOn" :=
+  renN_head h (by decide)
 
-private theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
+private theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" :=
+  renN_head h (by decide)
 
 theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserved e.1 = false)
     (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") (k : Nat) (n : Nat) :

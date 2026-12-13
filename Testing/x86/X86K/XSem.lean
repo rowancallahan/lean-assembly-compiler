@@ -7,7 +7,7 @@ the pc after the block (or the jump target).  Register numbers are hardware numb
 Flags and xmm registers are not observable, so a compare and its conditional jump are ONE fact (`br`, `br0`), and the
 D1 division block (xmm spills, a 64-iteration loop) is one fact (`div`).
 The model-bound instance is `X86K.x86Sem : X86Sem x86K X86Executable X86Writable` (Kraken). -/
-import Nano.Run.A64Sem
+import Nano.Run.PermTarget
 import Spec.X86.Kraken
 import X86K.JX86
 set_option autoImplicit false

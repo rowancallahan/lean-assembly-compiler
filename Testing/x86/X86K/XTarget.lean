@@ -3,10 +3,10 @@ with the abstract block facts `X86Sem M X W` (X86K/XSem.lean) and permissions `X
 * `x86Target M X W`: registers `xReg` (all 16 GPRs hold J registers; the unmapped J registers are 16, which no block
   writes), no scratch GPR (the blocks' scratch is xmm, not observed), image relation `XV` (X86K/XImg.lean: one block per
   J instruction, every J pc an anchor, nothing dead), permissions `PermOK` (the code executable, the data blocks
-  readable / writable), loader `ArmLoader X W` (= `LoaderMaps`).
+  readable / writable), loader `PermLoader X W` (= `LoaderMaps`); all three from Nano/Run/PermTarget.lean.
 * `xLaws`: its `GTarget.Laws`, from `X86Sem` (the segment law is ONE J step per segment, `stepX`). -/
 import X86K.XImg
-import Nano.Run.ArmTarget
+import Nano.Run.PermTarget
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT SimW CallProbe
@@ -20,7 +20,7 @@ open Proven.Top JT SimW CallProbe
   m0 s a := ((M.observe s).memory (UInt64.ofNat a)).map UInt8.toBitVec
   inv K _ I s := PermOK X W K I.code.length s
   valid := XV
-  loader := ArmLoader X W
+  loader := PermLoader X W
 
 variable {M : Machine} {X W : M.State → Nat → Prop}
 
@@ -194,11 +194,11 @@ theorem rel_store8 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
   subst hI hn
   obtain ⟨s', r, c, o, kp⟩ := hg
   have hR32 := S.ram.2
-  have hwa := hL.wlo; have hwb := hL.whi; have hcw := hL.cw; have hbh := hL.bhi
-  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
+  have hwa := hL.wlo; have hcw := hL.cw; have hbh := hL.bhi
+  obtain ⟨mw, mbw, mfr⟩ := hR.obs.toObsMem.store8_mem (o' := M.observe s') hL hR32 ha vl (fun _ => by rw [o]; rfl)
   unfold wok at ha
   refine ⟨s', r, ⟨c, ?_, ?_, hR.x0, hR.bb, hR.lk, fun j h0 h32 hd => by rw [o]; exact hR.x j h0 h32 hd,
-    fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, ?_, ?_, ?_, perm_keep hR.inv kp⟩⟩
+    fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, mw, mbw, mfr, perm_keep hR.inv kp⟩⟩
   · rw [o]; simp only [storeX]; rw [hR.pc]
     show UInt64.ofNat (K.base + xoffs C pc) + _ = UInt64.ofNat (K.base + xoffs C (pc + 1))
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]
@@ -206,22 +206,6 @@ theorem rel_store8 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
     rw [o]; simp only [storeX]
     rw [toNat_ofNat_lt (by omega), ite_eq_right (by omega)]
     exact hR.code x hx
-  · intro c' hc' k' hk'
-    unfold wok at hc'
-    rw [o]; simp only [storeX]
-    rw [toNat_ofNat_lt (by omega)]
-    by_cases e : c' = a
-    · subst e; rw [ite_eq_left (by omega)]; simp [CallProbe.upd]
-    · rw [ite_eq_right (by omega)]; rw [hR.w c' (by unfold wok; omega) k' hk']; simp [CallProbe.upd, e]
-  · intro x hx
-    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
-    rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx64]
-    by_cases e : a ≤ x ∧ x < a + 8
-    · rw [ite_eq_left e, show x - x % 8 = a by omega, show x - a = x % 8 by omega]; simp [CallProbe.upd]
-    · rw [ite_eq_right e, hR.bw x hx]; simp [CallProbe.upd, show x - x % 8 ≠ a by omega]
-  · intro x hx h1 h2
-    rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx]
-    rw [ite_eq_right (fun e => h1 (by unfold wok; omega))]; exact hR.fr x hx h1 h2
 
 /-- a byte store to a `sok` byte `a` (a work cell's byte or an output byte) with J's new memory -/
 theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
@@ -235,12 +219,16 @@ theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
   obtain ⟨s', r, c, o, kp⟩ := hg
   have hR32 := S.ram.2
   have hwa := hL.wlo; have hwb := hL.whi; have hcw := hL.cw; have hbh := hL.bhi; have hoc := hL.oc
-  have hib := hL.ibh; have hob := hL.obh; have hil := hL.ibl; have hol := hL.obl
+  have hob := hL.obh; have hol := hL.obl
   have ha' : (K.lo ≤ a - a % 8 ∧ a - a % 8 + 8 ≤ K.hi) ∨ (K.ob ≤ a ∧ a < K.ob + K.ol) := by
     unfold sok wok outB at ha; omega
-  have cb : ∀ q, cbyte vl (q - q) = vl.toUInt8 := fun q => by simp [cbyte]
+  obtain ⟨mw, mbw, mfr⟩ := hR.obs.toObsMem.store1_mem (o' := M.observe s') hL hR32 ha vl (fun u => by
+    rw [o]; simp only [storeX]
+    by_cases e : u.toNat = a
+    · rw [ite_eq_left (by omega), ite_eq_left e, e, Nat.sub_self]; simp [cbyte]
+    · rw [ite_eq_right (by omega), ite_eq_right e])
   refine ⟨s', r, ⟨c, ?_, ?_, hR.x0, hR.bb, hR.lk, fun j h0 h32 hd => by rw [o]; exact hR.x j h0 h32 hd,
-    fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, ?_, ?_, ?_, perm_keep hR.inv kp⟩⟩
+    fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, mw, mbw, mfr, perm_keep hR.inv kp⟩⟩
   · rw [o]; simp only [storeX]; rw [hR.pc]
     show UInt64.ofNat (K.base + xoffs C pc) + _ = UInt64.ofNat (K.base + xoffs C (pc + 1))
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]
@@ -248,25 +236,5 @@ theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
     rw [o]; simp only [storeX]
     rw [toNat_ofNat_lt (by omega), ite_eq_right (by omega)]
     exact hR.code x hx
-  · intro c' hc' k' hk'
-    have hc8 : c' % 8 = 0 := hc'.2.2
-    unfold wok at hc'
-    rw [o]; simp only [storeX]
-    rw [toNat_ofNat_lt (by omega), cbyte_sbm _ _ _ _ _ hc8 hk']
-    by_cases e : c' + k' = a
-    · rw [ite_eq_left (by omega), ite_eq_left e, show c' + k' - a = 0 by omega]; simp [cbyte]
-    · rw [ite_eq_right (by omega), ite_eq_right e, hR.w c' (by unfold wok; omega) k' hk']
-  · intro x hx
-    have hx64 : x < 2 ^ 64 := by unfold io outB at hx; omega
-    rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx64]
-    rw [cbyte_sbm _ _ _ _ _ (by omega) (Nat.mod_lt _ (by decide)), show x - x % 8 + x % 8 = x by omega]
-    by_cases e : x = a
-    · rw [ite_eq_left (by omega), ite_eq_left e, show x - a = 0 by omega]; simp [cbyte]
-    · rw [ite_eq_right (by omega), ite_eq_right e, hR.bw x hx]
-  · intro x hx h1 h2
-    rw [o]; simp only [storeX]; rw [toNat_ofNat_lt hx]
-    rw [ite_eq_right (fun e => by
-      have : x = a := by omega
-      subst this; unfold sok at ha; exact ha.elim h1 h2)]; exact hR.fr x hx h1 h2
 
 end X86K

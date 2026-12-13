@@ -23,10 +23,10 @@ abbrev armDMWith (o : Arm64.State → MachineState) : Machine := { armDM with ob
 theorem armDM_haltsW : HaltsAbsent (armDMWith obsDM) :=
   (funext obs_spec).symm ▸ (armDM_halts : HaltsAbsent (armDMWith armDMObserve))
 
-/-- **the lift to the Spec machine**: a proof-side `CompileCorrectP armDM (ArmLoader …)` (no `Halted`) gives
+/-- **the lift to the Spec machine**: a proof-side `CompileCorrectP armDM (PermLoader …)` (no `Halted`) gives
 `CompileCorrectLoaded` on `Proven.Top.armDM` (`Halted` by `halted_of`, the observation moved by `obs_spec`) -/
 theorem armDM_lift {P : Type} [Program P] {compile : P → Option CompiledA}
-    (h : CompileCorrectP armDM (JT.ArmLoader ArmDMExecutable ArmDMWritable) compile) :
+    (h : CompileCorrectP armDM (JT.PermLoader ArmDMExecutable ArmDMWritable) compile) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compile :=
   Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile)
     (funext obs_spec) (by
@@ -36,7 +36,7 @@ theorem armDM_lift {P : Type} [Program P] {compile : P → Option CompiledA}
 
 /-- `armDM_lift` for `CompileRunsP` / `CompileRunsLoaded` (any work block) -/
 theorem armDM_lift_runs {P : Type} [Program P] {compile : P → Option CompiledA}
-    (h : CompileRunsP armDM (JT.ArmLoader ArmDMExecutable ArmDMWritable) compile) :
+    (h : CompileRunsP armDM (JT.PermLoader ArmDMExecutable ArmDMWritable) compile) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compile :=
   Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile)
     (funext obs_spec) (by

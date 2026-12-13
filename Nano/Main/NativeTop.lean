@@ -28,14 +28,14 @@ structure NativeTemplatesOK (M : Machine) (X W : M.State → Nat → Prop) where
 
 variable {M : Machine} {X W : M.State → Nat → Prop}
 
-/-- **the native compile is correct on AArch64** (any machine with the A64 steps; loader contract `ArmLoader X W`) -/
+/-- **the native compile is correct on AArch64** (any machine with the A64 steps; loader contract `PermLoader X W`) -/
 theorem C_correct_native (S : A64SemN M X W) (H : NativeTemplatesOK M X W) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileCorrectP M (ArmLoader X W) compileNative :=
+    CompileCorrectP M (PermLoader X W) compileNative :=
   C_correct_g (natLaws S H.laws) genNative H.gen hwin
 
 /-- **the native compile runs correctly on AArch64, with any work block** -/
 theorem C_runs_native (S : A64SemN M X W) (H : NativeTemplatesOK M X W) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileRunsP M (ArmLoader X W) compileNative :=
+    CompileRunsP M (PermLoader X W) compileNative :=
   C_runs_g (natLaws S H.laws) genNative H.gen hwin
 
 end NanoMain

@@ -113,12 +113,12 @@ theorem genOKG_x86 : GenOKG (x86Target M X W) genNanoX86 := fun x hx => by
 
 /-- **the nano native x86-64 compiler is correct** (any machine with the x86-64 block facts) -/
 theorem C_correct_nanoX86 (S : X86Sem M X W) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileCorrectP M (ArmLoader X W) compileNanoX86 :=
+    CompileCorrectP M (PermLoader X W) compileNanoX86 :=
   C_correct_g (xLaws S) genNanoX86 genOKG_x86 hwin
 
 /-- **the nano native x86-64 compiler runs correctly, with any work block** -/
 theorem C_runs_nanoX86 (S : X86Sem M X W) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileRunsP M (ArmLoader X W) compileNanoX86 :=
+    CompileRunsP M (PermLoader X W) compileNanoX86 :=
   C_runs_g (xLaws S) genNanoX86 genOKG_x86 hwin
 
 end X86K

@@ -164,12 +164,12 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
 
 /-- **the nano native compiler is correct on AArch64** (any machine with the A64 steps) -/
 theorem C_correct_nano (A : A64SemN M X W) (S : StepOK) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileCorrectP M (ArmLoader X W) compileNano :=
+    CompileCorrectP M (PermLoader X W) compileNano :=
   C_correct_g (natLaws A (natLawsOK A)) genNano (genOKG_nano S) hwin
 
 /-- **the nano native compiler runs correctly on AArch64, with any work block** -/
 theorem C_runs_nano (A : A64SemN M X W) (S : StepOK) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileRunsP M (ArmLoader X W) compileNano :=
+    CompileRunsP M (PermLoader X W) compileNano :=
   C_runs_g (natLaws A (natLawsOK A)) genNano (genOKG_nano S) hwin
 
 end NanoMain

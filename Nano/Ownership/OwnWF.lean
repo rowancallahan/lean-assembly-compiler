@@ -32,12 +32,6 @@ theorem ndArL_iff : ∀ cs : List Nd, NdArL cs ↔ ∀ c ∈ cs, NdAr c
   | [] => by simp [NdArL]
   | c :: r => by simp [NdArL, ndArL_iff r]
 
-theorem dropInp_mem (ps : List Ps) (xs : List Nd) (x : Nd) (h : x ∈ dropInp ps xs) : x ∈ xs := by
-  simp only [dropInp, List.mem_filterMap] at h
-  obtain ⟨⟨p, a⟩, hm, he⟩ := h
-  have := (List.of_mem_zip hm).2
-  cases p <;> simp at he <;> subst he <;> exact this
-
 def notInp : Ps → Bool | .inp => false | _ => true
 
 theorem dropInp_len : ∀ (ps : List Ps) (xs : List Nd), xs.length = ps.length → (dropInp ps xs).length = (ps.filter notInp).length
@@ -46,14 +40,6 @@ theorem dropInp_len : ∀ (ps : List Ps) (xs : List Nd), xs.length = ps.length �
     have ih := dropInp_len ps xs (by simpa using h)
     simp only [dropInp, List.zip_cons_cons, List.filterMap_cons] at ih ⊢
     cases p <;> simp [ih] <;> rfl
-
-theorem ar_dropInp {xs : List Nd} (h : ∀ x ∈ xs, NdAr x) (ps : List Ps) : NdArL (dropInp ps xs) :=
-  (ndArL_iff _).2 fun x hx => h x (dropInp_mem ps xs x hx)
-
-theorem ar_mkPairFlat {cs : List Nd} (h : NdArL cs) : NdAr (mkPairFlat cs) := by
-  unfold mkPairFlat; split
-  · simpa [NdArL] using h
-  · simpa [NdAr] using h
 
 /-- the prim table: the non-input arguments are exactly `dsP pid` many -/
 theorem prim_arity {t pid : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some (pid, ps, rs)) (xs : List Nd)
@@ -64,87 +50,20 @@ theorem prim_arity {t pid : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some 
   split at h <;> (try cases h) <;> rfl
 
 /-! ## (1) the parser emits `NdAr` nodes -/
-def QE (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pExpr f cx tl ts nx = some (e, ty, r, nx') → NdAr e
-def QB (f : Nat) : Prop := ∀ cx tl minp ts nx e ty r nx', pBin f cx tl minp ts nx = some (e, ty, r, nx') → NdAr e
-def QL (f : Nat) : Prop := ∀ cx minp a ta ts nx e ty r nx', pLoop f cx minp a ta ts nx = some (e, ty, r, nx') → NdAr a → NdAr e
-def QA (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pApp f cx tl ts nx = some (e, ty, r, nx') → NdAr e
-def QC (f : Nat) : Prop := ∀ cx n ts nx e ty r nx', pCallDef f cx n ts nx = some (e, ty, r, nx') → NdAr e
-def QG (f : Nat) : Prop := ∀ cx ps ts nx as r nx', pArgs f cx ps ts nx = some (as, r, nx') →
-  as.length = ps.length ∧ ∀ x ∈ as, NdAr x.1
-def QT (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = some (e, ty, r, nx') → NdAr e
-def QU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → NdAr e
-
-theorem qE_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hE : ∀ g ≤ f, QE g) : QE (f + 1) := by
-  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hE f (Nat.le_refl f))
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact ⟨nw, nb⟩
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact ⟨nw, nb⟩
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
-    exact ⟨na, nb, nt, ne⟩
-  · intro cx tl ts nx e ty r nx' _ nb; exact nb
-
-theorem qB_step (f : Nat) (hA : ∀ g ≤ f, QA g) (hL : ∀ g ≤ f, QL g) : QB (f + 1) := by
-  refine pBin_step { op := ?_, one := ?_ } (hA f (Nat.le_refl f)) (hL f (Nat.le_refl f))
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
-
-theorem qL_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hL : ∀ g ≤ f, QL g) : QL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
-  · intro cx minp a ta ts nx na; exact na
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl ⟨na, trivial⟩
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl ⟨na, nb⟩
-
-theorem qC_step (f : Nat) (hG : ∀ g ≤ f, QG g) : QC (f + 1) := by
-  refine pCallDef_step { call := ?_ } (hG f (Nat.le_refl f))
-  intro cx n r nx id d as r1 nx1 _ _ ng
-  exact ar_dropInp (fun x hx => by
-    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _
-
-theorem qG_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) : QG (f + 1) := by
-  refine pArgs_step { nil := ?_, cons := ?_ } (hT f (Nat.le_refl f)) (hG f (Nat.le_refl f))
-  · intro cx ts nx; exact ⟨rfl, fun _ h => by simp at h⟩
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
-    refine ⟨by simp [ng.1], fun x hx => ?_⟩
-    rcases List.mem_cons.1 hx with rfl | hx
-    · exact na
-    · exact ng.2 x hx
-
-theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC : ∀ g ≤ f, QC g) : QA (f + 1) := by
-  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } (hT f (Nat.le_refl f))
-    (hG f (Nat.le_refl f)) (hC f (Nat.le_refl f))
-  · intro cx tl t r nx pid ps rs as r1 nx1 hps _ ng
-    exact ⟨prim_arity hps _ (by simp [ng.1]), ar_dropInp (fun x hx => by
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _⟩
-  · intro cx tl ts nx e ty r nx' _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
-    exact ar_mkPairFlat (ar_dropInp (fun x hx => by
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _)
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
-    exact ⟨trivial, ar_dropInp (fun x hx => by
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy) _⟩
-  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
-
-theorem qU_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QU (f + 1) := by
-  refine pTup_step { last := ?_, more := ?_ } (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
-  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2; exact ⟨n1, n2, trivial⟩
-
-theorem qT_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QT (f + 1) := by
-  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ }
-    (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
-  · intros; trivial
-  · intros; exact ⟨fun _ _ => rfl, trivial⟩
-  · intros; exact ⟨fun _ _ => rfl, trivial⟩
-  · intros; trivial
-  · intros; trivial
-  · intros; trivial
-  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3; exact ⟨n1, n3, trivial⟩
-
-theorem q_all : ∀ f, ∀ g ≤ f, QE g ∧ QB g ∧ QL g ∧ QA g ∧ QC g ∧ QG g ∧ QT g ∧ QU g :=
-  p_fuel_le qE_step qB_step qL_step qA_step qC_step qG_step qT_step qU_step
+theorem ndAr_cl : NdCl NdAr where
+  const _ := trivial
+  loc _ _ := trivial
+  bin _ _ _ na nb := ⟨na, nb⟩
+  ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
+  letE _ _ _ _ nw nb := ⟨nw, nb⟩
+  pair _ h := (ndArL_iff _).2 h
+  call _ _ h := (ndArL_iff _).2 h
+  prim _ _ ps _ xs hp hl h := ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩
+  nil := ⟨fun _ _ => rfl, trivial⟩
+  cont _ h := h
 
 theorem pExpr_ar {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) : NdAr e :=
-  (q_all f f (Nat.le_refl _)).1 _ _ _ _ _ _ _ _ h
+  pExpr_nd ndAr_cl h
 
 theorem pDef_ar {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) : NdAr da.body := by
   unfold pDef at h

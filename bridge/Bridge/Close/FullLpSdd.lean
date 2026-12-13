@@ -119,13 +119,8 @@ theorem renX_eq_c {D : List String} {x : X} {n : String} {ls : List Nat} (h : re
   injection h with h1 h2
   exact ⟨n', by rw [h2], h1⟩
 
-theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg String.toList h
-    simp at this
-  · exact h
+theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" :=
+  renN_head h (by decide)
 
 theorem ddAll_ren {D : List String} (hD : ∀ n, reserved n = true → renN D n = n) {x : X} (h : NokC.DdAll x) :
     NokC.DdAll (renX D x) := by

@@ -22,6 +22,17 @@ def renDom (o : List (String × X × X)) : List String := (o.map (·.1)).filter 
 
 def renN (D : List String) (n : String) : String := if D.contains n then "nanoProg." ++ n else n
 
+/-- a name that does not start with `n` (as `nanoProg.` does) is the renaming of itself only -/
+theorem renN_head {D : List String} {n s : String} (h : renN D n = s) (hs : s.toList.head? ≠ some 'n') :
+    n = s := by
+  unfold renN at h
+  split at h
+  · exfalso
+    have := congrArg (fun t : String => t.toList.head?) h
+    simp at this
+    exact hs this.symm
+  · exact h
+
 def renX (D : List String) : X → X
   | .c n ls => .c (renN D n) ls
   | .app f a => .app (renX D f) (renX D a)

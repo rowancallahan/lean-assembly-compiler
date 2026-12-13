@@ -68,7 +68,7 @@ theorem SM_self {cx nx rest} (hs : cx.self ≠ none) (h : SML cx nx rest) :
   ⟨fun hs' => absurd hs' hs, fun _ h1 => by simp [selfOkS, h.self hs h1], nofun⟩
 
 theorem SML_dropInp {cx nx ps} {xs : List Nd} (h : ∀ x ∈ xs, SM cx nx x) : SML cx nx (dropInp ps xs) :=
-  fun x hx => h x (OwnWF.dropInp_mem ps xs x hx)
+  fun x hx => h x (dropInp_mem ps xs x hx)
 
 theorem SM_mkPairFlat {cx nx cs} (h : SML cx nx cs) : SM cx nx (mkPairFlat cs) := by
   match cs with

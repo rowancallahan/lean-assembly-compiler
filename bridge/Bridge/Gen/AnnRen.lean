@@ -5,18 +5,8 @@ import Bridge.Gen.RenProg
 namespace Bridge.Gen.AnnRen
 open ConLeche Bridge Bridge.Real
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases
-open Bridge.Close (renX renN renDom renameProg)
+open Bridge.Close (renX renN renDom renameProg renN_head)
 open Bridge.Gen.Ann Bridge.Gen.RenProg
-
-theorem renN_head {D : List String} {n s : String} (h : renN D n = s) (hs : s.toList.head? ≠ some 'n') :
-    n = s := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-    exact hs this.symm
-  · exact h
 
 theorem renN_pc {D : List String} {n : String} (h : renN D n = "Prod.casesOn") : n = "Prod.casesOn" :=
   renN_head h (by decide)

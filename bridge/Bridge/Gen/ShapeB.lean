@@ -175,13 +175,8 @@ theorem renX_lamX' (b : X) : ∀ ss : List Sh,
     rw [renX_shTy hD, renX_lamX' b ss]; rfl
 
 omit hD in
-theorem renN_casesOn {n : String} (h : renN D n = "Nat.casesOn") : n = "Nat.casesOn" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
+theorem renN_casesOn {n : String} (h : renN D n = "Nat.casesOn") : n = "Nat.casesOn" :=
+  Bridge.Close.renN_head h (by decide)
 
 theorem noNC_renX : ∀ x : X, noNC x = true → noNC (renX D x) = true
   | .c n _, h => by
