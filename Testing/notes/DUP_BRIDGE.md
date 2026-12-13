@@ -12,11 +12,12 @@ Branch `keep_round1_dupbridge`, from `keep_round1_final-green` @ 4d632733. Scope
 | of the 28 left: a copy is trusted / false positive / left (see "Left") | | 17 / 3 / 8 |
 | `bridge/Bridge` `.lean` files | 204 | 206 |
 | `bridge/Bridge` `.lean` lines | 41,740 | 41,161 (−579) |
-| `git diff --shortstat` over `bridge/` | | BRIDGE_STAT |
-| `cd bridge && lake build`, cold for the bridge modules (con-leche already built), 4 cores, same host | 3m52s wall, 11m39s user (796 jobs) | AFTER_TIME |
+| `git diff --shortstat` over `bridge/` | | 82 files, +806 / −1,373 |
+| `cd bridge && lake build`, cold for the bridge modules (con-leche already built), 4 cores, same host | 3m52s wall, 11m39s user (796 jobs) | 3m53s wall, 11m55s user (798 jobs) |
 | files in `Gen/` that import `Close/` directly | 3 | 2 (`ProgCkFacts`, `ShapeB`, both `Close.Gen`) |
 
-Build time must not grow by more than 5%: AFTER_VERDICT
+Build time must not grow by more than 5%: wall +0.4% (232 s → 233 s), user time +2.3%; one run each. An earlier run of the
+nearly final tree gave 225 s, so the difference is within run-to-run noise: not slower, not faster.
 
 ## The finder
 
@@ -105,7 +106,16 @@ lists); `Gen.ProgAll.builtinsL` is a copy of `Close.builtins`, which is in the s
 Container: 4 cores / 15 GB, Lean 4.35.0-rc3 (elan), con-leche 3b37939f. No `../deps/sail-riscv-lean-435`, so `ROOT=1`
 was not possible.
 
-VERIFY_TABLE
+| step (at 1151224, the last change to a `.lean` file) | result |
+|---|---|
+| `cd bridge && lake build` | exit 0, 798 jobs; 35 warnings (36 before) |
+| `Testing/scripts/main_checks.sh` (no `ROOT`) | no FAIL, 28 min |
+
+`main_checks.sh` lines: PASS generated (222 as recorded), spec, joint (`cd Main && lake build Joint JointLean`; 8 finals on
+`[propext, Classical.choice, Quot.sound]`), leanchecker (`--fresh Joint`, `JointLean`), nocap, bridge, close_e2e
+(16/16 fragments all true; PreOk true for prelude and closePre), prelude (`check_prelude.sh`: pins as recorded, ACCEPTED,
+PreOk true), selfhost (SELFHOST GATE PASSED), fuzz_lean, fuzz_qemu, fuzz_j, leanc.
+SKIP prelude_reexport (no `leanexport`), arm, x86, rv, root, mathlib (the last three need the Sail checkout), nk_lean.
 
 Not edited: `Spec/`, vendor models, generated files, `Close/{Gen,Final,Prelude,PreludeX,PreNames,Rename}.lean`,
 `Real/Tr.lean`, `Gen/Prog.lean` (`git diff 4d632733 --stat` over them is empty). No declaration listed in
