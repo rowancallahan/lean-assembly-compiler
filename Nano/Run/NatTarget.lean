@@ -22,7 +22,7 @@ def natTarget (M : Machine) (X W : M.State → Nat → Prop) (V : List J → Img
   m0 s a := ((M.observe s).memory (UInt64.ofNat a)).map UInt8.toBitVec
   inv K _ I s := PermOK X W K I.code.length s
   valid := V
-  loader := ArmLoader X W
+  loader := PermLoader X W
 
 /-- **the native target's laws** (proved in NatSeg.lean, `natLawsOK`): the image and machine facts of `GTarget.Laws` -/
 structure NatLawsOK (M : Machine) (X W : M.State → Nat → Prop) (V : List J → Img → Prop) : Prop where
@@ -63,16 +63,8 @@ theorem natLaws (S : A64SemN M X W) (H : NatLawsOK M X W V) : (natTarget M X W V
     exact Or.inr (kept_out r hr')
   ram := S.ram
   lay_init _ _ _ h hv := ⟨h, hv⟩
-  m0_obs s a _ := by
-    show (M.observe s).memory (UInt64.ofNat a) = (((M.observe s).memory (UInt64.ofNat a)).map UInt8.toBitVec).map _
-    cases (M.observe s).memory (UInt64.ofNat a) <;> rfl
-  inv_init K C I s call x sc hld _ hb _ hlo hhi hib hil hob hol := by
-    obtain ⟨hx, hw⟩ := hld
-    have hxl := sc.inputLength
-    have hb' : K.base = (M.observe s).programCounter.toNat := hb
-    show PermOK X W K I.code.length s
-    refine ⟨fun a h1 h2 => hx a (by omega) (by omega), fun a ha => hw a ?_⟩
-    unfold DataK at ha; unfold InBlocks; omega
+  m0_obs s a _ := perm_m0_obs s a
+  inv_init _ _ _ _ _ _ sc hld _ hb _ hlo hhi hib hil hob hol := perm_inv_init sc hld hb hlo hhi hib hil hob hol
   entry := H.entry
   off_le := H.off_le
   vis_link := H.vis_link

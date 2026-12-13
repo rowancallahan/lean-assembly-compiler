@@ -127,16 +127,8 @@ theorem xLaws (S : X86Sem M X W) : (x86Target M X W).Laws where
     · exact Or.inl ⟨2, by decide, by decide, (by decide : xReg 2 = 4), Or.inl (by decide)⟩
   ram := S.ram
   lay_init _ _ _ h hv := ⟨h, hv⟩
-  m0_obs s a _ := by
-    show (M.observe s).memory (UInt64.ofNat a) = (((M.observe s).memory (UInt64.ofNat a)).map UInt8.toBitVec).map _
-    cases (M.observe s).memory (UInt64.ofNat a) <;> rfl
-  inv_init K C I s call x sc hld _ hb _ hlo hhi hib hil hob hol := by
-    obtain ⟨hx, hw⟩ := hld
-    have hxl := sc.inputLength
-    have hb' : K.base = (M.observe s).programCounter.toNat := hb
-    show PermOK X W K I.code.length s
-    refine ⟨fun a h1 h2 => hx a (by omega) (by omega), fun a ha => hw a ?_⟩
-    unfold DataK at ha; unfold InBlocks; omega
+  m0_obs s a _ := perm_m0_obs s a
+  inv_init _ _ _ _ _ _ sc hld _ hb _ hlo hhi hib hil hob hol := perm_inv_init sc hld hb hlo hhi hib hil hob hol
   entry C I h := by
     obtain ⟨rfl, -⟩ := h
     exact ⟨trivial, by show xoffs C 0 % 2 ^ 64 = 0; rfl⟩

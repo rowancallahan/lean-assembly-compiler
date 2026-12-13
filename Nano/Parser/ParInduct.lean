@@ -12,7 +12,9 @@ The fuel induction, the base cases, the `unfold` / `split` / `Option.bind` / `Op
 * `p_induct`: both together.
 
 A new grammar clause = one new field here (and its line in the step proof); each property then fails to build with
-"missing field", and needs exactly the new clause's own argument.  Users: OwnWF, SelfOKP, MainTyP, DBPar, ParSerLen, NoContZ. -/
+"missing field", and needs exactly the new clause's own argument.  Users: SelfOKP, MainTyP, ParSerLen, NoContZ.
+* `NdCl`, `nd_all`, `pExpr_nd`: the instance for a node predicate `P : Nd → Prop` closed under the constructors the
+  parser uses (users: OwnWF `NdAr`, DBPar `PAr`). -/
 import Nano.Parser.ParSpec
 namespace ParSpec
 
@@ -487,5 +489,108 @@ theorem p_induct {ME : MotE} {MB : MotB} {ML : MotL} {MA : MotE} {MC : MotC} {MG
   p_fuel (fun f => pExpr_step (cE f)) (fun f => pBin_step (cB f)) (fun f => pLoop_step (cL f))
     (fun f => pApp_step (cA f)) (fun f => pCallDef_step (cC f)) (fun f => pArgs_step (cG f)) (fun f => pAtom_step (cT f))
     (fun f => pTup_step (cU f)) f
+
+/-! ## node predicates: the principle for "every node the parser builds is `P`" (users: OwnWF `NdAr`, DBPar `PAr`) -/
+
+theorem dropInp_mem (ps : List Ps) (xs : List Nd) (x : Nd) (h : x ∈ dropInp ps xs) : x ∈ xs := by
+  simp only [dropInp, List.mem_filterMap] at h
+  obtain ⟨⟨p, a⟩, hm, he⟩ := h
+  have := (List.of_mem_zip hm).2
+  cases p <;> simp at he <;> subst he <;> exact this
+
+/-- `P` holds of every node the grammar builds from `P` nodes, one field per `Nd` constructor the parser uses.
+`prim`: a table primitive applied to one argument per parameter, the inputs dropped; `nil`: `[]` / `bnew` -/
+structure NdCl (P : Nd → Prop) : Prop where
+  const : ∀ (c : UInt64), P (.const c)
+  loc : ∀ (slot w : Nat), P (.loc slot w)
+  bin : ∀ (op : Nat) (a b : Nd), P a → P b → P (.bin op a b)
+  ite : ∀ (c : Nat) (a b t e : Nd), P a → P b → P t → P e → P (.ite c a b t e)
+  letE : ∀ (slot w : Nat) (x b : Nd), P x → P b → P (.letE slot w x b)
+  pair : ∀ (cs : List Nd), (∀ c ∈ cs, P c) → P (.pair cs)
+  call : ∀ (id : Nat) (as : List Nd), (∀ a ∈ as, P a) → P (.call id as)
+  prim : ∀ (t pid : Nat) (ps : List Ps) (rs : Sh) (xs : List Nd), primSig t = some (pid, ps, rs) →
+    xs.length = ps.length → (∀ x ∈ xs, P x) → P (.prim pid (dropInp ps xs))
+  nil : P (.prim 5 [])
+  cont : ∀ (e : Nd), P e → P (.cont e)
+
+theorem NdCl.mkPairFlat {P : Nd → Prop} (c : NdCl P) (cs : List Nd) (h : ∀ x ∈ cs, P x) : P (mkPairFlat cs) := by
+  match cs with
+  | [x] => exact h x (by simp)
+  | [] => exact c.pair _ h
+  | _ :: _ :: _ => exact c.pair _ h
+
+/-- the arguments of a call: the non-input ones of `P` argument nodes -/
+theorem NdCl.args {P : Nd → Prop} {as : List (Nd × Ty)} (h : ∀ x ∈ as, P x.1) (ps : List Ps) :
+    ∀ x ∈ dropInp ps (as.map (·.1)), P x := fun x hx => by
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact h y hy
+
+/-- **every node of a successful parse is `P`** (`pLoop`: given that its left operand is; `pArgs`: one `P` node per
+parameter) -/
+theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
+    (HE (fun _ _ _ _ e _ _ _ => P e) f) ∧ (HB (fun _ _ _ _ _ e _ _ _ => P e) f) ∧
+    (HL (fun _ _ a _ _ _ e _ _ _ => P a → P e) f) ∧ (HA (fun _ _ _ _ e _ _ _ => P e) f) ∧
+    (HC (fun _ _ _ _ e _ _ _ => P e) f) ∧
+    (HG (fun _ ps _ _ as _ _ => (as.length = ps.length) ∧ (∀ x ∈ as, P x.1)) f) ∧
+    (HT (fun _ _ _ _ e _ _ _ => P e) f) ∧ (HU (fun _ _ _ e _ _ _ => P e) f) := by
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
+  · intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    exact c.ite _ _ _ _ _ na nb nt ne
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  -- pBin
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
+  -- pLoop
+  · intro cx minp a ta ts nx na; exact na
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl (c.bin _ _ _ na (c.const _))
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
+  -- pApp
+  · intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
+    exact c.prim _ _ _ _ _ hp (by simp [ng.1]) (fun x hx => by
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy)
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+    exact c.cont _ (c.mkPairFlat _ (NdCl.args ng.2 _))
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+    refine c.call _ _ (fun x hx => ?_)
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact c.loc _ _
+    · exact NdCl.args ng.2 _ x hx
+  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
+  -- pCallDef
+  · intro cx n r nx id d as r1 nx1 _ _ ng; exact c.call _ _ (NdCl.args ng.2 _)
+  -- pArgs
+  · intro cx ts nx; exact ⟨rfl, fun _ h => by simp at h⟩
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+    refine ⟨by simp [ng.1], fun x hx => ?_⟩
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact na
+    · exact ng.2 x hx
+  -- pAtom
+  · intros; exact c.const _
+  · intros; exact c.nil
+  · intros; exact c.nil
+  · intros; exact c.loc _ _
+  · intros; exact c.loc _ _
+  · intros; exact c.call _ _ (fun _ h => by simp at h)
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3
+    exact c.pair _ (fun x hx => by
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> assumption)
+  -- pTup
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
+    exact c.pair _ (fun x hx => by
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> assumption)
+
+theorem pExpr_nd {P : Nd → Prop} (c : NdCl P) {f : Nat} {cx : Cx} {tl : Bool} {ts : List Tok} {nx : Nat} {e : Nd} {ty : Ty}
+    {r : List Tok} {nx' : Nat} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) : P e :=
+  (nd_all c f).1 _ _ _ _ _ _ _ _ h
 
 end ParSpec

@@ -115,11 +115,11 @@ Per-form fields, in `A64Sem`'s exact statement (`GoesK`, `FetchX`, `PcOK`): `F_m
 `F_br`, `F_ldr`, `F_str`, `F_ldrb`, `F_strb` (stores: observed memory = `store8`/`store1`, permissions kept).
 `a64DM : A64Sem armDM XD WD` (`A64Inst.lean`), against the real `Nano/Run/A64Sem.lean` (its closure
 builds on 4.34.1 since 12ddcd53; the earlier verbatim copy is gone). The loader layout is the per-start-state
-`JT.ArmLoader XD WD`, the premise of `CompileCorrectP` / `CompileRunsP` (it replaced f8e28ee's `JT.LoaderPerm`), not a field.
+`JT.PermLoader XD WD`, the premise of `CompileCorrectP` / `CompileRunsP` (it replaced f8e28ee's `JT.LoaderPerm`), not a field.
 
-**Top theorems** (`ArmDMTop.lean`, E's 37939cd): `C_correct_armDM : CompileCorrectP armDM (JT.ArmLoader XD WD)
+**Top theorems** (`ArmDMTop.lean`, E's 37939cd): `C_correct_armDM : CompileCorrectP armDM (JT.PermLoader XD WD)
 (compileOn ArmRA.rv2arm)` and `C_runs_armDM` (the same for `CompileRunsP`) = `C_correct_rv2arm a64DM` / `C_runs_rv2arm
-a64DM`. They are Spec's `CompileCorrect` / `CompileRuns` plus one premise on the START state (`ArmLoader`: code bytes
+a64DM`. They are Spec's `CompileCorrect` / `CompileRuns` plus one premise on the START state (`PermLoader`: code bytes
 executable, input/output/work blocks readable+writable). Axioms: the standard three. Joint build: this lake package
 (`lake build Blocks.ArmDMTop`, Lean 4.34.1) compiles the Nano chain of `Main/ArmTop` (271 modules, ~6 min the first
 time, one build at a time on 15 GB) next to DeepMind's `arm64`.
