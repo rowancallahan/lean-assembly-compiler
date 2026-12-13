@@ -2,7 +2,6 @@
 Shape of every lemma: `Rep h ts st (f :: fs) → st.acc = false → bget (step h) 0 ≠ 0 →
   ∃ k st', stepF f st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs)`. -/
 import Nano.Parser.ParInvStep
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

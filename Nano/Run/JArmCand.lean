@@ -2,7 +2,6 @@
 is the spec's view (`acc20` … `acc24`), hence its atom selection `e35` is the spec's `candC` (`e35_eq`), from the
 bit-level facts `JArmBits` (JArmView.lean). -/
 import Nano.Run.JArmView
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

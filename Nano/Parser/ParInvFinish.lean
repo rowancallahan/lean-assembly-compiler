@@ -12,7 +12,7 @@ theorem RNRep.shOpt {h : Buf} {u : UInt64} {n : RN} {ids : List UInt64} (r : RNR
   cases r with
   | mk _ _ _ a3 => exact a3
 
-theorem cwC_eq {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) : cwC h w = (cw o).toUInt64 := v9_cw r
+theorem cwC_eq {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) : v9w h w = (cw o).toUInt64 := v9_cw r
 
 /-- **task 80 core** -/
 theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.defEnd :: fs)) (hW : IsInpW)

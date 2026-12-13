@@ -5,7 +5,6 @@ import Nano.Run.NdRun
 import Nano.Codegen.GenRef
 import Nano.Run.MachExact
 import Nano.Run.ExprBridge
-import Nano.Base.U64
 namespace Templates
 open CallProbe C GenRef ParSpec
 

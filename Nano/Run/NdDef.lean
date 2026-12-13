@@ -2,7 +2,6 @@
 epilogue `epi`).  `defWords`: Gen's DefC output is exactly that template `.map encG` (exits patched to the epilogue
 start).  Its run theorem is `defRunO` (CapProg.lean). -/
 import Nano.Run.NdCGm
-import Nano.Base.U64
 namespace Templates
 open CallProbe C GenRef ParSpec
 

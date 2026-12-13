@@ -1,7 +1,6 @@
 /- Nano/Parser/ParInvArgName: Layer-3 handler for task 55 `argName` (v126), box G: a constant def (lookup, zero parameters,
 CALL node with no children), `[]` (BNEW as a List) or `bnew`. -/
 import Nano.Parser.ParInvName
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

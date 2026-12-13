@@ -5,7 +5,6 @@ import Nano.Parser.ParInvArgName
 import Nano.Parser.ParInvMkPair
 import Nano.Parser.ParInvCont
 import Nano.Parser.ParInvLook
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

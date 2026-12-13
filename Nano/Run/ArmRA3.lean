@@ -2,7 +2,6 @@
 Gen's words (`rv2arm_ok`): reading words back (`w_eq`), the validation loop (`c1_all`), the emission loop (`l0_eq`),
 one chunk (`m_eq`), the chunks concatenated (`chunks`). -/
 import Nano.Run.ArmRA2
-import Nano.Base.U64
 set_option linter.unusedSimpArgs false
 namespace ArmRA
 open CallProbe ArmEnc SimW

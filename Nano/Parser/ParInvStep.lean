@@ -2,7 +2,6 @@
 * region frame lemmas for every component of `Rep` (`TokAgree`: cell 7 and the token region ≥ 184384; …);
 * `v1_eff` / `tasks_push`: pushing a task record; `step_top`: the machine step pops the top record of `TasksRep`. -/
 import Nano.Parser.ParInvState
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

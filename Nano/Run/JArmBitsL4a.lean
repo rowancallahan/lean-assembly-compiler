@@ -2,7 +2,6 @@
 (`C.e14`, `e42`, `e38`, `e41`, `e50` … `e53`, `e58`, `e62`, `e63`) against `ArmEnc`'s `Nat` encoders.
 One theorem `jab_<field>` per field of `JT.JArmBits` (Nano/Run/JArmView.lean), with the field's exact statement. -/
 import Nano.Run.JArmView
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

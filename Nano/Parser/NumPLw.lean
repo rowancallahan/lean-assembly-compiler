@@ -1,7 +1,6 @@
 /- Nano/Parser/NumPLw: the `lw` machine (`u28` = `NumSpec.lw`) and `u31` / `u32` / `u17` / `u16` / `u33` (shapeOk).
 (one file for the former NumP2 … NumP4; each part keeps its header, marked [name].) -/
 import Nano.Parser.NumPBase
-import Nano.Parser.NdSerLen
 
 /- [NumP2] the `lw` machine `u28` computes `NumSpec.lw` (node by node, continuation style: `GL Q σ` says
 every run from σ ends in an output satisfying Q; error outputs satisfy every Q considered). -/

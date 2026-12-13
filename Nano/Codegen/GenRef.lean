@@ -7,7 +7,6 @@ import Nano.Run.ExprExact
 import Nano.Codegen.Fixup
 import Nano.Run.CallExact
 import Nano.Base.CmpTab
-import Nano.Base.U64
 namespace GenRef
 open C CallProbe
 

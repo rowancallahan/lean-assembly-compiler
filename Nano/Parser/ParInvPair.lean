@@ -2,12 +2,8 @@
 `v10_alloc`: the allocation step as one heap (`allocHeap`), `v10_dead` its failures, `alloc_eff` its cells. -/
 import Nano.Parser.ParInvShP
 import Nano.Parser.ParInvIntern
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
-
-/-- v9's width word of code `s` read from `h` -/
-def v9w (h : Buf) (s : UInt64) : UInt64 := if s < 5 then 1 else bget h ((d7 + 8192) + 3 * (s - 5) + 2)
 
 /-- the heap after allocating pair row `n` = (x, y, zx + zy): scratch 31, the row, h[26] := n + 1, h[25] := n + 5 -/
 def allocHeap (g : Buf) (x y zx zy : UInt64) (n : Nat) : Buf :=

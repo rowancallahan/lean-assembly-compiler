@@ -1,7 +1,6 @@
 /- Nano/Parser/NumPCol: COL: one case per node kind, then COL at fuel f + 1.
 (one file for the former NumP8 … NumP15; each part keeps its header, marked [name].) -/
 import Nano.Parser.NumPMain
-import Nano.Parser.NdSerLen
 
 /- [NumP8] COL at a literal-only node. -/
 namespace NumP

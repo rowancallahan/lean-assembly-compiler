@@ -3,7 +3,6 @@ binding depth restored to `d`. Side conditions from B's WF: `d ≤ |binds|`, no 
 import Nano.Parser.ParInvLet
 import Nano.Parser.ParInvAtom
 import Nano.Parser.ParInvName
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

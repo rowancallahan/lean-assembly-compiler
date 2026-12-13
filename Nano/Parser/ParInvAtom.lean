@@ -2,7 +2,6 @@
 Pieces: `tok_num` (a numeral under the cursor), `v9_cw` (v9's width word = Layer 2's `cw`),
 `ShapeCode.nt_code` (the shape code of `.nt` is 4). -/
 import Nano.Parser.ParInvArgName
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

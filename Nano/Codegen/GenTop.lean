@@ -1,7 +1,6 @@
 /- Gen soundness on success, the def and program levels: `def_run` (one def: header g38, root visit, ENDDEF) and,
 by iteration, the whole main loop g39; then g42/g41. -/
 import Nano.Codegen.GenRef
-import Nano.Base.U64
 namespace GenRef
 open C CallProbe
 

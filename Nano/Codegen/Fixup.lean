@@ -4,7 +4,6 @@ Used by Nano/Run/NdCG.lean and Nano/Run/StartCode.lean.  This file states nothin
 the facts about Gen's emitted jump words are in Nano/Run (NdCG*, the `*_exact` lemmas). -/
 import Nano.Run.RvEnc
 import Nano.Base.BufLemmas
-import Nano.Base.U64
 
 namespace Fixup
 

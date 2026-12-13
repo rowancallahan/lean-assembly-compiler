@@ -4,14 +4,8 @@
 * `rep_v5` : B's `mkNode` is `v5` on `Rep` (no flatten frame pending: flatten frames read sibling chains);
 * handlers: `h_mkBin` (task 5, v103), `h_binLoop` (task 2, v101). -/
 import Nano.Parser.ParInvCall
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
-
-def _root_.ParRun.Frame.isFlat : Frame → Bool
-  | .flat _ => true
-  | .flatL _ => true
-  | _ => false
 
 theorem v5_guards (h : Buf) (c a b w t n : UInt64) (hl : 0 < h.length) (hs : bget (v5 h c a b w t n) 0 ≠ 0) :
     bget h 9 < d13 ∧ n < bget h 8 + 1 ∧ bget h 8 - n < d4 := by

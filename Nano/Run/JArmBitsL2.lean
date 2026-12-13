@@ -4,7 +4,6 @@ the nano J → AArch64 translator on the RISC-V words `encG j` of `JOK` instruct
 as stated. -/
 import Nano.Run.JArmView
 import Nano.Run.CjUnique
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

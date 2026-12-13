@@ -3,7 +3,6 @@
 (`encG_inj`: the opcode and funct3 fields tell the constructors apart, `key`; the fields of one constructor are
 read back from the word because `GoodX`/`JOK` bound each of them). -/
 import Nano.Run.ArmEncOK
-import Nano.Base.U64
 namespace CjU
 open CallProbe SimW ArmRA
 

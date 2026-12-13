@@ -4,7 +4,6 @@ per-atom facts `StepOK` (JArmStep.lean) and `e35 = candC` (JArmCand.lean).
 * `pass1`: if pass 1 (`e46`) returns a non-empty table, there is a trace, the table holds `1 + word index` at exactly
   the atom boundaries, and the word count is below 2^18. -/
 import Nano.Run.JArmStep
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

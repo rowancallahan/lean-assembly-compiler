@@ -2,7 +2,6 @@
 (part 2: the saved positions, R1 / R3, the token kinds, an arm `|`). -/
 import Nano.Lexer.LaySound1
 import Nano.Base.BufLemmas
-import Nano.Base.U64
 namespace LaySpec
 open C
 

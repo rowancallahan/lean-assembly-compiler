@@ -3,8 +3,6 @@ text shorter than 2^32 - 8 bytes (C's scan `l9` simulates the spec's `go` step f
 state Buf encodes the spec state, `Enc`).  Parts: LaySound1 (scanners), LaySound2 (state encoding, positions, token
 steps), LaySound3 (words, an arm, scalar writes, bounds). -/
 import Nano.Lexer.LaySound3
-import Nano.Base.BufLemmas
-import Nano.Base.U64
 namespace LaySpec
 open C
 

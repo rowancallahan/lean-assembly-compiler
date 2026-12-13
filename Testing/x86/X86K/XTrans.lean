@@ -5,7 +5,6 @@ pass 1 (`e122`) computes the offset table `ztab C`, pass 2 (`e123`) emits the bl
 import X86K.XImg
 import Nano.Run.JArmInst
 import Nano.Run.JArmCand
-import Nano.Base.U64
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT SimW CallProbe

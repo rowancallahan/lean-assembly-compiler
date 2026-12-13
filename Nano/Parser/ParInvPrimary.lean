@@ -3,7 +3,6 @@
 import Nano.Parser.ParInvNum
 import Nano.Parser.ParInvPrim
 import Nano.Parser.ParRunWFStep
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

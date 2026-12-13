@@ -3,7 +3,6 @@
 import Nano.Ownership.OwnPNode
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec
-import Nano.Base.BufLemmas
 
 /- [OwnP22] the root LOOP frame (tag 10): each arm starts from fresh flags; after the zero arm its
 entries are transferred; after the step arm its entries are transferred and joined with the zero arm's. -/

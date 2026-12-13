@@ -3,7 +3,6 @@ the doc-opener skip).  Every C value is the `toUInt64` of the spec's Nat, for te
 import Nano.Lexer.Lay
 import Nano.Lexer.LaySpec
 import Nano.Lexer.Lex2Sound
-import Nano.Base.U64
 namespace LaySpec
 open C
 

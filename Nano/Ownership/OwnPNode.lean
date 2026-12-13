@@ -2,8 +2,6 @@
 (parts [OwnP14] … [OwnP21]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPFrame
 import Nano.Ownership.OwnPLoops
-import Nano.Base.BufLemmas
-import Nano.Parser.NdSerLen
 
 /- [OwnP14] CALL, PRIM, CONTINUE and BIN nodes = `OwnSpec.chk`. -/
 namespace OwnP

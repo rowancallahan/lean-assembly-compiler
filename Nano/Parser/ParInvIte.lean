@@ -1,7 +1,6 @@
 /- Nano/Parser/ParInvIte: Layer-3 handler `mkIte c` (task 9, v111), box C: the IF node over (lhs, rhs, then, else);
 side condition from B's WF: no flatten frame pending. -/
 import Nano.Parser.ParInvLetEnd
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

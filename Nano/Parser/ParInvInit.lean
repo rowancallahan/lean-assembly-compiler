@@ -3,7 +3,6 @@
 import Nano.Parser.ParInvTop
 import Nano.Lexer.ParTokWF
 import Nano.Parser.ParInvState
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

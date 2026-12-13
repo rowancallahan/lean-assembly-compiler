@@ -2,7 +2,6 @@
 form of SimW's sims (a J step on a matching word is one retired Sail instruction keeping `RelW`).  They are wired in per
 instruction kind by `JT.rvSteps` (Nano/Run/RvTarget.lean), over `encJX` / `SafeX`. -/
 import Nano.Run.SimW
-import Nano.Base.U64
 namespace SimW
 open Proven Nano.V2B
 

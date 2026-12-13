@@ -3,7 +3,6 @@ the step arm's shape code equals the def's result code, then the LOOP node, tag 
 import Nano.Parser.ParInvPair
 import Nano.Parser.ParInvHdr
 import Nano.Parser.ParInvNum
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

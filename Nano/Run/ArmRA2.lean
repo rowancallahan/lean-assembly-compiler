@@ -2,7 +2,6 @@
 `armOK` instruction `RA.t0` appends the bytes of `ArmEnc.blockJ j`; `c0_ok`: rv2arm's validation `RA.c0` accepts only
 `armOK` instructions (with the target inside the program). -/
 import Nano.Run.JNorm
-import Nano.Base.U64
 set_option linter.unusedSimpArgs false
 namespace ArmRA
 open CallProbe ArmEnc SimW

@@ -10,7 +10,6 @@ import Nano.Run.JLay
 import Nano.Run.RvEnc
 import Nano.Run.Bridge
 import Nano.Run.SignedCmp
-import Nano.Base.U64
 
 namespace Bridge
 open Nano.V2B

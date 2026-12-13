@@ -2,7 +2,6 @@
 import Nano.Base.Enum
 import Nano.Run.JArmStep
 import Nano.Run.JArmInst
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

@@ -7,7 +7,6 @@ import X86K.XLaws
 import X86K.XTrans
 import X86K.JX86Top
 import Nano.Main.NativeNano
-import Nano.Base.U64
 set_option autoImplicit false
 namespace X86K
 open Proven.Top Proven.Top.Alloc JT CallProbe NanoMain

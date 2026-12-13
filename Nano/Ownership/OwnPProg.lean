@@ -3,7 +3,6 @@
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec
 import Nano.Ownership.OwnPRoot
-import Nano.Base.BufLemmas
 
 /- [OwnP27] buffer loops of the def level: `o37` (append a range), `o40` (pad), `o22` mode 5 (clamp
 kinds to ≤ 2). -/

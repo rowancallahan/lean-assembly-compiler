@@ -1,7 +1,6 @@
 /- Nano/Parser/NumPWalk: LIT, CMP, LETG / LPSEQ, one def's walk (`u48`), bounds on the spec's groups.
 (one file for the former NumP16 … NumP19 and NumP25; each part keeps its header, marked [name].) -/
 import Nano.Parser.NumPCol
-import Nano.Parser.NdSerLen
 
 /- [NumP16] LIT (`litG`: the slots and the arithmetic flag of a literal-only expression). -/
 namespace NumP

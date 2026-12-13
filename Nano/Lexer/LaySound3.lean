@@ -1,8 +1,6 @@
 /- Nano/Lexer/LaySound3: C's layout state steps = `LaySpec`'s (part 3: words (`s3`, `l18`, `l19`, `l20`), an arm `|`
 (`l17`), the depth and ok writes, and the bounds `Bnd` of the spec's steps). -/
 import Nano.Lexer.LaySound2
-import Nano.Base.BufLemmas
-import Nano.Base.U64
 namespace LaySpec
 open C
 

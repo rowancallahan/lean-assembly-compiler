@@ -1,7 +1,6 @@
 /- `StepAt` lemmas, group A (see JArmStep.lean). -/
 import Nano.Run.JArmStep
 import Nano.Run.JArmInst
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

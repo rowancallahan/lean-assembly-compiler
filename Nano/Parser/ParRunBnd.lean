@@ -87,9 +87,9 @@ def Frame.inA (A : List RN) : Frame → Prop
 theorem kid_sub {n k m : RN} (hk : k ∈ n.kids) (hm : m ∈ nodes k) : m ∈ nodes n := by
   cases n; exact kid_nodes_sub hk hm
 
-theorem stepF_inA_fl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.isFl = true)
+theorem stepF_inA_fl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.isFlat = true)
     (hi : f.inA st.arena) : st'.arena = st.arena ∧ ∀ x ∈ k, x.inA st.arena := by
-  cases f <;> simp [Frame.isFl] at hf
+  cases f <;> simp [Frame.isFlat] at hf
   case flat n =>
     simp only [stepF] at h
     have key : ∀ ks : List RN, (∀ x ∈ ks, x ∈ n.kids) → (Frame.flatL ks).inA st.arena :=
@@ -112,9 +112,9 @@ theorem stepF_inA_fl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st 
       · exact ⟨rfl, by simpa using h2⟩
       · exact ⟨rfl, by simpa using ⟨h1, h2⟩⟩
 
-theorem stepF_inA_nf {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.isFl = false)
+theorem stepF_inA_nf {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.isFlat = false)
     (hA : ArenaInv st) : ∀ x ∈ k, x.inA st'.arena := by
-  cases f <;> simp [Frame.isFl] at hf <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f <;> simp [Frame.isFlat] at hf <;> simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.inA]; done)
@@ -122,8 +122,8 @@ theorem stepF_inA_nf {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st 
     | (cases h; simp only [Frame.inA, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, and_true]
        intro m hm; exact hA.mem_iff.mpr (by rw [‹st.vals = [_]›]; simpa using hm))
 
-theorem inA_nf {A : List RN} {x : Frame} (h : x.isFl = false) : x.inA A := by
-  cases x <;> simp [Frame.isFl] at h <;> trivial
+theorem inA_nf {A : List RN} {x : Frame} (h : x.isFlat = false) : x.inA A := by
+  cases x <;> simp [Frame.isFlat] at h <;> trivial
 
 def FlatIn (c : List Frame × St) : Prop := ∀ f ∈ c.1, f.inA c.2.arena
 
@@ -135,7 +135,7 @@ theorem stepS_flatIn {c d : List Frame × St} (hs : stepS c = some d) (hc : CInv
   | cons f rest =>
     obtain ⟨k, st', h1, rfl⟩ := stepS_some.mp hs
     intro x hx
-    cases hf : f.isFl
+    cases hf : f.isFlat
     · rcases List.mem_append.mp hx with hx | hx
       · exact stepF_inA_nf h1 hf hA x hx
       · have := cinv_noflat hc hf

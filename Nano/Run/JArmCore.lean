@@ -2,7 +2,6 @@
 instructions), if the nano translator `e64` returns a non-empty word buffer, the specification encoder accepts `Cj`
 and the buffer is its words: `e64_core`, `e64_natEncJ`.  From `JArmBits` and `StepOK`. -/
 import Nano.Run.JArmPass
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

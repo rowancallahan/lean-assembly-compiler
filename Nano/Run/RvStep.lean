@@ -2,7 +2,6 @@
 and addi with the hardware's wrapping sum (`sim_addiN`); Gen's 4 little-endian bytes per word (`le4`, `g40_bytes`). -/
 import Nano.Run.GenMain
 import Nano.Run.SimX
-import Nano.Base.U64
 namespace SimW
 open Proven Nano.V2B
 

@@ -2,7 +2,6 @@
 `e70`'s buffer has fewer than 2^18 words (the argument of `gen_ok`, Nano/Codegen/GenTop.lean, redone on `e70`). -/
 import Nano.Codegen.JArmTop
 import Nano.Codegen.GenTop
-import Nano.Base.U64
 namespace NanoMain
 open C CallProbe GenRef
 

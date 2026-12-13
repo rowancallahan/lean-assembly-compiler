@@ -4,7 +4,6 @@ Method: every word is read through `toNat`; fields are `/ 2^k % 2^m` of a sum, c
 import Nano.SelfHost.CertArm.Src
 import Nano.Run.ArmEnc
 import Nano.Run.SimXB
-import Nano.Base.U64
 set_option linter.unusedSimpArgs false
 namespace ArmRA
 open CallProbe ArmEnc

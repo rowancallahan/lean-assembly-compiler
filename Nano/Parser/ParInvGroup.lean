@@ -1,7 +1,6 @@
 /- Nano/Parser/ParInvGroup: Layer 3, binding append `v6` on `Rep` (box G; for task 67 `group`, also usable for let binders).
 `v6_eff`: the cells `v6` writes.  `rep_v6`: a `v6` that did not fail appends one (non-input) binding. -/
 import Nano.Parser.ParInvAtom
-import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 

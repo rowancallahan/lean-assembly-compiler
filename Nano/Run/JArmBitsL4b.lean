@@ -1,7 +1,6 @@
 /- `JArmBits` fields L1 / L6 (bytes ↔ words) and L4 `li` (`C.e56` = `liL`) / `memW` (`C.e57` = `NTm.memW`). -/
 import Nano.Run.JArmView
 import Nano.Run.JArmBits
-import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

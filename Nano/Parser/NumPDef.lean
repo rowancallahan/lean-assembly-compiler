@@ -2,7 +2,6 @@
 (one file for the former NumP26 … NumP27; each part keeps its header, marked [name].) -/
 import Nano.Parser.NumPWalk
 import Nano.Parser.NumPClass
-import Nano.Parser.NdSerLen
 
 /- [NumP26] one def: `u48` accepts only if `numOkD` holds. -/
 namespace NumP

@@ -2,7 +2,6 @@
 out-of-memory and capacity exits) and the start code (g35 / GenTop.startW: heap and stack set-up, the call of main,
 the copy of main's output buffer to a3, the exit registers) — as J templates, and the byte-store lemmas. -/
 import Nano.Run.NdTop2
-import Nano.Base.U64
 namespace CallProbe
 
 theorem byte_get (x : UInt64) (k : Nat) (hk : k < 8) (y : UInt64) :

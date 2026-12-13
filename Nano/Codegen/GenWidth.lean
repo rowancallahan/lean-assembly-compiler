@@ -3,7 +3,6 @@ CONTINUE = npw − 1, CALL arity = callee npw, IF arms equal, LET value = slot w
 operands 1, def body = nres).  State: s[0] cursor, [1] error, [2] npw, [3] nres, [4] frame count, [5] done; frames
 of 4 words (tag, children left, width so far, aux) from word 8; d = (npw, nres) per def seen. -/
 import Nano.Codegen.GenRef
-import Nano.Base.U64
 namespace GenRef
 open C CallProbe
 
