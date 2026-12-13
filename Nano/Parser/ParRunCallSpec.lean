@@ -12,15 +12,12 @@ inductive InpPair : List Ps → List RN → Prop
   | nil : InpPair [] []
   | cons {p ps v vs} : (p = .inp ↔ v.isInp = true) → InpPair ps vs → InpPair (p :: ps) (v :: vs)
 
-theorem toNdL_cons (n : RN) (r : List RN) : RN.toNdL (n :: r) = if n.isInp then RN.toNdL r else RN.toNd n :: RN.toNdL r := by
-  rw [RN.toNdL]
-
 theorem toNdL_dropInp : ∀ {ps : List Ps} {vs : List RN}, InpPair ps vs → RN.toNdL vs = dropInp ps (vs.map RN.toNd) := by
   intro ps vs h
   induction h with
   | nil => simp [RN.toNdL, dropInp]
   | @cons p ps v vs hp _ ih =>
-    rw [toNdL_cons, ih]
+    rw [RN.toNdL_cons, ih]
     by_cases hv : v.isInp = true
     · have := hp.mpr hv; subst this
       simp [hv, dropInp]
@@ -83,7 +80,7 @@ theorem prim_toNd {p : Nat} {sh : Option Sh} {ps : List Ps} {kids : List RN} (hi
     | @cons q qs v vs hq _ =>
       have hq' : q = .inp := by simpa using h4 hp
       have hv : v.isInp = true := hq.mp hq'
-      simp [toNdL_cons, hv]
+      simp [RN.toNdL_cons, hv]
   · rw [toNd_prim2 _ _ _ _ _ hp]
 
 /-! ## the input rule from the deferred validation (`nodeOK`, v209) — prims -/

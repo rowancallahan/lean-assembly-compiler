@@ -28,12 +28,12 @@ theorem e131_gen (c : List UInt8) (w : Buf) (hl : w.length < 2 ^ 64) :
   | k + 1, i, o, h1, h2 => by
     simp only [C.e131]
     by_cases hi : i < w.length
-    · rw [ite_eq_left (by rw [bsize]; exact (tU_lt (by omega) hl).2 hi), tU_succ (by omega),
+    · rw [ite_eq_left (by rw [bsize]; exact (U64.toU_lt _ _ (by omega) hl).2 hi), U64.toU_succ _ (by omega),
         e131_gen c w hl k (i + 1) _ (by omega) (by omega)]
-      simp [put, bs, bget, ArmRA.toU_toNat (show i < 2 ^ 64 by omega), List.getD_eq_getElem?_getD, hi]
+      simp [put, bs, bget, U64.toU_toNat _ (show i < 2 ^ 64 by omega), List.getD_eq_getElem?_getD, hi]
       rw [eq_comm, List.drop_eq_getElem_cons (l := List.map UInt64.toUInt8 w) (by simpa using hi)]
       simp
-    · rw [ite_eq_right (fun q => hi (by rw [bsize] at q; exact (tU_lt (by omega) hl).1 q))]
+    · rw [ite_eq_right (fun q => hi (by rw [bsize] at q; exact (U64.toU_lt _ _ (by omega) hl).1 q))]
       have : i = w.length := by omega
       subst this; simp [bs]
 

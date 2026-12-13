@@ -73,6 +73,7 @@ def upd {α} (f : Nat → α) (k : Nat) (v : α) : Nat → α := fun i => if i =
 
 def wr (s : St) (r : Nat) (v : UInt64) : St := if r = 0 then s else { s with x := upd s.x r v }
 def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
+theorem ea_zero (b : UInt64) : ea b 0 = b.toNat := by unfold ea; omega
 
 /-- J's `.alu op` value (= the RISC-V instruction's): the table's `alu` column (Nano/Base/OpTab) -/
 def aluf (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).alu a b
@@ -96,6 +97,9 @@ def sbm (m : Nat → UInt64) (a : Nat) (v : UInt64) : Nat → UInt64 :=
   fun c => if c = a - a % 8 then
     (m c &&& ~~~((255 : UInt64) <<< (8 * (a % 8)).toUInt64)) ||| ((v &&& 255) <<< (8 * (a % 8)).toUInt64)
     else m c
+/-- a byte store leaves every other word cell -/
+theorem sbm_other (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) : sbm m a v c = m c := by
+  unfold sbm; rw [ite_eq_right h]
 
 def step (C : List J) : Nat × St → Option (Nat × St)
   | (pc, s) => match C[pc]? with
@@ -179,8 +183,6 @@ theorem s_bgeu_f {a b off} (h : C[pc]? = some (.bgeu a b off)) (hc : ¬ (s.x b).
 theorem s_bgeu_t {a b off} (h : C[pc]? = some (.bgeu a b off)) (hc : (s.x b).toNat ≤ (s.x a).toNat) :
     step C (pc, s) = some (((pc : Int) + off).toNat, s) := by simp [step, h, hc]
 end
-
-theorem At.get {C pos l} (h : At C pos l) {i} (hi : i < l.length) : C[pos + i]? = l[i]? := h i hi
 
 /-! ## the push template (`g21`/`g22`): t6 -= 8; if t6 ≥ t5 skip; jal OOM; [t6] := r -/
 def push (r : Nat) (oom : Int) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .jal 0 oom, .sd r 31 0]

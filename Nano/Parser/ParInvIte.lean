@@ -49,7 +49,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
       · simp only [ca, cb, ct, beq_self_eq_true, ite_true] at hs ⊢
         obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
         have g2' := UInt64.lt_iff_toNat_lt.mp g2
-        rw [tn_add _ _ (by simp; omega)] at g2'
+        rw [U64.toNat_add _ _ (by simp; omega)] at g2'
         simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
         obtain ⟨ve, vt, vb, va, rest, evs⟩ : ∃ ve vt vb va rest, st.vals = ve :: vt :: vb :: va :: rest := by
           match hv : st.vals with

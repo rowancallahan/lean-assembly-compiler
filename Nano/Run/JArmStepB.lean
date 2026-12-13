@@ -10,13 +10,8 @@ open Proven.Top SimW CallProbe ArmEnc C
 private theorem bIuInj {z : Int} {k : Nat} (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63) (hk : k < 2 ^ 63)
     (h : iu z = k.toUInt64) : z = k := by
   have e := congrArg UInt64.toNat h
-  rw [CallProbe.iu_toNat, ArmRA.toU_toNat (by omega)] at e
+  rw [CallProbe.iu_toNat, U64.toU_toNat _ (by omega)] at e
   omega
-
-private theorem bTUInj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : a.toUInt64 = b.toUInt64) : a = b := by
-  have e := congrArg UInt64.toNat h
-  rw [ArmRA.toU_toNat ha, ArmRA.toU_toNat hb] at e
-  exact e
 
 /-- `g - (h + 1)` as the two's complement of the integer difference -/
 private theorem bSub1 (g : UInt64) (n : Nat) :
@@ -38,7 +33,7 @@ private theorem bSub0 (g : UInt64) (n : Nat) : g - n.toUInt64 = iu ((g.toNat : I
 private theorem bE66 (n : Nat) (off : Int) (hn : n < 2 ^ 61) (h1 : -2 ^ 61 ≤ off) (h2 : off < 2 ^ 61) :
     e66 (n.toUInt64 + iu off) = (NTm.jt n off).toUInt64 ∧ NTm.jt n off < 2 ^ 62 := by
   have key : (n.toUInt64 + iu off).toNat = (((n : Int) + off) % 2 ^ 64).toNat := by
-    rw [UInt64.toNat_add, ArmRA.toU_toNat (by omega), CallProbe.iu_toNat]
+    rw [UInt64.toNat_add, U64.toU_toNat _ (by omega), CallProbe.iu_toNat]
     omega
   unfold NTm.jt
   refine ⟨?_, by omega⟩
@@ -59,7 +54,7 @@ private theorem bE66 (n : Nat) (off : Int) (hn : n < 2 ^ 61) (h1 : -2 ^ 61 ≤ o
     rw [ite_eq_right hlt]
     apply ArmRA.u64
     show (n.toUInt64 + iu off).toNat = _
-    rw [key, ArmRA.toU_toNat (by omega)]
+    rw [key, U64.toU_toNat _ (by omega)]
     omega
 
 private theorem bJtS (q : Nat) (off : Int) : NTm.jt q (1 + off) = NTm.jt (q + 1) off := by
@@ -151,7 +146,7 @@ private theorem bSu1 {Cj : List J} (hJ : ∀ j ∈ Cj, JOK j) (hl : Cj.length < 
     have := List.drop_eq_getElem_cons hq
     rw [hr] at this
     exact (List.cons.inj this).1.symm
-  rw [tU_succ (by omega)]
+  rw [U64.toU_succ _ (by omega)]
   subst hg
   refine ⟨hJ _ (List.getElem_mem hq), ?_, ?_, ?_, ?_⟩
   · rw [acc21 jArmBits hJ hl _ (by omega)]; unfold fA; rw [List.getElem?_eq_getElem hq]; rfl
@@ -261,7 +256,7 @@ private theorem bTg1 {Cj : List J} (hJ : ∀ j ∈ Cj, JOK j) (hl : Cj.length < 
   obtain ⟨⟨-, ho⟩, -, -, c1, -⟩ := bSu1 hJ hl q hr
   obtain ⟨h1, h2⟩ := ho rd o rfl
   have c1 : e23 (Cj.map encG) (q.toUInt64 + 1) = iu o := c1
-  rw [c1, tU_succ (by omega), bJtS]
+  rw [c1, U64.toU_succ _ (by omega), bJtS]
   exact bE66 (q + 1) o (by omega) (by omega) (by omega)
 
 private theorem bLdp (t u n : Nat) (ht : t < 32) (hu : u < 32) (hn : n < 32) :
@@ -325,7 +320,7 @@ theorem stepAt_N : StepAt N := by
     have a0 : e21 (Cj.map encG) q.toUInt64 = x.toUInt64 := A0
     have c0 : e23 (Cj.map encG) q.toUInt64 = iu off := C0
     have hy0 : y.toUInt64 = 0 := HY
-    have hy0 : y = 0 := bTUInj (b := 0) (by omega) (by omega) hy0
+    have hy0 : y = 0 := U64.toU_inj _ 0 (by omega) (by omega) hy0
     subst hy0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, bE39 x hx] at he'
@@ -374,7 +369,7 @@ theorem stepAt_N : StepAt N := by
     obtain ⟨rd, o, r', rfl, hrd⟩ := bM29 _ _ hm
     obtain ⟨⟨hrd32, -⟩, -⟩ := bSu1 hJ hl q hr
     have hrd32 : rd < 32 := hrd32
-    have hrd0 : rd = 0 := bTUInj (b := 0) (by omega) (by omega) hrd
+    have hrd0 : rd = 0 := U64.toU_inj _ 0 (by omega) (by omega) hrd
     subst hrd0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) * e39 (e22 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, b0, bE39 x hx, bE39 y hy] at he'
@@ -414,12 +409,12 @@ theorem stepAt_11 : StepAt 11 := by
       have := bIuInj (k := 2) (by omega) (by omega) (by omega) ha
       omega
     subst ho2
-    have hy0 : y = 0 := bTUInj (b := 0) (by omega) (by omega) hy0
+    have hy0 : y = 0 := U64.toU_inj _ 0 (by omega) (by omega) hy0
     subst hy0
     obtain ⟨rd, o, r', rfl, hrd⟩ := bM29 _ _ hm
     obtain ⟨⟨hrd32, -⟩, -⟩ := bSu1 hJ hl q hr
     have hrd32 : rd < 32 := hrd32
-    have hrd0 : rd = 0 := bTUInj (b := 0) (by omega) (by omega) hrd
+    have hrd0 : rd = 0 := U64.toU_inj _ 0 (by omega) (by omega) hrd
     subst hrd0
     have he' : e39 (e21 (Cj.map encG) q.toUInt64) ≠ 0 := he
     rw [a0, bE39 x hx] at he'
@@ -467,7 +462,7 @@ theorem stepAt_6 : StepAt 6 := by
         obtain ⟨hP, hvn⟩ := bNebR hP
         obtain ⟨hP, hun⟩ := bNebR hP
         obtain ⟨hP, huv⟩ := bNebR hP
-        have hnn : n = n' := bTUInj (by omega) (by omega) (bEqb1 hP)
+        have hnn : n = n' := U64.toU_inj _ _ (by omega) (by omega) (bEqb1 hP)
         have e0 : off0 = 0 := by
           have := bIuInj (k := 0) (by omega) (by omega) (by omega) h0
           omega
@@ -524,7 +519,7 @@ theorem stepAt_7 : StepAt 7 := by
         obtain ⟨hP, hvn⟩ := bNebR hP
         obtain ⟨hP, hun⟩ := bNebR hP
         obtain ⟨hP, huv⟩ := bNebR hP
-        have hnn : n = n' := bTUInj (by omega) (by omega) (bEqb1 hP)
+        have hnn : n = n' := U64.toU_inj _ _ (by omega) (by omega) (bEqb1 hP)
         have e0 : off0 = 8 := by
           have := bIuInj (k := 8) (by omega) (by omega) (by omega) h0
           omega
@@ -578,9 +573,9 @@ theorem stepAt_15 : StepAt 15 := by
         obtain ⟨h0, h1, hP⟩ := bC15 (o := op.toUInt64) (c1 := iu off)
           (P := eqb d'.toUInt64 d.toUInt64 * eqb n'.toUInt64 d.toUInt64) hc
         obtain ⟨hP, hnd⟩ := bEqbR hP
-        have e1 : d = d' := (bTUInj (by omega) (by omega) (bEqb1 hP)).symm
-        have e2 : d = n' := (bTUInj (by omega) (by omega) hnd).symm
-        have e3 : op = 1 := bTUInj (b := 1) (by omega) (by omega) h0
+        have e1 : d = d' := (U64.toU_inj _ _ (by omega) (by omega) (bEqb1 hP)).symm
+        have e2 : d = n' := (U64.toU_inj _ _ (by omega) (by omega) hnd).symm
+        have e3 : op = 1 := U64.toU_inj _ 1 (by omega) (by omega) h0
         have e4 : off = 0 := by
           have := bIuInj (k := 0) (by omega) (by omega) (by omega) h1
           omega
@@ -634,13 +629,13 @@ theorem stepAt_18 : StepAt 18 := by
         obtain ⟨h5, hP⟩ := bEqbL hP
         obtain ⟨h6, hP⟩ := bEqbL hP
         have h7 := bEqb1 hP
-        have e1 : d = 15 := bTUInj (b := 15) (by omega) (by omega) h1
-        have e2 : n = 7 := bTUInj (b := 7) (by omega) (by omega) h2
-        have e3 : sh = 3 := bTUInj (b := 3) (by omega) (by omega) h3
-        have e4 : d' = 15 := bTUInj (b := 15) (by omega) (by omega) h4
-        have e5 : x' = 15 := bTUInj (b := 15) (by omega) (by omega) h5
-        have e6 : y' = 5 := bTUInj (b := 5) (by omega) (by omega) h6
-        have e7 : op = 1 := bTUInj (b := 1) (by omega) (by omega) h7
+        have e1 : d = 15 := U64.toU_inj _ 15 (by omega) (by omega) h1
+        have e2 : n = 7 := U64.toU_inj _ 7 (by omega) (by omega) h2
+        have e3 : sh = 3 := U64.toU_inj _ 3 (by omega) (by omega) h3
+        have e4 : d' = 15 := U64.toU_inj _ 15 (by omega) (by omega) h4
+        have e5 : x' = 15 := U64.toU_inj _ 15 (by omega) (by omega) h5
+        have e6 : y' = 5 := U64.toU_inj _ 5 (by omega) (by omega) h6
+        have e7 : op = 1 := U64.toU_inj _ 1 (by omega) (by omega) h7
         subst e1 e2 e3 e4 e5 e6 e7
         refine ⟨.bpushI, rfl, rfl, rfl, rfl, rfl, (by show 1 ≤ 4; omega), rfl, ?_, ?_⟩
         · intro p hp
@@ -675,10 +670,10 @@ theorem stepAt_19 : StepAt 19 := by
         obtain ⟨h0, h1, hP⟩ := bC19 (c0 := sh.toUInt64) (c1 := sh'.toUInt64)
           (P := eqb d'.toUInt64 d.toUInt64 * eqb n'.toUInt64 d.toUInt64) hc
         obtain ⟨hP, hnd⟩ := bEqbR hP
-        have e1 : d = d' := (bTUInj (by omega) (by omega) (bEqb1 hP)).symm
-        have e2 : d = n' := (bTUInj (by omega) (by omega) hnd).symm
-        have e3 : sh = 3 := bTUInj (b := 3) (by omega) (by omega) h0
-        have e4 : sh' = 3 := bTUInj (b := 3) (by omega) (by omega) h1
+        have e1 : d = d' := (U64.toU_inj _ _ (by omega) (by omega) (bEqb1 hP)).symm
+        have e2 : d = n' := (U64.toU_inj _ _ (by omega) (by omega) hnd).symm
+        have e3 : sh = 3 := U64.toU_inj _ 3 (by omega) (by omega) h0
+        have e4 : sh' = 3 := U64.toU_inj _ 3 (by omega) (by omega) h1
         subst e1 e2 e3 e4
         have he' : e39 (e21 (Cj.map encG) q.toUInt64) * e39 (e22 (Cj.map encG) q.toUInt64) ≠ 0 := he
         rw [a0, b0, bE39 d hd32, bE39 n hn] at he'

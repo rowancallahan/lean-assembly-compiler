@@ -98,12 +98,12 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       have e3 : bget g1 3 = bget g 3 := s21.2 3 (by decide) (by decide)
       have e7 : bget g1 7 = bget g 7 := s21.2 7 (by decide) (by decide)
       have hseq : NameSeq g1 (bget g 3 + 1) nm :=
-        nameSeq_same s21 (by decide) nm _ (by have := hNm.2.2; rw [tn_add _ _ (by simp; omega)]; simp; omega) hNm.2.1
+        nameSeq_same s21 (by decide) nm _ (by have := hNm.2.2; rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega) hNm.2.1
       have hskip := v86_skip nm 16777216 g1 (bget g 3 + 1) hseq
-        (by rw [e7, tn_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
+        (by rw [e7, U64.toNat_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
       rw [ite_eq_right hne, e3, hskip] at hs ⊢
       generalize hP : bget g 3 + 1 + 2 * nm.length.toUInt64 + 1 = P at hs ⊢
-      have c2g : ∀ j : UInt64, j.toNat ≠ 3 → bget (bset g1 3 P) j = bget g1 j := fun j a => bget_bset' _ _ _ _ (by simp; omega)
+      have c2g : ∀ j : UInt64, j.toNat ≠ 3 → bget (bset g1 3 P) j = bget g1 j := fun j a => bget_bset_other _ _ _ _ (by simp; omega)
       have hj1 : (i + 1).toUInt64 - 1 = i.toUInt64 := by
         apply UInt64.toNat_inj.mp
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; simp; omega
@@ -125,7 +125,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       rw [ev9] at hs ⊢
       have l2 : (bset g1 3 P).length = g.length := by rw [length_bset, s21.1]
       have c3g : ∀ j : UInt64, j.toNat ≠ 31 → bget (bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64) j = bget (bset g1 3 P) j :=
-        fun j a => bget_bset' _ _ _ _ (by simp; omega)
+        fun j a => bget_bset_other _ _ _ _ (by simp; omega)
       have ef : bget (bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64) (d9 + 4 * i.toUInt64 + 3) = b01 (st.binds[i]'hilt).inp := by
         rw [c3g _ (by rw [rowCell i i1024 3 (by decide)]; simp; omega), rc 3 (by decide)]; exact a3
       have e31 : bget (bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64) 31 = (cw (st.binds[i]'hilt).sh).toUInt64 :=

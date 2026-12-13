@@ -6,6 +6,7 @@ Output words are appended with `bpush` at the end of the heap, everything else i
 * `v142_eq` (task 81, flatten one node): the header words `hdrW` (or none for a one-component CONTINUE tuple), push 82 for the children;
 * `v141_eq` (task 80, FINISH a def): the checks, the 6 header words, push 81 (body) above 83. -/
 import Nano.Parser.ParInvVal
+import Nano.Parser.ParRep
 namespace ParInv
 open C BufL
 
@@ -123,9 +124,6 @@ theorem v142_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) (t x y z n c
         simp [hx4]; simpa using hw
       · simp [h9']; exact hw
 
-/-- the width of a shape code (`v9`, written to the scratch cell 31) -/
-def cwC (h : Buf) (c : UInt64) : UInt64 := if c < 5 then 1 else bget h ((d7 + 8192) + 3*(c - 5) + 2)
-
 /-- **task 80** (`v141`, FINISH a def): exactly one operand `z` whose shape code is the def's result code and which is not the input
 local; then the header `20, def id, npw, nslots, loop flag, result width` and the tasks 81 (body) above 83 (close) -/
 theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
@@ -133,11 +131,11 @@ theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
       let z := bget h (d3 + bget h 8 - 1)
       let f := d7 + 8 * bget h 12
       if bget h 8 = 1 ∧ bget h ((d5 + 8 * z) + 3) = bget h (f + 3) ∧ inpC h z ≠ 1 then
-        v1 (v1 (bset h 31 (cwC h (bget h (f + 3)))) 83 0 0) 81 z 0 ++
-          [20, bget h 12, bget h (f + 1), bget h 11, bget h (f + 4), cwC h (bget h (f + 3))]
+        v1 (v1 (bset h 31 (v9w h (bget h (f + 3)))) 83 0 0) 81 z 0 ++
+          [20, bget h 12, bget h (f + 1), bget h 11, bget h (f + 4), v9w h (bget h (f + 3))]
       else bset h 0 0 := by
   unfold v141
-  simp only [v9, bpush_eq, cwC]
+  simp only [v9, bpush_eq, v9w]
   generalize hz : bget h (d3 + bget h 8 - 1) = z
   generalize hX : (if bget h (d7 + 8 * bget h 12 + 3) < 5 then (1 : UInt64)
     else bget h (d7 + 8192 + 3 * (bget h (d7 + 8 * bget h 12 + 3) - 5) + 2)) = X

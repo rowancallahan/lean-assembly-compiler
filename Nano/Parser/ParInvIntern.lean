@@ -3,7 +3,7 @@ The pair table (rows of 3 words at d7 + 8192 + 3j: left code, right code, width;
 `v10_scan`: the result is `h[25] := i + 5` for the FIRST row `i ≥ j` equal to `(x, y)` (status 0 if its width is ≥ 2^20), or, when there is none, the allocation
 step at row h[26] (`v10 1 g x y h[26]`: reject Nat components, capacity check, new row, h[26] + 1, h[25] := h[26] + 5). -/
 import Nano.Parser.Par1
-import Nano.Codegen.BufL
+import Nano.Base.BufLemmas
 namespace ParInv
 open C BufL
 

@@ -81,14 +81,6 @@ theorem cntC_rn (hW : IsInpW) {h : Buf} : ∀ (us : List UInt64) (ns : List RN),
   | [], _ :: _, hl, _ => by simp at hl
   | _ :: _, [], hl, _ => by simp at hl
 
-theorem shapeCode_ne0 {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c ≠ 0 := by
-  cases r with
-  | uw => decide
-  | bf => decide
-  | ls => decide
-  | nt => decide
-  | pr h5 => intro e; subst e; simp at h5
-
 theorem shapeCode_ls {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : (c = 3 ↔ s = .ls) := by
   constructor
   · intro e; subst e; exact ParInv.shapeCode3 r
@@ -192,7 +184,7 @@ theorem rC_ok (hW : IsInpW) {h : Buf} {u : UInt64} {t a b : Nat} {sh : Option Sh
       cases sh with
       | none => rfl
       | some s =>
-        have := shapeCode_ne0 (show ShapeCode h (fld h u 3) s from a3)
+        have := ShapeCode.ne0 (show ShapeCode h (fld h u 3) s from a3)
         simp [this, k0'] at hc
     have h6w : (t.toUInt64 == 6) = false := by
       simp only [beq_eq_false_iff_ne, ne_eq]; intro e; exact h6 ((toU_eq ht (by decide)).mp e)
@@ -422,7 +414,7 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
             | none => rw [e] at hs; exact absurd rfl hs
             | some s0 => exact ⟨s0, rfl⟩
           have hsc : fld h (fld h u 5) 3 ≠ 0 := by
-            have := b3; rw [hs0] at this; exact shapeCode_ne0 this
+            have := b3; rw [hs0] at this; exact ShapeCode.ne0 this
           have e1 : (k0.tag.toUInt64 == 6) = true := by simp [t6]
           have e2 : (fld h (fld h u 5) 3 == 0) = false := by simpa using hsc
           simp only [e1, ite_true, e2, Bool.false_eq_true, ite_false] at hc

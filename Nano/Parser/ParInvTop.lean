@@ -29,9 +29,6 @@ structure RepAPI (ts : Buf) (toks : List Tok) (Rep : Buf → List Frame → St �
       ((ParInv.step h).length < 2 ^ 64 → (ParInv.step h).drop (185409 + ts.length) = st'.out) ∧
       (0 < bget (ParInv.step h) 12 → MainCells (ParInv.step h) → mainOK st' = true)
 
-theorem status_bset0 (h : Buf) : bget (bset h 0 0) 0 = 0 := by
-  rw [bget_bset]; by_cases hl : 0 < h.length <;> simp [hl, bget, List.getD]
-
 theorem ite0 (c : Prop) [Decidable c] (A B : Buf) (ha : bget A 0 = 0) (hb : bget B 0 = 0) :
     bget (if c then A else B) 0 = 0 := by
   split
@@ -47,13 +44,13 @@ theorem run_sim {ts : Buf} {toks : List Tok} {Rep : Buf → List Frame → St �
         ((v97 N h).length < 2 ^ 64 → (v97 N h).drop (185409 + ts.length) = st'.out) ∧
         (0 < bget (v97 N h) 12 → MainCells (v97 N h) → mainOK st' = true)
   | 0, h, fs, st, _, h2 => by
-    rw [show v97 0 h = bset h 0 0 from rfl, status_bset0] at h2; exact absurd h2 (by decide)
+    rw [show v97 0 h = bset h 0 0 from rfl, bget_bset_zero] at h2; exact absurd h2 (by decide)
   | N + 1, h, fs, st, hr, h2 => by
     have h1 := api.running hr
     by_cases hg : bget h 5 = 0
     · exfalso
       have : v97 (N + 1) h = bset h 0 0 := by simp [v97, h1, hg]
-      rw [this, status_bset0] at h2; exact absurd h2 (by decide)
+      rw [this, bget_bset_zero] at h2; exact absurd h2 (by decide)
     · rw [v97_running N h h1 hg] at h2 ⊢
       match fs, hr with
       | [], hr => exact absurd ((api.ntasks hr).mpr rfl) hg
@@ -64,7 +61,7 @@ theorem run_sim {ts : Buf} {toks : List Tok} {Rep : Buf → List Frame → St �
           exact ⟨m + 1, st', by omega, .step (stepS_some.mpr ⟨k, st1, hk, rfl⟩) hs, ha, hl, ho, hmn⟩
         · cases N with
           | zero =>
-            rw [show v97 0 (step h) = bset (step h) 0 0 from rfl, status_bset0] at h2; exact absurd h2 (by decide)
+            rw [show v97 0 (step h) = bset (step h) 0 0 from rfl, bget_bset_zero] at h2; exact absurd h2 (by decide)
           | succ N =>
             have hst : v97 (N + 1) (step h) = step h := v97_stopped N (step h) s1
             rw [hst] at h2 ⊢

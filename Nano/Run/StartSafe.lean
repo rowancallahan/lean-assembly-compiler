@@ -11,8 +11,8 @@ theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S))
     (hw0 : wok K (s0.x 12).toNat) (hw8 : wok K ((s0.x 12).toNat + 8))
     (hCl : S + 32 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hwl : w < C.length) :
     ∃ s1, SStarX K C (0, s0) (w, s1) ∧ Entry s0 s1 S := by
-  have c := fun j (hj : j < 32) => At.get hS j (by rw [startJ_len]; exact hj)
-  have j0 : C[0]? = some (.jal 0 (S : Int)) := by simpa [stubJ] using At.get h0 0 (by simp [stubJ])
+  have c := fun j (hj : j < 32) => At.at hS j (by rw [startJ_len]; exact hj)
+  have j0 : C[0]? = some (.jal 0 (S : Int)) := by simpa [stubJ] using At.at h0 0 (by simp [stubJ])
   simp only [startJ] at c
   have c0 := c 0 (by omega); have c1 := c 1 (by omega); have c2 := c 2 (by omega); have c3 := c 3 (by omega)
   have c7 := c 7 (by omega); have c8 := c 8 (by omega); have c9 := c 9 (by omega); have c10 := c 10 (by omega)
@@ -54,7 +54,7 @@ theorem copy_loopX {KL : LayW} {C : List J} {L : Nat} (hL : At C L loopJ) (hLC :
       (∀ i, i < r → lbm s'.m ((s.x 14).toNat + i) = s.m ((s.x 6).toNat + 8 * i) &&& 255) ∧
       (∀ a, ¬ ((s.x 14).toNat ≤ a ∧ a < (s.x 14).toNat + r) → lbm s'.m a = lbm s.m a) ∧
       (∀ k, k ≠ 6 → k ≠ 7 → k ≠ 14 → k ≠ 15 → s'.x k = s.x k) := by
-  have c := fun j (hj : j < 7) => At.get hL j (by simp [loopJ]; exact hj)
+  have c := fun j (hj : j < 7) => At.at hL j (by simp [loopJ]; exact hj)
   simp only [loopJ] at c
   have c0 := c 0 (by omega); have c1 := c 1 (by omega); have c2 := c 2 (by omega); have c3 := c 3 (by omega)
   have c4 := c 4 (by omega); have c5 := c 5 (by omega); have c6 := c 6 (by omega)
@@ -143,19 +143,19 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
       s3.x 11 = s2.m (s2.m (s2.x 31).toNat).toNat ∧
       (∀ i, i < (s2.m (s2.m (s2.x 31).toNat).toNat).toNat →
         lbm s3.m ((s2.x 13).toNat + i) = s2.m ((s2.m (s2.x 31).toNat).toNat + 16 + 8 * i) &&& 255) := by
-  have c12 : C[S + 12]? = some (.ld 5 31 0) := (At.get hS 12 (by rw [startJ_len]; decide)).trans rfl
-  have c13 : C[S + 13]? = some (.ld 7 5 0) := (At.get hS 13 (by rw [startJ_len]; decide)).trans rfl
-  have c14 : C[S + 14]? = some (.bne 7 0 4) := (At.get hS 14 (by rw [startJ_len]; decide)).trans rfl
-  have c15 : C[S + 15]? = some (.addi 10 0 1) := (At.get hS 15 (by rw [startJ_len]; decide)).trans rfl
-  have c16 : C[S + 16]? = some (.addi 11 0 0) := (At.get hS 16 (by rw [startJ_len]; decide)).trans rfl
-  have c17 : C[S + 17]? = some (.jal 0 12) := (At.get hS 17 (by rw [startJ_len]; decide)).trans rfl
-  have c18 : C[S + 18]? = some (.addi 11 7 0) := (At.get hS 18 (by rw [startJ_len]; decide)).trans rfl
-  have c19 : C[S + 19]? = some (.addi 6 5 16) := (At.get hS 19 (by rw [startJ_len]; decide)).trans rfl
-  have c20 : C[S + 20]? = some (.addi 14 13 0) := (At.get hS 20 (by rw [startJ_len]; decide)).trans rfl
-  have c28 : C[S + 28]? = some (.addi 10 0 0) := (At.get hS 28 (by rw [startJ_len]; decide)).trans rfl
-  have c29 : C[S + 29]? = some (.ld 1 12 0) := (At.get hS 29 (by rw [startJ_len]; decide)).trans rfl
-  have c30 : C[S + 30]? = some (.ld 8 12 8) := (At.get hS 30 (by rw [startJ_len]; decide)).trans rfl
-  have c31 : C[S + 31]? = some (.jalr 0 1) := (At.get hS 31 (by rw [startJ_len]; decide)).trans rfl
+  have c12 : C[S + 12]? = some (.ld 5 31 0) := (At.at hS 12 (by rw [startJ_len]; decide)).trans rfl
+  have c13 : C[S + 13]? = some (.ld 7 5 0) := (At.at hS 13 (by rw [startJ_len]; decide)).trans rfl
+  have c14 : C[S + 14]? = some (.bne 7 0 4) := (At.at hS 14 (by rw [startJ_len]; decide)).trans rfl
+  have c15 : C[S + 15]? = some (.addi 10 0 1) := (At.at hS 15 (by rw [startJ_len]; decide)).trans rfl
+  have c16 : C[S + 16]? = some (.addi 11 0 0) := (At.at hS 16 (by rw [startJ_len]; decide)).trans rfl
+  have c17 : C[S + 17]? = some (.jal 0 12) := (At.at hS 17 (by rw [startJ_len]; decide)).trans rfl
+  have c18 : C[S + 18]? = some (.addi 11 7 0) := (At.at hS 18 (by rw [startJ_len]; decide)).trans rfl
+  have c19 : C[S + 19]? = some (.addi 6 5 16) := (At.at hS 19 (by rw [startJ_len]; decide)).trans rfl
+  have c20 : C[S + 20]? = some (.addi 14 13 0) := (At.at hS 20 (by rw [startJ_len]; decide)).trans rfl
+  have c28 : C[S + 28]? = some (.addi 10 0 0) := (At.at hS 28 (by rw [startJ_len]; decide)).trans rfl
+  have c29 : C[S + 29]? = some (.ld 1 12 0) := (At.at hS 29 (by rw [startJ_len]; decide)).trans rfl
+  have c30 : C[S + 30]? = some (.ld 8 12 8) := (At.at hS 30 (by rw [startJ_len]; decide)).trans rfl
+  have c31 : C[S + 31]? = some (.jalr 0 1) := (At.at hS 31 (by rw [startJ_len]; decide)).trans rfl
   have hL : At C (S + 21) loopJ := At.dt hS 21 7 (by rw [startJ_len]; decide)
   have hd : ∀ {a b c}, SafeX KL C a → step C a = some b → SStarX KL C b c → SStarX KL C a c :=
     fun h0 h1 h2 => .head h0 h1 h2

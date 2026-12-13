@@ -21,14 +21,6 @@ theorem aluf_eval (op : Nat) (x y : UInt64) (h : OpTab.OpOk op) : CallProbe.aluf
   · exact shl_mod x y
   · exact shr_mod x y
 
-theorem ofInt_bv' (x : Int) : (UInt64.ofInt x).toBitVec = BitVec.ofInt 64 x := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ofInt, UInt64.toNat_toBitVec]
-  unfold UInt64.ofInt; rw [UInt64.toNat_ofNat']
-  have h1 : (0 : Int) ≤ x % 2 ^ 64 := Int.emod_nonneg _ (by decide)
-  have h2 : x % 2 ^ 64 < 2 ^ 64 := Int.emod_lt_of_pos _ (by decide)
-  omega
-
 theorem ofInt_toNat64 (x : Int) : (UInt64.ofInt x).toNat = (x % 2 ^ 64).toNat := by
   unfold UInt64.ofInt; rw [UInt64.toNat_ofNat']
   have h1 : (0 : Int) ≤ x % 2 ^ 64 := Int.emod_nonneg _ (by decide)

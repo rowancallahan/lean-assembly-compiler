@@ -96,10 +96,10 @@ theorem t33 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 33) = decide (
 theorem t34 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 34) = decide (w = [101, 108, 115, 101]) :=
   kw_tag w _ 34 (by decide) (by decide) (by decide)
 
-theorem len_l13 (h : Buf) (a t c : UInt64) : (l13 h a t c).length = h.length := by simp [l13, len_bset]
-theorem len_l14 (h : Buf) (c : UInt64) : (l14 h c).length = h.length := by simp [l14, len_bset]
-theorem len_l15 (h : Buf) (c : UInt64) : (l15 h c).length = h.length := by simp [l15, len_bset]
-theorem len_l16 (h : Buf) (k c : UInt64) : (l16 h k c).length = h.length := by simp [l16, len_bset]
+theorem len_l13 (h : Buf) (a t c : UInt64) : (l13 h a t c).length = h.length := by simp [l13, BufL.length_bset]
+theorem len_l14 (h : Buf) (c : UInt64) : (l14 h c).length = h.length := by simp [l14, BufL.length_bset]
+theorem len_l15 (h : Buf) (c : UInt64) : (l15 h c).length = h.length := by simp [l15, BufL.length_bset]
+theorem len_l16 (h : Buf) (k c : UInt64) : (l16 h k c).length = h.length := by simp [l16, BufL.length_bset]
 
 /-! ### bounds of the spec's steps -/
 
@@ -132,7 +132,7 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   have p6 : bget h 6 = s.depth.toUInt64 := E.depth
   have hc : s.col.toUInt64 + (j.toUInt64 - i.toUInt64) = (s.col + (j - i)).toUInt64 := by
     apply UInt64.toNat_inj.1
-    rw [uadd (by rw [usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]; simp; omega),
+    rw [U64.toNat_add _ _ (by rw [usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]; simp; omega),
       usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]
     simp; omega
   have Bw : s.col + (j - i) ≤ j := by omega
@@ -221,7 +221,7 @@ theorem Enc_ok0 {h : Buf} {s : St} (E : Enc h s) : Enc (bset h 7 0) { s with ok 
   have L := len9 E
   have e0 := E.col; have e1 := E.bol; have e2 := E.pk; have e3 := E.adj; have e4 := E.hdr; have e5 := E.dcol
   have e6 := E.depth; have e8 := E.sp
-  apply Enc_of (s' := { s with ok := false }) E rfl (by simp [len_bset])
+  apply Enc_of (s' := { s with ok := false }) E rfl (by simp [BufL.length_bset])
   · intro n hn; slots
     all_goals first | rfl | omega
   all_goals simp only; slots
@@ -231,7 +231,7 @@ theorem Enc_depth {h : Buf} {s : St} (E : Enc h s) (v : Nat) : Enc (bset h 6 v.t
   have L := len9 E
   have e0 := E.col; have e1 := E.bol; have e2 := E.pk; have e3 := E.adj; have e4 := E.hdr; have e5 := E.dcol
   have e7 := E.ok; have e8 := E.sp
-  apply Enc_of (s' := { s with depth := v }) E rfl (by simp [len_bset])
+  apply Enc_of (s' := { s with depth := v }) E rfl (by simp [BufL.length_bset])
   · intro n hn; slots
     all_goals first | rfl | omega
   all_goals simp only; slots
@@ -242,7 +242,7 @@ theorem Enc_ws {h : Buf} {s : St} (E : Enc h s) (c : Nat) (b : Bool) :
     Enc (bset (bset (bset h 0 c.toUInt64) 1 (bv b)) 3 0) { s with col := c, bol := b, adj := false } := by
   have L := len9 E
   have e2 := E.pk; have e4 := E.hdr; have e5 := E.dcol; have e6 := E.depth; have e7 := E.ok; have e8 := E.sp
-  apply Enc_of (s' := { s with col := c, bol := b, adj := false }) E rfl (by simp [len_bset])
+  apply Enc_of (s' := { s with col := c, bol := b, adj := false }) E rfl (by simp [BufL.length_bset])
   · intro n hn; slots
     all_goals first | rfl | omega
   all_goals simp only; slots
@@ -257,7 +257,7 @@ theorem Enc_sp {h : Buf} {s : St} (E : Enc h s) (c : Nat) :
   have L := len9 E
   have e1 := E.bol; have e2 := E.pk; have e4 := E.hdr; have e5 := E.dcol; have e6 := E.depth; have e7 := E.ok
   have e8 := E.sp
-  apply Enc_of (s' := { s with col := c, adj := false }) E rfl (by simp [len_bset])
+  apply Enc_of (s' := { s with col := c, adj := false }) E rfl (by simp [BufL.length_bset])
   · intro n hn; slots
     all_goals first | rfl | omega
   all_goals simp only; slots
@@ -267,7 +267,7 @@ theorem Enc_adj {h : Buf} {s : St} (E : Enc h s) : Enc (bset h 3 0) { s with adj
   have L := len9 E
   have e0 := E.col; have e1 := E.bol; have e2 := E.pk; have e4 := E.hdr; have e5 := E.dcol; have e6 := E.depth
   have e7 := E.ok; have e8 := E.sp
-  apply Enc_of (s' := { s with adj := false }) E rfl (by simp [len_bset])
+  apply Enc_of (s' := { s with adj := false }) E rfl (by simp [BufL.length_bset])
   · intro n hn; slots
     all_goals first | rfl | omega
   all_goals simp only; slots
@@ -333,7 +333,7 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
     have db : (d.toUInt64 == s.depth.toUInt64) = (d == s.depth) := nbeq (by omega) (by omega)
     have k0 : (k.toUInt64 == 0) = (k == 0) := nbeq (b := 0) (by omega) (by omega)
     have k1 : (k.toUInt64 == 1) = (k == 1) := nbeq (b := 1) (by omega) (by omega)
-    have cl : (s.col.toUInt64 < c.toUInt64) ↔ s.col < c := nlt (by omega) (by omega)
+    have cl : (s.col.toUInt64 < c.toUInt64) ↔ s.col < c := U64.toU_lt _ _ (by omega) (by omega)
     simp only [z, Bool.false_eq_true, ite_false, t5, t6, t7, db, k0, k1, cl]
     by_cases dd : d = s.depth
     · subst dd; simp only [beq_self_eq_true, ite_true]
@@ -345,7 +345,7 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
         rw [hl']
         have Es := Enc_suffix Eg (pre := [(s.depth, 0, c)]) (r := r) (by simp [opTok, hp])
         have Bs := Bnd_suffix Bo (pre := [(s.depth, 0, c)]) (r := r) (by simp [opTok, hp])
-        obtain ⟨E2, L2⟩ := l6_eq Es Bs (by rw [len_bset, Lg]; omega) s.depth 1 s.col (by omega) (by omega) (by omega)
+        obtain ⟨E2, L2⟩ := l6_eq Es Bs (by rw [BufL.length_bset, Lg]; omega) s.depth 1 s.col (by omega) (by omega) (by omega)
           (by have := Bd.len; rw [hp] at this; simp at this; simp only; omega)
         exact ⟨E2, L2⟩
       · simp only [show (k == 0) = false from by simp [kk], Bool.false_eq_true, ite_false]
@@ -354,7 +354,7 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
           by_cases lt : s.col < c
           · simp only [lt, ite_true]
             have := Enc_ok0 Eg
-            refine ⟨?_, by rw [len_bset, Lg]; omega⟩
+            refine ⟨?_, by rw [BufL.length_bset, Lg]; omega⟩
             have e : ({ opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && decide (c ≤ s.col) } : St) =
                 { opTok s 0 (s.col + 1) with ok := false } := by
               have hcl : ¬ c ≤ s.col := by omega

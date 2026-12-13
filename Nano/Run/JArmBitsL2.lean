@@ -38,8 +38,6 @@ theorem x6 {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (h : v.toNa
     e6 v = iu z := ArmRA.o5_eq h1 h2 h
 theorem x7 {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (hv : v.toNat < 2 ^ 32)
     (h : v.toNat / 2 ^ 25 * 32 + v.toNat / 128 % 32 = (z % 4096).toNat) : e7 v = iu z := ArmRA.o6_eq h1 h2 hv h
-theorem xsh {v : UInt64} {k r : Nat} (hk : k < 64) (h : v.toNat / 2 ^ k = r) : v >>> k.toUInt64 = r.toUInt64 :=
-  ArmRA.shr_eq hk h
 theorem xC {v : UInt64} {sh : Nat} (h : v.toNat / 2 ^ 20 % 64 = sh) : (v >>> 20) &&& e_4 = sh.toUInt64 := by
   apply ArmRA.u64; show ((v >>> 20) &&& 63).toNat = _; wnorm; omega
 
@@ -156,7 +154,7 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 19 := x1 (r := 19) (by omega)
     have a3 : e3 v = 1 := x3 (r := 1) (by omega)
-    have a4 : v >>> 26 = 0 := xsh (k := 26) (r := 0) (by omega) (by omega)
+    have a4 : v >>> 26 = 0 := ArmRA.shr_eq (k := 26) (r := 0) (by omega) (by omega)
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 (by omega)
@@ -168,7 +166,7 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 19 := x1 (r := 19) (by omega)
     have a3 : e3 v = 5 := x3 (r := 5) (by omega)
-    have a4 : v >>> 26 = 0 := xsh (k := 26) (r := 0) (by omega) (by omega)
+    have a4 : v >>> 26 = 0 := ArmRA.shr_eq (k := 26) (r := 0) (by omega) (by omega)
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 (by omega)
@@ -181,7 +179,7 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 103 := x1 (r := 103) (by omega)
     have a3 : e3 v = 0 := x3 (r := 0) (by omega)
-    have a4 : v >>> 20 = 0 := xsh (k := 20) (r := 0) (by omega) (by omega)
+    have a4 : v >>> 20 = 0 := ArmRA.shr_eq (k := 20) (r := 0) (by omega) (by omega)
     have a2 : e2 v = 0 := x2 (r := 0) (by omega)
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, a2, jk]; jred
@@ -195,10 +193,10 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 51 := x1 (r := 51) (by omega)
     have a3 : e3 v = (aluF op).2 := by
-      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (ArmRA.tU (by omega))
+      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (U64.toU_toNat _ (by omega))
     have a4 : v >>> 25 = (aluF op).1 := by
-      have := xsh (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
-      exact this.trans (ArmRA.u64 (ArmRA.tU (by omega)))
+      have := ArmRA.shr_eq (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
+      exact this.trans (ArmRA.u64 (U64.toU_toNat _ (by omega)))
     have a5 : e15 (aluF op).2 (aluF op).1 = op.toUInt64 := f1
     have a6 : (op.toUInt64 == 0) = false := by rw [ArmRA.beq0 (by omega)]; simp; omega
     refine ⟨?_, ?_, ?_, ?_⟩
@@ -333,10 +331,10 @@ theorem jab_l2_op : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JO
     simp only [jk, jop]; jred
     generalize encG _ = v at hV ⊢
     have a3 : e3 v = (aluF op).2 := by
-      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (ArmRA.tU (by omega))
+      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (U64.toU_toNat _ (by omega))
     have a4 : v >>> 25 = (aluF op).1 := by
-      have := xsh (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
-      exact this.trans (ArmRA.u64 (ArmRA.tU (by omega)))
+      have := ArmRA.shr_eq (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
+      exact this.trans (ArmRA.u64 (U64.toU_toNat _ (by omega)))
     rw [a3, a4]; exact f1
   | _ => simp only [jk, jop]; jred
 

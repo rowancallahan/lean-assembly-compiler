@@ -152,10 +152,10 @@ theorem u36_eq {b t g s : Buf} (hb : b.length < 2 ^ 44) (ht : t.length < 2 ^ 42)
       decide (s.length < 2 ^ 40)) := by
   unfold u36
   have e : (1099511627776 : UInt64) = u (2 ^ 40) := rfl
-  simp only [bsize_u, e, ult (show b.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
-    ult (show t.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
-    ult (show g.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
-    ult (show s.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega)]
+  simp only [bsize_u, e, u_lt' (show b.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
+    u_lt' (show t.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
+    u_lt' (show g.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega),
+    u_lt' (show s.length < 2 ^ 64 by omega) (show 2 ^ 40 < 2 ^ 64 by omega)]
   by_cases h1 : b.length < 2 ^ 40 <;> by_cases h2 : t.length < 2 ^ 40 <;> by_cases h3 : g.length < 2 ^ 40 <;>
     by_cases h4 : s.length < 2 ^ 40 <;> simp [h1, h2, h3, h4]
 
@@ -175,7 +175,7 @@ theorem gm_top {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b : Buf} {bs : List (N
   cases n with
   | zero => exact hQ _ (by rw [u40_zero]; exact (show u 0 ≠ 1 by decide))
   | succ n =>
-    have h0 : (u (ts.length + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+    have h0 : (u (ts.length + 1) == 0) = false := by rw [u0, u_beq (by omega) (by omega)]; simp
     have h36 := u36_eq hI.lb hI.lt hI.lg hI.ls
     by_cases hs : SZ b t g s
     · have h1 : (u36 b t g s == 0) = false := by rw [h36]; simp [hs.1, hs.2.1, hs.2.2.1, hs.2.2.2]
@@ -239,15 +239,15 @@ theorem u47_ok : ∀ (n : Nat) (L W g s : Buf), W ++ L <+: s → s.length < 2 ^ 
   | 0, _, _, _, _, _, _, h => by simp [u47] at h
   | n + 1, [], W, g, s, hv, _, _ => by
     have := hv.length_le
-    have : (u W.length < u (W.length + 0)) = False := by rw [ult (by simp at *; omega) (by simp at *; omega)]; simp
+    have : (u W.length < u (W.length + 0)) = False := by rw [u_lt' (by simp at *; omega) (by simp at *; omega)]; simp
     simp [u47]
   | n + 1, w :: L, W, g, s, hv, hl, h => by
     have hl2 := hv.length_le; simp at hl2
     have c1 : (u W.length < u (W.length + (w :: L).length)) = True := by
-      rw [ult (by omega) (by simp; omega)]; simp
+      rw [u_lt' (by omega) (by simp; omega)]; simp
     have r1 : bget s (u W.length) = w := by
       rw [bget_pre hv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
-    have e2 : u W.length + 1 = u (W ++ [w]).length := by simp [u1, uadd]
+    have e2 : u W.length + 1 = u (W ++ [w]).length := by simp [u1, u_add]
     have e3 : u (W.length + (w :: L).length) = u ((W ++ [w]).length + L.length) := by
       simp only [List.length_cons, List.length_append, List.length_nil]; congr 1; omega
     simp only [u47] at h ⊢
@@ -301,13 +301,13 @@ theorem m_colseq1 {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s S a2 
   apply gm_top hQ hI
   intro hsz y y1 y2 hsc n
   have hts := hI.lts; simp at hts
-  have hm0 : (u (m + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+  have hm0 : (u (m + 1) == 0) = false := by rw [u0, u_beq (by omega) (by omega)]; simp
   rw [M40_7, ite_eq_right (kne hm0)]
   obtain ⟨q1, q2⟩ := bset_top hI.pt (by have := hI.lt; omega) (u (m + 1) - 1)
   rw [upred _ (by omega)] at q1 q2 ⊢
   have hp := u27_ok (ts := ts ++ [(7, u m, a2)]) q1 (by have := hsz.2.1; omega) (by simp; omega) 0 1 0
   simp only [List.length_append, List.length_singleton] at hp
-  rw [show u (ts.length + 1) + 1 = u (ts.length + 2) by rw [u1, uadd]]
+  rw [show u (ts.length + 1) + 1 = u (ts.length + 2) by rw [u1, u_add]]
   refine hP _ ⟨hI.pb, hI.lb, hI.sb, by simpa using hp.1, ?_, hI.lg, hI.ps, hI.ls⟩ y y1 y2 hsc n
   have h2 := hp.2; rw [q2] at h2; have h3 := hI.pt.length_le; simp [encT_len] at h3; have := hsz.2.1; omega
 
@@ -326,10 +326,10 @@ theorem m_close {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s c} {S0 
   rw [M40_4]
   have e1 : u (S0 ++ w2 ar :: SL.map u).length - u S0.length - 1 = u SL.length := by
     simp only [List.length_append, List.length_cons, List.length_map]
-    rw [usub (by omega) (by omega), u1, usub (by omega) (by omega)]; congr 1; omega
+    rw [u_sub (by omega) (by omega), u1, u_sub (by omega) (by omega)]; congr 1; omega
   have e2 : bget s (u S0.length) = w2 ar := by
     rw [bget_pre hI.ps (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
-  have e3 : u S0.length + 1 = u (S0 ++ [w2 ar]).length := by simp [u1, uadd]
+  have e3 : u S0.length + 1 = u (S0 ++ [w2 ar]).length := by simp [u1, u_add]
   have e4 : u (S0 ++ w2 ar :: SL.map u).length = u ((S0 ++ [w2 ar]).length + (SL.map u).length) := by
     simp only [List.length_append, List.length_cons, List.length_map, List.length_nil]; congr 1; omega
   rw [e1, e2, e3, e4]

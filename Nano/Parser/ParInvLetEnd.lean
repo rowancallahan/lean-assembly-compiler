@@ -13,7 +13,7 @@ theorem rep_take {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
   have rO := r.out
   have hn : (bget h 7).toNat < 2 ^ 32 := (rep_bounds r).1
   have u : (4 : UInt64).toNat = 4 := rfl
-  have c : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 d.toUInt64) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
+  have c : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 d.toUInt64) i = bget h i := fun i hi => bget_bset_other _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 4 d.toUInt64) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
   have es : ShTabAgree h (bset h 4 d.toUInt64) := fun i a _ => c i (by omega)
   obtain ⟨b4, bl, bk⟩ := rB
@@ -62,8 +62,8 @@ theorem h_letEnd {h ts : Buf} {st : St} {s d : Nat} {fs : List Frame} (r : Rep h
   -- two operands: the v5 guard
   obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by simp [length_bset]; omega) hs
   have g2' := UInt64.lt_iff_toNat_lt.mp g2
-  rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)] at g2'
-  rw [tn_add _ _ (by simp; omega)] at g2'
+  rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide)] at g2'
+  rw [U64.toNat_add _ _ (by simp; omega)] at g2'
   simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
   obtain ⟨body, v, rest, evs⟩ : ∃ body v rest, st.vals = body :: v :: rest := by
     match hv : st.vals with
@@ -87,8 +87,8 @@ theorem h_letEnd {h ts : Buf} {st : St} {s d : Nat} {fs : List Frame} (r : Rep h
   have R2 := rep_take (rep_31 R1 (cw v.sh).toUInt64) d hd
   have hw : ShOpt (bset (bset h1 31 (cw v.sh).toUInt64) 4 d.toUInt64) wB body.sh := by
     have := fb.2.2.2.1
-    exact ShOpt.frame this (fun i a b => by rw [bget_bset' _ _ _ _ (by rw [show (4 : UInt64).toNat = 4 from rfl]; omega),
-      bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)])
+    exact ShOpt.frame this (fun i a b => by rw [bget_bset_other _ _ _ _ (by rw [show (4 : UInt64).toNat = 4 from rfl]; omega),
+      bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)])
   rw [fb.2.2.2.2] at hs ⊢
   obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 2 5 s (cw v.sh) body.sh body.pend wB hw (by decide) (fun _ h5 => absurd rfl h5)
     (by decide) (by simpa using hs)

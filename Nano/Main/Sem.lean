@@ -84,19 +84,6 @@ theorem isD_isW (c : UInt8) (h : LexSpec.isD c = true) : LexSpec.isW c = true :=
 theorem sum2 (L : List UInt8) : (L.map (fun _ => (2 : Nat))).sum = 2 * L.length := by
   induction L <;> simp_all; omega
 
-theorem blockEnd_len : ∀ (d : Nat) (l t : List UInt8), LexSpec.blockEnd d l = some t → t.length ≤ l.length
-  | _, [], _, h => by simp [LexSpec.blockEnd] at h
-  | _, [_], _, h => by simp [LexSpec.blockEnd] at h
-  | d, c :: c' :: r, t, h => by
-    simp only [LexSpec.blockEnd] at h
-    split at h
-    · split at h
-      · cases h; simp; omega
-      · have := blockEnd_len _ r t h; simp; omega
-    · split at h
-      · have := blockEnd_len _ r t h; simp; omega
-      · have := blockEnd_len _ (c' :: r) t h; simp at this ⊢; omega
-
 theorem docWs_len : ∀ (f : Nat) (l t : List UInt8), LexSpec.docWs f l = some t → t.length ≤ l.length
   | 0, _, _, h => by simp [LexSpec.docWs] at h
   | _ + 1, [], t, h => by simp [LexSpec.docWs] at h; subst h; simp
@@ -110,7 +97,7 @@ theorem docWs_len : ∀ (f : Nat) (l t : List UInt8), LexSpec.docWs f l = some t
     · have := docWs_len f _ t h; have := (List.dropWhile_suffix (· != 10) (l := r)).length_le; simp; omega
     split at h
     · obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 h
-      have := docWs_len f u t hd; have := blockEnd_len 0 _ _ hu
+      have := docWs_len f u t hd; have := LexSpec.blockEnd_le 0 _ _ hu
       have : r.tail.tail.length ≤ r.length := by simp only [List.length_tail]; omega
       simp; omega
     · cases h; simp
@@ -168,8 +155,8 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
       have htt : rr.tail.tail.length ≤ rr.tail.length := by cases rr.tail <;> simp
       split at hb
       · obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 hb
-        have := docWs_len _ _ _ hu; have := blockEnd_len 0 _ _ hd; simp; omega
-      · have := blockEnd_len 0 _ _ hb; simp; omega
+        have := docWs_len _ _ _ hu; have := LexSpec.blockEnd_le 0 _ _ hd; simp; omega
+      · have := LexSpec.blockEnd_le 0 _ _ hb; simp; omega
     split at h
     · obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       have he' : e = [] ∧ r = t := by split at he <;> simp_all

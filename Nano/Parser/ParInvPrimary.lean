@@ -99,7 +99,7 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
       have R2 := rep_set3 R1 tr2
       obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 0 9 5 0 (some .ls) false 3 .ls (by decide) (fun _ _ => ⟨by decide, by decide⟩)
         (by decide) (by simpa [b01] using hs)
-      rw [mkNode_leaf0] at em
+      rw [mkNode_leaf] at em
       cases em
       refine ⟨[], _, ?_, by simpa [b01] using R3⟩
       simp [stepF, et, et2]
@@ -122,12 +122,12 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
         apply beq_false_of_ne; intro e; have := congrArg UInt64.toNat e; rw [ej] at this; simp at this; omega
       simp only [j0, Bool.false_eq_true, ite_false] at hs ⊢
       have R0 := rep_31 R1 (T - 38)
-      have e3' : bget (bset g 31 (T - 38)) 3 = bget g 3 := bget_bset' _ _ _ _ (by decide)
+      have e3' : bget (bset g 31 (T - 38)) 3 = bget g 3 := bget_bset_other _ _ _ _ (by decide)
       have c0 : bget (bset g 31 (T - 38)) (d11 + bget (bset g 31 (T - 38)) 3) = T := by
-        rw [e3', bget_bset' _ _ _ _ (by rw [d11a _ (by omega), show (31 : UInt64).toNat = 31 from rfl]; omega)]; exact hT
+        rw [e3', bget_bset_other _ _ _ _ (by rw [d11a _ (by omega), show (31 : UInt64).toNat = 31 from rfl]; omega)]; exact hT
       obtain ⟨rest, et, R2⟩ := cur_tok R0 T c0 (by intro e; subst e; simp at t1') (by intro e; subst e; simp at t1')
         (by intro e; subst e; simp at t1')
-      have e3 : bget (bset g 31 (T - 38)) 3 = bget g 3 := bget_bset' _ _ _ _ (by decide)
+      have e3 : bget (bset g 31 (T - 38)) 3 = bget g 3 := bget_bset_other _ _ _ _ (by decide)
       rw [e3] at R2
       rw [e3'] at hs ⊢
       have hp : T.toNat - 38 < 2 ^ 64 := by omega
@@ -172,7 +172,7 @@ theorem v8_rows {h : Buf} {st : St} {p : UInt64} {nm : List UInt64} (hD : DefsRe
   have e12 := hD.nDefs; have hlt := hD.defsLe
   have hr : (rows st).length = st.defs.length + 1 := by simp [rows]
   have w := v8_find hD h7 hl hn (bget h 12 + 1) (st.defs.length + 1)
-    (by rw [tn_add _ _ (by simp; omega), e12]; rfl) (by simp only [ite_true]; omega)
+    (by rw [U64.toNat_add _ _ (by simp; omega), e12]; rfl) (by simp only [ite_true]; omega)
   simp only [ite_true] at w
   rwa [← hr, List.take_length] at w
 
@@ -195,7 +195,7 @@ theorem prim_id_setup {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st
   obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id R1.toks R1.tokens c14
   have z0 : v0 g (bget g 3) = bset g 31 0 := by simp [v0, c14]
   have R1' := rep_31 R1 0
-  have e31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 0) i = bget g i := fun i hi => bget_bset' _ _ _ _ (by simp; omega)
+  have e31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 0) i = bget g i := fun i hi => bget_bset_other _ _ _ _ (by simp; omega)
   have et1 : TokAgree g (bset g 31 0) := ⟨e31 7 (by decide), fun i hi => e31 i (by omega)⟩
   have hNm1 : NameOK (bset g 31 0) (bget g 3) nm := nameOK_frame et1 (by omega) hNm
   have h71 : (bget (bset g 31 0) 7).toNat < 2 ^ 24 := by rw [e31 7 (by decide)]; exact h7
@@ -238,8 +238,8 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
   simp only [v104b, UInt64.add_zero, c14, beq_self_eq_true, ite_true, show ((14 : UInt64) == 32) = false from rfl,
     show ((14 : UInt64) == 2) = false from rfl, show ((14 : UInt64) == 5) = false from rfl,
     show ((14 : UInt64) == 6) = false from rfl, Bool.false_eq_true, ite_false, z0, u0', sk, k0] at hs ⊢
-  have e21 : ∀ X : Buf, bget (bset X 3 q) 21 = bget X 21 := fun X => bget_bset' _ _ _ _ (by decide)
-  have e22 : ∀ X : Buf, bget (bset X 3 q) 22 = bget X 22 := fun X => bget_bset' _ _ _ _ (by decide)
+  have e21 : ∀ X : Buf, bget (bset X 3 q) 21 = bget X 21 := fun X => bget_bset_other _ _ _ _ (by decide)
+  have e22 : ∀ X : Buf, bget (bset X 3 q) 22 = bget X 22 := fun X => bget_bset_other _ _ _ _ (by decide)
   rw [← e21] at hfb; rw [← e22] at h22
   generalize hG : bset (v8 (v7 16777216 (bset g 31 0) (bget (bset g 31 0) 4) (bget g 3))
     (bget (v7 16777216 (bset g 31 0) (bget (bset g 31 0) 4) (bget g 3)) 12 + 1) (bget g 3)) 3 q = G at hs R4 hfb h22 ⊢
@@ -330,7 +330,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
     have ev9 : v9 G w = bset G 31 (cw (st.binds[i]'hi).sh).toUInt64 := by unfold v9; rw [v9_cw a2]
     rw [ev9] at hs ⊢
     have c31 : ∀ k : UInt64, k.toNat ≠ 31 → bget (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) k = bget G k :=
-      fun k hk => bget_bset' _ _ _ _ (by simp; omega)
+      fun k hk => bget_bset_other _ _ _ _ (by simp; omega)
     have e3 : bget (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) (d9 + 4 * i.toUInt64 + 3) = bget G (d9 + 4 * i.toUInt64 + 3) :=
       c31 _ (by rw [rowCell i i1024 3 (by decide)]; simp; omega)
     have e1 : bget (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) (d9 + 4 * i.toUInt64 + 1) = bget G (d9 + 4 * i.toUInt64 + 1) :=

@@ -40,15 +40,12 @@ theorem v122_eq (g : Buf) (a b : UInt64) (hb : b ≠ 0) (hl : 31 < g.length) :
   simp only [beq_iff_eq, hb, ite_false, bb31 g hl, bb31' g hl]
 
 theorem arG_get (g : Buf) (a b i : UInt64) (hi : i.toNat ≠ 31) : bget (arG g a b) i = bget g i := by
-  unfold arG; rw [bget_bset' _ _ _ _ (by simpa using Ne.symm hi), bget_bset' _ _ _ _ (by simpa using Ne.symm hi)]
+  unfold arG; rw [bget_bset_other _ _ _ _ (by simpa using Ne.symm hi), bget_bset_other _ _ _ _ (by simpa using Ne.symm hi)]
 
 theorem arG_len (g : Buf) (a b : UInt64) : (arG g a b).length = g.length := by simp [arG, length_bset]
 
 theorem arG_drop (g : Buf) (a b : UInt64) : (arG g a b).drop 184384 = g.drop 184384 := by
   unfold arG; rw [drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)]
-
-theorem ShapeCode.ne0 {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c ≠ 0 := by
-  cases r <;> first | decide | (intro z; subst z; simp at *)
 
 /-- the row of a callee: a finished def or the current one -/
 theorem row_rep {g : Buf} {st : St} {j : Nat} {d : DefR} (rD : DefsRep g st true) (hj : (rows st)[j]? = some d) :
@@ -103,7 +100,7 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
     refine ⟨d.params[d.params.length - (k + 1)], by simp [parCode, hd], ?_⟩
     unfold arW arAr
     simp only [calleeW, a512, ite_true]
-    rw [ei, bget_bset' _ _ (d7 + 8 * j.toUInt64 + 5) _ (by rw [c5]; simp; omega), bget_bset' _ _ _ _ (by rw [cp]; simp; omega)]
+    rw [ei, bget_bset_other _ _ (d7 + 8 * j.toUInt64 + 5) _ (by rw [c5]; simp; omega), bget_bset_other _ _ _ _ (by rw [cp]; simp; omega)]
     exact rpar _ hi
   | pr p =>
     have hp : p < 2 ^ 32 := hc
@@ -135,7 +132,7 @@ theorem operand_fld {g : Buf} {arena vals : List RN} (rA : ArenaRep g arena vals
   obtain ⟨hr, earr, _⟩ := hR k hk
   have ecell : d3 + bget g 8 - b = d3 + (vals.length - 1 - k).toUInt64 := by
     apply UInt64.toNat_inj.mp
-    have e1 : (d3 + bget g 8).toNat = 12352 + vals.length := by rw [tn_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega
+    have e1 : (d3 + bget g 8).toNat = 12352 + vals.length := by rw [U64.toNat_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega
     rw [d3k _ (by omega), UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega)), e1, eb]; omega
   have eop : bget g (d3 + bget g 8 - b) = opAt g (vals.length - 1 - k) := by rw [ecell]; rfl
   rw [eop, ecell]

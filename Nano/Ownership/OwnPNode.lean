@@ -174,7 +174,7 @@ theorem o31_cont {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A)
       | .pair cs => (o3 (bset (bset s (u 0) (u (A.i + 3))) (u 11) (u 2)) (u 11) (u cs.length) (u 4) (u 0) (u 0), (f, v))
       | _ => (o3 (bset (bset s (u 0) (u (A.i + 1))) (u 11) (u 2)) (u 11) (u 1) (u 4) (u 0) (u 0), (f, v)) := by
   have h0 := hdr0 hB hx (k := 0) (by simp [Nd.ser])
-  have h1 := hdr0 hB hx (k := 1) (by have := ser_len_pos e; simp [Nd.ser]; omega)
+  have h1 := hdr0 hB hx (k := 1) (by have := ser_pos e; simp [Nd.ser]; omega)
   rw [show u A.i + u 0 = u A.i from u_add _ 0] at h0
   simp only [Nd.ser, List.getD_cons_zero, List.getD_cons_succ] at h0 h1
   unfold o31; generalize hN : 16777216 = N; revert N; apply id; intro N hN
@@ -229,7 +229,7 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
     simp only at h31
     have hx1 : W.x.drop (A.i + 3) = serL cs ++ rest :=
       drop_hdr (hdr := [11, 6, cs.length.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-    have hcs := serL_len_ge cs
+    have hcs := len_le_serL cs
     apply reach_mono (sim_list (hsimP cs rfl) hSt hp hSI (δ := 3) (g := 11) (d := 4) (a := 0) (by omega) (by omega) (by omega)
       ⟨by simp, by simp, by simp⟩ h31 hx1 (by simp [Nd.ser] at hxl; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
     intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩
@@ -506,7 +506,7 @@ theorem ph1_if_then {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
 
 /- [OwnP17] IF after its else-branch (transfer, or the flags with the snapshot, join the values). -/
 theorem err_set1' {s : Buf} (h : bget s 1 = 1) : bget (bset s 1 1) 1 = 1 := by
-  simp only [bget, bset] at h ⊢; rw [show (1 : UInt64).toNat = 1 from rfl] at h ⊢; rw [getD_set]; split <;> simp_all
+  simp only [bget, bset] at h ⊢; rw [show (1 : UInt64).toNat = 1 from rfl] at h ⊢; rw [BufL.getD_set]; split <;> simp_all
 
 theorem o28_err {s v : Buf} {a m b : UInt64} (h : bget s 1 = 1) : bget (o28 s v a m b).1 1 = 1 := by
   unfold o28; generalize hN : 16777216 = N; revert N; apply id; intro N hN

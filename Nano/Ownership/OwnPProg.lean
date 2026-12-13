@@ -71,16 +71,10 @@ theorem entA_keep {ps rs : List (List Nat)} {t t' : Buf} (h : EntA ps rs t) (hk 
   · rw [hk2 _ (by omega) (by omega)]; exact h3 j hj
   · rw [hk2 _ (by omega) (by omega)]; exact h4 j hj
 
-theorem getD_app_left {l m : Buf} {k : Nat} (h : k < l.length) : (l ++ m).getD k 0 = l.getD k 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
-
-theorem getD_app_right {l m : Buf} {k : Nat} : (l ++ m).getD (l.length + k) 0 = m.getD k 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
-
-theorem keeps_app (t m : Buf) (d : Nat) : Keeps t (t ++ m) d := ⟨by simp, fun k hk _ => getD_app_left hk⟩
+theorem keeps_app (t m : Buf) (d : Nat) : Keeps t (t ++ m) d := ⟨by simp, fun k hk _ => BufL.getD_app_left _ _ _ hk⟩
 
 theorem keeps_set (t : Buf) (d : Nat) (w : UInt64) : Keeps t (t.set d w) d :=
-  ⟨by simp, fun k _ hkd => by rw [getD_set, ite_eq_right (by omega)]⟩
+  ⟨by simp, fun k _ hkd => by rw [BufL.getD_set, ite_eq_right (by omega)]⟩
 
 theorem keeps_trans {t t1 t2 : Buf} {d : Nat} (h1 : Keeps t t1 d) (h2 : Keeps t1 t2 d) : Keeps t t2 d :=
   ⟨by have := h1.1; have := h2.1; omega, fun k hk hkd => by rw [h2.2 k (by have := h1.1; omega) hkd, h1.2 k hk hkd]⟩
@@ -141,7 +135,7 @@ theorem tab2 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.len
     have er : (rs ++ [R]).getD ps.length [] = R := by rw [h1]; simp
     rw [ep, er]
     have g0 : t1.getD ps.length 0 = u t.length := by
-      rw [e1, List.append_assoc, getD_app_left (by simp; omega), getD_set, ite_eq_left ⟨rfl, by omega⟩]
+      rw [e1, List.append_assoc, BufL.getD_app_left _ _ _ (by simp; omega), BufL.getD_set, ite_eq_left ⟨rfl, by omega⟩]
     have gL : t1.getD t.length 0 = u P.length := by
       rw [e1, List.append_assoc]
       simp
@@ -149,12 +143,12 @@ theorem tab2 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.len
       rw [e1, List.append_assoc]
       simp
     refine ⟨t.length, h.2.1, ?_, by simp; omega, hp, hr, ?_, ?_, fun j hj => ?_, fun j hj => ?_, hP2, hR1⟩
-    · rw [List.append_assoc, getD_app_left (by omega)]; exact g0
-    · rw [List.append_assoc, getD_app_left (by omega)]; exact gL
-    · rw [List.append_assoc, getD_app_left (by omega)]; exact gL1
-    · rw [show t.length + 2 + P.length + j = t1.length + j by omega, List.append_assoc, getD_app_right,
-        getD_app_left (by omega), ← hP', getD_map_range' f3 hj]; exact hf3 j hj
-    · rw [show t.length + 2 + 2 * P.length + j = (t1 ++ P').length + j by simp; omega, getD_app_right, ← hR',
+    · rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact g0
+    · rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact gL
+    · rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact gL1
+    · rw [show t.length + 2 + P.length + j = t1.length + j by omega, List.append_assoc, BufL.getD_app_right _ _ _,
+        BufL.getD_app_left _ _ _ (by omega), ← hP', getD_map_range' f3 hj]; exact hf3 j hj
+    · rw [show t.length + 2 + 2 * P.length + j = (t1 ++ P').length + j by simp; omega, BufL.getD_app_right _ _ _, ← hR',
         getD_map_range' v3 hj]; exact hv3 j hj
 
 end OwnP
@@ -215,11 +209,8 @@ theorem rt_of' {x t : Buf} {ps rs : List (List Nat)} {K : List Nat} {npw : Nat} 
 
 theorem u_toNat_self (y : UInt64) : u y.toNat = y := UInt64.ofNat_toNat
 
-@[simp] theorem bset_len (y : Buf) (k w : UInt64) : (bset y k w).length = y.length := by simp [bset]
-
-theorem bget_bset (y : Buf) (k k' w : UInt64) :
-    bget (bset y k w) k' = if k.toNat = k'.toNat ∧ k.toNat < y.length then w else bget y k' := by
-  simp only [bget, bset]; rw [getD_set]
+-- was the `@[simp]` copy `OwnP.bset_len`: the ownership proofs below simplify with it
+attribute [simp] BufL.length_bset
 
 /- The kernel re-checks a `dsimp` step by unfolding both sides, which runs the fuel of these functions (deep recursion;
 checked on Lean 4.34.1, not re-checked on 4.35.0-rc3). `fuel_hide` replaces them by bound variables; `fuel_show` puts them back. -/
@@ -301,11 +292,11 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   rw [hB1u] at h42
   have hA1l : A1.length = a.length := by rw [← hA1]; simp [bset]
   have la : 12 < a.length := by omega
-  have gA1 : bget A1 1 = 0 := by rw [← hA1]; simp [bget_bset, la, h1]
-  have gA2 : bget A1 2 = u d.npw := by rw [← hA1]; simp [bget_bset, la]; omega
-  have gA6 : bget A1 6 = u d.nslots := by rw [← hA1]; simp [bget_bset, la]; omega
-  have gA12 : bget A1 12 = u (i + 6) := by rw [← hA1, ← u_add]; simp [bget_bset, la]; rfl
-  have gA13 : bget A1 13 = u ps.length := by rw [← hA1]; simp [bget_bset, h13]
+  have gA1 : bget A1 1 = 0 := by rw [← hA1]; simp [BufL.bget_bset, la, h1]
+  have gA2 : bget A1 2 = u d.npw := by rw [← hA1]; simp [BufL.bget_bset, la]; omega
+  have gA6 : bget A1 6 = u d.nslots := by rw [← hA1]; simp [BufL.bget_bset, la]; omega
+  have gA12 : bget A1 12 = u (i + 6) := by rw [← hA1, ← u_add]; simp [BufL.bget_bset, la]; rfl
+  have gA13 : bget A1 13 = u ps.length := by rw [← hA1]; simp [BufL.bget_bset, h13]
   let W : WCx := ⟨x, T1, ps, rs, K, d.npw, none⟩
   have hPre : Pre W A1 B1 c (i + 6) := by
     refine ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hc, ?_, by simp [W, hKl]; omega, by simp [W, hKl]; omega,
@@ -335,7 +326,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
     rw [show i + 6 + d.body.ser.length = i + (6 + d.body.ser.length) by omega, xw hx (by simp [DefA.ser]; omega) (by omega)]
     simp only [DefA.ser, List.append_assoc]
     rw [show 6 + d.body.ser.length = [(20 : UInt64), d.id.toUInt64, d.npw.toUInt64, d.nslots.toUInt64, d.kind.toUInt64,
-      d.nres.toUInt64].length + (d.body.ser.length + 0) from rfl, getD_app_right, getD_app_right]; rfl
+      d.nres.toUInt64].length + (d.body.ser.length + 0) from rfl, BufL.getD_app_right _ _ _, BufL.getD_app_right _ _ _]; rfl
   rw [p3, hj, ite_eq_left (by decide), p7, u_beq (by omega) wr] at hO
   have hr : ks.length = d.nres := by
     rcases Nat.lt_or_ge 0 1 with _ | _
@@ -362,11 +353,11 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   rw [hPl, hr, hT1u] at h2
   dsimp only
   refine ⟨by simp; omega, by simp; omega, ?_, ?_, ?_, by simp; omega, pf, pv, hx40, h2⟩
-  · rw [bget_bset, ite_eq_right (by simp), bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
+  · rw [BufL.bget_bset, ite_eq_right (by simp), BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
     show u (i + 6 + d.body.ser.length) + u 1 = _
     rw [u_add, show i + 6 + d.body.ser.length + 1 = i + d.ser.length by simp [DefA.ser]; omega]
-  · rw [bget_bset, ite_eq_right (by simp), bget_bset, ite_eq_right (by simp)]; exact p4
-  · rw [bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
+  · rw [BufL.bget_bset, ite_eq_right (by simp), BufL.bget_bset, ite_eq_right (by simp)]; exact p4
+  · rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
     show u ps.length + u 1 = _
     rw [u_add]; simp only [List.length_append, List.length_singleton]
 

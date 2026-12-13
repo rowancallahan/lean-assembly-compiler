@@ -6,7 +6,7 @@
 (5) names and tables: `NameSeq`, `v85_name` (spelling compare), `Same`, `TabRep`, `v7_lookup` (binding lookup), `DefTabRep`.
 `ParserSound` is proved as `parserSound` in ParInvRun.lean, through `RepAPI` and `parserSound_of` (ParInvTop.lean). -/
 import Nano.Parser.Par1
-import Nano.Codegen.BufL
+import Nano.Base.BufLemmas
 import Nano.Parser.ParSpec
 namespace ParInv
 open C BufL

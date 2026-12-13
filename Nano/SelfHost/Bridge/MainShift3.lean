@@ -71,11 +71,6 @@ theorem wdL_hb (K : SC) (h : Nat) : ∀ cs : List ParSpec.Nd, wdL { K with hb :=
   | c :: cs => by simp only [wdL]; rw [wd_hb K h c, wdL_hb K h cs]
 end
 
-theorem kinds_cases' {ps rs : List Kd} {p : Nat} (h : primK p ps = some rs) :
-    (p = 1 ∧ ps = []) ∨ (p = 2 ∧ ps = [.w]) ∨ (p = 3 ∧ ps = []) ∨ (p = 4 ∧ ps = [.b, .w]) ∨ (p = 5 ∧ ps = []) ∨
-    (p = 6 ∧ ps = [.b]) ∨ (p = 7 ∧ ps = [.b, .w]) ∨ (p = 8 ∧ ps = [.b, .w, .w]) ∨ (p = 9 ∧ ps = [.b, .w]) := by
-  unfold primK at h; split at h <;> simp_all
-
 /-- a value-mode expression's kinded tail semantics is its value semantics, exiting -/
 theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S = none →
     ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H
@@ -160,7 +155,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
   | _, _, _, _, .prim tl hpk hnil => by
     simp only [svF]
     refine relF_sim ?_
-    rcases kinds_cases' hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact leafF_sim (fun _ _ _ => rfl)
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF1]

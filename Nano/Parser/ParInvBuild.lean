@@ -7,11 +7,6 @@ import Nano.Parser.ParInvCall
 namespace ParInv
 open C BufL ParSpec ParRun
 
-def _root_.ParRun.Frame.isFlat : Frame → Bool
-  | .flat _ => true
-  | .flatL _ => true
-  | _ => false
-
 theorem v5_guards (h : Buf) (c a b w t n : UInt64) (hl : 0 < h.length) (hs : bget (v5 h c a b w t n) 0 ≠ 0) :
     bget h 9 < d13 ∧ n < bget h 8 + 1 ∧ bget h 8 - n < d4 := by
   unfold v5 at hs
@@ -86,7 +81,7 @@ theorem rep_v5g {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (h
   have h8 := rA.nVals; have h9 := rA.nArena; have hv4 := rA.valsLe
   have g1' := UInt64.lt_iff_toNat_lt.mp g1
   have g2' := UInt64.lt_iff_toNat_lt.mp g2
-  rw [tn_add _ _ (by simp; omega), en] at g2'
+  rw [U64.toNat_add _ _ (by simp; omega), en] at g2'
   simp only [show d13.toNat = 16384 from rfl] at g1'
   have hle : n ≤ st.vals.length := by simp at g2'; omega
   have g3' := UInt64.lt_iff_toNat_lt.mp g3
@@ -140,8 +135,8 @@ theorem opCell {h : Buf} {n : Nat} (h8 : (bget h 8).toNat = n) (hn : n ≤ 4096)
     bget h (d3 + bget h 8 - (k + 1).toUInt64) = opAt h (n - 1 - k) := by
   simp only [opAt]; congr 1
   apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [tn_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega)),
-    tn_add _ _ (by simp [d3v]; omega), d3k _ (by omega)]
+  rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [U64.toNat_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega)),
+    U64.toNat_add _ _ (by simp [d3v]; omega), d3k _ (by omega)]
   simp [d3v]; omega
 
 /-- the fields of a represented node -/
@@ -172,7 +167,7 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
       obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
       have g2' := UInt64.lt_iff_toNat_lt.mp g2
       have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
-      rw [tn_add _ _ (by simp; omega)] at g2'
+      rw [U64.toNat_add _ _ (by simp; omega)] at g2'
       simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
       obtain ⟨y, x, rest, ev2⟩ : ∃ y x rest, st.vals = y :: x :: rest := by
         match hv : st.vals with
@@ -226,7 +221,7 @@ theorem rep_set3 {h ts : Buf} {st : St} {fs : List Frame} {q : UInt64} {toks' : 
     (hq : TokAt h q toks') : Rep (bset h 3 q) ts { st with toks := toks' } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have u3 : (3 : UInt64).toNat = 3 := rfl
-  have c : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset h 3 q) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u3]; omega)
+  have c : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset h 3 q) i = bget h i := fun i hi => bget_bset_other _ _ _ _ (by rw [u3]; omega)
   have et : TokAgree h (bset h 3 q) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
   refine rep_tok r (fun i _ h3 _ => c i h3) (drop_bset0 _ _ _ (by decide))
     (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u3]; omega)]; exact tokAt_frame et hn hq) ?_ rfl
@@ -371,7 +366,7 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
             have R5 : Rep (v1 (v1 (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) 5 op.toUInt64 0) 1 (pr.toUInt64 + 1) 2) ts
                 { st with toks := rest } (.expr (pr + 1) 2 :: .mkBin op :: .binLoop m :: fs) :=
               rep_push (.expr (pr + 1) 2) (pr.toUInt64 + 1) 2 R4 (by simp [inDefF, Frame.isDefs])
-                (by simp only [FrameArgs]; refine ⟨?_, rfl⟩; rw [tn_add _ _ (by simp; omega)]; simp; omega) hs
+                (by simp only [FrameArgs]; refine ⟨?_, rfl⟩; rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega) hs
             refine ⟨[.expr (pr + 1) 2, .mkBin op, .binLoop m], _, ?_, R5⟩
             simp [stepF, et, oi, p0, evs, hp, tsh']
 

@@ -121,11 +121,11 @@ theorem o9_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (hT
     congr 1; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show (stD W.K W.npw).length ≤ o by omega)]
 
 theorem err_set1 {s : Buf} (h : 2 ≤ s.length) : bget (bset s 1 1) 1 = 1 := by
-  simp only [bget, bset]; rw [show (1 : UInt64).toNat = 1 from rfl, getD_set]; simp; omega
+  simp only [bget, bset]; rw [show (1 : UInt64).toNat = 1 from rfl, BufL.getD_set]; simp; omega
 
 theorem err_o5 {s : Buf} (h : 6 ≤ s.length) : bget (o5 s) 1 = 1 := by
   unfold o5; simp only [bget, bset]
-  rw [show (1 : UInt64).toNat = 1 from rfl, show (5 : UInt64).toNat = 5 from rfl, getD_set, getD_set]; simp; omega
+  rw [show (1 : UInt64).toNat = 1 from rfl, show (5 : UInt64).toNat = 5 from rfl, BufL.getD_set, BufL.getD_set]; simp; omega
 
 theorem o12_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (hB : Bnd W A) {e d : Nat}
     (he : e < 2 ^ 30) (hd : d < 2 ^ 30) : o12 s f (u e) (u d) = u (if ok1 A.F e d then 1 else 0) := by
@@ -240,7 +240,7 @@ theorem rv_set {v : Buf} {A : AS} (hV : RV v A) {q : Nat} (hq : q < A.es.length)
   rw [bset_u v (by omega)]
   refine ⟨by simp; omega, by simp; omega, fun j hj => ?_⟩
   simp only [List.length_set] at hj
-  rw [getD_set]
+  rw [BufL.getD_set]
   by_cases hjq : q = j
   · subst hjq; simp only [show q < v.length by omega, and_self, ite_true, List.getD_eq_getElem?_getD]
     rw [List.getElem?_set_self hq]; rfl
@@ -252,12 +252,12 @@ theorem rf_dead {W : WCx} {f : Buf} {A : AS} (hF : RF W f A) (hns : W.ns < 2 ^ 2
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hF
   rw [bset_u f (by omega)]
   refine ⟨by simp [h1], h2, by simp; exact h3, by simp; exact h4, fun q hq => ?_, fun q hq => ?_, fun j hj q hq => ?_⟩
-  · rw [getD_set, ite_eq_right (by omega)]; exact h5 q hq
-  · rw [getD_set]
+  · rw [BufL.getD_set, ite_eq_right (by omega)]; exact h5 q hq
+  · rw [BufL.getD_set]
     by_cases hqx : x = q
     · subst hqx; simp [show W.ns + x < f.length by omega, List.getD_eq_getElem?_getD, show x < A.F.length by omega, b2n]
     · rw [ite_eq_right (by omega), h6 q hq]; simp [List.getD_eq_getElem?_getD, hqx]
-  · rw [getD_set, ite_eq_right (by omega)]; exact h7 j hj q hq
+  · rw [BufL.getD_set, ite_eq_right (by omega)]; exact h7 j hj q hq
 
 theorem set_drop (l : List Nat) (q w : Nat) : (l.set q w).drop (q + 1) = l.drop (q + 1) := by
   apply List.ext_getElem?; intro j; simp [List.getElem?_set]; omega
@@ -721,10 +721,8 @@ theorem o6_ok {W : WCx} {s v : Buf} {A : AS} (hS : RS W s A) (hV : RV v A) (hB :
       ite_false]
     exact err_o5 (by have := hS.1; omega)
 
-theorem len_bset (s : Buf) (i v : UInt64) : (bset s i v).length = s.length := by simp [bset]
-
 theorem err_bset {s : Buf} {i v : UInt64} (hi : i ≠ 1) (h : bget s 1 = 1) : bget (bset s i v) 1 = 1 := by
-  simp only [bget, bset] at h ⊢; rw [getD_set]
+  simp only [bget, bset] at h ⊢; rw [BufL.getD_set]
   have : i.toNat ≠ 1 := fun e => hi (UInt64.toNat_inj.mp (by rw [e]; rfl))
   rw [ite_eq_right (fun hc => this hc.1)]; exact h
 
@@ -732,11 +730,11 @@ theorem err_bset {s : Buf} {i v : UInt64} (hi : i ≠ 1) (h : bget s 1 = 1) : bg
 theorem o6_err {s v : Buf} {e : UInt64} (hl : 6 ≤ s.length) (h : bget s 1 = 1) :
     bget (o6 s v e).1 1 = 1 ∧ 6 ≤ (o6 s v e).1.length := by
   unfold o6; dsimp only; split
-  · exact ⟨err_bset (by decide) h, by simp [len_bset]; omega⟩
-  · exact ⟨err_o5 hl, by simp [o5, len_bset]; omega⟩
+  · exact ⟨err_bset (by decide) h, by simp [BufL.length_bset]; omega⟩
+  · exact ⟨err_o5 hl, by simp [o5, BufL.length_bset]; omega⟩
 
 theorem o6_len {s v : Buf} {e : UInt64} : (o6 s v e).1.length = s.length := by
-  unfold o6; dsimp only; split <;> simp [o5, len_bset]
+  unfold o6; dsimp only; split <;> simp [o5, BufL.length_bset]
 
 theorem o27_err (f : Buf) (x w : UInt64) : ∀ (n : Nat) (s v : Buf) (j : UInt64), 6 ≤ s.length → bget s 1 = 1 →
     bget (o27 n s f v x j w).1 1 = 1 := by
@@ -964,7 +962,7 @@ theorem o22_swap : ∀ (m : Nat) (f : Buf) (a b j n : Nat), a + n ≤ b → b + 
       generalize hf1 : (f.set (a + j) (f.getD (b + j) 0)).set (b + j) (f.getD (a + j) 0) = f1
       have g1 : f1.length = f.length := by rw [← hf1]; simp
       have g2 : ∀ k, f1.getD k 0 = if k = b + j then f.getD (a + j) 0 else if k = a + j then f.getD (b + j) 0 else f.getD k 0 := by
-        intro k; rw [← hf1, getD_set, getD_set]
+        intro k; rw [← hf1, BufL.getD_set, BufL.getD_set]
         by_cases h1 : k = b + j
         · rw [ite_eq_left ⟨h1.symm, by simp; omega⟩, ite_eq_left h1]
         · rw [ite_eq_right (fun h => h1 h.1.symm), ite_eq_right h1]
@@ -997,7 +995,7 @@ theorem o22_or : ∀ (m : Nat) (f : Buf) (a b j n : Nat), a + n ≤ b → b + n 
       have := ih (f.set (a + j) (f.getD (a + j) 0 ||| f.getD (b + j) 0)) a b (j + 1) n hab (by simp; omega)
         (by simp; omega) (by omega) (by omega) hn
       refine ⟨by rw [this.1]; simp, fun k => ?_⟩
-      rw [this.2]; simp only [getD_set]
+      rw [this.2]; simp only [BufL.getD_set]
       repeat' split
       all_goals first | rfl | omega | (congr 1 <;> omega) | (congr 2 <;> omega) | (simp_all; omega)
     · simp only [u_lt' (show j < 2 ^ 64 by omega) (show n < 2 ^ 64 by omega), hj, ite_false]
@@ -1148,7 +1146,7 @@ theorem o25_spec : ∀ (m : Nat) (v : Buf) (a b j w : Nat), a + w ≤ b → b + 
       · simp only [hxy, ite_true]
         rw [bset_u v (by omega)]
         refine key _ (by simp) (fun k => ?_)
-        rw [getD_set]
+        rw [BufL.getD_set]
         by_cases hk : k = a + j
         · subst hk; simp only [show a + j < v.length by omega, and_self, ite_true, mx, hxy]
         · simp [Ne.symm hk, hk]

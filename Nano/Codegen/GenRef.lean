@@ -75,19 +75,13 @@ def Stk (k : Buf) (L : List Item) : Prop :=
 
 def Fx (f : Buf) (F : List UInt64) : Prop := F.length ≤ f.length ∧ ∀ j < F.length, f.getD j 0 = F.getD j 0
 
-theorem getD_set (l : Buf) (i j : Nat) (v : UInt64) : (l.set i v).getD j 0 = if i = j ∧ i < l.length then v else l.getD j 0 := by
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_set]
-  by_cases h : i = j
-  · subst h; by_cases h2 : i < l.length <;> simp [h2]
-  · simp [h]
-
 theorem g17_get (k : Buf) (j : UInt64) (v : UInt64) (hj : j.toNat ≤ k.length) (hk : k.length < 2 ^ 64) (i : Nat) :
     (g17 k j v).getD i 0 = if i = j.toNat then v else k.getD i 0 := by
   unfold g17
   by_cases h : j < bsize k
   · have h' : j.toNat < k.length := by
       have := UInt64.lt_iff_toNat_lt.mp h; simp [bsize] at this; omega
-    simp only [h, ite_true, bset, getD_set]
+    simp only [h, ite_true, bset, BufL.getD_set]
     by_cases hi : i = j.toNat
     · simp [hi, h']
     · simp [hi, Ne.symm hi]
@@ -151,8 +145,6 @@ theorem pi_g32 (p u : UInt64) : PI (fun o => g32 o p u) := by
   by_cases h8 : p = 8; · subst h8; simp [em, g32, bpush]
   simp [em, g32, g30, bpush, bsize, h1, h2, h3, h5, h6, h7, h8]
 
-theorem u_toNat (n : Nat) (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega
-
 theorem u3 (n j : Nat) (h : 3 * n + j < 2 ^ 64) : (n.toUInt64 * 3 + j.toUInt64).toNat = 3 * n + j := by
   simp [Nat.toUInt64, UInt64.toNat_add, UInt64.toNat_mul]; omega
 
@@ -209,7 +201,7 @@ theorem stk_set {k : Buf} {L : List Item} (hs : Stk k L) (j : Nat) (e : Item) (h
     Stk (k.set (3 * j + 1) v) (L.set j (e.1, v, e.2.2)) := by
   have hjl := (List.getElem?_eq_some_iff.mp hj).1
   refine ⟨by simp; exact hs.1, fun i e' hi => ?_⟩
-  simp only [getD_set]
+  simp only [BufL.getD_set]
   rw [List.getElem?_set] at hi
   by_cases hij : j = i
   · subst hij
@@ -459,10 +451,10 @@ theorem live_of {K s L F} (hI : Inv K s L F) (hL : L ≠ []) : live s := by
     intro h
     have h2 := UInt64.lt_iff_toNat_lt.mp h
     simp only [bsize] at h2
-    rw [u_toNat _ (by omega)] at h2; simp at h2; omega
+    rw [U64.toU_toNat _ (by omega)] at h2; simp at h2; omega
   rw [hI.r6]; intro h
   have h1 := congrArg UInt64.toNat h
-  rw [u_toNat L.length (by have := hI.Ll; omega)] at h1
+  rw [U64.toU_toNat L.length (by have := hI.Ll; omega)] at h1
   exact hL (List.length_eq_zero_iff.mp h1)
 
 theorem rget (r : Buf) (hr : r.length = 10) (j i : UInt64) (v : UInt64) (hj : j.toNat < 10) :
@@ -508,7 +500,7 @@ theorem r06 (r : Buf) (hr : r.length = 10) (a b : UInt64) :
   · rw [rget _ l1 0 j b (by decide), ite_eq_right (Ne.symm h0), rget _ hr 6 j a (by decide), ite_eq_right (Ne.symm h6)]
 
 theorem tg_u (X : Buf) (i : Nat) (hi : i < 2 ^ 64) : bget X i.toUInt64 = tg X i := by
-  simp [bget, tg, u_toNat i hi]
+  simp [bget, tg, U64.toU_toNat i hi]
 
 theorem tg_u1 (X : Buf) (i j : Nat) (hi : i + j < 2 ^ 64) : bget X (i.toUInt64 + j.toUInt64) = tg X (i + j) := by
   rw [← tg_u X (i + j) hi]; congr 1; simp [Nat.toUInt64, UInt64.ofNat_add]
@@ -1213,7 +1205,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
     have hp := stk_pop hI3'.stk
     have := stk_set hp (L.length + 2) (4, 0, 0) (by simp) (bsize s3.o + 4)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 0, 0), (4, 0, 0), (1, 0, 0)]).set (L.length + 2) ((4 : UInt64), bsize s3.o + 4, (0 : UInt64)) =
         L ++ [(5, 0, 0), (1, 0, 0), (4, bsize s3.o + 4, 0), (1, 0, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -1260,7 +1252,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
       rw [bpush, hA]; simp [ifHd]; omega
     unfold JOk; rw [← hpj, ← ulen _ _ hl5]; simpa using hg1
   have hP : (bsize s3.o + 4).toNat = (s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))).length := by
-    rw [hpj, u_toNat _ (by omega)]; simp [ifHd]; omega
+    rw [hpj, U64.toU_toNat _ (by omega)]; simp [ifHd]; omega
   have ho6 : bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))) =
       (s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: (ct ++ [0]) := by
@@ -1276,7 +1268,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
     have hp := stk_pop hI5'.stk
     have := stk_set hp L.length (5, 0, 0) (by simp) (bsize s5.o)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 0, 0)]).set L.length ((5 : UInt64), bsize s5.o, (0 : UInt64)) =
         L ++ [(5, bsize s5.o, 0), (1, 0, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -1313,7 +1305,7 @@ theorem v_if {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j,
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct).length := by
     have hl : s5.o.length < 2 ^ 24 := hI5.ol
     have : s5.o.length = s.o.length + ca.length + cb.length + 5 + ct.length := by rw [hA]; simp [ifHd]; omega
-    rw [u_toNat _ (by omega)]; simp [ifHd]; omega
+    rw [U64.toU_toNat _ (by omega)]; simp [ifHd]; omega
   have ho8 : bset s7.o (bsize s5.o) (g13 0 (bsize s5.o) (bsize s7.o)) = s.o ++ (ca ++ cb ++ ifHd (tg K.X (i + 1)) ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
       [jw 0 (s.o.length + ca.length + cb.length + 5 + ct.length)
@@ -1451,7 +1443,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
     have hp := stk_pop hI3'.stk
     have := stk_set hp (L.length + 2) (4, 0, 0) (by simp) (bsize s3.o + 4)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 0, 0), (4, 0, 0), (1, 0, 0)]).set (L.length + 2) ((4 : UInt64), bsize s3.o + 4, (0 : UInt64)) =
         L ++ [(5, 0, 0), (1, 0, 0), (4, bsize s3.o + 4, 0), (1, 0, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -1498,7 +1490,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
       rw [bpush, hA]; simp [ifHdS]; omega
     unfold JOk; rw [← hpj, ← ulen _ _ hl5]; simpa using hg1
   have hP : (bsize s3.o + 4).toNat = (s.o ++ ca ++ cb ++ ifHdS).length := by
-    rw [hpj, u_toNat _ (by omega)]; simp [ifHdS]; omega
+    rw [hpj, U64.toU_toNat _ (by omega)]; simp [ifHdS]; omega
   have ho6 : bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))) =
       (s.o ++ ca ++ cb ++ ifHdS) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: (ct ++ [0]) := by
@@ -1514,7 +1506,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
     have hp := stk_pop hI5'.stk
     have := stk_set hp L.length (5, 0, 0) (by simp) (bsize s5.o)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 0, 0)]).set L.length ((5 : UInt64), bsize s5.o, (0 : UInt64)) =
         L ++ [(5, bsize s5.o, 0), (1, 0, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -1551,7 +1543,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct).length := by
     have hl : s5.o.length < 2 ^ 24 := hI5.ol
     have : s5.o.length = s.o.length + ca.length + cb.length + 5 + ct.length := by rw [hA]; simp [ifHdS]; omega
-    rw [u_toNat _ (by omega)]; simp [ifHdS]; omega
+    rw [U64.toU_toNat _ (by omega)]; simp [ifHdS]; omega
   have ho8 : bset s7.o (bsize s5.o) (g13 0 (bsize s5.o) (bsize s7.o)) = s.o ++ (ca ++ cb ++ ifHdS ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
       [jw 0 (s.o.length + ca.length + cb.length + 5 + ct.length)
@@ -2029,7 +2021,7 @@ theorem g37_t10 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 10) :
 
 theorem fx_push (f : Buf) (F : List UInt64) (v : UInt64) (hF : Fx f F) (hl : F.length ≤ 65535) (hf : f.length ≤ 65536) :
     Fx (g17 f F.length.toUInt64 v) (F ++ [v]) ∧ (g17 f F.length.toUInt64 v).length ≤ 65536 := by
-  have hu : F.length.toUInt64.toNat = F.length := u_toNat _ (by omega)
+  have hu : F.length.toUInt64.toNat = F.length := U64.toU_toNat _ (by omega)
   have hle : F.length.toUInt64.toNat ≤ f.length := by rw [hu]; exact hF.1
   refine ⟨⟨?_, fun j hj => ?_⟩, ?_⟩
   · rw [g17_len _ _ _ hle (by omega), hu]; simp; omega
@@ -2123,7 +2115,7 @@ theorem t_val {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i ≤ K.X.length + 3) (h
   rw [ite_eq_right hbigF]
   have hF' : F.length ≤ 65535 := by
     have : ¬ (65535 : UInt64).toNat < F.length.toUInt64.toNat := fun h => hbigF (UInt64.lt_iff_toNat_lt.mpr h)
-    rw [u_toNat _ (by omega)] at this; simp at this; omega
+    rw [U64.toU_toNat _ (by omega)] at this; simp at this; omega
   by_cases hbig : 2 ^ 24 ≤ (bpush s2.o 0).length
   · exact Reach.toobig ⟨hbig, by have := hI2.ol; simp [bpush]; omega⟩
   obtain ⟨fx3, fl3⟩ := fx_push s2.f F (bsize s2.o) hI2.fx hF' hI2.fl
@@ -2302,7 +2294,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
     have hp := stk_pop hI3'.stk
     have := stk_set hp (L.length + 2) (4, 0, 0) (by simp) (bsize s3.o + 4)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 1, 0), (4, 0, 0), (1, 1, 0)]).set (L.length + 2) ((4 : UInt64), bsize s3.o + 4, (0 : UInt64)) =
         L ++ [(5, 0, 0), (1, 1, 0), (4, bsize s3.o + 4, 0), (1, 1, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -2346,7 +2338,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
       rw [bpush, hA]; simp [ifHd]; omega
     unfold JOk; rw [← hpj, ← ulen _ _ hl5]; simpa using hg1
   have hP : (bsize s3.o + 4).toNat = (s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))).length := by
-    rw [hpj, u_toNat _ (by omega)]; simp [ifHd]; omega
+    rw [hpj, U64.toU_toNat _ (by omega)]; simp [ifHd]; omega
   have ho6 : bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))) =
       (s.o ++ ca ++ cb ++ ifHd (tg K.X (i + 1))) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: (ct ++ [0]) := by
@@ -2362,7 +2354,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
     have hp := stk_pop hI5'.stk
     have := stk_set hp L.length (5, 0, 0) (by simp) (bsize s5.o)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 1, 0)]).set L.length ((5 : UInt64), bsize s5.o, (0 : UInt64)) =
         L ++ [(5, bsize s5.o, 0), (1, 1, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -2401,7 +2393,7 @@ theorem t_if {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct).length := by
     have hl : s5.o.length < 2 ^ 24 := hI5.ol
     have : s5.o.length = s.o.length + ca.length + cb.length + 5 + ct.length := by rw [hA]; simp [ifHd]; omega
-    rw [u_toNat _ (by omega)]; simp [ifHd]; omega
+    rw [U64.toU_toNat _ (by omega)]; simp [ifHd]; omega
   have ho8 : bset s7.o (bsize s5.o) (g13 0 (bsize s5.o) (bsize s7.o)) = s.o ++ (ca ++ cb ++ ifHd (tg K.X (i + 1)) ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
       [jw 0 (s.o.length + ca.length + cb.length + 5 + ct.length)
@@ -2536,7 +2528,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length)
     have hp := stk_pop hI3'.stk
     have := stk_set hp (L.length + 2) (4, 0, 0) (by simp) (bsize s3.o + 4)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 1, 0), (4, 0, 0), (1, 1, 0)]).set (L.length + 2) ((4 : UInt64), bsize s3.o + 4, (0 : UInt64)) =
         L ++ [(5, 0, 0), (1, 1, 0), (4, bsize s3.o + 4, 0), (1, 1, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -2580,7 +2572,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length)
       rw [bpush, hA]; simp [ifHdS]; omega
     unfold JOk; rw [← hpj, ← ulen _ _ hl5]; simpa using hg1
   have hP : (bsize s3.o + 4).toNat = (s.o ++ ca ++ cb ++ ifHdS).length := by
-    rw [hpj, u_toNat _ (by omega)]; simp [ifHdS]; omega
+    rw [hpj, U64.toU_toNat _ (by omega)]; simp [ifHdS]; omega
   have ho6 : bset (bpush s5.o 0) (bsize s3.o + 4) (g13 0 (bsize s3.o + 4) (bsize (bpush s5.o 0))) =
       (s.o ++ ca ++ cb ++ ifHdS) ++
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: (ct ++ [0]) := by
@@ -2596,7 +2588,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length)
     have hp := stk_pop hI5'.stk
     have := stk_set hp L.length (5, 0, 0) (by simp) (bsize s5.o)
     simp only [bset]
-    rw [u_toNat _ (by omega)]
+    rw [U64.toU_toNat _ (by omega)]
     have e : (L ++ [(5, 0, 0), (1, 1, 0)]).set L.length ((5 : UInt64), bsize s5.o, (0 : UInt64)) =
         L ++ [(5, bsize s5.o, 0), (1, 1, 0)] := by
       rw [List.set_append_right _ _ (by omega)]; simp
@@ -2635,7 +2627,7 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length)
         jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1) :: ct).length := by
     have hl : s5.o.length < 2 ^ 24 := hI5.ol
     have : s5.o.length = s.o.length + ca.length + cb.length + 5 + ct.length := by rw [hA]; simp [ifHdS]; omega
-    rw [u_toNat _ (by omega)]; simp [ifHdS]; omega
+    rw [U64.toU_toNat _ (by omega)]; simp [ifHdS]; omega
   have ho8 : bset s7.o (bsize s5.o) (g13 0 (bsize s5.o) (bsize s7.o)) = s.o ++ (ca ++ cb ++ ifHdS ++
       [jw 0 (s.o.length + ca.length + cb.length + 4) (s.o.length + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
       [jw 0 (s.o.length + ca.length + cb.length + 5 + ct.length)
@@ -2846,7 +2838,7 @@ theorem v_loop {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (ht : tg K
   have hLl := hI.Ll; simp at hLl
   by_cases hL : L.length ≠ 1
   · have : ¬ (L.length.toUInt64 == 1) = true := by
-      simp; intro h; have := congrArg UInt64.toNat h; rw [u_toNat _ (by omega)] at this; exact hL this
+      simp; intro h; have := congrArg UInt64.toNat h; rw [U64.toU_toNat _ (by omega)] at this; exact hL this
     rw [ite_eq_right this]; exact Reach.error (g16_err _ hl6)
   have hL1 : L.length = 1 := Classical.not_not.mp hL
   rw [ite_eq_left (by rw [hL1]; rfl)]
@@ -2888,7 +2880,7 @@ theorem v_loop {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (ht : tg K
   have hol := hI.ol
   have hP : (bsize s.o + 2).toNat = (s.o ++ lpHd K.p).length := by
     rw [bsize_u, show s.o.length.toUInt64 + 2 = (s.o.length + 2).toUInt64 by simp [Nat.toUInt64, UInt64.ofNat_add],
-      u_toNat _ (by omega)]; simp [lpHd]
+      U64.toU_toNat _ (by omega)]; simp [lpHd]
   have hl2 : s2.o.length = s.o.length + 3 + cz.length := by rw [ho2]; simp [lpHd]; omega
   have ho3 : bpush (bpush (bset s2.o (bsize s.o + 2) (g13 0 (bsize s.o + 2) (bsize s2.o))) (g10 5 5 g_901)) (g12 5 8 (g24 K.p 0)) =
       s.o ++ (lpHd K.p ++ [jw 0 (s.o.length + 2) (s.o.length + 3 + cz.length)] ++ cz ++ lpDec K.p) := by
@@ -2948,9 +2940,9 @@ theorem g36_bad (x r o k : Buf) (hc : nt (bget x (bget r 0)) ≠ 1 ∧ nt (bget 
 theorem nt_val (t : UInt64) (v : Nat) (hv : 1 ≤ v ∧ v ≤ 9) (h : nt t = v.toUInt64) :
     t = (if v < 7 then v else v + 1).toUInt64 := by
   have e := nt_toNat t
-  rw [h, u_toNat _ (by omega)] at e
+  rw [h, U64.toU_toNat _ (by omega)] at e
   apply UInt64.toNat.inj
-  rw [u_toNat _ (by split <;> omega)]
+  rw [U64.toU_toNat _ (by split <;> omega)]
   split at e <;> (try split at e) <;> (try split at e) <;> split <;> omega
 
 /-- a value visit of an invalid tag (0, 7, CONTINUE, ≥ 12) is an error -/
@@ -3077,7 +3069,7 @@ theorem g39_big (s : GS) (h : big s) : ∀ n, (G n s).2 = s.o
   | 0 => by unfold G; rw [g39]
   | n + 1 => by
     have hz : 16777215 < bsize s.o := by
-      rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by have := h.2; omega)]; simp; have := h.1; omega
+      rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by have := h.2; omega)]; simp; have := h.1; omega
     unfold G; rw [g39]
     have hs : g55 s.x s.r s.o = 1 := by
       unfold g55
@@ -3119,7 +3111,7 @@ theorem reach_run {s : GS} {P : GS → Prop} (h : Reach s P) (N : Nat) (hok : bg
     have := g39_big _ hb (N - m)
     rw [e, this] at hsz
     apply hsz
-    rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by have := hb.2; omega)]; simp; have := hb.1; omega
+    rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by have := hb.2; omega)]; simp; have := hb.1; omega
 
 
 /-! ## the def level: header (g38), body, ENDDEF (exit fixups g28, epilogue g29) -/
@@ -3156,7 +3148,7 @@ theorem g28_ok (n : Nat) : ∀ (F : List UInt64) (f r o : Buf), F.length ≤ n �
       simp [Nat.toUInt64]; intro h2; have := congrArg UInt64.toNat h2; simp at this; omega
     have e1 : (F'.length + 1).toUInt64 - 1 = F'.length.toUInt64 := by simp [Nat.toUInt64]
     have hv : bget f F'.length.toUInt64 = e := by
-      simp only [bget]; rw [u_toNat _ (by omega), hF F'.length (by simp)]; simp
+      simp only [bget]; rw [U64.toU_toNat _ (by omega), hF F'.length (by simp)]; simp
     have hF' : ∀ j < F'.length, f.getD j 0 = F'.getD j 0 := fun j hj => by
       rw [hF j (by simp; omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hj]
     rw [show (F' ++ [e]).length.toUInt64 = (F'.length + 1).toUInt64 by simp]
@@ -3277,7 +3269,7 @@ theorem Run.bind {s : GS} {P Q : GS → Prop} (h : Run s P) (hq : ∀ s', P s' �
 theorem Run.error {s : GS} {P : GS → Prop} (h : err s) : Run s P := fun N h1 _ => absurd (g39_err s h N) h1
 
 theorem Run.toobig {s : GS} {P : GS → Prop} (h : big s) : Run s P := fun N _ h2 => by
-  exfalso; apply h2; rw [g39_big s h N, bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by have := h.2; omega)]
+  exfalso; apply h2; rw [g39_big s h N, bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by have := h.2; omega)]
   simp; have := h.1; omega
 
 /-- one g39 step that is not a `st` step (the def header, r[6] = 0) -/

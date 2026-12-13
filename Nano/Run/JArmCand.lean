@@ -8,15 +8,6 @@ open Proven.Top SimW CallProbe ArmEnc C
 theorem e60_eq (a b : UInt64) : e60 a b = eqb a b := rfl
 theorem e61_eq (a b : UInt64) : e61 a b = neb a b := rfl
 
-theorem tU_lt {p m : Nat} (hp : p < 2 ^ 64) (hm : m < 2 ^ 64) : (p.toUInt64 < m.toUInt64) ↔ p < m := by
-  rw [UInt64.lt_iff_toNat_lt, ArmRA.toU_toNat hp, ArmRA.toU_toNat hm]
-
-theorem tU_succ {q : Nat} (hq : q + 1 < 2 ^ 64) : q.toUInt64 + 1 = (q + 1).toUInt64 := by
-  apply ArmRA.u64
-  rw [UInt64.toNat_add, ArmRA.toU_toNat (by omega), ArmRA.toU_toNat hq]
-  show (q + 1) % 2 ^ 64 = q + 1
-  omega
-
 theorem kd_drop (l : List J) (q m : Nat) : kd (l.drop q) m = kd l (q + m) := by
   unfold kd; rw [List.getElem?_drop]
 theorem fA_drop (l : List J) (q m : Nat) : fA (l.drop q) m = fA l (q + m) := by
@@ -36,7 +27,7 @@ include B hJ hl
 theorem bget_c (p : Nat) (hp : p < 2 ^ 64) :
     bget (Cj.map encG) p.toUInt64 = ((Cj[p]?).map encG).getD 0 := by
   unfold bget
-  rw [ArmRA.toU_toNat hp, List.getD_eq_getElem?_getD, List.getElem?_map]
+  rw [U64.toU_toNat _ hp, List.getD_eq_getElem?_getD, List.getElem?_map]
 
 /-- the kind accessor -/
 theorem acc20 (p : Nat) (hp : p < 2 ^ 63) :
@@ -45,9 +36,9 @@ theorem acc20 (p : Nat) (hp : p < 2 ^ 63) :
   unfold e20 e0 kd
   rw [hb]
   by_cases h : p < Cj.length
-  · rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 h), bget_c B hJ hl p (by omega), List.getElem?_eq_getElem h]
+  · rw [ite_eq_left ((U64.toU_lt _ _ (by omega) (by omega)).2 h), bget_c B hJ hl p (by omega), List.getElem?_eq_getElem h]
     exact B.l2_kind _ (hJ _ (List.getElem_mem h))
-  · rw [ite_eq_right (fun h' => h ((tU_lt (by omega) (by omega)).1 h')), List.getElem?_eq_none (by omega)]
+  · rw [ite_eq_right (fun h' => h ((U64.toU_lt _ _ (by omega) (by omega)).1 h')), List.getElem?_eq_none (by omega)]
     rfl
 
 theorem acc21 (p : Nat) (hp : p < 2 ^ 63) : e21 (Cj.map encG) p.toUInt64 = fA Cj p := by
@@ -89,7 +80,7 @@ theorem acc24 (p : Nat) (hp : p < 2 ^ 63) : e24 (Cj.map encG) p.toUInt64 = fO Cj
 /-- **the translator's atom selection is the spec's**: `e35` at J pc `q` = `candC` of the rest of the program -/
 theorem e35_eq (q : Nat) (hq : q < 2 ^ 62) :
     e35 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 = candC (Cj.drop q) := by
-  have s1 := tU_succ (q := q) (by omega)
+  have s1 := U64.toU_succ q (by omega)
   have k0 := acc20 B hJ hl q (by omega)
   have k1 := acc20 B hJ hl (q + 1) (by omega)
   have a0 := acc21 B hJ hl q (by omega)

@@ -64,7 +64,7 @@ theorem ifHdM_enc (c : Nat) : ifHdM c = (ifHead4 (cmpJ c)).map encG := by
   cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [ifHead4, encG, brJ, CmpTab.Br.f3, i8, i0, i8']
 
 theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
-  rw [ifHd, toU_toNat _ (by omega), ifHdM_enc]
+  rw [ifHd, U64.toU_toNat _ (by omega), ifHdM_enc]
 
 /-- A2': the signed IF's head is `ifHead4 (cmpJ 3)` = pop2, `blt t0, t1, +2` -/
 theorem ifHdS_enc : ifHdS = (ifHead4 (cmpJ 3)).map encG := ifHdM_enc 3

@@ -44,8 +44,6 @@ open C BufL ParSpec ParRun
 
 abbrev Reach (toks : List Tok) (fs : List Frame) (st : St) : Prop := Star ([.defs], init toks) (fs, st)
 
-theorem isFlat_eq : Frame.isFlat = Frame.isFl := by funext f; cases f <;> rfl
-
 theorem reach_inDef {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (hR : Reach toks (f :: fs) st) (hf : f ≠ .defs) :
     inDefF fs = true := by
   have D := dinv_reach hR
@@ -56,8 +54,8 @@ theorem reach_inDef {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (h
   | _ => rfl
 
 theorem reach_noflat {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (hR : Reach toks (f :: fs) st)
-    (hf : f.isFl = false) : fs.all (fun f => !f.isFlat) = true := by
-  rw [isFlat_eq]; exact cinv_noflat (hR.cinv (cinv_init _)) hf
+    (hf : f.isFlat = false) : fs.all (fun f => !f.isFlat) = true := by
+  exact cinv_noflat (hR.cinv (cinv_init _)) hf
 
 
 theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k t ∈ toks → t < 2 ^ 64 := by
@@ -115,7 +113,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   have W := wf_star hR
   obtain ⟨g1, hg⟩ := wf_pre W
   have hD := reach_inDef hR hf
-  have hN := fun (e : f.isFl = false) => reach_noflat hR e
+  have hN := fun (e : f.isFlat = false) => reach_noflat hR e
   have hsv := W.inv.1
   have hSm := hR.small (small_init _)
   obtain ⟨sm1, sm2, sm3, sm4, -, sm6, -, -, sm9⟩ := hSm

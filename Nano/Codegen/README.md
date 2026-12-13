@@ -15,7 +15,7 @@ Where it sits: fed by the parser (the buffer `x` it serialized, `x.length < 2^31
 * `JArm.lean`, `JArmTop.lean`: code, the J → AArch64 translator `e64` and the native compiler `e71` built on Gen's
   words. Proved elsewhere: `e64_natEncJ` (`Nano/Run/JArmCore.lean`), `C_correct_nano` (`Nano/Main/NativeNano.lean`),
   and on DeepMind's ARM model `C_correct_native_release_armDM` (`Arm/apc/Blocks/ArmDMRelease.lean`).
-* `BufL.lean` — `Buf` (= `List UInt64`) read/write lemmas: `bget_bset`, `length_bset`.
+* `Buf` (= `List UInt64`) read/write lemmas (`bget_bset`, `length_bset`): moved to `Nano/Base/BufLemmas.lean` (namespace `BufL`).
 * `Fixup.lean` — `off_eq`: Gen's jump displacement `(b − a) <<< 2` is `4·(b − a)` (used in `Nano/Run/NdCG.lean`, `StartCode.lean`).
 * `GenRef.lean` — the main loop `g39` as a work-item machine, and the node relation. One work item = one `g37` call.
 * `GenTop.lean` — one def, the def loop, the start code, and the top functions `g42`/`g41`.

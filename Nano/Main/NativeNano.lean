@@ -30,15 +30,15 @@ theorem e72_all : ∀ (k : Nat) (w : Buf) (i : Nat), w.length < 2 ^ 64 → C.e72
     ∀ p, i ≤ p → p < w.length → (w.getD p 0).toNat < 2 ^ 32
   | 0, _, _, _, h, _, _, _ => absurd rfl h
   | k + 1, w, i, hw, h, p, hip, hp => by
-    have hi : i.toUInt64 < bsize w := by rw [GenRef.bsize_u]; exact (tU_lt (by omega) (by omega)).2 (by omega)
+    have hi : i.toUInt64 < bsize w := by rw [GenRef.bsize_u]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 (by omega)
     simp only [C.e72] at h
     rw [ite_eq_left hi] at h
     by_cases hb : 4294967295 < bget w i.toUInt64
     · rw [ite_eq_left hb] at h; exact absurd rfl h
-    · rw [ite_eq_right hb, tU_succ (by omega)] at h
+    · rw [ite_eq_right hb, U64.toU_succ _ (by omega)] at h
       rcases Nat.eq_or_lt_of_le hip with rfl | hlt
       · have : ¬ (4294967295 : UInt64).toNat < (bget w i.toUInt64).toNat := fun h' => hb (UInt64.lt_iff_toNat_lt.2 h')
-        have e : bget w i.toUInt64 = w.getD i 0 := by unfold bget; rw [ArmRA.toU_toNat (by omega)]
+        have e : bget w i.toUInt64 = w.getD i 0 := by unfold bget; rw [U64.toU_toNat _ (by omega)]
         rw [e] at this
         have h32 : (4294967295 : UInt64).toNat = 4294967295 := by decide
         omega
@@ -125,7 +125,7 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
   have hd2 : ¬ 262144 < g.length := fun h => d2 (by
     rw [GenRef.bsize_u]
     apply UInt64.lt_iff_toNat_lt.2
-    rw [ArmRA.toU_toNat gl]
+    rw [U64.toU_toNat _ gl]
     exact h)
   have hw32 : ∀ w ∈ g, w.toNat < 2 ^ 32 := by
     intro w hw

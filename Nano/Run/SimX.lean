@@ -78,15 +78,8 @@ theorem sim_bne16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [w0] at this
     rw [ite_eq_left hc, show ((pc : Int) + 4).toNat = pc + 4 by omega]; exact ⟨t', hN.ret, this⟩
 
-theorem _root_.CallProbe.sbm_other' (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) :
-    CallProbe.sbm m a v c = m c := by unfold CallProbe.sbm; rw [ite_eq_right h]
-
-theorem g255' (j : Nat) : (255#64).getLsbD j = decide (j < 8) := by
-  rw [BitVec.getLsbD_ofNat, show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.testBit_two_pow_sub_one]
-  by_cases h : j < 8 <;> simp [h] <;> omega
-
 theorem g255e (i : Nat) (h : i < 64) : (255#64)[i] = decide (i < 8) := by
-  rw [← BitVec.getLsbD_eq_getElem]; exact g255' i
+  rw [← BitVec.getLsbD_eq_getElem]; exact U64.getLsbD_255 i
 
 /-- byte j of the word after a byte store at byte k -/
 theorem sbm_extract (x v : UInt64) (k j : Nat) (hk : k < 8) (hj : j < 8) :
@@ -160,7 +153,7 @@ theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : 
         · subst ek; rw [ite_eq_left (by simp; omega), ite_eq_left rfl]
         · rw [ite_eq_right (by simp; omega), ite_eq_right ek]; exact hR.w _ hc k hk
       · rw [ite_eq_right (by simp; omega)]
-        simp only; rw [CallProbe.sbm_other' s.m E c (s.x b) ec]; exact hR.w c hc k hk
+        simp only; rw [CallProbe.sbm_other s.m E c (s.x b) ec]; exact hR.w c hc k hk
     bw := fun c hc => by
       rw [hN.mem, Std.ExtHashMap.getElem?_insert]
       have hc8 : c % 8 < 8 := Nat.mod_lt _ (by decide)
@@ -172,7 +165,7 @@ theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : 
         · rw [ite_eq_right (by simp; omega), ite_eq_right (by omega)]
           exact hR.bw c hc
       · rw [ite_eq_right (by simp; omega)]
-        simp only; rw [CallProbe.sbm_other' s.m E _ (s.x b) ec]; exact hR.bw c hc
+        simp only; rw [CallProbe.sbm_other s.m E _ (s.x b) ec]; exact hR.bw c hc
     fr := fun c h1 h2 => by
       rw [hN.mem, Std.ExtHashMap.getElem?_insert]
       have ne : c ≠ E := by

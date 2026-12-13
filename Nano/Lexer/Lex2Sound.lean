@@ -1,5 +1,6 @@
 import Nano.Lexer.Lex2
 import Nano.Lexer.Lex2Spec
+import Nano.Base.U64
 namespace LexSpec
 open C
 
@@ -179,9 +180,6 @@ theorem s6_eq : ∀ (n : Nat) (x : List UInt8) (i e a : UInt64), x.length < 2 ^ 
           have := UInt64.le_iff_toNat_le.1 (UInt64.not_lt.1 hlt); omega
         simp [hlt, this]
 
-theorem andm (n : Nat) : n &&& 255 = n % 256 := by
-  have : (255:Nat) = 2^8-1 := rfl
-  rw [this, Nat.and_two_pow_sub_one_eq_mod]
 theorem sh (v : UInt64) (k : Nat) (m : UInt64) (hm : m.toNat = 8 * k) (hk : k < 8) : ((v >>> m) &&& 255) = ((v.toNat / 256 ^ k) % 256).toUInt64 := by
   apply UInt64.toNat.inj
   have h1 : 256 ^ k = 2 ^ (8 * k) := by rw [Nat.pow_mul]
@@ -189,7 +187,7 @@ theorem sh (v : UInt64) (k : Nat) (m : UInt64) (hm : m.toNat = 8 * k) (hk : k < 
   rw [UInt64.toNat_and, UInt64.toNat_shiftRight, hm, h8, Nat.toUInt64_eq]
   simp only [UInt64.toNat_ofNat, UInt64.toNat_ofNat']
   have h255 : (255 : Nat) % 2 ^ 64 = 255 := by decide
-  rw [h255, andm, Nat.shiftRight_eq_div_pow, ← h1]
+  rw [h255, U64.land255, Nat.shiftRight_eq_div_pow, ← h1]
   omega
 
 theorem q0_eq (o : Buf) (v : UInt64) : q0 o v = o ++ [v &&& 255] := by simp [q0, bpush, k255]

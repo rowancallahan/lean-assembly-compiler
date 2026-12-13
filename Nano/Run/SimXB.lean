@@ -19,8 +19,8 @@ theorem encG_encJX (i : J) (h : GoodX i) : (encG i).toNat = SimW.encJX i := by
   | beq a b o =>
     obtain ⟨h1, h2, ho⟩ := h
     simp only [encG, SimW.encJX]
-    rw [g4_beq _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-      toU_toNat _ (by omega), toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
+    rw [g4_beq _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+      U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
   | srli rd rs sh =>
     obtain ⟨h1, h2, h3⟩ := h
     show (encG (.srli rd rs sh)).toNat = SimW.encJ (.srli rd rs sh)

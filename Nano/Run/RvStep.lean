@@ -61,7 +61,7 @@ theorem sim_addiN {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [imm12_toNat]; exact hi
   obtain ⟨t', hN⟩ := G.step_addi hR.cfg hR.pc hok RD A _ hi'
   have hv : getX t A + (BitVec.ofNat 12 (bits imm 12)).signExtend 64 = (s.x a + UInt64.ofInt imm).toBitVec := by
-    rw [hR.x A, sext_bits imm hi1 hi2, UInt64.toBitVec_add, ofInt_bv]
+    rw [hR.x A, sext_bits imm hi1 hi2, UInt64.toBitVec_add, U64.ofInt_bv]
   rw [hv] at hN
   exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 

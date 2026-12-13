@@ -534,9 +534,6 @@ theorem loopNode_toNd {sh : Option Sh} {z s : RN} (hz : z.isInp = false) (hs : s
     (RN.mk 10 0 0 sh false [z, s]).toNd = .loop z.toNd s.toNd := by
   rw [RN.toNd_mk]; simp [RN.toNdL, hz, hs]
 
-theorem pTy_nat (f : Nat) (r : List Tok) : pTy (f + 2) (.k 35 :: .k 17 :: r) = some (.sh .nt, .k 17 :: r) := by
-  simp [pTy, pTyAtom]
-
 /-- the `.defs` step accepts only the end of the input or the next `def` (never an operator / `)` / comma) -/
 theorem defs_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.defs :: ks, st) ([], fin)) : opNext st.toks = false := by
   match n, h with
@@ -576,7 +573,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   obtain ⟨t0, r0, n1, hn1, hlt0, hp0, hT0, h1, _⟩ := ty_star h
   have ht0 : t0 = .sh .nt ∧ r0 = .k 17 :: r := by
     have := hp0 (2 * st.toks.length + 2) (Nat.le_refl _)
-    rw [ht, show 2 * (Tok.k 35 :: Tok.k 17 :: r).length + 2 = (2 * r.length + 4) + 2 by simp; omega, pTy_nat] at this
+    rw [ht, show 2 * (Tok.k 35 :: Tok.k 17 :: r).length + 2 = (2 * r.length + 4) + 2 by simp; omega, pTy_nat_arrow] at this
     cases this; exact ⟨rfl, rfl⟩
   obtain ⟨rfl, rfl⟩ := ht0
   match n1, h1 with

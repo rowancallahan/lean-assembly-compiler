@@ -35,6 +35,10 @@ def crossK (f : Nat) (a : TyR) (r : List Tok) : Option (TyR × List Tok) :=
 theorem pTy_succ' (f : Nat) (ts : List Tok) : pTy (f + 1) ts = (pTyAtom f ts).bind fun (a, r) => crossK f a r := by
   rw [pTy]; rfl
 
+theorem pTy_nat_arrow (f : Nat) (r : List Tok) : pTy (f + 2) (.k 35 :: .k 17 :: r) = some (.sh .nt, .k 17 :: r) := by
+  rw [pTy_succ']
+  simp [pTyAtom, crossK]
+
 theorem tyAtom_inv {st k st'} (h : stepF .tyAtom st = some (k, st')) :
     (∃ r, st.toks = .k 6 :: r ∧ k = [.tyAtom, .rparen, .tyCross] ∧ st' = { st with toks := r }) ∨
     (∃ a r, k = [.tyCross] ∧ st' = st.withTy r (trRes a) ∧ r.length < st.toks.length ∧ (∀ f, pTyAtom (f + 1) st.toks = some (a, r)) ∧

@@ -4,6 +4,7 @@ This file does not import Sail (the one Sail-word lemma `g5_wJ` lives in SimW).
 Immediates: C passes a UInt64 two's-complement value `v`; the instruction's signed immediate is `sI v`. -/
 import Nano.Base.V2.Gen
 import Nano.Codegen.Gen
+import Nano.Base.U64
 
 namespace Bridge
 open Nano.V2B
@@ -41,7 +42,6 @@ theorem mask (n k : Nat) : n &&& (2 ^ k - 1) = n % 2 ^ k := Nat.and_two_pow_sub_
 theorem land1 (n : Nat) : n &&& 1 = n % 2 := mask n 1
 theorem land15 (n : Nat) : n &&& 15 = n % 16 := mask n 4
 theorem land63 (n : Nat) : n &&& 63 = n % 64 := mask n 6
-theorem land255 (n : Nat) : n &&& 255 = n % 256 := mask n 8
 theorem land1023 (n : Nat) : n &&& 1023 = n % 1024 := mask n 10
 theorem shr (n k : Nat) : n >>> k = n / 2 ^ k := Nat.shiftRight_eq_div_pow n k
 
@@ -94,7 +94,7 @@ theorem g5_enc (d v : UInt64) (hd : d.toNat < 32) :
     show C.g_255.toNat = 255 from rfl, show C.g_111.toNat = 0x6f from rfl,
     show (31 : UInt64).toNat = 31 from rfl, show (21 : UInt64).toNat = 21 from rfl, show (20 : UInt64).toNat = 20 from rfl,
     show (12 : UInt64).toNat = 12 from rfl,
-    show (11 : UInt64).toNat = 11 from rfl, show (7 : UInt64).toNat = 7 from rfl, show (1 : UInt64).toNat = 1 from rfl, land1, land255, land1023, shr]
+    show (11 : UInt64).toNat = 11 from rfl, show (7 : UInt64).toNat = 7 from rfl, show (1 : UInt64).toNat = 1 from rfl, land1, U64.land255, land1023, shr]
   rw [shl_lt _ 31 (by omega) (by omega), shl_lt _ 21 (by omega) (by omega), shl_lt _ 20 (by omega) (by omega),
     shl_lt _ 12 (by omega) (by omega), shl_lt _ 7 (by omega) (by omega)]
   rw [show v.toNat / 2 ^ 20 % 2 = v.toNat % 2097152 / 2 ^ 20 % 2 by omega,

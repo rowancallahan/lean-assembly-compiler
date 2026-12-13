@@ -6,18 +6,6 @@ import Nano.Parser.ParInvNum
 namespace ParInv
 open C BufL ParSpec ParRun
 
-/-- one code, one optional shape -/
-theorem ShOpt.same {h : Buf} {c : UInt64} {o o' : Option Sh} (r : ShOpt h c o) (r' : ShOpt h c o') : o = o' := by
-  cases o with
-  | none =>
-    cases o' with
-    | none => rfl
-    | some s' => simp only [ShOpt] at r r'; subst r; exact absurd rfl r'.ne0
-  | some s =>
-    cases o' with
-    | none => simp only [ShOpt] at r r'; subst r'; exact absurd rfl r.ne0
-    | some s' => exact congrArg some (ShapeCode.det r r')
-
 /-! ## task 79: `mkLoop` (v140) -/
 theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkLoop :: fs)) (hD : inDefF fs = true)
     (hnf : fs.all (fun f => !f.isFlat)) (hs : bget (step h) 0 ≠ 0) :
@@ -51,7 +39,7 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
     obtain ⟨_, rs⟩ := val_rep rA 0 l0
     have fs' : ShOpt g (bget g (d5 + 8 * opAt g (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l0).sh := rs.fields.2.2.2.1
     rw [← o0, c1] at fs'
-    have hsh := ShOpt.same fs' hres
+    have hsh := ShOpt.det' fs' hres
     simp only [ev2, List.getElem_cons_zero] at hsh
     exact ⟨[], st', by simp [stepF, ev2, hsh, em], R2⟩
   · rw [ite_eq_right c1] at hs; exact absurd (stat0 _ (by omega)) hs
@@ -61,7 +49,7 @@ theorem rep_arm {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (a
     Rep (bset h 30 (b01 a)) ts { st with arm := a } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have u : (30 : UInt64).toNat = 30 := rfl
-  have e : ∀ i : UInt64, i.toNat ≠ 30 → bget (bset h 30 (b01 a)) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u]; omega)
+  have e : ∀ i : UInt64, i.toNat ≠ 30 → bget (bset h 30 (b01 a)) i = bget h i := fun i a => bget_bset_other _ _ _ _ (by rw [u]; omega)
   exact r.frame (K := fun i => i.toNat ≠ 30) e (drop_bset0 _ _ _ (by decide))
     (arm := .inr (bget_bset_eq _ _ _ _ rfl (by rw [u]; omega)))
 
@@ -70,7 +58,7 @@ theorem rep_sslot {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
     Rep (bset h 32 n.toUInt64) ts { st with sslot := n } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have u : (32 : UInt64).toNat = 32 := rfl
-  have e : ∀ i : UInt64, i.toNat ≠ 32 → bget (bset h 32 n.toUInt64) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u]; omega)
+  have e : ∀ i : UInt64, i.toNat ≠ 32 → bget (bset h 32 n.toUInt64) i = bget h i := fun i a => bget_bset_other _ _ _ _ (by rw [u]; omega)
   exact r.frame (K := fun i => i.toNat ≠ 32) e (drop_bset0 _ _ _ (by decide))
     (sslot := .inr (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u]; omega)]))
 
@@ -79,7 +67,7 @@ theorem rep_binds_clear {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts s
     Rep (bset h 4 0) ts { st with binds := [] } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have u : (4 : UInt64).toNat = 4 := rfl
-  have e : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 0) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u]; omega)
+  have e : ∀ i : UInt64, i.toNat ≠ 4 → bget (bset h 4 0) i = bget h i := fun i a => bget_bset_other _ _ _ _ (by rw [u]; omega)
   exact r.frame (K := fun i => i.toNat ≠ 4) e (drop_bset0 _ _ _ (by decide))
     (binds := .inr ⟨by rw [bget_bset_eq _ _ _ _ rfl (by rw [u]; omega)]; rfl, by simp, fun i hi => absurd hi (by simp)⟩)
 
@@ -124,7 +112,7 @@ theorem zd4_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
 theorem zd4_zero (h : Buf) (hl : 12352 ≤ h.length) (h0 : bget h 0 = 0) : bget (zd4 h) 0 = 0 := by
   unfold zd4
   split
-  · exact v1_zero _ _ _ _ (by rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)]; exact h0)
+  · exact v1_zero _ _ _ _ (by rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide)]; exact h0)
   · exact stat0 _ (by omega)
 
 theorem zd3_zero (h : Buf) (hl : 12352 ≤ h.length) (h0 : bget h 0 = 0) : bget (zd3 h) 0 = 0 := by
@@ -132,15 +120,15 @@ theorem zd3_zero (h : Buf) (hl : 12352 ≤ h.length) (h0 : bget h 0 = 0) : bget 
   split
   · split
     · refine zd4_zero _ (by simp only [length_bset]; unfold v87; simp only [length_bset]; exact hl) ?_
-      rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)]
-      unfold v87; rw [bget_bset' _ _ _ _ (by decide)]; exact h0
+      rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide)]
+      unfold v87; rw [bget_bset_other _ _ _ _ (by decide)]; exact h0
     · exact stat0 _ (by unfold v87; simp only [length_bset]; omega)
   · exact stat0 _ (by omega)
 
 theorem zd2_zero (h : Buf) (hl : 12352 ≤ h.length) (h0 : bget h 0 = 0) : bget (zd2 h) 0 = 0 := by
   unfold zd2
   split
-  · exact zd3_zero _ (by simp only [length_bset]; exact hl) (by rw [bget_bset' _ _ _ _ (by decide)]; exact h0)
+  · exact zd3_zero _ (by simp only [length_bset]; exact hl) (by rw [bget_bset_other _ _ _ _ (by decide)]; exact h0)
   · exact stat0 _ (by omega)
 
 theorem zd3_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs : bget (zd3 h) 0 ≠ 0) :
@@ -154,7 +142,7 @@ theorem zd3_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
     have r3 := R.toks; rw [et] at r3
     obtain ⟨e87, hv, tr, _⟩ := v87_tok r3
     rw [e87] at hs ⊢
-    have c31 : ∀ j : UInt64, j.toNat ≠ 31 → bget (bset h 31 v.toUInt64) j = bget h j := fun j a => bget_bset' _ _ _ _ (by simp; omega)
+    have c31 : ∀ j : UInt64, j.toNat ≠ 31 → bget (bset h 31 v.toUInt64) j = bget h j := fun j a => bget_bset_other _ _ _ _ (by simp; omega)
     rw [bb31 h (by omega), c31 3 (by decide)] at hs ⊢
     by_cases c1 : v.toUInt64 = 1
     · rw [ite_eq_left c1] at hs ⊢
@@ -195,7 +183,7 @@ theorem zd1_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
   · rw [ite_eq_left c] at hs ⊢
     obtain ⟨nm, t2, et, hNm, tr⟩ := tok_id R.toks rT c
     have hskip := v86_skip nm 16777216 h (bget h 3 + 1) hNm.2.1
-      (by rw [tn_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
+      (by rw [U64.toNat_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
     rw [hskip] at hs ⊢
     have epos : bget h 3 + 1 + 2 * nm.length.toUInt64 + 1 = bget h 3 + 2 + 2 * nm.length.toUInt64 := by
       rw [show (2 : UInt64) = 1 + 1 from rfl]; ac_rfl
@@ -203,8 +191,8 @@ theorem zd1_ok {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (hs
     generalize hg : bset (bset h 3 (bget h 3 + 1 + 2 * nm.length.toUInt64 + 1)) 4 0 = g at hs R2 ⊢
     have etg : TokAgree h g := by
       rw [← hg]
-      exact ⟨by rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)],
-        fun j hj => by rw [bget_bset' _ _ _ _ (by simp; omega), bget_bset' _ _ _ _ (by simp; omega)]⟩
+      exact ⟨by rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide)],
+        fun j hj => by rw [bget_bset_other _ _ _ _ (by simp; omega), bget_bset_other _ _ _ _ (by simp; omega)]⟩
     have hx : NameAt g (bget h 3) (nm.map UInt64.toNat) := nameAt_frame etg (by omega) ⟨nm, hNm, rfl⟩
     have lg : 12352 ≤ g.length := by rw [← hg]; simp only [length_bset]; omega
     have hs6 : bget (v6 g (bget h 3) 0 4) 0 ≠ 0 := fun z => hs (zd2_zero _ (by
@@ -244,7 +232,7 @@ theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.z
     obtain ⟨_, rs⟩ := val_rep rA 0 l0
     have fz : ShOpt g (bget g (d5 + 8 * opAt g (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l0).sh := rs.fields.2.2.2.1
     rw [← o0, c1] at fz
-    have hsh := ShOpt.same fz hres
+    have hsh := ShOpt.det' fz hres
     simp only [ev2, List.getElem_cons_zero] at hsh
     by_cases c18 : bget g (d11 + bget g 3) = 18
     · rw [ite_eq_left c18] at hs ⊢
@@ -340,7 +328,7 @@ theorem rep_flag {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (
   simp only [show (3 : UInt64).toNat = 3 from rfl] at ci
   generalize hG : bset g (d9 + 4 * bs.length.toUInt64 + 3) (b01 f) = G
   have e : ∀ i : UInt64, i.toNat ≠ 180288 + 4 * bs.length + 3 → bget G i = bget g i :=
-    fun i a => by rw [← hG]; exact bget_bset' _ _ _ _ (by rw [ci]; omega)
+    fun i a => by rw [← hG]; exact bget_bset_other _ _ _ _ (by rw [ci]; omega)
   have et : TokAgree g G := ⟨e 7 (by simp; omega), fun i hi => e i (by omega)⟩
   have es : ShTabAgree g G := fun i a _ => e i (by omega)
   have cc : ∀ n : UInt64, n.toNat < 64 → bget G n = bget g n := fun n a => e n (by omega)
@@ -366,7 +354,7 @@ theorem rep_flag {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (
       by rw [c 2 (by decide)]; exact a2.frame es, by rw [← hG]; exact bget_bset_eq _ _ _ _ rfl (by rw [ci]; omega)⟩
 
 theorem ab2_zero (h : Buf) (a b z : UInt64) (h0 : bget h 0 = 0) (hl : 12352 ≤ h.length) : bget (ab2 h a b z) 0 = 0 := by
-  have e3 : bget (bset h 3 (bget h 3 + 1)) 0 = 0 := by rw [bget_bset' _ _ _ _ (by decide)]; exact h0
+  have e3 : bget (bset h 3 (bget h 3 + 1)) 0 = 0 := by rw [bget_bset_other _ _ _ _ (by decide)]; exact h0
   have fl : bget (bset (bset h 3 (bget h 3 + 1)) 0 0) 0 = 0 := stat0 _ (by simp [length_bset]; omega)
   unfold ab2
   by_cases c : b + 1 < z
@@ -397,7 +385,7 @@ theorem v6flag_sh {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) 
   simp only [show (3 : UInt64).toNat = 3 from rfl] at ci
   rw [e41]
   exact ⟨U 0 (by decide) (Or.inl (by simp; omega)),
-    fun i a b => by rw [bget_bset' _ _ _ _ (by rw [ci]; omega)]; exact U i (by omega) (Or.inl (by omega))⟩
+    fun i a b => by rw [bget_bset_other _ _ _ _ (by rw [ci]; omega)]; exact U i (by omega) (Or.inl (by omega))⟩
 
 theorem ab1_ok {h ts : Buf} {st : St} {fs : List Frame} {p s wc n1c a b z : UInt64} {stp : Bool} {b0 n : Nat} {name : List Nat}
     {w : Sh} {n1 : Bool} (R : Rep h ts st fs) (hx : NameAt h p name) (hsl : s = st.sslot.toUInt64) (hw : ShapeCode h wc w)
@@ -430,9 +418,9 @@ theorem ab1_ok {h ts : Buf} {st : St} {fs : List Frame} {p s wc n1c a b z : UInt
       rw [hsl]; cases n1 <;> simp [b01, cw]
     have R7 := rep_nxss (h' := bset (bset G5 31 (cw (some w)).toUInt64) 32 (s + (cw (some w)).toUInt64 - (cw (some w)).toUInt64 * b01 n1))
       R5 st.nx (if n1 then st.sslot else st.sslot + w.width)
-      (fun i _ _ i31 i32 => by rw [bget_bset' _ _ _ _ (fun x => i32 x.symm), bget_bset' _ _ _ _ (fun x => i31 x.symm)])
+      (fun i _ _ i31 i32 => by rw [bget_bset_other _ _ _ _ (fun x => i32 x.symm), bget_bset_other _ _ _ _ (fun x => i31 x.symm)])
       (by rw [drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)])
-      (by rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)]; exact R5.nx)
+      (by rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide)]; exact R5.nx)
       (by rw [bget_bset_eq _ _ _ _ rfl (by simp [length_bset]; omega)]; exact h32)
     obtain ⟨t, r, fr, et, hfr, R8⟩ := ab2_ok R7 ha hb hz hb4 hs
     exact ⟨t, r, fr, et, hfr, R8⟩
@@ -444,9 +432,9 @@ theorem ab1_ok {h ts : Buf} {st : St} {fs : List Frame} {p s wc n1c a b z : UInt
       show (bget h 4).toNat = 1024
       omega
     have v6e : v6 h p s wc = bset h 0 0 := by unfold v6; rw [ite_eq_right q]
-    rw [v6e, show bget (bset h 0 0) 4 = 1024 from by rw [bget_bset' _ _ _ _ (by decide)]; exact e4]
+    rw [v6e, show bget (bset h 0 0) 4 = 1024 from by rw [bget_bset_other _ _ _ _ (by decide)]; exact e4]
     apply ab2_zero _ _ _ _ _ (by simp [length_bset]; omega)
-    rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide)]
+    rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide)]
     exact stat0 _ (by omega)
 
 /-- **task 76** (`v138`, one pattern variable of a loop arm) -/
@@ -490,14 +478,14 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
     -- the name
     obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id R1.toks rT c14
     have hskip := v86_skip nm 16777216 g (bget g 3 + 1) hNm.2.1
-      (by rw [tn_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
+      (by rw [U64.toNat_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
     rw [hskip] at hs ⊢
     have epos : bget g 3 + 1 + 2 * nm.length.toUInt64 + 1 = bget g 3 + 2 + 2 * nm.length.toUInt64 := by
       rw [show (2 : UInt64) = 1 + 1 from rfl]; ac_rfl
     have R2 := rep_cursor R1 (bget g 3 + 1 + 2 * nm.length.toUInt64 + 1) (by rw [epos]; exact tr)
     have et2 : TokAgree g (bset g 3 (bget g 3 + 1 + 2 * nm.length.toUInt64 + 1)) :=
-      ⟨bget_bset' _ _ _ _ (by decide), fun i hi => bget_bset' _ _ _ _ (by simp; omega)⟩
-    have es2 : ShTabAgree g (bset g 3 (bget g 3 + 1 + 2 * nm.length.toUInt64 + 1)) := fun i a _ => bget_bset' _ _ _ _ (by simp; omega)
+      ⟨bget_bset_other _ _ _ _ (by decide), fun i hi => bget_bset_other _ _ _ _ (by simp; omega)⟩
+    have es2 : ShTabAgree g (bset g 3 (bget g 3 + 1 + 2 * nm.length.toUInt64 + 1)) := fun i a _ => bget_bset_other _ _ _ _ (by simp; omega)
     have hNm2 := nameOK_frame et2 (by omega) hNm
     have hw2 := hw.frame es2
     have s32 : bget g 32 = st.sslot.toUInt64 := R1.sslot

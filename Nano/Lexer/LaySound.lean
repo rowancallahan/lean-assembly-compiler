@@ -10,9 +10,6 @@ theorem Bnd_upd {s s' : St} {B : Nat} (Bd : Bnd s B) (hps : s'.ps = s.ps) (hpk :
     (hd : s'.depth ≤ B) (hc : s'.col ≤ B) : Bnd s' B :=
   ⟨Bd.B32, hc, hpk, hdc, hd, hps ▸ Bd.len, hps ▸ Bd.ps⟩
 
-theorem toNat_lt_len {x : List UInt8} {i : UInt64} (hx : x.length < 2 ^ 32) : (i < len x) ↔ i.toNat < x.length :=
-  LexSpec.lt_len hx
-
 /-! ### one step of the scan
 
 `l9_eq` below is an induction on the fuel; its step is a table "byte → case lemma".  Every case lemma has the same two
@@ -57,7 +54,7 @@ macro "at_facts" : tactic => `(tactic| (
 theorem At.col (A : At x i h s) (m : Nat) (hm : m ≤ 3) : s.col.toUInt64 + m.toUInt64 = (s.col + m).toUInt64 := by
   at_facts
   apply UInt64.toNat_inj.1
-  rw [uadd (by rw [u64_of _ (by omega), u64_of _ (by omega)]; omega), u64_of _ (by omega), u64_of _ (by omega),
+  rw [U64.toNat_add _ _ (by rw [u64_of _ (by omega), u64_of _ (by omega)]; omega), u64_of _ (by omega), u64_of _ (by omega),
     u64_of _ (by omega)]
 
 /-- a newline -/
@@ -67,7 +64,7 @@ theorem step_nl (K : Next n x) (A : At x i h s) :
   at_facts
   exact K _ _ _ _ i1 (by omega) (Enc_ws E 0 true)
     (Bnd_upd (Bm _ (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega) (by simp))
-    (by simp [len_bset]; omega)
+    (by simp [BufL.length_bset]; omega)
 
 /-- a space or a carriage return -/
 theorem step_sp (K : Next n x) (A : At x i h s) :
@@ -76,7 +73,7 @@ theorem step_sp (K : Next n x) (A : At x i h s) :
   at_facts
   exact K _ _ _ _ i1 (by omega) (Enc_sp E (s.col + 1))
     (Bnd_upd (Bm _ (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega) (by dsimp only; omega))
-    (by simp [len_bset]; omega)
+    (by simp [BufL.length_bset]; omega)
 
 /-- an operator: `m` bytes after which only the column moves (`kk`: the kind it leaves, 2 for `=>`) -/
 theorem step_op (K : Next n x) (A : At x i h s) (kk m : Nat) (hk : kk ≤ 2) (h1 : 1 ≤ m) (h2 : m ≤ 3)
@@ -104,7 +101,7 @@ theorem step_line (K : Next n x) (A : At x i h s) (d45 : (byte x (i.toNat + 1) =
   have fle := findB_le x.length x (i.toNat + 2) 10 (by omega)
   exact K _ _ _ _ hs (by omega) (Enc_adj E)
     (Bnd_upd (Bm _ (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega) (by dsimp only; omega))
-    (by simp [len_bset]; omega)
+    (by simp [BufL.length_bset]; omega)
 
 /-- a comment body from `p` at column `c` (newline flag `w`): C's triple is the spec's, and where it ends -/
 theorem blk_C (hx' : x.length < 2 ^ 32) (p c : Nat) (w : Bool) (hp : p ≤ x.length + 2) (hc : c ≤ p) :
@@ -171,7 +168,7 @@ theorem step_mdoc (K : Next n x) (A : At x i h s) (d45 : (byte x (i.toNat + 1) =
   simp only [tri]
   exact K _ _ _ _ (u64_of r1 (by omega)) (by omega) (Enc_ws' E r2 (r3 || s.bol) _ (by cases r3 <;> rfl))
     (Bnd_upd (Bm r1 (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega)
-      (by dsimp only; omega)) (by simp [len_bset]; omega)
+      (by dsimp only; omega)) (by simp [BufL.length_bset]; omega)
 
 /-- a plain block comment (slash-dash): trivia -/
 theorem step_blk (K : Next n x) (A : At x i h s) (d45 : (byte x (i.toNat + 1) == 45) = true) :
@@ -192,7 +189,7 @@ theorem step_blk (K : Next n x) (A : At x i h s) (d45 : (byte x (i.toNat + 1) ==
   simp only [tri]
   exact K _ _ _ _ (u64_of r1 (by omega)) (by omega) (Enc_ws' E r2 (r3 || s.bol) _ (by cases r3 <;> rfl))
     (Bnd_upd (Bm r1 (by omega) (by omega)) rfl Bpk (by dsimp only; omega) (by dsimp only; omega)
-      (by dsimp only; omega)) (by simp [len_bset]; omega)
+      (by dsimp only; omega)) (by simp [BufL.length_bset]; omega)
 
 /-- an arm `|` (R2) -/
 theorem step_bar (K : Next n x) (A : At x i h s) : l9 n x (i + 1) (l17 h) = bv (go n x (i.toNat + 1) (bar s)) := by
@@ -215,7 +212,7 @@ theorem step_attr (K : Next n x) (A : At x i h s) (d91 : (byte x (i.toNat + 1) =
   have j1 : (j + 1).toNat = findB x.length x (i.toNat + 2) 93 + 1 := by rw [inc1 (by omega), hs]
   have cj : s.col.toUInt64 + (j + 1 - i) = (s.col + (findB x.length x (i.toNat + 2) 93 + 1 - i.toNat)).toUInt64 := by
     apply UInt64.toNat_inj.1
-    rw [uadd (by rw [usub (by rw [j1]; omega), j1, u64_of _ (by omega)]; omega), usub (by rw [j1]; omega), j1,
+    rw [U64.toNat_add _ _ (by rw [usub (by rw [j1]; omega), j1, u64_of _ (by omega)]; omega), usub (by rw [j1]; omega), j1,
       u64_of _ (by omega), u64_of _ (by omega)]
   rw [cj]
   have Bj := Bm (findB x.length x (i.toNat + 2) 93 + 1) (by omega) (by omega)
@@ -232,7 +229,7 @@ theorem step_lp (K : Next n x) (A : At x i h s) :
   rw [dd]
   exact K _ _ _ _ i1 (by omega) (Enc_depth Et (s.depth + 1))
     (Bnd_upd (Bm _ (by omega) (by omega)) rfl (by dsimp only [tok]; split <;> omega) (by dsimp only [tok]; omega)
-      (by dsimp only [tok]; omega) (by dsimp only [tok]; omega)) (by simp [len_bset, len_l13]; omega)
+      (by dsimp only [tok]; omega) (by dsimp only [tok]; omega)) (by simp [BufL.length_bset, len_l13]; omega)
 
 /-- `)`: an argument end; drops the positions of its depth -/
 theorem step_rp (K : Next n x) (A : At x i h s) :
@@ -257,7 +254,7 @@ theorem step_rp (K : Next n x) (A : At x i h s) :
   have Bp := Bnd_suffix Bt (popTo_suffix s.depth s.ps).choose_spec
   exact K _ _ _ _ i1 (by omega) (Enc_depth E7 (s.depth - 1))
     (Bnd_upd Bp rfl (by dsimp only [tok]; simp) (by dsimp only [tok]; omega) (by dsimp only [tok]; omega)
-      (by dsimp only [tok]; omega)) (by rw [len_bset, L7, len_l13]; omega)
+      (by dsimp only [tok]; omega)) (by rw [BufL.length_bset, L7, len_l13]; omega)
 
 /-- a one-byte token with no other effect (`[`: `arg`; `]`: `te`) -/
 theorem step_tok (K : Next n x) (A : At x i h s) (arg te : Bool) :
@@ -299,7 +296,7 @@ theorem step_semi (K : Next n x) (A : At x i h s) :
         rw [usub (by rw [u64_of _ (by omega)]; simp), u64_of _ (by omega), u64_of _ (by omega)]; simp)
     simp only [z, Bool.false_eq_true, ite_false, m1]
     exact K _ _ _ _ i1 (by omega) (Enc_suffix Et (pre := pre) hpre) (Bnd_suffix Bt (pre := pre) hpre)
-      (by rw [len_bset, len_l13]; omega)
+      (by rw [BufL.length_bset, len_l13]; omega)
 
 /-- a word (`LaySpec.word`: header, scope word, keyword, argument) -/
 theorem step_word (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.toNat 0) = true) :
@@ -326,7 +323,7 @@ theorem step_other (K : Next n x) (A : At x i h s) :
   have cwb : cw (byte x i.toNat) ≤ 1 := by unfold cw; split <;> (try split) <;> simp
   have l2e : (l2 (byte x i.toNat).toUInt64).toNat = cw (byte x i.toNat) := l2_eq _ (byte_lt x i.toNat)
   have kc : s.col.toUInt64 + l2 (byte x i.toNat).toUInt64 = (s.col + cw (byte x i.toNat)).toUInt64 := by
-    apply UInt64.toNat_inj.1; rw [uadd (by rw [l2e, u64_of _ (by omega)]; omega), l2e, u64_of _ (by omega),
+    apply UInt64.toNat_inj.1; rw [U64.toNat_add _ _ (by rw [l2e, u64_of _ (by omega)]; omega), l2e, u64_of _ (by omega),
       u64_of _ (by omega)]
   rw [rd_eq', kc]
   exact K _ _ _ _ i1 (by omega) (l16_eq E 0 _) (Bnd_op (Bm _ (by omega) (by omega)) (by omega) (by omega))
@@ -341,16 +338,16 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
   | 0, x, i, h, s, hx, hi, E, Bd, hl => by
       simp only [l9, go]
       by_cases a : i.toNat < x.length
-      · rw [ite_eq_left ((toNat_lt_len (by omega)).2 a), ite_eq_left a]; rfl
-      · rw [ite_eq_right (fun e => a ((toNat_lt_len (by omega)).1 e)), ite_eq_right a]; exact E.ok
+      · rw [ite_eq_left ((LexSpec.lt_len (by omega)).2 a), ite_eq_left a]; rfl
+      · rw [ite_eq_right (fun e => a ((LexSpec.lt_len (by omega)).1 e)), ite_eq_right a]; exact E.ok
   | n + 1, x, i, h, s, hx, hi, E, Bd, hl => by
       have hx' : x.length < 2 ^ 32 := by omega
       have K : Next n x := by
         intro j' h' s' j hj a b c d; subst hj; exact l9_eq n x j' h' s' hx a b c d
       simp only [l9, go]
       by_cases a : i.toNat < x.length
-      case neg => rw [ite_eq_right (fun e => a ((toNat_lt_len hx').1 e)), ite_eq_right a]; exact E.ok
-      rw [ite_eq_left ((toNat_lt_len hx').2 a), ite_eq_left a]
+      case neg => rw [ite_eq_right (fun e => a ((LexSpec.lt_len hx').1 e)), ite_eq_right a]; exact E.ok
+      rw [ite_eq_left ((LexSpec.lt_len hx').2 a), ite_eq_left a]
       have A : At x i h s := ⟨hx, a, E, Bd, hl⟩
       -- C's reads as the spec's: the bytes at `i`, `i + 1`, `i + 2`, the column, the line-start flag, the depth
       have i1 := A.i1; have i2 := A.i2
