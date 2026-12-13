@@ -33,7 +33,7 @@ def DefNm (n : Name) : Prop := n = .str .anonymous "m" ∨ ∃ a, n = .str (.str
 /-- a name of aux shape (an aux def or its equation) -/
 def auxLike (n : Name) : Bool := isAuxName n || (auxNameOf? n).isSome
 
-theorem auxNameOf_eq {n k : Name} (h : auxNameOf? n = some k) : n = k.str "eq" ∧ isAuxName k = true := by
+theorem auxNameOf_eq {n k : Name} (h : auxNameOf? n = some k) : (n = k.str "eq") ∧ (isAuxName k = true) := by
   unfold auxNameOf? at h
   split at h
   · rename_i m
@@ -69,7 +69,7 @@ def allCE (P : Name → Bool) : Expr → Bool
   | _ => true
 
 theorem noC_of_allC' {P : Name → Bool} {n : Name} (hn : P n = true) :
-    ∀ e : Expr, allCE (fun m => !P m) e = true → noC n e = true
+    ∀ (e : Expr), allCE (fun m => !P m) e = true → noC n e = true
   | .const m _, h => by
     simp only [allCE, Bool.not_eq_true'] at h
     simp only [noC, bne_iff_ne, ne_eq]
@@ -112,7 +112,7 @@ theorem lastArg_apps_append (f : Expr) (l : List Expr) (x : Expr) :
   | nil => rfl
   | cons a l ih => exact ih (.app f a)
 
-theorem shOfE_trS : ∀ s : Sh, shOfE (trS s) = some s := by
+theorem shOfE_trS : ∀ (s : Sh), shOfE (trS s) = some s := by
   intro s
   induction s with
   | uw => decide +kernel
@@ -135,9 +135,9 @@ theorem itRK_it {t : Thm} {r : RK} (h : itRK t = some r) : ∃ s, r = .it s := b
   · cases h
 
 /-- the full table answers a fixed-prefix name from the prefix -/
-theorem closeTab_pre (ph : List (Name × Head)) {n : Name} {v : Head}
-    (h : (Gen.fragPre ++ deqHeads).lookup n = some v) : closeTab ph n = some v := by
-  show List.lookup n ((Gen.fragPre ++ deqHeads) ++ ph) = some v
+theorem closeTab_pre (ph : List (Name × Head)) {n : Name} {hd : Head}
+    (h : (Gen.fragPre ++ deqHeads).lookup n = some hd) : closeTab ph n = some hd := by
+  show List.lookup n ((Gen.fragPre ++ deqHeads) ++ ph) = some hd
   rw [List.lookup_append, h]; rfl
 
 /-- the fold step of `dedupRK` (a record whose group is already present is dropped) -/
@@ -180,9 +180,12 @@ theorem dd_cover : ∀ (F acc : List RK), ∀ y ∈ F, ∃ z ∈ F.foldl ddStep 
       exact ⟨z, (dd_prefix F _).subset hz, e⟩
     · exact dd_cover F _ y h
 
-theorem flat_names : ∀ l : List RK, (l.map RK.toG).flatten.map Ent.name = l.flatMap fun x => gNames x.toG
+theorem flat_names : ∀ (l : List RK), (l.map RK.toG).flatten.map Ent.name = l.flatMap fun x => gNames x.toG
   | [] => rfl
   | x :: l => by
     simp only [List.map_cons, List.flatten_cons, List.map_append, List.flatMap_cons, flat_names l]; rfl
+
+/-- the fragment's stored equations mention no program (`closeName`) constant -/
+theorem fragEqs_close : Gen.fragEqs.all (fun q => allCE (fun m => !closeName m) q.1) = true := by decide +kernel
 
 end Bridge.Close

@@ -8,32 +8,9 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 
-theorem noC_of_cOk {n : Name} (hn : closeName n = true) : ∀ e, allCE (fun m => !closeName m) e = true → noC n e = true
-  | .const m _, h => by
-    simp only [allCE, Bool.not_eq_true'] at h; simp only [noC, bne_iff_ne, ne_eq]
-    rintro rfl; rw [hn] at h; cases h
-  | .app f a, h => by
-    simp only [allCE, Bool.and_eq_true] at h; simp only [noC, Bool.and_eq_true]
-    exact ⟨noC_of_cOk hn f h.1, noC_of_cOk hn a h.2⟩
-  | .lam t b _, h => by
-    simp only [allCE, Bool.and_eq_true] at h; simp only [noC, Bool.and_eq_true]
-    exact ⟨noC_of_cOk hn t h.1, noC_of_cOk hn b h.2⟩
-  | .forallE t b _, h => by
-    simp only [allCE, Bool.and_eq_true] at h; simp only [noC, Bool.and_eq_true]
-    exact ⟨noC_of_cOk hn t h.1, noC_of_cOk hn b h.2⟩
-  | .proj _ _ e, h => by simp only [allCE] at h; simp only [noC]; exact noC_of_cOk hn e h
-  | .lit (.strVal _), h => by simp [allCE] at h
-  | .lit (.natVal _), _ => rfl
-  | .letE _ _ _, h => by simp [allCE] at h
-  | .bvar _, _ => rfl
-  | .sort _, _ => rfl
-  | .fvar _ _, _ => rfl
-
-theorem fragEqs_cOk : Gen.fragEqs.all (fun p => allCE (fun m => !closeName m) p.1) = true := by decide +kernel
-
 /-- **the `eqs.all (noC …)` conjuncts**: `fragEqs` mention no record name -/
 theorem fragEqs_noCN {n : Name} (hn : closeName n = true) : Gen.fragEqs.all (fun p => noC n p.1) = true :=
-  List.all_eq_true.2 fun p hp => noC_of_cOk hn _ (List.all_eq_true.1 fragEqs_cOk p hp)
+  List.all_eq_true.2 fun p hp => noC_of_allC' (P := closeName) hn _ (List.all_eq_true.1 fragEqs_close p hp)
 
 theorem pre_prod : (Gen.fragPre ++ deqHeads).lookup (nm "Prod") = some GenIte.prodHead := by decide +kernel
 theorem pre_prodMk : (Gen.fragPre ++ deqHeads).lookup (nm2 "Prod" "mk") = some GenIte.prodMkHead := by decide +kernel

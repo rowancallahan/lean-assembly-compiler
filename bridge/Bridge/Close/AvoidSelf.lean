@@ -121,9 +121,6 @@ theorem consts_lamX'_sub (m : String) (b : X) : ∀ ts : List X, m ∈ consts b 
     simp only [Gen.genDef.lamX', List.foldr_cons, consts, List.mem_append]
     exact .inr (consts_lamX'_sub m b ts h)
 
-theorem pshape_ne_str {A B : Name} (hA : DefNm A) (hB : DefNm B) (s : String) : A ≠ B.str s := by
-  rcases hA with rfl | ⟨a, rfl⟩ <;> rcases hB with rfl | ⟨b, rfl⟩ <;> simp
-
 /-- two λ-telescopes over non-λ bodies agree on their bodies -/
 theorem tele_eq : ∀ (P : List Ps) (Ts : List X) (B b : X), (∀ t c, B ≠ .lam t c) → (∀ t c, b ≠ .lam t c) →
     lamX P B = Gen.genDef.lamX' Ts b → B = b
@@ -244,8 +241,8 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
       · have he1 := List.mem_of_getElem? h1
         have hP1 := pshape_ren (hdot _ he1)
         simp only [lpL, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
-        exact ⟨⟨fun e => hpos j' hj' e1 h1 (trName_renS_inj (hdot _ he1) hdn e), pshape_ne_str hP1 hPD _⟩,
-          pshape_ne_str hP1 hPD _⟩
+        exact ⟨⟨fun e => hpos j' hj' e1 h1 (trName_renS_inj (hdot _ he1) hdn e), defNm_str_ne hP1 hPD _⟩,
+          defNm_str_ne hP1 hPD _⟩
 
 /-- **`ProgCkE`'s `allSuf` for every program `emitXs` accepts**, given the full-table typing (`hk`), the loop
 groups' own check (`hlp`), the FL converse (`hFL`, `hdef`, emitter facts) and the loops' zero-arm body fact (`hz`) -/

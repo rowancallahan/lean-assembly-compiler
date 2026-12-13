@@ -6,7 +6,8 @@ prefixes dropped. Groups:
   A  same statement and same body (theorem or def)
   B  same statement, other proof (theorem only)
   N  (--names) same last name component, other statement: candidates to read, not counted
-Per copy: file:line, full name, `private`, and `trusted` when the file is a statement/spec/pinned file (never edit).
+Per copy: file:line, full name, `private`, and `trusted` when the file is a statement/spec/pinned file or the
+declaration is in the headline's trusted read (Testing/notes/TRUST_READ.md): never edit those.
 Per group: uses (word occurrences of the name in bridge/, Main/, Testing/denotes_real/, minus the declarations),
 the import relation between the copies' modules, and the largest module every copy imports (a host for one copy).
 Last line: `groups A=<n> B=<n> total=<n> copies=<n>`.
@@ -18,6 +19,8 @@ SRC = R / "bridge" / "Bridge"
 USE_DIRS = [R / "bridge", R / "Main", R / "Testing" / "denotes_real"]
 TRUSTED = {"Real/Tr.lean", "Gen/Prog.lean", "Close/Rename.lean", "Close/Gen.lean", "Close/Final.lean",
            "Close/Prelude.lean", "Close/PreludeX.lean", "Close/PreNames.lean"}
+# the definitions the headline statement reaches (Testing/notes/TRUST_READ.md): not to be renamed or merged either
+TRUSTED_DECLS = set(re.findall(r"^\|\s*\d+\s*\|\s*`([^`]+)`", (R / "Testing/notes/TRUST_READ.md").read_text(), re.M))
 CMD = r"(?:theorem|lemma|def|abbrev|instance|structure|inductive|class|namespace|end|section|open|variable|" \
       r"set_option|attribute|mutual|import|universe|macro|syntax|notation|elab|local|scoped|#\w+|deriving instance)\b"
 MODS = r"(?:(?:private|protected|noncomputable|unsafe|partial|nonrec)\s+)*"
@@ -183,7 +186,7 @@ def main():
         u = sum(uses(n) for n in names)
         print(f"{'### ' if md else ''}{tag} {' / '.join(names)}  x{len(g)}  uses={u}  [{relation(g)}; host {host(g)}]")
         for d in g:
-            flags = "".join([" private" if d["private"] else "", " trusted" if d["file"] in TRUSTED else ""])
+            flags = "".join([" private" if d["private"] else "", " trusted" if d["file"] in TRUSTED or d["full"] in TRUSTED_DECLS else ""])
             print(f"{'- ' if md else '    '}{d['file']}:{d['line']}  {d['full']}  ({d['kind']}){flags}")
     for tag, g in groups: show(tag, g)
     if names_mode:

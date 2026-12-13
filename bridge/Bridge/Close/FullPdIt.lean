@@ -33,8 +33,6 @@ theorem wfk_lamV_gen : ∀ (Ts : List Expr) (k : Nat) {S : Expr}, (∀ T ∈ Ts,
       wfk_lamV_gen Ts (k + 1) (fun T h => hT T (List.mem_cons_of_mem _ h)) (by simpa [Nat.add_assoc, Nat.add_comm 1] using hS)]
     rfl
 
-theorem fragEqs_close : Gen.fragEqs.all (fun q => allCE (fun m => !closeName m) q.1) = true := by decide +kernel
-
 theorem fragEqs_noC' {n : Name} (hn : closeName n = true) : ∀ q ∈ Gen.fragEqs, noC n q.1 = true :=
   fun q hq => noC_of_allC' hn _ (List.all_eq_true.mp fragEqs_close q hq)
 
