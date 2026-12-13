@@ -10,6 +10,7 @@ nano's big-step semantics `Ev` computes. `Main/` compiles these same sources tog
 | `Bridge/*.lean` | proof | the general theorem over any accepted stream: `GenNorm` (λ-lifting), `GenR` (invariant), `GenCases`/`GenOps`/`GenIte`/… (cases), `GenMain` (`general_frag`); `Transfer`, `ModelExists2` (`model_exists'`) | `GenMain.lean` |
 | `Bridge/Gen/` | spec: `Prog.lean` (`genDef`); proof: the rest (incl. the generator's definitions) | the generator: an emitted program ↦ con-leche records (`Prog.genDef`, `Gen`), Bool checks (`GenOkF`, `Check`), front-end facts for every `emitXs`-accepted program | `Gen/README.md` |
 | `Bridge/Close/` | spec: `Rename.lean`, and `Final.lean`'s `PreludeOk`/`envClose` (file is proof); proof: the rest | checker-free: ONE prelude acceptance, no per-program con-leche run (`close_prog`, `envClose`, `PreludeOk`) | `Close/README.md` |
+| `Bridge/Common/` | proof | facts shared by `Gen/` and `Close/` that need no program: `Ren.lean` (the renaming `Close.renX` / `renN` commutes with `lift` / `inst` / `uses` / `dropHead`, inversion, reserved names fixed) | `Common/Ren.lean` |
 | `lakefile.toml` | build | libs `NanoExpr` (nano's Expr closure from `../Nano`), `NanoC`, `BridgeReal` (all bridge modules; built by main_checks) | |
 
 No running code here: everything is the proof that the emitted program means what `Ev` says.
@@ -17,8 +18,8 @@ No running code here: everything is the proof that the emitted program means wha
 | kind | files | lines |
 |---|--:|--:|
 | spec | 3 | 378 |
-| proof | 201 | 41,362 |
-| total | 204 | 41,740 |
+| proof | 203 | 40,783 |
+| total | 206 | 41,161 |
 
 Lines are `wc -l` over the `*.lean` files under `Bridge/` (spec = `Real/Tr.lean`, `Gen/Prog.lean`, `Close/Rename.lean`).
 

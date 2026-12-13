@@ -1,6 +1,5 @@
 /- Bridge.Gen.RenProg: the program checks survive `renameProg`. -/
 import Bridge.Real.VType
-import Bridge.Close.Rename
 import Bridge.Common.Ren
 import Bridge.GenNorm
 import Bridge.GenR

@@ -1,8 +1,10 @@
 /- Bridge.Common.Ren: facts about the renaming `Close.renX` / `Close.renN` (`Close/Rename.lean`) that need no program:
 it commutes with `lift` / `inst` / `uses` / `dropHead`, it can be inverted on a constructor, and it fixes the reserved
-names (so the shape types and `noNC`). The one copy of each; `Gen/` and `Close/` both import this file. -/
+names (so the shape types and `noNC`); and, at the end, that on a program's own names it is `Gen.renS`.
+The one copy of each; `Gen/` and `Close/` both import this file. -/
 import Bridge.Close.Rename
 import Bridge.GenR
+import Bridge.Gen.NamesOk
 
 namespace Bridge.Close
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenR
@@ -145,3 +147,27 @@ theorem noNC_renX {D : List String} : ∀ (x : X), noNC x = true → noNC (renX 
   | .bv _, _ | .nat _, _ => rfl
 
 end Bridge.Close
+
+/-! ## on the program's own names: `Gen.renS` (`Gen/NamesOk.lean`) -/
+
+namespace Bridge.Gen
+open ExprSpec
+
+/-- on the program's own names `renN` is `renS` -/
+theorem renN_renS {o : List (String × X × X)} {n : String} (hn : n ∈ o.map (·.1)) :
+    Close.renN (Close.renDom o) n = renS n := by
+  unfold Close.renN renS Close.renDom
+  by_cases hm : n = "m"
+  · subst hm; simp
+  · have : ((o.map (·.1)).filter (· != "m")).contains n = true := by
+      simp only [List.contains_iff_mem, List.mem_filter, bne_iff_ne, ne_eq]; exact ⟨hn, hm⟩
+    rw [ite_eq_left this, ite_eq_right hm]
+
+/-- (1) the renamed program's names -/
+theorem renameProg_names (o : List (String × X × X)) :
+    (Close.renameProg o).map (·.1) = (o.map (·.1)).map renS := by
+  unfold Close.renameProg
+  simp only [List.map_map]
+  exact List.map_congr_left fun e he => renN_renS (List.mem_map_of_mem he)
+
+end Bridge.Gen

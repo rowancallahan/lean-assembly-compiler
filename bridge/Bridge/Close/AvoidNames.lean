@@ -3,6 +3,7 @@ dot-free def names: each renamed def name is `m` or `nanoProg.<s>`, so it has a 
 prefix-incomparable. -/
 import Bridge.Close.AvoidCalls
 import Bridge.Gen.NamesOk
+import Bridge.Common.Ren
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen

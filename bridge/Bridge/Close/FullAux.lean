@@ -3,6 +3,7 @@ full table `closeTab`, from `progOnlyB` (Gen/MidTab `progOnly_mid` with `D = deq
 import Bridge.Close.Gen
 import Bridge.Gen.MidTab
 import Bridge.Gen.NamesOk
+import Bridge.Common.Ren
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec Bridge.GenNorm

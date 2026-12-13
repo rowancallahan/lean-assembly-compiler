@@ -20,7 +20,7 @@ Kind: proof (the generator and checker definitions exist for the proof; nothing 
 | kind | files | lines |
 |---|--:|--:|
 | spec | 1 | 124 |
-| proof | 47 | 9,648 |
-| total | 48 | 9,772 |
+| proof | 47 | 9,321 |
+| total | 48 | 9,445 |
 
 Lines are `wc -l` over the `*.lean` files of this folder, `InferN/` included (spec = `Prog.lean`).
