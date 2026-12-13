@@ -13,9 +13,6 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-theorem tabB_nil' (tabF : Tab) : tabB tabF [] = tabF := by
-  funext n; simp [tabB, tabOff, recNames]
-
 /-! ## `.pd`: the local conjuncts of `pdB` -/
 
 theorem wfk_piV_gen : ∀ (Ts : List Expr) (k : Nat) {S : Expr}, (∀ T ∈ Ts, EngineLam.wfk 0 T = true) →
@@ -36,33 +33,8 @@ theorem wfk_lamV_gen : ∀ (Ts : List Expr) (k : Nat) {S : Expr}, (∀ T ∈ Ts,
       wfk_lamV_gen Ts (k + 1) (fun T h => hT T (List.mem_cons_of_mem _ h)) (by simpa [Nat.add_assoc, Nat.add_comm 1] using hS)]
     rfl
 
-theorem noC_of_allC' {n : Name} (hn : closeName n = true) :
-    ∀ e : Expr, allCE (fun m => !closeName m) e = true → noC n e = true
-  | .const m _, h => by
-    simp only [allCE, Bool.not_eq_true'] at h
-    simp only [noC, bne_iff_ne, ne_eq]
-    rintro rfl; rw [hn] at h; cases h
-  | .app f a, h => by
-    simp only [allCE, Bool.and_eq_true] at h
-    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn f h.1, noC_of_allC' hn a h.2⟩
-  | .lam t b _, h => by
-    simp only [allCE, Bool.and_eq_true] at h
-    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn t h.1, noC_of_allC' hn b h.2⟩
-  | .forallE t b _, h => by
-    simp only [allCE, Bool.and_eq_true] at h
-    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn t h.1, noC_of_allC' hn b h.2⟩
-  | .proj _ _ e, h => by simp only [allCE] at h; simp only [noC]; exact noC_of_allC' hn e h
-  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ => by simp [noC]
-  | .lit (.strVal _), h => by simp [allCE] at h
-  | .letE _ _ _, h => by simp [allCE] at h
-
-theorem fragEqs_close : Gen.fragEqs.all (fun q => allCE (fun m => !closeName m) q.1) = true := by decide +kernel
-
 theorem fragEqs_noC' {n : Name} (hn : closeName n = true) : ∀ q ∈ Gen.fragEqs, noC n q.1 = true :=
   fun q hq => noC_of_allC' hn _ (List.all_eq_true.mp fragEqs_close q hq)
-
-theorem str_ne_self' (k : Name) (s : String) : k.str s ≠ k := by
-  intro h; have := congrArg sizeOf h; simp at this; omega
 
 theorem str_ne_one (k : Name) (a : String) : k.str "eq" ≠ .str .anonymous a ∨ a = "eq" := by
   by_cases h : a = "eq"
@@ -83,11 +55,11 @@ theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
     pdB (closeTab ph) Gen.fragEqs K sig kf R ps res b n (n.str "eq") = true := by
   have hProd : closeTab ph (nm "Prod") = some GenIte.prodHead := by
     have := tab_good ph [] rfl (n := nm "Prod") (by decide +kernel)
-    rw [tabB_nil'] at this; rw [this]; decide +kernel
+    rw [tabB_nil] at this; rw [this]; decide +kernel
   have hdeq := deqB_tab ph [] rfl K hK
-  rw [tabB_nil'] at hdeq
+  rw [tabB_nil] at hdeq
   have hsort : ∀ s ∈ res :: ps, tyOk (closeTab ph) Gen.fragEqs [] K (trS s) (.sort L1) = true := by
-    intro s hs; have := trS_tab ph [] rfl s K (hKs s hs); rwa [tabB_nil'] at this
+    intro s hs; have := trS_tab ph [] rfl s K (hKs s hs); rwa [tabB_nil] at this
   have hF : n ≠ falseName := fun e => by subst e; revert hn; decide
   have hE : n ≠ eqName := fun e => by subst e; revert hn; decide
   have hF' : n.str "eq" ≠ falseName := by
@@ -123,7 +95,7 @@ theorem pdB_full (ph : List (Name × Head)) (R : List (List Ent)) (K : Nat)
   unfold pdB
   simp only [hProd, hdeq, hnok, hty, hecl1, hecl2, hecl3, hw1, hw2, hw3, Bool.and_eq_true, beq_self_eq_true,
     bne_iff_ne, ne_eq, true_and, and_true]
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨str_ne_self' n "eq", hF⟩, hE⟩, hF'⟩, hE'⟩, haux⟩,
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨str_ne_self n "eq", hF⟩, hE⟩, hF'⟩, hE'⟩, haux⟩,
     List.all_eq_true.mpr fun s hs => hsort s (List.mem_cons_of_mem _ hs)⟩, hsort res List.mem_cons_self⟩,
     List.all_eq_true.mpr fun q hq => by simp [(hnoC q hq).1, (hnoC q hq).2]⟩
 
@@ -181,7 +153,7 @@ theorem auxRecs_defs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : N
     rw [auxRecs, hsv] at hp; simp only at hp
     rw [auxEqs, hsv]; simp only; rw [hsb]; simp only
     rcases List.mem_cons.mp hp with rfl | hp
-    · obtain ⟨y, hy, hm⟩ := def_auxThm (kname_aux d i) (sv :: Γ) sb (N d (i + 1 + size T + size v) (sv :: Γ) b)
+    · obtain ⟨y, hy, hm⟩ := def_auxThm (Gen.kname_aux d i) (sv :: Γ) sb (N d (i + 1 + size T + size v) (sv :: Γ) b)
       exact ⟨_, List.mem_append_right _ List.mem_cons_self, y, hy, hm⟩
     rcases List.mem_append.mp hp with hp | hp
     · obtain ⟨t, ht, y, hy, hm⟩ := ihv hAv p hp
@@ -197,7 +169,7 @@ theorem auxRecs_defs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : N
     rw [auxRecs, hv] at hp; simp only at hp; rw [hb] at hp; simp only at hp
     rw [auxEqs, hv]; simp only; rw [hb]; simp only
     rcases List.mem_cons.mp hp with rfl | hp
-    · obtain ⟨y, hy, hm⟩ := def_casesThm (kname_aux d i) Γ l r sb (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body)
+    · obtain ⟨y, hy, hm⟩ := def_casesThm (Gen.kname_aux d i) Γ l r sb (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body)
       exact ⟨_, List.mem_append_right _ List.mem_cons_self, y, hy, hm⟩
     rcases List.mem_append.mp hp with hp | hp
     · obtain ⟨t, ht, y, hy, hm⟩ := ihv hAv p hp
@@ -223,10 +195,10 @@ theorem auxRecs_defs (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : N
     rw [auxEqs, hs0]; simp only
     simp only [List.mem_cons, List.mem_append] at hp
     rcases hp with rfl | rfl | (hp | hp) | hp
-    · obtain ⟨y, hy, hm⟩ := def_auxThm (kbname_aux d i true) Γ s0
+    · obtain ⟨y, hy, hm⟩ := def_auxThm (Gen.kbname_aux d i true) Γ s0
         (N d (i + 2 + size (.app (.app (.app (.c "ite" ls) T) c) dd)) Γ tt)
       exact ⟨_, List.mem_append_right _ List.mem_cons_self, y, hy, hm⟩
-    · obtain ⟨y, hy, hm⟩ := def_auxThm (kbname_aux d i false) Γ s0
+    · obtain ⟨y, hy, hm⟩ := def_auxThm (Gen.kbname_aux d i false) Γ s0
         (N d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) tt)) Γ f)
       exact ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), y, hy, hm⟩
     · obtain ⟨t, ht, y, hy, hm⟩ := ihc hAc p hp
@@ -418,7 +390,7 @@ theorem kindB_pd (K kf : Nat) (o : List (String × X × X)) (hcl : (recNames (gr
         = true := by
   intro ps res b nn en hint hx
   have hxG : RK.pd ps res b nn en hint ∈ o.flatMap (defRecs (sigOf o) kf) := by
-    rcases dfold_elems _ [] _ hx with h | h
+    rcases dd_mem _ [] _ hx with h | h
     · simp at h
     · exact h
   obtain ⟨⟨n, ty, val⟩, he, hxe⟩ := List.mem_flatMap.mp hxG

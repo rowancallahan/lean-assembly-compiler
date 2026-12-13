@@ -58,7 +58,7 @@ theorem pd_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
   simp only at hty0 hv0
   have hs0 : sigTy ty0 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0
   have hs0' : sigTy (renX (renDom o) ty0) = some (ps0, res0) := by
-    rw [hty0, Gen.ShapeB.renX_piX' hD, Gen.ShapeB.renX_shTy hD]; exact Gen.ShapeB.sigTy_piX' res0 ps0
+    rw [hty0, Gen.ShapeB.renX_piX' hD, renX_shTy hD]; exact Gen.ShapeB.sigTy_piX' res0 ps0
   rw [hty1, Gen.ShapeB.sigTy_piX'] at hs0'
   simp only [Option.some.injEq, Prod.mk.injEq] at hs0'; obtain ⟨hp, -⟩ := hs0'; subst hp
   have hb0' : strip ps1.length v0 = some b0 := by

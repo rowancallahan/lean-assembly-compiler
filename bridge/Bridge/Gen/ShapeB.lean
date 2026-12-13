@@ -4,6 +4,7 @@ Bool; `Close/Gen.lean` has its own copy `Close.shapeB`, and no lemma relates the
 import Bridge.Gen.XshProg
 import Bridge.Gen.ProgAll
 import Bridge.Close.Gen
+import Bridge.Common.Ren
 
 namespace Bridge.Gen.ShapeB
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
@@ -141,24 +142,9 @@ theorem emitXs_form {src : List UInt8} {o : List (String × X × X)} (h : emitXs
 /-! ## through the renaming (`ProgCkN` checks `ProgCk` on `renameProg o`) -/
 
 section ren
-open Bridge.Close (renX renN renDom renameProg strip_renX)
+open Bridge.Close (renX renN renDom renameProg renN_res renX_c renX_shTy renN_casesOn noNC_renX renDom_res renN_head renN_pc renN_ite strip_renX)
 variable {D : List String} (hD : ∀ n ∈ D, reserved n = false)
 include hD
-
-theorem renN_fix {n : String} (hn : reserved n = true) : renN D n = n := by
-  have : n ∉ D := fun h => by have := hD n h; rw [hn] at this; cases this
-  simp [Bridge.Close.renN, this]
-
-theorem renX_c {n : String} {ls : List Nat} (hn : reserved n = true) : renX D (.c n ls) = .c n ls := by
-  simp [renX, renN_fix hD hn]
-
-theorem renX_shTy : ∀ s : Sh, renX D (shTy s) = shTy s
-  | .uw => renX_c hD (by decide)
-  | .nt => renX_c hD (by decide)
-  | .bf => renX_c hD (by decide)
-  | .ls => by simp [shTy, renX, renN_fix hD (n := "List") (by decide), renN_fix hD (n := "UInt8") (by decide)]
-  | .p a b => by
-    simp [shTy, ExprSpec.apps, renX, renN_fix hD (n := "Prod") (by decide), renX_shTy a, renX_shTy b]
 
 theorem renX_piX' (r : X) : ∀ ss : List Sh,
     renX D (Gen.genDef.piX' (ss.map shTy) r) = Gen.genDef.piX' (ss.map shTy) (renX D r)
@@ -174,36 +160,14 @@ theorem renX_lamX' (b : X) : ∀ ss : List Sh,
     show X.lam (renX D (shTy s)) (renX D (Gen.genDef.lamX' _ b)) = X.lam _ _
     rw [renX_shTy hD, renX_lamX' b ss]; rfl
 
-omit hD in
-theorem renN_casesOn {n : String} (h : renN D n = "Nat.casesOn") : n = "Nat.casesOn" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
-
-theorem noNC_renX : ∀ x : X, noNC x = true → noNC (renX D x) = true
-  | .c n _, h => by
-    simp only [noNC, renX, outside, List.contains_cons, List.contains_nil, Bool.or_false, Bool.not_eq_true',
-      beq_eq_false_iff_ne] at h ⊢
-    exact fun e => h (renN_casesOn (D := D) e)
-  | .app f a, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX f h.1, noNC_renX a h.2⟩
-  | .lam t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
-  | .pi t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
-  | .lt _ t v b, h => by
-    simp only [noNC, renX, Bool.and_eq_true] at h ⊢
-    exact ⟨⟨noNC_renX t h.1.1, noNC_renX v h.1.2⟩, noNC_renX b h.2⟩
-  | .bv _, _ | .nat _, _ => rfl
-
 theorem Form_ren {e : String × X × X} (h : Form e) : Form (renN D e.1, renX D e.2.1, renX D e.2.2) := by
   obtain ⟨n, ty, v⟩ := e
   obtain ⟨ps, res, b, rfl, rfl, hb⟩ := h
   refine ⟨ps, res, renX D b, by simp [renX_piX' hD, renX_shTy hD], renX_lamX' hD b ps, ?_⟩
   rcases hb with hb | ⟨M, i, z, T, s, rfl⟩
-  · exact .inl (noNC_renX hD b hb)
+  · exact .inl (noNC_renX b hb)
   · refine .inr ⟨renX D M, i, renX D z, renX D T, renX D s, ?_⟩
-    simp [renX, renX_shTy hD, renN_fix hD (n := "Nat.casesOn") (by decide)]
+    simp [renX, renX_shTy hD, renN_res hD (n := "Nat.casesOn") (by decide)]
 
 end ren
 

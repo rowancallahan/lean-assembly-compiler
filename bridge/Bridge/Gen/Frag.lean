@@ -47,6 +47,10 @@ def fragTab (ph : List (Name × Head)) : Tab := fun n => (fragTabL ph).lookup n
 `GenNorm.auxNameOf?`) -/
 def auxName? (n : Name) : Option Name := auxNameOf? n
 
+theorem kname_aux (d : Name) (i : Nat) : auxName? ((kname d i).str "eq") = some (kname d i) := rfl
+theorem kbname_aux (d : Name) (i : Nat) (b : Bool) :
+    auxName? ((kbname d i b).str "eq") = some (kbname d i b) := by cases b <;> rfl
+
 /-- the last argument of an application spine -/
 def lastArg : Expr → Option Expr
   | .app _ a => some a

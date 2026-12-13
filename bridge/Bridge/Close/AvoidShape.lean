@@ -20,18 +20,6 @@ def RK.rhs? : RK → Option Expr
   | _ => none
 
 
-theorem shOfE_trS : ∀ s : Sh, shOfE (trS s) = some s := by
-  intro s
-  induction s with
-  | uw => decide +kernel
-  | nt => decide +kernel
-  | ls => decide +kernel
-  | bf => decide +kernel
-  | p a b iha ihb =>
-    simp only [trS, shTy] at *
-    have : trName "Prod" = Real.NanoDen.nm "Prod" := by decide +kernel
-    simp [ExprSpec.apps, Real.tr, shOfE, this, iha, ihb]
-
 theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
   intro s
   induction s with
@@ -47,28 +35,6 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
 theorem avoidC_inhE {L : Name → Bool} (hN : NoPre L) (s : Sh) : avoidC L (inhE (trS s)) = true := by
   rw [inhE, shOfE_trS]
   exact avoidC_mono hN (avoidC_inhS_close s)
-
-private theorem lastArg_apps_bvar : ∀ (l : List Expr) (f : Expr), (∀ a ∈ l, ∃ i, a = .bvar i) →
-    (Gen.lastArg f = none ∨ ∃ i, Gen.lastArg f = some (.bvar i)) →
-    (Gen.lastArg (Engine.apps f l) = none ∨ ∃ i, Gen.lastArg (Engine.apps f l) = some (.bvar i))
-  | [], _, _, h => h
-  | a :: l, f, h, _ => by
-    obtain ⟨i, rfl⟩ := h a (by simp)
-    exact lastArg_apps_bvar l (.app f (.bvar i)) (fun x hx => h x (List.mem_cons_of_mem _ hx)) (Or.inr ⟨i, rfl⟩)
-
-private theorem bvarsE_bvar : ∀ n, ∀ a ∈ bvarsE n, ∃ i, a = .bvar i
-  | 0, a, h => by simp [bvarsE] at h
-  | n + 1, a, h => by
-    simp only [bvarsE, List.mem_cons] at h
-    rcases h with rfl | h
-    · exact ⟨_, rfl⟩
-    · exact bvarsE_bvar n a h
-
-private theorem lastArg_apps_append (f : Expr) (l : List Expr) (x : Expr) :
-    Gen.lastArg (Engine.apps f (l ++ [x])) = some x := by
-  induction l generalizing f with
-  | nil => rfl
-  | cons a l ih => exact ih (.app f a)
 
 private theorem thmRK_auxThm {L : Name → Bool} (hN : NoPre L) (name : Name) (Ts : List Sh) (S : Sh) (rhs : Expr)
     (r : RK) (h : thmRK (auxThm name Ts S rhs) = some r) : ShapeAv L r := by

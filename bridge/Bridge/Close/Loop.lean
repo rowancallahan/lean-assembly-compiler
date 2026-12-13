@@ -817,10 +817,10 @@ theorem loopHyp_of (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC iz) {
     (hN : ∀ ψ, NatSem M ψ NV Z0 SU) (φ : LevelParam → Nat) :
     ∃ RV P, LoopHyp M φ NV Z0 SU ru cR (rest.map trS) (trS res) (tr (zRemap rest.length z))
       (tr (sRemap nS rest.length s)) RV P ∧ RV ∈ˢ univ 1 := by
-  obtain ⟨RV, hR, hRU⟩ := closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS res) c.hres
+  obtain ⟨RV, hR, hRU⟩ := closed_ty1 hP hnat htab heqs φ (GenNorm.sc_trS res) c.hres
   have hRs1 : ∀ T ∈ rest.map trS, ∃ A, (∀ ρ, Denotes M.cval env φ ρ T A) ∧ A ∈ˢ univ 1 := fun T hT => by
     obtain ⟨sh, hsh, rfl⟩ := List.mem_map.mp hT
-    exact closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS sh) (c.hT sh hsh)
+    exact closed_ty1 hP hnat htab heqs φ (GenNorm.sc_trS sh) (c.hT sh hsh)
   obtain ⟨P, hPi, hPU⟩ := piV_den1 hR hRU _ hRs1
   refine ⟨RV, P, ⟨hN, c.hfR, c.hrmR, c.hlpR, fun T hT => (hRs1 T hT).imp fun A h => h.1, hR, hPi, hPU, c.hwZ,
     c.hwS, fun ρ xs hm => ?_, fun ρ k ih xs hk hih hm => c.hS φ ρ NV P RV k ih xs (hN φ).dN hPi hR hk hih hm⟩, hRU⟩
@@ -1063,10 +1063,10 @@ theorem SuccTyped.mono {M : Model V env} (hP : CvalParams M) (hnat : natLitSuppo
   intro φ ρ NV P RV k ih xs hN hPi hR hk hih hm
   let ρ0 : BVarIdx → V := fun _ => empty
   obtain ⟨NV0, Z0, SU, hN0⟩ := natSem hP hnat
-  obtain ⟨RV0, hR0, hRU⟩ := closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS res) hres
+  obtain ⟨RV0, hR0, hRU⟩ := closed_ty1 hP hnat htab heqs φ (GenNorm.sc_trS res) hres
   have hRs1 : ∀ T ∈ rest.map trS, ∃ A, (∀ ρ, Denotes M.cval env φ ρ T A) ∧ A ∈ˢ univ 1 := fun T hT' => by
     obtain ⟨sh, hsh, rfl⟩ := List.mem_map.mp hT'
-    exact closed_ty1 hP hnat htab heqs φ (GenIte.sc_trS sh) (hT sh hsh)
+    exact closed_ty1 hP hnat htab heqs φ (GenNorm.sc_trS sh) (hT sh hsh)
   obtain ⟨P0, hPi0, -⟩ := piV_den1 hR0 hRU _ hRs1
   obtain rfl := Denotes_functional (htr φ ρ0 _ _ ((hN0 φ).dN ρ0)) (hN ρ0)
   obtain rfl := Denotes_functional (htr φ ρ0 _ _ (hPi0 ρ0)) (hPi ρ0)

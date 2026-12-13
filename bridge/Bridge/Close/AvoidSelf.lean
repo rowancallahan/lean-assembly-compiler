@@ -24,17 +24,6 @@ theorem renX_piX' (D : List String) (r : X) : ∀ ts : List X,
     have ih := renX_piX' D r ts
     simp only [Gen.genDef.piX', List.foldr_cons, List.map_cons, renX] at *; rw [ih]
 
-/-- the shape constants -/
-def shNames : List String := ["UInt64", "Buf", "List", "UInt8", "Nat", "Prod"]
-
-theorem renX_shTy {D : List String} (hD : ∀ s ∈ shNames, s ∉ D) : ∀ s : Sh, renX D (shTy s) = shTy s
-  | .uw => by simp [shTy, U, renX, renN, hD "UInt64" (by simp [shNames])]
-  | .bf => by simp [shTy, renX, renN, hD "Buf" (by simp [shNames])]
-  | .nt => by simp [shTy, renX, renN, hD "Nat" (by simp [shNames])]
-  | .ls => by simp [shTy, renX, renN, hD "List" (by simp [shNames]), hD "UInt8" (by simp [shNames])]
-  | .p a b => by
-    simp [shTy, ExprSpec.apps, renX, renN, hD "Prod" (by simp [shNames]), renX_shTy hD a, renX_shTy hD b]
-
 theorem consts_shTy : ∀ s : Sh, "Nat.casesOn" ∉ consts (shTy s)
   | .uw => by simp [shTy, U, consts]
   | .bf | .nt => by simp [shTy, consts]
@@ -98,11 +87,7 @@ theorem hself_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitX
     · rw [hval] at hNC
       exact consts_noNC hb' (consts_lamX'_shTy b' ps' hNC)
     · -- a loop body: `strip` lands on the loop, contradicting `¬ IsLoopB b`
-      have hD : ∀ s ∈ shNames, s ∉ renDom o := fun s hs c => by
-          obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_filter.mp c).1
-          have := hres e he
-          simp only [shNames, List.mem_cons, List.not_mem_nil, or_false] at hs
-          rcases hs with h' | h' | h' | h' | h' | h' <;> rw [h'] at this <;> simp [reserved] at this
+      have hD := renDom_res hres
       have hNat : (renDom o).contains "Nat.casesOn" = false := by
         cases c : (renDom o).contains "Nat.casesOn"
         · rfl
@@ -136,9 +121,6 @@ theorem consts_lamX'_sub (m : String) (b : X) : ∀ ts : List X, m ∈ consts b 
     simp only [Gen.genDef.lamX', List.foldr_cons, consts, List.mem_append]
     exact .inr (consts_lamX'_sub m b ts h)
 
-theorem pshape_ne_str {A B : Name} (hA : PShape A) (hB : PShape B) (s : String) : A ≠ B.str s := by
-  rcases hA with rfl | ⟨a, rfl⟩ <;> rcases hB with rfl | ⟨b, rfl⟩ <;> simp
-
 /-- two λ-telescopes over non-λ bodies agree on their bodies -/
 theorem tele_eq : ∀ (P : List Ps) (Ts : List X) (B b : X), (∀ t c, B ≠ .lam t c) → (∀ t c, b ≠ .lam t c) →
     lamX P B = Gen.genDef.lamX' Ts b → B = b
@@ -164,14 +146,10 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
   obtain ⟨⟨n, ty, v⟩, hmem, rfl⟩ := List.mem_map.mp he
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
   simp only at hs hb ⊢
-  rw [renN_renS (List.mem_map_of_mem hmem)]
+  rw [Gen.renN_renS (List.mem_map_of_mem hmem)]
   obtain ⟨ps', res', b', hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
   simp only at hty hval
-  have hD : ∀ s ∈ shNames, s ∉ renDom o := fun s hs c => by
-    obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_filter.mp c).1
-    have := hres e he
-    simp only [shNames, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with h' | h' | h' | h' | h' | h' <;> rw [h'] at this <;> simp [reserved] at this
+  have hD := renDom_res hres
   rw [hty, renX_piX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD), renX_shTy hD,
     Gen.ShapeB.sigTy_piX'] at hs
   cases hs
@@ -201,7 +179,7 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
     simp only [renX, Option.some.injEq, X.app.injEq, X.lam.injEq] at hb
     obtain ⟨⟨⟨⟨-, -⟩, -⟩, rfl⟩, -⟩ := hb
     -- every constant of `z'`: a fragment constant, or an earlier def
-    have hcl : ∀ c ∈ xcsA (renX (renDom o) z'),
+    have hcl : ∀ c ∈ xcs (renX (renDom o) z'),
         (∃ m ∈ consts v, fragC m = true ∧ c = m) ∨ (∃ j' < j, ∃ e1, o[j']? = some e1 ∧ c = renS e1.1) := by
       intro c hc
       rw [xcsA_eq] at hc
@@ -227,13 +205,13 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
         | some e1' =>
           simp only [h1, Option.map_some, Option.some.injEq] at e1
           refine .inr ⟨j', hj', e1', h1, ?_⟩
-          rw [← e1, renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h1))]
+          rw [← e1, Gen.renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h1))]
       · refine .inl ⟨m, hmv, hf, renN_of_not ?_⟩
         cases c : (renDom o).contains m
         · rfl
         · exact absurd (List.contains_iff_mem.mp c) (hfrag _ hmem m hmv hf).2.2
     have hdn := hdot _ hmem
-    have hPD : PShape (trName (renS n)) := pshape_ren hdn
+    have hPD : DefNm (trName (renS n)) := pshape_ren hdn
     have hRt := pshape_root hPD
     have hpos : ∀ j' < j, ∀ e1 : String × X × X, o[j']? = some e1 → e1.1 ≠ n := by
       intro j' hj' e1 h1 e'
@@ -263,8 +241,8 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
       · have he1 := List.mem_of_getElem? h1
         have hP1 := pshape_ren (hdot _ he1)
         simp only [lpL, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
-        exact ⟨⟨fun e => hpos j' hj' e1 h1 (trName_renS_inj (hdot _ he1) hdn e), pshape_ne_str hP1 hPD _⟩,
-          pshape_ne_str hP1 hPD _⟩
+        exact ⟨⟨fun e => hpos j' hj' e1 h1 (trName_renS_inj (hdot _ he1) hdn e), defNm_str_ne hP1 hPD _⟩,
+          defNm_str_ne hP1 hPD _⟩
 
 /-- **`ProgCkE`'s `allSuf` for every program `emitXs` accepts**, given the full-table typing (`hk`), the loop
 groups' own check (`hlp`), the FL converse (`hFL`, `hdef`, emitter facts) and the loops' zero-arm body fact (`hz`) -/

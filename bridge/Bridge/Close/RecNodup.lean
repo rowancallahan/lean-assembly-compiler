@@ -24,9 +24,6 @@ theorem repr_ne {j : Nat} {s : String} (hs : ∃ c ∈ s.toList, c.isDigit = fal
   have := Nat.isDigit_of_mem_toDigits (by decide) (by decide) h
   rw [hd] at this; cases this
 
-/-- a renamed def name -/
-def DefNm (n : Name) : Prop := n = .str .anonymous "m" ∨ ∃ a, n = .str (.str .anonymous "nanoProg") a
-
 theorem isAt_ne_str {d : Name} {j : Nat} {k : Name} (h : IsAt d j k) {s : String} (hs : ∃ c ∈ s.toList, c.isDigit = false) (m : Name) :
     k ≠ .str m s := by
   obtain ⟨X, rfl, -⟩ := isAt_form h
@@ -68,15 +65,6 @@ theorem iteN_ne_defStr {r : String} (hr : r ∈ iteRootL) {x s : String} {n : Na
   · injection e1 with e3; cases e3
 
 
-theorem auxNameOf_eq {n k : Name} (h : auxNameOf? n = some k) : n = k.str "eq" ∧ isAuxName k = true := by
-  unfold auxNameOf? at h
-  split at h
-  · rename_i m
-    split at h
-    · cases h; rename_i hm; exact ⟨rfl, hm⟩
-    · cases h
-  · cases h
-
 /-! ## the records of one def -/
 
 /-- the def's own group: `.pd` or `.lp` (whose `sAux` comes from `A1`) -/
@@ -91,11 +79,6 @@ def DefCls (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X
     (∀ r ∈ defRecs sig kf e, (∃ t ∈ A0 ++ A1, itRK t = some r) ∨ (∃ t ∈ A0, thmRK t = some r) ∨
       IsMain (trName e.1) A1 r) ∧
     (∀ r ∈ defRecs sig kf e, ∀ r' ∈ defRecs sig kf e, IsMain (trName e.1) A1 r → IsMain (trName e.1) A1 r' → r = r')
-
-theorem itRK_it {t : Thm} {r : RK} (h : itRK t = some r) : ∃ s, r = .it s := by
-  unfold itRK at h
-  repeat' split at h
-  all_goals first | (simp only [Option.some.injEq] at h; exact ⟨_, h.symm⟩) | cases h
 
 theorem thmRK_names {t : Thm} {r : RK} (h : thmRK t = some r) :
     ∃ k, Gen.auxName? t.n = some k ∧ gNames r.toG = [k, t.n] := by
@@ -413,11 +396,6 @@ end
 
 /-! ## each group's names are distinct -/
 
-theorem str_ne_self : ∀ (k : Name) (s : String), Name.str k s ≠ k
-  | .anonymous, _, h => by cases h
-  | .str k' s', s, h => by injection h with h1 _; exact str_ne_self k' s' h1
-  | .num k' i, s, h => by cases h
-
 theorem filterMap_thmRK_names : ∀ (l : List Thm),
     (l.filterMap thmRK).flatMap (fun x => gNames x.toG) = (AN l).flatMap (fun k => [k, k.str "eq"])
   | [] => rfl
@@ -456,11 +434,6 @@ theorem kk_nodup {d : Name} : ∀ {L : List Name}, L.Nodup → (∀ k ∈ L, ∃
       subst hab
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
       exact hout a ha hb
-
-theorem flat_names : ∀ l : List RK, (l.map RK.toG).flatten.map Ent.name = l.flatMap fun x => gNames x.toG
-  | [] => rfl
-  | x :: l => by
-    simp only [List.map_cons, List.flatten_cons, List.map_append, List.flatMap_cons, flat_names l]; rfl
 
 section
 variable {sig : String → Option (List Sh × Sh)} {kf : Nat}
@@ -549,12 +522,6 @@ theorem dd_sub : ∀ (rest acc : List RK) (L : List RK), (∀ r ∈ rest, r ∈ 
 
 theorem mem_dedupRK {L : List RK} {r : RK} (h : r ∈ dedupRK L) : r ∈ L :=
   dd_sub L [] L (fun _ h => h) (fun _ h => by cases h) r (by rw [← dedupRK_eq]; exact h)
-
-theorem nameRoot_str (n : Name) (s : String) (h : n ≠ .anonymous) : nameRoot (n.str s) = nameRoot n := by
-  cases n with
-  | anonymous => exact absurd rfl h
-  | str p s' => rfl
-  | num p i => rfl
 
 theorem defNm_root {d : Name} (hd : DefNm d) : nameRoot d = some "m" ∨ nameRoot d = some "nanoProg" := by
   rcases hd with rfl | ⟨a, rfl⟩

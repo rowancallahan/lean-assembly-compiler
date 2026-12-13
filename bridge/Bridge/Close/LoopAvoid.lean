@@ -13,11 +13,6 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real
 /-- a loop def's own names -/
 def lpL (d : Name) (n : Name) : Bool := n == d || n == d.str "zero" || n == d.str "succ"
 
-theorem strNe : ∀ (k : Name) (s : String), Name.str k s ≠ k
-  | .anonymous, _, h => by cases h
-  | .str k' s', s, h => by injection h with h1 _; exact strNe k' s' h1
-  | .num k' i, s, h => by cases h
-
 theorem strNe2 : ∀ (k : Name) (X j : String), Name.str (Name.str k X) j ≠ k
   | .anonymous, _, _, h => by cases h
   | .str k' s', X, j, h => by injection h with h1 _; exact strNe2 k' s' X h1
@@ -40,11 +35,6 @@ theorem avoidX_xcs {L : Name → Bool} : ∀ {x : X}, avoidX L x = true → ∀ 
     · exact avoidX_xcs h.2 c hc
   | .bv _, _, c, hc | .nat _, _, c, hc => by simp [xcs] at hc
 
-theorem lp_flat_names : ∀ l : List RK, (l.map RK.toG).flatten.map Ent.name = l.flatMap fun x => gNames x.toG
-  | [] => rfl
-  | x :: l => by
-    simp only [List.map_cons, List.flatten_cons, List.map_append, List.flatMap_cons, lp_flat_names l]; rfl
-
 theorem lp_thm_names : ∀ (l : List Thm), ∀ n ∈ (l.filterMap thmRK).flatMap (fun x => gNames x.toG),
     ∃ t ∈ l, ∃ k, auxNameOf? t.n = some k ∧ (n = k ∨ n = k.str "eq") := by
   intro l n hn
@@ -56,7 +46,7 @@ theorem lp_thm_names : ∀ (l : List Thm), ∀ n ∈ (l.filterMap thmRK).flatMap
   refine ⟨t, ht, k, hk, ?_⟩
   rcases hnx with rfl | rfl
   · exact .inl rfl
-  · exact .inr (auxNameOf_some hk).1
+  · exact .inr (auxNameOf_eq hk).1
 
 theorem fixedN_not_close : fixedN.all (fun n => !closeName n) = true := by decide +kernel
 
@@ -114,7 +104,7 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
           List.not_mem_nil, or_false, Ent.name] at hm'
         rcases hm' with h0 | h0 | h0 | h0
         · exact .inl h0
-        · rw [lp_flat_names] at h0; exact .inr (.inl (lp_thm_names _ m h0))
+        · rw [flat_names] at h0; exact .inr (.inl (lp_thm_names _ m h0))
         · exact .inr (.inr (.inl h0))
         · exact .inr (.inr (.inr h0))
       rcases N_cnsts (trName e.1) q Γ' y m hm with hu | hf | ⟨j, hj1, hj2, hj⟩
@@ -127,8 +117,8 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
         · exact a2.1.1 h0
         · have : auxLike (trName c) = true := by
             rcases hk' with h0 | h0
-            · rw [h0]; simp [auxLike, (auxNameOf_some hk).2]
-            · rw [h0]; simp [auxLike, auxNameOf?, (auxNameOf_some hk).2]
+            · rw [h0]; simp [auxLike, (auxNameOf_eq hk).2]
+            · rw [h0]; simp [auxLike, auxNameOf?, (auxNameOf_eq hk).2]
           rw [a1] at this; cases this
         · exact a2.1.2 h0
         · exact a2.2 h0
@@ -151,8 +141,8 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
             simp only [loopZPos, loopSPos, size] at hjz hj1'
             omega
           · injection h0 with _ h0'; exact toString_ne_eq j h0'
-        · injection h0 with h0'; exact strNe _ _ h0'
-        · injection h0 with h0'; exact strNe _ _ h0'
+        · injection h0 with h0'; exact str_ne_self _ _ h0'
+        · injection h0 with h0'; exact str_ne_self _ _ h0'
   · simp at h
 
 end Bridge.Close

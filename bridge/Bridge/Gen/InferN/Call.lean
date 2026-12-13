@@ -10,10 +10,7 @@ namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 
-theorem inst_trS (s : Sh) : inst [] [] (trS s) = trS s := inst_nil (k := 0) (GenIte.sc_trS s)
-
-theorem substB_inst_trS (done : List Expr) (s : Sh) : substB done (inst [] [] (trS s)) = trS s := by
-  rw [inst_trS, GenIte.trS_sub]
+theorem inst_trS (s : Sh) : inst [] [] (trS s) = trS s := inst_nil (k := 0) (GenNorm.sc_trS s)
 
 /-- the arguments, each paired with its position (as `spArgs` lists them) -/
 theorem chk_closed {ph d Γ} : ∀ (qs : List (X × Nat)) (ps : List Sh) (done : List Expr),
@@ -38,7 +35,7 @@ theorem case_call {ph d i Γ} {n : String} {as : List X} {ps : List Sh} {res : S
 theorem prim_tab {ph : List (Name × Head)} {n : String} {ps : List Sh} {res : Sh}
     (h : VType.primSig n = some (ps, res)) : fragTab ph (trName n) = some ⟨[], ps.map trS, trS res⟩ := by
   have := VType.primSig_names h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     (simp only [VType.primSig, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; rfl)
 end Bridge.Gen.InferN

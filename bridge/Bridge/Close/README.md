@@ -7,6 +7,8 @@ The headline's model side: con-leche runs ONCE, on the fixed prelude (`Prelude.l
   `ProgCkEmit.lean` / `ProgCkSuf.lean` / `FullLpMain.lean` (the program check holds for every `emitXs`-accepted program).
 * The env: `Gen.lean` (`genClose`, `groupsOf`, `PreOk`, `ProgCkN`), `Rename.lean` (`renameProg`, namespace `nanoProg`),
   `Extend`, `Stores`, `Stored`, `Heads`, `Names`, `Orig`.
+* Shared small facts (one copy each): `Common.lean` (names, constants of a term, argument spines, `itRK`, `closeTab`,
+  the dedup fold); the renaming's own facts are in `../Common/Ren.lean`.
 * Semantics: `Step`/`StepB`/`Phi`/`Typed`/`LamTy`/`Inst`/`Lift` (denotation of records), `Ite`, `Loop*` (fuel loops),
   `Sep.lean` (distinct byte lists denote distinct values).
 * FullOk (checks hold at all large fuels): `Full*.lean` (`FullOkMain`, `FullLp*` loop slice, `FullP*`),
@@ -18,8 +20,8 @@ Kind: proof (the generator and checker definitions exist for the proof; nothing 
 | kind | files | lines |
 |---|--:|--:|
 | spec | 1 | 207 |
-| proof | 110 | 22,133 |
-| total | 111 | 22,340 |
+| proof | 109 | 21,513 |
+| total | 110 | 21,720 |
 
 Lines are `wc -l` over the `*.lean` files of this folder (spec = `Rename.lean`).
 

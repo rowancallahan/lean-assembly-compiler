@@ -67,20 +67,14 @@ theorem notMem_defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) {D :
 
 /-! ## the constants of a source term -/
 
-def xcsA : X → List String
-  | .c n _ => [n]
-  | .app f a | .lam f a | .pi f a => xcsA f ++ xcsA a
-  | .lt _ t v b => xcsA t ++ xcsA v ++ xcsA b
-  | _ => []
-
-theorem avoidX_of {L : Name → Bool} : ∀ {x : X}, (∀ c ∈ xcsA x, L (trName c) = false) → avoidX L x = true
-  | .c n _, h => by simp [avoidX, h n (by simp [xcsA])]
+theorem avoidX_of {L : Name → Bool} : ∀ {x : X}, (∀ c ∈ xcs x, L (trName c) = false) → avoidX L x = true
+  | .c n _, h => by simp [avoidX, h n (by simp [xcs])]
   | .app f a, h | .lam f a, h | .pi f a, h => by
-    simp only [xcsA, List.mem_append] at h
+    simp only [xcs, List.mem_append] at h
     simp only [avoidX, Bool.and_eq_true]
     exact ⟨avoidX_of fun c hc => h c (.inl hc), avoidX_of fun c hc => h c (.inr hc)⟩
   | .lt _ t v b, h => by
-    simp only [xcsA, List.mem_append] at h
+    simp only [xcs, List.mem_append] at h
     simp only [avoidX, Bool.and_eq_true]
     exact ⟨⟨avoidX_of fun c hc => h c (.inl (.inl hc)), avoidX_of fun c hc => h c (.inl (.inr hc))⟩,
       avoidX_of fun c hc => h c (.inr hc)⟩
@@ -121,7 +115,7 @@ theorem cross_def (e : String × X × X) (o2 : List (String × X × X)) (hD : Pr
     (hI : ∀ e' ∈ o2, Incomp (trName e.1) (trName e'.1))
     (hcl : ∀ e' ∈ o2, ∀ n ∈ recNames ((defRecs sig kf e').map RK.toG), closeName n = true)
     (hcall : ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b →
-      ∀ c ∈ xcsA b, closeName (trName c) = true → ∀ e' ∈ o2, trName c ∉ recNames ((defRecs sig kf e').map RK.toG)) :
+      ∀ c ∈ xcs b, closeName (trName c) = true → ∀ e' ∈ o2, trName c ∉ recNames ((defRecs sig kf e').map RK.toG)) :
     ∀ x ∈ defRecs sig kf e, AvoidP (namesOf sig kf o2) x := by
   have hNo : NoPre (namesOf sig kf o2) := fun n hn => by
     obtain ⟨e', he', hm⟩ := namesOf_mem sig kf hn; exact hcl e' he' n hm
@@ -187,7 +181,7 @@ theorem avoidP_prog {kf : Nat} {o : List (String × X × X)}
     (hbody : ∀ e ∈ o, ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b → ¬ IsLoopB b →
       avoidX auxLike b = true ∧ avoidX (pdL (trName e.1)) b = true)
     (hcall : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
-      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true →
+      strip ps.length e.2.2 = some b → ∀ c ∈ xcs b, closeName (trName c) = true →
       ∀ e' ∈ o2, trName c ∉ recNames ((defRecs (sigOf o) kf e').map RK.toG))
     (hloop : ∀ e ∈ o, ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b → IsLoopB b →
       ∀ Aj x Bj, defRecs (sigOf o) kf e = Aj ++ x :: Bj →
@@ -205,19 +199,6 @@ theorem avoidP_prog {kf : Nat} {o : List (String × X × X)}
 
 /-! ## two of `avoidP_prog`'s hypotheses from simpler facts -/
 
-theorem dd_cover : ∀ (F acc : List RK), ∀ y ∈ F, ∃ z ∈ F.foldl ddStepE acc, z.toG = y.toG
-  | [], _, y, h => by simp at h
-  | f :: F, acc, y, h => by
-    simp only [List.foldl_cons]
-    rcases List.mem_cons.mp h with rfl | h
-    · have : ∃ z ∈ ddStepE acc y, z.toG = y.toG := by
-        unfold ddStepE; split
-        · rename_i hd; obtain ⟨z, hz, e⟩ := List.any_eq_true.mp hd; exact ⟨z, hz, of_decide_eq_true e⟩
-        · exact ⟨y, by simp, rfl⟩
-      obtain ⟨z, hz, e⟩ := this
-      exact ⟨z, (dd_prefix F _).subset hz, e⟩
-    · exact dd_cover F _ y h
-
 /-- `hcl` from `ProgCk`'s first conjunct: `dedupRK` keeps an equal copy of every record -/
 theorem hcl_of {kf : Nat} {o : List (String × X × X)} (hR : (recNames (groupsOf kf o)).all closeName = true) :
     ∀ e ∈ o, ∀ n ∈ recNames ((defRecs (sigOf o) kf e).map RK.toG), closeName n = true := by
@@ -226,6 +207,6 @@ theorem hcl_of {kf : Nat} {o : List (String × X × X)} (hR : (recNames (groupsO
   obtain ⟨z, hz, hzy⟩ := dd_cover (o.flatMap (defRecs (sigOf o) kf)) [] y (List.mem_flatMap.mpr ⟨e, he, hy⟩)
   refine List.all_eq_true.mp hR n (mem_recNames_map.mpr ⟨z, ?_, hzy ▸ hny⟩)
   show z ∈ dedupRK _
-  rw [dedupRK_foldl]; exact hz
+  rw [dedupRK_eq]; exact hz
 
 end Bridge.Close

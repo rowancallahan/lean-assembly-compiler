@@ -135,7 +135,7 @@ theorem cases_frag : Cases M φ encB o kf thms where
     · subst h5; exact GenBuf.case_bpush acc hP hnat htab heqs hthms hprog.sh htabU heqsU hGU hpw hp
     obtain ⟨ps, res, hps, -, -⟩ := prim_sh hp
     have hn := primSig_names hps
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+    simp only [primNames, List.mem_cons, List.not_mem_nil, or_false] at hn
     rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all
   call ha hpw hl hs _ hb := case_call acc hP hnat htab heqs hthms (hty_flat htabE heqsE htabI henc hlev) hprog.sh hsf hprog ha hpw hl hs hb
 end sem

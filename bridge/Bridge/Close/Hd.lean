@@ -9,18 +9,6 @@ open Bridge.Real.NanoDen (nm nm2)
 open Bridge.Real.NanoLDen (ltC decC bleC natModC litC big u64ofC boolC boolTy)
 open Bridge.Real.NanoDen (u64C ofNatNatC)
 
-theorem dfold_elems : ∀ (xs acc : List RK), ∀ y ∈ xs.foldl dstep acc, y ∈ acc ∨ y ∈ xs
-  | [], _, _, h => .inl h
-  | x :: xs, acc, y, h => by
-    simp only [List.foldl_cons] at h
-    rcases dfold_elems xs _ y h with h | h
-    · unfold dstep at h; split at h
-      · exact .inl h
-      · rcases List.mem_append.mp h with h | h
-        · exact .inl h
-        · simp at h; exact .inr (h ▸ List.mem_cons_self)
-    · exact .inr (List.mem_cons_of_mem _ h)
-
 /-! ## let-freeness -/
 
 theorem lfree_apps : ∀ (as : List Expr) (f : Expr), letFree f = true → (∀ a ∈ as, letFree a = true) →
@@ -132,7 +120,7 @@ theorem aux_form (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) 
       · rename_i sv hsv
         split at ht
         · rcases List.mem_cons.mp ht with rfl | ht
-          · exact .inr (.inl ⟨_, _, _, _, kname_aux d i, lfree_N _ _ _ _, rfl⟩)
+          · exact .inr (.inl ⟨_, _, _, _, Gen.kname_aux d i, lfree_N _ _ _ _, rfl⟩)
           · exact ihb sv t ht
         · simp at ht
       · simp at ht
@@ -145,7 +133,7 @@ theorem aux_form (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) 
       · rename_i l r hlr
         split at ht
         · rcases List.mem_cons.mp ht with rfl | ht
-          · exact .inr (.inr ⟨_, _, _, _, _, _, kname_aux d i, lfree_N _ _ _ _, rfl⟩)
+          · exact .inr (.inr ⟨_, _, _, _, _, _, Gen.kname_aux d i, lfree_N _ _ _ _, rfl⟩)
           · exact ihb l r t ht
         · simp at ht
       · simp at ht
@@ -157,9 +145,9 @@ theorem aux_form (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) 
     · split at ht
       · rename_i s hs
         rcases List.mem_cons.mp ht with rfl | ht
-        · exact .inr (.inl ⟨_, _, _, _, kbname_aux d i true, lfree_N _ _ _ _, rfl⟩)
+        · exact .inr (.inl ⟨_, _, _, _, Gen.kbname_aux d i true, lfree_N _ _ _ _, rfl⟩)
         rcases List.mem_cons.mp ht with rfl | ht
-        · exact .inr (.inl ⟨_, _, _, _, kbname_aux d i false, lfree_N _ _ _ _, rfl⟩)
+        · exact .inr (.inl ⟨_, _, _, _, Gen.kbname_aux d i false, lfree_N _ _ _ _, rfl⟩)
         rcases List.mem_append.mp ht with ht | ht
         · rcases List.mem_append.mp ht with ht | ht
           · exact .inl ⟨s, ht⟩
@@ -393,7 +381,7 @@ theorem headSc_closed {Ts : List Expr} {B : Expr} (hT : ∀ T ∈ Ts, sc 0 T = t
   exact sc_mono (Nat.zero_le _) (hT _ (List.getElem_mem hi))
 
 theorem sc_trS_list (Ts : List Sh) : ∀ T ∈ Ts.map trS, sc 0 T = true := by
-  intro T hT; simp only [List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact GenIte.sc_trS s
+  intro T hT; simp only [List.mem_map] at hT; obtain ⟨s, -, rfl⟩ := hT; exact GenNorm.sc_trS s
 
 /-- an accepted def's own record has its head -/
 theorem own_d (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)
@@ -444,7 +432,7 @@ theorem aux_d {t : Thm} (hf : AuxForm t) {k : Name} {h : Head} (hh : Gen.auxHead
       unfold Gen.auxHead; rw [hk]; simp only [Option.bind_eq_bind, Option.bind_some]
       rw [show (auxThm name Ts S rhs).lhs = Engine.apps (.const name []) (bvarsE Ts.length) from rfl, hp]
     rw [hhd] at hh; cases hh
-    refine ⟨?x, ?h1, ?h2, rfl, headSc_closed ?h3 (GenIte.sc_trS _)⟩
+    refine ⟨?x, ?h1, ?h2, rfl, headSc_closed ?h3 (GenNorm.sc_trS _)⟩
     case h1 =>
       unfold thmRK; rw [hk]; simp only
       rw [show (auxThm _ Ts S rhs).lhs = Engine.apps (.const _ []) (bvarsE Ts.length) from rfl, hp]
@@ -463,7 +451,7 @@ theorem aux_d {t : Thm} (hf : AuxForm t) {k : Name} {h : Head} (hh : Gen.auxHead
     unfold Gen.auxHead at hh; rw [hk] at hh; simp only [Option.bind_eq_bind, Option.bind_some] at hh
     rw [hp] at hh; simp only [Option.some.injEq, Prod.mk.injEq] at hh
     obtain ⟨rfl, rfl⟩ := hh
-    refine ⟨?y, ?g1, ?g2, rfl, headSc_closed ?g3 (GenIte.sc_trS _)⟩
+    refine ⟨?y, ?g1, ?g2, rfl, headSc_closed ?g3 (GenNorm.sc_trS _)⟩
     case g1 => unfold thmRK; rw [hk]; simp only; rw [hp]
     case g2 => simp only [RK.toG, List.mem_cons, List.not_mem_nil, or_false]; rw [htake]; simp; rfl
     case g3 =>
@@ -472,7 +460,7 @@ theorem aux_d {t : Thm} (hf : AuxForm t) {k : Name} {h : Head} (hh : Gen.auxHead
       rcases List.mem_append.mp hT with hT | hT
       · simp only [List.mem_reverse] at hT; exact sc_trS_list _ T hT
       · simp only [List.mem_singleton] at hT; subst hT
-        simp [Engine.apps, sc, GenIte.sc_trS]
+        simp [Engine.apps, sc, GenNorm.sc_trS]
 
 /-- every aux head of a def's equations is the head of one of the def's records -/
 theorem def_heads (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) (ty val : X)
@@ -534,7 +522,7 @@ theorem def_heads (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
             subst hh
             refine ⟨_, List.mem_append_right _ List.mem_cons_self,
               ⟨Gen.lamV (ps.map trS) (tr b), .regular 1, by simp [RK.toG, hTs, hS]⟩, rfl, ?_⟩
-            rw [hTs, hS]; exact headSc_closed (sc_trS_list _) (GenIte.sc_trS _)
+            rw [hTs, hS]; exact headSc_closed (sc_trS_list _) (GenNorm.sc_trS _)
           · obtain ⟨x, hx, hd, hps, hsc⟩ := aux_d (aux_form sig kf _ _ _ _ t ht) hh
             exact ⟨x, List.mem_append_left _ (List.mem_append_right _
               (List.mem_filterMap.mpr ⟨t, List.mem_reverse.mpr ht, hx⟩)), hd, hps, hsc⟩
@@ -556,7 +544,7 @@ theorem ph_rec {kf : Nat} {o : List (String × X × X)} (hprog : Gen.progOkB kf 
       simp only [hs, Option.map_some, Option.some.injEq] at hep
       subst hep
       obtain ⟨x, hx, hd⟩ := own_d (sigOf o) kf n ty val (hent _ he) hs
-      exact ⟨x, List.mem_flatMap.mpr ⟨_, he, hx⟩, hd, rfl, headSc_closed (sc_trS_list _) (GenIte.sc_trS _)⟩
+      exact ⟨x, List.mem_flatMap.mpr ⟨_, he, hx⟩, hd, rfl, headSc_closed (sc_trS_list _) (GenNorm.sc_trS _)⟩
   · obtain ⟨t, htm, htp⟩ := List.mem_filterMap.mp hp
     obtain ⟨⟨n, ty, val⟩, he, ht⟩ := List.mem_flatMap.mp htm
     obtain ⟨x, hx, hd⟩ := def_heads (sigOf o) kf n ty val ht htp
@@ -583,7 +571,7 @@ theorem m_head {kf : Nat} {o : List (String × X × X)} (h : Gen.progOkB kf o = 
       obtain ⟨⟨ty, body⟩, hl, hty⟩ := hs
       exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by
         simp only [hty, Option.map_some]; rfl⟩)
-    · have := primSig_names hp; simp at this
+    · have := primSig_names hp; simp [ExprSpec.primNames] at this
 
 theorem fragPre_close : ((Gen.fragPre ++ deqHeads).filter (fun p => closeName p.1)) = [(nm "m", mHead)] := by
   decide +kernel
@@ -600,7 +588,7 @@ theorem hd_rec {kf : Nat} {o : List (String × X × X)} (hprog : Gen.progOkB kf 
   intro g hg en hen
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hg
   have hy' : y ∈ o.flatMap (defRecs (sigOf o) kf) := by
-    rcases dfold_elems _ [] y hy with h | h
+    rcases dd_mem _ [] y hy with h | h
     · simp at h
     · exact h
   obtain ⟨e, he, hye⟩ := List.mem_flatMap.mp hy'

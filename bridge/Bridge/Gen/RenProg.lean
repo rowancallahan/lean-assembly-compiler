@@ -1,6 +1,6 @@
 /- Bridge.Gen.RenProg: the program checks survive `renameProg`. -/
 import Bridge.Real.VType
-import Bridge.Close.Rename
+import Bridge.Common.Ren
 import Bridge.GenNorm
 import Bridge.GenR
 import Bridge.GenCases
@@ -13,31 +13,7 @@ import Bridge.Gen.MainSig
 namespace Bridge.Gen.RenProg
 open ConLeche Bridge Bridge.Real
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases
-open Bridge.Close (renX renN renDom renameProg)
-
-section ren
-variable {D : List String} (hD : ∀ n ∈ D, reserved n = false)
-include hD
-
-theorem renN_res {n : String} (hn : reserved n = true) : renN D n = n := by
-  have : D.contains n = false := by
-    rcases hc : D.contains n with _ | _
-    · rfl
-    · have := hD n (List.contains_iff_mem.mp hc); rw [hn] at this; cases this
-  exact Bridge.Close.renN_of_not this
-
-theorem renX_c {n : String} {ls : List Nat} (hn : reserved n = true) : renX D (.c n ls) = .c n ls := by
-  simp [renX, renN_res hD hn]
-
-theorem renX_shTy : ∀ s : Sh, renX D (shTy s) = shTy s
-  | .uw => renX_c hD (by decide)
-  | .nt => renX_c hD (by decide)
-  | .bf => renX_c hD (by decide)
-  | .ls => by simp [shTy, renX, renN_res hD (n := "List") (by decide), renN_res hD (n := "UInt8") (by decide)]
-  | .p a b => by
-    simp [shTy, ExprSpec.apps, renX, renN_res hD (n := "Prod") (by decide), renX_shTy a, renX_shTy b]
-
-end ren
+open Bridge.Close (renX renN renDom renameProg renN_res renX_c renX_shTy renN_casesOn noNC_renX renDom_res renN_head renN_pc renN_ite)
 
 theorem spine_renX (D : List String) : ∀ e : X,
     ExprSpec.spine (renX D e) = (renX D (ExprSpec.spine e).1, (ExprSpec.spine e).2.map (renX D))
@@ -70,32 +46,22 @@ theorem apps_append_one (f : X) (as : List X) (a : X) : apps f (as ++ [a]) = .ap
   | nil => rfl
   | cons b as ih => exact ih (.app f b)
 
-theorem apps_spine : ∀ e : X, apps (ExprSpec.spine e).1 (ExprSpec.spine e).2 = e
-  | .app f a => by
-    have := apps_spine f
-    simp only [ExprSpec.spine]
-    rcases hs : ExprSpec.spine f with ⟨h, as⟩
-    rw [hs] at this
-    simp only at this ⊢
-    rw [apps_append_one, this]
-  | .c _ _ | .bv _ | .lam _ _ | .pi _ _ | .lt _ _ _ _ | .nat _ => rfl
-
-theorem binInst_mem {n : String} {p : String × String} (h : binInst n = some p) : n ∈ VType.binNames := by
-  unfold binInst at h; split at h <;> simp_all [VType.binNames]
+theorem binInst_mem {n : String} {p : String × String} (h : binInst n = some p) : n ∈ ExprSpec.binNames := by
+  unfold binInst at h; split at h <;> simp_all [ExprSpec.binNames]
 
 theorem binInst_res {n : String} {i j : String} (h : binInst n = some (i, j)) :
     reserved i = true ∧ reserved j = true := by
   unfold binInst at h
   split at h <;> (cases h <;> exact ⟨by decide, by decide⟩)
 
-theorem bin_res {n : String} (h : n ∈ VType.binNames) : reserved n = true := by
-  simp only [VType.binNames, List.mem_cons, List.not_mem_nil, or_false] at h
+theorem bin_res {n : String} (h : n ∈ ExprSpec.binNames) : reserved n = true := by
+  simp only [ExprSpec.binNames, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem prim_res {n : String} (h : VType.primSig n ≠ none) : reserved n = true := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
   have := primSig_names hp
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- the six special heads -/
@@ -206,13 +172,13 @@ theorem iteCond_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
     · cases hc
   · cases hc
 
-theorem bin_not_spec6 {n : String} (h : n ∈ VType.binNames) : n ∉ spec6 := by
+theorem bin_not_spec6 {n : String} (h : n ∈ ExprSpec.binNames) : n ∉ spec6 := by
   revert n; decide
 
 theorem prim_not_spec6 {n : String} (h : VType.primSig n ≠ none) : n ∉ spec6 := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
   have := primSig_names hp
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem spec6_res {n : String} (h : n ∈ spec6) : n ∈ resNames := by
@@ -225,7 +191,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     {rec rec' : List Sh → X → Option Sh} (h : ∀ Γ e s, rec Γ e = some s → rec' Γ (renX D e) = some s)
     {Γ : List Sh} {e : X} {s : Sh} (hx : xshApp sig rec Γ e = some s) :
     xshApp sig' rec' Γ (renX D e) = some s := by
-  have he := apps_spine e
+  have he := GenIte.apps_spine e
   unfold xshApp at hx
   generalize hsp : ExprSpec.spine e = sp at hx he
   obtain ⟨hd, as⟩ := sp
@@ -352,7 +318,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
           obtain ⟨hs', hm⟩ := hsig n _ hs
           rw [hs] at hx; dsimp only at hx
           have hm6 : renN D n ∉ spec6 := fun h6 => hm (spec6_res h6)
-          have hnb : renN D n ∉ VType.binNames := fun hb => hm (by simp [resNames, hb])
+          have hnb : renN D n ∉ ExprSpec.binNames := fun hb => hm (by simp [resNames, hb])
           rw [xshApp_gen' hm6, binInst_none hnb]; dsimp only
           rw [ite_eq_left hl, hs']; dsimp only
           by_cases hmm : as.mapM (rec Γ) = some ps
@@ -406,30 +372,6 @@ theorem xsh_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB : "
 
 /-! ## the program level -/
 
-/-- the renamed names: `m` stays, every other def moves under `nanoProg.` -/
-def renS (n : String) : String := if n = "m" then n else "nanoProg." ++ n
-
-theorem renN_casesOn {D : List String} {n : String} (h : renN D n = "Nat.casesOn") : n = "Nat.casesOn" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
-
-theorem noNC_renX {D : List String} : ∀ x : X, noNC x = true → noNC (renX D x) = true
-  | .c n _, h => by
-    simp only [noNC, renX, outside, List.contains_cons, List.contains_nil, Bool.or_false, Bool.not_eq_true',
-      beq_eq_false_iff_ne] at h ⊢
-    exact fun e => h (renN_casesOn e)
-  | .app f a, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX f h.1, noNC_renX a h.2⟩
-  | .lam t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
-  | .pi t b, h => by simp only [noNC, renX, Bool.and_eq_true] at h ⊢; exact ⟨noNC_renX t h.1, noNC_renX b h.2⟩
-  | .lt _ t v b, h => by
-    simp only [noNC, renX, Bool.and_eq_true] at h ⊢
-    exact ⟨⟨noNC_renX t h.1.1, noNC_renX v h.1.2⟩, noNC_renX b h.2⟩
-  | .bv _, _ | .nat _, _ => rfl
-
 theorem shOf_eq : ∀ (x : X) (s : Sh), sigTy.shOf x = some s → x = shTy s
   | x, s, h => by
     by_cases hp : ∃ a b, x = .app (.app (.c "Prod" [0, 0]) a) b
@@ -449,15 +391,6 @@ theorem shOf_eq : ∀ (x : X) (s : Sh), sigTy.shOf x = some s → x = shTy s
         | (cases h)
 termination_by x => sizeOf x
 decreasing_by all_goals (simp_wf; subst_vars; simp; omega)
-
-theorem sigTy_shTy (s : Sh) : sigTy (shTy s) = some ([], s) := by
-  cases s with
-  | p a b =>
-    show sigTy (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = _
-    simp only [sigTy, Functor.map, Option.map]
-    rw [show sigTy.shOf (.app (.app (.c "Prod" [0, 0]) (shTy a)) (shTy b)) = some (.p a b) from
-      Bridge.Gen.XshProg.shOf_shTy (.p a b)]
-  | _ => rfl
 
 theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : X) :
     ∀ (p : List Sh × Sh), sigTy x = some p → sigTy (renX D x) = some p := by
@@ -482,7 +415,7 @@ theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : 
       · rename_i s hs
         cases h
         rw [shOf_eq _ _ hs, renX_shTy hD]
-        exact sigTy_shTy s
+        exact XshProg.sigTy_shTy s
       · cases h
 
 section prog
@@ -495,38 +428,15 @@ theorem resNames_head : ∀ n ∈ resNames, n.toList.head? ≠ some 'n' := by de
 theorem prim_head {n : String} (h : VType.primSig n ≠ none) : n.toList.head? ≠ some 'n' := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
   have := primSig_names hp
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem renN_cases (D : List String) (n : String) : renN D n = n ∨ renN D n = "nanoProg." ++ n := by
   unfold renN; split <;> simp
 
-/-- (1) the renamed program's names -/
-theorem renameProg_names (o : List (String × X × X)) :
-    (renameProg o).map (·.1) = (o.map (·.1)).map renS := by
-  simp only [renameProg, List.map_map]
-  refine List.map_congr_left fun e he => ?_
-  show renN (renDom o) e.1 = renS e.1
-  unfold renS
-  by_cases h : e.1 = "m"
-  · rw [ite_eq_left h]
-    refine Bridge.Close.renN_of_not ?_
-    cases hc : (renDom o).contains e.1
-    · rfl
-    · have := List.mem_filter.1 (List.contains_iff_mem.1 hc); simp [h] at this
-  · rw [ite_eq_right h]
-    have hc : (renDom o).contains e.1 = true :=
-      List.contains_iff_mem.2 (List.mem_filter.2 ⟨List.mem_map.2 ⟨e, he, rfl⟩, by simpa using h⟩)
-    unfold renN
-    rw [ite_eq_left hc]
-
 section
 variable {o : List (String × X × X)} (hres : ∀ e ∈ o, reserved e.1 = false)
 include hres
-
-theorem hD_of : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
-  obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
-  exact hres e he
 
 theorem keys_head {m : String} (hm : m ∈ (renameProg o).map (·.1)) :
     reserved m = false ∨ m.toList.head? = some 'n' := by
@@ -568,7 +478,7 @@ theorem sigOf_ren {n : String} {p : List Sh × Sh} (h : sigOf o n = some p) :
     simp only [sigOf]
     rw [e, this, hl]
     simp only [Option.map_some, Option.bind_some]
-    exact sigTy_ren (hD_of hres) ty p hty
+    exact sigTy_ren (renDom_res hres) ty p hty
   · have hr := hres _ (Bridge.GenCases.lookup_mem hl)
     simp only at hr
     rcases renN_cases (renDom o) n with h' | h'
@@ -581,7 +491,7 @@ theorem prim_ren {n : String} (hp : VType.primSig n ≠ none) (_ : sigOf o n = n
 
 theorem xsh_prog (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") (k : Nat) (Γ : List Sh) (x : X) (s : Sh)
     (h : xsh (sigOf o) k Γ x = some s) : xsh (sigOf (renameProg o)) k Γ (renX (renDom o) x) = some s :=
-  xsh_ren (hD_of hres) (fun hm => by
+  xsh_ren (renDom_res hres) (fun hm => by
       obtain ⟨e, he, h1⟩ := List.mem_map.1 (List.mem_filter.1 hm).1
       exact hB e he h1) (fun n p hs => sigOf_ren hres hs) (fun n hp hs => prim_ren hres hp hs) k Γ x s h
 
@@ -597,7 +507,7 @@ theorem bodyOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat}
     · rename_i ls Mo fi z T s
       simp only [Bool.and_eq_true, beq_iff_eq] at h
       obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
-      simp only [renX, renN_res (hD_of hres) (n := "Nat.casesOn") (by decide), Bool.and_eq_true, beq_iff_eq]
+      simp only [renX, renN_res (renDom_res hres) (n := "Nat.casesOn") (by decide), Bool.and_eq_true, beq_iff_eq]
       have hz := xsh_prog hres hB _ _ _ _ h5
       have hs := xsh_prog hres hB _ _ _ _ h6
       have nz := noNC_renX (D := renDom o) z h3
@@ -622,7 +532,7 @@ theorem entryOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat
     obtain ⟨ps, res⟩ := q
     rw [hs] at h
     simp only at h ⊢
-    rw [sigTy_ren (hD_of hres) _ _ hs]
+    rw [sigTy_ren (renDom_res hres) _ _ hs]
     simp only
     rw [strip_renX]
     cases hb : strip ps.length e.2.2 with
@@ -681,7 +591,7 @@ theorem sigFlatB_ren (hok : ∀ e ∈ o, sigTy e.2.1 ≠ none) (h : GenMain.sigF
     | none => true) = true
   cases hs : sigTy e0.2.1 with
   | none => exact absurd hs (hok e0 he0)
-  | some q => rw [hs] at this; rw [sigTy_ren (hD_of hres) _ _ hs]; exact this
+  | some q => rw [hs] at this; rw [sigTy_ren (renDom_res hres) _ _ hs]; exact this
 
 omit hres in
 theorem renN_m : renN (renDom o) "m" = "m" := by

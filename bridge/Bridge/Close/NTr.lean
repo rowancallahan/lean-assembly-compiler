@@ -59,7 +59,7 @@ theorem envList_succ (ρ : BVarIdx → V) : ∀ n, envList ρ (n + 1) = envList 
 
 theorem closed_trS {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {s : Sh} {A : V}
     (h : Denotes M.cval env φ ρ (trS s) A) : ∀ ρ', Denotes M.cval env φ ρ' (trS s) A :=
-  fun _ => closed_move (GenIte.sc_trS s) h
+  fun _ => closed_move (GenNorm.sc_trS s) h
 
 theorem memL_env {M : Model V env} {φ : LevelParam → Nat} :
     ∀ {Γ : List Sh} {ρ : BVarIdx → V}, GammaOk M φ ρ (Γ.map trS) → MemL M φ (Γ.map trS).reverse (envList ρ Γ.length)
@@ -72,7 +72,7 @@ theorem memL_env {M : Model V env} {φ : LevelParam → Nat} :
       exact ⟨A, closed_move (by
         have := List.mem_of_getElem? hi
         simp only [List.mem_map] at this
-        obtain ⟨s', -, rfl⟩ := this; exact GenIte.sc_trS s') dA, hm⟩
+        obtain ⟨s', -, rfl⟩ := this; exact GenNorm.sc_trS s') dA, hm⟩
     obtain ⟨A, dA, hm⟩ := h 0 (trS s) (by simp)
     exact MemL.append (memL_env h') (.cons (closed_trS dA) hm .nil)
 
@@ -88,7 +88,7 @@ theorem gamma_cons {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx →
     refine ⟨A', closed_move ?_ dA', hm⟩
     have := List.mem_of_getElem? (show (Γ.map trS)[i]? = some T by simpa using hi)
     simp only [List.mem_map] at this
-    obtain ⟨s', -, rfl⟩ := this; exact GenIte.sc_trS s'
+    obtain ⟨s', -, rfl⟩ := this; exact GenNorm.sc_trS s'
 
 /-! ## the extra per-node check and the aux δ -/
 

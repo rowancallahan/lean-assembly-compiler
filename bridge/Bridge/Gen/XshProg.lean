@@ -186,12 +186,12 @@ theorem lookup_nodup : ∀ {o : List (String × X × X)} {n : String} {p : X × 
 
 theorem res_reserved : ∀ n ∈ resNames, reserved n = true := by
   intro n hn
-  simp only [resNames, VType.binNames, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hn
+  simp only [resNames, ExprSpec.binNames, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
     simp [reserved]
-theorem prim_reserved : ∀ n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], reserved n = true := by
+theorem prim_reserved : ∀ n ∈ primNames, reserved n = true := by
   intro n hn
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+  simp only [primNames, List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [reserved]
 
 theorem reserved_res {n : String} (h : reserved n = false) : n ∉ resNames := fun hn => by

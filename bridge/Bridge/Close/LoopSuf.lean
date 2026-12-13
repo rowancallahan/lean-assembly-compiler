@@ -13,8 +13,8 @@ theorem suffix_names {kf : Nat} {o : List (String × X × X)} (hnd : (recNames (
       ∀ n ∈ recNames (ys.map RK.toG), n ∈ recNames (Bj.map RK.toG) ∨
         n ∈ recNames ((o2.flatMap (defRecs (sigOf o) kf)).map RK.toG) := by
   obtain ⟨P, hP⟩ := hs
-  have hP' : (o.flatMap (defRecs (sigOf o) kf)).foldl ddStepE [] = P ++ x :: ys := by
-    rw [← dedupRK_foldl]; exact hP.symm
+  have hP' : (o.flatMap (defRecs (sigOf o) kf)).foldl ddStep [] = P ++ x :: ys := by
+    rw [← dedupRK_eq]; exact hP.symm
   obtain ⟨A, B, e, hA⟩ := dd_split _ [] P x ys (Nat.zero_le _) hP'
   obtain ⟨o1, e', o2, Aj, Bj, ho, hd, -, hB⟩ := flatMap_split _ o A x B e
   refine ⟨o1, e', o2, Aj, Bj, ho, hd, fun n hn => ?_⟩
@@ -24,7 +24,7 @@ theorem suffix_names {kf : Nat} {o : List (String × X × X)} (hnd : (recNames (
   rw [List.map_append, recNames_app, List.map_cons] at hnd'
   obtain ⟨y, hy, hny⟩ := mem_recNames_map.mp hn
   have hyF : y ∈ o.flatMap (defRecs (sigOf o) kf) := by
-    have : y ∈ (o.flatMap (defRecs (sigOf o) kf)).foldl ddStepE [] := by
+    have : y ∈ (o.flatMap (defRecs (sigOf o) kf)).foldl ddStep [] := by
       rw [hP']; exact List.mem_append_right _ (List.mem_cons_of_mem _ hy)
     exact (dd_mem _ [] y this).resolve_left (by simp)
   have hnys : n ∈ recNames ((x :: ys).map RK.toG).tail ∨ True := .inr trivial
@@ -64,31 +64,13 @@ theorem cls_not {sig : String → Option (List Sh × Sh)} {kf : Nat} {o2 : List 
   · rw [hcl e' he' n hm'] at h; cases h
   · exact notMem_defRecs sig kf hD (hI e' he') hP hm'
 
-theorem xcs_eq : ∀ x : X, xcs x = xcsA x
-  | .bv _ | .nat _ | .c _ _ => rfl
-  | .app f a | .lam f a | .pi f a => by simp [xcs, xcsA, xcs_eq f, xcs_eq a]
-  | .lt _ t v b => by simp [xcs, xcsA, xcs_eq t, xcs_eq v, xcs_eq b]
-
-theorem avoidX_consts {L : Name → Bool} : ∀ {x : X}, avoidX L x = true → ∀ c ∈ xcsA x, L (trName c) = false
-  | .c n _, h, c, hc => by simp [xcsA] at hc; subst hc; simpa [avoidX] using h
-  | .app f a, h, c, hc | .lam f a, h, c, hc | .pi f a, h, c, hc => by
-    simp only [avoidX, Bool.and_eq_true] at h; simp only [xcsA, List.mem_append] at hc
-    exact hc.elim (avoidX_consts h.1 c) (avoidX_consts h.2 c)
-  | .lt _ t v b, h, c, hc => by
-    simp only [avoidX, Bool.and_eq_true] at h; simp only [xcsA, List.mem_append] at hc
-    rcases hc with (hc | hc) | hc
-    · exact avoidX_consts h.1.1 c hc
-    · exact avoidX_consts h.1.2 c hc
-    · exact avoidX_consts h.2 c hc
-  | .bv _, _, c, hc | .nat _, _, c, hc => by simp [xcsA] at hc
-
 /-- a subterm's constants (in the `avoidX` sense) are the term's -/
 theorem xcs_sub {x y : X} (h : ∀ L : Name → Bool, avoidX L x = true → avoidX L y = true) :
-    ∀ c ∈ xcsA y, ∃ c' ∈ xcsA x, trName c' = trName c := by
+    ∀ c ∈ xcs y, ∃ c' ∈ xcs x, trName c' = trName c := by
   intro c hc
-  have hx : avoidX (fun n => !((xcsA x).map trName).contains n) x = true :=
+  have hx : avoidX (fun n => !((xcs x).map trName).contains n) x = true :=
     avoidX_of fun c' hc' => by simp; exact ⟨c', hc', rfl⟩
-  have := avoidX_consts (h _ hx) c hc
+  have := avoidX_xcs (h _ hx) c hc
   simp only [Bool.not_eq_false', List.contains_iff_mem, List.mem_map] at this
   exact this
 
@@ -182,7 +164,7 @@ theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
     .inr ⟨_, hDe, hn, hInc e (List.mem_append_right _ (List.mem_singleton_self _))⟩
   -- the constants of the loop body
   obtain ⟨⟨n0, ty, v⟩, h0, rfl, hl1⟩ := map_split _ o o1 e o2 ho
-  have hconst : ∀ c ∈ xcsA (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)),
+  have hconst : ∀ c ∈ xcs (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)),
       Cls o2 (trName c) := by
     intro c hc
     rcases body_const hcalls (fun e he m hm hf => (hfrag e he m hm hf).2.2) h0 hb hc with
@@ -191,17 +173,17 @@ theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
     · have hm1 := hl1 j' hj' e1 h1
       have := hInc _ (List.mem_append_left _ hm1)
       refine .inr ⟨_, hD_ren hdot _ (ho ▸ List.mem_append_left _ hm1), ?_, this⟩
-      rw [renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h1))]; exact IsPre.refl _
+      rw [Gen.renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h1))]; exact IsPre.refl _
     · refine clsD _ ?_
-      simp only; rw [renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h0))]; exact IsPre.refl _
-  have hzc : ∀ c ∈ xcsA z, Cls o2 (trName c) := fun c hc => hconst c (by simp [xcsA, hc])
-  have hsc : ∀ c ∈ xcsA s, Cls o2 (trName c) := fun c hc => hconst c (by simp [xcsA, hc])
-  have rd : ∀ (y : X), (∀ c ∈ xcsA y, Cls o2 (trName c)) → ∀ i n, RDn (trName (renN (renDom o) n0)) i y n →
+      simp only; rw [Gen.renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h0))]; exact IsPre.refl _
+  have hzc : ∀ c ∈ xcs z, Cls o2 (trName c) := fun c hc => hconst c (by simp [xcs, hc])
+  have hsc : ∀ c ∈ xcs s, Cls o2 (trName c) := fun c hc => hconst c (by simp [xcs, hc])
+  have rd : ∀ (y : X), (∀ c ∈ xcs y, Cls o2 (trName c)) → ∀ i n, RDn (trName (renN (renDom o) n0)) i y n →
       Cls o2 n := by
     intro y hy i n hn
     rcases hn with hn | hn | ⟨j, -, -, hj⟩
     · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hn
-      exact hy c (xcs_eq y ▸ hc)
+      exact hy c hc
     · exact .inl (by simpa using List.all_eq_true.mp fixedN_not_close n hn)
     · refine clsD n ?_
       rcases hj with rfl | rfl | rfl
@@ -214,7 +196,7 @@ theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
     obtain ⟨k, hk, hrhs, -⟩ := thmRK_form hr
     have hSh := thmRK_shapes (L := closeName) (fun n h => h) _ kf _ _ _ _ t ht r hr
     obtain ⟨q, Γ', y, ey, -, -, hy⟩ := auxEqs_rhs _ kf _ _ _ _ t ht (by rw [hk]; simp)
-    have hyc : ∀ c ∈ xcsA y, Cls o2 (trName c) := fun c hc => by
+    have hyc : ∀ c ∈ xcs y, Cls o2 (trName c) := fun c hc => by
       obtain ⟨c', hc', e'⟩ := xcs_sub hy c hc
       rw [← e']; exact hsc c' hc'
     have shapeC : ∀ (e' : Expr), avoidC closeName e' = true → n ∈ cnsts e' → Cls o2 n := fun e' ha hn' =>

@@ -15,9 +15,6 @@ theorem substB_sc0 (d : List Expr) : ∀ {e : Expr}, sc 0 e = true → substB d 
   | .sort _, _ | .const _ _, _ | .lit _, _ | .fvar _ _, _ | .lam _ _ _, _ | .forallE _ _ _, _
   | .letE _ _ _, _ | .proj _ _ _, _ => rfl
 
-theorem closed_trS (d : List Expr) (s : Sh) : substB d (inst [] [] (trS s)) = trS s := by
-  rw [inst_nil (GenIte.sc_trS s), substB_sc0 d (GenIte.sc_trS s)]
-
 section
 variable {tab : Tab} {eqs : List (Expr × Expr)}
 
@@ -34,7 +31,7 @@ theorem chk_env {Γ : List Sh} {Ts as : List Expr} (hr : ∀ done, Chk tab eqs (
     have e : ((Γ.take (m + 1)).map trS).reverse = trS Γ[m] :: ((Γ.take m).map trS).reverse := by
       rw [List.take_add_one, hg]; simp only [List.map_append, List.reverse_append, Option.toList_some, List.map_cons, List.map_nil]; rfl
     rw [e]
-    exact chk_consB (inf_env hg) (by rw [closed_trS]; simp) (chk_env hr m (by omega) _)
+    exact chk_consB (inf_env hg) (by rw [substB_inst_trS]; simp) (chk_env hr m (by omega) _)
 
 theorem chk_envAll {Γ : List Sh} {Ts as : List Expr} (hr : ∀ done, Chk tab eqs (Γ.map trS) [] [] Ts as done)
     (done : List Expr) : Chk tab eqs (Γ.map trS) [] [] ((Γ.map trS).reverse ++ Ts) (bvarsE Γ.length ++ as) done := by
@@ -56,7 +53,7 @@ theorem case_let {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} 
     (hv : IH ph d (i + 1 + size t) Γ v sv) : IH ph d i Γ (.lt nd t v b) sb := by
   unfold IH
   show Inf _ _ _ (Engine.apps (.const (kname d i) []) (bvarsE Γ.length ++ [N d (i + 1 + size t) Γ v])) _
-  exact inf_aux (by simpa using hk) (GenIte.sc_trS sv) (GenIte.sc_trS sb) hv
+  exact inf_aux (by simpa using hk) (GenNorm.sc_trS sv) (GenNorm.sc_trS sb) hv
 
 theorem case_cases {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh} {ls : List Nat} {A B Mo v T1 T2 body : X}
     {l r sb : Sh}
@@ -67,6 +64,6 @@ theorem case_cases {ph : List (Name × Head)} {d : Name} {i : Nat} {Γ : List Sh
   unfold IH
   show Inf _ _ _ (Engine.apps (.const (kname d i) [])
     (bvarsE Γ.length ++ [N d (i + 2 + size (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo)) Γ v])) _
-  exact inf_aux hk (GenIte.sc_trS (.p l r)) (GenIte.sc_trS sb) hv
+  exact inf_aux hk (GenNorm.sc_trS (.p l r)) (GenNorm.sc_trS sb) hv
 
 end Bridge.Gen.InferN

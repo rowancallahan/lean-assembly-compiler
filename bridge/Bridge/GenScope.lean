@@ -19,13 +19,6 @@ theorem sc_bvarsE : ∀ n, ∀ a ∈ bvarsE n, sc n a = true
     · simp [sc]
     · exact sc_mono (Nat.le_succ n) (sc_bvarsE n a h)
 
-theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
-  | .uw | .nt | .ls | .bf => rfl
-  | .p a b => by
-    have : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
-    rw [this]
-    simp [Engine.apps, sc, sc_trS a, sc_trS b]
-
 theorem apps_snoc (f : X) (as : List X) (a : X) :
     ExprSpec.apps f (as ++ [a]) = .app (ExprSpec.apps f as) a := by
   simp [ExprSpec.apps, List.foldl_append]
@@ -411,7 +404,7 @@ theorem sc_N_key (sig : String → Option (List Sh × Sh)) (hsig : sig "ite" = n
             rw [hp] at hx; dsimp only at hx
             by_cases hm : as.mapM (xsh sig k Γ) = some ps
             · have := primSig_names hp
-              refine call ps hm ⟨?_, ?_⟩ <;> (intro h; subst h; simp at this)
+              refine call ps hm ⟨?_, ?_⟩ <;> (intro h; subst h; simp [ExprSpec.primNames] at this)
             · rw [ite_eq_right hm] at hx; cases hx
           | none => rw [hp] at hx; cases hx
       · rw [ite_eq_right hl] at hx; cases hx

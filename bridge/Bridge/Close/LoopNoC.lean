@@ -3,6 +3,7 @@
   (1) `noC (trName nS) (tr (sRemap nS rest.length s)) = true`   from `selfOk nS s` (every `nS` is a self-call head)
   (2) `noCs (· ∈ recNames Rs) (tr (sRemap nS rest.length s)) = true`   from `allC nmOk s` (no constant of `s` has an
       aux-shaped `trName`) and `Rs = sAux.map RK.toG` with `sAux` made of `thmRK` kinds (as `defRecs` makes it). -/
+import Bridge.Close.Common
 import Bridge.Close.Gen
 import Bridge.Close.NGood
 
@@ -104,22 +105,19 @@ theorem trName_two {a b : String} (ha : DotFree a) (hb : DotFree b) {c : String}
 
 /-! ## aux-shaped names -/
 
-/-- a name of the aux family: `d.k.i`, `d.kbt.i`, `d.kbe.i` or its `.eq` (what `recNames (sAux.map RK.toG)` are) -/
-def auxShaped (m : Name) : Bool := isAuxName m || (auxNameOf? m).isSome
-
 /-- the source constant `c` has a non-aux-shaped Lean name -/
-def nmOk (c : String) : Bool := !auxShaped (trName c)
+def nmOk (c : String) : Bool := !auxLike (trName c)
 
-theorem auxShaped_str1 (c : String) : auxShaped (.str .anonymous c) = false := by
+theorem auxShaped_str1 (c : String) : auxLike (.str .anonymous c) = false := by
   by_cases hc : c = "eq"
-  · subst hc; simp [auxShaped, auxNameOf?, isAuxName]
-  · simp [auxShaped, auxName_str hc, isAuxName]
+  · subst hc; simp [auxLike, auxNameOf?, isAuxName]
+  · simp [auxLike, auxName_str hc, isAuxName]
 
 theorem auxShaped_str2 {a : String} (b : String) (h1 : a ≠ "k") (h2 : a ≠ "kbt") (h3 : a ≠ "kbe") :
-    auxShaped (.str (.str .anonymous a) b) = false := by
+    auxLike (.str (.str .anonymous a) b) = false := by
   by_cases hb : b = "eq"
-  · subst hb; simp [auxShaped, auxNameOf?, isAuxName, h1, h2, h3]
-  · simp [auxShaped, auxName_str hb, isAuxName, h1, h2, h3]
+  · subst hb; simp [auxLike, auxNameOf?, isAuxName, h1, h2, h3]
+  · simp [auxLike, auxName_str hb, isAuxName, h1, h2, h3]
 
 theorem nmOk_dotFree {c : String} (h : DotFree c) : nmOk c = true := by
   simp [nmOk, trName_dotFree h, auxShaped_str1]
@@ -127,7 +125,7 @@ theorem nmOk_dotFree {c : String} (h : DotFree c) : nmOk c = true := by
 theorem nmOk_two {a b c : String} (ha : DotFree a) (hb : DotFree b) (hc : c.toList = a.toList ++ '.' :: b.toList)
     (h1 : a ≠ "k") (h2 : a ≠ "kbt") (h3 : a ≠ "kbe") : nmOk c = true := by
   rw [nmOk, trName_two ha hb hc]; unfold trComp; split
-  · simp [auxShaped, auxNameOf?, isAuxName]
+  · simp [auxLike, auxNameOf?, isAuxName]
   · simp [auxShaped_str2 b h1 h2 h3]
 
 /-- **the renamed program names are fine**: `"nanoProg." ++ n`, `n` dot-free -/
@@ -275,12 +273,12 @@ theorem auxNameOf?_some {n k : Name} (h : auxNameOf? n = some k) : n = .str k "e
     · cases h
   · cases h
 
-theorem auxShaped_eq {k : Name} (hk : isAuxName k = true) : auxShaped (.str k "eq") = true := by
-  simp [auxShaped, auxNameOf?, hk]
+theorem auxShaped_eq {k : Name} (hk : isAuxName k = true) : auxLike (.str k "eq") = true := by
+  simp [auxLike, auxNameOf?, hk]
 
 /-- the records of `thmRK`-kinds (what `defRecs` puts in `sAux`) have aux-shaped names only -/
 theorem recNames_auxShaped {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t = some r) :
-    ∀ m ∈ recNames (sAux.map RK.toG), auxShaped m = true := by
+    ∀ m ∈ recNames (sAux.map RK.toG), auxLike m = true := by
   intro m hm
   simp only [recNames, List.mem_flatMap, List.mem_map] at hm
   obtain ⟨g, ⟨r, hr, rfl⟩, hmg⟩ := hm
@@ -290,8 +288,8 @@ theorem recNames_auxShaped {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t
   · cases ht
   · rename_i k hk
     obtain ⟨he, hak⟩ := auxNameOf?_some (show auxNameOf? t.n = some k from hk)
-    have hkk : auxShaped k = true := by simp [auxShaped, hak]
-    have hee : auxShaped t.n = true := by rw [he]; exact auxShaped_eq hak
+    have hkk : auxLike k = true := by simp [auxLike, hak]
+    have hee : auxLike t.n = true := by rw [he]; exact auxShaped_eq hak
     split at ht
     · cases ht; simp [RK.toG, gNames, Ent.name] at hmg; rcases hmg with rfl | rfl <;> assumption
     · cases ht; simp [RK.toG, gNames, Ent.name] at hmg; rcases hmg with rfl | rfl <;> assumption
@@ -301,7 +299,7 @@ theorem lp_noCs {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t = some r) 
     (hs : allC nmOk s = true) :
     noCs (fun m => (recNames (sAux.map RK.toG)).contains m) (tr (sRemap nS p s)) = true := by
   refine noCs_tr _ _ (allC_sRemap nS p (allC_mono (fun c hc => ?_) s hs))
-  have hn : auxShaped (trName c) = false := by simpa [nmOk] using hc
+  have hn : auxLike (trName c) = false := by simpa [nmOk] using hc
   cases hh : (recNames (sAux.map RK.toG)).contains (trName c)
   · rfl
   · have := recNames_auxShaped hS _ (List.contains_iff_mem.mp hh)

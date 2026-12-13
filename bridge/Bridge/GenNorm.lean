@@ -243,4 +243,11 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × 
 def allEqs (k : Nat) (o : List (String × X × X)) : List Thm :=
   o.flatMap (defEqs (sigOf o) k)
 
+theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
+  | .uw | .nt | .ls | .bf => rfl
+  | .p a b => by
+    have : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
+    rw [this]
+    simp [Engine.apps, sc, sc_trS a, sc_trS b]
+
 end Bridge.GenNorm

@@ -1,4 +1,5 @@
 /- Bridge.Close.FullLpT (PROGCK-ALT-C): the `LpPartsT` conjuncts of a loop record's `lpB` at the full table. -/
+import Bridge.Close.Common
 import Bridge.Close.FullLpCtx
 import Bridge.Close.NokComplete
 import Bridge.Close.FullAux
@@ -34,28 +35,6 @@ def AuxIte (sig : String → Option (List Sh × Sh)) (kf : Nat) : Nat → List S
   | i, Γ, .app f a => AuxIte sig kf (i + 1) Γ f ∧ AuxIte sig kf (i + 1 + size f) Γ a
   | _, _, _ => True
 
-
-private theorem lastArg_apps_bvar : ∀ (l : List Expr) (f : Expr), (∀ a ∈ l, ∃ i, a = .bvar i) →
-    (Gen.lastArg f = none ∨ ∃ i, Gen.lastArg f = some (.bvar i)) →
-    (Gen.lastArg (Engine.apps f l) = none ∨ ∃ i, Gen.lastArg (Engine.apps f l) = some (.bvar i))
-  | [], _, _, h => h
-  | a :: l, f, h, _ => by
-    obtain ⟨i, rfl⟩ := h a (by simp)
-    exact lastArg_apps_bvar l (.app f (.bvar i)) (fun x hx => h x (List.mem_cons_of_mem _ hx)) (Or.inr ⟨i, rfl⟩)
-
-private theorem bvarsE_bvar : ∀ n, ∀ a ∈ bvarsE n, ∃ i, a = .bvar i
-  | 0, a, h => by simp [bvarsE] at h
-  | n + 1, a, h => by
-    simp only [bvarsE, List.mem_cons] at h
-    rcases h with rfl | h
-    · exact ⟨_, rfl⟩
-    · exact bvarsE_bvar n a h
-
-private theorem lastArg_apps_append (f : Expr) (l : List Expr) (x : Expr) :
-    Gen.lastArg (Engine.apps f (l ++ [x])) = some x := by
-  induction l generalizing f with
-  | nil => rfl
-  | cons a l ih => exact ih (.app f a)
 
 theorem thmRK_aux_rec {name : Name} (hn : auxNameOf? (name.str "eq") = some name) (Ts : List Sh) (S : Sh) (rhs : Expr) :
     ∃ r h, thmRK (auxThm name Ts S rhs) = some r ∧ (name, Gen.lamV (Ts.map trS).reverse rhs) ∈ defsOf r.toG ∧

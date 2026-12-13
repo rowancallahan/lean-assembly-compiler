@@ -94,6 +94,7 @@ def bsetC (b i v : Expr) : Expr := Engine.apps (.const (nm "bset") []) [b, i, v]
 def bpushC (b v : Expr) : Expr := Engine.apps (.const (nm "bpush") []) [b, v]
 def bgetNC (b i : Expr) : Expr := Engine.apps (.const (nm "bgetN") []) [b, i]
 def bsetNC (b i v : Expr) : Expr := Engine.apps (.const (nm "bsetN") []) [b, i, v]
+
 def sucC (e : Expr) : Expr := .app succC e
 
 def bnewL : Thm := ⟨nm "bnew_L", [], L1, LU64C, .const (nm "bnew") [], nilU⟩

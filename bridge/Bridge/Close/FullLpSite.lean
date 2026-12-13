@@ -204,7 +204,7 @@ theorem auxIte_app_case (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) 
             have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
               constructor <;> (rintro rfl; simp [hres] at hs)
             refine auxIte_call sig kf hn _ (fun x hx => ?_) i
-            obtain ⟨s', hs'⟩ := NokC.mapM_some hm x hx
+            obtain ⟨s', hs'⟩ := GenNorm.mapM_some hm x hx
             exact fun i => rec i Γ _ _ hs' (hna _ hx)
           · cases hxs
         | none =>
@@ -217,9 +217,9 @@ theorem auxIte_app_case (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) 
             · rename_i hm
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               refine auxIte_call sig kf hn _ (fun x hx => ?_) i
-              obtain ⟨s', hs'⟩ := NokC.mapM_some hm x hx
+              obtain ⟨s', hs'⟩ := GenNorm.mapM_some hm x hx
               exact fun i => rec i Γ _ _ hs' (hna _ hx)
             · cases hxs
           | none => rw [hp] at hxs; cases hxs

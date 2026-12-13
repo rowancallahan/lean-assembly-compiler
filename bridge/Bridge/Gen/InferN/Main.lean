@@ -20,10 +20,6 @@ theorem apps_append' : ∀ (g : Expr) (as bs : List Expr), Engine.apps g (as ++ 
   | _, [], _ => rfl
   | g, a :: as, bs => apps_append' (.app g a) as bs
 
-theorem auxName_kname (d : Name) (i : Nat) : auxName? ((kname d i).str "eq") = some (kname d i) := rfl
-theorem auxName_kbname (d : Name) (i : Nat) (b : Bool) :
-    auxName? ((kbname d i b).str "eq") = some (kbname d i b) := by cases b <;> rfl
-
 /-- the head of a let / ite-branch aux equation -/
 theorem auxHead_auxThm {k : Name} (hk : auxName? (k.str "eq") = some k) (Ts : List Sh) (S : Sh) (rhs : Expr) :
     auxHead (auxThm k Ts S rhs) = some (k, ⟨[], (Ts.map trS).reverse, trS S⟩) := by
@@ -66,7 +62,7 @@ theorem case_let' {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {nd 
   have hb' := xsh_le hb hk
   have hmem : auxThm (kname d i) (sv :: Γ) s (N d (i + 1 + size t + size v) (sv :: Γ) b) ∈ auxEqs sig kf d i Γ (.lt nd t v b) := by
     simp [auxEqs, hv', hb']
-  exact case_let (ht _ hmem _ _ (auxHead_auxThm (auxName_kname _ _) _ _ _)) ihv
+  exact case_let (ht _ hmem _ _ (auxHead_auxThm (kname_aux _ _) _ _ _)) ihv
 
 theorem KTab.arg {sig ph kf d i Γ} {n : String} {ls : List Nat} {as : List X} {g : X} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite")
     (hg : (ExprSpec.spine g).1 = .c n ls)
@@ -144,7 +140,7 @@ theorem case_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : 
             (N d (casesBodyPos i ls A B Mo v T1 T2) (r :: l :: Γ) body) ∈
             auxEqs sig kf d i Γ (ExprSpec.apps (.c "Prod.casesOn" ls) [A, B, Mo, v, .lam T1 (.lam T2 body)]) := by
           simp [ExprSpec.apps, auxEqs, hv', hb']
-        exact case_cases (ht _ hmem _ _ (auxHead_casesThm (auxName_kname _ _) _ _ _ _ _)) (rec _ _ _ hv hnc' htv)
+        exact case_cases (ht _ hmem _ _ (auxHead_casesThm (kname_aux _ _) _ _ _ _ _)) (rec _ _ _ hv hnc' htv)
       · cases hx
     · cases hx
   case h_6 => subst he; simp [ExprSpec.apps, noNC, outside] at hnc
@@ -204,7 +200,7 @@ theorem case_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : 
               cases hx
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               have hm' : ((spArgs i (.c n []) as).map Prod.fst).mapM (xsh sig k Γ) = some ps := by
                 rw [spArgs_fst]; exact hm
               exact case_call hn (prim_tab hp) (fa2_of_mapM rec _ ps hm' (hall hn))
@@ -233,8 +229,8 @@ theorem case_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : 
           (fun p g as n ls' hn hg hq q hqm =>
             ⟨noNC_arg' hq.1 (by rw [← spArgs_fst p as g]; exact List.mem_map_of_mem hqm), KTab.arg hn hg hq.2 hqm⟩)
           ⟨hncc, htc⟩ hls hT hfl hic
-          (ht _ hmT _ _ (auxHead_auxThm (auxName_kbname _ _ _) _ _ _))
-          (ht _ hmF _ _ (auxHead_auxThm (auxName_kbname _ _ _) _ _ _))
+          (ht _ hmT _ _ (auxHead_auxThm (kbname_aux _ _ _) _ _ _))
+          (ht _ hmF _ _ (auxHead_auxThm (kbname_aux _ _ _) _ _ _))
       · cases hx
     · cases hx
 

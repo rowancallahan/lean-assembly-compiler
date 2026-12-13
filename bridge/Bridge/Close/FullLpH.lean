@@ -54,7 +54,7 @@ theorem lpH_trS (ph : List (Name × Head)) (L : Name → Bool) (hL : ∀ n, L n 
   refine lpH_tyOk ph L hL ?_ (goodN_trS s)
   have h := shT_ok s
   simp only [Engine.tyOk, infer_trS s K hK]
-  cases s <;> first | exact h | (simp only [shT] at h ⊢; exact h)
+  cases s <;> first | exact h | (simp only [Gen.InferN.sortOf] at h ⊢; exact h)
 
 theorem lpH_prod (ph : List (Name × Head)) (L : Name → Bool) (hL : ∀ n, L n = true → closeName n = true) :
     (tabOff (closeTab ph) L (nm "Prod") == some GenIte.prodHead) = true := by
@@ -80,12 +80,12 @@ theorem lpH_isAt {a : String} (h : '.' ∉ a.toList) {j : Nat} {m : Name}
   have hroot : nameRoot m = some r := by
     unfold IsAt kname kbname at hm
     rcases hm with rfl | rfl | rfl <;>
-      rw [nameRoot_str _ (Name.noConfusion), nameRoot_str _ hd, hr]
+      rw [nameRoot_str _ _ (Name.noConfusion), nameRoot_str _ _ hd, hr]
   refine ⟨closeName_root hroot hr', closeName_root ?_ hr'⟩
   have : m ≠ .anonymous := by
     unfold IsAt kname kbname at hm
     rcases hm with rfl | rfl | rfl <;> exact Name.noConfusion
-  rw [nameRoot_str _ this, hroot]
+  rw [nameRoot_str _ _ this, hroot]
 
 
 theorem lpH_auxName {n k : Name} (h : auxNameOf? n = some k) : n = .str k "eq" := by
@@ -102,7 +102,7 @@ theorem lpH_dot {o : List (String × X × X)} {kf : Nat} {e : String × X × X} 
   obtain ⟨src, hsrc⟩ := hc.emit
   obtain ⟨_, hres⟩ := Bridge.Gen.ProgAll.emitXs_names hsrc
   have hn : e.1 ∈ (renameProg o).map (·.1) := List.mem_map_of_mem hc.mem
-  rw [renameProg_names] at hn
+  rw [Gen.renameProg_names] at hn
   obtain ⟨a, ha, hea⟩ := List.mem_map.1 hn
   obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 ha
   exact ⟨e0.1, hea.symm, Bridge.Gen.ProgAll.nodot_of_reserved (hres e0 he0)⟩
@@ -147,9 +147,9 @@ theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × 
         rw [h2, this]; exact hkn.2
       · cases hnm
   · rcases List.mem_cons.1 hm' with rfl | hm'
-    · rw [hea]; exact closeName_root (by rw [nameRoot_str _ hd, hr0]) hr0'
+    · rw [hea]; exact closeName_root (by rw [nameRoot_str _ _ hd, hr0]) hr0'
     · rcases List.mem_cons.1 hm' with rfl | hm'
-      · rw [hea]; exact closeName_root (by rw [nameRoot_str _ hd, hr0]) hr0'
+      · rw [hea]; exact closeName_root (by rw [nameRoot_str _ _ hd, hr0]) hr0'
       · cases hm'
 
 theorem lpPartsH_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}

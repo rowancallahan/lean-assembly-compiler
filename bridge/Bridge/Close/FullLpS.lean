@@ -153,11 +153,11 @@ theorem loop_minor_scope {o : List (String × X × X)} {kf : Nat} {e : String ×
   rw [hst] at hbody
   simp only [Option.some.injEq] at hbody
   rcases hcs with hn | ⟨zx, sx, rfl, hz, hs⟩
-  · have := noNC_renX hD _ hn
+  · have := noNC_renX (D := renDom o) _ hn
     rw [hbody] at this
     simp [noNC, outside] at this
   · rw [tr_wfk, scX_apps] at hw
-    simp only [ExprSpec.apps, List.foldl, renX, renN_fix hD (n := "Nat.casesOn") (by decide), renX_shTy hD] at hbody
+    simp only [ExprSpec.apps, List.foldl, renX, renN_res hD (n := "Nat.casesOn") (by decide), renX_shTy hD] at hbody
     simp only [X.app.injEq, X.c.injEq, X.lam.injEq, X.bv.injEq, true_and] at hbody
     simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, scX] at hw
     obtain ⟨⟨⟨-, rfl⟩, rfl⟩, -, rfl⟩ := hbody

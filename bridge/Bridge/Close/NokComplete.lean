@@ -49,54 +49,12 @@ theorem ev_all {α : Type} (P : α → Nat → Bool) : ∀ (l : List α), (∀ q
 
 /-! ## a table extension keeps `infer` -/
 
-abbrev TabExt (tab tab' : Tab) : Prop := ∀ n h, tab n = some h → tab' n = some h
-
 section
 variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr}
 
-mutual
-theorem infer_ext (hx : TabExt tab tab') :
-    ∀ (k : Nat) (e T : Expr), infer tab eqs Γ k e = some T → infer tab' eqs Γ k e = some T
-  | 0, _, _, h => by simp [infer] at h
-  | k + 1, e, T, h => by
-    unfold infer at h ⊢
-    split at h
-    · exact h
-    · exact h
-    · exact h
-    · rename_i hb hs hl'
-      split at h
-      · rename_i n us as hsp
-        split at h
-        · rename_i hd htn
-          split at h
-          · rename_i hc
-            rw [hx n hd htn]; dsimp only
-            have hc' : us.length = hd.ps.length ∧ chkArgs tab' eqs Γ k hd.ps us hd.Ts as [] = true :=
-              And.intro hc.1 (chkArgs_ext hx k _ _ _ _ _ hc.2)
-            simp only [hc']; exact h
-          · cases h
-        · cases h
-      · cases h
-theorem chkArgs_ext (hx : TabExt tab tab') :
-    ∀ (k : Nat) (ps : List Name) (us : List Level) (Ts as done : List Expr),
-    chkArgs tab eqs Γ k ps us Ts as done = true → chkArgs tab' eqs Γ k ps us Ts as done = true
-  | 0, _, _, _, _, _, h => by simp [chkArgs] at h
-  | _ + 1, _, _, [], [], _, _ => by simp [chkArgs]
-  | k + 1, ps, us, T :: Ts, a :: as, done, h => by
-    simp only [chkArgs, Bool.and_eq_true] at h ⊢
-    refine ⟨?_, chkArgs_ext hx k ps us Ts as (a :: done) h.2⟩
-    have h1 := h.1
-    split at h1
-    · rename_i Ta hTa
-      rw [infer_ext hx k a Ta hTa]; exact h1
-    · cases h1
-  | _ + 1, _, _, [], _ :: _, _, h | _ + 1, _, _, _ :: _, [], _, h => by simp [chkArgs] at h
-end
-
-theorem inf_ext (hx : TabExt tab tab') {e T : Expr} (h : Inf tab eqs Γ e T) : Inf tab' eqs Γ e T := by
+theorem inf_ext (hx : TabMono.TabExt tab tab') {e T : Expr} (h : Inf tab eqs Γ e T) : Inf tab' eqs Γ e T := by
   obtain ⟨K0, hK⟩ := h
-  exact ⟨K0, fun K hK' => infer_ext hx K e T (hK K hK')⟩
+  exact ⟨K0, fun K hK' => TabMono.infer_ext hx K e T (hK K hK')⟩
 
 /-- an eventual inference is an eventual `tyOk` at the inferred type -/
 theorem tyOk_of_inf {e T : Expr} (h : Inf tab eqs Γ e T) : Ev fun K => Bridge.Real.Engine.tyOk tab eqs Γ K e T = true := by
@@ -115,7 +73,7 @@ theorem lookup_app {β : Type} (n : Name) : ∀ (l1 l2 : List (Name × β)),
 
 /-- `closeTab` extends the fragment table when no program head is named like a `deqHeads` head -/
 theorem closeTab_ext {ph : List (Name × Head)} (hph : ∀ n, deqHeads.lookup n ≠ none → ph.lookup n = none) :
-    TabExt (fragTab ph) (closeTab ph) := by
+    TabMono.TabExt (fragTab ph) (closeTab ph) := by
   intro n h hn
   simp only [fragTab, Gen.fragTabL, lookup_app] at hn
   simp only [closeTab, closeTabL, lookup_app]
@@ -203,15 +161,6 @@ theorem nok_inert (d : Name) : ∀ (x : X) (i : Nat) (Γ : List Sh), inert x = t
       (fun ls T c dd t hf => by subst hf; simp [inert] at h)]
     simp [nok_inert d f _ _ h.1, nok_inert d a _ _ h.2]
 
-/-- `nok` on an application whose head is not special: the two children's -/
-theorem nok_app {d : Name} {i : Nat} {Γ : List Sh} {g a : X} {n : String} {ls : List Nat}
-    (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") (hg : (ExprSpec.spine g).1 = .c n ls) :
-    nok sig kf K tab eqs d i Γ (.app g a) =
-      (nok sig kf K tab eqs d (i + 1) Γ g && nok sig kf K tab eqs d (i + 1 + size g) Γ a) := by
-  refine nok.eq_9 sig kf K tab eqs d i Γ g a (fun ls' A B M v t t1 b hf _ => ?_) (fun ls' T c dd t hf => ?_)
-  · subst hf; simp [ExprSpec.spine] at hg; exact hn.1 hg.1.symm
-  · subst hf; simp [ExprSpec.spine] at hg; exact hn.2 hg.1.symm
-
 theorem nok_spine {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Nat} (hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite") :
     ∀ (as : List X) (g : X), (ExprSpec.spine g).1 = .c n ls →
       nok sig kf K tab eqs d i Γ (ExprSpec.apps g as) =
@@ -220,7 +169,7 @@ theorem nok_spine {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Na
   | a :: as, g, hg => by
     have hg' : (ExprSpec.spine (.app g a)).1 = .c n ls := by rw [spine_app_head]; exact hg
     have e : ExprSpec.apps g (a :: as) = ExprSpec.apps (.app g a) as := rfl
-    rw [e, nok_spine hn as (.app g a) hg', nok_app sig kf K tab eqs hn hg]
+    rw [e, nok_spine hn as (.app g a) hg', nok_app hn hg]
     simp only [spArgs, List.all_cons, List.length_cons]
     rw [show i + (as.length + 1) = i + as.length + 1 by omega]
     simp [Bool.and_assoc]
@@ -346,32 +295,18 @@ theorem call_gen {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Nat
   exact hq q.1 hmem q.2 (Bridge.Gen.InferN.noNC_arg' hnc hmem) (Bridge.Gen.InferN.KTab.arg hn rfl ht hqm)
     (annOk_arg hn ha hmem) (hdd.arg hmem)
 
-theorem mapM_some {f : X → Option Sh} : ∀ {as : List X} {ps : List Sh}, as.mapM f = some ps → ∀ a ∈ as, ∃ s, f a = some s
-  | [], _, _, a, ha => by simp at ha
-  | b :: as, ps, h, a, ha => by
-    simp only [List.mapM_cons, Option.bind_eq_bind] at h
-    cases hb : f b with
-    | none => simp [hb] at h
-    | some p =>
-      cases hs : as.mapM f with
-      | none => simp [hb, hs] at h
-      | some qs =>
-        rcases List.mem_cons.mp ha with rfl | ha
-        · exact ⟨p, hb⟩
-        · exact mapM_some hs a ha
-
 theorem binInst_inert {n i j : String} (h : binInst n = some (i, j)) :
     inert (ExprSpec.apps (.c i [0]) [U, .c j []]) = true := by
   unfold binInst at h
   split at h <;> first | (cases h; simp [inert, ExprSpec.apps, U]) | cases h
 
-theorem tyN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hx : TabExt (fragTab ph) tab)
+theorem tyN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hx : TabMono.TabExt (fragTab ph) tab)
     {k : Nat} {d : Name} {p : Nat} {Γ : List Sh} {y : X} {s : Sh} (hk : k ≤ kf)
     (h : xsh sig k Γ y = some s) (hnc : noNC y = true) (ht : KTab sig ph kf d p Γ y) :
     Ev fun K => Bridge.Real.Engine.tyOk tab fragEqs (Γ.map trS) K (N d p Γ y) (trS s) = true :=
   tyOk_of_inf (inf_ext hx (inferN hdef hres k d p Γ y s hk h hnc ht))
 
-theorem tySort (hx : TabExt (fragTab ph) tab) (s : Sh) :
+theorem tySort (hx : TabMono.TabExt (fragTab ph) tab) (s : Sh) :
     Ev fun K => Bridge.Real.Engine.tyOk tab fragEqs [] K (trS s) (.sort (.succ .zero)) = true := by
   obtain ⟨K0, hK⟩ := inf_ext hx (Bridge.Gen.InferN.ite_inf_trS (ph := ph) (Γ' := []) s (Gen.XshOk.flatSh_all s))
   refine ⟨K0, fun K hK' => ?_⟩
@@ -428,7 +363,7 @@ theorem cond_ok {d : Name} {k : Nat} (rec : Rec sig ph kf tab d k) {i : Nat} {Γ
 set_option maxHeartbeats 4000000 in
 /-- an application node (mirrors `InferN.case_app`) -/
 theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
-    (hx : TabExt (fragTab ph) tab) (hdx : DXH sig ph kf tab) {d : Name} {k : Nat} (hk : k + 1 ≤ kf)
+    (hx : TabMono.TabExt (fragTab ph) tab) (hdx : DXH sig ph kf tab) {d : Name} {k : Nat} (hk : k + 1 ≤ kf)
     (rec : Rec sig ph kf tab d k) {i : Nat} {Γ : List Sh} {e : X} {s : Sh}
     (hxs : xshApp sig (xsh sig k) Γ e = some s) (hnc : noNC e = true) (ht : KTab sig ph kf d i Γ e)
     (ha : annOk sig kf Γ e = true) (hdd : DdAll e) : Ev fun K => nok sig kf K tab fragEqs d i Γ e = true := by
@@ -564,7 +499,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
             · rename_i hm
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               refine call_gen hn hnc ht ha hdd fun x hx => ?_
               obtain ⟨s', hs'⟩ := mapM_some hm x hx
               exact argX rec hs'
@@ -615,7 +550,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
 
 /-- **`nok` completeness**, at a table extending the fragment table -/
 theorem nokN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
-    (hx : TabExt (fragTab ph) tab) (hdx : DXH sig ph kf tab) (d : Name) :
+    (hx : TabMono.TabExt (fragTab ph) tab) (hdx : DXH sig ph kf tab) (d : Name) :
     ∀ (k : Nat) (i : Nat) (Γ : List Sh) (x : X) (s : Sh), k ≤ kf → xsh sig k Γ x = some s → noNC x = true →
       KTab sig ph kf d i Γ x → annOk sig kf Γ x = true → DdAll x →
         Ev fun K => nok sig kf K tab fragEqs d i Γ x = true
@@ -763,7 +698,7 @@ theorem decX_eqN {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : 
 
 /-- **`decX` holds at every emitted `ite` node** -/
 theorem decX_ok (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none)
-    (hx : TabExt (fragTab ph) tab) : DXH sig ph kf tab := by
+    (hx : TabMono.TabExt (fragTab ph) tab) : DXH sig ph kf tab := by
   intro k d pc pd Γ c dd hk hic hsh hnc ht
   have he := GenIte.apps_spine c
   unfold iteCond at hic

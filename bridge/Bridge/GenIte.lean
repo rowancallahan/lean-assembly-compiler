@@ -102,10 +102,6 @@ theorem N_shTy {d : Name} {i : Nat} {Γ : List Sh} : ∀ {s : Sh}, flatSh s = tr
 
 theorem trS_p (a b : Sh) : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
 
-theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
-  | .uw | .nt | .ls | .bf => rfl
-  | .p a b => by rw [trS_p]; simp [Engine.apps, sc, sc_trS a, sc_trS b]
-
 theorem trS_sub : ∀ (s : Sh) (done : List Expr), substB done (trS s) = trS s
   | .uw, _ | .nt, _ | .ls, _ | .bf, _ => rfl
   | .p a b, done => by rw [trS_p]; simp [Engine.apps, substB, trS_sub a, trS_sub b]

@@ -10,15 +10,9 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-/-- the number of components of a name -/
-def nsz : Name → Nat
-  | .anonymous => 0
-  | .str p _ => nsz p + 1
-  | .num p _ => nsz p + 1
-
-theorem nsz_isAt {d : Name} {j : Nat} {m : Name} (h : IsAt d j m) : nsz m = nsz d + 2 := by
+theorem nsz_isAt {d : Name} {j : Nat} {m : Name} (h : IsAt d j m) : ndep m = ndep d + 2 := by
   unfold IsAt kname kbname at h
-  rcases h with rfl | rfl | rfl <;> simp [nsz]
+  rcases h with rfl | rfl | rfl <;> simp [ndep]
 
 theorem thmRK_one (t : Thm) (k : Name) (hk : auxNameOf? t.n = some k) :
     ∃ r, thmRK t = some r ∧ r.toG.map Ent.name = [k, k.str "eq"] := by
@@ -56,10 +50,10 @@ theorem thmRK_namesN (L : List Thm) :
       simp only [AN] at ih
       rw [ih]
 
-theorem nsz_str (n : Name) (s : String) : nsz (n.str s) = nsz n + 1 := rfl
+theorem nsz_str (n : Name) (s : String) : ndep (n.str s) = ndep n + 1 := rfl
 
 theorem mem_pairs {T : Name} {ks : List Name} (hk : ∀ k ∈ ks, ∃ j, IsAt T j k) {x : Name}
-    (hx : x ∈ ks.flatMap fun k => [k, k.str "eq"]) : nsz x = nsz T + 2 ∨ nsz x = nsz T + 3 := by
+    (hx : x ∈ ks.flatMap fun k => [k, k.str "eq"]) : ndep x = ndep T + 2 ∨ ndep x = ndep T + 3 := by
   obtain ⟨k, hk1, hk2⟩ := List.mem_flatMap.1 hx
   obtain ⟨j, hj⟩ := hk k hk1
   have := nsz_isAt hj
@@ -79,7 +73,7 @@ theorem nodup_pairs (T : Name) : ∀ ks : List Name, ks.Nodup → (∀ k ∈ ks,
     rw [List.flatMap_cons]
     simp only [List.cons_append, List.nil_append, List.nodup_cons, List.mem_cons, not_or]
     refine ⟨⟨?_, ?_⟩, ?_, ih⟩
-    · intro h; have := congrArg nsz h; rw [nsz_str] at this; omega
+    · intro h; have := congrArg ndep h; rw [nsz_str] at this; omega
     · intro hm
       obtain ⟨k', hk', hk''⟩ := List.mem_flatMap.1 hm
       obtain ⟨j', hj'⟩ := hk k' (List.mem_cons_of_mem _ hk')
@@ -87,14 +81,14 @@ theorem nodup_pairs (T : Name) : ∀ ks : List Name, ks.Nodup → (∀ k ∈ ks,
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hk''
       rcases hk'' with h | h
       · exact hn'.1 (h ▸ hk')
-      · have := congrArg nsz h; rw [nsz_str] at this; omega
+      · have := congrArg ndep h; rw [nsz_str] at this; omega
     · intro hm
       obtain ⟨k', hk', hk''⟩ := List.mem_flatMap.1 hm
       obtain ⟨j', hj'⟩ := hk k' (List.mem_cons_of_mem _ hk')
       have hk1 := nsz_isAt hj'
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hk''
       rcases hk'' with h | h
-      · have := congrArg nsz h; rw [nsz_str] at this; omega
+      · have := congrArg ndep h; rw [nsz_str] at this; omega
       · have h2 : k = k' := by injection h
         exact hn'.1 (h2 ▸ hk')
 
@@ -105,8 +99,8 @@ theorem lp_nodup (T : Name) (ks : List Name) (hn : ks.Nodup) (hk : ∀ k ∈ ks,
   simp only [List.nodup_cons, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or]
   refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
   · intro hm; have := mem_pairs hk hm; omega
-  · intro h; have := congrArg nsz h; rw [nsz_str] at this; omega
-  · intro h; have := congrArg nsz h; rw [nsz_str] at this; omega
+  · intro h; have := congrArg ndep h; rw [nsz_str] at this; omega
+  · intro h; have := congrArg ndep h; rw [nsz_str] at this; omega
   · refine List.nodup_append.2 ⟨hp, ?_, ?_⟩
     · simp
     · intro x hx y hy hxy
@@ -122,7 +116,7 @@ theorem tform_prog {o : List (String × X × X)} (hdot : ∀ e ∈ o, '.' ∉ e.
     ∀ e ∈ renameProg o, tform (trName e.1) := by
   intro e he
   have hn : e.1 ∈ (renameProg o).map (·.1) := List.mem_map_of_mem he
-  rw [renameProg_names] at hn
+  rw [Gen.renameProg_names] at hn
   obtain ⟨a, ha, hea⟩ := List.mem_map.1 hn
   obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 ha
   rw [← hea, Gen.trName_renS (hdot e0 he0)]
@@ -191,8 +185,8 @@ theorem headSc_def (qs : List Sh) (r : Sh) : headSc ⟨[], qs.map trS, trS r⟩ 
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi]; rfl
     show sc i ((qs.map trS).getD i (.bvar 0)) = true
     rw [this]
-    exact Engine.sc_mono (Nat.zero_le i) (GenIte.sc_trS _)
-  · exact Engine.sc_mono (Nat.zero_le _) (GenIte.sc_trS _)
+    exact Engine.sc_mono (Nat.zero_le i) (GenNorm.sc_trS _)
+  · exact Engine.sc_mono (Nat.zero_le _) (GenNorm.sc_trS _)
 
 theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
@@ -211,7 +205,7 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
   unfold renameProg at hmem'
   obtain ⟨a, ha, hea⟩ := List.mem_map.1 hmem'
   have han : a.1 ∈ o.map (·.1) := List.mem_map_of_mem ha
-  have he1 : e.1 = Gen.renS a.1 := by rw [← hea]; exact renN_renS han
+  have he1 : e.1 = Gen.renS a.1 := by rw [← hea]; exact Gen.renN_renS han
   have hanon : trName e.1 ≠ .anonymous := by
     rcases hTf with h | ⟨x, h⟩ <;> rw [h] <;> exact Name.noConfusion
   have hcl : closeName (trName e.1) = true := by
@@ -219,7 +213,7 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     rw [he1]; exact closeName_root hr hr'
   have hclz : ∀ s, closeName ((trName e.1).str s) = true := fun s => by
     obtain ⟨r, hr, hr'⟩ := root_ren (hdot a ha)
-    rw [he1]; exact closeName_root (r := r) (by rw [nameRoot_str _ (he1 ▸ hanon)]; exact hr) hr'
+    rw [he1]; exact closeName_root (r := r) (by rw [nameRoot_str _ _ (he1 ▸ hanon)]; exact hr) hr'
   have hmF : nm "m" = Name.str .anonymous "m" := rfl
   have hnone : ∀ s, (s = "zero" ∨ s = "succ") → (lpT o kf ((trName e.1).str s) == none) = true := fun s hs => by
     have := lpT_none (kf := kf) hAux (hclz s) (by rw [hmF]; exact str_ne (Or.inl rfl) hTf s)

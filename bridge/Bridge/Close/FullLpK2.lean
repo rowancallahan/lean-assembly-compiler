@@ -19,8 +19,8 @@ theorem lpCtx_sA {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
   obtain ⟨⟨n, ty, v⟩, hmem, rfl⟩ := List.mem_map.mp he
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
   refine avoidX_of fun c hc => ?_
-  have hcb : c ∈ xcsA (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)) := by
-    simp [xcsA, hc]
+  have hcb : c ∈ xcs (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)) := by
+    simp [xcs, hc]
   rcases body_const hcalls (fun e he m hm hf => (hfrag e he m hm hf).2.2) hj hb hcb with
     ⟨m, hm, hf, hcm⟩ | ⟨j', -, e1, h1, hce⟩ | ⟨-, hce⟩
   · rw [hcm]; exact (hfrag _ hmem m hm hf).2.1
