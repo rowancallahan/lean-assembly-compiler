@@ -38,7 +38,7 @@ theorem nameAt_rep {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
   nameAt_frame e (by have := (rep_bounds r).1; omega) n
 
 theorem tokAgree_set3 (h : Buf) (q : UInt64) : TokAgree h (bset h 3 q) :=
-  ⟨bget_bset' _ _ _ _ (by decide), fun i hi => bget_bset' _ _ _ _ (by rw [show (3 : UInt64).toNat = 3 from rfl]; omega)⟩
+  ⟨bget_bset_other _ _ _ _ (by decide), fun i hi => bget_bset_other _ _ _ _ (by rw [show (3 : UInt64).toNat = 3 from rfl]; omega)⟩
 
 /-! ## task 41: `letStart tl` (v112): `x :=` or `(` -/
 theorem h_letStart {h ts : Buf} {st : St} {tl : Bool} {fs : List Frame} (r : Rep h ts st (.letStart tl :: fs))
@@ -163,7 +163,7 @@ theorem h_letPairY {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List 
   generalize (taskAt h fs.length).b = b at E eb
   subst eb
   have ea1 : NameAt (bset h 5 fs.length.toUInt64) a x :=
-    nameAt_frame ⟨bget_bset' _ _ _ _ (by decide), fun i hi => bget_bset' _ _ _ _ (by rw [show (5 : UInt64).toNat = 5 from rfl]; omega)⟩
+    nameAt_frame ⟨bget_bset_other _ _ _ _ (by decide), fun i hi => bget_bset_other _ _ _ _ (by rw [show (5 : UInt64).toNat = 5 from rfl]; omega)⟩
       (by have := (rep_bounds r).1; omega) ea
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1 ea1
   have ev : step h = v114 h1 a (b01 tl) := by rw [E]; simp [Frame.code, v96]
@@ -209,7 +209,7 @@ theorem rep_set29 {h ts : Buf} {st : St} {fs : List Frame} {pos : UInt64} {x : L
   have rO := r.out
   have hn : (bget h 7).toNat < 2 ^ 32 := (rep_bounds r).1
   have u : (29 : UInt64).toNat = 29 := rfl
-  have c : ∀ i : UInt64, i.toNat ≠ 29 → bget (bset h 29 pos) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
+  have c : ∀ i : UInt64, i.toNat ≠ 29 → bget (bset h 29 pos) i = bget h i := fun i hi => bget_bset_other _ _ _ _ (by rw [u]; omega)
   have et : TokAgree h (bset h 29 pos) := ⟨c 7 (by decide), fun i hi => c i (by omega)⟩
   refine r.frame (K := fun i => i.toNat ≠ 29) c (drop_bset0 _ _ _ (by decide))
     (stash := .inr (fun y hy => by rw [bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)]; simp only [Option.some.injEq] at hy; subst hy; exact nameAt_frame et (by omega) hx))

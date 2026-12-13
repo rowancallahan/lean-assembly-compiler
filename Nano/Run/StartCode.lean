@@ -2,11 +2,8 @@
 out-of-memory and capacity exits) and the start code (g35 / GenTop.startW: heap and stack set-up, the call of main,
 the copy of main's output buffer to a3, the exit registers) — as J templates, and the byte-store lemmas. -/
 import Nano.Run.NdTop2
+import Nano.Base.U64
 namespace CallProbe
-
-theorem g255 (j : Nat) : (255#64).getLsbD j = decide (j < 8) := by
-  rw [BitVec.getLsbD_ofNat, show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.testBit_two_pow_sub_one]
-  by_cases h : j < 8 <;> simp [h] <;> omega
 
 theorem byte_get (x : UInt64) (k : Nat) (hk : k < 8) (y : UInt64) :
     ((((x &&& ~~~((255 : UInt64) <<< (8 * k).toUInt64)) ||| ((y &&& 255) <<< (8 * k).toUInt64)) >>> (8 * k).toUInt64) &&& 255)
@@ -14,7 +11,7 @@ theorem byte_get (x : UInt64) (k : Nat) (hk : k < 8) (y : UInt64) :
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, g255]
+  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, U64.getLsbD_255]
   have e : 8 * k % 64 = 8 * k := by omega
   rw [e]
   by_cases h : i < 8
@@ -27,7 +24,7 @@ theorem byte_other (x : UInt64) (k k' : Nat) (hk : k < 8) (hk' : k' < 8) (hne : 
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, g255]
+  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, U64.getLsbD_255]
   have e : 8 * k % 64 = 8 * k := by omega
   have e' : 8 * k' % 64 = 8 * k' := by omega
   rw [e, e']
@@ -50,10 +47,6 @@ theorem lbm_sbm_other (m : Nat → UInt64) (a a' : Nat) (v : UInt64) (h : a' ≠
   · rw [ite_eq_left hc, hc]
     exact byte_other _ (a % 8) (a' % 8) (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide)) (by omega) v
   · rw [ite_eq_right hc]
-
-/-- and every other word cell -/
-theorem sbm_other (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) : sbm m a v c = m c := by
-  unfold sbm; rw [ite_eq_right h]
 
 end CallProbe
 

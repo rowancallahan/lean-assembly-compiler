@@ -3,13 +3,12 @@
 import Nano.Run.ExprExact
 import Nano.Run.RvEnc
 import Nano.Run.JLay
+import Nano.Base.U64
 namespace CallProbe
 open Bridge Nano.V2B
 
 theorem sI_iu (z : Int) (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63) : sI (iu z) = z := by
   unfold sI; rw [iu_toNat]; split <;> omega
-
-theorem toU_toNat (n : Nat) (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega
 
 /-- the side conditions under which `encG i` is `SimW.encJ i` (register and immediate ranges, as in `SimW.SafeX`) -/
 def GoodW : J → Prop
@@ -33,22 +32,22 @@ theorem encG_addi (rd rs : Nat) (imm : Int) (h : GoodW (.addi rd rs imm)) :
     (encG (.addi rd rs imm)).toNat = SimW.encJ (.addi rd rs imm) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g10_I _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
+  rw [g10_I _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
 
 theorem encG_ld (rd rs : Nat) (off : Int) (h : GoodW (.ld rd rs off)) :
     (encG (.ld rd rs off)).toNat = SimW.encJ (.ld rd rs off) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g11_I _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
+  rw [g11_I _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
 
 theorem encG_sd (b a : Nat) (off : Int) (h : GoodW (.sd b a off)) :
     (encG (.sd b a off)).toNat = SimW.encJ (.sd b a off) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g12_I _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
+  rw [g12_I _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
 
 theorem iu8 : iu (4 * 2) = 8 := by decide
 
@@ -56,16 +55,16 @@ theorem encG_bgeu (a b : Nat) (o : Int) (h : GoodW (.bgeu a b o)) :
     (encG (.bgeu a b o)).toNat = SimW.encJ (.bgeu a b o) := by
   obtain ⟨h1, h2, ho⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g4_bgeu _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega)]
+  rw [g4_bgeu _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   rcases ho with rfl | rfl | rfl <;> rfl
 
 theorem encG_beq (a b : Nat) (o : Int) (h : GoodW (.beq a b o)) :
     (encG (.beq a b o)).toNat = SimW.encJ (.beq a b o) := by
   obtain ⟨h1, h2, rfl⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g4_beq _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), iu8]
+  rw [g4_beq _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), iu8]
   have : sI 8 = 8 := by decide
   rw [this]
 
@@ -73,8 +72,8 @@ theorem encG_bltu (a b : Nat) (o : Int) (h : GoodW (.bltu a b o)) :
     (encG (.bltu a b o)).toNat = SimW.encJ (.bltu a b o) := by
   obtain ⟨h1, h2, rfl⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g4_bltu _ _ _ (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), iu8]
+  rw [g4_bltu _ _ _ (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), iu8]
   have : sI 8 = 8 := by decide
   rw [this]
 
@@ -83,8 +82,8 @@ theorem encG_blt (a b : Nat) (o : Int) (h : GoodW (.blt a b o)) :
     (encG (.blt a b o)).toNat = SimW.encJ (.blt a b o) := by
   obtain ⟨h1, h2, rfl⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g4_enc _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), iu8]
+  rw [g4_enc _ _ _ _ (by decide) (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), iu8]
   have : sI 8 = 8 := by decide
   rw [this]; rfl
 
@@ -110,26 +109,26 @@ theorem encG_alu (op rd a b : Nat) (h : GoodW (.alu op rd a b)) :
   simp only [encG, SimW.encJ]
   have hF : (aluF op).1.toNat < 128 ∧ (aluF op).2.toNat < 8 := by
     op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;> simp [aluF] <;> decide
-  rw [g1_enc _ _ _ _ _ hF.1 hF.2 (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2)
-    (by rw [toU_toNat _ (by omega)]; exact h3), toU_toNat _ (by omega), toU_toNat _ (by omega), toU_toNat _ (by omega)]
+  rw [g1_enc _ _ _ _ _ hF.1 hF.2 (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2)
+    (by rw [U64.toU_toNat _ (by omega)]; exact h3), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;> simp [aluF, SimW.ropOf, I.enc] <;> rfl
 
 theorem encG_slli (rd rs sh : Nat) (h : GoodW (.slli rd rs sh)) :
     (encG (.slli rd rs sh)).toNat = SimW.encJ (.slli rd rs sh) := by
   obtain ⟨h1, h2, h3⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g2_enc _ _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega)]
+  rw [g2_enc _ _ _ _ _ (by decide) (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   have : sI (sh.toUInt64) = (sh : Int) := by
-    unfold sI; rw [toU_toNat _ (by omega)]; split <;> omega
+    unfold sI; rw [U64.toU_toNat _ (by omega)]; split <;> omega
   rw [this]; rfl
 
 theorem encG_lbu (rd rs : Nat) (off : Int) (h : GoodW (.lbu rd rs off)) :
     (encG (.lbu rd rs off)).toNat = SimW.encJ (.lbu rd rs off) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [encG, SimW.encJ]
-  rw [g2_enc _ _ _ _ _ (by decide) (by rw [toU_toNat _ (by omega)]; exact h1) (by rw [toU_toNat _ (by omega)]; exact h2),
-    toU_toNat _ (by omega), toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
+  rw [g2_enc _ _ _ _ _ (by decide) (by rw [U64.toU_toNat _ (by omega)]; exact h1) (by rw [U64.toU_toNat _ (by omega)]; exact h2),
+    U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), sI_iu _ (by omega) (by omega)]
   rfl
 
 /-- **the link**: for every template instruction, C's emitted word is the word Sail runs -/

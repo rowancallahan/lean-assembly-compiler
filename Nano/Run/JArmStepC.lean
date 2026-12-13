@@ -2,18 +2,14 @@
 import Nano.Run.JArmStep
 import Nano.Run.JArmInst
 import Nano.Run.NatT.Li
+import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 
 /-! ## small facts -/
 
-private theorem c_mul_ne {a b : UInt64} (h : a * b ≠ 0) : a ≠ 0 ∧ b ≠ 0 := by
-  constructor
-  · intro e; apply h; rw [e, UInt64.zero_mul]
-  · intro e; apply h; rw [e, UInt64.mul_zero]
-
 private theorem c_mul_one {a b : UInt64} (h : (a * b == 1) = true) : a ≠ 0 ∧ b ≠ 0 := by
-  apply c_mul_ne
+  apply U64.mul_ne _ _
   intro e
   rw [e] at h
   exact absurd h (by decide)
@@ -23,8 +19,8 @@ private theorem c_m26 {l : List J} {m : Nat} {k a b x : UInt64} (h : m26 l m k a
   unfold m26 at h
   by_cases hk : (kd l m == k) = true
   · rw [ite_eq_left hk] at h
-    obtain ⟨h1, h3⟩ := c_mul_ne h
-    obtain ⟨h1, h2⟩ := c_mul_ne h1
+    obtain ⟨h1, h3⟩ := U64.mul_ne _ _ h
+    obtain ⟨h1, h2⟩ := U64.mul_ne _ _ h1
     refine ⟨eq_of_beq hk, ?_, ?_, ?_⟩
     · unfold eqb at h1; by_cases e : (fA l m == a) = true
       · exact eq_of_beq e
@@ -36,13 +32,6 @@ private theorem c_m26 {l : List J} {m : Nat} {k a b x : UInt64} (h : m26 l m k a
       · exact eq_of_beq e
       · rw [ite_eq_right e] at h3; exact absurd rfl h3
   · rw [ite_eq_right hk] at h; exact absurd rfl h
-
-private theorem c_toU_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : a.toUInt64 = b.toUInt64) : a = b := by
-  have := congrArg UInt64.toNat h
-  rwa [ArmRA.toU_toNat ha, ArmRA.toU_toNat hb] at this
-
-private theorem c_toU_self (v : UInt64) : v.toNat.toUInt64 = v :=
-  ArmRA.u64 (ArmRA.toU_toNat (UInt64.toNat_lt v))
 
 /-- the view determines an `addi` -/
 private theorem c_view_addi {l : List J} (hJ : ∀ j ∈ l, JOK j) {m d n c : Nat} (hk : kd l m = 1)
@@ -57,11 +46,11 @@ private theorem c_view_addi {l : List J} (hJ : ∀ j ∈ l, JOK j) {m d n c : Na
     cases j <;> try (simp only [jk] at hk'; exact absurd hk' (by decide))
     rename_i d' n' imm
     have g : d' < 32 ∧ n' < 32 ∧ -2048 ≤ imm ∧ imm < 2048 := hj.1
-    have e1 : d' = d := c_toU_inj (by omega) (by omega) hA
-    have e2 : n' = n := c_toU_inj (by omega) (by omega) hB
+    have e1 : d' = d := U64.toU_inj _ _ (by omega) (by omega) hA
+    have e2 : n' = n := U64.toU_inj _ _ (by omega) (by omega) hB
     have e3 : (iu imm).toNat = c := by
       have hC' : iu imm = c.toUInt64 := hC
-      rw [hC', ArmRA.toU_toNat (by omega)]
+      rw [hC', U64.toU_toNat _ (by omega)]
     rw [iu_toNat] at e3
     have e4 : imm = (c : Int) := by omega
     rw [e1, e2, e4]
@@ -79,10 +68,10 @@ private theorem c_view_slli {l : List J} (hJ : ∀ j ∈ l, JOK j) {m d n : Nat}
     cases j <;> try (simp only [jk] at hk'; exact absurd hk' (by decide))
     rename_i d' n' sh
     have g : d' < 32 ∧ n' < 32 ∧ sh < 64 := hj.1
-    have e1 : d' = d := c_toU_inj (by omega) (by omega) hA
-    have e2 : n' = n := c_toU_inj (by omega) (by omega) hB
+    have e1 : d' = d := U64.toU_inj _ _ (by omega) (by omega) hA
+    have e2 : n' = n := U64.toU_inj _ _ (by omega) (by omega) hB
     have hC' : sh.toUInt64 = (8 : Nat).toUInt64 := hC
-    have e3 : sh = 8 := c_toU_inj (by omega) (by omega) hC'
+    have e3 : sh = 8 := U64.toU_inj _ _ (by omega) (by omega) hC'
     rw [e1, e2, e3]
 
 private theorem c_drop_cons {l : List J} {m : Nat} {x : J} (h : l[m]? = some x) : l.drop m = x :: l.drop (m + 1) := by
@@ -133,11 +122,11 @@ private theorem c_liF8 (d : Nat) (v : UInt64) : liF d 8 v.toNat = liB d v.toNat 
 
 /-! ## the translator's accessors at `q + m`, as the view of `Cj.drop q` -/
 
-private theorem c_s1 (p : Nat) (hp : p < 2 ^ 62) : p.toUInt64 + 1 = (p + 1).toUInt64 := tU_succ (by omega)
+private theorem c_s1 (p : Nat) (hp : p < 2 ^ 62) : p.toUInt64 + 1 = (p + 1).toUInt64 := U64.toU_succ _ (by omega)
 
 private theorem c_s2 (p : Nat) (hp : p < 2 ^ 62) : p.toUInt64 + 2 = (p + 2).toUInt64 := by
   apply ArmRA.u64
-  rw [UInt64.toNat_add, ArmRA.toU_toNat (by omega), ArmRA.toU_toNat (by omega)]
+  rw [UInt64.toNat_add, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   show (p + 2) % 2 ^ 64 = p + 2
   omega
 
@@ -146,7 +135,7 @@ private theorem c_e30 (v : UInt64) : e30 v = s30 v := rfl
 private theorem c_byte (s : UInt64) : (s >>> 56) &&& e_6 = (s.toNat / 2 ^ 56 % 256).toUInt64 := by
   have hs := UInt64.toNat_lt s
   apply ArmRA.u64
-  rw [ArmRA.toU_toNat (by omega)]
+  rw [U64.toU_toNat _ (by omega)]
   simp only [show e_6 = 255 from rfl]
   wnorm
 
@@ -240,7 +229,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
     · rw [ite_eq_left hv, e0] at h34
       obtain ⟨k1, a1, b1, x1⟩ := c_m26 h34
       have hv' : (liV 8 (Cj.drop q) 1 0).toNat < 2048 := UInt64.lt_iff_toNat_lt.1 hv
-      rw [← c_toU_self (liV 8 (Cj.drop q) 1 0)] at x1
+      rw [← U64.toNat_toU (liV 8 (Cj.drop q) 1 0)] at x1
       have g := c_view_addi hJ' (n := 0) k1 a1 b1 x1 hd32 (by omega) hv'
       refine ⟨_, _, g, ?_⟩
       have hc := c_drop_cons g
@@ -248,7 +237,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       rw [liT, ite_eq_left hv']
       exact c_take1 hc
     · rw [ite_eq_right hv] at h34
-      obtain ⟨c1, c2⟩ := c_mul_ne h34
+      obtain ⟨c1, c2⟩ := U64.mul_ne _ _ h34
       rw [e0] at c1
       obtain ⟨k1, a1, b1, x1⟩ := c_m26 c1
       have hv' : ¬ (liV 8 (Cj.drop q) 1 0).toNat < 2048 := fun h => hv (UInt64.lt_iff_toNat_lt.2 h)

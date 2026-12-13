@@ -1,6 +1,7 @@
 /- Nano/Parser/ParInvArgName: Layer-3 handler for task 55 `argName` (v126), box G: a constant def (lookup, zero parameters,
 CALL node with no children), `[]` (BNEW as a List) or `bnew`. -/
 import Nano.Parser.ParInvName
+import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -94,9 +95,9 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         have hpl : (st.defs[j]'jlt).params.length = 0 := by rw [← rcnt, hp0]; rfl
         have e7 : bget g1 7 = bget g 7 := s22.2 7 (by decide) (by decide)
         have hseq : NameSeq g1 (bget g 3 + 1) nm :=
-          nameSeq_same s22 (by decide) nm _ (by have := hNm.2.2; rw [tn_add _ _ (by simp; omega)]; simp; omega) hNm.2.1
+          nameSeq_same s22 (by decide) nm _ (by have := hNm.2.2; rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega) hNm.2.1
         have hskip := v86_skip nm 16777216 g1 (bget g 3 + 1) hseq
-          (by rw [e7, tn_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
+          (by rw [e7, U64.toNat_add _ _ (by simp; omega)]; have := hNm.2.2; simp; omega) (by have := hNm.2.2; omega)
         rw [hskip] at hs ⊢
         have R1' : Rep g1 ts st fs := rep_same R1 s22 (Or.inr rfl) hdrop
         have et1 : TokAgree g g1 := ⟨e7, fun i hi => s22.2 i (by omega) (by omega)⟩
@@ -106,7 +107,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
           rw [epos]; exact tokAt_frame et1 hn tr
         have R2 := rep_cursor R1' _ tr'
         have es : ShTabAgree g (bset g1 3 (bget g 3 + 1 + 2 * nm.length.toUInt64 + 1)) :=
-          fun i a _ => by rw [bget_bset' _ _ _ _ (by simp; omega), s22.2 i (by omega) (by omega)]
+          fun i a _ => by rw [bget_bset_other _ _ _ _ (by simp; omega), s22.2 i (by omega) (by omega)]
         obtain ⟨st', hm, R3⟩ := rep_v5 R2 hnf 0 8 j 0 (st.defs[j]'jlt).res false _ (rres.frame es) (by decide) (by omega)
           (by decide) (by decide) hs
         refine ⟨[], st', ?_, R3⟩
@@ -118,7 +119,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
         (0 : Nat).toUInt64 := by rw [E]; simp [v96, v126, v0, c43, b01, bb31 g hl31]
     rw [ev] at hs ⊢
     obtain ⟨rest, et, tr⟩ := tok_kw r3 rT rts c43 (by decide) (by decide) (by decide)
-    have c31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 5) i = bget g i := fun i a => bget_bset' _ _ _ _ (by simp; omega)
+    have c31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 5) i = bget g i := fun i a => bget_bset_other _ _ _ _ (by simp; omega)
     have R2 : Rep (bset g 31 5) ts st fs := rep_scratch R1 (fun i _ a => c31 i a) (drop_bset0 _ _ _ (by decide))
     have tr' : TokAt (bset g 31 5) (bget g 3 + 1) rest := tokAt_frame ⟨c31 7 (by decide), fun i hi => c31 i (by omega)⟩ hn tr
     have R3 := rep_cursor R2 (bget g 3 + 1) tr'

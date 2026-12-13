@@ -10,6 +10,7 @@ import Nano.Run.JLay
 import Nano.Run.RvEnc
 import Nano.Run.Bridge
 import Nano.Run.SignedCmp
+import Nano.Base.U64
 
 namespace Bridge
 open Nano.V2B
@@ -108,7 +109,7 @@ theorem rel_regW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t t' : Proven.St} (h
 theorem addi_val (b : UInt64) (imm : Int) (h0 : 0 ≤ (b.toNat : Int) + imm) (h1 : (b.toNat : Int) + imm < 2 ^ 64) :
     UInt64.ofNat (CallProbe.ea b imm) = b + UInt64.ofInt imm := by
   apply UInt64.toBitVec_inj.mp
-  rw [UInt64.toBitVec_add, ofInt_bv]
+  rw [UInt64.toBitVec_add, U64.ofInt_bv]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_ofInt]
   simp [CallProbe.ea]

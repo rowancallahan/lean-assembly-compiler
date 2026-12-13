@@ -10,7 +10,7 @@ theorem rep_set11 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
     Rep (bset h 11 nx.toUInt64) ts { st with nx := nx } fs := by
   have rO := r.out
   have u : (11 : UInt64).toNat = 11 := rfl
-  have c : ∀ i : UInt64, i.toNat ≠ 11 → bget (bset h 11 nx.toUInt64) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by rw [u]; omega)
+  have c : ∀ i : UInt64, i.toNat ≠ 11 → bget (bset h 11 nx.toUInt64) i = bget h i := fun i hi => bget_bset_other _ _ _ _ (by rw [u]; omega)
   exact r.frame (K := fun i => i.toNat ≠ 11) c (drop_bset0 _ _ _ (by decide))
     (nx := .inr (bget_bset_eq _ _ _ _ rfl (by rw [u, rO.1]; omega)))
 
@@ -59,16 +59,16 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
         · rename_i hc
           have hcN := UInt64.lt_iff_toNat_lt.mp hc; simp only [show d14.toNat = 1024 from rfl] at hcN
           have rc := fun k (hk : k.toNat < 4) => rowCell (bget g 4).toNat hcN k hk
-          rw [bget_bset' _ _ _ _ (by decide)]
-          rw [bget_bset' _ _ _ _ (by have := rc 3 (by decide); simp at this ⊢; omega),
-            bget_bset' _ _ _ _ (by have := rc 2 (by decide); simp at this ⊢; omega),
-            bget_bset' _ _ _ _ (by have := rc 1 (by decide); simp at this ⊢; omega),
-            bget_bset' _ _ _ _ (by have := rc 0 (by decide); simp at this ⊢; omega)]; exact hg
+          rw [bget_bset_other _ _ _ _ (by decide)]
+          rw [bget_bset_other _ _ _ _ (by have := rc 3 (by decide); simp at this ⊢; omega),
+            bget_bset_other _ _ _ _ (by have := rc 2 (by decide); simp at this ⊢; omega),
+            bget_bset_other _ _ _ _ (by have := rc 1 (by decide); simp at this ⊢; omega),
+            bget_bset_other _ _ _ _ (by have := rc 0 (by decide); simp at this ⊢; omega)]; exact hg
         · clear hs; rw [bget_bset]; split <;> simp_all
       have zb : ∀ (g : Buf) (k v : UInt64), k.toNat ≠ 0 → bget g 0 = 0 → bget (bset g k v) 0 = 0 :=
-        fun g k v hk hg => by rw [bget_bset' _ _ _ _ (by simpa using hk)]; exact hg
+        fun g k v hk hg => by rw [bget_bset_other _ _ _ _ (by simpa using hk)]; exact hg
       have st4 : bget (v1 (v1 H2 12 st.nx.toUInt64 (bget H2 4)) 1 0 (b01 tl)) 0 ≠ 0 :=
-        fun z => hs (ite0 _ _ _ (status_bset0 _) (z6 _ (zb _ 11 _ (by decide) (zb _ 31 _ (by decide) z))))
+        fun z => hs (ite0 _ _ _ (bget_bset_zero _) (z6 _ (zb _ 11 _ (by decide) (zb _ 31 _ (by decide) z))))
       have R3 := rep_push (.letEnd st.nx st.binds.length) st.nx.toUInt64 (bget H2 4) R2 (by simp [inDefF, Frame.isDefs])
         ⟨rfl, j4⟩ (pushOK st4)
       have R4 := rep_push (.expr 0 (bm tl)) 0 (b01 tl) R3 (by simp [inDefF, Frame.isDefs]) ⟨rfl, b01_toNat tl⟩ st4
@@ -94,7 +94,7 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
         apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
       rw [en] at hs ⊢
       by_cases ccap : (1048575 : UInt64) < (st.nx + cw top.sh).toUInt64
-      · rw [ite_eq_left ccap] at hs; exact absurd (status_bset0 _) hs
+      · rw [ite_eq_left ccap] at hs; exact absurd (bget_bset_zero _) hs
       rw [ite_eq_right ccap] at hs ⊢
       have hcapN : ¬ 2 ^ 20 ≤ st.nx + cw top.sh := by
         have ht := hc20 top (by rw [evs]; simp)
@@ -104,8 +104,8 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
         omega
       have R6 := rep_set11 R5 (st.nx + cw top.sh)
       have sh6 : ShTabAgree H4 (bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64) :=
-        fun i x y => by rw [bget_bset' _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
-          bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
+        fun i x y => by rw [bget_bset_other _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
+          bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
       have R7 := rep_v6 R6 a st.nx.toUInt64 w x st.nx top.sh (nameAt_ts R1.tokens R6.tokens R1.tsLen ea1) rfl (ft4.frame sh6) hs
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R7⟩
       simp [stepF, et, evs, nnt, hcapN]

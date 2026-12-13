@@ -2,6 +2,7 @@
 * region frame lemmas for every component of `Rep` (`TokAgree`: cell 7 and the token region ≥ 184384; …);
 * `v1_eff` / `tasks_push`: pushing a task record; `step_top`: the machine step pops the top record of `TasksRep`. -/
 import Nano.Parser.ParInvState
+import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -152,20 +153,20 @@ theorem v1_eff (h : Buf) (c a b : UInt64) (hg : (bget h 5).toNat < 4096) (hl : 1
     show v1 h c a b = _
     unfold v1; simp only [g1, ite_true]; rw [eg]
     congr 1
-    · rw [bget_bset' _ _ _ _ (by rw [c2, u5]; omega), bget_bset' _ _ _ _ (by rw [c1, u5]; omega), bget_bset' _ _ _ _ (by rw [c0, u5]; omega), eg]
+    · rw [bget_bset_other _ _ _ _ (by rw [c2, u5]; omega), bget_bset_other _ _ _ _ (by rw [c1, u5]; omega), bget_bset_other _ _ _ _ (by rw [c0, u5]; omega), eg]
   refine ⟨by rw [hv]; simp [length_bset], ?_, ?_, ?_⟩
   · simp only [taskAt, hv]
     congr 1
-    · rw [bget_bset' _ _ _ _ (by rw [c0, u5]; omega), bget_bset' _ _ _ _ (by rw [c0, c2]; omega), bget_bset' _ _ _ _ (by rw [c0, c1]; omega)]
+    · rw [bget_bset_other _ _ _ _ (by rw [c0, u5]; omega), bget_bset_other _ _ _ _ (by rw [c0, c2]; omega), bget_bset_other _ _ _ _ (by rw [c0, c1]; omega)]
       exact bget_bset_eq _ _ _ _ rfl (by rw [c0]; omega)
-    · rw [bget_bset' _ _ _ _ (by rw [c1, u5]; omega), bget_bset' _ _ _ _ (by rw [c1, c2]; omega)]
+    · rw [bget_bset_other _ _ _ _ (by rw [c1, u5]; omega), bget_bset_other _ _ _ _ (by rw [c1, c2]; omega)]
       exact bget_bset_eq _ _ _ _ rfl (by simp only [length_bset]; rw [c1]; omega)
-    · rw [bget_bset' _ _ _ _ (by rw [c2, u5]; omega)]
+    · rw [bget_bset_other _ _ _ _ (by rw [c2, u5]; omega)]
       exact bget_bset_eq _ _ _ _ rfl (by simp only [length_bset]; rw [c2]; omega)
   · rw [hv, eg]; exact bget_bset_eq _ _ _ _ rfl (by simp only [length_bset]; simp; omega)
   · intro i i5 hi
-    rw [hv, bget_bset' _ _ _ _ (by rw [u5]; omega), bget_bset' _ _ _ _ (by rw [c2]; omega), bget_bset' _ _ _ _ (by rw [c1]; omega),
-      bget_bset' _ _ _ _ (by rw [c0]; omega)]
+    rw [hv, bget_bset_other _ _ _ _ (by rw [u5]; omega), bget_bset_other _ _ _ _ (by rw [c2]; omega), bget_bset_other _ _ _ _ (by rw [c1]; omega),
+      bget_bset_other _ _ _ _ (by rw [c0]; omega)]
 
 theorem taskAt_frame {h h' : Buf} (i : Nat)
     (e : ∀ k : UInt64, k.toNat < 3 → bget h' (d1 + 3 * i.toUInt64 + k) = bget h (d1 + 3 * i.toUInt64 + k)) : taskAt h' i = taskAt h i := by
@@ -204,7 +205,7 @@ theorem tasks_push {h : Buf} {arena : List RN} {fs : List Frame} (f : Frame) (a 
   obtain ⟨L, T, E5, U⟩ := v1_eff h f.code.toUInt64 a b hg hl
   obtain ⟨et, es, ea⟩ := v1_agree h f.code.toUInt64 a b hg hl
   obtain ⟨r5, rl, rk⟩ := r
-  refine ⟨by rw [E5, tn_add _ _ (by simp; omega)]; simp; omega, by simp; omega, fun k hk => ?_⟩
+  refine ⟨by rw [E5, U64.toNat_add _ _ (by simp; omega)]; simp; omega, by simp; omega, fun k hk => ?_⟩
   cases k with
   | zero =>
     simp only [List.length_cons, Nat.add_sub_cancel, Nat.sub_zero, List.getElem_cons_zero]
@@ -241,12 +242,12 @@ theorem step_top {h : Buf} {st : St} {f : Frame} {fs : List Frame} (r : TasksRep
   · have u5 : (5 : UInt64).toNat = 5 := rfl
     refine ⟨by rw [bget_bset_eq _ _ _ _ rfl (by rw [u5]; omega)]; simp; omega, by omega, fun k hk => ?_⟩
     have tk : taskAt (bset h 5 fs.length.toUInt64) (fs.length - 1 - k) = taskAt h (fs.length - 1 - k) :=
-      taskAt_frame _ (fun c hc => bget_bset' _ _ _ _ (by rw [taskCell _ (by omega) c hc, u5]; omega))
+      taskAt_frame _ (fun c hc => bget_bset_other _ _ _ _ (by rw [taskCell _ (by omega) c hc, u5]; omega))
     have := rk (k + 1) (by simp; omega)
     simp only [List.length_cons, List.getElem_cons_succ, show fs.length + 1 - 1 - (k + 1) = fs.length - 1 - k by omega] at this
     rw [tk]
-    refine ⟨this.1, frameArgs_frame ⟨bget_bset' _ _ _ _ (by rw [u5]; decide), fun i hi => bget_bset' _ _ _ _ (by rw [u5]; omega)⟩ hn
-      (fun i hi _ => bget_bset' _ _ _ _ (by rw [u5]; omega)) (fun i hi _ => bget_bset' _ _ _ _ (by rw [u5]; omega)) har _ _ _ this.2⟩
+    refine ⟨this.1, frameArgs_frame ⟨bget_bset_other _ _ _ _ (by rw [u5]; decide), fun i hi => bget_bset_other _ _ _ _ (by rw [u5]; omega)⟩ hn
+      (fun i hi _ => bget_bset_other _ _ _ _ (by rw [u5]; omega)) (fun i hi _ => bget_bset_other _ _ _ _ (by rw [u5]; omega)) har _ _ _ this.2⟩
 
 /-! ## component frames: each part of `Rep` reads a fixed set of cells -/
 /-- cells in `[lo, hi)` agree -/
@@ -486,8 +487,8 @@ theorem v1_zero (h : Buf) (c a b : UInt64) (h0 : bget h 0 = 0) : bget (v1 h c a 
     have c2 := taskCell (bget h 5).toNat hgN 2 (by decide)
     simp only [UInt64.add_zero, show (0 : UInt64).toNat = 0 from rfl, show (1 : UInt64).toNat = 1 from rfl,
       show (2 : UInt64).toNat = 2 from rfl, UInt64.ofNat_toNat] at c0 c1 c2
-    rw [bget_bset' _ _ _ _ (by simp), bget_bset' _ _ _ _ (by rw [c2]; simp), bget_bset' _ _ _ _ (by rw [c1]; simp),
-      bget_bset' _ _ _ _ (by rw [c0]; simp)]; exact h0
+    rw [bget_bset_other _ _ _ _ (by simp), bget_bset_other _ _ _ _ (by rw [c2]; simp), bget_bset_other _ _ _ _ (by rw [c1]; simp),
+      bget_bset_other _ _ _ _ (by rw [c0]; simp)]; exact h0
   · rw [bget_bset]; split <;> simp_all
 
 /-- a push that leaves the status nonzero succeeded (h[5] was below the capacity) -/

@@ -1,6 +1,8 @@
 /- Nano/Ownership/OwnPFrame: runs of the walk (`Reach`), frame steps, argument-list frames and their finish, frame pushes.
 (parts [OwnP8] … [OwnP13]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPLoops
+import Nano.Base.BufLemmas
+import Nano.Parser.NdSerLen
 
 /- [OwnP8] runs of the walk (`Reach`: finitely many `o30` steps, never stopped before, then P or the
 error flag) and the phase-0 steps (start a node). -/
@@ -72,8 +74,6 @@ theorem xw {x : Buf} {i : Nat} {l rest : List UInt64} (h : x.drop i = l ++ rest)
   rw [bget_u x hi, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD]
   have : x[i + k]? = (x.drop i)[k]? := by simp
   rw [this, h, List.getElem?_append_left hk]
-
-theorem ser_len_pos (n : Nd) : 1 ≤ n.ser.length := by cases n <;> simp [Nd.ser]
 
 /-- the result of walking node `n` from state `A` (phase 0 at its first word): phase 1 after it, its entries pushed -/
 def Done (W : WCx) (A : AS) (n : Nd) (σ : SB) : Prop :=
@@ -393,14 +393,14 @@ theorem rs_pop {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hB : Bnd W A) {Φ0 :
   have hS1 : RS W (bset s (u 4) (u Φ0.length)) { A with Φ := Φ0 } := by
     rw [bset_u s (by omega)]
     refine ⟨by simp; omega, by simp; omega, fun k x hk => ?_, fun j hj k hk => ?_⟩
-    · rw [getD_set]
+    · rw [BufL.getD_set]
       have hk16 : k < 16 := by have := (List.getElem?_eq_some_iff.mp hk).1; simpa [regL_len] using this
       by_cases k4 : k = 4
       · subst k4; simp [regL] at hk; simp [show 4 < s.length by omega, hk]
       · rw [ite_eq_right (by omega)]; apply h3 k x
         have : regL W { A with Φ := Φ0 } = (regL W A).set 4 (some (u Φ0.length)) := by simp [regL, hl]
         rw [this, List.getElem?_set, ite_eq_right (Ne.symm k4)] at hk; exact hk
-    · simp only at hj; rw [getD_set, ite_eq_right (by omega), h4 j (by omega) k hk, hΦ]
+    · simp only at hj; rw [BufL.getD_set, ite_eq_right (by omega), h4 j (by omega) k hk, hΦ]
       simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hj]
   exact rs_set hS1 (r := 11) (by omega) _ (by simp [regL]) rfl
 
@@ -489,7 +489,7 @@ theorem fin_bin {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph
     · right; exact err_bset (by decide) (err_bset (by decide) herr)
   · right
     have hl6 : 6 ≤ (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))).length := by
-      rw [len_bset, o29_len]; have := hS.1; omega
+      rw [BufL.length_bset, o29_len]; have := hS.1; omega
     have he1 : bget (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))) 1 = 1 := err_bset (by decide) herr
     exact err_bset (by decide) (err_bset (by decide) (o6_err (v := v) (e := u 0) hl6 he1).1)
 
@@ -600,7 +600,7 @@ theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     · right; exact err_pop herr _ _
   · right
     have hl6 : 6 ≤ (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))).length := by
-      rw [len_bset, o29_len]; have := hS.1; omega
+      rw [BufL.length_bset, o29_len]; have := hS.1; omega
     have he1 : bget (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))) 1 = 1 := err_bset (by decide) herr
     exact err_pop (o6_err (v := v) (e := _) hl6 he1).1 _ _
 
@@ -650,7 +650,7 @@ theorem fin_call {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     · right; exact err_pop herr _ _
   · right
     have hl6 : 6 ≤ (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))).length := by
-      rw [len_bset, o29_len]; have := hS.1; omega
+      rw [BufL.length_bset, o29_len]; have := hS.1; omega
     have he1 : bget (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))) 1 = 1 := err_bset (by decide) herr
     rcases Bool.eq_false_or_eq_true (o1 (o29 s f v W.t).1 (u 3) == u 5) with hc | hc <;>
       simp only [hc, ite_true, Bool.false_eq_true, ite_false]
@@ -710,7 +710,7 @@ theorem fin_call5 {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.
     · right; exact err_pop herr _ _
   · right
     have hl6 : 6 ≤ (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))).length := by
-      rw [len_bset, o29_len]; have := hS.1; omega
+      rw [BufL.length_bset, o29_len]; have := hS.1; omega
     have he1 : bget (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))) 1 = 1 := err_bset (by decide) herr
     rcases Bool.eq_false_or_eq_true (o1 (o29 s f v W.t).1 (u 3) == u 5) with hc | hc <;>
       simp only [hc, ite_true, Bool.false_eq_true, ite_false]
@@ -718,9 +718,6 @@ theorem fin_call5 {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.
     · exact err_pop (o20_err _ _ _ N _ _ _ hl6 he1) _ _
 
 /- [OwnP13] phase-0 frame pushes (one per tag: `o31` = push) and the list-node simulations. -/
-theorem serL_len_ge : ∀ cs : List Nd, cs.length ≤ (serL cs).length
-  | [] => by simp [serL]
-  | n :: cs => by have := serL_len_ge cs; have := ser_len_pos n; simp [serL_cons]; omega
 
 /-- a push step, given what `o31` does -/
 theorem push_step {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph = 0) {i' g n d a b : Nat}
@@ -786,7 +783,7 @@ theorem sim_pair {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : 
     Reach W (s, f, v) (Done W A (.pair cs)) := by
   have hB := hSt.2.2.2.2
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons] at hxl
-  have hcs := serL_len_ge cs
+  have hcs := len_le_serL cs
   have hx40 := hB.2.2.2.1
   have hesl := hB.2.2.2.2.2.2.2.1
   apply reach_trans (push_step hSt hp (o31_pair hSt.1 hB hx) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))
@@ -824,7 +821,7 @@ theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ cs, SimOK W c) {A : 
       fin (dsOf W ⟨g, cs.length, 0, d, 0, 0, a, 0⟩) F' acc = some (F2, strip acc) ∧
       St W σ.1 σ.2.1 σ.2.2 { A with i := A.i + δ + (serL cs).length, F := F2, es := A.es ++ res acc, ph := 1 }) := by
   have hB := hSt.2.2.2.2
-  have hcs := serL_len_ge cs
+  have hcs := len_le_serL cs
   have hx40 := hB.2.2.2.1
   have hesl := hB.2.2.2.2.2.2.2.1
   apply reach_trans (push_step hSt hp h31 (by omega) hg (by omega) hd ha (by omega))

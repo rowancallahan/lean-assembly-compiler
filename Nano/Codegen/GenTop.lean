@@ -1,6 +1,7 @@
 /- Gen soundness on success, the def and program levels: `def_run` (one def: header g38, root visit, ENDDEF) and,
 by iteration, the whole main loop g39; then g42/g41. -/
 import Nano.Codegen.GenRef
+import Nano.Base.U64
 namespace GenRef
 open C CallProbe
 
@@ -122,7 +123,7 @@ def DPost (X : Buf) (u : UInt64) (s0 : GS) (i : Nat) (s : GS) : Prop :=
     i + 8 ≤ i' ∧ i' ≤ X.length ∧ bget s.r 1 = tg X (i + 2) ∧ bget s.r 2 = tg X (i + 5)
 
 theorem bsize_ok (o : Buf) (h : o.length < 2 ^ 24) : ¬ 16777215 < bsize o := by
-  rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega)]; simp; omega
+  rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)]; simp; omega
 
 /-- **one def**: from a def boundary with the cursor at i < |X|, the main loop compiles the def (DefC) or fails -/
 theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi : i < X.length) (hX : X.length < 2 ^ 31)
@@ -130,7 +131,7 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
   have h0 : g55 s.x s.r s.o = 0 := by
     unfold g55
     rw [ite_eq_right (by simpa using hB.r5), ite_eq_right (by simpa using hB.r4), ite_eq_right (bsize_ok _ hB.ol), ite_eq_left (by simp [hB.r6]),
-      ite_eq_left (by rw [hr0, hB.x, bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi)]
+      ite_eq_left (by rw [hr0, hB.x, bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; exact hi)]
     rfl
   refine Run.stepDef h0 hB.r6 (by rw [hB.rl]; omega) ?_
   by_cases hd : ¬ HdOk s.x s.t (bget s.r 0)
@@ -439,7 +440,7 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   have hl : o1.length = s'.o.length + 32 := by
     rw [e1]; simp [startW, stT, stH, bpush, BufL.length_bset]
   have := hB'.ol
-  rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega)] at hz2
+  rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2
   simp at hz2; omega
 
 /-- the same for g41 (κ = g_999) -/

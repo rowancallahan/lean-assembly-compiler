@@ -3,6 +3,7 @@
 import Nano.Ownership.OwnPNode
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec
+import Nano.Base.BufLemmas
 
 /- [OwnP22] the root LOOP frame (tag 10): each arm starts from fresh flags; after the zero arm its
 entries are transferred; after the step arm its entries are transferred and joined with the zero arm's. -/
@@ -236,7 +237,7 @@ theorem ag_get {s s' : Buf} (h : Ag s s') {k : UInt64} (hk : k.toNat ≠ 5) : bg
 
 theorem ag_set {s s' : Buf} (h : Ag s s') (i x : UInt64) : Ag (bset s i x) (bset s' i x) := by
   refine ⟨by simp [bset, h.1], fun k hk => ?_⟩
-  simp only [bset]; rw [getD_set, getD_set, h.1, h.2 k hk]
+  simp only [bset]; rw [BufL.getD_set, BufL.getD_set, h.1, h.2 k hk]
 
 theorem ag_o7 {s s' : Buf} (h : Ag s s') (f : Buf) (x : UInt64) : o7 s f x = o7 s' f x := by
   unfold o7; rw [ag_get h (k := 6) (by decide)]
@@ -317,9 +318,9 @@ theorem run_fin {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hΦ : A.�
   · exact absurd (by unfold run; rw [o34]; exact err_o5'' (by simp [bset]; omega)) hok
   · unfold run; rw [o34]; simp only
     have e1 : bget (bset s 5 1) 1 = 0 := by
-      rw [← r1]; simp only [bget, bset]; rw [getD_set]; simp
+      rw [← r1]; simp only [bget, bset]; rw [BufL.getD_set]; simp
     have e5 : bget (bset s 5 1) 5 = 1 := by
-      simp only [bget, bset]; rw [getD_set]; simp; omega
+      simp only [bget, bset]; rw [BufL.getD_set]; simp; omega
     simp only [e1, e5, beq_self_eq_true, ite_true]; rfl
 
 /- [OwnP25] the def body at the root (no frames): a plain body is a node; a LOOP body pushes the loop
@@ -501,7 +502,7 @@ theorem wfb_n {b : Nd} (hnl : ∀ z st, b ≠ .loop z st) (hb : WFB b) : WFN b :
 
 theorem ag_b5 (s : Buf) : Ag (bset s 5 1) s := by
   refine ⟨by simp [bset], fun k hk => ?_⟩
-  simp only [bset]; rw [getD_set]; simp only [show (5 : UInt64).toNat = 5 from rfl]; rw [ite_eq_right (by omega)]
+  simp only [bset]; rw [BufL.getD_set]; simp only [show (5 : UInt64).toNat = 5 from rfl]; rw [ite_eq_right (by omega)]
 
 /-- what `o35` leaves: cursor after the body, the result entries `ks` in `v[0, |ks|)`, kinds kept, sizes -/
 def Post (W : WCx) (r : Buf × (Buf × Buf)) (i1 : Nat) (ks : List Nat) : Prop :=

@@ -2,6 +2,7 @@
 instructions), if the nano translator `e64` returns a non-empty word buffer, the specification encoder accepts `Cj`
 and the buffer is its words: `e64_core`, `e64_natEncJ`.  From `JArmBits` and `StepOK`. -/
 import Nano.Run.JArmPass
+import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 
@@ -24,20 +25,20 @@ theorem wordsFrom_congr (π π' : Nat → Nat) : ∀ (l : List NAt) (q h : Nat),
 theorem zpi_eq {Z : Buf} {p w : Nat} (hp : p < Z.length) (hZ : Z.length < 2 ^ 63) (hw : w + 1 < 2 ^ 64)
     (hg : Z.getD p 0 = (w + 1).toUInt64) : zpi Z p = w := by
   have hb : bget Z p.toUInt64 = (w + 1).toUInt64 := by
-    unfold bget; rw [ArmRA.toU_toNat (by omega)]; exact hg
+    unfold bget; rw [U64.toU_toNat _ (by omega)]; exact hg
   have hne : (w + 1).toUInt64 ≠ 0 := fun e => by
     have := congrArg UInt64.toNat e
-    rw [ArmRA.toU_toNat hw] at this
+    rw [U64.toU_toNat _ hw] at this
     exact absurd this (by simp)
   unfold zpi e59
-  rw [ite_eq_left (by rw [GenRef.bsize_u]; exact (tU_lt (by omega) (by omega)).2 hp), hb, ite_eq_right (by simpa using hne),
-    ← tU_succ hw]
+  rw [ite_eq_left (by rw [GenRef.bsize_u]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hp), hb, ite_eq_right (by simpa using hne),
+    ← U64.toU_succ _ hw]
   have e : w.toUInt64 + 1 - 1 = w.toUInt64 := by
     apply ArmRA.u64
-    rw [UInt64.toNat_sub, UInt64.toNat_add, ArmRA.toU_toNat (by omega)]
+    rw [UInt64.toNat_sub, UInt64.toNat_add, U64.toU_toNat _ (by omega)]
     simp
     omega
-  rw [e, ArmRA.toU_toNat (by omega)]
+  rw [e, U64.toU_toNat _ (by omega)]
 
 /-- the pre-zeroed table -/
 theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 → L + 1 ≤ m + k →
@@ -49,8 +50,8 @@ theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 �
     simp only [e44]
     by_cases hm : m < L + 1
     · have hlt : bsize (List.replicate m (0 : UInt64)) < L.toUInt64 + 1 := by
-        rw [GenRef.bsize_u, List.length_replicate, tU_succ (by omega)]
-        exact (tU_lt (by omega) (by omega)).2 hm
+        rw [GenRef.bsize_u, List.length_replicate, U64.toU_succ _ (by omega)]
+        exact (U64.toU_lt _ _ (by omega) (by omega)).2 hm
       rw [ite_eq_left hlt]
       have : bpush (List.replicate m (0 : UInt64)) 0 = List.replicate (m + 1) 0 := by
         unfold bpush; rw [List.replicate_succ']
@@ -59,8 +60,8 @@ theorem e44_rep (L : Nat) (hL : L + 1 < 2 ^ 63) : ∀ (k m : Nat), m ≤ L + 1 �
     · have : m = L + 1 := by omega
       subst this
       have hnl : ¬ bsize (List.replicate (L + 1) (0 : UInt64)) < L.toUInt64 + 1 := by
-        rw [GenRef.bsize_u, List.length_replicate, tU_succ (by omega)]
-        exact fun h => absurd ((tU_lt (by omega) (by omega)).1 h) (by omega)
+        rw [GenRef.bsize_u, List.length_replicate, U64.toU_succ _ (by omega)]
+        exact fun h => absurd ((U64.toU_lt _ _ (by omega) (by omega)).1 h) (by omega)
       rw [ite_eq_right hnl]
 
 theorem rep_getD (m p : Nat) : (List.replicate m (0 : UInt64)).getD p 0 = 0 := by
@@ -86,7 +87,7 @@ theorem e47_s (k q : Nat) (Z o : Buf) (hq : q < Cj.length)
         (q.toUInt64 + e36 (gw Cj) (bsize (gw Cj)) q.toUInt64 (candC (Cj.drop q)))
         (e40 (gw Cj) (bsize (gw Cj)) Z o q.toUInt64 (candC (Cj.drop q))) := by
   have hi : q.toUInt64 < bsize (gw Cj) := by
-    rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
+    rw [bsize_gw]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e47]
   rw [ite_eq_left hi]
@@ -98,7 +99,7 @@ theorem e47_f (k q : Nat) (Z o : Buf) (hq : q < Cj.length)
     (h48 : e48 (gw Cj) (bsize (gw Cj)) Z q.toUInt64 (candC (Cj.drop q)) = 0) :
     e47 (k + 1) (gw Cj) (bsize (gw Cj)) Z q.toUInt64 o = [] := by
   have hi : q.toUInt64 < bsize (gw Cj) := by
-    rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
+    rw [bsize_gw]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e47]
   rw [ite_eq_left hi]
@@ -115,18 +116,18 @@ theorem tgt_of_e48 (Z : Buf) (q p : Nat) (t : UInt64) (hp : p < 2 ^ 62)
     (h48 : e48 (gw Cj) (bsize (gw Cj)) Z q.toUInt64 t ≠ 0) : p ≤ Cj.length ∧ Z.getD p 0 ≠ 0 := by
   have hne : p.toUInt64 ≠ e_14 := fun e => by
     have := congrArg UInt64.toNat e
-    rw [ArmRA.toU_toNat (by omega), e14_toNat] at this
+    rw [U64.toU_toNat _ (by omega), e14_toNat] at this
     omega
   unfold e48 at h48
   simp only [he] at h48
   rw [ite_eq_right (by simpa using hne)] at h48
   by_cases hlt : p.toUInt64 < bsize (gw Cj) + 1
   · rw [ite_eq_left hlt] at h48
-    rw [bsize_gw, tU_succ (by omega)] at hlt
-    have hle := (tU_lt (by omega) (by omega)).1 hlt
+    rw [bsize_gw, U64.toU_succ _ (by omega)] at hlt
+    have hle := (U64.toU_lt _ _ (by omega) (by omega)).1 hlt
     refine ⟨by omega, fun hz => h48 ?_⟩
     have hb : bget Z p.toUInt64 = 0 := by
-      unfold bget; rw [ArmRA.toU_toNat (by omega)]; exact hz
+      unfold bget; rw [U64.toU_toNat _ (by omega)]; exact hz
     rw [hb]; rfl
   · rw [ite_eq_right hlt] at h48
     exact absurd rfl h48
@@ -154,7 +155,7 @@ theorem pass2 (Z : Buf) : ∀ (k q : Nat) (ts : List NTm) (o : Buf), Tr Cj q ts 
         rw [List.length_take, List.length_drop] at this
         omega
       have es := e47_s B S hJ hl k q Z o hlt h48
-      rw [h36, tU_add (by omega), h40 Z o] at es
+      rw [h36, U64.toU_add _ _ (by omega), h40 Z o] at es
       rw [es] at h ⊢
       have hlen : (o ++ (T'.a (zpi Z) q o.length).map Nat.toUInt64).length = o.length + T'.alen := by
         rw [List.length_append, List.length_map, NTm.a_len]

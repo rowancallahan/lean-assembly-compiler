@@ -18,7 +18,7 @@ theorem rep_cursor {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     (hK : TokAt g p' rest) : Rep (bset g 3 p') ts { st with toks := rest } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds R
   have u3 : (3 : UInt64).toNat = 3 := rfl
-  have cells : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset g 3 p') i = bget g i := fun i a => bget_bset' _ _ _ _ (by rw [u3]; omega)
+  have cells : ∀ i : UInt64, i.toNat ≠ 3 → bget (bset g 3 p') i = bget g i := fun i a => bget_bset_other _ _ _ _ (by rw [u3]; omega)
   have et' : TokAgree g (bset g 3 p') := ⟨cells 7 (by decide), fun i hi => cells i (by omega)⟩
   refine rep_tok R (fun i _ b _ => cells i b) (drop_bset0 _ _ _ (by decide))
     (by rw [bget_bset_eq _ _ _ _ rfl (by rw [u3]; omega)]; exact tokAt_frame et' hn hK) ?_ rfl
@@ -45,7 +45,7 @@ theorem h_tyCross {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ty
     obtain ⟨l, hl'⟩ := Option.isSome_iff_exists.mp hty
     have R2 := rep_cursor R1 (bget g 3 + 1) tr
     have sc : ShapeCode (bset g 3 (bget g 3 + 1)) (bget g 25) l :=
-      (r25 l hl').frame (fun i a _ => bget_bset' _ _ _ _ (by simp; omega))
+      (r25 l hl').frame (fun i a _ => bget_bset_other _ _ _ _ (by simp; omega))
     have R3 := rep_push (.tyPair l) (bget g 25) 0 R2 rfl sc (fun z => hs (v1_zero _ _ _ _ z))
     have R4 := rep_push .tyAtom 0 0 R3 rfl trivial hs
     refine ⟨[.tyAtom, .tyPair l], { st with toks := rest }, ?_, R4⟩
@@ -63,7 +63,7 @@ theorem rep_ty {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (w 
     Rep (bset h 25 w) ts { st with ty := some s } fs := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have u25 : (25 : UInt64).toNat = 25 := rfl
-  have e : ∀ i : UInt64, i.toNat ≠ 25 → bget (bset h 25 w) i = bget h i := fun i a => bget_bset' _ _ _ _ (by rw [u25]; omega)
+  have e : ∀ i : UInt64, i.toNat ≠ 25 → bget (bset h 25 w) i = bget h i := fun i a => bget_bset_other _ _ _ _ (by rw [u25]; omega)
   have es : ShTabAgree h (bset h 25 w) := fun i a _ => e i (by omega)
   exact r.frame (K := fun i => i.toNat ≠ 25) e (drop_bset0 _ _ _ (by decide))
     (ty := .inr (fun s' hs' => by
@@ -76,12 +76,12 @@ theorem ty_leaf {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs) (
     (hs : bget (v1 (bset (bset (bset g 31 z) 3 p') 25 w) 62 0 0) 0 ≠ 0) :
     Rep (v1 (bset (bset (bset g 31 z) 3 p') 25 w) 62 0 0) ts { st with toks := rest, ty := some s } (.tyCross :: fs) := by
   obtain ⟨hn, hl, har⟩ := rep_bounds R1
-  have c31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 z) i = bget g i := fun i a => bget_bset' _ _ _ _ (by simp; omega)
+  have c31 : ∀ i : UInt64, i.toNat ≠ 31 → bget (bset g 31 z) i = bget g i := fun i a => bget_bset_other _ _ _ _ (by simp; omega)
   have R2 : Rep (bset g 31 z) ts st fs := rep_scratch R1 (fun i _ a => c31 i a) (drop_bset0 _ _ _ (by decide))
   have hK' : TokAt (bset g 31 z) p' rest := tokAt_frame ⟨c31 7 (by decide), fun i hi => c31 i (by omega)⟩ hn hK
   have R3 := rep_cursor R2 p' hK'
   have hw' : ShapeCode (bset (bset g 31 z) 3 p') w s :=
-    hw.frame (fun i a _ => by rw [bget_bset' _ _ _ _ (by simp; omega), c31 i (by omega)])
+    hw.frame (fun i a _ => by rw [bget_bset_other _ _ _ _ (by simp; omega), c31 i (by omega)])
   have R4 := rep_ty R3 w s hw'
   exact rep_push .tyCross 0 0 R4 rfl trivial hs
 
@@ -97,9 +97,9 @@ theorem h_tyAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.tyA
   have rT := R1.tokens; have rts := R1.tsLen; have r3 := R1.toks
   have p3 : (bget g 3).toNat < 2 ^ 40 := by have := r3.le; omega
   have hl31 : 31 < g.length := by omega
-  have g3 : ∀ w, bget (bset g 31 w) 3 = bget g 3 := fun w => bget_bset' _ _ _ _ (by decide)
+  have g3 : ∀ w, bget (bset g 31 w) 3 = bget g 3 := fun w => bget_bset_other _ _ _ _ (by decide)
   have gn : ∀ w, bget (bset g 31 w) (d11 + bget g 3 + 1) = bget g (d11 + bget g 3 + 1) :=
-    fun w => bget_bset' _ _ _ _ (by rw [d11a1 _ p3]; simp; omega)
+    fun w => bget_bset_other _ _ _ _ (by rw [d11a1 _ p3]; simp; omega)
   have dead : ∀ z, bget (bset (bset g 31 z) 0 0) 0 ≠ 0 → False := fun z x => x (stat0 _ (by simp [length_bset]; omega))
   by_cases c6 : bget g (d11 + bget g 3) = 6
   · have ev : step h = v1 (v1 (v1 (bset g 3 (bget g 3 + 1)) 62 0 0) 4 0 0) 61 0 0 := by rw [E]; simp [v96, v128, c6]

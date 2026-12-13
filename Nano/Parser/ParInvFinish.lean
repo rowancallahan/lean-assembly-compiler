@@ -73,7 +73,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
     refine ⟨v1 (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) 81 z 0, zn, _, rfl, ?_, ?_⟩
     · simp [stepF, hvz, hshape, hni, b01, hn20, hres20]
     · have R2 := rep_scratch (h' := bset g 31 (cw st.cur.res).toUInt64) R1
-        (fun i _ a31 => bget_bset' g 31 i _ (fun e => a31 (by rw [← e]; rfl))) (drop_bset0 _ _ _ (by decide))
+        (fun i _ a31 => bget_bset_other g 31 i _ (fun e => a31 (by rw [← e]; rfl))) (drop_bset0 _ _ _ (by decide))
       have R3 := rep_push .defClose 0 0 R2 (by simp [inDefF, Frame.isDefs]) trivial (fun e => hH0 (v1_zero _ _ _ _ e))
       have hf : FrameArgs (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) st.arena (.flat zn) z 0 := by
         obtain ⟨I3, rI3⟩ := R3.arena.exI
@@ -83,7 +83,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
         exact ⟨I3 z.toNat, rz3, hb3⟩
       have R4 := rep_push (.flat zn) z 0 R3 (by simp [inDefF, Frame.isDefs]) hf hH0
       exact R4
-  · rw [ite_eq_right hc] at hs; exact absurd (status_bset0 g) hs
+  · rw [ite_eq_right hc] at hs; exact absurd (bget_bset_zero g) hs
 
 
 /-- **task 80** (FINISH a def) on C's Rep, including the output append -/

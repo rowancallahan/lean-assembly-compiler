@@ -1,32 +1,28 @@
 /- Nano/Parser/ParInvOps: the node builder `v5` (pop n operands, link them as siblings by `v2`, push the new node) as an
 exact cell-level effect, and its consequence on `OpsRep`.  Box C. -/
 import Nano.Parser.ParInvRep
+import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec
 
 /-! ## Nat-level cell access -/
-theorem tn_add (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) : (a + b).toNat = a.toNat + b.toNat := by
-  rw [UInt64.toNat_add]; omega
 
 theorem tn_mul8 (a : UInt64) (h : a.toNat < 2 ^ 60) : (8 * a).toNat = 8 * a.toNat := by
   rw [UInt64.toNat_mul]; simp; omega
-
-theorem bget_bset' (b : Buf) (i j v : UInt64) (h : i.toNat ≠ j.toNat) : bget (bset b i v) j = bget b j :=
-  bget_bset_other b i j v h
 
 theorem bget_bset_eq (b : Buf) (i j v : UInt64) (h : i.toNat = j.toNat) (hl : i.toNat < b.length) : bget (bset b i v) j = v := by
   rw [bget_bset]; simp [h, show j.toNat < b.length by omega]
 
 theorem d3k (k : Nat) (hk : k < 4096) : (d3 + k.toUInt64).toNat = 12352 + k := by
-  rw [tn_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega
+  rw [U64.toNat_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega
 
 theorem recNext (u : UInt64) (hu : u.toNat < 16384) : (d5 + 8 * u + 7).toNat = 16448 + 8 * u.toNat + 7 := by
-  rw [tn_add _ _ (by rw [tn_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega)]; rw [tn_mul8 _ (by omega)]; simp [d5v]; omega),
-    tn_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega), tn_mul8 _ (by omega)]; simp [d5v]
+  rw [U64.toNat_add _ _ (by rw [U64.toNat_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega)]; rw [tn_mul8 _ (by omega)]; simp [d5v]; omega),
+    U64.toNat_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega), tn_mul8 _ (by omega)]; simp [d5v]
 
 theorem recK (u k : UInt64) (hu : u.toNat < 16384) (hk : k.toNat < 8) : (d5 + 8 * u + k).toNat = 16448 + 8 * u.toNat + k.toNat := by
-  rw [tn_add _ _ (by rw [tn_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega)]; rw [tn_mul8 _ (by omega)]; simp [d5v]; omega),
-    tn_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega), tn_mul8 _ (by omega)]; simp [d5v]
+  rw [U64.toNat_add _ _ (by rw [U64.toNat_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega)]; rw [tn_mul8 _ (by omega)]; simp [d5v]; omega),
+    U64.toNat_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega), tn_mul8 _ (by omega)]; simp [d5v]
 
 theorem drop_bset0 (h : Buf) (i v : UInt64) (hi : i.toNat < 184384) : (bset h i v).drop 184384 = h.drop 184384 := by
   simp only [bset]; exact List.drop_set_of_lt hi
@@ -62,7 +58,7 @@ theorem v2_eff : ∀ (N : Nat) (h : Buf) (j : Nat) (z c : UInt64), c.toNat < N �
       rw [← h1d] at hv
       have l1 : h1.length = h.length := by rw [h1d]; exact length_bset _ _ _
       have o1 : ∀ k, k < 4096 → opAt h1 k = opAt h k := by
-        intro k hk; simp only [opAt]; rw [h1d, bget_bset' _ _ _ _ (by rw [wa, d3k k hk]; omega)]
+        intro k hk; simp only [opAt]; rw [h1d, bget_bset_other _ _ _ _ (by rw [wa, d3k k hk]; omega)]
       have ho1 : ∀ k, k ≤ (c - 1).toNat → (opAt h1 (j + 1 + k)).toNat < 16384 := by
         intro k hk; rw [o1 _ (by omega), show j + 1 + k = j + (k + 1) by omega]; exact ho _ (by omega)
       have hdl : (List.range c.toNat).map (fun k => (opAt h (j + k)).toNat) =
@@ -80,7 +76,7 @@ theorem v2_eff : ∀ (N : Nat) (h : Buf) (j : Nat) (z c : UInt64), c.toNat < N �
       refine ⟨by rw [L, l1], ?_, ?_, by rw [D, h1d, drop_bset0 _ _ _ (by rw [wa]; omega)]⟩
       · intro i hi
         rw [U i (fun k hk => by rw [o1 _ (by omega), show j + 1 + k = j + (k + 1) by omega]; exact hi _ (by omega)),
-          h1d, bget_bset' _ _ _ _ (by rw [wa]; have := hi 0 (by omega); simp at this; omega)]
+          h1d, bget_bset_other _ _ _ _ (by rw [wa]; have := hi 0 (by omega); simp at this; omega)]
       · intro k hk
         rcases Nat.eq_zero_or_pos k with k0 | k0
         · subst k0
@@ -122,7 +118,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
   have hb' : ∀ i, i < n.toNat → (opAt h (J + i)).toNat < z.toNat := hb
   have hJ' : J < 4096 := hJ
   have g1 : bget h 9 < d13 := UInt64.lt_iff_toNat_lt.mpr (by simp [show d13.toNat = 16384 from rfl]; omega)
-  have g2 : n < bget h 8 + 1 := UInt64.lt_iff_toNat_lt.mpr (by rw [tn_add _ _ (by simp; omega)]; simp; omega)
+  have g2 : n < bget h 8 + 1 := UInt64.lt_iff_toNat_lt.mpr (by rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega)
   have ej : bget h 8 - n = J.toUInt64 := by
     apply UInt64.toNat_inj.mp; rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr hn)]; simp; omega
   have g3 : bget h 8 - n < d4 := by rw [ej]; exact UInt64.lt_iff_toNat_lt.mpr (by simp [show d4.toNat = 4096 from rfl]; omega)
@@ -136,7 +132,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
   have U1 : ∀ i : UInt64, (i.toNat < 16448 + 8 * z.toNat ∨ 16448 + 8 * z.toNat + 7 ≤ i.toNat) → bget H1 i = bget h i := by
     intro i hi
     rw [e1]
-    repeat rw [bget_bset' _ _ _ _ (by first | rw [q0]; omega | rw [eq _ (by decide)]; simp; omega)]
+    repeat rw [bget_bset_other _ _ _ _ (by first | rw [q0]; omega | rw [eq _ (by decide)]; simp; omega)]
   have F1 : ∀ k : UInt64, k.toNat < 7 → fld H1 z k = [c, a, b, w, t, opAt h J, n].getD k.toNat 0 := by
     intro k hk
     have hk' : k.toNat = 0 ∨ k.toNat = 1 ∨ k.toNat = 2 ∨ k.toNat = 3 ∨ k.toNat = 4 ∨ k.toNat = 5 ∨ k.toNat = 6 := by omega
@@ -146,7 +142,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
       repeat (first
         | rw [bget_bset_eq _ _ _ _ (by first | rw [q0, ek]; omega | rw [ek, eq _ (by decide)]; simp; omega)
             (by (try simp only [length_bset]); first | rw [q0]; omega | rw [eq _ (by decide)]; simp; omega)]
-        | rw [bget_bset' _ _ _ _ (by first | rw [q0, ek]; omega | rw [ek, eq _ (by decide)]; simp; omega)])
+        | rw [bget_bset_other _ _ _ _ (by first | rw [q0, ek]; omega | rw [ek, eq _ (by decide)]; simp; omega)])
   have O1 : ∀ k, k < 4096 → opAt H1 k = opAt h k := fun k hk => U1 _ (Or.inl (by rw [d3k k hk]; omega))
   -- the sibling links
   obtain ⟨H2, e2⟩ : ∃ H2, H2 = (if n == 0 then H1 else v2 16777216 H1 J.toUInt64 z (n - 1)) := ⟨_, rfl⟩
@@ -190,7 +186,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
   have l2 : 147520 ≤ H2.length := by omega
   have top : ∀ i : UInt64, i.toNat ≠ 8 → i.toNat ≠ 9 → i.toNat ≠ 12352 + J → bget h' i = bget H2 i := by
     intro i a1 a2 a3
-    rw [hv, bget_bset' _ _ _ _ (by simp; omega), bget_bset' _ _ _ _ (by simp; omega), bget_bset' _ _ _ _ (by rw [ed]; omega)]
+    rw [hv, bget_bset_other _ _ _ _ (by simp; omega), bget_bset_other _ _ _ _ (by simp; omega), bget_bset_other _ _ _ _ (by rw [ed]; omega)]
   have fz : ∀ k : UInt64, k.toNat < 7 → fld h' z k = [c, a, b, w, t, opAt h J, n].getD k.toNat 0 := by
     intro k hk
     have ek := eq k (by omega)
@@ -205,10 +201,10 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
     rw [top _ (by rw [recNext _ (by omega)]; omega) (by rw [recNext _ (by omega)]; omega) (by rw [recNext _ (by omega)]; omega)]
     exact W2 i hi
   · simp only [opAt]
-    rw [hv, bget_bset' _ _ _ _ (by rw [ed]; have : (9:UInt64).toNat = 9 := rfl; omega),
-      bget_bset' _ _ _ _ (by rw [ed]; have : (8:UInt64).toNat = 8 := rfl; omega)]
+    rw [hv, bget_bset_other _ _ _ _ (by rw [ed]; have : (9:UInt64).toNat = 9 := rfl; omega),
+      bget_bset_other _ _ _ _ (by rw [ed]; have : (8:UInt64).toNat = 8 := rfl; omega)]
     exact bget_bset_eq _ _ _ _ rfl (by rw [ed]; omega)
-  · rw [hv, bget_bset' _ _ _ _ (by simp)]
+  · rw [hv, bget_bset_other _ _ _ _ (by simp)]
     exact bget_bset_eq _ _ _ _ rfl (by simp only [length_bset]; simp; omega)
   · rw [hv]; exact bget_bset_eq _ _ _ _ rfl (by simp only [length_bset]; simp; omega)
   · intro i a1 a2 a3 a4 a5
@@ -379,8 +375,8 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
   have hz9 : (bget h 9).toNat = arena.length := h9
   have ez : (opAt h' (vals.length - n)) = bget h 9 := Eop
   refine ⟨EL, shtab, ⟨I', { nArena := ?_, arenaLe := by simp; omega, nVals := ?_, valsLe := by simp; omega, recs := ?_, ops := ?_, opsInj := ?_, opsSep := ?_ }, fun u hu => by simp [I', hu], by simp [I', ids]⟩, ?_, ?_, ED, F5, Elink, Eop, opKeep⟩
-  · rw [E9, tn_add _ _ (by simp; omega)]; simp; omega
-  · rw [E8, tn_add _ _ (by simp; omega)]; simp; omega
+  · rw [E9, U64.toNat_add _ _ (by simp; omega)]; simp; omega
+  · rw [E8, U64.toNat_add _ _ (by simp; omega)]; simp; omega
   · intro u hu
     simp only [List.length_append, List.length_cons, List.length_nil] at hu
     by_cases hua : u < arena.length

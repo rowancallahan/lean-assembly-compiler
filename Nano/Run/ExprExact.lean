@@ -4,6 +4,7 @@ Together with Bridge.lean (C's encoders = nano-v2 `I.enc`, which Enc/Sim tie to 
 the abstract-machine statements of Expr.lean and the generated code. -/
 import Nano.Run.Expr
 import Nano.Codegen.Gen
+import Nano.Base.U64
 namespace CallProbe
 open C
 
@@ -82,10 +83,6 @@ end prims
 theorem iu_nat (n : Nat) (h : n < 2 ^ 64) : iu (n : Int) = UInt64.ofNat n := by
   unfold iu; congr 1; omega
 
-theorem andm (n : Nat) : n &&& 255 = n % 256 := by
-  have : (255:Nat) = 2^8-1 := rfl
-  rw [this, Nat.and_two_pow_sub_one_eq_mod]
-
 theorem sh8 (v : UInt64) (j : Nat) (m : UInt64) (hm : m.toNat = 8 * j) (hj : j < 8) :
     (v >>> m) &&& 255 = UInt64.ofNat ((v.toNat / 2 ^ (8 * j)) % 256) := by
   apply UInt64.toNat.inj
@@ -93,7 +90,7 @@ theorem sh8 (v : UInt64) (j : Nat) (m : UInt64) (hm : m.toNat = 8 * j) (hj : j <
   rw [UInt64.toNat_and, UInt64.toNat_shiftRight, hm, h8]
   simp only [UInt64.toNat_ofNat']
   have h255 : (255 : UInt64).toNat = 255 := rfl
-  rw [h255, andm, Nat.shiftRight_eq_div_pow]
+  rw [h255, U64.land255, Nat.shiftRight_eq_div_pow]
   have : v.toNat / 2 ^ (8 * j) % 256 < 2 ^ 64 := by omega
   rw [Nat.mod_eq_of_lt this]
 
@@ -128,7 +125,7 @@ theorem g23_big (o : Buf) (d : Nat) (v : UInt64) (hv : ¬ v.toNat < 2048) :
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> congr 1
   all_goals apply UInt64.toNat.inj
   all_goals rw [iu_toNat]
-  all_goals simp only [UInt64.toNat_ofNat', UInt64.toNat_and, show g_255.toNat = 255 from rfl, andm]
+  all_goals simp only [UInt64.toNat_ofNat', UInt64.toNat_and, show g_255.toNat = 255 from rfl, U64.land255]
   all_goals omega
 
 /-! ### CONST, LOCAL -/

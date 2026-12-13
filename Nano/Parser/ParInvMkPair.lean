@@ -6,14 +6,14 @@ namespace ParInv
 open C BufL ParSpec ParRun
 
 theorem v2_stat : ∀ (N : Nat) (h : Buf) (j z c : UInt64), bget h 0 = 0 → bget (v2 N h j z c) 0 = 0
-  | 0, h, j, z, c, h0 => status_bset0 h
+  | 0, h, j, z, c, h0 => bget_bset_zero h
   | N + 1, h, j, z, c, h0 => by
     rw [v2]
     by_cases c0 : c = 0
     · simp [c0, h0]
     · simp only [c0, beq_iff_eq, ite_false]
       apply v2_stat N _ _ _ _
-      rw [bget_bset' _ _ _ _ ?_, h0]
+      rw [bget_bset_other _ _ _ _ ?_, h0]
       generalize bget h (d3 + j) = x
       simp only [d5, UInt64.toNat_add, UInt64.toNat_mul]
       simp; omega
@@ -31,18 +31,18 @@ theorem v5_stat (h : Buf) (c a b w t n : UInt64) (h0 : bget h 0 = 0) : bget (v5 
           intro k hk; simp only [d5, UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
         have nj : (d3 + (bget h 8 - n)).toNat ≠ (0 : UInt64).toNat := by
           simp only [d3, UInt64.toNat_add]; simp; omega
-        rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ nj]
+        rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ nj]
         have hb : ∀ g : Buf, bget g 0 = 0 → bget (if n == 0 then g else v2 16777216 g (bget h 8 - n) (bget h 9) (n - 1)) 0 = 0 := by
           intro g g0; split
           · exact g0
           · exact v2_stat _ _ _ _ _ g0
         apply hb
-        rw [bget_bset' _ _ _ _ (ne 6 (by decide)), bget_bset' _ _ _ _ (ne 5 (by decide)), bget_bset' _ _ _ _ (ne 4 (by decide)),
-          bget_bset' _ _ _ _ (ne 3 (by decide)), bget_bset' _ _ _ _ (ne 2 (by decide)), bget_bset' _ _ _ _ (ne 1 (by decide)),
-          bget_bset' _ _ _ _ (by simpa using ne 0 (by decide)), h0]
-      · simp only [g1, g2, g3, ite_true, ite_false]; exact status_bset0 h
-    · simp only [g1, g2, ite_true, ite_false]; exact status_bset0 h
-  · simp only [g1, ite_false]; exact status_bset0 h
+        rw [bget_bset_other _ _ _ _ (ne 6 (by decide)), bget_bset_other _ _ _ _ (ne 5 (by decide)), bget_bset_other _ _ _ _ (ne 4 (by decide)),
+          bget_bset_other _ _ _ _ (ne 3 (by decide)), bget_bset_other _ _ _ _ (ne 2 (by decide)), bget_bset_other _ _ _ _ (ne 1 (by decide)),
+          bget_bset_other _ _ _ _ (by simpa using ne 0 (by decide)), h0]
+      · simp only [g1, g2, g3, ite_true, ite_false]; exact bget_bset_zero h
+    · simp only [g1, g2, ite_true, ite_false]; exact bget_bset_zero h
+  · simp only [g1, ite_false]; exact bget_bset_zero h
 
 /-! ## task 42: `mkPair` (v107) -/
 theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkPair :: fs))
@@ -82,7 +82,7 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   have sX := fX.2.2.2.1; have sY := fY.2.2.2.1
   rw [hxl] at sX; rw [hyr] at sY
   simp only [ShOpt] at sX sY
-  have dead : bget (bset h1 0 0) 0 = 0 := status_bset0 h1
+  have dead : bget (bset h1 0 0) 0 = 0 := bget_bset_zero h1
   cases hpx : vx.pend
   · cases hpy : vy.pend
     · have zx : pX = 0 := by rw [fX.2.2.2.2, hpx]; rfl

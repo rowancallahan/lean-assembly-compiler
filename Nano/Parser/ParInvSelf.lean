@@ -5,6 +5,7 @@ import Nano.Parser.ParInvArgName
 import Nano.Parser.ParInvMkPair
 import Nano.Parser.ParInvCont
 import Nano.Parser.ParInvLook
+import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -80,7 +81,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   have RC := rep_cursor RS _ trG
   generalize hG2 : bset G1 3 (bget g 3 + 2 + 2 * nm.length.toUInt64) = G2 at RC hs ⊢
   have e2 : ∀ i : UInt64, i.toNat ≠ 3 → i.toNat ≠ 21 → i.toNat ≠ 31 → bget G2 i = bget g i := fun i a b c => by
-    rw [← hG2, bget_bset' _ _ _ _ (by simp; omega)]; exact hS.2 i b c
+    rw [← hG2, bget_bset_other _ _ _ _ (by simp; omega)]; exact hS.2 i b c
   have rD := R1.defs
   rw [hfs] at rD
   have d12 := rD.nDefs; have dlt := rD.defsLe; have dcur := rD.curRow
@@ -153,7 +154,7 @@ theorem rep_v5_hi {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
   have h8 := rA.nVals; have h9 := rA.nArena; have hv4 := rA.valsLe
   have g1' := UInt64.lt_iff_toNat_lt.mp g1
   have g2' := UInt64.lt_iff_toNat_lt.mp g2
-  rw [tn_add _ _ (by simp; omega), en] at g2'
+  rw [U64.toNat_add _ _ (by simp; omega), en] at g2'
   simp only [show d13.toNat = 16384 from rfl] at g1'
   have hle : n ≤ st.vals.length := by simp at g2'; omega
   have g3' := UInt64.lt_iff_toNat_lt.mp g3
@@ -203,7 +204,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
     · subst k0
       have : ((0 : Nat).toUInt64 == 0) = true := rfl
       simp only [this, ite_true] at hs
-      exact absurd (stat0' _) hs
+      exact absurd (bget_bset_zero _) hs
     have kb : (k.toUInt64 == 0) = false := by
       simp only [beq_eq_false_iff_ne, ne_eq]; intro e; apply k0
       have := congrArg UInt64.toNat e; simp at this; omega
@@ -227,7 +228,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       · rw [e]; simp
     have hne := fin_idx _ hc9
     cases hchk : (v205 16777216 H2 (bget g (d3 + bget g 8 - k.toUInt64)) k.toUInt64 0 == k.toUInt64) with
-    | true => simp only [hchk, ite_true] at hs; exact absurd (stat0' _) hs
+    | true => simp only [hchk, ite_true] at hs; exact absurd (bget_bset_zero _) hs
     | false =>
       simp only [hchk, Bool.false_eq_true, ite_false] at hs ⊢
       have hs2 : bget H2 0 ≠ 0 := fun e => hs (by

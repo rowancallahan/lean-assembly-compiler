@@ -18,4 +18,7 @@ inductive ShapeCode (h : Buf) : UInt64 → Sh → Prop
       bget h (d7 + 8192 + 3 * (c - 5) + 2) = (a.width + b.width).toUInt64 →
       ShapeCode h l a → ShapeCode h r b → ShapeCode h c (.p a b)
 
+theorem ShapeCode.ne0 {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c ≠ 0 := by
+  cases r <;> first | decide | (intro z; subst z; simp at *)
+
 end ParInv

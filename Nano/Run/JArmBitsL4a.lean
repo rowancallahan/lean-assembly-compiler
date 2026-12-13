@@ -2,12 +2,11 @@
 (`C.e14`, `e42`, `e38`, `e41`, `e50` … `e53`, `e58`, `e62`, `e63`) against `ArmEnc`'s `Nat` encoders.
 One theorem `jab_<field>` per field of `JT.JArmBits` (Nano/Run/JArmView.lean), with the field's exact statement. -/
 import Nano.Run.JArmView
+import Nano.Base.U64
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 
 /-! ## toolkit -/
-
-private theorem tN {r : Nat} (h : r < 2 ^ 64) : r.toUInt64.toNat = r := CallProbe.toU_toNat _ h
 
 /-- an OR into a zero bit range `[k, j)` of `a` is a sum -/
 private theorem orMid (k j : Nat) {a b : Nat} (H L : Nat) (ha : a = H * 2 ^ j + L) (hL : L < 2 ^ k)
@@ -66,19 +65,19 @@ theorem jab_l4_al : ∀ off : Int, -2048 ≤ off → off < 2048 →
 theorem jab_l4_e50 : ∀ cN d n v : Nat, cN < 2 ^ 32 → cN % 2 ^ 22 = 0 → d < 32 → n < 32 → v < 4096 →
     e50 cN.toUInt64 d.toUInt64 n.toUInt64 v.toUInt64 = (cN + v * 2 ^ 10 + n * 2 ^ 5 + d).toUInt64 := by
   intro cN d n v hc hc2 hd hn hv
-  unfold e50; apply ArmRA.u64; rw [tN (by omega)]; wnorm
+  unfold e50; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega)]; wnorm
   simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
 
 theorem jab_l4_br : ∀ n : Nat, n < 32 → e50 3592355840 0 n.toUInt64 0 = (ArmEnc.brR n).toUInt64 := by
   intro n hn
   have h : e50 3592355840 0 n.toUInt64 0 = (3592355840 : UInt64) ||| (n.toUInt64 <<< 5) := by unfold e50; simp
-  rw [h]; unfold brR; apply ArmRA.u64; rw [tN (by omega)]; wnorm
+  rw [h]; unfold brR; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega)]; wnorm
   simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
 
 theorem jab_l4_e51 : ∀ cN d n m : Nat, cN < 2 ^ 32 → cN % 2 ^ 10 = 0 → cN / 2 ^ 16 % 32 = 0 → d < 32 → n < 32 →
     m < 32 → e51 cN.toUInt64 d.toUInt64 n.toUInt64 m.toUInt64 = (ArmEnc.rr cN d n m).toUInt64 := by
   intro cN d n m hc hc2 hc3 hd hn hm
-  unfold e51 rr; apply ArmRA.u64; rw [tN (by omega)]; wnorm
+  unfold e51 rr; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega)]; wnorm
   simp (disch := omega) only [Nat.mod_eq_of_lt]
   rw [orMid 16 21 (a := cN) (b := m * 65536) (cN / 2097152) (cN % 65536) (by omega) (by omega) (by omega) (by omega)]
   orsum
@@ -88,16 +87,16 @@ theorem jab_l4_lsl : ∀ d n sh : Nat, d < 32 → n < 32 → 0 < sh → sh < 64 
       = (ArmEnc.lslI d n sh).toUInt64 := by
   intro d n sh hd hn h0 hs
   have hv : (63 : UInt64) - sh.toUInt64 = (63 - sh).toUInt64 := by
-    apply ArmRA.u64; rw [UInt64.toNat_sub, tN (by omega), tN (by omega)]; simp; omega
+    apply ArmRA.u64; rw [UInt64.toNat_sub, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp; omega
   have hm : ((64 : UInt64) - sh.toUInt64) &&& e_4 = ((64 - sh) % 64).toUInt64 := by
     apply ArmRA.u64
-    rw [show e_4 = 63 from rfl, UInt64.toNat_and, UInt64.toNat_sub, tN (by omega), tN (by omega)]
+    rw [show e_4 = 63 from rfl, UInt64.toNat_and, UInt64.toNat_sub, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
     simp only [UInt64.reduceToNat, Bridge.land63]; omega
   rw [hv, hm]
   have h := jab_l4_e50 3544186880 d n (63 - sh) (by omega) (by omega) hd hn (by omega)
   rw [show (3544186880 : UInt64) = (3544186880 : Nat).toUInt64 from rfl, h]
   apply ArmRA.u64; unfold lslI
-  rw [UInt64.toNat_or, UInt64.toNat_shiftLeft, tN (by omega), tN (by omega), tN (by omega)]
+  rw [UInt64.toNat_or, UInt64.toNat_shiftLeft, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq, Nat.reducePow]
   rw [Nat.mod_eq_of_lt (by omega)]
   rw [orMid 16 22 (b := (64 - sh) % 64 * 65536) 845 ((63 - sh) * 1024 + n * 32 + d) (by omega) (by omega) (by omega)
@@ -137,14 +136,14 @@ theorem jab_l4_alu : ∀ p : Nat, p < 2 ^ 64 → e58 p.toUInt64 = (aluC p).toUIn
 theorem jab_l4_e52 : ∀ cN d v j : Nat, cN < 2 ^ 32 → cN % 2 ^ 23 = 0 → d < 32 → v < 65536 → j < 4 →
     e52 cN.toUInt64 d.toUInt64 v.toUInt64 j.toUInt64 = (cN + j * 2 ^ 21 + v * 2 ^ 5 + d).toUInt64 := by
   intro cN d v j hc hc2 hd hv hj
-  unfold e52; apply ArmRA.u64; rw [tN (by omega)]; wnorm
+  unfold e52; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega)]; wnorm
   simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
 
 theorem jab_l4_e53 : ∀ (cN : Nat) (δ : Int), cN < 2 ^ 32 → cN / 32 % 2 ^ 19 = 0 →
     e53 cN.toUInt64 (iu δ) = (cN + mo δ 19 * 2 ^ 5).toUInt64 := by
   intro cN δ hc hc2
   have := mo_lt19 δ
-  unfold e53; apply ArmRA.u64; rw [tN (by omega), show e_9 = 524287 from rfl]; wnorm; rw [ArmRA.iu_mod19]
+  unfold e53; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega), show e_9 = 524287 from rfl]; wnorm; rw [ArmRA.iu_mod19]
   simp (disch := omega) only [Nat.mod_eq_of_lt]
   rw [orMid 5 24 (a := cN) (b := mo δ 19 * 32) (cN / 16777216) (cN % 32) (by omega) (by omega) (by omega) (by omega)]
 
@@ -153,21 +152,21 @@ theorem jab_l4_cb : ∀ (cN r : Nat) (δ : Int), cN < 2 ^ 32 → cN % 2 ^ 24 = 0
   intro cN r δ hc hc2 hr
   have := mo_lt19 δ
   rw [jab_l4_e53 cN δ hc (by omega)]
-  apply ArmRA.u64; rw [UInt64.toNat_or, tN (by omega), tN (by omega), tN (by omega)]
+  apply ArmRA.u64; rw [UInt64.toNat_or, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   rw [ArmRA.orA 5 (by omega) (by omega)]
 
 theorem jab_l4_e63 : ∀ (cN : Nat) (δ : Int), cN < 2 ^ 32 → cN % 2 ^ 26 = 0 →
     e63 cN.toUInt64 (iu δ) = (cN + mo δ 26).toUInt64 := by
   intro cN δ hc hc2
   have := mo_lt26 δ
-  unfold e63; apply ArmRA.u64; rw [tN (by omega), show e_10 = 67108863 from rfl]; wnorm; rw [ArmRA.iu_mod26]
+  unfold e63; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega), show e_10 = 67108863 from rfl]; wnorm; rw [ArmRA.iu_mod26]
   simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
 
 theorem jab_l4_e62 : ∀ (cN t n : Nat) (f : Int), cN < 2 ^ 32 → cN % 2 ^ 21 = 0 → t < 32 → n < 32 →
     e62 cN.toUInt64 t.toUInt64 n.toUInt64 (iu f) = (cN + mo f 9 * 2 ^ 12 + n * 2 ^ 5 + t).toUInt64 := by
   intro cN t n f hc hc2 ht hn
   have := mo_lt9 f
-  unfold e62; apply ArmRA.u64; rw [tN (by omega), show e_8 = 511 from rfl]; wnorm
+  unfold e62; apply ArmRA.u64; rw [U64.toU_toNat _ (by omega), show e_8 = 511 from rfl]; wnorm
   simp only [and511]; rw [iu_mod9]
   simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
 

@@ -4,6 +4,7 @@
 Two declarations are in one group when their statements are equal after
   * comments removed, whitespace collapsed,
   * binders split to one name each, binder names (and ∀/∃/fun names) renamed in order of appearance,
+    a leading `∀ x, ` of the statement counted as a binder,
   * the binder KIND ignored ( (x : T) = {x : T} ; a group whose copies differ in kind is marked `kind≠`),
   * namespace prefixes dropped from identifiers (prefixes that are `namespace` names somewhere in the tree),
   * the active `variable` lines counted as leading binders.
@@ -96,6 +97,19 @@ def binders(toks):
 
 def normalize(sig, body, NS):
     bs, rest = binders(sig)
+    while rest[:2] == [":", "∀"]:   # `: ∀ (x : T) y, P` states the same as binders `(x : T) (y) : P`
+        d, j = 0, 2
+        while j < len(rest) and not (rest[j] == "," and d == 0):
+            d += (rest[j] in OPEN) - (rest[j] in CLOSE); j += 1
+        q = rest[2:j]
+        if j == len(rest): break
+        if not any(t in OPEN for t in q):   # bare `x y : T` or `x y` (not `x ∈ l`, `x ≤ n`)
+            if not all(re.fullmatch(r"[^\W\d][\w']*", t) for t in (q[:q.index(":")] if ":" in q else q)): break
+            q = ["("] + q + [")"] if ":" in q else [t for nm in q for t in ("(", nm, ":", "_", ")")]
+        elif q[0] not in OPEN: break
+        more, left = binders(q)
+        if left: break
+        bs, rest = bs + more, [":"] + rest[j + 1:]
     ren, kinds, flat = {}, [], []
     for kind, nm, ty in bs:
         kinds.append(kind)
@@ -167,7 +181,7 @@ def scan(minlen=6):
         ns, var, i = [], [[]], 0   # namespace stack entries: (name, is_namespace)
         while i < len(lines):
             ln = lines[i]
-            m = re.match(r"^\s*(namespace|section)\b\s*(\S*)", ln)
+            m = re.match(r"^\s*(?:noncomputable\s+)?(namespace|section|mutual)\b\s*(\S*)", ln)
             if m: ns.append((m.group(2), m.group(1) == "namespace")); var.append([]); i += 1; continue
             if re.match(r"^\s*end\b", ln) and ns: ns.pop(); var.pop(); i += 1; continue
             m = DECL.match(ln) or re.match(r"^\s*(variable)\b", ln)
@@ -183,7 +197,7 @@ def scan(minlen=6):
             if kind in ("theorem", "lemma"): body = []
             sig = [t for vs in var for t in vs] + sig
             key, kinds = normalize(sig, body, NS)
-            full = ".".join([n for n, isns in ns if isns and n] + [name])
+            full = name[7:] if name.startswith("_root_.") else ".".join([n for n, isns in ns if isns and n] + [name])
             if len(sig) + len(body) >= minlen:
                 decls.append(dict(f=f, line=i + 1, end=j, name=name, full=full, private="private" in mods,
                                   key=("T:" if not body and kind in ("theorem", "lemma") else "D:") + key, kinds=kinds))

@@ -1,6 +1,7 @@
 /- Nano/Parser/ParInvAssign: Layer 3, task 68 `assign` (v133), box G.  Handler: `h_assign`.
 `v201_eq`: the scan for an earlier INPUT-flagged binding = `(binds.take i).any Bd.inp`. -/
 import Nano.Parser.ParInvGroup
+import Nano.Base.U64
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -56,26 +57,26 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
   -- reads through the three binding-row writes
   have A : ∀ (x1 x2 x3 j : UInt64), (j.toNat < 180288 ∨ 184384 ≤ j.toNat) →
       bget (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) j = bget g j := fun x1 x2 x3 j hj => by
-    rw [bget_bset' _ _ _ _ (by rw [r3]; omega), bget_bset' _ _ _ _ (by rw [r2]; omega), bget_bset' _ _ _ _ (by rw [r1]; omega)]
+    rw [bget_bset_other _ _ _ _ (by rw [r3]; omega), bget_bset_other _ _ _ _ (by rw [r2]; omega), bget_bset_other _ _ _ _ (by rw [r1]; omega)]
   have LA : ∀ (x1 x2 x3 : UInt64), (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3).length = g.length :=
     fun _ _ _ => by simp only [length_bset]
   have B31 : ∀ (X : Buf) (z : UInt64), 31 < X.length → bget (bset X 31 z) 31 = z := fun X z h => bget_bset_same _ _ _ h
   have B11 : ∀ (x1 x2 x3 z : UInt64),
       bget (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 = bget g 11 :=
-    fun x1 x2 x3 z => by rw [bget_bset' _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
+    fun x1 x2 x3 z => by rw [bget_bset_other _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
   have B27 : ∀ (x1 x2 x3 z v : UInt64),
       bget (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v) 27 = bget g 27 :=
-    fun x1 x2 x3 z v => by rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
+    fun x1 x2 x3 z v => by rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
   have C : ∀ (x1 x2 x3 z v pv jv j : UInt64), j.toNat < 147520 + 8 * 512 → j.toNat ≠ 11 → j.toNat ≠ 27 → j.toNat ≠ 31 →
       bget (bset (bset (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v)
         ((d7 + 4096) + bget g 27) pv) 27 jv) j = bget g j := fun x1 x2 x3 z v pv jv j h1 h2 h3 h4 => by
-    rw [bget_bset' _ _ _ _ (by rw [u27]; omega), bget_bset' _ _ _ _ (by rw [pc]; omega), bget_bset' _ _ _ _ (by rw [u11]; omega),
-      bget_bset' _ _ _ _ (by rw [u31]; omega), A _ _ _ _ (Or.inl (by omega))]
+    rw [bget_bset_other _ _ _ _ (by rw [u27]; omega), bget_bset_other _ _ _ _ (by rw [pc]; omega), bget_bset_other _ _ _ _ (by rw [u11]; omega),
+      bget_bset_other _ _ _ _ (by rw [u31]; omega), A _ _ _ _ (Or.inl (by omega))]
   have C6 : ∀ (x1 x2 x3 z v pv jv cv : UInt64),
       bget (bset (bset (bset (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v)
         ((d7 + 4096) + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) cv) (d7 + 8 * bget g 12 + 2 + 4) = bget g (d7 + 8 * bget g 12 + 2 + 4) :=
     fun x1 x2 x3 z v pv jv cv => by
-      rw [bget_bset' _ _ _ _ (by rw [e6, cr2, cr6]; omega), C _ _ _ _ _ _ _ _ (by rw [e6, cr6]; omega) (by rw [e6, cr6]; omega)
+      rw [bget_bset_other _ _ _ _ (by rw [e6, cr2, cr6]; omega), C _ _ _ _ _ _ _ _ (by rw [e6, cr6]; omega) (by rw [e6, cr6]; omega)
         (by rw [e6, cr6]; omega) (by rw [e6, cr6]; omega)]
   have B31' : ∀ (x1 x2 x3 z : UInt64),
       bget (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 31 = z :=
@@ -127,26 +128,26 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
   -- reads through the three binding-row writes
   have A : ∀ (x1 x2 x3 j : UInt64), (j.toNat < 180288 ∨ 184384 ≤ j.toNat) →
       bget (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) j = bget g j := fun x1 x2 x3 j hj => by
-    rw [bget_bset' _ _ _ _ (by rw [r3]; omega), bget_bset' _ _ _ _ (by rw [r2]; omega), bget_bset' _ _ _ _ (by rw [r1]; omega)]
+    rw [bget_bset_other _ _ _ _ (by rw [r3]; omega), bget_bset_other _ _ _ _ (by rw [r2]; omega), bget_bset_other _ _ _ _ (by rw [r1]; omega)]
   have LA : ∀ (x1 x2 x3 : UInt64), (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3).length = g.length :=
     fun _ _ _ => by simp only [length_bset]
   have B31 : ∀ (X : Buf) (z : UInt64), 31 < X.length → bget (bset X 31 z) 31 = z := fun X z h => bget_bset_same _ _ _ h
   have B11 : ∀ (x1 x2 x3 z : UInt64),
       bget (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 = bget g 11 :=
-    fun x1 x2 x3 z => by rw [bget_bset' _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
+    fun x1 x2 x3 z => by rw [bget_bset_other _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
   have B27 : ∀ (x1 x2 x3 z v : UInt64),
       bget (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v) 27 = bget g 27 :=
-    fun x1 x2 x3 z v => by rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
+    fun x1 x2 x3 z v => by rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide), A _ _ _ _ (Or.inl (by decide))]
   have C : ∀ (x1 x2 x3 z v pv jv j : UInt64), j.toNat < 147520 + 8 * 512 → j.toNat ≠ 11 → j.toNat ≠ 27 → j.toNat ≠ 31 →
       bget (bset (bset (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v)
         ((d7 + 4096) + bget g 27) pv) 27 jv) j = bget g j := fun x1 x2 x3 z v pv jv j h1 h2 h3 h4 => by
-    rw [bget_bset' _ _ _ _ (by rw [u27]; omega), bget_bset' _ _ _ _ (by rw [pc]; omega), bget_bset' _ _ _ _ (by rw [u11]; omega),
-      bget_bset' _ _ _ _ (by rw [u31]; omega), A _ _ _ _ (Or.inl (by omega))]
+    rw [bget_bset_other _ _ _ _ (by rw [u27]; omega), bget_bset_other _ _ _ _ (by rw [pc]; omega), bget_bset_other _ _ _ _ (by rw [u11]; omega),
+      bget_bset_other _ _ _ _ (by rw [u31]; omega), A _ _ _ _ (Or.inl (by omega))]
   have C6 : ∀ (x1 x2 x3 z v pv jv cv : UInt64),
       bget (bset (bset (bset (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v)
         ((d7 + 4096) + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) cv) (d7 + 8 * bget g 12 + 2 + 4) = bget g (d7 + 8 * bget g 12 + 2 + 4) :=
     fun x1 x2 x3 z v pv jv cv => by
-      rw [bget_bset' _ _ _ _ (by rw [e6, cr2, cr6]; omega), C _ _ _ _ _ _ _ _ (by rw [e6, cr6]; omega) (by rw [e6, cr6]; omega)
+      rw [bget_bset_other _ _ _ _ (by rw [e6, cr2, cr6]; omega), C _ _ _ _ _ _ _ _ (by rw [e6, cr6]; omega) (by rw [e6, cr6]; omega)
         (by rw [e6, cr6]; omega) (by rw [e6, cr6]; omega)]
   have B31' : ∀ (x1 x2 x3 z : UInt64),
       bget (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 31 = z :=
@@ -164,7 +165,7 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
   by_cases h5 : bget g 25 < 5
   · simp only [h5, ite_true]
     simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, ite_true] at hc; rw [ite_eq_left hc]; exact status_bset0 _
+    have hc := hcap; simp only [h5, ite_true] at hc; rw [ite_eq_left hc]; exact bget_bset_zero _
   · have h5' : 5 ≤ (bget g 25).toNat := by
       rcases Nat.lt_or_ge (bget g 25).toNat 5 with h | h
       · exact absurd (UInt64.lt_iff_toNat_lt.mpr h) h5
@@ -173,7 +174,7 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
     simp only [h5, ite_false]
     rw [A _ _ _ _ (Or.inl (by rw [sr]; simp; omega))]
     simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, ite_false] at hc; rw [ite_eq_left hc]; exact status_bset0 _
+    have hc := hcap; simp only [h5, ite_false] at hc; rw [ite_eq_left hc]; exact bget_bset_zero _
 
 /-- the cells of `asgHeap` -/
 theorem asg_eff (g : Buf) (a wv n1 z : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
@@ -203,16 +204,16 @@ theorem asg_eff (g : Buf) (a wv n1 z : UInt64) (i0 D J : Nat) (ha : a = i0.toUIn
   unfold asgHeap
   rw [e6]
   refine ⟨by simp only [length_bset], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, r1]; omega), bget_bset' _ _ _ _ (by rw [cr2, r1]; omega), bget_bset' _ _ _ _ (by rw [u27, r1]; omega), bget_bset' _ _ _ _ (by rw [pc, r1]; omega), bget_bset' _ _ _ _ (by rw [u11, r1]; omega), bget_bset' _ _ _ _ (by rw [u31, r1]; omega), bget_bset' _ _ _ _ (by rw [r3, r1]; omega), bget_bset' _ _ _ _ (by rw [r2, r1]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [r1]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, r2]; omega), bget_bset' _ _ _ _ (by rw [cr2, r2]; omega), bget_bset' _ _ _ _ (by rw [u27, r2]; omega), bget_bset' _ _ _ _ (by rw [pc, r2]; omega), bget_bset' _ _ _ _ (by rw [u11, r2]; omega), bget_bset' _ _ _ _ (by rw [u31, r2]; omega), bget_bset' _ _ _ _ (by rw [r3, r2]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [r2]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, r3]; omega), bget_bset' _ _ _ _ (by rw [cr2, r3]; omega), bget_bset' _ _ _ _ (by rw [u27, r3]; omega), bget_bset' _ _ _ _ (by rw [pc, r3]; omega), bget_bset' _ _ _ _ (by rw [u11, r3]; omega), bget_bset' _ _ _ _ (by rw [u31, r3]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [r3]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, u11]; omega), bget_bset' _ _ _ _ (by rw [cr2, u11]; omega), bget_bset' _ _ _ _ (by rw [u27, u11]; omega), bget_bset' _ _ _ _ (by rw [pc, u11]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u11]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, pc]; omega), bget_bset' _ _ _ _ (by rw [cr2, pc]; omega), bget_bset' _ _ _ _ (by rw [u27, pc]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [pc]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, u27]; omega), bget_bset' _ _ _ _ (by rw [cr2, u27]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u27]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [cr6, cr2]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [cr2]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, r1]; omega), bget_bset_other _ _ _ _ (by rw [cr2, r1]; omega), bget_bset_other _ _ _ _ (by rw [u27, r1]; omega), bget_bset_other _ _ _ _ (by rw [pc, r1]; omega), bget_bset_other _ _ _ _ (by rw [u11, r1]; omega), bget_bset_other _ _ _ _ (by rw [u31, r1]; omega), bget_bset_other _ _ _ _ (by rw [r3, r1]; omega), bget_bset_other _ _ _ _ (by rw [r2, r1]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [r1]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, r2]; omega), bget_bset_other _ _ _ _ (by rw [cr2, r2]; omega), bget_bset_other _ _ _ _ (by rw [u27, r2]; omega), bget_bset_other _ _ _ _ (by rw [pc, r2]; omega), bget_bset_other _ _ _ _ (by rw [u11, r2]; omega), bget_bset_other _ _ _ _ (by rw [u31, r2]; omega), bget_bset_other _ _ _ _ (by rw [r3, r2]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [r2]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, r3]; omega), bget_bset_other _ _ _ _ (by rw [cr2, r3]; omega), bget_bset_other _ _ _ _ (by rw [u27, r3]; omega), bget_bset_other _ _ _ _ (by rw [pc, r3]; omega), bget_bset_other _ _ _ _ (by rw [u11, r3]; omega), bget_bset_other _ _ _ _ (by rw [u31, r3]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [r3]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, u11]; omega), bget_bset_other _ _ _ _ (by rw [cr2, u11]; omega), bget_bset_other _ _ _ _ (by rw [u27, u11]; omega), bget_bset_other _ _ _ _ (by rw [pc, u11]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u11]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, pc]; omega), bget_bset_other _ _ _ _ (by rw [cr2, pc]; omega), bget_bset_other _ _ _ _ (by rw [u27, pc]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [pc]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, u27]; omega), bget_bset_other _ _ _ _ (by rw [cr2, u27]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u27]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [cr6, cr2]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [cr2]; omega)]
   · rw [bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [cr6]; omega)]
   · intro j j11 j27 j31 jpc jc2 jc6 jrow
-    rw [bget_bset' _ _ _ _ (by rw [cr6]; omega), bget_bset' _ _ _ _ (by rw [cr2]; omega), bget_bset' _ _ _ _ (by rw [u27]; omega), bget_bset' _ _ _ _ (by rw [pc]; omega), bget_bset' _ _ _ _ (by rw [u11]; omega), bget_bset' _ _ _ _ (by rw [u31]; omega), bget_bset' _ _ _ _ (by rw [r3]; omega), bget_bset' _ _ _ _ (by rw [r2]; omega), bget_bset' _ _ _ _ (by rw [r1]; omega)]
+    rw [bget_bset_other _ _ _ _ (by rw [cr6]; omega), bget_bset_other _ _ _ _ (by rw [cr2]; omega), bget_bset_other _ _ _ _ (by rw [u27]; omega), bget_bset_other _ _ _ _ (by rw [pc]; omega), bget_bset_other _ _ _ _ (by rw [u11]; omega), bget_bset_other _ _ _ _ (by rw [u31]; omega), bget_bset_other _ _ _ _ (by rw [r3]; omega), bget_bset_other _ _ _ _ (by rw [r2]; omega), bget_bset_other _ _ _ _ (by rw [r1]; omega)]
   · rw [drop_bset0 _ _ _ (by rw [cr6]; omega), drop_bset0 _ _ _ (by rw [cr2]; omega), drop_bset0 _ _ _ (by decide),
       drop_bset0 _ _ _ (by rw [pc]; omega), drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide),
       drop_bset0 _ _ _ (by rw [r3]; omega), drop_bset0 _ _ _ (by rw [r2]; omega), drop_bset0 _ _ _ (by rw [r1]; omega)]
@@ -323,7 +324,7 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
       have c := parCell sv i h1
       exact U _ (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega)
         (Or.inl (by rw [c]; omega))
-    have e27n : (bget G 27).toNat = (bget g 27).toNat + 1 := by rw [e27, tn_add _ _ (by simp; omega)]; rfl
+    have e27n : (bget G 27).toNat = (bget g 27).toNat + 1 := by rw [e27, U64.toNat_add _ _ (by simp; omega)]; rfl
     refine {
       nDefs := by rw [cS 12 (by decide) (by decide) (by decide) (by decide)]; exact d12, defsLe := dl, pfreeLe := by rw [e27n]; omega,
       row := fun j hj => ?_, curRow := ?_,
@@ -371,8 +372,8 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
         | true => simpa [b01] using k2
         | false =>
           simp only [b01, Bool.false_eq_true, ite_false, UInt64.sub_zero]
-          rw [tn_add _ _ (by rw [k2]; simp; omega), k2]; rfl
-      · rw [ec6, tn_add _ _ (by rw [k6]; simp; omega), k6]; simp
+          rw [U64.toNat_add _ _ (by rw [k2]; simp; omega), k2]; rfl
+      · rw [ec6, U64.toNat_add _ _ (by rw [k6]; simp; omega), k6]; simp
       · rw [c5]; simp only [List.length_append, List.length_singleton]; omega
       · intro idx hidx
         simp only [List.length_append, List.length_singleton] at hidx
@@ -388,7 +389,7 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
             rw [UInt64.add_assoc]; congr 1
             apply UInt64.toNat_inj.mp
             have lenU : (st.cur.params.length.toUInt64).toNat = st.cur.params.length := by simp; omega
-            rw [tn_add _ _ (by rw [lenU]; omega), lenU]; omega
+            rw [U64.toNat_add _ _ (by rw [lenU]; omega), lenU]; omega
           rw [ecell, epc]
           simpa using scG
       · rw [c5, e27n]; simp only [List.length_append, List.length_singleton]; omega
@@ -408,8 +409,8 @@ theorem v133_full (g : Buf) (a b : UInt64) (i0 : Nat) (ha : a = i0.toUInt64) (hi
   have B27 : ∀ (x1 x2 x3 z v : UInt64),
       bget (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v) 27 = bget g 27 :=
     fun x1 x2 x3 z v => by
-      rw [bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by decide), bget_bset' _ _ _ _ (by rw [r3, show (27 : UInt64).toNat = 27 from rfl]; omega),
-        bget_bset' _ _ _ _ (by rw [r2, show (27 : UInt64).toNat = 27 from rfl]; omega), bget_bset' _ _ _ _ (by rw [r1, show (27 : UInt64).toNat = 27 from rfl]; omega)]
+      rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by rw [r3, show (27 : UInt64).toNat = 27 from rfl]; omega),
+        bget_bset_other _ _ _ _ (by rw [r2, show (27 : UInt64).toNat = 27 from rfl]; omega), bget_bset_other _ _ _ _ (by rw [r1, show (27 : UInt64).toNat = 27 from rfl]; omega)]
   unfold v133 v9
   simp only [beq_iff_eq, hne, ite_false, k0, k1]
   by_cases c4 : bget g 25 = 4
@@ -418,7 +419,7 @@ theorem v133_full (g : Buf) (a b : UInt64) (i0 : Nat) (ha : a = i0.toUInt64) (hi
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
   · simp only [cg, ite_true]; exact stat0 _ (by omega)
   simp only [cg, ite_false]
-  apply ite0 _ _ _ (status_bset0 _)
+  apply ite0 _ _ _ (bget_bset_zero _)
   simp only [B27, hJ, ite_false]
   exact v1_zero _ _ _ _ (stat0 _ (by simp only [length_bset]; omega))
 
@@ -499,7 +500,7 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
     · simp only [ite_true]; omega
   rw [en1, ez, ha] at hs ⊢
   have R2 := rep_asg R1 hD i0 hilt w hw (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) hnni hJ'
-  have ea1 : (i0.toUInt64 + 1).toNat = i0 + 1 := by rw [tn_add _ _ (by simp; omega)]; simp; omega
+  have ea1 : (i0.toUInt64 + 1).toNat = i0 + 1 := by rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega
   have R3 := rep_push (.assign (i0 + 1) sz) (i0.toUInt64 + 1) b R2 rfl ⟨ea1, eb⟩ hs
   refine ⟨[.assign (i0 + 1) sz], _, ?_, R3⟩
   simp only [stepF, ite_eq_right hne, hw, List.getElem?_eq_getElem hilt, ite_eq_right hwnt, ite_eq_right hgj, capN, ↓reduceIte]

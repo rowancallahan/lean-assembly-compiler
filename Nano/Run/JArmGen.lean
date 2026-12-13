@@ -2,6 +2,7 @@
 `e70`'s buffer has fewer than 2^18 words (the argument of `gen_ok`, Nano/Codegen/GenTop.lean, redone on `e70`). -/
 import Nano.Codegen.JArmTop
 import Nano.Codegen.GenTop
+import Nano.Base.U64
 namespace NanoMain
 open C CallProbe GenRef
 
@@ -105,7 +106,7 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   have hl : o1.length = s'.o.length + 32 := by
     rw [e1]; simp [startW, stT, stH, bpush, BufL.length_bset]
   have := hB'.ol
-  rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega)] at hz2
+  rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2
   simp at hz2; omega
 
 end NanoMain

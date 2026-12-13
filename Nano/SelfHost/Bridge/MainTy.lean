@@ -19,6 +19,11 @@ def primK : Nat → List Kd → Option (List Kd)
   | 5, [] => some [.b] | 6, [.b] => some [.w] | 7, [.b, .w] => some [.w] | 8, [.b, .w, .w] => some [.b]
   | 9, [.b, .w] => some [.b] | _, _ => none
 
+theorem kinds_cases {ps rs : List Kd} {p : Nat} (h : primK p ps = some rs) :
+    (p = 1 ∧ ps = []) ∨ (p = 2 ∧ ps = [.w]) ∨ (p = 3 ∧ ps = []) ∨ (p = 4 ∧ ps = [.b, .w]) ∨ (p = 5 ∧ ps = []) ∨
+    (p = 6 ∧ ps = [.b]) ∨ (p = 7 ∧ ps = [.b, .w]) ∨ (p = 8 ∧ ps = [.b, .w, .w]) ∨ (p = 9 ∧ ps = [.b, .w]) := by
+  unfold primK at h; split at h <;> simp_all
+
 def setK (Γ : List (Option Kd)) (s : Nat) (ks : List Kd) : List (Option Kd) :=
   Γ.take s ++ ks.map some ++ Γ.drop (s + ks.length)
 

@@ -115,7 +115,7 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
   have d512 : st.defs.length < 512 := by
     have := rD'.curRow; simp only [ite_true] at this; exact this.2
   generalize hg1 : bset g 12 (bget g 12 + 1) = g1 at ev
-  have e : ∀ i : UInt64, i.toNat ≠ 12 → bget g1 i = bget g i := fun i hi => by rw [← hg1]; exact bget_bset' _ _ _ _ (by simp; omega)
+  have e : ∀ i : UInt64, i.toNat ≠ 12 → bget g1 i = bget g i := fun i hi => by rw [← hg1]; exact bget_bset_other _ _ _ _ (by simp; omega)
   have e12 : bget g1 12 = bget g 12 + 1 := by rw [← hg1]; exact bget_bset_eq _ _ _ _ rfl (by simp; omega)
   have l1 : g1.length = g.length := by rw [← hg1, length_bset]
   have et : TokAgree g g1 := ⟨e 7 (by decide), fun i hi => e i (by omega)⟩
@@ -147,7 +147,7 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
 theorem frameArgs_pop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (v : UInt64) {f : Frame} {a b : UInt64}
     (hf : FrameArgs h st.arena f a b) : FrameArgs (bset h 5 v) st.arena f a b := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  have e : ∀ i : UInt64, i.toNat ≠ 5 → bget (bset h 5 v) i = bget h i := fun i hi => bget_bset' _ _ _ _ (by simp; omega)
+  have e : ∀ i : UInt64, i.toNat ≠ 5 → bget (bset h 5 v) i = bget h i := fun i hi => bget_bset_other _ _ _ _ (by simp; omega)
   exact frameArgs_frame ⟨e 7 (by decide), fun i hi => e i (by omega)⟩ hn (fun i a _ => e i (by omega)) (fun i a _ => e i (by omega))
     har f a b hf
 

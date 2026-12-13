@@ -4,6 +4,7 @@ import Nano.Parser.NumC
 import Nano.Parser.NumSpec
 import Nano.Ownership.OwnPBase
 import Nano.Run.NdProgW
+import Nano.Parser.NdSerLen
 
 /- [NumP0] basics for the soundness proof of the numeral check `C.u10` (Nano/Parser/NumC.lean) against
 `NumSpec.numOkP`: buffers as list prefixes, reading the serialization, node headers / children, skipping nodes (`u12`). -/
@@ -73,16 +74,6 @@ theorem hdr_pos (e : Nd) : 1 ≤ (hdr e).length := by cases e <;> simp [hdr]
 
 theorem ser_len_kids (e : Nd) : (serL (kids e)).length + 1 ≤ e.ser.length := by
   rw [ser_hdr e]; have := hdr_pos e; simp; omega
-
-theorem ser_pos (e : Nd) : 1 ≤ e.ser.length := by rw [ser_hdr]; have := hdr_pos e; simp; omega
-
-theorem len_le_serL : ∀ cs : List Nd, cs.length ≤ (serL cs).length
-  | [] => by simp
-  | c :: cs => by have := ser_pos c; have := len_le_serL cs; simp [serL]; omega
-
-theorem mem_serL_len : ∀ {cs : List Nd} {c : Nd}, c ∈ cs → c.ser.length ≤ (serL cs).length
-  | _ :: _, _, .head _ => by simp [serL]
-  | _ :: _, _, .tail _ h => by have := mem_serL_len h; simp [serL]; omega
 
 theorem kid_len {e c : Nd} (h : c ∈ kids e) : c.ser.length < e.ser.length := by
   have := mem_serL_len h; have := ser_len_kids e; omega
@@ -261,10 +252,6 @@ theorem encB_snoc (bs : List (Nat × List Bool)) (r : Nat × List Bool) : encB (
 theorem encR_len (r : Nat × List Bool) : (encR r).length = r.2.length + 2 := by simp [encR]
 
 /-! ## arithmetic on words that hold naturals -/
-theorem ult {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (u a < u b) = (a < b) := u_lt' ha hb
-theorem ueq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (u a == u b) = decide (a = b) := u_beq ha hb
-theorem usub {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) : u a - u b = u (a - b) := u_sub h ha
-theorem uadd (a b : Nat) : u a + u b = u (a + b) := u_add a b
 theorem u0 : (0 : UInt64) = u 0 := rfl
 theorem u1 : (1 : UInt64) = u 1 := rfl
 theorem u2 : (2 : UInt64) = u 2 := rfl
@@ -281,9 +268,6 @@ theorem u18_succ (n : Nat) (b : Buf) (t q : UInt64) : u18 (n + 1) b t q =
       else if q < s then u18 n b (t - 2 - m) q
       else if q - s < m then bget b (t - 2 - m + (q - s))
       else u18 n b (t - 2 - m) q := rfl
-
-theorem getD_app_right (l1 l2 : Buf) (k : Nat) : (l1 ++ l2).getD (l1.length + k) 0 = l2.getD k 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
 
 theorem encR_slot (r : Nat × List Bool) : (encR r).getD r.2.length 0 = u r.1 := by
   simp [encR, List.getD_eq_getElem?_getD]
@@ -310,36 +294,36 @@ theorem u18_ok : ∀ (n : Nat) (bs : List (Nat × List Bool)) (b : Buf) (q : Nat
       simp only [List.length_append, encR_len] at hl ⊢
       have rdk : ∀ k, k < r.2.length + 2 → bget b (u ((encB bs0).length + k)) = (encR r).getD k 0 := by
         intro k hk
-        rw [bget_pre hp (by simp [encR_len]; omega) (by omega), getD_app_right]
+        rw [bget_pre hp (by simp [encR_len]; omega) (by omega), BufL.getD_app_right]
       generalize hA : (encB bs0).length = A at rdk ih hl
       generalize hm : r.2.length = m at rdk hl
       have rd1 : bget b (u (A + (m + 2)) - 1) = u m := by
-        rw [u1, usub (by omega) (by omega), show A + (m + 2) - 1 = A + (m + 1) by omega, rdk _ (by omega), ← hm, encR_cnt]
+        rw [u1, u_sub (by omega) (by omega), show A + (m + 2) - 1 = A + (m + 1) by omega, rdk _ (by omega), ← hm, encR_cnt]
       have rd2 : bget b (u (A + (m + 2)) - 2) = u r.1 := by
-        rw [u2, usub (by omega) (by omega), show A + (m + 2) - 2 = A + m by omega, rdk _ (by omega), ← hm, encR_slot]
-      have h_t0 : (u (A + (m + 2)) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+        rw [u2, u_sub (by omega) (by omega), show A + (m + 2) - 2 = A + m by omega, rdk _ (by omega), ← hm, encR_slot]
+      have h_t0 : (u (A + (m + 2)) == 0) = false := by rw [u0, u_beq (by omega) (by omega)]; simp
       have h_t2 : (u (A + (m + 2)) < 2) = False := by
-        rw [u2, ult (by omega) (by omega)]; exact propext ⟨fun h => by omega, False.elim⟩
+        rw [u2, u_lt' (by omega) (by omega)]; exact propext ⟨fun h => by omega, False.elim⟩
       have h_sub2 : u (A + (m + 2)) - 2 = u (A + m) := by
-        rw [u2, usub (show 2 ≤ A + (m + 2) by omega) (show A + (m + 2) < 2 ^ 64 by omega)]; congr 1
+        rw [u2, u_sub (show 2 ≤ A + (m + 2) by omega) (show A + (m + 2) < 2 ^ 64 by omega)]; congr 1
       have h_c : (u (A + m) < u m) = False := by
-        rw [ult (by omega) (by omega)]; exact propext ⟨fun h => by omega, False.elim⟩
-      have h_sm : u (A + m) - u m = u A := by rw [usub (by omega) (by omega)]; congr 1; omega
+        rw [u_lt' (by omega) (by omega)]; exact propext ⟨fun h => by omega, False.elim⟩
+      have h_sm : u (A + m) - u m = u A := by rw [u_sub (by omega) (by omega)]; congr 1; omega
       rw [u18_succ]
       simp only [h_t0, h_t2, rd1, rd2, Bool.false_eq_true, ite_false]
       rw [h_sub2]
-      simp only [h_c, ite_false, h_sm, ult hq hr]
+      simp only [h_c, ite_false, h_sm, u_lt' hq hr]
       have hlk : lookW (bs0 ++ [r]) q = if r.1 ≤ q ∧ q < r.1 + m then w2 (r.2.getD (q - r.1) false) else lookW bs0 q := by
         unfold lookW; rw [look_snoc, hm]; by_cases hc : r.1 ≤ q ∧ q < r.1 + m <;> simp [hc]
       rw [hlk]
       by_cases h1 : q < r.1
       · simp only [h1, ite_true, show ¬ (r.1 ≤ q ∧ q < r.1 + m) by omega, ite_false]; exact ih
       · simp only [h1, ite_false]
-        simp only [usub (show r.1 ≤ q by omega) hq, ult (show q - r.1 < 2 ^ 64 by omega) (show m < 2 ^ 64 by omega)]
+        simp only [u_sub (show r.1 ≤ q by omega) hq, u_lt' (show q - r.1 < 2 ^ 64 by omega) (show m < 2 ^ 64 by omega)]
         by_cases h2 : q - r.1 < m
         · simp only [h2, ite_true, show r.1 ≤ q ∧ q < r.1 + m by omega]
           right
-          rw [uadd, rdk _ (by omega), encR_flag r (by omega)]; simp
+          rw [u_add, rdk _ (by omega), encR_flag r (by omega)]; simp
         · simp only [h2, ite_false, show ¬ (r.1 ≤ q ∧ q < r.1 + m) by omega]; exact ih
 
 /-! ## pushing words -/
@@ -371,7 +355,7 @@ theorem u22_ok {bs : List (Nat × List Bool)} {b : Buf} (hb : encB bs <+: b) (hb
   | 0, _, _, _, _, _, _, _, _, h => by simp [u22] at h
   | n + 1, 0, vs, v, s, hv, _, _, _, _ => by simp [u22, show u 0 = 0 from rfl, hv]; omega
   | n + 1, k + 1, vs, v, s, hv, hvl, hsk, hk, h => by
-    have hk0 : (u (k + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+    have hk0 : (u (k + 1) == 0) = false := by rw [u0, u_beq (by omega) (by omega)]; simp
     have hl := u18_ok 16777216 bs b s hb hbl (by omega) hs
     have hvl' := hv.length_le
     simp only [u22, hk0, Bool.false_eq_true, ite_false] at h ⊢
@@ -383,9 +367,9 @@ theorem u22_ok {bs : List (Nat × List Bool)} {b : Buf} (hb : encB bs <+: b) (hb
       simp only [hn3', Bool.false_eq_true, ite_false] at h ⊢
       rw [lookW_w2 bs s] at h ⊢
       obtain ⟨hp1, hl1⟩ := u20_push hv (by omega) (w2 ((envOf bs).getD s false))
-      have e1 : u vs.length + 1 = u (vs ++ [w2 ((envOf bs).getD s false)]).length := by simp [u1, uadd]
-      have e2 : u s + 1 = u (s + 1) := by rw [u1, uadd]
-      have e3 : u (k + 1) - 1 = u k := by rw [u1, usub (by omega) (by omega)]; rfl
+      have e1 : u vs.length + 1 = u (vs ++ [w2 ((envOf bs).getD s false)]).length := by simp [u1, u_add]
+      have e2 : u s + 1 = u (s + 1) := by rw [u1, u_add]
+      have e3 : u (k + 1) - 1 = u k := by rw [u1, u_sub (by omega) (by omega)]; rfl
       rw [e1, e2, e3] at h ⊢
       have ih := u22_ok hb hbl hs n k _ _ (s + 1) hp1 (by omega) (by omega) (by simp; omega) h
       generalize u22 n b _ _ _ _ _ = R at h ih ⊢
@@ -404,12 +388,12 @@ theorem u23_ok : ∀ (n k : Nat) (vs v : Buf), vs <+: v → v.length < 2 ^ 62 �
   | 0, _, _, _, _, _, _, h => by simp [u23] at h
   | n + 1, 0, vs, v, hv, _, _, _ => by simp [u23, show u 0 = 0 from rfl, hv]; omega
   | n + 1, k + 1, vs, v, hv, hvl, hk, h => by
-    have hk0 : (u (k + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+    have hk0 : (u (k + 1) == 0) = false := by rw [u0, u_beq (by omega) (by omega)]; simp
     have hvl' := hv.length_le
     simp only [u23, hk0, Bool.false_eq_true, ite_false] at h ⊢
     obtain ⟨hp1, hl1⟩ := u20_push hv (by omega) 0
-    have e1 : u vs.length + 1 = u (vs ++ [(0 : UInt64)]).length := by simp [u1, uadd]
-    have e3 : u (k + 1) - 1 = u k := by rw [u1, usub (by omega) (by omega)]; rfl
+    have e1 : u vs.length + 1 = u (vs ++ [(0 : UInt64)]).length := by simp [u1, u_add]
+    have e3 : u (k + 1) - 1 = u k := by rw [u1, u_sub (by omega) (by omega)]; rfl
     rw [e1, e3] at h ⊢
     have ih := u23_ok n k _ _ hp1 (by omega) (by simp; omega) h
     generalize u23 n _ _ _ = R at h ih ⊢
@@ -430,17 +414,17 @@ theorem u24_ok (v0 : Buf) (s m k : Nat) (hsm : s + 1 ≤ m) (hk : m + k ≤ v0.l
   | n + 1, j, v, hvl, hj, hv, h => by
     simp only [u24] at h ⊢
     by_cases hjk : j < k
-    · have c1 : (u j < u k) = True := by rw [ult (by omega) (by omega)]; simp [hjk]
+    · have c1 : (u j < u k) = True := by rw [u_lt' (by omega) (by omega)]; simp [hjk]
       simp only [c1, ite_true] at h ⊢
       have r1 : bget v (u s + 1 + u j) = v0.getD (s + 1 + j) 0 := by
-        rw [u1, uadd, uadd, bget_u v (by omega), hv]; simp; omega
+        rw [u1, u_add, u_add, bget_u v (by omega), hv]; simp; omega
       have r2 : bget v (u m + u j) = v0.getD (m + j) 0 := by
-        rw [uadd, bget_u v (by omega), hv]; simp; omega
-      rw [r1, r2, uadd, bset_u v (by omega)] at h ⊢
-      rw [u1, uadd] at h ⊢
+        rw [u_add, bget_u v (by omega), hv]; simp; omega
+      rw [r1, r2, u_add, bset_u v (by omega)] at h ⊢
+      rw [u1, u_add] at h ⊢
       have ih := u24_ok v0 s m k hsm hk hl n (j + 1) _ (by simp [hvl]) (by omega) (by
         intro q
-        rw [getD_set, hv]
+        rw [BufL.getD_set, hv]
         by_cases hq : s + j = q
         · subst hq; simp [hvl, show s + j < v0.length by omega, show s + j + 1 = s + 1 + j by omega]
         · simp only [hq, false_and, ite_false]
@@ -450,7 +434,7 @@ theorem u24_ok (v0 : Buf) (s m k : Nat) (hsm : s + 1 ≤ m) (hk : m + k ≤ v0.l
       exact ih
     · have hjk' : j = k := by omega
       subst hjk'
-      have c1 : (u j < u j) = False := by rw [ult (by omega) (by omega)]; simp
+      have c1 : (u j < u j) = False := by rw [u_lt' (by omega) (by omega)]; simp
       simp only [c1, ite_false]
       exact ⟨hvl, hv⟩
 
@@ -463,20 +447,20 @@ theorem u25_ok : ∀ (n : Nat) (L W B b v : Buf), W ++ L <+: v → B <+: b → b
     (u25 n b (u B.length) v (u W.length) (u (W.length + L.length))).1.length ≤ max b.length (B.length + L.length)
   | 0, _, _, _, _, _, _, _, _, _, _, h => by simp [u25] at h
   | n + 1, [], W, B, b, v, _, hB, _, _, _, _ => by
-    have : (u W.length < u (W.length + 0)) = False := by rw [ult (by omega) (by omega)]; simp
+    have : (u W.length < u (W.length + 0)) = False := by rw [u_lt' (by omega) (by omega)]; simp
     simp [u25, hB]; omega
   | n + 1, w :: L, W, B, b, v, hv, hB, hbl, h1, h2, h => by
     simp only [List.length_cons] at h1 h2
     have hBl := hB.length_le
     have c1 : (u W.length < u (W.length + (w :: L).length)) = True := by
-      rw [ult (by omega) (by simp; omega)]; simp
+      rw [u_lt' (by omega) (by simp; omega)]; simp
     simp only [u25, c1, ite_true] at h ⊢
     have rw1 : bget v (u W.length) = w := by
       rw [bget_pre hv (by simp) (by omega)]; simp [List.getD_eq_getElem?_getD]
     rw [rw1] at h ⊢
     obtain ⟨hp1, hl1⟩ := u20_push hB (by omega) w
-    have e1 : u B.length + 1 = u (B ++ [w]).length := by simp [u1, uadd]
-    have e2 : u W.length + 1 = u (W ++ [w]).length := by simp [u1, uadd]
+    have e1 : u B.length + 1 = u (B ++ [w]).length := by simp [u1, u_add]
+    have e2 : u W.length + 1 = u (W ++ [w]).length := by simp [u1, u_add]
     have e3 : u (W.length + (w :: L).length) = u ((W ++ [w]).length + L.length) := by
       simp only [List.length_cons, List.length_append, List.length_nil]; congr 1; omega
     rw [e1, e2, e3] at h ⊢
@@ -502,12 +486,12 @@ theorem u26_ok {L W B b v : Buf} (hv : W ++ L <+: v) (hB : B <+: b) (hbl : b.len
   subst i2
   obtain ⟨p1, l1⟩ := u20_push i1 (by omega) s
   simp only [List.length_append] at p1 l1
-  have e1 : u (B.length + L.length) + 1 = u (B.length + L.length + 1) := by rw [u1, uadd]
+  have e1 : u (B.length + L.length) + 1 = u (B.length + L.length + 1) := by rw [u1, u_add]
   have ps := u20_push p1 (by simp; omega) (u L.length)
   simp only [List.length_append, List.length_singleton] at ps
-  have e2 : u (W.length + L.length) - u W.length = u L.length := by rw [usub (by omega) (by omega)]; congr 1; omega
+  have e2 : u (W.length + L.length) - u W.length = u L.length := by rw [u_sub (by omega) (by omega)]; congr 1; omega
   rw [e1, e2]
-  refine ⟨by simpa using ps.1, by rw [u2, uadd], by have := ps.2; omega⟩
+  refine ⟨by simpa using ps.1, by rw [u2, u_add], by have := ps.2; omega⟩
 
 /-! ## the task stack: records of three words -/
 abbrev T3 := UInt64 × UInt64 × UInt64
@@ -527,10 +511,10 @@ theorem u27_ok {ts : List T3} {t : Buf} (ht : encT ts <+: t) (htl : t.length < 2
   have h3 : (3 : UInt64) * u ts.length = u (encT ts).length := by rw [encT_len, u3, u_mul]
   rw [h3]
   obtain ⟨p1, l1⟩ := u20_push ht (by omega) k
-  have e1 : u (encT ts).length + 1 = u (encT ts ++ [k]).length := by simp [u1, uadd]
+  have e1 : u (encT ts).length + 1 = u (encT ts ++ [k]).length := by simp [u1, u_add]
   rw [e1]
   obtain ⟨p2, l2⟩ := u20_push p1 (by simp [encT_len] at l1 ⊢; omega) a
-  have e2 : u (encT ts).length + 2 = u (encT ts ++ [k] ++ [a]).length := by simp [u2, uadd]
+  have e2 : u (encT ts).length + 2 = u (encT ts ++ [k] ++ [a]).length := by simp [u2, u_add]
   rw [e2]
   obtain ⟨p3, l3⟩ := u20_push p2 (by simp [encT_len] at l1 l2 ⊢; omega) c
   refine ⟨by rw [encT_snoc]; simpa using p3, ?_⟩
@@ -545,15 +529,15 @@ theorem top_rd {ts : List T3} {t : Buf} {k a c : UInt64} (ht : encT (ts ++ [(k, 
   simp only [encT_len, List.length_append, List.length_singleton] at hl
   have hE := encT_len ts
   have e : ∀ j m, m = 3 - j → j < 3 → 3 * u (ts.length + 1) - u m = u ((encT ts).length + j) := by
-    intro j m hm hj; subst hm; rw [u3, u_mul, usub (by omega) (by omega)]; congr 1; omega
+    intro j m hm hj; subst hm; rw [u3, u_mul, u_sub (by omega) (by omega)]; congr 1; omega
   refine ⟨?_, ?_, ?_⟩
   · rw [show (3 * u (ts.length + 1) - 3 : UInt64) = 3 * u (ts.length + 1) - u 3 from rfl, e 0 3 rfl (by omega),
       bget_pre ht (by simp only [List.length_append, List.length_cons, List.length_nil]; omega) (by omega),
-      getD_app_right]; rfl
+      BufL.getD_app_right]; rfl
   · rw [u2, e 1 2 rfl (by omega), bget_pre ht (by simp only [List.length_append, List.length_cons, List.length_nil]; omega) (by omega),
-      getD_app_right]; rfl
+      BufL.getD_app_right]; rfl
   · rw [u1, e 2 1 rfl (by omega), bget_pre ht (by simp only [List.length_append, List.length_cons, List.length_nil]; omega) (by omega),
-      getD_app_right]; rfl
+      BufL.getD_app_right]; rfl
 
 theorem set_mid {α} (L R : List α) (a a' : α) : (L ++ a :: R).set L.length a' = L ++ a' :: R := by
   simp [List.set_append_right]
@@ -567,7 +551,7 @@ theorem bset_top {ts : List T3} {t : Buf} {k a c : UInt64} (ht : encT (ts ++ [(k
   simp only [encT_len, List.length_append, List.length_singleton] at hl
   have hE := encT_len ts
   have e : 3 * u (ts.length + 1) - 2 = u ((encT ts ++ [k]).length) := by
-    rw [u3, u_mul, u2, usub (by omega) (by omega)]; congr 1; simp; omega
+    rw [u3, u_mul, u2, u_sub (by omega) (by omega)]; congr 1; simp; omega
   rw [e, bset_u t (by simp; omega)]
   refine ⟨?_, by simp⟩
   obtain ⟨r, hr⟩ := ht

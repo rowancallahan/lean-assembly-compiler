@@ -1,6 +1,7 @@
 /- Nano/Parser/NumPCol: COL: one case per node kind, then COL at fuel f + 1.
 (one file for the former NumP8 … NumP15; each part keeps its header, marked [name].) -/
 import Nano.Parser.NumPMain
+import Nano.Parser.NdSerLen
 
 /- [NumP8] COL at a literal-only node. -/
 namespace NumP
@@ -34,14 +35,14 @@ theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   have hts := hI.lts; simp at hts
   obtain ⟨h1, l1⟩ := hI.pop.pushw rfl (by have := hsz.2.1; omega) 4 (u dd) gb
   generalize ht1 : u27 t (u ts.length) 4 (u dd) gb = t1 at h1 l1
-  obtain ⟨h2, l2⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 1 0 0
+  obtain ⟨h2, l2⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 1 0 0
   generalize ht2 : u27 t1 (u ts.length + 1) 1 0 0 = t2 at h2 l2
   obtain ⟨h3, -⟩ := h2.spush (by have := hsz.2.2.2; omega) (w2 false)
   generalize hs1 : u20 s (u S.length) (w2 false) = s1 at h3
   have hI' : MI b1 bs t2 ((ts ++ [(4, u dd, gb)]) ++ [(1, 0, 0)]) g s1 (S ++ w2 false :: []) :=
     ⟨hb1, by omega, h3.sb, h3.pt, h3.lt, h3.lg, h3.ps, h3.ls⟩
-  have e1 : u ts.length + 2 = u ((ts ++ [(4, u dd, gb)]).length + 1) := by simp [u2, uadd]
-  have e2 : u S.length + 1 = u (S ++ w2 false :: []).length := by simp [u1, uadd]
+  have e1 : u ts.length + 2 = u ((ts ++ [(4, u dd, gb)]).length + 1) := by simp [u2, u_add]
+  have e2 : u S.length + 1 = u (S ++ w2 false :: []).length := by simp [u1, u_add]
   have e3 : u20 s (u S.length) 0 = s1 := hs1
   rw [e1, e2, e3]
   refine hLIT e Q bs (ts ++ [(4, u dd, gb)]) c rest b1 t2 g s1 S false [] hf hnb hQ hx hc hI' ?_
@@ -118,11 +119,11 @@ theorem u43_ok (p : Buf) (hp : p.length < 2 ^ 62) : ∀ (n j : Nat) (ts : List T
     | succ n => simp [u43, show u 0 = 0 from rfl, colat, ht]; intro L h _; exact h
   | 0, j + 1, _, _, _, hn, _, _, _ => by omega
   | n + 1, j + 1, ts, t, hj, hn, ht, htl, hts => by
-    have hj0 : (u (j + 1) == 0) = false := by rw [u0, ueq (by omega) (by omega)]; simp
+    have hj0 : (u (j + 1) == 0) = false := by rw [u0, u_beq (by omega) (by omega)]; simp
     have hrd : bget p (u (j + 1) - 1) = p.getD j 0 := by rw [upred _ (by omega), bget_u _ (by omega)]
     have h1 := u27_ok ht (by omega) (by omega) 8 (p.getD j 0) 0
     have h2 := h1.2
-    have e1 : u ts.length + 1 = u (ts ++ [(8, p.getD j 0, 0)]).length := by simp [u1, uadd]
+    have e1 : u ts.length + 1 = u (ts ++ [(8, p.getD j 0, 0)]).length := by simp [u1, u_add]
     have hj1 : j ≤ p.length := by omega
     have hn1 : j < n := by omega
     have ht1 : (u27 t (u ts.length) 8 (p.getD j 0) 0).length < 2 ^ 41 := by
@@ -361,7 +362,7 @@ theorem m_col_loc {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   subst hR
   refine ⟨hsc, ?_⟩
   rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
-  exact (hP rfl b1 t g s (hI.pop.withb hb1 hbl1) (GA.nil g)).cast rfl rfl (by simp [Nd.ser, u3, uadd]) rfl rfl
+  exact (hP rfl b1 t g s (hI.pop.withb hb1 hbl1) (GA.nil g)).cast rfl rfl (by simp [Nd.ser, u3, u_add]) rfl rfl
 
 theorem m_col_const {ws : List Nat} {f : Nat} {v : UInt64} {env : List Bool} (hf : (Nd.const v).ser.length ≤ f)
     (hl : NumSpec.isL f ws env (.const v) = false) : False := by
@@ -388,7 +389,7 @@ theorem m_col_cont {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     simpa using drop_shift h0
   have hf := hH.hf; simp [Nd.ser] at hf
   refine (hCOL a 1 Q bs ts (c + 1) rest b1 _ g s S gb (by omega) hH.hnb.2 (by omega) hH.hQ hx1 (by omega)
-    (by rw [show (u 1 : UInt64) = 1 from rfl]; simpa using h1) ?_).cast rfl (by simp [u1, uadd]) (by simp [u1, uadd]) rfl rfl
+    (by rw [show (u 1 : UInt64) = 1 from rfl]; simpa using h1) ?_).cast rfl (by simp [u1, u_add]) (by simp [u1, u_add]) rfl rfl
   exact (show MCp x d Q bs ts g S gb (c + 1 + a.ser.length) (NumSpec.col f ks ws (envOf bs) 1 a) by
     simpa [Nd.ser, Nat.add_assoc, Nat.add_comm 1] using hP)
 
@@ -410,7 +411,7 @@ theorem m_col_loop {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
   have hts := hI.lts; simp at hts
   obtain ⟨h1, l1⟩ := (hI.pop.withb hb1 hbl1).pushw rfl (by have := hsz.2.1; omega) 0 1 0
-  obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0 1 0
+  obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0 1 0
   have hx1 : x.drop (c + 1) = z.ser ++ (sv.ser ++ rest) := by
     have h0 : x.drop c = [10] ++ (z.ser ++ (sv.ser ++ rest)) := by rw [hH.hx]; simp [Nd.ser]
     simpa using drop_shift h0
@@ -418,14 +419,14 @@ theorem m_col_loop {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hf := hH.hf; simp [Nd.ser] at hf
   have hnb := hH.hnb
   refine (hCOL z 1 Q bs (ts ++ [(0, 1, 0)]) (c + 1) _ b1 _ g s S gb (by omega) hnb.1 (by omega) hH.hQ hx1 (by omega)
-    (by rw [u1e]; simpa using h2) ?_).cast rfl (by simp [u2, uadd]) (by simp [u1, uadd]) rfl rfl
+    (by rw [u1e]; simpa using h2) ?_).cast rfl (by simp [u2, u_add]) (by simp [u1, u_add]) rfl rfl
   intro hA b2 t2 g2 s2 hI2 hga
   refine (hCOL sv 1 Q bs ts (c + 1 + z.ser.length) rest b2 t2 g2 s2 S gb (by omega) hnb.2 (by omega) hH.hQ hx2 (by omega)
     (by rw [u1e]; simpa using hI2) ?_).cast rfl (by simp) rfl rfl rfl
   exact MCp.app (by simpa [Nd.ser, Nat.add_assoc, Nat.add_comm 1] using hP) hA hga
 
 theorem tag2 {x : Buf} {e : Nd} {r : Buf} {q : Nat} (hx : x.drop q = e.ser ++ r) (hl : x.length < 2 ^ 62)
-    (h : 2 < (hdr e).length) : bget x (u q + 2) = (hdr e).getD 2 0 := by rw [u2, uadd]; exact rdh hx hl h
+    (h : 2 < (hdr e).length) : bget x (u q + 2) = (hdr e).getD 2 0 := by rw [u2, u_add]; exact rdh hx hl h
 
 theorem serL_mem_len {cs : List Nd} {e : Nd} (h : e ∈ cs) : e.ser.length ≤ (serL cs).length := mem_serL_len h
 
@@ -455,7 +456,7 @@ theorem m_col_pair {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hf := hH.hf; simp [Nd.ser] at hf
   have hnb := hH.hnb; simp only [NB] at hnb
   refine (m_colseq hCOL hH.hQ cs bs ts (c + 2) rest b1 _ g s S gb 0 (fun e he => by have := serL_mem_len he; omega)
-    ((nbl_iff cs).1 hnb.2) hx1 (by omega) hnb.1 h1 ?_).cast rfl (by simp [u1, uadd]) (by simp [u2, uadd]) rfl rfl
+    ((nbl_iff cs).1 hnb.2) hx1 (by omega) hnb.1 h1 ?_).cast rfl (by simp [u1, u_add]) (by simp [u2, u_add]) rfl rfl
   have e : c + 2 + (serL cs).length = c + (Nd.pair cs).ser.length := by simp [Nd.ser]; omega
   rw [e]; exact hP
 
@@ -482,7 +483,7 @@ theorem m_col_prim {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
   have hf := hH.hf; simp [Nd.ser] at hf
   have hcl : cs.length < 2 ^ 32 := by have := len_le_serL cs; have := hK.lc.xl; have := drop_len hH.hx (ser_pos _); simp [Nd.ser] at this; omega
   refine (m_colseq hCOL hH.hQ cs bs ts (c + 2) rest b1 _ g s S gb 0 (fun e he => by have := serL_mem_len he; omega)
-    ((nbl_iff cs).1 hnb.2.2) hx1 (by omega) hcl h1 ?_).cast rfl (by simp [u1, uadd]) (by simp [u2, uadd]) rfl rfl
+    ((nbl_iff cs).1 hnb.2.2) hx1 (by omega) hcl h1 ?_).cast rfl (by simp [u1, u_add]) (by simp [u2, u_add]) rfl rfl
   have e : c + 2 + (serL cs).length = c + (Nd.prim pn cs).ser.length := by simp [Nd.ser]; omega
   rw [e]; exact hP
 
@@ -513,10 +514,10 @@ theorem dem_eq {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) {id : Nat} (hi
       u (if ks.getD id 0 == 1 then 2 else 1) := by
   have hdl := hK.lc.dl; have hwl := hK.lc.wl
   have e2 : (2 : UInt64) * u id = u (2 * id) := by rw [u2, u_mul]
-  have hlt : (u (2 * id) < u d.length) = (2 * id < d.length) := ult (by omega) (by omega)
+  have hlt : (u (2 * id) < u d.length) = (2 * id < d.length) := u_lt' (by omega) (by omega)
   rw [e2, bsize_u]; simp only [hlt]
   by_cases hi : id < ws.length
-  · rw [ite_eq_left (by omega), bget_u _ (by omega), hK.dk id hi, u1, ueq (by have := hK.kb id hi; omega) (by omega)]
+  · rw [ite_eq_left (by omega), bget_u _ (by omega), hK.dk id hi, u1, u_beq (by have := hK.kb id hi; omega) (by omega)]
     by_cases hk : ks.getD id 0 = 1
     · rw [ite_eq_left (by simp only [decide_eq_true_eq]; exact hk), ite_eq_left (by simp only [beq_iff_eq]; exact hk)]; rfl
     · rw [ite_eq_right (by simp only [decide_eq_true_eq]; exact hk), ite_eq_right (by simp only [beq_iff_eq]; exact hk)]
@@ -546,16 +547,16 @@ theorem m_col_call {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     rw [ite_eq_left (keq (show (u ([] : List Nd).length == 0) = true from rfl))] at hR
     subst hR
     refine ⟨hsc, ?_⟩
-    exact (hP rfl b1 t g s hI0 (GA.nil g)).cast rfl rfl (by simp [Nd.ser, serL, u3, uadd]) rfl rfl
+    exact (hP rfl b1 t g s hI0 (GA.nil g)).cast rfl rfl (by simp [Nd.ser, serL, u3, u_add]) rfl rfl
   | cons a as =>
     have h0 : (u (a :: as).length == 0) = false := by
-      rw [u0, ueq (by have := hnb.2.1; omega) (by omega)]; simp
+      rw [u0, u_beq (by have := hnb.2.1; omega) (by omega)]; simp
     rw [ite_eq_right (kne h0), dem_eq hK hnb.1, show u (a :: as).length - 1 = u as.length from upred _ (by have := hnb.2.1; simp at this; omega)] at hR
     subst hR
     refine ⟨hsc, ?_⟩
     rw [call_spec] at hP
     obtain ⟨h1, l1⟩ := hI0.pushw rfl (by have := hsz.2.1; omega) 7 (u as.length) 0
-    obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0
+    obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0
       (u (if ks.getD id 0 == 1 then 2 else 1)) 0
     have hxa : x.drop (c + 3) = a.ser ++ (serL as ++ rest) := by rw [hx1]; simp [serL]
     have hxs := drop_shift hxa
@@ -565,7 +566,7 @@ theorem m_col_call {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     dsimp only
     refine (hCOL a (if ks.getD id 0 == 1 then 2 else 1) Q bs (ts ++ [(7, u as.length, 0)]) (c + 3) (serL as ++ rest) b1
       (u27 (u27 t (u ts.length) 7 (u as.length) 0) (u ts.length + 1) 0 (u (if ks.getD id 0 == 1 then 2 else 1)) 0) g s S gb
-      hfa (hnbl a (by simp)) hdd hH.hQ hxa (by omega) h2 ?_).cast rfl (by simp [u2, uadd]) (by simp [u3, uadd])
+      hfa (hnbl a (by simp)) hdd hH.hQ hxa (by omega) h2 ?_).cast rfl (by simp [u2, u_add]) (by simp [u3, u_add])
       rfl rfl
     intro hA b2 t2 g2 s2 hI2 hga
     refine (m_colseq hCOL hH.hQ as bs ts (c + 3 + a.ser.length) rest b2 t2 g2 s2 S gb 0
@@ -640,7 +641,7 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     simpa using drop_shift h0
   have hx2 := drop_shift hx1
   have hf := hH.hf; simp [Nd.ser] at hf
-  have e2 : u c + 2 = u (c + 2) := by rw [u2, uadd]
+  have e2 : u c + 2 = u (c + 2) := by rw [u2, u_add]
   rw [e2] at hR'
   have hU := u32_ok hK.lc (f := f) (by omega) hnb.2.1 hx1 (by omega) hb1 hbl1 hI.sb hsc.1 hsc.2.1
   generalize hUe : u32 x d b1 (u (encB bs).length) y y1 (u (c + 2)) = U at hU hR'
@@ -681,7 +682,7 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
       · rw [ite_eq_right (by simpa using h0)] at hR'
         subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     have hne : (u (c + 2 + a.ser.length) == 0) = false := by
-      rw [u0, ueq (by omega) (by omega)]; exact decide_eq_false (by omega)
+      rw [u0, u_beq (by omega) (by omega)]; exact decide_eq_false (by omega)
     rw [h15] at hR'
     rcases h17 with h17 | h17
     · generalize u70 _ _ _ _ _ _ _ = M2 at hR'
@@ -728,10 +729,10 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     rw [ite_eq_left hsh, hla, hsa, hmA, hmB] at hP
     have hts := hI.lts; simp at hts
     obtain ⟨h1, l1⟩ := (hI.pop.withb hb4 hbl4).pushw rfl (by have := hsz.2.1; omega) 0 1 0
-    obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0 1 0
+    obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0 1 0
     dsimp only
     refine (hCOL a 1 Q bs (ts ++ [(0, 1, 0)]) (c + 2) _ b4 _ g s S gb (by omega) hnb.2.1 (by omega) hH.hQ hx1
-      (by omega) (by rw [u1e]; simpa using h2) ?_).cast rfl (by simp [u2, uadd]) rfl rfl rfl
+      (by omega) (by rw [u1e]; simpa using h2) ?_).cast rfl (by simp [u2, u_add]) rfl rfl rfl
     intro hA b5 t3 g3 s3 hI3 hga
     refine (hCOL bb 1 Q bs ts (c + 2 + a.ser.length) rest b5 t3 g3 s3 S gb (by omega) hnb.2.2 (by omega) hH.hQ hx2
       (by omega) (by rw [u1e]; simpa using hI3) ?_).cast rfl (by simp) rfl rfl rfl
@@ -890,15 +891,15 @@ theorem m_col_ite {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
     intro b3 y5 y8 hb3 hbl3 hsc3 h r5; subst h
     refine ⟨hsc3, ?_⟩
     dsimp only
-    rw [show u c + 2 = u (c + 2) by rw [u2, uadd]]
+    rw [show u c + 2 = u (c + 2) by rw [u2, u_add]]
     have hP1 := MCp.app hP r5 (GA.nil g)
     have hts := hI.lts; simp at hts
     have hI0 := hI.pop.withb hb3 hbl3
     obtain ⟨k1, l1⟩ := hI0.pushw rfl (by have := hsz.2.1; omega) 0 1 0
-    obtain ⟨k2, l2⟩ := k1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0 1 0
-    obtain ⟨k3, -⟩ := k2.pushw (n := u ts.length + 2) (by simp [u2, uadd]) (by have := hsz.2.1; omega) 2 0 0
+    obtain ⟨k2, l2⟩ := k1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0 1 0
+    obtain ⟨k3, -⟩ := k2.pushw (n := u ts.length + 2) (by simp [u2, u_add]) (by have := hsz.2.1; omega) 2 0 0
     refine (hCMP a bb Q bs (ts ++ [(0, 1, 0), (0, 1, 0)]) (c + 2) (tb.ser ++ (eb.ser ++ rest)) b3 _ g s S gb (by omega)
-      (by omega) na nb hH.hQ hx1 (by omega) (by simpa using k3) ?_).cast rfl (by simp [u3, uadd]) rfl rfl rfl
+      (by omega) na nb hH.hQ hx1 (by omega) (by simpa using k3) ?_).cast rfl (by simp [u3, u_add]) rfl rfl rfl
     intro hA b4 t4 g4 s4 hI4 hga
     have hP2 := MCp.app hP1 hA hga
     refine (hCOL tb 1 Q bs (ts ++ [(0, 1, 0)]) (c + 2 + a.ser.length + bb.ser.length) (eb.ser ++ rest) b4 t4 g4 s4 S gb
@@ -926,7 +927,7 @@ theorem m_col_ite {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
       exact hgo b3 y5 y8 hb3 hbl3 ⟨hy5, hy8, hsc.2.2⟩ hR' (by simp [hX])
     · rw [hm, hX, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
-  · rw [ite_eq_right (kne (by rw [u0, ueq (by omega) (by omega)]; simp [hd0]))] at hR'
+  · rw [ite_eq_right (kne (by rw [u0, u_beq (by omega) (by omega)]; simp [hd0]))] at hR'
     exact hgo b1 y y1 hb1 hbl1 hsc hR' (by simp [hd0])
 
 /-- a LET: LETG on the value, BINDM, COL dd on the body, POPM -/
@@ -943,7 +944,7 @@ theorem m_col_let {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   have hxl : x.length < 2 ^ 62 := by have := hK.lc.xl; omega
   rw [u42_5 (by rw [hH.tag hxl]; rfl), NumP.tag1_rd hH.hx hxl (by simp [hdr])] at hR
   simp only [hdr, List.getD_cons_succ, List.getD_cons_zero] at hR
-  rw [show u c + 3 = u (c + 3) by rw [u3, uadd]] at hR
+  rw [show u c + 3 = u (c + 3) by rw [u3, u_add]] at hR
   subst hR
   refine ⟨hsc, ?_⟩
   dsimp only
@@ -958,12 +959,12 @@ theorem m_col_let {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   have hts := hI.lts; simp at hts
   have hI0 := hI.pop.withb hb1 hbl1
   obtain ⟨k1, l1⟩ := hI0.pushw rfl (by have := hsz.2.1; omega) 5 (u (encB bs).length) 0
-  obtain ⟨k2, l2⟩ := k1.pushw (n := u ts.length + 1) (by simp [u1, uadd]) (by have := hsz.2.1; omega) 0 (u dd) 0
-  obtain ⟨k3, l3⟩ := k2.pushw (n := u ts.length + 2) (by simp [u2, uadd]) (by have := hsz.2.1; omega) 6 (u sl) (u (c + 3))
-  obtain ⟨k4, -⟩ := k3.pushw (n := u ts.length + 3) (by simp [u3, uadd]) (by have := hsz.2.1; omega) 3 (u sl) 0
+  obtain ⟨k2, l2⟩ := k1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0 (u dd) 0
+  obtain ⟨k3, l3⟩ := k2.pushw (n := u ts.length + 2) (by simp [u2, u_add]) (by have := hsz.2.1; omega) 6 (u sl) (u (c + 3))
+  obtain ⟨k4, -⟩ := k3.pushw (n := u ts.length + 3) (by simp [u3, u_add]) (by have := hsz.2.1; omega) 3 (u sl) 0
   refine (hLETG v sl w Q bs (ts ++ [(5, u (encB bs).length, 0), (0, u dd, 0), (6, u sl, u (c + 3))]) (c + 3)
     (bd.ser ++ rest) b1 _ g s S gb (by omega) nv hsl hH.hQ hx1 (by omega) (by simpa using k4) ?_).cast rfl
-    (by simp only [List.length_append, List.length_cons, List.length_nil]; rw [show (4 : UInt64) = u 4 from rfl, uadd])
+    (by simp only [List.length_append, List.length_cons, List.length_nil]; rw [show (4 : UInt64) = u 4 from rfl, u_add])
     rfl rfl rfl
   intro hA b2 t2 g2 s2 hI2 hga
   have hP1 := MCp.app hP hA hga

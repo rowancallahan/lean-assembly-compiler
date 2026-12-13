@@ -2,6 +2,7 @@
 Gen's words (`rv2arm_ok`): reading words back (`w_eq`), the validation loop (`c1_all`), the emission loop (`l0_eq`),
 one chunk (`m_eq`), the chunks concatenated (`chunks`). -/
 import Nano.Run.ArmRA2
+import Nano.Base.U64
 set_option linter.unusedSimpArgs false
 namespace ArmRA
 open CallProbe ArmEnc SimW
@@ -47,7 +48,7 @@ theorem w_eq (hdr : List UInt8) (hh : hdr.length = 4) (ws : List UInt64) (i : Na
     intro c k hc hk
     unfold _root_.rd
     have : (4 * i.toUInt64 + c).toNat = 4 + (4 * i + k) := by
-      rw [UInt64.toNat_add, UInt64.toNat_mul, tU (by omega), hc]; simp; omega
+      rw [UInt64.toNat_add, UInt64.toNat_mul, U64.toU_toNat _ (by omega), hc]; simp; omega
     rw [this, List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hh, Nat.add_sub_cancel_left,
       ← List.getD_eq_getElem?_getD, getD_flat4 ws i k hi hk]
     simp [hi]
@@ -81,9 +82,9 @@ theorem encG_lt (j : J) (hj : GoodX j) : (encG j).toNat < 2 ^ 32 := by
   | alu op rd a b =>
     obtain ⟨hd, ha, hb, ho1, ho2⟩ := hj
     obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op ho1 ho2
-    have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
-      (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
-    rw [tU (by omega), tU (by omega), tU (by omega)] at this
+    have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [U64.toU_toNat _ (by omega)]; omega)
+      (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega)
+    rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)] at this
     simp only [encG]; omega
   | slli rd rs sh =>
     obtain ⟨h1, h2, h3⟩ := hj
@@ -119,15 +120,13 @@ theorem encG_lt (j : J) (hj : GoodX j) : (encG j).toNat < 2 ^ 32 := by
     simp only [encG]; omega
   | jalr rd rs =>
     obtain ⟨h1, h2⟩ := hj
-    have := g2_sum C.g_103 0 rd.toUInt64 rs.toUInt64 0 (by decide) (by decide) (by rw [tU (by omega)]; omega)
-      (by rw [tU (by omega)]; omega)
-    rw [tU (by omega), tU (by omega), show C.g_103.toNat = 103 from rfl, show (0 : UInt64).toNat = 0 from rfl] at this
+    have := g2_sum C.g_103 0 rd.toUInt64 rs.toUInt64 0 (by decide) (by decide) (by rw [U64.toU_toNat _ (by omega)]; omega)
+      (by rw [U64.toU_toNat _ (by omega)]; omega)
+    rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), show C.g_103.toNat = 103 from rfl, show (0 : UInt64).toNat = 0 from rfl] at this
     simp only [encG]; omega
 
 theorem ltU {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (a.toUInt64 < b.toUInt64) = (a < b) := by
-  apply propext; rw [UInt64.lt_iff_toNat_lt, tU ha, tU hb]
-theorem succU {a : Nat} (ha : a + 1 < 2 ^ 64) : a.toUInt64 + 1 = (a + 1).toUInt64 :=
-  u64 (by rw [UInt64.toNat_add, tU (by omega), tU ha]; simp; omega)
+  apply propext; rw [UInt64.lt_iff_toNat_lt, U64.toU_toNat _ ha, U64.toU_toNat _ hb]
 
 theorem c1_all (x : List UInt8) (n : Nat) (hn : n < 2 ^ 63) : ∀ fuel i, i ≤ n → n ≤ i + fuel →
     (RA.c1 fuel x i.toUInt64 n.toUInt64 = 1 ↔
@@ -136,7 +135,7 @@ theorem c1_all (x : List UInt8) (n : Nat) (hn : n < 2 ^ 63) : ∀ fuel i, i ≤ 
   | fuel + 1, i, h0, h => by
     simp only [RA.c1]
     by_cases hi : i < n
-    · rw [ite_eq_left (by rw [ltU (by omega) (by omega)]; exact hi), succU (by omega)]
+    · rw [ite_eq_left (by rw [ltU (by omega) (by omega)]; exact hi), U64.toU_succ _ (by omega)]
       by_cases hc : RA.c0 (RA.w x i.toUInt64) i.toUInt64 n.toUInt64 = 1
       · rw [ite_eq_left (by rw [hc]; rfl), c1_all x n hn fuel (i + 1) (by omega) (by omega)]
         constructor
@@ -160,7 +159,7 @@ theorem l0_eq (x : List UInt8) (n : UInt64) (e : Nat) (he : e < 2 ^ 63) (F : Nat
   | fuel + 1, i, o, h0, h, H => by
     simp only [RA.l0]
     by_cases hi : i < e
-    · rw [ite_eq_left (by rw [ltU (by omega) (by omega)]; exact hi), succU (by omega), H i (Nat.le_refl _) hi,
+    · rw [ite_eq_left (by rw [ltU (by omega) (by omega)]; exact hi), U64.toU_succ _ (by omega), H i (Nat.le_refl _) hi,
         l0_eq x n e he F fuel (i + 1) _ (by omega) (by omega) (fun k h1 h2 => H k (by omega) h2)]
       rw [show e - i = (e - (i + 1)) + 1 by omega, List.range'_succ, List.flatMap_cons, List.append_assoc]
     · rw [ite_eq_right (by rw [ltU (by omega) (by omega)]; exact hi), show e - i = 0 by omega]; simp
@@ -193,19 +192,19 @@ theorem m_eq (c : Nat) (hc : c < 2 ^ 18) (ws : List UInt64) (hn : ws.length < 2 
       intro u k hu hk; unfold _root_.rd; rw [hu, ← hx, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
         List.getElem?_append_left (by rw [le4_len]; exact hk)]
     rw [hb 0 0 rfl (by omega), hb 1 1 rfl (by omega), hb 2 2 rfl (by omega), hb 3 3 rfl (by omega)]
-    exact word_back c.toUInt64 (by rw [tU (by omega)]; omega)
+    exact word_back c.toUInt64 (by rw [U64.toU_toNat _ (by omega)]; omega)
   unfold RA.m RA.l1
-  rw [hlen, hhd, ite_eq_right (by rw [UInt64.lt_iff_toNat_lt, tU (by omega)]; simp),
+  rw [hlen, hhd, ite_eq_right (by rw [UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)]; simp),
     ite_eq_left (by apply beq_iff_eq.2; apply u64; wnorm; omega),
     show ((4 + 4 * ws.length).toUInt64 - 4) >>> 2 = ws.length.toUInt64 from
       u64 (by wnorm; rw [UInt64.toNat_sub, UInt64.toNat_ofNat']; simp; omega)]
   simp only []
   have hs : c.toUInt64 * RA.z0 = (c * 32000).toUInt64 :=
-    u64 (by rw [UInt64.toNat_mul, tU (by omega), tU (by omega)]; simp [RA.z0]; omega)
+    u64 (by rw [UInt64.toNat_mul, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp [RA.z0]; omega)
   have he : (if (c * 32000).toUInt64 + RA.z0 < ws.length.toUInt64 then (c * 32000).toUInt64 + RA.z0
       else ws.length.toUInt64) = (min ((c + 1) * 32000) ws.length).toUInt64 := by
     have e1 : (c * 32000).toUInt64 + RA.z0 = ((c + 1) * 32000).toUInt64 :=
-      u64 (by rw [UInt64.toNat_add, tU (by omega), tU (by omega)]; simp [RA.z0]; omega)
+      u64 (by rw [UInt64.toNat_add, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp [RA.z0]; omega)
     rw [e1]; simp only [ltU (show (c + 1) * 32000 < 2 ^ 64 by omega) (show ws.length < 2 ^ 64 by omega)]
     split
     · congr 1; omega

@@ -15,7 +15,7 @@ theorem fld_set2 (H : Buf) (z l v : UInt64) (x lv : UInt64) (hz : z.toNat < 1638
   have e3 := recK v kk hv hk
   have n1 : v.toNat ≠ z.toNat := fun e => hvz (UInt64.toNat_inj.mp e)
   have n2 : v.toNat ≠ l.toNat := fun e => hvl (UInt64.toNat_inj.mp e)
-  rw [bget_bset' _ _ _ _ (by rw [e2, e3]; omega), bget_bset' _ _ _ _ (by rw [e1, e3]; omega)]
+  rw [bget_bset_other _ _ _ _ (by rw [e2, e3]; omega), bget_bset_other _ _ _ _ (by rw [e1, e3]; omega)]
 
 
 
@@ -68,13 +68,6 @@ theorem v5_c9 (h : Buf) (c a b w t n : UInt64) :
       · simp only [g1, g2, g3, ite_true, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
     · simp only [g1, g2, ite_true, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
   · simp only [g1, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
-
-theorem stat0' (b : Buf) : bget (bset b 0 0) 0 = 0 := by
-  rw [bget_bset]
-  have h0 : (0 : UInt64).toNat = 0 := rfl
-  by_cases hc : 0 < b.length
-  · simp [h0, hc]
-  · simp [h0, hc, bget, List.getD]
 
 theorem fin_idx (c : UInt64) (hc : c.toNat ≤ 16386) :
     (d5 + 8 * (c - 1) + 5).toNat ≠ 0 ∧ (d5 + 8 * (c - 1 - 1) + 7).toNat ≠ 0 := by
@@ -154,7 +147,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
       bget Hf i = bget h2 i := by
     intro i a b
     simp only [Hf]
-    rw [bget_bset' _ _ _ _ (by rw [e2]; omega), bget_bset' _ _ _ _ (by rw [e1]; omega)]
+    rw [bget_bset_other _ _ _ _ (by rw [e2]; omega), bget_bset_other _ _ _ _ (by rw [e1]; omega)]
   have hLf : Hf.length = h.length := by simp only [Hf, length_bset]; rw [L2', L1']
   have hsh : ShTabAgree h Hf := fun i a b => by
     rw [hcell i (by omega) (by omega)]; rw [S2' i a b]; exact S1' i a b
@@ -223,7 +216,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     exact hcell _ (by rw [ek]; omega) (by rw [ek]; omega)
   have hz5 : fld Hf (bget h 9 + 1) 5 = bget h 9 := by
     simp only [fld, Hf]
-    rw [bget_bset' _ _ _ _ (by rw [e2, e1]; omega)]
+    rw [bget_bset_other _ _ _ _ (by rw [e2, e1]; omega)]
     exact bget_bset_eq _ _ _ _ rfl (by rw [L2', L1', e1]; omega)
   have hl7 : fld Hf (bget h 9) 7 = bget h (d3 + bget h 8 - k.toUInt64) := by
     simp only [fld, Hf]

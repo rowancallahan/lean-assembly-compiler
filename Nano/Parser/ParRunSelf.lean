@@ -242,7 +242,7 @@ theorem toNdL_ne_nil {vs : List RN} (h : (vs.filter RN.isInp).length ≠ vs.leng
   induction vs with
   | nil => simp at h
   | cons v r ih =>
-    rw [toNdL_cons]
+    rw [RN.toNdL_cons]
     by_cases hv : v.isInp = true
     · rw [ite_eq_left hv]; apply ih
       intro e; apply h; simp [hv, e]
@@ -340,7 +340,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
       have hl0 : selfLoc.toNd = .loc 0 1 := by simp [selfLoc, RN.toNd]
       have htn : (RN.mk 8 st.defs.length (st.cur.params.length - 1 + 1) st.cur.res false (selfLoc :: vs)).toNd =
           .call st.defs.length (.loc 0 1 :: dropInp sps (vts.map (fun p => p.1.toNd))) := by
-        rw [← hdn]; simp [RN.toNd, toNdL_cons, selfLoc_isInp, hl0]
+        rw [← hdn]; simp [RN.toNd, RN.toNdL_cons, selfLoc_isInp, hl0]
       refine ⟨.s cx.sres, ⟨by simpa [RN.sh] using hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
         fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun hm => absurd hm hmd, fun f hf' _ => ?_⟩
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
@@ -382,7 +382,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
         have hl0 : selfLoc.toNd = .loc 0 1 := by simp [selfLoc, RN.toNd]
         have htn : (RN.mk 8 st.defs.length (st.cur.params.length - 1 + 1) st.cur.res false (selfLoc :: vs)).toNd =
             .call st.defs.length (.loc 0 1 :: dropInp sps (vts.map (fun p => p.1.toNd))) := by
-          rw [← hdn]; simp [RN.toNd, toNdL_cons, selfLoc_isInp, hl0]
+          rw [← hdn]; simp [RN.toNd, RN.toNdL_cons, selfLoc_isInp, hl0]
         have hne : RN.toNdL vs ≠ [] := toNdL_ne_nil (by omega)
         refine ⟨.s cx.sres, ⟨by simpa [RN.sh] using hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
           fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun _ => ?_, fun f hf' _ => ?_⟩

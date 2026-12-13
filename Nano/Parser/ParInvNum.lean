@@ -65,9 +65,6 @@ theorem v87_tok {h : Buf} {p : UInt64} {v : Nat} {rest : List Tok} (r : TokAt h 
     apply UInt64.toNat_inj.mp
     rw [w]; simp; omega
 
-theorem mkNode_leaf0 (st : St) (t a b : Nat) (sh : Sh) : mkNode st t a b (some sh) false 0 = some (leaf st t a b sh) := by
-  simp [mkNode, leaf]
-
 /-- a numeral at the cursor becomes a CONST leaf (v87, cursor + 9, `v5 … 1 v 0 1 0 0`) -/
 theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat))
     (hc : bget h (d11 + bget h 3) = 5)
@@ -83,15 +80,15 @@ theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
     obtain ⟨E87, vl, tr, _⟩ := v87_tok p3
     rw [E87] at hs ⊢
     have g31 : bget (bset h 31 v.toUInt64) 31 = v.toUInt64 := bget_bset_eq _ _ _ _ rfl (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)
-    have g3 : bget (bset h 31 v.toUInt64) 3 = bget h 3 := bget_bset' _ _ _ _ (by decide)
+    have g3 : bget (bset h 31 v.toUInt64) 3 = bget h 3 := bget_bset_other _ _ _ _ (by decide)
     rw [g31, g3] at hs ⊢
     have R1 := rep_31 r v.toUInt64
     have tr' : TokAt (bset h 31 v.toUInt64) (bget h 3 + 9) rest :=
-      tokAt_frame ⟨bget_bset' _ _ _ _ (by decide), fun i hi => bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)⟩ hn7 tr
+      tokAt_frame ⟨bget_bset_other _ _ _ _ (by decide), fun i hi => bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)⟩ hn7 tr
     have R2 := rep_set3 R1 tr'
     obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 0 1 v 0 (some .uw) false 1 .uw (by decide) (fun _ _ => ⟨vl, by decide⟩) (by decide)
       (by simpa [b01] using hs)
-    rw [mkNode_leaf0] at em
+    rw [mkNode_leaf] at em
     cases em
     exact ⟨v, rest, et, by simpa [b01] using R3⟩
   · rw [hc] at h14; exact absurd h14 (by decide)

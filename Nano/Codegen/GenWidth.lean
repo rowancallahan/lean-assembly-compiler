@@ -3,6 +3,7 @@ CONTINUE = npw − 1, CALL arity = callee npw, IF arms equal, LET value = slot w
 operands 1, def body = nres).  State: s[0] cursor, [1] error, [2] npw, [3] nres, [4] frame count, [5] done; frames
 of 4 words (tag, children left, width so far, aux) from word 8; d = (npw, nres) per def seen. -/
 import Nano.Codegen.GenRef
+import Nano.Base.U64
 namespace GenRef
 open C CallProbe
 
@@ -67,9 +68,7 @@ theorem getD_bset (s : Buf) (j : UInt64) (v : UInt64) (m : Nat) :
     (bset s j v).getD m 0 = if j.toNat = m ∧ j.toNat < s.length then v else s.getD m 0 := by
   have := BufL.bget_bset s j m.toUInt64 v
   simp only [bget, bset] at this ⊢
-  rw [getD_set]
-
-theorem bget_eq_getD (s : Buf) (j : UInt64) : bget s j = s.getD j.toNat 0 := rfl
+  rw [BufL.getD_set]
 
 theorem fidx (n j : Nat) (hn : n < 2 ^ 40) (hj : j < 4) :
     (8 + 4 * ((n + 1).toUInt64 - 1) + j.toUInt64 : UInt64).toNat = 8 + 4 * n + j := by
@@ -81,7 +80,7 @@ theorem g44_top {D p q d s FL f} (hI : WI D p q d s (FL ++ [f])) (j : Nat) (hj :
     g44 s j.toUInt64 = fk f j := by
   have hl : FL.length < 2 ^ 40 := by have := hI.fs.1; have := hI.sl; simp at *; omega
   unfold g44
-  rw [hI.r4, show (FL ++ [f]).length = FL.length + 1 by simp, bget_eq_getD, fidx _ _ hl hj]
+  rw [hI.r4, show (FL ++ [f]).length = FL.length + 1 by simp, BufL.bget_eq_getD, fidx _ _ hl hj]
   rw [hI.fs.2 FL.length (by simp) j hj]
   simp [List.getD_eq_getElem?_getD]
 
@@ -118,10 +117,10 @@ theorem g17_4 (s : Buf) (y : Nat) (a b c e : UInt64) (hy : y ≤ s.length) (hs :
     s4.length = max s.length (y + 4) ∧ ∀ m, s4.getD m 0 =
       if m = y + 3 then e else if m = y + 2 then c else if m = y + 1 then b else if m = y then a else s.getD m 0 := by
   intro s4
-  have u0 : (y.toUInt64).toNat = y := u_toNat _ (by omega)
-  have u1 : (y.toUInt64 + 1).toNat = y + 1 := by rw [show y.toUInt64 + 1 = (y + 1).toUInt64 by simp [Nat.toUInt64]]; exact u_toNat _ (by omega)
-  have u2 : (y.toUInt64 + 2).toNat = y + 2 := by rw [show y.toUInt64 + 2 = (y + 2).toUInt64 by simp [Nat.toUInt64]]; exact u_toNat _ (by omega)
-  have u3 : (y.toUInt64 + 3).toNat = y + 3 := by rw [show y.toUInt64 + 3 = (y + 3).toUInt64 by simp [Nat.toUInt64]]; exact u_toNat _ (by omega)
+  have u0 : (y.toUInt64).toNat = y := U64.toU_toNat _ (by omega)
+  have u1 : (y.toUInt64 + 1).toNat = y + 1 := by rw [show y.toUInt64 + 1 = (y + 1).toUInt64 by simp [Nat.toUInt64]]; exact U64.toU_toNat _ (by omega)
+  have u2 : (y.toUInt64 + 2).toNat = y + 2 := by rw [show y.toUInt64 + 2 = (y + 2).toUInt64 by simp [Nat.toUInt64]]; exact U64.toU_toNat _ (by omega)
+  have u3 : (y.toUInt64 + 3).toNat = y + 3 := by rw [show y.toUInt64 + 3 = (y + 3).toUInt64 by simp [Nat.toUInt64]]; exact U64.toU_toNat _ (by omega)
   have l1 := g17_len s y.toUInt64 a (by omega) (by omega)
   rw [u0] at l1
   have l2 := g17_len (g17 s y.toUInt64 a) (y.toUInt64 + 1) b (by rw [u1, l1]; omega) (by rw [l1]; omega)
@@ -150,7 +149,7 @@ theorem WI_push {D p q d s FL} (hI : WI D p q d s FL) (hF : FL.length < 2 ^ 32) 
     ((8 + 4 * FL.length).toUInt64 + 2) c) ((8 + 4 * FL.length).toUInt64 + 3) e = s4 at hl hg
   have h4 : 4 < s4.length := by rw [hl]; omega
   have hb : ∀ i : UInt64, i.toNat < 8 → i ≠ 4 → bget (bset s4 4 (bget s 4 + 1)) i = bget s i := fun i hi h4' => by
-    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => h4' (UInt64.toNat.inj e).symm), bget_eq_getD, bget_eq_getD, hg,
+    rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => h4' (UInt64.toNat.inj e).symm), BufL.bget_eq_getD, BufL.bget_eq_getD, hg,
       ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   refine ⟨{ dl := hI.dl, dv := hI.dv
             e1 := by rw [hb 1 (by decide) (by decide)]; exact hI.e1
@@ -683,7 +682,7 @@ theorem wseq {X D p q i0} (IH : ∀ j, i0 < j → NS X D p q j) (t e : UInt64) (
     intro j d s a hj hjX hn hI hc hl
     have hr : (t, (n + 1).toUInt64, a, e).2.1 ≠ 0 := by
       show (n + 1).toUInt64 ≠ 0
-      intro h; have := congrArg UInt64.toNat h; rw [u_toNat _ hn] at this; simp at this
+      intro h; have := congrArg UInt64.toNat h; rw [U64.toU_toNat _ hn] at this; simp at this
     refine (IH j hj hjX d s FL _ hI hc hr (by simp; omega)).bind ?_
     rintro ⟨d1, s1⟩ ⟨w, j1, hW, hj1, hj1X, rfl, hc1, hz, hI1⟩
     have hFe : FL.isEmpty = false := by cases FL with | nil => exact absurd rfl hFL | cons => rfl
@@ -698,8 +697,6 @@ theorem wseq {X D p q i0} (IH : ∀ j, i0 < j → NS X D p q j) (t e : UInt64) (
     · subst h9'
       exact Classical.byContradiction fun h => hz (by simp [zf, h, g_1])
     · exact h9 h9' c hc
-
-theorem toNat_toUInt64 (u : UInt64) : u.toNat.toUInt64 = u := by simp [Nat.toUInt64]
 
 theorem foldl_vf6 (ws : List UInt64) (a : UInt64) : ws.foldl (vf 6) a = ws.foldl (· + ·) a := by
   induction ws generalizing a with
@@ -720,7 +717,7 @@ theorem n_pair {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   unfold gnode
   rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 2)) (by simp at hl ⊢; omega) 6 (tg X (i + 1)) 0 0
-  replace hI1 := WI_fr ((6 : UInt64), (tg X (i + 1)).toNat.toUInt64, (0 : UInt64), (0 : UInt64)) hI1 (by rw [toNat_toUInt64])
+  replace hI1 := WI_fr ((6 : UInt64), (tg X (i + 1)).toNat.toUInt64, (0 : UInt64), (0 : UInt64)) hI1 (by rw [U64.toNat_toU])
   refine (wseq IH 6 0 (by simp) (FL ++ [f]) (by simp) _ (i + 2) d _ 0 (by omega) (by omega) (UInt64.toNat_lt _) hI1
     (by rw [h0, cur_set hI, uk2]) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨ws, j', hWs, hlen, hj', hj'X, rfl, hc, -, hI2⟩
@@ -737,7 +734,7 @@ theorem n_prim {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
     ite_eq_right (by decide), ite_eq_left (by decide)]
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 2)) (by simp at hl ⊢; omega) 9 (g33 (tg X (i + 1))) 0 0
   replace hI1 := WI_fr ((9 : UInt64), (g33 (tg X (i + 1))).toNat.toUInt64, (0 : UInt64), (0 : UInt64)) hI1
-    (by rw [toNat_toUInt64])
+    (by rw [U64.toNat_toU])
   refine (wseq IH 9 0 (by simp) (FL ++ [f]) (by simp) _ (i + 2) d _ 0 (by omega) (by omega) (UInt64.toNat_lt _) hI1
     (by rw [h0, cur_set hI, uk2]) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨ws, j', hWs, hlen, hj', hj'X, rfl, hc, h1, hI2⟩
@@ -746,7 +743,7 @@ theorem n_prim {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
 theorem nd_eq {D p q d s FL} (hI : WI D p q d s FL) : bsize d >>> 1 = D.length.toUInt64 := by
   have h1 := hI.dl; have h2 := hI.Dl
   apply UInt64.toNat.inj
-  rw [UInt64.toNat_shiftRight, bsize_u, u_toNat _ (by omega), u_toNat _ (by omega), h1]
+  rw [UInt64.toNat_shiftRight, bsize_u, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), h1]
   simp; omega
 
 theorem dget {D p q d s FL} (hI : WI D p q d s FL) (e : UInt64) (he : e.toNat < D.length) :
@@ -754,7 +751,7 @@ theorem dget {D p q d s FL} (hI : WI D p q d s FL) (e : UInt64) (he : e.toNat < 
   have h2 := hI.Dl
   have a1 : (2 * e).toNat = 2 * e.toNat := by simp [UInt64.toNat_mul]; omega
   have a2 : (2 * e + 1).toNat = 2 * e.toNat + 1 := by simp [UInt64.toNat_mul, UInt64.toNat_add]; omega
-  rw [bget_eq_getD, bget_eq_getD, a1, a2]
+  rw [BufL.bget_eq_getD, BufL.bget_eq_getD, a1, a2]
   exact hI.dv _ he
 
 theorem n_call {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X D p q j) (ht : tg X i = 8) : NS X D p q i := by
@@ -772,9 +769,9 @@ theorem n_call {X D p q i} (hX : X.length < 2 ^ 31) (IH : ∀ j, i < j → NS X 
   rw [Classical.not_not] at he
   rw [ite_eq_left he]
   have he' : (tg X (i + 1)).toNat < D.length := by
-    have := UInt64.lt_iff_toNat_lt.mp he; rw [u_toNat _ (by have := hI.Dl; omega)] at this; exact this
+    have := UInt64.lt_iff_toNat_lt.mp he; rw [U64.toU_toNat _ (by have := hI.Dl; omega)] at this; exact this
   obtain ⟨hI1, h0⟩ := WI_push (WI_cur hI (i.toUInt64 + 3)) (by simp at hl ⊢; omega) 8 (tg X (i + 2)) 0 (tg X (i + 1))
-  replace hI1 := WI_fr ((8 : UInt64), (tg X (i + 2)).toNat.toUInt64, (0 : UInt64), tg X (i + 1)) hI1 (by rw [toNat_toUInt64])
+  replace hI1 := WI_fr ((8 : UInt64), (tg X (i + 2)).toNat.toUInt64, (0 : UInt64), tg X (i + 1)) hI1 (by rw [U64.toNat_toU])
   refine (wseq IH 8 (tg X (i + 1)) (by simp) (FL ++ [f]) (by simp) _ (i + 3) d _ 0 (by omega) (by omega) (UInt64.toNat_lt _) hI1
     (by rw [h0, cur_set hI, uk3]) (by simp at hl ⊢; omega)).bind ?_
   rintro ⟨d1, s1⟩ ⟨ws, j', hWs, hlen, hj', hj'X, rfl, hc, -, hI2⟩
@@ -905,7 +902,7 @@ theorem w_def {X D p q d s i} (hX : X.length < 2 ^ 31) (hI : WI D p q d s []) (h
     (hi : i < X.length) (hD : D.length ≤ i) : WReach X (d, s) (DP X D d i) := by
   refine WReach.step (wlive_of hI) ?_
   unfold wst; dsimp only
-  rw [g51_top X hI, hr0, ite_eq_left (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi),
+  rw [g51_top X hI, hr0, ite_eq_left (by rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; exact hi),
     tg_u _ _ (by omega)]
   by_cases h20 : ¬ tg X i = 20
   · rw [ite_eq_right (by simpa using h20)]
@@ -955,7 +952,7 @@ theorem w_prog {X} (hX : X.length < 2 ^ 31) : ∀ n D p q d s i, X.length - i �
     intro D p q d s i hn hI hr0 _ hi
     refine WReach.step (wlive_of hI) ?_
     unfold wst; dsimp only
-    rw [g51_top X hI, hr0, ite_eq_right (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; omega)]
+    rw [g51_top X hI, hr0, ite_eq_right (by rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; omega)]
     have hs8 := WI_len hI
     exact WReach.done ⟨[], D, i, .nil, by omega,
       by rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e)]; exact hI.e1,
@@ -965,7 +962,7 @@ theorem w_prog {X} (hX : X.length < 2 ^ 31) : ∀ n D p q d s i, X.length - i �
     by_cases hiX : ¬ i < X.length
     · refine WReach.step (wlive_of hI) ?_
       unfold wst; dsimp only
-      rw [g51_top X hI, hr0, ite_eq_right (by rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; omega)]
+      rw [g51_top X hI, hr0, ite_eq_right (by rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; omega)]
       have hs8 := WI_len hI
       exact WReach.done ⟨[], D, i, .nil, by omega,
         by rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => by simp at e)]; exact hI.e1,

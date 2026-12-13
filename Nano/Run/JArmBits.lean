@@ -9,11 +9,6 @@ open JT
 
 /-! ## `e68`: bytes → words -/
 
-theorem flat_len (ws : List UInt64) : (ws.flatMap ArmRA.le4).length = 4 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons v ws ih => rw [List.flatMap_cons, List.length_append, ih]; simp [ArmRA.le4]; omega
-
 
 /-! ## `e49`: words → bytes -/
 

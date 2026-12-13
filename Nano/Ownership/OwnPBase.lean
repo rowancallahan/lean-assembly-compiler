@@ -2,6 +2,7 @@
 (parts [OwnP0] … [OwnP1]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.Own
 import Nano.Ownership.OwnSpec
+import Nano.Base.BufLemmas
 
 /- [OwnP0] arithmetic and list facts for the soundness proof of the ownership stage `C.o41`
 (Nano/Ownership/Own.lean) against `OwnSpec` (Testing/notes/archive/NANO_V2_OWN.md).  Machine words that hold naturals are
@@ -51,16 +52,6 @@ theorem bset_u (b : Buf) {k : Nat} (h : k < 2 ^ 64) (v : UInt64) : bset b (u k) 
   simp only [bset, u_toNat h]
 theorem bsize_u (b : Buf) : bsize b = u b.length := rfl
 
-theorem getD_set (b : Buf) (j k : Nat) (v : UInt64) :
-    (b.set j v).getD k 0 = if j = k ∧ j < b.length then v else b.getD k 0 := by
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_set]
-  by_cases h1 : j = k
-  · subst h1
-    by_cases h2 : j < b.length
-    · simp [h2]
-    · simp [h2]
-  · simp [h1]
-
 theorem getD_append_single (b : Buf) (k : Nat) (v : UInt64) :
     (b ++ [v]).getD k 0 = if k = b.length then v else b.getD k 0 := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append]
@@ -85,7 +76,7 @@ theorem wr_getD {b : Buf} {j : Nat} (h : j ≤ b.length) (v : UInt64) (k : Nat) 
     (wr b j v).getD k 0 = if k = j then v else b.getD k 0 := by
   unfold wr; split
   · rename_i hj
-    rw [getD_set]
+    rw [BufL.getD_set]
     by_cases hk : k = j
     · subst hk; simp [hj]
     · simp [hk, Ne.symm hk]
@@ -207,7 +198,7 @@ theorem rs_set {W : WCx} {s : Buf} {A A' : AS} (h : RS W s A) {r : Nat} (hr : r 
   refine ⟨by rw [List.length_set, hΦ]; exact hl, by rw [List.length_set]; exact hl2, ?_, ?_⟩
   · intro k y hk
     rw [hreg, List.getElem?_set] at hk
-    rw [getD_set]
+    rw [BufL.getD_set]
     by_cases hkr : r = k
     · subst hkr
       have : r < (regL W A).length := by rw [regL_len]; exact hr
@@ -217,7 +208,7 @@ theorem rs_set {W : WCx} {s : Buf} {A A' : AS} (h : RS W s A) {r : Nat} (hr : r 
     · simp only [hkr, ite_false] at hk
       simp only [hkr, false_and, ite_false]; exact hrg k y hk
   · intro j hj k hk
-    rw [getD_set, ite_eq_right (by omega), hΦ]; exact hfr j (hΦ ▸ hj) k hk
+    rw [BufL.getD_set, ite_eq_right (by omega), hΦ]; exact hfr j (hΦ ▸ hj) k hk
 
 /-- the register facts with literal indices -/
 theorem regs {W : WCx} {s : Buf} {A : AS} (h : RS W s A) :
@@ -252,11 +243,11 @@ theorem o2_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) {Φ0 : List Fr} {r : F
   · intro k' y hk'
     have hk16 : k' < 16 := by
       have := (List.getElem?_eq_some_iff.mp hk').1; simpa [regL_len] using this
-    rw [getD_set, ite_eq_right (by omega)]
+    rw [BufL.getD_set, ite_eq_right (by omega)]
     apply hrg k' y
     simpa [regL, hl] using hk'
   · intro j hj k2 hk2
-    rw [getD_set]
+    rw [BufL.getD_set]
     simp only [List.length_append, List.length_singleton] at hj
     by_cases hjm : j = Φ0.length
     · subst hjm
@@ -317,7 +308,7 @@ theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 
   · intro k y hk
     have hk16 : k < 16 := by
       have := (List.getElem?_eq_some_iff.mp hk).1; simpa [regL_len] using this
-    rw [getD_set]
+    rw [BufL.getD_set]
     by_cases k4 : 4 = k
     · subst k4; simp only [true_and, show 4 < b8.length by omega, ite_true]
       simp [regL] at hk; rw [← hk]; simp [hm]
@@ -328,7 +319,7 @@ theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 
         simp [regL, hm]
       rw [hR, List.getElem?_set, ite_eq_right k4] at hk; exact hk
   · intro j hj k hk
-    rw [getD_set, ite_eq_right (by omega), hget]
+    rw [BufL.getD_set, ite_eq_right (by omega), hget]
     simp only [List.length_append, List.length_singleton] at hj
     by_cases hjm : j = m
     · subst hjm

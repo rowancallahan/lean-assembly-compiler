@@ -3,6 +3,7 @@ the doc-opener skip).  Every C value is the `toUInt64` of the spec's Nat, for te
 import Nano.Lexer.Lay
 import Nano.Lexer.LaySpec
 import Nano.Lexer.Lex2Sound
+import Nano.Base.U64
 namespace LaySpec
 open C
 
@@ -11,9 +12,6 @@ theorem ub (a b : UInt64) : (a == b) = (a.toNat == b.toNat) := by
 
 theorem ult (a b : UInt64) : (a < b) = (a.toNat < b.toNat) := by
   simp [UInt64.lt_iff_toNat_lt]
-
-theorem uadd {a b : UInt64} (h : a.toNat + b.toNat < 2 ^ 64) : (a + b).toNat = a.toNat + b.toNat := by
-  rw [UInt64.toNat_add]; exact Nat.mod_eq_of_lt h
 
 theorem usub {a b : UInt64} (h : b.toNat ≤ a.toNat) : (a - b).toNat = a.toNat - b.toNat :=
   UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 h)
@@ -35,7 +33,7 @@ theorem lt_len' {x : List UInt8} {i : UInt64} (hx : x.length < 2 ^ 32) : (i < le
 
 theorem inc {i : UInt64} (k : Nat) (h : i.toNat + k < 2 ^ 64) (hk : k < 2 ^ 64) :
     (i + k.toUInt64).toNat = i.toNat + k := by
-  rw [uadd (by simp; omega)]; simp; omega
+  rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega
 
 theorem inc1 {i : UInt64} (h : i.toNat + 1 < 2 ^ 64) : (i + 1).toNat = i.toNat + 1 := inc 1 h (by omega)
 theorem inc2 {i : UInt64} (h : i.toNat + 2 < 2 ^ 64) : (i + 2).toNat = i.toNat + 2 := inc 2 h (by omega)
@@ -177,7 +175,7 @@ theorem l3_eq : ∀ (n : Nat) (x : List UInt8) (i d c w : UInt64), x.length < 2 
             · rw [ite_eq_right e10, ite_eq_right e10]
               have hcw : cw (byte x i.toNat) ≤ 1 := by unfold cw; split <;> (try split) <;> simp
               have l2e : (l2 (rd x i)).toNat = cw (byte x i.toNat) := by rw [rd_eq']; exact l2_eq _ hb0
-              have cc : (c + l2 (rd x i)).toNat = c.toNat + cw (byte x i.toNat) := by rw [uadd (by omega), l2e]
+              have cc : (c + l2 (rd x i)).toNat = c.toNat + cw (byte x i.toNat) := by rw [U64.toNat_add _ _ (by omega), l2e]
               rw [l3_eq n x (i + 1) d (c + l2 (rd x i)) w hx (by rw [i1]; omega) (by rw [i1]; omega) (by rw [i1, cc]; omega) hw, i1, cc]
       · rw [ite_eq_right (fun e => h ((lt_len' hx).1 e)), ite_eq_right h]; simp only [tri]; rw [bw w hw]
         simp

@@ -5,13 +5,14 @@ pass 1 (`e122`) computes the offset table `ztab C`, pass 2 (`e123`) emits the bl
 import X86K.XImg
 import Nano.Run.JArmInst
 import Nano.Run.JArmCand
+import Nano.Base.U64
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT SimW CallProbe
 
 theorem bget_enc (C : List J) {i : Nat} (hi : i < C.length) (hn : C.length < 2 ^ 50) : bget (C.map encG) i.toUInt64 = encG C[i] := by
   unfold bget
-  rw [ArmRA.toU_toNat (by omega)]
+  rw [U64.toU_toNat _ (by omega)]
   simp [List.getD_eq_getElem?_getD, hi]
 
 /-- the accessor layer on Gen's word buffer reads the J instruction's fields -/
@@ -24,7 +25,7 @@ theorem acc_at (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) {
   refine ⟨?_, JT.jArmBits.l2_A _ _ _ hb hok, JT.jArmBits.l2_B _ _ _ hb hok,
     JT.jArmBits.l2_C _ _ _ hb hok, JT.jArmBits.l2_op _ _ _ hb hok⟩
   unfold _root_.C.e20
-  rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 hi)]
+  rw [ite_eq_left ((U64.toU_lt _ _ (by omega) (by omega)).2 hi)]
   show _root_.C.e25 (bget _ _) = _
   rw [hb]; exact JT.jArmBits.l2_kind _ hok
 
@@ -43,7 +44,7 @@ theorem e121_at (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) 
 def zpre (C : List J) (i : Nat) : Buf := (List.range (i + 1)).map fun p => (xoffs C p).toUInt64
 
 theorem zpre_get (C : List J) {i : Nat} (hi : i < 2 ^ 50) : bget (zpre C i) i.toUInt64 = (xoffs C i).toUInt64 := by
-  unfold bget zpre; rw [ArmRA.toU_toNat (by omega)]
+  unfold bget zpre; rw [U64.toU_toNat _ (by omega)]
   simp [List.getD_eq_getElem?_getD]
 
 theorem lenAt_eq (C : List J) {i : Nat} (hi : i < C.length) (z : Buf) : lenAt C i = (xb z i C[i]).length := by
@@ -87,7 +88,7 @@ theorem pass1 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
   | k + 1, i, o, h1, h2, h3, h => by
     simp only [_root_.C.e122] at h ⊢
     by_cases hi : i < C.length
-    · rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 hi)] at h ⊢
+    · rw [ite_eq_left ((U64.toU_lt _ _ (by omega) (by omega)).2 hi)] at h ⊢
       by_cases z : (_root_.C.e120 (C.map encG) C.length.toUInt64 i.toUInt64 == 0) = true
       · rw [ite_eq_left z] at h; exact absurd rfl h
       · rw [ite_eq_right z] at h ⊢
@@ -97,13 +98,13 @@ theorem pass1 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
         have hlen : (o ++ xb (zpre C i) i C[i]).length = xoffs C (i + 1) := by
           rw [List.length_append, h3, ← lenAt_eq C hi]; rfl
         have hb : bsize (o ++ xb (zpre C i) i C[i]) = (xoffs C (i + 1)).toUInt64 := by unfold bsize; rw [hlen]
-        rw [hb, zpre_succ C i _ rfl, tU_succ (by omega)] at h ⊢
+        rw [hb, zpre_succ C i _ rfl, U64.toU_succ _ (by omega)] at h ⊢
         obtain ⟨r1, r2, r3⟩ := pass1 C hj hn k (i + 1) _ (by omega) (by omega) hlen h
         refine ⟨fun m hm1 hm2 => ?_, r2, r3⟩
         rcases Nat.lt_or_eq_of_le hm1 with hlt | rfl
         · exact r1 m (by omega) hm2
         · rw [e120_at C hj hn hi] at hz; exact hz
-    · rw [ite_eq_right (fun q => hi ((tU_lt (by omega) (by omega)).1 q))] at h ⊢
+    · rw [ite_eq_right (fun q => hi ((U64.toU_lt _ _ (by omega) (by omega)).1 q))] at h ⊢
       have hie : i = C.length := by omega
       subst hie
       rw [zpre_get C hn] at h ⊢
@@ -111,7 +112,7 @@ theorem pass1 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
       · rw [ite_eq_left q]
         have hb := xoffs_bound C C.length
         refine ⟨fun m h1 h2 => absurd h2 (by omega), ?_, rfl⟩
-        rw [UInt64.lt_iff_toNat_lt, ArmRA.toU_toNat (by omega)] at q; exact q
+        rw [UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at q; exact q
       · rw [ite_eq_right q] at h; exact absurd rfl h
 
 theorem xblk_get (C : List J) {i : Nat} (hi : i < C.length) : xblk C i = xb (ztab C) i C[i] := by
@@ -130,12 +131,12 @@ theorem pass2 (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) :
   | k + 1, i, o, h1, h2 => by
     simp only [_root_.C.e123]
     by_cases hi : i < C.length
-    · rw [ite_eq_left ((tU_lt (by omega) (by omega)).2 hi), e121_at C hj hn hi, tU_succ (by omega),
+    · rw [ite_eq_left ((U64.toU_lt _ _ (by omega) (by omega)).2 hi), e121_at C hj hn hi, U64.toU_succ _ (by omega),
         pass2 C hj hn k (i + 1) _ (by omega) (by omega)]
       unfold xfrom
       rw [show C.length - i = (C.length - (i + 1)) + 1 by omega, List.range'_succ, List.flatMap_cons, xblk_get C hi]
       simp
-    · rw [ite_eq_right (fun q => hi ((tU_lt (by omega) (by omega)).1 q))]
+    · rw [ite_eq_right (fun q => hi ((U64.toU_lt _ _ (by omega) (by omega)).1 q))]
       have : i = C.length := by omega
       subst this; simp [xfrom]
 
@@ -154,7 +155,7 @@ theorem e124_img (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50)
   · rw [ite_eq_left a2] at h; exact absurd rfl h
   rw [ite_eq_right a2] at h ⊢
   have hsm : C.length ≤ 262144 := by
-    have : ¬ (262144 : Nat) < C.length := fun q => a2 ((tU_lt (by decide) (by omega)).2 q)
+    have : ¬ (262144 : Nat) < C.length := fun q => a2 ((U64.toU_lt _ _ (by decide) (by omega)).2 q)
     omega
   have hz0 : bpush bnew 0 = zpre C 0 := rfl
   rw [hz0] at h ⊢

@@ -3,6 +3,7 @@
 (`encG_inj`: the opcode and funct3 fields tell the constructors apart, `key`; the fields of one constructor are
 read back from the word because `GoodX`/`JOK` bound each of them). -/
 import Nano.Run.ArmEncOK
+import Nano.Base.U64
 namespace CjU
 open CallProbe SimW ArmRA
 
@@ -34,9 +35,9 @@ theorem V_alu (op rd a b : Nat) (h : GoodX (.alu op rd a b)) :
       rd * 2 ^ 7 + 51 := by
   obtain ⟨hd, ha, hb, ho1, ho2⟩ := h
   obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op ho1 ho2
-  have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [tU (by omega)]; omega)
-    (by rw [tU (by omega)]; omega) (by rw [tU (by omega)]; omega)
-  rw [tU (by omega), tU (by omega), tU (by omega)] at this
+  have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [U64.toU_toNat _ (by omega)]; omega)
+    (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega)
+  rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)] at this
   exact this
 theorem V_slli (rd rs sh : Nat) (h : GoodX (.slli rd rs sh)) :
     (encG (.slli rd rs sh)).toNat = sh * 2 ^ 20 + rs * 2 ^ 15 + 1 * 2 ^ 12 + rd * 2 ^ 7 + 19 := by
@@ -76,9 +77,9 @@ theorem V_jal (rd : Nat) (o : Int) (h : GoodX (.jal rd o)) :
 theorem V_jalr (rd rs : Nat) (h : GoodX (.jalr rd rs)) :
     (encG (.jalr rd rs)).toNat = 0 * 2 ^ 20 + rs * 2 ^ 15 + 0 * 2 ^ 12 + rd * 2 ^ 7 + 103 := by
   obtain ⟨h1, h2⟩ := h
-  have := g2_sum C.g_103 0 rd.toUInt64 rs.toUInt64 0 (by decide) (by decide) (by rw [tU (by omega)]; omega)
-    (by rw [tU (by omega)]; omega)
-  rw [tU (by omega), tU (by omega), show C.g_103.toNat = 103 from rfl, show (0 : UInt64).toNat = 0 from rfl] at this
+  have := g2_sum C.g_103 0 rd.toUInt64 rs.toUInt64 0 (by decide) (by decide) (by rw [U64.toU_toNat _ (by omega)]; omega)
+    (by rw [U64.toU_toNat _ (by omega)]; omega)
+  rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), show C.g_103.toNat = 103 from rfl, show (0 : UInt64).toNat = 0 from rfl] at this
   simp only [encG]; omega
 
 /-! ## opcode and funct3 tell the constructors apart -/
@@ -171,8 +172,6 @@ theorem S_inj {x x' r2 r2' r1 r1' f3 : Nat} (hx : x < 4096) (hx' : x' < 4096) (h
 
 theorem recB (x : Nat) (hx : x < 8192) (h0 : x % 2 = 0) :
     x = x / 4096 % 2 * 4096 + x / 2048 % 2 * 2048 + x / 32 % 64 * 32 + x / 2 % 16 * 2 := by omega
-theorem recJ (x : Nat) (hx : x < 2097152) (h0 : x % 2 = 0) :
-    x = x / 2 ^ 20 % 2 * 2 ^ 20 + x / 4096 % 256 * 4096 + x / 2048 % 2 * 2048 + x / 2 % 1024 * 2 := by omega
 
 theorem exB (p1 p2 p3 p4 a b f3 V : Nat) (h1 : p1 < 2) (h2 : p2 < 64) (h3 : p3 < 16) (h4 : p4 < 2) (ha : a < 32)
     (hb : b < 32) (hf : f3 < 8)
@@ -216,7 +215,7 @@ theorem J_inj {x x' d d' : Nat} (hx : x < 2097152) (hx' : x' < 2097152) (h0 : x 
   have c3 := a3.trans b3.symm
   have c4 := a4.trans b4.symm
   refine ⟨?_, a5.trans b5.symm⟩
-  rw [recJ x hx h0, recJ x' hx' h0', c1, c2, c3, c4]
+  rw [u_split x hx h0, u_split x' hx' h0', c1, c2, c3, c4]
 
 theorem VB_inj {f3 a b a' b' : Nat} {o o' : Int} (hf : f3 < 8) (h1 : a < 32) (h1' : a' < 32) (h2 : b < 32) (h2' : b' < 32)
     (ho : -1024 ≤ o ∧ o < 1024) (ho' : -1024 ≤ o' ∧ o' < 1024) (e : VB f3 a b o = VB f3 a' b' o') :

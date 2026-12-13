@@ -16,7 +16,7 @@ theorem rep_pop {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (r : Rep h 
   intro t
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   obtain ⟨E, A, T1⟩ := step_top r.tasks (by omega) hn har
-  refine ⟨E, A, rep_tasks r (fun i h5 _ => bget_bset' _ _ _ _ (by simp; omega)) (drop_bset0 _ _ _ (by simp)) T1 hD⟩
+  refine ⟨E, A, rep_tasks r (fun i h5 _ => bget_bset_other _ _ _ _ (by simp; omega)) (drop_bset0 _ _ _ (by simp)) T1 hD⟩
 
 /-- **push**: a `v1` that leaves the status nonzero extends the represented stack by its frame -/
 theorem rep_push {h ts : Buf} {st : St} {fs : List Frame} (f : Frame) (a b : UInt64) (r : Rep h ts st fs)
@@ -63,7 +63,7 @@ theorem h_mkCallN {h ts : Buf} {st : St} {c : Callee} {d : Nat} {fs : List Frame
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E eb
   have e8 : (bget h 8).toNat = st.vals.length := r.arena.nVals
-  have e8' : bget (bset h 5 fs.length.toUInt64) 8 = bget h 8 := bget_bset' _ _ _ _ (by decide)
+  have e8' : bget (bset h 5 fs.length.toUInt64) 8 = bget h 8 := bget_bset_other _ _ _ _ (by decide)
   have en : (bget h 8 - b).toNat = st.vals.length - d := by
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))]; omega
   have ev : step h = v1 (v1 (bset h 5 fs.length.toUInt64) 48 a (bget h 8 - b)) 47 a (bget h 8 - b) := by

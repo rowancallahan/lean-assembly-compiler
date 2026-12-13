@@ -1452,11 +1452,6 @@ structure CtxR (cx : Ctx) (K : SC) : Prop where
   inp : K.inp = inpW cx.inp
   inl : cx.inp.length < 2 ^ 64
 
-theorem kinds_cases {ps rs : List Kd} {p : Nat} (h : primK p ps = some rs) :
-    (p = 1 ∧ ps = []) ∨ (p = 2 ∧ ps = [.w]) ∨ (p = 3 ∧ ps = []) ∨ (p = 4 ∧ ps = [.b, .w]) ∨ (p = 5 ∧ ps = []) ∨
-    (p = 6 ∧ ps = [.b]) ∨ (p = 7 ∧ ps = [.b, .w]) ∨ (p = 8 ∧ ps = [.b, .w, .w]) ∨ (p = 9 ∧ ps = [.b, .w]) := by
-  unfold primK at h; split at h <;> simp_all
-
 theorem kOf_w {v : List W} (h : kOf v = [.w]) : ∃ x, v = [.w x] := by
   match v, h with | [.w x], _ => exact ⟨x, rfl⟩
 theorem kOf_b {v : List W} (h : kOf v = [.b]) : ∃ l, v = [.b l] := by

@@ -1,5 +1,6 @@
 import Nano.Base.V2.Enc
 import Nano.Base.V2.Expr
+import Nano.Base.U64
 /- nano v2 small backend, Sail-side helper lemmas (bit-vector forms of the ALU ops and immediates, 8-byte stores, pc
 arithmetic) used by Nano/Run/SimW, SimX and RvStep.  The older per-instruction relation `Rel` (`Lay`, `rel_reg`,
 `rel_mem`, `rel_jump`, `sim_ld`/`sim_sd`/`sim_jal`) had no user and was removed (git history keeps
@@ -27,19 +28,11 @@ theorem divu_bv (a b : UInt64) :
   · rw [ite_eq_left h, ite_eq_left (by rw [h]; rfl)]; rfl
   · rw [ite_eq_right h, ite_eq_right (fun h' => h (UInt64.toBitVec_inj.1 (by rw [h']; rfl)))]; rfl
 
-theorem ofInt_bv (x : Int) : (UInt64.ofInt x).toBitVec = BitVec.ofInt 64 x := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ofInt, UInt64.toNat_toBitVec]
-  unfold UInt64.ofInt; rw [UInt64.toNat_ofNat']
-  have h1 : (0 : Int) ≤ x % 2 ^ 64 := Int.emod_nonneg _ (by decide)
-  have h2 : x % 2 ^ 64 < 2 ^ 64 := Int.emod_lt_of_pos _ (by decide)
-  omega
-
 theorem sext_bits (imm : Int) (h1 : -2048 ≤ imm) (h2 : imm < 2048) :
     (BitVec.ofNat 12 (bits imm 12)).signExtend 64 = (UInt64.ofInt imm).toBitVec := by
   apply BitVec.eq_of_toInt_eq
   rw [BitVec.toInt_signExtend_of_le (by decide)]
-  rw [ofInt_bv, BitVec.toInt_ofInt, BitVec.toInt_eq_toNat_bmod, BitVec.toNat_ofNat]
+  rw [U64.ofInt_bv, BitVec.toInt_ofInt, BitVec.toInt_eq_toNat_bmod, BitVec.toNat_ofNat]
   unfold bits
   have hb : (imm % 2 ^ 12).toNat < 2 ^ 12 := by omega
   rw [Nat.mod_eq_of_lt hb]

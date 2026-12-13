@@ -2,6 +2,7 @@
 epilogue `epi`).  `defWords`: Gen's DefC output is exactly that template `.map encG` (exits patched to the epilogue
 start).  Its run theorem is `defRunO` (CapProg.lean). -/
 import Nano.Run.NdCGm
+import Nano.Base.U64
 namespace Templates
 open CallProbe C GenRef ParSpec
 
@@ -38,13 +39,13 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
   rw [patchR_get _ _ _ _ (fun e he => by
     simp only [List.mem_reverse, List.mem_map] at he
     obtain ⟨x, hx, rfl⟩ := he
-    have := hE x hx; rw [GenRef.u_toNat x (by omega)]; simp; omega)]
+    have := hE x hx; rw [U64.toU_toNat x (by omega)]; simp; omega)]
   have hiff : (∃ e ∈ (E.map Nat.toUInt64).reverse, e.toNat = j) ↔ j ∈ E := by
     simp only [List.mem_reverse, List.mem_map]
     constructor
     · rintro ⟨_, ⟨x, hx, rfl⟩, e⟩
-      have := hE x hx; rw [GenRef.u_toNat x (by omega)] at e; subst e; exact hx
-    · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, GenRef.u_toNat j (by omega)⟩
+      have := hE x hx; rw [U64.toU_toNat x (by omega)] at e; subst e; exact hx
+    · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, U64.toU_toNat j (by omega)⟩
   by_cases hj : j ∈ E
   · rw [ite_eq_left (hiff.mpr hj)]
     have := hE j hj
@@ -62,8 +63,6 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
       · rw [(hf (j - h) hjl).2 (by rw [show h + (j - h) = j by omega]; exact hj), List.getElem?_map]
       · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by simp; omega)]
 
-theorem toNat_toU (x : UInt64) : x.toNat.toUInt64 = x := by simp [Nat.toUInt64]
-
 /-- **one def's words**: DefC's output is the def template `.map encG` (body = the AST node at i + 6) -/
 theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : Nat} (hD : DefC X u T i o o' i')
     {S : SC} {e : Nd} (hS : SK S (dK X u (bpush T (bsize o)) i)) (hnl : S.nl = (tg X (i + 3)).toNat)
@@ -78,13 +77,13 @@ theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : N
   -- the prologue
   have ensp : tg X (i + 3) - tg X (i + 2) = (S.nl - S.p).toUInt64 := by
     apply UInt64.toNat.inj
-    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, GenRef.u_toNat _ (by omega)]
+    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, U64.toU_toNat _ (by omega)]
   -- the epilogue
   have eq' : ∀ w : Buf, g29 512 (tg X (i + 2)) (tg X (i + 5)) 0 (bpush (bpush w (g11 14 8 8)) (g11 15 8 0)) =
       w ++ (epi S.p (tg X (i + 5)).toNat).map encG := by
     intro w
     have := epi_exact w (tg X (i + 2)).toNat (tg X (i + 5)).toNat (by omega) q251
-    rw [toNat_toU, toNat_toU] at this
+    rw [U64.toNat_toU, U64.toNat_toU] at this
     rw [hp]; exact this
   rw [eq'] at hlen ⊢
   simp only [List.length_append, patchR_len, List.length_map] at hlen
