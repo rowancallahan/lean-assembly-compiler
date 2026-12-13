@@ -20,11 +20,11 @@ theorem ren_names_deq {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
     ∀ e ∈ renameProg o, trName e.1 ≠ NanoDen.nm "Decidable" ∧ trName e.1 ≠ NanoDen.nm "instDecidableEqBool" := by
   intro e he
   have hm : e.1 ∈ (renameProg o).map (·.1) := List.mem_map_of_mem he
-  rw [Gen.RenProg.renameProg_names] at hm
+  rw [Gen.renameProg_names] at hm
   obtain ⟨a, ha, hae⟩ := List.mem_map.1 hm
   obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 ha
   have hdot := Gen.ProgAll.nodot_of_reserved (hres e0 he0)
-  rw [← hae, Gen.ProgCkFacts.trName_renS hdot]
+  rw [← hae, Gen.trName_renS hdot]
   split
   · rename_i h0
     have := hres e0 he0
@@ -96,7 +96,7 @@ theorem emitXs_dd_ren {src : List UInt8} {o : List (String × X × X)} (h : emit
   obtain ⟨-, hres⟩ := Gen.ProgAll.emitXs_names h
   intro e he
   obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 he
-  exact ddAllB_ren (Gen.RenProg.hD_of hres) _ (Gen.DdAll.emitXs_dd h e0 he0)
+  exact ddAllB_ren (renDom_res hres) _ (Gen.DdAll.emitXs_dd h e0 he0)
 
 /-- **THE `.pd` SLICE**: for every `emitXs`-accepted program, every `.pd` record of the renamed program passes `kindB`
 at the full table, at all large fuels -/

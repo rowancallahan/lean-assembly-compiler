@@ -8,19 +8,6 @@ import Bridge.Close.AvoidShape
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 
-/-- the constants `avoidC` looks at -/
-def csE : Expr → List Name
-  | .const n _ => [n]
-  | .app f a | .lam f a _ | .forallE f a _ => csE f ++ csE a
-  | _ => []
-
-theorem avoidC_iff {L : Name → Bool} : ∀ {e : Expr}, avoidC L e = true ↔ ∀ n ∈ csE e, L n = false
-  | .const n _ => by simp [avoidC, csE]
-  | .app f a | .lam f a _ | .forallE f a _ => by
-    simp only [avoidC, Bool.and_eq_true, csE, List.mem_append, avoidC_iff (e := f), avoidC_iff (e := a)]
-    exact ⟨fun h n hn => hn.elim (h.1 n) (h.2 n), fun h => ⟨fun n hn => h n (.inl hn), fun n hn => h n (.inr hn)⟩⟩
-  | .bvar _ | .fvar _ _ | .sort _ | .letE .. | .lit _ | .proj .. => by simp [avoidC, csE]
-
 theorem append_split {α : Type} {l1 l2 A B : List α} {x : α} (h : l1 ++ l2 = A ++ x :: B) :
     (∃ P1 P2, l1 = P1 ++ x :: P2 ∧ B = P2 ++ l2) ∨ (∃ Q1, l2 = Q1 ++ x :: B) := by
   rcases List.append_eq_append_iff.mp h with ⟨a', h1, h2⟩ | ⟨c', h1, h2⟩
@@ -53,14 +40,6 @@ theorem filterMap_split {α β : Type} (f : α → Option β) : ∀ (l : List α
         simp only [List.cons_append, List.cons.injEq] at h
         obtain ⟨l1, a', l2, e, hf, hB⟩ := filterMap_split f l A x B h.2
         exact ⟨a :: l1, a', l2, by rw [e]; rfl, hf, hB⟩
-
-theorem itRK_it {t : Thm} {r : RK} (h : itRK t = some r) : ∃ s, r = .it s := by
-  unfold itRK at h
-  split at h
-  · split at h
-    · cases h; exact ⟨_, rfl⟩
-    · cases h
-  · cases h
 
 /-- an aux/cases record's avoidance from its shapes and its right side -/
 theorem avoidP_of {L : Name → Bool} {r : RK} {rhs : Expr} (hS : ShapeAv L r) (hr : r.rhs? = some rhs)
@@ -145,12 +124,6 @@ theorem within_core (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
 
 /-! ## the `.pd` closing record -/
 
-/-- name depth -/
-def ndep : Name → Nat
-  | .anonymous => 0
-  | .str p _ => ndep p + 1
-  | .num p _ => ndep p + 1
-
 /-- the program's name roots (`closeName`'s first case) -/
 def ProgRoot (d : Name) : Prop := ∃ r, nameRoot d = some r ∧ ["nanoProg", "m", "k", "kb"].contains r = true
 
@@ -223,7 +196,7 @@ theorem within_pd (sig : String → Option (List Sh × Sh)) (kf : Nat) {d : Name
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hny
     rcases hny with rfl | rfl
     · exact closeName_of hkr
-    · rw [(auxNameOf_some hk).1]; exact closeName_of (progRoot_str hkr _)
+    · rw [(auxNameOf_eq hk).1]; exact closeName_of (progRoot_str hkr _)
   · simp only [List.mem_singleton] at hy; subst hy
     simp only [RK.toG, gNames, Ent.name, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
       or_false] at hny

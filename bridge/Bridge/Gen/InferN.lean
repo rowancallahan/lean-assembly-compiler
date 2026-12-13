@@ -137,4 +137,13 @@ program heads `ph` -/
 def IH (ph : List (Name × Head)) (d : Name) (i : Nat) (Γ : List Sh) (x : X) (s : Sh) : Prop :=
   Inf (fragTab ph) fragEqs (Γ.map trS) (N d i Γ x) (trS s)
 
+/-- the sort a flat shape's type infers at -/
+def sortOf : Sh → Expr
+  | .p _ _ => .sort (.max (.succ .zero) (.succ .zero))
+  | _ => .sort AddOne.L1
+
+/-- a shape's type is closed: level instantiation and substitution leave it alone -/
+theorem substB_inst_trS (done : List Expr) (s : Sh) : substB done (inst [] [] (trS s)) = trS s := by
+  rw [inst_nil (k := 0) (GenNorm.sc_trS s), GenIte.trS_sub]
+
 end Bridge.Gen.InferN

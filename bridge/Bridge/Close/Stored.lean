@@ -70,11 +70,6 @@ theorem Q_mono {L L' : List Thm} (h : ∀ u ∈ L, u ∈ L') {t : Thm} : Q L t �
   | .inl ⟨s, h1, h2⟩ => .inl ⟨s, h1, h _ h2⟩
   | .inr h' => .inr h'
 
-theorem kname_aux (d : Name) (i : Nat) : Gen.auxName? ((kname d i).str "eq") = some (kname d i) :=
-  auxName_kname d i
-theorem kbname_aux (d : Name) (i : Nat) (b : Bool) : Gen.auxName? ((kbname d i b).str "eq") = some (kbname d i b) :=
-  auxName_kbname d i b
-
 theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
     ∀ (i : Nat) (Γ : List Sh) (e : X), ∀ t ∈ auxEqs sig k d i Γ e, Q (auxEqs sig k d i Γ e) t := by
   intro i Γ e
@@ -89,7 +84,7 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
         split at ht
         · rename_i sb hsb
           rcases List.mem_cons.mp ht with rfl | ht
-          · exact .inr (thm_aux (kname_aux d i) _ _ _)
+          · exact .inr (thm_aux (Gen.kname_aux d i) _ _ _)
           · exact Q_mono (fun u hu => List.mem_append_right _ (List.mem_cons_of_mem _ hu)) (ihb sv t ht)
         · simp at ht
       · simp at ht
@@ -103,7 +98,7 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
         split at ht
         · rename_i sb hsb
           rcases List.mem_cons.mp ht with rfl | ht
-          · exact .inr (thm_cases (kname_aux d i) _ _ _ _ _)
+          · exact .inr (thm_cases (Gen.kname_aux d i) _ _ _ _ _)
           · exact Q_mono (fun u hu => List.mem_append_right _ (List.mem_cons_of_mem _ hu)) (ihb l r t ht)
         · simp at ht
       · simp at ht
@@ -123,9 +118,9 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
                 auxEqs sig k d (i + 1 + size (.app (.app (.app (.app (.c "ite" ls) T) c) dd) tt)) Γ f)) :=
           fun u hu => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hu))
         rcases List.mem_cons.mp ht with rfl | ht
-        · exact .inr (thm_aux (kbname_aux d i true) _ _ _)
+        · exact .inr (thm_aux (Gen.kbname_aux d i true) _ _ _)
         rcases List.mem_cons.mp ht with rfl | ht
-        · exact .inr (thm_aux (kbname_aux d i false) _ _ _)
+        · exact .inr (thm_aux (Gen.kbname_aux d i false) _ _ _)
         rcases List.mem_append.mp ht with ht | ht
         · rcases List.mem_append.mp ht with ht | ht
           · exact .inl ⟨s, ht, lift _ (List.mem_append_left _ (List.mem_append_left _ (by simp [iteThms])))⟩
@@ -146,18 +141,6 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
     rw [this] at ht; simp at ht
 
 /-! ## `ite` instances at a pair shape: the `.it` group -/
-
-theorem shOfE_trS : ∀ s : Sh, shOfE (trS s) = some s
-  | .uw => rfl
-  | .nt => rfl
-  | .ls => rfl
-  | .bf => rfl
-  | .p a b => by
-    rw [Bridge.GenIte.trS_p]
-    show shOfE (.app (.app (.const (trName "Prod") [.zero, .zero]) (trS a)) (trS b)) = _
-    unfold shOfE
-    simp only [shOfE_trS a, shOfE_trS b]
-    rfl
 
 theorem itRK_lt (a b : Sh) : itRK (iteLtT (.p a b)) = some (.it (.p a b)) := by
   unfold itRK

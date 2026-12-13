@@ -33,7 +33,7 @@ theorem thmRK_pre (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name
     {t : Thm} {r : RK} (ht : t ∈ auxEqs sig kf d i Γ x) (h : thmRK t = some r) :
     ∀ n ∈ gNames r.toG, IsPre d n := by
   obtain ⟨k, hk, -, hg⟩ := thmRK_form h
-  obtain ⟨hn, -⟩ := auxNameOf_some hk
+  obtain ⟨hn, -⟩ := auxNameOf_eq hk
   have hkm : k ∈ AN (auxEqs sig kf d i Γ x) := List.mem_filterMap.mpr ⟨t, ht, hk⟩
   obtain ⟨j, -, -, hj⟩ := (auxNames_spec sig kf d i Γ x).2 k hkm
   have hp : IsPre d k := isPre_isAt hj

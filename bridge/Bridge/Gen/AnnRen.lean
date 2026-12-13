@@ -5,24 +5,8 @@ import Bridge.Gen.RenProg
 namespace Bridge.Gen.AnnRen
 open ConLeche Bridge Bridge.Real
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases
-open Bridge.Close (renX renN renDom renameProg)
+open Bridge.Close (renX renN renDom renameProg renN_res renX_c renX_shTy renN_casesOn noNC_renX renDom_res renN_head renN_pc renN_ite)
 open Bridge.Gen.Ann Bridge.Gen.RenProg
-
-theorem renN_head {D : List String} {n s : String} (h : renN D n = s) (hs : s.toList.head? ≠ some 'n') :
-    n = s := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-    exact hs this.symm
-  · exact h
-
-theorem renN_pc {D : List String} {n : String} (h : renN D n = "Prod.casesOn") : n = "Prod.casesOn" :=
-  renN_head h (by decide)
-
-theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" :=
-  renN_head h (by decide)
 
 theorem renX_pc {D : List String} (f : X) {ls : List Nat} {A B Mo v : X}
     (h : renX D f = ((((X.c "Prod.casesOn" ls).app A).app B).app Mo).app v) :
@@ -182,7 +166,7 @@ include hres
 theorem entryAnn_prog (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat} {e : String × X × X}
     (h : entryAnn (sigOf o) kf e = true) :
     entryAnn (sigOf (renameProg o)) kf (renN (renDom o) e.1, renX (renDom o) e.2.1, renX (renDom o) e.2.2) = true :=
-  entryAnn_ren (hD_of hres) (fun hm => by
+  entryAnn_ren (renDom_res hres) (fun hm => by
       obtain ⟨e, he, h1⟩ := List.mem_map.1 (List.mem_filter.1 hm).1
       exact hB e he h1) (fun n p hs => sigOf_ren hres hs) (fun n hp hs => prim_ren hres hp hs) kf e h
 

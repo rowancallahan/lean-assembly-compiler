@@ -58,7 +58,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
     obtain ⟨bx', hv', hn⟩ := emitDef_plain_noNC hD2 (hD2 _ _ e1) hP hl e3
     rw [hv] at hv'
     rw [← lamX_inj _ hv'] at hn
-    have := noNC_renX hD _ hn
+    have := noNC_renX (D := renDom o) _ hn
     rw [hbody] at this
     simp [noNC, outside] at this
   · obtain ⟨z', s', hb⟩ : ∃ z s, b = .loop z s :=
@@ -67,7 +67,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
     rw [hv] at hv'
     have hbx := lamX_inj _ hv'
     subst hbx
-    simp only [ExprSpec.apps, List.foldl, renX, renN_fix hD (n := "Nat.casesOn") (by decide), renX_shTy hD] at hbody
+    simp only [ExprSpec.apps, List.foldl, renX, renN_res hD (n := "Nat.casesOn") (by decide), renX_shTy hD] at hbody
     simp only [X.app.injEq, X.c.injEq, X.lam.injEq, X.bv.injEq, true_and] at hbody
     obtain ⟨-, -, rfl⟩ := hbody
     exact hself

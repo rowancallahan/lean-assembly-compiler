@@ -10,17 +10,9 @@ open Bridge.Real.NanoDen (nm nm2)
 
 theorem genClose_sub {kf : Nat} {o : List (String × X × X)} {x : RK} (h : x ∈ genClose kf o) :
     x ∈ o.flatMap (defRecs (sigOf o) kf) := by
-  rcases dfold_elems _ [] x h with h | h
+  rcases dd_mem _ [] x h with h | h
   · cases h
   · exact h
-
-theorem itRK_it {u : Thm} {x : RK} (h : itRK u = some x) : ∃ s, x = .it s := by
-  unfold itRK at h
-  split at h
-  · split at h
-    · cases h; exact ⟨_, rfl⟩
-    · cases h
-  · cases h
 
 /-- a top-level record of a def that is not an `.it` / `.pd` / `.lp` record is the `thmRK` record of one of the
 def's aux equations -/

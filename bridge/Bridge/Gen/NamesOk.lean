@@ -1,6 +1,7 @@
 /- Bridge.Gen.NamesOk: the def-name facts the program-only proofs use, as one predicate on the name list.
 `emitXs` names satisfy it (one-component, not reserved), and so do CLOSE-B's renamed names (`nanoProg.n`). -/
 import Bridge.Gen.DefTab
+import Bridge.Close.Rename
 
 namespace Bridge.Gen
 open ConLeche Bridge Bridge.Real ExprSpec Bridge.GenNorm
@@ -56,6 +57,23 @@ theorem renS_inj {a b : String} (h : renS a = renS b) : a = b := by
   · exact absurd (congrArg String.length h) (by simp only [String.length_append, e2]; have : "m".length = 1 := rfl; omega)
   · exact absurd (congrArg String.length h) (by simp only [String.length_append, e2]; have : "m".length = 1 := rfl; omega)
   · exact (String.append_right_inj "nanoProg.").mp h
+
+/-- on the program's own names `renN` is `renS` -/
+theorem renN_renS {o : List (String × X × X)} {n : String} (hn : n ∈ o.map (·.1)) :
+    Close.renN (Close.renDom o) n = renS n := by
+  unfold Close.renN renS Close.renDom
+  by_cases hm : n = "m"
+  · subst hm; simp
+  · have : ((o.map (·.1)).filter (· != "m")).contains n = true := by
+      simp only [List.contains_iff_mem, List.mem_filter, bne_iff_ne, ne_eq]; exact ⟨hn, hm⟩
+    rw [ite_eq_left this, ite_eq_right hm]
+
+/-- (1) the renamed program's names -/
+theorem renameProg_names (o : List (String × X × X)) :
+    (Close.renameProg o).map (·.1) = (o.map (·.1)).map renS := by
+  unfold Close.renameProg
+  simp only [List.map_map]
+  exact List.map_congr_left fun e he => renN_renS (List.mem_map_of_mem he)
 
 theorem trName_renS {a : String} (h : '.' ∉ a.toList) :
     trName (renS a) = if a = "m" then .str .anonymous a else .str (.str .anonymous "nanoProg") a := by

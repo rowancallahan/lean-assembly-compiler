@@ -4,21 +4,6 @@ import Bridge.Gen.InferN
 namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 
-theorem sc_inst {ps : List Name} {us : List Level} :
-    ∀ {k : Nat} {e : Expr}, sc k e = true → sc k (inst ps us e) = true
-  | k, .bvar j, h => by simpa [inst, Expr.instantiateLevelParams, sc] using h
-  | k, .sort u, h => by simp [inst, Expr.instantiateLevelParams, sc]
-  | k, .const c ls, h => by simp [inst, Expr.instantiateLevelParams, sc]
-  | k, .lit (.natVal n), h => by simp [inst, Expr.instantiateLevelParams, sc]
-  | k, .app f a, h => by
-    simp only [sc, Bool.and_eq_true] at h
-    have h1 := sc_inst (ps := ps) (us := us) h.1
-    have h2 := sc_inst (ps := ps) (us := us) h.2
-    simp only [inst] at h1 h2
-    simp [Expr.instantiateLevelParams, sc, inst, h1, h2]
-  | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h | _, .letE _ _ _, h | _, .proj _ _ _, h
-  | _, .lit (.strVal _), h => by simp [sc] at h
-
 theorem substB_closed {σ : List Expr} : ∀ {e : Expr}, sc 0 e = true → substB σ e = e
   | .bvar j, h => by simp [sc] at h
   | .sort _, _ | .const _ _, _ | .lit _, _ => rfl

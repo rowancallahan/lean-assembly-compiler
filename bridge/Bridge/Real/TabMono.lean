@@ -56,4 +56,50 @@ theorem conv_mono {thms : List Thm} {Γ : List Expr} {a b T : Expr} (c : Conv ta
     Conv tab' eqs thms Γ a b T := conv_mono2 h (fun _ hp => hp) c
 end
 
+/-- `tab'` extends `tab` -/
+def TabExt (tab tab' : Tab) : Prop := ∀ n h, tab n = some h → tab' n = some h
+
+section
+variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr}
+
+mutual
+theorem infer_ext (hx : TabExt tab tab') :
+    ∀ (k : Nat) (e T : Expr), infer tab eqs Γ k e = some T → infer tab' eqs Γ k e = some T
+  | 0, _, _, h => by simp [infer] at h
+  | k + 1, e, T, h => by
+    unfold infer at h ⊢
+    split at h
+    · exact h
+    · exact h
+    · exact h
+    · split at h
+      · rename_i n us as hsp
+        split at h
+        · rename_i hd htn
+          split at h
+          · rename_i hc
+            rw [hx n hd htn]; dsimp only
+            have hc' : us.length = hd.ps.length ∧ chkArgs tab' eqs Γ k hd.ps us hd.Ts as [] = true :=
+              And.intro hc.1 (chkArgs_ext hx k _ _ _ _ _ hc.2)
+            simp only [hc']; exact h
+          · cases h
+        · cases h
+      · cases h
+theorem chkArgs_ext (hx : TabExt tab tab') :
+    ∀ (k : Nat) (ps : List Name) (us : List Level) (Ts as done : List Expr),
+    chkArgs tab eqs Γ k ps us Ts as done = true → chkArgs tab' eqs Γ k ps us Ts as done = true
+  | 0, _, _, _, _, _, h => by simp [chkArgs] at h
+  | _ + 1, _, _, [], [], _, _ => by simp [chkArgs]
+  | k + 1, ps, us, T :: Ts, a :: as, done, h => by
+    simp only [chkArgs, Bool.and_eq_true] at h ⊢
+    refine ⟨?_, chkArgs_ext hx k ps us Ts as (a :: done) h.2⟩
+    have h1 := h.1
+    split at h1
+    · rename_i Ta hTa
+      rw [infer_ext hx k a Ta hTa]; exact h1
+    · cases h1
+  | _ + 1, _, _, [], _ :: _, _, h | _ + 1, _, _, _ :: _, [], _, h => by simp [chkArgs] at h
+end
+end
+
 end Bridge.Real.TabMono

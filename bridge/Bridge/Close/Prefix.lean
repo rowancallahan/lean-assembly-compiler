@@ -5,6 +5,7 @@
 infers the same type at `tabF` and at `tabOff tabF L` (`infer_ag`). Hence a record checked at the FULL table
 (where the generic typing lemmas `inferN` live) is checked at its prefix table as soon as it mentions no name
 of its own suffix (`auxStepB_off`, `csB_off`): the one structural invariant is DEPS-FIRST ORDER. -/
+import Bridge.Close.Common
 import Bridge.Close.Lists
 import Bridge.Close.Gen
 
@@ -316,12 +317,6 @@ theorem df_append {α : Type} {reads keys : α → List Name} :
 
 /-! ## the read-set of a record -/
 
-/-- the constants of a term (those `avoidC` looks at) -/
-def cnsts : Expr → List Name
-  | .const n _ => [n]
-  | .app f a | .lam f a _ | .forallE f a _ => cnsts f ++ cnsts a
-  | _ => []
-
 theorem avoidC_of_cnsts {L : Name → Bool} : ∀ {e : Expr}, (∀ n ∈ cnsts e, L n = false) → avoidC L e = true
   | .const n _, h => by simp [avoidC, h n (by simp [cnsts])]
   | .app f a, h | .lam f a _, h | .forallE f a _, h => by
@@ -379,12 +374,6 @@ theorem RK.av_of_reads {sig : String → Option (List Sh × Sh)} {kf : Nat} {L :
   | .lp .., _ => trivial
 
 /-! ## `dedupRK` keeps deps-first order -/
-
-/-- the fold step of `dedupRK` (a record whose group is already present is dropped) -/
-def ddStep (acc : List RK) (x : RK) : List RK :=
-  if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]
-
-theorem dedupRK_eq (xs : List RK) : dedupRK xs = xs.foldl ddStep [] := rfl
 
 
 

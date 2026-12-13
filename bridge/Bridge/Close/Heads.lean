@@ -1,5 +1,6 @@
 /- Bridge.Close.Heads (PROGCK-ALT-A): `progHeadsF kf o ⊆ recNames (groupsOf kf o)` and `m ∈ recNames`, from `progOkB`
 alone (the dedup keeps a record EQUAL to every generated one). Replaces those two `ProgCk` conjuncts. -/
+import Bridge.Close.Common
 import Bridge.Close.Gen
 
 namespace Bridge.Close
@@ -8,34 +9,19 @@ open Bridge.Real.NanoDen (nm nm2)
 
 /-! ## dedup by record equality keeps an equal record -/
 
-abbrev dstep (acc : List RK) (x : RK) : List RK :=
-  if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]
-
-theorem dfold_sub : ∀ (xs acc : List RK), ∀ y ∈ acc, y ∈ xs.foldl dstep acc
+theorem dfold_sub : ∀ (xs acc : List RK), ∀ y ∈ acc, y ∈ xs.foldl ddStep acc
   | [], _, _, h => h
   | x :: xs, acc, y, h => by
     simp only [List.foldl_cons]
     apply dfold_sub xs
-    unfold dstep; split
+    unfold ddStep; split
     · exact h
     · exact List.mem_append_left _ h
-
-theorem dfold_eq : ∀ (xs acc : List RK), ∀ x ∈ xs, ∃ y ∈ xs.foldl dstep acc, y.toG = x.toG
-  | [], _, _, h => by simp at h
-  | z :: xs, acc, x, h => by
-    simp only [List.foldl_cons]
-    rcases List.mem_cons.mp h with rfl | h
-    · unfold dstep; split
-      · rename_i ha
-        obtain ⟨y, hy, e⟩ := List.any_eq_true.mp ha
-        exact ⟨y, dfold_sub xs _ y hy, of_decide_eq_true e⟩
-      · exact ⟨_, dfold_sub xs _ _ (List.mem_append_right _ List.mem_cons_self), rfl⟩
-    · exact dfold_eq xs _ x h
 
 /-- every generated record's entries are in `groupsOf` -/
 theorem gen_mem {kf : Nat} {o : List (String × X × X)} {x : RK} (hx : x ∈ o.flatMap (defRecs (sigOf o) kf)) :
     ∃ g ∈ groupsOf kf o, g = x.toG := by
-  obtain ⟨y, hy, e⟩ := dfold_eq _ [] x hx
+  obtain ⟨y, hy, e⟩ := dd_cover _ [] x hx
   exact ⟨y.toG, List.mem_map.mpr ⟨y, hy, rfl⟩, e⟩
 
 theorem gen_names {kf : Nat} {o : List (String × X × X)} {x : RK} (hx : x ∈ o.flatMap (defRecs (sigOf o) kf)) :

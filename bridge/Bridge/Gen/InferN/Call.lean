@@ -10,10 +10,7 @@ namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 
-theorem inst_trS (s : Sh) : inst [] [] (trS s) = trS s := inst_nil (k := 0) (GenIte.sc_trS s)
-
-theorem substB_inst_trS (done : List Expr) (s : Sh) : substB done (inst [] [] (trS s)) = trS s := by
-  rw [inst_trS, GenIte.trS_sub]
+theorem inst_trS (s : Sh) : inst [] [] (trS s) = trS s := inst_nil (k := 0) (GenNorm.sc_trS s)
 
 /-- the arguments, each paired with its position (as `spArgs` lists them) -/
 theorem chk_closed {ph d Γ} : ∀ (qs : List (X × Nat)) (ps : List Sh) (done : List Expr),

@@ -54,44 +54,17 @@ theorem AvoidP.or {L1 L2 : Name → Bool} : ∀ {x : RK}, AvoidP L1 x → AvoidP
 
 /-! ## `dedupRK` keeps first occurrences -/
 
-/-- the fold step of `dedupRK` -/
-def ddStepE (acc : List RK) (x : RK) : List RK :=
-  if acc.any (fun y => decide (y.toG = x.toG)) then acc else acc ++ [x]
-
-theorem dedupRK_foldl (F : List RK) : dedupRK F = F.foldl ddStepE [] := rfl
-
-theorem dd_prefix : ∀ (F acc : List RK), acc <+: F.foldl ddStepE acc
-  | [], _ => List.prefix_refl _
-  | f :: F, acc => by
-    simp only [List.foldl_cons]
-    refine List.IsPrefix.trans ?_ (dd_prefix F _)
-    unfold ddStepE; split
-    · exact List.prefix_refl _
-    · exact List.prefix_append _ _
-
-theorem dd_mem : ∀ (F acc : List RK), ∀ y ∈ F.foldl ddStepE acc, y ∈ acc ∨ y ∈ F
-  | [], _, y, h => .inl h
-  | f :: F, acc, y, h => by
-    simp only [List.foldl_cons] at h
-    rcases dd_mem F _ y h with h | h
-    · unfold ddStepE at h; split at h
-      · exact .inl h
-      · rcases List.mem_append.mp h with h | h
-        · exact .inl h
-        · simp only [List.mem_singleton] at h; exact .inr (h ▸ List.mem_cons_self)
-    · exact .inr (List.mem_cons_of_mem _ h)
-
 theorem dd_split : ∀ (F acc P : List RK) (x : RK) (ys : List RK), acc.length ≤ P.length →
-    F.foldl ddStepE acc = P ++ x :: ys → ∃ A B, F = A ++ x :: B ∧ ∀ y ∈ A, ∃ z ∈ P, z.toG = y.toG
+    F.foldl ddStep acc = P ++ x :: ys → ∃ A B, F = A ++ x :: B ∧ ∀ y ∈ A, ∃ z ∈ P, z.toG = y.toG
   | [], acc, P, x, ys, hl, h => by
     simp only [List.foldl_nil] at h
     have := congrArg List.length h
     simp at this; omega
   | f :: F, acc, P, x, ys, hl, h => by
     simp only [List.foldl_cons] at h
-    have hpre := dd_prefix F (ddStepE acc f)
+    have hpre := dd_prefix F (ddStep acc f)
     rw [h] at hpre
-    unfold ddStepE at h hpre
+    unfold ddStep at h hpre
     split at h
     · rename_i hd
       obtain ⟨A, B, e, hA⟩ := dd_split F acc P x ys hl h
@@ -141,14 +114,14 @@ theorem avoidP_dedup {F : List RK} (hnd : (recNames ((dedupRK F).map RK.toG)).No
     ∀ x ys, x :: ys <:+ dedupRK F → AvoidP (fun n => (recNames ((x :: ys).map RK.toG)).contains n) x := by
   intro x ys hs
   obtain ⟨P, hP⟩ := hs
-  obtain ⟨A, B, e, hA⟩ := dd_split F [] P x ys (Nat.zero_le _) (by rw [← dedupRK_foldl, ← hP])
+  obtain ⟨A, B, e, hA⟩ := dd_split F [] P x ys (Nat.zero_le _) (by rw [← dedupRK_eq, ← hP])
   refine AvoidP.mono (fun n hn => ?_) (hF A x B e)
   have hn' := mem_recNames_map.mp (List.contains_iff_mem.mp hn)
   obtain ⟨y, hy, hny⟩ := hn'
   simp only [offA, Bool.and_eq_true, Bool.not_eq_true', List.contains_iff_mem]
   refine ⟨mem_recNames_map.mpr ⟨y, ?_, hny⟩, ?_⟩
   · have hy' : y ∈ dedupRK F := hP ▸ List.mem_append_right _ hy
-    rw [dedupRK_foldl] at hy'
+    rw [dedupRK_eq] at hy'
     exact (dd_mem F [] y hy').resolve_left (by simp)
   · cases hc : (recNames (A.map RK.toG)).contains n
     · rfl

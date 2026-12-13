@@ -7,65 +7,6 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real
 
 namespace LpSdd
 
-theorem renX_lift (D : List String) : ∀ (x : X) (d k : Nat), renX D (X.lift d k x) = X.lift d k (renX D x)
-  | .bv i, d, k => by simp [renX, X.lift]
-  | .nat n, d, k => by simp [renX, X.lift]
-  | .c n ls, d, k => by simp [renX, X.lift]
-  | .app f a, d, k => by simp [renX, X.lift, renX_lift D f, renX_lift D a]
-  | .lam t b, d, k => by simp [renX, X.lift, renX_lift D t, renX_lift D b]
-  | .pi t b, d, k => by simp [renX, X.lift, renX_lift D t, renX_lift D b]
-  | .lt nd t v b, d, k => by simp [renX, X.lift, renX_lift D t, renX_lift D v, renX_lift D b]
-
-theorem renX_inst (D : List String) (v : X) : ∀ (x : X) (k : Nat), renX D (X.inst v k x) = X.inst (renX D v) k (renX D x)
-  | .bv i, k => by
-    simp only [X.inst, renX]
-    split <;> simp [renX, renX_lift]
-  | .nat n, k => by simp [renX, X.inst]
-  | .c n ls, k => by simp [renX, X.inst]
-  | .app f a, k => by simp [renX, X.inst, renX_inst D v f, renX_inst D v a]
-  | .lam t b, k => by simp [renX, X.inst, renX_inst D v t, renX_inst D v b]
-  | .pi t b, k => by simp [renX, X.inst, renX_inst D v t, renX_inst D v b]
-  | .lt nd t w b, k => by simp [renX, X.inst, renX_inst D v t, renX_inst D v w, renX_inst D v b]
-
-theorem renX_uses (D : List String) : ∀ (x : X) (k : Nat), (renX D x).uses k = x.uses k
-  | .bv i, k => by simp [renX]
-  | .nat n, k => by simp [renX, X.uses]
-  | .c n ls, k => by simp [renX, X.uses]
-  | .app f a, k => by simp [renX, X.uses, renX_uses D f, renX_uses D a]
-  | .lam t b, k => by simp [renX, X.uses, renX_uses D t, renX_uses D b]
-  | .pi t b, k => by simp [renX, X.uses, renX_uses D t, renX_uses D b]
-  | .lt nd t v b, k => by simp [renX, X.uses, renX_uses D t, renX_uses D v, renX_uses D b]
-
-theorem renX_dropHead (D : List String) : ∀ x : X, renX D x.dropHead = (renX D x).dropHead
-  | .bv i => by simp [renX, X.dropHead]
-  | .nat n => by simp [renX, X.dropHead]
-  | .c n ls => by simp [renX, X.dropHead]
-  | .app f a => by simp [renX, X.dropHead]
-  | .lam t b => by simp [renX, X.dropHead]
-  | .pi t b => by simp [renX, X.dropHead]
-  | .lt nd t v b => by
-    simp only [renX, X.dropHead, renX_uses]
-    split
-    · simp [renX]
-    · rw [renX_inst]; simp [renX, renX_dropHead D b]
-
-theorem sub_ddAllB {y x : X} (h : NokC.Sub y x) : ddAllB x = true → ddAllB y = true := by
-  induction h with
-  | refl => exact id
-  | appL _ ih => exact fun hx => ih (Bridge.Gen.DdAll.ddAllB_app hx).1
-  | appR _ ih => exact fun hx => ih (Bridge.Gen.DdAll.ddAllB_app hx).2
-  | ltV _ ih => exact fun hx => ih (Bridge.Gen.DdAll.ddAllB_lt hx).1
-  | ltB _ ih => exact fun hx => ih (Bridge.Gen.DdAll.ddAllB_lt hx).2
-  | lamB _ ih => exact fun hx => ih (Bridge.Gen.DdAll.ddAllB_lam hx)
-
-/-- `ddAllB` gives `DdAll` -/
-theorem ddAll_of {x : X} (h : ddAllB x = true) : NokC.DdAll x := by
-  intro ls T c dd t f hs
-  have := Bridge.Gen.DdAll.ddAllB_ite (sub_ddAllB hs h)
-  rcases Bridge.Gen.DdAll.ddShape_of this with ⟨ls, T, I, a, b, dn, h1, h2, h3⟩ | ⟨ls, Bo, q, tt, h1, h2⟩
-  · exact Or.inl ⟨ls, T, I, a, b, dn, h1, h2, h3⟩
-  · exact Or.inr ⟨ls, Bo, q, tt, h1, h2⟩
-
 theorem sub_renX (D : List String) {y x' : X} (h : NokC.Sub y x') : ∀ x, x' = renX D x → ∃ y', NokC.Sub y' x ∧ y = renX D y' := by
   induction h with
   | refl => exact fun x hx => ⟨x, .refl _, hx⟩
@@ -104,28 +45,6 @@ theorem sub_renX (D : List String) {y x' : X} (h : NokC.Sub y x') : ∀ x, x' = 
     injection hx with h1 h2
     obtain ⟨y', hy', e⟩ := ih b h2
     exact ⟨y', .lamB hy', e⟩
-
-theorem renX_eq_app {D : List String} {x a b : X} (h : renX D x = .app a b) :
-    ∃ a' b', x = .app a' b' ∧ renX D a' = a ∧ renX D b' = b := by
-  cases x <;> simp only [renX] at h <;> try (cases h; done)
-  rename_i f g
-  injection h with h1 h2
-  exact ⟨f, g, rfl, h1, h2⟩
-
-theorem renX_eq_c {D : List String} {x : X} {n : String} {ls : List Nat} (h : renX D x = .c n ls) :
-    ∃ n', x = .c n' ls ∧ renN D n' = n := by
-  cases x <;> simp only [renX] at h <;> try (cases h; done)
-  rename_i n' ls'
-  injection h with h1 h2
-  exact ⟨n', by rw [h2], h1⟩
-
-theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg String.toList h
-    simp at this
-  · exact h
 
 theorem ddAll_ren {D : List String} (hD : ∀ n, reserved n = true → renN D n = n) {x : X} (h : NokC.DdAll x) :
     NokC.DdAll (renX D x) := by
@@ -188,7 +107,7 @@ theorem lpCtx_dd {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
       obtain ⟨e', he', rfl⟩ := List.mem_map.mp (List.mem_filter.mp (List.contains_iff_mem.mp hcn)).1
       have := hres e' he'
       rw [hm'] at this; cases this
-  have h1 : NokC.DdAll (renX (renDom o) v) := LpSdd.ddAll_ren hD (LpSdd.ddAll_of (hdd _ hm))
+  have h1 : NokC.DdAll (renX (renDom o) v) := LpSdd.ddAll_ren hD (NokC.ddAll_of (hdd _ hm))
   have hb := hc.body
   rw [hev] at hb
   have h2 : NokC.DdAll (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T0 s]) :=

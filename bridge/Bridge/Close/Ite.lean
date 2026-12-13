@@ -421,7 +421,7 @@ theorem iteThm_true {t : Thm} (ht : t ∈ iteThms s) : ∀ φ ρ, Inhab M φ ρ 
   obtain ⟨SV, U, dS0, dU, hSU0⟩ := sound hP hnat htab heqs (Γ := []) (φ := φ) (ρ := ρ)
     (fun _ _ h => by simp at h) hSty
   cases dU
-  have hS : ∀ ρ', Denotes M.cval env φ ρ' (trS s) SV := fun ρ' => closed_move (GenIte.sc_trS s) dS0
+  have hS : ∀ ρ', Denotes M.cval env φ ρ' (trS s) SV := fun ρ' => closed_move (GenNorm.sc_trS s) dS0
   have hSU : SV ∈ˢ univ 1 := by simpa [Level.eval, L1] using hSU0
   have hN : ∀ ρ', Denotes M.cval env φ ρ' natC (M.cval natName φ) := fun ρ' => Tiny.nat_den M hnat φ ρ'
   have hc4 : ∀ T ∈ [natC, natC, trS s, trS s], ∃ A, ∀ ρ', Denotes M.cval env φ ρ' T A := by

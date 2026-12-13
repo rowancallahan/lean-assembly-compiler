@@ -15,7 +15,7 @@ theorem trS_full (ph : List (Name × Head)) (s : Sh) (K : Nat) (hK : 3 * pc s + 
   refine Bridge.Gen.InferN.tyOk_tab_local (tab := closeTab []) ?_ (fun n hn => closeTab_good ph (goodN_trS s n hn))
   have h := shT_ok s
   simp only [Engine.tyOk, infer_trS s K hK]
-  cases s <;> first | exact h | (simp only [shT] at h ⊢; exact h)
+  cases s <;> first | exact h | (simp only [Gen.InferN.sortOf] at h ⊢; exact h)
 
 theorem inhS_full (ph : List (Name × Head)) (s : Sh) (K : Nat) (hK : nI s ≤ K) :
     Engine.tyOk (closeTab ph) Gen.fragEqs [] K (inhS s) (trS s) = true :=
@@ -61,7 +61,7 @@ theorem csB_tab (ph : List (Name × Head)) {K : Nat} {name : Name} {Γ : List Sh
   refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
   · exact closeTab_pre ph (by decide +kernel)
   · exact closeTab_pre ph (by decide +kernel)
-  · exact str_ne name "eq"
+  · exact str_ne_self name "eq"
   · exact hne.1
   · exact hne.2.1
   · exact hne.2.2.1
@@ -86,8 +86,8 @@ theorem csB_tab (ph : List (Name × Head)) {K : Nat} {name : Name} {Γ : List Sh
   · exact s5
   · exact s6
   · intro q hq
-    exact ⟨fragEqs_noC_aux name (by simp [auxish, hn]) q hq,
-      fragEqs_noC_aux (name.str "eq") (by simp [auxish, auxNameOf?, hn]) q hq⟩
+    exact ⟨fragEqs_noC_aux name (by simp [auxLike, hn]) q hq,
+      fragEqs_noC_aux (name.str "eq") (by simp [auxLike, auxNameOf?, hn]) q hq⟩
 
 /-- a fuel for the telescopes, result shapes and inhabitants of `L` -/
 def needI (T : Expr) : Nat := match shOfE T with | some s => nI s + 4 | none => 0

@@ -47,15 +47,15 @@ theorem inf_def {ph : List (Name × Head)} {Γ : List Sh} {k : Name} {res : Sh}
     (hk : fragTab ph k = some ⟨[], (Γ.map trS).reverse, trS res⟩) :
     Inf (fragTab ph) fragEqs (Γ.map trS) (Engine.apps (.const k []) (bvarsE Γ.length)) (trS res) :=
   inf_apps hk rfl (by simpa using chk_envAll (tab := fragTab ph) (eqs := fragEqs) (Γ := Γ) (Ts := []) (as := []) (fun _ => chk_nil) [])
-    (closed_trS _ _)
+    (substB_inst_trS _ _)
 
 theorem inf_subst_N {ph : List (Name × Head)} {Γ' : List Sh} {Γ σ : List Expr} {e : Expr} {s : Sh}
     (hph : ∀ p ∈ ph, headSc p.2 = true) (h : Inf (fragTab ph) fragEqs (Γ'.map trS) e (trS s))
     (hσ : ∀ i T, (Γ'.map trS)[i]? = some T → Inf (fragTab ph) fragEqs Γ (σ.getD i (.bvar 0)) T) :
     Inf (fragTab ph) fragEqs Γ (substB σ e) (trS s) := by
   have := inf_substB (fragTab_sc hph) fragEqs_sc
-    (by intro T hT; obtain ⟨s', _, rfl⟩ := List.mem_map.1 hT; exact GenIte.sc_trS s') hσ h
-  rwa [substB_closed (GenIte.sc_trS s)] at this
+    (by intro T hT; obtain ⟨s', _, rfl⟩ := List.mem_map.1 hT; exact GenNorm.sc_trS s') hσ h
+  rwa [substB_closed (GenNorm.sc_trS s)] at this
 
 theorem thm_assemble {ph : List (Name × Head)} {Ts : List Sh} {res : Sh} {name : Name} {lhs rhs : Expr}
     (hfl : flatSh res = true) (hl : sc Ts.length lhs = true) (hr : sc Ts.length rhs = true)
@@ -64,8 +64,8 @@ theorem thm_assemble {ph : List (Name × Head)} {Ts : List Sh} {res : Sh} {name 
     ThmE ph ⟨name, Ts.map trS, AddOne.L1, trS res, lhs, rhs⟩ := by
   obtain ⟨T, hT, hT'⟩ := inf_trS (ph := ph) (Γ := Ts.reverse.map trS) res hfl
   refine thmOk_of (tab := fragTab ph) (eqs := fragEqs) ?_ ?_ (by simpa using hl) (by simpa using hr) ?_ ?_ ?_
-  · simp only [List.all_map]; exact List.all_eq_true.2 fun s _ => GenIte.sc_trS s
-  · exact GenIte.sc_trS res
+  · simp only [List.all_map]; exact List.all_eq_true.2 fun s _ => GenNorm.sc_trS s
+  · exact GenNorm.sc_trS res
   · simpa [List.map_reverse] using tyE_of hT hT'
   · simpa [List.map_reverse] using tyE_exact hL
   · simpa [List.map_reverse] using tyE_exact hR
@@ -97,8 +97,8 @@ theorem inf_lhs_zero {ph : List (Name × Head)} {k : Name} {rest : List Sh} {res
     (hk : fragTab ph k = some ⟨[], (Sh.nt :: rest).map trS, trS res⟩) :
     Inf (fragTab ph) fragEqs (rest.reverse.map trS)
       (Engine.apps (.const k []) (.lit (.natVal 0) :: bvarsE rest.length)) (trS res) := by
-  refine inf_apps hk rfl ?_ (closed_trS _ _)
-  refine chk_consB inf_lit (by rw [closed_trS]; decide) ?_
+  refine inf_apps hk rfl ?_ (substB_inst_trS _ _)
+  refine chk_consB inf_lit (by rw [substB_inst_trS]; decide) ?_
   simpa using chk_envAll (tab := fragTab ph) (eqs := fragEqs) (Γ := rest.reverse) (Ts := []) (as := [])
     (fun _ => chk_nil) [.lit (.natVal 0)]
 
@@ -164,10 +164,10 @@ theorem inf_lhs_succ {ph : List (Name × Head)} {k : Name} {rest : List Sh} {res
     (hk : fragTab ph k = some ⟨[], (Sh.nt :: rest).map trS, trS res⟩) :
     Inf (fragTab ph) fragEqs ((Sh.nt :: rest).reverse.map trS)
       (Engine.apps (.const k []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length)) (trS res) := by
-  refine inf_apps hk rfl ?_ (closed_trS _ _)
+  refine inf_apps hk rfl ?_ (substB_inst_trS _ _)
   have hl : ((Sh.nt :: rest).reverse.map trS)[rest.length]? = some Tiny.natC := by
     simp [natC_eq]
-  refine chk_consB (inf_succ_bvar hl) (by rw [closed_trS]; decide) ?_
+  refine chk_consB (inf_succ_bvar hl) (by rw [substB_inst_trS]; decide) ?_
   have e : ((Sh.nt :: rest).reverse).take rest.length = rest.reverse := by
     simp
   have := chk_env (tab := fragTab ph) (eqs := fragEqs) (Γ := (Sh.nt :: rest).reverse) (Ts := []) (as := [])

@@ -131,41 +131,6 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real
 
 section annren
 
-private theorem renX_eq_app {D : List String} {x p q : X} (h : renX D x = .app p q) :
-    ∃ p' q', x = .app p' q' ∧ renX D p' = p ∧ renX D q' = q := by
-  cases x <;> simp only [renX, reduceCtorEq, X.app.injEq] at h
-  · rename_i f a; exact ⟨f, a, rfl, h.1, h.2⟩
-
-private theorem renX_eq_lam {D : List String} {x p q : X} (h : renX D x = .lam p q) :
-    ∃ p' q', x = .lam p' q' ∧ renX D p' = p ∧ renX D q' = q := by
-  cases x <;> simp only [renX, reduceCtorEq, X.lam.injEq] at h
-  · rename_i f a; exact ⟨f, a, rfl, h.1, h.2⟩
-
-private theorem renX_eq_bv {D : List String} {x : X} {i : Nat} (h : renX D x = .bv i) : x = .bv i := by
-  cases x <;> simp only [renX, reduceCtorEq] at h
-  · exact h
-
-private theorem renX_eq_c {D : List String} {x : X} {n : String} {ls : List Nat} (h : renX D x = .c n ls) :
-    ∃ n', x = .c n' ls ∧ renN D n' = n := by
-  cases x <;> simp only [renX, reduceCtorEq, X.c.injEq] at h
-  · rename_i m l; obtain ⟨h1, rfl⟩ := h; exact ⟨m, rfl, h1⟩
-
-
-private theorem renN_prod {D : List String} {n : String} (h : renN D n = "Prod.casesOn") : n = "Prod.casesOn" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
-
-private theorem renN_ite {D : List String} {n : String} (h : renN D n = "ite") : n = "ite" := by
-  unfold renN at h
-  split at h
-  · exfalso
-    have := congrArg (fun t : String => t.toList.head?) h
-    simp at this
-  · exact h
 
 theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserved e.1 = false)
     (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") (k : Nat) (n : Nat) :
@@ -184,7 +149,7 @@ theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
   | lam _ _ => simp [Gen.Ann.annOk, renX]
   | pi _ _ => simp [Gen.Ann.annOk, renX]
   | lt nd t v b =>
-    have hD := Gen.RenProg.hD_of hres
+    have hD := renDom_res hres
     simp only [Gen.Ann.annOk] at h
     split at h
     · rename_i sv hv
@@ -194,10 +159,10 @@ theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
       rw [Gen.RenProg.xsh_prog hres hB k Γ v sv hv]
       simp only [Bool.and_eq_true, decide_eq_true_eq]
       refine ⟨⟨?_, IH v Γ (by subst hn; simp; omega) h2⟩, IH b _ (by subst hn; simp; omega) h3⟩
-      rw [h1, Gen.RenProg.renX_shTy hD]
+      rw [h1, renX_shTy hD]
     · cases h
   | app f a =>
-    have hD := Gen.RenProg.hD_of hres
+    have hD := renDom_res hres
     by_cases hp : ∃ ls A B Mo v T1 T2 body, f = .app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v ∧
         a = .lam T1 (.lam T2 body)
     · obtain ⟨ls, A, B, Mo, v, T1, T2, body, rfl, rfl⟩ := hp
@@ -206,7 +171,7 @@ theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
           (.lam T1 (.lam T2 body))) = .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) (renX (renDom o) A))
             (renX (renDom o) B)) (renX (renDom o) Mo)) (renX (renDom o) v))
             (.lam (renX (renDom o) T1) (.lam (renX (renDom o) T2) (renX (renDom o) body))) := by
-        simp [renX, Gen.RenProg.renN_res hD (n := "Prod.casesOn") (by decide)]
+        simp [renX, renN_res hD (n := "Prod.casesOn") (by decide)]
       rw [e, Gen.Ann.annOk.eq_7]
       split at h
       · rename_i l r hv
@@ -218,11 +183,11 @@ theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
           rw [Gen.RenProg.xsh_prog hres hB k _ body _ hb]
           simp only [Bool.and_eq_true, decide_eq_true_eq]
           refine ⟨⟨⟨c1, ?_, ?_, ?_, ?_, ?_⟩, IH v Γ (by subst hn; simp; omega) h2⟩, IH body _ (by subst hn; simp; omega) h3⟩
-          · rw [c2, Gen.RenProg.renX_shTy hD]
-          · rw [c3, Gen.RenProg.renX_shTy hD]
-          · rw [c4, Gen.RenProg.renX_shTy hD]
-          · rw [c5, Gen.RenProg.renX_shTy hD]
-          · rw [c6]; simp only [renX, Gen.RenProg.renX_shTy hD]
+          · rw [c2, renX_shTy hD]
+          · rw [c3, renX_shTy hD]
+          · rw [c4, renX_shTy hD]
+          · rw [c5, renX_shTy hD]
+          · rw [c6]; simp only [renX, renX_shTy hD]
         · cases h
       · cases h
     by_cases hi : ∃ ls T c dd t, f = .app (.app (.app (.app (.c "ite" ls) T) c) dd) t
@@ -231,7 +196,7 @@ theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
       have e : renX (renDom o) (.app (.app (.app (.app (.app (.c "ite" ls) T) c) dd) t) a) =
           .app (.app (.app (.app (.app (.c "ite" ls) (renX (renDom o) T)) (renX (renDom o) c))
             (renX (renDom o) dd)) (renX (renDom o) t)) (renX (renDom o) a) := by
-        simp [renX, Gen.RenProg.renN_res hD (n := "ite") (by decide)]
+        simp [renX, renN_res hD (n := "ite") (by decide)]
       rw [e, Gen.Ann.annOk.eq_8]
       simp only [Bool.and_eq_true] at h ⊢
       exact ⟨⟨IH c Γ (by subst hn; simp; omega) h.1.1, IH t Γ (by subst hn; simp; omega) h.1.2⟩, IH a Γ (by subst hn; simp; omega) h.2⟩
@@ -249,7 +214,7 @@ theorem annOk_ren_aux {o : List (String × X × X)} (hres : ∀ e ∈ o, reserve
         obtain ⟨n', hf5, hn'⟩ := renX_eq_c h4p
         obtain ⟨t1, b1, ha1, h5p, h5q⟩ := renX_eq_lam h2
         obtain ⟨t2, b2, hb1, h6p, h6q⟩ := renX_eq_lam h5q
-        have := renN_prod hn'
+        have := renN_pc hn'
         subst this hf5
         exact hp ⟨ls, q4, q3, q2, q1, t1, t2, b2, by rw [hf1, hf2, hf3, hf4], by rw [ha1, hb1]⟩
       · intro ls T c dd t h1
@@ -289,7 +254,7 @@ theorem lpCtx_ann {o : List (String × X × X)} (h : ∃ src, emitXs src = .ok o
   simp only at hsig hbody
   obtain ⟨ps0, res0, b0, hty0, -, -⟩ := Gen.ShapeB.emitXs_form hsrc e0 he0
   have hs0 : sigTy e0.2.1 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0
-  have hs1 := Gen.RenProg.sigTy_ren (Gen.RenProg.hD_of hres) _ _ hs0
+  have hs1 := Gen.RenProg.sigTy_ren (renDom_res hres) _ _ hs0
   rw [hsig] at hs1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs1)
   rw [strip_renX] at hbody
@@ -306,7 +271,7 @@ theorem lpCtx_ann {o : List (String × X × X)} (h : ∃ src, emitXs src = .ok o
     obtain ⟨t1, s1, rfl, h5p, h5q⟩ := renX_eq_lam h1q
     have := renX_eq_bv h3q
     subst this
-    have := Gen.RenProg.renN_casesOn hn'
+    have := renN_casesOn hn'
     subst this
     obtain ⟨hz, hs⟩ := hk kf hkf e0 he0 ps res _ hs0 hst _ _ _ _ _ _ rfl
     exact ⟨h2q ▸ annOk_ren hres hB kf q2 _ hz, h5q ▸ annOk_ren hres hB kf s1 _ hs⟩

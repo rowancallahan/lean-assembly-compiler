@@ -15,9 +15,9 @@ theorem aux_scs {Δ : List Sh} {name : Name} {S : Sh} {rhs : Expr} (hsc : sc Δ.
     (auxThm name Δ S rhs).Ts.all (sc 0) = true ∧ sc 0 (auxThm name Δ S rhs).S = true ∧
     sc (auxThm name Δ S rhs).Ts.length (auxThm name Δ S rhs).lhs = true ∧
     sc (auxThm name Δ S rhs).Ts.length (auxThm name Δ S rhs).rhs = true := by
-  refine ⟨?_, GenIte.sc_trS S, ?_, ?_⟩
+  refine ⟨?_, GenNorm.sc_trS S, ?_, ?_⟩
   · simp only [auxThm, List.all_eq_true, List.mem_reverse, List.mem_map]
-    rintro x ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+    rintro x ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
   · simp only [auxThm, List.length_reverse, List.length_map]
     rw [sc_apps_iff]
     exact ⟨rfl, fun a ha => sc_bvarsE _ a ha⟩
@@ -37,7 +37,7 @@ theorem thm_aux {name : Name} {Δ : List Sh} {S : Sh} {rhs : Expr} (hS : flatSh 
     rw [List.reverse_reverse]
     refine tyE_exact (inf_apps hk rfl ?_ ?_)
     · simpa using chk_envAll (tab := fragTab ph) (eqs := fragEqs) (Γ := Δ) (Ts := []) (as := []) (fun done => chk_nil) []
-    · rw [inst_nil (GenIte.sc_trS S), substB_sc0 _ (GenIte.sc_trS S)]
+    · rw [inst_nil (GenNorm.sc_trS S), substB_sc0 _ (GenNorm.sc_trS S)]
   · show TyE _ _ ((Δ.map trS).reverse).reverse rhs (trS S)
     rw [List.reverse_reverse]
     exact tyE_exact hr
@@ -55,17 +55,17 @@ theorem cases_scs {Γ : List Sh} {name : Name} {l r S : Sh} {rhs : Expr} (hsc : 
     (casesThm name Γ l r S rhs).Ts.all (sc 0) = true ∧ sc 0 (casesThm name Γ l r S rhs).S = true ∧
     sc (casesThm name Γ l r S rhs).Ts.length (casesThm name Γ l r S rhs).lhs = true ∧
     sc (casesThm name Γ l r S rhs).Ts.length (casesThm name Γ l r S rhs).rhs = true := by
-  refine ⟨?_, GenIte.sc_trS S, ?_, ?_⟩
+  refine ⟨?_, GenNorm.sc_trS S, ?_, ?_⟩
   · simp only [casesThm, List.all_eq_true, List.mem_reverse, List.mem_map]
-    rintro x ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+    rintro x ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
   · simp only [casesThm, List.length_reverse, List.length_map, List.length_cons]
     rw [sc_apps_iff]
     refine ⟨rfl, fun a ha => ?_⟩
     rcases List.mem_append.1 ha with ha | ha
     · exact sc_bvarsE2 _ a ha
     · simp only [List.mem_singleton] at ha; subst ha
-      have h1 := GenIte.sc_trS l
-      have h2 := GenIte.sc_trS r
+      have h1 := GenNorm.sc_trS l
+      have h2 := GenNorm.sc_trS r
       simp only [pmkC, sc_apps_iff, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
       refine ⟨rfl, Engine.sc_mono (Nat.zero_le _) h1, Engine.sc_mono (Nat.zero_le _) h2, ?_, ?_⟩ <;> simp [sc]
   · simpa [casesThm] using hsc
@@ -84,7 +84,7 @@ theorem chk_env2 {a b : Expr} {Γ : List Sh} {Ts as : List Expr}
       rw [List.take_add_one, hg]; simp only [List.map_append, List.reverse_append, Option.toList_some, List.map_cons, List.map_nil]; rfl
     rw [e]
     simp only [bvarsE2, List.cons_append]
-    exact chk_consB (Ta := trS Γ[m]) (inf_bvar (by simp [hg])) (by rw [closed_trS]; simp) (chk_env2 hr m (by omega) _)
+    exact chk_consB (Ta := trS Γ[m]) (inf_bvar (by simp [hg])) (by rw [substB_inst_trS]; simp) (chk_env2 hr m (by omega) _)
 end
 
 set_option maxRecDepth 100000 in
@@ -123,10 +123,10 @@ theorem thm_cases {name : Name} {Γ : List Sh} {l r S : Sh} {rhs : Expr} (hl : f
     refine tyE_exact (inf_apps hk rfl ?_ ?_)
     · have := chk_env2 (tab := fragTab ph) (eqs := fragEqs) (a := trS r) (b := trS l) (Γ := Γ)
         (Ts := [trS (.p l r)]) (as := [pmkC l r (.bvar 1) (.bvar 0)])
-        (fun done => chk_consB (inf_pmk hl hr) (by rw [inst_nil (GenIte.sc_trS _), substB_sc0 _ (GenIte.sc_trS _)]; simp) chk_nil)
+        (fun done => chk_consB (inf_pmk hl hr) (by rw [inst_nil (GenNorm.sc_trS _), substB_sc0 _ (GenNorm.sc_trS _)]; simp) chk_nil)
         Γ.length (Nat.le_refl _) []
       simpa using this
-    · rw [inst_nil (GenIte.sc_trS S), substB_sc0 _ (GenIte.sc_trS S)]
+    · rw [inst_nil (GenNorm.sc_trS S), substB_sc0 _ (GenNorm.sc_trS S)]
   · show TyE _ _ (((r :: l :: Γ).map trS).reverse).reverse rhs (trS S)
     rw [List.reverse_reverse]
     exact tyE_exact hrhs
@@ -334,7 +334,7 @@ theorem aux_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : X
         simp only [ExprSpec.apps, List.foldl_cons, List.foldl_nil, auxEqs, hv', hb', List.mem_append, List.mem_cons] at htm'
         rcases htm' with h | rfl | h
         · exact rec _ Γ v _ hΓ hv hncv (ht.sub fun t' h' => by simp [ExprSpec.apps, auxEqs, h']) t h
-        · refine thm_cases hfl.1 hfl.2 hfs (ht _ hmem _ _ (auxHead_casesThm (auxName_kname _ _) _ _ _ _ _)) ?_ ?_
+        · refine thm_cases hfl.1 hfl.2 hfs (ht _ hmem _ _ (auxHead_casesThm (kname_aux _ _) _ _ _ _ _)) ?_ ?_
           · simpa using sc_N sig ⟨hres.2, hres.1⟩ k d _ (r :: l :: Γ) body s hx hncb
           · exact inferN hdef hres k d _ (r :: l :: Γ) body s hk hx hncb
               (ht.sub fun t' h' => by simp [ExprSpec.apps, auxEqs, hv', hb', h'])
@@ -440,10 +440,10 @@ theorem aux_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : X
           ht.sub fun t'' h' => by simp [ExprSpec.apps, auxEqs, ha', h']
         rcases htm' with h | rfl | rfl | (h | h) | h
         · exact aux_iteCond hΓ rec hic _ (ht.sub fun t'' h' => by simp [ExprSpec.apps, auxEqs, h']) hncc t' h
-        · exact thm_aux hfl (ht _ hmT _ _ (auxHead_auxThm (auxName_kbname _ _ _) _ _ _))
+        · exact thm_aux hfl (ht _ hmT _ _ (auxHead_auxThm (kbname_aux _ _ _) _ _ _))
             (by simpa using sc_N sig ⟨hres.2, hres.1⟩ k d _ Γ t s ha hnct)
             (inferN hdef hres k d _ Γ t s hk ha hnct htt)
-        · exact thm_aux hfl (ht _ hmF _ _ (auxHead_auxThm (auxName_kbname _ _ _) _ _ _))
+        · exact thm_aux hfl (ht _ hmF _ _ (auxHead_auxThm (kbname_aux _ _ _) _ _ _))
             (by simpa using sc_N sig ⟨hres.2, hres.1⟩ k d _ Γ f s hb hncf)
             (inferN hdef hres k d _ Γ f s hk hb hncf htf)
         · exact iteThms_ok hfl t' h
@@ -486,7 +486,7 @@ theorem auxOk {sig : String → Option (List Sh × Sh)} {ph : List (Name × Head
         rcases htm' with h1 | rfl | h1
         · exact auxOk d hdef hres hsig k (by omega) _ Γ v sv hΓ hv hncv
             (ht.sub fun t'' h'' => by simp [auxEqs, h'']) t' h1
-        · exact thm_aux hfs (ht _ hmem _ _ (auxHead_auxThm (auxName_kname _ _) _ _ _))
+        · exact thm_aux hfs (ht _ hmem _ _ (auxHead_auxThm (kname_aux _ _) _ _ _))
             (by simpa using sc_N sig ⟨hres.2, hres.1⟩ k d _ (sv :: Γ) b s h hncb)
             (inferN hdef hres k d _ (sv :: Γ) b s (by omega) h hncb htb)
         · exact auxOk d hdef hres hsig k (by omega) _ (sv :: Γ) b s hΓ' h hncb htb t' h1

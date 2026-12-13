@@ -73,11 +73,6 @@ def pc : Sh → Nat
   | .p a b => pc a + pc b + 1
   | _ => 0
 
-/-- the type `infer` gives `trS s` -/
-def shT : Sh → Expr
-  | .p _ _ => .sort (.max (.succ .zero) (.succ .zero))
-  | _ => .sort L1
-
 theorem consts_trS : ∀ s : Sh, ∀ n ∈ consts (trS s),
     n ∈ [nm "Prod", nm "UInt64", nm "Nat", nm "List", nm "UInt8", nm "Buf"]
   | .uw, n, h => by
@@ -108,8 +103,8 @@ theorem goodN_trS (s : Sh) : ∀ n ∈ consts (trS s), goodN n = true := by
   exact List.all_eq_true.mp h6 n (consts_trS s n hn)
 
 theorem shT_ok (s : Sh) :
-    ((shT s == Expr.sort (.succ .zero)) || Gen.fragEqs.contains (shT s, Expr.sort (.succ .zero))) = true := by
-  cases s <;> first | decide +kernel | (simp only [shT]; decide +kernel)
+    ((Gen.InferN.sortOf s == Expr.sort (.succ .zero)) || Gen.fragEqs.contains (Gen.InferN.sortOf s, Expr.sort (.succ .zero))) = true := by
+  cases s <;> first | decide +kernel | (simp only [Gen.InferN.sortOf]; decide +kernel)
 
 set_option linter.deprecated false in
 theorem infer_prod {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B TA TB : Expr} {i : Nat}
@@ -135,18 +130,18 @@ theorem infer_prod {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B
   exact (ite_eq_left hcond).trans rfl
 
 theorem infer_trS : ∀ (s : Sh) (K : Nat), 3 * pc s + 4 ≤ K →
-    infer (closeTab []) Gen.fragEqs [] K (trS s) = some (shT s)
+    infer (closeTab []) Gen.fragEqs [] K (trS s) = some (Gen.InferN.sortOf s)
   | .uw, K, hK => by
-    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .uw) = some (shT .uw) := by decide +kernel
+    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .uw) = some (Gen.InferN.sortOf .uw) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
   | .nt, K, hK => by
-    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .nt) = some (shT .nt) := by decide +kernel
+    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .nt) = some (Gen.InferN.sortOf .nt) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
   | .ls, K, hK => by
-    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .ls) = some (shT .ls) := by decide +kernel
+    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .ls) = some (Gen.InferN.sortOf .ls) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
   | .bf, K, hK => by
-    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .bf) = some (shT .bf) := by decide +kernel
+    have : infer (closeTab []) Gen.fragEqs [] 4 (trS .bf) = some (Gen.InferN.sortOf .bf) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
   | .p a b, K, hK => by
     simp only [pc] at hK
@@ -167,7 +162,7 @@ theorem trS_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames
   refine tyOk_tab ph L hL ?_ (goodN_trS s)
   have h := shT_ok s
   simp only [Engine.tyOk, infer_trS s K hK]
-  cases s <;> first | exact h | (simp only [shT] at h ⊢; exact h)
+  cases s <;> first | exact h | (simp only [Gen.InferN.sortOf] at h ⊢; exact h)
 
 /-- **`itB` at the program's tables**, for every shape, from fuel `max 19 (3 * pc s + 4)` on -/
 theorem itB_tab (ph : List (Name × Head)) (L : List (List Ent)) (hL : (recNames L).all closeName = true)

@@ -8,19 +8,6 @@ import Bridge.Close.AvoidShape
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 
-/-- the constants `avoidC` looks at -/
-def csK : Expr → List Name
-  | .const n _ => [n]
-  | .app f a | .lam f a _ | .forallE f a _ => csK f ++ csK a
-  | _ => []
-
-theorem avoidC_iffK {L : Name → Bool} : ∀ {e : Expr}, avoidC L e = true ↔ ∀ n ∈ csK e, L n = false
-  | .const n _ => by simp [avoidC, csK]
-  | .app f a | .lam f a _ | .forallE f a _ => by
-    simp only [avoidC, Bool.and_eq_true, csK, List.mem_append, avoidC_iffK (e := f), avoidC_iffK (e := a)]
-    exact ⟨fun h n hn => hn.elim (h.1 n) (h.2 n), fun h => ⟨fun n hn => h n (.inl hn), fun n hn => h n (.inr hn)⟩⟩
-  | .bvar _ | .fvar _ _ | .sort _ | .letE .. | .lit _ | .proj .. => by simp [avoidC, csK]
-
 theorem filterMap_suffix {α β : Type} (f : α → Option β) : ∀ (l : List α) (x : β) (ys : List β),
     x :: ys <:+ l.filterMap f → ∃ l1 a l2, l = l1 ++ a :: l2 ∧ f a = some x ∧ ys = l2.filterMap f
   | [], x, ys, h => by simp at h
@@ -87,7 +74,7 @@ theorem sAux_avoidK (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
       rw [eA] at hp
       exact (List.pairwise_append.mp hp).2.2 t' (List.mem_reverse.mpr ht') t List.mem_cons_self hn' hhn
   have hrhs : avoidC (fun n => (recNames ((x :: ys).map RK.toG)).contains n) t.rhs = true := by
-    refine avoidC_iffK.mpr fun n hn => ?_
+    refine avoidC_iff.mpr fun n hn => ?_
     cases hc : (recNames ((x :: ys).map RK.toG)).contains n
     · rfl
     · exfalso
@@ -95,7 +82,7 @@ theorem sAux_avoidK (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Na
       have key : ∀ t' ∈ t :: R2, ∀ r, thmRK t' = some r → n ∈ gNames r.toG → False := by
         intro t' ht' r hr' hn'
         obtain ⟨k', hk', -, hg'⟩ := thmRK_form hr'
-        have := avoidC_iffK.mp (hav t' ht' (by rw [hk']; simp)) n hn
+        have := avoidC_iff.mp (hav t' ht' (by rw [hk']; simp)) n hn
         rw [hg'] at hn'
         simp only [recL, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq, hk', Option.some.injEq] at this
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hn'

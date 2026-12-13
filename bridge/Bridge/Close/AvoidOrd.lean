@@ -72,9 +72,6 @@ end
 
 /-! ## an aux record avoids the normal forms at later positions -/
 
-/-- a name of aux shape (an aux def or its equation) -/
-def auxLike (n : Name) : Bool := isAuxName n || (auxNameOf? n).isSome
-
 theorem toString_ne_eq (p : Nat) : toString p ≠ "eq" := fun h => by
   have h2 := congrArg String.toList h
   have hm : 'e' ∈ Nat.toDigits 10 p := by
@@ -87,15 +84,6 @@ theorem fixS_auxLike : fixS.all (fun s => !auxLike (trName s)) = true := by deci
 /-- the names of an aux equation's record pair: its aux def and the equation -/
 def recL (t : Thm) (n : Name) : Bool := n == t.n || some n == auxNameOf? t.n
 
-theorem auxNameOf_some {n a : Name} (h : auxNameOf? n = some a) : n = a.str "eq" ∧ isAuxName a = true := by
-  unfold auxNameOf? at h
-  split at h
-  · rename_i m
-    split at h
-    · cases h; exact ⟨rfl, by assumption⟩
-    · cases h
-  · cases h
-
 theorem isAt_auxName {d : Name} {j : Nat} {a : Name} (h : IsAt d j a) : isAuxName a = true := by
   rcases h with rfl | rfl | rfl <;> simp [isAuxName, kname, kbname]
 
@@ -104,7 +92,7 @@ form at `q` of a term with no aux-shaped constants -/
 theorem rec_avoid {d : Name} {t' : Thm} {a : Name} (ha : auxNameOf? t'.n = some a) {j q : Nat} (hj : IsAt d j a)
     (hjq : j < q) {Γ : List Sh} {y : X} (hy : avoidX auxLike y = true) :
     avoidC (recL t') (N d q Γ y) = true := by
-  obtain ⟨hn, -⟩ := auxNameOf_some ha
+  obtain ⟨hn, -⟩ := auxNameOf_eq ha
   have hL : ∀ n, recL t' n = true → n = a ∨ n = a.str "eq" := fun n h => by
     simp only [recL, Bool.or_eq_true, beq_iff_eq, ha, Option.some.injEq] at h
     rcases h with h | h

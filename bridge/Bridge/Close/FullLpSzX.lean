@@ -69,7 +69,7 @@ theorem lpCtx_hauxZ {o : List (String × X × X)} {kf : Nat} {e : String × X ×
       List.mem_flatMap.2 ⟨_, hmem, hrD⟩
     obtain ⟨z', hz', hzg⟩ := dd_cover _ [] r hrF
     refine ⟨z'.toG, ?_, ?_⟩
-    · exact List.mem_map.2 ⟨z', by rw [← dedupRK_foldl] at hz'; exact hz', rfl⟩
+    · exact List.mem_map.2 ⟨z', by rw [← dedupRK_eq] at hz'; exact hz', rfl⟩
     · rw [hzg]; exact hpm
 
 end Bridge.Close

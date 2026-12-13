@@ -32,7 +32,7 @@ theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
       List.not_mem_nil, or_false, Ent.name] at hm'
     rcases hm' with h0 | h0 | h0 | h0
     · exact .inl h0
-    · rw [lp_flat_names] at h0; exact .inr (.inl (List.mem_flatMap.mp h0))
+    · rw [flat_names] at h0; exact .inr (.inl (List.mem_flatMap.mp h0))
     · exact .inr (.inr (.inl h0))
     · exact .inr (.inr (.inr h0))
   have hmc : closeName n = true := by
@@ -43,16 +43,16 @@ theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
     · rw [h0]; exact closeName_of (progRoot_str hD _)
   rcases hn with hu | hf | ⟨j, hj1, hj2, hj⟩
   · obtain ⟨c, hcy, rfl⟩ := List.mem_map.mp hu
-    have a1 := avoidX_consts hzA c (by rw [← xcs_eq]; exact hcy)
-    have a2 := avoidX_consts hzL c (by rw [← xcs_eq]; exact hcy)
+    have a1 := avoidX_xcs hzA c (by rw [← xcs_eq]; exact hcy)
+    have a2 := avoidX_xcs hzL c (by rw [← xcs_eq]; exact hcy)
     simp only [lpL, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq] at a2
     rcases hgn with h0 | ⟨y, hy, hny⟩ | h0 | h0
     · exact a2.1.1 h0
     · obtain ⟨t, ht, k, hk, hk'⟩ := lp_thm_names _ _ (List.mem_flatMap.mpr ⟨y, by simpa [lpSAux] using hy, hny⟩)
       have : auxLike (trName c) = true := by
         rcases hk' with h0 | h0
-        · rw [h0]; simp [auxLike, (auxNameOf_some hk).2]
-        · rw [h0]; simp [auxLike, auxNameOf?, (auxNameOf_some hk).2]
+        · rw [h0]; simp [auxLike, (auxNameOf_eq hk).2]
+        · rw [h0]; simp [auxLike, auxNameOf?, (auxNameOf_eq hk).2]
       rw [a1] at this; cases this
     · exact a2.1.2 h0
     · exact a2.2 h0
@@ -71,7 +71,7 @@ theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
         simp only [loopZPos, loopSPos, size] at hjz hj1'
         omega
       · injection h0 with _ h0'; exact toString_ne_eq j h0'
-    · injection h0 with h0'; exact strNe _ _ h0'
-    · injection h0 with h0'; exact strNe _ _ h0'
+    · injection h0 with h0'; exact str_ne_self _ _ h0'
+    · injection h0 with h0'; exact str_ne_self _ _ h0'
 
 end Bridge.Close

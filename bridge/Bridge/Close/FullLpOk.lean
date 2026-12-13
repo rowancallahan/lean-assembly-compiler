@@ -83,8 +83,8 @@ theorem lpOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
     | lp nS rest res z s iz isu sAux hint =>
       have hF : RK.lp nS rest res z s iz isu sAux hint ∈ (renameProg o).flatMap (defRecs (sigOf (renameProg o)) kf) := by
         have : RK.lp nS rest res z s iz isu sAux hint ∈
-            ((renameProg o).flatMap (defRecs (sigOf (renameProg o)) kf)).foldl ddStepE [] := by
-          rw [← dedupRK_foldl]; exact hx
+            ((renameProg o).flatMap (defRecs (sigOf (renameProg o)) kf)).foldl ddStep [] := by
+          rw [← dedupRK_eq]; exact hx
         exact (dd_mem _ [] _ this).resolve_left (by simp)
       obtain ⟨e, he, hxe⟩ := List.mem_flatMap.mp hF
       obtain ⟨ps, res', ls, Mo, fi, T0, hs, hb, hsh, heq⟩ := lp_of_defRecs hxe

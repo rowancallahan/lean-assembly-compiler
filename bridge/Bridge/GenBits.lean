@@ -529,7 +529,6 @@ theorem conv_mod64 (x y : Nat) :
   .trans (.inst (t := brMod64) (as := [litC x, litC y]) memB (.cons .lit (.cons .lit .nil)))
     (u64Cong tyb (.trans (congN tyb tyb (m64L x) (m64L y)) (modL _ _)))
 
-theorem trName_u64b : trName "UInt64" = nm "UInt64" := by decide +kernel
 theorem trName_and_f : trName "HAnd.hAnd" = nm2 "HAnd" "hAnd" := by decide +kernel
 theorem trName_and_i : trName "instHAndOfAndOp" = nm "instHAndOfAndOp" := by decide +kernel
 theorem trName_and_j : trName "instAndOpUInt64" = nm "instAndOpUInt64" := by decide +kernel
@@ -609,7 +608,7 @@ theorem bin_OP {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y 
         rw [N_spine (by decide) _ _ rfl, hsp]
         simp only [List.map_cons, List.map_nil]
         rw [N_spine (n := IA) (by decide) _ _ rfl]
-        simp [spArgs, N, U, trName_OP_f, trName_OP_i, trName_OP_j, trName_u64b, trLevel, substB, Engine.apps, NanoDen.u64C]
+        simp [spArgs, N, U, trName_OP_f, trName_OP_i, trName_OP_j, GenCases.trName_u64, trLevel, substB, Engine.apps, NanoDen.u64C]
       rw [hN]
       exact den_apps_last2 (e1 := u64ofC (litC x.toNat)) (e2 := u64ofC (litC y.toNat))
         (L := [u64C, u64C, u64C, Engine.apps (.const (nm IA) [.zero]) [u64C, .const (nm IB) []]])

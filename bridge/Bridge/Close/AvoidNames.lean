@@ -7,16 +7,13 @@ import Bridge.Gen.NamesOk
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
 
-/-- a renamed def name's shape -/
-def PShape (N : Name) : Prop := N = .str .anonymous "m" ∨ ∃ a, N = .str (.str .anonymous "nanoProg") a
-
-theorem pshape_root {N : Name} (h : PShape N) : ProgRoot N := by
+theorem pshape_root {N : Name} (h : DefNm N) : ProgRoot N := by
   rcases h with rfl | ⟨a, rfl⟩
   · exact ⟨"m", rfl, by decide⟩
   · exact ⟨"nanoProg", rfl, by decide⟩
 
-theorem pshape_incomp {A B : Name} (hA : PShape A) (hB : PShape B) (hne : A ≠ B) : Incomp A B := by
-  have key : ∀ {A B : Name}, PShape A → PShape B → A ≠ B → ¬ IsPre A B := by
+theorem pshape_incomp {A B : Name} (hA : DefNm A) (hB : DefNm B) (hne : A ≠ B) : Incomp A B := by
+  have key : ∀ {A B : Name}, DefNm A → DefNm B → A ≠ B → ¬ IsPre A B := by
     intro A B hA hB hne h
     rcases hB with rfl | ⟨b, rfl⟩
     · rcases h with h | h
@@ -29,16 +26,7 @@ theorem pshape_incomp {A B : Name} (hA : PShape A) (hB : PShape B) (hne : A ≠ 
         · simp only [IsPre] at h; rcases hA with rfl | ⟨a, rfl⟩ <;> cases h
   exact ⟨key hA hB hne, key hB hA (Ne.symm hne)⟩
 
-theorem renN_renS {o : List (String × X × X)} {n : String} (hn : n ∈ o.map (·.1)) :
-    renN (renDom o) n = renS n := by
-  unfold renN renS renDom
-  by_cases hm : n = "m"
-  · subst hm; simp
-  · have : (List.filter (fun x => x != "m") (List.map (fun x => x.1) o)).contains n = true := by
-      simp only [List.contains_iff_mem, List.mem_filter, bne_iff_ne, ne_eq]; exact ⟨hn, hm⟩
-    rw [ite_eq_left this, ite_eq_right hm]
-
-theorem pshape_ren {s : String} (h : '.' ∉ s.toList) : PShape (trName (renS s)) := by
+theorem pshape_ren {s : String} (h : '.' ∉ s.toList) : DefNm (trName (renS s)) := by
   rw [trName_renS h]; split
   · rename_i e; subst e; exact .inl rfl
   · exact .inr ⟨s, rfl⟩
@@ -48,16 +36,16 @@ theorem hD_ren {o : List (String × X × X)} (hdot : ∀ e ∈ o, '.' ∉ e.1.to
     ∀ e ∈ renameProg o, ProgRoot (trName e.1) := by
   intro e he
   obtain ⟨e0, he0, rfl⟩ := List.mem_map.mp he
-  rw [renN_renS (List.mem_map_of_mem he0)]
+  rw [Gen.renN_renS (List.mem_map_of_mem he0)]
   exact pshape_root (pshape_ren (hdot e0 he0))
 
 /-- **`hI` (with the def itself) for the renamed program** -/
 theorem hInc_ren {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) (hdot : ∀ e ∈ o, '.' ∉ e.1.toList) :
     ∀ o1 e o2, renameProg o = o1 ++ e :: o2 → ∀ e1 ∈ o1 ++ [e], ∀ e' ∈ o2, Incomp (trName e1.1) (trName e'.1) := by
   intro o1 e o2 ho e1 he1 e' he'
-  have hsh : ∀ x ∈ renameProg o, PShape (trName x.1) ∧ ∃ x0 ∈ o, x.1 = renS x0.1 := fun x hx => by
+  have hsh : ∀ x ∈ renameProg o, DefNm (trName x.1) ∧ ∃ x0 ∈ o, x.1 = renS x0.1 := fun x hx => by
     obtain ⟨x0, hx0, rfl⟩ := List.mem_map.mp hx
-    rw [renN_renS (List.mem_map_of_mem hx0)]
+    rw [Gen.renN_renS (List.mem_map_of_mem hx0)]
     exact ⟨pshape_ren (hdot x0 hx0), x0, hx0, rfl⟩
   have hm1 : e1 ∈ renameProg o := by
     rw [ho]; rcases List.mem_append.mp he1 with h | h
@@ -71,7 +59,7 @@ theorem hInc_ren {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) (hdo
   have hnd' : ((renameProg o).map (·.1)).Nodup := by
     have : (renameProg o).map (·.1) = (o.map (·.1)).map renS := by
       simp only [renameProg, List.map_map]
-      exact List.map_congr_left fun x hx => renN_renS (List.mem_map_of_mem hx)
+      exact List.map_congr_left fun x hx => Gen.renN_renS (List.mem_map_of_mem hx)
     rw [this]; exact List.pairwise_map.2 (hnd.imp fun hne e => hne (renS_inj e))
   rw [ho, List.map_append, List.map_cons] at hnd'
   have hne : e1.1 ≠ e'.1 := by
@@ -96,7 +84,7 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.Gen
 open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames)
 
-theorem pshape_auxLike {N : Name} (h : PShape N) : auxLike N = false := by
+theorem pshape_auxLike {N : Name} (h : DefNm N) : auxLike N = false := by
   rcases h with rfl | ⟨a, rfl⟩
   · decide
   · simp only [auxLike, isAuxName, Bool.or_eq_false_iff]
@@ -105,7 +93,7 @@ theorem pshape_auxLike {N : Name} (h : PShape N) : auxLike N = false := by
     · rename_i n e; simp only [Name.str.injEq] at e; obtain ⟨rfl, -⟩ := e; simp [isAuxName]
     · rfl
 
-theorem pshape_ne_eq {A B : Name} (hA : PShape A) (hB : PShape B) : A ≠ B.str "eq" := by
+theorem pshape_ne_eq {A B : Name} (hA : DefNm A) (hB : DefNm B) : A ≠ B.str "eq" := by
   rcases hA with rfl | ⟨a, rfl⟩ <;> rcases hB with rfl | ⟨b, rfl⟩ <;> simp
 
 /-- a body constant of the renamed program: a fragment constant (unchanged), or the renamed name of an earlier def
@@ -114,7 +102,7 @@ theorem body_const {o : List (String × X × X)}
     (hcalls : ∀ j n ty v, o[j]? = some (n, ty, v) → ∀ m ∈ callNames v, Earlier o j m ∨ m = n)
     (hfragD : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∉ renDom o)
     {j : Nat} {n : String} {ty v : X} (h0 : o[j]? = some (n, ty, v)) {k : Nat} {b : X}
-    (hb : strip k (renX (renDom o) v) = some b) {c : String} (hc : c ∈ xcsA b) :
+    (hb : strip k (renX (renDom o) v) = some b) {c : String} (hc : c ∈ xcs b) :
     (∃ m ∈ consts v, fragC m = true ∧ c = m) ∨ (∃ j' < j, ∃ e1, o[j']? = some e1 ∧ c = renS e1.1) ∨
       (n ∈ callNames v ∧ c = renS n) := by
   rw [strip_renX] at hb
@@ -131,8 +119,8 @@ theorem body_const {o : List (String × X × X)}
       | some e1 =>
         simp only [h1, Option.map_some, Option.some.injEq] at hj
         refine .inr (.inl ⟨j', hj', e1, h1, ?_⟩)
-        rw [← hj, renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h1))]
-    · exact .inr (.inr ⟨hcn, renN_renS (List.mem_map_of_mem hmem)⟩)
+        rw [← hj, Gen.renN_renS (List.mem_map_of_mem (List.mem_of_getElem? h1))]
+    · exact .inr (.inr ⟨hcn, Gen.renN_renS (List.mem_map_of_mem hmem)⟩)
   · refine .inl ⟨m, hmv, hf, ?_⟩
     exact renN_of_not (by
       cases e : (renDom o).contains m
@@ -163,12 +151,12 @@ theorem hbody_ren {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup) (hd
   obtain ⟨⟨n, ty, v⟩, hmem, rfl⟩ := List.mem_map.mp he
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
   simp only at hs hb ⊢
-  rw [renN_renS (List.mem_map_of_mem hmem)]
+  rw [Gen.renN_renS (List.mem_map_of_mem hmem)]
   have hdn := hdot _ hmem
-  have hD : PShape (trName (renS n)) := pshape_ren hdn
+  have hD : DefNm (trName (renS n)) := pshape_ren hdn
   have hdC : closeName (trName (renS n)) = true := closeName_of (pshape_root hD)
   have hdE : closeName ((trName (renS n)).str "eq") = true := closeName_of (progRoot_str (pshape_root hD) _)
-  have cases := fun c (hc : c ∈ xcsA b) => body_const hcalls (fun e he m hm hf => (hfrag e he m hm hf).2.2) hj hb hc
+  have cases := fun c (hc : c ∈ xcs b) => body_const hcalls (fun e he m hm hf => (hfrag e he m hm hf).2.2) hj hb hc
   have hpos : ∀ j' < j, ∀ e1 : String × X × X, o[j']? = some e1 → e1.1 ≠ n := by
     intro j' hj' e1 h1 e'
     have hlt : j' < (o.map (·.1)).length := by simpa using (List.getElem?_eq_some_iff.mp h1).1

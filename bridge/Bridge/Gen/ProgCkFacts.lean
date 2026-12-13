@@ -12,66 +12,24 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine Bridge.Gen
 open Bridge.Real.NanoDen (nm)
 open Bridge.GenNorm
 
-/-- `tab'` extends `tab` -/
-def Ext (tab tab' : Tab) : Prop := ∀ n h, tab n = some h → tab' n = some h
-
 section
 variable {tab tab' : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr}
 
-mutual
-theorem infer_ext (hx : Ext tab tab') :
-    ∀ (k : Nat) (e T : Expr), infer tab eqs Γ k e = some T → infer tab' eqs Γ k e = some T
-  | 0, _, _, h => by simp [infer] at h
-  | k + 1, e, T, h => by
-    unfold infer at h ⊢
-    split at h
-    · exact h
-    · exact h
-    · exact h
-    · split at h
-      · rename_i n us as hsp
-        split at h
-        · rename_i hd htn
-          split at h
-          · rename_i hc
-            rw [hx n hd htn]; dsimp only
-            have hc' : us.length = hd.ps.length ∧ chkArgs tab' eqs Γ k hd.ps us hd.Ts as [] = true :=
-              And.intro hc.1 (chkArgs_ext hx k _ _ _ _ _ hc.2)
-            simp only [hc']; exact h
-          · cases h
-        · cases h
-      · cases h
-theorem chkArgs_ext (hx : Ext tab tab') :
-    ∀ (k : Nat) (ps : List Name) (us : List Level) (Ts as done : List Expr),
-    chkArgs tab eqs Γ k ps us Ts as done = true → chkArgs tab' eqs Γ k ps us Ts as done = true
-  | 0, _, _, _, _, _, h => by simp [chkArgs] at h
-  | _ + 1, _, _, [], [], _, _ => by simp [chkArgs]
-  | k + 1, ps, us, T :: Ts, a :: as, done, h => by
-    simp only [chkArgs, Bool.and_eq_true] at h ⊢
-    refine ⟨?_, chkArgs_ext hx k ps us Ts as (a :: done) h.2⟩
-    have h1 := h.1
-    split at h1
-    · rename_i Ta hTa
-      rw [infer_ext hx k a Ta hTa]; exact h1
-    · cases h1
-  | _ + 1, _, _, [], _ :: _, _, h | _ + 1, _, _, _ :: _, [], _, h => by simp [chkArgs] at h
-end
-
-theorem tyOk_ext (hx : Ext tab tab') {k : Nat} {e S : Expr} (h : tyOk tab eqs Γ k e S = true) :
+theorem tyOk_ext (hx : TabMono.TabExt tab tab') {k : Nat} {e S : Expr} (h : tyOk tab eqs Γ k e S = true) :
     tyOk tab' eqs Γ k e S = true := by
   unfold tyOk at h ⊢
   split at h
-  · rename_i T hT; rw [infer_ext hx k _ _ hT]; exact h
+  · rename_i T hT; rw [TabMono.infer_ext hx k _ _ hT]; exact h
   · cases h
 end
 
-theorem thmOk_ext {tab tab' : Tab} {eqs : List (Expr × Expr)} (hx : Ext tab tab') {t : Thm} {k : Nat}
+theorem thmOk_ext {tab tab' : Tab} {eqs : List (Expr × Expr)} (hx : TabMono.TabExt tab tab') {t : Thm} {k : Nat}
     (h : t.ok tab eqs k = true) : t.ok tab' eqs k = true := by
   simp only [Thm.ok, Bool.and_eq_true] at h ⊢
   obtain ⟨⟨⟨⟨⟨⟨a, b⟩, c⟩, d⟩, e⟩, f⟩, g⟩ := h
   exact ⟨⟨⟨⟨⟨⟨a, b⟩, c⟩, d⟩, tyOk_ext hx e⟩, tyOk_ext hx f⟩, tyOk_ext hx g⟩
 
-theorem kbOkB_ext {tab tab' : Tab} (hx : Ext tab tab') {thms : List Thm} (h : kbOkB tab thms = true) :
+theorem kbOkB_ext {tab tab' : Tab} (hx : TabMono.TabExt tab tab') {thms : List Thm} (h : kbOkB tab thms = true) :
     kbOkB tab' thms = true := by
   unfold kbOkB at h ⊢
   refine List.all_eq_true.2 fun t ht => ?_
@@ -88,28 +46,6 @@ theorem kbOkB_ext {tab tab' : Tab} (hx : Ext tab tab') {thms : List Thm} (h : kb
 /-- the names `closeTab` adds before the program heads -/
 def deqNames : List Name := Close.deqHeads.map (·.1)
 
-theorem lookup_append_none {l₁ l₂ : List (Name × Head)} {n : Name} (h : l₁.lookup n = none) :
-    (l₁ ++ l₂).lookup n = l₂.lookup n := by
-  induction l₁ with
-  | nil => rfl
-  | cons p l ih =>
-    obtain ⟨a, b⟩ := p
-    simp only [List.lookup] at h ⊢
-    split at h
-    · cases h
-    · rename_i hne; simp only [List.cons_append, List.lookup, hne]; exact ih h
-
-theorem lookup_append_some {l₁ l₂ : List (Name × Head)} {n : Name} {h : Head} (hs : l₁.lookup n = some h) :
-    (l₁ ++ l₂).lookup n = some h := by
-  induction l₁ with
-  | nil => cases hs
-  | cons p l ih =>
-    obtain ⟨a, b⟩ := p
-    simp only [List.lookup] at hs ⊢
-    split at hs
-    · rename_i he; simp only [List.cons_append, List.lookup, he]; exact hs
-    · rename_i hne; simp only [List.cons_append, List.lookup, hne]; exact ih hs
-
 theorem lookup_none_of {l : List (Name × Head)} {n : Name} (h : n ∉ l.map (·.1)) : l.lookup n = none := by
   induction l with
   | nil => rfl
@@ -121,18 +57,18 @@ theorem lookup_none_of {l : List (Name × Head)} {n : Name} (h : n ∉ l.map (·
 
 /-- **`closeTab` extends `fragTab`** when no head of `ph` is a `deqHeads` name -/
 theorem closeTab_ext {ph : List (Name × Head)} (hph : ∀ p ∈ ph, p.1 ∉ deqNames) :
-    Ext (fragTab ph) (Close.closeTab ph) := by
+    TabMono.TabExt (fragTab ph) (Close.closeTab ph) := by
   intro n h hs
   unfold fragTab fragTabL at hs
   unfold Close.closeTab Close.closeTabL
   rw [List.append_assoc]
   cases hp : fragPre.lookup n with
   | some h' =>
-    rw [lookup_append_some hp] at hs
-    rw [lookup_append_some hp, hs]
+    rw [Gen.lookup_append_some _ hp] at hs
+    rw [Gen.lookup_append_some _ hp, hs]
   | none =>
-    rw [lookup_append_none hp] at hs
-    rw [lookup_append_none hp]
+    rw [GenNorm.lookup_append_none hp] at hs
+    rw [GenNorm.lookup_append_none hp]
     have hn : n ∉ deqNames := by
       obtain ⟨p, hp', hpn⟩ : ∃ p ∈ ph, p.1 = n := by
         clear hp
@@ -146,7 +82,7 @@ theorem closeTab_ext {ph : List (Name × Head)} (hph : ∀ p ∈ ph, p.1 ∉ deq
           · obtain ⟨p, hp, e⟩ := ih (fun p hp => hph p (List.mem_cons_of_mem _ hp)) hs
             exact ⟨p, List.mem_cons_of_mem _ hp, e⟩
       subst hpn; exact hph p hp'
-    rw [lookup_append_none (lookup_none_of hn)]; exact hs
+    rw [GenNorm.lookup_append_none (lookup_none_of hn)]; exact hs
 
 /-- **ProgCk0's `kbOkB` and `fragThms` conjuncts from `progOnlyB`**, for any program whose heads avoid `deqNames` -/
 theorem close_of_progOnly {K kf : Nat} {o : List (String × ExprSpec.X × ExprSpec.X)}
@@ -162,14 +98,6 @@ theorem close_of_progOnly {K kf : Nat} {o : List (String × ExprSpec.X × ExprSp
 
 theorem nano_toList : "nanoProg.".toList = ['n', 'a', 'n', 'o', 'P', 'r', 'o', 'g', '.'] := by decide
 
-/-- the renamed name of a dot-free name -/
-theorem trName_renS {a : String} (h : '.' ∉ a.toList) :
-    trName (RenProg.renS a) = if a = "m" then .str .anonymous a else .str (.str .anonymous "nanoProg") a := by
-  unfold RenProg.renS
-  split
-  · exact trName_nodot h
-  · exact Bridge.Gen.trName_ren h
-
 /-- **`NamesOk` of the renamed program** (from dot-free, distinct, non-reserved names) -/
 theorem namesOk_ren {o : List (String × ExprSpec.X × ExprSpec.X)} (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, ExprSpec.reserved e.1 = false) : NamesOk (Close.renameProg o) := by
@@ -178,8 +106,8 @@ theorem namesOk_ren {o : List (String × ExprSpec.X × ExprSpec.X)} (hnd : (o.ma
   have hres' : ∀ a ∈ o.map (·.1), ExprSpec.reserved a = false := fun a ha => by
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 ha; exact hres e he
   unfold NamesOk
-  rw [RenProg.renameProg_names]
-  have htr : ∀ a ∈ o.map (·.1), ∀ b ∈ o.map (·.1), trName (RenProg.renS a) = trName (RenProg.renS b) → a = b := by
+  rw [Gen.renameProg_names]
+  have htr : ∀ a ∈ o.map (·.1), ∀ b ∈ o.map (·.1), trName (Gen.renS a) = trName (Gen.renS b) → a = b := by
     intro a ha b hb e
     rw [trName_renS (hdot a ha), trName_renS (hdot b hb)] at e
     split at e <;> split at e <;> simp_all
@@ -200,7 +128,7 @@ theorem namesOk_ren {o : List (String × ExprSpec.X × ExprSpec.X)} (hnd : (o.ma
     obtain ⟨a, ha, rfl⟩ := List.mem_map.1 ha'
     rw [trName_renS (hdot a ha)]
     split
-    · rename_i h; exact absurd (by simp [RenProg.renS, h]) hm
+    · rename_i h; exact absurd (by simp [Gen.renS, h]) hm
     · exact Bridge.Gen.fragPre_lookup_ren a
 
 /-- an aux head's name is an aux name -/
@@ -238,7 +166,7 @@ theorem heads_deq {kf : Nat} {o : List (String × ExprSpec.X × ExprSpec.X)}
       rw [hs] at hpe; simp only [Option.map_some, Option.some.injEq] at hpe
       subst hpe
       have hm : e.1 ∈ (Close.renameProg o).map (·.1) := List.mem_map_of_mem he
-      rw [RenProg.renameProg_names] at hm
+      rw [Gen.renameProg_names] at hm
       obtain ⟨a, ha, hae⟩ := List.mem_map.1 hm
       obtain ⟨e0, he0, rfl⟩ := List.mem_map.1 ha
       have hdot := ProgAll.nodot_of_reserved (hres e0 he0)

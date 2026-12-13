@@ -14,11 +14,6 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
-theorem str_ne (n : Name) (s : String) : n.str s ≠ n := fun h => by
-  have := congrArg sizeOf h
-  simp at this
-  omega
-
 /-- scope of a λ-telescope over closed binder types -/
 theorem wfk_lamV' : ∀ (Ts : List Expr) (k : Nat) {B : Expr}, (∀ T ∈ Ts, ∀ j, EngineLam.wfk j T = true) →
     EngineLam.wfk (k + Ts.length) B = true → EngineLam.wfk k (Gen.lamV Ts B) = true
@@ -85,7 +80,7 @@ theorem auxStepB_of {tab : Tab} {K : Nat} {name : Name} {Δ : List Sh} {S : Sh} 
   · exact ((GP_piV _ _).mpr ⟨hgT, GP_trS S⟩).1
   · exact hqt.2.2.2.1
   · intro q hq; exact hnoC q hq
-  · exact str_ne name "eq"
+  · exact str_ne_self name "eq"
   · exact hne.1
   · exact hne.2.1
   · exact hne.2.2.1

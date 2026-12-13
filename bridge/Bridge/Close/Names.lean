@@ -126,7 +126,7 @@ theorem close_rec {kf : Nat} {o : List (String × X × X)} (hd : o.all (fun e =>
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hg
   obtain ⟨en, hen, rfl⟩ := List.mem_map.mp hn
   have hy' : y ∈ o.flatMap (defRecs (sigOf o) kf) := by
-    rcases dfold_elems _ [] y hy with h | h
+    rcases dd_mem _ [] y hy with h | h
     · simp at h
     · exact h
   obtain ⟨⟨n, ty, val⟩, he, hye⟩ := List.mem_flatMap.mp hy'

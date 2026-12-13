@@ -8,11 +8,11 @@ namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames)
 
-theorem xcsA_eq : ∀ x : X, xcsA x = consts x
+theorem xcsA_eq : ∀ x : X, xcs x = consts x
   | .bv _ | .nat _ => rfl
   | .c _ _ => rfl
-  | .app f a | .lam f a | .pi f a => by simp [xcsA, consts, xcsA_eq f, xcsA_eq a]
-  | .lt _ t v b => by simp [xcsA, consts, xcsA_eq t, xcsA_eq v, xcsA_eq b]
+  | .app f a | .lam f a | .pi f a => by simp [xcs, consts, xcsA_eq f, xcsA_eq a]
+  | .lt _ t v b => by simp [xcs, consts, xcsA_eq t, xcsA_eq v, xcsA_eq b]
 
 theorem consts_strip : ∀ (k : Nat) (v b : X), strip k v = some b → ∀ m ∈ consts b, m ∈ consts v
   | 0, v, b, h, m, hm => by simp [strip] at h; subst h; exact hm
@@ -59,7 +59,7 @@ theorem callee_ren {o : List (String × X × X)}
     (hcalls : ∀ j n ty v, o[j]? = some (n, ty, v) → ∀ m ∈ callNames v, Earlier o j m ∨ m = n)
     (hfrag : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → closeName (trName (renN (renDom o) m)) = false) :
     ∀ o1 e o2, renameProg o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
-      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true →
+      strip ps.length e.2.2 = some b → ∀ c ∈ xcs b, closeName (trName c) = true →
       ∃ e1 ∈ o1 ++ [e], trName c = trName e1.1 := by
   intro o1 e o2 ho ps res b _ hb c hc hcn
   obtain ⟨⟨n, ty, v⟩, h0, rfl, hl⟩ := map_split _ o o1 e o2 ho
@@ -84,10 +84,10 @@ theorem hcall_of' {kf : Nat} {o : List (String × X × X)}
     (hD : ∀ e ∈ o, ProgRoot (trName e.1))
     (hInc : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ e1 ∈ o1 ++ [e], ∀ e' ∈ o2, Incomp (trName e1.1) (trName e'.1))
     (hc : ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
-      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true →
+      strip ps.length e.2.2 = some b → ∀ c ∈ xcs b, closeName (trName c) = true →
       ∃ e1 ∈ o1 ++ [e], trName c = trName e1.1) :
     ∀ o1 e o2, o = o1 ++ e :: o2 → ∀ ps res b, sigTy e.2.1 = some (ps, res) →
-      strip ps.length e.2.2 = some b → ∀ c ∈ xcsA b, closeName (trName c) = true →
+      strip ps.length e.2.2 = some b → ∀ c ∈ xcs b, closeName (trName c) = true →
       ∀ e' ∈ o2, trName c ∉ recNames ((defRecs (sigOf o) kf e').map RK.toG) := by
   intro o1 e o2 ho ps res b hs hb c hc' hcn e' he'
   obtain ⟨e1, he1, hce⟩ := hc o1 e o2 ho ps res b hs hb c hc' hcn

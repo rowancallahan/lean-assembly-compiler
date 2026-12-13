@@ -1,21 +1,11 @@
 /- Bridge.Close.ItClosed (T7): the closedness side conditions of `itB` / `iteThms_step` hold for EVERY shape. -/
+import Bridge.Close.Common
 import Bridge.Close.Kinds
 
 namespace Bridge.Close
 open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
-
-/-- every constant satisfies `P` (mirrors `noC`) -/
-def allCE (P : Name → Bool) : Expr → Bool
-  | .const m _ => P m
-  | .app f a => allCE P f && allCE P a
-  | .lam t b _ => allCE P t && allCE P b
-  | .forallE t b _ => allCE P t && allCE P b
-  | .proj _ _ e => allCE P e
-  | .lit (.strVal _) => false
-  | .letE _ _ _ => false
-  | _ => true
 
 /-- a name of the form `ite_*.<suffix>` for one of the six `ite` record prefixes -/
 def itPre : Name → Bool

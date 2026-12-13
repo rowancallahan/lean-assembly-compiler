@@ -68,7 +68,9 @@ def binders(stmt):
     for m in re.finditer(r"[({\[⦃]([^()\[\]{}⦃⦄:]*?):", stmt):
         names += m.group(1).split()
     for m in re.finditer(r"(?:∀|∃|fun|λ)\s+([^,(){}\[\]:=]*?)\s*(?:,|:|=>)", stmt):
-        names += m.group(1).split()
+        for x in m.group(1).split():           # `∀ a ∈ l,` binds `a` only
+            if not re.fullmatch(r"[A-Za-z_\u03b1-\u03c9][\w']*", x): break
+            names.append(x)
     seen = []
     for x in names:
         if re.fullmatch(r"[A-Za-z_α-ω][\w']*", x) and x not in seen: seen.append(x)
@@ -159,8 +161,9 @@ def main():
         if d["kind"] == "theorem": B[d["kstmt"]].append(d)
     groups = [("A", g) for g in exact.values()]
     inA = {id(d) for g in exact.values() for d in g}
-    for k, g in B.items():
-        if len(g) > 1 and not all(id(d) in inA and len({(x["kbody"]) for x in g}) == 1 for d in g):
+    for k, g in B.items():                     # a B group replaces the A groups inside it
+        if len(g) > 1 and len({d["kbody"] for d in g}) > 1:
+            groups = [(t, h) for t, h in groups if not all(any(x is d for d in g) for x in h)]
             groups.append(("B", g))
     groups.sort(key=lambda t: (t[1][0]["file"], t[1][0]["line"]))
 

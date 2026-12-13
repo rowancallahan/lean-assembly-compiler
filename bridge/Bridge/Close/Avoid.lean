@@ -178,11 +178,6 @@ end
 
 /-! ## `nok` and `kindB` at the restricted table -/
 
-theorem all_congr' {α : Type} {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) : l.all p = l.all q := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp only [List.all_cons, h a List.mem_cons_self, ih fun b hb => h b (List.mem_cons_of_mem _ hb)]
-
 section
 variable {sig : String → Option (List Sh × Sh)} {kf K : Nat} {tab : Tab} {eqs : List (Expr × Expr)} {L : Name → Bool}
 
@@ -199,13 +194,9 @@ theorem nok_off (hF : FixOff L) {d : Name} (hA : AuxOff L d) :
     simp only [avoidX, Bool.and_eq_true] at hx
     simp_all only [nok, tyOk_off, decX_off]
 
-/-- the `deq` equations mention no name of `L` -/
-def DeqOff (L : Name → Bool) : Prop :=
-  ∀ t ∈ deqThms, avoidC L t.S = true ∧ avoidC L t.lhs = true ∧ avoidC L t.rhs = true
-
-theorem deqB_off (h : DeqOff L) : deqB (tabOff tab L) eqs K = deqB tab eqs K := by
+theorem deqB_off (h : DeqAv L) : deqB (tabOff tab L) eqs K = deqB tab eqs K := by
   unfold deqB
-  refine all_congr' fun t ht => ?_
+  refine all_congr_mem fun t ht => ?_
   obtain ⟨h1, h2, h3⟩ := h t ht
   rw [tyOk_off h1, tyOk_off h2, tyOk_off h3]
 
@@ -214,9 +205,9 @@ def AvoidK (sig : String → Option (List Sh × Sh)) (kf : Nat) (L : Name → Bo
   | .aux t _ _ => FixOff L ∧ (∀ T ∈ t.Ts, avoidC L T = true) ∧ avoidC L t.S = true ∧ avoidC L t.rhs = true
   | .cs envTs A B S rhs a0 b0 _ _ _ => FixOff L ∧ (∀ T ∈ envTs ++ [A, B], avoidC L T = true) ∧
       avoidC L a0 = true ∧ avoidC L b0 = true ∧ avoidC L S = true ∧ avoidC L rhs = true
-  | .pd ps _ b n _ _ => FixOff L ∧ DeqOff L ∧ avoidX L b = true ∧ AuxOff L n ∧
+  | .pd ps _ b n _ _ => FixOff L ∧ DeqAv L ∧ avoidX L b = true ∧ AuxOff L n ∧
       ∀ p ∈ auxRecs sig kf n 0 ps.reverse b, L p.1 = false
-  | .it _ => FixOff L ∧ DeqOff L
+  | .it _ => FixOff L ∧ DeqAv L
   | .lp .. => True
 
 theorem fix_off {L : Name → Bool} (hF : FixOff L) {s : String} (hs : s ∈ fixS) {n : Name} (e : trName s = n) :
@@ -227,8 +218,8 @@ theorem kindB_off {R : List (List Ent)} : ∀ (x : RK), AvoidK sig kf L x →
     kindB (tabOff tab L) eqs K sig kf R x = kindB tab eqs K sig kf R x
   | .aux t k _, ⟨hF, hTs, hS, hr⟩ => by
     simp only [kindB, auxStepB]
-    rw [tyOk_off hS, tyOk_off hr, all_congr' (l := t.Ts) (p := fun T => EngineLam.wfk 0 T && sortTyB (tabOff tab L) eqs K T)
-        (q := fun T => EngineLam.wfk 0 T && sortTyB tab eqs K T) fun T hT => by rw [sortTyB_off (hTs T hT)],
+    rw [tyOk_off hS, tyOk_off hr, all_congr_mem (l := t.Ts) (f := fun T => EngineLam.wfk 0 T && sortTyB (tabOff tab L) eqs K T)
+        (g := fun T => EngineLam.wfk 0 T && sortTyB tab eqs K T) fun T hT => by rw [sortTyB_off (hTs T hT)],
       tabOff_ag tab L _ (fix_off hF (s := "Eq") (by simp [fixS]) (by decide))]
   | .cs envTs A B S rhs a0 b0 k n _, ⟨hF, hTs, ha0, hb0, hS, hr⟩ => by
     have hA := hTs A (by simp)
@@ -236,15 +227,15 @@ theorem kindB_off {R : List (List Ent)} : ∀ (x : RK), AvoidK sig kf L x →
     simp only [kindB, csB]
     rw [tabOff_ag tab L _ (fix_off hF (s := "Prod") (by simp [fixS]) (by decide)),
       tabOff_ag tab L _ (fix_off hF (s := "Prod.mk") (by simp [fixS]) (by decide)),
-      all_congr' (l := envTs ++ [A, B]) (p := sortTyB (tabOff tab L) eqs K) (q := sortTyB tab eqs K)
+      all_congr_mem (l := envTs ++ [A, B]) (f := sortTyB (tabOff tab L) eqs K) (g := sortTyB tab eqs K)
         fun T hT => sortTyB_off (hTs T hT),
       tyOk_off hA, tyOk_off hB, tyOk_off ha0, tyOk_off hb0, tyOk_off hS, tyOk_off hS, tyOk_off hr]
   | .pd ps res b n en _, ⟨hF, hD, hb, hA, hR⟩ => by
     simp only [kindB, pdB]
     rw [tabOff_ag tab L _ (fix_off hF (s := "Prod") (by simp [fixS]) (by decide)), deqB_off hD,
       nok_off hF hA 0 ps.reverse b hb, tyOk_off (avoidC_N hF hA 0 _ b hb), tyOk_off (avoidC_trS hF res),
-      all_congr' (l := ps) fun s _ => by rw [tyOk_off (avoidC_trS hF s)],
-      all_congr' (l := auxRecs sig kf n 0 ps.reverse b) fun p hp => by rw [tabOff_ag tab L _ (hR p hp)]]
+      all_congr_mem (l := ps) fun s _ => by rw [tyOk_off (avoidC_trS hF s)],
+      all_congr_mem (l := auxRecs sig kf n 0 ps.reverse b) fun p hp => by rw [tabOff_ag tab L _ (hR p hp)]]
   | .it s, ⟨hF, hD⟩ => by
     simp only [kindB, itB]
     rw [deqB_off hD, tabOff_ag tab L _ (fix_off hF (s := "UInt64.ofNat") (by simp [fixS]) (by decide)),
@@ -308,7 +299,7 @@ theorem fixOff_of {L : Name → Bool} (h : NoPre L) : FixOff L := fun s hs => by
 theorem deq_pre : deqThms.all (fun t => avoidC closeName t.S && avoidC closeName t.lhs &&
     avoidC closeName t.rhs) = true := by decide +kernel
 
-theorem deqOff_of {L : Name → Bool} (h : NoPre L) : DeqOff L := fun t ht => by
+theorem deqOff_of {L : Name → Bool} (h : NoPre L) : DeqAv L := fun t ht => by
   have hm : ∀ n, L n = true → closeName n = true := h
   have := List.all_eq_true.mp deq_pre t ht
   simp only [Bool.and_eq_true] at this

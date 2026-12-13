@@ -8,9 +8,9 @@ def GoodSc (t : Thm) : Prop :=
   t.Ts.all (sc 0) = true ∧ sc 0 t.S = true ∧ ∀ A B, (lastArg t.lhs).bind pmkArgs? = some (A, B) → sc 0 A = true ∧ sc 0 B = true
 
 theorem goodSc_auxThm (k : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : GoodSc (auxThm k Ts S rhs) := by
-  refine ⟨?_, GenIte.sc_trS S, ?_⟩
+  refine ⟨?_, GenNorm.sc_trS S, ?_⟩
   · simp only [auxThm, List.all_eq_true, List.mem_reverse, List.mem_map]
-    rintro _ ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+    rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
   · intro A B h
     exfalso
     have : (lastArg (auxThm k Ts S rhs).lhs).bind pmkArgs? = none := by
@@ -19,9 +19,9 @@ theorem goodSc_auxThm (k : Name) (Ts : List Sh) (S : Sh) (rhs : Expr) : GoodSc (
     rw [this] at h; cases h
 
 theorem goodSc_cases (k : Name) (Γ : List Sh) (l r S : Sh) (rhs : Expr) : GoodSc (casesThm k Γ l r S rhs) := by
-  refine ⟨?_, GenIte.sc_trS S, ?_⟩
+  refine ⟨?_, GenNorm.sc_trS S, ?_⟩
   · simp only [casesThm, List.all_eq_true, List.mem_reverse, List.mem_map]
-    rintro _ ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+    rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
   · intro A B h
     have : (lastArg (casesThm k Γ l r S rhs).lhs).bind pmkArgs? = some (trS l, trS r) := by
       show (lastArg (Engine.apps (.const k []) (bvarsE2 Γ.length ++ [pmkC l r (.bvar 1) (.bvar 0)]))).bind pmkArgs? = _
@@ -31,11 +31,11 @@ theorem goodSc_cases (k : Name) (Γ : List Sh) (l r S : Sh) (rhs : Expr) : GoodS
       | nil => intro g; rfl
       | cons a L ih => intro g; exact ih _
     rw [this] at h; cases h
-    exact ⟨GenIte.sc_trS l, GenIte.sc_trS r⟩
+    exact ⟨GenNorm.sc_trS l, GenNorm.sc_trS r⟩
 
 theorem goodSc_ite (s : Sh) : ∀ t ∈ iteThms s, GoodSc t := by
   intro t ht
-  have hs := GenIte.sc_trS s
+  have hs := GenNorm.sc_trS s
   have hn : sc 0 Tiny.natC = true := by decide
   simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -123,9 +123,9 @@ theorem goodSc_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : S
       Ts = ps → GoodSc ⟨name.str "eq", ps.map trS, AddOne.L1, trS res,
         Engine.apps (.const name []) (bvarsE ps.length), rhs⟩ := by
     intro name ps res rhs _ _
-    refine ⟨?_, GenIte.sc_trS res, ?_⟩
+    refine ⟨?_, GenNorm.sc_trS res, ?_⟩
     · simp only [List.all_eq_true, List.mem_map]
-      rintro _ ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+      rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
     · intro A B h
       exfalso
       have : (lastArg (Engine.apps (.const name []) (bvarsE ps.length))).bind pmkArgs? = none := by
@@ -140,17 +140,17 @@ theorem goodSc_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : S
       · split at ht
         · simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht
-          · refine ⟨?_, GenIte.sc_trS _, ?_⟩
+          · refine ⟨?_, GenNorm.sc_trS _, ?_⟩
             · simp only [List.all_eq_true, List.mem_map]
-              rintro _ ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+              rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
             · intro A B h
               obtain ⟨x, hx, hl⟩ := lastApps (.lit (.natVal 0)) (bvarsE _) (.const (trName n) [])
               have h' : (lastArg (Engine.apps (.const (trName n) []) ((.lit (.natVal 0)) :: bvarsE _))).bind pmkArgs? = some (A, B) := h
               rw [hl, Option.bind_some, pmk_none_of_mem _ _ rfl x hx] at h'
               cases h'
-          · refine ⟨?_, GenIte.sc_trS _, ?_⟩
+          · refine ⟨?_, GenNorm.sc_trS _, ?_⟩
             · simp only [List.all_eq_true, List.mem_map]
-              rintro _ ⟨s, _, rfl⟩; exact GenIte.sc_trS s
+              rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
             · intro A B h
               obtain ⟨x, hx, hl⟩ := lastApps (.app Tiny.succC (.bvar _)) (bvarsE _) (.const (trName n) [])
               have h' : (lastArg (Engine.apps (.const (trName n) []) ((.app Tiny.succC (.bvar _)) :: bvarsE _))).bind pmkArgs? = some (A, B) := h
@@ -188,8 +188,8 @@ theorem progHeads_sc (kf : Nat) (o : List (String × X × X)) : ∀ p ∈ progHe
       subst he
       apply headSc_of_closed
       · simp only [List.all_eq_true, List.mem_map]
-        rintro _ ⟨s, _, rfl⟩; exact GenIte.sc_trS s
-      · exact GenIte.sc_trS _
+        rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
+      · exact GenNorm.sc_trS _
   · obtain ⟨t, ht, hh⟩ := List.mem_filterMap.1 hp
     obtain ⟨h1, h2, h3⟩ := goodSc_allEqs kf o t ht
     unfold auxHead at hh

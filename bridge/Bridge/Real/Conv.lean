@@ -129,6 +129,21 @@ theorem inst_nil : ∀ {k : Nat} {e : Expr}, sc k e = true → inst [] [] e = e
   | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h
   | _, .letE _ _ _, h | _, .proj _ _ _, h => by simp [sc] at h
 
+theorem sc_inst {ps : List Name} {us : List Level} : ∀ {k : Nat} {e : Expr}, sc k e = true → sc k (inst ps us e) = true
+  | _, .bvar _, h => by simpa [inst, Expr.instantiateLevelParams] using h
+  | _, .sort _, _ => by simp [inst, Expr.instantiateLevelParams, sc]
+  | _, .const _ _, _ => by simp [inst, Expr.instantiateLevelParams, sc]
+  | _, .lit (.natVal _), _ => by simp [inst, Expr.instantiateLevelParams, sc]
+  | _, .app f a, h => by
+    simp only [sc, Bool.and_eq_true] at h
+    have h1 := sc_inst (ps := ps) (us := us) h.1
+    have h2 := sc_inst (ps := ps) (us := us) h.2
+    simp only [inst] at h1 h2 ⊢
+    simp only [Expr.instantiateLevelParams, sc, Bool.and_eq_true]
+    exact ⟨h1, h2⟩
+  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h
+  | _, .letE _ _ _, h | _, .proj _ _ _, h => by simp [sc] at h
+
 theorem apps_inv {M : Model V env} {φ ρ} : ∀ {f : Expr} {as : List Expr} {X : V},
     Denotes M.cval env φ ρ (apps f as) X → ∃ F xs, Denotes M.cval env φ ρ f F ∧ DenL M φ ρ as xs ∧ X = appN F xs
   | _, [], _, h => ⟨_, [], h, .nil, rfl⟩

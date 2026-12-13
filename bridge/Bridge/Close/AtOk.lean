@@ -195,7 +195,7 @@ theorem AT_app_case {sig : String → Option (List Sh × Sh)} (hres : sig "Prod.
             have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
               constructor <;> (rintro rfl; simp [hres] at hs)
             refine AT_apps sig kf Γ _ hn.1 hn.2 _ fun x hx => ?_
-            obtain ⟨s', hs'⟩ := NokC.mapM_some hm x hx
+            obtain ⟨s', hs'⟩ := GenNorm.mapM_some hm x hx
             exact rec _ _ _ hs' (Bridge.Gen.InferN.noNC_arg hnc hx)
           · cases hxs
         | none =>
@@ -210,7 +210,7 @@ theorem AT_app_case {sig : String → Option (List Sh × Sh)} (hres : sig "Prod.
                 have := VType.primSig_names hp
                 constructor <;> (rintro rfl; simp at this)
               refine AT_apps sig kf Γ _ hn.1 hn.2 _ fun x hx => ?_
-              obtain ⟨s', hs'⟩ := NokC.mapM_some hm x hx
+              obtain ⟨s', hs'⟩ := GenNorm.mapM_some hm x hx
               exact rec _ _ _ hs' (Bridge.Gen.InferN.noNC_arg hnc hx)
             · cases hxs
           | none => rw [hp] at hxs; cases hxs

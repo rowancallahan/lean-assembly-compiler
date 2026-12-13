@@ -3,9 +3,6 @@ namespace Bridge.Gen.InferN
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenCases
 
-theorem ite_substB_inst (done : List Expr) (s : Sh) : substB done (inst [] [] (trS s)) = trS s := by
-  rw [inst_nil (k := 0) (GenIte.sc_trS s), GenIte.trS_sub]
-
 /-- the env arguments `bvarsE m` check against the (closed) context types, then the rest -/
 theorem chk_bvars {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Sh} :
     ∀ m, m ≤ Γ.length → ∀ (Ts as done : List Expr),
@@ -19,14 +16,9 @@ theorem chk_bvars {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Sh} :
     simp only [bvarsE, Option.toList, List.reverse_append, List.reverse_singleton,
       List.cons_append]
     refine chk_consB (Ta := trS Γ[m]) (inf_bvar hg) ?_ (chk_bvars m (by omega) Ts as _ ?_)
-    · rw [ite_substB_inst]; simp
+    · rw [substB_inst_trS]; simp
     · simpa [bvarsE] using h
 
-
-/-- the sort a flat shape's type infers at -/
-def sortOf : Sh → Expr
-  | .p _ _ => .sort (.max (.succ .zero) (.succ .zero))
-  | _ => .sort AddOne.L1
 
 theorem sortOk (s : Sh) : (sortOf s == Expr.sort AddOne.L1 || fragEqs.contains (sortOf s, Expr.sort AddOne.L1)) = true := by
   cases s <;> simp only [sortOf] <;> decide +kernel
@@ -54,7 +46,7 @@ theorem inf_kb {ph : List (Name × Head)} {Γ : List Sh} {s : Sh} {n : Name}
   · have := chk_bvars (tab := fragTab ph) (eqs := fragEqs) (Γ := Γ) Γ.length (Nat.le_refl _) [] [] []
       (by simpa using chk_nil)
     simpa [List.take_of_length_le] using this
-  · exact ite_substB_inst _ _
+  · exact substB_inst_trS _ _
 
 set_option maxRecDepth 100000 in
 theorem ite_core {ph : List (Name × Head)} {Γ : List Sh} {s : Sh} {nc nd : Expr} {nT nF : Name}
