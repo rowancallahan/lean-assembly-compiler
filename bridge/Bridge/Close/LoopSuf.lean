@@ -64,11 +64,6 @@ theorem cls_not {sig : String → Option (List Sh × Sh)} {kf : Nat} {o2 : List 
   · rw [hcl e' he' n hm'] at h; cases h
   · exact notMem_defRecs sig kf hD (hI e' he') hP hm'
 
-theorem xcs_eq : ∀ x : X, xcs x = xcs x
-  | .bv _ | .nat _ | .c _ _ => rfl
-  | .app f a | .lam f a | .pi f a => by simp [xcs, xcs, xcs_eq f, xcs_eq a]
-  | .lt _ t v b => by simp [xcs, xcs, xcs_eq t, xcs_eq v, xcs_eq b]
-
 /-- a subterm's constants (in the `avoidX` sense) are the term's -/
 theorem xcs_sub {x y : X} (h : ∀ L : Name → Bool, avoidX L x = true → avoidX L y = true) :
     ∀ c ∈ xcs y, ∃ c' ∈ xcs x, trName c' = trName c := by
@@ -188,7 +183,7 @@ theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs
     intro y hy i n hn
     rcases hn with hn | hn | ⟨j, -, -, hj⟩
     · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hn
-      exact hy c (xcs_eq y ▸ hc)
+      exact hy c hc
     · exact .inl (by simpa using List.all_eq_true.mp fixedN_not_close n hn)
     · refine clsD n ?_
       rcases hj with rfl | rfl | rfl

@@ -43,8 +43,8 @@ theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X}
     · rw [h0]; exact closeName_of (progRoot_str hD _)
   rcases hn with hu | hf | ⟨j, hj1, hj2, hj⟩
   · obtain ⟨c, hcy, rfl⟩ := List.mem_map.mp hu
-    have a1 := avoidX_xcs hzA c (by rw [← xcs_eq]; exact hcy)
-    have a2 := avoidX_xcs hzL c (by rw [← xcs_eq]; exact hcy)
+    have a1 := avoidX_xcs hzA c hcy
+    have a2 := avoidX_xcs hzL c hcy
     simp only [lpL, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq] at a2
     rcases hgn with h0 | ⟨y, hy, hny⟩ | h0 | h0
     · exact a2.1.1 h0
