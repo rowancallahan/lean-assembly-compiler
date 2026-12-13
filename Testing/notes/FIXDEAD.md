@@ -62,8 +62,8 @@ Rule: keep the copy every other copy already imports; delete the rest; rewrite u
 | `LaySpec.l10_sound` | top result of `LaySound*`; lexer.md 4.1 is a design question, not dead code |
 | `Arm/apc/Blocks/AxiomsDM.lean`, `AxiomsDMRelease.lean` (8 prints) | cited as the build targets that show the axioms (`Spec/ARM/README.md`, `Nano/Run/README.md`, `ArmDMRelease.lean`) |
 | `#print axioms` in `Main/JointCloseDM.lean` (3), `JointCloseX86.lean` (1), `Nano/Main/REVIEW.lean`, `Tests/SelfInWitness` | headline files / the x86 gate greps the build log / `review_axioms.sh` |
-| duplicates with 30+ use sites: `ParInv.bget_bset'` (402), private `tN`/`tU` (51), `NumP.ueq` (44), `aR_lt` (31) | churn larger than the gain |
-| duplicates where no copy imports the other (about 40 groups in `dups.py` output: `u_add`/`uadd`, `u_lt'`/`ult`, `andm`, private `*_inj`, `renX_*`, `sc_trS`, `shOfE_trS`, `itRK_it`, ...) | need a new shared file (crosscut.md: `Nano/Base/U64.lean`): a design step |
+| duplicates with 30+ use sites: `ParInv.bget_bset'` (402), private `tN`/`tU` (51), `NumP.ueq` (44), `aR_lt` (31) | churn larger than the gain (since unified: `DUP_NANO.md`) |
+| duplicates where no copy imports the other (about 40 groups in `dups.py` output: `u_add`/`uadd`, `u_lt'`/`ult`, `andm`, private `*_inj`, `renX_*`, `sc_trS`, `shOfE_trS`, `itRK_it`, ...) | need a new shared file (crosscut.md: `Nano/Base/U64.lean`): a design step (the Nano/ ones since unified: `DUP_NANO.md`) |
 | `qE_step … q_all` (OwnWF / ParSerLen), `gen_main`/`gen_mainN` | same text, different `Q*`; marked needs-design in the review |
 | duplicates with a copy in `Arm/apc`, `Testing/x86/X86K`, `Main/SelfC`, `Expr/SelfSrc`, Sail-only files | not buildable or too heavy to iterate on in this container |
 | unused hypotheses (`cases_step`, `finCap_of`, ...), linter options, dead imports | not in this task |
