@@ -112,7 +112,7 @@ Open, not doc-only:
 - LOCKED `Testing/nano/v2self/cert/gen_cert.py` docstring: line 2 omits `All.lean` from the outputs; line 6 says `Cert/Out.lean` (it is `OutSpec.lean`); line 7 says "UNPROVEN ARM glue" (`Nano/Run/ArmRA*.lean` prove rv2arm); lines 10-11 give `lake build Nano.SelfHost.CertArm.All` / `CertArm.sem_rv2arm` (neither exists); line 12 says "pasted" (the script writes `PC.lean` itself).
 - `Testing/nano/v2self/arm/test_arm.sh:83-91` messages speak of a "CertArm certificate" (the test only compares `Src.lean` text): echo strings, script logic, not edited. `Testing/nano/v2self/gen_cert.py` (older generator of the same name): delete or archive.
 - Dead defs, headers now say "no user": `Loop.LoopR`/`dec`/`head`, `Templates.PV`/`EV`/`EVw`, `HeapEV.Fin1`, `Rel.relP_of`, `ArmEnc.hex8`.
-- run-targets #13 (generic `NMid` lemmas sit in per-atom files), #17 (`ArmLoader` is also x86's loader contract: rename): code.
+- run-targets #13 (generic `NMid` lemmas sit in per-atom files), #17 (`ArmLoader` is also x86's loader contract: renamed `PermLoader`): code.
 - `HostOn.lean:4` "Replaces SimW's `jOf`/`rel_init`/`fin_out`": not checked. `Cert/README.md`: the old "Defs40 OOMs at 4 jobs" claim was replaced by a generic hint (not verifiable).
 - The 13 Run files in the statement closure (README section "Files inside the statement") are taken from TRUST_READ.md and checked against the import closure of `RunsDef`; `trust_closure` was not re-run.
 - Review was wrong: `Nano/Main/SelfC.lean` exists (scripts-docs 1.18); the five NATIVE_ARM / NANO_V2_ARM notes are in `Testing/notes/archive/` (run-targets #9). Extra: `JT.sim_star` was cited in four places and does not exist (real lemma `JT.gsim`, GTarget.lean:157); fixed.

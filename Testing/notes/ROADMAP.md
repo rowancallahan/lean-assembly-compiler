@@ -681,7 +681,7 @@ ARM proof and the larger code work.
 
 ## MERGED TO MAIN (2026-11-20)
 nano-v2-src merged into main: RISC-V proven (Lean 4.29, unmodified Sail RISC-V model; C_correctLO / C_runsO);
-ARM proven on DeepMind's arm64 model (Lean 4.34.1; C_correct_armDM / C_runs_armDM, loader premise ArmLoader;
+ARM proven on DeepMind's arm64 model (Lean 4.34.1; C_correct_armDM / C_runs_armDM, loader premise PermLoader;
 independently rebuilt by two sessions, standard 3 axioms). Working ARM back end + nano translator rv2arm (certified
 source meaning, CertArm), shims (1 GiB work), compile.sh / run.sh / try_arm.sh / cross_check.sh. In progress on
 nano-v2-src: the same ARM theorem on the official Sail ARM model (C_correct_armSail), then RISC-V model regeneration
@@ -752,7 +752,7 @@ Order (each: measure on BENCH.md programs + self-compile, then prove; proofs gre
 ## ARM in the spec (owner-approved 2026-11-20; after the reorg-nano merge)
 - Define the ARM machine(s) in `Spec/` (as `riscv` is), so `C_correct_armSail` is stated against a reviewed `Spec/`
   machine, not one defined in `Arm/sail`. Owner reviews the new `Spec/` text; re-freeze FROZEN.sha256 only after approval.
-- DeepMind's `ArmLoader` precondition (code executable, data blocks readable+writable) is met by any normal loader /
+- DeepMind's `PermLoader` precondition (code executable, data blocks readable+writable) is met by any normal loader /
   shim mapping; state that in the shim notes. Memory wiping on exit is the separate "reset memory chunks" item.
 - Later: native ARM backend (no RISC-V translation); notes in TRUST.md say how the current ARM theorems are built.
 

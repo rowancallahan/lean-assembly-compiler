@@ -30,7 +30,7 @@ structure ObsMem (K : LayW) (o : MachineState) (st : CallProbe.St) : Prop where
 /-- **the J ↔ machine observation relation**, the fields shared by `JTarget.Rel`, `GTarget.Rel`, `Mid` (ArmTarget) and
 `NMid` (ArmNat): `ObsMem`, J's x0 is zero, and machine registers that are no J register's location (`reg`) and not
 scratch keep their entry values (`o0`: the entry observation). `Mid`/`NMid` extend it; `JTarget.Rel.obs` and
-`GTarget.Rel.obs` project to it. Frame lemmas: `ObsRel.regs` here, `ObsMem.store8`/`store1` in ArmTarget. -/
+`GTarget.Rel.obs` project to it. Frame lemmas: `ObsRel.regs` here, `ObsMem.store8_mem`/`store1_mem` in PermTarget (A64's pc + 4 forms in ArmTarget). -/
 structure ObsRel (reg : Nat → Nat) (scratch : List Nat) (K : LayW) (o0 o : MachineState) (st : CallProbe.St) : Prop
     extends ObsMem K o st where
   x0 : st.x 0 = 0
