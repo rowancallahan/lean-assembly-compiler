@@ -208,7 +208,7 @@ theorem AT_app_case {sig : String → Option (List Sh × Sh)} (hres : sig "Prod.
             · rename_i hm
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               refine AT_apps sig kf Γ _ hn.1 hn.2 _ fun x hx => ?_
               obtain ⟨s', hs'⟩ := GenNorm.mapM_some hm x hx
               exact rec _ _ _ hs' (Bridge.Gen.InferN.noNC_arg hnc hx)

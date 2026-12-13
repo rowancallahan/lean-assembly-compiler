@@ -499,7 +499,7 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
             · rename_i hm
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               refine call_gen hn hnc ht ha hdd fun x hx => ?_
               obtain ⟨s', hs'⟩ := mapM_some hm x hx
               exact argX rec hs'

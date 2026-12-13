@@ -231,6 +231,6 @@ theorem m_progHead {kf : Nat} {o : List (String × X × X)} (h : Gen.progOkB kf 
       obtain ⟨⟨ty, body⟩, hl, hty⟩ := hs
       exact ⟨_, List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by
         simp only [hty, Option.map_some]; rfl⟩)⟩
-    · have := primSig_names hp; simp at this
+    · have := primSig_names hp; simp [ExprSpec.primNames] at this
 
 end Bridge.Close

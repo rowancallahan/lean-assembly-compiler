@@ -404,7 +404,7 @@ theorem sc_N_key (sig : String → Option (List Sh × Sh)) (hsig : sig "ite" = n
             rw [hp] at hx; dsimp only at hx
             by_cases hm : as.mapM (xsh sig k Γ) = some ps
             · have := primSig_names hp
-              refine call ps hm ⟨?_, ?_⟩ <;> (intro h; subst h; simp at this)
+              refine call ps hm ⟨?_, ?_⟩ <;> (intro h; subst h; simp [ExprSpec.primNames] at this)
             · rw [ite_eq_right hm] at hx; cases hx
           | none => rw [hp] at hx; cases hx
       · rw [ite_eq_right hl] at hx; cases hx

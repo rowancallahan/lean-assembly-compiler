@@ -47,22 +47,22 @@ theorem apps_append_one (f : X) (as : List X) (a : X) : apps f (as ++ [a]) = .ap
   | nil => rfl
   | cons b as ih => exact ih (.app f b)
 
-theorem binInst_mem {n : String} {p : String × String} (h : binInst n = some p) : n ∈ VType.binNames := by
-  unfold binInst at h; split at h <;> simp_all [VType.binNames]
+theorem binInst_mem {n : String} {p : String × String} (h : binInst n = some p) : n ∈ ExprSpec.binNames := by
+  unfold binInst at h; split at h <;> simp_all [ExprSpec.binNames]
 
 theorem binInst_res {n : String} {i j : String} (h : binInst n = some (i, j)) :
     reserved i = true ∧ reserved j = true := by
   unfold binInst at h
   split at h <;> (cases h <;> exact ⟨by decide, by decide⟩)
 
-theorem bin_res {n : String} (h : n ∈ VType.binNames) : reserved n = true := by
-  simp only [VType.binNames, List.mem_cons, List.not_mem_nil, or_false] at h
+theorem bin_res {n : String} (h : n ∈ ExprSpec.binNames) : reserved n = true := by
+  simp only [ExprSpec.binNames, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem prim_res {n : String} (h : VType.primSig n ≠ none) : reserved n = true := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
   have := primSig_names hp
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- the six special heads -/
@@ -173,13 +173,13 @@ theorem iteCond_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
     · cases hc
   · cases hc
 
-theorem bin_not_spec6 {n : String} (h : n ∈ VType.binNames) : n ∉ spec6 := by
+theorem bin_not_spec6 {n : String} (h : n ∈ ExprSpec.binNames) : n ∉ spec6 := by
   revert n; decide
 
 theorem prim_not_spec6 {n : String} (h : VType.primSig n ≠ none) : n ∉ spec6 := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
   have := primSig_names hp
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem spec6_res {n : String} (h : n ∈ spec6) : n ∈ resNames := by
@@ -319,7 +319,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
           obtain ⟨hs', hm⟩ := hsig n _ hs
           rw [hs] at hx; dsimp only at hx
           have hm6 : renN D n ∉ spec6 := fun h6 => hm (spec6_res h6)
-          have hnb : renN D n ∉ VType.binNames := fun hb => hm (by simp [resNames, hb])
+          have hnb : renN D n ∉ ExprSpec.binNames := fun hb => hm (by simp [resNames, hb])
           rw [xshApp_gen' hm6, binInst_none hnb]; dsimp only
           rw [ite_eq_left hl, hs']; dsimp only
           by_cases hmm : as.mapM (rec Γ) = some ps
@@ -429,7 +429,7 @@ theorem resNames_head : ∀ n ∈ resNames, n.toList.head? ≠ some 'n' := by de
 theorem prim_head {n : String} (h : VType.primSig n ≠ none) : n.toList.head? ≠ some 'n' := by
   obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp h
   have := primSig_names hp
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem renN_cases (D : List String) (n : String) : renN D n = n ∨ renN D n = "nanoProg." ++ n := by

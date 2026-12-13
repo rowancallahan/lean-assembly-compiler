@@ -405,7 +405,7 @@ theorem aux_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : X
             · rename_i hm
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               refine aux_call hn hnc ht ?_
               intro x hx
               obtain ⟨s', hs'⟩ := mapM_mem _ _ hm x hx

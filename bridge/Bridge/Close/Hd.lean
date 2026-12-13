@@ -571,7 +571,7 @@ theorem m_head {kf : Nat} {o : List (String × X × X)} (h : Gen.progOkB kf o = 
       obtain ⟨⟨ty, body⟩, hl, hty⟩ := hs
       exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, GenCases.lookup_mem hl, by
         simp only [hty, Option.map_some]; rfl⟩)
-    · have := primSig_names hp; simp at this
+    · have := primSig_names hp; simp [ExprSpec.primNames] at this
 
 theorem fragPre_close : ((Gen.fragPre ++ deqHeads).filter (fun p => closeName p.1)) = [(nm "m", mHead)] := by
   decide +kernel

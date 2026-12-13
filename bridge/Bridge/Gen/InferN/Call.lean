@@ -35,7 +35,7 @@ theorem case_call {ph d i Γ} {n : String} {as : List X} {ps : List Sh} {res : S
 theorem prim_tab {ph : List (Name × Head)} {n : String} {ps : List Sh} {res : Sh}
     (h : VType.primSig n = some (ps, res)) : fragTab ph (trName n) = some ⟨[], ps.map trS, trS res⟩ := by
   have := VType.primSig_names h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  simp only [ExprSpec.primNames, List.mem_cons, List.not_mem_nil, or_false] at this
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     (simp only [VType.primSig, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; rfl)
 end Bridge.Gen.InferN

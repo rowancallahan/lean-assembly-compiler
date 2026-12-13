@@ -200,7 +200,7 @@ theorem case_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : 
               cases hx
               have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
                 have := VType.primSig_names hp
-                constructor <;> (rintro rfl; simp at this)
+                constructor <;> (rintro rfl; simp [ExprSpec.primNames] at this)
               have hm' : ((spArgs i (.c n []) as).map Prod.fst).mapM (xsh sig k Γ) = some ps := by
                 rw [spArgs_fst]; exact hm
               exact case_call hn (prim_tab hp) (fa2_of_mapM rec _ ps hm' (hall hn))

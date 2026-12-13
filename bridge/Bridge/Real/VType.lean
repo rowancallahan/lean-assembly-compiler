@@ -18,11 +18,6 @@ def valSh : V → Sh
   | .b _ => .bf
   | .p a b => .p (valSh a) (valSh b)
 
-/-- the UInt64 binary operators `binV` interprets -/
-def binNames : List String :=
-  ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft", "HShiftRight.hShiftRight",
-   "HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
-
 /-- the instance (`i`, `j`) `binX` emits for each operator the general theorem covers so far -/
 def binInst : String → Option (String × String)
   | "HAdd.hAdd" => some ("instHAdd", "instAddUInt64")
@@ -166,13 +161,18 @@ theorem xsh_apps {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List 
     {as : List X} : xsh sig (k + 1) Γ (apps (.c n ls) as) = xshApp sig (xsh sig k) Γ (apps (.c n ls) as) := by
   rcases apps_shape (.c n ls) as (.inl ⟨n, ls, rfl⟩) with ⟨n', ls', h⟩ | ⟨f, a, h⟩ <;> rw [h] <;> rfl
 
+/-- `primSig` knows exactly nano's primitive names (`ExprSpec.primNames`, the one list) -/
 theorem primSig_names {n : String} {p : List Sh × Sh} (h : primSig n = some p) :
-    n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"] := by
-  unfold primSig at h; split at h <;> simp_all
+    n ∈ primNames := by
+  unfold primSig at h; split at h <;> simp_all [primNames]
 
 /-- the names the checker dispatches on before reaching a call -/
 def resNames : List String :=
   ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil"] ++ binNames
+
+/-- no primitive is one of the result-shape names -/
+theorem prim_names : ∀ n ∈ primNames, n ∉ resNames := by
+  decide
 
 /-- **program-level hypotheses** (decidable per program) -/
 structure ProgSh (P : Prog) (sig : String → Option (List Sh × Sh)) : Prop where
@@ -456,9 +456,7 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
     | succ k => simp [xsh, xshApp, spine] at hx; simp [valSh, hx]
   | env, _, _, .prim (n := n) (as := as) (vs := vs) ha hp, k, s, hx => by
     obtain ⟨ps, res, hps, hvs, hr⟩ := prim_sh hp
-    have key : ∀ m ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], m ∉ resNames := by
-      decide
-    have hn := key n (primSig_names hps)
+    have hn := prim_names n (primSig_names hps)
     cases k with
     | zero => simp [xsh] at hx
     | succ k =>

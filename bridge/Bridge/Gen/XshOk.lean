@@ -159,12 +159,12 @@ theorem xshApp_call_eq {sig : String → Option (List Sh × Sh)} {rec : List Sh 
   simp only [xshApp, spine_c]
   split
   all_goals first
-    | (exfalso; simp_all [resNames, VType.binNames]; done)
+    | (exfalso; simp_all [resNames, ExprSpec.binNames]; done)
     | skip
   rename_i _ n' ls' as' _ _ _ _ _ _ _ heq
   simp only [Prod.mk.injEq, X.c.injEq] at heq
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := heq
-  have hb : n ∉ VType.binNames := fun h => hn (by simp [resNames, h])
+  have hb : n ∉ ExprSpec.binNames := fun h => hn (by simp [resNames, h])
   simp only [binInst_none hb, ite_true]
   cases sig n with
   | some p => rfl
@@ -405,9 +405,6 @@ theorem branch {bs : Bs} {exp : Option Sh} {x : X} {ts : Option Sh} {r : Sh}
   | some t => simp [agree] at ha; subst ha; simpa using h.1
   | none => rw [hr rfl (h.2 rfl)]; simpa using h.1
 
-theorem prim_names : ∀ n ∈ ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"], n ∉ resNames := by
-  decide
-
 theorem primInfo_ok {p : Nat} (h0 : p ≠ 0) (h5 : p ≠ 5) (h9 : p ≤ 9) :
     (primInfo p).1 ∉ resNames ∧ VType.primSig (primInfo p).1 = some ((primInfo p).2.1.map psSh, (primInfo p).2.2) := by
   have : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 := by omega
@@ -498,7 +495,7 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
   nil := by
     refine ⟨fun _ _ => ⟨nilL_ok sig _, by simp⟩, fun _ _ => ?_⟩
     have hb : VType.primSig "bnew" = some ([], .bf) := rfl
-    exact ⟨call_ok (n := "bnew") (xs := []) (prim_names _ (by simp))
+    exact ⟨call_ok (n := "bnew") (xs := []) (prim_names _ (by simp [primNames]))
       (.inr ⟨H.prims _ (by simp [hb]), hb⟩) (XL_nil sig _), by simp⟩
   prim := by
     intro bs exp p as xs hp _ na
