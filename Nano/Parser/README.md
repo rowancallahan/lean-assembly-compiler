@@ -12,7 +12,7 @@
   `ParInv.lean`, the theorem `ParInv.parserSound` in `ParInvRun.lean`).
 * **proof** — the numeral check: `NumP*.lean` (7 files: `NumPBase`, `Lw`, `Main`, `Col`, `Walk`, `Class`, `Def`) and
   `NumSound.lean` (`u10_sound`: `C.u10` accepts only if `NumSpec.numOkP` holds, and then returns its input).
-* **proof** — facts other stages take: `ParSerLen`, `MainTyP`, `DBPar`, `ParTreeOK`, `ParRep`, `SelfOKP`.
+* **proof** — facts other stages take: `ParSerLen`, `NdSerLen`, `MainTyP`, `DBPar`, `ParTreeOK`, `ParRep`, `SelfOKP`.
 * Entry point for the rest of the proof: `ParInv.parserSound` (`ParInvRun.lean`; used by `Nano/Main/Compile.lean` `parStage`).
 
 | kind | files | lines |
@@ -52,6 +52,7 @@ bounds / typing / operand-count facts about `p`.
 * `ParInduct.lean` — the induction principle over the grammar's 8 mutual functions (`p_induct`, `p_fuel`, `p_fuel_le`).
 * `ParSpecLen.lean`, `ParSpecTail.lean` — small spec-side facts (`len'` has type Nat; the tail flag only admits self-calls).
 * `ParSerLen.lean` — `ser_len`: serialization is linear in the tokens.
+* `NdSerLen.lean` — `ser_pos`, `len_le_serL`, `mem_serL_len`: length facts of `Nd.ser` / `serL`, shared with `Nano/Ownership` and `Nano/Run`.
 * `MainTyP.lean` — parsed programs are well-kinded, hence never `.stuck` (`parsed_not_stuck`).
 * `DBPar.lean` — parsed bodies have Gen's prim operand counts.
 * `SelfOKP.lean` — `refParse_selfOK`: every def the reference parser accepts satisfies `SelfOK` (calls go to earlier defs; self-calls only in a loop's step arm).
