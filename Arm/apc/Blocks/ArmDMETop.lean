@@ -11,14 +11,10 @@ open Proven.Top Proven.Top.Alloc NanoMain
 
 theorem C_correct_nativeE_armDM (enc : List UInt8 → List UInt8) (hE : EncOKN enc) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn enc) :=
-  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable (compileOn enc))
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 h5 =>
-      C_correct_nativeE a64DMN enc hE (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+  armDM_lift (C_correct_nativeE a64DMN enc hE (by decide))
 
 theorem C_runs_nativeE_armDM (enc : List UInt8 → List UInt8) (hE : EncOKN enc) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn enc) :=
-  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable (compileOn enc))
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 =>
-      C_runs_nativeE a64DMN enc hE (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
+  armDM_lift_runs (C_runs_nativeE a64DMN enc hE (by decide))
 
 end Proven.Apc.Blocks

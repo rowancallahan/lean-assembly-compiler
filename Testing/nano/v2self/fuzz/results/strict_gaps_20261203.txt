@@ -1,0 +1,11 @@
+nano accepts, Lean rejects (found by fuzz_syntax after the generator fix; green e0bcd27a/69b2c534 B2 accepts them too).
+TYPE, an untyped literal in the same operator tree (or comparison) as an `if` leaf with a shift in one branch:
+  def g ( a b : UInt64 ) : UInt64 := ( if 1 < ( if a == a then ( a >>> 51 ) else a ) then a else b )     -- HAdd Nat UInt64
+  def g0 ( a : UInt64 ) : UInt64 := ( if a < ( ( 18446744073709551615 * ( if a < a then ( a >>> 37 ) else a ) ) / a ) then a else a )
+  def h ( c i : UInt64 ) : UInt64 := match ( 1 - ( if c < i then c else ( c >>> 2 ) ) ||| c &&& 13 ^^^ c ) with | w1 => c
+  def g0 ( a b : UInt64 ) : UInt64 := ( match ( ( a * ( 57 ||| ( if b == a then a else ( a >>> 52 ) ) ) ) , a ) with | ( p1 , q2 ) => a )
+  def g2 ( a : UInt64 ) : UInt64 := ( a * a ^^^ 1 ||| ( a - ( if a < a then a else ( a >>> 39 ) ) ) - a )
+  def h ( c i : UInt64 ) : UInt64 := ( c ^^^ 48 + c - c &&& ( if c == c then ( if c < c then ( i >>> 13 ) else c ) else c ) )
+TYPE, a `let` bound to a nested match with literal arms, then used beside a literal (Lean: "Type mismatch a : UInt64"):
+  def g0 ( a b : UInt64 ) : UInt64 := ( match a with | 10 => a | 5 => 0 | _ => ( let v14 := ( match b with | 1 => a | 2 => a | _ => match b with | 5 => 2 | 97 => 5 | 57 => b | _ => b ) ; ( match ( a , ( 10 - v14 ) ) with | ( p17 , q18 ) => match ( p17 , v14 ) with | ( p19 , q20 ) => a ) ) )
+LAYOUT: fuzz_syntax seed 20261203 valid 107 (a match arm `|` after a multi-line call, Lean's offside rule).

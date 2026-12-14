@@ -4,7 +4,7 @@ import Nano.Run.EVXL
 namespace Templates
 open CallProbe
 
-def aluF2 (op : Nat) : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp) := fun a b _ H => some (aluf op a b, H)
+def aluF2 (op : Nat) : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp) := fun a b _ H => some (binR op a b, H)
 
 def rdF1 (c29 : UInt64) (inp : Nat → UInt64) : UInt64 → Nat → Hp → Option (UInt64 × Hp) :=
   fun i _ H => some (if i.toNat < c29.toNat then inp i.toNat else 0, H)

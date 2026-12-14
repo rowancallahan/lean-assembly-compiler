@@ -2,43 +2,18 @@
 specification `natEncJ` (Nano/Run/NatEnc.lean): THE SHARED STATEMENTS.
 * The J VIEW the translator's accessor layer computes is in NatEnc.lean (`jk`, `jA` / `jB` / `jC`, `jop`); here `acode`
   (the atom code of `e35` / `candC`).
-* `JArmBits`: the bit-level facts (NATIVE-ARM-PROOF proves the instance `jArmBits` in Nano/Run/JArmBits.lean):
+* `JArmBits`: the bit-level facts (the instance `jArmBits` is proved in Nano/Run/JArmInst.lean):
   (L1 bytes → words `e68` / L6 words → bytes `e49` are `NanoMain.e68_g40` / `NanoMain.e49_wordBytes` of JArmBits.lean;)
   L2 the accessor layer on `encG j` for `JOK j`, L4 the A64 word
   encoders `e50` … `e63`, `e42`, `e56` (li), `e57` (memW), `e58` (aluC) against `ArmEnc`'s `Nat` encoders.
-  Every field is a small lemma with explicit ranges; if one is false as stated, change the statement and tell FABLE-M4.
+  Every field is a small lemma with explicit ranges.
 The structural layers (L3 `e35`/`e36`/`e37` = `cand` / length / `ok`; L5 the two passes; L7 the glue to the top
-theorem) are proved from `JArmBits` in JArmCand.lean / JArmPass.lean (FABLE-M4). -/
+theorem) are proved from `JArmBits` in JArmCand.lean / JArmPass.lean. -/
 import Nano.Codegen.JArm
 import Nano.Run.NatEnc
 import Nano.Run.ArmEncOK
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
-
-/-- the atom code of `e35` -/
-def acode : NTm → UInt64
-  | .li _ _ => 1
-  | .addi _ _ _ => 2
-  | .alu _ _ _ _ => 3
-  | .ld _ _ _ => 4
-  | .sd _ _ _ => 5
-  | .ldp _ _ _ sw => if sw then 7 else 6
-  | .cj .geu _ _ _ => 8
-  | .cj .ltu _ _ _ => 9
-  | .cj .eq _ _ _ => 10
-  | .lpz _ _ => 11
-  | .bgeu _ _ _ => 12
-  | .beqz _ _ => 13
-  | .bnez _ _ => 14
-  | .ldrbx _ _ _ => 15
-  | .slli _ _ _ => 16
-  | .bgetI => 0
-  | .bsetI => 0
-  | .bpushI => 18
-  | .align8 _ _ => 19
-  | .jal _ _ => 20
-  | .jalr _ => 21
-  | .sb _ _ => 22
 
 /-- **the bit-level facts about the translator** -/
 structure JArmBits : Prop where

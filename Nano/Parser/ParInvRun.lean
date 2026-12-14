@@ -44,8 +44,6 @@ open C BufL ParSpec ParRun
 
 abbrev Reach (toks : List Tok) (fs : List Frame) (st : St) : Prop := Star ([.defs], init toks) (fs, st)
 
-theorem isFlat_eq : Frame.isFlat = Frame.isFl := by funext f; cases f <;> rfl
-
 theorem reach_inDef {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (hR : Reach toks (f :: fs) st) (hf : f ≠ .defs) :
     inDefF fs = true := by
   have D := dinv_reach hR
@@ -56,8 +54,8 @@ theorem reach_inDef {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (h
   | _ => rfl
 
 theorem reach_noflat {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (hR : Reach toks (f :: fs) st)
-    (hf : f.isFl = false) : fs.all (fun f => !f.isFlat) = true := by
-  rw [isFlat_eq]; exact cinv_noflat (hR.cinv (cinv_init _)) hf
+    (hf : f.isFlat = false) : fs.all (fun f => !f.isFlat) = true := by
+  exact cinv_noflat (hR.cinv (cinv_init _)) hf
 
 
 theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k t ∈ toks → t < 2 ^ 64 := by
@@ -77,7 +75,7 @@ theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k 
     · exact ih t e
 
 theorem rep_tok0 {h ts : Buf} {st : St} {fs : List Frame} {toks : List Tok} (hT : TokL ts toks) (r : Rep h ts st fs) :
-    TokAt h 0 toks := tokAt_of r.1.1 r.2.1 r.1.2.2.2 hT 0 (Nat.zero_le _) rfl
+    TokAt h 0 toks := tokAt_of r.tokens.word r.tsLen r.tokens.count hT 0 (Nat.zero_le _) rfl
 
 /-- `hprev` of task 73 from the reachability obligation "the token before `afterColon` is no numeral" -/
 theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List Frame} {st : St}
@@ -93,7 +91,7 @@ theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List F
   have hne : pre ≠ [] := by intro e; simp [e] at ht
   obtain ⟨hn, _, _⟩ := rep_bounds r
   have x : TokAt h 0 (pre ++ st.toks) := by rw [hpre]; exact rep_tok0 hT r
-  rcases prev_cell hn x r.2.2.2.1 hne with ⟨t', e1, e2⟩ | ⟨y, e1, e2⟩ | ⟨v, e1⟩
+  rcases prev_cell hn x r.toks hne with ⟨t', e1, e2⟩ | ⟨y, e1, e2⟩ | ⟨v, e1⟩
   · rw [e1] at ht ⊢
     have hm : Tok.k t' ∈ toks := by rw [← hpre]; exact List.mem_append_left _ (List.mem_of_getLast? e1)
     have := tokL_kw hT t' hm
@@ -115,19 +113,19 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   have W := wf_star hR
   obtain ⟨g1, hg⟩ := wf_pre W
   have hD := reach_inDef hR hf
-  have hN := fun (e : f.isFl = false) => reach_noflat hR e
+  have hN := fun (e : f.isFlat = false) => reach_noflat hR e
   have hsv := W.inv.1
   have hSm := hR.small (small_init _)
   obtain ⟨sm1, sm2, sm3, sm4, -, sm6, -, -, sm9⟩ := hSm
   dsimp only at sm1 sm2 sm3 sm4 sm6 sm9
-  have hv4 : st.vals.length ≤ 4096 := r.2.2.2.2.2.2.2.1.2.2.2.1
+  have hv4 : st.vals.length ≤ 4096 := r.arena.valsLe
   have hnni : st.cur.nni < 2 ^ 63 := by
-    have rD := r.2.2.2.2.2.2.1
+    have rD := r.defs
     have hfd : f.isDefs = false := by cases f <;> first | rfl | exact absurd rfl hf
     have hD2 : inDefF (f :: fs) = true := by
       simp only [inDefF, List.all_cons, hfd, Bool.not_false, Bool.true_and]; exact hD
     rw [hD2] at rD
-    have := rD.2.2.2.2.1.1.1.2.2.2.2.2.2.1
+    have := rD.curRow.1.1.pfit
     have := reach_nni hR
     unfold NniOK at this; omega
   cases f with
@@ -149,7 +147,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | argAtom => exact h_argAtom r (hN rfl) hs
   | args c k => exact h_args r hs
   | mkCallN c d => simp [effF, St.g] at hg; exact h_mkCallN r hg.1.1 hs
-  | selfArgs => exact h_selfArgs r hD (reach_selfP hR) hs
+  | selfArgs nt => exact h_selfArgs r hD (hN rfl) (reach_selfP hR) hs
   | argCheck c k =>
     simp [effF, St.g] at hg
     refine h_argCheck r hD hg.1.1 ?_ ?_ hs
@@ -161,17 +159,17 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     simp [effF, St.g] at hg
     refine h_mkCall r hD (hN rfl) (by have := hg.1.1; omega) ?_ hs
     cases c with
-    | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgt, St.ctx] at this ⊢; omega
+    | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgtM, St.ctx] at this ⊢; first | omega | exact this.1
     | pr p => exact reach_prim32 hR ⟨n, Or.inr rfl⟩
   | shiftNum op => exact h_shiftNum r (hN rfl) hs
   | letPairX tl => exact h_letPairX r hs
   | letPairY x tl => exact h_letPairY r hs
-  | stash x => exact h_stash r hs
+  | stash x => exact h_stash r
   | letPairSemi y tl =>
     simp [effF, St.g] at hg; exact h_letPairSemi r (by intro e; simp [e] at hg) (cinv_stash (hR.cinv (cinv_init _))) sm1 sm6 hs
   | mkCont f' k =>
     simp [effF, St.g] at hg
-    exact h_mkCont r hD (hN rfl) (by have := hg.1.2.1; simp [St.ctx, rows] at this; omega) (by have := hg.1.1; omega) hs
+    exact h_mkCont r hD (hN rfl) (by have := hg.1.2.1; simp [St.ctx, rows] at this; omega) (by have := hg.1.1; omega) hg.1.1 hs
   | argName => exact h_argName r (hN rfl) hs
   | defs => exact absurd rfl hf
   | tyAtom => exact h_tyAtom r hs
@@ -202,8 +200,8 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | zeroDone => simp [effF, St.g] at hg; exact h_zeroDone r hD (by intro e; simp [e] at hg) hs
   | mkLoop => exact h_mkLoop r hD (hN rfl) hs
   | defEnd => exact h_defEnd r hD sm1 sm4 hs
-  | flat n => obtain ⟨a, b, c⟩ := reach_flat hR; exact h_flat r hD (by have := (rep_bounds r).2.2; omega) b c hs
-  | flatL ns => exact h_flatL r hD hs
+  | flat n => obtain ⟨a, b, c⟩ := reach_flat hR; exact h_flat r (by have := (rep_bounds r).2.2; omega) b c hs
+  | flatL ns => exact h_flatL r hs
   | defClose => exact absurd rfl hf2
   | tupRest => exact h_tupRest r hs
 
@@ -222,13 +220,13 @@ theorem reach_defClose {toks : List Tok} {fs : List Frame} {st : St} (hR : Reach
   | cons x r => simp [finalsLast, Frame.final] at this
 
 theorem status_acc {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (e : bget h 0 = 1) : st.acc = false := by
-  have := r.2.2.1; rw [e] at this
+  have := r.status; rw [e] at this
   cases ha : st.acc
   · rfl
   · rw [ha] at this; exact absurd this (by decide)
 
 theorem status_acc2 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (e : bget h 0 = 2) : st.acc = true := by
-  have := r.2.2.1; rw [e] at this
+  have := r.status; rw [e] at this
   cases ha : st.acc
   · rw [ha] at this; exact absurd this (by decide)
   · rfl
@@ -247,8 +245,8 @@ theorem step_any {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {f : Frame} 
 theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
     RepAPI ts toks (RepR ts toks) where
   init := ⟨rep_init ts toks hT hts, .refl _, rfl⟩
-  running := fun r => by have := r.1.2.2.1; rw [r.2.2] at this; simpa using this
-  ntasks := fun r => ntasks_of r.1.2.2.2.2.2.2.2.2.2.2.2.2.2
+  running := fun r => by have := r.1.status; rw [r.2.2] at this; simpa using this
+  ntasks := fun r => ntasks_of r.1.tasks
   step := by
     intro h f fs st r s1
     have hs : bget (step h) 0 ≠ 0 := by rw [s1]; decide
@@ -256,7 +254,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
     · subst hd
       obtain ⟨r0, hR, ha⟩ := r
       have e := reach_defs hR; subst e
-      obtain ⟨k, st', a, b⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_star hR) ha hs).1 s1
+      obtain ⟨k, st', a, b⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_defs_strict hR) ha hs).1 s1
       exact ⟨k, st', a, by simpa using b, by simpa using hR.trans (Star.one (fs := []) a), status_acc b s1⟩
     · obtain ⟨k, st', a, b⟩ := step_any hT r hd hs
       exact ⟨k, st', a, b, r.2.1.trans (Star.one a), status_acc b s1⟩
@@ -267,7 +265,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
     · subst hd
       obtain ⟨r0, hR, ha⟩ := r
       have e := reach_defs hR; subst e
-      obtain ⟨st', a, hacc, hl, hdrop, hD⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_star hR) ha hs).2 s2
+      obtain ⟨st', a, hacc, hl, hdrop, hD⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_defs_strict hR) ha hs).2 s2
       have hR' : Reach toks [] st' := by simpa using hR.trans (Star.one (fs := []) a)
       exact ⟨st', a, rfl, hacc, hl, fun _ => hdrop, fun h12 hm => main_of hD h12 hm (reach_names hT hR')⟩
     · exfalso

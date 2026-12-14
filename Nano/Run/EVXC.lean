@@ -36,7 +36,7 @@ def defS (p nl : Nat) (Sb : SemW) : List UInt64 → Nat → Hp → Option (List 
   fun args sp H => if H.top + 16 + 8 * (nl - p) ≤ sp then Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H else none
 
 theorem slotAddr_param {p S0 k : Nat} (hk : k < p) : slotAddr p S0 k = S0 + 16 + 8 * (p - 1 - k) := by
-  unfold slotAddr slotOff; rw [if_pos hk]; omega
+  unfold slotAddr slotOff; rw [ite_eq_left hk]; omega
 
 def callS (pa : Nat) (SA : SemW) (Sd : List UInt64 → Nat → Hp → Option (List UInt64 × Hp)) : SemW :=
   fun env sp H => (SA env sp H).bind fun r => Sd r.1 (sp - 8 * pa) r.2

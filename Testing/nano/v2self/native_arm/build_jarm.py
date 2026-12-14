@@ -11,7 +11,7 @@ P = {"Base": "Main/Chain", "Lex2": "Lexer/Lex2", "Par1": "Parser/Par1", "Own": "
 def stage(p):
     t = open(f"{R}/Nano/{P[p]}.lean").read()
     t = re.sub(r"/-.*?-/", "", t, flags=re.S)
-    t = "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C")))
+    t = "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter.")))
     assert not re.search(r"(?<!&)&&(?!&)|(?<!\|)\|\|(?!\|)|≤|≠", t), p
     return f"-- ===== {p} =====\n" + re.sub(r"\n{3,}", "\n\n", t).strip("\n") + "\n"
 def write(name, stages, driver):

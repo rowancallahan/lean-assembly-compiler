@@ -1,9 +1,9 @@
-/- Dead-code finder for Nano/<stages>.  usage:
+/- Dead-code finder for the stage folders of Nano/.  usage:
      lake build Nano.Main.REVIEW && lake env lean Testing/scripts/deadcode.lean > report.txt
    Roots: the theorems of REVIEW.lean (C_correctLO, sem_C, the SelfC theorems, C_runs / C_runsO / self_runs_C,
-   shiftInv, Msp_le / spaceC_le), SrcGen.link_pc, and every declaration of a Proof/Tests module.  Computes every constant
+   shiftInv, Msp_le / spaceC_le), SrcGen.link_pc, and every declaration of a Nano/Tests module.  Computes every constant
    reachable from the roots (types and values, transitively), then, per `Nano.<stages>.*` module in REVIEW's import
-   closure: declarations total / reachable.  Lines starting with:
+   closure: declarations total / reachable.  (`<stages>` = Lexer, Parser, …)  Lines starting with:
      MOD-LIVE  module name, reachable / total user declarations
      MOD-DEAD  module in the closure with NO reachable declaration (imported, but nothing it defines is used)
      DECL-DEAD an unreachable theorem/def in a live module (`name line`; auxiliary `_`-names and instances skipped)

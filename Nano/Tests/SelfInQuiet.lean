@@ -1,19 +1,23 @@
 /- Nano/Tests/SelfInQuiet: step B towards `Nonempty SelfIn`.  `F inp j`: the meaning of def `j` of C's
-source inside the whole program; `quiet`: the 219 push-free defs (`S`, closed under calls; checked by the kernel) never
+source inside the whole program; `quiet`: the 248 push-free defs (`S`, closed under calls; checked by the kernel) never
 report `cap`, on any input and any arguments. -/
 import Nano.Tests.SelfInCapFree
 import Nano.SelfHost.Cert.PC
+import Nano.SelfHost.Cert.Asm
 
 namespace Cert.CapFree
 open NanoMain ParSpec
 
 /-- the defs of C's source without a push whose callees are all in the list (generated: fixpoint over PC.all) -/
-def S : List Nat := [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33, 34, 35, 41, 42, 45, 46, 47, 49, 50, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 72, 73, 74, 75, 76, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 155, 157, 165, 166, 168, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 183, 184, 185, 186, 188, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 238, 242, 246, 251, 254, 259, 263, 264, 266, 267, 268, 275, 276, 277, 278, 279, 281, 287, 290, 294, 295, 314, 315, 316, 317, 318, 319, 321, 322, 326, 329]
+def S : List Nat := [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 53, 58, 59, 60, 61, 62, 68, 69, 72, 73, 74, 76, 77, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 183, 185, 193, 194, 196, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 212, 213, 215, 216, 217, 219, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 270, 274, 278, 283, 284, 288, 289, 295, 299, 300, 302, 303, 304, 311, 312, 313, 314, 315, 316, 317, 319, 325, 328, 332, 333, 352, 353, 354, 355, 356, 357, 359, 360, 364, 369]
 
 /-- every def in `S` has a push-free body calling only earlier members of `S` -/
 theorem S_ok : (S.all fun j => match PC.all[j]? with
     | some d => nf (S.filter (· < j)) d.body
     | none => false) = true := by decide +kernel
+
+/-- G5: no def of C's source calls itself (or a later def), so `means` gives each its `defMean` -/
+theorem callsAll_C : callsAll 0 PC.all = true := by decide +kernel
 
 /-- the meanings of the first `j` defs -/
 def Pre (inp : List UInt8) (j : Nat) : List Fn := means inp κC [] (PC.all.take j)
@@ -26,8 +30,8 @@ theorem means_append (inp : List UInt8) (κ : Nat) : ∀ (p q : List DefA) (ms :
 theorem means_prefix (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List Fn), ∃ r, means inp κ ms p = ms ++ r ∧ r.length = p.length
   | [], ms => ⟨[], by simp [means], rfl⟩
   | d :: p, ms => by
-    obtain ⟨r, h1, h2⟩ := means_prefix inp κ p (ms ++ [defMean inp κ ms d])
-    exact ⟨defMean inp κ ms d :: r, by simp only [means, h1, List.append_assoc, List.singleton_append], by simp [h2]⟩
+    obtain ⟨r, h1, h2⟩ := means_prefix inp κ p (ms ++ [defMeanX inp κ ms d])
+    exact ⟨defMeanX inp κ ms d :: r, by simp only [means, h1, List.append_assoc, List.singleton_append], by simp [h2]⟩
 
 /-- the meaning of def `j` inside the program -/
 def F (inp : List UInt8) (j : Nat) (d : DefA) : Fn := defMean inp κC (Pre inp j) d
@@ -48,11 +52,13 @@ theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.
   unfold Pre
   rw [e, means_append]
   simp only [means]
-  obtain ⟨r, h1, _⟩ := means_prefix inp κC ((PC.all.take j).drop (i + 1)) (means inp κC [] (PC.all.take i) ++ [defMean inp κC (means inp κC [] (PC.all.take i)) (PC.all[i]'(by omega))])
+  obtain ⟨r, h1, _⟩ := means_prefix inp κC ((PC.all.take j).drop (i + 1)) (means inp κC [] (PC.all.take i) ++ [defMeanX inp κC (means inp κC [] (PC.all.take i)) (PC.all[i]'(by omega))])
   rw [h1, List.append_assoc]
   have hl := pre_length inp i (by omega)
   unfold Pre at hl
-  rw [List.getElem?_append_right (by omega), hl]; simp [F, Pre]
+  have hc : callsLt (means inp κC [] (PC.all.take i)).length (PC.all[i]'(by omega)).body = true := by
+    rw [hl]; simpa using callsAll_get 0 PC.all callsAll_C i (by omega)
+  rw [List.getElem?_append_right (by omega), hl, defMeanX_noself _ _ _ _ hc]; simp [F, Pre]
 
 /-- **the push-free defs never report `cap`** -/
 theorem quiet (inp : List UInt8) : ∀ (j : Nat) (hj : j < PC.all.length), j ∈ S → ∀ ps, F inp j (PC.all[j]) ps ≠ .error .cap := by

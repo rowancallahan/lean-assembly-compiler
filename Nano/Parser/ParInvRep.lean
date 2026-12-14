@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvRep: Layer 3 (machine ↔ spec) representation relations that do not depend on the task `Frame`
-(see Testing/notes/NANO_V2_PARINV_DESIGN.md).  Box C owns this file; box D builds handler lemmas on it.
+(see Testing/notes/archive/NANO_V2_PARINV_DESIGN.md).  Box C owns this file; box D builds handler lemmas on it.
 * `TokAt h p toks`  : the token region from cursor `p` decodes to the spec tokens `toks` (numerals: 8 byte words, each < 256).
 * `RNRep h u n ids` / `KidsR h f ns ids` : the arena record u (8 words at d5 + 8u: tag, a, b, shape code, pending, first child, count,
   next) and its child chain represent box B's Layer-2 tree `n : ParRun.RN` EXACTLY; `ids` = the records read (u first).
@@ -116,14 +116,42 @@ end
 def opAt (h : Buf) (k : Nat) : UInt64 := bget h (d3 + k.toUInt64)
 
 open ParRun in
-/-- record u ↔ arena[u] (records read: `I u`, nodup, all allocated); operand k (TOP = 0) ↔ vals[k] -/
-def ArenaRep (h : Buf) (arena vals : List RN) : Prop :=
-  (bget h 9).toNat = arena.length ∧ arena.length ≤ 16384 ∧ (bget h 8).toNat = vals.length ∧ vals.length ≤ 4096 ∧
-  ∃ I : Nat → List UInt64,
-    (∀ u (hu : u < arena.length), RNRep h u.toUInt64 (arena[u]'hu) (I u) ∧ (I u).Nodup ∧ ∀ v ∈ I u, v.toNat < arena.length) ∧
-    (∀ k (hk : k < vals.length), let r := opAt h (vals.length - 1 - k)
-      ∃ hr : r.toNat < arena.length, arena[r.toNat]'hr = vals[k]'hk ∧ ∀ u, u < arena.length → r ∈ I u → r.toNat = u) ∧
-    (∀ k1 k2, k1 < vals.length → k2 < vals.length → opAt h k1 = opAt h k2 → k1 = k2) ∧
-    (∀ k1 k2, k1 < vals.length → k2 < vals.length → k1 ≠ k2 → ∀ v, v ∈ I (opAt h k1).toNat → v ∉ I (opAt h k2).toNat)
+/-- the arena and the operand stack, with the records each record reads (`I`) named -/
+structure ArenaRepI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) : Prop where
+  /-- h[9]: the number of records -/
+  nArena : (bget h 9).toNat = arena.length
+  arenaLe : arena.length ≤ 16384
+  /-- h[8]: the operand stack depth -/
+  nVals : (bget h 8).toNat = vals.length
+  valsLe : vals.length ≤ 4096
+  /-- record u is arena[u]; it reads the records `I u` (no duplicates, all allocated) -/
+  recs : ∀ (u : Nat) (hu : u < arena.length),
+    (RNRep h u.toUInt64 (arena[u]'hu) (I u)) ∧ ((I u).Nodup) ∧ (∀ (x : UInt64), x ∈ I u → x.toNat < arena.length)
+  /-- operand k (TOP = 0) is a record id whose node is vals[k], and it is the root of what it reads -/
+  ops : ∀ (k : Nat) (hk : k < vals.length), let r := opAt h (vals.length - 1 - k)
+    ∃ hr : r.toNat < arena.length, (arena[r.toNat]'hr = vals[k]'hk) ∧ (∀ (u : Nat), u < arena.length → r ∈ I u → r.toNat = u)
+  /-- distinct operand positions hold distinct ids -/
+  opsInj : ∀ (k1 k2 : Nat), k1 < vals.length → k2 < vals.length → opAt h k1 = opAt h k2 → k1 = k2
+  /-- distinct operands read disjoint records -/
+  opsSep : ∀ (k1 k2 : Nat), k1 < vals.length → k2 < vals.length → k1 ≠ k2 →
+    ∀ (x : UInt64), x ∈ I (opAt h k1).toNat → x ∉ I (opAt h k2).toNat
+
+open ParRun in
+/-- record u ↔ arena[u] (records read: `I u`, nodup, all allocated); operand k (TOP = 0) ↔ vals[k]: `ArenaRepI` for some `I` -/
+structure ArenaRep (h : Buf) (arena vals : List RN) : Prop where
+  exI : ∃ (I : Nat → List UInt64), ArenaRepI h arena vals I
+
+open ParRun in
+theorem ArenaRepI.rep {h : Buf} {arena vals : List RN} {I : Nat → List UInt64} (r : ArenaRepI h arena vals I) : ArenaRep h arena vals :=
+  ⟨⟨I, r⟩⟩
+
+namespace ArenaRep
+open ParRun
+variable {h : Buf} {arena vals : List RN}
+theorem nArena (r : ArenaRep h arena vals) : (bget h 9).toNat = arena.length := r.exI.elim fun _ x => x.nArena
+theorem arenaLe (r : ArenaRep h arena vals) : arena.length ≤ 16384 := r.exI.elim fun _ x => x.arenaLe
+theorem nVals (r : ArenaRep h arena vals) : (bget h 8).toNat = vals.length := r.exI.elim fun _ x => x.nVals
+theorem valsLe (r : ArenaRep h arena vals) : vals.length ≤ 4096 := r.exI.elim fun _ x => x.valsLe
+end ArenaRep
 
 end ParInv

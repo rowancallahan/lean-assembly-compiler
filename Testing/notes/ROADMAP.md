@@ -1,7 +1,69 @@
+> Removed pieces and how to recover them: [ARCHIVE.md](ARCHIVE.md). Current state: [STATUS.md](STATUS.md).
+
 # Target functions
 
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
-"Needs" = what the compiler lacks today (see `Testing/notes/ARRAYS.md` for the current language).
+"Needs" = what the compiler lacks today (see `Testing/notes/archive/ARRAYS.md` for the current language).
+
+## DESIGN DECISIONS (owner, 2026-12-04)
+* Keep the hand-proved lexer / desugar / parser (no parser-certificate approach).
+* Keep proving down to the real ISA models (Sail RISC-V, DeepMind ARM).
+* Keep the con-leche meaning link.
+* The ~20:1 proof:code ratio is acceptable: organize rather than shrink aggressively.
+* No big design changes now.
+* Build speed (owner, 2026-12-06): no build-time optimizing yet. Use judgment: a slowdown is fine if the feature really needs it (even up to 2x), not if it comes from something careless. Check in with the owner at about 10% slower than the previous green.
+* Structure over size (owner, 2026-12-06): prefer changes that make the next feature cheaper (fewer places to touch) even if line count stays the same or grows a little.
+* Backends (owner, 2026-12-06): RISC-V main route = Sail; ARM main route = DeepMind; x86-64 main route = Kraken (no vendor x86 model). Kraken AArch64 only as an optional extra target.
+
+LATER:
+* A reusable proof-by-enumeration gadget and a shared simulation/refinement framework (see Testing/notes/ABSTRACT_SURVEY.md when it lands).
+* Grow nano's features and use them in the parser to shrink the self-hosting proof, keeping self-hosting at every step.
+* x86-64 backend proved against Kraken (owner, 2026-12-06): third final backend; plan in X86_PLAN.md (branch keep_round1_x86).
+
+## LANE (owner, 2026-12-06)
+nano's own lane:
+* (a) a strict Lean subset whose meaning is Lean's (con-leche `Denotes` link);
+* (b) source text through a proven lexer / layout / parser;
+* (c) the self-hosting fixpoint;
+* (d) vendor ISA models: Sail RISC-V, DeepMind ARM, and planned x86-64 on Kraken.
+
+Not competing with Lean FRO work (the owner is in contact with J. Breitner). Before starting a feature, check whether
+con-agua (github.com/leanprover/con-agua, Apache-2.0: language L, verified L→x86 compiler on Kraken; records, tiered
+arrays, counted loops, inlining, bounds-check elimination) or con-ron already has it. Reuse the idea; if code is copied,
+attribute it (file header: source repo, commit sha, Apache-2.0 notice).
+
+## CONSOLIDATION PHASE (owner, 2026-12-03): STOP adding, cut down first
+The project expanded too far. Until the owner says otherwise:
+- SIMPLIFY ONLY. Keep the headline theorem statements and the definitions they mention unchanged. Every step must pass the MAIN CHECKS (headline theorems + std axioms + leanchecker; self-hosting; light fuzz; front-end comparison), with the same speed or better.
+- NO new features and NO memory work until the steps below are done.
+- Before any big work beyond simplifying (memory, new language features), MOVE THE STATEMENT DEFINITIONS INTO Spec/. The owner must be present for this. Today the headline theorem (Main/Joint.lean `nano_theorem`) uses definitions outside Spec/:
+  - emitXs (Nano/Expr/ExprSpec.lean);
+  - NoCap (Nano/Expr/Entry.lean, via pOf/Sem);
+  - Finishes (Nano/Expr/EntrySrc.lean);
+  - PreludeOk / envClose (bridge/Bridge/Close/Final.lean);
+  - EmittedModel / MainDenotes (Main/Joint.lean).
+  Machine, StartCorrect, CompileCorrect and memoryNeeded are already in Spec/.
+  Before the move, shrink what moves. E.g. the NoCap lemma (prove NoCap ↔ a small NoCap' so pOf's 67k-line closure leaves the statement; swap it in during the move), and characterising lemmas for envClose.
+- TARGET (owner, refined): excluding the Sail ARM model, ~300k lines today; cut by AT LEAST 30-40% now, with ~100k code + ~100k proof as the ceiling and ~50k + 50k as the long-term aim. ORGANIZING is the priority. DEPFREE (the nk checker) is PAUSED during consolidation.
+- (earlier wording) TARGET SIZE: about 50k lines of code + 50k lines of proof, at most 100k + 100k. Baseline 2026-12-03 (green cb67d6f1), 1.03M .lean lines:
+  - 593k: frozen Sail ARM model (generated, keep but move out of the main tree; Sail RISC-V stays in its deps repo);
+  - ~105k: generated data;
+  - ~87k: Legacy (still imported by 288 Testing files);
+  - ~248k: hand-written.
+- Plan: (1) converge the pending branches through the gates and prune stale branches; (2) measure the baselines (export size, build time, lines by kind); (3) shrink, guided by Testing/notes/archive/SIMPLIFY_AUDIT.md: generated data out of the statement closures, legacy/parked modules, duplicate layers; (4) organize below the top-level folders and consolidate the notes; (5) with the owner, redo Spec/; (6) then resume features.
+- Sail ARM model (Arm/model, 593k lines) and its proofs: removed from the main line 2026-12-04 (owner, F2); recoverable from commit f1b601899219d3bcb9b331f6d4392110dc32c356 (Testing/notes/ARCHIVE.md). The ARM gate goes through DeepMind only.
+
+## END GOAL (owner, 2026-12-03): the self-checking loop
+1. nano's compiler compiles itself (fixed point B3 = B2): DONE.
+2. that self-compiled compiler compiles the checker `nk` (b2_nk.sh): DONE.
+3. the compiled `nk` type-checks the export of the compiler's own correctness theorems (`nano_theorem` and the others), with no Lean elaborator or con-leche at run time.
+
+Milestones, in order:
+- (a) compiled nk runs, and matches #eval nk and con-leche byte-for-byte on the diff inputs plus a light fuzz, on RV and ARM;
+- (b) nk checks the prelude (L1). Needs M3–M6 and an input-limit raise to ~16–64 MB (a Spec change, owner);
+- (c) nk checks a lean-align proof: `bandDoublingAlign_equals_getBestAlignment` is ~2,764 decls, est. 13–22 MB; see KSW_EXPORT_SIZE.md;
+- (d) nk checks the compiler's own theorems (L3). The export was 777 MB / 41,839 decls when measured on 2026-11-30. Re-measure after the SIMPLIFY import-closure cut. Needs streaming input (Spec, owner) and memory reclamation (memory work).
+Standing DEPFREE checks: b2_nk.sh (compiled compiler compiles nk), nk_fe.sh --check (our elaborator = Lean's on nk), the differential tests vs con-leche, and (from (a)) compiled-nk = #eval = con-leche with a light fuzz.
 
 ## Invariants (owner, 2026-11-21) — every change must keep both
 1. Strict Lean compatibility: nano's language is a subset of Lean's. Every program nano accepts, Lean accepts with the
@@ -62,7 +124,7 @@ Reuse the earlier Expr-level work in Legacy/Riscv/Frontx (kernel-checked equatio
 * PACKED OUTPUT (owner, 2026-11-21; LATER, separate project): compiled output up to ~200 MB (cap 2^28 bytes).  Today
   every buffer has one shared capacity κ and the output is one word per byte, so output ≤ κ and memory = 8(κ+2) per
   bnew (SYNTAX_EXP.md "Design note: raising the buffer capacity κ").  Needs a byte-packed output buffer or output
-  written directly to the output region, and/or per-buffer capacities; the source bound 2^20 is Spec/Top.lean:76.
+  written directly to the output region, and/or per-buffer capacities; the input bound 2^20 is `StartCorrect.inputSmall` (Spec/Top.lean:79); the source-text bound 2^20 is in `compileC` (Nano/Main/Compile.lean:66).
   Lead / owner: per-buffer sizes (only the output buffer large) plus packed output are needed BEFORE con-leche
   (estimated 3-10 MB of code).  κ = 2^21 (2 MiB output) is the interim step.
 
@@ -83,8 +145,34 @@ knapsack, edit distance, Floyd–Warshall, Dijkstra, max-flow.
 merge sort → word arrays (CRC-32) → calls + stack (tree evaluator) → allocator (linked list) →
 hash map → tagged dispatch (interpreter) → big numbers → SHA-256 → read con-leche / con-ron and fill gaps.
 
+## Next front-end job: LAYOUT strictness (coordinator, 2026-12-03; after keep_round1_fuzzfix merges) — DONE on keep_round1_strict-layout (Testing/notes/LAYOUT.md)
+nano accepts programs that Lean's offside rules reject (a known strictness gap, Testing/TRUST.md). Repro: fuzz_syntax seed
+20261203 valid 107 (before the generator fix): a match whose first arm `| 65 =>` sits at column ~330 (behind a
+`@[reducible] private ` prefix) and a later arm `| w13 =>` at column 266; Lean's `matchAlts` is `many1Indent`
+(`checkColGe`), so it ends the match and fails on `|`. Planned fix: column tracking in Lex2 / LexSpec (each token's
+column, or a line-start flag), and a check in Dsg's match desugaring (every later arm's `|` at column ≥ the first's);
+lexer + desugar proofs. Survey the other offside rules in the same family (application arguments `colGt`, `fun`/`let`
+bodies, `if`/`match` continuations, `where`) and include those nano can violate.
+
 # Standing decisions (from the owner)
 
+- MAIN CHECKS (owner, 2026-12-03; the gate for EVERY merge to green; changes below Spec/ are fine when they pass):
+  1. Headline theorems: build + standard axioms + `leanchecker --fresh` for Joint, JointLean (Main/) and JointCloseDM
+     (S5, Main/lakefile-arm.toml); root `Testing/scripts/review_axioms.sh` (slot 6).
+  2. Self-hosting: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix: `Testing/scripts/selfhost_gate.sh` PASS.
+  3. Fuzzing, LIGHT (owner refinement: a few hundred programs/inputs, minutes, fixed seed): nano vs Lean
+     (`fuzz_syntax.py` + `lean_check.py`), nano vs `Sem` on QEMU RV + ARM (`qfuzz.py`), J level (`fuzz_jarm.py`,
+     `divrem_j.py`). G5 adds recursive programs (deep, shallow, out of fuel, buffer / pair results) to the generators.
+  4. Front end vs Lean's elaborator on our own program: LeanC regenerates identically (`lean_side.sh` + `gen_leanc.py`)
+     and `Nano.Expr.CLean` (C_lean_all) builds; DEPFREE's `nk_lean` when its checker lands.
+  One script: `Testing/scripts/main_checks.sh [WORKDIR]` runs what a machine can and prints SKIP for the slot-6 / S5
+  parts (`ROOT=1` / `ARM=1` run them here when the root / ARM packages build locally).
+- Toolchain (owner, 2026-12-02): Lean 4.35.0-rc3, and from now on follow con-leche's Lean version. Sail ARM stays
+  frozen at 051035f0 (4.34.1); everything else moves (branch keep_round1_rc3).
+- Emitter tracks elaboration (owner, 2026-12-02, option (a)): when Lean changes how a phrase elaborates, nano's emitter
+  (ExprSpec/EmitStr) emits the new term; no compatibility shims. First case, rc3: UInt64 `==` elaborates via
+  `Std.PreorderPackage.toBEq … instLinearOrderPackageUInt64` (private, `Name.num`), so `beqInstU` is that chain, trusted
+  `trName` maps the `_private.….0.…` component to `Name.num`, and tinyg carries `beq_u64_pkg`.
 - Scope: a SUB-compiler for pure functions, bytes in → bytes out (`Spec/Encode.lean`). No IO, no OS interaction.
   The OS (or a boot stub) only loads blocks and reads the result; "a correctly functioning OS hosts the process" is a stated assumption.
 - The compiler is one pure Lean function. Any number of internal passes/optimisations is fine if proved:
@@ -234,7 +322,7 @@ hash map → tagged dispatch (interpreter) → big numbers → SHA-256 → read 
   version of those two. lean-zip / lean-svg / book only where they share features (arrays, structures). Every Opus
   round takes its targets from the latest depth probes (CONLECHE_DEPTH2.md, SELFHOST_DEPTH2.md when they land),
   biggest blocker first. Organisation: one route (the shared IR) for every front end, notes indexed in
-  Testing/notes/INDEX.md, small pieces merged as they finish.
+  Testing/notes/archive/INDEX.md, small pieces merged as they finish.
   lean-zip and lean-svg (and the book) are deliberately easier intermediate targets: when a con-leche / self-hosting
   round is stuck, switch to them to build the missing feature on a simpler case, then return.
 - Order and self-hosting track (owner, 2026-11-16): (1) con-leche (the consistent Lean checker) first; (2) then
@@ -256,7 +344,7 @@ Measured yield (BLOCKER_YIELD.md, merged): con-leche greedy starts with 0-ary co
    translator-shape bugs (+83: `PANIC at Expr.appArg!`, `instantiateForall, too many parameters`, kernel `Sim argument has type Type 1`)
    and polymorphic type variables (+105: the compiler's IR types are generic in the register type ρ; monomorphise at the use site).
    So round 1 = constants + monomorphisation of type variables + those translator crashes; round 2 = IR S3.
-Ranking of later features from the Haiku yield analysis (`Testing/notes/BLOCKER_YIELD.md`, branch blocker-yield).
+Ranking of later features from the Haiku yield analysis (`Testing/notes/archive/BLOCKER_YIELD.md`, branch blocker-yield).
 
 ## Trusted base: the six items (owner, 2026-11-16, FINAL)
 
@@ -416,7 +504,7 @@ Before the one-go full run (compile the whole nano compiler from one revision, t
 must be present and final on ONE branch:
 - every stage's source (lexer, parser 2a/2b, inliner, expander, assembler), its bridge theorem (`= original` for every
   input) and its stage theorem (`Implements1With`, Sail axioms only), plus the composition `Nano.selfHosted`;
-- a manifest `Testing/notes/NANO_MANIFEST.md`: per stage, the file, the bridge, the stage theorem, build wall time (≤ 5 min),
+- a manifest `Testing/notes/archive/NANO_MANIFEST.md`: per stage, the file, the bridge, the stage theorem, build wall time (≤ 5 min),
   `#print axioms` line;
 - `check.sh` passes, with no sorry and no new axioms.
 Then tag that revision. The full run (one build, the QEMU/Sail tests, the self-run, the fixed point later) uses only the
@@ -448,7 +536,7 @@ IR-STRONG RECONCILED (2026-11-17): branch merge-ir-strong = main + ir-strong (+ 
 nano's `[leaveC; leave; mov a1 r0; ret]`; the OOM exit keeps the shared `encK .exit` (gp not restored), so nano's
 `binary` words are unchanged (same 55529-word hash) and `CompileRunsL` proofs for the IR are dropped (GAP, next tag).
 `CompileCorrectL` / `CompileCorrectRV` / `implements_of_compileL` / `S3.implements` and `S3.implements1` all proved.
-check.sh ALL CHECKS PASSED (2385 s). Details: Testing/notes/IR_STRONG.md "Reconciliation with nano v1".
+check.sh ALL CHECKS PASSED (2385 s). Details: Testing/notes/archive/IR_STRONG.md "Reconciliation with nano v1".
 
 ### RELEASE MARKERS (owner, 2026-11-17 17:10): no tags
 Releases are marked by a commit on main whose message says it is the final addition (e.g. "nano v1 FINAL: …"), not by
@@ -466,7 +554,7 @@ git tags. nano v1 FINAL = this commit: main contains nano-parse-s3 rc2 (152f05b,
   Once compiler #2 self-hosts, its features move onto compiler #2 incrementally ("start small and grow the
   self-hosting one" rather than self-hosting #1 with all features at once).
 - Terminology: v1 `Nano.selfHosted` = proven bare-metal nano compiler built by compiler #1; "compiles itself" = v2.
-- STATUS (branch nano-v2, 2026-11-17): plan + increment 1 (comparisons + `if`) in Testing/notes/NANO_V2.md:
+- STATUS (branch nano-v2, 2026-11-17): plan + increment 1 (comparisons + `if`) in Testing/notes/archive/NANO_V2.md:
   `Nano.V2.nano_stack_correct` proved (Sail axioms only), oracle fuzz 0 differences, QEMU+Sail 1344 pairs; v1 untouched.
   Found: v1 `nanoElab` accepts an empty binder group `( : UInt64)` (Lean rejects) — NANO_V2.md C1.
 
@@ -498,12 +586,12 @@ draft the owner may review later; changes after the freeze still go through the 
 ### PAUSED (owner, 2026-11-17 21:00). All boxes archived; recurring checks disabled.
 Branch heads (each has a HANDOFF section):
 - nano-v2 f3fe8b9: language + back end (increments 1–4 + products/loops/buffers front end, codegen proofs except
-  buffers; HANDOFF "pause 20:50" in Testing/notes/NANO_V2.md).
+  buffers; HANDOFF "pause 20:50" in Testing/notes/archive/NANO_V2.md).
 - nano-v2-src 33b1ab5: OWNER REVIEW CHECKPOINT. Nano/V2Self/ = whole nano compiler as nano-subset source, ALL accepted
-  by nano's own front end incl. the nano driver `m`; Testing/notes/NANO_V2_CHECKPOINT.md (HANDOFF inside).
+  by nano's own front end incl. the nano driver `m`; Testing/notes/archive/NANO_V2_CHECKPOINT.md (HANDOFF inside).
 - nano-v2-boot 2e49781: bootstrap B₁ via S3 (4 stages + parser bridge p2bVS_eq; parser S3 compile unverified);
   HANDOFF in Testing/notes/NANO_V2_BOOT.md. Optional until the owner chooses the self-hosting route.
-- Templates on main: Testing/notes/NANO_V2_SKELETONS.lean (round 5) and NANO_V2_SKELETONS6.lean (round 6), verified 4.29.
+- Templates on main: Testing/notes/archive/NANO_V2_SKELETONS.lean (round 5) and NANO_V2_SKELETONS6.lean (round 6), verified 4.29.
 - s3-rec 6e9e02a (con-leche WIP, paused earlier).
 RESUME: owner reviews Nano/V2Self/ and decides the self-hosting route. Then restart one Opus language+back-end box
 (buffer proof via round-6 F, Sail loop layer via E, result/status + ImplementsBytes), Sonnet boxes as needed, a Haiku
@@ -584,7 +672,7 @@ ARM proof and the larger code work.
 - BRANCHES (owner, 2026-11-20): nano-v2-src = Lean 4.29, RISC-V proven, unmodified RISC-V model.
   lean-4.34 = Lean 4.34.1, machine-independent chain + ARM (RISC-V model not built there).
   rv434-experiment = both on 4.34.1 with a HAND-EDITED RISC-V model (clearly marked; never merged without owner review).
-  See Testing/notes/BRANCHES.md.
+  See Testing/notes/archive/BRANCHES.md.
 - LATER (fuzz finding, 2026-11-20): each fresh list reserves a fixed 4 MiB (2^19 x 8 B) of work memory that is never
   reused, so ~20 fresh lists exhaust 80 MiB. Correct (OOM is reported, never a wrong answer) but wasteful. Fix together
   with the capacity work: growable lists or reuse.
@@ -593,7 +681,7 @@ ARM proof and the larger code work.
 
 ## MERGED TO MAIN (2026-11-20)
 nano-v2-src merged into main: RISC-V proven (Lean 4.29, unmodified Sail RISC-V model; C_correctLO / C_runsO);
-ARM proven on DeepMind's arm64 model (Lean 4.34.1; C_correct_armDM / C_runs_armDM, loader premise ArmLoader;
+ARM proven on DeepMind's arm64 model (Lean 4.34.1; C_correct_armDM / C_runs_armDM, loader premise PermLoader;
 independently rebuilt by two sessions, standard 3 axioms). Working ARM back end + nano translator rv2arm (certified
 source meaning, CertArm), shims (1 GiB work), compile.sh / run.sh / try_arm.sh / cross_check.sh. In progress on
 nano-v2-src: the same ARM theorem on the official Sail ARM model (C_correct_armSail), then RISC-V model regeneration
@@ -601,18 +689,22 @@ with the official Sail tool on 4.34.1.
 NEXT (owner, 2026-11-20), in order: (1) expected total program size (code vs source, where the 512 KB / 1 MB limits
 bite); (2) speed of compiled programs; (3) grow the parser's accepted syntax until it can express con-leche.
 - ORDER + RULES (owner, 2026-11-20): (a) all machines on ONE Lean version (RISC-V regenerated model + ARM on 4.34.1);
-  (b) basic speed work, measured by exact executed-instruction counts (Testing/notes/BENCH.md baseline);
+  (b) basic speed work, measured by exact executed-instruction counts (Testing/notes/archive/BENCH.md baseline);
   (c) THEN grow the accepted syntax toward con-leche, one construct at a time. Every growth step must keep all proofs
   green (REVIEW axioms as pinned, RISC-V + ARM theorems build) AND must not regress the benchmark baseline
   (self-compile instruction count and the example table); each step gets a CHANGELOG entry.
   Also per step: a short code check: total code size per area (compiler source, proofs, glue) does not grow
   without reason, no dead code (deadcode tool), shared abstractions reused instead of duplicated (e.g. one generic
-  machine adapter, one block table). Size table kept in Testing/notes/CODE_SIZE.md.
+  machine adapter, one block table). Size table kept in Testing/notes/archive/CODE_SIZE.md.
 
 ## Later (owner, 2026-11-20)
 - Sail ARM: the theorem temporarily makes no claim about sp (register 31; Sail-local mapping, see Arm/sail/NOTES.md).
   Later: restore sp (prove it unchanged / reset on exit) by exporting SP_EL0/SP_EL3/PSTATE.SP from the full_* lemmas.
 - Later: reset the memory chunks (work/scratch regions) on exit, so the caller gets them back in a defined state.
+
+## Later (owner, 2026-12-04)
+- Instantiate the headline for the CURRENT compiler source (the self-hosted program), generated at build time rather than
+  committed; replaces the removed DsM/DsTiny demo (see ARCHIVE.md).
 
 ## Order after release-434 (owner, 2026-11-20)
 1. Cleanup (low risk) that also prepares optimization: archive dead code, prune dead decls, dedupe the rv2arm table,
@@ -660,7 +752,7 @@ Order (each: measure on BENCH.md programs + self-compile, then prove; proofs gre
 ## ARM in the spec (owner-approved 2026-11-20; after the reorg-nano merge)
 - Define the ARM machine(s) in `Spec/` (as `riscv` is), so `C_correct_armSail` is stated against a reviewed `Spec/`
   machine, not one defined in `Arm/sail`. Owner reviews the new `Spec/` text; re-freeze FROZEN.sha256 only after approval.
-- DeepMind's `ArmLoader` precondition (code executable, data blocks readable+writable) is met by any normal loader /
+- DeepMind's `PermLoader` precondition (code executable, data blocks readable+writable) is met by any normal loader /
   shim mapping; state that in the shim notes. Memory wiping on exit is the separate "reset memory chunks" item.
 - Later: native ARM backend (no RISC-V translation); notes in TRUST.md say how the current ARM theorems are built.
 

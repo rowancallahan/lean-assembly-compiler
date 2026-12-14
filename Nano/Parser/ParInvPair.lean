@@ -5,9 +5,6 @@ import Nano.Parser.ParInvIntern
 namespace ParInv
 open C BufL ParSpec ParRun
 
-/-- v9's width word of code `s` read from `h` -/
-def v9w (h : Buf) (s : UInt64) : UInt64 := if s < 5 then 1 else bget h ((d7 + 8192) + 3 * (s - 5) + 2)
-
 /-- the heap after allocating pair row `n` = (x, y, zx + zy): scratch 31, the row, h[26] := n + 1, h[25] := n + 5 -/
 def allocHeap (g : Buf) (x y zx zy : UInt64) (n : Nat) : Buf :=
   bset (bset (bset (bset (bset (bset (bset g 31 zx) 31 zy) (d7 + 8192 + 3 * n.toUInt64) x) (d7 + 8192 + 3 * n.toUInt64 + 1) y)
@@ -17,28 +14,28 @@ theorem v10_alloc (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt6
     (hl : 31 < g.length) (hw : ¬ (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
     v10 1 g x y n.toUInt64 = allocHeap g x y (v9w g x) (v9w (bset g 31 (v9w g x)) y) n := by
   have hc : n.toUInt64 < d15 := by rw [UInt64.lt_iff_toNat_lt]; simp [show d15.toNat = 8192 from rfl]; omega
-  have hw' := hw; simp only [v9w, bb31 g hl, bb31' g hl] at hw'
+  have hw' := hw; simp only [v9w] at hw'
   rw [v10]
-  simp only [hn, beq_self_eq_true, if_true, beq_iff_eq, hx4, hy4, if_false, hc, v9, allocHeap, v9w, bb31 g hl, bb31' g hl, hw']
+  simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq, hx4, hy4, ite_false, hc, v9, allocHeap, v9w, bb31 g hl, bb31' g hl, hw']
 
 /-- WIDTH CAP: a pair of width ≥ 2^20 is not allocated (status 0) -/
 theorem v10_capdead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64) (hx4 : x ≠ 4) (hy4 : y ≠ 4) (hcap : n < 8192)
     (hl : 31 < g.length) (hw : (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
     bget (v10 1 g x y n.toUInt64) 0 = 0 := by
   have hc : n.toUInt64 < d15 := by rw [UInt64.lt_iff_toNat_lt]; simp [show d15.toNat = 8192 from rfl]; omega
-  have hw' := hw; simp only [v9w, bb31 g hl, bb31' g hl] at hw'
+  have hw' := hw; simp only [v9w] at hw'
   rw [v10]
-  simp only [hn, beq_self_eq_true, if_true, beq_iff_eq, hx4, hy4, if_false, hc, v9, bb31 g hl, bb31' g hl, hw']
+  simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq, hx4, hy4, ite_false, hc, v9, bb31 g hl, bb31' g hl, hw']
   exact stat0 _ (by simp [length_bset]; omega)
 
 theorem v10_dead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64) (hn2 : n < 2 ^ 32) (hl : 0 < g.length)
     (hf : x = 4 ∨ y = 4 ∨ ¬ n < 8192) : bget (v10 1 g x y n.toUInt64) 0 = 0 := by
   rw [v10]
-  simp only [hn, beq_self_eq_true, if_true, beq_iff_eq]
+  simp only [hn, beq_self_eq_true, ite_true, beq_iff_eq]
   by_cases hx : x = 4
-  · simp only [hx, if_true]; exact stat0 _ hl
+  · simp only [hx, ite_true]; exact stat0 _ hl
   by_cases hy : y = 4
-  · simp only [hx, hy, if_true, if_false]; exact stat0 _ hl
+  · simp only [hx, hy, ite_true, ite_false]; exact stat0 _ hl
   have hc : ¬ n.toUInt64 < d15 := by
     rcases hf with h | h | h
     · exact absurd h hx
@@ -47,7 +44,7 @@ theorem v10_dead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64
       have e : n.toUInt64.toNat = n := by simp; omega
       rw [e, show d15.toNat = 8192 from rfl] at q
       exact q
-  simp only [hx, hy, hc, if_false]; exact stat0 _ hl
+  simp only [hx, hy, hc, ite_false]; exact stat0 _ hl
 
 theorem alloc_eff (g : Buf) (x y zx zy : UInt64) (n : Nat) (hcap : n < 8192) (hl : 184384 ≤ g.length) :
     ∀ G, G = allocHeap g x y zx zy n →
@@ -68,12 +65,12 @@ theorem alloc_eff (g : Buf) (x y zx zy : UInt64) (n : Nat) (hcap : n < 8192) (hl
   unfold allocHeap
   refine ⟨by simp only [length_bset], ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u25]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [u25, u26]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u26]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [u25, b0]; omega), bget_bset' _ _ _ _ (by rw [u26, b0]; omega), bget_bset' _ _ _ _ (by rw [b2, b0]; omega), bget_bset' _ _ _ _ (by rw [b1, b0]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [b0]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [u25, b1]; omega), bget_bset' _ _ _ _ (by rw [u26, b1]; omega), bget_bset' _ _ _ _ (by rw [b2, b1]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [b1]; omega)]
-  · rw [bget_bset' _ _ _ _ (by rw [u25, b2]; omega), bget_bset' _ _ _ _ (by rw [u26, b2]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [b2]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [u25, u26]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [u26]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [u25, b0]; omega), bget_bset_other _ _ _ _ (by rw [u26, b0]; omega), bget_bset_other _ _ _ _ (by rw [b2, b0]; omega), bget_bset_other _ _ _ _ (by rw [b1, b0]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [b0]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [u25, b1]; omega), bget_bset_other _ _ _ _ (by rw [u26, b1]; omega), bget_bset_other _ _ _ _ (by rw [b2, b1]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [b1]; omega)]
+  · rw [bget_bset_other _ _ _ _ (by rw [u25, b2]; omega), bget_bset_other _ _ _ _ (by rw [u26, b2]; omega), bget_bset_same _ _ _ (by (try simp only [length_bset]); rw [b2]; omega)]
   · intro j j25 j26 j31 jrow
-    rw [bget_bset' _ _ _ _ (by rw [u25]; omega), bget_bset' _ _ _ _ (by rw [u26]; omega), bget_bset' _ _ _ _ (by rw [b2]; omega), bget_bset' _ _ _ _ (by rw [b1]; omega), bget_bset' _ _ _ _ (by rw [b0]; omega), bget_bset' _ _ _ _ (by rw [u31]; omega), bget_bset' _ _ _ _ (by rw [u31]; omega)]
+    rw [bget_bset_other _ _ _ _ (by rw [u25]; omega), bget_bset_other _ _ _ _ (by rw [u26]; omega), bget_bset_other _ _ _ _ (by rw [b2]; omega), bget_bset_other _ _ _ _ (by rw [b1]; omega), bget_bset_other _ _ _ _ (by rw [b0]; omega), bget_bset_other _ _ _ _ (by rw [u31]; omega), bget_bset_other _ _ _ _ (by rw [u31]; omega)]
   · rw [drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by rw [b2]; omega), drop_bset0 _ _ _ (by rw [b1]; omega),
       drop_bset0 _ _ _ (by rw [b0]; omega), drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)]
 
@@ -81,7 +78,7 @@ theorem pairCode {h : Buf} {i : Nat} (hi : i < 8192) {x y : UInt64} {l r : Sh}
     (e0 : bget h (d7 + 8192 + 3 * i.toUInt64) = x) (e1 : bget h (d7 + 8192 + 3 * i.toUInt64 + 1) = y)
     (e2 : bget h (d7 + 8192 + 3 * i.toUInt64 + 2) = (l.width + r.width).toUInt64) (sa : ShapeCode h x l) (sb : ShapeCode h y r) :
     ShapeCode h (i.toUInt64 + 5) (.p l r) := by
-  have t5 : (i.toUInt64 + 5).toNat = i + 5 := by rw [tn_add _ _ (by simp; omega)]; simp; omega
+  have t5 : (i.toUInt64 + 5).toNat = i + 5 := by rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega
   have e5 : i.toUInt64 + 5 - 5 = i.toUInt64 := by
     apply UInt64.toNat_inj.mp
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [t5]; simp))]; rw [t5]; simp; omega
@@ -94,7 +91,8 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     (hs : bget (v10 16777216 g x y 0) 0 ≠ 0) :
     l ≠ .nt ∧ r ≠ .nt ∧ l.width + r.width < 2 ^ 20 ∧ Rep (v10 16777216 g x y 0) ts { st with ty := some (.p l r) } fs := by
   obtain ⟨hn7, hl, har⟩ := rep_bounds R
-  obtain ⟨d12, dl, d27, drows, dcur, dzero, dz0, ⟨s26, sz, sd⟩, _⟩ := R.2.2.2.2.2.2.1
+  have d12 := R.defs.nDefs; have dl := R.defs.defsLe; have d27 := R.defs.pfreeLe; have drows := R.defs.row; have dcur := R.defs.curRow; have dzero := R.defs.zeroAbove; have dz0 := R.defs.pfreeZero
+  obtain ⟨s26, sz, sd⟩ := R.defs.shRows
   have hn : bget g 26 = (bget g 26).toNat.toUInt64 := by simp
   generalize hnn : (bget g 26).toNat = n at hn s26 sz sd
   have hsc := v10_scan g x y n hn (by omega) n 16777216 0 (by omega) (by omega)
@@ -106,8 +104,8 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     have el := ShapeCode.det sa hx; have er := ShapeCode.det sb hy
     subst el er
     by_cases hw : (1048575 : UInt64) < bget g (d7 + 8192 + 3 * i.toUInt64 + 2)
-    · rw [if_pos hw] at hs; exact absurd (stat0 _ (by omega)) hs
-    rw [if_neg hw] at hs ⊢
+    · rw [ite_eq_left hw] at hs; exact absurd (stat0 _ (by omega)) hs
+    rw [ite_eq_right hw] at hs ⊢
     have hsum : l'.width + r'.width < 2 ^ 20 := by
       rw [sw, UInt64.lt_iff_toNat_lt, show (1048575 : UInt64).toNat = 1048575 from rfl, Nat.toUInt64, UInt64.toNat_ofNat',
         Nat.mod_eq_of_lt (by omega)] at hw
@@ -125,7 +123,7 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     have hlnt : l ≠ .nt := fun e => hx4 (e ▸ hx).nt_code
     have hrnt : r ≠ .nt := fun e => hy4 (e ▸ hy).nt_code
     have ezx : v9w g x = l.width.toUInt64 := v9_cw (o := some l) hx
-    have c31 : ∀ (z j : UInt64), j.toNat ≠ 31 → bget (bset g 31 z) j = bget g j := fun z j a => bget_bset' _ _ _ _ (by simp; omega)
+    have c31 : ∀ (z j : UInt64), j.toNat ≠ 31 → bget (bset g 31 z) j = bget g j := fun z j a => bget_bset_other _ _ _ _ (by simp; omega)
     have ezy : v9w (bset g 31 (v9w g x)) y = r.width.toUInt64 :=
       v9_cw (o := some r) (hy.frame (fun j a _ => c31 _ j (by omega)))
     have ewid0 : l.width.toUInt64 + r.width.toUInt64 = (l.width + r.width).toUInt64 := by simp
@@ -140,7 +138,9 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
       omega
     obtain ⟨L, e25, e26, eb0, eb1, eb2, U, Dr⟩ := alloc_eff g x y l.width.toUInt64 r.width.toUInt64 n hcap hl _ rfl
     generalize allocHeap g x y l.width.toUInt64 r.width.toUInt64 n = G at L e25 e26 eb0 eb1 eb2 U Dr ⊢
-    obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := R
+    have rT := R.tokens; have rts := R.tsLen; have r0 := R.status; have r3 := R.toks; have r11 := R.nx
+    have rB := R.binds; have rD := R.defs; have rA := R.arena; have r25 := R.ty; have r29 := R.stash
+    have r30 := R.arm; have r32 := R.sslot; have rO := R.out; have rK := R.tasks
     have cS : ∀ j : UInt64, j.toNat < 64 → j.toNat ≠ 25 → j.toNat ≠ 26 → j.toNat ≠ 31 → bget G j = bget g j :=
       fun j a b c d => U j b c d (Or.inl (by omega))
     have cLo : ∀ j : UInt64, 64 ≤ j.toNat → j.toNat < 155712 → bget G j = bget g j :=
@@ -150,7 +150,7 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     have et : TokAgree g G := ⟨cS 7 (by decide) (by decide) (by decide) (by decide), fun j hj => cHi j (by omega)⟩
     have es : ShPres g G := shPres_alloc n sz (fun j a b => U j (by omega) (by omega) (by omega) (Or.inl b))
     have ewid : l.width.toUInt64 + r.width.toUInt64 = (l.width + r.width).toUInt64 := by simp
-    have t26 : (bget G 26).toNat = n + 1 := by rw [e26, tn_add _ _ (by simp; omega)]; simp; omega
+    have t26 : (bget G 26).toNat = n + 1 := by rw [e26, U64.toNat_add _ _ (by simp; omega)]; simp; omega
     have hsr : ShRows G := by
       refine ⟨by rw [t26]; omega, fun k h1 h2 => ?_, fun k hk => ?_⟩
       · rw [t26] at h1
@@ -196,10 +196,10 @@ theorem h_tyPair {h ts : Buf} {st : St} {l : Sh} {fs : List Frame} (r : Rep h ts
   simp only [Frame.code, FrameArgs] at E ea
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E
-  have ea' : ShapeCode (bset h 5 fs.length.toUInt64) a l := ea.frame (fun j a _ => bget_bset' _ _ _ _ (by simp; omega))
+  have ea' : ShapeCode (bset h 5 fs.length.toUInt64) a l := ea.frame (fun j a _ => bget_bset_other _ _ _ _ (by simp; omega))
   generalize bset h 5 fs.length.toUInt64 = g at E R1 ea'
   obtain ⟨rr, hr⟩ := Option.isSome_iff_exists.mp hty
-  have sc := R1.2.2.2.2.2.2.2.2.1 rr hr
+  have sc := R1.ty rr hr
   have ev : step h = v10 16777216 g a (bget g 25) 0 := by rw [E]; simp [v96, v130]
   rw [ev] at hs ⊢
   have hrw : rr.width < 2 ^ 20 := by rw [hr] at hty20; exact hty20

@@ -1,0 +1,52 @@
+# ARM VERSION of Main/lakefile.toml (use: `lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM`; setup in Main/ARM_BUILD.md).
+# The joint end-to-end statement plus its DeepMind ARM instance, in ONE Lean environment on con-leche's toolchain
+# (4.35.0-rc3): nano's sources, the bridge's, DeepMind's arm64 model and the ARM back-end proof (Arm/apc), all built
+# here. Roots: Joint, JointCloseDM.
+name = "nano-main"
+defaultTargets = ["Joint"]
+# share con-leche's build with the bridge package (same rev, same toolchain)
+packagesDir = "../bridge/.lake/packages"
+
+[[require]]
+name = "con-leche"
+git = "https://github.com/dwijayuda/con-leche"
+rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+
+# DeepMind's AArch64 semantics (google-deepmind/code-verification @ b0f729a, sparse checkout next to the repo, NOT vendored; see Arm/apc/README.md)
+[[require]]
+name = "arm64"
+path = "../../deps/code-verification/arm64-semantics/Arm64"
+
+# nano's sources (one copy): the entry closure and the Expr modules the bridge imports
+[[lean_lib]]
+name = "NanoSrc"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
+srcDir = ".."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.+"]
+
+# the bridge's sources
+[[lean_lib]]
+name = "BridgeSrc"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
+srcDir = "../bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+# the DeepMind back-end proof (Arm/apc: Apc.* middle layer files that Blocks import, and Blocks.*), sources from the same tree
+[[lean_lib]]
+name = "ApcSrc"
+srcDir = "../Arm/apc"
+globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]   # explicit (as Arm/apc/lakefile.toml): a glob picks up stray files
+
+[[lean_lib]]
+name = "BlocksSrc"
+srcDir = "../Arm/apc"
+globs = ["Blocks.+"]
+
+[[lean_lib]]
+name = "Joint"
+moreLeanArgs = ["--tstack=400000"]   # not on ApcSrc/BlocksSrc: Blocks.A64DM hits a kernel "deep recursion" error with --tstack=400000 (S5, 4.35.0-rc3)
+srcDir = "."
+roots = ["Joint", "JointCloseDM"]
+# JointCloseSail (Sail ARM) is not in the tree: removed in consolidation (Main/ARM_BUILD.md, Testing/notes/ARCHIVE.md).

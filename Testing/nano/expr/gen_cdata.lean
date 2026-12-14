@@ -18,7 +18,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"namespace {args[1]!}\nopen ParSpec ExprSpec\n"
   IO.println s!"def ds : List DefI := [\n  {",\n  ".intercalate (ds.map diS)}]\n"
   let ks := as.map (·.kind); let ws := as.map (·.nres)
-  IO.println s!"/-- each def's Nat slots (checked against `natList`, i.e. NumSpec.slotNat, in Nano/Expr/CNat.lean) -/"
+  IO.println s!"/-- each def's Nat slots (`natList`, i.e. NumSpec.slotNat, at generation time; no theorem checks them) -/"
   IO.println s!"def natC : List (List Nat) := [{", ".intercalate (as.map fun da => toString (natList ks ws da))}]\n"
   IO.println s!"def st : Sd := ({bl (sideLets toks)},\n  {bl (sideNils toks)})\n"
   IO.println s!"end {args[1]!}"

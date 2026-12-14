@@ -106,4 +106,10 @@ structure DefXS (KL : LayW) (C : List J) (f p q : Nat) (IG : St → Prop) (hb E0
       vs.length = q ∧ (∀ i, i < q → s'.m ((s.x 31).toNat + 8 * p - 8 * (i + 1)) = vs.getD i 0) ∧ s'.x 8 = s.x 8 ∧
       HRel hb s' H' ∧ HAl H' ∧ ∀ a, (s.x 31).toNat + 8 * p ≤ a → s'.m a = s.m a
 
+/-- the IF head's branch is a safe step, for every row of the comparison table -/
+theorem safe_cmp (KL : LayW) {C : List J} {q cmp : Nat} (s : St) (hc : C[q]? = some (cmpJ cmp)) : SafeX KL C (q, s) := by
+  unfold cmpJ cmpR at hc
+  cases hk : (CmpTab.row cmp).br <;> cases hw : (CmpTab.row cmp).swap <;>
+    simp only [hk, hw, brJ, Bool.false_eq_true, ↓reduceIte] at hc <;> (simp only [SafeX, hc]; decide)
+
 end Templates

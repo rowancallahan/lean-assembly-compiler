@@ -18,8 +18,9 @@ import Nano.Codegen.JArmTop
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc JT CallProbe
 
-/-- the native code generator in nano, from source text -/
-def genNano (x : List UInt8) : List UInt8 := C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))
+/-- the native code generator in nano, from source text (after the layout check, as `mC`) -/
+def genNano (x : List UInt8) : List UInt8 :=
+  if C.l10 x == 1 then C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 
 /-- **the native AArch64 compiler** -/
 noncomputable def compileNano : SrcC → Option CompiledA := compileGen genNano
@@ -29,15 +30,15 @@ theorem e72_all : ∀ (k : Nat) (w : Buf) (i : Nat), w.length < 2 ^ 64 → C.e72
     ∀ p, i ≤ p → p < w.length → (w.getD p 0).toNat < 2 ^ 32
   | 0, _, _, _, h, _, _, _ => absurd rfl h
   | k + 1, w, i, hw, h, p, hip, hp => by
-    have hi : i.toUInt64 < bsize w := by rw [bsize_tU]; exact (tU_lt (by omega) (by omega)).2 (by omega)
+    have hi : i.toUInt64 < bsize w := by rw [GenRef.bsize_u]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 (by omega)
     simp only [C.e72] at h
-    rw [if_pos hi] at h
+    rw [ite_eq_left hi] at h
     by_cases hb : 4294967295 < bget w i.toUInt64
-    · rw [if_pos hb] at h; exact absurd rfl h
-    · rw [if_neg hb, tU_succ (by omega)] at h
+    · rw [ite_eq_left hb] at h; exact absurd rfl h
+    · rw [ite_eq_right hb, U64.toU_succ _ (by omega)] at h
       rcases Nat.eq_or_lt_of_le hip with rfl | hlt
       · have : ¬ (4294967295 : UInt64).toNat < (bget w i.toUInt64).toNat := fun h' => hb (UInt64.lt_iff_toNat_lt.2 h')
-        have e : bget w i.toUInt64 = w.getD i 0 := by unfold bget; rw [ArmRA.toU_toNat (by omega)]
+        have e : bget w i.toUInt64 = w.getD i 0 := by unfold bget; rw [U64.toU_toNat _ (by omega)]
         rw [e] at this
         have h32 : (4294967295 : UInt64).toNat = 4294967295 := by decide
         omega
@@ -59,9 +60,9 @@ theorem g40_ne (c : List UInt8) (w : Buf) : ∀ (n : Nat) (i : UInt64) (o : List
   | n + 1, i, o, h => by
     rw [C.g40]
     by_cases hi : i < bsize w
-    · rw [if_pos hi]
+    · rw [ite_eq_left hi]
       exact g40_ne c w n _ _ (by simp [put])
-    · rw [if_neg hi]; exact h
+    · rw [ite_eq_right hi]; exact h
 
 /-- `g40` on a buffer of non-zero size emits bytes (its first iteration runs; no bound on the list length) -/
 theorem g40_first (c : List UInt8) (w : Buf) (n : Nat) (h : bsize w ≠ 0) : C.g40 (n + 1) c w 0 [] ≠ [] := by
@@ -69,7 +70,7 @@ theorem g40_first (c : List UInt8) (w : Buf) (n : Nat) (h : bsize w ≠ 0) : C.g
     rw [UInt64.lt_iff_toNat_lt]
     have : (bsize w).toNat ≠ 0 := fun e => h (UInt64.toNat_inj.1 e)
     exact Nat.pos_of_ne_zero this
-  rw [C.g40, if_pos h0]
+  rw [C.g40, ite_eq_left h0]
   exact g40_ne c w n _ _ (by simp [put])
 
 variable {M : Machine} {X W : M.State → Nat → Prop}
@@ -79,11 +80,16 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
   -- the output as an opaque list (no unfolding of the generator in definitional checks)
   obtain ⟨Bx, hBx⟩ : ∃ Bx, Bx = genNano x := ⟨_, rfl⟩
   rw [← hBx]
-  have hgn : genNano x = C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by unfold genNano; rfl
+  have hlay : (C.l10 x == 1) = true := by
+    by_cases e : (C.l10 x == 1) = true
+    · exact e
+    · exact absurd (show genNano x = [] by unfold genNano; rw [ite_eq_right e]) hx
+  have hgn : genNano x = C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) := by unfold genNano; rw [ite_eq_left hlay]
   have hx' : C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) ≠ [] := by rw [← hgn]; exact hx
   obtain ⟨g, hg⟩ : ∃ g, g = C.e70 (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := ⟨_, rfl⟩
   have gb : mC x = C.g40 16777216 x g 0 [] := by
-    have e0 : mC x = C.g42 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := by unfold mC C.g41; rfl
+    have e0 : mC x = C.g42 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 := by
+      unfold mC; rw [ite_eq_left hlay]; unfold C.g41; rfl
     rw [e0, hg, g42_e70]
   have he71 : C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) =
       if (C.e72 16777216 g 0 == 0) = true then [] else
@@ -91,11 +97,11 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
     rw [hg]; simp only [C.e71]
   rw [he71] at hx'
   by_cases c1 : (C.e72 16777216 g 0 == 0) = true
-  · rw [if_pos c1] at hx'; exact absurd rfl hx'
-  rw [if_neg c1] at hx' he71
+  · rw [ite_eq_left c1] at hx'; exact absurd rfl hx'
+  rw [ite_eq_right c1] at hx' he71
   by_cases c2 : (bsize (C.e64 g) == 0) = true
-  · rw [if_pos c2] at hx'; exact absurd rfl hx'
-  rw [if_neg c2] at hx' he71
+  · rw [ite_eq_left c2] at hx'; exact absurd rfl hx'
+  rw [ite_eq_right c2] at hx' he71
   have h64 : C.e64 g ≠ [] := fun e => c2 (by rw [e]; rfl)
   have h72 : C.e72 16777216 g (0 : Nat).toUInt64 ≠ 0 := fun e => c1 (by
     have e' : C.e72 16777216 g 0 = 0 := e
@@ -104,8 +110,8 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
   have h64' := h64
   rw [e64_eq] at h64'
   by_cases d1 : (bsize g == 0) = true
-  · rw [if_pos d1] at h64'; exact absurd rfl h64'
-  rw [if_neg d1] at h64'
+  · rw [ite_eq_left d1] at h64'; exact absurd rfl h64'
+  rw [ite_eq_right d1] at h64'
   -- C's own output is non-empty (no bound on the AST list): `g40`'s first iteration runs
   have hmne : mC x ≠ [] := by
     rw [gb]
@@ -115,11 +121,11 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
     have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha
     rw [hg]; omega
   by_cases d2 : 262144 < bsize g
-  · rw [if_pos d2] at h64'; exact absurd rfl h64'
+  · rw [ite_eq_left d2] at h64'; exact absurd rfl h64'
   have hd2 : ¬ 262144 < g.length := fun h => d2 (by
-    rw [bsize_tU]
+    rw [GenRef.bsize_u]
     apply UInt64.lt_iff_toNat_lt.2
-    rw [ArmRA.toU_toNat gl]
+    rw [U64.toU_toNat _ gl]
     exact h)
   have hw32 : ∀ w ∈ g, w.toNat < 2 ^ 32 := by
     intro w hw
@@ -158,12 +164,12 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
 
 /-- **the nano native compiler is correct on AArch64** (any machine with the A64 steps) -/
 theorem C_correct_nano (A : A64SemN M X W) (S : StepOK) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileCorrectP M (ArmLoader X W) compileNano :=
+    CompileCorrectP M (PermLoader X W) compileNano :=
   C_correct_g (natLaws A (natLawsOK A)) genNano (genOKG_nano S) hwin
 
 /-- **the nano native compiler runs correctly on AArch64, with any work block** -/
 theorem C_runs_nano (A : A64SemN M X W) (S : StepOK) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileRunsP M (ArmLoader X W) compileNano :=
+    CompileRunsP M (PermLoader X W) compileNano :=
   C_runs_g (natLaws A (natLawsOK A)) genNano (genOKG_nano S) hwin
 
 end NanoMain

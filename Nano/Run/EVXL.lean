@@ -3,7 +3,6 @@ Layout: HEAD h: ld t0, fuel(s0); beq t0, x0, +2; jal STEP; zero arm Z (tail) …
 step arm (tail).  Exits of both arms go to X = h + len (the epilogue start), CONTINUE goes back to h.
 Semantics `loopS`: by recursion on the fuel (slot 0).  The run theorem is `loopXS` (EVSLoop.lean). -/
 import Nano.Run.EVXT
-import Nano.Run.Loop
 namespace Templates
 open CallProbe
 

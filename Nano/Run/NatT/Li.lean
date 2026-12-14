@@ -62,9 +62,9 @@ theorem movk_bit (r : UInt64) {c j i : Nat} (hc : c < 2 ^ 16) (hj : j < 4) (hi :
   by_cases h : 16 * j ≤ i ∧ i < 16 * j + 16
   · simp [h, hi, show i - 16 * j < 16 by omega]
   · by_cases h1 : 16 * j ≤ i
-    · simp [h, h1, hi, show ¬ i - 16 * j < 16 by omega, ge16 hc (show 16 ≤ i - 16 * j by omega)]
+    · simp [h1, hi, show ¬ i - 16 * j < 16 by omega, ge16 hc (show 16 ≤ i - 16 * j by omega)]
       intro _; omega
-    · simp [h, h1, hi]
+    · simp [h1, hi]
 
 /-- `movz #c, lsl 16j` : the bits -/
 theorem movzH_bit {c j i : Nat} (hc : c < 2 ^ 16) (hj : j < 4) :
@@ -104,7 +104,7 @@ theorem chunk_fill {V e j : Nat} (he : e = 0 ∨ e = 65535) (hc : chk V j = e) {
   · simp [fb]
   · simp [fb, tb65535]; omega
 
-theorem inv_skip {V e j : Nat} {r : UInt64} (he : e = 0 ∨ e = 65535) (hc : chk V j = e) (hj : j < 4) (hI : Inv V e r j) :
+theorem inv_skip {V e j : Nat} {r : UInt64} (he : e = 0 ∨ e = 65535) (hc : chk V j = e) (hI : Inv V e r j) :
     Inv V e r (j + 1) := by
   intro i hi
   rw [hI i hi]
@@ -114,16 +114,16 @@ theorem inv_skip {V e j : Nat} {r : UInt64} (he : e = 0 ∨ e = 65535) (hc : chk
     · simp [h1, h2]; exact (chunk_fill he hc (by omega) (by omega)).symm
     · simp [h1, h2]
 
-theorem inv_movk {V e j : Nat} {r : UInt64} (hc : chk V j ≠ e) (hj : j < 4) (hI : Inv V e r j) :
+theorem inv_movk {V e j : Nat} {r : UInt64} (hj : j < 4) (hI : Inv V e r j) :
     Inv V e (movkV r (chk V j) j) (j + 1) := by
   intro i hi
   rw [movk_bit r (chk_lt V j) hj hi]
   by_cases h1 : 16 * j ≤ i ∧ i < 16 * j + 16
-  · rw [if_pos h1, if_pos (by omega)]
+  · rw [ite_eq_left h1, ite_eq_left (by omega)]
     have := chk_bit (V := V) (j := j) (b := i - 16 * j) (by omega)
     rw [show 16 * j + (i - 16 * j) = i by omega] at this
     exact this
-  · rw [if_neg h1, hI i hi]
+  · rw [ite_eq_right h1, hI i hi]
     by_cases h3 : i < 16 * j
     · simp [h3, show i < 16 * (j + 1) by omega]
     · simp [h3, show ¬ i < 16 * (j + 1) by omega]
@@ -133,7 +133,7 @@ theorem inv_eq {V r : UInt64} {e : Nat} (hI : Inv V.toNat e r 4) : r = V := by
   apply Nat.eq_of_testBit_eq
   intro i
   by_cases hi : i < 64
-  · have := hI i hi; rw [if_pos (by omega)] at this; exact this
+  · have := hI i hi; rw [ite_eq_left (by omega)] at this; exact this
   · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le r.toNat_lt (Nat.pow_le_pow_right (by omega) (by omega))),
       Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le V.toNat_lt (Nat.pow_le_pow_right (by omega) (by omega)))]
 
@@ -160,7 +160,7 @@ theorem chain_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d
     by_cases hc : chk V j = e
     · have hch : chain (armReg d) V e (n + 1) j = chain (armReg d) V e n (j + 1) := by simp [chain, hc]
       rw [hch] at hA ⊢
-      exact ih (j + 1) h r s (by omega) hM hA (inv_skip he hc (by omega) hI)
+      exact ih (j + 1) h r s (by omega) hM hA (inv_skip he hc hI)
     · have hch : chain (armReg d) V e (n + 1) j =
           ArmEnc.movk (armReg d) (chk V j) j :: chain (armReg d) V e n (j + 1) := by simp [chain, hc]
       rw [hch] at hA ⊢
@@ -171,7 +171,7 @@ theorem chain_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d
         (fun i hi => by
           have := hA (i + 1) (by simp; omega)
           rw [show h + (i + 1) = h + 1 + i by omega] at this
-          simpa using this) (inv_movk hc (by omega) hI)
+          simpa using this) (inv_movk (by omega) hI)
       refine ⟨s', r', Runs.trans r1 R, ?_, I⟩
       rw [show h + (ArmEnc.movk (armReg d) (chk V j) j :: chain (armReg d) V e n (j + 1)).length
         = h + 1 + (chain (armReg d) V e n (j + 1)).length by simp; omega]
@@ -179,7 +179,7 @@ theorem chain_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d
 
 /-- the first word, skipping equal chunks; some chunk differs from `e` -/
 theorem walk_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d : Nat}
-    (hd : mapped d = true) (h0 : d ≠ 0) (V e : Nat) (hV : V < 2 ^ 64) (he : e = 0 ∨ e = 65535) (st0 : CallProbe.St) :
+    (hd : mapped d = true) (h0 : d ≠ 0) (V e : Nat) (he : e = 0 ∨ e = 65535) (st0 : CallProbe.St) :
     ∀ n j h (r : UInt64) (s : M.State), j + n = 4 → NMid X W K A s0 (CallProbe.wr st0 d r) h s →
       (∀ i < (walk0 (armReg d) V e n j).length, A[h + i]? = (walk0 (armReg d) V e n j)[i]?) → Sk V e j →
       (∃ k, j ≤ k ∧ k < 4 ∧ chk V k ≠ e) →
@@ -214,22 +214,22 @@ theorem walk_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d 
       have key : ∃ s1 r1, Runs M s s1 ∧ NMid X W K A s0 (CallProbe.wr st0 d r1) (h + 1) s1 ∧ Inv V e r1 (j + 1) := by
         by_cases he0 : e = 0
         · subst he0
-          rw [if_pos rfl] at a0
+          rw [ite_eq_left rfl] at a0
           obtain ⟨s1, r1, N1⟩ := n_movzH S hM hB a0 hd h0 (chk_lt V j) hj4
           rw [wr_wr] at N1
           refine ⟨s1, _, r1, N1, ?_⟩
           intro i hi
           rw [movzH_bit (chk_lt V j) hj4]
           by_cases h1 : i < 16 * j
-          · simp [h1, show i < 16 * (j + 1) by omega, show ¬ 16 * j ≤ i by omega]; simpa [fb] using hSk i h1
+          · simp [show i < 16 * (j + 1) by omega, show ¬ 16 * j ≤ i by omega]; simpa [fb] using hSk i h1
           · by_cases h2 : i < 16 * (j + 1)
-            · simp [h1, h2, show 16 * j ≤ i by omega]
+            · simp [h2, show 16 * j ≤ i by omega]
               have := chk_bit (V := V) (j := j) (b := i - 16 * j) (by omega)
               rw [show 16 * j + (i - 16 * j) = i by omega] at this
               exact this
-            · simp [h1, h2, fb, show 16 * j ≤ i by omega]
+            · simp [h2, fb, show 16 * j ≤ i by omega]
               exact ge16 (chk_lt V j) (by omega)
-        · rw [if_neg he0] at a0
+        · rw [ite_eq_right he0] at a0
           have he65 : e = 65535 := by omega
           subst he65
           obtain ⟨s1, r1, N1⟩ := n_movn S hM hB a0 hd h0 (by omega) hj4
@@ -238,14 +238,14 @@ theorem walk_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d 
           intro i hi
           rw [movn_bit (by omega) hj4 hi]
           by_cases h1 : i < 16 * j
-          · simp [h1, show i < 16 * (j + 1) by omega, show ¬ 16 * j ≤ i by omega, hSk i h1, fb]
+          · simp [show i < 16 * (j + 1) by omega, show ¬ 16 * j ≤ i by omega, hSk i h1, fb]
           · by_cases h2 : i < 16 * (j + 1)
-            · simp [h1, h2, show 16 * j ≤ i by omega]
+            · simp [h2, show 16 * j ≤ i by omega]
               rw [comp_bit (chk_lt V j) (by omega)]
               have := chk_bit (V := V) (j := j) (b := i - 16 * j) (by omega)
               rw [show 16 * j + (i - 16 * j) = i by omega] at this
               simp [this]
-            · simp [h1, h2, fb, show 16 * j ≤ i by omega]
+            · simp [h2, fb, show 16 * j ≤ i by omega]
               exact ge16 (by omega) (by omega)
       obtain ⟨s1, r1, R1, N1, I1⟩ := key
       obtain ⟨s', r', R, N, I⟩ := chain_run S hB hd h0 V e he st0 n (j + 1) (h + 1) r1 s1 (by omega) N1 hA' I1
@@ -258,7 +258,7 @@ theorem walk_run (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d 
 theorem wr_self (st : CallProbe.St) (d : Nat) : CallProbe.wr st d (st.x d) = st := by
   unfold CallProbe.wr; split
   · rfl
-  · cases st; simp only [CallProbe.upd]; congr; funext i; unfold CallProbe.upd; split <;> simp_all
+  · cases st; simp only; congr; funext i; unfold CallProbe.upd; split <;> simp_all
 
 /-- some chunk differs from the fill, for the two fills `li` uses -/
 theorem exists_ne {V : Nat} (hV : V < 2 ^ 64) {e : Nat} (he : e = 0 ∨ e = 65535) (h1 : 65536 ≤ V)
@@ -278,7 +278,7 @@ theorem walk_all (S : A64SemN M X W) (hB : K.base + 4 * A.length ≤ 2 ^ 32) {d 
     (hA : ∀ i < (walk0 (armReg d) v.toNat e 4 0).length, A[h + i]? = (walk0 (armReg d) v.toNat e 4 0)[i]?) :
     ∃ s', Runs M s s' ∧ NMid X W K A s0 (CallProbe.wr st d v) (h + (walk0 (armReg d) v.toNat e 4 0).length) s' := by
   have hV := v.toNat_lt
-  obtain ⟨s', r', R, N, I⟩ := walk_run S hB hd h0 v.toNat e hV he st 4 0 h (st.x d) s (by omega)
+  obtain ⟨s', r', R, N, I⟩ := walk_run S hB hd h0 v.toNat e he st 4 0 h (st.x d) s (by omega)
     (by rw [wr_self]; exact hM) hA (fun i hi => by omega) (exists_ne hV he h1 h2)
   have hr : r' = v := inv_eq I
   rw [hr] at N
@@ -310,9 +310,9 @@ theorem n_li (S : A64SemN M X W) {h d n : Nat} {v : UInt64} (hM : NMid X W K A s
         if cnt v.toNat 0 < cnt v.toNat 65535 then walk0 (armReg d) v.toNat 65535 4 0 else walk0 (armReg d) v.toNat 0 4 0 := by
       simp [liL, c1, c2]
     by_cases c3 : cnt v.toNat 0 < cnt v.toNat 65535
-    · rw [hl, if_pos c3] at hA ⊢
+    · rw [hl, ite_eq_left c3] at hA ⊢
       exact walk_all S hB hd hd0 v (Or.inr rfl) (by omega) (by omega) hM hA
-    · rw [hl, if_neg c3] at hA ⊢
+    · rw [hl, ite_eq_right c3] at hA ⊢
       exact walk_all S hB hd hd0 v (Or.inl rfl) (by omega) (by omega) hM hA
 
 /-- `n_li` with the constant as a natural number and the words given directly -/
@@ -347,13 +347,13 @@ theorem walk_len (t V e : Nat) : ∀ n j, (walk0 t V e n j).length ≤ n ∧
     have h2 := chain_len t V e n (j + 1)
     simp only [walk0]
     by_cases hc : chk V j = e
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       refine ⟨by omega, fun ⟨k, a, b, c⟩ => h1.2 ⟨k, ?_, by omega, c⟩⟩
       rcases Nat.lt_or_ge j k with h | h
       · omega
       · have : k = j := by omega
         subst this; exact absurd hc c
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       exact ⟨by simp; omega, fun _ => by simp⟩
 
 /-- `li` is 1 to 4 words -/
@@ -363,7 +363,7 @@ theorem liL_length (t : Nat) {v : Nat} (hv : v < 2 ^ 64) : 1 ≤ (liL t v).lengt
   · simp [c1]
   by_cases c2 : 2 ^ 64 - 1 - v < 65536
   · simp [c1, c2]
-  rw [if_neg c1, if_neg c2]
+  rw [ite_eq_right c1, ite_eq_right c2]
   split
   · have := walk_len t v 65535 4 0
     obtain ⟨k, a, b, c⟩ := exists_ne hv (Or.inr rfl) (by omega) (by omega)

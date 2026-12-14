@@ -3,7 +3,7 @@ The pair table (rows of 3 words at d7 + 8192 + 3j: left code, right code, width;
 `v10_scan`: the result is `h[25] := i + 5` for the FIRST row `i ≥ j` equal to `(x, y)` (status 0 if its width is ≥ 2^20), or, when there is none, the allocation
 step at row h[26] (`v10 1 g x y h[26]`: reject Nat components, capacity check, new row, h[26] + 1, h[25] := h[26] + 5). -/
 import Nano.Parser.Par1
-import Nano.Codegen.BufL
+import Nano.Base.BufLemmas
 namespace ParInv
 open C BufL
 
@@ -42,9 +42,9 @@ theorem v10_scan (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64
         rw [v10]; simp only [hne]
         by_cases a1 : bget g (d7 + 8192 + 3 * j.toUInt64) = x
         · have a2 : ¬ bget g (d7 + 8192 + 3 * j.toUInt64 + 1) = y := fun q => hm ⟨a1, q⟩
-          simp only [a1, a2, beq_self_eq_true, if_true, if_false, beq_iff_eq, Bool.false_eq_true]
+          simp only [a1, a2, beq_self_eq_true, ite_true, ite_false, beq_iff_eq, Bool.false_eq_true]
           rw [e1]
-        · simp only [a1, if_false, beq_iff_eq, Bool.false_eq_true]
+        · simp only [a1, ite_false, beq_iff_eq, Bool.false_eq_true]
           rw [e1]
       rcases ih N' (j + 1) (by omega) (by omega) with ⟨i, h1, h2, h3, h4, h5⟩ | ⟨h1, h2⟩
       · refine Or.inl ⟨i, by omega, h2, h3, fun i' a b => ?_, by rw [step, h5]⟩

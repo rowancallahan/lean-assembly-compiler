@@ -1,7 +1,7 @@
 /- The heap side of the fragment contracts, shared definitions.  `Hp` = heap image (top + known cells);
 `HRel hb s H` ties it to the machine: t5 = top, hb ≤ top ≤ t6, 8-aligned, and every known cell [hb, top) equals memory
-(`HRel_stack`, `hread`).  `InvOKH`, the closing-fragment shapes `Fin1`/`Fin2`/`Fin3`, and the heap prim semantics
-`bsizeF`, `bgetF`, `bpushF`, `bsetF`, `bnewS` (`bufInfo`).  Run theorems: EVSFin.lean, EVSLeaf.lean. -/
+(`HRel_stack`, `hread`).  `InvOKH` (the closing shapes are `Fin1S/2S/3S`, EVSFin.lean),
+and the heap prim semantics `bsizeF`, `bgetF`, `bpushF`, `bsetF`, `bnewS` (`bufInfo`).  Runs: EVSFin.lean, EVSLeaf.lean. -/
 import Nano.Run.Templates
 import Nano.Run.Heap
 namespace Templates
@@ -18,39 +18,22 @@ def HI (hb : Nat) (H : Hp) (s : St) : Prop :=
 def HRel (hb : Nat) (s : St) (H : Hp) : Prop :=
   16 ≤ hb ∧ hb ≤ H.top ∧ H.top ≤ (s.x 31).toNat ∧ H.top % 8 = 0 ∧ HI hb H s
 
+section HRelFields
+variable {hb : Nat} {s : St} {H : Hp}
+/-- `HRel`'s fields by name (`R.topSp` for `R.2.2.1`, ...) -/
+theorem HRel.hb16 (h : HRel hb s H) : 16 ≤ hb := h.1
+theorem HRel.hbTop (h : HRel hb s H) : hb ≤ H.top := h.2.1
+theorem HRel.topSp (h : HRel hb s H) : H.top ≤ (s.x 31).toNat := h.2.2.1
+theorem HRel.top8 (h : HRel hb s H) : H.top % 8 = 0 := h.2.2.2.1
+theorem HRel.t5 (h : HRel hb s H) : (s.x 30).toNat = H.top := h.2.2.2.2.1
+theorem HRel.cells (h : HRel hb s H) : ∀ a v, hb ≤ a → a < H.top → H.m a = some v → s.m a = v := h.2.2.2.2.2
+end HRelFields
+
 /-- `Inv` reads only s0, x28, x29, the code base and memory outside [hb, frame top) (the code base never changes
 along a run: `Star.b`; the machine bridge's global invariant bounds it for return addresses) -/
 def InvOKH (hb p : Nat) (Inv : St → Prop) : Prop :=
   ∀ s s' : St, Inv s → s'.x 8 = s.x 8 → s'.x 28 = s.x 28 → s'.x 29 = s.x 29 → s'.b = s.b → s'.ly = s.ly →
     (∀ a, ¬ (hb ≤ a ∧ a < (s.x 8).toNat + 8 * p + 16) → s'.m a = s.m a) → Inv s'
-
-/-- the closing fragment of a two-operand step (pops two words, pushes the result over the new top) -/
-def Fin2 (C : List J) (q lu : Nat) (Inv : St → Prop) (hb : Nat)
-    (F : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)) : Prop :=
-  ∀ (s2 : St) (H2 : Hp) (v : UInt64) (H3 : Hp), Inv s2 → s2.x 0 = 0 → HRel hb s2 H2 → (s2.x 31).toNat + 16 < 2 ^ 63 →
-    F (s2.m ((s2.x 31).toNat + 8)) (s2.m (s2.x 31).toNat) (s2.x 31).toNat H2 = some (v, H3) →
-    ∃ s3 : St, Star C (q, s2) (q + lu, s3) ∧ (s3.x 31).toNat = (s2.x 31).toNat + 8 ∧ s3.m ((s2.x 31).toNat + 8) = v ∧
-      HRel hb s3 H3 ∧ (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → s3.x r = s2.x r) ∧
-      ∀ a, a ≠ (s2.x 31).toNat + 8 → ¬ (hb ≤ a ∧ a < H3.top) → s3.m a = s2.m a
-
-/-- the closing fragment of a one-operand step (rewrites the top word in place) -/
-def Fin1 (C : List J) (q lu : Nat) (Inv : St → Prop) (hb : Nat)
-    (F : UInt64 → Nat → Hp → Option (UInt64 × Hp)) : Prop :=
-  ∀ (s1 : St) (H1 : Hp) (v : UInt64) (H2 : Hp), Inv s1 → s1.x 0 = 0 → HRel hb s1 H1 →
-    F (s1.m (s1.x 31).toNat) (s1.x 31).toNat H1 = some (v, H2) →
-    ∃ s3 : St, Star C (q, s1) (q + lu, s3) ∧ s3.x 31 = s1.x 31 ∧ s3.m (s1.x 31).toNat = v ∧
-      HRel hb s3 H2 ∧ (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → s3.x r = s1.x r) ∧
-      ∀ a, a ≠ (s1.x 31).toNat → ¬ (hb ≤ a ∧ a < H2.top) → s3.m a = s1.m a
-
-/-- the closing fragment of a three-operand step (buf below, index, value on top; result over the buffer's cell) -/
-def Fin3 (C : List J) (q lu : Nat) (Inv : St → Prop) (hb : Nat)
-    (F : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)) : Prop :=
-  ∀ (s3 : St) (H3 : Hp) (v : UInt64) (H4 : Hp), Inv s3 → s3.x 0 = 0 → HRel hb s3 H3 → (s3.x 31).toNat + 24 < 2 ^ 62 →
-    F (s3.m ((s3.x 31).toNat + 16)) (s3.m ((s3.x 31).toNat + 8)) (s3.m (s3.x 31).toNat) (s3.x 31).toNat H3 = some (v, H4) →
-    ∃ s4 : St, Star C (q, s3) (q + lu, s4) ∧ (s4.x 31).toNat = (s3.x 31).toNat + 16 ∧
-      s4.m ((s3.x 31).toNat + 16) = v ∧ HRel hb s4 H4 ∧
-      (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → s4.x r = s3.x r) ∧
-      ∀ a, a ≠ (s3.x 31).toNat + 16 → ¬ (hb ≤ a ∧ a < H4.top) → s4.m a = s3.m a
 
 /-! ## the heap prims as closing fragments -/
 

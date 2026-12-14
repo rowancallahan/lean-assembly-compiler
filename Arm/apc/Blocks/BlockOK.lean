@@ -1,5 +1,5 @@
 /- **rv2arm's block correctness on DeepMind's AArch64 model** (`BlockOKD`): ArmBlock's `BlockOK` with `RelD` for
-`RelA` and DeepMind steps (`Reach`) for `Runs`; same premises (`validJ`, `s.ly = 3`, `AccOK` with `NoWrap`). -/
+`RelA` and DeepMind steps (`Reach`) for `Runs`; same premises (`validJ`, `s.ly = LinkLay.lin 3`, `AccOK` with `NoWrap`). -/
 import Blocks.KMem
 set_option linter.unusedVariables false
 namespace Proven.Apc.Blocks
@@ -9,7 +9,7 @@ open CallProbe Proven.Arm ArmBlock
 DeepMind steps, `RelD` to `RelD` -/
 def BlockOKD : Prop :=
   ∀ (C : List J) (D : Nat → Prop) (K : Nat → BitVec 64) (pc : Nat) (s : St) (j : J) (t : Arm64.State)
-    (ps' : Nat × St), C[pc]? = some j → validJ C.length pc j → s.ly = 3 → AccOK C D (pc, s) →
+    (ps' : Nat × St), C[pc]? = some j → validJ C.length pc j → s.ly = LinkLay.lin 3 → AccOK C D (pc, s) →
     RelD C D K (pc, s) t → step C (pc, s) = some ps' → Reach t (RelD C D K ps')
 
 theorem blockOKD : BlockOKD := by
@@ -27,6 +27,7 @@ theorem blockOKD : BlockOKD := by
   | lbu rd rs off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_lbu hj hv hacc.2 hacc.1.1 hR
   | beq a b off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_beq hj hv hR
   | bltu a b off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_bltu hj hv hR
+  | blt a b off => simp [validJ] at hv
   | srli rd rs sh => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_srli hj hv hR
   | bne a b off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_bne hj hv hR
   | sb r2 r1 off => simp only [step, hj, Option.some.injEq] at hst; subst hst; exact blk_sb hj hv hacc.2 hacc.1.1 hR

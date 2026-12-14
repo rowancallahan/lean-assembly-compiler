@@ -173,11 +173,6 @@ theorem at_inner (e : tl = pre ++ x :: suf) {i : Nat} (h0 : 0 < i) (hi : i < x.t
   have := bnd_split pre x suf 0 0 _ w hm
   omega
 
-/-- the atom's words lie in the code -/
-theorem at_le (e : tl = pre ++ x :: suf) : alenL pre + x.t.alen ≤ (wordsOf tl).length := by
-  subst e
-  rw [wordsOf_len, alenL_append]; simp only [alenL]; omega
-
 end
 
 /-! ## every atom has a word -/
@@ -197,11 +192,11 @@ theorem walk0_nil {t V e : Nat} (h : walk0 t V e 4 0 = []) :
 theorem liL_pos (t : Nat) {V : Nat} (hV : V < 2 ^ 64) : 1 ≤ (liL t V).length := by
   unfold liL
   by_cases h1 : V < 65536
-  · rw [if_pos h1]; simp
-  · rw [if_neg h1]
+  · rw [ite_eq_left h1]; simp
+  · rw [ite_eq_right h1]
     by_cases h2 : 2 ^ 64 - 1 - V < 65536
-    · rw [if_pos h2]; simp
-    · rw [if_neg h2]
+    · rw [ite_eq_left h2]; simp
+    · rw [ite_eq_right h2]
       split
       · cases hl : walk0 t V 65535 4 0 with
         | nil =>
@@ -235,7 +230,7 @@ theorem NTm.alen_pos (t : NTm) : 1 ≤ t.alen := by
     split
     · exact liL_pos _ (UInt64.toNat_lt _)
     · split <;> simp
-  case alu op d x y => split <;> simp
+  case alu op d x y => repeat (first | split | simp)
   case ld d n off => exact memW_pos _ _ _ _
   case sd s n off =>
     split
@@ -286,7 +281,7 @@ theorem vis_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hs : (wordsOf tl).len
   unfold nOff
   split
   · omega
-  · rw [if_pos (by omega)]; omega
+  · rw [ite_eq_left (by omega)]; omega
 
 /-- the byte offset of a return point (a link value) -/
 theorem ret_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hr : p ∈ rets tl 0) (hs : (wordsOf tl).length < 2 ^ 18) :
@@ -295,7 +290,7 @@ theorem ret_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hr : p ∈ rets tl 0)
   have hle := vis_le h
   show nOff (bnd tl 0 0) (rets tl 0) p = _
   unfold nOff
-  rw [if_pos]
+  rw [ite_eq_left]
   refine ⟨hr, by omega, ?_⟩
   cases hf : (bnd tl 0 0).find? (fun y => 4 * y.2 == 4 * widx (bnd tl 0 0) p) with
   | none => exact absurd (by simp) (List.find?_eq_none.1 hf _ hm)
@@ -320,17 +315,6 @@ theorem off_low {tl : List NAt} {p : Nat} (h : (imgOf tl).off p < 2 ^ 64) : p �
 theorem isCall_eq {t : NTm} (h : t.isCall = true) : ∃ off, t = .jal 1 off := by
   cases t <;> simp [NTm.isCall] at h
   subst h; exact ⟨_, rfl⟩
-
-theorem rets_ge : ∀ (l : List NAt) (q p : Nat), p ∈ rets l q → q + 1 ≤ p
-  | [], _, _, h => by simp [rets] at h
-  | x :: l, q, p, h => by
-    have hp := x.t.j_pos
-    unfold rets at h
-    split at h
-    · rcases List.mem_cons.1 h with rfl | h
-      · omega
-      · have := rets_ge l _ p h; omega
-    · have := rets_ge l _ p h; omega
 
 /-- a return point is the J pc after a call atom -/
 theorem rets_mem : ∀ (l : List NAt) (q p : Nat), p ∈ rets l q →

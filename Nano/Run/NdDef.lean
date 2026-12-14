@@ -18,16 +18,14 @@ theorem patchR_get (H : UInt64) : ∀ (L : List UInt64) (o : Buf) (j : Nat), (�
     simp only [bset, List.mem_cons, exists_eq_or_imp]
     by_cases h1 : ∃ e' ∈ L, e'.toNat = j
     · simp [h1]
-    · simp only [h1, or_false, if_false]
+    · simp only [h1, or_false, ite_false]
       rw [List.getElem?_set]
       by_cases h2 : e.toNat = j
       · have he : e = j.toUInt64 := by subst h2; simp [Nat.toUInt64]
         have hl : j < o.length := by rw [← h2]; exact hL e (by simp)
         have hj : j < 2 ^ 64 := by rw [← h2]; exact e.toNat_lt
-        simp [he, hl, Nat.mod_eq_of_lt hj, hj]
+        simp [he, hl, Nat.mod_eq_of_lt hj]
       · simp [h2]
-
-theorem toU_toNat_lt (n : Nat) (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega
 
 /-- patching a matched block's exits to its end gives the template's words -/
 theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : Buf}
@@ -40,15 +38,15 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
   rw [patchR_get _ _ _ _ (fun e he => by
     simp only [List.mem_reverse, List.mem_map] at he
     obtain ⟨x, hx, rfl⟩ := he
-    have := hE x hx; rw [toU_toNat_lt x (by omega)]; simp; omega)]
+    have := hE x hx; rw [U64.toU_toNat x (by omega)]; simp; omega)]
   have hiff : (∃ e ∈ (E.map Nat.toUInt64).reverse, e.toNat = j) ↔ j ∈ E := by
     simp only [List.mem_reverse, List.mem_map]
     constructor
     · rintro ⟨_, ⟨x, hx, rfl⟩, e⟩
-      have := hE x hx; rw [toU_toNat_lt x (by omega)] at e; subst e; exact hx
-    · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, toU_toNat_lt j (by omega)⟩
+      have := hE x hx; rw [U64.toU_toNat x (by omega)] at e; subst e; exact hx
+    · intro hj; have := hE j hj; exact ⟨_, ⟨j, hj, rfl⟩, U64.toU_toNat j (by omega)⟩
   by_cases hj : j ∈ E
-  · rw [if_pos (hiff.mpr hj)]
+  · rw [ite_eq_left (hiff.mpr hj)]
     have := hE j hj
     obtain ⟨q1, q2⟩ := (hf (j - h) (by omega)).1 (by rw [show h + (j - h) = j by omega]; exact hj)
     rw [List.getElem?_append_right (by omega), List.getElem?_map, ho, q2, hb',
@@ -56,15 +54,13 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
     rw [show g13 0 j.toUInt64 (h + c.length).toUInt64 = encG (J.jal 0 (((h + c.length : Nat) : Int) - (j : Int)))
       from g13_enc 0 j _ (by omega) hb]
     rfl
-  · rw [if_neg (fun q => hj (hiff.mp q))]
+  · rw [ite_eq_right (fun q => hj (hiff.mp q))]
     by_cases hjh : j < h
     · rw [List.getElem?_append_left (by omega), List.getElem?_append_left (by omega)]
     · rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), ho]
       by_cases hjl : j - h < l.length
       · rw [(hf (j - h) hjl).2 (by rw [show h + (j - h) = j by omega]; exact hj), List.getElem?_map]
       · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by simp; omega)]
-
-theorem toNat_toU (x : UInt64) : x.toNat.toUInt64 = x := by simp [Nat.toUInt64]
 
 /-- **one def's words**: DefC's output is the def template `.map encG` (body = the AST node at i + 6) -/
 theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : Nat} (hD : DefC X u T i o o' i')
@@ -80,13 +76,13 @@ theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : N
   -- the prologue
   have ensp : tg X (i + 3) - tg X (i + 2) = (S.nl - S.p).toUInt64 := by
     apply UInt64.toNat.inj
-    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, toU_toNat_lt _ (by omega)]
+    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, U64.toU_toNat _ (by omega)]
   -- the epilogue
   have eq' : ∀ w : Buf, g29 512 (tg X (i + 2)) (tg X (i + 5)) 0 (bpush (bpush w (g11 14 8 8)) (g11 15 8 0)) =
       w ++ (epi S.p (tg X (i + 5)).toNat).map encG := by
     intro w
     have := epi_exact w (tg X (i + 2)).toNat (tg X (i + 5)).toNat (by omega) q251
-    rw [toNat_toU, toNat_toU] at this
+    rw [U64.toNat_toU, U64.toNat_toU] at this
     rw [hp]; exact this
   rw [eq'] at hlen ⊢
   simp only [List.length_append, patchR_len, List.length_map] at hlen

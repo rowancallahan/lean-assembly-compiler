@@ -12,15 +12,11 @@ theorem mkNode_eqO {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
 theorem locOf_eqO {st st' : St} {bd : Bd} (h : locOf st bd = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } := by
   unfold locOf at h; split at h <;> cases h; exact ⟨_, _, rfl⟩
 
-def isTyF : Frame → Bool
-  | .tyAtom | .tyCross | .tyPair _ | .rparen => true
-  | _ => false
-
 /-- per-handler facts behind the four obligations -/
 theorem stepF_obl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (st.ty.isSome = true → st'.ty.isSome = true) ∧
     (Frame.afterColon ∈ k → f = .defs ∧ k = [.tyAtom, .afterColon]) ∧
-    (Frame.selfArgs ∈ k → k = [.selfArgs] ∧ st'.cur = st.cur ∧ st'.arm = true) ∧
+    (∀ b, Frame.selfArgs b ∈ k → k = [.selfArgs b] ∧ st'.cur = st.cur ∧ st'.arm = true) ∧
     (Frame.zeroDone ∈ k → st'.cur.params ≠ []) ∧
     (f ≠ .defs ∨ k = [] → st.cur.params <+: st'.cur.params) ∧
     (st'.arm = true → st.arm = true ∨ f = .zeroDone) ∧
@@ -99,7 +95,7 @@ theorem reach_names {ts : List UInt64} {toks : List Tok} (hT : ParSpec.TokL ts t
 /-! ## selfP: `.selfArgs` is pushed only in an arm, alone, and is executed at once; arms need a non-empty parameter list -/
 def SelfInv (c : List Frame × St) : Prop :=
   (c.2.arm = true → c.2.cur.params ≠ []) ∧ (Frame.zeroDone ∈ c.1 → c.2.cur.params ≠ []) ∧
-  (∀ g ∈ c.1.tail, g ≠ .selfArgs) ∧ (c.1.head? = some .selfArgs → c.2.arm = true)
+  (∀ g ∈ c.1.tail, ∀ b, g ≠ .selfArgs b) ∧ (∀ b, c.1.head? = some (.selfArgs b) → c.2.arm = true)
 
 theorem prefix_ne {l l' : List Sh} (h : l <+: l') (hl : l ≠ []) : l' ≠ [] := by
   rintro rfl; exact hl (List.prefix_nil.mp h)
@@ -116,7 +112,7 @@ theorem stepS_sinv {c d : List Frame × St} (hs : stepS c = some d) (hd : DInv c
   have hrest : f = .defs → rest = [] := fun e => by
     have := hd (by simp [e]); simp at this; exact this.2
   have keep : st.cur.params ≠ [] → (f ≠ .defs ∨ k = []) → st'.cur.params ≠ [] := fun h e => prefix_ne (hP e) h
-  refine ⟨fun ha => ?_, fun hz => ?_, fun g hg => ?_, fun hh => ?_⟩
+  refine ⟨fun ha => ?_, fun hz => ?_, fun g hg => ?_, fun b hh => ?_⟩
   · rcases hA ha with ha0 | rfl
     · by_cases e : f = .defs ∧ k ≠ []
       · rw [hD e.1 e.2] at ha; cases ha
@@ -128,29 +124,30 @@ theorem stepS_sinv {c d : List Frame × St} (hs : stepS c = some d) (hd : DInv c
       · rw [hrest e] at hz; cases hz
       · exact keep (i2 (List.mem_cons_of_mem _ hz)) (.inl e)
   · simp only at hg ⊢
-    rintro rfl
+    intro b hb
+    subst hb
     cases k with
-    | nil => exact i3 _ (List.mem_of_mem_tail (by simpa using hg)) rfl
+    | nil => exact i3 _ (List.mem_of_mem_tail (by simpa using hg)) _ rfl
     | cons g0 k' =>
       rcases List.mem_append.mp (by simpa using hg) with hg | hg
-      · obtain ⟨e, _⟩ := hS (List.mem_cons_of_mem _ hg); cases e; exact absurd ‹Frame.selfArgs ∈ []› (by simp)
-      · exact i3 _ hg rfl
+      · obtain ⟨e, _⟩ := hS _ (List.mem_cons_of_mem _ hg); cases e; exact absurd ‹Frame.selfArgs _ ∈ []› (by simp)
+      · exact i3 _ hg _ rfl
   · simp only at hh ⊢
     cases k with
-    | nil => exact absurd rfl (i3 _ (List.mem_of_head? hh))
+    | nil => exact absurd rfl (i3 _ (List.mem_of_head? hh) b)
     | cons g0 k' =>
-      simp at hh; subst hh; exact (hS (by simp)).2.2
+      simp at hh; subst hh; exact (hS b (by simp)).2.2
 
-theorem reach_selfP {toks : List Tok} {fs : List Frame} {st : St}
-    (h : Star ([.defs], init toks) (.selfArgs :: fs, st)) : st.cur.params ≠ [] := by
+theorem reach_selfP {toks : List Tok} {b : Bool} {fs : List Frame} {st : St}
+    (h : Star ([.defs], init toks) (.selfArgs b :: fs, st)) : st.cur.params ≠ [] := by
   have := h.lift (P := SelfInv) (fun hs _ hd hi => stepS_sinv hs hd hi) (stkinv_init toks) (dinv_init toks)
-    ⟨fun e => by simp [init] at e, fun e => by simp at e, fun g hg => by simp at hg, fun e => by simp at e⟩
-  exact this.1 (this.2.2.2 rfl)
+    ⟨fun e => by simp [init] at e, fun e => by simp at e, fun g hg => by simp at hg, fun _ e => by simp at e⟩
+  exact this.1 (this.2.2.2 b rfl)
 
 /-! ## prev: above `.afterColon` only type frames run, and each leaves a keyword token just before the cursor -/
 def PInv (c : List Frame × St) : Prop :=
   (∃ pre, c.2.all = pre ++ c.2.toks) ∧
-  (Frame.afterColon ∈ c.1 → (∀ g ∈ c.1, g = .afterColon ∨ isTyF g = true) ∧
+  (Frame.afterColon ∈ c.1 → (∀ g ∈ c.1, g = .afterColon ∨ Frame.isTy g = true) ∧
     (c.1.head? ≠ some .tyAtom → ∃ t, prevTok c.2 = some t ∧ ∀ v, t ≠ .num v))
 
 theorem prevTok_eq {st : St} {pre : List Tok} (h : st.all = pre ++ st.toks) : prevTok st = pre.getLast? := by
@@ -180,18 +177,18 @@ theorem stepS_pinv {c d : List Frame × St} (hs : stepS c = some d) (hk : StkInv
     have : rest = [] := by have := hd (by simp); simpa using this
     subst this
     refine ⟨fun g hg => ?_, fun hh => absurd rfl hh⟩
-    simp at hg; rcases hg with rfl | rfl <;> simp [isTyF]
+    simp at hg; rcases hg with rfl | rfl <;> simp [Frame.isTy]
   · obtain ⟨hall, hpv⟩ := hac (List.mem_cons_of_mem _ hm)
-    have hrest : ∀ g ∈ rest, g = .afterColon ∨ isTyF g = true := fun g hg => hall g (List.mem_cons_of_mem _ hg)
+    have hrest : ∀ g ∈ rest, g = .afterColon ∨ Frame.isTy g = true := fun g hg => hall g (List.mem_cons_of_mem _ hg)
     rcases hall f (by simp) with rfl | hf
     · rcases stackOK_cons hk.1 with ⟨rfl, _⟩ | ⟨_, hD, _⟩
       · cases hm
       · simp [isD] at hD
-    cases f <;> simp [isTyF] at hf <;> simp only [stepF] at h1 <;> (repeat' split at h1) <;> (try cases h1) <;>
+    cases f <;> simp [Frame.isTy] at hf <;> simp only [stepF] at h1 <;> (repeat' split at h1) <;> (try cases h1) <;>
       (refine ⟨fun g hg => ?_, fun hh => ?_⟩
        · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hg
          rcases hg with hg | hg
-         · first | (subst hg; simp [isTyF]) | (rcases hg with rfl | rfl | rfl <;> simp [isTyF]) | (rcases hg with rfl | rfl <;> simp [isTyF])
+         · first | (subst hg; simp [Frame.isTy]) | (rcases hg with rfl | rfl | rfl <;> simp [Frame.isTy]) | (rcases hg with rfl | rfl <;> simp [Frame.isTy])
          · exact hrest g hg
        · first
          | exact absurd rfl hh

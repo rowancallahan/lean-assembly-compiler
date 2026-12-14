@@ -19,9 +19,6 @@ theorem wB_eq (f3 : BitVec 3) (rs1 rs2 : Fin 32) (o : BitVec 12) :
 theorem wJ_eq (rd : Fin 32) (o : BitVec 20) : wJ (BitVec.ofFin rd) o = 0x6f#32 ||| fJ rd o := by
   simp only [wJ, immJ, fJ]; bits
 
-theorem slt_iff (a b : BitVec 64) : a.slt b = true ↔ a.toInt < b.toInt := by simp [BitVec.slt_iff_toInt_lt]
-theorem ult_iff (a b : BitVec 64) : a.ult b = true ↔ a.toNat < b.toNat := by simp [BitVec.ult_iff_lt, BitVec.lt_def]
-
 /-- the `jalr` word (opcode `0x67`, funct3 0) -/
 theorem jalr_eq (rd rs1 : Fin 32) (imm : BitVec 12) :
     BitVec.ofNat 32 (imm.toNat <<< 20 ||| rs1.val <<< 15 ||| rd.val <<< 7 ||| 0x67) = 0x67#32 ||| fI rd rs1 imm := by
@@ -51,10 +48,6 @@ theorem blt_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 4 (.ofFi
     (hc : (getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem blt_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 4 (.ofFin rs1) (.ofFin rs2) o))
     (hc : ¬(getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
-theorem bge_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 5 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : ¬(getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
-theorem bge_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 5 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : (getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
 theorem bltu_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 6 (.ofFin rs1) (.ofFin rs2) o))
     (hc : (getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem bltu_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 6 (.ofFin rs1) (.ofFin rs2) o))

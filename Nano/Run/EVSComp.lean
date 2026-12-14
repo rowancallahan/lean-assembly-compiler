@@ -1,4 +1,4 @@
-/- Safe retrofit (EVS) P2: conversions, empty fragment, sequencing, LOCAL w (Opus box E).  As EVX with SafeX runs;
+/- Conversions, empty fragment, sequencing, LOCAL w as safe runs (the semantics combinators are in EVX.lean);
 `Lay` at intermediate states by `Lay.post`. -/
 import Nano.Run.EVSLeaf
 namespace Templates
@@ -16,18 +16,6 @@ theorem ofEVH {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
     refine ⟨s', env', r, I, z, by rw [p31], rfl, fun i hi => ?_, e8, F, ag, hR, hA, mm⟩
     have : i = 0 := by omega
     subst this; simpa using vm
-
-theorem toEVHS {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → Prop} {R W : Nat → Prop} {S : SemW}
-    (h : EVHwS KL C pc len p nl Inv hb E0 R W 1 S) : EVHS KL C pc len p nl Inv hb E0 R W (hd1 S) where
-  stable := fun env env' sp H hk => by simp only [hd1]; rw [h.stable env env' sp H hk]
-  run := fun s env H v H' I0 z0 F0 O0 R0 L0 A0 hS => by
-    simp only [hd1, Option.bind_eq_some_iff] at hS
-    obtain ⟨⟨vs, H1⟩, hS, e⟩ := hS
-    obtain ⟨s', env', r, I, z, p31, hl, vm, e8, F, ag, hR, hA, mm⟩ := h.run s env H vs H1 I0 z0 F0 O0 R0 L0 A0 hS
-    match vs, hl, e with
-    | [x], _, e =>
-      simp only [Option.some.injEq, Prod.mk.injEq] at e; obtain ⟨rfl, rfl⟩ := e
-      exact ⟨s', env', r, I, z, by rw [p31], by simpa using vm 0 (by omega), e8, F, ag, hR, hA, mm⟩
 
 theorem EVHwS.mono {KL : LayW} {C : List J} {pc len p nl hb E0 w : Nat} {Inv : St → Prop} {R W R' W' : Nat → Prop}
     {S : SemW} (h : EVHwS KL C pc len p nl Inv hb E0 R W w S) (hR : ∀ k, R k → R' k) (hW : ∀ k, W k → W' k) :
@@ -179,14 +167,13 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
           simpa [this] using w1b
       · simp [run, step, c0, c1, wr, ea0, ea8, upd] at hc; subst hc; simp only [SafeX, c2]; simp [upd]; omega
       · omega))
-    have safe3 : SafeX KL C (pc + lp + 3, s2) := by
-      have hc3 := c3; unfold cmpJ at hc3; split at hc3 <;> (simp only [SafeX, hc3]; decide)
+    have safe3 : SafeX KL C (pc + lp + 3, s2) := safe_cmp KL s2 c3
     have mm : ∀ a', (s.x 31).toNat ≤ a' → (∀ k, k < nl → WP k → a' ≠ slotAddr p (s.x 8).toNat k) → s2.m a' = s.m a' :=
       fun a' h1 h2 => m1 a' h1 h2
     have sc := step_cmp (s := s2) c3
     rw [x5, x6] at sc
     by_cases hc : cmpF cmp a b
-    · rw [if_pos hc] at hS sc
+    · rw [ite_eq_left hc] at hS sc
       have hST : ST env1 (s2.x 31).toNat H1 = some (vs, H') := by
         rw [x31, hT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact hS
       have L2 : Lay KL hb E0 p s2 := L0.post' x8 r1.star.b (by rw [x31])
@@ -204,7 +191,7 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
       · intro a' ha hW
         rw [m4 a' (by rw [x31]; exact ha) (fun k hk wk => by rw [x8]; exact hW k hk (Or.inr (Or.inl wk))),
           mm a' ha (fun k hk wk => hW k hk (Or.inl wk))]
-    · rw [if_neg hc] at hS sc
+    · rw [ite_eq_right hc] at hS sc
       have hSE : SE env1 (s2.x 31).toNat H1 = some (vs, H') := by
         rw [x31, hE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact hS
       have sj0 : step C (pc + lp + 4, s2) =
@@ -292,7 +279,7 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
           v1 (k - k0) (by omega)]
         simp [env2, setW, e]
       · rw [mo2 _ (fun j hj h => e (by have := slotAddr_inj (nl := nl) (by omega) hk (by omega) h; omega))]
-        simp only [env2, setW, e, if_false]; rw [← e81]; exact F1 k hk
+        simp only [env2, setW, e, ite_false]; rw [← e81]; exact F1 k hk
     have slot_hi : ∀ j, j < w → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (k0 + j) ∧
         slotAddr p (s.x 8).toNat (k0 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
       ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega) (by omega)⟩
@@ -310,7 +297,7 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
       simp only [env2, setW]
       by_cases e : k0 ≤ k ∧ k < k0 + w
       · simp [e]
-      · simp only [e, if_false]; exact ag1 k (hsc k hk e)
+      · simp only [e, ite_false]; exact ag1 k (hsc k hk e)
     have L2 : Lay KL hb E0 p s2 := L0.post' x8 (by rw [eb2, r1.star.b]) x31
     obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, m3⟩ :=
       hb'.run s2 env2 H1 vs H' I2 z2 F2 ⟨by rw [x31, x8]; omega, o2, by rw [x8]; omega⟩ R2 L2 A1 hSB2
@@ -319,7 +306,7 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
       rw [← this]; exact (r1.trans ss2).trans r3
     · intro i hi; rw [x31] at v3; exact v3 i hi
     · intro k hk; simp only [not_or] at hk
-      rw [ag3 k hk.2.2]; simp only [env2, setW, hk.2.1, if_false]; exact ag1 k hk.1
+      rw [ag3 k hk.2.2]; simp only [env2, setW, hk.2.1, ite_false]; exact ag1 k hk.1
     · intro a ha hW
       rw [m3 a (by rw [x31]; exact ha) (fun k hk wk => by rw [x8]; exact hW k hk (Or.inr (Or.inr wk)))]
       rw [mo2 a (fun j hj e => hW (k0 + j) (by omega) (Or.inr (Or.inl ⟨by omega, by omega⟩)) e)]

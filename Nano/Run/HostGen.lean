@@ -37,24 +37,31 @@ theorem read_some {st : MachineState} {a : UInt64} {n : Nat} {bs : List UInt8} (
   simp only [List.getElem_range] at this
   rw [← add_ofNat]; exact this
 
-/-- the call's blocks in Nat form (RAM window, pairwise apart) -/
+/-- the call's blocks in Nat form (RAM window, pairwise apart), by name; `pc`/`len` = the code block -/
+structure BlocksIn (M : Machine) (call : Call) (pc len : Nat) : Prop where
+  inLo : M.ramStart ≤ call.inputAddress.toNat
+  inHi : call.inputAddress.toNat + call.inputLength ≤ M.ramEnd
+  outLo : M.ramStart ≤ call.outputAddress.toNat
+  outHi : call.outputAddress.toNat + call.outputLength ≤ M.ramEnd
+  workLo : M.ramStart ≤ call.workAddress.toNat
+  workHi : call.workAddress.toNat + call.workLength ≤ M.ramEnd
+  codeLo : M.ramStart ≤ pc
+  codeHi : pc + len ≤ M.ramEnd
+  inOut : (call.inputAddress.toNat + call.inputLength ≤ call.outputAddress.toNat ∨
+    call.outputAddress.toNat + call.outputLength ≤ call.inputAddress.toNat)
+  inWork : (call.inputAddress.toNat + call.inputLength ≤ call.workAddress.toNat ∨
+    call.workAddress.toNat + call.workLength ≤ call.inputAddress.toNat)
+  inCode : (call.inputAddress.toNat + call.inputLength ≤ pc ∨ pc + len ≤ call.inputAddress.toNat)
+  outWork : (call.outputAddress.toNat + call.outputLength ≤ call.workAddress.toNat ∨
+    call.workAddress.toNat + call.workLength ≤ call.outputAddress.toNat)
+  outCode : (call.outputAddress.toNat + call.outputLength ≤ pc ∨ pc + len ≤ call.outputAddress.toNat)
+  workCode : (call.workAddress.toNat + call.workLength ≤ pc ∨ pc + len ≤ call.workAddress.toNat)
+  ram32 : M.ramEnd ≤ 2 ^ 32
+
+/-- the call's blocks of a `StartCorrect` state (`BlocksIn`, code block at the start PC) -/
 theorem blocks_of (L : T.Laws) {s : T.M.State} {call : Call} {code x : List UInt8}
     (sc : StartCorrect T.M s call code x) :
-    let pc := (T.M.observe s).programCounter.toNat
-    T.M.ramStart ≤ call.inputAddress.toNat ∧ call.inputAddress.toNat + call.inputLength ≤ T.M.ramEnd ∧
-    T.M.ramStart ≤ call.outputAddress.toNat ∧ call.outputAddress.toNat + call.outputLength ≤ T.M.ramEnd ∧
-    T.M.ramStart ≤ call.workAddress.toNat ∧ call.workAddress.toNat + call.workLength ≤ T.M.ramEnd ∧
-    T.M.ramStart ≤ pc ∧ pc + code.length ≤ T.M.ramEnd ∧
-    (call.inputAddress.toNat + call.inputLength ≤ call.outputAddress.toNat ∨
-      call.outputAddress.toNat + call.outputLength ≤ call.inputAddress.toNat) ∧
-    (call.inputAddress.toNat + call.inputLength ≤ call.workAddress.toNat ∨
-      call.workAddress.toNat + call.workLength ≤ call.inputAddress.toNat) ∧
-    (call.inputAddress.toNat + call.inputLength ≤ pc ∨ pc + code.length ≤ call.inputAddress.toNat) ∧
-    (call.outputAddress.toNat + call.outputLength ≤ call.workAddress.toNat ∨
-      call.workAddress.toNat + call.workLength ≤ call.outputAddress.toNat) ∧
-    (call.outputAddress.toNat + call.outputLength ≤ pc ∨ pc + code.length ≤ call.outputAddress.toNat) ∧
-    (call.workAddress.toNat + call.workLength ≤ pc ∨ pc + code.length ≤ call.workAddress.toNat) ∧
-    T.M.ramEnd ≤ 2 ^ 32 := by
+    BlocksIn T.M call (T.M.observe s).programCounter.toNat code.length := by
   have hr := sc.inRam
   have hd := sc.disjoint
   simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hr
@@ -100,19 +107,38 @@ theorem enter (L : T.Laws) {s : T.M.State} {call : Call} {C : List J} {I : Img} 
     · have := sc.outputPresent (a - call.outputAddress.toNat) (by omega)
       rwa [add_ofNat, show call.outputAddress.toNat + (a - call.outputAddress.toNat) = a by omega] at this
 
+/-- the J view's registers at the start, by name -/
+structure JRegs (st : CallProbe.St) (call : Call) (x : List UInt8) (b : Nat) : Prop where
+  ra : st.x 1 = call.returnAddress
+  workTop : st.x 2 = call.workAddress + call.workLength.toUInt64
+  inAddr : st.x 10 = call.inputAddress
+  inLen : st.x 11 = x.length.toUInt64
+  workAddr : st.x 12 = call.workAddress
+  outAddr : st.x 13 = call.outputAddress
+  zero : st.x 0 = 0
+  base : st.b = b
+
 /-- the J view's registers at the start (through `reg_map`) -/
 theorem jregs (L : T.Laws) {s : T.M.State} {call : Call} {code x : List UInt8}
     (sc : StartCorrect T.M s call code x) (b : Nat) (ly : CallProbe.LinkLay) :
-    (jOfG T s b ly).x 1 = call.returnAddress ∧ (jOfG T s b ly).x 2 = call.workAddress + call.workLength.toUInt64 ∧
-    (jOfG T s b ly).x 10 = call.inputAddress ∧ (jOfG T s b ly).x 11 = x.length.toUInt64 ∧
-    (jOfG T s b ly).x 12 = call.workAddress ∧ (jOfG T s b ly).x 13 = call.outputAddress ∧ (jOfG T s b ly).x 0 = 0 ∧
-    (jOfG T s b ly).b = b := by
+    JRegs (jOfG T s b ly) call x b := by
   obtain ⟨r1, r2, r10, r11, r12, r13, -, -⟩ := L.reg_map
-  simp only [jOfG, show (0 : Nat) < 1 ∧ 1 < 32 from by omega, show (0 : Nat) < 2 ∧ 2 < 32 from by omega,
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [jOfG, show (0 : Nat) < 1 ∧ 1 < 32 from by omega, show (0 : Nat) < 2 ∧ 2 < 32 from by omega,
     show (0 : Nat) < 10 ∧ 10 < 32 from by omega, show (0 : Nat) < 11 ∧ 11 < 32 from by omega,
     show (0 : Nat) < 12 ∧ 12 < 32 from by omega, show (0 : Nat) < 13 ∧ 13 < 32 from by omega,
     r1, r2, r10, r11, r12, r13]
-  exact ⟨sc.returnRegister, sc.workTopRegister, sc.inputRegister, sc.lengthRegister, sc.workRegister,
-    sc.outputRegister, by simp, trivial⟩
+  · exact sc.returnRegister
+  · exact sc.workTopRegister
+  · exact sc.inputRegister
+  · exact sc.lengthRegister
+  · exact sc.workRegister
+  · exact sc.outputRegister
+  · simp
+
+/-- the status register is J's x10 (from `reg_map`) -/
+theorem status_reg (L : T.Laws) : T.M.mapping.status = T.reg 10 := L.reg_map.2.2.2.2.2.2.1
+
+/-- the output-length register is J's x11 (from `reg_map`) -/
+theorem outLen_reg (L : T.Laws) : T.M.mapping.outputLength = T.reg 11 := L.reg_map.2.2.2.2.2.2.2
 
 end JT

@@ -2,7 +2,7 @@
 a well-kinded program never evaluates to `.error .stuck` (only to a value or the capacity stop).
 Kinds: `w` (word) / `b` (buffer).  `Γ : List (Option Kd)` = what each slot is known to hold (`none`: not readable,
 e.g. a let slot before its let, or after a loop iteration).  `S` = the CONTINUE payload kinds allowed here
-(`some sk` in a loop's step arm, else `none`).  Second half (to do): ParSpec's parser only produces well-kinded programs. -/
+(`some sk` in a loop's step arm, else `none`).  The parser produces only well-kinded programs: Nano/Parser/MainTyP.lean. -/
 import Nano.Main.Sem
 
 namespace NanoMain
@@ -19,6 +19,11 @@ def primK : Nat → List Kd → Option (List Kd)
   | 5, [] => some [.b] | 6, [.b] => some [.w] | 7, [.b, .w] => some [.w] | 8, [.b, .w, .w] => some [.b]
   | 9, [.b, .w] => some [.b] | _, _ => none
 
+theorem kinds_cases {ps rs : List Kd} {p : Nat} (h : primK p ps = some rs) :
+    (p = 1 ∧ ps = []) ∨ (p = 2 ∧ ps = [.w]) ∨ (p = 3 ∧ ps = []) ∨ (p = 4 ∧ ps = [.b, .w]) ∨ (p = 5 ∧ ps = []) ∨
+    (p = 6 ∧ ps = [.b]) ∨ (p = 7 ∧ ps = [.b, .w]) ∨ (p = 8 ∧ ps = [.b, .w, .w]) ∨ (p = 9 ∧ ps = [.b, .w]) := by
+  unfold primK at h; split at h <;> simp_all
+
 def setK (Γ : List (Option Kd)) (s : Nat) (ks : List Kd) : List (Option Kd) :=
   Γ.take s ++ ks.map some ++ Γ.drop (s + ks.length)
 
@@ -33,8 +38,8 @@ mutual
 inductive TyN (D : List Sig) : List (Option Kd) → Option (List Kd) → Nd → List Kd → Prop
   | const {Γ S v} : TyN D Γ S (.const v) [.w]
   | loc {Γ S s w ks} : known Γ s w ks → TyN D Γ S (.loc s w) ks
-  | bin {Γ S op a b} : 1 ≤ op → op ≤ 8 → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
-  | ite {Γ S c a b t e ks} : (c = 1 ∨ c = 2) → TyN D Γ none a [.w] → TyN D Γ none b [.w] →
+  | bin {Γ S op a b} : OpTab.OpOk op → TyN D Γ none a [.w] → TyN D Γ none b [.w] → TyN D Γ S (.bin op a b) [.w]
+  | ite {Γ S c a b t e ks} : CmpTab.CmpOk c → TyN D Γ none a [.w] → TyN D Γ none b [.w] →
       TyN D Γ S t ks → TyN D Γ S e ks → TyN D Γ S (.ite c a b t e) ks
   | letE {Γ S s w v b vs ks} : TyN D Γ none v vs → vs.length = w → s + w ≤ Γ.length →
       (∀ k, s ≤ k → k < s + w → Γ[k]? = some none) →
@@ -141,8 +146,8 @@ theorem val_ok {ks r} (h : OutOK none ks r) : val r ≠ .error .stuck ∧ ∀ v,
   · obtain ⟨_, h, _⟩ := h3 _ rfl; cases h
   · simp_all
 
-theorem binop_ok (op : Nat) (x y : UInt64) (h1 : 1 ≤ op) (h2 : op ≤ 8) : binop op x y ≠ .error .stuck := by
-  unfold binop; split <;> simp_all <;> omega
+theorem binop_ok (op : Nat) (x y : UInt64) (hop : OpTab.OpOk op) : binop op x y ≠ .error .stuck := by
+  simp [binop, hop]
 
 theorem setK_loop0 (sk : List Kd) (n : Nat) :
     setK (some .w :: sk.map some ++ List.replicate n none) 0 [.w] = some .w :: sk.map some ++ List.replicate n none := by
@@ -200,8 +205,8 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
   | _, _, _, _, .const, env, he => by simp [ev, OutOK, kOf, W.k]
   | _, _, _, _, .loc hk, env, he => by
     obtain ⟨h1, h2⟩ := known_ok he hk
-    simp only [ev, h1, if_true]; exact ⟨by simp, fun v e => by cases e; exact h2, by simp⟩
-  | _, _, _, _, .bin o1 o2 ha hb, env, he => by
+    simp only [ev, h1, ite_true]; exact ⟨by simp, fun v e => by cases e; exact h2, by simp⟩
+  | _, _, _, _, .bin o1 ha hb, env, he => by
     obtain ⟨na, ka⟩ := val_ok (ev_ok hc ha env he)
     obtain ⟨nb, kb⟩ := val_ok (ev_ok hc hb env he)
     simp only [ev]
@@ -212,7 +217,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     · simp [ea, eb, bind, Except.bind]; exact out_cap
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
-    rcases ex_cases (binop_ok _ x y o1 o2) with ec | ⟨z, ec⟩
+    rcases ex_cases (binop_ok _ x y o1) with ec | ⟨z, ec⟩
     · simp [ec]; exact out_cap
     · simp [ec, pure, Except.pure, OutOK, kOf, W.k]
   | _, _, _, _, .ite hc12 ha hb ht he', env, he => by
@@ -226,13 +231,9 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     · simp [ea, eb, bind, Except.bind]; exact out_cap
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
-    rcases hc12 with rfl | rfl
-    · simp only [if_true]; split
-      · exact ev_ok hc ht env he
-      · exact ev_ok hc he' env he
-    · simp only [show (2 : Nat) ≠ 1 by decide, if_false, if_true]; split
-      · exact ev_ok hc ht env he
-      · exact ev_ok hc he' env he
+    rw [ite_eq_left hc12]; split
+    · exact ev_ok hc ht env he
+    · exact ev_ok hc he' env he
   | _, _, _, _, .letE (vs := vs) hv hw hs _ hb, env, he => by
     obtain ⟨nv, kv⟩ := val_ok (ev_ok hc hv env he)
     simp only [ev]
@@ -242,7 +243,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     have hxl : x.length = vs.length := by rw [← kOf_length, hk]
     obtain ⟨env', e1, he'⟩ := setSlots_ok he (vs := x) (by rw [hxl, hw]; exact hs)
     rw [hk] at he'
-    simp only [ev', bind, Except.bind]; rw [if_pos (by rw [hxl]; exact hw)]; simp only [e1]
+    simp only [ev', bind, Except.bind]; rw [ite_eq_left (by rw [hxl]; exact hw)]; simp only [e1]
     exact ev_ok hc hb env' he'
   | _, _, _, _, .pair hl, env, he => by
     obtain ⟨n1, k1⟩ := evL_ok hc hl env he
@@ -327,9 +328,10 @@ def TyDef (D : List Sig) (d : DefA) (sg : Sig) : Prop :=
   d.npw = sg.1.length ∧ d.npw ≤ d.nslots ∧ sg.2.length = d.nres ∧
   TyB D (sg.1.map some ++ List.replicate (d.nslots - d.npw) none) d.body sg.2
 
-/-- a well-kinded program: every def against the signatures before it; main takes nothing and returns a buffer -/
+/-- a well-kinded program: every def against the signatures before it and its own (G5: self-calls); main takes nothing
+and returns a buffer -/
 def TyProg (p : List DefA) (sigs : List Sig) : Prop :=
-  sigs.length = p.length ∧ (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (sigs.take i) d sg) ∧
+  sigs.length = p.length ∧ (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (sigs.take (i + 1)) d sg) ∧
   sigs.getLast? = some ([], [.b])
 
 theorem envOK_rep (n : Nat) : EnvOK (List.replicate n (W.w 0)) (List.replicate n none) := by
@@ -344,16 +346,51 @@ theorem defMean_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyD
   have he : EnvOK (xs ++ List.replicate (d.nslots - d.npw) (W.w 0)) (sg.1.map some ++ List.replicate (d.nslots - d.npw) none) := by
     rw [← hx]; exact (f2_kOf xs).append (envOK_rep _)
   obtain ⟨n1, k1⟩ := val_ok (evB_ok hc h4 _ he)
-  simp only [defMean, hl, h2, and_self, if_true]
+  simp only [defMean, hl, h2, and_self, ite_true]
   rcases ex_cases n1 with e | ⟨v, e⟩
   · simp [e, bind, Except.bind]
   · have hv : v.length = d.nres := by rw [← kOf_length, k1 _ e, h3]
-    simp only [e, bind, Except.bind, hv, if_true, pure, Except.pure]
+    simp only [e, bind, Except.bind, hv, ite_true, pure, Except.pure]
     exact ⟨by simp, fun v' h => by cases h; exact k1 _ e⟩
+
+theorem ctx_snoc {inp κ ms D f sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hf : Resp f sg) :
+    CtxOK ⟨inp, κ, ms ++ [f]⟩ (D ++ [sg]) := by
+  obtain ⟨hl1, hr⟩ := hc
+  refine ⟨by simp [hl1], fun i f' sg' hf' hs => ?_⟩
+  rw [List.getElem?_append] at hf' hs
+  by_cases hi : i < ms.length
+  · have hi' : i < D.length := by simpa [hl1] using hi
+    rw [ite_eq_left hi] at hf'; rw [ite_eq_left hi'] at hs; exact hr i f' sg' hf' hs
+  · have hi' : ¬ i < D.length := by simpa [hl1] using hi
+    rw [ite_eq_right hi] at hf'; rw [ite_eq_right hi'] at hs
+    simp only at hl1; rw [hl1] at hf'
+    cases h : i - D.length with
+    | zero => rw [h] at hf' hs; simp at hf' hs; subst hf'; subst hs; exact hf
+    | succ k => rw [h] at hf'; simp at hf'
+
+theorem resp_cap (sg : Sig) : Resp (fun _ => .error .cap) sg :=
+  fun _ _ => ⟨by simp, fun v h => by cases h⟩
+
+/-- G5: a def typed against the earlier signatures and its own: its meaning with self-calls (`defMeanX`, every depth)
+respects its signature -/
+theorem defMeanR_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyDef (D ++ [sg]) d sg) :
+    ∀ j, Resp (defMeanR inp κ ms d j) sg
+  | 0 => by rw [defMeanR]; exact defMean_ok (ctx_snoc hc (resp_cap sg)) hd
+  | j + 1 => by rw [defMeanR]; exact defMean_ok (ctx_snoc hc (defMeanR_ok hc hd j)) hd
+
+theorem defMeanX_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyDef (D ++ [sg]) d sg) :
+    Resp (defMeanX inp κ ms d) sg := by
+  have key : ∀ j, Resp (defMeanR inp κ ms d j) sg := by
+    intro j
+    induction j with
+    | zero => rw [defMeanR]; exact defMean_ok (ctx_snoc hc (resp_cap sg)) hd
+    | succ j ih => rw [defMeanR]; exact defMean_ok (ctx_snoc hc ih) hd
+  intro xs hx
+  exact key _ xs hx
 
 theorem means_ok (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List (List W → Except Stop (List W)))
     (D sigs : List Sig), CtxOK ⟨inp, κ, ms⟩ D → sigs.length = p.length →
-    (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (D ++ sigs.take i) d sg) →
+    (∀ (i : Nat) d sg, p[i]? = some d → sigs[i]? = some sg → TyDef (D ++ sigs.take (i + 1)) d sg) →
     CtxOK ⟨inp, κ, means inp κ ms p⟩ (D ++ sigs)
   | [], ms, D, sigs, hc, hl, _ => by
     have : sigs = [] := List.eq_nil_of_length_eq_zero hl
@@ -361,20 +398,8 @@ theorem means_ok (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List 
   | d :: r, ms, D, sg :: sigs, hc, hl, ht => by
     simp only [means]
     have h0 := ht 0 d sg rfl rfl
-    simp only [List.take_zero, List.append_nil] at h0
-    have hc' : CtxOK ⟨inp, κ, ms ++ [defMean inp κ ms d]⟩ (D ++ [sg]) := by
-      obtain ⟨hl1, hr⟩ := hc
-      refine ⟨by simp [hl1], fun i f sg' hf hs => ?_⟩
-      rw [List.getElem?_append] at hf hs
-      by_cases hi : i < ms.length
-      · have hi' : i < D.length := by simpa [hl1] using hi
-        rw [if_pos hi] at hf; rw [if_pos hi'] at hs; exact hr i f sg' hf hs
-      · have hi' : ¬ i < D.length := by simpa [hl1] using hi
-        rw [if_neg hi] at hf; rw [if_neg hi'] at hs
-        simp only at hl1; rw [hl1] at hf
-        cases h : i - D.length with
-        | zero => rw [h] at hf hs; simp at hf hs; subst hf; subst hs; exact defMean_ok ⟨hl1, hr⟩ h0
-        | succ k => rw [h] at hf; simp at hf
+    simp only [Nat.zero_add, List.take_succ_cons, List.take_zero] at h0
+    have hc' : CtxOK ⟨inp, κ, ms ++ [defMeanX inp κ ms d]⟩ (D ++ [sg]) := ctx_snoc hc (defMeanX_ok hc h0)
     have := means_ok inp κ r _ (D ++ [sg]) sigs hc' (by simpa using hl) (fun i d' sg' hd hs => by
       have := ht (i + 1) d' sg' (by simpa using hd) (by simpa using hs)
       simpa [List.take_succ_cons] using this)

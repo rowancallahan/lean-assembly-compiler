@@ -1,22 +1,24 @@
-/- Nano/Parser/NumSpec: the NUMERAL TYPING check of a parsed program (owner-approved Nat step 1, Testing/notes/EXPR.md §7
-"Step 1 spec"; Testing/notes/SYNTAX_EXP.md "Nat step 1").  TRUSTED: `numOkP` is a conjunct of `pOf`.
-Lean 4.34.1 gives a numeral an open type `?α` (`OfNat ?α n`) and defaults it to Nat last (`instOfNatNat`,
-Init/Prelude.lean:1280).  `+ - * &&& |||` are `binop%` and `== <` are `binrel%` (Init/Notation.lean:302-309, 390, 394):
-one type for the whole operator tree or comparison (Lean/Elab/Extra.lean).  `<<< >>>` are plain applications
-(Notation.lean:289-290).  nano computes every numeral as a UInt64 word, so a program is accepted only when Lean gives each
-numeral the same meaning:
+/- Nano/Parser/NumSpec: the NUMERAL TYPING check of a parsed program (owner-approved Nat step 1; notes in
+Testing/notes/archive: EXPR.md §7 "Step 1 spec", SYNTAX_EXP.md "Nat step 1").  TRUSTED: `numOkP` is a conjunct of `pOf`.
+Checked on Lean 4.34.1; not re-checked on 4.35.0-rc3 (the source lines cited are 4.34.1's).  Lean gives a numeral an open
+type `?α` (`OfNat ?α n`) and defaults it to Nat last (`instOfNatNat`, Init/Prelude.lean:1280).  `+ - * &&& |||` are
+`binop%` and `== <` are `binrel%` (Init/Notation.lean:302-309, 390, 394): one type for the whole operator tree or
+comparison (Lean/Elab/Extra.lean).  `<<< >>>` are plain applications (Notation.lean:289-290).  nano computes every
+numeral as a UInt64 word, so a program is accepted only when Lean gives each numeral the same meaning:
 * CLASSES.  A literal-only expression (numerals, slots bound to one, operators/ifs/lets over them) is a GROUP; groups
   sharing a let slot are one class.  A class is UInt64 if a member meets a UInt64 position (an operator or comparison
   with a typed operand, a UInt64 parameter, prim argument, result or tuple field), Nat if it meets a fuel argument, and
   Nat by default.  Rejected: a class with both demands; a Nat class doing arithmetic (bignum Nat is not implemented);
   a literal-only shift operand.  Accepted Nat classes only compare and select literals below 2^64 (the lexer rejects
   larger numerals), where the word values agree with Lean's Nat.
-* ELABORATION ORDER (shape rules, Testing/notes/SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
+* ELABORATION ORDER (shape rules, SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
   a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift-left operand
-  (LEAN_DIFF M15, M16); no literal operand left of a shift in an operator tree or comparison (M12); where no type is
+  (LEAN_DIFF M15, M16); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
+  comparison (M12); where no type is
   expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits (`mixIte`);
   and no shift whose left operand waits, i.e. has no type yet: a let, a slot bound to a waiting value, or an operator
-  tree or `if` whose operands all wait or are literals, some waiting (`lateOk`). -/
+  tree or `if` whose operands all wait or are literals, some waiting (`lateOk`); nor a let value or tuple field that
+  waits and has a literal operand (`wl`: as a desugared `match` discriminant, LEAN_DIFF M17). -/
 import Nano.Parser.ParSpec
 namespace NumSpec
 open ParSpec
@@ -68,11 +70,20 @@ def leaves : Nat → Nd → List Nd
   | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
   | _, e => [e]
 
+/-- `e` holds a shift node (anywhere below, `if` conditions included): Lean postpones the shift's instance, so a
+literal operand left of `e` in an operator tree or comparison is defaulted to Nat first (also through `if` branches and
+call / prim arguments, LEAN_DIFF M12; conditions are over-approximated) -/
+def reach : Nat → Nd → Bool
+  | 0, _ => false
+  | f + 1, e => (match e with | .bin op _ _ => isShift op | _ => false) || (match e with
+    | .bin _ a b => [a, b] | .ite _ a b t e => [a, b, t, e] | .letE _ _ v b => [v, b] | .pair cs => cs
+    | .call _ as => as | .prim _ as => as | .loop z s => [z, s] | .cont e => [e] | _ => []).any (reach f)
+
 /-- the order and spine rules for the operands `ls` of one operator tree or comparison -/
 def shapeOk (f : Nat) (ws : List Nat) (env : List Bool) (ls : List Nd) : Bool :=
   !ls.any (spineLet f) && !ls.any (mixIte f ws env) &&
   !(List.range ls.length).any fun j =>
-    (match ls.getD j (.const 0) with | .bin op _ _ => isShift op | _ => false) &&
+    reach f (ls.getD j (.const 0)) &&
     (ls.take j).any (isL f ws env)
 
 /-- a group: the literal-bound slots of a literal-only expression, its demand (0 none, 1 UInt64, 2 Nat), and whether
@@ -198,13 +209,21 @@ def bind1 (f : Nat) (le lv : List Bool) (s w : Nat) (v : Nd) : List Bool × List
 def bindF (f : Nat) : List Bool × List Bool → Nat → List Nd → List Bool × List Bool
   | st, _, [] => st
   | (le, lv), s, c :: cs => bindF f (bind1 f le lv s 1 c) (s + 1) cs
-/-- one node, in pre-order: a let binds its slots; a shift's left operand must not wait -/
+/-- `e` waits and has a literal-only leaf: as a `match` discriminant (a let, after desugaring) Lean defaults the literal
+to Nat before the waiting leaf is typed, e.g. `let v := match b with …; match (a, 10 - v) with …` -/
+def wl (f : Nat) (le lv : List Bool) (e : Nd) : Bool := wt f le lv e && (opl f e).any (leafL le)
+/-- no tuple field is `wl`, field by field as `bindF` binds them -/
+def wlF (f : Nat) : List Bool × List Bool → Nat → List Nd → Bool
+  | _, _, [] => true
+  | (le, lv), s, c :: cs => !wl f le lv c && wlF f (bind1 f le lv s 1 c) (s + 1) cs
+/-- one node, in pre-order: a let binds its slots (its value, or a tuple value's fields, not `wl`); a shift's left
+operand must not wait -/
 def lateStep (f : Nat) : List Bool × List Bool × Bool → Nd → List Bool × List Bool × Bool
-  | (le, lv, ok), .letE s _ (.pair cs) _ => let (le', lv') := bindF f (le, lv) s cs; (le', lv', ok)
-  | (le, lv, ok), .letE s w v _ => let (le', lv') := bind1 f le lv s w v; (le', lv', ok)
+  | (le, lv, ok), .letE s _ (.pair cs) _ => let (le', lv') := bindF f (le, lv) s cs; (le', lv', ok && wlF f (le, lv) s cs)
+  | (le, lv, ok), .letE s w v _ => let (le', lv') := bind1 f le lv s w v; (le', lv', ok && !wl f le lv v)
   | (le, lv, ok), .bin op a _ => (le, lv, ok && !(isShift op && wt f le lv a))
   | st, _ => st
-/-- no shift's left operand waits -/
+/-- no shift's left operand waits; no let value (or tuple field) waits with a literal-only leaf -/
 def lateOk (f : Nat) (e : Nd) : Bool := ((nodes f e).foldl (lateStep f) ([], [], true)).2.2
 
 /-- a def's slot groups and shape verdict (`ks`, `ws`: each def's kind and result width) -/

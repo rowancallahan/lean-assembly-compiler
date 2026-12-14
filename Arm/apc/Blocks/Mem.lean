@@ -1,7 +1,7 @@
 /- Load/store forms on DeepMind's step: `ldr`/`str xt, [xn, #8·imm12]` (the `[x16]` form is `imm12 = 0`),
-`ldrb`/`strb wt, [xn, #imm12]`. Analogues of Sail's `full_ldr`, `full_str`, `full_ldrb`, `full_strb`
-(`Arm/proofs/Arm/Mem.lean`). DeepMind's premise is a permission (`canRead`/`canWrite`), Sail's an address
-`< 2^29` (+ 8-alignment for 8 bytes) and the bytes present (`MemD`/`get?`); `BridgeMem.MemRel` connects them. -/
+`ldrb`/`strb wt, [xn, #imm12]`: `dm_ldr`, `dm_str`, `dm_ldrb`, `dm_strb`.
+The memory premise is DeepMind's permission on the accessed bytes (`canRead` for loads, `canWrite` for stores);
+no alignment premise. -/
 import Blocks.Base
 set_option linter.unusedSimpArgs false
 namespace Proven.Apc.Blocks

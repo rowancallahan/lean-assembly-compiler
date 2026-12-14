@@ -10,14 +10,10 @@ open Proven.Top Proven.Top.Alloc NanoMain
 
 theorem C_correct_native_armDM (H : NativeTemplatesOK armDM XD WD) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNative :=
-  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compileNative)
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 h5 =>
-      C_correct_native a64DMN H (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+  armDM_lift (C_correct_native a64DMN H (by decide))
 
 theorem C_runs_native_armDM (H : NativeTemplatesOK armDM XD WD) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNative :=
-  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compileNative)
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 =>
-      C_runs_native a64DMN H (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
+  armDM_lift_runs (C_runs_native a64DMN H (by decide))
 
 end Proven.Apc.Blocks

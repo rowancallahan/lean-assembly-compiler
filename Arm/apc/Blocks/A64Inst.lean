@@ -1,6 +1,6 @@
 /- **`A64Sem armDM XD WD`**: the abstract AArch64 interface of the ARM adapter (`Nano/Run/A64Sem.lean`),
 instantiated on DeepMind's model (`armDM`; `XD` executable bytes, `WD` readable+writable bytes). Every field from the
-`dm_*` lemmas. The loader's permission layout is not a field: it is the per-start-state predicate `JT.ArmLoader XD WD`
+`dm_*` lemmas. The loader's permission layout is not a field: it is the per-start-state predicate `JT.PermLoader XD WD`
 (code bytes executable, input/output/work blocks readable+writable), the extra premise on the start state in
 `CompileCorrectP` / `CompileRunsP` (`ArmDMTop.lean`). DeepMind's permissions are not observable, so it cannot follow
 from `StartCorrect`. -/

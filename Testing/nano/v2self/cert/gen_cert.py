@@ -264,7 +264,7 @@ def main():
          "/-- **the meaning of C's source text** (ParSpec's parse `PC.all`, `Sem`) is the Lean function `mLean`, up to the buffer capacity -/",
          f"theorem sem_rv2arm (inp : List UInt8) (hin : inp.length < {N64}) : Ref (Sem κC PC.all inp) (RA.m inp) := by" if ARM else
          f"theorem sem_C (inp : List UInt8) (hin : inp.length < {N64}) : Ref (Sem κC PC.all inp) (Sh.mLean inp) := by",
-         "  have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin)",
+         "  have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin) rfl",
          f"  have h := sem_of_good (n := {len(defs) - 1}) (S := Spec{len(defs) - 1} inp) (out := Sh.m inp) G rfl (fun F hF => hF)",
          "  rwa [Sh.m_map] at h", f"end {NS}"]
     open(f"{OUT}/All.lean", "w").write("\n".join(A) + "\n")

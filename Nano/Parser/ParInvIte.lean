@@ -30,8 +30,8 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
   subst ea'
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have rA := R1.2.2.2.2.2.2.2.1
-  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
+  have rA := R1.arena
+  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   generalize e4 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 4) + 3) = cA
   generalize e3 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 3) + 3) = cB
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cT
@@ -46,11 +46,11 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
   by_cases ca : cA = 1
   · by_cases cb : cB = 1
     · by_cases ct : cT = cE
-      · simp only [ca, cb, ct, beq_self_eq_true, if_true] at hs ⊢
+      · simp only [ca, cb, ct, beq_self_eq_true, ite_true] at hs ⊢
         obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
         have g2' := UInt64.lt_iff_toNat_lt.mp g2
-        rw [tn_add _ _ (by simp; omega)] at g2'
-        simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.2.2.1] at g2'
+        rw [U64.toNat_add _ _ (by simp; omega)] at g2'
+        simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
         obtain ⟨ve, vt, vb, va, rest, evs⟩ : ∃ ve vt vb va rest, st.vals = ve :: vt :: vb :: va :: rest := by
           match hv : st.vals with
           | ve :: vt :: vb :: va :: rest => exact ⟨ve, vt, vb, va, rest, rfl⟩
@@ -60,7 +60,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
           | [_, _, _] => simp [hv] at g2'
         have lk : ∀ k, k < 4 → k < st.vals.length := fun k hk => by rw [evs]; simp; omega
         have oc : ∀ k (hk : k < 4), bget h1 (d3 + bget h1 8 - (k + 1).toUInt64) = opAt h1 (st.vals.length - 1 - k) :=
-          fun k hk => opCell rA.2.2.1 rA.2.2.2.1 k (lk k hk)
+          fun k hk => opCell rA.nVals rA.valsLe k (lk k hk)
         have fk : ∀ k (hk : k < 4), ∃ ids, RNRep h1 (bget h1 (d3 + bget h1 8 - (k + 1).toUInt64)) (st.vals[k]'(lk k hk)) ids := by
           intro k hk; rw [oc k hk]; exact val_rep rA k (lk k hk)
         obtain ⟨_, rE⟩ := fk 0 (by decide); obtain ⟨_, rT⟩ := fk 1 (by decide)
@@ -77,13 +77,13 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
         obtain ⟨st', em, R2⟩ := rep_v5g R1 hnf 4 4 c 0 ve.sh (vt.pend || ve.pend) cE fE.2.2.2.1 (by decide)
           (fun _ _ => ⟨hc, by decide⟩) (by decide) (by simpa using hs)
         refine ⟨[], st', ?_, by simpa using R2⟩
-        simp only [stepF, evs, sa, sb, stE, and_self, if_true]
+        simp only [stepF, evs, sa, sb, stE, and_self, ite_true]
         rw [em]; rfl
       · have n : (cT == cE) = false := by simpa using ct
-        simp only [ca, cb, n, beq_self_eq_true, if_true, if_false] at hs; exact (dead _ rfl hs).elim
+        simp only [ca, cb, n, beq_self_eq_true, ite_true] at hs; exact (dead _ rfl hs).elim
     · have n : (cB == 1) = false := by simpa using cb
-      simp only [ca, n, beq_self_eq_true, if_true, if_false] at hs; exact (dead _ rfl hs).elim
+      simp only [ca, n, beq_self_eq_true, ite_true] at hs; exact (dead _ rfl hs).elim
   · have n : (cA == 1) = false := by simpa using ca
-    simp only [n, if_false] at hs; exact (dead _ rfl hs).elim
+    simp only [n] at hs; exact (dead _ rfl hs).elim
 
 end ParInv

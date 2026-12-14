@@ -19,7 +19,7 @@ theorem alu_word {op d n m : Nat} {x y : UInt64} {t : Arm64.State} (hop : 1 ≤ 
     (hA : At t (wd (rr (aluC op) d n m))) :
     ∃ t', Arm64.Step Pg t t' ∧ abs t' = (abs t).setX d (aluf op x y).toBitVec ∧ Post t t' (t.pc + 4) t.mem := by
   rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [aluC] at hA
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [aluC, OpTab.row, Option.getD] at hA
   · obtain ⟨ed, en, em⟩ := rr_f (c := 0x8B000000) (d := d) (n := n) (m := m) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega)
     simp only [rr] at hA ed en em

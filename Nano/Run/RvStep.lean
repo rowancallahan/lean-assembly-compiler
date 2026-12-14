@@ -36,10 +36,10 @@ theorem g40_bytes (c : List UInt8) (ws : List UInt64) (hl : ws.length < 2 ^ 64) 
         rw [UInt64.lt_iff_toNat_lt, hi]; simp; omega
       have e1 : UInt64.ofNat i + 1 = UInt64.ofNat (i + 1) := by
         apply UInt64.toNat_inj.1; simp; all_goals omega
-      -- Lean 4.34.1: `if_pos` misses (the `Decidable` instance differs), so `simp only`
+      -- Lean 4.34.1: `ite_eq_left` misses (the `Decidable` instance differs), so `simp only`
       simp only [this, ↓reduceIte]
       rw [e1, g40_bytes c ws hl n (i + 1) _ (by omega) (by omega), hi]
-      simp [put, le4, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+      simp [put, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
       rw [List.drop_eq_getElem_cons h, List.flatMap_cons]; rfl
     · have : ¬ UInt64.ofNat i < ws.length.toUInt64 := by
         rw [UInt64.lt_iff_toNat_lt, hi]; simp; omega
@@ -61,7 +61,7 @@ theorem sim_addiN {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [imm12_toNat]; exact hi
   obtain ⟨t', hN⟩ := G.step_addi hR.cfg hR.pc hok RD A _ hi'
   have hv : getX t A + (BitVec.ofNat 12 (bits imm 12)).signExtend 64 = (s.x a + UInt64.ofInt imm).toBitVec := by
-    rw [hR.x A, sext_bits imm hi1 hi2, UInt64.toBitVec_add, ofInt_bv]
+    rw [hR.x A, sext_bits imm hi1 hi2, UInt64.toBitVec_add, U64.ofInt_bv]
   rw [hv] at hN
   exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 

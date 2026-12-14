@@ -1,23 +1,11 @@
 /- Nano/Parser/ParInvName: Layer 3, NAME LOOKUP on `Rep` (box G; for tasks 43 / 55).
-* `v85_drop` / `v8_drop`: the comparison / def-lookup loops write only cells 0, 22, 31 (the output suffix is untouched);
+* `ParInv.drop_v85` / `ParInv.drop_v8`: the comparison / def-lookup loops write only cells 0, 22, 31 (the output suffix is untouched);
 * `v8_val`: h[22] after the def lookup = `findD st.defs x` (+1, 0 for none);
 * `rep_same`: `Rep` survives a `Same 21` / `Same 22` change (scratch cells) that keeps the output suffix. -/
 import Nano.Parser.ParInvDefs
 import Nano.Parser.ParInvBind
 namespace ParInv
 open C BufL ParSpec ParRun
-
-theorem v85_drop : ∀ (n : Nat) (h : Buf) (a b : UInt64), (v85 n h a b).drop 184384 = h.drop 184384
-  | 0, h, a, b => by rw [v85]; exact drop_bset0 _ _ _ (by decide)
-  | n + 1, h, a, b => by
-    rw [v85]
-    simp only []
-    repeat' split
-    all_goals first
-      | exact drop_bset0 _ _ _ (by decide)
-      | exact v85_drop n h _ _
-
-theorem v8_drop (h : Buf) (j x : UInt64) : (v8 h j x).drop 184384 = h.drop 184384 := drop_v8 h j x
 
 /-- **def lookup, value**: h[22] = index + 1 of the innermost finished def with this name, 0 if none -/
 theorem v8_val {h : Buf} {st : St} {bb : Bool} {p : UInt64} {nm : List UInt64} (hD : DefsRep h st bb)
@@ -27,28 +15,8 @@ theorem v8_val {h : Buf} {st : St} {bb : Bool} {p : UInt64} {nm : List UInt64} (
 
 /-- `Rep` ignores the scratch cells 21, 22 and 31 -/
 theorem rep_same {r : Nat} {h h' ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) (s : Same r h h')
-    (hr : r = 21 ∨ r = 22) (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs := by
-  obtain ⟨rT, rts, r0, r3, r11, rB, rD, rA, r25, r29, r30, r32, rO, rK⟩ := R
-  have hn : (bget h 7).toNat < 2 ^ 32 := by rw [rT.2.2.2]; simp; omega
-  have e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 22 → i.toNat ≠ 31 → bget h' i = bget h i :=
-    fun i a b c => s.2 i (by omega) c
-  have et : TokAgree h h' := ⟨e 7 (by decide) (by decide) (by decide), fun i hi => e i (by omega) (by omega) (by omega)⟩
-  have es : ShTabAgree h h' := fun i a _ => e i (by omega) (by omega) (by omega)
-  have c : ∀ n : UInt64, n.toNat ≠ 21 → n.toNat ≠ 22 → n.toNat ≠ 31 → bget h' n = bget h n := e
-  refine ⟨tokensAt_frame rT et rts, rts, by rw [c 0 (by decide) (by decide) (by decide)]; exact r0,
-    by rw [c 3 (by decide) (by decide) (by decide)]; exact tokAt_frame et hn r3,
-    by rw [c 11 (by decide) (by decide) (by decide)]; exact r11,
-    binds_frame rB (c 4 (by decide) (by decide) (by decide)) (fun i a _ => e i (by omega) (by omega) (by omega)) et hn es,
-    defs_frame rD (c 12 (by decide) (by decide) (by decide)) (c 27 (by decide) (by decide) (by decide)) (c 26 (by decide) (by decide) (by decide))
-      (fun i a _ => e i (by omega) (by omega) (by omega)) et hn es,
-    arena_frame rA (c 8 (by decide) (by decide) (by decide)) (c 9 (by decide) (by decide) (by decide))
-      (fun i a _ => e i (by omega) (by omega) (by omega)) es,
-    fun s hs => by rw [c 25 (by decide) (by decide) (by decide)]; exact (r25 s hs).frame es,
-    fun x hx => by rw [c 29 (by decide) (by decide) (by decide)]; exact nameAt_frame et (by omega) (r29 x hx),
-    by rw [c 30 (by decide) (by decide) (by decide)]; exact r30, by rw [c 32 (by decide) (by decide) (by decide)]; exact r32,
-    out_frame rO ed,
-    tasks_frame rK (c 5 (by decide) (by decide) (by decide)) (fun i _ _ => e i (by omega) (by omega) (by omega)) et hn es
-      (fun i a _ => e i (by omega) (by omega) (by omega)) rA.2.1⟩
+    (hr : r = 21 ∨ r = 22) (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs :=
+  R.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 22) ∧ (i.toNat ≠ 31)) (fun i ⟨a, b, c⟩ => s.2 i (by omega) c) ed
 
 /-! ## binding lookup: v7 ↔ `findB` -/
 theorem v7_drop : ∀ (n : Nat) (h : Buf) (j x : UInt64), (v7 n h j x).drop 184384 = h.drop 184384
@@ -59,8 +27,8 @@ theorem v7_drop : ∀ (n : Nat) (h : Buf) (j x : UInt64), (v7 n h j x).drop 1843
     repeat' split
     all_goals first
       | exact drop_bset0 _ _ _ (by decide)
-      | (rw [drop_bset0 _ _ _ (by decide)]; exact v85_drop _ _ _ _)
-      | (rw [v7_drop n]; exact v85_drop _ _ _ _)
+      | (rw [drop_bset0 _ _ _ (by decide)]; exact ParInv.drop_v85 _ _ _ _)
+      | (rw [v7_drop n]; exact ParInv.drop_v85 _ _ _ _)
 
 theorem findB_snoc (l : List Bd) (d : Bd) (x : List Nat) : findB (l ++ [d]) x = if d.name = x then some d else findB l x := by
   unfold findB
@@ -85,7 +53,7 @@ theorem idxOf_findB (tab : List (UInt64 × List UInt64)) (bs : List Bd) (nx : Li
       exact Or.inr ⟨j, by simp [hq], by omega, by simp [this]⟩
     · have : ¬ (bs[j]'(by omega)).name = x := by
         intro c; apply hq; apply map_toNat_inj; rw [e, c, hx]
-      simp only [hq, this, if_false]
+      simp only [hq, this, ite_false]
       exact idxOf_findB tab bs nx x hx hl hn j (by omega)
 
 /-- a table of name positions and spellings for the bindings -/

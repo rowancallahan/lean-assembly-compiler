@@ -1,11 +1,12 @@
-/- Astra-11 probe 2 (codegen): a NON-LEAF CALL with a LIVE expression-stack value, for C's fused code generator
-(Nano/Codegen/Gen.lean, convention in Testing/notes/NANO_V2_CG.md).  Abstract machine: instruction-indexed pc,
-64-bit registers, a word memory `Nat → UInt64` (8-byte cells; addresses are Nats, every address computation is
-proved non-wrapping first).  The callee BODY is abstract (a hypothesis `Body`): it ends at the epilogue with the
-result on top and writes only below its frame or into its own argument slots.  Statement: after the call returns,
-t6 is exactly below the result, the result words are the body's, and EVERY cell at or above the caller's
-pre-argument stack pointer (the live value and the caller's frame) is unchanged; s0 and the return pc are restored.
+/- The J machine: the abstract jump machine that the code of C's code generator (Nano/Codegen/Gen.lean; calling
+convention in Testing/notes/archive/NANO_V2_CG.md) is proved on.  Instruction-indexed pc, 64-bit registers, a word
+memory `Nat → UInt64` (8-byte cells; addresses are Nats, every address computation is proved non-wrapping first).
+Contents: the instructions `J`, the link layout `LinkLay`, the state `St`, one step `step`, runs `Star` / `run`,
+code placement `At`, and the first templates with their runs: `push` (`push_run`), the epilogue's copy loop `copy`
+(`copy_run`, memory `Mc`) and the epilogue `epi` (`epi_run`: t6 ends exactly below the q result words, s0 is
+restored, the pc is the saved return address read back through the link layout).
 Registers: ra 1, t0 5, s0 8, a4 14, a5 15, t5 30 (heap top), t6 31 (expression stack). -/
+import Nano.Base.OpTab
 namespace CallProbe
 
 inductive J where
@@ -27,6 +28,9 @@ inductive J where
   | srli (rd rs sh : Nat)
   | bne (a b : Nat) (off : Int)
   | sb (rs2 rs1 : Nat) (off : Int)
+  /-- signed branch (A2', Testing/notes/archive/BACKEND_GROWTH.md §4): Gen's IF on the biased compare
+  `a + 2^63 < b + 2^63` emits `blt a, b, +8` (Nano/Run/SignedCmp.lean) -/
+  | blt (a b : Nat) (off : Int)
 
 /-- a link layout: `off n` is the byte offset of J instruction `n` in the target's code, `un` reads it back -/
 structure LinkLay where
@@ -41,7 +45,7 @@ def LinkLay.lin (k : Nat) : LinkLay :=
 structure St where
   x : Nat → UInt64
   m : Nat → UInt64
-  /-- the code base (byte address of instruction 0): return addresses are byte addresses `b + 4·pc` -/
+  /-- the code base (byte address of instruction 0): return addresses are byte addresses `b + ly.off pc` -/
   b : Nat
   /-- the target's link layout: the return address of J instruction `n` is `b + ly.off n` (RISC-V `4n`; AArch64
   blocks of 4 words `16n`; a variable-length target: the byte offset of `n` in its code) -/
@@ -69,16 +73,33 @@ def upd {α} (f : Nat → α) (k : Nat) (v : α) : Nat → α := fun i => if i =
 
 def wr (s : St) (r : Nat) (v : UInt64) : St := if r = 0 then s else { s with x := upd s.x r v }
 def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
+theorem ea_zero (b : UInt64) : ea b 0 = b.toNat := by unfold ea; omega
 
-def aluf (op : Nat) (a b : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
+/-- J's `.alu op` value (= the RISC-V instruction's): the table's `alu` column (Nano/Base/OpTab) -/
+def aluf (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).alu a b
+/-- BIN's value as its template computes it: Lean's (the table's `lean` column; op 9 is `divu` plus the zero guard, A4) -/
+def binR (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).lean a b
+/-- the zero guard: `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` gives Lean's `/` (t1/t1 is 1, or all ones
+when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all-ones into 0) -/
+theorem guard_div (a b : UInt64) : aluf 1 (aluf 9 a b) (aluf 7 (aluf 9 b b) (aluf 9 b b)) = a / b := by
+  simp only [aluf, OpTab.row]
+  by_cases h : b = 0
+  · subst h; rw [ite_eq_left rfl, ite_eq_left rfl, UInt64.div_zero]; decide
+  · rw [ite_eq_right h, ite_eq_right h]
+    have e : b / b = 1 := by
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_div]
+      have : b.toNat ≠ 0 := fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))
+      simp [Nat.div_self (Nat.pos_of_ne_zero this)]
+    rw [e, show (1 : UInt64) >>> 1 = 0 from by decide]; simp
 def lbm (m : Nat → UInt64) (a : Nat) : UInt64 := (m (a - a % 8) >>> (8 * (a % 8)).toUInt64) &&& 255
 /-- byte store: the low byte of v into byte a of the (aligned, little-endian) word cells -/
 def sbm (m : Nat → UInt64) (a : Nat) (v : UInt64) : Nat → UInt64 :=
   fun c => if c = a - a % 8 then
     (m c &&& ~~~((255 : UInt64) <<< (8 * (a % 8)).toUInt64)) ||| ((v &&& 255) <<< (8 * (a % 8)).toUInt64)
     else m c
+/-- a byte store leaves every other word cell -/
+theorem sbm_other (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) : sbm m a v c = m c := by
+  unfold sbm; rw [ite_eq_right h]
 
 def step (C : List J) : Nat × St → Option (Nat × St)
   | (pc, s) => match C[pc]? with
@@ -96,6 +117,9 @@ def step (C : List J) : Nat × St → Option (Nat × St)
     | some (.srli rd rs sh) => some (pc + 1, wr s rd (s.x rs >>> sh.toUInt64))
     | some (.bne a b off) => some (if s.x a ≠ s.x b then ((pc : Int) + off).toNat else pc + 1, s)
     | some (.sb r2 r1 off) => some (pc + 1, { s with m := sbm s.m (ea (s.x r1) off) (s.x r2) })
+    /- signed `<`, stated as the biased unsigned compare (= `BitVec.slt`, SignedCmp.bias_lt_iff_slt) -/
+    | some (.blt a b off) => some (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+        then ((pc : Int) + off).toNat else pc + 1, s)
     | none => none
 
 inductive Star (C : List J) : Nat × St → Nat × St → Prop
@@ -160,13 +184,13 @@ theorem s_bgeu_t {a b off} (h : C[pc]? = some (.bgeu a b off)) (hc : (s.x b).toN
     step C (pc, s) = some (((pc : Int) + off).toNat, s) := by simp [step, h, hc]
 end
 
-theorem At.get {C pos l} (h : At C pos l) {i} (hi : i < l.length) : C[pos + i]? = l[i]? := h i hi
-
 /-! ## the push template (`g21`/`g22`): t6 -= 8; if t6 ≥ t5 skip; jal OOM; [t6] := r -/
 def push (r : Nat) (oom : Int) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .jal 0 oom, .sd r 31 0]
 
 theorem upd_same {α} (f : Nat → α) (k v) : upd f k v k = v := by simp [upd]
 theorem upd_other {α} (f : Nat → α) {k i} (v : α) (h : i ≠ k) : upd f k v i = f i := by simp [upd, h]
+theorem upd_upd {α} (f : Nat → α) (k : Nat) (a b : α) : upd (upd f k a) k b = upd f k b := by
+  funext i; by_cases h : i = k <;> simp [upd, h]
 
 /-- deterministic runs: `run C k a = some b` gives `Star C a b` -/
 def run (C : List J) : Nat → Nat × St → Option (Nat × St)
@@ -199,7 +223,7 @@ theorem push_run {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
   have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by
-    simp [UInt64.toNat_ofNat]; omega
+    simp; omega
   have e0 : ea (UInt64.ofNat ((s.x 31).toNat - 8)) 0 = (s.x 31).toNat - 8 := by simp [ea, t6']
   have h0 := hC.at 0 (by simp [push]); have h1 := hC.at 1 (by simp [push])
   have h2 := hC.at 2 (by simp [push]); have h3 := hC.at 3 (by simp [push])
@@ -209,8 +233,7 @@ theorem push_run {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0
   have md : ((s.x 31).toNat - 8) % 18446744073709551616 = (s.x 31).toNat - 8 := by omega
   have c2 : (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
   have p3 : pc + 1 + 1 + 1 = pc + 3 := by omega
-  simp [run, step, h0, h1, h3, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), md, c2, p3,
-    show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega]
+  simp [run, step, h0, h1, h3, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), md, c2, show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega]
   rw [e0, upd_other _ _ hr]
 
 /-! ## the epilogue's result copy (`g29`): for j < q, t0 := [t6 + 8(q−1−j)]; [s0 + 8p + 16 − 8(j+1)] := t0 -/
@@ -271,8 +294,6 @@ theorem At.right {C pos l1 l2} (h : At C pos (l1 ++ l2)) : At C (pos + l1.length
   have := h (l1.length + i) (by simp; omega); rw [Nat.add_assoc, this, List.getElem?_append_right (by omega)]; simp
 
 /-! ## the prologue (`g38`): push ra, push s0, s0 := t6, t6 −= 8r (r = nslots − npw), checked -/
-def pro (r : Nat) (oom : Int) : List J :=
-  push 1 oom ++ (push 8 oom ++ [.addi 8 31 0, .addi 31 31 (-8 * (r : Int)), .bgeu 31 30 2, .jal 0 oom])
 
 theorem copy_prefix (p q : Nat) : ∀ n k, k ≤ n → ∃ l, copy p q n = copy p q k ++ l
   | 0, k, h => ⟨[], by rw [show k = 0 by omega]; simp [copy]⟩
@@ -326,7 +347,7 @@ theorem epi_run {C e p q} (s : St) (hC : At C e (epi p q))
   · have b2 : s''.b = s.b := hbb
     have w2 : s''.ly = s.ly := (run_star hr).w
     rw [show 2 + 2 * q + 3 = (2 + 2 * q) + 3 by omega, run_add r22]
-    simp [run, step, c0, c1, c2, wr, y8, eA, upd_same, upd_other _ _ (show (15:Nat) ≠ 31 by decide),
+    simp [run, step, c0, c1, c2, wr, y8, eA, upd_other _ _ (show (15:Nat) ≠ 31 by decide),
       upd_other _ _ (show (14:Nat) ≠ 8 by decide), upd_other _ _ (show (14:Nat) ≠ 31 by decide), y14, y15, eB, b2, w2, St.lo]
   · exact hbb
   · simp [upd, tA]

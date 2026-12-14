@@ -1,0 +1,41 @@
+# The joint end-to-end statement: back-end entry (Ev -> machine) + bridge (Ev -> con-leche Denotes), in ONE Lean
+# environment on con-leche's toolchain (4.35.0-rc3). This lakefile builds nano's sources (NanoSrc, from ../Nano and
+# ../Spec) and the bridge's (BridgeSrc); the closure of Joint is machine-generic (no machine model). The RISC-V instance is in the root package;
+# the ARM and x86-64 instances are built by lakefile-arm.toml / lakefile-x86.toml (see Main/README.md).
+name = "nano-main"
+defaultTargets = ["Joint"]
+moreLeanArgs = ["--tstack=400000"]
+# share con-leche's build with the bridge package (same rev, same toolchain)
+packagesDir = "../bridge/.lake/packages"
+
+[[require]]
+name = "con-leche"
+git = "https://github.com/dwijayuda/con-leche"
+rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+
+# nano's sources (one copy): the entry closure and the Expr modules the bridge imports
+[[lean_lib]]
+name = "NanoSrc"
+srcDir = ".."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.+"]
+
+# the bridge's sources
+[[lean_lib]]
+name = "BridgeSrc"
+srcDir = "../bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+[[lean_lib]]
+name = "Joint"
+srcDir = "."
+roots = ["Joint", "JointLean"]
+
+# side corollaries (Main/Side/Corollaries): earlier forms of the joint theorem, kept for later use; no headline lib
+# imports them, and they are not a default target (`lake build Side`)
+[[lean_lib]]
+name = "Side"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "."
+globs = ["Side.+"]

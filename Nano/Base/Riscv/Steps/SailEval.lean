@@ -280,8 +280,8 @@ partial def normPure (d : Expr) (fuel : Nat := 16) : M Simp.Result := do
   if d.isAppOf ``ite || d.isAppOf ``dite then
     let args := d.getAppArgs
     let (b, h) ← decideProp args[1]! args[2]!
-    let pf ← mkAppOptM (if b then (if d.isAppOf ``ite then ``if_pos else ``dif_pos)
-      else (if d.isAppOf ``ite then ``if_neg else ``dif_neg)) #[args[1]!, args[2]!, h, args[0]!, args[3]!, args[4]!]
+    let pf ← mkAppOptM (if b then (if d.isAppOf ``ite then ``ite_eq_left else ``dite_eq_left)
+      else (if d.isAppOf ``ite then ``ite_eq_right else ``dite_eq_right)) #[args[1]!, args[2]!, h, args[0]!, args[3]!, args[4]!]
     let br := if b then args[3]! else args[4]!
     let d' := (if d.isAppOf ``ite then br else mkApp br h).headBeta
     return ← trans { expr := d', proof? := pf } (← normPure d' (fuel - 1))
@@ -358,7 +358,7 @@ partial def evalCore (e : Expr) : M Simp.Result := do
     else if n == ``ite && args.size ≥ 5 then
       tick "ite" args[1]!
       let (b, h) ← decideProp args[1]! args[2]!
-      let mut pf ← mkAppOptM (if b then ``if_pos else ``if_neg)
+      let mut pf ← mkAppOptM (if b then ``ite_eq_left else ``ite_eq_right)
         #[args[1]!, args[2]!, h, args[0]!, args[3]!, args[4]!]
       for a in args[5:] do pf ← mkCongrFun pf a
       let e' := mkAppN (if b then args[3]! else args[4]!) args[5:]
@@ -366,7 +366,7 @@ partial def evalCore (e : Expr) : M Simp.Result := do
     else if n == ``dite && args.size ≥ 5 then
       tick "dite" args[1]!
       let (b, h) ← decideProp args[1]! args[2]!
-      let mut pf ← mkAppOptM (if b then ``dif_pos else ``dif_neg)
+      let mut pf ← mkAppOptM (if b then ``dite_eq_left else ``dite_eq_right)
         #[args[1]!, args[2]!, h, args[0]!, args[3]!, args[4]!]
       for a in args[5:] do pf ← mkCongrFun pf a
       let e' := mkAppN (mkApp (if b then args[3]! else args[4]!) h) args[5:]

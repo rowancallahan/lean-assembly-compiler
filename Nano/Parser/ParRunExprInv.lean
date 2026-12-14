@@ -120,8 +120,8 @@ inductive PrimCase (md : Nat) (st : St) : List Frame → St → Prop
   | lets {r} : md ≠ 2 → st.toks = .k 2 :: r → PrimCase md st [.letStart (md == 1)] { st with toks := r }
   | leaf {st1} : AtomLeaf st st1 → (∀ x r, st.toks = .id x :: r → (findB st.binds x).isSome) → PrimCase md st [] st1
   | paren {r} : st.toks = .k 6 :: r → PrimCase md st [.expr 0 (bm (md == 1)), .parenClose] { st with toks := r }
-  | self {x r} : st.toks = .id x :: r → findB st.binds x = none → findD (rows st) x = some st.defs.length → md = 1 → st.arm = true →
-      PrimCase md st [.selfArgs] { st with toks := r }
+  | self {x r} : st.toks = .id x :: r → findB st.binds x = none → findD (rows st) x = some st.defs.length → st.arm = true →
+      PrimCase md st [.selfArgs (!(md == 1))] { st with toks := r }
   | call {x r j} : st.toks = .id x :: r → findB st.binds x = none → findD (rows st) x = some j → j ≠ st.defs.length →
       PrimCase md st [.args (.df j) (arity st (.df j)), .mkCallN (.df j) st.vals.length] { st with toks := r }
   | primTok {t r} : st.toks = .k t :: r → 38 < t → t < 48 →
@@ -160,9 +160,8 @@ theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimC
             split at h
             · simp at h; obtain ⟨rfl, rfl⟩ := h
               rename_i htl
-              simp only [Bool.and_eq_true, beq_iff_eq] at htl
               subst hjd
-              exact .self ht hb hj htl.1 htl.2
+              exact .self ht hb hj htl
             · simp at h
           · rename_i hjd
             simp at h; obtain ⟨rfl, rfl⟩ := h

@@ -1,6 +1,6 @@
 /- Register-generic step lemmas for loads and stores with arbitrary base register and 12-bit offset:
 `lb lbu lh lhu lw lwu ld`, `sb sh sw sd` (machinery: `Riscv/Steps/GenTac.lean`, the memory side as in
-`Riscv/Steps/MemStep.lean` / `Arr2Step.lean`).  The data address is a variable `A` with hypotheses
+`Riscv/Steps/MemStep.lean`).  The data address is a variable `A` with hypotheses
 `hA : getX s rs1 + imm.signExtend 64 = A`, `ha : 0x80000000 ≤ A.toNat ∧ A.toNat + n ≤ 0x100000000` and,
 for `n > 1`, `hal : A.toNat % n = 0`. -/
 import Nano.Base.Riscv.Steps.GenBranch
@@ -19,10 +19,7 @@ theorem imm_cat (imm : BitVec 12) : (imm.extractLsb' 5 7 ++ imm.extractLsb' 0 5 
 
 /-! ## Alignment and page checks of 2- and 4-byte accesses -/
 
-@[simp] theorem aligned_v4' {x : BitVec 64} (h : x.toNat % 4 = 0) : is_aligned_vaddr (.Virtaddr x) 4 = true := by
-  simp [is_aligned_vaddr, toNatInt_eq, Int.tmod_eq_emod]; omega
-@[simp] theorem aligned_p4' {x : BitVec 64} (h : x.toNat % 4 = 0) : is_aligned_paddr (.Physaddr x) 4 = true := by
-  simp [is_aligned_paddr, toNatInt_eq, Int.tmod_eq_emod]; omega
+attribute [simp] aligned_v aligned_p   -- the 4-byte alignment facts of Step.lean, simp lemmas from here on (were copies)
 @[simp] theorem tmod4 {x : BitVec 64} (h : x.toNat % 4 = 0) : Int.tmod (x.toNat : Int) 4 = 0 := by
   simp [Int.tmod_eq_emod]; omega
 @[simp] theorem aligned_v2 {x : BitVec 64} (h : x.toNat % 2 = 0) : is_aligned_vaddr (.Virtaddr x) 2 = true := by
@@ -132,7 +129,7 @@ macro "gmem_core" : tactic => `(tactic| (
       Proven.G.add_boff_even', Proven.G.add_joff_even', Proven.add_boff_even, Proven.add_joff_even,
       Proven.G.fR_rd, Proven.G.fR_rs1, Proven.G.fR_rs2, Proven.G.fR_zero, Proven.G.fR_rdne, Proven.G.fR_known, Proven.G.fR_mismatch, Proven.G.fR_ne, Proven.G.fI_rd, Proven.G.fI_rs1, Proven.G.fI_imm, Proven.G.fI_zero, Proven.G.fI_rdne, Proven.G.fI_known, Proven.G.fI_mismatch, Proven.G.fI_ne, Proven.G.fSh_rd, Proven.G.fSh_rs1, Proven.G.fSh_sh, Proven.G.fSh_zero, Proven.G.fSh_rdne, Proven.G.fSh_known, Proven.G.fSh_mismatch, Proven.G.fSh_ne, Proven.G.fU_rd, Proven.G.fU_imm, Proven.G.fU_zero, Proven.G.fU_rdne, Proven.G.fU_known, Proven.G.fU_mismatch, Proven.G.fU_ne, Proven.G.fS_rs1, Proven.G.fS_rs2, Proven.G.fS_hi, Proven.G.fS_lo, Proven.G.fS_zero, Proven.G.fS_known, Proven.G.fS_mismatch, Proven.G.fS_ne, Proven.G.fB_rs1, Proven.G.fB_rs2, Proven.G.fB_zero, Proven.G.fB_known, Proven.G.fB_mismatch, Proven.G.fB_ne, Proven.G.fJ_rd, Proven.G.fJ_zero, Proven.G.fJ_rdne, Proven.G.fJ_known, Proven.G.fJ_mismatch, Proven.G.fJ_ne,
       Proven.sail_ext, Proven.setw_ext, Proven.G.imm_cat, LeanRV64D.Functions.regval_from_reg,
-      Proven.aligned_v8, Proven.aligned_p8, Proven.tmod8, Proven.page8, Proven.page1, Proven.G.aligned_v4', Proven.G.aligned_p4',
+      Proven.aligned_v8, Proven.aligned_p8, Proven.tmod8, Proven.page8, Proven.page1, Proven.aligned_v, Proven.aligned_p,
       Proven.G.tmod4, Proven.G.page4, Proven.G.aligned_v2, Proven.G.aligned_p2, Proven.G.tmod2, Proven.G.page2, Proven.G.page8G, Proven.G.page4G, Proven.G.page2G, Proven.xval_insert_npc, Proven.G.sign_extend_eq,
       Proven.rX_bits_ok, Proven.wX_bits_ok, Proven.G.reg_matches, Proven.G.reg_back, Proven.xpresent_insert]
     all_goals simp [Proven.stepF, Proven.update0_even, Proven.ze32, Proven.boff, Proven.joff, Proven.G.update0_evenB, Proven.storeBytes_le8, Proven.extend_false64, Proven.upd_full64, *]
@@ -188,30 +185,6 @@ theorem step_ld (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 3 i
     (h6 : s.mem[A.toNat + 6]? = some b6) (h7 : s.mem[A.toNat + 7]? = some b7) :
     ∃ s', Next s s' (pc + 4) rd (b7 ++ b6 ++ b5 ++ b4 ++ b3 ++ b2 ++ b1 ++ b0) s.mem := by genm; gmem
 
-theorem step_lb (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 0 imm rd rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 1 ≤ 0x100000000)
-    {b0 : BitVec 8} (h0 : s.mem[A.toNat]? = some b0) :
-    ∃ s', Next s s' (pc + 4) rd (b0.signExtend 64) s.mem := by genm; gmem
-theorem step_lh (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 1 imm rd rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 2 ≤ 0x100000000)
-    (hal : A.toNat % 2 = 0)
-    {b0 b1 : BitVec 8} (h0 : s.mem[A.toNat]? = some b0) (h1 : s.mem[A.toNat + 1]? = some b1) :
-    ∃ s', Next s s' (pc + 4) rd ((b1 ++ b0 : BitVec 16).signExtend 64) s.mem := by genm; gmem
-theorem step_lhu (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 5 imm rd rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 2 ≤ 0x100000000)
-    (hal : A.toNat % 2 = 0)
-    {b0 b1 : BitVec 8} (h0 : s.mem[A.toNat]? = some b0) (h1 : s.mem[A.toNat + 1]? = some b1) :
-    ∃ s', Next s s' (pc + 4) rd ((b1 ++ b0 : BitVec 16).setWidth 64) s.mem := by genm; gmem
-theorem step_lw (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 2 imm rd rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 4 ≤ 0x100000000)
-    (hal : A.toNat % 4 = 0)
-    {b0 b1 b2 b3 : BitVec 8} (h0 : s.mem[A.toNat]? = some b0) (h1 : s.mem[A.toNat + 1]? = some b1) (h2 : s.mem[A.toNat + 2]? = some b2) (h3 : s.mem[A.toNat + 3]? = some b3) :
-    ∃ s', Next s s' (pc + 4) rd ((b3 ++ b2 ++ b1 ++ b0 : BitVec 32).signExtend 64) s.mem := by genm; gmem
-theorem step_lwu (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 6 imm rd rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 4 ≤ 0x100000000)
-    (hal : A.toNat % 4 = 0)
-    {b0 b1 b2 b3 : BitVec 8} (h0 : s.mem[A.toNat]? = some b0) (h1 : s.mem[A.toNat + 1]? = some b1) (h2 : s.mem[A.toNat + 2]? = some b2) (h3 : s.mem[A.toNat + 3]? = some b3) :
-    ∃ s', Next s s' (pc + 4) rd ((b3 ++ b2 ++ b1 ++ b0 : BitVec 32).setWidth 64) s.mem := by genm; gmem
 
 /-! ## Stores -/
 
@@ -224,14 +197,6 @@ theorem step_sd (rs2 rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encS 3 
     (hal : A.toNat % 8 = 0) :
     ∃ s', Next s s' (pc + 4) 0 0 (storeBytes s.mem A.toNat (le8 (getX s rs2))) := by genm; gmem
 
-theorem step_sh (rs2 rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encS 1 imm rs2 rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 2 ≤ 0x100000000)
-    (hal : A.toNat % 2 = 0) :
-    ∃ s', Next s s' (pc + 4) 0 0 ((s.mem.insert (A.toNat) ((getX s rs2).extractLsb' 0 8)).insert (A.toNat + 1) ((getX s rs2).extractLsb' 8 8)) := by genm; gmem
-theorem step_sw (rs2 rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encS 2 imm rs2 rs1)) {A : BitVec 64}
-    (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 4 ≤ 0x100000000)
-    (hal : A.toNat % 4 = 0) :
-    ∃ s', Next s s' (pc + 4) 0 0 ((((s.mem.insert (A.toNat) ((getX s rs2).extractLsb' 0 8)).insert (A.toNat + 1) ((getX s rs2).extractLsb' 8 8)).insert (A.toNat + 2) ((getX s rs2).extractLsb' 16 8)).insert (A.toNat + 3) ((getX s rs2).extractLsb' 24 8)) := by genm; gmem
 
 end G
 end Proven

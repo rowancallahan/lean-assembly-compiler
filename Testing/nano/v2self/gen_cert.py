@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-wide certificate generator (see Testing/notes/NANO_V2_MAIN.md, HANDOFF C-wide certificate).
+"""C-wide certificate generator (see Testing/notes/archive/NANO_V2_MAIN.md, HANDOFF C-wide certificate).
 usage: gen_cert.py self_S.lean ast.txt OUTDIR [chunk]
 ast.txt: one line per def `id|npw|nslots|kind|nres|repr body` (refParse dump).  Emits MainCertC<k>.lean with, per plain def,
 `D<i>` and `c<i> : pdefMean inp ms D<i> [args] = .ok [C.f args]` under the callee equations."""

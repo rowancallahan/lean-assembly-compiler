@@ -8,7 +8,7 @@ variable {M : Machine} {X W : M.State → Nat → Prop}
 
 private theorem ea16 (b : UInt64) : CallProbe.ea b 16 = b.toNat + 16 := by unfold CallProbe.ea; omega
 
-theorem asim_bsetI (S : A64SemN M X W) (hok : (NTm.bsetI).ok = true) : ASim M X W NTm.bsetI := by
+theorem asim_bsetI (S : A64SemN M X W) : ASim M X W NTm.bsetI := by
   intro K C A s0 s v st z n π q h D hJ hA hB hL hM hag hrd hb hft hlo htg hlk hrun hz
   have c0 : C[q]? = some (.slli 6 6 3) := by simpa [NTm.j] using hJ 0 (by simp [NTm.j])
   have c1 : C[q + 1]? = some (.alu 1 6 5 6) := by simpa [NTm.j] using hJ 1 (by simp [NTm.j])

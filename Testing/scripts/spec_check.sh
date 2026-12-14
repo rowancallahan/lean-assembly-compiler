@@ -2,6 +2,7 @@
 # Held-out spec check: every file under Spec/ must match Spec/FROZEN.sha256 (sha256 of each file, sorted by path).
 #   Testing/scripts/spec_check.sh           check (exit 1 and print the diff on any change / new / removed file)
 #   Testing/scripts/spec_check.sh --freeze  re-freeze after an owner-approved change to Spec/
+# Spec/ARM/Sail.lean intentionally not built until Sail ARM definitions are updated (owner 2026-12-04); still hash-pinned here.
 set -eo pipefail
 H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../.." && pwd); cd "$R"
 cur() { find Spec -type f ! -name FROZEN.sha256 | LC_ALL=C sort | xargs sha256sum; }

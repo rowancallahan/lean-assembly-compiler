@@ -1,5 +1,5 @@
 import Nano.Base.V2.Sem
-/- nano v2 small backend, proof layer 2: blocks of stack code on the abstract machine (Nano/V2/Sem.lean).
+/- nano v2 small backend, proof layer 2: blocks of stack code on the abstract machine (Nano/Base/V2/Sem.lean).
 The value stack `Stk c s h L`: t6 = hi - 8·|L|, slot q (deepest = 0) at hi - 8(q+1) holds L[q], heap top t5 = h
 below the stack. -/
 namespace Nano.V2B
@@ -64,33 +64,14 @@ def Post (c : Cfg) (s : St) (h : Nat) (L vs : List UInt64) : Res → Prop
   | .ok s' => Stk c s' h (L ++ vs) ∧ Keep s s'
   | .jmp t _ => t = .oom
 
-/-- sequencing two contracted blocks -/
-theorem seq_ok {c : Cfg} {a b : SC} {s : St} {h : Nat} {L A B : List UInt64}
-    (ha : ∃ r, SC.Ex c a s r ∧ Post c s h L A r)
-    (hb : ∀ s1, Stk c s1 h (L ++ A) → Keep s s1 → ∃ r, SC.Ex c b s1 r ∧ Post c s1 h (L ++ A) B r)
-    (hs : Stk c s h L) : ∃ r, SC.Ex c (.seq a b) s r ∧ Post c s h L (A ++ B) r := by
-  obtain ⟨r1, e1, p1⟩ := ha
-  cases r1 with
-  | ok s1 =>
-    obtain ⟨st1, k1⟩ := p1
-    obtain ⟨r, e2, p2⟩ := hb s1 st1 k1
-    refine ⟨r, .seq e1 e2, ?_⟩
-    cases r with
-    | ok s2 =>
-      obtain ⟨st2, k2⟩ := p2
-      refine ⟨by simpa using st2, k1.trans k2 ?_⟩
-      apply UInt64.toNat.inj; rw [st1.hp, hs.hp]
-    | jmp t s2 => exact p2
-  | jmp t s1 => exact ⟨_, .seqJ e1, p1⟩
-
 theorem Stk.sp8 {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs : Stk c s h L) :
     8 ≤ (s.get 31).toNat := by
   have := hs.sp; have := hs.hsp; have := hs.hlo; have := hc.lo_pos; omega
 
 theorem get_set_eq (s : St) (r : Nat) (v : UInt64) (h : r ≠ 0) : (s.set r v).get r = v := by
-  rw [get_set, if_pos ⟨rfl, h⟩]
+  rw [get_set, ite_eq_left ⟨rfl, h⟩]
 theorem get_set_ne (s : St) (r j : Nat) (v : UInt64) (h : j ≠ r) : (s.set r v).get j = s.get j := by
-  rw [get_set, if_neg (fun h' => h h'.1)]
+  rw [get_set, ite_eq_right (fun h' => h h'.1)]
 
 theorem getD_append_lt (L : List UInt64) (v : UInt64) (q : Nat) (h : q < L.length) :
     (L ++ [v]).getD q 0 = L.getD q 0 := by
@@ -114,7 +95,7 @@ theorem Stk.push {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hs : Stk c s h 
     · have hq' : q < L.length := by omega
       have : slotA c q ≠ slotA c L.length := by
         unfold slotA; have := hs.hsp; omega
-      simp only [this, if_false]; rw [hs.slots q hq', getD_append_lt _ _ _ hq']
+      simp only [this, ite_false]; rw [hs.slots q hq', getD_append_lt _ _ _ hq']
 
 /-- `pushC`: t6 -= 8, bound check, [t6] := t0 -/
 theorem pushC_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs : Stk c s h L) :
@@ -137,7 +118,7 @@ theorem pushC_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (h
       rw [hea]; unfold Cfg.wok; have := hc.hi8; have := hs.hsp; have := hs.hlo; have := hc.lo8; omega
     let s2 : St := { s1 with w := fun j => if j = ea s1 SP 0 then s1.get T0 else s1.w j }
     have e2 : runL c [.sd T0 SP 0] s1 = some s2 := by
-      simp only [runL, I.run, if_pos hwok]; rfl
+      simp only [runL, I.run, ite_eq_left hwok]; rfl
     refine ⟨.ok s2, SC.Ex.seq (SC.Ex.ins e1) (SC.Ex.seq (SC.Ex.iteT hb (SC.Ex.ins rfl)) (SC.Ex.ins e2)), ?_, ?_⟩
     · refine hs.push _ hfit s2 ?_ ?_ ?_
       · show (s1.get 31).toNat = _; rw [g31]; omega
@@ -152,7 +133,7 @@ theorem pushC_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (h
       · intro a ha; show (if a = ea s1 SP 0 then _ else s1.w a) = _
         rw [hs.hp] at ha
         have hne : a ≠ ea s1 SP 0 := by rw [hea]; omega
-        rw [if_neg hne]; simp [s1]
+        rw [ite_eq_right hne]; simp [s1]
   · have hb : BOp.eval .bgeu (s1.get SP) (s1.get HP) = false := by
       simp only [BOp.eval, decide_eq_false_iff_not, UInt64.le_iff_toNat_le, SP, HP]
       rw [g31, g30, hs.hp]; have := hs.hlo; have := hc.lo_pos; have := hs.hsp; omega
@@ -179,14 +160,14 @@ theorem li_ok (c : Cfg) (s : St) (r : Nat) (hr : r ≠ 0) (n : UInt64) : runL c 
   split
   · next h =>
     simp only [runL, I.run, IOp.eval, Option.bind_some]
-    congr 1; congr 1; unfold St.get; simp only [if_true]
+    congr 1; congr 1; unfold St.get; simp only [ite_true]
     apply UInt64.toNat.inj; rw [UInt64.toNat_add, ofInt_nat]; simp
   · next h =>
     simp only [List.range, List.range.loop, List.reverse_cons, List.reverse_nil, List.nil_append, List.flatMap_cons,
       List.flatMap_nil, List.cons_append, List.append_nil, runL, I.run, IOp.eval, Option.bind_some,
       get_set_eq _ _ _ hr, set_set]
     congr 1; congr 1
-    unfold St.get; simp only [if_true]
+    unfold St.get; simp only [ite_true]
     apply UInt64.toNat.inj
     have hn := n.toNat_lt
     have hk : ∀ k, n.toNat / 256 ^ k < 2 ^ 64 := fun k => Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn
@@ -197,7 +178,7 @@ theorem li_ok (c : Cfg) (s : St) (r : Nat) (hr : r ≠ 0) (n : UInt64) : runL c 
     rw [show (0 + UInt64.ofInt 0).toNat = 0 from rfl]; simp only [Nat.reduceAdd, Nat.reducePow]; omega
 /-- a straight prefix that keeps the stack, then a contracted block -/
 theorem pre_ok {c : Cfg} {l : List I} {b : SC} {s s' : St} {h : Nat} {L vs : List UInt64}
-    (e : runL c l s = some s') (hs' : Stk c s' h L) (k : Keep s s') (hp : s'.get 30 = s.get 30)
+    (e : runL c l s = some s') (k : Keep s s') (hp : s'.get 30 = s.get 30)
     (hb : ∃ r, SC.Ex c b s' r ∧ Post c s' h L vs r) : ∃ r, SC.Ex c (.seq (.ins l) b) s r ∧ Post c s h L vs r := by
   obtain ⟨r, eb, pb⟩ := hb
   refine ⟨r, .seq (.ins e) eb, ?_⟩
@@ -222,53 +203,11 @@ theorem lit_ok {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs 
     ∃ r, SC.Ex c (.seq (.ins (li T0 n)) pushC) s r ∧ Post c s h L [n] r := by
   have hp := pushC_ok hc (hs.set T0 n (by decide) (by decide))
   rw [show (s.set T0 n).get 5 = n from get_set_eq _ _ _ (by decide)] at hp
-  exact pre_ok (li_ok c s T0 (by decide) n) (hs.set T0 n (by decide) (by decide)) (Keep.set s T0 n (by decide) (by decide))
+  exact pre_ok (li_ok c s T0 (by decide) n) (Keep.set s T0 n (by decide) (by decide))
     (get_set_ne _ _ _ _ (by decide)) hp
-
-/-- loading the slot `o` below the top -/
-theorem ld_slot {c : Cfg} {s : St} {h : Nat} {L : List UInt64} (hc : c.Good) (hs : Stk c s h L) (rd o : Nat)
-    (ho : o < L.length) :
-    runL c [.ld rd SP (8 * o)] s = some (s.set rd (L.getD (L.length - 1 - o) 0)) := by
-  have hea : ea s SP (8 * o) = slotA c (L.length - 1 - o) := by
-    unfold ea slotA
-    have := toNat_addK (s.get SP) (8 * o) (by have := hc.hi_lt; have := hs.hsp; simp only [SP]; rw [hs.sp]; omega)
-    rw [show ((8 * o : Nat) : Int) = 8 * (o : Int) by push_cast; rfl] at this
-    rw [this]; simp only [SP]; rw [hs.sp]; have := hs.hsp; omega
-  have hwok : c.wok (ea s SP (8 * o)) := by
-    rw [hea]; unfold Cfg.wok slotA; have := hc.hi8; have := hs.hsp; have := hs.hlo; have := hc.lo8; omega
-  rw [hea] at hwok
-  have hq := hs.slots (L.length - 1 - o) (by omega)
-  simp only [runL, I.run, hea, if_pos hwok, Option.bind_some, hq]
 
 /-- the `m` slots from `|M| - 1 - o` on -/
 def seg (M : List UInt64) (o m : Nat) : List UInt64 := (M.drop (M.length - 1 - o)).take m
 
-theorem seg_succ (M : List UInt64) (o m : Nat) (x : UInt64) (hm : m + 1 ≤ o + 1) (ho : o < M.length) :
-    seg M o (m + 1) = M.getD (M.length - 1 - o) 0 :: seg (M ++ [x]) o m := by
-  unfold seg
-  rw [List.drop_eq_getElem_cons (by omega), List.take_succ_cons]
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show M.length - 1 - o < M.length by omega),
-    Option.getD_some, List.length_append, List.length_cons, List.length_nil]
-  congr 1
-  rw [show M.length + 1 - 1 - o = M.length - 1 - o + 1 by omega, List.drop_append_of_le_length (by omega),
-    List.take_append_of_le_length (by simp; omega)]
-
-/-- **variable**: copies the `m ≤ o + 1` slots from `o` below the top -/
-theorem varC_ok {c : Cfg} {h : Nat} (hc : c.Good) (o : Nat) (ho : o ≤ 255) :
-    ∀ m (M : List UInt64) (s : St), Stk c s h M → o < M.length → m ≤ o + 1 →
-      ∃ r, SC.Ex c (varC o m) s r ∧ Post c s h M (seg M o m) r := by
-  intro m
-  induction m with
-  | zero => intro M s hs _ _; exact ⟨_, .ins rfl, by simpa [seg] using hs, Keep.refl s⟩
-  | succ m ih =>
-    intro M s hs hoM hm
-    let x := M.getD (M.length - 1 - o) 0
-    have e1 := ld_slot hc hs T0 o hoM
-    have hs1 := hs.set T0 x (by decide) (by decide)
-    have hp := pushC_ok hc hs1
-    rw [show (s.set T0 x).get 5 = x from get_set_eq _ _ _ (by decide)] at hp
-    have h1 := pre_ok e1 hs1 (Keep.set s T0 x (by decide) (by decide)) (get_set_ne _ _ _ _ (by decide)) hp
-    rw [seg_succ M o m x hm hoM]
-    exact seq_ok (A := [x]) h1 (fun s2 hs2 _ => ih (M ++ [x]) s2 hs2 (by simp; omega) (by omega)) hs
 
 end Nano.V2B

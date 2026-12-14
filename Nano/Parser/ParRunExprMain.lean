@@ -7,8 +7,9 @@ open ParSpec
 def PrimSpec (n : Nat) : Prop := ∀ md ks st fin cx, StarN n (.prim md :: ks, st) ([], fin) → CxRel st cx → CxNN st →
   (md = 2 ∨ ((∀ r, st.toks ≠ .k 32 :: r) ∧ (∀ r, st.toks ≠ .k 2 :: r))) →
   ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ (v.toNd.tailCont = true → v.pend = true) ∧
-      ∀ f, 4 * st.toks.length + 2 ≤ f → pApp f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ (v.toNd.tailCont = true → v.pend = true) ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 2 ≤ f → Gd md v st'.toks →
+        pApp f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
 
 theorem bin_of {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSpec n') : BinSpec n := by
   classical
@@ -24,8 +25,8 @@ theorem bin_of {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSp
   have hta : VT (rows st1) a → TyRel a ta ∧ PT a := fun hva => by
     have hr : rows st1 = rows st := by simp [rows, hp1.defs, hp1.cur]
     rw [hr] at hva
-    simp only [ta, dif_pos hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
-  obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hspec⟩ :=
+    simp only [ta, dite_eq_left hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
+  obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ :=
     hL n1 (by omega) m ks st1 fin cx a st.vals ta h2 hp1.vals (CxRel.transport hc hp1.binds hp1.defs hp1.cur hp1.arm)
       (CxNN.transport hnn hp1.binds hp1.defs hp1.cur) hna hta
   have hr : rows st1 = rows st := by simp [rows, hp1.defs, hp1.cur]
@@ -37,12 +38,12 @@ theorem bin_of {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSp
   have hva : VT (rows st) a := fun u hu => hvt u (hsub u hu)
   refine ⟨ty, hty, hpt, fun f hf' => ?_⟩
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-  have hpa := (Classical.choose_spec (hspa hva)).2.2 g (by omega)
-  simp only [show (2 == 1) = false from rfl] at hpa
+  have hpa : pApp g cx false st.toks st.nx = some (a.toNd, Classical.choose (hspa hva), st1.toks, st1.nx) :=
+    (Classical.choose_spec (hspa hva)).2.2.2 g (by omega) (by simp [Gd])
   rw [pBin.eq_def]; simp only
   rw [hpa]; simp only [Option.bind_some]
   have := hf g (by omega)
-  simp only [ta, dif_pos hva] at this
+  simp only [ta, dite_eq_left hva] at this
   exact this
 
 
@@ -50,13 +51,39 @@ theorem bin_of {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSp
 def ExprSpec (n : Nat) : Prop := ∀ md ks st fin cx, md < 2 → StarN n (.expr 0 md :: ks, st) ([], fin) → CxRel st cx → CxNN st →
   ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-      ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks →
+        pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
 
 theorem pExpr_other {f cx tl ts nx} (h32 : ∀ r, ts ≠ .k 32 :: r) (h2 : ∀ r, ts ≠ .k 2 :: r) :
     pExpr (f + 1) cx tl ts nx = pBin f cx tl 0 ts nx := by
   rw [pExpr.eq_def]; simp only
   split <;> first | exact (h2 _ rfl).elim | exact (h32 _ rfl).elim | rfl | simp_all
+
+theorem bm_eq_one {md : Nat} : bm (md == 1) = 1 ↔ md = 1 := by by_cases h : md = 1 <;> simp [bm, h]
+
+theorem opInfo_opNext {t : Nat} {op p : Nat} {r : List Tok} (h : opInfo t = some (op, p)) : opNext (.k t :: r) = true := by
+  unfold opInfo at h
+  split at h <;> simp_all [opNext]
+
+theorem pLoop_SP {dl : Nat} : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx = some r → a.SP dl → r.1.SP dl := by
+  intro f
+  induction f with
+  | zero => intros; simp_all [pLoop]
+  | succ f ih =>
+    intro cx m a ta ts nx r h ha
+    rw [pLoop.eq_def] at h
+    simp only at h
+    repeat' split at h
+    all_goals first
+      | (simp only [Option.some.injEq] at h; subst h; exact ha; done)
+      | (simp at h; done)
+      | exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
+      | (obtain ⟨⟨b, tb, r', nx'⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
+         simp only at h
+         split at h
+         · exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
+         · simp at h)
 
 /-- `expr 0 md` at a token that is neither `if` nor `let`: the primary, then the operator loop at precedence 0 -/
 theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSpec n') {md ks st fin cx} (hmd : md < 2)
@@ -64,8 +91,9 @@ theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, Lo
     (h32 : ∀ r, st.toks ≠ .k 32 :: r) (h2 : ∀ r, st.toks ≠ .k 2 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-      ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks →
+        pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
   classical
   match n, h with
   | 0, h => exact absurd h.zero_nil.1 (by simp)
@@ -78,9 +106,9 @@ theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, Lo
   have hr : rows st1 = rows st := by simp [rows, hp1.defs, hp1.cur]
   have hta : VT (rows st1) a → TyRel a ta ∧ PT a := fun hva => by
     rw [hr] at hva
-    simp only [ta, dif_pos hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
+    simp only [ta, dite_eq_left hva]; exact ⟨(Classical.choose_spec (hspa hva)).1, (Classical.choose_spec (hspa hva)).2.1⟩
   -- the first step of the loop decides whether an operator follows
-  obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hspec⟩ :=
+  obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ :=
     hL n1 (by omega) 0 ks st1 fin cx a st.vals ta h2' hp1.vals (CxRel.transport hc hp1.binds hp1.defs hp1.cur hp1.arm)
       (CxNN.transport hnn hp1.binds hp1.defs hp1.cur) hna hta
   refine ⟨v, st', n', by omega, ⟨hp.vals, by rw [hp.binds, hp1.binds], by rw [hp.defs, hp1.defs], by rw [hp.cur, hp1.cur],
@@ -89,39 +117,60 @@ theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, Lo
   rw [hr] at hspec
   obtain ⟨ty, hty, hpt, hf⟩ := hspec hvt
   have hva : VT (rows st) a := fun u hu => hvt u (hsub u hu)
-  refine ⟨ty, hty, hpt, fun f hf' => ?_⟩
+  have hspA := (Classical.choose_spec (hspa hva)).2.2.1
+  refine ⟨ty, hty, hpt, fun hm1 => ?_, fun f hf' hG => ?_⟩
+  · have hl := hf (4 * st1.toks.length + 1) (Nat.le_refl _)
+    simp only [ta, dite_eq_left hva] at hl
+    exact pLoop_SP _ _ _ _ _ _ _ _ hl (hspA hm1)
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
-  have hpa := (Classical.choose_spec (hspa hva)).2.2 g (by omega)
   have hloop := hf g (by omega)
-  simp only [ta, dif_pos hva] at hloop
+  simp only [ta, dite_eq_left hva] at hloop
+  have hpa0 := (Classical.choose_spec (hspa hva)).2.2.2 g (by omega)
+  generalize Classical.choose (hspa hva) = tyA at hpa0 hloop
   rw [pExpr_other h32 h2, pBin.eq_def]; simp only
-  rw [hpa]; simp only [Option.bind_some]
-  -- with the tail flag on and an operator next, ParSpec re-parses the primary with the flag off
-  split
-  · rename_i t rest hmd1 hrt
-    split
-    · rename_i hop
-      -- the loop's first step tested that `a` is not pending
+  by_cases hm : md = 1
+  · subst hm
+    by_cases hopn : ∃ t rest op p, st1.toks = .k t :: rest ∧ opInfo t = some (op, p)
+    · obtain ⟨t, rest, op, p, hrt, hop⟩ := hopn
       have hpend : a.pend = false := by
         match n1, h2' with
         | 0, h2' => exact absurd h2'.zero_nil.1 (by simp)
         | n1 + 1, h2' =>
           obtain ⟨k, st2, hs2, _⟩ := h2'.head
-          rcases binLoop_inv hs2 with ⟨_, _, hlt⟩ | ⟨t', r', op, p, top, rest', ht', _, _, hv', hpend, _⟩
-          · obtain ⟨opp, hop'⟩ := Option.isSome_iff_exists.mp hop
-            exact absurd (hlt t rest opp.1 opp.2 hrt hop') (by omega)
+          rcases binLoop_inv hs2 with ⟨_, _, hlt⟩ | ⟨t', r', op', p', top, rest', ht', _, _, hv', hpend, _⟩
+          · exact absurd (hlt t rest op p hrt hop) (by omega)
           · rw [hp1.vals] at hv'; injection hv' with hv'; rw [hv']; exact hpend
-      have htc : a.toNd.tailCont = false := by
-        cases hc' : a.toNd.tailCont
-        · rfl
-        · have := (Classical.choose_spec (hspa hva)).2.1 hc'; rw [hpend] at this; cases this
-      have hmd : md = 1 := by simpa using hmd1
-      subst hmd
-      have hpf := (tl_down g).2.2.1 _ _ _ _ hpa htc
-      rw [hpf]; simp only [Option.bind_some]; exact hloop
-    · exact hloop
-  · exact hloop
-
+      have hon : opNext st1.toks = true := by rw [hrt]; exact opInfo_opNext hop
+      have hpa := hpa0 (by simp [Gd, hpend])
+      simp only [tlS, hon, Bool.not_true, Bool.and_false] at hpa
+      cases htl : tlS 1 st'.toks
+      · simp only [hpa, Option.bind_some]; first | exact hloop | (rw [hrt] at hloop; exact hloop)
+      · obtain ⟨r', hr', hrem, _⟩ := (tl_up_ex g).2.2.1 cx _ _ _ hpa (hspA rfl)
+        rw [hr']
+        obtain ⟨a', ta', rr, nx'⟩ := r'
+        simp only [Prod.mk.injEq] at hrem
+        obtain ⟨rfl, -⟩ := hrem
+        simp only [hrt, hop, Option.isSome_some, ite_true, hpa, Option.bind_some]
+        first | exact hloop | (rw [hrt] at hloop; exact hloop)
+    · have hstopA : Stop 0 st1.toks := fun t r op p h1 h2 => absurd ⟨t, r, op, p, h1, h2⟩ hopn
+      obtain ⟨hva', htk, hnx⟩ := hstay hstopA
+      subst hva'
+      rw [htk] at hG hloop ⊢
+      have hpa := hpa0 (by simpa [Gd] using hG)
+      simp only [hpa, Option.bind_some]
+      split
+      · rename_i t rest hmd1 hrt
+        split
+        · rename_i hop
+          exact absurd ⟨t, rest, _, _, hrt, (Option.isSome_iff_exists.mp hop).choose_spec⟩ hopn
+        · exact hloop
+      · exact hloop
+  · have hm0 : md = 0 := by omega
+    subst hm0
+    have hpa := hpa0 (by simp [Gd])
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at hpa ⊢
+    simp only [hpa, Option.bind_some]
+    exact hloop
 
 /-- v209 on a bin / ite / let / loop / cont node: no input-local child -/
 theorem nodeOK_noInp {ds : List DefR} {t a b : Nat} {sh : Option Sh} {p : Bool} {ks : List RN}
@@ -134,14 +183,14 @@ theorem nodeOK_noInp {ds : List DefR} {t a b : Nat} {sh : Option Sh} {p : Bool} 
       intro h0; rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at h0; have := h0 k hk; simp [hki] at this
     simp only [nodeOK, RN.kids, RN.tag, Bool.and_eq_true] at h
     obtain ⟨h1, _⟩ := h
-    simp only [hm, decide_false, if_false, ht.1, ht.2.1, ht.2.2, Bool.false_eq_true] at h1
+    simp only [hm, ite_false, ht.1, ht.2.1, ht.2.2, Bool.false_eq_true] at h1
 
 theorem VT.self {ds : List DefR} {v : RN} (h : VT ds v) : nodeOK ds v = true := h v (self_mem_nodes v)
 
 theorem iteNode_toNd {c : Nat} {sh : Option Sh} {p : Bool} {a b t e : RN}
     (ha : a.isInp = false) (hb : b.isInp = false) (ht : t.isInp = false) (he : e.isInp = false) :
     (RN.mk 4 c 0 sh p [a, b, t, e]).toNd = .ite c a.toNd b.toNd t.toNd e.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, ha, hb, ht, he]
+  rw [RN.toNd_mk]; simp [RN.toNdL, ha, hb, ht, he]
 
 theorem bm_eq (tl : Bool) : (bm tl == 1) = tl := by cases tl <;> rfl
 
@@ -209,8 +258,9 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st) (ht : st.toks = .k 32 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-      ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks →
+        pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
   classical
   -- expr 0 md, then the primary sees `if`
   match n, h with
@@ -305,12 +355,12 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     simp only at dA cA dB cB dT cT
     obtain ⟨ta, hta, _, hfA⟩ := hspA (by have := hvt.kid (k := a) (by simp); simpa [ParRun.rows] using this)
     obtain ⟨tb, htb, _, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dA, cA] using this)
-    obtain ⟨tt, htt, hptt, hfT⟩ := hspT (by have := hvt.kid (k := t) (by simp); simpa [ParRun.rows, dB, cB, dA, cA] using this)
-    obtain ⟨te, hte, hpte, hfE⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows, dT, cT, dB, cB, dA, cA] using this)
+    obtain ⟨tt, htt, hptt, hSPt, hfT⟩ := hspT (by have := hvt.kid (k := t) (by simp); simpa [ParRun.rows, dB, cB, dA, cA] using this)
+    obtain ⟨te, hte, hpte, hSPe, hfE⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows, dT, cT, dB, cB, dA, cA] using this)
     have hti : tt ≠ .inp := by rintro rfl; rw [htt.1] at hnt; cases hnt
     have hei : te ≠ .inp := by rintro rfl; rw [hte.1] at hne; cases hne
     obtain ⟨ty, hjoin, hty⟩ := join_rel (a := a) (b := b) (c := c) htt hte hti hei htsh
-    refine ⟨ty, hty, ?_, fun f hf => ?_⟩
+    refine ⟨ty, hty, ?_, ?_, fun f hf hG => ?_⟩
     · intro hc'
       rw [iteNode_toNd hna hnb hnt hne] at hc'
       simp only [Nd.tailCont, Bool.or_eq_true] at hc'
@@ -318,13 +368,50 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
       rcases hc' with hc' | hc'
       · exact Or.inl (hptt hc')
       · exact Or.inr (hpte hc')
+    · intro hm1
+      rw [iteNode_toNd hna hnb hnt hne]
+      have hb1 : bm (md == 1) = 1 := bm_eq_one.mpr hm1
+      exact ⟨by simpa using hSPt (by simp [bm, hm1]), by simpa using hSPe (by simp [bm, hm1])⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have pA := hfA g (by simp; omega)
     have pB := hfB g (by simp; omega)
-    have pT := hfT g (by simp; omega)
-    have pE := hfE g (by simp; omega)
-    rw [bm_eq] at pT pE
+    have hopT : tlS (bm (md == 1)) stT.toks = (md == 1) := by rw [hr6]; cases md == 1 <;> simp [tlS, bm, opNext]
+    have hopE : tlS (bm (md == 1)) stE.toks = tlS md stI.toks := by rw [hsI]; simp [tlS, bm_eq]
+    have hGE : Gd (bm (md == 1)) e stE.toks := by
+      intro ⟨h1, h2, h3⟩; apply hG; refine ⟨bm_eq_one.mp h1, by rw [hsI]; exact h2, ?_⟩
+      show (t.pend || e.pend) = true; rw [h3]; simp
+    have hGT : Gd (bm (md == 1)) t stT.toks := by
+      intro ⟨h1, h2, h3⟩; rw [hr6] at h2; simp [opNext] at h2
+    have pT := hfT g (by simp; omega) hGT
+    have pE := hfE g (by simp; omega) hGE
+    rw [hopT] at pT
+    rw [hopE] at pE
     simp only at pA pB pT pE
+    -- the then branch is parsed with the flag the whole `if` is (a CONTINUE-free branch needs no flag)
+    have pT : pExpr g cx (tlS md stI.toks) r4 stB.nx = some (t.toNd, tt, stT.toks, stT.nx) := by
+      by_cases hon : (md == 1 && opNext stI.toks) = true
+      · have hmd1 : md = 1 := by simpa using (Bool.and_eq_true_iff.mp hon).1
+        have hpt : t.pend = false := by
+          cases hpp : t.pend
+          · rfl
+          · exact absurd ⟨hmd1, (Bool.and_eq_true_iff.mp hon).2, by show (t.pend || e.pend) = true; rw [hpp]; rfl⟩ hG
+        have hn : t.toNd.tailCont = false := by
+          cases hc' : t.toNd.tailCont
+          · rfl
+          · have := hptt hc'; rw [hpt] at this; cases this
+        have e1 : tlS md stI.toks = false := by
+          have := Bool.and_eq_true_iff.mp hon
+          simp only [tlS, this.1, this.2]; rfl
+        rw [e1]; subst hmd1
+        exact (tl_down g).1 _ _ _ _ pT hn
+      · have e1 : tlS md stI.toks = (md == 1) := by
+          unfold tlS
+          cases h1 : (md == 1)
+          · rfl
+          · cases h2 : opNext stI.toks
+            · rfl
+            · exact absurd (by rw [h1, h2]; rfl) hon
+        rw [e1]; exact pT
     have hnbA : ta ≠ .bot := (nobot g).2.1 _ _ _ _ _ pA
     have hnbB : tb ≠ .bot := (nobot g).2.1 _ _ _ _ _ pB
     have huA : isU ta = true := by
@@ -341,12 +428,12 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
       | bot => exact absurd rfl hnbB
     rw [ht, pExpr_if, pA]; simp only [Option.bind_some, huA]
     rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
-    · rw [hcA]; simp only [show (23 = 23 ∨ 23 = 20) from Or.inl rfl, if_true]
+    · rw [hcA]; simp only [ite_true]
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
       simp [hstI]
-    · rw [hcA]; simp only [show (20 = 23 ∨ 20 = 20) from Or.inr rfl, if_true]
+    · rw [hcA]; simp only
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
@@ -374,10 +461,10 @@ theorem CxRel.push {st st' : St} {cx : Cx} {x : List Nat} {slot : Nat} {s : Sh} 
     (hb : st'.binds = st.binds ++ [⟨x, slot, some s, false⟩]) (hd : st'.defs = st.defs)
     (hcu : st'.cur = st.cur) (har : st'.arm = st.arm) :
     CxRel st' { cx with env := (x, slot, .sh s) :: cx.env } := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hc
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hc
   have hps : bdPs ⟨x, slot, some s, false⟩ = some (.sh s) := by
     unfold bdPs; cases s <;> simp_all
-  refine ⟨?_, ?_, ?_, by rw [hd]; exact h4, by rw [hd]; exact h5, h6, by rw [hcu, har]; exact h7⟩
+  refine ⟨?_, ?_, ?_, by rw [hd]; exact h4, by rw [hd]; exact h5, h6, by rw [hcu, har]; exact h7, by rw [hd]; exact h8⟩
   · intro y bd hy; rw [hb, findB_push] at hy; split at hy
     · cases hy; rfl
     · exact h1 y bd hy
@@ -389,7 +476,7 @@ theorem CxRel.push {st st' : St} {cx : Cx} {x : List Nat} {slot : Nat} {s : Sh} 
     by_cases hxy : x = y
     · subst hxy; simp [hps]
     · have : (x == y) = false := by simpa using hxy
-      simp only [this, Bool.false_eq_true, if_false]; exact h3 y
+      simp only [this, Bool.false_eq_true, ite_false]; exact h3 y
 
 theorem CxNN.push {st st' : St} {bd : Bd} (h : CxNN st) (hbd : ShNN bd.sh) (hb : st'.binds = st.binds ++ [bd])
     (hd : st'.defs = st.defs) (hcu : st'.cur = st.cur) : CxNN st' := by
@@ -411,7 +498,7 @@ theorem pExpr_let {f cx tl x r nx} : pExpr (f + 1) cx tl (.k 2 :: .id x :: .k 9 
 
 theorem letNode_toNd {s w : Nat} {sh : Option Sh} {p : Bool} {v b : RN} (hv : v.isInp = false) (hb : b.isInp = false) :
     (RN.mk 5 s w sh p [v, b]).toNd = .letE s w v.toNd b.toNd := by
-  rw [RN.toNd_mk]; simp [RN.toNdL_cons, RN.toNdL, hv, hb]
+  rw [RN.toNd_mk]; simp [RN.toNdL, hv, hb]
 
 /-- the value of a `let` has a storable ParSpec shape equal to its machine shape -/
 theorem let_shape {v : RN} {tv : Ty} {s : Sh} (hrel : TyRel v tv) (hsh : v.sh = some s) (hnn : s.nnt = true) (hnt : s ≠ .nt)
@@ -433,12 +520,13 @@ theorem body_rel {t a w : Nat} {sh : Option Sh} {p : Bool} {kids : List RN} {b :
   | bot => exact hrel
 
 
-theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r} (hmd : md < 2)
+theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st) (ht : st.toks = .k 2 :: .id x :: .k 9 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-      ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks →
+        pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
   classical
   match n, h with
   | 0, h => exact absurd h.zero_nil.1 (by simp)
@@ -513,16 +601,22 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r} 
       have hnv := hni v (by simp); have hnb := hni b (by simp)
       have dV := hpV.defs; have cV := hpV.cur; have dB := hpB.defs; have cB := hpB.cur
       simp only at dV cV dB cB
-      obtain ⟨tv, htv, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
-      obtain ⟨tb, htb, hptb, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dV, cV] using this)
+      obtain ⟨tv, htv, _, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
+      obtain ⟨tb, htb, hptb, hSPb, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dV, cV] using this)
       have hbi : tb ≠ .inp := by rintro rfl; rw [htb.1] at hnb; cases hnb
-      refine ⟨tb, body_rel htb rfl rfl hbi (by decide), ?_, fun f hf => ?_⟩
+      refine ⟨tb, body_rel htb rfl rfl hbi (by decide), ?_, ?_, fun f hf hG => ?_⟩
       · intro hc'; rw [letNode_toNd hnv hnb] at hc'; simp only [Nd.tailCont] at hc'; exact hptb hc'
+      · intro hm1; rw [letNode_toNd hnv hnb]; exact hSPb (bm_eq_one.mpr hm1)
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-      have pV := hfV g (by simp; omega)
-      have pB := hfB g (by simp; omega)
-      rw [bm_eq] at pB
-      simp only [show (0 == 1) = false from rfl] at pV pB
+      have hGV : Gd 0 v stV.toks := by simp [Gd]
+      have hGB : Gd (bm (md == 1)) b stB.toks := by
+        intro ⟨h1, h2, h3⟩; apply hG; refine ⟨bm_eq_one.mp h1, by rw [hsL]; exact h2, ?_⟩
+        show b.pend = true; exact h3
+      have pV := hfV g (by simp; omega) hGV
+      have pB := hfB g (by simp; omega) hGB
+      have hopB : tlS (bm (md == 1)) stB.toks = tlS md stL.toks := by rw [hsL]; simp [tlS, bm_eq]
+      rw [hopB] at pB
+      simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
       have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
       have hvi : tv ≠ .inp := by rintro rfl; rw [htv.1] at hnv; cases hnv
       have hshape := let_shape htv hsv hsnn hsnt hvb hvi
@@ -549,13 +643,14 @@ theorem pExpr_letpair {f cx tl x y r nx} :
       | _, _ => none := by
   simp only [pExpr]; rfl
 
-theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x y r} (hmd : md < 2)
+theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x y r}
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st)
     (ht : st.toks = .k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ Stop 0 st'.toks ∧
     ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-      ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks →
+        pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) := by
   classical
   match n, h with
   | 0, h => exact absurd h.zero_nil.1 (by simp)
@@ -656,25 +751,31 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     have hnv := hni v (by simp); have hnb := hni b (by simp)
     have dV := hpV.defs; have cV := hpV.cur
     simp only at dV cV
-    obtain ⟨tv, htv, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
-    obtain ⟨tb, htb, hptb, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dV, cV] using this)
+    obtain ⟨tv, htv, _, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
+    obtain ⟨tb, htb, hptb, hSPb, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dV, cV] using this)
     have hbi : tb ≠ .inp := by rintro rfl; rw [htb.1] at hnb; cases hnb
-    refine ⟨tb, body_rel htb rfl rfl hbi (by decide), ?_, fun f hf => ?_⟩
+    refine ⟨tb, body_rel htb rfl rfl hbi (by decide), ?_, ?_, fun f hf hG => ?_⟩
     · intro hc'; rw [letNode_toNd hnv hnb] at hc'; simp only [Nd.tailCont] at hc'; exact hptb hc'
+    · intro hm1; rw [letNode_toNd hnv hnb]; exact hSPb (bm_eq_one.mpr hm1)
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    have pV := hfV g (by simp; omega)
-    have pB := hfB g (by simp; omega)
-    rw [bm_eq] at pB
-    simp only [show (0 == 1) = false from rfl] at pV pB
+    have hGV : Gd 0 v stV.toks := by simp [Gd]
+    have hGB : Gd (bm (md == 1)) b stB.toks := by
+      intro ⟨h1, h2, h3⟩; apply hG; refine ⟨bm_eq_one.mp h1, by rw [hsL]; exact h2, ?_⟩
+      show b.pend = true; exact h3
+    have pV := hfV g (by simp; omega) hGV
+    have pB := hfB g (by simp; omega) hGB
+    have hopB : tlS (bm (md == 1)) stB.toks = tlS md stL.toks := by rw [hsL]; simp [tlS, bm_eq]
+    rw [hopB] at pB
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
     have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
     have hvi : tv ≠ .inp := by rintro rfl; rw [htv.1] at hnv; cases hnv
     have hnnt : (Sh.p l rr).nnt = true := by simp [Sh.nnt, hl, hrr, hlnn, hrnn]
     have hshape := let_shape htv hsv hnnt (by simp) hvb hvi
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
-    rw [hsv] at pB; simp only [cw, Sh.width, Nat.add_assoc] at pB
+    rw [hsv] at pB; simp only [cw, Sh.width] at pB
     simp only [Nat.add_assoc]
     rw [pB]; simp only [Option.map_some, letNode_toNd hnv hnb, hsL, hsv, cw, Sh.width]
-    simp [hstL, Nat.add_assoc]
+    simp [hstL]
   | ifs _ ht' => rw [ht] at ht'; cases ht'
   | leaf hl _ => cases hl <;> simp_all
   | paren ht' => rw [ht] at ht'; cases ht'
@@ -733,8 +834,8 @@ theorem expr_sound {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, Exp
   by_cases h2 : ∃ r, st.toks = .k 2 :: r
   · obtain ⟨r, ht⟩ := h2
     rcases let_forms h ht with ⟨x, r', rfl⟩ | ⟨x, y, r', rfl⟩
-    · exact expr_let hE hmd h hc hnn ht
-    · exact expr_letpair hE hmd h hc hnn ht
+    · exact expr_let hE h hc hnn ht
+    · exact expr_letpair hE h hc hnn ht
   exact expr_other hP hL hmd h hc hnn (fun r h' => h32 ⟨r, h'⟩) (fun r h' => h2 ⟨r, h'⟩)
 
 end ParRun

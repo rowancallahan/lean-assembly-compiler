@@ -76,7 +76,7 @@ def classify(r):
     pos = lambda es: [e.split(".lean:", 1)[1].split(" error")[0] for e in es]
     return "LAYOUT" if pos(perr) == pos(st) else "PARSE"
 
-def key(r): return r["i"] + (1000000 if r["kind"] != "valid" else 0)   # valid i and mutant i overlap
+def key(r): return r["i"] + {"valid": 0, "mut": 1000000, "g5": 2000000}[r["kind"]]   # the kinds' i overlap
 
 HDR = "import Nano.Main.Prelude\nset_option maxRecDepth 10000\nset_option maxErrors 100000\n\n"
 
@@ -108,7 +108,7 @@ def batch(items, tag):
     return res
 
 if __name__ == "__main__":
-    acc = [r for r in res if (r["kind"] == "valid" and r["res"] == "ok") or (r["kind"] == "mut" and r["res"] == "accepted")]
+    acc = [r for r in res if (r["kind"] in ("valid", "g5") and r["res"] == "ok") or (r["kind"] == "mut" and r["res"] == "accepted")]
     for r in acc:
         if r["kind"] == "mut": r["ns"] = r["ns"]          # mutants are rendered in namespace Mu<i>
     chunks = [acc[j:j + 100] for j in range(0, len(acc), 100)]
@@ -116,7 +116,7 @@ if __name__ == "__main__":
         out = pool.starmap(batch, [(c, f"b{j}") for j, c in enumerate(chunks)])
     bad = [b for o in out for b in o]
     from collections import Counter
-    nv = sum(1 for r in acc if r["kind"] == "valid"); nm = len(acc) - nv
+    nv = sum(1 for r in acc if r["kind"] == "valid"); ng = sum(1 for r in acc if r["kind"] == "g5"); nm = len(acc) - nv - ng
     nchk = sum(1 for r in acc for o in r["outs"] if okstat(o[1]))
-    print(f"lean(strict): {nv} valid + {nm} accepted mutants, {nchk} runs; FAIL {len(bad)} {dict(Counter((b[0], b[1]) for b in bad))}")
+    print(f"lean(strict): {nv} valid + {ng} G5 + {nm} accepted mutants, {nchk} runs; FAIL {len(bad)} {dict(Counter((b[0], b[1]) for b in bad))}")
     for b in bad: print("FAIL", str(b)[:300])

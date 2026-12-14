@@ -1,7 +1,8 @@
-/- Nano/Codegen/JArmTop: C with the J → ARM translator as its native back end (PROTOTYPE, UNPROVEN): Gen's word
-buffer (as `g42`, before `g40`'s byte output) → `e64` (Nano/Codegen/JArm.lean) → bytes. -/
+/- Nano/Codegen/JArmTop: C with the J → ARM translator as its back end: Gen's words (`g42` before `g40`'s bytes) →
+`e64` (JArm.lean) → bytes.  Proved: `C_correct_nano` (Nano/Main/NativeNano.lean); release theorem in Arm/apc/Blocks. -/
 import Nano.Codegen.Gen
 import Nano.Codegen.JArm
+set_option linter.unusedVariables false
 namespace C
 
 /-- Gen's RISC-V words for the AST x (`g42` without the byte output), EMPTY on reject -/

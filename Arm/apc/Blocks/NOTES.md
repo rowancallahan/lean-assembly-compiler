@@ -1,7 +1,7 @@
 # `Arm/apc/Blocks`: rv2arm's A64 forms on DeepMind's `Arm64.Step` (interim target; the final theorem stays on Sail)
 
-Lean 4.34.1, `lake build Blocks.Axioms` (from `Arm/apc`; DeepMind `arm64` at b0f729a as in `../README.md`).
-All lemmas: axioms `propext, Classical.choice, Quot.sound` (`lake env lean Blocks/Axioms.lean`). No `sorry`,
+Built by `BlocksSrc` (Main/lakefile-arm.toml, main_checks step `arm`; DeepMind `arm64` as in `../README.md`).
+Axioms of the tops: `propext, Classical.choice, Quot.sound` (`Blocks/AxiomsDM.lean`, `AxiomsDMRelease.lean`). No `sorry`,
 `native_decide`, `bv_decide` (`bv_omega` twice, in `add_res12`).
 
 ## Shape (chosen so a Sail lemma can replace each one)
@@ -63,7 +63,8 @@ DeepMind premise into the Sail one; alignment must come from the block invariant
 
 ## Block correctness (`Frame.lean`, `Block.lean`, `K*.lean`)
 
-`ArmBlockDefs.lean` = verbatim copy of ArmBlock's definitions (`check_copy.sh`). `RelD C D K (pc, s) t` = ArmBlock's
+`ArmBlockDefs.lean` = ArmBlock's definitions (started as a copy of the draft `Testing/nano/v2self/arm/ArmBlock.lean`,
+since diverged: `aluC` through OpTab, `.blt` arms; the maintained file). `RelD C D K (pc, s) t` = ArmBlock's
 `RelA` on DeepMind's state (`abs` for registers, `Memory.canExec`/`read32` for code, `canRead`/`canWrite`/`read8` for
 the cells of `D`; x16/x17/NZCV free; x18..x29 and sp kept). `blk_<kind>`: `C[pc]? = some j`, `validJ`, `RelD` at
 `(pc, s)` ⟹ `Reach t (RelD … (J's next state))` in ≤ 4 DeepMind steps.
@@ -89,8 +90,8 @@ is `JTarget.addi_ok`). `validJ` did not bound `jal`'s offset (b/bl reach ±2^23 
 
 **`blockOKD : BlockOKD`** (`BlockOK.lean`): ArmBlock's `BlockOK` verbatim in its premises (`C[pc]? = some j`,
 `validJ`, `s.wk = 3`, `AccOK`), with `RelD` for `RelA` and DeepMind steps (`Reach`, ≤ 4) for `Runs`, all 14 J kinds.
-`lake build Blocks.Axioms`: 37 s from clean Blocks oleans (4 cores); 37 theorems, axioms `propext, Classical.choice,
-Quot.sound`.
+Its axioms were printed by `Blocks/Axioms.lean` (37 theorems, `propext, Classical.choice, Quot.sound`); that file
+had no other user and was removed (Testing/notes/FIXDEAD.md); the tops' axioms are in `Blocks/AxiomsDM*.lean`.
 
 ### Transfer to Sail
 
@@ -114,11 +115,11 @@ Per-form fields, in `A64Sem`'s exact statement (`GoesK`, `FetchX`, `PcOK`): `F_m
 `F_br`, `F_ldr`, `F_str`, `F_ldrb`, `F_strb` (stores: observed memory = `store8`/`store1`, permissions kept).
 `a64DM : A64Sem armDM XD WD` (`A64Inst.lean`), against the real `Nano/Run/A64Sem.lean` (its closure
 builds on 4.34.1 since 12ddcd53; the earlier verbatim copy is gone). The loader layout is the per-start-state
-`JT.ArmLoader XD WD`, the premise of `CompileCorrectP` / `CompileRunsP` (it replaced f8e28ee's `JT.LoaderPerm`), not a field.
+`JT.PermLoader XD WD`, the premise of `CompileCorrectP` / `CompileRunsP` (it replaced f8e28ee's `JT.LoaderPerm`), not a field.
 
-**Top theorems** (`ArmDMTop.lean`, E's 37939cd): `C_correct_armDM : CompileCorrectP armDM (JT.ArmLoader XD WD)
+**Top theorems** (`ArmDMTop.lean`, E's 37939cd): `C_correct_armDM : CompileCorrectP armDM (JT.PermLoader XD WD)
 (compileOn ArmRA.rv2arm)` and `C_runs_armDM` (the same for `CompileRunsP`) = `C_correct_rv2arm a64DM` / `C_runs_rv2arm
-a64DM`. They are Spec's `CompileCorrect` / `CompileRuns` plus one premise on the START state (`ArmLoader`: code bytes
+a64DM`. They are Spec's `CompileCorrect` / `CompileRuns` plus one premise on the START state (`PermLoader`: code bytes
 executable, input/output/work blocks readable+writable). Axioms: the standard three. Joint build: this lake package
 (`lake build Blocks.ArmDMTop`, Lean 4.34.1) compiles the Nano chain of `Main/ArmTop` (271 modules, ~6 min the first
 time, one build at a time on 15 GB) next to DeepMind's `arm64`.

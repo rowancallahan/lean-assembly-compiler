@@ -1,5 +1,5 @@
 import Nano.Parser.NumSpec
-/-! natslots.lean SRC... : E's Nat-slot algorithm (linear passes, Testing/notes/EXPR.md §7), written over `Nd`, against
+/-! natslots.lean SRC... : E's Nat-slot algorithm (linear passes, Testing/notes/archive/EXPR.md §7), written over `Nd`, against
 `NumSpec.slotNat` on every slot of every def. Prints the differing (program, def, slot) triples and a total. -/
 open ParSpec
 

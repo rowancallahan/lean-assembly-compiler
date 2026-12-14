@@ -35,7 +35,8 @@ def CompileCorrectLoaded {P : Type} [Program P] (machine : Machine) (X W : machi
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
+      Halted machine finishState
 
 /-- `CompileRuns` for start states that also meet `LoaderMaps X W`. -/
 def CompileRunsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.State → Nat → Prop)
@@ -54,6 +55,7 @@ def CompileRunsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       ((machine.observe finishState).register machine.mapping.status = oomFlag ↔
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
+      Halted machine finishState
 
 end Proven.Top.Alloc

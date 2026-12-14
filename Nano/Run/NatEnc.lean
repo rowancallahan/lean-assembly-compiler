@@ -3,10 +3,10 @@ program; the nano-subset translator is proved equal to this spec).  Input: a J p
 later the generator's IR).
 * the J VIEW `jk` / `jA` / `jB` / `jC` / `jop` (kind code and fields as UInt64, what the nano translator's accessor
   layer computes); `candC`: the atom code at the head of a J list, by the view (longest fused form first), `cand` its
-  atom; `atomize`: the greedy parse, checked against the
-  J list, so `atomize_j : atomize n l = some tl → tl.flatMap NTm.j = l` holds by construction.  Register-exact: the
+  atom; `atomize`: the greedy parse, checked against the J list, so `atomize_j` holds by construction.  Register-exact:
   BGET / BSET tails are three plain atoms (`slli`, `alu`, `ld` / `sd`); the fused `bgetI` / `bsetI` are never produced.
-* `NChk` (decidable checks), `natEncJ` (the encoder), `natEncJ_img` (its output is an image of the J program). -/
+* `NChk` (decidable checks), `natEncJ` (the encoder), `natEncJ_img` (its output is an image of the J program).
+* `blt` (Gen's signed branch, A2') is kind 15, atom code 23: the atom `NTm.blt` (`subs; b.lt`). -/
 import Nano.Run.NatImgLaws
 import Nano.Run.ExprExact
 namespace JT
@@ -14,7 +14,7 @@ open Proven.Top SimW CallProbe ArmEnc
 
 deriving instance DecidableEq for CallProbe.J
 
-/-- the kind code of a J instruction (`e20` / `e25`) -/
+/-- the kind code of a J instruction (`e20` / `e25`); `blt` (funct3 4, A2') is 15 -/
 def jk : J → UInt64
   | .addi _ _ _ => 1
   | .slli _ _ _ => 2
@@ -30,6 +30,7 @@ def jk : J → UInt64
   | .bgeu _ _ _ => 12
   | .jal _ _ => 13
   | .jalr _ _ => 14
+  | .blt _ _ _ => 15
 
 /-- field A (`e21`): the destination; the source register of `sd` / `sb`; the first operand of a branch -/
 def jA : J → UInt64
@@ -47,6 +48,7 @@ def jA : J → UInt64
   | .bgeu x _ _ => x.toUInt64
   | .jal rd _ => rd.toUInt64
   | .jalr rd _ => rd.toUInt64
+  | .blt x _ _ => x.toUInt64
 
 /-- field B (`e22`): the base / first source; the second operand of a branch (0 for `jal`) -/
 def jB : J → UInt64
@@ -64,6 +66,7 @@ def jB : J → UInt64
   | .bgeu _ y _ => y.toUInt64
   | .jal _ _ => 0
   | .jalr _ rs => rs.toUInt64
+  | .blt _ y _ => y.toUInt64
 
 /-- field C (`e23`): immediate / shift / offset (two's complement, branch offsets in J instructions); the second
 source of `alu` -/
@@ -82,6 +85,7 @@ def jC : J → UInt64
   | .bgeu _ _ off => iu off
   | .jal _ off => iu off
   | .jalr _ _ => 0
+  | .blt _ _ off => iu off
 
 /-- the ALU op (`e24`), 0 for other instructions -/
 def jop : J → UInt64
@@ -119,8 +123,8 @@ def liV : Nat → List J → Nat → UInt64 → UInt64
     if kd l j == 2 then (if kd l (j + 1) == 1 then liV k l (j + 2) (a * 256 + s30 (fC l (j + 1))) else a) else a
 
 /-- **the atom code** at the head of `l` (0: none): 1 li, 2 addi, 3 alu, 4 ld, 5 sd, 6 ldp, 7 ldp (swapped), 8 cj geu,
-9 cj ltu, 10 cj eq, 11 lpz, 12 bgeu, 13 beqz, 14 bnez, 15 ldrbx, 16 slli, 18 bpushI, 19 align8, 20 jal, 21 jalr, 22 sb;
-fused forms first -/
+9 cj ltu, 10 cj eq, 11 lpz, 12 bgeu, 13 beqz, 14 bnez, 15 ldrbx, 16 slli, 18 bpushI, 19 align8, 20 jal, 21 jalr, 22 sb,
+23 blt; fused forms first -/
 def candC (l : List J) : UInt64 :=
   let k := kd l 0;
   let k2 := kd l 1;
@@ -162,6 +166,7 @@ def candC (l : List J) : UInt64 :=
   else if k == 13 then 20
   else if k == 14 then 21
   else if k == 6 then (if fC l 0 == 0 then 22 else 0)
+  else if k == 15 then 23
   else 0
 
 /-- the atom of code `t` at the head of `l`, built from the instructions' own fields (whatever `t` is, `atomize`
@@ -191,6 +196,7 @@ def mkAtom (t : UInt64) (l : List J) : Option NTm :=
     else if t == 20 then (match i with | .jal rd off => some (.jal rd off) | _ => none)
     else if t == 21 then (match i with | .jalr _ rs => some (.jalr rs) | _ => none)
     else if t == 22 then (match i with | .sb x n _ => some (.sb x n) | _ => none)
+    else if t == 23 then (match i with | .blt x y off => some (.blt x y off) | _ => none)
     else none
 
 /-- **the atom that starts a J list** -/

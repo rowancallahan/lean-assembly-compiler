@@ -1,0 +1,14 @@
+# x86-64 probe (Testing/notes/X86_PLAN.md, M1 seed). Standalone package; NOT part of the main build or main_checks.
+# Kraken x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT), cloned next to the repo, NOT vendored, never edited:
+#   cd /home/user/deps && git clone https://github.com/AeneasVerif/kraken && git -C kraken checkout 120924f904a2c541a446c2cd898a24b44c0181a7
+# Its semantic core (Kraken.X64.{Semantics,OmniSemantics,WP}, Kraken.Tactics) builds unchanged on 4.35.0-rc3; its .s
+# parser (Kraken.SyntaxAffixed) does not, so nothing here imports the parser: programs are built as ASTs.
+name = "nano-x86"
+defaultTargets = ["X86Probe"]
+
+[[require]]
+name = "Kraken"
+path = "../../../deps/kraken"
+
+[[lean_lib]]
+name = "X86Probe"

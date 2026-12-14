@@ -1,4 +1,4 @@
-/- Safe retrofit (EVS) P3: tail mode (EVXT) as `EVHtS` (Opus box E). -/
+/- Tail mode as `EVHtS` safe runs: `valT`, `contT`, `ifT`, `letT` (semantics in EVXT.lean). -/
 import Nano.Run.EVSFin
 namespace Templates
 open CallProbe SimW SafeRun
@@ -72,7 +72,7 @@ theorem contT {KL : LayW} {C : List J} {pc le p nl hb E0 w X Hd : Nat} {Inv : St
           v1 (k - 1) (by omega)]
         simp [setW, e]
       · rw [mo2 _ (fun j hj h => e (by have := slotAddr_inj (nl := nl) (by omega) hk (by omega) h; omega))]
-        simp only [setW, e, if_false]; rw [← e81]; exact F1 k hk
+        simp only [setW, e, ite_false]; rw [← e81]; exact F1 k hk
     have slot_hi : ∀ j, j < p - 1 → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (1 + j) ∧
         slotAddr p (s.x 8).toNat (1 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
       ⟨slotAddr_ge (T := (s.x 31).toNat) (k := 1 + j) (nl := nl) (by omega) o2 (by omega),
@@ -151,16 +151,15 @@ theorem ifPre {KL : LayW} {C : List J} {pc lp lt p nl hb E0 cmp : Nat} {Inv : St
         simpa [this] using w1b
     · simp [run, step, c0, c1, wr, ea0, ea8, upd] at hc; subst hc; simp only [SafeX, c2]; simp [upd]; omega
     · omega))
-  have safe3 : SafeX KL C (pc + lp + 3, s2) := by
-    have hc3 := c3; unfold cmpJ at hc3; split at hc3 <;> (simp only [SafeX, hc3]; decide)
+  have safe3 : SafeX KL C (pc + lp + 3, s2) := safe_cmp KL s2 c3
   have L2 : Lay KL hb E0 p s2 := L0.post' x8 r1.star.b (by rw [x31])
   have sc := step_cmp (s := s2) c3
   rw [x5, x6] at sc
   by_cases hc : cmpF cmp a b
-  · rw [if_pos hc] at sc ⊢
+  · rw [ite_eq_left hc] at sc ⊢
     exact ⟨s2, env1, st2.trans (.head safe3 sc (.refl _)), I2, z2, x31, x8, F2, O2, R2, L2, A1, ag1,
       fun a' h1 h2 => m1 a' h1 h2⟩
-  · rw [if_neg hc] at sc ⊢
+  · rw [ite_eq_right hc] at sc ⊢
     have sj0 : step C (pc + lp + 4, s2) =
         some (pc + lp + 6 + lt, wr s2 0 (UInt64.ofNat (s2.b + s2.lo (pc + lp + 4 + 1)))) := by
       simp [step, c4]; omega
@@ -196,7 +195,7 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
     obtain ⟨s2, env1, st2, I2, z2, x31, x8, F2, O2, R2, L2, A1, ag1, mm⟩ :=
       ifPre hI hP hH s env H a b H1 I0 z0 F0 O0 R0 L0 A0 hSP hCl hC18
     by_cases hc : cmpF cmp a b
-    · rw [if_pos hc] at hS st2
+    · rw [ite_eq_left hc] at hS st2
       have h2 : ST env1 (s2.x 31).toNat H1 = some (.inl vs, H') := by
         rw [x31, hT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact hS
       obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, m4⟩ := hT.exit s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
@@ -206,7 +205,7 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
       · intro a' ha hW
         rw [m4 a' (by rw [x31]; exact ha) (fun k hk wk => by rw [x8]; exact hW k hk (Or.inr (Or.inl wk))),
           mm a' ha (fun k hk wk => hW k hk (Or.inl wk))]
-    · rw [if_neg hc] at hS st2
+    · rw [ite_eq_right hc] at hS st2
       have h2 : SE env1 (s2.x 31).toNat H1 = some (.inl vs, H') := by
         rw [x31, hE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact hS
       obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, m4⟩ := hE.exit s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
@@ -226,7 +225,7 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
     obtain ⟨s2, env1, st2, I2, z2, x31, x8, F2, O2, R2, L2, A1, ag1, mm⟩ :=
       ifPre hI hP hH s env H a b H1 I0 z0 F0 O0 R0 L0 A0 hSP hCl hC18
     by_cases hc : cmpF cmp a b
-    · rw [if_pos hc] at hS st2
+    · rw [ite_eq_left hc] at hS st2
       have h2 : ST env1 (s2.x 31).toNat H1 = some (.inr vs, H') := by
         rw [x31, hT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact hS
       obtain ⟨s4, env4, r4, I4, z4, p4, l4, e84, F4, ag4, R4, A4, m4⟩ := hT.cont s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
@@ -236,7 +235,7 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
         rw [m4 a' (by rw [x31]; exact ha) (fun k hk wk => by
             rw [x8]; exact hW k hk (wk.elim (fun h => Or.inl (Or.inr (Or.inl h))) Or.inr)),
           mm a' ha (fun k hk wk => hW k hk (Or.inl (Or.inl wk)))]
-    · rw [if_neg hc] at hS st2
+    · rw [ite_eq_right hc] at hS st2
       have h2 : SE env1 (s2.x 31).toNat H1 = some (.inr vs, H') := by
         rw [x31, hE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact hS
       obtain ⟨s4, env4, r4, I4, z4, p4, l4, e84, F4, ag4, R4, A4, m4⟩ := hE.cont s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
@@ -292,7 +291,7 @@ theorem letPre {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St 
         v1 (k - k0) (by omega)]
       simp [setW, e]
     · rw [mo2 _ (fun j hj h => e (by have := slotAddr_inj (nl := nl) (by omega) hk (by omega) h; omega))]
-      simp only [setW, e, if_false]; rw [← e81]; exact F1 k hk
+      simp only [setW, e, ite_false]; rw [← e81]; exact F1 k hk
   have slot_hi : ∀ j, j < w → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (k0 + j) ∧
       slotAddr p (s.x 8).toNat (k0 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
     ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega) (by omega)⟩
@@ -342,7 +341,7 @@ theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv
     refine ⟨s3, env3, r2.trans r3, I3, z3, by rw [p3, x31], l3, ?_, by rw [e83, x8], F3, ?_, R3, A3, ?_⟩
     · intro i hi; rw [x31] at v3; exact v3 i hi
     · intro k hk; simp only [not_or] at hk
-      rw [ag3 k hk.2.2]; simp only [setW, hk.2.1, if_false]; exact ag1 k hk.1
+      rw [ag3 k hk.2.2]; simp only [setW, hk.2.1, ite_false]; exact ag1 k hk.1
     · intro a ha hW
       rw [m3 a (by rw [x31]; exact ha) (fun k hk wk => by rw [x8]; exact hW k hk (Or.inr (Or.inr wk)))]
       exact mm a ha (fun k hk wk => hW k hk (wk.elim Or.inl (fun h => Or.inr (Or.inl h))))
@@ -356,7 +355,7 @@ theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv
     obtain ⟨s3, env3, r3, I3, z3, p3, l3, e83, F3, ag3, R3, A3, m3⟩ := hb'.cont s2 _ H1 vs H' I2 z2 F2 O2 R2 L2 A2 h2
     refine ⟨s3, env3, r2.trans r3, I3, z3, by rw [p3, x31], l3, by rw [e83, x8], F3, ?_, R3, A3, ?_⟩
     · intro k hk; simp only [not_or] at hk
-      rw [ag3 k hk.2.2]; simp only [setW, hk.2.1, if_false]; exact ag1 k hk.1
+      rw [ag3 k hk.2.2]; simp only [setW, hk.2.1, ite_false]; exact ag1 k hk.1
     · intro a ha hW
       rw [m3 a (by rw [x31]; exact ha) (fun k hk wk => by
         rw [x8]; exact hW k hk (wk.elim (fun h => Or.inl (Or.inr (Or.inr h))) Or.inr))]

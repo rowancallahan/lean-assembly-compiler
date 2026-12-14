@@ -1,7 +1,7 @@
-/- Branch forms on DeepMind's step: `b`, `bl`, `b.cond` (any condition), `cbz`, `br`. Analogues of Sail's `full_b`,
-`full_bl`, `full_bc`, `full_cbz` (`Arm/proofs/Arm/BrFull.lean`) and the AL6 draft (`br`). Offsets are DeepMind's
-`signExtend imm <<< 2` (= Sail's `sign_extend (imm ++ 00)`, `BridgeBr.sx2`); the condition is the small machine's
-`AState.cond` (= Sail's `condP`, `BridgeBr.cond_agree` + `cond_abs` here). -/
+/- Branch forms on DeepMind's step: `b`, `bl`, `b.cond` (any condition), `cbz`, `br`:
+`dm_b`, `dm_bl`, `dm_bc`, `dm_cbz`, `dm_br`. Offsets are DeepMind's
+`signExtend imm <<< 2`; the condition is the small machine's
+`AState.cond` (`cond_abs`: equal to DeepMind's condition on `abs t`). -/
 import Blocks.Base
 set_option linter.unusedSimpArgs false
 namespace Proven.Apc.Blocks

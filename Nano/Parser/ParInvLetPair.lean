@@ -12,12 +12,12 @@ theorem v6_stat (g : Buf) (x s w : UInt64) (hg : bget g 0 = 0) : bget (v6 g x s 
   · rename_i hc
     have hcN := UInt64.lt_iff_toNat_lt.mp hc; simp only [show d14.toNat = 1024 from rfl] at hcN
     have rc := fun k (hk : k.toNat < 4) => rowCell (bget g 4).toNat hcN k hk
-    rw [bget_bset' _ _ _ _ (by decide)]
-    rw [bget_bset' _ _ _ _ (by have := rc 3 (by decide); simp at this ⊢; omega),
-      bget_bset' _ _ _ _ (by have := rc 2 (by decide); simp at this ⊢; omega),
-      bget_bset' _ _ _ _ (by have := rc 1 (by decide); simp at this ⊢; omega),
-      bget_bset' _ _ _ _ (by have := rc 0 (by decide); simp at this ⊢; omega)]; exact hg
-  · exact status_bset0 g
+    rw [bget_bset_other _ _ _ _ (by decide)]
+    rw [bget_bset_other _ _ _ _ (by have := rc 3 (by decide); simp at this ⊢; omega),
+      bget_bset_other _ _ _ _ (by have := rc 2 (by decide); simp at this ⊢; omega),
+      bget_bset_other _ _ _ _ (by have := rc 1 (by decide); simp at this ⊢; omega),
+      bget_bset_other _ _ _ _ (by have := rc 0 (by decide); simp at this ⊢; omega)]; exact hg
+  · exact bget_bset_zero g
 
 /-- `v6` writes the binding table, h[4] and (on overflow) the status: the shape table is untouched -/
 theorem v6_shtab (g : Buf) (x s w : UInt64) : ShTabAgree g (v6 g x s w) := by
@@ -27,12 +27,12 @@ theorem v6_shtab (g : Buf) (x s w : UInt64) : ShTabAgree g (v6 g x s w) := by
     have hcN := UInt64.lt_iff_toNat_lt.mp hc; simp only [show d14.toNat = 1024 from rfl] at hcN
     have rc := fun k (hk : k.toNat < 4) => rowCell (bget g 4).toNat hcN k hk
     simp only [UInt64.ofNat_toNat] at rc
-    rw [bget_bset' _ _ _ _ (by simp; omega)]
-    rw [bget_bset' _ _ _ _ (by have := rc 3 (by decide); simp at this ⊢; omega),
-      bget_bset' _ _ _ _ (by have := rc 2 (by decide); simp at this ⊢; omega),
-      bget_bset' _ _ _ _ (by have := rc 1 (by decide); simp at this ⊢; omega),
-      bget_bset' _ _ _ _ (by have := rc 0 (by decide); simp at this ⊢; omega)]
-  · exact bget_bset' _ _ _ _ (by simp; omega)
+    rw [bget_bset_other _ _ _ _ (by simp; omega)]
+    rw [bget_bset_other _ _ _ _ (by have := rc 3 (by decide); simp at this ⊢; omega),
+      bget_bset_other _ _ _ _ (by have := rc 2 (by decide); simp at this ⊢; omega),
+      bget_bset_other _ _ _ _ (by have := rc 1 (by decide); simp at this ⊢; omega),
+      bget_bset_other _ _ _ _ (by have := rc 0 (by decide); simp at this ⊢; omega)]
+  · exact bget_bset_other _ _ _ _ (by simp; omega)
 
 /-- a shape code above 4 is a pair row -/
 theorem ShapeCode.pair_inv {h : Buf} {w : UInt64} {s : Sh} (r : ShapeCode h w s) (hw : 4 < w) :
@@ -54,7 +54,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
   generalize (taskAt h fs.length).a = a at E ea
   generalize (taskAt h fs.length).b = b at E eb
   subst eb
-  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a y := nameAt_ts r.1 R1.1 r.2.1 ea
+  have ea1 : NameAt (bset h 5 fs.length.toUInt64) a y := nameAt_ts r.tokens R1.tokens r.tsLen ea
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1 ea1
   have ev : step h = v117 h1 a (b01 tl) := by rw [E]; simp [Frame.code, v96]
   rw [ev] at hs ⊢
@@ -62,33 +62,33 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hst
   by_cases c13 : bget h1 (d11 + bget h1 3) = 13
-  · simp only [c13, beq_self_eq_true, if_true] at hs ⊢
+  · simp only [c13, beq_self_eq_true, ite_true] at hs ⊢
     obtain ⟨rest, et, R2⟩ := cur_tok R1 13 c13 (by decide) (by decide) (by decide)
     generalize hH2 : bset h1 3 (bget h1 3 + 1) = H2 at hs R2 ⊢
-    have rA := R2.2.2.2.2.2.2.2.1
+    have rA := R2.arena
     obtain ⟨top, vs, evs⟩ : ∃ top vs, st.vals = top :: vs := by
       match hq : st.vals with
       | [] => exact absurd hq hv
       | top :: vs => exact ⟨top, vs, rfl⟩
     have l0 : 0 < st.vals.length := by rw [evs]; simp
-    have o0 := opCell rA.2.2.1 rA.2.2.2.1 0 l0
+    have o0 := opCell rA.nVals rA.valsLe 0 l0
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rt⟩ := val_rep rA 0 l0
     have ft : ShOpt H2 (bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3)) top.sh := by
       have := rt.fields.2.2.2.1; simp only [fld] at this; rw [o0]; simpa [evs] using this
     generalize ew : bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3) = w at hs ft ⊢
-    have s11 : bget H2 11 = st.nx.toUInt64 := R2.2.2.2.2.1
-    have j4 : (bget H2 4).toNat = st.binds.length := R2.2.2.2.2.2.1.1
+    have s11 : bget H2 11 = st.nx.toUInt64 := R2.nx
+    have j4 : (bget H2 4).toNat = st.binds.length := R2.binds.1
     rw [s11] at hs ⊢
     have hl2 := (rep_bounds R2).2.1
     have st4 : bget (v1 (v1 H2 12 st.nx.toUInt64 (bget H2 4)) 1 0 (b01 tl)) 0 ≠ 0 := by
       intro z; apply hs
       have zb : ∀ (g : Buf) (k v : UInt64), k.toNat ≠ 0 → bget g 0 = 0 → bget (bset g k v) 0 = 0 :=
-        fun g k v hk hg => by rw [bget_bset' _ _ _ _ (by simpa using hk)]; exact hg
-      refine ite0 _ _ _ (status_bset0 _) ?_
+        fun g k v hk hg => by rw [bget_bset_other _ _ _ _ (by simpa using hk)]; exact hg
+      refine ite0 _ _ _ (bget_bset_zero _) ?_
       split
       · apply v6_stat; apply v6_stat; apply zb _ 31 _ (by decide); apply zb _ 11 _ (by decide); apply zb _ 31 _ (by decide); exact z
-      · exact status_bset0 _
+      · exact bget_bset_zero _
     have R3 := rep_push (.letEnd st.nx st.binds.length) st.nx.toUInt64 (bget H2 4) R2 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, j4⟩ (pushOK st4)
     have R4 := rep_push (.expr 0 (bm tl)) 0 (b01 tl) R3 (by simp [inDefF, Frame.isDefs]) ⟨rfl, b01_toNat tl⟩ st4
@@ -114,8 +114,8 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     rw [en] at hs ⊢
     by_cases ccap : (1048575 : UInt64) < (st.nx + cw top.sh).toUInt64
-    · rw [if_pos ccap] at hs; exact absurd (status_bset0 _) hs
-    rw [if_neg ccap] at hs ⊢
+    · rw [ite_eq_left ccap] at hs; exact absurd (bget_bset_zero _) hs
+    rw [ite_eq_right ccap] at hs ⊢
     have hcapN : ¬ 2 ^ 20 ≤ st.nx + cw top.sh := by
       have ht := hc20 top (by rw [evs]; simp)
       intro hle; apply ccap
@@ -124,11 +124,11 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       omega
     have R6 := rep_set11 R5 (st.nx + cw top.sh)
     have sh6 : ShTabAgree H4 (bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64) :=
-      fun i x y => by rw [bget_bset' _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
-        bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
+      fun i x y => by rw [bget_bset_other _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
+        bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
     generalize hH6 : bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64 = H6 at hs R6 sh6 ⊢
     by_cases w4 : 4 < w
-    · simp only [w4, if_true] at hs ⊢
+    · simp only [w4, ite_true] at hs ⊢
       have ft6 : ShOpt H6 w top.sh := ft4.frame sh6
       cases hts : top.sh with
       | none => rw [hts] at ft6; simp only [ShOpt] at ft6; subst ft6; exact absurd w4 (by decide)
@@ -144,11 +144,11 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       rw [bget_bset_eq _ _ _ _ rfl (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)] at hs ⊢
       have R7 := rep_31 R6 (cw (some la)).toUInt64
       have sh7 : ShTabAgree H6 (bset H6 31 (cw (some la)).toUInt64) :=
-        fun i x y => bget_bset' _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)
+        fun i x y => bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)
       have e29 : bget (bset H6 31 (cw (some la)).toUInt64) 29 = bget H6 29 :=
-        bget_bset' _ _ _ _ (by decide)
+        bget_bset_other _ _ _ _ (by decide)
       have hxN : NameAt (bset H6 31 (cw (some la)).toUInt64) (bget H6 29) x := by
-        have := R7.2.2.2.2.2.2.2.2.2.1 x (by simpa using hx); rwa [e29] at this
+        have := R7.stash x (by simpa using hx); rwa [e29] at this
       have slO : ShOpt (bset H6 31 (cw (some la)).toUInt64) L (some la) := ShapeCode.frame sl sh7
       have hs8 : bget (v6 (bset H6 31 (cw (some la)).toUInt64) (bget H6 29) st.nx.toUInt64 L) 0 ≠ 0 :=
         fun z => hs (v6_stat _ _ _ _ z)
@@ -158,13 +158,13 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       have ez : st.nx.toUInt64 + (cw (some la)).toUInt64 = (st.nx + la.width).toUInt64 := by
         apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp [cw]
       rw [ez] at hs ⊢
-      have R9 := rep_v6 R8 a (st.nx + la.width).toUInt64 Rr y (st.nx + la.width) (some rb) (nameAt_ts R1.1 R8.1 R1.2.1 ea1) rfl
+      have R9 := rep_v6 R8 a (st.nx + la.width).toUInt64 Rr y (st.nx + la.width) (some rb) (nameAt_ts R1.tokens R8.tokens R1.tsLen ea1) rfl
         srO hs
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R9⟩
       rw [hts] at hcapN
       simp [stepF, et, evs, hx, hts, hcapN]
-    · simp only [w4, if_false] at hs; exact absurd (status_bset0 _) hs
+    · simp only [w4, ite_false] at hs; exact absurd (bget_bset_zero _) hs
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
-    simp only [n, if_false] at hs; exact absurd (status_bset0 _) hs
+    simp only [n] at hs; exact absurd (bget_bset_zero _) hs
 
 end ParInv

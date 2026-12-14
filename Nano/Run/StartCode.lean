@@ -4,17 +4,13 @@ the copy of main's output buffer to a3, the exit registers) — as J templates, 
 import Nano.Run.NdTop2
 namespace CallProbe
 
-theorem g255 (j : Nat) : (255#64).getLsbD j = decide (j < 8) := by
-  rw [BitVec.getLsbD_ofNat, show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.testBit_two_pow_sub_one]
-  by_cases h : j < 8 <;> simp [h] <;> omega
-
 theorem byte_get (x : UInt64) (k : Nat) (hk : k < 8) (y : UInt64) :
     ((((x &&& ~~~((255 : UInt64) <<< (8 * k).toUInt64)) ||| ((y &&& 255) <<< (8 * k).toUInt64)) >>> (8 * k).toUInt64) &&& 255)
       = y &&& 255 := by
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, g255]
+  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, U64.getLsbD_255]
   have e : 8 * k % 64 = 8 * k := by omega
   rw [e]
   by_cases h : i < 8
@@ -27,7 +23,7 @@ theorem byte_other (x : UInt64) (k k' : Nat) (hk : k < 8) (hk' : k' < 8) (hne : 
   apply UInt64.toBitVec_inj.mp
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, g255]
+  simp [BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, U64.getLsbD_255]
   have e : 8 * k % 64 = 8 * k := by omega
   have e' : 8 * k' % 64 = 8 * k' := by omega
   rw [e, e']
@@ -40,20 +36,16 @@ theorem byte_other (x : UInt64) (k k' : Nat) (hk : k < 8) (hk' : k' < 8) (hne : 
 
 /-- a byte store is read back -/
 theorem lbm_sbm_same (m : Nat → UInt64) (a : Nat) (v : UInt64) : lbm (sbm m a v) a = v &&& 255 := by
-  unfold lbm sbm; simp only [if_true]
+  unfold lbm sbm; simp only [ite_true]
   exact byte_get _ (a % 8) (Nat.mod_lt _ (by decide)) v
 
 /-- and leaves every other byte -/
 theorem lbm_sbm_other (m : Nat → UInt64) (a a' : Nat) (v : UInt64) (h : a' ≠ a) : lbm (sbm m a v) a' = lbm m a' := by
   unfold lbm sbm
   by_cases hc : a' - a' % 8 = a - a % 8
-  · rw [if_pos hc, hc]
+  · rw [ite_eq_left hc, hc]
     exact byte_other _ (a % 8) (a' % 8) (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide)) (by omega) v
-  · rw [if_neg hc]
-
-/-- and every other word cell -/
-theorem sbm_other (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) : sbm m a v c = m c := by
-  unfold sbm; rw [if_neg h]
+  · rw [ite_eq_right hc]
 
 end CallProbe
 
@@ -82,7 +74,7 @@ theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 11).map enc
   have im : iu (-1) = g_901 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
-  simp [stH, startJ, encG, bpush, i0, i16, im, i8, i44]
+  simp [stH, startJ, encG, bpush, i0, i16, im, i8]
 
 /-- every Gen jump word is a J jal (no range condition at the word level) -/
 theorem g13_any (rd a b : UInt64) : g13 rd a b = encG (.jal rd.toNat ((b.toNat : Int) - (a.toNat : Int))) := by

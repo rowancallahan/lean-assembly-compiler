@@ -3,6 +3,7 @@ conditions `WdV` of the node theorem: `wV` / `wT` / `wL`, by induction on the AS
 import Nano.Run.NdWidth
 import Nano.Run.NdCG
 import Nano.Codegen.GenWidth
+import Nano.Parser.NdSerLen
 namespace Templates
 open CallProbe C GenRef ParSpec
 
@@ -50,20 +51,6 @@ end inv
 /-! ## widths are small -/
 
 mutual
-theorem ser_pos : ∀ e : Nd, 1 ≤ e.ser.length
-  | .const _ => by simp [Nd.ser]
-  | .loc _ _ => by simp [Nd.ser]
-  | .bin _ _ _ => by simp [Nd.ser]
-  | .ite _ _ _ _ _ => by simp [Nd.ser]
-  | .letE _ _ _ _ => by simp [Nd.ser]
-  | .pair _ => by simp [Nd.ser]
-  | .call _ _ => by simp [Nd.ser]
-  | .prim _ _ => by simp [Nd.ser]
-  | .loop _ _ => by simp [Nd.ser]
-  | .cont _ => by simp [Nd.ser]
-end
-
-mutual
 theorem wd_le (S : SC) (hr : ∀ n, S.nresOf n < 2 ^ 32) (hq : S.q < 2 ^ 32) :
     ∀ e : Nd, NB S.p e → wd S e ≤ 2 ^ 32 * e.ser.length
   | .const _, _ => by simp [wd, Nd.ser]
@@ -91,8 +78,6 @@ end
 theorem ofNat_inj' {a b : Nat} (h : UInt64.ofNat a = UInt64.ofNat b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : a = b := by
   have := congrArg UInt64.toNat h; simp at this; omega
 
-theorem ofNat_toNat' (x : UInt64) : UInt64.ofNat x.toNat = x := by simp
-
 theorem g33_arity (pn : Nat) (h : pn < 2 ^ 32) : (g33 pn.toUInt64).toNat = arity pn := by
   unfold g33 arity
   by_cases h1 : pn = 1; · subst h1; rfl
@@ -115,14 +100,6 @@ theorem NBL_mem {p : Nat} : ∀ {cs : List Nd} {c : Nd}, NBL p cs → c ∈ cs �
     rcases List.mem_cons.mp hc with e | e
     · subst e; exact h.1
     · exact NBL_mem h.2 e
-
-theorem serL_mem_le : ∀ {cs : List Nd} {c : Nd}, c ∈ cs → c.ser.length ≤ (serL cs).length
-  | [], _, hc => by simp at hc
-  | x :: xs, c, hc => by
-    simp only [serL, List.length_append]
-    rcases List.mem_cons.mp hc with e | e
-    · subst e; omega
-    · have := serL_mem_le e; omega
 
 theorem wdL_ones (S : SC) : ∀ cs : List Nd, (∀ c ∈ cs, wd S c = 1) → wdL S cs = cs.length
   | [], _ => by simp [wdL]
@@ -256,7 +233,7 @@ theorem wV (hK : WK S D p q) : ∀ (e : Nd) (top : Bool) (i : Nat) (w : UInt64) 
       intro c hc
       have hm : UInt64.ofNat (wd S c) ∈ ws := by rw [el]; exact List.mem_map_of_mem hc
       have := h1 _ hm
-      have lc := wd_lt hK c (NBL_mem nb.2.2 hc) (by have := serL_mem_le hc; omega)
+      have lc := wd_lt hK c (NBL_mem nb.2.2 hc) (by have := mem_serL_len hc; omega)
       exact ofNat_inj' (by simpa using this) (by omega) (by omega)
     refine ⟨by rw [e1]; simp [Nd.ser]; omega, ?_, by simp [wd]⟩
     simp only [WdV]

@@ -2,7 +2,7 @@
 
 The code is `rv2arm.lean` (nano). `rv2arm.py` is a test oracle and emits the same bytes.
 J semantics: `CallProbe.step` in `Nano/Run/Call.lean`. The RV words are those of `SimW.encJX`.
-Instruction choice follows `Testing/notes/NANO_V2_ARM.md` §0-min (2026-11-20):
+Instruction choice follows `Testing/notes/archive/NANO_V2_ARM.md` §0-min (2026-11-20):
 * no `ldur`/`stur`;
 * no SP-relative form (sp is never used);
 * no store of xzr;

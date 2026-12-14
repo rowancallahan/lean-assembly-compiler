@@ -124,7 +124,7 @@ theorem host_room (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
       rw [fo j this.1 this.2.1 this.2.2.1 this.2.2.2]; exact k2 j hj)
     (by rw [f8, k12]; exact m8) rfl wb (wb + call.workLength) (Nat.le_refl _) (by simp [KL, E0]; omega)
     [] rfl (fun i hi => absurd hi (by simp))
-  obtain ⟨-, -, -, -, -, -, hst', -⟩ := L.reg_map
+  have hst' := status_reg L
   refine ⟨s6, Runs.trans r1 (Runs.trans r5 r6), by rw [pc6, f1, k12, m12, j1], by rw [hst', q10, f10]; exact oomFlag_eq,
     fun a hw => ?_, kept, cfg⟩
   have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw
@@ -179,10 +179,10 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
   -- the start code's size check
   have hsw := hss
   have q0 : Cj[0]? = some (.jal 0 (S0 : Int)) := by have := hst 0 (by simp [stubJ]); simpa [stubJ] using this
-  have c0 := At.get hsw 0 (by simp [startPre]); have c1 := At.get hsw 1 (by simp [startPre])
-  have c2 := At.get hsw 2 (by simp [startPre]); have c3 := At.get hsw 3 (by simp [startPre])
-  have c4 := At.get hsw 4 (by simp [startPre]); have c5 := At.get hsw 5 (by simp [startPre])
-  have c6 := At.get hsw 6 (by simp [startPre])
+  have c0 := At.at hsw 0 (by simp [startPre]); have c1 := At.at hsw 1 (by simp [startPre])
+  have c2 := At.at hsw 2 (by simp [startPre]); have c3 := At.at hsw 3 (by simp [startPre])
+  have c4 := At.at hsw 4 (by simp [startPre]); have c5 := At.at hsw 5 (by simp [startPre])
+  have c6 := At.at hsw 6 (by simp [startPre])
   simp only [startPre, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c4 c5 c6
   have l12 : (s0.x 12).toNat + 16 < 2 ^ 64 := by rw [x12]; omega
   have e12 : CallProbe.ea (s0.x 12) 16 = (s0.x 12).toNat + 16 := by simp [CallProbe.ea]; omega
@@ -204,7 +204,7 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
     · simp [CallProbe.run] at hc; subst hc; simp [SafeX, q0]; omega
     all_goals simp [CallProbe.run, CallProbe.step, q0, c0, c1, c2, e12, CallProbe.wr, CallProbe.upd] at hc
     all_goals subst hc
-    all_goals simp [SafeX, c0, c1, c2, c3, CallProbe.wr, CallProbe.upd]
+    all_goals simp [SafeX, c0, c1, c2, c3]
     all_goals omega)
   obtain ⟨v4, v5, v6⟩ := L.vis_err Cj I (S0 + 4) (-1) hv c4 c5
   obtain ⟨s1, r1, R1⟩ := gsim L hl hsx (L.entry Cj I hv).1 v4 hR0
@@ -225,7 +225,7 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
       exact x2 j this.1 this.2.1 this.2.2.1 this.2.2.2)
     (x2 8 (by decide) (by decide) (by decide) (by decide)) rfl wb (wb + call.workLength) (Nat.le_refl _)
     (by simp [KL, E0]; omega) [] rfl (fun i hi => absurd hi (by simp))
-  obtain ⟨-, -, -, -, -, -, hst', -⟩ := L.reg_map
+  have hst' := status_reg L
   refine ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), by rw [pc4, r21, j1],
     by rw [hst', q10, x210]; exact oomFlag_eq, fun a hw => ?_, kept, cfg⟩
   have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw

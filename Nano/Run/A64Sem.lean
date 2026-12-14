@@ -4,11 +4,12 @@ each stated through `observe` only, like the Sail `full_*` lemmas:
 * the word sits at the pc (`WordAt`, little-endian bytes), the pc is a 4-aligned address in RAM (`PcOK`), the
   machine is `configured`, register fields are < 31 (no xzr / sp), immediates are in range;
 * the fetched bytes are executable (`FetchX`), the bytes a load or store touches are readable/writable (`W`);
-* then the machine RUNS (`GoesK`: some `Runs`, configured again, permissions kept) to the stated observable state.
-Model providers (the DeepMind surrogate `Arm/apc`, later the Sail model) instantiate it; `ArmTarget` proves the
+* then the machine RUNS (`GoesK`, Nano/Run/PermTarget.lean: some `Runs`, configured again, permissions kept) to the
+  stated observable state.
+Model providers (the DeepMind model, in `Arm/apc`) instantiate it; `ArmTarget` proves the
 adapter's laws from it.  `subs` + `b.cond` are ONE field (`cmpbr`): NZCV is not observable, and the blocks only
 use the flags of their own `subs`. -/
-import Nano.Run.Target
+import Nano.Run.PermTarget
 import Nano.Run.ArmEnc
 namespace JT
 open Proven.Top
@@ -21,39 +22,17 @@ def WordAt (o : MachineState) (a w : Nat) : Prop :=
 def PcOK (M : Machine) (o : MachineState) : Prop :=
   o.programCounter.toNat % 4 = 0 ∧ M.ramStart ≤ o.programCounter.toNat ∧ o.programCounter.toNat + 4 ≤ M.ramEnd
 
-/-- the bytes `pc .. pc + n − 1` are fetchable (`X`: executable) -/
-def FetchX (M : Machine) (X : M.State → Nat → Prop) (s : M.State) (n : Nat) : Prop :=
-  ∀ k < n, X s ((M.observe s).programCounter.toNat + k)
-
-/-- a run keeps the permissions (`X`: executable, `W`: readable and writable bytes) -/
-def Keep {M : Machine} (X W : M.State → Nat → Prop) (s s' : M.State) : Prop :=
-  (∀ a, X s a → X s' a) ∧ (∀ a, W s a → W s' a)
-
-/-- the machine runs from `s` to a configured state that shows `o`, keeping the permissions -/
-def GoesK (M : Machine) (X W : M.State → Nat → Prop) (s : M.State) (o : MachineState) : Prop :=
-  ∃ s', Runs M s s' ∧ M.configured s' ∧ M.observe s' = o ∧ Keep X W s s'
-
-/-- byte `a` is in one of the call's data blocks (input, output, work) -/
-def InBlocks (call : Call) (a : Nat) : Prop :=
-  (call.inputAddress.toNat ≤ a ∧ a < call.inputAddress.toNat + call.inputLength) ∨
-  (call.outputAddress.toNat ≤ a ∧ a < call.outputAddress.toNat + call.outputLength) ∨
-  (call.workAddress.toNat ≤ a ∧ a < call.workAddress.toNat + call.workLength)
-
 /-- `o` after an instruction that writes register `d` with `v` and falls through -/
 def setReg (o : MachineState) (d : Nat) (v : UInt64) : MachineState :=
   ⟨o.programCounter + 4, fun r => if r = d then v else o.register r, o.memory⟩
 
-/-- `o` after a jump to `t` that writes no register -/
-def jumpTo (o : MachineState) (t : UInt64) : MachineState := ⟨t, o.register, o.memory⟩
+/-- the register ALU values of `ArmEnc.aluC`'s words: the table's `armV` column (Nano/Base/OpTab; madd adds x17 = `z`) -/
+def aluV (op : Nat) (a b z : UInt64) : UInt64 := (OpTab.row op).armV a b z
 
-/-- the register ALU values (ArmEnc.aluC numbering): add, sub, madd (+ x17), and, orr, lslv, lsrv, eor -/
-def aluV (op : Nat) (a b z : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then z + a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
-
-/-- the b.cond conditions the blocks use, after `subs x16, xa, xb`: EQ 0, NE 1, HS 2, LO 3 -/
+/-- the b.cond conditions the blocks use, after `subs x16, xa, xb`: EQ 0, NE 1, HS 2, LO 3, LT 11 (signed, A2') -/
 def condV (c : Nat) (a b : UInt64) : Bool :=
-  if c = 0 then a == b else if c = 1 then a != b else if c = 2 then decide (b.toNat ≤ a.toNat) else decide (a.toNat < b.toNat)
+  if c = 0 then a == b else if c = 1 then a != b else if c = 2 then decide (b.toNat ≤ a.toNat)
+  else if c = 11 then decide (a.toBitVec.toInt < b.toBitVec.toInt) else decide (a.toNat < b.toNat)
 
 /-- `movk`'s new register value -/
 def movkV (old : UInt64) (i h : Nat) : UInt64 :=
@@ -68,17 +47,9 @@ def store8 (o : MachineState) (a : Nat) (v : UInt64) : MachineState :=
 def store1 (o : MachineState) (a : Nat) (v : UInt64) : MachineState :=
   ⟨o.programCounter + 4, o.register, fun u => if u.toNat = a then some v.toUInt8 else o.memory u⟩
 
-/-- **the loader contract** on one start state (an ASSUMPTION about the loader / shim, not a machine fact): the code
-bytes are executable and the input, output and work blocks readable and writable.  `StartCorrect` constrains only what
-`observe` shows; on a machine with unobservable permissions (DeepMind's W^X model) the top theorems hold for the start
-states that meet it (`CompileCorrectP`); for Sail (X = W = True) it always holds. -/
-def ArmLoader {M : Machine} (X W : M.State → Nat → Prop) (s : M.State) (call : Call) (code _x : List UInt8) : Prop :=
-  (∀ a, (M.observe s).programCounter.toNat ≤ a → a < (M.observe s).programCounter.toNat + code.length → X s a) ∧
-  (∀ a, InBlocks call a → W s a)
-
 /-- **the A64 step facts the ARM blocks need** (all register fields < 31), over permission predicates `X`
 (byte executable) and `W` (byte readable and writable): fetches need `X` at the pc, loads and stores need `W` on the
-bytes they touch, and every step keeps both (W^X models such as DeepMind's; Sail: both `True`) -/
+bytes they touch, and every step keeps both (W^X models such as DeepMind's; no permissions: both `True`) -/
 structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
   /-- the calling convention and the RAM window -/
   map : M.mapping = armMapping
@@ -99,13 +70,13 @@ structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
   subi : ∀ (s : M.State) (d n i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → n < 31 → i < 4096 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.subi d n i) →
     GoesK M X W s (setReg (M.observe s) d ((M.observe s).register n - UInt64.ofNat i))
-  /-- the register ALU `add/sub/madd(+x17)/and/orr/lslv/lsrv/eor xd, xn, xm` -/
-  alu : ∀ (s : M.State) (op d n m : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → 1 ≤ op → op ≤ 8 → d < 31 → n < 31 → m < 31 →
+  /-- the register ALU `add/sub/madd(+x17)/and/orr/lslv/lsrv/eor/udiv xd, xn, xm` (udiv: x / 0 = 0) -/
+  alu : ∀ (s : M.State) (op d n m : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → 1 ≤ op → op ≤ 9 → d < 31 → n < 31 → m < 31 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.rr (ArmEnc.aluC op) d n m) →
     GoesK M X W s (setReg (M.observe s) d (aluV op ((M.observe s).register n) ((M.observe s).register m)
       ((M.observe s).register 17)))
-  /-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3; f in words, from the b.cond) -/
-  cmpbr : ∀ (s : M.State) (c n m : Nat) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 8 → c < 4 → n < 31 → m < 31 →
+  /-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3, LT 11; f in words, from the b.cond) -/
+  cmpbr : ∀ (s : M.State) (c n m : Nat) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 8 → (c < 4 ∨ c = 11) → n < 31 → m < 31 →
     -2 ^ 18 ≤ f → f < 2 ^ 18 → (M.observe s).programCounter.toNat + 8 ≤ M.ramEnd →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.subsR n m) →
     WordAt (M.observe s) ((M.observe s).programCounter.toNat + 4) (ArmEnc.bc c f) →

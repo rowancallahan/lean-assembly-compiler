@@ -6,7 +6,7 @@ namespace Templates
 open CallProbe
 
 /-- the two slot-address definitions agree on a valid frame -/
-theorem slotAddr_eq {p nl S0 k : Nat} (h : 8 * (nl - p) ≤ S0) (hp : p ≤ nl) (hk : k < nl) :
+theorem slotAddr_eq {p nl S0 k : Nat} (h : 8 * (nl - p) ≤ S0) :
     CallProbe.slotAddr p k S0 = slotAddr p S0 k := by
   unfold CallProbe.slotAddr slotAddr slotOff; split <;> omega
 
@@ -20,7 +20,7 @@ theorem local1_run {C : List J} {pc tgt p k : Nat} (s : St) (hC : At C pc (local
   have hL : At C pc [.ld 5 8 (offOf p k)] := hA.left.left
   have hP : At C (pc + 1) (pushA tgt (pc + 1) 5) := by simpa using hA.left.right
   have l0 := hL.at 0 (by simp); simp at l0
-  have ea0 : ea (s.x 8) (offOf p k) = CallProbe.slotAddr p k (s.x 8).toNat := ea_slot p k _ hs0 hp hk _ rfl
+  have ea0 : ea (s.x 8) (offOf p k) = CallProbe.slotAddr p k (s.x 8).toNat := ea_slot p k _ hs0 _ rfl
   let v := s.m (CallProbe.slotAddr p k (s.x 8).toNat)
   let s1 : St := ⟨upd s.x 5 v, s.m, s.b, s.ly⟩
   have r1 : run C 1 (pc, s) = some (pc + 1, s1) := by simp [run, step, l0, wr, ea0, v, s1]

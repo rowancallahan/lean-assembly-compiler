@@ -2,6 +2,7 @@
 `arrows_spec`: the state types (`tyAtom`/`stateTy` loop, 61/74) are `pArrows`; the def row grows by `stAdd` per state. -/
 import Nano.Parser.ParRunHdr
 import Nano.Parser.ParRunSelf
+import Nano.Parser.ParRunDefs
 set_option backward.isDefEq.respectTransparency false
 namespace ParRun
 open ParSpec
@@ -22,8 +23,8 @@ theorem expr_star {n md : Nat} {ks : List Frame} {st fin : St} {cx : Cx} (hmd : 
     (h : StarN n (.expr 0 md :: ks, st) ([], fin)) (hc : CxRel st cx) (hnn : CxNN st) :
     ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧
       Stop 0 st'.toks ∧ ShNN v.sh ∧
-      (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧
-        ∀ f, 4 * st.toks.length + 4 ≤ f → pExpr f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) ∧
+      (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+        ∀ f, 4 * st.toks.length + 4 ≤ f → Gd md v st'.toks → pExpr f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx)) ∧
       Star (.expr 0 md :: ks, st) (ks, st') := by
   obtain ⟨X, n1, n2, hn, e1, e2⟩ := StarN.split (k := [.expr 0 md]) (ks := ks) h
   obtain ⟨v, st', n', hn', hP, hlt, h3, hS, hNN, hV⟩ := (expr_specs n1).2.2.2 md [] _ X cx hmd e1 hc hnn
@@ -74,7 +75,7 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
     simp only [stepF, St.withTy] at hs
     by_cases hp : st.cur.params.length = 1
     · simp [hp] at hs
-    · simp only [hp, if_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+    · simp only [hp, ite_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
       obtain ⟨ts, res, r2, n', hn', h'⟩ := hfin [] (by simp) hp (by simpa [St.withTy] using h2) rfl hs0
       exact ⟨ts, res, r2, n', by omega, h'⟩
   | cons tk r1 =>
@@ -85,8 +86,8 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
       · simp [hw] at hs
       · by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw
             else st.cur.npw + (trRes t).width)
-        · simp only [hw, hcap, ↓reduceIte, if_false] at hs; cases hs
-        simp only [hw, hcap, ↓reduceIte, if_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+        · simp only [hw, hcap, ↓reduceIte] at hs; cases hs
+        simp only [hw, hcap, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
         obtain ⟨ts, res, r2, n', hn', hlt2, hp2, hts, hres, hnil, h3, hT3⟩ := ih m (by omega) h2
         refine ⟨t :: ts, res, r2, n', by omega, by simp at hlt2 hlt ⊢; omega, fun f hf => ?_, ?_, hres, by simp, ?_, ?_⟩
         · obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
@@ -107,7 +108,7 @@ theorem arrows_spec : ∀ n {ks : List Frame} {st fin : St}, StarN n (.tyAtom ::
       rw [hs'] at hs
       by_cases hp : st.cur.params.length = 1
       · simp [hp] at hs
-      · simp only [hp, if_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+      · simp only [hp, ite_false, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
         obtain ⟨ts, res, r2, n', hn', h'⟩ := hfin _ hnot hp (by simpa using h2) rfl (by rw [hs']; simp [hp])
         exact ⟨ts, res, r2, n', by omega, h'⟩
 
@@ -143,7 +144,7 @@ theorem fold_stAdd : ∀ (ts : List TyR), (∀ t ∈ ts, t ≠ .sh .ls) → ∀ 
       | sh s =>
         have : s ≠ .ls := fun e => ht (by rw [e])
         simp [pickPs, trRes, this, Ps.width]; omega
-      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, hh, Ps.width, Sh.width] <;> omega
+      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, Ps.width, Sh.width] <;> omega
 
 theorem stateKinds_length : ∀ (u : Bool) (ts : List TyR), (stateKinds u ts).length = ts.length
   | _, [] => rfl
@@ -233,11 +234,11 @@ theorem n1_iff (Q : List Sh) (c : Nat) (h : c < Q.length) :
   · rintro ⟨h1, h2⟩
     refine ⟨by rw [List.getElem?_eq_getElem h, h1], fun j hj => ?_⟩
     have := h2 j (by simp; omega)
-    rwa [List.getElem?_take, if_pos hj] at this
+    rwa [List.getElem?_take, ite_eq_left hj] at this
   · rintro ⟨h1, h2⟩
     refine ⟨by rw [List.getElem?_eq_getElem h] at h1; simpa using h1, fun j hj => ?_⟩
     simp at hj
-    rw [List.getElem?_take, if_pos (by omega)]; exact h2 j (by omega)
+    rw [List.getElem?_take, ite_eq_left (by omega)]; exact h2 j (by omega)
 
 theorem mkEnv_cons (start : Nat) (p : Ps) (ps : List Ps) (x : List Nat) (ns : List (List Nat)) :
     mkEnv start (p :: ps) (x :: ns) = (mkEnv (start + p.width) ps ns).map fun e => (x, start, p) :: e := by
@@ -359,22 +360,24 @@ theorem env_step (nb : List Nat) (env : List (List Nat × Nat × Ps)) (h : ∀ e
   · subst hx
     rw [findB_toBd_none hd]; simp [nbBd, bdPs]
   · have : (nb == x) = false := by simpa using hx
-    simp only [this, Bool.false_eq_true, if_false]
+    simp only [this, Bool.false_eq_true, ite_false]
     rw [env_toBd env h x]
     cases findB (env.map toBd) x <;> simp [nbBd, this]
 
 /-- the context of an arm (from the def-start context `hD` and the arm's name resolution `henv`) -/
-theorem cxRel_arm {st0 st : St} {defs : List DefI} {E : List (List Nat × Nat × Ps)} {self : Option (List Nat × List Ps)}
-    (hD : CxRel st0 ⟨defs, [], none⟩) (hd : st.defs = st0.defs)
+theorem cxRel_arm {st0 st : St} {defs : List DefI} {E : List (List Nat × Nat × Ps)} {self : Option (List Nat × List Ps)} {sres : Sh}
+    (hD : CxRel st0 { defs := defs, env := [], self := none }) (hd : st.defs = st0.defs)
     (htyped : ∀ x bd, findB st.binds x = some bd → bd.sh.isSome)
     (hinp : ∀ x bd, findB st.binds x = some bd → bd.inp = true → bd.sh = some .ls)
     (henv : ∀ x, findEnv E x = (findB st.binds x).bind fun bd => (bdPs bd).map fun p => (bd.slot, p))
     (hself : ∀ sn sps, self = some (sn, sps) → findDef defs sn = none)
     (harm : st.arm = true → ∃ sps, self = some (st.cur.name, sps) ∧ sps ≠ [] ∧
       sps.map psCode = st.cur.params.tail ∧
-      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ ∀ p ∈ sps, p ≠ .sh .nt) :
-    CxRel st ⟨defs, E, self⟩ :=
-  ⟨htyped, hinp, henv, fun x => by rw [hd]; exact hD.defs x, fun x j di hx => by rw [hd]; exact hD.row x j di hx, hself, harm⟩
+      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ (∀ p ∈ sps, p ≠ .sh .nt) ∧
+      st.cur.res = some sres) :
+    CxRel st { defs := defs, env := E, self := self, sres := sres } :=
+  ⟨htyped, hinp, henv, fun x => by rw [hd]; exact hD.defs x, fun x j di hx => by rw [hd]; exact hD.row x j di hx, hself, harm,
+    by rw [hd]; exact hD.dlen⟩
 
 theorem toBd_typed {env : List (List Nat × Nat × Ps)} {pre : List Bd} (hpre : ∀ b ∈ pre, b.sh.isSome ∧ b.inp = false)
     {x : List Nat} {bd : Bd} (h : findB (pre ++ env.map toBd) x = some bd) : bd.sh.isSome ∧ (bd.inp = true → bd.sh = some .ls) := by
@@ -531,14 +534,30 @@ theorem loopNode_toNd {sh : Option Sh} {z s : RN} (hz : z.isInp = false) (hs : s
     (RN.mk 10 0 0 sh false [z, s]).toNd = .loop z.toNd s.toNd := by
   rw [RN.toNd_mk]; simp [RN.toNdL, hz, hs]
 
-theorem pTy_nat (f : Nat) (r : List Tok) : pTy (f + 2) (.k 35 :: .k 17 :: r) = some (.sh .nt, .k 17 :: r) := by
-  simp [pTy, pTyAtom]
+/-- the `.defs` step accepts only the end of the input or the next `def` (never an operator / `)` / comma) -/
+theorem defs_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.defs :: ks, st) ([], fin)) : opNext st.toks = false := by
+  match n, h with
+  | 0, h => exact absurd h.zero_nil.1 (by simp)
+  | n + 1, h =>
+  obtain ⟨k, st1, hs, _⟩ := h.head
+  simp only [stepF] at hs
+  split at hs
+  · cases hs
+  · split at hs
+    · rename_i he; rw [he]; rfl
+    · rename_i x r he; rw [he]; rfl
+    · cases hs
+
+/-- the end of a def body: the run continues at `.defs`, so no operator follows -/
+theorem defEnd_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.defEnd :: ks, st) ([], fin)) : opNext st.toks = false := by
+  obtain ⟨z, n', _, _, _, _, _, _, _, h2⟩ := defEnd_tail h
+  simpa using defs_opNext h2
 
 /-- **fuel-loop def** (61/73/74/75/76/1/77/76/1/79): from `def name :` (at `Nat →`) to `defEnd` -/
 theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {name : List Nat} {r : List Tok}
     (h : StarN n (.tyAtom :: .afterColon :: ks, st) ([], fin)) (ht : st.toks = .k 35 :: .k 17 :: r)
     (hcur : st.cur = DefR.fresh name) (hb : st.binds = []) (hv : st.vals = []) (harm : st.arm = false)
-    (hD : CxRel st ⟨defs, [], none⟩) (hnn : ∀ d ∈ st.defs, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)
+    (hD : CxRel st { defs := defs, env := [], self := none }) (hnn : ∀ d ∈ st.defs, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)
     (hfresh : findDef defs name = none) :
     ∃ lp st' n', n' < n ∧ StarN n' (.defEnd :: ks, st') ([], fin) ∧
       Star (.tyAtom :: .afterColon :: ks, st) (.defEnd :: ks, st') ∧ st'.vals = [lp] ∧ st'.defs = st.defs ∧
@@ -554,7 +573,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   obtain ⟨t0, r0, n1, hn1, hlt0, hp0, hT0, h1, _⟩ := ty_star h
   have ht0 : t0 = .sh .nt ∧ r0 = .k 17 :: r := by
     have := hp0 (2 * st.toks.length + 2) (Nat.le_refl _)
-    rw [ht, show 2 * (Tok.k 35 :: Tok.k 17 :: r).length + 2 = (2 * r.length + 4) + 2 by simp; omega, pTy_nat] at this
+    rw [ht, show 2 * (Tok.k 35 :: Tok.k 17 :: r).length + 2 = (2 * r.length + 4) + 2 by simp; omega, pTy_nat_arrow] at this
     cases this; exact ⟨rfl, rfl⟩
   obtain ⟨rfl, rfl⟩ := ht0
   match n1, h1 with
@@ -618,7 +637,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     exact ⟨hfuel p hp, by rw [← e]; exact (hts t ht').1, by rw [← e]; exact (hts t ht').2⟩
   have hZe : ∀ e ∈ envZ, e.2.2 ≠ .fuel ∧ psCode e.2.2 ≠ .nt := fun e he =>
     let h := hpsP _ (mkEnv_mem _ _ _ _ henvZ e he).1; ⟨h.1, h.2.1⟩
-  have hc0 : CxRel S3 ⟨defs, envZ.reverse, none⟩ := by
+  have hc0 : CxRel S3 { defs := defs, env := envZ.reverse, self := none } := by
     refine cxRel_arm hD hd3 (fun x bd hx => ?_) (fun x bd hx => ?_) (fun x => ?_) (fun _ _ h => by cases h) (fun h => ?_)
     · rw [hb3] at hx; exact (toBd_typed (pre := []) (by simp) (by simpa using hx)).1
     · rw [hb3] at hx; exact (toBd_typed (pre := []) (by simp) (by simpa using hx)).2
@@ -670,16 +689,17 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have := hfrS e.1 (mkEnv_mem _ _ _ _ henvS e he).2
     rw [heq] at this; simp [findB, nbBd] at this
   have hname : C.name = name := by rw [hfname, hcur]; rfl
-  have hc1 : CxRel S6 ⟨defs, (nb, 0, .fuel) :: envS.reverse, some (name, stateKinds false ts)⟩ := by
+  have hc1 : CxRel S6 { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, stateKinds false ts), sres := trRes res } := by
     refine cxRel_arm hD hd6 (fun x bd hx => ?_) (fun x bd hx => ?_) (fun x => ?_) (fun sn sps h => ?_) (fun _ => ?_)
     · rw [hb6] at hx; exact (toBd_typed (pre := [nbBd nb]) (by simp [nbBd]) (by simpa using hx)).1
     · rw [hb6] at hx; exact (toBd_typed (pre := [nbBd nb]) (by simp [nbBd]) (by simpa using hx)).2
     · rw [hb6]; exact env_step nb envS hSe hSn x
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact hfresh
     · refine ⟨stateKinds false ts, by rw [hc6]; simp [hname], fun e => by rw [e] at hpsl; simp at hpsl, ?_, ?_,
-        sk_nont false ts (fun t ht => (hts t ht).1)⟩
+        sk_nont false ts (fun t ht => (hts t ht).1), ?_⟩
       · rw [hc6]; simp [hP]
       · intro i hi; rw [hc6]; simp only [hP, List.tail_cons]; exact hinp i hi
+      · rw [hc6]
   have hrows6 : rows S6 = rows S3 := by simp [rows, hd6, hc6, hd3, hc3]
   have hnn6 : CxNN S6 := by
     refine ⟨fun bd hbd => ?_, fun d hd => by rw [hrows6] at hd; exact hnn3.2 d hd⟩
@@ -717,8 +737,8 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   have hnoi := nodeOK_noInp (by decide) hvt'.self
   have hzi : z.isInp = false := hnoi z (by simp)
   have hsi : s'.isInp = false := hnoi s' (by simp)
-  obtain ⟨tz, htz, _, hpz⟩ := hsp4 (hvt'.kid (by simp))
-  obtain ⟨tsx, htsx, _, hps⟩ := hsp7 (by rw [hrows6]; exact hvt'.kid (by simp))
+  obtain ⟨tz, htz, _, _, hpz⟩ := hsp4 (hvt'.kid (by simp))
+  obtain ⟨tsx, htsx, _, _, hps⟩ := hsp7 (by rw [hrows6]; exact hvt'.kid (by simp))
   have hzs : z.sh = some (trRes res) := by rw [hz, hcur4]
   have hss : s'.sh = some (trRes res) := by rw [hs7sh, hcur7]
   refine ⟨{ name, params := .fuel :: stateKinds false ts, res := trRes res, resLst := false, npw := 1 + ((stateKinds false ts).map Ps.width).foldl (· + ·) 0 }, rfl, ?_, ?_, ?_, ?_, ?_, ?_, fun f hf => ?_⟩
@@ -743,12 +763,13 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     · rfl
     · obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hq; exact (hpsP p' hp').2.2
   · have hA := hpA f (by omega)
-    have hZ := hpz f (by rw [ht3]; omega)
+    have hZ := hpz f (by rw [ht3]; omega) (by simp [Gd])
     rw [ht3, hn3] at hZ
-    have hS := hps f (by rw [ht6]; omega)
+    have hno7 : opNext S7.toks = false := by simpa using defEnd_opNext h10
+    have hS := hps f (by rw [ht6]; omega) (fun ⟨_, h, _⟩ => by rw [hno7] at h; cases h)
     rw [ht6, hn6] at hS
     rw [ht]
-    simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, if_false, hA, Option.bind_some, List.reverse_append,
+    simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, ite_false, hA, Option.bind_some, List.reverse_append,
       List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.reverse_reverse]
     have hN1 : (trRes res).hasN = false := Sh.hasN_of_nnt hres (fun e => hty (by rw [e]))
     have hN2 : ∀ p ∈ stateKinds false ts, (match p with | Ps.sh s => s.hasN | _ => false) = false := by
@@ -760,8 +781,8 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hnpw : C.npw = 1 + List.foldl (fun x1 x2 => x1 + x2) 0 (List.map Ps.width (stateKinds false ts)) := by
       rw [hfn, foldl_add_eq_sum]
     rw [hnpw] at hZ
-    simp only [show ((0 : Nat) == 1) = false from rfl] at hZ
-    simp only [show ((1 : Nat) == 1) = true from rfl] at hS
+    simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at hZ
+    simp only [tlS, hno7, show ((1 : Nat) == 1) = true from rfl, Bool.not_false, Bool.and_self] at hS
     have hedZ : zn.eraseDups.length = zn.length := by rw [eraseDups_of_nodup hndZ]
     have hndS' : (nb :: sn).Nodup := by
       refine List.nodup_cons.mpr ⟨fun hx => ?_, hndS⟩
@@ -770,7 +791,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have htz0 : tyOk (trRes res) tz = true := tyOk_of htz ((nobot f).1 _ _ _ _ hZ) hzi hzs
     obtain ⟨xj, hxj⟩ := join_s_of htsx hsi hss
     simp only [hr1, hpatZ, Option.bind_some, hedZ, bne_self_eq_false, henvZ, hZ, htz0, Bool.not_true, ht4, hpatS, hedS,
-      henvS, hS, hxj, Bool.false_eq_true, if_false]
+      henvS, hS, hxj, Bool.false_eq_true, ite_false]
     split
     · rename_i hcond
       exfalso
@@ -785,6 +806,6 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     · rw [hcur7, loopNode_toNd hzi hsi]
       have hw20 : (trRes res).width < 2 ^ 20 := by have := hcap2; rw [hcur7] at this; simpa [cw] using this
       have hn20 : S7.nx < 2 ^ 20 := by simpa using hcap1
-      simp only [hnpw, show ¬ (2 ^ 20 ≤ S7.nx ∨ 2 ^ 20 ≤ (trRes res).width) by omega, if_false]
+      simp only [hnpw, show ¬ (2 ^ 20 ≤ S7.nx ∨ 2 ^ 20 ≤ (trRes res).width) by omega, ite_false]
 
 end ParRun

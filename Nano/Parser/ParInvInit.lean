@@ -6,15 +6,6 @@ import Nano.Parser.ParInvState
 namespace ParInv
 open C BufL ParSpec ParRun
 
-theorem tn24 {p : Nat} (hp : p < 2 ^ 64) : p.toUInt64.toNat = p := by simp; omega
-
-theorem tu_add (p k : Nat) (hp : p + k < 2 ^ 64) : p.toUInt64 + k.toUInt64 = (p + k).toUInt64 := by
-  apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, tn24 (by omega), tn24 (by omega), tn24 hp]; omega
-
-theorem flat2_len : ∀ nm : List UInt64, (nm.flatMap (fun c => [1, c])).length = 2 * nm.length
-  | [] => rfl
-  | c :: t => by rw [List.flatMap_cons, List.length_append, flat2_len t]; simp; omega
-
 section
 variable {h ts : Buf} (hc : ∀ i, i < ts.length → bget h (d11 + i.toUInt64) = ts.getD i 0) (hts : ts.length < 2 ^ 24)
 include hc hts
@@ -39,8 +30,8 @@ theorem nameSeq_of {r : List UInt64} : ∀ (nm : List UInt64) (q : Nat), ts.drop
     have hd2 : ts.drop (q + 2) = t.flatMap (fun c => [1, c]) ++ 0 :: r := by
       rw [← List.drop_drop, hd]; simp
     refine ⟨by simpa using l0, ?_, ?_⟩
-    · rw [UInt64.add_assoc, show q.toUInt64 + 1 = (q + 1).toUInt64 from tu_add q 1 (by omega)]; simpa using l1
-    · rw [show q.toUInt64 + 2 = (q + 2).toUInt64 from tu_add q 2 (by omega)]; exact nameSeq_of t (q + 2) hd2
+    · rw [UInt64.add_assoc, show q.toUInt64 + 1 = (q + 1).toUInt64 from U64.toU_add q 1 (by omega)]; simpa using l1
+    · rw [show q.toUInt64 + 2 = (q + 2).toUInt64 from U64.toU_add q 2 (by omega)]; exact nameSeq_of t (q + 2) hd2
 
 theorem tokAt_of (h7 : bget h 7 = ts.length.toUInt64) {r : List UInt64} {toks : List Tok} (ht : TokL r toks) :
     ∀ p, p ≤ ts.length → ts.drop p = r → TokAt h p.toUInt64 toks := by
@@ -55,26 +46,26 @@ theorem tokAt_of (h7 : bget h 7 = ts.length.toUInt64) {r : List UInt64} {toks : 
     have hd1 : ts.drop (p + 1) = r := by rw [← List.drop_drop, hd]; simp
     have c0 := cellAt hc hd (i := 0) (by simp)
     refine .kw t ?_ (by simpa using c0) h5 h14 hok ?_
-    · rw [h7]; apply UInt64.lt_iff_toNat_lt.mpr; rw [tn24 (by omega), tn24 (by omega)]; omega
-    · rw [show p.toUInt64 + 1 = (p + 1).toUInt64 from tu_add p 1 (by omega)]; exact ih (p + 1) (by omega) hd1
+    · rw [h7]; apply UInt64.lt_iff_toNat_lt.mpr; rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; omega
+    · rw [show p.toUInt64 + 1 = (p + 1).toUInt64 from U64.toU_add p 1 (by omega)]; exact ih (p + 1) (by omega) hd1
   | @num r toks bs hb8 hbs _ ih =>
     intro p hp hd
     have hl := congrArg List.length hd; simp [hb8] at hl
     have hd9 : ts.drop (p + 9) = r := by rw [← List.drop_drop, hd]; simp [hb8]
     have c0 := cellAt hc hd (i := 0) (by simp)
     refine .num bs ?_ (by simpa using c0) hb8 ?_ hbs ?_
-    · rw [h7]; apply UInt64.lt_iff_toNat_lt.mpr; rw [tn24 (by omega), tn24 (by omega)]; omega
+    · rw [h7]; apply UInt64.lt_iff_toNat_lt.mpr; rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; omega
     · intro i hi
       have ci := cellAt hc hd (i := 1 + i) (by simp [hb8]; omega)
       rw [show p.toUInt64 + 1 + i.toUInt64 = (p + (1 + i)).toUInt64 by
-        rw [UInt64.add_assoc, show (1 : UInt64) + i.toUInt64 = (1 + i).toUInt64 from tu_add 1 i (by omega)]
-        exact tu_add p (1 + i) (by omega), ci]
+        rw [UInt64.add_assoc, show (1 : UInt64) + i.toUInt64 = (1 + i).toUInt64 from U64.toU_add 1 i (by omega)]
+        exact U64.toU_add p (1 + i) (by omega), ci]
       simp only [List.getD_eq_getElem?_getD, List.cons_append]
       rw [Nat.add_comm 1 i, List.getElem?_cons_succ, List.getElem?_append_left (by omega)]
-    · rw [show p.toUInt64 + 9 = (p + 9).toUInt64 from tu_add p 9 (by omega)]; exact ih (p + 9) (by omega) hd9
+    · rw [show p.toUInt64 + 9 = (p + 9).toUInt64 from U64.toU_add p 9 (by omega)]; exact ih (p + 9) (by omega) hd9
   | @id r toks nm hne _ ih =>
     intro p hp hd
-    have hfl := flat2_len nm
+    have hfl := ParSpec.flat2_len' nm
     have hl := congrArg List.length hd; simp only [List.length_drop, List.length_cons, List.length_append, hfl] at hl
     have hd1 : ts.drop (p + 1) = nm.flatMap (fun c => [1, c]) ++ 0 :: r := by rw [← List.drop_drop, hd]; simp
     have hdr : ts.drop (p + 2 + 2 * nm.length) = r := by
@@ -83,8 +74,8 @@ theorem tokAt_of (h7 : bget h 7 = ts.length.toUInt64) {r : List UInt64} {toks : 
       rfl
     have c0 := cellAt hc hd (i := 0) (by simp)
     refine .id nm ⟨by simpa using c0, ?_, ?_⟩ ?_
-    · rw [show p.toUInt64 + 1 = (p + 1).toUInt64 from tu_add p 1 (by omega)]; exact nameSeq_of hc hts nm (p + 1) hd1
-    · rw [h7, tn24 (by omega), tn24 (by omega)]; omega
+    · rw [show p.toUInt64 + 1 = (p + 1).toUInt64 from U64.toU_add p 1 (by omega)]; exact nameSeq_of hc hts nm (p + 1) hd1
+    · rw [h7, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; omega
     · rw [show p.toUInt64 + 2 + 2 * nm.length.toUInt64 = (p + 2 + 2 * nm.length).toUInt64 by
         apply UInt64.toNat_inj.mp; simp <;> omega]
       exact ih _ (by omega) hdr
@@ -109,7 +100,7 @@ theorem entry_eq (ts : Buf) : entryHeap ts = ((entryBase ts).set 7 (bsize ts)).s
 theorem base_lo (ts : Buf) (i : Nat) (hi : i < 185408) : (entryBase ts).getD i 0 = 0 := by
   unfold entryBase
   rw [List.append_assoc, List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [List.length_replicate]; exact hi),
-    List.getElem?_replicate, if_pos hi]
+    List.getElem?_replicate, ite_eq_left hi]
   rfl
 
 theorem base_tok (ts : Buf) (i : Nat) : (entryBase ts).getD (185408 + i) 0 = (ts ++ [0, 2]).getD i 0 := by
@@ -131,7 +122,7 @@ theorem entry_cells (ts : Buf) : (v1 (entryHeap ts) 60 0 0).length = 185410 + ts
   rw [e]
   have h5 : bget (bset (bset B 7 (bsize ts)) 0 1) 5 = 0 := by
     rw [bget_bset, bget_bset]; simpa using b5
-  simp only [v1, h5, show (0 : UInt64) < d12 from by decide, if_true]
+  simp only [v1, h5, show (0 : UInt64) < d12 from by decide, ite_true]
   refine ⟨by simp only [length_bset]; omega, fun i => ?_⟩
   simp only [bget_bset, length_bset, hl, d1]
   have c5 : i.toNat = 5 → bget B i = 0 := fun h => by rw [show i = 5 from UInt64.toNat_inj.mp h]; exact b5
@@ -146,14 +137,14 @@ theorem entry_cells (ts : Buf) : (v1 (entryHeap ts) 60 0 0).length = 185410 + ts
 
 theorem init_lo (ts : Buf) (i : UInt64) (h1 : i.toNat < 185408) (h0 : i.toNat ≠ 0) (h5 : i.toNat ≠ 5) (h7 : i.toNat ≠ 7)
     (h64 : i.toNat ≠ 64) : bget (v1 (entryHeap ts) 60 0 0) i = 0 := by
-  rw [(entry_cells ts).2]; simp only [h0, h5, h7, h64, false_or, if_false]; exact base_lo ts _ h1
+  rw [(entry_cells ts).2]; simp only [h0, h5, h7, h64, false_or, ite_false]; exact base_lo ts _ h1
 
 theorem init_tok (ts : Buf) (hts : ts.length < 2 ^ 24) (i : Nat) (hi : i < ts.length + 2) :
     bget (v1 (entryHeap ts) 60 0 0) (d11 + i.toUInt64) = (ts ++ [0, 2]).getD i 0 := by
   have e : (d11 + i.toUInt64).toNat = 185408 + i := by rw [d11a _ (by simp; omega)]; simp; omega
   rw [(entry_cells ts).2, e]
   simp only [show ¬(185408 + i = 0 ∨ 185408 + i = 5) by omega, show 185408 + i ≠ 7 by omega, show 185408 + i ≠ 64 by omega,
-    if_false]
+    ite_false]
   simp only [bget, e]; exact base_tok ts i
 
 theorem rowZero_init (ts : Buf) (j : Nat) (hj : j < 512) : RowZero (v1 (entryHeap ts) 60 0 0) j := by
@@ -180,24 +171,27 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
   have s0 : bget H (d11 + ts.length.toUInt64) = 0 := by rw [tk _ (by omega)]; simp [List.getD_eq_getElem?_getD]
   have s2 : bget H (d11 + ts.length.toUInt64 + 1) = 2 := by
     have hl1 : ts.length + 1 < 2 ^ 64 := by omega
-    have e1 : ts.length.toUInt64 + 1 = (ts.length + 1).toUInt64 := tu_add ts.length 1 hl1
+    have e1 : ts.length.toUInt64 + 1 = (ts.length + 1).toUInt64 := U64.toU_add ts.length 1 hl1
     rw [UInt64.add_assoc, e1, tk (ts.length + 1) (by omega)]
     simp [List.getD_eq_getElem?_getD]
   have c : ∀ c : UInt64, c.toNat < 185408 → c.toNat ≠ 0 → c.toNat ≠ 5 → c.toNat ≠ 7 → c.toNat ≠ 64 → (bget H c).toNat = 0 :=
     fun c a b d e f => by rw [z c a b d e f]; rfl
   have h3 : bget H 3 = 0 := z 3 (by decide) (by decide) (by decide) (by decide) (by decide)
-  refine ⟨⟨hc, s0, s2, h7⟩, hts, by rw [h0]; rfl, ?_, z 11 (by decide) (by decide) (by decide) (by decide) (by decide),
-    ⟨c 4 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun i hi => by simp [ParRun.init] at hi⟩,
-    ?_, ?_, fun s hs => by simp [ParRun.init] at hs, fun x hx => by simp [ParRun.init] at hx,
-    z 30 (by decide) (by decide) (by decide) (by decide) (by decide), z 32 (by decide) (by decide) (by decide) (by decide) (by decide),
-    ?_, ?_⟩
+  refine {
+    tokens := { word := hc, sent0 := s0, sent2 := s2, count := h7 }, tsLen := hts, status := by rw [h0]; rfl, toks := ?_, nx := z 11 (by decide) (by decide) (by decide) (by decide) (by decide),
+    binds := ⟨c 4 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun i hi => by simp [ParRun.init] at hi⟩,
+    defs := ?_, arena := ?_, ty := fun s hs => by simp [ParRun.init] at hs, stash := fun x hx => by simp [ParRun.init] at hx,
+    arm := z 30 (by decide) (by decide) (by decide) (by decide) (by decide), sslot := z 32 (by decide) (by decide) (by decide) (by decide) (by decide),
+    out := ?_, tasks := ?_ }
   · rw [h3]; exact tokAt_of hc hts h7 hT 0 (Nat.zero_le _) rfl
   · -- DefsRep (between defs)
     have row0 : ∀ j, j < 512 → RowZero H j := rz
-    refine ⟨c 12 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init],
-      by rw [c 27 (by decide) (by decide) (by decide) (by decide) (by decide)]; decide, fun j hj => by simp [ParRun.init] at hj, ?_,
-      fun j _ hj => row0 j hj, ?_, ?_, ?_⟩
-    · simp only [inDefF, List.all_cons, List.all_nil, Frame.isDefs, Bool.not_true, Bool.false_and, Bool.false_eq_true, if_false]
+    refine {
+      nDefs := c 12 (by decide) (by decide) (by decide) (by decide) (by decide), defsLe := by simp [ParRun.init],
+      pfreeLe := by rw [c 27 (by decide) (by decide) (by decide) (by decide) (by decide)]; decide,
+      row := fun j hj => by simp [ParRun.init] at hj, curRow := ?_,
+      zeroAbove := fun j _ hj => row0 j hj, pfreeZero := ?_, shRows := ?_, hashRows := ?_ }
+    · simp only [inDefF, List.all_cons, List.all_nil, Frame.isDefs, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false]
       exact fun _ => row0 0 (by decide)
     · intro i _ hi
       apply z
@@ -206,13 +200,15 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
         fun k hk => by rw [c 26 (by decide) (by decide) (by decide) (by decide) (by decide)] at hk; omega⟩
       have e : (d7 + 8192 + 3 * k.toUInt64).toNat = 155712 + 3 * k := by
         have : (3 * k.toUInt64).toNat = 3 * k := by
-          rw [UInt64.toNat_mul, show (3 : UInt64).toNat = 3 from rfl, tn24 (by omega)]; exact Nat.mod_eq_of_lt (by omega)
+          rw [UInt64.toNat_mul, show (3 : UInt64).toNat = 3 from rfl, U64.toU_toNat _ (by omega)]; exact Nat.mod_eq_of_lt (by omega)
         rw [UInt64.toNat_add, this, d7v]; simp; omega
       apply z <;> omega
     · exact hashRep_nil (fun i a b => z i (by omega) (by omega) (by omega) (by omega) (by omega))
   · -- ArenaRep
-    refine ⟨c 9 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init],
-      c 8 (by decide) (by decide) (by decide) (by decide) (by decide), by simp [ParRun.init], fun _ => [], ?_, ?_, ?_, ?_⟩ <;>
+    refine ArenaRepI.rep (I := fun _ => []) {
+      nArena := c 9 (by decide) (by decide) (by decide) (by decide) (by decide),
+      arenaLe := by simp [ParRun.init], nVals := c 8 (by decide) (by decide) (by decide) (by decide) (by decide),
+      valsLe := by simp [ParRun.init], recs := ?_, ops := ?_, opsInj := ?_, opsSep := ?_ } <;>
       simp [ParRun.init]
   · -- OutRep
     refine ⟨by simp [ParRun.init]; omega, ?_⟩

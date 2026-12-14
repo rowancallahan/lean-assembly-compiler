@@ -40,8 +40,7 @@ tab: .quad base, {len(x)}, work, outb, work+{WK}, 0, 0, 0, 0, 0
 .align 4
 outb: .space {OUT}
 """ + (f"""
-.align 4
-work: .space {WK}
+.equ work, 0xc0000000
 """ if not os.environ.get("FILL") else f"""
 .data
 .align 4
@@ -53,12 +52,15 @@ sh(f"riscv64-linux-gnu-gcc -march=rv64im_zicsr -mabi=lp64 -nostdlib -static -Wl,
 syms = subprocess.check_output(f"riscv64-linux-gnu-nm {D}/t.elf", shell=True, text=True)
 sym = lambda s: int(re.search(rf"(\w+) \w {s}\n", syms).group(1), 16)
 halt, tab, outb = sym("halt"), sym("tab"), sym("outb")
-mem = (WK + OUT) >> 20
-q = subprocess.Popen(f"qemu-system-riscv64 -machine virt -m {mem + 64 + (tx >> 20)}M -bios {D}/t.elf -display none -serial none -monitor stdio",
+# QEMU virt puts the device tree just below 0xc0000000, so a large work area must not be in the image: it sits at 0xc0000000.
+assert os.environ.get("FILL") or tx + 0x200000 + len(x) + OUT + 0x100000 < 0x3fe00000, "image overlaps the device tree"
+mem = 1024 + (WK >> 20) + 16 if not os.environ.get("FILL") else ((WK + OUT) >> 20) + 64 + (tx >> 20)
+q = subprocess.Popen(f"qemu-system-riscv64 -machine virt -m {mem}M -bios {D}/t.elf -display none -serial none -monitor stdio",
                      shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=0)
 def hmp(c):
     q.stdin.write(c + "\n"); buf = ""
-    while not buf.endswith("(qemu) ") or c not in buf: buf += q.stdout.read(1)
+    while not buf.endswith("(qemu) ") or c not in buf:
+        ch = q.stdout.read(1); assert ch, f"QEMU exited (code {q.wait()}); output so far: {buf[-400:]}"; buf += ch
     return buf
 hmp("info version"); t = time.time()
 while "pc       %016x" % halt not in hmp("info registers"):

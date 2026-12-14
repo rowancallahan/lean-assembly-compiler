@@ -1,5 +1,5 @@
 /- Nano/Tests/AuditWitness: the final theorem `C_correctLO` instantiated for one real program (ParSpec's `ex1`),
-for the audit `Testing/notes/NANO_V2_AUDIT.md`.  What is proved here and what is NOT:
+for the audit `Testing/notes/archive/NANO_V2_AUDIT.md`.  What is proved here and what is NOT:
 * `ex1_computes`: the premise `Computes` holds (the text's meaning is the Lean function `Ex1.m`), unconditionally;
 * `ex1_compiles`: the premise `compileC _ = some _` holds GIVEN the parser run `C.y16 (C.s10 x) = a` — that single run is
   checked natively only (Par1's fixed heap layout is out of the kernel's reach, see MainWitness);
@@ -22,7 +22,7 @@ theorem ex1_compiles (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
   have hne : mC Witness.x2 ≠ [] := Witness.w2.2.2 hy
   have hlen : Witness.x2.length ≤ 2 ^ 20 := by decide +kernel
   unfold compileC src
-  rw [if_pos ⟨hne, hlen⟩]
+  rw [ite_eq_left ⟨hne, hlen⟩]
 
 /-- `C_correctLO` for `ex1`: C's code for this text computes `Ex1.m` on the Sail machine -/
 theorem ex1_applies (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (inp : List UInt8) (startState : riscv.State) (call : Call)

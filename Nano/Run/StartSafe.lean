@@ -1,5 +1,5 @@
-/- Machine bridge (Opus box E): the start code's runs are SAFE (`SimW.SStarX`), so `JT.sim_star` lifts them to
-Sail.  Layout facts: the a2 save cells are work cells, the code is short enough for Gen's jumps. -/
+/- Machine bridge (Opus box E): the start code's runs are SAFE (`SimW.SStarX`), so `JT.gsim` lifts them to
+the target machine.  Layout facts: the a2 save cells are work cells, the code is short enough for Gen's jumps. -/
 import Nano.Run.StartRun
 import Nano.Run.JLay
 namespace Templates
@@ -11,8 +11,8 @@ theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S))
     (hw0 : wok K (s0.x 12).toNat) (hw8 : wok K ((s0.x 12).toNat + 8))
     (hCl : S + 32 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hwl : w < C.length) :
     ∃ s1, SStarX K C (0, s0) (w, s1) ∧ Entry s0 s1 S := by
-  have c := fun j (hj : j < 32) => At.get hS j (by rw [startJ_len]; exact hj)
-  have j0 : C[0]? = some (.jal 0 (S : Int)) := by simpa [stubJ] using At.get h0 0 (by simp [stubJ])
+  have c := fun j (hj : j < 32) => At.at hS j (by rw [startJ_len]; exact hj)
+  have j0 : C[0]? = some (.jal 0 (S : Int)) := by simpa [stubJ] using At.at h0 0 (by simp [stubJ])
   simp only [startJ] at c
   have c0 := c 0 (by omega); have c1 := c 1 (by omega); have c2 := c 2 (by omega); have c3 := c 3 (by omega)
   have c7 := c 7 (by omega); have c8 := c 8 (by omega); have c9 := c 9 (by omega); have c10 := c 10 (by omega)
@@ -39,7 +39,7 @@ theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S))
     · rfl
     · rw [e16]; apply UInt64.toNat_inj.mp; simp [UInt64.toNat_add]
   all_goals simp only [SafeX]
-  all_goals simp [j0, c0, c1, c2, c3, c7, c8, c9, c10, c11, CallProbe.wr, CallProbe.upd, e0, e8, e16, z0]
+  all_goals simp [j0, c0, c1, c2, c3, c7, c8, c9, c10, c11, CallProbe.wr, CallProbe.upd, e0, e8, e16]
   all_goals have := (s0.x 10).toNat_lt
   all_goals have := (s0.x 11).toNat_lt
   all_goals first | exact hw0 | exact ⟨by omega, hw8⟩ | omega
@@ -54,7 +54,7 @@ theorem copy_loopX {KL : LayW} {C : List J} {L : Nat} (hL : At C L loopJ) (hLC :
       (∀ i, i < r → lbm s'.m ((s.x 14).toNat + i) = s.m ((s.x 6).toNat + 8 * i) &&& 255) ∧
       (∀ a, ¬ ((s.x 14).toNat ≤ a ∧ a < (s.x 14).toNat + r) → lbm s'.m a = lbm s.m a) ∧
       (∀ k, k ≠ 6 → k ≠ 7 → k ≠ 14 → k ≠ 15 → s'.x k = s.x k) := by
-  have c := fun j (hj : j < 7) => At.get hL j (by simp [loopJ]; exact hj)
+  have c := fun j (hj : j < 7) => At.at hL j (by simp [loopJ]; exact hj)
   simp only [loopJ] at c
   have c0 := c 0 (by omega); have c1 := c 1 (by omega); have c2 := c 2 (by omega); have c3 := c 3 (by omega)
   have c4 := c 4 (by omega); have c5 := c 5 (by omega); have c6 := c 6 (by omega)
@@ -143,19 +143,19 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
       s3.x 11 = s2.m (s2.m (s2.x 31).toNat).toNat ∧
       (∀ i, i < (s2.m (s2.m (s2.x 31).toNat).toNat).toNat →
         lbm s3.m ((s2.x 13).toNat + i) = s2.m ((s2.m (s2.x 31).toNat).toNat + 16 + 8 * i) &&& 255) := by
-  have c12 : C[S + 12]? = some (.ld 5 31 0) := (At.get hS 12 (by rw [startJ_len]; decide)).trans rfl
-  have c13 : C[S + 13]? = some (.ld 7 5 0) := (At.get hS 13 (by rw [startJ_len]; decide)).trans rfl
-  have c14 : C[S + 14]? = some (.bne 7 0 4) := (At.get hS 14 (by rw [startJ_len]; decide)).trans rfl
-  have c15 : C[S + 15]? = some (.addi 10 0 1) := (At.get hS 15 (by rw [startJ_len]; decide)).trans rfl
-  have c16 : C[S + 16]? = some (.addi 11 0 0) := (At.get hS 16 (by rw [startJ_len]; decide)).trans rfl
-  have c17 : C[S + 17]? = some (.jal 0 12) := (At.get hS 17 (by rw [startJ_len]; decide)).trans rfl
-  have c18 : C[S + 18]? = some (.addi 11 7 0) := (At.get hS 18 (by rw [startJ_len]; decide)).trans rfl
-  have c19 : C[S + 19]? = some (.addi 6 5 16) := (At.get hS 19 (by rw [startJ_len]; decide)).trans rfl
-  have c20 : C[S + 20]? = some (.addi 14 13 0) := (At.get hS 20 (by rw [startJ_len]; decide)).trans rfl
-  have c28 : C[S + 28]? = some (.addi 10 0 0) := (At.get hS 28 (by rw [startJ_len]; decide)).trans rfl
-  have c29 : C[S + 29]? = some (.ld 1 12 0) := (At.get hS 29 (by rw [startJ_len]; decide)).trans rfl
-  have c30 : C[S + 30]? = some (.ld 8 12 8) := (At.get hS 30 (by rw [startJ_len]; decide)).trans rfl
-  have c31 : C[S + 31]? = some (.jalr 0 1) := (At.get hS 31 (by rw [startJ_len]; decide)).trans rfl
+  have c12 : C[S + 12]? = some (.ld 5 31 0) := (At.at hS 12 (by rw [startJ_len]; decide)).trans rfl
+  have c13 : C[S + 13]? = some (.ld 7 5 0) := (At.at hS 13 (by rw [startJ_len]; decide)).trans rfl
+  have c14 : C[S + 14]? = some (.bne 7 0 4) := (At.at hS 14 (by rw [startJ_len]; decide)).trans rfl
+  have c15 : C[S + 15]? = some (.addi 10 0 1) := (At.at hS 15 (by rw [startJ_len]; decide)).trans rfl
+  have c16 : C[S + 16]? = some (.addi 11 0 0) := (At.at hS 16 (by rw [startJ_len]; decide)).trans rfl
+  have c17 : C[S + 17]? = some (.jal 0 12) := (At.at hS 17 (by rw [startJ_len]; decide)).trans rfl
+  have c18 : C[S + 18]? = some (.addi 11 7 0) := (At.at hS 18 (by rw [startJ_len]; decide)).trans rfl
+  have c19 : C[S + 19]? = some (.addi 6 5 16) := (At.at hS 19 (by rw [startJ_len]; decide)).trans rfl
+  have c20 : C[S + 20]? = some (.addi 14 13 0) := (At.at hS 20 (by rw [startJ_len]; decide)).trans rfl
+  have c28 : C[S + 28]? = some (.addi 10 0 0) := (At.at hS 28 (by rw [startJ_len]; decide)).trans rfl
+  have c29 : C[S + 29]? = some (.ld 1 12 0) := (At.at hS 29 (by rw [startJ_len]; decide)).trans rfl
+  have c30 : C[S + 30]? = some (.ld 8 12 8) := (At.at hS 30 (by rw [startJ_len]; decide)).trans rfl
+  have c31 : C[S + 31]? = some (.jalr 0 1) := (At.at hS 31 (by rw [startJ_len]; decide)).trans rfl
   have hL : At C (S + 21) loopJ := At.dt hS 21 7 (by rw [startJ_len]; decide)
   have hd : ∀ {a b c}, SafeX KL C a → step C a = some b → SStarX KL C b c → SStarX KL C a c :=
     fun h0 h1 h2 => .head h0 h1 h2
@@ -179,13 +179,13 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     · simp [CallProbe.wr, upd_same, upd_other, e0, e8, h12, m0, m8, hb]
       intro k k1 k8; simp [upd, k1, k8]
     all_goals simp only [SafeX]
-    all_goals simp [c29, c30, CallProbe.wr, upd_same, upd_other, e0, e8, h12, m0, hb]
+    all_goals simp [c29, c30, CallProbe.wr, upd_other, e0, e8, h12, m0, hb]
     all_goals first | exact hwA0 | exact ⟨by omega, hwA8⟩
   let sa : St := ⟨upd (upd s2.x 5 P) 7 N, s2.m, s2.b, s2.ly⟩
   obtain ⟨sX, hX, eX⟩ : ∃ sX, SStarX KL C (S + 12, s2) (S + 14, sX) ∧ sX = sa := by
     refine ⟨_, hd ?_ (s_ld c12) (hd ?_ (s_ld (by simpa using c13)) (.refl _)), by simp [CallProbe.wr, sa, e0, hPd, upd_same, hNd]⟩
     all_goals simp only [SafeX]
-    all_goals simp [c12, c13, CallProbe.wr, upd_same, upd_other, e0, hPd]
+    all_goals simp [c12, c13, CallProbe.wr, upd_same, e0, hPd]
     all_goals first | exact hw31 | exact hwP
   subst eX
   by_cases hN : N = 0
@@ -196,16 +196,16 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
         (hd ?_ (s_addi (by simpa using c16)) (hd ?_ (Star.pc_step (s_jal (by simpa using c17)) ?_) (.refl _)))), ?_⟩
       rotate_left 4
       · omega
-      · simp [CallProbe.wr, sb, sa, e0, z0, upd_other, ea]
+      · simp [CallProbe.wr, sb, sa, z0, upd_other, ea]
       all_goals simp only [SafeX]
-      all_goals simp [c14, c15, c16, c17, CallProbe.wr, upd_same, upd_other, e0]
+      all_goals simp [c14, c15, c16, c17, CallProbe.wr, upd_other]
       all_goals first | (simp [sa, upd, z0]; done) | omega
     subst eY
     obtain ⟨s3, h3, b3, x1, x8, -, xk⟩ := ex sb rfl (by simp [sb, sa, upd, z0]) (by simp [sb, sa, upd]) rfl rfl
     refine ⟨s3, hX.trans (hY.trans h3), c31, b3, x1, x8, ?_, ?_, ?_, fun i hi => ?_⟩
     · rw [xk 2 (by omega) (by omega)]; simp [sb, sa, upd]
-    · rw [xk 10 (by omega) (by omega), if_pos hN]; simp [sb, sa, upd]
-    · rw [xk 11 (by omega) (by omega), hN]; simp [sb, sa, upd]
+    · rw [xk 10 (by omega) (by omega), ite_eq_left hN]; simp [sb, upd]
+    · rw [xk 11 (by omega) (by omega), hN]; simp [sb, upd]
     · subst hN; simp at hi
   · let sc : St := ⟨upd (upd (upd sa.x 11 N) 6 (P + 16)) 14 (s2.x 13), s2.m, s2.b, s2.ly⟩
     have bn : step C (S + 14, sa) = some (S + 18, sa) := by
@@ -216,7 +216,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
       rotate_left 4
       · simp [CallProbe.wr, sc, sa, e0, e16, upd_same, upd_other]
       all_goals simp only [SafeX]
-      all_goals simp [c14, c18, c19, c20, CallProbe.wr, upd_same, upd_other, e0, e16]
+      all_goals simp [c14, c18, c19, c20, CallProbe.wr, upd_other, e0, e16]
       all_goals have l13 := (s2.x 13).toNat_lt
       all_goals have lN := N.toNat_lt
       all_goals simp [sa, upd]
@@ -239,9 +239,9 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     refine ⟨s3, hX.trans (hY.trans (hD.trans (hd s28 a28 h3))), c31, b3, x1, x8, ?_, ?_, ?_, fun i hi => ?_⟩
     · rw [xk 2 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 2 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd]
     · have x0 : sd.x 0 = 0 := by rw [xd 0 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd, z0]
-      rw [xk 10 (by omega) (by omega), if_neg hN]; simp [CallProbe.wr, upd, ea, x0]
-    · rw [xk 11 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 11 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd]
-    · rw [m3]; simp only [CallProbe.wr, if_neg (show (10 : Nat) ≠ 0 by omega)]
+      rw [xk 10 (by omega) (by omega), ite_eq_right hN]; simp [CallProbe.wr, upd, ea, x0]
+    · rw [xk 11 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 11 (by omega) (by omega) (by omega) (by omega)]; simp [sc, upd]
+    · rw [m3]; simp only [CallProbe.wr, ite_eq_right (show (10 : Nat) ≠ 0 by omega)]
       have := byd i hi; rw [t14, t6] at this; exact this
 
 

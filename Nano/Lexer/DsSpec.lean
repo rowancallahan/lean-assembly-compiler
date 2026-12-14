@@ -1,5 +1,5 @@
-/- Nano/Lexer/DsSpec: the SPECIFICATION of the match desugaring stage (`C.t10`; exp-syntax,
-Testing/notes/SYNTAX_EXP.md §2), independent of its code.  `ds ts = some ts'`: the lexer's token words `ts` desugar to
+/- Nano/Lexer/DsSpec: the SPECIFICATION of the match desugaring stage (`C.t10`;
+Testing/notes/archive/SYNTAX_EXP.md §2), independent of its code.  `ds ts = some ts'`: the lexer's token words `ts` desugar to
 the token words `ts'` that the parser reads.  A token is `5` + 8 value words, `14 (1 b)* 0` (an identifier) or one word.
 `match E with | 3 => a | 7 => b | y => c` becomes `let μ := E; if μ == 3 then a else if μ == 7 then b else let y := μ; c`
 where μ = `MU`, an identifier no Lean text can spell; `| _ => e` becomes `else e`; a FIRST arm `| (x, y) => e` becomes
@@ -131,7 +131,7 @@ def noMatch : Nat → List UInt64 → Bool
     | none => false
     | some (a, r) => a != MATCH && noMatch f r
 
-/-- **the scope frame** (Testing/notes/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) may only
+/-- **the scope frame** (archive/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) may only
 open scopes before every other token (`ph = 0`) and close them after every other token (`ph = 2`); each `end` names the
 innermost open scope (`st`, innermost first; `[]`: an unnamed section); scopes may stay open at the end, as in Lean.
 The other tokens, in order.  So all definitions are in the same scope, and nano's flat names mean what Lean's do. -/

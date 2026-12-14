@@ -1,5 +1,5 @@
-/- Opus box E: the FINAL LINK: C compiled by itself.  For C's own source text `x` (whose parse is the certified AST
-`Cert.PC.all`, hypothesis `hsrc` until D's source link lands): the meaning of `x` is the driver `mC`, except where the
+/- The final link, generic form: C compiled by itself.  For a source text `x` whose parse is the certified AST
+`Cert.PC.all` (hypothesis `hsrc`, discharged in SelfC.lean): the meaning of `x` is the driver `mC`, except where the
 meaning hits Gen's buffer capacity (2^19 words); hence the code `compileC` emits for `x` computes `mC` on every such
 input, in the owner's `CompileCorrect` terms (via `C_correctLO`). -/
 import Nano.Main.RvTop
@@ -55,7 +55,8 @@ theorem self_correct (x : List UInt8) (hsrc : ∃ ts, DsSpec.LexesD x ts ∧ Par
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →
         Outside address (call.workAddress, call.workLength) →
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧
-      KeptRegisters riscv startState finishState ∧ riscv.configured finishState :=
+      KeptRegisters riscv startState finishState ∧ riscv.configured finishState ∧
+      Halted riscv finishState :=
   by
   have h := C_correctLO (α := SelfIn) (β := List UInt8) ⟨x⟩ compiled (fun a : SelfIn => mC a.1) Subtype.val id a
     startState call compiles (self_computes x hsrc) startsRight (by simp only [id]; exact outputFits) enough

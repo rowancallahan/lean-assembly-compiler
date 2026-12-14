@@ -3,7 +3,7 @@ import Nano.Base.Riscv.Steps.GenALU
 import Nano.Base.Riscv.Steps.GenMem
 import Nano.Base.Riscv.Steps.GenBranch
 import Nano.Base.Riscv.Steps.GenMul
-/- nano v2 small backend, proof layer 4a: the encoder `I.enc` (Nano/V2/Gen.lean) produces, for every encodable
+/- nano v2 small backend, proof layer 4a: the encoder `I.enc` (Nano/Base/V2/Gen.lean) produces, for every encodable
 instruction (`I.wf`), exactly the word the Sail step lemmas (`Proven.G.step_*`, Riscv/Steps) are stated for. -/
 namespace Nano.V2B
 open Proven

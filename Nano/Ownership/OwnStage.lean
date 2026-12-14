@@ -1,7 +1,7 @@
-/- Nano/Ownership/OwnStage: the ownership stage on parsed programs.  `serialize` writes numbers mod 2^64, so `o41`
-alone cannot rule out wrapped fields: the size bounds `Bnd` (Gen: nslots, nres < 251) and `|serialize p| < 2^64`
-are premises. -/
-import Nano.Ownership.OwnP30
+/- Nano/Ownership/OwnStage: `own_stage`, the ownership stage on parsed programs; its conclusion is `NanoMain.LinearK`
+(Nano/Main/Sem.lean) unfolded.  `serialize` writes numbers mod 2^64, so `Bnd` and `|serialize p| < 2^64` are premises.
+`Bnd` is proved from the parser width cap in Nano/Main/ParCapBnd.lean (`bndStage`). -/
+import Nano.Ownership.OwnPProg
 import Nano.Ownership.OwnWF
 namespace OwnP
 open C OwnSpec ParSpec

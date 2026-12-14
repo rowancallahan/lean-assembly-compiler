@@ -116,68 +116,9 @@ theorem Cfg.insert {s : St} (h : Cfg s) {r : Register} {v} (hr : r ∉ ctrlRegs)
 theorem Cfg.setMem {s : St} (h : Cfg s) (m) : Cfg { s with mem := m } :=
   ⟨h.1, h.2, h.3, h.4, h.5, h.6, h.7, h.8, h.9, h.10, h.11, h.12⟩
 
-theorem Cfg.x1 {s : St} (h : Cfg s) : s.regs.get? .x1 = some (getX s 1) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x1) (by simp); simp [xval, hv]
-theorem Cfg.x2 {s : St} (h : Cfg s) : s.regs.get? .x2 = some (getX s 2) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x2) (by simp); simp [xval, hv]
-theorem Cfg.x3 {s : St} (h : Cfg s) : s.regs.get? .x3 = some (getX s 3) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x3) (by simp); simp [xval, hv]
-theorem Cfg.x4 {s : St} (h : Cfg s) : s.regs.get? .x4 = some (getX s 4) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x4) (by simp); simp [xval, hv]
-theorem Cfg.x5 {s : St} (h : Cfg s) : s.regs.get? .x5 = some (getX s 5) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x5) (by simp); simp [xval, hv]
-theorem Cfg.x6 {s : St} (h : Cfg s) : s.regs.get? .x6 = some (getX s 6) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x6) (by simp); simp [xval, hv]
-theorem Cfg.x7 {s : St} (h : Cfg s) : s.regs.get? .x7 = some (getX s 7) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x7) (by simp); simp [xval, hv]
-theorem Cfg.x8 {s : St} (h : Cfg s) : s.regs.get? .x8 = some (getX s 8) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x8) (by simp); simp [xval, hv]
-theorem Cfg.x9 {s : St} (h : Cfg s) : s.regs.get? .x9 = some (getX s 9) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x9) (by simp); simp [xval, hv]
-theorem Cfg.x10 {s : St} (h : Cfg s) : s.regs.get? .x10 = some (getX s 10) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x10) (by simp); simp [xval, hv]
-theorem Cfg.x11 {s : St} (h : Cfg s) : s.regs.get? .x11 = some (getX s 11) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x11) (by simp); simp [xval, hv]
-theorem Cfg.x12 {s : St} (h : Cfg s) : s.regs.get? .x12 = some (getX s 12) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x12) (by simp); simp [xval, hv]
-theorem Cfg.x13 {s : St} (h : Cfg s) : s.regs.get? .x13 = some (getX s 13) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x13) (by simp); simp [xval, hv]
-theorem Cfg.x14 {s : St} (h : Cfg s) : s.regs.get? .x14 = some (getX s 14) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x14) (by simp); simp [xval, hv]
-theorem Cfg.x15 {s : St} (h : Cfg s) : s.regs.get? .x15 = some (getX s 15) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x15) (by simp); simp [xval, hv]
-theorem Cfg.x16 {s : St} (h : Cfg s) : s.regs.get? .x16 = some (getX s 16) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x16) (by simp); simp [xval, hv]
-theorem Cfg.x17 {s : St} (h : Cfg s) : s.regs.get? .x17 = some (getX s 17) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x17) (by simp); simp [xval, hv]
-theorem Cfg.x18 {s : St} (h : Cfg s) : s.regs.get? .x18 = some (getX s 18) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x18) (by simp); simp [xval, hv]
-theorem Cfg.x19 {s : St} (h : Cfg s) : s.regs.get? .x19 = some (getX s 19) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x19) (by simp); simp [xval, hv]
-theorem Cfg.x20 {s : St} (h : Cfg s) : s.regs.get? .x20 = some (getX s 20) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x20) (by simp); simp [xval, hv]
-theorem Cfg.x21 {s : St} (h : Cfg s) : s.regs.get? .x21 = some (getX s 21) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x21) (by simp); simp [xval, hv]
-theorem Cfg.x22 {s : St} (h : Cfg s) : s.regs.get? .x22 = some (getX s 22) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x22) (by simp); simp [xval, hv]
-theorem Cfg.x23 {s : St} (h : Cfg s) : s.regs.get? .x23 = some (getX s 23) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x23) (by simp); simp [xval, hv]
-theorem Cfg.x24 {s : St} (h : Cfg s) : s.regs.get? .x24 = some (getX s 24) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x24) (by simp); simp [xval, hv]
-theorem Cfg.x25 {s : St} (h : Cfg s) : s.regs.get? .x25 = some (getX s 25) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x25) (by simp); simp [xval, hv]
-theorem Cfg.x26 {s : St} (h : Cfg s) : s.regs.get? .x26 = some (getX s 26) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x26) (by simp); simp [xval, hv]
-theorem Cfg.x27 {s : St} (h : Cfg s) : s.regs.get? .x27 = some (getX s 27) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x27) (by simp); simp [xval, hv]
-theorem Cfg.x28 {s : St} (h : Cfg s) : s.regs.get? .x28 = some (getX s 28) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x28) (by simp); simp [xval, hv]
-theorem Cfg.x29 {s : St} (h : Cfg s) : s.regs.get? .x29 = some (getX s 29) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x29) (by simp); simp [xval, hv]
-theorem Cfg.x30 {s : St} (h : Cfg s) : s.regs.get? .x30 = some (getX s 30) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x30) (by simp); simp [xval, hv]
-theorem Cfg.x31 {s : St} (h : Cfg s) : s.regs.get? .x31 = some (getX s 31) := by
-  obtain ⟨v, hv⟩ := h.get (r := .x31) (by simp); simp [xval, hv]
+enum_lemmas R K over [(x1, 1), (x2, 2), (x3, 3), (x4, 4), (x5, 5), (x6, 6), (x7, 7), (x8, 8), (x9, 9), (x10, 10), (x11, 11), (x12, 12), (x13, 13), (x14, 14), (x15, 15), (x16, 16), (x17, 17), (x18, 18), (x19, 19), (x20, 20), (x21, 21), (x22, 22), (x23, 23), (x24, 24), (x25, 25), (x26, 26), (x27, 27), (x28, 28), (x29, 29), (x30, 30), (x31, 31)] in
+theorem Cfg.R {s : St} (h : Cfg s) : s.regs.get? .R = some (getX s K) := by
+  obtain ⟨v, hv⟩ := h.get (r := .R) (by simp); simp [xval, hv]
 
 /-! ## Summaries of the instruction-independent parts of a step -/
 

@@ -21,7 +21,7 @@ theorem asim_jal (S : A64SemN M X W) {rd : Nat} {off : Int} (hok : (NTm.jal rd o
   · have a0 : A[h]? = some (ArmEnc.bB ((π (NTm.jt q off) : Int) - (h : Int))) := by
       simpa [NTm.a] using hA 0 (by simp [NTm.alen, NTm.a])
     obtain ⟨s', r, N⟩ := n_b S hM hB a0 ht hL25
-    have e : ∀ x, CallProbe.wr st 0 x = st := fun x => if_pos rfl
+    have e : ∀ x, CallProbe.wr st 0 x = st := fun x => ite_eq_left rfl
     rw [e] at hrest
     exact ⟨0, _, v, s', Nat.zero_le _, hrest, r, N,
       hag.mono (fun r hr => Or.inl ⟨hr, rfl⟩), rfl, rfl, Or.inr (Or.inl hmem)⟩
@@ -47,7 +47,7 @@ theorem asim_jalr (S : A64SemN M X W) {rs : Nat} (hok : (NTm.jalr rs).ok = true)
   simp only [SafeX, c0] at hS
   obtain ⟨-, -, j, hj⟩ := hS
   simp only [CallProbe.step, c0, Option.some.injEq] at hs; subst hs
-  have e : ∀ x, CallProbe.wr st 0 x = st := fun x => if_pos rfl
+  have e : ∀ x, CallProbe.wr st 0 x = st := fun x => ite_eq_left rfl
   rw [e] at hrest
   have hj' : st.ly.un ((st.x rs).toNat - st.b) = j := by
     rw [hj, hb, Nat.add_sub_cancel_left]; exact st.ly.inv j
