@@ -12,8 +12,17 @@ theorem all_part {α : Type} {a : Nat} {l : List α} {f : α → Bool} (h1 : ((l
     (h2 : (l.drop (a + 64)).all f = true) : (l.drop a).all f = true := by
   rw [← List.take_append_drop 64 (l.drop a), List.all_append, h1, List.drop_drop, h2]; rfl
 
+theorem all_parts {α : Type} {l : List α} {f : α → Bool}
+    (h0 : ((l.drop 0).take 64).all f = true)
+    (h1 : ((l.drop 64).take 64).all f = true)
+    (h2 : ((l.drop 128).take 64).all f = true)
+    (h3 : ((l.drop 192).take 64).all f = true)
+    (h4 : ((l.drop 256).take 64).all f = true)
+    (h5 : ((l.drop 320).take 64).all f = true)
+    (h6 : (l.drop 384).all f = true) : l.all f = true :=
+  all_part h0 (all_part h1 (all_part h2 (all_part h3 (all_part h4 (all_part h5 (h6))))))
+
 /-- **C's numerals mean what Lean's mean** (NumSpec, on its AST) -/
-theorem num_ok : NumSpec.numOkP PC.all = true :=
-  all_part num_0 (all_part num_1 (all_part num_2 (all_part num_3 (all_part num_4 (all_part num_5 (num_6))))))
+theorem num_ok : NumSpec.numOkP PC.all = true := all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6
 
 end Cert

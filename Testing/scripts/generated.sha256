@@ -1,6 +1,6 @@
 eb85dc61c568e5142a22145deb918952caab686127b84b88bd87d506df2e5b0e  cert:in  Testing/nano/v2self/self_S_input.txt
 889635b55ccad61009453d12a3e41cfc184104d05b6a136573360f2df6406d22  cert:in  Testing/nano/v2self/cert/dump_pc.lean
-e7836d83c237baf5ac37e1a4d936b3c08bf8bc39490934e935e89b0294d0949a  cert:in  Testing/nano/v2self/cert/gen_cert.py
+8c733572fba3bfa756d10ee1f6294feabade49eab1240a9272e03f83288a518f  cert:in  Testing/nano/v2self/cert/gen_cert.py
 fef96bcdfdafa47bb5c8bcdb54ab0f9e40ee19dc92903c41cf07cca6aabf431e  cert:out  Nano/SelfHost/Cert/All.lean
 be801bc0252c7ed271010238c55cfe0bdf46b86a0dd9bb2d5c0f5160a662e938  cert:out  Nano/SelfHost/Cert/PC.lean
 b9d4ce26ef3f73a025d5cfc01e3e9b6fa214bcd41b49743aecefa23b60f075a0  cert:out  Nano/SelfHost/Cert/Specs.lean
@@ -84,7 +84,7 @@ a0e30f4aee8ae7de49b7b0d6a110910f0bde74969a4a0664495a695c32419a37  cert:out  Nano
 fce32ea0988f628dd81d2d105becbb31c818772ee632e3decfa823a7ca6206d9  cert:out  Nano/SelfHost/Cert/Defs79.lean
 b6ed8fc687f9e4d232a492db3399f3ed996ee6f408c22dc3611c949aa9da6063  cert:out  Nano/SelfHost/Cert/Defs8.lean
 522dceb123a32d4e5d915a5a457951f001875f157129f38935454da14f1c9be8  cert:out  Nano/SelfHost/Cert/Defs9.lean
-6c88c420f44248cc5e9bcbc8e23f1b303644d4bfa0ce3031a6d018c55dc9eb6b  cert:out  Nano/SelfHost/Cert/Num.lean
+3793b926bf672319cefa18bd320a857b027ea0e4fa1579dbe90bdb3c6011cdd0  cert:out  Nano/SelfHost/Cert/Num.lean
 4fe63fb067c23849d725d7c10bf69072ce43bfdd1fc96b22e6153bbcdeaa0a20  cert:out  Nano/SelfHost/Cert/Num0.lean
 56c6d4154f1e880cb0b186ec9a28a3b95275eaf034a51ec05bf51107a7f1d5c2  cert:out  Nano/SelfHost/Cert/Num1.lean
 7f63c95c07d87aeddd7a899287b79b31e22ccd01ca354b9bc528413715cf699c  cert:out  Nano/SelfHost/Cert/Num2.lean
@@ -219,7 +219,7 @@ b331b4e6c17b16988cdd55fba43d120b54ff2c5ce06ccf33b3a3684809cd0654  srclink:out  N
 4341615fed7f9fcbc2e4a9aeab9c19cbaaa3748fbe45b6a4885d0a0d12ab27fe  srclink:out  Nano/SelfHost/SrcLink/Chain.lean
 ea7001679187f166c98c16c8c282ddfd7db7bbb99fa35eb9bd528a83c6177324  srclink:out  Nano/SelfHost/SrcLink/Top.lean
 2878b4f6c930912214a378e14fa8ef0ff33552575a25449750e96bde55695ea3  certarm-src:in  Testing/nano/v2self/arm/rv2arm.lean
-e7836d83c237baf5ac37e1a4d936b3c08bf8bc39490934e935e89b0294d0949a  certarm-src:in  Testing/nano/v2self/cert/gen_cert.py
+8c733572fba3bfa756d10ee1f6294feabade49eab1240a9272e03f83288a518f  certarm-src:in  Testing/nano/v2self/cert/gen_cert.py
 d435351333305b9e864a678b48f7b779447e862c224c3d6dab24adc19fc3a65f  certarm-src:out  Nano/SelfHost/CertArm/Src.lean
 53c5c7c76ecb7dd58dab3f542f134d4ab56071d0cee0762a4068973a2b08b620  self-s:in  Nano/Main/Chain.lean
 80a3f2aa4da864c9344226c35162dedc2695b7da120618dcdbe8e1d91128b56c  self-s:in  Nano/Lexer/Lex2.lean
