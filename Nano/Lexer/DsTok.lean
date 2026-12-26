@@ -319,13 +319,9 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       split at h
       · cases o
         · simp (config := {decide := true}) only [ite_false, ite_true, List.singleton_append, frame] at h
-          split at h
-          · exact ih _ _ _ _ h
-          · cases h
+          (repeat' (split at h)) <;> first | exact ih _ _ _ _ h | cases h
         · simp (config := {decide := true}) only [ite_false, ite_true, List.singleton_append, frame] at h
-          split at h
-          · exact ih _ _ _ _ h
-          · cases h
+          (repeat' (split at h)) <;> first | exact ih _ _ _ _ h | cases h
       · cases o
         · simp (config := {decide := true}) only [ite_false, ite_true, List.cons_append, frame,
             split_sc] at h

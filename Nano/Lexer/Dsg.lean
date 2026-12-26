@@ -9,7 +9,8 @@ it must have its catch-all arm by then.  `|` at a depth whose cell is 1 is an ar
 A text with no `match` token (`t11`) is passed through unchanged, without allocating (same memory as before).
 `t10` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
 tokens pass unchanged, no allocation); then `t16` copies the tokens between the markers, with the open scopes' name
-positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` compares names).  `t20` is the desugaring.
+positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` compares names; `b` = 1: the next word `w` is `def`, a marker
+or the end, as it must be after a `section` / `end` between definitions).  `t20` is the desugaring.
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
 has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one. -/
 import Nano.Main.Chain
@@ -189,10 +190,15 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | n + 1, t, i, ph, s, d, o =>
     if i < bsize t then
       let k := bget t i;
+      let w := if i + 1 < bsize t then bget t (i + 1) else 1;
+      let b := if w == 1 then w else if 47 < w then if w < 52 then 1 else 0 else 0;
       if k == 48 then
         if ph == 0 then if i + 1 < bsize t then if t0 t (i + 1) == 0 then bnew
           else t16 n t (t0 t (i + 1)) 0 (t18 s d (i + 1)) (d + 1) o else bnew else bnew
-      else if k == 50 then if ph == 0 then t16 n t (i + 1) 0 (t18 s d 0) (d + 1) o else bnew
+      else if k == 50 then
+        if ph == 0 then t16 n t (i + 1) 0 (t18 s d 0) (d + 1) o
+        else if ph == 1 then if b == 1 then t16 n t (i + 1) 1 (t18 s d 0) (d + 1) o else bnew
+        else bnew
       else if k == 49 then
         if i + 1 < bsize t then if t0 t (i + 1) == 0 then bnew else if 0 < d then
           let a := bget s (d - 1);
@@ -202,7 +208,10 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
             else bnew
           else bnew
         else bnew else bnew
-      else if k == 51 then if 0 < d then if bget s (d - 1) == 0 then t16 n t (i + 1) 2 s (d - 1) o else bnew else bnew
+      else if k == 51 then if 0 < d then if bget s (d - 1) == 0 then
+          if ph == 1 then if b == 1 then t16 n t (i + 1) 1 s (d - 1) o else bnew
+          else t16 n t (i + 1) 2 s (d - 1) o
+        else bnew else bnew
       else if ph == 2 then bnew
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o

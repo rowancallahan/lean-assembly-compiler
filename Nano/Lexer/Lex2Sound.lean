@@ -502,22 +502,27 @@ theorem s3_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.t
 /-! ### attribute names (s16), the same technique as s3 -/
 
 /-- s16 with its reads made parameters (definitionally the same body) -/
-def s16' (d c c1 c2 c3 c4 c5 c6 c7 c8 : UInt64) : UInt64 :=
+def s16' (d c c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) : UInt64 :=
   if d == 6 then
     if c == 105 then if c1 == 110 then if c2 == 108 then if c3 == 105 then if c4 == 110 then if c5 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 9 then
     if c == 114 then if c1 == 101 then if c2 == 100 then if c3 == 117 then if c4 == 99 then if c5 == 105 then if c6 == 98 then if c7 == 108 then if c8 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 4 then
+    if c == 115 then if c1 == 105 then if c2 == 109 then if c3 == 112 then 1 else 0 else 0 else 0 else 0
+  else if d == 8 then
+    if c == 110 then if c1 == 111 then if c2 == 105 then if c3 == 110 then if c4 == 108 then if c5 == 105 then if c6 == 110 then if c7 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 10 then
+    if c == 115 then if c1 == 112 then if c2 == 101 then if c3 == 99 then if c4 == 105 then if c5 == 97 then if c6 == 108 then if c7 == 105 then if c8 == 122 then if c9 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else 0
 
 theorem s16_eq_s16' (x : List UInt8) (p e : UInt64) :
-    s16 x p e = s16' (e - p) (rd x p) (rd x (p + 1)) (rd x (p + 2)) (rd x (p + 3)) (rd x (p + 4)) (rd x (p + 5))
-      (rd x (p + 6)) (rd x (p + 7)) (rd x (p + 8)) := rfl
+    s16 x p e = s16' (e - p) (rd x p) (rd x (p + 1)) (rd x (p + 2)) (rd x (p + 3)) (rd x (p + 4)) (rd x (p + 5)) (rd x (p + 6)) (rd x (p + 7)) (rd x (p + 8)) (rd x (p + 9)) := rfl
 
 set_option maxHeartbeats 4000000 in
-theorem s16'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 : UInt64) (hl : w.length < 2 ^ 32)
-    (h : ∀ j, j < 9 → j < w.length → [c0, c1, c2, c3, c4, c5, c6, c7, c8].getD j 0 = (w.getD j 0).toUInt64) :
-    s16' w.length.toUInt64 c0 c1 c2 c3 c4 c5 c6 c7 c8 = if attrNames.contains w then 1 else 0 := by
-  rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, _ | ⟨g, _ | ⟨i, _ | ⟨j, _ | ⟨k, r⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+theorem s16'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) (hl : w.length < 2 ^ 32)
+    (h : ∀ j, j < 10 → j < w.length → [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9].getD j 0 = (w.getD j 0).toUInt64) :
+    s16' w.length.toUInt64 c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 = if attrNames.contains w then 1 else 0 := by
+  rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, _ | ⟨g, _ | ⟨i, _ | ⟨j, _ | ⟨k, _ | ⟨l, r⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
   · clear h
     simp (config := {zeta := false}) only [s16', nest]
     try simp [attrNames]
@@ -630,18 +635,38 @@ theorem s16'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 : UInt64) (hl : w.l
     have h6 := h 6 (by decide) (by simp)
     have h7 := h 7 (by decide) (by simp)
     have h8 := h 8 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8
+    have h9 := h 9 (by decide) (by simp)
+    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
     subst_vars
     clear h
     simp (config := {zeta := false}) only [s16', nest]
-    have hd : (a :: b :: c :: d :: e :: f :: g :: i :: j :: k :: r).length = r.length + 10 := by simp
-    obtain ⟨N, hN⟩ : ∃ N, N = r.length + 10 := ⟨_, rfl⟩
+    try simp [attrNames, tu2]
+    try ((repeat' split) <;> simp_all)
+  · have h0 := h 0 (by decide) (by simp)
+    have h1 := h 1 (by decide) (by simp)
+    have h2 := h 2 (by decide) (by simp)
+    have h3 := h 3 (by decide) (by simp)
+    have h4 := h 4 (by decide) (by simp)
+    have h5 := h 5 (by decide) (by simp)
+    have h6 := h 6 (by decide) (by simp)
+    have h7 := h 7 (by decide) (by simp)
+    have h8 := h 8 (by decide) (by simp)
+    have h9 := h 9 (by decide) (by simp)
+    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
+    subst_vars
+    clear h
+    simp (config := {zeta := false}) only [s16', nest]
+    have hd : (a :: b :: c :: d :: e :: f :: g :: i :: j :: k :: l :: r).length = r.length + 11 := by simp
+    obtain ⟨N, hN⟩ : ∃ N, N = r.length + 11 := ⟨_, rfl⟩
     rw [hd, ← hN]
     rw [hd] at hl
     have hl' : N < 2 ^ 32 := by omega
+    have n4 : N.toUInt64 ≠ 4 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n6 : N.toUInt64 ≠ 6 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
+    have n8 : N.toUInt64 ≠ 8 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n9 : N.toUInt64 ≠ 9 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [attrNames, n6, n9]
+    have n10 : N.toUInt64 ≠ 10 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
+    simp [attrNames, n4, n6, n8, n9, n10]
 
 theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.toNat ≤ x.length) (hp : p.toNat ≤ e.toNat) :
     s16 x p e = if attrNames.contains ((x.drop p.toNat).take (e.toNat - p.toNat)) then 1 else 0 := by
@@ -651,11 +676,11 @@ theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.
     apply UInt64.toNat.inj; rw [hw]; simp [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hp)]
     omega
   rw [hd]
-  apply s16'_eq _ _ _ _ _ _ _ _ _ _ (by rw [hw]; omega)
+  apply s16'_eq _ _ _ _ _ _ _ _ _ _ _ (by rw [hw]; omega)
   intro j hj hjw
   rw [hw] at hjw
   have hrd : ∀ q : UInt64, q.toNat = p.toNat + j → rd x q = _ := fun q hq => rd_seg x p q _ j hjw hq
-  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
+  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
   · simp; exact hrd p (by omega)
   · simp; exact hrd (p + 1) (by simp [UInt64.toNat_add]; omega)
   · simp; exact hrd (p + 2) (by simp [UInt64.toNat_add]; omega)
@@ -665,6 +690,7 @@ theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.
   · simp; exact hrd (p + 6) (by simp [UInt64.toNat_add]; omega)
   · simp; exact hrd (p + 7) (by simp [UInt64.toNat_add]; omega)
   · simp; exact hrd (p + 8) (by simp [UInt64.toNat_add]; omega)
+  · simp; exact hrd (p + 9) (by simp [UInt64.toNat_add]; omega)
 
 
 /-! ### the token kind (s4) -/
