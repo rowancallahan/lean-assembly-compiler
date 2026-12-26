@@ -38,6 +38,9 @@ memory limit). Small helpers now share defs through a selector argument (`t25 j`
 the stage adds 11 defs and `self_X` has 510. Only 2 slots are left: the next front-end feature that adds defs to C
 will hit this limit again unless the def limit is raised or C's defs are merged.
 
+C's source uses no `%` or `/` (the self-host certificates have no rule for them), so the stage writes `x % 2` as
+`x &&& 1` and `x / 2` as `x >>> 1`. SelfInPath gained two steps (`t27`, `t41` on no tokens) and shifted def indices.
+
 ## Proofs
 - `Lex2Sound`: the lexer code equals the extended `opTable` spec.
 - `CmpSound.t41_sound`: the code `t41` equals the spec `cmpDs`; `CmpSound.t10_sound`: the whole desugar `t10` equals

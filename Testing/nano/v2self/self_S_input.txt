@@ -791,7 +791,7 @@ def t42 (s : Buf) (d k : UInt64) (o : Buf) : UInt64 × Buf :=
   else t38 s d1 k o1
 
 def t44 (c : UInt64) (o : Buf) : Buf :=
-  let o1 := if (c - 6) % 2 == 1 then t31 1 (bpush o 7) 0 0 else bpush o 7;
+  let o1 := if ((c - 6) &&& 1) == 1 then t31 1 (bpush o 7) 0 0 else bpush o 7;
   if 7 < c then bpush (t31 0 (bpush o1 33) 0 0) 34 else bpush o1 33
 
 def t32 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
@@ -831,7 +831,7 @@ def t32 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         if k == 6 then t32 n t e (d + 1) (t31 3 s d 0) (bpush o 6)
         else if t25 1 k == 1 then t32 n t e d s (t6 16777216 t i e o)
         else if t25 0 k == 1 then
-          t32 n t e d (bset s d (6 + 2 * ((c - 4 + t25 2 k) % 2) + t25 3 k))
+          t32 n t e d (bset s d (6 + 2 * ((c - 4 + t25 2 k) &&& 1) + t25 3 k))
             (bpush (bpush (if t25 3 k == 1 then t31 1 (bpush o 7) 0 0 else bpush o 7) (t25 4 k)) 6)
         else bnew
       else if c < 10 then
@@ -841,7 +841,7 @@ def t32 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
           if bget s (d - 1) == 14 then
             if k == 33 then if c < 8 then t32 n t e (d - 2) s (bpush (if c == 7 then t31 1 (bpush o 7) 0 0 else bpush o 7) 33) else bnew
             else bnew
-          else t32 n t i d (bset s d (10 + (c - 6) / 2)) (t44 c o)
+          else t32 n t i d (bset s d (((c - 6) >>> 1) + 10)) (t44 c o)
         else bnew
       else if c < 12 then
         if k == 56 then t32 n t e (d + 1) (t31 3 s d 1) o

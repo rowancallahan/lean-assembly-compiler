@@ -43,12 +43,17 @@ theorem s31_0 (o : Buf) (a b : UInt64) : t31 0 o a b = e31 o a b := by simp [t31
 theorem s31_1 (o : Buf) (a b : UInt64) : t31 1 o a b = e35 o := by simp [t31, e35, e31]
 theorem s31_2 (o : Buf) (a b : UInt64) : t31 2 o a b = e39 o := by simp [t31, e39, e31]
 theorem s31_3 (s : Buf) (d x : UInt64) : t31 3 s d x = e30 s d x := by simp [t31, e30]
+/-- C writes `% 2` and `/ 2` as `&&& 1` and `>>> 1` (the certificate generator has no rule for `%` and `/`) -/
+theorem and1 (x : UInt64) : x &&& 1 = x % 2 := by
+  apply UInt64.toNat_inj.1; rw [UInt64.toNat_and, UInt64.toNat_mod]; simp [Nat.and_one_is_mod]
+theorem shr1 (x : UInt64) : x >>> 1 = x / 2 := by
+  apply UInt64.toNat_inj.1; rw [UInt64.toNat_shiftRight, UInt64.toNat_div]; simp [Nat.shiftRight_eq_div_pow]
 theorem m28_0 : ((0 : UInt64) == 0) = true := rfl
 theorem m28_1 : ((1 : UInt64) == 0) = false := by decide
 
 /-- the selector forms of C's code read as the helpers above -/
 macro "sel" : tactic => `(tactic| try simp only [s25_0, s25_1, s25_2, s25_3, s25_4, s25_5, s25_6, s31_0, s31_1, s31_2,
-  s31_3, m28_0, m28_1, ite_true, ite_false, Bool.false_eq_true] at *)
+  s31_3, m28_0, m28_1, and1, shr1, ite_true, ite_false, Bool.false_eq_true] at *)
 
 /-! ### one token -/
 
@@ -907,12 +912,12 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
           have b14' : (bget s (d - 1)).toNat ≠ 14 := fun e => b14 (UInt64.toNat_inj.1 e)
           simp only [bF b14, Bool.false_eq_true, ite_false, b14'] at hne ⊢
           -- read the token again in the finished cell 10/11
-          have hv : (10 + (bget s d - 6) / 2).toNat = 10 + ((bget s d).toNat - 6) / 2 := by
+          have hv : ((bget s d - 6) / 2 + 10).toNat = 10 + ((bget s d).toNat - 6) / 2 := by
             have e1 : (bget s d - 6).toNat = (bget s d).toNat - 6 := by
               rw [UInt64.toNat_sub_of_le]; · rfl
               · rw [UInt64.le_iff_toNat_le]; exact c69.1
             simp only [UInt64.toNat_add, UInt64.toNat_div, e1, UInt64.reduceToNat]; omega
-          obtain ⟨b1, b2, b3⟩ := rep_bset hr h0 dn (10 + (bget s d - 6) / 2)
+          obtain ⟨b1, b2, b3⟩ := rep_bset hr h0 dn ((bget s d - 6) / 2 + 10)
           rw [List.tail_cons, hv] at b1
           have hind : ind ((10 + ((bget s d).toNat - 6) / 2) :: (bget s (d - 1)).toNat :: r) = 0 := by
             unfold ind; simp; omega
