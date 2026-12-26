@@ -3,6 +3,7 @@ does not report `cap`.  The push-free defs (`SelfInQuiet.S`) are exact by `SelfI
 defs on the empty-input path that contain or reach a push are evaluated by hand below (`X<i>`). -/
 import Nano.Tests.SelfInQuiet
 import Nano.SelfHost.Cert.All
+import Nano.Parser.ParLayout
 
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
