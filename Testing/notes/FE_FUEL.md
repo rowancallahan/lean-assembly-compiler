@@ -28,8 +28,8 @@ rejected (probes below).
 
 * Spec (trusted, not under Spec/): `Nano/Lexer/DsSpec.lean`. Old `ds` is now `dsM`; new `ds = dsM, then dsS (swap), then dsW (wild)`.
   Both new steps have a "nothing to do" scan first (`noSwap`, `noWild`) and then return the input itself. Recorded in Testing/TRUST.md.
-* Compiler source: `Nano/Lexer/Dsg.lean`: old `t10` is `t30`; new t31..t38; `t10 = t34 (t38 (t30 t))`. 9 new defs (381 → 390).
-* Proofs: `DsSound.lean` (`t30_sound`, body unchanged), new `SwapSound.lean` (`t38_sound`), new `WildSound.lean` (`t34_sound`, and
+* Compiler source: `Nano/Lexer/Dsg.lean`: old `t10` is `t50`; new t51..t58; `t10 = t54 (t58 (t50 t))`. 9 new defs (381 → 390).
+* Proofs: `DsSound.lean` (`t50_sound`, body unchanged), new `SwapSound.lean` (`t58_sound`), new `WildSound.lean` (`t54_sound`, and
   `t10_sound` with the statement it had before), `DsTok.lean` (the output is still a well-formed token list; `ds_id` now also needs
   `noSwap`/`noWild`, which hold for the compiler's own source by `decide +kernel` in `Main/SelfC.lean` and `Expr/SelfSrc.lean`).
 * Self-host inputs regenerated (B2/B3, GA_arm.bin, Cert, SrcLink, CData, LeanC, generated.sha256). `Tests/SelfInQuiet`, `SelfInPath`:

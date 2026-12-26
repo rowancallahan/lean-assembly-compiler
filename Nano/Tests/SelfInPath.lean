@@ -67,13 +67,13 @@ theorem g14 (ms : List Fn) (G13 : Fn) (h13 : ms[37]? = some G13) (e13 : G13 [.w 
   simp [PC.b38, ev, evL, NanoMain.val, prim, h13, e13, bind, Except.bind, pure, Except.pure]
 theorem X14 : F [] 38 PC.d38 [] = .ok [.b []] := g14 _ _ (cal 37 38 PC.d37 rfl) X13
 
-/-! the match desugaring on no tokens: `t11` (push-free) finds no `match`, so `t30` returns its input -/
+/-! the match desugaring on no tokens: `t11` (push-free) finds no `match`, so `t50` returns its input -/
 theorem X27 : F [] 72 PC.d72 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
   have h := exact (ok_72 [] _ (by decide) (good 72 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 72 (by decide) (by decide) _)
   have e : C.t11 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-/-! the scope frame on no tokens: `t19` (push-free) finds no marker, so `t30` hands its input to `t20` -/
+/-! the scope frame on no tokens: `t19` (push-free) finds no marker, so `t50` hands its input to `t20` -/
 theorem X27b : F [] 76 PC.d76 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
   have h := exact (ok_76 [] _ (by decide) (good 76 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 76 (by decide) (by decide) _)
   have e : C.t19 16777216 [] 0 = 1 := by decide
@@ -101,16 +101,16 @@ theorem g28 (ms : List Fn) (G46 G45 : Fn) (h46 : ms[76]? = some G46) (e46 : G46 
 theorem X28 : F [] 80 PC.d80 [.b []] = .ok [.b []] :=
   g28 _ _ _ (cal 76 80 PC.d76 rfl) X27b (cal 75 80 PC.d75 rfl) X28a
 
-/-! the fuel-clause steps on no tokens: `t35` (push-free) finds no step clause first and `t31` (push-free) no `_`, so
-`t38` and `t34` return their input, and `t10` = `t34 (t38 (t30 t))` returns the empty Buf -/
+/-! the fuel-clause steps on no tokens: `t55` (push-free) finds no step clause first and `t51` (push-free) no `_`, so
+`t58` and `t54` return their input, and `t10` = `t54 (t58 (t50 t))` returns the empty Buf -/
 theorem X28s : F [] 85 PC.d85 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := by
   have h := exact (ok_85 [] _ (by decide) (good 85 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 85 (by decide) (by decide) _)
-  have e : C.t35 16777216 [] 0 0 = 1 := by decide
+  have e : C.t55 16777216 [] 0 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
 theorem X28w : F [] 81 PC.d81 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
   have h := exact (ok_81 [] _ (by decide) (good 81 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 81 (by decide) (by decide) _)
-  have e : C.t31 16777216 [] 0 = 1 := by decide
+  have e : C.t51 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
 theorem g28s (ms : List Fn) (G35 : Fn) (h35 : ms[85]? = some G35) (e35 : G35 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1]) :

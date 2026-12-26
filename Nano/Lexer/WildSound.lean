@@ -1,18 +1,18 @@
-/- Nano/Lexer/WildSound: the wildcard step `C.t34` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsW`, and
-with `t30_sound` (DsSound.lean) and `t38_sound` (SwapSound.lean) the whole stage meets `DsSpec.ds`:
+/- Nano/Lexer/WildSound: the wildcard step `C.t54` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsW`, and
+with `t50_sound` (DsSound.lean) and `t58_sound` (SwapSound.lean) the whole stage meets `DsSpec.ds`:
 `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.  Testing/notes/FE_FUEL.md. -/
 import Nano.Lexer.SwapSound
 namespace DsSpec
 open C
 
-/-! ### no wildcard (t31) -/
+/-! ### no wildcard (t51) -/
 
-theorem t31_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
-    t.length - i.toNat < f → t31 n t i = 1 → noWild f (t.drop i.toNat) = true
-  | 0, _, _, _, _, _, _, h => by simp [t31] at h
+theorem t51_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
+    t.length - i.toNat < f → t51 n t i = 1 → noWild f (t.drop i.toNat) = true
+  | 0, _, _, _, _, _, _, h => by simp [t51] at h
   | n + 1, f, t, i, ht, hi, hf, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
-    simp only [t31] at h
+    simp only [t51] at h
     by_cases hlt : i < bsize t
     · rw [ite_eq_left hlt] at h
       have hl := (lt_bsize ht).1 hlt
@@ -24,7 +24,7 @@ theorem t31_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 
         intro e'; rw [ite_eq_left e'] at h; simp at h
       rw [ite_eq_right nm] at h
       simp only [show ¬ ((0 : UInt64) == 1) = true by decide] at h
-      have IH := t31_sound n f t (t0 t i) ht e2 (by omega) h
+      have IH := t51_sound n f t (t0 t i) ht e2 (by omega) h
       rw [drop_cons' hl]
       rw [drop_cons' hl] at e3
       simp only [noWild, e3, IH, Bool.and_true]
@@ -63,18 +63,18 @@ theorem wild_noWild : ∀ (f g : Nat) (ts : List UInt64) (p : Bool) (j : Nat) (o
     obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [wild_noWild f g r p j o' hr h1, ea]
 
-/-! ### the dollar signs (t32) -/
+/-! ### the dollar signs (t52) -/
 
 theorem dollars_len : ∀ (j : Nat), (dollars j).length = 2 * j + 1
   | 0 => rfl
   | j + 1 => by simp only [dollars, List.length_cons, dollars_len j]; omega
 
-theorem t32_eq : ∀ (n : Nat) (j : UInt64) (o : Buf), j.toNat ≤ n → t32 n j o ++ [0] = o ++ dollars j.toNat
+theorem t52_eq : ∀ (n : Nat) (j : UInt64) (o : Buf), j.toNat ≤ n → t52 n j o ++ [0] = o ++ dollars j.toNat
   | 0, j, o, h => by
     have : j.toNat = 0 := by omega
-    rw [this]; simp [t32, dollars]
+    rw [this]; simp [t52, dollars]
   | n + 1, j, o, h => by
-    simp only [t32]
+    simp only [t52]
     by_cases h0 : j = 0
     · subst h0; simp [dollars]
     · rw [ite_eq_right (bN h0)]
@@ -84,26 +84,26 @@ theorem t32_eq : ∀ (n : Nat) (j : UInt64) (o : Buf), j.toNat ≤ n → t32 n j
         · exact e
       have hj : (j - 1).toNat = j.toNat - 1 := by
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simp; omega))]; simp
-      rw [t32_eq n (j - 1) _ (by omega), hj]
+      rw [t52_eq n (j - 1) _ (by omega), hj]
       obtain ⟨m, hm⟩ : ∃ m, j.toNat = m + 1 := ⟨j.toNat - 1, by omega⟩
       rw [hm]; simp [dollars, bpush]
 
-/-! ### the wildcards of fuel clauses (t33) -/
+/-! ### the wildcards of fuel clauses (t53) -/
 
-theorem t33_sound : ∀ (n : Nat) (t : Buf) (i p j : UInt64) (o : Buf) (f : Nat),
+theorem t53_sound : ∀ (n : Nat) (t : Buf) (i p j : UInt64) (o : Buf) (f : Nat),
     t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f → (p = 0 ∨ p = 1) → j.toNat ≤ i.toNat →
-    t33 n t i p j o ≠ [] →
-    ∃ out, wild f (t.drop i.toNat) (p == 1) j.toNat = some out ∧ t33 n t i p j o = o ++ out
-  | 0, _, _, _, _, _, _, _, _, _, _, _, h => by simp [t33, bnew] at h
+    t53 n t i p j o ≠ [] →
+    ∃ out, wild f (t.drop i.toNat) (p == 1) j.toNat = some out ∧ t53 n t i p j o = o ++ out
+  | 0, _, _, _, _, _, _, _, _, _, _, _, h => by simp [t53, bnew] at h
   | n + 1, t, i, p, j, o, f, ht, hi, hf, hp, hj, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     by_cases hlt : i < bsize t
     case neg =>
       have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
-      simp only [t33, ite_eq_right hlt]
+      simp only [t53, ite_eq_right hlt]
       exact ⟨[], by rw [this]; simp [wild], by simp⟩
     have hl := (lt_bsize ht).1 hlt
-    simp only [t33, ite_eq_left hlt] at h ⊢
+    simp only [t53, ite_eq_left hlt] at h ⊢
     have c1 : t0 t i ≠ 0 := by
       intro e'; simp only [e', beq_self_eq_true, ite_true, ite_true] at h; exact h rfl
     simp only [bF c1, Bool.false_eq_true, ite_false, ite_false] at h ⊢
@@ -119,7 +119,7 @@ theorem t33_sound : ∀ (n : Nat) (t : Buf) (i p j : UInt64) (o : Buf) (f : Nat)
     by_cases k18 : bget t i = 18
     · have a18 : A = [18] := (single 18 (by decide) (by decide)).2 k18
       simp only [bT k18, ite_true, ite_true, a18] at h ⊢
-      obtain ⟨out, g1, g2⟩ := t33_sound n t E 1 0 _ f ht e2 (by omega) (.inr rfl) (by simp) h
+      obtain ⟨out, g1, g2⟩ := t53_sound n t E 1 0 _ f ht e2 (by omega) (.inr rfl) (by simp) h
       refine ⟨_, by simp only [b11, UInt64.toNat_zero] at g1; rw [g1]; rfl, ?_⟩
       rw [g2]; simp [bpush]
     have nA18 : A ≠ [18] := fun e' => k18 ((single 18 (by decide) (by decide)).1 e')
@@ -127,17 +127,17 @@ theorem t33_sound : ∀ (n : Nat) (t : Buf) (i p j : UInt64) (o : Buf) (f : Nat)
     by_cases k19 : bget t i = 19
     · have a19 : A = [19] := (single 19 (by decide) (by decide)).2 k19
       simp only [bT k19, ite_true, ite_true, a19] at h ⊢
-      obtain ⟨out, g1, g2⟩ := t33_sound n t E 0 0 _ f ht e2 (by omega) (.inl rfl) (by simp) h
+      obtain ⟨out, g1, g2⟩ := t53_sound n t E 0 0 _ f ht e2 (by omega) (.inl rfl) (by simp) h
       refine ⟨_, by simp only [b01, UInt64.toNat_zero] at g1; rw [g1]; rfl, ?_⟩
       rw [g2]; simp [bpush]
     have nA19 : A ≠ [19] := fun e' => k19 ((single 19 (by decide) (by decide)).1 e')
     simp only [bF k19, Bool.false_eq_true, ite_false, ite_false, nA19] at h ⊢
     -- the copy step: continue at E with the token copied
-    have copyIH : t33 n t E p j (t6 16777216 t i E o) ≠ [] →
+    have copyIH : t53 n t E p j (t6 16777216 t i E o) ≠ [] →
         ∃ out, (wild f (t.drop E.toNat) (p == 1) j.toNat).map (A ++ ·) = some out ∧
-          t33 n t E p j (t6 16777216 t i E o) = o ++ out := by
+          t53 n t E p j (t6 16777216 t i E o) = o ++ out := by
       intro hn'
-      obtain ⟨out, h1, h2⟩ := t33_sound n t E p j _ f ht e2 (by omega) hp (by omega) hn'
+      obtain ⟨out, h1, h2⟩ := t53_sound n t E p j _ f ht e2 (by omega) hp (by omega) hn'
       refine ⟨A ++ out, by rw [h1]; rfl, ?_⟩
       rw [h2, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), hA]; simp
     rcases hp with rfl | rfl
@@ -152,16 +152,16 @@ theorem t33_sound : ∀ (n : Nat) (t : Buf) (i p j : UInt64) (o : Buf) (f : Nat)
         simp [WILD] at this; omega
       have hj1 : (j + 1).toNat = j.toNat + 1 := add1 (by omega)
       have hj2 : (j + 2).toNat = j.toNat + 2 := add2 (by omega)
-      obtain ⟨out, g1, g2⟩ := t33_sound n t E 1 (j + 1) _ f ht e2 (by omega) (.inr rfl) (by omega) h
+      obtain ⟨out, g1, g2⟩ := t53_sound n t E 1 (j + 1) _ f ht e2 (by omega) (.inr rfl) (by omega) h
       refine ⟨_, by simp only [b11, hj1] at g1; rw [g1]; rfl, ?_⟩
       rw [g2]
-      have := t32_eq 16777216 (j + 2) (bpush o 14) (by omega)
+      have := t52_eq 16777216 (j + 2) (bpush o 14) (by omega)
       simp only [bpush] at this ⊢
       rw [this, hj2]; simp [wname]
     · simp only [hw, ite_false, ite_false, b01, Bool.false_eq_true] at h ⊢
       exact copyIH h
 
-/-! ### the wildcard step (t34) and the whole stage (t10) -/
+/-! ### the wildcard step (t54) and the whole stage (t10) -/
 
 /-- the words `wild` writes: at most `c` per input word, when every wildcard binder it writes has at most `c` words -/
 theorem wild_len (c : Nat) : ∀ (f : Nat) (ts : List UInt64) (p : Bool) (j : Nat) (out : List UInt64),
@@ -204,18 +204,18 @@ theorem wild_len (c : Nat) : ∀ (f : Nat) (ts : List UInt64) (p : Bool) (j : Na
       simp only [List.length_append]
       omega
 
-theorem t34_sound (t : Buf) (ht : t.length < 16777216) (h : t34 t ≠ []) : dsW t = some (t34 t) := by
-  unfold t34 at h ⊢
+theorem t54_sound (t : Buf) (ht : t.length < 16777216) (h : t54 t ≠ []) : dsW t = some (t54 t) := by
+  unfold t54 at h ⊢
   unfold dsW
-  by_cases h31 : t31 16777216 t 0 = 1
+  by_cases h31 : t51 16777216 t 0 = 1
   · rw [ite_eq_left (bT h31)]
-    have := t31_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h31
+    have := t51_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h31
     simp only [UInt64.toNat_zero, List.drop_zero] at this
     rw [ite_eq_left this]
   simp only [bF h31, Bool.false_eq_true, ite_false, ite_false] at h ⊢
-  have hne : t33 16777216 t 0 0 0 bnew ≠ [] := by
+  have hne : t53 16777216 t 0 0 0 bnew ≠ [] := by
     intro e; rw [e] at h; simp [bsize] at h
-  obtain ⟨out, g1, g2⟩ := t33_sound 16777216 t 0 0 0 bnew (t.length + 1) ht (by simp) (by simp) (.inl rfl) (by simp) hne
+  obtain ⟨out, g1, g2⟩ := t53_sound 16777216 t 0 0 0 bnew (t.length + 1) ht (by simp) (by simp) (.inl rfl) (by simp) hne
   simp only [UInt64.toNat_zero, List.drop_zero, b01] at g1
   rw [g2] at h ⊢
   simp only [bnew, List.nil_append] at h ⊢
@@ -251,20 +251,20 @@ theorem ds0_len {ts o : List UInt64} (h : ds0 ts = some o) : o.length < 2 ^ 24 :
       · cases h2
   · cases h
 
-theorem t34_nil : t34 [] = [] := by simp [t34, t31, bsize]
+theorem t54_nil : t54 [] = [] := by simp [t54, t51, bsize]
 
 /-- **the desugar stage meets its specification** -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢
-  have h38 : t38 (t30 t) ≠ [] := by intro e; rw [e, t34_nil] at h; exact h rfl
-  have h30 : t30 t ≠ [] := by intro e; rw [e, t38_nil] at h38; exact h38 rfl
-  have hm := t30_sound t ht h30
+  have h38 : t58 (t50 t) ≠ [] := by intro e; rw [e, t54_nil] at h; exact h rfl
+  have h30 : t50 t ≠ [] := by intro e; rw [e, t58_nil] at h38; exact h38 rfl
+  have hm := t50_sound t ht h30
   obtain ⟨b, -, hb⟩ := Option.bind_eq_some_iff.1 (by unfold dsM at hm; exact hm)
   have l30 := ds0_len hb
-  have hs := t38_sound _ (by omega) h38
+  have hs := t58_sound _ (by omega) h38
   have l38 := dsS_len hs
   unfold ds
   rw [hm, Option.bind_some, hs, Option.bind_some]
-  exact t34_sound _ (by omega) h
+  exact t54_sound _ (by omega) h
 
 end DsSpec

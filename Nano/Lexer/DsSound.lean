@@ -1,5 +1,5 @@
 /- Nano/Lexer/DsSound: the match desugaring stage `C.t10` (Nano/Lexer/Dsg.lean) meets its specification
-`DsSpec.ds` (Nano/Lexer/DsSpec.lean): `t30_sound : C.t30 t ≠ [] → DsSpec.dsM t = some (C.t30 t)` (the wildcard step and `t10_sound`: WildSound.lean). -/
+`DsSpec.ds` (Nano/Lexer/DsSpec.lean): `t50_sound : C.t50 t ≠ [] → DsSpec.dsM t = some (C.t50 t)` (the wildcard step and `t10_sound`: WildSound.lean). -/
 import Nano.Lexer.Dsg
 import Nano.Lexer.DsSpec
 import Nano.Base.BufLemmas
@@ -2067,10 +2067,10 @@ theorem t16_sound : ∀ (n : Nat) (t : Buf) (i ph : UInt64) (s : Buf) (d : UInt6
       simpa using g1
     · rw [List.length_append, slice_len (Nat.le_of_lt e1) e2]; omega
 
-theorem t30_sound (t : Buf) (ht : t.length < 16777216) (h : t30 t ≠ []) : dsM t = some (t30 t) := by
+theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM t = some (t50 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
-  unfold t30 at h ⊢
+  unfold t50 at h ⊢
   rw [ite_eq_left hb] at h ⊢
   unfold dsM
   have t20_len : ∀ u : Buf, t20 u ≠ [] → u.length ≤ t.length → u.length < 16777216 := fun u hu hl => by omega

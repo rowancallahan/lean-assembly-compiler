@@ -1,5 +1,5 @@
-/- Nano/Lexer/SwapSound: the clause-order step `C.t38` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsS`:
-`t38_sound : C.t38 t ≠ [] → DsSpec.dsS t = some (C.t38 t)`.  Testing/notes/FE_FUEL.md. -/
+/- Nano/Lexer/SwapSound: the clause-order step `C.t58` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsS`:
+`t58_sound : C.t58 t ≠ [] → DsSpec.dsS t = some (C.t58 t)`.  Testing/notes/FE_FUEL.md. -/
 import Nano.Lexer.DsSound
 namespace DsSpec
 open C
@@ -17,14 +17,14 @@ theorem slice_split {t : Buf} {i e b : Nat} (h1 : i ≤ e) (h2 : e ≤ b) : slic
 
 theorem slice_self (t : Buf) (i : Nat) : slice t i i = [] := by simp [slice]
 
-/-! ### no step clause first (t35) -/
+/-! ### no step clause first (t55) -/
 
-theorem t35_sound : ∀ (n f : Nat) (t : Buf) (i a : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
-    t.length - i.toNat < f → (a = 0 ∨ a = 1) → t35 n t i a = 1 → noSwap f (t.drop i.toNat) (a == 1) = true
-  | 0, _, _, _, _, _, _, _, _, h => by simp [t35] at h
+theorem t55_sound : ∀ (n f : Nat) (t : Buf) (i a : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
+    t.length - i.toNat < f → (a = 0 ∨ a = 1) → t55 n t i a = 1 → noSwap f (t.drop i.toNat) (a == 1) = true
+  | 0, _, _, _, _, _, _, _, _, h => by simp [t55] at h
   | n + 1, f, t, i, a, ht, hi, hf, ha, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
-    simp only [t35] at h
+    simp only [t55] at h
     by_cases hlt : i < bsize t
     case neg =>
       have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
@@ -45,14 +45,14 @@ theorem t35_sound : ∀ (n f : Nat) (t : Buf) (i a : UInt64), t.length < 1677721
       simp only [bT k18, ite_true, a18] at h ⊢
       rcases ha with rfl | rfl
       · simp only [b01, Bool.false_eq_true, ite_false] at h
-        have IH := t35_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
+        have IH := t55_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
         simp only [b01] at IH
         simp [IH]
       · simp only [b11, ite_true] at h
         by_cases k14 : bget t E = 14
         · rw [ite_eq_left (bT k14)] at h; cases h
         rw [ite_eq_right (bN k14)] at h
-        have IH := t35_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
+        have IH := t55_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
         simp only [b01] at IH
         have : ¬ (t.drop E.toNat).head? = some 14 := fun e' => k14 ((head_drop t E 14 (by decide)).1 e')
         have this' : ¬ t[E.toNat]? = some 14 := by simpa using this
@@ -62,12 +62,12 @@ theorem t35_sound : ∀ (n f : Nat) (t : Buf) (i a : UInt64), t.length < 1677721
     by_cases k17 : bget t i = 17
     · have a17 : A = [17] := (single 17 (by decide) (by decide)).2 k17
       simp only [bT k17, ite_true, a17] at h ⊢
-      have IH := t35_sound n f t E 1 ht e2 (by omega) (.inr rfl) h
+      have IH := t55_sound n f t E 1 ht e2 (by omega) (.inr rfl) h
       simp only [b11] at IH
       simpa using IH
     have nA17 : A ≠ [17] := fun e' => k17 ((single 17 (by decide) (by decide)).1 e')
     simp only [bF k17, Bool.false_eq_true, ite_false] at h
-    have IH := t35_sound n f t E a ht e2 (by omega) ha h
+    have IH := t55_sound n f t E a ht e2 (by omega) ha h
     have : (A == [17]) = false := by simpa using nA17
     simpa [this] using IH
 
@@ -101,16 +101,16 @@ theorem swap_noSwap : ∀ (f g : Nat) (ts : List UInt64) (a : Bool) (out : List 
     obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [swap_noSwap f g r _ o' hn h1, ea]
 
-/-! ### the next `|` or `def` (t36) -/
+/-! ### the next `|` or `def` (t56) -/
 
-theorem t36_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
-    t.length - i.toNat < f → t36 n t i ≠ 0 →
-    i.toNat ≤ (t36 n t i).toNat ∧ (t36 n t i).toNat ≤ t.length ∧
-      seg f (t.drop i.toNat) = some (slice t i.toNat (t36 n t i).toNat, t.drop (t36 n t i).toNat)
-  | 0, _, _, _, _, _, _, h => by simp [t36] at h
+theorem t56_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
+    t.length - i.toNat < f → t56 n t i ≠ 0 →
+    i.toNat ≤ (t56 n t i).toNat ∧ (t56 n t i).toNat ≤ t.length ∧
+      seg f (t.drop i.toNat) = some (slice t i.toNat (t56 n t i).toNat, t.drop (t56 n t i).toNat)
+  | 0, _, _, _, _, _, _, h => by simp [t56] at h
   | n + 1, f, t, i, ht, hi, hf, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
-    simp only [t36] at h ⊢
+    simp only [t56] at h ⊢
     by_cases hlt : i < bsize t
     case neg =>
       have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
@@ -144,7 +144,7 @@ theorem t36_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 
       simp only [seg, e3', Option.bind_some, a1, or_true, ite_true]
     have nA1 : A ≠ [1] := fun e' => k1 ((single 1 (by decide) (by decide)).1 e')
     rw [ite_eq_right (bN k1)] at h ⊢
-    obtain ⟨g1, g2, g3⟩ := t36_sound n f t E ht e2 (by omega) h
+    obtain ⟨g1, g2, g3⟩ := t56_sound n f t E ht e2 (by omega) h
     refine ⟨by omega, g2, ?_⟩
     rw [drop_cons' hl]
     simp only [seg, e3', Option.bind_some, nA18, nA1, or_self, ite_false, g3, Option.map_some]
@@ -163,22 +163,22 @@ theorem seg_app : ∀ (f : Nat) (ts s r : List UInt64), seg f ts = some (s, r) �
       simp only [Prod.mk.injEq] at h2; obtain ⟨rfl, rfl⟩ := h2
       rw [splitTok_app hs, seg_app f r0 s' r' h1]; simp
 
-/-! ### the exchange (t37) and the step (t38) -/
+/-! ### the exchange (t57) and the step (t58) -/
 
-theorem t37_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
-    t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f → (a = 0 ∨ a = 1) → t37 n t i a o ≠ [] →
-    ∃ out, swap f (t.drop i.toNat) (a == 1) = some out ∧ t37 n t i a o = o ++ out
-  | 0, _, _, _, _, _, _, _, _, _, h => by simp [t37, bnew] at h
+theorem t57_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
+    t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f → (a = 0 ∨ a = 1) → t57 n t i a o ≠ [] →
+    ∃ out, swap f (t.drop i.toNat) (a == 1) = some out ∧ t57 n t i a o = o ++ out
+  | 0, _, _, _, _, _, _, _, _, _, h => by simp [t57, bnew] at h
   | n + 1, t, i, a, o, f, ht, hi, hf, ha, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     have hnb : ∀ {x : Buf}, x = bnew → x ≠ [] → False := fun e hx => hx (by rw [e]; rfl)
     by_cases hlt : i < bsize t
     case neg =>
       have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
-      simp only [t37, ite_eq_right hlt]
+      simp only [t57, ite_eq_right hlt]
       exact ⟨[], by rw [this]; simp [swap], by simp⟩
     have hl := (lt_bsize ht).1 hlt
-    simp only [t37, ite_eq_left hlt] at h ⊢
+    simp only [t57, ite_eq_left hlt] at h ⊢
     have c1 : t0 t i ≠ 0 := by
       intro e'; simp only [e', beq_self_eq_true, ite_true, ite_true] at h; exact h rfl
     simp only [bF c1, Bool.false_eq_true, ite_false, ite_false] at h ⊢
@@ -194,10 +194,10 @@ theorem t37_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
     · have a18 : A = [18] := (single 18 (by decide) (by decide)).2 k18
       simp only [bT k18, ite_true, ite_true, a18] at h ⊢
       -- the plain step: copy the `|`
-      have plain : t37 n t E 0 (bpush o 18) ≠ [] →
-          ∃ out, (swap f (t.drop E.toNat) false).map (18 :: ·) = some out ∧ t37 n t E 0 (bpush o 18) = o ++ out := by
+      have plain : t57 n t E 0 (bpush o 18) ≠ [] →
+          ∃ out, (swap f (t.drop E.toNat) false).map (18 :: ·) = some out ∧ t57 n t E 0 (bpush o 18) = o ++ out := by
         intro hn'
-        obtain ⟨out, g1, g2⟩ := t37_sound n t E 0 _ f ht e2 (by omega) (.inl rfl) hn'
+        obtain ⟨out, g1, g2⟩ := t57_sound n t E 0 _ f ht e2 (by omega) (.inl rfl) hn'
         refine ⟨18 :: out, by simp only [b01] at g1; rw [g1]; rfl, ?_⟩
         rw [g2]; simp [bpush]
       rcases ha with rfl | rfl
@@ -211,11 +211,11 @@ theorem t37_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
         exact plain h
       have h14 : (t.drop E.toNat).head? = some 14 := (head_drop t E 14 (by decide)).2 k14
       simp only [bT k14, ite_true, ite_true, h14] at h ⊢
-      generalize hB : t36 16777216 t E = B at h ⊢
+      generalize hB : t56 16777216 t E = B at h ⊢
       have hB0 : B ≠ 0 := by
         intro e'; simp only [e', beq_self_eq_true, ite_true, ite_true] at h; exact hnb rfl h
       simp only [bF hB0, Bool.false_eq_true, ite_false, ite_false] at h ⊢
-      obtain ⟨b1, b2, b3⟩ := t36_sound 16777216 f t E ht e2 (by omega) (by rw [hB]; exact hB0)
+      obtain ⟨b1, b2, b3⟩ := t56_sound 16777216 f t E ht e2 (by omega) (by rw [hB]; exact hB0)
       rw [hB] at b1 b2 b3
       by_cases hBl : B < bsize t
       case neg => rw [ite_eq_right hBl] at h; exact (hnb rfl h).elim
@@ -225,14 +225,14 @@ theorem t37_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
       case neg => rw [ite_eq_right (bN kB)] at h; exact (hnb rfl h).elim
       rw [ite_eq_left (bT kB)] at h ⊢
       have hB1 : (B + 1).toNat = B.toNat + 1 := add1 (by omega)
-      generalize hC : t36 16777216 t (B + 1) = Cc at h ⊢
+      generalize hC : t56 16777216 t (B + 1) = Cc at h ⊢
       have hC0 : Cc ≠ 0 := by
         intro e'; simp only [e', beq_self_eq_true, ite_true, ite_true] at h; exact hnb rfl h
       simp only [bF hC0, Bool.false_eq_true, ite_false, ite_false] at h ⊢
-      obtain ⟨d1, d2, d3⟩ := t36_sound 16777216 f t (B + 1) ht (by omega) (by omega) (by rw [hC]; exact hC0)
+      obtain ⟨d1, d2, d3⟩ := t56_sound 16777216 f t (B + 1) ht (by omega) (by omega) (by rw [hC]; exact hC0)
       rw [hC] at d1 d2 d3
       rw [hB1] at d1 d3
-      obtain ⟨out, g1, g2⟩ := t37_sound n t Cc 0 _ f ht d2 (by omega) (.inl rfl) h
+      obtain ⟨out, g1, g2⟩ := t57_sound n t Cc 0 _ f ht d2 (by omega) (.inl rfl) h
       have hdB : t.drop B.toNat = 18 :: t.drop (B.toNat + 1) := by
         rw [drop_cons' hBl', ← BufL.bget_eq_getD, kB]
       refine ⟨18 :: slice t (B.toNat + 1) Cc.toNat ++ 18 :: slice t E.toNat B.toNat ++ out, ?_, ?_⟩
@@ -245,13 +245,13 @@ theorem t37_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
     by_cases k17 : bget t i = 17
     · have a17 : A = [17] := (single 17 (by decide) (by decide)).2 k17
       simp only [bT k17, ite_true, ite_true, a17] at h ⊢
-      obtain ⟨out, g1, g2⟩ := t37_sound n t E 1 _ f ht e2 (by omega) (.inr rfl) h
+      obtain ⟨out, g1, g2⟩ := t57_sound n t E 1 _ f ht e2 (by omega) (.inr rfl) h
       refine ⟨17 :: out, by simp only [b11] at g1; simp [g1], ?_⟩
       rw [g2]; simp [bpush]
     have nA17 : (A == [17]) = false := by
       simpa using fun e' => k17 ((single 17 (by decide) (by decide)).1 e')
     simp only [bF k17, Bool.false_eq_true, ite_false, ite_false, nA17, Bool.or_false] at h ⊢
-    obtain ⟨out, g1, g2⟩ := t37_sound n t E a _ f ht e2 (by omega) ha h
+    obtain ⟨out, g1, g2⟩ := t57_sound n t E a _ f ht e2 (by omega) ha h
     refine ⟨A ++ out, by rw [g1]; rfl, ?_⟩
     rw [g2, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), hA]; simp
 
@@ -295,18 +295,18 @@ theorem dsS_len {ts o : List UInt64} (h : dsS ts = some o) : o.length = ts.lengt
   · cases h; rfl
   · exact swap_len _ _ _ _ h
 
-theorem t38_nil : t38 [] = [] := by simp [t38, t35, bsize]
+theorem t58_nil : t58 [] = [] := by simp [t58, t55, bsize]
 
-theorem t38_sound (t : Buf) (ht : t.length < 16777216) (h : t38 t ≠ []) : dsS t = some (t38 t) := by
-  unfold t38 at h ⊢
+theorem t58_sound (t : Buf) (ht : t.length < 16777216) (h : t58 t ≠ []) : dsS t = some (t58 t) := by
+  unfold t58 at h ⊢
   unfold dsS
-  by_cases h35 : t35 16777216 t 0 0 = 1
+  by_cases h35 : t55 16777216 t 0 0 = 1
   · rw [ite_eq_left (bT h35)]
-    have := t35_sound _ (t.length + 1) t 0 0 ht (by simp) (by simp) (.inl rfl) h35
+    have := t55_sound _ (t.length + 1) t 0 0 ht (by simp) (by simp) (.inl rfl) h35
     simp only [UInt64.toNat_zero, List.drop_zero, b01] at this
     rw [ite_eq_left this]
   simp only [bF h35, Bool.false_eq_true, ite_false] at h ⊢
-  obtain ⟨out, g1, g2⟩ := t37_sound 16777216 t 0 0 bnew (t.length + 1) ht (by simp) (by simp) (.inl rfl) h
+  obtain ⟨out, g1, g2⟩ := t57_sound 16777216 t 0 0 bnew (t.length + 1) ht (by simp) (by simp) (.inl rfl) h
   simp only [UInt64.toNat_zero, List.drop_zero, b01] at g1
   rw [g2]
   simp only [bnew, List.nil_append]

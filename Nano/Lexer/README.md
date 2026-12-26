@@ -2,16 +2,16 @@
 
 | file | contents |
 |---|---|
-| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the desugar stage `t10` = `t34 (t38 (t30 t))` (`t30`: `match`; `t38`, `t34`: fuel-loop clauses) |
+| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the desugar stage `t10` = `t54 (t58 (t50 t))` (`t50`: `match`; `t58`, `t54`: fuel-loop clauses) |
 | `Lay.lean` | the code: the layout check `l10` on the raw source |
 | `Lex2Spec.lean` | `LexSpec.Lexes x t`: `x` lexes to token words `t` (maximal munch; `isW`, `isD`, `opTable`, `kwTable`, `le8`), independent of the lexer's code (trusted) |
 | `Lex2Sound.lean` | `s9_sound` (loop invariant), `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
 | `ParTokWF.lean` | `TokWF ts` (= `∃ toks, TokL ts toks`): token-buffer well-formedness, hypothesis of `ParInv.ParserSound`; `tokens_of` |
 | `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`. `TokLM` = a token buffer that may still hold the lexer's scope markers; it is not yet `TokWF` |
 | `DsSpec.lean` | `DsSpec.ds` (= `dsM`, then `dsS`: step clause first, then `dsW`: wildcards in fuel clauses; Testing/notes/FE_FUEL.md), `LexesD` (= `Lexes` then `ds`): the specification of the desugaring (trusted; used by `pOf`) |
-| `DsSound.lean` | `t30_sound`: `t.length < 2^24`, `t30 t ≠ []` ⇒ `dsM t = some (t30 t)` (scope frame + match desugaring) |
-| `SwapSound.lean` | `t38_sound`: the clause-order step of fuel loops, `t38 t ≠ []` ⇒ `dsS t = some (t38 t)`; `dsS_len` |
-| `WildSound.lean` | `t34_sound`: the wildcard step of fuel clauses meets `dsW`; `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
+| `DsSound.lean` | `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` (scope frame + match desugaring) |
+| `SwapSound.lean` | `t58_sound`: the clause-order step of fuel loops, `t58 t ≠ []` ⇒ `dsS t = some (t58 t)`; `dsS_len` |
+| `WildSound.lean` | `t54_sound`: the wildcard step of fuel clauses meets `dsW`; `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
 | `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk` (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySound.lean` | `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
