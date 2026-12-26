@@ -76,4 +76,43 @@ push-free list has 253 entries, two new path lemmas for `t40`/`t30` on the empty
 
 ## Checks
 
-RESULTS
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh` on the final tree (4 cores, 15 GB), second run (builds cached from the
+first): **no FAIL**.
+
+| step | result |
+|---|---|
+| generated | PASS (228 inputs/outputs as recorded) |
+| spec | PASS (Spec/ = FROZEN.sha256) |
+| joint | PASS (8 finals, the 3 standard axioms); cold build in the first run: 683 s |
+| leanchecker | PASS (847 s) |
+| nocap | PASS |
+| bridge | PASS (190 s). First run FAILED: bridge/lakefile.toml lists modules by name and lacked `PipeSpec`, `TokSplit`; added |
+| close_e2e | PASS (16/16) (first run failed with bridge) |
+| prelude | PASS |
+| prelude_reexport | SKIP (no `leanexport` here) |
+| arm | SKIP (no DeepMind ARM deps here; S5 must run it) |
+| x86 | PASS (nano_theorem_x86 axioms, leanchecker, objdump, native fixpoints, image check) |
+| rv | PASS (nano_theorem_rv axioms = pinned list; leanchecker); cold in the first run: 1423 s |
+| root | PASS (full root build, CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, review_axioms); cold: 1683 s |
+| selfhost | PASS (RISC-V B3 = B2, ARM fixpoints, cross matrix, subset, ast) |
+| fuzz_lean | PASS (widen_probe 121 probes on rv/arm/x86: 0 FAIL, 11 narrow; layout_probe 74 probes: 0 GAP) |
+| fuzz_qemu, fuzz_j | PASS |
+| mathlib | PASS (first run failed with bridge) |
+| leanc | PASS (LeanC regenerates identically) |
+| nk_lean | SKIP (not in this tree) |
+
+Build time: the three new modules take 5.6 s of 2294 module-seconds in the cold Main build (0.25%); `Lex2Sound` 40 s
+here against 42 s on the base commit on the same box. No same-box cold total for the base was measured (the 683 s is on
+a 4-core box, not the ~450 s reference machine).
+
+ARM closure (S5, `Main/lakefile-arm.toml`, globs `Nano.+`): touched files are `Nano/Lexer/{Lex2Spec, Lex2, Lex2Sound,
+LaySpec, Lay, LaySound, TokSplit, PipeSpec, DsSpec, Dsg, DsSound, PipeSound, MainTokWF, DsTok}.lean`,
+`Nano/Main/Compile.lean`, `Nano/Tests/{MainCert, MainWitness, SelfInPath, SelfInQuiet}.lean`, and the regenerated
+`Nano/SelfHost/Cert/*`, `Nano/SelfHost/SrcLink/*`, `Nano/Expr/{CData, LeanC}.lean`, `native_arm/GA_arm.bin`.
+
+## Left
+
+- ARM=1 (JointCloseDM) and prelude_reexport not run here.
+- The narrow cases above; pipe forms in the random syntax fuzzer.
+- Rebase if `keep_round1_final-green` moves (it was still 52b8f82f at the final run). Other lexer/desugar branches
+  will conflict in `Lex2.lean` `s4`, `opTable`, `Dsg.lean` `t10`, the generated files and `SelfInPath` indices.
