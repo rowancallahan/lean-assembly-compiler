@@ -307,8 +307,14 @@ def mutate(rng, src):
         nl = [i for i in ws if "\n" in t[i]]; t[r.choice(nl)] = " "
     elif k < 0.84:   # break a line at a space
         sp = [i for i in ws if "\n" not in t[i]]; t[r.choice(sp)] = "\n" + " " * r.choice([0, 1, 2, 2, 3, 4, 4, 6, 8])
-    elif k < 0.90:   # glue two tokens
-        sp = [i for i in ws if "\n" not in t[i]]; t[r.choice(sp)] = ""
+    elif k < 0.90:   # glue two tokens; half of the time an operator to its neighbours (`a!=b`: Lean reads the identifier `a!`)
+        sp = [i for i in ws if "\n" not in t[i]]
+        ops = [i for i in nw if not t[i][0].isalnum() and t[i] not in "()[],_" and 0 < i < len(t) - 1]
+        if ops and r.random() < 0.5:
+            i = r.choice(ops); side = r.choice([(-1,), (1,), (-1, 1)])
+            for d in side:
+                if t[i + d].isspace() and "\n" not in t[i + d]: t[i + d] = ""
+        else: t[r.choice(sp)] = ""
     elif k < 0.94:   # a space inside a multi-character token
         mc = [i for i in nw if len(t[i]) > 1 and not t[i][0].isalnum()]
         if mc: i = r.choice(mc); j = r.randrange(1, len(t[i])); t[i] = t[i][:j] + " " + t[i][j:]

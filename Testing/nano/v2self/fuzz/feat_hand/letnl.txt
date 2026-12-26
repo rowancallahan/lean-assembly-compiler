@@ -1,0 +1,151 @@
+  let v := a + b
+  v * c
+====
+  let v := a + b
+  let u := v * c
+  u - v
+====
+  let v := a + b
+    v * c
+====
+  let v := a + b
+ v * c
+====
+  let v := a + b
+v * c
+====
+  let v := a
+  + b
+  v
+====
+  let v := a +
+    b
+  v * c
+====
+  let v := a
+    + b
+  v * c
+====
+  let v := h a
+  (v)
+====
+  let v := h
+    a
+  v
+====
+  let v := h a
+  let u := k v
+    b
+  u
+====
+  let v := a; let u := b
+  v + u
+====
+  let v := a
+  let u := b; v + u
+====
+  let v := a let u := b
+  v + u
+====
+  let v :=
+    a + b
+  v
+====
+  let v :=
+  a + b
+  v
+====
+  let v :=
+    let u := a
+    u + 1
+  v * 2
+====
+  let v :=
+    let u := a
+    u + 1
+  ; v * 2
+====
+  if a < b then
+    let v := a
+    v + 1
+  else
+    let u := b
+    u + 2
+====
+  if a < b then let v := a
+                v + 1 else c
+====
+  match a with
+  | 0 =>
+    let v := b
+    v + 1
+  | _ =>
+    let u := c
+    u
+====
+  match a with
+  | 0 => let v := b
+         v + 1
+  | _ => c
+====
+  let v := match a with
+    | 0 => 1
+    | _ => 2
+  v + b
+====
+  let v := if a < b then 1 else 2
+  v + b
+====
+  let v := a
+  -- comment
+  v + 1
+====
+  let v := a
+
+  v + 1
+====
+  let v := a
+  let v := v + 1
+  v
+====
+  let v := a
+  h v
+====
+  let v := k a
+  b
+====
+  let v := k a
+  (b)
+====
+  let v := a - 
+  b
+  v
+====
+  let v := a
+  - b
+====
+  let v := a;
+  - b
+====
+  let v := 5
+  v + a
+====
+  let v := 5 - 6
+  v + a
+====
+  let v := a
+  let u := 3
+  v <<< u
+====
+  let v := a ;
+  v
+====
+  let v := a
+  ; v
+====
+  let v := a
+	v
+====
+  let v := a <|
+    b
+  v
