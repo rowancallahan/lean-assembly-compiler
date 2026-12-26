@@ -10,9 +10,33 @@ open NanoMain ParSpec
 
 theorem ok_294 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 294) :
     Spec294 inp (defMean inp κC ms PC.d294) := by
-  intro a0 a1 a2 a3 a4 a5
-  refine defMean_den (C.g37 a0 a1 a2 a3 a4 a5) PC.b294 ([.b a0, .b a1, .b a2, .b a3, .b a4, .b a5] ++ List.replicate 42 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0
+  refine defMean_den (C.g34 a0) PC.b294 ([.b a0] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b294
+  den_unfold
+  den
+
+theorem ok_295 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 295) :
+    Spec295 inp (defMean inp κC ms PC.d295) := by
+  intro a0 a1 a2
+  refine defMean_den (C.g35 a0 a1 a2) PC.b295 ([.b a0, .b a1, .w a2] ++ List.replicate 12 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b295
+  den_unfold
+  den
+
+theorem ok_296 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 296) :
+    Spec296 inp (defMean inp κC ms PC.d296) := by
+  intro a0 a1 a2
+  refine defMean_den (C.g43 a0 a1 a2) PC.b296 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b296
+  den_unfold
+  den
+
+theorem ok_297 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 297) :
+    Spec297 inp (defMean inp κC ms PC.d297) := by
+  intro a0 a1
+  refine defMean_den (C.g57 a0 a1) PC.b297 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b297
   den_unfold
   den
 
