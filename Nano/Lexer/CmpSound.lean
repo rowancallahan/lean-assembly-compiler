@@ -5,6 +5,51 @@ import Nano.Lexer.DsSound
 namespace DsSpec
 open C
 
+/-! ### the helpers behind C's selectors (`t25 j`, `t31 j`): one def each here -/
+
+def q25 (k : UInt64) : UInt64 := if k == 20 then 1 else if k == 23 then 1 else if 51 < k then if k < 56 then 1 else 0 else 0
+
+def q26 (k : UInt64) : UInt64 :=
+  if k == 5 then 1 else if k == 14 then 1 else if k == 22 then 1
+  else if 9 < k then if k < 13 then 1 else if 23 < k then if k < 32 then 1 else if 38 < k then if k < 48 then 1 else 0 else 0 else 0
+  else 0
+
+def q33 (k : UInt64) : UInt64 := if 52 < k then if k < 56 then 1 else 0 else 0
+
+def q34 (k : UInt64) : UInt64 := if k == 52 then 1 else if k == 54 then 1 else 0
+
+def q36 (k : UInt64) : UInt64 := if k == 23 then 23 else if k == 55 then 23 else 20
+
+def q37 (k : UInt64) : UInt64 := if k == 56 then 1 else if k == 57 then 1 else if k == 7 then 1 else if k == 33 then 1 else 0
+
+def q40 (k : UInt64) : UInt64 := if k == 7 then 1 else if k == 33 then 1 else 0
+
+def e31 (o : Buf) (a b : UInt64) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) a) b) b) b) b) b) b) b
+
+def e35 (o : Buf) : Buf := e31 (bpush o 22) 255 255
+
+def e39 (o : Buf) : Buf := bpush (e31 (bpush o 23) 1 0) 33
+
+def e30 (s : Buf) (d x : UInt64) : Buf := if d + 1 < bsize s then bset s (d + 1) x else bpush s x
+
+theorem s25_0 (k : UInt64) : t25 0 k = q25 k := by simp [t25, q25]
+theorem s25_1 (k : UInt64) : t25 1 k = q26 k := by simp [t25, q26]
+theorem s25_2 (k : UInt64) : t25 2 k = q33 k := by simp [t25, q33]
+theorem s25_3 (k : UInt64) : t25 3 k = q34 k := by simp [t25, q34]
+theorem s25_4 (k : UInt64) : t25 4 k = q36 k := by simp [t25, q36]
+theorem s25_5 (k : UInt64) : t25 5 k = q37 k := by simp [t25, q37]
+theorem s25_6 (k : UInt64) : t25 6 k = q40 k := by simp [t25, q40]
+theorem s31_0 (o : Buf) (a b : UInt64) : t31 0 o a b = e31 o a b := by simp [t31, e31]
+theorem s31_1 (o : Buf) (a b : UInt64) : t31 1 o a b = e35 o := by simp [t31, e35, e31]
+theorem s31_2 (o : Buf) (a b : UInt64) : t31 2 o a b = e39 o := by simp [t31, e39, e31]
+theorem s31_3 (s : Buf) (d x : UInt64) : t31 3 s d x = e30 s d x := by simp [t31, e30]
+theorem m28_0 : ((0 : UInt64) == 0) = true := rfl
+theorem m28_1 : ((1 : UInt64) == 0) = false := by decide
+
+/-- the selector forms of C's code read as the helpers above -/
+macro "sel" : tactic => `(tactic| try simp only [s25_0, s25_1, s25_2, s25_3, s25_4, s25_5, s25_6, s31_0, s31_1, s31_2,
+  s31_3, m28_0, m28_1, ite_true, ite_false, Bool.false_eq_true] at *)
+
 /-! ### one token -/
 
 /-- the token at `i`: its words `A` (`[bget t i]` unless a numeral or a name) and its end `t0 t i` -/
@@ -96,22 +141,22 @@ theorem t24_eq (n g w l o q : UInt64) :
 /-- UInt64 tests on small constants as tests on `toNat` -/
 theorem u_eq (k c : UInt64) : (k = c) ↔ k.toNat = c.toNat := ⟨fun h => by rw [h], fun h => UInt64.toNat_inj.1 h⟩
 
-theorem t25_eq (k : UInt64) : (t25 k == 1) = isCmp k := by
-  unfold t25 isCmp
+theorem t25_eq (k : UInt64) : (q25 k == 1) = isCmp k := by
+  unfold q25 isCmp
   simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, beq_iff_eq, u_eq k, UInt64.reduceToNat]
   repeat' split
   all_goals simp_all [u_eq k, UInt64.reduceToNat]
   all_goals omega
 
-theorem t33_eq (k : UInt64) : (t33 k).toNat = cmpNeg k := by
-  unfold t33 cmpNeg
+theorem t33_eq (k : UInt64) : (q33 k).toNat = cmpNeg k := by
+  unfold q33 cmpNeg
   simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, UInt64.reduceToNat]
   repeat' split
   all_goals simp_all [u_eq k, UInt64.reduceToNat]
   all_goals omega
 
-theorem t34_eq (k : UInt64) : (t34 k).toNat = cmpSw k := by
-  unfold t34 cmpSw
+theorem t34_eq (k : UInt64) : (q34 k).toNat = cmpSw k := by
+  unfold q34 cmpSw
   by_cases a : k = 52 <;> by_cases b : k = 54 <;> simp [a, b]
 
 theorem sub1 {d : UInt64} (h : d ≠ 0) : (d - 1).toNat = d.toNat - 1 := by
@@ -135,6 +180,7 @@ theorem t23_sound : ∀ (m f : Nat) (t : Buf) (i d n g w l o q : UInt64), t.leng
     by_cases hlt : i < bsize t
     · have hl := (lt_bsize ht).1 hlt
       simp only [t23, ite_eq_left hlt]
+      sel
       by_cases c1 : t0 t i = 0
       · simp only [c1, beq_self_eq_true, ite_true, scan, t0_none t i ht hl c1]; exact t24_eq _ _ _ _ _ _
       simp only [bF c1, Bool.false_eq_true, ite_false]
@@ -166,7 +212,7 @@ theorem t23_sound : ∀ (m f : Nat) (t : Buf) (i d n g w l o q : UInt64), t.leng
         have I0 := IH 0 n g w l o q (by simp) (by omega)
         simp only [UInt64.toNat_zero] at I0
         by_cases k5 : k = 5 ∨ k = 14
-        · have c5 : t25 k ≠ 1 ∧ k ≠ 56 ∧ k ≠ 58 ∧ k ≠ 57 ∧ k ≠ 32 := by rcases k5 with rfl | rfl <;> decide
+        · have c5 : q25 k ≠ 1 ∧ k ≠ 56 ∧ k ≠ 58 ∧ k ≠ 57 ∧ k ≠ 32 := by rcases k5 with rfl | rfl <;> decide
           simp only [bF c5.1, bF c5.2.1, bF c5.2.2.1, bF c5.2.2.2.1, bF c5.2.2.2.2, Bool.false_eq_true, ite_false]
           rw [I0]
           have : isCmp k = false := by rw [← t25_eq]; simpa using c5.1
@@ -177,12 +223,12 @@ theorem t23_sound : ∀ (m f : Nat) (t : Buf) (i d n g w l o q : UInt64), t.leng
         have hA1 : A = [k] := hs (fun e => k5 (.inl e)) (fun e => k5 (.inr e))
         subst hA1
         simp only
-        by_cases kc : t25 k = 1
+        by_cases kc : q25 k = 1
         · have kc' : isCmp k = true := by rw [← t25_eq]; simpa using kc
           simp only [bT kc, ite_true, kc']
           rw [IH _ _ _ _ _ _ _ (by simp) (by rw [add1 (by omega)]; omega)]
           simp only [UInt64.toNat_zero, add1 (show n.toNat < 16777216 by omega), ite1, beq_iff_eq]
-          have : (t33 k = 1) ↔ cmpNeg k = 1 := by rw [← t33_eq]; exact ⟨fun h => by rw [h]; rfl, fun h => UInt64.toNat_inj.1 h⟩
+          have : (q33 k = 1) ↔ cmpNeg k = 1 := by rw [← t33_eq]; exact ⟨fun h => by rw [h]; rfl, fun h => UInt64.toNat_inj.1 h⟩
           simp only [this]
         have kc' : isCmp k = false := by rw [← t25_eq]; simpa using kc
         simp only [bF kc, Bool.false_eq_true, ite_false, kc']
@@ -210,6 +256,7 @@ theorem t23_sound : ∀ (m f : Nat) (t : Buf) (i d n g w l o q : UInt64), t.leng
         exact IH _ _ _ _ _ _ _ (by omega) (by omega)
     · have hiE : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
       simp only [t23, ite_eq_right hlt, hiE, List.drop_length, scan, splitTok]
+      sel
       exact t24_eq _ _ _ _ _ _
 
 /-- `t23` from just after a token: `kOf` of the rest -/
@@ -274,11 +321,11 @@ theorem t27_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 
 /-! ### emitting -/
 
 theorem bpush_eq (o : Buf) (x : UInt64) : bpush o x = o ++ [x] := rfl
-theorem t31_eq (o : Buf) (a b : UInt64) : t31 o a b = o ++ [5, a, b, b, b, b, b, b, b] := by simp [t31, bpush]
-theorem t35_eq (o : Buf) : t35 o = o ++ XM := by simp [t35, t31_eq, bpush, XM]
-theorem t39_eq (o : Buf) : t39 o = o ++ EQ1 := by simp [t39, t31_eq, bpush, EQ1]
-theorem one_eq (o : Buf) : t31 o 1 0 = o ++ ONE := by simp [t31_eq, ONE]
-theorem zero_eq (o : Buf) : t31 o 0 0 = o ++ ZERO := by simp [t31_eq, ZERO]
+theorem t31_eq (o : Buf) (a b : UInt64) : e31 o a b = o ++ [5, a, b, b, b, b, b, b, b] := by simp [e31, bpush]
+theorem t35_eq (o : Buf) : e35 o = o ++ XM := by simp [e35, t31_eq, bpush, XM]
+theorem t39_eq (o : Buf) : e39 o = o ++ EQ1 := by simp [e39, t31_eq, bpush, EQ1]
+theorem one_eq (o : Buf) : e31 o 1 0 = o ++ ONE := by simp [t31_eq, ONE]
+theorem zero_eq (o : Buf) : e31 o 0 0 = o ++ ZERO := by simp [t31_eq, ZERO]
 
 theorem t44_eq (c : UInt64) (o : Buf) (h6 : 6 ≤ c.toNat) (h9 : c.toNat ≤ 9) :
     t44 c o = o ++ ([7] ++ (if (c.toNat - 6) % 2 = 1 then XM else []) ++ [33] ++
@@ -294,6 +341,7 @@ theorem t44_eq (c : UInt64) (o : Buf) (h6 : 6 ≤ c.toNat) (h9 : c.toNat ≤ 9) 
       simp only [Bool.true_eq, decide_eq_true_eq]; rw [← this_1, this]; rfl
   have e2 : (7 < c) = (8 ≤ c.toNat) := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
   unfold t44
+  sel
   simp only [e1, e2, decide_eq_true_eq]
   by_cases a : (c.toNat - 6) % 2 = 1 <;> by_cases b : 8 ≤ c.toNat <;> simp [a, b, t35_eq, zero_eq, bpush_eq]
 
@@ -310,8 +358,8 @@ theorem add1L {p : UInt64} (hp : p.toNat < 2 ^ 30) : (p + 1).toNat = p.toNat + 1
 
 /-- push the cell `x` above `d` -/
 theorem rep_t30 {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) (hs : s.length < 2 ^ 30) (x : UInt64) :
-    Rep (t30 s d x) (d + 1) (x.toNat :: cs) ∧ (t30 s d x).length ≤ s.length + 1 ∧
-      ((bget s 0 = 0) → bget (t30 s d x) 0 = 0) := by
+    Rep (e30 s d x) (d + 1) (x.toNat :: cs) ∧ (e30 s d x).length ≤ s.length + 1 ∧
+      ((bget s 0 = 0) → bget (e30 s d x) 0 = 0) := by
   obtain ⟨h1, h2, h3⟩ := h
   have e1 := add1L (p := d) (by omega)
   have key : ∀ s' : Buf, s'.length > d.toNat + 1 → (∀ j, j ≤ d.toNat → s'.getD j 0 = s.getD j 0) →
@@ -324,7 +372,7 @@ theorem rep_t30 {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) (hs : s.
     | succ k =>
       simp only [List.getD_cons_succ]
       rw [h3 k (by omega), show d.toNat + 1 - (k + 1) = d.toNat - k by omega, l2 _ (by omega)]
-  unfold t30
+  unfold e30
   split
   · rename_i hlt
     have hlt' : d.toNat + 1 < s.length := by rw [← e1]; exact (lt_bsizeL hs).1 hlt
@@ -369,14 +417,15 @@ theorem rep_cons {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) : cs = 
 
 /-- the closers of the finished elements (`t28` = `popD`) -/
 theorem t28_sound : ∀ (n : Nat) (s : Buf) (d : UInt64) (o : Buf) (cs : List Nat), Rep s d cs → bget s 0 = 0 →
-    d.toNat < n → (t28 n s d o).2 = o ++ (popD cs).1 ∧ Rep s (t28 n s d o).1 (popD cs).2
+    d.toNat < n → (t28 n 0 s d o).2 = o ++ (popD cs).1 ∧ Rep s (t28 n 0 s d o).1 (popD cs).2
   | 0, _, _, _, _, _, _, h => by omega
   | n + 1, s, d, o, cs, hr, h0, hn => by
     rw [rep_cons hr]
-    simp only [t28]
+    simp only [t28, m28_0, m28_1, ite_true, ite_false, Bool.false_eq_true]
+    sel
     by_cases c10 : bget s d = 10
     · have hd := ne_bot h0 (by rw [c10]; decide)
-      have IH := t28_sound n s (d - 1) (bpush (t31 (bpush o 34) 0 0) 7) cs.tail (rep_dec hr hd) h0 (by rw [sub1 hd]; have := ne0 hd; omega)
+      have IH := t28_sound n s (d - 1) (bpush (e31 (bpush o 34) 0 0) 7) cs.tail (rep_dec hr hd) h0 (by rw [sub1 hd]; have := ne0 hd; omega)
       rw [ite_eq_left (bT c10)]
       simp only [popD, c10, show (10 : UInt64).toNat = 10 from rfl, ite_true]
       refine ⟨?_, IH.2⟩
@@ -398,11 +447,11 @@ theorem t28_sound : ∀ (n : Nat) (s : Buf) (d : UInt64) (o : Buf) (cs : List Na
 
 /-- the closers of the or-chain elements (`t29` = `popO`) -/
 theorem t29_sound : ∀ (n : Nat) (s : Buf) (d : UInt64) (o : Buf) (cs : List Nat), Rep s d cs → bget s 0 = 0 →
-    d.toNat < n → (t29 n s d o).2 = o ++ (popO cs).1 ∧ Rep s (t29 n s d o).1 (popO cs).2
+    d.toNat < n → (t28 n 1 s d o).2 = o ++ (popO cs).1 ∧ Rep s (t28 n 1 s d o).1 (popO cs).2
   | 0, _, _, _, _, _, _, h => by omega
   | n + 1, s, d, o, cs, hr, h0, hn => by
     rw [rep_cons hr]
-    simp only [t29]
+    simp only [t28, m28_0, m28_1, ite_true, ite_false, Bool.false_eq_true]
     by_cases c12 : bget s d = 12
     · have hd := ne_bot h0 (by rw [c12]; decide)
       have IH := t29_sound n s (d - 1) (bpush o 7) cs.tail (rep_dec hr hd) h0 (by rw [sub1 hd]; have := ne0 hd; omega)
@@ -421,6 +470,7 @@ theorem t38_sound (s : Buf) (d k : UInt64) (o : Buf) (cs : List Nat) (hr : Rep s
     (hq : (t38 s d k o).1 ≠ 0) :
     ∃ w cs', lvlEnd [k] cs = some (w, cs') ∧ (t38 s d k o).2 = o ++ w ∧ Rep s ((t38 s d k o).1 - 1) cs' := by
   unfold t38 at hq ⊢
+  sel
   by_cases c13 : bget s d = 13
   · have hd := ne_bot h0 (by rw [c13]; decide)
     obtain ⟨r, hcs, hr'⟩ := rep_two hr hd
@@ -455,10 +505,11 @@ theorem t42_sound (s : Buf) (d k : UInt64) (o : Buf) (cs : List Nat) (hr : Rep s
     (hs : s.length < 2 ^ 26) (hk : k ≠ 57) (hq : (t42 s d k o).1 ≠ 0) :
     ∃ w cs', chainEnd [k] cs = some (w, cs') ∧ (t42 s d k o).2 = o ++ w ∧ Rep s ((t42 s d k o).1 - 1) cs' := by
   have hd : d.toNat < 67108864 := by have := hr.2.1; omega
-  obtain ⟨a1, a2⟩ := t28_sound 67108864 s d (t31 o 1 0) cs hr h0 hd
+  obtain ⟨a1, a2⟩ := t28_sound 67108864 s d (t31 0 o 1 0) cs hr h0 hd
   unfold t42 at hq ⊢
-  generalize hT : t28 67108864 s d (t31 o 1 0) = T at *
+  generalize hT : t28 67108864 0 s d (t31 0 o 1 0) = T at *
   obtain ⟨d1, o1⟩ := T
+  simp only [s31_0] at a1
   simp only at a1 a2 hq ⊢
   have hk' : ¬ ([k] = [57]) := by simpa using hk
   unfold chainEnd
@@ -467,9 +518,10 @@ theorem t42_sound (s : Buf) (d k : UInt64) (o : Buf) (cs : List Nat) (hr : Rep s
   by_cases c12 : bget s d1 = 12
   · rw [ite_eq_left (bT c12)] at hq ⊢
     have hd1 : d1.toNat < 67108864 := by have := a2.2.1; omega
-    obtain ⟨b1, b2⟩ := t29_sound 67108864 s d1 (t31 (bpush (t31 (t39 o1) 1 0) 34) 0 0) _ a2 h0 hd1
-    generalize hT2 : t29 67108864 s d1 (t31 (bpush (t31 (t39 o1) 1 0) 34) 0 0) = T2 at *
+    obtain ⟨b1, b2⟩ := t29_sound 67108864 s d1 (t31 0 (bpush (t31 0 (t31 2 o1 0 0) 1 0) 34) 0 0) _ a2 h0 hd1
+    generalize hT2 : t28 67108864 1 s d1 (t31 0 (bpush (t31 0 (t31 2 o1 0 0) 1 0) 34) 0 0) = T2 at *
     obtain ⟨d2, o2⟩ := T2
+    simp only [s31_0, s31_2] at b1
     simp only at b1 b2 hq ⊢
     obtain ⟨w, cs', l1, l2, l3⟩ := t38_sound s d2 k o2 _ b2 h0 hq
     have h12 : (popD cs).2.head? = some 12 := by rw [hp, c12]; rfl
@@ -502,8 +554,8 @@ theorem m2 (d : UInt64) : d - 1 - 1 = d - 2 := by
 
 theorem rep2 {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) (hs : s.length < 2 ^ 29) (h0 : bget s 0 = 0)
     (x y : UInt64) :
-    Rep (t30 (t30 s d x) (d + 1) y) (d + 2) (y.toNat :: x.toNat :: cs) ∧
-      (t30 (t30 s d x) (d + 1) y).length ≤ s.length + 2 ∧ bget (t30 (t30 s d x) (d + 1) y) 0 = 0 := by
+    Rep (e30 (e30 s d x) (d + 1) y) (d + 2) (y.toNat :: x.toNat :: cs) ∧
+      (e30 (e30 s d x) (d + 1) y).length ≤ s.length + 2 ∧ bget (e30 (e30 s d x) (d + 1) y) 0 = 0 := by
   obtain ⟨a1, a2, a3⟩ := rep_t30 h (by omega) x
   obtain ⟨b1, b2, b3⟩ := rep_t30 a1 (by omega) y
   rw [p2] at b1
@@ -511,9 +563,9 @@ theorem rep2 {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) (hs : s.len
 
 theorem rep3 {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) (hs : s.length < 2 ^ 29) (h0 : bget s 0 = 0)
     (x y z : UInt64) :
-    Rep (t30 (t30 (t30 s d x) (d + 1) y) (d + 2) z) (d + 3) (z.toNat :: y.toNat :: x.toNat :: cs) ∧
-      (t30 (t30 (t30 s d x) (d + 1) y) (d + 2) z).length ≤ s.length + 3 ∧
-      bget (t30 (t30 (t30 s d x) (d + 1) y) (d + 2) z) 0 = 0 := by
+    Rep (e30 (e30 (e30 s d x) (d + 1) y) (d + 2) z) (d + 3) (z.toNat :: y.toNat :: x.toNat :: cs) ∧
+      (e30 (e30 (e30 s d x) (d + 1) y) (d + 2) z).length ≤ s.length + 3 ∧
+      bget (e30 (e30 (e30 s d x) (d + 1) y) (d + 2) z) 0 = 0 := by
   obtain ⟨a1, a2, a3⟩ := rep2 h hs h0 x y
   obtain ⟨b1, b2, b3⟩ := rep_t30 a1 (by omega) z
   rw [p3] at b1
@@ -524,11 +576,11 @@ theorem rep_bset {s : Buf} {d : UInt64} {cs : List Nat} (h : Rep s d cs) (h0 : b
     Rep (bset s d v) d (v.toNat :: cs.tail) ∧ (bset s d v).length = s.length ∧ bget (bset s d v) 0 = 0 :=
   ⟨rep_set h, BufL.length_bset _ _ _, bget_bset0 hd h0⟩
 
-theorem t26_eq {A : List UInt64} {k : UInt64} (hh : A.head? = some k) : (t26 k == 1) = isOpnd A := by
+theorem t26_eq {A : List UInt64} {k : UInt64} (hh : A.head? = some k) : (q26 k == 1) = isOpnd A := by
   match A, hh with
   | k' :: _, hh =>
     simp at hh; subst hh
-    unfold t26 isOpnd
+    unfold q26 isOpnd
     simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, beq_iff_eq, u_eq k', UInt64.reduceToNat]
     repeat' split
     all_goals rw [Bool.eq_iff_iff]
@@ -538,15 +590,15 @@ theorem t26_eq {A : List UInt64} {k : UInt64} (hh : A.head? = some k) : (t26 k =
 
     all_goals omega
 
-theorem t36_eq (k : UInt64) : t36 k = cmpCore k := by
-  unfold t36 cmpCore
+theorem t36_eq (k : UInt64) : q36 k = cmpCore k := by
+  unfold q36 cmpCore
   by_cases a : k = 23 <;> by_cases b : k = 55 <;> simp [a, b]
 
 theorem t37_iff {A : List UInt64} {k : UInt64} (hh : A.head? = some k) (hs : k ≠ 5 → k ≠ 14 → A = [k]) :
-    (t37 k = 1) ↔ (A = [56] ∨ A = [57] ∨ A = [7] ∨ A = [33]) := by
+    (q37 k = 1) ↔ (A = [56] ∨ A = [57] ∨ A = [7] ∨ A = [33]) := by
   rw [single_iff hh hs (by decide) (by decide), single_iff hh hs (by decide) (by decide),
     single_iff hh hs (by decide) (by decide), single_iff hh hs (by decide) (by decide)]
-  unfold t37
+  unfold q37
   by_cases a : k = 56 <;> by_cases b : k = 57 <;> by_cases c : k = 7 <;> by_cases d : k = 33 <;> simp_all
 
 theorem fin {o w out : List UInt64} {X : Option (List UInt64)} (h : X = some out) :
@@ -563,16 +615,16 @@ theorem subc {c : UInt64} (h : c.toNat ≤ 3) : (3 - c).toNat = 3 - c.toNat := b
   · rw [UInt64.le_iff_toNat_le]; exact h
 
 theorem t40_iff {A : List UInt64} {k : UInt64} (hh : A.head? = some k) (hs : k ≠ 5 → k ≠ 14 → A = [k]) :
-    (t40 k = 1) ↔ (A = [7] ∨ A = [33]) := by
+    (q40 k = 1) ↔ (A = [7] ∨ A = [33]) := by
   rw [single_iff hh hs (by decide) (by decide), single_iff hh hs (by decide) (by decide)]
-  unfold t40
+  unfold q40
   by_cases c : k = 7 <;> by_cases d : k = 33 <;> simp_all
 
 theorem cell_eq (c k : UInt64) (h4 : 4 ≤ c.toNat) (h5 : c.toNat ≤ 5) :
-    (6 + 2 * ((c - 4 + t33 k) % 2) + t34 k).toNat = 6 + 2 * ((c.toNat - 4 + cmpNeg k) % 2) + cmpSw k := by
+    (6 + 2 * ((c - 4 + q33 k) % 2) + q34 k).toNat = 6 + 2 * ((c.toNat - 4 + cmpNeg k) % 2) + cmpSw k := by
   rw [← t33_eq, ← t34_eq]
-  have a : (t33 k).toNat ≤ 1 := by unfold t33; split <;> (try split) <;> simp
-  have b : (t34 k).toNat ≤ 1 := by unfold t34; split <;> (try split) <;> simp
+  have a : (q33 k).toNat ≤ 1 := by unfold q33; split <;> (try split) <;> simp
+  have b : (q34 k).toNat ≤ 1 := by unfold q34; split <;> (try split) <;> simp
   have e1 : (c - 4).toNat = c.toNat - 4 := by
     rw [UInt64.toNat_sub_of_le]; · rfl
     · rw [UInt64.le_iff_toNat_le]; exact h4
@@ -602,6 +654,7 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
     by_cases hlt : i < bsize t
     · have hl := (lt_bsize ht).1 hlt
       simp only [t32, ite_eq_left hlt] at hne ⊢
+      sel
       have c1 : t0 t i ≠ 0 := by intro e'; simp only [e', beq_self_eq_true, ite_true] at hne; exact hne rfl
       simp only [bF c1, Bool.false_eq_true, ite_false] at hne ⊢
       obtain ⟨e1, e2, e3, hsg, hh⟩ := tok_at t i ht hl c1
@@ -729,7 +782,7 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
           rw [g2]; exact fin2 g1 (by simp [bpush_eq])
         simp only [bF k6, Bool.false_eq_true, ite_false, show ¬ A = [6] from fun e => k6 ((sA 6 (by decide) (by decide)).1 e)] at hne ⊢
         rw [← t26_eq hh]
-        by_cases op : t26 k = 1
+        by_cases op : q26 k = 1
         · simp only [bT op, ite_true] at hne ⊢
           obtain ⟨b1, b2, b3⟩ := rep_bset hr h0 dn (bget s d + 3)
           rw [List.tail_cons, addc (by omega) (by decide)] at b1
@@ -750,7 +803,7 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
           rw [g2]; exact fin2 g1 (by simp [bpush_eq])
         simp only [bF k6, Bool.false_eq_true, ite_false, show ¬ A = [6] from fun e => k6 ((sA 6 (by decide) (by decide)).1 e)] at hne ⊢
         rw [← t26_eq hh]
-        by_cases op : t26 k = 1
+        by_cases op : q26 k = 1
         · simp only [bT op, ite_true] at hne ⊢
           obtain ⟨b1, b2, b3⟩ := rep_bset hr h0 dn 4
           rw [List.tail_cons] at b1
@@ -764,9 +817,9 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
       · have lt6 : (bget s d < 6) = ((bget s d).toNat ≤ 5) := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
         have lt10 : (bget s d < 10) = True := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
         simp only [lt6, lt10, ite_true] at hne ⊢
-        have r6 : ∀ (o' : Buf) (h : t32 n t E (d + 1) (t30 s d 0) (bpush o' 6) ≠ []),
+        have r6 : ∀ (o' : Buf) (h : t32 n t E (d + 1) (e30 s d 0) (bpush o' 6) ≠ []),
             ∃ out, (cgo f (t.drop E.toNat) (0 :: (bget s d).toNat :: rest)).map ([6] ++ ·) = some out ∧
-              t32 n t E (d + 1) (t30 s d 0) (bpush o' 6) = o' ++ out := by
+              t32 n t E (d + 1) (e30 s d 0) (bpush o' 6) = o' ++ out := by
           intro o' h
           obtain ⟨r1, r2, r3⟩ := rep_t30 hr (by omega) 0
           obtain ⟨out, g1, g2⟩ := IH E (d + 1) _ _ _ e2 r1 (r3 h0) (by omega) (hfE _) h
@@ -785,7 +838,7 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
             exact r6 o hne
           simp only [bF k6, Bool.false_eq_true, ite_false, show ¬ A = [6] from fun e => k6 ((sA 6 (by decide) (by decide)).1 e)] at hne ⊢
           rw [← t26_eq hh]
-          by_cases op : t26 k = 1
+          by_cases op : q26 k = 1
           · simp only [bT op, ite_true] at hne ⊢
             exact rcp hne
           simp only [bF op, Bool.false_eq_true, ite_false] at hne ⊢
@@ -795,17 +848,17 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
           subst hA1
           simp only
           rw [← t25_eq]
-          by_cases kc : t25 k = 1
+          by_cases kc : q25 k = 1
           · simp only [bT kc, ite_true] at hne ⊢
-            obtain ⟨b1, b2, b3⟩ := rep_bset hr h0 dn (6 + 2 * ((bget s d - 4 + t33 k) % 2) + t34 k)
+            obtain ⟨b1, b2, b3⟩ := rep_bset hr h0 dn (6 + 2 * ((bget s d - 4 + q33 k) % 2) + q34 k)
             rw [List.tail_cons, cell_eq _ _ (by omega) c5] at b1
             obtain ⟨out, g1, g2⟩ := IH E d _ _ _ e2 b1 b3 (by omega) (hfE _) hne
             rw [g2]
             refine fin2 g1 ?_
             rw [← t34_eq, t36_eq]
-            by_cases sw : t34 k = 1
+            by_cases sw : q34 k = 1
             · rw [sw]; simp [bpush_eq, t35_eq]
-            · have : (t34 k).toNat ≠ 1 := fun e => sw (UInt64.toNat_inj.1 e)
+            · have : (q34 k).toNat ≠ 1 := fun e => sw (UInt64.toNat_inj.1 e)
               simp [bpush_eq, sw, this]
           · simp only [bF kc, Bool.false_eq_true, ite_false] at hne; simp [bnew] at hne
         have c69 : 6 ≤ (bget s d).toNat ∧ (bget s d).toNat ≤ 9 := by omega
@@ -816,11 +869,11 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
           exact r6 o hne
         simp only [bF k6, Bool.false_eq_true, ite_false, show ¬ A = [6] from fun e => k6 ((sA 6 (by decide) (by decide)).1 e)] at hne ⊢
         rw [← t26_eq hh]
-        by_cases op : t26 k = 1
+        by_cases op : q26 k = 1
         · simp only [bT op, ite_true] at hne ⊢
           exact rcp hne
         simp only [bF op, Bool.false_eq_true, ite_false] at hne ⊢
-        by_cases tm : t37 k = 1
+        by_cases tm : q37 k = 1
         · simp only [bT tm, ite_true, (t37_iff hh hsg).1 tm] at hne ⊢
           obtain ⟨r, hrs, hr2⟩ := rep_two hr dn
           simp only [List.cons.injEq, true_and] at hrs
@@ -889,8 +942,8 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
         · rw [ite_eq_left (bT k57)] at hne ⊢
           have hA : A = [57] := (sA 57 (by decide) (by decide)).2 k57
           simp only [hA, true_or, ite_true]
-          obtain ⟨a1, a2⟩ := t28_sound 67108864 s d (t31 o 1 0) _ hr h0 (by have := hr.2.1; omega)
-          generalize hT : t28 67108864 s d (t31 o 1 0) = T at *
+          obtain ⟨a1, a2⟩ := t28_sound 67108864 s d (e31 o 1 0) _ hr h0 (by have := hr.2.1; omega)
+          generalize hT : t28 67108864 0 s d (e31 o 1 0) = T at *
           obtain ⟨d1, o1⟩ := T
           simp only at a1 a2 hne ⊢
           by_cases c12' : bget s d1 = 12
@@ -905,7 +958,7 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
         rw [ite_eq_right (show ¬ (k == 57) = true by simpa using k57)] at hne ⊢
         have nA57 : ¬ A = [57] := fun e => k57 ((sA 57 (by decide) (by decide)).1 e)
         simp only [nA57, false_or]
-        by_cases tm : t40 k = 1
+        by_cases tm : q40 k = 1
         · rw [ite_eq_left (bT tm)] at hne ⊢
           rw [ite_eq_left ((t40_iff hh hsg).1 tm)]
           have hA : A = [k] := hsg (by intro e; subst e; exact absurd tm (by decide)) (by intro e; subst e; exact absurd tm (by decide))
@@ -921,12 +974,13 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
           rw [hA, l1, Option.bind_some]
           obtain ⟨out, g1, g2⟩ := IH E (q - 1) s _ _ e2 l3 h0 (by omega) (hfE _) hne
           rw [g2]; exact fin2 g1 (by rw [l2]; simp)
-        · rw [ite_eq_right (show ¬ (t40 k == 1) = true by simpa using tm)] at hne; simp [bnew] at hne
+        · rw [ite_eq_right (show ¬ (q40 k == 1) = true by simpa using tm)] at hne; simp [bnew] at hne
       · have lt12 : (bget s d < 12) = False := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
         simp only [lt12, ite_false] at hne; simp [bnew] at hne
     · -- the end of the text
       have hiE : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
       simp only [t32, ite_eq_right hlt] at hne ⊢
+      sel
       rw [hiE, List.drop_length]
       by_cases d0 : d = 0
       · subst d0
