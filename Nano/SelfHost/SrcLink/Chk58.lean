@@ -23,6 +23,11 @@ theorem nl402 : x402.getLast? = some 10 := by decide +kernel
 theorem chk402 : chkDef (pDef F D402 T402) di402 d402 T403 = true := by decide +kernel
 theorem lex403 : lexAll (x403.length + 1) x403 = some w403 := by decide +kernel
 theorem tok403 : tokens w403 = some S403 := by decide +kernel
+theorem nl403 : x403.getLast? = some 10 := by decide +kernel
 theorem chk403 : chkDef (pDef F D403 T403) di403 d403 T404 = true := by decide +kernel
+theorem lex404 : lexAll (x404.length + 1) x404 = some w404 := by decide +kernel
+theorem tok404 : tokens w404 = some S404 := by decide +kernel
+theorem nl404 : x404.getLast? = some 10 := by decide +kernel
+theorem chk404 : chkDef (pDef F D404 T404) di404 d404 T405 = true := by decide +kernel
 
 end SrcGen

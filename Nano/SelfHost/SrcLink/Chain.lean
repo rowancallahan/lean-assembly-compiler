@@ -58,16 +58,33 @@ import Nano.SelfHost.SrcLink.Data55
 import Nano.SelfHost.SrcLink.Data56
 import Nano.SelfHost.SrcLink.Data57
 import Nano.SelfHost.SrcLink.Data58
+import Nano.SelfHost.SrcLink.Data59
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 485624
-def T404 : List Tok := []
-def X403 : List UInt8 := x403
-def W403 : List UInt64 := w403
-def Ls404 : List DefA := []
+def F : Nat := 488792
+def T408 : List Tok := []
+def X407 : List UInt8 := x407
+def W407 : List UInt64 := w407
+def Ls408 : List DefA := []
+def T407 : List Tok := S407 ++ T408
+def Ls407 : List DefA := d407 :: Ls408
+def T406 : List Tok := S406 ++ T407
+def Ls406 : List DefA := d406 :: Ls407
+def X406 : List UInt8 := x406 ++ X407
+def W406 : List UInt64 := w406 ++ W407
+def T405 : List Tok := S405 ++ T406
+def Ls405 : List DefA := d405 :: Ls406
+def X405 : List UInt8 := x405 ++ X406
+def W405 : List UInt64 := w405 ++ W406
+def T404 : List Tok := S404 ++ T405
+def Ls404 : List DefA := d404 :: Ls405
+def X404 : List UInt8 := x404 ++ X405
+def W404 : List UInt64 := w404 ++ W405
 def T403 : List Tok := S403 ++ T404
 def Ls403 : List DefA := d403 :: Ls404
+def X403 : List UInt8 := x403 ++ X404
+def W403 : List UInt64 := w403 ++ W404
 def T402 : List Tok := S402 ++ T403
 def Ls402 : List DefA := d402 :: Ls403
 def X402 : List UInt8 := x402 ++ X403
@@ -2085,5 +2102,9 @@ def D401 : List DefI := D400 ++ [di400]
 def D402 : List DefI := D401 ++ [di401]
 def D403 : List DefI := D402 ++ [di402]
 def D404 : List DefI := D403 ++ [di403]
+def D405 : List DefI := D404 ++ [di404]
+def D406 : List DefI := D405 ++ [di405]
+def D407 : List DefI := D406 ++ [di406]
+def D408 : List DefI := D407 ++ [di407]
 
 end SrcGen

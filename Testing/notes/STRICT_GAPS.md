@@ -18,9 +18,21 @@ Lean runs the default instances on ALL pending numerals, so `v0 : Nat`, and the 
 Rules (Nano/Parser/NumSpec.lean, header paragraph "DEFAULT EVENTS"):
 
 - (a) `reach` is true for a `letE` (a desugared `match` / tuple let reaches the numeral group).
-- (b) new conjunct of `numOkD`: a def that has a let-bound numeral (a group with a slot) has no default event.
-  `evt` walks the body's tail position (`tl`); an event is a shift or a `let` anywhere off positions where Lean has an
-  expected type.
+- (b) new conjunct of `numOkD`: a def that has a let-bound numeral (a group with a slot) has no default event that
+  can reach a waiting let. Scoped (second version, after the first one, "any shift or off-tail let", rejected two
+  gate programs of wave1: varshift's `let k := 65; a <<< k` and letnl's `let y := match a with | 1 => 2 | _ => 3`).
+  `evt` walks the body's tail position (`tl`) and keeps `d`, the lets in scope whose value has no type at once
+  (`typedV`); a let on the walk starts to wait at the end of its value, a let off it at its own node (earlier than
+  needed: the scan `sc` is one tail-recursive pass in pre-order = elaboration order; C's source may not call itself
+  off the tail). Off the tail walk a `hit` is:
+  - a let while a let waits (it may be a `match`; `let k := 3; let y := h (match a with | 1 => 5 | p => p); y + k`
+    is rejected by Lean: as an argument a `match` is elaborated with defaulting);
+  - a tuple let or a match-like let whose own value has no type at once (`let t := (let (p, q) := (1, 2); p); c + t`
+    is rejected by Lean), whatever waits;
+  - a shift, while a let waits, whose amount has no type at once and is not the one waiting let itself. A typed
+    amount needs no default instance (`let k := 3; let w := a <<< b; w + k` is accepted by Lean); `a <<< k` with
+    only `k` waiting types `k`; with a second waiting let Lean rejects (`let v := 1; let k := 65; (a <<< k) + v`).
+  A tuple makes its fields wait (`let (p, q) := (1, a >>> 3)`: rejected by Lean).
 - (c) `mixIte`: literal then-branch and a default event anywhere in the else-branch (was: only on its spine).
 - (d) literal `match` on a discriminant with no type yet (`match 31 with | 5 => a | p => p`,
   `let v := 3; match v with | 2 => a | _ => v`, `match (if a < b then 1 else 2) with | 1 => a | p => p`: Lean makes
@@ -34,17 +46,18 @@ Rules (Nano/Parser/NumSpec.lean, header paragraph "DEFAULT EVENTS"):
   `if 2 == v`), a literal `match` on a let-bound typed variable (`let c := a; match c with | 3 => …`) or on an
   operator tree whose left operand is not a parameter / prim / call, in a def that has a let-bound numeral.
 
-Conservative on purpose: (b) rejects the whole def, not only the lets pending at the event (tracking which
-metavariables are still open at each event means modelling Lean's postponement order; not attempted). Not probed:
-a `let` inside the RIGHT operand of a shift.
+Still conservative: `typedV` is a shape test (a let of a typed local, `let c := a`, counts as waiting; so does any
+let whose value is an operator on a local), every tuple counts as waiting fields, a waiting let never stops
+waiting, and any off-tail let is a hit while a let waits although Lean accepts most hand-written ones and matches
+in let values or operands. 130 probes (x, y, z, q) were run against Lean for this version.
 
-Implementation `u70/u80/u86/u87/u90–u94` (Nano/Parser/NumC.lean); proofs Nano/Parser/NumPEv.lean (new), NumPLw,
+Implementation `u70/u80/u86/u87/u90–u94`, `u98–u101` (Nano/Parser/NumC.lean); proofs Nano/Parser/NumPEv.lean (new), NumPLw,
 NumPDef, NumSound (`numOk` soundness statement unchanged).
 
 Compiler source the rule rejected, rewritten the way Lean forces (a literal let gets an explicit UInt64 operand):
 `s9` (Lex2), `o13 o32 o33 o38` (Own), `e48 e65` (Expr/Emit), `w32` (Expr/Dec); for (d) `s22` (Lex2: `if v == 0` is
-now `if 0 == v`). Lean accepted the old text of these (the lets were fixed before any event); they are casualties
-of the conservative rules (b) and (d).
+now `if 0 == v`). Lean accepted the old text of these (the lets were fixed before any event); they were casualties
+of the first version of (b) and of (d), and were not changed back.
 
 ## 1b. Untyped `[]` in a let (NumSpec `nilOk`)
 
@@ -98,7 +111,7 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 |---|---|---|
 | wave1 ecd10d0 (no name check) | 506 | 720,576 |
 | first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
-| now (21-bit hashes, 3 per constant) | 522 | 787,612 (**+67,036** over wave1, all rules included) |
+| now (21-bit hashes, 3 per constant) | 526 | 792,024 (**+71,448** over wave1, all rules included) |
 
 ## Lean-valid programs now rejected, most likely to be written first
 
@@ -123,10 +136,13 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
    or a later use. To get it back: for the first form, require only that not EVERY result leaf is `[]` (a second
    walk; tuples need the per-field version); for the others, track whether a later use of the slot fixes the type
    (an alias does not): a use analysis, not attempted.
-5. A def with a let-bound numeral and any shift or off-tail let, where Lean had already fixed the numeral or it
-   stays Nat harmlessly: rule (b), e.g. `(let f51 := 147; (let j := i; 36))`; 9 of 143 feat_fuzz programs, 6 of 150
-   qfuzz programs. To get it back: require "no default event" only when some let-bound numeral group has UInt64
-   evidence (the event check needs the class marks `u50` computes; NumSpec + NumC + NumSound).
+5. In a def with a let-bound numeral: a let in an operand, argument or let value while a let waits
+   (`let k := 3; (let t := b; t) + k`, `let k := 3; let y := (match a with | 1 => 5 | p => p); y + k`); a literal
+   shift amount after a let of a typed local (`let c := a; let w := c >>> 3; …`); two numeral lets and a shift by
+   one of them after the other was typed (`let k := 3; let w := a <<< k; let j := 4; (w >>> j) + j + k`): rule (b),
+   probes x, y, z, q. None in the 143 feat_fuzz programs wave1 accepts (the first version lost 9).
+   To get more back: decide "waits" from the numeral groups instead of `typedV`, and stop a let's waiting at its
+   first typed use (NumSpec + NumC + proof).
 6. `let x : UInt64 := 1` next to a shift or an off-tail let (w03–w05; needs the ascription branch): see feascribe.
 7. Def names: `instFoo` (any `inst` + capital), a root name inside `namespace N`, names Lean has only as a
    namespace (`Lean`, `Function`), and 0.06% of other names (hash collision). To get the first three back: an exact
@@ -140,33 +156,30 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | | before (wave1 B2) | after |
 |---|---|---|
 | probe_count.sh (507 probes, Testing/nano/probeset) | nano 365, violations 0 | nano 365, violations 0; lost 0 |
-| strictgaps/run.sh (245 probes, Testing/nano/v2self/strictgaps) | VIOLATION 70 | nano 81, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that it accepted before | | 64 (47 numeral, 10 nil lets, 7 names) |
-| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1588, Lean only 1803, violations 0 |
-| feat_fuzz.py seed 20261226, 40 per feature (base, match, shift, asc, mix) + 40 mutants | accepts 90 + 53, violations 0 | accepts 85 + 49, violations 0 |
+| strictgaps/run.sh (375 probes, Testing/nano/v2self/strictgaps) | VIOLATION 78 | nano SG_ACC, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that it accepted before | | SG_LOST (of the first 245 probes: SG_LO; 10 nil lets, 7 names, the rest numerals) |
+| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1747, Lean only 1644, violations 0 (first version of (b): 1588 / 1803) |
+| feat_fuzz.py seed 20261226, 40 per feature (base, match, shift, asc, mix) + 40 mutants | accepts 90 + 53, violations 0 | accepts 90 + 53, violations 0 (first version of (b): 85 + 49) |
 | compiler defs rewritten | | 9 (list above) |
 | qfuzz.py programs (seed 20261203, 150) rejected that green accepted (first version, before rule (d)) | | 6, all Lean-valid |
 
-The 64 are boundary probes written for this task (a–f, r, u, v, w: numerals; n: nil lets; g: names; r01–r14 are the repros sent by
-the coordinating session, t13 included as r14). No program of the 507-probe set, the examples or the self sources
-other than the 9 defs is lost. On generated programs the cost is visible: 9 of the 143 programs wave1 accepts in
-the feat_fuzz run (6%) are now rejected, all Lean-valid (2 base, 3 shift, 4 mutants).
+These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;
+r01–r14 are the repros sent by the coordinating session, t13 included as r14). No program of the 507-probe set, the
+examples, the feat_fuzz run or the self sources other than the 9 defs is lost.
 
-The cost is rule (b): e.g. `(let f51 := 147; (let j := i; 36))`: an unused numeral let (Nat in Lean, harmless) next
-to an off-tail let. A possible refinement, not done (spec + proofs + full regeneration): require "no default event"
-only when some let-bound numeral group has UInt64 evidence; a group that stays Nat is defaulted to Nat by Lean
-whenever the event happens. For (d): decide `typedV` from the numeral groups (the let's slot is in no group) instead
-of from the value's shape.
+The first version of rule (b) (any shift or off-tail let in a def with a let-bound numeral) lost 9 of those 143
+(6%) and 6 of 150 qfuzz programs; the scoped version loses none of the 143. For (d): `typedV` could be decided from
+the numeral groups (the let's slot is in no group) instead of from the value's shape.
 
 Other test data changed: Testing/denotes_real/CloseE2E.lean fragment "clash" used `def id` (Lean rejects that text
 at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv2arm) regenerated, SHA256SUMS.
 
 ## Costs
 
-- B2.bin 623,212 (wave1) → 690,248 bytes (+11%), GA_arm.bin 627,948 → 669,236, self_X 720,576 → 787,612.
-  C has 404 defs (wave1: 388; new: `j1 j2 j3 j4 j5 j9 j10 t30`, `u90`–`u97`).
+- B2.bin 623,212 (wave1) → 694,660 bytes (+11%), GA_arm.bin 627,948 → 673,280, self_X 720,576 → 792,024.
+  C has 408 defs (wave1: 388; new: `j1 j2 j3 j4 j5 j9 j10 t30`, `u90`–`u101`).
 - Nano.Expr.LeanC elaborates in 49 s (wave1's file: 44 s, same machine, `lake env lean`), measured before the nil
-  rule; the one-def 64-bit table had made it 1311 s.
+  rule and the scoped event rule; the one-def 64-bit table had made it 1311 s.
 - Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 77 Defs files (was 74).
 - Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def `j9`
   is a 13,000-byte text, a 39,000-character list literal in SrcLink/Data9).

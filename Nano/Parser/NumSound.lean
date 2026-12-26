@@ -101,12 +101,11 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     have hcl := drop_len hx1 (by simp [DefA.ser])
     have hlt : u i < bsize x := by rw [bsize_u, u_lt' (by omega) (by omega)]; simp [DefA.ser] at hcl; omega
     rw [u61, ite_eq_left hlt] at h
-    obtain ⟨-, -, hns, -, -, hnbd⟩ := hdb df (by simp)
+    obtain ⟨-, hnpw, hns, -, -, hnbd⟩ := hdb df (by simp)
     have hx3 : bget x (u i + 3) = u df.nslots := by
       rw [u3, u_add, rd hx1 (k := 3) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
     have hx2' : bget x (u i + 2) = u df.npw := by
       rw [show (2 : UInt64) = u 2 from rfl, u_add, rd hx1 (k := 2) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
-    have hpn : (u df.npw).toNat ≤ df.npw := by simp [u]; exact Nat.mod_le _ _
     have hx6 : x.drop (i + 6) = df.body.ser ++ ([21] ++ q.flatMap DefA.ser) := by
       have h0 : x.drop i = [20, u df.id, u df.npw, u df.nslots, u df.kind, u df.nres] ++
           (df.body.ser ++ ([21] ++ q.flatMap DefA.ser)) := by rw [hx1]; simp [DefA.ser, toU]
@@ -171,7 +170,7 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
             rw [hv G (hXp.mem_iff.2 hG)]; rfl
           · rw [ite_eq_right h90] at hk'
             by_cases h92 : (u92 x (u (i + 6)) (u df.npw) == 0) = true
-            · have := u92_ok (np := df.npw) hpn hxl hx6 hnbd hbody (by omega) (by simpa using h92)
+            · have := u92_ok (np := df.npw) hnpw hxl hx6 hnbd hbody (by omega) (by simpa using h92)
               rw [this]; simp
             · rw [ite_eq_right h92] at hk'; exact absurd hk' (by decide)
         have ih := u61_ok hK n q _ b1 t1 g1 s1 f2 h2 y5 (A ++ X) hx2 (fun d hd => hdb d (by simp [hd])) (by omega) hB1 hg1 h

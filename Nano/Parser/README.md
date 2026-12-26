@@ -48,7 +48,7 @@ bounds / typing / operand-count facts about `p`.
 ## Files
 * `Par1.lean` — the parser `y16` (code, part of C's source). `NumC.lean` — the numeral typing stage `u10` (code).
 * `ParSpec.lean` — reference grammar `refParse`, `serialize`, resolved program `List DefA`.
-* `NumSpec.lean` — the numeral typing check `numOkP` (trusted). `NumSound.lean`, `NumP*.lean` — `u10` is sound for it. `NumPEv.lean`: the default-event conjunct (`evt`, code `u90`–`u94`). `NumPNil.lean`: the nil-let conjunct (`nilOk`, code `u95`–`u97`).
+* `NumSpec.lean` — the numeral typing check `numOkP` (trusted). `NumSound.lean`, `NumP*.lean` — `u10` is sound for it. `NumPEv.lean`: the default-event conjunct (`evt`, code `u90`–`u94`, `u98`–`u101`). `NumPNil.lean`: the nil-let conjunct (`nilOk`, code `u95`–`u97`).
 * `ParInduct.lean` — the induction principle over the grammar's 8 mutual functions (`p_induct`, `p_fuel`, `p_fuel_le`).
 * `ParSpecLen.lean`, `ParSpecTail.lean` — small spec-side facts (`len'` has type Nat; the tail flag only admits self-calls).
 * `ParSerLen.lean` — `ser_len`: serialization is linear in the tokens.

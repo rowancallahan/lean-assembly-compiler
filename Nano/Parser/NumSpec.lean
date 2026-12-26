@@ -27,14 +27,20 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   desugaring a `match` is a let).  A numeral that is still open then becomes a Nat for good.  So (a) `reach` also holds
   for a let: no literal operand left of an operand holding a shift or a let, and no literal then-branch before an
   else-branch holding one where no type is expected (`mixIte`); and (b) a def with a let-bound numeral (a
-  group with a slot) has no event (`evt`): no shift, and no let other than on the tail walk (the body; a let's body; an
-  else-branch; the two arms of a loop), where Lean has nothing left to elaborate after it.  A `match` with a literal
+  group with a slot) has no event that can reach a waiting let (`evt`).  Scoped, in elaboration order: a let WAITS
+  (on the tail walk from the end of its value on, elsewhere from its own node on) if the value has no type at once (`typedV`: a prim, a call, a parameter, or an
+  operator on one of these as left operand); `d` holds the waiting lets (none, one one-word let, more).  Off the tail
+  walk (the body; a let's body; an else-branch; the two arms of a loop: there Lean has nothing left to elaborate
+  after it) a `hit` is: a let while a let waits (it may be a `match`; as an argument Lean elaborates a `match` with
+  defaulting); a tuple let or match-like let whose own value has no type at once; a shift, while a let waits, whose
+  amount has no type at once (a typed amount needs no default instance) and is not the one waiting let itself
+  (`let k := 65; a <<< k`: the shift types `k`).  A `match` with a literal
   pattern whose discriminant has no type yet makes the discriminant a Nat at once (`match 31 with | 5 => a | p => p`,
   `let v := 3; match v with | 2 => a | _ => v`: Lean rejects); after desugaring that is a let whose body starts with
   `if slot == literal` (`mLike`), so (b) also counts such a let on the tail walk as an event unless its value is typed
-  at once (`typedV`: a prim, a call, a parameter, or an operator on one of these as left operand).  Comparisons shield what is
+  at once.  Comparisons shield what is
   outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
-  Order-free, hence conservative: Lean accepts a def whose numeral is given its type before the event. -/
+  Conservative: `typedV` is a shape test, so a let of a typed local (`let c := a; …`) counts as waiting. -/
 import Nano.Parser.ParSpec
 namespace NumSpec
 open ParSpec
@@ -112,17 +118,53 @@ def typedV (np : Nat) : Nd → Bool
   | .bin _ a _ => typedL np a
   | e => typedL np e
 
-/-- the tail walk from `e` meets a default event: a shift or a let below a let's value or a then-branch, or below the
-expression the walk ends in (a let on the walk itself is none: Lean has nothing left to elaborate after its body) -/
-def tl (np : Nat) : Nat → Nd → Bool
-  | f + 1, .letE s _ v b => reach f v || (mLike s b && !typedV np v) || tl np f b
-  | f + 1, .ite _ _ _ t e => reach f t || tl np f e
-  | f, e => reach f e
+/-- the lets in scope whose value may still wait for a type: `0` none, `s + 2` only the one-word let of slot `s`,
+`1` more than one (or a tuple) -/
+def act (d s w : Nat) : Nat := if d == 0 && w == 1 then s + 2 else 1
+
+/-- a default event at node `e` (off the tail walk) that can reach a numeral.  A let: when a let waits (`d`; the let
+may be a desugared `match`, and as an argument Lean elaborates a `match` with defaulting:
+`let k := 3; let y := h (match a with | 1 => 5 | p => p); y + k` is rejected), or when it is a tuple let or
+match-like (`mLike`) and its own value has no type at once (`let t := (let (p, q) := (1, 2); p); c + t`: rejected).
+A shift, when a let waits: if its amount has no type at once, other than the one waiting let itself
+(`let k := 65; a <<< k`: the shift types `k`) -/
+def hit (np d : Nat) : Nd → Bool
+  | .letE s w v b => d != 0 || ((w != 1 || mLike s b) && !typedV np v)
+  | .bin op _ b => isShift op && d != 0 && !typedV np b && !(match b with | .loc s _ => d == s + 2 | _ => false)
+  | _ => false
+
+/-- the nodes `es` in pre-order (Lean's elaboration order) hold a `hit`; `d` is carried along.  A let passed here
+whose value is not `typedV` waits from its own node on (`act`; earlier than Lean needs, so its value is searched with
+it waiting); a tuple makes every earlier field wait (`1`) -/
+def sc (np : Nat) : Nat → Nat → List Nd → Bool
+  | _, _, [] => false
+  | 0, _, _ => true
+  | f + 1, d, e :: r =>
+    hit np d e ||
+    match e with
+    | .letE s w v b => sc np f (if typedV np v then d else act d s w) (v :: b :: r)
+    | .pair cs => sc np f 1 (cs ++ r)
+    | .bin _ a b => sc np f d (a :: b :: r)
+    | .ite _ a b t e => sc np f d (a :: b :: t :: e :: r)
+    | .call _ as => sc np f d (as ++ r)
+    | .prim _ as => sc np f d (as ++ r)
+    | .loop z s => sc np f d (z :: s :: r)
+    | .cont e => sc np f d (e :: r)
+    | _ => sc np f d r
+
+/-- the tail walk from `e` meets a default event that can reach a waiting let (`d`: those in scope): a `hit` below a
+let's value or a then-branch, or below the expression the walk ends in (a let on the walk itself is none: Lean has
+nothing left to elaborate after its body; it waits from the end of its value on), or a match-like let (`mLike`) -/
+def tl (np : Nat) : Nat → Nat → Nd → Bool
+  | f + 1, d, .letE s w v b => sc np f d [v] || (mLike s b && !typedV np v) ||
+      tl np f (if typedV np v then d else act d s w) b
+  | f + 1, d, .ite _ _ _ t e => sc np f d [t] || tl np f d e
+  | f, d, e => sc np f d [e]
 
 /-- a def body has a default event: the tail walk of the body, or of each arm of a loop -/
 def evt (np f : Nat) : Nd → Bool
-  | .loop z s => tl np f z || tl np f s
-  | e => tl np f e
+  | .loop z s => tl np f 0 z || tl np f 0 s
+  | e => tl np f 0 e
 
 /-- the order and spine rules for the operands `ls` of one operator tree or comparison -/
 def shapeOk (f : Nat) (ws : List Nat) (env : List Bool) (ls : List Nd) : Bool :=

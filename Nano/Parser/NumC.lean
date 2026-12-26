@@ -13,7 +13,7 @@ def passes, else the EMPTY Buf.  Per def (`u48`):
   7 SEQ k; values: the per-word flags as consecutive words of `v`, top `vt`), on the same binding chain;
   `spineLet` is `u14`, `leaves` is `u13`, `shapeOk` is `u33` (all with explicit position stacks); `u12` skips nodes.
 * the classes: `u56` runs the rounds of `marked` (a slot's word = the round that marked it), `u58` checks the groups.
-* the default events: `u90` (no group has a slot) or `u92` (`evt`: the tail walk `u91`, `reach` is `u87`). -/
+* the default events: `u90` (no group has a slot) or `u92` (`evt`: the tail walk `u91`, the scoped scan `u98`). -/
 import Nano.Codegen.Gen
 set_option linter.unusedVariables false
 namespace C
@@ -842,26 +842,64 @@ def u93 (x : Buf) (i e p : UInt64) : UInt64 :=
       (if u94 x (i + 3) p == 1 then 0 else if bget x (i + 3) == 3 then (if u94 x (i + 5) p == 1 then 0 else 1) else 1)
      else 0) else 0) else 0) else 0) else 0
 
--- the tail walk from i (`tl`): 0 if it meets no shift and no let off the walk (else 1; 2 error)
-def u91 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, x, i, p => 2
-  | n + 1, x, i, p =>
+-- the node at q is typed at once (`typedV`): `u94`, or an operator whose left operand is (1)
+def u99 (x : Buf) (q p : UInt64) : UInt64 :=
+  if bget x q == 3 then u94 x (q + 2) p else u94 x q p
+
+-- the waiting lets after the let at i (`act`, unless its value is `typedV`)
+def u100 (x : Buf) (i p d : UInt64) : UInt64 :=
+  if u99 x (i + 3) p == 1 then d else if d == 0 then (if bget x (i + 2) == 1 then bget x (i + 1) + 2 else 1) else 1
+
+-- the node at i is a `hit` for the waiting lets d (1; 0 no, 2 error): a let while a let waits, or a tuple or
+-- match-like let whose value is not typed at once; a shift whose amount is not typed at once and is not the one
+-- waiting let
+def u101 (x : Buf) (i p d : UInt64) : UInt64 :=
+  if bget x i == 5 then
+    (if d == 0 then
+      (let e := u15 x (i + 3);
+       if e == 0 then 2
+       else if bget x (i + 2) == 1 then u93 x i e p else if u99 x (i + 3) p == 1 then 0 else 1)
+     else 1)
+  else if u34 x i == 1 then
+    (if d == 0 then 0
+     else
+       (let q := u15 x (i + 2);
+        if q == 0 then 2
+        else if u99 x q p == 1 then 0
+        else if bget x q == 2 then (if bget x (q + 1) + 2 == d then 0 else 1)
+        else 1))
+  else 0
+
+-- the scoped event scan (`sc`): k pending nodes from i, d the waiting lets (0 none, s + 2 one, 1 more): 0 no hit
+def u98 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, p, i, k, d => 2
+  | n + 1, x, p, i, k, d =>
+    if k == 0 then 0
+    else if u101 x i p d == 0 then
+      (let (i1, k1) := u77 x i k;
+       u98 n x p i1 k1 (if bget x i == 6 then 1 else if bget x i == 5 then u100 x i p d else d))
+    else 1
+
+-- the tail walk from i (`tl`; d: the waiting lets): 0 if it meets no event (else 1; 2 error)
+def u91 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, p, d => 2
+  | n + 1, x, i, p, d =>
     if bget x i == 5 then
-      (if u87 x (i + 3) == 0 then
-        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e p == 1 then 1 else u91 n x e p)
+      (if u98 16777216 x p (i + 3) 1 d == 0 then
+        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e p == 1 then 1 else u91 n x e p (u100 x i p d))
        else 1)
     else if bget x i == 4 then
       (let q := u15 x (u15 x (i + 2));
        if q == 0 then 2
-       else if u87 x q == 0 then (let e := u15 x q; if e == 0 then 2 else u91 n x e p)
+       else if u98 16777216 x p q 1 d == 0 then (let e := u15 x q; if e == 0 then 2 else u91 n x e p d)
        else 1)
-    else u87 x i
+    else u98 16777216 x p i 1 d
 
 -- the def body at i has a default event (`evt`; p: the parameter slots): 0 none (else 1; 2 error)
 def u92 (x : Buf) (i p : UInt64) : UInt64 :=
   if bget x i == 10 then
-    (if u91 16777216 x (i + 1) p == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e p) else 1)
-  else u91 16777216 x i p
+    (if u91 16777216 x (i + 1) p 0 == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e p 0) else 1)
+  else u91 16777216 x i p 0
 
 -- the node at i is `[]` (`isNil`: 1)
 def u97 (x : Buf) (i : UInt64) : UInt64 :=
