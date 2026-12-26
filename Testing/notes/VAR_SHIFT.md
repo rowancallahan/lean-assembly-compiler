@@ -90,3 +90,20 @@ because `NumSpec` is part of the statement.
 
 `ParSpec.pLoop` and `NumSpec.col` are read with the statement (conjuncts of `pOf`); both changed as described. No file
 under `Spec/` changed. No new axiom, no `sorry`. Headline theorem texts unchanged.
+
+## Hand-indexed test proofs
+
+Removing the parser def `v102` (the old numeral-amount task) moved every later def of C's source down by one.
+`Nano/Tests/SelfInQuiet.lean` (list `S` of push-free defs, now 247) and `Nano/Tests/SelfInPath.lean` name defs by
+number, so their numbers were shifted by hand. Any other branch that adds or removes a def before those will hit the
+same thing.
+
+## Gate (main_checks.sh, ROOT=1 X86=1, 15 GB box, 89 min in total)
+
+PASS generated, spec, joint (232 s), leanchecker (915 s), nocap, bridge, close_e2e, prelude, x86 (745 s), rv (789 s),
+selfhost, fuzz_lean, fuzz_qemu, varshift, fuzz_j, mathlib, leanc. root failed on the first run (the two files above),
+then passed after the re-index when re-run by hand: full root build, the five root targets, review_axioms (8 theorems,
+axioms as pinned). SKIP prelude_reexport (no leanexport), nk_lean (not in this tree), arm (not run here: needs ARM=1;
+touched files in the ARM closure are Par1/NumC through the regenerated B2_arm.bin, GA_arm.bin, Cert, SrcLink; no file
+under Arm/ or Nano/Run changed; test_arm.sh and test_native.sh pass).
+No clean cold timing of the base was taken, so no before/after build number; the change removes proof text.
