@@ -51,6 +51,37 @@ accept it yet.
   that is a bare numeral does not take the other branch's UInt32 type (so `if x == 0 then 0 else …` at UInt32 is
   refused; write an expression of that type). The second was dropped because it broke the tail-call lemma.
 
+## The mask must become a node of its own (test only, nothing in the compiler or the grammar changed)
+
+`<<< 32 >>> 32` as the mask does not work with `NumSpec`: a shift is special there, more so with the rule of keep_round1_strictgaps
+(any shift can turn a pending numeral into a Nat). Valid programs are rejected, and a few invalid ones accepted. Proposal:
+
+* primitive 10: the mask of a UInt32 operator. `NumSpec` runs on the program with these nodes removed (`unmask`); no rule changes.
+* primitive 11: the conversions `toU32` / `toU64`, an ordinary primitive for `NumSpec`.
+* Both mean `x mod 2^32` in `Sem`. Two numbers are needed because only the first may be looked through: `(p - 1) + toU32 z` has a
+  typed operand, `(p - 1) + (q <<< 3)` must be seen as a shift. A shift amount is written as the constant `n % 32`.
+
+Test: `python3 Testing/nano/uint32/mask_probe.py WORKDIR NUMSPEC N SEED`, with 1a's grammar, NUMSPEC from keep_round1_strictgaps
+(@ af27f203), Lean 4.35.0-rc3, N = 800, seeds 1 to 4. Accepted programs are also run on 12 inputs (Sem against Lean).
+"wrong" = accepted where Lean rejects, or a different value.
+
+| programs | valid in Lean | shift pair: accepted | number rule rejects | wrong | mask node: accepted | number rule rejects | wrong |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| listed cases of the plan | 8 | 4 | 4 | 1 | 8 | 0 | 0 |
+| literal-only operands | 20 | 4 | 3 | 0 | 7 | 0 | 0 |
+| nested masks | 6 | 4 | 2 | 0 | 6 | 0 | 0 |
+| UInt32 beside UInt64 | 7 | 4 | 3 | 0 | 7 | 0 | 0 |
+| shifts of UInt32 | 13 | 10 | 0 | 0 | 10 | 0 | 0 |
+| conversions | 8 | 6 | 2 | 1 | 8 | 0 | 0 |
+| tuples, calls, loops, match | 7 | 5 | 0 | 0 | 5 | 0 | 0 |
+| 3,200 generated | 2,313 | 1,499 | 342 | 8 | 1,770 | 71 | 0 |
+
+* The 71: the same programs written with UInt64 only are rejected by the number rule too, all 71. UInt32 adds no rejection there.
+* No program is accepted with the shift pair and rejected with the node.
+* What is left is 1a's grammar, not the number rule: 472 of the 2,313 valid generated programs (20 %). From the hand-written cases: a
+  bare numeral branch (`if p < q then 0 else q`), numeral-only operands (`p + (1 + 2)`), a let-bound numeral used at UInt32
+  (`let k := 5; p + k`), a variable shift amount (`p <<< q`), a numeral ≥ 2^32. All are rejected, none gets a wrong meaning.
+
 ## Checks
 
 See the report in the session; `Testing/scripts/main_checks.sh` results are listed there.
