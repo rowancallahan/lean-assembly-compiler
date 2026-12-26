@@ -65,7 +65,7 @@ bound, not part of its definition.
   `gen_runS` discarded).
 * Targets: `Target`, `RvTarget` (+ `SimW`, `SimX`, `SimXB`, `RvStep`, `RvEnc`), `ArmTarget` (+ `A64Sem`, `ArmEnc*`,
   `ArmRA*`), host lift `HostOn`, `HostGen`, `HostOk`, `HostOom`; `NoW`, `JNorm`. `Target.lean` also holds `ObsMem` / `ObsRel`, the observation fields shared by the four J ↔ machine
-  relations (`JTarget.Rel`, `GTarget.Rel`, `Mid`, `NMid`; STRUCTURE_2.md). The x86-64 target is NOT in this folder: it is a `GTarget`
+  relations (`JTarget.Rel`, `GTarget.Rel`, `Mid`, `NMid`: all four `extends ObsRel`; STRUCTURE_2.md, STRUCT_OBSREL.md). The x86-64 target is NOT in this folder: it is a `GTarget`
   instance in `Testing/x86/X86K/{XTarget,XLaws,XImg}.lean` (opt-in build, Testing/x86/README.md).
 
 **Design decisions.**

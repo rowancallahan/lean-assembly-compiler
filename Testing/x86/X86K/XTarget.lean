@@ -110,31 +110,25 @@ theorem rel_set {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {s
   subst hI
   obtain ⟨s', r, c, o, kp⟩ := hg
   have hd0 : rd ≠ 0 := fun e => by subst e; rw [xReg_zero] at hrd; omega
-  refine ⟨s', r, ⟨c, ?_, fun a h => ?_, ?_, ?_, ?_, fun j h0 h32 _ => ?_, fun r' hr _ => ?_, fun a ha k hk => ?_,
-    fun a ha => ?_, fun a ha h1 h2 => ?_, perm_keep hR.inv kp⟩⟩
+  have Ob := hR.toObsRel.wr (o' := M.observe s') (by have e := congrArg MachineState.memory o; exact e) (fun r' hr _ => by
+    rw [o]; simp only [setRegX]; exact ite_eq_right (fun q => hr rd (by omega) hrd32 q.symm)) rd vl
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := ?_
+                   code := fun a h => (by rw [o]; exact hR.code a h)
+                   bb := (CallProbe.wr_b _ _ _).trans hR.bb
+                   lk := (CallProbe.wr_w _ _ _).trans hR.lk
+                   x := fun j h0 h32 _ => ?_
+                   inv := perm_keep hR.inv kp }⟩
   · rw [o]; simp only [setRegX]; rw [hR.pc]
     show UInt64.ofNat (K.base + xoffs C pc) + _ = UInt64.ofNat (K.base + xoffs C (pc + 1))
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]
-  · rw [o]; exact hR.code a h
-  · have hx0 : st.x 0 = 0 := hR.x0
-    simp [CallProbe.wr, hd0, CallProbe.upd, hx0, Ne.symm hd0]
-  · exact (CallProbe.wr_b _ _ _).trans hR.bb
-  · exact (CallProbe.wr_w _ _ _).trans hR.lk
   · rw [o]; simp only [setRegX]
     show (if xReg j = xReg rd then vl else _) = _
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, hd0, CallProbe.upd]
     · rw [ite_eq_right (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
       simp [CallProbe.wr, hd0, CallProbe.upd, e]
-  · rw [o]; simp only [setRegX]
-    rw [ite_eq_right (fun q => hr rd (by omega) hrd32 q.symm)]; exact hR.keep r' hr (by simp [x86Target])
-  · rw [o]; simp only [setRegX]
-    have := hR.w a ha k hk
-    simp only [CallProbe.wr] at *; split <;> exact this
-  · rw [o]; simp only [setRegX]
-    have := hR.bw a ha
-    simp only [CallProbe.wr] at *; split <;> exact this
-  · rw [o]; exact hR.fr a ha h1 h2
 
 /-- a jump to J pc `pc'` that writes no register -/
 theorem rel_jump {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
@@ -144,10 +138,16 @@ theorem rel_jump {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {
   obtain ⟨hI, -, -⟩ := img_facts hl
   subst hI
   obtain ⟨s', r, c, o, kp⟩ := hg
-  exact ⟨s', r, ⟨c, by rw [o]; rfl, fun a h => by rw [o]; exact hR.code a h, hR.x0, hR.bb, hR.lk,
-    fun j h0 h32 hd => by rw [o]; exact hR.x j h0 h32 hd, fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2,
-    fun a ha k hk => by rw [o]; exact hR.w a ha k hk, fun a ha => by rw [o]; exact hR.bw a ha,
-    fun a ha h1 h2 => by rw [o]; exact hR.fr a ha h1 h2, perm_keep hR.inv kp⟩⟩
+  have Ob := hR.toObsRel.regs (o' := M.observe s') (by have e := congrArg MachineState.memory o; exact e)
+    (fun r' _ _ => by have e := congrFun (by have e := congrArg MachineState.register o; exact e) r'; exact e) hR.x0 rfl
+  exact ⟨s', r, { Ob with
+                  cfg := c
+                  pc := (by rw [o]; rfl)
+                  code := fun a h => (by rw [o]; exact hR.code a h)
+                  bb := hR.bb
+                  lk := hR.lk
+                  x := fun j h0 h32 hd => (by rw [o]; exact hR.x j h0 h32 hd)
+                  inv := perm_keep hR.inv kp }⟩
 
 /-- a jump to J pc `pc'` that writes J register `rd` (the link of `jal`) -/
 theorem rel_jumpSet {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
@@ -159,25 +159,22 @@ theorem rel_jumpSet {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat
   subst hI
   obtain ⟨s', r, c, o, kp⟩ := hg
   have hd0 : rd ≠ 0 := fun e => by subst e; rw [xReg_zero] at hrd; omega
-  refine ⟨s', r, ⟨c, by rw [o]; rfl, fun a h => by rw [o]; exact hR.code a h, ?_, ?_, ?_, fun j h0 h32 _ => ?_,
-    fun r' hr _ => ?_, fun a ha k hk => ?_, fun a ha => ?_, fun a ha h1 h2 => by rw [o]; exact hR.fr a ha h1 h2,
-    perm_keep hR.inv kp⟩⟩
-  · have hx0 : st.x 0 = 0 := hR.x0
-    simp [CallProbe.wr, hd0, CallProbe.upd, hx0, Ne.symm hd0]
-  · exact (CallProbe.wr_b _ _ _).trans hR.bb
-  · exact (CallProbe.wr_w _ _ _).trans hR.lk
+  have Ob := hR.toObsRel.wr (o' := M.observe s') (by have e := congrArg MachineState.memory o; exact e) (fun r' hr _ => by
+    rw [o]; simp only [jumpSet]; exact ite_eq_right (fun q => hr rd (by omega) hrd32 q.symm)) rd vl
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := (by rw [o]; rfl)
+                   code := fun a h => (by rw [o]; exact hR.code a h)
+                   bb := (CallProbe.wr_b _ _ _).trans hR.bb
+                   lk := (CallProbe.wr_w _ _ _).trans hR.lk
+                   x := fun j h0 h32 _ => ?_
+                   inv := perm_keep hR.inv kp }⟩
   · rw [o]; simp only [jumpSet]
     show (if xReg j = xReg rd then vl else _) = _
     by_cases e : j = rd
     · subst e; simp [CallProbe.wr, hd0, CallProbe.upd]
     · rw [ite_eq_right (fun q => e (xReg_inj rd hrd32 j h32 hrd q)), hR.x j h0 h32 (fun f => f)]
       simp [CallProbe.wr, hd0, CallProbe.upd, e]
-  · rw [o]; simp only [jumpSet]
-    rw [ite_eq_right (fun q => hr rd (by omega) hrd32 q.symm)]; exact hR.keep r' hr (by simp [x86Target])
-  · rw [o]; have := hR.w a ha k hk
-    simp only [CallProbe.wr] at *; split <;> exact this
-  · rw [o]; have := hR.bw a ha
-    simp only [CallProbe.wr] at *; split <;> exact this
 
 /-- data bytes are not code (the layout's code and data blocks are disjoint) -/
 theorem code_lt {K : LayW} {C : List J} {I : Img} (hl : (x86Target M X W).lay K C I) : K.base + I.code.length ≤ M.ramEnd :=
@@ -195,10 +192,17 @@ theorem rel_store8 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
   obtain ⟨s', r, c, o, kp⟩ := hg
   have hR32 := S.ram.2
   have hwa := hL.wlo; have hcw := hL.cw; have hbh := hL.bhi
-  obtain ⟨mw, mbw, mfr⟩ := hR.obs.toObsMem.store8_mem (o' := M.observe s') hL hR32 ha vl (fun _ => by rw [o]; rfl)
+  have Ob := hR.toObsRel.store8_mem (o' := M.observe s') hL hR32 ha vl (fun _ => by rw [o]; rfl)
+    (by have e := congrArg MachineState.register o; exact e)
   unfold wok at ha
-  refine ⟨s', r, ⟨c, ?_, ?_, hR.x0, hR.bb, hR.lk, fun j h0 h32 hd => by rw [o]; exact hR.x j h0 h32 hd,
-    fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, mw, mbw, mfr, perm_keep hR.inv kp⟩⟩
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := ?_
+                   code := ?_
+                   bb := hR.bb
+                   lk := hR.lk
+                   x := fun j h0 h32 hd => (by rw [o]; exact hR.x j h0 h32 hd)
+                   inv := perm_keep hR.inv kp }⟩
   · rw [o]; simp only [storeX]; rw [hR.pc]
     show UInt64.ofNat (K.base + xoffs C pc) + _ = UInt64.ofNat (K.base + xoffs C (pc + 1))
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]
@@ -222,13 +226,19 @@ theorem rel_store1 (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : 
   have hob := hL.obh; have hol := hL.obl
   have ha' : (K.lo ≤ a - a % 8 ∧ a - a % 8 + 8 ≤ K.hi) ∨ (K.ob ≤ a ∧ a < K.ob + K.ol) := by
     unfold sok wok outB at ha; omega
-  obtain ⟨mw, mbw, mfr⟩ := hR.obs.toObsMem.store1_mem (o' := M.observe s') hL hR32 ha vl (fun u => by
+  have Ob := hR.toObsRel.store1_mem (o' := M.observe s') hL hR32 ha vl (fun u => by
     rw [o]; simp only [storeX]
     by_cases e : u.toNat = a
     · rw [ite_eq_left (by omega), ite_eq_left e, e, Nat.sub_self]; simp [cbyte]
-    · rw [ite_eq_right (by omega), ite_eq_right e])
-  refine ⟨s', r, ⟨c, ?_, ?_, hR.x0, hR.bb, hR.lk, fun j h0 h32 hd => by rw [o]; exact hR.x j h0 h32 hd,
-    fun r' h1 h2 => by rw [o]; exact hR.keep r' h1 h2, mw, mbw, mfr, perm_keep hR.inv kp⟩⟩
+    · rw [ite_eq_right (by omega), ite_eq_right e]) (by have e := congrArg MachineState.register o; exact e)
+  refine ⟨s', r, { Ob with
+                   cfg := c
+                   pc := ?_
+                   code := ?_
+                   bb := hR.bb
+                   lk := hR.lk
+                   x := fun j h0 h32 hd => (by rw [o]; exact hR.x j h0 h32 hd)
+                   inv := perm_keep hR.inv kp }⟩
   · rw [o]; simp only [storeX]; rw [hR.pc]
     show UInt64.ofNat (K.base + xoffs C pc) + _ = UInt64.ofNat (K.base + xoffs C (pc + 1))
     rw [ofNat_addN, xoffs_succ C hpcl, Nat.add_assoc]

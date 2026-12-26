@@ -40,7 +40,7 @@ theorem nmid_of_rel {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {p : Nat 
     (hq : I.off p.1 % 2 ^ 64 = 4 * q) :
     NMid X W K A s0 (mview s p.2) q s ∧ Agree (I.dead p.1) (mview s p.2) p.2 := by
   have hlen : I.code.length = 4 * A.length := by rw [hI, wordBytes_len]
-  refine ⟨{ toObsRel := ⟨⟨hR.w, hR.bw, hR.fr⟩, (by simp [mview]), hR.keep⟩
+  refine ⟨{ toObsRel := hR.toObsRel.regs rfl (fun _ _ _ => rfl) (by simp [mview]) rfl
             cfg := hR.cfg
             pc := (by rw [← hq, ← ofNat_offmod]; exact hR.pc)
             code := ?_
@@ -63,9 +63,14 @@ theorem rel_of_nmid {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {A : List
     (hq : I.off pc % 2 ^ 64 = 4 * q) (hb : st.b = K.base) (hly : st.ly = I.ly) :
     (natTarget M X W V).Rel K C I s0 (pc, st) s := by
   have hlen : I.code.length = 4 * A.length := by rw [hI, wordBytes_len]
-  refine ⟨hM.cfg, by show (M.observe s).programCounter = UInt64.ofNat (K.base + I.off pc); rw [ofNat_offmod, hq]; exact hM.pc, ?_, hag.x0, hb, hly,
-    fun j h0 h32 hd => (hM.x j h0 h32).trans (hag.x j h0 h32 hd), hM.keep, fun a ha k hk => by rw [← hag.m]; exact hM.w a ha k hk,
-    fun a ha => by rw [← hag.m]; exact hM.bw a ha, hM.fr, (show PermOK X W K I.code.length s by rw [hlen]; exact hM.pm)⟩
+  refine { hM.toObsRel.regs rfl (fun _ _ _ => rfl) hag.x0 hag.m.symm with
+           cfg := hM.cfg
+           pc := (by show (M.observe s).programCounter = UInt64.ofNat (K.base + I.off pc); rw [ofNat_offmod, hq]; exact hM.pc)
+           code := ?_
+           bb := hb
+           lk := hly
+           x := fun j h0 h32 hd => (hM.x j h0 h32).trans (hag.x j h0 h32 hd)
+           inv := (show PermOK X W K I.code.length s by rw [hlen]; exact hM.pm) }
   intro a ha
   have hi : a / 4 < A.length := by omega
   have hk := Nat.mod_lt a (show 0 < 4 by decide)

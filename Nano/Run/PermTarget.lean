@@ -169,4 +169,39 @@ theorem ObsMem.store1_mem {K : LayW} {n : Nat} {o o' : MachineState} {st : CallP
     rw [hm, toNat_ofNat_lt hx]
     rw [ite_eq_right (fun e => by subst e; unfold sok at ha; exact ha.elim h1 h2)]; exact hM.fr x hx h1 h2
 
+/-! ## the observation relation after a step: every target's `Rel` / `Mid` / `NMid` lemma goes through these and
+`ObsRel.regs` (Target.lean): what a step does to a new `ObsRel` field is proved in these four, once -/
+
+/-- a step that keeps memory and the kept registers, with J's `wr st rd val` -/
+theorem ObsRel.wr {reg : Nat → Nat} {sc : List Nat} {K : LayW} {o0 o o' : MachineState} {st : CallProbe.St}
+    (h : ObsRel reg sc K o0 o st) (hmem : o'.memory = o.memory)
+    (hkeep : ∀ r, (∀ j, 0 < j → j < 32 → reg j ≠ r) → r ∉ sc → o'.register r = o.register r) (rd : Nat)
+    (val : UInt64) : ObsRel reg sc K o0 o' (CallProbe.wr st rd val) :=
+  h.regs hmem hkeep
+    (by unfold CallProbe.wr; split
+        · exact h.x0
+        · next hr => simp only [CallProbe.upd]; rw [ite_eq_right (fun e => hr e.symm)]; exact h.x0)
+    (by unfold CallProbe.wr; split <;> rfl)
+
+/-- `ObsMem.store8_mem` with the registers (a store writes none) -/
+theorem ObsRel.store8_mem {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o o' : MachineState}
+    {st : CallProbe.St} (h : ObsRel reg sc K o0 o st) (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat}
+    (ha : wok K a) (val : UInt64)
+    (hm : ∀ (u : UInt64), o'.memory u =
+      if (a ≤ u.toNat) ∧ (u.toNat < a + 8) then some (cbyte val (u.toNat - a)) else o.memory u)
+    (hreg : o'.register = o.register) : ObsRel reg sc K o0 o' { st with m := CallProbe.upd st.m a val } :=
+  { h.toObsMem.store8_mem hL hR ha val hm with
+    x0 := h.x0
+    keep := fun r h1 h2 => by rw [hreg]; exact h.keep r h1 h2 }
+
+/-- `ObsMem.store1_mem` with the registers (a store writes none) -/
+theorem ObsRel.store1_mem {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o o' : MachineState}
+    {st : CallProbe.St} (h : ObsRel reg sc K o0 o st) (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat}
+    (ha : sok K a) (val : UInt64)
+    (hm : ∀ (u : UInt64), o'.memory u = if u.toNat = a then some val.toUInt8 else o.memory u)
+    (hreg : o'.register = o.register) : ObsRel reg sc K o0 o' { st with m := CallProbe.sbm st.m a val } :=
+  { h.toObsMem.store1_mem hL hR ha val hm with
+    x0 := h.x0
+    keep := fun r h1 h2 => by rw [hreg]; exact h.keep r h1 h2 }
+
 end JT

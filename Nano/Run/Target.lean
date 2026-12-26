@@ -29,8 +29,9 @@ structure ObsMem (K : LayW) (o : MachineState) (st : CallProbe.St) : Prop where
 
 /-- **the J ↔ machine observation relation**, the fields shared by `JTarget.Rel`, `GTarget.Rel`, `Mid` (ArmTarget) and
 `NMid` (ArmNat): `ObsMem`, J's x0 is zero, and machine registers that are no J register's location (`reg`) and not
-scratch keep their entry values (`o0`: the entry observation). `Mid`/`NMid` extend it; `JTarget.Rel.obs` and
-`GTarget.Rel.obs` project to it. Frame lemmas: `ObsRel.regs` here, `ObsMem.store8_mem`/`store1_mem` in PermTarget (A64's pc + 4 forms in ArmTarget). -/
+scratch keep their entry values (`o0`: the entry observation). All four extend it: a new observation field is added
+here, once. Frame lemmas: `ObsRel.regs` here, `ObsRel.wr`,
+`ObsRel.store8_mem`/`store1_mem` in PermTarget (A64's pc + 4 forms in ArmTarget). -/
 structure ObsRel (reg : Nat → Nat) (scratch : List Nat) (K : LayW) (o0 o : MachineState) (st : CallProbe.St) : Prop
     extends ObsMem K o st where
   x0 : st.x 0 = 0
@@ -76,28 +77,21 @@ variable (T : JTarget)
 def addr (base pc : Nat) : Nat := base + 4 * T.blockLen * pc
 
 /-- **the J ↔ machine relation** (SimW's `RelW`, stated through `observe`): `s0` is the entry state -/
-structure Rel (K : LayW) (C : List J) (s0 : T.M.State) (p : Nat × CallProbe.St) (s : T.M.State) : Prop where
+structure Rel (K : LayW) (C : List J) (s0 : T.M.State) (p : Nat × CallProbe.St) (s : T.M.State) : Prop
+    extends ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 where
   cfg : T.M.configured s
   pc : (T.M.observe s).programCounter = UInt64.ofNat (T.addr K.base p.1)
   code : ∀ i (h : i < C.length) k (hk : k < (T.enc C[i]).length) b, b < 4 →
     (T.M.observe s).memory (UInt64.ofNat (T.addr K.base i + 4 * k + b)) = some (wbyte (T.enc C[i])[k] b)
-  x0 : p.2.x 0 = 0
   bb : p.2.b = K.base
   /-- the link width is the block size: `w = 4·blockLen` -/
   ww : p.2.ly = CallProbe.LinkLay.lin (T.blockLen - 1)
   x : ∀ j, 0 < j → j < 32 → (T.M.observe s).register (T.reg j) = p.2.x j
-  keep : ∀ r, (∀ j, 0 < j → j < 32 → T.reg j ≠ r) → r ∉ T.scratch →
-    (T.M.observe s).register r = (T.M.observe s0).register r
-  w : ∀ a, wok K a → ∀ k < 8, (T.M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte (p.2.m a) k)
-  bw : ∀ a, io K a → (T.M.observe s).memory (UInt64.ofNat a) = some (cbyte (p.2.m (a - a % 8)) (a % 8))
-  fr : ∀ a, a < 2 ^ 64 → ¬ wok K (a - a % 8) → ¬ outB K a →
-    (T.M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   inv : T.inv K C s
 
-/-- the shared observation fields of `Rel` -/
-theorem Rel.obs {T : JTarget} {K : LayW} {C : List J} {s0 : T.M.State} {p : Nat × CallProbe.St} {s : T.M.State}
-    (h : T.Rel K C s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 :=
-  ⟨⟨h.w, h.bw, h.fr⟩, h.x0, h.keep⟩
+/-- the shared observation fields of `Rel` (the parent structure; kept under this name for its users) -/
+abbrev Rel.obs {T : JTarget} {K : LayW} {C : List J} {s0 : T.M.State} {p : Nat × CallProbe.St} {s : T.M.State}
+    (h : T.Rel K C s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 := h.toObsRel
 
 /-- the generic layout conditions (`LayW.Ok` with the machine's RAM window and `n` code bytes) -/
 structure LayOK (M : Machine) (n : Nat) (K : LayW) : Prop where
