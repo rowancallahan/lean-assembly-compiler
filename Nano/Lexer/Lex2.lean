@@ -5,7 +5,7 @@ ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&&
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
 94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
-96 `@[` (Lean's attribute grammar, names inline/reducible (s16), to the `]`: s14; s40: at most one `reducible`); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
+96 `@[` (Lean's attribute grammar, names inline/reducible/simp/noinline/specialize (s16), to the `]`: s14; s40: at most one `reducible`); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
 module doc: s24 (a command; s25 the scope words). Tags 39-47: len' rd len put bnew bsize bget bset bpush (= IR prim id + 38). -/
 import Nano.Main.Chain
 set_option linter.unusedVariables false
@@ -230,6 +230,12 @@ def s16 (x : List UInt8) (p e : UInt64) : UInt64 :=
     if c == 105 then if rd x (p + 1) == 110 then if rd x (p + 2) == 108 then if rd x (p + 3) == 105 then if rd x (p + 4) == 110 then if rd x (p + 5) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 9 then
     if c == 114 then if rd x (p + 1) == 101 then if rd x (p + 2) == 100 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 105 then if rd x (p + 6) == 98 then if rd x (p + 7) == 108 then if rd x (p + 8) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 4 then
+    if c == 115 then if rd x (p + 1) == 105 then if rd x (p + 2) == 109 then if rd x (p + 3) == 112 then 1 else 0 else 0 else 0 else 0
+  else if d == 8 then
+    if c == 110 then if rd x (p + 1) == 111 then if rd x (p + 2) == 105 then if rd x (p + 3) == 110 then if rd x (p + 4) == 108 then if rd x (p + 5) == 105 then if rd x (p + 6) == 110 then if rd x (p + 7) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 10 then
+    if c == 115 then if rd x (p + 1) == 112 then if rd x (p + 2) == 101 then if rd x (p + 3) == 99 then if rd x (p + 4) == 105 then if rd x (p + 5) == 97 then if rd x (p + 6) == 108 then if rd x (p + 7) == 105 then if rd x (p + 8) == 122 then if rd x (p + 9) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else 0
 
 def s14 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64

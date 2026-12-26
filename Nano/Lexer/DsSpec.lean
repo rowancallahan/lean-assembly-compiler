@@ -132,20 +132,34 @@ def noMatch : Nat → List UInt64 → Bool
     | none => false
     | some (a, r) => a != MATCH && noMatch f r
 
-/-- **the scope frame** (archive/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) may only
-open scopes before every other token (`ph = 0`) and close them after every other token (`ph = 2`); each `end` names the
-innermost open scope (`st`, innermost first; `[]`: an unnamed section); scopes may stay open at the end, as in Lean.
-The other tokens, in order.  So all definitions are in the same scope, and nano's flat names mean what Lean's do. -/
+/-- what may follow a `section` or `end` line that stands after the first definition: the end of the tokens, `def`
+(tag 1), or another scope marker (48-51).  So such a line stands where Lean reads a command, between two complete
+definitions: the parser must read the tokens before it as complete definitions (a `def` or the end follows them) -/
+def bnd (r : List UInt64) : Bool :=
+  match r with
+  | [] => true
+  | k :: _ => k == 1 || (decide (47 < k) && decide (k < 52))
+
+/-- **the scope frame** (archive/SYNTAX_EXP.md, frame rule; Testing/notes/FE_TRIVIA.md): the lexer's scope markers
+(`LexSpec.scopeTok`).  A `namespace` may only open before every other token (`ph = 0`) and close after every other
+token (then `ph = 2`: only closing markers follow).  An unnamed `section` may also open, and its `end` close it, between
+two definitions (`ph = 1`: after the first other token), where a command starts (`bnd`).  Each `end` names the innermost
+open scope (`st`, innermost first; `[]`: an unnamed section); scopes may stay open at the end, as in Lean.
+The other tokens, in order.  So all definitions are in the same namespace (a section does not change names), and nano's
+flat names mean what Lean's do. -/
 def frame : Nat → List UInt64 → Nat → List (List UInt64) → Option (List UInt64)
   | 0, _, _, _ => none
   | _ + 1, [], _, _ => some []
   | f + 1, k :: r, ph, st =>
     if k = 48 then
       (if ph = 0 then (match splitTok r with | some (n, r') => frame f r' 0 (n :: st) | none => none) else none)
-    else if k = 50 then (if ph = 0 then frame f r 0 ([] :: st) else none)
+    else if k = 50 then
+      (if ph = 0 then frame f r 0 ([] :: st) else if ph = 1 ∧ bnd r = true then frame f r 1 ([] :: st) else none)
     else if k = 49 then
       (match splitTok r with | some (n, r') => if st.head? = some n then frame f r' 2 st.tail else none | none => none)
-    else if k = 51 then (if st.head? = some [] then frame f r 2 st.tail else none)
+    else if k = 51 then
+      (if st.head? = some [] then
+        (if ph = 1 then (if bnd r = true then frame f r 1 st.tail else none) else frame f r 2 st.tail) else none)
     else if ph = 2 then none
     else match splitTok (k :: r) with
       | some (a, r') => (frame f r' 1 st).map (a ++ ·)

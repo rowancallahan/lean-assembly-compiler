@@ -73,6 +73,7 @@ import Nano.SelfHost.Cert.Defs69
 import Nano.SelfHost.Cert.Defs70
 import Nano.SelfHost.Cert.Defs71
 import Nano.SelfHost.Cert.Defs72
+import Nano.SelfHost.Cert.Defs73
 set_option maxRecDepth 100000
 namespace Cert
 open NanoMain ParSpec

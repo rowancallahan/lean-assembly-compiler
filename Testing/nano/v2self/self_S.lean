@@ -228,6 +228,12 @@ def s16 (x : List UInt8) (p e : UInt64) : UInt64 :=
     if c == 105 then if rd x (p + 1) == 110 then if rd x (p + 2) == 108 then if rd x (p + 3) == 105 then if rd x (p + 4) == 110 then if rd x (p + 5) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 9 then
     if c == 114 then if rd x (p + 1) == 101 then if rd x (p + 2) == 100 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 105 then if rd x (p + 6) == 98 then if rd x (p + 7) == 108 then if rd x (p + 8) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 4 then
+    if c == 115 then if rd x (p + 1) == 105 then if rd x (p + 2) == 109 then if rd x (p + 3) == 112 then 1 else 0 else 0 else 0 else 0
+  else if d == 8 then
+    if c == 110 then if rd x (p + 1) == 111 then if rd x (p + 2) == 105 then if rd x (p + 3) == 110 then if rd x (p + 4) == 108 then if rd x (p + 5) == 105 then if rd x (p + 6) == 110 then if rd x (p + 7) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 10 then
+    if c == 115 then if rd x (p + 1) == 112 then if rd x (p + 2) == 101 then if rd x (p + 3) == 99 then if rd x (p + 4) == 105 then if rd x (p + 5) == 97 then if rd x (p + 6) == 108 then if rd x (p + 7) == 105 then if rd x (p + 8) == 122 then if rd x (p + 9) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else 0
 
 def s14 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
@@ -783,10 +789,15 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | n + 1, t, i, ph, s, d, o =>
     if i < bsize t then
       let k := bget t i;
+      let w := if i + 1 < bsize t then bget t (i + 1) else 1;
+      let b := if w == 1 then w else if 47 < w then if w < 52 then 1 else 0 else 0;
       if k == 48 then
         if ph == 0 then if i + 1 < bsize t then if t0 t (i + 1) == 0 then bnew
           else t16 n t (t0 t (i + 1)) 0 (t18 s d (i + 1)) (d + 1) o else bnew else bnew
-      else if k == 50 then if ph == 0 then t16 n t (i + 1) 0 (t18 s d 0) (d + 1) o else bnew
+      else if k == 50 then
+        if ph == 0 then t16 n t (i + 1) 0 (t18 s d 0) (d + 1) o
+        else if ph == 1 then if b == 1 then t16 n t (i + 1) 1 (t18 s d 0) (d + 1) o else bnew
+        else bnew
       else if k == 49 then
         if i + 1 < bsize t then if t0 t (i + 1) == 0 then bnew else if 0 < d then
           let a := bget s (d - 1);
@@ -796,7 +807,10 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
             else bnew
           else bnew
         else bnew else bnew
-      else if k == 51 then if 0 < d then if bget s (d - 1) == 0 then t16 n t (i + 1) 2 s (d - 1) o else bnew else bnew
+      else if k == 51 then if 0 < d then if bget s (d - 1) == 0 then
+          if ph == 1 then if b == 1 then t16 n t (i + 1) 1 s (d - 1) o else bnew
+          else t16 n t (i + 1) 2 s (d - 1) o
+        else bnew else bnew
       else if ph == 2 then bnew
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o

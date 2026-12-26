@@ -220,13 +220,17 @@ def render_new(rng, prog, ns, rate):
     lines = [f"/-! fuzz program -/", f"namespace {ns}"]
     sec = rng.random() < 0.5
     if sec: lines.append("section")
+    isec = 0   # unnamed sections opened between definitions (FE_TRIVIA: a `section` / `end` line where a command starts)
     for name, ps, body in prog:
+        if isec and rng.random() < 0.3: lines.append("end"); isec -= 1
+        if rng.random() < 0.15: lines.append("section"); isec += 1
         mods = []
         if rng.random() < 0.3:   # docstrings; Lean skips whitespace, `--` lines and plain block comments after the opener
             w = rng.choice([x for x in WORDS if "-" not in x and "/" not in x])
             mods.append(rng.choice(["/-- " + w + " -/", "/-- -- " + w + " -/\n " + w + " -/", "/-- /- " + w + " -/ -- -/\n -/",
                                     "/--\n -- " + w + "\n " + w + " /- " + w + " -/ -/", "/---/", "/-- " + w + " -- -/"]))
-        if rng.random() < 0.3: mods.append(rng.choice(["@[inline]", "@[reducible]", "@[inline, reducible]"]))
+        if rng.random() < 0.3: mods.append(rng.choice(["@[inline]", "@[reducible]", "@[inline, reducible]", "@[simp]", "@[noinline]",
+            "@[specialize]", "@[simp, inline]", "@[specialize, noinline, reducible]", "@[ noinline , inline , simp , simp ]"]))
         if rng.random() < 0.3: mods.append("private")
         toks = deftoks(name, ps, body, True)
         s = []; inarm = 0
@@ -252,7 +256,9 @@ def render_new(rng, prog, ns, rate):
             if txt.endswith("\n"):
                 txt += " " * (hi + 2); col = hi + 2
         lines.append(pre + txt)
+    if isec and rng.random() < 0.5: lines.append("end"); isec -= 1
     lines.append(" ".join(LOOP))
+    lines += ["end"] * isec
     if sec: lines.append("end")
     if rng.random() < 0.8: lines.append(f"end {ns}")
     t = "\n".join(lines) + "\n"
@@ -319,7 +325,10 @@ def mutate(rng, prog, ns):
                     "/-- -- x -/", "/-- -- x -/\n y -/", "/-- --/", "/--/ x -/", "/-! /- a -/ -- b -/\n c -/",
                     "/-- /--/ -/ -/", "/-- /-! q -/ -/", "/- /-- x -/ -/", "open Nat in", "open Nat -- c", "open Nat.Foo",
                     "namespace A.B", "@[inline -- ]\n]", "@[x.y]", "@[simp, inline]", "@[ inline ]", "/-- \r\n-- x -/\n y -/",
-                    "@[reducible, reducible]", "@[reducible , inline , reducible]", "@[inline, inline]", "@[inline, reducible, inline]"]))
+                    "@[reducible, reducible]", "@[reducible , inline , reducible]", "@[inline, inline]", "@[inline, reducible, inline]",
+                    "@[specialize]", "@[simp, simp]", "@[noinline, inline]", "@[specialize, reducible, reducible]", "@[always_inline]",
+                    "@[macro_inline]", "@[simp ←]", "@[specialize x]", "@[simpl]", "@[local simp]", "section", "end", "section\nend",
+                    "section\nsection\nend", "section X", "end\nsection", "protected", "namespace Zq1"]))
         return "\n".join(text), "lean"
     if k < 0.35:   # break a match: drop the catch-all arm or add an arm after it (re-render from the AST)
         def walk(e):

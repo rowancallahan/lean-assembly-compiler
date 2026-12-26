@@ -8,11 +8,12 @@ it is a numeral with `_` separators or a base prefix `0x` / `0X`, `0b` / `0B`, `
 Trivia (no tokens; Testing/notes/archive/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
-attribute `@[ name, … ]` (names `inline`, `reducible`, the latter at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
+attribute `@[ name, … ]` (names `inline`, `reducible`, `simp`, `noinline`, `specialize`; `reducible` at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
 attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`
 or `def` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
 rejects.  Scope lines `namespace N`, `section`, `end`, `end N` (`scopeLine`, `nsName`) become marker tokens
-(`scopeTok`), which `DsSpec.frame` allows only around the whole program; the word `open` is rejected.
+(`scopeTok`), which `DsSpec.frame` allows around the whole program (an unnamed section also between two definitions);
+the word `open` is rejected.
 Anything else (and a digit-led word with a non-digit) is rejected: no `step`, so no `Lexes`. -/
 import Nano.Main.Prelude
 namespace LexSpec
@@ -112,8 +113,10 @@ def scopeLine (k : Nat) (r : List UInt8) : Option (List UInt8 × List UInt8) :=
     (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
   then some (n, e) else none
 
-/-- the attribute names accepted: `inline`, `reducible` -/
-def attrNames : List (List UInt8) := [[105, 110, 108, 105, 110, 101], [114, 101, 100, 117, 99, 105, 98, 108, 101]]
+/-- the attribute names accepted: `inline`, `reducible`, `simp`, `noinline`, `specialize` (Testing/notes/FE_TRIVIA.md:
+Lean 4.35 accepts the last three on every nano definition, in any order, repeated, and mixed with the first two) -/
+def attrNames : List (List UInt8) := [[105, 110, 108, 105, 110, 101], [114, 101, 100, 117, 99, 105, 98, 108, 101],
+  [115, 105, 109, 112], [110, 111, 105, 110, 108, 105, 110, 101], [115, 112, 101, 99, 105, 97, 108, 105, 122, 101]]
 
 /-- the contents of `@[` … `]` as Lean's grammar, names from `attrNames`: `name (, name)*`, spaces around; the rest after
 the `]`.  `w`: the name being read (reversed); `d`: a name has been read since the start or the last comma -/
@@ -131,7 +134,7 @@ def attrEnd : List UInt8 → List UInt8 → Bool → Option (List UInt8)
 
 /-- no repeated `reducible` in the attribute text `a` (the bytes between `@[` and `]`): Lean rejects a second one
 ("failed to set `[reducible]`": the declaration is no longer `[semireducible]`), while a repeated `inline` is fine.
-Of the names in `attrNames` only `reducible` has a `b` (98), and exactly one -/
+Of the names in `attrNames` only `reducible` has a `b` (98), and exactly one (`simp`, `noinline`, `specialize` have none) -/
 def attrOnce (a : List UInt8) : Bool := decide (a.count 98 ≤ 1)
 
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
