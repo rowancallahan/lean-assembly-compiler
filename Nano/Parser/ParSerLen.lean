@@ -32,14 +32,14 @@ theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length
 /-- at most 3 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
 `pCallDef`: 3 more, for the name token `pApp` consumed) -/
 theorem len_all (f : Nat) :
-    (HE (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HB (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HL (fun _ _ a _ ts _ e _ r _ => L e + 3 * r.length ≤ L a + 3 * ts.length) f) ∧
-    (HA (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HC (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 + 3 * ts.length) f) ∧
-    (HG (fun _ _ ts _ as r _ => (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HT (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HU (fun _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) := by
+    (HE (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HL (fun _ _ _ a _ ts _ e _ r _ => L e + 3 * r.length ≤ L a + 3 * ts.length) f) ∧
+    (HA (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HC (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 + 3 * ts.length) f) ∧
+    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HT (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HU (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) := by
   refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
     (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
     (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
@@ -52,7 +52,7 @@ theorem len_all (f : Nat) :
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
   · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
     simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
-  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
   -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; omega
@@ -66,14 +66,14 @@ theorem len_all (f : Nat) :
   · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
-  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
     have := L_mkPairFlat (dropInp sps (as.map (·.1))); have := serL_dropInp sps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
     simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
     exact g5_bound _ _ _ _ ng
-  · intro cx tl n r nx e ty r' nx' _ _ nc; simp only [List.length_cons] at *; omega
+  · intro cx tl n r nx e ty r' nx' _ _ _ nc; simp only [List.length_cons] at *; omega
   -- pCallDef
   · intro cx n r nx id d as r1 nx1 _ _ ng
     have := serL_dropInp d.params (as.map (·.1))

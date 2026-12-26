@@ -13,12 +13,12 @@ theorem primSig_one {t : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some (1,
 
 /-- per parse function, with the tail flag off (`pLoop`: when its left operand is; `pCallDef`: a call node, never `len'`) -/
 theorem lenTy_all (f : Nat) :
-    (HE (fun _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
-    (HB (fun _ tl _ _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
-    (HL (fun _ _ a ta ts nx e ty r nx' => LenTy (a, ta, ts, nx) → LenTy (e, ty, r, nx')) f) ∧
-    (HA (fun _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
-    (HC (fun _ _ _ _ e ty r nx' => LenTy (e, ty, r, nx')) f) ∧ (HG (fun _ _ _ _ _ _ _ => True) f) ∧
-    (HT (fun _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧ (HU (fun _ _ _ _ _ _ _ => True) f) := by
+    (HE (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
+    (HB (fun _ _ tl _ _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
+    (HL (fun _ _ _ a ta ts nx e ty r nx' => LenTy (a, ta, ts, nx) → LenTy (e, ty, r, nx')) f) ∧
+    (HA (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
+    (HC (fun _ _ _ _ _ e ty r nx' => LenTy (e, ty, r, nx')) f) ∧ (HG (fun _ _ _ _ _ _ _ _ => True) f) ∧
+    (HT (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧ (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
   refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
     (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
     (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
@@ -28,7 +28,7 @@ theorem lenTy_all (f : Nat) :
   · intros; exact nofun
   · intros; exact nofun
   · intros; exact nofun
-  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
   -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ _ _ h; cases h
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
@@ -39,10 +39,10 @@ theorem lenTy_all (f : Nat) :
   -- pApp
   · intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)
-  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ _ h; cases h
   · intros; exact nofun
-  · intro cx tl n r nx e ty r' nx' _ _ nc _; exact nc
+  · intro cx tl n r nx e ty r' nx' _ _ _ nc _; exact nc
   -- pCallDef
   · intros; exact nofun
   -- pArgs

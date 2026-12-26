@@ -46,14 +46,14 @@ theorem pAll (f : Nat) :
     (∀ cx tl ts nx r, cx.self = none → pAtom f cx tl ts nx = some r → ncN r.1 = true) ∧
     (∀ cx ts nx r, cx.self = none → pTup f cx ts nx = some r → ncN r.1 = true) := by
   suffices h :
-      (HE (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HB (fun cx _ _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HL (fun cx _ a _ _ _ e _ _ _ => cx.self = none → ncN a = true → ncN e = true) f) ∧
-      (HA (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HC (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HG (fun cx _ _ _ as _ _ => cx.self = none → ∀ p ∈ as, ncN p.1 = true) f) ∧
-      (HT (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HU (fun cx _ _ e _ _ _ => cx.self = none → ncN e = true) f) from
+      (HE (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HB (fun _ cx _ _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HL (fun _ cx _ a _ _ _ e _ _ _ => cx.self = none → ncN a = true → ncN e = true) f) ∧
+      (HA (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HC (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HG (fun _ cx _ _ _ as _ _ => cx.self = none → ∀ p ∈ as, ncN p.1 = true) f) ∧
+      (HT (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HU (fun _ cx _ _ e _ _ _ => cx.self = none → ncN e = true) f) from
     ⟨fun _ _ _ _ _ hs hp => h.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ _ hs hp => h.2.1 _ _ _ _ _ _ _ _ _ hp hs,
       fun _ _ _ _ _ _ _ hs ha hp => h.2.2.1 _ _ _ _ _ _ _ _ _ _ hp hs ha,
       fun _ _ _ _ _ hs hp => h.2.2.2.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ hs hp => h.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
@@ -70,7 +70,7 @@ theorem pAll (f : Nat) :
   · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
   · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
     simp [ncN, na hs, nb hs, nt hs, ne hs]
-  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
   -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
@@ -82,10 +82,10 @@ theorem pAll (f : Nat) :
   -- pApp (no self: the CONTINUE and self-call clauses cannot occur)
   · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
-  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ _ hs; rw [hself] at hs; cases hs
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ hs; rw [hself] at hs; cases hs
-  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
+  · intro cx tl n r nx e ty r' nx' _ _ _ nc; exact nc
   -- pCallDef
   · intro cx n r nx id d as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs

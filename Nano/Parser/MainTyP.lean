@@ -228,12 +228,12 @@ theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op 
 theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = some (op, (OpTab.row op).prec) := by
   op_cases h <;> rfl
 
-theorem p_all (f : Nat) : (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧ (PG f) ∧ (PT f) ∧ (PU f) := by
+theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧ (PG f) ∧ (PT f) ∧ (PU f) := by
   refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
     (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
     (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
     (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
+    (fun _ => { last := ?_, more := ?_ })
   -- pExpr
   · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
@@ -260,7 +260,7 @@ theorem p_all (f : Nat) : (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧
     refine TyN.ite (by split <;> simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
       (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
       (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
-  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
   -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ ⟨m1, t1⟩ ⟨m2, t2⟩ ⟨m3, t3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
@@ -294,7 +294,7 @@ theorem p_all (f : Nat) : (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
-  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ hne ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     rcases hS with hS | hS | hS
@@ -313,7 +313,7 @@ theorem p_all (f : Nat) : (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧
     refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
     · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl))
     · simp [DT, hself]
-  · intro cx tl n r nx e ty r' nx' _ _ nc
+  · intro cx tl n r nx e ty r' nx' _ _ _ nc
     exact nc.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
   -- pCallDef
   · intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
