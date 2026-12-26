@@ -114,7 +114,30 @@ Regenerated in each commit with the repo generators: `self_S.lean`, `self_S_inpu
 
 ## 5. Checks
 
-Gate run in progress when this draft was committed; results follow in the next commit.
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh` at b6c4d28b's sources (base 52b8f82f, green not moved): **no FAIL**, 103 min wall.
+
+| step | result | time |
+|---|---|---|
+| generated (222 files) | PASS | 0s |
+| spec (FROZEN.sha256) | PASS | 0s |
+| joint (8 finals, axioms propext/Classical.choice/Quot.sound) | PASS | 836s |
+| leanchecker --fresh Joint, JointLean | PASS | 806s |
+| nocap | PASS | 1s |
+| bridge | PASS | 214s |
+| close_e2e (16/16) | PASS | 25s |
+| prelude | PASS | 127s |
+| x86 image_check (28397 instr, 0 mismatches) | PASS | 686s |
+| rv (77 pinned axioms; leanchecker JointCloseRV) | PASS | 1425s |
+| root (8 theorems, axioms as pinned) | PASS | 1408s |
+| selfhost | PASS | 79s |
+| fuzz_lean (114 probes rv/arm/x86, 0 FAIL, 6 narrow) | PASS | 158s |
+| fuzz_qemu, fuzz_j, mathlib | PASS | 41s, 23s, 104s |
+| leanc | PASS | 256s |
+| prelude_reexport | SKIP | no leanexport on PATH |
+| arm | SKIP | S5's (ARM=1 not set) |
+| nk_lean | SKIP | not in this tree |
+
+Not measured: build time against green (no A/B run), so no slowdown claim either way.
 
 ARM-closure files touched (the `arm` step is S5's, not run here): Nano/Lexer/Lex2.lean, Lex2Spec.lean, Lex2Sound.lean,
 MainTokWF.lean, LaySpec.lean, LaySound3.lean, Nano/Main/Sem.lean, Nano/SelfHost/SrcLink/SrcLink.lean, and the
