@@ -4,6 +4,17 @@ and the driver facts are in Nano/Main/SemDefs.lean (imported here); the meaning 
 in Nano/Main/SemCore.lean.  No machine model here; the front-end
 theorem `compiler_correctG` is in Nano/Main/Compile.lean, the machine side in Nano/Main/TopOn.lean.-/
 import Nano.Lexer.Lex2Sound
+import Nano.Lexer.Lay
+import Nano.Parser.Par1
+import Nano.Lexer.Dsg
+import Nano.Codegen.Gen
+import Nano.Ownership.Own
+import Nano.Ownership.OwnSpec
+import Nano.Parser.ParInv
+import Nano.Lexer.MainTokWF
+import Nano.Parser.ParSerLen
+import Nano.Parser.NumC
+import Nano.Main.SemCore
 import Nano.Main.SemDefs
 
 namespace NanoMain
