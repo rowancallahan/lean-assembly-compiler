@@ -196,6 +196,8 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
           · split at h
             · cases h; simp; omega
             · cases h
+          split at h
+          · cases h
           cases h
           split
           · simp; omega

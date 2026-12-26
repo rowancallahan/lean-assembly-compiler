@@ -25,6 +25,19 @@ the spec `cgo`) plus the token-shape proof (DsTok: the output has whole tokens).
 would touch ParSpec, the parser invariants and emitter, and add branch kinds on RISC-V, ARM and x86 (x86 has no
 `bgtu`); TABLES.md estimated that path at 25-30 files.
 
+## A name followed by `!`
+In Lean `!` (and `?`) may end a name, so `a!=c` is the name `a!` then `=c`, which Lean rejects. The lexer now rejects
+a name or keyword followed directly by `!` (`LexSpec.step`, word branch; `Lex2.s9`; proof in `Lex2Sound.s9_sound`).
+`?` was already rejected (no nano token starts with it). `a != c`, `a !=c`, `5!=c` and `(a)!=c` are accepted, as in
+Lean. This rule is separate from the reserved-word check.
+
+## The 512-def limit (x86 self-host)
+nano accepts at most 512 defs in one program. The x86-64 self-host source `self_X` (C + the JX86 translator) had 499
+on base. The first version of this stage added 21 defs (520) and B2 rejected `self_X` (status 1, empty output; not a
+memory limit). Small helpers now share defs through a selector argument (`t25 j`, `t31 j`, `t28` with a mode), so
+the stage adds 11 defs and `self_X` has 510. Only 2 slots are left: the next front-end feature that adds defs to C
+will hit this limit again unless the def limit is raised or C's defs are merged.
+
 ## Proofs
 - `Lex2Sound`: the lexer code equals the extended `opTable` spec.
 - `CmpSound.t41_sound`: the code `t41` equals the spec `cmpDs`; `CmpSound.t10_sound`: the whole desugar `t10` equals
@@ -36,11 +49,11 @@ would touch ParSpec, the parser invariants and emitter, and add branch kinds on 
   nano accepted before, every condition is a single `<` or `==`, so `ds` takes the unchanged path.
 
 ## Tests
-`Testing/nano/v2self/fuzz/cmp_probe.py` (run by `main_checks.sh` fuzz_lean): 53 programs elaborated by real Lean and
+`Testing/nano/v2self/fuzz/cmp_probe.py` (run by `main_checks.sh` fuzz_lean): 63 programs elaborated by real Lean and
 compiled by B2 (RISC-V) and GA_arm (ARM) under qemu (and N_x86 with X86=1). It covers every operator alone, under `!`
 and in parentheses; mixed `&&`/`||`/`!` chains; else-if chains; conditions inside operands; texts Lean rejects. The
 two-operand programs try all 25 pairs of 0, 1, 7, 2^64-2, 2^64-1; the four-operand ones all 81 choices of 0, 1, 2^64-1.
-Result: 0 FAIL, 4 narrow (see below).
+Result (63 probes, including the `a!=c` forms): 0 FAIL, 4 narrow (see below).
 
 ## Not done (narrow: Lean accepts, nano rejects)
 - A doubled group `( ( a > b ) )`.

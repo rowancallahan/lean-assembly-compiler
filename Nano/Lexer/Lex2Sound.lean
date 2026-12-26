@@ -1030,9 +1030,10 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
       if numN ((c :: r).takeWhile isW) < 2 ^ 64 then some (5 :: le8 (numVal ((c :: r).takeWhile isW)), (c :: r).dropWhile isW)
       else none) ∨
     kind (c :: r) = 0 ∨
-    (∃ e ∈ kwTable, kind (c :: r) = e.2 ∧ step (c :: r) = some ([e.2], (c :: r).dropWhile isW)) ∨
-    (kind (c :: r) = 14 ∧ step (c :: r) = some (14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0],
-      (c :: r).dropWhile isW)) ∨
+    (∃ e ∈ kwTable, kind (c :: r) = e.2 ∧ isW c = true ∧ step (c :: r) =
+      if ((c :: r).dropWhile isW).head? == some 33 then none else some ([e.2], (c :: r).dropWhile isW)) ∨
+    (kind (c :: r) = 14 ∧ step (c :: r) = if ((c :: r).dropWhile isW).head? == some 33 then none else
+      some (14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0], (c :: r).dropWhile isW)) ∨
     (kind (c :: r) = 92 ∧ step (c :: r) = (scopeLine 0 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok true n, e)) ∨
     (kind (c :: r) = 98 ∧ step (c :: r) = (scopeLine 1 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok true n, e)) ∨
     (kind (c :: r) = 97 ∧ step (c :: r) = (scopeLine 2 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok false n, e)) ∨
@@ -1112,7 +1113,7 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
           · simp
           · obtain ⟨e, he, rfl⟩ := lookup_mem _ _ _ hl
             simp only [Option.getD_some]
-            exact Or.inr (Or.inr (Or.inr (Or.inl ⟨e, he, rfl, rfl⟩)))
+            exact Or.inr (Or.inr (Or.inr (Or.inl ⟨e, he, rfl, by simp [hw], rfl⟩)))
         · obtain ⟨e, he, h1, h2⟩ := lookupN_key _ _ _ hsk
           simp only [scopeKw, List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl | rfl <;> simp only at h1 h2 <;> subst h2 <;> rw [← h1]
@@ -2436,6 +2437,26 @@ theorem s40_eq : ∀ (n : Nat) (x : List UInt8) (i e a : UInt64), x.length < 2 ^
     · have : e.toNat - i.toNat = 0 := by have := UInt64.le_iff_toNat_le.1 (UInt64.not_lt.1 hlt); omega
       rw [ite_eq_right hlt, this]; simp
 
+/-- the byte at `q` is `!` exactly when the text from `q` starts with `!` -/
+theorem rd33 (x : List UInt8) (q : UInt64) : rd x q = 33 ↔ (x.drop q.toNat).head? = some 33 := by
+  have e : ∀ b : UInt8, b.toUInt64 = 33 ↔ b = 33 := fun b => by
+    constructor
+    · intro h; apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat h; simpa using this
+    · intro h; subst h; rfl
+  rw [rd_eq, List.head?_drop, List.getD_eq_getElem?_getD]
+  cases x[q.toNat]? with
+  | none => simp
+  | some b => simpa using e b
+
+/-- an operator starts with a byte that cannot start a word -/
+theorem op_first : ∀ e ∈ opTable, e.1 ≠ [] ∧ isW (e.1.headD 0) = false := by decide
+
+theorem s0_first (x : List UInt8) (p : UInt64) (c : UInt8) (r : List UInt8) (hdp : x.drop p.toNat = c :: r) :
+    s0 (rd x p) = if isW c then 1 else 0 := by
+  have hc : x.getD p.toNat 0 = c := by
+    rw [List.getD_eq_getElem?_getD, ← List.head?_drop, hdp]; rfl
+  rw [rd_eq, hc, s0_eq]
+
 theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.length < 2 ^ 32 → p.toNat ≤ x.length →
     s9 n x p o = t → t ≠ [] → ∃ t', Lexes (x.drop p.toNat) t' ∧ t = o ++ t'
   | 0, x, p, o, t, hx, hp, h, ht => by
@@ -2609,6 +2630,14 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := op_props2 e he
           simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7] at h
           rw [s5_op e he x p] at h
+          have hfc : isW c = false := by
+            obtain ⟨hne, hw0⟩ := op_first e he
+            obtain ⟨b, bs, hb⟩ := List.exists_cons_of_ne_nil hne
+            rw [hb] at hpre hw0
+            simp only [List.isPrefixOf, Bool.and_eq_true, beq_iff_eq] at hpre
+            rw [← hpre.1]; simpa using hw0
+          rw [s0_first x p c r hdp, hfc] at h
+          simp only [Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide, ite_self] at h
           have hpre' := (List.isPrefixOf_iff_prefix.1 hpre).length_le
           have hlen3 := op_len e he
           have hlenc : (c :: r).length = x.length - p.toNat := by rw [← hdp]; simp
@@ -2658,7 +2687,14 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7] at h
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
           rw [s5_word x p e.2 (Or.inr (Or.inr ⟨e, he, rfl⟩))] at h
+          obtain ⟨hwc, hst⟩ := hst
+          rw [s0_first x p c r hdp, hwc] at h
           generalize hed : s1 (len' x) x p = ee at *
+          by_cases r33 : rd x ee = 33
+          · simp only [r33, ite_true] at h; exact absurd (by simpa [bnew] using h.symm) ht
+          simp only [r33, ite_false] at h
+          rw [rd33, wb3] at r33
+          rw [ite_eq_right (by simpa using r33)] at hst
           obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t hx wb2 h ht
           rw [wb3] at hL
           refine ⟨[e.2] ++ t', Lexes.cons hst hL, ?_⟩
@@ -2667,6 +2703,11 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
           rw [s5_word x p 14 (Or.inr (Or.inl rfl))] at h
           generalize hed : s1 (len' x) x p = ee at *
+          by_cases r33 : rd x ee = 33
+          · simp only [r33, ite_true] at h; exact absurd (by simpa [bnew] using h.symm) ht
+          simp only [r33, ite_false] at h
+          rw [rd33, wb3] at r33
+          rw [ite_eq_right (by simpa using r33)] at hst
           have hm : p.toNat ≤ ee.toNat := by omega
           have hv := s7_eq (len' x) x p ee (q0 o 14) hx wb2 hm (by unfold len'; omega)
           rw [wb4] at hv

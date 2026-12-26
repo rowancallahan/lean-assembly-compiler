@@ -105,6 +105,8 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       · rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
         · cases h; exact ht
         · cases h
+      rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · cases h
       cases h
       split
       · rename_i k hk

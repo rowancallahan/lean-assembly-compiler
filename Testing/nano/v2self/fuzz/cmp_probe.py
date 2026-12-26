@@ -65,6 +65,13 @@ P = [
  ("reject: ( ) empty condition", two("( )")),
  ("reject: a < b &&", two("a < b &&")),
  ("reject: a ! b", two("a ! b")),
+ # `!` may end a Lean name: `a!=c` is the name `a!` then `=c` (Lean rejects); nano rejects a word followed by `!`
+ ("reject: a!=b (a! is a name)", two("a!=b")), ("reject: a!= b", two("a!= b")),
+ ("reject: h a!=b", V5 + "def h ( a : UInt64 ) : UInt64 := a + 1\n\n" + two("h a!=b").replace(V5, "")),
+ ("reject: let v1 := a; v1!=b", V5 + "def f ( a b : UInt64 ) : UInt64 := let v1 := a ; if v1!=b then 1 else 0\n\n" + two("a < b").split("def f ( a b : UInt64 ) : UInt64 := if a < b then 1 else 0\n\n")[1]),
+ ("reject: then! (keyword then !)", two("a < b then! ( a < b ) then 1 else 0 else if a < b")),
+ ("reject: a?=b", two("a?=b")),
+ ("a !=b", two("a !=b")), ("5!=b", two("5!=b")), ("(a)!=b", two("( a )!=b")), ("a != b+1 tight", two("a != b+1")),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]

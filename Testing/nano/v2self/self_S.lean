@@ -311,7 +311,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
     else if k == 91 then o
     else if k == 90 then s9 n x (p + 1) o
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew
-    else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14))
+    else if k == 14 then if rd x (s5 x p k) == 33 then bnew else s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14))
     else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o
     else if s23 k == 1 then
       let q := s5 x p k;
@@ -334,6 +334,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
         (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew)
       else bnew
+    else if rd x (s5 x p k) == 33 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k)
     else s9 n x (s5 x p k) (q0 o k)
 
 def s10 (x : List UInt8) : Buf := s9 16777216 x 0 bnew
