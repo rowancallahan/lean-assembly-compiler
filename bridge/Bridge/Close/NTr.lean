@@ -32,6 +32,7 @@ theorem envList_length (ρ : BVarIdx → V) : ∀ n, (envList ρ n).length = n
   | 0 => rfl
   | n + 1 => by simp [envList, envList_length ρ n]
 
+omit [SetTheory V] in
 theorem pushAll_envList (ρ : BVarIdx → V) : ∀ (n : Nat) (ρ' : BVarIdx → V) (i : Nat), i < n →
     pushAll (envList ρ n).reverse ρ' i = ρ i
   | 0, _, _, h => absurd h (Nat.not_lt_zero _)

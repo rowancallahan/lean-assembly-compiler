@@ -214,7 +214,7 @@ theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         have hrv : R2 oc.K v1.1 := by
           obtain ⟨kv', tv'⟩ := chk_keep hK2 hW hv rfl _ _ _ hcv
           exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
-        have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
+        have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl he1
         have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
           simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
         rw [hle]
@@ -383,7 +383,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         obtain ⟨G, hG⟩ := hok 0 e0 rfl
         simp only [OwnSpec.dest, OwnSpec.dsP, List.length_nil, Nat.add_zero] at hG
         have := finC_none1 _ _ _ _ (fun i hi => by simp at hi; subst hi; simp [OwnSpec.dest, OwnSpec.dsP]) hfc; subst this
-        have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
+        have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG
           (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
         rw [hu] at h2; simp (config := { decide := true }) [primF1, bsize_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
     · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
@@ -407,7 +407,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         have := finC_none1 _ _ _ _ (fun j hi => by
           simp at hi; rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;> simp [OwnSpec.dest, OwnSpec.dsP]) hfc
         subst this
-        have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG (.inr rfl)
+        have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl (by rw [hu]; rfl) hG
           (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
         rw [hu] at h2; simp (config := { decide := true }) [primF2F, bget_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin3F] at h
@@ -692,7 +692,7 @@ theorem tfail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         have hrv : R2 oc.K v1.1 := by
           obtain ⟨kv', tv'⟩ := chk_keep hK2 hW hv rfl _ _ _ hcv
           exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
-        have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
+        have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl he1
         have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
           simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
         rw [hle]
@@ -972,7 +972,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true) :
     ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧
       OwnSpec.progOk ps rs (Ks.drop n) (ds.drop n) = true ∧
-      ∀ i (hi : i < n), ∃ R, rs[i]? = some R ∧ (∀ x ∈ R, x ≤ 1) ∧ R.length = (dA ds i).nres ∧
+      ∀ i, i < n → ∃ R, rs[i]? = some R ∧ (∀ x ∈ R, x ≤ 1) ∧ R.length = (dA ds i).nres ∧
         ps[i]? = some ((Ks.getD i []).take (dA ds i).npw) ∧
         ∃ f, (means inp P.κ [] ds)[i]? = some f ∧
           DefR P.hb P.κ (sigs.getD i ([], [])).1 ((Ks.getD i []).take (dA ds i).npw) R f (semAt P ds i) ∧

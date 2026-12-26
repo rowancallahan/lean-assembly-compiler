@@ -456,7 +456,7 @@ theorem rep_open {G H ts : Buf} {st : St} {fs' : List Frame} {p : UInt64} {x : L
         have cq0 := cq 0 (by decide); simp only [UInt64.add_zero] at cq0
         exact ⟨l, r, by rw [cq0]; exact sa.frame es, by rw [cq 1 (by decide)]; exact sb.frame es, by rw [cq 2 (by decide)]; exact sw⟩⟩
     · -- the new row on its bucket chain
-      have hb := hashRep_snoc (ns := st.defs.map DefR.name) x (by simp; omega) hDG
+      have hb := hashRep_snoc (ns := st.defs.map DefR.name) x hDG
         (fun b hb hne => by
           rw [big _ (by rw [bktCell b hb]; omega) (by
             rw [bktCell b hb, ← hzz, bktCell (bktN x) (bkt_lt _)]; intro e; exact hne (UInt64.toNat_inj.mp (by omega)))])

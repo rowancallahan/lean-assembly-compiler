@@ -25,7 +25,7 @@ theorem rowRep_frame'' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
 [h27, h27 + k) and h[27] change and they represent `cur'` (same name and start, `k` more parameters) -/
 theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hD : inDefF fs = true) (cur' : DefR) (k : Nat)
     (hname : cur'.name = st.cur.name) (hpre : ∀ i (hi : i < st.cur.params.length), ∃ hi' : i < cur'.params.length, cur'.params[i] = st.cur.params[i])
-    (hk : cur'.params.length = st.cur.params.length + k) (hJ : (bget h 27).toNat + k ≤ 4096) (hl : h'.length = h.length)
+    (hk : cur'.params.length = st.cur.params.length + k) (hJ : (bget h 27).toNat + k ≤ 4096)
     (ed : h'.drop 184384 = h.drop 184384)
     (e : ∀ i : UInt64, i.toNat ≠ 27 →
       (i.toNat < 147520 + 8 * st.defs.length + 1 ∨ 147520 + 8 * st.defs.length + 7 ≤ i.toNat ∨ i.toNat = 147520 + 8 * st.defs.length + 5) →
@@ -186,7 +186,7 @@ theorem plain_core {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs
     eH _ (by rw [rk 6 (by decide)]; simp) (by rw [rk 6 (by decide)]; simp) (by rw [rk 6 (by decide)]; simp)
   have es : ShTabAgree g H := fun i a _ => eH i (by omega) (by omega) (by omega)
   have RH := rep_cur (h' := H) R1 hfs { st.cur with npw := st.nx, res := some w, loop := false } 0 rfl (fun i hi => ⟨hi, rfl⟩) rfl
-    (by omega) lH (by rw [← hH]; simp only [drop_bset0 _ _ _ (by rw [rk 4 (by decide)]; simp; omega), drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; simp; omega),
+    (by omega) (by rw [← hH]; simp only [drop_bset0 _ _ _ (by rw [rk 4 (by decide)]; simp; omega), drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; simp; omega),
       drop_bset0 _ _ _ (by rw [rk 1 (by decide)]; simp; omega)])
     (fun i _ c _ => eH i (by omega) (by omega) (by omega)) (by rw [eH 27 (by (try simp) <;> omega) (by (try simp) <;> omega) (by (try simp) <;> omega)]; rfl) g1
     (by rw [k2]; exact c2) (by rw [g3]; exact sw.frame es) (by rw [g4]; rfl) (by rw [k6]; exact c6) (fun i hi => absurd hi (Nat.not_lt_zero _))
@@ -347,7 +347,7 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
       drop_bset0 _ _ _ (by rw [rk 1 (by decide)]; (try simp) <;> omega)]
   have RC := rep_cur (h := G1) (h' := H) R2 hfs
     { st.cur with npw := 1, loop := true, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 } 1 rfl
-    (fun i hi => by dsimp only at hi; exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) lH ed
+    (fun i hi => by dsimp only at hi; exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) ed
     (fun i a b c => by
       dsimp only at b c
       rw [g27] at c
@@ -559,7 +559,7 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
   have RC := rep_cur (h := G1) (h' := H) R2 hfs
     { st.cur with npw := if n1 then st.cur.npw else st.cur.npw + w.width, params := st.cur.params ++ [w],
                   nni := if n1 then st.cur.nni else st.cur.nni + 1 } 1 rfl
-    (fun i hi => by exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) lH ed
+    (fun i hi => by exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) ed
     (fun i a b c => by
       rw [g27] at c
       exact cH i (by omega) (by omega) (by omega) a (by omega))
@@ -654,7 +654,7 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
   have q3 : bget H1 (d7 + 8 * st.defs.length.toUInt64 + 3) = bget g 25 := by
     rw [← hH1, bget_bset_eq _ _ _ _ rfl (by rw [rk 3 (by decide)]; (try simp) <;> omega)]
   have RA := rep_cur (h' := H1) R1 hfs { st.cur with res := some w } 0 rfl (fun i hi => ⟨hi, rfl⟩) rfl (by omega)
-    (by rw [← hH1, length_bset]) (by rw [← hH1]; exact drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; (try simp) <;> omega))
+    (by rw [← hH1]; exact drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; (try simp) <;> omega))
     (fun i a b c => e1 i (by omega)) (by rw [e1 27 (by (try simp) <;> omega)]; rfl)
     (by rw [e1 _ (by rw [rk 1 (by decide)]; (try simp) <;> omega)]; exact c1) (by rw [e1 _ (by rw [rk 2 (by decide)]; (try simp) <;> omega)]; exact c2)
     (by rw [q3]; exact sw.frame (fun i a _ => e1 i (by omega)))

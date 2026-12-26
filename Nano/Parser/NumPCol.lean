@@ -11,7 +11,7 @@ open Templates (NB NBL)
 theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hLIT : MLIT x d np ks ws f)
     {e : Nd} {dd : Nat} {Q : MO → Prop} {bs : List (Nat × List Bool)} {ts : List T3} {c : Nat} {rest b t g s : Buf}
     {S : List UInt64} {gb : UInt64}
-    (hf : e.ser.length ≤ f) (hnb : NB np e) (hdd : dd < 3) (hQ : QM Q) (hx : x.drop c = e.ser ++ rest) (hc : 0 < c)
+    (hf : e.ser.length ≤ f) (hnb : NB np e) (hQ : QM Q) (hx : x.drop c = e.ser ++ rest) (hc : 0 < c)
     (hI : MI b bs t (ts ++ [(0, u dd, 0)]) g s S) (hl : NumSpec.isL f ws (envOf bs) e = true)
     (hP : MCp x d Q bs ts g S gb (c + e.ser.length) (NumSpec.col (f + 1) ks ws (envOf bs) dd e)) :
     GM x d Q b (u (encB bs).length) t (u (ts.length + 1)) (u c) g s (u S.length) gb := by
@@ -49,7 +49,7 @@ theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   generalize hL : NumSpec.litG f ks ws (envOf bs) e = L at hr2 hI2 hga ⊢
   rw [Bool.false_or, List.nil_append] at hI2 ⊢
   rw [List.length_append, List.length_singleton]
-  refine m_close hQ (by omega) (S0 := S) (SL := L.1.1) hI2 ?_
+  refine m_close hQ (S0 := S) (SL := L.1.1) hI2 ?_
   intro hI3
   rw [col_succ, ite_eq_left hl, hL] at hP
   refine hP hr2 _ _ _ _ hI3 ?_
@@ -1005,6 +1005,6 @@ theorem m_col_succ {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     | prim pn cs => exact m_col_prim hK hCOL hH hI hl hP
     | loop z sv => exact m_col_loop hK hCOL hH hI hl hP
     | cont a => exact m_col_cont hK hCOL hH hI hl hP
-  · exact m_col_lit hK hLIT hf hnb hdd hQ hx hc hI hl hP
+  · exact m_col_lit hK hLIT hf hnb hQ hx hc hI hl hP
 
 end NumP

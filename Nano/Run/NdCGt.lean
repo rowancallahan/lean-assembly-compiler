@@ -176,7 +176,7 @@ theorem cgT_cont (hS : SK S K) (e : Nd) (IE : CGV S K e) :
   simp only [List.append_nil] at m2
   simpa [lV, popN_len, List.append_assoc] using m2
 
-theorem cgT_val (hS : SK S K) (e : Nd) (IE : CGV S K e) {t : UInt64} (ht : (e.ser).head? = some t) (t4 : t ≠ 4)
+theorem cgT_val (e : Nd) (IE : CGV S K e) {t : UInt64} (ht : (e.ser).head? = some t) (t4 : t ≠ 4)
     (t5 : t ≠ 5) (t11 : t ≠ 11) : ∀ (hd d i h : Nat) (c : List UInt64) (i' : Nat) (E : List Nat) (X : Nat),
     NB S.p e → SerAt K.X i e.ser → CT K hd d i h c i' E → 1 ≤ d → h + c.length < 2 ^ 24 →
     i' = i + e.ser.length ∧ Mt c (tm S e h ++ [.jal 0 ((X : Int) - ((h + lnV S e : Nat) : Int))]) h E X ∧ OpV e := by
@@ -200,39 +200,39 @@ theorem cgT_val (hS : SK S K) (e : Nd) (IE : CGV S K e) {t : UInt64} (ht : (e.se
   have m := Mt.app (mV.retarget X) (m0.at (by rw [tm_len, lV]) rfl)
   simpa using m
 
-theorem cgT_const (hS : SK S K) (v : UInt64) (IE : CGV S K (.const v)) : CGT S K (.const v) := by
+theorem cgT_const (v : UInt64) (IE : CGV S K (.const v)) : CGT S K (.const v) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.const v) IE (t := 1) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.const v) IE (t := 1) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
-theorem cgT_loc (hS : SK S K) (s : Nat) (w : Nat) (IE : CGV S K (.loc s w)) : CGT S K (.loc s w) := by
+theorem cgT_loc (s : Nat) (w : Nat) (IE : CGV S K (.loc s w)) : CGT S K (.loc s w) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.loc s w) IE (t := 2) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.loc s w) IE (t := 2) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
-theorem cgT_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IE : CGV S K (.bin op a b)) : CGT S K (.bin op a b) := by
+theorem cgT_bin (op : Nat) (a : Nd) (b : Nd) (IE : CGV S K (.bin op a b)) : CGT S K (.bin op a b) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.bin op a b) IE (t := 3) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.bin op a b) IE (t := 3) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
-theorem cgT_pair (hS : SK S K) (cs : List Nd) (IE : CGV S K (.pair cs)) : CGT S K (.pair cs) := by
+theorem cgT_pair (cs : List Nd) (IE : CGV S K (.pair cs)) : CGT S K (.pair cs) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.pair cs) IE (t := 6) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.pair cs) IE (t := 6) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
-theorem cgT_call (hS : SK S K) (n : Nat) (as : List Nd) (IE : CGV S K (.call n as)) : CGT S K (.call n as) := by
+theorem cgT_call (n : Nat) (as : List Nd) (IE : CGV S K (.call n as)) : CGT S K (.call n as) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.call n as) IE (t := 8) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.call n as) IE (t := 8) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
-theorem cgT_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IE : CGV S K (.prim pn as)) : CGT S K (.prim pn as) := by
+theorem cgT_prim (pn : Nat) (as : List Nd) (IE : CGV S K (.prim pn as)) : CGT S K (.prim pn as) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.prim pn as) IE (t := 9) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.prim pn as) IE (t := 9) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
-theorem cgT_loop (hS : SK S K) (z : Nd) (s : Nd) (IE : CGV S K (.loop z s)) : CGT S K (.loop z s) := by
+theorem cgT_loop (z : Nd) (s : Nd) (IE : CGV S K (.loop z s)) : CGT S K (.loop z s) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
-  have q := cgT_val hS (.loop z s) IE (t := 10) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
+  have q := cgT_val (.loop z s) IE (t := 10) (by simp [Nd.ser]) (by decide) (by decide) (by decide) hd d i h c i' E X nb sa hc h1 hh
   simpa only [tmT] using q
 
 end cg

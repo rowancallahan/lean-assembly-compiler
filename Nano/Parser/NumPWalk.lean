@@ -473,7 +473,7 @@ theorem m_cmp_succ {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
         S ++ w2 (La.1.2 || Lb.1.2) :: (La.1.1 ++ Lb.1.1).map u := by simp
     rw [hS] at hI5 ⊢
     have hI5' : MI b5 bs t5 (ts ++ [(4, u 0, gb)]) g5 s5 (S ++ w2 (La.1.2 || Lb.1.2) :: (La.1.1 ++ Lb.1.1).map u) := hI5
-    refine (m_close hQ (by omega) hI5' ?_).cast rfl (by simp) rfl rfl rfl
+    refine (m_close hQ hI5' ?_).cast rfl (by simp) rfl rfl rfl
     intro hI6
     refine hP1 (by simp [NumSpec.R.app, hA, hB]) _ _ _ _ hI6 ?_
     obtain ⟨X, hX, rfl⟩ := hga.trans hgb
@@ -658,7 +658,7 @@ theorem m_lpseq {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f
       rw [hS] at hI2 ⊢
       have hI2' : MI b2 bs t2 ((ts ++ [(9, u (sl + (i + 1)), u cs.length)]) ++ [(4, u 0, gb)]) g2 s2
           (S ++ w2 L.1.2 :: ((sl + i) :: L.1.1).map u) := by rw [← u0]; simpa using hI2
-      refine (m_close hQ (by omega) hI2' ?_).cast rfl (by simp) rfl rfl rfl
+      refine (m_close hQ hI2' ?_).cast rfl (by simp) rfl rfl rfl
       intro hI3
       have hlf : lf f ks ws (envOf bs) sl (e, i) = (⟨(sl + i) :: L.1.1, 0, L.1.2⟩ :: L.2.1, L.2.2) := by
         simp [lf, hle, hL]
@@ -730,7 +730,7 @@ theorem m_letg_np {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
     rw [hS] at hI2 ⊢
     have hI2' : MI b2 bs t2 (ts ++ [(4, u 0, gb)]) g2 s2 (S ++ w2 L.1.2 :: (sl :: L.1.1).map u) := by
       rw [← u0]; simpa using hI2
-    refine (m_close hQ (by omega) hI2' ?_).cast rfl (by simp) rfl rfl rfl
+    refine (m_close hQ hI2' ?_).cast rfl (by simp) rfl rfl rfl
     intro hI3
     refine hP hA _ _ _ _ hI3 ?_
     obtain ⟨X, hX, rfl⟩ := hga

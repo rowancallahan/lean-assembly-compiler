@@ -264,7 +264,7 @@ theorem o0_step {b : Buf} {j : Nat} (hj : j ≤ b.length) (hb : b.length < 2 ^ 6
   rw [o0_u b (by omega) (by omega)]; exact ⟨wr_length hj w, wr_getD hj w⟩
 
 theorem o3_eq {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hb : A.Φ.length < 2 ^ 30)
-    (g n d a b : Nat) (hg : g < 2 ^ 60) (hn : n < 2 ^ 60) (hd : d < 2 ^ 60) (ha : a < 2 ^ 60) (hb' : b < 2 ^ 60) :
+    (g n d a b : Nat) :
     RS W (o3 s (u g) (u n) (u d) (u a) (u b)) { A with Φ := A.Φ ++ [⟨g, n, 0, d, A.es.length, A.es.length, a, b⟩] } := by
   have h4 := (regs h).2.2.2.1
   have h7 := (regs h).2.2.2.2.2.2.1

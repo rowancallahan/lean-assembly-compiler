@@ -181,6 +181,7 @@ theorem u64_sep {p q : Nat} (hp : p < big) (hq : q < big)
     simp only [e2, beq_self_eq_true, ite_true] at e
     exact absurd (lit_sep hP hnat acc htab heqs hthms htabG hGall heqsE hBuf fc tc φ ρ e) (by decide)
 
+omit hmS in
 /-- the lengths of two byte lists whose encodings denote the same set agree (`lenN`) -/
 theorem encL_len {b b' : List UInt8} (h : SameDen M φ ρ (encL b) (encL b')) : b.length = b'.length := by
   have lift : ∀ l : List UInt8, SameDen M φ ρ (GenLenN.lenNC (encL l)) (litC l.length) := fun l =>
@@ -209,7 +210,7 @@ theorem encL_at {b b' : List UInt8} (h : SameDen M φ ρ (encL b) (encL b')) {i 
 theorem encL_sep {b b' : List UInt8} (hb : b.length < big) {Y : V}
     (d : Denotes M.cval env φ ρ (encL b) Y) (d' : Denotes M.cval env φ ρ (encL b') Y) : b = b' := by
   have h : SameDen M φ ρ (encL b) (encL b') := ⟨Y, d, d'⟩
-  have hlen := encL_len hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ h
+  have hlen := encL_len hP hnat acc htab heqs hthms htabG hGall heqsE hBuf fc tc φ ρ h
   apply List.ext_getElem hlen
   intro i h1 h2
   have := encL_at hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc φ ρ h (Nat.lt_trans h1 hb)

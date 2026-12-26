@@ -87,7 +87,7 @@ theorem getD_map_range' (y : Buf) {p j : Nat} (hj : j < p) :
 
 /-- the table during the verify walk of def `d = |ps|`: its offset and header set, its unused flags appended -/
 theorem tab1 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.length < 4096) {p r : Nat}
-    (hp : p < 2 ^ 20) (hr : r < 2 ^ 20) (f2 : Buf) :
+    (hp : p < 2 ^ 20) (f2 : Buf) :
     let t1 := o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u p)) (u r)) f2 (u 0) (u p) (u 1)
     t1 = t.set ps.length (u t.length) ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)) ∧
     EntA ps rs t1 ∧ t1.length = t.length + 2 + p := by
@@ -109,7 +109,7 @@ theorem tab2 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.len
     TInv (ps ++ [P]) (rs ++ [R]) (o37 16777216 (o37 16777216
       (o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u P.length)) (u R.length)) f2 (u 0) (u P.length) (u 1))
       f3 (u 0) (u P.length) (u 0)) v3 (u 0) (u R.length) (u 0)) := by
-  obtain ⟨e1, h4, hl1⟩ := tab1 h hd hp hr f2
+  obtain ⟨e1, h4, hl1⟩ := tab1 (r := R.length) h hd hp f2
   have h1 := h.1
   generalize o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u P.length)) (u R.length)) f2 (u 0)
     (u P.length) (u 1) = t1 at e1 hl1 h4
@@ -281,7 +281,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   have hK2 : ∀ k ∈ K, k ≤ 2 := by
     intro k hk; rw [← hK] at hk; simp at hk; obtain ⟨q, -, rfl⟩ := hk; exact cl_le _
   -- the table during verify
-  obtain ⟨e1, hE1, hl1⟩ := tab1 hT hd (p := d.npw) (r := d.nres) (by omega) (by omega) f2
+  obtain ⟨e1, hE1, hl1⟩ := tab1 hT hd (p := d.npw) (r := d.nres) (by omega) f2
   have hT1u : o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u d.npw)) (u d.nres)) f2 (u 0) (u d.npw) (u 1)
       = T1 := hT1
   rw [hT1u] at e1 hE1 hl1

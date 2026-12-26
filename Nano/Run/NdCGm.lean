@@ -29,13 +29,13 @@ theorem cgT (hS : SK S K) : ∀ e : Nd, CGT S K e
   | .ite cm a b t e => cgT_ite hS cm a b t e (cgV hS a) (cgV hS b) (cgT hS t) (cgT hS e)
   | .letE s w v b => cgT_letE hS s w v b (cgV hS v) (cgT hS b)
   | .cont e => cgT_cont hS e (cgV hS e)
-  | .const v => cgT_const hS v (cgV hS _)
-  | .loc s w => cgT_loc hS s w (cgV hS _)
-  | .bin op a b => cgT_bin hS op a b (cgV hS _)
-  | .pair cs => cgT_pair hS cs (cgV hS _)
-  | .call n as => cgT_call hS n as (cgV hS _)
-  | .prim pn as => cgT_prim hS pn as (cgV hS _)
-  | .loop z s => cgT_loop hS z s (cgV hS _)
+  | .const v => cgT_const v (cgV hS _)
+  | .loc s w => cgT_loc s w (cgV hS _)
+  | .bin op a b => cgT_bin op a b (cgV hS _)
+  | .pair cs => cgT_pair cs (cgV hS _)
+  | .call n as => cgT_call n as (cgV hS _)
+  | .prim pn as => cgT_prim pn as (cgV hS _)
+  | .loop z s => cgT_loop z s (cgV hS _)
 termination_by e => 3 * sizeOf e + 2
 end
 

@@ -69,7 +69,7 @@ theorem v5_c9 (h : Buf) (c a b w t n : UInt64) :
     · simp only [g1, g2, ite_true, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
   · simp only [g1, ite_false]; right; left; rw [bget_bset_other _ _ _ _ (by decide)]
 
-theorem fin_idx (c : UInt64) (hc : c.toNat ≤ 16386) :
+theorem fin_idx (c : UInt64) :
     (d5 + 8 * (c - 1) + 5).toNat ≠ 0 ∧ (d5 + 8 * (c - 1 - 1) + 7).toNat ≠ 0 := by
   have hd5 : d5.toNat = 16448 := rfl
   refine ⟨?_, ?_⟩ <;> intro e <;>
