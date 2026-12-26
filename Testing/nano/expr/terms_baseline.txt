@@ -1,43 +1,48 @@
 # terms.py: known differences (`TEXTHASH def kind TERMSHASH`) and floors (`floor MODE set compared equal`). TERM_CHECK.md
 floor fast examples 9 22
 floor fast kernels 28 205
-floor fast kernels-natural 3 10
-floor fast probes 357 906
+floor fast kernels-natural 6 14
+floor fast probes 400 993
 floor fast fuzz-nanogen 62 252
-floor fast hand-probes 125 589
+floor fast hand-probes 231 1141
 floor fast base-gaps 0 0
-floor fast widen_probe 78 130
+floor fast cmp_probe 51 160
+floor fast match_probe 79 83
+floor fast lit_probe 282 740
+floor fast widen_probe 112 195
 floor fast letnl_probe 32 90
-floor fast layout_probe 25 52
-floor fast fuzz-feat 58 295
+floor fast layout_probe 43 102
+floor fast fuzz-feat 75 384
 floor full examples 9 22
 floor full kernels 28 205
-floor full kernels-natural 3 10
-floor full probes 357 906
+floor full kernels-natural 6 14
+floor full probes 400 993
 floor full fuzz-nanogen 626 2570
-floor full hand-probes 125 589
+floor full hand-probes 231 1141
 floor full base-gaps 0 0
-floor full widen_probe 78 130
+floor full cmp_probe 51 160
+floor full match_probe 79 83
+floor full lit_probe 282 740
+floor full widen_probe 112 195
 floor full letnl_probe 32 90
-floor full layout_probe 25 52
-floor full fuzz-feat 491 2474
-floor full fuzz-feat-mutants 169 859
-floor full E 1 346
-floor full C 1 388
+floor full layout_probe 43 102
+floor full fuzz-feat 665 3315
+floor full fuzz-feat-mutants 243 1222
+floor full E 1 395
+floor full C 1 437
 d3a08d10156a - lean-rejects -  # base-gaps/base_gaps0
 4106a9cd3bfe - lean-rejects -  # base-gaps/base_gaps1
-b6df3be3a5e7 - lean-rejects -  # base-gaps/base_gaps10
-8ae4b4fb5f24 - lean-rejects -  # base-gaps/base_gaps11
 8a5a5cbfe421 - lean-rejects -  # base-gaps/base_gaps2
 9c79026b9fb2 - lean-rejects -  # base-gaps/base_gaps3
 6ca514f2bc3b - lean-rejects -  # base-gaps/base_gaps4
 494d45ee5cbc - lean-rejects -  # base-gaps/base_gaps5
 316048759625 - lean-rejects -  # base-gaps/base_gaps6
 67a375eeb2f8 - lean-rejects -  # base-gaps/base_gaps7
-6eba64d29d32 - lean-rejects -  # base-gaps/base_gaps8
-ed44a7c71945 - lean-rejects -  # base-gaps/base_gaps9
+daa29d9ff9ef - lean-rejects -  # fuzz-feat-mutants/cmpm83
 74f784909031 - lean-rejects -  # fuzz-feat/base52
 08c692ae73fb - lean-rejects -  # fuzz-feat/base69
+9010cd8a5b1a - lean-rejects -  # fuzz-feat/cmp36
+8d9806efc927 - lean-rejects -  # fuzz-feat/cmp72
 a9f109ad4ecc - lean-rejects -  # fuzz-feat/cmp97
 692ff5bba72d - lean-rejects -  # fuzz-nanogen/g1037
 2dd416761935 - lean-rejects -  # fuzz-nanogen/g1229
