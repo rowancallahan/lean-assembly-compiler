@@ -291,9 +291,9 @@ def t38 (s : Buf) (d k : UInt64) (o : Buf) : UInt64 × Buf :=
   else (0, o)
 
 def t42 (s : Buf) (d k : UInt64) (o : Buf) : UInt64 × Buf :=
-  let (d1, o1) := t28 16777216 s d (t31 o 1 0);
+  let (d1, o1) := t28 67108864 s d (t31 o 1 0);
   if bget s d1 == 12 then
-    let (d2, o2) := t29 16777216 s d1 (t31 (bpush (t31 (t39 o1) 1 0) 34) 0 0);
+    let (d2, o2) := t29 67108864 s d1 (t31 (bpush (t31 (t39 o1) 1 0) 34) 0 0);
     t38 s d2 k o2
   else t38 s d1 k o1
 
@@ -357,7 +357,7 @@ def t32 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
       else if c < 12 then
         if k == 56 then t32 n t e (d + 1) (t30 s d 1) o
         else if k == 57 then
-          let (d1, o1) := t28 16777216 s d (t31 o 1 0);
+          let (d1, o1) := t28 67108864 s d (t31 o 1 0);
           if bget s d1 == 12 then t32 n t e (d1 + 2) (t30 (t30 s d1 12) (d1 + 1) 1) (bpush (bpush (bpush (t31 (t39 o1) 1 0) 34) 6) 32)
           else bnew
         else if t40 k == 1 then
