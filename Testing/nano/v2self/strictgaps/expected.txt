@@ -207,3 +207,8 @@ v13 rej acc
 v14 rej rej
 v15 acc acc
 v16 acc acc
+w01 rej rej
+w02 rej rej
+w03 rej acc
+w04 rej acc
+w05 rej acc

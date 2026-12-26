@@ -1,4 +1,4 @@
-# STRICT_GAPS (2026-12-26, branch keep_round1_strictgaps, base green 52b8f82f)
+# STRICT_GAPS (2026-12-26, branch keep_round1_strictgaps, base green 52b8f82f, merged with keep_round1_wave1 ecd10d0)
 
 Two strict-subset holes (nano accepted, Lean 4.35.0-rc3 rejected) closed by making trusted definitions stricter.
 Both changes only REJECT more; an accepted program keeps its meaning and code. NOT owner-approved yet (Testing/TRUST.md).
@@ -22,17 +22,29 @@ Rules (Nano/Parser/NumSpec.lean, header paragraph "DEFAULT EVENTS"):
   `evt` walks the body's tail position (`tl`); an event is a shift or a `let` anywhere off positions where Lean has an
   expected type.
 - (c) `mixIte`: literal then-branch and a default event anywhere in the else-branch (was: only on its spine).
+- (d) literal `match` on a discriminant with no type yet (`match 31 with | 5 => a | p => p`,
+  `let v := 3; match v with | 2 => a | _ => v`, `match (if a < b then 1 else 2) with | 1 => a | p => p`: Lean makes
+  the discriminant a Nat at the match, and defaults every other pending numeral there). After desugaring the match is
+  `let μ := E; if μ == literal then … else …`, the same tree as a hand-written let + if (which Lean accepts). `tl`
+  therefore counts a let on the tail walk whose body starts `if slot == literal` (`mLike`) as an event, unless its
+  value is typed at once (`typedV np`: a prim, a call, a parameter (slot below `npw`), or an operator whose left
+  operand is one of these). Under (b) such a def is then rejected only if it has a let-bound numeral; μ itself is
+  one when E is literal-only.
+  Lost to (d), all Lean-valid: the hand-written `let v := 3; if v == 2 then a else v` (accepted when written
+  `if 2 == v`), a literal `match` on a let-bound typed variable (`let c := a; match c with | 3 => …`) or on an
+  operator tree whose left operand is not a parameter / prim / call, in a def that has a let-bound numeral.
 
 Conservative on purpose: (b) rejects the whole def, not only the lets pending at the event (tracking which
 metavariables are still open at each event means modelling Lean's postponement order; not attempted). Not probed:
 a `let` inside the RIGHT operand of a shift.
 
-Implementation `u70/u80/u86/u87/u90–u92` (Nano/Parser/NumC.lean); proofs Nano/Parser/NumPEv.lean (new), NumPLw,
+Implementation `u70/u80/u86/u87/u90–u94` (Nano/Parser/NumC.lean); proofs Nano/Parser/NumPEv.lean (new), NumPLw,
 NumPDef, NumSound (`numOk` soundness statement unchanged).
 
 Compiler source the rule rejected, rewritten the way Lean forces (a literal let gets an explicit UInt64 operand):
-`s9` (Lex2), `o13 o32 o33 o38` (Own), `e48 e65` (Expr/Emit), `w32` (Expr/Dec). Lean accepted the old text of these
-(the lets were fixed before any event); they are casualties of the conservative rule (b).
+`s9` (Lex2), `o13 o32 o33 o38` (Own), `e48 e65` (Expr/Emit), `w32` (Expr/Dec); for (d) `s22` (Lex2: `if v == 0` is
+now `if 0 == v`). Lean accepted the old text of these (the lets were fixed before any event); they are casualties
+of the conservative rules (b) and (d).
 
 ## 2. Def names vs Lean's root names (NameSpec)
 
@@ -46,11 +58,14 @@ parameter or let named `flip`/`id`/`max` is fine in Lean and stays accepted (pro
 - Spec (trusted): Nano/Lexer/NameSpec.lean `namesOk` (the identifier after a `def` token is not in `rootNames`,
   Nano/Lexer/NameData.lean), hooked into `DsSpec.ds := (dsM ts).bind NameSpec.keep`. `pOf` and every statement over
   it are textually unchanged. Separate from the lexer's identifier rule (LEX-KEYWORDS); new files.
-- Compiler: `t10 := let o := t30 t; if j10 o == 1 then o else []` (Dsg), `j10/j1/j2/j3/j4` (NameC), table `j9`, `j20`
+- Compiler: `t10 := let o := t30 t; if j10 o == 1 then o else []` (Dsg), `j10/j1/j2/j3/j4` (NameC), table `j9`, `j5`
   (NameTab, generated). `j4` rejects by shape every name `inst` + capital letter (Lean's instance names, 846 of the
-  2001); the other 1155 are looked up by the 64-bit hash `h*257 + c` of the def name in a sorted table (binary search
-  down to 16 values, one def). A hash collision only rejects.
-- Proof: NameTabP (every listed name has the shape or its hash hits, kernel), NameSound `j4_ok`, `j10_sound`, DsSound
+  2001). The other 1155 are looked up by a 21-bit hash `g = (h * A) >>> 43` of the 64-bit name hash `h` (`h*257 + c`):
+  the sorted values are packed three to a 64-bit constant (385 constants), binary search down to 8 constants, each
+  tested by `j5 r g k`. A def name that is no root name is rejected with probability 1155 / 2^21 = 0.06%; the
+  multiplier `A` was searched (seed in gen_names.py) so that none of the 8282 def names in this repository
+  (compiler, examples, tests, probes) is.
+- Proof: NameTabP (every listed name has the shape or its hash hits, kernel; same statement as with the 64-bit table), NameSound `j4_ok`, `j10_sound`, DsSound
   `t10_sound` (statement unchanged). C's own names: `NameSpec.namesOk_short` (every def name is one character or has a digit/`_` second;
   no root name is).
 
@@ -58,48 +73,58 @@ Conservative: also rejects a clashing name inside `namespace N`, an unused `def 
 `Function`, `get` that Lean would accept as a def (probes g06 g07 g08 g11 g12 g17), and every `inst` + capital name
 (`instFoo`, g18; `instr` is accepted, g21).
 
-Why the table has this shape (found by the x86 self-host test, which main_checks runs only with X86=1):
-the compiler takes at most 512 defs and 1 MiB of code. C with the x86 back end (self_X) had 499 defs / 707,056 bytes
-on green. A compiled table entry costs ~150 bytes (a 64-bit constant is 16 instructions). The first version (2001
-entries in 32 chain defs) made self_X 540 defs: rejected. All 2001 in a tree: over 1 MiB. Hence shape rule + 1155
-entries in one def. self_X is now **510 defs / 905,940 bytes: 2 defs and 142 KiB below the limits**; other branches
-that add defs to C will hit the 512-def limit on x86.
+Table size (the compiler takes at most 1 MiB of code; a compiled 64-bit constant costs 64 bytes, a compare-and-branch
+about 88). Measured on C with the x86 back end (self_X), the largest self source:
+
+| | defs | self_X code bytes |
+|---|---|---|
+| wave1 ecd10d0 (no name check) | 506 | 720,576 |
+| first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
+| now (21-bit hashes, 3 per constant) | 519 | 784,044 (**+63,468** over wave1, numeral rules included) |
 
 ## Counts
 
-| | before (green B2) | after |
+"before" = the compiler of keep_round1_wave1 ecd10d0 (the first version of this branch was measured against green
+52b8f82f: 349/507 before and after).
+
+| | before (wave1 B2) | after |
 |---|---|---|
-| probe_count.sh (507 probes of keep_round1_probes; script copied, data not) | nano 349, violations 0 | nano 349, violations 0; gained 0, lost 0 |
-| strictgaps/run.sh (161 new probes, Testing/nano/v2self/strictgaps) | VIOLATION 46 | nano 59, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that it accepted before | | 36 (29 numeral, 7 names) |
-| compiler defs rewritten | | 8 (list above) |
-| qfuzz.py generator programs (seed 20261203, 150) nano rejects that it accepted before | | 6, all Lean-valid |
+| probe_count.sh (507 probes, Testing/nano/probeset) | nano 365, violations 0 | nano 365, violations 0; lost 0 |
+| strictgaps/run.sh (214 probes, Testing/nano/v2self/strictgaps) | VIOLATION 60 | nano 76, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that it accepted before | | 54 (47 numeral, 7 names) |
+| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1588, Lean only 1803, violations 0 |
+| feat_fuzz.py seed 20261226, 40 per feature (base, match, shift, asc, mix) + 40 mutants | accepts 90 + 53, violations 0 | accepts 85 + 49, violations 0 |
+| compiler defs rewritten | | 9 (list above) |
+| qfuzz.py programs (seed 20261203, 150) rejected that green accepted (first version, before rule (d)) | | 6, all Lean-valid |
 
-The 36 are all boundary probes written for this task; no program of the 507-probe set, the examples or the self
-sources other than the 8 defs is lost.
+The 54 are boundary probes written for this task (a–f, r, u, v, w: numerals; g: names; r01–r14 are the repros sent by
+the coordinating session, t13 included as r14). No program of the 507-probe set, the examples or the self sources
+other than the 9 defs is lost. On generated programs the cost is visible: 9 of the 143 programs wave1 accepts in
+the feat_fuzz run (6%) are now rejected, all Lean-valid (2 base, 3 shift, 4 mutants).
 
-The 6 fuzz programs show the cost of rule (b): e.g. `(let f51 := 147; (let j := i; 36))`: an unused numeral let (Nat
-in Lean, harmless) next to an off-tail let. A possible refinement, not done (spec + proofs + full regeneration):
-require "no default event" only when some let-bound numeral group has UInt64 evidence; a group that stays Nat is
-defaulted to Nat by Lean whenever the event happens.
+The cost is rule (b): e.g. `(let f51 := 147; (let j := i; 36))`: an unused numeral let (Nat in Lean, harmless) next
+to an off-tail let. A possible refinement, not done (spec + proofs + full regeneration): require "no default event"
+only when some let-bound numeral group has UInt64 evidence; a group that stays Nat is defaulted to Nat by Lean
+whenever the event happens. For (d): decide `typedV` from the numeral groups (the let's slot is in no group) instead
+of from the value's shape.
 
 Other test data changed: Testing/denotes_real/CloseE2E.lean fragment "clash" used `def id` (Lean rejects that text
 at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv2arm) regenerated, SHA256SUMS.
 
 ## Costs
 
-- B2.bin 612,584 → 808,576 bytes (+32%), GA_arm.bin 614,908 → 739,480, self_X 707,056 → 905,940: mostly the table.
-  C has 392 defs (was 381: `j1 j2 j3 j4 j9 j10 j20 t30`, `u90 u91 u92`).
-- Nano/Expr/LeanC.lean 5.6 MB; Cert has 76 Defs files (was 74).
-- Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def is a
-  58,000-byte list literal).
+- B2.bin 623,212 (wave1) → 686,680 bytes (+10%), GA_arm.bin 627,948 → 665,944, self_X 720,576 → 784,044.
+  C has 401 defs (wave1: 388; new: `j1 j2 j3 j4 j5 j9 j10 t30`, `u90 u91 u92 u93 u94`).
+- Nano/Expr/LeanC.lean 3.9 MB → 4.1 MB; Cert has 76 Defs files (was 74).
+- Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def `j9`
+  is a 13,000-byte text, a 39,000-character list literal in SrcLink/Data9).
 - Nano/Main/SelfC and Nano/Expr/SelfSrc: the kernel `numOkP` check of C's AST no longer fits one evaluation in
   15 GB (killed at 13.5 GB); split into 7 parts of 64 defs (`nk0..nk6`, `all_split`).
 - Build time: see "Checks".
 
 ## Index-dependent tests
 
-Nano/Tests/SelfInQuiet (`S` regenerated: 258 push-free defs), SelfInPath (indices shifted, new step `X27d`/`X28t`
+Nano/Tests/SelfInQuiet (`S` regenerated: 264 push-free defs), SelfInPath (indices shifted, new step `X27d`/`X28t`
 for the `t10` wrapper), no other change needed.
 
 ## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed
@@ -112,46 +137,12 @@ rejected by both. The violations seen there are the base holes of section 1 (clo
 - `||| 0` is appended without parentheses: for `E = if c then a else b` it binds to the else-branch only. Same value,
   but the elaboration differs from the ascribed form (the then-branch gets no `||| 0`).
 
+With default events in mind (asked later): feascribe's compiler alone accepts `let v := 1; let y : UInt64 := a >>> 3;
+v + y` and `let v := 1; let w := a >>> 3; let y : UInt64 := v; y + w`; Lean rejects both (an ascribed shift is still
+an event: its amount literal is pending, and Lean defaults `v` to Nat there). That is the base hole, not the
+rewrite; rule (b) rejects both. Probes w01–w05 run them on this tree (wave1 ecd10d0 merged): rejected, as on wave1
+itself, which rejects every ascribed let of these probes (w03–w05 are Lean-valid).
+
 ## Checks (final tree)
 
-`ROOT=1 ROOT_JOBS=1 Testing/scripts/main_checks.sh`: **no FAIL** (6777 s):
-
-```
-PASS generated [0s] generated files: 239 inputs/outputs as recorded
-PASS spec [0s] Spec/ matches FROZEN.sha256 (16 files)
-PASS joint [255s] Joint + JointLean build; 8 finals depend on [propext, Classical.choice, Quot.sound]
-PASS leanchecker [989s] leanchecker --fresh Joint, JointLean: exit 0
-PASS nocap [1s] ExprSpec.noCap_iff builds; axioms [propext, Classical.choice, Quot.sound]
-PASS bridge [243s] bridge/: lake build BridgeReal: exit 0
-PASS close_e2e [32s] CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)
-PASS prelude [183s] check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; PreludeOk: acc AC
-SKIP prelude_reexport REEXPORT=1 check_prelude.sh (TinyG.lean re-export = pinned tinyg.ndjson): needs leanexpo
-SKIP arm JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set 
-SKIP x86 x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here
-PASS rv [1359s] nano_theorem_rv: axioms = pinned C_correctLO list (77: standard 3 + Sail RV model's); leanchec
-PASS root [1610s] OK: 8 theorems, axioms as pinned
-PASS selfhost [134s] SELFHOST GATE PASSED
-PASS fuzz_lean [209s] widen_probe: 79 probes on rv arm, 0 FAIL, 5 narrow
-PASS fuzz_qemu [52s] qfuzz seed 20261203 n 150 nin 3: OK=186 REJ=85 RESOURCE=9
-PASS fuzz_j [34s] PASS remu: 344 pairs (RISC-V = translated A64 = model)
-PASS mathlib [137s] math_diff seed 20261203: 728 cases (681 checked against Lean's own definitions), 4 example
-PASS leanc [1539s] LeanC regenerates identically; CLean (C_lean_all) builds
-SKIP nk_lean nk_lean: DEPFREE's checker, not in this tree
-MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)
-```
-
-- X86=1 not run (no ../deps/kraken here). Run separately: `Testing/nano/v2self/native_x86/test_jx86.sh`: all PASS
-  (examples, translator fixpoint, self_X fixpoint, B2 as x86-64 compiles C to B2.bin, divu/remu).
-- ARM=1 not run (S5). ARM-closure files touched: every Nano/ file listed below (Main/lakefile-arm.toml globs
-  `Nano.+`): Lexer/{DsSpec,Dsg,DsSound,DsTok,Lex2,Lex2Sound,NameC,NameData,NameSound,NameSpec,NameTab,NameTabP},
-  Parser/{NumSpec,NumC,NumPEv,NumPLw,NumPDef,NumSound}, Ownership/{Own,OwnPFrame}, Expr/{Emit,Dec,SelfSrc,CData,LeanC},
-  Main/SelfC, SelfHost/{Cert,SrcLink}/*, Tests/{SelfInPath,SelfInQuiet}.
-- `Testing/nano/v2self/arm/test_arm.sh`: 80 OK (not part of main_checks; it caught the stale B2_arm.bin).
-- `Testing/nano/v2self/strictgaps/run.sh`: 161 probes, 0 VIOLATION, 0 MISCOMPILE. `probe_count.sh`: 349/507 before
-  and after, lost 0. `names/gen_names.sh check`: current. `fuzz/slotnat_test.lean`: passes.
-- No sorry/admit/native_decide/new axiom; Spec/ untouched (spec step); review_axioms: 8 theorems, axioms as pinned.
-- Base keep_round1_final-green did not move (52b8f82f).
-- Build time: clean root `lake build` 1588 s (green, same machine: 1636 s): no slowdown. BUT the `leanc` step of
-  main_checks (Nano.Expr.LeanC + CLean) takes 1539 s, of which Nano.Expr.LeanC alone 1311 s: the table def `j20` is
-  one very large Expr. With the earlier 32-def table the same step took 460 s. This is well over the 10% mark for
-  that step; splitting `j20` would fix it but costs defs (512-def limit on x86, see section 2).
+CHECKS_PLACEHOLDER
