@@ -17,6 +17,10 @@ theorem noMatch_CE : DsSpec.matchTok ∉ SrcGen.T0 := by decide +kernel
 set_option maxRecDepth 200000 in
 theorem noNil_CE : DsSpec.noNilLet (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 set_option maxRecDepth 200000 in
+theorem noSwap_CE : DsSpec.noSwap (SrcGen.W0.length + 1) SrcGen.W0 false = true := by decide +kernel
+set_option maxRecDepth 200000 in
+theorem noWild_CE : DsSpec.noWild (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
+set_option maxRecDepth 200000 in
 theorem len_CE : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
 
 /-- a list check in two parts (the kernel evaluates `numOkP` of C in parts of 64 defs: one evaluation needs too much memory) -/
@@ -53,7 +57,7 @@ theorem bal_CE : LexSpec.bal SrcGen.W0 = true := by decide +kernel
 theorem pOf_C : pOf SrcGen.X0 = some Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokens (lexes_tokWF hl) SrcGen.tk0
-  exact pOf_eq ⟨_, LexSpec.lexesN_bal hl bal_CE, DsSpec.ds_id ht noMatch_CE len_CE noNil_CE names_CE⟩ hp num_CE
+  exact pOf_eq ⟨_, LexSpec.lexesN_bal hl bal_CE, DsSpec.ds_id ht noMatch_CE len_CE noNil_CE noSwap_CE noWild_CE names_CE⟩ hp num_CE
 
 /-- the inputs on which C's meaning does not hit the capacity (as SelfLink's `SelfIn`) -/
 def SelfInE : Type := {inp : List UInt8 // inp.length < 2 ^ 64 ∧ Sem κC Cert.PC.all inp ≠ .error .cap}

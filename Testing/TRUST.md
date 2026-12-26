@@ -103,7 +103,7 @@ All only REJECT more; an accepted program keeps its meaning.
    a let waits if its value is not typed at once, `typedV`; `d` = the waiting lets in scope). Off the tail walk
    (`sc` / `hit`): no let while a let waits, no tuple or match-like let with an untyped value, no shift while a let
    waits unless its amount is typed at once or is the one waiting let. On the tail walk: no let whose body starts
-   `if slot == literal` (a desugared literal `match`, `mLike`) unless its value is typed at once. What is argued
+   `if slot == literal` (a desugared literal `match`, `mLike`; also the or-pattern and two-scrutinee tests, in any arm of the chain) unless its value is typed at once. What is argued
    and tested, not proved: that these are all the places where Lean defaults a waiting numeral (375 probes in
    Testing/nano/v2self/strictgaps, amount_probe, feat_fuzz: 0 violations); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
    (d) new conjunct `nilOk`: no let's value has `[]` as a result leaf (through `if` branches, let bodies, tuple
@@ -127,6 +127,19 @@ fuzz_syntax (programs nano accepted and Lean rejects).
 Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
 inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
 `let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
+**Trusted-definition extension (keep_round1_fefuel, Testing/notes/FE_FUEL.md): `DsSpec.ds`** (Nano/Lexer/DsSpec.lean, read
+by `pOf` through `LexesD`). `ds` is now the old `ds` (renamed `dsM`: scope frame + match desugaring) followed by two
+steps on fuel-loop clauses; a text they do not touch keeps its words, so every program accepted before keeps its meaning,
+except that a single wildcard binder is now named by two dollar signs instead of `_` (a name the body cannot spell either way).
+1. `dsS` / `swap`: a loop whose FIRST clause starts with a name (`| n + 1, … => S | 0, … => Z`) gets its two clauses
+   exchanged. The parser then requires the forms `0, names` and `name + 1, names`, which are disjoint patterns, so
+   Lean's first-match rule gives both orders the same function.
+2. `dsW` / `wild`: between a clause's `|` and its `=>` the j-th `_` becomes the identifier of j + 2 dollar signs (not a
+   Lean name), so `| 0, _, _, a => a` has distinct binders that no body can name; a `_` in a body stays `_` and is
+   unbound, as Lean rejects it there.
+What is trusted: that after the match desugaring a `|` only starts a fuel-loop clause and a `=>` only ends its
+patterns (ParSpec accepts them nowhere else), and the two Lean-equivalence claims above. `widen_probe.py` (main_checks)
+checks 20 such texts against Lean (verdict and output).
 **LAYOUT (Testing/notes/LAYOUT.md).** What is in the headline closure: `emitXs` itself runs the SPEC check
 `LaySpec.layOk` (Nano/Expr/ExprSpec.lean:424; `emitXs src = .ok o` implies `layOk src`, Nano/Expr/ChkEmit.lean:66), so
 `layOk` (Nano/Lexer/LaySpec.lean) is a trusted definition of the statement. C's driver gates on its own check
@@ -151,6 +164,13 @@ of a `let` without `;`, Lean's `optSemicolon` = `checkLinebreakBefore`, rule NL)
 closes a `let` of its depth (rule S). With this the scan's offsets ARE in the headline chain: `l28_eq` (C's scan
 returns exactly `sites x` and the verdict) is used by `s10_sound`. `letnl_probe.py` (main_checks) checks 46 accept and
 reject probes against Lean, among them C's own source with its 1232 line-ending `;` removed (same code).
+
+**Pipeline sugar (keep_round1_fepipe, Testing/notes/FE_PIPE.md):** the trusted specs gained `<|`, `$`+space (token 52)
+and `|>` (token 53) in `LexSpec.opTable`, the two operators in `LaySpec` (`|>` is not an arm bar), and the rewrite
+`PipeSpec.pipe` inside `DsSpec.ds` (to plain application `f a ( x )`, before the match desugar). That the rewrite is
+Lean's meaning of the three notations is NOT proven (Lean's macros are not modelled): it is read off Init/Notation.lean
+and checked by 42 probes in `widen_probe.py` and 24 in `layout_probe.py` against real Lean. A text without these
+tokens passes `pipe` unchanged (`DsSpec.ds_id`, `noPipe_tokL`).
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).

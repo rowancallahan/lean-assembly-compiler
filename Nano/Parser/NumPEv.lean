@@ -57,67 +57,197 @@ theorem u94_ok {np P : Nat} {p : UInt64} (hp : p.toNat ≤ P) {x : Buf} (hxl : x
   | call id as => simp [NumSpec.typedL] at ht
   | _ => simp [hdr]
 
+/-- `u103`: a literal test of slot `s` is seen -/
+theorem u103_ok {x : Buf} (hxl : x.length < 2 ^ 23) {s : Nat} {a b : Nd} {r : Buf} {q : Nat}
+    (hx : x.drop q = a.ser ++ (b.ser ++ r)) (hs : s < 2 ^ 32) (hp : NumSpec.pat s a b = true) :
+    u103 x (u s) (u q) = 1 := by
+  have ha : ∀ (j m : Nat), u j + (OfNat.ofNat m : UInt64) = u (j + m) := fun j m => by rw [lit, u_add]
+  unfold u103
+  simp only [ha]
+  cases a with
+  | loc s' w' =>
+    cases b with
+    | const k =>
+      simp only [NumSpec.pat, beq_iff_eq] at hp
+      subst hp
+      have h0 : x.drop q = [2, u s', u w', 1] ++ ([k] ++ r) := by rw [hx]; simp [Nd.ser, toU]
+      have hl := drop_len h0 (by simp)
+      simp at hl
+      have g0 : bget x (u q) = 2 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
+      have g1 : bget x (u (q + 1)) = u s' := by have := xw' h0 (k := 1) (by simp) (by omega); simpa using this
+      have g3 : bget x (u (q + 3)) = 1 := by have := xw' h0 (k := 3) (by simp) (by omega); simpa using this
+      rw [g0, g1, g3]; simp
+    | _ => simp [NumSpec.pat] at hp
+  | ite c a2 b2 t e =>
+    cases a2 with
+    | loc s' w' =>
+      cases b2 with
+      | const k =>
+        simp only [NumSpec.pat, beq_iff_eq] at hp
+        subst hp
+        have h0 : x.drop q = [4, u c, 2, u s', u w', 1] ++ ([k] ++ (t.ser ++ (e.ser ++ (b.ser ++ r)))) := by
+          rw [hx]; simp [Nd.ser, toU]
+        have hl := drop_len h0 (by simp)
+        simp at hl
+        have g0 : bget x (u q) = 4 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
+        have g2 : bget x (u (q + 2)) = 2 := by have := xw' h0 (k := 2) (by simp) (by omega); simpa using this
+        have g3 : bget x (u (q + 3)) = u s' := by have := xw' h0 (k := 3) (by simp) (by omega); simpa using this
+        have g5 : bget x (u (q + 5)) = 1 := by have := xw' h0 (k := 5) (by simp) (by omega); simpa using this
+        rw [g0, g2, g3, g5]; simp
+      | _ => simp [NumSpec.pat] at hp
+    | _ => simp [NumSpec.pat] at hp
+  | bin op a2 b2 =>
+    cases a2 with
+    | bin o1 a3 b3 =>
+      cases a3 with
+      | loc s1 w1 =>
+        cases b3 with
+        | const k1 =>
+          cases b2 with
+          | bin o2 a4 b4 =>
+            cases a4 with
+            | loc s2 w2' =>
+              cases b4 with
+              | const k2 =>
+                simp only [NumSpec.pat, Bool.or_eq_true, beq_iff_eq] at hp
+                have h0 : x.drop q = [3, u op, 3, u o1, 2, u s1, u w1, 1, k1, 3, u o2, 2, u s2, u w2', 1] ++
+                    ([k2] ++ (b.ser ++ r)) := by rw [hx]; simp [Nd.ser, toU]
+                have hl := drop_len h0 (by simp)
+                simp at hl
+                have g0 : bget x (u q) = 3 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
+                have g2 : bget x (u (q + 2)) = 3 := by have := xw' h0 (k := 2) (by simp) (by omega); simpa using this
+                have g4 : bget x (u (q + 4)) = 2 := by have := xw' h0 (k := 4) (by simp) (by omega); simpa using this
+                have g5 : bget x (u (q + 5)) = u s1 := by have := xw' h0 (k := 5) (by simp) (by omega); simpa using this
+                have g7 : bget x (u (q + 7)) = 1 := by have := xw' h0 (k := 7) (by simp) (by omega); simpa using this
+                have g9 : bget x (u (q + 9)) = 3 := by have := xw' h0 (k := 9) (by simp) (by omega); simpa using this
+                have g11 : bget x (u (q + 11)) = 2 := by have := xw' h0 (k := 11) (by simp) (by omega); simpa using this
+                have g12 : bget x (u (q + 12)) = u s2 := by have := xw' h0 (k := 12) (by simp) (by omega); simpa using this
+                have g14 : bget x (u (q + 14)) = 1 := by have := xw' h0 (k := 14) (by simp) (by omega); simpa using this
+                rw [g0, g2, g4, g5, g7, g9, g11, g12, g14]
+                rcases hp with rfl | rfl <;> simp
+              | _ => simp [NumSpec.pat] at hp
+            | _ => simp [NumSpec.pat] at hp
+          | _ => simp [NumSpec.pat] at hp
+        | _ => simp [NumSpec.pat] at hp
+      | _ => simp [NumSpec.pat] at hp
+    | _ => simp [NumSpec.pat] at hp
+  | _ => simp [NumSpec.pat] at hp
+
+/-- `u102`: an `if` chain testing slot `s` against a literal is seen -/
+theorem u102_ok {np : Nat} {x : Buf} (hxl : x.length < 2 ^ 23) {s : Nat} (hs : s < 2 ^ 32) :
+    ∀ (n : Nat) (e : Nd) (r : Buf) (q f : Nat), x.drop q = e.ser ++ r → NB np e → NumSpec.tst s f e = true →
+    u102 n x (u s) (u q) = 1
+  | 0, _, _, _, _, _, _, _ => rfl
+  | n + 1, e, r, q, f, hx, hnb, ht => by
+    have hcl := drop_len hx (ser_pos e)
+    have ha : ∀ (j m : Nat), u j + (OfNat.ofNat m : UInt64) = u (j + m) := fun j m => by rw [lit, u_add]
+    cases f with
+    | zero => simp [NumSpec.tst] at ht
+    | succ f =>
+      cases e with
+      | ite c a b t el =>
+        have h0 : x.drop q = [4, u c] ++ (a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ r)))) := by rw [hx]; simp [Nd.ser, toU]
+        have hxa : x.drop (q + 2) = a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ r))) := by simpa using drop_shift h0
+        have hxb : x.drop (q + 2 + a.ser.length) = b.ser ++ (t.ser ++ (el.ser ++ r)) := drop_shift hxa
+        have hxt : x.drop (q + 2 + a.ser.length + b.ser.length) = t.ser ++ (el.ser ++ r) := drop_shift hxb
+        have hxe : x.drop (q + 2 + a.ser.length + b.ser.length + t.ser.length) = el.ser ++ r := drop_shift hxt
+        have hlen : (Nd.ite c a b t el).ser.length = 2 + a.ser.length + b.ser.length + t.ser.length + el.ser.length := by
+          simp [Nd.ser]; omega
+        have hna := nb_kids hnb a (by simp [kids])
+        have hnbb := nb_kids hnb b (by simp [kids])
+        have hnt := nb_kids hnb t (by simp [kids])
+        have hne := nb_kids hnb el (by simp [kids])
+        have g0 : bget x (u q) = 4 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
+        have g1 : bget x (u (q + 1)) = u c := by have := xw' h0 (k := 1) (by simp) (by omega); simpa using this
+        unfold u102
+        simp only [ha]
+        rw [g0, if_pos (show ((4 : UInt64) == 4) = true from rfl), g1]
+        by_cases hcond : ((if (u c == 1) = true then u103 x (u s) (u (q + 2)) else 0) == 1) = true
+        · rw [if_pos hcond]
+        rw [if_neg hcond]
+        simp only [NumSpec.tst, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at ht
+        have hel : NumSpec.tst s f el = true := by
+          rcases ht with ⟨rfl, hp⟩ | ht
+          · exfalso
+            apply hcond
+            rw [if_pos (show (u 1 == (1 : UInt64)) = true from rfl), u103_ok hxl hxa hs hp]; rfl
+          · exact ht
+        rcases u15_ok (by omega) hxa hna with h15 | ⟨h15, -⟩
+        · rw [h15, u15_zero', u15_zero']; rfl
+        rw [h15]
+        rcases u15_ok (by omega) hxb hnbb with h15b | ⟨h15b, -⟩
+        · rw [h15b, u15_zero']; rfl
+        rw [h15b]
+        rcases u15_ok (by omega) hxt hnt with h15t | ⟨h15t, -⟩
+        · rw [h15t]; rfl
+        rw [h15t]
+        have hq : (u (q + 2 + a.ser.length + b.ser.length + t.ser.length) == 0) = false := by
+          rw [u0]; exact u_ne (by omega) (by omega) (by omega)
+        simp only [hq, Bool.false_eq_true, ite_false]
+        exact u102_ok hxl hs n el r _ f hxe hne hel
+      | _ => simp [NumSpec.tst] at ht
+
+/-- `u104`: a match-like body is seen -/
+theorem u104_ok {np : Nat} {x : Buf} (hxl : x.length < 2 ^ 23) {s : Nat} (hs : s < 2 ^ 32) {b : Nd} {r : Buf} {q f : Nat}
+    (hx : x.drop q = b.ser ++ r) (hnb : NB np b) (hm : NumSpec.mLike s f b = true) : u104 x (u s) (u q) = 1 := by
+  have hcl := drop_len hx (ser_pos b)
+  have ha : ∀ (j m : Nat), u j + (OfNat.ofNat m : UInt64) = u (j + m) := fun j m => by rw [lit, u_add]
+  unfold u104
+  rw [tag_rd hx (by omega)]
+  cases b with
+  | letE s2 w2' v2 b2 =>
+    have h0 : x.drop q = [5, u s2, u w2'] ++ (v2.ser ++ (b2.ser ++ r)) := by rw [hx]; simp [Nd.ser, toU]
+    have hxv : x.drop (q + 3) = v2.ser ++ (b2.ser ++ r) := by simpa using drop_shift h0
+    have hxb : x.drop (q + 3 + v2.ser.length) = b2.ser ++ r := drop_shift hxv
+    have hlen : (Nd.letE s2 w2' v2 b2).ser.length = 3 + v2.ser.length + b2.ser.length := by simp [Nd.ser]; omega
+    simp only [hdr, List.getD_cons_zero, show ((5 : UInt64) == 5) = true from rfl, ite_true, ha]
+    rcases u15_ok (by omega) hxv (nb_kids hnb v2 (by simp [kids])) with h15 | ⟨h15, -⟩
+    · rw [h15]; rfl
+    rw [h15]
+    have hq : (u (q + 3 + v2.ser.length) == 0) = false := by rw [u0]; exact u_ne (by omega) (by omega) (by omega)
+    simp only [hq, Bool.false_eq_true, ite_false]
+    exact u102_ok hxl hs _ b2 r _ f hxb (nb_kids hnb b2 (by simp [kids])) hm
+  | ite c a b2 t el =>
+    simp only [hdr, List.getD_cons_zero, show ((4 : UInt64) == 5) = false from rfl, Bool.false_eq_true, ite_false]
+    exact u102_ok hxl hs _ _ r q f hx hnb hm
+  | _ => cases f <;> simp [NumSpec.mLike, NumSpec.tst] at hm
+
 /-- `u93`: a match-like let is seen -/
 theorem u93_ok {np P : Nat} {p : UInt64} (hp : p.toNat ≤ P) {x : Buf} (hxl : x.length < 2 ^ 23) {s w : Nat} {v b : Nd}
-    {r : Buf} {i : Nat} (hx : x.drop i = (Nd.letE s w v b).ser ++ r) (hnv : NB np v)
-    (hm : (NumSpec.mLike s b && !NumSpec.typedV P v) = true) :
+    {r : Buf} {i f : Nat} (hx : x.drop i = (Nd.letE s w v b).ser ++ r) (hnb : NB np (.letE s w v b))
+    (hm : (NumSpec.mLike s f b && !NumSpec.typedV P v) = true) :
     u93 x (u i) (u (i + 3 + v.ser.length)) p = 1 := by
   have hcl := drop_len hx (ser_pos _)
   have ha : ∀ (j m : Nat), u j + (OfNat.ofNat m : UInt64) = u (j + m) := fun j m => by rw [lit, u_add]
   rw [Bool.and_eq_true] at hm
   obtain ⟨hm1, hm2⟩ := hm
   have hm2' : NumSpec.typedV P v = false := by simpa using hm2
+  obtain ⟨hs32, -, hnv, hnbb⟩ := hnb
   have h0 : x.drop i = [5, u s, u w] ++ (v.ser ++ (b.ser ++ r)) := by rw [hx]; simp [Nd.ser, toU]
   have hxv : x.drop (i + 3) = v.ser ++ (b.ser ++ r) := by simpa using drop_shift h0
   have hxb : x.drop (i + 3 + v.ser.length) = b.ser ++ r := drop_shift hxv
   have hs : bget x (u (i + 1)) = u s := by have := xw' h0 (k := 1) (by simp) (by omega); simpa using this
   have hv : bget x (u (i + 3)) = (hdr v).getD 0 0 := tag_rd hxv (by omega)
-  have hlb := drop_len hxb (ser_pos _)
   obtain ⟨T, hxT⟩ : ∃ T, x.drop (i + 3) = v.ser ++ T := ⟨_, hxv⟩
   unfold u93
   simp only [ha]
-  rw [hs]
-  cases b with
-  | ite c a b2 t el =>
-    cases a with
-    | loc s' w' =>
-      cases b2 with
-      | const k =>
-        simp only [NumSpec.mLike, Bool.and_eq_true, beq_iff_eq] at hm1
-        obtain ⟨rfl, rfl⟩ := hm1
-        have hb0 : x.drop (i + 3 + v.ser.length) = [4, u 1, 2, u s', u w', 1] ++ ([k] ++ (t.ser ++ (el.ser ++ r))) := by
-          rw [hxb]; simp [Nd.ser, toU]
-        have hbl := drop_len hb0 (by simp)
-        simp at hbl
-        have g0 : bget x (u (i + 3 + v.ser.length)) = 4 := by have := xw' hb0 (k := 0) (by simp) (by omega); simpa using this
-        have g1 : bget x (u (i + 3 + v.ser.length + 1)) = u 1 := by have := xw' hb0 (k := 1) (by simp) (by omega); simpa using this
-        have g2 : bget x (u (i + 3 + v.ser.length + 2)) = 2 := by have := xw' hb0 (k := 2) (by simp) (by omega); simpa using this
-        have g3 : bget x (u (i + 3 + v.ser.length + 3)) = u s' := by have := xw' hb0 (k := 3) (by simp) (by omega); simpa using this
-        have g5 : bget x (u (i + 3 + v.ser.length + 5)) = 1 := by have := xw' hb0 (k := 5) (by simp) (by omega); simpa using this
-        rw [g0, g1, g2, g3, g5]
-        have hgo : (if u94 x (u (i + 3)) p == 1 then (0 : UInt64)
-            else if bget x (u (i + 3)) == 3 then (if u94 x (u (i + 5)) p == 1 then 0 else 1) else 1) = 1 := by
-          cases v with
-          | bin op a2 b3 =>
-            have hxa : x.drop (i + 3 + 2) = a2.ser ++ (b3.ser ++ T) := by
-              have h1 : x.drop (i + 3) = [3, u op] ++ (a2.ser ++ (b3.ser ++ T)) := by rw [hxT]; simp [Nd.ser, toU]
-              simpa using drop_shift h1
-            rw [u94_ok hp hxl hxv hnv rfl, u94_ok hp hxl hxa hnv.2.1 hm2', hv]
-            simp [hdr]
-          | const k2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-          | loc s2 w2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-          | ite c2 a2 b3 t2 e2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-          | letE s2 w2 v2 b3 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-          | pair cs => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-          | call id as => simp [NumSpec.typedV, NumSpec.typedL] at hm2'
-          | prim pn as => simp [NumSpec.typedV, NumSpec.typedL] at hm2'
-          | loop z2 s2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-          | cont c2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
-        rw [hgo, show u 1 = (1 : UInt64) from rfl]
-        simp
-      | _ => simp [NumSpec.mLike] at hm1
-    | _ => simp [NumSpec.mLike] at hm1
-  | _ => simp [NumSpec.mLike] at hm1
+  rw [hs, u104_ok hxl hs32 hxb hnbb hm1, if_pos (show ((1 : UInt64) == 1) = true from rfl)]
+  cases v with
+  | bin op a2 b3 =>
+    have hxa : x.drop (i + 3 + 2) = a2.ser ++ (b3.ser ++ T) := by
+      have h1 : x.drop (i + 3) = [3, u op] ++ (a2.ser ++ (b3.ser ++ T)) := by rw [hxT]; simp [Nd.ser, toU]
+      simpa using drop_shift h1
+    rw [u94_ok hp hxl hxv hnv rfl, u94_ok hp hxl hxa hnv.2.1 hm2', hv]
+    simp [hdr]
+  | const k2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
+  | loc s2 w2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
+  | ite c2 a2 b3 t2 e2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
+  | letE s2 w2 v2 b3 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
+  | pair cs => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
+  | call id as => simp [NumSpec.typedV, NumSpec.typedL] at hm2'
+  | prim pn as => simp [NumSpec.typedV, NumSpec.typedL] at hm2'
+  | loop z2 s2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
+  | cont c2 => rw [u94_ok hp hxl hxv hnv hm2', hv]; simp [hdr]
 
 /-- `u94`, exactly (`P`: the parameter slots) -/
 theorem u94_eq {np P : Nat} (hP : P < 2 ^ 32) {x : Buf} (hxl : x.length < 2 ^ 23) {e : Nd} {r : Buf} {q : Nat}
@@ -206,6 +336,7 @@ theorem u101_ok {np P : Nat} (hP : P < 2 ^ 32) {x : Buf} (hxl : x.length < 2 ^ 2
     have hnv := nb_kids hnb v (by simp [kids])
     have h2 : bget x (u (i + 2)) = u w := by
       have := xw' h0 (k := 2) (by simp) (by omega); simpa using this
+    have hnb0 := hnb
     obtain ⟨hs, hw, -, -⟩ := hnb
     simp only [hdr, List.getD_cons_zero, show ((5 : UInt64) == 5) = true from rfl, ite_true] at h
     by_cases hd0 : d = 0
@@ -227,11 +358,11 @@ theorem u101_ok {np P : Nat} (hP : P < 2 ^ 32) {x : Buf} (hxl : x.length < 2 ^ 2
           bne_iff_ne, ne_eq, Bool.not_eq_true'] at hc
         obtain ⟨hc1, hc2⟩ := hc
         by_cases hw1 : w = 1
-        · have hm : (NumSpec.mLike s b && !NumSpec.typedV P v) = true := by
+        · have hm : (NumSpec.mLike s (2 ^ 24) b && !NumSpec.typedV P v) = true := by
             rcases hc1 with hc1 | hc1
             · exact absurd hw1 hc1
             · simp [hc1, hc2]
-          have h93 := u93_ok (np := np) (P := P) (p := u P) (by rw [u_toNat (by omega)]; exact Nat.le_refl _) hxl hx hnv hm
+          have h93 := u93_ok (np := np) (P := P) (p := u P) (by rw [u_toNat (by omega)]; exact Nat.le_refl _) hxl hx hnb0 hm
           rw [h93] at h
           simp only [hw1, decide_true, ite_true] at h
           exact absurd h (by decide)
@@ -358,7 +489,7 @@ theorem u98_ok {np P : Nat} (hP : P < 2 ^ 32) {x : Buf} (hl : x.length < 2 ^ 23)
       exact absurd h (by decide)
 
 theorem tl_letE (np f d s w : Nat) (v b : Nd) : NumSpec.tl np (f + 1) d (.letE s w v b) =
-    (NumSpec.sc np f d [v] || (NumSpec.mLike s b && !NumSpec.typedV np v) || NumSpec.tl np f (nxt np d s w v) b) := rfl
+    (NumSpec.sc np f d [v] || (NumSpec.mLike s f b && !NumSpec.typedV np v) || NumSpec.tl np f (nxt np d s w v) b) := rfl
 
 theorem tl_ite (np f d c : Nat) (a b t e : Nd) :
     NumSpec.tl np (f + 1) d (.ite c a b t e) = (NumSpec.sc np f d [t] || NumSpec.tl np f d e) := rfl
@@ -419,13 +550,13 @@ theorem u91_ok {np P : Nat} (hP : P < 2 ^ 32) {x : Buf} (hxl : x.length < 2 ^ 23
             have hne : (u (i + 3 + v.ser.length) == 0) = false := by
               rw [u0]; exact u_ne (by omega) (by omega) (by omega)
             simp only [hne, Bool.false_eq_true, ite_false] at h
-            cases hm : (NumSpec.mLike s b && !NumSpec.typedV P v)
+            cases hm : (NumSpec.mLike s f' b && !NumSpec.typedV P v)
             · rw [Bool.false_or]
               by_cases h93 : (u93 x (u i) (u (i + 3 + v.ser.length)) (u P) == 1) = true
               · rw [ite_eq_left h93] at h; exact absurd h (by decide)
               · rw [ite_eq_right h93, u100_ok hP hxl hx hnb hd] at h
                 exact u91_ok hP hxl n b r _ f' _ hxb hnbb (by omega) (by omega) (nxt_lt hd hnb.1) h
-            · have := u93_ok hp hxl hx hnv hm
+            · have := u93_ok hp hxl hx hnb hm
               rw [this] at h; simp at h
       · rw [ite_eq_right hh0] at h; exact absurd h (by decide)
     | ite c a b t el =>

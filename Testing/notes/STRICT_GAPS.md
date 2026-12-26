@@ -42,6 +42,11 @@ Rules (Nano/Parser/NumSpec.lean, header paragraph "DEFAULT EVENTS"):
   value is typed at once (`typedV np`: a prim, a call, a parameter (slot below `npw`), or an operator whose left
   operand is one of these). Under (b) such a def is then rejected only if it has a let-bound numeral; μ itself is
   one when E is literal-only.
+  wave1 26ce131 added or-patterns and two scrutinees (FE_MATCH): `mLike` also recognises their tests
+  (`(if μ == 3 then μ else 7) == μ`, `((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0`), in ANY arm of the `if` chain, and looks
+  past one let (the second scrutinee). Lean: `let v := 3; match a, v with | 1, _ => a | _, 2 => b | _, _ => v` is
+  rejected (a literal pattern for `v` in a later arm), `… | 1, _ => a | _, _ => v` accepted. wave1's compiler
+  accepted `match 3 with | 1 | 2 => a | p => p` and four more of these (probes wk01, wk03, wk07, wk08, wl03, wl04).
   Lost to (d), all Lean-valid: the hand-written `let v := 3; if v == 2 then a else v` (accepted when written
   `if 2 == v`), a literal `match` on a let-bound typed variable (`let c := a; match c with | 3 => …`) or on an
   operator tree whose left operand is not a parameter / prim / call, in a def that has a let-bound numeral.
@@ -51,7 +56,7 @@ let whose value is an operator on a local), every tuple counts as waiting fields
 waiting, and any off-tail let is a hit while a let waits although Lean accepts most hand-written ones and matches
 in let values or operands. 130 probes (x, y, z, q) were run against Lean for this version.
 
-Implementation `u70/u80/u86/u87/u90–u94`, `u98–u101` (Nano/Parser/NumC.lean); proofs Nano/Parser/NumPEv.lean (new), NumPLw,
+Implementation `u70/u80/u86/u87/u90–u94`, `u98–u104` (Nano/Parser/NumC.lean); proofs Nano/Parser/NumPEv.lean (new), NumPLw,
 NumPDef, NumSound (`numOk` soundness statement unchanged).
 
 Compiler source the rule rejected, rewritten the way Lean forces (a literal let gets an explicit UInt64 operand):
@@ -144,6 +149,9 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
    probes x, y, z, q. None in the 143 feat_fuzz programs wave1 accepts (the first version lost 9).
    To get more back: decide "waits" from the numeral groups instead of `typedV`, and stop a let's waiting at its
    first typed use (NumSpec + NumC + proof).
+   Also here (wave1 forms, probes wk, wl, wr): a `match` in a let value or operand while a numeral let waits
+   (`let v := 3; let w := (match a with | 1 | 2 => 7 | _ => 8); w + v`), a two-scrutinee match on a literal
+   (`match a, 3 with | 1, 2 => a | p, q => p`) or with a second scrutinee that is a let of a local.
 6. `let x : UInt64 := 1` next to a shift or an off-tail let (w03–w05; needs the ascription branch): see feascribe.
 7. Def names: `instFoo` (any `inst` + capital), a root name inside `namespace N`, names Lean has only as a
    namespace (`Lean`, `Function`), and 0.06% of other names (hash collision). To get the first three back: an exact
@@ -151,26 +159,25 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 
 ## Counts
 
-"before" = the compiler of keep_round1_wave1 ecd10d0 (the first version of this branch was measured against green
-52b8f82f: 349/507 before and after).
+"before" = the compiler of keep_round1_wave1 26ce131 (fepipe, fefuel, fematch merged; earlier versions of this
+branch were measured against wave1 ecd10d0 and green 52b8f82f).
 
 | | before (wave1 B2) | after |
 |---|---|---|
-| probe_count.sh (507 probes, Testing/nano/probeset) | nano 365, violations 0 | nano 365, violations 0; lost 0 |
-| strictgaps/run.sh (377 probes, Testing/nano/v2self/strictgaps) | VIOLATION 78 | nano 129, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that it accepted before | | 94 (of the first 245 probes: 62; 10 nil lets, 7 names, the rest numerals) |
-| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1747, Lean only 1644, violations 0 (first version of (b): 1588 / 1803) |
-| feat_fuzz.py seed 20261226, 40 per feature (base, match, shift, asc, mix) + 40 mutants | accepts 90 + 53, violations 0 | accepts 90 + 53, violations 0 (first version of (b): 85 + 49) |
+| probe_count.sh (507 probes, Testing/nano/probeset) | nano 374, violations 0 | nano 374, violations 0; lost 0 |
+| strictgaps/run.sh (431 probes, Testing/nano/v2self/strictgaps) | nano 344, VIOLATION 92 | nano 150, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 102 (boundary probes written to find the edge; 10 nil lets, 7 names, the rest numerals) |
+| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1747, Lean only 1644, violations 0 |
+| feat_fuzz.py seed 20261226, 40 per feature (all 12 features) + mutants, 950 programs | FEATFUZZ_BEFORE | accepts 223 + 101, violations 0 (1 finding that wave1 has too: `def do`, a keyword as def name, the lexer keyword list's job) |
 | compiler defs rewritten | | 9 (list above) |
-| qfuzz.py programs (seed 20261203, 150) rejected that green accepted (first version, before rule (d)) | | 6, all Lean-valid |
 
 p01, p02 are the two gate programs the first version of (b) rejected (letnl's match in a let value, varshift's
 shift.lean). These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;
 r01–r14 are the repros sent by the coordinating session, t13 included as r14). No program of the 507-probe set, the
 examples, the feat_fuzz run or the self sources other than the 9 defs is lost.
 
-The first version of rule (b) (any shift or off-tail let in a def with a let-bound numeral) lost 9 of those 143
-(6%) and 6 of 150 qfuzz programs; the scoped version loses none of the 143. For (d): `typedV` could be decided from
+The first version of rule (b) (any shift or off-tail let in a def with a let-bound numeral) lost 9 of 143
+feat_fuzz programs (6%) and 6 of 150 qfuzz programs; the scoped version loses none of them. For (d): `typedV` could be decided from
 the numeral groups (the let's slot is in no group) instead of from the value's shape.
 
 Other test data changed: Testing/denotes_real/CloseE2E.lean fragment "clash" used `def id` (Lean rejects that text
@@ -178,11 +185,12 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 
 ## Costs
 
-- B2.bin 623,212 (wave1) → 694,660 bytes (+11%), GA_arm.bin 627,948 → 673,280, self_X 720,576 → 792,024.
-  C has 408 defs (wave1: 388; new: `j1 j2 j3 j4 j5 j9 j10 t30`, `u90`–`u101`).
-- Nano.Expr.LeanC elaborates in 49 s (wave1's file: 44 s, same machine, `lake env lean`), measured before the nil
-  rule and the scoped event rule; the one-def 64-bit table had made it 1311 s.
-- Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 77 Defs files (was 74).
+- B2.bin 688,836 (wave1 26ce131) → 763,996 bytes (+11%), GA_arm.bin 678,956 → 727,684, self_X 786,200 → 861,360
+  (+75,160). C has 438 defs (wave1: 415; new: `j1 j2 j3 j4 j5 j9 j10 t70`, `u90`–`u104`; wave1's `t10` is now `t70`
+  and `t10` = `t70` + the name check).
+- Nano.Expr.LeanC elaborates in LEANC_T s (`lake env lean`; before the wave1 merge: 49 s against 44 s for wave1's
+  file); the one-def 64-bit table had made it 1311 s.
+- Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 84 Defs files (wave1: 80).
 - Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def `j9`
   is a 13,000-byte text, a 39,000-character list literal in SrcLink/Data9).
 - Nano/Main/SelfC and Nano/Expr/SelfSrc: the kernel `numOkP` check of C's AST no longer fits one evaluation in
@@ -191,8 +199,8 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 
 ## Index-dependent tests
 
-Nano/Tests/SelfInQuiet (`S` regenerated: 264 push-free defs), SelfInPath (indices shifted, new step `X27d`/`X28t`
-for the `t10` wrapper), no other change needed.
+Nano/Tests/SelfInQuiet (`S` regenerated), SelfInPath (indices shifted; wave1's `X28T` is now about `t70`; new step
+`X27j`/`g28n`/`X28N` for the `t10` wrapper), no other change needed.
 
 ## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed
 

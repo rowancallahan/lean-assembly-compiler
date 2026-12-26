@@ -10,9 +10,26 @@ A text with no `match` token (`t11`) is passed through unchanged, without alloca
 `t10` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
 tokens pass unchanged, no allocation); then `t16` copies the tokens between the markers, with the open scopes' name
 positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` compares names; `b` = 1: the next word `w` is `def`, a marker
-or the end, as it must be after a `section` / `end` between definitions).  `t20` is the desugaring.
+or the end, as it must be after a `section` / `end` between definitions).  `t30` then removes the
+pipeline sugar (`PipeSpec.pipe`, Nano/Lexer/PipeSpec.lean): `f a <| x` and `f a $ x` (token 52) become `f a (x)`, `x |> f a`
+(token 53) becomes `f a (x)`; `t40` finds whether there is such a token (no: the tokens pass unchanged, no allocation), `t34`
+is the pass (`t31` a token's class, `t36` the end of a term, `t33`/`t32` move the function part of a `|>` in front of its
+argument by three reversals in place).  `t20` is the match desugaring.
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
-has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one. -/
+has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one.
+An or-pattern of literals `| 3 | 7 | 9 =>` becomes `if (if μ == 3 then μ else if μ == 7 then μ else 9) == μ then`
+(`t60`, from the first literal; `DsSpec.lits`, `orCode`); `t61` is its part of the `t12` check (each literal is looked up
+and added).
+Two scrutinees `match E , F with | p , q => …` (`DsSpec.pat2`, `armCode2`): while a scrutinee is read its depth's cell is
+4 (one scrutinee) or 5 (two), `(`/`)` inside it open and close cells, a `,` at cell 4 emits `; let μ' :=` (`t65`: μ' is
+`$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed); `t62` is its part of the `t12` check
+(`DsSpec.add2`; `t63`: the key of a pair of literals; `t67`: a `,` follows the arm's first token).
+`t10` = `t54` after `t58` after the match desugaring `t50`.  `t58` (`DsSpec.swap`): a fuel loop whose step clause
+`| n + 1, … => …` comes first gets its two clauses exchanged.  `a` = 1 after a `→` until the next `|` (that `|` starts
+the first clause of a loop); `t56` finds the next `|` or `def`; `t55`: no loop has its step clause first (the tokens
+pass unchanged, no allocation).  `t54`: the wildcards of a fuel clause (`DsSpec.wild`).  Between a clause's `|`
+and its `=>` (`p` = 1) the `j`-th `_` becomes the identifier of `j + 2` dollar signs (`t52` writes them), so that
+`| 0, _, _, a => a` has distinct binders; `t51`: no `_` at all (the tokens pass unchanged, no allocation). -/
 import Nano.Main.Chain
 import Nano.Lexer.NameC
 set_option linter.unusedVariables false
@@ -47,9 +64,54 @@ def t8 (t : Buf) (j : UInt64) (o : Buf) : UInt64 × Buf :=
   if bget t (j + 1) == 14 then if x == 0 then (0, bnew) else if bget t x == 15 then if bget t (x + 1) == 14 then
     let y := t0 t (x + 1);
     if y == 0 then (0, bnew) else if bget t y == 7 then if bget t (y + 1) == 19 then
+      if t2 t (j + 1) x == 1 then (0, bnew) else if t3 t (j + 1) x == 1 then (0, bnew)
+      else if t2 t (x + 1) y == 1 then (0, bnew) else if t3 t (x + 1) y == 1 then (0, bnew) else
       ((y + 2) * 4 + 2, bpush (t5 (bpush (bpush (t6 16777216 t (x + 1) y (bpush (t6 16777216 t (j + 1) x (bpush (bpush o 2) 6)) 15)) 7) 9)) 13)
     else (0, bnew) else (0, bnew)
   else (0, bnew) else (0, bnew) else (0, bnew)
+
+def t60 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
+  | 0, t, j, o => (0, bnew)
+  | n + 1, t, j, o =>
+    if j < bsize t then
+      let e := t0 t j;
+      if e == 0 then (0, bnew)
+      else if bget t j == 5 then
+        if bget t e == 19 then ((e + 1) * 4 + 1, bpush (t5 (bpush (bpush (t6 16777216 t j e o) 7) 23)) 33)
+        else if bget t e == 18 then t60 n t (e + 1) (bpush (t5 (bpush (t6 16777216 t j e (bpush (t5 (bpush o 32)) 23)) 33)) 34)
+        else (0, bnew)
+      else (0, bnew)
+    else (0, bnew)
+
+def t65 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 36) 1) 36) 0
+
+def t66 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 0) 0) 0) 0) 0) 0) 0) 0
+
+def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
+  let e := t0 t j;
+  if j < bsize t then
+    if e == 0 then (0, bnew)
+    else if bget t e == 15 then
+      let g := t0 t (e + 1);
+      if e + 1 < bsize t then
+        if g == 0 then (0, bnew)
+        else if bget t g == 19 then
+          if bget t j == 5 then
+            if bget t (e + 1) == 5 then
+              ((g + 1) * 4 + 3, bpush (t66 (bpush (bpush (bpush (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 6)) 22)) 7) 27) 6)) 22)) 7) 7) 23)) 33)
+            else if t4 t (e + 1) g == 1 then
+              ((g + 1) * 4 + 3, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
+            else (0, bnew)
+          else if t4 t j e == 1 then
+            if bget t (e + 1) == 5 then
+              ((g + 1) * 4 + 3, bpush (t6 16777216 t (e + 1) g (bpush (t65 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
+            else if t4 t (e + 1) g == 1 then ((g + 1) * 4 + 2, if f == 1 then o else bpush o 34)
+            else (0, bnew)
+          else (0, bnew)
+        else (0, bnew)
+      else (0, bnew)
+    else (0, bnew)
+  else (0, bnew)
 
 def t7 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
   let e := t0 t j;
@@ -57,9 +119,10 @@ def t7 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
     if e == 0 then (0, bnew)
     else if bget t j == 5 then if bget t e == 19 then
         ((e + 1) * 4 + 1, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
-      else (0, bnew)
+      else t60 16777216 t j (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6)
     else if t4 t j e == 1 then if bget t e == 19 then ((e + 1) * 4 + 2, if f == 1 then o else bpush o 34) else (0, bnew)
     else if bget t j == 14 then if bget t e == 19 then
+        if t2 t j e == 1 then (0, bnew) else if t3 t j e == 1 then (0, bnew) else
         ((e + 1) * 4 + 2, bpush (t5 (bpush (t6 16777216 t j e (bpush (if f == 1 then o else bpush o 34) 2)) 9)) 13)
       else (0, bnew)
     else if bget t j == 6 then if f == 1 then t8 t j o else (0, bnew)
@@ -76,29 +139,44 @@ def t9 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if c == 1 then
         if t3 t i e == 1 then
           if bget t e == 18 then
-            let (q, o1) := t7 t (e + 1) 1 (bpush o 13);
-            if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
+            if bget s d == 4 then
+              let (q, o1) := t7 t (e + 1) 1 (bpush o 13);
+              if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
+            else if bget s d == 5 then
+              let (q, o1) := t64 t (e + 1) 1 (bpush o 13);
+              if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
+            else bnew
           else bnew
         else if t2 t i e == 1 then bnew
         else if k == 18 then bnew
         else if k == 19 then bnew
+        else if k == 15 then
+          if bget s d == 4 then t9 n t e d (bset s d 5) 1 (bpush (t65 (bpush (bpush o 13) 2)) 9)
+          else if bget s d == 5 then bnew
+          else t9 n t e d s 1 (bpush o 15)
+        else if k == 6 then t9 n t e (d + 1) (if d + 1 < bsize s then bset s (d + 1) 0 else bpush s 0) 1 (bpush o 6)
+        else if k == 7 then
+          if bget s d == 0 then if d == 0 then bnew else t9 n t e (d - 1) (bset s d 0) 1 (bpush o 7) else bnew
         else t9 n t e d s 1 (t6 16777216 t i e o)
       else if t2 t i e == 1 then
-        if bget s d == 1 then bnew else t9 n t e d s 1 (bpush (t5 (bpush o 2)) 9)
+        if bget s d == 1 then bnew else if bget s d == 3 then bnew else t9 n t e d (bset s d 4) 1 (bpush (t5 (bpush o 2)) 9)
       else if t3 t i e == 1 then bnew
       else if k == 18 then
         if bget s d == 1 then
           let (q, o1) := t7 t e 0 o;
           if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
+        else if bget s d == 3 then
+          let (q, o1) := t64 t e 0 o;
+          if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
         else if bget s d == 2 then bnew
         else t9 n t e d s 0 (bpush o 18)
       else if k == 6 then t9 n t e (d + 1) (if d + 1 < bsize s then bset s (d + 1) 0 else bpush s 0) 0 (bpush o 6)
       else if k == 7 then
-        if bget s d == 1 then bnew else if d == 0 then bnew else t9 n t e (d - 1) (bset s d 0) 0 (bpush o 7)
+        if bget s d == 1 then bnew else if bget s d == 3 then bnew else if d == 0 then bnew else t9 n t e (d - 1) (bset s d 0) 0 (bpush o 7)
       else if k == 1 then
-        if d == 0 then if bget s 0 == 1 then bnew else t9 n t e 0 (bset s 0 0) 0 (bpush o 1) else bnew
+        if d == 0 then if bget s 0 == 1 then bnew else if bget s 0 == 3 then bnew else t9 n t e 0 (bset s 0 0) 0 (bpush o 1) else bnew
       else t9 n t e d s 0 (t6 16777216 t i e o)
-    else if c == 1 then bnew else if d == 0 then if bget s 0 == 1 then bnew else o else bnew
+    else if c == 1 then bnew else if d == 0 then if bget s 0 == 1 then bnew else if bget s 0 == 3 then bnew else o else bnew
 
 def t14 (u : Buf) (k : UInt64) (t : Buf) (j : UInt64) : UInt64 :=
   if bget u (k + 1) == bget t (j + 1) then if bget u (k + 2) == bget t (j + 2) then if bget u (k + 3) == bget t (j + 3) then if bget u (k + 4) == bget t (j + 4) then if bget u (k + 5) == bget t (j + 5) then if bget u (k + 6) == bget t (j + 6) then if bget u (k + 7) == bget t (j + 7) then if bget u (k + 8) == bget t (j + 8) then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
@@ -113,6 +191,52 @@ def t13 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → UInt64
 def t15 (u : Buf) (id : UInt64) (t : Buf) (j : UInt64) : Buf :=
   bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush u id) (bget t (j + 1))) (bget t (j + 2))) (bget t (j + 3))) (bget t (j + 4))) (bget t (j + 5))) (bget t (j + 6))) (bget t (j + 7))) (bget t (j + 8))
 
+def t61 : Nat → Buf → UInt64 → Buf → UInt64 → UInt64 × Buf
+  | 0, t, j, u, id => (0, bnew)
+  | n + 1, t, j, u, id =>
+    if j + 9 < bsize t then
+      if bget t j == 5 then
+        if t13 16777216 u 0 id t j == 1 then (0, bnew)
+        else if bget t (j + 9) == 19 then (j + 10, t15 u id t j)
+        else if bget t (j + 9) == 18 then t61 n t (j + 10) (t15 u id t j) id
+        else (0, bnew)
+      else (0, bnew)
+    else (0, bnew)
+
+def t63 (t : Buf) (j k : UInt64) : UInt64 :=
+  k + 2 + 16777216 * (bget t (j + 1) + 256 * bget t (j + 2) + 65536 * bget t (j + 3) + 16777216 * bget t (j + 4) + 1)
+
+def t67 (t : Buf) (j : UInt64) : UInt64 :=
+  if j < bsize t then if t0 t j == 0 then 0 else if bget t (t0 t j) == 15 then 1 else 0 else 0
+
+def t62 (t : Buf) (j : UInt64) (u : Buf) (k : UInt64) : UInt64 × Buf :=
+  let e := t0 t j;
+  if j < bsize t then
+    if e == 0 then (0, bnew)
+    else if bget t e == 15 then
+      let g := t0 t (e + 1);
+      if e + 1 < bsize t then
+        if g == 0 then (0, bnew)
+        else if bget t g == 19 then
+          if bget t j == 5 then
+            if t13 16777216 u 0 k t j == 1 then (0, bnew)
+            else if bget t (e + 1) == 5 then
+              if t13 16777216 u 0 (k + 1) t (e + 1) == 1 then (0, bnew)
+              else if t13 16777216 u 0 (t63 t j k) t (e + 1) == 1 then (0, bnew)
+              else ((g + 1) * 4 + 1, t15 u (t63 t j k) t (e + 1))
+            else if t4 t (e + 1) g == 1 then ((g + 1) * 4 + 1, t15 u k t j)
+            else (0, bnew)
+          else if t4 t j e == 1 then
+            if bget t (e + 1) == 5 then
+              if t13 16777216 u 0 (k + 1) t (e + 1) == 1 then (0, bnew) else ((g + 1) * 4 + 1, t15 u (k + 1) t (e + 1))
+            else if t4 t (e + 1) g == 1 then ((g + 1) * 4 + 2, u)
+            else (0, bnew)
+          else (0, bnew)
+        else (0, bnew)
+      else (0, bnew)
+    else (0, bnew)
+  else (0, bnew)
+
 def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, i, d, s, u, m, c => 0
   | n + 1, t, i, d, s, u, m, c =>
@@ -122,10 +246,16 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
       else if c == 1 then
         if t3 t i e == 1 then
           if bget t e == 18 then
-            if bget t (e + 1) == 5 then
+            if t67 t (e + 1) == 1 then
+              let (q, u1) := t62 t (e + 1) u (m + 1);
+              if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d (if (q &&& 3) == 2 then 0 else m + 1)) u1 (m + 3) 0
+            else if bget t (e + 1) == 5 then
               if e + 10 < bsize t then if bget t (e + 10) == 19 then
                 t12 n t (e + 11) d (bset s d (m + 1)) (t15 u (m + 1) t (e + 1)) (m + 1) 0
-              else 0 else 0
+              else
+                let (q, u1) := t61 16777216 t (e + 1) u (m + 1);
+                if q == 0 then 0 else t12 n t q d (bset s d (m + 1)) u1 (m + 1) 0
+              else 0
             else
               let (q, o1) := t7 t (e + 1) 1 bnew;
               if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u (m + 1) 0
@@ -134,11 +264,17 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
       else if t2 t i e == 1 then t12 n t e d s u m 1
       else if bget t i == 18 then
         if bget s d == 0 then t12 n t e d s u m 0
+        else if t67 t e == 1 then
+          let (q, u1) := t62 t e u (bget s d);
+          if q == 0 then 0 else t12 n t (q >>> 2) d (if (q &&& 3) == 2 then bset s d 0 else s) u1 m 0
         else if bget t e == 5 then
           if e + 9 < bsize t then if bget t (e + 9) == 19 then
             if t13 16777216 u 0 (bget s d) t e == 1 then 0
             else t12 n t (e + 10) d s (t15 u (bget s d) t e) m 0
-          else 0 else 0
+          else
+            let (q, u1) := t61 16777216 t e u (bget s d);
+            if q == 0 then 0 else t12 n t q d s u1 m 0
+          else 0
         else
           let (q, o1) := t7 t e 0 bnew;
           if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u m 0
@@ -217,16 +353,226 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
 
+-- the class of the token [i, e) (PipeSpec.cls)
+def t31 (t : Buf) (i e : UInt64) : UInt64 :=
+  let k := bget t i;
+  if k == 5 then 0
+  else if k == 14 then (if t2 t i e == 1 then 7 else if t3 t i e == 1 then 6 else 0)
+  else if k == 6 then 2
+  else if k == 7 then 3
+  else if k == 52 then 4
+  else if k == 53 then 5
+  else if k == 30 then 0
+  else if k == 31 then 0
+  else if k == 39 then 0
+  else if k == 40 then 0
+  else if k == 41 then 0
+  else if k == 42 then 0
+  else if k == 43 then 0
+  else if k == 44 then 0
+  else if k == 45 then 0
+  else if k == 46 then 0
+  else if k == 47 then 0
+  else if k == 10 then 1
+  else if k == 11 then 1
+  else if k == 12 then 1
+  else if k == 22 then 1
+  else if k == 24 then 1
+  else if k == 25 then 1
+  else if k == 26 then 1
+  else if k == 27 then 1
+  else if k == 28 then 1
+  else if k == 29 then 1
+  else if k == 13 then 6
+  else if k == 15 then 6
+  else if k == 18 then 6
+  else if k == 34 then 6
+  else if k == 1 then 6
+  else if k == 9 then 7
+  else if k == 19 then 7
+  else if k == 32 then 7
+  else if k == 2 then 7
+  else if k == 33 then 7
+  else 8
+
+-- the words [a, b) of o reversed
+def t32 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, o, a, b => o
+  | n + 1, o, a, b =>
+    if a + 1 < b then
+      let x := bget o a;
+      let y := bget o (b - 1);
+      t32 n (bset (bset o a y) (b - 1) x) (a + 1) (b - 1)
+    else o
+
+-- o = P E G with E from b, G from m: P G ( E )
+def t33 (o : Buf) (b m : UInt64) : Buf :=
+  let z := bsize o + 1;
+  bpush (t32 33554432 (t32 33554432 (t32 33554432 (bpush o 6) b m) m z) b z) 7
+
+-- the state after an atom (PipeSpec.atomSt)
+def t35 (q : UInt64) : UInt64 := if q == 0 then 1 else if q == 3 then 4 else q
+
+-- 1: the term of this level may end here (PipeSpec.fin is some)
+def t37 (c q : UInt64) : UInt64 :=
+  if q == 4 then 1 else if q == 3 then 0 else if c == 0 then 1 else if q == 1 then 1 else if q == 2 then 1 else 0
+
+def t38 : Nat → UInt64 → Buf → Buf
+  | 0, c, o => o
+  | n + 1, c, o => if 0 < c then t38 n (c - 1) (bpush o 7) else o
+
+-- the term of this level ended (PipeSpec.fin)
+def t36 (o : Buf) (b m c q : UInt64) : Buf := if q == 4 then t33 o b m else t38 33554432 c o
+
+-- the pipeline pass (PipeSpec.go): o the output; of the level being read b = where its term starts in o, m = where the
+-- term's part after a `|>` starts, c = the `)`s owed, q = its state; the levels around it are in s, 5 words each
+-- (b, m, c, q, the entry of the level around it), p = the entry of the level around this one (0: none)
+def t34 : Nat → Buf → UInt64 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf
+  | 0, t, i, o, s, p, b, m, c, q => bnew
+  | n + 1, t, i, o, s, p, b, m, c, q =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := t31 t i e;
+      if e == 0 then bnew
+      else if k == 0 then t34 n t e (t6 16777216 t i e o) s p b m c (t35 q)
+      else if k == 1 then
+        if q == 3 then bnew else if q == 4 then bnew
+        else t34 n t e (t6 16777216 t i e o) s p b m c (if q == 5 then 5 else 2)
+      else if k == 2 then
+        let z := bsize o + 1;
+        let y := bsize s;
+        t34 n t e (bpush o 6) (bpush (bpush (bpush (bpush (bpush s b) m) c) q) p) y z z 0 0
+      else if k == 3 then
+        if p == 0 then bnew
+        else if t37 c q == 1 then
+          t34 n t e (bpush (t36 o b m c q) 7) s (bget s (p + 4)) (bget s p) (bget s (p + 1)) (bget s (p + 2)) (t35 (bget s (p + 3)))
+        else bnew
+      else if k == 4 then
+        if q == 1 then t34 n t e (bpush o 6) s p b m (c + 1) 0 else bnew
+      else if k == 5 then
+        if c == 0 then
+          if q == 4 then
+            let z := bsize o + 2;
+            t34 n t e (t33 o b m) s p b z 0 3
+          else if q == 1 then
+            let z := bsize o;
+            t34 n t e o s p b z 0 3
+          else if q == 2 then
+            let z := bsize o;
+            t34 n t e o s p b z 0 3
+          else bnew
+        else bnew
+      else if k == 6 then
+        if t37 c q == 1 then
+          let o1 := t6 16777216 t i e (t36 o b m c q);
+          let z := bsize o1;
+          t34 n t e o1 s p z z 0 0
+        else bnew
+      else if c == 0 then
+        if q == 3 then bnew else if q == 4 then bnew
+        else if k == 7 then
+          let o1 := t6 16777216 t i e o;
+          let z := bsize o1;
+          t34 n t e o1 s p z z 0 0
+        else t34 n t e (t6 16777216 t i e o) s p b m 0 5
+      else bnew
+    else if p == 0 then if t37 c q == 1 then t36 o b m c q else bnew else bnew
+
+-- 1: no pipeline token (52, 53), 2: there is one, 0: a malformed token before one
+def t40 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if bget t i == 52 then 2 else if bget t i == 53 then 2 else t40 n t (t0 t i) else 1
+
+-- the pipeline sugar (PipeSpec.pipe)
 def t30 (t : Buf) : Buf :=
+  if t40 16777216 t 0 == 1 then t
+  else if t40 16777216 t 0 == 2 then
+    let o := t34 16777216 t 0 bnew (bpush bnew 0) 0 0 0 0 0;
+    if bsize o < 16777216 then o else bnew
+  else bnew
+
+def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t20 t
-    else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
+    if t19 16777216 t 0 == 1 then t20 (t30 t)
+    else if t19 16777216 t 0 == 2 then t20 (t30 (t16 16777216 t 0 0 bnew 0 bnew))
     else bnew
   else bnew
 
-/-- the desugaring `t30`, then the def-name check `j10` (NameC.lean) -/
+def t51 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t4 t i (t0 t i) == 1 then 0 else t51 n t (t0 t i) else 1
+
+def t52 : Nat → UInt64 → Buf → Buf
+  | 0, j, o => o
+  | n + 1, j, o => if j == 0 then o else t52 n (j - 1) (bpush (bpush o 1) 36)
+
+def t53 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, p, j, o => bnew
+  | n + 1, t, i, p, j, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if k == 18 then t53 n t e 1 0 (bpush o 18)
+      else if k == 19 then t53 n t e 0 0 (bpush o 19)
+      else if p == 1 then
+        if t4 t i e == 1 then t53 n t e 1 (j + 1) (bpush (t52 16777216 (j + 2) (bpush o 14)) 0)
+        else t53 n t e p j (t6 16777216 t i e o)
+      else t53 n t e p j (t6 16777216 t i e o)
+    else o
+
+def t54 (t : Buf) : Buf :=
+  if t51 16777216 t 0 == 1 then t else
+  let o := t53 16777216 t 0 0 0 bnew;
+  if bsize o < 16777216 then o else bnew
+
+def t55 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, a => 0
+  | n + 1, t, i, a =>
+    if i < bsize t then
+      if t0 t i == 0 then 0
+      else if bget t i == 18 then
+        if a == 1 then if bget t (t0 t i) == 14 then 0 else t55 n t (t0 t i) 0 else t55 n t (t0 t i) 0
+      else if bget t i == 17 then t55 n t (t0 t i) 1
+      else t55 n t (t0 t i) a
+    else 1
+
+def t56 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if i < bsize t then
+      if t0 t i == 0 then 0 else if bget t i == 18 then i else if bget t i == 1 then i else t56 n t (t0 t i)
+    else i
+
+def t57 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, a, o => bnew
+  | n + 1, t, i, a, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if k == 18 then
+        if a == 1 then
+          if bget t e == 14 then
+            let b := t56 16777216 t e;
+            if b == 0 then bnew else if b < bsize t then if bget t b == 18 then
+              let c := t56 16777216 t (b + 1);
+              if c == 0 then bnew
+              else t57 n t c 0 (t6 16777216 t e b (bpush (t6 16777216 t (b + 1) c (bpush o 18)) 18))
+            else bnew else bnew
+          else t57 n t e 0 (bpush o 18)
+        else t57 n t e 0 (bpush o 18)
+      else if k == 17 then t57 n t e 1 (bpush o 17)
+      else t57 n t e a (t6 16777216 t i e o)
+    else o
+
+def t58 (t : Buf) : Buf := if t55 16777216 t 0 0 == 1 then t else t57 16777216 t 0 0 bnew
+
+def t70 (t : Buf) : Buf := t54 (t58 (t50 t))
+
+/-- the desugaring `t70`, then the def-name check `j10` (NameC.lean) -/
 def t10 (t : Buf) : Buf :=
-  let o := t30 t;
+  let o := t70 t;
   if j10 o == 1 then o else bnew
 
 end C

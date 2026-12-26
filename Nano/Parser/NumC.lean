@@ -835,12 +835,38 @@ def u90 : Nat → Buf → UInt64 → UInt64
 def u94 (x : Buf) (q p : UInt64) : UInt64 :=
   if bget x q == 8 then 1 else if bget x q == 9 then 1 else if bget x q == 2 then (if bget x (q + 1) < p then 1 else 0) else 0
 
--- the let at i with body at e is match-like (`mLike`, value not `typedV`): the body starts `if slot == literal` (1)
+-- the operands at q of an `==` test slot s against a literal (`pat`: 1)
+def u103 (x : Buf) (s q : UInt64) : UInt64 :=
+  let t := bget x q;
+  if t == 2 then (if bget x (q + 1) == s then (if bget x (q + 3) == 1 then 1 else 0) else 0)
+  else if t == 4 then
+    (if bget x (q + 2) == 2 then (if bget x (q + 3) == s then (if bget x (q + 5) == 1 then 1 else 0) else 0) else 0)
+  else if t == 3 then
+    (if bget x (q + 2) == 3 then (if bget x (q + 4) == 2 then (if bget x (q + 7) == 1 then (if bget x (q + 9) == 3 then
+      (if bget x (q + 11) == 2 then (if bget x (q + 14) == 1 then
+        (if bget x (q + 5) == s then 1 else if bget x (q + 12) == s then 1 else 0)
+       else 0) else 0) else 0) else 0) else 0) else 0)
+  else 0
+
+-- the if chain from q tests slot s against a literal (`tst`: 1; an error counts as 1)
+def u102 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, s, q => 1
+  | n + 1, x, s, q =>
+    if bget x q == 4 then
+      (if (if bget x (q + 1) == 1 then u103 x s (q + 2) else 0) == 1 then 1
+       else (let e := u15 x (u15 x (u15 x (q + 2))); if e == 0 then 1 else u102 n x s e))
+    else 0
+
+-- the body at e of a let of slot s is match-like (`mLike`: 1)
+def u104 (x : Buf) (s e : UInt64) : UInt64 :=
+  if bget x e == 5 then (let q := u15 x (e + 3); if q == 0 then 1 else u102 16777216 x s q)
+  else u102 16777216 x s e
+
+-- the let at i with body at e is match-like (`mLike`) and its value is not `typedV` (1)
 def u93 (x : Buf) (i e p : UInt64) : UInt64 :=
-  if bget x e == 4 then (if bget x (e + 1) == 1 then (if bget x (e + 2) == 2 then (if bget x (e + 3) == bget x (i + 1) then
-    (if bget x (e + 5) == 1 then
-      (if u94 x (i + 3) p == 1 then 0 else if bget x (i + 3) == 3 then (if u94 x (i + 5) p == 1 then 0 else 1) else 1)
-     else 0) else 0) else 0) else 0) else 0
+  if u104 x (bget x (i + 1)) e == 1 then
+    (if u94 x (i + 3) p == 1 then 0 else if bget x (i + 3) == 3 then (if u94 x (i + 5) p == 1 then 0 else 1) else 1)
+  else 0
 
 -- the node at q is typed at once (`typedV`): `u94`, or an operator whose left operand is (1)
 def u99 (x : Buf) (q p : UInt64) : UInt64 :=

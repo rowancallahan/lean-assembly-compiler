@@ -37,8 +37,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   (`let k := 65; a <<< k`: the shift types `k`).  A `match` with a literal
   pattern whose discriminant has no type yet makes the discriminant a Nat at once (`match 31 with | 5 => a | p => p`,
   `let v := 3; match v with | 2 => a | _ => v`: Lean rejects); after desugaring that is a let whose body starts with
-  `if slot == literal` (`mLike`), so (b) also counts such a let on the tail walk as an event unless its value is typed
-  at once.  Comparisons shield what is
+  `if slot == literal` (`mLike`; also the or-pattern and two-scrutinee forms, and a later arm of the chain), so (b)
+  also counts such a let on the tail walk as an event unless its value is typed at once.  Comparisons shield what is
   outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
   Conservative: `typedV` is a shape test, so a let of a typed local (`let c := a; …`) counts as waiting. -/
 import Nano.Parser.ParSpec
@@ -102,10 +102,25 @@ def leaves : Nat → Nd → List Nd
   | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
   | _, e => [e]
 
-/-- the body of a let of slot `s` starts like a desugared `match` with a literal first arm: `if s == literal` -/
-def mLike (s : Nat) : Nd → Bool
-  | .ite c (.loc s' _) (.const _) _ _ => c == 1 && s' == s
-  | _ => false
+/-- the operands `x`, `y` of an `==` test slot `s` against a literal, as the arms of a desugared `match` do
+(Nano/Lexer/DsSpec.lean): `s == 3`; an or-pattern `(if s == 3 then s else 7) == s`; two scrutinees
+`((s ^^^ 3) ||| (s' ^^^ 7)) == 0` -/
+def pat (s : Nat) : Nd → Nd → Bool
+  | .loc s' _, .const _ => s' == s
+  | .ite _ (.loc s' _) (.const _) _ _, _ => s' == s
+  | .bin _ (.bin _ (.loc s1 _) (.const _)) (.bin _ (.loc s2 _) (.const _)), _ => s1 == s || s2 == s
+  | _, _ => false
+/-- an `if` chain (the arms of a `match`) tests slot `s` against a literal -/
+def tst (s : Nat) : Nat → Nd → Bool
+  | f + 1, .ite c x y _ e => (c == 1 && pat s x y) || tst s f e
+  | _, _ => false
+/-- the body of a let of slot `s` is like a desugared `match` with a literal pattern for `s`: an `if` chain testing
+`s` against a literal, possibly after one more let (the second scrutinee).  Lean makes a scrutinee with no type yet
+a Nat if some arm has a literal pattern for it (`let v := 3; match a, v with | 1, _ => a | _, 2 => b | _, _ => v`:
+rejected) -/
+def mLike (s f : Nat) : Nd → Bool
+  | .letE _ _ _ b => tst s f b
+  | e => tst s f e
 /-- an operand Lean has a type for at once (`np`: the parameter slots are those below `np`; a let's slot is not): a
 prim, a call, a parameter -/
 def typedL (np : Nat) : Nd → Bool
@@ -129,7 +144,7 @@ match-like (`mLike`) and its own value has no type at once (`let t := (let (p, q
 A shift, when a let waits: if its amount has no type at once, other than the one waiting let itself
 (`let k := 65; a <<< k`: the shift types `k`) -/
 def hit (np d : Nat) : Nd → Bool
-  | .letE s w v b => d != 0 || ((w != 1 || mLike s b) && !typedV np v)
+  | .letE s w v b => d != 0 || ((w != 1 || mLike s (2 ^ 24) b) && !typedV np v)
   | .bin op _ b => isShift op && d != 0 && !typedV np b && !(match b with | .loc s _ => d == s + 2 | _ => false)
   | _ => false
 
@@ -156,7 +171,7 @@ def sc (np : Nat) : Nat → Nat → List Nd → Bool
 let's value or a then-branch, or below the expression the walk ends in (a let on the walk itself is none: Lean has
 nothing left to elaborate after its body; it waits from the end of its value on), or a match-like let (`mLike`) -/
 def tl (np : Nat) : Nat → Nat → Nd → Bool
-  | f + 1, d, .letE s w v b => sc np f d [v] || (mLike s b && !typedV np v) ||
+  | f + 1, d, .letE s w v b => sc np f d [v] || (mLike s f b && !typedV np v) ||
       tl np f (if typedV np v then d else act d s w) b
   | f + 1, d, .ite _ _ _ t e => sc np f d [t] || tl np f d e
   | f, d, e => sc np f d [e]

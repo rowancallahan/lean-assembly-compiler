@@ -33,9 +33,5 @@ theorem lex93 : lexAll (x93.length + 1) x93 = some w93 := by decide +kernel
 theorem tok93 : tokens w93 = some S93 := by decide +kernel
 theorem nl93 : x93.getLast? = some 10 := by decide +kernel
 theorem chk93 : chkDef (pDef F D93 T93) di93 d93 T94 = true := by decide +kernel
-theorem lex94 : lexAll (x94.length + 1) x94 = some w94 := by decide +kernel
-theorem tok94 : tokens w94 = some S94 := by decide +kernel
-theorem nl94 : x94.getLast? = some 10 := by decide +kernel
-theorem chk94 : chkDef (pDef F D94 T94) di94 d94 T95 = true := by decide +kernel
 
 end SrcGen

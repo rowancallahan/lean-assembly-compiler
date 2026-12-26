@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow, keep_round1_fetrivia) vs REAL Lean.  Every probe is elaborated by Lean
+"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow, keep_round1_fetrivia; fuel-loop spellings, keep_round1_fefuel) vs REAL Lean.  Every probe is elaborated by Lean
 (Prelude inlined, plain `lean`, with `#eval m` on a fixed input) and compiled by B2 (RISC-V) and GA_arm (native A64)
 under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and shim_x86.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
 (MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
@@ -10,6 +10,11 @@ R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 INP = bytes([7, 200, 3, 0, 255])
 M = lambda body: f"def m ( x : List UInt8 ) : List UInt8 := {body}\n"
 FU = "def f : Nat ARR UInt64 ARR UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")
+G1 = "def g1 ( a : UInt64 ) : UInt64 := a * 3 + 1\n\n"
+G3 = "def g ( a : UInt64 ) ( b : UInt64 ) ( c : UInt64 ) : UInt64 := a + b\n\n"
+WD = "def w ( a : UInt64 ) : List UInt8 := put [ ] a\n\n"
+FH = "def f : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n"
+FM = "\n" + M("put [ ] ( f (len' x) x 0 0 )")
 P = [
  # hex numerals (Lean's numberLit: 0x / 0X, hex digits of either case)
  ("hex: 0xFF", M("put [ ] ( 0xFF + rd x 0 )")),
@@ -76,6 +81,50 @@ P = [
  ("oct reject: 2^64 = 0o2000000000000000000000 (narrow: Lean wraps)", M("put [ ] ( 0o2000000000000000000000 + rd x 0 )")),
  ("oct reject: 00o7", M("put [ ] ( 00o7 + rd x 0 )")),
  ("bin: a name b101 / o17 stays a name (unbound: rejected)", M("put [ ] ( b101 + rd x 0 )")),
+ # pipeline sugar (FE-PIPE; Lean's Init/Notation: `f a <| x` = `f a $ x` = `f a x`, right-assoc, lowest precedence;
+ # `x |> f a` = `f a x`, left-assoc).  "pipe:" probes MUST be accepted by nano; "pipe narrow:" Lean accepts, nano may not
+ ("pipe: NN-9 w <| g ..", G3 + WD + M("w <| g ( rd x 0 ) ( rd x 1 ) ( rd x 2 )")),
+ ("pipe: NN-9 w $ g ..", G3 + WD + M("w $ g ( rd x 0 ) ( rd x 1 ) ( rd x 2 )")),
+ ("pipe: NN-9 g .. |> w", G3 + WD + M("g ( rd x 0 ) ( rd x 1 ) ( rd x 2 ) |> w")),
+ ("pipe: put [ ] <| operators", M("put [ ] <| rd x 0 + 3 * rd x 1")),
+ ("pipe: put [ ] $ operators", M("put [ ] $ rd x 0 + 3 * rd x 1")),
+ ("pipe: operators |> put [ ]", M("rd x 0 + 3 * rd x 1 |> put [ ]")),
+ ("pipe: <| is right-assoc", G1 + M("put [ ] <| g1 <| g1 <| rd x 0")),
+ ("pipe: $ chain, mixed with <|", G1 + M("put [ ] $ g1 <| g1 $ rd x 0 + 1")),
+ ("pipe: |> is left-assoc", G1 + M("rd x 0 |> g1 |> g1 |> put [ ]")),
+ ("pipe: partial application on both sides", G3 + M("put ( put [ ] <| g ( rd x 0 ) 1 <| rd x 2 ) <| g 2 3 $ 4")),
+ ("pipe: x |> f a (argument goes last)", "def h ( a : UInt64 ) ( b : UInt64 ) : UInt64 := a * 16 + b\n\n" + M("rd x 2 |> h ( rd x 0 ) |> put [ ]")),
+ ("pipe: inside parentheses", G1 + M("put ( rd x 0 |> g1 |> put [ ] ) ( g1 $ rd x 1 )")),
+ ("pipe: nested parentheses", G1 + M("put [ ] <| g1 ( g1 <| rd x 0 ) + ( rd x 1 |> g1 )")),
+ ("pipe: no spaces", G1 + M("put [ ]<|g1<|rd x 0")),
+ ("pipe: no spaces |>", G1 + M("rd x 0|>g1|>put [ ]")),
+ ("pipe: $ without a space before", G1 + M("put [ ]$ g1$ rd x 0")),
+ ("pipe: in a let value and the body", G1 + "def m ( x : List UInt8 ) : List UInt8 :=\n  let a := g1 <| rd x 0 ;\n  let b := a + 1 |> g1 ;\n  put ( put [ ] $ a ) <| b\n"),
+ ("pipe: in if branches", G1 + M("if rd x 0 == 7 then put [ ] <| g1 $ rd x 1 else rd x 2 |> put [ ]")),
+ ("pipe: in match arms and the scrutinee", G1 + "def k ( a : UInt64 ) : UInt64 := match g1 <| a with\n  | 22 => g1 <| 70\n  | _ => a + 1 |> g1\n\n" + M("put ( put [ ] <| k ( rd x 0 ) ) <| k $ rd x 2")),
+ ("pipe: fuel recursion", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n <| a + 1\n\n" + M("f 3 ( rd x 0 ) |> put [ ]")),
+ ("pipe: RHS on the next line", M("put [ ] <|\n    rd x 0 + 1")),
+ ("pipe: |> at a line start", M("rd x 0 + 1\n    |> put [ ]")),
+ ("pipe: CR LF", M("put [ ] <|\n    rd x 0 + 1").replace("\n", "\r\n")),
+ ("pipe: a numeral function argument", M("put [ ] <| 0x10")),
+ ("pipe reject: nothing after <|", M("put [ ] <|")),
+ ("pipe reject: nothing after $", M("put [ ] $ ")),
+ ("pipe reject: nothing before |>", M("|> put [ ]")),
+ ("pipe reject: nothing after |>", M("rd x 0 |>")),
+ ("pipe reject: $x without a space", "def y : UInt64 := 5\n\n" + M("put [ ] $y")),
+ ("pipe reject: <|> is another token", G1 + M("put [ ] ( g1 <|> rd x 0 )")),
+ ("pipe reject: operator LHS of <| (applies the whole LHS)", G1 + M("put [ ] ( 1 + g1 <| rd x 0 )")),
+ ("pipe reject: operator RHS of |> (applies the whole RHS)", G1 + M("put [ ] ( rd x 0 |> g1 + 1 )")),
+ ("pipe reject: <| in an if condition applies to the comparison", G1 + M("if g1 <| rd x 0 == 7 then put [ ] 1 else put [ ] 2")),
+ ("pipe reject: unbalanced ( after <|", M("put [ ] <| ( rd x 0")),
+ ("pipe reject: a lone <|", M("<|")),
+ ("pipe reject: <| <|", M("put [ ] <| <| rd x 0")),
+ ("pipe narrow: x |> f <| y = f x y", "def h ( a : UInt64 ) ( b : UInt64 ) : UInt64 := a * 16 + b\n\n" + M("put [ ] ( rd x 0 |> h <| rd x 1 )")),
+ ("pipe narrow: f <| x |> g = f (g x)", G1 + M("put [ ] <| rd x 0 |> g1")),
+ ("pipe narrow: if as the RHS of <|", M("put [ ] <| if rd x 0 == 7 then 1 else 2")),
+ ("pipe narrow: parenthesized function", G1 + M("put [ ] ( ( g1 ) <| rd x 0 )")),
+ ("pipe narrow: $ at a line end", M("put [ ] $\n    rd x 0 + 1")),
+ ("pipe narrow: |>. field", M("put [ ] ( rd x 0 |>.toUInt8 |>.toUInt64 )")),
  # attribute lists (not a widening: Lean rejects a second `reducible`, "failed to set `[reducible]`"; a repeated `inline` is fine)
  ("attr: @[reducible]", "@[reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr: @[inline, inline]", "@[inline, inline] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
@@ -191,6 +240,28 @@ P = [
  ("have reject: unbound body name", M("have a := rd x 0 ; put [ ] b")),
  ("have reject: offside value argument", "def h ( a : UInt64 ) : UInt64 := a\n\n" + M("\n  have y := h\n  ( rd x 0 ) ;\n  put [ ] y")),
  ("have: a Nat value (narrow: fuel is not data, as for let)", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("have k := len' x ; put [ ] ( f k 0 )")),
+ # fuel-loop spellings (keep_round1_fefuel, FE_FUEL.md): wildcards in a clause's patterns, step clause first
+ ("fuel: two wildcards in the zero clause", FH + "  | 0, _, _, a => a\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel: one wildcard (was accepted before)", FH + "  | 0, _, i, a => a + i\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel: wildcards in the step clause, fuel `_ + 1`", FH + "  | 0, _, _, a => a + 7\n  | _ + 1, _, i, _ => i + 9\n" + FM),
+ ("fuel: every pattern a wildcard", FH + "  | 0, _, _, _ => 3\n  | _ + 1, _, _, _ => 4\n" + FM),
+ ("fuel: a match ends the zero clause (narrow, as before)", FH + "  | 0, _, _, a => match a with\n    | 0 => 5\n    | _ => a\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel reject: `_` in a body is not a binder", FH + "  | 0, _, _, a => a + _\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel reject: `_` as the fuel of the self-call", FH + "  | 0, _, _, a => a\n  | _ + 1, x, i, a => f _ x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel reject: wildcard for the zero literal", FH + "  | _, _, _, a => a\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel: step clause first", FH + "  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n  | 0, x, i, a => a\n" + FM),
+ ("fuel: step clause first, wildcards", FH + "  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n  | 0, _, _, a => a\n" + FM),
+ ("fuel: step clause first, non-tail self-call", "def g : Nat → UInt64 → UInt64\n  | n + 1, a => g n (a + 1) + g n a\n  | 0, a => a\n\n" + M("put [ ] ( g 3 ( rd x 0 ) )")),
+ ("fuel: step clause first, two loops and a plain def", "def g : Nat → UInt64 → UInt64\n  | n + 1, a => g n (a + 2)\n  | 0, a => a\n\ndef k (a : UInt64) : UInt64 := a * 3\n\n"
+   + FH + "  | _ + 1, _, _, a => k a\n  | 0, _, i, _ => i\n" + M("put ( put [ ] ( g 4 ( rd x 0 ) ) ) ( f (len' x) x 5 ( rd x 1 ) )")),
+ ("fuel: step clause first, parenthesised match in the step", FH + "  | n + 1, x, i, a => f n x (i + 1) (match rd x i with\n    | 200 => a\n    | _ => a + rd x i)\n  | 0, x, i, a => a\n" + FM),
+ ("fuel: step clause first after a def with a match", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => 1\n\n" + FH + "  | n + 1, x, i, a => f n x (i + 1) (a + g (rd x i))\n  | 0, x, i, a => a\n" + FM),
+ ("fuel reject: step clause only", FH + "  | n + 1, x, i, a => a\n" + FM),
+ ("fuel reject: step clause twice", FH + "  | n + 1, x, i, a => a\n  | k + 1, x, i, a => a\n" + FM),
+ ("fuel reject: three clauses", FH + "  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n  | 0, x, i, a => a\n  | n + 1, x, i, a => a\n" + FM),
+ ("fuel reject: zero clause twice", FH + "  | 0, x, i, a => a\n  | 0, x, i, a => a\n" + FM),
+ ("fuel: step first, a match ends the step clause (narrow: nano ends a match at the next clause)", FH + "  | n + 1, x, i, a => match a with\n    | 3 => 1\n    | _ => f n x (i + 1) a\n  | 0, x, i, a => a\n" + FM),
+ ("fuel reject: a variable clause before the zero clause", FH + "  | n, x, i, a => a\n  | 0, x, i, a => a\n" + FM),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]
@@ -220,6 +291,7 @@ for i, (name, src) in enumerate(P):
     N = "REJ" if n["rv"] is None else "ok"
     flag = ""
     if L == "REJ" and N == "ok": flag = "  <== GAP"; fails += 1
+    elif name.startswith("pipe: ") and not (L == "ok" and N == "ok"): flag = f"  <== NOT ACCEPTED lean={L} nano={N}"; fails += 1
     elif L == "ok" and N == "REJ": flag = "  (narrow)"; narrow += 1
     elif L == "ok" and N == "ok" and not all(n[t[0]] == lv for t in TARGETS): flag = f"  <== MEANING lean={lv} nano={n}"; fails += 1
     print(f"lean={L:3} nano={N:3} :: {name}{flag}")
