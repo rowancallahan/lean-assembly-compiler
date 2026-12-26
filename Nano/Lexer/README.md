@@ -2,15 +2,18 @@
 
 | file | contents |
 |---|---|
-| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the `match` desugar stage `t10` |
+| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the desugar stage `t10` (scope frame, pipeline pass `t30`, `match` desugar `t20`) |
 | `Lay.lean` | the code: the layout check `l10` on the raw source |
 | `Lex2Spec.lean` | `LexSpec.Lexes x t`: `x` lexes to token words `t` (maximal munch; `isW`, `isD`, `opTable`, `kwTable`, `le8`), independent of the lexer's code (trusted) |
 | `Lex2Sound.lean` | `s9_sound` (loop invariant), `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
 | `ParTokWF.lean` | `TokWF ts` (= `∃ toks, TokL ts toks`): token-buffer well-formedness, hypothesis of `ParInv.ParserSound`; `tokens_of` |
-| `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`. `TokLM` = a token buffer that may still hold the lexer's scope markers; it is not yet `TokWF` |
-| `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `Lexes` then `ds`): the specification of the desugaring (trusted; used by `pOf`) |
-| `DsSound.lean` | `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
-| `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers |
+| `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`. `TokLM` = a token buffer that may still hold the lexer's scope markers and pipeline tokens (52, 53); it is not yet `TokWF` |
+| `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `Lexes` then `ds`): the specification of the desugaring (trusted; used by `pOf`): scope frame, then `PipeSpec.pipe`, then `ds0` (match) |
+| `TokSplit.lean` | `splitTok`, `identTok`, `MATCH`, `WITH`: the first token of a token-word list (shared by `DsSpec` and `PipeSpec`) |
+| `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
+| `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound`, and `t10_sound` |
+| `DsSound.lean` | the parts of `t10_sound` (`t20_sound`, `t19_sound`, `t16_sound`); `t10_sound` itself (`t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)`) is in `PipeSound.lean` |
+| `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers (`frame_tokWF`, to `TokLP`) and the pipeline tokens (`pipe_tokWF`) |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk` (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySound.lean` | `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
 
@@ -35,8 +38,8 @@ Limits:
   that needs more than 2^24 lexer steps is rejected.
 * `t10_sound` assumes fewer than 2^24 token words.
 
-Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`DsTok` imports `DsSound` and
-`MainTokWF`).
+Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.PipeSound Nano.Lexer.LaySound` (`DsTok` imports
+`DsSound` and `MainTokWF`).
 
 Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 
