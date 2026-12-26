@@ -10,7 +10,7 @@ use `Templates` or `Proven.Top`). The top-level folder `Main/` (headline `Joint.
 `Testing/scripts/review_axioms.sh` checks the axioms against the pin.
 
 ## The driver
-`Sem.lean:23-24`:
+`SemDefs.lean:21-22`:
 ```
 mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 ```
@@ -23,7 +23,8 @@ generator (RV64 bytes). Empty output means the text is rejected.
 | `Prelude.lean` | the primitives of the nano subset (`rd`, `len`, `put`, `Buf`, `bget`, ...), root namespace |
 | `Chain.lean` | constants `k0 k1 k255` and the byte writer `q0` shared by the stages (namespace `C`) |
 | `SemCore.lean` | the meaning `Sem` of a resolved program and `κC`. Imports `ParSpec`, `Nano/Base/OpTab`, `CmpTab`: `Sem` reads the operator and comparison tables |
-| `Sem.lean` | driver `mC`, stage props `ParStage` / `LinearK` / `BndP` / `OwnStage` / `BndStage`, lexer and driver facts |
+| `SemDefs.lean` | driver `mC`, stage props `ParStage` / `LinearK` / `BndP` / `OwnStage` / `BndStage`, driver facts |
+| `Sem.lean` | lexer facts (`lexes_len`); imports `SemDefs.lean` |
 | `SemSelf.lean` | `Sem` agrees with the older meaning `SemOld` on programs with no self-call |
 | `SemStable.lean` | the depth-indexed self meaning `defMeanR` does not depend on the depth once it is large enough |
 | `NoCapCore.lean` | `NoCap'`, a form of the run premise `ExprSpec.NoCap` stated with the front-end spec relations. Used only by `Nano/Expr/NoCapIff.lean` (`noCap_iff`); no headline statement uses `NoCap'` |

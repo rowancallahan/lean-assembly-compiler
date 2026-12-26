@@ -36,12 +36,13 @@
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
 # Order / concurrency (Testing/notes/BUILD_SPEED.md): a leanchecker replay is one core for ~10 min, so the replays do not
 # hold up the builds: step leanchecker (Joint and JointLean side by side) runs in the background from the joint step to the
-# x86 step; the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointCloseRV, formerly the
-# last command of step rv) runs in the background from the end of the root step to the end of the fuzz steps. Same commands,
+# end of the x86 step; the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointCloseRV, formerly the
+# last command of step rv) runs in the background from the end of the root step to the end of the leanc step. Same commands,
 # same pass conditions; a background step's line is printed where it is joined.
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
 # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
-# at LEAN_NUM_THREADS=ROOT_JOBS (default 2: the 15 GB limit).
+# at LEAN_NUM_THREADS=ROOT_JOBS (default 4), except the ROOT_HEAVY modules (~12.7 GB each), which are built alone
+# (root_heavy below; as ARM_HEAVY in the arm step).
 # Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
@@ -172,10 +173,23 @@ s_x86() {
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB): three modules of the root closure need ~12.7 GB each as one Lean
+# process (Nano.SelfHost.Cert.Defs55, Nano.Expr.SelfSrc, Nano.Main.SelfC); everything else stays under 5 GB per process
+# and 5.5 GB in total with a pool of 4. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
+# alone. Order matters (SelfSrc imports Cert.All, which contains Defs55; SelfC comes after both). Lake has no -j:
+# LEAN_NUM_THREADS bounds lake's job pool.
+root_heavy() {
+  local H=${ROOT_HEAVY:-"Nano.SelfHost.Cert.Defs55 Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  for m in $H; do
+    LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
+    LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
+  done
+}
 s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV; Main/JointCloseRV.lean)
   [ "${ROOT:-0}" = 1 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
-  LEAN_NUM_THREADS=${ROOT_JOBS:-2} lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
+  root_heavy
+  LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
   printf 'import JointCloseRV\n#print axioms JointCloseRV.nano_theorem_rv\n' > "$W/AxRV.lean"
   # NOT the 3 standard axioms alone: the statement is about `riscv`, and the Sail RV model declares 74 axioms of its own
   # (float primitives, reservations, platform hooks). The check: exactly the pinned list of NanoMain.C_correctLO
@@ -187,7 +201,7 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   for a in propext Classical.choice Quot.sound; do grep -q "[[ ]$a[],]" "$W/axrv.txt"; done
   echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker: step rv_leanchecker"
 }
-s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the fuzz steps
+s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the leanc step
   [ "${ROOT:-0}" = 1 ] || { echo "leanchecker --fresh JointCloseRV (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "leanchecker --fresh JointCloseRV: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
   lake env leanchecker --fresh JointCloseRV
@@ -195,10 +209,9 @@ s_rv_leanchecker() {  # the replay of the rv step's build; started after the roo
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }
-  # Bounded pool: Cert.Defs54/55 and Expr.SelfSrc take ~10-12 GB each, so lake's default pool runs out of memory on
-  # 15 GB. Lake has no -j: LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ROOT_JOBS, default 2;
-  # also used by the rv step, which builds most of the same closure).
-  local J=${ROOT_JOBS:-2}
+  # The heavy modules alone (root_heavy; a no-op after the rv step), then the pool ROOT_JOBS (default 4).
+  local J=${ROOT_JOBS:-4}
+  root_heavy
   LEAN_NUM_THREADS=$J lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
   LEAN_NUM_THREADS=$J lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
   Testing/scripts/review_axioms.sh
@@ -266,8 +279,8 @@ step close_e2e s_close_e2e
 step prelude s_prelude
 step prelude_reexport s_prelude_reexport
 step arm s_arm
-join leanchecker
 step x86 s_x86
+join leanchecker
 step rv s_rv
 step root s_root
 bg rv_leanchecker s_rv_leanchecker
@@ -275,9 +288,9 @@ step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step fuzz_qemu s_fuzz_qemu
 step fuzz_j s_fuzz_j
-join rv_leanchecker
 step mathlib s_mathlib
 step leanc s_leanc
+join rv_leanchecker
 step nk_lean s_nk
 stray_warn
 [ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"

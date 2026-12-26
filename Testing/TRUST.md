@@ -114,7 +114,7 @@ inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a 
 **LAYOUT (Testing/notes/LAYOUT.md).** What is in the headline closure: `emitXs` itself runs the SPEC check
 `LaySpec.layOk` (Nano/Expr/ExprSpec.lean:424; `emitXs src = .ok o` implies `layOk src`, Nano/Expr/ChkEmit.lean:66), so
 `layOk` (Nano/Lexer/LaySpec.lean) is a trusted definition of the statement. C's driver gates on its own check
-`C.l10 x == 1` (Nano/Main/Sem.lean:23-24); the back-end proofs only use that `l10` returned 1 (`mC_ne`). What is NOT in
+`C.l10 x == 1` (Nano/Main/SemDefs.lean:21-22); the back-end proofs only use that `l10` returned 1 (`mC_ne`). What is NOT in
 the closure: `LaySpec.l10_eq : C.l10 x = bv (layOk x)` and `l10_sound` (Nano/Lexer/LaySound.lean, for texts with
 `x.length + 8 < 2^32`) are proved, but no theorem outside Nano/Lexer uses them; they are a stand-alone agreement
 result between C's check and the spec, not a link of the headline chain (nothing is lost: C only rejects more, and
