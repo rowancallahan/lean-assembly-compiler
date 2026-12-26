@@ -133,13 +133,9 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     | some q =>
     obtain ⟨s, s'⟩ := q
     obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
-    simp only [svF, hsig, ifF] at h
-    unfold pairF at h
-    simp only [locF1_eq, rightF_loc1] at h
+    simp only [svF, hsig] at h
     by_cases c1 : H.top + 8 ≤ sp
-    · rw [ite_eq_left c1] at h
-      dsimp only [Except.bind] at h
-      dsimp only [List.cons_append, List.nil_append] at h
+    · rw [ifF_ok (sig_blk s s' ew sp H c1)] at h
       obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
       obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
       have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
@@ -160,7 +156,7 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         exact hFt hC hK2 Γ ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
       · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
         exact hFe hC hK2 Γ ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
-    · rw [ite_eq_right c1] at h; injection h with h; exact .inl h.symm
+    · rw [ifF_err (sig_blk_room s s' ew sp H c1)] at h; injection h with h; exact .inl h.symm
     | none =>
     simp only [svF, hsig, ifF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
@@ -608,13 +604,9 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     | some q =>
     obtain ⟨s, s'⟩ := q
     obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
-    simp only [stF, hsig, ifTF] at h
-    unfold pairF at h
-    simp only [locF1_eq, rightF_loc1] at h
+    simp only [stF, hsig] at h
     by_cases c1 : H.top + 8 ≤ sp
-    · rw [ite_eq_left c1] at h
-      dsimp only [Except.bind] at h
-      dsimp only [List.cons_append, List.nil_append] at h
+    · rw [ifTF_ok (sig_blk s s' ew sp H c1)] at h
       obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
       obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
       have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
@@ -635,7 +627,7 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         exact hFt hC hK2 Γ sk ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
       · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
         exact hFe hC hK2 Γ sk ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
-    · rw [ite_eq_right c1] at h; injection h with h; exact .inl h.symm
+    · rw [ifTF_err (sig_blk_room s s' ew sp H c1)] at h; injection h with h; exact .inl h.symm
     | none =>
     simp only [stF, hsig, ifTF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩

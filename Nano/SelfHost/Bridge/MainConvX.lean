@@ -344,9 +344,16 @@ theorem ifTF_ok {c : Nat} {SP : SemWX} {T E : SemTX} {env : Env} {sp : Nat} {H H
   unfold ifTF; rw [h]; rfl
 
 /-- the signed IF's operand block and the biased one, with room -/
-theorem sig_blk (s s' : Nat) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 24 ≤ sp) :
+theorem sig_blk (s s' : Nat) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 8 ≤ sp) :
     pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1)) env sp H = .ok ([env s, env s'], H) :=
   pairF_ok (x := [env s]) (y := [env s']) (by rw [locF1_eq, ite_eq_left (by omega)]) (by rw [rightF_loc1])
+theorem sig_blk_room (s s' : Nat) (env : Env) (sp : Nat) (H : Hp) (hs : ¬ H.top + 8 ≤ sp) :
+    pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1)) env sp H = .error .room := by
+  unfold pairF; rw [locF1_eq, ite_eq_right hs]; rfl
+theorem ifF_err {c : Nat} {SP T E : SemWX} {env : Env} {sp : Nat} {H : Hp} {f : Fail} (h : SP env sp H = .error f) :
+    ifF c SP T E env sp H = .error f := by unfold ifF; rw [h]; rfl
+theorem ifTF_err {c : Nat} {SP : SemWX} {T E : SemTX} {env : Env} {sp : Nat} {H : Hp} {f : Fail}
+    (h : SP env sp H = .error f) : ifTF c SP T E env sp H = .error f := by unfold ifTF; rw [h]; rfl
 theorem biased_blk (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp)
     (hs : H.top + 24 ≤ sp) :
     pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (rightF (.bin 1 (.loc s' 1) (.const u)) (svF K fsX (.bin 1 (.loc s' 1) (.const u))))
@@ -359,7 +366,7 @@ theorem sig_eqF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : �
     (T E : SemWX) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 24 ≤ sp) :
     ifF 3 (pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1))) T E env sp H =
       ifF 2 (pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (rightF (.bin 1 (.loc s' 1) (.const u)) (svF K fsX (.bin 1 (.loc s' 1) (.const u))))) T E env sp H := by
-  rw [ifF_ok (sig_blk s s' env sp H hs), ifF_ok (biased_blk K fsX s s' u env sp H hs)]
+  rw [ifF_ok (sig_blk s s' env sp H (by omega)), ifF_ok (biased_blk K fsX s s' u env sp H hs)]
   by_cases hc : cmpF 3 (env s) (env s')
   · rw [ite_eq_left hc, ite_eq_left ((hu _ _).2 hc)]
   · rw [ite_eq_right hc, ite_eq_right (fun q => hc ((hu _ _).1 q))]
@@ -368,7 +375,7 @@ theorem sig_eqTF (K : SC) (fsX : Nat → SemDX) (s s' : Nat) (u : UInt64) (hu : 
     (T E : SemTX) (env : Env) (sp : Nat) (H : Hp) (hs : H.top + 24 ≤ sp) :
     ifTF 3 (pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1))) T E env sp H =
       ifTF 2 (pairF 1 (svF K fsX (.bin 1 (.loc s 1) (.const u))) (rightF (.bin 1 (.loc s' 1) (.const u)) (svF K fsX (.bin 1 (.loc s' 1) (.const u))))) T E env sp H := by
-  rw [ifTF_ok (sig_blk s s' env sp H hs), ifTF_ok (biased_blk K fsX s s' u env sp H hs)]
+  rw [ifTF_ok (sig_blk s s' env sp H (by omega)), ifTF_ok (biased_blk K fsX s s' u env sp H hs)]
   by_cases hc : cmpF 3 (env s) (env s')
   · rw [ite_eq_left hc, ite_eq_left ((hu _ _).2 hc)]
   · rw [ite_eq_right hc, ite_eq_right (fun q => hc ((hu _ _).1 q))]
