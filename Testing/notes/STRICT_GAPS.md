@@ -43,7 +43,8 @@ Rules (Nano/Parser/NumSpec.lean, header paragraph "DEFAULT EVENTS"):
   operand is one of these). Under (b) such a def is then rejected only if it has a let-bound numeral; μ itself is
   one when E is literal-only.
   wave1 26ce131 added or-patterns and two scrutinees (FE_MATCH): `mLike` also recognises their tests
-  (`(if μ == 3 then μ else 7) == μ`, `((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0`), in ANY arm of the `if` chain, and looks
+  (`(if μ == 3 then μ else 7) == μ`; since the match fix, wave1 c20cb51, the nested
+  `(if μ == 3 then (if μ' == 7 then 1 else 0) else 0) == 1`, `pat2`), in ANY arm of the `if` chain, and looks
   past one let (the second scrutinee). Lean: `let v := 3; match a, v with | 1, _ => a | _, 2 => b | _, _ => v` is
   rejected (a literal pattern for `v` in a later arm), `… | 1, _ => a | _, _ => v` accepted. wave1's compiler
   accepted `match 3 with | 1 | 2 => a | p => p` and four more of these (probes wk01, wk03, wk07, wk08, wl03, wl04).
@@ -159,33 +160,45 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 
 ## Counts
 
-"before" = the compiler of keep_round1_wave1 26ce131 (fepipe, fefuel, fematch merged; earlier versions of this
-branch were measured against wave1 ecd10d0 and green 52b8f82f).
+"before" = the compiler of keep_round1_wave1 c20cb51 (fepipe, fefuel, fematch, compare, lexkw, termcheck, numsplit,
+matchfix merged; earlier versions of this branch were measured against wave1 26ce131, ecd10d0 and green 52b8f82f).
 
 | | before (wave1 B2) | after |
 |---|---|---|
-| probe_count.sh (507 probes, Testing/nano/probeset) | nano 374, violations 0 | nano 374, violations 0; lost 0 |
-| strictgaps/run.sh (468 probes, Testing/nano/v2self/strictgaps) | nano 377, VIOLATION 97, MISCOMPILE 3 (mm1, mm4, mm5) | nano 176, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 101 + the 3 miscompiled (boundary probes written to find the edge; 10 nil lets, 7 names, the rest numerals) |
+| probe_count.sh (525 probes, Testing/nano/probeset) | nano 408, violations 0 | nano 408, violations 0; lost 0 |
+| strictgaps/run.sh (526 probes, Testing/nano/v2self/strictgaps) | nano 425, VIOLATION 110 | nano 206, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 109 (boundary probes written to find the edge; 10 nil lets, 9 names, the rest numerals) |
 | varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1813, Lean only 1578, violations 0 |
-| feat_fuzz.py seed 20261226, 40 per feature (all 12 features) + mutants, 950 programs | accepts 230 + 104, violations 3 (pipe4, pipe18, nn26: a let-bound numeral next to a literal shift / literal match) | accepts 226 + 107, violations 0; of the 4 valid-generator programs no longer accepted 3 are wave1's violations and 1 is Lean-valid (pipe2), below (1 finding that wave1 has too: `def do`, a keyword as def name, the lexer keyword list's job) |
+| feat_fuzz.py seed 20261226, 40 per feature (13 features) + mutants, 1028 programs | | accepts 262 + 122, violations 0, none pre-existing |
+| match_probe.py seed 20261203 (246 texts) | 81 accepted, 16 narrow, 0 FAIL | the same |
+| lit_probe.py (678 texts) | 284 accepted, 394 narrow | 282 accepted, 396 narrow, 0 FAIL |
+| cmp_probe.py (76), letnl_probe.py (50) | | 0 FAIL / 0 bad |
+| kw_probe.py (585) | 0 FAIL | 0 FAIL, 2 narrow (`def true`, `def false`: below) |
 | compiler defs rewritten | | 9 (list above) |
 
 Rule (b) counts an event only if some let-bound numeral group has UInt64 evidence (`g.d == 1` or a slot marked
 UInt64): a numeral let that stays a Nat (a literal `match` scrutinee whose arms are literals / `_`, a let only
 compared with literals) is the same before and after a default event. This gave back fuel19, nn16, pipe32 and
 `match 7 with | 0 | 7 => b | _ => c` (match_probe), 9 probes in all (nn series: 25 more forms vs Lean, 0 violations).
-The Lean-valid feat_fuzz program still lost (probes f_*): pipe2: `let v3 := (c + c) * (h2 b b); … v3 <<< 6` (`typedV` only sees a parameter, prim or call as the DIRECT left
+A Lean-valid feat_fuzz program still lost (probes f_*): pipe2: `let v3 := (c + c) * (h2 b b); … v3 <<< 6` (`typedV` only sees a parameter, prim or call as the DIRECT left
 operand, here the left operand is a literal: `4294967295 + a`; deciding "typed" from the numeral groups would give
-it back). Items 3 and 5 below.
+it back). Items 3 and 5 above.
 
-wave1 26ce131 miscompiles a two-scrutinee match on a literal scrutinee with arithmetic (probes mm1, mm4, mm5:
-`match 5 - 7, b with | 0, 0 => 111 | _, _ => 222` gives 222, Lean 111): the desugared test
-`((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0` puts μ in one operator tree with the typed μ', so the class analysis marks the
-literal scrutinee UInt64 and allows its arithmetic. This branch rejects every two-scrutinee match whose scrutinee is
-literal-only (μ then looks like a waiting UInt64 numeral at a match), also the valid `match 7 , b with | 7 , 0 => c
-| _ , _ => a` (match_probe "two: first scrutinee a literal": the one gate failure left). The fix belongs in the
-desugaring (a test that keeps the two classes apart); with it that probe is accepted by rule (b) as it stands.
+wave1 26ce131 miscompiled a two-scrutinee match on a literal scrutinee with arithmetic (probes mm1, mm4, mm5:
+`match 5 - 7, b with | 0, 0 => 111 | _, _ => 222` gave 222, Lean 111); found here, fixed on keep_round1_matchfix
+(nested tests, merged in c20cb51). With that fix `match 7 , b with | 7 , 0 => c | _ , _ => a` (match_probe "two:
+first scrutinee a literal", probes mm3, nn09, wl06, wl08) is accepted by rule (b) as it stands; mm1, mm4, mm5 and
+`match 7 with | 0 => 111 | x => x`, `let c := 7; match c with | 0 => 111 | _ => c` (co1–co4) stay rejected.
+
+Conditions (compare, probes cm01–cm18), `_` binders and keywords (lexkw, hk01–hk12), the nested two-scrutinee test
+(ts01–ts20): 0 violations; Lean-valid and rejected: cm02 `let k := 3; if k != 2 then a else k` (item 2: `!=` is
+`==` with the branches swapped), cm03, cm14, cm16, hk03, ts04, ts05, ts15, ts20 (items 2 and 5).
+
+Def names, aliases: the table has Lean's `export` aliases too (`true`, `false`, `max`, `not`, `or`, …). At root
+`def max (a b : UInt64) …` with a call is rejected by Lean (ambiguous), and so is `def true : UInt64 := 3` with
+`let k := true; k`; wave1 accepts both (probes al2, al3). `def true (a : UInt64) …` with calls only is Lean-valid
+and rejected here (al1, al4). kw_probe.py lists `true`, `false` as names that must stay names and runs Lean inside
+`namespace P`, where no alias shows; its two `def` cases are now marked narrow there (`ALIAS`).
 
 p01, p02 are the two gate programs the first version of (b) rejected (letnl's match in a let value, varshift's
 shift.lean). These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;
@@ -201,21 +214,25 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 
 ## Costs
 
-- B2.bin 688,836 (wave1 26ce131) → 763,996 bytes (+11%), GA_arm.bin 678,956 → 727,684, self_X 786,200 → 861,360
-  (+75,160). C has 438 defs (wave1: 415; new: `j1 j2 j3 j4 j5 j9 j10 t70`, `u90`–`u104`; wave1's `t10` is now `t70`
-  and `t10` = `t70` + the name check).
+- B2.bin 782,248 (wave1 c20cb51) → 857,372 bytes (+9.6%), GA_arm.bin 749,836 → 798,484 (+6.5%), self_X 879,612 →
+  954,736 (+75,124, +8.5%; 555 → 578 defs).
+  C has 460 defs (wave1: 437; new: `j1 j2 j3 j4 j5 j9 j10 t92`, `u90`–`u104`; wave1's `t10` is now `t92` and
+  `t10` = `t92` + the name check).
 - Nano.Expr.LeanC elaborates in 50 s (`lake env lean`; before the wave1 merge: 49 s against 44 s for wave1's
   file); the one-def 64-bit table had made it 1311 s.
-- Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 84 Defs files (wave1: 80).
+- Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 92 Defs files (wave1: 88).
 - Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def `j9`
   is a 13,000-byte text, a 39,000-character list literal in SrcLink/Data9).
-- Nano/Main/SelfC and Nano/Expr/SelfSrc: the kernel `numOkP` check of C's AST no longer fits one evaluation in
-  15 GB (killed at 13.5 GB); split into 7 parts of 64 defs (`nk0..nk6`, `all_split`).
+- The kernel `numOkP` check of C's AST no longer fits one evaluation in 15 GB; the split into parts of 64 defs made
+  here is now wave1's generated Cert/Num*.lean (keep_round1_numsplit), used as is. `SrcFacts.names` (C's def names
+  pass NameSpec) is added to wave1's Nano/Expr/SrcFacts.lean.
+- gen_cert.py: `maxHeartbeats 4000000` for `Cert.all_ok` (one anonymous constructor over all defs; the default
+  limit is passed between 437 and 449 defs).
 - Build time: see "Checks".
 
 ## Index-dependent tests
 
-Nano/Tests/SelfInQuiet (`S` regenerated), SelfInPath (indices shifted; wave1's `X28T` is now about `t70`; new step
+Nano/Tests/SelfInQuiet (`S` regenerated), SelfInPath (indices shifted; wave1's `X28T` is now about `t92`; new step
 `X27j`/`g28n`/`X28N` for the `t10` wrapper), no other change needed.
 
 ## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed
