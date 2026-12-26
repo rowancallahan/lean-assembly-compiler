@@ -8,6 +8,7 @@ import Nano.Ownership.OwnStage
 import Nano.Base.Compiler.AllocSpec
 import Nano.Run.RunsDef
 import Nano.Lexer.DsTok
+import Nano.Lexer.PipeSound
 import Nano.Parser.NumSound
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
