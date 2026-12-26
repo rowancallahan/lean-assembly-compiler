@@ -22,8 +22,15 @@ def split(ws):
     def add(k, i, m): C[k] += m; N[k] += 1; return i + m
     LD = lambda i, r, a, o: I[i] == ("ld", r, a, o)
     i = add("start stubs", 0, 11)
+    def leaf(i):  # the load of a right operand to t1 (Gen's g72): number of words before `ld t0, 0(t6)`, else 0
+        k = 17 if lilong(i) and I[i][1] == 6 else 1 if I[i][0] == "ld" and I[i][1:3] == (6, 8) or I[i][0] == "addi" and I[i][1:3] == (6, 0) else 0
+        return k if k and i + k < n and LD(i + k, 5, 31, 0) else 0
     while i < n:
         t = I[i]
+        k = leaf(i)
+        if k: i = add("right operand in a register (load, pop)", i, k + 1 + (I[i+k+1] == ("addi", 31, 31, 8))); continue
+        if t[0] == "br" and t[1] in (0, 4, 6, 7) and {t[2], t[3]} == {5, 6}: i = add("if: compare", i, 2); continue
+        if t[0] == "alu" and t[2:] == (5, 5, 6): i = add("arithmetic", i, 5 if I[i+1][0] == "alu" else 2); continue
         if push(i, 1) and push(i + 4, 8): D.append(i); i = add("frame: prologue (push ra,s0; reserve; check)", i, 12); continue
         if lilong(i):
             if t[1] == 5: assert push(i + 17, 5); i = add("constant, 64-bit (17 li + 4 push)", i, 21)
@@ -35,7 +42,7 @@ def split(ws):
         if push(i, 29): i = add("len", i, 4); continue
         if push(i, 5): i = add("bnew", i, 4); continue
         if LD(i, 5, 31, 0) and i + 2 < n and I[i+1] == ("addi", 31, 31, 8) and I[i+2][0] == "sd" and I[i+2][2] == 8: i = add("write local (ld, addi, sd)", i, 3); continue
-        if LD(i, 6, 31, 0) and LD(i+1, 5, 31, 8) and I[i+2] == ("addi", 31, 31, 16): i = add("if: compare (3 pop + br + jal)", i, 5); continue
+        if LD(i, 6, 31, 0) and LD(i+1, 5, 31, 8) and I[i+2] == ("addi", 31, 31, 16): i = add("if: compare", i, 5); continue
         if LD(i, 6, 31, 0) and LD(i+1, 5, 31, 8) and I[i+2] == ("addi", 31, 31, 8):
             if I[i+3][0] == "alu":
                 i = add("arithmetic", i, 8 if I[i+3][1] == 13 else 5); continue
