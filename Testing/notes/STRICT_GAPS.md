@@ -112,6 +112,46 @@ rejected by both. The violations seen there are the base holes of section 1 (clo
 - `||| 0` is appended without parentheses: for `E = if c then a else b` it binds to the else-branch only. Same value,
   but the elaboration differs from the ascribed form (the then-branch gets no `||| 0`).
 
-## Checks
+## Checks (final tree)
 
-FILL
+`ROOT=1 ROOT_JOBS=1 Testing/scripts/main_checks.sh`: **no FAIL** (6777 s):
+
+```
+PASS generated [0s] generated files: 239 inputs/outputs as recorded
+PASS spec [0s] Spec/ matches FROZEN.sha256 (16 files)
+PASS joint [255s] Joint + JointLean build; 8 finals depend on [propext, Classical.choice, Quot.sound]
+PASS leanchecker [989s] leanchecker --fresh Joint, JointLean: exit 0
+PASS nocap [1s] ExprSpec.noCap_iff builds; axioms [propext, Classical.choice, Quot.sound]
+PASS bridge [243s] bridge/: lake build BridgeReal: exit 0
+PASS close_e2e [32s] CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)
+PASS prelude [183s] check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; PreludeOk: acc AC
+SKIP prelude_reexport REEXPORT=1 check_prelude.sh (TinyG.lean re-export = pinned tinyg.ndjson): needs leanexpo
+SKIP arm JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set 
+SKIP x86 x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here
+PASS rv [1359s] nano_theorem_rv: axioms = pinned C_correctLO list (77: standard 3 + Sail RV model's); leanchec
+PASS root [1610s] OK: 8 theorems, axioms as pinned
+PASS selfhost [134s] SELFHOST GATE PASSED
+PASS fuzz_lean [209s] widen_probe: 79 probes on rv arm, 0 FAIL, 5 narrow
+PASS fuzz_qemu [52s] qfuzz seed 20261203 n 150 nin 3: OK=186 REJ=85 RESOURCE=9
+PASS fuzz_j [34s] PASS remu: 344 pairs (RISC-V = translated A64 = model)
+PASS mathlib [137s] math_diff seed 20261203: 728 cases (681 checked against Lean's own definitions), 4 example
+PASS leanc [1539s] LeanC regenerates identically; CLean (C_lean_all) builds
+SKIP nk_lean nk_lean: DEPFREE's checker, not in this tree
+MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)
+```
+
+- X86=1 not run (no ../deps/kraken here). Run separately: `Testing/nano/v2self/native_x86/test_jx86.sh`: all PASS
+  (examples, translator fixpoint, self_X fixpoint, B2 as x86-64 compiles C to B2.bin, divu/remu).
+- ARM=1 not run (S5). ARM-closure files touched: every Nano/ file listed below (Main/lakefile-arm.toml globs
+  `Nano.+`): Lexer/{DsSpec,Dsg,DsSound,DsTok,Lex2,Lex2Sound,NameC,NameData,NameSound,NameSpec,NameTab,NameTabP},
+  Parser/{NumSpec,NumC,NumPEv,NumPLw,NumPDef,NumSound}, Ownership/{Own,OwnPFrame}, Expr/{Emit,Dec,SelfSrc,CData,LeanC},
+  Main/SelfC, SelfHost/{Cert,SrcLink}/*, Tests/{SelfInPath,SelfInQuiet}.
+- `Testing/nano/v2self/arm/test_arm.sh`: 80 OK (not part of main_checks; it caught the stale B2_arm.bin).
+- `Testing/nano/v2self/strictgaps/run.sh`: 161 probes, 0 VIOLATION, 0 MISCOMPILE. `probe_count.sh`: 349/507 before
+  and after, lost 0. `names/gen_names.sh check`: current. `fuzz/slotnat_test.lean`: passes.
+- No sorry/admit/native_decide/new axiom; Spec/ untouched (spec step); review_axioms: 8 theorems, axioms as pinned.
+- Base keep_round1_final-green did not move (52b8f82f).
+- Build time: clean root `lake build` 1588 s (green, same machine: 1636 s): no slowdown. BUT the `leanc` step of
+  main_checks (Nano.Expr.LeanC + CLean) takes 1539 s, of which Nano.Expr.LeanC alone 1311 s: the table def `j20` is
+  one very large Expr. With the earlier 32-def table the same step took 460 s. This is well over the 10% mark for
+  that step; splitting `j20` would fix it but costs defs (512-def limit on x86, see section 2).
