@@ -2,6 +2,7 @@
 `ParInv.ParserSound`), up to the scope markers: `Lexes x ts → TokLM ts`. -/
 import Nano.Lexer.ParTokWF
 import Nano.Lexer.Lex2Spec
+import Nano.Lexer.NlSpec
 
 namespace NanoMain
 open ParSpec
@@ -115,6 +116,19 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   induction h with
   | nil => exact .nil
   | cons hs _ ih => exact step_tok hs ih
+
+theorem lexesS_tokWF {n : Nat} {s : List Nat} {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesS n s x ts) :
+    TokLM ts := by
+  induction h with
+  | nil => exact .nil
+  | site _ _ ih => exact .kw 13 (by decide) (by decide) (by decide) ih
+  | cons _ hs _ ih => exact step_tok hs ih
+
+theorem lexesN_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesN x ts) : TokLM ts := by
+  obtain ⟨t0, h0, h1⟩ := h
+  split at h1
+  · exact h1 ▸ lexes_tokWF h0
+  · exact lexesS_tokWF h1
 
 theorem sc_head (o : Bool) (n : List UInt8) (r : List UInt64) :
     ∃ k r', LexSpec.scopeTok o n ++ r = k :: r' ∧ k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = false := by

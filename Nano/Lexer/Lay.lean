@@ -4,7 +4,11 @@ first: `m x = if l10 x == 1 then g41 x (…) else [ ]`.
 State Buf `h`: 0 column, 1 at a line start, 2 previous token kind (1: an identifier / number / `)` / `]`, 2: `=>`,
 0: other), 3 that token touches this one, 4 previous token is a declaration modifier, 5 1 + declaration column,
 6 paren depth, 7 ok, 8 number of saved positions; position e at 9 + 4 e: depth, kind (0 match before its first
-`|`, 1 match at its first `|`, 2 let), column, 1 + rightmost column saved at its depth up to it (`LaySpec.lim`). -/
+`|`, 1 match at its first `|`, 2 let), column, 1 + rightmost column saved at its depth up to it (`LaySpec.lim`).
+The scan `l9` also collects, in the Buf `o`, the byte offsets of the tokens that start the body of a `let` without `;`
+(`LaySpec.sites`); it returns `o` with the verdict pushed last.  `s10` is the lexer: the raw lexer `s43` when the
+tokens already have as many `;` as `let`, else the lexer loop `s9` putting a `;` token before the token at each of
+those offsets (`LexSpec.LexesN`, Nano/Lexer/NlSpec.lean). -/
 import Nano.Lexer.Lex2
 set_option linter.unusedVariables false
 namespace C
@@ -154,19 +158,46 @@ def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 
--- the scan from byte i
-def l9 : Nat → List UInt8 → UInt64 → Buf → UInt64
-  | 0, x, i, h => if i < len x then 0 else bget h 7
-  | n + 1, x, i, h =>
+-- NL: does the token at the scan start the body of a `let` without `;`? a: 1 for if / let / match, 0 for a token that
+-- can be an argument; q: l8's answer (the positions up to the innermost let of the depth, 0: none); 0: no, else q
+def l21 (h : Buf) (a q : UInt64) : UInt64 :=
+  let s := bget h 8;
+  if bget h 1 == 1 then
+    if bget h 2 == 1 then
+      if q == 0 then 0
+      else if a == 1 then q
+      else if bget h (6 + 4 * s) == 0 then 0
+      else if bget h (7 + 4 * s) < bget h 0 then 0 else q
+    else 0
+  else 0
+
+-- NL for the word from i to j (headers, scope words, then / else / with never start a body)
+def l22 (x : List UInt8) (i j : UInt64) (h : Buf) (q : UInt64) : UInt64 :=
+  let k := s3 x i j;
+  let w := l18 x i j;
+  if k == 1 then 0 else if k == 93 then 0 else if k == 97 then 0 else if k == 92 then 0 else if k == 98 then 0
+  else if w == 1 then l21 h 1 q else if k == 2 then l21 h 1 q else if k == 32 then l21 h 1 q
+  else if k == 33 then 0 else if k == 34 then 0 else if w == 2 then 0 else l21 h 0 q
+
+-- close the let (r - 1 positions stay) when r is not 0; the token then follows no argument-taking token
+def l23 (h : Buf) (r : UInt64) : Buf := if r == 0 then h else bset (bset h 8 (r - 1)) 2 0
+
+-- record the offset i when r is not 0
+def l24 (o : Buf) (r i : UInt64) : Buf := if r == 0 then o else bpush o i
+
+-- the scan from byte i; o: the offsets of the NL body starts so far; the result: o, then the verdict
+def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
+  | 0, x, o, i, h => bpush o (if i < len x then 0 else bget h 7)
+  | n + 1, x, o, i, h =>
     if i < len x then
       let c := rd x i;
       let k := bget h 0;
-      if c == 10 then l9 n x (i + 1) (bset (bset (bset h 0 0) 1 1) 3 0)
-      else if c == 32 then l9 n x (i + 1) (bset (bset h 0 (k + 1)) 3 0)
-      else if c == 13 then l9 n x (i + 1) (bset (bset h 0 (k + 1)) 3 0)
+      if c == 10 then l9 n x o (i + 1) (bset (bset (bset h 0 0) 1 1) 3 0)
+      else if c == 32 then l9 n x o (i + 1) (bset (bset h 0 (k + 1)) 3 0)
+      else if c == 13 then l9 n x o (i + 1) (bset (bset h 0 (k + 1)) 3 0)
       else if c == 45 then
-        if rd x (i + 1) == 45 then l9 n x (s12 (len' x) x (i + 2) 10) (bset h 3 0)
-        else l9 n x (i + 1) (l16 h 0 (k + 1))
+        if rd x (i + 1) == 45 then l9 n x o (s12 (len' x) x (i + 2) 10) (bset h 3 0)
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 47 then
         if rd x (i + 1) == 45 then
           if rd x (i + 2) == 45 then
@@ -174,53 +205,82 @@ def l9 : Nat → List UInt8 → UInt64 → Buf → UInt64
             let (c1, w1) := z;
             let (j, z2) := l3 (len' x) x p 0 c1 w1;
             let (c2, w2) := z2;
-            l9 n x j (l14 h c2)
+            l9 n x o j (l14 h c2)
           else if rd x (i + 2) == 33 then
             let (p, z) := l4 (len' x) x (i + 3) (k + 3) 0;
             let (c1, w1) := z;
             let (j, z2) := l3 (len' x) x p 0 c1 w1;
             let (c2, w2) := z2;
             let b := if w2 == 1 then 1 else bget h 1;
-            l9 n x j (bset (bset (bset h 0 c2) 1 b) 3 0)
+            l9 n x o j (bset (bset (bset h 0 c2) 1 b) 3 0)
           else
             let (j, z2) := l3 (len' x) x (i + 2) 0 (k + 2) 0;
             let (c2, w2) := z2;
             let b := if w2 == 1 then 1 else bget h 1;
-            l9 n x j (bset (bset (bset h 0 c2) 1 b) 3 0)
-        else l9 n x (i + 1) (l16 h 0 (k + 1))
+            l9 n x o j (bset (bset (bset h 0 c2) 1 b) 3 0)
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 124 then
         if rd x (i + 1) == 124 then
-          (if rd x (i + 2) == 124 then l9 n x (i + 3) (l16 h 0 (k + 3)) else l9 n x (i + 2) (l16 h 0 (k + 2)))
-        else l9 n x (i + 1) (l17 h)
+          (if rd x (i + 2) == 124 then l9 n x o (i + 3) (l16 h 0 (k + 3)) else l9 n x o (i + 2) (l16 h 0 (k + 2)))
+        else l9 n x o (i + 1) (l17 h)
       else if c == 64 then
         if rd x (i + 1) == 91 then
           let j := s12 (len' x) x (i + 2) 93;
-          l9 n x (j + 1) (l14 h (k + (j + 1 - i)))
-        else l9 n x (i + 1) (l16 h 0 (k + 1))
+          l9 n x o (j + 1) (l14 h (k + (j + 1 - i)))
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 40 then
         let d := bget h 6;
-        l9 n x (i + 1) (bset (l13 h 1 0 (k + 1)) 6 (d + 1))
+        let r := l21 h 0 (l8 (len' x) h d (bget h 8));
+        l9 n x (l24 o r i) (i + 1) (bset (l13 (l23 h r) 1 0 (k + 1)) 6 (d + 1))
       else if c == 41 then
         let d := bget h 6;
         let e := if d == 0 then 0 else d - 1;
-        l9 n x (i + 1) (bset (l7 (len' x) (l13 h 0 1 (k + 1)) d) 6 e)
-      else if c == 91 then l9 n x (i + 1) (l13 h 1 0 (k + 1))
-      else if c == 93 then l9 n x (i + 1) (l13 h 0 1 (k + 1))
+        l9 n x o (i + 1) (bset (l7 (len' x) (l13 h 0 1 (k + 1)) d) 6 e)
+      else if c == 91 then
+        let r := l21 h 0 (l8 (len' x) h (bget h 6) (bget h 8));
+        l9 n x (l24 o r i) (i + 1) (l13 (l23 h r) 1 0 (k + 1))
+      else if c == 93 then l9 n x o (i + 1) (l13 h 0 1 (k + 1))
       else if c == 59 then
         let d := bget h 6;
         let g := l13 h 0 0 (k + 1);
         let r := l8 (len' x) g d (bget g 8);
-        l9 n x (i + 1) (if r == 0 then g else bset g 8 (r - 1))
+        l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
-        (if rd x (i + 1) == 62 then l9 n x (i + 2) (l16 h 2 (k + 2)) else l9 n x (i + 1) (l16 h 0 (k + 1)))
+        (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
-        l9 n x j (l19 x i j h)
-      else l9 n x (i + 1) (l16 h 0 (k + l2 c))
-    else bget h 7
+        let r := l22 x i j h (l8 (len' x) h (bget h 6) (bget h 8));
+        l9 n x (l24 o r i) j (l19 x i j (l23 h r))
+      else l9 n x o (i + 1) (l16 h 0 (k + l2 c))
+    else bpush o (bget h 7)
+
+-- the whole scan: the offsets of the NL body starts, then the verdict
+def l28 (x : List UInt8) : Buf :=
+  l9 (len' x) x bnew 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
 
 -- the layout check: 1 accepted, 0 rejected
 def l10 (x : List UInt8) : UInt64 :=
-  l9 (len' x) x 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
+  let o := l28 x;
+  bget o (bsize o - 1)
+
+-- 1: the token words from i have as many `;` (b) as `let` (a); m: inside an identifier
+def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, m, a, b => 0
+  | n + 1, t, i, m, a, b =>
+    if i < bsize t then
+      let k := bget t i;
+      if m == 1 then (if k == 0 then l27 n t (i + 1) 0 a b else l27 n t (i + 2) 1 a b)
+      else if k == 5 then l27 n t (i + 9) 0 a b
+      else if k == 14 then l27 n t (i + 1) 1 a b
+      else if k == 2 then l27 n t (i + 1) 0 (a + 1) b
+      else if k == 13 then l27 n t (i + 1) 0 a (b + 1)
+      else l27 n t (i + 1) 0 a b
+    else if a == b then 1 else 0
+
+-- the lexer: the raw lexer s43 when every let has its `;`; else the lexer loop with the NL body starts of the layout
+-- scan (a `;` token before the token at each)
+def s10 (x : List UInt8) : Buf :=
+  let t := s43 x;
+  if l27 16777216 t 0 0 0 0 == 1 then t else s9 16777216 x 0 bnew (l28 x) 0
 
 end C

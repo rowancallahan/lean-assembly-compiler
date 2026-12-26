@@ -6,6 +6,7 @@ single parser run `C.y16 ts = a` (checked natively, NOT in the kernel: Par1's fi
 and one kernel `bget` at that index alone costs 28 s / 5.5 GB; see Testing/notes/archive/NANO_V2_MAIN.md). -/
 import Nano.Main.Sem
 import Nano.Lexer.DsSound
+import Nano.Lexer.NlSound
 namespace NanoMain.Witness
 open ParSpec
 
@@ -15,7 +16,7 @@ def Acc (x : List UInt8) (ts a : List UInt64) : Prop :=
   (∃ p, ParsesProgram ts p ∧ serialize p = a ∧ LinearK p ∧ C.o41 (serialize p) = serialize p ∧ C.g41 x (serialize p) ≠ []) ∧
   (C.y16 ts = a → mC x ≠ [])
 
-theorem stages (x : List UInt8) (ts a : List UInt64) (Ks : List (List Nat)) (hx : x.length < 2 ^ 32) (hl : C.s10 x = ts)
+theorem stages (x : List UInt8) (ts a : List UInt64) (Ks : List (List Nat)) (hx : x.length < 2 ^ 31) (hl : C.s10 x = ts)
     (hd : C.t10 ts = ts) (hlen : ts.length < 2 ^ 24)
     (hp : (refParse ts).map (fun p => (serialize p, OwnSpec.progOk [] [] Ks p)) = some (a, true))
     (hK : (Ks.all fun K => K.all (· ≤ 2)) = true) (hu : (C.u10 a == a) = true) (ho : (C.o41 a == a) = true)

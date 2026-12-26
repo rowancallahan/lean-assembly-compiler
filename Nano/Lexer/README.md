@@ -2,17 +2,19 @@
 
 | file | contents |
 |---|---|
-| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the `match` desugar stage `t10` |
-| `Lay.lean` | the code: the layout check `l10` on the raw source |
+| `Lex2.lean`, `Dsg.lean` | the code: the lexer loop `s9` and the raw lexer `s43` (trivia scanners s11–s15), and the `match` desugar stage `t10` |
+| `Lay.lean` | the code: the layout scan `l28` on the raw source (verdict `l10`, and the byte offsets where the body of a `let` without `;` starts), and the lexer `s10` (the raw lexer, or `s9` putting a `;` token at those offsets) |
 | `Lex2Spec.lean` | `LexSpec.Lexes x t`: `x` lexes to token words `t` (maximal munch; `isW`, `isD`, `opTable`, `kwTable`, `le8`), independent of the lexer's code (trusted) |
-| `Lex2Sound.lean` | `s9_sound` (loop invariant), `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
+| `Lex2Sound.lean` | `s9_sound` (loop invariant, against `LexesS`), `s43_sound`: `s43 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
+| `NlSpec.lean` | `LexSpec.LexesN x t`: the lexer's specification with newline-separated `let` (trusted): `Lexes` when the token words have as many `;` as `let` (`bal`), else `LexesS`: `Lexes` with a `;` token before the token at each offset of `LaySpec.sites x` |
+| `NlSound.lean` | `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^31` ⇒ `LexesN x t`; `s10_len`; `lexS_sound` (the computed `lexS`) |
 | `ParTokWF.lean` | `TokWF ts` (= `∃ toks, TokL ts toks`): token-buffer well-formedness, hypothesis of `ParInv.ParserSound`; `tokens_of` |
-| `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`. `TokLM` = a token buffer that may still hold the lexer's scope markers; it is not yet `TokWF` |
-| `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `Lexes` then `ds`): the specification of the desugaring (trusted; used by `pOf`) |
+| `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`, `lexesN_tokWF` (the same for `LexesN`). `TokLM` = a token buffer that may still hold the lexer's scope markers; it is not yet `TokWF` |
+| `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`) |
 | `DsSound.lean` | `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
 | `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers |
-| `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk` (trusted) |
-| `LaySound1.lean` … `LaySound3.lean`, `LaySound.lean` | `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
+| `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk`, and `LaySpec.sites` (the offsets where the body of a `let` without `;` starts) (trusted) |
+| `LaySound1.lean` … `LaySound3.lean`, `LaySoundNl.lean`, `LaySound.lean` | `l28_eq : C.l28 x = sites x (as words) ++ [bv (layOk x)]` and `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
 
 `Lex2.lean`, `Lay.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 
@@ -21,7 +23,8 @@ Where it sits: the gate and the first two stages of the driver (Nano/Main/Sem.le
     mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 
 `l10` is the layout gate, `s10` the lexer, `t10` the desugar. `Nano/Main/TopOn.lean` uses `s10_sound`, `t10_sound`,
-`lexes_tokWF` and `ds_tokWF`. `l10_eq` is a stand-alone agreement result: no theorem outside this folder uses it.
+`lexesN_tokWF` and `ds_tokWF`. `l10_eq` is a stand-alone agreement result: no theorem outside this folder uses it;
+`l28_eq` (the offsets) is used by `s10_sound`.
 
 Decisions: the lexer spec is a relation, one token per `step` (not a second lexer), so soundness is the only direction
 needed; keyword/operator tag facts (`op_tags`, `kw_tags`, `and255'`) are closed by `decide` over the tables.

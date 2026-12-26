@@ -82,6 +82,9 @@ which main does not run out of room at ANY admissible 8-aligned work position; `
 -- source language
 #check @LexSpec.step
 #check @LexSpec.Lexes
+#check @LaySpec.sites
+#check @LexSpec.LexesS
+#check @LexSpec.LexesN
 #check @ParSpec.tokens
 #check @ParSpec.pDef
 #check @ParSpec.pDefs

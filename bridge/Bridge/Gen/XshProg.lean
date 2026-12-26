@@ -276,13 +276,13 @@ theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok
 /-- **inversion of `emitXs`**: all intermediate results and checks -/
 theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ (t0 ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA),
-      lexAll (src.length + 1) src = some t0 ∧ DsSpec.ds t0 = some ts ∧ tokens ts = some toks ∧
+      lexN src = some t0 ∧ DsSpec.ds t0 = some ts ∧ tokens ts = some toks ∧
       pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) ∧ NumSpec.numOkP as = true ∧
       emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) = some o ∧
       (o.map (·.1)).Nodup ∧ (∀ e ∈ o, reserved e.1 = false) ∧ ds.length = as.length ∧
       ∃ dm, ds[as.length - 1]? = some dm ∧ dm.name = [109] ∧ dm.params = [.inp] ∧ dm.res = .ls := by
   unfold emitXs at h
-  rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
+  rcases h1 : lexN src with _ | ws <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases h0 : DsSpec.ds ws with _ | ts <;> rw [h0] at h <;> simp only at h
   · cases h

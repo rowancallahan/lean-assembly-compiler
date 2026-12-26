@@ -9,7 +9,7 @@ Kinds: **code** (runs / gets compiled), **spec** (reference definitions the stat
 
 | folder | stage / role | code | spec | the rest |
 |---|---|---|---|---|
-| `Lexer/` | layout check (`l10`, the driver's gate), bytes → tokens (`s10`), desugar (`t10`) | `Lay.lean`, `Lex2.lean`, `Dsg.lean` | `LaySpec.lean`, `Lex2Spec.lean`, `DsSpec.lean` | proof (`Lex2Sound`, `DsSound`, `LaySound*`, …) |
+| `Lexer/` | layout check (`l10`, the driver's gate), bytes → tokens (`s10`), desugar (`t10`) | `Lay.lean`, `Lex2.lean`, `Dsg.lean` | `LaySpec.lean`, `Lex2Spec.lean`, `NlSpec.lean`, `DsSpec.lean` | proof (`Lex2Sound`, `DsSound`, `LaySound*`, …) |
 | `Parser/` | tokens → AST (`y16`), numerals (`u10`) | `Par1.lean`, `NumC.lean` | `ParSpec.lean`, `NumSpec.lean` | proof (ParRun*, ParInv*, NumP*, …) |
 | `Ownership/` | linearity check (`o41`) | `Own.lean` | `OwnSpec.lean` | proof (OwnP*, OwnStage, OwnWF) |
 | `Codegen/` | AST → words (`g41`); native ARM (`GenArm`); J→AArch64 translator `e64` (`JArm`, `JArmTop`; proved in the native ARM release theorem) | `Gen.lean`, `GenArm.lean`, `JArm.lean`, `JArmTop.lean` | — | proof (GenTop, GenRef, GenWidth, …) |

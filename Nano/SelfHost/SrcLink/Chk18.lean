@@ -29,5 +29,13 @@ theorem lex152 : lexAll (x152.length + 1) x152 = some w152 := by decide +kernel
 theorem tok152 : tokens w152 = some S152 := by decide +kernel
 theorem nl152 : x152.getLast? = some 10 := by decide +kernel
 theorem chk152 : chkDef (pDef F D152 T152) di152 d152 T153 = true := by decide +kernel
+theorem lex153 : lexAll (x153.length + 1) x153 = some w153 := by decide +kernel
+theorem tok153 : tokens w153 = some S153 := by decide +kernel
+theorem nl153 : x153.getLast? = some 10 := by decide +kernel
+theorem chk153 : chkDef (pDef F D153 T153) di153 d153 T154 = true := by decide +kernel
+theorem lex154 : lexAll (x154.length + 1) x154 = some w154 := by decide +kernel
+theorem tok154 : tokens w154 = some S154 := by decide +kernel
+theorem nl154 : x154.getLast? = some 10 := by decide +kernel
+theorem chk154 : chkDef (pDef F D154 T154) di154 d154 T155 = true := by decide +kernel
 
 end SrcGen

@@ -5,6 +5,7 @@ desugaring, the parser of `pOf`, the numeral check and the emitter on the text `
 import Nano.Expr.Entry
 import Nano.Expr.DecSpec
 import Nano.SelfHost.SrcLink.SrcLink
+import Nano.Lexer.NlSound
 namespace ExprSpec
 open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 
@@ -17,10 +18,20 @@ theorem namesB_ok {e : List (String × X × X)} (h : namesB e = true) : NamesOK 
   have := h n this
   simp [hn] at this
 
+/-- the computed lexer is sound for the lexer's specification -/
+theorem lexN_sound {t : List UInt8} {t0 : List UInt64} (h : lexN t = some t0) : LexSpec.LexesN t t0 := by
+  unfold lexN at h
+  rcases h1 : lexAll (t.length + 1) t with _ | w <;> rw [h1] at h <;> simp only [Option.bind_none, Option.bind_some] at h
+  · cases h
+  refine ⟨w, SrcLink.lexAll_sound h1, ?_⟩
+  split at h
+  · rename_i hb; rw [ite_eq_left hb]; cases h; rfl
+  · rename_i hb; rw [ite_eq_right hb]; exact LexSpec.lexS_sound _ _ _ _ _ h
+
 /-- **the slice check**: `t` lexes, desugars, parses (with `m` as main) and passes NumSpec, and its emitted Expr
 table is `e` (distinct, non-fragment names; `m : List UInt8 → List UInt8`) -/
 def chkText (t : List UInt8) (e : List (String × X × X)) : Bool :=
-  match lexAll (t.length + 1) t with
+  match lexN t with
   | none => false
   | some t0 => match DsSpec.ds t0 with
     | none => false
@@ -56,7 +67,7 @@ theorem chk_sound {t : List UInt8} {e : List (String × X × X)} (h : chkText t 
     split
     · rename_i d hd; rw [hd] at hmain; simp at hmain; simp [hmain]
     · rename_i hd; rw [hd] at hmain; simp at hmain
-  have hp : pOf t = some as := pOf_eq ⟨t0, SrcLink.lexAll_sound hlex, hds⟩ hpar hnum
+  have hp : pOf t = some as := pOf_eq ⟨t0, lexN_sound hlex, hds⟩ hpar hnum
   rcases hdm : ds[as.length - 1]? with _ | dm <;> rw [hdm] at hsig <;> simp at hsig
   obtain ⟨h1, h2, h3⟩ := hsig
   exact ⟨as, ds, _, dm, hp, he, hnd, namesB_ok hnm, hdm, h1, h2, h3⟩

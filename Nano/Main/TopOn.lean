@@ -99,9 +99,9 @@ theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 
     rw [h0] at hp; simp [ParsesProgram, refParse_nil] at hp
   · have hs0 : C.s10 x ≠ [] := fun e => h0 (by rw [e]; exact t10_nil)
     have hL := LexSpec.s10_sound x (by omega) _ rfl hs0
-    have hb := lexes_len hL
-    have hd := DsSpec.t10_sound _ (by omega) h0
-    obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexes_tokWF hL) hd
+    have hb := LexSpec.s10_len x hx
+    have hd := DsSpec.t10_sound _ hb h0
+    obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexesN_tokWF hL) hd
     obtain ⟨p, hp, he⟩ := parStage _ hW hts hy
     rw [hoe, hue, he]
     exact ParSerLen.ser_lt hp hts
