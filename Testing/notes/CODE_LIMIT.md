@@ -1,85 +1,81 @@
 # CODE_LIMIT: room for programs above 1 MiB of code
 
-Branch `keep_round1_codelimit`, base `keep_round1_wave1` @ bf30b4fa. **Phase 1: measured and prototyped, nothing proved, no compiler
-source changed.** Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `estimate.py`, `proto_far.py`).
+Branch `keep_round1_codelimit`, measured on bf30b4fa, merged with `keep_round1_wave1` @ 26ce1317. Step 1 (d1, this page) is built.
+**Status: the full gate on the merged tree is still running; the statements below about the headline and clean-stop theorems on
+RISC-V, ARM and x86-64 are not confirmed until it passes.**
+Step 2 (far jumps) is prototyped only. Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `estimate.py`, `proto.py`).
 
-## Where the bytes go (RISC-V code)
+## Step 1 (d1): no push for a simple right operand
 
-| | self_X, 742,336 B | B2.bin, 644,972 B |
-|---|--:|--:|
-| read a local and push it (5 words) | 31.1 % | 31.6 % |
-| short constant and push (5 words) | 21.6 % | 21.8 % |
-| buffers: `bget`, `bset`, `bpush`, `bnew`, `bsize` | 15.1 % | 15.4 % |
-| arithmetic | 7.1 % | 7.2 % |
-| `if`: compare | 6.1 % | 5.8 % |
-| write a local | 5.4 % | 6.0 % |
-| frames: def entry and exit | 5.6 % | 5.0 % |
-| 64-bit constants in expressions (17 words + push) | 3.7 % | 2.9 % |
-| jumps | 1.6 % | 1.6 % |
-| calls | 1.3 % | 1.2 % |
-| input byte, loop head, fuel, `len`, start | 1.3 % | 1.4 % |
+The right operand of an arithmetic operation or an `if` comparison is loaded straight into register t1 when it is a constant or a
+one-word local. Before, it was pushed (4 words, two of them the stack check) and popped again.
 
-* **Pushing is the cost, not constants.** self_X has 21,264 pushes of 4 words. Two of the four words are the stack check:
-  170,112 B, 22.9 % of the program (it is spread over the rows above).
-* A 64-bit constant is **17** instructions, not 16. self_X has 706, 69 different; 382 of them are inside `bnew`.
-* The largest def is 17 KB. So jumps inside a def never get near 1 MiB; only calls and the jumps to the two stop stubs at the start do.
-* Kernels (crc32, base64, isort, sieve: 1.9 to 3.5 KB) look the same, with more weight on frames, `bnew` and the start code.
+| same source, old and new compiler | before | after | |
+|---|--:|--:|--:|
+| self_X (compiler + x86 back end), RISC-V | 742,336 B | 653,496 B | −12.0 % |
+| self_X, x86-64 | 1,407,953 B | 1,238,327 B | −12.0 % |
+| the compiler alone (B2) | 644,972 B | 568,016 B | −11.9 % |
+| pushes in self_X | 21,264 | 17,179 | −19.2 % |
+| the compiler on its old source, RISC-V instructions | 2,085 M | 1,803 M | −13.6 % |
 
-## Options
+* Fixpoints hold on RISC-V, ARM and x86-64; the 8 `rv2arm` cross-checks pass.
+* 753 `.lean` files under `Testing/`: 431 accepted by both compilers with the same status and output on 4 inputs each, 321 rejected
+  by both, no difference. One (`p417`) did not finish in 6,500 s with either (new side: the prototype), so it says nothing.
+* Least work memory, 560 files: 1,084 runs need less, 532 the same, none more. This is a test, not a proof.
 
-Bytes: counted on self_X's code. Run time: C compiling itself, RISC-V instructions (12.7 % of them are pushes). Lines: my estimates,
-from the sizes of the files and earlier commits involved (x86 back end proof; `blt` on ARM 151 lines, on x86 95).
+## For the owner's review: changed definitions in the headline's closure
 
-| | bytes saved on self_X | run time | proof lines (shared / RISC-V / ARM / x86) | limit gone? |
-|---|--:|--:|---|---|
-| a1 constants, length by value | 30,064 (4 %) | about −2 % | 300 / 0 / 300 / 0 | no |
-| a2 one constant area | 41,808 (6 %) | not estimated | 600 / 200 / 300 / 200 (data in the code) | no |
-| b push through one helper | 255,168 (34 %) | **+25 %, over the limit** | 1,000 / 0 / 200 / 0 | no |
-| **c far jumps, only when needed** | −9,692 (grows 1.3 %) | +3.1 % | 400 / 1,400 / 300 / 50 | **yes** |
-| d1 no push when the right operand is a local or a constant | 117,032 (16 %) | faster, not measured | 1,500 / 0 / 200 / 0 | no |
-| d2 one stack check per def | up to 170,112 (23 %) | up to −13 % | 3,000+ / 0 / 200 / 0; changes the memory-bound proofs | no |
+The text of the headline and clean-stop theorems is unchanged. `memoryNeeded` is defined through the definitions below, so its value
+gets smaller; it is still the exact least memory of the emitted code. The rule is one sentence: **an operand that is not pushed has no
+room check.**
 
-## Recommendation: c, then d1
+New definitions (`Nano/Run/NdSem.lean`, `Nano/SelfHost/Bridge/SemX.lean`):
+```
+def leafR : Nd → Option (Env → UInt64)
+  | .const v => some (fun _ => v)  | .loc s 1 => some (fun env => env s)  | _ => none
+def rightS (b : Nd) (S : SemW)  : SemW  := match leafR b with | some V => fun env _ H => some ([V env], H) | none => S
+def rightF (b : Nd) (S : SemWX) : SemWX := match leafR b with | some V => fun env _ H => .ok ([V env], H)  | none => S
+```
+Changed lines. In `svF` (`stF`: the same two `if` lines, with `ifTF`):
+```
+bin,          old: pairF 1 (svF K fsX a) (svF K fsX b)              new: pairF 1 (svF K fsX a) (rightF b (svF K fsX b))
+if, signed <, old: pairF 1 (localF s 1) (localF s' 1)               new: pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1))
+if, others,   old: pairF 1 (svF K fsX a) (svF K fsX b)              new: pairF 1 (svF K fsX a) (rightF b (svF K fsX b))
+```
+In `sv` and `st`: the same lines with `S` for `F` (`pairS`, `localS`, `rightS`).
 
-Gen writes a jump word that keeps its whole displacement, and each back end makes its own machine jump from it.
-* RISC-V: a new last pass writes `jal` when the target is near and `auipc x16; jalr` when it is 240,000 instructions away or more.
-* ARM: compare and jump are fused into one `b.cond` only when the target is near. **`b.cond` reaches ±1 MiB, not ±128 MiB**, and every
-  stack check uses it, so native ARM has the same limit today.
-* x86-64 is translated from the same RISC-V-shaped words, so it has the limit too. Only its size test changes.
+The theorems that tie `svF`/`stF` to the language meaning (`MainConv*.lean`, `MainBridge*.lean`) are proved again with the same
+strength: same premises, same conclusions; where a statement spells out the operand pair it now says `rightS`/`rightF`.
 
-Why this one: it removes the limit once, Gen's templates and the proofs that run them keep their shape, and later features add
-nothing. a1, d1 and d2 only buy time. d1 is the best next step, because the x86 output limit below comes soon.
+One listed audit theorem has a new number, because it states the exact memory of a small example: `AuditSpace.spaceC_ex1_eq`,
+16777328 → **16777320** bytes.
 
-## Prototype (no proofs)
+## Step 2: far jumps (prototype, no proofs)
 
-| | before | with c |
-|---|--:|--:|
-| self_X, RISC-V | 742,336 B | 752,028 B |
-| self_X, x86-64 | 1,407,953 B | 1,426,280 B |
-| C + ARM back end, ARM code | 651,624 B | 684,592 B (+5 %) |
-| C on C's old source, RISC-V instructions | 2,085 M | 2,150 M (+3.1 %) |
-| the same, ARM under qemu, 3 runs each | 3.09 to 3.24 s | 3.26 to 3.43 s (about +6 %) |
-
-* Fixpoints hold: C on RISC-V, self_X on x86-64 (native), C + ARM back end on ARM (qemu).
-* Same output as today: on 753 `.lean` files under `Testing/`, old and new C give identical results (432 accepted, 321 rejected).
-* Above 1 MiB: self_X padded to 1,095,396 B and to 1,333,460 B of RISC-V code compiles self_X correctly on RISC-V and ARM; the first
-  also passes its x86-64 fixpoint. Out-of-memory stops from the 1.33 MB program give status −1 at five memory sizes.
-* Far jumps cost 4 B each: 3,682 at 1.10 MB, 10,547 at 1.33 MB (3 % of the code). Below 960,000 B there are none.
+A call or a jump to a stop stub reaches 1 MiB at most. Prototype: a last pass writes `auipc; jalr` instead of `jal` when the target is
+240,000 instructions away or more. ARM has the same limit (`b.cond` reaches ±1 MiB). Before d1 it cost +1.3 % code and +3.1 %
+RISC-V instructions, about +6 % time on ARM; programs of 1.10 and 1.33 MB ran correctly. `rv2arm` should reject such programs with
+an error.
 
 ## Which limits come next
 
-1. **x86-64 output, 2 MiB.** The output buffer holds 2^21 bytes. x86 code is 1.9 times the RISC-V code, so self_X stops at about
-   **1.10 MB of RISC-V code** (padded: 1,095,396 B gives 2,052,565 B; 1.33 MB is stopped with status −2). The number 2^21 is in the
-   statements of `Main/CleanStop.lean` (`out.length ≤ 2 ^ 21`), so raising it is the owner's decision. Without that: d1, or 8-bit
-   displacements on x86 (−312,126 B, 22 %), which the decoder in `Testing/x86/Spec/X86/Kraken.lean` does not read today.
-2. **Certificate build memory.** `Cert.Defs55`, `Expr.SelfSrc` and `Main.SelfC` peak at 12.6 to 12.9 GB of 15 (BUILD_SPEED.md). If that
-   grows in step with C's source, about 15 % more source fills the machine. The x86 back end is not in these modules. Not measured here.
-3. Work memory: self_X needs between 512 and 576 MiB, and the padded one the same; the x86 runner gives 896 MiB.
-4. Defs: 516 of 2,048.
-5. Source text, 2^20 bytes (owner's): self_X is 188,463 B. At 4 bytes of code per byte of source, the 2 MiB output limit comes first.
+1. **x86-64 output, 2 MiB** (owner). The buffer holds 2^21 bytes and the number is in `Main/CleanStop.lean`. x86 code is 1.9 times the
+   RISC-V code, so self_X hits it at about 1.10 MB of RISC-V code, soon after the jump limit.
+2. **x86-64 8-bit displacements** (owner): −22 % x86 code before d1 (−312,126 B), but the decoder in
+   `Testing/x86/Spec/X86/Kraken.lean` does not read them.
+3. **Build memory, 15 GB machine: the first limit we hit.** Measured with 409 definitions in the compiler:
 
-## Open points
+   | module | peak | cause |
+   |---|--:|---|
+   | certificate of `C.g56` | 13.0 GB | one fixed definition; the literal 16777215 is a guess, not checked. Does not depend on program size |
+   | `Main.SelfC`, `Expr.SelfSrc` | 13.7, 13.8 GB | the numeral check of the whole compiler in one kernel run |
 
-* `rv2arm` (the older ARM route, not in a headline theorem) reads RISC-V bytes. Proposal: it rejects programs that contain far jumps.
-* RISC-V needs a new step lemma for `auipc` on the Sail model, and a target with blocks of 1 or 2 words, like the x86 one.
-* STRICT_GAPS.md, named in the task, is not on this base; its size section was not read.
+   The numeral check alone: 6.8 GB for 100 definitions, 8.7 for 200, 11.5 for 300, 13.8 for all 409: about 2.4 GB per 100. So the
+   machine is full at roughly 460 definitions. Plan: check it in parts of about 100 definitions, one module each, and join them with
+   `List.all_append`; expected peak 7 GB. Both modules can share the parts. No statement changes.
+4. Work memory of self_X: between 512 and 576 MiB before d1; the x86 runner gives 896 MiB.
+
+## Follow-ups for smaller code (not done)
+
+* Right operands of `bget`/`bpush`, and `let x := constant or local`: about 28 KB together on self_X.
+* One stack check per definition instead of one per push: up to 137 KB, but it changes the memory proofs.
