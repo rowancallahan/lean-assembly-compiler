@@ -24,21 +24,28 @@ theorem L_mkPairFlat : ∀ cs : List Nd, L (mkPairFlat cs) ≤ 2 + (serL cs).len
   | [c] => by simp [mkPairFlat, serL]
   | c :: d :: r => by simp only [L, mkPairFlat, Nd.ser, List.length_cons]; omega
 
-def QE (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pExpr f cx tl ts nx = some (e, ty, r, nx') → L e + 3 * r.length ≤ 3 * ts.length
-def QB (f : Nat) : Prop := ∀ cx tl minp ts nx e ty r nx', pBin f cx tl minp ts nx = some (e, ty, r, nx') →
-  L e + 3 * r.length ≤ 3 * ts.length
-def QL (f : Nat) : Prop := ∀ cx minp a ta ts nx e ty r nx', pLoop f cx minp a ta ts nx = some (e, ty, r, nx') →
-  L e + 3 * r.length ≤ L a + 3 * ts.length
-def QA (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pApp f cx tl ts nx = some (e, ty, r, nx') → L e + 3 * r.length ≤ 3 * ts.length
-def QC (f : Nat) : Prop := ∀ cx n ts nx e ty r nx', pCallDef f cx n ts nx = some (e, ty, r, nx') →
-  L e + 3 * r.length ≤ 3 + 3 * ts.length
-def QG (f : Nat) : Prop := ∀ cx ps ts nx as r nx', pArgs f cx ps ts nx = some (as, r, nx') →
-  (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length
-def QT (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = some (e, ty, r, nx') → L e + 3 * r.length ≤ 3 * ts.length
-def QU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → L e + 3 * r.length ≤ 3 * ts.length
+/-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
+theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b ≤ 3 * c) :
+    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1 + 1) := by
+  have := serL_dropInp ps xs; simp only [List.length_nil]; omega
 
-theorem qE_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hE : ∀ g ≤ f, QE g) : QE (f + 1) := by
-  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hE f (Nat.le_refl f))
+/-- at most 3 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
+`pCallDef`: 3 more, for the name token `pApp` consumed) -/
+theorem len_all (f : Nat) :
+    (HE (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HB (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HL (fun _ _ a _ ts _ e _ r _ => L e + 3 * r.length ≤ L a + 3 * ts.length) f) ∧
+    (HA (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HC (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 + 3 * ts.length) f) ∧
+    (HG (fun _ _ ts _ as r _ => (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HT (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
+    (HU (fun _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) := by
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
   · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
   · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
@@ -46,40 +53,16 @@ theorem qE_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hE : ∀ g ≤ f, QE g) : QE
   · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
     simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
   · intro cx tl ts nx e ty r nx' _ nb; exact nb
-
-theorem qB_step (f : Nat) (hA : ∀ g ≤ f, QA g) (hL : ∀ g ≤ f, QL g) : QB (f + 1) := by
-  refine pBin_step { op := ?_, one := ?_ } (hA f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; omega
-
-theorem qL_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hL : ∀ g ≤ f, QL g) : QL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  -- pLoop
   · intro cx minp a ta ts nx; omega
   · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl
     simp only [L, Nd.ser, List.length_cons, List.length_append, List.length_nil] at nl ⊢; omega
   · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nl nb ⊢; omega
-
-theorem qC_step (f : Nat) (hG : ∀ g ≤ f, QG g) : QC (f + 1) := by
-  refine pCallDef_step { call := ?_ } (hG f (Nat.le_refl f))
-  intro cx n r nx id d as r1 nx1 _ _ ng
-  have := serL_dropInp d.params (as.map (·.1))
-  simp only [L, Nd.ser, List.length_cons]; omega
-
-theorem qG_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) : QG (f + 1) := by
-  refine pArgs_step { nil := ?_, cons := ?_ } (hT f (Nat.le_refl f)) (hG f (Nat.le_refl f))
-  · intro cx ts nx; simp [serL]
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
-    simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
-
-/-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
-theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b ≤ 3 * c) :
-    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1 + 1) := by
-  have := serL_dropInp ps xs; simp only [List.length_nil]; omega
-
-theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC : ∀ g ≤ f, QC g) : QA (f + 1) := by
-  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } (hT f (Nat.le_refl f))
-    (hG f (Nat.le_refl f)) (hC f (Nat.le_refl f))
+  -- pApp
   · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
@@ -91,27 +74,27 @@ theorem qA_step (f : Nat) (hT : ∀ g ≤ f, QT g) (hG : ∀ g ≤ f, QG g) (hC 
     simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
     exact g5_bound _ _ _ _ ng
   · intro cx tl n r nx e ty r' nx' _ _ nc; simp only [List.length_cons] at *; omega
-
-theorem qU_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QU (f + 1) := by
-  refine pTup_step { last := ?_, more := ?_ } (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
-  · intro cx r nx e t r2 nx1 s _ _ n1; simp only [List.length_cons] at *; omega
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
-    simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
-
-theorem qT_step (f : Nat) (hE : ∀ g ≤ f, QE g) (hU : ∀ g ≤ f, QU g) : QT (f + 1) := by
-  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ }
-    (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  -- pCallDef
+  · intro cx n r nx id d as r1 nx1 _ _ ng
+    have := serL_dropInp d.params (as.map (·.1))
+    simp only [L, Nd.ser, List.length_cons]; omega
+  -- pArgs
+  · intro cx ts nx; simp [serL]
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+    simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
+  -- pAtom
   iterate 6 (intros; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega)
   · intro cx tl r nx e t r2 nx1 _ n1; simp only [List.length_cons] at *; omega
   · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ n0 n1 n3
     simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
-
-theorem q_all : ∀ f, ∀ g ≤ f, QE g ∧ QB g ∧ QL g ∧ QA g ∧ QC g ∧ QG g ∧ QT g ∧ QU g :=
-  p_fuel_le qE_step qB_step qL_step qA_step qC_step qG_step qT_step qU_step
+  -- pTup
+  · intro cx r nx e t r2 nx1 s _ _ n1; simp only [List.length_cons] at *; omega
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
+    simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
 
 theorem pExpr_len {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) :
     L e + 3 * r.length ≤ 3 * ts.length :=
-  (q_all f f (Nat.le_refl _)).1 _ _ _ _ _ _ _ _ h
+  (len_all f).1 _ _ _ _ _ _ _ _ h
 
 /-! ## headers consume tokens -/
 theorem pTy_le : ∀ f, (∀ ts t r, pTyAtom f ts = some (t, r) → r.length < ts.length) ∧

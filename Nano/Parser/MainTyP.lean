@@ -219,8 +219,22 @@ def PT (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = som
 def PU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → nx ≤ nx' ∧
   ∀ Γ, EnvT cx.env Γ nx → nx' ≤ Γ.length → ∀ S, TyN (DT cx) Γ S e sh.kinds
 
-theorem pE_step (f : Nat) (hB : PB f) (hE : PE f) : PE (f + 1) := by
-  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } hB hE
+theorem sok_false (cx : Cx) (S : Option (List Kd)) : SOK cx false S := .inl rfl
+
+theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op := by
+  unfold opInfo at h; split at h <;> cases h <;> decide
+
+/-- the parser's operator tokens are the table's (`tag`, `prec` columns): a row without its token fails here -/
+theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = some (op, (OpTab.row op).prec) := by
+  op_cases h <;> rfl
+
+theorem p_all (f : Nat) : (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧ (PG f) ∧ (PT f) ∧ (PU f) := by
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
   · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     have hw : nx1 + s.width ≤ Γ.length := by omega
@@ -247,11 +261,7 @@ theorem pE_step (f : Nat) (hB : PB f) (hE : PE f) : PE (f + 1) := by
       (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
       (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
   · intro cx tl ts nx e ty r nx' _ nb; exact nb
-
-theorem sok_false (cx : Cx) (S : Option (List Kd)) : SOK cx false S := .inl rfl
-
-theorem pB_step (f : Nat) (hA : PA f) (hL : PL f) : PB (f + 1) := by
-  refine pBin_step { op := ?_, one := ?_ } hA hL
+  -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ ⟨m1, t1⟩ ⟨m2, t2⟩ ⟨m3, t3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     exact t3 Γ (SOK cx true) (hΓ.mono m2) hl (fun S ks _ hk => t2 Γ hΓ (by omega) S ks (sok_false _ _) hk)
@@ -263,16 +273,7 @@ theorem pB_step (f : Nat) (hA : PA f) (hL : PL f) : PB (f + 1) := by
     cases tl
     · exact t1 Γ hΓ (by omega) none ks (sok_false _ _) hk
     · rw [hno t r' rfl rfl] at ho; cases ho
-
-theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op := by
-  unfold opInfo at h; split at h <;> cases h <;> decide
-
-/-- the parser's operator tokens are the table's (`tag`, `prec` columns): a row without its token fails here -/
-theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = some (op, (OpTab.row op).prec) := by
-  op_cases h <;> rfl
-
-theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } hB hL
+  -- pLoop
   · intro cx minp a ta ts nx; exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
   · intro cx minp a ta t k r' nx op p e ty rr nxr hop _ hu _ _ ⟨m3, t3⟩
     have hrng := opInfo_rng hop
@@ -288,25 +289,7 @@ theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
     have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
       fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
     exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
-
-theorem pC_step (f : Nat) (hG : PG f) : PC (f + 1) := by
-  refine pCallDef_step { call := ?_ } hG
-  intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
-  refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
-  cases hk
-  exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
-
-theorem pG_step (f : Nat) (hT : PT f) (hG : PG f) : PG (f + 1) := by
-  refine pArgs_step { nil := ?_, cons := ?_ } hT hG
-  · intro cx ts nx; exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ hm _ ⟨m1, t1⟩ ⟨m2, hl2, t2⟩
-    refine ⟨by omega, by simp [hl2], fun Γ hΓ hl i h1 h2 => ?_⟩
-    cases i with
-    | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
-    | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
-
-theorem pA_step (f : Nat) (hT : PT f) (hG : PG f) (hC : PC f) : PA (f + 1) := by
-  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } hT hG hC
+  -- pApp
   · intro cx tl t r nx pid ps rs as r1 nx1 hp _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
@@ -332,19 +315,19 @@ theorem pA_step (f : Nat) (hT : PT f) (hG : PG f) (hC : PC f) : PA (f + 1) := by
     · simp [DT, hself]
   · intro cx tl n r nx e ty r' nx' _ _ nc
     exact nc.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
-
-theorem pU_step (f : Nat) (hE : PE f) (hU : PU f) : PU (f + 1) := by
-  refine pTup_step { last := ?_, more := ?_ } hE hU
-  · intro cx r nx e t r2 nx1 s _ hs ⟨m1, k1⟩
-    exact ⟨m1, fun Γ hΓ hl S => k1 Γ hΓ hl S _ (.inl rfl) (tyShape_fits hs)⟩
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩
-    refine ⟨by omega, fun Γ hΓ hl S => ?_⟩
-    have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil)
-    simp only [List.append_nil] at this
-    exact .pair this
-
-theorem pT_step (f : Nat) (hE : PE f) (hU : PU f) : PT (f + 1) := by
-  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ } hE hU
+  -- pCallDef
+  · intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
+    cases hk
+    exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
+  -- pArgs
+  · intro cx ts nx; exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ hm _ ⟨m1, t1⟩ ⟨m2, hl2, t2⟩
+    refine ⟨by omega, by simp [hl2], fun Γ hΓ hl i h1 h2 => ?_⟩
+    cases i with
+    | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
+    | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
+  -- pAtom
   · intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .const⟩
   · intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
   · intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
@@ -369,9 +352,14 @@ theorem pT_step (f : Nat) (hE : PE f) (hU : PU f) : PT (f + 1) := by
     have := TyL.cons (k2 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k3 Γ (hΓ.mono m2) hl none) .nil)
     simp only [List.append_nil] at this
     exact .pair this
-
-theorem p_all : ∀ f, PE f ∧ PB f ∧ PL f ∧ PA f ∧ PC f ∧ PG f ∧ PT f ∧ PU f :=
-  p_fuel pE_step pB_step pL_step pA_step pC_step pG_step pT_step pU_step
+  -- pTup
+  · intro cx r nx e t r2 nx1 s _ hs ⟨m1, k1⟩
+    exact ⟨m1, fun Γ hΓ hl S => k1 Γ hΓ hl S _ (.inl rfl) (tyShape_fits hs)⟩
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩
+    refine ⟨by omega, fun Γ hΓ hl S => ?_⟩
+    have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil)
+    simp only [List.append_nil] at this
+    exact .pair this
 
 /-- every binding names a parameter `ps[i]` at its packed slot -/
 def Lay (ps : List Ps) (start : Nat) (env : List (List Nat × Nat × Ps)) : Prop :=

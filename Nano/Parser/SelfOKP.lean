@@ -80,16 +80,6 @@ theorem SML_map {cx nx} {as : List (Nd × Ty)} (h : ∀ x ∈ as, SM cx nx x.1) 
   intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact h y hy
 
 /-! ## the parse functions -/
-def SE (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pExpr f cx tl ts nx = some (e, ty, r, nx') → SM cx nx e
-def SB (f : Nat) : Prop := ∀ cx tl minp ts nx e ty r nx', pBin f cx tl minp ts nx = some (e, ty, r, nx') → SM cx nx e
-def SL (f : Nat) : Prop := ∀ cx minp a ta ts nx e ty r nx', pLoop f cx minp a ta ts nx = some (e, ty, r, nx') →
-  ∀ n0, n0 ≤ nx → SM cx n0 a → SM cx n0 e
-def SA (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pApp f cx tl ts nx = some (e, ty, r, nx') → SM cx nx e
-def SC (f : Nat) : Prop := ∀ cx n ts nx e ty r nx', pCallDef f cx n ts nx = some (e, ty, r, nx') → SM cx nx e
-def SG (f : Nat) : Prop := ∀ cx ps ts nx as r nx', pArgs f cx ps ts nx = some (as, r, nx') → ∀ x ∈ as, SM cx nx x.1
-def ST (f : Nat) : Prop := ∀ cx tl ts nx e ty r nx', pAtom f cx tl ts nx = some (e, ty, r, nx') → SM cx nx e
-def SU (f : Nat) : Prop := ∀ cx ts nx e sh r nx', pTup f cx ts nx = some (e, sh, r, nx') → SM cx nx e
-
 /-- the parse functions only move the next free slot up (MainTyP) -/
 theorem mE {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) : nx ≤ nx' :=
   ((p_all f).1 _ _ _ _ _ _ _ _ h).1
@@ -102,8 +92,19 @@ theorem mG {f cx ps ts nx as r nx'} (h : pArgs f cx ps ts nx = some (as, r, nx')
 theorem mT {f cx tl ts nx e ty r nx'} (h : pAtom f cx tl ts nx = some (e, ty, r, nx')) : nx ≤ nx' :=
   ((p_all f).2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ h).1
 
-theorem sE_step (f : Nat) (hB : ∀ g ≤ f, SB g) (hE : ∀ g ≤ f, SE g) : SE (f + 1) := by
-  refine pExpr_step { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hE f (Nat.le_refl f))
+/-- every parse function builds `SM` nodes (`pLoop`: from an `SM` left operand, at any slot bound below its own) -/
+theorem sm_all (f : Nat) :
+    (HE (fun cx _ _ nx e _ _ _ => SM cx nx e) f) ∧ (HB (fun cx _ _ _ nx e _ _ _ => SM cx nx e) f) ∧
+    (HL (fun cx _ a _ _ nx e _ _ _ => ∀ (n0 : Nat), n0 ≤ nx → SM cx n0 a → SM cx n0 e) f) ∧
+    (HA (fun cx _ _ nx e _ _ _ => SM cx nx e) f) ∧ (HC (fun cx _ _ nx e _ _ _ => SM cx nx e) f) ∧
+    (HG (fun cx _ _ nx as _ _ => ∀ x ∈ as, SM cx nx x.1) f) ∧
+    (HT (fun cx _ _ nx e _ _ _ => SM cx nx e) f) ∧ (HU (fun cx _ nx e _ _ _ => SM cx nx e) f) := by
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
   · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ nw nb
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
@@ -114,40 +115,17 @@ theorem sE_step (f : Nat) (hB : ∀ g ≤ f, SB g) (hE : ∀ g ≤ f, SE g) : SE
     have m1 := mB ha; have m2 := mB hb; have m3 := mE ht
     exact SM_ite na (nb.anti m1) (nt.anti (by omega)) (ne.anti (by omega))
   · intro cx tl ts nx e ty r nx' _ nb; exact nb
-
-theorem sB_step (f : Nat) (hA : ∀ g ≤ f, SA g) (hL : ∀ g ≤ f, SL g) : SB (f + 1) := by
-  refine pBin_step { op := ?_, one := ?_ } (hA f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  -- pBin
   · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' _ _ na' nl; exact nl nx (mA ha') na'
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl; exact nl nx (mA ha) na
-
-theorem sL_step (f : Nat) (hB : ∀ g ≤ f, SB g) (hL : ∀ g ≤ f, SL g) : SL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  -- pLoop
   · intro cx minp a ta ts nx n0 _ na; exact na
   · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl n0 hn0 na
     exact nl n0 hn0 (SM_bin na (SM_const _ _ _))
   · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
-
-theorem sC_step (f : Nat) (hG : ∀ g ≤ f, SG g) : SC (f + 1) := by
-  refine pCallDef_step { call := ?_ } (hG f (Nat.le_refl f))
-  intro cx n r nx id d as r1 nx1 hd _ ng
-  have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
-  exact SM_call hi (SML_dropInp (SML_map ng))
-
-theorem sG_step (f : Nat) (hT : ∀ g ≤ f, ST g) (hG : ∀ g ≤ f, SG g) : SG (f + 1) := by
-  refine pArgs_step { nil := ?_, cons := ?_ } (hT f (Nat.le_refl f)) (hG f (Nat.le_refl f))
-  · intro cx ts nx; exact fun _ h => by simp at h
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 ha _ _ na ng
-    have m1 := mT ha
-    intro x hx
-    rcases List.mem_cons.1 hx with rfl | hx
-    · exact na
-    · exact (ng x hx).anti m1
-
-theorem sA_step (f : Nat) (hT : ∀ g ≤ f, ST g) (hG : ∀ g ≤ f, SG g) (hC : ∀ g ≤ f, SC g) : SA (f + 1) := by
-  refine pApp_step { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ } (hT f (Nat.le_refl f))
-    (hG f (Nat.le_refl f)) (hC f (Nat.le_refl f))
+  -- pApp
   · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
   · intro cx tl ts nx e ty r nx' _ nt; exact nt
   · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
@@ -156,21 +134,19 @@ theorem sA_step (f : Nat) (hT : ∀ g ≤ f, ST g) (hG : ∀ g ≤ f, SG g) (hC 
     intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ ng
     exact SM_self (by simp [hself]) (SML_dropInp (SML_map ng))
   · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
-
-theorem sU_step (f : Nat) (hE : ∀ g ≤ f, SE g) (hU : ∀ g ≤ f, SU g) : SU (f + 1) := by
-  refine pTup_step { last := ?_, more := ?_ } (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
-  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 he _ _ n1 n2
-    have m1 := mE he
-    refine SM_pair fun x hx => ?_
-    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact n1
-    · exact n2.anti (by omega)
-
-theorem sT_step (f : Nat) (hE : ∀ g ≤ f, SE g) (hU : ∀ g ≤ f, SU g) : ST (f + 1) := by
-  refine pAtom_step { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ }
-    (hE f (Nat.le_refl f)) (hU f (Nat.le_refl f))
+  -- pCallDef
+  · intro cx n r nx id d as r1 nx1 hd _ ng
+    have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
+    exact SM_call hi (SML_dropInp (SML_map ng))
+  -- pArgs
+  · intro cx ts nx; exact fun _ h => by simp at h
+  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 ha _ _ na ng
+    have m1 := mT ha
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact na
+    · exact (ng x hx).anti m1
+  -- pAtom
   · intros; exact SM_const _ _ _
   · intros; exact SM_prim (fun _ h => by simp at h)
   · intros; exact SM_prim (fun _ h => by simp at h)
@@ -186,12 +162,18 @@ theorem sT_step (f : Nat) (hE : ∀ g ≤ f, SE g) (hU : ∀ g ≤ f, SU g) : ST
     rcases hx with rfl | rfl
     · exact n1
     · exact n3.anti (by omega)
-
-theorem s_all : ∀ f, ∀ g ≤ f, SE g ∧ SB g ∧ SL g ∧ SA g ∧ SC g ∧ SG g ∧ ST g ∧ SU g :=
-  p_fuel_le sE_step sB_step sL_step sA_step sC_step sG_step sT_step sU_step
+  -- pTup
+  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
+  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 he _ _ n1 n2
+    have m1 := mE he
+    refine SM_pair fun x hx => ?_
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl
+    · exact n1
+    · exact n2.anti (by omega)
 
 theorem pExpr_sm {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) : SM cx nx e :=
-  (s_all f f (Nat.le_refl _)).1 _ _ _ _ _ _ _ _ h
+  (sm_all f).1 _ _ _ _ _ _ _ _ h
 
 theorem SM_selfOK_loop {defs : List DefI} {cx0 cx1 : Cx} {n0 n1 : Nat} {z s : Nd} (h0 : cx0.defs = defs)
     (hs0 : cx0.self = none) (h1 : cx1.defs = defs) (hs1 : cx1.self ≠ none) (hn : 1 ≤ n1)
