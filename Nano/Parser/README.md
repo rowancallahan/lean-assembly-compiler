@@ -56,6 +56,8 @@ bounds / typing / operand-count facts about `p`.
 * `MainTyP.lean` — parsed programs are well-kinded, hence never `.stuck` (`parsed_not_stuck`).
 * `DBPar.lean` — parsed bodies have Gen's prim operand counts.
 * `SelfOKP.lean` — `refParse_selfOK`: every def the reference parser accepts satisfies `SelfOK` (calls go to earlier defs; self-calls only in a loop's step arm).
+* `ParLayout.lean` — names of Par1's memory layout for the proofs: `ly%cap`, `ly%tok`, … are read from Par1's layout block and
+  elaborate to numerals (raising the def cap: `Testing/notes/DEF_CAP.md`).
 * `ParRep.lean` — how Par1's tables represent ParSpec's context `Cx` (shape codes).
 * `ParRun.lean` — L2 machine: `Frame`, `St`, `stepF`/`stepS`, `findB`, `RN` (arena nodes).
 * `ParRunStar.lean` — generic run facts (`Star`, determinism, frame discipline `Star.append`).
