@@ -114,13 +114,25 @@ theorem g28a (ms : List Fn) (G27 G21 : Fn) (h27 : ms[80]? = some G27) (e27 : G27
 theorem X28a : F [] 83 PC.d83 [.b []] = .ok [.b []] :=
   g28a _ _ _ (cal 80 83 PC.d80 rfl) X27 (cal 82 83 PC.d82 rfl) X27c
 
-theorem g28 (ms : List Fn) (G46 G45 : Fn) (h46 : ms[84]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
-    (h45 : ms[83]? = some G45) (e45 : G45 [.b []] = .ok [.b []]) :
+/-! the pipeline pass on no tokens: `t40` (push-free) finds no pipeline token, so `t30` returns its input -/
+theorem X27d : F [] 96 PC.d96 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_96 [] _ (by decide) (good 96 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 96 (by decide) (by decide) _)
+  have e : C.t40 16777216 [] 0 = 1 := by decide
+  simpa [enc, Enc.enc, e, F] using h
+
+theorem g28b (ms : List Fn) (G40 : Fn) (h40 : ms[96]? = some G40) (e40 : G40 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d97 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d97]
+  simp [PC.b97, ev, evL, NanoMain.val, prim, h40, e40, bind, Except.bind, pure, Except.pure]
+theorem X28b : F [] 97 PC.d97 [.b []] = .ok [.b []] := g28b _ _ (cal 96 97 PC.d96 rfl) X27d
+
+theorem g28 (ms : List Fn) (G46 G45 G30 : Fn) (h46 : ms[84]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
+    (h45 : ms[83]? = some G45) (e45 : G45 [.b []] = .ok [.b []]) (h30 : ms[97]? = some G30) (e30 : G30 [.b []] = .ok [.b []]) :
     defMean [] κC ms PC.d98 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d98]
-  simp [PC.b98, ev, evL, NanoMain.val, prim, h46, e46, h45, e45, bind, Except.bind, pure, Except.pure]
+  simp [PC.b98, ev, evL, NanoMain.val, prim, h46, e46, h45, e45, h30, e30, bind, Except.bind, pure, Except.pure]
 theorem X28 : F [] 98 PC.d98 [.b []] = .ok [.b []] :=
-  g28 _ _ _ (cal 84 98 PC.d84 rfl) X27b (cal 83 98 PC.d83 rfl) X28a
+  g28 _ _ _ _ (cal 84 98 PC.d84 rfl) X27b (cal 83 98 PC.d83 rfl) X28a (cal 97 98 PC.d97 rfl) X28b
 
 /-- a loop that pushes one 0 per step: `n` pushes, below the capacity -/
 theorem push_loop {fz fs : List W → Out} (hz : ∀ w l, fz [.w w, .b l] = .ok (.inl [.b l]))
