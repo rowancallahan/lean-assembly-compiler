@@ -1,12 +1,14 @@
 /- terms_main.lean: the term check (Testing/notes/TERM_CHECK.md). terms.py puts `import`s, `open Lean Meta`,
 `def preDefs := []` and lean_expr.lean's `rhsOf` / `unfoldMatchers` (N1, N2: the ONE copy of the normaliser) in front.
-usage: PRELUDE LIST [mutate]; each line of LIST is `NANOSRC` or `NANOSRC<tab>LEANSRC` (the text Lean gets, if another).
+usage: PRELUDE LEMMAS LIST [mutate] [rules=K]; each line of LIST is `NANOSRC` or `NANOSRC<tab>LEANSRC` (the text Lean gets, if another).
 Per line i: nano's table = `ExprSpec.emitXs` of the exact bytes; Lean's = the front end of this toolchain on the exact
 bytes, in the environment `import Init` + PRELUDE. Compared as `ExprSpec.X` values, per def, type and value.  Output:
   P i nano-rejects WHY | P i lean-rejects MSG | P i ok NDEFS | P i extra NAMES (atomic Lean defs nano has no entry for)
   D i DEF equal | D i DEF KIND nano TERM  lean TERM
-    KIND: type / value (different), proved-let / proved-match (different, but the kernel accepted a proof that they are
+    KIND: type / value (different), proved-let / proved-rules / proved-split (different, but the kernel accepted a proof that they are
     equal for all arguments), unhandled (outside the fragment), kernel (the normal form is not the def: a tool bug)
+  U i -: a pair whose two texts are the same to Lean
+  R i DEF TRIED PROVED | r i DEF hidden WHAT | N i DEF computed WHAT  (rules=K: changes of a def shown equal by a rule: `ruleMuts`)
   M i DEF SITES CAUGHT | m i DEF missed WHAT             (mutate: every one-place change of Lean's raw term)
 `equal` also means: Lean's KERNEL accepted `∀ xs, f xs = (the normal form) xs` (`kernelOk`), so the normaliser is not
 trusted for it.
@@ -83,31 +85,12 @@ def toExpr (ren : List (Name × String)) : ExprSpec.X → Expr
   | .lt nd t x b => .letE `a (toExpr ren t) (toExpr ren x) (toExpr ren b) nd
   | .nat k => .lit (.natVal k)
 
-/-- the lemmas for a `match` on a literal (`UInt64`, `Nat`): Lean's `dite` on `s = k` is nano's `if s == k` -/
-def litLemma : String := "theorem termCheckLitN {α : Sort u} (s k : Nat) (b r : α) :
-    dite (s = k) (Eq.ndrec_symm (motive := fun _ => α) b) (fun _ => r) =
-      @ite α ((s == k) = true) (instDecidableEqBool (s == k) true) b r := by
-  by_cases h : s = k
-  · subst h; simp
-  · simp [h]
-theorem termCheckLit {α : Sort u} (s k : UInt64) (b r : α) :
-    dite (s = k) (Eq.ndrec_symm (motive := fun _ => α) b) (fun _ => r) =
-      @ite α ((s == k) = true) (instDecidableEqBool (s == k) true) b r := by
-  by_cases h : s = k
-  · subst h; simp
-  · simp [h]
-set_option allowUnsafeReducibility true in  -- `simp` must not compute with them
-attribute [irreducible] UInt64.shiftLeft UInt64.shiftRight UInt64.mul UInt64.div UInt64.mod UInt64.add UInt64.sub
-  UInt64.land UInt64.lor UInt64.xor
-"
-
 /-- how two different terms were shown equal by a theorem `∀ xs, a xs = b xs` Lean's kernel accepted (axioms:
-the lemmas', the 3 standard ones): `rfl` (lets), or with `termCheckLit` (a scalar `match`); none: not shown -/
-def proveEq (a b : Expr) : MetaM (Option String) := do
-  let lits := "set_option simprocs false in simp only [↓termCheckLit, ↓termCheckLitN]"
-  for (how, tac) in [("let", "(intros; with_reducible rfl)"), ("match", s!"(intros; {lits})"),
-      ("match", s!"(intros; {lits}; with_reducible rfl)")] do
-    let r ← withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := 200000000 }) <|
+the lemmas', the 3 standard ones): `rfl` (lets), or with the rules of terms_lemmas.lean; none: not shown -/
+def proveEq (a b : Expr) (limit := 200000) : MetaM (Option String) := do
+  for (how, tac) in [("let", "(intros; with_reducible rfl)"), ("rules", "(intros; term_rules)"),
+      ("split", "(intros; term_split)")] do
+    let r ← withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := limit * 1000 }) <|
         tryCatchRuntimeEx (handler := fun _ => pure none) do
         let st ← lambdaTelescope b fun xs t => do mkForallFVars xs (← mkEq (a.beta xs) t)
         let g ← mkFreshExprMVar st
@@ -146,7 +129,7 @@ def rootMuts (e : Expr) : List (String × Expr) := Id.run do
     let u := mkConst ``UInt64
     let new := if c == ``HAdd.hAdd then mkAppN (mkConst ``HSub.hSub [0, 0, 0]) #[u, u, u, mkApp2 (mkConst ``instHSub [0]) u (mkConst ``instSubUInt64), as[4]!, as[5]!]
       else mkAppN (mkConst ``HAdd.hAdd [0, 0, 0]) #[u, u, u, mkApp2 (mkConst ``instHAdd [0]) u (mkConst ``instAddUInt64), as[4]!, as[5]!]
-    out := ("operator", new) :: out
+    out := ("operand dropped", as[4]!) :: ("operand dropped", as[5]!) :: ("operator", new) :: out
   if c == ``ite && as.size == 5 then
     if as[3]! != as[4]! then out := ("branches swapped", swap 3 4) :: out
     -- the condition's comparison with its operands swapped, in the proposition and in the instance
@@ -173,6 +156,45 @@ where
     | .app f a => (partialSpine f).map (fun (w, f') => (w, .app f' a)) ++ (muts a).map fun (w, a') => (w, .app f a')
     | _ => []
 
+/-- closed values of an argument type; `ks`: the numbers in the terms -/
+def samples (ks : List Nat) (ty : Expr) : Option (Array Expr) :=
+  let u (k : Nat) := toExpr [] (ExprSpec.lit .uw (k % 2 ^ 64))
+  let us := ([0, 1, 2, 3, 7, 2 ^ 63, 2 ^ 64 - 1] ++ ks ++ ks.map (· + 1)).eraseDups
+  let ls (t : Name) (mk : Nat → Expr) (l : List Nat) : Expr :=
+    l.foldr (fun k r => mkApp3 (mkConst ``List.cons [0]) (mkConst t) (mk k) r) (mkApp (mkConst ``List.nil [0]) (mkConst t))
+  let l8 := [[], [1], [0, 5, 7], [255, 1, 3, 200, 9]].map (ls ``UInt8 fun k => mkApp (mkConst ``UInt8.ofNat) (mkRawNatLit k))
+  if ty.isConstOf ``UInt64 then some (us.map u).toArray
+  else if ty.isConstOf ``Nat then some #[mkRawNatLit 0, mkRawNatLit 1, mkRawNatLit 3]
+  else if ty.isConstOf `Buf then some ([[], [4], [2 ^ 64 - 1, 0, 3]].map (ls ``UInt64 u)).toArray
+  else if ty.isAppOf ``List then some l8.toArray else none
+
+/-- do `a` and `b` give different values on some of 60 argument tuples, computed by the kernel? (none: not computable) -/
+def differ (a b : Expr) : MetaM (Option Bool) := lambdaTelescope b fun xs t => do
+  let ks := (lits b ++ lits a).eraseDups
+  let mut vals := #[]
+  for x in xs do
+    let some s := samples ks (← inferType x) | return none
+    vals := vals.push s
+  let ty ← inferType t
+  let mut seed := 12345
+  for _ in [0:60] do
+    let mut args := #[]
+    for s in vals do
+      seed := (seed * 1103515245 + 12345) % 2 ^ 31
+      args := args.push s[(seed / 65536) % s.size]!
+    let d ← mkDecide (mkApp3 (mkConst ``Eq [1]) ty (a.beta args) (b.beta args))
+    match (Kernel.whnf (← getEnv) {} d).toOption with
+    | some r => if r.isConstOf ``Bool.false then return some true else if !r.isConstOf ``Bool.true then return none
+    | none => return none
+  return some false
+where
+  lits : Expr → List Nat
+    | .lit (.natVal k) => [k]
+    | .app f a => lits f ++ lits a
+    | .lam _ _ b _ => lits b
+    | .letE _ _ x b _ => lits x ++ lits b
+    | _ => []
+
 /-- run the front end of this toolchain on `s` from the state `st` -/
 def elabText (s : String) (st : Elab.Command.State) : IO Elab.Command.State := do
   let r ← Elab.IO.processCommands (Parser.mkInputContext s "<input>") {} { st with messages := {} }
@@ -183,7 +205,59 @@ def isAux (s : String) : Bool := s.startsWith "match_" || ["splitter", "_unsafe_
 
 def clip (s : String) (n : Nat) : String := (s.replace "\n" " ").take n |>.toString
 
-def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (mutate : Bool) : IO Unit := do
+/-- the program's own defs in `st`: (user name, name) -/
+def ownDefs (st st0 : Elab.Command.State) : List (Name × Name) :=
+  st.env.constants.map₂.toList.filterMap fun (n, ci) =>
+    let u := (privateToUserName? n).getD n
+    if ci.isDefinition && !st0.env.contains n && u.isStr && !isAux u.getString! then some (u, n) else none
+
+/-- nano's entry names ↦ Lean defs, one to one -/
+def renOf (new : List (Name × Name)) (o : List String) : List (Name × String) :=
+  o.filterMap fun s => match new.filter (·.1.getString! == s) with | [(_, n)] => some (n, s) | _ => none
+
+def inMeta {α : Type} (env : Environment) (x : MetaM α) : IO (Except String α) := do
+  let act := (x.run' : CoreM α).toIO { fileName := "<terms>", fileMap := default, options := maxRecDepth.set {} 100000, maxHeartbeats := 0 } { env }
+  match ← act.toBaseIO with
+  | .ok (r, _) => return .ok r
+  | .error e => return .error (toString e)
+
+/-- a condition occurs twice in a term, in the proposition and in its `Decidable` instance: after a change in one, take the
+instance of the changed proposition (without this the changed term is ill-typed) -/
+def fixInst (e : Expr) : MetaM Expr :=
+  Meta.transform e (post := fun e => do
+    let as := e.getAppArgs
+    if (e.isAppOf ``ite || e.isAppOf ``dite) && as.size ≥ 3 then
+      return .done (mkAppN e.getAppFn (as.set! 2 (← synthInstance (mkApp (mkConst ``Decidable) as[1]!))))
+    if e.isAppOf ``Decidable.decide && as.size == 2 then
+      return .done (mkAppN e.getAppFn (as.set! 1 (← synthInstance (mkApp (mkConst ``Decidable) as[0]!))))
+    return .done e)
+
+/-- mutations of a def shown equal by a rule: `k` one-place changes of Lean's raw term and `k` of nano's term, spread over
+all of them. A changed term must not be provable equal; when it is, the kernel computes both sides on 60 inputs, and a
+difference there is a rule that hides something. Prints the R, r and N lines -/
+def ruleMuts (i : Nat) (dn : String) (ren : List (Name × String)) (raw e b : Expr) (xv : ExprSpec.X) (k : Nat) : MetaM Unit := do
+  let pick (k : Nat) (l : List (String × Expr)) : List (String × Expr) :=
+    let a := l.toArray; let n := min k a.size; (List.range n).map fun j => a[(j * a.size + a.size / 2) / n]!
+  let mut tried := 0; let mut same := 0
+  let fix (m : MetaM Expr) : MetaM (Option Expr) := do try return some (← fixInst (← m)) catch _ => return none
+  -- a change that was only in an instance is undone by `fixInst`: leave it out
+  let go (l : List (String × Expr)) (f : Expr → MetaM Expr) (orig : Expr) : MetaM (List (String × Expr)) := do
+    let some o ← fix (pure orig) | return []
+    let all ← (pick (3 * k) l).filterMapM fun (w, m) => return (← fix (f m)).bind fun m => if m == o then none else some (w, m)
+    return pick k all
+  let ms := (← go (muts raw) norm e).map fun (w, m) => ("Lean: " ++ w, m, b)
+  let ns := (← go (muts b) pure b).map fun (w, m) => ("nano: " ++ w, e, m)
+  for (w, x, y) in ms ++ ns do
+    tried := tried + 1
+    let ok ← if (ofExpr ren x).toOption == some xv then pure (some "same") else
+      try proveEq x y 20000 catch _ => pure none
+    if ok.isSome then
+      let d ← try differ x y catch _ => pure none
+      if d == some true || (ok == some "same" && (← isTypeCorrect x) && !(← kernelRfl x e)) then IO.println s!"r {i} {dn} hidden {w}"
+      else same := same + 1; IO.println s!"N {i} {dn} {if d == none then "not computed" else "computed"} {w}"
+  IO.println s!"R {i} {dn} {tried} {same}"
+
+def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (stL : Elab.Command.State) (mutate : Bool) (rk : Nat) : IO Unit := do
   let o ← match ExprSpec.emitXs nsrc.toList with
     | .ok o => pure o
     | .error w => IO.println s!"P {i} nano-rejects {w}"; return
@@ -192,67 +266,75 @@ def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (mutat
   if st.messages.hasErrors then
     let m := (← st.messages.toList.filter (·.severity == .error) |>.mapM (·.toString)).headD ""
     IO.println s!"P {i} lean-rejects {clip m 160}"; return
-  let stL ← elabText litLemma (Elab.Command.mkState st.env {} {})
-  if stL.messages.hasErrors then throw (IO.userError "the match lemmas have errors")
-  let env := stL.env
-  -- Lean's atomic def names (private ones by their user name) that the prelude does not have
-  let new := env.constants.map₂.toList.filterMap fun (n, ci) =>
-    let u := (privateToUserName? n).getD n
-    if ci.isDefinition && !st0.env.contains n && u.isStr && !isAux u.getString! then some (u, n) else none
-  let find (s : String) : List Name := new.filterMap fun (u, n) => if u.getString! == s then some n else none
-  let ren := o.filterMap fun (s, _) => match find s with | [n] => some (n, s) | _ => none
-  let ofExpr := ofExpr ren
-  let core : CoreM Unit := do
-    for (dn, xt, xv) in o do
-      match find dn with
-      | [n] => MetaM.run' do
-        let raw ← rhsOf n
-        let e ← norm raw
-        let ty := (← getConstInfo n).type
-        match ofExpr ty, ofExpr e with
-        | .ok lt, .ok lv =>
-          if lt != xt then IO.println s!"D {i} {dn} type nano {showX xt}\tlean {showX lt}"
-          else
-            let k ← kernelOk n e
-            if k == "limit" then IO.println s!"L {i} {dn}"
-            if k == "no" then IO.println s!"D {i} {dn} kernel {showX xv}"; return
-            if lv != xv then
-              let b := toExpr ren xv
-              let how ← if (ofExpr b).toOption == some xv then proveEq e b else pure none
-              IO.println s!"D {i} {dn} {match how with | some h => s!"proved-{h}" | none => "value"} nano {showX xv}\tlean {showX lv}"; return
-            IO.println s!"D {i} {dn} equal"
-            if mutate then
-              let ms := muts (← instantiateMVars raw)
-              let mut c := 0
-              for (w, m) in ms do
-                let same ← try pure ((ofExpr (← norm m)).toOption == some xv) catch _ => pure false
-                -- a change Lean's kernel sees as no change of `f` (a matcher's own `c` for the outer `c`) is not a miss,
-                -- nor is an ill-typed argument that `f` ignores
-                let miss ← if same then (do
-                  try if ← kernelRfl m e then return false catch _ => pure ()
-                  isTypeCorrect m) else pure false
-                if miss then IO.println s!"m {i} {dn} missed {w}" else c := c + 1
-              IO.println s!"M {i} {dn} {ms.length} {c}"
-        | .error w, _ | _, .error w => IO.println s!"D {i} {dn} unhandled {w} nano {showX xv}\tlean {clip (toString e) 3000}"
-      | [] => IO.println s!"D {i} {dn} unhandled no such Lean def"
-      | _ => IO.println s!"D {i} {dn} unhandled ambiguous Lean name"
-  let act := core.toIO { fileName := "<terms>", fileMap := default, options := maxRecDepth.set {} 100000, maxHeartbeats := 0 } { env }
-  match ← act.toBaseIO with
-  | .ok _ => pure ()
-  | .error e => IO.println s!"D {i} ? unhandled exception {clip (toString e) 300}"
+  let new := ownDefs st st0; let ren := renOf new (o.map (·.1))
+  if lsrc != nsrc then  -- a self-test pair: do Lean's own terms of the two texts differ?
+    let some ns := String.fromUTF8? nsrc | throw (IO.userError "UTF-8")
+    let st' ← elabText ns st0
+    let ren' := renOf (ownDefs st' st0) (o.map (·.1))
+    let terms (env : Environment) (ren : List (Name × String)) := inMeta env do
+      ren.mapM fun (n, s) => return (s, (ofExpr ren (← norm (← rhsOf n))).toOption)
+    if (← terms st.env ren).toOption == (← terms st'.env ren').toOption then IO.println s!"U {i} -"
+  -- for a def that needs a proof: the program again, after PRELUDE + terms_lemmas.lean (`stL`), made at most once
+  let lemEnv ← IO.mkRef (none : Option Environment)
+  let withLemmas (x : MetaM Unit) : IO Unit := do
+    if (← lemEnv.get).isNone then lemEnv.set (some (← elabText ls stL).env)
+    let some env ← lemEnv.get | return
+    match ← inMeta env x with | .ok _ => pure () | .error e => throw (IO.userError e)
+  for (dn, xt, xv) in o do
+    let some (n, _) := ren.find? (·.2 == dn) | IO.println s!"D {i} {dn} unhandled no such Lean def, or two"
+    let step : MetaM (Option (Expr × Expr × String)) := do
+      let raw ← rhsOf n
+      let e ← norm raw
+      let ty := (← getConstInfo n).type
+      match ofExpr ren ty, ofExpr ren e with
+      | .ok lt, .ok lv =>
+        if lt != xt then IO.println s!"D {i} {dn} type nano {showX xt}\tlean {showX lt}"; return none
+        let k ← kernelOk n e
+        if k == "limit" then IO.println s!"L {i} {dn}"
+        if k == "no" then IO.println s!"D {i} {dn} kernel {showX xv}"; return none
+        if lv != xv then return some (← instantiateMVars raw, e, showX lv)
+        IO.println s!"D {i} {dn} equal"
+        if mutate then
+          let ms := muts (← instantiateMVars raw)
+          let mut c := 0
+          for (w, m) in ms do
+            let same ← try pure ((ofExpr ren (← norm m)).toOption == some xv) catch _ => pure false
+            -- a change Lean's kernel sees as no change of `f` (a matcher's own `c` for the outer `c`) is not a miss,
+            -- nor is an ill-typed argument that `f` ignores
+            let miss ← if same then (do
+              try if ← kernelRfl m e then return false catch _ => pure ()
+              isTypeCorrect m) else pure false
+            if miss then IO.println s!"m {i} {dn} missed {w}" else c := c + 1
+          IO.println s!"M {i} {dn} {ms.length} {c}"
+        return none
+      | .error w, _ | _, .error w =>
+        IO.println s!"D {i} {dn} unhandled {w} nano {showX xv}\tlean {clip (toString e) 3000}"; return none
+    match ← inMeta st.env step with
+    | .error e => IO.println s!"D {i} {dn} unhandled exception {clip e 300}"
+    | .ok none => pure ()
+    | .ok (some (raw, e, lv)) => withLemmas do
+      let again ← try pure (ofExpr ren (← norm (← rhsOf n))).toOption catch _ => pure none
+      unless again == (ofExpr ren e).toOption && again.isSome do throwError "{dn}: another term with terms_lemmas.lean loaded"
+      let b := toExpr ren xv
+      let how ← if (ofExpr ren b).toOption == some xv then proveEq e b else pure none
+      IO.println s!"D {i} {dn} {match how with | some h => s!"proved-{h}" | none => "value"} nano {showX xv}\tlean {lv}"
+      if how.isSome && rk > 0 then ruleMuts i dn ren raw e b xv rk
   let extra := new.filterMap fun (u, _) => if !(o.any (·.1 == u.getString!)) then some u.toString else none
   unless extra.isEmpty do IO.println s!"P {i} extra {extra}"
   IO.println s!"P {i} ok {o.length}"
 
-unsafe def main (args : List String) : IO Unit := do
-  let pre :: list :: rest := args | throw (IO.userError "usage: PRELUDE LIST [mutate]")
+unsafe def termsMain (args : List String) : IO Unit := do
+  let pre :: lem :: list :: rest := args | throw (IO.userError "usage: PRELUDE LEMMAS LIST [mutate] [rules=K]")
   enableInitializersExecution
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `Init }] {} 0 (loadExts := true)
   let st0 ← elabText (← IO.FS.readFile pre) (Elab.Command.mkState env {} {})
   if st0.messages.hasErrors then throw (IO.userError "the prelude has errors")
+  let stL ← elabText (← IO.FS.readFile lem) st0
+  if stL.messages.hasErrors then throw (IO.userError "terms_lemmas.lean has errors")
+  let rk := (rest.findSome? fun a => if a.startsWith "rules=" then (a.drop 6).toString.toNat? else none).getD 0
   for (l, i) in ((← IO.FS.lines list).toList.filter (· ≠ "")).zipIdx do
     let fs := l.splitOn "\t"
     let nf := fs.headD ""
-    checkOne i (← IO.FS.readBinFile nf) (← IO.FS.readBinFile (fs.getLastD nf)) st0 (rest.contains "mutate")
+    checkOne i (← IO.FS.readBinFile nf) (← IO.FS.readBinFile (fs.getLastD nf)) st0 stL (rest.contains "mutate") rk
     (← IO.getStdout).flush
