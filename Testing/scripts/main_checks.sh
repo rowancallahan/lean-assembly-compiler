@@ -203,6 +203,7 @@ s_fuzz_lean() {
   python3 $V/fuzz/prec_fuzz.py "$P" "$SEED" "$NP"   # operator precedence: unparenthesized chains of all 10 ops vs Lean
   python3 $V/fuzz/layout_probe.py "$P"              # Lean's layout (offside) rules: no text Lean rejects compiles (RV + A64)
   python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, CR LF): Lean's verdict and output (RV + A64)
+  python3 $V/fuzz/cmp_probe.py "$P"                 # if conditions > >= <= != && || ! ( ): Lean's verdict and output (RV + A64)
 }
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_fuzz_j() {
