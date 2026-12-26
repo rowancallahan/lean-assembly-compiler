@@ -10,7 +10,9 @@ one match with the same value are rejected (`dupOk`; Lean: redundant alternative
 STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the earlier stages guarantee):
 1. `frame`: the scope markers (sections, namespaces) are checked and removed;
 2. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
-3. `ds0`: the match desugaring. -/
+3. `ds0`: the match desugaring (with 1 and 2: `dsM`);
+4. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
+5. `dsW`: the wildcards of fuel clauses become fresh binders. -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
@@ -178,10 +180,89 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
     else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- **the desugaring**: the scope frame (`frame`), the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), then no
-`let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm -/
-def ds (ts : List UInt64) : Option (List UInt64) :=
+/-- the scope frame (`frame`), the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), then the match desugaring
+(`ds0`: no `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no
+redundant arm) -/
+def dsM (ts : List UInt64) : Option (List UInt64) :=
   (frame (ts.length + 1) ts 0 []).bind fun a => (PipeSpec.pipe a).bind ds0
+
+/-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
+clause of a loop (only the type of a fuel loop has an `→`) -/
+def noSwap : Nat → List UInt64 → Bool → Bool
+  | 0, _, _ => false
+  | _ + 1, [], _ => true
+  | f + 1, ts, a => match splitTok ts with
+    | none => false
+    | some (x, r) =>
+      if x = [18] then !(a && r.head? == some 14) && noSwap f r false
+      else noSwap f r (a || x == [17])
+
+/-- the tokens before the next `|` or `def` (or the end), and the rest -/
+def seg : Nat → List UInt64 → Option (List UInt64 × List UInt64)
+  | 0, _ => none
+  | _ + 1, [] => some ([], [])
+  | f + 1, ts => (splitTok ts).bind fun (x, r) =>
+    if x = [18] ∨ x = [1] then some ([], ts) else (seg f r).map fun (s, r') => (x ++ s, r')
+
+/-- **clause order of a fuel loop** (FE_FUEL.md): `| n + 1, … => S | 0, … => Z` means `| 0, … => Z | n + 1, … => S`
+(the two patterns are disjoint, so Lean's first-match rule gives both orders the same meaning).  After the match
+desugaring a `|` only starts a clause of a fuel loop.  A first clause (`a`) that starts with a name is exchanged with
+the clause after it (up to the next `|` or `def`); it must have one. -/
+def swap : Nat → List UInt64 → Bool → Option (List UInt64)
+  | 0, _, _ => none
+  | _ + 1, [], _ => some []
+  | f + 1, ts, a => (splitTok ts).bind fun (x, r) =>
+    if x = [18] then
+      if a = true ∧ r.head? = some 14 then
+        (seg f r).bind fun (s1, r1) =>
+          match r1 with
+          | 18 :: r2 => (seg f r2).bind fun (s2, r3) => (swap f r3 false).map fun o => 18 :: s2 ++ 18 :: s1 ++ o
+          | _ => none
+      else (swap f r false).map (18 :: ·)
+    else (swap f r (a || x == [17])).map (x ++ ·)
+
+/-- the clause-order step: a text with no step clause first is unchanged -/
+def dsS (ts : List UInt64) : Option (List UInt64) :=
+  if noSwap (ts.length + 1) ts false then some ts else swap (ts.length + 1) ts false
+
+/-- the rest of the identifier of `j` dollar signs after its `14` -/
+def dollars : Nat → List UInt64
+  | 0 => [0]
+  | j + 1 => 1 :: 36 :: dollars j
+
+/-- the identifier of `j + 2` dollar signs (not a Lean name, and not `MU`): the binder that stands for the `j`-th
+wildcard of a fuel clause -/
+def wname (j : Nat) : List UInt64 := 14 :: dollars (j + 2)
+
+/-- every token is well formed and none is `_` -/
+def noWild : Nat → List UInt64 → Bool
+  | 0, _ => false
+  | _ + 1, [] => true
+  | f + 1, ts => match splitTok ts with
+    | none => false
+    | some (a, r) => a != WILD && noWild f r
+
+/-- **wildcards of a fuel clause** (FE_FUEL.md): `| 0, _, _, a => e` means `| 0, w0, w1, a => e` with fresh binders
+`w0`, `w1` that `e` cannot name.  After the match desugaring a `|` only starts a clause of a fuel loop and a `=>` only
+ends its patterns (the parser accepts them nowhere else).  `p`: inside a clause's patterns; `j`: the wildcards read
+there.  A `_` outside the patterns stays. -/
+def wild : Nat → List UInt64 → Bool → Nat → Option (List UInt64)
+  | 0, _, _, _ => none
+  | _ + 1, [], _, _ => some []
+  | f + 1, ts, p, j => (splitTok ts).bind fun (a, r) =>
+    if a = [18] then (wild f r true 0).map (18 :: ·)
+    else if a = [19] then (wild f r false 0).map (19 :: ·)
+    else if p = true ∧ a = WILD then (wild f r true (j + 1)).map (wname j ++ ·)
+    else (wild f r p j).map (a ++ ·)
+
+/-- the wildcard step: a text without `_` is unchanged; fewer than 2^24 words out -/
+def dsW (ts : List UInt64) : Option (List UInt64) :=
+  if noWild (ts.length + 1) ts then some ts
+  else (wild (ts.length + 1) ts false 0).bind fun o => if o.length < 2 ^ 24 then some o else none
+
+/-- **the desugaring**: the scope frame, the pipeline sugar and the match desugaring (`dsM`), then the clause order (`dsS`) and the wildcards (`dsW`) of fuel
+loops -/
+def ds (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/
