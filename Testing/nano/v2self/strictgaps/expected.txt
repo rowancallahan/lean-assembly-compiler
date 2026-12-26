@@ -26,6 +26,10 @@ a25 rej acc
 a26 rej rej
 a27 acc acc
 a28 rej rej
+al1 rej acc
+al2 rej rej
+al3 rej rej
+al4 rej acc
 b01 acc acc
 b02 acc acc
 b03 acc acc
