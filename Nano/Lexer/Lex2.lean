@@ -1,6 +1,7 @@
 /- Nano/Lexer: the lexer for the self-language S (Testing/notes/NANO_V2_CHECKPOINT.md, "S = self-language").
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
 ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
+`<|` and `$` + space 52, `|>` 53 (pipeline sugar, removed by the desugar stage: t30),
 [ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline, CR before a newline.  A numeral with `_` separators or a prefix `0x`/`0X`, `0b`/`0B`, `0o`/`0O` (s36: its base; s34 checks, s35 values, both skip `_`) is a number token too.  Any other character: output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
@@ -78,8 +79,9 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 58 then if d == 61 then 9 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
     else if c == 38 then if d == 38 then if f == 38 then 26 else 0 else 0
-    else if c == 124 then if d == 124 then if f == 124 then 27 else 18 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else 20
+    else if c == 124 then if d == 124 then if f == 124 then 27 else 18 else if d == 62 then 53 else 18
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else 20
+    else if c == 36 then if d == 32 then 52 else 0
     else if c == 62 then if d == 62 then if f == 62 then 29 else 0 else 0
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
@@ -98,6 +100,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 16 then p + 2
   else if k == 19 then p + 2
   else if k == 23 then p + 2
+  else if k == 52 then p + 2
+  else if k == 53 then p + 2
   else if k == 17 then p + 3
   else if k == 26 then p + 3
   else if k == 27 then p + 3
