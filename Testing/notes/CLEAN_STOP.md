@@ -98,3 +98,18 @@ If (b) is chosen, do it together with the next change that regenerates the compi
 | `cg_test.py`, `v2b_test.py` | **too small on purpose, not changed**: exactly the expected output, then guard bytes that are checked. 2 MiB for each of the many cases would not fit the test image |
 | `Testing/nano/driver.c`, `nano_test.py` | **too small, not changed**: 8 bytes. They run the first compiler (one 64-bit result), whose sources are no longer in the tree |
 | `cleanstop/stop_host.c` | a parameter: 4 MiB by default, 100 bytes for the example above |
+
+## 6. Check results (2026-12-26, commit f014ec2 code)
+
+`main_checks.sh` with `ROOT=1 X86=1 ARM=1 ARM_JOBS=2`, on 4 cores and 15 GB. The run was cut by a 2 h limit on the
+machine during `root`, so the remaining steps were run afterwards, in the same work folder, from a copy of the script
+with the finished steps left out.
+
+- PASS: `generated`, `spec`, `joint`, `leanchecker`, `nocap`, `bridge`, `close_e2e`, `prelude`, `arm`, `x86`, `rv`,
+  `selfhost`, `fuzz_lean`, `fuzz_qemu`, `fuzz_j`, `mathlib`, `cleanstop`, `leanc`.
+- `joint` and the start of `leanchecker` ran just before f014ec2 was committed; that commit changed only this note, `selfrun.py`
+  and `rvtrace.py`. `generated` and `spec` were run again after it.
+- `prelude_reexport`: PASS when `check_prelude.sh` is run directly with `REEXPORT=1` and the toolchain's own `bin` first on
+  PATH. Inside `main_checks.sh` it was a SKIP (no `leanexport` on PATH), then a FAIL (elan has no default toolchain here).
+- `root` (full root build, `review_axioms.sh`): running.
+- Not run: `kernels`, `probes` (opt-in), `nk_lean` (not in this tree).
