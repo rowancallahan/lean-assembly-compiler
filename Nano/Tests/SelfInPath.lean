@@ -352,15 +352,15 @@ theorem g122 (ms : List Fn) (G120 : Fn) (h120 : ms[204]? = some G120) (e120 : G1
 theorem X122 : F [] 206 PC.d206 [.b []] = .ok [.b []] := g122 _ _ (cal 204 206 PC.d204 rfl) X120
 
 /-! ### the numeral check on the empty AST (`u11`: the tag test fails; `u10`: the empty Buf back) -/
-theorem X338 : F [] 402 PC.d402 [.b []] = .ok [.w 0] := by
-  simp only [F, defMean, PC.d402]
-  simp [PC.b402, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
+theorem X338 : F [] 405 PC.d405 [.b []] = .ok [.w 0] := by
+  simp only [F, defMean, PC.d405]
+  simp [PC.b405, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
 
-theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[402]? = some G338) (e338 : G338 [.b []] = .ok [.w 0]) :
-    defMean [] κC ms PC.d403 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d403]
-  simp [PC.b403, ev, evL, NanoMain.val, prim, h338, e338, bind, Except.bind, pure, Except.pure]
-theorem X339 : F [] 403 PC.d403 [.b []] = .ok [.b []] := g339 _ _ (cal 402 403 PC.d402 rfl) X338
+theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[405]? = some G338) (e338 : G338 [.b []] = .ok [.w 0]) :
+    defMean [] κC ms PC.d406 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d406]
+  simp [PC.b406, ev, evL, NanoMain.val, prim, h338, e338, bind, Except.bind, pure, Except.pure]
+theorem X339 : F [] 406 PC.d406 [.b []] = .ok [.b []] := g339 _ _ (cal 405 406 PC.d405 rfl) X338
 
 /-! the layout check on no input (`l9` at fuel 0 pushes the ok slot of its state; `l28`'s state has ok = 1; `l10`
 reads that last word) -/
@@ -384,28 +384,28 @@ theorem X49 : F [] 63 PC.d63 [] = .ok [.w 1] := g49 _ _ (cal 62 63 PC.d62 rfl) X
 theorem g233 (ms : List Fn) (G49 G14 G28 G122 G160 G232 G339 : Fn) (h49 : ms[63]? = some G49) (e49 : G49 [] = .ok [.w 1])
     (h14 : ms[65]? = some G14) (h28 : ms[96]? = some G28)
     (h122 : ms[206]? = some G122)
-    (h160 : ms[247]? = some G160) (h232 : ms[324]? = some G232) (h339 : ms[403]? = some G339)
+    (h160 : ms[247]? = some G160) (h232 : ms[324]? = some G232) (h339 : ms[406]? = some G339)
     (e14 : G14 [] = .ok [.b []]) (e28 : G28 [.b []] = .ok [.b []])
     (e122 : G122 [.b []] = .ok [.b []]) (e160 : G160 [.b []] = .ok [.b []]) (e232 : G232 [.b []] = .ok [.b []])
     (e339 : G339 [.b []] = .ok [.b []]) :
-    defMean [] κC ms PC.d404 [] = .ok [.b []] := by
-  refine defMean_plain_ok (e := PC.b404) rfl rfl (by decide) rfl ?_
-  simp [PC.b404, ev, evL, NanoMain.val, h49, e49, h14, h28, h122, h160, h232, h339, e14, e28, e122, e160, e232, e339, bind,
+    defMean [] κC ms PC.d407 [] = .ok [.b []] := by
+  refine defMean_plain_ok (e := PC.b407) rfl rfl (by decide) rfl ?_
+  simp [PC.b407, ev, evL, NanoMain.val, h49, e49, h14, h28, h122, h160, h232, h339, e14, e28, e122, e160, e232, e339, bind,
     Except.bind, pure, Except.pure]
-theorem X233 : F [] 404 PC.d404 [] = .ok [.b []] :=
-  g233 _ _ _ _ _ _ _ _ (cal 63 404 PC.d63 rfl) X49 (cal 65 404 PC.d65 rfl) (cal 96 404 PC.d96 rfl) (cal 206 404 PC.d206 rfl) (cal 247 404 PC.d247 rfl)
-    (cal 324 404 PC.d324 rfl) (cal 403 404 PC.d403 rfl) X14 X28 X122 X160 X232 X339
+theorem X233 : F [] 407 PC.d407 [] = .ok [.b []] :=
+  g233 _ _ _ _ _ _ _ _ (cal 63 407 PC.d63 rfl) X49 (cal 65 407 PC.d65 rfl) (cal 96 407 PC.d96 rfl) (cal 206 407 PC.d206 rfl) (cal 247 407 PC.d247 rfl)
+    (cal 324 407 PC.d324 rfl) (cal 406 407 PC.d406 rfl) X14 X28 X122 X160 X232 X339
 
 theorem sem_last {κ : Nat} {p : List DefA} {inp : List UInt8} {f : Fn} {l : List UInt64}
     (h : (means inp κ [] p).getLast? = some f) (hf : f [] = .ok [.b l]) : Sem κ p inp = .ok (l.map UInt64.toUInt8) := by
   unfold Sem; rw [h]; simp only [hf]
 
-theorem pre_all : Pre [] 405 = means [] κC [] PC.all := by
+theorem pre_all : Pre [] 408 = means [] κC [] PC.all := by
   unfold Pre; rw [List.take_of_length_le (by decide)]
 
-theorem last_all : (means [] κC [] PC.all).getLast? = some (F [] 404 PC.d404) := by
-  have h := cal 404 405 PC.d404 rfl
-  have hn := pre_length [] 405 (by decide)
+theorem last_all : (means [] κC [] PC.all).getLast? = some (F [] 407 PC.d407) := by
+  have h := cal 407 408 PC.d407 rfl
+  have hn := pre_length [] 408 (by decide)
   rw [pre_all] at h hn
   rw [List.getLast?_eq_getElem?, hn]; exact h
 

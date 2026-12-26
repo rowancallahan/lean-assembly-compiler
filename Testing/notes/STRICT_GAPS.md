@@ -119,7 +119,8 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
    the AST rule cannot tell the typed `bnew` from the untyped `[]`.
    To get it back: a separate node (or prim number) for `bnew` in ParSpec.pAtom / Par1, carried through Own, Gen and
    the three back ends (same code as `[]`), then `isNil` excludes it. Touches the parser spec and its proofs.
-2. `let v := 3; if v == 2 then a else v` (u10, a18), `let v0 := 1; if v0 == 1 then … else …` in general: a hand-written
+2. (not given back by the scoped rule (b): this is rule (d), on the tail walk)
+   `let v := 3; if v == 2 then a else v` (u10, a18), `let v0 := 1; if v0 == 1 then … else …` in general: a hand-written
    let + `if slot == literal`. Rule (d): after desugaring it is the tree of `match v with | 2 => a | _ => v`, which
    Lean rejects. Workaround today: `if 2 == v`.
    To get it back: a mark on desugared matches, so only they are events. E.g. DsSpec emits the match's `if` with its
@@ -156,14 +157,15 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | | before (wave1 B2) | after |
 |---|---|---|
 | probe_count.sh (507 probes, Testing/nano/probeset) | nano 365, violations 0 | nano 365, violations 0; lost 0 |
-| strictgaps/run.sh (375 probes, Testing/nano/v2self/strictgaps) | VIOLATION 78 | nano SG_ACC, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that it accepted before | | SG_LOST (of the first 245 probes: SG_LO; 10 nil lets, 7 names, the rest numerals) |
+| strictgaps/run.sh (377 probes, Testing/nano/v2self/strictgaps) | VIOLATION 78 | nano 129, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that it accepted before | | 94 (of the first 245 probes: 62; 10 nil lets, 7 names, the rest numerals) |
 | varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1747, Lean only 1644, violations 0 (first version of (b): 1588 / 1803) |
 | feat_fuzz.py seed 20261226, 40 per feature (base, match, shift, asc, mix) + 40 mutants | accepts 90 + 53, violations 0 | accepts 90 + 53, violations 0 (first version of (b): 85 + 49) |
 | compiler defs rewritten | | 9 (list above) |
 | qfuzz.py programs (seed 20261203, 150) rejected that green accepted (first version, before rule (d)) | | 6, all Lean-valid |
 
-These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;
+p01, p02 are the two gate programs the first version of (b) rejected (letnl's match in a let value, varshift's
+shift.lean). These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;
 r01–r14 are the repros sent by the coordinating session, t13 included as r14). No program of the 507-probe set, the
 examples, the feat_fuzz run or the self sources other than the 9 defs is lost.
 

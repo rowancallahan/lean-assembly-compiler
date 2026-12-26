@@ -190,6 +190,8 @@ n28 rej acc
 n29 rej acc
 n30 rej rej
 n31 rej acc
+p01 acc acc
+p02 acc acc
 q01 acc acc
 q02 acc acc
 q03 rej acc
