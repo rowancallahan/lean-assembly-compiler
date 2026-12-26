@@ -55,3 +55,31 @@ larger table, which is zeroed at start; 4,096 defs would add another 24,576 word
   370; the new one gives identical bytes on all 565.
 * `parcap/cap_test.lean` and `cap_regress.py` test the width cap, not this one; unchanged.
 
+
+## Checks
+
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh`, 4 cores, 15 GB. The full run was on `9966ae5` and failed `bridge`, `close_e2e`,
+`root`, `mathlib`: `ParLayout` was missing from the globs in `bridge/lakefile.toml`, and `Nano/Tests/SelfInPath.lean` had the old token
+base as a number (it now uses `ly%tok`). Both are fixed in `e8c5587`, where the four were run again, with `generated`, `spec` and `joint`.
+The other steps were not repeated: the fix touches only that glob list and two files under `Nano/Tests/`.
+
+| step | result |
+|---|---|
+| generated, spec, joint (8 finals on the 3 standard axioms) | PASS |
+| leanchecker --fresh Joint, JointLean | PASS |
+| nocap, prelude, leanc | PASS |
+| bridge, close_e2e, root, mathlib | PASS (second run) |
+| x86, rv (77 pinned axioms, leanchecker) | PASS |
+| selfhost, fuzz_lean, fuzz_qemu, fuzz_j | PASS |
+| `native_x86/test_jx86.sh`, `native_arm/test_native.sh` (run alone) | PASS |
+| arm | not run: no DeepMind model on this box |
+| prelude_reexport, kernels, probes, nk_lean | skipped (tool missing or optional) |
+
+Cold build of `Main` (`lake build Joint JointLean`, con-leche already built, idle box, one run each): `c96eac2c` 480 s, this branch
+506 s (+5 %).
+
+## Left to do
+
+Run the main checks with `ARM=1` (`Main/lakefile-arm.toml`). Files changed in the ARM closure: in `Nano/Parser/`, `Par1`, `ParLayout` (new),
+`ParRep`, `ParRun`, `ParInv*`; in `Nano/SelfHost/`, `Cert/PC`, `Cert/Specs`, `SrcLink/{Chain,Data*,Top}`; `Nano/Expr/LeanC`. No file
+under `Arm/` changed.
