@@ -132,7 +132,7 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   | cons hs _ ih => exact step_tok hs ih
 
 /-- the condition tokens are not parser tokens -/
-theorem cm_ok (t : UInt64) (l : 60 ≤ t) (u : t ≤ 66) : okTag t.toNat = false := by
+theorem cm_ok (t : UInt64) (l : 60 ≤ t) (_u : t ≤ 66) : okTag t.toNat = false := by
   cases e : okTag t.toNat
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
