@@ -174,6 +174,8 @@ other numeric component occurs in the emitted names).
 > **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
 > (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
 >
+> **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
+>
 > **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; anything about the machine
 > when `out` does not fit the output block; runs that hit the capacity (`NoCap` fails) or lack work memory; a return
 > into mapped caller code (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).

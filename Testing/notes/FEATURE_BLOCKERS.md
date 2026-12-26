@@ -1,5 +1,7 @@
 # FEATURE_BLOCKERS: language features that block real Lean programs from compiling with nano
 
+> **MUST COME BACK TO:** `Nat`/`Int` (rows #2, #8) may stop at 64 bits only for now: MUST_FIX_NAT_64BIT.md.
+
 Running list, started 2026-12-05 from green `keep_round1_final-green` @ 0d0a153; refreshed 2026-12-10 against green @ afd07e0a (x86-64 target, operator table, structure cleanups, basic heap freeing). Sources named below that are not on green (BOOK_SURVEY*, NANO_NARROWER, MEMORY_DESIGN, `Testing/nano/narrow/`) live on branches: see the "Branch-only work" table in ARCHIVE.md. Probes (book programs, lean-align kernels) are evidence only; we are not porting them.
 Counts are heuristic (regex scans, one-feature probes) and the sources use different units; every number says which. **Guess** = my estimate, not measured.
 
