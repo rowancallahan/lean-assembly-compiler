@@ -111,11 +111,12 @@ fuzz_syntax (programs nano accepted and Lean rejects).
 Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
 inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
 `let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
-**Definition change in the headline's closure (keep_round1_codelimit, Testing/notes/CODE_LIMIT.md, old and new text there):
-`sv`/`st` (Nano/Run/NdSem.lean) and `svF`/`stF` (Nano/SelfHost/Bridge/SemX.lean)**, read by `memoryNeeded`. The right operand
+**Definition change in the closure of the per-target headlines (keep_round1_codelimit, Testing/notes/CODE_LIMIT.md, old and new text there):
+`sv`/`st` (Nano/Run/NdSem.lean) and `svF`/`stF` (Nano/SelfHost/Bridge/SemX.lean)**, read by `compileC`, which sets
+the value of `memoryNeeded` (`st`/`stF` are not reached by `nano_theorem_rv`; same change). The right operand
 of an arithmetic operation or an `if` comparison that is a constant or a one-word local is no longer pushed by the compiler, so
 these definitions have no room check for it. `memoryNeeded` gets smaller and stays the exact least memory of the emitted code
-(`nano_stop_memory`, `nano_outcome_full`; gate on the merged tree still running, not confirmed yet). Theorem texts unchanged.
+(`nano_stop_memory`, `nano_outcome_full`, proved on all three targets). Theorem texts unchanged.
 
 **Trusted-definition extension (keep_round1_fefuel, Testing/notes/FE_FUEL.md): `DsSpec.ds`** (Nano/Lexer/DsSpec.lean, read
 by `pOf` through `LexesD`). `ds` is now the old `ds` (renamed `dsM`: scope frame + match desugaring) followed by two

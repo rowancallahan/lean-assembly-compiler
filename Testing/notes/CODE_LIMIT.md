@@ -1,9 +1,8 @@
 # CODE_LIMIT: room for programs above 1 MiB of code
 
 Branch `keep_round1_codelimit`, measured on bf30b4fa, merged with `keep_round1_wave1` @ 26ce131e. Step 1 (d1, this page) is built.
-**Status: the full gate on the merged tree is still running; the statements below about the headline and clean-stop theorems on
-RISC-V, ARM and x86-64 are not confirmed until it passes.**
-Step 2 (far jumps) is prototyped only. Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `estimate.py`, `proto.py`).
+**Status: all steps of `main_checks.sh` up to the RISC-V headline pass on the tree merged with 26ce131e (ARM, x86-64 and RISC-V
+included). The root step failed in the test module `SelfInQuiet` (stale generated list, fixed); its rerun is open.**
 
 ## Step 1 (d1): no push for a simple right operand
 
@@ -25,8 +24,10 @@ one-word local. Before, it was pushed (4 words, two of them the stack check) and
 
 ## For the owner's review: changed definitions in the headline's closure
 
-The text of the headline and clean-stop theorems is unchanged. `memoryNeeded` is defined through the definitions below, so its value
-gets smaller; it is still the exact least memory of the emitted code. The rule is one sentence: **an operand that is not pushed has no
+The text of the headline and clean-stop theorems is unchanged. The generic ones (`nano_theorem`) hold for any compiler and do not
+reach these definitions. The ones for a target do, because they name `compileC` (closure tool on `nano_theorem_rv`: `leafR`, `rightS`,
+`rightF`, `sv`, `svF`; not `st`/`stF`, which are listed for completeness). `compileC` sets the memory that `memoryNeeded` reports, so
+that value gets smaller; it is still the exact least memory of the emitted code. The rule is one sentence: **an operand that is not pushed has no
 room check.**
 
 New definitions (`Nano/Run/NdSem.lean`, `Nano/SelfHost/Bridge/SemX.lean`):
@@ -63,16 +64,16 @@ an error.
    RISC-V code, so self_X hits it at about 1.10 MB of RISC-V code, soon after the jump limit.
 2. **x86-64 8-bit displacements** (owner): −22 % x86 code before d1 (−312,126 B), but the decoder in
    `Testing/x86/Spec/X86/Kraken.lean` does not read them.
-3. **Build memory, 15 GB machine: the first limit we hit.** Measured with 409 definitions in the compiler:
+3. **Build memory, 15 GB machine: this limit was hit first.** At 417 definitions `Expr.SelfSrc` was killed at 13.8 GB, because the
+   numeral check of the whole compiler ran in one kernel process (about 2.4 GB per 100 definitions). It now runs in modules of 64
+   definitions (`Cert/Num*.lean`, generated, at most 4.45 GB); new definitions add a module, not memory.
 
-   | module | peak | cause |
-   |---|--:|---|
-   | certificate of `C.g56` | 13.0 GB | one fixed definition; the literal 16777215 is a guess, not checked. Does not depend on program size |
-   | `Main.SelfC`, `Expr.SelfSrc` | 13.7, 13.8 GB | the numeral check of the whole compiler in one kernel run |
+   | module, built alone | before (409 defs) | now (417 defs) |
+   |---|--:|--:|
+   | `Expr.SelfSrc` | 13.80 GB | 7.70 GB |
+   | `Main.SelfC` | 13.66 GB | 7.86 GB |
+   | certificate of `C.g56` (one fixed definition, cause not checked) | 12.18 GB | 12.20 GB |
 
-   The numeral check alone: 6.8 GB for 100 definitions, 8.7 for 200, 11.5 for 300, 13.8 for all 409: about 2.4 GB per 100. So the
-   machine is full at roughly 460 definitions. Plan: check it in parts of about 100 definitions, one module each, and join them with
-   `List.all_append`; expected peak 7 GB. Both modules can share the parts. No statement changes.
 4. Work memory of self_X: between 512 and 576 MiB before d1; the x86 runner gives 896 MiB.
 
 ## Follow-ups for smaller code (not done)
