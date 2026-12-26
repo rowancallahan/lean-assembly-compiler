@@ -681,16 +681,22 @@ theorem t11_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 
       have c1 : t0 t i ≠ 0 := by intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h
       rw [ite_eq_right (by simpa using c1)] at h
       obtain ⟨e1, e2, e3⟩ := t0_sound t i ht hl c1
-      rw [t2_eq t i _ ht e1 e2] at h
+      rw [t2_eq t i _ ht e1 e2, t3_eq t i _ ht e1 e2, t4_eq t i _ ht e1 e2] at h
       have nm : slice t i.toNat (t0 t i).toNat ≠ MATCH := by
         intro e'; rw [ite_eq_left e'] at h; simp at h
       rw [ite_eq_right nm] at h
-      simp only [show ¬ ((0 : UInt64) == 1) = true by decide] at h
+      have nw : slice t i.toNat (t0 t i).toNat ≠ WITH := by
+        intro e'; rw [ite_eq_left e'] at h; simp at h
+      rw [ite_eq_right nw] at h
+      have nu : slice t i.toNat (t0 t i).toNat ≠ WILD := by
+        intro e'; rw [ite_eq_left e'] at h; simp at h
+      rw [ite_eq_right nu] at h
+      simp only [show ¬ ((0 : UInt64) == 1) = true by decide, Bool.false_eq_true, ite_false] at h
       have IH := t11_sound n f t (t0 t i) ht e2 (by omega) h
       rw [drop_cons' hl]
       rw [drop_cons' hl] at e3
       simp only [noMatch, e3, IH, Bool.and_true]
-      simpa using nm
+      simp [nm, nw, nu]
     · have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
       rw [this]; simp [noMatch]
 
@@ -709,15 +715,13 @@ theorem go_noMatch : ∀ (f g : Nat) (ts : List UInt64) (cs : List Nat) (out : L
     · cases hn
     rename_i a r hs
     simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hn
-    obtain ⟨hm, hr⟩ := hn
+    obtain ⟨⟨⟨hm, hw⟩, -⟩, hr⟩ := hn
     have hts := splitTok_app hs
     have hh1 : cs.head? ≠ some 1 := by
       intro e'; have := hc 1 (List.mem_of_mem_head? e'); cases this
     have hh2 : cs.head? ≠ some 2 := by
       intro e'; have := hc 2 (List.mem_of_mem_head? e'); cases this
     simp only [go, hs, Option.bind_some, Bool.false_eq_true, ite_false, hm] at h
-    by_cases hw : a = WITH
-    · rw [ite_eq_left hw] at h; cases h
     rw [ite_eq_right hw] at h
     by_cases h18 : a = [18]
     · rw [ite_eq_left h18, ite_eq_right hh1, ite_eq_right hh2] at h
@@ -1760,7 +1764,8 @@ theorem t20_sound (t : Buf) (ht : t.length < 16777216) (h : t20 t ≠ []) : ds0 
     (by simp) h12
   simp only [UInt64.toNat_zero, List.drop_zero, b01] at hdup
   have hne : t9 16777216 t 0 0 (bpush bnew 0) 0 bnew ≠ [] := by
-    intro e; rw [e] at h; simp [bsize] at h
+    have e0 : t11 16777216 [] 0 = 1 := by decide
+    intro e; rw [e] at h; simp [bsize, e0] at h
   obtain ⟨out, g1, g2⟩ := t9_sound 16777216 t 0 0 (bpush bnew 0) 0 bnew [0] (t.length + 1) ht (by simp) (by simp)
     (by simp [bpush, bnew]) rep0 (Or.inl rfl) (by simp) hne
   simp only [UInt64.toNat_zero, List.drop_zero, b01] at g1
@@ -1774,9 +1779,16 @@ theorem t20_sound (t : Buf) (ht : t.length < 16777216) (h : t20 t ≠ []) : ds0 
   have hO' : out.length < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt] at hO; simp [bsize] at hO; omega
   simp only [hO, ite_true, ite_true]
+  -- the output has no `match`, `with`, `_` (t11 on the output)
+  have h11o : t11 16777216 out 0 = 1 := by
+    refine Decidable.byContradiction fun hn => ?_
+    simp [hO, hn] at h
+  have hko := t11_sound _ (out.length + 1) out 0 hO' (by simp) (by simp) h11o
+  simp only [UInt64.toNat_zero, List.drop_zero] at hko
+  simp only [h11o, beq_self_eq_true, ↓reduceIte]
   by_cases hm : noMatch (t.length + 1) t = true
   · rw [ite_eq_left hm, go_noMatch _ _ t [0] out hm (by simp) g1]
-  · rw [ite_eq_right hm, hdup]; simp only [Bool.not_true, Bool.false_eq_true, ite_false, ite_false]; rw [g1]; simp [hO']
+  · rw [ite_eq_right hm, hdup]; simp only [Bool.not_true, Bool.false_eq_true, ite_false, ite_false]; rw [g1]; simp [hO', hko]
 
 
 /-! ### the scope frame: t19 (any marker?), t17 (names equal), t18 (stack entry), t16 (copy between the markers) -/

@@ -12,9 +12,11 @@ attribute `@[ name, … ]` (names `inline`, `reducible`, the latter at most once
 attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`
 or `def` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
 rejects.  Scope lines `namespace N`, `section`, `end`, `end N` (`scopeLine`, `nsName`) become marker tokens
-(`scopeTok`), which `DsSpec.frame` allows only around the whole program; the word `open` is rejected.
+(`scopeTok`), which `DsSpec.frame` allows only around the whole program; the word `open` is rejected, and so is a
+word Lean does not accept as an identifier (`KwRes.reserved`: a Lean keyword, or a word starting with `'`).
 Anything else (and a digit-led word with a non-digit) is rejected: no `step`, so no `Lexes`. -/
 import Nano.Main.Prelude
+import Nano.Lexer.KwRes
 namespace LexSpec
 
 def isW (b : UInt8) : Bool :=
@@ -217,7 +219,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
           (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest)
            else if numLit w then some (5 :: le8 (numV w), rest) else none)
         else if isW c then
-          if w == OPEN then none
+          if w == OPEN || KwRes.reserved w then none
           else match scopeKw.lookup w with
           | some k => (scopeLine k rest).map fun (n, e) => (scopeTok (k != 2) n, e)
           | none =>

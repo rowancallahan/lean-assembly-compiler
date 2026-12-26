@@ -123,13 +123,13 @@ def dupOk : Nat → List UInt64 → List Nat → List (Nat × List UInt64) → N
       else if a = [1] then dupOk f r [0] seen m false
       else dupOk f r ids seen m false
 
-/-- every token is well formed and none is `match` -/
+/-- every token is well formed and none is `match`, `with` (Lean keywords) or `_` (Lean's hole, no name) -/
 def noMatch : Nat → List UInt64 → Bool
   | 0, _ => false
   | _ + 1, [] => true
   | f + 1, ts => match splitTok ts with
     | none => false
-    | some (a, r) => a != MATCH && noMatch f r
+    | some (a, r) => a != MATCH && a != WITH && a != WILD && noMatch f r
 
 /-- **the scope frame** (archive/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) may only
 open scopes before every other token (`ph = 0`) and close them after every other token (`ph = 2`); each `end` names the
@@ -171,11 +171,13 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
   if ts.length < 2 ^ 24 then
     if noMatch (ts.length + 1) ts then some ts
     else if !dupOk (ts.length + 1) ts [0] [] 0 false then none
-    else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
+    else (go (ts.length + 1) ts [0] false).bind fun o =>
+      if o.length < 2 ^ 24 ∧ noMatch (o.length + 1) o = true then some o else none
   else none
 
 /-- **the desugaring**: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
-out; a text without `match` is unchanged; no redundant arm -/
+out; a text without `match`, `with`, `_` is unchanged; no redundant arm; no `match`, `with`, `_` is left in the output
+(`noMatch`): those words are Lean keywords (`_` the hole), so the parser never reads one as a name -/
 def ds (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
 
 /-- **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` -/

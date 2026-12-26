@@ -13,7 +13,7 @@ namespace ExprSpec
 open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 
 set_option maxRecDepth 200000 in
-theorem noMatch_CE : DsSpec.matchTok ∉ SrcGen.T0 := by decide +kernel
+theorem noMatch_CE : DsSpec.noMatch (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 set_option maxRecDepth 200000 in
 theorem noNil_CE : DsSpec.noNilLet (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 set_option maxRecDepth 200000 in

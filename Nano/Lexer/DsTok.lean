@@ -349,55 +349,6 @@ end DsSpec
 namespace DsSpec
 open ParSpec
 
-theorem flat0_inj : ∀ (a b : List UInt64), a.flatMap (fun c => [1, c]) ++ [0] = b.flatMap (fun c => [1, c]) ++ [0] → a = b
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | x :: a, y :: b, h => by
-    simp only [List.flatMap_cons, List.cons_append, List.nil_append, List.cons.injEq, true_and] at h
-    obtain ⟨rfl, h⟩ := h
-    rw [flat0_inj a b (by simpa using h)]
-
-/-- the name `match` as a token -/
-def matchTok : Tok := .id [109, 97, 116, 99, 104]
-
-theorem noMatch_tok {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) :
-    ∀ f, ts.length < f → noMatch f ts = true := by
-  induction ht with
-  | nil => intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [noMatch]
-  | @kw r toks k h5 h14 _ _ ih =>
-    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    simp only [noMatch, splitTok, h5, h14, ite_false]
-    rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
-    simp [MATCH]
-  | @num r toks bs h8 _ _ ih =>
-    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    simp only [List.cons_append, noMatch, splitTok, ite_true, List.length_append, h8]
-    rw [ite_eq_left (by omega)]
-    simp only
-    have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
-    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
-    rw [e1, e2, ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp [h8] at hf; omega)]
-    simp [MATCH]
-  | @id r toks nm hne _ ih =>
-    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    have hi : ∀ (m : List UInt64) (r' : List UInt64), identTok (m.flatMap (fun c => [1, c]) ++ 0 :: r') =
-        some (m.flatMap (fun c => [1, c]) ++ [0], r') := by
-      intro m r'; induction m with
-      | nil => simp [identTok]
-      | cons c m ih => simp [identTok, ih]
-    simp only [List.cons_append, noMatch, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, hi, Option.map_some]
-    rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
-    simp only [Bool.and_true, bne_iff_ne, ne_eq]
-    intro e
-    apply hm
-    have : nm = [109, 97, 116, 99, 104] := by
-      apply flat0_inj
-      simp only [MATCH, List.cons.injEq, true_and] at e
-      simpa using e
-    subst this
-    simp [matchTok]
-
 /-- a token buffer has no scope markers: the frame passes it unchanged -/
 theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
     ∀ f, ts.length < f → ∀ ph, (ph = 0 ∨ ph = 1) → ∀ st, frame f ts ph st = some ts := by
@@ -430,10 +381,10 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
-/-- a token buffer without the name `match` and without `let x := []` desugars to itself -/
-theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
-    (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
+/-- a token buffer without the words `match`, `with`, `_` and without `let x := []` desugars to itself -/
+theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
+    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
   unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
+  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left hm]
 
 end DsSpec

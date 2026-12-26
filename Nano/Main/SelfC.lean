@@ -14,8 +14,8 @@ namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
 
 set_option maxRecDepth 200000 in
-/-- C's own text has no `match` (checked by the kernel on its token list) -/
-theorem noMatch_C : DsSpec.matchTok ∉ SrcGen.T0 := by decide +kernel
+/-- C's own text has no `match`, `with`, `_` (checked by the kernel on its token words) -/
+theorem noMatch_C : DsSpec.noMatch (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 
 set_option maxRecDepth 200000 in
 /-- C's own text has no `let x := []` (checked by the kernel on its token words) -/

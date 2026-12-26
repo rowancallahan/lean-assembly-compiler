@@ -6,7 +6,8 @@ name); `| _ =>` becomes `else`; a first arm `| (x, y) =>` becomes `let (x, y) :=
 identifiers with those spellings (Lean keywords).  Per paren depth d one cell: 0 no match, 1 a match still needing a
 catch-all arm, 2 a match with its catch-all arm.  A match ends at the `)` of its depth, at the next `def` or at the end;
 it must have its catch-all arm by then.  `|` at a depth whose cell is 1 is an arm, 2 is rejected, 0 is copied.
-A text with no `match` token (`t11`) is passed through unchanged, without allocating (same memory as before).
+A text with no `match`, `with` or `_` token (`t11`) is passed through unchanged, without allocating (same memory as
+before); the output of a desugared text must have none either (`t11` again), so none reaches the parser as a name.
 `t10` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
 tokens pass unchanged, no allocation); then `t16` copies the tokens between the markers, with the open scopes' name
 positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` compares names).  `t20` is the desugaring.
@@ -148,7 +149,8 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
 
 def t11 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
-  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t2 t i (t0 t i) == 1 then 0 else t11 n t (t0 t i) else 1
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t2 t i (t0 t i) == 1 then 0
+      else if t3 t i (t0 t i) == 1 then 0 else if t4 t i (t0 t i) == 1 then 0 else t11 n t (t0 t i) else 1
 
 def t22 (t : Buf) (j : UInt64) : UInt64 :=
   if bget t j == 9 then if bget t (j + 1) == 30 then if bget t (j + 2) == 31 then 1
@@ -171,7 +173,7 @@ def t20 (t : Buf) : Buf :=
     if t11 16777216 t 0 == 1 then t else
     if t12 16777216 t 0 0 (bpush bnew 0) bnew 0 0 == 0 then bnew else
     let o := t9 16777216 t 0 0 (bpush bnew 0) 0 bnew;
-    if bsize o < 16777216 then o else bnew
+    if bsize o < 16777216 then (if t11 16777216 o 0 == 1 then o else bnew) else bnew
   else bnew
 
 def t19 : Nat → Buf → UInt64 → UInt64
