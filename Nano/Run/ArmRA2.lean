@@ -1,6 +1,7 @@
 /- rv2arm (`RA`) on Gen's words, per J instruction `j` with `JOK j` (GoodX, jal offsets within ±2^18): `t0_ok`: on an
 `armOK` instruction `RA.t0` appends the bytes of `ArmEnc.blockJ j`; `c0_ok`: rv2arm's validation `RA.c0` accepts only
 `armOK` instructions (with the target inside the program). -/
+import Nano.Run.ArmRA
 import Nano.Run.JNorm
 set_option linter.unusedSimpArgs false
 namespace ArmRA

@@ -1,8 +1,9 @@
-/- rv2arm meets the generic `EncOK` for the ARM adapter: Gen's bytes are its words' little-endian bytes (`g40_le4`),
+/- rv2arm meets the generic `EncOK` for the ARM adapter: Gen's bytes are its words' little-endian bytes (`g40_le4`, GenWords.lean),
 rv2arm turns them into the blocks' bytes (`ArmRA.rv2arm_ok`), which are `tbytes (armTarget M X W)` (`bytes_tbytes`). -/
 import Nano.Main.TopOn
 import Nano.Run.ArmTarget
 import Nano.Run.ArmRA3
+import Nano.Run.GenWords
 namespace NanoMain
 open Proven.Top JT CallProbe ArmEnc
 
