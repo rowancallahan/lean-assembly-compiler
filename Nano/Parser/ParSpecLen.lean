@@ -30,10 +30,8 @@ theorem lenTy_all (f : Nat) :
     | skip
   case B.one =>
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl _; exact nl nofun
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl nofun
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl nofun
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)

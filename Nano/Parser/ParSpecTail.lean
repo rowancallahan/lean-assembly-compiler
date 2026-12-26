@@ -14,10 +14,9 @@ theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → 
     (h : pLoop f cx m a ta ts nx = some res) : res = (a, ta, ts, nx) := by
   have key : HL (fun _ _ _ a ta ts nx e ty r nx' =>
       (∀ t r', ts = .k t :: r' → opInfo t = none) → (e, ty, r, nx') = (a, ta, ts, nx)) f := by
-    refine pLoop_induct (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) f
+    refine pLoop_induct (fun _ => { ret := ?_, bin := ?_ }) f
     · intros; rfl
-    · intro cx minp a ta t k r' nx op p e ty rr nxr hop _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
-    · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
+    · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
   exact key _ _ _ _ _ _ _ _ _ _ h hts
 
 /-- … and does so for any left operand (forward: the one place here that unfolds `pLoop`) -/
@@ -195,10 +194,8 @@ theorem nobot_all (f : Nat) :
     exact join_ne_bot hj (nt h)
   case B.one =>
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl _; exact nl (by simp)
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl (by simp)
 
 /-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag) -/
 theorem nobot (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
@@ -289,10 +286,8 @@ theorem up_all (f : Nat) :
         | some x => exact absurd ⟨t, r', h, by simp [ho]⟩ hop
       cases pLoop_noop hts hl
       rw [pBin_true_noop ha' hts]; exact ⟨a', ta', pLoop_noop_ex hts hl a' ta', R1⟩
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
   case A.atom =>
     intro cx tl ts nx e ty r nx' _ hft nt htl hsp; rw [hft]; exact nt htl hsp
   case A.self =>
