@@ -311,100 +311,102 @@ def Spec302 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64),
 def Spec303 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.g34 a0))
 def Spec304 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.g35 a0 a1 a2))
 def Spec305 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.g43 a0 a1 a2))
-def Spec306 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.g57 a0 a1))
-def Spec307 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g58 a0 a1 a2 a3 a4))
-def Spec308 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g36 a0 a1 a2 a3 a4))
-def Spec309 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.g37 a0 a1 a2 a3 a4 a5))
-def Spec310 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g38 a0 a1 a2 a3 a4))
-def Spec311 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.g54 a0 a1 a2 a3 a4 a5))
-def Spec312 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.g55 a0 a1 a2))
-def Spec313 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.g56 a0 a1 a2))
-def Spec314 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf) (a6 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.g39 a0 a1 a2 a3 a4 a5 a6))
-def Spec315 (inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a2 : Buf) (a3 : UInt64) (a4 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a2, a3, a4))) (enc (Sh.g40 a0 inp a2 a3 a4))
-def Spec316 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.g44 a0 a1))
-def Spec317 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.g46 a0 a1 a2))
-def Spec318 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g47 a0 a1 a2 a3 a4))
-def Spec319 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.g48 a0))
-def Spec320 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.g49 a0 a1))
-def Spec321 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.g50 a0 a1 a2 a3))
-def Spec322 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.g51 a0 a1 a2))
-def Spec323 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : (Buf × (Buf × Buf))), a0 < 18446744073709551616 → Ref (F (enc (a0, a1))) (enc (C.g52 a0 a1))
-def Spec324 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.g53 a0))
-def Spec325 (inp : List UInt8) (F : Fn) : Prop := ∀ (a1 : Buf) (a2 : UInt64), Ref (F (enc (a1, a2))) (enc (Sh.g42 inp a1 a2))
-def Spec326 (inp : List UInt8) (F : Fn) : Prop := ∀ (a1 : Buf), Ref (F (enc a1)) (enc (Sh.g41 inp a1))
-def Spec327 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u20 a0 a1 a2))
-def Spec328 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u64 a0 a1 a2 a3 a4 a5))
-def Spec329 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : UInt64) (a8 : UInt64) (a9 : Buf) (a10 : Buf) (a11 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11))) (enc (C.u65 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11))
-def Spec330 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u12 a0 a1 a2 a3))
-def Spec331 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.u15 a0 a1))
-def Spec332 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.u34 a0 a1))
-def Spec333 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u86 a0 a1 a2 a3))
-def Spec334 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.u87 a0 a1))
-def Spec335 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u13 a0 a1 a2 a3 a4 a5))
-def Spec336 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf), Ref (F (enc (a0, a1))) (enc (C.u63 a0 a1))
-def Spec337 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u16 a0 a1 a2 a3 a4))
-def Spec338 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u14 a0 a1 a2 a3))
-def Spec339 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u17 a0 a1 a2))
-def Spec340 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u71 a0 a1 a2 a3))
-def Spec341 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u72 a0 a1 a2))
-def Spec342 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u18 a0 a1 a2 a3))
-def Spec343 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u22 a0 a1 a2 a3 a4 a5 a6))
-def Spec344 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u23 a0 a1 a2 a3))
-def Spec345 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u24 a0 a1 a2 a3 a4 a5))
-def Spec346 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u25 a0 a1 a2 a3 a4 a5))
-def Spec347 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u26 a0 a1 a2 a3 a4 a5))
-def Spec348 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u27 a0 a1 a2 a3 a4))
-def Spec349 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.u35 a0 a1 a2))
-def Spec350 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u36 a0 a1 a2 a3))
-def Spec351 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : Buf) (a7 : UInt64) (a8 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8))) (enc (C.u29 a0 a1 a2 a3 a4 a5 a6 a7 a8))
-def Spec352 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9))) (enc (C.u28 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9))
-def Spec353 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u31 a0 a1 a2 a3 a4 a5 a6))
-def Spec354 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u32 a0 a1 a2 a3 a4 a5 a6))
-def Spec355 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u70 a0 a1 a2 a3 a4 a5 a6))
-def Spec356 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : UInt64) (a8 : UInt64) (a9 : Buf) (a10 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10))) (enc (C.u33 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10))
-def Spec357 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u43 a0 a1 a2 a3 a4))
-def Spec358 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u42 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
-def Spec359 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u41 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
-def Spec360 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : Buf) (a7 : UInt64) (a8 : UInt64) (a9 : Buf) (a10 : Buf) (a11 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11))) (enc (C.u44 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11))
-def Spec361 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : Buf) (a11 : Buf) (a12 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12))) (enc (C.u45 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12))
-def Spec362 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : UInt64) (a12 : Buf) (a13 : Buf) (a14 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14))) (enc (C.u66 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14))
-def Spec363 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u46 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
-def Spec364 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : UInt64) (a12 : Buf) (a13 : Buf) (a14 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14))) (enc (C.u39 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14))
-def Spec365 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : UInt64) (a12 : UInt64) (a13 : Buf) (a14 : Buf) (a15 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15))) (enc (C.u49 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15))
-def Spec366 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u47 a0 a1 a2 a3 a4))
-def Spec367 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : Buf) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u81 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
-def Spec368 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : UInt64) (a8 : Buf) (a9 : Buf) (a10 : UInt64) (a11 : UInt64) (a12 : Buf) (a13 : Buf) (a14 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14))) (enc (C.u40 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14))
-def Spec369 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u52 a0 a1 a2 a3 a4))
-def Spec370 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u51 a0 a1 a2 a3))
-def Spec371 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u53 a0 a1 a2 a3 a4 a5))
-def Spec372 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u54 a0 a1 a2 a3 a4 a5))
-def Spec373 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u55 a0 a1 a2 a3 a4 a5))
-def Spec374 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u56 a0 a1 a2 a3 a4 a5 a6))
-def Spec375 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u57 a0 a1 a2 a3))
-def Spec376 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u59 a0 a1 a2 a3 a4))
-def Spec377 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u58 a0 a1 a2 a3 a4))
-def Spec378 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64) (a3 : Buf) (a4 : Buf), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u50 a0 a1 a2 a3 a4))
-def Spec379 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : Buf) (a7 : Buf) (a8 : Buf) (a9 : Buf) (a10 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10))) (enc (C.u48 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10))
-def Spec380 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u60 a0 a1 a2 a3))
-def Spec381 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u77 a0 a1 a2))
-def Spec382 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u82 a0 a1 a2 a3 a4 a5 a6))
-def Spec383 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u83 a0 a1 a2 a3))
-def Spec384 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u88 a0 a1 a2 a3 a4))
-def Spec385 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u89 a0 a1 a2 a3))
-def Spec386 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u78 a0 a1 a2 a3 a4 a5))
-def Spec387 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u85 a0 a1 a2 a3 a4 a5))
-def Spec388 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64) (a7 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7))) (enc (C.u76 a0 a1 a2 a3 a4 a5 a6 a7))
-def Spec389 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u75 a0 a1 a2 a3 a4 a5))
-def Spec390 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u84 a0 a1 a2 a3))
-def Spec391 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u73 a0 a1 a2 a3 a4 a5))
-def Spec392 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u79 a0 a1 a2 a3))
-def Spec393 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : Buf) (a5 : Buf) (a6 : Buf) (a7 : Buf) (a8 : Buf) (a9 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9))) (enc (C.u80 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9))
-def Spec394 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : Buf) (a7 : Buf) (a8 : Buf) (a9 : Buf) (a10 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10))) (enc (C.u61 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10))
-def Spec395 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.u11 a0))
-def Spec396 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.u10 a0))
-def Spec397 (inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (Sh.m inp))
+def Spec306 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf), Ref (F (enc (a0, a1))) (enc (C.g71 a0 a1))
+def Spec307 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.g72 a0 a1 a2 a3))
+def Spec308 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.g57 a0 a1))
+def Spec309 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g58 a0 a1 a2 a3 a4))
+def Spec310 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g36 a0 a1 a2 a3 a4))
+def Spec311 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.g37 a0 a1 a2 a3 a4 a5))
+def Spec312 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g38 a0 a1 a2 a3 a4))
+def Spec313 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.g54 a0 a1 a2 a3 a4 a5))
+def Spec314 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.g55 a0 a1 a2))
+def Spec315 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.g56 a0 a1 a2))
+def Spec316 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf) (a6 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.g39 a0 a1 a2 a3 a4 a5 a6))
+def Spec317 (inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a2 : Buf) (a3 : UInt64) (a4 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a2, a3, a4))) (enc (Sh.g40 a0 inp a2 a3 a4))
+def Spec318 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.g44 a0 a1))
+def Spec319 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.g46 a0 a1 a2))
+def Spec320 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.g47 a0 a1 a2 a3 a4))
+def Spec321 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.g48 a0))
+def Spec322 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.g49 a0 a1))
+def Spec323 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.g50 a0 a1 a2 a3))
+def Spec324 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.g51 a0 a1 a2))
+def Spec325 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : (Buf × (Buf × Buf))), a0 < 18446744073709551616 → Ref (F (enc (a0, a1))) (enc (C.g52 a0 a1))
+def Spec326 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.g53 a0))
+def Spec327 (inp : List UInt8) (F : Fn) : Prop := ∀ (a1 : Buf) (a2 : UInt64), Ref (F (enc (a1, a2))) (enc (Sh.g42 inp a1 a2))
+def Spec328 (inp : List UInt8) (F : Fn) : Prop := ∀ (a1 : Buf), Ref (F (enc a1)) (enc (Sh.g41 inp a1))
+def Spec329 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u20 a0 a1 a2))
+def Spec330 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : Buf) (a5 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u64 a0 a1 a2 a3 a4 a5))
+def Spec331 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : UInt64) (a8 : UInt64) (a9 : Buf) (a10 : Buf) (a11 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11))) (enc (C.u65 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11))
+def Spec332 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u12 a0 a1 a2 a3))
+def Spec333 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.u15 a0 a1))
+def Spec334 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.u34 a0 a1))
+def Spec335 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u86 a0 a1 a2 a3))
+def Spec336 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64), Ref (F (enc (a0, a1))) (enc (C.u87 a0 a1))
+def Spec337 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u13 a0 a1 a2 a3 a4 a5))
+def Spec338 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf), Ref (F (enc (a0, a1))) (enc (C.u63 a0 a1))
+def Spec339 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u16 a0 a1 a2 a3 a4))
+def Spec340 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u14 a0 a1 a2 a3))
+def Spec341 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u17 a0 a1 a2))
+def Spec342 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u71 a0 a1 a2 a3))
+def Spec343 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u72 a0 a1 a2))
+def Spec344 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u18 a0 a1 a2 a3))
+def Spec345 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u22 a0 a1 a2 a3 a4 a5 a6))
+def Spec346 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u23 a0 a1 a2 a3))
+def Spec347 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u24 a0 a1 a2 a3 a4 a5))
+def Spec348 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u25 a0 a1 a2 a3 a4 a5))
+def Spec349 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u26 a0 a1 a2 a3 a4 a5))
+def Spec350 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u27 a0 a1 a2 a3 a4))
+def Spec351 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf), Ref (F (enc (a0, a1, a2))) (enc (C.u35 a0 a1 a2))
+def Spec352 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : Buf), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u36 a0 a1 a2 a3))
+def Spec353 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : Buf) (a7 : UInt64) (a8 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8))) (enc (C.u29 a0 a1 a2 a3 a4 a5 a6 a7 a8))
+def Spec354 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9))) (enc (C.u28 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9))
+def Spec355 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u31 a0 a1 a2 a3 a4 a5 a6))
+def Spec356 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u32 a0 a1 a2 a3 a4 a5 a6))
+def Spec357 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u70 a0 a1 a2 a3 a4 a5 a6))
+def Spec358 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : UInt64) (a8 : UInt64) (a9 : Buf) (a10 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10))) (enc (C.u33 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10))
+def Spec359 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u43 a0 a1 a2 a3 a4))
+def Spec360 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u42 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
+def Spec361 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u41 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
+def Spec362 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : Buf) (a7 : UInt64) (a8 : UInt64) (a9 : Buf) (a10 : Buf) (a11 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11))) (enc (C.u44 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11))
+def Spec363 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : Buf) (a11 : Buf) (a12 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12))) (enc (C.u45 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12))
+def Spec364 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : UInt64) (a12 : Buf) (a13 : Buf) (a14 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14))) (enc (C.u66 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14))
+def Spec365 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u46 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
+def Spec366 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : UInt64) (a12 : Buf) (a13 : Buf) (a14 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14))) (enc (C.u39 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14))
+def Spec367 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : UInt64) (a9 : UInt64) (a10 : UInt64) (a11 : UInt64) (a12 : UInt64) (a13 : Buf) (a14 : Buf) (a15 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15))) (enc (C.u49 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15))
+def Spec368 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u47 a0 a1 a2 a3 a4))
+def Spec369 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : UInt64) (a6 : UInt64) (a7 : Buf) (a8 : Buf) (a9 : UInt64) (a10 : UInt64) (a11 : Buf) (a12 : Buf) (a13 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13))) (enc (C.u81 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13))
+def Spec370 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : Buf) (a6 : UInt64) (a7 : UInt64) (a8 : Buf) (a9 : Buf) (a10 : UInt64) (a11 : UInt64) (a12 : Buf) (a13 : Buf) (a14 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14))) (enc (C.u40 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14))
+def Spec371 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u52 a0 a1 a2 a3 a4))
+def Spec372 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u51 a0 a1 a2 a3))
+def Spec373 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u53 a0 a1 a2 a3 a4 a5))
+def Spec374 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u54 a0 a1 a2 a3 a4 a5))
+def Spec375 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u55 a0 a1 a2 a3 a4 a5))
+def Spec376 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u56 a0 a1 a2 a3 a4 a5 a6))
+def Spec377 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u57 a0 a1 a2 a3))
+def Spec378 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u59 a0 a1 a2 a3 a4))
+def Spec379 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u58 a0 a1 a2 a3 a4))
+def Spec380 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64) (a3 : Buf) (a4 : Buf), Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u50 a0 a1 a2 a3 a4))
+def Spec381 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : Buf) (a7 : Buf) (a8 : Buf) (a9 : Buf) (a10 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10))) (enc (C.u48 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10))
+def Spec382 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3))) (enc (C.u60 a0 a1 a2 a3))
+def Spec383 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : UInt64) (a2 : UInt64), Ref (F (enc (a0, a1, a2))) (enc (C.u77 a0 a1 a2))
+def Spec384 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6))) (enc (C.u82 a0 a1 a2 a3 a4 a5 a6))
+def Spec385 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u83 a0 a1 a2 a3))
+def Spec386 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4))) (enc (C.u88 a0 a1 a2 a3 a4))
+def Spec387 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u89 a0 a1 a2 a3))
+def Spec388 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u78 a0 a1 a2 a3 a4 a5))
+def Spec389 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u85 a0 a1 a2 a3 a4 a5))
+def Spec390 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64) (a7 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7))) (enc (C.u76 a0 a1 a2 a3 a4 a5 a6 a7))
+def Spec391 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64), Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u75 a0 a1 a2 a3 a4 a5))
+def Spec392 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u84 a0 a1 a2 a3))
+def Spec393 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : Buf) (a4 : UInt64) (a5 : UInt64), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5))) (enc (C.u73 a0 a1 a2 a3 a4 a5))
+def Spec394 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : Buf) (a3 : UInt64), Ref (F (enc (a0, a1, a2, a3))) (enc (C.u79 a0 a1 a2 a3))
+def Spec395 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf) (a1 : Buf) (a2 : UInt64) (a3 : Buf) (a4 : Buf) (a5 : Buf) (a6 : Buf) (a7 : Buf) (a8 : Buf) (a9 : Buf), Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9))) (enc (C.u80 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9))
+def Spec396 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Nat) (a1 : Buf) (a2 : Buf) (a3 : UInt64) (a4 : Buf) (a5 : Buf) (a6 : Buf) (a7 : Buf) (a8 : Buf) (a9 : Buf) (a10 : Buf), a0 < 18446744073709551616 → Ref (F (enc (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10))) (enc (C.u61 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10))
+def Spec397 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.u11 a0))
+def Spec398 (_inp : List UInt8) (F : Fn) : Prop := ∀ (a0 : Buf), Ref (F (enc a0)) (enc (C.u10 a0))
+def Spec399 (inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (Sh.m inp))
 
-def specs (inp : List UInt8) : List (Fn → Prop) := [Spec0 inp, Spec1 inp, Spec2 inp, Spec3 inp, Spec4 inp, Spec5 inp, Spec6 inp, Spec7 inp, Spec8 inp, Spec9 inp, Spec10 inp, Spec11 inp, Spec12 inp, Spec13 inp, Spec14 inp, Spec15 inp, Spec16 inp, Spec17 inp, Spec18 inp, Spec19 inp, Spec20 inp, Spec21 inp, Spec22 inp, Spec23 inp, Spec24 inp, Spec25 inp, Spec26 inp, Spec27 inp, Spec28 inp, Spec29 inp, Spec30 inp, Spec31 inp, Spec32 inp, Spec33 inp, Spec34 inp, Spec35 inp, Spec36 inp, Spec37 inp, Spec38 inp, Spec39 inp, Spec40 inp, Spec41 inp, Spec42 inp, Spec43 inp, Spec44 inp, Spec45 inp, Spec46 inp, Spec47 inp, Spec48 inp, Spec49 inp, Spec50 inp, Spec51 inp, Spec52 inp, Spec53 inp, Spec54 inp, Spec55 inp, Spec56 inp, Spec57 inp, Spec58 inp, Spec59 inp, Spec60 inp, Spec61 inp, Spec62 inp, Spec63 inp, Spec64 inp, Spec65 inp, Spec66 inp, Spec67 inp, Spec68 inp, Spec69 inp, Spec70 inp, Spec71 inp, Spec72 inp, Spec73 inp, Spec74 inp, Spec75 inp, Spec76 inp, Spec77 inp, Spec78 inp, Spec79 inp, Spec80 inp, Spec81 inp, Spec82 inp, Spec83 inp, Spec84 inp, Spec85 inp, Spec86 inp, Spec87 inp, Spec88 inp, Spec89 inp, Spec90 inp, Spec91 inp, Spec92 inp, Spec93 inp, Spec94 inp, Spec95 inp, Spec96 inp, Spec97 inp, Spec98 inp, Spec99 inp, Spec100 inp, Spec101 inp, Spec102 inp, Spec103 inp, Spec104 inp, Spec105 inp, Spec106 inp, Spec107 inp, Spec108 inp, Spec109 inp, Spec110 inp, Spec111 inp, Spec112 inp, Spec113 inp, Spec114 inp, Spec115 inp, Spec116 inp, Spec117 inp, Spec118 inp, Spec119 inp, Spec120 inp, Spec121 inp, Spec122 inp, Spec123 inp, Spec124 inp, Spec125 inp, Spec126 inp, Spec127 inp, Spec128 inp, Spec129 inp, Spec130 inp, Spec131 inp, Spec132 inp, Spec133 inp, Spec134 inp, Spec135 inp, Spec136 inp, Spec137 inp, Spec138 inp, Spec139 inp, Spec140 inp, Spec141 inp, Spec142 inp, Spec143 inp, Spec144 inp, Spec145 inp, Spec146 inp, Spec147 inp, Spec148 inp, Spec149 inp, Spec150 inp, Spec151 inp, Spec152 inp, Spec153 inp, Spec154 inp, Spec155 inp, Spec156 inp, Spec157 inp, Spec158 inp, Spec159 inp, Spec160 inp, Spec161 inp, Spec162 inp, Spec163 inp, Spec164 inp, Spec165 inp, Spec166 inp, Spec167 inp, Spec168 inp, Spec169 inp, Spec170 inp, Spec171 inp, Spec172 inp, Spec173 inp, Spec174 inp, Spec175 inp, Spec176 inp, Spec177 inp, Spec178 inp, Spec179 inp, Spec180 inp, Spec181 inp, Spec182 inp, Spec183 inp, Spec184 inp, Spec185 inp, Spec186 inp, Spec187 inp, Spec188 inp, Spec189 inp, Spec190 inp, Spec191 inp, Spec192 inp, Spec193 inp, Spec194 inp, Spec195 inp, Spec196 inp, Spec197 inp, Spec198 inp, Spec199 inp, Spec200 inp, Spec201 inp, Spec202 inp, Spec203 inp, Spec204 inp, Spec205 inp, Spec206 inp, Spec207 inp, Spec208 inp, Spec209 inp, Spec210 inp, Spec211 inp, Spec212 inp, Spec213 inp, Spec214 inp, Spec215 inp, Spec216 inp, Spec217 inp, Spec218 inp, Spec219 inp, Spec220 inp, Spec221 inp, Spec222 inp, Spec223 inp, Spec224 inp, Spec225 inp, Spec226 inp, Spec227 inp, Spec228 inp, Spec229 inp, Spec230 inp, Spec231 inp, Spec232 inp, Spec233 inp, Spec234 inp, Spec235 inp, Spec236 inp, Spec237 inp, Spec238 inp, Spec239 inp, Spec240 inp, Spec241 inp, Spec242 inp, Spec243 inp, Spec244 inp, Spec245 inp, Spec246 inp, Spec247 inp, Spec248 inp, Spec249 inp, Spec250 inp, Spec251 inp, Spec252 inp, Spec253 inp, Spec254 inp, Spec255 inp, Spec256 inp, Spec257 inp, Spec258 inp, Spec259 inp, Spec260 inp, Spec261 inp, Spec262 inp, Spec263 inp, Spec264 inp, Spec265 inp, Spec266 inp, Spec267 inp, Spec268 inp, Spec269 inp, Spec270 inp, Spec271 inp, Spec272 inp, Spec273 inp, Spec274 inp, Spec275 inp, Spec276 inp, Spec277 inp, Spec278 inp, Spec279 inp, Spec280 inp, Spec281 inp, Spec282 inp, Spec283 inp, Spec284 inp, Spec285 inp, Spec286 inp, Spec287 inp, Spec288 inp, Spec289 inp, Spec290 inp, Spec291 inp, Spec292 inp, Spec293 inp, Spec294 inp, Spec295 inp, Spec296 inp, Spec297 inp, Spec298 inp, Spec299 inp, Spec300 inp, Spec301 inp, Spec302 inp, Spec303 inp, Spec304 inp, Spec305 inp, Spec306 inp, Spec307 inp, Spec308 inp, Spec309 inp, Spec310 inp, Spec311 inp, Spec312 inp, Spec313 inp, Spec314 inp, Spec315 inp, Spec316 inp, Spec317 inp, Spec318 inp, Spec319 inp, Spec320 inp, Spec321 inp, Spec322 inp, Spec323 inp, Spec324 inp, Spec325 inp, Spec326 inp, Spec327 inp, Spec328 inp, Spec329 inp, Spec330 inp, Spec331 inp, Spec332 inp, Spec333 inp, Spec334 inp, Spec335 inp, Spec336 inp, Spec337 inp, Spec338 inp, Spec339 inp, Spec340 inp, Spec341 inp, Spec342 inp, Spec343 inp, Spec344 inp, Spec345 inp, Spec346 inp, Spec347 inp, Spec348 inp, Spec349 inp, Spec350 inp, Spec351 inp, Spec352 inp, Spec353 inp, Spec354 inp, Spec355 inp, Spec356 inp, Spec357 inp, Spec358 inp, Spec359 inp, Spec360 inp, Spec361 inp, Spec362 inp, Spec363 inp, Spec364 inp, Spec365 inp, Spec366 inp, Spec367 inp, Spec368 inp, Spec369 inp, Spec370 inp, Spec371 inp, Spec372 inp, Spec373 inp, Spec374 inp, Spec375 inp, Spec376 inp, Spec377 inp, Spec378 inp, Spec379 inp, Spec380 inp, Spec381 inp, Spec382 inp, Spec383 inp, Spec384 inp, Spec385 inp, Spec386 inp, Spec387 inp, Spec388 inp, Spec389 inp, Spec390 inp, Spec391 inp, Spec392 inp, Spec393 inp, Spec394 inp, Spec395 inp, Spec396 inp, Spec397 inp]
+def specs (inp : List UInt8) : List (Fn → Prop) := [Spec0 inp, Spec1 inp, Spec2 inp, Spec3 inp, Spec4 inp, Spec5 inp, Spec6 inp, Spec7 inp, Spec8 inp, Spec9 inp, Spec10 inp, Spec11 inp, Spec12 inp, Spec13 inp, Spec14 inp, Spec15 inp, Spec16 inp, Spec17 inp, Spec18 inp, Spec19 inp, Spec20 inp, Spec21 inp, Spec22 inp, Spec23 inp, Spec24 inp, Spec25 inp, Spec26 inp, Spec27 inp, Spec28 inp, Spec29 inp, Spec30 inp, Spec31 inp, Spec32 inp, Spec33 inp, Spec34 inp, Spec35 inp, Spec36 inp, Spec37 inp, Spec38 inp, Spec39 inp, Spec40 inp, Spec41 inp, Spec42 inp, Spec43 inp, Spec44 inp, Spec45 inp, Spec46 inp, Spec47 inp, Spec48 inp, Spec49 inp, Spec50 inp, Spec51 inp, Spec52 inp, Spec53 inp, Spec54 inp, Spec55 inp, Spec56 inp, Spec57 inp, Spec58 inp, Spec59 inp, Spec60 inp, Spec61 inp, Spec62 inp, Spec63 inp, Spec64 inp, Spec65 inp, Spec66 inp, Spec67 inp, Spec68 inp, Spec69 inp, Spec70 inp, Spec71 inp, Spec72 inp, Spec73 inp, Spec74 inp, Spec75 inp, Spec76 inp, Spec77 inp, Spec78 inp, Spec79 inp, Spec80 inp, Spec81 inp, Spec82 inp, Spec83 inp, Spec84 inp, Spec85 inp, Spec86 inp, Spec87 inp, Spec88 inp, Spec89 inp, Spec90 inp, Spec91 inp, Spec92 inp, Spec93 inp, Spec94 inp, Spec95 inp, Spec96 inp, Spec97 inp, Spec98 inp, Spec99 inp, Spec100 inp, Spec101 inp, Spec102 inp, Spec103 inp, Spec104 inp, Spec105 inp, Spec106 inp, Spec107 inp, Spec108 inp, Spec109 inp, Spec110 inp, Spec111 inp, Spec112 inp, Spec113 inp, Spec114 inp, Spec115 inp, Spec116 inp, Spec117 inp, Spec118 inp, Spec119 inp, Spec120 inp, Spec121 inp, Spec122 inp, Spec123 inp, Spec124 inp, Spec125 inp, Spec126 inp, Spec127 inp, Spec128 inp, Spec129 inp, Spec130 inp, Spec131 inp, Spec132 inp, Spec133 inp, Spec134 inp, Spec135 inp, Spec136 inp, Spec137 inp, Spec138 inp, Spec139 inp, Spec140 inp, Spec141 inp, Spec142 inp, Spec143 inp, Spec144 inp, Spec145 inp, Spec146 inp, Spec147 inp, Spec148 inp, Spec149 inp, Spec150 inp, Spec151 inp, Spec152 inp, Spec153 inp, Spec154 inp, Spec155 inp, Spec156 inp, Spec157 inp, Spec158 inp, Spec159 inp, Spec160 inp, Spec161 inp, Spec162 inp, Spec163 inp, Spec164 inp, Spec165 inp, Spec166 inp, Spec167 inp, Spec168 inp, Spec169 inp, Spec170 inp, Spec171 inp, Spec172 inp, Spec173 inp, Spec174 inp, Spec175 inp, Spec176 inp, Spec177 inp, Spec178 inp, Spec179 inp, Spec180 inp, Spec181 inp, Spec182 inp, Spec183 inp, Spec184 inp, Spec185 inp, Spec186 inp, Spec187 inp, Spec188 inp, Spec189 inp, Spec190 inp, Spec191 inp, Spec192 inp, Spec193 inp, Spec194 inp, Spec195 inp, Spec196 inp, Spec197 inp, Spec198 inp, Spec199 inp, Spec200 inp, Spec201 inp, Spec202 inp, Spec203 inp, Spec204 inp, Spec205 inp, Spec206 inp, Spec207 inp, Spec208 inp, Spec209 inp, Spec210 inp, Spec211 inp, Spec212 inp, Spec213 inp, Spec214 inp, Spec215 inp, Spec216 inp, Spec217 inp, Spec218 inp, Spec219 inp, Spec220 inp, Spec221 inp, Spec222 inp, Spec223 inp, Spec224 inp, Spec225 inp, Spec226 inp, Spec227 inp, Spec228 inp, Spec229 inp, Spec230 inp, Spec231 inp, Spec232 inp, Spec233 inp, Spec234 inp, Spec235 inp, Spec236 inp, Spec237 inp, Spec238 inp, Spec239 inp, Spec240 inp, Spec241 inp, Spec242 inp, Spec243 inp, Spec244 inp, Spec245 inp, Spec246 inp, Spec247 inp, Spec248 inp, Spec249 inp, Spec250 inp, Spec251 inp, Spec252 inp, Spec253 inp, Spec254 inp, Spec255 inp, Spec256 inp, Spec257 inp, Spec258 inp, Spec259 inp, Spec260 inp, Spec261 inp, Spec262 inp, Spec263 inp, Spec264 inp, Spec265 inp, Spec266 inp, Spec267 inp, Spec268 inp, Spec269 inp, Spec270 inp, Spec271 inp, Spec272 inp, Spec273 inp, Spec274 inp, Spec275 inp, Spec276 inp, Spec277 inp, Spec278 inp, Spec279 inp, Spec280 inp, Spec281 inp, Spec282 inp, Spec283 inp, Spec284 inp, Spec285 inp, Spec286 inp, Spec287 inp, Spec288 inp, Spec289 inp, Spec290 inp, Spec291 inp, Spec292 inp, Spec293 inp, Spec294 inp, Spec295 inp, Spec296 inp, Spec297 inp, Spec298 inp, Spec299 inp, Spec300 inp, Spec301 inp, Spec302 inp, Spec303 inp, Spec304 inp, Spec305 inp, Spec306 inp, Spec307 inp, Spec308 inp, Spec309 inp, Spec310 inp, Spec311 inp, Spec312 inp, Spec313 inp, Spec314 inp, Spec315 inp, Spec316 inp, Spec317 inp, Spec318 inp, Spec319 inp, Spec320 inp, Spec321 inp, Spec322 inp, Spec323 inp, Spec324 inp, Spec325 inp, Spec326 inp, Spec327 inp, Spec328 inp, Spec329 inp, Spec330 inp, Spec331 inp, Spec332 inp, Spec333 inp, Spec334 inp, Spec335 inp, Spec336 inp, Spec337 inp, Spec338 inp, Spec339 inp, Spec340 inp, Spec341 inp, Spec342 inp, Spec343 inp, Spec344 inp, Spec345 inp, Spec346 inp, Spec347 inp, Spec348 inp, Spec349 inp, Spec350 inp, Spec351 inp, Spec352 inp, Spec353 inp, Spec354 inp, Spec355 inp, Spec356 inp, Spec357 inp, Spec358 inp, Spec359 inp, Spec360 inp, Spec361 inp, Spec362 inp, Spec363 inp, Spec364 inp, Spec365 inp, Spec366 inp, Spec367 inp, Spec368 inp, Spec369 inp, Spec370 inp, Spec371 inp, Spec372 inp, Spec373 inp, Spec374 inp, Spec375 inp, Spec376 inp, Spec377 inp, Spec378 inp, Spec379 inp, Spec380 inp, Spec381 inp, Spec382 inp, Spec383 inp, Spec384 inp, Spec385 inp, Spec386 inp, Spec387 inp, Spec388 inp, Spec389 inp, Spec390 inp, Spec391 inp, Spec392 inp, Spec393 inp, Spec394 inp, Spec395 inp, Spec396 inp, Spec397 inp, Spec398 inp, Spec399 inp]
 
 theorem call_0 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 0 < n) :
     DenT cx (.call 0 []) env (C.k255) := by
@@ -1610,368 +1612,376 @@ theorem call_305 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} 
     DenT cx (.call 305 [e0, e1, e2]) env (C.g43 a0 a1 a2) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec305 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_306 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 306 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 306 [e0, e1]) env (C.g57 a0 a1) := by
+theorem call_306 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 306 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 306 [e0, e1]) env (C.g71 a0 a1) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec306 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_307 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 307 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 307 [e0, e1, e2, e3, e4]) env (C.g58 a0 a1 a2 a3 a4) := by
+theorem call_307 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 307 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 307 [e0, e1, e2, e3]) env (C.g72 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec307 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
-theorem call_308 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 308 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 308 [e0, e1, e2, e3, e4]) env (C.g36 a0 a1 a2 a3 a4) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
+theorem call_308 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 308 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 308 [e0, e1]) env (C.g57 a0 a1) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec308 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
-theorem call_309 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 309 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 309 [e0, e1, e2, e3, e4, e5]) env (C.g37 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
+theorem call_309 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 309 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 309 [e0, e1, e2, e3, e4]) env (C.g58 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec309 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
-theorem call_310 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 310 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 310 [e0, e1, e2, e3, e4]) env (C.g38 a0 a1 a2 a3 a4) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
+theorem call_310 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 310 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 310 [e0, e1, e2, e3, e4]) env (C.g36 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec310 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
 theorem call_311 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 311 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 311 [e0, e1, e2, e3, e4, e5]) env (C.g54 a0 a1 a2 a3 a4 a5) := by
+    DenT cx (.call 311 [e0, e1, e2, e3, e4, e5]) env (C.g37 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec311 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
-theorem call_312 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 312 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 312 [e0, e1, e2]) env (C.g55 a0 a1 a2) := by
+theorem call_312 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 312 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 312 [e0, e1, e2, e3, e4]) env (C.g38 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec312 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_313 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 313 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 313 [e0, e1, e2]) env (C.g56 a0 a1 a2) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec313 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_314 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} {a6 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 314 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 314 [e0, e1, e2, e3, e4, e5, e6]) env (C.g39 a0 a1 a2 a3 a4 a5 a6) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec314 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
-theorem call_315 {cx : Ctx} {env : List W} {n : Nat} {e0 e2 e3 e4 : Nd} {a0 : Nat} {a2 : Buf} {a3 : UInt64} {a4 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 315 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e2 env a2) (h2 : DenT cx e3 env a3) (h3 : DenT cx e4 env a4) :
-    DenT cx (.call 315 [e0, e2, e3, e4]) env (Sh.g40 a0 cx.inp a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec315 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a2 a3 a4 hn)
-theorem call_316 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 316 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 316 [e0, e1]) env (C.g44 a0 a1) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec316 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_317 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 317 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 317 [e0, e1, e2]) env (C.g46 a0 a1 a2) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec317 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_318 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 318 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 318 [e0, e1, e2, e3, e4]) env (C.g47 a0 a1 a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec318 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
-theorem call_319 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 319 < n) (h0 : DenT cx e0 env a0) :
-    DenT cx (.call 319 [e0]) env (C.g48 a0) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec319 cx.inp) rfl
-  exact DenT.call hF (DenP.one h0) (hS a0)
-theorem call_320 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 320 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 320 [e0, e1]) env (C.g49 a0 a1) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec320 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_321 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 321 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 321 [e0, e1, e2, e3]) env (C.g50 a0 a1 a2 a3) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec321 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
-theorem call_322 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 322 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 322 [e0, e1, e2]) env (C.g51 a0 a1 a2) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec322 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_323 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Nat} {a1 : (Buf × (Buf × Buf))} (G : Good (specs cx.inp) cx.defs n) (hi : 323 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 323 [e0, e1]) env (C.g52 a0 a1) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec323 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1 hn)
-theorem call_324 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 324 < n) (h0 : DenT cx e0 env a0) :
-    DenT cx (.call 324 [e0]) env (C.g53 a0) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec324 cx.inp) rfl
-  exact DenT.call hF (DenP.one h0) (hS a0)
-theorem call_325 {cx : Ctx} {env : List W} {n : Nat} {e1 e2 : Nd} {a1 : Buf} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 325 < n) (h0 : DenT cx e1 env a1) (h1 : DenT cx e2 env a2) :
-    DenT cx (.call 325 [e1, e2]) env (Sh.g42 cx.inp a1 a2) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec325 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a1 a2)
-theorem call_326 {cx : Ctx} {env : List W} {n : Nat} {e1 : Nd} {a1 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 326 < n) (h0 : DenT cx e1 env a1) :
-    DenT cx (.call 326 [e1]) env (Sh.g41 cx.inp a1) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec326 cx.inp) rfl
-  exact DenT.call hF (DenP.one h0) (hS a1)
-theorem call_327 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 327 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 327 [e0, e1, e2]) env (C.u20 a0 a1 a2) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec327 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_328 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 328 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 328 [e0, e1, e2, e3, e4, e5]) env (C.u64 a0 a1 a2 a3 a4 a5) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec328 cx.inp) rfl
+theorem call_313 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 313 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 313 [e0, e1, e2, e3, e4, e5]) env (C.g54 a0 a1 a2 a3 a4 a5) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec313 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
-theorem call_329 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : UInt64} {a8 : UInt64} {a9 : Buf} {a10 : Buf} {a11 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 329 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) :
-    DenT cx (.call 329 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11]) env (C.u65 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11) := by
+theorem call_314 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 314 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 314 [e0, e1, e2]) env (C.g55 a0 a1 a2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec314 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_315 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 315 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 315 [e0, e1, e2]) env (C.g56 a0 a1 a2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec315 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_316 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} {a6 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 316 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
+    DenT cx (.call 316 [e0, e1, e2, e3, e4, e5, e6]) env (C.g39 a0 a1 a2 a3 a4 a5 a6) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec316 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
+theorem call_317 {cx : Ctx} {env : List W} {n : Nat} {e0 e2 e3 e4 : Nd} {a0 : Nat} {a2 : Buf} {a3 : UInt64} {a4 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 317 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e2 env a2) (h2 : DenT cx e3 env a3) (h3 : DenT cx e4 env a4) :
+    DenT cx (.call 317 [e0, e2, e3, e4]) env (Sh.g40 a0 cx.inp a2 a3 a4) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec317 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a2 a3 a4 hn)
+theorem call_318 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 318 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 318 [e0, e1]) env (C.g44 a0 a1) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec318 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
+theorem call_319 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 319 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 319 [e0, e1, e2]) env (C.g46 a0 a1 a2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec319 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_320 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 320 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 320 [e0, e1, e2, e3, e4]) env (C.g47 a0 a1 a2 a3 a4) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec320 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
+theorem call_321 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 321 < n) (h0 : DenT cx e0 env a0) :
+    DenT cx (.call 321 [e0]) env (C.g48 a0) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec321 cx.inp) rfl
+  exact DenT.call hF (DenP.one h0) (hS a0)
+theorem call_322 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 322 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 322 [e0, e1]) env (C.g49 a0 a1) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec322 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
+theorem call_323 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 323 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 323 [e0, e1, e2, e3]) env (C.g50 a0 a1 a2 a3) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec323 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
+theorem call_324 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 324 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 324 [e0, e1, e2]) env (C.g51 a0 a1 a2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec324 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_325 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Nat} {a1 : (Buf × (Buf × Buf))} (G : Good (specs cx.inp) cx.defs n) (hi : 325 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 325 [e0, e1]) env (C.g52 a0 a1) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec325 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1 hn)
+theorem call_326 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 326 < n) (h0 : DenT cx e0 env a0) :
+    DenT cx (.call 326 [e0]) env (C.g53 a0) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec326 cx.inp) rfl
+  exact DenT.call hF (DenP.one h0) (hS a0)
+theorem call_327 {cx : Ctx} {env : List W} {n : Nat} {e1 e2 : Nd} {a1 : Buf} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 327 < n) (h0 : DenT cx e1 env a1) (h1 : DenT cx e2 env a2) :
+    DenT cx (.call 327 [e1, e2]) env (Sh.g42 cx.inp a1 a2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec327 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a1 a2)
+theorem call_328 {cx : Ctx} {env : List W} {n : Nat} {e1 : Nd} {a1 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 328 < n) (h0 : DenT cx e1 env a1) :
+    DenT cx (.call 328 [e1]) env (Sh.g41 cx.inp a1) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec328 cx.inp) rfl
+  exact DenT.call hF (DenP.one h0) (hS a1)
+theorem call_329 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 329 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 329 [e0, e1, e2]) env (C.u20 a0 a1 a2) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec329 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.one h11)))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11)
-theorem call_330 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 330 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 330 [e0, e1, e2, e3]) env (C.u12 a0 a1 a2 a3) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_330 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : Buf} {a5 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 330 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 330 [e0, e1, e2, e3, e4, e5]) env (C.u64 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec330 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_331 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 331 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 331 [e0, e1]) env (C.u15 a0 a1) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
+theorem call_331 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : UInt64} {a8 : UInt64} {a9 : Buf} {a10 : Buf} {a11 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 331 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) :
+    DenT cx (.call 331 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11]) env (C.u65 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec331 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_332 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 332 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 332 [e0, e1]) env (C.u34 a0 a1) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.one h11)))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11)
+theorem call_332 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 332 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 332 [e0, e1, e2, e3]) env (C.u12 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec332 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_333 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 333 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 333 [e0, e1, e2, e3]) env (C.u86 a0 a1 a2 a3) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec333 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
+theorem call_333 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 333 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 333 [e0, e1]) env (C.u15 a0 a1) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec333 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
 theorem call_334 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 334 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 334 [e0, e1]) env (C.u87 a0 a1) := by
+    DenT cx (.call 334 [e0, e1]) env (C.u34 a0 a1) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec334 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_335 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 335 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 335 [e0, e1, e2, e3, e4, e5]) env (C.u13 a0 a1 a2 a3 a4 a5) := by
+theorem call_335 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 335 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 335 [e0, e1, e2, e3]) env (C.u86 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec335 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
-theorem call_336 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 336 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
-    DenT cx (.call 336 [e0, e1]) env (C.u63 a0 a1) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
+theorem call_336 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 336 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 336 [e0, e1]) env (C.u87 a0 a1) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec336 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
-theorem call_337 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 337 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 337 [e0, e1, e2, e3, e4]) env (C.u16 a0 a1 a2 a3 a4) := by
+theorem call_337 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 337 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 337 [e0, e1, e2, e3, e4, e5]) env (C.u13 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec337 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
-theorem call_338 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 338 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 338 [e0, e1, e2, e3]) env (C.u14 a0 a1 a2 a3) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+theorem call_338 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 : Nd} {a0 : Buf} {a1 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 338 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) :
+    DenT cx (.call 338 [e0, e1]) env (C.u63 a0 a1) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec338 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_339 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 339 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 339 [e0, e1, e2]) env (C.u17 a0 a1 a2) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.one h1)) (hS a0 a1)
+theorem call_339 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 339 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 339 [e0, e1, e2, e3, e4]) env (C.u16 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec339 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
 theorem call_340 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 340 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 340 [e0, e1, e2, e3]) env (C.u71 a0 a1 a2 a3) := by
+    DenT cx (.call 340 [e0, e1, e2, e3]) env (C.u14 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec340 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
 theorem call_341 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 341 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 341 [e0, e1, e2]) env (C.u72 a0 a1 a2) := by
+    DenT cx (.call 341 [e0, e1, e2]) env (C.u17 a0 a1 a2) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec341 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_342 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 342 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 342 [e0, e1, e2, e3]) env (C.u18 a0 a1 a2 a3) := by
+theorem call_342 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 342 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 342 [e0, e1, e2, e3]) env (C.u71 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec342 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_343 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 343 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 343 [e0, e1, e2, e3, e4, e5, e6]) env (C.u22 a0 a1 a2 a3 a4 a5 a6) := by
+theorem call_343 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 343 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 343 [e0, e1, e2]) env (C.u72 a0 a1 a2) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec343 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
 theorem call_344 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 344 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 344 [e0, e1, e2, e3]) env (C.u23 a0 a1 a2 a3) := by
+    DenT cx (.call 344 [e0, e1, e2, e3]) env (C.u18 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec344 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_345 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 345 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 345 [e0, e1, e2, e3, e4, e5]) env (C.u24 a0 a1 a2 a3 a4 a5) := by
+theorem call_345 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 345 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
+    DenT cx (.call 345 [e0, e1, e2, e3, e4, e5, e6]) env (C.u22 a0 a1 a2 a3 a4 a5 a6) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec345 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
-theorem call_346 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 346 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 346 [e0, e1, e2, e3, e4, e5]) env (C.u25 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
+theorem call_346 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 346 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 346 [e0, e1, e2, e3]) env (C.u23 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec346 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
-theorem call_347 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 347 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 347 [e0, e1, e2, e3, e4, e5]) env (C.u26 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
+theorem call_347 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 347 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 347 [e0, e1, e2, e3, e4, e5]) env (C.u24 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec347 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
-theorem call_348 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 348 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 348 [e0, e1, e2, e3, e4]) env (C.u27 a0 a1 a2 a3 a4) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+theorem call_348 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 348 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 348 [e0, e1, e2, e3, e4, e5]) env (C.u25 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec348 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
-theorem call_349 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 349 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 349 [e0, e1, e2]) env (C.u35 a0 a1 a2) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+theorem call_349 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 349 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 349 [e0, e1, e2, e3, e4, e5]) env (C.u26 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec349 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_350 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 350 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 350 [e0, e1, e2, e3]) env (C.u36 a0 a1 a2 a3) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
+theorem call_350 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 350 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 350 [e0, e1, e2, e3, e4]) env (C.u27 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec350 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
-theorem call_351 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : Buf} {a7 : UInt64} {a8 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 351 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) :
-    DenT cx (.call 351 [e0, e1, e2, e3, e4, e5, e6, e7, e8]) env (C.u29 a0 a1 a2 a3 a4 a5 a6 a7 a8) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
+theorem call_351 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 351 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 351 [e0, e1, e2]) env (C.u35 a0 a1 a2) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec351 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.one h8))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8)
-theorem call_352 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 352 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) :
-    DenT cx (.call 352 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9]) env (C.u28 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_352 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 352 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 352 [e0, e1, e2, e3]) env (C.u36 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec352 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.one h9)))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 hn)
-theorem call_353 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 353 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 353 [e0, e1, e2, e3, e4, e5, e6]) env (C.u31 a0 a1 a2 a3 a4 a5 a6) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
+theorem call_353 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : Buf} {a7 : UInt64} {a8 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 353 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) :
+    DenT cx (.call 353 [e0, e1, e2, e3, e4, e5, e6, e7, e8]) env (C.u29 a0 a1 a2 a3 a4 a5 a6 a7 a8) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec353 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6)
-theorem call_354 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 354 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 354 [e0, e1, e2, e3, e4, e5, e6]) env (C.u32 a0 a1 a2 a3 a4 a5 a6) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.one h8))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8)
+theorem call_354 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 354 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) :
+    DenT cx (.call 354 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9]) env (C.u28 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec354 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6)
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.one h9)))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 hn)
 theorem call_355 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 355 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 355 [e0, e1, e2, e3, e4, e5, e6]) env (C.u70 a0 a1 a2 a3 a4 a5 a6) := by
+    DenT cx (.call 355 [e0, e1, e2, e3, e4, e5, e6]) env (C.u31 a0 a1 a2 a3 a4 a5 a6) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec355 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6)
-theorem call_356 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : UInt64} {a8 : UInt64} {a9 : Buf} {a10 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 356 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) :
-    DenT cx (.call 356 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) env (C.u33 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) := by
+theorem call_356 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 356 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
+    DenT cx (.call 356 [e0, e1, e2, e3, e4, e5, e6]) env (C.u32 a0 a1 a2 a3 a4 a5 a6) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec356 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.one h10))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 hn)
-theorem call_357 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 357 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 357 [e0, e1, e2, e3, e4]) env (C.u43 a0 a1 a2 a3 a4) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6)
+theorem call_357 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 357 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
+    DenT cx (.call 357 [e0, e1, e2, e3, e4, e5, e6]) env (C.u70 a0 a1 a2 a3 a4 a5 a6) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec357 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
-theorem call_358 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 358 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
-    DenT cx (.call 358 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u42 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6)
+theorem call_358 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : UInt64} {a8 : UInt64} {a9 : Buf} {a10 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 358 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) :
+    DenT cx (.call 358 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) env (C.u33 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec358 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.one h13)))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13)
-theorem call_359 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 359 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
-    DenT cx (.call 359 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u41 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.one h10))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 hn)
+theorem call_359 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 359 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 359 [e0, e1, e2, e3, e4]) env (C.u43 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec359 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.one h13)))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13)
-theorem call_360 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : Buf} {a7 : UInt64} {a8 : UInt64} {a9 : Buf} {a10 : Buf} {a11 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 360 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) :
-    DenT cx (.call 360 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11]) env (C.u44 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
+theorem call_360 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 360 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
+    DenT cx (.call 360 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u42 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec360 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.one h11)))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11)
-theorem call_361 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : Buf} {a11 : Buf} {a12 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 361 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) :
-    DenT cx (.call 361 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12]) env (C.u45 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec361 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.one h12))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12)
-theorem call_362 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : UInt64} {a12 : Buf} {a13 : Buf} {a14 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 362 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) :
-    DenT cx (.call 362 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14]) env (C.u66 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec362 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.one h14))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14)
-theorem call_363 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 363 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
-    DenT cx (.call 363 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u46 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec363 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.one h13)))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13)
+theorem call_361 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 361 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
+    DenT cx (.call 361 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u41 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec361 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.one h13)))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13)
+theorem call_362 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : Buf} {a7 : UInt64} {a8 : UInt64} {a9 : Buf} {a10 : Buf} {a11 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 362 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) :
+    DenT cx (.call 362 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11]) env (C.u44 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec362 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.one h11)))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11)
+theorem call_363 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : Buf} {a11 : Buf} {a12 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 363 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) :
+    DenT cx (.call 363 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12]) env (C.u45 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec363 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.one h12))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12)
 theorem call_364 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : UInt64} {a12 : Buf} {a13 : Buf} {a14 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 364 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) :
-    DenT cx (.call 364 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14]) env (C.u39 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14) := by
+    DenT cx (.call 364 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14]) env (C.u66 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec364 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.one h14))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14)
-theorem call_365 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : UInt64} {a12 : UInt64} {a13 : Buf} {a14 : Buf} {a15 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 365 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) (h15 : DenT cx e15 env a15) :
-    DenT cx (.call 365 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15]) env (C.u49 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15) := by
+theorem call_365 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 365 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
+    DenT cx (.call 365 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u46 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec365 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.cons h14 (DenP.one h15)))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15)
-theorem call_366 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 366 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 366 [e0, e1, e2, e3, e4]) env (C.u47 a0 a1 a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec366 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
-theorem call_367 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : Buf} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 367 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
-    DenT cx (.call 367 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u81 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec367 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.one h13)))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13)
-theorem call_368 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : UInt64} {a8 : Buf} {a9 : Buf} {a10 : UInt64} {a11 : UInt64} {a12 : Buf} {a13 : Buf} {a14 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 368 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) :
-    DenT cx (.call 368 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14]) env (C.u40 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14) := by
+theorem call_366 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : UInt64} {a12 : Buf} {a13 : Buf} {a14 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 366 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) :
+    DenT cx (.call 366 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14]) env (C.u39 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec366 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.one h14))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14)
+theorem call_367 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : UInt64} {a9 : UInt64} {a10 : UInt64} {a11 : UInt64} {a12 : UInt64} {a13 : Buf} {a14 : Buf} {a15 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 367 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) (h15 : DenT cx e15 env a15) :
+    DenT cx (.call 367 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15]) env (C.u49 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec367 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.cons h14 (DenP.one h15)))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15)
+theorem call_368 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 368 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 368 [e0, e1, e2, e3, e4]) env (C.u47 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec368 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.one h14))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 hn)
-theorem call_369 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 369 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 369 [e0, e1, e2, e3, e4]) env (C.u52 a0 a1 a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec369 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
-theorem call_370 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 370 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 370 [e0, e1, e2, e3]) env (C.u51 a0 a1 a2 a3) := by
+theorem call_369 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : UInt64} {a6 : UInt64} {a7 : Buf} {a8 : Buf} {a9 : UInt64} {a10 : UInt64} {a11 : Buf} {a12 : Buf} {a13 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 369 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) :
+    DenT cx (.call 369 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13]) env (C.u81 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec369 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.one h13)))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13)
+theorem call_370 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : Buf} {a6 : UInt64} {a7 : UInt64} {a8 : Buf} {a9 : Buf} {a10 : UInt64} {a11 : UInt64} {a12 : Buf} {a13 : Buf} {a14 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 370 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) (h11 : DenT cx e11 env a11) (h12 : DenT cx e12 env a12) (h13 : DenT cx e13 env a13) (h14 : DenT cx e14 env a14) :
+    DenT cx (.call 370 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14]) env (C.u40 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec370 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_371 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 371 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 371 [e0, e1, e2, e3, e4, e5]) env (C.u53 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.cons h10 (DenP.cons h11 (DenP.cons h12 (DenP.cons h13 (DenP.one h14))))))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 hn)
+theorem call_371 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 371 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 371 [e0, e1, e2, e3, e4]) env (C.u52 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec371 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
-theorem call_372 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 372 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 372 [e0, e1, e2, e3, e4, e5]) env (C.u54 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
+theorem call_372 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 372 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 372 [e0, e1, e2, e3]) env (C.u51 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec372 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
 theorem call_373 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 373 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 373 [e0, e1, e2, e3, e4, e5]) env (C.u55 a0 a1 a2 a3 a4 a5) := by
+    DenT cx (.call 373 [e0, e1, e2, e3, e4, e5]) env (C.u53 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec373 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
-theorem call_374 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 374 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 374 [e0, e1, e2, e3, e4, e5, e6]) env (C.u56 a0 a1 a2 a3 a4 a5 a6) := by
+theorem call_374 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 374 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 374 [e0, e1, e2, e3, e4, e5]) env (C.u54 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec374 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
-theorem call_375 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 375 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 375 [e0, e1, e2, e3]) env (C.u57 a0 a1 a2 a3) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+theorem call_375 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 375 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 375 [e0, e1, e2, e3, e4, e5]) env (C.u55 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec375 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_376 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 376 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 376 [e0, e1, e2, e3, e4]) env (C.u59 a0 a1 a2 a3 a4) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+theorem call_376 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 376 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
+    DenT cx (.call 376 [e0, e1, e2, e3, e4, e5, e6]) env (C.u56 a0 a1 a2 a3 a4 a5 a6) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec376 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
-theorem call_377 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 377 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 377 [e0, e1, e2, e3, e4]) env (C.u58 a0 a1 a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec377 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
-theorem call_378 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} {a3 : Buf} {a4 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 378 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 378 [e0, e1, e2, e3, e4]) env (C.u50 a0 a1 a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec378 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
-theorem call_379 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : Buf} {a7 : Buf} {a8 : Buf} {a9 : Buf} {a10 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 379 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) :
-    DenT cx (.call 379 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) env (C.u48 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec379 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.one h10))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10)
-theorem call_380 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 380 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 380 [e0, e1, e2, e3]) env (C.u60 a0 a1 a2 a3) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec380 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
-theorem call_381 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 381 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
-    DenT cx (.call 381 [e0, e1, e2]) env (C.u77 a0 a1 a2) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec381 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
-theorem call_382 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 382 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
-    DenT cx (.call 382 [e0, e1, e2, e3, e4, e5, e6]) env (C.u82 a0 a1 a2 a3 a4 a5 a6) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec382 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
-theorem call_383 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 383 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 383 [e0, e1, e2, e3]) env (C.u83 a0 a1 a2 a3) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec383 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
-theorem call_384 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 384 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
-    DenT cx (.call 384 [e0, e1, e2, e3, e4]) env (C.u88 a0 a1 a2 a3 a4) := by
-  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec384 cx.inp) rfl
+theorem call_377 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 377 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 377 [e0, e1, e2, e3]) env (C.u57 a0 a1 a2 a3) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec377 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
+theorem call_378 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 378 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 378 [e0, e1, e2, e3, e4]) env (C.u59 a0 a1 a2 a3 a4) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec378 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
+theorem call_379 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 379 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 379 [e0, e1, e2, e3, e4]) env (C.u58 a0 a1 a2 a3 a4) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec379 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
+theorem call_380 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} {a3 : Buf} {a4 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 380 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 380 [e0, e1, e2, e3, e4]) env (C.u50 a0 a1 a2 a3 a4) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec380 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4)
+theorem call_381 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : Buf} {a7 : Buf} {a8 : Buf} {a9 : Buf} {a10 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 381 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) :
+    DenT cx (.call 381 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) env (C.u48 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec381 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.one h10))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10)
+theorem call_382 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 382 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 382 [e0, e1, e2, e3]) env (C.u60 a0 a1 a2 a3) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec382 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3 hn)
+theorem call_383 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 : Nd} {a0 : Buf} {a1 : UInt64} {a2 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 383 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) :
+    DenT cx (.call 383 [e0, e1, e2]) env (C.u77 a0 a1 a2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec383 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.one h2))) (hS a0 a1 a2)
+theorem call_384 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 384 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) :
+    DenT cx (.call 384 [e0, e1, e2, e3, e4, e5, e6]) env (C.u82 a0 a1 a2 a3 a4 a5 a6) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec384 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.one h6))))))) (hS a0 a1 a2 a3 a4 a5 a6 hn)
 theorem call_385 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 385 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 385 [e0, e1, e2, e3]) env (C.u89 a0 a1 a2 a3) := by
+    DenT cx (.call 385 [e0, e1, e2, e3]) env (C.u83 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec385 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
-theorem call_386 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 386 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 386 [e0, e1, e2, e3, e4, e5]) env (C.u78 a0 a1 a2 a3 a4 a5) := by
+theorem call_386 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 386 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) :
+    DenT cx (.call 386 [e0, e1, e2, e3, e4]) env (C.u88 a0 a1 a2 a3 a4) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec386 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
-theorem call_387 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 387 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 387 [e0, e1, e2, e3, e4, e5]) env (C.u85 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.one h4))))) (hS a0 a1 a2 a3 a4 hn)
+theorem call_387 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 387 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 387 [e0, e1, e2, e3]) env (C.u89 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec387 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
-theorem call_388 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} {a7 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 388 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) :
-    DenT cx (.call 388 [e0, e1, e2, e3, e4, e5, e6, e7]) env (C.u76 a0 a1 a2 a3 a4 a5 a6 a7) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
+theorem call_388 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : UInt64} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 388 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 388 [e0, e1, e2, e3, e4, e5]) env (C.u78 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec388 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.one h7)))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 hn)
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
 theorem call_389 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 389 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 389 [e0, e1, e2, e3, e4, e5]) env (C.u75 a0 a1 a2 a3 a4 a5) := by
+    DenT cx (.call 389 [e0, e1, e2, e3, e4, e5]) env (C.u85 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec389 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
-theorem call_390 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 390 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 390 [e0, e1, e2, e3]) env (C.u84 a0 a1 a2 a3) := by
+theorem call_390 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} {a6 : UInt64} {a7 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 390 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) :
+    DenT cx (.call 390 [e0, e1, e2, e3, e4, e5, e6, e7]) env (C.u76 a0 a1 a2 a3 a4 a5 a6 a7) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec390 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
-theorem call_391 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 391 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
-    DenT cx (.call 391 [e0, e1, e2, e3, e4, e5]) env (C.u73 a0 a1 a2 a3 a4 a5) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.one h7)))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 hn)
+theorem call_391 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 391 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 391 [e0, e1, e2, e3, e4, e5]) env (C.u75 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec391 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5)
 theorem call_392 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 392 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
-    DenT cx (.call 392 [e0, e1, e2, e3]) env (C.u79 a0 a1 a2 a3) := by
+    DenT cx (.call 392 [e0, e1, e2, e3]) env (C.u84 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec392 cx.inp) rfl
   exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
-theorem call_393 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : Buf} {a5 : Buf} {a6 : Buf} {a7 : Buf} {a8 : Buf} {a9 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 393 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) :
-    DenT cx (.call 393 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9]) env (C.u80 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9) := by
+theorem call_393 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : Buf} {a4 : UInt64} {a5 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 393 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) :
+    DenT cx (.call 393 [e0, e1, e2, e3, e4, e5]) env (C.u73 a0 a1 a2 a3 a4 a5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec393 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.one h9)))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9)
-theorem call_394 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : Buf} {a7 : Buf} {a8 : Buf} {a9 : Buf} {a10 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 394 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) :
-    DenT cx (.call 394 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) env (C.u61 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.one h5)))))) (hS a0 a1 a2 a3 a4 a5 hn)
+theorem call_394 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 : Nd} {a0 : Buf} {a1 : Buf} {a2 : Buf} {a3 : UInt64} (G : Good (specs cx.inp) cx.defs n) (hi : 394 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) :
+    DenT cx (.call 394 [e0, e1, e2, e3]) env (C.u79 a0 a1 a2 a3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec394 cx.inp) rfl
-  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.one h10))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 hn)
-theorem call_395 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 395 < n) (h0 : DenT cx e0 env a0) :
-    DenT cx (.call 395 [e0]) env (C.u11 a0) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.one h3)))) (hS a0 a1 a2 a3)
+theorem call_395 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 : Nd} {a0 : Buf} {a1 : Buf} {a2 : UInt64} {a3 : Buf} {a4 : Buf} {a5 : Buf} {a6 : Buf} {a7 : Buf} {a8 : Buf} {a9 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 395 < n) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) :
+    DenT cx (.call 395 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9]) env (C.u80 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec395 cx.inp) rfl
-  exact DenT.call hF (DenP.one h0) (hS a0)
-theorem call_396 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 396 < n) (h0 : DenT cx e0 env a0) :
-    DenT cx (.call 396 [e0]) env (C.u10 a0) := by
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.one h9)))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9)
+theorem call_396 {cx : Ctx} {env : List W} {n : Nat} {e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 : Nd} {a0 : Nat} {a1 : Buf} {a2 : Buf} {a3 : UInt64} {a4 : Buf} {a5 : Buf} {a6 : Buf} {a7 : Buf} {a8 : Buf} {a9 : Buf} {a10 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 396 < n) (hn : a0 < 18446744073709551616) (h0 : DenT cx e0 env a0) (h1 : DenT cx e1 env a1) (h2 : DenT cx e2 env a2) (h3 : DenT cx e3 env a3) (h4 : DenT cx e4 env a4) (h5 : DenT cx e5 env a5) (h6 : DenT cx e6 env a6) (h7 : DenT cx e7 env a7) (h8 : DenT cx e8 env a8) (h9 : DenT cx e9 env a9) (h10 : DenT cx e10 env a10) :
+    DenT cx (.call 396 [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) env (C.u61 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec396 cx.inp) rfl
+  exact DenT.call hF (DenP.cons h0 (DenP.cons h1 (DenP.cons h2 (DenP.cons h3 (DenP.cons h4 (DenP.cons h5 (DenP.cons h6 (DenP.cons h7 (DenP.cons h8 (DenP.cons h9 (DenP.one h10))))))))))) (hS a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 hn)
+theorem call_397 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 397 < n) (h0 : DenT cx e0 env a0) :
+    DenT cx (.call 397 [e0]) env (C.u11 a0) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec397 cx.inp) rfl
+  exact DenT.call hF (DenP.one h0) (hS a0)
+theorem call_398 {cx : Ctx} {env : List W} {n : Nat} {e0 : Nd} {a0 : Buf} (G : Good (specs cx.inp) cx.defs n) (hi : 398 < n) (h0 : DenT cx e0 env a0) :
+    DenT cx (.call 398 [e0]) env (C.u10 a0) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec398 cx.inp) rfl
   exact DenT.call hF (DenP.one h0) (hS a0)
 end Cert
