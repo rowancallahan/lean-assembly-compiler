@@ -108,7 +108,7 @@ been declared). Def names are checked against `ExprSpec.reserved` only, not agai
 | `Testing/scripts/generated.py --check` | PASS (222 inputs/outputs as recorded: C's sources and generated files untouched) |
 | root `lake build Nano.Enum.EnumCons` (with `../deps/sail-riscv-lean-435`) | PASS (14 modules, 18 s) |
 | bridge: standalone `lake build` (NanoExpr + BridgeReal, with the two new globs) | PASS (802 jobs, 14 m 23 s cold, 4 cores) |
-| Main: `lake build Joint JointLean` | running when this was committed; result in the next commit |
+| Main: `lake build Joint JointLean` | PASS (962 jobs, 6 m 50 s; axiom print and leanchecker steps of main_checks not run) |
 | `enum_probe.py`, `enum_fuzz.py` | PASS (numbers above) |
 | `main_checks.sh` ROOT=1 X86=1, selfhost gate, qfuzz, ARM/x86 builds | **not run**: no qemu / cross gcc / Kraken here. `git diff 52b8f82f --stat` is new files plus two lakefile glob lines, so no existing module, generated file or binary input changes; ARM-closure files touched: none |
 Build time: unchanged for existing targets (two new modules, ~3 s).
