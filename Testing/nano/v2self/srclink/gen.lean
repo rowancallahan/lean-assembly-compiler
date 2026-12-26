@@ -78,6 +78,8 @@ def main (args : List String) : IO Unit := do
   for gi in [0:groups.size] do
     let (a, b) := groups[gi]!
     let mut s := hdr ["Nano.SelfHost.SrcLink.SrcLink"]
+    -- a long def (the root-name table `j20`: 58,000 bytes) is a list literal past Lean's default elaboration limits
+    s := s ++ "set_option maxRecDepth 1000000\nset_option maxHeartbeats 0\n\n"
     for i in [a:b] do
       let (x, w, S, di, da) := rows[i]!
       s := s ++ s!"def x{i} : List UInt8 := {lst toString x}\n" ++ s!"def w{i} : List UInt64 := {lst toString w}\n" ++

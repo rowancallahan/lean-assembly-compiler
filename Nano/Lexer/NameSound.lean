@@ -1,6 +1,6 @@
 /- Nano/Lexer/NameSound: the def-name check `C.j10` (NameC.lean) is sound for `NameSpec.namesOk` (NameSpec.lean):
-`j10_sound : C.j10 x = 1 → NameSpec.namesOk x = true`.  One direction only: a name whose hash equals a root name's
-is rejected too. -/
+`j10_sound : C.j10 x = 1 → NameSpec.namesOk x = true`.  One direction only: a name whose hash equals a root name's,
+and every name `inst` + capital letter, is rejected too. -/
 import Nano.Lexer.NameC
 import Nano.Lexer.NameSpec
 import Nano.Lexer.NameTabP
@@ -100,6 +100,51 @@ theorem j1_ok (x : Buf) (hx : x.length < 2 ^ 24) : ∀ (n : Nat) (i h : UInt64),
           simp [List.foldl_cons]
       · simp only [beq_iff_eq, h1, ite_false]; rw [nm_ne h1]; rfl
 
+theorem nm_inv {r : List UInt64} {a : Nat} {w : List Nat} (h : nm r = a :: w) :
+    ∃ (b : UInt64) (s : List UInt64), r = 1 :: b :: s ∧ b.toNat = a ∧ nm s = w := by
+  rcases r with _ | ⟨t, r⟩
+  · rw [nm] at h; cases h; all_goals simp
+  · by_cases h1 : t = 1
+    · subst h1
+      rcases r with _ | ⟨b, s⟩
+      · rw [nm_one] at h; cases h
+      · rw [nm_cons] at h; cases h; exact ⟨b, s, rfl, rfl, rfl⟩
+    · rw [nm_ne h1] at h; cases h
+
+theorem getD_drop {x : Buf} {k : Nat} {r : List UInt64} (h : x.drop k = r) (j : Nat) : x.getD (k + j) 0 = r.getD j 0 := by
+  subst h; simp [List.getD_eq_getElem?_getD, List.getElem?_drop]
+
+/-- `j4`: the shape -/
+theorem j4_ok (x : Buf) (i : UInt64) (hi : i.toNat < 2 ^ 25) (h : bad (nm (x.drop i.toNat)) = true) : j4 x i = 1 := by
+  rcases hw : nm (x.drop i.toNat) with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, _ | ⟨a4, _ | ⟨c, w⟩⟩⟩⟩⟩ <;> rw [hw] at h <;>
+    try (simp [bad] at h; done)
+  obtain ⟨b1, s1, hr, e1, h1⟩ := nm_inv hw
+  obtain ⟨b2, s2, rfl, e2, h2⟩ := nm_inv h1
+  obtain ⟨b3, s3, rfl, e3, h3⟩ := nm_inv h2
+  obtain ⟨b4, s4, rfl, e4, h4⟩ := nm_inv h3
+  obtain ⟨b5, s5, rfl, e5, _⟩ := nm_inv h4
+  have hb : a1 = 105 ∧ a2 = 110 ∧ a3 = 115 ∧ a4 = 116 ∧ 65 ≤ c ∧ c ≤ 90 := by
+    unfold bad at h; split at h
+    · rename_i e; cases e; simpa using h
+    · cases h
+  obtain ⟨rfl, rfl, rfl, rfl, hc1, hc2⟩ := hb
+  have g : ∀ (j : UInt64), j.toNat < 16 → bget x (i + j) = (1 :: b1 :: 1 :: b2 :: 1 :: b3 :: 1 :: b4 :: 1 :: b5 :: s5).getD j.toNat 0 := by
+    intro j hj
+    show x.getD (i + j).toNat 0 = _
+    rw [tn i j (by omega)]; exact getD_drop hr _
+  have g0 : bget x i = 1 := by have := g 0 (by decide); simpa using this
+  have v1 : b1 = 105 := UInt64.toNat_inj.1 e1
+  have v2 : b2 = 110 := UInt64.toNat_inj.1 e2
+  have v3 : b3 = 115 := UInt64.toNat_inj.1 e3
+  have v4 : b4 = 116 := UInt64.toNat_inj.1 e4
+  have l1 : (64 : UInt64) < b5 := UInt64.lt_iff_toNat_lt.2 (by rw [e5]; show 64 < c; omega)
+  have l2 : b5 < (91 : UInt64) := UInt64.lt_iff_toNat_lt.2 (by rw [e5]; show c < 91; omega)
+  unfold j4
+  rw [g0, g 1 (by decide), g 2 (by decide), g 3 (by decide), g 4 (by decide), g 5 (by decide), g 6 (by decide),
+    g 7 (by decide), g 8 (by decide), g 9 (by decide)]
+  subst v1 v2 v3 v4
+  simp [l1, l2]
+
 /-- `j2`: the index after the name -/
 theorem j2_ok (x : Buf) (hx : x.length < 2 ^ 24) : ∀ (n : Nat) (i : UInt64), i.toNat ≤ x.length → 0 < n → x.length ≤ n + i.toNat →
     x.drop (j2 n x i).toNat = skip (x.drop i.toNat) ∧ (j2 n x i).toNat ≤ x.length + 1
@@ -178,17 +223,23 @@ theorem j3_ok (x : Buf) (hx : x.length < 2 ^ 24) : ∀ (n : Nat) (i : UInt64) (f
         by_cases hd : r.head? = some 14
         · rw [ite_eq_left (hh.2 hd)] at h
           rw [ite_eq_left hd]; dsimp only
+          have e2 : (i + 2).toNat = i.toNat + 2 := tn i 2 (by show i.toNat + 2 < _; omega)
+          have ed : x.drop (i + 2).toNat = r.tail := by
+            rw [e2, show i.toNat + 2 = (i.toNat + 1) + 1 by omega, ← List.drop_drop, hs1, List.drop_one]
+          by_cases h4 : j4 x (i + 2) = 1
+          · rw [ite_eq_left h4] at h; cases h
+          rw [ite_eq_right h4] at h
           by_cases h9 : j9 (j1 16777216 x (i + 2) 0) = 1
           · rw [ite_eq_left h9] at h; cases h
           rw [ite_eq_right h9] at h
           rw [ih h, Bool.and_true, Bool.not_eq_true', ← Bool.not_eq_true]
           intro hc
           have hm : nm r.tail ∈ rootNames := by simpa using hc
-          apply h9
-          have e2 : (i + 2).toNat = i.toNat + 2 := tn i 2 (by show i.toNat + 2 < _; omega)
-          rw [j1_ok x hx 16777216 (i + 2) 0 (by omega) (by omega), e2, show i.toNat + 2 = (i.toNat + 1) + 1 by omega,
-            ← List.drop_drop, hs1, List.drop_one]
-          exact j9_root hm
+          rcases j9_root hm with hb | hj
+          · exact h4 (j4_ok x (i + 2) (by omega) (by rw [ed]; exact hb))
+          · apply h9
+            rw [j1_ok x hx 16777216 (i + 2) 0 (by omega) (by omega), ed]
+            exact hj
         · rw [ite_eq_right (fun e => hd (hh.1 e))] at h
           rw [ite_eq_right hd]; exact ih h
       · simp only [h1, ite_false] at h ⊢

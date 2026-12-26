@@ -46,39 +46,60 @@ parameter or let named `flip`/`id`/`max` is fine in Lean and stays accepted (pro
 - Spec (trusted): Nano/Lexer/NameSpec.lean `namesOk` (the identifier after a `def` token is not in `rootNames`,
   Nano/Lexer/NameData.lean), hooked into `DsSpec.ds := (dsM ts).bind NameSpec.keep`. `pOf` and every statement over
   it are textually unchanged. Separate from the lexer's identifier rule (LEX-KEYWORDS); new files.
-- Compiler: `t10 := let o := t30 t; if j10 o == 1 then o else []` (Dsg), `j10/j1/j2/j3` (NameC), table `j9`,
-  `j20..j51` (NameTab, generated): compares the 64-bit hash `h*257 + c` of the def name. A hash collision only rejects.
-- Proof: NameTabP (every listed name's hash hits, kernel), NameSound `j10_sound`, DsSound `t10_sound` (statement
-  unchanged). C's own names: `NameSpec.namesOk_short` (every def name is one character or has a digit/`_` second;
+- Compiler: `t10 := let o := t30 t; if j10 o == 1 then o else []` (Dsg), `j10/j1/j2/j3/j4` (NameC), table `j9`, `j20`
+  (NameTab, generated). `j4` rejects by shape every name `inst` + capital letter (Lean's instance names, 846 of the
+  2001); the other 1155 are looked up by the 64-bit hash `h*257 + c` of the def name in a sorted table (binary search
+  down to 16 values, one def). A hash collision only rejects.
+- Proof: NameTabP (every listed name has the shape or its hash hits, kernel), NameSound `j4_ok`, `j10_sound`, DsSound
+  `t10_sound` (statement unchanged). C's own names: `NameSpec.namesOk_short` (every def name is one character or has a digit/`_` second;
   no root name is).
 
-Conservative: also rejects a clashing name inside `namespace N`, an unused `def min`, and names like `Lean`,
-`Function`, `get` that Lean would accept as a def (probes g06 g07 g08 g11 g12 g17).
+Conservative: also rejects a clashing name inside `namespace N`, an unused `def min`, names like `Lean`,
+`Function`, `get` that Lean would accept as a def (probes g06 g07 g08 g11 g12 g17), and every `inst` + capital name
+(`instFoo`, g18; `instr` is accepted, g21).
+
+Why the table has this shape (found by the x86 self-host test, which main_checks runs only with X86=1):
+the compiler takes at most 512 defs and 1 MiB of code. C with the x86 back end (self_X) had 499 defs / 707,056 bytes
+on green. A compiled table entry costs ~150 bytes (a 64-bit constant is 16 instructions). The first version (2001
+entries in 32 chain defs) made self_X 540 defs: rejected. All 2001 in a tree: over 1 MiB. Hence shape rule + 1155
+entries in one def. self_X is now **510 defs / 905,940 bytes: 2 defs and 142 KiB below the limits**; other branches
+that add defs to C will hit the 512-def limit on x86.
 
 ## Counts
 
 | | before (green B2) | after |
 |---|---|---|
 | probe_count.sh (507 probes of keep_round1_probes; script copied, data not) | nano 349, violations 0 | nano 349, violations 0; gained 0, lost 0 |
-| strictgaps/run.sh (159 new probes, Testing/nano/v2self/strictgaps) | nano 140, VIOLATION 46 | nano 59, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that it accepted before | | 35 (29 numeral, 6 names) |
+| strictgaps/run.sh (161 new probes, Testing/nano/v2self/strictgaps) | VIOLATION 46 | nano 59, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that it accepted before | | 36 (29 numeral, 7 names) |
 | compiler defs rewritten | | 8 (list above) |
+| qfuzz.py generator programs (seed 20261203, 150) nano rejects that it accepted before | | 6, all Lean-valid |
 
-The 35 are all boundary probes written for this task; no program of the 507-probe set, the examples or the self
+The 36 are all boundary probes written for this task; no program of the 507-probe set, the examples or the self
 sources other than the 8 defs is lost.
+
+The 6 fuzz programs show the cost of rule (b): e.g. `(let f51 := 147; (let j := i; 36))`: an unused numeral let (Nat
+in Lean, harmless) next to an off-tail let. A possible refinement, not done (spec + proofs + full regeneration):
+require "no default event" only when some let-bound numeral group has UInt64 evidence; a group that stays Nat is
+defaulted to Nat by Lean whenever the event happens.
+
+Other test data changed: Testing/denotes_real/CloseE2E.lean fragment "clash" used `def id` (Lean rejects that text
+at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv2arm) regenerated, SHA256SUMS.
 
 ## Costs
 
-- B2.bin 612,584 → 918,544 bytes (+50%), GA_arm.bin 614,908 → 809,212: the name table (2001 compare-and-branch).
-  C has 422 defs (was 381, +41: 33 table defs, `j1 j2 j3 j10 t30`, numeral helpers).
-- Nano/Expr/LeanC.lean grows to 6.7 MB; Cert has 105 Defs files (was 74).
+- B2.bin 612,584 → 808,576 bytes (+32%), GA_arm.bin 614,908 → 739,480, self_X 707,056 → 905,940: mostly the table.
+  C has 392 defs (was 381: `j1 j2 j3 j4 j9 j10 j20 t30`, `u90 u91 u92`).
+- Nano/Expr/LeanC.lean 5.6 MB; Cert has 76 Defs files (was 74).
+- Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def is a
+  58,000-byte list literal).
 - Nano/Main/SelfC and Nano/Expr/SelfSrc: the kernel `numOkP` check of C's AST no longer fits one evaluation in
-  15 GB (killed at 13.5 GB); split into 7 parts of 64 defs (`nk0..nk6`, `all_split`). Peak now 8.5 GB each.
+  15 GB (killed at 13.5 GB); split into 7 parts of 64 defs (`nk0..nk6`, `all_split`).
 - Build time: see "Checks".
 
 ## Index-dependent tests
 
-Nano/Tests/SelfInQuiet (`S` regenerated: 288 push-free defs), SelfInPath (indices shifted, new step `X27d`/`X28t`
+Nano/Tests/SelfInQuiet (`S` regenerated: 258 push-free defs), SelfInPath (indices shifted, new step `X27d`/`X28t`
 for the `t10` wrapper), no other change needed.
 
 ## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed

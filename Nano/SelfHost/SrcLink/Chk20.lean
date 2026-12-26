@@ -5,13 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex82 : lexAll (x82.length + 1) x82 = some w82 := by decide +kernel
-theorem tok82 : tokens w82 = some S82 := by decide +kernel
-theorem nl82 : x82.getLast? = some 10 := by decide +kernel
-theorem chk82 : chkDef (pDef F D82 T82) di82 d82 T83 = true := by decide +kernel
-theorem lex83 : lexAll (x83.length + 1) x83 = some w83 := by decide +kernel
-theorem tok83 : tokens w83 = some S83 := by decide +kernel
-theorem nl83 : x83.getLast? = some 10 := by decide +kernel
-theorem chk83 : chkDef (pDef F D83 T83) di83 d83 T84 = true := by decide +kernel
+theorem lex162 : lexAll (x162.length + 1) x162 = some w162 := by decide +kernel
+theorem tok162 : tokens w162 = some S162 := by decide +kernel
+theorem nl162 : x162.getLast? = some 10 := by decide +kernel
+theorem chk162 : chkDef (pDef F D162 T162) di162 d162 T163 = true := by decide +kernel
+theorem lex163 : lexAll (x163.length + 1) x163 = some w163 := by decide +kernel
+theorem tok163 : tokens w163 = some S163 := by decide +kernel
+theorem nl163 : x163.getLast? = some 10 := by decide +kernel
+theorem chk163 : chkDef (pDef F D163 T163) di163 d163 T164 = true := by decide +kernel
+theorem lex164 : lexAll (x164.length + 1) x164 = some w164 := by decide +kernel
+theorem tok164 : tokens w164 = some S164 := by decide +kernel
+theorem nl164 : x164.getLast? = some 10 := by decide +kernel
+theorem chk164 : chkDef (pDef F D164 T164) di164 d164 T165 = true := by decide +kernel
+theorem lex165 : lexAll (x165.length + 1) x165 = some w165 := by decide +kernel
+theorem tok165 : tokens w165 = some S165 := by decide +kernel
+theorem nl165 : x165.getLast? = some 10 := by decide +kernel
+theorem chk165 : chkDef (pDef F D165 T165) di165 d165 T166 = true := by decide +kernel
+theorem lex166 : lexAll (x166.length + 1) x166 = some w166 := by decide +kernel
+theorem tok166 : tokens w166 = some S166 := by decide +kernel
+theorem nl166 : x166.getLast? = some 10 := by decide +kernel
+theorem chk166 : chkDef (pDef F D166 T166) di166 d166 T167 = true := by decide +kernel
 
 end SrcGen

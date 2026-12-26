@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """gen_names.py ROOT_NAMES: from the dump of Lean's root names (dump_root.lean) write
   Nano/Lexer/NameData.lean  the names a nano def may not have (`NameSpec.rootNames`, character codes; TRUSTED data)
-  Nano/Lexer/NameTab.lean   the same names as 64-bit hashes in nano source (`C.j9 h = 1`: h is the hash of a listed name)
+  Nano/Lexer/NameTab.lean   the same names as sorted 64-bit hashes in nano source (`C.j9 h = 1`: h is the hash of a listed name)
   Nano/Lexer/NameTabP.lean  kernel-checked: every listed name's hash is in the table
-Only names a nano identifier token can spell (all bytes in [A-Za-z0-9_']) are kept; chunk k of the data is `C.j<20+k>`."""
+Only names a nano identifier token can spell (all bytes in [A-Za-z0-9_']) are kept."""
 import re, sys
 names = [l.rstrip("\n") for l in open(sys.argv[1])]
 assert names == sorted(set(names)) and len(names) > 2000, len(names)
@@ -26,14 +26,30 @@ for k, c in enumerate(chunks):
     d.append(f"def rootChunk{k} : List (List Nat) :=\n" + "".join(f"  [{', '.join(str(b) for b in n.encode())}] ::  -- {n}\n" for n in c) + "  []\n")
 d.append("/-- the names a def may not have -/\ndef rootNames : List (List Nat) :=\n  List.flatten [" + ", ".join(f"rootChunk{k}" for k in range(len(chunks))) + "]\n\nend NameSpec\n")
 open("Nano/Lexer/NameData.lean", "w").write("\n".join(d))
+# `inst` + capital (Lean's instance names, 846 of the 2001) are rejected by shape (`C.j4`, `NameSpec.bad`), not listed:
+# the compiled table costs ~150 bytes a name, and C with the x86 back end must stay below 1 MiB of code and 512 defs
+tab = [n for n in ws if not re.match(r"inst[A-Z]", n)]
+hs = sorted(H(n) for n in tab)
+KT = 4096  # values per table def (one def)
+LEAF = 16
+tch = [hs[i:i + KT] for i in range(0, len(hs), KT)]
+def tree(v):
+    """`1` iff h is one of the sorted values v: binary search down to LEAF values"""
+    if len(v) <= LEAF: return "(" + " else ".join(f"if h == {x} then 1" for x in v) + " else 0)"
+    m = len(v) // 2
+    return f"(if h < {v[m]} then\n  {tree(v[:m])} else\n  {tree(v[m:])})"
+def top(lo, hi):
+    if hi - lo == 1: return f"j{20 + lo} h"
+    m = (lo + hi) // 2
+    return f"(if h < {tch[m][0]} then {top(lo, m)} else {top(m, hi)})"
 t = [G + """/- Nano/Lexer/NameTab: the hashes (`h * 257 + c` over the characters, 64 bits) of the names of NameSpec.rootNames,
-in nano source: `j9 h = 1` if `h` is one of them (NameTabP).  One def per chunk of NameData, a chain of comparisons. -/
+in nano source, sorted: `j9 h = 1` if `h` is one of them (NameTabP).  A binary search down to 16 values.  Not listed:
+the names `inst` + capital letter (`C.j4` rejects that shape). -/
 import Nano.Main.Chain
 namespace C
 """]
-for k, c in enumerate(chunks):
-    t.append(f"def j{20 + k} (h : UInt64) : UInt64 :=\n" + "".join(f"  if h == {H(n)} then 1 else\n" for n in c) + "  0\n")
-t.append("def j9 (h : UInt64) : UInt64 :=\n" + "".join(f"  if j{20 + k} h == 1 then 1 else\n" for k in range(len(chunks))) + "  0\n\nend C\n")
+for k, c in enumerate(tch): t.append(f"def j{20 + k} (h : UInt64) : UInt64 :=\n  {tree(c)}\n")
+t.append(f"def j9 (h : UInt64) : UInt64 :=\n  {top(0, len(tch))}\n\nend C\n")
 open("Nano/Lexer/NameTab.lean", "w").write("\n".join(t))
 p = [G + """/- Nano/Lexer/NameTabP: every name of NameSpec.rootNames has its hash in the table (`j9_root`), by kernel evaluation
 per chunk of names. -/
@@ -42,11 +58,15 @@ import Nano.Lexer.NameData
 namespace NameSpec
 /-- the hash `C.j1` computes -/
 def H (w : List Nat) : UInt64 := w.foldl (fun h c => h * 257 + UInt64.ofNat c) 0
+/-- the shape `C.j4` rejects: `inst` + a capital letter -/
+def bad : List Nat → Bool
+  | 105 :: 110 :: 115 :: 116 :: c :: _ => 65 ≤ c && c ≤ 90
+  | _ => false
 """]
 for k in range(len(chunks)):
-    p.append(f"theorem hit{k} : rootChunk{k}.all (fun w => C.j9 (H w) == 1) = true := by decide +kernel")
-p.append("\ntheorem j9_root {w : List Nat} (hw : w ∈ rootNames) : C.j9 (H w) = 1 := by\n  unfold rootNames at hw\n  obtain ⟨l, hl, hw⟩ := List.mem_flatten.1 hw\n" +
+    p.append(f"theorem hit{k} : rootChunk{k}.all (fun w => bad w || C.j9 (H w) == 1) = true := by decide +kernel")
+p.append("\ntheorem j9_root {w : List Nat} (hw : w ∈ rootNames) : bad w = true ∨ C.j9 (H w) = 1 := by\n  unfold rootNames at hw\n  obtain ⟨l, hl, hw⟩ := List.mem_flatten.1 hw\n" +
          "  simp only [List.mem_cons, List.not_mem_nil, or_false] at hl\n  rcases hl with " + " | ".join("rfl" for _ in chunks) + "\n" +
-         "".join(f"  · have := List.all_eq_true.1 hit{k} w hw; simpa only [beq_iff_eq] using this\n" for k in range(len(chunks))) + "\nend NameSpec\n")
+         "".join(f"  · have := List.all_eq_true.1 hit{k} w hw; simpa only [Bool.or_eq_true, beq_iff_eq] using this\n" for k in range(len(chunks))) + "\nend NameSpec\n")
 open("Nano/Lexer/NameTabP.lean", "w").write("\n".join(p))
 print(len(names), "root names,", len(ws), "kept,", len(chunks), "chunks")

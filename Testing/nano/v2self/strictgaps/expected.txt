@@ -156,4 +156,6 @@ g14 rej rej
 g15 rej rej
 g16 rej rej
 g17 rej acc
-g18 acc acc
+g18 rej acc
+g19 rej rej
+g21 acc acc
