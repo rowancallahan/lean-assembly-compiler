@@ -6,7 +6,7 @@ import Nano.Lexer.Lex2Spec
 namespace NanoMain
 open ParSpec
 
-theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ okTag e.2.toNat = true := by decide
+theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (okTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53)) := by decide
 theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ okTag e.2.toNat = true := by decide
 
 theorem le8_spec (n : Nat) : (LexSpec.le8 n).length = 8 ∧ ∀ b ∈ LexSpec.le8 n, b.toNat < 256 := by
@@ -24,14 +24,16 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
     · cases h; exact ⟨x, by simp⟩
     · obtain ⟨a', h'⟩ := lookup_mem r a b h; exact ⟨a', List.mem_cons_of_mem _ h'⟩
 
-/-- token words with the lexer's scope markers (`LexSpec.scopeTok`) between whole tokens: what `Lexes` produces;
-`DsSpec.frame` removes the markers (`DsSpec.frame_tokWF`) -/
+/-- token words with the lexer's scope markers (`LexSpec.scopeTok`) and pipeline tokens (52 `<|` `$`, 53 `|>`) between
+whole tokens: what `Lexes` produces; `DsSpec.frame` removes the markers (`DsSpec.frame_tokWF`), `PipeSpec.pipe` the
+pipeline tokens (`DsSpec.pipe_tokWF`) -/
 inductive TokLM : List UInt64 → Prop
   | nil : TokLM []
   | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokLM r → TokLM (t :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLM r → TokLM (5 :: bs ++ r)
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
+  | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLM r → TokLM (t :: r)
 
 /-- the two cases of an `if` that returns `some` (no `simp`, unlike `split at h`; the condition is not restated) -/
 theorem if_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} (h : (if p then a else b) = some c) :
@@ -81,7 +83,9 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       rename_i s k hf
       cases h
       obtain ⟨a, b, c'⟩ := op_tags _ (List.mem_of_find?_eq_some hf)
-      exact .kw k a b c' ht
+      rcases c' with c' | c'
+      · exact .kw k a b c' ht
+      · exact .pp k c' ht
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · -- numeral: one case per form
       rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
@@ -159,6 +163,10 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     have a5 : k.toNat ≠ 5 := toNat_ne (by decide) h5
     have a14 : k.toNat ≠ 14 := toNat_ne (by decide) h14
     simp [detokA, a5, a14, hok] at h
+  | @pp r t hk _ _ =>
+    intro f acc res hf h
+    obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    rcases hk with rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
 
 theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLM ts) (h : tokens ts = some toks) : TokL ts toks := by
   obtain ⟨toks', h'⟩ := tokLM_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)
