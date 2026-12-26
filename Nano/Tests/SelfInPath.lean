@@ -84,7 +84,7 @@ theorem g14 (ms : List Fn) (G14a G14b : Fn) (h14a : ms[39]? = some G14a) (e14a :
     (h14b : ms[64]? = some G14b) (e14b : G14b [.w 16777216, .b [], .w 0, .w 0, .w 0, .w 0] = .ok [.w 1]) :
     defMean [] κC ms PC.d65 [] = .ok [.b []] := by
   simp only [defMean, PC.d65]
-  simp [PC.b65, ev, evL, NanoMain.val, prim, h14a, e14a, h14b, e14b, bind, Except.bind, pure, Except.pure]
+  simp [PC.b65, ev, evL, NanoMain.val, prim, setSlots, h14a, e14a, h14b, e14b, bind, Except.bind, pure, Except.pure]
 theorem X14 : F [] 65 PC.d65 [] = .ok [.b []] := g14 _ _ _ (cal 39 65 PC.d39 rfl) X14a (cal 64 65 PC.d64 rfl) X14b
 
 /-! the match desugaring on no tokens: `t11` (push-free) finds no `match`, so `t10` returns its input -/
@@ -363,7 +363,7 @@ theorem X49a : F [] 62 PC.d62 [] = .ok [.b [1]] := g49a _ _ (cal 61 62 PC.d61 rf
 theorem g49 (ms : List Fn) (G49a : Fn) (h49a : ms[62]? = some G49a) (e49a : G49a [] = .ok [.b [1]]) :
     defMean [] κC ms PC.d63 [] = .ok [.w 1] := by
   simp only [defMean, PC.d63]
-  simp [PC.b63, ev, evL, NanoMain.val, prim, binop, h49a, e49a, bind, Except.bind, pure, Except.pure]
+  simp [PC.b63, ev, evL, NanoMain.val, prim, binop, setSlots, h49a, e49a, bind, Except.bind, pure, Except.pure]
 theorem X49 : F [] 63 PC.d63 [] = .ok [.w 1] := g49 _ _ (cal 62 63 PC.d62 rfl) X49a
 
 theorem g233 (ms : List Fn) (G49 G14 G28 G122 G160 G232 G339 : Fn) (h49 : ms[63]? = some G49) (e49 : G49 [] = .ok [.w 1])
