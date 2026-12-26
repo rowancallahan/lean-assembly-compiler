@@ -140,6 +140,13 @@ def constT (tgt q : Nat) (v : UInt64) : List J := liT 5 v ++ pushA tgt (q + (liT
 `divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` (`guard_div`) -/
 def binG (op : Nat) : List J := if (OpTab.row op).guard then [.alu 9 6 6 6, .alu 7 6 6 6, .alu 1 5 5 6] else []
 def binT (op : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .alu op 5 5 6] ++ binG op ++ [.sd 5 31 0]
+/-- both operands popped to t0, t1 (Gen's g30) -/
+def popT (z : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 z]
+/-- BIN's op on t0, t1, the result stored at the stack top (Gen's g31) -/
+def binO (op : Nat) : List J := .alu op 5 5 6 :: (binG op ++ [.sd 5 31 0])
+theorem binT_pop (op : Nat) : binT op = popT 8 ++ binO op := rfl
+def binOL (op : Nat) : Nat := if (OpTab.row op).guard then 5 else 2
+theorem binO_len (op : Nat) : (binO op).length = binOL op := by unfold binO binG binOL; split <;> rfl
 /-- BIN's template length (5; 8 for a guarded op) -/
 def binL (op : Nat) : Nat := if (OpTab.row op).guard then 8 else 5
 theorem binT_len (op : Nat) : (binT op).length = binL op := by
