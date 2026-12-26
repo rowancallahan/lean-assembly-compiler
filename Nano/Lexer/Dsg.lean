@@ -6,8 +6,9 @@ name); `| _ =>` becomes `else`; a first arm `| (x, y) =>` becomes `let (x, y) :=
 identifiers with those spellings (Lean keywords).  Per paren depth d one cell: 0 no match, 1 a match still needing a
 catch-all arm, 2 a match with its catch-all arm.  A match ends at the `)` of its depth, at the next `def` or at the end;
 it must have its catch-all arm by then.  `|` at a depth whose cell is 1 is an arm, 2 is rejected, 0 is copied.
-A text with no `match` token (`t11`) is passed through unchanged, without allocating (same memory as before).
-`t10` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
+A text with no `match` or `with` token (`t11`) is passed through unchanged, without allocating (same memory as
+before); the output of a desugared text must have none either (`t11` again), so none reaches the parser as a name.
+`t50` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
 tokens pass unchanged, no allocation); then `t16` copies the tokens between the markers, with the open scopes' name
 positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` compares names; `b` = 1: the next word `w` is `def`, a marker
 or the end, as it must be after a `section` / `end` between definitions).  `t30` then removes the
@@ -22,14 +23,17 @@ An or-pattern of literals `| 3 | 7 | 9 =>` becomes `if (if μ == 3 then μ else 
 and added).
 Two scrutinees `match E , F with | p , q => …` (`DsSpec.pat2`, `armCode2`): while a scrutinee is read its depth's cell is
 4 (one scrutinee) or 5 (two), `(`/`)` inside it open and close cells, a `,` at cell 4 emits `; let μ' :=` (`t65`: μ' is
-`$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed; `t81`: the end of the nested test of `p , q`, `t80`: the numeral 1); `t62` is its part of the `t12` check
+`$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed; `t91`: the end of the nested test of `p , q`, `t90`: the numeral 1); `t62` is its part of the `t12` check
 (`DsSpec.add2`; `t63`: the key of a pair of literals; `t67`: a `,` follows the arm's first token).
-`t10` = `t54` after `t58` after the match desugaring `t50`.  `t58` (`DsSpec.swap`): a fuel loop whose step clause
+`t10` = `t80` after `t54` after `t58` after `t50` (frame, pipeline, conditions, match).  `t58` (`DsSpec.swap`): a fuel loop whose step clause
 `| n + 1, … => …` comes first gets its two clauses exchanged.  `a` = 1 after a `→` until the next `|` (that `|` starts
 the first clause of a loop); `t56` finds the next `|` or `def`; `t55`: no loop has its step clause first (the tokens
 pass unchanged, no allocation).  `t54`: the wildcards of a fuel clause (`DsSpec.wild`).  Between a clause's `|`
 and its `=>` (`p` = 1) the `j`-th `_` becomes the identifier of `j + 2` dollar signs (`t52` writes them), so that
-`| 0, _, _, a => a` has distinct binders; `t51`: no `_` at all (the tokens pass unchanged, no allocation). -/
+`| 0, _, _, a => a` has distinct binders; `t51`: no `_` at all (the tokens pass unchanged, no allocation).
+`t80` (`DsSpec.holes`, last) reads the `_` left: where a binder stands (`p` = 1: from `let` to `:=`, in a def's header
+after its name, from `|` to `=>`) it becomes the identifier `#` (not a Lean name; as long as `_`, so it is written in
+place), anywhere else the text is rejected. -/
 import Nano.Main.Chain
 set_option linter.unusedVariables false
 namespace C
@@ -86,9 +90,9 @@ def t65 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 36)
 
 def t66 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 0) 0) 0) 0) 0) 0) 0) 0
 
-def t80 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 1) 0) 0) 0) 0) 0) 0) 0
+def t90 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 1) 0) 0) 0) 0) 0) 0) 0
 
-def t81 (o : Buf) : Buf := bpush (t80 (bpush (bpush (t66 (bpush (bpush (t66 (bpush (t80 (bpush o 33)) 34)) 7) 34)) 7) 23)) 33
+def t91 (o : Buf) : Buf := bpush (t90 (bpush (bpush (t66 (bpush (bpush (t66 (bpush (t90 (bpush o 33)) 34)) 7) 34)) 7) 23)) 33
 
 def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
   let e := t0 t j;
@@ -101,7 +105,7 @@ def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
         else if bget t g == 19 then
           if bget t j == 5 then
             if bget t (e + 1) == 5 then
-              ((g + 1) * 4 + 3, t81 (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 32)) 23)) 33) 6) 32)) 23)))
+              ((g + 1) * 4 + 3, t91 (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 32)) 23)) 33) 6) 32)) 23)))
             else if t4 t (e + 1) g == 1 then
               ((g + 1) * 4 + 3, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
             else (0, bnew)
@@ -289,7 +293,8 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
 
 def t11 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
-  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t2 t i (t0 t i) == 1 then 0 else t11 n t (t0 t i) else 1
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t2 t i (t0 t i) == 1 then 0
+      else if t3 t i (t0 t i) == 1 then 0 else t11 n t (t0 t i) else 1
 
 def t22 (t : Buf) (j : UInt64) : UInt64 :=
   if bget t j == 9 then if bget t (j + 1) == 30 then if bget t (j + 2) == 31 then 1
@@ -312,7 +317,7 @@ def t20 (t : Buf) : Buf :=
     if t11 16777216 t 0 == 1 then t else
     if t12 16777216 t 0 0 (bpush bnew 0) bnew 0 0 == 0 then bnew else
     let o := t9 16777216 t 0 0 (bpush bnew 0) 0 bnew;
-    if bsize o < 16777216 then o else bnew
+    if bsize o < 16777216 then (if t11 16777216 o 0 == 1 then o else bnew) else bnew
   else bnew
 
 def t19 : Nat → Buf → UInt64 → UInt64
@@ -732,6 +737,18 @@ def t57 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
 
 def t58 (t : Buf) : Buf := if t55 16777216 t 0 0 == 1 then t else t57 16777216 t 0 0 bnew
 
-def t10 (t : Buf) : Buf := t54 (t58 (t50 t))
+def t80 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, t, i, p => bnew
+  | n + 1, t, i, p =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if t4 t i e == 1 then if p == 1 then t80 n (bset t (i + 2) 35) e 1 else bnew
+      else t80 n t e (if k == 1 then 2 else if k == 2 then 1 else if k == 18 then 1 else if k == 9 then 0
+        else if k == 19 then 0 else if p == 2 then 1 else p)
+    else t
+
+def t10 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
 end C

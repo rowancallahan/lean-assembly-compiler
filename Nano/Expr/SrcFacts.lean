@@ -1,6 +1,6 @@
 /- Nano/Expr/SrcFacts: the kernel-checked facts about C's own source text `SrcGen.X0` (its words `SrcGen.W0`, tokens
 `SrcGen.T0`, AST `Cert.PC.all`) that the desugar and numeral steps need: no `match`, no `let x := []`, no step clause
-first, no `_`, fewer than 2^24 words, only plain conditions, a `;` for every `let`, NumSpec-valid numerals.  One module
+first, no `_`, no `with`, fewer than 2^24 words, only plain conditions, a `;` for every `let`, NumSpec-valid numerals.  One module
 for both users (SelfSrc: machine-independent; SelfC: RISC-V), so each `decide +kernel` runs once and outside the two
 modules whose own elaboration needs ~13 GB (Testing/notes/BUILD_SPEED.md). -/
 import Nano.SelfHost.Cert.All
@@ -11,8 +11,8 @@ namespace SrcFacts
 open ParSpec
 
 set_option maxRecDepth 200000 in
-/-- C's own text has no `match` (checked by the kernel on its token list) -/
-theorem noMatch : DsSpec.matchTok ∉ SrcGen.T0 := by decide +kernel
+/-- C's own text has no `match`, `with` (checked by the kernel on its token words) -/
+theorem noMatch : DsSpec.noMatch (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 set_option maxRecDepth 200000 in
 /-- C's own text has no `let x := []` (checked by the kernel on its token words) -/
 theorem noNil : DsSpec.noNilLet (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel

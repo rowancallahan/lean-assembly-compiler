@@ -1,6 +1,6 @@
 /- Nano/Lexer/WildSound: the wildcard step `C.t54` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsW`, and
 with `t50_sound` (PipeSound.lean) and `t58_sound` (SwapSound.lean) the whole stage meets `DsSpec.ds`:
-`t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.  Testing/notes/FE_FUEL.md. -/
+`tF_sound` (stages 1-6: `DsSpec.dsF`; the last stage and `t10_sound`: HoleSound.lean).  Testing/notes/FE_FUEL.md. -/
 import Nano.Lexer.SwapSound
 import Nano.Lexer.PipeSound
 namespace DsSpec
@@ -248,15 +248,16 @@ theorem ds0_len {ts o : List UInt64} (h : ds0 ts = some o) : o.length < 2 ^ 24 :
       · cases h
       obtain ⟨o', -, h2⟩ := Option.bind_eq_some_iff.1 h
       split at h2
-      · cases h2; assumption
+      · rename_i hc; cases h2; exact hc.1
       · cases h2
   · cases h
 
 theorem t54_nil : t54 [] = [] := by simp [t54, t51, bsize]
 
-/-- **the desugar stage meets its specification** -/
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
-  unfold t10 at h ⊢
+/-- **stages 1-6 meet `dsF`** (frame, pipeline, conditions, match, then the fuel-loop clause order and wildcards); the
+output is shorter than 2^24 words.  The last stage and `t10_sound`: HoleSound.lean. -/
+theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠ []) :
+    dsF t = some (t54 (t58 (t50 t))) ∧ (t54 (t58 (t50 t))).length < 16777216 := by
   have h38 : t58 (t50 t) ≠ [] := by intro e; rw [e, t54_nil] at h; exact h rfl
   have h30 : t50 t ≠ [] := by intro e; rw [e, t58_nil] at h38; exact h38 rfl
   have hm := t50_sound t ht h30
@@ -266,8 +267,14 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t
   have l30 := ds0_len hc'
   have hs := t58_sound _ (by omega) h38
   have l38 := dsS_len hs
-  unfold ds
-  rw [hm, Option.bind_some, hs, Option.bind_some]
-  exact t54_sound _ (by omega) h
+  have hw := t54_sound _ (by omega) h
+  refine ⟨by unfold dsF; rw [hm, Option.bind_some, hs, Option.bind_some]; exact hw, ?_⟩
+  unfold dsW at hw
+  split at hw
+  · simp only [Option.some.injEq] at hw; rw [← hw]; omega
+  · obtain ⟨o, -, h2⟩ := Option.bind_eq_some_iff.1 hw
+    split at h2
+    · rename_i hc2; cases h2; simpa using hc2
+    · cases h2
 
 end DsSpec
