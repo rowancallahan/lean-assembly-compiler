@@ -111,7 +111,7 @@ theorem g28 (ms : List Fn) (G30 G45 : Fn) (h30 : ms[88]? = some G30) (e30 : G30 
     (h45 : ms[89]? = some G45) (e45 : G45 [.w 16777216, .b [], .w 0, .w 0] = .ok [.b []]) :
     defMean [] κC ms PC.d90 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d90]
-  simp [PC.b90, ev, evL, NanoMain.val, prim, h30, e30, h45, e45, bind, Except.bind, pure, Except.pure]
+  simp [PC.b90, ev, evL, NanoMain.val, h30, e30, h45, e45, bind, Except.bind, pure, Except.pure]
 theorem X28 : F [] 90 PC.d90 [.b []] = .ok [.b []] :=
   g28 _ _ _ (cal 88 90 PC.d88 rfl) X28t (cal 89 90 PC.d89 rfl) X45
 
