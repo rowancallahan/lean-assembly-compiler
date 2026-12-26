@@ -15,6 +15,7 @@ LEAN_PATH=$O:$L lean --run "$H/ReadExport.lean" "$N.ndjson" "$N.nano" "${N}Table
 if [ -f "$H/${N}Table.lean" ]; then cmp "${N}Table.lean" "$H/${N}Table.lean" && echo "table = the checked-in ${N}Table.lean"; fi
 cc -O2 "$V/run/nanorun.c" -o nanorun
 ./nanorun "$V/B2.bin" "$N.nano" "$N.bin" 1024 > nr.log 2>&1 || { cat nr.log; exit 1; }
+[ -s "$N.bin" ] || { echo "FAIL: B2 rejects the text"; exit 1; }
 echo "RISC-V code: $(wc -c < "$N.bin") bytes"
 LP=$W:$O:$L python3 -I - "$N" <<'P'
 import subprocess, sys, random, os

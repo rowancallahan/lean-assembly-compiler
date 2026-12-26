@@ -58,7 +58,7 @@ def Exp.line (s : Exp) (j : Json) : Exp := Id.run do
     if let ([t], c0 :: _) := (t, c) then
       let nm := n t "name"; let np := nat! c0 "numParams"
       let cs := c.map fun c => (n c "name", e c "type")
-      if !cs.any (fun (_, ty) => ((piArgs ty).drop np).any (·.find? (·.isConstOf nm) |>.isSome)) then
+      if nat! t "numIndices" == 0 && !cs.any (fun (_, ty) => ((piArgs ty).drop np).any (·.find? (·.isConstOf nm) |>.isSome)) then
         return { s with inds := s.inds.insert nm (np, cs) }
   return s
 
@@ -83,7 +83,9 @@ def eqRhs : Expr → Option Expr
 
 /-- a constant nano already has: its prelude, or a constant of the emitter's fragment -/
 def prelude (n : Name) : Bool := reserved n.toString && !(n.toString.contains '.') || fragNames.contains n.toString
-  || [`UInt64.instOfNat, `BEq.beq, `LT.lt, `UInt64.decLt, `Nat.decLt, `Std.PreorderPackage.toBEq].contains n
+  || n.toString == "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64"
+  || [`UInt64.instOfNat, `BEq.beq, `LT.lt, `UInt64.decLt, `Nat.decLt, `Std.PreorderPackage.toBEq,
+      `Std.LinearPreorderPackage.toPreorderPackage, `Std.LinearOrderPackage.toLinearPreorderPackage].contains n
 
 /-- unfolded at every use: matchers, polymorphic defs and defs with a function or instance argument -/
 def inl (s : Exp) (n : Name) : Bool :=
@@ -200,7 +202,7 @@ partial def tyX (s : Exp) (e : Expr) : M X := do
 
 partial def comps (s : Exp) (cs : List (Name × List Expr)) : M (List X) := do
   let fs ← (cs.flatMap (·.2)).mapM (tyX s)
-  return if cs.length = 1 then fs else U :: fs
+  return if cs.length = 1 && !fs.isEmpty then fs else U :: fs  -- a one-value type is a word (0)
 
 partial def goX (s : Exp) (e : Expr) : M X := do
   match e with
@@ -226,7 +228,7 @@ partial def goX (s : Exp) (e : Expr) : M X := do
           if let some j := cs.findIdx? (·.1 == n) then
             let ts ← comps s cs; let xs ← (as.drop np).mapM (goX s)
             if xs.length ≠ cs[j]!.2.length then throw s!"constructor {n} not applied"
-            if cs.length = 1 then return (mkTup ts xs).2
+            if cs.length = 1 then return if xs.isEmpty then lit .uw 0 else (mkTup ts xs).2
             let off := ((cs.take j).map (·.2.length)).sum
             let ds := (ts.drop 1).map dflt
             return (mkTup ts (lit .uw j :: ds.take off ++ xs ++ ds.drop (off + xs.length))).2
@@ -267,7 +269,7 @@ def main : List String → IO Unit
       if !l.isEmpty then s := s.line (← IO.ofExcept (Json.parse l))
     let (_, o, _) ← IO.ofExcept ((need s `m).run (#[], []))
     let o := o.toList
-    let some t := decProg o | throw (IO.userError "decProg: outside the slice")
+    let some t := decProg o | throw (IO.userError s!"decProg: outside the slice: {(o.filter fun (n, a, b) => (decDef "z" n a b).isNone).map fun (n, a, b) => (n, a.ser, b.ser)}")
     IO.FS.writeFile txt t
     let o' ← match emitXs t.toUTF8.toList with
       | .ok o' => pure o' | .error e => throw (IO.userError s!"emitXs rejects its own text: {e}\n{t}")
