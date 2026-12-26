@@ -35,9 +35,9 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | conditions (`t41`, compare) | t23–t28, t41–t44, t70–t72 | 60–66 |
 | pipeline (`t30`, fepipe) | t30–t40 | 52, 53 |
 | fuel loops (`t50`–`t58`, fefuel; `t50` is the frame–pipe–conditions–match chain) | t50–t58 | – |
-| match forms (fematch) | t60–t67 | – |
+| match forms (fematch) | t60–t67, t90, t91 | – |
 | holes (`t80`, lexkw; last stage) | t80–t89 | – |
-| next free | t90– | 54–59, 67–89 (90–99: lexer-internal kinds) |
+| next free | t92– | 54–59, 67–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 

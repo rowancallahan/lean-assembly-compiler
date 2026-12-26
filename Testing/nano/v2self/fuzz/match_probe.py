@@ -102,6 +102,13 @@ P = [
  ("two narrow: or-pattern in an arm", G("match a , b with\n  | 0 , 0 | 1 , 1 => c\n  | _ , _ => 6"), False),
  ("two narrow: three scrutinees", G("match a , b , c with\n  | 0 , 0 , 0 => 1\n  | _ , _ , _ => 6"), False),
  ("two narrow: tuple scrutinee", G("match ( a , b ) with\n  | ( 0 , _ ) => c\n  | _ => a"), False),
+ # the scrutinees are typed apart: a literal-only one is a Nat, so its arithmetic is rejected (lit_probe.py has more)
+ ("two: second scrutinee a literal", G("match b , 7 with\n  | 0 , 7 => c\n  | _ , _ => a"), True),
+ ("two: both scrutinees literals", G("match 7 , 3 with\n  | 7 , 3 => c\n  | _ , _ => a"), True),
+ ("two narrow: 5 - 7 is the Nat 0", G("match 5 - 7 , b with\n  | 0 , 0 => 111\n  | _ , _ => 222"), False),
+ ("two narrow: 2^64 is not 0", G("match 18446744073709551615 + 1 , b with\n  | 0 , 0 => 111\n  | _ , _ => 222"), False),
+ ("two narrow: 2 - 3 + 1 is 1", G("match 2 - 3 + 1 , b with\n  | 1 , 0 => 111\n  | _ , _ => 222"), False),
+ ("two narrow: second scrutinee 5 - 7", G("match b , 5 - 7 with\n  | 0 , 0 => 111\n  | _ , _ => 222"), False),
  # a variable arm named like a keyword of the match syntax (accepted before FE_MATCH; Lean rejects)
  ("reject: variable arm named `with`", G("match a with\n  | with => b"), False),
  ("reject: variable arm named `match`", G("match a with\n  | 0 => 1\n  | match => b"), False),

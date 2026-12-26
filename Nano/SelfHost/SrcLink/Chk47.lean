@@ -5,14 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex320 : lexAll (x320.length + 1) x320 = some w320 := by decide +kernel
-theorem tok320 : tokens w320 = some S320 := by decide +kernel
-theorem nl320 : x320.getLast? = some 10 := by decide +kernel
-theorem chk320 : chkDef (pDef F D320 T320) di320 d320 T321 = true := by decide +kernel
-theorem lex321 : lexAll (x321.length + 1) x321 = some w321 := by decide +kernel
-theorem tok321 : tokens w321 = some S321 := by decide +kernel
-theorem nl321 : x321.getLast? = some 10 := by decide +kernel
-theorem chk321 : chkDef (pDef F D321 T321) di321 d321 T322 = true := by decide +kernel
 theorem lex322 : lexAll (x322.length + 1) x322 = some w322 := by decide +kernel
 theorem tok322 : tokens w322 = some S322 := by decide +kernel
 theorem nl322 : x322.getLast? = some 10 := by decide +kernel
@@ -49,5 +41,13 @@ theorem lex330 : lexAll (x330.length + 1) x330 = some w330 := by decide +kernel
 theorem tok330 : tokens w330 = some S330 := by decide +kernel
 theorem nl330 : x330.getLast? = some 10 := by decide +kernel
 theorem chk330 : chkDef (pDef F D330 T330) di330 d330 T331 = true := by decide +kernel
+theorem lex331 : lexAll (x331.length + 1) x331 = some w331 := by decide +kernel
+theorem tok331 : tokens w331 = some S331 := by decide +kernel
+theorem nl331 : x331.getLast? = some 10 := by decide +kernel
+theorem chk331 : chkDef (pDef F D331 T331) di331 d331 T332 = true := by decide +kernel
+theorem lex332 : lexAll (x332.length + 1) x332 = some w332 := by decide +kernel
+theorem tok332 : tokens w332 = some S332 := by decide +kernel
+theorem nl332 : x332.getLast? = some 10 := by decide +kernel
+theorem chk332 : chkDef (pDef F D332 T332) di332 d332 T333 = true := by decide +kernel
 
 end SrcGen
