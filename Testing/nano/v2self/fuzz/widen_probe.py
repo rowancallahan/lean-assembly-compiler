@@ -118,6 +118,26 @@ P = [
  ("arrow reject: <- in a term", M("put [ ] ( rd x 0 <- 1 )")),
  ("arrow reject: >- ", FU.replace("ARR", ">-")),
  ("arrow reject: => for → in a type", FU.replace("ARR", "=>")),
+ # `have x := v ; b` (Lean's term-mode `have`: the value of `let x := v ; b`): the same token as `let`
+ ("have: one binding", M("have a := rd x 0 + 1 ; put [ ] a")),
+ ("have: chain, shadowing", M("have a := rd x 0 ; have a := a * a ; have b := a + rd x 1 ; put ( put [ ] a ) b")),
+ ("have: mixed with let", M("let a := rd x 0 ; have b := a + 1 ; let c := b * 2 ; put [ ] c")),
+ ("have: pair pattern", "def f ( a b : UInt64 ) : UInt64 × UInt64 := have c := a + b ; have ( d , e ) := ( c , a ) ; if d < e then ( d , e ) else ( e , d )\n\n"
+   + M("have ( u , w ) := f ( rd x 0 ) ( rd x 1 ) ; put ( put [ ] u ) w")),
+ ("have: in parentheses and if branches", M("put [ ] ( if rd x 0 == 7 then have a := rd x 1 ; a + 1 else ( have b := 2 ; b ) )")),
+ ("have: in a fuel arm, non-tail self call", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => have q := f n a ; q + 1\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")),
+ ("have: list and buffer values", M("have o := put [ ] ( rd x 0 ) ; have b := bpush bnew ( rd x 1 ) ; put o ( bget b 0 )")),
+ ("have: match in the value", M("have c := match rd x 0 with\n    | 7 => 65\n    | _ => 66 ;\n  put [ ] c")),
+ ("have: body on the next line", M("\n  have a := rd x 0 ;\n  have b := a + 1 ;\n  put [ ] b")),
+ ("have: a name haven stays a name", "def haven : UInt64 := 5\n\n" + M("put [ ] ( haven + rd x 0 )")),
+ ("have reject: have as a variable name", M("let have := rd x 0 ; put [ ] have")),
+ ("have reject: have as a def name", "def have : UInt64 := 5\n\n" + M("put [ ] ( have + rd x 0 )")),
+ ("have reject: no body", M("have a := rd x 0 ;")),
+ ("have reject: = for :=", M("have a = rd x 0 ; put [ ] a")),
+ ("have reject: Have", M("Have a := rd x 0 ; put [ ] a")),
+ ("have reject: unbound body name", M("have a := rd x 0 ; put [ ] b")),
+ ("have reject: offside value argument", "def h ( a : UInt64 ) : UInt64 := a\n\n" + M("\n  have y := h\n  ( rd x 0 ) ;\n  put [ ] y")),
+ ("have: a Nat value (narrow: fuel is not data, as for let)", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("have k := len' x ; put [ ] ( f k 0 )")),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]

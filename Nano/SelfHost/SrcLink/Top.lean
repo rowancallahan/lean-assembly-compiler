@@ -2335,22 +2335,22 @@ theorem len9 : T9.length = 53407 := by
   show (S9 ++ T10).length = 53407; rw [List.length_append, len10]; rfl
 theorem len8 : T8.length = 53849 := by
   show (S8 ++ T9).length = 53849; rw [List.length_append, len9]; rfl
-theorem len7 : T7.length = 55343 := by
-  show (S7 ++ T8).length = 55343; rw [List.length_append, len8]; rfl
-theorem len6 : T6.length = 55411 := by
-  show (S6 ++ T7).length = 55411; rw [List.length_append, len7]; rfl
-theorem len5 : T5.length = 55467 := by
-  show (S5 ++ T6).length = 55467; rw [List.length_append, len6]; rfl
-theorem len4 : T4.length = 55534 := by
-  show (S4 ++ T5).length = 55534; rw [List.length_append, len5]; rfl
-theorem len3 : T3.length = 55556 := by
-  show (S3 ++ T4).length = 55556; rw [List.length_append, len4]; rfl
-theorem len2 : T2.length = 55562 := by
-  show (S2 ++ T3).length = 55562; rw [List.length_append, len3]; rfl
-theorem len1 : T1.length = 55568 := by
-  show (S1 ++ T2).length = 55568; rw [List.length_append, len2]; rfl
-theorem len0 : T0.length = 55574 := by
-  show (S0 ++ T1).length = 55574; rw [List.length_append, len1]; rfl
+theorem len7 : T7.length = 55401 := by
+  show (S7 ++ T8).length = 55401; rw [List.length_append, len8]; rfl
+theorem len6 : T6.length = 55469 := by
+  show (S6 ++ T7).length = 55469; rw [List.length_append, len7]; rfl
+theorem len5 : T5.length = 55525 := by
+  show (S5 ++ T6).length = 55525; rw [List.length_append, len6]; rfl
+theorem len4 : T4.length = 55592 := by
+  show (S4 ++ T5).length = 55592; rw [List.length_append, len5]; rfl
+theorem len3 : T3.length = 55614 := by
+  show (S3 ++ T4).length = 55614; rw [List.length_append, len4]; rfl
+theorem len2 : T2.length = 55620 := by
+  show (S2 ++ T3).length = 55620; rw [List.length_append, len3]; rfl
+theorem len1 : T1.length = 55626 := by
+  show (S1 ++ T2).length = 55626; rw [List.length_append, len2]; rfl
+theorem len0 : T0.length = 55632 := by
+  show (S0 ++ T1).length = 55632; rw [List.length_append, len1]; rfl
 theorem hF : 8 * T0.length + 8 = F := by rw [len0]; rfl
 theorem hK : 382 ≤ T0.length + 1 := by rw [len0]; decide
 theorem hM : (D381.getLast?.map isMain) = some true := by decide +kernel

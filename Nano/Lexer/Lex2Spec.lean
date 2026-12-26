@@ -31,7 +31,8 @@ def opTable : List (List UInt8 × UInt64) :=
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25)]
 
-/-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag). -/
+/-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
+last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`). -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -51,7 +52,8 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([98, 115, 105, 122, 101], 44),
    ([98, 103, 101, 116], 45),
    ([98, 115, 101, 116], 46),
-   ([98, 112, 117, 115, 104], 47)]
+   ([98, 112, 117, 115, 104], 47),
+   ([104, 97, 118, 101], 2)]
 
 /-- the scope words `namespace`, `section`, `end`, and `open` (rejected: it can change name resolution) -/
 def NS : List UInt8 := [110, 97, 109, 101, 115, 112, 97, 99, 101]
