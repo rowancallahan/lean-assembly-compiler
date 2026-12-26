@@ -157,7 +157,7 @@ theorem t33_eq (k : UInt64) : (q33 k).toNat = cmpNeg k := by
   unfold q33 cmpNeg
   simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, UInt64.reduceToNat]
   repeat' split
-  all_goals simp_all [u_eq k, UInt64.reduceToNat]
+  all_goals simp_all [UInt64.reduceToNat]
   all_goals omega
 
 theorem t34_eq (k : UInt64) : (q34 k).toNat = cmpSw k := by
@@ -426,7 +426,7 @@ theorem t28_sound : ∀ (n : Nat) (s : Buf) (d : UInt64) (o : Buf) (cs : List Na
   | 0, _, _, _, _, _, _, h => by omega
   | n + 1, s, d, o, cs, hr, h0, hn => by
     rw [rep_cons hr]
-    simp only [t28, m28_0, m28_1, ite_true, ite_false, Bool.false_eq_true]
+    simp only [t28, m28_0, ite_true]
     sel
     by_cases c10 : bget s d = 10
     · have hd := ne_bot h0 (by rw [c10]; decide)
@@ -456,7 +456,7 @@ theorem t29_sound : ∀ (n : Nat) (s : Buf) (d : UInt64) (o : Buf) (cs : List Na
   | 0, _, _, _, _, _, _, h => by omega
   | n + 1, s, d, o, cs, hr, h0, hn => by
     rw [rep_cons hr]
-    simp only [t28, m28_0, m28_1, ite_true, ite_false, Bool.false_eq_true]
+    simp only [t28, m28_1, ite_false, Bool.false_eq_true]
     by_cases c12 : bget s d = 12
     · have hd := ne_bot h0 (by rw [c12]; decide)
       have IH := t29_sound n s (d - 1) (bpush o 7) cs.tail (rep_dec hr hd) h0 (by rw [sub1 hd]; have := ne0 hd; omega)
@@ -591,7 +591,7 @@ theorem t26_eq {A : List UInt64} {k : UInt64} (hh : A.head? = some k) : (q26 k =
     all_goals rw [Bool.eq_iff_iff]
 
     all_goals simp only [beq_iff_eq, u_eq k', Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, UInt64.reduceToNat,
-      u_eq (1 : UInt64), u_eq (0 : UInt64), true_iff, false_iff]
+      u_eq (0 : UInt64), true_iff]
 
     all_goals omega
 
@@ -625,7 +625,7 @@ theorem t40_iff {A : List UInt64} {k : UInt64} (hh : A.head? = some k) (hs : k �
   unfold q40
   by_cases c : k = 7 <;> by_cases d : k = 33 <;> simp_all
 
-theorem cell_eq (c k : UInt64) (h4 : 4 ≤ c.toNat) (h5 : c.toNat ≤ 5) :
+theorem cell_eq (c k : UInt64) (h4 : 4 ≤ c.toNat) (_h5 : c.toNat ≤ 5) :
     (6 + 2 * ((c - 4 + q33 k) % 2) + q34 k).toNat = 6 + 2 * ((c.toNat - 4 + cmpNeg k) % 2) + cmpSw k := by
   rw [← t33_eq, ← t34_eq]
   have a : (q33 k).toNat ≤ 1 := by unfold q33; split <;> (try split) <;> simp
@@ -743,7 +743,7 @@ theorem t71_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
         rw [ec, nw']
         simp only [Bool.false_eq_true, ite_false]
         obtain ⟨out, g1, g2⟩ := IH E d s _ _ e2 hr h0 (by omega) (hfE _) hne'
-        rw [g2, cp]; exact fin2 g1 (by simp [bpush_eq])
+        rw [g2, cp]; exact fin2 g1 (by simp [])
       have dn : d ≠ 0 := ne_bot h0 c0
       have c0' : (bget s d).toNat ≠ 0 := ne0 c0
       simp only [bF c0, Bool.false_eq_true, ite_false, c0'] at hne ⊢
@@ -904,7 +904,7 @@ theorem t71_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
                 refine fin2 g1 ?_
                 by_cases c7 : bget s d = 7
                 · have : (bget s d).toNat = 7 := by rw [c7]; rfl
-                  simp [bpush_eq, t35_eq, c7, this]
+                  simp [bpush_eq, t35_eq, c7]
                 · have : (bget s d).toNat ≠ 7 := fun e => c7 (UInt64.toNat_inj.1 e)
                   simp [bpush_eq, c7, this]
               · simp only [lt8, ite_false] at hne; simp [bnew] at hne
@@ -1145,7 +1145,7 @@ theorem t27_complete : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 167772
     · simp only [t27, ite_eq_right hlt]
 
 theorem t20_nil : t20 [] = [] := by
-  simp [t20, t21, t11, bsize, bnew]
+  simp [t20, t21, t11, bsize]
 
 /-- **the condition stage is sound**: if the match stage accepts `C.t41`'s output, `C.t41` meets `DsSpec.cmpDs` -/
 theorem t41_sound (u : Buf) (hu : u.length < 16777216) (h : t20 (t41 u) ≠ []) :
