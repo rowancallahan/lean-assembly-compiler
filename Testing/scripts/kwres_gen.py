@@ -6,7 +6,7 @@
 WORDS: every word of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable` after `import Lean`, the words of
 [A-Za-z_][A-Za-z0-9_']*) that plain `lean` (no import, as nano's programs) rejects as a `let` name, as a parameter
 name and as a def name (Testing/notes/LEX_KEYWORDS.md), minus the words nano's lexer already treats (`def let if then
-else end namespace section open private`, and `have`: the same token as `let`, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes)."""
+else end namespace section open private`, `have`: the same token as `let`, and `fun`: its own token, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes)."""
 import os, sys
 
 WORDS = """Prop Sort StateRefT Type abbrev add_decl_doc assert_not_exists assert_not_imported at attribute axiom bif
@@ -15,7 +15,7 @@ builtin_grind_propagator builtin_initialize builtin_simproc builtin_simproc_decl
 cbv_simproc cbv_simproc_decl class coinductive coinductive_fixpoint continue dbg_trace declare_bitwise_int_theorems
 declare_bitwise_uint_theorems declare_int_theorems declare_simp_like_tactic declare_syntax_cat declare_uint_theorems
 decreasing_by deprecated_module deprecated_syntax deriving do docs_to_verso dsimproc dsimproc_decl elab elab_rules
-eval_prec eval_prio example exists export extends finally for forall from fun generalizing grind_annotated
+eval_prec eval_prio example exists export extends finally for forall from generalizing grind_annotated
 grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive inductive_fixpoint
 inferInstanceAs infix infixl infixr init_grind_norm init_quot initialize instance leading_parser letI let_delayed
 let_expr let_fun let_tmp local logNamedError logNamedErrorAt logNamedWarning logNamedWarningAt macro macro_rules
