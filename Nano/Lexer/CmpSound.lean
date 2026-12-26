@@ -937,4 +937,112 @@ theorem t32_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s o : Buf) (cs : Lis
         · exact absurd h0 b0
       · simp [d0, bnew] at hne
 
+/-! ### the rewrite's output is short: at most 100 words per step, and 11 per cell left on the stack -/
+
+theorem popD_len : ∀ cs : List Nat, (popD cs).1.length + 11 * (popD cs).2.length ≤ 11 * cs.length
+  | [] => by simp [popD]
+  | c :: r => by
+    have := popD_len r
+    unfold popD
+    split
+    · simp [ZERO]; omega
+    split
+    · simp; omega
+    · simp
+
+theorem popO_len : ∀ cs : List Nat, (popO cs).1.length + 11 * (popO cs).2.length ≤ 11 * cs.length
+  | [] => by simp [popO]
+  | c :: r => by
+    have := popO_len r
+    unfold popO
+    split
+    · simp; omega
+    · simp
+
+theorem lvlEnd_len {a w : List UInt64} {cs cs' : List Nat} (h : lvlEnd a cs = some (w, cs')) :
+    w.length ≤ 21 ∧ cs'.length + 1 = cs.length := by
+  unfold lvlEnd at h
+  split at h
+  · split at h
+    · cases h; simp [EQ1]
+    split at h
+    · cases h; constructor
+      · split <;> simp [EQ1, ZERO]
+      · simp
+    · cases h
+  · cases h
+
+theorem chainEnd_len {a w : List UInt64} {cs cs' : List Nat} (h : chainEnd a cs = some (w, cs')) :
+    w.length + 11 * cs'.length ≤ 60 + 11 * cs.length := by
+  have p1 := popD_len cs
+  unfold chainEnd at h
+  split at h
+  · split at h
+    · cases h; simp [ONE, EQ1]; omega
+    · obtain ⟨⟨w', c'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
+      cases h2
+      have p2 := popO_len (popD cs).2
+      have := lvlEnd_len h1
+      simp [ONE, EQ1, ZERO]; omega
+  · split at h
+    · cases h
+    · obtain ⟨⟨w', c'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
+      cases h2
+      have := lvlEnd_len h1
+      simp [ONE]; omega
+
+theorem map_some {g : List UInt64 → List UInt64} {X : Option (List UInt64)} {out : List UInt64}
+    (h : X.map g = some out) : ∃ o', X = some o' ∧ out = g o' := by
+  obtain ⟨o', h1, h2⟩ := Option.map_eq_some_iff.1 h; exact ⟨o', h1, h2.symm⟩
+
+set_option hygiene false in
+/-- one branch of `cgo_len`: split the branch's tests, then each leaf is a recursive call -/
+macro "cgo_leaf" : tactic => `(tactic| (
+    repeat' (first | (split at h) | (cases h; done))
+    all_goals first
+      | (cases h; done)
+      | (obtain ⟨o', h1, rfl⟩ := map_some h; have := IH _ _ _ h1
+         (try split) <;> (try split) <;> simp only [List.length_append, List.length_cons, List.length_nil, XM, ZERO,
+           List.length_tail] at this ⊢ <;> omega)
+      | (have := IH _ _ _ h; simp only [List.length_append, List.length_cons, List.length_nil] at this ⊢; omega)
+      | (obtain ⟨⟨w, cs'⟩, hc, h⟩ := Option.bind_eq_some_iff.1 h
+         try simp only at h
+         obtain ⟨o', h1, rfl⟩ := map_some h
+         have := IH _ _ _ h1; have := chainEnd_len hc
+         simp only [List.length_append, List.length_cons, List.length_nil] at this ⊢; omega)))
+
+theorem cgo_len : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List UInt64), cgo f ts cs = some out →
+    out.length ≤ 100 * f + 11 * cs.length + ts.length
+  | 0, _, _, _, h => by simp [cgo] at h
+  | f + 1, [], cs, out, h => by
+    simp only [cgo] at h; split at h
+    · cases h; simp
+    · cases h
+  | f + 1, x :: xs, [], out, h => by simp [cgo] at h
+  | f + 1, x :: xs, c :: rest, out, h => by
+    simp only [cgo] at h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    have ea := splitTok_app hs
+    have la : xs.length + 1 = a.length + r.length := by have := congrArg List.length ea; simpa using this
+    have IH := fun ts' cs' out' (h' : cgo f ts' cs' = some out') => cgo_len f ts' cs' out' h'
+    simp only at h
+    by_cases c0 : c = 0
+    · rw [ite_eq_left c0] at h; cgo_leaf
+    rw [ite_eq_right c0] at h
+    by_cases c12 : c = 1 ∨ c = 2
+    · rw [ite_eq_left c12] at h; cgo_leaf
+    rw [ite_eq_right c12] at h
+    by_cases c3 : c = 3
+    · rw [ite_eq_left c3] at h; cgo_leaf
+    rw [ite_eq_right c3] at h
+    by_cases c45 : c = 4 ∨ c = 5
+    · rw [ite_eq_left c45] at h; cgo_leaf
+    rw [ite_eq_right c45] at h
+    by_cases c69 : 6 ≤ c ∧ c ≤ 9
+    · rw [ite_eq_left c69] at h; cgo_leaf
+    rw [ite_eq_right c69] at h
+    by_cases c1011 : c = 10 ∨ c = 11
+    · rw [ite_eq_left c1011] at h; cgo_leaf
+    rw [ite_eq_right c1011] at h; cases h
+
 end DsSpec
