@@ -54,4 +54,24 @@ that is the whole body of a clause followed by another clause (nano ends a match
 
 ## Checks
 
-See the commit message / the report to the parent session for the gate results of the final sha.
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh` on 5fc4d7a1 (code state of the final sha; later commits only touch this note): no FAIL.
+
+| step | result |
+|---|---|
+| generated, spec, joint, leanchecker (Joint, JointLean), nocap | PASS |
+| bridge, close_e2e, prelude | PASS |
+| x86 (X86K, nano_theorem_x86, image check, native fixpoints) | PASS |
+| rv (nano_theorem_rv: pinned 77 axioms, leanchecker) | PASS |
+| root (review_axioms: 8 theorems, axioms as pinned; SelfInQuiet/SelfInPath/AuditSpace/SelfInWitness build) | PASS |
+| selfhost (B3 = B2, ARM fixpoints, cross matrix) | PASS |
+| fuzz_lean (widen_probe 99 probes on rv arm x86, 0 FAIL, 7 narrow), fuzz_qemu, fuzz_j, mathlib, leanc | PASS |
+| prelude_reexport | SKIP (no `leanexport` on this box) |
+| arm (JointCloseDM) | SKIP (not run here; S5). Touched files in the ARM closure: Nano/Lexer/{Dsg,DsSpec,DsSound,DsTok,SwapSound,WildSound}, Nano/Main/SelfC, Nano/Expr/{SelfSrc,CData,LeanC}, Nano/SelfHost/{Cert,SrcLink}/*, native_arm/GA_arm.bin |
+| nk_lean | SKIP (not in this tree) |
+
+Headline theorem texts and axiom lists unchanged. No edit under Spec/.
+
+Build time, `cd Main && lake build Joint JointLean`, cold, same box, one run each: this branch 425 s (964 jobs), base 52b8f82f 385 s
+(962 jobs): +40 s, +10%. Per-module differences are spread over modules this branch does not touch (e.g. Lex2Sound 47 s vs 40 s), so a good
+part is run-to-run noise; the real additions are the two new proof files, 9 more defs in Cert/SrcLink and two `decide +kernel` scans of the
+compiler's own token list.
