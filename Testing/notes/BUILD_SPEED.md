@@ -78,14 +78,14 @@ From the import graph (modules downstream of the file; left: all 869/870 source 
 | `Nano.Lexer.Lay` | 362 | 147 | 209 | 18 |
 | `Nano.Lexer.Dsg` | 361 | 146 | 211 | 20 |
 | `Nano.Lexer.DsSpec` | 258 | 249 | 194 | 194 |
-| `Nano.Lexer.MainTokWF` | 358 | 54 | 210 | 10 |
+| `Nano.Lexer.MainTokWF` | 358 | 55 | 210 | 11 |
 | `Nano.Lexer.ParTokWF` | 362 | 70 | 214 | 23 |
 | `Nano.Parser.ParSpec` | 692 | 685 | 342 | 343 |
 | `Nano.Parser.Par1` | 408 | 193 | 258 | 67 |
 | `Nano.Parser.ParInv` | 404 | 112 | 256 | 65 |
 | `Nano.Parser.NumC` | 367 | 152 | 217 | 26 |
-| `Nano.Parser.ParInduct` | 358 | 93 | 210 | 40 |
-| `Nano.Parser.ParSerLen` | 357 | 53 | 209 | 9 |
+| `Nano.Parser.ParInduct` | 358 | 94 | 210 | 41 |
+| `Nano.Parser.ParSerLen` | 357 | 54 | 209 | 10 |
 | `Nano.Codegen.Gen` | 476 | 282 | 237 | 52 |
 | `Nano.Ownership.Own` | 372 | 176 | 223 | 50 |
 | `Nano.Main.Sem` | 356 | 53 | 208 | 9 |
@@ -94,10 +94,10 @@ Mean number of downstream modules per file:
 
 | closure | `Nano/Lexer/*` | `Nano/Parser/*` | `Nano/*` |
 |---|---|---|---|
-| all source modules | 231.3 → 126.2 | 99.5 → 78.1 | 70.3 → 58.8 |
-| Joint + JointLean | 183.2 → 77.5 | 39.6 → 30.5 | 59.4 → 43.4 |
-| JointCloseRV (root headline) | 195.0 → 83.9 | 46.1 → 34.8 | 57.6 → 43.7 |
-| JointCloseX86 | 212.6 → 96.7 | 62.9 → 44.2 | 76.4 → 57.9 |
+| all source modules | 231.3 → 126.3 | 99.5 → 78.1 | 70.3 → 58.8 |
+| Joint + JointLean | 183.2 → 77.6 | 39.6 → 30.6 | 59.4 → 43.5 |
+| JointCloseRV (root headline) | 195.0 → 84.0 | 46.1 → 34.8 | 57.6 → 43.7 |
+| JointCloseX86 | 212.6 → 96.8 | 62.9 → 44.3 | 76.4 → 57.9 |
 
 What is left is real: the spec files (`Lex2Spec`, `ParSpec`, `DsSpec`, `LaySpec`) are used by nearly everything, and
 the C stages (`Lex2`, `Par1`, `Gen`, ...) are used by `mC` and by the self-host certificate.
