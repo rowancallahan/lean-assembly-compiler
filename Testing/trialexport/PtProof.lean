@@ -44,23 +44,23 @@ theorem ev_m (s : List UInt8) : Ev P [.l s] mainX (.l (_root_.m s)) :=
           (.cons (ev_Pt_y (p := ⟨_, _⟩) (arg rfl)) .nil)) rfl)))
 
 /-- the check the kernel runs -/
-def reads (src : List UInt8) (o : List (String × X × X)) : Bool :=
-  match emitXs src with | .ok o' => o' == o | .error _ => false
+def reads (t : List UInt8) (o : List (String × X × X)) : Bool :=
+  match emitXs t with | .ok o' => o' == o | .error _ => false
 
-theorem reads_ok {src : List UInt8} {o : List (String × X × X)} (h : reads src o = true) : emitXs src = .ok o := by
+theorem reads_ok {t : List UInt8} {o : List (String × X × X)} (h : reads t o = true) : emitXs t = .ok o := by
   unfold reads at h
   split at h
   · rename_i he; rw [he, eq_of_beq h]
   · cases h
 
 /-- **nano's front end reads the text as the table** (the kernel runs `emitXs`) -/
-theorem emits : emitXs text.toUTF8.toList = .ok table := reads_ok (by decide +kernel)
+theorem emits : emitXs src = .ok table := reads_ok (by decide +kernel)
 
 /-- **the companion theorem for this program**: every compiler with the owner's `CompileCorrect` that accepts the text gives
 code that finishes with the value of LEAN'S OWN `m` -/
 theorem pt_correct {machine : Machine} {compile : SrcC → Option CompiledA} (H : CompileCorrect machine compile)
     (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call)
-    (h : (compile (SrcC.mk text.toUTF8.toList) = some compiled) ∧ (NoCap text.toUTF8.toList input) ∧
+    (h : (compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
       (StartCorrect machine startState call compiled.code input) ∧ (memoryNeeded compiled input ≤ call.workLength) ∧
       ((_root_.m input).length ≤ call.outputLength)) :
     ∃ finishState, Finishes machine startState call (_root_.m input) finishState :=
