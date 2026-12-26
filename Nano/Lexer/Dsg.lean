@@ -784,7 +784,7 @@ def t126 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → B
       else if m == 4 then bnew
       else if k == 6 then t126 n t j 3 p 0 o
       else if m == 2 then
-        if (if k == 19 then 1 else if k == 71 then 1 else 0) == 1 then
+        if (if k == 71 then 19 else k) == 19 then
           if 71 < bget t j then t126 n t (j + 1) 1 p 0 o
           else if t114 16777216 t p == 0 then t126 n t j 0 0 0 (t119 t p o) else bnew
         else bnew

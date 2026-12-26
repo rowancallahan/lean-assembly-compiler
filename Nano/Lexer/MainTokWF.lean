@@ -8,9 +8,9 @@ namespace NanoMain
 open ParSpec
 
 theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧
-    (okTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66)) := by
+    (okTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by
   decide
-theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ okTag e.2.toNat = true := by decide
+theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (okTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by decide
 
 theorem le8_spec (n : Nat) : (LexSpec.le8 n).length = 8 ∧ ∀ b ∈ LexSpec.le8 n, b.toNat < 256 := by
   refine ⟨by simp [LexSpec.le8], fun b hb => ?_⟩
@@ -28,8 +28,8 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
     · obtain ⟨a', h'⟩ := lookup_mem r a b h; exact ⟨a', List.mem_cons_of_mem _ h'⟩
 
 /-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`) and the
-condition tokens (60-66) between whole tokens: what `Lexes` produces; `DsSpec.frame` removes the markers
-(`DsSpec.frame_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
+condition tokens (60-66) and the `fun` tokens (71-73) between whole tokens: what `Lexes` produces; `DsSpec.frame` removes the markers
+(`DsSpec.frame_tokWF`), `FunSpec.fnDs` the `fun` tokens (`FunSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLM : List UInt64 → Prop
   | nil : TokLM []
@@ -39,6 +39,7 @@ inductive TokLM : List UInt64 → Prop
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLM r → TokLM (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLM r → TokLM (t :: r)
+  | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLM r → TokLM (t :: r)
 
 /-- the two cases of an `if` that returns `some` (no `simp`, unlike `split at h`; the condition is not restated) -/
 theorem if_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} (h : (if p then a else b) = some c) :
@@ -91,10 +92,11 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       rename_i s k hf
       cases h
       obtain ⟨a, b, c'⟩ := op_tags _ (List.mem_of_find?_eq_some hf)
-      rcases c' with c' | c' | ⟨l, u⟩
+      rcases c' with c' | c' | ⟨l, u⟩ | ⟨l, u⟩
       · exact .kw k a b c' ht
       · exact .pp k c' ht
       · exact .cm k l u ht
+      · exact .fn k l u ht
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · -- numeral: one case per form
       rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
@@ -120,7 +122,9 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       · rename_i k hk
         obtain ⟨a', hm⟩ := lookup_mem _ _ _ hk
         obtain ⟨a, b, c'⟩ := kw_tags _ hm
-        exact .kw k a b c' ht
+        rcases c' with c' | ⟨l, u⟩
+        · exact .kw k a b c' ht
+        · exact .fn k l u ht
       · have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
         have := TokLM.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ht
         simpa [List.flatMap_map, List.append_assoc] using this
@@ -131,8 +135,8 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   | nil => exact .nil
   | cons hs _ ih => exact step_tok hs ih
 
-/-- the condition tokens are not parser tokens -/
-theorem cm_ok (t : UInt64) (l : 60 ≤ t) (_u : t ≤ 66) : okTag t.toNat = false := by
+/-- the condition tokens and the `fun` tokens are not parser tokens -/
+theorem cm_ok (t : UInt64) (l : 60 ≤ t) : okTag t.toNat = false := by
   cases e : okTag t.toNat
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
@@ -202,7 +206,14 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cm_ok t l u] at h
+    simp [detokA, a5, a14, cm_ok t l] at h
+  | @fn r t l u _ _ =>
+    intro f acc res hf h
+    obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    have l : 60 ≤ t := UInt64.le_trans (by decide) l
+    have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
+    have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
+    simp [detokA, a5, a14, cm_ok t l] at h
 
 theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLM ts) (h : tokens ts = some toks) : TokL ts toks := by
   obtain ⟨toks', h'⟩ := tokLM_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)

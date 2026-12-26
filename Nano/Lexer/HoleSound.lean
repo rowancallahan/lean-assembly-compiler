@@ -1,5 +1,5 @@
 /- Nano/Lexer/HoleSound: the `_` step `C.t80` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.holes`, and with
-`tF_sound` (WildSound.lean: stages 1-6) the whole stage meets `DsSpec.ds`: `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.
+`tF_sound` (WildSound.lean: stages 1-7) the whole stage meets `DsSpec.ds`: `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.
 Testing/notes/LEX_KEYWORDS.md. -/
 import Nano.Lexer.WildSound
 namespace DsSpec
