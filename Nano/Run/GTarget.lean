@@ -69,26 +69,20 @@ namespace GTarget
 variable (T : GTarget)
 
 /-- **the J ↔ machine relation**, required at anchor pcs only -/
-structure Rel (K : LayW) (C : List J) (I : Img) (s0 : T.M.State) (p : Nat × CallProbe.St) (s : T.M.State) : Prop where
+structure Rel (K : LayW) (C : List J) (I : Img) (s0 : T.M.State) (p : Nat × CallProbe.St) (s : T.M.State) : Prop
+    extends ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 where
   cfg : T.M.configured s
   pc : (T.M.observe s).programCounter = UInt64.ofNat (K.base + I.off p.1)
   code : ∀ a (h : a < I.code.length), (T.M.observe s).memory (UInt64.ofNat (K.base + a)) = some I.code[a]
-  x0 : p.2.x 0 = 0
   bb : p.2.b = K.base
   lk : p.2.ly = I.ly
+  /-- not an `ObsRel` field: here it skips the dead registers -/
   x : ∀ j, 0 < j → j < 32 → ¬ I.dead p.1 j → (T.M.observe s).register (T.reg j) = p.2.x j
-  keep : ∀ r, (∀ j, 0 < j → j < 32 → T.reg j ≠ r) → r ∉ T.scratch →
-    (T.M.observe s).register r = (T.M.observe s0).register r
-  w : ∀ a, wok K a → ∀ k < 8, (T.M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte (p.2.m a) k)
-  bw : ∀ a, io K a → (T.M.observe s).memory (UInt64.ofNat a) = some (cbyte (p.2.m (a - a % 8)) (a % 8))
-  fr : ∀ a, a < 2 ^ 64 → ¬ wok K (a - a % 8) → ¬ outB K a →
-    (T.M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   inv : T.inv K C I s
 
-/-- the shared observation fields of `Rel` (`x` is not among them: here it skips the dead registers) -/
-theorem Rel.obs {T : GTarget} {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {p : Nat × CallProbe.St}
-    {s : T.M.State} (h : T.Rel K C I s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 :=
-  ⟨⟨h.w, h.bw, h.fr⟩, h.x0, h.keep⟩
+/-- the shared observation fields of `Rel` (the parent structure; kept under this name for its users) -/
+abbrev Rel.obs {T : GTarget} {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {p : Nat × CallProbe.St}
+    {s : T.M.State} (h : T.Rel K C I s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 := h.toObsRel
 
 /-- **the laws a general target proves** -/
 structure Laws : Prop where
