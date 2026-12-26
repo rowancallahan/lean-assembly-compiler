@@ -100,6 +100,38 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
 | now (21-bit hashes, 3 per constant) | 522 | 787,612 (**+67,036** over wave1, all rules included) |
 
+## Lean-valid programs now rejected, most likely to be written first
+
+1. `let b := bnew; …` (probe n23). Rule: nil lets. `[]` and `bnew` are the same node `.prim 5 []` (ParSpec.pAtom), so
+   the AST rule cannot tell the typed `bnew` from the untyped `[]`.
+   To get it back: a separate node (or prim number) for `bnew` in ParSpec.pAtom / Par1, carried through Own, Gen and
+   the three back ends (same code as `[]`), then `isNil` excludes it. Touches the parser spec and its proofs.
+2. `let v := 3; if v == 2 then a else v` (u10, a18), `let v0 := 1; if v0 == 1 then … else …` in general: a hand-written
+   let + `if slot == literal`. Rule (d): after desugaring it is the tree of `match v with | 2 => a | _ => v`, which
+   Lean rejects. Workaround today: `if 2 == v`.
+   To get it back: a mark on desugared matches, so only they are events. E.g. DsSpec emits the match's `if` with its
+   own token (or the let with a reserved slot name) and the parser gives the `.ite` a distinct comparison code, kept
+   to code generation as `==`. Touches DsSpec / Dsg, ParSpec / Par1 and their proofs; NumSpec.mLike then tests the
+   mark and `typedV` is no longer needed for hand-written code.
+3. `let v := 1; let c := a; match c with | 3 => v | y => y` (v07), `match v + a with …` (v03), `match a * 2 + v with …`
+   (v04), a literal `match` on a fuel variable (v12) or on a tuple-let field (v13), in a def that has a let-bound
+   numeral: the discriminant is typed in Lean, but `typedV` only sees a prim, a call, a parameter, or an operator on
+   one. To get it back: decide "typed" from the numeral groups (the let's slot is in no group) instead of from the
+   value's shape; NumSpec + NumC + proof only (the event check then needs the groups, as in 5).
+4. `let t := (if c then [] else put [] 2); …` (n07, n28), `let (p, q) := ([], 1); put p q` (n09),
+   `let t := (if c then [] else []); put t 1` (n03, n04, n11, n17): a `[]` leaf that Lean types from another branch
+   or a later use. To get it back: for the first form, require only that not EVERY result leaf is `[]` (a second
+   walk; tuples need the per-field version); for the others, track whether a later use of the slot fixes the type
+   (an alias does not): a use analysis, not attempted.
+5. A def with a let-bound numeral and any shift or off-tail let, where Lean had already fixed the numeral or it
+   stays Nat harmlessly: rule (b), e.g. `(let f51 := 147; (let j := i; 36))`; 9 of 143 feat_fuzz programs, 6 of 150
+   qfuzz programs. To get it back: require "no default event" only when some let-bound numeral group has UInt64
+   evidence (the event check needs the class marks `u50` computes; NumSpec + NumC + NumSound).
+6. `let x : UInt64 := 1` next to a shift or an off-tail let (w03–w05; needs the ascription branch): see feascribe.
+7. Def names: `instFoo` (any `inst` + capital), a root name inside `namespace N`, names Lean has only as a
+   namespace (`Lean`, `Function`), and 0.06% of other names (hash collision). To get the first three back: an exact
+   table (costs code size) and namespace tracking in NameSpec.
+
 ## Counts
 
 "before" = the compiler of keep_round1_wave1 ecd10d0 (the first version of this branch was measured against green
