@@ -4,8 +4,10 @@ the ownership stage's acceptance `C.o41 a = a` with `LinearK p` (explicit slot k
 `C.g41 x a ≠ []`.  So `OwnStage`'s premises hold and Gen emits non-empty code, and `mC x ≠ []` follows from the
 single parser run `C.y16 ts = a` (checked natively, NOT in the kernel: Par1's fixed layout puts the tokens at word 184,384,
 and one kernel `bget` at that index alone costs 28 s / 5.5 GB; see Testing/notes/archive/NANO_V2_MAIN.md). -/
-import Nano.Main.Sem
 import Nano.Lexer.DsSound
+import Nano.Lexer.Lex2Sound
+import Nano.Main.SemCore
+import Nano.Main.SemDefs
 namespace NanoMain.Witness
 open ParSpec
 

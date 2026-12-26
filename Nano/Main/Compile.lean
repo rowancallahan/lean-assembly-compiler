@@ -9,6 +9,8 @@ import Nano.Base.Compiler.AllocSpec
 import Nano.Run.RunsDef
 import Nano.Lexer.DsTok
 import Nano.Parser.NumSound
+import Nano.Main.Sem
+import Nano.Parser.ParSerLen
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
 

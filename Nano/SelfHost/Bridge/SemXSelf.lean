@@ -3,7 +3,7 @@ through its values on argument lists headed by the fuel slot (a `SelfOK` step ar
 fuel), and not at all on a node that calls only below `k`. The E-side counterpart of `Main/SemStable`'s
 `ev_selfCong` / `loopRun_self`, for the guard-irrelevance step of the failure / capacity bridges. -/
 import Nano.SelfHost.Bridge.SemX
-import Nano.Main.Sem
+import Nano.Main.SemCore
 namespace Templates
 open CallProbe ParSpec NanoMain
 

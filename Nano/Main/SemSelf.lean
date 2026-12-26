@@ -1,7 +1,7 @@
 /- Nano/Main/SemSelf (G5): CONSERVATIVITY of the G5 meaning. `Sem` now gives each def its own self entry
 (`defMeanX`, `defMeanR`); on programs with no self-call (`callsLt i` for def `i`) it is the pre-G5 meaning `SemOld`
 (the old `means` / `Sem`, verbatim). The owner's condition (1) for the trusted-definition change D4 (Testing/notes/archive/G5_DESIGN.md). -/
-import Nano.Main.Sem
+import Nano.Main.SemCore
 namespace NanoMain
 open ParSpec
 
