@@ -44,4 +44,7 @@ N_x86 under X86=1) must both reject: each of the 168 words, `match`, `with`, `_`
 parameter and a def name (`_` there is also used as a value), the arm patterns `match` / `with`, and `_` as an
 expression after each kind of `_` binder. Both must accept, with the same output: `this`, `true`, `false`, `fun_prop`,
 `fun1`, `doit`, `inx`, `only`, `at1`, `with_`, `match1`, `x_` in the three positions, and `_` in each binder position.
+The 18 lost programs are now probes for keep_round1_wave1's probe_count.sh: Testing/nano/probeset/feature/wild_*.lean. Their
+verdicts on green 52b8f82f are in Testing/nano/probeset/baseline_wild.txt; append it to that branch's baseline.txt when merging
+(probe_count.sh stops on a probe without a baseline line). Against that baseline 0a586b99 loses 18, this branch 0.
 `kwres_gen.py --check` (the generated step) checks that KwRes.resWords and C's table match the list.
