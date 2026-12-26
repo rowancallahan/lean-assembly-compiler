@@ -24,6 +24,8 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
 ## 2. Known gap on green
 nano accepts some programs Lean rejects, all about plain numbers, e.g. `match 7 with | 255 => a | p => p`
 (`Testing/nano/v2self/fuzz/feat_hand/base_gaps.txt`). No wrong value is known. Fix: branch `keep_round1_strictgaps`.
+Also: constructor names as pattern variables (`match a with | none => 1`) and the same name twice in a pair pattern
+(`let (x, x) := …`). Fix: branch `keep_round1_fefun`.
 
 ## 3. Coming next, not on green yet
 - `keep_round1_strictgaps`: new number rule (`NumSpec`) and Lean's own names as forbidden names (`NameSpec`). Stricter
