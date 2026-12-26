@@ -80,3 +80,27 @@ and t35 (250 defs).
 
 Touched files in the ARM closure (S5 runs ARM): Nano/Lexer/Dsg.lean, DsSpec.lean, DsSound.lean, DsTok.lean,
 Nano/SelfHost/Cert/*, Nano/SelfHost/SrcLink/*.
+
+## Checks (this box: 4 cores, 15 GB; `ROOT=1 X86=1 Testing/scripts/main_checks.sh`, 102 min, no FAIL)
+
+| step | result |
+|---|---|
+| generated, spec | PASS (230 files as recorded; Spec/ matches FROZEN.sha256) |
+| joint | PASS 272 s (Joint + JointLean; 8 finals on the 3 standard axioms) |
+| leanchecker | PASS 1002 s (--fresh Joint, JointLean) |
+| nocap, bridge, close_e2e, prelude | PASS (2 s, 262 s, 35 s, 167 s) |
+| prelude_reexport | SKIP (no leanexport on this box) |
+| arm (JointCloseDM) | SKIP (S5; not run here: needs ARM=1 and the DeepMind model) |
+| x86 | PASS 866 s (nano_theorem_x86 path, image_check 0 mismatches) |
+| rv | PASS 1344 s (nano_theorem_rv: pinned 77 axioms; leanchecker --fresh JointCloseRV) |
+| root | PASS 1272 s (full root build, CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness; review_axioms: 8 theorems as pinned) |
+| selfhost | PASS 108 s (B3 = B2; GA_arm rebuilt = committed; cross matrix) |
+| fuzz_lean | PASS 262 s (incl. match_probe on rv + arm + x86: 78 accepted with Lean's output, 13 narrow, 0 FAIL) |
+| fuzz_qemu, fuzz_j, mathlib | PASS (56 s, 33 s, 147 s) |
+| leanc | PASS 323 s (LeanC regenerates identically; CLean builds) |
+| nk_lean | SKIP (not in this tree) |
+
+Build time, `cd Main && rm -rf .lake/build && lake build Joint JointLean`, one run each, same box, packages warm:
+base 52b8f82f 480 s wall (1647 s CPU); this branch 523 s wall (1818 s CPU): +9 % wall. Per-module times that
+belong to the change: DsSound 18 s -> 30 s, DsTok 1.8 s -> 5.3 s, SrcLink 11 s -> 17 s (about +22 s CPU); the rest
+of the difference is spread over unrelated modules (run-to-run noise). Root build only: Cert has 3 more Defs files.
