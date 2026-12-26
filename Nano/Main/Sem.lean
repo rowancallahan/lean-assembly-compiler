@@ -92,12 +92,16 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
   | c :: rr, h =>
     simp only [LexSpec.step] at h
     have htl : rr.tail.length ≤ rr.length := by cases rr <;> simp
-    split at h
-    · cases h; simp; omega
-    split at h
-    · cases h; have := dw_len (p := (· != 10)) rr.tail; simp; omega
-    split at h
-    · cases h; simp; omega
+    -- `by_cases` + `rw`, not `split at h`: the merged `step` makes `split`'s internal simp exceed its step bound
+    by_cases i1 : (c == 32 || c == 10 || (c == 13 && rr.head? == some 10)) = true
+    · rw [ite_eq_left i1] at h; cases h; simp; omega
+    rw [ite_eq_right i1] at h
+    by_cases i2 : (c == 45 && rr.head? == some 45) = true
+    · rw [ite_eq_left i2] at h; cases h; have := dw_len (p := (· != 10)) rr.tail; simp; omega
+    rw [ite_eq_right i2] at h
+    by_cases i3 : (c == 45 && rr.head? == some 62) = true
+    · rw [ite_eq_left i3] at h; cases h; simp; omega
+    rw [ite_eq_right i3] at h
     split at h
     · obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       have he' : e = [] ∧ r = t := by split at he <;> simp_all
@@ -146,6 +150,8 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
           · split at h
             · cases h; simp; omega
             · cases h
+          split at h
+          · cases h
           cases h
           split
           · simp; omega

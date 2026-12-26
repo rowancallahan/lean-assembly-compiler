@@ -79,11 +79,12 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 93 then 31
     else if c == 58 then if d == 61 then 9 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
-    else if c == 38 then if d == 38 then if f == 38 then 26 else 0 else 0
-    else if c == 124 then if d == 124 then if f == 124 then 27 else 18 else if d == 62 then 53 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else 20
+    else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
+    else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else 20
     else if c == 36 then if d == 32 then 52 else 0
-    else if c == 62 then if d == 62 then if f == 62 then 29 else 0 else 0
+    else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
+    else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
     else if c == 47 then if d == 45 then 95 else 24
@@ -109,6 +110,11 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 28 then p + 3
   else if k == 29 then p + 3
   else if k == 22 then p + 3
+  else if k == 61 then p + 2
+  else if k == 62 then p + 2
+  else if k == 63 then p + 2
+  else if k == 64 then p + 2
+  else if k == 65 then p + 2
   else if k == 24 then p + 1
   else if k == 25 then p + 1
   else if k == 6 then p + 1
@@ -123,6 +129,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 20 then p + 1
   else if k == 30 then p + 1
   else if k == 31 then p + 1
+  else if k == 60 then p + 1
+  else if k == 66 then p + 1
   else if k == 90 then p + 1
   else s1 (len' x) x p
 
@@ -321,7 +329,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
     else if k == 91 then (if j + 1 == bsize w then o else bnew)
     else if k == 90 then s9 n x (p + 1) o w j
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) w j else bnew
-    else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j
+    else if k == 14 then if rd x (s5 x p k) == 33 then bnew else s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j
     else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o w j
     else if k == 99 then s9 n x (p + 2) (q0 o 17) w j
     else if s23 k == 1 then
@@ -345,6 +353,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
         (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j else bnew)
       else bnew
+    else if rd x (s5 x p k) == 33 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k) w j
     else s9 n x (s5 x p k) (q0 o k) w j
 
 -- the raw lexer: no `;` is put in (`s10`, Nano/Lexer/Lay.lean, is the lexer the driver calls: it handles a `let` without `;`)

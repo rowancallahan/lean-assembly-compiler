@@ -21,5 +21,9 @@ theorem lex254 : lexAll (x254.length + 1) x254 = some w254 := by decide +kernel
 theorem tok254 : tokens w254 = some S254 := by decide +kernel
 theorem nl254 : x254.getLast? = some 10 := by decide +kernel
 theorem chk254 : chkDef (pDef F D254 T254) di254 d254 T255 = true := by decide +kernel
+theorem lex255 : lexAll (x255.length + 1) x255 = some w255 := by decide +kernel
+theorem tok255 : tokens w255 = some S255 := by decide +kernel
+theorem nl255 : x255.getLast? = some 10 := by decide +kernel
+theorem chk255 : chkDef (pDef F D255 T255) di255 d255 T256 = true := by decide +kernel
 
 end SrcGen

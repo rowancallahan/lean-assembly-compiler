@@ -1,6 +1,6 @@
 /- Nano/Lexer/DsSound: the match desugaring stage `C.t10` (Nano/Lexer/Dsg.lean) meets its specification
 `DsSpec.ds` (Nano/Lexer/DsSpec.lean): the parts `t20_sound` (match desugaring), `t19_sound` / `t16_sound` (scope frame);
-`t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)` is in Nano/Lexer/PipeSound.lean, after the pipeline pass. -/
+`t50_sound` (frame, pipeline pass, condition stage, match: `DsSpec.dsM`) is in Nano/Lexer/PipeSound.lean, `t10_sound` in WildSound.lean. -/
 import Nano.Lexer.Dsg
 import Nano.Lexer.DsSpec
 import Nano.Base.BufLemmas

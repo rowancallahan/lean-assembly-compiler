@@ -76,8 +76,11 @@ scratch version of the `movk` fact checks in 1.5 s with 68 MB.
 
 ## Remaining ideas (not done; outside Arm/apc or non-local)
 
-1. `SelfSrc.num_CE` / `noNil_CE`: split the `decide +kernel` per definition or per chunk of `Cert.PC.all` (as SrcLink does
-   with `Chk*`), so each kernel run is small. That would bring the arm step under ~5 GB per process together with (2).
+1. Partly done (wave 1, compare merge): the eight `decide +kernel` facts on C's source moved to
+   Nano/Expr/SrcFacts.lean, once for SelfSrc and SelfC (both now elaborate in seconds); `numOkP` there runs in four
+   chunks of `Cert.PC.all` (one run over 426 defs needed more than 14 GB, a chunk ~6.7 GB). SrcFacts peaks at 8.2 GB
+   (the largest single fact, `noRw`, 7.9 GB); splitting `noNil` / `noSwap` / `noWild` / `noRw` over chunks of
+   `SrcGen.W0` would bring it lower.
 2. `Defs54`: find which `ok_*` owns the 71 s (marker run as above) and fix it in `gen_cert.py`.
 3. SrcLink `Chk*` (1683 of ~2700 module-seconds): `Chk35`, `Chk12` take 90–125 s against a median near 25 s.
 4. `leanchecker --fresh` (612 s) replays everything single-threaded; (1) and (2) would remove ~180 s of it.

@@ -2,7 +2,7 @@
 
 | file | contents |
 |---|---|
-| `Lex2.lean`, `Dsg.lean` | the code: the lexer loop `s9` and the raw lexer `s43` (trivia scanners s11–s15), and the desugar stage `t10` = `t54 (t58 (t50 t))` (`t50`: scope frame, pipeline pass `t30`, `match` desugar `t20`; `t58`, `t54`: fuel-loop clauses) |
+| `Lex2.lean`, `Dsg.lean` | the code: the lexer loop `s9` and the raw lexer `s43` (trivia scanners s11–s15), and the desugar stage `t10` = `t54 (t58 (t50 t))` (`t50`: scope frame, pipeline pass `t30`, condition stage `t41`, `match` desugar `t20`; `t58`, `t54`: fuel-loop clauses) |
 | `Lay.lean` | the code: the layout scan `l28` on the raw source (verdict `l10`, and the byte offsets where the body of a `let` without `;` starts), and the lexer `s10` (the raw lexer, or `s9` putting a `;` token at those offsets) |
 | `Lex2Spec.lean` | `LexSpec.Lexes x t`: `x` lexes to token words `t` (maximal munch; `isW`, `isD`, `opTable`, `kwTable`, `le8`), independent of the lexer's code (trusted) |
 | `Lex2Sound.lean` | `s9_sound` (loop invariant, against `LexesS`), `s43_sound`: `s43 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
@@ -20,6 +20,20 @@
 | `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers (`frame_tokWF`, to `TokLP`) and the pipeline tokens (`pipe_tokWF`) |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk`, and `LaySpec.sites` (the offsets where the body of a `let` without `;` starts) (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySoundNl.lean`, `LaySound.lean` | `l28_eq : C.l28 x = sites x (as words) ++ [bv (layOk x)]` and `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
+
+## Number blocks (Dsg def names, lexer token tags)
+
+Each stage owns a block, so parallel branches do not pick the same numbers; take new ones from "next free" and
+extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) fails the build on a reused tag.
+
+| stage | Dsg defs | token tags |
+|---|---|---|
+| base lexer, frame, match (`t20`) | t0–t22 | 1–47, 48–51 scope markers (5 number, 14 name) |
+| conditions (`t41`, compare) | t23–t28, t41–t44, t70–t72 | 60–66 |
+| pipeline (`t30`, fepipe) | t30–t40 | 52, 53 |
+| fuel loops (`t50`–`t58`, fefuel; `t50` is the frame–pipe–conditions–match chain) | t50–t58 | – |
+| match forms (fematch) | t60–t67 | – |
+| next free | t80– | 54–59, 67–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 
