@@ -115,6 +115,9 @@ theorem frag_MU2 : Frag MU2 := fun r toks h => by
 theorem frag_ZERO : Frag ZERO := fun r toks h => by
   have := TokL.num [0, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
   exact ⟨_, by simpa [ZERO] using this⟩
+theorem frag_ONE : Frag ONE := fun r toks h => by
+  have := TokL.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
+  exact ⟨_, by simpa [ONE] using this⟩
 
 theorem pat1_frag {l r : List UInt64} {p : Option (List UInt64)} {toks : List Tok} (ht : TokL l toks)
     (h : pat1 l = some (p, r)) : (∀ a, p = some a → Frag a) ∧ ∃ toks', TokL r toks' := by
@@ -155,8 +158,10 @@ theorem pat2_frag {r1 r2 : List UInt64} {p q : Option (List UInt64)} {toks : Lis
       · exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) frag_MU) (fk [23] (by decide)))
           (fp x rfl)) (fk [33] (by decide))
       · exact frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app
-          (fpre b) (fk [32, 6, 6] (by decide))) frag_MU) (fk [22] (by decide))) (fp x rfl)) (fk [7, 27, 6] (by decide)))
-          frag_MU2) (fk [22] (by decide))) (fq y rfl)) (fk [7, 7, 23] (by decide))) frag_ZERO) (fk [33] (by decide))
+          (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32, 6, 32] (by decide))) frag_MU)
+          (fk [23] (by decide))) (fp x rfl)) (fk [33, 6, 32] (by decide))) frag_MU2) (fk [23] (by decide))) (fq y rfl))
+          (fk [33] (by decide))) frag_ONE) (fk [34] (by decide))) frag_ZERO) (fk [7, 34] (by decide))) frag_ZERO)
+          (fk [7, 23] (by decide))) frag_ONE) (fk [33] (by decide))
     · cases h
   · cases h
 
