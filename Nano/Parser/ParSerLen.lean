@@ -53,11 +53,9 @@ theorem qB_step (f : Nat) (hA : ∀ g ≤ f, QA g) (hL : ∀ g ≤ f, QL g) : QB
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; omega
 
 theorem qL_step (f : Nat) (hB : ∀ g ≤ f, QB g) (hL : ∀ g ≤ f, QL g) : QL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  refine pLoop_step { ret := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
   · intro cx minp a ta ts nx; omega
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl
-    simp only [L, Nd.ser, List.length_cons, List.length_append, List.length_nil] at nl ⊢; omega
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nl nb ⊢; omega
 
 theorem qC_step (f : Nat) (hG : ∀ g ≤ f, QG g) : QC (f + 1) := by

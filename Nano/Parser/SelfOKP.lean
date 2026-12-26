@@ -121,11 +121,9 @@ theorem sB_step (f : Nat) (hA : ∀ g ≤ f, SA g) (hL : ∀ g ≤ f, SL g) : SB
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl; exact nl nx (mA ha) na
 
 theorem sL_step (f : Nat) (hB : ∀ g ≤ f, SB g) (hL : ∀ g ≤ f, SL g) : SL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
+  refine pLoop_step { ret := ?_, bin := ?_ } (hB f (Nat.le_refl f)) (hL f (Nat.le_refl f))
   · intro cx minp a ta ts nx n0 _ na; exact na
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl n0 hn0 na
-    exact nl n0 hn0 (SM_bin na (SM_const _ _ _))
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
 

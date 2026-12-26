@@ -35,6 +35,13 @@ class G:
             c = e[3]; return e[:3] + (("wild", s.pin(c[1], vs)) if c[0] == "wild" else (c[0], c[1], s.pin(c[2], vs)),)
         return ("bin", "+", e, ("bin", "*", ("var", vs[0]), ("lit", 0)))
     def fresh(s, p="v"): s.n += 1; return f"{p}{s.n}"
+    def amt(s, d, vs, defs, nm):
+        """a shift amount (VAR_SHIFT): any operand; Lean shifts by the amount mod 64, so 64, 65, 2^64-1 are included"""
+        r = s.r; k = r.random()
+        if k < 0.3: return ("lit", r.randrange(64))
+        if k < 0.45: return ("lit", r.choice([0, 63, 64, 65, 127, 128, 18446744073709551615]))
+        if k < 0.7 and vs: return ("var", r.choice(vs))
+        return s.expr(d, vs, defs, nm, True)
     def expr(s, d, vs, defs, nm=False, op=False):
         """nm: no match inside (a scrutinee may not contain `match`, DsSpec.go).  op: an operand of an operator or a
         comparison: no `let` (nor a match, which the old rendering lowers to one) anywhere inside, which nano mostly rejects"""
@@ -47,7 +54,7 @@ class G:
             es, ops = [s.expr(d - 2, vs, defs, nm, True)], []
             for _ in range(r.randint(2, 4)):
                 op = r.choice(OPS); ops.append(op)
-                es.append(("lit", r.randrange(64)) if op in ("<<<", ">>>") else
+                es.append(s.amt(d - 2, vs, defs, nm) if op in ("<<<", ">>>") else
                           ("lit", 0) if op in ("/", "%") and r.random() < 0.3 else s.expr(d - 2, vs, defs, nm, True))
             for j, o in enumerate(ops):   # a shift binds tightest: its left operand must type it (Lean and nano)
                 if o in ("<<<", ">>>"): es[j] = s.pin(es[j], vs)
@@ -55,7 +62,7 @@ class G:
             return ("chain", es, ops)
         if k < 0.38:
             op, a, b = r.choice(OPS), s.expr(d - 1, vs, defs, nm, True), s.expr(d - 1, vs, defs, nm, True)
-            if op in ("<<<", ">>>"): b = ("lit", r.randrange(64))  # S shifts by literal amounts only
+            if op in ("<<<", ">>>"): b = s.amt(d - 1, vs, defs, nm)
             if op in ("/", "%") and r.random() < 0.3: b = ("lit", 0)  # x/0 = 0, x%0 = x
             if op in ("<<<", ">>>", "&&&", "|||", "^^^") and not typed(a) and not typed(b): a = s.pin(a, vs)  # Lean: no Nat default
             return ("bin", op, a, b)

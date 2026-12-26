@@ -272,16 +272,9 @@ theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = 
   op_cases h <;> rfl
 
 theorem pL_step (f : Nat) (hB : PB f) (hL : PL f) : PL (f + 1) := by
-  refine pLoop_step { ret := ?_, shift := ?_, bin := ?_ } hB hL
+  refine pLoop_step { ret := ?_, bin := ?_ } hB hL
   · intro cx minp a ta ts nx; exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
-  · intro cx minp a ta t k r' nx op p e ty rr nxr hop _ hu _ _ ⟨m3, t3⟩
-    have hrng := opInfo_rng hop
-    have hO : Opf (Tok.k t :: Tok.num k :: r') := ⟨t, _, rfl, by simp [hop]⟩
-    refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
-    have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
-      fun S => .bin hrng (ha0 hO _ (isU_fits hu)) .const
-    exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
     have hrng := opInfo_rng hop
     have hO : Opf (Tok.k t :: r) := ⟨t, r, rfl, by simp [hop]⟩
     refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩

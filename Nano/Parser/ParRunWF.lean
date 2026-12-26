@@ -57,7 +57,6 @@ def effF (c : Ctx) : Frame → G → Option G
   | .expr .., ⟨v, b, t⟩ => some ⟨v + 1, b, t⟩
   | .prim _, ⟨v, b, t⟩ => some ⟨v + 1, b, t⟩
   | .binLoop _, g => if 1 ≤ g.v then some g else none
-  | .shiftNum _, g => if 1 ≤ g.v then some g else none
   | .mkBin _, ⟨v, b, t⟩ => if 2 ≤ v then some ⟨v - 1, b, t⟩ else none
   | .parenClose, g => if 1 ≤ g.v then some g else none
   | .tupRest, g => if 1 ≤ g.v then some g else none

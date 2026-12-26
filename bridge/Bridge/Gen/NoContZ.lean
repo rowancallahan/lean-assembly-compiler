@@ -61,7 +61,7 @@ theorem pAll (f : Nat) :
       fun _ _ _ _ _ hs hp => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
       fun _ _ _ _ hs hp => h.2.2.2.2.2.2.2 _ _ _ _ _ _ _ hp hs⟩
   refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { ret := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
     (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
     (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
     (fun _ => { last := ?_, more := ?_ }) f
@@ -76,8 +76,7 @@ theorem pAll (f : Nat) :
   · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
   -- pLoop
   · intro cx minp a ta ts nx _ ha; exact ha
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hs ha; exact nl hs (by simp [ncN, ha])
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
     exact nl hs (by simp [ncN, ha, nb hs])
   -- pApp (no self: the CONTINUE and self-call clauses cannot occur)
   · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs

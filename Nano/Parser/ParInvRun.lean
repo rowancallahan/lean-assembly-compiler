@@ -161,7 +161,6 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     cases c with
     | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgtM, St.ctx] at this ⊢; first | omega | exact this.1
     | pr p => exact reach_prim32 hR ⟨n, Or.inr rfl⟩
-  | shiftNum op => exact h_shiftNum r (hN rfl) hs
   | letPairX tl => exact h_letPairX r hs
   | letPairY x tl => exact h_letPairY r hs
   | stash x => exact h_stash r

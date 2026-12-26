@@ -41,7 +41,6 @@ def FrameArgs (h : Buf) (arena : List RN) : Frame → UInt64 → UInt64 → Prop
   | .selfArgs nt, a, _ => a = b01 nt
   | .argCheck c k, a, b => a = calleeW c ∧ b.toNat = k
   | .mkCall c n, a, b => a = calleeW c ∧ b.toNat = n
-  | .shiftNum op, a, _ => a.toNat = op
   | .letPairX tl, _, b => b = b01 tl
   | .letPairY x tl, a, b => NameAt h a x ∧ b = b01 tl
   | .stash x, a, _ => NameAt h a x
