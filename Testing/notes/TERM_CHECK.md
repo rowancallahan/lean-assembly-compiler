@@ -64,7 +64,7 @@ work limit, reached for 11 of the 8968 defs (10 in C, 1 in the fuzz); there the 
 **The rules for source rewrites** are lemmas in `terms_lemmas.lean`, one line per feature in `term_rules`. Both terms are
 turned into the same tree of tests, and the kernel checks the resulting proof, so a wrong rule cannot pass a def. Covered:
 `match` on numbers; `> >= <= != && ! decide` and "or"; ascription (`UInt64.or_zero`, the entry to change if the form becomes a
-typed zero); or-patterns; two scrutinees. If the tests come in another order, a second tactic splits on them.
+typed zero); or-patterns; two scrutinees (nested 0/1 tests, as `&&`). If the tests come in another order, a second tactic splits on them.
 
 Trusted: Lean's front end and kernel; `ofExpr`, which copies a Lean term into nano's term type and fails on anything outside
 the fragment; that both sides use the same `Prelude.lean`; the script. "Equal by proof" is weaker than "same term": it says

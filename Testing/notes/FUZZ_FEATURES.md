@@ -20,8 +20,10 @@ model change. Everything here is unproven test glue; Lean is the only oracle (no
   values, lets in branches and arms), `match` (or-patterns, 1–3 scrutinees, variables in arms, redundant arms now and
   then), `shift` (variable amounts, amounts ≥ 64), `u32` (UInt32 arithmetic, `toU32`/`toU64` when the branch prelude
   has them, else `.toUInt32`/`.toUInt64`), `asc` (ascribed lets, a few wrong types), `fuel` (wildcards, clause order,
-  `_ + 1`, fuel expressions), `trivia` (comments, attributes, section / namespace), `nn` (`->`, `have`), `mix` (all in
-  one program), `base` (none).
+  `_ + 1`, fuel expressions), `trivia` (comments, attributes, section / namespace), `nn` (`->`, `have`), `lit`
+  (literal-only operands such as `3 - 5`, `2^64-1 + 1`, `7 / 0` wherever an expression is allowed, with the forms of cmp,
+  match and pipe: Lean reads them as Nat unless a UInt64 meets them; the fixed matrix of such forms is `lit_probe.py`, run by
+  main_checks), `mix` (all but `u32` and `lit` in one program), `base` (none).
 * Strictness mutants: token edits (delete, duplicate, swap, replace or insert from a pool of operators, keywords and
   punctuation) and layout edits (indentation of a line, join / break lines, glue tokens, a space inside an operator,
   `;` ↔ newline, comments, tab, CR). A mutant nano accepts is checked by Lean alone, exactly Prelude ++ text.
