@@ -15,6 +15,7 @@ import Nano.Run.JArmCore
 import Nano.Run.JArmInst
 import Nano.Run.GenWords
 import Nano.Codegen.JArmTop
+import Nano.Run.JArmBits
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc JT CallProbe
 

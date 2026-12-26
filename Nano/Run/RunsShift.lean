@@ -5,6 +5,7 @@ lies (in the RAM range the calling convention allows), only on its usable size. 
 import Nano.Run.NdTop
 import Nano.SelfHost.Bridge.SemX
 import Nano.SelfHost.Bridge.MainBridge
+import Nano.Main.SemDefs
 namespace NanoMain
 open Templates ParSpec
 

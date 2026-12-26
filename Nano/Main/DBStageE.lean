@@ -1,6 +1,7 @@
 /- Gen's field bounds `DB` for parsed programs, given the width cap (nslots, nres < 2^32; `parsed_bnd`, ParCapBnd.lean).
 `dbStage`: `DBStage` from that cap. -/
 import Nano.Parser.DBPar
+import Nano.Main.Compile
 namespace Templates
 open ParSpec NanoMain
 

@@ -18,7 +18,7 @@
 
 `Lex2.lean`, `Lay.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 
-Where it sits: the gate and the first two stages of the driver (Nano/Main/Sem.lean)
+Where it sits: the gate and the first two stages of the driver (Nano/Main/SemDefs.lean)
 
     mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 

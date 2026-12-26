@@ -11,7 +11,7 @@ The structural layers (L3 `e35`/`e36`/`e37` = `cand` / length / `ok`; L5 the two
 theorem) are proved from `JArmBits` in JArmCand.lean / JArmPass.lean. -/
 import Nano.Codegen.JArm
 import Nano.Run.NatEnc
-import Nano.Run.ArmEncOK
+import Nano.Run.JNorm
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 

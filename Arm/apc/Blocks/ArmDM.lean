@@ -8,6 +8,7 @@ import Blocks.Imm
 import Blocks.Reg
 import Blocks.Branch
 import Blocks.Mem
+import Nano.Run.NdTop2
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace Proven.Apc.Blocks

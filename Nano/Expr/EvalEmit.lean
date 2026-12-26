@@ -8,6 +8,9 @@ That target is NOT proved for `evalX`.  This file has four cases: `const_case`, 
 (Nano/Expr/Correct.lean). -/
 import Nano.Expr.EvalLeaf
 import Nano.Main.Sem
+import Nano.Lexer.MainTokWF
+import Nano.Main.SemCore
+import Nano.Parser.ParSerLen
 namespace ExprSpec
 open NanoMain ParSpec
 

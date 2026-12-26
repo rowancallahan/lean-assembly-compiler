@@ -1127,5 +1127,5 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | Nano/Run/EVXF.lean | 2 | 3 |
 | Nano/Run/RunsShift.lean | 1 | 3 |
 | Nano/SelfHost/Bridge/MainBridge.lean | 1 | 2 |
-| Nano/Main/Sem.lean | 1 | 2 |
+| Nano/Main/SemDefs.lean | 1 | 2 |
 | **total** | 474 | 3784 |

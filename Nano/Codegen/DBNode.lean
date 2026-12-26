@@ -1,6 +1,8 @@
 /- DBNode: Gen's node bounds `NB` (NdCG) from the kind typing `TyN` (MainTy), the serialization length and the prim
 operand counts `PAr` (a parser fact). -/
-import Nano.Main.Compile
+import Nano.Parser.MainTyP
+import Nano.Parser.NdSerLen
+import Nano.Run.NdCG
 namespace Templates
 open ParSpec NanoMain
 
