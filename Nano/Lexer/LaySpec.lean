@@ -17,7 +17,8 @@ or the end of the text).  Only the positions of the current paren depth apply (p
   the innermost.
 * R2 (`many1Indent` of alternatives): an arm `|` is at or right of its match's first `|`.  A `|` belongs to the
   innermost open match at its depth when that is the top position (as `Dsg` desugars them); otherwise (a fuel def's
-  first arm) it opens a match.  `||`, `|||` are operators.
+  first arm) it opens a match.  `||`, `|||` are operators.  So are the pipeline operators `|>` and `<|` (their `|` is no arm;
+  `<<<` is read first, as the lexer does).
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`. -/
@@ -201,7 +202,13 @@ def go : Nat → List UInt8 → Nat → St → Bool
       else if c == 124 then
         if byte x (i + 1) == 124 then
           (if byte x (i + 2) == 124 then go f x (i + 3) (opTok s 0 (s.col + 3)) else go f x (i + 2) (opTok s 0 (s.col + 2)))
+        else if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 0 (s.col + 2))
         else go f x (i + 1) (bar s)
+      else if c == 60 then
+        if byte x (i + 1) == 60 then
+          (if byte x (i + 2) == 60 then go f x (i + 3) (opTok s 0 (s.col + 3)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
+        else if byte x (i + 1) == 124 then go f x (i + 2) (opTok s 0 (s.col + 2))
+        else go f x (i + 1) (opTok s 0 (s.col + 1))
       else if c == 64 then
         if byte x (i + 1) == 91 then
           -- an attribute `@[ … ]` (to its `]`, `LexSpec.attrEnd`): a declaration modifier
