@@ -221,6 +221,10 @@ def matchEn (ens : List En) (r : List (List UInt64)) : Option Nat :=
 /-- an enum match open at a paren depth: the enum, the constructor indices seen, closed (the catch-all arm was read) -/
 abbrev Cell := Option (Nat × List Nat × Bool)
 
+/-- `o` put before the loop's output -/
+def pre (o : List (List UInt64)) (x : Option (List En × List (List UInt64))) : Option (List En × List (List UInt64)) :=
+  x.map fun (es, t) => (es, o ++ t)
+
 /-- **the lowering loop**.  `vw`: the view (`none`: every enum is `UInt64`; `some k`: enum `k` is abstract);
 `dn`: the def names of the whole text; `ens`: the enums declared so far; `stk`: per paren depth (innermost first) the
 enum match open there; `pend`: the match whose `with` has not come yet (its cell, and whether its scrutinee is wrapped
@@ -230,63 +234,60 @@ def go (vw : Option Nat) (dn : List (List UInt64)) :
   | 0, _, _, _, _ => none
   | _ + 1, [], ens, _, _ => some (ens, [])
   | f + 1, a :: r, ens, stk, pend =>
-    let emit (o : List (List UInt64)) (r' : List (List UInt64)) (ens' : List En) (stk' : List Cell)
-        (pend' : Option (Cell × Bool)) : Option (List En × List (List UInt64)) :=
-      (go vw dn f r' ens' stk' pend').map fun (es, t) => (es, o ++ t)
     if a = [52] ∨ a = [53] ∨ a = WHERE ∨ a = DERIVING then none
     else if a = INDUCTIVE then
       if stk.length = 1 ∧ pend = none then
         (declP r).bind fun (e, r') =>
           if (findEn ens e.name).isNone ∧ !dn.contains e.name then
-            emit (ctorDefs vw ens.length e) r' (ens ++ [e]) [none] none
+            pre (ctorDefs vw ens.length e) (go vw dn f r' (ens ++ [e]) [none] none)
           else none
       else none
     else if a = [48] ∨ a = [49] then
       match r with
-      | n :: r' => emit [a, n] r' ens stk pend
+      | n :: r' => pre [a, n] (go vw dn f r' ens stk pend)
       | [] => none
     else if a = [1] then
       match r with
-      | n :: _ => if (findEn ens n).isSome then none else emit [a] r ens [none] none
+      | n :: _ => if (findEn ens n).isSome then none else pre [a] (go vw dn f r ens [none] none)
       | [] => none
-    else if a = [6] then emit [a] r ens (none :: stk) pend
-    else if a = [7] then (if stk.length ≤ 1 then none else emit [a] r ens stk.tail pend)
+    else if a = [6] then pre [a] (go vw dn f r ens (none :: stk) pend)
+    else if a = [7] then (if stk.length ≤ 1 then none else pre [a] (go vw dn f r ens stk.tail pend))
     else if a = MATCH then
       if pend.isSome then none else
       match matchEn ens r with
       | some k =>
-        if vw = some k then emit [MATCH, [44], [6]] r ens stk (some (some (k, [], false), true))
-        else emit [MATCH] r ens stk (some (some (k, [], false), false))
-      | none => emit [MATCH] r ens stk (some (none, false))
+        if vw = some k then pre [MATCH, [44], [6]] (go vw dn f r ens stk (some (some (k, [], false), true)))
+        else pre [MATCH] (go vw dn f r ens stk (some (some (k, [], false), false)))
+      | none => pre [MATCH] (go vw dn f r ens stk (some (none, false)))
     else if a = WITH then
       match pend with
-      | some (c, wrap) => emit (if wrap then [[7], WITH] else [WITH]) r ens (c :: stk.tail) none
+      | some (c, wrap) => pre (if wrap then [[7], WITH] else [WITH]) (go vw dn f r ens (c :: stk.tail) none)
       | none => none
     else if a = [18] then
       match stk.head? with
       | some (some (k, seen, false)) =>
         (match r with
         | w :: [19] :: r' =>
-          if w = WILD then emit [[18], WILD, [19]] r' ens (some (k, seen, true) :: stk.tail) pend
+          if w = WILD then pre [[18], WILD, [19]] (go vw dn f r' ens (some (k, seen, true) :: stk.tail) pend)
           else none
         | _ => none).orElse fun _ =>
           (ctorPat ens r).bind fun ((k', i), r') =>
             if k' = k ∧ !seen.contains i then
               (ens[k]?).bind fun e =>
                 if seen.length + 1 = e.ctors.length then
-                  emit [[18], WILD, [19]] r' ens (some (k, i :: seen, true) :: stk.tail) pend
-                else emit [[18], numTok i, [19]] r' ens (some (k, i :: seen, false) :: stk.tail) pend
+                  pre [[18], WILD, [19]] (go vw dn f r' ens (some (k, i :: seen, true) :: stk.tail) pend)
+                else pre [[18], numTok i, [19]] (go vw dn f r' ens (some (k, i :: seen, false) :: stk.tail) pend)
             else none
       | _ =>
         match r with
-        | n :: _ => if (findEn ens n).isSome then none else emit [a] r ens stk pend
-        | [] => emit [a] r ens stk pend
+        | n :: _ => if (findEn ens n).isSome then none else pre [a] (go vw dn f r ens stk pend)
+        | [] => pre [a] (go vw dn f r ens stk pend)
     else match findEn ens a with
       | some (k, e) =>
         (match r with
-        | [52] :: c :: r' => if e.ctors.contains c then emit [[6], ctorId e.name c, [7]] r' ens stk pend else none
-        | _ => emit [tyTok vw k] r ens stk pend)
-      | none => emit [a] r ens stk pend
+        | [52] :: c :: r' => if e.ctors.contains c then pre [[6], ctorId e.name c, [7]] (go vw dn f r' ens stk pend) else none
+        | _ => pre [tyTok vw k] (go vw dn f r ens stk pend))
+      | none => pre [a] (go vw dn f r ens stk pend)
 
 /-- the names after `def` -/
 def defNames : List (List UInt64) → List (List UInt64)
@@ -339,5 +340,29 @@ def emitXsE (src : List UInt8) : Except String (List (String × ExprSpec.X × Ex
   unless (List.range n).all (fun k => match lower (some k) ws with | some (_, w) => parses w | none => false) do
     throw "enum type"
   emitWs o (LaySpec.layOk lv)
+
+/-! ## examples (more, against real Lean: Testing/nano/enum/enum_probe.py, enum_fuzz.py) -/
+def okStr (s : String) : Bool := match emitXsE s.toUTF8.toList with | .ok _ => true | .error _ => false
+def exDecl : String := "inductive Color where\n  | red | green | blue\n\ndef code (c : Color) : UInt64 :=\n  match c with\n  | .red => 10\n  | Color.green => 20\n  | .blue => 30\n\n"
+def exMain : String := "def m (x : List UInt8) : List UInt8 := put [] (code (if rd x 0 < 9 then Color.red else Color.blue))\n"
+#guard okStr (exDecl ++ exMain)
+-- the lowered words are today's language: three constant defs, `UInt64`, literal arms, the last one `_`
+#guard ((lexE (exDecl ++ exMain).toUTF8.toList).bind fun (ws, _) => (lower none ws).map (·.1)) = some 1
+#guard ((lexE "inductive C where | a | b\ndef f (c : C) : UInt64 := match c with | .a => 1 | .b => 2".toUTF8.toList).bind fun (ws, _) =>
+  (lower none ws).map (·.2)) =
+  (ParSpec.lexAll 200 "def f (c : UInt64) : UInt64 := match c with | 0 => 1 | _ => 2".toUTF8.toList).map fun t =>
+    [1] ++ idOf "C$a" ++ [8, 3, 9] ++ numTok 0 ++ [1] ++ idOf "C$b" ++ [8, 3, 9] ++ numTok 1 ++ t
+-- a text of today's language is unchanged
+#guard okStr "def m (x : List UInt8) : List UInt8 := put [] (rd x 0 + 1)\n"
+-- nominal typing: an enum value is no UInt64, a UInt64 no enum value, a missing or repeated constructor, `==`
+#guard !okStr (exDecl ++ "def m (x : List UInt8) : List UInt8 := put [] (Color.red + 1)\n")
+#guard !okStr (exDecl ++ "def m (x : List UInt8) : List UInt8 := put [] (code (rd x 0))\n")
+#guard !okStr (exDecl ++ "def k (c : Color) : UInt64 := match c with | .red => 1 | .green => 2\n" ++ exMain)
+#guard !okStr (exDecl ++ "def k (c : Color) : UInt64 := match c with | .red => 1 | .red => 2 | _ => 3\n" ++ exMain)
+#guard !okStr (exDecl ++ "def k (c : Color) : UInt64 := if c == Color.red then 1 else 2\n" ++ exMain)
+-- a constructor is no binder; `.c` is a pattern only; the dot must touch
+#guard !okStr (exDecl ++ "def k (Color.red : UInt64) : UInt64 := 1\n" ++ exMain)
+#guard !okStr (exDecl ++ "def m (x : List UInt8) : List UInt8 := put [] (code .red)\n")
+#guard !okStr (exDecl ++ "def m (x : List UInt8) : List UInt8 := put [] (code (Color .red))\n")
 
 end EnumSpec
