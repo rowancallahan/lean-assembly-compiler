@@ -474,8 +474,23 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
           by_cases e124 : (byte x (i.toNat + 2) == 124) = true
           · rw [ite_eq_left e124, ite_eq_left e124]; exact step_op K A 0 3 (by omega) (by omega) (by omega) (by omega)
           · rw [ite_eq_right e124, ite_eq_right e124]; exact step_op K A 0 2 (by omega) (by omega) (by omega) (by omega)
-        · rw [ite_eq_right d124, ite_eq_right d124]; exact step_bar K A
+        rw [ite_eq_right d124, ite_eq_right d124]
+        by_cases d62 : (byte x (i.toNat + 1) == 62) = true
+        · rw [ite_eq_left d62, ite_eq_left d62]; exact step_op K A 0 2 (by omega) (by omega) (by omega) (by omega)
+        · rw [ite_eq_right d62, ite_eq_right d62]; exact step_bar K A
       rw [ite_eq_right c124, ite_eq_right c124]
+      by_cases c60 : (byte x i.toNat == 60) = true
+      · rw [ite_eq_left c60, ite_eq_left c60]
+        by_cases d60 : (byte x (i.toNat + 1) == 60) = true
+        · rw [ite_eq_left d60, ite_eq_left d60]
+          by_cases e60 : (byte x (i.toNat + 2) == 60) = true
+          · rw [ite_eq_left e60, ite_eq_left e60]; exact step_op K A 0 3 (by omega) (by omega) (by omega) (by omega)
+          · rw [ite_eq_right e60, ite_eq_right e60]; exact step_op1 K A 0 (by omega)
+        rw [ite_eq_right d60, ite_eq_right d60]
+        by_cases d124 : (byte x (i.toNat + 1) == 124) = true
+        · rw [ite_eq_left d124, ite_eq_left d124]; exact step_op K A 0 2 (by omega) (by omega) (by omega) (by omega)
+        · rw [ite_eq_right d124, ite_eq_right d124]; exact step_op1 K A 0 (by omega)
+      rw [ite_eq_right c60, ite_eq_right c60]
       by_cases c64 : (byte x i.toNat == 64) = true
       · rw [ite_eq_left c64, ite_eq_left c64]
         by_cases d91 : (byte x (i.toNat + 1) == 91) = true

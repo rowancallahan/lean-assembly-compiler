@@ -77,8 +77,9 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 58 then if d == 61 then 9 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
     else if c == 38 then if d == 38 then if f == 38 then 26 else 0 else 0
-    else if c == 124 then if d == 124 then if f == 124 then 27 else 18 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else 20
+    else if c == 124 then if d == 124 then if f == 124 then 27 else 18 else if d == 62 then 53 else 18
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else 20
+    else if c == 36 then if d == 32 then 52 else 0
     else if c == 62 then if d == 62 then if f == 62 then 29 else 0 else 0
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
@@ -97,6 +98,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 16 then p + 2
   else if k == 19 then p + 2
   else if k == 23 then p + 2
+  else if k == 52 then p + 2
+  else if k == 53 then p + 2
   else if k == 17 then p + 3
   else if k == 26 then p + 3
   else if k == 27 then p + 3
@@ -554,7 +557,13 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
       else if c == 124 then
         if rd x (i + 1) == 124 then
           (if rd x (i + 2) == 124 then l9 n x o (i + 3) (l16 h 0 (k + 3)) else l9 n x o (i + 2) (l16 h 0 (k + 2)))
+        else if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 0 (k + 2))
         else l9 n x o (i + 1) (l17 h)
+      else if c == 60 then
+        if rd x (i + 1) == 60 then
+          (if rd x (i + 2) == 60 then l9 n x o (i + 3) (l16 h 0 (k + 3)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
+        else if rd x (i + 1) == 124 then l9 n x o (i + 2) (l16 h 0 (k + 2))
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 64 then
         if rd x (i + 1) == 91 then
           let j := s12 (len' x) x (i + 2) 93;
@@ -815,10 +824,148 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
 
+-- the class of the token [i, e) (PipeSpec.cls)
+def t31 (t : Buf) (i e : UInt64) : UInt64 :=
+  let k := bget t i;
+  if k == 5 then 0
+  else if k == 14 then (if t2 t i e == 1 then 7 else if t3 t i e == 1 then 6 else 0)
+  else if k == 6 then 2
+  else if k == 7 then 3
+  else if k == 52 then 4
+  else if k == 53 then 5
+  else if k == 30 then 0
+  else if k == 31 then 0
+  else if k == 39 then 0
+  else if k == 40 then 0
+  else if k == 41 then 0
+  else if k == 42 then 0
+  else if k == 43 then 0
+  else if k == 44 then 0
+  else if k == 45 then 0
+  else if k == 46 then 0
+  else if k == 47 then 0
+  else if k == 10 then 1
+  else if k == 11 then 1
+  else if k == 12 then 1
+  else if k == 22 then 1
+  else if k == 24 then 1
+  else if k == 25 then 1
+  else if k == 26 then 1
+  else if k == 27 then 1
+  else if k == 28 then 1
+  else if k == 29 then 1
+  else if k == 13 then 6
+  else if k == 15 then 6
+  else if k == 18 then 6
+  else if k == 34 then 6
+  else if k == 1 then 6
+  else if k == 9 then 7
+  else if k == 19 then 7
+  else if k == 32 then 7
+  else if k == 2 then 7
+  else if k == 33 then 7
+  else 8
+
+-- the words [a, b) of o reversed
+def t32 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, o, a, b => o
+  | n + 1, o, a, b =>
+    if a + 1 < b then
+      let x := bget o a;
+      let y := bget o (b - 1);
+      t32 n (bset (bset o a y) (b - 1) x) (a + 1) (b - 1)
+    else o
+
+-- o = P E G with E from b, G from m: P G ( E )
+def t33 (o : Buf) (b m : UInt64) : Buf :=
+  let z := bsize o + 1;
+  bpush (t32 33554432 (t32 33554432 (t32 33554432 (bpush o 6) b m) m z) b z) 7
+
+-- the state after an atom (PipeSpec.atomSt)
+def t35 (q : UInt64) : UInt64 := if q == 0 then 1 else if q == 3 then 4 else q
+
+-- 1: the term of this level may end here (PipeSpec.fin is some)
+def t37 (c q : UInt64) : UInt64 :=
+  if q == 4 then 1 else if q == 3 then 0 else if c == 0 then 1 else if q == 1 then 1 else if q == 2 then 1 else 0
+
+def t38 : Nat → UInt64 → Buf → Buf
+  | 0, c, o => o
+  | n + 1, c, o => if 0 < c then t38 n (c - 1) (bpush o 7) else o
+
+-- the term of this level ended (PipeSpec.fin)
+def t36 (o : Buf) (b m c q : UInt64) : Buf := if q == 4 then t33 o b m else t38 33554432 c o
+
+-- the pipeline pass (PipeSpec.go): o the output; of the level being read b = where its term starts in o, m = where the
+-- term's part after a `|>` starts, c = the `)`s owed, q = its state; the levels around it are in s, 5 words each
+-- (b, m, c, q, the entry of the level around it), p = the entry of the level around this one (0: none)
+def t34 : Nat → Buf → UInt64 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf
+  | 0, t, i, o, s, p, b, m, c, q => bnew
+  | n + 1, t, i, o, s, p, b, m, c, q =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := t31 t i e;
+      if e == 0 then bnew
+      else if k == 0 then t34 n t e (t6 16777216 t i e o) s p b m c (t35 q)
+      else if k == 1 then
+        if q == 3 then bnew else if q == 4 then bnew
+        else t34 n t e (t6 16777216 t i e o) s p b m c (if q == 5 then 5 else 2)
+      else if k == 2 then
+        let z := bsize o + 1;
+        let y := bsize s;
+        t34 n t e (bpush o 6) (bpush (bpush (bpush (bpush (bpush s b) m) c) q) p) y z z 0 0
+      else if k == 3 then
+        if p == 0 then bnew
+        else if t37 c q == 1 then
+          t34 n t e (bpush (t36 o b m c q) 7) s (bget s (p + 4)) (bget s p) (bget s (p + 1)) (bget s (p + 2)) (t35 (bget s (p + 3)))
+        else bnew
+      else if k == 4 then
+        if q == 1 then t34 n t e (bpush o 6) s p b m (c + 1) 0 else bnew
+      else if k == 5 then
+        if c == 0 then
+          if q == 4 then
+            let z := bsize o + 2;
+            t34 n t e (t33 o b m) s p b z 0 3
+          else if q == 1 then
+            let z := bsize o;
+            t34 n t e o s p b z 0 3
+          else if q == 2 then
+            let z := bsize o;
+            t34 n t e o s p b z 0 3
+          else bnew
+        else bnew
+      else if k == 6 then
+        if t37 c q == 1 then
+          let o1 := t6 16777216 t i e (t36 o b m c q);
+          let z := bsize o1;
+          t34 n t e o1 s p z z 0 0
+        else bnew
+      else if c == 0 then
+        if q == 3 then bnew else if q == 4 then bnew
+        else if k == 7 then
+          let o1 := t6 16777216 t i e o;
+          let z := bsize o1;
+          t34 n t e o1 s p z z 0 0
+        else t34 n t e (t6 16777216 t i e o) s p b m 0 5
+      else bnew
+    else if p == 0 then if t37 c q == 1 then t36 o b m c q else bnew else bnew
+
+-- 1: no pipeline token (52, 53), 2: there is one, 0: a malformed token before one
+def t40 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if bget t i == 52 then 2 else if bget t i == 53 then 2 else t40 n t (t0 t i) else 1
+
+-- the pipeline sugar (PipeSpec.pipe)
+def t30 (t : Buf) : Buf :=
+  if t40 16777216 t 0 == 1 then t
+  else if t40 16777216 t 0 == 2 then
+    let o := t34 16777216 t 0 bnew (bpush bnew 0) 0 0 0 0 0;
+    if bsize o < 16777216 then o else bnew
+  else bnew
+
 def t10 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t20 t
-    else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
+    if t19 16777216 t 0 == 1 then t20 (t30 t)
+    else if t19 16777216 t 0 == 2 then t20 (t30 (t16 16777216 t 0 0 bnew 0 bnew))
     else bnew
   else bnew
 

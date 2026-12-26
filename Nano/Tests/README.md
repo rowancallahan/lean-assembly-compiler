@@ -11,7 +11,7 @@ Not imported by the final theorems. `Nano/Main/REVIEW.lean` imports `AuditSpace`
 | `AuditSpace.lean` | audit A2: `spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777328` (kernel run + `shiftInv`) |
 | `AuditWitness.lean` | `C_correctLO` instantiated for `ex1` (`ex1_computes`, `ex1_compiles`, `ex1_applies`) |
 | `SelfInCapFree.lean` | step A: push-free defs never report `cap` (`ev_nocap`, `Quiet`) |
-| `SelfInQuiet.lean` | step B: the 248 push-free defs of C in the list `S` are quiet on all inputs (`quiet`) |
+| `SelfInQuiet.lean` | step B: the 253 push-free defs of C in the list `S` are quiet on all inputs (`quiet`) |
 | `SelfInPath.lean` | step C: on `[]` no def reports `cap` (the push-reaching defs on the path by hand, `X<i>`; `CapFree.sem_nil`) |
 | `NatEncTemplates.lean` | `#guard` checks at build time: the native encoder spec (`Nano/Run/NatEnc.lean`) accepts Gen's J templates and encodes a small whole program |
 | `SelfInWitness.lean` | `selfIn_nonempty : Nonempty SelfIn` (the self-application theorems are not vacuous) |

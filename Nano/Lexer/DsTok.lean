@@ -256,14 +256,22 @@ theorem split_sc (n : List UInt8) (r : List UInt64) :
   simp only [List.append_assoc, splitTok, show ¬ ((14 : UInt64) = 5) by decide,
     ite_false, ite_true, identTok_flat, Option.map_some, List.cons_append, List.nil_append]
 
-/-- the scope frame removes the scope markers: its output is a token buffer -/
-theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b, frame f ts ph st = some b → TokWF b := by
+/-- token words with pipeline tokens (52, 53) between whole tokens: the output of the scope frame -/
+inductive TokLP : List UInt64 → Prop
+  | nil : TokLP []
+  | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokLP r → TokLP (t :: r)
+  | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLP r → TokLP (5 :: bs ++ r)
+  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokLP r → TokLP (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLP r → TokLP (t :: r)
+
+/-- the scope frame removes the scope markers: its output is a token buffer with pipeline tokens -/
+theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b, frame f ts ph st = some b → TokLP b := by
   induction ht with
   | nil =>
     intro f ph st b h
     cases f with
     | zero => simp [frame] at h
-    | succ f => simp [frame] at h; subst h; exact ⟨[], .nil⟩
+    | succ f => simp [frame] at h; subst h; exact .nil
   | @kw r k h5 h14 hok _ ih =>
     intro f ph st b h
     cases f with
@@ -277,8 +285,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       · cases h
       simp only [splitTok, h5, h14, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      obtain ⟨toks, ht'⟩ := ih f 1 st b' h1
-      exact ⟨_, .kw k h5 h14 hok ht'⟩
+      exact .kw k h5 h14 hok (ih f 1 st b' h1)
   | @num r bs h8 hb _ ih =>
     intro f ph st b h
     cases f with
@@ -294,8 +301,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
       simp only [e1, e2] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      obtain ⟨toks, ht'⟩ := ih f 1 st b' h1
-      exact ⟨_, by simpa using TokL.num bs h8 hb ht'⟩
+      simpa using TokLP.num bs h8 hb (ih f 1 st b' h1)
   | @id r nm hne _ ih =>
     intro f ph st b h
     cases f with
@@ -308,8 +314,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
         Option.map_some] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      obtain ⟨toks, ht'⟩ := ih f 1 st b' h1
-      exact ⟨_, by simpa using TokL.id nm hne ht'⟩
+      simpa using TokLP.id nm hne (ih f 1 st b' h1)
   | @sc r o n _ ih =>
     intro f ph st b h
     cases f with
@@ -332,13 +337,172 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
           split at h
           · simp only [split_sc] at h; exact ih _ _ _ _ h
           · cases h
+  | @pp r k hk _ ih =>
+    intro f ph st b h
+    cases f with
+    | zero => simp [frame] at h
+    | succ f =>
+      have n : k ≠ 48 ∧ k ≠ 49 ∧ k ≠ 50 ∧ k ≠ 51 ∧ k ≠ 5 ∧ k ≠ 14 := by rcases hk with rfl | rfl <;> decide
+      simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2.1, ite_false] at h
+      split at h
+      · cases h
+      simp only [splitTok, n.2.2.2.2.1, n.2.2.2.2.2, ite_false] at h
+      obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact .pp k hk (ih f 1 st b' h1)
+
+/-! ### the pipeline pass (`PipeSpec.pipe`) removes the pipeline tokens -/
+
+theorem frag6 : Frag [6] := frag_kw 6 (by decide) (by decide) (by decide)
+theorem frag7 : Frag [7] := frag_kw 7 (by decide) (by decide) (by decide)
+theorem frag_rep : ∀ (n : Nat), Frag (List.replicate n 7)
+  | 0 => frag_nil
+  | n + 1 => by have := frag_app frag7 (frag_rep n); simpa [List.replicate_succ] using this
+
+/-- the first token of a `TokLP` buffer: a whole token or a pipeline token -/
+theorem splitP {ts : List UInt64} (ht : TokLP ts) (hne : ts ≠ []) :
+    ∃ a rest, splitTok ts = some (a, rest) ∧ ts = a ++ rest ∧ TokLP rest ∧ (Frag a ∨ a = [52] ∨ a = [53]) := by
+  cases ht with
+  | nil => exact absurd rfl hne
+  | @kw r k h5 h14 hok h0 =>
+    exact ⟨[k], r, by simp [splitTok, h5, h14], rfl, h0, .inl (frag_kw k h5 h14 hok)⟩
+  | @num r bs h8 hb h0 =>
+    have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
+    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+    refine ⟨5 :: bs, r, ?_, by simp, h0, .inl (fun r' toks hr => ⟨_, by simpa using TokL.num bs h8 hb hr⟩)⟩
+    simp only [List.cons_append, splitTok, ite_true, List.length_append, h8]
+    rw [ite_eq_left (by omega)]; simp only [e1, e2]
+  | @id r nm hn h0 =>
+    refine ⟨14 :: nm.flatMap (fun c => [1, c]) ++ [0], r, ?_, by simp, h0,
+      .inl (fun r' toks hr => ⟨_, by simpa using TokL.id nm hn hr⟩)⟩
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+      Option.map_some]
+  | @pp r k hk h0 =>
+    rcases hk with rfl | rfl
+    · exact ⟨[52], r, by simp [splitTok], rfl, h0, .inr (.inl rfl)⟩
+    · exact ⟨[53], r, by simp [splitTok], rfl, h0, .inr (.inr rfl)⟩
+
+/-- the parts of a frame are whole tokens -/
+abbrev FrOK (r : PipeSpec.Fr) : Prop := Frag r.pre ∧ Frag r.e ∧ Frag r.g
+
+theorem fin_frag {r : PipeSpec.Fr} (hr : FrOK r) {x : List UInt64} (h : PipeSpec.fin r = some x) : Frag x := by
+  obtain ⟨-, he, hg⟩ := hr
+  unfold PipeSpec.fin at h
+  split at h
+  · cases h; exact frag_app (frag_app (frag_app hg frag6) he) frag7
+  split at h
+  · cases h
+  split at h
+  · cases h; exact frag_app (frag_app he hg) (frag_rep _)
+  · cases h
+
+theorem pgo_frag : ∀ (f : Nat) (ts : List UInt64) (r : PipeSpec.Fr) (ps : List PipeSpec.Fr) (o : List UInt64),
+    TokLP ts → PipeSpec.go f ts r ps = some o → FrOK r → (∀ p ∈ ps, FrOK p) → Frag o
+  | 0, _, _, _, _, _, h, _, _ => by simp [PipeSpec.go] at h
+  | f + 1, [], r, ps, o, _, h, hr, _ => by
+    simp only [PipeSpec.go] at h
+    split at h
+    · obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact frag_app hr.1 (fin_frag hr hx)
+    · cases h
+  | f + 1, k :: ts, r, ps, o, ht, h, hr, hps => by
+    obtain ⟨a, rest, hs, -, hrest, ha⟩ := splitP ht (by simp)
+    simp only [PipeSpec.go, hs, Option.bind_some] at h
+    have IH := fun r' ps' => pgo_frag f rest r' ps' o hrest
+    obtain ⟨hpre, he, hg⟩ := hr
+    have fa : PipeSpec.cls a ≠ 4 → PipeSpec.cls a ≠ 5 → Frag a := fun h4 h5 => by
+      rcases ha with ha | rfl | rfl
+      · exact ha
+      · exact absurd (by decide) h4
+      · exact absurd (by decide) h5
+    generalize PipeSpec.cls a = K at h fa
+    by_cases k0 : K = 0
+    · rw [ite_eq_left k0] at h
+      exact IH _ _ h ⟨hpre, he, frag_app hg (fa (by omega) (by omega))⟩ hps
+    rw [ite_eq_right k0] at h
+    by_cases k1 : K = 1
+    · rw [ite_eq_left k1] at h
+      split at h
+      · cases h
+      · exact IH _ _ h ⟨hpre, he, frag_app hg (fa (by omega) (by omega))⟩ hps
+    rw [ite_eq_right k1] at h
+    by_cases k2 : K = 2
+    · rw [ite_eq_left k2] at h
+      exact IH _ _ h ⟨frag_nil, frag_nil, frag_nil⟩ (fun p hp => by
+        rcases List.mem_cons.1 hp with rfl | hp
+        · exact ⟨hpre, he, frag_app hg frag6⟩
+        · exact hps p hp)
+    rw [ite_eq_right k2] at h
+    by_cases k3 : K = 3
+    · rw [ite_eq_left k3] at h
+      cases ps with
+      | nil => simp at h
+      | cons p ps' =>
+        simp only at h
+        obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨p1, p2, p3⟩ := hps p (by simp)
+        exact IH _ _ h ⟨p1, p2, frag_app p3 (frag_app (frag_app hpre (fin_frag ⟨hpre, he, hg⟩ hx)) frag7)⟩
+          (fun q hq => hps q (by simp [hq]))
+    rw [ite_eq_right k3] at h
+    by_cases k4 : K = 4
+    · rw [ite_eq_left k4] at h
+      split at h
+      · exact IH _ _ h ⟨hpre, he, frag_app hg frag6⟩ hps
+      · cases h
+    rw [ite_eq_right k4] at h
+    by_cases k5 : K = 5
+    · rw [ite_eq_left k5] at h
+      split at h
+      · cases h
+      split at h
+      · exact IH _ _ h ⟨hpre, frag_app he hg, frag_nil⟩ hps
+      split at h
+      · exact IH _ _ h ⟨hpre, frag_app (frag_app (frag_app hg frag6) he) frag7, frag_nil⟩ hps
+      · cases h
+    rw [ite_eq_right k5] at h
+    by_cases k6 : K = 6
+    · rw [ite_eq_left k6] at h
+      obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
+      exact IH _ _ h ⟨frag_app (frag_app hpre (fin_frag ⟨hpre, he, hg⟩ hx)) (fa (by omega) (by omega)), frag_nil,
+        frag_nil⟩ hps
+    rw [ite_eq_right k6] at h
+    split at h
+    · cases h
+    split at h
+    · exact IH _ _ h ⟨frag_app (frag_app hpre (frag_app he hg)) (fa (by omega) (by omega)), frag_nil, frag_nil⟩ hps
+    · exact IH _ _ h ⟨hpre, he, frag_app hg (fa (by omega) (by omega))⟩ hps
+
+theorem noPipe_frag : ∀ (f : Nat) (ts : List UInt64), TokLP ts → PipeSpec.noPipe f ts = true → Frag ts
+  | 0, _, _, h => by simp [PipeSpec.noPipe] at h
+  | _ + 1, [], _, _ => frag_nil
+  | f + 1, k :: ts, ht, h => by
+    obtain ⟨a, rest, hs, e, hrest, ha⟩ := splitP ht (by simp)
+    simp only [PipeSpec.noPipe, hs] at h
+    have h' : (a ≠ [52] ∧ a ≠ [53]) ∧ PipeSpec.noPipe f rest = true := by simpa using h
+    rw [e]
+    rcases ha with ha | ha | ha
+    · exact frag_app ha (noPipe_frag f rest hrest h'.2)
+    · exact absurd ha h'.1.1
+    · exact absurd ha h'.1.2
+
+/-- the pipeline pass removes the pipeline tokens: its output is a token buffer -/
+theorem pipe_tokWF {ts o : List UInt64} (ht : TokLP ts) (h : PipeSpec.pipe ts = some o) : TokWF o := by
+  have fin : Frag o → TokWF o := fun ho => by
+    obtain ⟨toks, h'⟩ := ho [] [] .nil; exact ⟨toks, by simpa using h'⟩
+  unfold PipeSpec.pipe at h
+  split at h
+  · rename_i hn; cases h; exact fin (noPipe_frag _ _ ht hn)
+  · obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
+    split at h
+    · cases h; exact fin (pgo_frag _ _ _ _ _ ht hx ⟨frag_nil, frag_nil, frag_nil⟩ (fun p hp => by simp at hp))
+    · cases h
 
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   unfold ds at h
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 h
-  exact ds0_tokWF (frame_tokWF ht _ _ _ _ hb) h2
+  obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2
+  exact ds0_tokWF (pipe_tokWF (frame_tokWF ht _ _ _ _ hb) hc) h3
 
 end DsSpec
 
@@ -426,10 +590,36 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
+/-- a token buffer has no pipeline tokens -/
+theorem noPipe_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
+    ∀ f, ts.length < f → PipeSpec.noPipe f ts = true := by
+  induction ht with
+  | nil => intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [PipeSpec.noPipe]
+  | @kw r toks k h5 h14 hok _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    have hk := okTag_le k hok
+    have n : k ≠ 52 ∧ k ≠ 53 := by
+      refine ⟨?_, ?_⟩ <;> (intro e; subst e; simp at hk)
+    simp only [PipeSpec.noPipe, splitTok, h5, h14, ite_false]
+    rw [ih f (by simp at hf; omega)]; simp [n.1, n.2]
+  | @num r toks bs h8 _ _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, PipeSpec.noPipe, splitTok, ite_true, List.length_append, h8]
+    rw [ite_eq_left (by omega)]
+    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+    simp only [e2]
+    rw [ih f (by simp [h8] at hf; omega)]; simp
+  | @id r toks nm hne _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, PipeSpec.noPipe, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true,
+      identTok_flat, Option.map_some]
+    rw [ih f (by simp at hf; omega)]; simp
+
 /-- a token buffer without the name `match` and without `let x := []` desugars to itself -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
     (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
   unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+  unfold PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
   unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
 
 end DsSpec

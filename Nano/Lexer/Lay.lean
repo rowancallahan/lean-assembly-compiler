@@ -222,7 +222,13 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
       else if c == 124 then
         if rd x (i + 1) == 124 then
           (if rd x (i + 2) == 124 then l9 n x o (i + 3) (l16 h 0 (k + 3)) else l9 n x o (i + 2) (l16 h 0 (k + 2)))
+        else if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 0 (k + 2))
         else l9 n x o (i + 1) (l17 h)
+      else if c == 60 then
+        if rd x (i + 1) == 60 then
+          (if rd x (i + 2) == 60 then l9 n x o (i + 3) (l16 h 0 (k + 3)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
+        else if rd x (i + 1) == 124 then l9 n x o (i + 2) (l16 h 0 (k + 2))
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 64 then
         if rd x (i + 1) == 91 then
           let j := s12 (len' x) x (i + 2) 93;

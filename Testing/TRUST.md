@@ -135,6 +135,13 @@ of a `let` without `;`, Lean's `optSemicolon` = `checkLinebreakBefore`, rule NL)
 closes a `let` of its depth (rule S). With this the scan's offsets ARE in the headline chain: `l28_eq` (C's scan
 returns exactly `sites x` and the verdict) is used by `s10_sound`. `letnl_probe.py` (main_checks) checks 46 accept and
 reject probes against Lean, among them C's own source with its 1232 line-ending `;` removed (same code).
+
+**Pipeline sugar (keep_round1_fepipe, Testing/notes/FE_PIPE.md):** the trusted specs gained `<|`, `$`+space (token 52)
+and `|>` (token 53) in `LexSpec.opTable`, the two operators in `LaySpec` (`|>` is not an arm bar), and the rewrite
+`PipeSpec.pipe` inside `DsSpec.ds` (to plain application `f a ( x )`, before the match desugar). That the rewrite is
+Lean's meaning of the three notations is NOT proven (Lean's macros are not modelled): it is read off Init/Notation.lean
+and checked by 42 probes in `widen_probe.py` and 24 in `layout_probe.py` against real Lean. A text without these
+tokens passes `pipe` unchanged (`DsSpec.ds_id`, `noPipe_tokL`).
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).
