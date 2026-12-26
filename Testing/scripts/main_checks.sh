@@ -26,7 +26,7 @@
 #                `leanexport` (lean4export v4.35.0-rc3) on PATH
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
 #                divrem_j.py ND inputs); fuzz_feat (opt-in, FEAT=1): feat_fuzz.py, NF programs + NF mutants per feature
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
@@ -145,16 +145,23 @@ s_prelude_reexport() {
   [ "$(grep -c '^sha256 ok: ' "$W/prelude_reexport.out")" = 3 ]
   echo "REEXPORT=1 check_prelude.sh: exit 0 (re-export of TinyG.lean reproduces the pinned tinyg.ndjson)"
 }
+# the module with the certificate of C.g56 (13 GB alone): found by content, its number changes with every new def of C
+heavy_cert() {
+  local f; f=$(grep -lF 'defMean_den (C.g56 ' Nano/SelfHost/Cert/Defs*.lean)
+  [ "$(echo "$f" | wc -w)" = 1 ] || { echo "heavy_cert: expected one file with the certificate of C.g56, got: $f" >&2; exit 1; }
+  f=${f%.lean}; echo "${f//\//.}"
+}
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
-  # Memory (Testing/notes/ARM_SPEED.md): three modules of the closure need ~12 GB each as one Lean process
-  # (Nano.SelfHost.Cert.Defs54, Defs55 (S5: OOM in the 4-job pool), Nano.Expr.SelfSrc; more with more threads: SelfSrc at 4 threads killed a 15 GB container).
+  # Memory (Testing/notes/ARM_SPEED.md): two modules of the closure need ~13 GB each as one Lean process
+  # (the certificate of C.g56 (S5: OOM in the 4-job pool), Nano.Expr.SelfSrc; more with more threads: SelfSrc at 4 threads killed a 15 GB container).
   # Each ARM_HEAVY module: first its imports with the normal pool, then the module alone with ARM_HEAVY_THREADS.
-  # Order matters: SelfSrc imports Cert.All, which contains Defs54. Everything else stays under ~5 GB per process.
+  # Order matters: SelfSrc imports Cert.All, which contains the g56 certificate. Everything else stays under ~5 GB per process.
   # Blocks.A64DM / A64DMN are no longer heavy (~2 GB, 18 s / 9 s since the `immt` fix). Lake has no -j:
   # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
-  local H=${ARM_HEAVY:-"Nano.SelfHost.Cert.Defs54 Nano.SelfHost.Cert.Defs55 Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
+  local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
+  local H=${ARM_HEAVY:-"$hc Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
     for m in $H; do
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
@@ -185,12 +192,13 @@ s_x86() {
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
 # Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB): three modules of the root closure need ~12.7 GB each as one Lean
-# process (Nano.SelfHost.Cert.Defs55, Nano.Expr.SelfSrc, Nano.Main.SelfC); everything else stays under 5 GB per process
+# process (the certificate of C.g56, Nano.Expr.SelfSrc, Nano.Main.SelfC); everything else stays under 5 GB per process
 # and 5.5 GB in total with a pool of 4. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
-# alone. Order matters (SelfSrc imports Cert.All, which contains Defs55; SelfC comes after both). Lake has no -j:
+# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SelfC comes after both). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
-  local H=${ROOT_HEAVY:-"Nano.SelfHost.Cert.Defs55 Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
+  local H=${ROOT_HEAVY:-"$hc Nano.Expr.SelfSrc Nano.Main.SelfC"} m
   for m in $H; do
     LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
     LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
@@ -252,6 +260,7 @@ s_fuzz_lean() {
   python3 $V/fuzz/layout_probe.py "$P"              # Lean's layout (offside) rules: no text Lean rejects compiles (RV + A64)
   python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, CR LF): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/letnl_probe.py "$P"               # `let` without `;` (newline): accept and reject probes, Lean's verdict, same code as the `;` twin (RV + A64)
+  python3 $V/fuzz/match_probe.py "$P" "$SEED"       # `match` forms (or-patterns, two scrutinees; FE_MATCH.md): Lean's verdict and output
 }
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_varshift() {  # variable shift amounts (Testing/notes/VAR_SHIFT.md): RISC-V = ARM (= x86-64) = Sem = Lean = model; amount forms vs Lean
