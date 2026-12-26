@@ -292,8 +292,8 @@ def leafC (K : Cx) (i : Nat) (z : UInt64) (o : Buf) : Buf :=
   let o1 := (if tg K.X i == 1 then g23 o 6 (tg K.X (i + 1)) else bpush o (g11 6 8 (g24 K.p (tg K.X (i + 1)))));
   let o2 := bpush o1 (g11 5 31 0);
   if z == 16 then bpush o2 (g10 31 31 8) else o2
-/-- A2': the second operand of the signed IF: its load, then both popped to t0, t1 -/
-def sB (p s : UInt64) (o : Buf) : Buf := g30 (g25 256 p s 1 o) 16
+/-- A2': the second operand of the signed IF, as `leafC` of a one-word local with z = 16 -/
+def sB (p s : UInt64) (o : Buf) : Buf := bpush (bpush (bpush o (g11 6 8 (g24 p s))) (g11 5 31 0)) (g10 31 31 8)
 
 mutual
 inductive CG (K : Cx) : Nat → Nat → Nat → List UInt64 → Nat → List Nat → Prop
@@ -786,8 +786,7 @@ theorem stk_push_at (k : Buf) (L : List Item) (n c a b : UInt64) (hn : n = L.len
 
 theorem pi_g30 (z : UInt64) : PI (fun o => g30 o z) := by intro o; simp [em, g30, bpush]
 theorem g30_len (o : Buf) (z : UInt64) : (g30 o z).length = o.length + 3 := by simp [g30, bpush]
-theorem sB_eq (p s : UInt64) (o : Buf) : g30 (g25 256 p s 1 o) 16 = o ++ em (sB p s) o.length :=
-  pi_comp (pi_g25 256 p s 1) (pi_g30 16) o
+theorem sB_eq (p s : UInt64) (o : Buf) : sB p s o = o ++ em (sB p s) o.length := by simp [em, sB, bpush]
 theorem pi_leafC (K : Cx) (i : Nat) (z : UInt64) : PI (leafC K i z) := by
   intro o; unfold leafC
   by_cases h1 : (tg K.X i == 1) = true <;> by_cases h2 : (z == 16) = true <;>
@@ -1170,7 +1169,7 @@ theorem g58_eq (x r o k : Buf) (y : UInt64) : g58 x r o k y =
     (if g43 r (bget x (bget r 0 + 5)) 1 == 1 then (g16 r, (o, k)) else
      if g43 r (bget x (bget r 0 + 12)) 1 == 1 then (g16 r, (o, k)) else
      (g15 (g15 r 0 (bget r 0 + 16)) 6 (bget r 6 + 5),
-      (g30 (g25 256 (bget r 1) (bget x (bget r 0 + 12)) 1 (g25 256 (bget r 1) (bget x (bget r 0 + 5)) 1 o)) 16,
+      (sB (bget r 1) (bget x (bget r 0 + 12)) (g25 256 (bget r 1) (bget x (bget r 0 + 5)) 1 o),
        g18 (g18 (g18 (g18 (g18 k (bget r 6) 5 0 0) (bget r 6 + 1) 1 y 0) (bget r 6 + 2) 4 0 0) (bget r 6 + 3) 1 y 0)
         (bget r 6 + 4) 3 3 0))) := by
   unfold g58; rfl
@@ -1556,8 +1555,8 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
   generalize hcb : em (sB K.p (tg K.X (i + 12))) (s.o.length + ca.length) = cb
   have hca5 : ca.length ≤ 1280 := by
     rw [← hca]; exact em_le _ _ 1280 (fun o => by have := g25_len 256 K.p (tg K.X (i + 5)) 1 o; omega)
-  have hcb5 : cb.length ≤ 1283 := by
-    rw [← hcb]; exact em_le _ _ 1283 (fun o => by have := g25_len 256 K.p (tg K.X (i + 12)) 1 o; simp [sB, g30, bpush]; omega)
+  have hcb5 : cb.length ≤ 3 := by
+    rw [← hcb]; exact em_le _ _ 3 (fun o => by simp [sB, bpush])
   by_cases hbig : 2 ^ 24 ≤ (s.o ++ ca ++ cb).length
   · exact Reach.toobig ⟨hbig, by have := hI.ol; simp; omega⟩
   have hLl := hI.Ll; simp at hLl
@@ -2641,8 +2640,8 @@ theorem t_sif {K hd i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length)
   generalize hcb : em (sB K.p (tg K.X (i + 12))) (s.o.length + ca.length) = cb
   have hca5 : ca.length ≤ 1280 := by
     rw [← hca]; exact em_le _ _ 1280 (fun o => by have := g25_len 256 K.p (tg K.X (i + 5)) 1 o; omega)
-  have hcb5 : cb.length ≤ 1283 := by
-    rw [← hcb]; exact em_le _ _ 1283 (fun o => by have := g25_len 256 K.p (tg K.X (i + 12)) 1 o; simp [sB, g30, bpush]; omega)
+  have hcb5 : cb.length ≤ 3 := by
+    rw [← hcb]; exact em_le _ _ 3 (fun o => by simp [sB, bpush])
   by_cases hbig : 2 ^ 24 ≤ (s.o ++ ca ++ cb).length
   · exact Reach.toobig ⟨hbig, by have := hI.ol; simp; omega⟩
   have hLl := hI.Ll; simp at hLl

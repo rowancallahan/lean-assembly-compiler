@@ -232,8 +232,8 @@ def g57 (x : Buf) (i : UInt64) : UInt64 :=
   if bget x (i + 15) == g_997 then g_1 else g_0 else g_0 else g_0 else g_0 else g_0 else g_0 else g_0 else g_0
   else g_0 else g_0 else g_0 else g_0 else g_0
 
-/-- A2': visit the signed IF at the cursor (g57 = 1) in mode y: push the two locals now (as LOCAL's visit does), then
-pops them to t0, t1, then the IF items without the operand visits; the compare item gets cmp 3 (`blt`); the cursor moves to the then arm -/
+/-- A2': visit the signed IF at the cursor (g57 = 1) in mode y: push the first local (as LOCAL's visit does), load
+the second to t1 and pop the first to t0 (as g72), then the IF items without the operand visits; the compare item gets cmp 3 (`blt`); the cursor moves to the then arm -/
 def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let i := bget r 0;
   let n := bget r 6;
@@ -242,9 +242,9 @@ def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if e == 1 then (g16 r, (o, k)) else
   if f == 1 then (g16 r, (o, k)) else
   let o1 := g25 256 (bget r 1) (bget x (i + 5)) 1 o;
-  let o2 := g25 256 (bget r 1) (bget x (i + 12)) 1 o1;
+  let o2 := bpush (bpush (bpush o1 (g11 6 8 (g24 (bget r 1) (bget x (i + 12))))) (g11 5 31 0)) (g10 31 31 8);
   (g15 (g15 r 0 (i + 16)) 6 (n + 5),
-    (g30 o2 16, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
+    (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
 
 /-- visit the node at the cursor in mode `m` (0 value, 1 loop/def tail); a LOOP only as the def body (item 1 of the def); BIN op 1–10, IF compare 1–2, PRIM 1–9 -/
 def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=

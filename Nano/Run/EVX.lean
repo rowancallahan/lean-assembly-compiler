@@ -50,6 +50,10 @@ theorem cmpF_iff (c : Nat) (x y : UInt64) : cmpF c x y ↔ CmpTab.sem c x y = tr
 
 def ifHeadG (cmp lt : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 16, cmpJ cmp, .jal 0 ((lt : Int) + 2)]
 
+/-- the IF head behind its operands (t0, t1 loaded): the branch over the jump to ELSE -/
+def brHd (cmp lt : Nat) : List J := [cmpJ cmp, .jal 0 ((lt : Int) + 2)]
+theorem ifHeadG_pop (cmp lt : Nat) : ifHeadG cmp lt = popT 16 ++ brHd cmp lt := rfl
+
 def ifS (cmp : Nat) (SP ST SE : SemW) : SemW :=
   fun env sp H => (SP env sp H).bind fun r => match r.1 with
     | [a, b] => if cmpF cmp a b then ST env sp r.2 else SE env sp r.2
