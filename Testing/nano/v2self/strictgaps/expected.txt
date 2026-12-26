@@ -139,6 +139,13 @@ f09 acc acc
 f10 acc acc
 f11 acc acc
 f12 acc acc
+f_fuel19 rej acc
+f_nn16 rej acc
+f_nn26 rej rej
+f_pipe18 rej rej
+f_pipe2 rej acc
+f_pipe32 rej acc
+f_pipe4 rej rej
 g01 rej rej
 g02 rej rej
 g03 acc acc

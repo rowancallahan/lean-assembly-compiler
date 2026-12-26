@@ -165,11 +165,19 @@ branch were measured against wave1 ecd10d0 and green 52b8f82f).
 | | before (wave1 B2) | after |
 |---|---|---|
 | probe_count.sh (507 probes, Testing/nano/probeset) | nano 374, violations 0 | nano 374, violations 0; lost 0 |
-| strictgaps/run.sh (431 probes, Testing/nano/v2self/strictgaps) | nano 344, VIOLATION 92 | nano 150, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 102 (boundary probes written to find the edge; 10 nil lets, 7 names, the rest numerals) |
+| strictgaps/run.sh (438 probes, Testing/nano/v2self/strictgaps) | nano 351, VIOLATION 95 | nano 150, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 106 (boundary probes written to find the edge; 10 nil lets, 7 names, the rest numerals) |
 | varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1747, Lean only 1644, violations 0 |
-| feat_fuzz.py seed 20261226, 40 per feature (all 12 features) + mutants, 950 programs | FEATFUZZ_BEFORE | accepts 223 + 101, violations 0 (1 finding that wave1 has too: `def do`, a keyword as def name, the lexer keyword list's job) |
+| feat_fuzz.py seed 20261226, 40 per feature (all 12 features) + mutants, 950 programs | accepts 230 + 104, violations 3 (pipe4, pipe18, nn26: a let-bound numeral next to a literal shift / literal match) | accepts 223 + 101, violations 0; of the 7 valid-generator programs no longer accepted 3 are wave1's violations and 4 are Lean-valid, below (1 finding that wave1 has too: `def do`, a keyword as def name, the lexer keyword list's job) |
 | compiler defs rewritten | | 9 (list above) |
+
+The 4 Lean-valid feat_fuzz programs lost (probes f_*): fuel19, nn16: a literal `match` discriminant whose
+catch-all is `_` or an unused variable (`match 1 with | 7 => 256 | p2 => a`; lost item 2's rule (d): the
+discriminant let is a numeral with no UInt64 use, Lean makes it a Nat and the comparison is the same);
+pipe2: `let v3 := (c + c) * (h2 b b); … v3 <<< 6` (`typedV` only sees a parameter, prim or call as the DIRECT left
+operand; following the left spine of operators would give it back, to be checked against Lean); pipe32:
+`match c with | 3 => … | p1 => let v3 := 7; …` in a then-branch (`let p1 := μ` counts as waiting, and a then-branch
+is scanned as off-tail code because C's source may not have a second self-call). Items 3 and 5 below.
 
 p01, p02 are the two gate programs the first version of (b) rejected (letnl's match in a let value, varshift's
 shift.lean). These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;
@@ -188,7 +196,7 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 - B2.bin 688,836 (wave1 26ce131) → 763,996 bytes (+11%), GA_arm.bin 678,956 → 727,684, self_X 786,200 → 861,360
   (+75,160). C has 438 defs (wave1: 415; new: `j1 j2 j3 j4 j5 j9 j10 t70`, `u90`–`u104`; wave1's `t10` is now `t70`
   and `t10` = `t70` + the name check).
-- Nano.Expr.LeanC elaborates in LEANC_T s (`lake env lean`; before the wave1 merge: 49 s against 44 s for wave1's
+- Nano.Expr.LeanC elaborates in 50 s (`lake env lean`; before the wave1 merge: 49 s against 44 s for wave1's
   file); the one-def 64-bit table had made it 1311 s.
 - Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 84 Defs files (wave1: 80).
 - Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def `j9`
