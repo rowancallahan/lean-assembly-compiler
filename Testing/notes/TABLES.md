@@ -15,7 +15,7 @@ One row per `.bin op` / J `.alu op` code (1..10). Columns:
 | `rv`, `rop` | `CallProbe.aluF` (the proof-side mirror of g31's funct7/funct3; C's `Gen.g31` keeps its own chain), `SimW.ropOf` | RV64 encoding |
 | `arm`, `armV` | `ArmEnc.aluC`, `ArmBlock.aluC` (Arm/apc), `JT.aluV` | one AArch64 word and its value; `none` = multi-word template |
 | `lc` | `ExprSpec.binX` | Lean constants the emitter writes |
-| `guard` | `CallProbe.binG`, `binL`, `bin6` | BIN appends the zero guard (op 9) |
+| `guard` | `CallProbe.binG`, `binOL` | BIN appends the zero guard (op 9) |
 | `x86` | (none yet) | hook for the Kraken x86-64 backend |
 
 * `Sem` reads `lean` and `OpOk` (`NanoMain.binop`, `Nano/Main/SemCore.lean:37-38`), so these two are part of the
@@ -123,7 +123,7 @@ One row per `.ite cmp` code (1 `==`, 2 `<`, 3 = the signed `<` that only Gen's p
   checked row by row inside the table; `EVX.step_cmp` is its corollary, for every row.
 * Operands are never reordered (FRONTNARROW §4): `a` is evaluated first into x5, `b` into x6. `>` and `<=` are rows
   with `swap := true` (`bltu` / `bgeu` reading x6, x5). `bgeu` and `swap` have no row yet; every generic lemma
-  (`step_br`, `safe_cmp`, `ifHeadG_good`, `cmpJ_ok`, `ifHdM_enc`) already covers them.
+  (`step_br`, `safe_cmp`, `brHd_good`, `cmpJ_ok`, `ifHdM_enc`) already covers them.
 * An unknown code reads `bad` = unsigned `<` on the machine side (the former `else` arms of `cmpJ`/`cmpF`, and what C's
   `g37` emits: `beq` for 1, `blt` for 3, else `bltu`, `GenRef.ifHdM_C`). `Sem` rejects it (`CmpOk`).
 * `GenRef.ifHdM` is `[irreducible]` after its lemmas: the inversions of the Gen relation (`NdCG.inv_ite` …) otherwise
