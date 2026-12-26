@@ -115,65 +115,8 @@ theorem ok_79 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
 theorem ok_80 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 80) :
     Spec80 inp (defMean inp κC ms PC.d80) := by
   intro a0
-  refine defMean_den (C.t10 a0) PC.b80 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.t30 a0) PC.b80 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b80
-  den_unfold
-  den
-
-theorem ok_81 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 81) :
-    Spec81 inp (defMean inp κC ms PC.d81) := by
-  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a1 : Buf),
-      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z81 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s81 e) n ([.w w0, .b a1])) (enc (C.y5 n a1)) := by
-    intro n
-    induction n with
-    | zero => intro _ w0 a1; rw [C.y5.eq_def]; den_match 0; unfold PC.z81; exact loop_zero (by den)
-    | succ n ih =>
-      intro hn w0 a1
-      rw [C.y5.eq_def]
-      den_match 1
-      refine loop_succ (env1 := [.w (UInt64.ofNat n), .b a1]) rfl ?_
-      have hc : ∀ (a1' : Buf) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env a1' →
-          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z81 e) PC.s81 n ([.w (UInt64.ofNat n), .b a1])) (.cont e) env (C.y5 n a1') :=
-        fun a1' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a1'⟩
-      unfold PC.s81
-      den [hc]
-  intro a0 a1 hn
-  refine defMean_loop (C.y5 a0 a1) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
-  have h := L a0 hn (UInt64.ofNat a0) a1
-  rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
-
-theorem ok_82 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 82) :
-    Spec82 inp (defMean inp κC ms PC.d82) := by
-  refine defMean_den (C.d1) PC.b82 ([]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b82
-  den_unfold
-  den
-
-theorem ok_83 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 83) :
-    Spec83 inp (defMean inp κC ms PC.d83) := by
-  refine defMean_den (C.d2) PC.b83 ([]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b83
-  den_unfold
-  den
-
-theorem ok_84 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 84) :
-    Spec84 inp (defMean inp κC ms PC.d84) := by
-  refine defMean_den (C.d3) PC.b84 ([]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b84
-  den_unfold
-  den
-
-theorem ok_85 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 85) :
-    Spec85 inp (defMean inp κC ms PC.d85) := by
-  refine defMean_den (C.d4) PC.b85 ([]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b85
-  den_unfold
-  den
-
-theorem ok_86 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 86) :
-    Spec86 inp (defMean inp κC ms PC.d86) := by
-  refine defMean_den (C.d5) PC.b86 ([]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b86
   den_unfold
   den
 

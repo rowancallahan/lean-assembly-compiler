@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow) vs REAL Lean.  Every probe is elaborated by Lean
+"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow; fuel-loop spellings, keep_round1_fefuel) vs REAL Lean.  Every probe is elaborated by Lean
 (Prelude inlined, plain `lean`, with `#eval m` on a fixed input) and compiled by B2 (RISC-V) and GA_arm (native A64)
 under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and shim_x86.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
 (MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
@@ -9,6 +9,8 @@ D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 INP = bytes([7, 200, 3, 0, 255])
 M = lambda body: f"def m ( x : List UInt8 ) : List UInt8 := {body}\n"
+FH = "def f : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n"
+FM = "\n" + M("put [ ] ( f (len' x) x 0 0 )")
 P = [
  # hex numerals (Lean's numberLit: 0x / 0X, hex digits of either case)
  ("hex: 0xFF", M("put [ ] ( 0xFF + rd x 0 )")),
@@ -98,6 +100,28 @@ P = [
  ("crlf reject: CR CR LF", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\r\n")),
  ("crlf reject: offside arm under CR LF", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n | _ => 1\n\n"
    + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
+ # fuel-loop spellings (keep_round1_fefuel, FE_FUEL.md): wildcards in a clause's patterns, step clause first
+ ("fuel: two wildcards in the zero clause", FH + "  | 0, _, _, a => a\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel: one wildcard (was accepted before)", FH + "  | 0, _, i, a => a + i\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel: wildcards in the step clause, fuel `_ + 1`", FH + "  | 0, _, _, a => a + 7\n  | _ + 1, _, i, _ => i + 9\n" + FM),
+ ("fuel: every pattern a wildcard", FH + "  | 0, _, _, _ => 3\n  | _ + 1, _, _, _ => 4\n" + FM),
+ ("fuel: a match ends the zero clause (narrow, as before)", FH + "  | 0, _, _, a => match a with\n    | 0 => 5\n    | _ => a\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel reject: `_` in a body is not a binder", FH + "  | 0, _, _, a => a + _\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel reject: `_` as the fuel of the self-call", FH + "  | 0, _, _, a => a\n  | _ + 1, x, i, a => f _ x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel reject: wildcard for the zero literal", FH + "  | _, _, _, a => a\n  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n" + FM),
+ ("fuel: step clause first", FH + "  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n  | 0, x, i, a => a\n" + FM),
+ ("fuel: step clause first, wildcards", FH + "  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n  | 0, _, _, a => a\n" + FM),
+ ("fuel: step clause first, non-tail self-call", "def g : Nat → UInt64 → UInt64\n  | n + 1, a => g n (a + 1) + g n a\n  | 0, a => a\n\n" + M("put [ ] ( g 3 ( rd x 0 ) )")),
+ ("fuel: step clause first, two loops and a plain def", "def g : Nat → UInt64 → UInt64\n  | n + 1, a => g n (a + 2)\n  | 0, a => a\n\ndef k (a : UInt64) : UInt64 := a * 3\n\n"
+   + FH + "  | _ + 1, _, _, a => k a\n  | 0, _, i, _ => i\n" + M("put ( put [ ] ( g 4 ( rd x 0 ) ) ) ( f (len' x) x 5 ( rd x 1 ) )")),
+ ("fuel: step clause first, parenthesised match in the step", FH + "  | n + 1, x, i, a => f n x (i + 1) (match rd x i with\n    | 200 => a\n    | _ => a + rd x i)\n  | 0, x, i, a => a\n" + FM),
+ ("fuel: step clause first after a def with a match", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => 1\n\n" + FH + "  | n + 1, x, i, a => f n x (i + 1) (a + g (rd x i))\n  | 0, x, i, a => a\n" + FM),
+ ("fuel reject: step clause only", FH + "  | n + 1, x, i, a => a\n" + FM),
+ ("fuel reject: step clause twice", FH + "  | n + 1, x, i, a => a\n  | k + 1, x, i, a => a\n" + FM),
+ ("fuel reject: three clauses", FH + "  | n + 1, x, i, a => f n x (i + 1) (a + rd x i)\n  | 0, x, i, a => a\n  | n + 1, x, i, a => a\n" + FM),
+ ("fuel reject: zero clause twice", FH + "  | 0, x, i, a => a\n  | 0, x, i, a => a\n" + FM),
+ ("fuel: step first, a match ends the step clause (narrow: nano ends a match at the next clause)", FH + "  | n + 1, x, i, a => match a with\n    | 3 => 1\n    | _ => f n x (i + 1) a\n  | 0, x, i, a => a\n" + FM),
+ ("fuel reject: a variable clause before the zero clause", FH + "  | n, x, i, a => a\n  | 0, x, i, a => a\n" + FM),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]
