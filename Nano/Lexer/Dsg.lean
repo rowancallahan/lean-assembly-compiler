@@ -365,7 +365,7 @@ def t32 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
           if q == 0 then bnew else t32 n t e (q - 1) s o1
         else bnew
       else bnew
-    else if d == 0 then o else bnew
+    else if d == 0 then if bget s 0 == 0 then o else bnew else bnew
 
 def t41 (t : Buf) : Buf :=
   if t27 16777216 t 0 == 1 then t
