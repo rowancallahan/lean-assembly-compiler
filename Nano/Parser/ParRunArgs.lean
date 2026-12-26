@@ -17,7 +17,7 @@ theorem pArgs_nil (f : Nat) (cx : Cx) (ts : List Tok) (nx : Nat) : pArgs (f + 1)
 
 theorem pArgs_cons (f : Nat) (cx : Cx) (p : Ps) (ps : List Ps) (ts : List Tok) (nx : Nat) :
     pArgs (f + 1) cx (p :: ps) ts nx = (pAtom f cx false ts nx).bind fun (a, ta, r1, nx1) =>
-      if tyMatch p ta then (pArgs f cx ps r1 nx1).map fun (as, r2, nx2) => ((a, ta) :: as, r2, nx2) else none := by
+      if tyMatchN p a ta then (pArgs f cx ps r1 nx1).map fun (as, r2, nx2) => ((a, ta) :: as, r2, nx2) else none := by
   rw [pArgs]
 
 /-- parameter kinds matched by the argument types, position by position -/

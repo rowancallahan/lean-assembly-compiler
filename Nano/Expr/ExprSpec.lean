@@ -31,6 +31,9 @@ def U : X := .c "UInt64" []
 
 def shTy : Sh → X
   | .uw => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+  -- `UInt<k>` (Testing/notes/UINT32.md) has no Expr type yet, and this one is never emitted: `emitAllL` rejects a def
+  -- with such a signature (`sigU`).  A stand-in distinct from every other shape's type keeps `shTy` one-to-one.
+  | .un _ => .c "UInt8" []
   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
 def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
 
@@ -362,6 +365,9 @@ def reserved (n : String) : Bool :=
     "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
     "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
 
+/-- a def's signature mentions a fixed-width scalar `UInt<k>` (Testing/notes/UINT32.md) -/
+def sigU (d : DefI) : Bool := d.res.hasU || d.params.any Ps.hasU
+
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/
 def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd → Option (List (String × X × X))
@@ -371,6 +377,8 @@ def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd �
     if da.id ≠ i then none else
     let (b, st) ← annot da.body st
     let di ← ds[i]?
+    -- `UInt<k>` programs parse and have a `Sem` meaning, but no Expr yet (Testing/notes/UINT32.md): no Denotes link
+    if sigU di then none else
     let (t, v) ← emitDef ds (fun s => n.contains s) di b
     let rest ← emitAllL ds (i + 1) ns as st
     some ((nameS di.name, t, v) :: rest)

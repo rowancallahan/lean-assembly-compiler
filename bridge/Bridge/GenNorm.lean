@@ -80,6 +80,7 @@ def N (d : Name) : Nat → List Sh → X → Expr
 /-- the suffix of a shape's stored equations -/
 def shN : Sh → String
   | .uw => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
+  | .un .w32 => "u32"
 
 /-- the pair encoding at shapes `l`, `r` -/
 def pmkC (l r : Sh) (a b : Expr) : Expr := apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
@@ -196,6 +197,7 @@ where
     | .c "Buf" [] => some .bf
     | .app (.c "List" [0]) (.c "UInt8" []) => some .ls
     | .c "Nat" [] => some .nt
+    | .c "UInt8" [] => some (.un .w32)
     | .app (.app (.c "Prod" [0, 0]) a) b => do some (.p (← shOf a) (← shOf b))
     | _ => none
 
@@ -244,7 +246,7 @@ def allEqs (k : Nat) (o : List (String × X × X)) : List Thm :=
   o.flatMap (defEqs (sigOf o) k)
 
 theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
-  | .uw | .nt | .ls | .bf => rfl
+  | .uw | .nt | .ls | .bf | .un .w32 => rfl
   | .p a b => by
     have : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
     rw [this]

@@ -11,6 +11,12 @@ theorem primSig_one {t : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some (1,
   split at h <;> simp at h
   exact h.2.symm
 
+theorem LenTy_binU (k op : Nat) (a b : Nd) (t : Ty) (r : List Tok) (nx : Nat) : LenTy (binU k op a b, t, r, nx) := by
+  intro as e; unfold binU maskU at e; split at e <;> cases e
+
+theorem LenTy_shiftU (k op : Nat) (a : Nd) (n : Nat) (t : Ty) (r : List Tok) (nx : Nat) : LenTy (shiftU k op a n, t, r, nx) := by
+  intro as e; unfold shiftU maskU at e; split at e <;> cases e
+
 /-- per parse function, with the tail flag off (`pLoop`: when its left operand is; `pCallDef`: a call node, never `len'`) -/
 theorem lenTy_all (f : Nat) :
     (HE (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
@@ -34,6 +40,12 @@ theorem lenTy_all (f : Nat) :
     intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl _; exact nl nofun
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl nofun
+  case L.binLU =>
+    intro cx minp a ta t r nx op p b k r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl (LenTy_binU _ _ _ _ _ _ _)
+  case L.shiftU =>
+    intro cx minp a k t n r' nx op p e ty rr nxr _ _ _ _ nl _; exact nl (LenTy_shiftU _ _ _ _ _ _ _)
+  case L.binU =>
+    intro cx minp a k t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl (LenTy_binU _ _ _ _ _ _ _)
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)

@@ -10,10 +10,11 @@ private theorem shN_prefix : ∀ (a a' : Sh) (r r' : List Char),
     (shN a).toList ++ r = (shN a').toList ++ r' → a = a' ∧ r = r' := by
   intro a
   induction a with
-  | uw => intro a' r r' h; cases a' <;> simp_all [shN]
-  | bf => intro a' r r' h; cases a' <;> simp_all [shN]
-  | ls => intro a' r r' h; cases a' <;> simp_all [shN]
-  | nt => intro a' r r' h; cases a' <;> simp_all [shN]
+  | uw => intro a' r r' h; rcases a' with _ | _ | _ | _ | _ | ⟨⟨⟩⟩ <;> simp_all [shN]
+  | bf => intro a' r r' h; rcases a' with _ | _ | _ | _ | _ | ⟨⟨⟩⟩ <;> simp_all [shN]
+  | ls => intro a' r r' h; rcases a' with _ | _ | _ | _ | _ | ⟨⟨⟩⟩ <;> simp_all [shN]
+  | nt => intro a' r r' h; rcases a' with _ | _ | _ | _ | _ | ⟨⟨⟩⟩ <;> simp_all [shN]
+  | un w => intro a' r r' h; cases w; rcases a' with _ | _ | _ | _ | _ | ⟨⟨⟩⟩ <;> simp_all [shN]
   | p a b iha ihb =>
     intro a' r r' h
     cases a' with
@@ -23,6 +24,7 @@ private theorem shN_prefix : ∀ (a a' : Sh) (r r' : List Char),
       simp only [List.cons.injEq, true_and] at h2
       obtain ⟨h3, h4⟩ := ihb b1 _ _ h2
       subst h1; subst h3; exact ⟨rfl, h4⟩
+    | un w => clear iha ihb; cases w; simp_all [shN]
     | _ => clear iha ihb; simp_all [shN]
 
 theorem shN_inj : ∀ {a b : Sh}, shN a = shN b → a = b := by

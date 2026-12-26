@@ -146,8 +146,17 @@ theorem itRK_lt (a b : Sh) : itRK (iteLtT (.p a b)) = some (.it (.p a b)) := by
   unfold itRK
   show (match shOfE (iteLtT (.p a b)).S with
     | some (.p a b) => some (RK.it (.p a b))
+    | some (.un w) => some (RK.it (.un w))
     | _ => none) = _
   rw [show (iteLtT (.p a b)).S = trS (.p a b) from rfl, shOfE_trS]
+
+theorem itRK_ltU (w : UW) : itRK (iteLtT (.un w)) = some (.it (.un w)) := by
+  unfold itRK
+  show (match shOfE (iteLtT (.un w)).S with
+    | some (.p a b) => some (RK.it (.p a b))
+    | some (.un w) => some (RK.it (.un w))
+    | _ => none) = _
+  rw [show (iteLtT (.un w)).S = trS (.un w) from rfl, shOfE_trS]
 
 theorem it_has {s : Sh} {t : Thm} (ht : t ∈ iteThms s) : HasT (.it s) t :=
   ⟨.bvar 0, by
@@ -155,9 +164,10 @@ theorem it_has {s : Sh} {t : Thm} (ht : t ∈ iteThms s) : HasT (.it s) t :=
     exact ⟨t, ht, rfl⟩⟩
 
 theorem base_or_it {s : Sh} {t : Thm} (ht : t ∈ iteThms s) :
-    basePreEqs.contains t = true ∨ ∃ a b, s = .p a b := by
+    basePreEqs.contains t = true ∨ itRK (iteLtT s) = some (.it s) := by
   cases s with
-  | p a b => exact .inr ⟨a, b, rfl⟩
+  | p a b => exact .inr (itRK_lt a b)
+  | un w => exact .inr (itRK_ltU w)
   | _ =>
     left; apply List.contains_iff_mem.mpr
     simp only [basePreEqs, List.mem_flatMap]
@@ -178,13 +188,13 @@ equations that is not a base `ite` equation -/
 theorem aux_stored {sig : String → Option (List Sh × Sh)} {kf : Nat} {D : List RK} {d : Name} {i : Nat}
     {Γ : List Sh} {b : X} {t : Thm}
     (ht : t ∈ auxEqs sig kf d i Γ b)
-    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf d i Γ b → RK.it (.p a c) ∈ D)
+    (hit : ∀ s, itRK (iteLtT s) = some (.it s) → iteLtT s ∈ auxEqs sig kf d i Γ b → RK.it s ∈ D)
     (hthm : ∀ u ∈ auxEqs sig kf d i Γ b, ∀ x, thmRK u = some x → ∃ y ∈ D, (HasT x u → HasT y u)) :
     basePreEqs.contains t = true ∨ ∃ x ∈ D, HasT x t := by
   rcases aux_cls sig kf d i Γ b t ht with ⟨s, hts, hlt⟩ | ⟨x, hx, hh⟩
-  · rcases base_or_it hts with h | ⟨a, c, rfl⟩
+  · rcases base_or_it hts with h | h
     · exact .inl h
-    · exact .inr ⟨_, hit a c hlt, it_has hts⟩
+    · exact .inr ⟨_, hit s h hlt, it_has hts⟩
   · obtain ⟨y, hy, hyh⟩ := hthm t ht x hx
     exact .inr ⟨y, hy, hyh hh⟩
 
@@ -236,13 +246,13 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
             rw [← ea] at ht0
             rcases List.mem_append.mp ht0 with ht' | ht'
             · exact aux_stored ht'
-                (fun a c hl => List.mem_append_left _ (List.mem_append_left _
-                  (List.mem_filterMap.mpr ⟨_, List.mem_append_left _ hl, itRK_lt a c⟩)))
+                (fun s hs hl => List.mem_append_left _ (List.mem_append_left _
+                  (List.mem_filterMap.mpr ⟨_, List.mem_append_left _ hl, hs⟩)))
                 (fun u hu x hx => ⟨x, List.mem_append_left _ (List.mem_append_right _
                   (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩)), id⟩)
             · exact aux_stored ht'
-                (fun a c hl => List.mem_append_left _ (List.mem_append_left _
-                  (List.mem_filterMap.mpr ⟨_, List.mem_append_right _ hl, itRK_lt a c⟩)))
+                (fun s hs hl => List.mem_append_left _ (List.mem_append_left _
+                  (List.mem_filterMap.mpr ⟨_, List.mem_append_right _ hl, hs⟩)))
                 (fun u hu x hx => ⟨_, List.mem_append_right _ List.mem_cons_self,
                   fun h => lp_has (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩) h⟩)
         · rw [ite_eq_right hc] at ht; simp at ht
@@ -253,8 +263,8 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
           · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, .bvar 0, by
               simp only [RK.toG, List.mem_cons]; right; left; rfl⟩
           · exact aux_stored ht
-              (fun a c hl => List.mem_append_left _ (List.mem_append_left _
-                (List.mem_filterMap.mpr ⟨_, hl, itRK_lt a c⟩)))
+              (fun s hs hl => List.mem_append_left _ (List.mem_append_left _
+                (List.mem_filterMap.mpr ⟨_, hl, hs⟩)))
               (fun u hu x hx => ⟨x, List.mem_append_left _ (List.mem_append_right _
                 (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩)), id⟩)
 

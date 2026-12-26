@@ -38,7 +38,7 @@ name (`PreOk`), so the records are fresh by construction. -/
 def closeName (n : Name) : Bool :=
   match nameRoot n with
   | some r => ["nanoProg", "m", "k", "kb"].contains r || (iteRoots.contains r && match n with
-      | .str (.str .anonymous _) suf => suf.startsWith "p_"
+      | .str (.str .anonymous _) suf => suf.startsWith "p_" || suf == "u32"
       | _ => false)
   | none => false
 

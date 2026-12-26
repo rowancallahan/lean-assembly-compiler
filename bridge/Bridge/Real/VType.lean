@@ -50,7 +50,7 @@ def primSig : String → Option (List Sh × Sh)
 
 /-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`, `Buf`) -/
 def baseSh : Sh → Bool
-  | .uw | .nt | .ls | .bf => true
+  | .uw | .nt | .ls | .bf | .un .w32 => true
   | _ => false
 
 /-- the shapes the general theorem's values take: base shapes and (nested) pairs of them -/

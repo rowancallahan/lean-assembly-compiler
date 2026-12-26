@@ -790,8 +790,15 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hedS : (nb :: sn).eraseDups.length = sn.length + 1 := by rw [eraseDups_of_nodup hndS']; rfl
     have htz0 : tyOk (trRes res) tz = true := tyOk_of htz ((nobot f).1 _ _ _ _ hZ) hzi hzs
     obtain ⟨xj, hxj⟩ := join_s_of htsx hsi hss
-    simp only [hr1, hpatZ, Option.bind_some, hedZ, bne_self_eq_false, henvZ, hZ, htz0, Bool.not_true, ht4, hpatS, hedS,
-      henvS, hS, hxj, Bool.false_eq_true, ite_false]
+    have hU : ((trRes res).hasU || (stateKinds false ts).any Ps.hasU) = false := by
+      rw [Sh.hasU_of_nnt hres, Bool.false_or, List.any_eq_false]
+      intro p hp
+      have := hpsP p hp
+      cases p with
+      | sh s' => rw [Bool.not_eq_true]; exact Sh.hasU_of_nnt this.2.2
+      | _ => simp [Ps.hasU]
+    simp only [hr1, hpatZ, Option.bind_some, hedZ, bne_self_eq_false, henvZ, hZ, tyOkN, htz0, Bool.true_or, Bool.not_true, ht4,
+      hpatS, hedS, henvS, hS, hxj, hU, Bool.false_and, Bool.false_eq_true, ite_false]
     split
     · rename_i hcond
       exfalso

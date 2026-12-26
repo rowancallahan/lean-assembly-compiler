@@ -79,11 +79,13 @@ theorem pLoop_SP {dl : Nat} : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx =
       | (simp only [Option.some.injEq] at h; subst h; exact ha; done)
       | (simp at h; done)
       | exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
+      | exact ih _ _ _ _ _ _ _ h ((SP_shiftU _ _ _ _ _).mpr ha)
       | (obtain ⟨⟨b, tb, r', nx'⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
          simp only at h
-         split at h
-         · exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
-         · simp at h)
+         (repeat' split at h) <;> (try (simp at h; done)) <;>
+           first
+             | exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
+             | exact ih _ _ _ _ _ _ _ h ((SP_binU _ _ _ _ _).mpr ha))
 
 /-- `expr 0 md` at a token that is neither `if` nor `let`: the primary, then the operator loop at precedence 0 -/
 theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSpec n') {md ks st fin cx} (hmd : md < 2)
@@ -236,11 +238,11 @@ theorem binLoop_stop0 {ks st fin n} (h : StarN (n + 1) (.binLoop 0 :: ks, st) ([
 
 theorem pExpr_if {f cx tl r nx} : pExpr (f + 1) cx tl (.k 32 :: r) nx =
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>
-      match isU ta, r1 with
-      | true, .k c :: r2 =>
+      match r1 with
+      | .k c :: r2 =>
         if c = 23 ∨ c = 20 then
           (pBin f cx false 0 r2 nx1).bind fun (b, tb, r3, nx2) =>
-            match isU tb, r3 with
+            match cmpTy a ta b tb, r3 with
             | true, .k 33 :: r4 =>
               (pExpr f cx tl r4 nx2).bind fun (t, tt, r5, nx3) =>
                 match r5 with
@@ -250,7 +252,7 @@ theorem pExpr_if {f cx tl r nx} : pExpr (f + 1) cx tl (.k 32 :: r) nx =
                 | _ => none
             | _, _ => none
         else none
-      | _, _ => none := by
+      | _ => none := by
   simp only [pExpr]; rfl
 
 
@@ -426,15 +428,15 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
       | lit => rfl
       | inp => rw [htb.2] at hbu; cases hbu
       | bot => exact absurd rfl hnbB
-    rw [ht, pExpr_if, pA]; simp only [Option.bind_some, huA]
+    rw [ht, pExpr_if, pA]; simp only [Option.bind_some]
     rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
     · rw [hcA]; simp only [ite_true]
-      rw [pB]; simp only [Option.bind_some, huB, hr4]
+      rw [pB]; simp only [Option.bind_some, cmpTy, huA, huB, Bool.and_self, Bool.true_or, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
       simp [hstI]
     · rw [hcA]; simp only
-      rw [pB]; simp only [Option.bind_some, huB, hr4]
+      rw [pB]; simp only [Option.bind_some, cmpTy, huA, huB, Bool.and_self, Bool.true_or, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
       simp [hstI]

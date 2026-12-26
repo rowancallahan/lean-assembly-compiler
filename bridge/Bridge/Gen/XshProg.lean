@@ -14,11 +14,11 @@ open Bridge.Real.NanoTiny (spine_c)
 /-! ## types and binders -/
 
 theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some s
-  | .uw | .nt | .bf | .ls => rfl
+  | .uw | .nt | .bf | .ls | .un .w32 => rfl
   | .p a b => by simp [shTy, ExprSpec.apps, sigTy.shOf, shOf_shTy a, shOf_shTy b]
 
 theorem sigTy_shTy : ∀ s : Sh, sigTy (shTy s) = some ([], s)
-  | .uw | .nt | .bf | .ls => rfl
+  | .uw | .nt | .bf | .ls | .un .w32 => rfl
   | .p a b => by simp [shTy, ExprSpec.apps, sigTy, sigTy.shOf, shOf_shTy a, shOf_shTy b]
 
 theorem sigTy_piX (r : Sh) : ∀ ps : List Ps, sigTy (piX ps (shTy r)) = some (ps.map psSh, r)
@@ -161,6 +161,9 @@ theorem emitAllL_spec {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {a
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
+    split at h
+    · cases h
+    rename_i hsU
     rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
     rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h

@@ -502,10 +502,13 @@ theorem recNames_nodup {kf : Nat} {o : List (String × X × X)} (hD : ∀ e ∈ 
 
 /-! ## `ProgCk`'s `(recNames R).all closeName` -/
 
-theorem itRK_pair {t : Thm} {r : RK} (h : itRK t = some r) : ∃ a b, r = .it (.p a b) := by
+theorem itRK_pair {t : Thm} {r : RK} (h : itRK t = some r) : (∃ a b, r = .it (.p a b)) ∨ (∃ w, r = .it (.un w)) := by
   unfold itRK at h
   repeat' split at h
-  all_goals first | (simp only [Option.some.injEq] at h; exact ⟨_, _, h.symm⟩) | cases h
+  all_goals first
+    | (simp only [Option.some.injEq] at h; exact .inl ⟨_, _, h.symm⟩)
+    | (simp only [Option.some.injEq] at h; exact .inr ⟨_, h.symm⟩)
+    | cases h
 
 theorem dd_sub : ∀ (rest acc : List RK) (L : List RK), (∀ r ∈ rest, r ∈ L) → (∀ r ∈ acc, r ∈ L) →
     ∀ r ∈ rest.foldl ddStep acc, r ∈ L
@@ -552,6 +555,11 @@ theorem closeName_isAtEq {d : Name} (hd : DefNm d) {j : Nat} {k : Name} (hk : Is
     nameRoot_str _ _ (defNm_ne_anon hd)]
   rcases defNm_root hd with h | h <;> rw [h] <;> simp
 
+theorem closeName_itU {w : UW} {t : Thm} (ht : t ∈ iteThms (.un w)) : closeName t.n = true := by
+  cases w
+  simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+
 theorem closeName_it {a b : Sh} {t : Thm} (ht : t ∈ iteThms (.p a b)) : closeName t.n = true := by
   obtain ⟨r, hr, e⟩ := iteThms_names _ t ht
   rw [e]
@@ -573,9 +581,11 @@ theorem recNames_close {kf : Nat} {o : List (String × X × X)} (hD : ∀ e ∈ 
   have hd := hD e he
   rcases rec_names hre hn with ⟨s, rfl, t, ht, rfl⟩ | ⟨t, ht, k, hk, hnk, -⟩ | ⟨-, hnm⟩
   · rcases (cls_spec (sigOf o) kf e).2.2.1 _ hre with ⟨t', -, h⟩ | ⟨t', -, h⟩ | hm
-    · obtain ⟨a, b, e'⟩ := itRK_pair h
-      cases e'
-      exact closeName_it ht
+    · rcases itRK_pair h with ⟨a, b, e'⟩ | ⟨w, e'⟩
+      · cases e'
+        exact closeName_it ht
+      · cases e'
+        exact closeName_itU ht
     · obtain ⟨k, -, hg⟩ := thmRK_names h
       unfold thmRK at h; split at h
       · cases h

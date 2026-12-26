@@ -310,6 +310,11 @@ theorem lfree_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG,
       obtain ⟨t', ht', rfl⟩ := hen
       exact lfree_ite _ t' ht'
     · cases hx
+      intro en hen
+      simp only [RK.toG, iteRecs, List.map_map, List.mem_map, Function.comp] at hen
+      obtain ⟨t', ht', rfl⟩ := hen
+      exact lfree_ite _ t' ht'
+    · cases hx
   · cases hx
 
 theorem lfree_auxRec {sig : String → Option (List Sh × Sh)} {kf : Nat} {d : Name} {i : Nat} {Γ : List Sh} {b : X}

@@ -1289,6 +1289,9 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
     · cases he
     rcases hdi : ds[j]? with _ | di <;> rw [hdi] at he <;> simp only at he
     · cases he
+    split at he
+    · cases he
+    rename_i hsU
     rcases hed : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [hed] at he <;> simp only at he
     · cases he
     rcases hrest : emitAllL ds (j + 1) ns as st1 with _ | o2 <;> rw [hrest] at he <;> simp only at he

@@ -82,6 +82,7 @@ theorem annOk_ren_aux : ∀ (m : Nat) (x : X), sizeOf x < m → ∀ (k : Nat) (�
           | nt => rw [hv] at h; simp at h
           | bf => rw [hv] at h; simp at h
           | ls => rw [hv] at h; simp at h
+          | un _ => rw [hv] at h; simp at h
       · by_cases hI : ∃ (ls : List Nat) (T c dd t : X), f = ((((X.c "ite" ls).app T).app c).app dd).app t
         · obtain ⟨ls, T, c, dd, t, rfl⟩ := hI
           rw [annOk.eq_8] at h

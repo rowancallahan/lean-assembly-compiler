@@ -29,6 +29,8 @@ theorem pDef_resLst {f : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
       · split at h
         · cases h
         split at h
+        · cases h
+        split at h
         · simp only [Option.bind_eq_some_iff] at h
           obtain ⟨⟨zn, r3⟩, _, h⟩ := h
           split at h
@@ -62,6 +64,8 @@ theorem pDef_resLst {f : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
         obtain ⟨⟨resT, r3⟩, hT, h⟩ := h
         split at h
         · split at h
+          · cases h
+          split at h
           · cases h
           simp only [Option.bind_eq_some_iff] at h
           obtain ⟨⟨b, tb, r5, nx⟩, _, h⟩ := h

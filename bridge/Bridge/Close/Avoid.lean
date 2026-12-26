@@ -107,6 +107,7 @@ theorem avoidC_tr : ∀ {x : X}, avoidX L x = true → avoidC L (tr x) = true
 
 theorem avoidX_shTy (hF : FixOff L) : ∀ s : Sh, avoidX L (shTy s) = true
   | .uw => by simp [shTy, U, avoidX, hF "UInt64" (by simp [fixS])]
+  | .un .w32 => by simp [shTy, avoidX, hF "UInt8" (by simp [fixS])]
   | .bf => by simp [shTy, avoidX, hF "Buf" (by simp [fixS])]
   | .nt => by simp [shTy, avoidX, hF "Nat" (by simp [fixS])]
   | .ls => by simp [shTy, avoidX, hF "List" (by simp [fixS]), hF "UInt8" (by simp [fixS])]

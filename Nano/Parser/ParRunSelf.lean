@@ -145,13 +145,15 @@ theorem pApp_self {g : Nat} {cx : Cx} {x fn : List Nat} {r1 : List Tok} {nx sl :
       match dropInp sps (as.map (·.1)) with
       | [] => none
       | cs => some (.cont (mkPairFlat cs), .bot, r2, nx2) := by
-  simp only [pApp, henv, hs, hf, beq_self_eq_true, ite_true]; rfl
+  have hcv : convName cx x = false := by simp [convName, hs]
+  simp only [pApp, henv, hcv, hs, hf, beq_self_eq_true, ite_true, Bool.false_eq_true, ite_false]; rfl
 
 theorem pApp_self_nt {g : Nat} {cx : Cx} {x fn : List Nat} {r1 : List Tok} {nx sl : Nat} {sps : List Ps}
     (henv : findEnv cx.env x = none) (hs : cx.self = some (x, sps)) (hf : findEnv cx.env fn = some (sl, .fuel)) :
     pApp (g + 1) cx false (.id x :: .id fn :: r1) nx = (pArgs g cx sps r1 nx).map fun (as, r2, nx2) =>
       (.call cx.defs.length (.loc 0 1 :: dropInp sps (as.map (·.1))), .s cx.sres, r2, nx2) := by
-  simp only [pApp, henv, hs, hf, beq_self_eq_true, ite_true, Bool.false_eq_true, ite_false]
+  have hcv : convName cx x = false := by simp [convName, hs]
+  simp only [pApp, henv, hcv, hs, hf, beq_self_eq_true, ite_true, Bool.false_eq_true, ite_false]
 
 theorem toNd_spair {k : Nat} {kids : List RN} : (RN.mk 6 k 0 none false kids).toNd = mkPairFlat (RN.toNdL kids) := by
   rw [RN.toNd_mk]; simp only

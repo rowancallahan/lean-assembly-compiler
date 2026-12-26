@@ -78,6 +78,9 @@ theorem consts_trS : ∀ s : Sh, ∀ n ∈ consts (trS s),
   | .uw, n, h => by
     have e : consts (trS .uw) = [nm "UInt64"] := rfl
     rw [e] at h; simp only [List.mem_singleton] at h; subst h; decide
+  | .un .w32, n, h => by
+    have e : consts (trS (.un .w32)) = [nm "UInt8"] := rfl
+    rw [e] at h; simp only [List.mem_singleton] at h; subst h; decide
   | .nt, n, h => by
     have e : consts (trS .nt) = [nm "Nat"] := rfl
     rw [e] at h; simp only [List.mem_singleton] at h; subst h; decide
@@ -133,6 +136,9 @@ theorem infer_trS : ∀ (s : Sh) (K : Nat), 3 * pc s + 4 ≤ K →
     infer (closeTab []) Gen.fragEqs [] K (trS s) = some (Gen.InferN.sortOf s)
   | .uw, K, hK => by
     have : infer (closeTab []) Gen.fragEqs [] 4 (trS .uw) = some (Gen.InferN.sortOf .uw) := by decide +kernel
+    exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
+  | .un .w32, K, hK => by
+    have : infer (closeTab []) Gen.fragEqs [] 4 (trS (.un .w32)) = some (Gen.InferN.sortOf (.un .w32)) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
   | .nt, K, hK => by
     have : infer (closeTab []) Gen.fragEqs [] 4 (trS .nt) = some (Gen.InferN.sortOf .nt) := by decide +kernel

@@ -72,7 +72,7 @@ theorem pAll (f : Nat) :
   case E.letp =>
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ na nb nt ne hs
     simp [ncN, na hs, nb hs, nt hs, ne hs]
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
@@ -83,6 +83,19 @@ theorem pAll (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
     exact nl hs (by simp [ncN, ha, nb hs])
+  case L.binLU =>
+    intro cx minp a ta t r nx op p b k r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
+    exact nl hs (by unfold binU maskU; split <;> simp [ncN, ha, nb hs])
+  case L.shiftU =>
+    intro cx minp a k t n r' nx op p e ty rr nxr _ _ _ _ nl hs ha
+    exact nl hs (by unfold shiftU maskU; simp only; split <;> simp [ncN, ha])
+  case L.binU =>
+    intro cx minp a k t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
+    exact nl hs (by unfold binU maskU; split <;> simp [ncN, ha, nb hs])
+  case A.to32 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na hs; simp [toU32Nd, maskU, ncN, ncNL, na hs]
+  case A.to64 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na hs; simp [toU64Nd, ncN, na hs]
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
@@ -117,6 +130,8 @@ theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {d
         try dsimp only at h
         split at h
         · try dsimp only at h
+          split at h
+          · simp at h
           split at h
           · simp at h
           · split at h
@@ -160,6 +175,8 @@ theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {d
           try dsimp only at h
           split at h
           · try dsimp only at h
+            split at h
+            · simp at h
             split at h
             · simp at h
             · obtain ⟨⟨b, tb, r5, nx⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
@@ -289,6 +306,9 @@ theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)}
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
+    split at h
+    · cases h
+    rename_i hsU
     rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
     rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h

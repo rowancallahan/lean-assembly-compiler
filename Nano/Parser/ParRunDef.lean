@@ -226,6 +226,12 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
         | inp => simp
         | fuel => exact absurd rfl h1
         | sh w' => simp only [psCode] at h2 h3; simp [Sh.hasN_of_nnt h3 h2]
+      have hU : ((trRes resT).hasU || PS.any Ps.hasU) = false := by
+        rw [Sh.hasU_of_nnt hnnt, Bool.false_or, List.any_eq_false]; intro p hp
+        obtain ⟨h1, h2, h3⟩ := hps p hp
+        cases p with
+        | sh w' => rw [Bool.not_eq_true]; exact Sh.hasU_of_nnt h3
+        | _ => simp [Ps.hasU]
       rw [hpB f (by omega)]
       simp only [Option.bind_some]
       subst ht4
@@ -235,7 +241,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
       rw [hpE f (by omega)]
       have hw20 : (trRes resT).width < 2 ^ 20 := by
         have := hcap2; rw [hP.cur] at this; simpa [cw] using this
-      simp [hok, hcap1, hw20]
+      simp [tyOkN, hok, hcap1, hw20, hU]
       refine ⟨fun p hp => by have h := List.any_eq_false.mp hN2 p hp; cases p <;> first | (simp; done) | simpa using h, ?_⟩
       cases resT <;> rfl
   · have eo := (Star.noOut hstar (by simp [isD, isOutF])).1
@@ -367,6 +373,7 @@ theorem pTy_nt_form : ∀ (f : Nat) (T R : List Tok), pTy f T = some (.sh .nt, R
       split at h1
       all_goals first
         | (cases h1; done)
+        | (split at h1 <;> cases h1; done)
         | (simp only [Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨h1a, rfl⟩ := h1; cases h1a; done)
         | (simp only [Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨h1a, rfl⟩ := h1; cases h1a; done)
         | (simp only [Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨_, rfl⟩ := h1

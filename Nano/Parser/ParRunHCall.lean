@@ -144,7 +144,7 @@ theorem argsV {N : Nat} (hE : ∀ n' < N, ExprSpec n') {cx : Cx} : ∀ {k m : Na
         cases hps with
         | cons hm1 hrest =>
           rw [pArgs_cons, hpa g (by omega)]
-          simp only [Option.bind_some, hm1, ite_true]
+          simp only [Option.bind_some, tyMatchN, hm1, Bool.true_or, ite_true]
           rw [hpargs _ hrest g (by omega)]
           rfl
 
@@ -238,9 +238,11 @@ theorem findD_rows (st : St) (x : List Nat) :
       simp at this ⊢; omega
 
 theorem pApp_call {f : Nat} {cx : Cx} {tl : Bool} {x : List Nat} {r : List Tok} {nx : Nat} (henv : findEnv cx.env x = none)
-    (hself : ∀ sn sps, cx.self = some (sn, sps) → sn ≠ x) : pApp (f + 1) cx tl (.id x :: r) nx = pCallDef f cx x r nx := by
+    (hself : ∀ sn sps, cx.self = some (sn, sps) → sn ≠ x) (hdef : (findDef cx.defs x).isSome = true) :
+    pApp (f + 1) cx tl (.id x :: r) nx = pCallDef f cx x r nx := by
   rw [pApp]
-  simp only [henv]
+  have hcv : convName cx x = false := by simp [convName, Option.isSome_iff_ne_none.mp hdef]
+  simp only [henv, hcv, Bool.false_eq_true, ↓reduceIte]
   cases hs : cx.self with
   | none => rfl
   | some p =>
@@ -329,7 +331,7 @@ theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List
   refine ⟨.s di.res, ⟨hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc',
     fun _ => by rw [htn]; have := hc.dlen; simp only [Nd.SP]; omega, fun f hf _ => ?_⟩
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
-  rw [ht, pApp_call henv hself, pCallDef]
+  rw [ht, pApp_call henv hself (by rw [hfd]; rfl), pCallDef]
   simp only [hfd]
   rw [hpargs di.params hm g (by rw [ht] at hf; simp at hf ⊢; omega)]
   simp only [Option.map_some, List.map_map]

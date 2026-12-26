@@ -12,7 +12,7 @@ def nI : Sh → Nat
   | _ => 4
 
 theorem pc_le_nI : ∀ s : Sh, 4 ≤ nI s ∧ 3 * pc s ≤ nI s
-  | .uw => by simp [pc, nI]
+  | .uw | .un .w32 => by simp [pc, nI]
   | .nt => by simp [pc, nI]
   | .ls => by simp [pc, nI]
   | .bf => by simp [pc, nI]
@@ -52,6 +52,9 @@ theorem infer_inhS : ∀ (s : Sh) (K : Nat), nI s ≤ K →
   | .uw, K, hK => by
     have : infer (closeTab []) Gen.fragEqs [] 4 (inhS .uw) = some (trS .uw) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [nI] at hK; omega)
+  | .un .w32, K, hK => by
+    have : infer (closeTab []) Gen.fragEqs [] 4 (inhS (.un .w32)) = some (trS (.un .w32)) := by decide +kernel
+    exact Bridge.Gen.InferN.infer_mono this (by simp [nI] at hK; omega)
   | .nt, K, hK => by
     have : infer (closeTab []) Gen.fragEqs [] 4 (inhS .nt) = some (trS .nt) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [nI] at hK; omega)
@@ -81,6 +84,9 @@ theorem inhS_tab0 (s : Sh) (K : Nat) (hK : nI s ≤ K) :
 theorem goodN_inhS : ∀ s : Sh, ∀ n ∈ consts (inhS s), goodN n = true
   | .uw => by
     have h : ((consts (inhS .uw)).all goodN) = true := by decide +kernel
+    exact fun n hn => List.all_eq_true.mp h n hn
+  | .un .w32 => by
+    have h : ((consts (inhS (.un .w32))).all goodN) = true := by decide +kernel
     exact fun n hn => List.all_eq_true.mp h n hn
   | .nt => by
     have h : ((consts (inhS .nt)).all goodN) = true := by decide +kernel

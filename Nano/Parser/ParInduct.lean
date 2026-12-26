@@ -82,8 +82,8 @@ structure ExprCl (ME : Nat → MotE) (MB : Nat → MotB) (f : Nat) : Prop where
   ite : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (c : Nat) (r2 : List Tok) (nx1 : Nat)
       (b : Nd) (tb : Ty) (r4 : List Tok) (nx2 : Nat) (t : Nd) (tt : Ty) (r6 : List Tok) (nx3 : Nat)
       (e : Nd) (te : Ty) (r7 : List Tok) (nx4 : Nat) (ty : Ty)
-      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hua : isU ta = true) (hc : (c = 23) ∨ (c = 20))
-      (hb : pBin f cx false 0 r2 nx1 = some (b, tb, .k 33 :: r4, nx2)) (hub : isU tb = true)
+      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hc : (c = 23) ∨ (c = 20))
+      (hb : pBin f cx false 0 r2 nx1 = some (b, tb, .k 33 :: r4, nx2)) (hcm : cmpTy a ta b tb = true)
       (ht : pExpr f cx tl r4 nx2 = some (t, tt, .k 34 :: r6, nx3)) (he : pExpr f cx tl r6 nx3 = some (e, te, r7, nx4))
       (hj : tt.join te = some ty),
     MB f cx false 0 r nx a ta (.k c :: r2) nx1 → MB f cx false 0 r2 nx1 b tb (.k 33 :: r4) nx2 →
@@ -126,6 +126,29 @@ structure LoopCl (ML : Nat → MotL) (MB : Nat → MotB) (f : Nat) : Prop where
       (hl : pLoop f cx minp (.bin op a b) (.s .uw) r' nx2 = some (e, ty, rr, nxr)),
     MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (.bin op a b) (.s .uw) r' nx2 e ty rr nxr →
     ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
+  /-- a numeral, then a `UInt<k>` operand -/
+  binLU : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (k : UW)
+      (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isU ta = true) (ht : ¬ ((t = 28) ∨ (t = 29)))
+      (hb : pBin f cx false (p + 1) r nx = some (b, .s (.un k), r', nx2)) (hlit : litU k.bits a ta = true)
+      (hl : pLoop f cx minp (binU k.bits op a b) (.s (.un k)) r' nx2 = some (e, ty, rr, nxr)),
+    MB f cx false (p + 1) r nx b (.s (.un k)) r' nx2 → ML f cx minp (binU k.bits op a b) (.s (.un k)) r' nx2 e ty rr nxr →
+    ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
+  /-- a `UInt<k>` value shifted by a numeral -/
+  shiftU : ∀ (cx : Cx) (minp : Nat) (a : Nd) (k : UW) (t n : Nat) (r' : List Tok) (nx op p : Nat)
+      (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (ht : (t = 28) ∨ (t = 29))
+      (hl : pLoop f cx minp (shiftU k.bits op a n) (.s (.un k)) r' nx = some (e, ty, rr, nxr)),
+    ML f cx minp (shiftU k.bits op a n) (.s (.un k)) r' nx e ty rr nxr →
+    ML (f + 1) cx minp a (.s (.un k)) (.k t :: .num n :: r') nx e ty rr nxr
+  /-- a `UInt<k>` left operand and a `UInt<k>` / numeral right operand -/
+  binU : ∀ (cx : Cx) (minp : Nat) (a : Nd) (k : UW) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
+      (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (ht : ¬ ((t = 28) ∨ (t = 29)))
+      (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2)) (hub : okUn k b tb = true)
+      (hl : pLoop f cx minp (binU k.bits op a b) (.s (.un k)) r' nx2 = some (e, ty, rr, nxr)),
+    MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (binU k.bits op a b) (.s (.un k)) r' nx2 e ty rr nxr →
+    ML (f + 1) cx minp a (.s (.un k)) (.k t :: r) nx e ty rr nxr
 
 /-- `pApp`: a prim application, an atom, a tail self-call (CONTINUE), a non-tail self-call (G5), a call of an earlier def -/
 structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC : Nat → MotC) (f : Nat) : Prop where
@@ -154,6 +177,16 @@ structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC 
       (hn : findEnv cx.env n = none) (hc : pCallDef f cx n r nx = some (e, ty, r', nx'))
       (hft : ∀ (tl' : Bool), pApp (f + 1) cx tl' (.id n :: r) nx = pCallDef f cx n r nx),
     MC f cx n r nx e ty r' nx' → MA (f + 1) cx tl (.id n :: r) nx e ty r' nx'
+  /-- the conversion `toU32 a` -/
+  to32 : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat)
+      (hn : findEnv cx.env n = none) (hcv : convName cx n = true) (h32 : n = TOU32)
+      (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hu : isU ta = true),
+    MT f cx false r nx a ta r1 nx1 → MA (f + 1) cx tl (.id n :: r) nx (toU32Nd a) (.s (.un .w32)) r1 nx1
+  /-- the conversion `toU64 a` -/
+  to64 : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat)
+      (hn : findEnv cx.env n = none) (hcv : convName cx n = true) (h32 : ¬ n = TOU32)
+      (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hu : okUn .w32 a ta = true),
+    MT f cx false r nx a ta r1 nx1 → MA (f + 1) cx tl (.id n :: r) nx (toU64Nd a) (.s .uw) r1 nx1
 
 /-- `pCallDef`: the call of an earlier def -/
 structure CallCl (MC : Nat → MotC) (MG : Nat → MotG) (f : Nat) : Prop where
@@ -166,7 +199,7 @@ structure ArgsCl (MG : Nat → MotG) (MT : Nat → MotE) (f : Nat) : Prop where
   nil : ∀ (cx : Cx) (ts : List Tok) (nx : Nat), MG (f + 1) cx [] ts nx [] ts nx
   cons : ∀ (cx : Cx) (p : Ps) (ps : List Ps) (ts : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat)
       (as : List (Nd × Ty)) (r2 : List Tok) (nx2 : Nat)
-      (ha : pAtom f cx false ts nx = some (a, ta, r1, nx1)) (hm : tyMatch p ta = true)
+      (ha : pAtom f cx false ts nx = some (a, ta, r1, nx1)) (hm : tyMatchN p a ta = true)
       (hg : pArgs f cx ps r1 nx1 = some (as, r2, nx2)),
     MT f cx false ts nx a ta r1 nx1 → MG f cx ps r1 nx1 as r2 nx2 → MG (f + 1) cx (p :: ps) ts nx ((a, ta) :: as) r2 nx2
 
@@ -239,20 +272,19 @@ theorem pExpr_step {ME : Nat → MotE} {MB : Nat → MotB} {f : Nat} (c : ExprCl
     obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
     simp only at h
     split at h
-    · rename_i hua
-      split at h
+    · split at h
       · rename_i hc
         obtain ⟨⟨b, tb, r3, nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
         simp only at h
         split at h
-        · rename_i hub
+        · rename_i hcm
           obtain ⟨⟨t, tt, r5, nx3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
           simp only at h
           split at h
           · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
             obtain ⟨ty', hj, he⟩ := Option.map_eq_some_iff.1 h
             simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-            exact c.ite _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha hua hc hb hub ht hel hj
+            exact c.ite _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha hc hb hcm ht hel hj
               (hB _ _ _ _ _ _ _ _ _ ha) (hB _ _ _ _ _ _ _ _ _ hb) (hE _ _ _ _ _ _ _ _ ht) (hE _ _ _ _ _ _ _ _ hel)
           · cases h
         · cases h
@@ -303,8 +335,28 @@ theorem pLoop_step {ML : Nat → MotL} {MB : Nat → MotB} {f : Nat} (c : LoopCl
             · rename_i hub
               exact c.bin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu ht hb hub h
                 (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
-            · cases h
-        · cases h
+            · split at h
+              · split at h
+                · rename_i hlit
+                  exact c.binLU _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu ht hb hlit h
+                    (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+                · cases h
+              · cases h
+        · split at h
+          · split at h
+            · rename_i ht
+              split at h
+              · exact c.shiftU _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp ht h (hL _ _ _ _ _ _ _ _ _ _ h)
+              · cases h
+            · rename_i ht
+              obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
+              simp only at h
+              split at h
+              · rename_i hub
+                exact c.binU _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp ht hb hub h
+                  (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+              · cases h
+          · cases h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
 
@@ -327,6 +379,24 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
     · rename_i hn
       exact c.atom _ _ _ _ _ _ _ _ h (fun _ => by simp only [pApp, hn]) (hT _ _ _ _ _ _ _ _ h)
     · rename_i hn
+      split at h
+      · rename_i hcv
+        obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
+        simp only at h
+        split at h
+        · rename_i h32
+          split at h
+          · rename_i hu
+            simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+            exact c.to32 _ _ _ _ _ _ _ _ _ hn hcv h32 ha hu (hT _ _ _ _ _ _ _ _ ha)
+          · cases h
+        · rename_i h32
+          split at h
+          · rename_i hu
+            simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+            exact c.to64 _ _ _ _ _ _ _ _ _ hn hcv h32 ha hu (hT _ _ _ _ _ _ _ _ ha)
+          · cases h
+      rename_i hcv
       split at h
       · rename_i hself
         split at h
@@ -356,9 +426,9 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
               · cases h
             · cases h
         · rename_i hsn
-          exact c.call _ _ _ _ _ _ _ _ _ hn h (fun _ => by simp only [pApp, hn, hself, hsn]; rfl) (hC _ _ _ _ _ _ _ _ h)
+          exact c.call _ _ _ _ _ _ _ _ _ hn h (fun _ => by simp only [pApp, hn, hcv, hself, hsn]; rfl) (hC _ _ _ _ _ _ _ _ h)
       · rename_i hself
-        exact c.call _ _ _ _ _ _ _ _ _ hn h (fun _ => by simp only [pApp, hn, hself]) (hC _ _ _ _ _ _ _ _ h)
+        exact c.call _ _ _ _ _ _ _ _ _ hn h (fun _ => by simp only [pApp, hn, hcv, hself]; rfl) (hC _ _ _ _ _ _ _ _ h)
   · fuel_eq
     exact c.atom _ _ _ _ _ _ _ _ h (fun _ => pApp.eq_4 _ _ _ _ _ ‹_› ‹_›) (hT _ _ _ _ _ _ _ _ h)
 
@@ -512,6 +582,24 @@ theorem NdCl.mkPairFlat {P : Nd → Prop} (c : NdCl P) (cs : List Nd) (h : ∀ x
   | [] => exact c.pair _ h
   | _ :: _ :: _ => exact c.pair _ h
 
+/-- the `UInt<k>` forms are `bin` / `const` nodes (and `len'` for the `toU32` marker) -/
+theorem NdCl.maskU {P : Nd → Prop} (c : NdCl P) (k : Nat) (e : Nd) (h : P e) : P (maskU k e) :=
+  c.bin _ _ _ (c.bin _ _ _ h (c.const _)) (c.const _)
+theorem NdCl.binU {P : Nd → Prop} (c : NdCl P) (k op : Nat) (a b : Nd) (ha : P a) (hb : P b) : P (binU k op a b) := by
+  unfold ParSpec.binU; split
+  · exact c.maskU _ _ (c.bin _ _ _ ha hb)
+  · exact c.bin _ _ _ ha hb
+theorem NdCl.shiftU {P : Nd → Prop} (c : NdCl P) (k op : Nat) (a : Nd) (n : Nat) (ha : P a) : P (shiftU k op a n) := by
+  unfold ParSpec.shiftU; simp only; split
+  · exact c.maskU _ _ (c.bin _ _ _ ha (c.bin _ _ _ (c.const _) (c.const _)))
+  · exact c.bin _ _ _ ha (c.bin _ _ _ (c.const _) (c.const _))
+theorem NdCl.toU32Nd {P : Nd → Prop} (c : NdCl P) (e : Nd) (h : P e) : P (toU32Nd e) := by
+  have hl : P (.prim 1 []) := c.prim 39 1 [.inp] .nt [.const 0] rfl rfl (fun x _ => by
+    have : x = .const 0 := by simpa using ‹x ∈ [Nd.const 0]›
+    rw [this]; exact c.const _)
+  exact c.bin _ _ _ (c.maskU _ _ h) (c.bin _ _ _ hl hl)
+theorem NdCl.toU64Nd {P : Nd → Prop} (c : NdCl P) (e : Nd) (h : P e) : P (toU64Nd e) := c.bin _ _ _ h (c.const _)
+
 /-- the arguments of a call: the non-input ones of `P` argument nodes -/
 theorem NdCl.args {P : Nd → Prop} {as : List (Nd × Ty)} (h : ∀ x ∈ as, P x.1) (ps : List Ps) :
     ∀ x ∈ dropInp ps (as.map (·.1)), P x := fun x hx => by
@@ -533,7 +621,7 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
   case E.letp =>
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
   case E.ite =>
-    intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ na nb nt ne
     exact c.ite _ _ _ _ _ na nb nt ne
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
@@ -543,6 +631,16 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl (c.bin _ _ _ na (c.const _))
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
+  case L.binLU =>
+    intro cx minp a ta t r nx op p b k r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl (c.binU _ _ _ _ na nb)
+  case L.shiftU =>
+    intro cx minp a k t n r' nx op p e ty rr nxr _ _ _ _ nl na; exact nl (c.shiftU _ _ _ _ na)
+  case L.binU =>
+    intro cx minp a k t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl na; exact nl (c.binU _ _ _ _ na nb)
+  case A.to32 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na; exact c.toU32Nd _ na
+  case A.to64 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na; exact c.toU64Nd _ na
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
     exact c.prim _ _ _ _ _ hp (by simp [ng.1]) (fun x hx => by

@@ -16,6 +16,8 @@ theorem pDef_cap (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da
         split at h
         · split at h
           · cases h
+          split at h
+          · cases h
           · split at h
             · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
               simp only at h
@@ -51,6 +53,8 @@ theorem pDef_cap (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da
           simp only at h
           split at h
           · split at h
+            · cases h
+            split at h
             · cases h
             · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
               simp only at h

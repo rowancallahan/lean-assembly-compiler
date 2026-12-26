@@ -71,6 +71,8 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
         · try dsimp only at h
           split at h
           · simp at h
+          split at h
+          · simp at h
           · split at h
             · obtain ⟨⟨zn, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
               try dsimp only at h
@@ -110,6 +112,8 @@ theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {
           try dsimp only at h
           split at h
           · try dsimp only at h
+            split at h
+            · simp at h
             split at h
             · simp at h
             · obtain ⟨⟨b, tb, r5, nx⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
@@ -420,7 +424,7 @@ theorem Cn_c (n : String) (ls : List Nat) (hn : n ∈ FL) : Cn defs sf L nc (.c 
   subst hm; exact Or.inl hn
 
 theorem Cn_shTy : ∀ s : Sh, Cn defs sf L nc (shTy s)
-  | .uw | .bf | .ls | .nt => by
+  | .uw | .bf | .ls | .nt | .un .w32 => by
     intro m hm; simp [shTy, U, consts] at hm; rcases hm with rfl | rfl | rfl <;> simp [FL]
   | .p a b => by
     simp only [shTy]
@@ -721,6 +725,9 @@ theorem emitAllL_len {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
+    split at h
+    · cases h
+    rename_i hsU
     rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
     rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
@@ -748,6 +755,9 @@ theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
+    split at h
+    · cases h
+    rename_i hsU
     rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
     rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h

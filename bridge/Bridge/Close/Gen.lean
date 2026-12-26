@@ -23,6 +23,7 @@ open Bridge.Real.NanoDen (nm nm2)
 /-- an inhabitant of a shape's type (the witnesses `cases_step` asks for) -/
 def inhS : Sh → Expr
   | .uw => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
+  | .un .w32 => Real.NanoDen.byteC 0
   | .nt => Real.NanoLDen.litC 0
   | .ls => Real.NanoDen.encL []
   | .bf => .const (nm "bnew") []
@@ -32,7 +33,7 @@ def inhS : Sh → Expr
 def shOfE : Expr → Option Sh
   | .app (.app (.const p _) a) b =>
     if p == nm "Prod" then do pure (.p (← shOfE a) (← shOfE b)) else none
-  | e => [Sh.uw, .nt, .ls, .bf].find? (trS · == e)
+  | e => [Sh.uw, .nt, .ls, .bf, .un .w32].find? (trS · == e)
 
 def inhE (e : Expr) : Expr := ((shOfE e).map inhS).getD (.bvar 0)
 
@@ -49,6 +50,7 @@ def itRK (t : Thm) : Option RK :=
   match t.n with
   | .str (.str .anonymous "ite_lt") _ => match shOfE t.S with
     | some (.p a b) => some (.it (.p a b))
+    | some (.un w) => some (.it (.un w))
     | _ => none
   | _ => none
 

@@ -1,6 +1,7 @@
 /- Nano/Parser/ParSerLen: the serialization of a parsed program is linear in its tokens (box D, item hXl):
-`ser_len : ParsesProgram ts p → (serialize p).length ≤ 4 * ts.length + 1`.  Every expression node costs at most 3 words
-per consumed token; a def header + terminator costs 8 words for at least 2 tokens.  Widths and slot numbers are NOT
+`ser_len : ParsesProgram ts p → (serialize p).length ≤ 16 * ts.length + 1`.  Every expression node costs at most 16 words
+per consumed token (3 before `UInt<k>`: a masked operator is 10 words for its one token, `toU32` 16); a def header +
+terminator costs 8 words for at least 2 tokens.  Widths and slot numbers are NOT
 bounded by the parser (nested pair lets double widths); only the word count is. -/
 import Nano.Parser.ParInduct
 namespace ParSerLen
@@ -24,22 +25,33 @@ theorem L_mkPairFlat : ∀ cs : List Nd, L (mkPairFlat cs) ≤ 2 + (serL cs).len
   | [c] => by simp [mkPairFlat, serL]
   | c :: d :: r => by simp only [L, mkPairFlat, Nd.ser, List.length_cons]; omega
 
+/-- the `UInt<k>` forms: a mask is 8 words, a shift amount 6, the `toU32` marker 8 -/
+theorem L_binU (k op : Nat) (a b : Nd) : L (binU k op a b) ≤ L a + L b + 10 := by
+  unfold binU; split <;> simp only [L, maskU, Nd.ser, List.length_cons, List.length_append, List.length_nil] <;> omega
+theorem L_shiftU (k op : Nat) (a : Nd) (n : Nat) : L (shiftU k op a n) ≤ L a + 16 := by
+  unfold shiftU; simp only; split <;>
+    simp only [L, maskU, Nd.ser, List.length_cons, List.length_append, List.length_nil] <;> omega
+theorem L_toU32 (a : Nd) : L (toU32Nd a) = L a + 16 := by
+  simp only [L, toU32Nd, maskU, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil]
+theorem L_toU64 (a : Nd) : L (toU64Nd a) = L a + 4 := by
+  simp only [L, toU64Nd, Nd.ser, List.length_cons, List.length_append, List.length_nil]
+
 /-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
-theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b ≤ 3 * c) :
-    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1 + 1) := by
+theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 16 * b ≤ 16 * c) :
+    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 16 * b ≤ 16 * (c + 1 + 1) := by
   have := serL_dropInp ps xs; simp only [List.length_nil]; omega
 
-/-- at most 3 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
+/-- at most 16 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
 `pCallDef`: 3 more, for the name token `pApp` consumed) -/
 theorem len_all (f : Nat) :
-    (HE (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HL (fun _ _ _ a _ ts _ e _ r _ => L e + 3 * r.length ≤ L a + 3 * ts.length) f) ∧
-    (HA (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HC (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 + 3 * ts.length) f) ∧
-    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HT (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HU (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) := by
+    (HE (fun _ _ _ ts _ e _ r _ => L e + 16 * r.length ≤ 16 * ts.length) f) ∧
+    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 16 * r.length ≤ 16 * ts.length) f) ∧
+    (HL (fun _ _ _ a _ ts _ e _ r _ => L e + 16 * r.length ≤ L a + 16 * ts.length) f) ∧
+    (HA (fun _ _ _ ts _ e _ r _ => L e + 16 * r.length ≤ 16 * ts.length) f) ∧
+    (HC (fun _ _ _ ts _ e _ r _ => L e + 16 * r.length ≤ 3 + 16 * ts.length) f) ∧
+    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 16 * r.length ≤ 16 * ts.length) f) ∧
+    (HT (fun _ _ _ ts _ e _ r _ => L e + 16 * r.length ≤ 16 * ts.length) f) ∧
+    (HU (fun _ _ ts _ e _ r _ => L e + 16 * r.length ≤ 16 * ts.length) f) := by
   refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
   -- by default: the clause returns a sub-result as it is (fall-throughs), or builds a node of constant size from
   -- the tokens it consumed
@@ -54,7 +66,7 @@ theorem len_all (f : Nat) :
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ na nb nt ne
     simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega
@@ -66,6 +78,19 @@ theorem len_all (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nl nb ⊢; omega
+  case L.binLU =>
+    intro cx minp a ta t r nx op p b k r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
+    have := L_binU k.bits op a b; simp only [L, List.length_cons] at this nl nb ⊢; omega
+  case L.shiftU =>
+    intro cx minp a k t n r' nx op p e ty rr nxr _ _ _ _ nl
+    have := L_shiftU k.bits op a n; simp only [L, List.length_cons] at this nl ⊢; omega
+  case L.binU =>
+    intro cx minp a k t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl
+    have := L_binU k.bits op a b; simp only [L, List.length_cons] at this nl nb ⊢; omega
+  case A.to32 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na; have := L_toU32 a; simp only [List.length_cons] at *; omega
+  case A.to64 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na; have := L_toU64 a; simp only [List.length_cons] at *; omega
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
@@ -101,7 +126,7 @@ theorem len_all (f : Nat) :
     simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
 
 theorem pExpr_len {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) :
-    L e + 3 * r.length ≤ 3 * ts.length :=
+    L e + 16 * r.length ≤ 16 * ts.length :=
   (len_all f).1 _ _ _ _ _ _ _ _ h
 
 /-! ## headers consume tokens -/
@@ -121,6 +146,7 @@ theorem pTy_le : ∀ f, (∀ ts t r, pTyAtom f ts = some (t, r) → r.length < t
            simp only at h; split at h
            · cases h; simp only [List.length_cons] at *; omega
            · cases h)
+        | (split at h <;> cases h; simp only [List.length_cons]; omega)
         | cases h
     · unfold pTy at h
       obtain ⟨⟨a, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
@@ -211,7 +237,7 @@ theorem armPat_le (n : Nat) : ∀ ts l r, armPat n ts = some (l, r) → r.length
 
 /-! ## defs and programs -/
 theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) :
-    da.ser.length + 4 * r.length ≤ 4 * ts.length := by
+    da.ser.length + 16 * r.length ≤ 16 * ts.length := by
   unfold pDef at h
   split at h
   · split at h
@@ -225,6 +251,8 @@ theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r
         · split at h
           · cases h
           · split at h
+            · cases h
+            split at h
             · obtain ⟨⟨zn, r3⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
               have e3 := armPat_le _ _ _ _ h3
               split at h
@@ -265,7 +293,9 @@ theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r
           split at h
           · split at h
             · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
+            · split at h
+              · cases h
+              obtain ⟨⟨b, tb, r5, nx⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
               have e5 := pExpr_len h5
               simp only at h
               split at h
@@ -280,7 +310,7 @@ theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r
   · cases h
 
 theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
-    pDefs fuel f defs ts = some (ds, as) → (as.flatMap DefA.ser).length ≤ 4 * ts.length
+    pDefs fuel f defs ts = some (ds, as) → (as.flatMap DefA.ser).length ≤ 16 * ts.length
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | f + 1, defs, ts, ds, as, h => by
     unfold pDefs at h
@@ -328,7 +358,7 @@ theorem tokens_len {ts : List UInt64} {toks : List Tok} (h : tokens ts = some to
   have := detokA_len _ _ _ _ h; simpa using this
 
 /-- **the serialization is linear in the token stream** -/
-theorem ser_len {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) : (serialize p).length ≤ 4 * ts.length + 1 := by
+theorem ser_len {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) : (serialize p).length ≤ 16 * ts.length + 1 := by
   unfold ParsesProgram refParse at h
   obtain ⟨toks, ht, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨⟨ds, as⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h

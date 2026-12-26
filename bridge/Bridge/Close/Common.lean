@@ -119,6 +119,7 @@ theorem shOfE_trS : ∀ (s : Sh), shOfE (trS s) = some s := by
   | nt => decide +kernel
   | ls => decide +kernel
   | bf => decide +kernel
+  | un w => cases w; decide +kernel
   | p a b iha ihb =>
     simp only [trS, shTy] at *
     have : trName "Prod" = Real.NanoDen.nm "Prod" := by decide +kernel
@@ -130,6 +131,7 @@ theorem itRK_it {t : Thm} {r : RK} (h : itRK t = some r) : ∃ s, r = .it s := b
   unfold itRK at h
   split at h
   · split at h
+    · cases h; exact ⟨_, rfl⟩
     · cases h; exact ⟨_, rfl⟩
     · cases h
   · cases h

@@ -55,6 +55,14 @@ theorem names_it (a b : Sh) : ∀ en ∈ (RK.it (.p a b)).toG, closeName en.name
     simp only [Ent.name, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, nm, nameRoot, iteRoots]
     simp [hp]
 
+theorem names_itU (w : UW) : ∀ en ∈ (RK.it (.un w)).toG, closeName en.name = true := by
+  intro en hen
+  simp only [RK.toG, iteRecs, List.map_map, List.mem_map, Function.comp] at hen
+  obtain ⟨t, ht, rfl⟩ := hen
+  cases w
+  simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+
 theorem names_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG, closeName en.name = true := by
   unfold itRK at hx
   split at hx
@@ -62,6 +70,8 @@ theorem names_itRK {t : Thm} {x : RK} (hx : itRK t = some x) : ∀ en ∈ x.toG,
     · rename_i a b _
       cases hx
       exact names_it a b
+    · cases hx
+      exact names_itU _
     · cases hx
   · cases hx
 

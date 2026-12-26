@@ -5,6 +5,7 @@ Writes the def headers (`DefI` list), each def's Nat slots and the side flags of
 emitAll on C's AST, Nano/Expr/CExpr.lean). -/
 def shS : Sh → String
   | .uw => ".uw" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
+  | .un .w32 => "(.un .w32)"
 def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
 def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}⟩"
 def bl (l : List Bool) : String := s!"[{", ".intercalate (l.map toString)}]"

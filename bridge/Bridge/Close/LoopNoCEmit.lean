@@ -23,6 +23,7 @@ theorem allC_U : allC P U = true := hc "UInt64" (by decide)
 
 theorem allC_shTy : ∀ s : Sh, allC P (shTy s) = true
   | .uw => allC_U hc
+  | .un .w32 => hc "UInt8" (by decide)
   | .nt => hc "Nat" (by decide)
   | .bf => hc "Buf" (by decide)
   | .ls => by

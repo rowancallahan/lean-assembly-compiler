@@ -17,6 +17,7 @@ partial def nd : Nd → String
   | .cont e => s!"(.cont {nd e})"
 def shS : Sh → String
   | .uw => ".uw" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
+  | .un .w32 => "(.un .w32)"
 def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
 def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}⟩"
 def daS (d : DefA) : String :=

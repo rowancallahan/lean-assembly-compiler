@@ -37,6 +37,19 @@ theorem SM_loc (cx nx s w) : SM cx nx (.loc s w) := ⟨fun _ => rfl, fun _ _ => 
 theorem SM_bin {cx nx o a b} (ha : SM cx nx a) (hb : SM cx nx b) : SM cx nx (.bin o a b) :=
   ⟨fun hs => by simp [callsLt, ha.1 hs, hb.1 hs], fun hs h1 => by simp [selfOkS, ha.2.1 hs h1, hb.2.1 hs h1], nofun⟩
 
+theorem SM_maskU {cx nx a} (k : Nat) (ha : SM cx nx a) : SM cx nx (maskU k a) :=
+  SM_bin (SM_bin ha (SM_const _ _ _)) (SM_const _ _ _)
+
+theorem SM_binU {cx nx a b} (k o : Nat) (ha : SM cx nx a) (hb : SM cx nx b) : SM cx nx (binU k o a b) := by
+  unfold binU; split
+  · exact SM_maskU k (SM_bin ha hb)
+  · exact SM_bin ha hb
+
+theorem SM_shiftU {cx nx a} (k o n : Nat) (ha : SM cx nx a) : SM cx nx (shiftU k o a n) := by
+  unfold shiftU; simp only; split
+  · exact SM_maskU k (SM_bin ha (SM_bin (SM_const _ _ _) (SM_const _ _ _)))
+  · exact SM_bin ha (SM_bin (SM_const _ _ _) (SM_const _ _ _))
+
 theorem SM_ite {cx nx c a b t e} (ha : SM cx nx a) (hb : SM cx nx b) (ht : SM cx nx t) (he : SM cx nx e) :
     SM cx nx (.ite c a b t e) :=
   ⟨fun hs => by simp [callsLt, ha.1 hs, hb.1 hs, ht.1 hs, he.1 hs],
@@ -115,7 +128,7 @@ theorem sm_all (f : Nat) :
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ ht _ _ na nb nt ne
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ hb _ ht _ _ na nb nt ne
     have m1 := mB ha; have m2 := mB hb; have m3 := mE ht
     exact SM_ite na (nb.anti m1) (nt.anti (by omega)) (ne.anti (by omega))
   case B.op =>
@@ -129,6 +142,23 @@ theorem sm_all (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
+  case L.binLU =>
+    intro cx minp a ta t r nx op p b k r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
+    have m1 := mB hb
+    exact nl n0 (by omega) (SM_binU _ _ na (nb.anti hn0))
+  case L.shiftU =>
+    intro cx minp a k t n r' nx op p e ty rr nxr _ _ _ _ nl n0 hn0 na
+    exact nl n0 hn0 (SM_shiftU _ _ _ na)
+  case L.binU =>
+    intro cx minp a k t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl n0 hn0 na
+    have m1 := mB hb
+    exact nl n0 (by omega) (SM_binU _ _ na (nb.anti hn0))
+  case A.to32 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na
+    exact SM_bin (SM_maskU 32 na) (SM_bin (SM_prim (fun _ h => by cases h)) (SM_prim (fun _ h => by cases h)))
+  case A.to64 =>
+    intro cx tl n r nx a ta r1 nx1 _ _ _ _ _ na
+    exact SM_bin na (SM_const _ _ _)
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
   case A.cont =>
@@ -193,6 +223,8 @@ theorem pDef_selfOK (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) 
         split at h
         · split at h
           · cases h
+          split at h
+          · cases h
           · split at h
             · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
               simp only at h
@@ -231,6 +263,8 @@ theorem pDef_selfOK (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) 
           split at h
           · rcases hbs : bindSlots 0 false groups with ⟨env, ps, npw⟩
             simp only [hbs] at h
+            split at h
+            · cases h
             split at h
             · cases h
             · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h

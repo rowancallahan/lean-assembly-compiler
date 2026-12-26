@@ -7,7 +7,17 @@ open ParSpec
 /-- no `Nat` inside a pair (Par1 rejects code 4 as a pair component, v10) -/
 def _root_.ParSpec.Sh.nnt : Sh → Bool
   | .p a b => a != .nt && b != .nt && a.nnt && b.nnt
+  -- Par1 builds no `UInt<k>` shape yet (Testing/notes/UINT32.md)
+  | .un _ => false
   | _ => true
+
+theorem _root_.ParSpec.Sh.hasU_of_nnt {s : Sh} (h : s.nnt = true) : s.hasU = false := by
+  induction s with
+  | p a b iha ihb =>
+    simp only [Sh.nnt, Bool.and_eq_true] at h
+    simp [Sh.hasU, iha h.1.2, ihb h.2]
+  | un _ => simp [Sh.nnt] at h
+  | _ => rfl
 
 theorem _root_.ParSpec.Sh.hasN_of_nnt {s : Sh} (h : s.nnt = true) (hn : s ≠ .nt) : s.hasN = false := by
   induction s with

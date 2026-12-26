@@ -27,6 +27,7 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
   | nt => decide +kernel
   | ls => decide +kernel
   | bf => decide +kernel
+  | un w => cases w; decide +kernel
   | p a b iha ihb =>
     have hF : FixOff closeName := fixOff_of (fun _ h => h)
     have hm : closeName (Real.NanoDen.nm2 "Prod" "mk") = false := by decide +kernel

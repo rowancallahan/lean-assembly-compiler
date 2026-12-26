@@ -65,6 +65,7 @@ theorem pTy_noLs : ∀ f, (∀ ts t r, pTyAtom f ts = some (t, r) → t ≠ .sh 
       all_goals first
         | (cases h; done)
         | (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; simp)
+        | (split at h <;> cases h; simp)
         | (obtain rfl : f = _ := Nat.succ.inj ‹f + 1 = _›
            obtain ⟨⟨t1, r1⟩, h1, h2⟩ := Option.bind_eq_some_iff.mp h
            simp only at h2

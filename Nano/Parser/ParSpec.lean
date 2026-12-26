@@ -18,7 +18,10 @@ Written as a plain recursive descent over decoded tokens (fuel = a bound that is
   conditions, operands, call arguments, `let` values, tuple fields) it becomes `CONTINUE e` (flat PAIR of the non-input states, bare when one; a loop
   whose only state is the input is rejected: CONTINUE needs a payload); elsewhere (G5) it is `CALL k (LOCAL 0 1, e1'..)`, k = this def's id (fuel =
   slot 0, which holds the predecessor), of the loop's result shape;
-* the program is a non-empty def list ending in `m (x : List UInt8) : List UInt8`.
+* the program is a non-empty def list ending in `m (x : List UInt8) : List UInt8`;
+* `UInt32` (Testing/notes/UINT32.md): a one-word scalar, typed by the parser and lowered to the 64-bit nodes: `+ - *` then a mask
+  (`<<< 32 >>> 32`), `/ % &&& ||| ^^^ < ==` as they are, shifts by `n &&& 31` (`<<<` masked); numerals `< 2^32`; `toU32` / `toU64` convert, nothing
+  else mixes UInt32 with UInt64.  Par1 does not accept it yet.
 Anything else is rejected (`none`). -/
 import Nano.Lexer.Lex2Spec
 namespace ParSpec
@@ -52,10 +55,16 @@ def detok (f : Nat) (l : List Nat) : Option (List Tok) := detokA f l []
 def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.map UInt64.toNat)
 
 /-! ## shapes, types, resolved nodes -/
-/-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`) -/
-inductive Sh | uw | bf | ls | nt | p (a b : Sh) deriving DecidableEq, Repr
+/-- the fixed-width scalar types below UInt64 (`UInt32` today) -/
+inductive UW | w32 deriving DecidableEq, Repr
+def UW.bits : UW → Nat | .w32 => 32
+/-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`),
+`un w` the fixed-width scalar `UInt<w.bits>` (Testing/notes/UINT32.md): one word holding a value < 2^w.bits -/
+inductive Sh | uw | bf | ls | nt | p (a b : Sh) | un (w : UW) deriving DecidableEq, Repr
 def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
 def Sh.hasN : Sh → Bool | .nt => true | .p a b => a.hasN || b.hasN | _ => false
+/-- the shape mentions a fixed-width scalar -/
+def Sh.hasU : Sh → Bool | .un _ => true | .p a b => a.hasU || b.hasU | _ => false
 
 /-- binding / parameter kinds -/
 inductive Ps | inp | fuel | sh (s : Sh) deriving DecidableEq, Repr
@@ -83,6 +92,43 @@ inductive Nd
   | loop (z s : Nd) | cont (e : Nd)
   deriving Repr
 
+/-! ## fixed-width scalars `UInt<k>` (Testing/notes/UINT32.md)
+A `UInt<k>` value is one word holding a number below 2^k.  The IR has no new node: an operator on `UInt<k>` operands
+is the 64-bit operator, followed by a mask where the 64-bit result can leave the range (`+ - * <<<`).  The mask is the
+shift pair `(e <<< (64-k)) >>> (64-k)`, not `&&& (2^k-1)`: `NumSpec` reads a shift node as one operand, so the mask adds
+no numeral to the operator tree around it.  Shift amounts are taken mod k (`n &&& (k-1)`), as Lean's `UInt<k>` shifts. -/
+/-- the identifier `UInt32` (a type name where no local or def of that name is in scope, see `pDef`) -/
+def U32N : List Nat := [85, 73, 110, 116, 51, 50]
+/-- the identifiers `toU32` (`UInt64 → UInt32`, keeps the low 32 bits) and `toU64` (`UInt32 → UInt64`): prelude
+functions (Nano/Main/Prelude.lean); a local or def of the same name is found first, as in Lean -/
+def TOU32 : List Nat := [116, 111, 85, 51, 50]
+def TOU64 : List Nat := [116, 111, 85, 54, 52]
+/-- `e mod 2^k` -/
+def maskU (k : Nat) (e : Nd) : Nd := .bin 7 (.bin 6 e (.const (UInt64.ofNat (64 - k)))) (.const (UInt64.ofNat (64 - k)))
+/-- the operator `op` (not a shift) on two `UInt<k>` operands: masked where the 64-bit result can exceed 2^k -/
+def binU (k op : Nat) (a b : Nd) : Nd := if op = 1 ∨ op = 2 ∨ op = 3 then maskU k (.bin op a b) else .bin op a b
+/-- a shift (`op` 6 or 7) of a `UInt<k>` value by the numeral `n`: the amount is `n mod k` -/
+def shiftU (k op : Nat) (a : Nd) (n : Nat) : Nd :=
+  let s : Nd := .bin op a (.bin 4 (.const (UInt64.ofNat n)) (.const (UInt64.ofNat (k - 1))))
+  if op = 6 then maskU k s else s
+/-- `toU32 e`: the low 32 bits.  The trailing `||| (len' - len')` (zero) marks the node: no source expression has a
+`Nat` operand, so the Expr emitter can tell it from a user's `(e <<< 32) >>> 32` -/
+def toU32Nd (e : Nd) : Nd := .bin 5 (maskU 32 e) (.bin 2 (.prim 1 []) (.prim 1 []))
+/-- `toU64 e`: the same word.  `>>> 0` marks the node: a shift of a `UInt<k>` value has a `&&&` amount (`shiftU`) -/
+def toU64Nd (e : Nd) : Nd := .bin 7 e (.const 0)
+/-- a numeral below 2^k: it takes the type `UInt<k>` where one is expected (a larger numeral is rejected there;
+Lean would wrap it) -/
+def litU (k : Nat) : Nd → Ty → Bool
+  | .const v, .lit => decide (v.toNat < 2 ^ k)
+  | _, _ => false
+/-- a `UInt<k>` operand: typed so, or a numeral below 2^k -/
+def okUn (k : UW) (a : Nd) (ta : Ty) : Bool := ta == .s (.un k) || litU k.bits a ta
+/-- the common type of a comparison's operands: both UInt64 (or numerals), or both `UInt<k>` (one may be a numeral) -/
+def cmpTy (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Bool :=
+  (isU ta && isU tb) || (match ta, tb with
+    | .s (.un k), _ => okUn k b tb
+    | _, .s (.un k) => litU k.bits a ta
+    | _, _ => false)
 structure DefI where
   name : List Nat
   params : List Ps
@@ -117,6 +163,9 @@ def tyMatch : Ps → Ty → Bool
   | .fuel, .s .nt => true
   | .fuel, .lit => true
   | _, _ => false
+/-- `tyMatch`, where a numeral below 2^k is an argument for a `UInt<k>` parameter -/
+def tyMatchN (p : Ps) (a : Nd) (ta : Ty) : Bool :=
+  tyMatch p ta || (match p with | .sh (.un k) => litU k.bits a ta | _ => false)
 
 /-- keep the non-input arguments, in order -/
 def dropInp (ps : List Ps) (as : List Nd) : List Nd :=
@@ -129,6 +178,12 @@ def findEnv (env : List (List Nat × Nat × Ps)) (n : List Nat) : Option (Nat ×
 
 def findDef (defs : List DefI) (n : List Nat) : Option (Nat × DefI) :=
   (defs.zipIdx.find? fun e => e.1.name == n).map fun e => (e.2, e.1)
+
+/-- `n` is a conversion's name here: `toU32` or `toU64`, and neither a def nor the loop being defined (locals are
+looked up before this is asked) -/
+def convName (cx : Cx) (n : List Nat) : Bool :=
+  (n == TOU32 || n == TOU64) && (findDef cx.defs n).isNone &&
+    (match cx.self with | some (sn, _) => !(sn == n) | none => true)
 
 mutual
 /-- a full expression: `if`, `let`, or a binary expression; `tl` = tail position -/
@@ -150,11 +205,11 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
       | _, _ => none
   | f + 1, cx, tl, .k 32 :: r, nx =>
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>
-      match isU ta, r1 with
-      | true, .k c :: r2 =>
+      match r1 with
+      | .k c :: r2 =>
         if c = 23 ∨ c = 20 then
           (pBin f cx false 0 r2 nx1).bind fun (b, tb, r3, nx2) =>
-            match isU tb, r3 with
+            match cmpTy a ta b tb, r3 with
             | true, .k 33 :: r4 =>
               (pExpr f cx tl r4 nx2).bind fun (t, tt, r5, nx3) =>
                 match r5 with
@@ -164,7 +219,7 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
                 | _ => none
             | _, _ => none
         else none
-      | _, _ => none
+      | _ => none
   | f + 1, cx, tl, ts, nx => pBin f cx tl 0 ts nx
 
 /-- precedence climbing; the first operand inherits the tail flag only when no operator follows it -/
@@ -194,8 +249,23 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
             | _ => none
           else
             (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
-              if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else none
-        else none
+              if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else
+              -- a numeral, then a `UInt<k>` operand
+              match tb with
+              | .s (.un k) => if litU k.bits a ta then pLoop f cx minp (binU k.bits op a b) (.s (.un k)) r' nx' else none
+              | _ => none
+        else
+          -- a `UInt<k>` left operand: a shift by a numeral (mod k), or an operator with a `UInt<k>` / numeral operand
+          match ta with
+          | .s (.un k) =>
+            if t = 28 ∨ t = 29 then
+              match r with
+              | .num n :: r' => pLoop f cx minp (shiftU k.bits op a n) (.s (.un k)) r' nx
+              | _ => none
+            else
+              (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
+                if okUn k b tb then pLoop f cx minp (binU k.bits op a b) (.s (.un k)) r' nx' else none
+          | _ => none
       | none => some (a, ta, ts, nx)
     | _ => some (a, ta, ts, nx)
 
@@ -211,6 +281,12 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
     match findEnv cx.env n with
     | some _ => pAtom f cx tl (.id n :: r) nx
     | none =>
+      -- the conversions `toU32 e` / `toU64 e` (one atom): only where the name is not a local, a def or the loop itself
+      if convName cx n then
+        (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) =>
+          if n = TOU32 then (if isU ta then some (toU32Nd a, .s (.un .w32), r1, nx1) else none)
+          else (if okUn .w32 a ta then some (toU64Nd a, .s .uw, r1, nx1) else none)
+      else
       match cx.self with
       | some (sn, sps) =>
         if sn == n then
@@ -253,7 +329,7 @@ def pArgs : Nat → Cx → List Ps → List Tok → Nat → Option (List (Nd × 
   | _ + 1, _, [], ts, nx => some ([], ts, nx)
   | f + 1, cx, p :: ps, ts, nx =>
     (pAtom f cx false ts nx).bind fun (a, ta, r1, nx1) =>
-      if tyMatch p ta then (pArgs f cx ps r1 nx1).map fun (as, r2, nx2) => ((a, ta) :: as, r2, nx2) else none
+      if tyMatchN p a ta then (pArgs f cx ps r1 nx1).map fun (as, r2, nx2) => ((a, ta) :: as, r2, nx2) else none
 
 /-- atoms: numeral, variable, constant, `[]`, `bnew`, parenthesised expression / tuple -/
 def pAtom : Nat → Cx → Bool → List Tok → Nat → Res
@@ -305,6 +381,7 @@ def pTyAtom : Nat → List Tok → Option (TyR × List Tok)
   | _ + 1, .k 36 :: r => some (.sh .bf, r)
   | _ + 1, .k 35 :: r => some (.sh .nt, r)
   | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
+  | _ + 1, .id n :: r => if n = U32N then some (.sh (.un .w32), r) else none
   | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
   | _ + 1, _ => none
 def pTy : Nat → List Tok → Option (TyR × List Tok)
@@ -386,6 +463,10 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
   | _, _ => none
 
 def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw | _ => false
+/-- `tyOk`, where a numeral below 2^k is a `UInt<k>` result -/
+def tyOkN (res : Sh) (e : Nd) (t : Ty) : Bool := tyOk res t || (match res with | .un k => litU k.bits e t | _ => false)
+/-- a parameter kind mentions a fixed-width scalar -/
+def Ps.hasU : Ps → Bool | .sh s => s.hasU | _ => false
 
 /-- one def; returns the def info, its output and the rest.  WIDTH CAP (soundness fix, 2026-11-19): a def with
 `nslots ≥ 2^20` or a result width `≥ 2^20` is rejected (doubling lets `let a(i+1) := (a i, a i)` otherwise reach
@@ -403,6 +484,8 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
           let ps : List Ps := stateKinds false sts
           let res := trRes resT
           if res.hasN || ps.any (fun p => match p with | .sh s => s.hasN | _ => false) then none else
+          -- `UInt32` names the type only where no def of that name is in scope
+          if (res.hasU || ps.any Ps.hasU) && (findDef defs U32N).isSome then none else
           let npw := 1 + (ps.map Ps.width).foldl (· + ·) 0
           match r1 with
           | .k 18 :: .num 0 :: r2 =>
@@ -411,7 +494,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
               (mkEnv 1 ps zn).bind fun envZ =>
                 let cx0 : Cx := { defs := defs, env := envZ.reverse, self := none }
                 (pExpr fuel cx0 false r3 npw).bind fun (z, tz, r4, nx1) =>
-                  if !tyOk res tz then none else
+                  if !tyOkN res z tz then none else
                   match r4 with
                   | .k 18 :: .id nb :: .k 10 :: .num 1 :: r5 =>
                     (armPat 0 r5).bind fun (sn, r6) =>
@@ -438,10 +521,13 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
             | .k 9 :: r4 =>
               let (env, ps, npw) := bindSlots 0 false groups
               if (trRes resT).hasN || ps.any (fun p => match p with | .sh s => s.hasN | _ => false) then none else
+              -- `UInt32` names the type only where no def and no binder of that name is in scope
+              if ((trRes resT).hasU || ps.any Ps.hasU) && ((findDef defs U32N).isSome || groups.any (fun g => g.1.contains U32N))
+                then none else
               let cx0 : Cx := { defs := defs, env := env.reverse, self := none }
               (pExpr fuel cx0 false r4 npw).bind fun (b, tb, r5, nx) =>
                 let res := trRes resT
-                if !tyOk res tb then none else
+                if !tyOkN res b tb then none else
                 if 2 ^ 20 ≤ nx ∨ 2 ^ 20 ≤ res.width then none else
                 some ({ name, params := ps, res, resLst := (match resT with | .lst => true | _ => false), npw },
                       { id := defs.length, npw, nslots := nx, kind := 0, nres := res.width, body := b }, r5)
@@ -590,5 +676,52 @@ def mainTail : String := "\ndef m (x : List UInt8) : List UInt8 := []"
 #guard parseStr "def m (x : List UInt8) : UInt64 := 1" = none
 #guard parseStr "def a (p : UInt64) : UInt64 := p\ndef a (p : UInt64) : UInt64 := p\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def m (x : List UInt8) : List UInt8 := [] )" = none
+
+/-! ### fixed-width scalars (Testing/notes/UINT32.md) -/
+-- `+` is masked (`<<< 32 >>> 32`), `^^^` is not; the numeral 1 takes the type UInt32; the conversions' marker nodes
+def exU1 : String := "def a (p q : UInt32) : UInt32 := (p + 1) ^^^ q
+def m (x : List UInt8) : List UInt8 := put [] (toU64 (a (toU32 (rd x 0)) 7))"
+#guard parseStr exU1 = some [2,
+  20, 0, 2, 2, 0, 1,  3, 8,  3, 7, 3, 6, 3, 1, 2, 0, 1, 1, 1, 1, 32, 1, 32,  2, 1, 1,  21,
+  20, 1, 0, 0, 0, 1,  9, 4, 9, 5,  3, 7,  8, 0, 2,  3, 5, 3, 7, 3, 6, 9, 2, 1, 0, 1, 32, 1, 32, 3, 2, 9, 1, 9, 1,  1, 7,  1, 0,  21]
+-- shifts: the amount is `n &&& 31`; `<<<` is masked, `>>>` is not
+#guard parseStr ("def a (p : UInt32) : UInt32 := p <<< 33" ++ mainTail) = some [2,
+  20, 0, 1, 1, 0, 1,  3, 7, 3, 6, 3, 6, 2, 0, 1, 3, 4, 1, 33, 1, 31, 1, 32, 1, 32,  21,  20, 1, 0, 0, 0, 1, 9, 5, 21]
+#guard parseStr ("def a (p : UInt32) : UInt32 := p >>> 33" ++ mainTail) = some [2,
+  20, 0, 1, 1, 0, 1,  3, 7, 2, 0, 1, 3, 4, 1, 33, 1, 31,  21,  20, 1, 0, 0, 0, 1, 9, 5, 21]
+-- accepted: comparisons, `if` with a numeral branch, numeral results and arguments, lets, tuples, loop states, `/ %`
+#guard (parseStr ("def a (p q : UInt32) : UInt32 := if p < q then toU32 0 else if 5 == p then q / p else q % 3" ++ mainTail)).isSome
+-- a numeral branch does not take the other branch's `UInt32` (write `toU32 0`)
+#guard (parseStr ("def a (p q : UInt32) : UInt32 := if p < q then 0 else q" ++ mainTail)).isNone
+#guard (parseStr ("def k : UInt32 := 4294967295\ndef a (p : UInt32) : UInt32 × UInt32 := let c := p * k; (c, a0)" ++ mainTail)).isNone
+#guard (parseStr ("def k : UInt32 := 4294967295\ndef a (p : UInt32) : UInt32 × UInt32 := let c := p * k; (c, k - 1)" ++ mainTail)).isSome
+#guard (parseStr ("def b (p : UInt32) : UInt32 := p\ndef a (p : UInt32) : UInt32 := b 7 + b p" ++ mainTail)).isSome
+#guard (parseStr ("def g : Nat → UInt32 → UInt32\n  | 0, p => p\n  | n + 1, p => g n (p + 1)" ++ mainTail)).isSome
+#guard (parseStr ("def a (p : UInt32) : UInt32 := 3 - p" ++ mainTail)).isSome
+-- rejected: UInt32 with UInt64 (either side, results, arguments, branches); a numeral ≥ 2^32 as a UInt32; a
+-- literal-only operator tree as a UInt32 (it is typed before it meets the UInt32); prims on a UInt32; shift by a variable
+#guard parseStr ("def a (p : UInt32) (q : UInt64) : UInt32 := p + q" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) (q : UInt64) : UInt64 := q + p" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) : UInt64 := p" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt64) : UInt32 := p" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) (q : UInt64) : UInt64 := if p < q then 1 else 2" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) (q : UInt64) : UInt64 := if q == 1 then q else p" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) : UInt32 := p + 4294967296" ++ mainTail) = none
+#guard parseStr ("def a : UInt32 := 4294967296" ++ mainTail) = none
+#guard (parseStr ("def a : UInt32 := 4294967295" ++ mainTail)).isSome
+#guard parseStr ("def a (p : UInt32) : UInt32 := p + (1 + 2)" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) : UInt32 := if p < 4294967296 then p else p" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) : List UInt8 := put [] p" ++ mainTail) = none
+#guard parseStr ("def a (p q : UInt32) : UInt32 := p <<< q" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt32) : UInt64 := toU32 p" ++ mainTail) = none
+#guard parseStr ("def a (p : UInt64) : UInt64 := toU64 p" ++ mainTail) = none
+#guard (parseStr ("def a (p : UInt64) : UInt64 := toU64 (toU32 p) + toU64 3" ++ mainTail)).isSome
+-- `UInt32` and the conversions are ordinary identifiers: a binder or def of that name is found first (as in Lean), and
+-- then `UInt32` is not the type
+#guard (parseStr ("def a (UInt32 : UInt64) : UInt64 := UInt32 + 1" ++ mainTail)).isSome
+#guard parseStr ("def a (UInt32 : UInt64) (q : UInt32) : UInt64 := 1" ++ mainTail) = none
+#guard parseStr ("def UInt32 : UInt64 := 1\ndef a (q : UInt32) : UInt64 := 1" ++ mainTail) = none
+#guard (parseStr ("def a (toU32 : UInt64) : UInt64 := toU32" ++ mainTail)).isSome
+#guard (parseStr ("def toU32 (p : UInt64) : UInt64 := p\ndef a (p : UInt64) : UInt64 := toU32 p + 1" ++ mainTail)).isSome
 
 end ParSpec
