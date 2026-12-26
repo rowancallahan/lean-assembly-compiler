@@ -24,7 +24,7 @@ theorem st_none (K : SC) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S
     | some q =>
       obtain ⟨s, s'⟩ := q
       simp only [st, sv, hsig, ifTS, ifS, exitS]
-      cases h : pairS 1 (localS s 1) (localS s' 1) env sp H with
+      cases h : pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1)) env sp H with
       | none => rfl
       | some r =>
         simp only [Option.bind_some]
@@ -35,7 +35,7 @@ theorem st_none (K : SC) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S
         · split <;> simp_all
     | none =>
       simp only [st, sv, hsig, ifTS, ifS, exitS]
-      cases h : pairS 1 (sv K a) (sv K b) env sp H with
+      cases h : pairS 1 (sv K a) (rightS b (sv K b)) env sp H with
       | none => rfl
       | some r =>
         simp only [Option.bind_some]
@@ -310,7 +310,7 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     simp only [pairS, Option.bind_eq_some_iff] at hp
     obtain ⟨⟨ua, H1⟩, hsa, ⟨ub, H2'⟩, hsb, hpe⟩ := hp
     obtain ⟨rfl, rfl⟩ := localS_some 1 s hsa
-    obtain ⟨rfl, rfl⟩ := localS_some 1 s' hsb
+    simp only [rightS_loc1, Option.some.injEq, Prod.mk.injEq] at hsb; obtain ⟨rfl, rfl⟩ := hsb
     simp only [Option.some.injEq, Prod.mk.injEq] at hpe; obtain ⟨rfl, rfl⟩ := hpe
     simp only [List.range_one, List.map_cons, List.map_nil, Nat.add_zero, List.cons_append, List.nil_append] at hrest
     obtain ⟨fa, -, -, wa⟩ := chk_sigop hca

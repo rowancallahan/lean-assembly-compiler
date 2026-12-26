@@ -226,6 +226,11 @@ theorem oW_right (b : Nd) (S : SemWX) : oW (rightF b S) = rightS b (oW S) := by
   | none => rw [rightF_none h, rightS_none h]
   | some V => rw [rightF_some h, rightS_some h]; rfl
 
+theorem rightF_env {b : Nd} {S S' : SemWX} {env : Env} (h : S env = S' env) : rightF b S env = rightF b S' env := by
+  cases hl : leafR b with
+  | none => rw [rightF_none hl, rightF_none hl]; exact h
+  | some V => rw [rightF_some hl, rightF_some hl]
+
 mutual
 def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .const v => leafF (fun _ => v)
