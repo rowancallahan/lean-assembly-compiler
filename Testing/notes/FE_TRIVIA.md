@@ -75,4 +75,44 @@ unnamed `section` line and its `end` may also stand between two definitions, nes
   definitions; mutants insert `section`, `end`, `section X`, `protected`, new attribute lists (Lean's verdict decides).
 
 ## 6. Results
-RESULTS_PLACEHOLDER
+Container: 4 cores / 15 GB, Lean 4.35.0-rc3, `../deps/sail-riscv-lean-435` @ dc3e7a5e, Kraken 120924f9. Green did not
+move during the work (still 52b8f82f), so no rebase.
+
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh`. The run was cut by the session's 2 h limit inside step `root`; `root`
+and the steps after it were then run with the same script (finished steps removed). No step was run on other code.
+
+| step | result | time |
+|---|---|---|
+| generated | PASS (225 files as recorded) | 0s |
+| spec | PASS (Spec/ = FROZEN.sha256, 16 files) | 0s |
+| joint | PASS (Joint + JointLean; 8 finals on the 3 standard axioms) | 521s |
+| leanchecker | PASS (`--fresh` Joint, JointLean) | 1240s |
+| nocap | PASS | 3s |
+| bridge | PASS | 384s |
+| close_e2e | PASS (16/16) | 37s |
+| prelude | PASS | 228s |
+| prelude_reexport | SKIP (no `leanexport` on PATH) | |
+| arm | SKIP (ARM=1 not run here: the DeepMind build does not fit this session's time limit) | |
+| x86 | PASS (X86K, `nano_theorem_x86`, leanchecker, objdump check, native fixpoints, image check) | 1017s |
+| rv | PASS (`nano_theorem_rv`: pinned axiom list, 77; leanchecker `--fresh`) | 2765s |
+| root | PASS (8 theorems, axioms as pinned) | 815s for the part after the cut; about 2600s in all |
+| selfhost | PASS (B3 = B2, ARM fixpoints, cross matrix, subset, ast) | 91s |
+| fuzz_lean | PASS (widen_probe: 122 probes on rv arm x86, 0 FAIL, 12 narrow) | 193s |
+| fuzz_qemu | PASS | 48s |
+| fuzz_j | PASS | 28s |
+| mathlib | PASS | 123s |
+| leanc | PASS (LeanC regenerates identically; CLean builds) | 280s |
+
+ARM (S5 must run `ARM=1`): touched files in the ARM closure are Nano/Lexer/{Lex2, Lex2Spec, Lex2Sound, Dsg, DsSpec,
+DsSound, DsTok}.lean and the regenerated Nano/SelfHost/{Cert, SrcLink}/*, Nano/Expr/{CData, LeanC}.lean. No file under
+Arm/ or Nano/Run changed. The ARM self-host fixpoints (qemu) are in `selfhost` and pass.
+
+Binaries: B2.bin 614,780 bytes (sha256 c7f22018…; before 8421d5d4…), GA_arm.bin rebuilt. Def count unchanged: 381.
+
+Build time: Main `lake build Joint JointLean`, cold, on this box at base 52b8f82f: 1056 s (the 450 s in the task text
+is from another machine). I did not run a second cold build on the branch. The two proof files that changed, compiled
+alone before / after: Lex2Sound 21.0 s / 20.9 s, DsSound 9.2 s / 9.0 s. Warnings in the Main build: 79 before, 79 after.
+Generated files grew by three (Cert/Defs74, SrcLink/Chk56, SrcLink/Data56). So no slowdown above 10% is expected; it
+was not measured cold.
+
+Left: the "not done" table in §4; the `ARM=1` step; a cold build timing on the branch.
