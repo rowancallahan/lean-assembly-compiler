@@ -5,6 +5,7 @@ import X86K.XTop
 import X86K.KSem
 import X86K.M1Prog
 import Nano.Main.HaltFrame
+import Nano.Main.CleanStop
 set_option autoImplicit false
 namespace X86K
 open Proven.Top Proven.Top.Alloc NanoMain
@@ -34,5 +35,11 @@ theorem C_runs_release_x86K : CompileRunsLoaded x86K X86Executable X86Writable c
   obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ :=
     C_runs_nanoX86 x86Sem (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
   exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of x86K_halts h3 h4 hpc hfr hc⟩
+
+/-- **every run of the native code on Kraken** (the generic `C_outcome_g`): a clean stop with status −1 or −2, or the
+output -/
+theorem C_outcome_release_x86K :
+    CompileOutcome x86K (fun s call code _ => LoaderMaps X86Executable X86Writable s call code) compileNanoX86 :=
+  C_outcome_g (xLaws x86Sem) x86K_halts genNanoX86 genOKG_x86 (by decide)
 
 end X86K

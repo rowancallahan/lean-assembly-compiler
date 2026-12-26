@@ -177,8 +177,16 @@ other numeric component occurs in the emitted names).
 > **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
 >
 > **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; anything about the machine
-> when `out` does not fit the output block; runs that hit the capacity (`NoCap` fails) or lack work memory; a return
-> into mapped caller code (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+> when `out` does not fit the output block (the code is not told the block's length and writes past its end; an output
+> has at most 2^21 bytes, so a block of that size avoids the case); a return into mapped caller code
+> (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+>
+> **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
+> `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
+> (`NoCap` fails) returns with status -2, one that lacks work memory returns with status -1; both report output length 0,
+> change only the work block and keep the kept registers. With an output block of at least 2^21 bytes, every correctly
+> started run ends with the output main denotes and status 0 or 1, or stops in one of these two ways
+> (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >
 > The older form (hypotheses `chkD o` and `ProgCkN K kf o`, statement `joint_close`) is in
 > Main/Side/Corollaries/Joint.lean; it is not the headline.

@@ -2,6 +2,7 @@
 `C_runs_nano_armDM` (ArmDMNanoTop.lean) with `JT.stepOK`.  Axioms: Blocks/AxiomsDMRelease.lean. -/
 import Blocks.ArmDMNanoTop
 import Nano.Main.NativeRelease
+import Nano.Main.CleanStop
 namespace Proven.Apc.Blocks
 open Proven.Top Proven.Top.Alloc NanoMain
 
@@ -10,5 +11,14 @@ theorem C_correct_native_release_armDM :
 
 theorem C_runs_native_release_armDM :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNano := C_runs_nano_armDM JT.stepOK
+
+/-- **every run of the native code on DeepMind ARM** (the generic `C_outcome_g`): a clean stop with status −1 or −2, or
+the output; proved on the proof-side machine and moved to the Spec machine by `obs_spec`, as `armDM_lift` -/
+theorem C_outcome_native_release_armDM :
+    CompileOutcome Proven.Top.armDM (fun s call code _ => LoaderMaps ArmDMExecutable ArmDMWritable s call code) compileNano :=
+  Eq.subst (motive := fun o => CompileOutcome (armDMWith o)
+      (fun s call code _ => LoaderMaps (machine := armDMWith o) ArmDMExecutable ArmDMWritable s call code) compileNano)
+    (funext obs_spec)
+    (C_outcome_g (JT.natLaws a64DMN (JT.natLawsOK a64DMN)) armDM_haltsW genNano (genOKG_nano JT.stepOK) (by decide))
 
 end Proven.Apc.Blocks

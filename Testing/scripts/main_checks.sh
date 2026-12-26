@@ -75,17 +75,18 @@ step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignore
   else echo "FAIL  $1 $dt  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
 }
 STD="[propext, Classical.choice, Quot.sound]"
-FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists"
+FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full"
+STOPS="nano_stop_capacity nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86
 
 # 1 headline
 s_joint() {
-  ( cd Main && lake build Joint JointLean > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
-  { echo "import Joint"; echo "import JointLean"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+  ( cd Main && lake build Joint JointLean CleanStop > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+  { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
-  echo "Joint + JointLean build; $(echo $FINALS | wc -w) finals depend on $STD"
+  echo "Joint + JointLean + CleanStop build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
   ( cd Main && lake build Nano.Expr.NoCapIff > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }
@@ -95,8 +96,8 @@ s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it
   echo "ExprSpec.noCap_iff builds; axioms $STD"
 }
 s_leanchecker() {
-  ( cd Main && lake env leanchecker --fresh Joint && lake env leanchecker --fresh JointLean )
-  echo "leanchecker --fresh Joint, JointLean: exit 0"
+  ( cd Main && lake env leanchecker --fresh Joint && lake env leanchecker --fresh JointLean && lake env leanchecker --fresh CleanStop )
+  echo "leanchecker --fresh Joint, JointLean, CleanStop: exit 0"
 }
 s_bridge() {
   ( cd bridge && lake build BridgeReal > "$W/bridge.build" 2>&1 ) || { tail -20 "$W/bridge.build"; exit 1; }
@@ -147,18 +148,20 @@ s_arm() {
     LEAN_NUM_THREADS=$J $L build JointCloseDM ApcSrc BlocksSrc
     $L env leanchecker --fresh JointCloseDM )
   # the headline nano_theorem_dm: the 3 standard axioms (as the joint and x86 steps; leanchecker does not reject an added axiom)
-  printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n' > "$W/AxDM.lean"
+  { printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
+  for m in $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointCloseDM: exit 0"
 }
 s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
-  local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json"
+  local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json" m
   ( cd Main && $L build X86K )
   # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
   ( cd Main && $L build JointCloseX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
+  for m in $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
   ( cd Main && $L env leanchecker --fresh JointCloseX86 )
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
@@ -178,6 +181,11 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   [ -s "$W/axrv.txt" ] && [ -s "$W/axrv.pin" ]
   cmp "$W/axrv.txt" "$W/axrv.pin"
   for a in propext Classical.choice Quot.sound; do grep -q "[[ ]$a[],]" "$W/axrv.txt"; done
+  for m in $STOPS; do   # the companions: the same axiom list
+    printf 'import JointCloseRV\n#print axioms JointCloseRV.%s_rv\n' "$m" > "$W/AxRV.lean"
+    lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "${m}_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv_$m.txt"
+    cmp "$W/axrv_$m.txt" "$W/axrv.pin"
+  done
   lake env leanchecker --fresh JointCloseRV
   echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker --fresh JointCloseRV: exit 0"
 }
@@ -223,6 +231,10 @@ s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style prog
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
   local t=rv,arm; [ "$(uname -m)" != x86_64 ] || t=rv,arm,x86   # x86 code runs natively
   TARGETS=${TARGETS:-$t} python3 Testing/programs/kernels/run_kernels.py "$W/kernels"
+}
+s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
+  [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
+  python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
 }
 s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, then the differential test
   # NanoLib is a root-package library: the root package needs ../deps/sail-riscv-lean-435 (lakefile.toml require)
@@ -275,6 +287,7 @@ step fuzz_qemu s_fuzz_qemu
 step fuzz_j s_fuzz_j
 step mathlib s_mathlib
 step kernels s_kernels
+step cleanstop s_cleanstop
 step leanc s_leanc
 step nk_lean s_nk
 step probes s_probes

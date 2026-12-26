@@ -1,17 +1,64 @@
 # CLEAN_STOP: what a stopped run does
 
 Branch `keep_round1_cleanstop`, from `keep_round1_ownerdecisions` @ 377f0f76. Lean 4.35.0-rc3.
+The headline `Joint.nano_theorem` says nothing about a run that hits the buffer capacity or lacks work memory. The
+theorems here do. The headline, `Spec/`, the compiler source and the generated files are unchanged.
 
-## 1. Sizing (first step)
-Two stops exist: the buffer capacity (2^21 words, status -2) and too little work memory (status -1).
+## 1. The theorems (Main/CleanStop.lean; per target in Main/JointClose{RV,DM,X86}.lean, suffix `_rv`, `_dm`, `_x86`)
+All are for a compiled source and a correctly started machine (`StartCorrect`; on ARM and x86 also `LoaderMaps`).
 
-| piece | -1 (work memory) | -2 (capacity) |
+| theorem | extra premise | conclusion |
 |---|---|---|
-| Generated code reaches the stop's stub (`Templates.gen_mainN`, `MainRuns`) | proved | proved |
-| Stub returns to the caller, on any target | proved: `JT.host_room`, `JT.host_tiny` | **missing** (same stub shape, words 6-10) |
-| Output length register is 0 | true in the code, **not stated** | **missing** |
-| Compiler statement per target | `CompileRuns`: only if the source computes an output and it fits | **missing** |
-| Headline (`emitXs` level) | **missing** | **missing** |
+| `nano_stop_capacity` | not `NoCap src input`; `memoryNeeded ≤ workLength` | `StopsWith` status -2 |
+| `nano_stop_memory` | `workLength < memoryNeeded` | `StopsWith` status -1 |
+| `nano_outcome` | `emitXs src = .ok o`, `PreludeOk` | status -1, or status -2, or main denotes some `out` of at most 2^21 bytes, and if `out` fits the output block the run ends with it (`EndsWith`) |
+| `nano_outcome_full` | the same, and `2^21 ≤ outputLength` | the run ends with the output main denotes, or `StopsWith` -2, or `StopsWith` -1 |
 
-All machine-level lemmas are generic in the target, so one proof serves Sail RISC-V, DeepMind ARM and Kraken x86-64.
-Size: small. No new simulation work.
+- `StopsWith`: returns to the caller and halts; the status; output length register 0; **every byte outside the work block
+  unchanged**, so the output block is untouched; kept registers kept; machine configured. In the frame this is stronger
+  than the success case, which may change the output prefix.
+- `EndsWith`: what `Finishes` says, with the exact status: 0, or 1 when the output is empty. `Finishes` says only
+  "not -1", so from the headline alone a caller cannot tell success from -2.
+- The two stop theorems need neither `emitXs` nor the prelude fact: `compile` giving code is enough.
+- Too little memory gives -1 even when the capacity would also be hit.
+- `end_unique`: a run has one halted end, so the end a theorem gives is the one the caller sees.
+
+The definitions are in Nano/Main/CleanStop.lean, outside `Spec/`, as a **proposal for the owner**: the frozen
+`CompileCorrect` has the premise "the program computes an output", so it cannot carry the stop case.
+
+## 2. What was there and what was missing
+| piece | before | now |
+|---|---|---|
+| Generated code reaches the stop's stub, both stops (`Templates.gen_mainN`) | proved | used as is |
+| Stub returns, status -1 (`JT.host_room`, `JT.host_tiny`) | proved, without the output length | one lemma for both stops, `JT.host_stop`; output length 0 added |
+| Stub returns, status -2 | missing | `JT.host_stop` |
+| Compiler level | -1 only, and only if the source computes an output that fits (`CompileRuns`) | `NanoMain.C_outcome_g` (`CompileOutcome`), one proof for all targets |
+| Outputs have at most 2^21 bytes | missing | `NanoMain.out_le` |
+| Reader level | missing | section 1 |
+
+## 3. Real runs (Testing/programs/cleanstop/run_cleanstop.py, main_checks step `cleanstop`, about 20 s)
+RISC-V and ARM on qemu user mode, x86-64 native. Every byte around the call is compared, and the kept registers too.
+Same results on all three:
+
+| run | status | output length | changed outside the work block |
+|---|---|---|---|
+| buffer or output of exactly 2^21 | 0 | right | the output only |
+| one more | -2 | 0 | nothing |
+| work block one byte short, half, 15 bytes, 0 bytes | -1 | 0 | nothing |
+
+**No stop bug found.**
+
+## 4. Not covered
+1. **An output longer than the output block. This is a hazard for callers.** The code is never told the block's length.
+   It writes the whole output, past the end of the block, and reports status 0 with the full length. Measured: 1000
+   bytes into a 100-byte block overwrote the 900 bytes behind it, on all three targets. No theorem can call this clean;
+   a check needs the length passed in, which changes the compiler and the calling convention (`Spec/Machines.lean`).
+   Until then: give an output block of 2^21 bytes (`nano_outcome_full`). The shims do (2 MiB, 15 MiB on x86, then a guard page).
+2. Runs that do not start correctly: input over 2^20 bytes, overlapping or unmapped blocks, blocks outside the RAM window,
+   a return address in mapped memory.
+3. Sources that `compile` rejects. For the `nano_outcome` theorems, also sources that `emitXs` rejects.
+4. At a stop, whether main denotes something in the model. The theorem says only that no output is reported.
+5. The work block after a stop: its content is not described.
+
+For `Nat`/`Int` (MUST_FIX_NAT_64BIT.md): if a failed range check makes `Sem` give `.error .cap` and jumps to the same stub,
+these theorems cover it as they stand; the new operation needs only its case in the node theorem (Nano/Run/CapNode.lean).
