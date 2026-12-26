@@ -9,7 +9,7 @@ Written as a plain recursive descent over decoded tokens (fuel = a bound that is
 * WIDTH CAP: a def's slot count (nslots) and result width are < 2^20, else rejected (see `pDef`);
 * defs: `def f (a b : T) (c : U) : R := e` (kind 0, constants included: Par1 and Gen never emit kind 2) and the fuel loop
   `def f : Nat → T1 → … → Tk → R | 0, x1,…,xk => Z | n + 1, y1,…,yk => S` (kind 1; fuel = slot 0, states after; body `LOOP Z S`); callee before caller;
-* expressions: `|||`55 `&&&`60 `+ -`65 `*`70 `<<< >>>`75 (left assoc, shift rhs = numeral), `if A (==|<) B then T else E`, `let x := v; b`,
+* expressions: `|||`55 `&&&`60 `+ -`65 `*`70 `<<< >>>`75 (left assoc; a shift amount is an operand like any other, VAR_SHIFT), `if A (==|<) B then T else E`, `let x := v; b`,
   `let (a, b) := v; b` (a at the slot, b after `width a`), tuple literals (right-nested PAIR), application by juxtaposition (atoms), prims, `[]` = BNEW;
 * scoping / slots: a `let` takes the next free slot AFTER its value is parsed (never reused), `nslots` = params + all let words; the innermost binding wins
   (resolved by binding, not spelling);
@@ -188,13 +188,8 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
       | some (op, p) =>
         if p < minp then some (a, ta, ts, nx) else
         if isU ta then
-          if t = 28 ∨ t = 29 then
-            match r with
-            | .num k :: r' => pLoop f cx minp (.bin op a (.const (UInt64.ofNat k))) (.s .uw) r' nx
-            | _ => none
-          else
-            (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
-              if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else none
+          (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
+            if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else none
         else none
       | none => some (a, ta, ts, nx)
     | _ => some (a, ta, ts, nx)
@@ -573,12 +568,17 @@ def mainTail : String := "\ndef m (x : List UInt8) : List UInt8 := []"
 #guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => p + n" ++ mainTail) = none
 #guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => g n p p" ++ mainTail) = none
 #guard parseStr ("def g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => let n := 5; g n p" ++ mainTail) = none
--- unbound name, use before definition, recursion in a plain def, shift by a variable, input used as data
+-- unbound name, use before definition, recursion in a plain def, input used as data
 #guard parseStr "def m (x : List UInt8) : List UInt8 := put [] y" = none
 #guard parseStr "def a (p : UInt64) : UInt64 := b p\ndef b (p : UInt64) : UInt64 := p\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def a (p : UInt64) : UInt64 := a p\ndef m (x : List UInt8) : List UInt8 := []" = none
-#guard parseStr "def a (p q : UInt64) : UInt64 := p <<< q\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def m (x : List UInt8) : List UInt8 := let y := x; bnew" = none
+-- VAR_SHIFT: a shift amount is an operand like any other (a variable, a parenthesised term; binds tighter than `*`)
+#guard (parseStr "def a (p q : UInt64) : UInt64 := p <<< q\ndef m (x : List UInt8) : List UInt8 := []").isSome
+#guard (parseStr "def a (p q : UInt64) : UInt64 := p >>> (q + 1) <<< q * 3\ndef m (x : List UInt8) : List UInt8 := []").isSome
+#guard parseStr "def a (p q : UInt64) : UInt64 := p <<< q * 3\ndef m (x : List UInt8) : List UInt8 := []" =
+  parseStr "def a (p q : UInt64) : UInt64 := (p <<< q) * 3\ndef m (x : List UInt8) : List UInt8 := []"
+#guard parseStr "def a (p : UInt64) (b : Buf) : UInt64 := p <<< b\ndef m (x : List UInt8) : List UInt8 := []" = none
 -- width mismatches: call arity / argument shape, tuple let on a word, if branches of different shape
 #guard parseStr "def a (p q : UInt64) : UInt64 := p\ndef m (x : List UInt8) : List UInt8 := put [] (a 1)" = none
 #guard parseStr "def a (p : UInt64 × UInt64) : UInt64 := let (u, v) := p; u\ndef m (x : List UInt8) : List UInt8 := put [] (a 1)" = none

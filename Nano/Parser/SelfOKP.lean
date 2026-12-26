@@ -122,11 +122,8 @@ theorem sm_all (f : Nat) :
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' _ _ na' nl; exact nl nx (mA ha') na'
   case B.one =>
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl; exact nl nx (mA ha) na
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl n0 hn0 na
-    exact nl n0 hn0 (SM_bin na (SM_const _ _ _))
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
   case A.prim =>

@@ -53,7 +53,7 @@ the groups in parallel -/
 def Frame.grp : Frame → Fin 4
   | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd ..
   | .parenClose => 0
-  | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .shiftNum .. | .letPairX ..
+  | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .letPairX ..
   | .letPairY .. | .stash .. => 1
   | .letPairSemi .. | .mkCont .. | .argName | .defs | .tyAtom | .tyCross | .tyPair .. | .binders | .group .. | .assign .. | .plainBody
   | .afterColon => 2

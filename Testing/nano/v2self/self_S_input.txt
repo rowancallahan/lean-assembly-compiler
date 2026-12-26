@@ -1005,30 +1005,12 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
       if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 4)) == 0 then
         let z40 := ((bget h 3) + 1);
         let h := bset h (3) z40;
-        if o == 6 then let h := v1 h 2 (a) (0);
-          let h := v1 h 49 (o) (0);
-          h else if o == 7 then let h := v1 h 2 (a) (0);
-          let h := v1 h 49 (o) (0);
-          h else let h := v1 h 2 (a) (0);
-          let h := v1 h 5 (o) (0);
-          let h := v1 h 1 (r + 1) (2);
-          h
+        let h := v1 h 2 (a) (0);
+        let h := v1 h 5 (o) (0);
+        let h := v1 h 1 (r + 1) (2);
+        h
       else
         bset h 0 0
-
-def v102 (h : Buf) (a b : UInt64) : Buf :=
-  if (bget h (d11 + (bget h 3) + 0)) == 5 then
-    let z40 := (bget h 3);
-    let h := v87 h z40;
-    let z21 := bget h 31;
-    let v := z21;
-    let z40 := ((bget h 3) + 9);
-    let h := bset h (3) z40;
-    let h := v5 h (1) (v) (0) (1) (0) (0);
-    let h := v1 h 5 (a) (0);
-    h
-  else
-    bset h 0 0
 
 def v103 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) == 1 then
@@ -1953,7 +1935,6 @@ def v204 (h : Buf) (a b : UInt64) : Buf :=
 def v96 (h : Buf) (c a b : UInt64) : Buf :=
   if c == 1 then v100 h a b else 
     if c == 2 then v101 h a b else 
-    if c == 49 then v102 h a b else 
     if c == 5 then v103 h a b else 
     if c == 3 then v104 h a b else 
     if c == 40 then v105 h a b else 
@@ -3384,7 +3365,10 @@ def u42 (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (s : Buf) (st gb e
             (if ma == 0 then
               (if mb == 0 then
                 (if u15 x (c + 2) == 0 then u64 b3 t s y8 y9 y2
-                 else u65 b3 bt (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) (c + 2) s st gb 1 y8 y9 y2)
+                 else
+                  (let (y10, hb) := u17 x y9 (u15 x (c + 2));
+                   if hb == 0 then u65 b3 bt (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) (c + 2) s st gb 1 y8 y10 y2
+                   else u64 b3 t s y8 y10 y2))
                else u64 b3 t s y8 y9 y2)
              else u64 b3 t s y8 y9 y2)
           else u64 b3 t s y8 y9 y2)

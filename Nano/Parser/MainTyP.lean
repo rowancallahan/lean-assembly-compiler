@@ -275,16 +275,8 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     · rw [hno t r' rfl rfl] at ho; cases ho
   case L.ret =>
     intro cx minp a ta ts nx; exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr hop _ hu _ _ ⟨m3, t3⟩
-    have hrng := opInfo_rng hop
-    have hO : Opf (Tok.k t :: Tok.num k :: r') := ⟨t, _, rfl, by simp [hop]⟩
-    refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
-    have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
-      fun S => .bin hrng (ha0 hO _ (isU_fits hu)) .const
-    exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
     have hrng := opInfo_rng hop
     have hO : Opf (Tok.k t :: r) := ⟨t, r, rfl, by simp [hop]⟩
     refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩

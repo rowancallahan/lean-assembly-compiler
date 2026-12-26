@@ -12,8 +12,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   a literal-only shift operand.  Accepted Nat classes only compare and select literals below 2^64 (the lexer rejects
   larger numerals), where the word values agree with Lean's Nat.
 * ELABORATION ORDER (shape rules, SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
-  a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift-left operand
-  (LEAN_DIFF M15, M16); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
+  a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift operand
+  (LEAN_DIFF M15, M16; the shift amount too: no type is expected there, VAR_SHIFT.md); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
   comparison (M12); where no type is
   expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits (`mixIte`);
   and no shift whose left operand waits, i.e. has no type yet: a let, a slot bound to a waiting value, or an operator
@@ -125,7 +125,7 @@ def col : Nat → List Nat → List Nat → List Bool → Nat → Nd → R
     else match e with
     | .bin op a b =>
       if isShift op then
-        R.app ([], !isL f ws env a && !spineLet f a && !mixIte f ws env a && !mixIte f ws env b)
+        R.app ([], !isL f ws env a && !spineLet f a && !mixIte f ws env a && !mixIte f ws env b && !spineLet f b)
           ((col f ks ws env 1 a).app (col f ks ws env 1 b))
       else
         let ls := leaves f e

@@ -110,18 +110,12 @@ structure BinCl (MB : Nat → MotB) (MA : Nat → MotE) (ML : Nat → MotL) (f :
       (hl : pLoop f cx minp a ta r1 nx1 = some (e, ty, rr, nxr)),
     MA f cx tl ts nx a ta r1 nx1 → ML f cx minp a ta r1 nx1 e ty rr nxr → MB (f + 1) cx tl minp ts nx e ty rr nxr
 
-/-- `pLoop`: stop (no operator, or one that binds less than `minp`), a shift by a numeral, or another operator -/
+/-- `pLoop`: stop (no operator, or one that binds less than `minp`), or an operator and its right operand -/
 structure LoopCl (ML : Nat → MotL) (MB : Nat → MotB) (f : Nat) : Prop where
   ret : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (ts : List Tok) (nx : Nat), ML (f + 1) cx minp a ta ts nx a ta ts nx
-  shift : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t k : Nat) (r' : List Tok) (nx op p : Nat)
-      (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
-      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isU ta = true) (ht : (t = 28) ∨ (t = 29))
-      (hl : pLoop f cx minp (.bin op a (.const (UInt64.ofNat k))) (.s .uw) r' nx = some (e, ty, rr, nxr)),
-    ML f cx minp (.bin op a (.const (UInt64.ofNat k))) (.s .uw) r' nx e ty rr nxr →
-    ML (f + 1) cx minp a ta (.k t :: .num k :: r') nx e ty rr nxr
   bin : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
       (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
-      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isU ta = true) (ht : ¬ ((t = 28) ∨ (t = 29)))
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isU ta = true)
       (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2)) (hub : isU tb = true)
       (hl : pLoop f cx minp (.bin op a b) (.s .uw) r' nx2 = some (e, ty, rr, nxr)),
     MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (.bin op a b) (.s .uw) r' nx2 e ty rr nxr →
@@ -291,19 +285,13 @@ theorem pLoop_step {ML : Nat → MotL} {MB : Nat → MotB} {f : Nat} (c : LoopCl
       · rename_i hp
         split at h
         · rename_i hu
+          obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
+          simp only at h
           split at h
-          · rename_i ht
-            split at h
-            · exact c.shift _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu ht h (hL _ _ _ _ _ _ _ _ _ _ h)
-            · cases h
-          · rename_i ht
-            obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · rename_i hub
-              exact c.bin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu ht hb hub h
-                (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
-            · cases h
+          · rename_i hub
+            exact c.bin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu hb hub h
+              (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+          · cases h
         · cases h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
@@ -539,10 +527,8 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
   case B.one =>
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl (c.bin _ _ _ na (c.const _))
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
     exact c.prim _ _ _ _ _ hp (by simp [ng.1]) (fun x hx => by

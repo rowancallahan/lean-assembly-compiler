@@ -598,7 +598,10 @@ theorem u42_3 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
             (if ma == 0 then
               (if mb == 0 then
                 (if u15 x (c + 2) == 0 then u64 b3 t s y8 y9 y2
-                 else (b3, (bt, (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0, (tt + 2, (c + 2, (s, (st, (gb, (1, (y8, (y9, y2))))))))))))
+                 else
+                  (let (y10, hb) := u17 x y9 (u15 x (c + 2));
+                   if hb == 0 then (b3, (bt, (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0, (tt + 2, (c + 2, (s, (st, (gb, (1, (y8, (y10, y2)))))))))))
+                   else u64 b3 t s y8 y10 y2))
                else u64 b3 t s y8 y9 y2)
              else u64 b3 t s y8 y9 y2)
           else u64 b3 t s y8 y9 y2)
@@ -620,7 +623,7 @@ theorem u42_3 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
   rw [← hR]; unfold u42; rw [hg]; zeta_only; unfold u65; zeta_only
   rw [ite_eq_left (keq (show ((3 : UInt64) == 3) = true from rfl))]
 
-/-- a SHIFT: the left operand must be neither literal-only nor a spine let; COL 1 on both operands -/
+/-- a SHIFT: the left operand must be neither literal-only nor a spine let, the amount not a spine let; COL 1 on both operands -/
 theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hCOL : MCOL x d np ks ws f)
     {op : Nat} {a bb : Nd} {dd : Nat} {Q : MO → Prop} {bs : List (Nat × List Bool)} {ts : List T3} {c : Nat}
     {rest b t g s : Buf} {S : List UInt64} {gb : UInt64} (hH : CH x d np f (.bin op a bb) Q c rest)
@@ -722,10 +725,22 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     · rw [hmb, hmB, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     rw [hmb, hmB, ite_eq_left (keq (show (w2 false == 0) = true from rfl)), ite_eq_right (kne hne)] at hR'
+    obtain ⟨hy10, h17b⟩ := u17_ok (f := f) hx23 hx2 (by omega) hnb.2.2 (by omega) (w := y9) (by omega)
+    generalize hVbe : u17 x y9 (u (c + 2 + a.ser.length)) = Vb at hy10 h17b hR'
+    obtain ⟨y10, hvb⟩ := Vb
+    dsimp only at hR' hy10 h17b
+    rcases h17b with h17b | h17b
+    · rw [h17b, ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+      subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
+    cases hsb : NumSpec.spineLet f bb
+    rotate_left
+    · rw [h17b, hsb, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
+      subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
+    rw [h17b, hsb, ite_eq_left (keq (show (w2 false == 0) = true from rfl))] at hR'
     subst hR'
     refine ⟨⟨by dsimp only; omega, by dsimp only; omega, hsc.2.2⟩, ?_⟩
     rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
-    rw [ite_eq_left hsh, hla, hsa, hmA, hmB] at hP
+    rw [ite_eq_left hsh, hla, hsa, hmA, hmB, hsb] at hP
     have hts := hI.lts; simp at hts
     obtain ⟨h1, l1⟩ := (hI.pop.withb hb4 hbl4).pushw rfl (by have := hsz.2.1; omega) 0 1 0
     obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0 1 0

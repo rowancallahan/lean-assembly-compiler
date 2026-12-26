@@ -464,7 +464,7 @@ theorem col_succ (f : Nat) (ks ws : List Nat) (env : List Bool) (dd : Nat) (e : 
     | .bin op a b =>
       if NumSpec.isShift op then
         NumSpec.R.app ([], !NumSpec.isL f ws env a && !NumSpec.spineLet f a && !NumSpec.mixIte f ws env a &&
-          !NumSpec.mixIte f ws env b) ((NumSpec.col f ks ws env 1 a).app (NumSpec.col f ks ws env 1 b))
+          !NumSpec.mixIte f ws env b && !NumSpec.spineLet f b) ((NumSpec.col f ks ws env 1 a).app (NumSpec.col f ks ws env 1 b))
       else
         let ls := NumSpec.leaves f e
         NumSpec.R.app ([], NumSpec.shapeOk f ws env ls) (ls.attach.foldr (fun ⟨l, _⟩ r => (NumSpec.col f ks ws env 1 l).app r) NumSpec.R.ok)

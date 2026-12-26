@@ -78,10 +78,8 @@ theorem pAll (f : Nat) :
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
   case B.one =>
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
-  case L.shift =>
-    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hs ha; exact nl hs (by simp [ncN, ha])
   case L.bin =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
     exact nl hs (by simp [ncN, ha, nb hs])
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
