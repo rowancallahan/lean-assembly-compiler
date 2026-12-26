@@ -6,7 +6,8 @@
 # native_x86/test_jx86.sh when the committed B2.bin equals the rebuilt one), then run this checkout's feat_fuzz.py on it
 # with the branch's Prelude.  WT/base = the base compiler (the first run builds it from BASE_REV, default 52b8f82f):
 # findings base shows too are counted as pre-existing.  One TSV row per run is appended to WT/results.tsv:
-# time branch sha programs nano-accepts mismatches strictness pre-existing targets note.  Never writes to the branches.
+# time branch sha programs nano-accepts mismatches strictness pre-existing targets note (the hand probes of feat_hand.py
+# included).  Never writes to the branches.
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../../../.." && pwd); WT=$1; SEED=$2; N=$3; shift 3
 BR=${*:-compare fepipe feletnl fematch fefuel fetrivia feascribe varshift uint32 nntriage}
@@ -56,11 +57,17 @@ for b in $BR; do
   ( cd "$R" && PRELUDE="$WT/$b/Nano/Main/Prelude.lean" BASE="$WT/base" python3 $V/fuzz/feat_fuzz.py "$O" "$SEED" "$N" ${FEATS:-all} ) > "$O/fuzz.log" 2>&1; rc=$?
   grep -E '^(feat|FINDING|RESOURCE)' "$O/fuzz.log" | sed "s/^/  [$b] /"
   [ -s "$O/feat_$SEED.json" ] || { echo "FUZZ-CRASH $b: $(tail -1 "$O/fuzz.log")"; printf '%s\t%s\t%s\t0\t0\t-\t-\t-\t-\tfuzzer crashed\n' "$now" "$b" "${sha:0:8}" >> "$WT/results.tsv"; continue; }
-  python3 - "$O/feat_$SEED.json" "$now" "$b" "${sha:0:8}" "$note" >> "$WT/results.tsv" <<'PY'
+  # the hand probes (feat_hand/*.txt, without the known base gaps): their findings count as strictness violations / mismatches
+  ( cd "$R" && PRELUDE="$WT/$b/Nano/Main/Prelude.lean" python3 $V/fuzz/feat_hand.py "$O" $(ls $V/fuzz/feat_hand/*.txt | grep -v base_gaps) ) > "$O/hand.log" 2>&1 || rc=1
+  grep '^!!!' "$O/hand.log" | sed "s/^/  [$b] HAND /" | cut -c1-200
+  python3 - "$O/feat_$SEED.json" "$now" "$b" "${sha:0:8}" "$note" "$O/hand.log" >> "$WT/results.tsv" <<'PY'
 import json, sys
-j = json.load(open(sys.argv[1])); t = j["total"]
-print("\t".join(map(str, [sys.argv[2], sys.argv[3], sys.argv[4], t["gen"] + t["mut"], t["nano_acc"] + t["mut_acc"], t["mismatch"], t["strict"],
-                          t["base_mismatch"] + t["base_strict"], "+".join(j["targets"]), sys.argv[5]])))
+j = json.load(open(sys.argv[1])); t = j["total"]; h = open(sys.argv[6]).read().split("\n")
+hn = sum(l.startswith(("ok ", "!!!")) for l in h); ha = sum("nano=ACC" in l for l in h)
+hs = sum(l.startswith("!!! ('STRICT'") for l in h); hv = sum(l.startswith("!!!") for l in h) - hs
+note = "; ".join(x for x in [sys.argv[5], f"hand probes: {hs + hv} of {hn}" if hs + hv else ""] if x)
+print("\t".join(map(str, [sys.argv[2], sys.argv[3], sys.argv[4], t["gen"] + t["mut"] + hn, t["nano_acc"] + t["mut_acc"] + ha, t["mismatch"] + hv, t["strict"] + hs,
+                          t["base_mismatch"] + t["base_strict"], "+".join(j["targets"]), note])))
 PY
   tail -1 "$WT/results.tsv"; echo "$sha" > "$WT/state/$b"
   [ $rc = 0 ] || echo "FINDINGS $b: $O/findings/ ($O/fuzz.log)"
