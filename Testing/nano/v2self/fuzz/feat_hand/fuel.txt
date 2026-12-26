@@ -130,16 +130,6 @@ def f : Nat → UInt64 → UInt64 → UInt64
 def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
 ====
 def f : Nat → UInt64 → UInt64 → UInt64
-  | 0, _, s => _
-  | n + 1, a, s => f n (a + 1) (s + a)
-def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
-====
-def f : Nat → UInt64 → UInt64 → UInt64
-  | 0, _, s => s
-  | n + 1, _, s => f n _ (s + 1)
-def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
-====
-def f : Nat → UInt64 → UInt64 → UInt64
   | 0, _, s => s
   | n + 1, a, s => f (n + 1) (a + 1) (s + a)
 def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
