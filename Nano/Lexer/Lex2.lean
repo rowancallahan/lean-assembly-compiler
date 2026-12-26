@@ -337,6 +337,7 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 6711650 then 1 else 0) +
     (if a == 7499622 then 1 else 0) +
     (if a == 7632237 then 1 else 0) +
+    (if a == 7104114 then 1 else 0) +
     (if a == 7959156 then 1 else 0)
   else if d == 4 then
     (if a == 1886351952 then 1 else 0) +

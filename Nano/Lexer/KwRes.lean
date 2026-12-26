@@ -4,7 +4,8 @@ lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the wo
 `resWords`.  `resWords`: the words of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable`) that plain `lean`
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
 end namespace section open private fun`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
-`DsSpec.holes` keep from the parser.  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
+`DsSpec.holes` keep from the parser.  And `rfl`, an ordinary name that Lean rejects as a def's name,
+as a pattern and as the whole body of a def.  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
 found: Testing/notes/LEX_KEYWORDS.md.  Rejecting a word Lean accepts only narrows nano; accepting one Lean rejects
 would break the strict subset, so the list errs on the side of more words. -/
 namespace KwRes
@@ -138,6 +139,7 @@ def resWords : List (List UInt8) :=
    [114, 101, 110, 97, 109, 105, 110, 103],  -- renaming
    [114, 101, 112, 101, 97, 116],  -- repeat
    [114, 101, 116, 117, 114, 110],  -- return
+   [114, 102, 108],  -- rfl
    [114, 117, 110, 95, 99, 109, 100],  -- run_cmd
    [114, 117, 110, 95, 101, 108, 97, 98],  -- run_elab
    [114, 117, 110, 95, 109, 101, 116, 97],  -- run_meta

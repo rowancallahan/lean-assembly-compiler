@@ -332,6 +332,7 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 6711650 then 1 else 0) +
     (if a == 7499622 then 1 else 0) +
     (if a == 7632237 then 1 else 0) +
+    (if a == 7104114 then 1 else 0) +
     (if a == 7959156 then 1 else 0)
   else if d == 4 then
     (if a == 1886351952 then 1 else 0) +
@@ -1484,7 +1485,8 @@ step: `m` the mode (`FunSpec.fn`), `p` where the type of the next parameter star
 group being read start (0: no name read yet).  `t123`: 0 a malformed token or a pattern
 Lean rejects (`t125` its names, `t122` a name twice), 1 nothing to rewrite (the tokens pass unchanged, no allocation), 2
 else.  `t112`-`t116`: words of a type, its end, the arrow of its first parameter (0: none), a type of a def to rewrite, the
-type of a typed group; `t117`: a clause of names; `t118` emits `( a : T )`, `t119` `: R :=`, `t121` the header of equations
+type of a typed group; `t117`: a clause of names; `t131`: no `match` or `let`
+in a value of the equations; `t118` emits `( a : T )`, `t119` `: R :=`, `t121` the header of equations
 on one or two parameters (`t129`: an identifier from its packed bytes). -/
 
 def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272328) >>> k) &&& 1 else 0
@@ -1517,6 +1519,20 @@ def t117 : Nat → Buf → UInt64 → UInt64
       if t0 t i == 0 then 0
       else if bget t (t0 t i) == 19 then 1 else if bget t (t0 t i) == 15 then t117 n t (t0 t i + 1) else 0
     else 0
+
+def t131 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, c => 0
+  | n + 1, t, i, c =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then 0
+      else if k == 1 then 1
+      else if c == 0 then t131 n t e (if k == 9 then 1 else if k == 6 then 1 else 0)
+      else if k == 2 then 0
+      else if t2 t i e == 1 then 0
+      else t131 n t e (if k == 9 then c + 1 else if k == 6 then c + 1 else if k == 13 then c - 1 else if k == 7 then c - 1 else c)
+    else 1
 
 def t118 (t : Buf) (i j p q : UInt64) (o : Buf) : Buf :=
   bpush (t6 16777216 t p q (bpush (t6 16777216 t i j (bpush o 6)) 8)) 7
@@ -1557,7 +1573,7 @@ def t124 : Nat → Buf → UInt64 → UInt64 → UInt64
 def t125 (t : Buf) (i : UInt64) : UInt64 :=
   let v := t124 9 t (i + 1) 0;
   if v == 1852796517 then 1 else if v == 1936682341 then 1 else if v == 1953658213 then 1 else if v == 439721161573 then 1
-  else if v == 7497324 then 1 else if v == 115944058942821 then 1 else if v == 29681618674021221 then 1 else 0
+  else if v == 115944058942821 then 1 else if v == 29681618674021221 then 1 else 0
 
 def t123 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, i, z, q => 0
@@ -1603,12 +1619,13 @@ def t126 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → B
       else if m == 4 then bnew
       else if k == 6 then t126 n t j 3 p 0 o
       else if m == 2 then
-        if (if k == 19 then 1 else if k == 71 then 1 else 0) == 1 then
+        if (if k == 71 then 19 else k) == 19 then
           if 71 < bget t j then t126 n t (j + 1) 1 p 0 o
           else if t114 16777216 t p == 0 then t126 n t j 0 0 0 (t119 t p o) else bnew
         else bnew
       else if k == 18 then
-        if t117 16777216 t j == 1 then t126 n t j 4 p 0 o
+        if t131 16777216 t j 0 == 0 then bnew
+        else if t117 16777216 t j == 1 then t126 n t j 4 p 0 o
         else
           let (c, o1) := t121 t p o;
           if c == 0 then bnew else t126 n t j 0 0 0 o1

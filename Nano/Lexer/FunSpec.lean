@@ -12,6 +12,7 @@ Testing/notes/FE_FUN.md), on the token words of the framed program.  Two things:
    `=>` of a `fun`.  Lean elaborates both sides to the same term, or (one clause `| n => e`) to `have n := x; e`.
    Every arrow of the type needs its parameter: a def that returns a function is rejected, and so is a `fun` anywhere else.
    The type of a typed group `(b c : B)` must be, word for word, the type of each arrow it stands for.
+   In equations a `match` or `let` may not stand in a let value or in parentheses (`flat`).
    A def `: Nat → … | …` is a fuel loop (`ParSpec.pDef`) and stays as it is.
 2. **`chk`: the names in a pattern** (from `|` to `=>`, and from `let (` to `:=`) are distinct, and none is a
    constructor Lean knows without a prefix (`ctors`): Lean reads `none` in a pattern as `Option.none`. -/
@@ -57,6 +58,19 @@ def row : Nat → List UInt64 → Bool
     | some (a, r) => a.head? == some 14 && (match r with | 19 :: _ => true | 15 :: r' => row f r' | _ => false)
     | none => false
 
+/-- in the equations of a def (up to the next `def`) no `match` and no `let` stands in a let value or in parentheses
+(`c`: how many of these are open).  Lean elaborates the clauses of equations as match alternatives, where such a value's
+type is found later than in a def with named parameters: with `let v := match …;`, `if v < 5` makes 5 a `Nat` and Lean
+rejects the def (the same with a pair `let` there; a plain `let` is rejected to keep the test short) -/
+def flat : Nat → List UInt64 → Nat → Bool
+  | 0, _, _ => false
+  | f + 1, ts, c => match splitTok ts with
+    | none => true
+    | some (a, r) =>
+      if a = [1] then true
+      else if c ≠ 0 ∧ (a = MATCH ∨ a = [2]) then false
+      else flat f r (if a = [9] ∨ a = [6] then c + 1 else if a = [13] ∨ a = [7] then c - 1 else c)
+
 /-- the identifiers `##`, `###` (not Lean names): the parameters matched by equations -/
 def H2 : List UInt64 := [14, 1, 35, 1, 35, 0]
 def H3 : List UInt64 := [14, 1, 35, 1, 35, 1, 35, 0]
@@ -99,17 +113,17 @@ def fn : Nat → Nat → List UInt64 → List UInt64 → List UInt64 → Option 
         if 71 < r.headD 0 then fn f 1 r.tail tys []
         else if tySeg tys = none then (fn f 0 r [] []).map (res tys ++ ·) else none
       else none
-    else if a = [18] then
+    else if a = [18] ∧ flat f r 0 = true then
       if row f r then fn f 4 r tys []
       else (eqns tys).bind fun w => (fn f 0 r [] []).map (w ++ ·)
     else none
 
-/-- the constructors (and `rfl`, a `match_pattern`) that a one-word name in a pattern stands for in Lean's core library:
-`none` `some` `true` `false` `rfl` `isTrue` `isFalse` -/
+/-- the constructors that a one-word name in a pattern stands for in Lean's core library (`rfl`, the one other
+`match_pattern`, is no name for nano: `KwRes.resWords`): `none` `some` `true` `false` `isTrue` `isFalse` -/
 def ctors : List (List UInt64) :=
   [[14, 1, 110, 1, 111, 1, 110, 1, 101, 0], [14, 1, 115, 1, 111, 1, 109, 1, 101, 0],
    [14, 1, 116, 1, 114, 1, 117, 1, 101, 0], [14, 1, 102, 1, 97, 1, 108, 1, 115, 1, 101, 0],
-   [14, 1, 114, 1, 102, 1, 108, 0], [14, 1, 105, 1, 115, 1, 84, 1, 114, 1, 117, 1, 101, 0],
+   [14, 1, 105, 1, 115, 1, 84, 1, 114, 1, 117, 1, 101, 0],
    [14, 1, 105, 1, 115, 1, 70, 1, 97, 1, 108, 1, 115, 1, 101, 0]]
 
 /-- the token `a` occurs in `ts` before the pattern ends (`=>` or `:=`) -/

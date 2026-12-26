@@ -29,7 +29,7 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
 
 /-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`) and the
 condition tokens (60-66) and the `fun` tokens (71-73) between whole tokens: what `Lexes` produces; `DsSpec.frame` removes the markers
-(`DsSpec.frame_tokWF`), `FunSpec.fnDs` the `fun` tokens (`FunSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
+(`DsSpec.frame_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLM : List UInt64 → Prop
   | nil : TokLM []

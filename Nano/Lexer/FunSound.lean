@@ -304,6 +304,72 @@ theorem t117_eq : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 �
       · rename_i e; exact absurd (List.cons.inj e).1 h15
       · rfl
 
+theorem t131_sound : ∀ (n f : Nat) (t : Buf) (i c : UInt64), t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f →
+    c.toNat ≤ i.toNat → t131 n t i c ≠ 0 → flat f (t.drop i.toNat) c.toNat = true
+  | 0, _, _, _, _, _, _, _, _, h => by simp [t131] at h
+  | n + 1, f, t, i, c, ht, hi, hf, hc, h => by
+    obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
+    simp only [t131] at h
+    by_cases hlt : i < bsize t
+    case neg =>
+      have := (not_congr (lt_bsize ht)).1 hlt
+      rw [List.drop_eq_nil_of_le (by omega)]; rfl
+    have hl := (lt_bsize ht).1 hlt
+    rw [ite_eq_left hlt] at h
+    have c1 : t0 t i ≠ 0 := by intro e; rw [ite_eq_left (bT e)] at h; exact h rfl
+    rw [ite_eq_right (bN c1)] at h
+    have a := at_tok t i ht hl c1
+    have a1 := a.lt
+    have a2 := a.le
+    simp only [flat, a.sp, a.one 1 (by decide) (by decide), a.one 2 (by decide) (by decide), a.one 9 (by decide) (by decide),
+      a.one 6 (by decide) (by decide), a.one 13 (by decide) (by decide), a.one 7 (by decide) (by decide)]
+    by_cases k1 : bget t i = 1
+    · rw [ite_eq_left k1]
+    rw [ite_eq_right (bN k1)] at h
+    rw [ite_eq_right k1]
+    have c0 : c.toNat = 0 ↔ c = 0 := by rw [← UInt64.toNat_inj]; rfl
+    by_cases cz : c = 0
+    · subst cz
+      rw [ite_eq_left (bT rfl)] at h
+      rw [ite_eq_right (fun e => e.1 rfl)]
+      have := t131_sound n f t _ _ ht a2 (by omega) (by repeat' split
+                                                        all_goals simp; try omega) h
+      by_cases k9 : bget t i = 9
+      · simpa [k9] using this
+      by_cases k6 : bget t i = 6
+      · simpa [k6] using this
+      · simpa [k9, k6] using this
+    rw [ite_eq_right (bN cz)] at h
+    by_cases k2 : bget t i = 2
+    · rw [ite_eq_left (bT k2)] at h; exact absurd rfl h
+    rw [ite_eq_right (bN k2), t2_eq t i _ ht a1 a2] at h
+    by_cases km : slice t i.toNat (t0 t i).toNat = MATCH
+    · rw [ite_eq_left km] at h; exact absurd rfl h
+    rw [ite_eq_right km, ite_eq_right (show ¬ ((0 : UInt64) == 1) = true by decide)] at h
+    rw [ite_eq_right (fun e => e.2.elim km k2)]
+    have hp : 0 < c.toNat := Nat.pos_of_ne_zero (fun e => cz (c0.1 e))
+    have ha : (c + 1).toNat = c.toNat + 1 := add1 (by omega)
+    have hs : (c - 1).toNat = c.toNat - 1 := by
+      rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simp; omega))]; rfl
+    generalize hC : (if (bget t i == 9) = true then c + 1 else if (bget t i == 6) = true then c + 1 else if
+      (bget t i == 13) = true then c - 1 else if (bget t i == 7) = true then c - 1 else c) = C at h
+    have eC : (if bget t i = 9 ∨ bget t i = 6 then c.toNat + 1 else if bget t i = 13 ∨ bget t i = 7 then c.toNat - 1
+        else c.toNat) = C.toNat := by
+      subst hC
+      by_cases k9 : bget t i = 9
+      · simp [k9, ha]
+      by_cases k6 : bget t i = 6
+      · simp [k6, ha]
+      by_cases k13 : bget t i = 13
+      · simp [k13, hs]
+      by_cases k7 : bget t i = 7
+      · simp [k7, hs]
+      · simp [k9, k6, k13, k7]
+    rw [eC]
+    refine t131_sound n f t _ C ht a2 (by omega) ?_ h
+    rw [← eC]; repeat' split
+    all_goals omega
+
 /-! ### the emitted words (t118-t121, t129) -/
 
 theorem t118_eq (t : Buf) (i j p q : UInt64) (o : Buf) (ht : t.length < 16777216) (hij : i.toNat ≤ j.toNat) (hj : j.toNat ≤ t.length)
@@ -479,16 +545,15 @@ theorem t124_eq : ∀ (bs : List UInt64) (n : Nat) (t : Buf) (i a : UInt64) (r :
 
 /-- the constructor names, as bytes, and their `t125` values -/
 theorem ctors_tab : ∀ a ∈ ctors, ∃ bs : List UInt64, bs.length < 9 ∧ a = 14 :: bs.flatMap (fun b => [1, b]) ++ [0] ∧
-    bs.foldl (fun a b => a * 256 + b) 0 ∈ ([1852796517, 1936682341, 1953658213, 439721161573, 7497324, 115944058942821,
+    bs.foldl (fun a b => a * 256 + b) 0 ∈ ([1852796517, 1936682341, 1953658213, 439721161573, 115944058942821,
       29681618674021221] : List UInt64) := by
   intro a ha
   simp only [ctors, List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases ha with rfl | rfl | rfl | rfl | rfl | rfl
   · exact ⟨[110, 111, 110, 101], by decide, by decide, by decide⟩
   · exact ⟨[115, 111, 109, 101], by decide, by decide, by decide⟩
   · exact ⟨[116, 114, 117, 101], by decide, by decide, by decide⟩
   · exact ⟨[102, 97, 108, 115, 101], by decide, by decide, by decide⟩
-  · exact ⟨[114, 102, 108], by decide, by decide, by decide⟩
   · exact ⟨[105, 115, 84, 114, 117, 101], by decide, by decide, by decide⟩
   · exact ⟨[105, 115, 70, 97, 108, 115, 101], by decide, by decide, by decide⟩
 
@@ -505,7 +570,7 @@ theorem t125_sound (t : Buf) (i : UInt64) (A r : List UInt64) (ht : t.length < 1
   simp only [this]
   generalize bs.foldl (fun a b => a * 256 + b) 0 = v at b3
   simp only [List.mem_cons, List.not_mem_nil, or_false] at b3
-  rcases b3 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases b3 with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem At.headD {t : Buf} {i : UInt64} {A : List UInt64} (h : At t i A) : A.headD 0 = bget t i := by
   rw [List.headD_eq_head?_getD, h.hd]; rfl
@@ -849,7 +914,10 @@ theorem t126_sound : ∀ (n f : Nat) (t : Buf) (i m p e : UInt64) (o : Buf), t.l
     by_cases k18 : bget t i = 18
     case neg => rw [ite_eq_right (bN k18)] at h; exact absurd h nb
     rw [ite_eq_left (bT k18)] at h ⊢
-    rw [ite_eq_left k18, ← t117_eq 16777216 f t j ht a2 (by omega) (by omega)]
+    by_cases hfl : t131 16777216 t j 0 = 0
+    · rw [ite_eq_left (bT hfl)] at h; exact absurd h nb
+    rw [ite_eq_right (bN hfl)] at h ⊢
+    rw [ite_eq_left ⟨k18, t131_sound 16777216 f t j 0 ht a2 (by omega) (by simp) hfl⟩, ← t117_eq 16777216 f t j ht a2 (by omega) (by omega)]
     by_cases r1 : (t117 16777216 t j == 1) = true
     · rw [ite_eq_left r1] at h ⊢
       rw [ite_eq_left r1]
