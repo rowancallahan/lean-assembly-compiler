@@ -3,7 +3,7 @@
 without the flag, a CONTINUE with it).  `tl_down`: a `tl = true` parse with no
 CONTINUE on its tail spine is the `tl = false` parse.  Used by the Layer-2 refinement for `pBin`'s re-parse and the
 tuple re-parse. -/
-import Nano.Parser.ParSpec
+import Nano.Parser.ParInduct
 namespace ParSpec
 
 theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → opInfo t = none)
@@ -272,119 +272,58 @@ theorem join_ne_bot {a b c : Ty} (h : a.join b = some c) (ha : a ≠ .bot) : c �
   rintro rfl
   cases a <;> cases b <;> simp_all [Ty.join] <;> (try (split at h <;> simp_all))
 
-theorem pLoop_ne_bot : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx = some r → ta ≠ .bot → r.2.1 ≠ .bot := by
-  intro f
-  induction f with
-  | zero => intros; simp_all [pLoop]
-  | succ f ih =>
-    intro cx m a ta ts nx r h hta
-    rw [pLoop.eq_def] at h
-    (repeat' split at h) <;> (try simp_all [-Prod.forall]) <;> (try subst_vars)
-    all_goals (first
-      | (simpa using hta)
-      | (subst h; simpa using hta)
-      | (exact ih _ _ _ _ _ _ _ h (by simp))
-      | (obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h; split at h; exact ih _ _ _ _ _ _ _ h (by simp); simp at h))
-
-theorem pCallDef_ne_bot {f cx n ts nx r} (h : pCallDef f cx n ts nx = some r) : r.2.1 ≠ .bot := by
-  cases f with
-  | zero => simp [pCallDef] at h
-  | succ f =>
-    simp only [pCallDef] at h
-    split at h
-    · obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h; simp
-    · simp at h
-
-/- the successor step of `nobot`, one lemma per parser function: separate theorems elaborate in parallel (as one proof
-the three large cases ran one after the other, ~4 s each) -/
-theorem nobot_E {f : Nat}
-    (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
-    (iB : ∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot)
-
-    :
-    ∀ cx ts nx r, pExpr (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
-  intro cx ts nx r h
-  rw [pExpr.eq_def] at h
-  (repeat' split at h) <;> (try simp_all [-Prod.forall])
-  all_goals (repeat' (first
-    | (split at h <;> (try (simp at h; done)))
-    | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-    | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-  all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-  all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-  all_goals (try simp only)
-  all_goals (first
-    | simp
-    | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-    | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-    | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
-    | exact pCallDef_ne_bot h
-    | (subst h; simp))
-
-theorem nobot_P {f : Nat}
-
-
-
-    (iA : ∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :
-    ∀ cx ts nx r, pApp (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
-  intro cx ts nx r h
-  rw [pApp.eq_def] at h
-  (repeat' split at h) <;> (try simp_all [-Prod.forall])
-  all_goals (repeat' (first
-    | (split at h <;> (try (simp at h; done)))
-    | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-    | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-  all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-  all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-  all_goals (try simp only)
-  all_goals (first
-    | simp
-    | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-    | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-    | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
-    | exact pCallDef_ne_bot h
-    | (subst h; simp))
-
-theorem nobot_A {f : Nat}
-    (iE : ∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot)
-
-
-    :
-    ∀ cx ts nx r, pAtom (f + 1) cx false ts nx = some r → r.2.1 ≠ .bot := by
-  intro cx ts nx r h
-  rw [pAtom.eq_def] at h
-  (repeat' split at h) <;> (try simp_all [-Prod.forall])
-  all_goals (repeat' (first
-    | (split at h <;> (try (simp at h; done)))
-    | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-    | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-  all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-  all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-  all_goals (try simp only)
-  all_goals (first
-    | simp
-    | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-    | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-    | exact join_ne_bot ‹_› (iE _ _ _ _ ‹_›)
-    | exact pCallDef_ne_bot h
-    | (subst h; simp))
+/-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag), per parse function (`pLoop`: when its
+left operand has none) -/
+theorem nobot_all (f : Nat) :
+    (HE (fun _ tl _ _ _ ty _ _ => tl = false → ty ≠ .bot) f) ∧ (HB (fun _ tl _ _ _ _ ty _ _ => tl = false → ty ≠ .bot) f) ∧
+    (HL (fun _ _ _ ta _ _ _ ty _ _ => ta ≠ .bot → ty ≠ .bot) f) ∧ (HA (fun _ tl _ _ _ ty _ _ => tl = false → ty ≠ .bot) f) ∧
+    (HC (fun _ _ _ _ _ ty _ _ => ty ≠ .bot) f) ∧ (HG (fun _ _ _ _ _ _ _ => True) f) ∧
+    (HT (fun _ tl _ _ _ ty _ _ => tl = false → ty ≠ .bot) f) ∧ (HU (fun _ _ _ _ _ _ _ => True) f) := by
+  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
+    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
+    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
+    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
+    (fun _ => { last := ?_, more := ?_ }) f
+  -- pExpr
+  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ _ nb; exact nb
+  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nb; exact nb
+  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ hj _ _ nt _ h
+    exact join_ne_bot hj (nt h)
+  · intro cx tl ts nx e ty r nx' _ nb; exact nb
+  -- pBin
+  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ _ _ h; cases h
+  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
+  -- pLoop
+  · intro cx minp a ta ts nx h; exact h
+  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl _; exact nl (by simp)
+  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
+  -- pApp
+  · intros; simp
+  · intro cx tl ts nx e ty r nx' _ nt; exact nt
+  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ _ h; cases h
+  · intros; simp
+  · intro cx tl n r nx e ty r' nx' _ _ nc _; exact nc
+  -- pCallDef
+  · intros; simp
+  -- pArgs
+  · intros; trivial
+  · intros; trivial
+  -- pAtom
+  iterate 6 (intros; simp)
+  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
+  · intros; simp
+  -- pTup
+  · intros; trivial
+  · intros; trivial
 
 /-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag) -/
-theorem nobot : ∀ f, (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
+theorem nobot (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
     (∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.2.1 ≠ .bot) ∧
     (∀ cx ts nx r, pApp f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
-    (∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) := by
-  intro f
-  induction f with
-  | zero => refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pApp, pAtom]
-  | succ f ih =>
-    obtain ⟨iE, iB, iP, iA⟩ := ih
-    refine ⟨nobot_E iE iB, ?_, nobot_P iA, nobot_A iE⟩
-    intro cx m ts nx r h
-    rw [pBin.eq_def] at h
-    simp only at h
-    obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
-    exact pLoop_ne_bot _ _ _ _ _ _ _ _ h (iP _ _ _ _ hx)
+    (∀ cx ts nx r, pAtom f cx false ts nx = some r → r.2.1 ≠ .bot) :=
+  have h := nobot_all f
+  ⟨fun _ _ _ _ hr => h.1 _ _ _ _ _ _ _ _ hr rfl, fun _ _ _ _ _ hr => h.2.1 _ _ _ _ _ _ _ _ _ hr rfl,
+    fun _ _ _ _ hr => h.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl, fun _ _ _ _ hr => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl⟩
 
 
 /-! ## G5: the tail parse exists whenever the non-tail parse does (and no tail-spine self-call is empty) -/
