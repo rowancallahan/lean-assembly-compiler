@@ -85,3 +85,42 @@ They are part of what `pOf` (the meaning of a source text) says. Listed in Nano/
 compiled by nano. 29 accept probes (Lean accepts; nano must accept and emit the same code as the twin with every `;`
 written), 16 reject probes (Lean rejects; nano must reject), and C's own source with its 1232 line-ending `;` removed
 (Lean accepts it; nano emits byte-identical code). Fails if Lean's verdict is not the listed one.
+
+## Checks (this box: 4 cores, 15 GB, no ../deps, so ROOT / X86 / ARM lake builds cannot run here)
+
+`Testing/scripts/main_checks.sh` on the final tree, 34m21s, no FAIL:
+
+| step | result |
+|---|---|
+| generated | PASS (224 files; hashes re-recorded for self_S, Cert, SrcLink, CData, LeanC) |
+| spec | PASS (Spec/ untouched) |
+| joint | PASS: `Joint` + `JointLean` build, 8 finals on the 3 standard axioms |
+| leanchecker | PASS: `--fresh Joint`, `--fresh JointLean` (1102 s) |
+| nocap | PASS |
+| bridge, close_e2e, prelude | PASS (16/16 fragments; prelude pins unchanged) |
+| prelude_reexport | SKIP (no leanexport) |
+| arm, x86, rv, root, mathlib | SKIP (need ARM=1 / X86=1 / ROOT=1 and ../deps) |
+| selfhost | PASS: RISC-V fixpoint B3 = B2, Cert + SrcLink regenerate identically, ARM GA_arm fixpoint, cross matrix 17 x 3 x 2 |
+| fuzz_lean | PASS: layout_probe 50 probes 0 GAP 0 narrow; widen_probe 79, 0 FAIL; letnl_probe 46, 0 bad (RV + A64) |
+| fuzz_qemu, fuzz_j | PASS |
+| leanc | PASS: LeanC regenerates identically, `CLean` builds |
+
+Run by hand because the root package needs the Sail model:
+* plain `lean` over the import closure (no lake): `Nano.Tests.SelfInQuiet` (push-free list regenerated, 253 defs),
+  `Nano.Tests.SelfInPath` (def indices renumbered; new path lemmas for `s44`, `s9`, `s43`, `l27`, `s10`, `l9`, `l28`,
+  `l10`), `Nano.Tests.MainWitness`, `Nano.Tests.MainCert`, `Nano.Tests.AuditSpace`, `Nano.Expr.Chk`, `ChkEmit`,
+  `SelfSrc`, `CLean`, all of `Nano.SelfHost.Cert` and `SrcLink`: compile.
+* NOT compiled here (import the Sail RISC-V model): `Nano.Main.SelfC` (`hsrc_C`: its new proof body was checked in a
+  scratch file against `Nano.Expr.SelfSrc`'s copies of the same facts), `Nano.Tests.SelfInWitness`, `REVIEW.lean`
+  (3 `#check` lines added), `JointCloseRV`. ROOT=1 must be run on slot 6.
+* x86-64: `native_x86/test_jx86.sh` all PASS (translator fixpoint, self_X fixpoint, B2 as x86-64 compiles C to B2.bin).
+  The Kraken lake build (X86=1) was not run.
+* ARM lake build (ARM=1) not run. Touched files in the ARM closure: Nano/Lexer/{Lex2, Lay, LaySpec, NlSpec, DsSpec,
+  Lex2Sound, LaySound, LaySoundNl, NlSound, MainTokWF}.lean, Nano/Main/{Compile, TopOn}.lean, Nano/Expr/{ExprSpec, Chk,
+  ChkEmit, SelfSrc, CData, LeanC}.lean, bridge/Bridge/Gen/{XshProg, DdAll}.lean, Nano/SelfHost/{Cert, SrcLink}/*.
+
+Sizes: B2.bin 609692 -> 620080 bytes (+1.7%), GA_arm.bin 614908 -> 624388.
+
+Build time, cold `cd Main && lake build Joint JointLean` with con-leche already built, same box, 4 cores:
+base 52b8f82f 8m04s wall / 27m23s CPU; this branch 8m43s wall / 28m20s CPU (+8% wall, +3.5% CPU). The added CPU is in
+Nano/Lexer (about 80 s -> 139 s summed over its modules; `Lex2Sound` +26 s, the `LaySound*` files +30 s, `NlSound` new).
