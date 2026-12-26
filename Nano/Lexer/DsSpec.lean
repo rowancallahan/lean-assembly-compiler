@@ -123,13 +123,13 @@ def dupOk : Nat → List UInt64 → List Nat → List (Nat × List UInt64) → N
       else if a = [1] then dupOk f r [0] seen m false
       else dupOk f r ids seen m false
 
-/-- every token is well formed and none is `match`, `with` (Lean keywords) or `_` (Lean's hole, no name) -/
+/-- every token is well formed and none is `match` or `with` (Lean keywords) -/
 def noMatch : Nat → List UInt64 → Bool
   | 0, _ => false
   | _ + 1, [] => true
   | f + 1, ts => match splitTok ts with
     | none => false
-    | some (a, r) => a != MATCH && a != WITH && a != WILD && noMatch f r
+    | some (a, r) => a != MATCH && a != WITH && noMatch f r
 
 /-- **the scope frame** (archive/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) may only
 open scopes before every other token (`ph = 0`) and close them after every other token (`ph = 2`); each `end` names the
@@ -175,10 +175,38 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
       if o.length < 2 ^ 24 ∧ noMatch (o.length + 1) o = true then some o else none
   else none
 
-/-- **the desugaring**: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
-out; a text without `match`, `with`, `_` is unchanged; no redundant arm; no `match`, `with`, `_` is left in the output
-(`noMatch`): those words are Lean keywords (`_` the hole), so the parser never reads one as a name -/
-def ds (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
+/-- the match desugaring: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
+out; a text without `match`, `with` is unchanged; no redundant arm; no `match`, `with` is left in the output (`noMatch`):
+those words are Lean keywords, so the parser never reads one as a name -/
+def dsM (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
+
+/-- the identifier `#` (not a Lean name, and not `MU`): the binder that stands for `_` -/
+def HOLE : List UInt64 := [14, 1, 35, 0]
+
+/-- where the token after `a` stands: 1 where Lean reads a binder (from `let` to `:=`, in a def's header after its name,
+from `|` to `=>`), 2 at a def's name, 0 elsewhere -/
+def zone (a : List UInt64) (p : Nat) : Nat :=
+  if a = [1] then 2 else if a = [2] ∨ a = [18] then 1 else if a = [9] ∨ a = [19] then 0 else if p = 2 then 1 else p
+
+/-- **the holes**: a `_` where a binder stands is a binder no text can name (`HOLE`); any other `_` (an expression, a def's
+name) is rejected, as Lean does -/
+def holes : Nat → List UInt64 → Nat → Option (List UInt64)
+  | 0, _, _ => none
+  | _ + 1, [], _ => some []
+  | f + 1, ts, p => (splitTok ts).bind fun (a, r) =>
+    if a = WILD then (if p = 1 then (holes f r 1).map (HOLE ++ ·) else none)
+    else (holes f r (zone a p)).map (a ++ ·)
+
+/-- every token is well formed and none is `_` -/
+def noWild : Nat → List UInt64 → Bool
+  | 0, _ => false
+  | _ + 1, [] => true
+  | f + 1, ts => match splitTok ts with
+    | none => false
+    | some (a, r) => a != WILD && noWild f r
+
+/-- **the desugaring**: the match desugaring (`dsM`), then the `_` binders (`holes`) -/
+def ds (ts : List UInt64) : Option (List UInt64) := (dsM ts).bind fun o => holes (o.length + 1) o 0
 
 /-- **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` -/
 def LexesD (x : List UInt8) (ts : List UInt64) : Prop := ∃ t0, LexSpec.Lexes x t0 ∧ ds t0 = some ts

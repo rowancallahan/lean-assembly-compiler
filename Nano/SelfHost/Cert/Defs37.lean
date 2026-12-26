@@ -8,27 +8,27 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_188 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 188) :
-    Spec188 inp (defMean inp κC ms PC.d188) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v140 a0 a1 a2) PC.b188 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b188
-  den_unfold
-  den
-
-theorem ok_189 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 189) :
-    Spec189 inp (defMean inp κC ms PC.d189) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v141 a0 a1 a2) PC.b189 ([.b a0, .w a1, .w a2] ++ List.replicate 18 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b189
-  den_unfold
-  den
-
 theorem ok_190 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 190) :
     Spec190 inp (defMean inp κC ms PC.d190) := by
   intro a0 a1 a2
-  refine defMean_den (C.v142 a0 a1 a2) PC.b190 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v140 a0 a1 a2) PC.b190 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b190
+  den_unfold
+  den
+
+theorem ok_191 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 191) :
+    Spec191 inp (defMean inp κC ms PC.d191) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v141 a0 a1 a2) PC.b191 ([.b a0, .w a1, .w a2] ++ List.replicate 18 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b191
+  den_unfold
+  den
+
+theorem ok_192 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 192) :
+    Spec192 inp (defMean inp κC ms PC.d192) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v142 a0 a1 a2) PC.b192 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b192
   den_unfold
   den
 

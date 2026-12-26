@@ -681,22 +681,19 @@ theorem t11_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 
       have c1 : t0 t i ≠ 0 := by intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h
       rw [ite_eq_right (by simpa using c1)] at h
       obtain ⟨e1, e2, e3⟩ := t0_sound t i ht hl c1
-      rw [t2_eq t i _ ht e1 e2, t3_eq t i _ ht e1 e2, t4_eq t i _ ht e1 e2] at h
+      rw [t2_eq t i _ ht e1 e2, t3_eq t i _ ht e1 e2] at h
       have nm : slice t i.toNat (t0 t i).toNat ≠ MATCH := by
         intro e'; rw [ite_eq_left e'] at h; simp at h
       rw [ite_eq_right nm] at h
       have nw : slice t i.toNat (t0 t i).toNat ≠ WITH := by
         intro e'; rw [ite_eq_left e'] at h; simp at h
       rw [ite_eq_right nw] at h
-      have nu : slice t i.toNat (t0 t i).toNat ≠ WILD := by
-        intro e'; rw [ite_eq_left e'] at h; simp at h
-      rw [ite_eq_right nu] at h
       simp only [show ¬ ((0 : UInt64) == 1) = true by decide, Bool.false_eq_true, ite_false] at h
       have IH := t11_sound n f t (t0 t i) ht e2 (by omega) h
       rw [drop_cons' hl]
       rw [drop_cons' hl] at e3
       simp only [noMatch, e3, IH, Bool.and_true]
-      simp [nm, nw, nu]
+      simp [nm, nw]
     · have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
       rw [this]; simp [noMatch]
 
@@ -715,7 +712,7 @@ theorem go_noMatch : ∀ (f g : Nat) (ts : List UInt64) (cs : List Nat) (out : L
     · cases hn
     rename_i a r hs
     simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hn
-    obtain ⟨⟨⟨hm, hw⟩, -⟩, hr⟩ := hn
+    obtain ⟨⟨hm, hw⟩, hr⟩ := hn
     have hts := splitTok_app hs
     have hh1 : cs.head? ≠ some 1 := by
       intro e'; have := hc 1 (List.mem_of_mem_head? e'); cases this
@@ -1779,7 +1776,7 @@ theorem t20_sound (t : Buf) (ht : t.length < 16777216) (h : t20 t ≠ []) : ds0 
   have hO' : out.length < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt] at hO; simp [bsize] at hO; omega
   simp only [hO, ite_true, ite_true]
-  -- the output has no `match`, `with`, `_` (t11 on the output)
+  -- the output has no `match`, `with` (t11 on the output)
   have h11o : t11 16777216 out 0 = 1 := by
     refine Decidable.byContradiction fun hn => ?_
     simp [hO, hn] at h
@@ -2079,12 +2076,12 @@ theorem t16_sound : ∀ (n : Nat) (t : Buf) (i ph : UInt64) (s : Buf) (d : UInt6
       simpa using g1
     · rw [List.length_append, slice_len (Nat.le_of_lt e1) e2]; omega
 
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
+theorem t30_sound (t : Buf) (ht : t.length < 16777216) (h : t30 t ≠ []) : dsM t = some (t30 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
-  unfold t10 at h ⊢
+  unfold t30 at h ⊢
   rw [ite_eq_left hb] at h ⊢
-  unfold ds
+  unfold dsM
   have t20_len : ∀ u : Buf, t20 u ≠ [] → u.length ≤ t.length → u.length < 16777216 := fun u hu hl => by omega
   by_cases h19 : t19 16777216 t 0 = 1
   · rw [ite_eq_left (bT h19)] at h ⊢

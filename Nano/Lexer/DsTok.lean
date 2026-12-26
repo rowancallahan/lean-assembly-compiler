@@ -1,6 +1,6 @@
 /- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokWF`, the parser's hypothesis),
 and a token buffer without the identifier `match` desugars to itself. -/
-import Nano.Lexer.DsSound
+import Nano.Lexer.HoleSound
 import Nano.Lexer.MainTokWF
 namespace DsSpec
 open ParSpec
@@ -337,12 +337,35 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
           · simp only [split_sc] at h; exact ih _ _ _ _ h
           · cases h
 
+/-- the words `holes` writes are a well-formed token buffer -/
+theorem holes_tok : ∀ (f : Nat) (ts : List UInt64) (p : Nat) (o : List UInt64) (toks : List Tok), TokL ts toks →
+    holes f ts p = some o → ∃ toks', TokL o toks'
+  | 0, _, _, _, _, _, h => by simp [holes] at h
+  | f + 1, [], _, _, _, _, h => by simp only [holes] at h; cases h; exact ⟨[], .nil⟩
+  | f + 1, x :: xs, p, o, toks, ht, h => by
+    simp only [holes] at h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    split at h
+    · split at h
+      · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨t1, h3⟩ := holes_tok f r _ o' tr hr h1
+        exact ⟨_, TokL.id [35] (by simp) h3⟩
+      · cases h
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      obtain ⟨t1, h3⟩ := holes_tok f r _ o' tr hr h1
+      exact fa _ _ h3
+
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   unfold ds at h
-  obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 h
-  exact ds0_tokWF (frame_tokWF ht _ _ _ _ hb) h2
+  obtain ⟨m, hm, h1⟩ := Option.bind_eq_some_iff.1 h
+  unfold dsM at hm
+  obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
+  obtain ⟨⟨toks, w⟩, l⟩ := ds0_tokWF (frame_tokWF ht _ _ _ _ hb) h2
+  exact ⟨holes_tok _ _ _ _ _ w h1, by rw [holes_len _ _ _ _ h1]; exact l⟩
 
 end DsSpec
 
@@ -383,8 +406,11 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
 
 /-- a token buffer without the words `match`, `with`, `_` and without `let x := []` desugars to itself -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
-    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
-  unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left hm]
+    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true)
+    (hw : noWild (ts.length + 1) ts = true) : ds ts = some ts := by
+  have h0 : dsM ts = some ts := by
+    unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+    unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left hm]
+  unfold ds; rw [h0, Option.bind_some]; exact holes_noWild _ _ _ hw
 
 end DsSpec

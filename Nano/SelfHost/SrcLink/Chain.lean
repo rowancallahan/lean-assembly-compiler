@@ -59,16 +59,25 @@ import Nano.SelfHost.SrcLink.Data56
 import Nano.SelfHost.SrcLink.Data57
 import Nano.SelfHost.SrcLink.Data58
 import Nano.SelfHost.SrcLink.Data59
+import Nano.SelfHost.SrcLink.Data60
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 469352
-def T389 : List Tok := []
-def X388 : List UInt8 := x388
-def W388 : List UInt64 := w388
-def Ls389 : List DefA := []
+def F : Nat := 470512
+def T391 : List Tok := []
+def X390 : List UInt8 := x390
+def W390 : List UInt64 := w390
+def Ls391 : List DefA := []
+def T390 : List Tok := S390 ++ T391
+def Ls390 : List DefA := d390 :: Ls391
+def T389 : List Tok := S389 ++ T390
+def Ls389 : List DefA := d389 :: Ls390
+def X389 : List UInt8 := x389 ++ X390
+def W389 : List UInt64 := w389 ++ W390
 def T388 : List Tok := S388 ++ T389
 def Ls388 : List DefA := d388 :: Ls389
+def X388 : List UInt8 := x388 ++ X389
+def W388 : List UInt64 := w388 ++ W389
 def T387 : List Tok := S387 ++ T388
 def Ls387 : List DefA := d387 :: Ls388
 def X387 : List UInt8 := x387 ++ X388
@@ -2011,5 +2020,7 @@ def D386 : List DefI := D385 ++ [di385]
 def D387 : List DefI := D386 ++ [di386]
 def D388 : List DefI := D387 ++ [di387]
 def D389 : List DefI := D388 ++ [di388]
+def D390 : List DefI := D389 ++ [di389]
+def D391 : List DefI := D390 ++ [di390]
 
 end SrcGen

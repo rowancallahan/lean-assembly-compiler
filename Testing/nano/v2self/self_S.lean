@@ -900,7 +900,7 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
 def t11 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
   | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t2 t i (t0 t i) == 1 then 0
-      else if t3 t i (t0 t i) == 1 then 0 else if t4 t i (t0 t i) == 1 then 0 else t11 n t (t0 t i) else 1
+      else if t3 t i (t0 t i) == 1 then 0 else t11 n t (t0 t i) else 1
 
 def t22 (t : Buf) (j : UInt64) : UInt64 :=
   if bget t j == 9 then if bget t (j + 1) == 30 then if bget t (j + 2) == 31 then 1
@@ -959,12 +959,26 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
 
-def t10 (t : Buf) : Buf :=
+def t30 (t : Buf) : Buf :=
   if bsize t < 16777216 then
     if t19 16777216 t 0 == 1 then t20 t
     else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
     else bnew
   else bnew
+
+def t45 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, t, i, p => bnew
+  | n + 1, t, i, p =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if t4 t i e == 1 then if p == 1 then t45 n (bset t (i + 2) 35) e 1 else bnew
+      else t45 n t e (if k == 1 then 2 else if k == 2 then 1 else if k == 18 then 1 else if k == 9 then 0
+        else if k == 19 then 0 else if p == 2 then 1 else p)
+    else t
+
+def t10 (t : Buf) : Buf := t45 16777216 (t30 t) 0 0
 
 -- ===== Par1 =====
 def y5 : Nat → Buf → Buf
