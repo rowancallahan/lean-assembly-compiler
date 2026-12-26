@@ -94,4 +94,10 @@ Left, 21 unused section variables:
 
 ## Checks
 
-CHECKS_PLACEHOLDER
+`ROOT=1 Testing/scripts/main_checks.sh` at 4fd4533 (code identical to the final commit; only this note differs), 112 min: no FAIL.
+
+- PASS: generated (222 as recorded), spec (16 files), joint (8 finals on [propext, Classical.choice, Quot.sound]), leanchecker --fresh Joint/JointLean, nocap, bridge (BridgeReal), close_e2e (16/16), prelude (pins hold), rv (77 pinned axioms; leanchecker JointCloseRV), root (8 theorems, axioms as pinned), selfhost, fuzz_lean, fuzz_qemu, fuzz_j, mathlib, leanc.
+- SKIP: prelude_reexport (no leanexport), nk_lean (not in tree).
+- NOT RUN: x86 (X86=1 needs ../deps/kraken, another repository, not reachable from this session); arm (needs the DeepMind model, same reason).
+  Touched files in the ARM/x86 closures: Nano/Ownership/OwnPBase, OwnPFrame, OwnPProg; Nano/Parser/NumPMain, NumPCol, NumPWalk, ParInvCont, ParInvSelf, ParInvHash, ParInvDefs, ParInvHdr, ParRunDef; Nano/Run/ExprEV, EVSLeaf, EVSComp, EVSLoop, EVSTail, EVSFin, NdCGt, NdCGm, Templates, CapRun, CapNode, CjUnique, SafeRun; Nano/Codegen/GenTop; Nano/SelfHost/Bridge/MainBridgeNode, MainBridgeProg, MainConv, MainConvF, MainConvX. No changed lemma name is referenced from Arm/ or Testing/x86 (grep), so breakage there is unlikely but unverified.
+- Separately: Main `lake build Joint JointLean` (962 jobs) and root `lake build Nano.Run.CapNode Nano.Run.EVSFin Nano.Run.CjUnique` succeed; no touched file is in TRUST_READ.md or generated.sha256.
