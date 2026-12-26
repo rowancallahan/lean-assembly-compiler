@@ -7,6 +7,7 @@ import Nano.Expr.MachExpr
 import Nano.Expr.CExpr
 import Nano.SelfHost.Cert.All
 import Nano.SelfHost.SrcLink.Top
+import Nano.SelfHost.Cert.Num
 import Nano.Lexer.MainTokWF
 import Nano.Lexer.DsTok
 namespace ExprSpec
@@ -22,8 +23,7 @@ set_option maxRecDepth 200000 in
 theorem noWild_CE : DsSpec.noWild (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 set_option maxRecDepth 200000 in
 theorem len_CE : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
-set_option maxRecDepth 200000 in
-theorem num_CE : NumSpec.numOkP Cert.PC.all = true := by decide +kernel
+theorem num_CE : NumSpec.numOkP Cert.PC.all = true := Cert.num_ok
 
 set_option maxRecDepth 200000 in
 theorem bal_CE : LexSpec.bal SrcGen.W0 = true := by decide +kernel

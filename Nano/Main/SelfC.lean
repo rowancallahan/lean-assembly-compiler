@@ -9,6 +9,7 @@ bootstrap fixpoint shows it empirically, a proof needs kernel evaluation of `mC`
 and enough output and work space. -/
 import Nano.Main.SelfLink
 import Nano.SelfHost.SrcLink.Top
+import Nano.SelfHost.Cert.Num
 open LeanRV64D
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
@@ -32,9 +33,8 @@ theorem noWild_C : DsSpec.noWild (SrcGen.W0.length + 1) SrcGen.W0 = true := by d
 set_option maxRecDepth 200000 in
 theorem len_C : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
 
-set_option maxRecDepth 200000 in
-/-- C's numerals mean what Lean's mean (NumSpec, checked by the kernel on its AST) -/
-theorem num_C : NumSpec.numOkP Cert.PC.all = true := by decide +kernel
+/-- C's numerals mean what Lean's mean (NumSpec, checked by the kernel on its AST in parts, Cert/Num*.lean) -/
+theorem num_C : NumSpec.numOkP Cert.PC.all = true := Cert.num_ok
 
 set_option maxRecDepth 200000 in
 /-- C's own text has a `;` for every `let` (checked by the kernel on its token words) -/

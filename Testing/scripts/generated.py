@@ -18,7 +18,7 @@ GROUPS = [
     dict(name="cert",
          what="meaning certificate of C's source (Cert.sem_C, a headline theorem of REVIEW.lean)",
          outputs=["Nano/SelfHost/Cert/All.lean", "Nano/SelfHost/Cert/PC.lean", "Nano/SelfHost/Cert/Specs.lean",
-                  "Nano/SelfHost/Cert/Defs*.lean"],
+                  "Nano/SelfHost/Cert/Defs*.lean", "Nano/SelfHost/Cert/Num*.lean"],
          cmd=f"Testing/scripts/lean_run.sh {V}/cert/dump_pc.lean {V}/self_S_input.txt > /tmp/pcdump && "
              f"python3 {V}/cert/gen_cert.py /tmp/pcdump",
          inputs=[f"{V}/self_S_input.txt", f"{V}/cert/dump_pc.lean", f"{V}/cert/gen_cert.py"]),
