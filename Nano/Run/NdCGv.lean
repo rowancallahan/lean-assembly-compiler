@@ -56,7 +56,7 @@ theorem cgV_loc (hS : SK S K) (s : Nat) (w : Nat)  :
   exact ⟨by simp, Mt.plain _ _ _, by simp, by simp [OpV]⟩
 
 /-- A2': a one-word LOCAL load (the signed IF's operands): Gen's words are `localT`'s -/
-theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl.toUInt64 1) {h : Nat} (hh : h + 5 < 2 ^ 24) :
+theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl.toUInt64 1) {h : Nat} (hh : h < 2 ^ 24) :
     em (g25 256 K.p sl.toUInt64 1) h = (localT 1 S.p sl h 1).map encG := by
   obtain ⟨-, s251, -, nsw⟩ := so
   have hs := u_lt_of sl hsl 251 s251
@@ -72,7 +72,88 @@ theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl
     (fun o ho => local_exact _ sl 1 o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) (by decide) hsw
       (by omega)) (by omega), hS.p]
 
-theorem cgV_bin (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
+/-- **the right operand** (Gen's item 13): a leaf's load to t1, or the node's own code and the two pops -/
+theorem cgR (hS : SK S K) {b : Nd} (IB : CGV S K b) {d i h z : Nat} {c : List UInt64} {i' : Nat} {E : List Nat}
+    (hz : z = 8 ∨ z = 16) (nb : NB S.p b) (sa : SerAt K.X i b.ser) (hc : CR K d i h z.toUInt64 c i' E) (hd : 1 ≤ d) (hh : h + c.length < 2 ^ 24)
+    (X : Nat) : i' = i + b.ser.length ∧ Mt c (rightT S.p b z (tm S b h)) h [] X ∧ E = [] ∧ OpV b := by
+  have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
+  have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
+  have i0 : iu 0 = 0 := by decide
+  have i8 : iu 8 = 8 := by decide
+  have ez : ∀ o : Buf, (if z.toUInt64 == 16 then bpush (bpush o (g11 5 31 0)) (g10 31 31 8) else bpush o (g11 5 31 0)) =
+      o ++ ([J.ld 5 31 0] ++ (if z = 16 then [J.addi 31 31 8] else [])).map encG := by
+    intro o; rcases hz with rfl | rfl <;> simp [bpush, encG, i0, i8]
+  cases hc with
+  | leaf hl =>
+    have ht := ser_hd sa
+    rcases hl with t1 | ⟨t2, tw, so⟩
+    · obtain ⟨u, rfl⟩ := ser_const (by rw [← ht, t1])
+      simp only [Nd.ser] at sa
+      have tu := (sa.cons.2.cons).1
+      have e : em (leafC K i z.toUInt64) h = (rightT S.p (.const u) z (tm S (.const u) h)).map encG := by
+        refine em_of (B := h + 1) (t := fun _ => rightT S.p (.const u) z (tm S (.const u) h)) (fun o _ => ?_) (by omega)
+        have g := g23_exact o 6 u
+        rw [show (6 : Nat).toUInt64 = 6 from rfl] at g
+        unfold leafC; simp only [t1, tu, beq_self_eq_true, ite_true]
+        rw [ez, g]; simp [rightT, leafJ]
+      rw [e]; exact ⟨by simp [leafLen, t1, Nd.ser], Mt.plain _ _ _, rfl, by simp [OpV]⟩
+    · obtain ⟨s, w, rfl⟩ := ser_loc (by rw [← ht, t2])
+      simp only [Nd.ser] at sa
+      have ts := (sa.cons.2.cons).1
+      have tw' := (sa.cons.2.cons.2.cons).1
+      have ew : w = 1 := toU32_inj nb.2 (by decide) (by rw [← tw', show i + 1 + 1 = i + 2 by omega, tw]; rfl)
+      subst ew
+      rw [ts] at so
+      have hs := u_lt_of s nb.1 251 so.2.1
+      have go := g24_off K.p.toNat s p251 hs
+      rw [← ep] at go
+      have e : em (leafC K i z.toUInt64) h = (rightT S.p (.loc s 1) z (tm S (.loc s 1) h)).map encG := by
+        refine em_of (B := h + 1) (t := fun _ => rightT S.p (.loc s 1) z (tm S (.loc s 1) h)) (fun o _ => ?_) (by omega)
+        unfold leafC; simp only [t2, ts, show ((2 : UInt64) == 1) = false by decide, Bool.false_eq_true, ite_false]
+        rw [ez, go]; simp [rightT, leafJ, encG, bpush, hS.p]
+      rw [e]; exact ⟨by simp [leafLen, t2, Nd.ser], Mt.plain _ _ _, rfl, by simp [OpV]⟩
+  | @push _ _ _ _ c0 _ _ hn hB =>
+    have hl : leafJ S.p b = none := by
+      unfold leafJ
+      split
+      · exact absurd (.inl (by rw [ser_hd sa]; rfl)) hn
+      · rename_i s
+        simp only [Nd.ser] at sa
+        obtain ⟨t0, sa1⟩ := sa.cons
+        obtain ⟨t1, sa2⟩ := sa1.cons
+        obtain ⟨t2, -⟩ := sa2.cons
+        have so := (inv_local hB t0).1
+        rw [show i + 1 + 1 = i + 2 by omega] at t2
+        have t2' : tg K.X (i + 2) = 1 := t2
+        rw [t2'] at so
+        exact absurd (.inr ⟨t0, t2', so⟩) hn
+      · rfl
+    simp only [List.length_append] at hh
+    obtain ⟨e1, mB, eB, oB⟩ := IB (d + 1) i h c0 i' E nb sa hB (by omega) (by omega)
+    have q := eB (by omega); subst q
+    have e : em (fun o => g30 o z.toUInt64) (h + c0.length) = (popT z).map encG :=
+      em_of (B := h + c0.length + 1) (t := fun _ => popT z) (fun o _ => by
+        rcases hz with rfl | rfl
+        · exact (g30_exact o).1
+        · exact (g30_exact o).2) (by omega)
+    rw [e]
+    refine ⟨e1, ?_, rfl, oB⟩
+    simp only [rightT, hl]
+    simpa using Mt.app (mB.retarget X) (Mt.plain (popT z) _ X)
+
+/-- the signed IF's second operand is `rightT` of a one-word local -/
+theorem sB_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl.toUInt64 1) (h : Nat) (l : List J) :
+    em (sB K.p sl.toUInt64) h = (rightT S.p (.loc sl 1) 16 l).map encG := by
+  have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
+  have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
+  have i0 : iu 0 = 0 := by decide
+  have i8 : iu 8 = 8 := by decide
+  have go := g24_off K.p.toNat sl p251 (u_lt_of sl hsl 251 so.2.1)
+  rw [← ep] at go
+  refine em_of (B := h + 1) (t := fun _ => rightT S.p (.loc sl 1) 16 l) (fun o _ => ?_) (by omega)
+  unfold sB; rw [go]; simp [rightT, leafJ, encG, bpush, hS.p, i0, i8]
+
+theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
     CGV S K (.bin op a b) := by
   intro d i h c i' E nb sa hc hd hh
   simp only [Nd.ser] at sa
@@ -85,8 +166,9 @@ theorem cgV_bin (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
   simp only [List.length_append] at hh
   obtain ⟨ei1, mA, eA, oA⟩ := IA (d + 2) (i + 2) h ca i1 Ea na saA hA (by omega) (by omega)
   subst ei1
-  obtain ⟨ei', mB, eB, oB⟩ := IB (d + 1) _ (h + ca.length) cb i' Eb nb' saB hB (by omega) (by omega)
-  have ea := eA (by omega); have eb := eB (by omega); subst ea eb
+  obtain ⟨ei', mB, eb, oB⟩ := cgR hS IB (.inl rfl) nb' saB hB (by omega) (by omega)
+    (h + (ca ++ cb ++ (binO op).map encG).length)
+  have ea := eA (by omega); subst ea eb
   rw [t1] at hop ⊢
   have h1 : 1 ≤ op ∧ op ≤ 10 := by
     have q := hop; rw [UInt64.lt_iff_toNat_lt] at q
@@ -94,13 +176,13 @@ theorem cgV_bin (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
     · subst z; exact absurd q (by decide)
     · rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, toU_lt op nop]; simp; omega), toU_lt op nop] at q
       simp at q; omega
-  rw [em_of (B := 2 ^ 32) (t := fun _ => binT op) (fun o _ => g31_exact o op h1.1 h1.2) (by omega)]
+  rw [em_of (B := 2 ^ 32) (t := fun _ => binO op) (fun o _ => g31_exact o op h1.1 h1.2) (by omega)]
   have lA : ca.length = lnV S a := by rw [mA.len, tm_len]
-  have lB : cb.length = lnV S b := by rw [mB.len, tm_len]
+  have lB : cb.length = rightL b 8 (lnV S b) := by rw [mB.len, rightT_len, tm_len]
   refine ⟨by simp only [ei', Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun _ => rfl, ⟨h1, oA, oB⟩⟩
   simp only [tm, List.nil_append]
-  have q := Mt.app (Mt.app (mA.retarget (h + (ca ++ cb ++ (binT op).map encG).length))
-    (by rw [tm_len, ← lA]; exact mB.retarget _)) (Mt.plain (binT op) _ _)
+  have q := Mt.app (Mt.app (mA.retarget _)
+    (mB.at (by rw [tm_len, lA]) rfl)) (Mt.plain (binO op) _ _)
   simpa [tm_len, lA, lB, Nat.add_assoc] using q
 
 /-- A2': the signed IF (value mode): two one-word loads, `blt`, the arms -/
@@ -122,8 +204,8 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   have eA := loc1_code hS ns so5 (h := h) (by omega)
   have hlA : (List.map encG (localT 1 S.p s h 1)).length = 5 := by simp [localT_len]
   rw [eA, hlA] at hT hE hh ⊢
-  have eB := loc1_code hS ns' so12 (h := h + 5) (by omega)
-  have hlB : (List.map encG (localT 1 S.p s' (h + 5) 1)).length = 5 := by simp [localT_len]
+  have eB := sB_code hS ns' so12 (h + 5) (localT 1 S.p s' (h + 5) 1)
+  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 3 := by simp [rightT, leafJ]
   rw [eB, hlB] at hT hE hh ⊢
   obtain ⟨saT, saE⟩ := saTE.app
   obtain ⟨e3, mT, eT, oT⟩ := IT (d + 3) (i + 16) _ ct i3 Et nt saT hT (by omega) (by omega)
@@ -133,27 +215,27 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   subst q3 q4
   have lT : ct.length = lnV S t := by rw [mT.len, tm_len]
   have lE : ce.length = lnV S e := by rw [mE.len, tm_len]
-  rw [show h + 5 + 5 + 5 + ct.length + 1 = h + 5 + 5 + 6 + ct.length by omega] at mE
+  rw [show h + 5 + 3 + 2 + ct.length + 1 = h + 5 + 3 + 3 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_, fun _ => by simp,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
-  simp only [tm, sigS, ifHeadG, List.nil_append, ite_true, and_self]
+  simp only [tm, sigS, brHd, List.nil_append, ite_true, and_self]
   have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h 0)
-    ((Mt.plain (localT 1 S.p s' (h + 5) 1) (h + 5) 0).at (by simp [localT_len]) rfl)
-  have m2 := Mt.app m1 (Mt.plain (ifHead4 (cmpJ 3)) _ 0)
-  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 5 + 4) (h + 5 + 5 + 5 + ct.length + 1) ((lnV S t : Int) + 2) (by omega)
+    ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) (h + 5) 0).at (by simp [localT_len]) rfl)
+  have m2 := Mt.app m1 (Mt.plain ([cmpJ 3]) _ 0)
+  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 3 + 1) (h + 5 + 3 + 2 + ct.length + 1) ((lnV S t : Int) + 2) (by omega)
     (by omega) (by omega) _ 0)
-  have m4 := Mt.app m3 ((mT.retarget 0).at (by simp [localT_len, ifHead4]) rfl)
-  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 5 + 5 + ct.length) (h + 5 + 5 + 5 + ct.length + 1 + ce.length)
+  have m4 := Mt.app m3 ((mT.retarget 0).at (by simp [localT_len, rightT_len]) rfl)
+  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 3 + 2 + ct.length) (h + 5 + 3 + 2 + ct.length + 1 + ce.length)
     ((lnV S e : Int) + 1) (by omega) (by omega) (by omega) _ 0)
-  have m6 := Mt.app m5 ((mE.retarget 0).at (by simp [localT_len, ifHead4, tm_len]; omega) rfl)
+  have m6 := Mt.app m5 ((mE.retarget 0).at (by simp [localT_len, rightT_len, tm_len]; omega) rfl)
   simp only [List.append_nil] at m6
-  have m7 := m6.retarget (h + (List.map encG (localT 1 S.p s h 1) ++ List.map encG (localT 1 S.p s' (h + 5) 1) ++
-      List.map encG (ifHead4 (cmpJ 3)) ++ [jw 0 (h + 5 + 5 + 4) (h + 5 + 5 + 5 + ct.length + 1)] ++ ct ++
-      [jw 0 (h + 5 + 5 + 5 + ct.length) (h + 5 + 5 + 5 + ct.length + 1 + ce.length)] ++ ce).length)
-  rw [show h + 10 + 5 = h + 5 + 5 + 5 by omega, show h + 10 + 6 + lnV S t = h + 5 + 5 + 6 + ct.length by omega]
+  have m7 := m6.retarget (h + (List.map encG (localT 1 S.p s h 1) ++ List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) ++
+      List.map encG ([cmpJ 3]) ++ [jw 0 (h + 5 + 3 + 1) (h + 5 + 3 + 2 + ct.length + 1)] ++ ct ++
+      [jw 0 (h + 5 + 3 + 2 + ct.length) (h + 5 + 3 + 2 + ct.length + 1 + ce.length)] ++ ce).length)
+  rw [show h + 8 + 2 = h + 5 + 3 + 2 by omega, show h + 8 + 3 + lnV S t = h + 5 + 3 + 3 + ct.length by omega]
   simp only [lT, lE] at m7 ⊢
-  simpa [ifHead4, List.append_assoc] using m7
+  simpa [List.append_assoc] using m7
 
 theorem cgV_ite (hS : SK S K) (cm : Nat) (a : Nd) (b : Nd) (t : Nd) (e : Nd) (IA : CGV S K a) (IB : CGV S K b) (IT : CGV S K t) (IE : CGV S K e) :
     CGV S K (.ite cm a b t e) := by
@@ -173,42 +255,41 @@ theorem cgV_ite (hS : SK S K) (cm : Nat) (a : Nd) (b : Nd) (t : Nd) (e : Nd) (IA
   obtain ⟨ca, cb, ct, ce, i1, i2, i3, Ea, Eb, Et, Ee, hcm, hA, hB, hT, hE, rfl, rfl⟩ := inv_ite hc t0 hsp
   simp only [NB] at nb
   obtain ⟨ncm, na, nb', nt, ne⟩ := nb
-  have l4 : (ifHd (tg K.X (i + 1))).length = 4 := by simp [ifHd]
+  have l4 : (ifHd (tg K.X (i + 1))).length = 1 := by simp [ifHd]
   simp only [List.length_append, List.length_cons, List.length_nil, l4] at hh
   obtain ⟨e1, mA, eA, oA⟩ := IA (d + 6) (i + 2) h ca i1 Ea na saA hA (by omega) (by omega)
   subst e1
-  obtain ⟨e2, mB, eB, oB⟩ := IB (d + 5) _ (h + ca.length) cb i2 Eb nb' (by simpa [Nat.add_assoc] using saB) hB
-    (by omega) (by omega)
+  obtain ⟨e2, mB, q2, oB⟩ := cgR hS IB (.inr rfl) nb' (by simpa [Nat.add_assoc] using saB) hB (by omega) (by omega) 0
   subst e2
   obtain ⟨e3, mT, eT, oT⟩ := IT (d + 3) _ _ ct i3 Et nt (by simpa [Nat.add_assoc] using saT) hT (by omega) (by omega)
   subst e3
   obtain ⟨e4, mE, eE, oE⟩ := IE (d + 1) _ _ ce i' Ee ne (by simpa [Nat.add_assoc] using saE) hE (by omega) (by omega)
-  have q1 := eA (by omega); have q2 := eB (by omega); have q3 := eT (by omega); have q4 := eE (by omega)
+  have q1 := eA (by omega); have q3 := eT (by omega); have q4 := eE (by omega)
   subst q1 q2 q3 q4
   have lA : ca.length = lnV S a := by rw [mA.len, tm_len]
-  have lB : cb.length = lnV S b := by rw [mB.len, tm_len]
+  have lB : cb.length = rightL b 16 (lnV S b) := by rw [mB.len, rightT_len, tm_len]
   have lT : ct.length = lnV S t := by rw [mT.len, tm_len]
   have lE : ce.length = lnV S e := by rw [mE.len, tm_len]
-  rw [show h + ca.length + cb.length + 5 + ct.length + 1 = h + ca.length + cb.length + 6 + ct.length by omega] at mE
+  rw [show h + ca.length + cb.length + 2 + ct.length + 1 = h + ca.length + cb.length + 3 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun _ => by simp, ⟨oA, oB, oT, oE⟩⟩
   rw [t1, ifHd_enc cm ncm]
-  simp only [tm, hnone, ifHeadG, List.nil_append]
-  have m1 := Mt.app (mA.retarget 0) ((mB.retarget 0).at (by rw [tm_len, lA]) rfl)
-  have m2 := Mt.app m1 (Mt.plain (ifHead4 (cmpJ cm)) _ 0)
-  have m3 := Mt.app m2 (Mt.jal1 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)
+  simp only [tm, hnone, brHd, List.nil_append]
+  have m1 := Mt.app (mA.retarget 0) (mB.at (by rw [tm_len, lA]) rfl)
+  have m2 := Mt.app m1 (Mt.plain [cmpJ cm] _ 0)
+  have m3 := Mt.app m2 (Mt.jal1 (h + ca.length + cb.length + 1) (h + ca.length + cb.length + 2 + ct.length + 1)
     ((lnV S t : Int) + 2) (by omega) (by omega) (by omega) _ 0)
-  have m4 := Mt.app m3 ((mT.retarget 0).at (by simp [tm_len, ifHead4, lA, lB]; omega) rfl)
-  have m5 := Mt.app m4 (Mt.jal1 (h + ca.length + cb.length + 5 + ct.length)
-    (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)
+  have m4 := Mt.app m3 ((mT.retarget 0).at (by simp [tm_len, rightT_len, lA, lB]; omega) rfl)
+  have m5 := Mt.app m4 (Mt.jal1 (h + ca.length + cb.length + 2 + ct.length)
+    (h + ca.length + cb.length + 2 + ct.length + 1 + ce.length)
     ((lnV S e : Int) + 1) (by omega) (by omega) (by omega) _ 0)
-  have m6 := Mt.app m5 ((mE.retarget 0).at (by simp [tm_len, ifHead4, lA, lB, lT]; omega) rfl)
+  have m6 := Mt.app m5 ((mE.retarget 0).at (by simp [tm_len, rightT_len, lA, lB, lT]; omega) rfl)
   simp only [List.append_nil] at m6
-  have m7 := m6.retarget (h + (ca ++ cb ++ (ifHead4 (cmpJ cm)).map encG ++
-      [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
-      [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++
+  have m7 := m6.retarget (h + (ca ++ cb ++ [cmpJ cm].map encG ++
+      [jw 0 (h + ca.length + cb.length + 1) (h + ca.length + cb.length + 2 + ct.length + 1)] ++ ct ++
+      [jw 0 (h + ca.length + cb.length + 2 + ct.length) (h + ca.length + cb.length + 2 + ct.length + 1 + ce.length)] ++
       ce).length)
   simp only [lA, lB, lT, lE] at m7 ⊢
-  simpa [ifHead4, List.append_assoc] using m7
+  simpa [List.append_assoc] using m7
 
 theorem cgV_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S K v) (IB : CGV S K b) :
     CGV S K (.letE s w v b) := by
