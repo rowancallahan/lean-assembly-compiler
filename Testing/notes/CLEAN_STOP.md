@@ -111,5 +111,5 @@ with the finished steps left out.
   and `rvtrace.py`. `generated` and `spec` were run again after it.
 - `prelude_reexport`: PASS when `check_prelude.sh` is run directly with `REEXPORT=1` and the toolchain's own `bin` first on
   PATH. Inside `main_checks.sh` it was a SKIP (no `leanexport` on PATH), then a FAIL (elan has no default toolchain here).
-- `root` (full root build, `review_axioms.sh`): running.
+- `root`: PASS (full root build, 746 jobs; the self-host test modules; `review_axioms.sh`: 8 theorems, axioms as pinned).
 - Not run: `kernels`, `probes` (opt-in), `nk_lean` (not in this tree).
