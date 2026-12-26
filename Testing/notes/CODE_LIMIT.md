@@ -9,7 +9,7 @@ source changed.** Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `est
 |---|--:|--:|
 | read a local and push it (5 words) | 31.1 % | 31.6 % |
 | short constant and push (5 words) | 21.6 % | 21.8 % |
-| buffers: `bget`, `bset`, `bpush`, `bnew`, `bsize` | 15.0 % | 15.3 % |
+| buffers: `bget`, `bset`, `bpush`, `bnew`, `bsize` | 15.1 % | 15.4 % |
 | arithmetic | 7.1 % | 7.2 % |
 | `if`: compare | 6.1 % | 5.8 % |
 | write a local | 5.4 % | 6.0 % |
@@ -17,7 +17,7 @@ source changed.** Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `est
 | 64-bit constants in expressions (17 words + push) | 3.7 % | 2.9 % |
 | jumps | 1.6 % | 1.6 % |
 | calls | 1.3 % | 1.2 % |
-| input byte, loop head, fuel, `len`, start | 1.4 % | 1.6 % |
+| input byte, loop head, fuel, `len`, start | 1.3 % | 1.4 % |
 
 * **Pushing is the cost, not constants.** self_X has 21,264 pushes of 4 words. Two of the four words are the stack check:
   170,112 B, 22.9 % of the program (it is spread over the rows above).
