@@ -174,9 +174,43 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
     else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- **the desugaring**: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
-out; a text without `match` is unchanged; no redundant arm -/
-def ds (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
+/-! ### type ascription on a let (Testing/notes/FE_ASCRIBE.md)
+`let x : UInt64 := E; B` becomes `let x := E ||| 0; B`: the tokens `: UInt64` go, and `||| 0` is put before the
+`;` that ends this let (lets and their `;` nest like brackets).  In Lean `E ||| 0` has a type only when `E` is a
+`UInt64` (or a numeral that the rest of the def makes a `UInt64`), and then `E ||| 0 = E`; the parser stage's own
+checks (operand typing, `NumSpec`) are what accept or reject the rewritten text.  Any other ascription is left as it
+is, and the parser rejects it. -/
+
+/-- the numeral `0` -/
+def ZERO : List UInt64 := [5, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/-- a let's name and `: UInt64 :=` (`r`: the tokens after `let`): the name and the tokens after the `:=` -/
+def ascHead (r : List UInt64) : Option (List UInt64 × List UInt64) :=
+  match splitTok r with
+  | some (n, r1) => if n.head? = some 14 ∧ r1.take 3 = [8, 3, 9] then some (n, r1.drop 3) else none
+  | none => none
+
+/-- the ascription rewrite: `st` holds one flag per let whose `;` is still to come (innermost first), `true` for an
+ascribed let -/
+def asc : Nat → List UInt64 → List Bool → Option (List UInt64)
+  | 0, _, _ => none
+  | _ + 1, [], _ => some []
+  | f + 1, ts, st => (splitTok ts).bind fun (a, r) =>
+    if a = [2] then
+      match ascHead r with
+      | some (n, r2) => (asc f r2 (true :: st)).map fun o => 2 :: n ++ 9 :: o
+      | none => (asc f r (false :: st)).map (2 :: ·)
+    else if a = [13] then
+      (asc f r st.tail).map fun o => (if st.head? = some true then 27 :: ZERO else []) ++ 13 :: o
+    else (asc f r st).map (a ++ ·)
+
+/-- the ascription rewrite, then the match desugaring; fewer than 2^24 words in and out -/
+def ds1 (ts : List UInt64) : Option (List UInt64) :=
+  if ts.length < 2 ^ 24 then (asc (ts.length + 1) ts []).bind ds0 else none
+
+/-- **the desugaring**: the scope frame (`frame`), then `let x : UInt64 :=` (`asc`), then no `let x := []`
+(`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm -/
+def ds (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds1
 
 /-- **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` -/
 def LexesD (x : List UInt8) (ts : List UInt64) : Prop := ∃ t0, LexSpec.Lexes x t0 ∧ ds t0 = some ts

@@ -1,6 +1,6 @@
 /- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokWF`, the parser's hypothesis),
-and a token buffer without the identifier `match` desugars to itself. -/
-import Nano.Lexer.DsSound
+and a token buffer without the identifier `match` (and without an ascribed let) desugars to itself. -/
+import Nano.Lexer.AscSound
 import Nano.Lexer.MainTokWF
 namespace DsSpec
 open ParSpec
@@ -338,11 +338,83 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
           · cases h
 
 /-- **the desugared words are well formed** -/
+theorem frag_ZERO : Frag ZERO := fun r toks h => by
+  have := TokL.num [0, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
+  exact ⟨_, by simpa [ZERO] using this⟩
+
+/-- the ascription rewrite keeps a token buffer well formed -/
+theorem asc_tok : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List UInt64) (toks : List Tok),
+    TokL ts toks → asc f ts st = some out → ∃ toks', TokL out toks'
+  | 0, _, _, _, _, _, h => by simp [asc] at h
+  | f + 1, [], st, out, _, _, h => by simp only [asc] at h; cases h; exact ⟨[], .nil⟩
+  | f + 1, x :: xs, st, out, toks, ht, h => by
+    simp only [asc] at h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    have step : ∀ (pre : List UInt64) (st' : List Bool) (o' : List UInt64), asc f r st' = some o' →
+        Frag pre → ∃ toks', TokL (pre ++ o') toks' := by
+      intro pre st' o' h1 h2
+      obtain ⟨t1, h3⟩ := asc_tok f r st' o' tr hr h1
+      exact h2 _ _ h3
+    by_cases a2 : a = [2]
+    · rw [ite_eq_left a2] at h
+      cases hh : ascHead r with
+      | none =>
+        rw [hh] at h; simp only at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        simpa using step [2] _ o' h1 (fk [2] (by decide))
+      | some nr =>
+        obtain ⟨n, r2⟩ := nr
+        rw [hh] at h; simp only at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        unfold ascHead at hh
+        cases hs2 : splitTok r with
+        | none => rw [hs2] at hh; cases hh
+        | some nr1 =>
+          obtain ⟨n1, r1⟩ := nr1
+          rw [hs2] at hh; simp only at hh
+          split at hh
+          · rename_i hc
+            cases hh
+            obtain ⟨fn, t1, hr1⟩ := split_frag hr hs2
+            have e : r1 = 8 :: 3 :: 9 :: r1.drop 3 := by
+              have := List.take_append_drop 3 r1; rw [hc.2] at this; exact this.symm
+            rw [e] at hr1
+            obtain ⟨t2, hr2⟩ := tokL_tail hr1 (by decide) (by decide)
+            obtain ⟨t3, hr3⟩ := tokL_tail hr2 (by decide) (by decide)
+            obtain ⟨t4, hr4⟩ := tokL_tail hr3 (by decide) (by decide)
+            obtain ⟨t5, h5⟩ := asc_tok f _ _ o' t4 hr4 h1
+            have := frag_app (frag_app (fk [2] (by decide)) fn) (fk [9] (by decide)) _ _ h5
+            simpa using this
+          · cases hh
+    · rw [ite_eq_right a2] at h
+      by_cases a13 : a = [13]
+      · rw [ite_eq_left a13] at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        have fp : Frag ((if st.head? = some true then 27 :: ZERO else []) ++ [13]) := by
+          refine frag_app ?_ (fk [13] (by decide))
+          split
+          · exact frag_app (frag_kw 27 (by decide) (by decide) (by decide)) frag_ZERO
+          · exact frag_nil
+        simpa using step _ _ o' h1 fp
+      · rw [ite_eq_right a13] at h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        exact step a st o' h1 fa
+
+theorem ds1_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (h : ds1 ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+  obtain ⟨toks, ht⟩ := ht
+  unfold ds1 at h
+  split at h
+  · obtain ⟨o, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    exact ds0_tokWF (asc_tok _ _ _ _ _ ht h1) h2
+  · cases h
+
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   unfold ds at h
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 h
-  exact ds0_tokWF (frame_tokWF ht _ _ _ _ hb) h2
+  exact ds1_tokWF (frame_tokWF ht _ _ _ _ hb) h2
 
 end DsSpec
 
@@ -430,10 +502,12 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
-/-- a token buffer without the name `match` and without `let x := []` desugars to itself -/
+/-- a token buffer without the name `match`, without `let x := []` and without `let x : UInt64 :=` desugars to
+itself -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
-    (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
+    (hn : noNilLet (ts.length + 1) ts = true) (ha : noAsc (ts.length + 1) ts = true) : ds ts = some ts := by
   unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+  unfold ds1; rw [ite_eq_left hl, asc_noAsc _ _ ts [] ha (by omega) (by simp), Option.bind_some]
   unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
 
 end DsSpec
