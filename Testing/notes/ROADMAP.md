@@ -45,6 +45,7 @@ arrays, counted loops, inlining, bounds-check elimination) or con-ron already ha
 attribute it (file header: source repo, commit sha, Apache-2.0 notice).
 
 ## CONSOLIDATION PHASE (owner, 2026-12-03): STOP adding, cut down first
+**Freeze lifted by the owner on 2026-12-26**: new features are allowed again (first: FEAT_COMPARE). The rules below are kept for the record.
 The project expanded too far. Until the owner says otherwise:
 - SIMPLIFY ONLY. Keep the headline theorem statements and the definitions they mention unchanged. Every step must pass the MAIN CHECKS (headline theorems + std axioms + leanchecker; self-hosting; light fuzz; front-end comparison), with the same speed or better.
 - NO new features and NO memory work until the steps below are done.

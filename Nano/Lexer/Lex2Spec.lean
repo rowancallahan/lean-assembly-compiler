@@ -30,8 +30,9 @@ after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring
 def opTable : List (List UInt8 × UInt64) :=
   [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
+   ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
-   ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25)]
+   ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66)]
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`). -/
@@ -56,6 +57,16 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([98, 115, 101, 116], 46),
    ([98, 112, 117, 115, 104], 47),
    ([104, 97, 118, 101], 2)]
+
+/-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
+share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
+of `→`.)  No table tag is a number 5, a name 14 or a scope marker 48-51.  A new tag that reuses one is a build error. -/
+theorem tags_distinct :
+    (((opTable ++ kwTable).filter (fun e => !([[36, 32], [104, 97, 118, 101]] : List (List UInt8)).contains e.1)).map
+      Prod.snd).Nodup ∧
+    opTable.lookup [36, 32] = opTable.lookup [60, 124] ∧ kwTable.lookup [104, 97, 118, 101] = kwTable.lookup [108, 101, 116] ∧
+    ∀ e ∈ opTable ++ kwTable, e.2 ∉ ([5, 14, 48, 49, 50, 51] : List UInt64) := by
+  decide
 
 /-- the scope words `namespace`, `section`, `end`, and `open` (rejected: it can change name resolution) -/
 def NS : List UInt8 := [110, 97, 109, 101, 115, 112, 97, 99, 101]
@@ -229,6 +240,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
           | some k => (scopeLine k rest).map fun (n, e) => (scopeTok (k != 2) n, e)
           | none =>
             if dropKw.contains w then (if declNext 0 rest then some ([], rest) else none)
+            else if rest.head? == some 33 then none   -- `a!` is one name in Lean (`!` may end a name): rejected
             else some ((match kwTable.lookup w with
                    | some k => [k]
                    | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]), rest)

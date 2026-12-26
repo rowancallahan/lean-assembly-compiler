@@ -296,10 +296,11 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       · simp at hl; subst hl; rfl
       · rfl
     rw [hst]
-    split at h
-    · rename_i hw; rw [ite_eq_left hw]; cases h
+    -- `by_cases` + `rw`, not `split at h`: the merged `step` makes `split`'s internal simp exceed its step bound
+    by_cases hw : (c == 32 || c == 10 || (c == 13 && r0.head? == some 10)) = true
+    · rw [ite_eq_left hw] at h; rw [ite_eq_left hw]; cases h
       exact ⟨rfl, suf _ (List.suffix_cons _ _)⟩
-    rename_i hw; rw [ite_eq_right hw]
+    rw [ite_eq_right hw] at h; rw [ite_eq_right hw]
     have hne : r0 ≠ [] := by
       rintro rfl; simp at hl; subst hl; exact hw (by decide)
     obtain ⟨a0, r1, rfl⟩ : ∃ a0 r1, r0 = a0 :: r1 := by
@@ -456,7 +457,18 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
                 rw [ite_eq_left (declNext_app 0 _ m (by rw [← hl]; exact last_of_suffix sd hne) hdn)]
                 exact ⟨rfl, suf _ sd⟩
               · cases h
-            · cases h; rw [ite_eq_right ‹_›]; exact ⟨rfl, suf _ sd⟩
+            · rename_i hdk
+              split at h
+              · cases h
+              · rename_i h33
+                cases h
+                have hne : (c :: a0 :: r1).dropWhile isW ≠ [] := fun e => by rw [e] at hm; simp at hm
+                have e : ((c :: a0 :: r1).dropWhile isW ++ m).head? = ((c :: a0 :: r1).dropWhile isW).head? := by
+                  cases hq : (c :: a0 :: r1).dropWhile isW with
+                  | nil => exact absurd hq hne
+                  | cons _ _ => rfl
+                rw [ite_eq_right hdk, e, ite_eq_right h33]
+                exact ⟨rfl, suf _ sd⟩
           · simp only [hsk] at h ⊢
             obtain ⟨⟨n, e'⟩, hs, he⟩ := Option.map_eq_some_iff.1 h
             simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he

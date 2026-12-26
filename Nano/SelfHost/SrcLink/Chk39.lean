@@ -5,17 +5,21 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex264 : lexAll (x264.length + 1) x264 = some w264 := by decide +kernel
-theorem tok264 : tokens w264 = some S264 := by decide +kernel
-theorem nl264 : x264.getLast? = some 10 := by decide +kernel
-theorem chk264 : chkDef (pDef F D264 T264) di264 d264 T265 = true := by decide +kernel
-theorem lex265 : lexAll (x265.length + 1) x265 = some w265 := by decide +kernel
-theorem tok265 : tokens w265 = some S265 := by decide +kernel
-theorem nl265 : x265.getLast? = some 10 := by decide +kernel
-theorem chk265 : chkDef (pDef F D265 T265) di265 d265 T266 = true := by decide +kernel
-theorem lex266 : lexAll (x266.length + 1) x266 = some w266 := by decide +kernel
-theorem tok266 : tokens w266 = some S266 := by decide +kernel
-theorem nl266 : x266.getLast? = some 10 := by decide +kernel
-theorem chk266 : chkDef (pDef F D266 T266) di266 d266 T267 = true := by decide +kernel
+theorem lex270 : lexAll (x270.length + 1) x270 = some w270 := by decide +kernel
+theorem tok270 : tokens w270 = some S270 := by decide +kernel
+theorem nl270 : x270.getLast? = some 10 := by decide +kernel
+theorem chk270 : chkDef (pDef F D270 T270) di270 d270 T271 = true := by decide +kernel
+theorem lex271 : lexAll (x271.length + 1) x271 = some w271 := by decide +kernel
+theorem tok271 : tokens w271 = some S271 := by decide +kernel
+theorem nl271 : x271.getLast? = some 10 := by decide +kernel
+theorem chk271 : chkDef (pDef F D271 T271) di271 d271 T272 = true := by decide +kernel
+theorem lex272 : lexAll (x272.length + 1) x272 = some w272 := by decide +kernel
+theorem tok272 : tokens w272 = some S272 := by decide +kernel
+theorem nl272 : x272.getLast? = some 10 := by decide +kernel
+theorem chk272 : chkDef (pDef F D272 T272) di272 d272 T273 = true := by decide +kernel
+theorem lex273 : lexAll (x273.length + 1) x273 = some w273 := by decide +kernel
+theorem tok273 : tokens w273 = some S273 := by decide +kernel
+theorem nl273 : x273.getLast? = some 10 := by decide +kernel
+theorem chk273 : chkDef (pDef F D273 T273) di273 d273 T274 = true := by decide +kernel
 
 end SrcGen

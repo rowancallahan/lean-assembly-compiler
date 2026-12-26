@@ -256,14 +256,15 @@ theorem ds0_len {ts o : List UInt64} (h : ds0 ts = some o) : o.length < 2 ^ 24 :
 theorem t54_nil : t54 [] = [] := by simp [t54, t51, bsize]
 
 /-- **the desugar stage meets its specification** -/
-theorem t70_sound (t : Buf) (ht : t.length < 16777216) (h : t70 t ≠ []) : dsN t = some (t70 t) := by
-  unfold t70 at h ⊢
+theorem t80_sound (t : Buf) (ht : t.length < 16777216) (h : t80 t ≠ []) : dsN t = some (t80 t) := by
+  unfold t80 at h ⊢
   have h38 : t58 (t50 t) ≠ [] := by intro e; rw [e, t54_nil] at h; exact h rfl
   have h30 : t50 t ≠ [] := by intro e; rw [e, t58_nil] at h38; exact h38 rfl
   have hm := t50_sound t ht h30
   obtain ⟨b, -, hb⟩ := Option.bind_eq_some_iff.1 (by unfold dsM at hm; exact hm)
   obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 hb
-  have l30 := ds0_len hc
+  obtain ⟨c', -, hc'⟩ := Option.bind_eq_some_iff.1 hc
+  have l30 := ds0_len hc'
   have hs := t58_sound _ (by omega) h38
   have l38 := dsS_len hs
   unfold dsN
@@ -277,7 +278,8 @@ theorem dsN_len {ts o : List UInt64} (h : dsN ts = some o) : o.length < 2 ^ 24 :
   unfold dsM at ha
   obtain ⟨f, -, hf⟩ := Option.bind_eq_some_iff.1 ha
   obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 hf
-  have l1 := ds0_len hc
+  obtain ⟨c2, -, hc2⟩ := Option.bind_eq_some_iff.1 hc
+  have l1 := ds0_len hc2
   have l2 := dsS_len hs
   unfold dsW at hw
   split at hw
@@ -287,14 +289,14 @@ theorem dsN_len {ts o : List UInt64} (h : dsN ts = some o) : o.length < 2 ^ 24 :
     assumption
 
 /-- **the desugaring stage is sound**: if `C.t10` accepts a token buffer (below 2^24 words), its output is the
-desugaring `ds` of the buffer: `dsN` (`t70_sound`), with no def named like a root name (`NameSpec.j10_sound`) -/
+desugaring `ds` of the buffer: `dsN` (`t80_sound`), with no def named like a root name (`NameSpec.j10_sound`) -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢
   simp only at h ⊢
-  by_cases hj : j10 (t70 t) = 1
+  by_cases hj : j10 (t80 t) = 1
   · rw [ite_eq_left (by simp [hj])] at h ⊢
-    have hm := t70_sound t ht h
-    have hl : (t70 t).length < 2 ^ 24 := dsN_len hm
+    have hm := t80_sound t ht h
+    have hl : (t80 t).length < 2 ^ 24 := dsN_len hm
     unfold ds; rw [hm, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj)]
   · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h

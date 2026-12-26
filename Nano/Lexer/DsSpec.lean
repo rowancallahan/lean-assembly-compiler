@@ -19,9 +19,10 @@ the separator; an open two-scrutinee match has cell 3; the arms of a match have 
 STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the earlier stages guarantee):
 1. `frame`: the scope markers (sections, namespaces) are checked and removed;
 2. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
-3. `ds0`: the match desugaring, or-patterns and two scrutinees included (with 1 and 2: `dsM`);
-4. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
-5. `dsW`: the wildcards of fuel clauses become fresh binders. -/
+3. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
+4. `ds0`: the match desugaring, or-patterns and two scrutinees included (with 1 to 3: `dsM`);
+5. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
+6. `dsW`: the wildcards of fuel clauses become fresh binders. -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
@@ -301,11 +302,194 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
     else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- the scope frame (`frame`), the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), then the match desugaring
-(`ds0`: no `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no
-redundant arm) -/
+/-! ## Conditions (Testing/notes/FEAT_COMPARE.md): `>` `>=` `<=` `!=` `&&` `||` `!` and `( c )` in an `if` condition
+
+Lean reads `a > b` as `b < a`, `a >= b` as `¬ (a < b)`, `a <= b` as `¬ (b < a)`, `a != b` as `!(a == b)`; `!`, `&&`, `||`
+are `Bool`'s `not`, `and`, `or` (left to right, `and`/`or` stop early), and `if c then` on a `Bool` is
+`if c = true then` (checked on 4.35.0-rc3: `#print` shows `if (decide (a > b) && decide (c < d)) = true then`).  The
+parser only knows `if A < B` and `if A == B`, so `cmpDs` rewrites each condition into those, keeping every operand in
+source order (A before B, as Lean elaborates them; nano evaluates A first):
+* an operand pair `A op B` becomes `( A ) op' ( B )`; for `>` and `<=` both sides are xor-ed with M = 2^64 - 1, which
+  reverses the order (`xorM_lt`: `a ^^^ M < b ^^^ M ↔ b < a`); op' is `<` or `==`;
+* an and-chain `E1 && … && En` becomes `( if E1 then ( if E2 then … 1 … else 0 ) else 0 )`: a value 1 or 0; a negated
+  element (`>=`, `<=`, `!=`, or under `!`) is `( if E then 0 else … )` instead;
+* an or-chain `A1 || … || Am` becomes `( if A1 == 1 then 1 else ( if A2 == 1 then 1 else … 0 ) )`;
+* a parenthesised condition `( c )` is an element `( if V == 1 then … )` with `V` its value;
+* the condition `if c then` becomes `if V == 1 then`.  Two short forms: one `<` or `==` and nothing else at the
+  condition's depth (a PLAIN condition, the only form before this stage) is unchanged; one `>` and nothing else is
+  `if ( A ) ^^^ M < ( B ) ^^^ M then`.
+The new tokens (60-66) are accepted nowhere else.  A text whose conditions are all plain and which has no new token is
+unchanged (`noRw`). -/
+
+/-- the numerals 1, 0 and `^^^` 2^64 - 1 -/
+def ONE : List UInt64 := [5, 1, 0, 0, 0, 0, 0, 0, 0]
+def XM : List UInt64 := [22, 5, 255, 255, 255, 255, 255, 255, 255, 255]
+/-- `== 1 then` -/
+def EQ1 : List UInt64 := [23, 5, 1, 0, 0, 0, 0, 0, 0, 0, 33]
+
+/-- xor with M reverses the order of UInt64 (the rewrite of `>` and `<=`) -/
+theorem xorM (x : UInt64) : (x ^^^ 18446744073709551615).toNat = 18446744073709551615 - x.toNat := by
+  have e : (x ^^^ 18446744073709551615).toBitVec = ~~~x.toBitVec := by
+    rw [UInt64.toBitVec_xor]
+    rw [show (18446744073709551615 : UInt64).toBitVec = BitVec.allOnes 64 by rfl, BitVec.xor_allOnes]
+  rw [← UInt64.toNat_toBitVec, e, BitVec.toNat_not, UInt64.toNat_toBitVec]
+theorem xorM_lt (a b : UInt64) : (a ^^^ 18446744073709551615 < b ^^^ 18446744073709551615) ↔ b < a := by
+  rw [UInt64.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, xorM, xorM]
+  have := a.toNat_lt; have := b.toNat_lt; omega
+
+/-- a comparison token: `<` 20, `==` 23, `>` 60, `>=` 61, `<=` 62, `!=` 63 -/
+def isCmp (k : UInt64) : Bool := k == 20 || k == 23 || (60 ≤ k && k ≤ 63)
+/-- its test (`==` for `==` and `!=`, else `<`) -/
+def cmpCore (k : UInt64) : UInt64 := if k == 23 || k == 63 then 23 else 20
+/-- negated: `>=` `<=` `!=` -/
+def cmpNeg (k : UInt64) : Nat := if 61 ≤ k && k ≤ 63 then 1 else 0
+/-- operands xor-ed with M: `>` `<=` -/
+def cmpSw (k : UInt64) : Nat := if k == 60 || k == 62 then 1 else 0
+/-- a token an operand holds at its own depth: a numeral, a name, `+ - * ^^^ / % &&& ||| <<< >>> [ ]`, a prim -/
+def isOpnd : List UInt64 → Bool
+  | k :: _ => k == 5 || k == 14 || (10 ≤ k && k ≤ 12) || k == 22 || (24 ≤ k && k ≤ 31) || (39 ≤ k && k ≤ 47)
+  | [] => false
+/-- a token of this stage: `>` `>=` `<=` `!=` `&&` `||` `!` (60-66) -/
+def isNew : List UInt64 → Bool
+  | k :: _ => 60 ≤ k && k ≤ 66
+  | [] => false
+
+/-- the class of a condition from its counts: `n` comparisons, flags (0/1) `g` a `>`, `w` a `>=` `<=` `!=`, `l` a `&&`
+`||` `!`, `o` a `||`, `i` an `if`.  0: none (a parenthesised operand), 1: one `<` or `==` alone, 2: one `>` alone,
+3: other, 4: with `||`; an `if` makes it 0 -/
+def cls (n g w l o i : Nat) : Nat :=
+  if i = 1 then 0 else if o = 1 then 4 else if l = 1 ∨ 2 ≤ n then 3
+  else if n = 1 then (if g = 1 then 2 else if w = 1 then 3 else 1) else 0
+
+/-- `cls` of the tokens at depth 0 (`d`) from here to the `then` or `)` of depth 0 (or the end) -/
+def scan : Nat → List UInt64 → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat
+  | 0, _, _, _, _, _, _, _, _ => 0
+  | f + 1, ts, d, n, g, w, l, o, i =>
+    match splitTok ts with
+    | none => cls n g w l o i
+    | some (a, r) =>
+      if a = [6] then scan f r (d + 1) n g w l o i
+      else if a = [7] then (if d = 0 then cls n g w l o i else scan f r (d - 1) n g w l o i)
+      else if d ≠ 0 then scan f r d n g w l o i
+      else if a = [33] then cls n g w l o i
+      else match a with
+        | [k] =>
+          if isCmp k then scan f r d (n + 1) (if k = 60 then 1 else g) (if cmpNeg k = 1 then 1 else w) l o i
+          else if k = 64 ∨ k = 66 then scan f r d n g w 1 o i
+          else if k = 65 then scan f r d n g w 1 1 i
+          else if k = 32 then scan f r d n g w l o 1
+          else scan f r d n g w l o i
+        | _ => scan f r d n g w l o i
+
+/-- the class of the condition or parenthesis that `r` starts -/
+def kOf (r : List UInt64) : Nat := scan (r.length + 1) r 0 0 0 0 0 0 0
+
+/-- nothing to rewrite: every `if` condition is plain (class 1) and no token is new -/
+def noRw : Nat → List UInt64 → Bool
+  | 0, _ => false
+  | _ + 1, [] => true
+  | f + 1, ts => match splitTok ts with
+    | none => false
+    | some (a, r) => if a = [32] then decide (kOf r = 1) && noRw f r else !isNew a && noRw f r
+
+/-- the closers of the finished elements on top (10: `else 0 )`, 11: `)`) and the stack below them -/
+def popD : List Nat → List UInt64 × List Nat
+  | c :: r => if c = 10 then ([34] ++ ZERO ++ [7] ++ (popD r).1, (popD r).2)
+    else if c = 11 then ([7] ++ (popD r).1, (popD r).2) else ([], c :: r)
+  | [] => ([], [])
+/-- the closers `)` of the or-chain elements on top and the stack below them -/
+def popO : List Nat → List UInt64 × List Nat
+  | c :: r => if c = 12 then ([7] ++ (popO r).1, (popO r).2) else ([], c :: r)
+  | [] => ([], [])
+
+/-- the end of a condition at its `then` (cell 13) or of a parenthesised condition at its `)` (cell 15, above its
+element 10/11, which then is finished) -/
+def lvlEnd (a : List UInt64) : List Nat → Option (List UInt64 × List Nat)
+  | l :: c :: r =>
+    if l = 13 ∧ a = [33] then some (EQ1, c :: r)
+    else if l = 15 ∧ a = [7] ∧ (c = 10 ∨ c = 11) then some (EQ1 ++ (if c = 11 then ZERO ++ [34] else []), c :: r)
+    else none
+  | _ => none
+
+/-- the end of an and-chain at `||`, `)` or `then` (`a`); `cs` has its elements on top -/
+def chainEnd (a : List UInt64) (cs : List Nat) : Option (List UInt64 × List Nat) :=
+  if (popD cs).2.head? = some 12 then
+    if a = [65] then some (ONE ++ (popD cs).1 ++ EQ1 ++ ONE ++ [34, 6, 32], 1 :: 12 :: (popD cs).2)
+    else (lvlEnd a (popO (popD cs).2).2).map fun (w, cs') =>
+      (ONE ++ (popD cs).1 ++ EQ1 ++ ONE ++ [34] ++ ZERO ++ (popO (popD cs).2).1 ++ w, cs')
+  else if a = [65] then none
+  else (lvlEnd a (popD cs).2).map fun (w, cs') => (ONE ++ (popD cs).1 ++ w, cs')
+
+/-- **the condition rewrite**: `cs` the stack, innermost first.  0: outside a condition, or inside a parenthesised
+operand; an element of a condition: 1/2 expected (2: negated), 3 the operand pair of a direct `>` expected, 4/5 in its
+left operand (5: negated), 6 + 2p + s in its right operand (p: negated, s: xor-ed with M), 10/11 finished (its `then`
+emitted; 11: negated, `0 else` emitted too); 12 an or-chain element; 13 the condition of an `if`; 14 the direct `>` of
+an `if`; 15 a parenthesised condition. -/
+def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
+  | 0, _, _ => none
+  | _ + 1, [], cs => if cs = [0] then some [] else none
+  | _ + 1, _, [] => none
+  | f + 1, ts, c :: rest => (splitTok ts).bind fun (a, r) =>
+    if c = 0 then
+      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
+      else if a = [7] then (if rest = [] then none else (cgo f r rest).map ([7] ++ ·))
+      else if a = [32] then
+        if kOf r = 1 then (cgo f r (c :: rest)).map ([32] ++ ·)
+        else if kOf r = 2 then (cgo f r (3 :: 14 :: c :: rest)).map ([32] ++ ·)
+        else if kOf r = 4 then (cgo f r (1 :: 12 :: 13 :: c :: rest)).map ([32, 6, 32] ++ ·)
+        else (cgo f r (1 :: 13 :: c :: rest)).map ([32] ++ ·)
+      else if isNew a then none
+      else (cgo f r (c :: rest)).map (a ++ ·)
+    else if c = 1 ∨ c = 2 then
+      if a = [66] then cgo f r ((3 - c) :: rest)
+      else if a = [6] then
+        if kOf r = 0 then (cgo f r (0 :: (c + 3) :: rest)).map ([6, 32, 6, 6] ++ ·)
+        else if kOf r = 4 then (cgo f r (1 :: 12 :: 15 :: (c + 9) :: rest)).map ([6, 32, 6, 32] ++ ·)
+        else (cgo f r (1 :: 15 :: (c + 9) :: rest)).map ([6, 32] ++ ·)
+      else if isOpnd a then (cgo f r ((c + 3) :: rest)).map ([6, 32, 6] ++ a ++ ·)
+      else none
+    else if c = 3 then
+      if a = [6] then (cgo f r (0 :: 4 :: rest)).map ([6, 6] ++ ·)
+      else if isOpnd a then (cgo f r (4 :: rest)).map ([6] ++ a ++ ·)
+      else none
+    else if c = 4 ∨ c = 5 then
+      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
+      else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
+      else match a with
+        | [k] =>
+          if isCmp k then
+            (cgo f r ((6 + 2 * ((c - 4 + cmpNeg k) % 2) + cmpSw k) :: rest)).map
+              ([7] ++ (if cmpSw k = 1 then XM else []) ++ [cmpCore k, 6] ++ ·)
+          else none
+        | _ => none
+    else if 6 ≤ c ∧ c ≤ 9 then
+      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
+      else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
+      else if a = [64] ∨ a = [65] ∨ a = [7] ∨ a = [33] then
+        if rest.head? = some 14 then
+          (if a = [33] ∧ c < 8 then (cgo f r rest.tail).map ([7] ++ (if c = 7 then XM else []) ++ [33] ++ ·) else none)
+        else
+          (cgo f ts ((10 + (c - 6) / 2) :: rest)).map
+            ([7] ++ (if (c - 6) % 2 = 1 then XM else []) ++ [33] ++ (if 8 ≤ c then ZERO ++ [34] else []) ++ ·)
+      else none
+    else if c = 10 ∨ c = 11 then
+      if a = [64] then cgo f r (1 :: c :: rest)
+      else if a = [65] ∨ a = [7] ∨ a = [33] then (chainEnd a (c :: rest)).bind fun (w, cs') => (cgo f r cs').map (w ++ ·)
+      else none
+    else none
+
+/-- **the condition stage**: fewer than 2^24 words in and out; a text with nothing to rewrite is unchanged -/
+def cmpDs (ts : List UInt64) : Option (List UInt64) :=
+  if ts.length < 2 ^ 24 then
+    if noRw (ts.length + 1) ts then some ts
+    else (cgo (2 * ts.length + 2) ts [0]).bind fun o => if o.length < 2 ^ 24 then some o else none
+  else none
+
+/-- the scope frame (`frame`), the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the conditions (`cmpDs`), then the
+match desugaring (`ds0`: no `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is
+unchanged; no redundant arm) -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (PipeSpec.pipe a).bind ds0
+  (frame (ts.length + 1) ts 0 []).bind fun a => (PipeSpec.pipe a).bind fun b => (cmpDs b).bind ds0
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/

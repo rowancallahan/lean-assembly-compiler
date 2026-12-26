@@ -9,69 +9,16 @@ bootstrap fixpoint shows it empirically, a proof needs kernel evaluation of `mC`
 and enough output and work space. -/
 import Nano.Main.SelfLink
 import Nano.SelfHost.SrcLink.Top
+import Nano.Expr.SrcFacts
 open LeanRV64D
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
-
-set_option maxRecDepth 200000 in
-/-- C's own text has no `match` (checked by the kernel on its token list) -/
-theorem noMatch_C : DsSpec.matchTok ∉ SrcGen.T0 := by decide +kernel
-
-set_option maxRecDepth 200000 in
-/-- C's own text has no `let x := []` (checked by the kernel on its token words) -/
-theorem noNil_C : DsSpec.noNilLet (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
-
-set_option maxRecDepth 200000 in
-/-- C's own loops have their zero clause first (checked by the kernel on its token words) -/
-theorem noSwap_C : DsSpec.noSwap (SrcGen.W0.length + 1) SrcGen.W0 false = true := by decide +kernel
-
-set_option maxRecDepth 200000 in
-/-- C's own text has no `_` (checked by the kernel on its token words) -/
-theorem noWild_C : DsSpec.noWild (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
-
-set_option maxRecDepth 200000 in
-theorem len_C : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
-
-/-- a list check in two parts (the kernel evaluates `numOkP` of C in parts of 64 defs: one evaluation needs too much memory) -/
-private theorem all_split {α : Type} (n : Nat) (l : List α) (f : α → Bool) (h1 : (l.take n).all f = true)
-    (h2 : (l.drop n).all f = true) : l.all f = true := by
-  rw [← List.take_append_drop n l, List.all_append, h1, h2]; rfl
-
-/-- `numOkD` in C's own program -/
-private def nk : ParSpec.DefA → Bool := NumSpec.numOkD (Cert.PC.all.map (·.kind)) (Cert.PC.all.map (·.nres))
-set_option maxRecDepth 200000 in
-private theorem nk0 : ((Cert.PC.all).take 64).all nk = true := by decide +kernel
-set_option maxRecDepth 200000 in
-private theorem nk1 : ((List.drop 64 (Cert.PC.all)).take 64).all nk = true := by decide +kernel
-set_option maxRecDepth 200000 in
-private theorem nk2 : ((List.drop 64 (List.drop 64 (Cert.PC.all))).take 64).all nk = true := by decide +kernel
-set_option maxRecDepth 200000 in
-private theorem nk3 : ((List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))).take 64).all nk = true := by decide +kernel
-set_option maxRecDepth 200000 in
-private theorem nk4 : ((List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all))))).take 64).all nk = true := by decide +kernel
-set_option maxRecDepth 200000 in
-private theorem nk5 : ((List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))))).take 64).all nk = true := by decide +kernel
-set_option maxRecDepth 200000 in
-private theorem nk6 : (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all))))))).all nk = true := by decide +kernel
-
-/-- C's numerals mean what Lean's mean (NumSpec, checked by the kernel on its AST) -/
-theorem num_C : NumSpec.numOkP Cert.PC.all = true :=
-  all_split 64 (Cert.PC.all) nk nk0 (all_split 64 (List.drop 64 (Cert.PC.all)) nk nk1 (all_split 64 (List.drop 64 (List.drop 64 (Cert.PC.all))) nk nk2 (all_split 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))) nk nk3 (all_split 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all))))) nk nk4 (all_split 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))))) nk nk5 nk6)))))
-
-set_option maxRecDepth 200000 in
-/-- no def of C is named like a root name of Lean (NameSpec; the kernel checks on its token words that every def name
-is one character or has a digit or `_` second, `NameSpec.short`, which no root name is) -/
-theorem names_C : NameSpec.namesOk SrcGen.W0 = true := NameSpec.namesOk_short (by decide +kernel)
-
-set_option maxRecDepth 200000 in
-/-- C's own text has a `;` for every `let` (checked by the kernel on its token words) -/
-theorem bal_C : LexSpec.bal SrcGen.W0 = true := by decide +kernel
 
 /-- C's text means its certified AST: it lexes, its words desugar to themselves (no `match`), and they parse -/
 theorem hsrc_C : ∃ ts, DsSpec.LexesD SrcGen.X0 ts ∧ ParsesProgram ts Cert.PC.all ∧ NumSpec.numOkP Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokens (lexes_tokWF hl) SrcGen.tk0
-  exact ⟨_, ⟨_, LexSpec.lexesN_bal hl bal_C, DsSpec.ds_id ht noMatch_C len_C noNil_C noSwap_C noWild_C names_C⟩, hp, num_C⟩
+  exact ⟨_, ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.names⟩, hp, SrcFacts.num⟩
 
 /-- **C's text means `mC`**: for every input shorter than 2^64 bytes, the meaning of C's source text is `mC inp`,
 except on inputs where the meaning hits Gen's buffer capacity (2^19 words): there, and only there, it has no result. -/
