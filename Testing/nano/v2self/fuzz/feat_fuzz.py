@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""feat_fuzz.py DIR SEED N [FEATS] [NMUT] : independent differential fuzz of the round-1 front-end features vs REAL Lean
+(Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
+FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia mix
+  cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
+  pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
+  shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
+  asc    type ascription    fuel   fuel-loop spellings / fuel expressions      trivia  comments, sections, attributes
+  mix    all of the above in one program;  base = none (the generator's own sanity check)
+For each feature N programs are generated.  Every program is compiled by the nano compilers in DIR (B2.bin under
+shim_rv / qemu-riscv64; GA_arm.bin under shim_arm / qemu-aarch64 and N_x86.bin under shim_x86 when DIR has them) and
+elaborated by Lean (Prelude inlined; PRELUDE env or this checkout's).  Verdicts:
+  nano rejects                      -> counted as skipped (a feature that has not landed: not a failure)
+  nano accepts, Lean rejects        -> STRICT   (nano's language must be a subset of Lean's)
+  nano accepts, outputs != #eval m  -> VALUE    (a wrong desugar / miscompile; every target, every input)
+  the compilers disagree on accept  -> TARGETS
+Strictness: NMUT (default N) mutants per feature of the nano-accepted programs (token edits, layout edits); a mutant
+nano accepts gets the same two checks (Lean alone, no namespace wrapper).  Findings are shrunk (lines, then tokens) and
+written to DIR/findings/.  Exit 1 on any finding.  Results: DIR/feat_SEED.json."""
+import json, os, random, re, subprocess, sys
+from multiprocessing import Pool
+
+D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "mix"]
+FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
+NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
+assert all(f in ALLF for f in FEATS), FEATS
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+PRE = open(os.environ.get("PRELUDE", f"{ROOT}/Nano/Main/Prelude.lean")).read()
+LEAN = os.path.expanduser("~/.elan/bin/lean")
+JOBS = int(os.environ.get("JOBS", "4"))
+TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin")]
+if os.path.exists(f"{D}/GA_arm.bin") and os.path.exists(f"{D}/shim_arm"): TARGETS.append(("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin"))
+if os.path.exists(f"{D}/N_x86.bin") and os.path.exists(f"{D}/shim_x86"): TARGETS.append(("x86", [], "shim_x86", "N_x86.bin"))
+for _, _, sh, cc in TARGETS: assert os.path.exists(f"{D}/{sh}") and os.path.exists(f"{D}/{cc}"), (sh, cc)
+T = f"{D}/ff_{SEED}"; os.makedirs(T, exist_ok=True); os.makedirs(f"{D}/findings", exist_ok=True)
+
+M64 = (1 << 64) - 1
+EDGE = [0, 1, 2, 3, 7, 31, 32, 63, 64, 65, 255, 256, 1 << 31, (1 << 32) - 1, 1 << 32, (1 << 63) - 1, 1 << 63, M64 - 1, M64]
+LITS = [0, 1, 2, 3, 5, 7, 8, 31, 32, 63, 64, 65, 255, 256, 65535, 4294967295, 4294967296, 9223372036854775808, M64]
+def inputs(rng):
+    """6 inputs of 24 bytes = three little-endian words a b c (plus one short input: reads past the end give 0)"""
+    ins = [[0] * 24, [5, 0, 0, 0, 0, 0, 0, 0, 3]]
+    for _ in range(4):
+        ws = [rng.choice(EDGE) if rng.random() < 0.6 else rng.getrandbits(rng.choice([6, 8, 33, 64])) for _ in range(3)]
+        ins.append([b for v in ws for b in v.to_bytes(8, "little")])
+    return ins
+
+# ------------------------------------------------------------------ generator
+class Gen:
+    def __init__(s, rng, F, ty="UInt64"):
+        s.r, s.F, s.n, s.ty, s.helpers, s.loop = rng, set(F), 0, ty, [], None
+    def on(s, f, p): return f in s.F and s.r.random() < p
+    def fresh(s, p="v"): s.n += 1; return f"{p}{s.n}"
+    def lit(s):
+        v = s.r.choice(LITS)
+        if s.on("asc", 0.3): return f"({v} : {s.ty})"
+        return str(v)
+    def atom(s, vs): return s.r.choice(vs) if s.r.random() < 0.7 else s.lit()
+    def op(s): return s.r.choice(["+", "-", "*", "&&&", "|||", "^^^", "/", "%", "<<<", ">>>", "+", "-", "*"])
+    def rhs(s, o, d, vs):
+        r = s.r
+        if o in ("<<<", ">>>"):
+            if s.on("shift", 0.85): return s.term(d - 1, vs) if r.random() < 0.8 else str(r.choice([64, 65, 127, 128, 200, 1 << 32, M64]))
+            return str(r.randrange(64))
+        if o in ("/", "%") and r.random() < 0.2: return "0"
+        return s.term(d - 1, vs)
+    def call(s, d, vs):
+        """an application without outer parentheses (None: no helper)"""
+        r = s.r
+        if s.loop and r.random() < 0.25: return f"{s.loop} {r.randrange(7)} {s.term(d - 1, vs)} {s.term(d - 1, vs)}"
+        if not s.helpers: return None
+        h, ar = r.choice(s.helpers)
+        return h + "".join(" " + s.term(d - 1, vs) for _ in range(ar))
+    def pipe(s, d, vs):
+        """a pipeline expression without outer parentheses (None: no helper)"""
+        r = s.r
+        if not s.helpers: return None
+        h, ar = r.choice(s.helpers)
+        fn = h + "".join(" " + s.term(d - 1, vs) for _ in range(ar - 1))
+        k = r.random()
+        arg = s.expr(d - 1, vs) if r.random() < 0.7 else (s.pipe(d - 1, vs) or s.expr(d - 1, vs))
+        if k < 0.35: return f"{fn} <| {arg}"
+        if k < 0.6: return f"{fn} $ {arg}"
+        if k < 0.9: return f"{arg} |> {fn}"
+        return f"{arg} |> {fn} |> {fn}" if ar == 1 else f"{arg} |> {fn}"
+    def term(s, d, vs):
+        """an atomic operand: an atom or something in parentheses"""
+        r = s.r
+        if d <= 0 or r.random() < 0.3: return s.atom(vs)
+        k = r.random()
+        if k < 0.4: return f"({s.expr(d - 1, vs, True)})"
+        if k < 0.55: return f"(if {s.cond(d - 1, vs)} then {s.expr(d - 1, vs)} else {s.expr(d - 1, vs)})"
+        if k < 0.75:
+            c = s.call(d, vs)
+            return f"({c})" if c else s.atom(vs)
+        if k < 0.85 and "pipe" in s.F:
+            c = s.pipe(d, vs)
+            return f"({c})" if c else s.atom(vs)
+        if k < 0.9 and "asc" in s.F: return f"({s.expr(d - 1, vs)} : {s.ty})"
+        if k < 0.93 and "match" in s.F: return "(" + s.match(d - 1, vs, None) + ")"
+        if k < 0.95 and "letnl" in s.F:
+            v = s.fresh(); return f"(let {v} := {s.expr(d - 1, vs)}; {s.expr(d - 1, vs + [v])})"
+        if s.ty == "UInt32" and k < 0.99:
+            a, b = s.term(d - 1, vs), s.term(d - 1, vs)
+            return r.choice([f"({a}.toUInt64 * {b}.toUInt64 >>> 32).toUInt32", f"({a}.toUInt64 + {b}.toUInt64).toUInt32",
+                             f"(({a}.toUInt64 <<< 32) / ({b}.toUInt64 + 1)).toUInt32", f"(UInt64.toUInt32 (UInt32.toUInt64 {a} - 1))"])
+        return s.atom(vs)
+    def expr(s, d, vs, chain=False):
+        """an expression that may be an unparenthesised operator chain or application"""
+        r = s.r
+        if d <= 0: return s.atom(vs)
+        k = r.random()
+        if k < 0.25 and not chain: return s.term(d, vs)
+        if k < 0.33:
+            c = s.call(d, vs)
+            if c: return c
+        if k < 0.38 and "pipe" in s.F and not chain:
+            c = s.pipe(d, vs)
+            if c: return c
+        prev = out = s.term(d - 1, vs)
+        for _ in range(1 if r.random() < 0.6 else r.randint(2, 4)):
+            o = s.op()
+            if o in ("<<<", ">>>") and re.fullmatch(r"\(?\d+\)?", prev) and r.random() < 0.95: o = "+"   # Lean: a literal shifted is a Nat
+            prev = s.rhs(o, d, vs); out += f" {o} {prev}"
+        return out
+    def cond(s, d, vs, k=None):
+        r = s.r
+        if "cmp" not in s.F: return f"{s.expr(d - 1, vs)} {r.choice(['==', '<'])} {s.expr(d - 1, vs)}"
+        if k is None: k = r.choice([0, 0, 1, 1, 2, 3])
+        if k <= 0 or r.random() < 0.3:
+            x = r.random()
+            if x < 0.03: return r.choice(["true", "false", f"{s.atom(vs)} < {s.atom(vs)} < {s.atom(vs)}", f"{s.atom(vs)} == {s.atom(vs)} == {s.atom(vs)}",
+                                          s.atom(vs), f"decide ({s.atom(vs)} < {s.atom(vs)})"])
+            o = r.choice(["==", "<", ">", ">=", "<=", "!="] * 5 + ["≠", "≤", "≥"])
+            c = f"{s.expr(d - 1, vs)} {o} {s.expr(d - 1, vs)}"
+            return f"({c})" if r.random() < 0.3 else c
+        x = r.random()
+        if x < 0.35: return f"{s.cond(d, vs, k - 1)} && {s.cond(d, vs, k - 1)}"
+        if x < 0.7: return f"{s.cond(d, vs, k - 1)} || {s.cond(d, vs, k - 1)}"
+        if x < 0.72: return f"{s.cond(d, vs, k - 1)} {r.choice(['∧', '∨'])} {s.cond(d, vs, k - 1)}"
+        if x < 0.93:
+            c = s.cond(d, vs, k - 1); sp = " " if r.random() < 0.2 else ""
+            bang = "¬" if r.random() < 0.05 else "!"
+            return f"{bang}{sp}({c})" if r.random() < 0.6 else f"{bang}{sp}{c}"
+        return f"({s.cond(d, vs, k - 1)})"
+    def match(s, d, vs, ind):
+        """a match; ind None: on one line (for parentheses)"""
+        r = s.r; feat = "match" in s.F
+        ns = r.choice([1, 2, 2, 3]) if feat and r.random() < 0.7 else 1
+        scr = ", ".join(s.expr(d - 1, vs) if r.random() < 0.4 else r.choice(vs) for _ in range(ns))
+        seen, arms = set(), []
+        pl = [0, 1, 2, 3, 5, 7, 255, 256, M64]
+        for _ in range(r.randint(0, 4)):
+            alts, bound = [], []
+            for _ in range(r.choice([1, 2, 2, 3]) if feat and r.random() < 0.5 else 1):
+                p = tuple(str(r.choice(pl)) if (ns == 1 or r.random() < 0.75) else "_" for _ in range(ns))
+                if p in seen and r.random() < 0.9: continue
+                seen.add(p); alts.append(p)
+            if not alts: continue
+            if feat and ns > 1 and len(alts) == 1 and r.random() < 0.3:   # a variable in a literal arm
+                j = r.randrange(ns); v = s.fresh("p"); alts = [alts[0][:j] + (v,) + alts[0][j + 1:]]; bound = [v]
+            arms.append((" | ".join(", ".join(p) for p in alts), bound))
+        last, bound = [], []
+        for _ in range(ns):
+            if r.random() < 0.5: last.append("_")
+            else: v = s.fresh("p"); last.append(v); bound.append(v)
+        arms.append((", ".join(last), bound))
+        if ind is None:
+            return f"match {scr} with " + " ".join(f"| {p} => {s.expr(d - 1, vs + b)}" for p, b in arms)
+        ai = ind + r.choice(["", "  ", "  "])
+        out = f"match {scr} with"
+        for p, b in arms:
+            if r.random() < 0.6: body = " " + s.expr(d - 1, vs + b)
+            elif r.random() < 0.5: body = " " + s.tail(d - 1, vs + b, ai + "  ")
+            else: body = "\n" + ai + "    " + s.tail(d - 1, vs + b, ai + "    ")
+            out += f"\n{ai}| {p} =>{body}"
+        return out
+    def tail(s, d, vs, ind):
+        """an expression in tail position (extends to the end of its context), laid out at indentation ind"""
+        r = s.r
+        if d <= 0: return s.expr(1, vs)
+        k = r.random()
+        if k < 0.2: return s.expr(d, vs)
+        if k < 0.5:
+            v = s.fresh(); i2 = ind + "    "
+            asc = f" : {s.ty}" if s.on("asc", 0.4) else ""
+            val = ("\n" + i2 + s.tail(d - 1, vs, i2)) if r.random() < 0.2 else " " + s.expr(d - 1, vs)
+            if s.on("letnl", 0.8): sep = "\n" + ind
+            else: sep = r.choice([";\n" + ind, ";\n" + ind, "; "]) if "\n" not in val else ";\n" + ind
+            return f"let {v}{asc} :={val}{sep}{s.tail(d - 1, vs + [v], ind)}"
+        if k < 0.75:
+            c = s.cond(d, vs); i2 = ind + "  "
+            if r.random() < 0.5: return f"if {c} then {s.expr(d - 1, vs)} else {s.tail(d - 1, vs, ind)}"
+            return f"if {c} then\n{i2}{s.tail(d - 1, vs, i2)}\n{ind}else\n{i2}{s.tail(d - 1, vs, i2)}"
+        if k < 0.92: return s.match(d, vs, ind)
+        if "pipe" in s.F:
+            c = s.pipe(d, vs)
+            if c: return c
+        return s.expr(d, vs)
+
+RD = ("def r (x : List UInt8) (i : UInt64) : UInt64 :=\n  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) |||"
+      " (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)\n")
+def WR(nil): return ("def w (x : List UInt8) (v : UInt64) : List UInt8 :=\n  put (put (put (put (put (put (put (put " + nil +
+                     " v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)\n")
+TRIV = ["-- a comment", "/- a block\n   comment -/", "/- nested /- block -/ comment -/", "section", "section S1", "namespace N1", "open Nat",
+        "set_option maxRecDepth 1000", "#eval 1 + 1", "example : 1 = 1 := rfl", "/-! module doc -/", "-- def z : UInt64 := 1", "universe u"]
+ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "private ", "/-- doc -/\n", "/-- doc\n  two lines -/\n", "@[inline]\n", "protected "]
+
+def program(rng, feat):
+    """(source text, the Lean name of the entry m)"""
+    F = set(ALLF) - {"base", "mix", "u32"} if feat == "mix" else {feat}
+    ty = "UInt32" if feat == "u32" else "UInt64"
+    g = Gen(rng, F, ty); r = rng; defs = [RD]
+    D0 = r.choice([2, 3, 3, 4])
+    for j in range(r.choice([0, 1, 1, 2])):
+        ar = r.choice([1, 2]); ps = ["a", "b"][:ar]; h = f"h{j + 1}"
+        defs.append(f"def {h} ({' '.join(ps)} : {ty}) : {ty} :=\n  {g.tail(D0 - 1, ps, '  ')}\n"); g.helpers.append((h, ar))
+    if r.random() < 0.3:   # a scalar fuel loop
+        z, s1 = ("| 0, _, s => s", "| n + 1, a, s") if g.on("fuel", 0.5) else ("| 0, a, s => s", "| n + 1, a, s")
+        if g.on("fuel", 0.4): s1 = r.choice(["| n+1, a, s", "| .succ n, a, s", "| Nat.succ n, a, s", "| (n + 1), a, s"])
+        defs.append(f"def f1 : Nat → {ty} → {ty} → {ty}\n  {z}\n  {s1} => f1 n (a + 1) {g.term(D0 - 1, ['a', 's'])}\n"); g.loop = "f1"
+    defs.append(f"def g (a b c : {ty}) : {ty} :=\n  {g.tail(D0, ['a', 'b', 'c'], '  ')}\n")
+    cv = (lambda e: f"({e}).toUInt32") if ty == "UInt32" else (lambda e: f"({e})")
+    c = cv("r x 16")
+    if r.random() < 0.3:   # a byte loop over the input
+        fuel = "len' x"
+        if g.on("fuel", 0.7): fuel = r.choice(["len' x + 1", "len' x * 2", "2 + len' x", "x.length", "len' x - 1", "(len' x)", "len' x + len' x", "5"])
+        st = g.term(D0 - 1, ["s", "i", "(rd x i)"]) if ty == "UInt64" else "(s + rd x i * (i + 1))"
+        defs.append(f"def f2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0, x, i, s => s\n  | n + 1, x, i, s => f2 n x (i + 1) {st}\n")
+        fl = fuel if re.fullmatch(r"\d+|\(.*\)", fuel) else f"({fuel})"
+        c = cv(f"f2 {fl} x 0 (r x 16)")
+    defs.append(WR("([] : List UInt8)" if g.on("asc", 0.5) else "[]"))
+    call = f"g {cv('r x 0')} {cv('r x 8')} {c}"
+    if ty == "UInt32": call = f"({call}).toUInt64"; wc = f"w x {call}"
+    else: wc = f"w x ({call})"
+    if g.on("pipe", 0.6): wc = r.choice([f"w x <| {call}", f"w x $ {call}", f"{call} |> w x"])
+    mdef = f"def m (x : List UInt8) : List UInt8 := {wc}\n"
+    if "trivia" not in F: return "\n".join(defs + [mdef]), "m"
+    out, open_, ns, path = [], [], [], "m"
+    for dd in defs + [mdef]:
+        while r.random() < 0.35:
+            t = r.choice(TRIV)
+            if t.startswith("section"): open_.append(t.split()[1] if " " in t else "")
+            if t.startswith("namespace"):
+                if "N1" in ns: continue
+                open_.append("N1"); ns.append("N1")
+            out.append(t)
+        if dd is mdef: path = ".".join(ns + ["m"])
+        if r.random() < 0.3: dd = r.choice(ATTR) + dd
+        if r.random() < 0.2: dd = dd.rstrip("\n") + "  -- trailing\n"
+        out.append(dd)
+        while open_ and r.random() < 0.3:
+            n_ = open_.pop(); out.append(f"end {n_}".rstrip())
+            if n_ in ns: ns.remove(n_)
+    while open_: out.append(f"end {open_.pop()}".rstrip())
+    return "\n".join(out), path
+
+# ------------------------------------------------------------------ mutants (strictness)
+TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|<\||\|>|:=|=>|==|!=|<=|>=|&&|\|\||.", re.S)
+POOL = [";", "|", "=>", ":=", "(", ")", ",", "then", "else", "with", "if", "let", "match", "!", "&&", "||", "<|", "|>", "$", "<=", ">=", "!=", "==", "<", ">",
+        "_", "0", "64", "18446744073709551616", "≤", "≠", "≥", "+", "-", "*", "<<<", ">>>", "/", "%", "&&&", "^^^", "a", "b", "x", "1", "fun", "=", ":", "UInt64",
+        "UInt32", "Nat", "[]", "¬", "∧", "∨", "true", "@", "#", ".", "..", "←", "do", "in", "where", "·", "end", "--", "/-", "-/", "\t", "\r\n", "\r", "!!", "not"]
+OPSW = ["+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "<|", "|>", "$"]
+def mutate(rng, src):
+    r = rng; t = TOK.findall(src); nw = [i for i, x in enumerate(t) if not x.isspace()]
+    ws = [i for i, x in enumerate(t) if x.isspace()]
+    k = r.random()
+    if k < 0.10: i = r.choice(nw); del t[i]
+    elif k < 0.16: i = r.choice(nw); t.insert(i, t[i] + " ")
+    elif k < 0.22:
+        j = r.randrange(len(nw) - 1); a, b = nw[j], nw[j + 1]; t[a], t[b] = t[b], t[a]
+    elif k < 0.34: t[r.choice(nw)] = r.choice(POOL)
+    elif k < 0.44: i = r.choice(nw); t.insert(i, r.choice(POOL) + r.choice([" ", ""]))
+    elif k < 0.52:
+        ops = [i for i in nw if t[i] in OPSW]
+        if ops: t[r.choice(ops)] = r.choice(OPSW)
+        else: t[r.choice(nw)] = r.choice(POOL)
+    elif k < 0.66:   # the indentation of one line
+        ls = "".join(t).split("\n"); c = [i for i, l in enumerate(ls) if l.strip()]; i = r.choice(c)
+        l = ls[i].lstrip(" "); n = len(ls[i]) - len(l)
+        ls[i] = " " * r.choice([0, max(0, n - 1), max(0, n - 2), n + 1, n + 2, n + 4, max(0, n - 4), 1]) + l
+        return "\n".join(ls)
+    elif k < 0.74:   # join a line with the next
+        nl = [i for i in ws if "\n" in t[i]]; t[r.choice(nl)] = " "
+    elif k < 0.84:   # break a line at a space
+        sp = [i for i in ws if "\n" not in t[i]]; t[r.choice(sp)] = "\n" + " " * r.choice([0, 1, 2, 2, 3, 4, 4, 6, 8])
+    elif k < 0.90:   # glue two tokens
+        sp = [i for i in ws if "\n" not in t[i]]; t[r.choice(sp)] = ""
+    elif k < 0.94:   # a space inside a multi-character token
+        mc = [i for i in nw if len(t[i]) > 1 and not t[i][0].isalnum()]
+        if mc: i = r.choice(mc); j = r.randrange(1, len(t[i])); t[i] = t[i][:j] + " " + t[i][j:]
+        else: del t[r.choice(nw)]
+    elif k < 0.97:   # `;` <-> newline
+        sc = [i for i in nw if t[i] == ";"]
+        if sc and r.random() < 0.6: t[r.choice(sc)] = ""
+        else:
+            nl = [i for i in ws if "\n" in t[i]]; i = r.choice(nl); t[i] = ";" + t[i]
+    else: i = r.choice(ws); t[i] = t[i] + r.choice(["-- c\n", "/- c -/ ", "/- c\n-/", "\t", "/-- d -/ "])
+    return "".join(t)
+
+# ------------------------------------------------------------------ running
+def q(cmd, inp, to=120):
+    try: p = subprocess.run(cmd, input=inp, capture_output=True, timeout=to)
+    except subprocess.TimeoutExpired: return None, "timeout"
+    return p.stdout, p.stderr.decode(errors="replace")
+def nano(job):
+    """job (tag, src, ins) -> {target: None (rejected) | [output byte list | "status ..."]}"""
+    tag, src, ins = job[:3]; res = {}
+    for t, qe, sh, cc in TARGETS:
+        if len(job) > 3 and job[3] and t not in job[3]: continue
+        code, err = q(qe + [f"{D}/{sh}", f"{D}/{cc}"], src.encode())
+        if code is None: res[t] = "compile timeout"; continue
+        if not code: res[t] = None; continue
+        fn = f"{T}/{tag}.{t}.bin"; open(fn, "wb").write(code); outs = []
+        for i in ins:
+            o, err = q(qe + [f"{D}/{sh}", fn], bytes(i), 60)
+            m = re.search(r"status (-?\d+)", err or "")
+            outs.append(list(o) if o is not None and m and m[1] in ("0", "1") else f"status {m[1] if m else err[-60:]}")
+        os.remove(fn); res[t] = outs
+    return res
+def evals(tag, mp, ins): return "".join(f'#eval IO.println ("R {tag} {k} " ++ toString ({mp} {i}))\n' for k, i in enumerate(ins))
+def lean_file(fn, body):
+    open(fn, "w", newline="").write(PRE + "\n" + body)
+    p = subprocess.run([LEAN, "-DmaxErrors=100000", fn], capture_output=True, text=True, timeout=3600)
+    out = p.stdout + p.stderr
+    got = {(m[1], int(m[2])): [int(v) for v in re.findall(r"\d+", m[3])] for m in re.finditer(r"^R (\S+) (\d+) \[([0-9, ]*)\]$", out, re.M)}
+    return (": error" in out or p.returncode != 0), got, out
+def lean_one(job):
+    """alone, exactly Prelude ++ program (no namespace): None = Lean rejects, else the outputs"""
+    tag, src, mp, ins = job
+    bad, got, out = lean_file(f"{T}/{tag}.lean", src + "\n" + evals(tag, mp, ins))
+    if bad or len(got) != len(ins): return None
+    return [got[(tag, k)] for k in range(len(ins))]
+def lean_batch(job):
+    """items (tag, src, entry, inputs, nano accepted).  One file, a namespace per program.  A program whose lines have no
+    error and whose outputs are all there is Lean-valid.  When the batch has any error, every program nano accepted is
+    checked again alone (exactly Prelude ++ program); for the others the batch verdict is a statistic only."""
+    bi, items = job
+    ln = PRE.count("\n") + 2; rng = []; body = ""
+    for tag, src, mp, ins, acc in items:
+        blk = f"namespace Q{tag}\n{src}\n{evals(tag, mp, ins)}end Q{tag}\n"; n = blk.count("\n"); rng.append((ln, ln + n)); ln += n; body += blk
+    bad, got, out = lean_file(f"{T}/batch{bi}.lean", body)
+    errl = [int(m[1]) for m in re.finditer(r"\.lean:(\d+):\d+: error", out)]
+    assert not bad or errl, out[-2000:]
+    res = {}
+    for (a, b), (tag, src, mp, ins, acc) in zip(rng, items):
+        ok = not any(a <= l < b for l in errl) and all((tag, k) in got for k in range(len(ins)))
+        if bad and acc: res[tag] = lean_one((tag, src, mp, ins))
+        else: res[tag] = [got[(tag, k)] for k in range(len(ins))] if ok else None
+    return res
+
+def verdict(nres, lres):
+    """None (fine) | "skip" | ("STRICT" | "VALUE" | "TARGETS" | "RESOURCE", detail)"""
+    acc = {t: v is not None for t, v in nres.items()}
+    if not any(acc.values()): return "skip"
+    if not all(acc.values()): return ("TARGETS", f"accept: {acc}")
+    if lres is None: return ("STRICT", "nano accepts, Lean rejects")
+    for t, outs in nres.items():
+        if isinstance(outs, str): return ("RESOURCE", f"{t}: {outs}")
+        for k, o in enumerate(outs):
+            if isinstance(o, str): return ("RESOURCE", f"{t} input {k}: {o}")
+            if o != lres[k]: return ("VALUE", f"{t} input {k}: nano {o} lean {lres[k]}")
+    return None
+def check_one(src, mp, ins, tag="shr", only=None):
+    n = nano((tag, src, ins, only))
+    if not any(v is not None for v in n.values()): return "skip"
+    return verdict(n, lean_one((tag, src, mp, ins)))
+def shrink(src, mp, ins, kind, only=None):
+    """greedy: drop lines while the same kind of finding stays"""
+    keep = lambda s: (lambda v: isinstance(v, tuple) and v[0] == kind)(check_one(s, mp, ins, only=only))
+    budget = [120]
+    def reduce(parts, join):
+        i = 0
+        while i < len(parts) and budget[0] > 0:
+            c = parts[:i] + parts[i + 1:]; budget[0] -= 1
+            if keep(join(c)): parts = c
+            else: i += 1
+        return parts
+    ls = reduce(src.split("\n"), "\n".join)
+    return "\n".join(ls)
+BASE = os.environ.get("BASE")   # a directory with the base compiler (B2.bin, shim_rv): a finding base shows too is pre-existing
+def on_base(src, ins, nres):
+    if not BASE: return False
+    code, _ = q(["qemu-riscv64", f"{BASE}/shim_rv", f"{BASE}/B2.bin"], src.encode())
+    if not code: return False
+    fn = f"{T}/base.bin"; open(fn, "wb").write(code)
+    return [list(q(["qemu-riscv64", f"{BASE}/shim_rv", fn], bytes(i), 60)[0] or b"") for i in ins] == nres["rv"]
+
+if __name__ == "__main__":
+    summary, findings = {}, []
+    pool = Pool(JOBS)
+    for feat in FEATS:
+        rng = random.Random(f"{SEED}/{feat}")
+        ins = inputs(rng)
+        progs = [(f"{feat}{i}",) + program(rng, feat) for i in range(N)]
+        nres = pool.map(nano, [(tag, src, ins) for tag, src, mp in progs])
+        items = [(tag, src, mp, ins, any(v is not None for v in n.values())) for (tag, src, mp), n in zip(progs, nres)]
+        lres = {}
+        for d in pool.map(lean_batch, [(f"{feat}{j}", items[j:j + 20]) for j in range(0, len(items), 20)]): lres.update(d)
+        st = dict(gen=N, lean_ok=sum(1 for v in lres.values() if v is not None), nano_acc=0, skipped=0, mismatch=0, resource=0,
+                  mut=0, mut_acc=0, strict=0, base_mismatch=0, base_strict=0, narrow=0)
+        accepted = []
+        nsh = {False: 0, True: 0}
+        def record(tag, src, mp, v, mut, n):
+            if v == "skip":
+                if not mut: st["skipped"] += 1; st["narrow"] += lres[tag] is not None
+                return
+            st["mut_acc" if mut else "nano_acc"] += 1
+            if v is None:
+                if not mut: accepted.append((src, mp))
+                return
+            if v[0] == "RESOURCE": st["resource"] += 1; print(f"RESOURCE {tag}: {v[1]}"); return
+            old = v[0] != "TARGETS" and on_base(src, ins, n)
+            st[("base_" if old else "") + ("strict" if v[0] == "STRICT" else "mismatch")] += 1
+            only = None if v[0] == "TARGETS" else [next(t for t, o in n.items() if v[0] == "STRICT" or v[1].startswith(t))]
+            nsh[old] += 1
+            small = shrink(src, mp, ins, v[0], only) if nsh[old] <= (2 if old else 6) else src
+            fn = f"{D}/findings/{SEED}_{tag}_{v[0]}{'_base' if old else ''}"
+            open(fn + ".lean", "w", newline="").write(src); open(fn + ".min.lean", "w", newline="").write(small)
+            det = check_one(small, mp, ins, only=only)
+            findings.append(dict(tag=tag, feat=feat, kind=v[0], detail=v[1], min=small, min_detail=str(det), inputs=ins, entry=mp, mutant=mut, on_base=old))
+            print(f"FINDING {v[0]}{' (also on BASE: pre-existing)' if old else ''} {tag} ({'mutant' if mut else 'valid'}): {v[1]}\n--- minimal ({det}):\n{small}\n---", flush=True)
+        for (tag, src, mp), n in zip(progs, nres): record(tag, src, mp, verdict(n, lres[tag]), False, n)
+        # strictness: mutants of the accepted programs (of all generated ones when nano accepts none: still must be rejected or agree)
+        srcs = accepted or [(src, mp) for _, src, mp in progs]
+        muts = []
+        for i in range(NMUT):
+            src, mp = rng.choice(srcs); ms = mutate(rng, src)
+            for _ in range(rng.choice([0, 0, 0, 1, 2])): ms = mutate(rng, ms)
+            if ms != src: muts.append((f"{feat}m{i}", ms, mp))
+        mres = pool.map(nano, [(tag, src, ins) for tag, src, mp in muts])
+        macc = [(m, n) for m, n in zip(muts, mres) if any(v is not None for v in n.values())]
+        ml = pool.map(lean_one, [(tag, src, mp, ins) for (tag, src, mp), n in macc])
+        st["mut"] = len(muts)
+        for ((tag, src, mp), n), l in zip(macc, ml): record(tag, src, mp, verdict(n, l), True, n)
+        summary[feat] = st
+        print(f"feat {feat:6}: gen {st['gen']}, Lean ok {st['lean_ok']}, nano accepts {st['nano_acc']} (skipped {st['skipped']}, of them Lean-valid {st['narrow']}), mismatches {st['mismatch']}; "
+              f"mutants {st['mut']}, nano accepts {st['mut_acc']}, strictness violations {st['strict']}; on base too: {st['base_mismatch']} + {st['base_strict']}; resource {st['resource']}", flush=True)
+    tot = {k: sum(s[k] for s in summary.values()) for k in next(iter(summary.values()))}
+    json.dump(dict(seed=SEED, n=N, targets=[t[0] for t in TARGETS], feats=summary, total=tot, findings=findings), open(f"{D}/feat_{SEED}.json", "w"), indent=1)
+    print(f"feat_fuzz: targets {' '.join(t[0] for t in TARGETS)}; programs {tot['gen'] + tot['mut']} (valid {tot['gen']}, mutants {tot['mut']}), "
+          f"nano accepts {tot['nano_acc']} + {tot['mut_acc']}, mismatches {tot['mismatch']}, strictness violations {tot['strict']}, "
+          f"pre-existing (base shows them too) {tot['base_mismatch']} + {tot['base_strict']}")
+    sys.exit(1 if tot["mismatch"] + tot["strict"] + (0 if BASE else tot["base_mismatch"] + tot["base_strict"]) else 0)
