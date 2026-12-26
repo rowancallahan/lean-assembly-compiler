@@ -9,6 +9,7 @@ D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 INP = bytes([7, 200, 3, 0, 255])
 M = lambda body: f"def m ( x : List UInt8 ) : List UInt8 := {body}\n"
+FU = "def f : Nat ARR UInt64 ARR UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")
 P = [
  # hex numerals (Lean's numberLit: 0x / 0X, hex digits of either case)
  ("hex: 0xFF", M("put [ ] ( 0xFF + rd x 0 )")),
@@ -98,6 +99,25 @@ P = [
  ("crlf reject: CR CR LF", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\r\n")),
  ("crlf reject: offside arm under CR LF", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n | _ => 1\n\n"
    + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
+ # ASCII arrow `->` (Lean's arrow syntax: unicodeSymbol " → " " -> "): the same token as `→`
+ ("arrow: Nat -> UInt64 -> UInt64", FU.replace("ARR", "->")),
+ ("arrow: mixed -> and →", FU.replace("ARR", "->", 1).replace("ARR", "→")),
+ ("arrow: mixed → and ->", FU.replace("ARR", "→", 1).replace("ARR", "->")),
+ ("arrow: tight Nat->UInt64->UInt64", FU.replace(" ARR ", "->")),
+ ("arrow: line break after ->", FU.replace("Nat ARR", "Nat ->\n    ").replace("ARR", "->")),
+ ("arrow: comment after ->", FU.replace("Nat ARR", "Nat -> /- c -/").replace("ARR", "->")),
+ ("arrow: list and buffer types", "def f : Nat -> List UInt8 -> UInt64 -> List UInt8 -> List UInt8\n  | 0 , x , i , o => o\n"
+   "  | n + 1 , x , i , o => f n x ( i + 1 ) ( put o ( rd x i + 1 ) )\n\n" + M("f ( len' x ) x 0 [ ]")),
+ ("arrow: CR LF", FU.replace("ARR", "->").replace("\n", "\r\n")),
+ ("arrow: a - then a line comment is still a comment", M("put [ ] ( rd x 0 - 1 ) --> not an arrow")),
+ ("arrow reject: - > apart", FU.replace("ARR", "- >")),
+ ("arrow reject: ->> ", FU.replace("ARR", "->>")),
+ ("arrow reject: --> is a comment", FU.replace("ARR", "-->")),
+ ("arrow reject: -> for => in an arm", FU.replace("ARR", "→").replace("=>", "->")),
+ ("arrow reject: -> in a term", M("put [ ] ( rd x 0 -> 1 )")),
+ ("arrow reject: <- in a term", M("put [ ] ( rd x 0 <- 1 )")),
+ ("arrow reject: >- ", FU.replace("ARR", ">-")),
+ ("arrow reject: => for → in a type", FU.replace("ARR", "=>")),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]

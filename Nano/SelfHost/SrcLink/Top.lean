@@ -2275,82 +2275,82 @@ theorem len39 : T39.length = 49754 := by
   show (S39 ++ T40).length = 49754; rw [List.length_append, len40]; rfl
 theorem len38 : T38.length = 49770 := by
   show (S38 ++ T39).length = 49770; rw [List.length_append, len39]; rfl
-theorem len37 : T37.length = 50494 := by
-  show (S37 ++ T38).length = 50494; rw [List.length_append, len38]; rfl
-theorem len36 : T36.length = 50564 := by
-  show (S36 ++ T37).length = 50564; rw [List.length_append, len37]; rfl
-theorem len35 : T35.length = 50663 := by
-  show (S35 ++ T36).length = 50663; rw [List.length_append, len36]; rfl
-theorem len34 : T34.length = 50721 := by
-  show (S34 ++ T35).length = 50721; rw [List.length_append, len35]; rfl
-theorem len33 : T33.length = 50753 := by
-  show (S33 ++ T34).length = 50753; rw [List.length_append, len34]; rfl
-theorem len32 : T32.length = 50827 := by
-  show (S32 ++ T33).length = 50827; rw [List.length_append, len33]; rfl
-theorem len31 : T31.length = 50973 := by
-  show (S31 ++ T32).length = 50973; rw [List.length_append, len32]; rfl
-theorem len30 : T30.length = 51041 := by
-  show (S30 ++ T31).length = 51041; rw [List.length_append, len31]; rfl
-theorem len29 : T29.length = 51268 := by
-  show (S29 ++ T30).length = 51268; rw [List.length_append, len30]; rfl
-theorem len28 : T28.length = 51444 := by
-  show (S28 ++ T29).length = 51444; rw [List.length_append, len29]; rfl
-theorem len27 : T27.length = 51673 := by
-  show (S27 ++ T28).length = 51673; rw [List.length_append, len28]; rfl
-theorem len26 : T26.length = 51782 := by
-  show (S26 ++ T27).length = 51782; rw [List.length_append, len27]; rfl
-theorem len25 : T25.length = 51968 := by
-  show (S25 ++ T26).length = 51968; rw [List.length_append, len26]; rfl
-theorem len24 : T24.length = 52030 := by
-  show (S24 ++ T25).length = 52030; rw [List.length_append, len25]; rfl
-theorem len23 : T23.length = 52083 := by
-  show (S23 ++ T24).length = 52083; rw [List.length_append, len24]; rfl
-theorem len22 : T22.length = 52143 := by
-  show (S22 ++ T23).length = 52143; rw [List.length_append, len23]; rfl
-theorem len21 : T21.length = 52287 := by
-  show (S21 ++ T22).length = 52287; rw [List.length_append, len22]; rfl
-theorem len20 : T20.length = 52361 := by
-  show (S20 ++ T21).length = 52361; rw [List.length_append, len21]; rfl
-theorem len19 : T19.length = 52434 := by
-  show (S19 ++ T20).length = 52434; rw [List.length_append, len20]; rfl
-theorem len18 : T18.length = 52573 := by
-  show (S18 ++ T19).length = 52573; rw [List.length_append, len19]; rfl
-theorem len17 : T17.length = 52667 := by
-  show (S17 ++ T18).length = 52667; rw [List.length_append, len18]; rfl
-theorem len16 : T16.length = 52805 := by
-  show (S16 ++ T17).length = 52805; rw [List.length_append, len17]; rfl
-theorem len15 : T15.length = 52844 := by
-  show (S15 ++ T16).length = 52844; rw [List.length_append, len16]; rfl
-theorem len14 : T14.length = 52864 := by
-  show (S14 ++ T15).length = 52864; rw [List.length_append, len15]; rfl
-theorem len13 : T13.length = 52896 := by
-  show (S13 ++ T14).length = 52896; rw [List.length_append, len14]; rfl
-theorem len12 : T12.length = 52955 := by
-  show (S12 ++ T13).length = 52955; rw [List.length_append, len13]; rfl
-theorem len11 : T11.length = 53070 := by
-  show (S11 ++ T12).length = 53070; rw [List.length_append, len12]; rfl
-theorem len10 : T10.length = 53139 := by
-  show (S10 ++ T11).length = 53139; rw [List.length_append, len11]; rfl
-theorem len9 : T9.length = 53388 := by
-  show (S9 ++ T10).length = 53388; rw [List.length_append, len10]; rfl
-theorem len8 : T8.length = 53823 := by
-  show (S8 ++ T9).length = 53823; rw [List.length_append, len9]; rfl
-theorem len7 : T7.length = 55317 := by
-  show (S7 ++ T8).length = 55317; rw [List.length_append, len8]; rfl
-theorem len6 : T6.length = 55385 := by
-  show (S6 ++ T7).length = 55385; rw [List.length_append, len7]; rfl
-theorem len5 : T5.length = 55441 := by
-  show (S5 ++ T6).length = 55441; rw [List.length_append, len6]; rfl
-theorem len4 : T4.length = 55508 := by
-  show (S4 ++ T5).length = 55508; rw [List.length_append, len5]; rfl
-theorem len3 : T3.length = 55530 := by
-  show (S3 ++ T4).length = 55530; rw [List.length_append, len4]; rfl
-theorem len2 : T2.length = 55536 := by
-  show (S2 ++ T3).length = 55536; rw [List.length_append, len3]; rfl
-theorem len1 : T1.length = 55542 := by
-  show (S1 ++ T2).length = 55542; rw [List.length_append, len2]; rfl
-theorem len0 : T0.length = 55548 := by
-  show (S0 ++ T1).length = 55548; rw [List.length_append, len1]; rfl
+theorem len37 : T37.length = 50513 := by
+  show (S37 ++ T38).length = 50513; rw [List.length_append, len38]; rfl
+theorem len36 : T36.length = 50583 := by
+  show (S36 ++ T37).length = 50583; rw [List.length_append, len37]; rfl
+theorem len35 : T35.length = 50682 := by
+  show (S35 ++ T36).length = 50682; rw [List.length_append, len36]; rfl
+theorem len34 : T34.length = 50740 := by
+  show (S34 ++ T35).length = 50740; rw [List.length_append, len35]; rfl
+theorem len33 : T33.length = 50772 := by
+  show (S33 ++ T34).length = 50772; rw [List.length_append, len34]; rfl
+theorem len32 : T32.length = 50846 := by
+  show (S32 ++ T33).length = 50846; rw [List.length_append, len33]; rfl
+theorem len31 : T31.length = 50992 := by
+  show (S31 ++ T32).length = 50992; rw [List.length_append, len32]; rfl
+theorem len30 : T30.length = 51060 := by
+  show (S30 ++ T31).length = 51060; rw [List.length_append, len31]; rfl
+theorem len29 : T29.length = 51287 := by
+  show (S29 ++ T30).length = 51287; rw [List.length_append, len30]; rfl
+theorem len28 : T28.length = 51463 := by
+  show (S28 ++ T29).length = 51463; rw [List.length_append, len29]; rfl
+theorem len27 : T27.length = 51692 := by
+  show (S27 ++ T28).length = 51692; rw [List.length_append, len28]; rfl
+theorem len26 : T26.length = 51801 := by
+  show (S26 ++ T27).length = 51801; rw [List.length_append, len27]; rfl
+theorem len25 : T25.length = 51987 := by
+  show (S25 ++ T26).length = 51987; rw [List.length_append, len26]; rfl
+theorem len24 : T24.length = 52049 := by
+  show (S24 ++ T25).length = 52049; rw [List.length_append, len25]; rfl
+theorem len23 : T23.length = 52102 := by
+  show (S23 ++ T24).length = 52102; rw [List.length_append, len24]; rfl
+theorem len22 : T22.length = 52162 := by
+  show (S22 ++ T23).length = 52162; rw [List.length_append, len23]; rfl
+theorem len21 : T21.length = 52306 := by
+  show (S21 ++ T22).length = 52306; rw [List.length_append, len22]; rfl
+theorem len20 : T20.length = 52380 := by
+  show (S20 ++ T21).length = 52380; rw [List.length_append, len21]; rfl
+theorem len19 : T19.length = 52453 := by
+  show (S19 ++ T20).length = 52453; rw [List.length_append, len20]; rfl
+theorem len18 : T18.length = 52592 := by
+  show (S18 ++ T19).length = 52592; rw [List.length_append, len19]; rfl
+theorem len17 : T17.length = 52686 := by
+  show (S17 ++ T18).length = 52686; rw [List.length_append, len18]; rfl
+theorem len16 : T16.length = 52824 := by
+  show (S16 ++ T17).length = 52824; rw [List.length_append, len17]; rfl
+theorem len15 : T15.length = 52863 := by
+  show (S15 ++ T16).length = 52863; rw [List.length_append, len16]; rfl
+theorem len14 : T14.length = 52883 := by
+  show (S14 ++ T15).length = 52883; rw [List.length_append, len15]; rfl
+theorem len13 : T13.length = 52915 := by
+  show (S13 ++ T14).length = 52915; rw [List.length_append, len14]; rfl
+theorem len12 : T12.length = 52974 := by
+  show (S12 ++ T13).length = 52974; rw [List.length_append, len13]; rfl
+theorem len11 : T11.length = 53089 := by
+  show (S11 ++ T12).length = 53089; rw [List.length_append, len12]; rfl
+theorem len10 : T10.length = 53158 := by
+  show (S10 ++ T11).length = 53158; rw [List.length_append, len11]; rfl
+theorem len9 : T9.length = 53407 := by
+  show (S9 ++ T10).length = 53407; rw [List.length_append, len10]; rfl
+theorem len8 : T8.length = 53849 := by
+  show (S8 ++ T9).length = 53849; rw [List.length_append, len9]; rfl
+theorem len7 : T7.length = 55343 := by
+  show (S7 ++ T8).length = 55343; rw [List.length_append, len8]; rfl
+theorem len6 : T6.length = 55411 := by
+  show (S6 ++ T7).length = 55411; rw [List.length_append, len7]; rfl
+theorem len5 : T5.length = 55467 := by
+  show (S5 ++ T6).length = 55467; rw [List.length_append, len6]; rfl
+theorem len4 : T4.length = 55534 := by
+  show (S4 ++ T5).length = 55534; rw [List.length_append, len5]; rfl
+theorem len3 : T3.length = 55556 := by
+  show (S3 ++ T4).length = 55556; rw [List.length_append, len4]; rfl
+theorem len2 : T2.length = 55562 := by
+  show (S2 ++ T3).length = 55562; rw [List.length_append, len3]; rfl
+theorem len1 : T1.length = 55568 := by
+  show (S1 ++ T2).length = 55568; rw [List.length_append, len2]; rfl
+theorem len0 : T0.length = 55574 := by
+  show (S0 ++ T1).length = 55574; rw [List.length_append, len1]; rfl
 theorem hF : 8 * T0.length + 8 = F := by rw [len0]; rfl
 theorem hK : 382 ≤ T0.length + 1 := by rw [len0]; decide
 theorem hM : (D381.getLast?.map isMain) = some true := by decide +kernel

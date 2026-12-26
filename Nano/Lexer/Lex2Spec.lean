@@ -200,6 +200,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
   | c :: r =>
     if c == 32 || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
+    else if c == 45 && r.head? == some 62 then some ([17], r.tail)
     else if c == 47 && r.head? == some 45 then
       (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind (blockEnd 0)
        else blockEnd 0 r.tail.tail).bind fun t =>
