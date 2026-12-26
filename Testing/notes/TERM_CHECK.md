@@ -91,10 +91,12 @@ the baseline's programs or same terms (so that it cannot pass by comparing nothi
 
 | | time, 4 cores |
 |---|--:|
-| the step (self-test, then fast) | @@STEP@@ |
+| the step (self-test, then fast) | 56 s |
 | TERMS=full | about 9 min, about 2.3 GB for each of C and E |
 
-@@GATE@@
+main_checks on this branch, one run in a fresh directory: no FAIL. Passed: generated, spec, joint, leanchecker, nocap, bridge,
+close_e2e, prelude, selfhost, fuzz_lean, fuzz_qemu, varshift, fuzz_j, mathlib, leanc, terms. Skipped: arm, x86, rv, root,
+fuzz_feat, kernels, probes (opt-in), prelude_reexport (no `leanexport`), nk_lean.
 
 A merged feature needs no baseline change if its differences are proved. If the step reports one without a proof, read the two
 terms first; then add a lemma, never a baseline line. `UPDATE_BASELINE=1 terms.py full` refreshes the floors.
