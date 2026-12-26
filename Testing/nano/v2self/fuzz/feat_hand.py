@@ -9,15 +9,19 @@ sys.argv = ["feat_hand", D, "777", "1"]; sys.path.insert(0, os.path.dirname(os.p
 import feat_fuzz as F
 ins = F.inputs(random.Random(3)) + [[b for v in ws for b in v.to_bytes(8, "little")] for ws in [(1, 2, 3), (5, 5, 64), (2**64 - 1, 1, 63), (7, 2**63, 65), (0, 1, 200)]]
 H = "def h (a : UInt64) : UInt64 := a * 3 + 1\n\ndef k (a b : UInt64) : UInt64 := a - b\n\n"
-bad = n = 0
-for fn in FILES:
-    for body in open(fn).read().split("\n====\n"):
-        if not body.strip(): continue
-        src = (F.RD + "\n" + H + "def g (a b c : UInt64) : UInt64 :=\n" + body.rstrip("\n") + "\n\n" + F.WR("[]")
-               + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
-        nr = F.nano(("hp", src, ins)); l = F.lean_one(("hp", src, "m", ins)); v = F.verdict(nr, l); n += 1
-        acc = "ACC" if any(x is not None for x in nr.values()) else "rej"
-        bad += isinstance(v, tuple) and v[0] != "RESOURCE"
-        print(f"{'!!! ' + str(v) if isinstance(v, tuple) else 'ok  '} nano={acc} lean={'ok ' if l is not None else 'REJ'} :: {body.strip()[:110]!r}", flush=True)
-print(f"feat_hand: {n} probes, {bad} findings")
-sys.exit(1 if bad else 0)
+def one(job):
+    i, body = job
+    src = (F.RD + "\n" + H + "def g (a b c : UInt64) : UInt64 :=\n" + body.rstrip("\n") + "\n\n" + F.WR("[]")
+           + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
+    nr = F.nano((f"hp{i}", src, ins)); l = F.lean_one((f"hp{i}", src, "m", ins)); v = F.verdict(nr, l)
+    acc = "ACC" if any(x is not None for x in nr.values()) else "rej"
+    return (isinstance(v, tuple) and v[0] != "RESOURCE",
+            f"{'!!! ' + str(v) if isinstance(v, tuple) else 'ok  '} nano={acc} lean={'ok ' if l is not None else 'REJ'} :: {body.strip()[:110]!r}")
+if __name__ == "__main__":
+    from multiprocessing import Pool
+    bodies = [b for fn in FILES for b in open(fn).read().split("\n====\n") if b.strip()]
+    res = Pool(F.JOBS).map(one, list(enumerate(bodies)))
+    for _, line in res: print(line)
+    bad = sum(r[0] for r in res)
+    print(f"feat_hand: {len(res)} probes, {bad} findings")
+    sys.exit(1 if bad else 0)
