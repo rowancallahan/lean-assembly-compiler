@@ -34,6 +34,10 @@
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
+#   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
+#                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
+#                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
+#                accepted program's output differs from Lean's `#eval` (Testing/notes/PROBES.md)
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
 # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
 # at LEAN_NUM_THREADS=ROOT_JOBS (default 2: the 15 GB limit).
@@ -235,6 +239,13 @@ s_leanc() {
 }
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
 
+# 5 probes (optional)
+s_probes() {
+  [ "${PROBES:-0}" != 0 ] || { echo "probe count (Testing/scripts/probe_count.sh, Testing/notes/PROBES.md): optional; set PROBES=1 (fast) or PROBES=full to run here"; exit 77; }
+  local fast=1; [ "$PROBES" != full ] || fast=0
+  FAST=$fast Testing/scripts/probe_count.sh "$W/probes"
+}
+
 s_generated() { python3 Testing/scripts/generated.py --check; }
 s_spec() { Testing/scripts/spec_check.sh; }
 step generated s_generated
@@ -257,6 +268,7 @@ step fuzz_j s_fuzz_j
 step mathlib s_mathlib
 step leanc s_leanc
 step nk_lean s_nk
+step probes s_probes
 stray_warn
 [ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
 exit $fail
