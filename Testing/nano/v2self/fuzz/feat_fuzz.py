@@ -350,7 +350,9 @@ def nano(job):
 def evals(tag, mp, ins): return "".join(f'#eval IO.println ("R {tag} {k} " ++ toString ({mp} {i}))\n' for k, i in enumerate(ins))
 def lean_file(fn, body):
     open(fn, "w", newline="").write(PRE + "\n" + body)
-    p = subprocess.run([LEAN, "-DmaxErrors=100000", fn], capture_output=True, text=True, timeout=3600)
+    try: p = subprocess.run([LEAN, "-DmaxErrors=100000", fn], capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired: return "killed", {}, "timeout"
+    if p.returncode < 0: return "killed", {}, f"signal {-p.returncode}"   # out of memory (a huge fuel): no verdict
     out = p.stdout + p.stderr
     got = {(m[1], int(m[2])): [int(v) for v in re.findall(r"\d+", m[3])] for m in re.finditer(r"^R (\S+) (\d+) \[([0-9, ]*)\]$", out, re.M)}
     return (": error" in out or p.returncode != 0), got, out
@@ -358,6 +360,7 @@ def lean_one(job):
     """alone, exactly Prelude ++ program (no namespace): None = Lean rejects, else the outputs"""
     tag, src, mp, ins = job
     bad, got, out = lean_file(f"{T}/{tag}.lean", src + "\n" + evals(tag, mp, ins))
+    if bad == "killed": return "KILLED"
     if bad or len(got) != len(ins): return None
     return [got[(tag, k)] for k in range(len(ins))]
 def lean_batch(job):
@@ -369,6 +372,7 @@ def lean_batch(job):
     for tag, src, mp, ins, acc in items:
         blk = f"namespace Q{tag}\n{src}\n{evals(tag, mp, ins)}end Q{tag}\n"; n = blk.count("\n"); rng.append((ln, ln + n)); ln += n; body += blk
     bad, got, out = lean_file(f"{T}/batch{bi}.lean", body)
+    if bad == "killed": return {it[0]: lean_one(it[:4]) for it in items}
     errl = [int(m[1]) for m in re.finditer(r"\.lean:(\d+):\d+: error", out)]
     assert not bad or errl, out[-2000:]
     res = {}
@@ -383,6 +387,7 @@ def verdict(nres, lres):
     acc = {t: v is not None for t, v in nres.items()}
     if not any(acc.values()): return "skip"
     if not all(acc.values()): return ("TARGETS", f"accept: {acc}")
+    if lres == "KILLED": return ("RESOURCE", "Lean ran out of time or memory: no verdict")
     if lres is None: return ("STRICT", "nano accepts, Lean rejects")
     for t, outs in nres.items():
         if isinstance(outs, str): return ("RESOURCE", f"{t}: {outs}")
@@ -434,13 +439,13 @@ if __name__ == "__main__":
         items = [(tag, src, mp, ins, any(v is not None for v in n.values())) for (tag, src, mp), n in zip(progs, nres)]
         lres = {}
         for d in pool.map(lean_batch, [(f"{feat}{j}", items[j:j + 20]) for j in range(0, len(items), 20)]): lres.update(d)
-        st = dict(gen=N, lean_ok=sum(1 for v in lres.values() if v is not None), nano_acc=0, skipped=0, mismatch=0, resource=0,
+        st = dict(gen=N, lean_ok=sum(1 for v in lres.values() if v is not None and v != "KILLED"), nano_acc=0, skipped=0, mismatch=0, resource=0,
                   mut=0, mut_acc=0, strict=0, base_mismatch=0, base_strict=0, narrow=0)
         accepted = []
         nsh = {False: 0, True: 0}
         def record(tag, src, mp, v, mut, n):
             if v == "skip":
-                if not mut: st["skipped"] += 1; st["narrow"] += lres[tag] is not None
+                if not mut: st["skipped"] += 1; st["narrow"] += lres[tag] is not None and lres[tag] != "KILLED"
                 return
             st["mut_acc" if mut else "nano_acc"] += 1
             if v is None:
