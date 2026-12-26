@@ -81,7 +81,7 @@ theorem step_op (K : Next n x) (A : At x i h s) (kk m : Nat) (hk : kk ≤ 2) (h1
     l9 n x o (i + m.toUInt64) (l16 h kk.toUInt64 (s.col + m).toUInt64) =
       fin o (go n x (i.toNat + m) (opTok s kk (s.col + m))) := by
   at_facts
-  exact K o _ _ _ _ (inc m (by omega) (by omega)) h3 (l16_eq E kk (s.col + m))
+  exact K o _ _ _ _ (inc m (by omega) (by omega)) h3 (l16_eq E (Bm _ (by omega) h3) kk (s.col + m))
     (Bnd_op (Bm _ (by omega) h3) hk (by omega)) (by rw [len_l16]; omega)
 
 /-- a one-byte operator -/
@@ -401,7 +401,7 @@ theorem step_other (K : Next n x) (A : At x i h s) :
     apply UInt64.toNat_inj.1; rw [U64.toNat_add _ _ (by rw [l2e, u64_of _ (by omega)]; omega), l2e, u64_of _ (by omega),
       u64_of _ (by omega)]
   rw [rd_eq', kc]
-  exact K o _ _ _ _ i1 (by omega) (l16_eq E 0 _) (Bnd_op (Bm _ (by omega) (by omega)) (by omega) (by omega))
+  exact K o _ _ _ _ i1 (by omega) (l16_eq E (Bm _ (Nat.le_succ _) (by omega)) 0 _) (Bnd_op (Bm _ (by omega) (by omega)) (by omega) (by omega))
     (by rw [len_l16]; omega)
 
 end

@@ -28,9 +28,10 @@ def isHex (b : UInt8) : Bool := isD b || (97 ≤ b && b ≤ 102) || (65 ≤ b &&
 def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then b.toNat - 87 else b.toNat - 55
 
 /-- operators, longest first: (bytes, tag).  52: Lean's `f <| x` and its other spelling `f $ x` (Lean wants whitespace
-after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`). -/
+after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`);
+54: `~~~`, removed by `OpSpec.ops`. -/
 def opTable : List (List UInt8 × UInt64) :=
-  [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([226, 134, 146], 17),
+  [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
    ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),

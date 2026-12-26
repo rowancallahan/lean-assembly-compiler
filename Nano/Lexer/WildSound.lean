@@ -2,7 +2,7 @@
 with `t50_sound` (PipeSound.lean) and `t58_sound` (SwapSound.lean) the whole stage meets `DsSpec.ds`:
 `tF_sound` (stages 1-6: `DsSpec.dsF`; the last stage and `t10_sound`: HoleSound.lean).  Testing/notes/FE_FUEL.md. -/
 import Nano.Lexer.SwapSound
-import Nano.Lexer.PipeSound
+import Nano.Lexer.OpSound
 namespace DsSpec
 open C
 
@@ -254,7 +254,7 @@ theorem ds0_len {ts o : List UInt64} (h : ds0 ts = some o) : o.length < 2 ^ 24 :
 
 theorem t54_nil : t54 [] = [] := by simp [t54, t51, bsize]
 
-/-- **stages 1-6 meet `dsF`** (frame, pipeline, conditions, match, then the fuel-loop clause order and wildcards); the
+/-- **stages 1-7 meet `dsF`** (frame, prefix operators, pipeline, conditions, match, then the fuel-loop clause order and wildcards); the
 output is shorter than 2^24 words.  The last stage and `t10_sound`: HoleSound.lean. -/
 theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠ []) :
     dsF t = some (t54 (t58 (t50 t))) ∧ (t54 (t58 (t50 t))).length < 16777216 := by
@@ -264,7 +264,8 @@ theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠
   obtain ⟨b, -, hb⟩ := Option.bind_eq_some_iff.1 (by unfold dsM at hm; exact hm)
   obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 hb
   obtain ⟨c', -, hc'⟩ := Option.bind_eq_some_iff.1 hc
-  have l30 := ds0_len hc'
+  obtain ⟨c'', -, hc''⟩ := Option.bind_eq_some_iff.1 hc'
+  have l30 := ds0_len hc''
   have hs := t58_sound _ (by omega) h38
   have l38 := dsS_len hs
   have hw := t54_sound _ (by omega) h

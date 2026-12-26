@@ -113,8 +113,11 @@ def l14 (h : Buf) (c : UInt64) : Buf :=
 def l15 (h : Buf) (c : UInt64) : Buf :=
   bset (bset (bset (bset (bset (bset (bset (bset h 5 0) 6 0) 8 0) 1 0) 2 0) 3 0) 4 0) 0 c
 
--- an operator; k: the kind it leaves (2 for `=>`); c: the column after it
-def l16 (h : Buf) (k c : UInt64) : Buf := bset (bset (bset (bset (bset h 1 0) 2 k) 3 0) 4 0) 0 c
+-- an operator (R3: a prefix operator may be the token after `=>`); k: the kind it leaves (2 for `=>`); c: the column
+-- after it
+def l16 (h : Buf) (k c : UInt64) : Buf :=
+  let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1;
+  bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 k) 3 0) 4 0) 0 c
 
 -- an arm `|` (R2)
 def l17 (h : Buf) : Buf :=

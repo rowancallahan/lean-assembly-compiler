@@ -140,8 +140,9 @@ def hdrTok (s : St) (c : Nat) : St :=
 def scopeTok (s : St) (c : Nat) : St :=
   { s with dcol := 0, depth := 0, ps := [], bol := false, pk := 0, adj := false, hdr := false, col := c }
 
-/-- an operator (Lean's trailing parsers check no column); `k`: 2 for `=>` -/
-def opTok (s : St) (k c : Nat) : St := { s with bol := false, pk := k, adj := false, hdr := false, col := c }
+/-- an operator (Lean's trailing parsers check no column; a prefix operator may be the token after `=>`: R3); `k`: 2 for
+`=>` -/
+def opTok (s : St) (k c : Nat) : St := { s with ok := s.ok && rhs s, bol := false, pk := k, adj := false, hdr := false, col := c }
 
 /-- an arm `|` (R2): the top position is its match (then the first `|` sets the match's column, a later one is
 checked), or it opens one -/
