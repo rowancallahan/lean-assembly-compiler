@@ -908,7 +908,7 @@ theorem let_envI {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd
     {s w : Nat} {tv : List Kd} {r : List UInt64} {es : List Nat}
     (hE : EnvI σ Kk F Γ env ew) (hR : ResI σ Kk F Γ env ew es x r) (hes : es = (Kk.drop s).take w)
     (h1 : ∀ e ∈ es, e ≤ 1) (hxl : x.length = w) (hsK : s + w ≤ Kk.length) (htv : tv.length = w)
-    (hsl : s + w ≤ Γ.length) (hfr : ∀ k, s ≤ k → k < s + w → Γ[k]? = some none)
+    (hsl : s + w ≤ Γ.length)
     (he' : EnvOK (env.take s ++ x ++ env.drop (s + x.length)) (setK Γ s tv)) :
     EnvI σ Kk F (setK Γ s tv) (env.take s ++ x ++ env.drop (s + x.length)) (setW ew s w r) := by
   have hel := hE.len
@@ -1026,7 +1026,7 @@ theorem node_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       have hrv : R2 oc.K v1.1 := by
         obtain ⟨kv, tv'⟩ := chk_keep hK2 hW hv rfl _ _ _ hcv
         exact hr.keep (kv.trans (tr_keep _ _ _ _ tv' htr).1)
-      have hEb := let_envI (r := r) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl hfr he1
+      have hEb := let_envI (r := r) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl he1
       obtain ⟨σ2, y, evb, hA2, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
         ihb hC hK2 _ ks _ _ _ _ _ σ1 sp H1 vs H' hb hcb hEb hA1 h81 hb1 hrv hsb
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ y vs _ _ _ hR3 hE3 htr2
@@ -1343,7 +1343,7 @@ theorem resI_tag {σ Kk F Γ env ew} : ∀ {es : List Nat} {v : List W} {vs : Li
 theorem arg_buf {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env}
     {es : List Nat} {v : List W} {vs : List UInt64} (hR : ResI σ Kk F Γ env ew es v vs) (hE : EnvI σ Kk F Γ env ew)
     (hr : R2 Kk F) {i e : Nat} {l : List UInt64} {a : UInt64} {G : List Bool} {d : Nat} (he : es[i]? = some e)
-    (hv : v[i]? = some (.b l)) (hu : vs[i]? = some a) (hok : OwnSpec.ok1 G e d = true) (hd : d = 1 ∨ d = 2)
+    (hv : v[i]? = some (.b l)) (hu : vs[i]? = some a) (hok : OwnSpec.ok1 G e d = true)
     (hlive : OwnSpec.own e = true → OwnSpec.dead F (e / 4 - 1) = false) : σ a.toNat = some l := by
   rcases Nat.lt_or_ge e 4 with h4 | h4
   · exact (resI_idx i hR he hv hu).1 h4
@@ -1689,7 +1689,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       obtain ⟨G, hG⟩ := hok 0 e0 rfl
       simp only [OwnSpec.dest, OwnSpec.dsP, List.length_nil, Nat.add_zero] at hG
       have := finC_none1 _ _ _ _ (fun i hi => by simp at hi; subst hi; simp [OwnSpec.dest, OwnSpec.dsP]) hfc; subst this
-      have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl rfl hG (.inr rfl)
+      have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl rfl hG
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       simp (config := { decide := true }) only [primF1, ite_false, bsize_at (bufAt_of hA1 hσ), Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hrest
@@ -1718,7 +1718,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have := finC_none1 _ _ _ _ (fun j hi => by
         simp at hi; rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;> simp [OwnSpec.dest, OwnSpec.dsP]) hfc
       subst this
-      have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl rfl hG (.inr rfl)
+      have hσ := arg_buf hR1 hE1 hr1 (i := 0) rfl rfl rfl hG
         (fun ho => finB_own2 0 _ hfb 0 e0 rfl ho (by simp [OwnSpec.dest, OwnSpec.dsP]))
       simp (config := { decide := true }) only [primF2, ite_true, bget_at (bufAt_of hA1 hσ), Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hrest

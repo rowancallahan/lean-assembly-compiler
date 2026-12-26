@@ -216,14 +216,14 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       simp only [n135, ite_false] at wa
       by_cases p26 : pn = 2 ∨ pn = 6
       · simp only [p26, ite_true] at wa ⊢
-        exact fin1Cap (hP.wid wa) cP Y.hk
+        exact fin1Cap cP Y.hk
       simp only [p26, ite_false] at wa ⊢
       have n2 : pn ≠ 2 := by omega
       have n6 : pn ≠ 6 := by omega
       simp only [n2, n6, ite_false] at hU ⊢
       by_cases p8 : pn = 8
       · simp only [p8, ite_true] at wa hU ⊢
-        exact fin3Cap (hP.wid wa) cP Y.hk
+        exact fin3Cap cP Y.hk
       simp only [p8, ite_false] at wa hU ⊢
       unfold primF2F
       by_cases p7 : pn = 7

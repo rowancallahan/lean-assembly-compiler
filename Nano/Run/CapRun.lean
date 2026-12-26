@@ -183,9 +183,9 @@ theorem fin2Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb E
     exact ⟨s3, r1.trans st3, I3, z3⟩
 
 /-- a closing that never fails with `cap`: the cap comes from the operands -/
-theorem finCap_of {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb E0 w : Nat} {Inv : St → Prop} {G : St → Prop} {R W : Nat → Prop}
+theorem finCap_of {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R : Nat → Prop}
     {SP : SemWX} {Gk : Nat → (List UInt64 × Hp) → Except Fail (List UInt64 × Hp)}
-    (hP : EVHwS KL C pc lp p nl Inv hb E0 R W w (oW SP)) (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
+    (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
     (hG : ∀ sp r, Gk sp r ≠ .error fk) :
     CapW fk tg KL C pc p nl Inv G hb E0 R (fun env sp H => (SP env sp H).bind (Gk sp)) where
   stable := fun env env' sp H h => by
@@ -195,21 +195,21 @@ theorem finCap_of {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb
     · exact cP.cap s env H I0 z0 F0 O0 R0 L0 A0 h1
     · exact absurd h2 (hG _ r)
 
-theorem fin1Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R W : Nat → Prop} {SP : SemWX}
+theorem fin1Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R : Nat → Prop} {SP : SemWX}
     {F : UInt64 → Nat → Hp → Option (UInt64 × Hp)}
-    (hP : EVHwS KL C pc lp p nl Inv hb E0 R W 1 (oW SP)) (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
+    (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
     (hk : fk ≠ .stuck) :
     CapW fk tg KL C pc p nl Inv G hb E0 R (fin1F SP (fun a sp H => ofO .stuck (F a sp H))) :=
-  finCap_of hP cP (fun sp r => by
+  finCap_of cP (fun sp r => by
     obtain ⟨l, H'⟩ := r; rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩ <;> simp only [] <;>
       first | exact map_ne_cap _ (ofO_ne_cap hk _) | (intro e; injection e with e; exact hk e.symm))
 
-theorem fin3Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R W : Nat → Prop} {SP : SemWX}
+theorem fin3Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R : Nat → Prop} {SP : SemWX}
     {F : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)}
-    (hP : EVHwS KL C pc lp p nl Inv hb E0 R W 3 (oW SP)) (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
+    (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
     (hk : fk ≠ .stuck) :
     CapW fk tg KL C pc p nl Inv G hb E0 R (fin3F SP (fun a b c sp H => ofO .stuck (F a b c sp H))) :=
-  finCap_of hP cP (fun sp r => by
+  finCap_of cP (fun sp r => by
     obtain ⟨l, H'⟩ := r; rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, l⟩⟩⟩⟩ <;> simp only [] <;>
       first | exact map_ne_cap _ (ofO_ne_cap hk _) | (intro e; injection e with e; exact hk e.symm))
 
@@ -373,7 +373,7 @@ theorem letMid {KL : LayW} {C : List J} {q p nl hb E0 k0 w : Nat} {Inv : St → 
       simp only [setW, e, ite_false]; rw [← e81]; exact F1 k hk
   have slot_hi : ∀ j, j < w → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (k0 + j) ∧
       slotAddr p (s.x 8).toNat (k0 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
-    ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega) (by omega)⟩
+    ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega)⟩
   have I2 : Inv s2 := by
     apply hI s1 s2 I1 (by rw [e82]) (ex2 28 (by decide) (by decide)) (ex2 29 (by decide) (by decide)) eb2 (run_star r2).w
     intro a ha
@@ -614,7 +614,7 @@ theorem loopCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {h S len p nl hb
       simp only [CallProbe.run, CallProbe.step, d0, d1, ev, Option.bind_some, q]
       simp [CallProbe.wr, s4, CallProbe.upd_upd, upd_same]
     have a0lo : (s.x 31).toNat ≤ a0 := slotAddr_ge (T := (s.x 31).toNat) o1 o2 (by omega)
-    have a0hi : a0 < (s.x 8).toNat + 8 * p + 16 := slotAddr_lt (nl := nl) (by omega) (by omega)
+    have a0hi : a0 < (s.x 8).toNat + 8 * p + 16 := slotAddr_lt (nl := nl) (by omega)
     have I4 : Inv s4 := hI s s4 I0 (by simp [s4, upd]) (by simp [s4, upd]) (by simp [s4, upd]) rfl rfl (fun a ha => by
       simp only [s4, upd]; split
       · rename_i e; subst e; exfalso; apply ha; have := R0.1; have := R0.2.1; have := R0.2.2.1; omega

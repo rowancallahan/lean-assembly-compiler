@@ -158,7 +158,7 @@ theorem alu_code (op : Nat) (hop : OpTab.OpOk op) :
     (op = 9 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 5) ∨ (op = 10 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 7) := by
   op_cases hop <;> decide
 
-theorem I_inj {x x' rs rs' rd rd' f3 p : Nat} (hx : x < 4096) (hx' : x' < 4096) (h1 : rs < 32) (h1' : rs' < 32)
+theorem I_inj {x x' rs rs' rd rd' f3 p : Nat} (h1 : rs < 32) (h1' : rs' < 32)
     (h2 : rd < 32) (h2' : rd' < 32)
     (e : x * 2 ^ 20 + rs * 2 ^ 15 + f3 * 2 ^ 12 + rd * 2 ^ 7 + p = x' * 2 ^ 20 + rs' * 2 ^ 15 + f3 * 2 ^ 12 + rd' * 2 ^ 7 + p) :
     x = x' ∧ rs = rs' ∧ rd = rd' := by omega
@@ -235,21 +235,21 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     rename_i rd' rs' imm'
     rw [V_addi _ _ _ g, V_addi _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4⟩ := g; obtain ⟨h1', h2', h3', h4'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst b c; rw [show imm = imm' by omega]
   | ld rd rs imm =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs' imm'
     rw [V_ld _ _ _ g, V_ld _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4⟩ := g; obtain ⟨h1', h2', h3', h4'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst b c; rw [show imm = imm' by omega]
   | lbu rd rs imm =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs' imm'
     rw [V_lbu _ _ _ g, V_lbu _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4⟩ := g; obtain ⟨h1', h2', h3', h4'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst b c; rw [show imm = imm' by omega]
   | sd r2 r1 imm =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
@@ -270,21 +270,21 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     rename_i rd' rs' sh'
     rw [V_slli _ _ _ g, V_slli _ _ _ g'] at eN
     obtain ⟨h1, h2, h3⟩ := g; obtain ⟨h1', h2', h3'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst a b c; rfl
   | srli rd rs sh =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs' sh'
     rw [V_srli _ _ _ g, V_srli _ _ _ g'] at eN
     obtain ⟨h1, h2, h3⟩ := g; obtain ⟨h1', h2', h3'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst a b c; rfl
   | jalr rd rs =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs'
     rw [V_jalr _ _ g, V_jalr _ _ g'] at eN
     obtain ⟨h1, h2⟩ := g; obtain ⟨h1', h2'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (x := 0) (x' := 0) (by omega) (by omega) h2 h2' (by omega) (by omega) eN
+    obtain ⟨a, b, c⟩ := I_inj (x := 0) (x' := 0) h2 h2' (by omega) (by omega) eN
     subst b c; rfl
   | alu op rd a b =>
     cases j' <;> first | (simp [cj] at hc; done) | skip

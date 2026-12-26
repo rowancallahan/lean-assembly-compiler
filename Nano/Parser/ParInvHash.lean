@@ -235,7 +235,7 @@ theorem hashRep_nil {h : Buf} (z : ∀ i : UInt64, 184384 ≤ i.toNat → i.toNa
   ⟨fun b hb => by rw [z _ (by rw [bktCell b hb]; omega) (by rw [bktCell b hb]; omega)]; rfl, fun i hi => absurd hi (by simp)⟩
 
 /-- **registering a row**: its slot 7 takes the old head of its bucket, the bucket cell the new row -/
-theorem hashRep_snoc {h h' : Buf} {ns : List (List Nat)} (x : List Nat) (hl : ns.length < 512) (r : HashRep h ns)
+theorem hashRep_snoc {h h' : Buf} {ns : List (List Nat)} (x : List Nat) (r : HashRep h ns)
     (eb : ∀ b : UInt64, b.toNat < 1024 → b ≠ bktN x → bget h' (d9 + d10 + b) = bget h (d9 + d10 + b))
     (enew : bget h' (d9 + d10 + bktN x) = (ns.length + 1).toUInt64)
     (e7 : ∀ i, i < ns.length → bget h' (d7 + 8 * i.toUInt64 + 7) = bget h (d7 + 8 * i.toUInt64 + 7))

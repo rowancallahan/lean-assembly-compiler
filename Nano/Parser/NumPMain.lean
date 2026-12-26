@@ -313,7 +313,7 @@ theorem m_colseq1 {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s S a2 
 
 /-- CLOSE d gbp: the innermost open group becomes a group record -/
 theorem m_close {x d : Buf} {Q : MO → Prop} (hQ : QM Q) {b bs t ts g s c} {S0 : List UInt64} {ar : Bool} {SL : List Nat}
-    {dd : Nat} {gbp : UInt64} (hdd : dd < 2 ^ 32)
+    {dd : Nat} {gbp : UInt64}
     (hI : MI b bs t (ts ++ [(4, u dd, gbp)]) g s (S0 ++ w2 ar :: SL.map u))
     (hP : MI b bs t ts (g ++ encGr ⟨SL, dd, ar⟩) s S0 →
       GM x d Q b (u (encB bs).length) t (u ts.length) c (g ++ encGr ⟨SL, dd, ar⟩) s (u S0.length) gbp) :
