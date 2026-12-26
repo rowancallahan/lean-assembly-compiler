@@ -84,6 +84,21 @@ structure Rel (K : LayW) (C : List J) (I : Img) (s0 : T.M.State) (p : Nat × Cal
 abbrev Rel.obs {T : GTarget} {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {p : Nat × CallProbe.St}
     {s : T.M.State} (h : T.Rel K C I s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 := h.toObsRel
 
+/-- the obligation for ONE J instruction `j` on a general target that relates EVERY J pc (one block per J instruction:
+x86-64): `StepAtR` (Target.lean) with the image and the entry state as the frame -/
+def StepAt (j : J) : Prop :=
+  StepAtR (Runs T.M) (fun (i : Img × T.M.State) K C => T.lay K C i.1) (fun i K C => T.Rel K C i.1 i.2) j
+
+/-- **one obligation per J instruction kind** (`StepLawsR` for `T.Rel`) -/
+abbrev StepLaws : Prop :=
+  StepLawsR (Runs T.M) (fun (i : Img × T.M.State) K C => T.lay K C i.1) (fun i K C => T.Rel K C i.1 i.2)
+
+/-- one safe J step is a machine run (the generic dispatch `StepLawsR.step_ok`) -/
+theorem StepLaws.step_ok {T : GTarget} (h : T.StepLaws) {K : LayW} {C : List J} {I : Img} {s0 s : T.M.State}
+    {a b : Nat × CallProbe.St} (hl : T.lay K C I) (hR : T.Rel K C I s0 a s) (hS : SafeX K C a)
+    (hs : CallProbe.step C a = some b) : ∃ s', Runs T.M s s' ∧ T.Rel K C I s0 b s' :=
+  StepLawsR.step_ok h (i := (I, s0)) hl hR hS hs
+
 /-- **the laws a general target proves** -/
 structure Laws : Prop where
   reg_map : T.reg 1 = T.M.mapping.returnAddress ∧ T.reg 2 = T.M.mapping.workTop ∧

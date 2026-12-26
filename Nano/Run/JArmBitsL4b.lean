@@ -11,45 +11,45 @@ open Proven.Top SimW CallProbe ArmEnc C
 
 private theorem e52_eq (c d x j : Nat) (hc : c < 2 ^ 32) (hc0 : c % 2 ^ 23 = 0) (hd : d < 32) (hx : x < 65536)
     (hj : j < 4) : e52 c.toUInt64 d.toUInt64 x.toUInt64 j.toUInt64 = (c + j * 2 ^ 21 + x * 2 ^ 5 + d).toUInt64 := by
-  apply ArmRA.u64
+  apply JBits.u64
   unfold e52
   simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq,
     Nat.reducePow]
   rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega),
     Nat.mod_eq_of_lt (show j * 2097152 < 18446744073709551616 by omega),
     Nat.mod_eq_of_lt (show x * 32 < 18446744073709551616 by omega),
-    ArmRA.orA (a := c) (b := j * 2097152) 23 (by omega) (by omega),
-    ArmRA.orA (b := x * 32) 21 (by omega) (by omega), ArmRA.orA 5 (by omega) (by omega)]
+    JBits.orA (a := c) (b := j * 2097152) 23 (by omega) (by omega),
+    JBits.orA (b := x * 32) 21 (by omega) (by omega), JBits.orA 5 (by omega) (by omega)]
 
 private theorem e50_eq (c d n v : Nat) (hc : c < 2 ^ 32) (hc0 : c % 2 ^ 22 = 0) (hd : d < 32) (hn : n < 32)
     (hv : v < 4096) : e50 c.toUInt64 d.toUInt64 n.toUInt64 v.toUInt64 = (c + v * 2 ^ 10 + n * 2 ^ 5 + d).toUInt64 := by
-  apply ArmRA.u64
+  apply JBits.u64
   unfold e50
   simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq,
     Nat.reducePow]
   rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega),
     Nat.mod_eq_of_lt (show v * 1024 < 18446744073709551616 by omega),
     Nat.mod_eq_of_lt (show n * 32 < 18446744073709551616 by omega),
-    ArmRA.orA (a := c) (b := v * 1024) 22 (by omega) (by omega),
-    ArmRA.orA (b := n * 32) 10 (by omega) (by omega), ArmRA.orA 5 (by omega) (by omega)]
+    JBits.orA (a := c) (b := v * 1024) 22 (by omega) (by omega),
+    JBits.orA (b := n * 32) 10 (by omega) (by omega), JBits.orA 5 (by omega) (by omega)]
 
 private theorem e62_eq (c t n : Nat) (f : UInt64) (hc : c < 2 ^ 32) (hc0 : c % 2 ^ 21 = 0) (ht : t < 32) (hn : n < 32) :
     e62 c.toUInt64 t.toUInt64 n.toUInt64 f = (c + f.toNat % 512 * 2 ^ 12 + n * 2 ^ 5 + t).toUInt64 := by
-  apply ArmRA.u64
+  apply JBits.u64
   unfold e62 e_8
   simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt64.toNat_and, UInt64.reduceToNat, Nat.reduceMod,
     Nat.shiftLeft_eq, Nat.reducePow, Bridge.mask _ 9]
   rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega),
     Nat.mod_eq_of_lt (show f.toNat % 512 * 4096 < 18446744073709551616 by omega),
     Nat.mod_eq_of_lt (show n * 32 < 18446744073709551616 by omega),
-    ArmRA.orA (a := c) (b := f.toNat % 512 * 4096) 21 (by omega) (by omega),
-    ArmRA.orA (b := n * 32) 12 (by omega) (by omega), ArmRA.orA 5 (by omega) (by omega)]
+    JBits.orA (a := c) (b := f.toNat % 512 * 4096) 21 (by omega) (by omega),
+    JBits.orA (b := n * 32) 12 (by omega) (by omega), JBits.orA 5 (by omega) (by omega)]
 
 /-! ## L4: `li` -/
 
 private theorem beqU (a : UInt64) (n : Nat) (hn : n < 2 ^ 64) : (a == n.toUInt64) = decide (a.toNat = n) := by
   by_cases h : a.toNat = n
-  · simp only [h, decide_true]; apply beq_iff_eq.2; apply ArmRA.u64; rw [U64.toU_toNat _ hn, h]
+  · simp only [h, decide_true]; apply beq_iff_eq.2; apply JBits.u64; rw [U64.toU_toNat _ hn, h]
   · simp only [h, decide_false]; apply beq_false_of_ne; intro h'; rw [h', U64.toU_toNat _ hn] at h; exact h rfl
 
 private theorem chk_lt (V j : Nat) : chk V j < 65536 := Nat.mod_lt _ (by decide)
@@ -58,7 +58,7 @@ private theorem and7N (v : UInt64) : (v &&& e_7).toNat = v.toNat % 65536 := by
   unfold e_7; simp only [UInt64.toNat_and, UInt64.reduceToNat, Bridge.mask _ 16]
 
 private theorem succU (j : Nat) (hj : j < 4) : j.toUInt64 + 1 = (j + 1).toUInt64 := by
-  apply ArmRA.u64; rw [UInt64.toNat_add, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp; omega
+  apply JBits.u64; rw [UInt64.toNat_add, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp; omega
 
 private theorem shr16 {V j : Nat} {v : UInt64} (hv : v.toNat = V / 2 ^ (16 * j)) :
     (v >>> 16).toNat = V / 2 ^ (16 * (j + 1)) := by
@@ -67,7 +67,7 @@ private theorem shr16 {V j : Nat} {v : UInt64} (hv : v.toNat = V / 2 ^ (16 * j))
 
 private theorem chkN {V j : Nat} {v : UInt64} (hv : v.toNat = V / 2 ^ (16 * j)) :
     (v &&& e_7) = (chk V j).toUInt64 := by
-  apply ArmRA.u64; rw [and7N, hv, U64.toU_toNat _ (by have := chk_lt V j; omega)]; rfl
+  apply JBits.u64; rw [and7N, hv, U64.toU_toNat _ (by have := chk_lt V j; omega)]; rfl
 
 private theorem e55_chain (d V eN : Nat) (hd : d < 32) (he : eN < 65536) :
     ∀ (k j : Nat) (o : Buf) (v : UInt64), j + k ≤ 4 → v.toNat = V / 2 ^ (16 * j) →
@@ -107,7 +107,7 @@ private theorem e55_walk (d V eN : Nat) (hd : d < 32) (he : eN = 0 ∨ eN = 6553
       · subst he
         simp only [show ((65535 : Nat).toUInt64 == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte]
         have e : (65535 : UInt64) - (chk V j).toUInt64 = (65535 - chk V j).toUInt64 := by
-          apply ArmRA.u64; rw [UInt64.toNat_sub, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp; omega
+          apply JBits.u64; rw [UInt64.toNat_sub, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; simp; omega
         rw [ic, e, show (2457862144 : UInt64) = (2457862144 : Nat).toUInt64 from rfl,
           e52_eq _ d (65535 - chk V j) j (by omega) (by omega) hd (by omega) (by omega)]
         simp [bpush, ArmEnc.movn]
@@ -139,7 +139,7 @@ theorem jab_l4_li : ∀ (o : Buf) (d : Nat) (v : UInt64), d < 32 →
     e56 o d.toUInt64 v = o ++ (liL d v.toNat).map Nat.toUInt64 := by
   intro o d v hd
   have hv := v.toNat_lt
-  have vv : v = v.toNat.toUInt64 := ArmRA.u64 (by rw [U64.toU_toNat _ (by omega)])
+  have vv : v = v.toNat.toUInt64 := JBits.u64 (by rw [U64.toU_toNat _ (by omega)])
   have e14 : e_14.toNat = 2 ^ 64 - 1 := by decide
   have hs : (e_14 - v).toNat = 2 ^ 64 - 1 - v.toNat := by rw [UInt64.toNat_sub, e14]; omega
   unfold e56 liL
@@ -158,7 +158,7 @@ theorem jab_l4_li : ∀ (o : Buf) (d : Nat) (v : UInt64), d < 32 →
   · simp only [h1, ↓reduceIte]
     by_cases h2 : 2 ^ 64 - 1 - v.toNat < 65536
     · simp only [h2, ↓reduceIte]
-      have e : e_14 - v = (2 ^ 64 - 1 - v.toNat).toUInt64 := ArmRA.u64 (by rw [hs, U64.toU_toNat _ (by omega)])
+      have e : e_14 - v = (2 ^ 64 - 1 - v.toNat).toUInt64 := JBits.u64 (by rw [hs, U64.toU_toNat _ (by omega)])
       rw [e, show (2457862144 : UInt64) = (2457862144 : Nat).toUInt64 from rfl,
         show (0 : UInt64) = (0 : Nat).toUInt64 from rfl,
         e52_eq 2457862144 d _ 0 (by omega) (by omega) hd h2 (by omega)]
@@ -189,11 +189,11 @@ theorem jab_l4_mem : ∀ (o : Buf) (st : Bool) (t n : Nat) (off : Int), t < 32 �
   · have ha := hal h0
     have c1 : (iu off).toNat < (32768 : UInt64).toNat := by rw [hf]; simp; omega
     have c2 : ((iu off &&& e_3) == 0) = true := by
-      apply beq_iff_eq.2; apply ArmRA.u64
-      unfold e_3; simp only [UInt64.toNat_and, UInt64.reduceToNat, ArmRA.and7, hf]; omega
+      apply beq_iff_eq.2; apply JBits.u64
+      unfold e_3; simp only [UInt64.toNat_and, UInt64.reduceToNat, JBits.and7, hf]; omega
     have c3 : off % 8 = 0 ∧ 0 ≤ off ∧ off < 32768 := ⟨ha, h0, h2⟩
     have e : iu off >>> 3 = (off.toNat / 8).toUInt64 := by
-      apply ArmRA.u64
+      apply JBits.u64
       simp only [UInt64.toNat_shiftRight, UInt64.reduceToNat, Nat.reduceMod, Nat.shiftRight_eq_div_pow, hf]
       rw [U64.toU_toNat _ (by omega)]; omega
     simp only [c1, c2, c3, ↓reduceIte, and_self, e]
@@ -221,7 +221,7 @@ theorem jab_l4_mem : ∀ (o : Buf) (st : Bool) (t n : Nat) (off : Int), t < 32 �
         simp [bpush, ArmEnc.stur]
     · simp only [h3, ↓reduceIte]
       have e : 0 - iu off = ((-off).toNat).toUInt64 := by
-        apply ArmRA.u64; rw [UInt64.toNat_sub, hf, U64.toU_toNat _ (by omega)]; simp; omega
+        apply JBits.u64; rw [UInt64.toNat_sub, hf, U64.toU_toNat _ (by omega)]; simp; omega
       rw [e, k5, k6, e50_eq _ 16 n _ (by omega) (by omega) (by omega) hn (by omega)]
       cases st
       · simp only [Bool.not_false, ↓reduceIte, Bool.false_eq_true]

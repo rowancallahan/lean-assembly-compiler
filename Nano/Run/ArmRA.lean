@@ -3,20 +3,12 @@
 Method: every word is read through `toNat`; fields are `/ 2^k % 2^m` of a sum, closed by omega. -/
 import Nano.SelfHost.CertArm.Src
 import Nano.Run.ArmEnc
-import Nano.Run.SimXB
+import Nano.Run.JBits
 set_option linter.unusedSimpArgs false
 namespace ArmRA
-open CallProbe ArmEnc
+open CallProbe ArmEnc JBits
 
 /-! ## toolkit -/
-
-theorem orA {a b : Nat} (k : Nat) (ha : a % 2 ^ k = 0) (hb : b < 2 ^ k) : a ||| b = a + b := by
-  have e : a = 2 ^ k * (a / 2 ^ k) := by have := Nat.div_add_mod a (2 ^ k); omega
-  rw [e, Nat.two_pow_add_eq_or_of_lt hb]
-
-theorem u64 {a b : UInt64} (h : a.toNat = b.toNat) : a = b := UInt64.toNat_inj.1 h
-
-def le4 (v : UInt64) : List UInt8 := [v.toUInt8, (v >>> 8).toUInt8, (v >>> 16).toUInt8, (v >>> 24).toUInt8]
 
 theorem q_eq (x o : List UInt8) (v : UInt64) : RA.q x o v = o ++ le4 v := by simp [RA.q, put, le4]
 
@@ -36,59 +28,36 @@ theorem e3_eq (x o) (a b c : Nat) : RA.e3 x o a.toUInt64 b.toUInt64 c.toUInt64 =
 theorem e4_eq (x o) (a b c d : Nat) : RA.e4 x o a.toUInt64 b.toUInt64 c.toUInt64 d.toUInt64 = emit o [a, b, c, d] := by
   simp [RA.e4, q_eq, emit, pad4]
 
-theorem and3 (n : Nat) : n &&& 3 = n % 4 := Bridge.mask n 2
-theorem and7 (n : Nat) : n &&& 7 = n % 8 := Bridge.mask n 3
-theorem and31 (n : Nat) : n &&& 31 = n % 32 := Bridge.mask n 5
-theorem and127 (n : Nat) : n &&& 127 = n % 128 := Bridge.mask n 7
-theorem and524287 (n : Nat) : n &&& 524287 = n % 524288 := Bridge.mask n 19
-theorem and67108863 (n : Nat) : n &&& 67108863 = n % 67108864 := Bridge.mask n 26
+/-! ## the field extractors of RA on a word `v`: RA's `o0` … `o8`, `u4` … `u6` have the bodies of the shared accessor
+layer `C.e1` … `C.e12` (Nano/Codegen/JArm.lean), so these are `JBits.x1` … `x12` (Nano/Run/JBits.lean) -/
 
-/-- `toNat` normal form of a word built with `|||`, `<<<`, `>>>`, `&&&` and constants -/
-macro "wnorm" : tactic => `(tactic| simp only [UInt64.toNat_or, UInt64.toNat_mul, UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight,
-  UInt64.toNat_and, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.reducePow, UInt64.reduceToNat, Nat.reduceMod,
-  Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Bridge.and4095, Bridge.mask, Bridge.land1, Bridge.land15,
-  Bridge.land63, U64.land255, Bridge.land1023, and3, and7, and31, and127, and524287, and67108863])
-
-/-- an OR of disjoint bit ranges is a sum (simp lemmas, side goals by omega) -/
-macro "orsum" : tactic => `(tactic| simp (disch := omega) only [orA 2, orA 3, orA 4, orA 5, orA 6, orA 7, orA 8, orA 9, orA 10, orA 11, orA 12, orA 13, orA 14, orA 15, orA 16, orA 17, orA 18, orA 19, orA 20, orA 21, orA 22, orA 23, orA 24, orA 25, orA 26, orA 27, orA 28, orA 29, orA 30, orA 31, orA 32])
-
-/-! ## the field extractors of RA on a word `v` -/
-
-theorem o0_eq {v : UInt64} {r : Nat} (h : v.toNat % 128 = r) : RA.o0 v = r.toUInt64 :=
-  u64 (by unfold RA.o0; wnorm; omega)
-theorem o1_eq {v : UInt64} {r : Nat} (h : v.toNat / 128 % 32 = r) : RA.o1 v = r.toUInt64 :=
-  u64 (by unfold RA.o1; wnorm; omega)
-theorem o2_eq {v : UInt64} {r : Nat} (h : v.toNat / 4096 % 8 = r) : RA.o2 v = r.toUInt64 :=
-  u64 (by unfold RA.o2; wnorm; omega)
-theorem o3_eq {v : UInt64} {r : Nat} (h : v.toNat / 32768 % 32 = r) : RA.o3 v = r.toUInt64 :=
-  u64 (by unfold RA.o3; wnorm; omega)
-theorem o4_eq {v : UInt64} {r : Nat} (h : v.toNat / 1048576 % 32 = r) : RA.o4 v = r.toUInt64 :=
-  u64 (by unfold RA.o4; wnorm; omega)
-theorem shr_eq {v : UInt64} {k r : Nat} (hk : k < 64) (h : v.toNat / 2 ^ k = r) : v >>> k.toUInt64 = r.toUInt64 :=
-  u64 (by
-    subst h; have := v.toNat_lt; wnorm; rw [Nat.mod_eq_of_lt (by omega : k < 2 ^ 64), Nat.mod_eq_of_lt hk]
-    exact (Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) this)).symm)
-
+theorem o0_eq {v : UInt64} {r : Nat} (h : v.toNat % 128 = r) : RA.o0 v = r.toUInt64 := x1 h
+theorem o1_eq {v : UInt64} {r : Nat} (h : v.toNat / 128 % 32 = r) : RA.o1 v = r.toUInt64 := x2 h
+theorem o2_eq {v : UInt64} {r : Nat} (h : v.toNat / 4096 % 8 = r) : RA.o2 v = r.toUInt64 := x3 h
+theorem o3_eq {v : UInt64} {r : Nat} (h : v.toNat / 32768 % 32 = r) : RA.o3 v = r.toUInt64 := x4 h
+theorem o4_eq {v : UInt64} {r : Nat} (h : v.toNat / 1048576 % 32 = r) : RA.o4 v = r.toUInt64 := x5 h
 theorem u4_eq {y : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (h : y.toNat = (z % 4096).toNat) :
-    RA.u4 y = CallProbe.iu z := by
-  apply u64; rw [CallProbe.iu_toNat]; unfold RA.u4
-  split
-  · rename_i hl; rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl; omega
-  · rename_i hl; rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl
-    rw [UInt64.toNat_sub]; simp; omega
-
+    RA.u4 y = CallProbe.iu z := x10 h1 h2 h
 theorem o5_eq {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048)
-    (h : v.toNat / 2 ^ 20 = (z % 4096).toNat) : RA.o5 v = CallProbe.iu z := by
-  unfold RA.o5; exact u4_eq h1 h2 (by wnorm; omega)
+    (h : v.toNat / 2 ^ 20 = (z % 4096).toNat) : RA.o5 v = CallProbe.iu z := x6 h1 h2 h
+theorem u5_eq {y : UInt64} {z : Int} (h1 : -4096 ≤ z) (h2 : z < 4096) (h : y.toNat = (z % 8192).toNat) :
+    RA.u5 y = iu z := x11 h1 h2 h
+theorem u6_eq {y : UInt64} {z : Int} (h1 : -1048576 ≤ z) (h2 : z < 1048576) (h : y.toNat = (z % 2097152).toNat) :
+    RA.u6 y = iu z := x12 h1 h2 h
+theorem o6_eq {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (hv : v.toNat < 2 ^ 32)
+    (h : v.toNat / 2 ^ 25 * 32 + v.toNat / 128 % 32 = (z % 4096).toNat) : RA.o6 v = iu z := x7 h1 h2 hv h
+theorem o7_eq {v : UInt64} {z : Int} (h1 : -4096 ≤ z) (h2 : z < 4096) (hv : v.toNat < 2 ^ 32)
+    (h : v.toNat / 2 ^ 31 % 2 * 4096 + v.toNat / 128 % 2 * 2048 + v.toNat / 2 ^ 25 % 64 * 32 + v.toNat / 256 % 16 * 2
+      = (z % 8192).toNat) : RA.o7 v = iu z := x8 h1 h2 hv h
+theorem o8_eq {v : UInt64} {z : Int} (h1 : -1048576 ≤ z) (h2 : z < 1048576)
+    (h : v.toNat / 2 ^ 31 % 2 * 2 ^ 20 + v.toNat / 4096 % 256 * 4096 + v.toNat / 2 ^ 20 % 2 * 2048 +
+      v.toNat / 2 ^ 21 % 1024 * 2 = (z % 2097152).toNat) : RA.o8 v = iu z := x9 h1 h2 h
+theorem br_o7 {v : UInt64} {o : Int} (h1 : -1000 ≤ o) (h2 : o ≤ 1000) {a b f3 : Nat} (hf : f3 < 8) (ha : a < 32) (hb : b < 32)
+    (hV : v.toNat = ((4 * o) % 8192).toNat / 4096 % 2 * 2 ^ 31 + ((4 * o) % 8192).toNat / 32 % 64 * 2 ^ 25 + b * 2 ^ 20 +
+      a * 2 ^ 15 + f3 * 2 ^ 12 + ((4 * o) % 8192).toNat / 2 % 16 * 2 ^ 8 + ((4 * o) % 8192).toNat / 2048 % 2 * 2 ^ 7 + 99) :
+    RA.o7 v = iu (4 * o) := x8_br h1 h2 hf ha hb hV
 
 /-! ## Gen's words and RA's builders as sums -/
-
-theorem g2_sum (p f3 d a v : UInt64) (hp : p.toNat < 128) (hf : f3.toNat < 8) (hd : d.toNat < 32) (ha : a.toNat < 32) :
-    (C.g2 p f3 d a v).toNat = v.toNat % 4096 * 2 ^ 20 + a.toNat * 2 ^ 15 + f3.toNat * 2 ^ 12 + d.toNat * 2 ^ 7 + p.toNat := by
-  unfold C.g2; wnorm
-  simp only [show C.g_4095.toNat = 4095 from rfl, Bridge.and4095]
-  simp (disch := omega) only [Nat.mod_eq_of_lt]
-  orsum
 
 theorem mapped_cases {r : Nat} (hm : mapped r = true) : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 5 ∨ r = 6 ∨ r = 7 ∨ r = 8 ∨
     r = 10 ∨ r = 11 ∨ r = 12 ∨ r = 13 ∨ r = 14 ∨ r = 15 ∨ r = 28 ∨ r = 29 ∨ r = 30 ∨ r = 31 := by
@@ -97,20 +66,7 @@ theorem mapped_cases {r : Nat} (hm : mapped r = true) : r = 0 ∨ r = 1 ∨ r = 
 theorem u0_eq {r : Nat} (hm : mapped r = true) : RA.u0 r.toUInt64 = (armReg r).toUInt64 := by
   rcases mapped_cases hm with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> decide
 
-theorem addi_V (rd rs : Nat) (imm : Int) (hd : rd < 32) (hs : rs < 32) (h1 : -2048 ≤ imm) (h2 : imm < 2048) :
-    (encG (.addi rd rs imm)).toNat = (imm % 4096).toNat * 2 ^ 20 + rs * 2 ^ 15 + rd * 2 ^ 7 + 19 := by
-  simp only [encG, C.g10]
-  rw [g2_sum _ _ _ _ _ (by decide) (by decide) (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega),
-    CallProbe.iu_toNat, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
-  rw [show C.g_19.toNat = 19 from rfl, show UInt64.toNat 0 = 0 from rfl]; omega
-
 theorem armReg_lt (r : Nat) : armReg r < 32 := by unfold armReg; split <;> omega
-
-theorem beq_u {r : Nat} (c : Nat) (h : r < 2 ^ 64) (hc : c < 2 ^ 64) : (r.toUInt64 == c.toUInt64) = decide (r = c) := by
-  by_cases e : r = c
-  · subst e; simp
-  · simp only [e, decide_false]; apply beq_false_of_ne; intro h'
-    have := congrArg UInt64.toNat h'; rw [U64.toU_toNat _ h, U64.toU_toNat _ hc] at this; exact e this
 
 theorem u7_iu {z : Int} (h1 : -2 ^ 62 ≤ z) (h2 : z < 2 ^ 62) : RA.u7 (iu z) = if z < 0 then 1 else 0 := by
   unfold RA.u7
@@ -187,68 +143,7 @@ theorem b5_eq (t : UInt64) (z : Int) (ht : t.toNat < 32) : RA.b5 t (iu z) = (cbz
   rw [U64.toU_toNat _ (by omega)]; wnorm; rw [iu_mod19]
   simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
 
-theorem m64 {a : Nat} (h : a < 2 ^ 64) : a % 18446744073709551616 = a := Nat.mod_eq_of_lt h
-
-theorem u5_eq {y : UInt64} {z : Int} (h1 : -4096 ≤ z) (h2 : z < 4096) (h : y.toNat = (z % 8192).toNat) :
-    RA.u5 y = iu z := by
-  apply u64; rw [CallProbe.iu_toNat]; unfold RA.u5
-  split
-  · rename_i hl; rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl; omega
-  · rename_i hl; rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl; rw [UInt64.toNat_sub]; simp; omega
-theorem u6_eq {y : UInt64} {z : Int} (h1 : -1048576 ≤ z) (h2 : z < 1048576) (h : y.toNat = (z % 2097152).toNat) :
-    RA.u6 y = iu z := by
-  apply u64; rw [CallProbe.iu_toNat]; unfold RA.u6
-  split
-  · rename_i hl; rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl; omega
-  · rename_i hl; rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl; rw [UInt64.toNat_sub]; simp; omega
-
-theorem o6_eq {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (hv : v.toNat < 2 ^ 32)
-    (h : v.toNat / 2 ^ 25 * 32 + v.toNat / 128 % 32 = (z % 4096).toNat) : RA.o6 v = iu z := by
-  unfold RA.o6; refine u4_eq h1 h2 ?_; wnorm
-  simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum; omega
-theorem o7_eq {v : UInt64} {z : Int} (h1 : -4096 ≤ z) (h2 : z < 4096) (hv : v.toNat < 2 ^ 32)
-    (h : v.toNat / 2 ^ 31 % 2 * 4096 + v.toNat / 128 % 2 * 2048 + v.toNat / 2 ^ 25 % 64 * 32 + v.toNat / 256 % 16 * 2
-      = (z % 8192).toNat) : RA.o7 v = iu z := by
-  unfold RA.o7; refine u5_eq h1 h2 ?_; wnorm
-  simp (disch := omega) only [m64]; orsum; rw [← h]
-theorem o8_eq {v : UInt64} {z : Int} (h1 : -1048576 ≤ z) (h2 : z < 1048576)
-    (h : v.toNat / 2 ^ 31 % 2 * 2 ^ 20 + v.toNat / 4096 % 256 * 4096 + v.toNat / 2 ^ 20 % 2 * 2048 +
-      v.toNat / 2 ^ 21 % 1024 * 2 = (z % 2097152).toNat) : RA.o8 v = iu z := by
-  unfold RA.o8; refine u6_eq h1 h2 ?_; wnorm
-  simp (disch := omega) only [m64]; orsum; rw [← h]
-
-theorem g1_sum (f7 f3 d a b : UInt64) (h7 : f7.toNat < 128) (hf : f3.toNat < 8) (hd : d.toNat < 32) (ha : a.toNat < 32)
-    (hb : b.toNat < 32) : (C.g1 f7 f3 d a b).toNat =
-      f7.toNat * 2 ^ 25 + b.toNat * 2 ^ 20 + a.toNat * 2 ^ 15 + f3.toNat * 2 ^ 12 + d.toNat * 2 ^ 7 + 51 := by
-  unfold C.g1; wnorm; simp only [show C.g_51.toNat = 51 from rfl]
-  simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
-theorem g3_sum (f3 b a v : UInt64) (hf : f3.toNat < 8) (hb : b.toNat < 32) (ha : a.toNat < 32) :
-    (C.g3 f3 b a v).toNat = v.toNat / 32 % 128 * 2 ^ 25 + b.toNat * 2 ^ 20 + a.toNat * 2 ^ 15 + f3.toNat * 2 ^ 12 +
-      v.toNat % 32 * 2 ^ 7 + 35 := by
-  unfold C.g3; wnorm
-  simp only [show C.g_127.toNat = 127 from rfl, show C.g_31.toNat = 31 from rfl, show C.g_35.toNat = 35 from rfl,
-    and127, and31]
-  simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
-theorem g4_sum (f3 a b v : UInt64) (hf : f3.toNat < 8) (ha : a.toNat < 32) (hb : b.toNat < 32) :
-    (C.g4 f3 a b v).toNat = v.toNat / 4096 % 2 * 2 ^ 31 + v.toNat / 32 % 64 * 2 ^ 25 + b.toNat * 2 ^ 20 +
-      a.toNat * 2 ^ 15 + f3.toNat * 2 ^ 12 + v.toNat / 2 % 16 * 2 ^ 8 + v.toNat / 2048 % 2 * 2 ^ 7 + 99 := by
-  unfold C.g4; wnorm
-  simp only [show C.g_1.toNat = 1 from rfl, show C.g_63.toNat = 63 from rfl, show C.g_15.toNat = 15 from rfl,
-    show C.g_99.toNat = 99 from rfl, Bridge.land1, Bridge.land15, Bridge.land63]
-  simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
-theorem g5_sum (d v : UInt64) (hd : d.toNat < 32) :
-    (C.g5 d v).toNat = v.toNat / 2 ^ 20 % 2 * 2 ^ 31 + v.toNat / 2 % 1024 * 2 ^ 21 + v.toNat / 2048 % 2 * 2 ^ 20 +
-      v.toNat / 4096 % 256 * 2 ^ 12 + d.toNat * 2 ^ 7 + 111 := by
-  unfold C.g5; wnorm
-  simp only [show C.g_1.toNat = 1 from rfl, show C.g_1023.toNat = 1023 from rfl, show C.g_255.toNat = 255 from rfl,
-    show C.g_111.toNat = 111 from rfl, Bridge.land1, Bridge.land1023, U64.land255]
-  simp (disch := omega) only [Nat.mod_eq_of_lt]; orsum
-
 /-! ## RA's sub-emitters -/
-
-theorem beq0 {r : Nat} (h : r < 2 ^ 64) : (r.toUInt64 == 0) = decide (r = 0) := beq_u 0 h (by omega)
-theorem iu_nn {z : Int} (h0 : 0 ≤ z) (h : z < 2 ^ 63) : iu z = z.toNat.toUInt64 :=
-  u64 (by rw [CallProbe.iu_toNat, U64.toU_toNat _ (by omega)]; omega)
 
 theorem t0_addi (x o : List UInt8) (rd rs : Nat) (imm : Int) (hd : rd < 32) (hs : rs < 32) (h1 : -2048 ≤ imm)
     (h2 : imm < 2048) (md : mapped rd = true) (ms : mapped rs = true) :
@@ -388,19 +283,6 @@ theorem d3_eq (x o : List UInt8) (c : Nat) (hc : c = 0 ∨ c = 1) {t s : Nat} {z
       y2_eq x o (by omega), hW]; simp only [U64.toU_toNat _ (show opR t < 2 ^ 64 by omega), U64.toU_toNat _ (show armReg s < 2 ^ 64 by omega), U64.toU_toNat _ (show z.toNat < 2 ^ 64 by omega), show (Nat.toUInt64 16).toNat = 16 from rfl, show (Nat.toUInt64 0).toNat = 0 from rfl]
 
 /-! ## t0 per J kind: memory, ALU, shifts -/
-
-theorem I_V (p f3 rd rs : Nat) (imm : Int) (hp : p < 128) (hf : f3 < 8) (hd : rd < 32) (hs : rs < 32) :
-    (C.g2 p.toUInt64 f3.toUInt64 rd.toUInt64 rs.toUInt64 (iu imm)).toNat =
-      (imm % 4096).toNat * 2 ^ 20 + rs * 2 ^ 15 + f3 * 2 ^ 12 + rd * 2 ^ 7 + p := by
-  rw [g2_sum _ _ _ _ _ (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega)
-    (by rw [U64.toU_toNat _ (by omega)]; omega), CallProbe.iu_toNat, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
-  omega
-theorem S_V (f3 r2 r1 : Nat) (imm : Int) (hf : f3 < 8) (h2 : r2 < 32) (h1 : r1 < 32) :
-    (C.g3 f3.toUInt64 r2.toUInt64 r1.toUInt64 (iu imm)).toNat =
-      (imm % 4096).toNat / 32 * 2 ^ 25 + r2 * 2 ^ 20 + r1 * 2 ^ 15 + f3 * 2 ^ 12 + (imm % 4096).toNat % 32 * 2 ^ 7 + 35 := by
-  rw [g3_sum _ _ _ _ (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega),
-    CallProbe.iu_toNat, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
-  omega
 
 theorem t0_ld (x o : List UInt8) (rd rs : Nat) (f : Int) (hd : rd < 32) (hs : rs < 32) (h1 : -2048 ≤ f)
     (h2 : f < 2048) (md : mapped rd = true) (ms : mapped rs = true) :
@@ -625,14 +507,6 @@ theorem d7_eq (x o : List UInt8) (v : UInt64) (c : Nat) (hc : c = 0 ∨ c = 1) (
       e2_eq, hk]
     simp [zpre, opR, hrs]
 
-theorem sh_V (f3 rd rs sh : Nat) (hf : f3 < 8) (hd : rd < 32) (hs : rs < 32) (hh : sh < 64) :
-    (C.g2 C.g_19 f3.toUInt64 rd.toUInt64 rs.toUInt64 sh.toUInt64).toNat =
-      sh * 2 ^ 20 + rs * 2 ^ 15 + f3 * 2 ^ 12 + rd * 2 ^ 7 + 19 := by
-  rw [g2_sum _ _ _ _ _ (by decide) (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega)
-    (by rw [U64.toU_toNat _ (by omega)]; omega), U64.toU_toNat _ (show sh < 2 ^ 64 by omega), U64.toU_toNat _ (show rs < 2 ^ 64 by omega),
-    U64.toU_toNat _ (show f3 < 2 ^ 64 by omega), U64.toU_toNat _ (show rd < 2 ^ 64 by omega)]
-  rw [show C.g_19.toNat = 19 from rfl]; omega
-
 theorem t0_slli (x o : List UInt8) (rd rs sh : Nat) (hd : rd < 32) (hs : rs < 32) (hh : sh < 64)
     (md : mapped rd = true) (ms : mapped rs = true) :
     RA.t0 x o (encG (.slli rd rs sh)) = emit o (body (.slli rd rs sh)) := by
@@ -663,37 +537,6 @@ theorem t0_srli (x o : List UInt8) (rd rs sh : Nat) (hd : rd < 32) (hs : rs < 32
 
 /-! ## t0 per J kind: branches, jal, jalr -/
 
-theorem B_V (f3 a b : Nat) (o : Int) (hf : f3 < 8) (ha : a < 32) (hb : b < 32) :
-    (C.g4 f3.toUInt64 a.toUInt64 b.toUInt64 (iu (4 * o))).toNat =
-      ((4 * o) % 8192).toNat / 4096 % 2 * 2 ^ 31 + ((4 * o) % 8192).toNat / 32 % 64 * 2 ^ 25 + b * 2 ^ 20 +
-      a * 2 ^ 15 + f3 * 2 ^ 12 + ((4 * o) % 8192).toNat / 2 % 16 * 2 ^ 8 + ((4 * o) % 8192).toNat / 2048 % 2 * 2 ^ 7 + 99 := by
-  rw [g4_sum _ _ _ _ (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega),
-    CallProbe.iu_toNat, U64.toU_toNat _ (show f3 < 2 ^ 64 by omega), U64.toU_toNat _ (show a < 2 ^ 64 by omega), U64.toU_toNat _ (show b < 2 ^ 64 by omega)]
-  omega
-
-theorem extractB (p1 p2 p3 p4 a b f3 V : Nat) (h1 : p1 < 2) (h2 : p2 < 64) (h3 : p3 < 16) (h4 : p4 < 2) (ha : a < 32)
-    (hb : b < 32) (hf : f3 < 8)
-    (hV : V = p1 * 2 ^ 31 + p2 * 2 ^ 25 + b * 2 ^ 20 + a * 2 ^ 15 + f3 * 2 ^ 12 + p3 * 2 ^ 8 + p4 * 2 ^ 7 + 99) :
-    V / 2 ^ 31 % 2 * 4096 + V / 128 % 2 * 2048 + V / 2 ^ 25 % 64 * 32 + V / 256 % 16 * 2 =
-      p1 * 4096 + p4 * 2048 + p2 * 32 + p3 * 2 := by
-  subst hV
-  have e1 : (p1 * 2 ^ 31 + p2 * 2 ^ 25 + b * 2 ^ 20 + a * 2 ^ 15 + f3 * 2 ^ 12 + p3 * 2 ^ 8 + p4 * 2 ^ 7 + 99) / 2 ^ 31 % 2 = p1 := by omega
-  have e2 : (p1 * 2 ^ 31 + p2 * 2 ^ 25 + b * 2 ^ 20 + a * 2 ^ 15 + f3 * 2 ^ 12 + p3 * 2 ^ 8 + p4 * 2 ^ 7 + 99) / 128 % 2 = p4 := by omega
-  have e3 : (p1 * 2 ^ 31 + p2 * 2 ^ 25 + b * 2 ^ 20 + a * 2 ^ 15 + f3 * 2 ^ 12 + p3 * 2 ^ 8 + p4 * 2 ^ 7 + 99) / 2 ^ 25 % 64 = p2 := by omega
-  have e4 : (p1 * 2 ^ 31 + p2 * 2 ^ 25 + b * 2 ^ 20 + a * 2 ^ 15 + f3 * 2 ^ 12 + p3 * 2 ^ 8 + p4 * 2 ^ 7 + 99) / 256 % 16 = p3 := by omega
-  rw [e1, e2, e3, e4]
-
-theorem br_o7 {v : UInt64} {o : Int} (h1 : -1000 ≤ o) (h2 : o ≤ 1000) {a b f3 : Nat} (hf : f3 < 8) (ha : a < 32) (hb : b < 32)
-    (hV : v.toNat = ((4 * o) % 8192).toNat / 4096 % 2 * 2 ^ 31 + ((4 * o) % 8192).toNat / 32 % 64 * 2 ^ 25 + b * 2 ^ 20 +
-      a * 2 ^ 15 + f3 * 2 ^ 12 + ((4 * o) % 8192).toNat / 2 % 16 * 2 ^ 8 + ((4 * o) % 8192).toNat / 2048 % 2 * 2 ^ 7 + 99) :
-    RA.o7 v = iu (4 * o) := by
-  have hu2 : ((4 * o) % 8192).toNat % 2 = 0 := by omega
-  have hu3 : ((4 * o) % 8192).toNat < 8192 := by omega
-  refine o7_eq (by omega) (by omega) (by omega) ?_
-  rw [extractB _ _ _ _ a b f3 _ (by omega) (by omega) (by omega) (by omega) ha hb hf hV]
-  generalize ((4 * o) % 8192).toNat = u at hu2 hu3 ⊢
-  omega
-
 theorem iu_sub (z : Int) (k : Nat) (hk : k < 2 ^ 32) : iu z - k.toUInt64 = iu (z - k) :=
   u64 (by rw [UInt64.toNat_sub, CallProbe.iu_toNat, CallProbe.iu_toNat, U64.toU_toNat _ (by omega)]; omega)
 
@@ -716,20 +559,6 @@ theorem d9_eq (x o : List UInt8) {a b : Nat} (c : Nat) (hc : c < 16) (ma : mappe
   by_cases h1 : b = 0
   · simp [h0, h1, e3_eq]
   · simp [h0, h1, e2_eq, opR]
-
-theorem B_fields {V a b f3 : Nat} {o : Int} (ha : a < 32) (hb : b < 32) (hf : f3 < 8)
-    (hV : V = ((4 * o) % 8192).toNat / 4096 % 2 * 2 ^ 31 + ((4 * o) % 8192).toNat / 32 % 64 * 2 ^ 25 + b * 2 ^ 20 +
-      a * 2 ^ 15 + f3 * 2 ^ 12 + ((4 * o) % 8192).toNat / 2 % 16 * 2 ^ 8 + ((4 * o) % 8192).toNat / 2048 % 2 * 2 ^ 7 + 99) :
-    V % 128 = 99 ∧ V / 4096 % 8 = f3 ∧ V / 32768 % 32 = a ∧ V / 1048576 % 32 = b := by
-  have b1 : ((4 * o) % 8192).toNat / 4096 % 2 < 2 := Nat.mod_lt _ (by decide)
-  have b2 : ((4 * o) % 8192).toNat / 32 % 64 < 64 := Nat.mod_lt _ (by decide)
-  have b3 : ((4 * o) % 8192).toNat / 2 % 16 < 16 := Nat.mod_lt _ (by decide)
-  have b4 : ((4 * o) % 8192).toNat / 2048 % 2 < 2 := Nat.mod_lt _ (by decide)
-  generalize ((4 * o) % 8192).toNat / 4096 % 2 = p1 at hV b1
-  generalize ((4 * o) % 8192).toNat / 32 % 64 = p2 at hV b2
-  generalize ((4 * o) % 8192).toNat / 2 % 16 = p3 at hV b3
-  generalize ((4 * o) % 8192).toNat / 2048 % 2 = p4 at hV b4
-  subst hV; omega
 
 theorem p99 : ((99:Nat).toUInt64 == 19) = false ∧ ((99:Nat).toUInt64 == 3) = false ∧ ((99:Nat).toUInt64 == 35) = false ∧
     ((99:Nat).toUInt64 == 51) = false ∧ ((99:Nat).toUInt64 == 99) = true := by decide
@@ -773,40 +602,9 @@ theorem t0_cbr (x o : List UInt8) (f3 c : Nat) (hfc : (f3 = 1 ∧ c = 1) ∨ (f3
   rw [d9_eq x o c (by omega) ma mb _]
   simp only [compBr]
 
-theorem u_split (u : Nat) (hu : u < 2097152) (hu2 : u % 2 = 0) :
-    u = u / 2 ^ 20 % 2 * 2 ^ 20 + u / 4096 % 256 * 4096 + u / 2048 % 2 * 2048 + u / 2 % 1024 * 2 := by omega
-
-theorem J_fields {V rd : Nat} {z : Int} (hd : rd < 32) (he : z % 2 = 0)
-    (hV : V = (z % 2097152).toNat / 2 ^ 20 % 2 * 2 ^ 31 + (z % 2097152).toNat / 2 % 1024 * 2 ^ 21 +
-      (z % 2097152).toNat / 2048 % 2 * 2 ^ 20 + (z % 2097152).toNat / 4096 % 256 * 2 ^ 12 + rd * 2 ^ 7 + 111) :
-    V % 128 = 111 ∧ V / 128 % 32 = rd ∧ V < 2 ^ 32 ∧
-    V / 2 ^ 31 % 2 * 2 ^ 20 + V / 4096 % 256 * 4096 + V / 2 ^ 20 % 2 * 2048 + V / 2 ^ 21 % 1024 * 2 =
-      (z % 2097152).toNat := by
-  have hu : (z % 2097152).toNat < 2097152 := by omega
-  have hu2 : (z % 2097152).toNat % 2 = 0 := by omega
-  have b1 : (z % 2097152).toNat / 2 ^ 20 % 2 < 2 := Nat.mod_lt _ (by decide)
-  have b2 : (z % 2097152).toNat / 2 % 1024 < 1024 := Nat.mod_lt _ (by decide)
-  have b3 : (z % 2097152).toNat / 2048 % 2 < 2 := Nat.mod_lt _ (by decide)
-  have b4 : (z % 2097152).toNat / 4096 % 256 < 256 := Nat.mod_lt _ (by decide)
-  generalize (z % 2097152).toNat = u at hu hu2 b1 b2 b3 b4 hV ⊢
-  have hr := u_split u hu hu2
-  rw [hr]
-  generalize u / 2 ^ 20 % 2 = p1 at hV b1 ⊢
-  generalize u / 2 % 1024 = p2 at hV b2 ⊢
-  generalize u / 2048 % 2 = p3 at hV b3 ⊢
-  generalize u / 4096 % 256 = p4 at hV b4 ⊢
-  subst hV; omega
-
 theorem p111 : ((111:Nat).toUInt64 == 19) = false ∧ ((111:Nat).toUInt64 == 3) = false ∧
     ((111:Nat).toUInt64 == 35) = false ∧ ((111:Nat).toUInt64 == 51) = false ∧ ((111:Nat).toUInt64 == 99) = false ∧
     ((111:Nat).toUInt64 == 111) = true := by decide
-
-theorem jal_V (rd : Nat) (off : Int) (hd : rd < 32) :
-    (C.g5 rd.toUInt64 (iu (4 * off))).toNat = ((4 * off) % 2097152).toNat / 2 ^ 20 % 2 * 2 ^ 31 +
-      ((4 * off) % 2097152).toNat / 2 % 1024 * 2 ^ 21 + ((4 * off) % 2097152).toNat / 2048 % 2 * 2 ^ 20 +
-      ((4 * off) % 2097152).toNat / 4096 % 256 * 2 ^ 12 + rd * 2 ^ 7 + 111 := by
-  rw [g5_sum _ _ (by rw [U64.toU_toNat _ (by omega)]; omega), CallProbe.iu_toNat, U64.toU_toNat _ (show rd < 2 ^ 64 by omega)]
-  omega
 
 theorem t0_jal (x o : List UInt8) (rd : Nat) (off : Int) (hd : rd < 32) (h1 : -2 ^ 18 ≤ off) (h2 : off < 2 ^ 18) :
     RA.t0 x o (encG (.jal rd off)) = emit o (body (.jal rd off)) := by

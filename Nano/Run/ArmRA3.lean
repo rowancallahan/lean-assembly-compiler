@@ -4,15 +4,7 @@ one chunk (`m_eq`), the chunks concatenated (`chunks`). -/
 import Nano.Run.ArmRA2
 set_option linter.unusedSimpArgs false
 namespace ArmRA
-open CallProbe ArmEnc SimW
-
-theorem orB {a b : Nat} (k : Nat) (ha : a < 2 ^ k) (hb : b % 2 ^ k = 0) : a ||| b = a + b := by
-  rw [Nat.or_comm, orA k hb ha, Nat.add_comm]
-
-/-- `orsum` for sums built from the low end -/
-macro "rsum" : tactic => `(tactic| simp (disch := omega) only [orB 8, orB 16, orB 24])
-
-theorem le4_len (v : UInt64) : (le4 v).length = 4 := rfl
+open CallProbe ArmEnc SimW JBits
 
 theorem getD_flat4 : ∀ (ws : List UInt64) (i k : Nat), i < ws.length → k < 4 →
     (ws.flatMap le4).getD (4 * i + k) 0 = (le4 ws[i]!).getD k 0
@@ -26,19 +18,6 @@ theorem getD_flat4 : ∀ (ws : List UInt64) (i k : Nat), i < ws.length → k < 4
       show 4 * (i + 1) + k - 4 = 4 * i + k by omega, ← List.getD_eq_getElem?_getD,
       getD_flat4 ws i k (by simp at h; omega) hk]
     simp
-
-/-- the word `v < 2^32` read back from its 4 bytes -/
-theorem word_back (v : UInt64) (hv : v.toNat < 2 ^ 32) :
-    ((le4 v).getD 0 0).toUInt64 ||| (((le4 v).getD 1 0).toUInt64 <<< 8) ||| (((le4 v).getD 2 0).toUInt64 <<< 16) |||
-      (((le4 v).getD 3 0).toUInt64 <<< 24) = v := by
-  apply u64; simp only [le4, List.getD_cons_zero, List.getD_cons_succ]
-  wnorm
-  simp only [UInt8.toNat_toUInt64, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow,
-    Nat.reduceMod, Nat.reducePow]
-  simp (disch := omega) only [Nat.mod_eq_of_lt]
-  simp only [show UInt64.toNat 8 = 8 from rfl, show UInt64.toNat 16 = 16 from rfl, show UInt64.toNat 24 = 24 from rfl,
-    Nat.reduceMod, Nat.reducePow]
-  rsum; omega
 
 theorem w_eq (hdr : List UInt8) (hh : hdr.length = 4) (ws : List UInt64) (i : Nat) (hi : i < ws.length)
     (hl : ws.length < 2 ^ 60) (hv : ws[i].toNat < 2 ^ 32) : RA.w (hdr ++ ws.flatMap le4) i.toUInt64 = ws[i] := by
@@ -54,75 +33,6 @@ theorem w_eq (hdr : List UInt8) (hh : hdr.length = 4) (ws : List UInt64) (i : Na
   unfold RA.w
   rw [e 4 0 rfl (by omega), e 5 1 rfl (by omega), e 6 2 rfl (by omega), e 7 3 rfl (by omega)]
   exact word_back _ hv
-
-theorem encG_lt (j : J) (hj : GoodX j) : (encG j).toNat < 2 ^ 32 := by
-  cases j with
-  | addi rd rs imm => obtain ⟨h1, h2, h3, h4⟩ := hj; rw [addi_V rd rs imm h1 h2 h3 h4]; omega
-  | ld rd rs f =>
-    obtain ⟨h1, h2, h3, h4⟩ := hj
-    have := I_V 3 3 rd rs f (by omega) (by omega) h1 h2
-    simp only [encG, C.g11, show C.g_3 = (3 : Nat).toUInt64 from rfl, show (3 : UInt64) = (3 : Nat).toUInt64 from rfl]
-    omega
-  | lbu rd rs f =>
-    obtain ⟨h1, h2, h3, h4⟩ := hj
-    have := I_V 3 4 rd rs f (by omega) (by omega) h1 h2
-    simp only [encG, show C.g_3 = (3 : Nat).toUInt64 from rfl, show (4 : UInt64) = (4 : Nat).toUInt64 from rfl]
-    omega
-  | sd r2 r1 f =>
-    obtain ⟨h1, h2, h3, h4⟩ := hj
-    have := S_V 3 r2 r1 f (by omega) h1 h2
-    simp only [encG, C.g12, show (3 : UInt64) = (3 : Nat).toUInt64 from rfl]
-    omega
-  | sb r2 r1 f =>
-    obtain ⟨h1, h2, h3, h4⟩ := hj
-    have := S_V 0 r2 r1 f (by omega) h1 h2
-    simp only [encG, show (0 : UInt64) = (0 : Nat).toUInt64 from rfl]
-    omega
-  | alu op rd a b =>
-    obtain ⟨hd, ha, hb, ho1, ho2⟩ := hj
-    obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op ho1 ho2
-    have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [U64.toU_toNat _ (by omega)]; omega)
-      (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega)
-    rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)] at this
-    simp only [encG]; omega
-  | slli rd rs sh =>
-    obtain ⟨h1, h2, h3⟩ := hj
-    have := sh_V 1 rd rs sh (by omega) h1 h2 h3
-    simp only [encG, show (1 : UInt64) = (1 : Nat).toUInt64 from rfl]; omega
-  | srli rd rs sh =>
-    obtain ⟨h1, h2, h3⟩ := hj
-    have := sh_V 5 rd rs sh (by omega) h1 h2 h3
-    simp only [encG, show (5 : UInt64) = (5 : Nat).toUInt64 from rfl]; omega
-  | beq a b o =>
-    obtain ⟨h1, h2, -⟩ := hj
-    have := B_V 0 a b o (by omega) h1 h2
-    simp only [encG, show (0 : UInt64) = (0 : Nat).toUInt64 from rfl]; omega
-  | bne a b o =>
-    obtain ⟨h1, h2, -⟩ := hj
-    have := B_V 1 a b o (by omega) h1 h2
-    simp only [encG, show (1 : UInt64) = (1 : Nat).toUInt64 from rfl]; omega
-  | bltu a b o =>
-    obtain ⟨h1, h2, -⟩ := hj
-    have := B_V 6 a b o (by omega) h1 h2
-    simp only [encG, show (6 : UInt64) = (6 : Nat).toUInt64 from rfl]; omega
-  | blt a b o =>
-    obtain ⟨h1, h2, -⟩ := hj
-    have := B_V 4 a b o (by omega) h1 h2
-    simp only [encG, show (4 : UInt64) = (4 : Nat).toUInt64 from rfl]; omega
-  | bgeu a b o =>
-    obtain ⟨h1, h2, -⟩ := hj
-    have := B_V 7 a b o (by omega) h1 h2
-    simp only [encG, show (7 : UInt64) = (7 : Nat).toUInt64 from rfl]; omega
-  | jal rd o =>
-    have hd : rd < 32 := hj
-    have := jal_V rd o hd
-    simp only [encG]; omega
-  | jalr rd rs =>
-    obtain ⟨h1, h2⟩ := hj
-    have := g2_sum C.g_103 0 rd.toUInt64 rs.toUInt64 0 (by decide) (by decide) (by rw [U64.toU_toNat _ (by omega)]; omega)
-      (by rw [U64.toU_toNat _ (by omega)]; omega)
-    rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), show C.g_103.toNat = 103 from rfl, show (0 : UInt64).toNat = 0 from rfl] at this
-    simp only [encG]; omega
 
 theorem ltU {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (a.toUInt64 < b.toUInt64) = (a < b) := by
   apply propext; rw [UInt64.lt_iff_toNat_lt, U64.toU_toNat _ ha, U64.toU_toNat _ hb]
@@ -162,11 +72,6 @@ theorem l0_eq (x : List UInt8) (n : UInt64) (e : Nat) (he : e < 2 ^ 63) (F : Nat
         l0_eq x n e he F fuel (i + 1) _ (by omega) (by omega) (fun k h1 h2 => H k (by omega) h2)]
       rw [show e - i = (e - (i + 1)) + 1 by omega, List.range'_succ, List.flatMap_cons, List.append_assoc]
     · rw [ite_eq_right (by rw [ltU (by omega) (by omega)]; exact hi), show e - i = 0 by omega]; simp
-
-theorem flat_len (ws : List UInt64) : (ws.flatMap le4).length = 4 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih => simp only [List.flatMap_cons, List.length_append, ih, le4_len, List.length_cons]; omega
 
 /-- the bytes of J instruction `j`'s block -/
 def bytesJ (j : J) : List UInt8 := (blockJ j).flatMap fun W => le4 W.toUInt64

@@ -1,14 +1,13 @@
 /- The IMAGE of a J program under the J → x86-64 translator (X86K/JX86.lean): ONE BLOCK PER J INSTRUCTION, every J pc
 an anchor, nothing dead.  The block of J pc `i` is the translator's own field-level emitter `C.e141` applied to the
-J instruction's fields (`jk jA jB jC jop`, Nano/Run/NatEnc.lean) and the offset table; its length is `C.e140` (0:
+J instruction's fields (`jk jA jB jC jop`, Nano/Run/JView.lean) and the offset table; its length is `C.e140` (0:
 rejected).  Offsets are prefix sums of the lengths (every block at least one byte, so the layout is injective; past
 the end, one byte per J pc).
 * `xoffs`, `ztab`, `xblk`, `xcode`, `ximg`; `XWf` (what the translator's pass 1 checks); `XV C I := I = ximg C ∧ XWf C`.
 * the emitters write after their buffer (`*_app`) and their lengths (`*_len`). -/
 import X86K.XSem
 import Nano.Run.GTarget
-import Nano.Run.NatEnc
-import Nano.Run.JNorm
+import Nano.Run.JView
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT SimW CallProbe

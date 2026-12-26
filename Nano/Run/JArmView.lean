@@ -1,10 +1,10 @@
 /- E4, the program proof of the nano J → AArch64 translator (Nano/Codegen/JArm.lean, `C.e64` / `C.e45`) against the
 specification `natEncJ` (Nano/Run/NatEnc.lean): THE SHARED STATEMENTS.
-* The J VIEW the translator's accessor layer computes is in NatEnc.lean (`jk`, `jA` / `jB` / `jC`, `jop`); here `acode`
-  (the atom code of `e35` / `candC`).
+* The J VIEW the translator's accessor layer computes is in Nano/Run/JView.lean (`jk`, `jA` / `jB` / `jC`, `jop`, and
+  `JViewBits`: L2, the accessor layer on `encG j` for `JOK j`, target-neutral, shared with x86).
 * `JArmBits`: the bit-level facts (the instance `jArmBits` is proved in Nano/Run/JArmInst.lean):
   (L1 bytes → words `e68` / L6 words → bytes `e49` are `NanoMain.e68_g40` / `NanoMain.e49_wordBytes` of JArmBits.lean;)
-  L2 the accessor layer on `encG j` for `JOK j`, L4 the A64 word
+  L2 = `JViewBits` (inherited), L4 the A64 word
   encoders `e50` … `e63`, `e42`, `e56` (li), `e57` (memW), `e58` (aluC) against `ArmEnc`'s `Nat` encoders.
   Every field is a small lemma with explicit ranges.
 The structural layers (L3 `e35`/`e36`/`e37` = `cand` / length / `ok`; L5 the two passes; L7 the glue to the top
@@ -16,22 +16,7 @@ namespace JT
 open Proven.Top SimW CallProbe ArmEnc C
 
 /-- **the bit-level facts about the translator** -/
-structure JArmBits : Prop where
-  -- L2: the accessor layer
-  /-- a J word is below 2^32 -/
-  l2_lt : ∀ j : J, JOK j → (encG j).toNat < 2 ^ 32
-  /-- a word of 2^32 or more is no J instruction -/
-  l2_big : ∀ v : UInt64, 4294967295 < v → e25 v = 0
-  l2_kind : ∀ j : J, JOK j → e25 (encG j) = jk j
-  l2_A : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e21 c i = jA j
-  /-- (needs `e22` to return 0 for `jal`, kind 13) -/
-  l2_B : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e22 c i = jB j
-  l2_C : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e23 c i = jC j
-  /-- (needs `e24` to return 0 unless the kind is 8) -/
-  l2_op : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e24 c i = jop j
-  /-- the accessors on the word 0 (past the end of the buffer) -/
-  l2_zero : ∀ (c : Buf) (i : UInt64), bget c i = 0 →
-    e21 c i = 0 ∧ e22 c i = 0 ∧ e23 c i = 0 ∧ e24 c i = 0
+structure JArmBits : Prop extends JViewBits where
   -- L4: signs and registers
   /-- the sign test -/
   l4_neg : ∀ z : Int, -2 ^ 63 ≤ z → z < 2 ^ 63 → e14 (iu z) = if z < 0 then 1 else 0

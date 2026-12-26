@@ -5,7 +5,8 @@ from a J run to the owner's `CompileCorrect`/`CompileRuns` is proved ONCE over a
 * its register locations (`reg`: J register ↦ machine register number; `scratch`: registers its blocks may clobber),
 * its layout side condition (`lay`) and its laws: one safe J step = a machine run, one obligation per J instruction
   kind (`StepLaws`, fields `StepAt (.k …)`; `Laws.step_ok` is the generic dispatch), and the return to the host
-  (`ret_ok`).
+  (`ret_ok`).  The dispatch itself is relation-generic (`StepAtR`, `StepLawsR`, `StepLawsR.step_ok`): `JTarget.StepLaws`
+  and `GTarget.StepLaws` (GTarget.lean, used by x86-64) are its two instances.
 `Rel` (the J ↔ machine relation) is defined here, through `M.observe` only. -/
 import Spec.Top
 import Nano.Run.JLay
@@ -47,6 +48,66 @@ theorem ObsRel.regs {reg : Nat → Nat} {sc : List Nat} {K : LayW} {o0 o o' : Ma
   w := fun a ha k hk => by rw [hmem, hm]; exact h.w a ha k hk
   bw := fun a ha => by rw [hmem, hm]; exact h.bw a ha
   fr := fun a ha h1 h2 => by rw [hmem]; exact h.fr a ha h1 h2
+
+/-! ## the J dispatch, once for every target relation -/
+
+/-- the obligation for ONE J instruction `j`, for ANY J ↔ machine relation.  `Run` is the machine's run relation on
+its states `σ`; `ι` is the target's FRAME, what stays fixed along a run (`JTarget`: the entry state; `GTarget`: the
+image and the entry state); `P i K C` is the target's layout condition and `R i K C` its relation.  Wherever `j` sits
+in a program (`C[pc]? = some j`), a safe step there (`SafeX`, whose clause for `j` is the side condition; `step`,
+whose clause for `j` is the result) is a machine run keeping `R` -/
+def StepAtR {σ ι : Type} (Run : σ → σ → Prop) (P : ι → LayW → List J → Prop)
+    (R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop) (j : J) : Prop :=
+  ∀ {K : LayW} {C : List J} {i : ι} {pc : Nat} {st : CallProbe.St} {s : σ} {b : Nat × CallProbe.St},
+    P i K C → R i K C (pc, st) s → C[pc]? = some j → SafeX K C (pc, st) → CallProbe.step C (pc, st) = some b →
+    ∃ s', (Run s s') ∧ (R i K C b s')
+
+/-- **one obligation per J instruction kind** (a new J constructor = one new field here, proved once per target:
+`rvSteps`, `armSteps`, x86 `xSteps`) -/
+structure StepLawsR {σ ι : Type} (Run : σ → σ → Prop) (P : ι → LayW → List J → Prop)
+    (R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop) : Prop where
+  addi : ∀ rd rs imm, StepAtR Run P R (.addi rd rs imm)
+  ld : ∀ rd rs off, StepAtR Run P R (.ld rd rs off)
+  sd : ∀ rs2 rs1 off, StepAtR Run P R (.sd rs2 rs1 off)
+  jal : ∀ rd off, StepAtR Run P R (.jal rd off)
+  jalr : ∀ rd rs, StepAtR Run P R (.jalr rd rs)
+  bgeu : ∀ a b off, StepAtR Run P R (.bgeu a b off)
+  alu : ∀ op rd a b, StepAtR Run P R (.alu op rd a b)
+  slli : ∀ rd rs sh, StepAtR Run P R (.slli rd rs sh)
+  lbu : ∀ rd rs off, StepAtR Run P R (.lbu rd rs off)
+  beq : ∀ a b off, StepAtR Run P R (.beq a b off)
+  bltu : ∀ a b off, StepAtR Run P R (.bltu a b off)
+  srli : ∀ rd rs sh, StepAtR Run P R (.srli rd rs sh)
+  bne : ∀ a b off, StepAtR Run P R (.bne a b off)
+  sb : ∀ rs2 rs1 off, StepAtR Run P R (.sb rs2 rs1 off)
+  /-- the signed branch (A2'), Gen's `blt a, b, +2` -/
+  blt : ∀ a b off, StepAtR Run P R (.blt a b off)
+
+/-- **one safe J step is a machine run**: the dispatch over the instruction at `pc`, once for every target relation -/
+theorem StepLawsR.step_ok {σ ι : Type} {Run : σ → σ → Prop} {P : ι → LayW → List J → Prop}
+    {R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop} (h : StepLawsR Run P R) {K : LayW} {C : List J} {i : ι}
+    {a b : Nat × CallProbe.St} {s : σ} (hl : P i K C) (hR : R i K C a s) (hS : SafeX K C a)
+    (hs : CallProbe.step C a = some b) : ∃ s', (Run s s') ∧ (R i K C b s') := by
+  obtain ⟨pc, st⟩ := a
+  cases hc : C[pc]? with
+  | none => simp [SafeX, hc] at hS
+  | some j =>
+    cases j with
+    | addi rd rs imm => exact h.addi rd rs imm hl hR hc hS hs
+    | ld rd rs off => exact h.ld rd rs off hl hR hc hS hs
+    | sd rs2 rs1 off => exact h.sd rs2 rs1 off hl hR hc hS hs
+    | jal rd off => exact h.jal rd off hl hR hc hS hs
+    | jalr rd rs => exact h.jalr rd rs hl hR hc hS hs
+    | bgeu a b off => exact h.bgeu a b off hl hR hc hS hs
+    | alu op rd a b => exact h.alu op rd a b hl hR hc hS hs
+    | slli rd rs sh => exact h.slli rd rs sh hl hR hc hS hs
+    | lbu rd rs off => exact h.lbu rd rs off hl hR hc hS hs
+    | beq a b off => exact h.beq a b off hl hR hc hS hs
+    | bltu a b off => exact h.bltu a b off hl hR hc hS hs
+    | srli rd rs sh => exact h.srli rd rs sh hl hR hc hS hs
+    | bne a b off => exact h.bne a b off hl hR hc hS hs
+    | sb rs2 rs1 off => exact h.sb rs2 rs1 off hl hR hc hS hs
+    | blt a b off => exact h.blt a b off hl hR hc hS hs
 
 structure JTarget where
   M : Machine
@@ -107,57 +168,17 @@ structure LayOK (M : Machine) (n : Nat) (K : LayW) : Prop where
   obh : K.ob + K.ol ≤ M.ramEnd
   oc : K.ob + K.ol ≤ K.base ∨ K.base + n ≤ K.ob
 
-/-- the obligation for ONE J instruction `j`: wherever `j` sits in a program (`C[pc]? = some j`), a safe step there
-(`SafeX`, whose clause for `j` is the side condition; `step`, whose clause for `j` is the result) is a machine run
-keeping `Rel` -/
-def StepAt (j : J) : Prop :=
-  ∀ {K : LayW} {C : List J} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State} {b : Nat × CallProbe.St},
-    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some j → SafeX K C (pc, st) → CallProbe.step C (pc, st) = some b →
-    ∃ s', Runs T.M s s' ∧ T.Rel K C s0 b s'
+/-- the obligation for ONE J instruction `j`: `StepAtR` with the entry state `s0` as the frame -/
+def StepAt (j : J) : Prop := StepAtR (Runs T.M) (fun (_ : T.M.State) => T.lay) (fun s0 K C => T.Rel K C s0) j
 
-/-- **one obligation per J instruction kind** (a new J constructor = one new field here, proved once per target) -/
-structure StepLaws : Prop where
-  addi : ∀ rd rs imm, T.StepAt (.addi rd rs imm)
-  ld : ∀ rd rs off, T.StepAt (.ld rd rs off)
-  sd : ∀ rs2 rs1 off, T.StepAt (.sd rs2 rs1 off)
-  jal : ∀ rd off, T.StepAt (.jal rd off)
-  jalr : ∀ rd rs, T.StepAt (.jalr rd rs)
-  bgeu : ∀ a b off, T.StepAt (.bgeu a b off)
-  alu : ∀ op rd a b, T.StepAt (.alu op rd a b)
-  slli : ∀ rd rs sh, T.StepAt (.slli rd rs sh)
-  lbu : ∀ rd rs off, T.StepAt (.lbu rd rs off)
-  beq : ∀ a b off, T.StepAt (.beq a b off)
-  bltu : ∀ a b off, T.StepAt (.bltu a b off)
-  srli : ∀ rd rs sh, T.StepAt (.srli rd rs sh)
-  bne : ∀ a b off, T.StepAt (.bne a b off)
-  sb : ∀ rs2 rs1 off, T.StepAt (.sb rs2 rs1 off)
-  /-- the signed branch (A2'), Gen's `blt a, b, +2`; proved in `rvSteps` (RvTarget.lean) and `armSteps` (ArmTarget.lean) -/
-  blt : ∀ a b off, T.StepAt (.blt a b off)
+/-- **one obligation per J instruction kind**: `StepLawsR` for `T.Rel` (fields `addi` … `blt`) -/
+abbrev StepLaws : Prop := StepLawsR (Runs T.M) (fun (_ : T.M.State) => T.lay) (fun s0 K C => T.Rel K C s0)
 
-/-- one safe J step is a machine run: the dispatch over the instruction at `pc`, once for every target -/
+/-- one safe J step is a machine run (the generic dispatch `StepLawsR.step_ok`) -/
 theorem StepLaws.step_ok {T : JTarget} (h : T.StepLaws) {K : LayW} {C : List J} {s0 : T.M.State}
     {a b : Nat × CallProbe.St} {s : T.M.State} (hl : T.lay K C) (hR : T.Rel K C s0 a s) (hS : SafeX K C a)
-    (hs : CallProbe.step C a = some b) : ∃ s', Runs T.M s s' ∧ T.Rel K C s0 b s' := by
-  obtain ⟨pc, st⟩ := a
-  cases hc : C[pc]? with
-  | none => simp [SafeX, hc] at hS
-  | some j =>
-    cases j with
-    | addi rd rs imm => exact h.addi rd rs imm hl hR hc hS hs
-    | ld rd rs off => exact h.ld rd rs off hl hR hc hS hs
-    | sd rs2 rs1 off => exact h.sd rs2 rs1 off hl hR hc hS hs
-    | jal rd off => exact h.jal rd off hl hR hc hS hs
-    | jalr rd rs => exact h.jalr rd rs hl hR hc hS hs
-    | bgeu a b off => exact h.bgeu a b off hl hR hc hS hs
-    | alu op rd a b => exact h.alu op rd a b hl hR hc hS hs
-    | slli rd rs sh => exact h.slli rd rs sh hl hR hc hS hs
-    | lbu rd rs off => exact h.lbu rd rs off hl hR hc hS hs
-    | beq a b off => exact h.beq a b off hl hR hc hS hs
-    | bltu a b off => exact h.bltu a b off hl hR hc hS hs
-    | srli rd rs sh => exact h.srli rd rs sh hl hR hc hS hs
-    | bne a b off => exact h.bne a b off hl hR hc hS hs
-    | sb rs2 rs1 off => exact h.sb rs2 rs1 off hl hR hc hS hs
-    | blt a b off => exact h.blt a b off hl hR hc hS hs
+    (hs : CallProbe.step C a = some b) : ∃ s', Runs T.M s s' ∧ T.Rel K C s0 b s' :=
+  StepLawsR.step_ok h hl hR hS hs
 
 /-- **the laws a target proves** (per instruction kind, against the generic `Rel`) -/
 structure Laws : Prop where

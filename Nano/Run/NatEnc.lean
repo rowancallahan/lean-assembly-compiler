@@ -1,96 +1,16 @@
 /- The native AArch64 ENCODER as a Lean specification (option E: the native generator is the atom encoder of Gen's J
 program; the nano-subset translator is proved equal to this spec).  Input: a J program (`List J`, no RISC-V words:
 later the generator's IR).
-* the J VIEW `jk` / `jA` / `jB` / `jC` / `jop` (kind code and fields as UInt64, what the nano translator's accessor
-  layer computes); `candC`: the atom code at the head of a J list, by the view (longest fused form first), `cand` its
+* (the J VIEW `jk` / `jA` / `jB` / `jC` / `jop`, kind code and fields as UInt64, is in Nano/Run/JView.lean;)
+  `candC`: the atom code at the head of a J list, by the view (longest fused form first), `cand` its
   atom; `atomize`: the greedy parse, checked against the J list, so `atomize_j` holds by construction.  Register-exact:
   BGET / BSET tails are three plain atoms (`slli`, `alu`, `ld` / `sd`); the fused `bgetI` / `bsetI` are never produced.
 * `NChk` (decidable checks), `natEncJ` (the encoder), `natEncJ_img` (its output is an image of the J program).
 * `blt` (Gen's signed branch, A2') is kind 15, atom code 23: the atom `NTm.blt` (`subs; b.lt`). -/
 import Nano.Run.NatImgLaws
-import Nano.Run.ExprExact
+import Nano.Run.JView
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc
-
-deriving instance DecidableEq for CallProbe.J
-
-/-- the kind code of a J instruction (`e20` / `e25`); `blt` (funct3 4, A2') is 15 -/
-def jk : J → UInt64
-  | .addi _ _ _ => 1
-  | .slli _ _ _ => 2
-  | .srli _ _ _ => 3
-  | .ld _ _ _ => 4
-  | .sd _ _ _ => 5
-  | .sb _ _ _ => 6
-  | .lbu _ _ _ => 7
-  | .alu _ _ _ _ => 8
-  | .beq _ _ _ => 9
-  | .bne _ _ _ => 10
-  | .bltu _ _ _ => 11
-  | .bgeu _ _ _ => 12
-  | .jal _ _ => 13
-  | .jalr _ _ => 14
-  | .blt _ _ _ => 15
-
-/-- field A (`e21`): the destination; the source register of `sd` / `sb`; the first operand of a branch -/
-def jA : J → UInt64
-  | .addi d _ _ => d.toUInt64
-  | .slli d _ _ => d.toUInt64
-  | .srli d _ _ => d.toUInt64
-  | .ld d _ _ => d.toUInt64
-  | .sd s _ _ => s.toUInt64
-  | .sb s _ _ => s.toUInt64
-  | .lbu d _ _ => d.toUInt64
-  | .alu _ d _ _ => d.toUInt64
-  | .beq x _ _ => x.toUInt64
-  | .bne x _ _ => x.toUInt64
-  | .bltu x _ _ => x.toUInt64
-  | .bgeu x _ _ => x.toUInt64
-  | .jal rd _ => rd.toUInt64
-  | .jalr rd _ => rd.toUInt64
-  | .blt x _ _ => x.toUInt64
-
-/-- field B (`e22`): the base / first source; the second operand of a branch (0 for `jal`) -/
-def jB : J → UInt64
-  | .addi _ n _ => n.toUInt64
-  | .slli _ n _ => n.toUInt64
-  | .srli _ n _ => n.toUInt64
-  | .ld _ n _ => n.toUInt64
-  | .sd _ n _ => n.toUInt64
-  | .sb _ n _ => n.toUInt64
-  | .lbu _ n _ => n.toUInt64
-  | .alu _ _ x _ => x.toUInt64
-  | .beq _ y _ => y.toUInt64
-  | .bne _ y _ => y.toUInt64
-  | .bltu _ y _ => y.toUInt64
-  | .bgeu _ y _ => y.toUInt64
-  | .jal _ _ => 0
-  | .jalr _ rs => rs.toUInt64
-  | .blt _ y _ => y.toUInt64
-
-/-- field C (`e23`): immediate / shift / offset (two's complement, branch offsets in J instructions); the second
-source of `alu` -/
-def jC : J → UInt64
-  | .addi _ _ imm => iu imm
-  | .slli _ _ sh => sh.toUInt64
-  | .srli _ _ sh => sh.toUInt64
-  | .ld _ _ off => iu off
-  | .sd _ _ off => iu off
-  | .sb _ _ off => iu off
-  | .lbu _ _ off => iu off
-  | .alu _ _ _ y => y.toUInt64
-  | .beq _ _ off => iu off
-  | .bne _ _ off => iu off
-  | .bltu _ _ off => iu off
-  | .bgeu _ _ off => iu off
-  | .jal _ off => iu off
-  | .jalr _ _ => 0
-  | .blt _ _ off => iu off
-
-/-- the ALU op (`e24`), 0 for other instructions -/
-def jop : J → UInt64
-  | .alu op _ _ _ => op.toUInt64
-  | _ => 0
 
 /-! ## the atom at the head of a J list, by the view (the text mirrors the nano translator's `e35`, so that
 "`e35` = `candC`" is a rewrite of the accessors) -/
