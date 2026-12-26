@@ -103,7 +103,7 @@ theorem g28b (ms : List Fn) (G23 G20 : Fn) (h23 : ms[77]? = some G23) (e23 : G23
     (h20 : ms[75]? = some G20) (e20 : G20 [.b []] = .ok [.b []]) :
     defMean [] κC ms PC.d80 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d80]
-  simp [PC.b80, ev, evL, NanoMain.val, prim, h23, e23, h20, e20, bind, Except.bind, pure, Except.pure]
+  simp [PC.b80, ev, evL, NanoMain.val, h23, e23, h20, e20, bind, Except.bind, pure, Except.pure]
 theorem X28b : F [] 80 PC.d80 [.b []] = .ok [.b []] :=
   g28b _ _ _ (cal 77 80 PC.d77 rfl) X27d (cal 75 80 PC.d75 rfl) X28a
 
