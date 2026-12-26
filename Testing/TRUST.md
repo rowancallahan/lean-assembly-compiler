@@ -97,11 +97,13 @@ ownership tags (accepted before by `join`); not yet measured on the self-host so
 the A6 regeneration and the selfhost/fuzz gates).
 
 **Trusted-definition changes (strictness, STRICT_GAPS 2026-12-26, NOT yet owner-approved; Testing/notes/STRICT_GAPS.md).**
-Both only REJECT more; an accepted program keeps its meaning.
+All only REJECT more; an accepted program keeps its meaning.
 1. `NumSpec.numOkP`: (a) `reach` also holds for a let (a desugared `match`, a tuple let); (b) new conjunct of `numOkD`:
    a def with a let-bound numeral (a group with a slot) has no default event (`evt`: no shift, no let off the tail
    walk, no let on it whose body starts `if slot == literal`, a desugared literal `match`, unless the let's value is
    typed at once, `mLike` / `typedV`); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
+   (d) new conjunct `nilOk`: no let's value has `[]` as a result leaf (through `if` branches, let bodies, tuple
+   fields): Lean rejects an untyped `[]` that no later use fixes; nano rejects every such let.
 2. `DsSpec.ds` ends with `NameSpec.keep`: no def is named like a root name of Lean's initial environment
    (`NameSpec.rootNames`, Nano/Lexer/NameData.lean: 2001 names, generated from Lean 4.35.0-rc3 by
    Testing/nano/v2self/names/gen_names.sh; `gen_names.sh check` re-derives them). New trusted data: NameData.lean.

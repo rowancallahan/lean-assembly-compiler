@@ -1,6 +1,6 @@
 /- Nano/Parser/NumSound: **the numeral check is sound**: `C.u10` (Nano/Parser/NumC.lean) accepts a serialized program
 only if `NumSpec.numOkP` holds, and then returns its input. -/
-import Nano.Parser.NumPEv
+import Nano.Parser.NumPNil
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)
@@ -154,6 +154,12 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
           rw [u1, u_add, ser_def_len]; congr 1; omega
         rw [e1] at h
         rw [ite_eq_left h21] at hk'
+        by_cases h96 : (u96 16777216 x (u (i + 6)) 1 == 1) = true
+        rotate_left
+        · rw [ite_eq_right h96] at hk'; exact absurd hk' (by decide)
+        rw [ite_eq_left h96] at hk'
+        have hnil : NumSpec.nilOk (2 ^ 24) df.body = true :=
+          u96_body (np := df.npw) hxl hx6 hnbd hbody (by omega) (by simpa using h96)
         have hev : ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (·.vs.isEmpty) ||
             !NumSpec.evt df.npw (2 ^ 24) df.body) = true := by
           by_cases h90 : (u90 16777216 g1 (bsize g) == 1) = true
@@ -173,7 +179,7 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
         simp at hdf'; rcases hdf' with rfl | hdf'
         · rw [numOkD_eq]; rw [numC] at hnum
           simp only [Bool.and_eq_true] at hnum ⊢
-          exact ⟨⟨⟨hnum.1, hL⟩, hev⟩, hnum.2⟩
+          exact ⟨⟨⟨⟨hnum.1, hL⟩, hev⟩, hnil⟩, hnum.2⟩
         · exact ih df' hdf'
       · rw [ite_eq_right h21] at hk'; exact absurd hk' (by decide)
     · rw [ite_eq_right (by simpa using hok)] at hk'; exact absurd hk' (by decide)

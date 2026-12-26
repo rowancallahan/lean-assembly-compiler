@@ -271,6 +271,27 @@ def lateStep (f : Nat) : List Bool × List Bool × Bool → Nd → List Bool × 
 /-- no shift's left operand waits; no let value (or tuple field) waits with a literal-only leaf -/
 def lateOk (f : Nat) (e : Nd) : Bool := ((nodes f e).foldl (lateStep f) ([], [], true)).2.2
 
+/-- the result leaves of `e`: through `if` branches, let bodies and tuple fields -/
+def rl : Nat → Nd → List Nd
+  | f + 1, .ite _ _ _ t e => rl f t ++ rl f e
+  | f + 1, .letE _ _ _ b => rl f b
+  | f + 1, .pair cs => cs.flatMap (rl f)
+  | _, e => [e]
+/-- the empty list `[]` (also `bnew`: the same node) -/
+def isNil : Nd → Bool
+  | .prim p _ => p == 5
+  | _ => false
+/-- a node that is no let whose value has `[]` as a result leaf -/
+def nilN (f : Nat) : Nd → Bool
+  | .letE _ _ v _ => !(rl f v).any isNil
+  | _ => true
+/-- NIL LETS.  `let t := (if c then [] else []); …`, `let (p, q) := ([], 1); …`, `match (if c then [] else []) with …`:
+Lean gives `[]` the type `List ?α` and finds `?α` only if a later use of the variable fixes it; otherwise it rejects
+the def (`don't know how to synthesize implicit argument α`).  nano rejects every let whose value has `[]` as a result
+leaf (through `if` branches, let bodies, `match` arms, tuple fields), used later or not.  (`DsSpec.noNilLet` is the
+token form of the plain case `let t := []`.) -/
+def nilOk (f : Nat) (e : Nd) : Bool := (nodes f e).all (nilN f)
+
 /-- a def's slot groups and shape verdict (`ks`, `ws`: each def's kind and result width) -/
 def colD (ks ws : List Nat) (df : DefA) : List G × Bool := col (2 ^ 24) ks ws [] 1 df.body
 /-- the slots of a def's groups forced to numeral class `d` (1: UInt64, 2: Nat) -/
@@ -281,7 +302,8 @@ def numOkD (ks ws : List Nat) (df : DefA) : Bool :=
   let (gs, shape) := colD ks ws df
   let u := markD 1 gs df
   let n := markD 2 gs df
-  shape && lateOk (2 ^ 24) df.body && (gs.all (·.vs.isEmpty) || !evt df.npw (2 ^ 24) df.body) && gs.all fun g =>
+  shape && lateOk (2 ^ 24) df.body && (gs.all (·.vs.isEmpty) || !evt df.npw (2 ^ 24) df.body) &&
+    nilOk (2 ^ 24) df.body && gs.all fun g =>
     let isU := g.d == 1 || g.vs.any u.contains
     let isN := g.d == 2 || g.vs.any n.contains
     !(isU && isN) && !(g.ar && !isU)

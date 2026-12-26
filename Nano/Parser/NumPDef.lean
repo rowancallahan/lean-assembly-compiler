@@ -18,6 +18,7 @@ def numC (ks ws : List Nat) (df : DefA) : Bool :=
 theorem numOkD_eq (ks ws : List Nat) (df : DefA) : NumSpec.numOkD ks ws df =
     ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).2 && NumSpec.lateOk (2 ^ 24) df.body &&
       ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (·.vs.isEmpty) || !NumSpec.evt df.npw (2 ^ 24) df.body) &&
+      NumSpec.nilOk (2 ^ 24) df.body &&
       (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all
         (gspec (NumSpec.marked 1 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) [])
           (NumSpec.marked 2 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) []))) := by

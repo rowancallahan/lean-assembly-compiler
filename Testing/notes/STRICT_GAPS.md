@@ -1,7 +1,7 @@
 # STRICT_GAPS (2026-12-26, branch keep_round1_strictgaps, base green 52b8f82f, merged with keep_round1_wave1 ecd10d0)
 
-Two strict-subset holes (nano accepted, Lean 4.35.0-rc3 rejected) closed by making trusted definitions stricter.
-Both changes only REJECT more; an accepted program keeps its meaning and code. NOT owner-approved yet (Testing/TRUST.md).
+Three strict-subset holes (nano accepted, Lean 4.35.0-rc3 rejected) closed by making trusted definitions stricter.
+All changes only REJECT more; an accepted program keeps its meaning and code. NOT owner-approved yet (Testing/TRUST.md).
 
 ## 1. Numeral defaulting (NumSpec)
 
@@ -46,6 +46,24 @@ Compiler source the rule rejected, rewritten the way Lean forces (a literal let 
 now `if 0 == v`). Lean accepted the old text of these (the lets were fixed before any event); they are casualties
 of the conservative rules (b) and (d).
 
+## 1b. Untyped `[]` in a let (NumSpec `nilOk`)
+
+Hole (found by keep_round1_termcheck): `let t := (if 1 == 1 then [] else []); put [] 1`, and the same through let
+bodies, `match` arms, tuple fields, a match discriminant, doubled parentheses (`let t := (([]))`). Lean gives `[]`
+the type `List ?α` and rejects the def unless a later use of the variable fixes `?α` (an alias `let u := t` does
+not). `DsSpec.noNilLet` only caught the token form `let t := []` / `let t := ([])`.
+
+Rule (new conjunct of `numOkD`): `nilOk`: no let's value has `[]` as a result leaf (`rl`: through `if` branches,
+let bodies, tuple fields; `match` arms and discriminants are these after desugaring), used later or not.
+Smallest rule without violations; it does not track later uses. Lost, all Lean-valid (probes n): a let whose `[]`
+is fixed by a later use (`let t := (if c then [] else []); put t 1`, `let (p, q) := ([], 1); put p q`,
+`let t := (if c then [] else put [] 2); …`), and `let b := bnew` (`[]` and `bnew` are the same node `.prim 5`;
+the AST does not keep which was written). `put [] 1`, `if c then [] else []` as a def body or an argument are
+untouched. No program of the probe set, the examples or the self sources uses a lost form.
+
+Implementation `u95` (the result-leaf walk), `u96` (every let of the body), `u97`, called from `u80`; proof
+Nano/Parser/NumPNil.lean (new), NumSound.
+
 ## 2. Def names vs Lean's root names (NameSpec)
 
 Hole: `def flip (a : UInt64) : UInt64 := a + 1` (Lean: `flip` already declared). Only top-level names clash; a
@@ -80,7 +98,7 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 |---|---|---|
 | wave1 ecd10d0 (no name check) | 506 | 720,576 |
 | first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
-| now (21-bit hashes, 3 per constant) | 519 | 784,044 (**+63,468** over wave1, numeral rules included) |
+| now (21-bit hashes, 3 per constant) | 522 | 787,612 (**+67,036** over wave1, all rules included) |
 
 ## Counts
 
@@ -90,14 +108,14 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | | before (wave1 B2) | after |
 |---|---|---|
 | probe_count.sh (507 probes, Testing/nano/probeset) | nano 365, violations 0 | nano 365, violations 0; lost 0 |
-| strictgaps/run.sh (214 probes, Testing/nano/v2self/strictgaps) | VIOLATION 60 | nano 76, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that it accepted before | | 54 (47 numeral, 7 names) |
+| strictgaps/run.sh (245 probes, Testing/nano/v2self/strictgaps) | VIOLATION 70 | nano 81, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that it accepted before | | 64 (47 numeral, 10 nil lets, 7 names) |
 | varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1588, Lean only 1803, violations 0 |
 | feat_fuzz.py seed 20261226, 40 per feature (base, match, shift, asc, mix) + 40 mutants | accepts 90 + 53, violations 0 | accepts 85 + 49, violations 0 |
 | compiler defs rewritten | | 9 (list above) |
 | qfuzz.py programs (seed 20261203, 150) rejected that green accepted (first version, before rule (d)) | | 6, all Lean-valid |
 
-The 54 are boundary probes written for this task (a–f, r, u, v, w: numerals; g: names; r01–r14 are the repros sent by
+The 64 are boundary probes written for this task (a–f, r, u, v, w: numerals; n: nil lets; g: names; r01–r14 are the repros sent by
 the coordinating session, t13 included as r14). No program of the 507-probe set, the examples or the self sources
 other than the 9 defs is lost. On generated programs the cost is visible: 9 of the 143 programs wave1 accepts in
 the feat_fuzz run (6%) are now rejected, all Lean-valid (2 base, 3 shift, 4 mutants).
@@ -113,9 +131,11 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 
 ## Costs
 
-- B2.bin 623,212 (wave1) → 686,680 bytes (+10%), GA_arm.bin 627,948 → 665,944, self_X 720,576 → 784,044.
-  C has 401 defs (wave1: 388; new: `j1 j2 j3 j4 j5 j9 j10 t30`, `u90 u91 u92 u93 u94`).
-- Nano/Expr/LeanC.lean 3.9 MB → 4.1 MB; Cert has 76 Defs files (was 74).
+- B2.bin 623,212 (wave1) → 690,248 bytes (+11%), GA_arm.bin 627,948 → 669,236, self_X 720,576 → 787,612.
+  C has 404 defs (wave1: 388; new: `j1 j2 j3 j4 j5 j9 j10 t30`, `u90`–`u97`).
+- Nano.Expr.LeanC elaborates in 49 s (wave1's file: 44 s, same machine, `lake env lean`), measured before the nil
+  rule; the one-def 64-bit table had made it 1311 s.
+- Nano/Expr/LeanC.lean 3.9 MB → 4.2 MB; Cert has 77 Defs files (was 74).
 - Testing/nano/v2self/srclink/gen.lean: Data files get `maxRecDepth 1000000`, `maxHeartbeats 0` (the table def `j9`
   is a 13,000-byte text, a 39,000-character list literal in SrcLink/Data9).
 - Nano/Main/SelfC and Nano/Expr/SelfSrc: the kernel `numOkP` check of C's AST no longer fits one evaluation in
