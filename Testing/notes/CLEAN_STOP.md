@@ -49,11 +49,7 @@ Same results on all three:
 **No stop bug found.**
 
 ## 4. Not covered
-1. **An output longer than the output block. This is a hazard for callers.** The code is never told the block's length.
-   It writes the whole output, past the end of the block, and reports status 0 with the full length. Measured: 1000
-   bytes into a 100-byte block overwrote the 900 bytes behind it, on all three targets. No theorem can call this clean;
-   a check needs the length passed in, which changes the compiler and the calling convention (`Spec/Machines.lean`).
-   Until then: give an output block of 2^21 bytes (`nano_outcome_full`). The shims do (2 MiB, 15 MiB on x86, then a guard page).
+1. An output longer than the output block: section 5.
 2. Runs that do not start correctly: input over 2^20 bytes, overlapping or unmapped blocks, blocks outside the RAM window,
    a return address in mapped memory.
 3. Sources that `compile` rejects. For the `nano_outcome` theorems, also sources that `emitXs` rejects.
@@ -62,3 +58,43 @@ Same results on all three:
 
 For `Nat`/`Int` (MUST_FIX_NAT_64BIT.md): if a failed range check makes `Sem` give `.error .cap` and jumps to the same stub,
 these theorems cover it as they stand; the new operation needs only its case in the node theorem (Nano/Run/CapNode.lean).
+
+## 5. Output block too small: writes past the end
+The code is never told the length of the output block. If the output is longer than the block, the code writes all of it,
+past the end, and reports status 0 with the full length. Measured: 1000 bytes into a 100-byte block overwrote the 900 bytes
+behind it, on RISC-V, ARM and x86-64. No theorem covers this case (all have the premise `out.length ≤ call.outputLength`).
+
+An output has at most 2^21 bytes (proved: `NanoMain.out_le`, stated in `nano_outcome`). So the caller's rule is:
+**give an output block of 2^21 bytes; then status 0 or 1 means the right answer, and -2 or -1 means no answer**
+(`nano_outcome_full`).
+
+**`Finishes` alone does not let a caller tell success from -2.** It says only that the status is not -1
+(`≠ oomFlag`, Nano/Expr/EntrySrc.lean, as `CompileCorrect` in Spec/Alloc.lean). A caller who reads only the headline
+cannot rule out status -2 on a successful run. The status 0 or 1 is proved in `EndsWith`.
+
+### Options (the owner decides; nothing is changed here)
+| | (a) 2^21 bytes in the calling contract | (b) pass the block length, stop when the output does not fit |
+|---|---|---|
+| What changes | every caller must give 2^21 bytes | small blocks become safe: a third stop, say status -3 |
+| `Spec/` | none if it stays a premise of `nano_outcome_full`. To make it part of a correct start: one field `2 ^ 21 ≤ call.outputLength` in `StartCorrect` (Spec/Top.lean), new hash in Spec/FROZEN.sha256 | a new input register in `RegisterMapping`, `riscvMapping`, `armMapping` (Spec/Machines.lean) and in the proposed `x86Mapping` (Testing/x86/Spec/X86/Kraken.lean); a field in `StartCorrect` (Spec/Top.lean); the new stop in Spec/Alloc.lean and Spec/Loader.lean if it is to be frozen |
+| Compiler | none | the start code and a new stub (Nano/Codegen/Gen.lean `stH`, `startW`); then regenerate B2, GA_arm, the certificates and all pinned hashes |
+| Proofs | almost none; whoever builds a `StartCorrect` proves one more fact (Nano/Tests/AuditWitness.lean, Testing/x86/X86K/M1*) | StartCode, StartRun, StartSafe, StartAllS, GenMain, `HostGen`, `HostOk`, `HostOom`, TopOn, CleanStop, and the register facts of each target. The simulation of the program body stays |
+| Test code | none (list below) | every shim and runner passes the length |
+| Run cost | 2 MiB of address space per call | a few instructions per call |
+| Size (a guess, not measured) | S | M to L; the self-host regeneration and its certificates are the larger part |
+
+Recommendation: (a) now, as a premise, which is already proved. (b) only if callers with small blocks are wanted.
+If (b) is chosen, do it together with the next change that regenerates the compiler anyway.
+
+### Callers in this repository
+| caller | output block |
+|---|---|
+| `run/shim/shim_rv.c`, `shim_arm.c`, `shim_min_rv.c`, `shim_min_arm.c` | 2^21 bytes, then an unmapped page |
+| `run/shim/shim_x86.c` | 15 MiB, then an unmapped page |
+| `run/nanorun.c`, `Testing/bench/nano-compile/nanorun_prof.c` | 2^21 bytes |
+| `Testing/asm-arm` (hand-written sort, not compiled by nano) | fixed address with free RAM behind it |
+| `selfrun.py` | **was too small**: the size its caller gave (cap_regress.py 512 KB, fixpoint.sh about twice the code). Fixed: at least 2^21 |
+| `rvtrace.py` | **was too small**: 1 MiB (an overrun raised an error). Fixed: 2^21 |
+| `cg_test.py`, `v2b_test.py` | **too small on purpose, not changed**: exactly the expected output, then guard bytes that are checked. 2 MiB for each of the many cases would not fit the test image |
+| `Testing/nano/driver.c`, `nano_test.py` | **too small, not changed**: 8 bytes. They run the first compiler (one 64-bit result), whose sources are no longer in the tree |
+| `cleanstop/stop_host.c` | a parameter: 4 MiB by default, 100 bytes for the example above |
