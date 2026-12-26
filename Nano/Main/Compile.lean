@@ -9,6 +9,7 @@ import Nano.Base.Compiler.AllocSpec
 import Nano.Run.RunsDef
 import Nano.Lexer.DsTok
 import Nano.Parser.NumSound
+import Nano.Lexer.NlSound
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
 
@@ -24,10 +25,37 @@ theorem lexes_det : ∀ {x : List UInt8} {t t' : List UInt64}, LexSpec.Lexes x t
       rw [hs] at hs'; simp only [Option.some.injEq, Prod.mk.injEq] at hs'; obtain ⟨rfl, rfl⟩ := hs'
       rw [lexes_det h1 h2]
 
+theorem lexesS_det {n : Nat} {s : List Nat} {x : List UInt8} {t t' : List UInt64}
+    (h : LexSpec.LexesS n s x t) (h' : LexSpec.LexesS n s x t') : t = t' := by
+  induction h generalizing t' with
+  | nil =>
+    cases h' with
+    | nil => rfl
+    | cons _ hs _ => simp [LexSpec.step] at hs
+  | site e _ ih =>
+    cases h' with
+    | site _ h2 => rw [ih h2]
+    | cons ns _ _ => exact absurd e (ns _ rfl)
+  | cons ns hs _ ih =>
+    cases h' with
+    | nil => simp [LexSpec.step] at hs
+    | site e _ => exact absurd e (ns _ rfl)
+    | cons _ hs' h2 =>
+      rw [hs] at hs'; simp only [Option.some.injEq, Prod.mk.injEq] at hs'; obtain ⟨rfl, rfl⟩ := hs'
+      rw [ih h2]
+
+theorem lexesN_det {x : List UInt8} {t t' : List UInt64} (h : LexSpec.LexesN x t) (h' : LexSpec.LexesN x t') : t = t' := by
+  obtain ⟨a, ha, h1⟩ := h
+  obtain ⟨b, hb, h2⟩ := h'
+  rw [lexes_det hb ha] at h2
+  split at h1
+  · rename_i c; rw [ite_eq_left c] at h2; rw [h1, h2]
+  · rename_i c; rw [ite_eq_right c] at h2; exact lexesS_det h1 h2
+
 theorem lexesD_det {x : List UInt8} {t t' : List UInt64} (h : DsSpec.LexesD x t) (h' : DsSpec.LexesD x t') : t = t' := by
   obtain ⟨a, ha, hda⟩ := h
   obtain ⟨b, hb, hdb⟩ := h'
-  rw [lexes_det ha hb, hdb] at hda
+  rw [lexesN_det ha hb, hdb] at hda
   cases hda; rfl
 
 theorem t10_nil : C.t10 [] = [] := by decide
@@ -93,9 +121,9 @@ theorem compiler_correctG (HB : BndStage)
     rw [h0] at hp; simp [ParsesProgram, refParse_nil] at hp
   · have hs0 : C.s10 x ≠ [] := fun e => h0 (by rw [e]; exact t10_nil)
     have hL := LexSpec.s10_sound x (by omega) _ rfl hs0
-    have hb := lexes_len hL
-    have hd := DsSpec.t10_sound _ (by omega) h0
-    obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexes_tokWF hL) hd
+    have hb := LexSpec.s10_len x hx
+    have hd := DsSpec.t10_sound _ hb h0
+    obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexesN_tokWF hL) hd
     obtain ⟨p, hp, he⟩ := parStage _ hW hts hy
     have hg : C.g41 x (serialize p) ≠ [] := by rw [← he, ← hue, ← hoe, ← hm]; exact h
     have hbd := HB x _ p hp hts hg

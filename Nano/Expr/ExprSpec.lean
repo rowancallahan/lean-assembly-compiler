@@ -407,9 +407,15 @@ def ddAllB : X → Bool
   | .lam _ b => ddAllB b
   | _ => true
 
+/-- the lexer's token words of a text, computed (`LexSpec.LexesN`: the reference lexer on the text, with a `;` token
+at each of `LaySpec.sites` when a `let` has no `;`) -/
+def lexN (src : List UInt8) : Option (List UInt64) :=
+  (lexAll (src.length + 1) src).bind fun w =>
+    if LexSpec.bal w then some w else LexSpec.lexS src.length (2 * src.length + 2) (LaySpec.sites src) src
+
 /-- the Exprs of a program text -/
 def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
-  let some ws := lexAll (src.length + 1) src | throw "lex"
+  let some ws := lexN src | throw "lex"
   let some ts := DsSpec.ds ws | throw "desugar"
   let some toks := tokens ts | throw "tokens"
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"

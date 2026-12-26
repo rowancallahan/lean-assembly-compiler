@@ -292,21 +292,26 @@ def s40 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, a => a
   | n + 1, x, i, e, a => if i < e then s40 n x (i + 1) e (if rd x i == 98 then a + 1 else a) else a
 
-def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
-  | 0, x, p, o => bnew
-  | n + 1, x, p, o =>
+-- `w`: byte offsets (in text order) where a `;` token is put before the token that starts there, then one more word
+-- (the output of the layout scan `l28`, Nano/Lexer/Lay.lean); `j`: the next of them.  1 = `p` is that offset
+def s44 (w : Buf) (j p : UInt64) : UInt64 := if j + 1 < bsize w then (if bget w j == p then 1 else 0) else 0
+
+def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
+  | 0, x, p, o, w, j => bnew
+  | n + 1, x, p, o, w, j =>
     let k := s4 x p;
-    if k == 0 then
+    if s44 w j p == 1 then s9 n x p (q0 o 13) w (j + 1)
+    else if k == 0 then
       (let e := s1 (len' x) x p;
        let b := s36 x p e;
        let q := if b == 10 then p else p + 2;
        if b == 0 then bnew
-       else if s34 (len' x) x q e 0 b 1 == 1 then s9 n x e (s8 (s35 (len' x) x q e 0 b) (q0 o 5)) else bnew)
-    else if k == 91 then o
-    else if k == 90 then s9 n x (p + 1) o
-    else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew
-    else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14))
-    else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o
+       else if s34 (len' x) x q e 0 b 1 == 1 then s9 n x e (s8 (s35 (len' x) x q e 0 b) (q0 o 5)) w j else bnew)
+    else if k == 91 then (if j + 1 == bsize w then o else bnew)
+    else if k == 90 then s9 n x (p + 1) o w j
+    else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) w j else bnew
+    else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j
+    else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o w j
     else if s23 k == 1 then
       let q := s5 x p k;
       let a := s13 (len' x) x q;
@@ -315,21 +320,22 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       let m := if k == 97 then 49 else 48;
       let m2 := if k == 97 then 51 else 50;
       if s22 x q a b e k == 1 then
-        if a == b then s9 n x e (q0 o m2) else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14))
+        if a == b then s9 n x e (q0 o m2) w j else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14)) w j
       else bnew
-    else if k == 93 then if s17 x (s5 x p k) 0 == 1 then s9 n x (s5 x p k) o else bnew
+    else if k == 93 then if s17 x (s5 x p k) 0 == 1 then s9 n x (s5 x p k) o w j else bnew
     else if k == 95 then
       let b := if rd x (p + 2) == 45 then s15 (len' x) x (p + 3) else if rd x (p + 2) == 33 then s15 (len' x) x (p + 3) else p + 3;
       if b == 0 then bnew else if s11 (len' x) x b 0 == 0 then bnew
-      else if rd x (p + 2) == 45 then if s17 x (s11 (len' x) x b 0) 2 == 1 then s9 n x (s11 (len' x) x b 0) o else bnew
-      else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o else bnew
-      else s9 n x (s11 (len' x) x b 0) o
+      else if rd x (p + 2) == 45 then if s17 x (s11 (len' x) x b 0) 2 == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew
+      else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew
+      else s9 n x (s11 (len' x) x b 0) o w j
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
-        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew)
+        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j else bnew)
       else bnew
-    else s9 n x (s5 x p k) (q0 o k)
+    else s9 n x (s5 x p k) (q0 o k) w j
 
-def s10 (x : List UInt8) : Buf := s9 16777216 x 0 bnew
+-- the raw lexer: no `;` is put in (`s10`, Nano/Lexer/Lay.lean, is the lexer the driver calls: it handles a `let` without `;`)
+def s43 (x : List UInt8) : Buf := s9 16777216 x 0 bnew (bpush bnew 0) 0
 
 end C

@@ -108,7 +108,7 @@ theorem progEq_eq : ∀ {o : Option (List DefA)} {m : List DefA}, progEq o m = t
         rw [defEq_eq h1, ih m hl (fun x hx => ha x (List.mem_cons_of_mem _ hx))]
 
 /-- **the certificate rule** -/
-theorem cert_of {x : List UInt8} {ts : List UInt64} {p : List DefA} (f : List UInt8 → List UInt8) (hx : x.length < 2 ^ 32)
+theorem cert_of {x : List UInt8} {ts : List UInt64} {p : List DefA} (f : List UInt8 → List UInt8) (hx : x.length < 2 ^ 31)
     (hl : C.s10 x = ts) (hd : DsSpec.ds ts = some ts) (hts : ts ≠ []) (hp : progEq (refParse ts) p = true) (hn : NumSpec.numOkP p = true) (hs : ∀ inp, Sem κC p inp = .ok (f inp)) :
     ∀ inp, srcRun ⟨x⟩ inp = some (f inp) := by
   intro inp
@@ -116,7 +116,7 @@ theorem cert_of {x : List UInt8} {ts : List UInt64} {p : List DefA} (f : List UI
   simp [srcRun, hpo, hs inp, Except.toOption]
 
 /-- the certificate rule for inputs of bounded length (fuel loops count input bytes in a 64-bit word) -/
-theorem cert_of' {x : List UInt8} {ts : List UInt64} {p : List DefA} (f : List UInt8 → List UInt8) (hx : x.length < 2 ^ 32)
+theorem cert_of' {x : List UInt8} {ts : List UInt64} {p : List DefA} (f : List UInt8 → List UInt8) (hx : x.length < 2 ^ 31)
     (hl : C.s10 x = ts) (hd : DsSpec.ds ts = some ts) (hts : ts ≠ []) (hp : progEq (refParse ts) p = true) (hn : NumSpec.numOkP p = true)
     (hs : ∀ inp, inp.length < 2 ^ 64 → Sem κC p inp = .ok (f inp)) :
     ∀ inp, inp.length < 2 ^ 64 → srcRun ⟨x⟩ inp = some (f inp) := by

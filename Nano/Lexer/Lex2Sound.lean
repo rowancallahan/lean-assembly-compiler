@@ -1,5 +1,6 @@
 import Nano.Lexer.Lex2
 import Nano.Lexer.Lex2Spec
+import Nano.Lexer.NlSpec
 import Nano.Base.U64
 namespace LexSpec
 open C
@@ -2428,20 +2429,101 @@ theorem s40_eq : ∀ (n : Nat) (x : List UInt8) (i e a : UInt64), x.length < 2 ^
     · have : e.toNat - i.toNat = 0 := by have := UInt64.le_iff_toNat_le.1 (UInt64.not_lt.1 hlt); omega
       rw [ite_eq_right hlt, this]; simp
 
-theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.length < 2 ^ 32 → p.toNat ≤ x.length →
-    s9 n x p o = t → t ≠ [] → ∃ t', Lexes (x.drop p.toNat) t' ∧ t = o ++ t'
-  | 0, x, p, o, t, hx, hp, h, ht => by
+/-- the Buf `sq` of byte offsets `sl` (then one more word `sv`) read from index `j` -/
+structure SB (sq : Buf) (sl : List Nat) (sv j : UInt64) : Prop where
+  e : sq = sl.map Nat.toUInt64 ++ [sv]
+  lt : ∀ i ∈ sl, i < 2 ^ 64
+  len : sl.length < 2 ^ 32
+  j : j.toNat ≤ sl.length
+
+theorem SB.j1 {sq : Buf} {sl : List Nat} {sv j : UInt64} (h : SB sq sl sv j) : (j + 1).toNat = j.toNat + 1 := by
+  have := h.len; have := h.j; rw [UInt64.toNat_add]; simp; omega
+
+theorem SB.bs {sq : Buf} {sl : List Nat} {sv j : UInt64} (h : SB sq sl sv j) : (bsize sq).toNat = sl.length + 1 := by
+  have := h.len; rw [h.e]; simp [bsize]; omega
+
+theorem SB.s44 {sq : Buf} {sl : List Nat} {sv j : UInt64} (h : SB sq sl sv j) (p : UInt64) :
+    (s44 sq j p == 1) = decide ((sl.drop j.toNat).head? = some p.toNat) := by
+  unfold C.s44
+  have hlt : (j + 1 < bsize sq) ↔ j.toNat < sl.length := by rw [UInt64.lt_iff_toNat_lt, h.j1, h.bs]; omega
+  by_cases c : j.toNat < sl.length
+  · rw [ite_eq_left (hlt.2 c)]
+    have hd : sl.drop j.toNat = sl[j.toNat] :: sl.drop (j.toNat + 1) := List.drop_eq_getElem_cons c
+    have hb : bget sq j = (sl[j.toNat]).toUInt64 := by rw [h.e]; simp [bget, List.getD, List.getElem?_append, c]
+    have hl := h.lt sl[j.toNat] (List.getElem_mem c)
+    rw [hd, hb]
+    by_cases e : sl[j.toNat] = p.toNat
+    · have : (sl[j.toNat]).toUInt64 = p := by rw [e]; simp
+      simp [e]
+    · have : ¬ (sl[j.toNat]).toUInt64 = p := fun q => e (by rw [← q]; simp; omega)
+      simp [this, e, List.getElem?_eq_getElem c]
+  · rw [ite_eq_right (fun q => c (hlt.1 q))]
+    have : sl.drop j.toNat = [] := List.drop_eq_nil_of_le (by omega)
+    simp [this]
+
+theorem SB.next {sq : Buf} {sl : List Nat} {sv j : UInt64} {i : Nat} (h : SB sq sl sv j)
+    (hd : (sl.drop j.toNat).head? = some i) : SB sq sl sv (j + 1) ∧ sl.drop j.toNat = i :: sl.drop (j + 1).toNat := by
+  have c : j.toNat < sl.length := by
+    apply Classical.byContradiction; intro c
+    have : sl.drop j.toNat = [] := List.drop_eq_nil_of_le (by omega)
+    simp [this] at hd
+  have hd' : sl.drop j.toNat = sl[j.toNat] :: sl.drop (j.toNat + 1) := List.drop_eq_getElem_cons c
+  rw [hd'] at hd; simp only [List.head?_cons, Option.some.injEq] at hd
+  exact ⟨⟨h.e, h.lt, h.len, by rw [h.j1]; omega⟩, by rw [hd', h.j1, hd]⟩
+
+theorem SB.fin {sq : Buf} {sl : List Nat} {sv j : UInt64} (h : SB sq sl sv j) :
+    (j + 1 == bsize sq) = decide (sl.drop j.toNat = []) := by
+  have hj := h.j
+  have : (j + 1 = bsize sq) ↔ j.toNat = sl.length := by rw [← UInt64.toNat_inj, h.j1, h.bs]; omega
+  by_cases c : j.toNat = sl.length
+  · simp [this.2 c, c]
+  · have : ¬ (j + 1 = bsize sq) := fun q => c (this.1 q)
+    have hne : sl.drop j.toNat ≠ [] := fun q => by
+      have := congrArg List.length q; simp at this; omega
+    simp [this, hne]
+
+/-- no offsets: `LexesS` is `Lexes` -/
+theorem lexesS_nil {n : Nat} {l : List UInt8} {t : List UInt64} (h : LexesS n [] l t) : Lexes l t := by
+  generalize hs : ([] : List Nat) = s at h
+  induction h with
+  | nil => exact .nil
+  | site _ _ _ => cases hs
+  | cons _ hst _ ih => exact .cons hst (ih hs)
+
+theorem lexes_S {n : Nat} {l : List UInt8} {t : List UInt64} (h : Lexes l t) : LexesS n [] l t := by
+  induction h with
+  | nil => exact .nil
+  | cons hst _ ih => exact .cons (fun i hi => by simp at hi) hst ih
+
+theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq : Buf) (j : UInt64) (sl : List Nat)
+    (sv : UInt64), SB sq sl sv j → x.length < 2 ^ 32 → p.toNat ≤ x.length →
+    s9 n x p o sq j = t → t ≠ [] → ∃ t', LexesS x.length (sl.drop j.toNat) (x.drop p.toNat) t' ∧ t = o ++ t'
+  | 0, x, p, o, t, sq, j, sl, sv, hw, hx, hp, h, ht => by
       exact absurd (by simpa [s9, bnew] using h.symm) ht
-  | n + 1, x, p, o, t, hx, hp, h, ht => by
+  | n + 1, x, p, o, t, sq, j, sl, sv, hw0, hx, hp, h, ht => by
       have hk := s4_kind x p hx hp
       simp only [s9] at h
-      rw [hk] at h
+      rw [hk, hw0.s44 p] at h
+      by_cases hsite : (sl.drop j.toNat).head? = some p.toNat
+      · rw [ite_eq_left (by simpa using hsite)] at h
+        obtain ⟨hw1, hd1⟩ := hw0.next hsite
+        obtain ⟨t', hL, ht'⟩ := s9_sound n x p _ t sq (j + 1) sl sv hw1 hx hp h ht
+        refine ⟨13 :: t', ?_, by rw [ht', show q0 o 13 = o ++ [13] from rfl]; simp⟩
+        rw [hd1]; exact LexesS.site (by simp; omega) hL
+      rw [ite_eq_right (by simpa using hsite)] at h
+      have hw := hw0
       rcases hdp : x.drop p.toNat with _ | ⟨c, r⟩
       · rw [hdp] at h
         have : kind [] = 91 := by simp [kind]
-        simp [this] at h
-        exact ⟨[], Lexes.nil, by simp [h]⟩
+        simp only [this, hw.fin] at h
+        simp at h
+        by_cases he : sl.length ≤ j.toNat
+        · rw [ite_eq_left he] at h; rw [List.drop_eq_nil_of_le he]; exact ⟨[], LexesS.nil, by simp [h]⟩
+        · rw [ite_eq_right he] at h; exact absurd (by simpa [bnew] using h.symm) ht
       · rw [hdp] at h
+        have NS : ∀ i, (sl.drop j.toNat).head? = some i → i + (c :: r).length ≠ x.length := fun i hi e => by
+          have e2 : (c :: r).length = x.length - p.toNat := by rw [← hdp]; simp
+          rw [e2] at e; exact hsite (by rw [hi]; congr 1; omega)
         have hl : p.toNat < x.length := by
           have := congrArg List.length hdp; simp at this; omega
         have hr : ∀ m, x.drop (p.toNat + m) = (c :: r).drop m := fun m => by rw [← hdp, List.drop_drop]
@@ -2461,16 +2543,16 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             ⟨e, he, hke, hst, hpre⟩ | ⟨hk5, hall, hst⟩ | hk0 | ⟨e, he, hke, hst⟩ | ⟨hk14, hst⟩ | ⟨hk92, hst⟩ | ⟨hk98, hst⟩ | ⟨hk97, hst⟩ | ⟨hk93, hst⟩
         · simp [hk90] at h
           have hp1 := inc_toNat (p := p) (n := x.length) hl hx
-          obtain ⟨t', hL, ht'⟩ := s9_sound n x (p + 1) o t hx (by omega) h ht
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x (p + 1) o t sq j sl sv hw hx (by omega) h ht
           rw [hp1, hr 1] at hL
-          exact ⟨[] ++ t', Lexes.cons hst (by simpa using hL), by simpa using ht'⟩
+          exact ⟨[] ++ t', LexesS.cons NS hst (by simpa using hL), by simpa using ht'⟩
         · simp [hk94] at h
           obtain ⟨hp2, hp2l, hr2⟩ := two 45 hr0
           rw [l10] at h
           obtain ⟨hq1, hq2⟩ := s12_drop x (p + 2) 10 hx (by omega)
-          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t hx hq1 h ht
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx hq1 h ht
           rw [hq2, hp2, hr2] at hL
-          exact ⟨[] ++ t', Lexes.cons hst hL, by simpa using ht'⟩
+          exact ⟨[] ++ t', LexesS.cons NS hst hL, by simpa using ht'⟩
         · simp [s23, hk95] at h
           obtain ⟨hp2, hp2l, hr2⟩ := two 45 hr0
           have hlenr : r.length = x.length - p.toNat - 1 := by simp at hlenc; omega
@@ -2510,8 +2592,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             · rename_i hs17
               have hdn := s17_sound x _ 2 hx w1 (by simpa using hs17)
               simp at hdn
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t hx w1 h ht
-              refine ⟨[] ++ t', Lexes.cons (by rw [hst, ite_eq_left hc, hd]; simp at w2; simp [w2, dc, hdn]) hL, by simpa using ht'⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx w1 h ht
+              refine ⟨[] ++ t', LexesS.cons NS (by rw [hst, ite_eq_left hc, hd]; simp at w2; simp [w2, dc, hdn]) hL, by simpa using ht'⟩
             · exact absurd (by simpa [bnew] using h.symm) ht
           by_cases d33 : r.tail.getD 0 0 = 33
           · have y33 : (r.tail.getD 0 0).toUInt64 = 33 := by rw [d33]; rfl
@@ -2539,8 +2621,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             split at h
             · rename_i hs24
               have hcn := s24_sound x _ hx w1 (by simpa using hs24)
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t hx w1 h ht
-              refine ⟨[] ++ t', Lexes.cons (by rw [hst, ite_eq_left hc, hd]; simp at w2; simp [w2, dc, hcn]) hL, by simpa using ht'⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx w1 h ht
+              refine ⟨[] ++ t', LexesS.cons NS (by rw [hst, ite_eq_left hc, hd]; simp at w2; simp [w2, dc, hcn]) hL, by simpa using ht'⟩
             · exact absurd (by simpa [bnew] using h.symm) ht
           have n45 : ¬ (r.tail.getD 0 0).toUInt64 = 45 := by rw [l45]; exact nlit _ _ d45
           have n33 : ¬ (r.tail.getD 0 0).toUInt64 = 33 := by rw [l33]; exact nlit _ _ d33
@@ -2561,10 +2643,10 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             rw [show p.toNat + 3 = p.toNat + 2 + 1 by omega, ← List.tail_drop, hr2]
           obtain ⟨hq1, hq2⟩ := s11_sound _ x (p + 3) 0 hx (by omega) (by simp) hne
           rw [hp3, hr3] at hq2
-          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t hx hq1 h ht
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx hq1 h ht
           have nd : (r.tail.head? == some 45) = false := by simpa using fun e => d45 (h45.1 e)
           have nd3 : (r.tail.head? == some 33) = false := by simpa using fun e => d33 (h33.1 e)
-          refine ⟨[] ++ t', Lexes.cons (by
+          refine ⟨[] ++ t', LexesS.cons NS (by
             rw [hst, ite_eq_right hc]; simp at hq2
             simp only [hq2, Option.bind_some, nd, nd3, Bool.false_and, Bool.false_eq_true, ite_false]) hL, by simpa using ht'⟩
         · simp [s23, hk96] at h
@@ -2592,8 +2674,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
                 have := UInt64.lt_iff_toNat_lt.1 hcnt
                 rw [hc, show (2 : UInt64).toNat = 2 from rfl] at this
                 exact decide_eq_true (by omega)
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t hx hq1 h ht
-              exact ⟨[] ++ t', Lexes.cons (by rw [hst, hq2]; simp only [Option.bind_some, hdn, hon, Bool.and_true, ↓reduceIte]) hL,
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx hq1 h ht
+              exact ⟨[] ++ t', LexesS.cons NS (by rw [hst, hq2]; simp only [Option.bind_some, hdn, hon, Bool.and_true, ↓reduceIte]) hL,
                 by simpa using ht'⟩
             · rw [ite_eq_right hcnt] at h; exact absurd (by simpa [bnew] using h.symm) ht
           · exact absurd (by simpa [bnew] using h.symm) ht
@@ -2606,9 +2688,9 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           have hlenc : (c :: r).length = x.length - p.toNat := by rw [← hdp]; simp
           have hq : (p + e.1.length.toUInt64).toNat = p.toNat + e.1.length := by
             simp [UInt64.toNat_add]; omega
-          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ _ t hx (by rw [hq]; omega) h ht
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ _ t sq j sl sv hw hx (by rw [hq]; omega) h ht
           rw [hq, hr] at hL
-          refine ⟨[e.2] ++ t', Lexes.cons hst hL, ?_⟩
+          refine ⟨[e.2] ++ t', LexesS.cons NS hst hL, ?_⟩
           rw [ht', q0_eq, (and255'.1 e he)]; simp
         · simp [hk5] at h
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
@@ -2622,9 +2704,9 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             rw [ite_eq_left (by simpa [numN] using hbig)] at hst
             have hv := s6_eq (len' x) x p ee 0 hx wb2 hm (by unfold len'; omega) (by rw [wb4]; exact hall)
             rw [wb4] at hv
-            obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t hx wb2 h ht
+            obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t sq j sl sv hw hx wb2 h ht
             rw [wb3] at hL
-            refine ⟨(5 :: le8 (numVal ((c :: r).takeWhile isW))) ++ t', Lexes.cons hst hL, ?_⟩
+            refine ⟨(5 :: le8 (numVal ((c :: r).takeWhile isW))) ++ t', LexesS.cons NS hst hL, ?_⟩
             rw [ht', s8_eq, q0_eq]
             have hnv : (s6 (len' x) x p ee 0).toNat = numVal ((c :: r).takeWhile isW) := by rw [hv]; simp [numVal]
             have h5' : (5 : UInt64) &&& 255 = 5 := by decide
@@ -2639,9 +2721,9 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           by_cases h34 : s34 (len' x) x (if s36 x p ee = 10 then p else p + 2) ee 0 (s36 x p ee) 1 = 1
           · rw [ite_eq_left h34] at h
             obtain ⟨hstep, hval⟩ := num_ok x p ee hx c r hdp wb1 wb2 wb4 hk0 hb0 h34
-            obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t hx wb2 h ht
+            obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t sq j sl sv hw hx wb2 h ht
             rw [wb3] at hL
-            refine ⟨_ ++ t', Lexes.cons hstep hL, ?_⟩
+            refine ⟨_ ++ t', LexesS.cons NS hstep hL, ?_⟩
             have h5' : (5 : UInt64) &&& 255 = 5 := by decide
             rw [ht', s8_eq, q0_eq, hval, h5']; simp
           · rw [ite_eq_right h34] at h; exact absurd (by simpa [bnew] using h.symm) ht
@@ -2651,9 +2733,9 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
           rw [s5_word x p e.2 (Or.inr (Or.inr ⟨e, he, rfl⟩))] at h
           generalize hed : s1 (len' x) x p = ee at *
-          obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t hx wb2 h ht
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t sq j sl sv hw hx wb2 h ht
           rw [wb3] at hL
-          refine ⟨[e.2] ++ t', Lexes.cons hst hL, ?_⟩
+          refine ⟨[e.2] ++ t', LexesS.cons NS hst hL, ?_⟩
           rw [ht', q0_eq, (and255'.2 e he)]; simp
         · simp [hk14] at h
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
@@ -2663,9 +2745,9 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
           have hv := s7_eq (len' x) x p ee (q0 o 14) hx wb2 hm (by unfold len'; omega)
           rw [wb4] at hv
           rw [hv] at h
-          obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t hx wb2 h ht
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t sq j sl sv hw hx wb2 h ht
           rw [wb3] at hL
-          refine ⟨(14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0]) ++ t', Lexes.cons hst hL, ?_⟩
+          refine ⟨(14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0]) ++ t', LexesS.cons NS hst hL, ?_⟩
           rw [ht', q0_eq]
           have h14' : (14 : UInt64) &&& 255 = 14 := by decide
           rw [h14']; simp
@@ -2685,8 +2767,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             split at h
             · rename_i hab
               have hab' : a = b := by simpa using hab
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t hx z3 h ht
-              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', Lexes.cons hst hL, ?_⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
+              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq]; subst hab'; simp (config := {decide := true}) [scopeTok]
             · rename_i hab
               have hab' : a ≠ b := by simpa using hab
@@ -2697,8 +2779,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
                 intro e0; have := congrArg List.length e0; simp at this; omega
               have hv := s7_eq (len' x) x a b (q0 (q0 o 48) 14) hx z2 z1 (by unfold len'; omega)
               rw [hv] at h
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t hx z3 h ht
-              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', Lexes.cons hst hL, ?_⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
+              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq, q0_eq]; simp (config := {decide := true}) [scopeTok, hne]
           · exact absurd (by simpa [bnew] using h.symm) ht
         · simp [s23, hk98] at h
@@ -2717,8 +2799,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             split at h
             · rename_i hab
               have hab' : a = b := by simpa using hab
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t hx z3 h ht
-              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', Lexes.cons hst hL, ?_⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
+              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq]; subst hab'; simp (config := {decide := true}) [scopeTok]
             · rename_i hab
               have hab' : a ≠ b := by simpa using hab
@@ -2729,8 +2811,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
                 intro e0; have := congrArg List.length e0; simp at this; omega
               have hv := s7_eq (len' x) x a b (q0 (q0 o 48) 14) hx z2 z1 (by unfold len'; omega)
               rw [hv] at h
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t hx z3 h ht
-              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', Lexes.cons hst hL, ?_⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
+              refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq, q0_eq]; simp (config := {decide := true}) [scopeTok, hne]
           · exact absurd (by simpa [bnew] using h.symm) ht
         · simp [s23, hk97] at h
@@ -2749,8 +2831,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             split at h
             · rename_i hab
               have hab' : a = b := by simpa using hab
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t hx z3 h ht
-              refine ⟨scopeTok false ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', Lexes.cons hst hL, ?_⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
+              refine ⟨scopeTok false ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq]; subst hab'; simp (config := {decide := true}) [scopeTok]
             · rename_i hab
               have hab' : a ≠ b := by simpa using hab
@@ -2761,8 +2843,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
                 intro e0; have := congrArg List.length e0; simp at this; omega
               have hv := s7_eq (len' x) x a b (q0 (q0 o 49) 14) hx z2 z1 (by unfold len'; omega)
               rw [hv] at h
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t hx z3 h ht
-              refine ⟨scopeTok false ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', Lexes.cons hst hL, ?_⟩
+              obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
+              refine ⟨scopeTok false ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq, q0_eq]; simp (config := {decide := true}) [scopeTok, hne]
           · exact absurd (by simpa [bnew] using h.symm) ht
         · simp [s23, hk93] at h
@@ -2773,17 +2855,20 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf), x.le
             have hdn := s17_sound x _ 0 hx wb2 (by simpa using hs17)
             simp at hdn
             rw [wb3] at hdn
-            obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t hx wb2 h ht
+            obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx wb2 h ht
             rw [wb3] at hL
-            exact ⟨[] ++ t', Lexes.cons (by rw [hst, ite_eq_left hdn]) hL, by simpa using ht'⟩
+            exact ⟨[] ++ t', LexesS.cons NS (by rw [hst, ite_eq_left hdn]) hL, by simpa using ht'⟩
           · exact absurd (by simpa [bnew] using h.symm) ht
 
-/-- Lexer soundness: if `C.s10` returns a nonempty buffer, the input lexes to exactly that buffer
-(`Lexes` = Nano/Lexer/Lex2Spec.lean; inputs under 2^32 bytes). -/
-theorem s10_sound (x : List UInt8) (hx : x.length < 2 ^ 32) (t : Buf) (h : s10 x = t) (ht : t ≠ []) :
+/-- Raw lexer soundness: if `C.s43` returns a nonempty buffer, the input lexes to exactly that buffer
+(`Lexes` = Nano/Lexer/Lex2Spec.lean; inputs under 2^32 bytes).  The lexer the driver calls is `C.s10`
+(`s10_sound`, Nano/Lexer/NlSound.lean). -/
+theorem s43_sound (x : List UInt8) (hx : x.length < 2 ^ 32) (t : Buf) (h : s43 x = t) (ht : t ≠ []) :
     Lexes x t := by
-  obtain ⟨t', hL, e⟩ := s9_sound 16777216 x 0 bnew t hx (by simp) h ht
-  simpa [bnew, e] using hL
+  obtain ⟨t', hL, e⟩ := s9_sound 16777216 x 0 bnew t (bpush bnew 0) 0 [] 0
+    ⟨rfl, fun _ hi => by simp at hi, by simp, by simp⟩ hx (by simp) h ht
+  simp only [bnew, List.nil_append] at e
+  subst e; exact lexesS_nil (by simpa using hL)
 
 /-- sanity (non-vacuity of the spec): `def x` lexes to `1, 14 (1,'x') 0`. -/
 example : Lexes [100, 101, 102, 32, 120] [1, 14, 1, 120, 0] :=

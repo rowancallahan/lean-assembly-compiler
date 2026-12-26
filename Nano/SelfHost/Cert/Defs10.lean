@@ -8,26 +8,26 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_56 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 56) :
-    Spec56 inp (defMean inp κC ms PC.d56) := by
-  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a2 : UInt64) (a3 : Buf),
-      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z56 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s56 e) n ([.w w0, .w a2, .b a3] ++ List.replicate 37 (.w 0))) (enc (C.l9 n inp a2 a3)) := by
+theorem ok_61 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 61) :
+    Spec61 inp (defMean inp κC ms PC.d61) := by
+  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a2 : Buf) (a3 : UInt64) (a4 : Buf),
+      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z61 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s61 e) n ([.w w0, .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0))) (enc (C.l9 n inp a2 a3 a4)) := by
     intro n
     induction n with
-    | zero => intro _ w0 a2 a3; rw [C.l9.eq_def]; den_match 0; unfold PC.z56; exact loop_zero (by den)
+    | zero => intro _ w0 a2 a3 a4; rw [C.l9.eq_def]; den_match 0; unfold PC.z61; exact loop_zero (by den)
     | succ n ih =>
-      intro hn w0 a2 a3
+      intro hn w0 a2 a3 a4
       rw [C.l9.eq_def]
       den_match 1
-      refine loop_succ (env1 := [.w (UInt64.ofNat n), .w a2, .b a3] ++ List.replicate 37 (.w 0)) rfl ?_
-      have hc : ∀ (a2' : UInt64) (a3' : Buf) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a2', a3') →
-          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z56 e) PC.s56 n ([.w (UInt64.ofNat n), .w a2, .b a3] ++ List.replicate 37 (.w 0))) (.cont e) env (C.l9 n inp a2' a3') :=
-        fun a2' a3' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a2' a3'⟩
-      unfold PC.s56
+      refine loop_succ (env1 := [.w (UInt64.ofNat n), .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0)) rfl ?_
+      have hc : ∀ (a2' : Buf) (a3' : UInt64) (a4' : Buf) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a2', a3', a4') →
+          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z61 e) PC.s61 n ([.w (UInt64.ofNat n), .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0))) (.cont e) env (C.l9 n inp a2' a3' a4') :=
+        fun a2' a3' a4' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a2' a3' a4'⟩
+      unfold PC.s61
       den [hc]
-  intro a0 a2 a3 hn
-  refine defMean_loop (C.l9 a0 inp a2 a3) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
-  have h := L a0 hn (UInt64.ofNat a0) a2 a3
+  intro a0 a2 a3 a4 hn
+  refine defMean_loop (C.l9 a0 inp a2 a3 a4) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
+  have h := L a0 hn (UInt64.ofNat a0) a2 a3 a4
   rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
 
 end Cert
