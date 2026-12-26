@@ -9,28 +9,13 @@ closed by then; an arm after the catch-all arm is rejected; a match inside a scr
 one match with the same value are rejected (`dupOk`; Lean: redundant alternative). -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
+import Nano.Lexer.PipeSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
 def MU : List UInt64 := [14, 1, 36, 0]
-/-- the identifiers `match`, `with`, `_` -/
-def MATCH : List UInt64 := [14, 1, 109, 1, 97, 1, 116, 1, 99, 1, 104, 0]
-def WITH : List UInt64 := [14, 1, 119, 1, 105, 1, 116, 1, 104, 0]
+/-- the identifier `_` (`match`, `with`: `MATCH`, `WITH` in Nano/Lexer/TokSplit.lean) -/
 def WILD : List UInt64 := [14, 1, 95, 0]
-
-/-- the rest of an identifier token after its `14`: `(1 b)* 0` -/
-def identTok : List UInt64 → Option (List UInt64 × List UInt64)
-  | 0 :: r => some ([0], r)
-  | 1 :: b :: r => (identTok r).map fun (w, r') => (1 :: b :: w, r')
-  | _ => none
-
-/-- the first token and the rest -/
-def splitTok : List UInt64 → Option (List UInt64 × List UInt64)
-  | [] => none
-  | k :: r =>
-    if k = 5 then (if 8 ≤ r.length then some (5 :: r.take 8, r.drop 8) else none)
-    else if k = 14 then (identTok r).map fun (w, r') => (14 :: w, r')
-    else some ([k], r)
 
 /-- an arm's pattern and the rest after its `=>` -/
 inductive Pat | lit (w : List UInt64) | wild | var (y : List UInt64) | pair (x y : List UInt64)
@@ -174,9 +159,10 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
     else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- **the desugaring**: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
-out; a text without `match` is unchanged; no redundant arm -/
-def ds (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
+/-- **the desugaring**: the scope frame (`frame`), the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), then no
+`let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm -/
+def ds (ts : List UInt64) : Option (List UInt64) :=
+  (frame (ts.length + 1) ts 0 []).bind fun a => (PipeSpec.pipe a).bind ds0
 
 /-- **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` -/
 def LexesD (x : List UInt8) (ts : List UInt64) : Prop := ∃ t0, LexSpec.Lexes x t0 ∧ ds t0 = some ts
