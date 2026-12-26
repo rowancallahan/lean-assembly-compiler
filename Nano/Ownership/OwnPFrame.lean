@@ -587,7 +587,7 @@ theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
   rw [show (u 9 == u 3) = false from rfl, ite_eq_right (by decide), show (u 9 == u 6) = false from rfl, ite_eq_right (by decide),
     show (u 9 == u 8) = false from rfl, ite_eq_right (by decide), show (u 9 == u 9) = true from rfl, ite_eq_left rfl]
   rcases o29_ok hr hΦ hS hF hV hT hB (by omega) with ⟨F2, f', hfin, ho29, hF2⟩ | herr
-  · rw [ho29]; simp only [f4, f6, rk_eq ha]
+  · rw [ho29]; simp only [f4, f6, show C.k0 = u 0 from rfl, rk_eq ha]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
       have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes

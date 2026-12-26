@@ -303,13 +303,14 @@ def u70 (x d b : Buf) (bt : UInt64) (v w : Buf) (q : UInt64) : Buf × (UInt64 ×
      let (w3, st) := u17 x w2 tp;
      let (w4, se) := u17 x w3 ep;
      let (w5, pe) := u72 x w4 ep;
+     let pr := u87 x ep;
      if ep == 0 then (b2, (2, (v2, w5)))
      else if lt == 2 then (b2, (2, (v2, w5)))
      else if le == 2 then (b2, (2, (v2, w5)))
      else if st == 2 then (b2, (2, (v2, w5)))
      else if se == 2 then (b2, (2, (v2, w5)))
      else if pe == 2 then (b2, (2, (v2, w5)))
-     else (b2, ((lt &&& (se ||| pe)) ||| (le &&& st), (v2, w5))))
+     else (b2, ((lt &&& ((se ||| pe) ||| pr)) ||| (le &&& st), (v2, w5))))
   else (b, (0, (v, w)))
 
 -- shapeOk of the leaves p[j .. e) (l: an earlier leaf is literal-only): (b, (r, (v, w))), r 1 ok, 0 rejected or error
@@ -852,7 +853,8 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
   let (f1, z0) := u79 x y1 y2 i;
   let (w1, k1) := z0;
   if k1 == 1 then
-    (let (e, z) := u48 x d (i + 6) (bget x (i + 3)) b t g s y w1 f1;
+    (let g0 := bsize g;
+     let (e, z) := u48 x d (i + 6) (bget x (i + 3)) b t g s y w1 f1;
      let (g1, z1) := z;
      let (b1, z2) := z1;
      let (t1, z3) := z2;
@@ -861,7 +863,7 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      let (ok, z6) := z5;
      let (y3, y4) := z6;
      ((if ok == 1 then
-        (if bget x e == 21 then (if u90 16777216 g1 (bsize g) == 1 then 1 else if u92 x (i + 6) == 0 then 1 else 0)
+        (if bget x e == 21 then (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) == 0 then 1 else 0)
          else 0)
        else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
   else (0, (i, (b, (t, (g, (s, (y, (w1, f1))))))))

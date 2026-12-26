@@ -340,7 +340,9 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
-  unfold ds at h
+  obtain ⟨c, h, hk⟩ := Option.bind_eq_some_iff.1 (show (dsM ts).bind NameSpec.keep = some ts' from h)
+  unfold NameSpec.keep at hk; split at hk <;> cases hk
+  unfold dsM at h
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 h
   exact ds0_tokWF (frame_tokWF ht _ _ _ _ hb) h2
 
@@ -430,10 +432,11 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
-/-- a token buffer without the name `match` and without `let x := []` desugars to itself -/
+/-- a token buffer without the name `match`, without `let x := []` and without a def named like a root name desugars to itself -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
-    (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
-  unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
+    (hn : noNilLet (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true) : ds ts = some ts := by
+  unfold ds dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega)), Option.bind_some]
+  unfold NameSpec.keep; rw [ite_eq_left hk]
 
 end DsSpec

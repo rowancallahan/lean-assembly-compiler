@@ -295,8 +295,8 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       let a := s13 (len' x) x q;
       let b := s1 (len' x) x a;
       let e := s13 (len' x) x b;
-      let m := if k == 97 then 49 else 48;
-      let m2 := if k == 97 then 51 else 50;
+      let m := if k == 97 then 49 else k0 + 48;
+      let m2 := if k == 97 then 51 else k0 + 50;
       if s22 x q a b e k == 1 then
         if a == b then s9 n x e (q0 o m2) else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14))
       else bnew
@@ -510,6 +510,2162 @@ def l9 : Nat → List UInt8 → UInt64 → Buf → UInt64
 def l10 (x : List UInt8) : UInt64 :=
   l9 (len' x) x 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
 
+def j20 (h : UInt64) : UInt64 :=
+  if h == 4318727 then 1 else
+  if h == 4318985 then 1 else
+  if h == 1603713225402136447 then 1 else
+  if h == 4321555 then 1 else
+  if h == 285434406610 then 1 else
+  if h == 18852657206554530 then 1 else
+  if h == 73365572587352 then 1 else
+  if h == 10253275532392038258 then 1 else
+  if h == 285503234303 then 1 else
+  if h == 4377080 then 1 else
+  if h == 74421341338643 then 1 else
+  if h == 1127286653 then 1 else
+  if h == 74456257092925 then 1 else
+  if h == 1127683212 then 1 else
+  if h == 289864846053 then 1 else
+  if h == 74495265435705 then 1 else
+  if h == 10670898656556528275 then 1 else
+  if h == 1144191870 then 1 else
+  if h == 10287178823333757583 then 1 else
+  if h == 4453911 then 1 else
+  if h == 75603331000624 then 1 else
+  if h == 75603331136832 then 1 else
+  if h == 75603331260406 then 1 else
+  if h == 19430056133924426 then 1 else
+  if h == 19430056135054985 then 1 else
+  if h == 75603331722749 then 1 else
+  if h == 75603331731279 then 1 else
+  if h == 19430056322440383 then 1 else
+  if h == 1144655211 then 1 else
+  if h == 294176389294 then 1 else
+  if h == 19430056338487969 then 1 else
+  if h == 8561508472576057620 then 1 else
+  if h == 4993534709120627781 then 1 else
+  if h == 10513079158042278297 then 1 else
+  if h == 10353789628997838957 then 1 else
+  if h == 18201649191477332003 then 1 else
+  if h == 18201649191477333758 then 1 else
+  if h == 18201649191477333773 then 1 else
+  if h == 7969420161299912440 then 1 else
+  if h == 10797591561158621584 then 1 else
+  if h == 5621468729024064779 then 1 else
+  if h == 4518435 then 1 else
+  if h == 9176821942661807287 then 1 else
+  if h == 9176821942661810900 then 1 else
+  if h == 15242460995210704217 then 1 else
+  if h == 15706741902972540170 then 1 else
+  if h == 4521758 then 1 else
+  if h == 76768044813902 then 1 else
+  if h == 19729444178630085 then 1 else
+  if h == 4576221 then 1 else
+  if h == 4578796 then 1 else
+  if h == 19975003275493267 then 1 else
+  if h == 6984025106337521533 then 1 else
+  if h == 5560277178916527313 then 1 else
+  if h == 302868115727 then 1 else
+  if h == 13083234448529472539 then 1 else
+  if h == 17846 then 1 else
+  if h == 5142221102113530882 then 1 else
+  if h == 13506449526409198962 then 1 else
+  if h == 77858663403860 then 1 else
+  if h == 77884871253609 then 1 else
+  if h == 18313179983649988579 then 1 else
+  if h == 20016411912177597 then 1 else
+  if h == 77884974026880 then 1 else
+  0
+
+def j21 (h : UInt64) : UInt64 :=
+  if h == 307026626539 then 1 else
+  if h == 4650525 then 1 else
+  if h == 307213540598 then 1 else
+  if h == 20291147142970459 then 1 else
+  if h == 14805654867482840053 then 1 else
+  if h == 307264656350 then 1 else
+  if h == 78967016681989 then 1 else
+  if h == 12267395294640558970 then 1 else
+  if h == 1195582324 then 1 else
+  if h == 5217416934584678982 then 1 else
+  if h == 20301233208502241 then 1 else
+  if h == 18316 then 1 else
+  if h == 18331 then 1 else
+  if h == 20571457202782627 then 1 else
+  if h == 1226489681 then 1 else
+  if h == 1226492251 then 1 else
+  if h == 5350536143476123626 then 1 else
+  if h == 20819215713714080 then 1 else
+  if h == 1226689131 then 1 else
+  if h == 4773374 then 1 else
+  if h == 1227285096 then 1 else
+  if h == 1227286646 then 1 else
+  if h == 4775945 then 1 else
+  if h == 20834919877713810 then 1 else
+  if h == 1227483262 then 1 else
+  if h == 315511876041 then 1 else
+  if h == 4915200952508634065 then 1 else
+  if h == 8828047808712228676 then 1 else
+  if h == 1227682930 then 1 else
+  if h == 1228011649 then 1 else
+  if h == 5359761992347630118 then 1 else
+  if h == 13905058362865585893 then 1 else
+  if h == 12399786292130644114 then 1 else
+  if h == 5359762144761246488 then 1 else
+  if h == 7751228969618666687 then 1 else
+  if h == 18840 then 1 else
+  if h == 319876197092 then 1 else
+  if h == 18861 then 1 else
+  if h == 4847893 then 1 else
+  if h == 13943701400449757832 then 1 else
+  if h == 82326137715829 then 1 else
+  if h == 4849963 then 1 else
+  if h == 320335218834 then 1 else
+  if h == 320335219344 then 1 else
+  if h == 320335220117 then 1 else
+  if h == 1246440547 then 1 else
+  if h == 21157821177179318 then 1 else
+  if h == 320335232258 then 1 else
+  if h == 4849965 then 1 else
+  if h == 5437562311222196240 then 1 else
+  if h == 19601 then 1 else
+  if h == 19616 then 1 else
+  if h == 11334530052004430045 then 1 else
+  if h == 14738575845036372835 then 1 else
+  if h == 13033959866246741324 then 1 else
+  if h == 13034230090241021710 then 1 else
+  if h == 11009353494159848323 then 1 else
+  if h == 15064475129340985178 then 1 else
+  if h == 526948044849689519 then 1 else
+  if h == 11009292065010615529 then 1 else
+  if h == 7036217430166793789 then 1 else
+  if h == 14071415425424995102 then 1 else
+  if h == 1296765056 then 1 else
+  if h == 1297033884 then 1 else
+  0
+
+def j22 (h : UInt64) : UInt64 :=
+  if h == 15329848121905577356 then 1 else
+  if h == 337275746530 then 1 else
+  if h == 5110822 then 1 else
+  if h == 10445247077892979468 then 1 else
+  if h == 5112868 then 1 else
+  if h == 5114400 then 1 else
+  if h == 337801691119 then 1 else
+  if h == 17892437598946849348 then 1 else
+  if h == 5117759217651183568 then 1 else
+  if h == 5545289702976012324 then 1 else
+  if h == 16357097092506556791 then 1 else
+  if h == 16363048042116878539 then 1 else
+  if h == 17892442100728002648 then 1 else
+  if h == 5695972855132190733 then 1 else
+  if h == 5118616900821457854 then 1 else
+  if h == 5118630354714652880 then 1 else
+  if h == 5769171928287625508 then 1 else
+  if h == 16357097092624521598 then 1 else
+  if h == 16363048072433833938 then 1 else
+  if h == 17892456592820656706 then 1 else
+  if h == 6653161082840067575 then 1 else
+  if h == 7232884375937748555 then 1 else
+  if h == 16363048103157517040 then 1 else
+  if h == 5122374955632917157 then 1 else
+  if h == 13134037340488829662 then 1 else
+  if h == 13445491681336071827 then 1 else
+  if h == 5115950 then 1 else
+  if h == 5176867 then 1 else
+  if h == 22583930201147822 then 1 else
+  if h == 87875215652697 then 1 else
+  if h == 20147 then 1 else
+  if h == 87892225582675 then 1 else
+  if h == 5177882 then 1 else
+  if h == 16941485318341760897 then 1 else
+  if h == 5808097398598341722 then 1 else
+  if h == 13597619959088274428 then 1 else
+  if h == 5180465 then 1 else
+  if h == 346371747032 then 1 else
+  if h == 16127383662968507318 then 1 else
+  if h == 5246242 then 1 else
+  if h == 89061809252985 then 1 else
+  if h == 22888884978017229 then 1 else
+  if h == 20417 then 1 else
+  if h == 89069736587082 then 1 else
+  if h == 1348542848 then 1 else
+  if h == 5247269 then 1 else
+  if h == 5883001757087888954 then 1 else
+  if h == 89995259560287 then 1 else
+  if h == 350294662623 then 1 else
+  if h == 5009065589965350865 then 1 else
+  if h == 350363157733 then 1 else
+  if h == 90056265651265 then 1 else
+  if h == 1363479685 then 1 else
+  if h == 90064498459188 then 1 else
+  if h == 350447764976 then 1 else
+  if h == 11084835216048794319 then 1 else
+  if h == 20665 then 1 else
+  if h == 5312566 then 1 else
+  if h == 1365525653 then 1 else
+  if h == 1365724572 then 1 else
+  if h == 1382698409 then 1 else
+  if h == 6031980884561323609 then 1 else
+  if h == 18242403900650731643 then 1 else
+  if h == 5441063 then 1 else
+  0
+
+def j23 (h : UInt64) : UInt64 :=
+  if h == 23740879724270496 then 1 else
+  if h == 23740879724270503 then 1 else
+  if h == 23740901670096001 then 1 else
+  if h == 6101418409007963198 then 1 else
+  if h == 1398616473 then 1 else
+  if h == 6101422966924554538 then 1 else
+  if h == 92456317202607011 then 1 else
+  if h == 23758875186531044 then 1 else
+  if h == 363246277068 then 1 else
+  if h == 1414007169 then 1 else
+  if h == 24008922960091337 then 1 else
+  if h == 17792121961075377070 then 1 else
+  if h == 21415 then 1 else
+  if h == 24009913461477807 then 1 else
+  if h == 5508136 then 1 else
+  if h == 5508137 then 1 else
+  if h == 24029085923919284 then 1 else
+  if h == 6175475108690039847 then 1 else
+  if h == 93498442045544 then 1 else
+  if h == 8573657996299143516 then 1 else
+  if h == 8267560277443241385 then 1 else
+  if h == 8267560277443241392 then 1 else
+  if h == 896983449079761801 then 1 else
+  if h == 9163817555226947324 then 1 else
+  if h == 363874206705 then 1 else
+  if h == 972476379329349555 then 1 else
+  if h == 93515993107536 then 1 else
+  if h == 93550807742837 then 1 else
+  if h == 1783307899577303419 then 1 else
+  if h == 93563556913486 then 1 else
+  if h == 15588272487587216793 then 1 else
+  if h == 93563556913493 then 1 else
+  if h == 5511979 then 1 else
+  if h == 93563604865093 then 1 else
+  if h == 93563844489836 then 1 else
+  if h == 93563844757367 then 1 else
+  if h == 5512234 then 1 else
+  if h == 6180068545877446473 then 1 else
+  if h == 217946968479386771 then 1 else
+  if h == 6296752419038636168 then 1 else
+  if h == 93567936292470 then 1 else
+  if h == 14279828809793199613 then 1 else
+  if h == 1857646140995846081 then 1 else
+  if h == 24046959645459436 then 1 else
+  if h == 5512245 then 1 else
+  if h == 6180084259495897947 then 1 else
+  if h == 93585674808197 then 1 else
+  if h == 1432302227 then 1 else
+  if h == 368220627466 then 1 else
+  if h == 94662372914511 then 1 else
+  if h == 6252374150126557487 then 1 else
+  if h == 6252374150126825018 then 1 else
+  if h == 368389052424 then 1 else
+  if h == 1433425568 then 1 else
+  if h == 6255287965645210147 then 1 else
+  if h == 7246075099509985693 then 1 else
+  if h == 95618501128679 then 1 else
+  if h == 95618501129189 then 1 else
+  if h == 95618501129962 then 1 else
+  if h == 372056424632 then 1 else
+  if h == 372107014628 then 1 else
+  if h == 372225841904 then 1 else
+  if h == 372684153097 then 1 else
+  if h == 1450132896 then 1 else
+  0
+
+def j24 (h : UInt64) : UInt64 :=
+  if h == 96861618488435 then 1 else
+  if h == 1467173522 then 1 else
+  if h == 2514385575150034716 then 1 else
+  if h == 4627050141316834649 then 1 else
+  if h == 3351432265047869847 then 1 else
+  if h == 385789125112 then 1 else
+  if h == 1534413728 then 1 else
+  if h == 12037521246466514836 then 1 else
+  if h == 14672314020992216548 then 1 else
+  if h == 7650645667875963479 then 1 else
+  if h == 1313607171562742075 then 1 else
+  if h == 16415871889156384272 then 1 else
+  if h == 15495976122373303998 then 1 else
+  if h == 7260357247498396335 then 1 else
+  if h == 8182298002942173100 then 1 else
+  if h == 8182298002942173101 then 1 else
+  if h == 11302832015611771014 then 1 else
+  if h == 14612677420991562756 then 1 else
+  if h == 16137669898963001438 then 1 else
+  if h == 7690374823802805004 then 1 else
+  if h == 7690374823802805005 then 1 else
+  if h == 13012545973020235642 then 1 else
+  if h == 14313589282154857898 then 1 else
+  if h == 2624721595851732348 then 1 else
+  if h == 16911028969118582062 then 1 else
+  if h == 5561054524135850405 then 1 else
+  if h == 7690374867682590252 then 1 else
+  if h == 13775783957796527186 then 1 else
+  if h == 1865207478862292360 then 1 else
+  if h == 7690374933000295724 then 1 else
+  if h == 5663197462094802738 then 1 else
+  if h == 8198464177195755328 then 1 else
+  if h == 9092314067214263240 then 1 else
+  if h == 8181621702726438906 then 1 else
+  if h == 11539018872323448639 then 1 else
+  if h == 8966667786329598833 then 1 else
+  if h == 8635537465264911965 then 1 else
+  if h == 12576980213643317624 then 1 else
+  if h == 12576980213643317625 then 1 else
+  if h == 12576980213643317626 then 1 else
+  if h == 12576980213643317627 then 1 else
+  if h == 12576980213643317628 then 1 else
+  if h == 12576980213643317629 then 1 else
+  if h == 14569028719103009961 then 1 else
+  if h == 14935277033272388743 then 1 else
+  if h == 13033291379644036327 then 1 else
+  if h == 350314920719183928 then 1 else
+  if h == 16243970605882266004 then 1 else
+  if h == 350314972781383492 then 1 else
+  if h == 16243971744704341875 then 1 else
+  if h == 350314972916519746 then 1 else
+  if h == 4440407224292819443 then 1 else
+  if h == 16543628418630962094 then 1 else
+  if h == 351480969745270624 then 1 else
+  if h == 351480974004638536 then 1 else
+  if h == 17527465575823874060 then 1 else
+  if h == 14866247608755994880 then 1 else
+  if h == 5893786648182303219 then 1 else
+  if h == 5952485002867099483 then 1 else
+  if h == 1274591614585108305 then 1 else
+  if h == 13084269757417949133 then 1 else
+  if h == 6061202647224952905 then 1 else
+  if h == 5759043879393671987 then 1 else
+  if h == 14156439037415592408 then 1 else
+  0
+
+def j25 (h : UInt64) : UInt64 :=
+  if h == 14156439094145738998 then 1 else
+  if h == 9170789636029847430 then 1 else
+  if h == 6915088241568360289 then 1 else
+  if h == 10854771546567565941 then 1 else
+  if h == 14191022771578599536 then 1 else
+  if h == 11430182386621744910 then 1 else
+  if h == 17574387316851655224 then 1 else
+  if h == 9868525384869561457 then 1 else
+  if h == 9868525384869561458 then 1 else
+  if h == 9868542202193948047 then 1 else
+  if h == 2778782879099363035 then 1 else
+  if h == 8622822138184600815 then 1 else
+  if h == 11863524627823968121 then 1 else
+  if h == 14887292486653157135 then 1 else
+  if h == 13084269787260142264 then 1 else
+  if h == 3728014342444397577 then 1 else
+  if h == 7826847174148242981 then 1 else
+  if h == 10308425960498429003 then 1 else
+  if h == 12988555479987160629 then 1 else
+  if h == 14045144513903216587 then 1 else
+  if h == 12945856815417860059 then 1 else
+  if h == 983159196585020097 then 1 else
+  if h == 4346729718008001053 then 1 else
+  if h == 15114406559133253947 then 1 else
+  if h == 13189568383986163347 then 1 else
+  if h == 9869966068992012667 then 1 else
+  if h == 9869966068992012668 then 1 else
+  if h == 9869982886316399257 then 1 else
+  if h == 4695152945640108648 then 1 else
+  if h == 16405686161811413860 then 1 else
+  if h == 15440805547206068333 then 1 else
+  if h == 13084269814148095723 then 1 else
+  if h == 14191022771748411515 then 1 else
+  if h == 9871131031863694239 then 1 else
+  if h == 5349923076234873167 then 1 else
+  if h == 314827647844032612 then 1 else
+  if h == 15962804988504395510 then 1 else
+  if h == 15962804988504395511 then 1 else
+  if h == 15962804988504395512 then 1 else
+  if h == 2944912065787782951 then 1 else
+  if h == 9604565498644551124 then 1 else
+  if h == 16216972123436945751 then 1 else
+  if h == 16216972123436945752 then 1 else
+  if h == 16216972123436945753 then 1 else
+  if h == 12390343732482103653 then 1 else
+  if h == 12390343732482103654 then 1 else
+  if h == 12390343732482103655 then 1 else
+  if h == 2765779447003018359 then 1 else
+  if h == 17970687342469888477 then 1 else
+  if h == 7067259749662962266 then 1 else
+  if h == 109181506561153 then 1 else
+  if h == 14451268861663098972 then 1 else
+  if h == 12100649166302152143 then 1 else
+  if h == 9375717476954071490 then 1 else
+  if h == 6435123 then 1 else
+  if h == 1653826688 then 1 else
+  if h == 15702850814492693346 then 1 else
+  if h == 4323592272415102671 then 1 else
+  if h == 4358569614351073346 then 1 else
+  if h == 9521496754404749995 then 1 else
+  if h == 7214770054996173374 then 1 else
+  if h == 9521496763061460139 then 1 else
+  if h == 1463935692973516213 then 1 else
+  if h == 7296591620002634460 then 1 else
+  0
+
+def j26 (h : UInt64) : UInt64 :=
+  if h == 11390983891971205354 then 1 else
+  if h == 12897296590490882121 then 1 else
+  if h == 7296591646245418280 then 1 else
+  if h == 12102901640407784783 then 1 else
+  if h == 13342757164071129437 then 1 else
+  if h == 16440937530013477820 then 1 else
+  if h == 9343601698908227643 then 1 else
+  if h == 9521496775911098013 then 1 else
+  if h == 4913698696516937937 then 1 else
+  if h == 4337319243414942986 then 1 else
+  if h == 9060812456503098282 then 1 else
+  if h == 8441968018846323780 then 1 else
+  if h == 12057794627630020733 then 1 else
+  if h == 13756372145901292573 then 1 else
+  if h == 28073035233843928 then 1 else
+  if h == 8159323593776293013 then 1 else
+  if h == 14601054536920591368 then 1 else
+  if h == 10121152098253948232 then 1 else
+  if h == 5286563421729514220 then 1 else
+  if h == 9514546083202525568 then 1 else
+  if h == 12054463843826082328 then 1 else
+  if h == 17390947553858431357 then 1 else
+  if h == 5361455530148151536 then 1 else
+  if h == 18260545792935123899 then 1 else
+  if h == 12054467194559290145 then 1 else
+  if h == 7214770055267106108 then 1 else
+  if h == 5653928912270885840 then 1 else
+  if h == 14213692704323492678 then 1 else
+  if h == 463698442889182137 then 1 else
+  if h == 7214770055284941650 then 1 else
+  if h == 14115642517232013355 then 1 else
+  if h == 12158288486051337077 then 1 else
+  if h == 9673071394530729671 then 1 else
+  if h == 12158288520682011016 then 1 else
+  if h == 5561788311496160076 then 1 else
+  if h == 2513302761086859968 then 1 else
+  if h == 282767045731489075 then 1 else
+  if h == 10044482924056332714 then 1 else
+  if h == 7286242488522949138 then 1 else
+  if h == 16246880842073540765 then 1 else
+  if h == 9443186044516654498 then 1 else
+  if h == 1837974689401413896 then 1 else
+  if h == 10375343170002807041 then 1 else
+  if h == 9443186083862898849 then 1 else
+  if h == 16759108349163452309 then 1 else
+  if h == 8999476560681716924 then 1 else
+  if h == 7286242558562432343 then 1 else
+  if h == 1670473629 then 1 else
+  if h == 12492234845872727317 then 1 else
+  if h == 12492234854529437461 then 1 else
+  if h == 7287391763783365946 then 1 else
+  if h == 4156434917986617668 then 1 else
+  if h == 9738531847712580280 then 1 else
+  if h == 1527435559510748358 then 1 else
+  if h == 1527435559816223959 then 1 else
+  if h == 15510497045502353288 then 1 else
+  if h == 6501173 then 1 else
+  if h == 7288822335682588224 then 1 else
+  if h == 110354771998314 then 1 else
+  if h == 10753837682993682589 then 1 else
+  if h == 14746364588648490491 then 1 else
+  if h == 18095828623310175453 then 1 else
+  if h == 2048449615908084228 then 1 else
+  if h == 1670870188 then 1 else
+  0
+
+def j27 (h : UInt64) : UInt64 :=
+  if h == 4252475988016593011 then 1 else
+  if h == 12401271685889934469 then 1 else
+  if h == 16879535270696531381 then 1 else
+  if h == 16075002382990254608 then 1 else
+  if h == 16075002383040981015 then 1 else
+  if h == 1686921131 then 1 else
+  if h == 9731985119645831861 then 1 else
+  if h == 28634799628125408 then 1 else
+  if h == 7359143504428425032 then 1 else
+  if h == 9912837032657486252 then 1 else
+  if h == 18300194330727355011 then 1 else
+  if h == 14067386225577261355 then 1 else
+  if h == 2770116669178257427 then 1 else
+  if h == 14584936170447161992 then 1 else
+  if h == 14918845821414354621 then 1 else
+  if h == 861835764500366130 then 1 else
+  if h == 7363170675354733388 then 1 else
+  if h == 28650469554042855 then 1 else
+  if h == 99179490354424592 then 1 else
+  if h == 10565712952270434938 then 1 else
+  if h == 11635253320230800958 then 1 else
+  if h == 17917799718575522812 then 1 else
+  if h == 16418117198871106406 then 1 else
+  if h == 16418117198871106923 then 1 else
+  if h == 5248977080475078432 then 1 else
+  if h == 16418117198871108208 then 1 else
+  if h == 8372495221953328971 then 1 else
+  if h == 14097072204316193024 then 1 else
+  if h == 10766968056602285476 then 1 else
+  if h == 1687844516 then 1 else
+  if h == 169770709378808327 then 1 else
+  if h == 6737584162934640506 then 1 else
+  if h == 169770713470546446 then 1 else
+  if h == 10767242730860961219 then 1 else
+  if h == 433776041497 then 1 else
+  if h == 7363171757567008307 then 1 else
+  if h == 7363171757567339330 then 1 else
+  if h == 10767246176431943017 then 1 else
+  if h == 28650473985533697 then 1 else
+  if h == 10767260752140905142 then 1 else
+  if h == 7433469203167694118 then 1 else
+  if h == 4961417922620315410 then 1 else
+  if h == 8730645772737627329 then 1 else
+  if h == 7433469207631747356 then 1 else
+  if h == 16906927615360551458 then 1 else
+  if h == 13035062603035458367 then 1 else
+  if h == 437968030690 then 1 else
+  if h == 15436207802640131612 then 1 else
+  if h == 10435280050283459532 then 1 else
+  if h == 10269869791301141526 then 1 else
+  if h == 1472133823927752565 then 1 else
+  if h == 12314507846905583701 then 1 else
+  if h == 10435280050401684860 then 1 else
+  if h == 112557786261854 then 1 else
+  if h == 17637164818180427856 then 1 else
+  if h == 11265872539073477885 then 1 else
+  if h == 4471333115432367425 then 1 else
+  if h == 8944210652686465458 then 1 else
+  if h == 13303685055919911911 then 1 else
+  if h == 6399405735150573638 then 1 else
+  if h == 1141309342549999816 then 1 else
+  if h == 8945358789322557360 then 1 else
+  if h == 14577215423285020159 then 1 else
+  if h == 14577215423285349134 then 1 else
+  0
+
+def j28 (h : UInt64) : UInt64 :=
+  if h == 1655316821397795453 then 1 else
+  if h == 28927364022035685 then 1 else
+  if h == 10905029025451429782 then 1 else
+  if h == 28931848607194572 then 1 else
+  if h == 28931848607329252 then 1 else
+  if h == 28931905386352858 then 1 else
+  if h == 1704424358 then 1 else
+  if h == 1422034765883085857 then 1 else
+  if h == 11467212952369421128 then 1 else
+  if h == 11600751007318953213 then 1 else
+  if h == 18172542677429539102 then 1 else
+  if h == 5275079664426656024 then 1 else
+  if h == 7485355888683205325 then 1 else
+  if h == 3317219701655231100 then 1 else
+  if h == 3975235934804951781 then 1 else
+  if h == 11004446701512338809 then 1 else
+  if h == 13541173286766037101 then 1 else
+  if h == 7064711217090052696 then 1 else
+  if h == 9593861978976188652 then 1 else
+  if h == 7964979893303650859 then 1 else
+  if h == 18172542690279176976 then 1 else
+  if h == 950175339234229530 then 1 else
+  if h == 4387389251215602061 then 1 else
+  if h == 16905695249775582424 then 1 else
+  if h == 13581724838446565195 then 1 else
+  if h == 7435500814138307926 then 1 else
+  if h == 4277698278043606046 then 1 else
+  if h == 15951186314019174355 then 1 else
+  if h == 10909069641563366597 then 1 else
+  if h == 16696298007723945935 then 1 else
+  if h == 11303962910680914242 then 1 else
+  if h == 1935614078846807388 then 1 else
+  if h == 12239548644100506989 then 1 else
+  if h == 29224514016175852 then 1 else
+  if h == 12076086209344308621 then 1 else
+  if h == 16888524546370605089 then 1 else
+  if h == 29228924184528353 then 1 else
+  if h == 7511833528273489216 then 1 else
+  if h == 12079833100493360487 then 1 else
+  if h == 7388091812033432369 then 1 else
+  if h == 17174581525030778309 then 1 else
+  if h == 5464972433271952126 then 1 else
+  if h == 2293796074816302649 then 1 else
+  if h == 11035710011029040465 then 1 else
+  if h == 6034815639623520195 then 1 else
+  if h == 12079843212477957537 then 1 else
+  if h == 12079843212478353831 then 1 else
+  if h == 29228924455461087 then 1 else
+  if h == 2367432867105400210 then 1 else
+  if h == 29228924473296629 then 1 else
+  if h == 13711873695582416982 then 1 else
+  if h == 9193335530821326566 then 1 else
+  if h == 18331052091755168197 then 1 else
+  if h == 12095732678959018404 then 1 else
+  if h == 3142218524281521 then 1 else
+  if h == 963495877611105084 then 1 else
+  if h == 7810767614072619439 then 1 else
+  if h == 963495877729928763 then 1 else
+  if h == 14864362085149956831 then 1 else
+  if h == 9012215570866602667 then 1 else
+  if h == 10296392499022998040 then 1 else
+  if h == 10296392499023001126 then 1 else
+  if h == 12601087243307218133 then 1 else
+  if h == 10299208630783527420 then 1 else
+  0
+
+def j29 (h : UInt64) : UInt64 :=
+  if h == 8761725044239470559 then 1 else
+  if h == 1260559376978636550 then 1 else
+  if h == 10369114050504479674 then 1 else
+  if h == 8531164365475843553 then 1 else
+  if h == 1260559403221420370 then 1 else
+  if h == 10369117374842657657 then 1 else
+  if h == 11503152902547606479 then 1 else
+  if h == 4831244161206606582 then 1 else
+  if h == 10296392511872635914 then 1 else
+  if h == 9012215570967721630 then 1 else
+  if h == 10299208630783790661 then 1 else
+  if h == 12601087243307220704 then 1 else
+  if h == 16287193253040092346 then 1 else
+  if h == 16844505372945067745 then 1 else
+  if h == 16844505372995460639 then 1 else
+  if h == 12499767611798306118 then 1 else
+  if h == 12499767638041089938 then 1 else
+  if h == 2706814151098132921 then 1 else
+  if h == 9012215571087471040 then 1 else
+  if h == 10296392555786105319 then 1 else
+  if h == 2203585557837982520 then 1 else
+  if h == 415654227608973740 then 1 else
+  if h == 8764895740144063989 then 1 else
+  if h == 2075428224459148060 then 1 else
+  if h == 18261959632334558995 then 1 else
+  if h == 768807740249567433 then 1 else
+  if h == 29499166291628008 then 1 else
+  if h == 446625679371 then 1 else
+  if h == 11483178844619899549 then 1 else
+  if h == 1750828370152160145 then 1 else
+  if h == 11483178844620425887 then 1 else
+  if h == 16399023464651479230 then 1 else
+  if h == 11189285537193175108 then 1 else
+  if h == 11189285537413844573 then 1 else
+  if h == 11190717178186676828 then 1 else
+  if h == 14596917792469107057 then 1 else
+  if h == 3583394004272830717 then 1 else
+  if h == 120117492552901468 then 1 else
+  if h == 7581289130677524299 then 1 else
+  if h == 1738568875 then 1 else
+  if h == 12296873799524138165 then 1 else
+  if h == 446863709182 then 1 else
+  if h == 114843973259813 then 1 else
+  if h == 16084696822890999991 then 1 else
+  if h == 1053815463388767159 then 1 else
+  if h == 1738769300 then 1 else
+  if h == 8318694635683024658 then 1 else
+  if h == 9042992229828299123 then 1 else
+  if h == 16528952893972918923 then 1 else
+  if h == 5189756797843356152 then 1 else
+  if h == 5601923738654814751 then 1 else
+  if h == 5189756797843359238 then 1 else
+  if h == 12521603748876051637 then 1 else
+  if h == 8318694635683289564 then 1 else
+  if h == 15018085213537122419 then 1 else
+  if h == 12084242591285011354 then 1 else
+  if h == 6597341577043246529 then 1 else
+  if h == 14652462915642613238 then 1 else
+  if h == 5189756810692994026 then 1 else
+  if h == 8318694635683552805 then 1 else
+  if h == 16917560515116701971 then 1 else
+  if h == 18002321793820624026 then 1 else
+  if h == 14910682584512470721 then 1 else
+  if h == 5381357225925792194 then 1 else
+  0
+
+def j30 (h : UInt64) : UInt64 :=
+  if h == 17949745634664558133 then 1 else
+  if h == 17618372430489510709 then 1 else
+  if h == 8469416603206890152 then 1 else
+  if h == 14781313669657022647 then 1 else
+  if h == 14622038676619698572 then 1 else
+  if h == 16951427284846863343 then 1 else
+  if h == 5034819915110206270 then 1 else
+  if h == 16456572812669110003 then 1 else
+  if h == 16297062956821532462 then 1 else
+  if h == 114870082035866 then 1 else
+  if h == 11530079588895301422 then 1 else
+  if h == 12360030423072061840 then 1 else
+  if h == 6829120 then 1 else
+  if h == 29791835043283395 then 1 else
+  if h == 7242889412000271675 then 1 else
+  if h == 14988294881302865220 then 1 else
+  if h == 15131535215410154975 then 1 else
+  if h == 12366049942921828264 then 1 else
+  if h == 115921538123105 then 1 else
+  if h == 13470797816044888750 then 1 else
+  if h == 451326914835 then 1 else
+  if h == 1771794084 then 1 else
+  if h == 117025227468046 then 1 else
+  if h == 30075483462008537 then 1 else
+  if h == 14787319640181167184 then 1 else
+  if h == 10014165658238802920 then 1 else
+  if h == 18368370429244825411 then 1 else
+  if h == 16756646892105002174 then 1 else
+  if h == 2613993394084359254 then 1 else
+  if h == 9431766144245352677 then 1 else
+  if h == 7730549515462794825 then 1 else
+  if h == 11075121252971840033 then 1 else
+  if h == 12949609595774210472 then 1 else
+  if h == 12949609639212193959 then 1 else
+  if h == 5575002819577249526 then 1 else
+  if h == 12380187958851894136 then 1 else
+  if h == 13249954385585734264 then 1 else
+  if h == 6704791025131283962 then 1 else
+  if h == 1375210030681693391 then 1 else
+  if h == 1772321203 then 1 else
+  if h == 27085 then 1 else
+  if h == 118159130028379 then 1 else
+  if h == 459763152130 then 1 else
+  if h == 118159130621802 then 1 else
+  if h == 30366896569803153 then 1 else
+  if h == 7804868661516904249 then 1 else
+  if h == 6568729997227341379 then 1 else
+  if h == 9509898606100321206 then 1 else
+  if h == 118167855629672 then 1 else
+  if h == 118167855764352 then 1 else
+  if h == 30369138999535598 then 1 else
+  if h == 15713279087980986360 then 1 else
+  if h == 16922517568674026091 then 1 else
+  if h == 2058159330986445776 then 1 else
+  if h == 7804876479098008640 then 1 else
+  if h == 13604895167556710573 then 1 else
+  if h == 30369169179433155 then 1 else
+  if h == 7804876479114320874 then 1 else
+  if h == 13604895180406348447 then 1 else
+  if h == 14895816427254331946 then 1 else
+  if h == 11398760233798821801 then 1 else
+  if h == 14895816466430831388 then 1 else
+  if h == 10023434818500158206 then 1 else
+  if h == 1757795754126387967 then 1 else
+  0
+
+def j31 (h : UInt64) : UInt64 :=
+  if h == 3021130480182033646 then 1 else
+  if h == 13604895219752592798 then 1 else
+  if h == 3092564894425374675 then 1 else
+  if h == 11927050899578111624 then 1 else
+  if h == 11927064353418992766 then 1 else
+  if h == 7804876479368941374 then 1 else
+  if h == 3388495970722878928 then 1 else
+  if h == 11928202382126495614 then 1 else
+  if h == 7804876479386776916 then 1 else
+  if h == 3305803692359455455 then 1 else
+  if h == 5396154121531165534 then 1 else
+  if h == 3305803731535954897 then 1 else
+  if h == 6963270 then 1 else
+  if h == 30377060888192728 then 1 else
+  if h == 13209784000605664938 then 1 else
+  if h == 14126134652352519614 then 1 else
+  if h == 9859334481058213484 then 1 else
+  if h == 6645023533904070088 then 1 else
+  if h == 10670593458310047803 then 1 else
+  if h == 14126134665202157488 then 1 else
+  if h == 17647611845281611914 then 1 else
+  if h == 12696983537094549847 then 1 else
+  if h == 7771267652061271019 then 1 else
+  if h == 17647619736990236560 then 1 else
+  if h == 14126134678510766545 then 1 else
+  if h == 16356810903441146369 then 1 else
+  if h == 16356810903712079103 then 1 else
+  if h == 4434932439099723331 then 1 else
+  if h == 16663219617938867126 then 1 else
+  if h == 7806904648570481487 then 1 else
+  if h == 16801983418314243065 then 1 else
+  if h == 9765322681179340907 then 1 else
+  if h == 5381794530050213145 then 1 else
+  if h == 18062132768549734773 then 1 else
+  if h == 11835359042427164904 then 1 else
+  if h == 5992320157898607793 then 1 else
+  if h == 5134179579722843922 then 1 else
+  if h == 5258655864719657033 then 1 else
+  if h == 13663789065189563389 then 1 else
+  if h == 118202975734655 then 1 else
+  if h == 118203094293653 then 1 else
+  if h == 13174024003006264408 then 1 else
+  if h == 4960183572461464765 then 1 else
+  if h == 990028425649576482 then 1 else
+  if h == 4960183585124121259 then 1 else
+  if h == 4960183585583143001 then 1 else
+  if h == 4960183585583143511 then 1 else
+  if h == 4960183585583144284 then 1 else
+  if h == 5115482540151600426 then 1 else
+  if h == 15667337317544427498 then 1 else
+  if h == 1941853701258578094 then 1 else
+  if h == 1941853701258578604 then 1 else
+  if h == 1941853701258579377 then 1 else
+  if h == 4960183637304348799 then 1 else
+  if h == 4960183637473766071 then 1 else
+  if h == 15457553124856874422 then 1 else
+  if h == 6836665234440053620 then 1 else
+  if h == 6836665234899075362 then 1 else
+  if h == 6836665234899075872 then 1 else
+  if h == 6836665234899076645 then 1 else
+  if h == 2682358739152344307 then 1 else
+  if h == 4582291659004852855 then 1 else
+  if h == 4582291659004853365 then 1 else
+  if h == 4582291659004854138 then 1 else
+  0
+
+def j32 (h : UInt64) : UInt64 :=
+  if h == 6836665286620281160 then 1 else
+  if h == 6836665286789698432 then 1 else
+  if h == 3257095160585525901 then 1 else
+  if h == 12746646155868312396 then 1 else
+  if h == 15724817538264641496 then 1 else
+  if h == 1353175917762791814 then 1 else
+  if h == 3457684818504790638 then 1 else
+  if h == 3457684818504793208 then 1 else
+  if h == 3457684818505587603 then 1 else
+  if h == 1951438812485072422 then 1 else
+  if h == 3457684818506312606 then 1 else
+  if h == 5460153581395249180 then 1 else
+  if h == 5460153581395251750 then 1 else
+  if h == 5460153581396046145 then 1 else
+  if h == 1959230519733673428 then 1 else
+  if h == 5460153581396771148 then 1 else
+  if h == 5460155806255153690 then 1 else
+  if h == 5460155806255156260 then 1 else
+  if h == 5460155806255950655 then 1 else
+  if h == 1959230528390715858 then 1 else
+  if h == 5460155806256675658 then 1 else
+  if h == 5460159178444773663 then 1 else
+  if h == 5460159178444776233 then 1 else
+  if h == 5460159178445570628 then 1 else
+  if h == 1959230541512076247 then 1 else
+  if h == 5460159178446295631 then 1 else
+  if h == 1959230550576051949 then 1 else
+  if h == 1959230550576054519 then 1 else
+  if h == 1959230550576848914 then 1 else
+  if h == 15726833395692485541 then 1 else
+  if h == 1959230550577573917 then 1 else
+  if h == 6839680312934390827 then 1 else
+  if h == 13022636355301391401 then 1 else
+  if h == 14261486275293231354 then 1 else
+  if h == 10673244456818523761 then 1 else
+  if h == 10673244456818526331 then 1 else
+  if h == 10673244456819320726 then 1 else
+  if h == 9731454063842836265 then 1 else
+  if h == 10673244456820045729 then 1 else
+  if h == 10673246681678428271 then 1 else
+  if h == 10673246681678430841 then 1 else
+  if h == 10673246681679225236 then 1 else
+  if h == 9731454072499878695 then 1 else
+  if h == 10673246681679950239 then 1 else
+  if h == 10673250053868048244 then 1 else
+  if h == 10673250053868050814 then 1 else
+  if h == 10673250053868845209 then 1 else
+  if h == 9731454085621239084 then 1 else
+  if h == 10673250053869570212 then 1 else
+  if h == 9731454094685214786 then 1 else
+  if h == 9731454094685217356 then 1 else
+  if h == 9731454094686011751 then 1 else
+  if h == 2837176937623963642 then 1 else
+  if h == 9731454094686736754 then 1 else
+  if h == 10470531929203380858 then 1 else
+  if h == 10470531929203383428 then 1 else
+  if h == 10470531929204177823 then 1 else
+  if h == 2840052726863333938 then 1 else
+  if h == 10470531929204902826 then 1 else
+  if h == 5025317065973611180 then 1 else
+  if h == 4900772235082614289 then 1 else
+  if h == 11455483410666237070 then 1 else
+  if h == 234410903478779439 then 1 else
+  if h == 5115735977988631627 then 1 else
+  0
+
+def j33 (h : UInt64) : UInt64 :=
+  if h == 15667339607857962932 then 1 else
+  if h == 8516093317693724836 then 1 else
+  if h == 14026255374628846438 then 1 else
+  if h == 5116071150814221320 then 1 else
+  if h == 16026257068932245406 then 1 else
+  if h == 3946836298293000590 then 1 else
+  if h == 8861415367928824243 then 1 else
+  if h == 5534823240671262473 then 1 else
+  if h == 15667339607858425275 then 1 else
+  if h == 1183372153641624255 then 1 else
+  if h == 507045060971240478 then 1 else
+  if h == 5527960106976641538 then 1 else
+  if h == 286453817581675393 then 1 else
+  if h == 1600679206378929238 then 1 else
+  if h == 923999913644894749 then 1 else
+  if h == 7807196239640432937 then 1 else
+  if h == 14201073626959690348 then 1 else
+  if h == 12732223307328797496 then 1 else
+  if h == 448393488706767560 then 1 else
+  if h == 1343595501013405710 then 1 else
+  if h == 13262650433740102440 then 1 else
+  if h == 11301914822823649269 then 1 else
+  if h == 17669238125893956069 then 1 else
+  if h == 9836523015475245697 then 1 else
+  if h == 9836523015475248267 then 1 else
+  if h == 9836523015476042662 then 1 else
+  if h == 10015307195568497465 then 1 else
+  if h == 9836523015476767665 then 1 else
+  if h == 11838991778365704239 then 1 else
+  if h == 11838991778365706809 then 1 else
+  if h == 11838991778366501204 then 1 else
+  if h == 10023098902817098471 then 1 else
+  if h == 11838991778367226207 then 1 else
+  if h == 11838994003225608749 then 1 else
+  if h == 11838994003225611319 then 1 else
+  if h == 11838994003226405714 then 1 else
+  if h == 10023098911474140901 then 1 else
+  if h == 11838994003227130717 then 1 else
+  if h == 11838997375415228722 then 1 else
+  if h == 11838997375415231292 then 1 else
+  if h == 11838997375416025687 then 1 else
+  if h == 10023098924595501290 then 1 else
+  if h == 11838997375416750690 then 1 else
+  if h == 10023098933659476992 then 1 else
+  if h == 10023098933659479562 then 1 else
+  if h == 10023098933660273957 then 1 else
+  if h == 1115658599374722488 then 1 else
+  if h == 10023098933660998960 then 1 else
+  if h == 8274438518075380100 then 1 else
+  if h == 8274438518075382670 then 1 else
+  if h == 8274438518076177065 then 1 else
+  if h == 16110292260813291324 then 1 else
+  if h == 8274438518076902068 then 1 else
+  if h == 8274440742935284610 then 1 else
+  if h == 8274440742935287180 then 1 else
+  if h == 8274440742936081575 then 1 else
+  if h == 16110292269470333754 then 1 else
+  if h == 8274440742936806578 then 1 else
+  if h == 8274444115124904583 then 1 else
+  if h == 8274444115124907153 then 1 else
+  if h == 8274444115125701548 then 1 else
+  if h == 16110292282591694143 then 1 else
+  if h == 8274444115126426551 then 1 else
+  if h == 16110292291655669845 then 1 else
+  0
+
+def j34 (h : UInt64) : UInt64 :=
+  if h == 16110292291655672415 then 1 else
+  if h == 16110292291656466810 then 1 else
+  if h == 10901045320707388685 then 1 else
+  if h == 16110292291657191813 then 1 else
+  if h == 16849370126173835917 then 1 else
+  if h == 16849370126173838487 then 1 else
+  if h == 16849370126174632882 then 1 else
+  if h == 10903921109946758981 then 1 else
+  if h == 16849370126175357885 then 1 else
+  if h == 4094185650796305846 then 1 else
+  if h == 4094185651255327588 then 1 else
+  if h == 4094185651255328098 then 1 else
+  if h == 4094185651255328871 then 1 else
+  if h == 11284953327718501685 then 1 else
+  if h == 741313463524636345 then 1 else
+  if h == 741313463524636855 then 1 else
+  if h == 741313463524637628 then 1 else
+  if h == 4094185702976533386 then 1 else
+  if h == 4094185703145950658 then 1 else
+  if h == 2120832606537831486 then 1 else
+  if h == 10098401742679712943 then 1 else
+  if h == 10098401742696292785 then 1 else
+  if h == 12143004041616204062 then 1 else
+  if h == 10411231386390992493 then 1 else
+  if h == 10411231386407501151 then 1 else
+  if h == 12143006353403925039 then 1 else
+  if h == 908575627653616624 then 1 else
+  if h == 12745077558105249534 then 1 else
+  if h == 908575631999041495 then 1 else
+  if h == 3253446127520309564 then 1 else
+  if h == 908575644661697989 then 1 else
+  if h == 908575645120719731 then 1 else
+  if h == 908575645120720241 then 1 else
+  if h == 908575645120721014 then 1 else
+  if h == 10411231386509749828 then 1 else
+  if h == 10411231386560343165 then 1 else
+  if h == 12745077558105775876 then 1 else
+  if h == 908575671156918955 then 1 else
+  if h == 8622328645602773241 then 1 else
+  if h == 6700348397134216219 then 1 else
+  if h == 12143019580618671424 then 1 else
+  if h == 908575675080163520 then 1 else
+  if h == 12143019641624762402 then 1 else
+  if h == 908575675233265873 then 1 else
+  if h == 10411231386628834934 then 1 else
+  if h == 12745077558106040072 then 1 else
+  if h == 12745077558106040075 then 1 else
+  if h == 908575688659707602 then 1 else
+  if h == 12143023149203868504 then 1 else
+  if h == 12745077558106111254 then 1 else
+  if h == 12143025203860239816 then 1 else
+  if h == 12143025203860240326 then 1 else
+  if h == 12143025203860241099 then 1 else
+  if h == 908575696841925529 then 1 else
+  if h == 908575696892515525 then 1 else
+  if h == 908575697011342801 then 1 else
+  if h == 12143026446977599572 then 1 else
+  if h == 12745077562198638870 then 1 else
+  if h == 10411232499634799755 then 1 else
+  if h == 2120832606538357824 then 1 else
+  if h == 12444027119059045630 then 1 else
+  if h == 2120832606538361421 then 1 else
+  if h == 12657904516646668825 then 1 else
+  if h == 12662226568759403560 then 1 else
+  0
+
+def j35 (h : UInt64) : UInt64 :=
+  if h == 2120832606538690396 then 1 else
+  if h == 8477963553713096684 then 1 else
+  if h == 12957894151049262661 then 1 else
+  if h == 12745077614616172031 then 1 else
+  if h == 12745077614616172046 then 1 else
+  if h == 10098401742968480971 then 1 else
+  if h == 5183797915881683415 then 1 else
+  if h == 13098538020029897532 then 1 else
+  if h == 5183797928544339909 then 1 else
+  if h == 5183797929003361651 then 1 else
+  if h == 5183797929003362161 then 1 else
+  if h == 5183797929003362934 then 1 else
+  if h == 5116352634873079876 then 1 else
+  if h == 4070507739126116296 then 1 else
+  if h == 4070507739126116806 then 1 else
+  if h == 4070507739126117579 then 1 else
+  if h == 5183797980724567449 then 1 else
+  if h == 5183797980893984721 then 1 else
+  if h == 9488826151208665048 then 1 else
+  if h == 7316812617969434572 then 1 else
+  if h == 9362051253240706390 then 1 else
+  if h == 11509625472445423753 then 1 else
+  if h == 7470549543968082456 then 1 else
+  if h == 7807196239722267407 then 1 else
+  if h == 10452704672818543520 then 1 else
+  if h == 529976930961751551 then 1 else
+  if h == 15766690800408398443 then 1 else
+  if h == 7807196239722466857 then 1 else
+  if h == 7807196239723062822 then 1 else
+  if h == 4692221153665196336 then 1 else
+  if h == 4692221162322238766 then 1 else
+  if h == 4692221175443599155 then 1 else
+  if h == 8416191742446025985 then 1 else
+  if h == 8419067531685396281 then 1 else
+  if h == 7807196239723064372 then 1 else
+  if h == 10937869133424253519 then 1 else
+  if h == 4481634146698630396 then 1 else
+  if h == 7807196239723260988 then 1 else
+  if h == 14201073648295177095 then 1 else
+  if h == 16239119128835582157 then 1 else
+  if h == 1987773247607594419 then 1 else
+  if h == 7807196239723460656 then 1 else
+  if h == 16944289093767196652 then 1 else
+  if h == 7214011602488278017 then 1 else
+  if h == 5477694244219383510 then 1 else
+  if h == 2087934919756856789 then 1 else
+  if h == 11779587404717644642 then 1 else
+  if h == 11779587404734153300 then 1 else
+  if h == 5213794399657092851 then 1 else
+  if h == 2087934954129819578 then 1 else
+  if h == 5213794399657292289 then 1 else
+  if h == 2087934954588841320 then 1 else
+  if h == 2087934954588841830 then 1 else
+  if h == 2087934954588842603 then 1 else
+  if h == 11779587404836401977 then 1 else
+  if h == 11779587404886995314 then 1 else
+  if h == 5213794399657619193 then 1 else
+  if h == 1643711927413235023 then 1 else
+  if h == 1643712860863542325 then 1 else
+  if h == 2087934984701387462 then 1 else
+  if h == 11779587404955487083 then 1 else
+  if h == 5213794399657883389 then 1 else
+  if h == 1643716429448739405 then 1 else
+  if h == 16606753798258707650 then 1 else
+  0
+
+def j36 (h : UInt64) : UInt64 :=
+  if h == 1643718484105110717 then 1 else
+  if h == 1643718484105111227 then 1 else
+  if h == 1643718484105112000 then 1 else
+  if h == 2087935006310047118 then 1 else
+  if h == 2087935006479464390 then 1 else
+  if h == 14792439467870483059 then 1 else
+  if h == 12481293424843787224 then 1 else
+  if h == 12710636637839503017 then 1 else
+  if h == 2559723190617128757 then 1 else
+  if h == 5752137155982031843 then 1 else
+  if h == 4763263568779970005 then 1 else
+  if h == 12723101029631795843 then 1 else
+  if h == 6765732331670428547 then 1 else
+  if h == 12730892736880396849 then 1 else
+  if h == 6765734556530333057 then 1 else
+  if h == 12730892745537439279 then 1 else
+  if h == 6765737928719953030 then 1 else
+  if h == 12730892758658799668 then 1 else
+  if h == 12730892767722777940 then 1 else
+  if h == 2561739048044972802 then 1 else
+  if h == 17132434732220675927 then 1 else
+  if h == 14165589950767034072 then 1 else
+  if h == 11037032814118013062 then 1 else
+  if h == 14165592175626938582 then 1 else
+  if h == 11037032822775055492 then 1 else
+  if h == 14165595547816558555 then 1 else
+  if h == 11037032835896415881 then 1 else
+  if h == 11037032844960394153 then 1 else
+  if h == 13608839154770687063 then 1 else
+  if h == 11776110679478560225 then 1 else
+  if h == 13611714944010057359 then 1 else
+  if h == 17445855143810963666 then 1 else
+  if h == 5379396562639557155 then 1 else
+  if h == 5379396562639559730 then 1 else
+  if h == 1025962061135153488 then 1 else
+  if h == 5417832705720266415 then 1 else
+  if h == 13998843456645008295 then 1 else
+  if h == 1025962065395574588 then 1 else
+  if h == 8877474577122890401 then 1 else
+  if h == 334208413652858304 then 1 else
+  if h == 5417833787867279526 then 1 else
+  if h == 5256288360188629834 then 1 else
+  if h == 1025962078058231082 then 1 else
+  if h == 1025962078517252824 then 1 else
+  if h == 1025962078517253334 then 1 else
+  if h == 1025962078517254107 then 1 else
+  if h == 17445855143929721001 then 1 else
+  if h == 17445855143980314338 then 1 else
+  if h == 1025962095457780520 then 1 else
+  if h == 5379396562640157801 then 1 else
+  if h == 5008298437354060231 then 1 else
+  if h == 8101940053268303938 then 1 else
+  if h == 8880060933374439146 then 1 else
+  if h == 5417843882658265791 then 1 else
+  if h == 13229622195652465280 then 1 else
+  if h == 339553411911847959 then 1 else
+  if h == 1025962108545191723 then 1 else
+  if h == 1025962108629798966 then 1 else
+  if h == 17445855144048806107 then 1 else
+  if h == 17445855144048806119 then 1 else
+  if h == 5379396562640421997 then 1 else
+  if h == 5379396562640422000 then 1 else
+  if h == 1025962117559026688 then 1 else
+  if h == 8880924309704190445 then 1 else
+  0
+
+def j37 (h : UInt64) : UInt64 :=
+  if h == 4112232718926400493 then 1 else
+  if h == 17445855144099532526 then 1 else
+  if h == 5417848384453877899 then 1 else
+  if h == 17445855144115582681 then 1 else
+  if h == 1025962126402661456 then 1 else
+  if h == 17445855144116706022 then 1 else
+  if h == 5417850439350141485 then 1 else
+  if h == 5417850439350141995 then 1 else
+  if h == 5417850439350142768 then 1 else
+  if h == 1025962130238458622 then 1 else
+  if h == 1025962130289048618 then 1 else
+  if h == 1025962130407875894 then 1 else
+  if h == 10514116353616889759 then 1 else
+  if h == 3846104880329304710 then 1 else
+  if h == 1854072784063806792 then 1 else
+  if h == 5765776119829465996 then 1 else
+  if h == 14201073665506948972 then 1 else
+  if h == 5118617158952647749 then 1 else
+  if h == 6066092788478720426 then 1 else
+  if h == 5118617171615304243 then 1 else
+  if h == 5118617172074325985 then 1 else
+  if h == 5118617172074326495 then 1 else
+  if h == 5118617172074327268 then 1 else
+  if h == 15667349514555473074 then 1 else
+  if h == 14201073665507475314 then 1 else
+  if h == 5765790725381626056 then 1 else
+  if h == 5765797282073501750 then 1 else
+  if h == 5765797282073502260 then 1 else
+  if h == 5765797282073503033 then 1 else
+  if h == 5118617223795531783 then 1 else
+  if h == 5118617223964949055 then 1 else
+  if h == 5770098171942200731 then 1 else
+  if h == 14201073665761567867 then 1 else
+  if h == 5118633976276043604 then 1 else
+  if h == 7176860181451547321 then 1 else
+  if h == 5118633988938700098 then 1 else
+  if h == 5118633989397721840 then 1 else
+  if h == 5118633989397722350 then 1 else
+  if h == 5118633989397723123 then 1 else
+  if h == 15667349579992529089 then 1 else
+  if h == 14201073665762094209 then 1 else
+  if h == 5770112777494360791 then 1 else
+  if h == 5770119334186236485 then 1 else
+  if h == 5770119334186236995 then 1 else
+  if h == 5770119334186237768 then 1 else
+  if h == 5118634041118927638 then 1 else
+  if h == 5118634041288344910 then 1 else
+  if h == 17864968993891429124 then 1 else
+  if h == 17864980170829428500 then 1 else
+  if h == 8153637258358484257 then 1 else
+  if h == 15161735097709397421 then 1 else
+  if h == 15161735097725906079 then 1 else
+  if h == 17492702292767521432 then 1 else
+  if h == 3056154050074858288 then 1 else
+  if h == 1951676543255886641 then 1 else
+  if h == 15224936286633307844 then 1 else
+  if h == 2764517204186890812 then 1 else
+  if h == 10730828755970922718 then 1 else
+  if h == 2818711055744235231 then 1 else
+  if h == 3026183531698928754 then 1 else
+  if h == 3631551716675239402 then 1 else
+  if h == 11232324637109355228 then 1 else
+  if h == 9759883619037603549 then 1 else
+  if h == 5924280557036187248 then 1 else
+  0
+
+def j38 (h : UInt64) : UInt64 :=
+  if h == 10572724279968607720 then 1 else
+  if h == 237156974686618081 then 1 else
+  if h == 4221005232172373730 then 1 else
+  if h == 14946657502174468469 then 1 else
+  if h == 5033845893103377901 then 1 else
+  if h == 4936222834221255087 then 1 else
+  if h == 13804902944613201072 then 1 else
+  if h == 7878004717797796163 then 1 else
+  if h == 14617743605544205243 then 1 else
+  if h == 13197583206968540467 then 1 else
+  if h == 12361872684915530804 then 1 else
+  if h == 8446607528420281543 then 1 else
+  if h == 13174713345846534975 then 1 else
+  if h == 13699079088106972977 then 1 else
+  if h == 856301174499347506 then 1 else
+  if h == 11344704553757540037 then 1 else
+  if h == 1669141835430351677 then 1 else
+  if h == 2703911425684235830 then 1 else
+  if h == 13764166861343669303 then 1 else
+  if h == 1920337425186269642 then 1 else
+  if h == 14577007522274673474 then 1 else
+  if h == 14420413387453389060 then 1 else
+  if h == 778582867625002245 then 1 else
+  if h == 4453789575613605016 then 1 else
+  if h == 1591423528556006416 then 1 else
+  if h == 16327441273184457532 then 1 else
+  if h == 15835277561969203005 then 1 else
+  if h == 2215505078865116880 then 1 else
+  if h == 16648118222900207176 then 1 else
+  if h == 2659158773071071603 then 1 else
+  if h == 2659169950009070979 then 1 else
+  if h == 15163211671841687756 then 1 else
+  if h == 9192785885777399385 then 1 else
+  if h == 15562170006349567526 then 1 else
+  if h == 5272823907952560818 then 1 else
+  if h == 5276862177223513003 then 1 else
+  if h == 7376926750637823872 then 1 else
+  if h == 8243961263126172462 then 1 else
+  if h == 15185133826419540780 then 1 else
+  if h == 9646255439554310961 then 1 else
+  if h == 17529710109330824447 then 1 else
+  if h == 15566208275620519711 then 1 else
+  if h == 12079127087996890243 then 1 else
+  if h == 573555577580706945 then 1 else
+  if h == 13481421264425028742 then 1 else
+  if h == 6203833075006939476 then 1 else
+  if h == 2813783695641588620 then 1 else
+  if h == 3056593351003068416 then 1 else
+  if h == 10634921236064799190 then 1 else
+  if h == 3713125198355109945 then 1 else
+  if h == 12036626552387257891 then 1 else
+  if h == 13019166107718582549 then 1 else
+  if h == 16431454583043734737 then 1 else
+  if h == 2656081844022174593 then 1 else
+  if h == 10848694337575344635 then 1 else
+  if h == 5168166829892236441 then 1 else
+  if h == 2656093020960173969 then 1 else
+  if h == 511327547380638385 then 1 else
+  if h == 14325770577992487081 then 1 else
+  if h == 14325770578451508823 then 1 else
+  if h == 14325770578451509333 then 1 else
+  if h == 14325770578451510106 then 1 else
+  if h == 3931711869878471976 then 1 else
+  if h == 5847955499515040474 then 1 else
+  0
+
+def j39 (h : UInt64) : UInt64 :=
+  if h == 13685372138316544575 then 1 else
+  if h == 5847955512177696968 then 1 else
+  if h == 5847955512636718710 then 1 else
+  if h == 5847955512636719220 then 1 else
+  if h == 5847955512636719993 then 1 else
+  if h == 5118936905626517063 then 1 else
+  if h == 8738310069512915915 then 1 else
+  if h == 8738310069512916425 then 1 else
+  if h == 8738310069512917198 then 1 else
+  if h == 5847955564357924508 then 1 else
+  if h == 5847955564527341780 then 1 else
+  if h == 5850249382426235096 then 1 else
+  if h == 17620091950133720125 then 1 else
+  if h == 5850249395088891590 then 1 else
+  if h == 5850249395547913332 then 1 else
+  if h == 5850249395547913842 then 1 else
+  if h == 5850249395547914615 then 1 else
+  if h == 5118945831240957509 then 1 else
+  if h == 15667350793385242117 then 1 else
+  if h == 9327837977689933769 then 1 else
+  if h == 9327837977689934279 then 1 else
+  if h == 9327837977689935052 then 1 else
+  if h == 5850249447269119130 then 1 else
+  if h == 5850249447438536402 then 1 else
+  if h == 5851967004385054914 then 1 else
+  if h == 5851967004844076656 then 1 else
+  if h == 5851967004844077166 then 1 else
+  if h == 5851967004844077939 then 1 else
+  if h == 5118952514545611841 then 1 else
+  if h == 9769263566803908037 then 1 else
+  if h == 9769263566803908547 then 1 else
+  if h == 9769263566803909320 then 1 else
+  if h == 5851967056565282454 then 1 else
+  if h == 5851967056734699726 then 1 else
+  if h == 6777644605392023573 then 1 else
+  if h == 16136003722212049375 then 1 else
+  if h == 16136003722212051950 then 1 else
+  if h == 6777648068921938539 then 1 else
+  if h == 17563593561307320163 then 1 else
+  if h == 12828646991038759245 then 1 else
+  if h == 7527616293338546089 then 1 else
+  if h == 11600967406085181179 then 1 else
+  if h == 8168752999433849792 then 1 else
+  if h == 13685132968590144239 then 1 else
+  if h == 14071450319667674879 then 1 else
+  if h == 2661110222156110133 then 1 else
+  if h == 12701453400697728295 then 1 else
+  if h == 17114542382851295591 then 1 else
+  if h == 2661661851837411123 then 1 else
+  if h == 5851978320919452810 then 1 else
+  if h == 5851978320919455385 then 1 else
+  if h == 12012433030580297832 then 1 else
+  if h == 2687541973468711049 then 1 else
+  if h == 8439893095239791029 then 1 else
+  if h == 5039220341335416488 then 1 else
+  if h == 5039220341335419063 then 1 else
+  if h == 18363566215915997748 then 1 else
+  if h == 15516778694475759240 then 1 else
+  if h == 113347365101834028 then 1 else
+  if h == 12503066138650439896 then 1 else
+  if h == 15900329338539018212 then 1 else
+  if h == 3289049297466209167 then 1 else
+  if h == 2652081812836374361 then 1 else
+  if h == 2652081812836376936 then 1 else
+  0
+
+def j40 (h : UInt64) : UInt64 :=
+  if h == 18241731815311530787 then 1 else
+  if h == 10704061184396682517 then 1 else
+  if h == 17703617155594390375 then 1 else
+  if h == 6852227426864347180 then 1 else
+  if h == 3299127394961532367 then 1 else
+  if h == 2687542003785666448 then 1 else
+  if h == 10736278051540731331 then 1 else
+  if h == 2610322241713918467 then 1 else
+  if h == 8168767639901764134 then 1 else
+  if h == 12777789802312351404 then 1 else
+  if h == 2468642398767541480 then 1 else
+  if h == 4452448572115698432 then 1 else
+  if h == 5118952558577037140 then 1 else
+  if h == 16395711277757762824 then 1 else
+  if h == 9620593317419578774 then 1 else
+  if h == 2748169330938593884 then 1 else
+  if h == 14059232574349490148 then 1 else
+  if h == 12015280533994433238 then 1 else
+  if h == 6982563044713483000 then 1 else
+  if h == 5853704781806636770 then 1 else
+  if h == 6038092668059715143 then 1 else
+  if h == 5853704794469293264 then 1 else
+  if h == 5853704794928315006 then 1 else
+  if h == 5853704794928315516 then 1 else
+  if h == 5853704794928316289 then 1 else
+  if h == 5118959276374733391 then 1 else
+  if h == 15667350845700937743 then 1 else
+  if h == 10215875618453163987 then 1 else
+  if h == 10215875618453164497 then 1 else
+  if h == 10215875618453165270 then 1 else
+  if h == 5853704846649520804 then 1 else
+  if h == 5853704846818938076 then 1 else
+  if h == 16006147139285388439 then 1 else
+  if h == 16006147139285715343 then 1 else
+  if h == 9321556008324086330 then 1 else
+  if h == 5726494386680374917 then 1 else
+  if h == 15634002585146134549 then 1 else
+  if h == 5726494386681171882 then 1 else
+  if h == 13444621152413956694 then 1 else
+  if h == 5923140146643442894 then 1 else
+  if h == 17381974494298598451 then 1 else
+  if h == 9614020307802786239 then 1 else
+  if h == 9614020307802786749 then 1 else
+  if h == 9614020307802787522 then 1 else
+  if h == 5923140211486326928 then 1 else
+  if h == 5923140211655744200 then 1 else
+  if h == 7025191718596070877 then 1 else
+  if h == 10282681074886616334 then 1 else
+  if h == 7025753421560411251 then 1 else
+  if h == 4764633718532849784 then 1 else
+  if h == 10282681104948822266 then 1 else
+  if h == 16996637456447829845 then 1 else
+  if h == 7028339777811959996 then 1 else
+  if h == 10282681118036233469 then 1 else
+  if h == 4920861004400243885 then 1 else
+  if h == 4920861004467020459 then 1 else
+  if h == 17324917341100986939 then 1 else
+  if h == 14201073679155048086 then 1 else
+  if h == 294000207011461516 then 1 else
+  if h == 12444907357573383409 then 1 else
+  if h == 5997451532030471865 then 1 else
+  if h == 17555835498130399338 then 1 else
+  if h == 1493086706040858575 then 1 else
+  if h == 11151318625779014373 then 1 else
+  0
+
+def j41 (h : UInt64) : UInt64 :=
+  if h == 16927476847521473852 then 1 else
+  if h == 11154204294946833954 then 1 else
+  if h == 11154204295405855696 then 1 else
+  if h == 11154204295405856206 then 1 else
+  if h == 11154204295405856979 then 1 else
+  if h == 6000910359584819617 then 1 else
+  if h == 7385185786674301733 then 1 else
+  if h == 7385185786674302243 then 1 else
+  if h == 7385185786674303016 then 1 else
+  if h == 11154204347127061494 then 1 else
+  if h == 11154204347296478766 then 1 else
+  if h == 11160203734937536032 then 1 else
+  if h == 5119532151506564975 then 1 else
+  if h == 5119532151523073633 then 1 else
+  if h == 15667353074786989568 then 1 else
+  if h == 15667353074787189006 then 1 else
+  if h == 15667353074787515910 then 1 else
+  if h == 11160218340489696092 then 1 else
+  if h == 7815287961701639453 then 1 else
+  if h == 8931940155538837455 then 1 else
+  if h == 871714896068250363 then 1 else
+  if h == 879506603316851369 then 1 else
+  if h == 879506611973893799 then 1 else
+  if h == 879506625095254188 then 1 else
+  if h == 11200667634758571386 then 1 else
+  if h == 15667354183177515031 then 1 else
+  if h == 7556233593947865192 then 1 else
+  if h == 8943568650260205310 then 1 else
+  if h == 8943568658917247740 then 1 else
+  if h == 8943568672038608129 then 1 else
+  if h == 1757453021207141583 then 1 else
+  if h == 1760328810446511879 then 1 else
+  if h == 12820420677596928126 then 1 else
+  if h == 4625213925122564468 then 1 else
+  if h == 4625213925139073126 then 1 else
+  if h == 8088358056486719966 then 1 else
+  if h == 10252898262752248131 then 1 else
+  if h == 8088358069149376460 then 1 else
+  if h == 9492589228229191187 then 1 else
+  if h == 8088358069608398202 then 1 else
+  if h == 8088358069608398712 then 1 else
+  if h == 8088358069608399485 then 1 else
+  if h == 4625213925241321803 then 1 else
+  if h == 9492589228229518091 then 1 else
+  if h == 12672698871582073951 then 1 else
+  if h == 12672700926238445263 then 1 else
+  if h == 12672700926238445773 then 1 else
+  if h == 12672700926238446546 then 1 else
+  if h == 8088358121329604000 then 1 else
+  if h == 8088358121499021272 then 1 else
+  if h == 6219355066399335907 then 1 else
+  if h == 6219355066415844565 then 1 else
+  if h == 8727340445565316292 then 1 else
+  if h == 11954261738661419366 then 1 else
+  if h == 10085750647964720576 then 1 else
+  if h == 5120382040077217908 then 1 else
+  if h == 11954261743006844237 then 1 else
+  if h == 9494020942826754738 then 1 else
+  if h == 11954261755669500731 then 1 else
+  if h == 15667356381746146564 then 1 else
+  if h == 6219355066517427348 then 1 else
+  if h == 11954261756128522473 then 1 else
+  if h == 11954261756128522983 then 1 else
+  if h == 11954261756128523756 then 1 else
+  0
+
+def j42 (h : UInt64) : UInt64 :=
+  if h == 6219355066518093242 then 1 else
+  if h == 5217612012164702881 then 1 else
+  if h == 6219355066568686579 then 1 else
+  if h == 3642820248377582290 then 1 else
+  if h == 5120382040077744250 then 1 else
+  if h == 10085761824902719952 then 1 else
+  if h == 5661341518159635345 then 1 else
+  if h == 11954261786241068615 then 1 else
+  if h == 17620034872572662340 then 1 else
+  if h == 5120382040078008446 then 1 else
+  if h == 5120382040078008449 then 1 else
+  if h == 11954261795170296337 then 1 else
+  if h == 11954261799667510344 then 1 else
+  if h == 1977627094699082068 then 1 else
+  if h == 10085766326698332060 then 1 else
+  if h == 10085766326938224334 then 1 else
+  if h == 9497776755329243715 then 1 else
+  if h == 5120382040078079628 then 1 else
+  if h == 12788991618653946031 then 1 else
+  if h == 13725639872041928516 then 1 else
+  if h == 10085768381594595646 then 1 else
+  if h == 10085768381594596156 then 1 else
+  if h == 10085768381594596929 then 1 else
+  if h == 11954261807849728271 then 1 else
+  if h == 11954261807900318267 then 1 else
+  if h == 11954261808019145543 then 1 else
+  if h == 6219355066721785591 then 1 else
+  if h == 10762871836408235810 then 1 else
+  if h == 916647273184916569 then 1 else
+  if h == 11472291971311420576 then 1 else
+  if h == 11272589365157920020 then 1 else
+  if h == 11034035381649645892 then 1 else
+  if h == 17222001448331957035 then 1 else
+  if h == 17222001448790978777 then 1 else
+  if h == 17222001448790979287 then 1 else
+  if h == 17222001448790980060 then 1 else
+  if h == 16288662109366341034 then 1 else
+  if h == 17282552015048597806 then 1 else
+  if h == 17282552015048598316 then 1 else
+  if h == 17282552015048599089 then 1 else
+  if h == 17222001500512184575 then 1 else
+  if h == 17222001500681601847 then 1 else
+  if h == 16951190104799605662 then 1 else
+  if h == 16951190105258627404 then 1 else
+  if h == 16951190105258627914 then 1 else
+  if h == 16951190105258628687 then 1 else
+  if h == 2578160438463396637 then 1 else
+  if h == 3024268948362949793 then 1 else
+  if h == 3024268948362950303 then 1 else
+  if h == 3024268948362951076 then 1 else
+  if h == 16951190156979833202 then 1 else
+  if h == 16951190157149250474 then 1 else
+  if h == 18306368394192802515 then 1 else
+  if h == 13213693842522553870 then 1 else
+  if h == 12837737139244233777 then 1 else
+  if h == 3171467637099654479 then 1 else
+  if h == 10281789633400926381 then 1 else
+  if h == 3487166954353371709 then 1 else
+  if h == 3487166954353371710 then 1 else
+  if h == 3487166954353371711 then 1 else
+  if h == 3487166954353371712 then 1 else
+  if h == 3487166954353371713 then 1 else
+  if h == 3487166954353371714 then 1 else
+  if h == 3487166954353371715 then 1 else
+  0
+
+def j43 (h : UInt64) : UInt64 :=
+  if h == 3487166954353371716 then 1 else
+  if h == 6712149019235640973 then 1 else
+  if h == 130248033196662813 then 1 else
+  if h == 130248033196662814 then 1 else
+  if h == 130248033196662815 then 1 else
+  if h == 130248033196662816 then 1 else
+  if h == 130248033196662817 then 1 else
+  if h == 130248033196662818 then 1 else
+  if h == 130248033196662819 then 1 else
+  if h == 130248033196662820 then 1 else
+  if h == 6796419898810617073 then 1 else
+  if h == 13667606894218055297 then 1 else
+  if h == 13667606894218055298 then 1 else
+  if h == 13667606894218055299 then 1 else
+  if h == 13667606894218055300 then 1 else
+  if h == 13667606894218055301 then 1 else
+  if h == 13667606894218055302 then 1 else
+  if h == 13667606894218055303 then 1 else
+  if h == 13667606894218055304 then 1 else
+  if h == 3245414527729783726 then 1 else
+  if h == 5218005519495565118 then 1 else
+  if h == 5218005519495565119 then 1 else
+  if h == 5218005519495565120 then 1 else
+  if h == 5218005519495565121 then 1 else
+  if h == 5218005519495565122 then 1 else
+  if h == 5218005519495565123 then 1 else
+  if h == 5218005519495565124 then 1 else
+  if h == 5218005519495565125 then 1 else
+  if h == 1341831241019081170 then 1 else
+  if h == 6298000527446836958 then 1 else
+  if h == 2557975185745311299 then 1 else
+  if h == 6298000540109493452 then 1 else
+  if h == 6298000540568515194 then 1 else
+  if h == 6298000540568515704 then 1 else
+  if h == 6298000540568516477 then 1 else
+  if h == 5120688053595123275 then 1 else
+  if h == 15667357572460550155 then 1 else
+  if h == 13719417805727302607 then 1 else
+  if h == 13719417805727303117 then 1 else
+  if h == 13719417805727303890 then 1 else
+  if h == 6298000592289720992 then 1 else
+  if h == 6298000592459138264 then 1 else
+  if h == 5603069855173530043 then 1 else
+  if h == 12909472464345959720 then 1 else
+  if h == 18434223640255965642 then 1 else
+  if h == 15229004834291774746 then 1 else
+  if h == 18434223687682512538 then 1 else
+  if h == 18434223687835614891 then 1 else
+  if h == 2942817068625330768 then 1 else
+  if h == 15229008389839957296 then 1 else
+  if h == 15229008402589127945 then 1 else
+  if h == 18434223709494864543 then 1 else
+  if h == 8430508874857309666 then 1 else
+  if h == 17758331922507480473 then 1 else
+  if h == 2289981527908593030 then 1 else
+  if h == 16440347944321762025 then 1 else
+  if h == 12983868798676558470 then 1 else
+  if h == 2306047105364007385 then 1 else
+  if h == 865044498683557475 then 1 else
+  if h == 12983868798745050239 then 1 else
+  if h == 9883999248626406420 then 1 else
+  if h == 13291834953123357431 then 1 else
+  if h == 13043394989489741444 then 1 else
+  if h == 8708473300827690123 then 1 else
+  0
+
+def j44 (h : UInt64) : UInt64 :=
+  if h == 13043394989506250102 then 1 else
+  if h == 8391364273269000805 then 1 else
+  if h == 3353933826975848545 then 1 else
+  if h == 17851501654745237525 then 1 else
+  if h == 13291834974833663726 then 1 else
+  if h == 13411040877384494675 then 1 else
+  if h == 8524428435329328621 then 1 else
+  if h == 3353934909123651425 then 1 else
+  if h == 13291834987496320220 then 1 else
+  if h == 571901595994989477 then 1 else
+  if h == 13043394989607832885 then 1 else
+  if h == 17851501654745436963 then 1 else
+  if h == 13291834987955341962 then 1 else
+  if h == 13291834987955342472 then 1 else
+  if h == 13291834987955343245 then 1 else
+  if h == 13043394989608498779 then 1 else
+  if h == 15767555213188079426 then 1 else
+  if h == 13043394989659092116 then 1 else
+  if h == 17851501654745763867 then 1 else
+  if h == 3353945003913847921 then 1 else
+  if h == 13291835018067888104 then 1 else
+  if h == 13043394989727583885 then 1 else
+  if h == 17851501654746028063 then 1 else
+  if h == 17851501654746028066 then 1 else
+  if h == 13291835026997115826 then 1 else
+  if h == 13291835031494329833 then 1 else
+  if h == 3353949505949352303 then 1 else
+  if h == 13414796689886983652 then 1 else
+  if h == 17851501654746099245 then 1 else
+  if h == 3353951560605723615 then 1 else
+  if h == 3353951560605724125 then 1 else
+  if h == 3353951560605724898 then 1 else
+  if h == 13291835039676547760 then 1 else
+  if h == 13291835039727137756 then 1 else
+  if h == 13291835039845965032 then 1 else
+  if h == 13043394989812191128 then 1 else
+  if h == 5120972823203867516 then 1 else
+  if h == 14081408327616709388 then 1 else
+  if h == 6371186330016048347 then 1 else
+  if h == 12254277353153901165 then 1 else
+  if h == 1483226460062185283 then 1 else
+  if h == 3135732408457755558 then 1 else
+  if h == 11250889178614162665 then 1 else
+  if h == 11459233762489903504 then 1 else
+  if h == 343558848220244866 then 1 else
+  if h == 9179709274738045758 then 1 else
+  if h == 13328249555033988250 then 1 else
+  if h == 13328249555493009992 then 1 else
+  if h == 13328249555493010502 then 1 else
+  if h == 13328249555493011275 then 1 else
+  if h == 16201734109494716441 then 1 else
+  if h == 12712495417786407325 then 1 else
+  if h == 12712495417786407835 then 1 else
+  if h == 12712495417786408608 then 1 else
+  if h == 13328249607214215790 then 1 else
+  if h == 13328249607383633062 then 1 else
+  if h == 7807199416230893616 then 1 else
+  if h == 5637533090518522102 then 1 else
+  if h == 30383604628471239 then 1 else
+  if h == 526250458370708419 then 1 else
+  if h == 974128511034390472 then 1 else
+  if h == 16700942430240485965 then 1 else
+  if h == 118224381292668 then 1 else
+  if h == 18309218042561339210 then 1 else
+  0
+
+def j45 (h : UInt64) : UInt64 :=
+  if h == 6965058 then 1 else
+  if h == 17197685159009759471 then 1 else
+  if h == 15825795890467445693 then 1 else
+  if h == 15226361045730080484 then 1 else
+  if h == 11687155256996269209 then 1 else
+  if h == 14641323264190500026 then 1 else
+  if h == 7854180845657497794 then 1 else
+  if h == 7829373325878590773 then 1 else
+  if h == 16888250656421534482 then 1 else
+  if h == 5295561404832515973 then 1 else
+  if h == 13405813499272157376 then 1 else
+  if h == 17350532743452222224 then 1 else
+  if h == 12740369770720856579 then 1 else
+  if h == 8618059866214893651 then 1 else
+  if h == 11096278892948124796 then 1 else
+  if h == 18131034184699769368 then 1 else
+  if h == 11096278893083653761 then 1 else
+  if h == 4975496904072941845 then 1 else
+  if h == 18013841702496645129 then 1 else
+  if h == 10945088197470851572 then 1 else
+  if h == 9680266228653504648 then 1 else
+  if h == 17081574099473713607 then 1 else
+  if h == 14641323277040137900 then 1 else
+  if h == 15353936463818589366 then 1 else
+  if h == 16805183527485756713 then 1 else
+  if h == 118229031073134 then 1 else
+  if h == 11097419137926783607 then 1 else
+  if h == 16992099499452898420 then 1 else
+  if h == 17340872931807224551 then 1 else
+  if h == 30384860986128626 then 1 else
+  if h == 14168261504807360773 then 1 else
+  if h == 7234624240952834168 then 1 else
+  if h == 7808909273519267403 then 1 else
+  if h == 16279340875359389525 then 1 else
+  if h == 14826444335247226568 then 1 else
+  if h == 1144496583877480390 then 1 else
+  if h == 1669365738861380118 then 1 else
+  if h == 14650431276075538185 then 1 else
+  if h == 17083890291550862681 then 1 else
+  if h == 7808909273537102945 then 1 else
+  if h == 17829001985273469803 then 1 else
+  if h == 7260979961555722462 then 1 else
+  if h == 472831609591 then 1 else
+  if h == 121517756754010 then 1 else
+  if h == 8026128632011806755 then 1 else
+  if h == 31230120486198485 then 1 else
+  if h == 13229462917166399785 then 1 else
+  if h == 121518080193377 then 1 else
+  if h == 31232358227706283 then 1 else
+  if h == 3939274179440310858 then 1 else
+  if h == 1572203689656423070 then 1 else
+  if h == 2087104164686886046 then 1 else
+  if h == 16028814941701592441 then 1 else
+  if h == 18367011526057777685 then 1 else
+  if h == 2233272317769419224 then 1 else
+  if h == 7331418584806829940 then 1 else
+  if h == 2362886878775801026 then 1 else
+  if h == 121527311667054 then 1 else
+  if h == 12691267550595539658 then 1 else
+  if h == 15288089701005055421 then 1 else
+  if h == 17019415468410085727 then 1 else
+  if h == 121527380159086 then 1 else
+  if h == 1189482205676058136 then 1 else
+  if h == 472935902460 then 1 else
+  0
+
+def j46 (h : UInt64) : UInt64 :=
+  if h == 1189491065836731640 then 1 else
+  if h == 15580283871832667801 then 1 else
+  if h == 1189491066075169559 then 1 else
+  if h == 15580283871833065124 then 1 else
+  if h == 3191056829888670767 then 1 else
+  if h == 8444866064410899874 then 1 else
+  if h == 1189493382614057512 then 1 else
+  if h == 8027894459522909771 then 1 else
+  if h == 31249175551102138 then 1 else
+  if h == 16350922537961207794 then 1 else
+  if h == 12980530790510511804 then 1 else
+  if h == 13499753317653709500 then 1 else
+  if h == 8099651644718077498 then 1 else
+  if h == 15575136441540454838 then 1 else
+  if h == 15575136441540457924 then 1 else
+  if h == 14654590238726106506 then 1 else
+  if h == 16540326908473646455 then 1 else
+  if h == 11038376384561470811 then 1 else
+  if h == 12181637340805599336 then 1 else
+  if h == 8099651644956515417 then 1 else
+  if h == 7224390 then 1 else
+  if h == 31516188888029868 then 1 else
+  if h == 477163755523 then 1 else
+  if h == 6103633109460728187 then 1 else
+  if h == 6103633126875338086 then 1 else
+  if h == 660467341650004441 then 1 else
+  if h == 3719410140715110210 then 1 else
+  if h == 660467341650263773 then 1 else
+  if h == 15104458409027079320 then 1 else
+  if h == 6103633126875339640 then 1 else
+  if h == 15104458430838975413 then 1 else
+  if h == 869096199122575144 then 1 else
+  if h == 8099660544360728879 then 1 else
+  if h == 454412831245153292 then 1 else
+  if h == 15577441527292747211 then 1 else
+  if h == 5064873223718878373 then 1 else
+  if h == 31520573782868722 then 1 else
+  if h == 7226436 then 1 else
+  if h == 31525114502470314 then 1 else
+  if h == 477298891777 then 1 else
+  if h == 2755700692449505657 then 1 else
+  if h == 2755700709864115556 then 1 else
+  if h == 7238807634114740183 then 1 else
+  if h == 15699154596582998848 then 1 else
+  if h == 7238807634115001561 then 1 else
+  if h == 2755700709864117110 then 1 else
+  if h == 13292523279391235507 then 1 else
+  if h == 4384730370337129766 then 1 else
+  if h == 8101954427271923501 then 1 else
+  if h == 4389132643062328842 then 1 else
+  if h == 16166969435469765065 then 1 else
+  if h == 11035605479516713633 then 1 else
+  if h == 31525158008031954 then 1 else
+  if h == 15787768596242939016 then 1 else
+  if h == 4548790320286053276 then 1 else
+  if h == 477330996223 then 1 else
+  if h == 8102500590944914973 then 1 else
+  if h == 8778951312701433678 then 1 else
+  if h == 5490591284027333739 then 1 else
+  if h == 5490593508887238249 then 1 else
+  if h == 7342640057499502140 then 1 else
+  if h == 122691821978504 then 1 else
+  if h == 16608406258095083432 then 1 else
+  if h == 11014100572761348297 then 1 else
+  0
+
+def j47 (h : UInt64) : UInt64 :=
+  if h == 16608406258095942825 then 1 else
+  if h == 5125136905212442745 then 1 else
+  if h == 16611278647444543902 then 1 else
+  if h == 15831545781186171802 then 1 else
+  if h == 14560598632959929147 then 1 else
+  if h == 15831545781424609721 then 1 else
+  if h == 15831545781474475175 then 1 else
+  if h == 14560598632960326470 then 1 else
+  if h == 15414443984755337425 then 1 else
+  if h == 13908872334520456260 then 1 else
+  if h == 8103683326470547757 then 1 else
+  if h == 14632355818290368053 then 1 else
+  if h == 28129 then 1 else
+  if h == 7885652449930800867 then 1 else
+  if h == 3194693677162637575 then 1 else
+  if h == 16494764388539880336 then 1 else
+  if h == 31808701593452510 then 1 else
+  if h == 481592478728 then 1 else
+  if h == 7412459466024817093 then 1 else
+  if h == 538776732178475898 then 1 else
+  if h == 9738578155946512062 then 1 else
+  if h == 12274250777449730312 then 1 else
+  if h == 8131094992957864999 then 1 else
+  if h == 5209332860991972174 then 1 else
+  if h == 13160434930901574874 then 1 else
+  if h == 7908507016064622789 then 1 else
+  if h == 5598820747812521686 then 1 else
+  if h == 14718023408327752892 then 1 else
+  if h == 6738795527546912294 then 1 else
+  if h == 284016604139153864 then 1 else
+  if h == 14503260660088203591 then 1 else
+  if h == 1874565040 then 1 else
+  if h == 16504285887022921626 then 1 else
+  if h == 7294033 then 1 else
+  if h == 1874566558 then 1 else
+  if h == 31820004685438691 then 1 else
+  if h == 8177741204157743626 then 1 else
+  if h == 12432487024109572305 then 1 else
+  if h == 14969761726218142903 then 1 else
+  if h == 3862440470650436676 then 1 else
+  if h == 15251694974945417964 then 1 else
+  if h == 15093603950931698048 then 1 else
+  if h == 17197409148103371721 then 1 else
+  if h == 8537891851536922466 then 1 else
+  if h == 13885244316836000240 then 1 else
+  if h == 10962319727471636048 then 1 else
+  if h == 4686552236372678931 then 1 else
+  if h == 17197409160953009595 then 1 else
+  if h == 2214404606945676815 then 1 else
+  if h == 10937546946476791887 then 1 else
+  if h == 3851255420191316243 then 1 else
+  if h == 2705604900369541082 then 1 else
+  if h == 15841801399047253230 then 1 else
+  if h == 31820004685966838 then 1 else
+  if h == 12834101022596550252 then 1 else
+  if h == 15843829568248793343 then 1 else
+  if h == 10962329778788835634 then 1 else
+  if h == 16651777276117984652 then 1 else
+  if h == 13413653944879507377 then 1 else
+  if h == 13710035620391770762 then 1 else
+  if h == 13714956886526808451 then 1 else
+  if h == 14116354421541313754 then 1 else
+  if h == 123813247806865 then 1 else
+  if h == 16289558193383143708 then 1 else
+  0
+
+def j48 (h : UInt64) : UInt64 :=
+  if h == 8177741204480529520 then 1 else
+  if h == 14021025472123390479 then 1 else
+  if h == 31821104434376926 then 1 else
+  if h == 8178885999462775113 then 1 else
+  if h == 16818866655762529999 then 1 else
+  if h == 8249146547236768830 then 1 else
+  if h == 373269598954311217 then 1 else
+  if h == 3083080444623917348 then 1 else
+  if h == 1867659982788974310 then 1 else
+  if h == 5178660673443738228 then 1 else
+  if h == 6767208574566168617 then 1 else
+  if h == 5598649318743276588 then 1 else
+  if h == 5471703624557025928 then 1 else
+  if h == 6633919930141304648 then 1 else
+  if h == 9715736848024492285 then 1 else
+  if h == 8252080435059988548 then 1 else
+  if h == 5176555355515684985 then 1 else
+  if h == 17855875497405205424 then 1 else
+  if h == 8252080544359128678 then 1 else
+  if h == 28641 then 1 else
+  if h == 7360814 then 1 else
+  if h == 17849129500029711229 then 1 else
+  if h == 12433751253909768944 then 1 else
+  if h == 8252633238889874777 then 1 else
+  if h == 32111413414577900 then 1 else
+  if h == 8252633247546584921 then 1 else
+  if h == 10750280804088503907 then 1 else
+  if h == 14257299694265097174 then 1 else
+  if h == 8252633260396222795 then 1 else
+  if h == 18439235924131546495 then 1 else
+  if h == 9025782170210173368 then 1 else
+  if h == 2762660644986968664 then 1 else
+  if h == 16517149658405019378 then 1 else
+  if h == 17954402022883373867 then 1 else
+  if h == 18444835072696522955 then 1 else
+  if h == 124947134304646 then 1 else
+  if h == 18196333737812643830 then 1 else
+  if h == 6410538162473592443 then 1 else
+  if h == 5748085221805947886 then 1 else
+  if h == 5915818509099968876 then 1 else
+  if h == 9100146830340559977 then 1 else
+  if h == 17997937034008288207 then 1 else
+  if h == 32111413685510634 then 1 else
+  if h == 732722066175942782 then 1 else
+  if h == 3842130270172636660 then 1 else
+  if h == 9750043554004169831 then 1 else
+  if h == 32111413703346176 then 1 else
+  if h == 18193172948056885624 then 1 else
+  if h == 5997766729173515249 then 1 else
+  if h == 8253521119097566793 then 1 else
+  if h == 490250512907 then 1 else
+  if h == 17327783156402188436 then 1 else
+  if h == 5247980796454479833 then 1 else
+  if h == 5792641904490718957 then 1 else
+  if h == 32385019087011999 then 1 else
+  if h == 8324091175810465873 then 1 else
+  if h == 32399576393878980 then 1 else
+  if h == 8326691133412758304 then 1 else
+  if h == 32399576394667216 then 1 else
+  if h == 32399576394669262 then 1 else
+  if h == 8326691133430000383 then 1 else
+  if h == 14977339334817962367 then 1 else
+  if h == 8326695670314342714 then 1 else
+  if h == 32399594048181484 then 1 else
+  0
+
+def j49 (h : UInt64) : UInt64 :=
+  if h == 32399594048245972 then 1 else
+  if h == 46808754359658915 then 1 else
+  if h == 961053584864856384 then 1 else
+  if h == 32399620241632018 then 1 else
+  if h == 120599853620054438 then 1 else
+  if h == 679271184823183411 then 1 else
+  if h == 490573285132 then 1 else
+  if h == 289123360672424360 then 1 else
+  if h == 1908911548 then 1 else
+  if h == 363210319009496504 then 1 else
+  if h == 8911072261835789200 then 1 else
+  if h == 8327570127897298788 then 1 else
+  if h == 6336225984103560802 then 1 else
+  if h == 12160702216869933838 then 1 else
+  if h == 8469905221335461937 then 1 else
+  if h == 32956829655790792 then 1 else
+  if h == 52409886665763734 then 1 else
+  if h == 1941799580 then 1 else
+  if h == 32961257563645885 then 1 else
+  if h == 12427485617997144119 then 1 else
+  if h == 32961323018538190 then 1 else
+  if h == 1941803449 then 1 else
+  if h == 32961323237093843 then 1 else
+  if h == 8471060072187736131 then 1 else
+  if h == 32961323238283250 then 1 else
+  if h == 346637872022629315 then 1 else
+  if h == 8471063444903568465 then 1 else
+  if h == 7555908 then 1 else
+  if h == 17098923267737452268 then 1 else
+  if h == 11552340013698355336 then 1 else
+  if h == 549951003342120523 then 1 else
+  if h == 8401526910842689767 then 1 else
+  if h == 17646666591301039925 then 1 else
+  if h == 128323938629441 then 1 else
+  if h == 499314939900 then 1 else
+  if h == 15477903793507784663 then 1 else
+  if h == 17979934134538348041 then 1 else
+  if h == 10533153888271939333 then 1 else
+  if h == 10626418923732390895 then 1 else
+  if h == 9602514722548051324 then 1 else
+  if h == 18259210740084227448 then 1 else
+  if h == 16552990656018124161 then 1 else
+  if h == 931308689457091009 then 1 else
+  if h == 10564038421209589114 then 1 else
+  if h == 1946628679744677655 then 1 else
+  if h == 8545112270530601828 then 1 else
+  if h == 7621708 then 1 else
+  if h == 17056872975019787721 then 1 else
+  if h == 1226657934149371859 then 1 else
+  if h == 129392949685360 then 1 else
+  if h == 8286310717674280240 then 1 else
+  if h == 15348448916111682228 then 1 else
+  if h == 2544444954603456530 then 1 else
+  if h == 8206295135978867193 then 1 else
+  if h == 1959437748 then 1 else
+  if h == 33260680322167032 then 1 else
+  if h == 7625524 then 1 else
+  if h == 33266224409654506 then 1 else
+  if h == 8549419690662527544 then 1 else
+  if h == 8549419695279485271 then 1 else
+  if h == 2042375439524976812 then 1 else
+  if h == 8549435487202188890 then 1 else
+  if h == 7784433420887481891 then 1 else
+  if h == 8283281362986950807 then 1 else
+  0
+
+def j50 (h : UInt64) : UInt64 :=
+  if h == 7027327281806669124 then 1 else
+  if h == 16688955360329411271 then 1 else
+  if h == 11983632431449069269 then 1 else
+  if h == 5123525914061622759 then 1 else
+  if h == 10771212118128360711 then 1 else
+  if h == 4593240579670721570 then 1 else
+  if h == 9850011784373061903 then 1 else
+  if h == 1617761878649550705 then 1 else
+  if h == 13885393772745064707 then 1 else
+  if h == 4971411474879776459 then 1 else
+  if h == 2836148884880017229 then 1 else
+  if h == 10795512633496839576 then 1 else
+  if h == 1516016343402120844 then 1 else
+  if h == 11822490047474963839 then 1 else
+  if h == 17767009533251037927 then 1 else
+  if h == 133637767779022557 then 1 else
+  if h == 507819482420 then 1 else
+  if h == 8620029031555730005 then 1 else
+  if h == 8620032390453122625 then 1 else
+  if h == 130513883915404 then 1 else
+  if h == 130539329492335 then 1 else
+  if h == 722866757133545333 then 1 else
+  if h == 15478382531410999241 then 1 else
+  if h == 8622011255135522394 then 1 else
+  if h == 507988105256 then 1 else
+  if h == 33552141398978043 then 1 else
+  if h == 1976612544 then 1 else
+  if h == 8622913719064331602 then 1 else
+  if h == 10373369786235555910 then 1 else
+  if h == 2469617033137642749 then 1 else
+  if h == 8622913719064857940 then 1 else
+  if h == 8219832843411318974 then 1 else
+  if h == 6335239547855306489 then 1 else
+  if h == 6335239548075975954 then 1 else
+  if h == 5211016986339423068 then 1 else
+  if h == 33552193459397888 then 1 else
+  if h == 8622918055395111490 then 1 else
+  if h == 562887722538273123 then 1 else
+  if h == 10338982436475422510 then 1 else
+  if h == 787339560008152405 then 1 else
+  if h == 11759827534672182472 then 1 else
+  if h == 11145217077434404465 then 1 else
+  if h == 1601715666116590277 then 1 else
+  if h == 15443855452158264371 then 1 else
+  if h == 3020875388048983523 then 1 else
+  if h == 1602278651665472006 then 1 else
+  if h == 9485439084419044229 then 1 else
+  if h == 6328651284489759890 then 1 else
+  if h == 1603723816755977506 then 1 else
+  if h == 5477824808512231361 then 1 else
+  if h == 6403222651963603274 then 1 else
+  if h == 6403222651963603275 then 1 else
+  if h == 6403222651963603276 then 1 else
+  if h == 6403222651963603277 then 1 else
+  if h == 6403222651963603278 then 1 else
+  if h == 6403222651963603279 then 1 else
+  if h == 6403222651963603280 then 1 else
+  if h == 6403222651963603281 then 1 else
+  if h == 6403222651963603282 then 1 else
+  if h == 3020887559340607908 then 1 else
+  if h == 3020887694678831536 then 1 else
+  if h == 15443855513098442324 then 1 else
+  if h == 1605754154108148815 then 1 else
+  if h == 6191969116268114910 then 1 else
+  0
+
+def j51 (h : UInt64) : UInt64 :=
+  if h == 1606004271883938110 then 1 else
+  if h == 1705938080645693501 then 1 else
+  if h == 2787626966236853507 then 1 else
+  if h == 6810173307866631317 then 1 else
+  if h == 10182692430737869837 then 1 else
+  if h == 2767155514520362591 then 1 else
+  if h == 8695810071725199898 then 1 else
+  if h == 34402988545176270 then 1 else
+  if h == 2934052486380039789 then 1 else
+  if h == 12398285896022499535 then 1 else
+  if h == 3566003457820860328 then 1 else
+  if h == 920241856474100586 then 1 else
+  if h == 15141247328498086922 then 1 else
+  if h == 12572431224779281679 then 1 else
+  if h == 3239825607273073176 then 1 else
+  if h == 9631453671042359344 then 1 else
+  if h == 7954521 then 1 else
+  0
+
+def j9 (h : UInt64) : UInt64 :=
+  if j20 h == 1 then 1 else
+  if j21 h == 1 then 1 else
+  if j22 h == 1 then 1 else
+  if j23 h == 1 then 1 else
+  if j24 h == 1 then 1 else
+  if j25 h == 1 then 1 else
+  if j26 h == 1 then 1 else
+  if j27 h == 1 then 1 else
+  if j28 h == 1 then 1 else
+  if j29 h == 1 then 1 else
+  if j30 h == 1 then 1 else
+  if j31 h == 1 then 1 else
+  if j32 h == 1 then 1 else
+  if j33 h == 1 then 1 else
+  if j34 h == 1 then 1 else
+  if j35 h == 1 then 1 else
+  if j36 h == 1 then 1 else
+  if j37 h == 1 then 1 else
+  if j38 h == 1 then 1 else
+  if j39 h == 1 then 1 else
+  if j40 h == 1 then 1 else
+  if j41 h == 1 then 1 else
+  if j42 h == 1 then 1 else
+  if j43 h == 1 then 1 else
+  if j44 h == 1 then 1 else
+  if j45 h == 1 then 1 else
+  if j46 h == 1 then 1 else
+  if j47 h == 1 then 1 else
+  if j48 h == 1 then 1 else
+  if j49 h == 1 then 1 else
+  if j50 h == 1 then 1 else
+  if j51 h == 1 then 1 else
+  0
+
+def j1 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, h => h
+  | n + 1, x, i, h =>
+    if bget x i == 1 then (if i + 1 < bsize x then j1 n x (i + 2) (h * 257 + bget x (i + 1)) else h) else h
+
+def j2 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i =>
+    if bget x i == 1 then (if i + 1 < bsize x then j2 n x (i + 2) else i + 1) else i + 1
+
+def j3 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 0
+  | n + 1, x, i =>
+    if i < bsize x then
+      (if bget x i == 5 then j3 n x (i + 9)
+       else if bget x i == 14 then j3 n x (j2 16777216 x (i + 1))
+       else if bget x i == 1 then
+         (if bget x (i + 1) == 14 then (if j9 (j1 16777216 x (i + 2) 0) == 1 then 0 else j3 n x (i + 1))
+          else j3 n x (i + 1))
+       else j3 n x (i + 1))
+    else 1
+
+def j10 (x : Buf) : UInt64 := if bsize x < 16777216 then j3 16777216 x 0 else 0
+
 def t1 : Nat → Buf → UInt64 → UInt64
   | 0, t, j => 0
   | n + 1, t, j => if j < bsize t then if bget t j == 0 then j + 1 else if bget t j == 1 then if j + 1 < bsize t then t1 n t (j + 2) else 0 else 0 else 0
@@ -701,12 +2857,16 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
 
-def t10 (t : Buf) : Buf :=
+def t30 (t : Buf) : Buf :=
   if bsize t < 16777216 then
     if t19 16777216 t 0 == 1 then t20 t
     else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
     else bnew
   else bnew
+
+def t10 (t : Buf) : Buf :=
+  let o := t30 t;
+  if j10 o == 1 then o else bnew
 
 def y5 : Nat → Buf → Buf
   | 0, h => h
@@ -2119,7 +4279,7 @@ def o12 (s f : Buf) (e d : UInt64) : UInt64 :=
 def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
   let p := bget s 2;
   let a := bget t (o1 s 6);
-  let cs := (if c == 4 then 1 else if c == 5 then 1 else 0);
+  let cs := (if c == 4 then 1 else if c == 5 then 1 else k0);
   let oq := (if c == 5 then o else o + 1);
   if e < 4 then
     (if cs == 1 then
@@ -2132,7 +4292,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
     let x := (e >>> 2) - 1;
     let g := (if c == 2 then (if d == 1 then 1 else if d == 2 then 2 else 0)
       else if c == 3 then (if d == 1 then 1 else if d == 2 then (if bget t (a + 2 + o) == 1 then 0 else 2) else 0)
-      else if cs == 1 then (if d == 1 then 1 else 0) else 0);
+      else if cs == 1 then (if d == 1 then 1 else 0) else k0);
     let u := (if x < p then
       (if k == 2 then (if d == 1 then 1 else 2)
        else if k == 1 then 1
@@ -2407,7 +4567,7 @@ def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
        let (s0, f0) := (if bget s 8 == 1 then o16 16777216 s f v y 0 w a else (s, f));
        let (s1, z) := o15 16777216 s0 f0 v a b;
        let (f1, v1) := z;
-       let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else 0);
+       let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else k0);
        if k == 1 then
          (let (s2, f2) := o26 16777216 s1 f1 v1 y 0 w a;
           (o2 (bset (bset s2 7 a) 11 2) 2 1, (f2, v1)))
@@ -2483,7 +4643,7 @@ def o33 (x s f v t : Buf) : Buf × (Buf × Buf) :=
     (let (s1, f1) := o29 s f v t;
      let a := o1 s1 4;
      let p := o1 s1 6;
-     let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else 0);
+     let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else k0);
      let (s2, v1) := o6 (bset s1 7 a) v r;
      (bset (bset s2 4 (q - 1)) 11 1, (f1, v1)))
   else if g == 11 then
@@ -2549,7 +4709,7 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   let n := bget x (i + 3);
   let r := bget x (i + 5);
   let d := bget a 13;
-  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else 0);
+  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else k0);
   if k == 1 then (s, (f, (v, (o5 a, (b, (c, t)))))) else
   if d < 4096 then
   let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;
@@ -3118,7 +5278,7 @@ def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if t == 2 then u86 n x (i + 3) (k - 1)
       else if t == 3 then (if u34 x i == 1 then 1 else u86 n x (i + 2) (k + 1))
       else if t == 4 then u86 n x (i + 2) (k + 3)
-      else if t == 5 then u86 n x (i + 3) (k + 1)
+      else if t == 5 then 1
       else if t == 6 then u86 n x (i + 2) (k - 1 + bget x (i + 1))
       else if t == 8 then u86 n x (i + 3) (k - 1 + bget x (i + 2))
       else if t == 9 then u86 n x (i + 2) (k - 1 + g33 (bget x (i + 1)))
@@ -3330,13 +5490,14 @@ def u70 (x d b : Buf) (bt : UInt64) (v w : Buf) (q : UInt64) : Buf × (UInt64 ×
      let (w3, st) := u17 x w2 tp;
      let (w4, se) := u17 x w3 ep;
      let (w5, pe) := u72 x w4 ep;
+     let pr := u87 x ep;
      if ep == 0 then (b2, (2, (v2, w5)))
      else if lt == 2 then (b2, (2, (v2, w5)))
      else if le == 2 then (b2, (2, (v2, w5)))
      else if st == 2 then (b2, (2, (v2, w5)))
      else if se == 2 then (b2, (2, (v2, w5)))
      else if pe == 2 then (b2, (2, (v2, w5)))
-     else (b2, ((lt &&& (se ||| pe)) ||| (le &&& st), (v2, w5))))
+     else (b2, ((lt &&& ((se ||| pe) ||| pr)) ||| (le &&& st), (v2, w5))))
   else (b, (0, (v, w)))
 
 def u33 : Nat → Buf → Buf → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf × (UInt64 × (Buf × Buf))
@@ -3811,12 +5972,34 @@ def u79 (x y1 y2 : Buf) (i : UInt64) : Buf × (Buf × UInt64) :=
   let (f0, k0) := u57 16777216 y2 0 (if n < bsize y2 then bsize y2 else n);
   if k0 == 1 then u73 16777216 x f0 y1 (i + 6) 1 else (f0, (y1, 0))
 
+def u90 : Nat → Buf → UInt64 → UInt64
+  | 0, g, j => 0
+  | m + 1, g, j => if j < bsize g then (if bget g j == 0 then u90 m g (j + 3) else 0) else 1
+
+def u91 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 2
+  | n + 1, x, i =>
+    if bget x i == 5 then
+      (if u87 x (i + 3) == 0 then (let e := u15 x (i + 3); if e == 0 then 2 else u91 n x e) else 1)
+    else if bget x i == 4 then
+      (let p := u15 x (u15 x (i + 2));
+       if p == 0 then 2
+       else if u87 x p == 0 then (let e := u15 x p; if e == 0 then 2 else u91 n x e)
+       else 1)
+    else u87 x i
+
+def u92 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 10 then
+    (if u91 16777216 x (i + 1) == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e) else 1)
+  else u91 16777216 x i
+
 def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
     UInt64 × (UInt64 × (Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))))) :=
   let (f1, z0) := u79 x y1 y2 i;
   let (w1, k1) := z0;
   if k1 == 1 then
-    (let (e, z) := u48 x d (i + 6) (bget x (i + 3)) b t g s y w1 f1;
+    (let g0 := bsize g;
+     let (e, z) := u48 x d (i + 6) (bget x (i + 3)) b t g s y w1 f1;
      let (g1, z1) := z;
      let (b1, z2) := z1;
      let (t1, z3) := z2;
@@ -3824,7 +6007,10 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      let (y5, z5) := z4;
      let (ok, z6) := z5;
      let (y3, y4) := z6;
-     ((if ok == 1 then (if bget x e == 21 then 1 else 0) else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
+     ((if ok == 1 then
+        (if bget x e == 21 then (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) == 0 then 1 else 0)
+         else 0)
+       else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
   else (0, (i, (b, (t, (g, (s, (y, (w1, f1))))))))
 
 def u61 : Nat → Buf → Buf → UInt64 → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64

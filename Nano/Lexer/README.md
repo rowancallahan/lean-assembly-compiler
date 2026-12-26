@@ -10,11 +10,14 @@
 | `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`. `TokLM` = a token buffer that may still hold the lexer's scope markers; it is not yet `TokWF` |
 | `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `Lexes` then `ds`): the specification of the desugaring (trusted; used by `pOf`) |
 | `DsSound.lean` | `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
+| `NameSpec.lean`, `NameData.lean` | `NameSpec.namesOk`: no def is named like a root name of Lean (`rootNames`, generated from the pinned toolchain by Testing/nano/v2self/names/gen_names.sh); `keep` is the last step of `DsSpec.ds` (trusted) |
+| `NameC.lean`, `NameTab.lean` | the code: the def-name check `j10` (called by `t10`) and its table of name hashes `j9` (generated) |
+| `NameSound.lean`, `NameTabP.lean` | `j10_sound : j10 x = 1 → namesOk x` (one direction: a hash collision only rejects); `j9_root` (generated, kernel-evaluated) |
 | `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk` (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySound.lean` | `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
 
-`Lex2.lean`, `Lay.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
+`Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 
 Where it sits: the gate and the first two stages of the driver (Nano/Main/Sem.lean)
 

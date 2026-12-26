@@ -5,25 +5,13 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex154 : lexAll (x154.length + 1) x154 = some w154 := by decide +kernel
-theorem tok154 : tokens w154 = some S154 := by decide +kernel
-theorem nl154 : x154.getLast? = some 10 := by decide +kernel
-theorem chk154 : chkDef (pDef F D154 T154) di154 d154 T155 = true := by decide +kernel
-theorem lex155 : lexAll (x155.length + 1) x155 = some w155 := by decide +kernel
-theorem tok155 : tokens w155 = some S155 := by decide +kernel
-theorem nl155 : x155.getLast? = some 10 := by decide +kernel
-theorem chk155 : chkDef (pDef F D155 T155) di155 d155 T156 = true := by decide +kernel
-theorem lex156 : lexAll (x156.length + 1) x156 = some w156 := by decide +kernel
-theorem tok156 : tokens w156 = some S156 := by decide +kernel
-theorem nl156 : x156.getLast? = some 10 := by decide +kernel
-theorem chk156 : chkDef (pDef F D156 T156) di156 d156 T157 = true := by decide +kernel
-theorem lex157 : lexAll (x157.length + 1) x157 = some w157 := by decide +kernel
-theorem tok157 : tokens w157 = some S157 := by decide +kernel
-theorem nl157 : x157.getLast? = some 10 := by decide +kernel
-theorem chk157 : chkDef (pDef F D157 T157) di157 d157 T158 = true := by decide +kernel
-theorem lex158 : lexAll (x158.length + 1) x158 = some w158 := by decide +kernel
-theorem tok158 : tokens w158 = some S158 := by decide +kernel
-theorem nl158 : x158.getLast? = some 10 := by decide +kernel
-theorem chk158 : chkDef (pDef F D158 T158) di158 d158 T159 = true := by decide +kernel
+theorem lex80 : lexAll (x80.length + 1) x80 = some w80 := by decide +kernel
+theorem tok80 : tokens w80 = some S80 := by decide +kernel
+theorem nl80 : x80.getLast? = some 10 := by decide +kernel
+theorem chk80 : chkDef (pDef F D80 T80) di80 d80 T81 = true := by decide +kernel
+theorem lex81 : lexAll (x81.length + 1) x81 = some w81 := by decide +kernel
+theorem tok81 : tokens w81 = some S81 := by decide +kernel
+theorem nl81 : x81.getLast? = some 10 := by decide +kernel
+theorem chk81 : chkDef (pDef F D81 T81) di81 d81 T82 = true := by decide +kernel
 
 end SrcGen

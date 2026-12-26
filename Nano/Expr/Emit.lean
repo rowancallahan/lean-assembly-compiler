@@ -430,7 +430,7 @@ def e48 (r f g a h : Buf) (s : Buf) (q : UInt64) (l : Buf) (p e d : UInt64) : Bu
      let k4 := bget a (3 * k3);
      let w := (if e == 0 then bget a (3 * p + 1) else e);
      let nc := (bget a (3 * p + 2)) &&& 1;
-     let o := (if nc == 1 then 4 else 1);
+     let o := (if nc == 1 then 4 else nc + 1);
      if bget r (p + 1) == 1 then
        (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 s q 1 22 0 0) (q + 4) 2 w 0 0) (q + 8) 1 (if nc == 1 then 48 else 23) 0 0)
          (q + 12) 3 (p + 2) o d) (q + 16) 3 k2 o d) (q + 20) 1 (if nc == 1 then 49 else 24) 0 0) (q + 24) 3 (p + 2) o d) (q + 28) 3 k2 o d)
@@ -568,7 +568,7 @@ def e67 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
 
 /-- the children modes of node p in mode m -/
 def e65 (r f g a : Buf) (p m : UInt64) : Buf :=
-  let cm := (if 0 < m then (if m < 4 then 1 else 0) else 0);
+  let cm := (if 0 < m then (if m < 4 then 1 else 0) else m);
   let dm := (if 7 < m then m else if cm == 1 then 2 else 0);
   if bget r p == 3 then e66 2 a (p + 2) 2 dm
   else if bget r p == 4 then

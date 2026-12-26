@@ -13,6 +13,7 @@ positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` com
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
 has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one. -/
 import Nano.Main.Chain
+import Nano.Lexer.NameC
 set_option linter.unusedVariables false
 namespace C
 
@@ -207,11 +208,16 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
 
-def t10 (t : Buf) : Buf :=
+def t30 (t : Buf) : Buf :=
   if bsize t < 16777216 then
     if t19 16777216 t 0 == 1 then t20 t
     else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
     else bnew
   else bnew
+
+/-- the desugaring `t30`, then the def-name check `j10` (NameC.lean) -/
+def t10 (t : Buf) : Buf :=
+  let o := t30 t;
+  if j10 o == 1 then o else bnew
 
 end C

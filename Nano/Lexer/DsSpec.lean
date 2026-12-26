@@ -9,6 +9,7 @@ closed by then; an arm after the catch-all arm is rejected; a match inside a scr
 one match with the same value are rejected (`dupOk`; Lean: redundant alternative). -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
+import Nano.Lexer.NameSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -174,9 +175,12 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
     else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- **the desugaring**: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
+/-- the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in and
 out; a text without `match` is unchanged; no redundant arm -/
-def ds (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
+def dsM (ts : List UInt64) : Option (List UInt64) := (frame (ts.length + 1) ts 0 []).bind ds0
+
+/-- **the desugaring**: `dsM`, and no def of the result is named like a root name of Lean (`NameSpec.keep`) -/
+def ds (ts : List UInt64) : Option (List UInt64) := (dsM ts).bind NameSpec.keep
 
 /-- **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` -/
 def LexesD (x : List UInt8) (ts : List UInt64) : Prop := ∃ t0, LexSpec.Lexes x t0 ∧ ds t0 = some ts

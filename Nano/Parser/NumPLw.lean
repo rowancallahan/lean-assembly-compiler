@@ -1602,7 +1602,8 @@ theorem u70_ok {x d : Buf} {np : Nat} {ws : List Nat} (hC : LC x d ws) {f : Nat}
     intro _
     refine ⟨?_, hb2, hbl2, by dsimp only; omega, by dsimp only; omega⟩
     dsimp only
-    rw [elt, ele, q1, q2, q3, w2_or', w2_and, w2_and, w2_or']
+    rw [u87_ok hxl hx5 hft.2 hne]
+    rw [elt, ele, q1, q2, q3, w2_or', w2_or', w2_and, w2_and, w2_or']
     rfl
   | const _ => intro _; exact ⟨rfl, hb, hbl, hv, hw⟩
   | loc _ _ => intro _; exact ⟨rfl, hb, hbl, hv, hw⟩

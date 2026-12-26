@@ -312,8 +312,8 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       let a := s13 (len' x) x q;
       let b := s1 (len' x) x a;
       let e := s13 (len' x) x b;
-      let m := if k == 97 then 49 else 48;
-      let m2 := if k == 97 then 51 else 50;
+      let m := if k == 97 then 49 else k0 + 48;
+      let m2 := if k == 97 then 51 else k0 + 50;
       if s22 x q a b e k == 1 then
         if a == b then s9 n x e (q0 o m2) else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14))
       else bnew

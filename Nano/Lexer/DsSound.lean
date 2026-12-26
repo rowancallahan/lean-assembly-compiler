@@ -3,6 +3,7 @@
 import Nano.Lexer.Dsg
 import Nano.Lexer.DsSpec
 import Nano.Base.BufLemmas
+import Nano.Lexer.NameSound
 namespace DsSpec
 open C
 
@@ -2067,12 +2068,12 @@ theorem t16_sound : ∀ (n : Nat) (t : Buf) (i ph : UInt64) (s : Buf) (d : UInt6
       simpa using g1
     · rw [List.length_append, slice_len (Nat.le_of_lt e1) e2]; omega
 
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
+theorem t30_sound (t : Buf) (ht : t.length < 16777216) (h : t30 t ≠ []) : dsM t = some (t30 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
-  unfold t10 at h ⊢
+  unfold t30 at h ⊢
   rw [ite_eq_left hb] at h ⊢
-  unfold ds
+  unfold dsM
   have t20_len : ∀ u : Buf, t20 u ≠ [] → u.length ≤ t.length → u.length < 16777216 := fun u hu hl => by omega
   by_cases h19 : t19 16777216 t 0 = 1
   · rw [ite_eq_left (bT h19)] at h ⊢
@@ -2093,5 +2094,35 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t
     rw [g1, Option.bind_some]
     exact t20_sound body (by omega) h
   · rw [ite_eq_right (bN h192)] at h; exact absurd rfl h
+
+/-- the result of `ds0` has fewer than 2^24 words -/
+theorem ds0_len {ts o : List UInt64} (h : ds0 ts = some o) : o.length < 2 ^ 24 := by
+  unfold ds0 at h
+  split at h
+  · cases h
+  split at h
+  · split at h
+    · cases h; assumption
+    · split at h
+      · cases h
+      · obtain ⟨o', -, h2⟩ := Option.bind_eq_some_iff.1 h
+        split at h2
+        · cases h2; assumption
+        · cases h2
+  · cases h
+
+/-- **the desugaring stage is sound**: if `C.t10` accepts a token buffer (below 2^24 words), its output is the
+desugaring `ds` of the buffer: `dsM` (`t30_sound`), with no def named like a root name (`NameSpec.j10_sound`) -/
+theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
+  unfold t10 at h ⊢
+  simp only at h ⊢
+  by_cases hj : j10 (t30 t) = 1
+  · rw [ite_eq_left (by simp [hj])] at h ⊢
+    have hm := t30_sound t ht h
+    obtain ⟨r, -, hr⟩ := Option.bind_eq_some_iff.1 (show (frame (t.length + 1) t 0 []).bind ds0 = some (t30 t) from hm)
+    have hl := ds0_len hr
+    unfold ds; rw [hm, Option.bind_some]
+    unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj)]
+  · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h
 
 end DsSpec

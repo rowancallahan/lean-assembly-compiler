@@ -15,7 +15,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift-left operand
   (LEAN_DIFF M15, M16); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
   comparison (M12); where no type is
-  expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits (`mixIte`);
+  expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits, nor
+  with a literal then-branch and a default event (below) in the else-branch (`mixIte`);
   and no shift whose left operand waits, i.e. has no type yet: a let, a slot bound to a waiting value, or an operator
   tree or `if` whose operands all wait or are literals, some waiting (`lateOk`); nor a let value or tuple field that
   waits and has a literal operand (`wl`: as a desugared `match` discriminant, LEAN_DIFF M17).
@@ -24,7 +25,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   yet known (`elabAppArgs`, the result is an `outParam`: Lean/Elab/App.lean, `synthesizeSyntheticMVarsUsingDefault`) and
   a `match` after its arms are elaborated (`elabMatchAux`, Lean/Elab/Match.lean; a tuple `let` is a `match`, and after
   desugaring a `match` is a let).  A numeral that is still open then becomes a Nat for good.  So (a) `reach` also holds
-  for a let: no literal operand left of an operand holding a shift or a let; and (b) a def with a let-bound numeral (a
+  for a let: no literal operand left of an operand holding a shift or a let, and no literal then-branch before an
+  else-branch holding one where no type is expected (`mixIte`); and (b) a def with a let-bound numeral (a
   group with a slot) has no event (`evt`): no shift, and no let other than on the tail walk (the body; a let's body; an
   else-branch; the two arms of a loop), where Lean has nothing left to elaborate after it.  Comparisons shield what is
   outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
@@ -69,17 +71,6 @@ def post : Nat → Nd → Bool
   | f + 1, .letE _ _ _ b => post f b
   | _, _ => false
 
-/-- an `if` Lean cannot type where no type is expected: one branch literal-only, the other waits (a let on its
-result spine; for the else-branch also `post`) -/
-def mixIte (f : Nat) (ws : List Nat) (env : List Bool) : Nd → Bool
-  | .ite _ _ _ t e => (isL f ws env t && (spineLet f e || post f e)) || (isL f ws env e && spineLet f t)
-  | _ => false
-
-/-- the operands of the operator tree at `e` (non-shift operators are inner nodes) -/
-def leaves : Nat → Nd → List Nd
-  | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
-  | _, e => [e]
-
 /-- `e` holds a shift node or a let (anywhere below, `if` conditions included): a default event (header), so a
 literal operand left of `e` in an operator tree or comparison is defaulted to Nat first (also through `if` branches and
 call / prim arguments, LEAN_DIFF M12; conditions are over-approximated) -/
@@ -88,6 +79,18 @@ def reach : Nat → Nd → Bool
   | f + 1, e => (match e with | .bin op _ _ => isShift op | .letE .. => true | _ => false) || (match e with
     | .bin _ a b => [a, b] | .ite _ a b t e => [a, b, t, e] | .letE _ _ v b => [v, b] | .pair cs => cs
     | .call _ as => as | .prim _ as => as | .loop z s => [z, s] | .cont e => [e] | _ => []).any (reach f)
+
+/-- an `if` Lean cannot type where no type is expected: one branch literal-only, the other waits (a let on its
+result spine; for the else-branch also `post`), or the then-branch literal-only and a default event anywhere in the
+else-branch (`reach`: the numeral is still open when Lean elaborates the else-branch) -/
+def mixIte (f : Nat) (ws : List Nat) (env : List Bool) : Nd → Bool
+  | .ite _ _ _ t e => (isL f ws env t && (spineLet f e || post f e || reach f e)) || (isL f ws env e && spineLet f t)
+  | _ => false
+
+/-- the operands of the operator tree at `e` (non-shift operators are inner nodes) -/
+def leaves : Nat → Nd → List Nd
+  | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
+  | _, e => [e]
 
 /-- the tail walk from `e` meets a default event: a shift or a let below a let's value or a then-branch, or below the
 expression the walk ends in (a let on the walk itself is none: Lean has nothing left to elaborate after its body) -/

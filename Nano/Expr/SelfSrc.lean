@@ -18,14 +18,39 @@ set_option maxRecDepth 200000 in
 theorem noNil_CE : DsSpec.noNilLet (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 set_option maxRecDepth 200000 in
 theorem len_CE : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
+
+/-- a list check in two parts (the kernel evaluates `numOkP` of C in parts of 64 defs: one evaluation needs too much memory) -/
+private theorem all_split {α : Type} (n : Nat) (l : List α) (f : α → Bool) (h1 : (l.take n).all f = true)
+    (h2 : (l.drop n).all f = true) : l.all f = true := by
+  rw [← List.take_append_drop n l, List.all_append, h1, h2]; rfl
+
+/-- `numOkD` in C's own program -/
+private def nk : ParSpec.DefA → Bool := NumSpec.numOkD (Cert.PC.all.map (·.kind)) (Cert.PC.all.map (·.nres))
 set_option maxRecDepth 200000 in
-theorem num_CE : NumSpec.numOkP Cert.PC.all = true := by decide +kernel
+private theorem nk0 : ((Cert.PC.all).take 64).all nk = true := by decide +kernel
+set_option maxRecDepth 200000 in
+private theorem nk1 : ((List.drop 64 (Cert.PC.all)).take 64).all nk = true := by decide +kernel
+set_option maxRecDepth 200000 in
+private theorem nk2 : ((List.drop 64 (List.drop 64 (Cert.PC.all))).take 64).all nk = true := by decide +kernel
+set_option maxRecDepth 200000 in
+private theorem nk3 : ((List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))).take 64).all nk = true := by decide +kernel
+set_option maxRecDepth 200000 in
+private theorem nk4 : ((List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all))))).take 64).all nk = true := by decide +kernel
+set_option maxRecDepth 200000 in
+private theorem nk5 : ((List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))))).take 64).all nk = true := by decide +kernel
+set_option maxRecDepth 200000 in
+private theorem nk6 : (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all))))))).all nk = true := by decide +kernel
+
+theorem num_CE : NumSpec.numOkP Cert.PC.all = true :=
+  all_split 64 (Cert.PC.all) nk nk0 (all_split 64 (List.drop 64 (Cert.PC.all)) nk nk1 (all_split 64 (List.drop 64 (List.drop 64 (Cert.PC.all))) nk nk2 (all_split 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))) nk nk3 (all_split 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all))))) nk nk4 (all_split 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (List.drop 64 (Cert.PC.all)))))) nk nk5 nk6)))))
+set_option maxRecDepth 200000 in
+theorem names_CE : NameSpec.namesOk SrcGen.W0 = true := NameSpec.namesOk_short (by decide +kernel)
 
 /-- C's text denotes its certified AST -/
 theorem pOf_C : pOf SrcGen.X0 = some Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokens (lexes_tokWF hl) SrcGen.tk0
-  exact pOf_eq ⟨_, hl, DsSpec.ds_id ht noMatch_CE len_CE noNil_CE⟩ hp num_CE
+  exact pOf_eq ⟨_, hl, DsSpec.ds_id ht noMatch_CE len_CE noNil_CE names_CE⟩ hp num_CE
 
 /-- the inputs on which C's meaning does not hit the capacity (as SelfLink's `SelfIn`) -/
 def SelfInE : Type := {inp : List UInt8 // inp.length < 2 ^ 64 ∧ Sem κC Cert.PC.all inp ≠ .error .cap}
