@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """feat_hand.py DIR FILE... : hand-written probes for the round-1 features (feat_hand/*.txt: bodies of
-`def g (a b c : UInt64) : UInt64 :=`, separated by `====` lines; helpers `h a = a * 3 + 1`, `k a b = a - b`).  Each
+`def g (a b c : UInt64) : UInt64 :=`, separated by `====` lines; helpers `h a = a * 3 + 1`, `k a b = a - b`; a probe
+with its own `def m` is a whole program).  Each
 is wrapped like feat_fuzz.py's programs and gets its verdict (nano on every target in DIR vs Lean, 11 inputs).
 PRELUDE env: the prelude to inline.  Prints one line per probe; exit 1 if any is STRICT / VALUE / TARGETS.  UNPROVEN test glue."""
 import os, random, sys
@@ -13,7 +14,10 @@ def one(job):
     i, body = job
     src = (F.RD + "\n" + H + "def g (a b c : UInt64) : UInt64 :=\n" + body.rstrip("\n") + "\n\n" + F.WR("[]")
            + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
-    nr = F.nano((f"hp{i}", src, ins)); l = F.lean_one((f"hp{i}", src, "m", ins)); v = F.verdict(nr, l)
+    if "def m " in body: src = body.strip("\n") + "\n"   # a whole program
+    nr = F.nano((f"hp{i}", src, ins)); l = F.lean_one((f"hp{i}", src, "m", ins))
+    if l is None and "namespace N1" in body: l = F.lean_one((f"hp{i}", src, "N1.m", ins))   # the entry inside a closed namespace
+    v = F.verdict(nr, l)
     acc = "ACC" if any(x is not None for x in nr.values()) else "rej"
     return (isinstance(v, tuple) and v[0] != "RESOURCE",
             f"{'!!! ' + str(v) if isinstance(v, tuple) else 'ok  '} nano={acc} lean={'ok ' if l is not None else 'REJ'} :: {body.strip()[:110]!r}")
