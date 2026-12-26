@@ -86,3 +86,11 @@ is the number a front-end branch should move.
 * The detectors were checked once by breaking the prelude on purpose (`put` changed, `bnew` renamed): the script then
   reported 3 violations and 86 miscompiles in fast mode. That change was not committed.
 * The book programs are BOOK_SURVEY_2's retyped versions, not extracted from the book.
+
+## Checks run for this branch
+`PROBES=1 Testing/scripts/main_checks.sh` in a fresh container (Lean 4.35.0-rc3, qemu-user-static, no `../deps`): no FAIL.
+PASS: generated, spec, joint, leanchecker, nocap, bridge, close_e2e, prelude, selfhost, fuzz_lean, fuzz_qemu, fuzz_j,
+leanc, probes (20 s: 110/183, 0 violations, 0 miscompiles). SKIP: prelude_reexport (no leanexport), arm (ARM=1 not set),
+x86 (Kraken is outside this session's repository access, so X86=1 could not be run), rv / root / mathlib (need
+`../deps/sail-riscv-lean-435`), nk_lean.
+The step off (default) prints `SKIP  probes`; see the final message of the session for the ROOT=1 run with the step off.
