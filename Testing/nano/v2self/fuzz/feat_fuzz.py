@@ -28,6 +28,7 @@ NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
 assert all(f in ALLF for f in FEATS), FEATS
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 PRE = open(os.environ.get("PRELUDE", f"{ROOT}/Nano/Main/Prelude.lean")).read()
+U32P = "def toU32" in PRE
 LEAN = os.path.expanduser("~/.elan/bin/lean")
 JOBS = int(os.environ.get("JOBS", "4"))
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin")]
@@ -99,11 +100,14 @@ class Gen:
             c = s.pipe(d, vs)
             return f"({c})" if c else s.atom(vs)
         if 0.87 < k < 0.9 and "asc" in s.F: return f"({s.expr(d - 1, vs)} : {s.ty})"
-        if k < 0.93 and "match" in s.F: return "(" + s.match(d - 1, vs, None) + ")"
-        if k < 0.95 and "letnl" in s.F:
+        if 0.92 < k < 0.93 and "match" in s.F: return "(" + s.match(d - 1, vs, None) + ")"
+        if 0.945 < k < 0.95 and "letnl" in s.F:
             v = s.fresh(); return f"(let {v} := {s.expr(d - 1, vs)}; {s.expr(d - 1, vs + [v])})"
         if s.ty == "UInt32" and k < 0.99:
             a, b = [t if not re.fullmatch(r"\d+", t) else r.choice(vs) for t in (s.term(d - 1, vs), s.term(d - 1, vs))]
+            if U32P and r.random() < 0.9:   # the branch's prelude conversions (keep_round1_uint32: toU32 / toU64)
+                return r.choice([f"(toU32 (toU64 {a} * toU64 {b} >>> 32))", f"(toU32 (toU64 {a} + toU64 {b}))", f"(toU32 (toU64 {a} * toU64 {b} + 4294967296))",
+                                 f"(toU32 ((toU64 {a} <<< 32) / (toU64 {b} + 1)))", f"(toU32 (toU64 {a} - 1))"])
             return r.choice([f"({a}.toUInt64 * {b}.toUInt64 >>> 32).toUInt32", f"({a}.toUInt64 + {b}.toUInt64).toUInt32",
                              f"(({a}.toUInt64 <<< 32) / ({b}.toUInt64 + 1)).toUInt32", f"(UInt64.toUInt32 (UInt32.toUInt64 {a} - 1))"])
         return s.atom(vs)
@@ -232,7 +236,8 @@ def program(rng, feat):
         defs.append(f"def f1 : Nat → {ty} → {ty} → {ty}\n  {cl[0]}\n  {cl[1]}\n"); g.loop = "f1"
     defs.append(f"def g (a b c : {ty}) : {ty} :=\n  {g.tail(D0, ['a', 'b', 'c'], '  ')}\n")
     if "nn" in F: defs = [d.replace("→", r.choice(["->", "->", "→"])) for d in defs]
-    cv = (lambda e: f"({e}).toUInt32") if ty == "UInt32" else (lambda e: f"({e})")
+    up = U32P and r.random() < 0.9
+    cv = (lambda e: f"({e})") if ty != "UInt32" else (lambda e: f"(toU32 ({e}))") if up else (lambda e: f"({e}).toUInt32")
     c = cv("r x 16")
     if r.random() < 0.3:   # a byte loop over the input
         fuel = "len' x"
@@ -245,7 +250,7 @@ def program(rng, feat):
         c = cv(f"f2 {fl} x 0 (r x 16)")
     defs.append(WR("([] : List UInt8)" if g.on("asc", 0.1) else "[]"))
     call = f"g {cv('r x 0')} {cv('r x 8')} {c}"
-    if ty == "UInt32": call = f"({call}).toUInt64"; wc = f"w x {call}"
+    if ty == "UInt32": call = f"(toU64 ({call}))" if up else f"({call}).toUInt64"; wc = f"w x {call}"
     else: wc = f"w x ({call})"
     if g.on("pipe", 0.6): wc = r.choice([f"w x <| {call}", f"w x $ {call}", f"{call} |> w x"])
     mdef = f"def m (x : List UInt8) : List UInt8 := {wc}\n"
