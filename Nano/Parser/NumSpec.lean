@@ -1,6 +1,6 @@
 /- Nano/Parser/NumSpec: the NUMERAL TYPING check of a parsed program (owner-approved Nat step 1; notes in
 Testing/notes/archive: EXPR.md §7 "Step 1 spec", SYNTAX_EXP.md "Nat step 1").  TRUSTED: `numOkP` is a conjunct of `pOf`.
-Checked on Lean 4.34.1; not re-checked on 4.35.0-rc3 (the source lines cited are 4.34.1's).  Lean gives a numeral an open
+Checked on Lean 4.34.1; of these rules only DEFAULT EVENTS was re-checked on 4.35.0-rc3 (the source lines cited are 4.34.1's).  Lean gives a numeral an open
 type `?α` (`OfNat ?α n`) and defaults it to Nat last (`instOfNatNat`, Init/Prelude.lean:1280).  `+ - * &&& |||` are
 `binop%` and `== <` are `binrel%` (Init/Notation.lean:302-309, 390, 394): one type for the whole operator tree or
 comparison (Lean/Elab/Extra.lean).  `<<< >>>` are plain applications (Notation.lean:289-290).  nano computes every
@@ -18,7 +18,17 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits (`mixIte`);
   and no shift whose left operand waits, i.e. has no type yet: a let, a slot bound to a waiting value, or an operator
   tree or `if` whose operands all wait or are literals, some waiting (`lateOk`); nor a let value or tuple field that
-  waits and has a literal operand (`wl`: as a desugared `match` discriminant, LEAN_DIFF M17). -/
+  waits and has a literal operand (`wl`: as a desugared `match` discriminant, LEAN_DIFF M17).
+* DEFAULT EVENTS (checked on Lean 4.35.0-rc3, Testing/notes/STRICT_GAPS.md).  Two places of Lean's elaborator run the
+  default instances on EVERY numeral whose type is still open, not only their own: a shift whose result type is not
+  yet known (`elabAppArgs`, the result is an `outParam`: Lean/Elab/App.lean, `synthesizeSyntheticMVarsUsingDefault`) and
+  a `match` after its arms are elaborated (`elabMatchAux`, Lean/Elab/Match.lean; a tuple `let` is a `match`, and after
+  desugaring a `match` is a let).  A numeral that is still open then becomes a Nat for good.  So (a) `reach` also holds
+  for a let: no literal operand left of an operand holding a shift or a let; and (b) a def with a let-bound numeral (a
+  group with a slot) has no event (`evt`): no shift, and no let other than on the tail walk (the body; a let's body; an
+  else-branch; the two arms of a loop), where Lean has nothing left to elaborate after it.  Comparisons shield what is
+  outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
+  Order-free, hence conservative: Lean accepts a def whose numeral is given its type before the event. -/
 import Nano.Parser.ParSpec
 namespace NumSpec
 open ParSpec
@@ -70,14 +80,26 @@ def leaves : Nat → Nd → List Nd
   | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
   | _, e => [e]
 
-/-- `e` holds a shift node (anywhere below, `if` conditions included): Lean postpones the shift's instance, so a
+/-- `e` holds a shift node or a let (anywhere below, `if` conditions included): a default event (header), so a
 literal operand left of `e` in an operator tree or comparison is defaulted to Nat first (also through `if` branches and
 call / prim arguments, LEAN_DIFF M12; conditions are over-approximated) -/
 def reach : Nat → Nd → Bool
   | 0, _ => false
-  | f + 1, e => (match e with | .bin op _ _ => isShift op | _ => false) || (match e with
+  | f + 1, e => (match e with | .bin op _ _ => isShift op | .letE .. => true | _ => false) || (match e with
     | .bin _ a b => [a, b] | .ite _ a b t e => [a, b, t, e] | .letE _ _ v b => [v, b] | .pair cs => cs
     | .call _ as => as | .prim _ as => as | .loop z s => [z, s] | .cont e => [e] | _ => []).any (reach f)
+
+/-- the tail walk from `e` meets a default event: a shift or a let below a let's value or a then-branch, or below the
+expression the walk ends in (a let on the walk itself is none: Lean has nothing left to elaborate after its body) -/
+def tl : Nat → Nd → Bool
+  | f + 1, .letE _ _ v b => reach f v || tl f b
+  | f + 1, .ite _ _ _ t e => reach f t || tl f e
+  | f, e => reach f e
+
+/-- a def body has a default event: the tail walk of the body, or of each arm of a loop -/
+def evt (f : Nat) : Nd → Bool
+  | .loop z s => tl f z || tl f s
+  | e => tl f e
 
 /-- the order and spine rules for the operands `ls` of one operator tree or comparison -/
 def shapeOk (f : Nat) (ws : List Nat) (env : List Bool) (ls : List Nd) : Bool :=
@@ -236,7 +258,7 @@ def numOkD (ks ws : List Nat) (df : DefA) : Bool :=
   let (gs, shape) := colD ks ws df
   let u := markD 1 gs df
   let n := markD 2 gs df
-  shape && lateOk (2 ^ 24) df.body && gs.all fun g =>
+  shape && lateOk (2 ^ 24) df.body && (gs.all (·.vs.isEmpty) || !evt (2 ^ 24) df.body) && gs.all fun g =>
     let isU := g.d == 1 || g.vs.any u.contains
     let isN := g.d == 2 || g.vs.any n.contains
     !(isU && isN) && !(g.ar && !isU)

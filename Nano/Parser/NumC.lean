@@ -12,7 +12,8 @@ def passes, else the EMPTY Buf.  Per def (`u48`):
 * `lw` is the machine `u28` (tasks 0 NODE, 1 FIRST s, 2 AND s, 3 LEN s, 4 ZIP s, 5 BIND slot s0, 6 UNBIND bt,
   7 SEQ k; values: the per-word flags as consecutive words of `v`, top `vt`), on the same binding chain;
   `spineLet` is `u14`, `leaves` is `u13`, `shapeOk` is `u33` (all with explicit position stacks); `u12` skips nodes.
-* the classes: `u56` runs the rounds of `marked` (a slot's word = the round that marked it), `u58` checks the groups. -/
+* the classes: `u56` runs the rounds of `marked` (a slot's word = the round that marked it), `u58` checks the groups.
+* the default events: `u90` (no group has a slot) or `u92` (`evt`: the tail walk `u91`, `reach` is `u87`). -/
 import Nano.Codegen.Gen
 set_option linter.unusedVariables false
 namespace C
@@ -58,7 +59,7 @@ def u15 (x : Buf) (i : UInt64) : UInt64 := if i == 0 then 0 else u12 16777216 x 
 def u34 (x : Buf) (q : UInt64) : UInt64 :=
   if bget x q == 3 then (if bget x (q + 1) == 6 then 1 else if bget x (q + 1) == 7 then 1 else 0) else 0
 
--- a shift among the next k nodes from i (1; 0 none, 2 error): `u12`'s walk
+-- a shift or a let among the next k nodes from i (1; 0 none, 2 error): `u12`'s walk
 def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, x, i, k => 2
   | n + 1, x, i, k =>
@@ -69,7 +70,7 @@ def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if t == 2 then u86 n x (i + 3) (k - 1)
       else if t == 3 then (if u34 x i == 1 then 1 else u86 n x (i + 2) (k + 1))
       else if t == 4 then u86 n x (i + 2) (k + 3)
-      else if t == 5 then u86 n x (i + 3) (k + 1)
+      else if t == 5 then 1
       else if t == 6 then u86 n x (i + 2) (k - 1 + bget x (i + 1))
       else if t == 8 then u86 n x (i + 3) (k - 1 + bget x (i + 2))
       else if t == 9 then u86 n x (i + 2) (k - 1 + g33 (bget x (i + 1)))
@@ -77,7 +78,7 @@ def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if t == 11 then u86 n x (i + 1) k
       else 2
 
--- the node at q holds a shift (reach: 1; 0 none, 2 error)
+-- the node at q holds a shift or a let (reach: 1; 0 none, 2 error)
 def u87 (x : Buf) (q : UInt64) : UInt64 := u86 16777216 x q 1
 
 -- leaves: the operands of the operator trees on the work stack w (top t), written to p from pt; (p, (pt, (w, 1))), ok 0 on error
@@ -821,6 +822,30 @@ def u79 (x y1 y2 : Buf) (i : UInt64) : Buf × (Buf × UInt64) :=
   let (f0, k0) := u57 16777216 y2 0 (if n < bsize y2 then bsize y2 else n);
   if k0 == 1 then u73 16777216 x f0 y1 (i + 6) 1 else (f0, (y1, 0))
 
+-- no group of g from j has a slot (1)
+def u90 : Nat → Buf → UInt64 → UInt64
+  | 0, g, j => 0
+  | m + 1, g, j => if j < bsize g then (if bget g j == 0 then u90 m g (j + 3) else 0) else 1
+
+-- the tail walk from i (`tl`): 0 if it meets no shift and no let off the walk (else 1; 2 error)
+def u91 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 2
+  | n + 1, x, i =>
+    if bget x i == 5 then
+      (if u87 x (i + 3) == 0 then (let e := u15 x (i + 3); if e == 0 then 2 else u91 n x e) else 1)
+    else if bget x i == 4 then
+      (let p := u15 x (u15 x (i + 2));
+       if p == 0 then 2
+       else if u87 x p == 0 then (let e := u15 x p; if e == 0 then 2 else u91 n x e)
+       else 1)
+    else u87 x i
+
+-- the def body at i has a default event (`evt`): 0 none (else 1; 2 error)
+def u92 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 10 then
+    (if u91 16777216 x (i + 1) == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e) else 1)
+  else u91 16777216 x i
+
 -- one def at i: (next: 1, stop: 0; the cursor and buffers for the next def)
 def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
     UInt64 × (UInt64 × (Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))))) :=
@@ -835,7 +860,10 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      let (y5, z5) := z4;
      let (ok, z6) := z5;
      let (y3, y4) := z6;
-     ((if ok == 1 then (if bget x e == 21 then 1 else 0) else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
+     ((if ok == 1 then
+        (if bget x e == 21 then (if u90 16777216 g1 (bsize g) == 1 then 1 else if u92 x (i + 6) == 0 then 1 else 0)
+         else 0)
+       else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
   else (0, (i, (b, (t, (g, (s, (y, (w1, f1))))))))
 
 -- every def from i (b, t, g, s, y, y1, y2: the buffers, allocated once)

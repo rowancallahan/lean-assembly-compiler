@@ -1,6 +1,6 @@
 /- Nano/Parser/NumSound: **the numeral check is sound**: `C.u10` (Nano/Parser/NumC.lean) accepts a serialized program
 only if `NumSpec.numOkP` holds, and then returns its input. -/
-import Nano.Parser.NumPDef
+import Nano.Parser.NumPEv
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)
@@ -141,7 +141,7 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     subst ei eb1 et1 eg1 es1 ey3 ey4 ey5
     by_cases hok : ok = 1
     · subst hok
-      obtain ⟨he, hnum, A', hg1, hB1⟩ := hd rfl
+      obtain ⟨he, hnum, X, hXp, hg1, hB1⟩ := hd rfl
       simp only at he hg1 hB1
       subst he
       rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))] at hk'
@@ -149,12 +149,27 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
       · have e1 : u (i + 6 + df.body.ser.length) + 1 = u (i + df.ser.length) := by
           rw [u1, u_add, ser_def_len]; congr 1; omega
         rw [e1] at h
-        have ih := u61_ok hK n q _ b1 t1 g1 s1 f2 h2 y5 A' hx2 (fun d hd => hdb d (by simp [hd])) (by omega) hB1 hg1 h
+        rw [ite_eq_left h21] at hk'
+        have hev : ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (·.vs.isEmpty) ||
+            !NumSpec.evt (2 ^ 24) df.body) = true := by
+          by_cases h90 : (u90 16777216 g1 (bsize g) == 1) = true
+          · have hgl : g1.length < 2 ^ 62 := by have := hB1.lg; omega
+            have hv := u90_ok hgl 16777216 A X hg1 (by rw [hgA, bsize_u] at h90; simpa using h90)
+            rw [Bool.or_eq_true]; left
+            rw [List.all_eq_true]
+            intro G hG
+            rw [hv G (hXp.mem_iff.2 hG)]; rfl
+          · rw [ite_eq_right h90] at hk'
+            by_cases h92 : (u92 x (u (i + 6)) == 0) = true
+            · have := u92_ok (np := df.npw) hxl hx6 hnbd hbody (by omega) (by simpa using h92)
+              rw [this]; simp
+            · rw [ite_eq_right h92] at hk'; exact absurd hk' (by decide)
+        have ih := u61_ok hK n q _ b1 t1 g1 s1 f2 h2 y5 (A ++ X) hx2 (fun d hd => hdb d (by simp [hd])) (by omega) hB1 hg1 h
         intro df' hdf'
         simp at hdf'; rcases hdf' with rfl | hdf'
         · rw [numOkD_eq]; rw [numC] at hnum
           simp only [Bool.and_eq_true] at hnum ⊢
-          exact ⟨⟨hnum.1, hL⟩, hnum.2⟩
+          exact ⟨⟨⟨hnum.1, hL⟩, hev⟩, hnum.2⟩
         · exact ih df' hdf'
       · rw [ite_eq_right h21] at hk'; exact absurd hk' (by decide)
     · rw [ite_eq_right (by simpa using hok)] at hk'; exact absurd hk' (by decide)
