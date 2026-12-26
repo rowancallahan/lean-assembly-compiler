@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """feat_fuzz.py DIR SEED N [FEATS] [NMUT] : independent differential fuzz of the round-1 front-end features vs REAL Lean
 (Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
-FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn lit mix
+FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn uop lit mix
   cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
   pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
   shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
   asc    type ascription    fuel   fuel-loop spellings / fuel expressions      trivia  comments, sections, attributes
   nn     `->` for the arrow, `have` for `let` (keep_round1_nntriage)
+  uop    prefix operators `-e`, `~~~e` on any operand, literal ones too (keep_round1_feunary; also in lit)
   lit    literal-only operands (`3 - 5`, `2^64-1 + 1`, `7 / 0`, nested, parenthesised, a let's) wherever an expression is
          allowed, with the conditions of cmp, the forms of match and pipe: a Nat in Lean where no UInt64 meets it
   mix    all of the above but u32 and lit in one program;  base = none (the generator's own sanity check)
@@ -24,7 +25,7 @@ import json, os, random, re, subprocess, sys
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "lit", "mix"]
+ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "lit", "mix"]
 FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
 NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
 assert all(f in ALLF for f in FEATS), FEATS
@@ -65,6 +66,7 @@ class Gen:
     def litx(s, d, par=True):
         """a literal-only expression (par: atomic, in parentheses)"""
         r = s.r; n = lambda: str(r.choice([0, 1, 1, 2, 3, 5, 7, 4294967296, 1 << 63, M64 - 1, M64]))
+        if s.on("uop", 0.2): e = r.choice(["-", "~~~"]) + s.litx(d - 1); return f"({e})" if par else e
         if d <= 0 or r.random() < 0.15: return n()
         k = r.random()
         if k < 0.1: return f"(if {s.litx(d - 1)} {r.choice(['==', '<'])} {s.litx(d - 1)} then {s.litx(d - 1, False)} else {s.litx(d - 1, False)})"
@@ -106,6 +108,7 @@ class Gen:
     def term(s, d, vs):
         """an atomic operand: an atom or something in parentheses"""
         r = s.r
+        if s.on("uop", 0.2): return f"({s.pre(True)}{s.term(d - 1, vs)})"
         if d <= 0 or r.random() < 0.3: return s.atom(vs)
         k = r.random()
         if k < 0.4: return f"({s.expr(d - 1, vs, True)})"
@@ -141,12 +144,17 @@ class Gen:
         if k < 0.38 and "pipe" in s.F and not chain:
             c = s.pipe(d, vs)
             if c: return c
-        prev = out = s.term(d - 1, vs)
+        prev = out = s.pre(True) + s.term(d - 1, vs)
         for _ in range(1 if r.random() < 0.6 else r.randint(2, 4)):
             o = s.op()
             if o in ("<<<", ">>>") and re.fullmatch(r"\(?\d+\)?", prev) and r.random() < 0.95: o = "+"   # Lean: a literal shifted is a Nat
-            prev = s.rhs(o, d, vs); out += f" {o} {prev}"
+            prev = s.rhs(o, d, vs); out += f" {o} {s.pre(o not in ('<<<', '>>>'))}{prev}"
         return out
+    def pre(s, neg):
+        """uop: a prefix operator or nothing (neg: `-` may stand here; Lean has none after a shift or `~~~`)"""
+        if not s.on("uop", 0.35): return ""
+        if s.r.random() < 0.02: neg = not neg
+        return s.r.choice(["-", "-", "- ", "- -", "-~~~", "~~~", "~~~"] if neg else ["~~~", "~~~~~~"])
     def cond(s, d, vs, k=None):
         r = s.r
         if "cmp" not in s.F: return f"{s.expr(d - 1, vs)} {r.choice(['==', '<'])} {s.expr(d - 1, vs)}"
@@ -243,7 +251,7 @@ ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "pri
 
 def program(rng, feat):
     """(source text, the Lean name of the entry m)"""
-    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe"} if feat == "lit" else {feat}
+    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop"} if feat == "lit" else {feat}
     ty = "UInt32" if feat == "u32" else "UInt64"
     g = Gen(rng, F, ty); r = rng; defs = [RD]
     D0 = r.choice([2, 3, 3, 4]) if feat != "lit" else r.choice([1, 1, 2, 2])
@@ -304,8 +312,8 @@ def program(rng, feat):
     return "\n".join(out) + "\n", path
 
 # ------------------------------------------------------------------ mutants (strictness)
-TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|<\||\|>|:=|=>|==|!=|<=|>=|&&|\|\||.", re.S)
-POOL = [";", "|", "=>", ":=", "(", ")", ",", "then", "else", "with", "if", "let", "match", "!", "&&", "||", "<|", "|>", "$", "<=", ">=", "!=", "==", "<", ">",
+TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\^|<\||\|>|:=|=>|==|!=|<=|>=|&&|\|\||.", re.S)
+POOL = ["~~~", "-", ";", "|", "=>", ":=", "(", ")", ",", "then", "else", "with", "if", "let", "match", "!", "&&", "||", "<|", "|>", "$", "<=", ">=", "!=", "==", "<", ">",
         "_", "0", "64", "18446744073709551616", "≤", "≠", "≥", "+", "-", "*", "<<<", ">>>", "/", "%", "&&&", "^^^", "a", "b", "x", "1", "fun", "=", ":", "UInt64",
         "UInt32", "Nat", "[]", "¬", "∧", "∨", "true", "@", "#", ".", "..", "←", "do", "in", "where", "·", "end", "--", "/-", "-/", "\t", "\r\n", "\r", "!!", "not"]
 OPSW = ["+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "<|", "|>", "$"]

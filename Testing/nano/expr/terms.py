@@ -51,7 +51,7 @@ for f in sorted(glob.glob(f"{V}/fuzz/feat_hand/*.txt")):
             + F.WR("[]") + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
         add("base-gaps" if "base_gaps" in f else "hand-probes", f"{os.path.basename(f)[:-4]}{i}", t)
 # the probe scripts of the features (their list `P` of (name, text, ..)), if they are there; only the lists are used
-for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe"):
+for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe", "op_probe"):
     g = f"{SRC}/Testing/nano/v2self/fuzz/{f}.py"
     if not os.path.exists(g): continue
     ns = {"__file__": g, "__name__": f}; argv, sys.argv = sys.argv, [f, O]
@@ -72,7 +72,7 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
     add("C", "self_S_input", rd(f"{V}/self_S_input.txt"))
 
 # ---------------------------------------------------------------- self-test texts: one token of the program changed
-TOK = re.compile(rb"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
+TOK = re.compile(rb"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
 OPS = [b"+", b"-", b"*", b"/", b"%", b"&&&", b"|||", b"^^^"]
 def sabotage(r, t):
     k = TOK.findall(t); c = [i for i, x in enumerate(k) if x in OPS + [b"<<<", b">>>", b"==", b"<"] or (x.isdigit() and k[i-2:i-1] != [b"|"] and k[i+1:i+2] != [b","])]
@@ -102,10 +102,13 @@ MATCH = [("match a with | 3 => b | _ => 9", lambda a, b: b if a == 3 else 9), ("
   (two("| 3 , _ => 2 | _ , 7 => 1 | _ , _ => 3"), lambda a, b: 2 if a == 3 else 1 if b == 7 else 3)]
 ASC = [(f"let y{t} := {e}; y * 2", g) for t in ("", " : UInt64") for e, g in [("a + b", lambda a, b: (a + b) * 2 & M64), ("a - b", lambda a, b: (a - b) * 2 & M64),
   ("a + b ||| 1", lambda a, b: ((a + b & M64) | 1) * 2 & M64), ("a + b &&& 0", lambda a, b: 0)]]
+UN = [("-a", lambda a, b: -a & M64), ("~~~a", lambda a, b: a ^ M64), ("a", lambda a, b: a), ("- -a", lambda a, b: a), ("-a + b", lambda a, b: b - a & M64), ("-(a + b)", lambda a, b: -(a + b) & M64),
+  ("~~~a &&& b", lambda a, b: (a ^ M64) & b), ("~~~(a &&& b)", lambda a, b: (a & b) ^ M64), ("-a <<< 3", lambda a, b: -(a << 3) & M64), ("(-a) <<< 3", lambda a, b: -(a << 3) & M64),
+  ("~~~a <<< 3", lambda a, b: (a ^ M64) << 3 & M64), ("~~~(a <<< 3)", lambda a, b: (a << 3 & M64) ^ M64), ("a * -b", lambda a, b: -a * b & M64), ("-a >>> 3", lambda a, b: -(a >> 3) & M64), ("(-a) >>> 3", lambda a, b: (-a & M64) >> 3)]
 VS = [0, 1, 2, 3, 4, 7, 8, 9, X63 - 1, X63, X63 + 1, M64 - 1, M64]
 wrap = lambda b: f"def g (a b : UInt64) : UInt64 := {b}\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n".encode()
 def pairs():
-    for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], MATCH, ASC):
+    for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], MATCH, ASC, UN):
         for i, (x, f) in enumerate(fam):
             for j, (y, g) in enumerate(fam):
                 yield x, y, all(f(a, b) == g(a, b) for a in VS for b in VS), i == j or max(i, j) < 8 or str(M64) in x + y or str(X63) in x + y
