@@ -24,7 +24,8 @@ existing parser compares shapes is checked here on the structure part (`fits`, `
 bodies, branches, tuple components; operands, conditions, literal patterns and prim arguments may not be structures
 (a one-field structure is one word after lowering, so the existing parser could not tell).  Types without a structure
 in them are NOT checked here (`fits` is true): the existing parser checks them on the lowered text.
-Layout: the text with `{ } ⟨ ⟩` read as parentheses and the structure declarations blanked must pass `LaySpec.layOk`. -/
+Layout: the text with `{ } ⟨ ⟩` read as parentheses and the structure declarations blanked must pass `LaySpec.layOk`;
+the fields of a `{ … }` are at or right of its first field (`braceOk`); a declaration's fields are on one column. -/
 import Nano.Parser.ParSpec
 import Nano.Lexer.LaySpec
 namespace StructSpec
@@ -121,6 +122,25 @@ def blocks : List PT → Option (List (Nat × Nat))
       | _ => none
     else blocks r
   | _ :: r => blocks r
+
+/-- the fields of a `{ … }` are at or right of its first field's column (Lean: `sepByIndent`).  `st`: the open brackets,
+innermost first: `none` for `(` / `⟨`, `some c` for a `{` (`c`: 1 + its first field's column, 0 before it).  A field
+starts after the `{`, after a `with` or a `,` directly inside the `{`: a name followed by `:=` -/
+def braceOk : List PT → List (Option Nat) → Bool
+  | [], _ => true
+  | t :: r, st =>
+    let fld (st : List (Option Nat)) : Option (List (Option Nat)) :=
+      match st, r with
+      | some c :: st', ⟨.id _, _, _, col⟩ :: ⟨.k 9, _, _, _⟩ :: _ =>
+        if c = 0 then some (some (col + 1) :: st') else if c ≤ col + 1 then some st else none
+      | _, _ => some st
+    match t.t with
+    | .k 61 => (match fld (some 0 :: st) with | some st' => braceOk r st' | none => false)
+    | .k 6 | .k 63 => braceOk r (none :: st)
+    | .k 7 | .k 62 | .k 64 => braceOk r st.tail
+    | .k 15 => (match fld st with | some st' => braceOk r st' | none => false)
+    | .id n => if n = WITH then (match fld st with | some st' => braceOk r st' | none => false) else braceOk r st
+    | _ => braceOk r st
 
 /-- the text as `LaySpec.layOk` reads it: `{ ⟨` as `(`, `} ⟩` as `)`, the declarations blanked (columns kept) -/
 def mask (bl : List (Nat × Nat)) : Nat → Nat → List UInt8 → List UInt8
@@ -370,8 +390,10 @@ def pApp : Nat → Cx → Option STy → List Tok → Res
             match r with
             | .id fn :: r1 => if (findE cx.env fn).isSome then call sps cx.sres [.id n, .id fn] r1 else none
             | _ => none
-          else (findD cx.defs n).bind fun d => call d.params d.res [.id n] r
-        | none => (findD cx.defs n).bind fun d => call d.params d.res [.id n] r
+          else (findD cx.defs n).bind fun d =>
+            if d.params.isEmpty then pAtom f cx exp (.id n :: r) else call d.params d.res [.id n] r
+        | none => (findD cx.defs n).bind fun d =>
+            if d.params.isEmpty then pAtom f cx exp (.id n :: r) else call d.params d.res [.id n] r
   | f + 1, cx, exp, ts => pAtom f cx exp ts
 
 /-- one atom per parameter (`some t`: of type `t`; `none`: a prim's argument, no structure) -/
@@ -628,7 +650,7 @@ def lower (src : List UInt8) : Option (List UInt8) :=
     let toks := pts.map (·.t)
     if !usesStruct toks then some src else
     (blocks pts).bind fun bl =>
-      if !LaySpec.layOk (mask bl 0 0 src) then none else
+      if !LaySpec.layOk (mask bl 0 0 src) || !braceOk pts [] then none else
       let pre := toks.takeWhile isOpen
       let rest := toks.dropWhile isOpen
       let post := (rest.reverse.takeWhile isClose).reverse
