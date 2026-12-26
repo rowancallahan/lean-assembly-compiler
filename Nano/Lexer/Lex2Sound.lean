@@ -1,6 +1,7 @@
 import Nano.Lexer.Lex2
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
+import Nano.Lexer.KwResSound
 import Nano.Base.U64
 namespace LexSpec
 open C
@@ -1016,6 +1017,14 @@ theorem kwX_ns : kwX.lookup NS = some 92 := by decide
 theorem kwX_sec : kwX.lookup SEC = some 98 := by decide
 theorem kwX_end : kwX.lookup END = some 97 := by decide
 
+/-- no word of `kwX` (keyword, scope word, `open`, `private`) is reserved -/
+theorem kwX_res (w : List UInt8) (h : KwRes.reserved w = true) : kwX.lookup w = none := by
+  rcases hl : kwX.lookup w with _ | k
+  · rfl
+  · obtain ⟨e, he, rfl, -⟩ := lookup_key _ _ _ hl
+    have : ∀ e ∈ kwX, KwRes.reserved e.1 = false := by decide
+    rw [this e he] at h; cases h
+
 theorem kwX_drop (w : List UInt8) (h : dropKw.contains w = true) : kwX.lookup w = some 93 := by
   have : w ∈ dropKw := by simpa using h
   simp only [dropKw, List.mem_cons, List.not_mem_nil, or_false] at this
@@ -1066,8 +1075,9 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
     kind (c :: r) = 0 ∨
     (∃ e ∈ kwTable, kind (c :: r) = e.2 ∧ isW c = true ∧ step (c :: r) =
       if ((c :: r).dropWhile isW).head? == some 33 then none else some ([e.2], (c :: r).dropWhile isW)) ∨
-    (kind (c :: r) = 14 ∧ step (c :: r) = if ((c :: r).dropWhile isW).head? == some 33 then none else
-      some (14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0], (c :: r).dropWhile isW)) ∨
+    (kind (c :: r) = 14 ∧ (KwRes.reserved ((c :: r).takeWhile isW) = false →
+      step (c :: r) = if ((c :: r).dropWhile isW).head? == some 33 then none else
+      some (14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0], (c :: r).dropWhile isW))) ∨
     (kind (c :: r) = 92 ∧ step (c :: r) = (scopeLine 0 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok true n, e)) ∨
     (kind (c :: r) = 98 ∧ step (c :: r) = (scopeLine 1 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok true n, e)) ∨
     (kind (c :: r) = 97 ∧ step (c :: r) = (scopeLine 2 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok false n, e)) ∨
@@ -1136,6 +1146,12 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
       · simp [hd, ha]
     · by_cases hw : isW c = true
       · simp only [hd, hw, ite_true, ite_false, Bool.false_eq_true]
+        by_cases hres : KwRes.reserved ((c :: r).takeWhile isW) = true
+        · -- a reserved word: no step, kind 14 (C rejects it after the kind: s84)
+          rw [kwX_res _ hres]
+          exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fun hf => by rw [hres] at hf; cases hf⟩))))
+        have hres' : KwRes.reserved ((c :: r).takeWhile isW) = false := by simpa using hres
+        simp only [hres', Bool.or_false]
         by_cases hop : (c :: r).takeWhile isW = OPEN
         · rw [hop, kwX_open]; simp
         have b1 : ((c :: r).takeWhile isW == OPEN) = false := by simpa using hop
@@ -2836,8 +2852,16 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
           · simp only [r33, ite_true] at h; exact absurd (by simpa [bnew] using h.symm) ht
           simp only [r33, ite_false] at h
           rw [rd33, wb3] at r33
-          rw [ite_eq_right (by simpa using r33)] at hst
           have hm : p.toNat ≤ ee.toNat := by omega
+          -- C rejects a reserved word (s84 ≠ 0); otherwise the spec's step is the identifier
+          have h84 : s84 x p ee = 0 := by
+            refine Decidable.byContradiction fun hne => ht ?_
+            rw [← h]; simp [hne, bnew]
+          simp only [h84, ↓reduceIte] at h
+          have hst := hst (by
+            have := KwRes.s84_res x p ee hx wb2 hm h84
+            rwa [wb4] at this)
+          rw [ite_eq_right (by simpa using r33)] at hst
           have hv := s7_eq (len' x) x p ee (q0 o 14) hx wb2 hm (by unfold len'; omega)
           rw [wb4] at hv
           rw [hv] at h

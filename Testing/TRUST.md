@@ -171,6 +171,11 @@ and `|>` (token 53) in `LexSpec.opTable`, the two operators in `LaySpec` (`|>` i
 Lean's meaning of the three notations is NOT proven (Lean's macros are not modelled): it is read off Init/Notation.lean
 and checked by 42 probes in `widen_probe.py` and 24 in `layout_probe.py` against real Lean. A text without these
 tokens passes `pipe` unchanged (`DsSpec.ds_id`, `noPipe_tokL`).
+
+**Keywords (keep_round1_lexkw, Testing/notes/LEX_KEYWORDS.md):** `step`'s identifier rule rejects `KwRes.reserved`
+(Nano/Lexer/KwRes.lean, trusted, 167 Lean keywords probed against Lean, and `'`-initial words), `ds0` rejects an output
+that still holds a `match` or `with` identifier (`noMatch`), and `holes` (the last step of `ds`, after the fuel-loop wildcards `dsW`) gives a `_` in binder position
+(`zone`) the unspellable name `#` and rejects any other `_`; `kw_probe.py` (main_checks) checks them against Lean.
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).

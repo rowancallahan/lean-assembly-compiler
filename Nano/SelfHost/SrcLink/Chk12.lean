@@ -5,13 +5,29 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex85 : lexAll (x85.length + 1) x85 = some w85 := by decide +kernel
-theorem tok85 : tokens w85 = some S85 := by decide +kernel
-theorem nl85 : x85.getLast? = some 10 := by decide +kernel
-theorem chk85 : chkDef (pDef F D85 T85) di85 d85 T86 = true := by decide +kernel
-theorem lex86 : lexAll (x86.length + 1) x86 = some w86 := by decide +kernel
-theorem tok86 : tokens w86 = some S86 := by decide +kernel
-theorem nl86 : x86.getLast? = some 10 := by decide +kernel
-theorem chk86 : chkDef (pDef F D86 T86) di86 d86 T87 = true := by decide +kernel
+theorem lex70 : lexAll (x70.length + 1) x70 = some w70 := by decide +kernel
+theorem tok70 : tokens w70 = some S70 := by decide +kernel
+theorem nl70 : x70.getLast? = some 10 := by decide +kernel
+theorem chk70 : chkDef (pDef F D70 T70) di70 d70 T71 = true := by decide +kernel
+theorem lex71 : lexAll (x71.length + 1) x71 = some w71 := by decide +kernel
+theorem tok71 : tokens w71 = some S71 := by decide +kernel
+theorem nl71 : x71.getLast? = some 10 := by decide +kernel
+theorem chk71 : chkDef (pDef F D71 T71) di71 d71 T72 = true := by decide +kernel
+theorem lex72 : lexAll (x72.length + 1) x72 = some w72 := by decide +kernel
+theorem tok72 : tokens w72 = some S72 := by decide +kernel
+theorem nl72 : x72.getLast? = some 10 := by decide +kernel
+theorem chk72 : chkDef (pDef F D72 T72) di72 d72 T73 = true := by decide +kernel
+theorem lex73 : lexAll (x73.length + 1) x73 = some w73 := by decide +kernel
+theorem tok73 : tokens w73 = some S73 := by decide +kernel
+theorem nl73 : x73.getLast? = some 10 := by decide +kernel
+theorem chk73 : chkDef (pDef F D73 T73) di73 d73 T74 = true := by decide +kernel
+theorem lex74 : lexAll (x74.length + 1) x74 = some w74 := by decide +kernel
+theorem tok74 : tokens w74 = some S74 := by decide +kernel
+theorem nl74 : x74.getLast? = some 10 := by decide +kernel
+theorem chk74 : chkDef (pDef F D74 T74) di74 d74 T75 = true := by decide +kernel
+theorem lex75 : lexAll (x75.length + 1) x75 = some w75 := by decide +kernel
+theorem tok75 : tokens w75 = some S75 := by decide +kernel
+theorem nl75 : x75.getLast? = some 10 := by decide +kernel
+theorem chk75 : chkDef (pDef F D75 T75) di75 d75 T76 = true := by decide +kernel
 
 end SrcGen

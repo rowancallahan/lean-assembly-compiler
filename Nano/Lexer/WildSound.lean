@@ -1,9 +1,8 @@
 /- Nano/Lexer/WildSound: the wildcard step `C.t54` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsW`, and
 with `t50_sound` (PipeSound.lean) and `t58_sound` (SwapSound.lean) the whole stage meets `DsSpec.ds`:
-`t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.  Testing/notes/FE_FUEL.md. -/
+`tF_sound` (stages 1-6: `DsSpec.dsF`; the last stage and `t10_sound`: HoleSound.lean).  Testing/notes/FE_FUEL.md. -/
 import Nano.Lexer.SwapSound
 import Nano.Lexer.PipeSound
-import Nano.Lexer.NameSound
 namespace DsSpec
 open C
 
@@ -249,15 +248,16 @@ theorem ds0_len {ts o : List UInt64} (h : ds0 ts = some o) : o.length < 2 ^ 24 :
       · cases h
       obtain ⟨o', -, h2⟩ := Option.bind_eq_some_iff.1 h
       split at h2
-      · cases h2; assumption
+      · rename_i hc; cases h2; exact hc.1
       · cases h2
   · cases h
 
 theorem t54_nil : t54 [] = [] := by simp [t54, t51, bsize]
 
-/-- **the desugar stage meets its specification** -/
-theorem t80_sound (t : Buf) (ht : t.length < 16777216) (h : t80 t ≠ []) : dsN t = some (t80 t) := by
-  unfold t80 at h ⊢
+/-- **stages 1-6 meet `dsF`** (frame, pipeline, conditions, match, then the fuel-loop clause order and wildcards); the
+output is shorter than 2^24 words.  The last stage and `t10_sound`: HoleSound.lean. -/
+theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠ []) :
+    dsF t = some (t54 (t58 (t50 t))) ∧ (t54 (t58 (t50 t))).length < 16777216 := by
   have h38 : t58 (t50 t) ≠ [] := by intro e; rw [e, t54_nil] at h; exact h rfl
   have h30 : t50 t ≠ [] := by intro e; rw [e, t58_nil] at h38; exact h38 rfl
   have hm := t50_sound t ht h30
@@ -267,38 +267,14 @@ theorem t80_sound (t : Buf) (ht : t.length < 16777216) (h : t80 t ≠ []) : dsN 
   have l30 := ds0_len hc'
   have hs := t58_sound _ (by omega) h38
   have l38 := dsS_len hs
-  unfold dsN
-  rw [hm, Option.bind_some, hs, Option.bind_some]
-  exact t54_sound _ (by omega) h
-
-theorem dsN_len {ts o : List UInt64} (h : dsN ts = some o) : o.length < 2 ^ 24 := by
-  unfold dsN at h
-  obtain ⟨b, hb, hw⟩ := Option.bind_eq_some_iff.1 h
-  obtain ⟨a, ha, hs⟩ := Option.bind_eq_some_iff.1 hb
-  unfold dsM at ha
-  obtain ⟨f, -, hf⟩ := Option.bind_eq_some_iff.1 ha
-  obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 hf
-  obtain ⟨c2, -, hc2⟩ := Option.bind_eq_some_iff.1 hc
-  have l1 := ds0_len hc2
-  have l2 := dsS_len hs
+  have hw := t54_sound _ (by omega) h
+  refine ⟨by unfold dsF; rw [hm, Option.bind_some, hs, Option.bind_some]; exact hw, ?_⟩
   unfold dsW at hw
   split at hw
-  · cases hw; omega
-  · obtain ⟨o', -, ho⟩ := Option.bind_eq_some_iff.1 hw
-    split at ho <;> cases ho
-    assumption
-
-/-- **the desugaring stage is sound**: if `C.t10` accepts a token buffer (below 2^24 words), its output is the
-desugaring `ds` of the buffer: `dsN` (`t80_sound`), with no def named like a root name (`NameSpec.j10_sound`) -/
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
-  unfold t10 at h ⊢
-  simp only at h ⊢
-  by_cases hj : j10 (t80 t) = 1
-  · rw [ite_eq_left (by simp [hj])] at h ⊢
-    have hm := t80_sound t ht h
-    have hl : (t80 t).length < 2 ^ 24 := dsN_len hm
-    unfold ds; rw [hm, Option.bind_some]
-    unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj)]
-  · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h
+  · simp only [Option.some.injEq] at hw; rw [← hw]; omega
+  · obtain ⟨o, -, h2⟩ := Option.bind_eq_some_iff.1 hw
+    split at h2
+    · rename_i hc2; cases h2; simpa using hc2
+    · cases h2
 
 end DsSpec

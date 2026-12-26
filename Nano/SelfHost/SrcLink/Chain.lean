@@ -65,16 +65,56 @@ import Nano.SelfHost.SrcLink.Data62
 import Nano.SelfHost.SrcLink.Data63
 import Nano.SelfHost.SrcLink.Data64
 import Nano.SelfHost.SrcLink.Data65
+import Nano.SelfHost.SrcLink.Data66
+import Nano.SelfHost.SrcLink.Data67
+import Nano.SelfHost.SrcLink.Data68
+import Nano.SelfHost.SrcLink.Data69
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 547120
-def T449 : List Tok := []
-def X448 : List UInt8 := x448
-def W448 : List UInt64 := w448
-def Ls449 : List DefA := []
+def F : Nat := 573056
+def T458 : List Tok := []
+def X457 : List UInt8 := x457
+def W457 : List UInt64 := w457
+def Ls458 : List DefA := []
+def T457 : List Tok := S457 ++ T458
+def Ls457 : List DefA := d457 :: Ls458
+def T456 : List Tok := S456 ++ T457
+def Ls456 : List DefA := d456 :: Ls457
+def X456 : List UInt8 := x456 ++ X457
+def W456 : List UInt64 := w456 ++ W457
+def T455 : List Tok := S455 ++ T456
+def Ls455 : List DefA := d455 :: Ls456
+def X455 : List UInt8 := x455 ++ X456
+def W455 : List UInt64 := w455 ++ W456
+def T454 : List Tok := S454 ++ T455
+def Ls454 : List DefA := d454 :: Ls455
+def X454 : List UInt8 := x454 ++ X455
+def W454 : List UInt64 := w454 ++ W455
+def T453 : List Tok := S453 ++ T454
+def Ls453 : List DefA := d453 :: Ls454
+def X453 : List UInt8 := x453 ++ X454
+def W453 : List UInt64 := w453 ++ W454
+def T452 : List Tok := S452 ++ T453
+def Ls452 : List DefA := d452 :: Ls453
+def X452 : List UInt8 := x452 ++ X453
+def W452 : List UInt64 := w452 ++ W453
+def T451 : List Tok := S451 ++ T452
+def Ls451 : List DefA := d451 :: Ls452
+def X451 : List UInt8 := x451 ++ X452
+def W451 : List UInt64 := w451 ++ W452
+def T450 : List Tok := S450 ++ T451
+def Ls450 : List DefA := d450 :: Ls451
+def X450 : List UInt8 := x450 ++ X451
+def W450 : List UInt64 := w450 ++ W451
+def T449 : List Tok := S449 ++ T450
+def Ls449 : List DefA := d449 :: Ls450
+def X449 : List UInt8 := x449 ++ X450
+def W449 : List UInt64 := w449 ++ W450
 def T448 : List Tok := S448 ++ T449
 def Ls448 : List DefA := d448 :: Ls449
+def X448 : List UInt8 := x448 ++ X449
+def W448 : List UInt64 := w448 ++ W449
 def T447 : List Tok := S447 ++ T448
 def Ls447 : List DefA := d447 :: Ls448
 def X447 : List UInt8 := x447 ++ X448
@@ -2317,5 +2357,14 @@ def D446 : List DefI := D445 ++ [di445]
 def D447 : List DefI := D446 ++ [di446]
 def D448 : List DefI := D447 ++ [di447]
 def D449 : List DefI := D448 ++ [di448]
+def D450 : List DefI := D449 ++ [di449]
+def D451 : List DefI := D450 ++ [di450]
+def D452 : List DefI := D451 ++ [di451]
+def D453 : List DefI := D452 ++ [di452]
+def D454 : List DefI := D453 ++ [di453]
+def D455 : List DefI := D454 ++ [di454]
+def D456 : List DefI := D455 ++ [di455]
+def D457 : List DefI := D456 ++ [di456]
+def D458 : List DefI := D457 ++ [di457]
 
 end SrcGen

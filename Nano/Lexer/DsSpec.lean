@@ -22,12 +22,13 @@ STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the ear
 3. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
 4. `ds0`: the match desugaring, or-patterns and two scrutinees included (with 1 to 3: `dsM`);
 5. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
-6. `dsW`: the wildcards of fuel clauses become fresh binders. -/
+6. `dsW`: the wildcards of fuel clauses become fresh binders (with 1 to 5: `dsF`);
+7. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected. -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
-import Nano.Lexer.NameSpec
 import Nano.Lexer.PipeSpec
+import Nano.Lexer.NameSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -237,13 +238,13 @@ def dupOk : Nat → List UInt64 → List Nat → List (Nat × List UInt64) → N
       else if a = [1] then dupOk f r [0] seen m false
       else dupOk f r ids seen m false
 
-/-- every token is well formed and none is `match` -/
+/-- every token is well formed and none is `match` or `with` (Lean keywords) -/
 def noMatch : Nat → List UInt64 → Bool
   | 0, _ => false
   | _ + 1, [] => true
   | f + 1, ts => match splitTok ts with
     | none => false
-    | some (a, r) => a != MATCH && noMatch f r
+    | some (a, r) => a != MATCH && a != WITH && noMatch f r
 
 /-- what may follow a `section` or `end` line that stands after the first definition: the end of the tokens, `def`
 (tag 1), or another scope marker (48-51).  So such a line stands where Lean reads a command, between two complete
@@ -299,7 +300,8 @@ def ds0 (ts : List UInt64) : Option (List UInt64) :=
   if ts.length < 2 ^ 24 then
     if noMatch (ts.length + 1) ts then some ts
     else if !dupOk (ts.length + 1) ts [0] [] 0 false then none
-    else (go (ts.length + 1) ts [0] false).bind fun o => if o.length < 2 ^ 24 then some o else none
+    else (go (ts.length + 1) ts [0] false).bind fun o =>
+      if o.length < 2 ^ 24 ∧ noMatch (o.length + 1) o = true then some o else none
   else none
 
 /-! ## Conditions (Testing/notes/FEAT_COMPARE.md): `>` `>=` `<=` `!=` `&&` `||` `!` and `( c )` in an `if` condition
@@ -565,9 +567,29 @@ def dsW (ts : List UInt64) : Option (List UInt64) :=
   if noWild (ts.length + 1) ts then some ts
   else (wild (ts.length + 1) ts false 0).bind fun o => if o.length < 2 ^ 24 then some o else none
 
-/-- **the desugaring**: the scope frame, the pipeline sugar and the match desugaring (`dsM`), then the clause order (`dsS`) and the wildcards (`dsW`) of fuel
-loops -/
-def dsN (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
+/-- the identifier `#` (not a Lean name, and not `MU`): the binder that stands for `_` -/
+def HOLE : List UInt64 := [14, 1, 35, 0]
+
+/-- where the token after `a` stands: 1 where Lean reads a binder (from `let` to `:=`, in a def's header after its name,
+from `|` to `=>`), 2 at a def's name, 0 elsewhere -/
+def zone (a : List UInt64) (p : Nat) : Nat :=
+  if a = [1] then 2 else if a = [2] ∨ a = [18] then 1 else if a = [9] ∨ a = [19] then 0 else if p = 2 then 1 else p
+
+/-- **the holes** (keep_round1_lexkw, last stage): a `_` where a binder stands is a binder no text can name (`HOLE`); any
+other `_` (an expression, a def's name) is rejected, as Lean does.  The wildcards of fuel clauses are gone by then (`dsW`). -/
+def holes : Nat → List UInt64 → Nat → Option (List UInt64)
+  | 0, _, _ => none
+  | _ + 1, [], _ => some []
+  | f + 1, ts, p => (splitTok ts).bind fun (a, r) =>
+    if a = WILD then (if p = 1 then (holes f r 1).map (HOLE ++ ·) else none)
+    else (holes f r (zone a p)).map (a ++ ·)
+
+/-- stages 1-6: the scope frame, pipeline, conditions and match (`dsM`), then the clause order (`dsS`) and the wildcards
+(`dsW`) of fuel loops -/
+def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
+
+/-- **the desugaring**: stages 1-6 (`dsF`), then the `_` binders (`holes`) -/
+def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
 
 /-- **the desugaring**: `dsN`, and no def of the result is named like a root name of Lean (`NameSpec.keep`) -/
 def ds (ts : List UInt64) : Option (List UInt64) := (dsN ts).bind NameSpec.keep

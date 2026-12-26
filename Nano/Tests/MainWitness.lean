@@ -9,7 +9,7 @@ import Nano.Lexer.NlSound
 import Nano.Lexer.Lex2Sound
 import Nano.Main.SemCore
 import Nano.Main.SemDefs
-import Nano.Lexer.WildSound
+import Nano.Lexer.HoleSound
 namespace NanoMain.Witness
 open ParSpec
 
