@@ -93,4 +93,6 @@ PASS: generated, spec, joint, leanchecker, nocap, bridge, close_e2e, prelude, se
 leanc, probes (20 s: 110/183, 0 violations, 0 miscompiles). SKIP: prelude_reexport (no leanexport), arm (ARM=1 not set),
 x86 (Kraken is outside this session's repository access, so X86=1 could not be run), rv / root / mathlib (need
 `../deps/sail-riscv-lean-435`), nk_lean.
-The step off (default) prints `SKIP  probes`; see the final message of the session for the ROOT=1 run with the step off.
+`ROOT=1 Testing/scripts/main_checks.sh` with the step off (Sail model from `keep_round1_deps-rv-regen435` @ dc3e7a5e at
+`../deps/sail-riscv-lean-435`): no FAIL; rv, root and mathlib PASS as well, `SKIP  probes`. Same SKIPs otherwise (arm, x86,
+prelude_reexport, nk_lean).
