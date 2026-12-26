@@ -26,8 +26,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   a `match` after its arms are elaborated (`elabMatchAux`, Lean/Elab/Match.lean; a tuple `let` is a `match`, and after
   desugaring a `match` is a let).  A numeral that is still open then becomes a Nat for good.  So (a) `reach` also holds
   for a let: no literal operand left of an operand holding a shift or a let, and no literal then-branch before an
-  else-branch holding one where no type is expected (`mixIte`); and (b) a def with a let-bound numeral (a
-  group with a slot) has no event that can reach a waiting let (`evt`).  Scoped, in elaboration order: a let WAITS
+  else-branch holding one where no type is expected (`mixIte`); and (b) a def with a let-bound numeral that is a
+  UInt64 (a group with a slot and UInt64 evidence; a numeral that stays a Nat is not hurt by an event) has no event that can reach a waiting let (`evt`).  Scoped, in elaboration order: a let WAITS
   (on the tail walk from the end of its value on, elsewhere from its own node on) if the value has no type at once (`typedV`: a prim, a call, a parameter, or an
   operator on one of these as left operand); `d` holds the waiting lets (none, one one-word let, more).  Off the tail
   walk (the body; a let's body; an else-branch; the two arms of a loop: there Lean has nothing left to elaborate
@@ -359,7 +359,8 @@ def numOkD (ks ws : List Nat) (df : DefA) : Bool :=
   let (gs, shape) := colD ks ws df
   let u := markD 1 gs df
   let n := markD 2 gs df
-  shape && lateOk (2 ^ 24) df.body && (gs.all (·.vs.isEmpty) || !evt df.npw (2 ^ 24) df.body) &&
+  shape && lateOk (2 ^ 24) df.body &&
+    (gs.all (fun g => g.vs.isEmpty || !(g.d == 1 || g.vs.any u.contains)) || !evt df.npw (2 ^ 24) df.body) &&
     nilOk (2 ^ 24) df.body && gs.all fun g =>
     let isU := g.d == 1 || g.vs.any u.contains
     let isN := g.d == 2 || g.vs.any n.contains

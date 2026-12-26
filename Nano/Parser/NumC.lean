@@ -13,7 +13,7 @@ def passes, else the EMPTY Buf.  Per def (`u48`):
   7 SEQ k; values: the per-word flags as consecutive words of `v`, top `vt`), on the same binding chain;
   `spineLet` is `u14`, `leaves` is `u13`, `shapeOk` is `u33` (all with explicit position stacks); `u12` skips nodes.
 * the classes: `u56` runs the rounds of `marked` (a slot's word = the round that marked it), `u58` checks the groups.
-* the default events: `u90` (no group has a slot) or `u92` (`evt`: the tail walk `u91`, the scoped scan `u98`). -/
+* the default events: `u90` (no group with a slot has UInt64 evidence) or `u92` (`evt`: the tail walk `u91`, the scoped scan `u98`). -/
 import Nano.Codegen.Gen
 set_option linter.unusedVariables false
 namespace C
@@ -826,10 +826,16 @@ def u79 (x y1 y2 : Buf) (i : UInt64) : Buf × (Buf × UInt64) :=
   let (f0, k0) := u57 16777216 y2 0 (if n < bsize y2 then bsize y2 else n);
   if k0 == 1 then u73 16777216 x f0 y1 (i + 6) 1 else (f0, (y1, 0))
 
--- no group of g from j has a slot (1)
-def u90 : Nat → Buf → UInt64 → UInt64
-  | 0, g, j => 0
-  | m + 1, g, j => if j < bsize g then (if bget g j == 0 then u90 m g (j + 3) else 0) else 1
+-- no group of g from j has a slot and UInt64 evidence (f: the UInt64 marks of the slots) (1)
+def u90 : Nat → Buf → Buf → UInt64 → UInt64
+  | 0, f, g, j => 0
+  | m + 1, f, g, j =>
+    if j < bsize g then
+      (let l := bget g j;
+       if l == 0 then u90 m f g (j + 3)
+       else if bget g (j + 1) == 1 then 0
+       else if u59 16777216 f g (j + 3) (j + 3 + l) == 0 then u90 m f g (j + 3 + l) else 0)
+    else 1
 
 -- the node at q is typed at once (`typedL`; p: the parameter slots): a call, a prim, a parameter (1)
 def u94 (x : Buf) (q p : UInt64) : UInt64 :=
@@ -969,7 +975,7 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      ((if ok == 1 then
         (if bget x e == 21 then
           (if u96 16777216 x (i + 6) 1 == 1 then
-            (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) (bget x (i + 2)) == 0 then 1 else 0)
+            (if u90 16777216 y3 g1 g0 == 1 then 1 else if u92 x (i + 6) (bget x (i + 2)) == 0 then 1 else 0)
            else 0)
          else 0)
        else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))

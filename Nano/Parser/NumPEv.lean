@@ -1,32 +1,56 @@
 /- Nano/Parser/NumPEv: the DEFAULT-EVENT rule of `NumSpec.numOkD` (a def with a let-bound numeral has no event):
-`C.u90` (no group has a slot), `C.u91` (the tail walk `NumSpec.tl`), `C.u92` (`NumSpec.evt`) are sound. -/
+`C.u90` (no group with a slot has UInt64 evidence), `C.u91` (the tail walk `NumSpec.tl`), `C.u92` (`NumSpec.evt`) are sound. -/
 import Nano.Parser.NumPDef
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)
 
-/-- `u90`: no group has a slot -/
-theorem u90_ok {g : Buf} (hl : g.length < 2 ^ 62) : ∀ (m : Nat) (A B : List NumSpec.G), g = encG (A ++ B) →
-    u90 m g (u (encG A).length) = 1 → ∀ G ∈ B, G.vs = []
+/-- `u90`: no group with a slot has UInt64 evidence (`f`: the UInt64 marks) -/
+theorem u90_ok {g : Buf} (f : Buf) (hl : g.length < 2 ^ 62) : ∀ (m : Nat) (A B : List NumSpec.G), g = encG (A ++ B) →
+    u90 m f g (u (encG A).length) = 1 →
+    ∀ G ∈ B, G.vs = [] ∨ ((u G.d == 1) || (G.vs.map u).any fun w => bget f w != 0) = false
   | 0, _, _, _, hr => by simp [u90] at hr
   | m + 1, A, [], _, _ => by simp
   | m + 1, A, G :: B, hg, hr => by
     obtain ⟨r0, r1, r2, hpre, e3, e4, e5, hlt⟩ := rec_rd hg hl
-    rw [u90, ite_eq_left (glt hl hlt), r0] at hr
+    rw [u90] at hr
+    zeta_at at hr
+    rw [ite_eq_left (glt hl hlt), r0, r1, e3] at hr
+    have ih := u90_ok f hl m (A ++ [G]) B (by simpa using hg)
     by_cases h0 : G.vs.length = 0
     · have hv : G.vs = [] := List.eq_nil_of_length_eq_zero h0
-      rw [h0, ite_eq_left (keq (show (u 0 == 0) = true from rfl)), e3] at hr
+      rw [h0, ite_eq_left (keq (show (u 0 == 0) = true from rfl))] at hr
       have e6 : (encG A ++ ghd G).length = (encG (A ++ [G])).length := by rw [← e5, hv]; simp
       rw [e6] at hr
-      have ih := u90_ok hl m (A ++ [G]) B (by simpa using hg) hr
       intro G' hG'
       rcases List.mem_cons.1 hG' with rfl | hG'
-      · exact hv
-      · exact ih G' hG'
+      · exact Or.inl hv
+      · exact ih hr G' hG'
     · have hlen := hpre.length_le
       simp at hlen
       rw [ite_eq_right (kne (by rw [u0]; exact u_ne (by omega) (by omega) h0))] at hr
-      exact absurd hr (by decide)
+      by_cases hq : (u G.d == 1) = true
+      · rw [ite_eq_left hq] at hr; exact absurd hr (by decide)
+      rw [ite_eq_right hq, e4] at hr
+      have hfa := u59_ok f 16777216 _ _ g hpre hl
+      generalize u59 16777216 f g (u (encG A ++ ghd G).length) (u ((encG A ++ ghd G).length + (G.vs.map u).length)) = a
+        at hr hfa
+      by_cases ha : (a == 0) = true
+      · rw [ite_eq_left ha, e5] at hr
+        have ha0 : a = 0 := by simpa using ha
+        intro G' hG'
+        rcases List.mem_cons.1 hG' with rfl | hG'
+        · right
+          have hany : ((G'.vs.map u).any fun w => bget f w != 0) = false := by
+            rcases hfa with h2 | h2
+            · rw [ha0] at h2; exact absurd h2 (by decide)
+            · rw [ha0] at h2
+              cases hb : ((G'.vs.map u).any fun w => bget f w != 0)
+              · rfl
+              · rw [hb] at h2; exact absurd h2 (by decide)
+          rw [hany]; simpa using hq
+        · exact ih hr G' hG'
+      · rw [ite_eq_right ha] at hr; exact absurd hr (by decide)
 
 /-- word `k` of a prefix read at `i` (OwnP.xw, not imported here) -/
 theorem xw' {x : Buf} {i : Nat} {l rest : List UInt64} (h : x.drop i = l ++ rest) {k : Nat} (hk : k < l.length)

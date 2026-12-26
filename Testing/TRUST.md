@@ -99,7 +99,7 @@ the A6 regeneration and the selfhost/fuzz gates).
 **Trusted-definition changes (strictness, STRICT_GAPS 2026-12-26, NOT yet owner-approved; Testing/notes/STRICT_GAPS.md).**
 All only REJECT more; an accepted program keeps its meaning.
 1. `NumSpec.numOkP`: (a) `reach` also holds for a let (a desugared `match`, a tuple let); (b) new conjunct of `numOkD`:
-   a def with a let-bound numeral (a group with a slot) has no default event that can reach a waiting let (`evt`;
+   a def with a let-bound UInt64 numeral (a group with a slot and UInt64 evidence) has no default event that can reach a waiting let (`evt`;
    a let waits if its value is not typed at once, `typedV`; `d` = the waiting lets in scope). Off the tail walk
    (`sc` / `hit`): no let while a let waits, no tuple or match-like let with an untyped value, no shift while a let
    waits unless its amount is typed at once or is the one waiting let. On the tail walk: no let whose body starts

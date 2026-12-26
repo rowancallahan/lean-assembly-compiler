@@ -165,19 +165,27 @@ branch were measured against wave1 ecd10d0 and green 52b8f82f).
 | | before (wave1 B2) | after |
 |---|---|---|
 | probe_count.sh (507 probes, Testing/nano/probeset) | nano 374, violations 0 | nano 374, violations 0; lost 0 |
-| strictgaps/run.sh (438 probes, Testing/nano/v2self/strictgaps) | nano 351, VIOLATION 95 | nano 150, VIOLATION 0, MISCOMPILE 0 |
-| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 106 (boundary probes written to find the edge; 10 nil lets, 7 names, the rest numerals) |
-| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1747, Lean only 1644, violations 0 |
-| feat_fuzz.py seed 20261226, 40 per feature (all 12 features) + mutants, 950 programs | accepts 230 + 104, violations 3 (pipe4, pipe18, nn26: a let-bound numeral next to a literal shift / literal match) | accepts 223 + 101, violations 0; of the 7 valid-generator programs no longer accepted 3 are wave1's violations and 4 are Lean-valid, below (1 finding that wave1 has too: `def do`, a keyword as def name, the lexer keyword list's job) |
+| strictgaps/run.sh (468 probes, Testing/nano/v2self/strictgaps) | nano 377, VIOLATION 97, MISCOMPILE 3 (mm1, mm4, mm5) | nano 176, VIOLATION 0, MISCOMPILE 0 |
+| Lean-valid strictgaps probes nano rejects that wave1 accepts | | 101 + the 3 miscompiled (boundary probes written to find the edge; 10 nil lets, 7 names, the rest numerals) |
+| varshift/amount_probe.py (4,038 programs, variable shift amounts) | | both accept 1813, Lean only 1578, violations 0 |
+| feat_fuzz.py seed 20261226, 40 per feature (all 12 features) + mutants, 950 programs | accepts 230 + 104, violations 3 (pipe4, pipe18, nn26: a let-bound numeral next to a literal shift / literal match) | accepts 226 + 107, violations 0; of the 4 valid-generator programs no longer accepted 3 are wave1's violations and 1 is Lean-valid (pipe2), below (1 finding that wave1 has too: `def do`, a keyword as def name, the lexer keyword list's job) |
 | compiler defs rewritten | | 9 (list above) |
 
-The 4 Lean-valid feat_fuzz programs lost (probes f_*): fuel19, nn16: a literal `match` discriminant whose
-catch-all is `_` or an unused variable (`match 1 with | 7 => 256 | p2 => a`; lost item 2's rule (d): the
-discriminant let is a numeral with no UInt64 use, Lean makes it a Nat and the comparison is the same);
-pipe2: `let v3 := (c + c) * (h2 b b); … v3 <<< 6` (`typedV` only sees a parameter, prim or call as the DIRECT left
-operand; following the left spine of operators would give it back, to be checked against Lean); pipe32:
-`match c with | 3 => … | p1 => let v3 := 7; …` in a then-branch (`let p1 := μ` counts as waiting, and a then-branch
-is scanned as off-tail code because C's source may not have a second self-call). Items 3 and 5 below.
+Rule (b) counts an event only if some let-bound numeral group has UInt64 evidence (`g.d == 1` or a slot marked
+UInt64): a numeral let that stays a Nat (a literal `match` scrutinee whose arms are literals / `_`, a let only
+compared with literals) is the same before and after a default event. This gave back fuel19, nn16, pipe32 and
+`match 7 with | 0 | 7 => b | _ => c` (match_probe), 9 probes in all (nn series: 25 more forms vs Lean, 0 violations).
+The Lean-valid feat_fuzz program still lost (probes f_*): pipe2: `let v3 := (c + c) * (h2 b b); … v3 <<< 6` (`typedV` only sees a parameter, prim or call as the DIRECT left
+operand, here the left operand is a literal: `4294967295 + a`; deciding "typed" from the numeral groups would give
+it back). Items 3 and 5 below.
+
+wave1 26ce131 miscompiles a two-scrutinee match on a literal scrutinee with arithmetic (probes mm1, mm4, mm5:
+`match 5 - 7, b with | 0, 0 => 111 | _, _ => 222` gives 222, Lean 111): the desugared test
+`((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0` puts μ in one operator tree with the typed μ', so the class analysis marks the
+literal scrutinee UInt64 and allows its arithmetic. This branch rejects every two-scrutinee match whose scrutinee is
+literal-only (μ then looks like a waiting UInt64 numeral at a match), also the valid `match 7 , b with | 7 , 0 => c
+| _ , _ => a` (match_probe "two: first scrutinee a literal": the one gate failure left). The fix belongs in the
+desugaring (a test that keeps the two classes apart); with it that probe is accepted by rule (b) as it stands.
 
 p01, p02 are the two gate programs the first version of (b) rejected (letnl's match in a let value, varshift's
 shift.lean). These are boundary probes written for this task (a–f, r, u, v, w, x, y, z, q: numerals; n: nil lets; g: names;

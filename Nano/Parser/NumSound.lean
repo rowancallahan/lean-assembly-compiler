@@ -144,8 +144,8 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     subst ei eb1 et1 eg1 es1 ey3 ey4 ey5
     by_cases hok : ok = 1
     · subst hok
-      obtain ⟨he, hnum, X, hXp, hg1, hB1⟩ := hd rfl
-      simp only at he hg1 hB1
+      obtain ⟨he, hnum, X, hXp, hg1, hB1, hmk⟩ := hd rfl
+      simp only at he hg1 hB1 hmk
       subst he
       rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))] at hk'
       by_cases h21 : (bget x (u (i + 6 + df.body.ser.length)) == 21) = true
@@ -159,15 +159,20 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
         rw [ite_eq_left h96] at hk'
         have hnil : NumSpec.nilOk (2 ^ 24) df.body = true :=
           u96_body (np := df.npw) hxl hx6 hnbd hbody (by omega) (by simpa using h96)
-        have hev : ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (·.vs.isEmpty) ||
+        have hev : ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (fun g => g.vs.isEmpty || !(g.d == 1 || g.vs.any
+              (NumSpec.marked 1 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) []).contains)) ||
             !NumSpec.evt df.npw (2 ^ 24) df.body) = true := by
-          by_cases h90 : (u90 16777216 g1 (bsize g) == 1) = true
+          by_cases h90 : (u90 16777216 f2 g1 (bsize g) == 1) = true
           · have hgl : g1.length < 2 ^ 62 := by have := hB1.lg; omega
-            have hv := u90_ok hgl 16777216 A X hg1 (by rw [hgA, bsize_u] at h90; simpa using h90)
+            have hv := u90_ok f2 hgl 16777216 A X hg1 (by rw [hgA, bsize_u] at h90; simpa using h90)
             rw [Bool.or_eq_true]; left
             rw [List.all_eq_true]
             intro G hG
-            rw [hv G (hXp.mem_iff.2 hG)]; rfl
+            have hGX := hXp.mem_iff.2 hG
+            rcases hv G hGX with h | h
+            · rw [h]; rfl
+            · rw [hmk G hGX] at h
+              rw [h]; simp
           · rw [ite_eq_right h90] at hk'
             by_cases h92 : (u92 x (u (i + 6)) (u df.npw) == 0) = true
             · have := u92_ok (np := df.npw) hnpw hxl hx6 hnbd hbody (by omega) (by simpa using h92)
