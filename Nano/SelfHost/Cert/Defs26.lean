@@ -8,35 +8,59 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_156 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 156) :
-    Spec156 inp (defMean inp κC ms PC.d156) := by
+theorem ok_161 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 161) :
+    Spec161 inp (defMean inp κC ms PC.d161) := by
   intro a0 a1 a2
-  refine defMean_den (C.v120 a0 a1 a2) PC.b156 ([.b a0, .w a1, .w a2] ++ List.replicate 18 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b156
+  refine defMean_den (C.v104 a0 a1 a2) PC.b161 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b161
   den_unfold
   den
 
-theorem ok_157 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 157) :
-    Spec157 inp (defMean inp κC ms PC.d157) := by
+theorem ok_162 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 162) :
+    Spec162 inp (defMean inp κC ms PC.d162) := by
   intro a0 a1 a2
-  refine defMean_den (C.v121 a0 a1 a2) PC.b157 ([.b a0, .w a1, .w a2] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b157
+  refine defMean_den (C.v105 a0 a1 a2) PC.b162 ([.b a0, .w a1, .w a2] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b162
   den_unfold
   den
 
-theorem ok_158 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 158) :
-    Spec158 inp (defMean inp κC ms PC.d158) := by
+theorem ok_163 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 163) :
+    Spec163 inp (defMean inp κC ms PC.d163) := by
   intro a0 a1 a2
-  refine defMean_den (C.v122 a0 a1 a2) PC.b158 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b158
+  refine defMean_den (C.v106 a0 a1 a2) PC.b163 ([.b a0, .w a1, .w a2] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b163
   den_unfold
   den
 
-theorem ok_159 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 159) :
-    Spec159 inp (defMean inp κC ms PC.d159) := by
+theorem ok_164 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 164) :
+    Spec164 inp (defMean inp κC ms PC.d164) := by
   intro a0 a1 a2
-  refine defMean_den (C.v123 a0 a1 a2) PC.b159 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b159
+  refine defMean_den (C.v107 a0 a1 a2) PC.b164 ([.b a0, .w a1, .w a2] ++ List.replicate 4 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b164
+  den_unfold
+  den
+
+theorem ok_165 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 165) :
+    Spec165 inp (defMean inp κC ms PC.d165) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v108 a0 a1 a2) PC.b165 ([.b a0, .w a1, .w a2] ++ List.replicate 6 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b165
+  den_unfold
+  den
+
+theorem ok_166 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 166) :
+    Spec166 inp (defMean inp κC ms PC.d166) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v109 a0 a1 a2) PC.b166 ([.b a0, .w a1, .w a2] ++ List.replicate 6 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b166
+  den_unfold
+  den
+
+theorem ok_167 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 167) :
+    Spec167 inp (defMean inp κC ms PC.d167) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v110 a0 a1 a2) PC.b167 ([.b a0, .w a1, .w a2] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b167
   den_unfold
   den
 

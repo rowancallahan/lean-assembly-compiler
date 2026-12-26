@@ -25,6 +25,10 @@ set_option maxRecDepth 200000 in
 theorem len_C : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
 
 set_option maxRecDepth 200000 in
+/-- C's own text has only plain conditions (`<`, `==`) and no condition token (checked by the kernel on its words) -/
+theorem noRw_C : DsSpec.noRw (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
+
+set_option maxRecDepth 200000 in
 /-- C's numerals mean what Lean's mean (NumSpec, checked by the kernel on its AST) -/
 theorem num_C : NumSpec.numOkP Cert.PC.all = true := by decide +kernel
 
@@ -32,7 +36,7 @@ theorem num_C : NumSpec.numOkP Cert.PC.all = true := by decide +kernel
 theorem hsrc_C : ∃ ts, DsSpec.LexesD SrcGen.X0 ts ∧ ParsesProgram ts Cert.PC.all ∧ NumSpec.numOkP Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokens (lexes_tokWF hl) SrcGen.tk0
-  exact ⟨_, ⟨_, hl, DsSpec.ds_id ht noMatch_C len_C noNil_C⟩, hp, num_C⟩
+  exact ⟨_, ⟨_, hl, DsSpec.ds_id ht noMatch_C len_C noNil_C noRw_C⟩, hp, num_C⟩
 
 /-- **C's text means `mC`**: for every input shorter than 2^64 bytes, the meaning of C's source text is `mC inp`,
 except on inputs where the meaning hits Gen's buffer capacity (2^19 words): there, and only there, it has no result. -/
