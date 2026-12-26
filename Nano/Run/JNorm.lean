@@ -11,7 +11,7 @@ PROOF NOTES.
   That is the range in which rv2arm's decoder (21-bit J-type immediate) reads the offset back exactly. Gen itself
   refuses jumps beyond ±1 MiB (C.g14), but that check is not exported by the Gen proof; this route needs no layout
   lemma. `GenMainN.gen_mainN` = `gen_main` for `C.map norm`. -/
-import Nano.Run.ArmRA
+import Nano.Run.JBits
 namespace SimW
 open CallProbe
 
@@ -34,13 +34,13 @@ theorem encG_norm (j : J) : encG (norm j) = encG j := by
     simp only [norm, encG]
     have e : ((4 * jw o) % 2 ^ 64).toNat % 2 ^ 21 = ((4 * o) % 2 ^ 64).toNat % 2 ^ 21 := by unfold jw; omega
     unfold C.g5
-    have h1 : (iu (4 * jw o) >>> 20) &&& C.g_1 = (iu (4 * o) >>> 20) &&& C.g_1 := ArmRA.u64 (by
+    have h1 : (iu (4 * jw o) >>> 20) &&& C.g_1 = (iu (4 * o) >>> 20) &&& C.g_1 := JBits.u64 (by
       simp only [show C.g_1 = 1 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
-    have h2 : (iu (4 * jw o) >>> 1) &&& C.g_1023 = (iu (4 * o) >>> 1) &&& C.g_1023 := ArmRA.u64 (by
+    have h2 : (iu (4 * jw o) >>> 1) &&& C.g_1023 = (iu (4 * o) >>> 1) &&& C.g_1023 := JBits.u64 (by
       simp only [show C.g_1023 = 1023 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
-    have h3 : (iu (4 * jw o) >>> 11) &&& C.g_1 = (iu (4 * o) >>> 11) &&& C.g_1 := ArmRA.u64 (by
+    have h3 : (iu (4 * jw o) >>> 11) &&& C.g_1 = (iu (4 * o) >>> 11) &&& C.g_1 := JBits.u64 (by
       simp only [show C.g_1 = 1 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
-    have h4 : (iu (4 * jw o) >>> 12) &&& C.g_255 = (iu (4 * o) >>> 12) &&& C.g_255 := ArmRA.u64 (by
+    have h4 : (iu (4 * jw o) >>> 12) &&& C.g_255 = (iu (4 * o) >>> 12) &&& C.g_255 := JBits.u64 (by
       simp only [show C.g_255 = 255 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
     rw [h1, h2, h3, h4]
   | _ => rfl

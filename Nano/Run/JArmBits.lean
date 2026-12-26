@@ -20,7 +20,7 @@ theorem e49_g40 : ∀ (k : Nat) (c : List UInt8) (w : Buf) (i : UInt64) (o : Lis
     · exact e49_g40 k c w _ _
     · rfl
 
-theorem le4_wordBytes (ws : List UInt64) : ws.flatMap ArmRA.le4 = wordBytes (ws.map UInt64.toNat) := by
+theorem le4_wordBytes (ws : List UInt64) : ws.flatMap JBits.le4 = wordBytes (ws.map UInt64.toNat) := by
   unfold wordBytes; rw [List.flatMap_map]; congr 1; funext v
   rw [← le4_wb v.toNat]; congr 1; apply UInt64.toNat_inj.1; simp
 

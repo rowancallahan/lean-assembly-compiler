@@ -1,11 +1,110 @@
-/- The L2 group of `JT.JArmBits` (Nano/Run/JArmView.lean): the accessor layer `e25` / `e21` / `e22` / `e23` / `e24` of
-the nano J → AArch64 translator on the RISC-V words `encG j` of `JOK` instructions.
-`jab_l2_lt`, `jab_l2_big`, `jab_l2_kind`, `jab_l2_A`, `jab_l2_B`, `jab_l2_C`, `jab_l2_op`, `jab_l2_zero` are the fields
-as stated. -/
-import Nano.Run.JArmView
+/- THE J VIEW: what the accessor layer `C.e20` … `C.e25` of the translators (Nano/Codegen/JArm.lean; used by the
+J → AArch64 translator and by the J → x86-64 translator of Testing/x86/X86K/JX86.lean) computes on Gen's RISC-V word
+`encG j` of a J instruction.  Target-neutral: no target instruction set is mentioned.
+* `jk` (kind code), `jA` / `jB` / `jC` (fields), `jop` (ALU op), as UInt64;
+* `JViewBits`: the accessor layer reads the view on `encG j`, for `JOK j` (statement), and its proof `jViewBits`
+  (per constructor `core0`, from the word sums `CjU.V_*` and the field lemmas of Nano/Run/JBits.lean).
+ADDING A J CONSTRUCTOR: one arm in each of `jk` … `jop`, one case of `core0` (and `CjU.V_*`, `GoodX`). -/
 import Nano.Run.CjUnique
 namespace JT
-open Proven.Top SimW CallProbe ArmEnc C
+open SimW CallProbe C JBits
+
+deriving instance DecidableEq for CallProbe.J
+
+/-- the kind code of a J instruction (`e20` / `e25`); `blt` (funct3 4, A2') is 15 -/
+def jk : J → UInt64
+  | .addi _ _ _ => 1
+  | .slli _ _ _ => 2
+  | .srli _ _ _ => 3
+  | .ld _ _ _ => 4
+  | .sd _ _ _ => 5
+  | .sb _ _ _ => 6
+  | .lbu _ _ _ => 7
+  | .alu _ _ _ _ => 8
+  | .beq _ _ _ => 9
+  | .bne _ _ _ => 10
+  | .bltu _ _ _ => 11
+  | .bgeu _ _ _ => 12
+  | .jal _ _ => 13
+  | .jalr _ _ => 14
+  | .blt _ _ _ => 15
+
+/-- field A (`e21`): the destination; the source register of `sd` / `sb`; the first operand of a branch -/
+def jA : J → UInt64
+  | .addi d _ _ => d.toUInt64
+  | .slli d _ _ => d.toUInt64
+  | .srli d _ _ => d.toUInt64
+  | .ld d _ _ => d.toUInt64
+  | .sd s _ _ => s.toUInt64
+  | .sb s _ _ => s.toUInt64
+  | .lbu d _ _ => d.toUInt64
+  | .alu _ d _ _ => d.toUInt64
+  | .beq x _ _ => x.toUInt64
+  | .bne x _ _ => x.toUInt64
+  | .bltu x _ _ => x.toUInt64
+  | .bgeu x _ _ => x.toUInt64
+  | .jal rd _ => rd.toUInt64
+  | .jalr rd _ => rd.toUInt64
+  | .blt x _ _ => x.toUInt64
+
+/-- field B (`e22`): the base / first source; the second operand of a branch (0 for `jal`) -/
+def jB : J → UInt64
+  | .addi _ n _ => n.toUInt64
+  | .slli _ n _ => n.toUInt64
+  | .srli _ n _ => n.toUInt64
+  | .ld _ n _ => n.toUInt64
+  | .sd _ n _ => n.toUInt64
+  | .sb _ n _ => n.toUInt64
+  | .lbu _ n _ => n.toUInt64
+  | .alu _ _ x _ => x.toUInt64
+  | .beq _ y _ => y.toUInt64
+  | .bne _ y _ => y.toUInt64
+  | .bltu _ y _ => y.toUInt64
+  | .bgeu _ y _ => y.toUInt64
+  | .jal _ _ => 0
+  | .jalr _ rs => rs.toUInt64
+  | .blt _ y _ => y.toUInt64
+
+/-- field C (`e23`): immediate / shift / offset (two's complement, branch offsets in J instructions); the second
+source of `alu` -/
+def jC : J → UInt64
+  | .addi _ _ imm => iu imm
+  | .slli _ _ sh => sh.toUInt64
+  | .srli _ _ sh => sh.toUInt64
+  | .ld _ _ off => iu off
+  | .sd _ _ off => iu off
+  | .sb _ _ off => iu off
+  | .lbu _ _ off => iu off
+  | .alu _ _ _ y => y.toUInt64
+  | .beq _ _ off => iu off
+  | .bne _ _ off => iu off
+  | .bltu _ _ off => iu off
+  | .bgeu _ _ off => iu off
+  | .jal _ off => iu off
+  | .jalr _ _ => 0
+  | .blt _ _ off => iu off
+
+/-- the ALU op (`e24`), 0 for other instructions -/
+def jop : J → UInt64
+  | .alu op _ _ _ => op.toUInt64
+  | _ => 0
+
+/-- **the accessor layer reads the J view** (the instance is `jViewBits` below) -/
+structure JViewBits : Prop where
+  /-- a J word is below 2^32 -/
+  l2_lt : ∀ j : J, JOK j → (encG j).toNat < 2 ^ 32
+  /-- a word of 2^32 or more is no J instruction -/
+  l2_big : ∀ w : UInt64, 4294967295 < w → e25 w = 0
+  l2_kind : ∀ j : J, JOK j → e25 (encG j) = jk j
+  l2_A : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e21 c i = jA j
+  /-- (needs `e22` to return 0 for `jal`, kind 13) -/
+  l2_B : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e22 c i = jB j
+  l2_C : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e23 c i = jC j
+  /-- (needs `e24` to return 0 unless the kind is 8) -/
+  l2_op : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e24 c i = jop j
+  /-- the accessors on the word 0 (past the end of the buffer) -/
+  l2_zero : ∀ (c : Buf) (i : UInt64), bget c i = 0 →
+    e21 c i = 0 ∧ e22 c i = 0 ∧ e23 c i = 0 ∧ e24 c i = 0
 
 /-- evaluation of the closed tests of the accessor layer -/
 macro "jred" : tactic => `(tactic| simp (config := { decide := true }) only [reduceIte])
@@ -27,41 +126,6 @@ def gC (v k : UInt64) : UInt64 :=
 theorem e21_f (c : Buf) (i : UInt64) : e21 c i = gA (bget c i) (e25 (bget c i)) := rfl
 theorem e22_f (c : Buf) (i : UInt64) : e22 c i = gB (bget c i) (e25 (bget c i)) := rfl
 theorem e23_f (c : Buf) (i : UInt64) : e23 c i = gC (bget c i) (e25 (bget c i)) := rfl
-
-/-! ## the field extractors (they are `RA.o0` … `RA.o8` of the rv2arm decoder) -/
-theorem x1 {v : UInt64} {r : Nat} (h : v.toNat % 128 = r) : e1 v = r.toUInt64 := ArmRA.o0_eq h
-theorem x2 {v : UInt64} {r : Nat} (h : v.toNat / 128 % 32 = r) : e2 v = r.toUInt64 := ArmRA.o1_eq h
-theorem x3 {v : UInt64} {r : Nat} (h : v.toNat / 4096 % 8 = r) : e3 v = r.toUInt64 := ArmRA.o2_eq h
-theorem x4 {v : UInt64} {r : Nat} (h : v.toNat / 32768 % 32 = r) : e4 v = r.toUInt64 := ArmRA.o3_eq h
-theorem x5 {v : UInt64} {r : Nat} (h : v.toNat / 1048576 % 32 = r) : e5 v = r.toUInt64 := ArmRA.o4_eq h
-theorem x6 {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (h : v.toNat / 2 ^ 20 = (z % 4096).toNat) :
-    e6 v = iu z := ArmRA.o5_eq h1 h2 h
-theorem x7 {v : UInt64} {z : Int} (h1 : -2048 ≤ z) (h2 : z < 2048) (hv : v.toNat < 2 ^ 32)
-    (h : v.toNat / 2 ^ 25 * 32 + v.toNat / 128 % 32 = (z % 4096).toNat) : e7 v = iu z := ArmRA.o6_eq h1 h2 hv h
-theorem xC {v : UInt64} {sh : Nat} (h : v.toNat / 2 ^ 20 % 64 = sh) : (v >>> 20) &&& e_4 = sh.toUInt64 := by
-  apply ArmRA.u64; show ((v >>> 20) &&& 63).toNat = _; wnorm; omega
-
-/-- a byte offset `4 * o` in instructions -/
-theorem x13 {o : Int} (h1 : -2 ^ 18 ≤ o) (h2 : o < 2 ^ 18) : e13 (iu (4 * o)) = iu o := by
-  have hn := iu_toNat (4 * o)
-  apply ArmRA.u64
-  rw [iu_toNat]
-  unfold e13 e14
-  by_cases ho : o < 0
-  · have hl : (9223372036854775807 : UInt64) < iu (4 * o) := by
-      rw [UInt64.lt_iff_toNat_lt, hn]; simp; omega
-    simp (config := { decide := true }) only [hl, reduceIte]
-    simp only [e_0, UInt64.toNat_sub, UInt64.toNat_shiftRight, hn, Nat.shiftRight_eq_div_pow]
-    simp
-    omega
-  · have hl : ¬ (9223372036854775807 : UInt64) < iu (4 * o) := by
-      rw [UInt64.lt_iff_toNat_lt, hn]; simp; omega
-    simp (config := { decide := true }) only [hl, reduceIte]
-    simp only [UInt64.toNat_shiftRight, hn, Nat.shiftRight_eq_div_pow]
-    simp
-    omega
-
-theorem and3_e (o : Int) : (iu (4 * o) &&& e_5 == 0) = true := ArmRA.and3_iu o
 
 /-- `e25` without its range test -/
 def e25o (v : UInt64) : UInt64 :=
@@ -154,7 +218,7 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 19 := x1 (r := 19) (by omega)
     have a3 : e3 v = 1 := x3 (r := 1) (by omega)
-    have a4 : v >>> 26 = 0 := ArmRA.shr_eq (k := 26) (r := 0) (by omega) (by omega)
+    have a4 : v >>> 26 = 0 := shr_eq (k := 26) (r := 0) (by omega) (by omega)
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 (by omega)
@@ -166,7 +230,7 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 19 := x1 (r := 19) (by omega)
     have a3 : e3 v = 5 := x3 (r := 5) (by omega)
-    have a4 : v >>> 26 = 0 := ArmRA.shr_eq (k := 26) (r := 0) (by omega) (by omega)
+    have a4 : v >>> 26 = 0 := shr_eq (k := 26) (r := 0) (by omega) (by omega)
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 (by omega)
@@ -179,7 +243,7 @@ theorem core0 (j : J) (hj : JOK j) :
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 103 := x1 (r := 103) (by omega)
     have a3 : e3 v = 0 := x3 (r := 0) (by omega)
-    have a4 : v >>> 20 = 0 := ArmRA.shr_eq (k := 20) (r := 0) (by omega) (by omega)
+    have a4 : v >>> 20 = 0 := shr_eq (k := 20) (r := 0) (by omega) (by omega)
     have a2 : e2 v = 0 := x2 (r := 0) (by omega)
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, a2, jk]; jred
@@ -189,16 +253,16 @@ theorem core0 (j : J) (hj : JOK j) :
   | alu op rd a b =>
     have hV := CjU.V_alu _ _ _ _ g
     obtain ⟨h1, h2, h3, h4, h5⟩ := g
-    obtain ⟨f1, -, -, -, f5, f6, -⟩ := ArmRA.alu_facts op h4 h5
+    obtain ⟨f1, f5, f6⟩ := alu_bits op h4 h5
     generalize encG _ = v at hV ⊢
     have a1 : e1 v = 51 := x1 (r := 51) (by omega)
     have a3 : e3 v = (aluF op).2 := by
-      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (U64.toU_toNat _ (by omega))
+      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact u64 (U64.toU_toNat _ (by omega))
     have a4 : v >>> 25 = (aluF op).1 := by
-      have := ArmRA.shr_eq (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
-      exact this.trans (ArmRA.u64 (U64.toU_toNat _ (by omega)))
+      have := shr_eq (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
+      exact this.trans (u64 (U64.toU_toNat _ (by omega)))
     have a5 : e15 (aluF op).2 (aluF op).1 = op.toUInt64 := f1
-    have a6 : (op.toUInt64 == 0) = false := by rw [ArmRA.beq0 (by omega)]; simp; omega
+    have a6 : (op.toUInt64 == 0) = false := by rw [beq0 (by omega)]; simp; omega
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a4, a5, a6, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 (by omega)
@@ -209,10 +273,10 @@ theorem core0 (j : J) (hj : JOK j) :
     obtain ⟨h1, h2, h3⟩ := g
     unfold CjU.VB at hV
     generalize encG _ = v at hV ⊢
-    obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
+    obtain ⟨q0, q2, q3, q4⟩ := B_fields h1 h2 (by omega) hV
     have a1 : e1 v = 99 := x1 (r := 99) q0
     have a3 : e3 v = 0 := x3 (r := 0) q2
-    have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
+    have a8 : e8 v = iu (4 * o) := x8_br (by omega) (by omega) (by omega) h1 h2 hV
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a8, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x4 q3
@@ -223,10 +287,10 @@ theorem core0 (j : J) (hj : JOK j) :
     obtain ⟨h1, h2, h3⟩ := g
     unfold CjU.VB at hV
     generalize encG _ = v at hV ⊢
-    obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
+    obtain ⟨q0, q2, q3, q4⟩ := B_fields h1 h2 (by omega) hV
     have a1 : e1 v = 99 := x1 (r := 99) q0
     have a3 : e3 v = 1 := x3 (r := 1) q2
-    have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
+    have a8 : e8 v = iu (4 * o) := x8_br (by omega) (by omega) (by omega) h1 h2 hV
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a8, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x4 q3
@@ -237,10 +301,10 @@ theorem core0 (j : J) (hj : JOK j) :
     obtain ⟨h1, h2, h3⟩ := g
     unfold CjU.VB at hV
     generalize encG _ = v at hV ⊢
-    obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
+    obtain ⟨q0, q2, q3, q4⟩ := B_fields h1 h2 (by omega) hV
     have a1 : e1 v = 99 := x1 (r := 99) q0
     have a3 : e3 v = 6 := x3 (r := 6) q2
-    have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
+    have a8 : e8 v = iu (4 * o) := x8_br (by omega) (by omega) (by omega) h1 h2 hV
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a8, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x4 q3
@@ -251,10 +315,10 @@ theorem core0 (j : J) (hj : JOK j) :
     obtain ⟨h1, h2, h3⟩ := g
     unfold CjU.VB at hV
     generalize encG _ = v at hV ⊢
-    obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
+    obtain ⟨q0, q2, q3, q4⟩ := B_fields h1 h2 (by omega) hV
     have a1 : e1 v = 99 := x1 (r := 99) q0
     have a3 : e3 v = 4 := x3 (r := 4) q2
-    have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
+    have a8 : e8 v = iu (4 * o) := x8_br (by omega) (by omega) (by omega) h1 h2 hV
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a8, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x4 q3
@@ -265,10 +329,10 @@ theorem core0 (j : J) (hj : JOK j) :
     obtain ⟨h1, h2, h3⟩ := g
     unfold CjU.VB at hV
     generalize encG _ = v at hV ⊢
-    obtain ⟨q0, q2, q3, q4⟩ := ArmRA.B_fields h1 h2 (by omega) hV
+    obtain ⟨q0, q2, q3, q4⟩ := B_fields h1 h2 (by omega) hV
     have a1 : e1 v = 99 := x1 (r := 99) q0
     have a3 : e3 v = 7 := x3 (r := 7) q2
-    have a8 : e8 v = iu (4 * o) := ArmRA.br_o7 (by omega) (by omega) (by omega) h1 h2 hV
+    have a8 : e8 v = iu (4 * o) := x8_br (by omega) (by omega) (by omega) h1 h2 hV
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a3, a8, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x4 q3
@@ -278,67 +342,67 @@ theorem core0 (j : J) (hj : JOK j) :
     have hV := CjU.V_jal _ _ g
     have h1 : rd < 32 := g
     obtain ⟨b1, b2⟩ := hjal rd o rfl
-    obtain ⟨q0, q1, q2, q3⟩ := ArmRA.J_fields h1 (by omega) hV
+    obtain ⟨q0, q1, q2, q3⟩ := J_fields h1 (by omega) hV
     generalize encG _ = v at hV q0 q1 q2 q3 ⊢
     have a1 : e1 v = 111 := x1 (r := 111) q0
-    have a9 : e9 v = iu (4 * o) := ArmRA.o8_eq (by omega) (by omega) q3
+    have a9 : e9 v = iu (4 * o) := x9 (by omega) (by omega) q3
     refine ⟨?_, ?_, ?_, ?_⟩
     · simp only [e25o, a1, a9, and3_e, jk]; jred
     · simp only [gA, jk, jA]; jred; exact x2 q1
     · simp only [gB, jk, jB]; jred
     · simp only [gC, jk, jC]; jred; rw [a9]; exact x13 b1 b2
 
-/-! ## the fields of `JArmBits` -/
+/-! ## the fields of `JViewBits` -/
 
-theorem jab_l2_lt : ∀ j : J, JOK j → (encG j).toNat < 2 ^ 32 := fun j hj => ArmRA.encG_lt j hj.1
+theorem jv_lt : ∀ j : J, JOK j → (encG j).toNat < 2 ^ 32 := fun j hj => encG_lt j hj.1
 
 theorem core (j : J) (hj : JOK j) :
     e25 (encG j) = jk j ∧ gA (encG j) (jk j) = jA j ∧ gB (encG j) (jk j) = jB j ∧
       gC (encG j) (jk j) = jC j := by
-  rw [e25_o (jab_l2_lt j hj)]; exact core0 j hj
+  rw [e25_o (jv_lt j hj)]; exact core0 j hj
 
-theorem jab_l2_big : ∀ v : UInt64, 4294967295 < v → e25 v = 0 := by
+theorem jv_big : ∀ v : UInt64, 4294967295 < v → e25 v = 0 := by
   intro v h
   show (if 4294967295 < v then 0 else e25o v) = _
   rw [ite_eq_left h]
 
-theorem jab_l2_kind : ∀ j : J, JOK j → e25 (encG j) = jk j := fun j hj => (core j hj).1
+theorem jv_kind : ∀ j : J, JOK j → e25 (encG j) = jk j := fun j hj => (core j hj).1
 
-theorem jab_l2_A : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e21 c i = jA j := by
+theorem jv_A : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e21 c i = jA j := by
   intro c i j h hj
   rw [e21_f, h, (core j hj).1]; exact (core j hj).2.1
 
-theorem jab_l2_B : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e22 c i = jB j := by
+theorem jv_B : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e22 c i = jB j := by
   intro c i j h hj
   rw [e22_f, h, (core j hj).1]; exact (core j hj).2.2.1
 
-theorem jab_l2_C : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e23 c i = jC j := by
+theorem jv_C : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e23 c i = jC j := by
   intro c i j h hj
   rw [e23_f, h, (core j hj).1]; exact (core j hj).2.2.2
 
 theorem e24_f (c : Buf) (i : UInt64) :
     e24 c i = if e25 (bget c i) == 8 then e15 (e3 (bget c i)) (bget c i >>> 25) else 0 := rfl
 
-theorem jab_l2_op : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e24 c i = jop j := by
+theorem jv_op : ∀ (c : Buf) (i : UInt64) (j : J), bget c i = encG j → JOK j → e24 c i = jop j := by
   intro c i j h hj
-  rw [e24_f, h, jab_l2_kind j hj]
+  rw [e24_f, h, jv_kind j hj]
   cases j with
   | alu op rd a b =>
     obtain ⟨g, -⟩ := hj
     have hV := CjU.V_alu _ _ _ _ g
     obtain ⟨h1, h2, h3, h4, h5⟩ := g
-    obtain ⟨f1, -, -, -, f5, f6, -⟩ := ArmRA.alu_facts op h4 h5
+    obtain ⟨f1, f5, f6⟩ := alu_bits op h4 h5
     simp only [jk, jop]; jred
     generalize encG _ = v at hV ⊢
     have a3 : e3 v = (aluF op).2 := by
-      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact ArmRA.u64 (U64.toU_toNat _ (by omega))
+      rw [x3 (r := (aluF op).2.toNat) (by omega)]; exact u64 (U64.toU_toNat _ (by omega))
     have a4 : v >>> 25 = (aluF op).1 := by
-      have := ArmRA.shr_eq (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
-      exact this.trans (ArmRA.u64 (U64.toU_toNat _ (by omega)))
+      have := shr_eq (v := v) (k := 25) (r := (aluF op).1.toNat) (by omega) (by omega)
+      exact this.trans (u64 (U64.toU_toNat _ (by omega)))
     rw [a3, a4]; exact f1
   | _ => simp only [jk, jop]; jred
 
-theorem jab_l2_zero : ∀ (c : Buf) (i : UInt64), bget c i = 0 →
+theorem jv_zero : ∀ (c : Buf) (i : UInt64), bget c i = 0 →
     e21 c i = 0 ∧ e22 c i = 0 ∧ e23 c i = 0 ∧ e24 c i = 0 := by
   intro c i h
   have hk : e25 0 = 0 := by decide
@@ -347,5 +411,16 @@ theorem jab_l2_zero : ∀ (c : Buf) (i : UInt64), bget c i = 0 →
   · rw [e22_f, h, hk]; decide
   · rw [e23_f, h, hk]; decide
   · rw [e24_f, h, hk]; decide
+
+/-- **the accessor layer reads the J view** -/
+theorem jViewBits : JViewBits where
+  l2_lt := jv_lt
+  l2_big := jv_big
+  l2_kind := jv_kind
+  l2_A := jv_A
+  l2_B := jv_B
+  l2_C := jv_C
+  l2_op := jv_op
+  l2_zero := jv_zero
 
 end JT

@@ -160,7 +160,23 @@ Build / check: `lake build Nano.Run.RvTarget Nano.Run.ArmTarget
 Nano.Run.HostOom`, then `Nano.Main.REVIEW` and `Testing/scripts/review_axioms.sh`.
 
 
-## Native AArch64 target (`NatImg`, `NatEnc`, `NatTarget`, `NatSeg`, `JArm*`, `CjUnique`)
+## Shared by every translator that reads Gen's word buffer (`JBits`, `JNorm`, `GenWords`, `CjUnique`, `JView`)
+
+Target-neutral: no target instruction set is mentioned; rv2arm, the native AArch64 translator and the x86-64 translator
+(`Testing/x86/X86K`) all import these, and the x86 build contains no ARM-route module (Testing/notes/STRUCT_JBITS.md).
+
+* `JBits.lean` — bits of the RISC-V word of a J instruction: the toolkit (`u64`, `orA`, tactics `wnorm` / `orsum`),
+  Gen's encoders as sums of fields (`g1_sum` … `g5_sum`, `addi_V` … `jal_V`), `encG_lt`, the shared accessor layer
+  `C.e1` … `C.e13` of `Nano/Codegen/JArm.lean` on a word (`x1` … `x13`), `le4` / `word_back`.
+* `JNorm.lean` — `JOK`, `norm` (jal offsets in normal form).
+* `GenWords.lean` — Gen's word buffer and its bytes: `g42_e70`, `e70_len`, `g40_le4`, `g40_first`, `e72_all`.
+* `CjUnique.lean` — Gen's bytes determine the J program (`encG` injective on `JOK`), needed because the image is fixed
+  before the J program.
+* `JView.lean` — THE J VIEW `jk / jA / jB / jC / jop` (kind code and fields as machine words) and `JViewBits` /
+  `jViewBits`: the accessor layer `C.e20` … `C.e25` reads the view on `encG j`. A new J constructor: one arm in each
+  of the five functions and one case of `core0`.
+
+## Native AArch64 target (`NatImg`, `NatEnc`, `NatTarget`, `NatSeg`, `JArm*`)
 
 What it does: the variable-length AArch64 back end as a `GTarget`. The native code of a J program is the encoding of
 its ATOMS; the generator is the nano J → AArch64 translator `Nano/Codegen/JArm.lean` (`C.e64`), run by the compiler
@@ -171,18 +187,15 @@ path `C.e71` (`Nano/Codegen/JArmTop.lean`) on Gen's word buffer. Top: `Nano/Main
   its words, `ok` its side conditions), `bnd` / `widx` (boundaries, word index of a J pc), `wordsOf`, `imgOf` (bytes,
   layout, anchors = boundaries), `NWf`, `NatV C I := ∃ tl, C = jOf tl ∧ I = imgOf tl ∧ NWf tl`. `NatImgLaws.lean` — the
   atom at a position, anchors, the static `GTarget` laws for `NatV`.
-* `NatEnc.lean` — the encoder as a Lean SPEC over `List J`: the view `jk / jA / jB / jC / jop` (kind code and fields as
-  machine words), `candC` (atom code at the head of a list; mirrors the translator's `e35` line for line), `mkAtom`,
+* `NatEnc.lean` — the encoder as a Lean SPEC over `List J`: `candC` (atom code at the head of a list; mirrors the translator's `e35` line for line), `mkAtom`,
   `atomize` (greedy parse, each atom checked against the list), `NChk` (size, `ok`, targets are boundaries),
   `natEncJ`, `natEncJ_img` (its output is an image: `NatV` by construction).
 * `NatTarget.lean` / `NatSeg.lean` / `NatA/` — `natTarget M X W V`, `natLaws`; the segment law per atom (`asim_*`) and
   `natLawsOK : A64SemN M X W → NatLawsOK M X W NatV`.
-* `CjUnique.lean` — Gen's bytes determine the J program (`encG` injective on `JOK`), needed because the image is fixed
-  before the J program.
-* Translator proof (`e64` on Gen's words = `natEncJ`): `JArmView` (`JArmBits`: bytes ↔ words, accessor layer, word
+* Translator proof (`e64` on Gen's words = `natEncJ`): `JArmView` (`JArmBits extends JViewBits`: bytes ↔ words, word
   encoders; instance `JArmInst.jArmBits`), `JArmCand` (accessors = the view, `e35 = candC`), `JArmStep` (`StepAt t`,
   one obligation per atom code; `JArmStepA/B/C`, `JArmStepAll.stepOK`), `JArmPass` (pass 1: trace `Tr`, boundary
-  table), `JArmCore` (pass 2, `e64_core`, `e64_natEncJ`), `JArmGen` (Gen's buffer: `g42_e70`, `e70_len`).
+  table), `JArmCore` (pass 2, `e64_core`, `e64_natEncJ`).
 
 Design decisions:
 * The generator is an encoder of Gen's J program, not a second code generator in lockstep with Gen (`Nano/Codegen/GenArm.lean`

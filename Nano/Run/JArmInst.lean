@@ -1,20 +1,12 @@
 /- The instance of `JT.JArmBits` (Nano/Run/JArmView.lean), assembled from the field theorems `jab_<field>` of
-JArmBitsL2.lean / JArmBitsL4a.lean / JArmBitsL4b.lean. -/
-import Nano.Run.JArmBitsL2
+JArmBitsL4a.lean / JArmBitsL4b.lean; the L2 part is `jViewBits` (Nano/Run/JView.lean). -/
 import Nano.Run.JArmBitsL4a
 import Nano.Run.JArmBitsL4b
 namespace JT
 
 /-- **the bit-level facts about the translator hold** -/
 theorem jArmBits : JArmBits where
-  l2_lt := jab_l2_lt
-  l2_big := jab_l2_big
-  l2_kind := jab_l2_kind
-  l2_A := jab_l2_A
-  l2_B := jab_l2_B
-  l2_C := jab_l2_C
-  l2_op := jab_l2_op
-  l2_zero := jab_l2_zero
+  toJViewBits := jViewBits
   l4_neg := jab_l4_neg
   l4_reg := jab_l4_reg
   l4_mapped := jab_l4_mapped

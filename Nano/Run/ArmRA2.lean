@@ -4,7 +4,7 @@
 import Nano.Run.JNorm
 set_option linter.unusedSimpArgs false
 namespace ArmRA
-open CallProbe ArmEnc SimW
+open CallProbe ArmEnc SimW JBits
 
 
 theorem t0_ok (x o : List UInt8) (j : J) (n i : Nat) (hj : JOK j) (hok : armOK n i j = true) :
@@ -205,9 +205,6 @@ theorem tgt (i n : Nat) (o : Int) (hi : i < n) (hn : n ≤ 2 ^ 18) (h1 : -2 ^ 20
   apply propext; rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_mul, CallProbe.iu_toNat,
     U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   simp; omega
-
-theorem and3_iu (o : Int) : (iu (4 * o) &&& 3 == 0) = true := by
-  apply beq_iff_eq.2; apply u64; wnorm; rw [CallProbe.iu_toNat]; simp; omega
 
 theorem c0_br (f3 : Nat) (hf : f3 = 0 ∨ f3 = 1 ∨ f3 = 6 ∨ f3 = 7 ∨ f3 = 4) (a b : Nat) (off : Int) (i n : Nat)
     (ha : a < 32) (hb : b < 32) (h1 : -1000 ≤ off) (h2 : off ≤ 1000) (hi : i < n) (hn : n ≤ 2 ^ 18)
