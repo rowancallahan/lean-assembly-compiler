@@ -211,11 +211,11 @@ if new:
     fail = True; print(f"NEW DIFFERENCES: {len(new)} (all: {O}/diffs.txt)")
     for s, n, d, k, x, _, _ in new[:12]: print(f"  {s}/{n} def {d}: {k}: {x.split(' ', 2)[-1][:300]}")
 fl = {tuple(l.split()[1:3]): list(map(int, l.split()[3:])) for l in B if l.startswith("floor ")}
-for s, c in C.items():
+for s, c in C.items():   # 0.9: a stricter front end may reject a few
     if s == "TOTAL": continue
     m = fl.get((MODE, s))
     if m is None: print(f"note: no floor for {MODE} {s} in the baseline (UPDATE_BASELINE=1)")
-    elif c["compared"] < 0.9 * m[0] or c["equal"] < 0.9 * m[1]:   # 0.9: a stricter front end may reject a few fail = True; print(f"TOO FEW in {s}: compared {c['compared']} (floor {m[0]}), equal {c['equal']} (floor {m[1]})")
+    elif c["compared"] < 0.9 * m[0] or c["equal"] < 0.9 * m[1]: fail = True; print(f"TOO FEW in {s}: compared {c['compared']} (floor {m[0]}), equal {c['equal']} (floor {m[1]})")
 if missed or C["TOTAL"]["mutations"] == 0: fail = True; print(f"MUTATIONS MISSED OR HIDDEN: {len(missed)}\n  " + "\n  ".join(missed[:12]))
 t = C["TOTAL"]; pr = sum(t[k] for k in t if k.startswith("proved"))
 print(f"terms ({MODE}): {t['compared']} programs, {t['defs']} defs: {t['equal']} the same term, {pr} equal by proof, {t['defs'] - t['equal'] - pr} different, {t['Lean rejects']} programs Lean rejects "
