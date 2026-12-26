@@ -1171,7 +1171,7 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
           · simp
           · obtain ⟨e, he, rfl⟩ := lookup_mem _ _ _ hl
             simp only [Option.getD_some]
-            exact Or.inr (Or.inr (Or.inr (Or.inl ⟨e, he, rfl, by simp [hw], rfl⟩)))
+            exact Or.inr (Or.inr (Or.inr (Or.inl ⟨e, he, rfl, by simp [], rfl⟩)))
         · obtain ⟨e, he, h1, h2⟩ := lookupN_key _ _ _ hsk
           simp only [scopeKw, List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl | rfl <;> simp only at h1 h2 <;> subst h2 <;> rw [← h1]
