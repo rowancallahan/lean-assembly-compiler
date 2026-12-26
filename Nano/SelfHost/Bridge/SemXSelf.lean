@@ -79,11 +79,11 @@ theorem svF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
   | .loc _ _, _, _, _ => by simp only [svF]
   | .bin _ a b, env, h, h0 => by
     simp only [selfOkS, Bool.and_eq_true] at h
-    funext sp H; simp only [svF, fin2F, pairF, svF_self ho hk a env h.1 h0, svF_self ho hk b env h.2 h0]
+    funext sp H; simp only [svF, fin2F, pairF, svF_self ho hk a env h.1 h0, rightF_env (svF_self ho hk b env h.2 h0)]
   | .ite c a b t e, env, h, h0 => by
     simp only [selfOkS, Bool.and_eq_true] at h
     rcases hsig : sigS c a b with _ | ⟨s1, s2⟩
-    · funext sp H; simp only [svF, hsig, ifF, pairF, svF_self ho hk a env h.1.1.1 h0, svF_self ho hk b env h.1.1.2 h0,
+    · funext sp H; simp only [svF, hsig, ifF, pairF, svF_self ho hk a env h.1.1.1 h0, rightF_env (svF_self ho hk b env h.1.1.2 h0),
         svF_self ho hk t env h.1.2 h0, svF_self ho hk e env h.2 h0]
     · funext sp H; simp only [svF, hsig, ifF, svF_self ho hk t env h.1.2 h0, svF_self ho hk e env h.2 h0]
   | .letE s _ v b, env, h, h0 => by
@@ -124,7 +124,7 @@ theorem stF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
   | .ite c a b t e, env, h, h0 => by
     simp only [selfOkS, Bool.and_eq_true] at h
     rcases hsig : sigS c a b with _ | ⟨s1, s2⟩
-    · funext sp H; simp only [stF, hsig, ifTF, pairF, svF_self ho hk a env h.1.1.1 h0, svF_self ho hk b env h.1.1.2 h0,
+    · funext sp H; simp only [stF, hsig, ifTF, pairF, svF_self ho hk a env h.1.1.1 h0, rightF_env (svF_self ho hk b env h.1.1.2 h0),
         stF_self ho hk t env h.1.2 h0, stF_self ho hk e env h.2 h0]
     · funext sp H; simp only [stF, hsig, ifTF, stF_self ho hk t env h.1.2 h0, stF_self ho hk e env h.2 h0]
   | .letE s _ v b, env, h, h0 => by

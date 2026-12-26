@@ -32,11 +32,14 @@ def encG : J → UInt64
   | .jalr rd rs => g2 g_103 0 rd.toUInt64 rs.toUInt64 0
 
 theorem g31_exact (o : Buf) (p : Nat) (hp : 1 ≤ p) (hp8 : p ≤ 10) :
-    g31 o p.toUInt64 = o ++ (binT p).map encG := by
-  unfold g31 g30
+    g31 o p.toUInt64 = o ++ (binO p).map encG := by
+  unfold g31
   rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [binT, binG, encG, bpush, iu, aluF, g10, g11, g12, g1, g2, g3, g_3, g_19, g_31, g_35, g_51, g_127, g_4095]
+    simp [binO, binG, encG, bpush, iu, aluF, g10, g11, g12, g1, g2, g3, g_3, g_19, g_31, g_35, g_51, g_127, g_4095]
+
+theorem g30_exact (o : Buf) : g30 o 8 = o ++ (popT 8).map encG ∧ g30 o 16 = o ++ (popT 16).map encG := by
+  constructor <;> simp [g30, popT, encG, bpush, iu, g10, g11, g2]
 
 theorem iu_toNat (z : Int) : (iu z).toNat = (z % 2 ^ 64).toNat := by
   unfold iu; simp only [UInt64.toNat_ofNat']; omega

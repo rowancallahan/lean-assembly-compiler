@@ -86,7 +86,7 @@ theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks
     | some q =>
       obtain ⟨s, s'⟩ := q
       simp only [stF, svF, ifTF, ifF, exitF, hsig]
-      cases h : pairF 1 (localF s 1) (localF s' 1) env sp H with
+      cases h : pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1)) env sp H with
       | error x => rfl
       | ok r =>
         simp only [Except.bind]
@@ -97,7 +97,7 @@ theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks
         · rfl
     | none =>
       simp only [stF, svF, ifTF, ifF, exitF, hsig]
-      cases h : pairF 1 (svF K fsX a) (svF K fsX b) env sp H with
+      cases h : pairF 1 (svF K fsX a) (rightF b (svF K fsX b)) env sp H with
       | error x => rfl
       | ok r =>
         simp only [Except.bind]
@@ -111,6 +111,15 @@ theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks
     cases h : svF K fsX v env sp H with
     | error x => rfl
     | ok r => simp only [Except.bind]; rw [stF_none' K fsX tb hS _ sp]; rfl
+
+/-- a leaf's values are related across the shift -/
+theorem leaf_sh {δ : Nat} {D : List Sig} {Γ S b k V} (h : TyN D Γ S b [k]) (hV : leafR b = some V) (env env' : Env)
+    (he : ER δ Γ env env') : WR δ k (V env) (V env') := by
+  unfold leafR at hV; split at hV
+  · obtain rfl := Option.some.inj hV; cases h; exact rfl
+  · obtain rfl := Option.some.inj hV
+    cases h with | loc hk => exact he _ _ (known_getS hk 0 (by simp))
+  · cases hV
 
 /-- the callees simulate each other on their signatures -/
 def CallSh (δ hb : Nat) (D : List Sig) (fsX fsX' : Nat → SemDX) : Prop :=
@@ -132,7 +141,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
     exact localF_sim w s ks hl (fun i hi env env' he => he (s + i) _ (known_getS hk i (by omega)))
   | _, _, _, _, .bin _ ta tb => by
     simp only [svF]
-    exact fin2F_sim (pairF_sim (sv_sh ta) (sv_sh tb)) (alu_sh _)
+    exact fin2F_sim (pairF_sim (sv_sh ta) (rightF_sim (fun _ => leaf_sh tb) (sv_sh tb))) (alu_sh _)
   | _, _, _, _, .ite (c := c) (a := a) (b := b) _ ta tb tt te => by
     simp only [svF]
     cases hsig : sigS c a b with
@@ -143,8 +152,8 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
       have h1 := sv_sh ta1
       have h2 := sv_sh tb1
       simp only [svF] at h1 h2
-      exact ifF_sim (pairF_sim h1 h2) (sv_sh tt) (sv_sh te)
-    | none => exact ifF_sim (pairF_sim (sv_sh ta) (sv_sh tb)) (sv_sh tt) (sv_sh te)
+      exact ifF_sim (pairF_sim h1 (rightF_sim (fun _ => leaf_sh tb1) h2)) (sv_sh tt) (sv_sh te)
+    | none => exact ifF_sim (pairF_sim (sv_sh ta) (rightF_sim (fun _ => leaf_sh tb) (sv_sh tb))) (sv_sh tt) (sv_sh te)
   | Γ, _, _, _, .letE (s := s) (vs := vs) hv hlen hsl _ tb => by
     simp only [svF]
     exact letF_sim (sv_sh hv) (sv_sh tb) (fun env env' r r' he hr => by
@@ -194,8 +203,8 @@ theorem st_sh : ∀ {Γ sk e ks}, TyN D Γ (some sk) e ks →
       have h1 := sv_sh K hδ8 hδ hC ta1
       have h2 := sv_sh K hδ8 hδ hC tb1
       simp only [svF] at h1 h2
-      exact ifTF_sim (pairF_sim h1 h2) (st_sh tt) (st_sh te)
-    | none => exact ifTF_sim (pairF_sim (sv_sh K hδ8 hδ hC ta) (sv_sh K hδ8 hδ hC tb)) (st_sh tt) (st_sh te)
+      exact ifTF_sim (pairF_sim h1 (rightF_sim (fun _ => leaf_sh tb1) h2)) (st_sh tt) (st_sh te)
+    | none => exact ifTF_sim (pairF_sim (sv_sh K hδ8 hδ hC ta) (rightF_sim (fun _ => leaf_sh tb) (sv_sh K hδ8 hδ hC tb))) (st_sh tt) (st_sh te)
   | Γ, _, _, _, .letE (s := s) (vs := vs) hv hlen hsl _ tb => by
     simp only [stF]
     exact letTF_sim (sv_sh K hδ8 hδ hC hv) (st_sh tb) (fun env env' r r' he hr => by

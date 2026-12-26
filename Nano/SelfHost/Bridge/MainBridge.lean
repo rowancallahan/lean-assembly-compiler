@@ -272,6 +272,21 @@ theorem localS_some : ∀ (w s : Nat) {ew : Env} {sp : Nat} {H H' : Hp} {vs : Li
     refine ⟨?_, rfl⟩
     rw [List.range_succ_eq_map]; simp [Nat.add_comm, Nat.add_left_comm]
 
+/-- a right operand brought to a register gives what its pushing semantics gives at some stack pointer -/
+theorem right_run {K : SC} {b : ParSpec.Nd} {ew : Env} {sp : Nat} {H : Hp} {r : List UInt64 × Hp}
+    (h : rightS b (sv K b) ew sp H = some r) : ∃ sp', sv K b ew sp' H = some r := by
+  cases hl : leafR b with
+  | none => rw [rightS_none hl] at h; exact ⟨sp, h⟩
+  | some V =>
+    rw [rightS_some hl] at h
+    refine ⟨H.top + 8 + 8, ?_⟩
+    rw [← h]
+    unfold leafR at hl; split at hl
+    · obtain rfl := Option.some.inj hl; simp [sv, leafS]
+    · obtain rfl := Option.some.inj hl; simp [sv, localS, pairS, leafS, nilS]
+    · cases hl
+@[simp] theorem rightS_loc1 (s : Nat) (S : SemW) : rightS (.loc s 1) S = fun env _ H => some ([env s], H) := rfl
+
 /-- dead flags only grow -/
 def Mono (F F' : List Bool) : Prop := ∀ s, OwnSpec.dead F s = true → OwnSpec.dead F' s = true
 

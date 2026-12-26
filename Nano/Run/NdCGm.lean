@@ -12,7 +12,7 @@ mutual
 theorem cgV (hS : SK S K) : ∀ e : Nd, CGV S K e
   | .const v => cgV_const v
   | .loc s w => cgV_loc hS s w
-  | .bin op a b => cgV_bin op a b (cgV hS a) (cgV hS b)
+  | .bin op a b => cgV_bin hS op a b (cgV hS a) (cgV hS b)
   | .ite cm a b t e => cgV_ite hS cm a b t e (cgV hS a) (cgV hS b) (cgV hS t) (cgV hS e)
   | .letE s w v b => cgV_letE hS s w v b (cgV hS v) (cgV hS b)
   | .pair cs => cgV_pair cs (cgL hS cs)

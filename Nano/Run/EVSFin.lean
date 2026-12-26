@@ -171,21 +171,28 @@ theorem fin3X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
     exact finTail hI s s1 s3 env env1 H3 v I1 z1 O0 e81 F1 ag1 m1 r1 st3 A3 q31 qv R3 qx qm (by omega) (by omega)
 
 
-theorem fin2_alu {KL : LayW} {C : List J} {q op : Nat} {Inv : St → Prop} {hb E0 : Nat} (hC : At C q (binT op))
-    (hop : OpTab.OpOk op) : Fin2S KL C q (binL op) Inv hb E0 (aluF2 op) := by
-  intro s2 H2 v H3 I2 z2 hR hl K2 A2 hF
-  simp only [aluF2, Option.some.injEq, Prod.mk.injEq] at hF
-  obtain ⟨rfl, rfl⟩ := hF
-  have h31 : hb ≤ (s2.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
-  have hr := bin_srun (K := KL) s2 hC hl hop (by simpa using K2.wok h31 (i := 0) (by omega)) (K2.wok h31 (i := 1) (by omega))
-  have t8' : (s2.x 31 + 8).toNat = (s2.x 31).toNat + 8 := by rw [UInt64.toNat_add]; simp; omega
-  refine ⟨_, hr, ?_, ?_, ?_, A2, ?_, ?_⟩
-  · simp [upd, t8']
-  · simp [upd_same]
-  · refine HRel_stack hR (by simp [upd_ne]) (by simp [upd, t8']; have := hR.topSp; omega) ?_
-    intro a h1 h2; simp only []; rw [upd_other _ _ (by have := hR.topSp; omega)]
-  · intro r h5 h6 _ _ _ h31; simp [upd_ne, h5, h6, h31]
-  · intro a ha _; simp only []; rw [upd_other _ _ ha]
+/-- **BIN**: both operands in t0, t1 and the cell for the result, then the op -/
+theorem binX {KL : LayW} {C : List J} {pc lp op p nl hb E0 : Nat} {Inv : St → Prop} {R W : Nat → Prop} {SP : SemW}
+    (hI : InvOKH hb p Inv) (hP : EVR KL C pc lp p nl Inv hb E0 R W 1 SP) (hC : At C (pc + lp) (binO op))
+    (hop : OpTab.OpOk op) : EVHwS KL C pc (lp + binOL op) p nl Inv hb E0 R W 1 (fin2S SP (aluF2 op)) where
+  stable := fun env env' sp H h => by simp only [fin2S]; rw [hP.stable env env' sp H h]
+  run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
+    simp only [fin2S, Option.bind_eq_some_iff] at hS
+    obtain ⟨⟨ab, H1⟩, hSP, hS⟩ := hS
+    obtain ⟨s1, env1, a, b, rfl, r1, I1, z1, p1, x5, x6, e81, F1, ag1, R1, A1, m1⟩ := hP.run s env H ab H1 I0 z0 F0 O0 R0 L0 A0 hSP
+    simp only [aluF2, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hS
+    obtain ⟨rfl, rfl⟩ := hS
+    have sp1 := hrel_sp R1
+    have hbt := R1.hbTop; have hts := R1.topSp
+    have w1 : wok KL (s1.x 31).toNat :=
+      (L0.post e81 r1.star.b p1 (by omega)).wok (by omega) (by have := L0.top; have := O0.below; omega)
+        (by have := L0.a31; omega)
+    obtain ⟨s3, st3, m3, _, x3⟩ := binO_srun (K := KL) s1 hC hop w1
+    rw [x5, x6, p1, show (s.x 31).toNat - 8 * 1 = (s.x 31).toNat - 8 by omega] at m3
+    exact finTail hI s s1 s3 env env1 H1 _ I1 z1 O0 e81 F1 ag1 m1 r1 st3 A1 (by rw [x3 31 (by decide) (by decide), p1])
+      (by rw [m3, upd_same]) (HRel_stack R1 (x3 30 (by decide) (by decide)) (by rw [x3 31 (by decide) (by decide)]; exact hts)
+        (fun a' _ h2 => by rw [m3, upd_other _ _ (by omega)]))
+      (fun r h5 h6 _ _ _ _ => x3 r h5 h6) (fun a' h _ => by rw [m3, upd_other _ _ h]) (by omega) (by omega)
 
 theorem fin1_rd {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 : Nat} {c28 c29 : UInt64}
     {inp : Nat → UInt64} (hC : At C q rdT) (hInv : InpOK Inv c28 c29 inp) (hW : InpW KL Inv) :

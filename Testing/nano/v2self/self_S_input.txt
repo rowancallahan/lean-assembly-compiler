@@ -3479,7 +3479,7 @@ def g31 (o : Buf) (p : UInt64) : Buf :=
     else if p == 4 then g1 0 7 5 5 6 else if p == 5 then g1 0 6 5 5 6 else if p == 6 then g1 0 1 5 5 6
     else if p == 7 then g1 0 5 5 5 6 else if p == 9 then g1 1 5 5 5 6 else if p == 10 then g1 1 7 5 5 6
     else g1 0 4 5 5 6);
-  let o1 := bpush (g30 o 8) w;
+  let o1 := bpush o w;
   let o2 := (if p == 9 then bpush (bpush (bpush o1 (g1 1 5 6 6 6)) (g1 0 5 6 6 6)) (g1 0 0 5 5 6) else o1);
   bpush o2 (g12 5 31 0)
 
@@ -3542,6 +3542,18 @@ def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
 def g43 (r : Buf) (s w : UInt64) : UInt64 :=
   if w == 0 then g_1 else if s < 251 then (if w < 251 then (if bget r 7 < s + w then g_1 else g_0) else g_1) else g_1
 
+def g71 (x r : Buf) : UInt64 :=
+  let i := bget r 0;
+  let c := bget x i;
+  if c == 1 then 2 else if c == 2 then (if bget x (i + 2) == 1 then (if g43 r (bget x (i + 1)) 1 == 1 then 0 else 3) else 0) else 0
+
+def g72 (x r o : Buf) (z : UInt64) : Buf :=
+  let i := bget r 0;
+  let u := bget x (i + 1);
+  let o1 := (if bget x i == 1 then g23 o 6 u else bpush o (g11 6 8 (g24 (bget r 1) u)));
+  let o2 := bpush o1 (g11 5 31 0);
+  if z == 16 then bpush o2 (g10 31 31 8) else o2
+
 def g57 (x : Buf) (i : UInt64) : UInt64 :=
   if bget x (i + 1) == 2 then if bget x (i + 2) == 3 then if bget x (i + 3) == 1 then if bget x (i + 4) == 2 then
   if bget x (i + 6) == 1 then if bget x (i + 7) == 1 then if bget x (i + 8) == g_997 then if bget x (i + 9) == 3 then
@@ -3557,7 +3569,7 @@ def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if e == 1 then (g16 r, (o, k)) else
   if f == 1 then (g16 r, (o, k)) else
   let o1 := g25 256 (bget r 1) (bget x (i + 5)) 1 o;
-  let o2 := g25 256 (bget r 1) (bget x (i + 12)) 1 o1;
+  let o2 := bpush (bpush (bpush o1 (g11 6 8 (g24 (bget r 1) (bget x (i + 12))))) (g11 5 31 0)) (g10 31 31 8);
   (g15 (g15 r 0 (i + 16)) 6 (n + 5),
     (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
 
@@ -3576,7 +3588,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
     if c == 10 then (g15 (g15 r 0 (i + 1)) 6 (n + 2), (o, g18 (g18 k n 10 0 0) (n + 1) 1 0 0)) else
     if c == 4 then if g57 x i == 1 then g58 x r o k 1 else (g15 (g15 r 0 (i + 2)) 6 (n + 7),
       (o, g18 (g18 (g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 1 0) (n + 2) 4 0 0) (n + 3) 1 1 0) (n + 4) 3 (bget x (i + 1)) 0)
-        (n + 5) 1 0 0) (n + 6) 1 0 0))
+        (n + 5) 13 16 0) (n + 6) 1 0 0))
     else
     let e := g43 r (bget x (i + 1)) (bget x (i + 2));
     if e == 1 then (g16 r, (o, k)) else
@@ -3589,10 +3601,10 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
     if e == 1 then (g16 r, (o, k)) else
     let v := g25 256 (bget r 1) (bget x (i + 1)) (bget x (i + 2)) o;
     (g15 r 0 (i + 3), (v, k)) else
-  if c == 3 then (g15 (g15 r 0 (i + 2)) 6 (n + 3), (o, g18 (g18 (g18 k n 2 (bget x (i + 1)) 0) (n + 1) 1 0 0) (n + 2) 1 0 0)) else
+  if c == 3 then (g15 (g15 r 0 (i + 2)) 6 (n + 3), (o, g18 (g18 (g18 k n 2 (bget x (i + 1)) 0) (n + 1) 13 8 0) (n + 2) 1 0 0)) else
   if c == 4 then if g57 x i == 1 then g58 x r o k 0 else (g15 (g15 r 0 (i + 2)) 6 (n + 7),
       (o, g18 (g18 (g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 0 0) (n + 2) 4 0 0) (n + 3) 1 0 0) (n + 4) 3 (bget x (i + 1)) 0)
-        (n + 5) 1 0 0) (n + 6) 1 0 0)) else
+        (n + 5) 13 16 0) (n + 6) 1 0 0)) else
   if c == 5 then
     let e := g43 r (bget x (i + 1)) (bget x (i + 2));
     if e == 1 then (g16 r, (o, k)) else
@@ -3633,8 +3645,8 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 2 then (r1, (g31 o z, (k, f))) else
   if c == 3 then
     let h := bsize o;
-    let o1 := bpush (bpush (g30 o 16) (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else g4 6 5 6 8)) 0;
-    (r1, (o1, (bset k ((n - 2) * 3 + 1) (h + 4), f))) else
+    let o1 := bpush (bpush o (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else g4 6 5 6 8)) 0;
+    (r1, (o1, (bset k ((n - 2) * 3 + 1) (h + 1), f))) else
   if c == 4 then
     let h := bsize o;
     let (r2, o2) := g20 r1 (bpush o 0) z;
@@ -3666,6 +3678,13 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     let w := g12 5 8 (g24 (bget r1 1) 0);
     let (r2, o2) := g20 r1 o z;
     (r2, (bpush (bpush o2 (g10 5 5 g_901)) w, (k, f))) else
+  if c == 13 then
+    if y == 1 then (r1, (g30 o z, (k, f))) else
+    let e := g71 x r1;
+    if e == 0 then (g15 r1 6 (n + 2), (o, (g18 (g18 k n 13 z 1) (n + 1) 1 0 0, f))) else
+    let o1 := g72 x r1 o z;
+    let i := bget r1 0;
+    (g15 r1 0 (i + e), (o1, (k, f))) else
   let i := bget r1 0;
   let r2 := (if bget x i == 21 then g15 r1 0 (i + 1) else g16 r1);
   let p := bget r2 1;

@@ -24,9 +24,9 @@ def tOk (l : List J) : Bool :=
 #guard tOk (localT 1 2 40 20 2)
 #guard tOk (popN 2 0 3)
 #guard tOk (popN 2 40 2)
-#guard tOk (binT 1)
-#guard tOk (binT 3)
-#guard tOk (binT 8)
+#guard tOk (binO 1)
+#guard tOk (binO 3)
+#guard tOk (binO 8)
 #guard tOk (lenT 1 20)
 #guard tOk rdT
 #guard tOk (bnewT 1 20 2097152)
@@ -34,8 +34,10 @@ def tOk (l : List J) : Bool :=
 #guard tOk bgetT
 #guard tOk bsetT
 #guard tOk (bpushT 6 20)
-#guard tOk (ifHeadG 1 9)
-#guard tOk (ifHeadG 2 9)
+#guard tOk (popT 8)
+#guard tOk (popT 16)
+#guard tOk (brHd 1 9)
+#guard tOk (brHd 2 9)
 #guard tOk (loopHead 2 7)
 #guard tOk (loopHead 0 7)
 #guard tOk (loopDec 2)
@@ -48,7 +50,7 @@ def tOk (l : List J) : Bool :=
 
 /-- stubs, start code, one definition -/
 def prog : List J :=
-  stubJ 11 ++ startJ 11 43 ++ proA 1 43 2 ++ bgetT ++ bsetT ++ rdT ++ binT 3 ++ epi 1 1
+  stubJ 11 ++ startJ 11 43 ++ proA 1 43 2 ++ bgetT ++ bsetT ++ rdT ++ popT 8 ++ binO 3 ++ epi 1 1
 
 #guard (natEncJ prog).isSome
 #guard ((natEncJ prog).map List.length).getD 0 % 4 == 0
