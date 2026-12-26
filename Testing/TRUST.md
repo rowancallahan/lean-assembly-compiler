@@ -111,6 +111,19 @@ fuzz_syntax (programs nano accepted and Lean rejects).
 Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
 inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
 `let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
+**Trusted-definition extension (keep_round1_fefuel, Testing/notes/FE_FUEL.md): `DsSpec.ds`** (Nano/Lexer/DsSpec.lean, read
+by `pOf` through `LexesD`). `ds` is now the old `ds` (renamed `dsM`: scope frame + match desugaring) followed by two
+steps on fuel-loop clauses; a text they do not touch keeps its words, so every program accepted before keeps its meaning,
+except that a single wildcard binder is now named by two dollar signs instead of `_` (a name the body cannot spell either way).
+1. `dsS` / `swap`: a loop whose FIRST clause starts with a name (`| n + 1, … => S | 0, … => Z`) gets its two clauses
+   exchanged. The parser then requires the forms `0, names` and `name + 1, names`, which are disjoint patterns, so
+   Lean's first-match rule gives both orders the same function.
+2. `dsW` / `wild`: between a clause's `|` and its `=>` the j-th `_` becomes the identifier of j + 2 dollar signs (not a
+   Lean name), so `| 0, _, _, a => a` has distinct binders that no body can name; a `_` in a body stays `_` and is
+   unbound, as Lean rejects it there.
+What is trusted: that after the match desugaring a `|` only starts a fuel-loop clause and a `=>` only ends its
+patterns (ParSpec accepts them nowhere else), and the two Lean-equivalence claims above. `widen_probe.py` (main_checks)
+checks 20 such texts against Lean (verdict and output).
 **LAYOUT (Testing/notes/LAYOUT.md).** What is in the headline closure: `emitXs` itself runs the SPEC check
 `LaySpec.layOk` (Nano/Expr/ExprSpec.lean:424; `emitXs src = .ok o` implies `layOk src`, Nano/Expr/ChkEmit.lean:66), so
 `layOk` (Nano/Lexer/LaySpec.lean) is a trusted definition of the statement. C's driver gates on its own check
