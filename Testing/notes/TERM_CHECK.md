@@ -79,8 +79,13 @@ both terms); on fewer programs or equal defs than the floors in that file; on a 
 
 | | time, 4 cores |
 |---|--:|
-| fast + self-test | 34 s + 24 s |
+| the step (self-test, then fast) | 57 s |
 | full | 3 min 5 s, about 2.3 GB for each of C and E |
+
+main_checks on this branch, defaults: every step that ran passed except `fuzz_lean`, which failed because the work directory
+held an old `N_x86.bin` from an earlier run (the script picks it up when it is there). Its six programs were run again by
+hand in a fresh directory: all pass. Not run: arm, x86, rv, root, fuzz_feat, kernels, probes (opt-in), prelude_reexport
+(no `leanexport`), nk_lean.
 
 When a new feature lands, expect new lines. Read them, then `UPDATE_BASELINE=1 terms.py full`.
 
