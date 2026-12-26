@@ -149,6 +149,8 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
     split at h
     · cases h; have := dw_len (p := (· != 10)) rr.tail; simp; omega
     split at h
+    · cases h; simp; omega
+    split at h
     · obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       have he' : e = [] ∧ r = t := by split at he <;> simp_all
       obtain ⟨rfl, rfl⟩ := he'

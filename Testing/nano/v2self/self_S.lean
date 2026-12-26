@@ -55,7 +55,8 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let r22 := if d == 7 then if c == 115 then if rd x (p + 1) == 101 then if rd x (p + 2) == 99 then if rd x (p + 3) == 116 then if rd x (p + 4) == 105 then if rd x (p + 5) == 111 then if rd x (p + 6) == 110 then 98 else r21 else r21 else r21 else r21 else r21 else r21 else r21 else r21;
   let r23 := if d == 9 then if c == 110 then if rd x (p + 1) == 97 then if rd x (p + 2) == 109 then if rd x (p + 3) == 101 then if rd x (p + 4) == 115 then if rd x (p + 5) == 112 then if rd x (p + 6) == 97 then if rd x (p + 7) == 99 then if rd x (p + 8) == 101 then 92 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22;
   let r24 := if d == 7 then if c == 112 then if rd x (p + 1) == 114 then if rd x (p + 2) == 105 then if rd x (p + 3) == 118 then if rd x (p + 4) == 97 then if rd x (p + 5) == 116 then if rd x (p + 6) == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
-  r24
+  let r25 := if d == 4 then if c == 104 then if rd x (p + 1) == 97 then if rd x (p + 2) == 118 then if rd x (p + 3) == 101 then 2 else r24 else r24 else r24 else r24 else r24;
+  r25
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
@@ -67,7 +68,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 40 then 6
     else if c == 41 then 7
     else if c == 43 then 10
-    else if c == 45 then if d == 45 then 94 else 11
+    else if c == 45 then if d == 45 then 94 else if d == 62 then 99 else 11
     else if c == 42 then 12
     else if c == 59 then 13
     else if c == 44 then 15
@@ -310,6 +311,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) w j else bnew
     else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j
     else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o w j
+    else if k == 99 then s9 n x (p + 2) (q0 o 17) w j
     else if s23 k == 1 then
       let q := s5 x p k;
       let a := s13 (len' x) x q;

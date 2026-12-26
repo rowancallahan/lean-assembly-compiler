@@ -131,6 +131,8 @@ theorem l22_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   · subst m1; simp
   by_cases l1 : w = [108, 101, 116]
   · subst l1; simp
+  by_cases l2 : w = [104, 97, 118, 101]
+  · subst l2; simp
   by_cases f1 : w = [105, 102]
   · subst f1; simp
   by_cases f2 : w = [116, 104, 101, 110]
@@ -139,7 +141,7 @@ theorem l22_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   · subst f3; simp [code]
   by_cases f4 : w = [119, 105, 116, 104]
   · subst f4; simp [code]
-  simp [m1, l1, f1, f2, f3, f4]
+  simp [m1, l1, l2, f1, f2, f3, f4]
 
 /-- `l23` closes the `let` -/
 theorem l23_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (ro : Option (List Pos))

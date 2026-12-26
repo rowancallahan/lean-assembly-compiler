@@ -324,6 +324,10 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       rw [t2]; exact ⟨rfl, suf _ ((List.dropWhile_suffix _).trans sr1)⟩
     rename_i h45; rw [ite_eq_right h45]
     split at h
+    · rename_i h62; rw [ite_eq_left h62]; cases h
+      exact ⟨rfl, suf _ sr1⟩
+    rename_i h62; rw [ite_eq_right h62]
+    split at h
     · rename_i h47; rw [ite_eq_left h47]
       obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨hdn, hcn, rfl, rfl⟩ : (r1.head? = some 45 → declNext 2 t = true) ∧

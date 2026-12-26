@@ -11,7 +11,7 @@ open match's first `|` (a term `match`, or the arms of a fuel def; up to the `)`
 or the end of the text).  Only the positions of the current paren depth apply (parentheses reset them in Lean).
 * R1 (`checkColGt` of an argument): a token that can be an argument (an identifier, number, `(` or `[`) right after
   one that an argument can follow (an identifier, number, `)` or `]`) is right of every position of its depth.
-  Keywords (`if then else let match with`), operators, `:=`, `=>`, `,` are never arguments (Lean checks no column
+  Keywords (`if then else let have match with`), operators, `:=`, `=>`, `,` are never arguments (Lean checks no column
   there), so e.g. `else`, `+ b` or a `let` value on the `let`'s column are fine; the operand after them is not an
   argument either, but the arguments that follow it are.  Stricter than Lean: all positions of the depth, not only
   the innermost.
@@ -193,13 +193,14 @@ def con (b : Bool) (i : Nat) (r : Bool × List Nat) : Bool × List Nat := if b t
 
 open LexSpec in
 /-- whether a word can start a `let` body (NL), and as what: 0 no (a header, a scope word, `then`, `else`, `with`),
-1 a keyword (`if`, `let`, `match`), 2 an argument-capable word -/
+1 a keyword (`if`, `let`, `have`, `match`), 2 an argument-capable word -/
 def wordNl (x : List UInt8) (i j : Nat) : Nat :=
   let w := (x.drop i).take (j - i)
   if w = DEF ∨ w = PRIV then 0
   else if w = END ∨ w = NS ∨ w = SEC then 0
   else if w = [109, 97, 116, 99, 104] then 1
   else if w = [108, 101, 116] then 1
+  else if w = [104, 97, 118, 101] then 1
   else if w = [105, 102] then 1
   else if w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then 0
   else 2
@@ -224,6 +225,7 @@ def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
+  else if w = [104, 97, 118, 101] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
   else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then
     tok s false false c
   else tok s true true c
