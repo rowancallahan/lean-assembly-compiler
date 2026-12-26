@@ -6,6 +6,7 @@ single parser run `C.y16 ts = a` (checked natively, NOT in the kernel: Par1's fi
 and one kernel `bget` at that index alone costs 28 s / 5.5 GB; see Testing/notes/archive/NANO_V2_MAIN.md). -/
 import Nano.Main.Sem
 import Nano.Lexer.DsSound
+import Nano.Lexer.AscSound
 namespace NanoMain.Witness
 open ParSpec
 
