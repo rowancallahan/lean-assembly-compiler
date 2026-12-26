@@ -12,7 +12,8 @@ Three parts, each a function, composed in `emitXsE`:
   (so `Color.red` / `.red` are one name for `LaySpec.layOk`); columns are kept.
 * `lower vw`: token words → token words in today's language (input of `DsSpec.ds`).  A declaration becomes one constant
   def per constructor, `def Color$red : UInt64 := 0` (`$`: no Lean text spells the name); the type name becomes
-  `UInt64`; `Color.red` the constant `Color$red`; a constructor arm `| .c =>` the literal arm `| i =>`, the arm of the
+  `UInt64`; `Color.red` the constant in parentheses, `( Color$red )` (an expression only: a bare name could be read as
+  a binder in `let`, a parameter list or a fuel def's arm); a constructor arm `| .c =>` the literal arm `| i =>`, the arm of the
   last constructor still missing `| _ =>`.  `DsSpec.ds` then turns the match into the `if μ == i` chain, rejects a
   match that is not closed (a missing constructor) and an arm after the closing one.
 * NOMINAL TYPING without a new `ParSpec` type: enum `k` is well typed iff the program still parses when `k` alone is
@@ -283,7 +284,7 @@ def go (vw : Option Nat) (dn : List (List UInt64)) :
     else match findEn ens a with
       | some (k, e) =>
         (match r with
-        | [52] :: c :: r' => if e.ctors.contains c then emit [ctorId e.name c] r' ens stk pend else none
+        | [52] :: c :: r' => if e.ctors.contains c then emit [[6], ctorId e.name c, [7]] r' ens stk pend else none
         | _ => emit [tyTok vw k] r ens stk pend)
       | none => emit [a] r ens stk pend
 
