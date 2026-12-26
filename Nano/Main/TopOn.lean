@@ -172,7 +172,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : Sem κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (hmem : max 16 (Msp p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status ≠ oomFlag ∧
+      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
@@ -193,9 +193,44 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
     obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I
       (fun Cj hc hg hw => hV c Cj hc hw (hB.trans hg)) sc hld y hSem hy (by omega) hS
-    exact ⟨s', r, pc, by rw [st]; exact ok_ne_oom y, rd, ol, fr, kp, cf⟩
+    exact ⟨s', r, pc, st, rd, ol, fr, kp, cf⟩
   · rw [hSem] at hS'; cases hS'
   · omega
+
+/-- the out-of-memory return when the work block holds fewer than `Msp` bytes (or fewer than 16) -/
+theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
+    {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x : List UInt8}
+    (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x)
+    (hld : T.loader s call (gen src) x) (hlt : call.workLength < max 16 (Msp p x)) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = oomFlag ∧
+      (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
+      (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  obtain ⟨c, ts, hB, hP, hts, hL, h⟩ := hG
+  obtain ⟨Ks, hO, hK2⟩ := hL
+  obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
+  have hBe : ∀ Cj : List CallProbe.J, Cj.length < 2 ^ 18 →
+      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map CallProbe.encG) 0 [] →
+      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I :=
+    fun Cj hc' hg hw => hV c Cj hc' hw (hB.trans hg)
+  rw [← hI] at sc hld
+  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
+  have r32 := L.ram.2
+  have wa := sc.workAligned
+  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 16
+  · exact host_tiny L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
+      (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld hsm
+  · have hl16 : 16 ≤ Msp p x := Msp_ge p _
+    have hxl := sc.inputSmall
+    obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
+      (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
+        have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
+            call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
+        have := lt_room shiftInv hP hts ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
+          (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold Msp at hlt; omega)
+        unfold RS at this; rw [e]; exact this)
+    exact ⟨s', r, pc, st.trans oomFlag_eq, rest⟩
 
 /-- **C is correct on any general target** (owner's `CompileCorrect`) -/
 theorem C_correct_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart) :
@@ -210,7 +245,8 @@ theorem C_correct_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG 
     obtain ⟨p, hG, hsp, hSem⟩ := src_facts (hE x hc.1).1 hc.2 computes argument
     have hmem : max 16 (Msp p (encodeInput argument)) ≤ call.workLength := by
       have := enough; simp only [memoryNeeded, peak, inUse, hsp] at this; simpa using this
-    exact run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits hmem
+    obtain ⟨s', r, pc, st, rest⟩ := run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits hmem
+    exact ⟨s', r, pc, by rw [st]; exact ok_ne_oom _, rest⟩
   · cases compiles
 
 /-- **C runs correctly on any general target, with any work block** (owner's `CompileRuns`) -/
@@ -229,44 +265,11 @@ theorem C_runs_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T g
     unfold OutOfMemory; rw [hMN]
     by_cases hlt : call.workLength < max 16 (Msp p (encodeInput argument))
     · -- below the bound: out of memory
-      obtain ⟨c, ts, hB, hP, hts, hL, h⟩ := hG
-      obtain ⟨Ks, hO, hK2⟩ := hL
-      obtain ⟨I, hI, hV⟩ := (hE x hc.1).2 (src_ast_len (hE x hc.1).1 hc.2)
-      have hBe : ∀ Cj : List CallProbe.J, Cj.length < 2 ^ 18 →
-          C.g41 c (serialize p) = C.g40 16777216 c (Cj.map CallProbe.encG) 0 [] →
-          (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I :=
-        fun Cj hc' hg hw => hV c Cj hc' hw (hB.trans hg)
-      have startsI := startsRight
-      have loadsI := loads
-      rw [← hI] at startsI loadsI
-      have c1 := (blocks_of L startsRight).workLo; have c2 := (blocks_of L startsRight).workHi
-      have r32 := L.ram.2
-      have wa := startsRight.workAligned
-      have fin : ∀ s', (T.M.observe s').register T.M.mapping.status = oomFlag →
-          (∀ a, Outside a (call.workAddress, call.workLength) →
-            (T.M.observe s').memory a = (T.M.observe startState).memory a) →
-          ((T.M.observe s').register T.M.mapping.status = oomFlag ↔ call.workLength < max 16 (Msp p (encodeInput argument))) ∧
-          (∀ a, Outside a (call.outputAddress, (encodeOutput (f argument)).length) →
-            Outside a (call.workAddress, call.workLength) →
-            (T.M.observe s').memory a = (T.M.observe startState).memory a) :=
-        fun s' hst hfr => ⟨⟨fun _ => hlt, fun _ => hst⟩, fun a _ hw => hfr a hw⟩
-      by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 16
-      · obtain ⟨s', r, pc, st, fr, kp, cf⟩ := host_tiny L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
-          (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe startsI loadsI hsm
-        exact ⟨s', r, pc, (fin s' st fr).2, (fin s' st fr).1, kp, cf⟩
-      · have hl16 : 16 ≤ Msp p (encodeInput argument) := Msp_ge p _
-        have hxl := startsRight.inputSmall
-        obtain ⟨s', r, pc, st, fr, kp, cf⟩ := host_room L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
-          (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe startsI loadsI (by omega) (fun Tb => by
-            have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
-                call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
-            have := lt_room shiftInv hP hts ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
-              (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold Msp at hlt; omega)
-            unfold RS at this; rw [e]; exact this)
-        exact ⟨s', r, pc, (fin s' st fr).2, (fin s' st fr).1, kp, cf⟩
+      obtain ⟨s', r, pc, st, -, fr, kp, cf⟩ := run_room L hE hwin hG hc.1 hc.2 startsRight loads hlt
+      exact ⟨s', r, pc, fun a _ hw => fr a hw, ⟨fun _ => hlt, fun _ => st⟩, kp, cf⟩
     · -- at or above the bound: the normal return
       obtain ⟨s', r, pc, st, -, -, fr, kp, cf⟩ := run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits (by omega)
-      exact ⟨s', r, pc, fr, ⟨fun h => absurd h st, fun h => absurd h hlt⟩, kp, cf⟩
+      exact ⟨s', r, pc, fr, ⟨fun h => absurd h (by rw [st]; exact ok_ne_oom _), fun h => absurd h hlt⟩, kp, cf⟩
   · cases compiles
 
 /-- **C is correct on any uniform target** (owner's `CompileCorrect`): `C_correct_g` through `toG` -/

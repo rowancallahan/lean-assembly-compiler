@@ -30,7 +30,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "Joint"
 srcDir = "."
-roots = ["Joint", "JointLean"]
+roots = ["Joint", "JointLean", "CleanStop"]
 
 # side corollaries (Main/Side/Corollaries): earlier forms of the joint theorem, kept for later use; no headline lib
 # imports them, and they are not a default target (`lake build Side`)

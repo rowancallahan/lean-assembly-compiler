@@ -122,12 +122,12 @@ the J runs (`SStarX`, EVS*/Cap*).
   (uniform layout, every pc an anchor), and its general laws.
 * `HostOn.lean:jOfG`, `rel_entry`, `fin_on`; `HostGen.lean:enter` — J's view of a start state (link layout = the
   image's), a `StartCorrect` state whose code is a valid image's bytes enters `Rel`, the return to the host.
-* `HostOk.lean:host_ok`, `HostOom.lean:host_room`, `host_tiny` — the three returns, for an image `I` valid for Gen's
+* `HostOk.lean:host_ok`, `HostOom.lean:host_stop`, `host_tiny` — the three returns, for an image `I` valid for Gen's
   `Cj`. The stub's `ld ra; ld s0` goes through `gsim` (anchors before and after only), so a target may fuse it.
 
 Design decisions:
 * One host lift, over `GTarget`. Rejected: keeping the `JTarget` lift beside it (two proofs of `host_ok` / `host_tiny`
-  / `host_room` and the top theorems to keep in step).
+  / `host_stop` and the top theorems to keep in step).
 * The image is fixed before the J program in `host_*` and `GenOKG` (`mC x ≠ [] ∧ (AST of x shorter than 2^31 →
   ∃ I, I.code = gen x ∧ ∀ Cj, … → T.valid Cj I)`; the AST bound is `src_ast_len`, a nano `gen` cannot test it):
   J's start view needs the image's link layout before `gen_mainN` yields `Cj`. Rejected: `∀ Cj, ∃ I`.
@@ -150,7 +150,7 @@ Design decisions:
 
 Assumes: `SafeX` J steps (ranges, work cells) from the run layer. Guarantees: `JTarget.Laws.step_ok` (from `steps`;
 one safe J step = a machine run keeping `Rel`), hence `GTarget.Laws.seg` for `T.toG`; `host_ok` / `host_tiny` /
-`host_room` for any `GTarget` with `Laws` and a valid image.
+`host_stop` for any `GTarget` with `Laws` and a valid image.
 
 Known limits: `enc : J → List (BitVec 32)` with `enc_len = blockLen` and `addr = base + 4·blockLen·pc` fix uniform
 32-bit-word blocks; `SafeX` carries RV immediate/jump ranges; `Laws.ram ≤ 2^32`. These limits are `JTarget`'s only: `GTarget`

@@ -1,0 +1,115 @@
+# CLEAN_STOP: what a stopped run does
+
+Branch `keep_round1_cleanstop`, from `keep_round1_ownerdecisions` @ 377f0f76. Lean 4.35.0-rc3.
+The headline `Joint.nano_theorem` says nothing about a run that hits the buffer capacity or lacks work memory. The
+theorems here do. The headline, `Spec/`, the compiler source and the generated files are unchanged.
+
+## 1. The theorems (Main/CleanStop.lean; per target in Main/JointClose{RV,DM,X86}.lean, suffix `_rv`, `_dm`, `_x86`)
+All are for a compiled source and a correctly started machine (`StartCorrect`; on ARM and x86 also `LoaderMaps`).
+
+| theorem | extra premise | conclusion |
+|---|---|---|
+| `nano_stop_capacity` | not `NoCap src input`; `memoryNeeded ≤ workLength` | `StopsWith` status -2 |
+| `nano_stop_memory` | `workLength < memoryNeeded` | `StopsWith` status -1 |
+| `nano_outcome` | `emitXs src = .ok o`, `PreludeOk` | status -1, or status -2, or main denotes some `out` of at most 2^21 bytes, and if `out` fits the output block the run ends with it (`EndsWith`) |
+| `nano_outcome_full` | the same, and `2^21 ≤ outputLength` | the run ends with the output main denotes, or `StopsWith` -2, or `StopsWith` -1 |
+
+- `StopsWith`: returns to the caller and halts; the status; output length register 0; **every byte outside the work block
+  unchanged**, so the output block is untouched; kept registers kept; machine configured. In the frame this is stronger
+  than the success case, which may change the output prefix.
+- `EndsWith`: what `Finishes` says, with the exact status: 0, or 1 when the output is empty. `Finishes` says only
+  "not -1", so from the headline alone a caller cannot tell success from -2.
+- The two stop theorems need neither `emitXs` nor the prelude fact: `compile` giving code is enough.
+- Too little memory gives -1 even when the capacity would also be hit.
+- `end_unique`: a run has one halted end, so the end a theorem gives is the one the caller sees.
+
+The definitions are in Nano/Main/CleanStop.lean, outside `Spec/`, as a **proposal for the owner**: the frozen
+`CompileCorrect` has the premise "the program computes an output", so it cannot carry the stop case.
+
+## 2. What was there and what was missing
+| piece | before | now |
+|---|---|---|
+| Generated code reaches the stop's stub, both stops (`Templates.gen_mainN`) | proved | used as is |
+| Stub returns, status -1 (`JT.host_room`, `JT.host_tiny`) | proved, without the output length | one lemma for both stops, `JT.host_stop`; output length 0 added |
+| Stub returns, status -2 | missing | `JT.host_stop` |
+| Compiler level | -1 only, and only if the source computes an output that fits (`CompileRuns`) | `NanoMain.C_outcome_g` (`CompileOutcome`), one proof for all targets |
+| Outputs have at most 2^21 bytes | missing | `NanoMain.out_le` |
+| Reader level | missing | section 1 |
+
+## 3. Real runs (Testing/programs/cleanstop/run_cleanstop.py, main_checks step `cleanstop`, about 20 s)
+RISC-V and ARM on qemu user mode, x86-64 native. Every byte around the call is compared, and the kept registers too.
+Same results on all three:
+
+| run | status | output length | changed outside the work block |
+|---|---|---|---|
+| buffer or output of exactly 2^21 | 0 | right | the output only |
+| one more | -2 | 0 | nothing |
+| work block one byte short, half, 15 bytes, 0 bytes | -1 | 0 | nothing |
+
+**No stop bug found.**
+
+## 4. Not covered
+1. An output longer than the output block: section 5.
+2. Runs that do not start correctly: input over 2^20 bytes, overlapping or unmapped blocks, blocks outside the RAM window,
+   a return address in mapped memory.
+3. Sources that `compile` rejects. For the `nano_outcome` theorems, also sources that `emitXs` rejects.
+4. At a stop, whether main denotes something in the model. The theorem says only that no output is reported.
+5. The work block after a stop: its content is not described.
+
+For `Nat`/`Int` (MUST_FIX_NAT_64BIT.md): if a failed range check makes `Sem` give `.error .cap` and jumps to the same stub,
+these theorems cover it as they stand; the new operation needs only its case in the node theorem (Nano/Run/CapNode.lean).
+
+## 5. Output block too small: writes past the end
+The code is never told the length of the output block. If the output is longer than the block, the code writes all of it,
+past the end, and reports status 0 with the full length. Measured: 1000 bytes into a 100-byte block overwrote the 900 bytes
+behind it, on RISC-V, ARM and x86-64. No theorem covers this case (all have the premise `out.length ≤ call.outputLength`).
+
+An output has at most 2^21 bytes (proved: `NanoMain.out_le`, stated in `nano_outcome`). So the caller's rule is:
+**give an output block of 2^21 bytes; then status 0 or 1 means the right answer, and -2 or -1 means no answer**
+(`nano_outcome_full`).
+
+**`Finishes` alone does not let a caller tell success from -2.** It says only that the status is not -1
+(`≠ oomFlag`, Nano/Expr/EntrySrc.lean, as `CompileCorrect` in Spec/Alloc.lean). A caller who reads only the headline
+cannot rule out status -2 on a successful run. The status 0 or 1 is proved in `EndsWith`.
+
+### Options (the owner decides; nothing is changed here)
+| | (a) 2^21 bytes in the calling contract | (b) pass the block length, stop when the output does not fit |
+|---|---|---|
+| What changes | every caller must give 2^21 bytes | small blocks become safe: a third stop, say status -3 |
+| `Spec/` | none if it stays a premise of `nano_outcome_full`. To make it part of a correct start: one field `2 ^ 21 ≤ call.outputLength` in `StartCorrect` (Spec/Top.lean), new hash in Spec/FROZEN.sha256 | a new input register in `RegisterMapping`, `riscvMapping`, `armMapping` (Spec/Machines.lean) and in the proposed `x86Mapping` (Testing/x86/Spec/X86/Kraken.lean); a field in `StartCorrect` (Spec/Top.lean); the new stop in Spec/Alloc.lean and Spec/Loader.lean if it is to be frozen |
+| Compiler | none | the start code and a new stub (Nano/Codegen/Gen.lean `stH`, `startW`); then regenerate B2, GA_arm, the certificates and all pinned hashes |
+| Proofs | almost none; whoever builds a `StartCorrect` proves one more fact (Nano/Tests/AuditWitness.lean, Testing/x86/X86K/M1*) | StartCode, StartRun, StartSafe, StartAllS, GenMain, `HostGen`, `HostOk`, `HostOom`, TopOn, CleanStop, and the register facts of each target. The simulation of the program body stays |
+| Test code | none (list below) | every shim and runner passes the length |
+| Run cost | 2 MiB of address space per call | a few instructions per call |
+| Size (a guess, not measured) | S | M to L; the self-host regeneration and its certificates are the larger part |
+
+Recommendation: (a) now, as a premise, which is already proved. (b) only if callers with small blocks are wanted.
+If (b) is chosen, do it together with the next change that regenerates the compiler anyway.
+
+### Callers in this repository
+| caller | output block |
+|---|---|
+| `run/shim/shim_rv.c`, `shim_arm.c`, `shim_min_rv.c`, `shim_min_arm.c` | 2^21 bytes, then an unmapped page |
+| `run/shim/shim_x86.c` | 15 MiB, then an unmapped page |
+| `run/nanorun.c`, `Testing/bench/nano-compile/nanorun_prof.c` | 2^21 bytes |
+| `Testing/asm-arm` (hand-written sort, not compiled by nano) | fixed address with free RAM behind it |
+| `selfrun.py` | **was too small**: the size its caller gave (cap_regress.py 512 KB, fixpoint.sh about twice the code). Fixed: at least 2^21 |
+| `rvtrace.py` | **was too small**: 1 MiB (an overrun raised an error). Fixed: 2^21 |
+| `cg_test.py`, `v2b_test.py` | **too small on purpose, not changed**: exactly the expected output, then guard bytes that are checked. 2 MiB for each of the many cases would not fit the test image |
+| `Testing/nano/driver.c`, `nano_test.py` | **too small, not changed**: 8 bytes. They run the first compiler (one 64-bit result), whose sources are no longer in the tree |
+| `cleanstop/stop_host.c` | a parameter: 4 MiB by default, 100 bytes for the example above |
+
+## 6. Check results (2026-12-26, commit f014ec2 code)
+
+`main_checks.sh` with `ROOT=1 X86=1 ARM=1 ARM_JOBS=2`, on 4 cores and 15 GB. The run was cut by a 2 h limit on the
+machine during `root`, so the remaining steps were run afterwards, in the same work folder, from a copy of the script
+with the finished steps left out.
+
+- PASS: `generated`, `spec`, `joint`, `leanchecker`, `nocap`, `bridge`, `close_e2e`, `prelude`, `arm`, `x86`, `rv`,
+  `selfhost`, `fuzz_lean`, `fuzz_qemu`, `fuzz_j`, `mathlib`, `cleanstop`, `leanc`.
+- `joint` and the start of `leanchecker` ran just before f014ec2 was committed; that commit changed only this note, `selfrun.py`
+  and `rvtrace.py`. `generated` and `spec` were run again after it.
+- `prelude_reexport`: PASS when `check_prelude.sh` is run directly with `REEXPORT=1` and the toolchain's own `bin` first on
+  PATH. Inside `main_checks.sh` it was a SKIP (no `leanexport` on PATH), then a FAIL (elan has no default toolchain here).
+- `root`: PASS (full root build, 746 jobs; the self-host test modules; `review_axioms.sh`: 8 theorems, axioms as pinned).
+- Not run: `kernels`, `probes` (opt-in), `nk_lean` (not in this tree).
