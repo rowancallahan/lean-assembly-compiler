@@ -1,0 +1,75 @@
+  let v : UInt64 := a + b;
+  v * c
+====
+  let v : UInt64 := 5;
+  v + a
+====
+  let v : UInt64 := 5 - 6;
+  v + a
+====
+  let v : UInt64 := 1 <<< 3;
+  v + a
+====
+  let v : UInt64 := 18446744073709551615 + 1;
+  v + a
+====
+  let v : UInt64 := 3;
+  let u := v - 4;
+  if u < a then 1 else 2
+====
+  let v : UInt64 := 3;
+  match v with
+  | 3 => a
+  | p => p
+====
+  let v : UInt64 := 0; a >>> 8 + v
+====
+  let v : UInt64 := 64;
+  let u := b >>> 9;
+  v + u
+====
+  let v : Nat := 5;
+  a
+====
+  let v : UInt8 := 5;
+  a
+====
+  let v : UInt64 := a
+  v
+====
+  let v:UInt64:=a;
+  v
+====
+  let v : UInt64 = a;
+  v
+====
+  let v : (UInt64) := a;
+  v
+====
+  let v : UInt64 := if a < b then 1 else 2;
+  v + 1
+====
+  let v : UInt64 := match a with
+    | 0 => 1
+    | _ => 2;
+  v + 1
+====
+  let v : UInt64 := (let u : UInt64 := 7; u);
+  v + a
+====
+  let v : UInt64 :=
+    let u : UInt64 := 7;
+    u - 8;
+  v + a
+====
+  let v : UInt64 := 255;
+  let u : UInt64 := v + 1;
+  u * u * u * u * u * u * u * u + a
+====
+  (a : UInt64) + b
+====
+  (5 : UInt64) + b
+====
+  let v : UInt64 := 7; if v - 8 < 1 then a else b
+====
+  let v : UInt64 := 7; let u := 9; if v - u < 1 then a else b

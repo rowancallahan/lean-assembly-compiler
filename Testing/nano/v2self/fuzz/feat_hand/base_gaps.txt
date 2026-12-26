@@ -1,0 +1,26 @@
+  match 31 with
+  | 5 => a
+  | p => p
+====
+  let v := 3; match v with
+  | 2 => a
+  | _ => v
+====
+  let v := 0; a >>> 8 + v
+====
+  let v := 0; (a >>> 8) + v
+====
+  let v1 := 64;
+  let v2 := b >>> 9;
+  v1
+====
+  let v1 := 64;
+  let v2 := (if b < a then b >>> 1 else a);
+  b + v1
+====
+  have v := 3;
+  match v with
+  | 3 => a
+  | p => p
+====
+  have v := 0; a >>> 8 + v
