@@ -39,7 +39,7 @@ def gen_expr(r, depth, avail):
         return ('if', cmp, gen_expr(r, depth - 1, avail), gen_expr(r, depth - 1, avail),
                 gen_expr(r, depth - 1, avail), gen_expr(r, depth - 1, avail))
     op = r.choice(BIN)
-    if op in ('<<<', '>>>'):               # the compiler accepts only literal shift amounts
+    if op in ('<<<', '>>>'):               # literal amounts here (variable amounts: Testing/nano/varshift, fuzz/*.py)
         return ('bin', op, gen_expr(r, depth - 1, avail), ('const', r.choice(SHIFT_AMTS)))
     return ('bin', op, gen_expr(r, depth - 1, avail), gen_expr(r, depth - 1, avail))
 

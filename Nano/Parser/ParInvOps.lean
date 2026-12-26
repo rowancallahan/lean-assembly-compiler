@@ -24,7 +24,7 @@ theorem recK (u k : UInt64) (hu : u.toNat < 16384) (hk : k.toNat < 8) : (d5 + 8 
   rw [U64.toNat_add _ _ (by rw [U64.toNat_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega)]; rw [tn_mul8 _ (by omega)]; simp [d5v]; omega),
     U64.toNat_add _ _ (by rw [tn_mul8 _ (by omega)]; simp [d5v]; omega), tn_mul8 _ (by omega)]; simp [d5v]
 
-theorem drop_bset0 (h : Buf) (i v : UInt64) (hi : i.toNat < 184384) : (bset h i v).drop 184384 = h.drop 184384 := by
+theorem drop_bset0 (h : Buf) (i v : UInt64) (hi : i.toNat < ly%hsh) : (bset h i v).drop ly%hsh = h.drop ly%hsh := by
   simp only [bset]; exact List.drop_set_of_lt hi
 
 /-! ## v2: sibling linking -/
@@ -35,7 +35,7 @@ theorem v2_eff : ∀ (N : Nat) (h : Buf) (j : Nat) (z c : UInt64), c.toNat < N �
     (v2 N h j.toUInt64 z c).length = h.length ∧
     (∀ i : UInt64, (∀ k, k < c.toNat → i.toNat ≠ 16448 + 8 * (opAt h (j + k)).toNat + 7) → bget (v2 N h j.toUInt64 z c) i = bget h i) ∧
     (∀ k, k < c.toNat → bget (v2 N h j.toUInt64 z c) (d5 + 8 * opAt h (j + k) + 7) = opAt h (j + k + 1)) ∧
-    (v2 N h j.toUInt64 z c).drop 184384 = h.drop 184384
+    (v2 N h j.toUInt64 z c).drop ly%hsh = h.drop ly%hsh
   | 0, h, j, z, c, hc, hj, hl, ho, hd => absurd hc (by omega)
   | N + 1, h, j, z, c, hc, hj, hl, ho, hd => by
     by_cases c0 : c = 0
@@ -112,7 +112,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
     (∀ i : UInt64, i.toNat ≠ 8 → i.toNat ≠ 9 → i.toNat ≠ 12352 + J →
       (i.toNat < 16448 + 8 * z.toNat ∨ 16448 + 8 * z.toNat + 7 ≤ i.toNat) →
       (∀ k, k + 1 < n.toNat → i.toNat ≠ 16448 + 8 * (opAt h (J + k)).toNat + 7) → bget h' i = bget h i) ∧
-    h'.drop 184384 = h.drop 184384 := by
+    h'.drop ly%hsh = h.drop ly%hsh := by
   intro J z h'
   have hz' : z.toNat < 16384 := hz
   have hb' : ∀ i, i < n.toNat → (opAt h (J + i)).toNat < z.toNat := hb
@@ -149,7 +149,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
   have P2 : H2.length = h.length ∧
       (∀ i : UInt64, (∀ k, k + 1 < n.toNat → i.toNat ≠ 16448 + 8 * (opAt h (J + k)).toNat + 7) → bget H2 i = bget H1 i) ∧
       (∀ k, k + 1 < n.toNat → bget H2 (d5 + 8 * opAt h (J + k) + 7) = opAt h (J + k + 1)) ∧
-      H2.drop 184384 = H1.drop 184384 := by
+      H2.drop ly%hsh = H1.drop ly%hsh := by
     by_cases n0 : n = 0
     · subst n0; simp [e2, L1]
     · have n1 : 1 ≤ n.toNat := by
@@ -174,7 +174,7 @@ theorem v5_eff (h : Buf) (c a b w t n : UInt64) (hl : 147520 ≤ h.length) (hz :
       have := W k (by rw [en]; omega)
       rw [O1 _ (by omega), O1 _ (by omega)] at this; exact this
   obtain ⟨L2, U2, W2, D2⟩ := P2
-  have D1 : H1.drop 184384 = h.drop 184384 := by
+  have D1 : H1.drop ly%hsh = h.drop ly%hsh := by
     rw [e1]
     repeat rw [drop_bset0 _ _ _ (by first | rw [q0]; omega | rw [eq _ (by decide)]; simp; omega)]
   have hv : h' = bset (bset (bset H2 (d3 + J.toUInt64) z) 8 (J.toUInt64 + 1)) 9 (z + 1) := by
@@ -262,7 +262,7 @@ theorem arena_v5gI (h : Buf) (arena vals : List RN) (I : Nat → List UInt64) (n
     (∃ I', ArenaRepI h' (arena ++ [nd]) (nd :: vals.drop n) I' ∧ (∀ u, u < arena.length → I' u = I u) ∧
       I' arena.length = bget h 9 :: ((List.range n).map fun i => I (opAt h (vals.length - n + i)).toNat).flatten) ∧
     (∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget h' i = bget h i) ∧
-    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop 184384 = h.drop 184384 ∧
+    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop ly%hsh = h.drop ly%hsh ∧
     fld h' (bget h 9) 5 = opAt h (vals.length - n) ∧
     (∀ i, i + 1 < n → fld h' (opAt h (vals.length - n + i)) 7 = opAt h (vals.length - n + i + 1)) ∧
     opAt h' (vals.length - n) = bget h 9 ∧ (∀ q, q < vals.length - n → opAt h' q = opAt h q) := by
@@ -463,7 +463,7 @@ theorem arena_v5g (h : Buf) (arena vals : List RN) (n : Nat) (t A B : Nat) (sh :
     let h' := v5 h t.toUInt64 A.toUInt64 B.toUInt64 w (if p then 1 else 0) n.toUInt64
     h'.length = h.length ∧ ShTabAgree h h' ∧ ArenaRep h' (arena ++ [nd]) (nd :: vals.drop n) ∧
     (∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget h' i = bget h i) ∧
-    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop 184384 = h.drop 184384 := by
+    (∀ i : UInt64, 147520 ≤ i.toNat → bget h' i = bget h i) ∧ h'.drop ly%hsh = h.drop ly%hsh := by
   obtain ⟨I, hI⟩ := hA.exI
   obtain ⟨L, S, ⟨I', hI', _, _⟩, c1, c2, d, _⟩ := arena_v5gI h arena vals I n t A B sh p w hI hn hl hz hJ hw ht hab
   exact ⟨L, S, hI'.rep, c1, c2, d⟩

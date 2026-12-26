@@ -1,6 +1,7 @@
 /- Machine bridge (Opus box E): no instruction of the whole program writes a2 / a3 (x12 / x13), so the start
 code's a2 / a3 survive the call to main.  `ok i` = the destination register of `i` is not 12 or 13. -/
 import Nano.Run.StartCode
+import Nano.Run.NdProgW
 namespace Templates
 open CallProbe ParSpec
 

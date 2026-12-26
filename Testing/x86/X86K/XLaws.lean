@@ -1,5 +1,5 @@
-/- The x86-64 target's laws (`GTarget.Laws`) from the abstract block facts: one J step is a machine run (`stepX`, the
-dispatch over the J kinds of X86K/XStep.lean), the segment law (every J pc is an anchor: a segment is one step), the
+/- The x86-64 target's laws (`GTarget.Laws`) from the abstract block facts: one J step is a machine run (`xSteps`: one field per
+J kind, from X86K/XStep.lean; `stepX` is the generic dispatch `StepLawsR.step_ok` of Nano/Run/Target.lean), the segment law (every J pc is an anchor: a segment is one step), the
 image facts (every pc an anchor, nothing dead), the error-status `addi`, the return to the host. -/
 import X86K.XStep
 set_option autoImplicit false
@@ -11,80 +11,87 @@ variable {M : Machine} {X W : M.State → Nat → Prop}
 theorem ite_dec {α : Type} (P : Prop) [Decidable P] (a b : α) : (if P then a else b) = if decide P = true then a else b := by
   simp
 
+/-- the frame of the block proofs (`at_of`) gives the generic obligation for `j` -/
+theorem x_at (S : X86Sem M X W) {j : J}
+    (h : ∀ {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {b : Nat × CallProbe.St} (st : CallProbe.St),
+      At S K C I s0 s pc st j → C[pc]? = some j → SafeX K C (pc, st) → CallProbe.step C (pc, st) = some b →
+      ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 b s') :
+    (x86Target M X W).StepAt j := by
+  intro K C i pc st s b hl hR hc hS hs
+  exact h st (at_of S hl hR hc) hc hS hs
+
+/-- **x86-64, one J instruction kind at a time** (from `X86Sem`): each field is that kind's block run (X86K/XStep.lean) -/
+theorem xSteps (S : X86Sem M X W) : (x86Target M X W).StepLaws where
+  addi rd rs imm := x_at S fun _ A hc hS hs => by jcase; exact step_addi S A hS
+  ld rd rs off := x_at S fun _ A hc hS hs => by jcase; exact step_ld S A hS
+  sd r2 r1 off := x_at S fun _ A hc hS hs => by jcase; exact step_sd S A hS
+  lbu rd rs off := x_at S fun _ A hc hS hs => by jcase; exact step_lbu S A hS
+  sb r2 r1 off := x_at S fun _ A hc hS hs => by jcase; exact step_sb S A hS
+  jal rd off := x_at S fun _ A hc hS hs => by jcase; exact step_jal S A hS
+  jalr rd rs := x_at S fun _ A hc hS hs => by jcase; exact step_jalr S A hS
+  slli rd rs sh := x_at S fun _ A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    obtain ⟨e1, e2⟩ := xok_slli A.ok
+    have := step_sh S A (x := 4) (Or.inl rfl) (xb_slli _ _ _ _ _) e1 e2 h1 h2 h3
+    simpa using this
+  srli rd rs sh := x_at S fun _ A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    obtain ⟨e1, e2⟩ := xok_srli A.ok
+    have := step_sh S A (x := 5) (Or.inr rfl) (xb_srli _ _ _ _ _) e1 e2 h1 h2 h3
+    simpa using this
+  beq a b o := x_at S fun st A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    rw [ite_dec]
+    exact step_br S A (k := 9) rfl (Or.inl rfl) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
+  bne a b o := x_at S fun st A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    rw [ite_dec]
+    exact step_br S A (k := 10) rfl (Or.inr (Or.inl rfl)) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
+  bltu a b o := x_at S fun st A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    rw [ite_dec]
+    exact step_br S A (k := 11) rfl (Or.inr (Or.inr (Or.inl rfl))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
+  bgeu a b o := x_at S fun st A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    rw [ite_dec]
+    exact step_br S A (k := 12) rfl (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
+  blt a b o := x_at S fun _ A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3⟩ := hS
+    rw [ite_dec]
+    exact step_br S A (k := 15) rfl (Or.inr (Or.inr (Or.inr (Or.inr rfl)))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128])
+  alu op rd a b := x_at S fun _ A hc hS hs => by
+    jcase
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hS
+    rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10)
+      with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact step_aluG S A h1 h2 h3 (p := 1) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
+        (fun _ u w => by simp [opX, aluf, UInt64.add_comm]) (by decide)
+    · exact step_aluG S A h1 h2 h3 (p := 41) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
+        (fun h => absurd rfl h) (by decide)
+    · exact step_mul S A h1 h2 h3
+    · exact step_aluG S A h1 h2 h3 (p := 33) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
+        (fun _ u w => by simp [opX, aluf, UInt64.and_comm]) (by decide)
+    · exact step_aluG S A h1 h2 h3 (p := 9) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
+        (fun _ u w => by simp [opX, aluf, UInt64.or_comm]) (by decide)
+    · exact step_shift S A (Or.inl rfl) h1 h2 h3
+    · exact step_shift S A (Or.inr rfl) h1 h2 h3
+    · exact step_aluG S A h1 h2 h3 (p := 49) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
+        (fun _ u w => by simp [opX, aluf, UInt64.xor_comm]) (by decide)
+    · exact step_div S A (Or.inl rfl) h1 h2 h3
+    · exact step_div S A (Or.inr rfl) h1 h2 h3
+
 /-- **one safe J step is a machine run** -/
 theorem stepX (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {a b : Nat × CallProbe.St}
     (hl : (x86Target M X W).lay K C I) (hR : (x86Target M X W).Rel K C I s0 a s) (hS : SafeX K C a)
-    (hs : CallProbe.step C a = some b) : ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 b s' := by
-  obtain ⟨pc, st⟩ := a
-  cases hc : C[pc]? with
-  | none => simp [SafeX, hc] at hS
-  | some j =>
-    have A := at_of S hl hR hc
-    cases j with
-    | addi rd rs imm => jcase; exact step_addi S A hS
-    | ld rd rs off => jcase; exact step_ld S A hS
-    | sd r2 r1 off => jcase; exact step_sd S A hS
-    | lbu rd rs off => jcase; exact step_lbu S A hS
-    | sb r2 r1 off => jcase; exact step_sb S A hS
-    | jal rd off => jcase; exact step_jal S A hS
-    | jalr rd rs => jcase; exact step_jalr S A hS
-    | slli rd rs sh =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      obtain ⟨e1, e2⟩ := xok_slli A.ok
-      have := step_sh S A (x := 4) (Or.inl rfl) (xb_slli _ _ _ _ _) e1 e2 h1 h2 h3
-      simpa using this
-    | srli rd rs sh =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      obtain ⟨e1, e2⟩ := xok_srli A.ok
-      have := step_sh S A (x := 5) (Or.inr rfl) (xb_srli _ _ _ _ _) e1 e2 h1 h2 h3
-      simpa using this
-    | beq a b o =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      rw [ite_dec]
-      exact step_br S A (k := 9) rfl (Or.inl rfl) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
-    | bne a b o =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      rw [ite_dec]
-      exact step_br S A (k := 10) rfl (Or.inr (Or.inl rfl)) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
-    | bltu a b o =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      rw [ite_dec]
-      exact step_br S A (k := 11) rfl (Or.inr (Or.inr (Or.inl rfl))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
-    | bgeu a b o =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      rw [ite_dec]
-      exact step_br S A (k := 12) rfl (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128]; try (by_cases e : st.x a = st.x b <;> simp [e]))
-    | blt a b o =>
-      jcase
-      obtain ⟨h1, h2, h3⟩ := hS
-      rw [ite_dec]
-      exact step_br S A (k := 15) rfl (Or.inr (Or.inr (Or.inr (Or.inr rfl)))) rfl rfl rfl h1 h2 (by omega) (by simp [condX, _root_.C.e128])
-    | alu op rd a b =>
-      jcase
-      obtain ⟨h1, h2, h3, h4, h5⟩ := hS
-      rcases (by omega : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10)
-        with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact step_aluG S A h1 h2 h3 (p := 1) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
-          (fun _ u w => by simp [opX, aluf, UInt64.add_comm]) (by decide)
-      · exact step_aluG S A h1 h2 h3 (p := 41) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
-          (fun h => absurd rfl h) (by decide)
-      · exact step_mul S A h1 h2 h3
-      · exact step_aluG S A h1 h2 h3 (p := 33) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
-          (fun _ u w => by simp [opX, aluf, UInt64.and_comm]) (by decide)
-      · exact step_aluG S A h1 h2 h3 (p := 9) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
-          (fun _ u w => by simp [opX, aluf, UInt64.or_comm]) (by decide)
-      · exact step_shift S A (Or.inl rfl) h1 h2 h3
-      · exact step_shift S A (Or.inr rfl) h1 h2 h3
-      · exact step_aluG S A h1 h2 h3 (p := 49) (by decide) (by decide) (by decide) (fun u w => by simp [opX, aluf])
-          (fun _ u w => by simp [opX, aluf, UInt64.xor_comm]) (by decide)
-      · exact step_div S A (Or.inl rfl) h1 h2 h3
-      · exact step_div S A (Or.inr rfl) h1 h2 h3
+    (hs : CallProbe.step C a = some b) : ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 b s' :=
+  (xSteps S).step_ok hl hR hS hs
 
 /-- the error-status `addi rd, x0, imm` (any `imm` in range, the machine's wrapping value) -/
 theorem addiX (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.State} {pc : Nat} {st : CallProbe.St}

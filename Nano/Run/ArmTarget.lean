@@ -84,8 +84,14 @@ theorem mid_of_rel {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProb
 
 theorem rel_of_mid {K : LayW} {C : List J} {s0 s : M.State} {p : Nat × CallProbe.St}
     (h : Mid X W K C s0 p 0 s) : (armTarget M X W).Rel K C s0 p s :=
-  ⟨h.cfg, by show (M.observe s).programCounter = _; rw [h.pc]; simp only [JTarget.addr, armTarget]; congr 1, h.code, h.x0, h.bb, h.ww, h.x, h.keep, h.w, h.bw, h.fr,
-    h.pm⟩
+  { h.toObsRel with
+    cfg := h.cfg
+    pc := (by show (M.observe s).programCounter = _; rw [h.pc]; simp only [JTarget.addr, armTarget]; congr 1)
+    code := h.code
+    bb := h.bb
+    ww := h.ww
+    x := h.x
+    inv := h.pm }
 
 /-- an instruction that keeps memory and writes only the registers of the J registers it changes (and scratch) -/
 theorem mid_regs {K : LayW} {C : List J} {s0 s s' : M.State} {p : Nat × CallProbe.St} {k : Nat}
@@ -705,13 +711,13 @@ theorem ObsMem.store1 {K : LayW} {n : Nat} {o : MachineState} {st : CallProbe.St
 theorem ObsRel.store8 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o : MachineState} {st : CallProbe.St}
     (hM : ObsRel reg sc K o0 o st) (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat} (ha : wok K a)
     (v : UInt64) : ObsRel reg sc K o0 (store8 o a v) { st with m := CallProbe.upd st.m a v } :=
-  { hM.toObsMem.store8 hL hR ha v with x0 := hM.x0, keep := hM.keep }
+  hM.store8_mem hL hR ha v (fun _ => rfl) rfl
 
 /-- `ObsMem.store1` with the registers (a store writes none) -/
 theorem ObsRel.store1 {reg : Nat → Nat} {sc : List Nat} {K : LayW} {n : Nat} {o0 o : MachineState} {st : CallProbe.St}
     (hM : ObsRel reg sc K o0 o st) (hL : JTarget.LayOK M n K) (hR : M.ramEnd ≤ 2 ^ 32) {a : Nat} (ha : sok K a)
     (v : UInt64) : ObsRel reg sc K o0 (store1 o a v) { st with m := CallProbe.sbm st.m a v } :=
-  { hM.toObsMem.store1 hL hR ha v with x0 := hM.x0, keep := hM.keep }
+  hM.store1_mem hL hR ha v (fun _ => rfl) rfl
 
 /-- an 8-byte store to the work cell `a` with J's new value -/
 theorem mid_store8 {K : LayW} {C : List J} {s0 s : M.State} {pc k : Nat} {st : CallProbe.St}

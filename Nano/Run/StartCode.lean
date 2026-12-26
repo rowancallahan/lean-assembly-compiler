@@ -1,7 +1,8 @@
 /- Machine bridge (Opus box E): the code around the defs — the stubs (g34: word 0 = jump to the start code, the
 out-of-memory and capacity exits) and the start code (g35 / GenTop.startW: heap and stack set-up, the call of main,
 the copy of main's output buffer to a3, the exit registers) — as J templates, and the byte-store lemmas. -/
-import Nano.Run.NdTop2
+import Nano.Codegen.GenTop
+import Nano.Run.ExprBridge
 namespace CallProbe
 
 theorem byte_get (x : UInt64) (k : Nat) (hk : k < 8) (y : UInt64) :

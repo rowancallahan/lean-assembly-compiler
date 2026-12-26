@@ -3,6 +3,7 @@ Gen's words for the defs are the RISC-V encoder's words (`encG_encJX`).  Needs t
 and the BIN op range (Gen checks it in CG; here a hypothesis `OpV`). -/
 import Nano.Run.SimXB
 import Nano.Run.NoW
+import Nano.Run.NdWidth
 namespace Templates
 open CallProbe ParSpec
 

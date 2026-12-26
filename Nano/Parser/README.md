@@ -48,7 +48,7 @@ bounds / typing / operand-count facts about `p`.
 ## Files
 * `Par1.lean` — the parser `y16` (code, part of C's source). `NumC.lean` — the numeral typing stage `u10` (code).
 * `ParSpec.lean` — reference grammar `refParse`, `serialize`, resolved program `List DefA`.
-* `NumSpec.lean` — the numeral typing check `numOkP` (trusted). `NumSound.lean`, `NumP*.lean` — `u10` is sound for it. `NumPEv.lean`: the default-event conjunct (`evt`, code `u90`–`u92`).
+* `NumSpec.lean` — the numeral typing check `numOkP` (trusted). `NumSound.lean`, `NumP*.lean` — `u10` is sound for it. `NumPEv.lean`: the default-event conjunct (`evt`, code `u90`–`u94`).
 * `ParInduct.lean` — the induction principle over the grammar's 8 mutual functions (`p_induct`, `p_fuel`, `p_fuel_le`).
 * `ParSpecLen.lean`, `ParSpecTail.lean` — small spec-side facts (`len'` has type Nat; the tail flag only admits self-calls).
 * `ParSerLen.lean` — `ser_len`: serialization is linear in the tokens.
@@ -56,6 +56,8 @@ bounds / typing / operand-count facts about `p`.
 * `MainTyP.lean` — parsed programs are well-kinded, hence never `.stuck` (`parsed_not_stuck`).
 * `DBPar.lean` — parsed bodies have Gen's prim operand counts.
 * `SelfOKP.lean` — `refParse_selfOK`: every def the reference parser accepts satisfies `SelfOK` (calls go to earlier defs; self-calls only in a loop's step arm).
+* `ParLayout.lean` — names of Par1's memory layout for the proofs: `ly%cap`, `ly%tok`, … are read from Par1's layout block and
+  elaborate to numerals (raising the def cap: `Testing/notes/DEF_CAP.md`).
 * `ParRep.lean` — how Par1's tables represent ParSpec's context `Cx` (shape codes).
 * `ParRun.lean` — L2 machine: `Frame`, `St`, `stepF`/`stepS`, `findB`, `RN` (arena nodes).
 * `ParRunStar.lean` — generic run facts (`Star`, determinism, frame discipline `Star.append`).

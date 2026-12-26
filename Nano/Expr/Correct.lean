@@ -2,7 +2,7 @@
 constants' Lean meaning); the theorem: for a program whose Exprs `emitAll` produces, every result `Sem` computes is
 the meaning of the emitted Expr of `m` applied to the input. -/
 import Nano.Expr.Eval
-import Nano.Main.Sem
+import Nano.Main.SemCore
 namespace ExprSpec
 open NanoMain ParSpec
 

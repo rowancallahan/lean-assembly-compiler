@@ -26,7 +26,7 @@ trivia (doc comments with Lean's whitespace skip after the opener, as `LexSpec.d
 | Nano/Lexer/LaySpec.lean | the spec `layOk` (a byte scanner over `St`: column, line start, previous-token kind, saved positions) |
 | Nano/Lexer/Lay.lean | C's check `l10` (nano subset; state Buf: scalars at 0-8, positions from 9, 4 words each with the depth's running `lim`) |
 | Nano/Lexer/LaySound1-3.lean, LaySound.lean | `l10_eq : C.l10 x = bv (LaySpec.layOk x)` (texts < 2^32 - 8 bytes), `l10_sound`; standard axioms |
-| Nano/Main/Sem.lean | `mC x = if C.l10 x == 1 then C.g41 x (…) else []`, `mC_ne` |
+| Nano/Main/SemDefs.lean | `mC x = if C.l10 x == 1 then C.g41 x (…) else []`, `mC_ne` |
 | Nano/Main/NativeNano.lean | `genNano` gated the same way |
 | Nano/Expr/ExprSpec.lean, ChkEmit.lean | `emitXs` ends with `unless LaySpec.layOk src do throw "layout"`; `emitXs_lay` |
 | build_self_S.py, native_arm/build_self_A.py, expr/build_E.py | the drivers gate on `l10` (C, GA_arm, E) |

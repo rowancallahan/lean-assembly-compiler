@@ -12,7 +12,7 @@ theorem slotAddr_eq {p nl S0 k : Nat} (h : 8 * (nl - p) ≤ S0) :
 
 /-- LOCAL of width 1: `ld t0, off(s0)`, then the checked push -/
 theorem local1_run {C : List J} {pc tgt p k : Nat} (s : St) (hC : At C pc (localT tgt p k pc 1)) (hs0 : (s.x 8).toNat < 2 ^ 62)
-    (hp : p < 2 ^ 20) (hk : k < p ∨ 8 * (k - p + 1) ≤ (s.x 8).toNat) (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) :
+    (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) :
     ∃ s', run C 4 (pc, s) = some (pc + 5, s') ∧
       s'.x = upd (upd s.x 5 (s.m (CallProbe.slotAddr p k (s.x 8).toNat))) 31 (UInt64.ofNat ((s.x 31).toNat - 8)) ∧
       s'.m = upd s.m ((s.x 31).toNat - 8) (s.m (CallProbe.slotAddr p k (s.x 8).toNat)) := by

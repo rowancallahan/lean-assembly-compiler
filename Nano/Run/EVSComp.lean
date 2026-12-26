@@ -282,7 +282,7 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
         simp only [env2, setW, e, ite_false]; rw [← e81]; exact F1 k hk
     have slot_hi : ∀ j, j < w → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (k0 + j) ∧
         slotAddr p (s.x 8).toNat (k0 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
-      ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega) (by omega)⟩
+      ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega)⟩
     have I2 : Inv s2 := by
       apply hI s1 s2 I1 (by rw [e82]) (ex2 28 (by decide) (by decide)) (ex2 29 (by decide) (by decide)) eb2 (run_star r2).w
       intro a ha

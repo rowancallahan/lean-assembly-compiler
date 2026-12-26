@@ -16,14 +16,14 @@ private theorem bIuInj {z : Int} {k : Nat} (h1 : -2 ^ 63 ≤ z) (h2 : z < 2 ^ 63
 /-- `g - (h + 1)` as the two's complement of the integer difference -/
 private theorem bSub1 (g : UInt64) (n : Nat) :
     g - (n.toUInt64 + 1) = iu ((g.toNat : Int) - ((n : Int) + 1)) := by
-  apply ArmRA.u64
+  apply JBits.u64
   unfold iu
   rw [UInt64.toNat_sub, UInt64.toNat_add]
   simp
   omega
 
 private theorem bSub0 (g : UInt64) (n : Nat) : g - n.toUInt64 = iu ((g.toNat : Int) - (n : Int)) := by
-  apply ArmRA.u64
+  apply JBits.u64
   unfold iu
   rw [UInt64.toNat_sub]
   simp
@@ -52,7 +52,7 @@ private theorem bE66 (n : Nat) (off : Int) (hn : n < 2 ^ 61) (h1 : -2 ^ 61 ≤ o
       show ¬ 9223372036854775807 < _
       omega
     rw [ite_eq_right hlt]
-    apply ArmRA.u64
+    apply JBits.u64
     show (n.toUInt64 + iu off).toNat = _
     rw [key, U64.toU_toNat _ (by omega)]
     omega
@@ -63,7 +63,7 @@ private theorem bJtS (q : Nat) (off : Int) : NTm.jt q (1 + off) = NTm.jt (q + 1)
   omega
 
 private theorem bE39 (r : Nat) (hr : r < 32) : e39 r.toUInt64 = if NTm.mr r = true then 1 else 0 := by
-  have hb : (r.toUInt64 == 0) = decide (r = 0) := ArmRA.beq_u 0 (by omega) (by omega)
+  have hb : (r.toUInt64 == 0) = decide (r = 0) := JBits.beq_u 0 (by omega) (by omega)
   unfold e39 NTm.mr
   rw [hb, jArmBits.l4_mapped r hr]
   by_cases h0 : r = 0 <;> cases hm : mapped r <;> simp [h0]

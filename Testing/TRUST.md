@@ -100,7 +100,8 @@ the A6 regeneration and the selfhost/fuzz gates).
 Both only REJECT more; an accepted program keeps its meaning.
 1. `NumSpec.numOkP`: (a) `reach` also holds for a let (a desugared `match`, a tuple let); (b) new conjunct of `numOkD`:
    a def with a let-bound numeral (a group with a slot) has no default event (`evt`: no shift, no let off the tail
-   walk); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
+   walk, no let on it whose body starts `if slot == literal`, a desugared literal `match`, unless the let's value is
+   typed at once, `mLike` / `typedV`); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
 2. `DsSpec.ds` ends with `NameSpec.keep`: no def is named like a root name of Lean's initial environment
    (`NameSpec.rootNames`, Nano/Lexer/NameData.lean: 2001 names, generated from Lean 4.35.0-rc3 by
    Testing/nano/v2self/names/gen_names.sh; `gen_names.sh check` re-derives them). New trusted data: NameData.lean.
@@ -123,7 +124,7 @@ inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a 
 **LAYOUT (Testing/notes/LAYOUT.md).** What is in the headline closure: `emitXs` itself runs the SPEC check
 `LaySpec.layOk` (Nano/Expr/ExprSpec.lean:424; `emitXs src = .ok o` implies `layOk src`, Nano/Expr/ChkEmit.lean:66), so
 `layOk` (Nano/Lexer/LaySpec.lean) is a trusted definition of the statement. C's driver gates on its own check
-`C.l10 x == 1` (Nano/Main/Sem.lean:23-24); the back-end proofs only use that `l10` returned 1 (`mC_ne`). What is NOT in
+`C.l10 x == 1` (Nano/Main/SemDefs.lean:21-22); the back-end proofs only use that `l10` returned 1 (`mC_ne`). What is NOT in
 the closure: `LaySpec.l10_eq : C.l10 x = bv (layOk x)` and `l10_sound` (Nano/Lexer/LaySound.lean, for texts with
 `x.length + 8 < 2^32`) are proved, but no theorem outside Nano/Lexer uses them; they are a stand-alone agreement
 result between C's check and the spec, not a link of the headline chain (nothing is lost: C only rejects more, and
@@ -136,6 +137,14 @@ value `numV`; the same number token
 as the plain decimal; keep_round1_lexsmall; the same branch makes `step` reject a second `reducible` in an attribute
 list, `attrOnce`, as Lean does) and CR LF line ends (CR is whitespace only before LF, as in
 Lean); `widen_probe.py` (main_checks) checks them against Lean.
+**`let` without `;` (keep_round1_feletnl, Testing/notes/FE_LETNL.md):** the lexer's specification is now
+`LexSpec.LexesN` (Nano/Lexer/NlSpec.lean, trusted, inside `pOf` and `emitXs`): `Lexes` when the token words have as many
+`;` as `let` tokens (`bal`); otherwise `LexesS`, which is `Lexes` with one `;` token before the token starting at each
+byte offset of `LaySpec.sites` (Nano/Lexer/LaySpec.lean, trusted: the layout scan's list of tokens that start the body
+of a `let` without `;`, Lean's `optSemicolon` = `checkLinebreakBefore`, rule NL). `layOk` also requires that a `;`
+closes a `let` of its depth (rule S). With this the scan's offsets ARE in the headline chain: `l28_eq` (C's scan
+returns exactly `sites x` and the verdict) is used by `s10_sound`. `letnl_probe.py` (main_checks) checks 46 accept and
+reject probes against Lean, among them C's own source with its 1232 line-ending `;` removed (same code).
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).
@@ -183,9 +192,19 @@ other numeric component occurs in the emitted names).
 > **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
 > (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
 >
+> **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
+>
 > **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; anything about the machine
-> when `out` does not fit the output block; runs that hit the capacity (`NoCap` fails) or lack work memory; a return
-> into mapped caller code (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+> when `out` does not fit the output block (the code is not told the block's length and writes past its end; an output
+> has at most 2^21 bytes, so a block of that size avoids the case); a return into mapped caller code
+> (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+>
+> **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
+> `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
+> (`NoCap` fails) returns with status -2, one that lacks work memory returns with status -1; both report output length 0,
+> change only the work block and keep the kept registers. With an output block of at least 2^21 bytes, every correctly
+> started run ends with the output main denotes and status 0 or 1, or stops in one of these two ways
+> (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >
 > The older form (hypotheses `chkD o` and `ProgCkN K kf o`, statement `joint_close`) is in
 > Main/Side/Corollaries/Joint.lean; it is not the headline.

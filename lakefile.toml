@@ -1,6 +1,9 @@
 name = "proven"
 defaultTargets = ["Spec", "NanoBase", "NanoSelf", "NanoLib"]  # everything live; Legacy is not built
 moreLeanArgs = ["--tstack=400000", "--threads=2"]
+# share con-leche's checkout and build with Main/ and bridge/ (same rev, same toolchain; as Main/lakefile.toml): the
+# root build (JointCloseRV) no longer builds a second copy of con-leche (Testing/notes/BUILD_SPEED.md)
+packagesDir = "bridge/.lake/packages"
 
 # Module names follow the folders; no lib root files (globs only).
 [[lean_lib]]
@@ -48,7 +51,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "JointRV"
 srcDir = "Main"
-roots = ["Joint", "JointCloseRV"]
+roots = ["Joint", "CleanStop", "JointCloseRV"]
 
 # all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
 [[lean_lib]]

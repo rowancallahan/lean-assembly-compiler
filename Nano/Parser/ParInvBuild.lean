@@ -38,7 +38,7 @@ theorem tasks_arena_ext {h : Buf} {arena arena' : List RN} {fs : List Frame} (r 
 theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' : List RN} (r : Rep h ts st fs)
 
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 8 → i.toNat ≠ 9 → (i.toNat < 64 ∨ 147520 ≤ i.toNat) → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' :=
   r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 8) ∧ (i.toNat ≠ 9) ∧ ((i.toNat < 64) ∨ (147520 ≤ i.toNat)))
     (fun i ⟨a, b, c, d⟩ => e i a b c d) ed (arena := .inr hA) (tasks := .inr hT)
@@ -259,20 +259,9 @@ theorem op_corr (t : UInt64) :
 theorem v101_eq (h : Buf) (a b : UInt64) : v101 h a b =
     (if y8 (bget h (d11 + bget h 3)) == 0 then h else if y10 (bget h (d11 + bget h 3)) < a then h else
       if bget h (d5 + 8 * bget h (d3 + bget h 8 - 1) + 4) == 0 then
-        (if y8 (bget h (d11 + bget h 3)) == 6 ∨ y8 (bget h (d11 + bget h 3)) == 7 then
-          v1 (v1 (bset h 3 (bget h 3 + 1)) 2 a 0) 49 (y8 (bget h (d11 + bget h 3))) 0
-        else v1 (v1 (v1 (bset h 3 (bget h 3 + 1)) 2 a 0) 5 (y8 (bget h (d11 + bget h 3))) 0) 1 (y10 (bget h (d11 + bget h 3)) + 1) 2)
+        v1 (v1 (v1 (bset h 3 (bget h 3 + 1)) 2 a 0) 5 (y8 (bget h (d11 + bget h 3))) 0) 1 (y10 (bget h (d11 + bget h 3)) + 1) 2
       else bset h 0 0) := by
   simp only [v101, UInt64.add_zero]
-  split <;> (try rfl)
-  split <;> (try rfl)
-  split <;> (try rfl)
-  rename_i h6
-  by_cases e6 : y8 (bget h (d11 + bget h 3)) = 6
-  · simp [e6]
-  · by_cases e7 : y8 (bget h (d11 + bget h 3)) = 7
-    · simp [e7]
-    · simp [e6, e7]
 
 /-- the remaining (unfold-free) part of binLoop: no operator / weaker operator ⇒ nothing happens -/
 theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h ts st (.binLoop m :: fs))
@@ -334,40 +323,17 @@ theorem h_binLoop {h ts : Buf} {st : St} {m : Nat} {fs : List Frame} (r : Rep h 
           have R2 := rep_set3 R1 tr
           have p0 : ¬ (pr < m) := nlt
           rw [yo] at hs ⊢
-          by_cases sh : op = 6 ∨ op = 7
-          · have c : (op.toUInt64 == 6 ∨ op.toUInt64 == 7) := by rcases sh with e | e <;> subst e <;> simp
-            simp only [c, ite_true] at hs ⊢
-            have tsh := osh.mp sh
-            have tsh' : t.toNat = 28 ∨ t.toNat = 29 := by rcases tsh with e | e <;> subst e <;> simp
-            have R3 : Rep (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) ts { st with toks := rest } (.binLoop m :: fs) :=
-              rep_push (.binLoop m) a 0 R2 (by simp [inDefF, Frame.isDefs]) ea (fun z => hs (v1_zero _ _ _ _ z))
-            have R4 : Rep (v1 (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) 49 op.toUInt64 0) ts { st with toks := rest }
-                (.shiftNum op :: .binLoop m :: fs) :=
-              rep_push (.shiftNum op) op.toUInt64 0 R3 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs]; omega) hs
-            refine ⟨[.shiftNum op, .binLoop m], _, ?_, R4⟩
-            simp [stepF, et, oi, p0, evs, hp, tsh']
-          · have c : ¬ (op.toUInt64 == 6 ∨ op.toUInt64 == 7) := by
-              intro e; apply sh
-              rcases e with e | e
-              · left; have := congrArg UInt64.toNat (eq_of_beq e); simp at this; omega
-              · right; have := congrArg UInt64.toNat (eq_of_beq e); simp at this; omega
-            simp only [c, ite_false] at hs ⊢
-            have tsh' : ¬ (t.toNat = 28 ∨ t.toNat = 29) := by
-              intro e; apply sh; apply osh.mpr
-              rcases e with e | e
-              · left; exact UInt64.toNat_inj.mp (by simpa using e)
-              · right; exact UInt64.toNat_inj.mp (by simpa using e)
-            have R3 : Rep (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) ts { st with toks := rest } (.binLoop m :: fs) :=
-              rep_push (.binLoop m) a 0 R2 (by simp [inDefF, Frame.isDefs]) ea (fun z => hs (v1_zero _ _ _ _ (v1_zero _ _ _ _ z)))
-            have R4 : Rep (v1 (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) 5 op.toUInt64 0) ts { st with toks := rest }
-                (.mkBin op :: .binLoop m :: fs) :=
-              rep_push (.mkBin op) op.toUInt64 0 R3 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs]; omega)
-                (fun z => hs (v1_zero _ _ _ _ z))
-            have R5 : Rep (v1 (v1 (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) 5 op.toUInt64 0) 1 (pr.toUInt64 + 1) 2) ts
-                { st with toks := rest } (.expr (pr + 1) 2 :: .mkBin op :: .binLoop m :: fs) :=
-              rep_push (.expr (pr + 1) 2) (pr.toUInt64 + 1) 2 R4 (by simp [inDefF, Frame.isDefs])
-                (by simp only [FrameArgs]; refine ⟨?_, rfl⟩; rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega) hs
-            refine ⟨[.expr (pr + 1) 2, .mkBin op, .binLoop m], _, ?_, R5⟩
-            simp [stepF, et, oi, p0, evs, hp, tsh']
+          have R3 : Rep (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) ts { st with toks := rest } (.binLoop m :: fs) :=
+            rep_push (.binLoop m) a 0 R2 (by simp [inDefF, Frame.isDefs]) ea (fun z => hs (v1_zero _ _ _ _ (v1_zero _ _ _ _ z)))
+          have R4 : Rep (v1 (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) 5 op.toUInt64 0) ts { st with toks := rest }
+              (.mkBin op :: .binLoop m :: fs) :=
+            rep_push (.mkBin op) op.toUInt64 0 R3 (by simp [inDefF, Frame.isDefs]) (by simp [FrameArgs]; omega)
+              (fun z => hs (v1_zero _ _ _ _ z))
+          have R5 : Rep (v1 (v1 (v1 (bset h1 3 (bget h1 3 + 1)) 2 a 0) 5 op.toUInt64 0) 1 (pr.toUInt64 + 1) 2) ts
+              { st with toks := rest } (.expr (pr + 1) 2 :: .mkBin op :: .binLoop m :: fs) :=
+            rep_push (.expr (pr + 1) 2) (pr.toUInt64 + 1) 2 R4 (by simp [inDefF, Frame.isDefs])
+              (by simp only [FrameArgs]; refine ⟨?_, rfl⟩; rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega) hs
+          refine ⟨[.expr (pr + 1) 2, .mkBin op, .binLoop m], _, ?_, R5⟩
+          simp [stepF, et, oi, p0, evs, hp]
 
 end ParInv

@@ -3,7 +3,7 @@
 **What / where.** `C.o41` (`Own.lean`) runs between the parser (`Nano/Parser`) and the code generator (`Nano/Codegen`).
 Gen's BPUSH/BSET/PUT update buffers in place, so a program must use each buffer linearly. `o41` returns its input AST
 unchanged, or the empty buffer (reject). This folder proves **accepted ⇒ `NanoMain.LinearK`**. `LinearK` is defined in
-`Nano/Main/Sem.lean`: `OwnSpec.progOk` holds for some slot kinds, and all kinds are ≤ 2. `OwnSpec.Linear`
+`Nano/Main/SemDefs.lean`: `OwnSpec.progOk` holds for some slot kinds, and all kinds are ≤ 2. `OwnSpec.Linear`
 (`progOk` without the kind bound) has no user. Design note: `Testing/notes/archive/NANO_V2_OWN.md`.
 
 Used by `Nano/Main/Compile.lean` (`ownStage`), `Nano/SelfHost/Bridge/MainBridge{,Node,Prog}.lean` and

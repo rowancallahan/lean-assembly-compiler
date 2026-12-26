@@ -124,7 +124,7 @@ private theorem c_liF8 (d : Nat) (v : UInt64) : liF d 8 v.toNat = liB d v.toNat 
 private theorem c_s1 (p : Nat) (hp : p < 2 ^ 62) : p.toUInt64 + 1 = (p + 1).toUInt64 := U64.toU_succ _ (by omega)
 
 private theorem c_s2 (p : Nat) (hp : p < 2 ^ 62) : p.toUInt64 + 2 = (p + 2).toUInt64 := by
-  apply ArmRA.u64
+  apply JBits.u64
   rw [UInt64.toNat_add, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]
   show (p + 2) % 2 ^ 64 = p + 2
   omega
@@ -133,7 +133,7 @@ private theorem c_e30 (v : UInt64) : e30 v = s30 v := rfl
 
 private theorem c_byte (s : UInt64) : (s >>> 56) &&& e_6 = (s.toNat / 2 ^ 56 % 256).toUInt64 := by
   have hs := UInt64.toNat_lt s
-  apply ArmRA.u64
+  apply JBits.u64
   rw [U64.toU_toNat _ (by omega)]
   simp only [show e_6 = 255 from rfl]
   wnorm

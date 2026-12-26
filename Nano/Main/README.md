@@ -10,7 +10,7 @@ use `Templates` or `Proven.Top`). The top-level folder `Main/` (headline `Joint.
 `Testing/scripts/review_axioms.sh` checks the axioms against the pin.
 
 ## The driver
-`Sem.lean:23-24`:
+`SemDefs.lean:21-22`:
 ```
 mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
 ```
@@ -23,7 +23,8 @@ generator (RV64 bytes). Empty output means the text is rejected.
 | `Prelude.lean` | the primitives of the nano subset (`rd`, `len`, `put`, `Buf`, `bget`, ...), root namespace |
 | `Chain.lean` | constants `k0 k1 k255` and the byte writer `q0` shared by the stages (namespace `C`) |
 | `SemCore.lean` | the meaning `Sem` of a resolved program and `κC`. Imports `ParSpec`, `Nano/Base/OpTab`, `CmpTab`: `Sem` reads the operator and comparison tables |
-| `Sem.lean` | driver `mC`, stage props `ParStage` / `LinearK` / `BndP` / `OwnStage` / `BndStage`, lexer and driver facts |
+| `SemDefs.lean` | driver `mC`, stage props `ParStage` / `LinearK` / `BndP` / `OwnStage` / `BndStage`, driver facts |
+| `Sem.lean` | lexer facts (`lexes_len`); imports `SemDefs.lean` |
 | `SemSelf.lean` | `Sem` agrees with the older meaning `SemOld` on programs with no self-call |
 | `SemStable.lean` | the depth-indexed self meaning `defMeanR` does not depend on the depth once it is large enough |
 | `NoCapCore.lean` | `NoCap'`, a form of the run premise `ExprSpec.NoCap` stated with the front-end spec relations. Used only by `Nano/Expr/NoCapIff.lean` (`noCap_iff`); no headline statement uses `NoCap'` |
@@ -32,6 +33,7 @@ generator (RV64 bytes). Empty output means the text is rejected.
 | `ParCapBnd.lean` | parser width cap gives `bndStage`, `capStage` |
 | `HaltFrame.lean` | an address absent at the start stays absent at the finish (machine-independent; imports `Spec.Top` only) |
 | `TopOn.lean` | top theorems over a target: `C_correct_g`, `C_runs_g` (`GTarget`, `GenOKG`); `C_correct_on`, `C_runs_on` (`JTarget`, `GenOK`); `compileGen`, `EncOK`, `compileOn` |
+| `CleanStop.lean` | what a run does when it stops at the capacity (status −2) or lacks work memory (status −1): `StopsWith`, `EndsWith`, `CompileOutcome`; proved over a target: `C_outcome_g`. Reader level: `Main/CleanStop.lean` |
 | `RvTop.lean` | RISC-V (Sail model): `C_correctLO`, `C_runsO`, `C_runs` |
 | `NativeEnc.lean` | AArch64 through a translator `enc` of Gen's bytes that meets `EncOKN`: `C_correct_nativeE`, `C_runs_nativeE` |
 | `NativeNano.lean` | the AArch64 compiler in nano, `genNano`, `compileNano`; `C_correct_nano`, `C_runs_nano` given `StepOK` |

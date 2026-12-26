@@ -29,5 +29,9 @@ theorem lex388 : lexAll (x388.length + 1) x388 = some w388 := by decide +kernel
 theorem tok388 : tokens w388 = some S388 := by decide +kernel
 theorem nl388 : x388.getLast? = some 10 := by decide +kernel
 theorem chk388 : chkDef (pDef F D388 T388) di388 d388 T389 = true := by decide +kernel
+theorem lex389 : lexAll (x389.length + 1) x389 = some w389 := by decide +kernel
+theorem tok389 : tokens w389 = some S389 := by decide +kernel
+theorem nl389 : x389.getLast? = some 10 := by decide +kernel
+theorem chk389 : chkDef (pDef F D389 T389) di389 d389 T390 = true := by decide +kernel
 
 end SrcGen

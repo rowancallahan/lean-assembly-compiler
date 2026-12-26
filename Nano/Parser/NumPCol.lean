@@ -11,7 +11,7 @@ open Templates (NB NBL)
 theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hLIT : MLIT x d np ks ws f)
     {e : Nd} {dd : Nat} {Q : MO → Prop} {bs : List (Nat × List Bool)} {ts : List T3} {c : Nat} {rest b t g s : Buf}
     {S : List UInt64} {gb : UInt64}
-    (hf : e.ser.length ≤ f) (hnb : NB np e) (hdd : dd < 3) (hQ : QM Q) (hx : x.drop c = e.ser ++ rest) (hc : 0 < c)
+    (hf : e.ser.length ≤ f) (hnb : NB np e) (hQ : QM Q) (hx : x.drop c = e.ser ++ rest) (hc : 0 < c)
     (hI : MI b bs t (ts ++ [(0, u dd, 0)]) g s S) (hl : NumSpec.isL f ws (envOf bs) e = true)
     (hP : MCp x d Q bs ts g S gb (c + e.ser.length) (NumSpec.col (f + 1) ks ws (envOf bs) dd e)) :
     GM x d Q b (u (encB bs).length) t (u (ts.length + 1)) (u c) g s (u S.length) gb := by
@@ -49,7 +49,7 @@ theorem m_col_lit {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) 
   generalize hL : NumSpec.litG f ks ws (envOf bs) e = L at hr2 hI2 hga ⊢
   rw [Bool.false_or, List.nil_append] at hI2 ⊢
   rw [List.length_append, List.length_singleton]
-  refine m_close hQ (by omega) (S0 := S) (SL := L.1.1) hI2 ?_
+  refine m_close hQ (S0 := S) (SL := L.1.1) hI2 ?_
   intro hI3
   rw [col_succ, ite_eq_left hl, hL] at hP
   refine hP hr2 _ _ _ _ hI3 ?_
@@ -598,7 +598,10 @@ theorem u42_3 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
             (if ma == 0 then
               (if mb == 0 then
                 (if u15 x (c + 2) == 0 then u64 b3 t s y8 y9 y2
-                 else (b3, (bt, (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0, (tt + 2, (c + 2, (s, (st, (gb, (1, (y8, (y9, y2))))))))))))
+                 else
+                  (let (y10, hb) := u17 x y9 (u15 x (c + 2));
+                   if hb == 0 then (b3, (bt, (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0, (tt + 2, (c + 2, (s, (st, (gb, (1, (y8, (y10, y2)))))))))))
+                   else u64 b3 t s y8 y10 y2))
                else u64 b3 t s y8 y9 y2)
              else u64 b3 t s y8 y9 y2)
           else u64 b3 t s y8 y9 y2)
@@ -620,7 +623,7 @@ theorem u42_3 {x d b : Buf} {bt : UInt64} {t : Buf} {tt c : UInt64} {s : Buf} {s
   rw [← hR]; unfold u42; rw [hg]; zeta_only; unfold u65; zeta_only
   rw [ite_eq_left (keq (show ((3 : UInt64) == 3) = true from rfl))]
 
-/-- a SHIFT: the left operand must be neither literal-only nor a spine let; COL 1 on both operands -/
+/-- a SHIFT: the left operand must be neither literal-only nor a spine let, the amount not a spine let; COL 1 on both operands -/
 theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws) {f : Nat} (hCOL : MCOL x d np ks ws f)
     {op : Nat} {a bb : Nd} {dd : Nat} {Q : MO → Prop} {bs : List (Nat × List Bool)} {ts : List T3} {c : Nat}
     {rest b t g s : Buf} {S : List UInt64} {gb : UInt64} (hH : CH x d np f (.bin op a bb) Q c rest)
@@ -722,10 +725,22 @@ theorem m_col_shift {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws
     · rw [hmb, hmB, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
       subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
     rw [hmb, hmB, ite_eq_left (keq (show (w2 false == 0) = true from rfl)), ite_eq_right (kne hne)] at hR'
+    obtain ⟨hy10, h17b⟩ := u17_ok (f := f) hx23 hx2 (by omega) hnb.2.2 (by omega) (w := y9) (by omega)
+    generalize hVbe : u17 x y9 (u (c + 2 + a.ser.length)) = Vb at hy10 h17b hR'
+    obtain ⟨y10, hvb⟩ := Vb
+    dsimp only at hR' hy10 h17b
+    rcases h17b with h17b | h17b
+    · rw [h17b, ite_eq_right (kne (show ((2 : UInt64) == 0) = false from rfl))] at hR'
+      subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
+    cases hsb : NumSpec.spineLet f bb
+    rotate_left
+    · rw [h17b, hsb, ite_eq_right (kne (show (w2 true == 0) = false from rfl))] at hR'
+      subst hR'; exact absurd hok (show (0 : UInt64) ≠ 1 by decide)
+    rw [h17b, hsb, ite_eq_left (keq (show (w2 false == 0) = true from rfl))] at hR'
     subst hR'
     refine ⟨⟨by dsimp only; omega, by dsimp only; omega, hsc.2.2⟩, ?_⟩
     rw [col_succ, ite_eq_right (by simp [hl])] at hP; dsimp only at hP
-    rw [ite_eq_left hsh, hla, hsa, hmA, hmB] at hP
+    rw [ite_eq_left hsh, hla, hsa, hmA, hmB, hsb] at hP
     have hts := hI.lts; simp at hts
     obtain ⟨h1, l1⟩ := (hI.pop.withb hb4 hbl4).pushw rfl (by have := hsz.2.1; omega) 0 1 0
     obtain ⟨h2, -⟩ := h1.pushw (n := u ts.length + 1) (by simp [u1, u_add]) (by have := hsz.2.1; omega) 0 1 0
@@ -1005,6 +1020,6 @@ theorem m_col_succ {x d : Buf} {np : Nat} {ks ws : List Nat} (hK : LK x d ks ws)
     | prim pn cs => exact m_col_prim hK hCOL hH hI hl hP
     | loop z sv => exact m_col_loop hK hCOL hH hI hl hP
     | cont a => exact m_col_cont hK hCOL hH hI hl hP
-  · exact m_col_lit hK hLIT hf hnb hdd hQ hx hc hI hl hP
+  · exact m_col_lit hK hLIT hf hnb hQ hx hc hI hl hP
 
 end NumP

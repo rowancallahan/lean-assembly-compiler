@@ -74,7 +74,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       rw [hf] at hval
       simp only [Option.map_some, Option.getD_some] at hval
       have jlt := findD_lt hf
-      have j512 : j < 512 := by have := rD.defsLe; omega
+      have j512 : j < ly%cap := by have := rD.defsLe; omega
       have hne : bget g1 22 ≠ 0 := by
         rw [hval]; intro e; have := congrArg UInt64.toNat e; simp at this; omega
       have hj1 : bget g1 22 - 1 = j.toUInt64 := by

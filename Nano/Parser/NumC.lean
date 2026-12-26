@@ -361,7 +361,10 @@ def u42 (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (s : Buf) (st gb e
             (if ma == 0 then
               (if mb == 0 then
                 (if u15 x (c + 2) == 0 then u64 b3 t s y8 y9 y2
-                 else u65 b3 bt (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) (c + 2) s st gb 1 y8 y9 y2)
+                 else
+                  (let (y10, hb) := u17 x y9 (u15 x (c + 2));
+                   if hb == 0 then u65 b3 bt (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) (c + 2) s st gb 1 y8 y10 y2
+                   else u64 b3 t s y8 y10 y2))
                else u64 b3 t s y8 y9 y2)
              else u64 b3 t s y8 y9 y2)
           else u64 b3 t s y8 y9 y2)
@@ -828,31 +831,37 @@ def u90 : Nat → Buf → UInt64 → UInt64
   | 0, g, j => 0
   | m + 1, g, j => if j < bsize g then (if bget g j == 0 then u90 m g (j + 3) else 0) else 1
 
--- the let at i with body at e is match-like (`mLike`, value not `typedV`): the body starts `if slot == ...` (1)
-def u93 (x : Buf) (i e : UInt64) : UInt64 :=
+-- the node at q is typed at once (`typedL`; p: the parameter slots): a call, a prim, a parameter (1)
+def u94 (x : Buf) (q p : UInt64) : UInt64 :=
+  if bget x q == 8 then 1 else if bget x q == 9 then 1 else if bget x q == 2 then (if bget x (q + 1) < p then 1 else 0) else 0
+
+-- the let at i with body at e is match-like (`mLike`, value not `typedV`): the body starts `if slot == literal` (1)
+def u93 (x : Buf) (i e p : UInt64) : UInt64 :=
   if bget x e == 4 then (if bget x (e + 1) == 1 then (if bget x (e + 2) == 2 then (if bget x (e + 3) == bget x (i + 1) then
-    (if bget x (i + 3) == 8 then 0 else if bget x (i + 3) == 9 then 0 else 1) else 0) else 0) else 0) else 0
+    (if bget x (e + 5) == 1 then
+      (if u94 x (i + 3) p == 1 then 0 else if bget x (i + 3) == 3 then (if u94 x (i + 5) p == 1 then 0 else 1) else 1)
+     else 0) else 0) else 0) else 0) else 0
 
 -- the tail walk from i (`tl`): 0 if it meets no shift and no let off the walk (else 1; 2 error)
-def u91 : Nat → Buf → UInt64 → UInt64
-  | 0, x, i => 2
-  | n + 1, x, i =>
+def u91 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, p => 2
+  | n + 1, x, i, p =>
     if bget x i == 5 then
       (if u87 x (i + 3) == 0 then
-        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e == 1 then 1 else u91 n x e)
+        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e p == 1 then 1 else u91 n x e p)
        else 1)
     else if bget x i == 4 then
-      (let p := u15 x (u15 x (i + 2));
-       if p == 0 then 2
-       else if u87 x p == 0 then (let e := u15 x p; if e == 0 then 2 else u91 n x e)
+      (let q := u15 x (u15 x (i + 2));
+       if q == 0 then 2
+       else if u87 x q == 0 then (let e := u15 x q; if e == 0 then 2 else u91 n x e p)
        else 1)
     else u87 x i
 
--- the def body at i has a default event (`evt`): 0 none (else 1; 2 error)
-def u92 (x : Buf) (i : UInt64) : UInt64 :=
+-- the def body at i has a default event (`evt`; p: the parameter slots): 0 none (else 1; 2 error)
+def u92 (x : Buf) (i p : UInt64) : UInt64 :=
   if bget x i == 10 then
-    (if u91 16777216 x (i + 1) == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e) else 1)
-  else u91 16777216 x i
+    (if u91 16777216 x (i + 1) p == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e p) else 1)
+  else u91 16777216 x i p
 
 -- one def at i: (next: 1, stop: 0; the cursor and buffers for the next def)
 def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
@@ -870,7 +879,7 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      let (ok, z6) := z5;
      let (y3, y4) := z6;
      ((if ok == 1 then
-        (if bget x e == 21 then (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) == 0 then 1 else 0)
+        (if bget x e == 21 then (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) (bget x (i + 2)) == 0 then 1 else 0)
          else 0)
        else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
   else (0, (i, (b, (t, (g, (s, (y, (w1, f1))))))))

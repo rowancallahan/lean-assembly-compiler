@@ -104,6 +104,9 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     obtain ⟨-, -, hns, -, -, hnbd⟩ := hdb df (by simp)
     have hx3 : bget x (u i + 3) = u df.nslots := by
       rw [u3, u_add, rd hx1 (k := 3) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
+    have hx2' : bget x (u i + 2) = u df.npw := by
+      rw [show (2 : UInt64) = u 2 from rfl, u_add, rd hx1 (k := 2) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
+    have hpn : (u df.npw).toNat ≤ df.npw := by simp [u]; exact Nat.mod_le _ _
     have hx6 : x.drop (i + 6) = df.body.ser ++ ([21] ++ q.flatMap DefA.ser) := by
       have h0 : x.drop i = [20, u df.id, u df.npw, u df.nslots, u df.kind, u df.nres] ++
           (df.body.ser ++ ([21] ++ q.flatMap DefA.ser)) := by rw [hx1]; simp [DefA.ser, toU]
@@ -133,6 +136,7 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     have hB' : BI b t g s y w1 f1 := ⟨hB.lb, hB.lt, hB.lg, hB.ls, ⟨hB.sc.1, hm1, hf1⟩⟩
     have hd := def_ok hK (hdb df (by simp)) hx1 hi hB' hgA
     rw [hx3, e6] at hd hR
+    rw [hx2'] at hR
     generalize u48 x d (u (i + 6)) (u df.nslots) b t g s y w1 f1 = W at hR hd
     obtain ⟨e, g1, b1, t1, s1, y5, ok, f2, h2⟩ := W
     iota_only at hR
@@ -151,7 +155,7 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
         rw [e1] at h
         rw [ite_eq_left h21] at hk'
         have hev : ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (·.vs.isEmpty) ||
-            !NumSpec.evt (2 ^ 24) df.body) = true := by
+            !NumSpec.evt df.npw (2 ^ 24) df.body) = true := by
           by_cases h90 : (u90 16777216 g1 (bsize g) == 1) = true
           · have hgl : g1.length < 2 ^ 62 := by have := hB1.lg; omega
             have hv := u90_ok hgl 16777216 A X hg1 (by rw [hgA, bsize_u] at h90; simpa using h90)
@@ -160,8 +164,8 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
             intro G hG
             rw [hv G (hXp.mem_iff.2 hG)]; rfl
           · rw [ite_eq_right h90] at hk'
-            by_cases h92 : (u92 x (u (i + 6)) == 0) = true
-            · have := u92_ok (np := df.npw) hxl hx6 hnbd hbody (by omega) (by simpa using h92)
+            by_cases h92 : (u92 x (u (i + 6)) (u df.npw) == 0) = true
+            · have := u92_ok (np := df.npw) hpn hxl hx6 hnbd hbody (by omega) (by simpa using h92)
               rw [this]; simp
             · rw [ite_eq_right h92] at hk'; exact absurd hk' (by decide)
         have ih := u61_ok hK n q _ b1 t1 g1 s1 f2 h2 y5 (A ++ X) hx2 (fun d hd => hdb d (by simp [hd])) (by omega) hB1 hg1 h

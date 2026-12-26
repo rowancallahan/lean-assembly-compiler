@@ -44,7 +44,7 @@ class Gen:
                 op = R.choice(BIN)
                 return f"({s.ge('u', env, d-1)} {op} {'0' if op in '/%' and R.random() < 0.3 else s.ge('u', env, d-1)})"
             if r < 0.28:
-                return f"({s.ge('u', env, d-1)} {R.choice(['<<<', '>>>'])} {R.randrange(0, 64)})"
+                return f"({s.ge('u', env, d-1)} {R.choice(['<<<', '>>>'])} {R.randrange(0, 64) if R.random() < 0.5 else s.ge('u', env, d-1)})"
             if r < 0.40:
                 return s.cond(env, d, 'u')
             if r < 0.50:

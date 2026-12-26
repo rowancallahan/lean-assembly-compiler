@@ -33,7 +33,7 @@ theorem zpi_eq {Z : Buf} {p w : Nat} (hp : p < Z.length) (hZ : Z.length < 2 ^ 63
   rw [ite_eq_left (by rw [GenRef.bsize_u]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hp), hb, ite_eq_right (by simpa using hne),
     ← U64.toU_succ _ hw]
   have e : w.toUInt64 + 1 - 1 = w.toUInt64 := by
-    apply ArmRA.u64
+    apply JBits.u64
     rw [UInt64.toNat_sub, UInt64.toNat_add, U64.toU_toNat _ (by omega)]
     simp
     omega

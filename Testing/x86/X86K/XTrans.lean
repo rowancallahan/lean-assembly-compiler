@@ -1,10 +1,9 @@
 /- The program proof of the J → x86-64 translator `C.e124` (X86K/JX86.lean) against the image spec (X86K/XImg.lean):
 on Gen's word buffer of a J program `C` (`C.map encG`, every instruction `JOK`), a non-empty result is the image's
-code and the program is well formed (`e124_img`).  The accessor layer is JArm's (`jArmBits`, Nano/Run/JArmInst.lean);
+code and the program is well formed (`e124_img`).  The accessor layer is the shared one (`jViewBits`, Nano/Run/JView.lean);
 pass 1 (`e122`) computes the offset table `ztab C`, pass 2 (`e123`) emits the blocks `xb (ztab C)`. -/
 import X86K.XImg
-import Nano.Run.JArmInst
-import Nano.Run.JArmCand
+import Nano.Run.JView
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT SimW CallProbe
@@ -21,12 +20,12 @@ theorem acc_at (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) {
     _root_.C.e24 (C.map encG) i.toUInt64 = jop C[i] := by
   have hb := bget_enc C hi hn
   have hok := hj C[i] (List.getElem_mem hi)
-  refine ⟨?_, JT.jArmBits.l2_A _ _ _ hb hok, JT.jArmBits.l2_B _ _ _ hb hok,
-    JT.jArmBits.l2_C _ _ _ hb hok, JT.jArmBits.l2_op _ _ _ hb hok⟩
+  refine ⟨?_, JT.jViewBits.l2_A _ _ _ hb hok, JT.jViewBits.l2_B _ _ _ hb hok,
+    JT.jViewBits.l2_C _ _ _ hb hok, JT.jViewBits.l2_op _ _ _ hb hok⟩
   unfold _root_.C.e20
   rw [ite_eq_left ((U64.toU_lt _ _ (by omega) (by omega)).2 hi)]
   show _root_.C.e25 (bget _ _) = _
-  rw [hb]; exact JT.jArmBits.l2_kind _ hok
+  rw [hb]; exact JT.jViewBits.l2_kind _ hok
 
 theorem e120_at (C : List J) (hj : ∀ j ∈ C, JOK j) (hn : C.length < 2 ^ 50) {i : Nat} (hi : i < C.length) :
     _root_.C.e120 (C.map encG) C.length.toUInt64 i.toUInt64 =

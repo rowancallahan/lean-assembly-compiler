@@ -1,0 +1,356 @@
+@[simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[noinline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[specialize] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[reducible] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp, noinline, specialize, inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp,simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[ simp ]
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp]
+@[inline]
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp] @[inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[reducible, simp, reducible] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp ←] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp↓] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp 100] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[local simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[scoped simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp, ] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@ [simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp]private def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp] private def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+private @[simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[always_inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[inline_if_reduce] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[irreducible] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[macro_inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[semireducible] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[specialize a] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[specialize b] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[noinline, inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[inline, noinline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[implemented_by g] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[extern "g"] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[export g] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[deprecated] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp!] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp?] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[Simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp.] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[instance] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[reducible] @[reducible] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+private private def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+protected def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+noncomputable def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+unsafe def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+partial def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+/-- doc -/ @[simp] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp] /-- doc -/ def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+/-- doc -/
+/-- doc -/
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+-- c
+@[simp]
+-- c
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp] -- c
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+@[simp /- c -/, inline] def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+section
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+section S1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+open Nat in
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+set_option maxRecDepth 100 in
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+variable (z : Nat)
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+universe u
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+attribute [simp] rd
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+#eval 1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+example : True := trivial
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+theorem t1 : 1 = 1 := rfl
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+mutual
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+end
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace n1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1.M2
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+section N1
+end N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1
+end N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1
+end
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+section
+end N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+section S1
+end S2
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+def g (a : UInt64) : UInt64 := a + 1
+@[simp] def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+def g (a : UInt64) : UInt64 := a + 1
+private def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end N1
+====
+section
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end
+====
+section S1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end S1
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+end N1
+def m (x : List UInt8) : List UInt8 := put [] (N1.g (rd x 0))
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+end N1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+end N1
+open N1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+def g (a : UInt64) : UInt64 := a + 1
+namespace N1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end N1
+====
+section
+def g (a : UInt64) : UInt64 := a + 1
+end
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+namespace N1
+section
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end
+end N1
+====
+namespace N1
+section
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end N1
+end
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+section
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end
+====
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end N1
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end N2
+====
+namespace N1
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+end N1
+end N1
+====
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+#eval 1
+====
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+-- c
+====
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+/- c
+====
+def g (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+/-- d -/

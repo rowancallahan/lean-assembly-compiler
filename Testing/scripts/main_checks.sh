@@ -26,17 +26,31 @@
 #                `leanexport` (lean4export v4.35.0-rc3) on PATH
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), J-level (fuzz_jarm.py NJ cases,
-#                divrem_j.py ND inputs); mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
+#                divrem_j.py ND inputs); fuzz_feat (opt-in, FEAT=1): feat_fuzz.py, NF programs + NF mutants per feature
+#                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
+#                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
+#                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
+#                the committed outputs (= a Python model); Testing/notes/KERNELS.md
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
+#   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
+#                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
+#                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
+#                accepted program's output differs from Lean's `#eval` (Testing/notes/PROBES.md)
+# Order / concurrency (Testing/notes/BUILD_SPEED.md): a leanchecker replay is one core for ~10 min, so the replays do not
+# hold up the builds: step leanchecker (Joint and JointLean side by side) runs in the background from the joint step to the
+# end of the x86 step; the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointCloseRV, formerly the
+# last command of step rv) runs in the background from the end of the root step to the end of the leanc step. Same commands,
+# same pass conditions; a background step's line is printed where it is joined.
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
 # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
-# at LEAN_NUM_THREADS=ROOT_JOBS (default 2: the 15 GB limit).
+# at LEAN_NUM_THREADS=ROOT_JOBS (default 4), except the ROOT_HEAVY modules (~12.7 GB each), which are built alone
+# (root_heavy below; as ARM_HEAVY in the arm step).
 # Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
@@ -67,18 +81,25 @@ step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignore
   elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
   else echo "FAIL  $1 $dt  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
 }
+# bg NAME FUNC / join NAME: `step NAME FUNC` in the background, its line printed by `join NAME`. Only for leanchecker
+# steps: a replay reads .olean files on ONE core for ~10 min, so it runs while the next steps use the other cores
+# (Testing/notes/BUILD_SPEED.md). join: anything but a PASS / SKIP line is a FAIL.
+declare -A BG
+bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
+join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
 STD="[propext, Classical.choice, Quot.sound]"
-FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists"
+FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full"
+STOPS="nano_stop_capacity nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86
 
 # 1 headline
 s_joint() {
-  ( cd Main && lake build Joint JointLean > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
-  { echo "import Joint"; echo "import JointLean"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+  ( cd Main && lake build Joint JointLean CleanStop > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+  { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
-  echo "Joint + JointLean build; $(echo $FINALS | wc -w) finals depend on $STD"
+  echo "Joint + JointLean + CleanStop build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
   ( cd Main && lake build Nano.Expr.NoCapIff > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }
@@ -87,9 +108,11 @@ s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it
   grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axn.txt"
   echo "ExprSpec.noCap_iff builds; axioms $STD"
 }
-s_leanchecker() {
-  ( cd Main && lake env leanchecker --fresh Joint && lake env leanchecker --fresh JointLean )
-  echo "leanchecker --fresh Joint, JointLean: exit 0"
+s_leanchecker() {  # two independent single-core replays, side by side
+  ( cd Main && lake env leanchecker --fresh Joint ) & local ck=$!
+  ( cd Main && lake env leanchecker --fresh JointLean && lake env leanchecker --fresh CleanStop )
+  wait $ck
+  echo "leanchecker --fresh Joint, JointLean, CleanStop: exit 0"
 }
 s_bridge() {
   ( cd bridge && lake build BridgeReal > "$W/bridge.build" 2>&1 ) || { tail -20 "$W/bridge.build"; exit 1; }
@@ -140,28 +163,44 @@ s_arm() {
     LEAN_NUM_THREADS=$J $L build JointCloseDM ApcSrc BlocksSrc
     $L env leanchecker --fresh JointCloseDM )
   # the headline nano_theorem_dm: the 3 standard axioms (as the joint and x86 steps; leanchecker does not reject an added axiom)
-  printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n' > "$W/AxDM.lean"
+  { printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
+  for m in $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointCloseDM: exit 0"
 }
 s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
-  local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json"
+  local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json" m
   ( cd Main && $L build X86K )
   # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
   ( cd Main && $L build JointCloseX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
-  ( cd Main && $L env leanchecker --fresh JointCloseX86 )
-  echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
+  for m in $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
+  ( cd Main && $L env leanchecker --fresh JointCloseX86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
+  wait $ck
+  echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
+}
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB): three modules of the root closure need ~12.7 GB each as one Lean
+# process (Nano.SelfHost.Cert.Defs55, Nano.Expr.SelfSrc, Nano.Main.SelfC); everything else stays under 5 GB per process
+# and 5.5 GB in total with a pool of 4. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
+# alone. Order matters (SelfSrc imports Cert.All, which contains Defs55; SelfC comes after both). Lake has no -j:
+# LEAN_NUM_THREADS bounds lake's job pool.
+root_heavy() {
+  local H=${ROOT_HEAVY:-"Nano.SelfHost.Cert.Defs55 Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  for m in $H; do
+    LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
+    LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
+  done
 }
 s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV; Main/JointCloseRV.lean)
   [ "${ROOT:-0}" = 1 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
-  LEAN_NUM_THREADS=${ROOT_JOBS:-2} lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
+  root_heavy
+  LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
   printf 'import JointCloseRV\n#print axioms JointCloseRV.nano_theorem_rv\n' > "$W/AxRV.lean"
   # NOT the 3 standard axioms alone: the statement is about `riscv`, and the Sail RV model declares 74 axioms of its own
   # (float primitives, reservations, platform hooks). The check: exactly the pinned list of NanoMain.C_correctLO
@@ -171,15 +210,24 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   [ -s "$W/axrv.txt" ] && [ -s "$W/axrv.pin" ]
   cmp "$W/axrv.txt" "$W/axrv.pin"
   for a in propext Classical.choice Quot.sound; do grep -q "[[ ]$a[],]" "$W/axrv.txt"; done
+  for m in $STOPS; do   # the companions: the same axiom list
+    printf 'import JointCloseRV\n#print axioms JointCloseRV.%s_rv\n' "$m" > "$W/AxRV.lean"
+    lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "${m}_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv_$m.txt"
+    cmp "$W/axrv_$m.txt" "$W/axrv.pin"
+  done
+  echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker: step rv_leanchecker"
+}
+s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the leanc step
+  [ "${ROOT:-0}" = 1 ] || { echo "leanchecker --fresh JointCloseRV (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
+  [ -d ../deps/sail-riscv-lean-435 ] || { echo "leanchecker --fresh JointCloseRV: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
   lake env leanchecker --fresh JointCloseRV
-  echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker --fresh JointCloseRV: exit 0"
+  echo "leanchecker --fresh JointCloseRV: exit 0"
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }
-  # Bounded pool: Cert.Defs54/55 and Expr.SelfSrc take ~10-12 GB each, so lake's default pool runs out of memory on
-  # 15 GB. Lake has no -j: LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ROOT_JOBS, default 2;
-  # also used by the rv step, which builds most of the same closure).
-  local J=${ROOT_JOBS:-2}
+  # The heavy modules alone (root_heavy; a no-op after the rv step), then the pool ROOT_JOBS (default 4).
+  local J=${ROOT_JOBS:-4}
+  root_heavy
   LEAN_NUM_THREADS=$J lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
   LEAN_NUM_THREADS=$J lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
   Testing/scripts/review_axioms.sh
@@ -203,14 +251,36 @@ s_fuzz_lean() {
   python3 $V/fuzz/prec_fuzz.py "$P" "$SEED" "$NP"   # operator precedence: unparenthesized chains of all 10 ops vs Lean
   python3 $V/fuzz/layout_probe.py "$P"              # Lean's layout (offside) rules: no text Lean rejects compiles (RV + A64)
   python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, CR LF): Lean's verdict and output (RV + A64)
+  python3 $V/fuzz/letnl_probe.py "$P"               # `let` without `;` (newline): accept and reject probes, Lean's verdict, same code as the `;` twin (RV + A64)
 }
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
+s_varshift() {  # variable shift amounts (Testing/notes/VAR_SHIFT.md): RISC-V = ARM (= x86-64) = Sem = Lean = model; amount forms vs Lean
+  prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
+  REFPKG=${REFPKG:-$rp} python3 Testing/nano/varshift/varshift_diff.py "$SEED" "${NS:-12}" "$W/vs"
+  python3 Testing/nano/varshift/amount_probe.py "$W/vp" "${VSTEP:-9}"
+}
 s_fuzz_j() {
   python3 $N/build_jarm.py   # the J -> ARM translator (as test_jarm.sh): B2 compiles it into the gate's native dir
   qemu-riscv64 "$W/gate/na/shim_rv" $V/B2.bin < $N/jarm_input.txt > "$W/gate/na/jarm_rv.bin" 2>/dev/null
   [ -s "$W/gate/na/jarm_rv.bin" ] || { echo "B2 rejects the J -> ARM translator"; exit 1; }
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
+}
+s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
+  [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
+  local t=rv,arm; [ "$(uname -m)" != x86_64 ] || t=rv,arm,x86   # x86 code runs natively
+  TARGETS=${TARGETS:-$t} python3 Testing/programs/kernels/run_kernels.py "$W/kernels"
+}
+s_fuzz_feat() {  # opt-in (FEAT=1): the round-1 features vs Lean, generated programs and mutants (Testing/notes/FUZZ_FEATURES.md)
+  [ "${FEAT:-0}" = 1 ] || { echo "feature fuzz (fuzz/feat_fuzz.py, NF programs per feature): opt-in, FEAT=1"; exit 77; }
+  [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
+  F="$W/ff"; mkdir -p "$F"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$F/"
+  [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$F/"
+  python3 $V/fuzz/feat_fuzz.py "$F" "$SEED" "${NF:-40}"
+}
+s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
+  [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
+  python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
 }
 s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, then the differential test
   # NanoLib is a root-package library: the root package needs ../deps/sail-riscv-lean-435 (lakefile.toml require)
@@ -235,12 +305,27 @@ s_leanc() {
 }
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
 
-s_generated() { python3 Testing/scripts/generated.py --check; }
+# 5 probes (optional)
+s_probes() {
+  [ "${PROBES:-0}" != 0 ] || { echo "probe count (Testing/scripts/probe_count.sh, Testing/notes/PROBES.md): optional; set PROBES=1 (fast) or PROBES=full to run here"; exit 77; }
+  local fast=1; [ "$PROBES" != full ] || fast=0
+  FAST=$fast Testing/scripts/probe_count.sh "$W/probes"
+}
+
+s_generated() {
+  python3 Testing/scripts/generated.py --check
+  # arm/B2_arm.bin = rv2arm(B2.bin) (~1 s under qemu): generated.py checks only its recorded hash, so a B2 change left it stale
+  aarch64-linux-gnu-gcc -O2 -static $V/run/shim/shim_arm.c -o "$W/shim_arm_gen"
+  RUN="qemu-aarch64 $W/shim_arm_gen $V/arm/rv2arm_arm.bin" $V/arm/rv2arm.sh $V/B2.bin > "$W/B2_arm.bin"
+  cmp "$W/B2_arm.bin" $V/arm/B2_arm.bin
+  ( cd $V/arm && sha256sum -c --quiet SHA256SUMS )
+  echo "generated.py --check OK; arm/B2_arm.bin = rv2arm(B2.bin), SHA256SUMS OK"
+}
 s_spec() { Testing/scripts/spec_check.sh; }
 step generated s_generated
 step spec s_spec
 step joint s_joint
-step leanchecker s_leanchecker
+bg leanchecker s_leanchecker
 step nocap s_nocap
 step bridge s_bridge
 step close_e2e s_close_e2e
@@ -248,15 +333,23 @@ step prelude s_prelude
 step prelude_reexport s_prelude_reexport
 step arm s_arm
 step x86 s_x86
+join leanchecker
 step rv s_rv
 step root s_root
+bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step fuzz_qemu s_fuzz_qemu
+step varshift s_varshift
 step fuzz_j s_fuzz_j
+step fuzz_feat s_fuzz_feat
 step mathlib s_mathlib
+step kernels s_kernels
+step cleanstop s_cleanstop
 step leanc s_leanc
+join rv_leanchecker
 step nk_lean s_nk
+step probes s_probes
 stray_warn
 [ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
 exit $fail

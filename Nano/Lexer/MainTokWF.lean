@@ -2,6 +2,7 @@
 `ParInv.ParserSound`), up to the scope markers: `Lexes x ts → TokLM ts`. -/
 import Nano.Lexer.ParTokWF
 import Nano.Lexer.Lex2Spec
+import Nano.Lexer.NlSpec
 
 namespace NanoMain
 open ParSpec
@@ -54,7 +55,7 @@ theorem guard_nil {α : Type} {p q : Prop} [Decidable p] [Decidable q] {u : α} 
   · cases h; rfl
 
 /-- one step of the lexer spec emits whole tokens.  One bullet per branch of `LexSpec.step`, in its order: blank,
-line comment, block/doc comment, attribute, operator, numeral (one line per numeral form: `num_tok`), word -/
+line comment, ASCII arrow, block/doc comment, attribute, operator, numeral (one line per numeral form: `num_tok`), word -/
 theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec.step l = some (e, r))
     {t : List UInt64} (ht : TokLM t) : TokLM (e ++ t) := by
   match l, h with
@@ -66,6 +67,9 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
     -- line comment
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · cases h; exact ht
+    -- ASCII arrow `->`: the arrow token
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · cases h; exact .kw 17 (by decide) (by decide) (by decide) ht
     -- block comment, doc comment, module doc
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · obtain ⟨_, -, he⟩ := Option.bind_eq_some_iff.1 h
@@ -115,6 +119,19 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   induction h with
   | nil => exact .nil
   | cons hs _ ih => exact step_tok hs ih
+
+theorem lexesS_tokWF {n : Nat} {s : List Nat} {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesS n s x ts) :
+    TokLM ts := by
+  induction h with
+  | nil => exact .nil
+  | site _ _ ih => exact .kw 13 (by decide) (by decide) (by decide) ih
+  | cons _ hs _ ih => exact step_tok hs ih
+
+theorem lexesN_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesN x ts) : TokLM ts := by
+  obtain ⟨t0, h0, h1⟩ := h
+  split at h1
+  · exact h1 ▸ lexes_tokWF h0
+  · exact lexesS_tokWF h1
 
 theorem sc_head (o : Bool) (n : List UInt8) (r : List UInt64) :
     ∃ k r', LexSpec.scopeTok o n ++ r = k :: r' ∧ k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = false := by

@@ -65,7 +65,7 @@ class G:
         if c < 0.75:
             op = R.choice(['+', '-', '*', '&&&', '|||'])
             return f"({s.expr(W, env, d-1, False, inp)} {op} {s.expr(W, env, d-1, False, inp)})" if R.random() < 0.5 else f"{s.expr(W, env, d-1, False, inp)} {op} {s.expr(W, env, d-1, False, inp)}" if False else f"({s.expr(W, env, d-1, False, inp)} {op} {s.expr(W, env, d-1, False, inp)})"
-        if c < 0.82: return f"({s.expr(W, env, d-1, False, inp)} {R.choice(['<<<', '>>>'])} {R.randrange(0, 64)})"
+        if c < 0.82: return f"({s.expr(W, env, d-1, False, inp)} {R.choice(['<<<', '>>>'])} {R.randrange(0, 64) if R.random() < 0.5 else s.expr(W, env, d-1, False, inp)})"
         if c < 0.92:
             r = s.call(sh, env, d, inp)
             if r: return r

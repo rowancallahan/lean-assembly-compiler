@@ -23,7 +23,7 @@ private theorem e39_mr (B : JArmBits) (r : Nat) (hr : r < 32) :
   rw [B.l4_mapped r hr]
   by_cases h0 : r = 0
   · subst h0; rfl
-  · rw [ArmRA.beq0 (by omega)]
+  · rw [JBits.beq0 (by omega)]
     simp [h0]
 
 private theorem e39_ne (B : JArmBits) {r : Nat} (hr : r < 32) (h : e39 r.toUInt64 ≠ 0) : NTm.mr r = true := by
@@ -63,7 +63,7 @@ private theorem e66_iu (B : JArmBits) (z : Int) (h1 : -2 ^ 63 ≤ z) (h2 : z < 2
     have : z.toNat = 0 := by omega
     rw [this]; rfl
   · rw [ite_eq_right h]
-    exact ArmRA.iu_nn (by omega) h2
+    exact JBits.iu_nn (by omega) h2
 
 /-! ## the kind of the head instruction, from the atom code -/
 
@@ -308,12 +308,12 @@ theorem stepAt_2 : StepAt 2 := by
       simp only [NTm.a, ite_eq_right h0]
       by_cases hn : imm < 0
       · have e : 0 - iu imm = imm.natAbs.toUInt64 := by
-          apply ArmRA.u64; rw [UInt64.toNat_sub, iu_toNat, U64.toU_toNat _ (by omega)]; simp; omega
+          apply JBits.u64; rw [UInt64.toNat_sub, iu_toNat, U64.toU_toNat _ (by omega)]; simp; omega
         rw [ite_eq_left hn, ite_eq_left (show ((1 : UInt64) == 1) = true from rfl), ite_eq_left hn, e,
           show e50 3506438144 (armReg d).toUInt64 (armReg n).toUInt64 imm.natAbs.toUInt64 = _ from
             B.l4_e50 3506438144 (armReg d) (armReg n) imm.natAbs (by omega) (by omega) (ArmRA.armReg_lt d) (ArmRA.armReg_lt n) (by omega)]
         rfl
-      · rw [ite_eq_right hn, ite_eq_right (show ¬ ((0 : UInt64) == 1) = true from by decide), ite_eq_right hn, ArmRA.iu_nn (by omega) (by omega),
+      · rw [ite_eq_right hn, ite_eq_right (show ¬ ((0 : UInt64) == 1) = true from by decide), ite_eq_right hn, JBits.iu_nn (by omega) (by omega),
           show e50 2432696320 (armReg d).toUInt64 (armReg n).toUInt64 imm.toNat.toUInt64 = _ from
             B.l4_e50 2432696320 (armReg d) (armReg n) imm.toNat (by omega) (by omega) (ArmRA.armReg_lt d) (ArmRA.armReg_lt n) (by omega)]
         rfl
@@ -411,7 +411,7 @@ theorem stepAt_20 : StepAt 20 := by
   have hlt : rd < 2 := (U64.toU_lt _ _ (by omega) (by omega)).1 (ite_ne he)
   have e65' : e65 (Cj.map encG) (bsize (Cj.map encG)) q.toUInt64 20 = (NTm.jt q off).toUInt64 := by
     have e : q.toUInt64 + iu off = iu ((q : Int) + off) := by
-      apply ArmRA.u64; rw [UInt64.toNat_add, iu_toNat, iu_toNat, U64.toU_toNat _ (by omega)]; omega
+      apply JBits.u64; rw [UInt64.toNat_add, iu_toNat, iu_toNat, U64.toU_toNat _ (by omega)]; omega
     rw [e65_20, a3, e, e66_iu B _ (by omega) (by omega)]
     rfl
   refine ⟨.jal rd off, rfl, rfl, ?_, rfl, rfl, ?_, rfl, ?_, ?_⟩
@@ -424,7 +424,7 @@ theorem stepAt_20 : StepAt 20 := by
     unfold NTm.jt; omega
   · intro z o
     have eg : e59 z (NTm.jt q off).toUInt64 - bsize o = iu ((zpi z (NTm.jt q off) : Int) - (o.length : Int)) := by
-      apply ArmRA.u64
+      apply JBits.u64
       have hb : (bsize o).toNat = o.length % 2 ^ 64 := by
         show (UInt64.ofNat o.length).toNat = _
         rw [UInt64.toNat_ofNat']

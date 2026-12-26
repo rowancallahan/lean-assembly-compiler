@@ -3,8 +3,8 @@
 in environment `env` denotes the Lean value `t` (encoded by `Enc`); `DenK`: the same in tail position of a loop's step
 arm (a CONTINUE is discharged by the induction hypothesis); `DenP`: argument lists.  One rule per node kind; the rules
 are applied syntax-directed by the generated scripts (Cert/Tac.lean). -/
-import Nano.Main.Sem
 import Nano.Main.Prelude
+import Nano.Main.SemCore
 
 namespace Cert
 open NanoMain ParSpec

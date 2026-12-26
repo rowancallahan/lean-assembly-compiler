@@ -11,7 +11,7 @@ open match's first `|` (a term `match`, or the arms of a fuel def; up to the `)`
 or the end of the text).  Only the positions of the current paren depth apply (parentheses reset them in Lean).
 * R1 (`checkColGt` of an argument): a token that can be an argument (an identifier, number, `(` or `[`) right after
   one that an argument can follow (an identifier, number, `)` or `]`) is right of every position of its depth.
-  Keywords (`if then else let match with`), operators, `:=`, `=>`, `,` are never arguments (Lean checks no column
+  Keywords (`if then else let have match with`), operators, `:=`, `=>`, `,` are never arguments (Lean checks no column
   there), so e.g. `else`, `+ b` or a `let` value on the `let`'s column are fine; the operand after them is not an
   argument either, but the arguments that follow it are.  Stricter than Lean: all positions of the depth, not only
   the innermost.
@@ -20,7 +20,16 @@ or the end of the text).  Only the positions of the current paren depth apply (p
   first arm) it opens a match.  `||`, `|||` are operators.
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
-  between) a preceding identifier, number, `)` or `]`. -/
+  between) a preceding identifier, number, `)` or `]`.
+* NL (`let` = `… optSemicolon term`, `optSemicolon` = `";" <|> checkLinebreakBefore`): a `let` without `;` whose body
+  starts on a new line.  A token starts the body of the innermost open `let` of its depth (`nlR`) when it is the first
+  token of its line, follows a token an argument can follow, and cannot continue the value: it is `if`, `let` or
+  `match` (never an argument), or it can be an argument but is at or left of the innermost saved position (Lean's
+  `checkColGt` fails, so the application ends; a match above the `let` ends with it).  The scan closes that `let`
+  there, as at a `;`, and reports the byte offset (`sites`): the lexer puts a `;` token before each such token
+  (`LexSpec.LexesN`, Nano/Lexer/NlSpec.lean).
+* S: a `;` closes a `let` of its depth (each `;` and each NL body start closes exactly one `let`, so a text with as
+  many `;` as `let` tokens has no NL body start). -/
 import Nano.Lexer.Lex2Spec
 namespace LaySpec
 
@@ -156,6 +165,56 @@ def popLet (d : Nat) : List Pos → Option (List Pos)
   | (e, k, _) :: r => if e == d then (if k == 2 then some r else popLet d r) else none
   | [] => none
 
+/-- an argument-capable token here is not an argument of the innermost term: it is at or left of the innermost saved
+position (a match's first `|` or a `let`) -/
+def topLe (s : St) : Bool :=
+  match s.ps with
+  | (_, k, c) :: _ => k != 0 && decide (s.col ≤ c)
+  | [] => false
+
+/-- NL: the positions left when the token at the scan starts the body of a `let` without `;` (`kw`: the token is
+`if`, `let` or `match`; else it can be an argument): the first token of its line, after a token an argument can
+follow, with a `let` open at its depth -/
+def nlR (s : St) (kw : Bool) : Option (List Pos) :=
+  if s.bol && s.pk == 1 then
+    match popLet s.depth s.ps with
+    | some r => if kw || topLe s then some r else none
+    | none => none
+  else none
+
+/-- the state before such a token: the `let` is closed, and the token follows no argument-taking token -/
+def nl (s : St) (kw : Bool) : St :=
+  match nlR s kw with
+  | some r => { s with ps := r, pk := 0 }
+  | none => s
+
+/-- the result of a scan (accepted, the NL body starts) with offset `i` added when `b` -/
+def con (b : Bool) (i : Nat) (r : Bool × List Nat) : Bool × List Nat := if b then (r.1, i :: r.2) else r
+
+open LexSpec in
+/-- whether a word can start a `let` body (NL), and as what: 0 no (a header, a scope word, `then`, `else`, `with`),
+1 a keyword (`if`, `let`, `have`, `match`), 2 an argument-capable word -/
+def wordNl (x : List UInt8) (i j : Nat) : Nat :=
+  let w := (x.drop i).take (j - i)
+  if w = DEF ∨ w = PRIV then 0
+  else if w = END ∨ w = NS ∨ w = SEC then 0
+  else if w = [109, 97, 116, 99, 104] then 1
+  else if w = [108, 101, 116] then 1
+  else if w = [104, 97, 118, 101] then 1
+  else if w = [105, 102] then 1
+  else if w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then 0
+  else 2
+
+/-- NL for the word from `i` to `j`: the new positions, if it starts a `let` body -/
+def nlW (x : List UInt8) (i j : Nat) (s : St) : Option (List Pos) :=
+  if wordNl x i j == 0 then none else nlR s (wordNl x i j == 1)
+
+/-- the state before the word (`nl`) -/
+def nlS (x : List UInt8) (i j : Nat) (s : St) : St :=
+  match nlW x i j s with
+  | some r => { s with ps := r, pk := 0 }
+  | none => s
+
 open LexSpec in
 /-- the word from `i` to `j`: a header, a scope word (at a line start), a keyword (not an argument; `match` and `let`
 save a position), or an identifier / number / type name -/
@@ -166,13 +225,14 @@ def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
+  else if w = [104, 97, 118, 101] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
   else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then
     tok s false false c
   else tok s true true c
 
-/-- the scan from byte `i` -/
-def go : Nat → List UInt8 → Nat → St → Bool
-  | 0, x, i, s => if i < x.length then false else s.ok
+/-- the scan from byte `i`: accepted, and the offsets of the NL body starts from `i` on -/
+def go : Nat → List UInt8 → Nat → St → Bool × List Nat
+  | 0, x, i, s => (if i < x.length then false else s.ok, [])
   | f + 1, x, i, s =>
     if i < x.length then
       let c := byte x i
@@ -208,21 +268,28 @@ def go : Nat → List UInt8 → Nat → St → Bool
           let j := findB x.length x (i + 2) 93
           go f x (j + 1) (hdrTok s (s.col + (j + 1 - i)))
         else go f x (i + 1) (opTok s 0 (s.col + 1))
-      else if c == 40 then go f x (i + 1) { tok s true false (s.col + 1) with depth := s.depth + 1 }
+      else if c == 40 then
+        con (nlR s false).isSome i
+          (go f x (i + 1) { tok (nl s false) true false (s.col + 1) with depth := s.depth + 1 })
       else if c == 41 then
         go f x (i + 1) { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }
-      else if c == 91 then go f x (i + 1) (tok s true false (s.col + 1))
+      else if c == 91 then con (nlR s false).isSome i (go f x (i + 1) (tok (nl s false) true false (s.col + 1)))
       else if c == 93 then go f x (i + 1) (tok s false true (s.col + 1))
-      else if c == 59 then go f x (i + 1) { tok s false false (s.col + 1) with ps := (popLet s.depth s.ps).getD s.ps }
+      else if c == 59 then
+        go f x (i + 1) { tok s false false (s.col + 1) with
+          ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }
       else if c == 61 then
         (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
-        go f x j (word x i j s)
+        con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))
       else go f x (i + 1) (opTok s 0 (s.col + cw c))
-    else s.ok
+    else (s.ok, [])
 
 /-- **the layout check** of a source text -/
-def layOk (x : List UInt8) : Bool := go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩
+def layOk (x : List UInt8) : Bool := (go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩).1
+
+/-- the byte offsets of the tokens that start the body of a `let` without `;` (NL), in text order -/
+def sites (x : List UInt8) : List Nat := (go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩).2
 
 end LaySpec

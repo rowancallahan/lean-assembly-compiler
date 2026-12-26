@@ -37,7 +37,7 @@ theorem slotAddr_inj {p nl S0 k k'} (h : 8 * (nl - p) ≤ S0) (hk : k < nl) (hk'
     (e : slotAddr p S0 k = slotAddr p S0 k') : k = k' := by
   unfold slotAddr slotOff at e; split at e <;> split at e <;> omega
 
-theorem slotAddr_lt {p nl S0 k} (h : 8 * (nl - p) ≤ S0) (hk : k < nl) : slotAddr p S0 k < S0 + 8 * p + 16 := by
+theorem slotAddr_lt {p nl S0 k} (h : 8 * (nl - p) ≤ S0) : slotAddr p S0 k < S0 + 8 * p + 16 := by
   unfold slotAddr slotOff; split <;> omega
 
 /-- pop the top word into slot k (`g26`, w = 1) -/

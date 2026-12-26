@@ -171,13 +171,12 @@ theorem sim_loc {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph
   · right; exact herr
 
 /-- push a frame (or the frame cap error) -/
-theorem o3_ok {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hΦ : A.Φ.length ≤ 2 ^ 30) (g n d a b : Nat) (hg : g < 2 ^ 60) (hn : n < 2 ^ 60)
-    (hd : d < 2 ^ 60) (ha : a < 2 ^ 60) (hb : b < 2 ^ 60) :
+theorem o3_ok {W : WCx} {s : Buf} {A : AS} (h : RS W s A) (hΦ : A.Φ.length ≤ 2 ^ 30) (g n d a b : Nat) :
     (A.Φ.length < 2 ^ 30 ∧ RS W (o3 s (u g) (u n) (u d) (u a) (u b))
       { A with Φ := A.Φ ++ [⟨g, n, 0, d, A.es.length, A.es.length, a, b⟩] }) ∨
     bget (o3 s (u g) (u n) (u d) (u a) (u b)) 1 = 1 := by
   by_cases hq : A.Φ.length < 2 ^ 30
-  · left; exact ⟨hq, o3_eq h hq g n d a b hg hn hd ha hb⟩
+  · left; exact ⟨hq, o3_eq h hq g n d a b⟩
   · right
     have h4 := (regs h).2.2.2.1
     unfold o3; simp only [h4]
@@ -729,7 +728,7 @@ theorem push_step {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.
   rw [stp_eq, o30_ph0 hS hp, h31]
   have hS1 := rs_ip hS i' 2
   have hb30 := hB.2.2.2.2.2.1
-  rcases o3_ok hS1 hb30 g n d a b (by omega) (by omega) (by omega) (by omega) (by omega) with ⟨hq, hS2⟩ | herr
+  rcases o3_ok hS1 hb30 g n d a b with ⟨hq, hS2⟩ | herr
   · left
     simp only at hq
     refine ⟨hS2, hF, hV, hT, ?_⟩

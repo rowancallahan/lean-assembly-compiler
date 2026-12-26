@@ -46,11 +46,14 @@ theorem num_CE : NumSpec.numOkP Cert.PC.all = true :=
 set_option maxRecDepth 200000 in
 theorem names_CE : NameSpec.namesOk SrcGen.W0 = true := NameSpec.namesOk_short (by decide +kernel)
 
+set_option maxRecDepth 200000 in
+theorem bal_CE : LexSpec.bal SrcGen.W0 = true := by decide +kernel
+
 /-- C's text denotes its certified AST -/
 theorem pOf_C : pOf SrcGen.X0 = some Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokens (lexes_tokWF hl) SrcGen.tk0
-  exact pOf_eq ⟨_, hl, DsSpec.ds_id ht noMatch_CE len_CE noNil_CE names_CE⟩ hp num_CE
+  exact pOf_eq ⟨_, LexSpec.lexesN_bal hl bal_CE, DsSpec.ds_id ht noMatch_CE len_CE noNil_CE names_CE⟩ hp num_CE
 
 /-- the inputs on which C's meaning does not hit the capacity (as SelfLink's `SelfIn`) -/
 def SelfInE : Type := {inp : List UInt8 // inp.length < 2 ^ 64 ∧ Sem κC Cert.PC.all inp ≠ .error .cap}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow) vs REAL Lean.  Every probe is elaborated by Lean
+"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow, keep_round1_fetrivia) vs REAL Lean.  Every probe is elaborated by Lean
 (Prelude inlined, plain `lean`, with `#eval m` on a fixed input) and compiled by B2 (RISC-V) and GA_arm (native A64)
 under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and shim_x86.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
 (MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
@@ -9,6 +9,7 @@ D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 INP = bytes([7, 200, 3, 0, 255])
 M = lambda body: f"def m ( x : List UInt8 ) : List UInt8 := {body}\n"
+FU = "def f : Nat ARR UInt64 ARR UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")
 P = [
  # hex numerals (Lean's numberLit: 0x / 0X, hex digits of either case)
  ("hex: 0xFF", M("put [ ] ( 0xFF + rd x 0 )")),
@@ -83,6 +84,59 @@ P = [
  ("attr reject: @[reducible, reducible]", "@[reducible, reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[reducible, inline, reducible]", "@[reducible, inline, reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[ reducible , reducible ] on m", "def k : UInt64 := 5\n\n@[ reducible , reducible ] " + M("put [ ] ( k + rd x 0 )")),
+ # FE_TRIVIA: attribute names `simp`, `noinline`, `specialize` (Lean accepts them on every nano definition, repeated, in any
+ # order, mixed with `inline` / `reducible`); other names and attribute arguments stay rejected
+ ("attr: @[simp] on every def shape", "@[simp] def k : UInt64 := 5\n\n@[simp] def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => let b := a + k ; b * 2\n\n"
+   "@[simp] def f : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0 , x , i , a => a\n  | n + 1 , x , i , a => if i < len x then f n x ( i + 1 ) ( a + rd x i ) else a\n\n"
+   "@[simp] def h : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => if a < 2 then a else h n ( a - 1 ) + h n ( a - 2 )\n\n"
+   "@[simp] " + M("put ( put [ ] ( f ( len' x ) x 0 0 ) ) ( g ( h 5 ( rd x 0 ) ) )")),
+ ("attr: @[specialize]", "@[specialize] def g ( a : UInt64 ) : UInt64 := a + 1\n\n@[specialize] " + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[noinline]", "@[noinline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n@[noinline] " + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[simp, simp]", "@[simp, simp] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[noinline, inline] (Lean accepts both)", "@[noinline, inline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[ specialize , simp , noinline , inline , reducible ]", "@[ specialize , simp , noinline , inline , reducible ] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[simp] on a Buf def and a pair let", "@[simp] def b ( o : Buf ) ( a : UInt64 ) : Buf := bpush o a\n\n@[simp, noinline] def p ( a : UInt64 ) : UInt64 × UInt64 := ( a , a + 1 )\n\n"
+   "@[specialize] def q ( a : UInt64 ) : UInt64 := let ( c , d ) := p a ; c + d + bsize ( b bnew a )\n\n" + M("put [ ] ( q ( rd x 0 ) )")),
+ ("attr: /-- doc -/ @[simp] private def", "/-- doc -/ @[simp] private def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[simp, reducible, reducible]", "@[simp, reducible, reducible] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[simp ←]", "@[simp ←] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[specialize a] (narrow: Lean accepts a parameter name)", "@[specialize a] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[specialize z] (no such parameter)", "@[specialize z] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[macro_inline] (Lean: not on a recursive def)", "@[macro_inline] def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")),
+ ("attr reject: @[semireducible] (Lean: already semireducible)", "@[semireducible] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[simp] @[inline] (two lists)", "@[simp] @[inline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: private @[simp]", "private @[simp] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr reject: @[simp] on nothing", M("put [ ] ( rd x 0 )") + "@[simp]\n"),
+ ("attr: names simp / noinline / specialize stay usable as identifiers", "def simp ( noinline : UInt64 ) : UInt64 := noinline + 1\n\n" + M("let specialize := simp ( rd x 0 ) ; put [ ] specialize")),
+ ("attr: @[always_inline] (narrow: not in the list)", "@[always_inline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ # FE_TRIVIA: an unnamed `section` … `end` between two definitions (where Lean reads a command)
+ ("sec: around a middle def", "def k : UInt64 := 5\n\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec: nested, closed at different places", "section\ndef k : UInt64 := 5\nsection\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n"
+   "def h ( a : UInt64 ) : UInt64 := g a * 2\nend\n" + M("put [ ] ( h ( rd x 0 ) )") + "end\n"),
+ ("sec: empty sections between defs", "def k : UInt64 := 5\nsection\nend\nsection\nsection\nend\nend\n" + M("put [ ] ( k + rd x 0 )")),
+ ("sec: before a doc comment, an attribute, private", "def k : UInt64 := 5\nsection\n/-- d -/ def g ( a : UInt64 ) : UInt64 := a + k\nend\nsection\n@[inline] def h ( a : UInt64 ) : UInt64 := g a\nend\n"
+   "section\nprivate def j ( a : UInt64 ) : UInt64 := h a\nend\n" + M("put [ ] ( j ( rd x 0 ) )")),
+ ("sec: after a match def and a fuel def", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => 1\nsection\n"
+   "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\nend\n" + M("put [ ] ( f 3 ( g ( rd x 0 ) ) )")),
+ ("sec: indented lines, comments between", "def k : UInt64 := 5\n  section\n/- c -/\n  def g ( a : UInt64 ) : UInt64 := a + k\n  end\n-- c\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec: a comment on the `section` line (narrow: the line must end after the word)", "def k : UInt64 := 5\nsection -- c\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec: `section` on the line of a def's end (a command may follow on one line)", "def k : UInt64 := 5 section\ndef g ( a : UInt64 ) : UInt64 := a + k end\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec: CR LF", ("def k : UInt64 := 5\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n" + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
+ ("sec: module doc before a section", "def k : UInt64 := 5\n/-! m -/\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: `section` inside an expression", "def g ( a : UInt64 ) : UInt64 := a +\nsection\n 1\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: `end` inside an expression", "section\ndef g ( a : UInt64 ) : UInt64 := a +\nend\n 1\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: `section` inside parentheses", "def g ( a : UInt64 ) : UInt64 := ( a +\nsection\n 1 )\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: `section` between match arms", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\nsection\n  | _ => 1\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: `end` without a section", "def k : UInt64 := 5\nend\n" + M("put [ ] ( k + rd x 0 )")),
+ ("sec reject: one `end` too many", "def k : UInt64 := 5\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: doc comment before `section`", "def k : UInt64 := 5\n/-- d -/\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: attribute before `section`", "def k : UInt64 := 5\n@[inline]\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: named `end` for an unnamed section", "def k : UInt64 := 5\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend Ab1\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec reject: namespace between defs (the later def cannot see the short name)", "def k : UInt64 := 5\nnamespace Ab1\ndef g ( a : UInt64 ) : UInt64 := a + k\nend Ab1\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("sec: namespace between defs, nothing inside used later (narrow)", "def k : UInt64 := 5\nnamespace Ab1\ndef g ( a : UInt64 ) : UInt64 := a + k\nend Ab1\n" + M("put [ ] ( k + rd x 0 )")),
+ ("sec: named section (narrow)", "def k : UInt64 := 5\nsection Ab1\ndef g ( a : UInt64 ) : UInt64 := a + k\nend Ab1\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("protected def (narrow here: valid inside the probe's namespace; at the root Lean rejects it too)", "protected def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( rd x 0 )")),
+ ("`open Nat` between defs (narrow)", "def k : UInt64 := 5\nopen Nat\n" + M("put [ ] ( k + rd x 0 )")),
  # CR LF line ends (Lean's whitespace: a CR is whitespace only right before a LF)
  ("crlf: one-line def", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\n")),
  ("crlf: match arms, layout", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ =>\n    a + 1\n\n"
@@ -98,6 +152,45 @@ P = [
  ("crlf reject: CR CR LF", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\r\n")),
  ("crlf reject: offside arm under CR LF", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n | _ => 1\n\n"
    + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
+ # ASCII arrow `->` (Lean's arrow syntax: unicodeSymbol " → " " -> "): the same token as `→`
+ ("arrow: Nat -> UInt64 -> UInt64", FU.replace("ARR", "->")),
+ ("arrow: mixed -> and →", FU.replace("ARR", "->", 1).replace("ARR", "→")),
+ ("arrow: mixed → and ->", FU.replace("ARR", "→", 1).replace("ARR", "->")),
+ ("arrow: tight Nat->UInt64->UInt64", FU.replace(" ARR ", "->")),
+ ("arrow: line break after ->", FU.replace("Nat ARR", "Nat ->\n    ").replace("ARR", "->")),
+ ("arrow: comment after ->", FU.replace("Nat ARR", "Nat -> /- c -/").replace("ARR", "->")),
+ ("arrow: list and buffer types", "def f : Nat -> List UInt8 -> UInt64 -> List UInt8 -> List UInt8\n  | 0 , x , i , o => o\n"
+   "  | n + 1 , x , i , o => f n x ( i + 1 ) ( put o ( rd x i + 1 ) )\n\n" + M("f ( len' x ) x 0 [ ]")),
+ ("arrow: CR LF", FU.replace("ARR", "->").replace("\n", "\r\n")),
+ ("arrow: a - then a line comment is still a comment", M("put [ ] ( rd x 0 - 1 ) --> not an arrow")),
+ ("arrow reject: - > apart", FU.replace("ARR", "- >")),
+ ("arrow reject: ->> ", FU.replace("ARR", "->>")),
+ ("arrow reject: --> is a comment", FU.replace("ARR", "-->")),
+ ("arrow reject: -> for => in an arm", FU.replace("ARR", "→").replace("=>", "->")),
+ ("arrow reject: -> in a term", M("put [ ] ( rd x 0 -> 1 )")),
+ ("arrow reject: <- in a term", M("put [ ] ( rd x 0 <- 1 )")),
+ ("arrow reject: >- ", FU.replace("ARR", ">-")),
+ ("arrow reject: => for → in a type", FU.replace("ARR", "=>")),
+ # `have x := v ; b` (Lean's term-mode `have`: the value of `let x := v ; b`): the same token as `let`
+ ("have: one binding", M("have a := rd x 0 + 1 ; put [ ] a")),
+ ("have: chain, shadowing", M("have a := rd x 0 ; have a := a * a ; have b := a + rd x 1 ; put ( put [ ] a ) b")),
+ ("have: mixed with let", M("let a := rd x 0 ; have b := a + 1 ; let c := b * 2 ; put [ ] c")),
+ ("have: pair pattern", "def f ( a b : UInt64 ) : UInt64 × UInt64 := have c := a + b ; have ( d , e ) := ( c , a ) ; if d < e then ( d , e ) else ( e , d )\n\n"
+   + M("have ( u , w ) := f ( rd x 0 ) ( rd x 1 ) ; put ( put [ ] u ) w")),
+ ("have: in parentheses and if branches", M("put [ ] ( if rd x 0 == 7 then have a := rd x 1 ; a + 1 else ( have b := 2 ; b ) )")),
+ ("have: in a fuel arm, non-tail self call", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => have q := f n a ; q + 1\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")),
+ ("have: list and buffer values", M("have o := put [ ] ( rd x 0 ) ; have b := bpush bnew ( rd x 1 ) ; put o ( bget b 0 )")),
+ ("have: match in the value", M("have c := match rd x 0 with\n    | 7 => 65\n    | _ => 66 ;\n  put [ ] c")),
+ ("have: body on the next line", M("\n  have a := rd x 0 ;\n  have b := a + 1 ;\n  put [ ] b")),
+ ("have: a name haven stays a name", "def haven : UInt64 := 5\n\n" + M("put [ ] ( haven + rd x 0 )")),
+ ("have reject: have as a variable name", M("let have := rd x 0 ; put [ ] have")),
+ ("have reject: have as a def name", "def have : UInt64 := 5\n\n" + M("put [ ] ( have + rd x 0 )")),
+ ("have reject: no body", M("have a := rd x 0 ;")),
+ ("have reject: = for :=", M("have a = rd x 0 ; put [ ] a")),
+ ("have reject: Have", M("Have a := rd x 0 ; put [ ] a")),
+ ("have reject: unbound body name", M("have a := rd x 0 ; put [ ] b")),
+ ("have reject: offside value argument", "def h ( a : UInt64 ) : UInt64 := a\n\n" + M("\n  have y := h\n  ( rd x 0 ) ;\n  put [ ] y")),
+ ("have: a Nat value (narrow: fuel is not data, as for let)", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("have k := len' x ; put [ ] ( f k 0 )")),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]

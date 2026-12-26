@@ -491,7 +491,7 @@ theorem epi_srun {K : LayW} {C e p q} (s : St) (hC : At C e (epi p q))
 
 /-! ## BPUSH -/
 
-theorem bpush_srun {K : LayW} {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tgt pc)) (hx0 : s.x 0 = 0)
+theorem bpush_srun {K : LayW} {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tgt pc))
     (hsp : (s.x 31).toNat + 16 < 2 ^ 63)
     (hlen : (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat < (s.m ((s.m ((s.x 31).toNat + 8)).toNat + 8)).toNat)
     (hb : (s.m ((s.x 31).toNat + 8)).toNat + 16 + 8 * (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat < 2 ^ 62)
@@ -560,7 +560,7 @@ theorem bpush_srun {K : LayW} {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc
 
 /-! ## BSET -/
 
-theorem bset_srun {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT) (hx0 : s.x 0 = 0)
+theorem bset_srun {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT)
     (hsp : (s.x 31).toNat + 24 < 2 ^ 62)
     (hb : (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat > (s.m ((s.x 31).toNat + 8)).toNat →
       (s.m ((s.x 31).toNat + 16)).toNat + 16 + 8 * (s.m ((s.x 31).toNat + 8)).toNat < 2 ^ 62)

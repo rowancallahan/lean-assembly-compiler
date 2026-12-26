@@ -65,7 +65,7 @@ on QEMU that `B2` compiles the source to `B2` again. Without QEMU, the same chec
   (input bytes in, output bytes out).
 - For the script, add two comment lines: `-- input  (hex): 68 69` and `-- expect (hex): …` (bytes separated by spaces).
 - Names: one lowercase letter, then digits (`f`, `s1`, `g_3`).
-- Scalars are `UInt64` (wrapping). Operators: `+ - *`, `&&& |||` (not `^^^`: the lexer rejects it), `<<< k`, `>>> k` (k a numeral), and in `if`
+- Scalars are `UInt64` (wrapping). Operators: `+ - *`, `&&& |||` (not `^^^`: the lexer rejects it), `<<<`, `>>>` (the amount is any `UInt64` operand; as in Lean it is taken mod 64), and in `if`
   conditions `==` and `<`.
 - `if c then a else b`, `let v := e;` (with the `;`), calls of earlier defs with all arguments.
 - Input: `rd x i` (byte i, 0 past the end), `len x`. Output: `put o b` appends the low byte of `b`; start from `[]`.

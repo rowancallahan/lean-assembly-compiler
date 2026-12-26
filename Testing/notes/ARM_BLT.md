@@ -27,7 +27,7 @@ One new atom, the same shape as `bgeu` (code 12):
 | machine proof | Nano/Run/NatA/Bgeu.lean | `asim_blt` (from `n_cmpbr` with c = 11 and `SignedCmp.bias_lt_iff`, as `armSteps.blt` of rv2arm) |
 | machine proof | Nano/Run/ArmNat.lean | `n_cmpbr`: hypothesis `c < 4` → `c < 4 ∨ c = 11` (what `A64Sem.cmpbr` already states) |
 | dispatch | Nano/Run/NatSeg.lean | `asim_all`: the `.blt` case |
-| translator = spec | Nano/Run/JArmBitsL2.lean | `e25o`, `gA`/`gB`/`gC` follow the source; the `blt` case of `core0` is now the same as `bltu`'s |
+| translator = spec | Nano/Run/JView.lean (was JArmBitsL2.lean) | `e25o`, `gA`/`gB`/`gC` follow the source; the `blt` case of `core0` is now the same as `bltu`'s |
 | translator = spec | Nano/Run/JArmStepB.lean | `stepAt_12` became one `enum_lemmas` template giving `stepAt_12` and `stepAt_23` |
 | translator = spec | Nano/Run/JArmStep.lean, JArmStepAll.lean | code 23 in `candC_codes`, `stepOK_of`, `stepOK` |
 

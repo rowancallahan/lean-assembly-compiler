@@ -113,7 +113,18 @@ theorem rel_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St
   have hwh : K.hi ≤ 0x100000000 := hK.whi
   have hih : K.ib + K.il ≤ 0x100000000 := hK.ibh
   have hoh : K.ob + K.ol ≤ 0x100000000 := hK.obh
-  refine ⟨h.cfg, ?_, ?_, h.x0, h.bb, h.ww, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨⟨?_, ?_, ?_⟩, h.x0, ?_⟩, h.cfg, ?_, ?_, h.bb, h.ww, ?_, ?_⟩
+  · intro a ha k hk
+    have hlt : a + k < 2 ^ 64 := by unfold wok at ha; omega
+    rw [rmem t hlt, h.w a ha k hk, ← cbyte_eq _ _ hk]; rfl
+  · intro a ha
+    have hlt : a < 2 ^ 64 := by unfold io outB at ha; omega
+    rw [rmem t hlt, h.bw a ha, ← cbyte_eq _ _ (Nat.mod_lt _ (by omega))]; rfl
+  · intro a hlt h1 h2
+    rw [rmem t hlt, h.fr a h1 h2]
+  · intro r hr _
+    have : r = 0 ∨ 32 ≤ r := Classical.byContradiction fun hc => hr r (by omega) (by omega) rfl
+    rw [rnone t this, rnone s0 this]
   · show ((t.regs.get? .PC).map UInt64.ofBitVec).getD 0 = UInt64.ofNat (K.base + 4 * 1 * p.1)
     rw [h.pc]; apply UInt64.toNat_inj.1
     simp only [Option.map_some, Option.getD_some, UInt64.toNat_ofBitVec, BitVec.toNat_ofNat, UInt64.toNat_ofNat']
@@ -139,17 +150,6 @@ theorem rel_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St
   · intro j hj h32
     show (rvTarget.M.observe t).register (⟨j, h32⟩ : Fin 32).val = _
     rw [rreg h.cfg ⟨j, h32⟩ (by intro e; simp [Fin.ext_iff] at e; omega), h.x ⟨j, h32⟩]
-  · intro r hr _
-    have : r = 0 ∨ 32 ≤ r := Classical.byContradiction fun hc => hr r (by omega) (by omega) rfl
-    rw [rnone t this, rnone s0 this]
-  · intro a ha k hk
-    have hlt : a + k < 2 ^ 64 := by unfold wok at ha; omega
-    rw [rmem t hlt, h.w a ha k hk, ← cbyte_eq _ _ hk]; rfl
-  · intro a ha
-    have hlt : a < 2 ^ 64 := by unfold io outB at ha; omega
-    rw [rmem t hlt, h.bw a ha, ← cbyte_eq _ _ (Nat.mod_lt _ (by omega))]; rfl
-  · intro a hlt h1 h2
-    rw [rmem t hlt, h.fr a h1 h2]
   · intro a ha
     exact h.fr a (show ¬ wok K (a - a % 8) by unfold wok; omega) (show ¬ outB K a by unfold outB; omega)
 

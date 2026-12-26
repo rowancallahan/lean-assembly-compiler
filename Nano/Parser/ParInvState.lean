@@ -11,10 +11,10 @@ open C BufL ParSpec ParRun
 /-- a Bool as the machine's 0/1 word -/
 def b01 (b : Bool) : UInt64 := if b then 1 else 0
 
-/-- the `a` word of a call task: a def row j, or `512 + p` for prim p -/
+/-- the `a` word of a call task: a def row j, or `ly%cap + p` for prim p -/
 def calleeW : Callee → UInt64
   | .df j => j.toUInt64
-  | .pr p => (512 + p).toUInt64
+  | .pr p => (ly%cap + p).toUInt64
 
 /-- the identifier token at `pos` spells `x` -/
 def NameAt (h : Buf) (pos : UInt64) (x : List Nat) : Prop := ∃ nm, NameOK h pos nm ∧ nm.map UInt64.toNat = x
@@ -41,7 +41,6 @@ def FrameArgs (h : Buf) (arena : List RN) : Frame → UInt64 → UInt64 → Prop
   | .selfArgs nt, a, _ => a = b01 nt
   | .argCheck c k, a, b => a = calleeW c ∧ b.toNat = k
   | .mkCall c n, a, b => a = calleeW c ∧ b.toNat = n
-  | .shiftNum op, a, _ => a.toNat = op
   | .letPairX tl, _, b => b = b01 tl
   | .letPairY x tl, a, b => NameAt h a x ∧ b = b01 tl
   | .stash x, a, _ => NameAt h a x
@@ -80,7 +79,7 @@ def BindsRep (h : Buf) (bs : List Bd) : Prop :=
   ∀ i (hi : i < bs.length), let r := d9 + 4 * i.toUInt64; let bd := bs[i]'hi
     NameAt h (bget h r) bd.name ∧ bget h (r + 1) = bd.slot.toUInt64 ∧ ShOpt h (bget h (r + 2)) bd.sh ∧ bget h (r + 3) = b01 bd.inp
 
-/-- def row j (8 words at d7 + 8j) ↔ `d`; parameter codes at d7 + 4096 + start + i -/
+/-- def row j (8 words at d7 + 8j) ↔ `d`; parameter codes at d6 + start + i -/
 structure RowRep (h : Buf) (j : Nat) (d : DefR) : Prop where
   /-- cell 0: the name position -/
   name : NameAt h (bget h (d7 + 8 * j.toUInt64)) d.name
@@ -92,38 +91,38 @@ structure RowRep (h : Buf) (j : Nat) (d : DefR) : Prop where
   /-- cell 6: the parameter count -/
   nparams : (bget h (d7 + 8 * j.toUInt64 + 6)).toNat = d.params.length
   /-- cell 5: the start of the parameter codes; the list fits the parameter area -/
-  pfit : (bget h (d7 + 8 * j.toUInt64 + 5)).toNat + d.params.length ≤ 4096
+  pfit : (bget h (d7 + 8 * j.toUInt64 + 5)).toNat + d.params.length ≤ ly%npar
   params : ∀ (i : Nat) (hi : i < d.params.length),
-    ShapeCode h (bget h (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64)) (d.params[i]'hi)
+    ShapeCode h (bget h (d6 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64)) (d.params[i]'hi)
 
 def RowZero (h : Buf) (j : Nat) : Prop := ∀ k : UInt64, k.toNat < 8 → bget h (d7 + 8 * j.toUInt64 + k) = 0
 
 /-- the shape table: h[26] rows allocated (≤ 8192); every row from h[26] on has a zero left cell, so no shape code refers to it -/
 def ShRows (h : Buf) : Prop :=
-  (bget h 26).toNat ≤ 8192 ∧ (∀ k : Nat, (bget h 26).toNat ≤ k → k < 8192 → bget h (d7 + 8192 + 3 * k.toUInt64) = 0) ∧
+  (bget h 26).toNat ≤ 8192 ∧ (∀ k : Nat, (bget h 26).toNat ≤ k → k < 8192 → bget h (d6 + d8 + 3 * k.toUInt64) = 0) ∧
   -- every allocated row decodes, and has no Nat component (v10 may return an existing row: its code must be a `ShapeCode`)
-  ∀ k : Nat, k < (bget h 26).toNat → ∃ l r, ShapeCode h (bget h (d7 + 8192 + 3 * k.toUInt64)) l ∧
-    ShapeCode h (bget h (d7 + 8192 + 3 * k.toUInt64 + 1)) r ∧
-    bget h (d7 + 8192 + 3 * k.toUInt64 + 2) = (l.width + r.width).toUInt64 ∧ l ≠ .nt ∧ r ≠ .nt
+  ∀ k : Nat, k < (bget h 26).toNat → ∃ l r, ShapeCode h (bget h (d6 + d8 + 3 * k.toUInt64)) l ∧
+    ShapeCode h (bget h (d6 + d8 + 3 * k.toUInt64 + 1)) r ∧
+    bget h (d6 + d8 + 3 * k.toUInt64 + 2) = (l.width + r.width).toUInt64 ∧ l ≠ .nt ∧ r ≠ .nt
 
 /-- the def table: finished rows, the current row (inside a def) or a zero row (between defs), zero rows above; h[27] = next free
 parameter cell, above every row's parameter list -/
 structure DefTab (h : Buf) (defs : List DefR) (cur : DefR) (inDef : Bool) : Prop where
   /-- h[12]: the number of finished rows -/
   nDefs : (bget h 12).toNat = defs.length
-  defsLe : defs.length ≤ 512
+  defsLe : defs.length ≤ ly%cap
   /-- h[27]: the next free parameter cell -/
-  pfreeLe : (bget h 27).toNat ≤ 4096
+  pfreeLe : (bget h 27).toNat ≤ ly%npar
   /-- every finished row, its parameter list below h[27] -/
   row : ∀ (j : Nat) (hj : j < defs.length), (RowRep h j (defs[j]'hj)) ∧
       ((bget h (d7 + 8 * j.toUInt64 + 5)).toNat + (defs[j]'hj).params.length ≤ (bget h 27).toNat)
   /-- the row after the finished ones: the current def (its parameter list ends at h[27]) inside a def, zero between defs -/
   curRow : if inDef then ((RowRep h defs.length cur) ∧
-      ((bget h (d7 + 8 * defs.length.toUInt64 + 5)).toNat + cur.params.length = (bget h 27).toNat)) ∧ (defs.length < 512)
-    else defs.length < 512 → RowZero h defs.length
-  zeroAbove : ∀ (j : Nat), defs.length < j → j < 512 → RowZero h j
+      ((bget h (d7 + 8 * defs.length.toUInt64 + 5)).toNat + cur.params.length = (bget h 27).toNat)) ∧ (defs.length < ly%cap)
+    else defs.length < ly%cap → RowZero h defs.length
+  zeroAbove : ∀ (j : Nat), defs.length < j → j < ly%cap → RowZero h j
   /-- the parameter cells from h[27] on are zero -/
-  pfreeZero : ∀ (i : Nat), (bget h 27).toNat ≤ i → i < 4096 → bget h (d7 + 4096 + i.toUInt64) = 0
+  pfreeZero : ∀ (i : Nat), (bget h 27).toNat ≤ i → i < ly%npar → bget h (d6 + i.toUInt64) = 0
   shRows : ShRows h
   hashRows : HashRep h ((if inDef then defs ++ [cur] else defs).map DefR.name)
 
@@ -138,7 +137,7 @@ theorem DefsRep.hash {h : Buf} {st : St} {b : Bool} (r : DefsRep h st b) :
   exact r.hashRows
 
 theorem DefsRep.len {h : Buf} {st : St} {b : Bool} (r : DefsRep h st b) :
-    ((if b then rows st else st.defs).map DefR.name).length ≤ 512 := by
+    ((if b then rows st else st.defs).map DefR.name).length ≤ ly%cap := by
   have rl := r.defsLe; have rc := r.curRow
   cases b
   · simpa using rl
@@ -148,7 +147,7 @@ theorem DefsRep.len {h : Buf} {st : St} {b : Bool} (r : DefsRep h st b) :
 
 /-- the emitted words follow the token sentinel 0 at the end of the heap -/
 def OutRep (h : Buf) (ts : Buf) (out : List UInt64) : Prop :=
-  h.length = 185408 + ts.length + 1 + out.length ∧ h.drop (185408 + ts.length + 1) = out
+  h.length = ly%tok + ts.length + 1 + out.length ∧ h.drop (ly%tok + ts.length + 1) = out
 
 def _root_.ParRun.Frame.isDefs : Frame → Bool
   | .defs => true

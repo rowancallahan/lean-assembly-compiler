@@ -324,7 +324,7 @@ theorem fin2_bpush {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0
     subst hH
     have h31 : hb ≤ (s2.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
     have hal := bufInfo_al hbi
-    obtain ⟨s3, hk, hm, hx, hb', hxr⟩ := bpush_srun (K := KL) s2 hC z2 hl (by rw [ml, mc]; exact hg.1)
+    obtain ⟨s3, hk, hm, hx, hb', hxr⟩ := bpush_srun (K := KL) s2 hC hl (by rw [ml, mc]; exact hg.1)
       (by rw [ml]; exact hg.2) (by simpa using K2.wok h31 (i := 0) (by omega)) (K2.wok h31 (i := 1) (by omega))
       (hread_wok hR K2 A2 hrl) (hread_wok hR K2 A2 hrc)
       (by rw [ml]; exact heap_wok hR K2 (by omega) (by omega) (by omega))
@@ -387,7 +387,7 @@ theorem fin3_bset {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 
     · right; exact hi
   have h31 : hb ≤ (s3.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
   have hal := bufInfo_al hbi
-  obtain ⟨s4, hk, hm, hx, hb', hxr⟩ := bset_srun (K := KL) s3 hC z3 hl (by
+  obtain ⟨s4, hk, hm, hx, hb', hxr⟩ := bset_srun (K := KL) s3 hC hl (by
     intro hg; rw [ml] at hg; rcases hB with h | h
     · exact h
     · omega) (by simpa using K3.wok h31 (i := 0) (by omega)) (K3.wok h31 (i := 1) (by omega))

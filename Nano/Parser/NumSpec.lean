@@ -12,8 +12,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   a literal-only shift operand.  Accepted Nat classes only compare and select literals below 2^64 (the lexer rejects
   larger numerals), where the word values agree with Lean's Nat.
 * ELABORATION ORDER (shape rules, SYNTAX_EXP.md "B"): Lean postpones `match`, which after desugaring is
-  a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift-left operand
-  (LEAN_DIFF M15, M16); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
+  a let; so no let on the result spine (if branches, let bodies) of an operator, comparison or shift operand
+  (LEAN_DIFF M15, M16; the shift amount too: no type is expected there, VAR_SHIFT.md); no literal operand left of an operand holding a shift (`reach`) in an operator tree or
   comparison (M12); where no type is
   expected (a let value or tuple field, an operand), no `if` with a literal branch and a branch that waits, nor
   with a literal then-branch and a default event (below) in the else-branch (`mixIte`);
@@ -31,8 +31,8 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   else-branch; the two arms of a loop), where Lean has nothing left to elaborate after it.  A `match` with a literal
   pattern whose discriminant has no type yet makes the discriminant a Nat at once (`match 31 with | 5 => a | p => p`,
   `let v := 3; match v with | 2 => a | _ => v`: Lean rejects); after desugaring that is a let whose body starts with
-  `if slot == literal` (`mLike`), so (b) also counts such a let on the tail walk as an event unless its value is a prim
-  or a call (`typedV`).  Comparisons shield what is
+  `if slot == literal` (`mLike`), so (b) also counts such a let on the tail walk as an event unless its value is typed
+  at once (`typedV`: a prim, a call, a parameter, or an operator on one of these as left operand).  Comparisons shield what is
   outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
   Order-free, hence conservative: Lean accepts a def whose numeral is given its type before the event. -/
 import Nano.Parser.ParSpec
@@ -100,23 +100,29 @@ def leaves : Nat → Nd → List Nd
 def mLike (s : Nat) : Nd → Bool
   | .ite c (.loc s' _) (.const _) _ _ => c == 1 && s' == s
   | _ => false
-/-- a let value Lean has a type for at once: a prim or a call -/
-def typedV : Nd → Bool
+/-- an operand Lean has a type for at once (`np`: the parameter slots are those below `np`; a let's slot is not): a
+prim, a call, a parameter -/
+def typedL (np : Nat) : Nd → Bool
   | .prim .. => true
   | .call .. => true
+  | .loc s _ => s < np
   | _ => false
+/-- a let value Lean has a type for at once: `typedL`, or an operator on a `typedL` left operand -/
+def typedV (np : Nat) : Nd → Bool
+  | .bin _ a _ => typedL np a
+  | e => typedL np e
 
 /-- the tail walk from `e` meets a default event: a shift or a let below a let's value or a then-branch, or below the
 expression the walk ends in (a let on the walk itself is none: Lean has nothing left to elaborate after its body) -/
-def tl : Nat → Nd → Bool
-  | f + 1, .letE s _ v b => reach f v || (mLike s b && !typedV v) || tl f b
-  | f + 1, .ite _ _ _ t e => reach f t || tl f e
+def tl (np : Nat) : Nat → Nd → Bool
+  | f + 1, .letE s _ v b => reach f v || (mLike s b && !typedV np v) || tl np f b
+  | f + 1, .ite _ _ _ t e => reach f t || tl np f e
   | f, e => reach f e
 
 /-- a def body has a default event: the tail walk of the body, or of each arm of a loop -/
-def evt (f : Nat) : Nd → Bool
-  | .loop z s => tl f z || tl f s
-  | e => tl f e
+def evt (np f : Nat) : Nd → Bool
+  | .loop z s => tl np f z || tl np f s
+  | e => tl np f e
 
 /-- the order and spine rules for the operands `ls` of one operator tree or comparison -/
 def shapeOk (f : Nat) (ws : List Nat) (env : List Bool) (ls : List Nd) : Bool :=
@@ -164,7 +170,7 @@ def col : Nat → List Nat → List Nat → List Bool → Nat → Nd → R
     else match e with
     | .bin op a b =>
       if isShift op then
-        R.app ([], !isL f ws env a && !spineLet f a && !mixIte f ws env a && !mixIte f ws env b)
+        R.app ([], !isL f ws env a && !spineLet f a && !mixIte f ws env a && !mixIte f ws env b && !spineLet f b)
           ((col f ks ws env 1 a).app (col f ks ws env 1 b))
       else
         let ls := leaves f e
@@ -275,7 +281,7 @@ def numOkD (ks ws : List Nat) (df : DefA) : Bool :=
   let (gs, shape) := colD ks ws df
   let u := markD 1 gs df
   let n := markD 2 gs df
-  shape && lateOk (2 ^ 24) df.body && (gs.all (·.vs.isEmpty) || !evt (2 ^ 24) df.body) && gs.all fun g =>
+  shape && lateOk (2 ^ 24) df.body && (gs.all (·.vs.isEmpty) || !evt df.npw (2 ^ 24) df.body) && gs.all fun g =>
     let isU := g.d == 1 || g.vs.any u.contains
     let isN := g.d == 2 || g.vs.any n.contains
     !(isU && isN) && !(g.ar && !isU)

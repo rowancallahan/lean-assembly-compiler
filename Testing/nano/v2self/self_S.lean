@@ -55,7 +55,8 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let r22 := if d == 7 then if c == 115 then if rd x (p + 1) == 101 then if rd x (p + 2) == 99 then if rd x (p + 3) == 116 then if rd x (p + 4) == 105 then if rd x (p + 5) == 111 then if rd x (p + 6) == 110 then 98 else r21 else r21 else r21 else r21 else r21 else r21 else r21 else r21;
   let r23 := if d == 9 then if c == 110 then if rd x (p + 1) == 97 then if rd x (p + 2) == 109 then if rd x (p + 3) == 101 then if rd x (p + 4) == 115 then if rd x (p + 5) == 112 then if rd x (p + 6) == 97 then if rd x (p + 7) == 99 then if rd x (p + 8) == 101 then 92 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22;
   let r24 := if d == 7 then if c == 112 then if rd x (p + 1) == 114 then if rd x (p + 2) == 105 then if rd x (p + 3) == 118 then if rd x (p + 4) == 97 then if rd x (p + 5) == 116 then if rd x (p + 6) == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
-  r24
+  let r25 := if d == 4 then if c == 104 then if rd x (p + 1) == 97 then if rd x (p + 2) == 118 then if rd x (p + 3) == 101 then 2 else r24 else r24 else r24 else r24 else r24;
+  r25
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
@@ -67,7 +68,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 40 then 6
     else if c == 41 then 7
     else if c == 43 then 10
-    else if c == 45 then if d == 45 then 94 else 11
+    else if c == 45 then if d == 45 then 94 else if d == 62 then 99 else 11
     else if c == 42 then 12
     else if c == 59 then 13
     else if c == 44 then 15
@@ -227,6 +228,12 @@ def s16 (x : List UInt8) (p e : UInt64) : UInt64 :=
     if c == 105 then if rd x (p + 1) == 110 then if rd x (p + 2) == 108 then if rd x (p + 3) == 105 then if rd x (p + 4) == 110 then if rd x (p + 5) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 9 then
     if c == 114 then if rd x (p + 1) == 101 then if rd x (p + 2) == 100 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 105 then if rd x (p + 6) == 98 then if rd x (p + 7) == 108 then if rd x (p + 8) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 4 then
+    if c == 115 then if rd x (p + 1) == 105 then if rd x (p + 2) == 109 then if rd x (p + 3) == 112 then 1 else 0 else 0 else 0 else 0
+  else if d == 8 then
+    if c == 110 then if rd x (p + 1) == 111 then if rd x (p + 2) == 105 then if rd x (p + 3) == 110 then if rd x (p + 4) == 108 then if rd x (p + 5) == 105 then if rd x (p + 6) == 110 then if rd x (p + 7) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  else if d == 10 then
+    if c == 115 then if rd x (p + 1) == 112 then if rd x (p + 2) == 101 then if rd x (p + 3) == 99 then if rd x (p + 4) == 105 then if rd x (p + 5) == 97 then if rd x (p + 6) == 108 then if rd x (p + 7) == 105 then if rd x (p + 8) == 122 then if rd x (p + 9) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else 0
 
 def s14 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
@@ -290,21 +297,27 @@ def s40 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, a => a
   | n + 1, x, i, e, a => if i < e then s40 n x (i + 1) e (if rd x i == 98 then a + 1 else a) else a
 
-def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
-  | 0, x, p, o => bnew
-  | n + 1, x, p, o =>
+-- `w`: byte offsets (in text order) where a `;` token is put before the token that starts there, then one more word
+-- (the output of the layout scan `l28`, Nano/Lexer/Lay.lean); `j`: the next of them.  1 = `p` is that offset
+def s44 (w : Buf) (j p : UInt64) : UInt64 := if j + 1 < bsize w then (if bget w j == p then 1 else 0) else 0
+
+def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
+  | 0, x, p, o, w, j => bnew
+  | n + 1, x, p, o, w, j =>
     let k := s4 x p;
-    if k == 0 then
+    if s44 w j p == 1 then s9 n x p (q0 o 13) w (j + 1)
+    else if k == 0 then
       (let e := s1 (len' x) x p;
        let b := s36 x p e;
        let q := if b == 10 then p else p + 2;
        if b == 0 then bnew
-       else if s34 (len' x) x q e 0 b 1 == 1 then s9 n x e (s8 (s35 (len' x) x q e 0 b) (q0 o 5)) else bnew)
-    else if k == 91 then o
-    else if k == 90 then s9 n x (p + 1) o
-    else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) else bnew
-    else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14))
-    else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o
+       else if s34 (len' x) x q e 0 b 1 == 1 then s9 n x e (s8 (s35 (len' x) x q e 0 b) (q0 o 5)) w j else bnew)
+    else if k == 91 then (if j + 1 == bsize w then o else bnew)
+    else if k == 90 then s9 n x (p + 1) o w j
+    else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) w j else bnew
+    else if k == 14 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j
+    else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o w j
+    else if k == 99 then s9 n x (p + 2) (q0 o 17) w j
     else if s23 k == 1 then
       let q := s5 x p k;
       let a := s13 (len' x) x q;
@@ -313,22 +326,23 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf
       let m := if k == 97 then 49 else k0 + 48;
       let m2 := if k == 97 then 51 else k0 + 50;
       if s22 x q a b e k == 1 then
-        if a == b then s9 n x e (q0 o m2) else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14))
+        if a == b then s9 n x e (q0 o m2) w j else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14)) w j
       else bnew
-    else if k == 93 then if s17 x (s5 x p k) 0 == 1 then s9 n x (s5 x p k) o else bnew
+    else if k == 93 then if s17 x (s5 x p k) 0 == 1 then s9 n x (s5 x p k) o w j else bnew
     else if k == 95 then
       let b := if rd x (p + 2) == 45 then s15 (len' x) x (p + 3) else if rd x (p + 2) == 33 then s15 (len' x) x (p + 3) else p + 3;
       if b == 0 then bnew else if s11 (len' x) x b 0 == 0 then bnew
-      else if rd x (p + 2) == 45 then if s17 x (s11 (len' x) x b 0) 2 == 1 then s9 n x (s11 (len' x) x b 0) o else bnew
-      else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o else bnew
-      else s9 n x (s11 (len' x) x b 0) o
+      else if rd x (p + 2) == 45 then if s17 x (s11 (len' x) x b 0) 2 == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew
+      else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew
+      else s9 n x (s11 (len' x) x b 0) o w j
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
-        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o else bnew)
+        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j else bnew)
       else bnew
-    else s9 n x (s5 x p k) (q0 o k)
+    else s9 n x (s5 x p k) (q0 o k) w j
 
-def s10 (x : List UInt8) : Buf := s9 16777216 x 0 bnew
+-- the raw lexer: no `;` is put in (`s10`, Nano/Lexer/Lay.lean, is the lexer the driver calls: it handles a `let` without `;`)
+def s43 (x : List UInt8) : Buf := s9 16777216 x 0 bnew (bpush bnew 0) 0
 
 -- ===== Lay =====
 -- the column width of a byte (0: a UTF-8 continuation byte)
@@ -476,19 +490,46 @@ def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 
--- the scan from byte i
-def l9 : Nat → List UInt8 → UInt64 → Buf → UInt64
-  | 0, x, i, h => if i < len x then 0 else bget h 7
-  | n + 1, x, i, h =>
+-- NL: does the token at the scan start the body of a `let` without `;`? a: 1 for if / let / match, 0 for a token that
+-- can be an argument; q: l8's answer (the positions up to the innermost let of the depth, 0: none); 0: no, else q
+def l21 (h : Buf) (a q : UInt64) : UInt64 :=
+  let s := bget h 8;
+  if bget h 1 == 1 then
+    if bget h 2 == 1 then
+      if q == 0 then 0
+      else if a == 1 then q
+      else if bget h (6 + 4 * s) == 0 then 0
+      else if bget h (7 + 4 * s) < bget h 0 then 0 else q
+    else 0
+  else 0
+
+-- NL for the word from i to j (headers, scope words, then / else / with never start a body)
+def l22 (x : List UInt8) (i j : UInt64) (h : Buf) (q : UInt64) : UInt64 :=
+  let k := s3 x i j;
+  let w := l18 x i j;
+  if k == 1 then 0 else if k == 93 then 0 else if k == 97 then 0 else if k == 92 then 0 else if k == 98 then 0
+  else if w == 1 then l21 h 1 q else if k == 2 then l21 h 1 q else if k == 32 then l21 h 1 q
+  else if k == 33 then 0 else if k == 34 then 0 else if w == 2 then 0 else l21 h 0 q
+
+-- close the let (r - 1 positions stay) when r is not 0; the token then follows no argument-taking token
+def l23 (h : Buf) (r : UInt64) : Buf := if r == 0 then h else bset (bset h 8 (r - 1)) 2 0
+
+-- record the offset i when r is not 0
+def l24 (o : Buf) (r i : UInt64) : Buf := if r == 0 then o else bpush o i
+
+-- the scan from byte i; o: the offsets of the NL body starts so far; the result: o, then the verdict
+def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
+  | 0, x, o, i, h => bpush o (if i < len x then 0 else bget h 7)
+  | n + 1, x, o, i, h =>
     if i < len x then
       let c := rd x i;
       let k := bget h 0;
-      if c == 10 then l9 n x (i + 1) (bset (bset (bset h 0 0) 1 1) 3 0)
-      else if c == 32 then l9 n x (i + 1) (bset (bset h 0 (k + 1)) 3 0)
-      else if c == 13 then l9 n x (i + 1) (bset (bset h 0 (k + 1)) 3 0)
+      if c == 10 then l9 n x o (i + 1) (bset (bset (bset h 0 0) 1 1) 3 0)
+      else if c == 32 then l9 n x o (i + 1) (bset (bset h 0 (k + 1)) 3 0)
+      else if c == 13 then l9 n x o (i + 1) (bset (bset h 0 (k + 1)) 3 0)
       else if c == 45 then
-        if rd x (i + 1) == 45 then l9 n x (s12 (len' x) x (i + 2) 10) (bset h 3 0)
-        else l9 n x (i + 1) (l16 h 0 (k + 1))
+        if rd x (i + 1) == 45 then l9 n x o (s12 (len' x) x (i + 2) 10) (bset h 3 0)
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 47 then
         if rd x (i + 1) == 45 then
           if rd x (i + 2) == 45 then
@@ -496,54 +537,83 @@ def l9 : Nat → List UInt8 → UInt64 → Buf → UInt64
             let (c1, w1) := z;
             let (j, z2) := l3 (len' x) x p 0 c1 w1;
             let (c2, w2) := z2;
-            l9 n x j (l14 h c2)
+            l9 n x o j (l14 h c2)
           else if rd x (i + 2) == 33 then
             let (p, z) := l4 (len' x) x (i + 3) (k + 3) 0;
             let (c1, w1) := z;
             let (j, z2) := l3 (len' x) x p 0 c1 w1;
             let (c2, w2) := z2;
             let b := if w2 == 1 then 1 else bget h 1;
-            l9 n x j (bset (bset (bset h 0 c2) 1 b) 3 0)
+            l9 n x o j (bset (bset (bset h 0 c2) 1 b) 3 0)
           else
             let (j, z2) := l3 (len' x) x (i + 2) 0 (k + 2) 0;
             let (c2, w2) := z2;
             let b := if w2 == 1 then 1 else bget h 1;
-            l9 n x j (bset (bset (bset h 0 c2) 1 b) 3 0)
-        else l9 n x (i + 1) (l16 h 0 (k + 1))
+            l9 n x o j (bset (bset (bset h 0 c2) 1 b) 3 0)
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 124 then
         if rd x (i + 1) == 124 then
-          (if rd x (i + 2) == 124 then l9 n x (i + 3) (l16 h 0 (k + 3)) else l9 n x (i + 2) (l16 h 0 (k + 2)))
-        else l9 n x (i + 1) (l17 h)
+          (if rd x (i + 2) == 124 then l9 n x o (i + 3) (l16 h 0 (k + 3)) else l9 n x o (i + 2) (l16 h 0 (k + 2)))
+        else l9 n x o (i + 1) (l17 h)
       else if c == 64 then
         if rd x (i + 1) == 91 then
           let j := s12 (len' x) x (i + 2) 93;
-          l9 n x (j + 1) (l14 h (k + (j + 1 - i)))
-        else l9 n x (i + 1) (l16 h 0 (k + 1))
+          l9 n x o (j + 1) (l14 h (k + (j + 1 - i)))
+        else l9 n x o (i + 1) (l16 h 0 (k + 1))
       else if c == 40 then
         let d := bget h 6;
-        l9 n x (i + 1) (bset (l13 h 1 0 (k + 1)) 6 (d + 1))
+        let r := l21 h 0 (l8 (len' x) h d (bget h 8));
+        l9 n x (l24 o r i) (i + 1) (bset (l13 (l23 h r) 1 0 (k + 1)) 6 (d + 1))
       else if c == 41 then
         let d := bget h 6;
         let e := if d == 0 then 0 else d - 1;
-        l9 n x (i + 1) (bset (l7 (len' x) (l13 h 0 1 (k + 1)) d) 6 e)
-      else if c == 91 then l9 n x (i + 1) (l13 h 1 0 (k + 1))
-      else if c == 93 then l9 n x (i + 1) (l13 h 0 1 (k + 1))
+        l9 n x o (i + 1) (bset (l7 (len' x) (l13 h 0 1 (k + 1)) d) 6 e)
+      else if c == 91 then
+        let r := l21 h 0 (l8 (len' x) h (bget h 6) (bget h 8));
+        l9 n x (l24 o r i) (i + 1) (l13 (l23 h r) 1 0 (k + 1))
+      else if c == 93 then l9 n x o (i + 1) (l13 h 0 1 (k + 1))
       else if c == 59 then
         let d := bget h 6;
         let g := l13 h 0 0 (k + 1);
         let r := l8 (len' x) g d (bget g 8);
-        l9 n x (i + 1) (if r == 0 then g else bset g 8 (r - 1))
+        l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
-        (if rd x (i + 1) == 62 then l9 n x (i + 2) (l16 h 2 (k + 2)) else l9 n x (i + 1) (l16 h 0 (k + 1)))
+        (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
-        l9 n x j (l19 x i j h)
-      else l9 n x (i + 1) (l16 h 0 (k + l2 c))
-    else bget h 7
+        let r := l22 x i j h (l8 (len' x) h (bget h 6) (bget h 8));
+        l9 n x (l24 o r i) j (l19 x i j (l23 h r))
+      else l9 n x o (i + 1) (l16 h 0 (k + l2 c))
+    else bpush o (bget h 7)
+
+-- the whole scan: the offsets of the NL body starts, then the verdict
+def l28 (x : List UInt8) : Buf :=
+  l9 (len' x) x bnew 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
 
 -- the layout check: 1 accepted, 0 rejected
 def l10 (x : List UInt8) : UInt64 :=
-  l9 (len' x) x 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
+  let o := l28 x;
+  bget o (bsize o - 1)
+
+-- 1: the token words from i have as many `;` (b) as `let` (a); m: inside an identifier
+def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, m, a, b => 0
+  | n + 1, t, i, m, a, b =>
+    if i < bsize t then
+      let k := bget t i;
+      if m == 1 then (if k == 0 then l27 n t (i + 1) 0 a b else l27 n t (i + 2) 1 a b)
+      else if k == 5 then l27 n t (i + 9) 0 a b
+      else if k == 14 then l27 n t (i + 1) 1 a b
+      else if k == 2 then l27 n t (i + 1) 0 (a + 1) b
+      else if k == 13 then l27 n t (i + 1) 0 a (b + 1)
+      else l27 n t (i + 1) 0 a b
+    else if a == b then 1 else 0
+
+-- the lexer: the raw lexer s43 when every let has its `;`; else the lexer loop with the NL body starts of the layout
+-- scan (a `;` token before the token at each)
+def s10 (x : List UInt8) : Buf :=
+  let t := s43 x;
+  if l27 16777216 t 0 0 0 0 == 1 then t else s9 16777216 x 0 bnew (l28 x) 0
 
 -- ===== NameTab =====
 /- Nano/Lexer/NameTab: the names of NameSpec.rootNames (but `inst` + capital letter: `C.j4` rejects that shape) as
@@ -893,10 +963,15 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | n + 1, t, i, ph, s, d, o =>
     if i < bsize t then
       let k := bget t i;
+      let w := if i + 1 < bsize t then bget t (i + 1) else 1;
+      let b := if w == 1 then w else if 47 < w then if w < 52 then 1 else 0 else 0;
       if k == 48 then
         if ph == 0 then if i + 1 < bsize t then if t0 t (i + 1) == 0 then bnew
           else t16 n t (t0 t (i + 1)) 0 (t18 s d (i + 1)) (d + 1) o else bnew else bnew
-      else if k == 50 then if ph == 0 then t16 n t (i + 1) 0 (t18 s d 0) (d + 1) o else bnew
+      else if k == 50 then
+        if ph == 0 then t16 n t (i + 1) 0 (t18 s d 0) (d + 1) o
+        else if ph == 1 then if b == 1 then t16 n t (i + 1) 1 (t18 s d 0) (d + 1) o else bnew
+        else bnew
       else if k == 49 then
         if i + 1 < bsize t then if t0 t (i + 1) == 0 then bnew else if 0 < d then
           let a := bget s (d - 1);
@@ -906,7 +981,10 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
             else bnew
           else bnew
         else bnew else bnew
-      else if k == 51 then if 0 < d then if bget s (d - 1) == 0 then t16 n t (i + 1) 2 s (d - 1) o else bnew else bnew
+      else if k == 51 then if 0 < d then if bget s (d - 1) == 0 then
+          if ph == 1 then if b == 1 then t16 n t (i + 1) 1 s (d - 1) o else bnew
+          else t16 n t (i + 1) 2 s (d - 1) o
+        else bnew else bnew
       else if ph == 2 then bnew
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
@@ -928,25 +1006,27 @@ def y5 : Nat → Buf → Buf
   | 0, h => h
   | n + 1, h => y5 n (bpush h 0)
 
--- LAYOUT BEGIN (generated by Testing/nano/v2self/gen_layout.py real; regions are consecutive: bases are prefix sums of the capacities, written as numerals
--- so a base costs one call; [d9 + d10, d11) holds the 1024 def-name hash buckets (v84, v8), tokens start at d11)
+-- LAYOUT BEGIN (generated by Testing/nano/v2self/gen_layout.py; regions are consecutive: bases are prefix sums of the capacities, written as numerals
+-- so a base costs one call; def rows (8 words each) at d7, parameter codes at d6, shape rows (3 words each) at d6 + d8, bindings at d9;
+-- [d9 + d10, d11) holds the 1024 def-name hash buckets (v84, v8), tokens start at d11)
+-- d2 = the DEF CAP (also the callee id of prim p: d2 + p); d8 = the number of parameter codes of all defs together
 def d1 : UInt64 := 64
-def d2 : UInt64 := 12288
+def d2 : UInt64 := 2048
 def d3 : UInt64 := 12352
 def d4 : UInt64 := 4096
 def d5 : UInt64 := 16448
-def d6 : UInt64 := 131072
+def d6 : UInt64 := 163904
 def d7 : UInt64 := 147520
-def d8 : UInt64 := 32768
-def d9 : UInt64 := 180288
+def d8 : UInt64 := 8192
+def d9 : UInt64 := 196672
 def d10 : UInt64 := 4096
-def d11 : UInt64 := 185408
+def d11 : UInt64 := 201792
 -- slot counts (direct index bounds; no k*x+c arithmetic): tasks, nodes, bindings, shapes
 def d12 : UInt64 := 4096
 def d13 : UInt64 := 16384
 def d14 : UInt64 := 1024
 def d15 : UInt64 := 8192
-def y15 (h : Buf) : Buf := y5 185408 h
+def y15 (h : Buf) : Buf := y5 201792 h
 -- LAYOUT END
 
 def y0 : Nat → Buf → UInt64 → UInt64
@@ -1046,7 +1126,7 @@ def v210 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
   | 0, h, a, s1, i, c, g => 0
   | n + 1, h, a, s1, i, c, g =>
     if i == c then 1 else
-    let w := bget h (d7 + 4096 + s1 + i);
+    let w := bget h (d6 + s1 + i);
     let ip := if w == 3 then (if g == 0 then k1 else k0) else k0;
     let ia := if bget h ((d5 + 8*a) + 0) == 2 then if bget h ((d5 + 8*a) + 2) == 0 then k1 else k0 else k0;
     let g2 := if w == 3 then k1 else g;
@@ -1175,13 +1255,13 @@ def v8 (h : Buf) (j x : UInt64) : Buf :=
   v83 16777216 h j x (bget h (d9 + d10 + (v84 16777216 h (x + 1) 0 &&& 1023)))
 
 def v9 (h : Buf) (s : UInt64) : Buf :=
-  let z9 := if s < 5 then 1 else bget h ((d7 + 8192) + 3*(s - 5) + 2);
+  let z9 := if s < 5 then 1 else bget h ((d6 + d8) + 3*(s - 5) + 2);
   bset h 31 z9
 
 def v10 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, h, x, y, j => bset h 0 0
   | n + 1, h, x, y, j =>
-    let b := d7 + 8192 + 3*j;
+    let b := d6 + d8 + 3*j;
     if j == bget h 26 then
       if x == 4 then bset h 0 0 else if y == 4 then bset h 0 0 else
       if j < d15 then
@@ -1199,11 +1279,11 @@ def v10 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
     else v10 n h x y (j + 1)
 
 def v14 (h : Buf) (x j : UInt64) : Buf :=
-  let z9 := if x < 512 then bget h ((d7 + 4096) + (bget h (d7 + 8 * (x) + 5)) + j) else v90 (x - 512) j;
+  let z9 := if x < d2 then bget h (d6 + (bget h (d7 + 8 * (x) + 5)) + j) else v90 (x - d2) j;
   bset h 31 z9
 
 def v15 (h : Buf) (a : UInt64) : Buf :=
-  let z9 := if a < 512 then (bget h (d7 + 8 * (a) + 6)) else v91 (a - 512);
+  let z9 := if a < d2 then (bget h (d7 + 8 * (a) + 6)) else v91 (a - d2);
   bset h 31 z9
 
 def v93 (h : Buf) (x b : UInt64) : Buf :=
@@ -1216,8 +1296,8 @@ def v93 (h : Buf) (x b : UInt64) : Buf :=
     let z40 := ((bget h 3) + 1);
     let h := bset h (3) z40;
     let z40 := ((bget h 8));
-    let h := v1 h 45 (512 + j) z40;
-    let h := v1 h 44 (512 + j) (v91 j);
+    let h := v1 h 45 (d2 + j) z40;
+    let h := v1 h 44 (d2 + j) (v91 j);
     h
 
 def v100 (h : Buf) (a b : UInt64) : Buf :=
@@ -1238,30 +1318,12 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
       if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 4)) == 0 then
         let z40 := ((bget h 3) + 1);
         let h := bset h (3) z40;
-        if o == 6 then let h := v1 h 2 (a) (0);
-          let h := v1 h 49 (o) (0);
-          h else if o == 7 then let h := v1 h 2 (a) (0);
-          let h := v1 h 49 (o) (0);
-          h else let h := v1 h 2 (a) (0);
-          let h := v1 h 5 (o) (0);
-          let h := v1 h 1 (r + 1) (2);
-          h
+        let h := v1 h 2 (a) (0);
+        let h := v1 h 5 (o) (0);
+        let h := v1 h 1 (r + 1) (2);
+        h
       else
         bset h 0 0
-
-def v102 (h : Buf) (a b : UInt64) : Buf :=
-  if (bget h (d11 + (bget h 3) + 0)) == 5 then
-    let z40 := (bget h 3);
-    let h := v87 h z40;
-    let z21 := bget h 31;
-    let v := z21;
-    let z40 := ((bget h 3) + 9);
-    let h := bset h (3) z40;
-    let h := v5 h (1) (v) (0) (1) (0) (0);
-    let h := v1 h 5 (a) (0);
-    h
-  else
-    bset h 0 0
 
 def v103 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) == 1 then
@@ -1320,8 +1382,8 @@ def v104b (h : Buf) (a b : UInt64) : Buf :=
                   bset h 0 0
                 else
                   let z40 := ((bget h 8));
-                  let h := v1 h 45 (512 + u) z40;
-                  let h := v1 h 44 (512 + u) (v91 u);
+                  let h := v1 h 45 (d2 + u) z40;
+                  let h := v1 h 44 (d2 + u) (v91 u);
                   h
               else
                 let j := (bget h 22) - 1;
@@ -1547,8 +1609,8 @@ def v117 (h : Buf) (a b : UInt64) : Buf :=
     let h := bset h (11) (s + (z21));
     if 4 < w then
       let x := (bget h 29);
-      let l := (bget h ((d7 + 8192) + 3*(w - 5)));
-      let r := (bget h ((d7 + 8192) + 3*(w - 5) + 1));
+      let l := (bget h ((d6 + d8) + 3*(w - 5)));
+      let r := (bget h ((d6 + d8) + 3*(w - 5) + 1));
       let h := v9 h (l);
       let z21 := bget h 31;
       let z := s + (z21);
@@ -1651,11 +1713,11 @@ def v122 (h : Buf) (a b : UInt64) : Buf :=
         bset h 0 0
 
 def v123 (h : Buf) (a b : UInt64) : Buf :=
-  if a < 512 then
+  if a < d2 then
     let z40 := ((bget h (d7 + 8 * (a) + 3)));
     v5 h (8) (a) (b) z40 (0) (b)
   else
-    v5 h (9) (a - 512) (0) (v92 (a - 512)) (0) (b)
+    v5 h (9) (a - d2) (0) (v92 (a - d2)) (0) (b)
 
 /-- a self-call of the loop being defined (after its name): the fuel binder, then the state arguments.  a = 0 (tail position):
 `v125` decides; a = 1 (G5, not tail position): CALL of this def with `LOCAL 0 1` (the fuel slot) first, of the def's result shape -/
@@ -1756,7 +1818,7 @@ def v127 (h : Buf) (a b : UInt64) : Buf :=
         let z40 := (bget h 12);
         let h := v8 h z40 x;
         if (bget h 22) == 0 then
-          if (bget h 12) < 512 then
+          if (bget h 12) < d2 then
             let z40 := ((bget h 3) + 1);
             let h := v86 16777216 h z40;
             let z40 := (d7 + 8 * ((bget h 12)) + 0);
@@ -1908,8 +1970,8 @@ def v133 (h : Buf) (a b : UInt64) : Buf :=
     let h := bset h (11) z40;
     let h :=
     let j := (bget h 27);
-        if j < 4096 then
-          let h := bset h ((d7 + 4096) + j) (w);
+        if j < d8 then
+          let h := bset h (d6 + j) (w);
           let h := bset h (27) (j + 1);
           let z40 := (d7 + 8 * ((bget h 12)) + 2);
           let z41 := ((bget h (d7 + 8 * ((bget h 12)) + 2)) + 1 - n1);
@@ -1944,7 +2006,7 @@ def v203 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, h, s1, c => 0
   | n + 1, h, s1, c =>
     if c == 0 then 0
-    else if bget h (d7 + 4096 + s1 + c - 1) == 3 then 1
+    else if bget h (d6 + s1 + c - 1) == 3 then 1
     else v203 n h s1 (c - 1)
 
 def v200 (h : Buf) (w n1 : UInt64) : Buf :=
@@ -1952,8 +2014,8 @@ def v200 (h : Buf) (w n1 : UInt64) : Buf :=
   let j := bget h 27;
   let a := bget h (f+2);
   let b6 := bget h (f+6);
-  if j < 4096 then
-    let h := bset h (d7+4096+j) w;
+  if j < d8 then
+    let h := bset h (d6+j) w;
     let h := bset h 27 (j+1);
     bset (bset h (f+2) (a + 1 - n1)) (f+6) (b6 + 1)
   else bset h 0 0
@@ -2034,7 +2096,7 @@ def v138 (h : Buf) (a b : UInt64) : Buf :=
   let f := d7 + 8 * bget h 12;
   let j := bget h (f+5);
   let z := bget h (f+6);
-  let w := bget h (d7+4096+j+b);
+  let w := bget h (d6+j+b);
   let s := bget h 32;
   let i1 := if w == 3 then v203 16777216 h j b else 1;
   let n1 := if i1 == 0 then k1 else k0;
@@ -2194,7 +2256,6 @@ def v204 (h : Buf) (a b : UInt64) : Buf :=
 def v96 (h : Buf) (c a b : UInt64) : Buf :=
   if c == 1 then v100 h a b else 
     if c == 2 then v101 h a b else 
-    if c == 49 then v102 h a b else 
     if c == 5 then v103 h a b else 
     if c == 3 then v104 h a b else 
     if c == 40 then v105 h a b else 
@@ -2280,7 +2341,7 @@ def v99 (x : Buf) (b : UInt64) : Buf :=
             if bget h (d11+x+3) == 0 then
               if bget h (j+2) == 0 then
                 if bget h (j+6) == 1 then
-                  if bget h (d7+4096+u) == 3 then
+                  if bget h (d6+u) == 3 then
                     if bget h (j+3) == 3 then v98 16777216 h (d11+c+1) bnew else bnew
                   else bnew
                 else bnew
@@ -3741,7 +3802,10 @@ def u42 (x d b : Buf) (bt : UInt64) (t : Buf) (tt c : UInt64) (s : Buf) (st gb e
             (if ma == 0 then
               (if mb == 0 then
                 (if u15 x (c + 2) == 0 then u64 b3 t s y8 y9 y2
-                 else u65 b3 bt (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) (c + 2) s st gb 1 y8 y9 y2)
+                 else
+                  (let (y10, hb) := u17 x y9 (u15 x (c + 2));
+                   if hb == 0 then u65 b3 bt (u27 (u27 t tt 0 1 0) (tt + 1) 0 1 0) (tt + 2) (c + 2) s st gb 1 y8 y10 y2
+                   else u64 b3 t s y8 y10 y2))
                else u64 b3 t s y8 y9 y2)
              else u64 b3 t s y8 y9 y2)
           else u64 b3 t s y8 y9 y2)
@@ -4208,31 +4272,37 @@ def u90 : Nat → Buf → UInt64 → UInt64
   | 0, g, j => 0
   | m + 1, g, j => if j < bsize g then (if bget g j == 0 then u90 m g (j + 3) else 0) else 1
 
--- the let at i with body at e is match-like (`mLike`, value not `typedV`): the body starts `if slot == ...` (1)
-def u93 (x : Buf) (i e : UInt64) : UInt64 :=
+-- the node at q is typed at once (`typedL`; p: the parameter slots): a call, a prim, a parameter (1)
+def u94 (x : Buf) (q p : UInt64) : UInt64 :=
+  if bget x q == 8 then 1 else if bget x q == 9 then 1 else if bget x q == 2 then (if bget x (q + 1) < p then 1 else 0) else 0
+
+-- the let at i with body at e is match-like (`mLike`, value not `typedV`): the body starts `if slot == literal` (1)
+def u93 (x : Buf) (i e p : UInt64) : UInt64 :=
   if bget x e == 4 then (if bget x (e + 1) == 1 then (if bget x (e + 2) == 2 then (if bget x (e + 3) == bget x (i + 1) then
-    (if bget x (i + 3) == 8 then 0 else if bget x (i + 3) == 9 then 0 else 1) else 0) else 0) else 0) else 0
+    (if bget x (e + 5) == 1 then
+      (if u94 x (i + 3) p == 1 then 0 else if bget x (i + 3) == 3 then (if u94 x (i + 5) p == 1 then 0 else 1) else 1)
+     else 0) else 0) else 0) else 0) else 0
 
 -- the tail walk from i (`tl`): 0 if it meets no shift and no let off the walk (else 1; 2 error)
-def u91 : Nat → Buf → UInt64 → UInt64
-  | 0, x, i => 2
-  | n + 1, x, i =>
+def u91 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, p => 2
+  | n + 1, x, i, p =>
     if bget x i == 5 then
       (if u87 x (i + 3) == 0 then
-        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e == 1 then 1 else u91 n x e)
+        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e p == 1 then 1 else u91 n x e p)
        else 1)
     else if bget x i == 4 then
-      (let p := u15 x (u15 x (i + 2));
-       if p == 0 then 2
-       else if u87 x p == 0 then (let e := u15 x p; if e == 0 then 2 else u91 n x e)
+      (let q := u15 x (u15 x (i + 2));
+       if q == 0 then 2
+       else if u87 x q == 0 then (let e := u15 x q; if e == 0 then 2 else u91 n x e p)
        else 1)
     else u87 x i
 
--- the def body at i has a default event (`evt`): 0 none (else 1; 2 error)
-def u92 (x : Buf) (i : UInt64) : UInt64 :=
+-- the def body at i has a default event (`evt`; p: the parameter slots): 0 none (else 1; 2 error)
+def u92 (x : Buf) (i p : UInt64) : UInt64 :=
   if bget x i == 10 then
-    (if u91 16777216 x (i + 1) == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e) else 1)
-  else u91 16777216 x i
+    (if u91 16777216 x (i + 1) p == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e p) else 1)
+  else u91 16777216 x i p
 
 -- one def at i: (next: 1, stop: 0; the cursor and buffers for the next def)
 def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
@@ -4250,7 +4320,7 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      let (ok, z6) := z5;
      let (y3, y4) := z6;
      ((if ok == 1 then
-        (if bget x e == 21 then (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) == 0 then 1 else 0)
+        (if bget x e == 21 then (if u90 16777216 g1 g0 == 1 then 1 else if u92 x (i + 6) (bget x (i + 2)) == 0 then 1 else 0)
          else 0)
        else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
   else (0, (i, (b, (t, (g, (s, (y, (w1, f1))))))))

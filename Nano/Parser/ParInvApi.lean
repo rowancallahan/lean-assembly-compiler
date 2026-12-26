@@ -67,7 +67,7 @@ theorem main_of {h : Buf} {st : St} {b : Bool} (hD : DefsRep h st b) (h12 : 0 < 
     | [p0], _ =>
       have := hpar 0 (by simp [hp])
       simp only [hp, List.getElem_cons_zero] at this
-      rw [show (d7 + 4096 + bget h (r + 5) + (0 : Nat).toUInt64) = d7 + 4096 + bget h (r + 5) by grind, m4] at this
+      rw [show (d6 + bget h (r + 5) + (0 : Nat).toUInt64) = d6 + bget h (r + 5) by grind, m4] at this
       simp [shapeCode3 this]
   · rw [m5] at hres
     cases hd2 : d.res with

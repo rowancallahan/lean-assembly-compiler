@@ -46,67 +46,62 @@ theorem pAll (f : Nat) :
     (∀ cx tl ts nx r, cx.self = none → pAtom f cx tl ts nx = some r → ncN r.1 = true) ∧
     (∀ cx ts nx r, cx.self = none → pTup f cx ts nx = some r → ncN r.1 = true) := by
   suffices h :
-      (HE (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HB (fun cx _ _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HL (fun cx _ a _ _ _ e _ _ _ => cx.self = none → ncN a = true → ncN e = true) f) ∧
-      (HA (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HC (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HG (fun cx _ _ _ as _ _ => cx.self = none → ∀ p ∈ as, ncN p.1 = true) f) ∧
-      (HT (fun cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
-      (HU (fun cx _ _ e _ _ _ => cx.self = none → ncN e = true) f) from
+      (HE (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HB (fun _ cx _ _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HL (fun _ cx _ a _ _ _ e _ _ _ => cx.self = none → ncN a = true → ncN e = true) f) ∧
+      (HA (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HC (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HG (fun _ cx _ _ _ as _ _ => cx.self = none → ∀ p ∈ as, ncN p.1 = true) f) ∧
+      (HT (fun _ cx _ _ _ e _ _ _ => cx.self = none → ncN e = true) f) ∧
+      (HU (fun _ cx _ _ e _ _ _ => cx.self = none → ncN e = true) f) from
     ⟨fun _ _ _ _ _ hs hp => h.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ _ hs hp => h.2.1 _ _ _ _ _ _ _ _ _ hp hs,
       fun _ _ _ _ _ _ _ hs ha hp => h.2.2.1 _ _ _ _ _ _ _ _ _ _ hp hs ha,
       fun _ _ _ _ _ hs hp => h.2.2.2.1 _ _ _ _ _ _ _ _ hp hs, fun _ _ _ _ _ hs hp => h.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
       fun _ _ _ _ _ hs hp => h.2.2.2.2.2.1 _ _ _ _ _ _ _ hp hs,
       fun _ _ _ _ _ hs hp => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hp hs,
       fun _ _ _ _ hs hp => h.2.2.2.2.2.2.2 _ _ _ _ _ _ _ hp hs⟩
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal;
+  -- or it builds a leaf (no sub-node, so no `.cont`)
+  all_goals first
+    | (intros; first | assumption | (rename_i n h; exact n h))
+    | (intros; simp [ncN, ncNL]; done)
+    | skip
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
     simp [ncN, na hs, nb hs, nt hs, ne hs]
-  · intro cx tl ts nx e ty r nx' _ nb; exact nb
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
-  -- pLoop
-  · intro cx minp a ta ts nx _ ha; exact ha
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hs ha; exact nl hs (by simp [ncN, ha])
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl hs ha
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl hs; exact nl hs (na hs)
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
     exact nl hs (by simp [ncN, ha, nb hs])
-  -- pApp (no self: the CONTINUE and self-call clauses cannot occur)
-  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
-  · intro cx tl ts nx e ty r nx' _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ _ hs; rw [hself] at hs; cases hs
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ hs; rw [hself] at hs; cases hs
-  · intro cx tl n r nx e ty r' nx' _ _ nc; exact nc
-  -- pCallDef
-  · intro cx n r nx id d as r1 nx1 _ _ ng hs
+  case A.cont =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ _ hs; rw [hself] at hs; cases hs
+  case A.self =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ hs; rw [hself] at hs; cases hs
+  case C =>
+    intro cx n r nx id d as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
-  -- pArgs
-  · intro cx ts nx _ p hp; cases hp
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng hs q hq
+  case G.nil =>
+    intro cx ts nx _ p hp; cases hp
+  case G.cons =>
+    intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng hs q hq
     rcases List.mem_cons.1 hq with rfl | hq
     · exact na hs
     · exact ng hs q hq
-  -- pAtom
-  · intro cx tl k r nx _; simp [ncN]
-  · intro cx tl r nx _; simp [ncN, ncNL]
-  · intro cx tl r nx _; simp [ncN, ncNL]
-  · intro cx tl n r nx slot s _ _; simp [ncN]
-  · intro cx tl n r nx slot _ _; simp [ncN]
-  · intro cx tl n r nx id d _ _ _ _; simp [ncN, ncNL]
-  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3 hs; simp [ncN, ncNL, n1 hs, n3 hs]
-  -- pTup
-  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2 hs; simp [ncN, ncNL, n1 hs, n2 hs]
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3 hs; simp [ncN, ncNL, n1 hs, n3 hs]
+  case U.more =>
+    intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2 hs; simp [ncN, ncNL, n1 hs, n2 hs]
 
 theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → ncN z = true := by

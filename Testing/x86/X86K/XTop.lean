@@ -6,7 +6,8 @@ the generic `C_correct_g` / `C_runs_g` (Nano/Main/TopOn.lean), `xLaws` (X86K/XLa
 import X86K.XLaws
 import X86K.XTrans
 import X86K.JX86Top
-import Nano.Main.NativeNano
+import Nano.Main.TopOn
+import Nano.Run.GenWords
 set_option autoImplicit false
 namespace X86K
 open Proven.Top Proven.Top.Alloc JT CallProbe NanoMain
@@ -82,21 +83,21 @@ theorem genOKG_x86 : GenOKG (x86Target M X W) genNanoX86 := fun x hx => by
     obtain ⟨p, hp, rfl⟩ := List.getElem_of_mem hw
     have := e72_all 16777216 g 0 gl h72 p (Nat.zero_le _) hp
     simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hp] using this
-  have hm : mC x = g.flatMap ArmRA.le4 := by
+  have hm : mC x = g.flatMap JBits.le4 := by
     rw [gb]
     have := g40_le4 x g gl 16777216 0 [] (by omega) (by omega)
     simpa using this
   by_cases hex : ∃ (c : List UInt8) (Cj : List CallProbe.J), Cj.length < 2 ^ 18 ∧ (∀ j ∈ Cj, SimW.JOK j) ∧
       mC x = C.g40 16777216 c (Cj.map CallProbe.encG) 0 []
   · obtain ⟨c, Cj, hl, hj, e⟩ := hex
-    have e2 : C.g40 16777216 c (Cj.map encG) 0 [] = (Cj.map encG).flatMap ArmRA.le4 := by
+    have e2 : C.g40 16777216 c (Cj.map encG) 0 [] = (Cj.map encG).flatMap JBits.le4 := by
       have := g40_le4 c (Cj.map encG) (by rw [List.length_map]; omega) 16777216 0 []
         (by rw [List.length_map]; omega) (by omega)
       simpa using this
     have hg' : g = Cj.map encG := CjU.flat_inj g _ hw32
       (fun w hw => by
         obtain ⟨j, hj', rfl⟩ := List.mem_map.1 hw
-        exact jArmBits.l2_lt j (hj j hj'))
+        exact jViewBits.l2_lt j (hj j hj'))
       (hm.symm.trans (e.trans e2))
     rw [hg'] at h124 he
     obtain ⟨hW, hE⟩ := e124_img Cj hj (by omega) h124

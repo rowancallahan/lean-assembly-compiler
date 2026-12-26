@@ -8,8 +8,8 @@ open C BufL ParSpec ParRun
 /-- `rowRep_frame'` with agreement only on the row's own parameter cells -/
 theorem rowRep_frame'' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
     (c : ∀ k : UInt64, k.toNat < 8 → bget h' (d7 + 8 * j.toUInt64 + k) = bget h (d7 + 8 * j.toUInt64 + k))
-    (cc : ∀ i : Nat, i < d.params.length → bget h' (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64) =
-      bget h (d7 + 4096 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64))
+    (cc : ∀ i : Nat, i < d.params.length → bget h' (d6 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64) =
+      bget h (d6 + bget h (d7 + 8 * j.toUInt64 + 5) + i.toUInt64))
     (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') : RowRep h' j d := by
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
   have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
@@ -25,18 +25,18 @@ theorem rowRep_frame'' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
 [h27, h27 + k) and h[27] change and they represent `cur'` (same name and start, `k` more parameters) -/
 theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hD : inDefF fs = true) (cur' : DefR) (k : Nat)
     (hname : cur'.name = st.cur.name) (hpre : ∀ i (hi : i < st.cur.params.length), ∃ hi' : i < cur'.params.length, cur'.params[i] = st.cur.params[i])
-    (hk : cur'.params.length = st.cur.params.length + k) (hJ : (bget h 27).toNat + k ≤ 4096) (hl : h'.length = h.length)
-    (ed : h'.drop 184384 = h.drop 184384)
+    (hk : cur'.params.length = st.cur.params.length + k) (hJ : (bget h 27).toNat + k ≤ ly%npar)
+    (ed : h'.drop ly%hsh = h.drop ly%hsh)
     (e : ∀ i : UInt64, i.toNat ≠ 27 →
       (i.toNat < 147520 + 8 * st.defs.length + 1 ∨ 147520 + 8 * st.defs.length + 7 ≤ i.toNat ∨ i.toNat = 147520 + 8 * st.defs.length + 5) →
-      (i.toNat < 151616 + (bget h 27).toNat ∨ 151616 + (bget h 27).toNat + k ≤ i.toNat) → bget h' i = bget h i)
+      (i.toNat < ly%par + (bget h 27).toNat ∨ ly%par + (bget h 27).toNat + k ≤ i.toNat) → bget h' i = bget h i)
     (e27 : (bget h' 27).toNat = (bget h 27).toNat + k)
     (r1 : bget h' (d7 + 8 * st.defs.length.toUInt64 + 1) = cur'.npw.toUInt64)
     (r2 : (bget h' (d7 + 8 * st.defs.length.toUInt64 + 2)).toNat = cur'.nni)
     (r3 : ShOpt h' (bget h' (d7 + 8 * st.defs.length.toUInt64 + 3)) cur'.res)
     (r4 : bget h' (d7 + 8 * st.defs.length.toUInt64 + 4) = b01 cur'.loop)
     (r6 : (bget h' (d7 + 8 * st.defs.length.toUInt64 + 6)).toNat = cur'.params.length)
-    (hc : ∀ i (hi : i < k), ShapeCode h' (bget h' (d7 + 4096 + (bget h 27) + i.toUInt64)) (cur'.params[st.cur.params.length + i]'(by omega))) :
+    (hc : ∀ i (hi : i < k), ShapeCode h' (bget h' (d6 + (bget h 27) + i.toUInt64)) (cur'.params[st.cur.params.length + i]'(by omega))) :
     Rep h' ts { st with cur := cur' } fs := by
   obtain ⟨hn, hlen, har⟩ := rep_bounds r
   have rD := r.defs
@@ -46,7 +46,7 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
   simp only [ite_true] at dcur
   obtain ⟨⟨crow, cs⟩, dlt⟩ := dcur
   have c0 := crow.name; have c1 := crow.npw; have c2 := crow.nni; have c3 := crow.res; have c4 := crow.loop; have c6 := crow.nparams; have c5 := crow.pfit; have cc := crow.params
-  have big : ∀ i : UInt64, 155712 ≤ i.toNat → bget h' i = bget h i := fun i hi => e i (by omega) (by omega) (by omega)
+  have big : ∀ i : UInt64, ly%shp ≤ i.toNat → bget h' i = bget h i := fun i hi => e i (by omega) (by omega) (by omega)
   have low : ∀ i : UInt64, i.toNat < 147520 → i.toNat ≠ 27 → bget h' i = bget h i := fun i hi a => e i a (by omega) (by omega)
   have et : TokAgree h h' := ⟨low 7 (by decide) (by decide), fun i hi => big i (by omega)⟩
   have es : ShTabAgree h h' := fun i a _ => big i a
@@ -60,7 +60,7 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     have := e (d7 + 8 * st.defs.length.toUInt64 + 0) (by rw [rc0]; omega) (Or.inl (by rw [rc0]; omega))
       (Or.inl (by rw [rc0]; omega))
     simpa using this
-  refine r.frame (K := fun i => (i.toNat ≠ 27) ∧ ((i.toNat < 147520 + 8 * st.defs.length + 1) ∨ (147520 + 8 * st.defs.length + 7 ≤ i.toNat) ∨ (i.toNat = 147520 + 8 * st.defs.length + 5)) ∧ ((i.toNat < 151616 + (bget h 27).toNat) ∨ (151616 + (bget h 27).toNat + k ≤ i.toNat))) (fun i ⟨a, b, c⟩ => e i a b c) ed
+  refine r.frame (K := fun i => (i.toNat ≠ 27) ∧ ((i.toNat < 147520 + 8 * st.defs.length + 1) ∨ (147520 + 8 * st.defs.length + 7 ≤ i.toNat) ∨ (i.toNat = 147520 + 8 * st.defs.length + 5)) ∧ ((i.toNat < ly%par + (bget h 27).toNat) ∨ (ly%par + (bget h 27).toNat + k ≤ i.toNat))) (fun i ⟨a, b, c⟩ => e i a b c) ed
     (defs := .inr (?_))
   show DefsRep h' { st with cur := cur' } (inDefF fs)
   rw [hD]
@@ -91,8 +91,8 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
         exact (cc i hio).frame es
       · have hi2 : i - st.cur.params.length < k := by omega
         have := hc (i - st.cur.params.length) hi2
-        have ea : d7 + 4096 + bget h (d7 + 8 * st.defs.length.toUInt64 + 5) + i.toUInt64 =
-            d7 + 4096 + bget h 27 + (i - st.cur.params.length).toUInt64 := by
+        have ea : d6 + bget h (d7 + 8 * st.defs.length.toUInt64 + 5) + i.toUInt64 =
+            d6 + bget h 27 + (i - st.cur.params.length).toUInt64 := by
           apply UInt64.toNat_inj.mp
           rw [parCell _ _ (by omega), parCell _ _ (by omega)]; omega
         rw [ea]
@@ -107,19 +107,19 @@ theorem rep_cur {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
       exact dz j h1 h2 k' hk'
   · intro i hi1 hi2
     rw [e27] at hi1
-    have eidx : (d7 + 4096 + i.toUInt64).toNat = 151616 + i := by
-      rw [UInt64.toNat_add]; simp [Nat.toUInt64, show (d7 + 4096 : UInt64).toNat = 151616 from rfl]; omega
+    have eidx : (d6 + i.toUInt64).toNat = ly%par + i := by
+      rw [UInt64.toNat_add]; simp [Nat.toUInt64, show (d6 : UInt64).toNat = ly%par from rfl]; omega
     rw [e _ (by rw [eidx]; omega) (Or.inr (Or.inl (by rw [eidx]; omega))) (Or.inr (by rw [eidx]; omega))]
     exact d0 i (by omega) hi2
 
   · refine ⟨by rw [low 26 (by decide) (by decide)]; exact dsr.1, fun k' h1 h2 => ?_, fun k' hk' => ?_⟩
     · rw [low 26 (by decide) (by decide)] at h1
-      have ek : (d7 + 8192 + 3 * k'.toUInt64).toNat = 155712 + 3 * k' := by
-        rw [UInt64.toNat_add, UInt64.toNat_mul, show (d7 + 8192 : UInt64).toNat = 155712 from rfl]; simp; omega
+      have ek : (d6 + d8 + 3 * k'.toUInt64).toNat = ly%shp + 3 * k' := by
+        rw [UInt64.toNat_add, UInt64.toNat_mul, show (d6 + d8 : UInt64).toNat = ly%shp from rfl]; simp; omega
       rw [big _ (by omega)]; exact dsr.2.1 k' h1 h2
     · rw [low 26 (by decide) (by decide)] at hk'
       obtain ⟨l, r, sa, sb, sw⟩ := dsr.2.2 k' hk'
-      have cq : ∀ q : UInt64, q.toNat < 3 → bget h' (d7 + 8192 + 3 * k'.toUInt64 + q) = bget h (d7 + 8192 + 3 * k'.toUInt64 + q) :=
+      have cq : ∀ q : UInt64, q.toNat < 3 → bget h' (d6 + d8 + 3 * k'.toUInt64 + q) = bget h (d6 + d8 + 3 * k'.toUInt64 + q) :=
         fun q hq => big _ (by have := dsr.1; rw [shRowK k' (by omega) q hq]; omega)
       have cq0 := cq 0 (by decide); simp only [UInt64.add_zero] at cq0
       exact ⟨l, r, by rw [cq0]; exact sa.frame es, by rw [cq 1 (by decide)]; exact sb.frame es, by rw [cq 2 (by decide)]; exact sw⟩
@@ -186,7 +186,7 @@ theorem plain_core {g ts : Buf} {st : St} {fs : List Frame} (R1 : Rep g ts st fs
     eH _ (by rw [rk 6 (by decide)]; simp) (by rw [rk 6 (by decide)]; simp) (by rw [rk 6 (by decide)]; simp)
   have es : ShTabAgree g H := fun i a _ => eH i (by omega) (by omega) (by omega)
   have RH := rep_cur (h' := H) R1 hfs { st.cur with npw := st.nx, res := some w, loop := false } 0 rfl (fun i hi => ⟨hi, rfl⟩) rfl
-    (by omega) lH (by rw [← hH]; simp only [drop_bset0 _ _ _ (by rw [rk 4 (by decide)]; simp; omega), drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; simp; omega),
+    (by omega) (by rw [← hH]; simp only [drop_bset0 _ _ _ (by rw [rk 4 (by decide)]; simp; omega), drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; simp; omega),
       drop_bset0 _ _ _ (by rw [rk 1 (by decide)]; simp; omega)])
     (fun i _ c _ => eH i (by omega) (by omega) (by omega)) (by rw [eH 27 (by (try simp) <;> omega) (by (try simp) <;> omega) (by (try simp) <;> omega)]; rfl) g1
     (by rw [k2]; exact c2) (by rw [g3]; exact sw.frame es) (by rw [g4]; rfl) (by rw [k6]; exact c6) (fun i hi => absurd hi (Nat.not_lt_zero _))
@@ -227,9 +227,9 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
   have ev : step h = v135 (bset h 5 fs.length.toUInt64) (taskAt h fs.length).a (taskAt h fs.length).b := by rw [E]; rfl
   have hp : (bget h 3).toNat ≤ (bget h 7).toNat := r.toks.le
   have hn7 := (rep_bounds r).1
-  have ip : (d11 + bget h 3 - 1).toNat = 185407 + (bget h 3).toNat := by
-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [UInt64.toNat_add]; simp [show d11.toNat = 185408 from rfl]; omega)),
-      UInt64.toNat_add]; simp [show d11.toNat = 185408 from rfl]; omega
+  have ip : (d11 + bget h 3 - 1).toNat = ly%(tok - 1) + (bget h 3).toNat := by
+    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [UInt64.toNat_add]; simp [show d11.toNat = ly%tok from rfl]; omega)),
+      UInt64.toNat_add]; simp [show d11.toNat = ly%tok from rfl]; omega
   have hprev' : bget (bset h 5 fs.length.toUInt64) (d11 + bget (bset h 5 fs.length.toUInt64) 3 - 1) = 35 → prevTok st = some (.k 35) := by
     intro e; apply hprev
     rw [show bget (bset h 5 fs.length.toUInt64) 3 = bget h 3 from bget_bset_other _ _ _ _ (by decide)] at e
@@ -296,27 +296,27 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
     rw [e0 _ (by rw [rk 6 (by decide)]; (try simp) <;> omega) (by rw [rk 6 (by decide)]; (try simp) <;> omega), e1 _ (by rw [rk 6 (by decide)]; (try (try simp) <;> omega) <;> omega)]
   unfold v200 at hs ⊢
   simp only [r12, r27, r2, r6] at hs ⊢
-  by_cases hJ : ¬ bget g 27 < 4096
+  by_cases hJ : ¬ bget g 27 < d8
   · simp only [hJ, ite_false] at hs; exact absurd (v1_zero _ _ _ _ (v1_zero _ _ _ _ (bget_bset_zero _))) hs
-  have hJ : bget g 27 < 4096 := Decidable.of_not_not hJ
+  have hJ : bget g 27 < d8 := Decidable.of_not_not hJ
   simp only [hJ, ite_true] at hs ⊢
-  have hJn : (bget g 27).toNat < 4096 := UInt64.lt_iff_toNat_lt.mp hJ
+  have hJn : (bget g 27).toNat < ly%npar := UInt64.lt_iff_toNat_lt.mp hJ
   have g27 : bget G1 27 = bget g 27 := e1 27 (by decide)
   have g5 : bget G1 (d7 + 8 * st.defs.length.toUInt64 + 5) = bget g (d7 + 8 * st.defs.length.toUInt64 + 5) := e1 _ (by rw [rk 5 (by decide)]; (try simp) <;> omega)
-  have ip : (d7 + 4096 + bget g 27).toNat = 151616 + (bget g 27).toNat := by
-    rw [UInt64.toNat_add, show (d7 + 4096 : UInt64).toNat = 151616 from rfl]; omega
-  generalize hH : bset (bset (bset (bset H0 (d7 + 4096 + bget g 27) 4) 27 (bget g 27 + 1))
+  have ip : (d6 + bget g 27).toNat = ly%par + (bget g 27).toNat := by
+    rw [UInt64.toNat_add, show (d6 : UInt64).toNat = ly%par from rfl]; omega
+  generalize hH : bset (bset (bset (bset H0 (d6 + bget g 27) 4) 27 (bget g 27 + 1))
       (d7 + 8 * st.defs.length.toUInt64 + 2) (bget g (d7 + 8 * st.defs.length.toUInt64 + 2) + 1 - k0))
       (d7 + 8 * st.defs.length.toUInt64 + 6) (bget g (d7 + 8 * st.defs.length.toUInt64 + 6) + 1) = H at hs ⊢
   have lH : H.length = G1.length := by rw [← hH, ← hH0]; simp [length_bset]
   have eH : ∀ i : UInt64, i.toNat ≠ 147520 + 8 * st.defs.length + 2 → i.toNat ≠ 147520 + 8 * st.defs.length + 6 → i.toNat ≠ 27 →
-      i.toNat ≠ 151616 + (bget g 27).toNat → bget H i = bget H0 i := by
+      i.toNat ≠ ly%par + (bget g 27).toNat → bget H i = bget H0 i := by
     intro i a2 a6 a27 ap
     rw [← hH, bget_bset_other _ _ _ _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [rk 2 (by decide)]; (try simp) <;> omega),
       bget_bset_other _ _ _ _ (by (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [ip]; omega)]
   have cH : ∀ i : UInt64, i.toNat ≠ 147520 + 8 * st.defs.length + 1 → i.toNat ≠ 147520 + 8 * st.defs.length + 4 →
       i.toNat ≠ 147520 + 8 * st.defs.length + 2 → i.toNat ≠ 147520 + 8 * st.defs.length + 6 → i.toNat ≠ 27 →
-      i.toNat ≠ 151616 + (bget g 27).toNat → bget H i = bget G1 i := fun i a1 a4 a2 a6 a27 ap => by
+      i.toNat ≠ ly%par + (bget g 27).toNat → bget H i = bget G1 i := fun i a1 a4 a2 a6 a27 ap => by
     rw [eH i a2 a6 a27 ap, e0 i a1 a4]
   have es : ShTabAgree G1 H := fun i a _ => cH i (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
   have es' : ShTabAgree g G1 := fun i a _ => e1 i (by omega)
@@ -328,7 +328,7 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
   have q27 : bget H 27 = bget g 27 + 1 := by
     rw [← hH, bget_bset_other _ _ _ _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [rk 2 (by decide)]; (try simp) <;> omega),
       bget_bset_eq _ _ _ _ rfl (by simp [length_bset, ← hH0, ← hG1]; omega)]
-  have qP : bget H (d7 + 4096 + bget g 27) = 4 := by
+  have qP : bget H (d6 + bget g 27) = 4 := by
     rw [← hH, bget_bset_other _ _ _ _ (by rw [rk 6 (by decide), ip]; (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [rk 2 (by decide), ip]; (try simp) <;> omega),
       bget_bset_other _ _ _ _ (by rw [ip]; (try simp) <;> omega), bget_bset_eq _ _ _ _ rfl (by rw [ip]; simp [length_bset, ← hH0, ← hG1]; omega)]
   have q1 : bget H (d7 + 8 * st.defs.length.toUInt64 + 1) = 1 := by
@@ -341,13 +341,13 @@ theorem h_afterColon {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (
   have q3 : bget H (d7 + 8 * st.defs.length.toUInt64 + 3) = bget g (d7 + 8 * st.defs.length.toUInt64 + 3) := by
     rw [cH _ (by rw [rk 3 (by decide)]; (try simp) <;> omega) (by rw [rk 3 (by decide)]; (try simp) <;> omega) (by rw [rk 3 (by decide)]; (try simp) <;> omega)
       (by rw [rk 3 (by decide)]; (try simp) <;> omega) (by rw [rk 3 (by decide)]; (try simp) <;> omega) (by rw [rk 3 (by decide)]; (try simp) <;> omega), e1 _ (by rw [rk 3 (by decide)]; (try simp) <;> omega)]
-  have ed : H.drop 184384 = G1.drop 184384 := by
+  have ed : H.drop ly%hsh = G1.drop ly%hsh := by
     rw [← hH, ← hH0, drop_bset0 _ _ _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), drop_bset0 _ _ _ (by rw [rk 2 (by decide)]; (try simp) <;> omega),
       drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by rw [ip]; (try simp) <;> omega), drop_bset0 _ _ _ (by rw [rk 4 (by decide)]; (try simp) <;> omega),
       drop_bset0 _ _ _ (by rw [rk 1 (by decide)]; (try simp) <;> omega)]
   have RC := rep_cur (h := G1) (h' := H) R2 hfs
     { st.cur with npw := 1, loop := true, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 } 1 rfl
-    (fun i hi => by dsimp only at hi; exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) lH ed
+    (fun i hi => by dsimp only at hi; exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) ed
     (fun i a b c => by
       dsimp only at b c
       rw [g27] at c
@@ -381,8 +381,8 @@ theorem ShapeCode.ls_iff {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) :
                          · intro e; cases e
 
 /-- `v203` = "some parameter cell among the first `c` holds the List code 3" -/
-theorem v203_eq (h : Buf) (s1 : UInt64) (ps : List Sh) (hs : s1.toNat + ps.length ≤ 4096)
-    (hc : ∀ i (hi : i < ps.length), ShapeCode h (bget h (d7 + 4096 + s1 + i.toUInt64)) (ps[i]'hi)) :
+theorem v203_eq (h : Buf) (s1 : UInt64) (ps : List Sh) (hs : s1.toNat + ps.length ≤ ly%npar)
+    (hc : ∀ i (hi : i < ps.length), ShapeCode h (bget h (d6 + s1 + i.toUInt64)) (ps[i]'hi)) :
     ∀ c n, c ≤ ps.length → c ≤ n → v203 n h s1 c.toUInt64 = if hasLs ((ps.take c).map some) then 1 else 0 := by
   intro c
   induction c with
@@ -396,13 +396,13 @@ theorem v203_eq (h : Buf) (s1 : UInt64) (ps : List Sh) (hs : s1.toNat + ps.lengt
     have ec : (c + 1).toUInt64 - 1 = c.toUInt64 := by
       apply UInt64.toNat_inj.mp
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; simp; omega
-    have ei : d7 + 4096 + s1 + (c + 1).toUInt64 - 1 = d7 + 4096 + s1 + c.toUInt64 := by
+    have ei : d6 + s1 + (c + 1).toUInt64 - 1 = d6 + s1 + c.toUInt64 := by
       rw [← ec]; generalize (c + 1).toUInt64 = x; simp only [UInt64.sub_eq_add_neg, UInt64.add_assoc]
     have ht : (ps.take (c + 1)).map some = (ps.take c).map some ++ [some (ps[c]'(by omega))] := by
       rw [List.take_add_one, List.getElem?_eq_getElem (by omega), List.map_append]; rfl
     have hl := (hc c (by omega)).ls_iff
     simp only [v203, ne, Bool.false_eq_true, ite_false, ei, ht, hasLs, List.any_append, List.any_cons, List.any_nil, Bool.or_false]
-    by_cases e3 : bget h (d7 + 4096 + s1 + c.toUInt64) = 3
+    by_cases e3 : bget h (d6 + s1 + c.toUInt64) = 3
     · have := hl.mp e3; simp [e3, this]
     · have : ps[c]'(by omega) ≠ .ls := fun e => e3 (hl.mpr e)
       rw [ite_eq_right (by simpa using e3), ec, ih n (by omega) (by omega)]
@@ -510,26 +510,26 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
     rw [e0 _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), e1 _ (by rw [rk 6 (by decide)]; (try simp) <;> omega)]
   unfold v200 at hs ⊢
   simp only [r12, r27, r2, r6] at hs ⊢
-  by_cases hJ : ¬ bget g 27 < 4096
+  by_cases hJ : ¬ bget g 27 < d8
   · simp only [hJ, ite_false] at hs; exact absurd (v1_zero _ _ _ _ (v1_zero _ _ _ _ (by rw [bget_bset_other _ _ _ _ (by decide)]; exact bget_bset_zero _))) hs
-  have hJ : bget g 27 < 4096 := Decidable.of_not_not hJ
+  have hJ : bget g 27 < d8 := Decidable.of_not_not hJ
   simp only [hJ, ite_true] at hs ⊢
-  have hJn : (bget g 27).toNat < 4096 := UInt64.lt_iff_toNat_lt.mp hJ
-  have ip : (d7 + 4096 + bget g 27).toNat = 151616 + (bget g 27).toNat := by
-    rw [UInt64.toNat_add, show (d7 + 4096 : UInt64).toNat = 151616 from rfl]; omega
+  have hJn : (bget g 27).toNat < ly%npar := UInt64.lt_iff_toNat_lt.mp hJ
+  have ip : (d6 + bget g 27).toNat = ly%par + (bget g 27).toNat := by
+    rw [UInt64.toNat_add, show (d6 : UInt64).toNat = ly%par from rfl]; omega
   have g27 : bget G1 27 = bget g 27 := e1 27 (by decide)
-  generalize hH : bset (bset (bset (bset H0 (d7 + 4096 + bget g 27) (bget g 25)) 27 (bget g 27 + 1))
+  generalize hH : bset (bset (bset (bset H0 (d6 + bget g 27) (bget g 25)) 27 (bget g 27 + 1))
       (d7 + 8 * st.defs.length.toUInt64 + 2) (bget g (d7 + 8 * st.defs.length.toUInt64 + 2) + 1 - b01 n1))
       (d7 + 8 * st.defs.length.toUInt64 + 6) (bget g (d7 + 8 * st.defs.length.toUInt64 + 6) + 1) = H at hs ⊢
   have lH : H.length = G1.length := by rw [← hH, ← hH0]; simp [length_bset]
   have eH : ∀ i : UInt64, i.toNat ≠ 147520 + 8 * st.defs.length + 2 → i.toNat ≠ 147520 + 8 * st.defs.length + 6 → i.toNat ≠ 27 →
-      i.toNat ≠ 151616 + (bget g 27).toNat → bget H i = bget H0 i := by
+      i.toNat ≠ ly%par + (bget g 27).toNat → bget H i = bget H0 i := by
     intro i a2 a6 a27 ap
     rw [← hH, bget_bset_other _ _ _ _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [rk 2 (by decide)]; (try simp) <;> omega),
       bget_bset_other _ _ _ _ (by (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [ip]; omega)]
   have cH : ∀ i : UInt64, i.toNat ≠ 147520 + 8 * st.defs.length + 1 →
       i.toNat ≠ 147520 + 8 * st.defs.length + 2 → i.toNat ≠ 147520 + 8 * st.defs.length + 6 → i.toNat ≠ 27 →
-      i.toNat ≠ 151616 + (bget g 27).toNat → bget H i = bget G1 i := fun i a1 a2 a6 a27 ap => by
+      i.toNat ≠ ly%par + (bget g 27).toNat → bget H i = bget G1 i := fun i a1 a2 a6 a27 ap => by
     rw [eH i a2 a6 a27 ap, e0 i a1]
   have es : ShTabAgree G1 H := fun i a _ => cH i (by omega) (by omega) (by omega) (by omega) (by omega)
   have es' : ShTabAgree g G1 := fun i a _ => e1 i (by omega)
@@ -541,7 +541,7 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
   have q27 : bget H 27 = bget g 27 + 1 := by
     rw [← hH, bget_bset_other _ _ _ _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [rk 2 (by decide)]; (try simp) <;> omega),
       bget_bset_eq _ _ _ _ rfl (by simp [length_bset, ← hH0, ← hG1]; omega)]
-  have qP : bget H (d7 + 4096 + bget g 27) = bget g 25 := by
+  have qP : bget H (d6 + bget g 27) = bget g 25 := by
     rw [← hH, bget_bset_other _ _ _ _ (by rw [rk 6 (by decide), ip]; (try simp) <;> omega), bget_bset_other _ _ _ _ (by rw [rk 2 (by decide), ip]; (try simp) <;> omega),
       bget_bset_other _ _ _ _ (by rw [ip]; (try simp) <;> omega), bget_bset_eq _ _ _ _ rfl (by rw [ip]; simp [length_bset, ← hH0, ← hG1]; omega)]
   have q1 : bget H (d7 + 8 * st.defs.length.toUInt64 + 1) = Q := by
@@ -553,13 +553,13 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
   have q4 : bget H (d7 + 8 * st.defs.length.toUInt64 + 4) = bget g (d7 + 8 * st.defs.length.toUInt64 + 4) := by
     rw [cH _ (by rw [rk 4 (by decide)]; (try simp) <;> omega) (by rw [rk 4 (by decide)]; (try simp) <;> omega) (by rw [rk 4 (by decide)]; (try simp) <;> omega)
       (by rw [rk 4 (by decide)]; (try simp) <;> omega) (by rw [rk 4 (by decide)]; (try simp) <;> omega), e1 _ (by rw [rk 4 (by decide)]; (try simp) <;> omega)]
-  have ed : H.drop 184384 = G1.drop 184384 := by
+  have ed : H.drop ly%hsh = G1.drop ly%hsh := by
     rw [← hH, ← hH0, drop_bset0 _ _ _ (by rw [rk 6 (by decide)]; (try simp) <;> omega), drop_bset0 _ _ _ (by rw [rk 2 (by decide)]; (try simp) <;> omega),
       drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by rw [ip]; (try simp) <;> omega), drop_bset0 _ _ _ (by rw [rk 1 (by decide)]; (try simp) <;> omega)]
   have RC := rep_cur (h := G1) (h' := H) R2 hfs
     { st.cur with npw := if n1 then st.cur.npw else st.cur.npw + w.width, params := st.cur.params ++ [w],
                   nni := if n1 then st.cur.nni else st.cur.nni + 1 } 1 rfl
-    (fun i hi => by exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) lH ed
+    (fun i hi => by exact ⟨by simp; omega, by simp [List.getElem_append_left hi]⟩) (by simp) (by rw [g27]; omega) ed
     (fun i a b c => by
       rw [g27] at c
       exact cH i (by omega) (by omega) (by omega) a (by omega))
@@ -583,8 +583,8 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
       simp
       exact (sw.frame es').frame es)
   have hp7 : (bget g 3).toNat ≤ (bget g 7).toNat := hK.le
-  have it : (d11 + bget g 3).toNat = 185408 + (bget g 3).toNat := by
-    rw [UInt64.toNat_add, show d11.toNat = 185408 from rfl]; omega
+  have it : (d11 + bget g 3).toNat = ly%tok + (bget g 3).toNat := by
+    rw [UInt64.toNat_add, show d11.toNat = ly%tok from rfl]; omega
   have p3 : bget H 3 = bget g 3 := by
     rw [cH 3 (by (try simp) <;> omega) (by (try simp) <;> omega) (by (try simp) <;> omega) (by decide) (by (try simp) <;> omega),
       e1 3 (by decide)]
@@ -607,7 +607,7 @@ theorem h_stateTy {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.st
 /-- writes to the scratch cells 21 / 31 and to h[11] (nx) and h[32] (sslot) -/
 theorem rep_nxss {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (nx' ss' : Nat)
     (e : ∀ i : UInt64, i.toNat ≠ 11 → i.toNat ≠ 21 → i.toNat ≠ 31 → i.toNat ≠ 32 → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) (h11 : bget h' 11 = nx'.toUInt64) (h32 : bget h' 32 = ss'.toUInt64) :
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) (h11 : bget h' 11 = nx'.toUInt64) (h32 : bget h' 32 = ss'.toUInt64) :
     Rep h' ts { st with nx := nx', sslot := ss' } fs :=
   r.frame (K := fun i => (i.toNat ≠ 11) ∧ (i.toNat ≠ 21) ∧ (i.toNat ≠ 31) ∧ (i.toNat ≠ 32))
     (fun i ⟨a, b, c, d⟩ => e i a b c d) ed (nx := .inr h11) (sslot := .inr h32)
@@ -654,7 +654,7 @@ theorem h_armsStart {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.
   have q3 : bget H1 (d7 + 8 * st.defs.length.toUInt64 + 3) = bget g 25 := by
     rw [← hH1, bget_bset_eq _ _ _ _ rfl (by rw [rk 3 (by decide)]; (try simp) <;> omega)]
   have RA := rep_cur (h' := H1) R1 hfs { st.cur with res := some w } 0 rfl (fun i hi => ⟨hi, rfl⟩) rfl (by omega)
-    (by rw [← hH1, length_bset]) (by rw [← hH1]; exact drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; (try simp) <;> omega))
+    (by rw [← hH1]; exact drop_bset0 _ _ _ (by rw [rk 3 (by decide)]; (try simp) <;> omega))
     (fun i a b c => e1 i (by omega)) (by rw [e1 27 (by (try simp) <;> omega)]; rfl)
     (by rw [e1 _ (by rw [rk 1 (by decide)]; (try simp) <;> omega)]; exact c1) (by rw [e1 _ (by rw [rk 2 (by decide)]; (try simp) <;> omega)]; exact c2)
     (by rw [q3]; exact sw.frame (fun i a _ => e1 i (by omega)))

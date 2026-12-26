@@ -1,6 +1,6 @@
 /- Nano/Parser/ParRun: LAYER 2 of the parser proof (Testing/notes/archive/NANO_V2_PARINV_DESIGN.md): Par1's task machine with ABSTRACT data.
 `Frame` has one constructor per task code of Par1's dispatcher `C.v96` (code in the comment), carrying exactly the task's `a`/`b` data
-(names instead of token positions, `Sh` instead of shape codes, `Callee` instead of `j` / `512 + prim`).  `stepF f st` = the handler of `f`:
+(names instead of token positions, `Sh` instead of shape codes, `Callee` instead of `j` / `ly%cap + prim`).  `stepF f st` = the handler of `f`:
 `some (k, st')` where `k` = the tasks it pushes, TOP FIRST (the machine pushes `k.reverse`), `none` = the machine fails (status 0).
 Abstract state `St` ↔ machine cells: toks ↔ cursor h3, nx h11, binds (table d9, machine order: row i = index i) h4, defs / cur (table d7) h12,
 vals (operand stack d3, TOP FIRST) h8, arena (d5, creation order) h9, ty h25, stash h29, arm h30, sslot h32, out = the emitted words, acc = status 2.
@@ -48,7 +48,7 @@ structure DefR where
 
 def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, loop := false, params := [] }
 
-/-- the `a` of call tasks: a def row `j` (< 512) or a prim `p` (encoded `512 + p`) -/
+/-- the `a` of call tasks: a def row `j` (< ly%cap) or a prim `p` (encoded `ly%cap + p`) -/
 inductive Callee | df (j : Nat) | pr (p : Nat)
   deriving DecidableEq
 
@@ -73,7 +73,6 @@ inductive Frame
   | selfArgs (nt : Bool)                     -- 46 (a = 1: G5 non-tail self-call)
   | argCheck (c : Callee) (k : Nat)          -- 47
   | mkCall (c : Callee) (n : Nat)            -- 48
-  | shiftNum (op : Nat)                      -- 49
   | letPairX (tl : Bool)                     -- 50
   | letPairY (x : List Nat) (tl : Bool)      -- 51
   | stash (x : List Nat)                     -- 52
@@ -115,7 +114,7 @@ def Frame.isFlat : Frame → Bool
 def Frame.code : Frame → Nat
   | .expr .. => 1 | .binLoop _ => 2 | .prim _ => 3 | .rparen => 4 | .mkBin _ => 5 | .ifCmp _ => 6 | .ifThen .. => 7 | .ifElse => 8
   | .mkIte _ => 9 | .letSemi .. => 11 | .letEnd .. => 12 | .parenClose => 40 | .letStart _ => 41 | .mkPair => 42 | .argAtom => 43
-  | .args .. => 44 | .mkCallN .. => 45 | .selfArgs _ => 46 | .argCheck .. => 47 | .mkCall .. => 48 | .shiftNum _ => 49 | .letPairX _ => 50
+  | .args .. => 44 | .mkCallN .. => 45 | .selfArgs _ => 46 | .argCheck .. => 47 | .mkCall .. => 48 | .letPairX _ => 50
   | .letPairY .. => 51 | .stash _ => 52 | .letPairSemi .. => 53 | .mkCont .. => 54 | .argName => 55 | .defs => 60 | .tyAtom => 61
   | .tyCross => 62 | .tyPair _ => 63 | .binders => 66 | .group _ => 67 | .assign .. => 68 | .plainBody => 70 | .afterColon => 73
   | .stateTy => 74 | .armsStart => 75 | .armBind .. => 76 | .zeroDone => 77 | .mkLoop => 79 | .defEnd => 80 | .flat _ => 81
@@ -291,14 +290,9 @@ def stepF : Frame → St → Option (List Frame × St)
         match st.vals with
         | top :: _ =>
           if top.pend then none else
-          if t = 28 ∨ t = 29 then some ([.shiftNum op, .binLoop m], { st with toks := r })
-          else some ([.expr (p + 1) 2, .mkBin op, .binLoop m], { st with toks := r })
+          some ([.expr (p + 1) 2, .mkBin op, .binLoop m], { st with toks := r })
         | [] => none
     | _ => some ([], st)
-  | .shiftNum op, st =>
-    match st.toks with
-    | .num v :: r => some ([.mkBin op], leaf { st with toks := r } 1 v 0 .uw)
-    | _ => none
   | .mkBin op, st =>
     match st.vals with
     | y :: x :: _ => if x.sh = some .uw ∧ y.sh = some .uw then (mkNode st 3 op 0 (some .uw) false 2).map fun st => ([], st) else none

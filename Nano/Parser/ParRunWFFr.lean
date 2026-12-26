@@ -24,12 +24,12 @@ theorem ks_all {f st k st'} (h : stepF f st = some (k, st')) : KOK f k := by
 
 /-- the frames whose step leaves the context unchanged (`cx_all`) -/
 def Frame.keepsCtx : Frame → Bool
-  | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .shiftNum .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .tyAtom | .tyCross | .tyPair .. | .mkLoop | .flat .. | .flatL .. | .tupRest => true
+  | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .tyAtom | .tyCross | .tyPair .. | .mkLoop | .flat .. | .flatL .. | .tupRest => true
   | _ => false
 
 /-- the frames whose step keeps every binder's shape code set (`bs_all`) -/
 def Frame.keepsBs : Frame → Bool
-  | .expr .. | .binLoop .. | .prim .. | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .shiftNum .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .defs | .binders | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .zeroDone | .mkLoop | .defEnd | .flat .. | .flatL .. | .defClose | .tupRest => true
+  | .expr .. | .binLoop .. | .prim .. | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .defs | .binders | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .zeroDone | .mkLoop | .defEnd | .flat .. | .flatL .. | .defClose | .tupRest => true
   | _ => false
 
 theorem cx_all {f st k st'} (h : stepF f st = some (k, st')) (hf : f.keepsCtx = true) : st'.ctx = st.ctx := by

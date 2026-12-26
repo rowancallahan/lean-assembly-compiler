@@ -84,7 +84,7 @@ theorem local1X {KL : LayW} {C : List J} {pc p nl hb E0 k : Nat} {Inv : St → P
     obtain ⟨o1, o2, o3⟩ := hO
     have hv : CallProbe.slotAddr p k (s.x 8).toNat = slotAddr p (s.x 8).toNat k := slotAddr_eq (nl := nl) (by omega)
     have hkp : k < p ∨ 8 * (k - p + 1) ≤ (s.x 8).toNat := by omega
-    obtain ⟨s', hr, hx, hm⟩ := local1_run s hC (by omega) hp hkp room
+    obtain ⟨s', hr, hx, hm⟩ := local1_run s hC (by omega) room
     have ss : SStarX KL C (pc, s) (pc + 5, s') := (local_srun 1 k pc s hC (by omega) hp
       (fun i hi => by
         have : i = 0 := by omega

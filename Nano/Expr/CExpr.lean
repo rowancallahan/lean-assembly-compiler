@@ -7,6 +7,7 @@ C's emitted Expr (`C_expr`). Joined with a machine's compile theorem this is a s
 import Nano.Expr.Correct
 import Nano.Expr.CData
 import Nano.SelfHost.Cert.PC
+import Nano.Main.SemDefs
 set_option maxHeartbeats 0
 namespace ExprSpec
 open NanoMain ParSpec

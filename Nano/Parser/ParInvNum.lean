@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvNum: the numeral reader `v87` (box C): the machine's OR of the 8 shifted byte words is ParSpec's
-`bytesVal` (byte words < 256 are part of `TokAt`), and the value is below 2^64.  Handler: `h_shiftNum` (task 49, v102). -/
+`bytesVal` (byte words < 256 are part of `TokAt`), and the value is below 2^64. -/
 import Nano.Parser.ParInvLetSemi
 namespace ParInv
 open C BufL ParSpec ParRun
@@ -93,26 +93,5 @@ theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
     exact ⟨v, rest, et, by simpa [b01] using R3⟩
   · rw [hc] at h14; exact absurd h14 (by decide)
   · rw [hc] at ht; exact absurd ht.symm t5
-
-/-! ## task 49: `shiftNum op` (v102): the shift amount numeral, then the BIN node -/
-theorem h_shiftNum {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h ts st (.shiftNum op :: fs))
-    (hnf : fs.all (fun f => !f.isFlat)) (hs : bget (step h) 0 ≠ 0) :
-    ∃ k st', stepF (.shiftNum op) st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
-  obtain ⟨E, ea, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
-  simp only [FrameArgs] at ea
-  generalize (taskAt h fs.length).a = a at E ea
-  generalize (taskAt h fs.length).b = b at E
-  generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
-  have ev : step h = v102 h1 a b := by rw [E]; simp [Frame.code, v96]
-  rw [ev] at hs ⊢
-  simp only [v102, UInt64.add_zero] at hs ⊢
-  obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  by_cases c5 : bget h1 (d11 + bget h1 3) = 5
-  · simp only [c5, beq_self_eq_true, ite_true] at hs ⊢
-    obtain ⟨v, rest, et, R2⟩ := rep_const R1 hnf c5 (pushOK hs)
-    have R3 := rep_push (.mkBin op) a 0 R2 (by simp [inDefF, Frame.isDefs]) ea hs
-    exact ⟨[.mkBin op], _, by simp [stepF, et], R3⟩
-  · have n : (bget h1 (d11 + bget h1 3) == 5) = false := by simpa using c5
-    simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
 
 end ParInv

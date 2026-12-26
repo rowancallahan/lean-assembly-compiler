@@ -9,7 +9,7 @@ open C BufL ParSpec ParRun
 /-- `Rep` ignores the scratch cells 21 and 31 -/
 theorem rep_scratch {h h' ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 21 → i.toNat ≠ 31 → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) : Rep h' ts st fs :=
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) : Rep h' ts st fs :=
   r.frame (K := fun i => (i.toNat ≠ 21) ∧ (i.toNat ≠ 31)) (fun i ⟨a, b⟩ => e i a b) ed
 
 theorem bb31 (g : Buf) (hl : 31 < g.length) (v : UInt64) : bget (bset g 31 v) 31 = v := bget_bset_same _ _ _ hl
@@ -17,11 +17,11 @@ theorem bb31' (g : Buf) (hl : 31 < g.length) (u v : UInt64) : bget (bset (bset g
   bget_bset_same _ _ _ (by rw [length_bset]; exact hl)
 
 /-- the callee's arity word (v15) -/
-def arAr (g : Buf) (a : UInt64) : UInt64 := if a < 512 then bget g (d7 + 8 * a + 6) else v91 (a - 512)
+def arAr (g : Buf) (a : UInt64) : UInt64 := if a < d2 then bget g (d7 + 8 * a + 6) else v91 (a - d2)
 /-- the parameter code of the operand `b` below the top (v14 after v15) -/
 def arW (g : Buf) (a b : UInt64) : UInt64 :=
-  if a < 512 then bget (bset g 31 (arAr g a)) ((d7 + 4096) + (bget (bset g 31 (arAr g a)) (d7 + 8 * a + 5)) + (arAr g a - b))
-  else v90 (a - 512) (arAr g a - b)
+  if a < d2 then bget (bset g 31 (arAr g a)) (d6 + (bget (bset g 31 (arAr g a)) (d7 + 8 * a + 5)) + (arAr g a - b))
+  else v90 (a - d2) (arAr g a - b)
 /-- the heap after the two scratch writes -/
 def arG (g : Buf) (a b : UInt64) : Buf := bset (bset g 31 (arAr g a)) 31 (arW g a b)
 
@@ -44,12 +44,12 @@ theorem arG_get (g : Buf) (a b i : UInt64) (hi : i.toNat ≠ 31) : bget (arG g a
 
 theorem arG_len (g : Buf) (a b : UInt64) : (arG g a b).length = g.length := by simp [arG, length_bset]
 
-theorem arG_drop (g : Buf) (a b : UInt64) : (arG g a b).drop 184384 = g.drop 184384 := by
+theorem arG_drop (g : Buf) (a b : UInt64) : (arG g a b).drop ly%hsh = g.drop ly%hsh := by
   unfold arG; rw [drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)]
 
 /-- the row of a callee: a finished def or the current one -/
 theorem row_rep {g : Buf} {st : St} {j : Nat} {d : DefR} (rD : DefsRep g st true) (hj : (rows st)[j]? = some d) :
-    j < 512 ∧ RowRep g j d := by
+    j < ly%cap ∧ RowRep g j d := by
   have hlen := rD.defsLe; have hrows := rD.row; have hcur := rD.curRow
   simp only [rows] at hj
   by_cases hlt : j < st.defs.length
@@ -91,7 +91,7 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
     have har : arity st (.df j) = d.params.length := by simp [arity, hd]
     rw [har] at hka ⊢
     subst ea
-    have a512 : j.toUInt64 < 512 := by
+    have a512 : j.toUInt64 < d2 := by
       rw [UInt64.lt_iff_toNat_lt]; simp; omega
     have c5 := defCell j hj512 5 (by decide)
     have ei := u_sub rcnt eb hka
@@ -105,9 +105,9 @@ theorem arW_code {g ts : Buf} {st : St} {fs : List Frame} {c : Callee} {k : Nat}
   | pr p =>
     have hp : p < 2 ^ 32 := hc
     subst ea
-    have a512 : ¬ (512 + p).toUInt64 < 512 := by
+    have a512 : ¬ (ly%cap + p).toUInt64 < d2 := by
       rw [UInt64.lt_iff_toNat_lt]; simp; omega
-    have ep : (512 + p).toUInt64 - 512 = p.toUInt64 := by
+    have ep : (ly%cap + p).toUInt64 - d2 = p.toUInt64 := by
       apply UInt64.toNat_inj.mp
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
       simp; omega
@@ -238,7 +238,7 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
     obtain ⟨d, hd⟩ : ∃ d, (rows st)[j]? = some d := ⟨_, List.getElem?_eq_getElem hjl⟩
     obtain ⟨hj512, rrow⟩ := row_rep rD hd
     have rres := rrow.res
-    have a512 : j.toUInt64 < 512 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
+    have a512 : j.toUInt64 < d2 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
     have ev : step h = v5 g (8 : Nat).toUInt64 j.toUInt64 n.toUInt64 (bget g (d7 + 8 * j.toUInt64 + 3)) (b01 false) n.toUInt64 := by
       rw [E]; simp [v96, v123, calleeW, a512, b01]
     rw [ev] at hs ⊢
@@ -246,16 +246,16 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
     exact ⟨[], st', by simp [stepF, hd, hm], R2⟩
   | pr p =>
     have hp : p < 2 ^ 32 := hc
-    have a512 : ¬ (512 + p).toUInt64 < 512 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
-    have ep : (512 + p).toUInt64 - 512 = p.toUInt64 := by
+    have a512 : ¬ (ly%cap + p).toUInt64 < d2 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
+    have ep : (ly%cap + p).toUInt64 - d2 = p.toUInt64 := by
       apply UInt64.toNat_inj.mp
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
       simp; omega
     have ev : step h = v5 g (9 : Nat).toUInt64 p.toUInt64 (0 : Nat).toUInt64 (v92 p.toUInt64) (b01 false) n.toUInt64 := by
-      have e0 : (512 + p).toUInt64 = 512 + UInt64.ofNat p := by simp
-      have a512' : ¬ (512 + UInt64.ofNat p < 512) := e0 ▸ a512
-      have ep' : 512 + UInt64.ofNat p - 512 = UInt64.ofNat p := by rw [← e0]; exact ep
-      rw [E]; simp [v96, v123, calleeW, a512', ep', b01]
+      have e0 : (ly%cap + p).toUInt64 = ly%cap + UInt64.ofNat p := by simp
+      have a512' : ¬ (ly%cap + UInt64.ofNat p < (ly%cap : UInt64)) := by rw [e0, d2v] at a512; exact a512
+      have ep' : ly%cap + UInt64.ofNat p - ly%cap = UInt64.ofNat p := by rw [e0, d2v] at ep; exact ep
+      rw [E]; simp [v96, v123, calleeW, d2v, a512', ep', b01]
     rw [ev] at hs ⊢
     obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf n 9 p 0 (some (primRes p)) false _ (v92_code g (by omega)) (by decide) (by omega)
       (by decide) hn hs

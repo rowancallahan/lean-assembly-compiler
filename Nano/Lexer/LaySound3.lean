@@ -87,8 +87,20 @@ theorem t92 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 92) = decide (
   kw_tag w _ 92 (by decide) (by decide) (by decide)
 theorem t98 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 98) = decide (w = LexSpec.SEC) :=
   kw_tag w _ 98 (by decide) (by decide) (by decide)
-theorem t2 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 2) = decide (w = [108, 101, 116]) :=
-  kw_tag w _ 2 (by decide) (by decide) (by decide)
+/-- tag 2 names `let` and `have` -/
+theorem t2 (w : List UInt8) :
+    ((LexSpec.kwX.lookup w).getD 14 == 2) = decide ((w = [108, 101, 116]) ∨ (w = [104, 97, 118, 101])) := by
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+  constructor
+  · intro h
+    cases hl : LexSpec.kwX.lookup w with
+    | none => rw [hl] at h; exact absurd h.symm (by decide)
+    | some k =>
+      rw [hl] at h; simp at h; subst h
+      obtain ⟨e, he, h1, h2⟩ := LexSpec.lookup_key LexSpec.kwX w _ hl
+      rw [← h1]
+      exact (show ∀ e ∈ LexSpec.kwX, e.2 = 2 → (e.1 = [108, 101, 116]) ∨ (e.1 = [104, 97, 118, 101]) by decide) e he h2
+  · rintro (h | h) <;> subst h <;> rfl
 theorem t32 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 32) = decide (w = [105, 102]) :=
   kw_tag w _ 32 (by decide) (by decide) (by decide)
 theorem t33 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 33) = decide (w = [116, 104, 101, 110]) :=
@@ -188,6 +200,8 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst m1; simpa using O_m
     by_cases l1 : w = [108, 101, 116]
     · subst l1; simpa using O_l
+    by_cases l2 : w = [104, 97, 118, 101]
+    · subst l2; simpa using O_l
     by_cases f1 : w = [105, 102]
     · subst f1; simpa using O_kw
     by_cases f2 : w = [116, 104, 101, 110]
@@ -196,13 +210,15 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst f3; simpa using O_kw
     by_cases f4 : w = [119, 105, 116, 104]
     · subst f4; simpa using O_kw
-    simp only [m1, l1, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
+    simp only [m1, l1, l2, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
     simpa using O_id
   · simp only [bl, Bool.false_eq_true, false_and, ite_false]
     by_cases m1 : w = [109, 97, 116, 99, 104]
     · subst m1; simpa using O_m
     by_cases l1 : w = [108, 101, 116]
     · subst l1; simpa using O_l
+    by_cases l2 : w = [104, 97, 118, 101]
+    · subst l2; simpa using O_l
     by_cases f1 : w = [105, 102]
     · subst f1; simpa using O_kw
     by_cases f2 : w = [116, 104, 101, 110]
@@ -211,7 +227,7 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst f3; simpa using O_kw
     by_cases f4 : w = [119, 105, 116, 104]
     · subst f4; simpa using O_kw
-    simp only [m1, l1, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
+    simp only [m1, l1, l2, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
     simpa using O_id
 
 

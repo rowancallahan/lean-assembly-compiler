@@ -308,7 +308,8 @@ theorem g56_res (r o t : Buf) (hl : r.length = 10) (h5 : bget r 5 ≠ 1) (h4 : b
     bsize t ≠ 0 ∧ bget r 1 = 0 ∧ bget r 2 = 1 ∧ (g56 r o t).2 = startW (bset o 0 (g13 0 0 (bsize o))) (bget t (bsize t - 1)) := by
   unfold g56 at hok ⊢
   rw [ite_eq_right (by simpa using h5), ite_eq_right (by simpa using h4), ite_eq_right hb] at hok ⊢
-  extract_lets w m at hok ⊢
+  extract_lets w m at hok
+  extract_lets at ⊢
   have hw' : w = bsize t := rfl
   have hm : m = (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) := rfl
   clear_value w m

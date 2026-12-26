@@ -277,7 +277,8 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 62 | `DsSpec.go` | def | 28 | the desugaring loop: `cs` the match cells per depth (innermost first), `sc` inside a scrutinee |
 | 91 | `DsSpec.dupOk` | def | 34 | **no redundant arm**: two literal arms of one match never have the same value (Lean rejects a redundant altern… |
 | 126 | `DsSpec.noMatch` | def | 7 | every token is well formed and none is `match` |
-| 134 | `DsSpec.frame` | def | 18 | **the scope frame** (Testing/notes/archive/SYNTAX_EXP.md, frame rule): the lexer's scope markers (`LexSpec.scopeTok`) … |
+| 137 | `DsSpec.bnd` | def | 4 | what may follow a `section` or `end` line that stands after the first definition: the end of the tokens, `def`, or another scope marker (keep_round1_fetrivia; rows below it shifted, not re-numbered) |
+| 149 | `DsSpec.frame` | def | 20 | **the scope frame** (Testing/notes/archive/SYNTAX_EXP.md, frame rule; FE_TRIVIA.md): the lexer's scope markers; a namespace only around all definitions, an unnamed section also between two definitions (`bnd`) … |
 | 153 | `DsSpec.nilAt` | def | 4 | `let x := []` or `let x := ([])` (LEAN_DIFF M17): Lean infers `[]`'s element type only from a later use and re… |
 | 158 | `DsSpec.noNilLet` | def | 9 | no token `let`, name, `:= []` |
 | 168 | `DsSpec.ds0` | def | 8 | the match desugaring of the framed tokens |
@@ -533,7 +534,7 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 70 | `LexSpec.docWs` | def | 15 | Lean's whitespace after a doc-comment opener (fuel `f`): spaces, newlines (CR LF too), dash-dash lines and pla… |
 | 86 | `LexSpec.nsName` | def | 10 | a scope name nano accepts (Testing/notes/archive/SYNTAX_EXP.md, frame rule): one component, a capital letter, small le… |
 | 97 | `LexSpec.scopeLine` | def | 9 | the rest of a `namespace` (`k = 0`: a name required), `section` (`k = 1`: no name) or `end` (`k = 2`: a name o… |
-| 107 | `LexSpec.attrNames` | def | 2 | the attribute names accepted: `inline`, `reducible` |
+| 113 | `LexSpec.attrNames` | def | 3 | the attribute names accepted: `inline`, `reducible`, `simp`, `noinline`, `specialize` (keep_round1_fetrivia) |
 | 110 | `LexSpec.attrEnd` | def | 13 | the contents of `@[` … `]` as Lean's grammar, names from `attrNames`: `name (, name)*`, spaces around; the res… |
 | 124 | `LexSpec.startsWord` | def | 2 | `w` followed by a non-name byte (or the end) starts `l` |
 | 127 | `LexSpec.DEF` | def | 2 | the words `def`, `private` |
@@ -1126,5 +1127,5 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | Nano/Run/EVXF.lean | 2 | 3 |
 | Nano/Run/RunsShift.lean | 1 | 3 |
 | Nano/SelfHost/Bridge/MainBridge.lean | 1 | 2 |
-| Nano/Main/Sem.lean | 1 | 2 |
+| Nano/Main/SemDefs.lean | 1 | 2 |
 | **total** | 474 | 3784 |

@@ -53,8 +53,8 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
   simp only [show (bget G1 21 == 0) = false from by simpa using h21', Bool.false_eq_true, ite_false, hi1] at hs ⊢
   obtain ⟨_, _, hBr⟩ := hB
   obtain ⟨_, _, hsh, _⟩ := hBr i hi
-  have ic : (d9 + 4 * i.toUInt64 + 2).toNat = 180288 + 4 * i + 2 := by
-    rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp [show d9.toNat = 180288 from rfl]
+  have ic : (d9 + 4 * i.toUInt64 + 2).toNat = ly%bnd + 4 * i + 2 := by
+    rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp [show d9.toNat = ly%bnd from rfl]
     omega
   have hk : bget G1 (d9 + 4 * i.toUInt64 + 2) = bget g (d9 + 4 * i.toUInt64 + 2) := hS.2 _ (by rw [ic]; omega) (by rw [ic]; omega)
   rw [hk] at hs ⊢
@@ -99,7 +99,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by rw [c6]; simp; omega)), c6]
     simp; omega
   rw [hjv] at hs ⊢
-  have tl : ∀ k : Nat, k ≤ 4096 → (k.toUInt64).toNat = k := fun k hk => by simp; omega
+  have tl : ∀ k : Nat, k ≤ ly%npar → (k.toUInt64).toNat = k := fun k hk => by simp; omega
   cases nt
   · have a0 : (a == 0) = true := by rw [ha]; rfl
     simp only [a0, ite_true] at hs ⊢
@@ -225,7 +225,7 @@ theorem h_mkCont {h ts : Buf} {st : St} {f k : Nat} {fs : List Frame} (r : Rep h
       · rw [e, UInt64.toNat_add]; simp; omega
       · rw [e]; omega
       · rw [e]; simp
-    have hne := fin_idx _ hc9
+    have hne := fin_idx (bget H2 9)
     cases hchk : (v205 16777216 H2 (bget g (d3 + bget g 8 - k.toUInt64)) k.toUInt64 0 == k.toUInt64) with
     | true => simp only [hchk, ite_true] at hs; exact absurd (bget_bset_zero _) hs
     | false =>

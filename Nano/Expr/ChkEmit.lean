@@ -8,7 +8,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     chkText src o = true := by
   unfold emitXs at h
   unfold chkText
-  rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
+  rcases h1 : lexN src with _ | ws <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases h0 : DsSpec.ds ws with _ | ts <;> rw [h0] at h <;> simp only at h
   · cases h
@@ -67,7 +67,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
 theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     LaySpec.layOk src = true := by
   unfold emitXs at h
-  rcases h1 : lexAll (src.length + 1) src with _ | ws <;> rw [h1] at h <;> simp only at h
+  rcases h1 : lexN src with _ | ws <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases h0 : DsSpec.ds ws with _ | ts <;> rw [h0] at h <;> simp only at h
   · cases h

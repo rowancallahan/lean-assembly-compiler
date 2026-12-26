@@ -3,7 +3,7 @@ a well-kinded program never evaluates to `.error .stuck` (only to a value or the
 Kinds: `w` (word) / `b` (buffer).  `Γ : List (Option Kd)` = what each slot is known to hold (`none`: not readable,
 e.g. a let slot before its let, or after a loop iteration).  `S` = the CONTINUE payload kinds allowed here
 (`some sk` in a loop's step arm, else `none`).  The parser produces only well-kinded programs: Nano/Parser/MainTyP.lean. -/
-import Nano.Main.Sem
+import Nano.Main.SemCore
 
 namespace NanoMain
 open ParSpec

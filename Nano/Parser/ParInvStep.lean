@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvStep: infrastructure for the Layer-3 handler lemmas (box C; shared with box D).
-* region frame lemmas for every component of `Rep` (`TokAgree`: cell 7 and the token region ≥ 184384; …);
+* region frame lemmas for every component of `Rep` (`TokAgree`: cell 7 and the token region ≥ ly%hsh; …);
 * `v1_eff` / `tasks_push`: pushing a task record; `step_top`: the machine step pops the top record of `TasksRep`. -/
 import Nano.Parser.ParInvState
 namespace ParInv
@@ -7,12 +7,12 @@ open C BufL ParSpec ParRun
 
 /-! ## the token region -/
 /-- cell 7 (token count) and every cell from the token region on agree -/
-def TokAgree (h h' : Buf) : Prop := bget h' 7 = bget h 7 ∧ ∀ i : UInt64, 184384 ≤ i.toNat → bget h' i = bget h i
+def TokAgree (h h' : Buf) : Prop := bget h' 7 = bget h 7 ∧ ∀ i : UInt64, ly%hsh ≤ i.toNat → bget h' i = bget h i
 
 /-- the NARROW agreement the frame lemmas need: cell 7 and the token cells, the sentinel and the IRV word
-`[185408, 185410 + h[7])` — it survives an output append `H ++ ws` (`TokAgree` is the wide form; it coerces) -/
+`[ly%tok, ly%(tok + 2) + h[7])` — it survives an output append `H ++ ws` (`TokAgree` is the wide form; it coerces) -/
 def TokAgreeN (h h' : Buf) : Prop :=
-  bget h' 7 = bget h 7 ∧ ∀ i : UInt64, 185408 ≤ i.toNat → i.toNat < 185410 + (bget h 7).toNat → bget h' i = bget h i
+  bget h' 7 = bget h 7 ∧ ∀ i : UInt64, ly%tok ≤ i.toNat → i.toNat < ly%(tok + 2) + (bget h 7).toNat → bget h' i = bget h i
 
 theorem TokAgree.n {h h' : Buf} (e : TokAgree h h') : TokAgreeN h h' := ⟨e.1, fun i a _ => e.2 i (by omega)⟩
 
@@ -252,11 +252,11 @@ theorem step_top {h : Buf} {st : St} {f : Frame} {fs : List Frame} (r : TasksRep
 /-- cells in `[lo, hi)` agree -/
 def RegAgree (h h' : Buf) (lo hi : Nat) : Prop := ∀ i : UInt64, lo ≤ i.toNat → i.toNat < hi → bget h' i = bget h i
 
-theorem rowCell (i : Nat) (hi : i < 1024) (k : UInt64) (hk : k.toNat < 4) : (d9 + 4 * i.toUInt64 + k).toNat = 180288 + 4 * i + k.toNat := by
+theorem rowCell (i : Nat) (hi : i < 1024) (k : UInt64) (hk : k.toNat < 4) : (d9 + 4 * i.toUInt64 + k).toNat = ly%bnd + 4 * i + k.toNat := by
   have e4 : (4 * i.toUInt64).toNat = 4 * i := by rw [UInt64.toNat_mul]; simp; omega
-  rw [UInt64.toNat_add, UInt64.toNat_add, e4]; simp [show d9.toNat = 180288 from rfl]; omega
+  rw [UInt64.toNat_add, UInt64.toNat_add, e4]; simp [show d9.toNat = ly%bnd from rfl]; omega
 
-theorem binds_frameN {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget h' 4 = bget h 4) (er : RegAgree h h' 180288 184384)
+theorem binds_frameN {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget h' 4 = bget h 4) (er : RegAgree h h' ly%bnd ly%hsh)
     (et : TokAgreeN h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') : BindsRep h' bs := by
   obtain ⟨r4, rl, rk⟩ := r
   refine ⟨by rw [e4]; exact r4, rl, fun i hi => ?_⟩
@@ -267,24 +267,24 @@ theorem binds_frameN {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget 
   exact ⟨by rw [c0]; exact nameAt_frameN et (by omega) a0, by rw [c 1 (by decide)]; exact a1, by rw [c 2 (by decide)]; exact a2.frame es,
     by rw [c 3 (by decide)]; exact a3⟩
 
-theorem binds_frame {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget h' 4 = bget h 4) (er : RegAgree h h' 180288 184384)
+theorem binds_frame {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget h' 4 = bget h 4) (er : RegAgree h h' ly%bnd ly%hsh)
     (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') : BindsRep h' bs := binds_frameN r e4 er et.n hn es
 
-theorem defCell (j : Nat) (hj : j < 512) (k : UInt64) (hk : k.toNat < 8) : (d7 + 8 * j.toUInt64 + k).toNat = 147520 + 8 * j + k.toNat := by
+theorem defCell (j : Nat) (hj : j < ly%cap) (k : UInt64) (hk : k.toNat < 8) : (d7 + 8 * j.toUInt64 + k).toNat = 147520 + 8 * j + k.toNat := by
   have e8 : (8 * j.toUInt64).toNat = 8 * j := by rw [UInt64.toNat_mul]; simp; omega
   rw [UInt64.toNat_add, UInt64.toNat_add, e8]; simp [show d7.toNat = 147520 from rfl]; omega
 
-theorem parCell (s : UInt64) (i : Nat) (hs : s.toNat + i < 4096) : (d7 + 4096 + s + i.toUInt64).toNat = 151616 + s.toNat + i := by
-  rw [UInt64.toNat_add, UInt64.toNat_add, show (d7 + 4096 : UInt64).toNat = 151616 from rfl]; simp; omega
+theorem parCell (s : UInt64) (i : Nat) (hs : s.toNat + i < ly%npar) : (d6 + s + i.toUInt64).toNat = ly%par + s.toNat + i := by
+  rw [UInt64.toNat_add, UInt64.toNat_add, show (d6 : UInt64).toNat = ly%par from rfl]; simp; omega
 
-theorem parCell0 (i : Nat) (hi : i < 4096) : (d7 + 4096 + i.toUInt64).toNat = 151616 + i := by
-  rw [UInt64.toNat_add, show (d7 + 4096 : UInt64).toNat = 151616 from rfl]; simp; omega
+theorem parCell0 (i : Nat) (hi : i < ly%npar) : (d6 + i.toUInt64).toNat = ly%par + i := by
+  rw [UInt64.toNat_add, show (d6 : UInt64).toNat = ly%par from rfl]; simp; omega
 
-theorem shRow0 (k : Nat) (hk : k < 8192) : (d7 + 8192 + 3 * k.toUInt64).toNat = 155712 + 3 * k := by
+theorem shRow0 (k : Nat) (hk : k < 8192) : (d6 + d8 + 3 * k.toUInt64).toNat = ly%shp + 3 * k := by
   have e3 : (3 * k.toUInt64).toNat = 3 * k := by rw [UInt64.toNat_mul]; simp; omega
-  rw [UInt64.toNat_add, e3, show (d7 + 8192 : UInt64).toNat = 155712 from rfl]; omega
+  rw [UInt64.toNat_add, e3, show (d6 + d8 : UInt64).toNat = ly%shp from rfl]; omega
 
-theorem row_frameN {h h' : Buf} {j : Nat} {d : DefR} (hj : j < 512) (r : RowRep h j d) (er : RegAgree h h' 147520 180288)
+theorem row_frameN {h h' : Buf} {j : Nat} {d : DefR} (hj : j < ly%cap) (r : RowRep h j d) (er : RegAgree h h' 147520 ly%bnd)
     (et : TokAgreeN h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') : RowRep h' j d := by
   have c : ∀ k : UInt64, k.toNat < 8 → bget h' (d7 + 8 * j.toUInt64 + k) = bget h (d7 + 8 * j.toUInt64 + k) :=
     fun k hk => er _ (by rw [defCell j hj k hk]; omega) (by rw [defCell j hj k hk]; omega)
@@ -298,22 +298,22 @@ theorem row_frameN {h h' : Buf} {j : Nat} {d : DefR} (hj : j < 512) (r : RowRep 
   rw [c 5 (by decide), er _ (by rw [parCell _ _ (by omega)]; omega) (by rw [parCell _ _ (by omega)]; omega)]
   exact (r.params i hi).frame es
 
-theorem rowZero_frame {h h' : Buf} {j : Nat} (hj : j < 512) (r : RowZero h j) (er : RegAgree h h' 147520 180288) : RowZero h' j :=
+theorem rowZero_frame {h h' : Buf} {j : Nat} (hj : j < ly%cap) (r : RowZero h j) (er : RegAgree h h' 147520 ly%bnd) : RowZero h' j :=
   fun k hk => by rw [er _ (by rw [defCell j hj k hk]; omega) (by rw [defCell j hj k hk]; omega)]; exact r k hk
 
 theorem shRowK (i : Nat) (hi : i < 8192) (k : UInt64) (hk : k.toNat < 3) :
-    (d7 + 8192 + 3 * i.toUInt64 + k).toNat = 155712 + 3 * i + k.toNat := by
+    (d6 + d8 + 3 * i.toUInt64 + k).toNat = ly%shp + 3 * i + k.toNat := by
   have e3 : (3 * i.toUInt64).toNat = 3 * i := by rw [UInt64.toNat_mul]; simp; omega
-  rw [UInt64.toNat_add, UInt64.toNat_add, e3, show (d7 + 8192 : UInt64).toNat = 155712 from rfl]; omega
+  rw [UInt64.toNat_add, UInt64.toNat_add, e3, show (d6 + d8 : UInt64).toNat = ly%shp from rfl]; omega
 
 theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 : bget h' 12 = bget h 12) (e27 : bget h' 27 = bget h 27)
     (e26 : bget h' 26 = bget h 26)
-    (er : RegAgree h h' 147520 180288) (et : TokAgreeN h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h')
-    (eb : RegAgree h h' 184384 185408) : DefsRep h' st b := by
+    (er : RegAgree h h' 147520 ly%bnd) (et : TokAgreeN h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h')
+    (eb : RegAgree h h' ly%hsh ly%tok) : DefsRep h' st b := by
   have hlen := r.len
   have r27 := r.pfreeLe; have rd := r.row; have rc := r.curRow; have rH := r.hashRows
   obtain ⟨rs26, rs, rsd⟩ := r.shRows
-  have c5 : ∀ j, j < 512 → bget h' (d7 + 8 * j.toUInt64 + 5) = bget h (d7 + 8 * j.toUInt64 + 5) :=
+  have c5 : ∀ j, j < ly%cap → bget h' (d7 + 8 * j.toUInt64 + 5) = bget h (d7 + 8 * j.toUInt64 + 5) :=
     fun j hj => er _ (by rw [defCell j hj 5 (by decide), show (5 : UInt64).toNat = 5 from rfl]; omega)
       (by rw [defCell j hj 5 (by decide), show (5 : UInt64).toNat = 5 from rfl]; omega)
   have hH' := hashRep_frame hlen rH eb
@@ -329,7 +329,7 @@ theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
     (fun k hk => by
       rw [e26] at hk
       obtain ⟨l, r, a, b, w⟩ := rsd k hk
-      have c : ∀ q : UInt64, q.toNat < 3 → bget h' (d7 + 8192 + 3 * k.toUInt64 + q) = bget h (d7 + 8192 + 3 * k.toUInt64 + q) :=
+      have c : ∀ q : UInt64, q.toNat < 3 → bget h' (d6 + d8 + 3 * k.toUInt64 + q) = bget h (d6 + d8 + 3 * k.toUInt64 + q) :=
         fun q hq => es _ (by rw [shRowK k (by omega) q hq]; omega) (by rw [shRowK k (by omega) q hq]; omega)
       have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
       exact ⟨l, r, by rw [c0]; exact a.frame es, by rw [c 1 (by decide)]; exact b.frame es, by rw [c 2 (by decide)]; exact w⟩)⟩ }
@@ -342,7 +342,7 @@ theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
 
 theorem defs_frame {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 : bget h' 12 = bget h 12) (e27 : bget h' 27 = bget h 27)
     (e26 : bget h' 26 = bget h 26)
-    (er : RegAgree h h' 147520 180288) (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') :
+    (er : RegAgree h h' 147520 ly%bnd) (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShTabAgree h h') :
     DefsRep h' st b := defs_frameN r e12 e27 e26 er et.n hn es (fun i a _ => et.2 i a)
 
 theorem arena_frame {h h' : Buf} {arena vals : List RN} (r : ArenaRep h arena vals) (e8 : bget h' 8 = bget h 8)
@@ -365,27 +365,27 @@ theorem arena_frame {h h' : Buf} {arena vals : List RN} (r : ArenaRep h arena va
   · rw [op _ (by omega), op _ (by omega)] at e; exact hD k1 k2 h1 h2 e
   · rw [op _ (by omega), op _ (by omega)]; exact hX k1 k2 h1 h2 h12
 
-theorem out_frame {h h' ts : Buf} {out : List UInt64} (r : OutRep h ts out) (e : h'.drop 184384 = h.drop 184384) :
+theorem out_frame {h h' ts : Buf} {out : List UInt64} (r : OutRep h ts out) (e : h'.drop ly%hsh = h.drop ly%hsh) :
     OutRep h' ts out := by
   obtain ⟨rl, rk⟩ := r
   have l1 : h'.length = h.length := by
     have := congrArg List.length e; simp at this; omega
   refine ⟨by rw [l1]; exact rl, ?_⟩
-  have d1 : ∀ l : Buf, l.drop (185408 + ts.length + 1) = (l.drop 184384).drop (1024 + ts.length + 1) := by
+  have d1 : ∀ l : Buf, l.drop (ly%tok + ts.length + 1) = (l.drop ly%hsh).drop (1024 + ts.length + 1) := by
     intro l; rw [List.drop_drop]; congr 1; omega
   rw [d1, e, ← d1]; exact rk
 
-theorem drop_up {a b : Buf} (e : a.drop 184384 = b.drop 184384) : a.drop 185408 = b.drop 185408 := by
+theorem drop_up {a b : Buf} (e : a.drop ly%hsh = b.drop ly%hsh) : a.drop ly%tok = b.drop ly%tok := by
   have := congrArg (List.drop 1024) e
   simpa [List.drop_drop] using this
 
-theorem out_frameT {h h' ts : Buf} {out : List UInt64} (r : OutRep h ts out) (e : h'.drop 185408 = h.drop 185408) :
+theorem out_frameT {h h' ts : Buf} {out : List UInt64} (r : OutRep h ts out) (e : h'.drop ly%tok = h.drop ly%tok) :
     OutRep h' ts out := by
   obtain ⟨rl, rk⟩ := r
   have l1 : h'.length = h.length := by
     have := congrArg List.length e; simp at this; omega
   refine ⟨by rw [l1]; exact rl, ?_⟩
-  have d1 : ∀ l : Buf, l.drop (185408 + ts.length + 1) = (l.drop 185408).drop (ts.length + 1) := by
+  have d1 : ∀ l : Buf, l.drop (ly%tok + ts.length + 1) = (l.drop ly%tok).drop (ts.length + 1) := by
     intro l; rw [List.drop_drop, Nat.add_assoc]
   rw [d1, e, ← d1]; exact rk
 
@@ -412,18 +412,18 @@ macro "frame_keep" : tactic =>
 /-- **the frame lemma**: `h'` agrees with `h` on the cells `K` (`e`) and from the token region on (`ed`). Every `Rep` component
 whose cells are in `K` and whose state fields are unchanged is kept (the default, proved by `frame_keep`); a component that
 changed is given by name: `r.frame e ed (arm := .inr proof)`. A new `Rep` field is one more argument here, with its default,
-and no change at the sites that do not touch it. Cells per component: status 0, cursor 3, binds 4 + [180288, 184384),
-tasks 5 + [64, 12352) (+ the arena records), tokens 7 + [184384, ..), arena 8, 9 + [12352, 147520), nx 11,
-defs 12, 26, 27 + [147520, 180288), ty 25, stash 29, arm 30, sslot 32; all read the shape table [155712, 180288). -/
+and no change at the sites that do not touch it. Cells per component: status 0, cursor 3, binds 4 + [ly%bnd, ly%hsh),
+tasks 5 + [64, 12352) (+ the arena records), tokens 7 + [ly%hsh, ..), arena 8, 9 + [12352, 147520), nx 11,
+defs 12, 26, 27 + [147520, ly%bnd), ty 25, stash 29, arm 30, sslot 32; all read the shape table [ly%shp, ly%bnd). -/
 theorem Rep.frame {h h' ts : Buf} {st st' : St} {fs fs' : List Frame} (r : Rep h ts st fs) {K : UInt64 → Prop}
-    (e : ∀ (i : UInt64), K i → bget h' i = bget h i) (ed : h'.drop 184384 = h.drop 184384)
-    (tokens : (Keeps K 7 8) ∧ (Keeps K 184384 (2 ^ 64)) := by frame_keep)
-    (shapes : Keeps K 155712 180288 := by frame_keep)
+    (e : ∀ (i : UInt64), K i → bget h' i = bget h i) (ed : h'.drop ly%hsh = h.drop ly%hsh)
+    (tokens : (Keeps K 7 8) ∧ (Keeps K ly%hsh (2 ^ 64)) := by frame_keep)
+    (shapes : Keeps K ly%shp ly%bnd := by frame_keep)
     (status : ((Keeps K 0 1) ∧ (st'.acc = st.acc)) ∨ (bget h' 0 = (if st'.acc then 2 else 1)) := by frame_keep)
     (toks : ((Keeps K 3 4) ∧ (st'.toks = st.toks)) ∨ (TokAt h' (bget h' 3) st'.toks) := by frame_keep)
     (nx : ((Keeps K 11 12) ∧ (st'.nx = st.nx)) ∨ (bget h' 11 = st'.nx.toUInt64) := by frame_keep)
-    (binds : ((Keeps K 4 5) ∧ (Keeps K 180288 184384) ∧ (st'.binds = st.binds)) ∨ (BindsRep h' st'.binds) := by frame_keep)
-    (defs : ((Keeps K 12 13) ∧ (Keeps K 26 28) ∧ (Keeps K 147520 180288) ∧ (st'.defs = st.defs) ∧ (st'.cur = st.cur) ∧
+    (binds : ((Keeps K 4 5) ∧ (Keeps K ly%bnd ly%hsh) ∧ (st'.binds = st.binds)) ∨ (BindsRep h' st'.binds) := by frame_keep)
+    (defs : ((Keeps K 12 13) ∧ (Keeps K 26 28) ∧ (Keeps K 147520 ly%bnd) ∧ (st'.defs = st.defs) ∧ (st'.cur = st.cur) ∧
       (inDefF fs' = inDefF fs)) ∨ (DefsRep h' st' (inDefF fs')) := by frame_keep)
     (arena : ((Keeps K 8 10) ∧ (Keeps K 12352 147520) ∧ (st'.arena = st.arena) ∧ (st'.vals = st.vals)) ∨
       (ArenaRep h' st'.arena st'.vals) := by frame_keep)
@@ -472,7 +472,7 @@ theorem Rep.frame {h h' ts : Buf} {st st' : St} {fs fs' : List Frame} (r : Rep h
 /-! ## Rep when only the task stack changed -/
 theorem rep_tasks {h h' ts : Buf} {st : St} {fs fs' : List Frame} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) (hT : TasksRep h' st.arena fs') (hd : inDefF fs' = inDefF fs) : Rep h' ts st fs' :=
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) (hT : TasksRep h' st.arena fs') (hd : inDefF fs' = inDefF fs) : Rep h' ts st fs' :=
   r.frame (K := fun i => (i.toNat ≠ 5) ∧ ((i.toNat < 64) ∨ (12352 ≤ i.toNat))) (fun i ⟨a, b⟩ => e i a b) ed (tasks := .inr hT)
 
 /-- the status stays 0 through a push -/
@@ -513,7 +513,7 @@ theorem tok_kw {h ts : Buf} {p t : UInt64} {toks : List Tok} (r : TokAt h p toks
 /-- Rep when only the cursor h[3], h[5] and task records changed (the cursor now represents `toks'`) -/
 theorem rep_tok {h h' ts : Buf} {st : St} {fs fs' : List Frame} {toks' : List Tok} (r : Rep h ts st fs)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 3 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) (hK : TokAt h' (bget h' 3) toks') (hT : TasksRep h' st.arena fs')
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) (hK : TokAt h' (bget h' 3) toks') (hT : TasksRep h' st.arena fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with toks := toks' } fs' :=
   r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 3) ∧ ((i.toNat < 64) ∨ (12352 ≤ i.toNat))) (fun i ⟨a, b, c⟩ => e i a b c) ed
     (toks := .inr hK) (tasks := .inr hT)

@@ -71,6 +71,8 @@ P = [
  ("ok: inner let as a let value on the let's col", f"{G}\n  let h1 :=\n  let j := a ;\n    j ;\n  h1\n\n{M}\n"),
  ("ok: match in a let value closed by ;", f"{G}\n  let c := match a with\n    | 97 => 65\n    | _ => 66 ;\n  c + 1\n\n{M}\n"),
 ]
+# `have` is the same token as `let` (and the same saved position): every `let` probe again with `have`
+P += [("have: " + n, __import__("re").sub(r"\blet\b", "have", t)) for n, t in P if " let " in t]
 pre = open(f"{R}/Nano/Main/Prelude.lean").read()
 T = tempfile.mkdtemp()
 lean = os.path.expanduser("~/.elan/bin/lean")

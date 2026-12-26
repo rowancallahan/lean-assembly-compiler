@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """prec_fuzz.py DIR SEED N : operator precedence vs Lean.  N random unparenthesized chains `t op t op ...` over all ten
-BIN operators (+ - * &&& ||| ^^^ / % <<< >>>, shifts by a literal; x/0, x%0 included).  Each chain is compiled by B2 (RV)
+BIN operators (+ - * &&& ||| ^^^ / % <<< >>>, shift amounts: literals (also 64, 65, 2^64-1) and variables; x/0, x%0 included).  Each chain is compiled by B2 (RV)
 and GA_arm (A64) and run on fixed inputs; Lean `#eval`s the same text.  Strict subset: when nano accepts, Lean must
 accept and every value must agree.  DIR holds B2.bin, GA_arm.bin, shim_rv, shim_arm.  Exit 1 on any mismatch."""
 import random, subprocess, sys, os, re
@@ -13,7 +13,8 @@ def chain():
     t = [R.choice(["a", "b", "c"])]
     for _ in range(R.randint(2, 5)):
         op = R.choice(OPS)
-        t += [op, str(R.randrange(64)) if op in ("<<<", ">>>") else "0" if op in "/%" and R.random() < 0.3 else atom()]
+        t += [op, (str(R.randrange(64)) if R.random() < 0.4 else R.choice(["a", "b", "c", "0", "63", "64", "65", "18446744073709551615"]))
+                  if op in ("<<<", ">>>") else "0" if op in "/%" and R.random() < 0.3 else atom()]
     return " ".join(t)
 def q(cmd, inp): return subprocess.run(cmd, input=inp, capture_output=True, timeout=120).stdout
 def nano(cc, arm, e):

@@ -8,11 +8,43 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_55 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 55) :
-    Spec55 inp (defMean inp κC ms PC.d55) := by
+theorem ok_56 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 56) :
+    Spec56 inp (defMean inp κC ms PC.d56) := by
   intro a1 a2 a3
-  refine defMean_den (C.l19 inp a1 a2 a3) PC.b55 ([.w a1, .w a2, .b a3] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b55
+  refine defMean_den (C.l19 inp a1 a2 a3) PC.b56 ([.w a1, .w a2, .b a3] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b56
+  den_unfold
+  den
+
+theorem ok_57 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 57) :
+    Spec57 inp (defMean inp κC ms PC.d57) := by
+  intro a0 a1 a2
+  refine defMean_den (C.l21 a0 a1 a2) PC.b57 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b57
+  den_unfold
+  den
+
+theorem ok_58 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 58) :
+    Spec58 inp (defMean inp κC ms PC.d58) := by
+  intro a1 a2 a3 a4
+  refine defMean_den (C.l22 inp a1 a2 a3 a4) PC.b58 ([.w a1, .w a2, .b a3, .w a4] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b58
+  den_unfold
+  den
+
+theorem ok_59 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 59) :
+    Spec59 inp (defMean inp κC ms PC.d59) := by
+  intro a0 a1
+  refine defMean_den (C.l23 a0 a1) PC.b59 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b59
+  den_unfold
+  den
+
+theorem ok_60 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 60) :
+    Spec60 inp (defMean inp κC ms PC.d60) := by
+  intro a0 a1 a2
+  refine defMean_den (C.l24 a0 a1 a2) PC.b60 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b60
   den_unfold
   den
 

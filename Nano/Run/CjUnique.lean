@@ -1,10 +1,11 @@
 /- Gen's RISC-V bytes determine the J program (`cjUnique`): the bytes are the words' little-endian bytes (`g40_le4`),
-4 bytes give back a word below 2^32 (`ArmRA.word_back`), and `encG` is injective on `JOK` instructions
+4 bytes give back a word below 2^32 (`JBits.word_back`), and `encG` is injective on `JOK` instructions
 (`encG_inj`: the opcode and funct3 fields tell the constructors apart, `key`; the fields of one constructor are
 read back from the word because `GoodX`/`JOK` bound each of them). -/
-import Nano.Run.ArmEncOK
+import Nano.Run.JNorm
+import Nano.Run.GenWords
 namespace CjU
-open CallProbe SimW ArmRA
+open CallProbe SimW JBits
 
 /-! ## the words as sums of fields -/
 
@@ -33,7 +34,7 @@ theorem V_alu (op rd a b : Nat) (h : GoodX (.alu op rd a b)) :
     (encG (.alu op rd a b)).toNat = (aluF op).1.toNat * 2 ^ 25 + b * 2 ^ 20 + a * 2 ^ 15 + (aluF op).2.toNat * 2 ^ 12 +
       rd * 2 ^ 7 + 51 := by
   obtain ⟨hd, ha, hb, ho1, ho2⟩ := h
-  obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op ho1 ho2
+  obtain ⟨-, f5, f6⟩ := alu_bits op ho1 ho2
   have := g1_sum (aluF op).1 (aluF op).2 rd.toUInt64 a.toUInt64 b.toUInt64 f5 f6 (by rw [U64.toU_toNat _ (by omega)]; omega)
     (by rw [U64.toU_toNat _ (by omega)]; omega) (by rw [U64.toU_toNat _ (by omega)]; omega)
   rw [U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)] at this
@@ -158,7 +159,7 @@ theorem alu_code (op : Nat) (hop : OpTab.OpOk op) :
     (op = 9 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 5) ∨ (op = 10 ∧ (aluF op).1.toNat = 1 ∧ (aluF op).2.toNat = 7) := by
   op_cases hop <;> decide
 
-theorem I_inj {x x' rs rs' rd rd' f3 p : Nat} (hx : x < 4096) (hx' : x' < 4096) (h1 : rs < 32) (h1' : rs' < 32)
+theorem I_inj {x x' rs rs' rd rd' f3 p : Nat} (h1 : rs < 32) (h1' : rs' < 32)
     (h2 : rd < 32) (h2' : rd' < 32)
     (e : x * 2 ^ 20 + rs * 2 ^ 15 + f3 * 2 ^ 12 + rd * 2 ^ 7 + p = x' * 2 ^ 20 + rs' * 2 ^ 15 + f3 * 2 ^ 12 + rd' * 2 ^ 7 + p) :
     x = x' ∧ rs = rs' ∧ rd = rd' := by omega
@@ -235,21 +236,21 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     rename_i rd' rs' imm'
     rw [V_addi _ _ _ g, V_addi _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4⟩ := g; obtain ⟨h1', h2', h3', h4'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst b c; rw [show imm = imm' by omega]
   | ld rd rs imm =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs' imm'
     rw [V_ld _ _ _ g, V_ld _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4⟩ := g; obtain ⟨h1', h2', h3', h4'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst b c; rw [show imm = imm' by omega]
   | lbu rd rs imm =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs' imm'
     rw [V_lbu _ _ _ g, V_lbu _ _ _ g'] at eN
     obtain ⟨h1, h2, h3, h4⟩ := g; obtain ⟨h1', h2', h3', h4'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst b c; rw [show imm = imm' by omega]
   | sd r2 r1 imm =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
@@ -270,21 +271,21 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     rename_i rd' rs' sh'
     rw [V_slli _ _ _ g, V_slli _ _ _ g'] at eN
     obtain ⟨h1, h2, h3⟩ := g; obtain ⟨h1', h2', h3'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst a b c; rfl
   | srli rd rs sh =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs' sh'
     rw [V_srli _ _ _ g, V_srli _ _ _ g'] at eN
     obtain ⟨h1, h2, h3⟩ := g; obtain ⟨h1', h2', h3'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (by omega) (by omega) h2 h2' h1 h1' eN
+    obtain ⟨a, b, c⟩ := I_inj h2 h2' h1 h1' eN
     subst a b c; rfl
   | jalr rd rs =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
     rename_i rd' rs'
     rw [V_jalr _ _ g, V_jalr _ _ g'] at eN
     obtain ⟨h1, h2⟩ := g; obtain ⟨h1', h2'⟩ := g'
-    obtain ⟨a, b, c⟩ := I_inj (x := 0) (x' := 0) (by omega) (by omega) h2 h2' (by omega) (by omega) eN
+    obtain ⟨a, b, c⟩ := I_inj (x := 0) (x' := 0) h2 h2' (by omega) (by omega) eN
     subst b c; rfl
   | alu op rd a b =>
     cases j' <;> first | (simp [cj] at hc; done) | skip
@@ -293,8 +294,8 @@ theorem encG_inj (j j' : J) (h : JOK j) (h' : JOK j') (e : encG j = encG j') : j
     obtain ⟨h1, h2, h3, h4, h5⟩ := g; obtain ⟨h1', h2', h3', h4', h5'⟩ := g'
     have c1 := alu_code op ⟨h4, h5⟩
     have c2 := alu_code op' ⟨h4', h5'⟩
-    obtain ⟨-, -, -, -, f5, f6, -⟩ := alu_facts op h4 h5
-    obtain ⟨-, -, -, -, f5', f6', -⟩ := alu_facts op' h4' h5'
+    obtain ⟨-, f5, f6⟩ := alu_bits op h4 h5
+    obtain ⟨-, f5', f6'⟩ := alu_bits op' h4' h5'
     generalize (aluF op).1.toNat = u at *
     generalize (aluF op).2.toNat = v at *
     generalize (aluF op').1.toNat = u' at *
@@ -387,19 +388,19 @@ theorem cjUnique : ∀ (c c' : List UInt8) (Cj Cj' : List CallProbe.J), Cj.lengt
     (∀ j ∈ Cj, SimW.JOK j) → (∀ j ∈ Cj', SimW.JOK j) →
     C.g40 16777216 c (Cj.map encG) 0 [] = C.g40 16777216 c' (Cj'.map encG) 0 [] → Cj = Cj' := by
   intro c c' Cj Cj' hl hl' hJ hJ' e
-  have e1 : C.g40 16777216 c (Cj.map encG) 0 [] = (Cj.map encG).flatMap ArmRA.le4 := by
+  have e1 : C.g40 16777216 c (Cj.map encG) 0 [] = (Cj.map encG).flatMap JBits.le4 := by
     have := g40_le4 c (Cj.map encG) (by simp; omega) 16777216 0 [] (by simp; omega) (by omega)
     simpa using this
-  have e2 : C.g40 16777216 c' (Cj'.map encG) 0 [] = (Cj'.map encG).flatMap ArmRA.le4 := by
+  have e2 : C.g40 16777216 c' (Cj'.map encG) 0 [] = (Cj'.map encG).flatMap JBits.le4 := by
     have := g40_le4 c' (Cj'.map encG) (by simp; omega) 16777216 0 [] (by simp; omega) (by omega)
     simpa using this
   rw [e1, e2] at e
   refine CjU.map_inj Cj Cj' hJ hJ' (CjU.flat_inj _ _ ?_ ?_ e)
   · intro w hw
     obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hw
-    exact ArmRA.encG_lt j (hJ j hj).1
+    exact JBits.encG_lt j (hJ j hj).1
   · intro w hw
     obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hw
-    exact ArmRA.encG_lt j (hJ' j hj).1
+    exact JBits.encG_lt j (hJ' j hj).1
 
 end NanoMain
