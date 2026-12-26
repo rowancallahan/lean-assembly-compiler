@@ -27,7 +27,8 @@
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
 #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
-#                divrem_j.py ND inputs); mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
+#                divrem_j.py ND inputs); fuzz_feat (opt-in, FEAT=1): feat_fuzz.py, NF programs + NF mutants per feature
+#                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
@@ -230,6 +231,13 @@ s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style prog
   local t=rv,arm; [ "$(uname -m)" != x86_64 ] || t=rv,arm,x86   # x86 code runs natively
   TARGETS=${TARGETS:-$t} python3 Testing/programs/kernels/run_kernels.py "$W/kernels"
 }
+s_fuzz_feat() {  # opt-in (FEAT=1): the round-1 features vs Lean, generated programs and mutants (Testing/notes/FUZZ_FEATURES.md)
+  [ "${FEAT:-0}" = 1 ] || { echo "feature fuzz (fuzz/feat_fuzz.py, NF programs per feature): opt-in, FEAT=1"; exit 77; }
+  [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
+  F="$W/ff"; mkdir -p "$F"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$F/"
+  [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$F/"
+  python3 $V/fuzz/feat_fuzz.py "$F" "$SEED" "${NF:-40}"
+}
 s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, then the differential test
   # NanoLib is a root-package library: the root package needs ../deps/sail-riscv-lean-435 (lakefile.toml require)
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "nano math library (NanoLib build, axioms, MathE2E, math_diff): needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
@@ -280,6 +288,7 @@ step fuzz_lean s_fuzz_lean
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j
+step fuzz_feat s_fuzz_feat
 step mathlib s_mathlib
 step kernels s_kernels
 step leanc s_leanc

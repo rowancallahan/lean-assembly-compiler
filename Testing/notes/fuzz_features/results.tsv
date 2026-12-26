@@ -1,0 +1,49 @@
+03:55	compare	46bbd741	119	48	0	0	1	rv+arm	
+04:01	compare	46bbd741	653	158	0	0	1	rv+arm	
+04:03	fepipe	923de790	653	173	0	0	1	rv+arm+x86	
+04:06	feletnl	03894e4e	653	164	0	0	1	rv+arm	committed B2.bin stale (fuzzed the one rebuilt from source)
+04:08	fematch	34b28c4e	654	154	0	0	1	rv+arm+x86	
+04:11	fefuel	5fc4d7a1	654	159	0	0	0	rv+arm+x86	
+04:15	fetrivia	6f1ee762	654	159	0	0	0	rv+arm+x86	
+04:18	feascribe	ab66036c	654	159	0	0	0	rv+arm+x86	
+04:21	varshift	31799532	653	165	0	0	1	rv+arm+x86	
+04:24	nntriage	33a92b90	653	156	0	0	1	rv+arm+x86	
+04:28	compare	f123d070	1419	367	0	1	2	rv+arm	1 = a name followed by `!` (hand probes, run by hand on this tip)
+04:31	fepipe	58fcc9f8	1419	382	0	0	3	rv+arm+x86	1 hit first counted as new was base finding #2 inside a program that uses `$` (re-tagged)
+04:35	feletnl	2f0a1ea0	1419	369	0	0	2	rv+arm	committed B2.bin stale (fuzzed the one rebuilt from source)
+04:38	fematch	098bb77e	1419	355	0	0	2	rv+arm+x86	
+04:43	fefuel	5fc4d7a1	1422	366	0	0	2	rv+arm+x86	
+04:47	fetrivia	6f1ee762	1420	358	0	0	2	rv+arm+x86	
+04:51	feascribe	2212ea01	1425	382	0	0	1	rv+arm+x86	
+04:56	varshift	31799532	1422	372	0	0	1	rv+arm+x86	
+05:01	uint32	ba0650a4	1421	365	0	0	1	rv+arm+x86	
+05:05	nntriage	33a92b90	1422	403	0	0	1	rv+arm+x86	
+05:10	feletnl	a98a9e3a	1423	388	0	0	1	rv+arm+x86	
+05:15	fefuel	bd7a0ac8	1425	369	0	0	1	rv+arm+x86	
+05:20	varshift	f0d88498	1426	372	0	0	1	rv+arm+x86	
+05:25	uint32	b8efcb09	1425	359	0	0	1	rv+arm+x86	
+05:30	nntriage	5759dac6	1426	391	0	0	2	rv+arm+x86	
+05:36	compare	f123d070	1412	350	0	0	2	rv+arm	
+05:39	compare	351150fe	1424	391	0	1	0	rv+arm+x86	1 = a name followed by `!` (hand probes, run by hand on this tip)
+05:45	feletnl	9777a2fe	1424	397	0	0	0	rv+arm+x86	
+05:50	fetrivia	8a69b25d	1424	382	0	0	0	rv+arm+x86	
+05:55	uint32	7f415c93	1423	373	0	0	0	rv+arm+x86	
+06:00	compare	583ae45e	1761	431	0	0	1	rv+arm+x86	
+06:08	fepipe	deb0d808	1903	458	0	0	4	rv+arm+x86	4 hand-probe hits re-tagged: 2 = base gap 4 (`_` as a value), 2 = my harness (entry inside a namespace; fixed)
+06:24	fematch	14f815cb	1901	418	0	0	1	rv+arm+x86	
+06:30	feascribe	a124a78c	1901	417	0	0	1	rv+arm+x86	
+06:37	compare	583ae45e	969	254	0	0	1	rv+arm+x86	
+06:42	compare	a436348b	1904	476	0	0	2	rv+arm+x86	
+06:51	fepipe	deb0d808	974	314	0	0	1	rv+arm+x86	
+06:56	feletnl	9777a2fe	971	320	0	0	0	rv+arm+x86	
+07:02	fematch	14f815cb	972	263	0	0	2	rv+arm+x86	
+07:06	uint32	1a8ecda3	1902	422	0	0	0	rv+arm+x86	
+07:13	fefuel	bd7a0ac8	972	267	0	0	2	rv+arm+x86	1 hit re-tagged: base gap 1 inside a program with a swapped fuel clause
+07:18	fetrivia	8a69b25d	968	204	0	0	1	rv+arm+x86	
+07:22	feascribe	a124a78c	972	238	0	0	0	rv+arm+x86	
+07:27	varshift	f0d88498	973	321	0	0	1	rv+arm+x86	
+07:32	nntriage	5759dac6	976	298	0	0	4	rv+arm+x86	
+07:37	uint32	1a8ecda3	968	37	0	0	0	rv+arm+x86	
+07:41	compare	a436348b	973	258	0	0	0	rv+arm+x86	
+07:46	fepipe	deb0d808	971	310	0	0	0	rv+arm+x86	
+07:51	feletnl	9777a2fe	965	314	0	0	2	rv+arm+x86	2 hits re-tagged: base gap 1 inside programs with newline lets
