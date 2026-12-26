@@ -1,6 +1,6 @@
 /- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokWF`, the parser's hypothesis),
 and a token buffer without the identifier `match` desugars to itself. -/
-import Nano.Lexer.DsSound
+import Nano.Lexer.CmpSound
 import Nano.Lexer.MainTokWF
 namespace DsSpec
 open ParSpec
