@@ -7,8 +7,8 @@
 --   ugcd : Nat.gcd     usqrt : Nat.sqrt     ulog2 : UInt64.log2     upopcount, uclz : BitVec.cpop, BitVec.clz
 --   umulmod a b m, upowmod a e m : a * b % m, a ^ e % m computed on Nat (no overflow; m = 0 gives Nat's x % 0 = x)
 --   uaddmod a b m : (a + b) % m for a, b < m (helper)
--- Subset rules that shaped the code: shifts only by numerals (B2 rejects `v >>> i`), loops only on a Nat fuel
--- argument; names avoid Lean's root names (`min`, `max`) so the file also elaborates as Lean.
+-- Subset rules that shaped the code: loops only on a Nat fuel argument; names avoid Lean's root names (`min`,
+-- `max`) so the file also elaborates as Lean.
 def umin (a b : UInt64) : UInt64 := if a < b then a else b
 def umax (a b : UInt64) : UInt64 := if a < b then b else a
 def uabsdiff (a b : UInt64) : UInt64 := if a < b then b - a else a - b

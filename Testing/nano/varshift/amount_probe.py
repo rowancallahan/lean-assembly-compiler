@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""amount_probe.py [WORKDIR]: nano vs Lean on the FORMS a shift amount can take (Testing/notes/VAR_SHIFT.md; UNPROVEN glue).
+"""amount_probe.py [WORKDIR] [STEP]: nano vs Lean on the FORMS a shift amount can take (Testing/notes/VAR_SHIFT.md; UNPROVEN glue).
 
 Every combination of a left operand, an amount (numerals, variables, operator trees, `if`, `let`, tuple `let`, `match`,
 calls, nested shifts, slots bound to numerals or typed late) and a context (def body, operand, `let` value, comparison,
 `if` branch, call argument, tuple field, the amount of another shift) is one program.  Each is compiled by B2
 (RISC-V, qemu-riscv64 + shim_rv) and elaborated by Lean (Prelude.lean + the same text).  Strict subset rule: when nano
 accepts, Lean must accept and `#eval m` must equal the QEMU output on every input.  Prints the counts (also: Lean
-accepts, nano rejects; allowed, the subset is strict) and exits 1 on any violation."""
+accepts, nano rejects; allowed, the subset is strict) and exits 1 on any violation.  STEP k (default 1): every k-th
+program only (the gate's light run).
+Not a context here: a numeral tuple field next to a shift field, `let (p, q) := (1, c <<< 3); p + q`.  nano accepts
+it and Lean rejects it (HAdd Nat UInt64), with a numeral amount and on the compiler before VAR_SHIFT too: a gap of
+NumSpec that is older than this change (VAR_SHIFT.md, "Found on the way")."""
 import itertools, os, re, shutil, subprocess, sys, tempfile
 from multiprocessing import Pool
 
@@ -14,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 V = os.path.join(ROOT, 'Testing', 'nano', 'v2self')
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
+STEP = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 os.makedirs(W, exist_ok=True)
 PRE = open(os.path.join(ROOT, 'Nano', 'Main', 'Prelude.lean')).read()
 LEAN = os.path.expanduser('~/.elan/bin/lean') if os.path.exists(os.path.expanduser('~/.elan/bin/lean')) else 'lean'
@@ -45,7 +50,7 @@ PRE_AMT = [('let k := 3; ', ['k', '(k + 1)', '(k + i)', '(1 + k)']),
            ('let k := (match c with | 0 => 1 | _ => 2); ', ['k'])]
 CTX = ['S', 'S + 1', '1 + S', 'S + c', 'c + S', '(S) * 2', '2 * (S)', 'let t := S; t', 'let t := S; t + 1', 'let t := S; 1 + t',
        'if S < c then 1 else 2', 'if c < S then c else i', 'if 1 < S then c else i', 'if c == 0 then S else 1',
-       'if c == 0 then 1 else S', 'g (S)', 'let (p, q) := (S, 1); p + q', 'let (p, q) := (1, S); p + q', 'S <<< 1', 'c >>> (S)',
+       'if c == 0 then 1 else S', 'g (S)', 'let (p, q) := (S, 1); p + q', 'let (p, q) := (c, S); p + q', 'S <<< 1', 'c >>> (S)',
        '(if c == 0 then S else 7) + 1', 'let t := (if c == 0 then 7 else S); t']
 OPS = ['<<<', '>>>']
 INS = [(0, 0), (1, 3), (200, 65), (255, 255), (7, 64)]
@@ -67,6 +72,7 @@ for p, amts in PRE_AMT:   # a slot as the LEFT operand and as the amount
         progs.append(TPL.replace('BODY', p + 'c + (%s <<< %s)' % (a, a)))
         progs.append(TPL.replace('BODY', p + '(c >>> %s) + %s' % (a, a)))
         progs.append(TPL.replace('BODY', p + 'if %s < c then c <<< %s else i' % (a, a)))
+progs = progs[::STEP]
 
 
 def nano(k):

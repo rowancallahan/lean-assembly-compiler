@@ -75,6 +75,10 @@ CASES += [
     ('N literal fuel argument', F + 'def m (x : List UInt8) : List UInt8 := put [] (f 3 x 0)\n', True),
     ('N fuel literal reused as UInt64', F + 'def m (x : List UInt8) : List UInt8 := let k := 3; put [] (f k x k)\n', False),
     ('N literal shift operand', 'def g (n : UInt64) : UInt64 := n + (1 <<< 3)\n' + M, False),
+    ('VS variable shift amount', 'def g (n k : UInt64) : UInt64 := n <<< k\n' + M, True),
+    ('VS operator tree as a shift amount', 'def g (n k : UInt64) : UInt64 := n >>> (k + 1) <<< k * 3\n' + M, True),
+    ('VS let-bound literal as a shift amount', 'def g (n : UInt64) : UInt64 := let k := 65; n >>> k\n' + M, True),
+    ('VS amount with a numeral left of a shift', 'def g (n k : UInt64) : UInt64 := n <<< (1 + (k <<< 2))\n' + M, False),
 ]
 T = 'def g (n : UInt64) : UInt64 := n\ndef t (x : List UInt8) (c : UInt64) : UInt64 := '
 CASES += [(n, T + s + '\n' + M, ok) for n, s, ok in [  # GAP1: literal then-branch, "post" else-branch, untyped position

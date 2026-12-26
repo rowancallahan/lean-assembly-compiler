@@ -53,8 +53,9 @@ All eleven theorems: axioms within `[propext, Classical.choice, Quot.sound]`; no
 is expressible in the subset (UInt64 words, numeral shifts, fuel loops), so it needs no compiler, statement or
 prelude change, and the existing headline theorems already cover programs that use it.
 
-Subset constraints met on the way: B2 rejects shifts by a variable (`v >>> i`), so popcount/clz shift by 1 and read
-bit 63; loops recurse on a Nat fuel with a numeral bound; names avoid Lean's root names (`min`, `max`) so that the
+Subset constraints met on the way: when this was written B2 rejected shifts by a variable (`v >>> i`; allowed since
+VAR_SHIFT.md), so popcount/clz shift by 1 and read bit 63 (kept: with a variable amount the loops would need an extra
+index and be no shorter); loops recurse on a Nat fuel with a numeral bound; names avoid Lean's root names (`min`, `max`) so that the
 library also elaborates as Lean.
 
 **What the proofs say and what they do not.** `MathProof.lean` proves, in Lean's kernel, that the library's defs
