@@ -2,7 +2,7 @@
 sibling chain), `v210` (argument i is the input local iff parameter i is the first List parameter) and the arena scan `v209`.
 Independent of the representation relations: a sibling chain is given by its id list (`Links`), parameter codes by a list of cells.
 * `v205_eq` : `v205 N h f c m = m + cntC h us` for the chain `us` from `f`;
-* `v210_eq` : `v210 N h f s1 i c g = imC ws g (us.map (inpC h))` for the codes `ws` at `d7 + 4096 + s1 + i …`;
+* `v210_eq` : `v210 N h f s1 i c g = imC ws g (us.map (inpC h))` for the codes `ws` at `d6 + s1 + i …`;
 * `v209_eq` : `v209 N h u = 1` iff every node `j ∈ [u, h[9])` passes the per-node check `nodeC h j` (the body of `v209`, verbatim). -/
 import Nano.Parser.ParInv
 namespace ParInv
@@ -50,7 +50,7 @@ def imC : List UInt64 → UInt64 → List UInt64 → UInt64
 /-- **v210** over a chain and a block of parameter-code cells -/
 theorem v210_eq (h : Buf) (s1 c : UInt64) : ∀ (us ws : List UInt64) (N : Nat) (f i g : UInt64), us.length < N →
     i.toNat + us.length = c.toNat → ws.length = us.length → Links h f us →
-    (∀ j (hj : j < ws.length), bget h (d7 + 4096 + s1 + (i + j.toUInt64)) = ws[j]) →
+    (∀ j (hj : j < ws.length), bget h (d6 + s1 + (i + j.toUInt64)) = ws[j]) →
     v210 N h f s1 i c g = imC ws g (us.map (inpC h))
   | [], ws, N + 1, f, i, g, _, hc, hw, _, _ => by
     have : i = c := UInt64.toNat_inj.mp (by simpa using hc)
@@ -64,7 +64,7 @@ theorem v210_eq (h : Buf) (s1 c : UInt64) : ∀ (us ws : List UInt64) (N : Nat) 
     have hic : (i == c) = false := by
       have : i ≠ c := fun e => by subst e; simp at hc
       simpa using this
-    have hw0 : bget h (d7 + 4096 + s1 + i) = w := by
+    have hw0 : bget h (d6 + s1 + i) = w := by
       have := hcell 0 (by simp)
       simpa using this
     have hi1 : (i + 1).toNat = i.toNat + 1 := by

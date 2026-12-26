@@ -264,15 +264,15 @@ def ab1 (h : Buf) (p s w n1 a b z : UInt64) : Buf :=
 theorem v138_eq (g a b) : v138 g a b =
     if bget g (d11 + bget g 3) = 14 then
       ab1 (v7 16777216 (v86 16777216 g (bget g 3 + 1)) (bget (v86 16777216 g (bget g 3 + 1)) 4) (bget g 3)) (bget g 3) (bget g 32)
-        (bget g (d7 + 4096 + bget g (d7 + 8 * bget g 12 + 5) + b))
-        (if (if bget g (d7 + 4096 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then v203 16777216 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then 1 else 0)
+        (bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b))
+        (if (if bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then v203 16777216 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then 1 else 0)
         a b (bget g (d7 + 8 * bget g 12 + 6))
     else bset g 0 0 := by
   unfold v138 ab1 ab2
   simp only [beq_iff_eq, k40, k44, k0, k1]
 
 theorem ab2_ok {h ts : Buf} {st : St} {fs : List Frame} {a b z : UInt64} {stp : Bool} {b0 n : Nat} (R : Rep h ts st fs)
-    (ha : a = b01 stp) (hb : b.toNat = b0) (hz : z.toNat = n) (hb4 : b0 < 4096) (hs : bget (ab2 h a b z) 0 ≠ 0) :
+    (ha : a = b01 stp) (hb : b.toNat = b0) (hz : z.toNat = n) (hb4 : b0 < ly%npar) (hs : bget (ab2 h a b z) 0 ≠ 0) :
     ∃ t r fr, st.toks = t :: r ∧
       (if b0 + 1 < n then (if t = .k 15 then some [Frame.armBind stp (b0 + 1)] else none)
        else if t = .k 19 then (if stp then some [.expr 0 1, .mkLoop, .defEnd] else some [.expr 0 0, .zeroDone]) else none) = some fr ∧
@@ -327,12 +327,12 @@ theorem rep_flag {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (
   have ci := rowCell bs.length (by omega) 3 (by decide)
   simp only [show (3 : UInt64).toNat = 3 from rfl] at ci
   generalize hG : bset g (d9 + 4 * bs.length.toUInt64 + 3) (b01 f) = G
-  have e : ∀ i : UInt64, i.toNat ≠ 180288 + 4 * bs.length + 3 → bget G i = bget g i :=
+  have e : ∀ i : UInt64, i.toNat ≠ ly%bnd + 4 * bs.length + 3 → bget G i = bget g i :=
     fun i a => by rw [← hG]; exact bget_bset_other _ _ _ _ (by rw [ci]; omega)
   have et : TokAgree g G := ⟨e 7 (by simp; omega), fun i hi => e i (by omega)⟩
   have es : ShTabAgree g G := fun i a _ => e i (by omega)
   have cc : ∀ n : UInt64, n.toNat < 64 → bget G n = bget g n := fun n a => e n (by omega)
-  refine R.frame (K := fun i => i.toNat ≠ 180288 + 4 * bs.length + 3) e (by rw [← hG]; exact drop_bset0 _ _ _ (by rw [ci]; omega))
+  refine R.frame (K := fun i => i.toNat ≠ ly%bnd + 4 * bs.length + 3) e (by rw [← hG]; exact drop_bset0 _ _ _ (by rw [ci]; omega))
     (binds := .inr ⟨by rw [cc 4 (by decide)]; simp; omega, by simp; omega, fun i hi => ?_⟩)
   simp only [List.length_append, List.length_singleton] at hi
   by_cases hin : i < bs.length
@@ -389,7 +389,7 @@ theorem v6flag_sh {h ts : Buf} {st : St} {fs : List Frame} (R : Rep h ts st fs) 
 
 theorem ab1_ok {h ts : Buf} {st : St} {fs : List Frame} {p s wc n1c a b z : UInt64} {stp : Bool} {b0 n : Nat} {name : List Nat}
     {w : Sh} {n1 : Bool} (R : Rep h ts st fs) (hx : NameAt h p name) (hsl : s = st.sslot.toUInt64) (hw : ShapeCode h wc w)
-    (hn1 : n1c = b01 n1) (ha : a = b01 stp) (hb : b.toNat = b0) (hz : z.toNat = n) (hb4 : b0 < 4096) (h21 : bget h 21 = 0)
+    (hn1 : n1c = b01 n1) (ha : a = b01 stp) (hb : b.toNat = b0) (hz : z.toNat = n) (hb4 : b0 < ly%npar) (h21 : bget h 21 = 0)
     (hs : bget (ab1 h p s wc n1c a b z) 0 ≠ 0) :
     ∃ t r fr, st.toks = t :: r ∧
       (if b0 + 1 < n then (if t = .k 15 then some [Frame.armBind stp (b0 + 1)] else none)
@@ -466,7 +466,7 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
     rw [← eb] at hw
     have hv := v203_eq g (bget g (d7 + 8 * bget g 12 + 5)) st.cur.params r5 rc b0 16777216 (by omega) (by omega)
     rw [← eb] at hv
-    have hn1 : (if (if bget g (d7 + 4096 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then
+    have hn1 : (if (if bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then
         v203 16777216 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then (1 : UInt64) else 0) =
         b01 (st.cur.params[b0] == .ls && !(hasLs ((st.cur.params.take b0).map some))) := by
       rw [hv]
@@ -474,7 +474,7 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
       · rw [ite_eq_left (hw.ls_iff.mpr cl)]; cases hasLs ((st.cur.params.take b0).map some) <;> simp [cl, b01]
       · rw [ite_eq_right (fun x => cl (hw.ls_iff.mp x))]; simp [cl, b01]
     rw [hn1] at hs ⊢
-    generalize bget g (d7 + 4096 + bget g (d7 + 8 * bget g 12 + 5) + b) = wc at hs hw ⊢
+    generalize bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = wc at hs hw ⊢
     -- the name
     obtain ⟨nm, rest, et, hNm, tr⟩ := tok_id R1.toks rT c14
     have hskip := v86_skip nm 16777216 g (bget g 3 + 1) hNm.2.1

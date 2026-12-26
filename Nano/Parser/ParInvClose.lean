@@ -6,11 +6,11 @@ namespace ParInv
 open C BufL ParSpec ParRun
 
 theorem shRows_frame {g g1 : Buf} (r : ShRows g) (e26 : bget g1 26 = bget g 26)
-    (e : ∀ i : UInt64, 155712 ≤ i.toNat → bget g1 i = bget g i) : ShRows g1 := by
+    (e : ∀ i : UInt64, ly%shp ≤ i.toNat → bget g1 i = bget g i) : ShRows g1 := by
   have es : ShTabAgree g g1 := fun i a _ => e i a
   obtain ⟨r1, r2, r3⟩ := r
   have ek : ∀ k : Nat, k < 8192 → ∀ q : UInt64, q.toNat < 3 →
-      bget g1 (d7 + 8192 + 3 * k.toUInt64 + q) = bget g (d7 + 8192 + 3 * k.toUInt64 + q) := fun k hk q hq =>
+      bget g1 (d6 + d8 + 3 * k.toUInt64 + q) = bget g (d6 + d8 + 3 * k.toUInt64 + q) := fun k hk q hq =>
     e _ (by
       rw [UInt64.toNat_add, shRow0 k hk, Nat.mod_eq_of_lt (by omega)]; omega)
   refine ⟨by rw [e26]; exact r1, fun k h1 h2 => ?_, fun k hk => ?_⟩
@@ -32,7 +32,7 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
   obtain ⟨⟨crow, cs⟩, clt⟩ := dcur
   have es : ShTabAgree g g1 := fun i a _ => e i (by omega)
   have c27 : bget g1 27 = bget g 27 := e 27 (by decide)
-  have rowF : ∀ j (hj : j < 512) (d : DefR), RowRep g j d → RowRep g1 j d := fun j hj d r =>
+  have rowF : ∀ j (hj : j < ly%cap) (d : DefR), RowRep g j d → RowRep g1 j d := fun j hj d r =>
     rowRep_frame'' r (fun k hk => e _ (by rw [defCell j hj k hk]; omega))
       (fun i hi => e _ (by
         have := r.pfit
@@ -74,7 +74,7 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
 /-- the between-defs representation ignores h[5] and the task region -/
 theorem repZ_frameT {h h' ts : Buf} {st : St} (r : RepZ h ts st)
     (e : ∀ i : UInt64, i.toNat ≠ 5 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) : RepZ h' ts st := by
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) : RepZ h' ts st := by
   have rT := r.tokens; have rts := r.tsLen; have r0 := r.status; have r3 := r.toks; have r11 := r.nx
   have rB := r.binds; have rD := r.defs; have rA := r.arena; have r25 := r.ty; have r29 := r.stash; have r30 := r.arm
   have r32 := r.sslot; have rO := r.out
@@ -112,7 +112,7 @@ theorem h_defClose {h ts : Buf} {st : St} (r : Rep h ts st [.defClose]) :
   have rB := R1.binds; have rD := R1.defs; have rA := R1.arena; have r25 := R1.ty; have r29 := R1.stash
   have r30 := R1.arm; have r32 := R1.sslot; have rO := R1.out; have rK := R1.tasks
   have rD' : DefsRep g st true := rD
-  have d512 : st.defs.length < 512 := by
+  have d512 : st.defs.length < ly%cap := by
     have := rD'.curRow; simp only [ite_true] at this; exact this.2
   generalize hg1 : bset g 12 (bget g 12 + 1) = g1 at ev
   have e : ∀ i : UInt64, i.toNat ≠ 12 → bget g1 i = bget g i := fun i hi => by rw [← hg1]; exact bget_bset_other _ _ _ _ (by simp; omega)

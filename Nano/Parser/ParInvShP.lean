@@ -85,7 +85,7 @@ theorem tasks_frameP {h h' : Buf} {arena : List RN} {fs : List Frame} (r : Tasks
   simp only [tk]
   exact ⟨(rk k hk).1, frameArgs_frameP et hn es ea har _ _ _ (rk k hk).2⟩
 
-theorem binds_frameP {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget h' 4 = bget h 4) (er : RegAgree h h' 180288 184384)
+theorem binds_frameP {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget h' 4 = bget h 4) (er : RegAgree h h' ly%bnd ly%hsh)
     (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShPres h h') : BindsRep h' bs := by
   obtain ⟨r4, rl, rk⟩ := r
   refine ⟨by rw [e4]; exact r4, rl, fun i hi => ?_⟩
@@ -96,7 +96,7 @@ theorem binds_frameP {h h' : Buf} {bs : List Bd} (r : BindsRep h bs) (e4 : bget 
   exact ⟨by rw [c0]; exact nameAt_frame et (by omega) a0, by rw [c 1 (by decide)]; exact a1, by rw [c 2 (by decide)]; exact a2.pres es,
     by rw [c 3 (by decide)]; exact a3⟩
 
-theorem row_frameP {h h' : Buf} {j : Nat} {d : DefR} (hj : j < 512) (r : RowRep h j d) (er : RegAgree h h' 147520 155712)
+theorem row_frameP {h h' : Buf} {j : Nat} {d : DefR} (hj : j < ly%cap) (r : RowRep h j d) (er : RegAgree h h' 147520 ly%shp)
     (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShPres h h') : RowRep h' j d := by
   have c : ∀ k : UInt64, k.toNat < 8 → bget h' (d7 + 8 * j.toUInt64 + k) = bget h (d7 + 8 * j.toUInt64 + k) :=
     fun k hk => er _ (by rw [defCell j hj k hk]; omega) (by rw [defCell j hj k hk]; omega)
@@ -112,14 +112,14 @@ theorem row_frameP {h h' : Buf} {j : Nat} {d : DefR} (hj : j < 512) (r : RowRep 
 
 /-- the def table (all but the pair-table part) under shape-code preservation -/
 theorem defs_frameP {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 : bget h' 12 = bget h 12) (e27 : bget h' 27 = bget h 27)
-    (er : RegAgree h h' 147520 155712) (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShPres h h') (hsr : ShRows h') :
+    (er : RegAgree h h' 147520 ly%shp) (et : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) (es : ShPres h h') (hsr : ShRows h') :
     DefsRep h' st b := by
   have hlen := r.len
   have r12 := r.nDefs; have rl := r.defsLe; have r27 := r.pfreeLe; have rd := r.row; have rc := r.curRow; have rz := r.zeroAbove; have r0 := r.pfreeZero; have rH := r.hashRows
-  have c5 : ∀ j, j < 512 → bget h' (d7 + 8 * j.toUInt64 + 5) = bget h (d7 + 8 * j.toUInt64 + 5) :=
+  have c5 : ∀ j, j < ly%cap → bget h' (d7 + 8 * j.toUInt64 + 5) = bget h (d7 + 8 * j.toUInt64 + 5) :=
     fun j hj => er _ (by rw [defCell j hj 5 (by decide), show (5 : UInt64).toNat = 5 from rfl]; omega)
       (by rw [defCell j hj 5 (by decide), show (5 : UInt64).toNat = 5 from rfl]; omega)
-  have zr : ∀ j, j < 512 → RowZero h j → RowZero h' j := fun j hj z k hk => by
+  have zr : ∀ j, j < ly%cap → RowZero h j → RowZero h' j := fun j hj z k hk => by
     rw [er _ (by rw [defCell j hj k hk]; omega) (by rw [defCell j hj k hk]; omega)]; exact z k hk
   refine {
     nDefs := by rw [e12]; exact r12, defsLe := rl, pfreeLe := by rw [e27]; exact r27,
@@ -139,8 +139,8 @@ theorem defs_frameP {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
 
 /-- **allocation frame**: if the pair rows below `n` are unchanged and every row from `n` on had a zero left cell, all shape codes
 keep their meaning (no code can refer to a row ≥ n: its left component would be code 0) -/
-theorem shPres_alloc {g G : Buf} (n : Nat) (hz : ∀ k : Nat, n ≤ k → k < 8192 → bget g (d7 + 8192 + 3 * k.toUInt64) = 0)
-    (hag : ∀ i : UInt64, 155712 ≤ i.toNat → i.toNat < 155712 + 3 * n → bget G i = bget g i) : ShPres g G := by
+theorem shPres_alloc {g G : Buf} (n : Nat) (hz : ∀ k : Nat, n ≤ k → k < 8192 → bget g (d6 + d8 + 3 * k.toUInt64) = 0)
+    (hag : ∀ i : UInt64, ly%shp ≤ i.toNat → i.toNat < ly%shp + 3 * n → bget G i = bget g i) : ShPres g G := by
   intro c s r
   induction r with
   | uw => exact .uw
@@ -158,7 +158,7 @@ theorem shPres_alloc {g G : Buf} (n : Nat) (hz : ∀ k : Nat, n ≤ k → k < 81
         have z := hz (c.toNat - 5) h (by omega)
         rw [← ck, el] at z
         exact sa.ne0 z
-    have cc : ∀ q : UInt64, q.toNat < 3 → bget G (d7 + 8192 + 3 * (c - 5) + q) = bget g (d7 + 8192 + 3 * (c - 5) + q) :=
+    have cc : ∀ q : UInt64, q.toNat < 3 → bget G (d6 + d8 + 3 * (c - 5) + q) = bget g (d6 + d8 + 3 * (c - 5) + q) :=
       fun q hq => hag _ (by rw [shapeRow c h5 hlt q hq]; omega) (by rw [shapeRow c h5 hlt q hq]; omega)
     have c0 := cc 0 (by decide); simp only [UInt64.add_zero] at c0
     exact .pr h5 hlt (by rw [c0]; exact el) (by rw [cc 1 (by decide)]; exact er) (by rw [cc 2 (by decide)]; exact ew) iha ihb

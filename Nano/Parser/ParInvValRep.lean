@@ -228,9 +228,9 @@ theorem rC_ok (hW : IsInpW) {h : Buf} {u : UInt64} {t a b : Nat} {sh : Option Sh
 theorem v210_inpMatch (hW : IsInpW) {h : Buf} {f s1 : UInt64} {us : List UInt64} {ks : List RN} {ps : List Sh}
     (hl : us.length = ks.length) (hlk : Links h f us) (hr : ∀ i (hi : i < ks.length), ∃ ids', RNRep h (us.getD i 0) (ks[i]'hi) ids')
     (hk : ks.length < 16777216) (hp : ps.length = ks.length)
-    (hcode : ∀ i (hi : i < ps.length), ShapeCode h (bget h (d7 + 4096 + s1 + i.toUInt64)) (ps[i]'hi))
+    (hcode : ∀ i (hi : i < ps.length), ShapeCode h (bget h (d6 + s1 + i.toUInt64)) (ps[i]'hi))
     (hv : v210 16777216 h f s1 0 ks.length.toUInt64 0 = 1) : inpMatch ps false ks = true := by
-  let ws := (List.range ps.length).map (fun j => bget h (d7 + 4096 + s1 + j.toUInt64))
+  let ws := (List.range ps.length).map (fun j => bget h (d6 + s1 + j.toUInt64))
   have hwl : ws.length = ps.length := by simp [ws]
   rw [v210_eq h s1 ks.length.toUInt64 us ws 16777216 f 0 0 (by omega) (by simp [Nat.toUInt64]; omega) (by omega) hlk
     (fun j hj => by simp [ws])] at hv
@@ -286,8 +286,8 @@ theorem lastRow_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {f : UInt64} {k
     simp only [e6, beq_self_eq_true, ite_true] at hc
     refine ⟨hplen, v210_inpMatch hW hl hlk hr' hk (by simp [hplen]) (fun i hi => ?_) hc⟩
     have := hcodes (i + 1) (by simp at hi; omega)
-    have e' : d7 + 4096 + bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + (i + 1).toUInt64 =
-        d7 + 4096 + (bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + 1) + i.toUInt64 := by
+    have e' : d6 + bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + (i + 1).toUInt64 =
+        d6 + (bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + 1) + i.toUInt64 := by
       simp [Nat.toUInt64]; grind
     rw [e'] at this
     simpa [List.getElem_tail] using this
@@ -373,8 +373,8 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
         simp only [e6, beq_self_eq_true, ite_true] at hc
         refine ⟨hplen, v210_inpMatch hW hl hlk hr' hk (by simp [hplen]) (fun i hi => ?_) hc⟩
         have := hcodes (i + 1) (by simp at hi; omega)
-        have e' : d7 + 4096 + bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + (i + 1).toUInt64 =
-            d7 + 4096 + (bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + 1) + i.toUInt64 := by
+        have e' : d6 + bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + (i + 1).toUInt64 =
+            d6 + (bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + 1) + i.toUInt64 := by
           simp [Nat.toUInt64]; grind
         rw [e'] at this
         simpa [List.getElem_tail] using this

@@ -7,8 +7,8 @@ open C BufL ParSpec ParRun
 
 /-- the heap after allocating pair row `n` = (x, y, zx + zy): scratch 31, the row, h[26] := n + 1, h[25] := n + 5 -/
 def allocHeap (g : Buf) (x y zx zy : UInt64) (n : Nat) : Buf :=
-  bset (bset (bset (bset (bset (bset (bset g 31 zx) 31 zy) (d7 + 8192 + 3 * n.toUInt64) x) (d7 + 8192 + 3 * n.toUInt64 + 1) y)
-    (d7 + 8192 + 3 * n.toUInt64 + 2) (zx + zy)) 26 (n.toUInt64 + 1)) 25 (n.toUInt64 + 5)
+  bset (bset (bset (bset (bset (bset (bset g 31 zx) 31 zy) (d6 + d8 + 3 * n.toUInt64) x) (d6 + d8 + 3 * n.toUInt64 + 1) y)
+    (d6 + d8 + 3 * n.toUInt64 + 2) (zx + zy)) 26 (n.toUInt64 + 1)) 25 (n.toUInt64 + 5)
 
 theorem v10_alloc (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64) (hx4 : x ≠ 4) (hy4 : y ≠ 4) (hcap : n < 8192)
     (hl : 31 < g.length) (hw : ¬ (1048575 : UInt64) < v9w g x + v9w (bset g 31 (v9w g x)) y) :
@@ -46,14 +46,14 @@ theorem v10_dead (g : Buf) (x y : UInt64) (n : Nat) (hn : bget g 26 = n.toUInt64
       exact q
   simp only [hx, hy, hc, ite_false]; exact stat0 _ hl
 
-theorem alloc_eff (g : Buf) (x y zx zy : UInt64) (n : Nat) (hcap : n < 8192) (hl : 184384 ≤ g.length) :
+theorem alloc_eff (g : Buf) (x y zx zy : UInt64) (n : Nat) (hcap : n < 8192) (hl : ly%hsh ≤ g.length) :
     ∀ G, G = allocHeap g x y zx zy n →
     G.length = g.length ∧ bget G 25 = n.toUInt64 + 5 ∧ bget G 26 = n.toUInt64 + 1 ∧
-    bget G (d7 + 8192 + 3 * n.toUInt64) = x ∧ bget G (d7 + 8192 + 3 * n.toUInt64 + 1) = y ∧
-    bget G (d7 + 8192 + 3 * n.toUInt64 + 2) = zx + zy ∧
-    (∀ j : UInt64, j.toNat ≠ 25 → j.toNat ≠ 26 → j.toNat ≠ 31 → (j.toNat < 155712 + 3 * n ∨ 155712 + 3 * n + 3 ≤ j.toNat) →
+    bget G (d6 + d8 + 3 * n.toUInt64) = x ∧ bget G (d6 + d8 + 3 * n.toUInt64 + 1) = y ∧
+    bget G (d6 + d8 + 3 * n.toUInt64 + 2) = zx + zy ∧
+    (∀ j : UInt64, j.toNat ≠ 25 → j.toNat ≠ 26 → j.toNat ≠ 31 → (j.toNat < ly%shp + 3 * n ∨ ly%shp + 3 * n + 3 ≤ j.toNat) →
       bget G j = bget g j) ∧
-    G.drop 184384 = g.drop 184384 := by
+    G.drop ly%hsh = g.drop ly%hsh := by
   intro G hG
   subst hG
   have b0 := shRow0 n hcap
@@ -75,8 +75,8 @@ theorem alloc_eff (g : Buf) (x y zx zy : UInt64) (n : Nat) (hcap : n < 8192) (hl
       drop_bset0 _ _ _ (by rw [b0]; omega), drop_bset0 _ _ _ (by decide), drop_bset0 _ _ _ (by decide)]
 
 theorem pairCode {h : Buf} {i : Nat} (hi : i < 8192) {x y : UInt64} {l r : Sh}
-    (e0 : bget h (d7 + 8192 + 3 * i.toUInt64) = x) (e1 : bget h (d7 + 8192 + 3 * i.toUInt64 + 1) = y)
-    (e2 : bget h (d7 + 8192 + 3 * i.toUInt64 + 2) = (l.width + r.width).toUInt64) (sa : ShapeCode h x l) (sb : ShapeCode h y r) :
+    (e0 : bget h (d6 + d8 + 3 * i.toUInt64) = x) (e1 : bget h (d6 + d8 + 3 * i.toUInt64 + 1) = y)
+    (e2 : bget h (d6 + d8 + 3 * i.toUInt64 + 2) = (l.width + r.width).toUInt64) (sa : ShapeCode h x l) (sb : ShapeCode h y r) :
     ShapeCode h (i.toUInt64 + 5) (.p l r) := by
   have t5 : (i.toUInt64 + 5).toNat = i + 5 := by rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega
   have e5 : i.toUInt64 + 5 - 5 = i.toUInt64 := by
@@ -103,7 +103,7 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     rw [hrow.1] at sa; rw [hrow.2] at sb
     have el := ShapeCode.det sa hx; have er := ShapeCode.det sb hy
     subst el er
-    by_cases hw : (1048575 : UInt64) < bget g (d7 + 8192 + 3 * i.toUInt64 + 2)
+    by_cases hw : (1048575 : UInt64) < bget g (d6 + d8 + 3 * i.toUInt64 + 2)
     · rw [ite_eq_left hw] at hs; exact absurd (stat0 _ (by omega)) hs
     rw [ite_eq_right hw] at hs ⊢
     have hsum : l'.width + r'.width < 2 ^ 20 := by
@@ -143,9 +143,9 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
     have r30 := R.arm; have r32 := R.sslot; have rO := R.out; have rK := R.tasks
     have cS : ∀ j : UInt64, j.toNat < 64 → j.toNat ≠ 25 → j.toNat ≠ 26 → j.toNat ≠ 31 → bget G j = bget g j :=
       fun j a b c d => U j b c d (Or.inl (by omega))
-    have cLo : ∀ j : UInt64, 64 ≤ j.toNat → j.toNat < 155712 → bget G j = bget g j :=
+    have cLo : ∀ j : UInt64, 64 ≤ j.toNat → j.toNat < ly%shp → bget G j = bget g j :=
       fun j a b => U j (by omega) (by omega) (by omega) (Or.inl (by omega))
-    have cHi : ∀ j : UInt64, 180288 ≤ j.toNat → bget G j = bget g j :=
+    have cHi : ∀ j : UInt64, ly%bnd ≤ j.toNat → bget G j = bget g j :=
       fun j a => U j (by omega) (by omega) (by omega) (Or.inr (by omega))
     have et : TokAgree g G := ⟨cS 7 (by decide) (by decide) (by decide) (by decide), fun j hj => cHi j (by omega)⟩
     have es : ShPres g G := shPres_alloc n sz (fun j a b => U j (by omega) (by omega) (by omega) (Or.inl b))
@@ -160,7 +160,7 @@ theorem rep_intern {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs)
       · rw [t26] at hk
         by_cases hkn : k < n
         · obtain ⟨l', r', sa, sb, sw, hl', hr'⟩ := sd k hkn
-          have cq : ∀ q : UInt64, q.toNat < 3 → bget G (d7 + 8192 + 3 * k.toUInt64 + q) = bget g (d7 + 8192 + 3 * k.toUInt64 + q) :=
+          have cq : ∀ q : UInt64, q.toNat < 3 → bget G (d6 + d8 + 3 * k.toUInt64 + q) = bget g (d6 + d8 + 3 * k.toUInt64 + q) :=
             fun q hq => by
               have c := shRowK k (by omega) q hq
               exact U _ (by rw [c]; omega) (by rw [c]; omega) (by rw [c]; omega) (Or.inl (by rw [c]; omega))

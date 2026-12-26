@@ -32,7 +32,7 @@ theorem v98_eq : ∀ (n : Nat) (h : Buf) (j : UInt64) (o : Buf), h.length < 2 ^ 
 def MainCells (h : Buf) : Prop :=
   let j := d7 + 8 * (bget h 12 - 1)
   bget h (d11 + bget h j + 2) = 109 ∧ bget h (d11 + bget h j + 3) = 0 ∧ bget h (j + 2) = 0 ∧
-    bget h (j + 6) = 1 ∧ bget h (d7 + 4096 + bget h (j + 5)) = 3 ∧ bget h (j + 3) = 3
+    bget h (j + 6) = 1 ∧ bget h (d6 + bget h (j + 5)) = 3 ∧ bget h (j + 3) = 3
 
 /-- **acceptance tail**: a non-empty result of `fin` is the heap from the IRV word on, of an accepted (status 2) state whose last def is main -/
 theorem fin_ne (ts h : Buf) (hl : h.length < 2 ^ 64) (hj : (d11 + bsize ts + 1).toNat ≤ h.length) (hne : fin ts 1 h ≠ []) :
@@ -48,7 +48,7 @@ theorem fin_ne (ts h : Buf) (hl : h.length < 2 ^ 64) (hj : (d11 + bsize ts + 1).
       · by_cases c2 : bget h (d11 + bget h (d7 + 8 * (bget h 12 - 1)) + 3) = 0
         · by_cases c3 : bget h (d7 + 8 * (bget h 12 - 1) + 2) = 0
           · by_cases c6 : bget h (d7 + 8 * (bget h 12 - 1) + 6) = 1
-            · by_cases c4 : bget h (d7 + 4096 + bget h (d7 + 8 * (bget h 12 - 1) + 5)) = 3
+            · by_cases c4 : bget h (d6 + bget h (d7 + 8 * (bget h 12 - 1) + 5)) = 3
               · by_cases c5 : bget h (d7 + 8 * (bget h 12 - 1) + 3) = 3
                 · simp only [c1, c2, c3, c6, c4, c5, beq_self_eq_true, ite_true] at hne ⊢
                   refine ⟨trivial, trivial, ⟨c1, c2, c3, c6, c4, c5⟩, ?_⟩

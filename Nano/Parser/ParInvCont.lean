@@ -88,7 +88,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     let Hf := bset (bset h2 (d5 + 8 * (bget h 9 + 1) + 5) (bget h 9)) (d5 + 8 * bget h 9 + 7) (bget h (d3 + bget h 8 - k.toUInt64))
     Hf.length = h.length ∧ ShTabAgree h Hf ∧ ArenaRep Hf (arena ++ [loc, nd]) (nd :: vals.drop k) ∧
     (∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget Hf i = bget h i) ∧
-    (∀ i : UInt64, 147520 ≤ i.toNat → bget Hf i = bget h i) ∧ Hf.drop 184384 = h.drop 184384 ∧
+    (∀ i : UInt64, 147520 ≤ i.toNat → bget Hf i = bget h i) ∧ Hf.drop ly%hsh = h.drop ly%hsh ∧
     bget h2 9 = bget h 9 + 1 + 1 ∧
     (∃ ids, RNRep h2 (bget h 9 + 1) (RN.mk 8 f (k + 1) sh false ((vals.take k).reverse ++ [loc])) ids) ∧
     fld h2 (bget h 9 + 1) 5 = bget h (d3 + bget h 8 - k.toUInt64) := by
@@ -117,10 +117,10 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
   have L2' : h2.length = h1.length := L2
   have c1n : ∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget h1 i = bget h i := c1
   have c1h : ∀ i : UInt64, 147520 ≤ i.toNat → bget h1 i = bget h i := c1'
-  have d1' : h1.drop 184384 = h.drop 184384 := d1
+  have d1' : h1.drop ly%hsh = h.drop ly%hsh := d1
   have c2n : ∀ i : UInt64, i.toNat < 12352 → i.toNat ≠ 8 → i.toNat ≠ 9 → bget h2 i = bget h1 i := c2
   have c2h : ∀ i : UInt64, 147520 ≤ i.toNat → bget h2 i = bget h1 i := c2'
-  have d2' : h2.drop 184384 = h1.drop 184384 := d2
+  have d2' : h2.drop ly%hsh = h1.drop ly%hsh := d2
   have hl1 : (loc :: vals).length - (k + 1) = vals.length - k := by simp
   have K1' : ∀ q, q < vals.length → opAt h1 q = opAt h q := fun q hq => K1 q (by omega)
   have Eop1' : opAt h1 vals.length = bget h 9 := Eop1
@@ -155,7 +155,7 @@ theorem arena_cont (h : Buf) (arena vals : List RN) (k f : Nat) (sh : Option Sh)
     rw [hcell i (by omega) (by omega), c2n i a b c]; exact c1n i a b c
   have hhi : ∀ i : UInt64, 147520 ≤ i.toNat → bget Hf i = bget h i := fun i a => by
     rw [hcell i (by omega) (by omega), c2h i a]; exact c1h i a
-  have hdr : Hf.drop 184384 = h.drop 184384 := by
+  have hdr : Hf.drop ly%hsh = h.drop ly%hsh := by
     simp only [Hf]
     rw [drop_bset0 _ _ _ (by rw [e2]; omega), drop_bset0 _ _ _ (by rw [e1]; omega), d2', d1']
   let nd0 : RN := RN.mk 8 f (k + 1) sh false (((loc :: vals).take (k + 1)).reverse)
