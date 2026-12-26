@@ -77,8 +77,8 @@ scratch version of the `movk` fact checks in 1.5 s with 68 MB.
 ## Remaining ideas (not done; outside Arm/apc or non-local)
 
 1. Partly done (wave 1, compare merge): the eight `decide +kernel` facts on C's source moved to
-   Nano/Expr/SrcFacts.lean, once for SelfSrc and SelfC (both now elaborate in seconds); `numOkP` there runs in four
-   chunks of `Cert.PC.all` (one run over 426 defs needed more than 14 GB, a chunk ~6.7 GB). SrcFacts peaks at 8.2 GB
+   Nano/Expr/SrcFacts.lean, once for SelfSrc and SelfC (both now elaborate in seconds); `numOkP` is `Cert.num_ok`
+   (keep_round1_numsplit: generated parts of 64 defs, Cert/Num*.lean, at most 4.5 GB each). SrcFacts peaks at 8.2 GB
    (the largest single fact, `noRw`, 7.9 GB); splitting `noNil` / `noSwap` / `noWild` / `noRw` over chunks of
    `SrcGen.W0` would bring it lower.
 2. `Defs54`: find which `ok_*` owns the 71 s (marker run as above) and fix it in `gen_cert.py`.
