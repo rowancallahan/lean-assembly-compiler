@@ -668,6 +668,52 @@ def t20 (t : Buf) : Buf :=
     if bsize o < 16777216 then o else bnew
   else bnew
 
+def t24 (t : Buf) (j : UInt64) : UInt64 :=
+  if bget t j == 8 then if bget t (j + 1) == 3 then if bget t (j + 2) == 9 then 1 else 0 else 0 else 0
+
+def t23 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0
+      else if bget t i == 2 then
+        if t0 t i < bsize t then if bget t (t0 t i) == 14 then if t0 t (t0 t i) == 0 then 0
+          else if t24 t (t0 t (t0 t i)) == 1 then 0 else t23 n t (t0 t i)
+        else t23 n t (t0 t i) else t23 n t (t0 t i)
+      else t23 n t (t0 t i)
+    else 1
+
+def t26 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 27) 5) 0) 0) 0) 0) 0) 0) 0) 0
+
+def t25 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, s, o => bnew
+  | n + 1, t, i, s, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      if e == 0 then bnew
+      else if bget t i == 2 then
+        if s < 4611686018427387904 then
+          if e < bsize t then
+            let g := t0 t e;
+            if g == 0 then bnew
+            else if bget t e == 14 then
+              if t24 t g == 1 then t25 n t (g + 3) (s + s + 1) (bpush (t6 16777216 t e g (bpush o 2)) 9)
+              else t25 n t e (s + s) (bpush o 2)
+            else t25 n t e (s + s) (bpush o 2)
+          else bnew
+        else bnew
+      else if bget t i == 13 then
+        if s == 1 then t25 n t e 1 (bpush o 13)
+        else if s &&& 1 == 1 then t25 n t e (s >>> 1) (bpush (t26 o) 13)
+        else t25 n t e (s >>> 1) (bpush o 13)
+      else t25 n t e s (t6 16777216 t i e o)
+    else o
+
+def t27 (t : Buf) : Buf :=
+  if t23 16777216 t 0 == 1 then t20 t else
+  if bsize t < 16777216 then
+    let o := t25 16777216 t 0 1 bnew;
+    if bsize o < 16777216 then t20 o else bnew
+  else bnew
+
 def t19 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
   | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if 47 < bget t i then if bget t i < 52 then 2 else t19 n t (t0 t i) else t19 n t (t0 t i) else 1
@@ -703,8 +749,8 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
 
 def t10 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t20 t
-    else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
+    if t19 16777216 t 0 == 1 then t27 t
+    else if t19 16777216 t 0 == 2 then t27 (t16 16777216 t 0 0 bnew 0 bnew)
     else bnew
   else bnew
 
