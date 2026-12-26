@@ -828,12 +828,19 @@ def u90 : Nat → Buf → UInt64 → UInt64
   | 0, g, j => 0
   | m + 1, g, j => if j < bsize g then (if bget g j == 0 then u90 m g (j + 3) else 0) else 1
 
+-- the let at i with body at e is match-like (`mLike`, value not `typedV`): the body starts `if slot == ...` (1)
+def u93 (x : Buf) (i e : UInt64) : UInt64 :=
+  if bget x e == 4 then (if bget x (e + 1) == 1 then (if bget x (e + 2) == 2 then (if bget x (e + 3) == bget x (i + 1) then
+    (if bget x (i + 3) == 8 then 0 else if bget x (i + 3) == 9 then 0 else 1) else 0) else 0) else 0) else 0
+
 -- the tail walk from i (`tl`): 0 if it meets no shift and no let off the walk (else 1; 2 error)
 def u91 : Nat → Buf → UInt64 → UInt64
   | 0, x, i => 2
   | n + 1, x, i =>
     if bget x i == 5 then
-      (if u87 x (i + 3) == 0 then (let e := u15 x (i + 3); if e == 0 then 2 else u91 n x e) else 1)
+      (if u87 x (i + 3) == 0 then
+        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e == 1 then 1 else u91 n x e)
+       else 1)
     else if bget x i == 4 then
       (let p := u15 x (u15 x (i + 2));
        if p == 0 then 2

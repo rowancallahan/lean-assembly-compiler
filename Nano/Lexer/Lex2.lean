@@ -218,7 +218,7 @@ def s20 (x : List UInt8) (a b : UInt64) : UInt64 :=
 
 def s22 (x : List UInt8) (q a b e k : UInt64) : UInt64 :=
   let v := if e < len x then (if rd x e == 10 then 1 else if rd x e == 13 then (if rd x (e + 1) == 10 then 1 else 0) else 0) else 1;
-  if v == 0 then 0
+  if 0 == v then 0
   else if a == b then if k == 92 then 0 else 1
   else if k == 98 then 0 else if rd x q == 32 then s20 x a b else 0
 

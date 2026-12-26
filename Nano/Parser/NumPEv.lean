@@ -28,7 +28,51 @@ theorem u90_ok {g : Buf} (hl : g.length < 2 ^ 62) : ∀ (m : Nat) (A B : List Nu
       rw [ite_eq_right (kne (by rw [u0]; exact u_ne (by omega) (by omega) h0))] at hr
       exact absurd hr (by decide)
 
-theorem tl_letE (f s w : Nat) (v b : Nd) : NumSpec.tl (f + 1) (.letE s w v b) = (NumSpec.reach f v || NumSpec.tl f b) := rfl
+theorem tl_letE (f s w : Nat) (v b : Nd) : NumSpec.tl (f + 1) (.letE s w v b) =
+    (NumSpec.reach f v || (NumSpec.mLike s b && !NumSpec.typedV v) || NumSpec.tl f b) := rfl
+
+/-- word `k` of a prefix read at `i` (OwnP.xw, not imported here) -/
+theorem xw' {x : Buf} {i : Nat} {l rest : List UInt64} (h : x.drop i = l ++ rest) {k : Nat} (hk : k < l.length)
+    (hi : i + k < 2 ^ 64) : bget x (u (i + k)) = l.getD k 0 := by
+  rw [bget_u x hi, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD]
+  have : x[i + k]? = (x.drop i)[k]? := by simp
+  rw [this, h, List.getElem?_append_left hk]
+
+/-- `u93`: a match-like let is seen -/
+theorem u93_ok {x : Buf} (hxl : x.length < 2 ^ 23) {s w : Nat} {v b : Nd} {r : Buf} {i : Nat}
+    (hx : x.drop i = (Nd.letE s w v b).ser ++ r) (hm : (NumSpec.mLike s b && !NumSpec.typedV v) = true) :
+    u93 x (u i) (u (i + 3 + v.ser.length)) = 1 := by
+  have hcl := drop_len hx (ser_pos _)
+  have ha : ∀ (j m : Nat), u j + (OfNat.ofNat m : UInt64) = u (j + m) := fun j m => by rw [lit, u_add]
+  rw [Bool.and_eq_true] at hm
+  obtain ⟨hm1, hm2⟩ := hm
+  have h0 : x.drop i = [5, u s, u w] ++ (v.ser ++ (b.ser ++ r)) := by rw [hx]; simp [Nd.ser, toU]
+  have hxv : x.drop (i + 3) = v.ser ++ (b.ser ++ r) := by simpa using drop_shift h0
+  have hxb : x.drop (i + 3 + v.ser.length) = b.ser ++ r := drop_shift hxv
+  have hs : bget x (u (i + 1)) = u s := by have := xw' h0 (k := 1) (by simp) (by omega); simpa using this
+  have hv : bget x (u (i + 3)) = (hdr v).getD 0 0 := tag_rd hxv (by omega)
+  have hlb := drop_len hxb (ser_pos _)
+  unfold u93
+  rw [ha, ha, ha, ha, ha, hs, hv]
+  cases b with
+  | ite c a b2 t el =>
+    cases a with
+    | loc s' w' =>
+      cases b2 with
+      | const k =>
+        simp only [NumSpec.mLike, Bool.and_eq_true, beq_iff_eq] at hm1
+        obtain ⟨rfl, rfl⟩ := hm1
+        have hb0 : x.drop (i + 3 + v.ser.length) = [4, u 1, 2, u s', u w'] ++ ((Nd.const k).ser ++ (t.ser ++ (el.ser ++ r))) := by
+          rw [hxb]; simp [Nd.ser, toU]
+        have g0 : bget x (u (i + 3 + v.ser.length)) = 4 := by have := xw' hb0 (k := 0) (by simp) (by omega); simpa using this
+        have g1 : bget x (u (i + 3 + v.ser.length + 1)) = u 1 := by have := xw' hb0 (k := 1) (by simp) (by omega); simpa using this
+        have g2 : bget x (u (i + 3 + v.ser.length + 2)) = 2 := by have := xw' hb0 (k := 2) (by simp) (by omega); simpa using this
+        have g3 : bget x (u (i + 3 + v.ser.length + 3)) = u s' := by have := xw' hb0 (k := 3) (by simp) (by omega); simpa using this
+        rw [g0, g1, g2, g3]
+        cases v <;> first | (simp [NumSpec.typedV] at hm2; done) | (simp [hdr, u]; done) | rfl
+      | _ => simp [NumSpec.mLike] at hm1
+    | _ => simp [NumSpec.mLike] at hm1
+  | _ => simp [NumSpec.mLike] at hm1
 theorem tl_ite (f c : Nat) (a b t e : Nd) :
     NumSpec.tl (f + 1) (.ite c a b t e) = (NumSpec.reach f t || NumSpec.tl f e) := rfl
 
@@ -64,7 +108,14 @@ theorem u91_ok {np : Nat} {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (e
             rw [u0]; exact u_ne (by omega) (by omega) (by omega)
           simp only [hne, Bool.false_eq_true, ite_false] at h
           rw [Bool.false_or]
-          exact u91_ok hxl n b r _ f' hxb hnbb (by omega) (by omega) h
+          cases hm : (NumSpec.mLike s b && !NumSpec.typedV v)
+          · rw [Bool.false_or]
+            by_cases h93 : (u93 x (u i) (u (i + 3 + v.ser.length)) == 1) = true
+            · rw [ite_eq_left h93] at h; exact absurd h (by decide)
+            · rw [ite_eq_right h93] at h
+              exact u91_ok hxl n b r _ f' hxb hnbb (by omega) (by omega) h
+          · have := u93_ok hxl hx hm
+            rw [this] at h; simp at h
       · rw [hr] at h; simp [w2] at h
     | ite c a b t el =>
       have h0 : x.drop i = [4, u c] ++ (a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ r)))) := by rw [hx]; simp [Nd.ser, toU]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen_names.py ROOT_NAMES: from the dump of Lean's root names (dump_root.lean) write
   Nano/Lexer/NameData.lean  the names a nano def may not have (`NameSpec.rootNames`, character codes; TRUSTED data)
-  Nano/Lexer/NameTab.lean   the same names as sorted 64-bit hashes in nano source (`C.j9 h = 1`: h is the hash of a listed name)
+  Nano/Lexer/NameTab.lean   the same names as packed 21-bit hashes in nano source (`C.j9 h = 1`: h is the hash of a listed name)
   Nano/Lexer/NameTabP.lean  kernel-checked: every listed name's hash is in the table
 Only names a nano identifier token can spell (all bytes in [A-Za-z0-9_']) are kept."""
 import re, sys
@@ -26,30 +26,38 @@ for k, c in enumerate(chunks):
     d.append(f"def rootChunk{k} : List (List Nat) :=\n" + "".join(f"  [{', '.join(str(b) for b in n.encode())}] ::  -- {n}\n" for n in c) + "  []\n")
 d.append("/-- the names a def may not have -/\ndef rootNames : List (List Nat) :=\n  List.flatten [" + ", ".join(f"rootChunk{k}" for k in range(len(chunks))) + "]\n\nend NameSpec\n")
 open("Nano/Lexer/NameData.lean", "w").write("\n".join(d))
-# `inst` + capital (Lean's instance names, 846 of the 2001) are rejected by shape (`C.j4`, `NameSpec.bad`), not listed:
-# the compiled table costs ~150 bytes a name, and C with the x86 back end must stay below 1 MiB of code and 512 defs
+# `inst` + capital (Lean's instance names, 846 of the 2001) are rejected by shape (`C.j4`, `NameSpec.bad`), not listed.
+# The others are listed by a 21-bit hash, three to a 64-bit constant (a compiled 64-bit constant costs 64 bytes, a
+# compare-and-branch 88; C with the x86 back end must stay below 1 MiB of code): `g = (h * A) >>> 43`, sorted,
+# packed `g0 | g1 <<< 21 | g2 <<< 42`, a binary search down to LEAF constants, each tested by `j5`.
+# A def name that is no root name is rejected with probability 1155 / 2^21 = 0.06%; A was searched (seed 20261226) so
+# that no def name in this repository (compiler, examples, tests, probes: 8282 names) is.
+A = 647329329676988717
 tab = [n for n in ws if not re.match(r"inst[A-Z]", n)]
-hs = sorted(H(n) for n in tab)
-KT = 4096  # values per table def (one def)
-LEAF = 16
-tch = [hs[i:i + KT] for i in range(0, len(hs), KT)]
+G21 = lambda n: ((H(n) * A) % 2**64) >> 43
+gs = sorted(set(G21(n) for n in tab))
+for own in ["m", "j9", "t10", "s22", "g_999", "isEven", "main"]: assert G21(own) not in gs, own
+while len(gs) % 3: gs.append(gs[-1])
+ks = [(gs[i], gs[i] | gs[i + 1] << 21 | gs[i + 2] << 42) for i in range(0, len(gs), 3)]   # (first value, constant)
+LEAF = 8
 def tree(v):
-    """`1` iff h is one of the sorted values v: binary search down to LEAF values"""
-    if len(v) <= LEAF: return "(" + " else ".join(f"if h == {x} then 1" for x in v) + " else 0)"
+    """1 iff g is in one of the packed constants v (sorted): binary search down to LEAF constants"""
+    if len(v) <= LEAF:
+        e = "0"
+        for _, k in v: e = f"j5 ({e}) g {k}"
+        return "(" + e + ")"
     m = len(v) // 2
-    return f"(if h < {v[m]} then\n  {tree(v[:m])} else\n  {tree(v[m:])})"
-def top(lo, hi):
-    if hi - lo == 1: return f"j{20 + lo} h"
-    m = (lo + hi) // 2
-    return f"(if h < {tch[m][0]} then {top(lo, m)} else {top(m, hi)})"
-t = [G + """/- Nano/Lexer/NameTab: the hashes (`h * 257 + c` over the characters, 64 bits) of the names of NameSpec.rootNames,
-in nano source, sorted: `j9 h = 1` if `h` is one of them (NameTabP).  A binary search down to 16 values.  Not listed:
-the names `inst` + capital letter (`C.j4` rejects that shape). -/
+    return f"(if g < {v[m][0]} then\n  {tree(v[:m])} else\n  {tree(v[m:])})"
+t = [G + f"""/- Nano/Lexer/NameTab: the names of NameSpec.rootNames (but `inst` + capital letter: `C.j4` rejects that shape) as
+21-bit hashes `g = (h * {A}) >>> 43` of the 64-bit name hash `h` (`h * 257 + c` over the characters), sorted, three to
+a constant: `j9 h = 1` if `g` is one of them (NameTabP).  A binary search down to {LEAF} constants; `j5` tests one. -/
 import Nano.Main.Chain
 namespace C
+
+def j5 (r g k : UInt64) : UInt64 :=
+  if g == (k &&& 2097151) then 1 else if g == ((k >>> 21) &&& 2097151) then 1 else if g == (k >>> 42) then 1 else r
 """]
-for k, c in enumerate(tch): t.append(f"def j{20 + k} (h : UInt64) : UInt64 :=\n  {tree(c)}\n")
-t.append(f"def j9 (h : UInt64) : UInt64 :=\n  {top(0, len(tch))}\n\nend C\n")
+t.append(f"def j9 (h : UInt64) : UInt64 :=\n  let g := (h * {A}) >>> 43;\n  {tree(ks)}\n\nend C\n")
 open("Nano/Lexer/NameTab.lean", "w").write("\n".join(t))
 p = [G + """/- Nano/Lexer/NameTabP: every name of NameSpec.rootNames has its hash in the table (`j9_root`), by kernel evaluation
 per chunk of names. -/

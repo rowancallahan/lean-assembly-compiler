@@ -28,7 +28,11 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   for a let: no literal operand left of an operand holding a shift or a let, and no literal then-branch before an
   else-branch holding one where no type is expected (`mixIte`); and (b) a def with a let-bound numeral (a
   group with a slot) has no event (`evt`): no shift, and no let other than on the tail walk (the body; a let's body; an
-  else-branch; the two arms of a loop), where Lean has nothing left to elaborate after it.  Comparisons shield what is
+  else-branch; the two arms of a loop), where Lean has nothing left to elaborate after it.  A `match` with a literal
+  pattern whose discriminant has no type yet makes the discriminant a Nat at once (`match 31 with | 5 => a | p => p`,
+  `let v := 3; match v with | 2 => a | _ => v`: Lean rejects); after desugaring that is a let whose body starts with
+  `if slot == literal` (`mLike`), so (b) also counts such a let on the tail walk as an event unless its value is a prim
+  or a call (`typedV`).  Comparisons shield what is
   outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
   Order-free, hence conservative: Lean accepts a def whose numeral is given its type before the event. -/
 import Nano.Parser.ParSpec
@@ -92,10 +96,20 @@ def leaves : Nat → Nd → List Nd
   | f + 1, .bin op a b => if isShift op then [.bin op a b] else leaves f a ++ leaves f b
   | _, e => [e]
 
+/-- the body of a let of slot `s` starts like a desugared `match` with a literal first arm: `if s == literal` -/
+def mLike (s : Nat) : Nd → Bool
+  | .ite c (.loc s' _) (.const _) _ _ => c == 1 && s' == s
+  | _ => false
+/-- a let value Lean has a type for at once: a prim or a call -/
+def typedV : Nd → Bool
+  | .prim .. => true
+  | .call .. => true
+  | _ => false
+
 /-- the tail walk from `e` meets a default event: a shift or a let below a let's value or a then-branch, or below the
 expression the walk ends in (a let on the walk itself is none: Lean has nothing left to elaborate after its body) -/
 def tl : Nat → Nd → Bool
-  | f + 1, .letE _ _ v b => reach f v || tl f b
+  | f + 1, .letE s _ v b => reach f v || (mLike s b && !typedV v) || tl f b
   | f + 1, .ite _ _ _ t e => reach f t || tl f e
   | f, e => reach f e
 
