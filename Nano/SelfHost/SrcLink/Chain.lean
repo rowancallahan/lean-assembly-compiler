@@ -58,16 +58,50 @@ import Nano.SelfHost.SrcLink.Data55
 import Nano.SelfHost.SrcLink.Data56
 import Nano.SelfHost.SrcLink.Data57
 import Nano.SelfHost.SrcLink.Data58
+import Nano.SelfHost.SrcLink.Data59
+import Nano.SelfHost.SrcLink.Data60
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 471440
-def T407 : List Tok := []
-def X406 : List UInt8 := x406
-def W406 : List UInt64 := w406
-def Ls407 : List DefA := []
+def F : Nat := 486912
+def T415 : List Tok := []
+def X414 : List UInt8 := x414
+def W414 : List UInt64 := w414
+def Ls415 : List DefA := []
+def T414 : List Tok := S414 ++ T415
+def Ls414 : List DefA := d414 :: Ls415
+def T413 : List Tok := S413 ++ T414
+def Ls413 : List DefA := d413 :: Ls414
+def X413 : List UInt8 := x413 ++ X414
+def W413 : List UInt64 := w413 ++ W414
+def T412 : List Tok := S412 ++ T413
+def Ls412 : List DefA := d412 :: Ls413
+def X412 : List UInt8 := x412 ++ X413
+def W412 : List UInt64 := w412 ++ W413
+def T411 : List Tok := S411 ++ T412
+def Ls411 : List DefA := d411 :: Ls412
+def X411 : List UInt8 := x411 ++ X412
+def W411 : List UInt64 := w411 ++ W412
+def T410 : List Tok := S410 ++ T411
+def Ls410 : List DefA := d410 :: Ls411
+def X410 : List UInt8 := x410 ++ X411
+def W410 : List UInt64 := w410 ++ W411
+def T409 : List Tok := S409 ++ T410
+def Ls409 : List DefA := d409 :: Ls410
+def X409 : List UInt8 := x409 ++ X410
+def W409 : List UInt64 := w409 ++ W410
+def T408 : List Tok := S408 ++ T409
+def Ls408 : List DefA := d408 :: Ls409
+def X408 : List UInt8 := x408 ++ X409
+def W408 : List UInt64 := w408 ++ W409
+def T407 : List Tok := S407 ++ T408
+def Ls407 : List DefA := d407 :: Ls408
+def X407 : List UInt8 := x407 ++ X408
+def W407 : List UInt64 := w407 ++ W408
 def T406 : List Tok := S406 ++ T407
 def Ls406 : List DefA := d406 :: Ls407
+def X406 : List UInt8 := x406 ++ X407
+def W406 : List UInt64 := w406 ++ W407
 def T405 : List Tok := S405 ++ T406
 def Ls405 : List DefA := d405 :: Ls406
 def X405 : List UInt8 := x405 ++ X406
@@ -2100,5 +2134,13 @@ def D404 : List DefI := D403 ++ [di403]
 def D405 : List DefI := D404 ++ [di404]
 def D406 : List DefI := D405 ++ [di405]
 def D407 : List DefI := D406 ++ [di406]
+def D408 : List DefI := D407 ++ [di407]
+def D409 : List DefI := D408 ++ [di408]
+def D410 : List DefI := D409 ++ [di409]
+def D411 : List DefI := D410 ++ [di410]
+def D412 : List DefI := D411 ++ [di411]
+def D413 : List DefI := D412 ++ [di412]
+def D414 : List DefI := D413 ++ [di413]
+def D415 : List DefI := D414 ++ [di414]
 
 end SrcGen

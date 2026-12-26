@@ -26,7 +26,7 @@
 #                `leanexport` (lean4export v4.35.0-rc3) on PATH
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
 #                divrem_j.py ND inputs); fuzz_feat (opt-in, FEAT=1): feat_fuzz.py, NF programs + NF mutants per feature
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
@@ -252,6 +252,7 @@ s_fuzz_lean() {
   python3 $V/fuzz/layout_probe.py "$P"              # Lean's layout (offside) rules: no text Lean rejects compiles (RV + A64)
   python3 $V/fuzz/widen_probe.py "$P"               # front-end widenings (hex numerals, CR LF): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/letnl_probe.py "$P"               # `let` without `;` (newline): accept and reject probes, Lean's verdict, same code as the `;` twin (RV + A64)
+  python3 $V/fuzz/match_probe.py "$P" "$SEED"       # `match` forms (or-patterns, two scrutinees; FE_MATCH.md): Lean's verdict and output
 }
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_varshift() {  # variable shift amounts (Testing/notes/VAR_SHIFT.md): RISC-V = ARM (= x86-64) = Sem = Lean = model; amount forms vs Lean
