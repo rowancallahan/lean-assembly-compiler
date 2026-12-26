@@ -129,4 +129,26 @@ No Spec/ file, no headline statement, no axiom list changed. The proofs use `pro
 
 ## Numbers
 
-NUMBERS
+Gate: `ROOT=1 X86=1 ARM=1 ARM_JOBS=2 Testing/scripts/main_checks.sh` (4 cores, 15 GB), 91 min, no FAIL.
+
+- generated: PASS (225 files as recorded). spec: PASS (16 files match FROZEN).
+- joint: PASS (8 finals, the 3 standard axioms). leanchecker Joint, JointLean: PASS (910 s). nocap: PASS.
+- bridge: PASS. close_e2e: PASS (16/16). prelude: PASS. prelude_reexport: SKIP (no `leanexport` on this box).
+- arm: PASS (2110 s; JointCloseDM, nano_theorem_dm 3 standard axioms, leanchecker).
+- x86: PASS (659 s). rv: PASS (nano_theorem_rv, pinned 77 axioms, leanchecker).
+- root: PASS (8 theorems, axioms as pinned; full root build incl. the Tests modules below).
+- selfhost: PASS (B3 = B2, ARM fixpoints, cross matrix).
+- fuzz_lean: PASS (asc_fuzz seed 20261203: 150 programs, 54 accepted with an ascribed let, 31 narrow, 0 FAIL).
+  fuzz_qemu, fuzz_j, mathlib, leanc: PASS. nk_lean: SKIP (not in this tree).
+- Extra, outside the gate: asc_fuzz seed 777 N=2000: 674 accepted, 439 narrow, 5 base gaps, 0 FAIL;
+  regress_fuzz.py -n 150 against the 52b8f82f binaries: 0 regressions.
+
+Build time, Main cold (`rm -rf Main/.lake/build; lake build Joint JointLean`, packages already built, 4 threads):
+base 52b8f82f 446 s, this branch 435 s. No slowdown. AscSound itself builds in about 1.3 s.
+
+Sizes: B2.bin 609,692 -> 617,888 bytes; GA_arm.bin 614,908 -> 621,296 bytes.
+
+Root-only test modules touched because the compiler source gained 5 defs (t24, t23, t26, t25, t27, ids 76..80):
+`Nano/Tests/SelfInQuiet.lean` (push-free list: ids >= 76 shifted by 5, t24 and t23 added, 250 defs),
+`Nano/Tests/SelfInPath.lean` (ids shifted; two new steps for the empty input: t23 says "no ascription", t27 hands
+over to t20), `Nano/Tests/MainWitness.lean` (imports AscSound, where `t10_sound` now lives).
