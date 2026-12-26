@@ -2,7 +2,7 @@
 
 | file | contents |
 |---|---|
-| `Lex2.lean`, `Dsg.lean` | the code: the lexer loop `s9` and the raw lexer `s43` (trivia scanners s11–s15) and the desugar stage `t10` (scope frame, pipeline pass `t30`, `match` desugar `t20`) |
+| `Lex2.lean`, `Dsg.lean` | the code: the lexer loop `s9` and the raw lexer `s43` (trivia scanners s11–s15), and the desugar stage `t10` = `t54 (t58 (t50 t))` (`t50`: scope frame, pipeline pass `t30`, `match` desugar `t20`; `t58`, `t54`: fuel-loop clauses) |
 | `Lay.lean` | the code: the layout scan `l28` on the raw source (verdict `l10`, and the byte offsets where the body of a `let` without `;` starts), and the lexer `s10` (the raw lexer, or `s9` putting a `;` token at those offsets) |
 | `Lex2Spec.lean` | `LexSpec.Lexes x t`: `x` lexes to token words `t` (maximal munch; `isW`, `isD`, `opTable`, `kwTable`, `le8`), independent of the lexer's code (trusted) |
 | `Lex2Sound.lean` | `s9_sound` (loop invariant, against `LexesS`), `s43_sound`: `s43 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
@@ -10,11 +10,13 @@
 | `NlSound.lean` | `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^31` ⇒ `LexesN x t`; `s10_len`; `lexS_sound` (the computed `lexS`) |
 | `ParTokWF.lean` | `TokWF ts` (= `∃ toks, TokL ts toks`): token-buffer well-formedness, hypothesis of `ParInv.ParserSound`; `tokens_of` |
 | `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`, `lexesN_tokWF` (the same for `LexesN`). `TokLM` = a token buffer that may still hold the lexer's scope markers and pipeline tokens (52, 53); it is not yet `TokWF` |
-| `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`): scope frame, then `PipeSpec.pipe`, then `ds0` (match) |
+| `DsSpec.lean` | `DsSpec.ds` (= `dsM`: scope frame, `PipeSpec.pipe`, `ds0` (match); then `dsS`: step clause first, then `dsW`: wildcards in fuel clauses; Testing/notes/FE_FUEL.md), `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`); the stage order is in its header |
 | `TokSplit.lean` | `splitTok`, `identTok`, `MATCH`, `WITH`: the first token of a token-word list (shared by `DsSpec` and `PipeSpec`) |
 | `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
-| `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound`, and `t10_sound` |
-| `DsSound.lean` | the parts of `t10_sound` (`t20_sound`, `t19_sound`, `t16_sound`); `t10_sound` itself (`t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)`) is in `PipeSound.lean` |
+| `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
+| `DsSound.lean` | the parts of `t50_sound` (`t20_sound`, `t19_sound`, `t16_sound`) |
+| `SwapSound.lean` | `t58_sound`: the clause-order step of fuel loops, `t58 t ≠ []` ⇒ `dsS t = some (t58 t)`; `dsS_len` |
+| `WildSound.lean` | `t54_sound`: the wildcard step of fuel clauses meets `dsW`; `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
 | `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers (`frame_tokWF`, to `TokLP`) and the pipeline tokens (`pipe_tokWF`) |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk`, and `LaySpec.sites` (the offsets where the body of a `let` without `;` starts) (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySoundNl.lean`, `LaySound.lean` | `l28_eq : C.l28 x = sites x (as words) ++ [bv (layOk x)]` and `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
@@ -41,8 +43,8 @@ Limits:
   that needs more than 2^24 lexer steps is rejected.
 * `t10_sound` assumes fewer than 2^24 token words.
 
-Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.PipeSound Nano.Lexer.LaySound` (`DsTok` imports
-`DsSound` and `MainTokWF`).
+Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`DsTok` imports `WildSound`, which imports
+`SwapSound` and `PipeSound` (which imports `DsSound`), and `MainTokWF`).
 
 Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 

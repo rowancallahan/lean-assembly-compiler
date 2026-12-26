@@ -1,6 +1,6 @@
 /- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokWF`, the parser's hypothesis),
 and a token buffer without the identifier `match` desugars to itself. -/
-import Nano.Lexer.DsSound
+import Nano.Lexer.WildSound
 import Nano.Lexer.MainTokWF
 namespace DsSpec
 open ParSpec
@@ -496,13 +496,121 @@ theorem pipe_tokWF {ts o : List UInt64} (ht : TokLP ts) (h : PipeSpec.pipe ts = 
     · cases h; exact fin (pgo_frag _ _ _ _ _ ht hx ⟨frag_nil, frag_nil, frag_nil⟩ (fun p hp => by simp at hp))
     · cases h
 
+theorem dollars_flat : ∀ (j : Nat) (r : List UInt64),
+    dollars j ++ r = (List.replicate j (36 : UInt64)).flatMap (fun c => [1, c]) ++ 0 :: r
+  | 0, r => rfl
+  | j + 1, r => by simp [dollars, List.replicate_succ, dollars_flat j r]
+
+theorem frag_wname (j : Nat) : Frag (wname j) := fun r toks h => by
+  have := TokL.id (List.replicate (j + 2) (36 : UInt64)) (by simp) h
+  exact ⟨_, by rw [wname, List.cons_append, dollars_flat]; exact this⟩
+
+/-- the words `wild` writes are a well-formed token buffer -/
+theorem wild_tok : ∀ (f : Nat) (ts : List UInt64) (p : Bool) (j : Nat) (out : List UInt64) (toks : List Tok),
+    TokL ts toks → wild f ts p j = some out → ∃ toks', TokL out toks'
+  | 0, _, _, _, _, _, _, h => by simp [wild] at h
+  | f + 1, [], p, j, out, _, _, h => by simp only [wild] at h; cases h; exact ⟨[], .nil⟩
+  | f + 1, x :: xs, p, j, out, toks, ht, h => by
+    simp only [wild] at h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    have step : ∀ (pre : List UInt64) (p' : Bool) (j' : Nat) (o' : List UInt64), wild f r p' j' = some o' →
+        Frag pre → ∃ toks', TokL (pre ++ o') toks' := by
+      intro pre p' j' o' h1 h2
+      obtain ⟨t1, h3⟩ := wild_tok f r p' j' o' tr hr h1
+      exact h2 _ _ h3
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact step [18] true 0 o' h1 (fk [18] (by decide))
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact step [19] false 0 o' h1 (fk [19] (by decide))
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact step (wname j) true (j + 1) o' h1 (frag_wname j)
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact step a p j o' h1 fa
+
+theorem dsW_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (hl : ts.length < 2 ^ 24) (h : dsW ts = some ts') :
+    TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+  obtain ⟨toks, ht⟩ := ht
+  unfold dsW at h
+  split at h
+  · cases h; exact ⟨⟨toks, ht⟩, hl⟩
+  obtain ⟨o, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+  split at h2
+  · cases h2; exact ⟨wild_tok _ _ _ _ _ _ ht h1, by assumption⟩
+  · cases h2
+
+/-- the tokens `seg` cuts off are whole tokens, and so is the rest -/
+theorem seg_frag : ∀ (f : Nat) (ts s r : List UInt64) (toks : List Tok), TokL ts toks → seg f ts = some (s, r) →
+    Frag s ∧ ∃ toks', TokL r toks'
+  | 0, _, _, _, _, _, h => by simp [seg] at h
+  | f + 1, [], s, r, toks, ht, h => by
+    simp only [seg, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨frag_nil, _, ht⟩
+  | f + 1, x :: xs, s, r, toks, ht, h => by
+    simp only [seg] at h
+    obtain ⟨⟨a, r0⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨frag_nil, _, ht⟩
+    · obtain ⟨⟨s', r'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at h2; obtain ⟨rfl, rfl⟩ := h2
+      obtain ⟨fs, tr', hr'⟩ := seg_frag f r0 s' r' tr hr h1
+      exact ⟨frag_app fa fs, tr', hr'⟩
+
+/-- the words `swap` writes are a well-formed token buffer -/
+theorem swap_tok : ∀ (f : Nat) (ts : List UInt64) (a : Bool) (out : List UInt64) (toks : List Tok),
+    TokL ts toks → swap f ts a = some out → ∃ toks', TokL out toks'
+  | 0, _, _, _, _, _, h => by simp [swap] at h
+  | f + 1, [], a, out, _, _, h => by simp only [swap] at h; cases h; exact ⟨[], .nil⟩
+  | f + 1, x :: xs, a, out, toks, ht, h => by
+    simp only [swap] at h
+    obtain ⟨⟨y, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    split at h
+    · split at h
+      · obtain ⟨⟨s1, r1⟩, q1, h⟩ := Option.bind_eq_some_iff.1 h
+        simp only at h
+        split at h
+        · rename_i r2
+          obtain ⟨⟨s2, r3⟩, q2, h⟩ := Option.bind_eq_some_iff.1 h
+          obtain ⟨o', q3, rfl⟩ := Option.map_eq_some_iff.1 h
+          obtain ⟨f1, t1, hr1⟩ := seg_frag f r s1 _ tr hr q1
+          obtain ⟨t2, hr2⟩ := tokL_tail hr1 (by decide) (by decide)
+          obtain ⟨f2, t3, hr3⟩ := seg_frag f r2 s2 r3 t2 hr2 q2
+          obtain ⟨t4, h4⟩ := swap_tok f r3 false o' t3 hr3 q3
+          have := frag_app (frag_app (frag_app (fk [18] (by decide)) f2) (fk [18] (by decide))) f1 _ _ h4
+          simpa using this
+        · cases h
+      · obtain ⟨o', q3, rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨t4, h4⟩ := swap_tok f r false o' tr hr q3
+        exact fk [18] (by decide) _ _ h4
+    · obtain ⟨o', q3, rfl⟩ := Option.map_eq_some_iff.1 h
+      obtain ⟨t4, h4⟩ := swap_tok f r _ o' tr hr q3
+      exact fa _ _ h4
+
+theorem dsS_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (h : dsS ts = some ts') : TokWF ts' := by
+  obtain ⟨toks, ht⟩ := ht
+  unfold dsS at h
+  split at h
+  · cases h; exact ⟨toks, ht⟩
+  · exact swap_tok _ _ _ _ _ ht h
+
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   unfold ds at h
-  obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨m', hm', h1⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨m, hm, hs⟩ := Option.bind_eq_some_iff.1 hm'
+  unfold dsM at hm
+  obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2
-  exact ds0_tokWF (pipe_tokWF (frame_tokWF ht _ _ _ _ hb) hc) h3
+  obtain ⟨w, l⟩ := ds0_tokWF (pipe_tokWF (frame_tokWF ht _ _ _ _ hb) hc) h3
+  exact dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
 
 end DsSpec
 
@@ -615,11 +723,17 @@ theorem noPipe_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega)]; simp
 
-/-- a token buffer without the name `match` and without `let x := []` desugars to itself -/
+/-- a token buffer without the name `match`, without `let x := []`, with no step clause first and without `_`
+desugars to itself (it has no pipeline tokens: `noPipe_tokL`) -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
-    (hn : noNilLet (ts.length + 1) ts = true) : ds ts = some ts := by
-  unfold ds; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-  unfold PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
-  unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
+    (hn : noNilLet (ts.length + 1) ts = true) (hs : noSwap (ts.length + 1) ts false = true)
+    (hw : noWild (ts.length + 1) ts = true) : ds ts = some ts := by
+  have h0 : dsM ts = some ts := by
+    unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+    unfold PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
+    unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
+  unfold ds; rw [h0, Option.bind_some]
+  unfold dsS; rw [ite_eq_left hs, Option.bind_some]
+  unfold dsW; rw [ite_eq_left hw]
 
 end DsSpec

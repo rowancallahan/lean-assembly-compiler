@@ -962,12 +962,84 @@ def t30 (t : Buf) : Buf :=
     if bsize o < 16777216 then o else bnew
   else bnew
 
-def t10 (t : Buf) : Buf :=
+def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
     if t19 16777216 t 0 == 1 then t20 (t30 t)
     else if t19 16777216 t 0 == 2 then t20 (t30 (t16 16777216 t 0 0 bnew 0 bnew))
     else bnew
   else bnew
+
+def t51 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0 else if t4 t i (t0 t i) == 1 then 0 else t51 n t (t0 t i) else 1
+
+def t52 : Nat → UInt64 → Buf → Buf
+  | 0, j, o => o
+  | n + 1, j, o => if j == 0 then o else t52 n (j - 1) (bpush (bpush o 1) 36)
+
+def t53 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, p, j, o => bnew
+  | n + 1, t, i, p, j, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if k == 18 then t53 n t e 1 0 (bpush o 18)
+      else if k == 19 then t53 n t e 0 0 (bpush o 19)
+      else if p == 1 then
+        if t4 t i e == 1 then t53 n t e 1 (j + 1) (bpush (t52 16777216 (j + 2) (bpush o 14)) 0)
+        else t53 n t e p j (t6 16777216 t i e o)
+      else t53 n t e p j (t6 16777216 t i e o)
+    else o
+
+def t54 (t : Buf) : Buf :=
+  if t51 16777216 t 0 == 1 then t else
+  let o := t53 16777216 t 0 0 0 bnew;
+  if bsize o < 16777216 then o else bnew
+
+def t55 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, a => 0
+  | n + 1, t, i, a =>
+    if i < bsize t then
+      if t0 t i == 0 then 0
+      else if bget t i == 18 then
+        if a == 1 then if bget t (t0 t i) == 14 then 0 else t55 n t (t0 t i) 0 else t55 n t (t0 t i) 0
+      else if bget t i == 17 then t55 n t (t0 t i) 1
+      else t55 n t (t0 t i) a
+    else 1
+
+def t56 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if i < bsize t then
+      if t0 t i == 0 then 0 else if bget t i == 18 then i else if bget t i == 1 then i else t56 n t (t0 t i)
+    else i
+
+def t57 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, a, o => bnew
+  | n + 1, t, i, a, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if k == 18 then
+        if a == 1 then
+          if bget t e == 14 then
+            let b := t56 16777216 t e;
+            if b == 0 then bnew else if b < bsize t then if bget t b == 18 then
+              let c := t56 16777216 t (b + 1);
+              if c == 0 then bnew
+              else t57 n t c 0 (t6 16777216 t e b (bpush (t6 16777216 t (b + 1) c (bpush o 18)) 18))
+            else bnew else bnew
+          else t57 n t e 0 (bpush o 18)
+        else t57 n t e 0 (bpush o 18)
+      else if k == 17 then t57 n t e 1 (bpush o 17)
+      else t57 n t e a (t6 16777216 t i e o)
+    else o
+
+def t58 (t : Buf) : Buf := if t55 16777216 t 0 0 == 1 then t else t57 16777216 t 0 0 bnew
+
+def t10 (t : Buf) : Buf := t54 (t58 (t50 t))
 
 -- ===== Par1 =====
 def y5 : Nat → Buf → Buf

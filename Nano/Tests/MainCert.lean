@@ -5,7 +5,7 @@ Method: the lexer run `C.s10 x = ts` (kernel; sound by `s10_sound`), the referen
 unfolding, or induction for loops). -/
 import Nano.Main.SemSelf
 import Nano.Main.Compile
-import Nano.Lexer.PipeSound
+import Nano.Lexer.WildSound
 
 namespace NanoMain
 open ParSpec

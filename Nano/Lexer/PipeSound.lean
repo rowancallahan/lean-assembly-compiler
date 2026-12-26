@@ -1,5 +1,5 @@
 /- Nano/Lexer/PipeSound: the pipeline pass `C.t30` (Nano/Lexer/Dsg.lean) meets its specification `PipeSpec.pipe`
-(Nano/Lexer/PipeSpec.lean): `t30_sound : C.t30 t ≠ [] → PipeSpec.pipe t = some (C.t30 t)`.  The pass keeps the output of
+(Nano/Lexer/PipeSpec.lean): `t30_sound : C.t30 t ≠ [] → PipeSpec.pipe t = some (C.t30 t)`, and with it `t50_sound` (frame, pipe, match: `DsSpec.dsM`).  The pass keeps the output of
 all open parenthesis levels in one buffer (`flat`), the level being read last; `Stk` is how the levels around it are
 saved. -/
 import Nano.Lexer.DsSound
@@ -570,14 +570,15 @@ end PipeSpec
 namespace DsSpec
 open C
 
-/-- **the desugaring stage meets its specification** -/
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
+/-- **frame, pipeline pass and match desugaring meet `dsM`** (the fuel-loop steps after it and `t10_sound`:
+WildSound.lean) -/
+theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM t = some (t50 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
   have t20e : t20 [] = [] := by decide
-  unfold t10 at h ⊢
+  unfold t50 at h ⊢
   rw [ite_eq_left hb] at h ⊢
-  unfold ds
+  unfold dsM
   by_cases h19 : t19 16777216 t 0 = 1
   · rw [ite_eq_left (bT h19)] at h ⊢
     have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
