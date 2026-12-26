@@ -55,4 +55,27 @@ cost is the field's own and was there before.
 
 Container: 4 cores / 15 GB, Lean 4.35.0-rc3, con-leche 3b37939f, Kraken 120924f9, DeepMind code-verification b0f729a.
 
-RESULTS_PLACEHOLDER
+`X86=1 ARM=1 ARM_JOBS=2 Testing/scripts/main_checks.sh` at 3f6951e (code identical to this commit): no FAIL, 77m41s wall.
+
+| step | result |
+|---|---|
+| generated, spec | PASS: 222 inputs/outputs as recorded; Spec/ matches FROZEN.sha256 (16 files) |
+| joint | PASS: 8 finals on `[propext, Classical.choice, Quot.sound]` |
+| leanchecker | PASS: `--fresh Joint`, `JointLean` |
+| nocap, bridge, close_e2e (16/16), prelude | PASS |
+| arm | PASS: JointCloseDM + ApcSrc + BlocksSrc build; `nano_theorem_dm` on the 3 standard axioms; `leanchecker --fresh JointCloseDM` exit 0 (2027 s) |
+| x86 | PASS: X86K + JointCloseX86 build; `nano_theorem_x86` on the 3 standard axioms; image_check 28397 instructions, 0 mismatches |
+| selfhost, fuzz_lean, fuzz_qemu, fuzz_j, leanc | PASS |
+| prelude_reexport | SKIP: no `leanexport` here |
+| rv, root, mathlib | SKIP: `../deps/sail-riscv-lean-435` is not on this machine |
+| nk_lean | SKIP: not in this tree |
+
+NOT verified here: `ROOT=1`. **`Nano/Run/RvTarget.lean` was edited and NOT compiled** (it needs the Sail model): in
+`rel_of` the `refine` line is now `⟨⟨⟨?_, ?_, ?_⟩, h.x0, ?_⟩, h.cfg, ?_, ?_, h.bb, h.ww, ?_, ?_⟩` and the eight
+bullets were reordered to w, bw, fr, keep, pc, code, x, inv with their text unchanged. `relW_of` reads `Rel` by
+projection only and was not edited. S5 / slot 6 must run `ROOT=1 Testing/scripts/main_checks.sh`.
+
+Build time: no cold baseline was built on this machine, so no before/after number. DUP_PARAM recorded 68m35s for the
+same command on a 4-core / 15 GB box; this run took 77m41s (+13%) on a different container, of which `arm` was 2027 s
+against DUP_PARAM's 1874 s for the leanchecker part alone. That is not a like-for-like comparison; the change itself
+adds 35 lines and no module.
