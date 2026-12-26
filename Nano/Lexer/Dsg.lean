@@ -23,7 +23,7 @@ An or-pattern of literals `| 3 | 7 | 9 =>` becomes `if (if μ == 3 then μ else 
 and added).
 Two scrutinees `match E , F with | p , q => …` (`DsSpec.pat2`, `armCode2`): while a scrutinee is read its depth's cell is
 4 (one scrutinee) or 5 (two), `(`/`)` inside it open and close cells, a `,` at cell 4 emits `; let μ' :=` (`t65`: μ' is
-`$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed); `t62` is its part of the `t12` check
+`$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed; `t91`: the end of the nested test of `p , q`, `t90`: the numeral 1); `t62` is its part of the `t12` check
 (`DsSpec.add2`; `t63`: the key of a pair of literals; `t67`: a `,` follows the arm's first token).
 `t10` = `t80` after `t54` after `t58` after `t50` (frame, pipeline, conditions, match).  `t58` (`DsSpec.swap`): a fuel loop whose step clause
 `| n + 1, … => …` comes first gets its two clauses exchanged.  `a` = 1 after a `→` until the next `|` (that `|` starts
@@ -91,6 +91,10 @@ def t65 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 36)
 
 def t66 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 0) 0) 0) 0) 0) 0) 0) 0
 
+def t90 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 1) 0) 0) 0) 0) 0) 0) 0
+
+def t91 (o : Buf) : Buf := bpush (t90 (bpush (bpush (t66 (bpush (bpush (t66 (bpush (t90 (bpush o 33)) 34)) 7) 34)) 7) 23)) 33
+
 def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
   let e := t0 t j;
   if j < bsize t then
@@ -102,7 +106,7 @@ def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
         else if bget t g == 19 then
           if bget t j == 5 then
             if bget t (e + 1) == 5 then
-              ((g + 1) * 4 + 3, bpush (t66 (bpush (bpush (bpush (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 6)) 22)) 7) 27) 6)) 22)) 7) 7) 23)) 33)
+              ((g + 1) * 4 + 3, t91 (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 32)) 23)) 33) 6) 32)) 23)))
             else if t4 t (e + 1) g == 1 then
               ((g + 1) * 4 + 3, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
             else (0, bnew)
@@ -746,11 +750,11 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t90 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
-/-- the desugaring `t90`, then the def-name check `j10` (NameC.lean) -/
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
 def t10 (t : Buf) : Buf :=
-  let o := t90 t;
+  let o := t92 t;
   if j10 o == 1 then o else bnew
 
 end C

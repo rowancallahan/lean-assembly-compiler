@@ -12,8 +12,11 @@ not touched: the new forms become token sequences the parser already read.
    Becomes `if (if μ == 3 then μ else if μ == 7 then μ else 9) == μ then e`. The inner `if` is μ exactly when μ is
    one of the literals. Every literal of an or-pattern counts in the redundancy check.
 2. **Two scrutinees**: `match E , F with | 3 , 7 => a | 3 , _ => b | _ , 7 => c | _ , _ => d`.
-   Becomes `let μ := E; let μ' := F; if ((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0 then a else if μ == 3 then b else
-   if μ' == 7 then c else d` (μ' is the identifier `$$`, which no Lean text can spell). A pattern is a literal or
+   Becomes `let μ := E; let μ' := F; if (if μ == 3 then (if μ' == 7 then 1 else 0) else 0) == 1 then a else
+   if μ == 3 then b else if μ' == 7 then c else d` (μ' is the identifier `$$`, which no Lean text can spell). The two
+   tests are two comparisons because Lean types each scrutinee on its own: in `match 5 - 7 , b with` the first is the
+   Nat 0. The first version, `((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0`, was one operator tree, so `5 - 7` became a UInt64 and
+   nano took the other arm. Such a match is now rejected, as with one scrutinee; `match 7 , b with` is accepted. A pattern is a literal or
    `_`; the catch-all arm is `_ , _`. The scrutinees may contain parentheses and calls with commas inside
    parentheses.
 3. **Redundant arms of a two-scrutinee match are rejected, as Lean does**: an arm that an earlier arm of the same

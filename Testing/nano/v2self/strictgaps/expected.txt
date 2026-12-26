@@ -206,7 +206,7 @@ hk11 rej rej
 hk12 acc acc
 mm1 rej acc
 mm2 rej acc
-mm3 rej acc
+mm3 acc acc
 mm4 rej acc
 mm5 rej acc
 n01 rej rej
@@ -248,7 +248,7 @@ nn05 acc acc
 nn06 acc acc
 nn07 rej rej
 nn08 acc acc
-nn09 rej acc
+nn09 acc acc
 nn10 acc acc
 nn11 acc acc
 nn12 acc acc
@@ -410,9 +410,9 @@ wl02 acc acc
 wl03 rej rej
 wl04 rej rej
 wl05 acc acc
-wl06 rej acc
+wl06 acc acc
 wl07 acc acc
-wl08 rej acc
+wl08 acc acc
 wl09 acc acc
 wl10 rej acc
 wl11 rej acc

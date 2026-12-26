@@ -1080,6 +1080,10 @@ def t65 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 36)
 
 def t66 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 0) 0) 0) 0) 0) 0) 0) 0
 
+def t90 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) 1) 0) 0) 0) 0) 0) 0) 0
+
+def t91 (o : Buf) : Buf := bpush (t90 (bpush (bpush (t66 (bpush (bpush (t66 (bpush (t90 (bpush o 33)) 34)) 7) 34)) 7) 23)) 33
+
 def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
   let e := t0 t j;
   if j < bsize t then
@@ -1091,7 +1095,7 @@ def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
         else if bget t g == 19 then
           if bget t j == 5 then
             if bget t (e + 1) == 5 then
-              ((g + 1) * 4 + 3, bpush (t66 (bpush (bpush (bpush (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 6)) 22)) 7) 27) 6)) 22)) 7) 7) 23)) 33)
+              ((g + 1) * 4 + 3, t91 (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 32)) 23)) 33) 6) 32)) 23)))
             else if t4 t (e + 1) g == 1 then
               ((g + 1) * 4 + 3, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
             else (0, bnew)
@@ -1735,11 +1739,11 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t90 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
-/-- the desugaring `t90`, then the def-name check `j10` (NameC.lean) -/
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
 def t10 (t : Buf) : Buf :=
-  let o := t90 t;
+  let o := t92 t;
   if j10 o == 1 then o else bnew
 
 -- ===== Par1 =====
@@ -5028,12 +5032,11 @@ def u103 (x : Buf) (s q : UInt64) : UInt64 :=
   let t := bget x q;
   if t == 2 then (if bget x (q + 1) == s then (if bget x (q + 3) == 1 then 1 else 0) else 0)
   else if t == 4 then
-    (if bget x (q + 2) == 2 then (if bget x (q + 3) == s then (if bget x (q + 5) == 1 then 1 else 0) else 0) else 0)
-  else if t == 3 then
-    (if bget x (q + 2) == 3 then (if bget x (q + 4) == 2 then (if bget x (q + 7) == 1 then (if bget x (q + 9) == 3 then
-      (if bget x (q + 11) == 2 then (if bget x (q + 14) == 1 then
-        (if bget x (q + 5) == s then 1 else if bget x (q + 12) == s then 1 else 0)
-       else 0) else 0) else 0) else 0) else 0) else 0)
+    (if bget x (q + 2) == 2 then (if bget x (q + 5) == 1 then
+      (if bget x (q + 3) == s then 1
+       else if bget x (q + 7) == 4 then (if bget x (q + 9) == 2 then (if bget x (q + 12) == 1 then
+         (if bget x (q + 10) == s then 1 else 0) else 0) else 0) else 0)
+     else 0) else 0)
   else 0
 
 -- the if chain from q tests slot s against a literal (`tst`: 1; an error counts as 1)

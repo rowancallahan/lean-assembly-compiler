@@ -11,8 +11,9 @@ An or-pattern of literals `| 3 | 7 | 9 => a` (FE_MATCH.md) becomes `if (if μ ==
 the inner `if` is μ exactly when μ is one of the first literals, and the last literal otherwise, so the test holds iff μ
 is one of them; each literal of an or-pattern counts for `dupOk`.
 Two scrutinees (FE_MATCH.md): `match E , F with | 3 , 7 => a | 3 , _ => b | _ , 7 => c | _ , _ => d` becomes
-`let μ := E; let μ' := F; if ((μ ^^^ 3) ||| (μ' ^^^ 7)) == 0 then a else if μ == 3 then b else if μ' == 7 then c else d`
-(μ' = `MU2`); a pattern is a literal or `_`, the catch-all arm is `_ , _`.  While a scrutinee is read the cell of its
+`let μ := E; let μ' := F; if (if μ == 3 then (if μ' == 7 then 1 else 0) else 0) == 1 then a else if μ == 3 then b else
+if μ' == 7 then c else d` (μ' = `MU2`; the two tests stay two comparisons, never one operator tree: Lean types each
+scrutinee on its own, so in `match 5 - 7 , b with` the first one is a Nat); a pattern is a literal or `_`, the catch-all arm is `_ , _`.  While a scrutinee is read the cell of its
 depth is 4 (one scrutinee so far) or 5 (two), and parentheses inside it open cells as elsewhere, so a `,` at cell 4 is
 the separator; an open two-scrutinee match has cell 3; the arms of a match have as many patterns as it has scrutinees.
 `dupOk` rejects an arm that an earlier arm of its match covers (`addArm2`).
@@ -37,8 +38,9 @@ def MU : List UInt64 := [14, 1, 36, 0]
 def WILD : List UInt64 := [14, 1, 95, 0]
 /-- the identifier `$$` (not a Lean name): the second scrutinee's slot -/
 def MU2 : List UInt64 := [14, 1, 36, 1, 36, 0]
-/-- the numeral `0` -/
+/-- the numerals `0` and `1` -/
 def ZERO : List UInt64 := [5, 0, 0, 0, 0, 0, 0, 0, 0]
+def ONE : List UInt64 := [5, 1, 0, 0, 0, 0, 0, 0, 0]
 
 /-- an arm's pattern and the rest after its `=>` -/
 inductive Pat | lit (w : List UInt64) | wild | var (y : List UInt64) | pair (x y : List UInt64)
@@ -105,8 +107,8 @@ def pat2 (ts : List UInt64) : Option (Option (List UInt64) × Option (List UInt6
 
 /-- the code of a two-scrutinee arm (`first`: the first arm of its match) and whether it is the catch-all arm -/
 def armCode2 (first : Bool) : Option (List UInt64) → Option (List UInt64) → List UInt64 × Bool
-  | some p, some q => ((if first then [] else [34]) ++ [32, 6, 6] ++ MU ++ [22] ++ p ++ [7, 27, 6] ++ MU2 ++ [22] ++ q ++
-      [7, 7, 23] ++ ZERO ++ [33], false)
+  | some p, some q => ((if first then [] else [34]) ++ [32, 6, 32] ++ MU ++ [23] ++ p ++ [33, 6, 32] ++ MU2 ++ [23] ++ q ++
+      [33] ++ ONE ++ [34] ++ ZERO ++ [7, 34] ++ ZERO ++ [7, 23] ++ ONE ++ [33], false)
   | some p, none => ((if first then [] else [34]) ++ [32] ++ MU ++ [23] ++ p ++ [33], false)
   | none, some q => ((if first then [] else [34]) ++ [32] ++ MU2 ++ [23] ++ q ++ [33], false)
   | none, none => ((if first then [] else [34]), true)
@@ -323,8 +325,7 @@ source order (A before B, as Lean elaborates them; nano evaluates A first):
 The new tokens (60-66) are accepted nowhere else.  A text whose conditions are all plain and which has no new token is
 unchanged (`noRw`). -/
 
-/-- the numerals 1, 0 and `^^^` 2^64 - 1 -/
-def ONE : List UInt64 := [5, 1, 0, 0, 0, 0, 0, 0, 0]
+/-- `^^^` 2^64 - 1 -/
 def XM : List UInt64 := [22, 5, 255, 255, 255, 255, 255, 255, 255, 255]
 /-- `== 1 then` -/
 def EQ1 : List UInt64 := [23, 5, 1, 0, 0, 0, 0, 0, 0, 0, 33]

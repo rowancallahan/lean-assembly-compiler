@@ -634,6 +634,9 @@ theorem t60_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (o : Buf), t.length < 1
 
 theorem t65_eq (o : Buf) : t65 o = o ++ MU2 := by simp [t65, bpush, MU2]
 theorem t66_eq (o : Buf) : t66 o = o ++ ZERO := by simp [t66, bpush, ZERO]
+theorem t90_eq (o : Buf) : t90 o = o ++ ONE := by simp [t90, bpush, ONE]
+theorem t91_eq (o : Buf) : t91 o = o ++ ([33] ++ ONE ++ [34] ++ ZERO ++ [7, 34] ++ ZERO ++ [7, 23] ++ ONE ++ [33]) := by
+  simp [t91, t90_eq, t66_eq, bpush]
 
 /-- one pattern of a two-scrutinee arm at `j` -/
 theorem pat1_at (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hjl : j.toNat < t.length) (c1 : t0 t j ≠ 0) :
@@ -710,7 +713,7 @@ theorem t64_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
       rw [ite_eq_left k5']; simp only [Option.bind_some]; rw [d19]
       simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
       refine ⟨_, _, G.toNat + 1, rfl, ?_, by omega, by omega, ?_⟩
-      · rw [t66_eq, t6_eq _ t _ _ _ ht g2 (by omega) (by omega), t65_eq, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), t5_eq,
+      · rw [t91_eq, t6_eq _ t _ _ _ ht g2 (by omega) (by omega), t65_eq, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), t5_eq,
           hP, hE1]
         simp [bpush, armCode2]
       · rw [pos_pack G 3 (by omega)]; rfl
@@ -2452,7 +2455,7 @@ theorem pat2_len {r1 r2 : List UInt64} {p q : Option (List UInt64)} (b : Bool) (
       · have := lq y rfl; simp at a1 a2; cases b <;> simp [armCode2, MU2] <;> omega
       · have := lp x rfl; simp at a1 a2; cases b <;> simp [armCode2, MU] <;> omega
       · have := lp x rfl; have := lq y rfl; simp at a1 a2
-        cases b <;> simp [armCode2, MU, MU2, ZERO] <;> omega
+        cases b <;> simp [armCode2, MU, MU2, ZERO, ONE] <;> omega
     · cases h
   · cases h
 

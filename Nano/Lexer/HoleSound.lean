@@ -126,9 +126,9 @@ theorem holes_noWild : ∀ (f : Nat) (ts : List UInt64) (p : Nat), noWild f ts =
     rw [ite_eq_right h.1, holes_noWild f r _ h.2, splitTok_app hs]; rfl
 
 /-- the desugaring before the def-name check meets `dsN`, and its output is below 2^24 words -/
-theorem t90_sound (t : Buf) (ht : t.length < 16777216) (h : t90 t ≠ []) :
-    dsN t = some (t90 t) ∧ (t90 t).length < 16777216 := by
-  unfold t90 at h ⊢
+theorem t92_sound (t : Buf) (ht : t.length < 16777216) (h : t92 t ≠ []) :
+    dsN t = some (t92 t) ∧ (t92 t).length < 16777216 := by
+  unfold t92 at h ⊢
   have hF : t54 (t58 (t50 t)) ≠ [] := by
     intro e; rw [e, show t80 16777216 [] 0 0 = [] by simp [t80, bsize]] at h; exact h rfl
   obtain ⟨hm, hl⟩ := tF_sound t ht hF
@@ -142,13 +142,13 @@ theorem t90_sound (t : Buf) (ht : t.length < 16777216) (h : t90 t ≠ []) :
   · rw [e, holes_len _ _ _ _ g1']; exact hl
 
 /-- **the desugar stage meets its specification**: if `C.t10` accepts a token buffer (below 2^24 words), its output is
-the desugaring `ds` of the buffer: `dsN` (`t90_sound`), with no def named like a root name (`NameSpec.j10_sound`) -/
+the desugaring `ds` of the buffer: `dsN` (`t92_sound`), with no def named like a root name (`NameSpec.j10_sound`) -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢
   simp only at h ⊢
-  by_cases hj : j10 (t90 t) = 1
+  by_cases hj : j10 (t92 t) = 1
   · rw [ite_eq_left (by simp [hj])] at h ⊢
-    obtain ⟨hm, hl⟩ := t90_sound t ht h
+    obtain ⟨hm, hl⟩ := t92_sound t ht h
     unfold ds; rw [hm, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj)]
   · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h

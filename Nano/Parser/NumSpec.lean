@@ -104,11 +104,13 @@ def leaves : Nat → Nd → List Nd
 
 /-- the operands `x`, `y` of an `==` test slot `s` against a literal, as the arms of a desugared `match` do
 (Nano/Lexer/DsSpec.lean): `s == 3`; an or-pattern `(if s == 3 then s else 7) == s`; two scrutinees
-`((s ^^^ 3) ||| (s' ^^^ 7)) == 0` -/
+`(if s == 3 then (if s' == 7 then 1 else 0) else 0) == 1` (`pat2`: the inner test) -/
+def pat2 (s : Nat) : Nd → Bool
+  | .ite _ (.loc s' _) (.const _) _ _ => s' == s
+  | _ => false
 def pat (s : Nat) : Nd → Nd → Bool
   | .loc s' _, .const _ => s' == s
-  | .ite _ (.loc s' _) (.const _) _ _, _ => s' == s
-  | .bin _ (.bin _ (.loc s1 _) (.const _)) (.bin _ (.loc s2 _) (.const _)), _ => s1 == s || s2 == s
+  | .ite _ (.loc s' _) (.const _) t _, _ => s' == s || pat2 s t
   | _, _ => false
 /-- an `if` chain (the arms of a `match`) tests slot `s` against a literal -/
 def tst (s : Nat) : Nat → Nd → Bool

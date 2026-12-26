@@ -846,12 +846,11 @@ def u103 (x : Buf) (s q : UInt64) : UInt64 :=
   let t := bget x q;
   if t == 2 then (if bget x (q + 1) == s then (if bget x (q + 3) == 1 then 1 else 0) else 0)
   else if t == 4 then
-    (if bget x (q + 2) == 2 then (if bget x (q + 3) == s then (if bget x (q + 5) == 1 then 1 else 0) else 0) else 0)
-  else if t == 3 then
-    (if bget x (q + 2) == 3 then (if bget x (q + 4) == 2 then (if bget x (q + 7) == 1 then (if bget x (q + 9) == 3 then
-      (if bget x (q + 11) == 2 then (if bget x (q + 14) == 1 then
-        (if bget x (q + 5) == s then 1 else if bget x (q + 12) == s then 1 else 0)
-       else 0) else 0) else 0) else 0) else 0) else 0)
+    (if bget x (q + 2) == 2 then (if bget x (q + 5) == 1 then
+      (if bget x (q + 3) == s then 1
+       else if bget x (q + 7) == 4 then (if bget x (q + 9) == 2 then (if bget x (q + 12) == 1 then
+         (if bget x (q + 10) == s then 1 else 0) else 0) else 0) else 0)
+     else 0) else 0)
   else 0
 
 -- the if chain from q tests slot s against a literal (`tst`: 1; an error counts as 1)
