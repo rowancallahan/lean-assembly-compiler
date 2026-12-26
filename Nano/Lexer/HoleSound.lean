@@ -1,5 +1,5 @@
-/- Nano/Lexer/HoleSound: the `_` step `C.t45` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.holes`, and with
-`t30_sound` (DsSound.lean) the whole stage meets `DsSpec.ds`: `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.
+/- Nano/Lexer/HoleSound: the `_` step `C.t80` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.holes`, and with
+`t50_sound` (DsSound.lean) the whole stage meets `DsSpec.ds`: `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.
 Testing/notes/LEX_KEYWORDS.md. -/
 import Nano.Lexer.DsSound
 namespace DsSpec
@@ -18,19 +18,19 @@ theorem set_hole {t : List UInt64} {i : Nat} (h : t.drop i = WILD ++ t.drop (i +
   · rw [e2, List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
   · rw [e2]; exact List.drop_left' h4
 
-theorem t45_sound : ∀ (n : Nat) (t : Buf) (i p : UInt64) (f : Nat), t.length < 16777216 → i.toNat ≤ t.length →
-    t.length - i.toNat < f → t45 n t i p ≠ [] →
-    ∃ out, holes f (t.drop i.toNat) p.toNat = some out ∧ t45 n t i p = t.take i.toNat ++ out
-  | 0, _, _, _, _, _, _, _, h => by simp [t45, bnew] at h
+theorem t80_sound : ∀ (n : Nat) (t : Buf) (i p : UInt64) (f : Nat), t.length < 16777216 → i.toNat ≤ t.length →
+    t.length - i.toNat < f → t80 n t i p ≠ [] →
+    ∃ out, holes f (t.drop i.toNat) p.toNat = some out ∧ t80 n t i p = t.take i.toNat ++ out
+  | 0, _, _, _, _, _, _, _, h => by simp [t80, bnew] at h
   | n + 1, t, i, p, f, ht, hi, hf, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     by_cases hlt : i < bsize t
     case neg =>
       have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
-      simp only [t45, ite_eq_right hlt]
+      simp only [t80, ite_eq_right hlt]
       exact ⟨[], by rw [this]; simp [holes], by rw [this]; simp⟩
     have hl := (lt_bsize ht).1 hlt
-    simp only [t45, ite_eq_left hlt] at h ⊢
+    simp only [t80, ite_eq_left hlt] at h ⊢
     have c1 : t0 t i ≠ 0 := by intro e'; rw [ite_eq_left (bT e')] at h; exact h rfl
     rw [ite_eq_right (bN c1)] at h ⊢
     obtain ⟨e1, e2, e3⟩ := t0_sound t i ht hl c1
@@ -54,7 +54,7 @@ theorem t45_sound : ∀ (n : Nat) (t : Buf) (i p : UInt64) (f : Nat), t.length <
         have hst : bset t (i + 2) 35 = t.set (i.toNat + 2) 35 := by simp [bset, hj2]
         obtain ⟨s1, s2⟩ := set_hole (t := t) (i := i.toNat) (by rw [← e4]; exact hsl) (by omega)
         have hsz : (bset t (i + 2) 35).length = t.length := by rw [hst]; simp
-        obtain ⟨out, g1, g2⟩ := t45_sound n (bset t (i + 2) 35) E 1 f (by omega) (by omega) (by omega) h
+        obtain ⟨out, g1, g2⟩ := t80_sound n (bset t (i + 2) 35) E 1 f (by omega) (by omega) (by omega) h
         rw [hst, e4, s2, ← e4] at g1
         refine ⟨HOLE ++ out, ?_, ?_⟩
         · rw [show (1 : UInt64).toNat = 1 from rfl] at g1 ⊢
@@ -63,7 +63,7 @@ theorem t45_sound : ∀ (n : Nat) (t : Buf) (i p : UInt64) (f : Nat), t.length <
       · simp only [ite_true, b11, bF hp, Bool.false_eq_true, ite_false] at h
         exact absurd rfl h
     · simp only [hw, ite_false, b01, Bool.false_eq_true] at h ⊢
-      obtain ⟨out, g1, g2⟩ := t45_sound n t E _ f ht e2 (by omega) h
+      obtain ⟨out, g1, g2⟩ := t80_sound n t E _ f ht e2 (by omega) h
       refine ⟨A ++ out, ?_, ?_⟩
       · rw [show zone A p.toNat = (if bget t i == 1 then 2 else if bget t i == 2 then 1 else if bget t i == 18 then 1
           else if bget t i == 9 then 0 else if bget t i == 19 then 0 else if p == 2 then 1 else p : UInt64).toNat by
@@ -127,10 +127,10 @@ theorem holes_noWild : ∀ (f : Nat) (ts : List UInt64) (p : Nat), noWild f ts =
 /-- **the desugar stage meets its specification** -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢
-  have h30 : t30 t ≠ [] := by
-    intro e; rw [e, show t45 16777216 [] 0 0 = [] by simp [t45, bsize]] at h; exact h rfl
-  have hm := t30_sound t ht h30
-  have hl : (t30 t).length < 16777216 := by
+  have h30 : t50 t ≠ [] := by
+    intro e; rw [e, show t80 16777216 [] 0 0 = [] by simp [t80, bsize]] at h; exact h rfl
+  have hm := t50_sound t ht h30
+  have hl : (t50 t).length < 16777216 := by
     have hm' := hm
     unfold dsM at hm'
     obtain ⟨b, -, hb⟩ := Option.bind_eq_some_iff.1 hm'
@@ -147,7 +147,7 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t
         · rename_i hc; cases h2; exact hc.1
         · cases h2
     · cases hb
-  obtain ⟨out, g1, g2⟩ := t45_sound 16777216 (t30 t) 0 0 ((t30 t).length + 1) hl (by simp) (by simp) h
+  obtain ⟨out, g1, g2⟩ := t80_sound 16777216 (t50 t) 0 0 ((t50 t).length + 1) hl (by simp) (by simp) h
   unfold ds
   rw [hm, Option.bind_some, g2]
   simpa using g1

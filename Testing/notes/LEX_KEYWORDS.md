@@ -23,13 +23,13 @@ keyword-prefixed words (`fun1`, `doit`, `inx`). Words starting with `'` are also
 - Desugaring, `match` / `with` (DsSpec `ds0`, Dsg `t20`/`t11`): the output may hold no `match` or `with` identifier token
   (`noMatch`), and the match-free fast path requires the same of its input. So neither word is ever a name.
   Proofs: DsSound `t11_sound`/`t20_sound`, and `noMatch_C`/`noMatch_CE` (SelfC, SelfSrc) for C's own source.
-- Desugaring, `_` (DsSpec `holes`, Dsg `t45`; the last step, `ds` = `dsM` then `holes`): a `_` where Lean reads a binder
+- Desugaring, `_` (DsSpec `holes`, Dsg `t80`; the last step, `ds` = `dsM` then `holes`): a `_` where Lean reads a binder
   (`zone`: from `let` to `:=`, in a def's header after its name, from `|` to `=>`) becomes the identifier `#`, which no
-  text can spell. Any other `_` (an expression, a def's name) is rejected. `#` is as long as `_`, so `t45` writes it in
-  place: same length, no allocation. Proofs: HoleSound.lean (`t45_sound`, `t10_sound`), DsTok `holes_tok`,
+  text can spell. Any other `_` (an expression, a def's name) is rejected. `#` is as long as `_`, so `t80` writes it in
+  place: same length, no allocation. Proofs: HoleSound.lean (`t80_sound`, `t10_sound`), DsTok `holes_tok`,
   `noWild_C`/`noWild_CE`.
 - With keep_round1_fefuel: its `dsW` (distinct names for the `_` of fuel patterns) runs before `holes`, which then
-  should find only the `_` of lets and headers (not yet built together). Both branches name the match stage `dsM`/`t30` and define the same `noWild`.
+  should find only the `_` of lets and headers (not yet built together). Both branches name the match stage `dsM`/`t50` and define the same `noWild`.
 
 ## `_` against the base (52b8f82f)
 The first version of this branch (0a586b99) rejected every `_` but a match's `| _ =>`. probe_count.sh showed no loss (507

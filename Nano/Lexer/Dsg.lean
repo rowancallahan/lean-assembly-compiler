@@ -8,12 +8,12 @@ catch-all arm, 2 a match with its catch-all arm.  A match ends at the `)` of its
 it must have its catch-all arm by then.  `|` at a depth whose cell is 1 is an arm, 2 is rejected, 0 is copied.
 A text with no `match` or `with` token (`t11`) is passed through unchanged, without allocating (same memory as
 before); the output of a desugared text must have none either (`t11` again), so none reaches the parser as a name.
-`t30` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
+`t50` first checks the scope frame (`DsSpec.frame`): `t19` finds whether a scope marker (48-51) occurs (no: the
 tokens pass unchanged, no allocation); then `t16` copies the tokens between the markers, with the open scopes' name
 positions in `s` (depth `d`, 0 = unnamed section; `t18` sets an entry; `t17` compares names).  `t20` is the desugaring.
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
 has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one.
-`t10` = `t45` after the match desugaring `t30`.  `t45` (`DsSpec.holes`) reads the `_` left: where a binder stands (`p` = 1:
+`t10` = `t80` after the match desugaring `t50`.  `t80` (`DsSpec.holes`) reads the `_` left: where a binder stands (`p` = 1:
 from `let` to `:=`, in a def's header after its name, from `|` to `=>`) it becomes the identifier `#` (not a Lean name;
 as long as `_`, so it is written in place), anywhere else the text is rejected. -/
 import Nano.Main.Chain
@@ -212,25 +212,25 @@ def t16 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       else if t0 t i == 0 then bnew else t16 n t (t0 t i) 1 s d (t6 16777216 t i (t0 t i) o)
     else o
 
-def t30 (t : Buf) : Buf :=
+def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
     if t19 16777216 t 0 == 1 then t20 t
     else if t19 16777216 t 0 == 2 then t20 (t16 16777216 t 0 0 bnew 0 bnew)
     else bnew
   else bnew
 
-def t45 : Nat → Buf → UInt64 → UInt64 → Buf
+def t80 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, t, i, p => bnew
   | n + 1, t, i, p =>
     if i < bsize t then
       let e := t0 t i;
       let k := bget t i;
       if e == 0 then bnew
-      else if t4 t i e == 1 then if p == 1 then t45 n (bset t (i + 2) 35) e 1 else bnew
-      else t45 n t e (if k == 1 then 2 else if k == 2 then 1 else if k == 18 then 1 else if k == 9 then 0
+      else if t4 t i e == 1 then if p == 1 then t80 n (bset t (i + 2) 35) e 1 else bnew
+      else t80 n t e (if k == 1 then 2 else if k == 2 then 1 else if k == 18 then 1 else if k == 9 then 0
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t10 (t : Buf) : Buf := t45 16777216 (t30 t) 0 0
+def t10 (t : Buf) : Buf := t80 16777216 (t50 t) 0 0
 
 end C
