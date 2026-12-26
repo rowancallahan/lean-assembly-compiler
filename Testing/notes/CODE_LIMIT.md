@@ -1,6 +1,6 @@
 # CODE_LIMIT: room for programs above 1 MiB of code
 
-Branch `keep_round1_codelimit`, measured on bf30b4fa, merged with `keep_round1_wave1` @ 26ce1317. Step 1 (d1, this page) is built.
+Branch `keep_round1_codelimit`, measured on bf30b4fa, merged with `keep_round1_wave1` @ 26ce131e. Step 1 (d1, this page) is built.
 **Status: the full gate on the merged tree is still running; the statements below about the headline and clean-stop theorems on
 RISC-V, ARM and x86-64 are not confirmed until it passes.**
 Step 2 (far jumps) is prototyped only. Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `estimate.py`, `proto.py`).
@@ -20,7 +20,7 @@ one-word local. Before, it was pushed (4 words, two of them the stack check) and
 
 * Fixpoints hold on RISC-V, ARM and x86-64; the 8 `rv2arm` cross-checks pass.
 * 753 `.lean` files under `Testing/`: 431 accepted by both compilers with the same status and output on 4 inputs each, 321 rejected
-  by both, no difference. One (`p417`) did not finish in 6,500 s with either (new side: the prototype), so it says nothing.
+  by both, no difference. One (`p417`) was not compared: neither compiler finished it in 6,500 s.
 * Least work memory, 560 files: 1,084 runs need less, 532 the same, none more. This is a test, not a proof.
 
 ## For the owner's review: changed definitions in the headline's closure
