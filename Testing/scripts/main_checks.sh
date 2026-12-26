@@ -30,6 +30,9 @@
 #                divrem_j.py ND inputs); mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
+#                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
+#                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
+#                the committed outputs (= a Python model); Testing/notes/KERNELS.md
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
@@ -212,6 +215,11 @@ s_fuzz_j() {
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
+s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
+  [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
+  local t=rv,arm; [ "$(uname -m)" != x86_64 ] || t=rv,arm,x86   # x86 code runs natively
+  TARGETS=${TARGETS:-$t} python3 Testing/programs/kernels/run_kernels.py "$W/kernels"
+}
 s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, then the differential test
   # NanoLib is a root-package library: the root package needs ../deps/sail-riscv-lean-435 (lakefile.toml require)
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "nano math library (NanoLib build, axioms, MathE2E, math_diff): needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
@@ -255,6 +263,7 @@ step fuzz_lean s_fuzz_lean
 step fuzz_qemu s_fuzz_qemu
 step fuzz_j s_fuzz_j
 step mathlib s_mathlib
+step kernels s_kernels
 step leanc s_leanc
 step nk_lean s_nk
 stray_warn
