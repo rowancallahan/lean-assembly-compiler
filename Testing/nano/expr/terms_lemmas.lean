@@ -48,8 +48,6 @@ theorem xorM (a b : UInt64) : (a ^^^ 18446744073709551615 < b ^^^ 18446744073709
   apply propext; rw [UInt64.lt_iff_toBitVec_lt, UInt64.lt_iff_toBitVec_lt, BitVec.lt_def, BitVec.lt_def]
   have h (x : UInt64) : (x ^^^ 18446744073709551615).toBitVec = ~~~ x.toBitVec := by simp; exact BitVec.xor_allOnes
   rw [h, h, BitVec.toNat_not, BitVec.toNat_not]; have := a.toBitVec.isLt; have := b.toBitVec.isLt; omega
-theorem two (a b c d : UInt64) : ((a ^^^ b) ||| (c ^^^ d) = 0) = (a = b ∧ c = d) := by
-  simp [UInt64.or_eq_zero_iff, UInt64.xor_eq_zero_iff]
 theorem beq64 (a b : UInt64) : ((a == b) = true) = (a = b) := by simp
 theorem beqN (a b : Nat) : ((a == b) = true) = (a = b) := by simp
 theorem bne64 (a b : UInt64) : ((a != b) = true) = ¬ (a = b) := by simp
@@ -78,7 +76,7 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   gt64, gtN, ge64, geN, le64, leN, ne_, bne64, bneN, and_t, or_t, not_t, dec_t,   -- comparisons: Lean's side
   T_not, T_and, T_or, T_T1, one_one, zero_one, one_zero, xorM,   -- comparisons: nano's 0/1 values and the mask 2^64 - 1
   UInt64.or_zero,   -- ascription: `let x : UInt64 := E` is `E ||| 0`
-  T_or1, T_or2, two])   -- or-patterns, two scrutinees
+  T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above
 
 open TermCheck in
 /-- the same tests in another order (a `match` on two values): split on every condition; a leaf is closed when both sides

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """feat_fuzz.py DIR SEED N [FEATS] [NMUT] : independent differential fuzz of the round-1 front-end features vs REAL Lean
 (Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
-FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn mix
+FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn lit mix
   cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
   pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
   shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
   asc    type ascription    fuel   fuel-loop spellings / fuel expressions      trivia  comments, sections, attributes
   nn     `->` for the arrow, `have` for `let` (keep_round1_nntriage)
-  mix    all of the above in one program;  base = none (the generator's own sanity check)
+  lit    literal-only operands (`3 - 5`, `2^64-1 + 1`, `7 / 0`, nested, parenthesised, a let's) wherever an expression is
+         allowed, with the conditions of cmp, the forms of match and pipe: a Nat in Lean where no UInt64 meets it
+  mix    all of the above but u32 and lit in one program;  base = none (the generator's own sanity check)
 For each feature N programs are generated.  Every program is compiled by the nano compilers in DIR (B2.bin under
 shim_rv / qemu-riscv64; GA_arm.bin under shim_arm / qemu-aarch64 and N_x86.bin under shim_x86 when DIR has them) and
 elaborated by Lean (Prelude inlined; PRELUDE env or this checkout's).  Verdicts:
@@ -22,7 +24,7 @@ import json, os, random, re, subprocess, sys
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "mix"]
+ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "lit", "mix"]
 FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
 NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
 assert all(f in ALLF for f in FEATS), FEATS
@@ -40,11 +42,12 @@ T = f"{D}/ff_{SEED}"; os.makedirs(T, exist_ok=True); os.makedirs(f"{D}/findings"
 M64 = (1 << 64) - 1
 EDGE = [0, 1, 2, 3, 7, 31, 32, 63, 64, 65, 255, 256, 1 << 31, (1 << 32) - 1, 1 << 32, (1 << 63) - 1, 1 << 63, M64 - 1, M64]
 LITS = [0, 1, 2, 3, 5, 7, 8, 31, 32, 63, 64, 65, 255, 256, 65535, 4294967295, 4294967296, 9223372036854775808, M64]
-def inputs(rng):
+def inputs(rng, feat=""):
     """6 inputs of 24 bytes = three little-endian words a b c (plus one short input: reads past the end give 0)"""
     ins = [[0] * 24, [5, 0, 0, 0, 0, 0, 0, 0, 3]]
     for _ in range(4):
         ws = [rng.choice(EDGE) if rng.random() < 0.6 else rng.getrandbits(rng.choice([6, 8, 33, 64])) for _ in range(3)]
+        if feat == "lit": ws = [rng.choice([0, 0, 1]), rng.choice([0, 0, 1]), rng.choice([0, 1, M64])]   # the patterns of its matches
         ins.append([b for v in ws for b in v.to_bytes(8, "little")])
     return ins
 
@@ -52,14 +55,28 @@ def inputs(rng):
 class Gen:
     def __init__(s, rng, F, ty="UInt64"):
         s.r, s.F, s.n, s.ty, s.helpers, s.loop = rng, set(F), 0, ty, [], None
+        s.litv = set()   # lit: the let variables with a literal-only value
     def on(s, f, p): return f in s.F and s.r.random() < p
     def fresh(s, p="v"): s.n += 1; return f"{p}{s.n}"
     def lit(s):
         v = s.r.choice(LITS)
         if s.on("asc", 0.05): return f"({v} : {s.ty})"
         return str(v)
-    def atom(s, vs): return s.r.choice(vs) if s.r.random() < 0.8 else s.lit()
-    def op(s): return s.r.choice(["+", "-", "*", "&&&", "|||", "^^^", "/", "%", "<<<", ">>>", "+", "-", "*"])
+    def litx(s, d, par=True):
+        """a literal-only expression (par: atomic, in parentheses)"""
+        r = s.r; n = lambda: str(r.choice([0, 1, 1, 2, 3, 5, 7, 4294967296, 1 << 63, M64 - 1, M64]))
+        if d <= 0 or r.random() < 0.15: return n()
+        k = r.random()
+        if k < 0.1: return f"(if {s.litx(d - 1)} {r.choice(['==', '<'])} {s.litx(d - 1)} then {s.litx(d - 1, False)} else {s.litx(d - 1, False)})"
+        if k < 0.6: e = r.choice(["3 - 5", f"{M64} + 1", "4294967296 * 4294967296", "7 / 0", "7 % 0", "2 - 3 + 1", f"({M64} + 2) / 2", "0 - 1", "5 ^^^ 3", "6 &&& 3"])
+        else: e = f"{s.litx(d - 1)} {r.choice(['+', '-', '*', '-', '/', '%', '|||'])} {s.litx(d - 1)}"
+        return f"({e})" if par or r.random() < 0.2 else e
+    def islit(s, e): return all(w in s.litv or w in ("if", "then", "else") for w in re.findall(r"[A-Za-z_]\w*", e))
+    def atom(s, vs):
+        if s.on("lit", 0.05): return s.litx(2)
+        return s.r.choice(vs) if s.r.random() < 0.8 else s.lit()
+    def op(s):   # lit: no shifts (a literal let next to a shift: known gap, feat_hand/base_gaps.txt)
+        return s.r.choice(["+", "-", "*", "&&&", "|||", "^^^", "/", "%"] + ([] if "lit" in s.F else ["<<<", ">>>"]) + ["+", "-", "*"])
     def rhs(s, o, d, vs):
         r = s.r
         if o in ("<<<", ">>>"):
@@ -114,6 +131,7 @@ class Gen:
     def expr(s, d, vs, chain=False):
         """an expression that may be an unparenthesised operator chain or application"""
         r = s.r
+        if s.on("lit", 0.05): return s.litx(2, False)
         if d <= 0: return s.atom(vs)
         k = r.random()
         if k < 0.25 and not chain: return s.term(d, vs)
@@ -154,8 +172,13 @@ class Gen:
         r = s.r; feat = "match" in s.F
         ns = r.choice([2, 2, 3]) if feat and r.random() < 0.4 else 1
         scr = ", ".join(s.expr(d - 1, vs) if r.random() < 0.4 else r.choice(vs) for _ in range(ns))
+        if "lit" in s.F:   # a literal-only scrutinee is a Nat: no variable of the arms or of a let is one (known gap: feat_hand/base_gaps.txt)
+            uv = [x for x in vs if x not in s.litv]
+            ns = r.choice([1, 2, 2])
+            j = r.randrange(ns); scr = ", ".join(s.litx(2, False) if i == j and r.random() < 0.6 else r.choice(uv) for i in range(ns))
         seen, arms = set(), []
         pl = [0, 1, 2, 3, 5, 7, 255, 256, M64]
+        if "lit" in s.F: pl = [0, 0, 0, 1]
         for _ in range(r.randint(0, 4)):
             alts, bound = [], []
             for _ in range(r.choice([2, 2, 3]) if feat and r.random() < 0.6 else 1):
@@ -163,12 +186,13 @@ class Gen:
                 if p in seen and r.random() < 0.9: continue
                 seen.add(p); alts.append(p)
             if not alts: continue
-            if feat and ns > 1 and len(alts) == 1 and r.random() < 0.3:   # a variable in a literal arm
+            if "lit" in s.F and ns > 1: alts = alts[:1]   # several pairs in one arm: not supported
+            elif feat and ns > 1 and len(alts) == 1 and r.random() < 0.3:   # a variable in a literal arm
                 j = r.randrange(ns); v = s.fresh("p"); alts = [alts[0][:j] + (v,) + alts[0][j + 1:]]; bound = [v]
             arms.append((" | ".join(", ".join(p) for p in alts), bound))
         last, bound = [], []
         for _ in range(ns):
-            if r.random() < 0.5: last.append("_")
+            if r.random() < (0.95 if "lit" in s.F else 0.5): last.append("_")
             else: v = s.fresh("p"); last.append(v); bound.append(v)
         arms.append((", ".join(last), bound))
         if ind is None:
@@ -194,6 +218,7 @@ class Gen:
             if s.on("letnl", 0.8): sep = "\n" + ind
             else: sep = r.choice([";\n" + ind, ";\n" + ind, "; "]) if "\n" not in val else ";\n" + ind
             kw = "have" if s.on("nn", 0.6) else "let"
+            if "lit" in s.F and s.islit(val): s.litv.add(v)
             return f"{kw} {v}{asc} :={val}{sep}{s.tail(d - 1, vs + [v], ind)}"
         if k < 0.75:
             c = s.cond(d, vs); i2 = ind + "  "
@@ -218,11 +243,11 @@ ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "pri
 
 def program(rng, feat):
     """(source text, the Lean name of the entry m)"""
-    F = set(ALLF) - {"base", "mix", "u32"} if feat == "mix" else {feat}
+    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe"} if feat == "lit" else {feat}
     ty = "UInt32" if feat == "u32" else "UInt64"
     g = Gen(rng, F, ty); r = rng; defs = [RD]
-    D0 = r.choice([2, 3, 3, 4])
-    for j in range(r.choice([0, 1, 1, 2])):
+    D0 = r.choice([2, 3, 3, 4]) if feat != "lit" else r.choice([1, 1, 2, 2])
+    for j in range(r.choice([0, 1, 1, 2]) if feat != "lit" else r.choice([0, 0, 1])):
         ar = r.choice([1, 2]); ps = ["a", "b"][:ar]; h = f"h{j + 1}"
         defs.append(f"def {h} ({' '.join(ps)} : {ty}) : {ty} :=\n  {g.tail(D0 - 1, ps, '  ')}\n"); g.helpers.append((h, ar))
     if r.random() < 0.3:   # a scalar fuel loop
@@ -433,7 +458,7 @@ if __name__ == "__main__":
     pool = Pool(JOBS)
     for feat in FEATS:
         rng = random.Random(f"{SEED}/{feat}")
-        ins = inputs(rng)
+        ins = inputs(rng, feat)
         progs = [(f"{feat}{i}",) + program(rng, feat) for i in range(N)]
         nres = pool.map(nano, [(tag, src, ins) for tag, src, mp in progs])
         items = [(tag, src, mp, ins, any(v is not None for v in n.values())) for (tag, src, mp), n in zip(progs, nres)]
