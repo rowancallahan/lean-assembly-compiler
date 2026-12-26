@@ -9,7 +9,7 @@ that follows it (`! a < b` is `!(a < b)`), comparisons are not chained.
 Example: `if a > b && c != d || ! ( a <= d ) then 1 else 0`.
 
 ## How it works: front end only
-- The lexer (Lex2 `s4`/`s5`, spec `Lex2Spec.opTable`) gives the new tokens tags 52..58.
+- The lexer (Lex2 `s4`/`s5`, spec `Lex2Spec.opTable`) gives the new tokens tags 60..66 (52..58 on the branch; renumbered at the merge: fepipe uses 52, 53).
 - A new desugar stage (Dsg `t41`, spec `DsSpec.cmpDs`) runs between the scope frame and the `match` desugar. It rewrites
   each new condition into what nano already had, `<` and `==` with numerals 0/1 and nested `if`s:
   - `a > b` becomes `( a ) ^^^ M < ( b ) ^^^ M` with M = 2^64-1 (xor with M flips the order: `DsSpec.xorM_lt`);
@@ -20,7 +20,7 @@ Example: `if a > b && c != d || ! ( a <= d ) then 1 else 0`.
   (`noRw_C`, checked by the kernel).
 - The parser, ParSpec, Gen, J, the three back ends and all codegen proofs are unchanged. No new J instruction.
 
-Why here: a rewrite before the parser costs one new proof file (CmpSound, ~1,150 lines: the transducer `t32` equals
+Why here: a rewrite before the parser costs one new proof file (CmpSound, ~1,150 lines: the transducer `t71` equals
 the spec `cgo`) plus the token-shape proof (DsTok: the output has whole tokens). Doing it in the parser/codegen
 would touch ParSpec, the parser invariants and emitter, and add branch kinds on RISC-V, ARM and x86 (x86 has no
 `bgtu`); TABLES.md estimated that path at 25-30 files.
@@ -34,7 +34,7 @@ Lean. This rule is separate from the reserved-word check.
 ## The 512-def limit (x86 self-host)
 nano accepts at most 512 defs in one program. The x86-64 self-host source `self_X` (C + the JX86 translator) had 499
 on base. The first version of this stage added 21 defs (520) and B2 rejected `self_X` (status 1, empty output; not a
-memory limit). Small helpers now share defs through a selector argument (`t25 j`, `t31 j`, `t28` with a mode), so
+memory limit). Small helpers now share defs through a selector argument (`t25 j`, `t70 j`, `t28` with a mode), so
 the stage adds 11 defs and `self_X` has 510. Only 2 slots are left: the next front-end feature that adds defs to C
 will hit this limit again unless the def limit is raised or C's defs are merged.
 

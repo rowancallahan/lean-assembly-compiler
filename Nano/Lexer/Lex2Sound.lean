@@ -685,11 +685,11 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 93 then 31
     else if c == 58 then if d == 61 then 9 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
-    else if c == 38 then if d == 38 then if f == 38 then 26 else 56 else 0
-    else if c == 124 then if d == 124 then if f == 124 then 27 else 57 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 61 then 54 else 20
-    else if c == 62 then if d == 62 then if f == 62 then 29 else 52 else if d == 61 then 53 else 52
-    else if c == 33 then if d == 61 then 55 else 58
+    else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
+    else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else 18
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 61 then 62 else 20
+    else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
+    else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
     else if c == 47 then if d == 45 then 95 else 24
@@ -941,7 +941,7 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     s5 x p k = s1 (len' x) x p := by
   have : k ≠ 9 ∧ k ≠ 16 ∧ k ≠ 19 ∧ k ≠ 23 ∧ k ≠ 17 ∧ k ≠ 26 ∧ k ≠ 27 ∧ k ≠ 28 ∧ k ≠ 29 ∧ k ≠ 6 ∧ k ≠ 7 ∧ k ≠ 8 ∧ k ≠ 10 ∧
       k ≠ 11 ∧ k ≠ 12 ∧ k ≠ 13 ∧ k ≠ 15 ∧ k ≠ 18 ∧ k ≠ 20 ∧ k ≠ 30 ∧ k ≠ 31 ∧ k ≠ 90 ∧ k ≠ 22 ∧ k ≠ 24 ∧ k ≠ 25 ∧
-      k ≠ 52 ∧ k ≠ 53 ∧ k ≠ 54 ∧ k ≠ 55 ∧ k ≠ 56 ∧ k ≠ 57 ∧ k ≠ 58 := by
+      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 := by
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide
     · decide

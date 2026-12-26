@@ -256,13 +256,13 @@ theorem split_sc (n : List UInt8) (r : List UInt64) :
   simp only [List.append_assoc, splitTok, show ¬ ((14 : UInt64) = 5) by decide,
     ite_false, ite_true, identTok_flat, Option.map_some, List.cons_append, List.nil_append]
 
-/-- token words with the condition tokens (52-58) between whole tokens: the frame's output, `cmpDs`'s input -/
+/-- token words with the condition tokens (60-66) between whole tokens: the frame's output, `cmpDs`'s input -/
 inductive TokC : List UInt64 → Prop
   | nil : TokC []
   | kw {r : List UInt64} (k : UInt64) : k ≠ 5 → k ≠ 14 → okTag k.toNat = true → TokC r → TokC (k :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokC r → TokC (5 :: bs ++ r)
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokC r → TokC (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
-  | cm {r : List UInt64} (k : UInt64) : 52 ≤ k → k ≤ 58 → TokC r → TokC (k :: r)
+  | cm {r : List UInt64} (k : UInt64) : 60 ≤ k → k ≤ 66 → TokC r → TokC (k :: r)
 
 /-- the scope frame removes the scope markers: its output has whole tokens -/
 theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b, frame f ts ph st = some b → TokC b := by
@@ -392,7 +392,7 @@ theorem emF : ∀ (w : List UInt64), emOk w = true → Frag w
 
 /-- the first token of a `TokC` buffer: a whole token or a condition token; the rest is `TokC` -/
 theorem split_fragC {ts : List UInt64} (ht : TokC ts) {a r : List UInt64} (h : splitTok ts = some (a, r)) :
-    TokC r ∧ (Frag a ∨ ∃ k, a = [k] ∧ 52 ≤ k ∧ k ≤ 58) := by
+    TokC r ∧ (Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) := by
   cases ht with
   | nil => simp [splitTok] at h
   | @kw r0 k h5 h14 hok h0 =>
@@ -422,12 +422,12 @@ theorem split_fragC {ts : List UInt64} (ht : TokC ts) {a r : List UInt64} (h : s
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨h0, .inr ⟨k, rfl, l, u⟩⟩
 
-theorem fa_new {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 52 ≤ k ∧ k ≤ 58) (hn : ¬ isNew a = true) : Frag a := by
+theorem fa_new {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) (hn : ¬ isNew a = true) : Frag a := by
   rcases h with h | ⟨k, rfl, l, u⟩
   · exact h
   · exact absurd (by simp [isNew, l, u]) hn
 
-theorem fa_opnd {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 52 ≤ k ∧ k ≤ 58) (hn : isOpnd a = true) : Frag a := by
+theorem fa_opnd {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) (hn : isOpnd a = true) : Frag a := by
   rcases h with h | ⟨k, rfl, l, u⟩
   · exact h
   · exfalso

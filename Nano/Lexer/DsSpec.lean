@@ -190,7 +190,7 @@ source order (A before B, as Lean elaborates them; nano evaluates A first):
 * the condition `if c then` becomes `if V == 1 then`.  Two short forms: one `<` or `==` and nothing else at the
   condition's depth (a PLAIN condition, the only form before this stage) is unchanged; one `>` and nothing else is
   `if ( A ) ^^^ M < ( B ) ^^^ M then`.
-The new tokens (52-58) are accepted nowhere else.  A text whose conditions are all plain and which has no new token is
+The new tokens (60-66) are accepted nowhere else.  A text whose conditions are all plain and which has no new token is
 unchanged (`noRw`). -/
 
 /-- the numerals 1, 0 and `^^^` 2^64 - 1 -/
@@ -210,21 +210,21 @@ theorem xorM_lt (a b : UInt64) : (a ^^^ 18446744073709551615 < b ^^^ 18446744073
   rw [UInt64.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, xorM, xorM]
   have := a.toNat_lt; have := b.toNat_lt; omega
 
-/-- a comparison token: `<` 20, `==` 23, `>` 52, `>=` 53, `<=` 54, `!=` 55 -/
-def isCmp (k : UInt64) : Bool := k == 20 || k == 23 || (52 ≤ k && k ≤ 55)
+/-- a comparison token: `<` 20, `==` 23, `>` 60, `>=` 61, `<=` 62, `!=` 63 -/
+def isCmp (k : UInt64) : Bool := k == 20 || k == 23 || (60 ≤ k && k ≤ 63)
 /-- its test (`==` for `==` and `!=`, else `<`) -/
-def cmpCore (k : UInt64) : UInt64 := if k == 23 || k == 55 then 23 else 20
+def cmpCore (k : UInt64) : UInt64 := if k == 23 || k == 63 then 23 else 20
 /-- negated: `>=` `<=` `!=` -/
-def cmpNeg (k : UInt64) : Nat := if 53 ≤ k && k ≤ 55 then 1 else 0
+def cmpNeg (k : UInt64) : Nat := if 61 ≤ k && k ≤ 63 then 1 else 0
 /-- operands xor-ed with M: `>` `<=` -/
-def cmpSw (k : UInt64) : Nat := if k == 52 || k == 54 then 1 else 0
+def cmpSw (k : UInt64) : Nat := if k == 60 || k == 62 then 1 else 0
 /-- a token an operand holds at its own depth: a numeral, a name, `+ - * ^^^ / % &&& ||| <<< >>> [ ]`, a prim -/
 def isOpnd : List UInt64 → Bool
   | k :: _ => k == 5 || k == 14 || (10 ≤ k && k ≤ 12) || k == 22 || (24 ≤ k && k ≤ 31) || (39 ≤ k && k ≤ 47)
   | [] => false
-/-- a token of this stage: `>` `>=` `<=` `!=` `&&` `||` `!` (52-58) -/
+/-- a token of this stage: `>` `>=` `<=` `!=` `&&` `||` `!` (60-66) -/
 def isNew : List UInt64 → Bool
-  | k :: _ => 52 ≤ k && k ≤ 58
+  | k :: _ => 60 ≤ k && k ≤ 66
   | [] => false
 
 /-- the class of a condition from its counts: `n` comparisons, flags (0/1) `g` a `>`, `w` a `>=` `<=` `!=`, `l` a `&&`
@@ -247,9 +247,9 @@ def scan : Nat → List UInt64 → Nat → Nat → Nat → Nat → Nat → Nat �
       else if a = [33] then cls n g w l o i
       else match a with
         | [k] =>
-          if isCmp k then scan f r d (n + 1) (if k = 52 then 1 else g) (if cmpNeg k = 1 then 1 else w) l o i
-          else if k = 56 ∨ k = 58 then scan f r d n g w 1 o i
-          else if k = 57 then scan f r d n g w 1 1 i
+          if isCmp k then scan f r d (n + 1) (if k = 60 then 1 else g) (if cmpNeg k = 1 then 1 else w) l o i
+          else if k = 64 ∨ k = 66 then scan f r d n g w 1 o i
+          else if k = 65 then scan f r d n g w 1 1 i
           else if k = 32 then scan f r d n g w l o 1
           else scan f r d n g w l o i
         | _ => scan f r d n g w l o i
@@ -287,10 +287,10 @@ def lvlEnd (a : List UInt64) : List Nat → Option (List UInt64 × List Nat)
 /-- the end of an and-chain at `||`, `)` or `then` (`a`); `cs` has its elements on top -/
 def chainEnd (a : List UInt64) (cs : List Nat) : Option (List UInt64 × List Nat) :=
   if (popD cs).2.head? = some 12 then
-    if a = [57] then some (ONE ++ (popD cs).1 ++ EQ1 ++ ONE ++ [34, 6, 32], 1 :: 12 :: (popD cs).2)
+    if a = [65] then some (ONE ++ (popD cs).1 ++ EQ1 ++ ONE ++ [34, 6, 32], 1 :: 12 :: (popD cs).2)
     else (lvlEnd a (popO (popD cs).2).2).map fun (w, cs') =>
       (ONE ++ (popD cs).1 ++ EQ1 ++ ONE ++ [34] ++ ZERO ++ (popO (popD cs).2).1 ++ w, cs')
-  else if a = [57] then none
+  else if a = [65] then none
   else (lvlEnd a (popD cs).2).map fun (w, cs') => (ONE ++ (popD cs).1 ++ w, cs')
 
 /-- **the condition rewrite**: `cs` the stack, innermost first.  0: outside a condition, or inside a parenthesised
@@ -314,7 +314,7 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
       else if isNew a then none
       else (cgo f r (c :: rest)).map (a ++ ·)
     else if c = 1 ∨ c = 2 then
-      if a = [58] then cgo f r ((3 - c) :: rest)
+      if a = [66] then cgo f r ((3 - c) :: rest)
       else if a = [6] then
         if kOf r = 0 then (cgo f r (0 :: (c + 3) :: rest)).map ([6, 32, 6, 6] ++ ·)
         else if kOf r = 4 then (cgo f r (1 :: 12 :: 15 :: (c + 9) :: rest)).map ([6, 32, 6, 32] ++ ·)
@@ -338,7 +338,7 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
     else if 6 ≤ c ∧ c ≤ 9 then
       if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
       else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
-      else if a = [56] ∨ a = [57] ∨ a = [7] ∨ a = [33] then
+      else if a = [64] ∨ a = [65] ∨ a = [7] ∨ a = [33] then
         if rest.head? = some 14 then
           (if a = [33] ∧ c < 8 then (cgo f r rest.tail).map ([7] ++ (if c = 7 then XM else []) ++ [33] ++ ·) else none)
         else
@@ -346,8 +346,8 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
             ([7] ++ (if (c - 6) % 2 = 1 then XM else []) ++ [33] ++ (if 8 ≤ c then ZERO ++ [34] else []) ++ ·)
       else none
     else if c = 10 ∨ c = 11 then
-      if a = [56] then cgo f r (1 :: c :: rest)
-      else if a = [57] ∨ a = [7] ∨ a = [33] then (chainEnd a (c :: rest)).bind fun (w, cs') => (cgo f r cs').map (w ++ ·)
+      if a = [64] then cgo f r (1 :: c :: rest)
+      else if a = [65] ∨ a = [7] ∨ a = [33] then (chainEnd a (c :: rest)).bind fun (w, cs') => (cgo f r cs').map (w ++ ·)
       else none
     else none
 

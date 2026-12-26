@@ -77,11 +77,11 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 93 then 31
     else if c == 58 then if d == 61 then 9 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
-    else if c == 38 then if d == 38 then if f == 38 then 26 else 56 else 0
-    else if c == 124 then if d == 124 then if f == 124 then 27 else 57 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 61 then 54 else 20
-    else if c == 62 then if d == 62 then if f == 62 then 29 else 52 else if d == 61 then 53 else 52
-    else if c == 33 then if d == 61 then 55 else 58
+    else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
+    else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else 18
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 61 then 62 else 20
+    else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
+    else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
     else if c == 47 then if d == 45 then 95 else 24
@@ -105,11 +105,11 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 28 then p + 3
   else if k == 29 then p + 3
   else if k == 22 then p + 3
-  else if k == 53 then p + 2
-  else if k == 54 then p + 2
-  else if k == 55 then p + 2
-  else if k == 56 then p + 2
-  else if k == 57 then p + 2
+  else if k == 61 then p + 2
+  else if k == 62 then p + 2
+  else if k == 63 then p + 2
+  else if k == 64 then p + 2
+  else if k == 65 then p + 2
   else if k == 24 then p + 1
   else if k == 25 then p + 1
   else if k == 6 then p + 1
@@ -124,8 +124,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 20 then p + 1
   else if k == 30 then p + 1
   else if k == 31 then p + 1
-  else if k == 52 then p + 1
-  else if k == 58 then p + 1
+  else if k == 60 then p + 1
+  else if k == 66 then p + 1
   else if k == 90 then p + 1
   else s1 (len' x) x p
 

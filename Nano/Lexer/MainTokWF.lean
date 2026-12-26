@@ -6,7 +6,7 @@ import Nano.Lexer.Lex2Spec
 namespace NanoMain
 open ParSpec
 
-theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (okTag e.2.toNat = true ∨ (52 ≤ e.2 ∧ e.2 ≤ 58)) := by
+theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (okTag e.2.toNat = true ∨ (60 ≤ e.2 ∧ e.2 ≤ 66)) := by
   decide
 theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ okTag e.2.toNat = true := by decide
 
@@ -25,7 +25,7 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
     · cases h; exact ⟨x, by simp⟩
     · obtain ⟨a', h'⟩ := lookup_mem r a b h; exact ⟨a', List.mem_cons_of_mem _ h'⟩
 
-/-- token words with the lexer's scope markers (`LexSpec.scopeTok`) and the condition tokens (52-58) between whole
+/-- token words with the lexer's scope markers (`LexSpec.scopeTok`) and the condition tokens (60-66) between whole
 tokens: what `Lexes` produces; `DsSpec.frame` removes the markers and `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLM : List UInt64 → Prop
@@ -34,7 +34,7 @@ inductive TokLM : List UInt64 → Prop
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLM r → TokLM (5 :: bs ++ r)
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
-  | cm {r : List UInt64} (t : UInt64) : 52 ≤ t → t ≤ 58 → TokLM r → TokLM (t :: r)
+  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLM r → TokLM (t :: r)
 
 /-- the two cases of an `if` that returns `some` (no `simp`, unlike `split at h`; the condition is not restated) -/
 theorem if_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} (h : (if p then a else b) = some c) :
@@ -124,7 +124,7 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   | cons hs _ ih => exact step_tok hs ih
 
 /-- the condition tokens are not parser tokens -/
-theorem cm_ok (t : UInt64) (l : 52 ≤ t) (u : t ≤ 58) : okTag t.toNat = false := by
+theorem cm_ok (t : UInt64) (l : 60 ≤ t) (u : t ≤ 66) : okTag t.toNat = false := by
   cases e : okTag t.toNat
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
