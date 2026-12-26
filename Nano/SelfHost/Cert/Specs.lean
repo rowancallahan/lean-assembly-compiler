@@ -760,6 +760,10 @@ theorem call_90 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.
     DenT cx (.call 90 []) env (C.d1) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec90 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
+theorem call_91 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 91 < n) :
+    DenT cx (.call 91 []) env (C.d2) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec91 cx.inp) rfl
+  exact DenT.call hF DenP.nil (hS )
 theorem call_92 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 92 < n) :
     DenT cx (.call 92 []) env (C.d3) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec92 cx.inp) rfl
@@ -772,9 +776,17 @@ theorem call_94 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.
     DenT cx (.call 94 []) env (C.d5) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec94 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
+theorem call_95 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 95 < n) :
+    DenT cx (.call 95 []) env (C.d6) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec95 cx.inp) rfl
+  exact DenT.call hF DenP.nil (hS )
 theorem call_96 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 96 < n) :
     DenT cx (.call 96 []) env (C.d7) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec96 cx.inp) rfl
+  exact DenT.call hF DenP.nil (hS )
+theorem call_97 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 97 < n) :
+    DenT cx (.call 97 []) env (C.d8) := by
+  obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec97 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
 theorem call_98 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 98 < n) :
     DenT cx (.call 98 []) env (C.d9) := by

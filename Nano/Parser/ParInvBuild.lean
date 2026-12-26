@@ -38,7 +38,7 @@ theorem tasks_arena_ext {h : Buf} {arena arena' : List RN} {fs : List Frame} (r 
 theorem rep_arena {h h' ts : Buf} {st : St} {fs fs' : List Frame} {arena' vals' : List RN} (r : Rep h ts st fs)
 
     (e : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 8 → i.toNat ≠ 9 → (i.toNat < 64 ∨ 147520 ≤ i.toNat) → bget h' i = bget h i)
-    (ed : h'.drop 184384 = h.drop 184384) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
+    (ed : h'.drop ly%hsh = h.drop ly%hsh) (hA : ArenaRep h' arena' vals') (hT : TasksRep h' arena' fs')
     (hd : inDefF fs' = inDefF fs) : Rep h' ts { st with vals := vals', arena := arena' } fs' :=
   r.frame (K := fun i => (i.toNat ≠ 5) ∧ (i.toNat ≠ 8) ∧ (i.toNat ≠ 9) ∧ ((i.toNat < 64) ∨ (147520 ≤ i.toNat)))
     (fun i ⟨a, b, c, d⟩ => e i a b c d) ed (arena := .inr hA) (tasks := .inr hT)

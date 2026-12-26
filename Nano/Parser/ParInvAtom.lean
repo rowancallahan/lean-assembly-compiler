@@ -18,7 +18,7 @@ theorem ShapeCode.nt_code {h : Buf} {c : UInt64} (r : ShapeCode h c .nt) : c = 4
 
 /-- v9's width word is `cw` of the decoded shape (code 0 counts 1) -/
 theorem v9_cw {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) :
-    (if w < 5 then 1 else bget h ((d7 + 8192) + 3 * (w - 5) + 2)) = (cw o).toUInt64 := by
+    (if w < 5 then 1 else bget h ((d6 + d8) + 3 * (w - 5) + 2)) = (cw o).toUInt64 := by
   cases o with
   | none => simp only [ShOpt] at r; subst r; rfl
   | some s =>

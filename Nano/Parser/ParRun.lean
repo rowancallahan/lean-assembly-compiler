@@ -1,6 +1,6 @@
 /- Nano/Parser/ParRun: LAYER 2 of the parser proof (Testing/notes/archive/NANO_V2_PARINV_DESIGN.md): Par1's task machine with ABSTRACT data.
 `Frame` has one constructor per task code of Par1's dispatcher `C.v96` (code in the comment), carrying exactly the task's `a`/`b` data
-(names instead of token positions, `Sh` instead of shape codes, `Callee` instead of `j` / `512 + prim`).  `stepF f st` = the handler of `f`:
+(names instead of token positions, `Sh` instead of shape codes, `Callee` instead of `j` / `ly%cap + prim`).  `stepF f st` = the handler of `f`:
 `some (k, st')` where `k` = the tasks it pushes, TOP FIRST (the machine pushes `k.reverse`), `none` = the machine fails (status 0).
 Abstract state `St` ↔ machine cells: toks ↔ cursor h3, nx h11, binds (table d9, machine order: row i = index i) h4, defs / cur (table d7) h12,
 vals (operand stack d3, TOP FIRST) h8, arena (d5, creation order) h9, ty h25, stash h29, arm h30, sslot h32, out = the emitted words, acc = status 2.
@@ -48,7 +48,7 @@ structure DefR where
 
 def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, loop := false, params := [] }
 
-/-- the `a` of call tasks: a def row `j` (< 512) or a prim `p` (encoded `512 + p`) -/
+/-- the `a` of call tasks: a def row `j` (< ly%cap) or a prim `p` (encoded `ly%cap + p`) -/
 inductive Callee | df (j : Nat) | pr (p : Nat)
   deriving DecidableEq
 

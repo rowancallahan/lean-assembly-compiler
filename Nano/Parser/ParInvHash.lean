@@ -214,24 +214,24 @@ theorem v8_lookup (tab : List (UInt64 × List UInt64)) (x : UInt64) (nx : List U
   rwa [show min jn tab.length = jn by omega] at w
 
 /-! ## the bucket chains as part of `DefsRep` -/
-theorem bktCell (b : UInt64) (hb : b.toNat < 1024) : (d9 + d10 + b).toNat = 184384 + b.toNat := by
-  rw [UInt64.toNat_add, show (d9 + d10 : UInt64).toNat = 184384 from rfl]; omega
+theorem bktCell (b : UInt64) (hb : b.toNat < 1024) : (d9 + d10 + b).toNat = ly%hsh + b.toNat := by
+  rw [UInt64.toNat_add, show (d9 + d10 : UInt64).toNat = ly%hsh from rfl]; omega
 
-theorem slot7Cell (i : Nat) (hi : i < 512) : (d7 + 8 * i.toUInt64 + 7).toNat = 147520 + 8 * i + 7 := by
+theorem slot7Cell (i : Nat) (hi : i < ly%cap) : (d7 + 8 * i.toUInt64 + 7).toNat = 147520 + 8 * i + 7 := by
   rw [UInt64.toNat_add, row_cell i (by omega)]; simp; omega
 
 theorem bktN_map (l : List UInt64) : bktN (l.map UInt64.toNat) = bkt l := by
   simp [bktN, List.map_map, Function.comp_def]
 
 /-- `HashRep` reads the bucket cells and slot 7 of the rows only -/
-theorem hashRep_frame {h h' : Buf} {ns : List (List Nat)} (hl : ns.length ≤ 512) (r : HashRep h ns)
-    (eb : ∀ i : UInt64, 184384 ≤ i.toNat → i.toNat < 185408 → bget h' i = bget h i)
-    (e7 : ∀ i, i < 512 → bget h' (d7 + 8 * i.toUInt64 + 7) = bget h (d7 + 8 * i.toUInt64 + 7)) : HashRep h' ns :=
+theorem hashRep_frame {h h' : Buf} {ns : List (List Nat)} (hl : ns.length ≤ ly%cap) (r : HashRep h ns)
+    (eb : ∀ i : UInt64, ly%hsh ≤ i.toNat → i.toNat < ly%tok → bget h' i = bget h i)
+    (e7 : ∀ i, i < ly%cap → bget h' (d7 + 8 * i.toUInt64 + 7) = bget h (d7 + 8 * i.toUInt64 + 7)) : HashRep h' ns :=
   ⟨fun b hb => by rw [eb _ (by rw [bktCell b hb]; omega) (by rw [bktCell b hb]; omega)]; exact r.1 b hb,
    fun i hi => by rw [e7 i (by omega)]; exact r.2 i hi⟩
 
 /-- no rows: all buckets empty -/
-theorem hashRep_nil {h : Buf} (z : ∀ i : UInt64, 184384 ≤ i.toNat → i.toNat < 185408 → bget h i = 0) : HashRep h [] :=
+theorem hashRep_nil {h : Buf} (z : ∀ i : UInt64, ly%hsh ≤ i.toNat → i.toNat < ly%tok → bget h i = 0) : HashRep h [] :=
   ⟨fun b hb => by rw [z _ (by rw [bktCell b hb]; omega) (by rw [bktCell b hb]; omega)]; rfl, fun i hi => absurd hi (by simp)⟩
 
 /-- **registering a row**: its slot 7 takes the old head of its bucket, the bucket cell the new row -/

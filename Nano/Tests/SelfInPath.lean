@@ -38,7 +38,7 @@ theorem X181 : F [] 260 PC.d260 [] = .ok [.w C.g_999] :=
 
 /-! the path.  Each def is first evaluated over ABSTRACT callees (`g<i>`: a list `ms` and functions `G…` with their
 lookup and value as hypotheses), then instantiated (`X<i>`).  With the concrete callee in the goal the kernel, checking
-`simp`'s definitional steps, may unfold it and run a 184,384-step loop. -/
+`simp`'s definitional steps, may unfold it and run a `ly%tok`-step loop. -/
 
 /-- one step of a fuel loop at the fuel literal C uses (stated so that `simp` never unrolls a loop by itself) -/
 theorem loopRun_big (fz fs : List W → Out) (env : List W) :
@@ -132,10 +132,10 @@ theorem push_loop {fz fs : List W → Out} (hz : ∀ w l, fz [.w w, .b l] = .ok 
     simp only [List.append_assoc, List.singleton_append, ← List.replicate_succ] at ih
     simp [loopRun, setSlots, hs _ l (by omega), ih, bind, Except.bind]
 
-/-- the parser's initial heap: 184,384 zero words (never unfolded below) -/
-def H0 : List UInt64 := List.replicate 185408 0
-theorem H0_eq : H0 = [] ++ List.replicate 185408 0 := (List.nil_append _).symm
-theorem H0_len : H0.length = 185408 := List.length_replicate
+/-- the parser's initial heap: `ly%tok` zero words (never unfolded below) -/
+def H0 : List UInt64 := List.replicate ly%tok 0
+theorem H0_eq : H0 = [] ++ List.replicate ly%tok 0 := (List.nil_append _).symm
+theorem H0_len : H0.length = ly%tok := List.length_replicate
 theorem H0_get (i : Nat) : H0[i]?.getD 0 = 0 := by
   unfold H0; rw [List.getElem?_replicate]; split <;> rfl
 attribute [irreducible] H0
@@ -150,15 +150,15 @@ theorem defMean_loop_ok {ms : List Fn} {d : DefA} {z s : Nd} {w0 : UInt64} {rest
   rw [ite_eq_left ⟨hlen, hk⟩, hb]
   simp only [List.cons_append, ev, hr, NanoMain.val, bind, Except.bind, pure, Except.pure, hv, ite_true]
 
-theorem X15 : F [] 89 PC.d89 [.w 185408, .b []] = .ok [.b H0] := by
+theorem X15 : F [] 89 PC.d89 [.w ly%tok, .b []] = .ok [.b H0] := by
   have h := push_loop (fz := fun e => ev ⟨[], κC, Pre [] 55⟩ PC.z89 e) (fs := fun e => ev ⟨[], κC, Pre [] 55⟩ PC.s89 e)
     (fun w l => by simp [PC.z89, ev]) (fun w l hl => by
-      simp [PC.s89, ev, evL, NanoMain.val, prim, push, hl, bind, Except.bind, pure, Except.pure]) 185408 [] 185408 (by decide)
+      simp [PC.s89, ev, evL, NanoMain.val, prim, push, hl, bind, Except.bind, pure, Except.pure]) ly%tok [] ly%tok (by decide)
   rw [← H0_eq] at h
   exact defMean_loop_ok (z := PC.z89) (s := PC.s89) rfl rfl (by decide) rfl h
 
 theorem g31 (ms : List Fn) (G15 : Fn) (r : List UInt64) (h15 : ms[89]? = some G15)
-    (e15 : G15 [.w 185408, .b []] = .ok [.b r]) : defMean [] κC ms PC.d105 [.b []] = .ok [.b r] := by
+    (e15 : G15 [.w ly%tok, .b []] = .ok [.b r]) : defMean [] κC ms PC.d105 [.b []] = .ok [.b r] := by
   simp only [defMean, PC.d105]
   simp [PC.b105, ev, evL, NanoMain.val, h15, e15, bind, Except.bind, pure, Except.pure]
 theorem X31 : F [] 105 PC.d105 [.b []] = .ok [.b H0] := g31 _ _ _ (cal 89 105 PC.d89 rfl) X15
@@ -237,9 +237,9 @@ theorem g118 (ms : List Fn) (G16 G117 : Fn) (V : List UInt64 → UInt64 → UInt
 
 /-- `v99` on no tokens: whatever task 60 answers, no def was parsed (cell 12 is 0), so the result is empty -/
 theorem g120 (ms : List Fn) (G26 G31 G38 G56 G118 : Fn) (V1 : List UInt64 → UInt64 → UInt64 → UInt64 → List UInt64)
-    (Z R : List UInt64) (hZ : Z.length = 185408)
+    (Z R : List UInt64) (hZ : Z.length = ly%tok)
     (h26 : ms[100]? = some G26) (h31 : ms[105]? = some G31) (h38 : ms[112]? = some G38) (h56 : ms[130]? = some G56)
-    (h118 : ms[194]? = some G118) (e26 : G26 [] = .ok [.w 185408]) (e31 : G31 [.b []] = .ok [.b Z])
+    (h118 : ms[194]? = some G118) (e26 : G26 [] = .ok [.w ly%tok]) (e31 : G31 [.b []] = .ok [.b Z])
     (e38 : G38 [.w 16777216, .b [], .w 0, .b Z] = .ok [.b Z])
     (e56 : ∀ h c a b, G56 [.b h, .w c, .w a, .w b] = .ok [.b (V1 h c a b)])
     (e118 : G118 [.w 16777216, .b (V1 ((Z.set 7 0).set 0 1 ++ [0, 2]) 60 0 0)] = .ok [.b R])
@@ -253,10 +253,10 @@ theorem bget_eq (h : List UInt64) (i : UInt64) : bget h i = h[i.toNat]?.getD 0 :
 
 /-- the heap after `v99`'s set-up, before the first task is pushed -/
 def HA : List UInt64 := (H0.set 7 0).set 0 1 ++ [0, 2]
-theorem HA_len : HA.length = 185410 := by simp [HA, H0_len]
+theorem HA_len : HA.length = ly%(tok + 2) := by simp [HA, H0_len]
 theorem HA_0 : HA[0]?.getD 0 = 1 := by
   simp [HA, H0_len]
-theorem HA_z (i : Nat) (h1 : 0 < i) (h2 : i < 185408) : HA[i]?.getD 0 = 0 := by
+theorem HA_z (i : Nat) (h1 : 0 < i) (h2 : i < ly%tok) : HA[i]?.getD 0 = 0 := by
   have := H0_get i
   simp only [HA, List.getElem?_append, List.length_set, H0_len, h2, ite_true, List.getElem?_set]
   split
@@ -283,7 +283,7 @@ theorem H5_eq : C.v1 HA 60 0 0 = (((HA.set 64 60).set 65 0).set 66 0).set 5 1 :=
 
 /-- the heap task 60 runs on (the loop has popped the task) -/
 def HT : List UInt64 := ((((HA.set 64 60).set 65 0).set 66 0).set 5 1).set 5 0
-theorem HT_len : HT.length = 185410 := by simp [HT, HA_len]
+theorem HT_len : HT.length = ly%(tok + 2) := by simp [HT, HA_len]
 theorem H5_0 : (C.v1 HA 60 0 0)[0]?.getD 0 = 1 := by
   rw [H5_eq]; simp only [List.getElem?_set, List.length_set, HA_len]; simpa using HA_0
 theorem H5_5 : (C.v1 HA 60 0 0)[5]?.getD 0 = 1 := by
@@ -327,7 +327,7 @@ theorem X118 : F [] 194 PC.d194 [.w 16777216, .b (C.v1 HA 60 0 0)] = .ok [.b (C.
 
 theorem X120 : F [] 196 PC.d196 [.b [], .w 1] = .ok [.b []] :=
   g120 _ _ _ _ _ _ C.v1 H0 _ H0_len (cal 100 196 PC.d100 rfl) (cal 105 196 PC.d105 rfl) (cal 112 196 PC.d112 rfl)
-    (cal 130 196 PC.d130 rfl) (cal 194 196 PC.d194 rfl) (X26.trans (by rw [show C.d11 = 185408 from by decide])) X31 (X38 H0)
+    (cal 130 196 PC.d130 rfl) (cal 194 196 PC.d194 rfl) (X26.trans (by rw [show C.d11 = ly%tok from by decide])) X31 (X38 H0)
     X56 X118 R_facts.2
 
 theorem g122 (ms : List Fn) (G120 : Fn) (h120 : ms[196]? = some G120) (e120 : G120 [.b [], .w 1] = .ok [.b []]) :

@@ -131,14 +131,14 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
       rw [e3] at R2
       rw [e3'] at hs ⊢
       have hp : T.toNat - 38 < 2 ^ 64 := by omega
-      have ecw : calleeW (.pr (T.toNat - 38)) = 512 + (T - 38) := by
+      have ecw : calleeW (.pr (T.toNat - 38)) = d2 + (T - 38) := by
         simp only [calleeW]; apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, ej]; simp <;> omega
       have e8 := R2.arena.nVals
-      have R3 := rep_push (.mkCallN (.pr (T.toNat - 38)) st.vals.length) (512 + (T - 38)) (bget (bset (bset g 31 (T - 38)) 3 (bget g 3 + 1)) 8)
+      have R3 := rep_push (.mkCallN (.pr (T.toNat - 38)) st.vals.length) (d2 + (T - 38)) (bget (bset (bset g 31 (T - 38)) 3 (bget g 3 + 1)) 8)
         R2 (by simp [inDefF, Frame.isDefs]) ⟨ecw.symm, e8⟩ (pushOK hs)
       have ev91 : v91 (T - 38) = (primAr (T.toNat - 38)).toUInt64 := by
         rw [← v91_eq hp]; congr 1; apply UInt64.toNat_inj.mp; rw [ej]; simp <;> omega
-      have R4 := rep_push (.args (.pr (T.toNat - 38)) (primAr (T.toNat - 38))) (512 + (T - 38)) (v91 (T - 38)) R3
+      have R4 := rep_push (.args (.pr (T.toNat - 38)) (primAr (T.toNat - 38))) (d2 + (T - 38)) (v91 (T - 38)) R3
         (by simp [inDefF, Frame.isDefs]) ⟨ecw.symm, by rw [ev91]; have := primAr_le (T.toNat - 38); simp; omega⟩ hs
       refine ⟨[.args (.pr (T.toNat - 38)) (primAr (T.toNat - 38)), .mkCallN (.pr (T.toNat - 38)) st.vals.length], _, ?_, R4⟩
       have h32 : T.toNat ≠ 32 := by omega
@@ -248,7 +248,7 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
   have g12 : (bget G 12).toNat = st.defs.length := R4.defs.nDefs
   have g30 : bget G 30 = b01 st.arm := R4.arm
   have g8 : (bget G 8).toNat = st.vals.length := R4.arena.nVals
-  have hdl : st.defs.length < 512 := by
+  have hdl : st.defs.length < ly%cap := by
     have := R4.defs.curRow; rw [hin] at this; simp only [ite_true] at this; exact this.2
   rcases hfb with ⟨h21, hnone⟩ | ⟨i, h21, hi, hsome⟩
   · rw [h21] at hs ⊢; simp only [beq_self_eq_true, ite_true] at hs ⊢

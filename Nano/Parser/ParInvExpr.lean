@@ -6,7 +6,7 @@ namespace ParInv
 open C BufL ParSpec ParRun
 
 theorem rep_bounds {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) :
-    (bget h 7).toNat < 2 ^ 32 ∧ 184384 ≤ h.length ∧ st.arena.length ≤ 16384 := by
+    (bget h 7).toNat < 2 ^ 32 ∧ ly%hsh ≤ h.length ∧ st.arena.length ≤ 16384 := by
   have rT := r.tokens; have rts := r.tsLen; have rA := r.arena; have rO := r.out
   exact ⟨by rw [rT.count]; simp; omega, by rw [rO.1]; omega, rA.arenaLe⟩
 
@@ -29,7 +29,7 @@ theorem push2_cells (h : Buf) (c1 a1 b1 c2 a2 b2 : UInt64) (hg : (bget h 5).toNa
     · exact Or.inr (by omega)
   rw [U2 i h5 q1, U1 i h5 q2]
 
-theorem drop_v1 (h : Buf) (c a b : UInt64) : (v1 h c a b).drop 184384 = h.drop 184384 := by
+theorem drop_v1 (h : Buf) (c a b : UInt64) : (v1 h c a b).drop ly%hsh = h.drop ly%hsh := by
   unfold v1
   split
   · rename_i hg

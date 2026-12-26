@@ -5,7 +5,7 @@
    `step` = one task step (pop the top task, run its handler `v96`); `v97_running` / `v97_stopped` unfold the run loop `v97`;
 (5) names and tables: `NameSeq`, `v85_name` (spelling compare), `Same`, `TabRep`, `v7_lookup` (binding lookup), `DefTabRep`.
 `ParserSound` is proved as `parserSound` in ParInvRun.lean, through `RepAPI` and `parserSound_of` (ParInvTop.lean). -/
-import Nano.Parser.Par1
+import Nano.Parser.ParLayout
 import Nano.Base.BufLemmas
 import Nano.Parser.ParSpec
 namespace ParInv
@@ -15,9 +15,10 @@ open C BufL
 theorem d1v : d1 = 64 := rfl
 theorem d3v : d3 = 12352 := rfl
 theorem d5v : d5 = 16448 := rfl
+theorem d2v : d2 = ly%cap := rfl
 theorem d7v : d7 = 147520 := rfl
-theorem d9v : d9 = 180288 := rfl
-theorem d11v : d11 = 185408 := rfl
+theorem d9v : d9 = ly%bnd := rfl
+theorem d11v : d11 = ly%tok := rfl
 
 /-! ## loading: y5 zero-fills, y14 copies the tokens -/
 theorem y5_eq : ∀ (n : Nat) (h : Buf), y5 n h = h ++ List.replicate n 0
@@ -27,7 +28,7 @@ theorem y5_eq : ∀ (n : Nat) (h : Buf), y5 n h = h ++ List.replicate n 0
     rw [y5_eq n (h ++ [0]), List.replicate_succ]
     simp
 
-theorem y15_nil : y15 bnew = List.replicate 185408 0 := by
+theorem y15_nil : y15 bnew = List.replicate ly%tok 0 := by
   unfold y15
   rw [y5_eq]
   rfl
@@ -55,7 +56,7 @@ theorem y14_eq (x : Buf) (hx : x.length < 2 ^ 64) :
 
 /-- the heap right after loading: 185,408 zero cells (the layout), the tokens, h[7] = their number, h[0] = 1, then the sentinel 0 and the IRV word 2 -/
 def entryHeap (x : Buf) : Buf :=
-  bpush (bpush (bset (bset (List.replicate 185408 0 ++ x) 7 (bsize x)) 0 1) 0) 2
+  bpush (bpush (bset (bset (List.replicate ly%tok 0 ++ x) 7 (bsize x)) 0 1) 0) 2
 
 /-- the tail of `v99`: the acceptance checks and the output extraction, as a function of the final heap -/
 def fin (x : Buf) (b : UInt64) (h : Buf) : Buf :=
@@ -70,7 +71,7 @@ def fin (x : Buf) (b : UInt64) (h : Buf) : Buf :=
           if bget h (d11+x+3) == 0 then
             if bget h (j+2) == 0 then
               if bget h (j+6) == 1 then
-                if bget h (d7+4096+u) == 3 then
+                if bget h (d6+u) == 3 then
                   if bget h (j+3) == 3 then v98 16777216 h (d11+c+1) bnew else bnew
                 else bnew
               else bnew
@@ -83,11 +84,11 @@ def fin (x : Buf) (b : UInt64) (h : Buf) : Buf :=
 theorem v99_eq (x : Buf) (b : UInt64) (hx : x.length ≤ 16777216) :
     v99 x b = fin x b (v97 16777216 (v1 (entryHeap x) 60 0 0)) := by
   have h0 : (0 : UInt64).toNat = 0 := rfl
-  have hy : y14 16777216 x 0 (y15 bnew) = List.replicate 185408 0 ++ x := by
+  have hy : y14 16777216 x 0 (y15 bnew) = List.replicate ly%tok 0 ++ x := by
     rw [y14_eq x (by omega) 16777216 0 _ (by rw [h0]; omega) (by rw [h0]; omega), y15_nil, h0, List.drop_zero]
-  have hsz : bsize (List.replicate 185408 0 ++ x) = d11 + bsize x := by
+  have hsz : bsize (List.replicate ly%tok 0 ++ x) = d11 + bsize x := by
     apply UInt64.toNat_inj.mp
-    have e : (185408 : UInt64).toNat = 185408 := rfl
+    have e : (ly%tok : UInt64).toNat = ly%tok := rfl
     rw [d11v]
     simp only [bsize, List.length_append, List.length_replicate, UInt64.toNat_add, UInt64.toNat_ofNat', e]
     omega
@@ -202,13 +203,13 @@ theorem Same.trans {r : Nat} {h h' h'' : Buf} (a : Same r h h') (b : Same r h' h
 theorem same_bset (r : Nat) (h : Buf) (i v : UInt64) (hi : i.toNat = r ∨ i.toNat = 31) : Same r h (bset h i v) :=
   ⟨by simp [bset], fun j j1 j2 => by rw [bget_bset_other _ _ _ _ (by omega)]⟩
 
-theorem d11a (a : UInt64) (ha : a.toNat < 2 ^ 40) : (d11 + a).toNat = 185408 + a.toNat := by
+theorem d11a (a : UInt64) (ha : a.toNat < 2 ^ 40) : (d11 + a).toNat = ly%tok + a.toNat := by
   rw [UInt64.toNat_add, d11v]; simp; omega
 
-theorem d11a1 (a : UInt64) (ha : a.toNat < 2 ^ 40) : (d11 + a + 1).toNat = 185408 + a.toNat + 1 := by
+theorem d11a1 (a : UInt64) (ha : a.toNat < 2 ^ 40) : (d11 + a + 1).toNat = ly%tok + a.toNat + 1 := by
   rw [UInt64.toNat_add, d11a a ha]; simp; omega
 
-theorem nameSeq_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : r < 184384) :
+theorem nameSeq_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : r < ly%hsh) :
     ∀ (l : List UInt64) (a : UInt64), a.toNat + 2 * l.length + 1 < 2 ^ 40 → NameSeq h a l → NameSeq h' a l
   | [], a, ha, e => by
     simp only [NameSeq] at e ⊢
@@ -221,7 +222,7 @@ theorem nameSeq_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : r < 184384) 
     · rw [s.2 _ (by rw [d11a a (by omega)]; omega) (by rw [d11a a (by omega)]; omega)]; exact e1
     · rw [s.2 _ (by rw [d11a1 a (by omega)]; omega) (by rw [d11a1 a (by omega)]; omega)]; exact e2
 
-theorem nameOK_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : 7 < r ∧ r < 184384) (hn : (bget h 7).toNat < 2 ^ 40) {pos : UInt64} {n : List UInt64}
+theorem nameOK_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : 7 < r ∧ r < ly%hsh) (hn : (bget h 7).toNat < 2 ^ 40) {pos : UInt64} {n : List UInt64}
     (e : NameOK h pos n) : NameOK h' pos n := by
   obtain ⟨e1, e2, e3⟩ := e
   have p1 : (pos + 1).toNat = pos.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
@@ -233,12 +234,12 @@ theorem nameOK_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : 7 < r ∧ r <
 def TabRep (h : Buf) (tab : List (UInt64 × List UInt64)) : Prop :=
   ∀ (i : Nat) (hi : i < tab.length), bget h (d9 + 4 * i.toUInt64) = (tab[i]).1 ∧ NameOK h (tab[i]).1 (tab[i]).2 ∧ (tab[i]).2.length < 2 ^ 24
 
-theorem tabRep_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : 7 < r ∧ r < 180288) (hn : (bget h 7).toNat < 2 ^ 40) {tab : List (UInt64 × List UInt64)}
+theorem tabRep_same {r : Nat} {h h' : Buf} (s : Same r h h') (hr : 7 < r ∧ r < ly%bnd) (hn : (bget h 7).toNat < 2 ^ 40) {tab : List (UInt64 × List UInt64)}
     (hlen : tab.length < 2 ^ 20) (e : TabRep h tab) : TabRep h' tab := by
   intro i hi
   obtain ⟨e1, e2, e3⟩ := e i hi
   have hi' : i < 2 ^ 20 := by omega
-  have q : (d9 + 4 * i.toUInt64).toNat = 180288 + 4 * i := by
+  have q : (d9 + 4 * i.toUInt64).toNat = ly%bnd + 4 * i := by
     rw [UInt64.toNat_add, UInt64.toNat_mul, d9v]; simp [UInt64.toNat_ofNat']; omega
   refine ⟨?_, nameOK_same s ⟨hr.1, by omega⟩ hn e2, e3⟩
   rw [s.2 _ (by rw [q]; omega) (by rw [q]; omega)]; exact e1

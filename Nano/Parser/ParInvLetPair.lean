@@ -36,7 +36,7 @@ theorem v6_shtab (g : Buf) (x s w : UInt64) : ShTabAgree g (v6 g x s w) := by
 
 /-- a shape code above 4 is a pair row -/
 theorem ShapeCode.pair_inv {h : Buf} {w : UInt64} {s : Sh} (r : ShapeCode h w s) (hw : 4 < w) :
-    ∃ a b, s = .p a b ∧ ShapeCode h (bget h (d7 + 8192 + 3 * (w - 5))) a ∧ ShapeCode h (bget h (d7 + 8192 + 3 * (w - 5) + 1)) b := by
+    ∃ a b, s = .p a b ∧ ShapeCode h (bget h (d6 + d8 + 3 * (w - 5))) a ∧ ShapeCode h (bget h (d6 + d8 + 3 * (w - 5) + 1)) b := by
   have hw' := UInt64.lt_iff_toNat_lt.mp hw
   cases r with
   | uw => exact absurd hw' (by decide)
@@ -136,8 +136,8 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       rw [hts] at ft6
       obtain ⟨la, rb, epr, sl, sr⟩ := ShapeCode.pair_inv ft6 w4
       subst epr
-      generalize cl : bget H6 (d7 + 8192 + 3 * (w - 5)) = L at sl hs ⊢
-      generalize cr : bget H6 (d7 + 8192 + 3 * (w - 5) + 1) = Rr at sr hs ⊢
+      generalize cl : bget H6 (d6 + d8 + 3 * (w - 5)) = L at sl hs ⊢
+      generalize cr : bget H6 (d6 + d8 + 3 * (w - 5) + 1) = Rr at sr hs ⊢
       have l6 := (rep_bounds R6).2.1
       have eWl := v9_cw (o := some la) sl
       rw [eWl] at hs ⊢
