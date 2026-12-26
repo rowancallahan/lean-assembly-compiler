@@ -8,18 +8,10 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_387 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 387) :
-    Spec387 inp (defMean inp κC ms PC.d387) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13
-  refine defMean_den (C.u41 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) PC.b387 ([.b a0, .b a1, .b a2, .w a3, .b a4, .w a5, .w a6, .b a7, .w a8, .w a9, .w a10, .b a11, .b a12, .b a13] ++ List.replicate 9 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b387
-  den_unfold
-  den
-
 theorem ok_388 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 388) :
     Spec388 inp (defMean inp κC ms PC.d388) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11
-  refine defMean_den (C.u44 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11) PC.b388 ([.b a0, .b a1, .w a2, .b a3, .w a4, .w a5, .b a6, .w a7, .w a8, .b a9, .b a10, .b a11] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1 a2 a3 a4 a5 a6 a7 a8
+  refine defMean_den (C.u29 a0 a1 a2 a3 a4 a5 a6 a7 a8) PC.b388 ([.b a0, .b a1, .b a2, .w a3, .b a4, .w a5, .b a6, .w a7, .w a8] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b388
   den_unfold
   den

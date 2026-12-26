@@ -2,6 +2,7 @@
 and a token buffer without the identifier `match` desugars to itself. -/
 import Nano.Lexer.WildSound
 import Nano.Lexer.CmpSound
+import Nano.Lexer.HoleSound
 import Nano.Lexer.MainTokWF
 namespace DsSpec
 open ParSpec
@@ -1024,72 +1025,46 @@ theorem cmpDs_tok {u v : List UInt64} (hu : TokC u) (h : cmpDs u = some v) : Tok
       · cases h2
   · cases h
 
+/-- the words `holes` writes are a well-formed token buffer -/
+theorem holes_tok : ∀ (f : Nat) (ts : List UInt64) (p : Nat) (o : List UInt64) (toks : List Tok), TokL ts toks →
+    holes f ts p = some o → ∃ toks', TokL o toks'
+  | 0, _, _, _, _, _, h => by simp [holes] at h
+  | f + 1, [], _, _, _, _, h => by simp only [holes] at h; cases h; exact ⟨[], .nil⟩
+  | f + 1, x :: xs, p, o, toks, ht, h => by
+    simp only [holes] at h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    split at h
+    · split at h
+      · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨t1, h3⟩ := holes_tok f r _ o' tr hr h1
+        exact ⟨_, TokL.id [35] (by simp) h3⟩
+      · cases h
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      obtain ⟨t1, h3⟩ := holes_tok f r _ o' tr hr h1
+      exact fa _ _ h3
+
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   unfold ds at h
-  obtain ⟨m', hm', h1⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h
+  unfold dsF at hm0
+  obtain ⟨m', hm', h1⟩ := Option.bind_eq_some_iff.1 hm0
   obtain ⟨m, hm, hs⟩ := Option.bind_eq_some_iff.1 hm'
   unfold dsM at hm
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
   obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (pipe_tokWF (frame_tokWF ht _ _ _ _ hb) hc) hv) h4
-  exact dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
+  obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
+  exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 
 end DsSpec
 
 namespace DsSpec
 open ParSpec
-
-theorem flat0_inj : ∀ (a b : List UInt64), a.flatMap (fun c => [1, c]) ++ [0] = b.flatMap (fun c => [1, c]) ++ [0] → a = b
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | x :: a, y :: b, h => by
-    simp only [List.flatMap_cons, List.cons_append, List.nil_append, List.cons.injEq, true_and] at h
-    obtain ⟨rfl, h⟩ := h
-    rw [flat0_inj a b (by simpa using h)]
-
-/-- the name `match` as a token -/
-def matchTok : Tok := .id [109, 97, 116, 99, 104]
-
-theorem noMatch_tok {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) :
-    ∀ f, ts.length < f → noMatch f ts = true := by
-  induction ht with
-  | nil => intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [noMatch]
-  | @kw r toks k h5 h14 _ _ ih =>
-    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    simp only [noMatch, splitTok, h5, h14, ite_false]
-    rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
-    simp [MATCH]
-  | @num r toks bs h8 _ _ ih =>
-    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    simp only [List.cons_append, noMatch, splitTok, ite_true, List.length_append, h8]
-    rw [ite_eq_left (by omega)]
-    simp only
-    have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
-    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
-    rw [e1, e2, ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp [h8] at hf; omega)]
-    simp [MATCH]
-  | @id r toks nm hne _ ih =>
-    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    have hi : ∀ (m : List UInt64) (r' : List UInt64), identTok (m.flatMap (fun c => [1, c]) ++ 0 :: r') =
-        some (m.flatMap (fun c => [1, c]) ++ [0], r') := by
-      intro m r'; induction m with
-      | nil => simp [identTok]
-      | cons c m ih => simp [identTok, ih]
-    simp only [List.cons_append, noMatch, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, hi, Option.map_some]
-    rw [ih (fun e => hm (List.mem_cons_of_mem _ e)) f (by simp at hf; omega)]
-    simp only [Bool.and_true, bne_iff_ne, ne_eq]
-    intro e
-    apply hm
-    have : nm = [109, 97, 116, 99, 104] := by
-      apply flat0_inj
-      simp only [MATCH, List.cons.injEq, true_and] at e
-      simpa using e
-    subst this
-    simp [matchTok]
 
 /-- a token buffer has no scope markers: the frame passes it unchanged -/
 theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
@@ -1148,18 +1123,20 @@ theorem noPipe_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega)]; simp
 
-/-- a token buffer without the name `match`, without `let x := []`, with only plain conditions, with no step clause
-first and without `_` desugars to itself (it has no pipeline tokens: `noPipe_tokL`) -/
-theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : matchTok ∉ toks) (hl : ts.length < 2 ^ 24)
-    (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
+/-- a token buffer without the names `match`, `with`, without `let x := []`, with only plain conditions, with no step
+clause first and without `_` desugars to itself (it has no pipeline tokens: `noPipe_tokL`) -/
+theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
+    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) : ds ts = some ts := by
   have h0 : dsM ts = some ts := by
     unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
     unfold PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
     unfold cmpDs; rw [ite_eq_left hl, ite_eq_left hc, Option.bind_some]
-    unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left (noMatch_tok ht hm _ (by omega))]
-  unfold ds; rw [h0, Option.bind_some]
-  unfold dsS; rw [ite_eq_left hs, Option.bind_some]
-  unfold dsW; rw [ite_eq_left hw]
+    unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left hm]
+  have h1 : dsF ts = some ts := by
+    unfold dsF; rw [h0, Option.bind_some]
+    unfold dsS; rw [ite_eq_left hs, Option.bind_some]
+    unfold dsW; rw [ite_eq_left hw]
+  unfold ds; rw [h1, Option.bind_some]; exact holes_noWild _ _ _ hw
 
 end DsSpec
