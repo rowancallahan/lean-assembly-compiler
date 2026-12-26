@@ -58,13 +58,21 @@ import Nano.SelfHost.SrcLink.Data55
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 444392
-def T381 : List Tok := []
-def X380 : List UInt8 := x380
-def W380 : List UInt64 := w380
-def Ls381 : List DefA := []
+def F : Nat := 447760
+def T383 : List Tok := []
+def X382 : List UInt8 := x382
+def W382 : List UInt64 := w382
+def Ls383 : List DefA := []
+def T382 : List Tok := S382 ++ T383
+def Ls382 : List DefA := d382 :: Ls383
+def T381 : List Tok := S381 ++ T382
+def Ls381 : List DefA := d381 :: Ls382
+def X381 : List UInt8 := x381 ++ X382
+def W381 : List UInt64 := w381 ++ W382
 def T380 : List Tok := S380 ++ T381
 def Ls380 : List DefA := d380 :: Ls381
+def X380 : List UInt8 := x380 ++ X381
+def W380 : List UInt64 := w380 ++ W381
 def T379 : List Tok := S379 ++ T380
 def Ls379 : List DefA := d379 :: Ls380
 def X379 : List UInt8 := x379 ++ X380
@@ -1967,5 +1975,7 @@ def D378 : List DefI := D377 ++ [di377]
 def D379 : List DefI := D378 ++ [di378]
 def D380 : List DefI := D379 ++ [di379]
 def D381 : List DefI := D380 ++ [di380]
+def D382 : List DefI := D381 ++ [di381]
+def D383 : List DefI := D382 ++ [di382]
 
 end SrcGen

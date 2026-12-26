@@ -6,7 +6,10 @@ where μ = `MU`, an identifier no Lean text can spell; `| _ => e` becomes `else 
 `let (x, y) := μ; e`.  Matches are tracked per paren depth (`cs`, innermost first): 0 none, 1 open (no catch-all arm
 yet), 2 closed.  A match ends at the `)` of its depth, the next `def` (depth 0 only) or the end of the text, and must be
 closed by then; an arm after the catch-all arm is rejected; a match inside a scrutinee is rejected; two literal arms of
-one match with the same value are rejected (`dupOk`; Lean: redundant alternative). -/
+one match with the same value are rejected (`dupOk`; Lean: redundant alternative).
+An or-pattern of literals `| 3 | 7 | 9 => a` (FE_MATCH.md) becomes `if (if μ == 3 then μ else if μ == 7 then μ else 9) == μ then a`:
+the inner `if` is μ exactly when μ is one of the first literals, and the last literal otherwise, so the test holds iff μ
+is one of them; each literal of an or-pattern counts for `dupOk`. -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 namespace DsSpec
@@ -34,10 +37,23 @@ def splitTok : List UInt64 → Option (List UInt64 × List UInt64)
 
 /-- an arm's pattern and the rest after its `=>` -/
 inductive Pat | lit (w : List UInt64) | wild | var (y : List UInt64) | pair (x y : List UInt64)
+  | or (ws : List (List UInt64))
+
+/-- the literals of an or-pattern `l₁ | l₂ | … | lₖ =>` and the rest after its `=>` -/
+def lits : Nat → List UInt64 → Option (List (List UInt64) × List UInt64)
+  | 0, _ => none
+  | f + 1, ts => (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 5 then
+      match r with
+      | 19 :: r' => some ([a], r')
+      | 18 :: r' => (lits f r').map fun (ws, r2) => (a :: ws, r2)
+      | _ => none
+    else none
 
 def pat (ts : List UInt64) : Option (Pat × List UInt64) :=
   (splitTok ts).bind fun (a, r) =>
-    if a.head? = some 5 then (match r with | 19 :: r' => some (.lit a, r') | _ => none)
+    if a.head? = some 5 then
+      (match r with | 19 :: r' => some (.lit a, r') | _ => (lits ts.length ts).map fun (ws, r2) => (.or ws, r2))
     else if a = WILD then (match r with | 19 :: r' => some (.wild, r') | _ => none)
     else if a.head? = some 14 then (match r with | 19 :: r' => some (.var a, r') | _ => none)
     else if a = [6] then
@@ -50,12 +66,19 @@ def pat (ts : List UInt64) : Option (Pat × List UInt64) :=
         else none
     else none
 
+/-- the value `if μ == l₁ then μ else … if μ == lₖ₋₁ then μ else lₖ` of an or-pattern's literals: it is μ iff μ is one of them -/
+def orCode : List (List UInt64) → List UInt64
+  | [] => []
+  | [w] => w
+  | w :: w2 :: ws => [32] ++ MU ++ [23] ++ w ++ [33] ++ MU ++ [34] ++ orCode (w2 :: ws)
+
 /-- the code of an arm (`first`: the first arm of its match) and whether it is the catch-all arm -/
 def armCode (first : Bool) : Pat → Option (List UInt64 × Bool)
   | .lit w => some ((if first then [] else [34]) ++ [32] ++ MU ++ [23] ++ w ++ [33], false)
   | .wild => some ((if first then [] else [34]), true)
   | .var y => some ((if first then [] else [34]) ++ [2] ++ y ++ [9] ++ MU ++ [13], true)
   | .pair x y => if first then some ([2, 6] ++ x ++ [15] ++ y ++ [7, 9] ++ MU ++ [13], true) else none
+  | .or ws => some ((if first then [] else [34]) ++ [32, 6] ++ orCode ws ++ [7, 23] ++ MU ++ [33], false)
 
 def cell (c : Bool) : Nat := if c then 2 else 1
 
@@ -88,6 +111,11 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
       if cs.length = 1 ∧ cs.head? ≠ some 1 then (go f r [0] false).map (1 :: ·) else none
     else (go f r cs false).map (a ++ ·)
 
+/-- the literals `ws` of an or-pattern of match `k` join `seen`; `none`: one of them is already there -/
+def addLits (k : Nat) : List (List UInt64) → List (Nat × List UInt64) → Option (List (Nat × List UInt64))
+  | [], seen => some seen
+  | w :: ws, seen => if seen.contains (k, w) then none else addLits k ws ((k, w) :: seen)
+
 /-- **no redundant arm**: two literal arms of one match never have the same value (Lean rejects a redundant
 alternative; a literal word is its value mod 2^64).  Matches and arms are found as `go` finds them.  Each match gets a
 fresh number at its `with` (`m`: the last one); `ids`: per paren depth (innermost first) the number of the match open
@@ -104,6 +132,9 @@ def dupOk : Nat → List UInt64 → List Nat → List (Nat × List UInt64) → N
           match r with
           | 18 :: r1 => match pat r1 with
             | some (.lit w, r2) => dupOk f r2 ((m + 1) :: ids.tail) ((m + 1, w) :: seen) (m + 1) false
+            | some (.or ws, r2) => (match addLits (m + 1) ws seen with
+              | some seen' => dupOk f r2 ((m + 1) :: ids.tail) seen' (m + 1) false
+              | none => false)
             | some (_, r2) => dupOk f r2 (0 :: ids.tail) seen (m + 1) false
             | none => true
           | _ => true
@@ -115,6 +146,9 @@ def dupOk : Nat → List UInt64 → List Nat → List (Nat × List UInt64) → N
           if k = 0 then dupOk f r ids seen m false
           else match pat r with
             | some (.lit w, r2) => if seen.contains (k, w) then false else dupOk f r2 ids ((k, w) :: seen) m false
+            | some (.or ws, r2) => (match addLits k ws seen with
+              | some seen' => dupOk f r2 ids seen' m false
+              | none => false)
             | some (_, r2) => dupOk f r2 (0 :: ids.tail) seen m false
             | none => true
         | none => dupOk f r ids seen m false

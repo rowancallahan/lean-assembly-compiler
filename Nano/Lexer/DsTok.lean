@@ -79,6 +79,34 @@ theorem fpre (b : Bool) : Frag (if b then [] else [34]) := by
   · exact frag_nil
   · exact fk _ (by decide)
 
+/-- the literals of an or-pattern are whole tokens, and so is their value `orCode` -/
+theorem lits_frag : ∀ (f : Nat) (ts : List UInt64) (ws : List (List UInt64)) (r2 : List UInt64) (toks : List Tok),
+    TokL ts toks → lits f ts = some (ws, r2) → Frag (orCode ws) ∧ ws ≠ [] ∧ ∃ toks', TokL r2 toks'
+  | 0, _, _, _, _, _, h => by simp [lits] at h
+  | f + 1, ts, ws, r2, toks, ht, h => by
+    simp only [lits] at h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    obtain ⟨fa, tr, hr⟩ := split_frag ht hs
+    by_cases c5 : a.head? = some 5
+    · rw [ite_eq_left c5] at h
+      split at h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        exact ⟨by simpa [orCode] using fa, by simp, tokL_tail hr (by decide) (by decide)⟩
+      · obtain ⟨⟨ws', r2'⟩, hl, he⟩ := Option.map_eq_some_iff.1 h
+        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+        obtain ⟨tr', hr'⟩ := tokL_tail hr (by decide) (by decide)
+        obtain ⟨g1, g2, g3⟩ := lits_frag f _ _ _ _ hr' hl
+        refine ⟨?_, by simp, g3⟩
+        cases ws' with
+        | nil => exact absurd rfl g2
+        | cons w2 ws' =>
+          have := frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fk [32] (by decide)) frag_MU)
+            (fk [23] (by decide))) fa) (fk [33] (by decide))) frag_MU) (frag_app (fk [34] (by decide)) g1)
+          simpa [orCode] using this
+      · cases h
+    · rw [ite_eq_right c5] at h; cases h
+
 theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok} (ht : TokL r1 toks)
     (hp : pat r1 = some (p, r2)) (ha : armCode b p = some (w, c)) : Frag w ∧ ∃ toks', TokL r2 toks' := by
   unfold pat at hp
@@ -95,7 +123,13 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
       refine ⟨?_, one _ rfl⟩
       exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) frag_MU) (fk [23] (by decide))) fa)
         (fk [33] (by decide))
-    · cases hp
+    · obtain ⟨⟨ws, r2'⟩, hl, he⟩ := Option.map_eq_some_iff.1 hp
+      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+      simp only [armCode, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
+      obtain ⟨g1, -, g3⟩ := lits_frag _ _ _ _ _ ht hl
+      refine ⟨?_, g3⟩
+      exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32, 6] (by decide))) g1) (fk [7, 23] (by decide)))
+        frag_MU) (fk [33] (by decide))
   rw [ite_eq_right c5] at hp
   by_cases cw : a = WILD
   · rw [ite_eq_left cw] at hp
