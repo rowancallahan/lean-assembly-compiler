@@ -267,12 +267,14 @@ def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (stL :
     let m := (← st.messages.toList.filter (·.severity == .error) |>.mapM (·.toString)).headD ""
     IO.println s!"P {i} lean-rejects {clip m 160}"; return
   let new := ownDefs st st0; let ren := renOf new (o.map (·.1))
-  if lsrc != nsrc then  -- a self-test pair: do Lean's own terms of the two texts differ?
+  if lsrc != nsrc then  -- a self-test pair: do Lean's own terms of the two texts differ, raw or normal?
     let some ns := String.fromUTF8? nsrc | throw (IO.userError "UTF-8")
     let st' ← elabText ns st0
     let ren' := renOf (ownDefs st' st0) (o.map (·.1))
     let terms (env : Environment) (ren : List (Name × String)) := inMeta env do
-      ren.mapM fun (n, s) => return (s, (ofExpr ren (← norm (← rhsOf n))).toOption)
+      ren.mapM fun (n, s) => do
+        let raw ← instantiateMVars (← rhsOf n)   -- raw too: a matched value that no arm uses is not in the normal form
+        return (s, (ofExpr ren raw).toOption, (ofExpr ren (← norm raw)).toOption)
     if (← terms st.env ren).toOption == (← terms st'.env ren').toOption then IO.println s!"U {i} -"
   -- for a def that needs a proof: the program again, after PRELUDE + terms_lemmas.lean (`stL`), made at most once
   let lemEnv ← IO.mkRef (none : Option Environment)

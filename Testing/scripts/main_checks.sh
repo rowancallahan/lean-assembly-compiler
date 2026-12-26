@@ -37,7 +37,8 @@
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #                terms: the term nano says each def means = the term Lean's elaborator makes, on the examples, kernels, probes
-#                and fuzz programs (about 1 min; TERMS=full: C, E and 10 times the fuzz, about 6 min); Testing/notes/TERM_CHECK.md
+#                and fuzz programs, or equal by a proof the kernel checks (about 1 min; TERMS=full: C, E, 10 times the fuzz, 9 min);
+#                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
 #   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
@@ -261,10 +262,10 @@ s_leanc() {
   ( cd Main && lake build Nano.Expr.CLean )
   echo "LeanC regenerates identically; CLean (C_lean_all) builds"
 }
-s_terms() {  # nano's term = Lean's term, per def (Testing/notes/TERM_CHECK.md); differences only as in terms_baseline.txt
+s_terms() {  # nano's term = Lean's term, per def (Testing/notes/TERM_CHECK.md); or a kernel-checked proof that they are equal
   local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
   ( cd "$rp" && lake build Nano.Expr.ExprSpec )
-  SABOTAGE=1 REFPKG=$rp python3 Testing/nano/expr/terms.py fast "$W/terms_sab"   # self-test: one changed token per program is reported
+  SABOTAGE=1 REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms_sab"   # self-test: every change of meaning is reported
   REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms"
 }
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
