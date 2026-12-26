@@ -30,7 +30,14 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "Joint"
 srcDir = "."
-roots = ["Joint", "JointLean", "CleanStop"]
+roots = ["Joint", "JointLean"]
+
+# the companions for runs that stop (Main/CleanStop.lean): not part of `lake build Joint`, which most work rebuilds;
+# main_checks' joint step builds it and checks its axioms, its leanchecker step replays it
+[[lean_lib]]
+name = "Stops"
+srcDir = "."
+roots = ["CleanStop"]
 
 # side corollaries (Main/Side/Corollaries): earlier forms of the joint theorem, kept for later use; no headline lib
 # imports them, and they are not a default target (`lake build Side`)

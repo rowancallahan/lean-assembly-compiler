@@ -44,7 +44,7 @@
 #                accepted program's output differs from Lean's `#eval` (Testing/notes/PROBES.md)
 # Order / concurrency (Testing/notes/BUILD_SPEED.md): a leanchecker replay is one core for ~10 min, so the replays do not
 # hold up the builds: step leanchecker (Joint and JointLean side by side) runs in the background from the joint step to the
-# end of the x86 step; the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointCloseRV, formerly the
+# arm step (joined before it: a replay never runs beside a heavy build, ARM_HEAVY or ROOT_HEAVY; S5 OOM); the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointCloseRV, formerly the
 # last command of step rv) runs in the background from the end of the root step to the end of the leanc step. Same commands,
 # same pass conditions; a background step's line is printed where it is joined.
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
@@ -147,14 +147,14 @@ s_prelude_reexport() {
 }
 s_arm() {
   [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
-  # Memory (Testing/notes/ARM_SPEED.md): two modules of the closure need ~12 GB each as one Lean process
-  # (Nano.SelfHost.Cert.Defs54, Nano.Expr.SelfSrc; more with more threads: SelfSrc at 4 threads killed a 15 GB container).
+  # Memory (Testing/notes/ARM_SPEED.md): three modules of the closure need ~12 GB each as one Lean process
+  # (Nano.SelfHost.Cert.Defs54, Defs55 (S5: OOM in the 4-job pool), Nano.Expr.SelfSrc; more with more threads: SelfSrc at 4 threads killed a 15 GB container).
   # Each ARM_HEAVY module: first its imports with the normal pool, then the module alone with ARM_HEAVY_THREADS.
   # Order matters: SelfSrc imports Cert.All, which contains Defs54. Everything else stays under ~5 GB per process.
   # Blocks.A64DM / A64DMN are no longer heavy (~2 GB, 18 s / 9 s since the `immt` fix). Lake has no -j:
   # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
-  local H=${ARM_HEAVY:-"Nano.SelfHost.Cert.Defs54 Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
+  local H=${ARM_HEAVY:-"Nano.SelfHost.Cert.Defs54 Nano.SelfHost.Cert.Defs55 Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
     for m in $H; do
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
@@ -331,9 +331,9 @@ step bridge s_bridge
 step close_e2e s_close_e2e
 step prelude s_prelude
 step prelude_reexport s_prelude_reexport
+join leanchecker   # before any heavy build (arm's ARM_HEAVY, rv/root's root_heavy): never beside one (memory)
 step arm s_arm
 step x86 s_x86
-join leanchecker
 step rv s_rv
 step root s_root
 bg rv_leanchecker s_rv_leanchecker
