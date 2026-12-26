@@ -74,9 +74,9 @@ above) is fixed here.
 
 self_S.lean, self_S_input.txt, B2.bin, B3.bin, B2.sha256, arm/B2_arm.bin (+ SHA256SUMS), native_arm/GA_arm.bin
 (+ SHA256SUMS), Nano/SelfHost/Cert/*, Nano/SelfHost/SrcLink/*, Nano/Expr/CData.lean, Nano/Expr/LeanC.lean,
-generated.sha256. C's source has 389 defs (was 381): t23, t24 (or-patterns), t33, t34, t31, t28, t35, t26 (two
-scrutinees). Nano/Tests/SelfInPath.lean and SelfInQuiet.lean: def indices renumbered; the push-free list gains t28
-and t35 (250 defs).
+generated.sha256. C's source has 389 defs (was 381): t60, t61 (or-patterns), t65, t66, t64, t63, t67, t62 (two
+scrutinees). Nano/Tests/SelfInPath.lean and SelfInQuiet.lean: def indices renumbered; the push-free list gains t63
+and t67 (250 defs).
 
 Touched files in the ARM closure (S5 runs ARM): Nano/Lexer/Dsg.lean, DsSpec.lean, DsSound.lean, DsTok.lean,
 Nano/SelfHost/Cert/*, Nano/SelfHost/SrcLink/*.

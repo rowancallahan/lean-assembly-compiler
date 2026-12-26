@@ -542,7 +542,7 @@ theorem pos_pack (e : UInt64) (k : UInt64) (he : e.toNat + 1 < 16777216) :
     apply UInt64.toNat_inj.1; rw [add1 (by omega)]; first | omega | (simp; omega) | simp
   rw [this]
 
-/-! ### or-patterns of literals (t23) -/
+/-! ### or-patterns of literals (t60) -/
 
 /-- more fuel reads the same literals -/
 theorem lits_mono : ∀ (f : Nat) (l : List UInt64) (x : List (List UInt64) × List UInt64), lits f l = some x →
@@ -572,14 +572,14 @@ theorem pat_or_eq {ts a r : List UInt64} (hs : splitTok ts = some (a, r)) (h5 : 
   · rw [hl]; rfl
 
 /-- the literals of an or-pattern from `j` on and their code -/
-theorem t23_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (o : Buf), t.length < 16777216 →
-    ∀ (q : UInt64) (o1 : Buf), t23 n t j o = (q, o1) → q ≠ 0 →
+theorem t60_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (o : Buf), t.length < 16777216 →
+    ∀ (q : UInt64) (o1 : Buf), t60 n t j o = (q, o1) → q ≠ 0 →
     ∃ ws pos, lits (t.length - j.toNat) (t.drop j.toNat) = some (ws, t.drop pos) ∧ ws ≠ [] ∧
       o1 = o ++ orCode ws ++ [7, 23] ++ MU ++ [33] ∧ j.toNat < pos ∧ pos ≤ t.length ∧ q = pos.toUInt64 * 4 + 1
   | 0, _, _, _, _, q, o1, h, hq => by
-    simp only [t23, Prod.mk.injEq] at h; exact absurd h.1.symm hq
+    simp only [t60, Prod.mk.injEq] at h; exact absurd h.1.symm hq
   | n + 1, t, j, o, ht, q, o1, h, hq => by
-    simp only [t23] at h
+    simp only [t60] at h
     have c0 : j < bsize t := by
       by_cases e' : j < bsize t
       · exact e'
@@ -618,7 +618,7 @@ theorem t23_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (o : Buf), t.length < 1
       rw [drop_bget c18 (by decide)]
       have l2 := bget_pos c18 (by decide)
       have hE1 := add1 (p := E) (by omega)
-      obtain ⟨ws, pos, s1, s0, s2, s3, s4, s5⟩ := t23_sound n t (E + 1) _ ht q o1 h hq
+      obtain ⟨ws, pos, s1, s0, s2, s3, s4, s5⟩ := t60_sound n t (E + 1) _ ht q o1 h hq
       rw [hE1] at s1 s3
       have hm := lits_mono _ _ _ s1 (F - (t.length - (E.toNat + 1)))
       rw [show t.length - (E.toNat + 1) + (F - (t.length - (E.toNat + 1))) = F by omega] at hm
@@ -629,10 +629,10 @@ theorem t23_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (o : Buf), t.length < 1
       | nil => exact absurd rfl s0
       | cons w2 ws => simp [bpush, orCode]
 
-/-! ### two-scrutinee arms (t31) -/
+/-! ### two-scrutinee arms (t64) -/
 
-theorem t33_eq (o : Buf) : t33 o = o ++ MU2 := by simp [t33, bpush, MU2]
-theorem t34_eq (o : Buf) : t34 o = o ++ ZERO := by simp [t34, bpush, ZERO]
+theorem t65_eq (o : Buf) : t65 o = o ++ MU2 := by simp [t65, bpush, MU2]
+theorem t66_eq (o : Buf) : t66 o = o ++ ZERO := by simp [t66, bpush, ZERO]
 
 /-- one pattern of a two-scrutinee arm at `j` -/
 theorem pat1_at (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hjl : j.toNat < t.length) (c1 : t0 t j ≠ 0) :
@@ -652,11 +652,11 @@ theorem pat1_at (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hjl : j.toNat
 
 set_option maxHeartbeats 2000000 in
 /-- one arm of a two-scrutinee match: the patterns after `|` and their code -/
-theorem t31_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
-    (q : UInt64) (o1 : Buf) (h : t31 t j f o = (q, o1)) (hq : q ≠ 0) :
+theorem t64_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
+    (q : UInt64) (o1 : Buf) (h : t64 t j f o = (q, o1)) (hq : q ≠ 0) :
     ∃ p p2 pos, pat2 (t.drop j.toNat) = some (p, p2, t.drop pos) ∧ o1 = o ++ (armCode2 (f == 1) p p2).1 ∧
       j.toNat < pos ∧ pos ≤ t.length ∧ q = pos.toUInt64 * 4 + (cell2 (armCode2 (f == 1) p p2).2).toUInt64 := by
-  unfold t31 at h
+  unfold t64 at h
   simp only at h
   have c0 : j < bsize t := by
     by_cases e' : j < bsize t
@@ -709,7 +709,7 @@ theorem t31_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
       rw [ite_eq_left k5']; simp only [Option.bind_some]; rw [d19]
       simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
       refine ⟨_, _, G.toNat + 1, rfl, ?_, by omega, by omega, ?_⟩
-      · rw [t34_eq, t6_eq _ t _ _ _ ht g2 (by omega) (by omega), t33_eq, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), t5_eq,
+      · rw [t66_eq, t6_eq _ t _ _ _ ht g2 (by omega) (by omega), t65_eq, t6_eq _ t _ _ _ ht e2 (by omega) (by omega), t5_eq,
           hP, hE1]
         simp [bpush, armCode2]
       · rw [pos_pack G 3 (by omega)]; rfl
@@ -733,7 +733,7 @@ theorem t31_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
         rw [ite_eq_left k5']; simp only [Option.bind_some]; rw [d19]
         simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
         refine ⟨_, _, G.toNat + 1, rfl, ?_, by omega, by omega, ?_⟩
-        · rw [t6_eq _ t _ _ _ ht g2 (by omega) (by omega), t33_eq, hP, hE1]; simp [bpush, armCode2]
+        · rw [t6_eq _ t _ _ _ ht g2 (by omega) (by omega), t65_eq, hP, hE1]; simp [bpush, armCode2]
         · rw [pos_pack G 3 (by omega)]; rfl
       · rw [ite_eq_right (by simpa using k5')] at h
         rw [ite_eq_right k5']
@@ -789,7 +789,7 @@ theorem t7_sound (t : Buf) (j f : UInt64) (o : Buf) (ht : t.length < 16777216)
       · rw [pos_pack E 1 (by omega)]; rfl
     · -- an or-pattern
       rw [ite_eq_right (by simpa using c2)] at h
-      obtain ⟨ws, pos, s1, -, s2, s3, s4, s5⟩ := t23_sound _ t j _ ht q o1 h hq
+      obtain ⟨ws, pos, s1, -, s2, s3, s4, s5⟩ := t60_sound _ t j _ ht q o1 h hq
       have h19 : (t.drop E.toNat).head? ≠ some 19 := by
         intro e'; apply c2
         by_cases hEl : E.toNat < t.length
@@ -1218,12 +1218,12 @@ theorem t9_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (c : UInt64)
           by_cases h3 : bget s d = 3
           · simp only [bT h3, ite_true, ite_true] at hne ⊢
             rw [ite_eq_left (r3.2 h3)]
-            generalize hT : t31 t E 0 o = T at hne
+            generalize hT : t64 t E 0 o = T at hne
             obtain ⟨q, o1⟩ := T
             simp only at hne
             have hq : q ≠ 0 := by intro e'; simp [e', bnew] at hne
             simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at hne ⊢
-            obtain ⟨p, p2, pos, s1, s3, s4, s5, s6⟩ := t31_sound t E 0 o ht q o1 hT hq
+            obtain ⟨p, p2, pos, s1, s3, s4, s5, s6⟩ := t64_sound t E 0 o ht q o1 hT hq
             rw [b01] at s3 s6
             obtain ⟨a1, a2, a3, a4⟩ := arm_step2 ht (by omega) (by omega) hr (by omega) s5 s6
             rw [s1]
@@ -1341,12 +1341,12 @@ theorem t9_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (c : UInt64)
             by_cases h5 : bget s d = 5
             · simp only [bT h5, ite_true, ite_true] at hne ⊢
               rw [ite_eq_left (r5.2 h5)]
-              generalize hT : t31 t (E + 1) 1 (bpush o 13) = T at hne
+              generalize hT : t64 t (E + 1) 1 (bpush o 13) = T at hne
               obtain ⟨q, o1⟩ := T
               simp only at hne
               have hq : q ≠ 0 := by intro e'; simp [e', bnew] at hne
               simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at hne ⊢
-              obtain ⟨p, p2, pos, s1, s3, s4, s5, s6⟩ := t31_sound t (E + 1) 1 _ ht q o1 hT hq
+              obtain ⟨p, p2, pos, s1, s3, s4, s5, s6⟩ := t64_sound t (E + 1) 1 _ ht q o1 hT hq
               rw [hE1] at s1 s4
               rw [b11] at s3 s6
               obtain ⟨a1, a2, a3, a4⟩ := arm_step2 ht (by omega) (by omega) hr (by omega) s5 s6
@@ -1381,7 +1381,7 @@ theorem t9_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (c : UInt64)
             obtain ⟨out, g1, g2⟩ := t9_sound n t E d _ 1 _ (5 :: cs.tail) f ht e2 (by omega) (by simp [bset]; omega)
               (rep_set (v := 5) hr) (Or.inr rfl) (by omega) hne
             refine ⟨_, by simp only [b11] at g1; rw [g1]; rfl, ?_⟩
-            rw [g2, t33_eq]; simp [bpush, MU2]
+            rw [g2, t65_eq]; simp [bpush, MU2]
           simp only [bF h4, Bool.false_eq_true, ite_false, ite_false] at hne ⊢
           rw [ite_eq_right (fun e' => h4 (r4.1 e'))]
           by_cases h5 : bget s d = 5
@@ -1643,17 +1643,17 @@ theorem pat_or_head {l r : List UInt64} {ws : List (List UInt64)} (h : pat l = s
       · cases h
   · cases h
 
-/-- the literals of an or-pattern from `j` on: none is in `seen`, all are added (t24) -/
-theorem t24_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (u : Buf) (id : UInt64) (seen : List (Nat × List UInt64)),
+/-- the literals of an or-pattern from `j` on: none is in `seen`, all are added (t61) -/
+theorem t61_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (u : Buf) (id : UInt64) (seen : List (Nat × List UInt64)),
     t.length < 16777216 → j.toNat ≤ t.length → u.length % 9 = 0 → u.length ≤ j.toNat →
-    (∀ x, x ∈ seen ↔ x ∈ seenOf u) → ∀ (q : UInt64) (u1 : Buf), t24 n t j u id = (q, u1) → q ≠ 0 →
+    (∀ x, x ∈ seen ↔ x ∈ seenOf u) → ∀ (q : UInt64) (u1 : Buf), t61 n t j u id = (q, u1) → q ≠ 0 →
     ∃ ws seen', lits (t.length - j.toNat) (t.drop j.toNat) = some (ws, t.drop q.toNat) ∧
       addLits id.toNat ws seen = some seen' ∧ (∀ x, x ∈ seen' ↔ x ∈ seenOf u1) ∧ u1.length % 9 = 0 ∧
       u1.length ≤ q.toNat ∧ j.toNat + 10 ≤ q.toNat ∧ q.toNat ≤ t.length
   | 0, _, _, _, _, _, _, _, _, _, _, q, u1, h, hq => by
-    simp only [t24, Prod.mk.injEq] at h; exact absurd h.1.symm hq
+    simp only [t61, Prod.mk.injEq] at h; exact absurd h.1.symm hq
   | n + 1, t, j, u, id, seen, ht, hj, hu9, hul, hseen, q, u1, h, hq => by
-    simp only [t24] at h
+    simp only [t61] at h
     have hb9 : j + 9 < bsize t := by
       by_cases e' : j + 9 < bsize t
       · exact e'
@@ -1692,7 +1692,7 @@ theorem t24_sound : ∀ (n : Nat) (t : Buf) (j : UInt64) (u : Buf) (id : UInt64)
         · exact e'
         · rw [ite_eq_right (by simpa using e')] at h; cases h; exact absurd rfl hq
       rw [ite_eq_left (by simpa using c18)] at h
-      obtain ⟨ws, seen', s1, s2, s3, s4, s5, s6, s7⟩ := t24_sound n t (j + 10) (t15 u id t j) id _ ht (by rw [hj10]; omega)
+      obtain ⟨ws, seen', s1, s2, s3, s4, s5, s6, s7⟩ := t61_sound n t (j + 10) (t15 u id t j) id _ ht (by rw [hj10]; omega)
         (by rw [q2]; omega) (by rw [q2, hj10]; omega) hseen' q u1 h hq
       rw [hj10] at s1 s6
       have hm := lits_mono _ _ _ s1 (F - (t.length - (j.toNat + 10)))
@@ -1708,7 +1708,7 @@ theorem or_pat (t : Buf) (j : UInt64) (h5 : bget t j = 5) (hl : j.toNat + 9 < t.
     (hw : lits (t.length - j.toNat) (t.drop j.toNat) = some (ws, r2)) : pat (t.drop j.toNat) = some (.or ws, r2) :=
   pat_or_eq (lit_split t j h5 hl hj) rfl (by simpa using h19) (by rw [List.length_drop]; exact hw)
 
-/-! ### two-scrutinee arms in the redundancy check (t35, t26) -/
+/-! ### two-scrutinee arms in the redundancy check (t67, t62) -/
 
 /-- a literal token: nine words -/
 theorem lit_tok (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hjl : j.toNat < t.length) (c1 : t0 t j ≠ 0)
@@ -1736,8 +1736,8 @@ theorem t0_lit_ne (t : Buf) (j : UInt64) (ht : t.length < 16777216) (h5 : bget t
 theorem t7_zero (t : Buf) (j f : UInt64) (o : Buf) (hz : t0 t j = 0) : (t7 t j f o).1 = 0 := by
   unfold t7; simp only [hz, beq_self_eq_true, ite_true]; split <;> rfl
 
-theorem t35_true (t : Buf) (j : UInt64) (ht : t.length < 16777216) (h : t35 t j = 1) : isTwo (t.drop j.toNat) = true := by
-  unfold t35 at h
+theorem t67_true (t : Buf) (j : UInt64) (ht : t.length < 16777216) (h : t67 t j = 1) : isTwo (t.drop j.toNat) = true := by
+  unfold t67 at h
   have c0 : j < bsize t := by
     by_cases e' : j < bsize t
     · exact e'
@@ -1753,13 +1753,13 @@ theorem t35_true (t : Buf) (j : UInt64) (ht : t.length < 16777216) (h : t35 t j 
   obtain ⟨-, -, e3⟩ := t0_sound t j ht ((lt_bsize ht).1 c0) c1
   unfold isTwo; rw [e3, drop_bget c15 (by decide)]; rfl
 
-theorem t35_false (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hj : j.toNat ≤ t.length) (h : t35 t j ≠ 1)
+theorem t67_false (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hj : j.toNat ≤ t.length) (h : t67 t j ≠ 1)
     (h0 : j.toNat < t.length → t0 t j ≠ 0) : isTwo (t.drop j.toNat) = false := by
   by_cases hjl : j.toNat < t.length
   · have c1 := h0 hjl
     obtain ⟨-, -, e3⟩ := t0_sound t j ht hjl c1
     have hne : bget t (t0 t j) ≠ 15 := by
-      intro e'; apply h; unfold t35
+      intro e'; apply h; unfold t67
       rw [ite_eq_left ((lt_bsize ht).2 hjl), ite_eq_right (by simpa using c1), ite_eq_left (by simpa using e')]
     unfold isTwo; rw [e3]
     by_cases hEl : (t0 t j).toNat < t.length
@@ -1774,13 +1774,13 @@ theorem t35_false (t : Buf) (j : UInt64) (ht : t.length < 16777216) (hj : j.toNa
 
 set_option maxHeartbeats 2000000 in
 /-- one arm of a two-scrutinee match in the redundancy check: no earlier arm covers it, and it is recorded -/
-theorem t26_sound (t : Buf) (j : UInt64) (u : Buf) (k : UInt64) (seen : List (Nat × List UInt64))
+theorem t62_sound (t : Buf) (j : UInt64) (u : Buf) (k : UInt64) (seen : List (Nat × List UInt64))
     (ht : t.length < 16777216) (hu9 : u.length % 9 = 0) (hul : u.length ≤ j.toNat)
-    (hseen : ∀ x, x ∈ seen ↔ x ∈ seenOf u) (q : UInt64) (u1 : Buf) (h : t26 t j u k = (q, u1)) (hq : q ≠ 0) :
+    (hseen : ∀ x, x ∈ seen ↔ x ∈ seenOf u) (q : UInt64) (u1 : Buf) (h : t62 t j u k = (q, u1)) (hq : q ≠ 0) :
     ∃ p p2 pos seen' c, pat2 (t.drop j.toNat) = some (p, p2, t.drop pos) ∧ addArm2 k.toNat seen p p2 = some (seen', c) ∧
       (∀ x, x ∈ seen' ↔ x ∈ seenOf u1) ∧ u1.length % 9 = 0 ∧ u1.length ≤ pos ∧ j.toNat + 3 ≤ pos ∧ pos ≤ t.length ∧
       q = pos.toUInt64 * 4 + (if c then 2 else 1) := by
-  unfold t26 at h
+  unfold t62 at h
   simp only at h
   have c0 : j < bsize t := by
     by_cases e' : j < bsize t
@@ -1850,14 +1850,14 @@ theorem t26_sound (t : Buf) (j : UInt64) (u : Buf) (k : UInt64) (seen : List (Na
       have h13b : t13 16777216 u 0 (k + 1) t (E + 1) ≠ 1 := by
         intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h; exact absurd rfl hq
       rw [ite_eq_right (by simpa using h13b)] at h
-      have h13c : t13 16777216 u 0 (t28 t j k) t (E + 1) ≠ 1 := by
+      have h13c : t13 16777216 u 0 (t63 t j k) t (E + 1) ≠ 1 := by
         intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h; exact absurd rfl hq
       rw [ite_eq_right (by simpa using h13c)] at h
       rw [ite_eq_left k5', hs2]; simp only [Option.bind_some]; rw [d19]
       simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-      have hkey : key2 k.toNat (litAt t j) = (t28 t j k).toNat := by simp [key2, t28, litAt]
-      obtain ⟨a1, a2⟩ := added (t28 t j k) (E + 1)
-      refine ⟨_, _, G.toNat + 1, ((t28 t j k).toNat, litAt t (E + 1)) :: seen, false, rfl, ?_, a1, by rw [a2]; omega,
+      have hkey : key2 k.toNat (litAt t j) = (t63 t j k).toNat := by simp [key2, t63, litAt]
+      obtain ⟨a1, a2⟩ := added (t63 t j k) (E + 1)
+      refine ⟨_, _, G.toNat + 1, ((t63 t j k).toNat, litAt t (E + 1)) :: seen, false, rfl, ?_, a1, by rw [a2]; omega,
         by rw [a2]; omega, by omega, by omega, ?_⟩
       · simp only [addArm2]; rw [hk1, hkey]
         rw [ite_eq_right (by simpa using notin k j h13a), ite_eq_right (by simpa using notin (k + 1) (E + 1) h13b),
@@ -1995,16 +1995,16 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
           rw [ite_eq_right hk0]
           have hE1 : E.toNat = i.toNat + 1 := by
             rw [← hE]; exact (t0_one t i ht hl (by rw [k18]; decide) (by rw [k18]; decide)).1
-          by_cases h35 : t35 t E = 1
+          by_cases h35 : t67 t E = 1
           · simp only [bT h35, ite_true, ite_true] at h
-            rw [t35_true t E ht h35]; simp only [ite_true]
-            generalize hT : t26 t E u (bget s d) = T at h
+            rw [t67_true t E ht h35]; simp only [ite_true]
+            generalize hT : t62 t E u (bget s d) = T at h
             obtain ⟨q, u1⟩ := T
             simp only at h
             have hq : q ≠ 0 := by intro e'; simp [e'] at h
             simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
             obtain ⟨p, p2, pos, seen', cc, s1, s2, s3, s4, s5, s6, s7, s8⟩ :=
-              t26_sound t E u (bget s d) seen ht hu9 (by omega) hseen q u1 hT hq
+              t62_sound t E u (bget s d) seen ht hu9 (by omega) hseen q u1 hT hq
             rw [s1]; simp only; rw [s2]; simp only
             obtain ⟨p1', p2'⟩ := pack_c pos cc (by omega)
             rw [s8, p1', p2'] at h
@@ -2028,7 +2028,7 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
             · simp only [hb9, ite_true, ite_true] at h
               have hl9 : E.toNat + 9 < t.length := by
                 have := (lt_bsize ht).1 hb9; rw [add9 (by omega)] at this; exact this
-              rw [t35_false t E ht e2 h35 (fun _ => t0_lit_ne t E ht h5 hl9)]; simp only [Bool.false_eq_true, ite_false]
+              rw [t67_false t E ht e2 h35 (fun _ => t0_lit_ne t E ht h5 hl9)]; simp only [Bool.false_eq_true, ite_false]
               by_cases h19 : bget t (E + 9) = 19
               · simp only [bT h19, ite_true, ite_true] at h
                 rw [lit_pat t E ht h5 hl9 h19]
@@ -2051,13 +2051,13 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
                 rw [hE10] at this; simpa using this
               · -- an or-pattern
                 simp only [bF h19, Bool.false_eq_true, ite_false, ite_false] at h
-                generalize hT : t24 16777216 t E u (bget s d) = T at h
+                generalize hT : t61 16777216 t E u (bget s d) = T at h
                 obtain ⟨q, u1⟩ := T
                 simp only at h
                 have hq : q ≠ 0 := by intro e'; simp [e'] at h
                 simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
                 obtain ⟨ws, seen', s1, s2, s3, s4, s5, s6, s7⟩ :=
-                  t24_sound _ t E u (bget s d) seen ht e2 hu9 (by omega) hseen q u1 hT hq
+                  t61_sound _ t E u (bget s d) seen ht e2 hu9 (by omega) hseen q u1 hT hq
                 rw [or_pat t E h5 hl9 (by omega) h19 s1]
                 simp only [s2]
                 exact IH q d s u1 m 0 ids seen' s7 (by omega) (by omega) hr s4 s5 s3 (by omega) (.inl rfl) (by omega) h
@@ -2070,7 +2070,7 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
             simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
             have hz : t0 t E ≠ 0 := by
               intro e'; apply hq; have := t7_zero t E 0 bnew e'; rw [hT] at this; exact this
-            rw [t35_false t E ht e2 h35 (fun _ => hz)]; simp only [Bool.false_eq_true, ite_false]
+            rw [t67_false t E ht e2 h35 (fun _ => hz)]; simp only [Bool.false_eq_true, ite_false]
             obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t E 0 bnew ht q o1 hT hq
             obtain ⟨a1, a2, a3, a4⟩ := arm_step (cs := ids) ht (by omega) (by omega) hr (by omega) s5 s6
             have hq2 : q >>> 2 = pos.toUInt64 := by apply UInt64.toNat_inj.1; rw [a1]; simp; omega
@@ -2138,18 +2138,18 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
             have hE1 := add1 (p := E) (by omega)
             have hm1 : (m + 1).toNat = m.toNat + 1 := add1 (by omega)
             have l18 := bget_pos h18 (by decide)
-            by_cases h35 : t35 t (E + 1) = 1
+            by_cases h35 : t67 t (E + 1) = 1
             · simp only [bT h35, ite_true, ite_true] at h
-              have hi2 := t35_true t (E + 1) ht h35
+              have hi2 := t67_true t (E + 1) ht h35
               rw [hE1] at hi2
               rw [hi2]; simp only [ite_true]
-              generalize hT : t26 t (E + 1) u (m + 1) = T at h
+              generalize hT : t62 t (E + 1) u (m + 1) = T at h
               obtain ⟨q, u1⟩ := T
               simp only at h
               have hq : q ≠ 0 := by intro e'; simp [e'] at h
               simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
               obtain ⟨p, p2, pos, seen', cc, s1, s2, s3, s4, s5, s6, s7, s8⟩ :=
-                t26_sound t (E + 1) u (m + 1) seen ht hu9 (by rw [hE1]; omega) hseen q u1 hT hq
+                t62_sound t (E + 1) u (m + 1) seen ht hu9 (by rw [hE1]; omega) hseen q u1 hT hq
               rw [hE1] at s1 s6
               rw [hm1] at s2
               rw [s1]; simp only; rw [s2]; simp only
@@ -2177,7 +2177,7 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
               · simp only [hb10, ite_true, ite_true] at h
                 have hl10 : (E + 1).toNat + 9 < t.length := by
                   have := (lt_bsize ht).1 hb10; rw [add10 (by omega)] at this; rw [hE1]; omega
-                have hi2 := t35_false t (E + 1) ht (by rw [hE1]; omega) h35 (fun _ => t0_lit_ne t (E + 1) ht h5 hl10)
+                have hi2 := t67_false t (E + 1) ht (by rw [hE1]; omega) h35 (fun _ => t0_lit_ne t (E + 1) ht h5 hl10)
                 rw [hE1] at hi2
                 rw [hi2]; simp only [Bool.false_eq_true, ite_false]
                 by_cases h19 : bget t (E + 10) = 19
@@ -2197,14 +2197,14 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
                   simpa using this
                 · -- an or-pattern
                   simp only [bF h19, Bool.false_eq_true, ite_false, ite_false] at h
-                  generalize hT : t24 16777216 t (E + 1) u (m + 1) = T at h
+                  generalize hT : t61 16777216 t (E + 1) u (m + 1) = T at h
                   obtain ⟨q, u1⟩ := T
                   simp only at h
                   have hq : q ≠ 0 := by intro e'; simp [e'] at h
                   simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
                   have h19' : bget t (E + 1 + 9) ≠ 19 := by rw [UInt64.add_assoc]; exact h19
                   obtain ⟨ws, seen', s1, s2, s3, s4, s5, s6, s7⟩ :=
-                    t24_sound _ t (E + 1) u (m + 1) seen ht (by rw [hE1]; omega) hu9 (by rw [hE1]; omega) hseen q u1 hT hq
+                    t61_sound _ t (E + 1) u (m + 1) seen ht (by rw [hE1]; omega) hu9 (by rw [hE1]; omega) hseen q u1 hT hq
                   rw [← hE1, or_pat t (E + 1) h5 hl10 (by rw [hE1]; omega) h19' s1]
                   rw [hm1] at s2
                   simp only [s2]
@@ -2221,7 +2221,7 @@ theorem t12_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s u : Buf) (m c : UI
               simp only [bF hq, Bool.false_eq_true, ite_false, ite_false] at h
               have hz : t0 t (E + 1) ≠ 0 := by
                 intro e'; apply hq; have := t7_zero t (E + 1) 1 bnew e'; rw [hT] at this; exact this
-              have hi2 := t35_false t (E + 1) ht (by rw [hE1]; omega) h35 (fun _ => hz)
+              have hi2 := t67_false t (E + 1) ht (by rw [hE1]; omega) h35 (fun _ => hz)
               rw [hE1] at hi2
               rw [hi2]; simp only [Bool.false_eq_true, ite_false]
               obtain ⟨p, pos, w, cc, s1, s2, s3, s4, s5, s6⟩ := t7_sound t (E + 1) 1 bnew ht q o1 hT hq
