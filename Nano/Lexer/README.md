@@ -2,14 +2,15 @@
 
 | file | contents |
 |---|---|
-| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the `match` desugar stage `t10` |
+| `Lex2.lean`, `Dsg.lean` | the code: lexer `s10` (trivia scanners s11–s15) and the desugar stage `t10` (scope frame, `let x : UInt64 :=` rewrite `t27`, `match`) |
 | `Lay.lean` | the code: the layout check `l10` on the raw source |
 | `Lex2Spec.lean` | `LexSpec.Lexes x t`: `x` lexes to token words `t` (maximal munch; `isW`, `isD`, `opTable`, `kwTable`, `le8`), independent of the lexer's code (trusted) |
 | `Lex2Sound.lean` | `s9_sound` (loop invariant), `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^32` ⇒ `Lexes x t` |
 | `ParTokWF.lean` | `TokWF ts` (= `∃ toks, TokL ts toks`): token-buffer well-formedness, hypothesis of `ParInv.ParserSound`; `tokens_of` |
 | `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`. `TokLM` = a token buffer that may still hold the lexer's scope markers; it is not yet `TokWF` |
 | `DsSpec.lean` | `DsSpec.ds`, `LexesD` (= `Lexes` then `ds`): the specification of the desugaring (trusted; used by `pOf`) |
-| `DsSound.lean` | `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
+| `DsSound.lean` | `t20_sound` (the match desugaring `ds0`), `t16_sound` (the scope frame) |
+| `AscSound.lean` | the ascription rewrite `t27` (`t25_sound`: `DsSpec.asc`; `asc_noAsc`: a text without `let x : UInt64 :=` is unchanged), then `t10_sound`: `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)` |
 | `DsTok.lean` | `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`. `TokWF` holds only after the desugar, which removes the scope markers |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk` (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySound.lean` | `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
@@ -35,8 +36,11 @@ Limits:
   that needs more than 2^24 lexer steps is rejected.
 * `t10_sound` assumes fewer than 2^24 token words.
 
-Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`DsTok` imports `DsSound` and
-`MainTokWF`).
+Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`DsTok` imports `AscSound`, which
+imports `DsSound`, and `MainTokWF`).
+
+Type ascription (Testing/notes/FE_ASCRIBE.md): `let x : UInt64 := E; B` is `let x := E ||| 0; B` (`DsSpec.asc`, code
+`t23`–`t27`); every other ascription is left in the tokens and the parser rejects it.
 
 Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 

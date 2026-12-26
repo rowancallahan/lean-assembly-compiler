@@ -127,6 +127,11 @@ value `numV`; the same number token
 as the plain decimal; keep_round1_lexsmall; the same branch makes `step` reject a second `reducible` in an attribute
 list, `attrOnce`, as Lean does) and CR LF line ends (CR is whitespace only before LF, as in
 Lean); `widen_probe.py` (main_checks) checks them against Lean.
+**Let ascription (keep_round1_feascribe, Testing/notes/FE_ASCRIBE.md):** the trusted desugaring spec `DsSpec.ds` now
+reads `let x : UInt64 := E; B` as `let x := E ||| 0; B` (`DsSpec.asc`, before the match desugaring). What is trusted:
+that Lean gives the first text a meaning whenever it gives the second one, and the same one (`E ||| 0` has a type in
+Lean only for a `UInt64` `E`, and equals it). `widen_probe.py` (50 probes) and `asc_fuzz.py` (random programs) check
+verdict and output against Lean in main_checks.
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).

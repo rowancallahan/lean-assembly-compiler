@@ -260,7 +260,7 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 24 | `Bridge.Close.envClose` | def | 2 | the prelude's env extended by the program's records |
 | 346 | `Bridge.Close.PreludeOk` | induct | 6 | **the one prelude fact**: con-leche (`.verified`, `closePins`) accepts the prelude declaration list `pre` as `… |
 
-#### Nano/Lexer/DsSpec.lean — 154 of 184 lines
+#### Nano/Lexer/DsSpec.lean — 180 of 218 lines (rows from `ZERO` on edited by hand on keep_round1_feascribe, not re-run)
 
 | line | declaration | kind | lines | role (docstring) |
 |---:|---|---|---:|---|
@@ -281,8 +281,12 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 153 | `DsSpec.nilAt` | def | 4 | `let x := []` or `let x := ([])` (LEAN_DIFF M17): Lean infers `[]`'s element type only from a later use and re… |
 | 158 | `DsSpec.noNilLet` | def | 9 | no token `let`, name, `:= []` |
 | 168 | `DsSpec.ds0` | def | 8 | the match desugaring of the framed tokens |
-| 177 | `DsSpec.ds` | def | 3 | **the desugaring**: the scope frame (`frame`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in an… |
-| 181 | `DsSpec.LexesD` | def | 2 | **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` |
+| 184 | `DsSpec.ZERO` | def | 2 | the numeral `0` |
+| 187 | `DsSpec.ascHead` | def | 5 | a let's name and `: UInt64 :=` (`r`: the tokens after `let`): the name and the tokens after the `:=` |
+| 193 | `DsSpec.asc` | def | 13 | the ascription rewrite: `let x : UInt64 := E;` becomes `let x := E \|\|\| 0;` (`st`: one flag per let whose `;` is still to come) |
+| 207 | `DsSpec.ds1` | def | 3 | the ascription rewrite, then the match desugaring; fewer than 2^24 words in and out |
+| 211 | `DsSpec.ds` | def | 3 | **the desugaring**: the scope frame (`frame`), then `let x : UInt64 :=` (`asc`), then no `let x := []` (`noNilLet`), fewer than 2^24 words in an… |
+| 215 | `DsSpec.LexesD` | def | 2 | **the token words a text means**: it lexes (`LexSpec.Lexes`) and the lexer's words desugar (`ds`) to `ts` |
 
 #### Nano/Main/SemCore.lean — 116 of 198 lines
 

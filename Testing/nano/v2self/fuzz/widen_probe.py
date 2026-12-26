@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow) vs REAL Lean.  Every probe is elaborated by Lean
+"""widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow; let ascription, FE_ASCRIBE.md) vs REAL Lean.  Every probe is elaborated by Lean
 (Prelude inlined, plain `lean`, with `#eval m` on a fixed input) and compiled by B2 (RISC-V) and GA_arm (native A64)
 under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and shim_x86.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
 (MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
@@ -98,6 +98,57 @@ P = [
  ("crlf reject: CR CR LF", M("put [ ] ( rd x 0 + 1 )").replace("\n", "\r\r\n")),
  ("crlf reject: offside arm under CR LF", ("def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n | _ => 1\n\n"
    + M("put [ ] ( g ( rd x 0 ) )")).replace("\n", "\r\n")),
+ # type ascription on a let (FE_ASCRIBE.md): `let v : UInt64 := E ;` is compiled as `let v := E ||| 0 ;`
+ ("asc: typed value", M("let a : UInt64 := rd x 0 ; put [ ] a")),
+ ("asc: numeral, used with a typed operand", M("let a : UInt64 := 5 ; put [ ] ( a + rd x 0 )")),
+ ("asc: numeral 300, a put argument", M("let a : UInt64 := 300 ; put [ ] a")),
+ ("asc: largest numeral", M("let a : UInt64 := 0xFFFFFFFFFFFFFFFF ; put [ ] ( ( a + rd x 0 ) >>> 56 )")),
+ ("asc: shift value", M("let a : UInt64 := rd x 0 <<< 3 ; put [ ] a")),
+ ("asc: operator tree, ||| inside", M("let a : UInt64 := rd x 0 ||| rd x 1 + 2 * 3 ; put [ ] a")),
+ ("asc: if value", M("let a : UInt64 := if rd x 0 == 7 then 1 else 2 ; put [ ] a")),
+ ("asc: if value, typed branches", M("let a : UInt64 := if rd x 0 < 7 then rd x 1 else rd x 2 ; put [ ] a")),
+ ("asc: let value, both ascribed", M("let a : UInt64 := let b : UInt64 := rd x 0 ; b + 1 ; put [ ] a")),
+ ("asc: let value, outer ascribed only", M("let a : UInt64 := let b := rd x 0 ; b + 1 ; put [ ] a")),
+ ("asc: let value, inner ascribed only", M("let a := let b : UInt64 := rd x 0 ; b + 1 ; put [ ] a")),
+ ("asc: two lets in a row", M("let a : UInt64 := rd x 0 ; let b : UInt64 := a * a ; put ( put [ ] a ) b")),
+ ("asc: plain let between", M("let a : UInt64 := rd x 0 ; let b := a + 1 ; let c : UInt64 := b + a ; put [ ] c")),
+ ("asc: inside parentheses", M("put [ ] ( let a : UInt64 := rd x 1 ; a + 1 )")),
+ ("asc: in if branches", M("if rd x 0 == 7 then let a : UInt64 := 1 ; put [ ] a else let b : UInt64 := rd x 1 ; put [ ] b")),
+ ("asc: call value, def with ascribed lets", "def g ( a b : UInt64 ) : UInt64 := let c : UInt64 := a * b ; let d : UInt64 := c - 1 ; d &&& 255\n\n" + M("let r : UInt64 := g ( rd x 0 ) ( rd x 1 ) ; put [ ] r")),
+ ("asc: in a fuel loop", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => let b : UInt64 := a + 1 ; f n b\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")),
+ ("asc: in match arms", "def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => let b : UInt64 := 70 ; b + a\n  | _ => let c : UInt64 := a ; c\n\n" + M("put ( put [ ] ( g ( rd x 0 ) ) ) ( g ( rd x 2 ) )")),
+ ("asc: match value in parentheses (narrow)", M("let a : UInt64 := ( match rd x 0 with | 7 => 1 | _ => 2 ) ; put [ ] a")),
+ ("asc: pair let after an ascribed let", M("let a : UInt64 := rd x 0 ; let ( b , c ) := ( a , a + 1 ) ; put ( put [ ] b ) c")),
+ ("asc: no spaces", M("let a:UInt64:=rd x 0;put [] a")),
+ ("asc: numeral, only compared (narrow: nano needs a UInt64 use)", M("let a : UInt64 := 5 ; if a == 5 then put [ ] 1 else [ ]")),
+ ("asc: numeral, compared with a typed value", M("let a : UInt64 := 5 ; if a < rd x 0 then put [ ] 1 else [ ]")),
+ ("asc reject: literal left of a shift (Lean rejects it with the ascription too)", M("let a : UInt64 := 7 + ( rd x 0 <<< 3 ) ; put [ ] a")),
+ ("asc: Nat let (narrow)", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("let k : Nat := 3 ; put [ ] ( f k ( rd x 0 ) )")),
+ ("asc: UInt8 let 300 (narrow: no UInt8)", M("let a : UInt8 := 300 ; put [ ] ( rd x 0 )")),
+ ("asc: Buf let (narrow)", M("let b : Buf := bnew ; put [ ] ( bsize b )")),
+ ("asc: List UInt8 let (narrow)", M("let o : List UInt8 := put [ ] 1 ; put o 2")),
+ ("asc: pair pattern with a type (narrow)", M("let ( a , b ) : UInt64 × UInt64 := ( rd x 0 , rd x 1 ) ; put [ ] ( a + b )")),
+ ("asc: parenthesised type (narrow)", M("let a : ( UInt64 ) := rd x 0 ; put [ ] a")),
+ ("asc reject: Buf value at UInt64", M("let a : UInt64 := bnew ; put [ ] 1")),
+ ("asc reject: list value at UInt64", M("let a : UInt64 := [ ] ; put [ ] 1")),
+ ("asc reject: put value at UInt64", M("let a : UInt64 := put [ ] 1 ; put [ ] 1")),
+ ("asc reject: pair value at UInt64", M("let a : UInt64 := ( 5 , rd x 0 ) ; put [ ] 1")),
+ ("asc reject: ascribed slot as fuel", "def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => f n ( a + 1 )\n\n" + M("let k : UInt64 := 3 ; put [ ] ( f k ( rd x 0 ) )")),
+ ("asc reject: used as a Buf", M("let a : UInt64 := rd x 0 ; put [ ] ( bsize a )")),
+ ("asc reject: used as a list", M("let a : UInt64 := rd x 0 ; put a 1")),
+ ("asc reject: if with a Buf branch", M("let a : UInt64 := if rd x 0 == 7 then bnew else 2 ; put [ ] 1")),
+ ("asc reject: if with a list else-branch", M("let a : UInt64 := if rd x 0 == 7 then 1 else [ ] ; put [ ] 1")),
+ ("asc reject: inner let body a Buf", M("let a : UInt64 := let b := bnew ; b ; put [ ] 1")),
+ ("asc reject: no value", M("let a : UInt64 := ; put [ ] 1")),
+ ("asc reject: = for :=", M("let a : UInt64 = 5 ; put [ ] a")),
+ ("asc reject: no type", M("let a : := 5 ; put [ ] a")),
+ ("asc reject: unknown type", M("let a : UInt65 := 5 ; put [ ] a")),
+ ("asc reject: two types", M("let a : UInt64 : UInt64 := 5 ; put [ ] a")),
+ ("asc reject: missing ; (next def)", "def g ( a : UInt64 ) : UInt64 := let b : UInt64 := a\n\n" + M("put [ ] ( g 1 )")),
+ ("asc reject: stray ; after the body", M("let a : UInt64 := rd x 0 ; put [ ] a ;")),
+ ("asc reject: value closes a parenthesis", M("( let a : UInt64 := rd x 0 ) ; put [ ] 1")),
+ ("asc reject: input at UInt64", M("let a : UInt64 := x ; put [ ] 1")),
+ ("asc: an explicit ||| 0 is the same program", M("let a := rd x 0 ||| 0 ; put [ ] a")),
 ]
 # the compilers: B2 (RISC-V) and GA_arm (A64) under qemu; N_x86 (C with the x86-64 back end, native) when DIR has it
 TARGETS = [("rv", ["qemu-riscv64"], "shim_rv", "B2.bin"), ("arm", ["qemu-aarch64"], "shim_arm", "GA_arm.bin")]
