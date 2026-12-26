@@ -1,5 +1,6 @@
 /- Nano/Lexer/DsSound: the match desugaring stage `C.t10` (Nano/Lexer/Dsg.lean) meets its specification
-`DsSpec.ds` (Nano/Lexer/DsSpec.lean): `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`. -/
+`DsSpec.ds` (Nano/Lexer/DsSpec.lean): the parts `t20_sound` (match desugaring), `t19_sound` / `t16_sound` (scope frame);
+`t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)` is in Nano/Lexer/PipeSound.lean, after the pipeline pass. -/
 import Nano.Lexer.Dsg
 import Nano.Lexer.DsSpec
 import Nano.Base.BufLemmas
@@ -2066,32 +2067,5 @@ theorem t16_sound : ∀ (n : Nat) (t : Buf) (i ph : UInt64) (s : Buf) (d : UInt6
       simp only [frame, k48, k50, k49, k51, hp2', ite_false, e3]
       simpa using g1
     · rw [List.length_append, slice_len (Nat.le_of_lt e1) e2]; omega
-
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
-  have hb : bsize t < 16777216 := by
-    rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
-  unfold t10 at h ⊢
-  rw [ite_eq_left hb] at h ⊢
-  unfold ds
-  have t20_len : ∀ u : Buf, t20 u ≠ [] → u.length ≤ t.length → u.length < 16777216 := fun u hu hl => by omega
-  by_cases h19 : t19 16777216 t 0 = 1
-  · rw [ite_eq_left (bT h19)] at h ⊢
-    have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
-    simp only [UInt64.toNat_zero, List.drop_zero] at this
-    rw [this, Option.bind_some]
-    exact t20_sound t ht h
-  rw [ite_eq_right (bN h19)] at h ⊢
-  by_cases h192 : t19 16777216 t 0 = 2
-  · rw [ite_eq_left (bT h192)] at h ⊢
-    have hne : t16 16777216 t 0 0 bnew 0 bnew ≠ [] := by
-      intro e; rw [e] at h; simp [t20, bsize, bnew, t11] at h
-    obtain ⟨body, g1, g2, g3⟩ := t16_sound 16777216 t 0 0 bnew 0 bnew [] (t.length + 1) ht (by simp) (by simp) (by decide)
-      (sr0 t) (by simp) (by simp [bnew]) hne
-    simp only [UInt64.toNat_zero, List.drop_zero, List.map_nil] at g1
-    rw [g3] at h ⊢
-    simp only [bnew, List.nil_append] at h ⊢
-    rw [g1, Option.bind_some]
-    exact t20_sound body (by omega) h
-  · rw [ite_eq_right (bN h192)] at h; exact absurd rfl h
 
 end DsSpec

@@ -222,19 +222,35 @@ def t31 (t : Buf) (i e : UInt64) : UInt64 :=
   else if k == 53 then 5
   else if k == 30 then 0
   else if k == 31 then 0
-  else if 38 < k then (if k < 48 then 0 else 8)
+  else if k == 39 then 0
+  else if k == 40 then 0
+  else if k == 41 then 0
+  else if k == 42 then 0
+  else if k == 43 then 0
+  else if k == 44 then 0
+  else if k == 45 then 0
+  else if k == 46 then 0
+  else if k == 47 then 0
   else if k == 10 then 1
   else if k == 11 then 1
   else if k == 12 then 1
   else if k == 22 then 1
-  else if 23 < k then (if k < 30 then 1 else if k == 34 then 6 else if k == 32 then 7 else if k == 33 then 7 else 8)
+  else if k == 24 then 1
+  else if k == 25 then 1
+  else if k == 26 then 1
+  else if k == 27 then 1
+  else if k == 28 then 1
+  else if k == 29 then 1
   else if k == 13 then 6
   else if k == 15 then 6
   else if k == 18 then 6
+  else if k == 34 then 6
   else if k == 1 then 6
   else if k == 9 then 7
   else if k == 19 then 7
+  else if k == 32 then 7
   else if k == 2 then 7
+  else if k == 33 then 7
   else 8
 
 -- the words [a, b) of o reversed
@@ -264,7 +280,7 @@ def t38 : Nat → UInt64 → Buf → Buf
   | n + 1, c, o => if 0 < c then t38 n (c - 1) (bpush o 7) else o
 
 -- the term of this level ended (PipeSpec.fin)
-def t36 (o : Buf) (b m c q : UInt64) : Buf := if q == 4 then t33 o b m else t38 16777216 c o
+def t36 (o : Buf) (b m c q : UInt64) : Buf := if q == 4 then t33 o b m else t38 33554432 c o
 
 -- the pipeline pass (PipeSpec.go): o the output; of the level being read b = where its term starts in o, m = where the
 -- term's part after a `|>` starts, c = the `)`s owed, q = its state; the levels around it are in s, 5 words each
@@ -279,7 +295,7 @@ def t34 : Nat → Buf → UInt64 → Buf → Buf → UInt64 → UInt64 → UInt6
       else if k == 0 then t34 n t e (t6 16777216 t i e o) s p b m c (t35 q)
       else if k == 1 then
         if q == 3 then bnew else if q == 4 then bnew
-        else t34 n t e (bpush o (bget t i)) s p b m c (if q == 5 then 5 else 2)
+        else t34 n t e (t6 16777216 t i e o) s p b m c (if q == 5 then 5 else 2)
       else if k == 2 then
         let z := bsize o + 1;
         let y := bsize s;

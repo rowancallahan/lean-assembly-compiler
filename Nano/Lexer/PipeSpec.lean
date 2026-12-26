@@ -21,9 +21,11 @@ import Nano.Lexer.TokSplit
 namespace PipeSpec
 open DsSpec (splitTok MATCH WITH)
 
-/-- the class of a token: 0 an atom (a name, a number, a prim, `[`, `]`), 1 an arithmetic operator, 2 `(`, 3 `)`,
-4 `<|` / `$`, 5 `|>`, 6 a token that ends a term and starts one (`;` `,` `|` `else` `def` `with`), 7 one that only
-starts a term (`:=` `=>` `if` `let` `then` `match`), 8 any other (`==`, `<`, `:`, a type) -/
+/-- the class of a token, by its first word `k` (one row per token): 0 an atom (5 a number, 14 a name, 30 31 `[` `]`,
+39-47 the prims), 1 an arithmetic operator (10 11 12 `+ - *`, 22 `^^^`, 24 25 `/ %`, 26-29 `&&& ||| <<< >>>`), 2 `(`,
+3 `)`, 4 `<|` / `$`, 5 `|>`, 6 a token that ends a term and starts one (13 `;`, 15 `,`, 18 `|`, 34 `else`, 1 `def`, the
+name `with`), 7 one that only starts a term (9 `:=`, 19 `=>`, 32 `if`, 2 `let`, 33 `then`, the name `match`), 8 any
+other (`==`, `<`, `:`, a type) -/
 def cls (a : List UInt64) : Nat :=
   let k := a.headD 0
   if k = 5 then 0
@@ -32,10 +34,37 @@ def cls (a : List UInt64) : Nat :=
   else if k = 7 then 3
   else if k = 52 then 4
   else if k = 53 then 5
-  else if k = 30 ∨ k = 31 ∨ (38 < k ∧ k < 48) then 0
-  else if k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 22 ∨ (23 < k ∧ k < 30) then 1
-  else if k = 13 ∨ k = 15 ∨ k = 18 ∨ k = 34 ∨ k = 1 then 6
-  else if k = 9 ∨ k = 19 ∨ k = 32 ∨ k = 2 ∨ k = 33 then 7
+  else if k = 30 then 0
+  else if k = 31 then 0
+  else if k = 39 then 0
+  else if k = 40 then 0
+  else if k = 41 then 0
+  else if k = 42 then 0
+  else if k = 43 then 0
+  else if k = 44 then 0
+  else if k = 45 then 0
+  else if k = 46 then 0
+  else if k = 47 then 0
+  else if k = 10 then 1
+  else if k = 11 then 1
+  else if k = 12 then 1
+  else if k = 22 then 1
+  else if k = 24 then 1
+  else if k = 25 then 1
+  else if k = 26 then 1
+  else if k = 27 then 1
+  else if k = 28 then 1
+  else if k = 29 then 1
+  else if k = 13 then 6
+  else if k = 15 then 6
+  else if k = 18 then 6
+  else if k = 34 then 6
+  else if k = 1 then 6
+  else if k = 9 then 7
+  else if k = 19 then 7
+  else if k = 32 then 7
+  else if k = 2 then 7
+  else if k = 33 then 7
   else 8
 
 /-- one parenthesis level.  `st`: 0 the term is empty, 1 it is atoms only, 2 it has an operator, 3 a `|>` was just
