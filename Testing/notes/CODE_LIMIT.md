@@ -1,8 +1,10 @@
 # CODE_LIMIT: room for programs above 1 MiB of code
 
 Branch `keep_round1_codelimit`, measured on bf30b4fa, merged with `keep_round1_wave1` @ 26ce131e. Step 1 (d1, this page) is built.
-**Status: all steps of `main_checks.sh` up to the RISC-V headline pass on the tree merged with 26ce131e (ARM, x86-64 and RISC-V
-included). The root step failed in the test module `SelfInQuiet` (stale generated list); fixed, its rerun passes.**
+Step 2 (far jumps) is **parked**, prototype only. Tools: `Testing/nano/v2self/codelimit/` (`size_split.py`, `estimate.py`, `proto.py`,
+`check_far.py`).
+**Gate of step 1 on 26ce131e:** all steps of `main_checks.sh` that ran pass on ARM, x86-64 and RISC-V; the root step first failed on a
+stale generated list (`SelfInQuiet`), was fixed and passes when rerun alone.
 
 ## Step 1 (d1): no push for a simple right operand
 
@@ -51,17 +53,37 @@ strength: same premises, same conclusions; where a statement spells out the oper
 One listed audit theorem has a new number, because it states the exact memory of a small example: `AuditSpace.spaceC_ex1_eq`,
 16777328 → **16777320** bytes.
 
-## Step 2: far jumps (prototype, no proofs)
+## Step 2: far jumps (PARKED, no proofs)
 
-A call or a jump to a stop stub reaches 1 MiB at most. Prototype: a last pass writes `auipc; jalr` instead of `jal` when the target is
-240,000 instructions away or more. ARM has the same limit (`b.cond` reaches ±1 MiB). Before d1 it cost +1.3 % code and +3.1 %
-RISC-V instructions, about +6 % time on ARM; programs of 1.10 and 1.33 MB ran correctly. `rv2arm` should reject such programs with
-an error.
+**Pick up when** self_X passes 850 KB of RISC-V code (693,232 B after d1 on 26ce131e, 66 % of 1 MiB), or when the owner raises 2^21.
+Prototype: `keep_round1_farjump` @ fa7a59e, `proto.py OUTDIR PAD far`; `check_far.py` checks its RISC-V output.
+
+* Design: `g13` writes today's `jal` word when the target fits, else a wide word (distance in instructions in bits 32..63). RISC-V: a last
+  pass, only above 262,143 words, turns far jumps into `auipc x16; jalr rd, lo(x16)`. ARM and x86 read both forms; ARM does not fuse
+  a compare with a far jump. New limit: 2^20 − 1 instructions.
+* Measured: programs below 1 MiB get the same code byte for byte, +0.06 % instructions; the compiler itself +1.2 %. Fixpoints hold on
+  all three. Correct on RISC-V and ARM at 1.06, 1.19, 1.50 MB of RISC-V code; on x86 at 1.06 MB (the others exceed its output limit).
+* **Trap:** the jumps to the out-of-memory and buffer-full stubs after every push use `g13` with no range test. A first version handled
+  only `g19`/`g20`: above 1 MiB those jumps wrapped to wrong targets, and all normal runs still passed. Run `check_far.py`, and runs
+  with too little work memory. (Today's compiler rejects such programs, so it does not have the bug.)
+
+| part | lines, new + changed (estimate, about ±25 %) |
+|---|--:|
+| A shared: Gen, jump words, bounds 2^18 → 2^20 (GenRef, JLay, JNorm, CjUnique) | 450 |
+| B Main/TopOn interface: the program identified by Gen's words, not by `mC`'s bytes; all targets | 250 |
+| C RISC-V: the pass, an `auipc` step, a `GTarget` with blocks of 1 or 2 words | 880 |
+| D ARM: wide word, unfused far compare, size limits | 450 |
+| E x86-64: wide word, size limits | 80 |
+| F tests, notes | 60 |
+
+About 2,170 in all. A + B + C + F (1,640) can go first; ARM and x86 then reject programs above 1 MiB, as today. `rv2arm` should reject
+far jumps with an error. Spec/, headline texts and the definitions behind `memoryNeeded` should not change.
 
 ## Which limits come next
 
-1. **x86-64 output, 2 MiB** (owner). The buffer holds 2^21 bytes and the number is in `Main/CleanStop.lean`. x86 code is 1.9 times the
-   RISC-V code, so self_X hits it at about 1.10 MB of RISC-V code, soon after the jump limit.
+1. **x86-64 output, 2 MiB. Owner question: may 2^21 be raised?** The buffer holds 2^21 bytes; the number is in the statements of
+   `Main/CleanStop.lean`. x86 code is 1.9 times the RISC-V code, so x86 stops at about 1.10 MB of RISC-V code: far jumps alone give
+   x86 only 5 % more room.
 2. **x86-64 8-bit displacements** (owner): −22 % x86 code before d1 (−312,126 B), but the decoder in
    `Testing/x86/Spec/X86/Kraken.lean` does not read them.
 3. **Build memory, 15 GB machine: this limit was hit first.** At 417 definitions `Expr.SelfSrc` was killed at 13.8 GB, because the
