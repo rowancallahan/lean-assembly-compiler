@@ -127,6 +127,14 @@ value `numV`; the same number token
 as the plain decimal; keep_round1_lexsmall; the same branch makes `step` reject a second `reducible` in an attribute
 list, `attrOnce`, as Lean does) and CR LF line ends (CR is whitespace only before LF, as in
 Lean); `widen_probe.py` (main_checks) checks them against Lean.
+**`let` without `;` (keep_round1_feletnl, Testing/notes/FE_LETNL.md):** the lexer's specification is now
+`LexSpec.LexesN` (Nano/Lexer/NlSpec.lean, trusted, inside `pOf` and `emitXs`): `Lexes` when the token words have as many
+`;` as `let` tokens (`bal`); otherwise `LexesS`, which is `Lexes` with one `;` token before the token starting at each
+byte offset of `LaySpec.sites` (Nano/Lexer/LaySpec.lean, trusted: the layout scan's list of tokens that start the body
+of a `let` without `;`, Lean's `optSemicolon` = `checkLinebreakBefore`, rule NL). `layOk` also requires that a `;`
+closes a `let` of its depth (rule S). With this the scan's offsets ARE in the headline chain: `l28_eq` (C's scan
+returns exactly `sites x` and the verdict) is used by `s10_sound`. `letnl_probe.py` (main_checks) checks 46 accept and
+reject probes against Lean, among them C's own source with its 1232 line-ending `;` removed (same code).
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).
