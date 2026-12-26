@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """feat_fuzz.py DIR SEED N [FEATS] [NMUT] : independent differential fuzz of the round-1 front-end features vs REAL Lean
 (Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
-FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia mix
+FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn mix
   cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
   pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
   shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
   asc    type ascription    fuel   fuel-loop spellings / fuel expressions      trivia  comments, sections, attributes
+  nn     `->` for the arrow, `have` for `let` (keep_round1_nntriage)
   mix    all of the above in one program;  base = none (the generator's own sanity check)
 For each feature N programs are generated.  Every program is compiled by the nano compilers in DIR (B2.bin under
 shim_rv / qemu-riscv64; GA_arm.bin under shim_arm / qemu-aarch64 and N_x86.bin under shim_x86 when DIR has them) and
@@ -21,7 +22,7 @@ import json, os, random, re, subprocess, sys
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "mix"]
+ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "mix"]
 FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
 NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
 assert all(f in ALLF for f in FEATS), FEATS
@@ -54,9 +55,9 @@ class Gen:
     def fresh(s, p="v"): s.n += 1; return f"{p}{s.n}"
     def lit(s):
         v = s.r.choice(LITS)
-        if s.on("asc", 0.3): return f"({v} : {s.ty})"
+        if s.on("asc", 0.05): return f"({v} : {s.ty})"
         return str(v)
-    def atom(s, vs): return s.r.choice(vs) if s.r.random() < 0.7 else s.lit()
+    def atom(s, vs): return s.r.choice(vs) if s.r.random() < 0.8 else s.lit()
     def op(s): return s.r.choice(["+", "-", "*", "&&&", "|||", "^^^", "/", "%", "<<<", ">>>", "+", "-", "*"])
     def rhs(s, o, d, vs):
         r = s.r
@@ -97,12 +98,12 @@ class Gen:
         if k < 0.85 and "pipe" in s.F:
             c = s.pipe(d, vs)
             return f"({c})" if c else s.atom(vs)
-        if k < 0.9 and "asc" in s.F: return f"({s.expr(d - 1, vs)} : {s.ty})"
+        if 0.87 < k < 0.9 and "asc" in s.F: return f"({s.expr(d - 1, vs)} : {s.ty})"
         if k < 0.93 and "match" in s.F: return "(" + s.match(d - 1, vs, None) + ")"
         if k < 0.95 and "letnl" in s.F:
             v = s.fresh(); return f"(let {v} := {s.expr(d - 1, vs)}; {s.expr(d - 1, vs + [v])})"
         if s.ty == "UInt32" and k < 0.99:
-            a, b = s.term(d - 1, vs), s.term(d - 1, vs)
+            a, b = [t if not re.fullmatch(r"\d+", t) else r.choice(vs) for t in (s.term(d - 1, vs), s.term(d - 1, vs))]
             return r.choice([f"({a}.toUInt64 * {b}.toUInt64 >>> 32).toUInt32", f"({a}.toUInt64 + {b}.toUInt64).toUInt32",
                              f"(({a}.toUInt64 <<< 32) / ({b}.toUInt64 + 1)).toUInt32", f"(UInt64.toUInt32 (UInt32.toUInt64 {a} - 1))"])
         return s.atom(vs)
@@ -147,13 +148,13 @@ class Gen:
     def match(s, d, vs, ind):
         """a match; ind None: on one line (for parentheses)"""
         r = s.r; feat = "match" in s.F
-        ns = r.choice([1, 2, 2, 3]) if feat and r.random() < 0.7 else 1
+        ns = r.choice([2, 2, 3]) if feat and r.random() < 0.4 else 1
         scr = ", ".join(s.expr(d - 1, vs) if r.random() < 0.4 else r.choice(vs) for _ in range(ns))
         seen, arms = set(), []
         pl = [0, 1, 2, 3, 5, 7, 255, 256, M64]
         for _ in range(r.randint(0, 4)):
             alts, bound = [], []
-            for _ in range(r.choice([1, 2, 2, 3]) if feat and r.random() < 0.5 else 1):
+            for _ in range(r.choice([2, 2, 3]) if feat and r.random() < 0.6 else 1):
                 p = tuple(str(r.choice(pl)) if (ns == 1 or r.random() < 0.75) else "_" for _ in range(ns))
                 if p in seen and r.random() < 0.9: continue
                 seen.add(p); alts.append(p)
@@ -184,11 +185,12 @@ class Gen:
         if k < 0.2: return s.expr(d, vs)
         if k < 0.5:
             v = s.fresh(); i2 = ind + "    "
-            asc = f" : {s.ty}" if s.on("asc", 0.4) else ""
+            asc = (f" : {s.ty}" if r.random() < 0.95 else r.choice([" : Nat", " : UInt8", " : (UInt64)", " : Buf"])) if s.on("asc", 0.6) else ""
             val = ("\n" + i2 + s.tail(d - 1, vs, i2)) if r.random() < 0.2 else " " + s.expr(d - 1, vs)
             if s.on("letnl", 0.8): sep = "\n" + ind
             else: sep = r.choice([";\n" + ind, ";\n" + ind, "; "]) if "\n" not in val else ";\n" + ind
-            return f"let {v}{asc} :={val}{sep}{s.tail(d - 1, vs + [v], ind)}"
+            kw = "have" if s.on("nn", 0.6) else "let"
+            return f"{kw} {v}{asc} :={val}{sep}{s.tail(d - 1, vs + [v], ind)}"
         if k < 0.75:
             c = s.cond(d, vs); i2 = ind + "  "
             if r.random() < 0.5: return f"if {c} then {s.expr(d - 1, vs)} else {s.tail(d - 1, vs, ind)}"
@@ -203,9 +205,12 @@ RD = ("def r (x : List UInt8) (i : UInt64) : UInt64 :=\n  rd x i ||| (rd x (i + 
       " (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)\n")
 def WR(nil): return ("def w (x : List UInt8) (v : UInt64) : List UInt8 :=\n  put (put (put (put (put (put (put (put " + nil +
                      " v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)\n")
-TRIV = ["-- a comment", "/- a block\n   comment -/", "/- nested /- block -/ comment -/", "section", "section S1", "namespace N1", "open Nat",
-        "set_option maxRecDepth 1000", "#eval 1 + 1", "example : 1 = 1 := rfl", "/-! module doc -/", "-- def z : UInt64 := 1", "universe u"]
-ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "private ", "/-- doc -/\n", "/-- doc\n  two lines -/\n", "@[inline]\n", "protected "]
+TRIV = ["-- a comment", "/- a block\n   comment -/", "/- nested /- block -/ comment -/", "/-! module doc -/", "-- def z : UInt64 := 1"] * 4 + [
+        "section", "section S1", "namespace N1", "open Nat", "set_option maxRecDepth 1000", "#eval 1 + 1", "example : 1 = 1 := rfl", "open Nat in"]
+ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "private ", "/-- doc -/\n", "/-- doc\n  two lines -/\n", "@[inline]\n", "@[inline, inline] ",
+        "@[noinline] ", "@[specialize] ", "@[simp, noinline] ", "@[ specialize , simp , inline ]\n", "@[simp] private ", "private ", "@[reducible, simp]\n"] * 3 + [
+        "@[reducible, reducible] ", "@[simp ←] ", "@[always_inline] ", "@[irreducible] ", "@[macro_inline] ", "protected ", "@[simp 100] ", "@[local simp] ", "@[inline] @[simp] ",
+        "noncomputable ", "partial ", "unsafe ", "@[semireducible] ", "@[specialize a] "]
 
 def program(rng, feat):
     """(source text, the Lean name of the entry m)"""
@@ -218,19 +223,27 @@ def program(rng, feat):
         defs.append(f"def {h} ({' '.join(ps)} : {ty}) : {ty} :=\n  {g.tail(D0 - 1, ps, '  ')}\n"); g.helpers.append((h, ar))
     if r.random() < 0.3:   # a scalar fuel loop
         z, s1 = ("| 0, _, s => s", "| n + 1, a, s") if g.on("fuel", 0.5) else ("| 0, a, s => s", "| n + 1, a, s")
-        if g.on("fuel", 0.4): s1 = r.choice(["| n+1, a, s", "| .succ n, a, s", "| Nat.succ n, a, s", "| (n + 1), a, s"])
-        defs.append(f"def f1 : Nat → {ty} → {ty} → {ty}\n  {z}\n  {s1} => f1 n (a + 1) {g.term(D0 - 1, ['a', 's'])}\n"); g.loop = "f1"
+        if g.on("fuel", 0.15): s1 = r.choice(["| n+1, a, s", "| .succ n, a, s", "| Nat.succ n, a, s", "| (n + 1), a, s"])
+        if g.on("fuel", 0.15): z = r.choice(["| 0, _, _ => 7", "| _, _, s => s", "| 0, a, _ => a", "| 0, _, s => s + 1"])
+        step = f"{s1} => f1 n (a + 1) {g.term(D0 - 1, ['a', 's'])}"
+        if g.on("fuel", 0.2): step = r.choice([f"| _ + 1, a, s => {g.term(D0 - 1, ['a', 's'])}", f"| _ + 1, _, s => s", f"| n + 1, _, s => f1 n 3 {g.term(D0 - 1, ['s'])}",
+                                               f"| n + 1, _, _ => f1 n 3 4", f"| _ + 1, _, _ => 9"])
+        cl = [z, step] if not g.on("fuel", 0.4) else [step, z]
+        defs.append(f"def f1 : Nat → {ty} → {ty} → {ty}\n  {cl[0]}\n  {cl[1]}\n"); g.loop = "f1"
     defs.append(f"def g (a b c : {ty}) : {ty} :=\n  {g.tail(D0, ['a', 'b', 'c'], '  ')}\n")
+    if "nn" in F: defs = [d.replace("→", r.choice(["->", "->", "→"])) for d in defs]
     cv = (lambda e: f"({e}).toUInt32") if ty == "UInt32" else (lambda e: f"({e})")
     c = cv("r x 16")
     if r.random() < 0.3:   # a byte loop over the input
         fuel = "len' x"
-        if g.on("fuel", 0.7): fuel = r.choice(["len' x + 1", "len' x * 2", "2 + len' x", "x.length", "len' x - 1", "(len' x)", "len' x + len' x", "5"])
+        if g.on("fuel", 0.3): fuel = r.choice(["len' x + 1", "len' x * 2", "2 + len' x", "x.length", "len' x - 1", "(len' x)", "len' x + len' x", "5"])
         st = g.term(D0 - 1, ["s", "i", "(rd x i)"]) if ty == "UInt64" else "(s + rd x i * (i + 1))"
-        defs.append(f"def f2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0, x, i, s => s\n  | n + 1, x, i, s => f2 n x (i + 1) {st}\n")
+        cl = ["| 0, _, _, s => s" if g.on("fuel", 0.6) else "| 0, x, i, s => s", f"| n + 1, x, i, s => f2 n x (i + 1) {st}"]
+        if g.on("fuel", 0.4): cl.reverse()
+        defs.append(f"def f2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  {cl[0]}\n  {cl[1]}\n".replace("→", "->" if g.on("nn", 0.7) else "→"))
         fl = fuel if re.fullmatch(r"\d+|\(.*\)", fuel) else f"({fuel})"
         c = cv(f"f2 {fl} x 0 (r x 16)")
-    defs.append(WR("([] : List UInt8)" if g.on("asc", 0.5) else "[]"))
+    defs.append(WR("([] : List UInt8)" if g.on("asc", 0.1) else "[]"))
     call = f"g {cv('r x 0')} {cv('r x 8')} {c}"
     if ty == "UInt32": call = f"({call}).toUInt64"; wc = f"w x {call}"
     else: wc = f"w x ({call})"
@@ -238,23 +251,27 @@ def program(rng, feat):
     mdef = f"def m (x : List UInt8) : List UInt8 := {wc}\n"
     if "trivia" not in F: return "\n".join(defs + [mdef]), "m"
     out, open_, ns, path = [], [], [], "m"
+    wrap = r.choice(["", "", "section", "section S1", "namespace N1", "namespace Ab2"])   # around the whole program
+    if wrap: out.append(wrap); ns += wrap.split()[1:] if wrap.startswith("namespace") else []
     for dd in defs + [mdef]:
-        while r.random() < 0.35:
+        while r.random() < (0.3 if not wrap else 0.15):
             t = r.choice(TRIV)
+            if (wrap or r.random() < 0.7) and t.startswith(("section", "namespace")): continue
             if t.startswith("section"): open_.append(t.split()[1] if " " in t else "")
             if t.startswith("namespace"):
                 if "N1" in ns: continue
                 open_.append("N1"); ns.append("N1")
             out.append(t)
         if dd is mdef: path = ".".join(ns + ["m"])
-        if r.random() < 0.3: dd = r.choice(ATTR) + dd
+        if r.random() < 0.4: dd = r.choice(ATTR) + dd
         if r.random() < 0.2: dd = dd.rstrip("\n") + "  -- trailing\n"
         out.append(dd)
         while open_ and r.random() < 0.3:
             n_ = open_.pop(); out.append(f"end {n_}".rstrip())
             if n_ in ns: ns.remove(n_)
     while open_: out.append(f"end {open_.pop()}".rstrip())
-    return "\n".join(out), path
+    if wrap: out.append(("end " + " ".join(wrap.split()[1:])).rstrip())
+    return "\n".join(out) + "\n", path
 
 # ------------------------------------------------------------------ mutants (strictness)
 TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|<\||\|>|:=|=>|==|!=|<=|>=|&&|\|\||.", re.S)
@@ -377,15 +394,23 @@ def shrink(src, mp, ins, kind, only=None):
             if keep(join(c)): parts = c
             else: i += 1
         return parts
-    ls = reduce(src.split("\n"), "\n".join)
-    return "\n".join(ls)
+    t = "\n".join(reduce(src.split("\n"), "\n".join))
+    # rewrite the new syntax to the base spelling where the finding stays: a finding base shows on the result is pre-existing
+    for f in [lambda t: re.sub(r"(?m)^(def m .*:=).*g \(r x 0\) \(r x 8\) \(r x 16\).*$", r"\1 w x (g (r x 0) (r x 8) (r x 16))", t),
+              lambda t: re.sub(r"\bhave ", "let ", t), lambda t: t.replace("->", "→"), lambda t: t.replace(" : UInt64 :=", " :="),
+              lambda t: re.sub(r"(?m)^(\s*let \w+ := .*[^;\s])$", r"\1;", t)]:
+        u = f(t)
+        if u != t and budget[0] > -10 and keep(u): t = u
+    return t
 BASE = os.environ.get("BASE")   # a directory with the base compiler (B2.bin, shim_rv): a finding base shows too is pre-existing
-def on_base(src, ins, nres):
-    if not BASE: return False
+def on_base(src, ins, kind):
+    """the base compiler accepts src too (STRICT), and its code gives the same outputs as this compiler's (VALUE)"""
+    if not BASE or kind == "TARGETS": return False
     code, _ = q(["qemu-riscv64", f"{BASE}/shim_rv", f"{BASE}/B2.bin"], src.encode())
     if not code: return False
+    if kind == "STRICT": return True
     fn = f"{T}/base.bin"; open(fn, "wb").write(code)
-    return [list(q(["qemu-riscv64", f"{BASE}/shim_rv", fn], bytes(i), 60)[0] or b"") for i in ins] == nres["rv"]
+    return [list(q(["qemu-riscv64", f"{BASE}/shim_rv", fn], bytes(i), 60)[0] or b"") for i in ins] == nano(("b", src, ins, ["rv"]))["rv"]
 
 if __name__ == "__main__":
     summary, findings = {}, []
@@ -411,11 +436,12 @@ if __name__ == "__main__":
                 if not mut: accepted.append((src, mp))
                 return
             if v[0] == "RESOURCE": st["resource"] += 1; print(f"RESOURCE {tag}: {v[1]}"); return
-            old = v[0] != "TARGETS" and on_base(src, ins, n)
-            st[("base_" if old else "") + ("strict" if v[0] == "STRICT" else "mismatch")] += 1
+            old = on_base(src, ins, v[0])
             only = None if v[0] == "TARGETS" else [next(t for t, o in n.items() if v[0] == "STRICT" or v[1].startswith(t))]
             nsh[old] += 1
-            small = shrink(src, mp, ins, v[0], only) if nsh[old] <= (2 if old else 6) else src
+            small = shrink(src, mp, ins, v[0], only) if nsh[old] <= (2 if old else 12) else src
+            old = old or on_base(small, ins, v[0])
+            st[("base_" if old else "") + ("strict" if v[0] == "STRICT" else "mismatch")] += 1
             fn = f"{D}/findings/{SEED}_{tag}_{v[0]}{'_base' if old else ''}"
             open(fn + ".lean", "w", newline="").write(src); open(fn + ".min.lean", "w", newline="").write(small)
             det = check_one(small, mp, ins, only=only)
