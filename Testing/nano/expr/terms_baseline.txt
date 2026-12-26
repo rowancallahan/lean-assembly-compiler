@@ -1,0 +1,46 @@
+# terms.py: known differences (`TEXTHASH def kind TERMSHASH`) and floors (`floor MODE set compared equal`). TERM_CHECK.md
+floor fast examples 9 22
+floor fast kernels 28 205
+floor fast kernels-natural 3 10
+floor fast probes 357 906
+floor fast fuzz-nanogen 62 252
+floor fast hand-probes 125 589
+floor fast base-gaps 0 0
+floor fast widen_probe 78 130
+floor fast letnl_probe 32 90
+floor fast layout_probe 25 52
+floor fast fuzz-feat 58 295
+floor full examples 9 22
+floor full kernels 28 205
+floor full kernels-natural 3 10
+floor full probes 357 906
+floor full fuzz-nanogen 626 2570
+floor full hand-probes 125 589
+floor full base-gaps 0 0
+floor full widen_probe 78 130
+floor full letnl_probe 32 90
+floor full layout_probe 25 52
+floor full fuzz-feat 491 2474
+floor full fuzz-feat-mutants 169 859
+floor full E 1 346
+floor full C 1 388
+d3a08d10156a - lean-rejects -  # base-gaps/base_gaps0
+4106a9cd3bfe - lean-rejects -  # base-gaps/base_gaps1
+b6df3be3a5e7 - lean-rejects -  # base-gaps/base_gaps10
+8ae4b4fb5f24 - lean-rejects -  # base-gaps/base_gaps11
+8a5a5cbfe421 - lean-rejects -  # base-gaps/base_gaps2
+9c79026b9fb2 - lean-rejects -  # base-gaps/base_gaps3
+6ca514f2bc3b - lean-rejects -  # base-gaps/base_gaps4
+494d45ee5cbc - lean-rejects -  # base-gaps/base_gaps5
+316048759625 - lean-rejects -  # base-gaps/base_gaps6
+67a375eeb2f8 - lean-rejects -  # base-gaps/base_gaps7
+6eba64d29d32 - lean-rejects -  # base-gaps/base_gaps8
+ed44a7c71945 - lean-rejects -  # base-gaps/base_gaps9
+74f784909031 - lean-rejects -  # fuzz-feat/base52
+08c692ae73fb - lean-rejects -  # fuzz-feat/base69
+a9f109ad4ecc - lean-rejects -  # fuzz-feat/cmp97
+692ff5bba72d - lean-rejects -  # fuzz-nanogen/g1037
+2dd416761935 - lean-rejects -  # fuzz-nanogen/g1229
+bb69cb837333 - lean-rejects -  # fuzz-nanogen/g1245
+0a592efb17c5 - lean-rejects -  # fuzz-nanogen/g1430
+bf1e565a40c4 - lean-rejects -  # fuzz-nanogen/g376
