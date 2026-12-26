@@ -108,7 +108,8 @@ theorem out_le {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (hL 
     rw [List.length_map]; exact hl
   · have hr' : RS p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RS; rw [← e]; exact hr
     have := room_lt (by omega) (by omega) (by omega) hr'
-    unfold Msp at hlM; omega
+    have hle : Msp p x ≤ wl := Nat.le_trans hlM hmem
+    unfold Msp at hle; exfalso; omega
   · rw [hSem] at hS; cases hS
 
 /-- **every run of a compiled program, on any general target** -/
