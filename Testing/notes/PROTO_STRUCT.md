@@ -124,4 +124,24 @@ under the `Nano.+` glob of `Main/lakefile-arm.toml` and are imported by nothing.
 all generated files are unchanged (`generated.py --check`).
 Build time: +2.2 s of module time (StructSpec 1.9 s, StructTop and StructTests < 0.4 s each); no slowdown.
 
-GATE_RESULTS
+`ROOT=1 X86=1 Testing/scripts/main_checks.sh` at d831045e: exit 1, only from the two steps whose dependency is missing.
+
+| step | result |
+|---|---|
+| generated, spec | PASS (222 generated inputs/outputs as recorded; Spec/ = FROZEN.sha256) |
+| joint | PASS (8 finals: propext, Classical.choice, Quot.sound) |
+| leanchecker | PASS (838 s) |
+| nocap | PASS |
+| bridge, close_e2e | PASS (BridgeReal builds; 16/16 fragments true) |
+| prelude | PASS (sha256 pins, PreOk true) |
+| selfhost | PASS (SELFHOST GATE PASSED: B3 = B2, ARM fixpoints, cross matrix, subset, ast) |
+| fuzz_lean, fuzz_qemu, fuzz_j | PASS |
+| leanc | PASS (LeanC regenerates identically; CLean builds) |
+| x86 | **FAIL: `../deps/kraken` not on this machine** (not run; x86 fixpoint not checked here) |
+| root | **FAIL: `../deps/sail-riscv-lean-435` not on this machine** (not run) |
+| rv, mathlib | SKIP (same missing dependency) |
+| arm | SKIP (ARM=1 not set: no ARM model here) |
+| prelude_reexport, nk_lean | SKIP (no `leanexport`; not in this tree) |
+
+Not run for lack of the dependency: `review_axioms.sh`, `sorry_scan.sh` (root package); the three new files contain no
+`sorry` / `admit` / `native_decide` / `axiom` (grep), and `compileS_correct`, `lower_plain` print the 3 standard axioms.
