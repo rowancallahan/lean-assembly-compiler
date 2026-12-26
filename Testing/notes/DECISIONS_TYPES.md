@@ -9,6 +9,9 @@ bridge/Bridge/{GenBits,Close/Prelude}.lean, Testing/denotes_real/TinyG.lean. con
 
 ## Decisions needed from you
 
+**Answered 2026-12-26:** D1 yes (temporary, see MUST_FIX_NAT_64BIT.md), D4 yes, D7 yes. D2 and D3 wait for the
+structure trial. Details: ROADMAP.md, OWNER DECISIONS.
+
 | # | question (answer in one line) | recommendation |
 |--:|---|---|
 | D1 | When an exact `Nat` / `Int` result does not fit in 64 bits, may the program stop with the existing capacity stop (`Stop.cap`, status −2), so `NoCap` covers it and the headline text stays as it is? | **yes** (alternatives: a new premise + status code; or big numbers on the heap) |

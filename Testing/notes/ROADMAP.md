@@ -5,6 +5,18 @@
 Goal of each row: `ImplementsMapped code f` for the named Lean function `f`, RISC-V first, then ARM.
 "Needs" = what the compiler lacks today (see `Testing/notes/archive/ARRAYS.md` for the current language).
 
+## !! MUST COME BACK TO (owner, 2026-12-26) !!
+**`Nat` and `Int` stop at 64 bits; Lean's do not.** Allowed for now only as a reject or a visible stop, never a wrong
+answer. nano is not finished until this is fixed: [MUST_FIX_NAT_64BIT.md](MUST_FIX_NAT_64BIT.md).
+
+## OWNER DECISIONS (2026-12-26), on DECISIONS_TYPES.md
+* D1 yes, temporary: stop when a `Nat`/`Int` does not fit in 64 bits, under the rules in MUST_FIX_NAT_64BIT.md.
+* D4 yes: `Option` may be added to the prelude. Monads (`do`) may be added too.
+* D7 yes: ParSpec / emitXs / SemCore may change before they move into Spec/. nano's meaning must match Lean's.
+* Checking that match: self-hosting must be correct, and emitted terms are to be compared with Lean's own terms.
+* D2, D3 open: they wait for the trial that compiles a structure from Lean's exported term. D5, D6, D8 not discussed.
+* "All checks pass" is not "finished". The owner's own review (reading Spec and proofs, fuzzing the spec) comes after.
+
 ## DESIGN DECISIONS (owner, 2026-12-04)
 * Keep the hand-proved lexer / desugar / parser (no parser-certificate approach).
 * Keep proving down to the real ISA models (Sail RISC-V, DeepMind ARM).
