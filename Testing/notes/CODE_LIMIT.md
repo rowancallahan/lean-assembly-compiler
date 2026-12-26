@@ -2,7 +2,7 @@
 
 Branch `keep_round1_codelimit`, measured on bf30b4fa, merged with `keep_round1_wave1` @ 26ce131e. Step 1 (d1, this page) is built.
 **Status: all steps of `main_checks.sh` up to the RISC-V headline pass on the tree merged with 26ce131e (ARM, x86-64 and RISC-V
-included). The root step failed in the test module `SelfInQuiet` (stale generated list, fixed); its rerun is open.**
+included). The root step failed in the test module `SelfInQuiet` (stale generated list); fixed, its rerun passes.**
 
 ## Step 1 (d1): no push for a simple right operand
 
