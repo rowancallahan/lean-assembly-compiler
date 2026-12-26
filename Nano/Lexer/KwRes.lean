@@ -3,8 +3,8 @@ lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the wo
 [A-Za-z0-9_']) is no identifier Lean accepts: it starts with `'` (Lean reads a character literal) or is one of
 `resWords`.  `resWords`: the words of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable`) that plain `lean`
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
-end namespace section open private`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` keeps
-from the parser.  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
+end namespace section open private`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
+`DsSpec.holes` keep from the parser.  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
 found: Testing/notes/LEX_KEYWORDS.md.  Rejecting a word Lean accepts only narrows nano; accepting one Lean rejects
 would break the strict subset, so the list errs on the side of more words. -/
 namespace KwRes

@@ -128,8 +128,9 @@ as the plain decimal; keep_round1_lexsmall; the same branch makes `step` reject 
 list, `attrOnce`, as Lean does) and CR LF line ends (CR is whitespace only before LF, as in
 Lean); `widen_probe.py` (main_checks) checks them against Lean.
 **Keywords (keep_round1_lexkw, Testing/notes/LEX_KEYWORDS.md):** `step`'s identifier rule rejects `KwRes.reserved`
-(Nano/Lexer/KwRes.lean, trusted, 168 Lean keywords probed against Lean, and `'`-initial words), and `ds0` rejects an output
-that still holds a `match`, `with` or `_` identifier (`noMatch`); `kw_probe.py` (main_checks) checks them against Lean.
+(Nano/Lexer/KwRes.lean, trusted, 168 Lean keywords probed against Lean, and `'`-initial words), `ds0` rejects an output
+that still holds a `match` or `with` identifier (`noMatch`), and `holes` (the last step of `ds`) gives a `_` in binder position
+(`zone`) the unspellable name `#` and rejects any other `_`; `kw_probe.py` (main_checks) checks them against Lean.
 The fuzz generator indents such text past every `match` / `|` column (its first line's prefix included).
 C: `u86`/`u87` (a shift below a node) in `u33`; `u88`/`u89` (a literal-only leaf) in `u75`/`u85`; proofs NumPLw
 (`u87_ok`, `shR`), NumPDef (`U88_ok`, `u89_ok`, `u85_ok`/`u76_ok`/`u75_ok` with `wl`/`wlF`).

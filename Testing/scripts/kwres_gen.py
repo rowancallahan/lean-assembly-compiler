@@ -6,7 +6,7 @@
 WORDS: every word of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable` after `import Lean`, the words of
 [A-Za-z_][A-Za-z0-9_']*) that plain `lean` (no import, as nano's programs) rejects as a `let` name, as a parameter
 name and as a def name (Testing/notes/LEX_KEYWORDS.md), minus the words nano's lexer already treats (`def let if then
-else end namespace section open private`) and the three the desugaring reads (`match with _`: DsSpec.noMatch)."""
+else end namespace section open private`) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes)."""
 import os, sys
 
 WORDS = """Prop Sort StateRefT Type abbrev add_decl_doc assert_not_exists assert_not_imported at attribute axiom bif
