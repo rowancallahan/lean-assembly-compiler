@@ -229,19 +229,18 @@ theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = 
   op_cases h <;> rfl
 
 theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧ (PG f) ∧ (PT f) ∧ (PU f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ })
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U <;> intro f <;> constructor
+  -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal
+  all_goals try (intros; first | assumption | (rename_i n h; exact n h))
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     have hw : nx1 + s.width ≤ Γ.length := by omega
     refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (Sh.kinds_length s) hw
       (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
     exact t2 _ (EnvT.push x s (hΓ.mono m1) (Nat.le_refl _) hw) (by rw [setK_length (by rw [Sh.kinds_length]; exact hw)]; omega) S ks hS hk
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     have hw : nx1 + l.width + rr.width ≤ Γ.length := by omega
     have hl1 : nx1 + l.kinds.length + rr.kinds.length ≤ Γ.length := by rw [Sh.kinds_length, Sh.kinds_length]; exact hw
@@ -253,49 +252,52 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     have e2 := EnvT.push y rr e1 (Nat.le_refl _) (by rw [hL1]; omega)
     refine t2 _ e2 ?_ S ks hS hk
     rw [setK_length (by rw [hL1, Sh.kinds_length]; omega), hL1]; omega
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ hua _ _ hub _ _ hj ⟨m1, t1⟩ ⟨m2, t2⟩
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ hua _ _ hub _ _ hj ⟨m1, t1⟩ ⟨m2, t2⟩
       ⟨m3, t3⟩ ⟨m4, t4⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     obtain ⟨k1, k2⟩ := join_fits hj hk
     refine TyN.ite (by split <;> simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
       (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
       (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
-  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ ⟨m1, t1⟩ ⟨m2, t2⟩ ⟨m3, t3⟩
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ ⟨m1, t1⟩ ⟨m2, t2⟩ ⟨m3, t3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     exact t3 Γ (SOK cx true) (hΓ.mono m2) hl (fun S ks _ hk => t2 Γ hΓ (by omega) S ks (sok_false _ _) hk)
       (fun _ ks hk => t2 Γ hΓ (by omega) none ks (sok_false _ _) hk) S ks hS hk
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno _ ⟨m1, t1⟩ ⟨m3, t3⟩
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno _ ⟨m1, t1⟩ ⟨m3, t3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     refine t3 Γ (SOK cx tl) (hΓ.mono m1) hl (fun S ks hS hk => t1 Γ hΓ (by omega) S ks hS hk) ?_ S ks hS hk
     rintro ⟨t, r', rfl, ho⟩ ks hk
     cases tl
     · exact t1 Γ hΓ (by omega) none ks (sok_false _ _) hk
     · rw [hno t r' rfl rfl] at ho; cases ho
-  -- pLoop
-  · intro cx minp a ta ts nx; exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
-  · intro cx minp a ta t k r' nx op p e ty rr nxr hop _ hu _ _ ⟨m3, t3⟩
+  case L.ret =>
+    intro cx minp a ta ts nx; exact ⟨Nat.le_refl _, fun Γ Q _ _ ha _ => ha⟩
+  case L.shift =>
+    intro cx minp a ta t k r' nx op p e ty rr nxr hop _ hu _ _ ⟨m3, t3⟩
     have hrng := opInfo_rng hop
     have hO : Opf (Tok.k t :: Tok.num k :: r') := ⟨t, _, rfl, by simp [hop]⟩
     refine ⟨m3, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
     have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a (.const (UInt64.ofNat k))) [.w] :=
       fun S => .bin hrng (ha0 hO _ (isU_fits hu)) .const
     exact t3 Γ Q hΓ hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hu _ _ hub _ ⟨m2, t2⟩ ⟨m3, t3⟩
     have hrng := opInfo_rng hop
     have hO : Opf (Tok.k t :: r) := ⟨t, r, rfl, by simp [hop]⟩
     refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
     have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
       fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
     exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 hp _ ⟨m1, hl1, t1⟩
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
-  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ hne ⟨m1, hl1, t1⟩
+  case A.cont =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ hne ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     rcases hS with hS | hS | hS
     · cases hS
@@ -304,7 +306,8 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
       subst hS'
       have := dropInp_ty (D := DT cx) (Γ := Γ) _ _ hl1 (t1 Γ hΓ hl)
       exact .cont (mkPairFlat_ty this hne)
-  · -- G5: non-tail self-call
+  case A.self =>
+    -- G5: non-tail self-call
     intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ hfs _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks _ hk => ?_⟩
     have hk' : ks = cx.sres.kinds := by simpa [Ty.fits] using hk
@@ -313,49 +316,57 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
     · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl))
     · simp [DT, hself]
-  · intro cx tl n r nx e ty r' nx' _ _ _ nc
+  case A.call =>
+    intro cx tl n r nx e ty r' nx' _ _ _ nc
     exact nc.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
-  -- pCallDef
-  · intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
+  case C =>
+    intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
     cases hk
     exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
-  -- pArgs
-  · intro cx ts nx; exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ hm _ ⟨m1, t1⟩ ⟨m2, hl2, t2⟩
+  case G.nil =>
+    intro cx ts nx; exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
+  case G.cons =>
+    intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ hm _ ⟨m1, t1⟩ ⟨m2, hl2, t2⟩
     refine ⟨by omega, by simp [hl2], fun Γ hΓ hl i h1 h2 => ?_⟩
     cases i with
     | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
     | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
-  -- pAtom
-  · intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .const⟩
-  · intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
-  · intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
-  · intro cx tl n r nx slot s hf
+  case T.num =>
+    intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .const⟩
+  case T.lnil =>
+    intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
+  case T.bnew =>
+    intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
+  case T.var =>
+    intro cx tl n r nx slot s hf
     refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     exact .loc ((hΓ.1 _ (findEnv_mem hf)).2.2 s rfl)
-  · intro cx tl n r nx slot hf
+  case T.inp =>
+    intro cx tl n r nx slot hf
     refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     have := (hΓ.1 _ (findEnv_mem hf)).2.1
     exact .loc ⟨by simpa [Ps.width] using this, by simp⟩
-  · intro cx tl n r nx id d _ hd hp
+  case T.const =>
+    intro cx tl n r nx id d _ hd hp
     refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     have hp' : d.params = [] := by simpa using hp
     exact .call (ps := []) .nil (by rw [DT_get hd]; simp [sigOf, hp'])
-  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩ ⟨m3, k3⟩
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩ ⟨m3, k3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     have := TyL.cons (k2 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k3 Γ (hΓ.mono m2) hl none) .nil)
     simp only [List.append_nil] at this
     exact .pair this
-  -- pTup
-  · intro cx r nx e t r2 nx1 s _ hs ⟨m1, k1⟩
+  case U.last =>
+    intro cx r nx e t r2 nx1 s _ hs ⟨m1, k1⟩
     exact ⟨m1, fun Γ hΓ hl S => k1 Γ hΓ hl S _ (.inl rfl) (tyShape_fits hs)⟩
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩
+  case U.more =>
+    intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩
     refine ⟨by omega, fun Γ hΓ hl S => ?_⟩
     have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil)
     simp only [List.append_nil] at this

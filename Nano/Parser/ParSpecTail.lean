@@ -62,19 +62,22 @@ theorem flip_all (f : Nat) :
     (HT (fun f cx tl ts nx _ _ r nx' => tl = true →
       (pAtom f cx false ts nx = none) ∨ (∃ e' ty', pAtom f cx false ts nx = some (e', ty', r, nx'))) f) ∧
     (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: nothing is asked, or the tail flag is off, or the clause does not depend on the flag
+  all_goals first
+    | (intros; trivial)
+    | (intros; refine Or.inr ⟨?_, ?_, ?h⟩; case h => (simp only [pApp, pAtom, *]; first | done | rfl))
+    | skip
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl
     simp only [pExpr, hw, Option.bind_some, hs]
     rcases nb htl with h | ⟨b', tb', h⟩ <;> simp [h]
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl
     simp only [pExpr, hw, Option.bind_some, hs]
     rcases nb htl with h | ⟨b', tb', h⟩ <;> simp [h]
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ _ _ _ nt ne htl
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ _ _ _ nt ne htl
     simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub]
     rcases nt htl with h | ⟨t', tt', h⟩
     · simp [h]
@@ -82,54 +85,32 @@ theorem flip_all (f : Nat) :
       rcases ne htl with h2 | ⟨e', te', h2⟩
       · simp [h2]
       · simp only [h2, Option.bind_some]; cases tt'.join te' <;> simp
-  · intro cx tl ts nx e ty r nx' _ hft nb htl; rw [hft]; exact nb htl
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' hl _ _ _ _
+  case E.bin =>
+    intro cx tl ts nx e ty r nx' _ hft nb htl; rw [hft]; exact nb htl
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' hl _ _ _ _
     refine .inr ⟨e, ty, ?_⟩; simp only [pBin, ha', Option.bind_some]; exact hl
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno hl na _ htl
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno hl na _ htl
     subst htl
     have hts : ∀ t r', r1 = .k t :: r' → opInfo t = none := fun t r' h => by simpa using hno t r' rfl h
     cases pLoop_noop hts hl
     rcases na rfl with h | ⟨a', ta', h⟩
     · exact .inl (by simp [pBin, h])
     · refine .inr ⟨a', ta', ?_⟩; simp only [pBin, h, Option.bind_some]; exact pLoop_noop_ex hts hl a' ta'
-  -- pLoop
-  · intros; trivial
-  · intros; trivial
-  · intros; trivial
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 hp hg _ _
-    exact .inr ⟨.prim pid (dropInp ps (as.map (·.1))), .s rs, by simp only [pApp, hp, hg, Option.map_some]⟩
-  · intro cx tl ts nx e ty r nx' _ hft nt htl; rw [hft]; exact nt htl
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 hn hself hsn hfn hg _ _ _
-    exact .inr ⟨.call cx.defs.length (.loc 0 1 :: dropInp sps (as.map (·.1))), .s cx.sres,
-      by simp [pApp, hn, hself, hsn, hfn, hg]⟩
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ h; cases h
-  · intro cx tl n r nx e ty r' nx' _ hc hft _ _; rw [hft]; exact .inr ⟨e, ty, hc⟩
-  -- pCallDef
-  · intros; trivial
-  -- pArgs
-  · intros; trivial
-  · intros; trivial
-  -- pAtom
-  · intro cx tl k r nx _; exact .inr ⟨.const (UInt64.ofNat k), .lit, by simp only [pAtom]⟩
-  · intro cx tl r nx _; exact .inr ⟨.prim 5 [], .s .ls, by simp only [pAtom]⟩
-  · intro cx tl r nx _; exact .inr ⟨.prim 5 [], .s .bf, by simp only [pAtom]⟩
-  · intro cx tl n r nx slot s hn _; exact .inr ⟨.loc slot s.width, .s s, by simp only [pAtom, hn]⟩
-  · intro cx tl n r nx slot hn _; exact .inr ⟨.loc slot 0, .inp, by simp only [pAtom, hn]⟩
-  · intro cx tl n r nx id d hn hd hp _; exact .inr ⟨.call id [], .s d.res, by simp [pAtom, hn, hd, hp]⟩
-  · intro cx tl r nx e t r2 nx1 _ n1 htl
+  case A.atom =>
+    intro cx tl ts nx e ty r nx' _ hft nt htl; rw [hft]; exact nt htl
+  case T.paren =>
+    intro cx tl r nx e t r2 nx1 _ n1 htl
     rcases n1 htl with h | ⟨e', t', h⟩
     · exact .inl (by simp [pAtom, h])
     · exact .inr ⟨e', t', by simp [pAtom, h]⟩
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ he1 hs hu ne _ _ htl
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ he1 hs hu ne _ _ htl
     rcases ne htl with h | ⟨e', t', h⟩
     · rw [he1] at h; cases h
     · rw [he1] at h; cases h
       exact .inr ⟨.pair [e1, e2], .s (.p s1 st), by simp [pAtom, he1, hs, hu]⟩
-  -- pTup
-  · intros; trivial
-  · intros; trivial
 
 /-- when a parse succeeds both with `tl = false` and with `tl = true`, they stop at the same token and slot counter -/
 theorem tl_same {f cx ts nx e ty r nx' e' ty' r' nx''} (h : pExpr f cx false ts nx = some (e, ty, r, nx'))
@@ -157,61 +138,28 @@ theorem down_all (f : Nat) :
     (HT (fun f cx tl ts nx e ty r nx' => tl = true → e.tailCont = false →
       pAtom f cx false ts nx = some (e, ty, r, nx')) f) ∧
     (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl hn
-    simp only [Nd.tailCont] at hn
-    simp only [pExpr, hw, Option.bind_some, hs, nb htl hn, Option.map_some]
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl hn
-    simp only [Nd.tailCont] at hn
-    simp only [pExpr, hw, Option.bind_some, hs, nb htl hn, Option.map_some]
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ hj _ _ nt ne htl hn
-    simp only [Nd.tailCont, Bool.or_eq_false_iff] at hn
-    simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub, nt htl hn.1, ne htl hn.2, hj, Option.map_some]
-  · intro cx tl ts nx e ty r nx' _ hft nb htl hn; rw [hft]; exact nb htl hn
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' hl _ _ _ _ _
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: nothing is asked, or the tail flag is off, or the clause evaluates to the same result with the flag
+  -- off (its sub-results do, or do not depend on the flag)
+  all_goals first
+    | (intros; trivial)
+    | (intros; simp_all [pExpr, pApp, pAtom, Nd.tailCont]; done)
+    | skip
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' hl _ _ _ _ _
     simp only [pBin, ha', Option.bind_some]; exact hl
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno hl na _ htl hn
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ hno hl na _ htl hn
     subst htl
     have hts : ∀ t r', r1 = .k t :: r' → opInfo t = none := fun t r' h => by simpa using hno t r' rfl h
     cases pLoop_noop hts hl
     simp only [pBin, na rfl hn, Option.bind_some]; exact hl
-  -- pLoop
-  · intros; trivial
-  · intros; trivial
-  · intros; trivial
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 hp hg _ _ _; simp only [pApp, hp, hg, Option.map_some]
-  · intro cx tl ts nx e ty r nx' _ hft nt htl hn; rw [hft]; exact nt htl hn
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ _ _ hn; simp [Nd.tailCont] at hn
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ h; cases h
-  · intro cx tl n r nx e ty r' nx' _ hc hft _ _ _; rw [hft]; exact hc
-  -- pCallDef
-  · intros; trivial
-  -- pArgs
-  · intros; trivial
-  · intros; trivial
-  -- pAtom
-  · intros; simp only [pAtom]
-  · intros; simp only [pAtom]
-  · intros; simp only [pAtom]
-  · intro cx tl n r nx slot s hn _ _; simp only [pAtom, hn]
-  · intro cx tl n r nx slot hn _ _; simp only [pAtom, hn]
-  · intro cx tl n r nx id d hn hd hp _ _; simp [pAtom, hn, hd, hp]
-  · intro cx tl r nx e t r2 nx1 _ n1 htl hn; simp only [pAtom, n1 htl hn, Option.bind_some]
-  · -- the tuple: the first component was parsed twice; the two parses stop at the same `,`
+  case T.tup =>
+    -- the tuple: the first component was parsed twice; the two parses stop at the same `,`
     intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 he he1 hs hu _ _ _ htl _
     subst htl
     obtain ⟨rfl, rfl⟩ := tl_same he1 he
     simp [pAtom, he1, hs, hu]
-  -- pTup
-  · intros; trivial
-  · intros; trivial
 
 theorem tl_down (f : Nat) :
     (∀ cx ts nx r, pExpr f cx true ts nx = some r → r.1.tailCont = false → pExpr f cx false ts nx = some r) ∧
@@ -234,42 +182,23 @@ theorem nobot_all (f : Nat) :
     (HL (fun _ _ _ _ ta _ _ _ ty _ _ => ta ≠ .bot → ty ≠ .bot) f) ∧ (HA (fun _ _ tl _ _ _ ty _ _ => tl = false → ty ≠ .bot) f) ∧
     (HC (fun _ _ _ _ _ _ ty _ _ => ty ≠ .bot) f) ∧ (HG (fun _ _ _ _ _ _ _ _ => True) f) ∧
     (HT (fun _ _ tl _ _ _ ty _ _ => tl = false → ty ≠ .bot) f) ∧ (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ _ nb; exact nb
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nb; exact nb
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ hj _ _ nt _ h
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: nothing is asked, or the tail flag is on, or the type is a sub-result's (`n`), or visibly not `bot`
+  all_goals first
+    | (intros; trivial)
+    | (intros; rename_i n h; exact n h)
+    | (intros; rename_i n _; exact n)
+    | (intros; simp; done)
+    | skip
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ hj _ _ nt _ h
     exact join_ne_bot hj (nt h)
-  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ _ _ h; cases h
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
-  -- pLoop
-  · intro cx minp a ta ts nx h; exact h
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl _; exact nl (by simp)
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
-  -- pApp
-  · intros; simp
-  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ _ h; cases h
-  · intros; simp
-  · intro cx tl n r nx e ty r' nx' _ _ _ nc _; exact nc
-  -- pCallDef
-  · intros; simp
-  -- pArgs
-  · intros; trivial
-  · intros; trivial
-  -- pAtom
-  iterate 6 (intros; simp)
-  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
-  · intros; simp
-  -- pTup
-  · intros; trivial
-  · intros; trivial
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
+  case L.shift =>
+    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl _; exact nl (by simp)
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
 
 /-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag) -/
 theorem nobot (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
@@ -321,30 +250,33 @@ theorem up_all (f : Nat) :
     (HT (fun f cx tl ts nx e ty r nx' => tl = false → e.SP cx.defs.length →
       ∃ e' ty', (pAtom f cx true ts nx = some (e', ty', r, nx')) ∧ (Ty.R ty' ty)) f) ∧
     (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl hsp
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: nothing is asked, or the tail flag is on, or the clause does not depend on the flag
+  all_goals first
+    | (intros; trivial)
+    | (intros; refine ⟨?_, _, ?h, Ty.R_refl _⟩; case h => (simp only [pApp, pAtom, *]; first | done | rfl))
+    | skip
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl hsp
     obtain ⟨b', tb', hb', R⟩ := nb htl (by simpa [Nd.SP] using hsp)
     exact ⟨.letE nx1 s.width w b', tb', by simp only [pExpr, hw, Option.bind_some, hs, hb', Option.map_some], R⟩
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl hsp
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl hsp
     obtain ⟨b', tb', hb', R⟩ := nb htl (by simpa [Nd.SP] using hsp)
     exact ⟨.letE nx1 (l.width + rr.width) w b', tb',
       by simp only [pExpr, hw, Option.bind_some, hs, hb', Option.map_some], R⟩
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ hj _ _ nt ne htl hsp
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ hj _ _ nt ne htl hsp
     simp only [Nd.SP] at hsp
     obtain ⟨t', tt', ht', R5⟩ := nt htl hsp.1
     obtain ⟨e', te', he', R7⟩ := ne htl hsp.2
     obtain ⟨z', hz', Rz⟩ := join_R R5 R7 hj
     exact ⟨.ite (if c = 23 then 1 else 2) a b t' e', z',
       by simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub, ht', he', hz', Option.map_some], Rz⟩
-  · intro cx tl ts nx e ty r nx' _ hft nb htl hsp; rw [hft]; exact nb htl hsp
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ _ _ h; cases h
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ hl na nl htl hsp
+  case E.bin =>
+    intro cx tl ts nx e ty r nx' _ hft nb htl hsp; rw [hft]; exact nb htl hsp
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ hl na nl htl hsp
     subst htl
     obtain ⟨a', ta', ha', R1⟩ := na rfl (nl hsp)
     by_cases hop : ∃ t r0, (r1 = .k t :: r0) ∧ ((opInfo t).isSome = true)
@@ -357,46 +289,30 @@ theorem up_all (f : Nat) :
         | some x => exact absurd ⟨t, r', h, by simp [ho]⟩ hop
       cases pLoop_noop hts hl
       rw [pBin_true_noop ha' hts]; exact ⟨a', ta', pLoop_noop_ex hts hl a' ta', R1⟩
-  -- pLoop
-  · intro cx minp a ta ts nx h; exact h
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 hp hg _ _ _
-    exact ⟨.prim pid (dropInp ps (as.map (·.1))), .s rs, by simp only [pApp, hp, hg, Option.map_some], Ty.R_refl _⟩
-  · intro cx tl ts nx e ty r nx' _ hft nt htl hsp; rw [hft]; exact nt htl hsp
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ _ h; cases h
-  · -- the non-tail self-call is a CONTINUE with the flag on: it needs a non-fuel argument, which `SP` gives
+  case L.shift =>
+    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
+  case A.atom =>
+    intro cx tl ts nx e ty r nx' _ hft nt htl hsp; rw [hft]; exact nt htl hsp
+  case A.self =>
+    -- the non-tail self-call is a CONTINUE with the flag on: it needs a non-fuel argument, which `SP` gives
     intro cx n fn r1 nx sn sps s0 as r2 nx2 hn hself hsn hfn hg _ _ hsp
     cases hd : dropInp sps (as.map (·.1)) with
     | nil => simp [Nd.SP, hd] at hsp
     | cons c cs =>
       exact ⟨.cont (mkPairFlat (c :: cs)), .bot, by simp [pApp, hn, hself, hsn, hfn, hg, hd], Or.inr (Or.inl rfl)⟩
-  · intro cx tl n r nx e ty r' nx' _ hc hft _ _ _; rw [hft]; exact ⟨e, ty, hc, Ty.R_refl _⟩
-  -- pCallDef
-  · intros; trivial
-  -- pArgs
-  · intros; trivial
-  · intros; trivial
-  -- pAtom
-  · intro cx tl k r nx _ _; exact ⟨.const (UInt64.ofNat k), .lit, by simp only [pAtom], Ty.R_refl _⟩
-  · intro cx tl r nx _ _; exact ⟨.prim 5 [], .s .ls, by simp only [pAtom], Ty.R_refl _⟩
-  · intro cx tl r nx _ _; exact ⟨.prim 5 [], .s .bf, by simp only [pAtom], Ty.R_refl _⟩
-  · intro cx tl n r nx slot s hn _ _; exact ⟨.loc slot s.width, .s s, by simp only [pAtom, hn], Ty.R_refl _⟩
-  · intro cx tl n r nx slot hn _ _; exact ⟨.loc slot 0, .inp, by simp only [pAtom, hn], Ty.R_refl _⟩
-  · intro cx tl n r nx id d hn hd hp _ _; exact ⟨.call id [], .s d.res, by simp [pAtom, hn, hd, hp], Ty.R_refl _⟩
-  · intro cx tl r nx e t r2 nx1 _ n1 htl hsp
+  case T.paren =>
+    intro cx tl r nx e t r2 nx1 _ n1 htl hsp
     obtain ⟨e', t', he', R⟩ := n1 htl hsp
     exact ⟨e', t', by simp only [pAtom, he', Option.bind_some], R⟩
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 he he1 hs hu ne _ _ htl hsp
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 he he1 hs hu ne _ _ htl hsp
     subst htl
     have hq : (e, t, Tok.k 15 :: r0, nx0) = (e1, t1, r1, nx1) := Option.some.inj (he.symm.trans he1)
     simp only [Prod.mk.injEq] at hq; obtain ⟨rfl, rfl, rfl, rfl⟩ := hq
     obtain ⟨e', t', he', _⟩ := ne rfl (by simpa [Nd.SP] using hsp)
     exact ⟨.pair [e, e2], .s (.p s1 st), by simp [pAtom, he', he, hs, hu], Ty.R_refl _⟩
-  -- pTup
-  · intros; trivial
-  · intros; trivial
 
 theorem tl_up_ex (f : Nat) :
     (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.1.SP cx.defs.length →

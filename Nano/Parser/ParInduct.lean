@@ -16,9 +16,14 @@ Such a property evaluates the other parse on the clause's tokens (`simp only [pE
 are fall-throughs (`ExprCl.bin`, `AppCl.atom`, `AppCl.call`: taken for the tokens no earlier clause matches) the clause
 gives the equation itself (`hft`).  A property that ignores the fuel writes `fun _ cx … => …`.
 
-A new grammar clause = one new field here (and its line in the step proof); each property then fails to build with
-"missing field", and needs exactly the new clause's own argument.  Users: SelfOKP, MainTyP, ParSerLen, ParSpecTail,
-ParSpecLen, NoContZ.
+How a property is written: `refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor` gives one goal
+per clause, tagged `E.let_ … U.more` (function letter, clause name; `C` for `pCallDef`'s one clause).  A default tactic
+(`all_goals first | … | skip`) closes the clauses that need no argument of their own for this property (pass-throughs:
+the result is a sub-result's; clauses nothing is asked of; …); the others are `case E.ite => …`.
+
+A new grammar clause = one new field here (and its line in the step proof).  Each property then either closes the new
+goal by its default, or stops with `unsolved goals case T.<name>` and needs exactly that clause's own argument.
+Users: SelfOKP, MainTyP, ParSerLen, ParSpecTail, ParSpecLen, NoContZ.
 * `NdCl`, `nd_all`, `pExpr_nd`: the instance for a node predicate `P : Nd → Prop` closed under the constructors the
   parser uses (users: OwnWF `NdAr`, DBPar `PAr`): a new clause that builds its node from these constructors needs no
   edit in those users. -/
@@ -520,60 +525,65 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     (HC (fun _ _ _ _ _ e _ _ _ => P e) f) ∧
     (HG (fun _ _ ps _ _ as _ _ => (as.length = ps.length) ∧ (∀ x ∈ as, P x.1)) f) ∧
     (HT (fun _ _ _ _ _ e _ _ _ => P e) f) ∧ (HU (fun _ _ _ _ e _ _ _ => P e) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
-  · intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal
+  all_goals try (intros; first | assumption | (rename_i n h; exact n h))
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
+  case E.ite =>
+    intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
     exact c.ite _ _ _ _ _ na nb nt ne
-  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
-  -- pLoop
-  · intro cx minp a ta ts nx na; exact na
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl (c.bin _ _ _ na (c.const _))
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
+  case L.shift =>
+    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl na; exact nl (c.bin _ _ _ na (c.const _))
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
     exact c.prim _ _ _ _ _ hp (by simp [ng.1]) (fun x hx => by
       obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy)
-  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+  case A.cont =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
     exact c.cont _ (c.mkPairFlat _ (NdCl.args ng.2 _))
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+  case A.self =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
     refine c.call _ _ (fun x hx => ?_)
     rcases List.mem_cons.1 hx with rfl | hx
     · exact c.loc _ _
     · exact NdCl.args ng.2 _ x hx
-  · intro cx tl n r nx e ty r' nx' _ _ _ nc; exact nc
-  -- pCallDef
-  · intro cx n r nx id d as r1 nx1 _ _ ng; exact c.call _ _ (NdCl.args ng.2 _)
-  -- pArgs
-  · intro cx ts nx; exact ⟨rfl, fun _ h => by simp at h⟩
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+  case C =>
+    intro cx n r nx id d as r1 nx1 _ _ ng; exact c.call _ _ (NdCl.args ng.2 _)
+  case G.nil =>
+    intro cx ts nx; exact ⟨rfl, fun _ h => by simp at h⟩
+  case G.cons =>
+    intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
     refine ⟨by simp [ng.1], fun x hx => ?_⟩
     rcases List.mem_cons.1 hx with rfl | hx
     · exact na
     · exact ng.2 x hx
-  -- pAtom
-  · intros; exact c.const _
-  · intros; exact c.nil
-  · intros; exact c.nil
-  · intros; exact c.loc _ _
-  · intros; exact c.loc _ _
-  · intros; exact c.call _ _ (fun _ h => by simp at h)
-  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3
+  case T.num =>
+    intros; exact c.const _
+  case T.lnil =>
+    intros; exact c.nil
+  case T.bnew =>
+    intros; exact c.nil
+  case T.var =>
+    intros; exact c.loc _ _
+  case T.inp =>
+    intros; exact c.loc _ _
+  case T.const =>
+    intros; exact c.call _ _ (fun _ h => by simp at h)
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3
     exact c.pair _ (fun x hx => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> assumption)
-  -- pTup
-  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
+  case U.more =>
+    intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
     exact c.pair _ (fun x hx => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> assumption)
 

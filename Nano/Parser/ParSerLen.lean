@@ -40,56 +40,64 @@ theorem len_all (f : Nat) :
     (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length) f) ∧
     (HT (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
     (HU (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: the clause returns a sub-result as it is (fall-throughs), or builds a node of constant size from
+  -- the tokens it consumed
+  all_goals first
+    | (intros; first | assumption | (rename_i n h; exact n h))
+    | (intros; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega)
+    | skip
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
     simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
-  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; omega
-  -- pLoop
-  · intro cx minp a ta ts nx; omega
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; omega
+  case L.shift =>
+    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl
     simp only [L, Nd.ser, List.length_cons, List.length_append, List.length_nil] at nl ⊢; omega
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nb nl
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nl nb ⊢; omega
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
-  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+  case A.cont =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
     have := L_mkPairFlat (dropInp sps (as.map (·.1))); have := serL_dropInp sps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+  case A.self =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
     simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
     exact g5_bound _ _ _ _ ng
-  · intro cx tl n r nx e ty r' nx' _ _ _ nc; simp only [List.length_cons] at *; omega
-  -- pCallDef
-  · intro cx n r nx id d as r1 nx1 _ _ ng
+  case A.call =>
+    intro cx tl n r nx e ty r' nx' _ _ _ nc; simp only [List.length_cons] at *; omega
+  case C =>
+    intro cx n r nx id d as r1 nx1 _ _ ng
     have := serL_dropInp d.params (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons]; omega
-  -- pArgs
-  · intro cx ts nx; simp [serL]
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
+  case G.nil =>
+    intro cx ts nx; simp [serL]
+  case G.cons =>
+    intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
     simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
-  -- pAtom
-  iterate 6 (intros; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega)
-  · intro cx tl r nx e t r2 nx1 _ n1; simp only [List.length_cons] at *; omega
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ n0 n1 n3
+  case T.paren =>
+    intro cx tl r nx e t r2 nx1 _ n1; simp only [List.length_cons] at *; omega
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ n0 n1 n3
     simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
-  -- pTup
-  · intro cx r nx e t r2 nx1 s _ _ n1; simp only [List.length_cons] at *; omega
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
+  case U.last =>
+    intro cx r nx e t r2 nx1 s _ _ n1; simp only [List.length_cons] at *; omega
+  case U.more =>
+    intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
     simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
 
 theorem pExpr_len {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) :

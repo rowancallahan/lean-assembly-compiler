@@ -99,72 +99,71 @@ theorem sm_all (f : Nat) :
     (HA (fun _ cx _ _ nx e _ _ _ => SM cx nx e) f) ∧ (HC (fun _ cx _ _ nx e _ _ _ => SM cx nx e) f) ∧
     (HG (fun _ cx _ _ nx as _ _ => ∀ x ∈ as, SM cx nx x.1) f) ∧
     (HT (fun _ cx _ _ nx e _ _ _ => SM cx nx e) f) ∧ (HU (fun _ cx _ nx e _ _ _ => SM cx nx e) f) := by
-  refine p_induct (fun _ => { let_ := ?_, letp := ?_, ite := ?_, bin := ?_ }) (fun _ => { op := ?_, one := ?_ })
-    (fun _ => { ret := ?_, shift := ?_, bin := ?_ }) (fun _ => { prim := ?_, atom := ?_, cont := ?_, self := ?_, call := ?_ })
-    (fun _ => { call := ?_ }) (fun _ => { nil := ?_, cons := ?_ })
-    (fun _ => { num := ?_, lnil := ?_, bnew := ?_, var := ?_, inp := ?_, const := ?_, paren := ?_, tup := ?_ })
-    (fun _ => { last := ?_, more := ?_ }) f
-  -- pExpr
-  · intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ nw nb
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal;
+  -- or it builds a leaf (constant, local, primitive without arguments)
+  all_goals first
+    | (intros; first | assumption | (rename_i n h; exact n h))
+    | (intros; first | exact SM_const _ _ _ | exact SM_loc _ _ _ _ | exact SM_prim (fun _ h => by simp at h))
+    | skip
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ nw nb
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
-  · intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw _ _ nw nb
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw _ _ nw nb
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
-  · intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ ht _ _ na nb nt ne
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ ht _ _ na nb nt ne
     have m1 := mB ha; have m2 := mB hb; have m3 := mE ht
     exact SM_ite na (nb.anti m1) (nt.anti (by omega)) (ne.anti (by omega))
-  · intro cx tl ts nx e ty r nx' _ _ nb; exact nb
-  -- pBin
-  · intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' _ _ na' nl; exact nl nx (mA ha') na'
-  · intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl; exact nl nx (mA ha) na
-  -- pLoop
-  · intro cx minp a ta ts nx n0 _ na; exact na
-  · intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl n0 hn0 na
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' _ _ na' nl; exact nl nx (mA ha') na'
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl; exact nl nx (mA ha) na
+  case L.shift =>
+    intro cx minp a ta t k r' nx op p e ty rr nxr _ _ _ _ _ nl n0 hn0 na
     exact nl n0 hn0 (SM_bin na (SM_const _ _ _))
-  · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ hb _ _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
-  -- pApp
-  · intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
-  · intro cx tl ts nx e ty r nx' _ _ nt; exact nt
-  · intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
+  case A.cont =>
+    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
     exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map ng)))
-  · -- G5: a non-tail self-call
+  case A.self =>
+    -- G5: a non-tail self-call
     intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ ng
     exact SM_self (by simp [hself]) (SML_dropInp (SML_map ng))
-  · intro cx tl n r nx e ty r' nx' _ _ _ nc; exact nc
-  -- pCallDef
-  · intro cx n r nx id d as r1 nx1 hd _ ng
+  case C =>
+    intro cx n r nx id d as r1 nx1 hd _ ng
     have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
     exact SM_call hi (SML_dropInp (SML_map ng))
-  -- pArgs
-  · intro cx ts nx; exact fun _ h => by simp at h
-  · intro cx p ps ts nx a ta r1 nx1 as r2 nx2 ha _ _ na ng
+  case G.nil =>
+    intro cx ts nx; exact fun _ h => by simp at h
+  case G.cons =>
+    intro cx p ps ts nx a ta r1 nx1 as r2 nx2 ha _ _ na ng
     have m1 := mT ha
     intro x hx
     rcases List.mem_cons.1 hx with rfl | hx
     · exact na
     · exact (ng x hx).anti m1
-  -- pAtom
-  · intros; exact SM_const _ _ _
-  · intros; exact SM_prim (fun _ h => by simp at h)
-  · intros; exact SM_prim (fun _ h => by simp at h)
-  · intros; exact SM_loc _ _ _ _
-  · intros; exact SM_loc _ _ _ _
-  · intro cx tl n r nx id d _ hd _
+  case T.const =>
+    intro cx tl n r nx id d _ hd _
     exact SM_call (List.getElem?_eq_some_iff.1 (findDef_get hd)).1 (fun _ h => by simp at h)
-  · intro cx tl r nx e t r2 nx1 _ n1; exact n1
-  · intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ he1 _ _ _ n1 n3
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ he1 _ _ _ n1 n3
     have m2 := mE he1
     refine SM_pair fun x hx => ?_
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
     rcases hx with rfl | rfl
     · exact n1
     · exact n3.anti (by omega)
-  -- pTup
-  · intro cx r nx e t r2 nx1 s _ _ n1; exact n1
-  · intro cx r nx e t r2 nx1 s e2 sr r3 nx3 he _ _ n1 n2
+  case U.more =>
+    intro cx r nx e t r2 nx1 s e2 sr r3 nx3 he _ _ n1 n2
     have m1 := mE he
     refine SM_pair fun x hx => ?_
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
