@@ -36,7 +36,7 @@ theorem g31_exact (o : Buf) (p : Nat) (hp : 1 ≤ p) (hp8 : p ≤ 10) :
   unfold g31
   rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [binO, binG, encG, bpush, iu, aluF, g10, g11, g12, g1, g2, g3, g_3, g_19, g_31, g_35, g_51, g_127, g_4095]
+    simp [binO, binG, encG, bpush, iu, aluF, g12, g1, g3, g_31, g_35, g_51, g_127]
 
 theorem g30_exact (o : Buf) : g30 o 8 = o ++ (popT 8).map encG ∧ g30 o 16 = o ++ (popT 16).map encG := by
   constructor <;> simp [g30, popT, encG, bpush, iu, g10, g11, g2]
