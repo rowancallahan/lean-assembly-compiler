@@ -10,4 +10,4 @@ globs = ["Nano.+", "Spec.+"]
 
 [[lean_lib]]
 name = "Trial"
-roots = ["PtUser", "PtUserTable", "PtProof"]
+roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProof", "Companion"]
