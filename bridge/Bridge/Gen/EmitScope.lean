@@ -122,11 +122,17 @@ theorem sc_dropHead : ∀ (y : X) (k : Nat), scX k y = true → scX k y.dropHead
   | .bv _, _, h | .c _ _, _, h | .nat _, _, h | .app _ _, _, h | .lam _ _, _, h | .pi _ _, _, h => by
     simpa [X.dropHead] using h
 
-theorem scX_iteX (k : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : scX k a = true) (hb : scX k b = true)
-    (ht : scX k t = true) (he : scX k e = true) : scX k (iteX r n cmp a b t e) = true := by
-  unfold iteX
+theorem scX_iteC (k : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : scX k a = true) (hb : scX k b = true)
+    (ht : scX k t = true) (he : scX k e = true) : scX k (iteC r n cmp a b t e) = true := by
+  unfold iteC
   have := sc_dropHead a k ha; have := sc_dropHead b k hb
   by_cases hc : cmp = 1 <;> cases n <;> simp [beqInstU, scX_apps, scX, scX_shTy, U, *]
+
+theorem scX_iteX (k : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : scX k a = true) (hb : scX k b = true)
+    (ht : scX k t = true) (he : scX k e = true) : scX k (iteX r n cmp a b t e) = true := by
+  unfold iteX; split
+  · exact scX_iteC k r n 2 hb ha ht he
+  · exact scX_iteC k r n cmp ha hb ht he
 
 /-! ## the induction over `emit` / `args` -/
 

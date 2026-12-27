@@ -129,9 +129,9 @@ theorem AOK_let {Γ : List Sh} {vs : Sh} {vx bx : X}
   refine ⟨max kv (max ka kc), fun k' hk => ?_⟩
   simp [annOk, hkv k' (by omega), hka k' (by omega), hkc k' (by omega)]
 
-theorem AOK_ite {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
+theorem AOK_iteC {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
     (hcmp : cmp = 1 ∨ cmp = 2) (ha : AOK sig Γ a) (hb : AOK sig Γ b) (ht : AOK sig Γ t) (he : AOK sig Γ e) :
-    AOK sig Γ (iteX r n cmp a b t e) := by
+    AOK sig Γ (iteC r n cmp a b t e) := by
   obtain ⟨ka, hka⟩ := ha
   obtain ⟨kb, hkb⟩ := hb
   obtain ⟨kt, hkt⟩ := ht
@@ -140,7 +140,16 @@ theorem AOK_ite {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
   have e3 := hkt k' (by omega); have e4 := hke k' (by omega)
   cases n <;> rcases hcmp with rfl | rfl <;>
-    simp [iteX, beqInstU, ExprSpec.apps, List.foldl, annOk, e1, e2, e3, e4, U]
+    simp [iteC, beqInstU, ExprSpec.apps, List.foldl, annOk, e1, e2, e3, e4, U]
+
+theorem AOK_ite {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
+    (hcmp : cmp = 1 ∨ cmp = 2 ∨ cmp = 4) (ha : AOK sig Γ a) (hb : AOK sig Γ b) (ht : AOK sig Γ t) (he : AOK sig Γ e) :
+    AOK sig Γ (iteX r n cmp a b t e) := by
+  unfold iteX
+  rcases hcmp with rfl | rfl | rfl
+  · exact AOK_iteC (.inl rfl) ha hb ht he
+  · exact AOK_iteC (.inr rfl) ha hb ht he
+  · exact AOK_iteC (.inr rfl) hb ha ht he
 end aok
 
 theorem annOk_lit (sig : String → Option (List Sh × Sh)) (k : Nat) (Γ : List Sh) (s : Sh) (v : Nat) :

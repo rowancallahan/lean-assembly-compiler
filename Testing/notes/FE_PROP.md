@@ -27,8 +27,7 @@ Lean types the numbers around `=` `≠` `≤` `≥` as around `==` and `<=` (all
 One exception, waiting for the rule-5 fix (`keep_round1_rule5`): after `let v : UInt64 := match b + 1 with ..`, Lean refuses `v = 1`, `v ≤ 1`, as it does `v < 1`, but takes `v == 1`.
 The fix refuses that `let` itself, so nothing is needed here. Until then: `fuzz/feat_hand/known/typed_let_prop.txt`, 6 programs, in the step `known_gaps`.
 
-**With `Nat`.** The tokens would work unchanged: `a ≤ b` is `LE.le` for both types, and `(a ≤ b) = ¬ (b < a)` holds on `Nat`. But `cmpDs` turns `>` and `≤` into `<` with the operands xor-ed with 2^64 - 1,
-which is wrong for a `Nat`; a `Nat` comparison needs swapped operands there, for the old spelling as much as for the new one.
+**With `Nat`.** The tokens would work unchanged: `a ≤ b` is `LE.le` for both types, and `(a ≤ b) = ¬ (b < a)` holds on `Nat`. Since `FE_GT.md` `>` has a code of its own (`b < a`), which is right for a `Nat` too.
 
 ## Narrow (Lean accepts, nano refuses)
 Mixtures; a doubled group `((a = b))`; `(a = b) = (c = d)`; `if h : a = b`; `↔`, `→`, `True`, `Not`, `And`, `/\`, `\/`, `decide (a = b)`; a condition as a value (`let c := a = b`). None of these is new.

@@ -14,7 +14,7 @@ The spellings `=` `≠` `≤` `≥` `∧` `∨` `¬` came later: FE_PROP.md.
 - The lexer (Lex2 `s4`/`s5`, spec `Lex2Spec.opTable`) gives the new tokens tags 60..66 (52..58 on the branch; renumbered at the merge: fepipe uses 52, 53).
 - A new desugar stage (Dsg `t41`, spec `DsSpec.cmpDs`) runs between the scope frame and the `match` desugar. It rewrites
   each new condition into what nano already had, `<` and `==` with numerals 0/1 and nested `if`s:
-  - `a > b` becomes `( a ) ^^^ M < ( b ) ^^^ M` with M = 2^64-1 (xor with M flips the order: `DsSpec.xorM_lt`);
+  - `a > b` stays (since `FE_GT.md`; before that both sides were xor-ed with 2^64-1 and compared with `<`);
   - `<=` / `>=` are the negation of `>` / `<`; `!=` is the negation of `==`; `!` flips which branch is taken;
   - `&&` and `||` become nested `if`s giving 0 or 1, and the outer condition tests that value `== 1`.
   A program whose conditions are all a single `<` or `==` is left exactly as it is (`noRw`, the fast path). So

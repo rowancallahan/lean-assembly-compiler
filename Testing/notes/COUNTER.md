@@ -33,6 +33,10 @@ A text without `match` skips the stage; the compiler's own source is one.
 | `numrule/grid.py` | 3 new places (zero arm, step arm, both arms) in all combinations: 12,138 programs, 4,459 accepted, 0 wrong accepts |
 | `counter/ctr_fuzz.py` | random loops, verdict and values; a step of `numrule/run.sh` with a planted mistake (`occ`); its programs are also in the term check |
 
+The self-test of the term check (`SABOTAGE=1`) says "4 equal but not proved". These are 4 pairs of forms with the same meaning for which the check has no rule; it reports them as different.
+They are not programs and not mistakes. The self-test now prints them:
+
+`a` / `- -a`, `- -a` / `a`, `max a b` / `max b a`, `max b a` / `max a b`.
 ## Not done: the counter at any place
 
 `def f (a : UInt64) (n : Nat) …` and `| a, 0 => …` are refused. A prototype of the specification exists (`counter.patch` in commit c2fbc58e; 5,000 programs, 0 wrong).
