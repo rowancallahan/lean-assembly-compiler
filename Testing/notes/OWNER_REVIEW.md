@@ -1,4 +1,4 @@
-# What the owner should review (state: 2026-12-27, the batch after green b7e519d8)
+# What the owner should review (state: 2026-12-27, the batch after wave1 a2e0c40e)
 
 `Spec/` and the headline theorem did not change in this wave. What did change are the files below: rules the proofs
 *follow* but do not *check against Lean*. If a rule here differs from Lean, every proof still passes and nano gives a
@@ -15,7 +15,9 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Lexer/KwRes.lean` | 185, new, generated | the 167 words that can't be names | a missing word lets nano accept what Lean rejects |
 | `Nano/Lexer/Lex2Spec.lean` | 253, was 235 | the symbol table | `tags_distinct` proves no two symbols clash |
 | `Nano/Parser/ParSpec.lean` | about 20 lines | a shift amount can be any expression; the input can't be the value of an `if` or `let` | binds as in Lean; old and new lines in `ACCEPT.md` |
-| `Nano/Parser/NumSpec.lean` | 156, was 257 | when a plain number is a `UInt64` | one simple rule since today; the header states it and `NUM_RULE.md` argues why it is sound. It describes Lean 4.35.0-rc3 as tested, not proved: rerun its tests after a Lean update |
+| `Nano/Parser/NumSpec.lean` | 185, was 257 | when a plain number is a `UInt64` | one simple rule, and a separate check at the end (`openP`) that refuses `let v : UInt64 := match b + 1 with …`; the header states it and `NUM_RULE.md` argues why it is sound. It describes Lean 4.35.0-rc3 as tested, not proved: rerun its tests after a Lean update |
+| `Nano/Lexer/PropSpec.lean` | 50, new | `=` `≠` `≤` `≥` `∧` `∨` `¬` in `if` conditions become `==` `!=` `<=` `>=` `&&` `\|\|` `!` | are the seven pairs right (small theorems in the file say so); a mixture of `&&` with `∧` must be refused, because the two group differently (`FE_PROP.md`) |
+| `Nano/Lexer/CtrSpec.lean` | 106, new | `def f (n : Nat) … := match n with \| 0 => … \| k + 1 => …` becomes the clause form | names: `n` may not occur in an arm, and a predecessor with the name of another parameter is refused (`occ`, `hdr`; `COUNTER.md`) |
 | `Nano/Lexer/AscSpec.lean` | 54, new | `let x : UInt64 := e` | becomes a call of an identity function that no user can name |
 | `Nano/Lexer/OpSpec.lean` | 171, new | `-a`, `~~~a`, `UInt64.add a b`, `max`, `min` | operand order; what `-a` turns into |
 | `Nano/Lexer/FunSpec.lean` | 156, new | `def f : T → U := fun x => …` and definitions by cases become plain definitions | are names and types paired in the right order; which names a pattern may bind |
@@ -28,9 +30,9 @@ What stands behind these rules today: tests only. The `terms` step compares nano
 functions (0 different), and fuzzing compares outputs. Programs of a shape nobody generated are not covered.
 
 ## 2. Known gaps
-* The 85 programs about plain numbers that nano accepted and Lean rejects are refused now. So is the pattern found on
-  2026-12-27 (no wrong value known): `let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b`. It adds
-  `openP` and four small functions, about 40 lines, to the trusted `NumSpec.lean`; please read them (`NUM_RULE.md`, rule 6).
+* Plain numbers: no program is known any more that nano accepts and Lean rejects. The last pattern (a `let` with a written type
+  whose value is a `match` on something with a plain number in it) is refused: 2,160 of 56,644 grid programs before, 0 now.
+  This rests on tests; new syntax can open a new hole, so each new form gets a row in `grid.py`.
 * **Accepted means covered.** The headline assumes `emitXs src = .ok o`. Until this batch the compiler accepted some programs
   without such a term. Now `emitXs_of_compile` proves there always is one (`ACCEPT.md`). The comments in `Main/Joint.lean`
   that call the assumption "the compiler accepts the source" were wrong before; they are yours to change.
@@ -42,8 +44,8 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
 * `Testing/TRUST.md` changed on 2026-12-27 with the number rule; you have not reviewed that text.
 
 ## 3. Coming next, not on green yet
-- `keep_round1_structnative`: structures. New trusted file `Nano/Lexer/TypSpec.lean` (435 lines) and about 90 lines for
-  the new syntax. A structure is read as nested pairs of its fields (decision 1 below).
+- `keep_round1_structnative`: structures. 416 trusted lines, 326 of them in `Nano/Lexer/TypSpec.lean`; read
+  `STRUCT_REVIEW.md` on that branch first. A structure is read as nested pairs of its fields (decision 1 below).
 - `keep_round1_trialexport`: an optional tool that proves, per program, that nano's text computes the user's own Lean
   function. Its statements `CodeComputes` and `RightOrStops` need a review before anyone relies on them.
 
