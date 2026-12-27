@@ -1,0 +1,65 @@
+/- Nano/Lexer/DsTop: **the desugar stage as a whole** (`C.t10`, `DsSpec.ds`): it meets its specification (`t10_sound`), its
+output is a token buffer of the parser (`ds_tokWF`), and a text without any of the rewritten forms is unchanged (`ds_id`). -/
+import Nano.Lexer.TypTok
+import Nano.Lexer.HoleSound
+namespace DsSpec
+open C ParSpec NanoMain
+
+/-- the stages before the def-name check: whole tokens, the words 82 to 88 still among them, every character a byte -/
+theorem dsN_tokG {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : TokGW c0 ∧ c0.length < 2 ^ 24 := by
+  unfold dsN at h
+  obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h
+  unfold dsF at hm0
+  obtain ⟨m', hm', h1⟩ := Option.bind_eq_some_iff.1 hm0
+  obtain ⟨m, hm, hs⟩ := Option.bind_eq_some_iff.1 hm'
+  unfold dsM at hm
+  obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
+  obtain ⟨d, hd, h2⟩ := Option.bind_eq_some_iff.1 h2
+  obtain ⟨p, hp, h2'⟩ := Option.bind_eq_some_iff.1 h2
+  obtain ⟨b', hb', h2''⟩ := Option.bind_eq_some_iff.1 h2'
+  unfold dsQ at h2''
+  obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
+  obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
+  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (pipe_tokWF (fnDs_tokWF (ops_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hp) hb') hc) hv) h4
+  obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
+  exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
+
+
+/-- `keep` passes the words on -/
+theorem keep_eq {a b : List UInt64} (h : NameSpec.keep a = some b) : b = a := by
+  unfold NameSpec.keep at h; split at h <;> cases h; rfl
+
+/-- **the desugared words are well formed** -/
+theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLM ts) (h : ds ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+  obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨g, l⟩ := dsN_tokG ht ha
+  cases keep_eq hb
+  exact TypSound.tyDs_tokWF g l h
+
+/-- **the desugar stage meets its specification**: if `C.t10` accepts the lexer's words, its output is their desugaring `ds` -/
+theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLM t) (h : t10 t ≠ []) : ds t = some (t10 t) := by
+  unfold t10 at h ⊢; simp only at h ⊢
+  have z : t255 [] = [] := by decide
+  by_cases hj : j10 (t92 t) = 1
+  · rw [ite_eq_left (by simp [hj])] at h ⊢
+    obtain ⟨hm, hl⟩ := t92_sound t ht (fun e => h (by rw [e]; exact z))
+    have hb := tokG_byte (dsN_tokG hT hm).1.choose_spec
+    unfold ds; rw [hm, Option.bind_some]
+    unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj), Option.bind_some]
+    exact (TypSound.t255_ok hl hb).resolve_left h
+  · rw [ite_eq_right (by simp [hj])] at h; exact absurd z h
+
+/-- a token buffer without operator forms, `match`, … (`dsN_id`), with no def named like a root name and no dot in a name:
+`ds` is the identity -/
+theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
+    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
+    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true)
+    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hk : NameSpec.namesOk ts = true)
+    (hy : TypSpec.noTy (ts.length + 1) ts = true) : ds ts = some ts := by
+  unfold ds; rw [dsN_id ht hm hl hn hc hs hw ho hf, Option.bind_some]
+  unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
+  unfold TypSpec.tyDs; rw [ite_eq_left hy]
+
+
+end DsSpec

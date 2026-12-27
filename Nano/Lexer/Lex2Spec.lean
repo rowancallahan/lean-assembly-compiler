@@ -9,8 +9,8 @@ Trivia (no tokens; Testing/notes/archive/SYNTAX_EXP.md): two dashes up to the ne
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
 attribute `@[ name, … ]` (names `inline`, `reducible`, `simp`, `noinline`, `specialize`; `reducible` at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
-attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`
-or `def` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
+attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`,
+`def` or, after a doc comment, `structure` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
 rejects.  Scope lines `namespace N`, `section`, `end`, `end N` (`scopeLine`, `nsName`) become marker tokens
 (`scopeTok`), which `DsSpec.frame` allows around the whole program (an unnamed section also between two definitions);
 the word `open` is rejected, and so is a word Lean does not
@@ -30,16 +30,18 @@ def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then
 /-- operators, longest first: (bytes, tag).  52: Lean's `f <| x` and its other spelling `f $ x` (Lean wants whitespace
 after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`);
 54: `~~~`, 55: the `.` of `UInt64.add` (no space around it: rule D of LaySpec), both removed by `OpSpec.ops`;
-71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`). -/
+71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`); 82 to 85: `{` `}` `⟨` `⟩` (`DotSpec.dots`, `TypSpec.tyDs`). -/
 def opTable : List (List UInt8 × UInt64) :=
   [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
    ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
-   ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55)]
+   ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55), ([123], 82), ([125], 83),
+   ([226, 159, 168], 84), ([226, 159, 169], 85)]
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
-last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72. -/
+last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
+`structure` 87, `where` 88 (`TypSpec.tyDs`). -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -61,7 +63,9 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([98, 115, 101, 116], 46),
    ([98, 112, 117, 115, 104], 47),
    ([104, 97, 118, 101], 2),
-   ([102, 117, 110], 72)]
+   ([102, 117, 110], 72),
+   ([119, 104, 101, 114, 101], 88),
+   ([115, 116, 114, 117, 99, 116, 117, 114, 101], 87)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
 share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
@@ -157,23 +161,24 @@ def attrOnce (a : List UInt8) : Bool := decide (a.count 98 ≤ 1)
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
 def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.length).head?.map isW).getD false)
 
-/-- the words `def`, `private` -/
+/-- the words `def`, `structure`, `private` -/
 def DEF : List UInt8 := [100, 101, 102]
+def STRUCT : List UInt8 := [115, 116, 114, 117, 99, 116, 117, 114, 101]
 def PRIV : List UInt8 := [112, 114, 105, 118, 97, 116, 101]
 
-/-- what may follow a declaration modifier, after Lean's whitespace and comments (`docWs`): `@[` (`k = 2`: after a doc
+/-- what may follow a declaration modifier, after Lean's whitespace and comments (`docWs`): `@[` or `structure` (`k = 2`: after a doc
 comment), `private` (`k ≥ 1`: after a doc comment or an attribute) or `def` (Lean: docComment? attributes? private? def) -/
 def declNext (k : Nat) (l : List UInt8) : Bool :=
   match docWs (l.length + 1) l with
-  | some u => (k == 2 && [64, 91].isPrefixOf u) || (1 ≤ k && startsWord PRIV u) || startsWord DEF u
+  | some u => (k == 2 && ([64, 91].isPrefixOf u || startsWord STRUCT u)) || (1 ≤ k && startsWord PRIV u) || startsWord DEF u
   | none => false
 
 /-- what may follow a module doc comment (slash-dash-bang), after Lean's whitespace and comments: a command
-(slash-dash-dash, slash-dash-bang, `@[`, `private`, `def`, `namespace`, `section`, `end`); Lean ends a term at a module doc
+(slash-dash-dash, slash-dash-bang, `@[`, `private`, `def`, `structure`, `namespace`, `section`, `end`); Lean ends a term at a module doc
 comment and then expects a command.  Stricter than Lean: the end of the text is not accepted here -/
 def cmdNext (l : List UInt8) : Bool :=
   match docWs (l.length + 1) l with
-  | some u => [47, 45].isPrefixOf u || [64, 91].isPrefixOf u || startsWord PRIV u || startsWord DEF u ||
+  | some u => [47, 45].isPrefixOf u || [64, 91].isPrefixOf u || startsWord PRIV u || startsWord DEF u || startsWord STRUCT u ||
       startsWord NS u || startsWord SEC u || startsWord END u
   | none => false
 

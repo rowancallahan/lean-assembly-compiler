@@ -62,7 +62,9 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let r24 := if d == 7 then if c == 112 then if rd x (p + 1) == 114 then if rd x (p + 2) == 105 then if rd x (p + 3) == 118 then if rd x (p + 4) == 97 then if rd x (p + 5) == 116 then if rd x (p + 6) == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
   let r25 := if d == 4 then if c == 104 then if rd x (p + 1) == 97 then if rd x (p + 2) == 118 then if rd x (p + 3) == 101 then 2 else r24 else r24 else r24 else r24 else r24;
   let r26 := if d == 3 then if c == 102 then if rd x (p + 1) == 117 then if rd x (p + 2) == 110 then 72 else r25 else r25 else r25 else r25;
-  r26
+  let r27 := if d == 5 then if c == 119 then if rd x (p + 1) == 104 then if rd x (p + 2) == 101 then if rd x (p + 3) == 114 then if rd x (p + 4) == 101 then 88 else r26 else r26 else r26 else r26 else r26 else r26;
+  let r28 := if d == 9 then if c == 115 then if rd x (p + 1) == 116 then if rd x (p + 2) == 114 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 116 then if rd x (p + 6) == 117 then if rd x (p + 7) == 114 then if rd x (p + 8) == 101 then 87 else r27 else r27 else r27 else r27 else r27 else r27 else r27 else r27 else r27 else r27;
+  r28
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
@@ -76,6 +78,8 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 43 then 10
     else if c == 45 then if d == 45 then 94 else if d == 62 then 99 else 11
     else if c == 42 then 12
+    else if c == 123 then 82
+    else if c == 125 then 83
     else if c == 59 then 13
     else if c == 44 then 15
     else if c == 91 then 30
@@ -89,7 +93,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
-    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0 else 0
+    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0 else if d == 159 then if f == 168 then 84 else if f == 169 then 85 else 0 else 0
     else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
     else if c == 37 then 25
@@ -124,6 +128,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 65 then p + 2
   else if k == 73 then p + 2
   else if k == 71 then p + 3
+  else if k == 84 then p + 3
+  else if k == 85 then p + 3
   else if k == 24 then p + 1
   else if k == 25 then p + 1
   else if k == 55 then p + 1
@@ -141,6 +147,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 31 then p + 1
   else if k == 60 then p + 1
   else if k == 66 then p + 1
+  else if k == 82 then p + 1
+  else if k == 83 then p + 1
   else if k == 90 then p + 1
   else s1 (len' x) x p
 
@@ -294,17 +302,21 @@ def s18 (x : List UInt8) (j k : UInt64) : UInt64 :=
     if rd x j == 112 then if rd x (j + 1) == 114 then if rd x (j + 2) == 105 then if rd x (j + 3) == 118 then if rd x (j + 4) == 97 then if rd x (j + 5) == 116 then if rd x (j + 6) == 101 then if s0 (rd x (j + 7)) == 0 then 1 else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j
   else s19 x j
 
+-- the kind (s3) of the word at j
+def s45 (x : List UInt8) (j : UInt64) : UInt64 := s3 x j (s1 (len' x) x j)
+
 def s17 (x : List UInt8) (i k : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
   if j == 0 then 0
-  else if k == 2 then if rd x j == 64 then if rd x (j + 1) == 91 then 1 else s18 x j k else s18 x j k
+  else if k == 2 then if rd x j == 64 then if rd x (j + 1) == 91 then 1 else s18 x j k
+    else if s45 x j == 87 then 1 else s18 x j k
   else s18 x j k
 
 def s23 (k : UInt64) : UInt64 := if k == 92 then 1 else if k == 97 then 1 else if k == 98 then 1 else 0
 
 def s25 (x : List UInt8) (j : UInt64) : UInt64 :=
-  let e := s1 (len' x) x j;
-  if s3 x j e == 92 then 1 else if s3 x j e == 97 then 1 else if s3 x j e == 98 then 1 else 0
+  let k := s45 x j;
+  if k == 87 then 1 else s23 k
 
 def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
@@ -369,7 +381,6 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 521611145075 then 1 else 0) +
     (if a == 465625706101 then 1 else 0) +
     (if a == 444234036085 then 1 else 0) +
-    (if a == 435710945399 then 1 else 0) +
     (if a == 435610544247 then 1 else 0)
   else if d == 6 then
     (if a == 130178082824801 then 1 else 0) +
@@ -439,7 +450,6 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 8031450165274046057 then if b == 116 then 1 else 0 else 0) +
     (if a == 7310577382525465200 then if b == 100 then 1 else 0 else 0) +
     (if a == 8243122646346066035 then if b == 109 then 1 else 0 else 0) +
-    (if a == 8247626263119950963 then if b == 101 then 1 else 0 else 0) +
     (if a == 7956004975676059253 then if b == 116 then 1 else 0 else 0)
   else if d == 10 then
     (if a == 7815278482369375333 then if b == 29541 then 1 else 0 else 0) +

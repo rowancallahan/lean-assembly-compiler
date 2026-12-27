@@ -48,16 +48,6 @@ theorem popLet_lt (d : Nat) : ∀ (ps r : List Pos), popLet d ps = some r → r.
         · have := popLet_lt d t r h; simp; omega
       · cases h
 
-theorem Enc_pk0 {h : Buf} {s : St} (E : Enc h s) : Enc (bset h 2 0) { s with pk := 0 } := by
-  have L := len9 E
-  have e0 := E.col; have e1 := E.bol; have e3 := E.adj; have e4 := E.hdr; have e5 := E.dcol; have e6 := E.depth
-  have e7 := E.ok; have e8 := E.sp
-  apply Enc_of (s' := { s with pk := 0 }) E rfl (by simp [BufL.length_bset])
-  · intro n hn; slots
-    all_goals first | rfl | omega
-  all_goals simp only; slots
-  all_goals first | rfl | omega | assumption
-
 /-- `l21` is `nlR` (`q`: `l8`'s answer) -/
 theorem l21_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (kw : Bool) :
     l21 h (bv kw) (code (popLet s.depth s.ps)).toUInt64 = (code (nlR s kw)).toUInt64 := by
@@ -157,7 +147,7 @@ theorem l23_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (ro : O
     have m1 : (r.length + 1).toUInt64 - 1 = r.length.toUInt64 := UInt64.toNat_inj.1 (by
       rw [usub (by rw [u64_of _ (by omega)]; simp), u64_of _ (by omega), u64_of _ (by omega)]; simp)
     simp only [l23, code, cut, Option.map_some, Option.getD_some, z, Bool.false_eq_true, ite_false, m1]
-    refine ⟨Enc_pk0 (Enc_suffix E hpre), by simp [BufL.length_bset], ?_⟩
+    refine ⟨Enc_pk (Enc_suffix E hpre) 0, by simp [BufL.length_bset], ?_⟩
     have Bs := Bnd_suffix Bd hpre
     exact ⟨Bs.B32, Bs.col, by simp, Bs.dcol, Bs.depth, Bs.len, Bs.ps⟩
 

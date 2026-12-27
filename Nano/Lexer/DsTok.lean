@@ -1,27 +1,27 @@
-/- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokWF`, the parser's hypothesis),
+/- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokGW`, the parser's hypothesis),
 and a token buffer without the identifier `match` desugars to itself. -/
 import Nano.Lexer.WildSound
 import Nano.Lexer.CmpSound
 import Nano.Lexer.HoleSound
 import Nano.Lexer.MainTokWF
 namespace DsSpec
-open ParSpec
+open ParSpec NanoMain
 
 /-- a piece of words that is a sequence of whole tokens -/
-def Frag (a : List UInt64) : Prop := ∀ r toks, TokL r toks → ∃ toks', TokL (a ++ r) toks'
+def Frag (a : List UInt64) : Prop := ∀ r toks, TokG r toks → ∃ toks', TokG (a ++ r) toks'
 
 theorem frag_nil : Frag [] := fun _ toks h => ⟨toks, h⟩
 theorem frag_app {a b : List UInt64} (ha : Frag a) (hb : Frag b) : Frag (a ++ b) := fun r toks h => by
   obtain ⟨t1, h1⟩ := hb r toks h
   obtain ⟨t2, h2⟩ := ha _ t1 h1
   exact ⟨t2, by simpa [List.append_assoc] using h2⟩
-theorem frag_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : okTag k.toNat = true) : Frag [k] :=
-  fun _ _ h => ⟨_, TokL.kw k h5 h14 hok h⟩
+theorem frag_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : dsTag k.toNat = true) : Frag [k] :=
+  fun _ _ h => ⟨_, TokG.kw k h5 h14 hok h⟩
 theorem frag_MU : Frag MU := fun r toks h => by
-  have := TokL.id [36] (by simp) h
+  have := TokG.id [36] (by simp) (by decide) h
   exact ⟨_, by simpa [MU] using this⟩
 
-theorem frag_kws : ∀ (l : List UInt64), (∀ k ∈ l, k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = true) → Frag l
+theorem frag_kws : ∀ (l : List UInt64), (∀ k ∈ l, k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toNat = true) → Frag l
   | [], _ => frag_nil
   | k :: l, h => by
     have := frag_app (frag_kw k (h k (by simp)).1 (h k (by simp)).2.1 (h k (by simp)).2.2)
@@ -29,8 +29,8 @@ theorem frag_kws : ∀ (l : List UInt64), (∀ k ∈ l, k ≠ 5 ∧ k ≠ 14 ∧
     simpa using this
 
 /-- the first token of a well-formed buffer is a whole token, and the rest is well formed -/
-theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) {a r : List UInt64}
-    (h : splitTok ts = some (a, r)) : Frag a ∧ ∃ toks', TokL r toks' := by
+theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokG ts toks) {a r : List UInt64}
+    (h : splitTok ts = some (a, r)) : Frag a ∧ ∃ toks', TokG r toks' := by
   have e := splitTok_app h
   cases ht with
   | nil => simp [splitTok] at h
@@ -46,8 +46,8 @@ theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) {a r
     have e1 : (bs ++ r0).take 8 = bs := List.take_left' h8
     have e2 : (bs ++ r0).drop 8 = r0 := List.drop_left' h8
     rw [e1, e2]
-    exact ⟨fun r toks hr => ⟨_, by simpa using TokL.num bs h8 hb hr⟩, _, h0⟩
-  | @id r0 toks0 nm hne h0 =>
+    exact ⟨fun r toks hr => ⟨_, by simpa using TokG.num bs h8 hb hr⟩, _, h0⟩
+  | @id r0 toks0 nm hne hnb h0 =>
     have hi : ∀ (m : List UInt64) (r' : List UInt64), identTok (m.flatMap (fun c => [1, c]) ++ 0 :: r') =
         some (m.flatMap (fun c => [1, c]) ++ [0], r') := by
       intro m r'; induction m with
@@ -56,21 +56,21 @@ theorem split_frag {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) {a r
     simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, hi,
       Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨fun r toks hr => ⟨_, by simpa using TokL.id nm hne hr⟩, _, h0⟩
+    exact ⟨fun r toks hr => ⟨_, by simpa using TokG.id nm hne hnb hr⟩, _, h0⟩
 
 end DsSpec
 
 namespace DsSpec
-open ParSpec
+open ParSpec NanoMain
 
-theorem tokL_tail {k : UInt64} {r : List UInt64} {toks : List Tok} (h : TokL (k :: r) toks) (h5 : k ≠ 5) (h14 : k ≠ 14) :
-    ∃ toks', TokL r toks' := by
+theorem tokL_tail {k : UInt64} {r : List UInt64} {toks : List Tok} (h : TokG (k :: r) toks) (h5 : k ≠ 5) (h14 : k ≠ 14) :
+    ∃ toks', TokG r toks' := by
   cases h with
   | kw _ _ _ _ h0 => exact ⟨_, h0⟩
   | num => exact absurd rfl h5
   | id => exact absurd rfl h14
 
-theorem kws_ok : ∀ k ∈ ([1, 2, 6, 7, 9, 13, 15, 18, 19, 22, 23, 27, 32, 33, 34] : List UInt64), k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = true := by
+theorem kws_ok : ∀ k ∈ ([1, 2, 6, 7, 9, 13, 15, 18, 19, 22, 23, 27, 32, 33, 34] : List UInt64), k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toNat = true := by
   decide
 
 theorem fk (l : List UInt64) (h : ∀ k ∈ l, k ∈ ([1, 2, 6, 7, 9, 13, 15, 18, 19, 22, 23, 27, 32, 33, 34] : List UInt64)) : Frag l :=
@@ -83,7 +83,7 @@ theorem fpre (b : Bool) : Frag (if b then [] else [34]) := by
 
 /-- the literals of an or-pattern are whole tokens, and so is their value `orCode` -/
 theorem lits_frag : ∀ (f : Nat) (ts : List UInt64) (ws : List (List UInt64)) (r2 : List UInt64) (toks : List Tok),
-    TokL ts toks → lits f ts = some (ws, r2) → Frag (orCode ws) ∧ ws ≠ [] ∧ ∃ toks', TokL r2 toks'
+    TokG ts toks → lits f ts = some (ws, r2) → Frag (orCode ws) ∧ ws ≠ [] ∧ ∃ toks', TokG r2 toks'
   | 0, _, _, _, _, _, h => by simp [lits] at h
   | f + 1, ts, ws, r2, toks, ht, h => by
     simp only [lits] at h
@@ -110,18 +110,18 @@ theorem lits_frag : ∀ (f : Nat) (ts : List UInt64) (ws : List (List UInt64)) (
     · rw [ite_eq_right c5] at h; cases h
 
 theorem frag_MU2 : Frag MU2 := fun r toks h => by
-  have := TokL.id [36, 36] (by simp) h
+  have := TokG.id [36, 36] (by simp) (by decide) h
   exact ⟨_, by simpa [MU2] using this⟩
 
 theorem frag_ZERO : Frag ZERO := fun r toks h => by
-  have := TokL.num [0, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
+  have := TokG.num [0, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
   exact ⟨_, by simpa [ZERO] using this⟩
 theorem frag_ONE : Frag ONE := fun r toks h => by
-  have := TokL.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
+  have := TokG.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
   exact ⟨_, by simpa [ONE] using this⟩
 
-theorem pat1_frag {l r : List UInt64} {p : Option (List UInt64)} {toks : List Tok} (ht : TokL l toks)
-    (h : pat1 l = some (p, r)) : (∀ a, p = some a → Frag a) ∧ ∃ toks', TokL r toks' := by
+theorem pat1_frag {l r : List UInt64} {p : Option (List UInt64)} {toks : List Tok} (ht : TokG l toks)
+    (h : pat1 l = some (p, r)) : (∀ a, p = some a → Frag a) ∧ ∃ toks', TokG r toks' := by
   unfold pat1 at h
   obtain ⟨⟨a, r'⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
   simp only at h
@@ -138,8 +138,8 @@ theorem pat1_frag {l r : List UInt64} {p : Option (List UInt64)} {toks : List To
     · rw [ite_eq_right cw] at h; cases h
 
 /-- the code of a two-scrutinee arm is whole tokens -/
-theorem pat2_frag {r1 r2 : List UInt64} {p q : Option (List UInt64)} {toks : List Tok} (b : Bool) (ht : TokL r1 toks)
-    (h : pat2 r1 = some (p, q, r2)) : Frag (armCode2 b p q).1 ∧ ∃ toks', TokL r2 toks' := by
+theorem pat2_frag {r1 r2 : List UInt64} {p q : Option (List UInt64)} {toks : List Tok} (b : Bool) (ht : TokG r1 toks)
+    (h : pat2 r1 = some (p, q, r2)) : Frag (armCode2 b p q).1 ∧ ∃ toks', TokG r2 toks' := by
   unfold pat2 at h
   obtain ⟨⟨p', ra⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
   simp only at h
@@ -166,13 +166,13 @@ theorem pat2_frag {r1 r2 : List UInt64} {p q : Option (List UInt64)} {toks : Lis
     · cases h
   · cases h
 
-theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok} (ht : TokL r1 toks)
-    (hp : pat r1 = some (p, r2)) (ha : armCode b p = some (w, c)) : Frag w ∧ ∃ toks', TokL r2 toks' := by
+theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok} (ht : TokG r1 toks)
+    (hp : pat r1 = some (p, r2)) (ha : armCode b p = some (w, c)) : Frag w ∧ ∃ toks', TokG r2 toks' := by
   unfold pat at hp
   obtain ⟨⟨a, r⟩, hs, hp⟩ := Option.bind_eq_some_iff.1 hp
   simp only at hp
   obtain ⟨fa, tr, hr⟩ := split_frag ht hs
-  have one : ∀ (r' : List UInt64), r = 19 :: r' → ∃ toks', TokL r' toks' := by
+  have one : ∀ (r' : List UInt64), r = 19 :: r' → ∃ toks', TokG r' toks' := by
     intro r' e; subst e; exact tokL_tail hr (by decide) (by decide)
   by_cases c5 : a.head? = some 5
   · rw [ite_eq_left c5] at hp
@@ -244,7 +244,7 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
 
 /-- the code `go` emits is a well-formed token buffer -/
 theorem go_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (out : List UInt64) (toks : List Tok),
-    TokL ts toks → go f ts cs sc = some out → ∃ toks', TokL out toks'
+    TokG ts toks → go f ts cs sc = some out → ∃ toks', TokG out toks'
   | 0, _, _, _, _, _, _, h => by simp [go] at h
   | f + 1, [], cs, sc, out, _, _, h => by
     simp only [go] at h; split at h
@@ -256,20 +256,20 @@ theorem go_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (o
     simp only at h
     obtain ⟨fa, tr, hr⟩ := split_frag ht hs
     have step : ∀ (pre : List UInt64) (cs' : List Nat) (sc' : Bool) (o' : List UInt64), go f r cs' sc' = some o' →
-        Frag pre → ∃ toks', TokL (pre ++ o') toks' := by
+        Frag pre → ∃ toks', TokG (pre ++ o') toks' := by
       intro pre cs' sc' o' h1 h2
       obtain ⟨t1, h3⟩ := go_tok f r cs' sc' o' tr hr h1
       exact h2 _ _ h3
     have arm : ∀ (pre r1 : List UInt64) (p : Pat) (r2 w : List UInt64) (bb c' : Bool) (cs' : List Nat) (o' : List UInt64)
-        (toks1 : List Tok), TokL r1 toks1 → pat r1 = some (p, r2) → armCode bb p = some (w, c') → go f r2 cs' false = some o' →
-        Frag pre → ∃ toks', TokL (pre ++ w ++ o') toks' := by
+        (toks1 : List Tok), TokG r1 toks1 → pat r1 = some (p, r2) → armCode bb p = some (w, c') → go f r2 cs' false = some o' →
+        Frag pre → ∃ toks', TokG (pre ++ w ++ o') toks' := by
       intro pre r1 p r2 w bb c' cs' o' toks1 h0 h1 h2 h3 h4
       obtain ⟨fw, t2, hr2⟩ := pat_frag h0 h1 h2
       obtain ⟨t3, h5⟩ := go_tok f r2 cs' false o' t2 hr2 h3
       exact frag_app h4 fw _ _ h5
     have arm2 : ∀ (pre r1 : List UInt64) (p q : Option (List UInt64)) (r2 : List UInt64) (bb : Bool) (cs' : List Nat)
-        (o' : List UInt64) (toks1 : List Tok), TokL r1 toks1 → pat2 r1 = some (p, q, r2) → go f r2 cs' false = some o' →
-        Frag pre → ∃ toks', TokL (pre ++ (armCode2 bb p q).1 ++ o') toks' := by
+        (o' : List UInt64) (toks1 : List Tok), TokG r1 toks1 → pat2 r1 = some (p, q, r2) → go f r2 cs' false = some o' →
+        Frag pre → ∃ toks', TokG (pre ++ (armCode2 bb p q).1 ++ o') toks' := by
       intro pre r1 p q r2 bb cs' o' toks1 h0 h1 h3 h4
       obtain ⟨fw, t2, hr2⟩ := pat2_frag bb h0 h1
       obtain ⟨t3, h5⟩ := go_tok f r2 cs' false o' t2 hr2 h3
@@ -360,7 +360,7 @@ theorem go_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (sc : Bool) (o
                 · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
                   exact step a cs false o' h1 fa
 
-theorem ds0_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (h : ds0 ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+theorem ds0_tokWF {ts ts' : List UInt64} (ht : TokGW ts) (h : ds0 ts = some ts') : TokGW ts' ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨toks, ht⟩ := ht
   unfold ds0 at h
   split at h
@@ -397,18 +397,18 @@ theorem split_sc (n : List UInt8) (r : List UInt64) :
 /-- token words with the condition tokens (60-66) between whole tokens: the frame's output, `cmpDs`'s input -/
 inductive TokC : List UInt64 → Prop
   | nil : TokC []
-  | kw {r : List UInt64} (k : UInt64) : k ≠ 5 → k ≠ 14 → okTag k.toNat = true → TokC r → TokC (k :: r)
+  | kw {r : List UInt64} (k : UInt64) : k ≠ 5 → k ≠ 14 → dsTag k.toNat = true → TokC r → TokC (k :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokC r → TokC (5 :: bs ++ r)
-  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokC r → TokC (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → (∀ b ∈ nm, b.toNat < 256) → TokC r → TokC (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | cm {r : List UInt64} (k : UInt64) : 60 ≤ k → k ≤ 66 → TokC r → TokC (k :: r)
 
 /-- token words with pipeline tokens (52, 53), condition tokens (60-66) if `b`, the `fun` tokens (71-73) and, if `o`, the operator tokens (54, 55) between
 whole tokens: the output of the scope frame (`TokLO`), of the operator pass (`TokLF`) and of the definition-form stage (`TokLP`) -/
 inductive TokLQ (b o : Bool) : List UInt64 → Prop
   | nil : TokLQ b o []
-  | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokLQ b o r → TokLQ b o (t :: r)
+  | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → TokLQ b o r → TokLQ b o (t :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLQ b o r → TokLQ b o (5 :: bs ++ r)
-  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokLQ b o r → TokLQ b o (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → (∀ b ∈ nm, b.toNat < 256) → TokLQ b o r → TokLQ b o (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLQ b o r → TokLQ b o (t :: r)
   | op {r : List UInt64} (t : UInt64) : o = true → (t = 54 ∨ t = 55) → TokLQ b o r → TokLQ b o (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLQ b o r → TokLQ b o (t :: r)
@@ -431,7 +431,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
     cases f with
     | zero => simp [frame] at h
     | succ f =>
-      have hk := okTag_le k hok
+      have hk := dsTag_le hok
       have n : k ≠ 48 ∧ k ≠ 49 ∧ k ≠ 50 ∧ k ≠ 51 := by
         refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro e; subst e; simp at hk)
       simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2, ite_false] at h
@@ -456,7 +456,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       simp only [e1, e2] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       simpa using TokLQ.num bs h8 hb (ih f 1 st b' h1)
-  | @id r nm hne _ ih =>
+  | @id r nm hne hnb _ ih =>
     intro f ph st b h
     cases f with
     | zero => simp [frame] at h
@@ -468,7 +468,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
         Option.map_some] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      simpa using TokLQ.id nm hne (ih f 1 st b' h1)
+      simpa using TokLQ.id nm hne hnb (ih f 1 st b' h1)
   | @sc r o n _ ih =>
     intro f ph st b h
     cases f with
@@ -586,9 +586,9 @@ theorem splitO {ts : List UInt64} (ht : TokLO ts) (hne : ts ≠ []) :
     refine ⟨5 :: bs, r, ?_, by simp, h0, .inl (fun r' hr => by simpa using TokLQ.num bs h8 hb hr)⟩
     simp only [List.cons_append, splitTok, ite_true, List.length_append, h8]
     rw [ite_eq_left (by omega)]; simp only [e1, e2]
-  | @id r nm hn h0 =>
+  | @id r nm hn hnb h0 =>
     refine ⟨14 :: nm.flatMap (fun c => [1, c]) ++ [0], r, ?_, by simp, h0,
-      .inl (fun r' hr => by simpa using TokLQ.id nm hn hr)⟩
+      .inl (fun r' hr => by simpa using TokLQ.id nm hn hnb hr)⟩
     simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
       Option.map_some]
   | @pp r k hk h0 =>
@@ -612,6 +612,176 @@ theorem splitO {ts : List UInt64} (ht : TokLO ts) (hne : ts ≠ []) :
     exact ⟨[k], r, by simp [splitTok, n5, n14], rfl, h0, .inl fun _ h => .fn k rfl l u h⟩
 
 /-- the operator of a cell is a whole token -/
+theorem tail_dot {r : List UInt64} (h : TokLO r) (hd : r.head? = some 55) : TokLO r.tail := by
+  cases h with
+  | nil => cases hd
+  | kw t _ _ hk _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd hk (by decide)
+  | num => simp at hd
+  | id => simp at hd
+  | pp t hk _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd hk (by decide)
+  | op _ _ _ h => exact h
+  | cm t l _ _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd l (by decide)
+  | fn t _ l _ _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd l (by decide)
+
+/-! ### dotted names and brackets -/
+
+/-- the words after the `14` of an identifier, then whole tokens -/
+def TailO (ts : List UInt64) : Prop := ∃ nm r, nm ≠ [] ∧ (∀ b ∈ nm, b.toNat < 256) ∧ TokLO r ∧
+  ts = nm.flatMap (fun c => [1, c]) ++ 0 :: r
+
+theorem splitId {ts a r : List UInt64} (ht : TokLO ts) (h : splitTok ts = some (a, r)) (h14 : a.head? = some 14) :
+    ∃ nm, nm ≠ [] ∧ (∀ b ∈ nm, b.toNat < 256) ∧ a = 14 :: nm.flatMap (fun c => [1, c]) ++ [0] := by
+  cases ht with
+  | nil => simp [splitTok] at h
+  | id nm hn hb _ =>
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+      Option.map_some] at h; cases h
+    exact ⟨nm, hn, hb, by simp⟩
+  | num bs h8 _ _ =>
+    simp only [List.cons_append, splitTok, ite_true] at h; split at h
+    · cases h; simp at h14
+    · cases h
+  | kw t h5 hf => simp only [splitTok, h5, hf, ite_false] at h; cases h; simp at h14; exact absurd h14 hf
+  | pp t hk => rcases hk with rfl | rfl <;> (simp [splitTok] at h; obtain ⟨rfl, -⟩ := h; simp at h14)
+  | op t _ hk => rcases hk with rfl | rfl <;> (simp [splitTok] at h; obtain ⟨rfl, -⟩ := h; simp at h14)
+  | cm t l u =>
+    have l' := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at l'
+    have n5 : t ≠ 5 := by intro e; subst e; simp at l'
+    have n14 : t ≠ 14 := by intro e; subst e; simp at l'
+    simp only [splitTok, n5, n14, ite_false] at h; cases h; simp at h14; exact absurd h14 n14
+  | fn t _ l u =>
+    have l' := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at l'
+    have n5 : t ≠ 5 := by intro e; subst e; simp at l'
+    have n14 : t ≠ 14 := by intro e; subst e; simp at l'
+    simp only [splitTok, n5, n14, ite_false] at h; cases h; simp at h14; exact absurd h14 n14
+
+/-- the first token and the rest -/
+theorem splitQ {b o : Bool} {ts a r : List UInt64} (ht : TokLQ b o ts) (h : splitTok ts = some (a, r)) :
+    TokLQ b o r ∧ ∀ r', TokLQ b o r' → TokLQ b o (a ++ r') := by
+  cases ht with
+  | nil => simp [splitTok] at h
+  | id nm hn hb h0 =>
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+      Option.map_some] at h; cases h
+    exact ⟨h0, fun r' hr => by simpa using TokLQ.id nm hn hb hr⟩
+  | num bs h8 hb h0 =>
+    simp only [List.cons_append, splitTok, ite_true, List.length_append, h8] at h
+    rw [ite_eq_left (by omega)] at h
+    have e1 : ∀ r : List UInt64, (bs ++ r).take 8 = bs := fun _ => List.take_left' h8
+    have e2 : ∀ r : List UInt64, (bs ++ r).drop 8 = r := fun _ => List.drop_left' h8
+    simp only [e1, e2] at h; cases h
+    exact ⟨h0, fun r' hr => by simpa using TokLQ.num bs h8 hb hr⟩
+  | kw t h5 hf hk h0 => simp only [splitTok, h5, hf, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .kw t h5 hf hk hr⟩
+  | pp t hk h0 =>
+    have n : t ≠ 5 ∧ t ≠ 14 := by rcases hk with rfl | rfl <;> decide
+    simp only [splitTok, n.1, n.2, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .pp t hk hr⟩
+  | op t ho hk h0 =>
+    have n : t ≠ 5 ∧ t ≠ 14 := by rcases hk with rfl | rfl <;> decide
+    simp only [splitTok, n.1, n.2, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .op t ho hk hr⟩
+  | cm t l u h0 =>
+    have l' := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at l'
+    have n5 : t ≠ 5 := by intro e; subst e; simp at l'
+    have n14 : t ≠ 14 := by intro e; subst e; simp at l'
+    simp only [splitTok, n5, n14, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .cm t l u hr⟩
+  | fn t hb l u h0 =>
+    have l' := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at l'
+    have n5 : t ≠ 5 := by intro e; subst e; simp at l'
+    have n14 : t ≠ 14 := by intro e; subst e; simp at l'
+    simp only [splitTok, n5, n14, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .fn t hb l u hr⟩
+
+theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64), TokLO ts → DotSpec.go f ts c w = some o →
+    if c then TailO o else TokLO o
+  | 0, _, _, _, _, _, h => by simp [DotSpec.go] at h
+  | f + 1, ts, c, w, o, ht, h => by
+    simp only [DotSpec.go] at h
+    split at h
+    · split at h
+      · cases h
+      · rename_i hcw; cases h; cases c
+        · exact .nil
+        · simp at hcw
+    rename_i hne
+    obtain ⟨⟨a, r⟩, hs, h'⟩ := Option.bind_eq_some_iff.1 h
+    clear h; dsimp only at h'; have h := h'; clear h'
+    have dl : ∀ l : List UInt64, (14 :: (l ++ [0])).dropLast = 14 :: l := fun l => by rw [← List.cons_append]; exact List.dropLast_concat
+    obtain ⟨hr, hfa⟩ := splitQ ht hs
+    have kw : ∀ t : UInt64, t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → ∀ r, TokLO r → TokLO ([t] ++ r) := fun t a b c _ h => TokLQ.kw t a b c h
+    have k6 := kw 6 (by decide) (by decide) (by decide)
+    split at h
+    · rename_i h14
+      obtain ⟨nm, hn, hb, rfl⟩ := splitId ht hs h14
+      split at h
+      · rename_i h55
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        have T := dgo_tok f _ _ _ _ (tail_dot hr h55) h1
+        rw [ite_eq_left rfl] at T
+        obtain ⟨nm', r', hn', hb', hr', rfl⟩ := T
+        have hb2 : ∀ b ∈ nm ++ 46 :: nm', b.toNat < 256 := by
+          intro b hb3; rcases List.mem_append.1 hb3 with h | h
+          · exact hb b h
+          · rcases List.mem_cons.1 h with rfl | h
+            · decide
+            · exact hb' b h
+        cases c
+        · have := TokLQ.id (b := true) (o := true) (nm ++ 46 :: nm') (by simp) hb2 hr'
+          rw [ite_eq_right (by decide)]
+          rw [ite_eq_right (by decide)]
+          simpa [dl] using this
+        · rw [ite_eq_left rfl]
+          refine ⟨nm ++ 46 :: nm', r', by simp, hb2, hr', ?_⟩
+          rw [ite_eq_left rfl]; simp [List.dropLast_append_of_ne_nil]
+      · obtain ⟨r', h0, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        have hr' : TokLO r' := by
+          split at h0
+          · obtain ⟨⟨b, r2⟩, h2, rfl⟩ := Option.map_eq_some_iff.1 h0
+            exact (splitQ hr h2).1
+          · cases h0; exact hr
+        have T := dgo_tok f _ _ _ _ hr' h1
+        rw [ite_eq_right (by decide)] at T
+        cases c
+        · rw [ite_eq_right (by decide), ite_eq_right (by decide)]; simpa using TokLQ.id nm hn hb T
+        · rw [ite_eq_left rfl, ite_eq_left rfl]; exact ⟨nm, o', hn, hb, T, by simp⟩
+    split at h
+    · cases h
+    rename_i hcw
+    have hc : c = false := by cases c <;> simp_all
+    subst hc
+    rw [ite_eq_right (by decide)]
+    split at h
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have T := dgo_tok f _ _ _ _ hr h1
+      rw [ite_eq_right (by decide)] at T
+      refine k6 _ ?_
+      split
+      · exact kw 86 (by decide) (by decide) (by decide) _ T
+      · exact kw 82 (by decide) (by decide) (by decide) _ T
+    split at h
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have T := dgo_tok f _ _ _ _ hr h1
+      rw [ite_eq_right (by decide)] at T
+      exact k6 _ (kw 84 (by decide) (by decide) (by decide) _ T)
+    split at h
+    · rename_i ha
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have T := dgo_tok f _ _ _ _ hr h1
+      rw [ite_eq_right (by decide)] at T
+      have T7 := kw 7 (by decide) (by decide) (by decide) _ T
+      rcases ha with rfl | rfl
+      · exact kw 83 (by decide) (by decide) (by decide) _ T7
+      · exact kw 85 (by decide) (by decide) (by decide) _ T7
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have T := dgo_tok f _ _ _ _ hr h1
+      rw [ite_eq_right (by decide)] at T
+      exact hfa _ T
+
+theorem dots_tokWF {ts o : List UInt64} (ht : TokLO ts) (h : DotSpec.dots ts = some o) : TokLO o := by
+  unfold DotSpec.dots at h
+  obtain ⟨o', h1, h2⟩ := Option.bind_eq_some_iff.1 h
+  split at h2
+  · cases h2; exact dgo_tok _ _ _ _ _ ht h1
+  · cases h2
+
 def CellF (cs : List Nat) : Prop := ∀ c ∈ cs, 3 < c → FragO [UInt64.ofNat (c - 3)]
 theorem cellF_cons {c : Nat} {cs : List Nat} (h : CellF cs) (hc : c ≤ 3) : CellF (c :: cs) := fun x hx => by
   rcases List.mem_cons.1 hx with rfl | hx
@@ -629,20 +799,9 @@ theorem cellF_pop (s : Bool) : ∀ {cs : List Nat}, CellF cs → CellF (OpSpec.p
 theorem mtag_frag {m : List UInt64} {k : UInt64} (h : OpSpec.mtag m = some k) : FragO [k] ∧ UInt64.ofNat k.toNat = k := by
   unfold OpSpec.mtag at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.1 h
-  have key : ∀ e ∈ OpSpec.methods, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ okTag e.2.toNat = true := by decide
+  have key : ∀ e ∈ OpSpec.methods, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ dsTag e.2.toNat = true := by decide
   obtain ⟨h1, h2, h3⟩ := key e (List.mem_of_find?_eq_some he)
   exact ⟨fun _ h => .kw _ h1 h2 h3 h, UInt64.ofNat_toNat⟩
-
-theorem tail_dot {r : List UInt64} (h : TokLO r) (hd : r.head? = some 55) : TokLO r.tail := by
-  cases h with
-  | nil => cases hd
-  | kw t _ _ hk _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd hk (by decide)
-  | num => simp at hd
-  | id => simp at hd
-  | pp t hk _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd hk (by decide)
-  | op _ _ _ h => exact h
-  | cm t l _ _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd l (by decide)
-  | fn t _ l _ _ => simp only [List.head?_cons, Option.some.injEq] at hd; subst hd; exact absurd l (by decide)
 
 /-- a named operator: the words written are whole tokens -/
 theorem named_frag {a r w r2 : List UInt64} {c : Nat} (hr : TokLO r)
@@ -687,7 +846,7 @@ theorem two_frag {r x y r2 : List UInt64} (k : UInt64) (hr : TokLO r) (h : OpSpe
   obtain ⟨ay, t2⟩ := cut t1 h2
   have fx := cls0_frag ax cx
   have fy := cls0_frag ay cy.1
-  have kw : ∀ t : UInt64, t ≠ 5 → t ≠ 14 → okTag t.toNat = true → FragO [t] := fun t a b c _ h => TokLQ.kw t a b c h
+  have kw : ∀ t : UInt64, t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → FragO [t] := fun t a b c _ h => TokLQ.kw t a b c h
   have f1 : FragO (if k = 48 then x' else y') := by split; exact fx; exact fy
   have f2 : FragO (if k = 48 then y' else x') := by split; exact fy; exact fx
   refine ⟨?_, t2⟩
@@ -806,13 +965,13 @@ def FragP (a : List UInt64) : Prop := ∀ r, TokLP r → TokLP (a ++ r)
 theorem fragP_nil : FragP [] := fun _ h => h
 theorem fragP_app {a b : List UInt64} (ha : FragP a) (hb : FragP b) : FragP (a ++ b) := fun r h => by
   rw [List.append_assoc]; exact ha _ (hb _ h)
-theorem fragP_kws : ∀ (l : List UInt64), (∀ k ∈ l, k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = true) → FragP l
+theorem fragP_kws : ∀ (l : List UInt64), (∀ k ∈ l, k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toNat = true) → FragP l
   | [], _ => fragP_nil
   | k :: l, h => fun r hr =>
     have hk := h k (by simp)
     TokLQ.kw k hk.1 hk.2.1 hk.2.2 (fragP_kws l (fun x hx => h x (by simp [hx])) r hr)
-theorem fragP_id (nm : List UInt64) (h : nm ≠ []) : FragP (14 :: nm.flatMap (fun c => [1, c]) ++ [0]) := fun r hr => by
-  simpa using TokLQ.id nm h hr
+theorem fragP_id (nm : List UInt64) (h : nm ≠ []) (hnb : ∀ b ∈ nm, b.toNat < 256) : FragP (14 :: nm.flatMap (fun c => [1, c]) ++ [0]) := fun r hr => by
+  simpa using TokLQ.id nm h hnb hr
 
 /-- the first token of the frame's output: whole, or a `fun` token -/
 theorem splitF {ts : List UInt64} (ht : TokLF ts) {a r : List UInt64} (h : splitTok ts = some (a, r)) :
@@ -828,10 +987,10 @@ theorem splitF {ts : List UInt64} (ht : TokLF ts) {a r : List UInt64} (h : split
     simp only [List.cons_append, splitTok, ite_true, List.length_append, h8] at h
     rw [ite_eq_left (by omega)] at h; simp only [e1, e2] at h; cases h
     exact ⟨h0, .inl (fun _ hr => by simpa using TokLQ.num bs h8 hb hr)⟩
-  | @id r' nm hn h0 =>
+  | @id r' nm hn hnb h0 =>
     simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
       Option.map_some] at h; cases h
-    exact ⟨h0, .inl (by simpa using fragP_id nm hn)⟩
+    exact ⟨h0, .inl (by simpa using fragP_id nm hn hnb)⟩
   | @pp r' k hk h0 =>
     have n : k ≠ 5 ∧ k ≠ 14 := by rcases hk with rfl | rfl <;> decide
     simp only [splitTok, n.1, n.2, ite_false] at h; cases h
@@ -855,7 +1014,7 @@ theorem splitF {ts : List UInt64} (ht : TokLF ts) {a r : List UInt64} (h : split
 theorem tailF {k : UInt64} {r : List UInt64} (ht : TokLF (k :: r)) (h5 : k ≠ 5) (h14 : k ≠ 14) : TokLF r :=
   (splitF ht (a := [k]) (r := r) (by simp [splitTok, h5, h14])).1
 
-theorem isTy_ok {k : UInt64} (h : isTy k = true) : k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = true := by
+theorem isTy_ok {k : UInt64} (h : isTy k = true) : k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toNat = true := by
   simp only [isTy, Bool.or_eq_true, beq_iff_eq] at h
   rcases h with ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) <;> subst h <;> decide
 
@@ -898,10 +1057,10 @@ theorem fragBndr {a T : List UInt64} (ha : FragP a) (hT : ∀ k ∈ T, isTy k = 
     (fragP_kws _ (by decide))
 
 theorem fragEqns {l w : List UInt64} (h : eqns l = some w) : FragP w := by
-  have f2 : FragP H2 := by simpa [H2] using fragP_id [35, 35] (by simp)
-  have f3 : FragP H3 := by simpa [H3] using fragP_id [35, 35, 35] (by simp)
-  have fm : FragP MATCH := by simpa [MATCH] using fragP_id [109, 97, 116, 99, 104] (by simp)
-  have fw : FragP WITH := by simpa [WITH] using fragP_id [119, 105, 116, 104] (by simp)
+  have f2 : FragP H2 := by simpa [H2] using fragP_id [35, 35] (by simp) (by decide)
+  have f3 : FragP H3 := by simpa [H3] using fragP_id [35, 35, 35] (by simp) (by decide)
+  have fm : FragP MATCH := by simpa [MATCH] using fragP_id [109, 97, 116, 99, 104] (by simp) (by decide)
+  have fw : FragP WITH := by simpa [WITH] using fragP_id [119, 105, 116, 104] (by simp) (by decide)
   have f18 : FragP [18] := fragP_kws _ (by decide)
   unfold eqns at h
   obtain ⟨⟨T, t1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
@@ -964,9 +1123,9 @@ theorem fn_tok : ∀ (f m : Nat) (ts tys e out : List UInt64), TokLF ts → TokL
       · cases h
       rename_i h70
       have fa : FragP a := by
-        rcases hfa with c | ⟨k, rfl, l, -⟩
+        rcases hfa with c | ⟨k, rfl, l, u⟩
         · exact c
-        · exact absurd (UInt64.lt_of_lt_of_le (by decide) l) h70
+        · exact absurd ⟨UInt64.lt_of_lt_of_le (by decide) l, UInt64.lt_of_le_of_lt u (by decide)⟩ h70
       split at h
       · have h2 : TokLF (if (aft r).head? = some 9 then (aft r).drop 2 else aft r) := by
           have h3 := aftF hr
@@ -1069,9 +1228,9 @@ theorem chk_tok : ∀ (f : Nat) (ts : List UInt64) (z q : Nat), TokLF ts → chk
     rename_i hc
     refine ⟨?_, h2⟩
     have fa : FragP a := by
-      rcases hfa with c | ⟨k, rfl, l, -⟩
+      rcases hfa with c | ⟨k, rfl, l, u⟩
       · exact c
-      · exact absurd (.inl (UInt64.lt_of_lt_of_le (by decide) l)) hc
+      · exact absurd (.inl ⟨UInt64.lt_of_lt_of_le (by decide) l, UInt64.lt_of_le_of_lt u (by decide)⟩) hc
     rw [splitTok_app hs]; exact fa _ h1
 
 /-- the definition-form stage's output has no `fun` token -/
@@ -1096,7 +1255,7 @@ def FragC (a : List UInt64) : Prop := ∀ r, TokC r → TokC (a ++ r)
 theorem fragC_nil : FragC [] := fun _ h => h
 theorem fragC_app {a b : List UInt64} (ha : FragC a) (hb : FragC b) : FragC (a ++ b) := fun r h => by
   simpa using ha _ (hb r h)
-theorem fragC_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : okTag k.toNat = true) : FragC [k] :=
+theorem fragC_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : dsTag k.toNat = true) : FragC [k] :=
   fun _ h => TokC.kw k h5 h14 hok h
 theorem fragC_cm (k : UInt64) (l : 60 ≤ k) (u : k ≤ 66) : FragC [k] := fun _ h => TokC.cm k l u h
 theorem fragC6 : FragC [6] := fragC_kw 6 (by decide) (by decide) (by decide)
@@ -1118,9 +1277,9 @@ theorem splitP {ts : List UInt64} (ht : TokLP ts) (hne : ts ≠ []) :
     refine ⟨5 :: bs, r, ?_, by simp, h0, .inl (fun r' hr => by simpa using TokC.num bs h8 hb hr)⟩
     simp only [List.cons_append, splitTok, ite_true, List.length_append, h8]
     rw [ite_eq_left (by omega)]; simp only [e1, e2]
-  | @id r nm hn h0 =>
+  | @id r nm hn hnb h0 =>
     refine ⟨14 :: nm.flatMap (fun c => [1, c]) ++ [0], r, ?_, by simp, h0,
-      .inl (fun r' hr => by simpa using TokC.id nm hn hr)⟩
+      .inl (fun r' hr => by simpa using TokC.id nm hn hnb hr)⟩
     simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
       Option.map_some]
   | @pp r k hk h0 =>
@@ -1256,12 +1415,12 @@ theorem dollars_flat : ∀ (j : Nat) (r : List UInt64),
   | j + 1, r => by simp [dollars, List.replicate_succ, dollars_flat j r]
 
 theorem frag_wname (j : Nat) : Frag (wname j) := fun r toks h => by
-  have := TokL.id (List.replicate (j + 2) (36 : UInt64)) (by simp) h
+  have := TokG.id (List.replicate (j + 2) (36 : UInt64)) (by simp) (fun b hb => by rw [List.eq_of_mem_replicate hb]; decide) h
   exact ⟨_, by rw [wname, List.cons_append, dollars_flat]; exact this⟩
 
 /-- the words `wild` writes are a well-formed token buffer -/
 theorem wild_tok : ∀ (f : Nat) (ts : List UInt64) (p : Bool) (j : Nat) (out : List UInt64) (toks : List Tok),
-    TokL ts toks → wild f ts p j = some out → ∃ toks', TokL out toks'
+    TokG ts toks → wild f ts p j = some out → ∃ toks', TokG out toks'
   | 0, _, _, _, _, _, _, h => by simp [wild] at h
   | f + 1, [], p, j, out, _, _, h => by simp only [wild] at h; cases h; exact ⟨[], .nil⟩
   | f + 1, x :: xs, p, j, out, toks, ht, h => by
@@ -1270,7 +1429,7 @@ theorem wild_tok : ∀ (f : Nat) (ts : List UInt64) (p : Bool) (j : Nat) (out : 
     simp only at h
     obtain ⟨fa, tr, hr⟩ := split_frag ht hs
     have step : ∀ (pre : List UInt64) (p' : Bool) (j' : Nat) (o' : List UInt64), wild f r p' j' = some o' →
-        Frag pre → ∃ toks', TokL (pre ++ o') toks' := by
+        Frag pre → ∃ toks', TokG (pre ++ o') toks' := by
       intro pre p' j' o' h1 h2
       obtain ⟨t1, h3⟩ := wild_tok f r p' j' o' tr hr h1
       exact h2 _ _ h3
@@ -1286,8 +1445,8 @@ theorem wild_tok : ∀ (f : Nat) (ts : List UInt64) (p : Bool) (j : Nat) (out : 
     · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       exact step a p j o' h1 fa
 
-theorem dsW_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (hl : ts.length < 2 ^ 24) (h : dsW ts = some ts') :
-    TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+theorem dsW_tokWF {ts ts' : List UInt64} (ht : TokGW ts) (hl : ts.length < 2 ^ 24) (h : dsW ts = some ts') :
+    TokGW ts' ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨toks, ht⟩ := ht
   unfold dsW at h
   split at h
@@ -1298,8 +1457,8 @@ theorem dsW_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (hl : ts.length < 2 ^ 2
   · cases h2
 
 /-- the tokens `seg` cuts off are whole tokens, and so is the rest -/
-theorem seg_frag : ∀ (f : Nat) (ts s r : List UInt64) (toks : List Tok), TokL ts toks → seg f ts = some (s, r) →
-    Frag s ∧ ∃ toks', TokL r toks'
+theorem seg_frag : ∀ (f : Nat) (ts s r : List UInt64) (toks : List Tok), TokG ts toks → seg f ts = some (s, r) →
+    Frag s ∧ ∃ toks', TokG r toks'
   | 0, _, _, _, _, _, h => by simp [seg] at h
   | f + 1, [], s, r, toks, ht, h => by
     simp only [seg, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨frag_nil, _, ht⟩
@@ -1317,7 +1476,7 @@ theorem seg_frag : ∀ (f : Nat) (ts s r : List UInt64) (toks : List Tok), TokL 
 
 /-- the words `swap` writes are a well-formed token buffer -/
 theorem swap_tok : ∀ (f : Nat) (ts : List UInt64) (a : Bool) (out : List UInt64) (toks : List Tok),
-    TokL ts toks → swap f ts a = some out → ∃ toks', TokL out toks'
+    TokG ts toks → swap f ts a = some out → ∃ toks', TokG out toks'
   | 0, _, _, _, _, _, h => by simp [swap] at h
   | f + 1, [], a, out, _, _, h => by simp only [swap] at h; cases h; exact ⟨[], .nil⟩
   | f + 1, x :: xs, a, out, toks, ht, h => by
@@ -1347,7 +1506,7 @@ theorem swap_tok : ∀ (f : Nat) (ts : List UInt64) (a : Bool) (out : List UInt6
       obtain ⟨t4, h4⟩ := swap_tok f r _ o' tr hr q3
       exact fa _ _ h4
 
-theorem dsS_tokWF {ts ts' : List UInt64} (ht : TokWF ts) (h : dsS ts = some ts') : TokWF ts' := by
+theorem dsS_tokWF {ts ts' : List UInt64} (ht : TokGW ts) (h : dsS ts = some ts') : TokGW ts' := by
   obtain ⟨toks, ht⟩ := ht
   unfold dsS at h
   split at h
@@ -1366,7 +1525,7 @@ def emOk : List UInt64 → Bool
       | b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: b8 :: r' =>
         [b1, b2, b3, b4, b5, b6, b7, b8].all (fun b => decide (b.toNat < 256)) && emOk r'
       | _ => false
-    else (k != 14) && okTag k.toNat && emOk r
+    else (k != 14) && dsTag k.toNat && emOk r
 
 theorem emF : ∀ (w : List UInt64), emOk w = true → Frag w
   | [], _ => frag_nil
@@ -1380,7 +1539,7 @@ theorem emF : ∀ (w : List UInt64), emOk w = true → Frag w
         simp only [Bool.and_eq_true] at h
         have hb : ∀ b ∈ [b1, b2, b3, b4, b5, b6, b7, b8], b.toNat < 256 := by
           intro b hb; have := List.all_eq_true.1 h.1 b hb; simpa using this
-        have := frag_app (fun r0 toks hr => ⟨_, TokL.num [b1, b2, b3, b4, b5, b6, b7, b8] rfl hb hr⟩) (emF r' h.2)
+        have := frag_app (fun r0 toks hr => ⟨_, TokG.num [b1, b2, b3, b4, b5, b6, b7, b8] rfl hb hr⟩) (emF r' h.2)
         simpa using this
     · rw [ite_eq_right k5] at h
       simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at h
@@ -1404,12 +1563,12 @@ theorem split_fragC {ts : List UInt64} (ht : TokC ts) {a r : List UInt64} (h : s
     have e1 : (bs ++ r0).take 8 = bs := List.take_left' h8
     have e2 : (bs ++ r0).drop 8 = r0 := List.drop_left' h8
     rw [e1, e2]
-    exact ⟨h0, .inl fun r toks hr => ⟨_, by simpa using TokL.num bs h8 hb hr⟩⟩
-  | @id r0 nm hne h0 =>
+    exact ⟨h0, .inl fun r toks hr => ⟨_, by simpa using TokG.num bs h8 hb hr⟩⟩
+  | @id r0 nm hne hnb h0 =>
     simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
       Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨h0, .inl fun r toks hr => ⟨_, by simpa using TokL.id nm hne hr⟩⟩
+    exact ⟨h0, .inl fun r toks hr => ⟨_, by simpa using TokG.id nm hne hnb hr⟩⟩
   | @cm r0 k l u h0 =>
     have l' := UInt64.le_iff_toNat_le.1 l
     simp only [UInt64.reduceToNat] at l'
@@ -1558,7 +1717,7 @@ theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List 
     rw [ite_eq_right c1011] at h; cases h
 
 /-- a `TokC` text with nothing to rewrite has no condition token: it is a token buffer -/
-theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = true → ∃ toks, TokL ts toks
+theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = true → ∃ toks, TokG ts toks
   | 0, _, _, h => by simp [noRw] at h
   | f + 1, ts, ht, h => by
     cases ht with
@@ -1576,13 +1735,13 @@ theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = tr
       simp only [e1, e2] at h
       have : noRw f r = true := by split at h <;> simp_all
       obtain ⟨toks, h'⟩ := noRw_tokL f r h0 this
-      exact ⟨_, by simpa using TokL.num bs h8 hb h'⟩
-    | @id r nm hne h0 =>
+      exact ⟨_, by simpa using TokG.num bs h8 hb h'⟩
+    | @id r nm hne hnb h0 =>
       simp only [List.cons_append, noRw, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true,
         identTok_flat, Option.map_some] at h
       have : noRw f r = true := by split at h <;> simp_all
       obtain ⟨toks, h'⟩ := noRw_tokL f r h0 this
-      exact ⟨_, by simpa using TokL.id nm hne h'⟩
+      exact ⟨_, by simpa using TokG.id nm hne hnb h'⟩
     | @cm r k l u h0 =>
       have l' := UInt64.le_iff_toNat_le.1 l
       simp only [UInt64.reduceToNat] at l'
@@ -1593,7 +1752,7 @@ theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = tr
       simp at h
 
 /-- the condition stage's output is a token buffer -/
-theorem cmpDs_tok {u v : List UInt64} (hu : TokC u) (h : cmpDs u = some v) : TokWF v := by
+theorem cmpDs_tok {u v : List UInt64} (hu : TokC u) (h : cmpDs u = some v) : TokGW v := by
   unfold cmpDs at h
   split at h
   · split at h
@@ -1605,8 +1764,8 @@ theorem cmpDs_tok {u v : List UInt64} (hu : TokC u) (h : cmpDs u = some v) : Tok
   · cases h
 
 /-- the words `holes` writes are a well-formed token buffer -/
-theorem holes_tok : ∀ (f : Nat) (ts : List UInt64) (p : Nat) (o : List UInt64) (toks : List Tok), TokL ts toks →
-    holes f ts p = some o → ∃ toks', TokL o toks'
+theorem holes_tok : ∀ (f : Nat) (ts : List UInt64) (p : Nat) (o : List UInt64) (toks : List Tok), TokG ts toks →
+    holes f ts p = some o → ∃ toks', TokG o toks'
   | 0, _, _, _, _, _, h => by simp [holes] at h
   | f + 1, [], _, _, _, _, h => by simp only [holes] at h; cases h; exact ⟨[], .nil⟩
   | f + 1, x :: xs, p, o, toks, ht, h => by
@@ -1618,37 +1777,16 @@ theorem holes_tok : ∀ (f : Nat) (ts : List UInt64) (p : Nat) (o : List UInt64)
     · split at h
       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
         obtain ⟨t1, h3⟩ := holes_tok f r _ o' tr hr h1
-        exact ⟨_, TokL.id [35] (by simp) h3⟩
+        exact ⟨_, TokG.id [35] (by simp) (by decide) h3⟩
       · cases h
     · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨t1, h3⟩ := holes_tok f r _ o' tr hr h1
       exact fa _ _ h3
 
-/-- **the desugared words are well formed** -/
-theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
-    TokWF ts' ∧ ts'.length < 2 ^ 24 := by
-  obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1 (show (dsN ts).bind NameSpec.keep = some ts' from h)
-  unfold NameSpec.keep at hk; split at hk <;> cases hk
-  unfold dsN at h
-  obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h
-  unfold dsF at hm0
-  obtain ⟨m', hm', h1⟩ := Option.bind_eq_some_iff.1 hm0
-  obtain ⟨m, hm, hs⟩ := Option.bind_eq_some_iff.1 hm'
-  unfold dsM at hm
-  obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
-  obtain ⟨p, hp, h2'⟩ := Option.bind_eq_some_iff.1 h2
-  obtain ⟨b', hb', h2''⟩ := Option.bind_eq_some_iff.1 h2'
-  unfold dsQ at h2''
-  obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
-  obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
-  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (pipe_tokWF (fnDs_tokWF (ops_tokWF (frame_tokWF ht _ _ _ _ hb) hp) hb') hc) hv) h4
-  obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
-  exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
-
 end DsSpec
 
 namespace DsSpec
-open ParSpec
+open ParSpec NanoMain
 
 /-- a token buffer has no scope markers: the frame passes it unchanged -/
 theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
@@ -1681,6 +1819,38 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       show ¬ ((14 : UInt64) = 50) by decide, show ¬ ((14 : UInt64) = 51) by decide, h2, ite_false, splitTok,
       show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
+
+/-- a token buffer has no word of the stage for dotted names and brackets -/
+theorem dots_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
+    ∀ f, ts.length < f → DotSpec.go f ts false false = some ts := by
+  have hd : ∀ {r : List UInt64} {toks : List Tok}, TokL r toks → r.head? ≠ some 55 := by
+    intro r toks h; cases h with
+    | nil => simp
+    | kw t _ _ hk _ => intro e; simp at e; subst e; have := okTag_le _ hk; simp at this
+    | num => simp
+    | id => simp
+  induction ht with
+  | nil => intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [DotSpec.go]
+  | @kw r toks k h5 h14 hok _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    have hk := okTag_le k hok
+    have n : k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 := by
+      refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro e; subst e; simp at hk)
+    simp only [DotSpec.go, splitTok, h5, h14, ite_false, Option.bind_some]
+    rw [ih f (by simp at hf; omega)]; simp [h14, n.1, n.2.1, n.2.2.1, n.2.2.2]
+  | @num r toks bs h8 _ _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, DotSpec.go, splitTok, ite_true, List.length_append, h8]
+    rw [ite_eq_left (show 8 ≤ 8 + r.length by omega)]
+    have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
+    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+    simp only [e1, e2, Option.bind_some]
+    rw [ih f (by simp [h8] at hf; omega)]; simp
+  | @id r toks nm hne hr ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, DotSpec.go, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true,
+      identTok_flat, Option.map_some, Option.bind_some, hd hr]
+    simp; exact ih f (by simp at hf; omega)
 
 /-- a token buffer has no pipeline tokens -/
 theorem noPipe_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
@@ -1716,6 +1886,7 @@ theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : no
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) : dsN ts = some ts := by
   have h0 : dsM ts = some ts := by
     unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+    unfold DotSpec.dots; rw [dots_id ht _ (by omega), Option.bind_some, ite_eq_left hl, Option.bind_some]
     unfold OpSpec.ops; rw [ite_eq_left ho, Option.bind_some]
     unfold FunSpec.fnDs; rw [ite_eq_right (by rw [hf]; decide), ite_eq_left hf, Option.bind_some]
     unfold dsQ PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
@@ -1726,13 +1897,5 @@ theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : no
     unfold dsS; rw [ite_eq_left hs, Option.bind_some]
     unfold dsW; rw [ite_eq_left hw]
   unfold dsN; rw [h1, Option.bind_some]; exact holes_noWild _ _ _ hw
-
-/-- the same, and no def named like a root name: `ds` is the identity -/
-theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
-    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
-    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true)
-    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hk : NameSpec.namesOk ts = true) : ds ts = some ts := by
-  unfold ds; rw [dsN_id ht hm hl hn hc hs hw ho hf, Option.bind_some]
-  unfold NameSpec.keep; rw [ite_eq_left hk]
 
 end DsSpec

@@ -19,7 +19,8 @@ the separator; an open two-scrutinee match has cell 3; the arms of a match have 
 `dupOk` rejects an arm that an earlier arm of its match covers (`addArm2`).
 STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the earlier stages guarantee):
 1. `frame`: the scope markers (sections, namespaces) are checked and removed;
-2. `OpSpec.ops`: the operator forms (`~~~`, prefix `-`, `UInt64.add a b`, `max`, `min`) become binary operators and `if`s;
+2. `DotSpec.dots`: dotted names become one token, the brackets of structure values become parentheses; then
+   `OpSpec.ops`: the operator forms (`~~~`, prefix `-`, `UInt64.add a b`, `max`, `min`) become binary operators and `if`s;
 3. `FunSpec.fnDs`: defs written with `fun` or equations get named parameters (Nano/Lexer/FunSpec.lean), and the names in
    patterns are checked;
 4. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
@@ -27,14 +28,18 @@ STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the ear
    `ds0`: the match desugaring, or-patterns and two scrutinees included (4 and 5: `dsQ`; 1 to 5: `dsM`);
 6. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
 7. `dsW`: the wildcards of fuel clauses become fresh binders (with 1 to 6: `dsF`);
-8. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected. -/
+8. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected;
+9. `NameSpec.keep`: no def is named like a root name of Lean;
+10. `TypSpec.tyDs`: the structures become nested pairs. -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.PipeSpec
 import Nano.Lexer.OpSpec
+import Nano.Lexer.DotSpec
 import Nano.Lexer.FunSpec
 import Nano.Lexer.NameSpec
+import Nano.Lexer.TypSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -495,9 +500,9 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
 `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
 def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
 
-/-- the scope frame (`frame`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsQ` -/
+/-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (OpSpec.ops a).bind fun p => (FunSpec.fnDs p).bind dsQ
+  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (OpSpec.ops d).bind fun p => (FunSpec.fnDs p).bind dsQ
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/
@@ -597,8 +602,13 @@ def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind ds
 /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
 def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
 
-/-- **the desugaring**: `dsN`, and no def of the result is named like a root name of Lean (`NameSpec.keep`) -/
-def ds (ts : List UInt64) : Option (List UInt64) := (dsN ts).bind NameSpec.keep
+/-- **the desugaring**: `dsN`, no def of the result is named like a root name of Lean (`NameSpec.keep`), and the
+structures are removed (`TypSpec.tyDs`).  A stage before the types stage is one more line here, one in `C.t10` (Typ.lean) and
+one in each theorem of DsTop.lean -/
+def ds (ts : List UInt64) : Option (List UInt64) :=
+  (dsN ts).bind fun a =>
+  (NameSpec.keep a).bind
+  TypSpec.tyDs
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/

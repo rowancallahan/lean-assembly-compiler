@@ -512,4 +512,11 @@ def t255 (t : Buf) : Buf :=
     let r := if t256 16777216 o 0 == 1 then t6 16777216 o 0 (bsize o) (t257 bnew) else o;
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
+more `let` -/
+def t10 (t : Buf) : Buf :=
+  let a := t92 t;
+  let b := if j10 a == 1 then a else bnew;
+  t255 b
+
 end C

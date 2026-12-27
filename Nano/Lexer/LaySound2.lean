@@ -36,11 +36,11 @@ structure Enc (h : Buf) (s : St) : Prop where
 structure Bnd (s : St) (B : Nat) : Prop where
   B32 : B < 2 ^ 32
   col : s.col ≤ B
-  pk : s.pk ≤ 2
+  pk : s.pk ≤ 3
   dcol : s.dcol ≤ B + 1
   depth : s.depth ≤ B
   len : s.ps.length ≤ B
-  ps : ∀ e ∈ s.ps, e.1 ≤ B ∧ e.2.1 ≤ 2 ∧ e.2.2 ≤ B
+  ps : ∀ e ∈ s.ps, e.1 ≤ B ∧ e.2.1 ≤ 3 ∧ e.2.2 ≤ B
 
 theorem lim_le (d B : Nat) : ∀ l : List Pos, (∀ e ∈ l, e.2.2 ≤ B) → lim d l ≤ B + 1
   | [], _ => by simp [lim]
@@ -128,7 +128,7 @@ theorem l5_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (d : Nat
 
 /-- `l6`: save a position -/
 theorem l6_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (hl : h.length ≤ 9 + 4 * B) (d k c : Nat)
-    (hd : d ≤ B) (hk : k ≤ 2) (hc : c ≤ B) (hsp : s.ps.length < B) :
+    (hd : d ≤ B) (hk : k ≤ 3) (hc : c ≤ B) (hsp : s.ps.length < B) :
     Enc (l6 h d.toUInt64 k.toUInt64 c.toUInt64) { s with ps := (d, k, c) :: s.ps } ∧
       (l6 h d.toUInt64 k.toUInt64 c.toUInt64).length ≤ 9 + 4 * B := by
   have hB := Bd.B32
@@ -469,17 +469,45 @@ theorem l7_eq : ∀ (n : Nat) (h : Buf) (s : St) (B d : Nat), Enc h s → Bnd s 
           simp only [hp, popTo, show d ≤ e1 by omega, ite_true]
           exact ⟨E2, by rw [L2, BufL.length_bset]⟩
 
-/-- `l8` finds the innermost let of depth `d` among the positions `t` (a suffix): their number up to it -/
-theorem l8_eq : ∀ (n : Nat) (h : Buf) (t : List Pos) (B d : Nat), EncP h t → B < 2 ^ 32 →
-    (∀ e ∈ t, e.1 ≤ B ∧ e.2.1 ≤ 2 ∧ e.2.2 ≤ B) → t.length ≤ B → d ≤ B → t.length ≤ n →
-    l8 n h d.toUInt64 t.length.toUInt64 = (((popLet d t).map (fun (r : List Pos) => r.length + 1)).getD 0).toUInt64
-  | 0, h, t, B, d, _, _, _, _, _, hn => by
+/-- the positions from the innermost one of kind `m` and depth `d` on -/
+def popKd (m d : Nat) : List Pos → Option (List Pos)
+  | (e, k, c) :: r => if e == d then (if k == m then some ((e, k, c) :: r) else popKd m d r) else none
+  | [] => none
+
+theorem popKd_fld (d : Nat) : ∀ t : List Pos, popKd 3 d t = popFld d t
+  | [] => rfl
+  | (e, k, c) :: r => by simp only [popKd, popFld, popKd_fld d r]
+
+theorem popKd_let (d : Nat) : ∀ t : List Pos,
+    ((popKd 2 d t).map List.length).getD 0 = ((popLet d t).map (fun (r : List Pos) => r.length + 1)).getD 0
+  | [] => rfl
+  | (e, k, c) :: r => by
+      simp only [popKd, popLet]
+      repeat' split
+      · simp
+      · exact popKd_let d r
+      · rfl
+
+theorem popFld_suffix (d : Nat) : ∀ (ps r : List Pos), popFld d ps = some r → ∃ pre, ps = pre ++ r
+  | [], _, h => by simp [popFld] at h
+  | (e, k, c) :: t, r, h => by
+      simp only [popFld] at h; split at h
+      · split at h
+        · cases h; exact ⟨[], rfl⟩
+        · obtain ⟨pre, hp⟩ := popFld_suffix d t r h; exact ⟨(e, k, c) :: pre, by simp [hp]⟩
+      · cases h
+
+/-- `l8` finds the innermost position of kind `m` and depth `d` among the positions `t` (a suffix): their number up to it -/
+theorem l8_kd : ∀ (n : Nat) (h : Buf) (t : List Pos) (B m d : Nat), EncP h t → B < 2 ^ 32 →
+    (∀ e ∈ t, e.1 ≤ B ∧ e.2.1 ≤ 3 ∧ e.2.2 ≤ B) → m ≤ 3 → t.length ≤ B → d ≤ B → t.length ≤ n →
+    l8 n h m.toUInt64 d.toUInt64 t.length.toUInt64 = (((popKd m d t).map List.length).getD 0).toUInt64
+  | 0, h, t, B, m, d, _, _, _, _, _, _, hn => by
       have : t = [] := List.eq_nil_of_length_eq_zero (by omega)
-      subst this; simp [l8, popLet]
-  | n + 1, h, t, B, d, P, hB, Ht, hl, hd, hn => by
+      subst this; simp [l8, popKd]
+  | n + 1, h, t, B, m, d, P, hB, Ht, hm, hl, hd, hn => by
       unfold l8
       cases t with
-      | nil => simp [popLet]
+      | nil => simp [popKd]
       | cons e r =>
         obtain ⟨e1, k, c⟩ := e
         have he := Ht (e1, k, c) (by simp); simp only at he
@@ -493,17 +521,23 @@ theorem l8_eq : ∀ (n : Nat) (h : Buf) (t : List Pos) (B d : Nat), EncP h t →
         have g5 : bget h (5 + 4 * (r.length + 1).toUInt64) = e1.toUInt64 := by rw [bget_wd]; erw [i5]; exact P.2.1
         have g6 : bget h (6 + 4 * (r.length + 1).toUInt64) = k.toUInt64 := by rw [bget_wd]; erw [i6]; exact P.2.2.1
         have eb : (e1.toUInt64 == d.toUInt64) = (e1 == d) := nbeq (by omega) (by omega)
-        have kb : (k.toUInt64 == 2) = (k == 2) := nbeq (b := 2) (by omega) (by omega)
-        simp only [z, Bool.false_eq_true, ite_false, g5, g6, popLet, eb, kb]
+        have kb : (k.toUInt64 == m.toUInt64) = (k == m) := nbeq (by omega) (by omega)
+        simp only [z, Bool.false_eq_true, ite_false, g5, g6, popKd, eb, kb]
         by_cases a : e1 = d
         · subst a; simp only [beq_self_eq_true, ite_true]
-          by_cases k2 : k = 2
+          by_cases k2 : k = m
           · subst k2; simp
           · simp only [beq_iff_eq, k2, ite_false]
             have hl' : (r.length + 1).toUInt64 - 1 = r.length.toUInt64 := by
               apply UInt64.toNat_inj.1; rw [usub (by rw [sl]; simp), sl]; simp; omega
             rw [hl']
-            exact l8_eq n h r B e1 P.1 hB (fun e h' => Ht e (by simp [h'])) (by omega) hd (by omega)
+            exact l8_kd n h r B m e1 P.1 hB (fun e h' => Ht e (by simp [h'])) hm (by omega) hd (by omega)
         · simp [beq_iff_eq, a]
+
+/-- the innermost `let` -/
+theorem l8_eq (n : Nat) (h : Buf) (t : List Pos) (B d : Nat) (P : EncP h t) (hB : B < 2 ^ 32)
+    (Ht : ∀ e ∈ t, e.1 ≤ B ∧ e.2.1 ≤ 3 ∧ e.2.2 ≤ B) (hl : t.length ≤ B) (hd : d ≤ B) (hn : t.length ≤ n) :
+    l8 n h 2 d.toUInt64 t.length.toUInt64 = (((popLet d t).map (fun (r : List Pos) => r.length + 1)).getD 0).toUInt64 := by
+  rw [← popKd_let]; exact l8_kd n h t B 2 d P hB Ht (by omega) hl hd hn
 
 end LaySpec

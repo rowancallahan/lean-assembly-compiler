@@ -6,7 +6,7 @@
 WORDS: every word of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable` after `import Lean`, the words of
 [A-Za-z_][A-Za-z0-9_']*) that plain `lean` (no import, as nano's programs) rejects as a `let` name, as a parameter
 name and as a def name (Testing/notes/LEX_KEYWORDS.md), minus the words nano's lexer already treats (`def let if then
-else end namespace section open private`, `have`: the same token as `let`, and `fun`: its own token, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes), plus
+else end namespace section open private`, `have`: the same token as `let`, and `fun`, `structure`, `where`: their own tokens, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes), plus
 `rfl`: no token, but Lean rejects it as a def name, as a pattern and as the whole body of a def (FE_FUN.md)."""
 import os, sys
 
@@ -24,9 +24,9 @@ match_expr matches max_prec meta mod_cast monotonicity_by mut mutual nat_lit no_
 nonrec norm_cast_add_elim notation omit opaque partial partial_fixpoint postfix prefix protected public recall
 recommended_spelling register_error_explanation register_sym_dsimp register_sym_simp register_tactic_tag renaming
 repeat return rfl run_cmd run_elab run_meta scoped seal set_library_suggestions set_option show show_term show_term_elab
-simproc simproc_decl sorry structure suffices syntax tactic_alt tactic_extension tactic_name tactic_tag
+simproc simproc_decl sorry suffices syntax tactic_alt tactic_extension tactic_name tactic_tag
 termination_by theorem throwNamedError throwNamedErrorAt trailing_parser try unif_hint universe unless unlock_limits
-unsafe unseal until using variable where while with_weak_namespace without_expected_type""".split()
+unsafe unseal until using variable while with_weak_namespace without_expected_type""".split()
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
