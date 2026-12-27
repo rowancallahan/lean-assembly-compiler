@@ -63,7 +63,7 @@ theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k 
                    all_goals rfl
     · rename_i c i _; cases row ss c <;> rfl
 /-- an `else` part ends with its operand -/
-theorem expr_els {f : Nat} {s : St} {c e n : Nat} {l : Bool} {fs : List Fr} (hs : s.stk = ⟨.els c, e, n, l⟩ :: fs) (h0 : s.c ≠ 0) {ts : W} (hop : isOp (ts.headD 0) = false) :
+theorem expr_els {f : Nat} {s : St} {c e n : Nat} {l : Nat} {fs : List Fr} (hs : s.stk = ⟨.els c, e, n, l⟩ :: fs) (h0 : s.c ≠ 0) {ts : W} (hop : isOp (ts.headD 0) = false) :
     expr ss ds f s ts = if s.c = c then expr ss ds f { back s ⟨.els c, e, n, l⟩ fs with c := c } ts else none := by
   cases f with
   | zero => simp [expr]
@@ -89,15 +89,30 @@ theorem expr_els {f : Nat} {s : St} {c e n : Nat} {l : Bool} {fs : List Fr} (hs 
         simp only [List.headD_cons] at hop
         simp only [oper, hop, Bool.false_eq_true, ite_false, C', Option.bind_none, ite_self]
 
-theorem t217_end (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
-    {i w : UInt64} (hw : ExR P (want s) w) (hend : t.length ≤ (i + 1).toNat) (o : W) :
-    t217 t u r i w o = (t209 u r 7 0 0 0 w (lb s.l) (i + 1), o ++ [6]) ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb s.l) (i + 1)) (push s .par (want s) s.l) (i + 1) := by
+theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
+    {i w : UInt64} (hw : ExR P (want s) w) (hend : t.length ≤ (i + 1).toNat) (o : W) : ∃ l' o',
+    t217 t u r i w o = (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
   obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   have z : bget t (i + 1) = 0 := by rw [BufL.bget_eq_getD, getD_none hend]
-  refine ⟨?_, goes_push hu H (k := .par) rfl (by simp) hw (by simp [isArg]) s.l _⟩
-  simp only [t217, z, show (0 : UInt64) < 82 by decide, ite_true, r7]; rfl
+  have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
+  have w10 : w = 10 ↔ want s = 1 := by
+    rcases hw with ⟨e, e'⟩ | h
+    · rw [e, e']; decide
+    · exact h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
+  simp only [t217, z, show (0 : UInt64) < 82 by decide, ite_true, r7, t257_ok r7 w10]
+  have K : ∀ b : UInt64, (b = 0 ∨ b = if wrap s.l (want s) (t.drop i.toNat) then 1 else 0) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 b o) 6) =
+      (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
+    rintro b (rfl | rfl)
+    · exact ⟨s.l, [6], by simp [t219, bpush], G _⟩
+    · exact ⟨_, _, by rw [lb_add, t219_ok, bpush, List.append_assoc], G _⟩
+  refine K _ ?_
+  split
+  · split
+    · exact .inr rfl
+    · exact .inl rfl
+  · exact .inl rfl
 
 /-- **the loop**: it rejects, or it does what `expr` does -/
 def LoopOk (t : Buf) (ss : List S) (ds : List D) (u : Buf) (o : W) (i : UInt64) (res : Option (W × W)) (p : Buf × Buf) : Prop :=
@@ -181,14 +196,14 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         obtain ⟨q', g, a, b, p, h, ex, cu', i', A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu'
         have r1 := A.rd (by omega) 1 (by simp); have r3 := A.rd (by omega) 3 (by simp); have r6 := A.rd (by omega) 6 (by simp)
         simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r6
-        obtain ⟨E1, E2⟩ := t217_end (i := i) hu' H W1 (by omega) o
-        have E : t224 t u r i (t0 t i) o = (t209 u r 7 0 0 0 (if g = 8 then bget u (b + 1) else ex) (lb s.l) (i + 1), o ++ [6]) := by
+        obtain ⟨l', o', E1, E2⟩ := t217_end (i := i) hu' Wd H W1 (by omega) o
+        have E : t224 t u r i (t0 t i) o = (t209 u r 7 0 0 0 (if g = 8 then bget u (b + 1) else ex) (lb l') (i + 1), o ++ o') := by
           rw [← E1]
           simp only [t224, r1, r3, r6, q6, beq_iff_eq, show ¬ ((6 : UInt64) = 5) by decide, show ¬ ((6 : UInt64) = 14) by decide, ite_false, ite_true]
-        have St : StepOk t ss P ds u o i (some ([6], push s .par (want s) s.l, t.drop (i + 1).toNat)) (t224 t u r i (t0 t i) o) := by
+        have St : StepOk t ss P ds u o i (some (o', push s .par (want s) l', t.drop (i + 1).toNat)) (t224 t u r i (t0 t i) o) := by
           rw [E]; exact .inr ⟨rfl, i + 1, E2, by omega, by omega, rfl⟩
         have := rest hf St (fun w s' r h => by injection h with h; injection h with _ h; injection h with h _; subst h; exact push_wf hw (by simp) trivial)
-        simp only [Option.bind_some, e (push s .par (want s) s.l) rfl, Option.map_none] at this
+        simp only [Option.bind_some, e (push s .par (want s) l') rfl, Option.map_none] at this
         rcases this with this | ⟨_, _, _, _, h, _⟩
         · exact .inl this
         · cases h

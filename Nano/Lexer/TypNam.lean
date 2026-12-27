@@ -118,7 +118,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
               · simp only [hi, ite_true]; exact t209_rej _ _ _ _ _ _ _ _
               · simp only [hi, ite_false, Bool.false_eq_true, show ¬ ((0 : UInt64) = 1) by decide]
                 refine .inr ⟨rfl, j, ?_, hij, hj, rfl⟩
-                exact goes_push hu H (k := .args _ dd.res false) ⟨rfl, hp, rfl, h', x', 1, pt, a', b', D1, D2, D3⟩ (by simp) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) false j
+                exact goes_push hu H (k := .args _ dd.res false) ⟨rfl, hp, rfl, h', x', 1, pt, a', b', D1, D2, D3⟩ (by simp) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) 0 j
           · have : glbR ss ds s m (t.drop j.toNat) (n :: m' :: ps') = none := by
               rcases ps' with _ | ⟨_, _⟩
               · exact two m'

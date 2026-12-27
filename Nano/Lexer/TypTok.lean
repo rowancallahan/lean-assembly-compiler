@@ -50,6 +50,14 @@ theorem Fg.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTag k.
     · simp
 
 theorem fg_uid : Fg UID := .id ⟨[64], by decide, by decide, rfl⟩
+theorem opn_fg (b : Bool) : Fg (opn b) := by
+  cases b
+  · exact .nil
+  · exact ((Fg.kws [6] (by decide)).app fg_uid).app (.kws [6] (by decide))
+theorem shut_fg (b : Bool) : Fg (shut b) := by
+  cases b
+  · exact .nil
+  · exact .kws [7, 7] (by decide)
 
 /-! ### templates -/
 theorem sub_app (n a b : W) : sub n (a ++ b) = sub n a ++ sub n b := by simp [sub]
@@ -257,7 +265,7 @@ theorem fin_g {s : St} (ok : okF s.stk) {c : Nat} {w0 r0 w r : W} {s' : St} (h :
   obtain ⟨a, b, h1, rfl, rfl, rfl⟩ := h
   obtain ⟨g1, g2⟩ := done_fg h1
   exact ⟨h0.app g1, hr, g2 ok⟩
-theorem push_ok {s : St} (ok : okF s.stk) {k : K} {e : Nat} {l : Bool} (hk : match k with | .letv x => IdG x | .wth _ _ p => IdG p | _ => True) : okF (push s k e l).stk := by
+theorem push_ok {s : St} (ok : okF s.stk) {k : K} {e : Nat} {l : Nat} (hk : match k with | .letv x => IdG x | .wth _ _ p => IdG p | _ => True) : okF (push s k e l).stk := by
   intro f hf; simp only [push, List.mem_cons] at hf
   rcases hf with rfl | hf
   · exact hk
@@ -364,14 +372,14 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       · rename_i hk; subst hk
         simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
         obtain ⟨_, -, _, -, H⟩ := H; cases H
-        exact ⟨.kws _ (by decide), g_tail g0 (by decide), push_ok ok trivial⟩
+        exact ⟨(Fg.kws [6] (by decide)).app (opn_fg _), g_tail g0 (by decide), push_ok ok trivial⟩
       split at H
       · rename_i hk; subst hk
         simp only [Option.bind_eq_some_iff, Prod.exists] at H
         obtain ⟨_, _, _, hf, H⟩ := H
         split at H
         · cases H
-        · cases H; exact ⟨.kws _ (by decide), fldEq_g (g_tail g0 (by decide)) hf, push_ok ok trivial⟩
+        · cases H; exact ⟨(Fg.kws [6] (by decide)).app (opn_fg _), fldEq_g (g_tail g0 (by decide)) hf, push_ok ok trivial⟩
       split at H
       · rename_i hk; subst hk
         simp only [Option.bind_eq_some_iff, Prod.exists] at H
@@ -381,8 +389,8 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
         · cases H
         · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists] at H
           obtain ⟨t', hr, k, f, r3, hf, H⟩ := H; cases H
-          exact ⟨(Fg.kws _ (by decide)).app (keep_fg (T.row hr) n1 _ _), fldEq_g l1 hf, push_ok ok n1⟩
-      · cases H; exact ⟨.kws _ (by decide), g0, push_ok ok trivial⟩
+          exact ⟨((Fg.kws [6] (by decide)).app (keep_fg (T.row hr) n1 _ _)).app (opn_fg _), fldEq_g l1 hf, push_ok ok n1⟩
+      · cases H; exact ⟨(opn_fg _).app (.kws [6] (by decide)), g0, push_ok ok trivial⟩
     · cases H
   split at H
   · rename_i h5
@@ -391,10 +399,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       · exact .id g
       · exact g
       · simp at h5; exact absurd h5 g
-    refine fin_g ok H ?_ g0
-    split
-    · exact (((Fg.kws [6] (by decide)).app fg_uid).app fa).app (.kws _ (by decide))
-    · exact fa
+    exact fin_g ok H (((opn_fg _).app fa).app (shut_fg _)) g0
   split at H
   · split at H
     · exact fin_g ok H (.kws _ (by decide)) (g_tail g0 (by decide))
@@ -488,7 +493,7 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
     · cases H
   case par =>
     split at H
-    · rename_i hk; subst hk; exact fin_g okb H (.kws _ (by decide)) (g_tail h0 (by decide))
+    · rename_i hk; subst hk; exact fin_g okb H ((Fg.kws [7] (by decide)).app (shut_fg _)) (g_tail h0 (by decide))
     · split at H
       · rename_i hk; obtain ⟨rfl, -⟩ := hk; cases H; exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
       · cases H
@@ -497,11 +502,11 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
     obtain ⟨t, -, H⟩ := H
     split at H
     · split at H
-      · rename_i hk; subst hk; cases H; exact ⟨.kws _ (by decide), g_tail h0 (by decide), push_ok okb trivial⟩
+      · rename_i hk; subst hk; cases H; exact ⟨((shut_fg _).app (.kws [15] (by decide))).app (opn_fg _), g_tail h0 (by decide), push_ok okb trivial⟩
       · cases H
     · split at H
       · split at H
-        · rename_i hk; subst hk; exact fin_g okb H (.kws _ (by decide)) (g_tail (g_tail h0 (by decide)) (by decide))
+        · rename_i hk; subst hk; exact fin_g okb H ((shut_fg _).app (.kws [7] (by decide))) (g_tail (g_tail h0 (by decide)) (by decide))
         · cases H
       · cases H
   case recd c1 i =>
@@ -513,12 +518,12 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
         simp only [Option.bind_eq_some_iff, Prod.exists] at H
         obtain ⟨_, _, _, hf, H⟩ := H
         split at H
-        · cases H; exact ⟨.kws _ (by decide), fldEq_g (g_tail h0 (by decide)) hf, push_ok okb trivial⟩
+        · cases H; exact ⟨((shut_fg _).app (.kws [15] (by decide))).app (opn_fg _), fldEq_g (g_tail h0 (by decide)) hf, push_ok okb trivial⟩
         · cases H
       · cases H
     · split at H
       · split at H
-        · rename_i hk; subst hk; exact fin_g okb H (.kws _ (by decide)) (g_tail (g_tail h0 (by decide)) (by decide))
+        · rename_i hk; subst hk; exact fin_g okb H ((shut_fg _).app (.kws [7] (by decide))) (g_tail (g_tail h0 (by decide)) (by decide))
         · cases H
       · cases H
   case wth c1 i p =>
@@ -530,12 +535,12 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
       obtain ⟨j, _, _, hf, H⟩ := H
       split at H
       · cases H
-        exact ⟨(Fg.kws _ (by decide)).app (keep_fg (T.row hr) okf _ _), fldEq_g (g_tail h0 (by decide)) hf, push_ok okb okf⟩
+        exact ⟨(((shut_fg _).app (.kws [15] (by decide))).app (keep_fg (T.row hr) okf _ _)).app (opn_fg _), fldEq_g (g_tail h0 (by decide)) hf, push_ok okb okf⟩
       · cases H
     · split at H
       · rename_i hk; subst hk
         split at H
-        · exact fin_g okb H ((tail_fg (T.row hr) okf _).app (.kws _ (by decide))) (g_tail (g_tail h0 (by decide)) (by decide))
+        · exact fin_g okb H (((shut_fg _).app (tail_fg (T.row hr) okf _)).app (.kws _ (by decide))) (g_tail (g_tail h0 (by decide)) (by decide))
         · cases H
       · cases H
   all_goals cases H

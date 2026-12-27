@@ -46,7 +46,7 @@ theorem t239_ok (ht : Txt t) {c i b : UInt64} {res : Nat} (hc : TyR P res c) (hi
     h.toNat < 33554432 → 4 ≤ u.length → bs.length < n → n ≤ 16777216 → u.length < 33554432 →
     LoopOk t ss ds u o i
       (if (bs.all fun b => okVar ss b.1) = true then
-        (expr ss ds (2 * (t.drop i.toNat).length + 2) { env := bs.reverse ++ env, stk := [⟨.body, 0, 0, false⟩], e := res, c := 0, l := false } (t.drop i.toNat)).map
+        (expr ss ds (2 * (t.drop i.toNat).length + 2) { env := bs.reverse ++ env, stk := [⟨.body, 0, 0, 0⟩], e := res, c := 0, l := 0 } (t.drop i.toNat)).map
           fun (w, r) => ((bs.map fun b => splitW ss b.2 b.1).flatten ++ w, r) else none)
       (t239 n t h a b c i u o)
   | 0, _, _, _, _, _, _, _, _, _, _, _, hn, _, _ => by omega
@@ -63,8 +63,8 @@ theorem t239_ok (ht : Txt t) {c i b : UInt64} {res : Nat} (hc : TyR P res c) (hi
       have E : (bpush (bpush (bpush (bpush (bpush (bpush (t205 u 0 1 0 0) 0) h) c) 0) 0) i) = u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i] := by simp [t205_eq, bpush]
       rw [E]
       have z : (UInt64.ofNat u.length).toNat = u.length := by simp; omega
-      have A : At (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) (UInt64.ofNat u.length).toNat [0, 1, 0, 0, 0, h, c, lb false, 0, i] := at_last z
-      have R : Rep t ss P ds (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) { env := env, stk := [⟨.body, 0, 0, false⟩], e := res, c := 0, l := false } i :=
+      have A : At (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) (UInt64.ofNat u.length).toNat [0, 1, 0, 0, 0, h, c, lb 0, 0, i] := at_last z
+      have R : Rep t ss P ds (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) { env := env, stk := [⟨.body, 0, 0, 0⟩], e := res, c := 0, l := 0 } i :=
         ⟨by simp, _, 0, by simp; omega, .body A (Sc.app _) hh (.inr hc) rfl (by simp), .inl ⟨rfl, rfl⟩, by rw [z]; exact At.right (a := [0, 1, 0, 0, 0, h, c, 0]) (at_end _ _)⟩
       have K := t230_ok (ds := ds) ht 16777216 _ o _ i (2 * (t.drop i.toNat).length + 2) (Wd.app _) R ⟨⟨by simp, trivial, trivial⟩, fun h => absurd rfl h⟩ (by simp; omega) hi (by simp; omega)
       rcases K with K | ⟨w, ext, v, j, a1, a2, a3, a4, a5, a6, a7⟩

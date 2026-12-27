@@ -74,13 +74,25 @@ import Nano.SelfHost.SrcLink.Data71
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 559720
-def T515 : List Tok := []
-def X514 : List UInt8 := x514
-def W514 : List UInt64 := w514
-def Ls515 : List DefA := []
+def F : Nat := 561744
+def T518 : List Tok := []
+def X517 : List UInt8 := x517
+def W517 : List UInt64 := w517
+def Ls518 : List DefA := []
+def T517 : List Tok := S517 ++ T518
+def Ls517 : List DefA := d517 :: Ls518
+def T516 : List Tok := S516 ++ T517
+def Ls516 : List DefA := d516 :: Ls517
+def X516 : List UInt8 := x516 ++ X517
+def W516 : List UInt64 := w516 ++ W517
+def T515 : List Tok := S515 ++ T516
+def Ls515 : List DefA := d515 :: Ls516
+def X515 : List UInt8 := x515 ++ X516
+def W515 : List UInt64 := w515 ++ W516
 def T514 : List Tok := S514 ++ T515
 def Ls514 : List DefA := d514 :: Ls515
+def X514 : List UInt8 := x514 ++ X515
+def W514 : List UInt64 := w514 ++ W515
 def T513 : List Tok := S513 ++ T514
 def Ls513 : List DefA := d513 :: Ls514
 def X513 : List UInt8 := x513 ++ X514
@@ -2653,5 +2665,8 @@ def D512 : List DefI := D511 ++ [di511]
 def D513 : List DefI := D512 ++ [di512]
 def D514 : List DefI := D513 ++ [di513]
 def D515 : List DefI := D514 ++ [di514]
+def D516 : List DefI := D515 ++ [di515]
+def D517 : List DefI := D516 ++ [di516]
+def D518 : List DefI := D517 ++ [di517]
 
 end SrcGen

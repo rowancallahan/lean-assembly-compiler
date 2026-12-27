@@ -40,11 +40,40 @@ theorem fin_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s 
   | some q => obtain ⟨w', s'⟩ := q; rw [e] at T; exact .inr ⟨by rw [T.1]; simp, j, T.2, hij, hj, rfl⟩
 
 /-! ### what the innermost row says -/
-theorem lb_eq (l : Bool) : lb l = 0 ↔ l = false := by cases l <;> simp [lb]
+theorem lb_one (l : Nat) : lb l = 1 ↔ l = 1 := by unfold lb; split <;> (try split) <;> simp_all
+theorem lb_two (l : Nat) : lb l = 2 ↔ 1 < l := by unfold lb; split <;> (try split) <;> simp_all <;> omega
+theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
+  rw [BufL.bget_eq_getD, List.getD_eq_getElem?_getD, ← List.head?_drop]; cases t.drop j.toNat <;> rfl
+/-- the flag inside a field's value -/
+def inl (l c : Nat) (r : W) : Nat := if wrap l c r then 2 else l
+/-- `t257` is `wrap` -/
+theorem t257_ok {r c i : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : c = 10 ↔ cn = 1) :
+    t257 t u r c i = if wrap l cn (t.drop i.toNat) then 1 else 0 := by
+  simp only [t257, h, wrap, headD_drop, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true, or_assoc]
+  by_cases a : l = 1 <;> by_cases b : cn = 1 <;> simp only [a, b, true_and, false_and, and_false, ite_true, ite_false]
+  repeat' split
+  all_goals first | rfl | (exfalso; simp_all)
+theorem lb_add (l c : Nat) (r : W) : lb l + (if wrap l c r then 1 else 0) = lb (inl l c r) := by
+  unfold inl; split
+  · rename_i h; simp only [wrap, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1.1]; rfl
+  · simp
+theorem t219_ok (b : Bool) (o : W) : t219 (if b then 1 else 0) o = o ++ opn b := by
+  cases b
+  · simp [t219, opn]
+  · have : ∀ o : W, t260 6 211114822736902 o = o ++ ([6] ++ UID ++ [6]) := fun o => by simp [t260, bpush]; decide
+    simp [t219, opn, this]
+theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
+  simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
+/-- `t222`: the end of a value inside `( @ ( … ) )` -/
+theorem t222_ok {r s : UInt64} {l l2 : Nat} (h : bget u (r + 7) = lb l) (h2 : bget u (s + 7) = lb l2) (o : W) :
+    t222 u r s o = o ++ shut (l2 == 1 && decide (1 < l)) := by
+  unfold t222; refine t223_ok ?_ o
+  simp only [h, h2, beq_iff_eq, lb_two, Bool.and_eq_true, decide_eq_true_eq]
+  by_cases a : 1 < l <;> simp [a, lb_one]
 theorem Stk.look (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) : ∃ q g a b p h ex cu i,
     At u r.toNat [q, g, a, b, p, h, ex, lb s.l, cu, i] ∧ Scope t ss P ds u h s.env ∧ h.toNat < 33554432 ∧ ExR P s.e ex ∧ (g = 8 ↔ inArgs s = true) ∧
     ExR P (want s) (if g = 8 then bget u (b + 1) else ex) ∧
-    ((if g = 8 then p = 1 else ¬ g < 9) ↔ inFld s = true) ∧ (g = 8 → p = 1 ∨ p = 0) := by
+    ((g = 8 ∧ p = 1) ↔ inFld s = true) ∧ (g = 8 → p = 1 ∨ p = 0) := by
   obtain ⟨env, stk, e, c0, l⟩ := s
   simp only at H
   cases H with
@@ -128,7 +157,7 @@ def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W �
   | [n] => if (s.env.lookup n).isSome then none else
       (ds.find? fun d => d.name == n).bind fun d =>
         if d.ps = [] then (done s d.res).map fun (w', s2) => (14 :: m ++ w', s2, r)
-        else if inArgs s then none else some (14 :: m, push s (.args d.ps d.res false) 0 false, r)
+        else if inArgs s then none else some (14 :: m, push s (.args d.ps d.res false) 0 0, r)
   | [n, m'] => if (s.env.lookup n).isSome ∨ m' ≠ MK ∨ inArgs s = true then none else
       (codeOf ss n).bind fun c => (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c true) 0 s.l, r)
   | _ => none

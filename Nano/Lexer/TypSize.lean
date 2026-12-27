@@ -91,10 +91,12 @@ theorem fin_len {s : St} {c : Nat} {w0 r0 w r : W} {s' : St} (h : ((done s c).ma
   obtain ⟨a, b, h1, rfl, rfl, rfl⟩ := h
   obtain ⟨g1, g2, g3⟩ := done_len (ss := ss) h1
   exact ⟨by simp; omega, g2, g3, rfl⟩
+theorem opn_len (b : Bool) : (opn b).length ≤ 6 := by cases b <;> decide
+theorem shut_len (b : Bool) : (shut b).length ≤ 2 := by cases b <;> decide
 /-- a step reads `n` words, writes `w` -/
 def StepLen (ss : List S) (s s' : St) (n : Nat) (w r : W) : Prop :=
   r.length < n ∧ w.length + phi ss s'.stk ≤ phi ss s.stk + 33554432 * (n - r.length) ∧ okS s'.stk
-theorem push_len {s : St} (ok : okS s.stk) {k : K} {e : Nat} {l : Bool} (hk : okK k) {n : Nat} {w r : W} (h1 : r.length < n) (h2 : w.length + phiK ss k ≤ 33554432 * (n - r.length)) :
+theorem push_len {s : St} (ok : okS s.stk) {k : K} {e : Nat} {l : Nat} (hk : okK k) {n : Nat} {w r : W} (h1 : r.length < n) (h2 : w.length + phiK ss k ≤ 33554432 * (n - r.length)) :
     StepLen ss s (push s k e l) n w r := by
   refine ⟨h1, ?_, ?_⟩
   · simp only [push, phi_cons]; omega
@@ -180,15 +182,15 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
       split at H
       · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
         obtain ⟨_, -, _, -, H⟩ := H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
-        exact push_len ok (by trivial) (by omega) (by simp [phiK]; omega)
+        exact push_len ok (by trivial) (by omega) (by have := @opn_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
       split at H
       · simp only [Option.bind_eq_some_iff, Prod.exists] at H
         obtain ⟨_, _, _, hf, H⟩ := H
         split at H
         · cases H
         · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
-          have := (fldEq_len hf).1
-          exact push_len ok (by trivial) (by omega) (by simp [phiK]; omega)
+          have l1 := (fldEq_len hf).1
+          exact push_len ok (by trivial) (by omega) (by have := @opn_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
       split at H
       · simp only [Option.bind_eq_some_iff, Prod.exists] at H
         obtain ⟨p, r2, hn, c, -, H⟩ := H
@@ -202,16 +204,16 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
           have G := fc_drop p t'.flds k
           refine push_len ok (by trivial) (by omega) ?_
           have e : flds ss c = t'.flds := by simp [flds, hr]
-          rw [List.length_append, keep_len, List.drop_zero, Nat.sub_zero]
+          have ho := opn_len (wrap s.l f.ty r3)
+          rw [List.length_append, List.length_append, keep_len, List.drop_zero, Nat.sub_zero]
           simp only [phiK, e, List.length_singleton]; omega
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
-        exact push_len ok (by trivial) (by simp; omega) (by simp [phiK]; omega)
+        exact push_len ok (by trivial) (by simp; omega) (by have := @opn_len; simp only [List.length_append, List.length_singleton, List.length_cons, phiK]; grind)
     · cases H
   split at H
   · refine fin_step ok H (by omega) ?_
-    split
-    · simp [UID, AscSpec.IDN]; omega
-    · omega
+    have o1 := opn_len (inFld s && s.l == 1); have o2 := shut_len (inFld s && s.l == 1)
+    simp only [List.length_append]; omega
   split at H
   · split at H
     · simp only [List.length_cons] at tl
@@ -285,7 +287,7 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
   have B : ∀ {w r : W} {s' : St}, s'.stk = st → r.length ≤ r0.length → w.length ≤ phiK ss k' + 1 → StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ s' (r0.length + 1) w r := by
     intro w r s' h1 h2 h3
     exact ⟨by omega, by rw [h1, ps]; simp only; omega, by rw [h1]; exact okb⟩
-  have U : ∀ {w r : W} {K' : K} {e' : Nat} {l' : Bool} {s0 : St}, s0.stk = st → okK K' → r.length ≤ r0.length → w.length + phiK ss K' ≤ phiK ss k' + 33554432 * (r0.length + 1 - r.length) →
+  have U : ∀ {w r : W} {K' : K} {e' : Nat} {l' : Nat} {s0 : St}, s0.stk = st → okK K' → r.length ≤ r0.length → w.length + phiK ss K' ≤ phiK ss k' + 33554432 * (r0.length + 1 - r.length) →
       StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ (push s0 K' e' l') (r0.length + 1) w r := by
     intro w r K' e' l' s0 h0 h1 h2 h3
     refine ⟨by omega, by simp only [push, phi_cons, h0]; omega, fun f hf => ?_⟩
@@ -293,7 +295,7 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
     rcases hf with rfl | hf
     · exact h1
     · rw [h0] at hf; exact okb f hf
-  have V : ∀ {w1 r1 w r : W} {c' : Nat} {s0 s' : St}, s0.stk = st → ((done s0 c').map fun (w', s2) => (w1 ++ w', s2, r1)) = some (w, s', r) → r1.length ≤ r0.length → w1.length ≤ phiK ss k' + 2 →
+  have V : ∀ {w1 r1 w r : W} {c' : Nat} {s0 s' : St}, s0.stk = st → ((done s0 c').map fun (w', s2) => (w1 ++ w', s2, r1)) = some (w, s', r) → r1.length ≤ r0.length → w1.length ≤ phiK ss k' + 8 →
       StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ s' (r0.length + 1) w r := by
     intro w1 r1 w r c' s0 s' h0 h h1 h2
     obtain ⟨g1, g2, g3, rfl⟩ := fin_len (ss := ss) h
@@ -325,7 +327,7 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
     · cases H
   case par =>
     split at H
-    · exact V rfl H (Nat.le_refl _) (by simp)
+    · exact V rfl H (Nat.le_refl _) (by have h1 := @opn_len; have h2 := @shut_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
     · split at H
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact S0 (by simp)
       · cases H
@@ -334,11 +336,11 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
     obtain ⟨t, -, H⟩ := H
     split at H
     · split at H
-      · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact U rfl trivial (Nat.le_refl _) (by simp [phiK])
+      · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact U rfl trivial (Nat.le_refl _) (by have h1 := @opn_len; have h2 := @shut_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
       · cases H
     · split at H
       · split at H
-        · exact V rfl H (by simp) (by simp)
+        · exact V rfl H (by simp) (by have h1 := @opn_len; have h2 := @shut_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
         · cases H
       · cases H
   case recd c1 i =>
@@ -350,12 +352,12 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
         obtain ⟨_, _, _, hf, H⟩ := H
         have lf := (fldEq_len hf).1
         split at H
-        · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact U rfl trivial (by omega) (by simp [phiK]; omega)
+        · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact U rfl trivial (by omega) (by have h1 := @opn_len; have h2 := @shut_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
         · cases H
       · cases H
     · split at H
       · split at H
-        · exact V rfl H (by simp) (by simp)
+        · exact V rfl H (by simp) (by have h1 := @opn_len; have h2 := @shut_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
         · cases H
       · cases H
   case wth c1 i p =>
@@ -370,11 +372,11 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
         have G := fc_drop p (t.flds.drop (i + 1)) (j - (i + 1))
         rw [List.drop_drop, show i + 1 + (j - (i + 1) + 1) = j + 1 by omega] at G
-        exact U rfl trivial (by omega) (by rw [List.length_append, keep_len]; simp only [phiK, e, List.length_singleton]; omega)
+        exact U rfl trivial (by omega) (by have h1 := @opn_len; have h2 := @shut_len; simp only [List.length_append, keep_len, phiK, e, List.length_singleton]; grind)
       · cases H
     · split at H
       · split at H
-        · exact V rfl H (by simp) (by rw [List.length_append, tail_len]; simp only [phiK, e, List.length_singleton]; omega)
+        · exact V rfl H (by simp) (by have h2 := @shut_len; simp only [List.length_append, tail_len, phiK, e, List.length_singleton]; grind)
         · cases H
       · cases H
   all_goals cases H

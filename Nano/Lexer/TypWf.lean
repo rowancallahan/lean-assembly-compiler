@@ -18,7 +18,7 @@ theorem inArgs_top (s : St) : inArgs s = topArg s.stk := by
   rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
   · rfl
   · cases k <;> rfl
-theorem push_wf {s : St} (h : Wf s) {k : K} {e : Nat} {l : Bool} (h1 : k = .cond → e = 1) (h2 : argOk s.stk k) : Wf (push s k e l) :=
+theorem push_wf {s : St} (h : Wf s) {k : K} {e : Nat} {l : Nat} (h1 : k = .cond → e = 1) (h2 : argOk s.stk k) : Wf (push s k e l) :=
   ⟨⟨h1, h2, h.1⟩, fun h => absurd rfl h⟩
 theorem back_wf {s : St} {f : Fr} {fs : List Fr} (h : WfS s.e (f :: fs)) : Wf (back s f fs) := ⟨h.2.2, fun h => absurd rfl h⟩
 theorem done_wf {s : St} (h : Wf s) {c : Nat} {w : W} {s' : St} (H : done s c = some (w, s')) : Wf s' := by
@@ -64,8 +64,8 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h
   · split at H
     · cases H
     · rename_i hi
-      have hi : topArg s.stk = false := by rw [← inArgs_top]; simpa using hi
-      have L : ∀ {x : W} {c : Nat} {w w' r r' : W} {s' : St}, some (w', push s (.letv x) c true, r') = some (w, s', r) → Wf s' := fun H => by
+      have hi : topArg s.stk = false := by rw [← inArgs_top]; simp only [not_or] at hi; simpa using hi.1
+      have L : ∀ {x : W} {c : Nat} {w w' r r' : W} {s' : St}, some (w', push s (.letv x) c 1, r') = some (w, s', r) → Wf s' := fun H => by
         cases e1 H; exact push_wf h (by simp) hi
       split at H
       · simp only [Option.bind_eq_some_iff, Prod.exists] at H
@@ -199,11 +199,14 @@ theorem oper_wf {s : St} (h : Wf s) {k : UInt64} {ts w r : W} {s' : St} (H : ope
   case anon c i =>
     simp only [Option.bind_eq_some_iff] at H
     obtain ⟨t, -, H⟩ := H
-    repeat' split at H
-    all_goals first
-      | (cases H; done)
-      | exact fin_wf B H
-      | (cases e1 H; exact push_wf B (by simp) trivial)
+    split at H
+    · split at H
+      · cases e1 H; exact push_wf B (by simp) trivial
+      · cases H
+    · repeat' split at H
+      all_goals first
+        | (cases H; done)
+        | exact fin_wf B H
   case recd c i =>
     simp only [Option.bind_eq_some_iff] at H
     obtain ⟨t, -, H⟩ := H

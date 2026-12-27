@@ -310,3 +310,17 @@ The new number rule refuses more: of 284 structure programs accepted in step 4, 
 **Buffer fields, next (reported by CODE-SIZE-2 on 2026-12-27, not checked here):** the ownership search is fixed on `keep_round1_own` @ 4f617e2a (gate still running, not merged; `OWN_PASS.md` there).
 Tried only with the first prototype (e95562a7), not with `Typ.lean`, which has no buffer fields: `{ r with n := k }` on a structure with a `Buf` field then compiles, with Lean's output.
 A limit that stays: `let v := r` hands over all buffers of `r`, so `r`'s buffers cannot be used afterwards, although Lean accepts that.
+
+## Phase 2, step 6: a field's whole value (2026-12-27)
+
+nano now writes a field's value that starts with a number, a `(` or an `if` as `( @ ( … ) )`, the whole value and not one number in it. New:
+`⟨a, (7)⟩`, `⟨a, if a < 3 then 5 else 7⟩`, `P.mk a ((2 + 3) * 4)`. Still refused: `let k := 5; P.mk k a`, as `k` is a Nat for nano.
+
+* **The first version was wrong.** With a `match` on `b + 1` as the value and `if p.x < p.y` later, nano accepted and Lean refuses ("typeclass instance problem is stuck"):
+  Lean postpones a block. 700 random programs did not show it, the grid did at once. A `let` or `match` in such a value is refused now, except in a call's argument.
+  The same hole is open in wave1 for `let v : UInt64 := match b + 1 with …` (rule 5 in `NUM_RULE.md`); structures do not close it.
+* **`grid.py`:** 102 values x 11 ways to build x 9 places x 3 uses = 30,294 programs. In the full run one value came twice: of 30,591 Lean accepts 24,558, nano 16,086; 0 wrong accepts, 0 wrong values.
+  Sample of 1,331: accepted before 518, now 699. Largest group still refused: a block that ends in a structure, `let p : P := (let q : P := …; q)`.
+* **A gap in my tests, closed:** `Flat.lean` left out the typed-`let` stage, so `let x : UInt64 := …` was not tested together with structures. The grid has it now.
+* **Size:** +2,088 bytes, 61,056 in all over wave1 (limit 75,000).
+* The plan for stage 2 is in `STRUCT_STAGE2.md`, the list for the owner's review in `STRUCT_REVIEW.md`.

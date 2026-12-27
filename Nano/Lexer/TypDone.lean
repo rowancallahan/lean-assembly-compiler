@@ -8,7 +8,7 @@ theorem at_last {u : Buf} {r : UInt64} {ws : W} (hr : r.toNat = u.length) : At (
   rw [hr]; exact at_end _ _
 /-- a new part `k` in the state `(env, e, l, stk)` whose innermost row is `r` -/
 theorem goes_push (hu : u.length < 33554000) {r env e l stk} (H : Stk t ss P ds u r env e l stk) {k : K} {g a b p : UInt64}
-    (hk : KR t ss P u k g a b p) (hb : k ≠ .body) {e' : Nat} {ex : UInt64} (he : ExR P e' ex) (ha : isArg k = true → e' = 0) (l' : Bool) (i : UInt64) {c : Nat} :
+    (hk : KR t ss P u k g a b p) (hb : k ≠ .body) {e' : Nat} {ex : UInt64} (he : ExR P e' ex) (ha : isArg k = true → e' = 0) (l' : Nat) (i : UInt64) {c : Nat} :
     Goes t ss P ds u (t209 u r g a b p ex (lb l') i) (push ⟨env, stk, e, c, l⟩ k e' l') i := by
   obtain ⟨h, S, hh, E⟩ := t209_eq (by omega) H g a b p ex (lb l') i
   rw [E]

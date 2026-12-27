@@ -124,9 +124,9 @@ def KR (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : K → UInt64 → UI
 def isArg : K → Bool
   | .args .. => true
   | _ => false
-def lb (l : Bool) : UInt64 := if l then 1 else 0
+def lb (l : Nat) : UInt64 := if l = 0 then 0 else if l = 1 then 1 else 2
 /-- the open parts from the row `r` on; `env e l`: names, expected type and flag of the innermost one -/
-inductive Stk (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) : UInt64 → List (W × Nat) → Nat → Bool → List Fr → Prop
+inductive Stk (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) : UInt64 → List (W × Nat) → Nat → Nat → List Fr → Prop
   | body {r q a b p h ex cu i env e l f} : At u r.toNat [q, 1, a, b, p, h, ex, lb l, cu, i] → Scope t ss P ds u h env → h.toNat < 33554432 →
       ExR P e ex → f.k = .body → f.n ≤ env.length → Stk t ss P ds u r env e l [f]
   | part {r r' g a b p h ex cu i env e l f stk} : At u r.toNat [r', g, a, b, p, h, ex, lb l, cu, i] → KR t ss P u f.k g a b p →

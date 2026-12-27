@@ -1,4 +1,4 @@
-/- Nano/Lexer/TypStep: a step where an operand must come: numbers and primitives (`t222`, `t225`), all cases (`t224`). -/
+/- Nano/Lexer/TypStep: a step where an operand must come: numbers and primitives (`t225`), all cases (`t224`). -/
 import Nano.Lexer.TypLet
 namespace TypSound
 open C DsSpec TypSpec
@@ -10,16 +10,6 @@ theorem t225_ok (k : UInt64) : t225 k = if isOp k then 1 else 0 := by
   generalize k.toNat = n
   repeat' split
   all_goals first | rfl | omega
-/-- the word after an operand that ends at `j` -/
-theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
-  rw [BufL.bget_eq_getD, List.getD_eq_getElem?_getD, ← List.head?_drop]; cases t.drop j.toNat <;> rfl
-
-/-- **`$u`**: `t222` writes the number at `i`, in `( UID … )` if `z` is 1 (the only place that knows how a number in a field is written) -/
-theorem t222_ok (ht : Txt t) {i j z : UInt64} {b : Bool} (h1 : i.toNat ≤ j.toNat) (h2 : j.toNat ≤ t.length) (hz : z = 1 ↔ b = true) (o : W) :
-    t222 t i j z o = o ++ if b then [6] ++ UID ++ slice t i.toNat j.toNat ++ [7] else slice t i.toNat j.toNat := by
-  have U : ∀ o : W, t260 5 8590203910 o = o ++ ([6] ++ UID) := fun o => by simp [t260, bpush]; decide
-  simp only [t222, beq_iff_eq, hz, U, copy_ok ht h1 h2]
-  cases b <;> simp [bpush]
 
 /-- a token at `i` that is one word -/
 theorem tok_one {i k : UInt64} (ht : t.length < 16777216) (h : bget t i = k) (h0 : k ≠ 0) (h5 : k ≠ 5) (h14 : k ≠ 14) :
@@ -96,19 +86,17 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         rw [splitTok_head a3, drop_cons' hl, ← BufL.bget_eq_getD, q5]; rfl
       generalize et : slice t i.toNat (t0 t i).toNat = w at a3 hd
       have n1 : ∀ k : UInt64, k ≠ 5 → w ≠ [k] := by rintro k hk rfl; simp at hd; exact hk hd
-      rw [t222_ok ht (b := inFld s && s.l && !isOp (bget t (t0 t i))) (Nat.le_of_lt a1) a2 ?_ o, et]
-      · simp only [opnd, a3, Option.bind_some, n1 2 (by decide), n1 32 (by decide), n1 6 (by decide), ite_false, hd, ite_true, headD_drop]
-        exact fin_ok hu Wd H T1 a1 a2 o _
-      · rw [t225_ok]
-        cases isOp (bget t (t0 t i))
-        · simp only [Bool.not_false, Bool.and_true, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide, lb_eq]
-          cases s.l
-          · simp
-          · simp only [Bool.true_eq_false, ite_false, Bool.and_true, ← W2]
-            by_cases e8 : g = 8
-            · simp [e8]
-            · by_cases e9 : g < 9 <;> simp [e8, e9]
-        · simp
+      have Z : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && s.l == 1) = true then (1 : UInt64) else 0 := by
+        simp only [lb_one, Bool.and_eq_true, beq_iff_eq, ← W2]
+        by_cases e8 : g = 8
+        · by_cases e1 : s.l = 1
+          · rcases W3 e8 with e | e <;> simp [e8, e1, e]
+          · simp [e1]
+        · simp [e8]
+      rw [Z, t219_ok, copy_ok ht (Nat.le_of_lt a1) a2, et, t223_ok (b := inFld s && s.l == 1) (by split <;> simp_all)]
+      simp only [opnd, a3, Option.bind_some, n1 2 (by decide), n1 32 (by decide), n1 6 (by decide), ite_false, hd, ite_true]
+      rw [show o ++ opn (inFld s && s.l == 1) ++ w ++ shut (inFld s && s.l == 1) = o ++ (opn (inFld s && s.l == 1) ++ w ++ shut (inFld s && s.l == 1)) by simp]
+      exact fin_ok hu Wd H T1 a1 a2 o _
   simp only [q5, ite_false]
   by_cases q14 : bget t i = 14
   · simp only [q14, ite_true]
@@ -154,7 +142,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   -- what the rules do at a word that is none of the above
   have O : bget t i ≠ 2 → bget t i ≠ 32 → opnd ss ds s (t.drop i.toNat) = (arity (bget t i)).bind fun n =>
       if n = 0 then (done s 1).map fun (w', s2) => ([bget t i] ++ w', s2, t.drop (t0 t i).toNat)
-      else if inArgs s then none else some ([bget t i], push s (.args (List.replicate n 1) 1 false) 0 false, t.drop (t0 t i).toNat) := by
+      else if inArgs s then none else some ([bget t i], push s (.args (List.replicate n 1) 1 false) 0 0, t.drop (t0 t i).toNat) := by
     intro q2 q32
     generalize bget t i = k at *
     simp only [opnd, a3, Option.bind_some, List.cons.injEq, and_true, q2, q32, q6, q30, ite_false, List.head?_cons, Option.some.injEq, q5, q14]
@@ -167,7 +155,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   by_cases hia : inArgs s = true
   · simp only [g8.2 hia, ite_true]
     by_cases q2 : bget t i = 2
-    · rw [q2] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia]; exact rej0 _
+    · rw [q2] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, true_or]; exact rej0 _
     by_cases q32 : bget t i = 32
     · rw [q32] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, show ¬ (([32] : W) = [2]) by decide, ite_false]; exact rej0 _
     rw [O q2 q32]
@@ -178,11 +166,15 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [Bool.not_eq_true] at hia
   simp only [g8', ite_false]
   by_cases q2 : bget t i = 2
-  · simp only [q2, ite_true]; exact t215_ok ht hu Wd H q2 hia o
+  · simp only [q2, ite_true, lb_two]
+    by_cases l1 : 1 < s.l
+    · obtain ⟨-, -, -, a3⟩ := tok_one L q2 (by decide) (by decide) (by decide)
+      simp only [l1, ite_true, opnd, a3, Option.bind_some, or_true]; exact rej0 _
+    · simp only [l1, ite_false]; exact t215_ok ht hu Wd H q2 hia (by omega) o
   simp only [q2, ite_false]
   by_cases q32 : bget t i = 32
   · rw [q32] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, show ¬ (([32] : W) = [2]) by decide, ite_false, q32, Bool.false_eq_true]
-    exact .inr ⟨rfl, _, goes_push hu H (k := .cond) rfl (by simp) (.inr T1) (by simp [isArg]) false _, by omega, bound, rfl⟩
+    exact .inr ⟨rfl, _, goes_push hu H (k := .cond) rfl (by simp) (.inr T1) (by simp [isArg]) 0 _, by omega, bound, rfl⟩
   simp only [q32, ite_false]
   rw [O q2 q32]
   cases ea : arity (bget t i) with
@@ -192,5 +184,5 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have n0 : n ≠ 0 := fun h => q43 (T3.1 h)
     have n9 : ¬ UInt64.ofNat n = 9 := by intro h; have := congrArg UInt64.toNat h; simp at this; omega
     simp only [T2, n9, ite_false, Option.bind_some, n0, hia, Bool.false_eq_true]
-    exact .inr ⟨rfl, _, goes_push hu H (prim_ok Wd n0 n3) (by simp) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) false _, by omega, bound, rfl⟩
+    exact .inr ⟨rfl, _, goes_push hu H (prim_ok Wd n0 n3) (by simp) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) 0 _, by omega, bound, rfl⟩
 end TypSound

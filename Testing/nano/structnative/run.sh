@@ -10,6 +10,7 @@ run() { echo "== $*"; python3 "$@" > "$OUT/log" 2>&1 || { tail -30 "$OUT/log"; e
 run fldnames.py
 run chk.py
 run traps.py
+run grid.py ${GRID:-41}   # every 41st program; GRID=1: all 30,294, about 1.5 hours
 run fuzz.py $SEED 300 small
 run fuzz.py $((SEED + 1000)) 200
 run fuzz.py $((SEED + 2000)) 200 mut

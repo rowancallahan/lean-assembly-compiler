@@ -138,7 +138,7 @@ theorem slice_split {a b c : Nat} (h1 : a ≤ b) (h2 : b ≤ c) : slice t a c = 
   rw [show c - a = (b - a) + (c - b) by omega, List.take_add, List.drop_drop, show a + (b - a) = b by omega]
 /-- `t215` -/
 theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
-    {i : UInt64} (h2 : bget t i = 2) (hia : inArgs s = false) (o : W) :
+    {i : UInt64} (h2 : bget t i = 2) (hia : inArgs s = false) (hl : ¬ 1 < s.l) (o : W) :
     StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t215 t u r i o) := by
   have L := ht.1
   obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, S, hh, -⟩ := H.look hu
@@ -155,7 +155,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have ST : splitTok (2 :: t.drop (i + 1).toNat) = some ([2], t.drop (i + 1).toNat) := by
     simp only [splitTok, show ¬ ((2 : UInt64) = 5) by decide, show ¬ ((2 : UInt64) = 14) by decide, ite_false]
   rw [O0]
-  simp only [opnd, ST, Option.bind_some, ite_true, hia, Bool.false_eq_true, ite_false, t215, show k0 = 0 from rfl, r5]
+  simp only [opnd, ST, Option.bind_some, ite_true, hia, hl, or_self, Bool.false_eq_true, ite_false, t215, show k0 = 0 from rfl, r5]
   by_cases h6 : bget t (i + 1) = 6
   · -- `let ( x , y ) :=`
     obtain ⟨j1, j2, j3⟩ := word_at h6 (by decide) L
@@ -206,7 +206,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                         have a3 : slice t y.toNat (y + 2).toNat = [7, 9] := by simp only [slice, z3, v3, show (y + 2).toNat - y.toNat = 2 by omega]; rfl
                         rw [a1, a2, a3]; simp
                       · exact goes_push hu H (k := .letp _ _) ⟨rfl, ⟨⟨m, _, rfl, by simpa [UInt64.add_assoc] using hm, pieces_one hm (by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).1⟩,
-                          ⟨m', _, rfl, ym, pieces_one ym (by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).1⟩ (by simp) (.inr (.inl ⟨rfl, rfl⟩)) (by simp [isArg]) true _
+                          ⟨m', _, rfl, ym, pieces_one ym (by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).1⟩ (by simp) (.inr (.inl ⟨rfl, rfl⟩)) (by simp [isArg]) 1 _
                     · simp only [Bool.not_eq_true] at oy
                       simp only [oy, Bool.false_eq_true, ite_false, show ((0 : UInt64) == 1) = false from rfl, Bool.not_false, ite_true]
                       exact t209_rej _ _ _ _ _ _ _ _
@@ -257,7 +257,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · obtain ⟨x1, x2, x3⟩ := word_at k9 (by decide) L
             rw [x3]
             simp only [k9, show ¬ ((9 : UInt64) = 8) by decide, ite_false, show ¬ ((0 : UInt64) = 10) by decide, ite_true]
-            exact .inr ⟨rfl, x + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) true _, by omega, by omega, rfl⟩
+            exact .inr ⟨rfl, x + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) 1 _, by omega, by omega, rfl⟩
           by_cases k8 : bget t x = 8
           · obtain ⟨x1, x2, x3⟩ := word_at k8 (by decide) L
             rw [x3]
@@ -297,7 +297,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                 · obtain ⟨z1, z2, z3⟩ := word_at y9 (by decide) L
                   rw [T4, z3]
                   simp only [y9, ite_true]
-                  exact .inr ⟨rfl, y + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inr T1) (by simp [isArg]) true _, by omega, by omega, rfl⟩
+                  exact .inr ⟨rfl, y + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inr T1) (by simp [isArg]) 1 _, by omega, by omega, rfl⟩
                 · rw [T4]; split
                   · rename_i r4 e; exact absurd e (word_no y9)
                   · simp only [y9, ite_false]; exact t209_rej _ _ _ _ _ _ _ _
