@@ -8,18 +8,20 @@ Spec/, Nano/, Main/, bridge/ are unchanged. Numbers are measured here unless mar
 
 ## The statements (for the owner's review)
 
-**On RISC-V, for one program** (`join/join.sh USER.lean` makes and checks it; `m` is the user's own Lean function, `nano.src` the program's text):
+**For one program on RISC-V** (`join/join.sh riscv USER.lean` makes and checks it; `m` is the user's own Lean function, `nano.src` the program's text).
+Testing/trialexport/EXAMPLE.md is one page with a program, this theorem as printed, and each hypothesis in words.
 ```lean
 theorem m_on_riscv (code : CompiledA) (input : List UInt8) (start : riscv.State) (call : Call)
-    (compiled : compileC (SrcC.mk nano.src) = some code)              -- nano makes `code` from the text
-    (started : StartCorrect riscv start call code.code input)          -- code and input are loaded, registers set
-    (memory : memoryNeeded code input ≤ call.workLength)               -- enough work memory
-    (capacity : NoCap nano.src input)                                  -- no list of the program reaches 2^21 entries
-    (fits : (m input).length ≤ call.outputLength) :                    -- the output block is large enough
+    (compiled : compileC (SrcC.mk nano.src) = some code)
+    (started : StartCorrect riscv start call code.code input)
+    (memory : memoryNeeded code input ≤ call.workLength)
+    (capacity : NoCap nano.src input)
+    (fits : (m input).length ≤ call.outputLength) :
     ∃ finish, Finishes riscv start call (m input) finish
 ```
-`riscv` is Sail's model. Built and checked here against the real model for 5 programs, and `leanchecker` accepts the one tried. It uses 77 axioms, all of them already used by nano's own
-RISC-V theorem `C_correctLO` (74 are the model's). Not proved: that the code *file* is `code`; it is made by running nano on a C interpreter and tested.
+`join.sh arm` and `join.sh x86` give the same on DeepMind's ARM model and Kraken's x86-64 model, with the loader's contract as one more hypothesis. Built and checked here for 5 programs on
+ARM and x86-64 and 6 on RISC-V, against the real models. Axioms: Lean's 3 standard ones on ARM and x86-64; 77 on RISC-V, all of them already used by nano's own theorem `C_correctLO`.
+Not proved: that the code *file* is `code`. It is made by running nano on a C interpreter, and tested.
 
 **The general form behind it**, for every machine and every correct compiler:
 ```lean
@@ -54,6 +56,14 @@ in nano's table (STRUCT-NATIVE's design), and nano may add helper defs.
 | its random structure programs that nano accepts | 226 of 227 | 1 timeout |
 | 300 pairs with one token of the Lean side changed | 5 | none of the 5 changes has an effect (checked by hand); 91 `different`, 32 `wrong_accept`, 171 `refused`, 1 timeout |
 
+**The dense run** (`densefuzz.py`, wave1 b7e519d8, 10,000 programs full of small numbers, each of which may be a `Nat` or a `UInt64` in Lean, and 10,475 changed ones):
+
+* 5,539 proved, 0 `different`. The feared case, both accept and mean different values, was searched for with expressions that tell a `Nat` from a `UInt64`, and not found.
+* 209 wrong accepts by the reference front end. The 72 in the main run are 7 known gaps and one new one: a pair with a number and a shift, `if a < b then (3, b <<< 3) else p`.
+* **nano's compiler accepts more than its reference front end.** For 550 programs (e.g. `let (x, y) := (b, 1); x`) the reference has no Lean term, so no theorem speaks of them: verdict `no_term`.
+  542 of them agree with Lean on 48 inputs, 8 Lean rejects. Decision: the compiler will reject them too.
+* The programs are in `wrong_accepts.txt` and `no_term.txt`, for the session that changes the number rule.
+
 Speed: the 1,093 programs take 53 s, random structure programs run at about 140 per minute. Each worker needs 0.2 GB beside the shared library. By default the step "nano reads this text as this table"
 is computed by compiled code; `--text-in-kernel` checks that too (seconds per program).
 Not covered yet: enums and `Option` as tagged words. That can only be written when nano's encoding of them is fixed.
@@ -61,7 +71,7 @@ Not covered yet: enums and `Option` as tagged words. That can only be written wh
 ## 2. The optional check: `nanoc.sh USER.lean`
 
 One command from a Lean file to nano text, code for RISC-V, ARM and x86-64, the theorem, and a report with the statement in full. The code files are only tested against Lean, on 50 inputs each; the
-report says so. For ARM and x86-64 the theorem is `CodeComputesLoaded`, the same with the condition that the loader mapped the blocks; it is not yet joined with their compiler theorems.
+report says so.
 The step "nano reads this text as this program" is now proved for every text. The last exception, a `let` ended by its line break, is closed: 9.6 KB in that style take 97 s and 3.1 GB.
 
 **`Nat` and `Int`** (NAT-TRIAL's rules, merged; see NAT_TRIAL.md). Each number is one word; a result that does not fit stops the program with status -2 and no output. The theorem has a second part,

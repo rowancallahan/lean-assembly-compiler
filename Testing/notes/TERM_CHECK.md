@@ -44,7 +44,7 @@ from an older green, so they accept fewer programs):
 * **20 programs nano accepts and Lean rejects.** 15 are numeral or `_` gaps that are being fixed on another branch. 5 are a
   gap this check found: `noNilLet` rejects only the literal form `let t := []`, so `let t := (if 1 == 1 then [] else []);`
   and `let t := (let j := 1; []);` are compiled, and Lean rejects them. (compare has 3 more numeral ones in its fuzz.)
-* `emitXs` and the compiler B2 were run once on 4941 of the texts: B2 never accepts a text that `emitXs` rejects.
+* `emitXs` and the compiler B2 were run once on 4941 of the texts: B2 never accepts a text that `emitXs` rejects. (Not true in general: TRIAL_PROOFGEN.md, "The dense run".)
 
 ## 2. What the normaliser does, and what is trusted
 
