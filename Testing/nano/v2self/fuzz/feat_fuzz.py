@@ -406,6 +406,7 @@ class Dense:
                 f"def lp : Nat → {U} → {U} → {U}\n  | 0, _, s => s\n  | n + 1, a, s => lp n (a + 1) (s * 3 - a)\n"
                 + head + body + "\n" + WR("o").replace("(x : List UInt8)", "(x : List UInt8) (o : List UInt8)") + "def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))\n"), "m"
 
+REDRAW = os.path.getsize(f"{D}/{TARGETS[0][3]}") > 0   # expr/terms.py takes only the generators and gives empty compilers: mix is drawn once there
 def accepts(src):   # by the native compiler when there is one: about 40 compiles a program
     _, qe, sh, cc = next((x for x in TARGETS if x[0] == "x86"), TARGETS[0])
     return bool(run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)[0])
@@ -415,7 +416,7 @@ def program(rng, feat):
     again, up to 40 times, and the longest of 4 accepted ones is taken (the first is mostly a short one): a program of 6 defs is accepted only when every def is, 1 in 20 without this.  So the programs of
     mix depend on the compiler; every other feature draws once."""
     def take(mk, whole):
-        if feat != "mix": return mk()
+        if feat != "mix" or not REDRAW: return mk()
         ok = []
         for _ in range(40):
             d = mk()
@@ -428,7 +429,7 @@ def program(rng, feat):
     F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop", "nam", "fun"} if feat == "lit" else {feat}
     ty = "UInt32" if feat == "u32" else "UInt64"
     g = Gen(rng, F, ty); r = rng; defs = [RD]
-    assert feat != "mix" or accepts(alone("")), "mix: nano rejects the plain frame"
+    assert feat != "mix" or not REDRAW or accepts(alone("")), "mix: nano rejects the plain frame"
     D0 = r.choice([2, 3, 3, 4]) if feat != "lit" else r.choice([1, 1, 2, 2])
     for j in range(r.choice([0, 1, 1, 2]) if feat != "lit" else r.choice([0, 0, 1])):
         ar = r.choice([1, 2]); ps = ["a", "b"][:ar]; h = f"h{j + 1}"
@@ -655,6 +656,7 @@ def on_base(src, ins, kind):
     return [list(q(["qemu-riscv64", f"{BASE}/shim_rv", fn], bytes(i), 60)[0] or b"") for i in ins] == nano(("b", src, ins, ["rv"]))["rv"]
 
 if __name__ == "__main__":
+    assert REDRAW, "empty compiler"
     summary, findings = {}, []
     pool = Pool(JOBS)
     for feat in FEATS:

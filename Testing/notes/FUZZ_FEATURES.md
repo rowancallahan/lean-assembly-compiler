@@ -28,7 +28,7 @@ model change. Everything here is unproven test glue; Lean is the only oracle (no
   In `mix` each def, then the main def, then the trivia is drawn again until nano accepts it (up to 40 draws, the longest of
   4 accepted ones is taken): drawn once, nano accepted 1 to 3 programs of 60, since a program needs all of its defs
   accepted and no single feature was to blame (leaving one out gave at most 11 of 60).  So the programs of `mix` depend on
-  the compiler.  At least half must be accepted (asserted).  Not in `mix`'s accepted programs, because nano rejects them:
+  the compiler (expr/terms.py, which has none, draws once).  At least half must be accepted (asserted).  Not in `mix`'s accepted programs, because nano rejects them:
   `(e : UInt64)`, named sections, a variable or an or-pattern in a multi-scrutinee arm.
 * A set of which nano accepts nothing (`u32`) is printed as REJECT-ONLY: it compares no output.
 * Lean runs with `-M 3000` (MB) and 300 s.  A program over the limit has no verdict and is not a pass; more than 1 % of
