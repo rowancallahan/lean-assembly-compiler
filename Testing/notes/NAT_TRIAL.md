@@ -30,8 +30,9 @@ all its numbers fit), the work memory is enough and the output fits, every corre
 own proof that it has a value; the tool does not make one. A program that builds long lists can reach the capacity without any overflow. Both stops are -2; the user
 cannot tell them apart (`cases/Full.lean`).
 
-**On a concrete target:** the RISC-V instance needs the Sail model, which this package does not have. `RightOrStopsRV.lean.proposal` is ready for a package that has both; its
-proofs were checked with the target as a parameter, not against the real one.
+**On a concrete target:** `RightOrStopsRV.lean.proposal` is the RISC-V instance. This package lacks the Sail model, so here its proofs were checked only with the target as
+a parameter. The session CONSOL-A reports that it builds unmodified against the real instance (bdf19af, scratch copy, not merged), with the same 77 axioms as
+`C_outcomeO`: the 3 standard ones and the Sail model's. `nano_defs` and `nano_reads` look for the `.nano` files in the folder where lake runs; a merge must handle that.
 
 ## Tests
 
@@ -76,7 +77,7 @@ Refused at compile time, with a clear error: a constant that does not fit; `^` w
 
 **Proposal for MUST_FIX_NAT_64BIT.md** (I did not edit it).
 * Its rules 1 to 4 (every operation checked, -2 and no output, the same stop in `Sem`, Lean's `/ % -`): **met**, for programs that go through this tool.
-* The companion theorem required before merging: exists (Main/CleanStop.lean); `RightOrStops` adds Lean's own `m`. The RISC-V instance is still to be built.
+* The companion theorem required before merging: exists (Main/CleanStop.lean); `RightOrStops` adds Lean's own `m`. The RISC-V instance builds (CONSOL-A) but is not merged.
 * "Closed when" 1 (tests to 2^128 with no stop): **open**. 2 (no `Nat`/`Int` operation can cause `Stop.cap`): **open**, this trial relies on that stop. 3: **open**, follows from them.
 
 ## Changes to ProofGen, by purpose (for the merge)
@@ -92,5 +93,5 @@ Refused at compile time, with a clear error: a constant that does not fit; `^` w
 ## Next
 
 1. Owner: the wording of `RightOrStops`. (Decided: the 64-bit limit is fine for now and must be lifted later.)
-2. Merge the tool into ProofGen, and build the RISC-V instance.
+2. Merge the tool into ProofGen, and the RISC-V instance into a package that has the Sail model.
 3. Have the tool also prove the other direction, with "every number fits" as the hypothesis. Cheaper loops: no hidden counter where the recursion already counts a `Nat` down.
