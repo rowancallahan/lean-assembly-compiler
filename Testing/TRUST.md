@@ -96,6 +96,13 @@ result contract is the def's own. This can reject a loop def whose two arms give
 ownership tags (accepted before by `join`); not yet measured on the self-host source and the test corpus (pending:
 the A6 regeneration and the selfhost/fuzz gates).
 
+**Trusted-definition change: THE NUMBER RULE IS NEW (2026-12-27, NOT yet owner-approved; Testing/notes/NUM_RULE.md).** `NumSpec.numOkP`
+(Nano/Parser/NumSpec.lean) was 445 lines grown case by case, and wrong in at least nine ways (programs nano accepted and Lean rejects; no
+wrong value known). It is replaced by one pass, `NumSpec.ty`, about 110 lines with `nilOk`, which stays. Everything written below about
+`shapeOk`, `lateOk`, `evt`, `mixIte`, `reach`, `marked` is history. The new rule refuses more: valid programs that need a written type, `let v :
+UInt64 := …` (listed in Testing/nano/v2self/numrule/refused.txt). `ExprSpec.natList` now takes the Nat slots from the same pass.
+What is argued and tested, not proved: that Lean gives every number the type the rule gives it. After a Lean update: Testing/notes/LEAN_UPDATE.md.
+
 **Trusted-definition changes (strictness, STRICT_GAPS 2026-12-26, NOT yet owner-approved; Testing/notes/STRICT_GAPS.md).**
 All only REJECT more; an accepted program keeps its meaning.
 1. `NumSpec.numOkP`: (a) `reach` also holds for a let (a desugared `match`, a tuple let); (b) new conjunct of `numOkD`:

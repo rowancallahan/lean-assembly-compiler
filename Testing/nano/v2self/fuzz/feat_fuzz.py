@@ -26,7 +26,7 @@ elaborated by Lean (Prelude inlined; PRELUDE env or this checkout's).  Verdicts:
 Strictness: NMUT (default N) mutants per feature of the nano-accepted programs (token edits, layout edits); a mutant
 nano accepts gets the same two checks (Lean alone, no namespace wrapper).  Findings are shrunk (lines, then tokens) and
 written to DIR/findings/.  Exit 1 on any finding.  Results: DIR/feat_SEED.json."""
-import json, os, random, re, subprocess, sys
+import json, os, random, re, subprocess, sys, zlib
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
@@ -61,6 +61,8 @@ def inputs(rng, feat=""):
     return ins
 
 # ------------------------------------------------------------------ generator
+# half of the lets of the features without `asc` have a written type (the number rule refuses some without one: NUM_RULE.md); no random draw
+typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & 1 else ''
 class Gen:
     def __init__(s, rng, F, ty="UInt64"):
         s.r, s.F, s.n, s.ty, s.helpers, s.loop = rng, set(F), 0, ty, [], None
@@ -128,7 +130,7 @@ class Gen:
         if 0.87 < k < 0.9 and "asc" in s.F: return f"({s.expr(d - 1, vs)} : {s.ty})"
         if 0.92 < k < 0.93 and "match" in s.F: return "(" + s.match(d - 1, vs, None) + ")"
         if 0.945 < k < 0.95 and "letnl" in s.F:
-            v = s.fresh(); return f"(let {v} := {s.expr(d - 1, vs)}; {s.expr(d - 1, vs + [v])})"
+            v = s.fresh(); e = s.expr(d - 1, vs); return f"(let {v}{typ(v, e) if s.ty == 'UInt64' else ''} := {e}; {s.expr(d - 1, vs + [v])})"
         if s.ty == "UInt32" and k < 0.99:
             a, b = [t if not re.fullmatch(r"\d+", t) else r.choice(vs) for t in (s.term(d - 1, vs), s.term(d - 1, vs))]
             if U32P and r.random() < 0.9:   # the branch's prelude conversions (keep_round1_uint32: toU32 / toU64)
@@ -260,6 +262,7 @@ class Gen:
             else: sep = r.choice([";\n" + ind, ";\n" + ind, "; "]) if "\n" not in val else ";\n" + ind
             kw = "have" if s.on("nn", 0.6) else "let"
             if "lit" in s.F and s.islit(val): s.litv.add(v)
+            if s.ty == "UInt64" and "asc" not in s.F: asc = typ(v, val)
             return f"{kw} {v}{asc} :={val}{sep}{s.tail(d - 1, vs + [v], ind)}"
         if k < 0.75:
             c = s.cond(d, vs); i2 = ind + "  "

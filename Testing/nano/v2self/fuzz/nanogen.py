@@ -7,7 +7,7 @@ entry `m`.  Valid-biased: every def uses only the accepted constructs (see examp
 guaranteed accepted; the driver compares the compiler with the reference semantics either way.
 G5 (default; G5=0: the pre-G5 generator): also a word-valued fuel def `r…` whose step arm makes non-tail self-calls
 (operands, `let` values, `if` conditions and branches, call arguments), fuel 0..9 (0/1/2 run out of fuel), used by `m`."""
-import random, sys, os
+import random, sys, os, zlib
 
 R = random.Random(int(sys.argv[1]))
 N = int(sys.argv[2]); DIR = sys.argv[3]
@@ -15,6 +15,8 @@ N = int(sys.argv[2]); DIR = sys.argv[3]
 ALPHA = 'abcdefghjklpqrstuvwyz'
 BIN = ['+', '-', '*', '&&&', '|||', '^^^', '/', '%']
 CMP = ['==', '<']
+# half of the lets of words have a written type (the number rule refuses some without one: NUM_RULE.md); no random draw, so the programs keep their shape
+typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & 1 else ''
 G5 = os.environ.get('G5', '1') == '1'
 
 class Gen:
@@ -82,7 +84,7 @@ class Gen:
         v = s.name()
         vt = 'u' if R.random() < 0.7 else 'l'
         e = s.ge(vt, env, d-1)
-        return f"(let {v} := {e}; {s.ge(ty, env + [(v, vt)], d-1, tail, fz)})"
+        return f"(let {v}{typ(v, e) if vt == 'u' else ''} := {e}; {s.ge(ty, env + [(v, vt)], d-1, tail, fz)})"
 
     def call(s, ty, env, d):
         cands = [(nm, ps) for nm, k, ps in s.defs if k == ty]
@@ -102,7 +104,7 @@ class Gen:
         if r < 0.5 or d <= 1: return s.selfcall(env, d, fz)
         if r < 0.75: return f"(if {s.ge('u', env, d-1)} {R.choice(CMP)} {s.ge('u', env, d-1)} then {s.tailbody(env, d-1, fz)} else {s.tailbody(env, d-1, fz)})"
         v = s.name(); vt = 'u'
-        return f"(let {v} := {s.ge(vt, env, d-1)}; {s.tailbody(env + [(v, vt)], d-1, fz)})"
+        e = s.ge(vt, env, d-1); return f"(let {v}{typ(v, e)} := {e}; {s.tailbody(env + [(v, vt)], d-1, fz)})"
 
     def helper(s):
         nm = s.name(); ty = R.choice(['u', 'u', 'l'])
@@ -134,7 +136,7 @@ class Gen:
         if r < 0.7: return f"({s.rbody(env, d-1, rz)} {R.choice(BIN)} {s.rbody(env, d-1, rz)})"
         if r < 0.85:
             v = s.name()
-            return f"let {v} := {s.rbody(env, d-1, rz)}; {s.rbody(env + [(v, 'u')], d-1, rz, True)}"
+            e = s.rbody(env, d-1, rz); return f"let {v}{typ(v, e)} := {e}; {s.rbody(env + [(v, 'u')], d-1, rz, True)}"
         return f"if {s.rbody(env, d-1, rz)} {R.choice(CMP)} {s.rbody(env, d-1, rz)} then {s.rbody(env, d-1, rz, True)} else {s.rbody(env, d-1, rz, True)}"
 
     def rec(s):
