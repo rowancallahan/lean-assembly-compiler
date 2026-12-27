@@ -28,7 +28,8 @@ def programs(W):
         t = t if isinstance(t, bytes) else t.encode(); assert n not in P, n; P[n] = t
     # the fixed sets of the step `terms`: the probe scripts, feat_hand/*.txt, probeset
     subprocess.run([sys.executable, f"{TOP}/Testing/nano/expr/terms.py", "fast", f"{W}/terms"], env=dict(os.environ, DUMP=f"{W}/dump"), check=True, stdout=subprocess.DEVNULL)
-    for f in sorted(glob.glob(f"{W}/dump/*/*")): add(os.path.relpath(f, f"{W}/dump"), open(f, "rb").read())
+    for f in sorted(glob.glob(f"{W}/dump/*/*")):   # not the two sets of random programs
+        if "/ctr_fuzz/" not in f and "/asc_fuzz/" not in f: add(os.path.relpath(f, f"{W}/dump"), open(f, "rb").read())
     for f in sorted(glob.glob(f"{V}/fuzz/alias/*.lean") + glob.glob(f"{V}/strictgaps/probes/*.lean") + glob.glob(f"{TOP}/Testing/nano/listparam/*.lean")):
         add(f"{os.path.basename(os.path.dirname(f)).replace('probes', 'strictgaps')}/{os.path.basename(f)[:-5]}", open(f, "rb").read())
     for i, p in enumerate(part(f"{V}/fuzz/kw_probe.py", r"(?m)^with Pool", ["", W])["P"]): add(f"kw_probe/p{i}", p[3])

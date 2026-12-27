@@ -1,6 +1,6 @@
 /- Testing/nano/v2self/stage/stage.lean: which stage of nano refuses a text.  UNPROVEN test glue (stages.py).
 `stage LISTFILE`: per file `PATH STAGE`.  Up to the parser the first stage that refuses: `lexer`, the parts of `DsSpec.ds` (`mixed`: `&&` next to `∧`,
-`scope`, `operator`, `fun`, `pipe`, `cond`, `match`, `clause`, `wild`, `hole`, `let`, `name`), `parser`, `main` (the last def is not `m`).
+`scope`, `operator`, `fun`, `counter`, `pipe`, `cond`, `match`, `clause`, `wild`, `hole`, `let`, `name`), `parser`, `main` (the last def is not `m`).
 Then the three checks of the parsed program, ALL that refuse, joined with `+`: `number` (NumSpec), `owner` (C.o41), `layout` (LaySpec); then `codegen` (C.g41);
 `ok` if none. -/
 import Nano.Lexer.DsSpec
@@ -9,12 +9,12 @@ import Nano.Expr.ExprSpec
 import Nano.Main.Sem
 import Nano.Parser.NumSpec
 open ExprSpec ParSpec DsSpec
-def words (src : List UInt8) : Except String (List UInt64) := do
-  let some a := lexN src | throw "lexer"
+def desugar (a : List UInt64) : Except String (List UInt64) := do
   let some b := PropSpec.props a | throw "mixed"
   let some b := frame (b.length + 1) b 0 [] | throw "scope"
   let some b := OpSpec.ops b | throw "operator"
   let some b := FunSpec.fnDs b | throw "fun"
+  let some b := ctrDs b | throw "counter"
   let some b := PipeSpec.pipe b | throw "pipe"
   let some b := cmpDs b | throw "cond"
   let some b := ds0 b | throw "match"
@@ -23,8 +23,11 @@ def words (src : List UInt8) : Except String (List UInt64) := do
   let some b := holes (b.length + 1) b 0 | throw "hole"
   let some b := AscSpec.dsA b | throw "let"
   let some b := NameSpec.keep b | throw "name"
-  if ds a != some b then throw "THE STAGES HERE ARE NOT THE ONES OF DsSpec.ds"
   pure b
+def words (src : List UInt8) : Except String (List UInt64) := do
+  let some a := lexN src | throw "lexer"
+  if (desugar a).toOption != ds a then throw "NOT-THE-STAGES-OF-DsSpec.ds"
+  desugar a
 def stage (src : List UInt8) : Except String Unit := do
   let ts ← words src
   let some toks := tokens ts | throw "tokens"
