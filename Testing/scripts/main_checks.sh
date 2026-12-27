@@ -297,6 +297,8 @@ s_proofgen() {  # Lean's own `m` against nano's table and code, proved per progr
   (cd Testing/trialexport/join/riscv && LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build) > "$W/proofgen_join.build" 2>&1 || { tail -20 "$W/proofgen_join.build"; exit 1; }
   Testing/trialexport/join/join.sh riscv Testing/trialexport/PtUser.lean "$W/join" > "$W/join.log" 2>&1 || { tail -20 "$W/join.log"; exit 1; }
   head -1 "$W/join.log"
+  Testing/trialexport/compiled/code.sh riscv Testing/trialexport/Example.lean "$W/code" > "$W/code.log" 2>&1 || { tail -20 "$W/code.log"; exit 1; }
+  head -1 "$W/code.log"
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }

@@ -49,7 +49,9 @@ They have one more hypothesis: `loaded`, the loader has mapped the code as execu
 
 **Not proved:**
 
-* **That the file `Example.rv64.bin` is `code`.** The theorem is about what the function `compileC` returns. The file comes from running nano's compiled compiler (`B2.bin`) on an interpreter
-  written in C. That is tested: on 50 of 50 inputs the file gives Lean's output.
-* **That `compileC` accepts this text.** `compiled` is a hypothesis. The compiler made code for it, but that is again a run, not a proof.
+* **For any program: that the file is `code`, and that `compileC` accepts the text.** `compiled` is a hypothesis. The file comes from running nano's compiled compiler (`B2.bin`) on an
+  interpreter written in C. That is tested: on 50 of 50 inputs the file gives Lean's output.
+* **For small programs this gap closes (optional).** `compiled/code.sh riscv Example.lean` proves `m_on_riscv` without the hypothesis `compiled` (also `arm`, `x86`): `code` is then the literal list of the
+  1,232 bytes of `Example.bin`, because Lean's kernel evaluates the compile function on the text (85 seconds, 5 GB). The file itself is not inside the theorem: what remains trusted
+  there is the script's byte-by-byte comparison of the file with that list, and the loader. The limit is about 1,000 bytes of nano text on a 15 GB machine (`compiled/README.md`).
 * Running time.

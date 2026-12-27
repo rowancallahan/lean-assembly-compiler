@@ -740,6 +740,9 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     return ← lit c pl (k % 2 ^ w)
   if n == ``Nat.zero then return ← natLit c pl 0
   if r.nat then if let some a ← trNat c pl R e n as then return a
+  -- Lean has `UInt64 % Nat`, and takes it if the second operand has only plain numbers and a shift in it
+  if (binOps.lookup n).isSome && as.size == 6 then if (← whnfR as[1]!).isConstOf ``Nat && !(← whnfR as[0]!).isConstOf ``Nat then
+    err m!"the second operand is a `Nat` here, and nano has no such operator; write the type of a number in it, e.g. `(3 : UInt64)`: {e}"
   if let some h ← hoist c n as then return ← tr c pl h
   if let some op := binOps.lookup n then
     let t ← whnfR as[0]!

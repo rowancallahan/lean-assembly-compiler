@@ -105,14 +105,17 @@ Full gate on this version, 71 minutes on 4 cores. "Proved" includes: B2 makes co
 
 **What a new rule in nano costs here.** The oracle: nothing so far, for four rule changes. Generated text: it depends. Smaller code cost nothing, the name rule a few lines. The stricter number rule of
 b7e519d8 broke 35 of 250 random `Nat` programs, and the new rule of NUM_RULE.md broke nearly all generated text, because it wants the type of a block (`let`, `match`) to be known from outside.
-One change repaired both: where the text does not show the type, the block becomes the argument of an identity function; one small lemma, about 40 lines of tool, half a morning. In every case the
+One change repaired both: where the text does not show the type, the block becomes the argument of an identity function; one small lemma, about 40 lines of tool, half a morning. It missed one
+form: nano has no identity function on lists, and all 250 random `Int` programs were refused until an inner `let` was moved out of a list's `let` (15 lines, no lemma). In every case the
 tool stopped with an error; no wrong theorem. Expect such work again when nano's rules about types change.
 
 **Names nano refuses.** A def may not have a name of Lean's library. nano's compiler compares only hashes, so it also refuses a few harmless names: 10 of 20,200 tried, about 1 in 2,000.
 `nanoc.sh` names the def and the reason; the names the tool generates avoid them.
 
-**Is the file the code of the theorem?** `compiled/` is a prototype: Lean's kernel evaluates nano's compile function on the text and proves that the bytes of the `.bin` file are its result
-(RISC-V, 5 programs of up to 777 bytes: 4 to 88 s, up to 6 GB). Next: use it in `m_on_riscv`, so that the hypothesis `compiled` disappears for small programs.
+**Is the file the code of the theorem?** For small programs yes, as an optional step: `compiled/code.sh riscv|arm|x86 USER.lean` proves `m_on_riscv` (`m_on_arm`, `m_on_x86`) without the
+hypothesis `compiled`; `code` is the literal list of bytes, and the axioms are those of the compiler's own theorem (77; 3; 3). Lean's kernel evaluates nano's compile function on the text.
+What stays trusted is the script's byte-by-byte comparison of the file with that list, and the loader. Memory grows with the text: Example (487 bytes) 5 to 6 GB and 85 to 100 s, 694 bytes
+7.4 GB (RISC-V) and 8.4 GB (x86-64). The limit is about 1,000 bytes of nano text on a 15 GB machine; the script estimates first, says "too big", and caps the process.
 
 ## The gate
 

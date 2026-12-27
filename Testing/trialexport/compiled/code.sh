@@ -1,24 +1,26 @@
 #!/bin/bash
-# TRIAL: code.sh riscv|arm|x86 USER.lean [OUTDIR]: for small programs (about 1 KB): the theorem about the user's own `m` on the real machine model, about the
+# TRIAL: code.sh riscv|arm|x86 USER.lean [OUTDIR]: for small programs (up to about 1,000 bytes of nano text): the theorem about the user's own `m` on the real machine model, about the
 # literal bytes of OUTDIR/USER.bin. As ../join/join.sh, without its hypothesis `compiled`: Lean's kernel evaluates nano's compile function on the text
 # (README.md). Needs `lake build` in ../join/riscv, arm or x86. MAXKB: memory for the evaluation (default: 80 % of what is free). Exit 4: too big for it.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); [ $# -ge 2 ] || { echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2; }
 T=$1; U=$(readlink -f "$2"); N=$(basename "$U" .lean); O=${3:-$PWD/$N.$T}; mkdir -p "$O"; O=$(readlink -f "$O"); R=$H/../../..
-case $T in riscv) MODS="PT CE" CE=CE THM=NanoMain.C_correctLO COMP=compileC;; arm) MODS="PT CE CEarm" CE=CEarm THM=Proven.Apc.Blocks.C_correct_native_release_armDM COMP=compileNano;;
-  x86) MODS="PT CE CEarm CEx86" CE=CEx86 THM=X86K.C_correct_release_x86K COMP=X86K.compileNanoX86;; *) echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2;; esac
+case $T in riscv) MODS="PT CE" CE=CE THM=NanoMain.C_correctLO COMP=compileC PER=11000;; arm) MODS="PT CE CE70 CEarm" CE=CEarm THM=Proven.Apc.Blocks.C_correct_native_release_armDM COMP=compileNano PER=12500;;
+  x86) MODS="PT CE CE70 CEx86" CE=CEx86 THM=X86K.C_correct_release_x86K COMP=X86K.compileNanoX86 PER=14500;; *) echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2;; esac
 # the text, the theorem for the compile function's result, the RISC-V file N.bin, which is run on 50 inputs
 NORUN= "$H/../join/join.sh" "$T" "$U" "$O" > "$O/join.out"
-B=$(stat -c %s "$O/$N.nano"); NEED=$((700000 + B * 9500)); FREE=$(awk '/MemAvailable/ {print int($2 * 0.8)}' /proc/meminfo); MAX=${MAXKB:-$FREE}
+B=$(stat -c %s "$O/$N.nano"); NEED=$((700000 + B * PER)); FREE=$(awk '/MemAvailable/ {print int($2 * 0.8)}' /proc/meminfo); MAX=${MAXKB:-$FREE}
 if [ "$NEED" -gt "$MAX" ]; then
   echo "code.sh: $2 is too big: evaluating nano's compiler on its text ($B bytes) in Lean's kernel needs about $((NEED / 1000000)) GB, and $((MAX / 1000000)) GB may be used. join.sh gives the theorem with the hypothesis \`compiled\`" >&2; exit 4
 fi
 # the parser on a tree, and the general theorems: compiled once per version of their sources
-J=$H/../join/$T/.lake; LIB=$J/build/lib/lean; G=$J/compiled/$(cat "$H"/{gen.py,CE,CEarm,CEx86}* "$R"/Nano/{Parser/Par1,Codegen/Gen,Codegen/JArm,Codegen/JArmTop,Main/SemDefs,Main/Compile}.lean "$R"/Testing/x86/X86K/JX86*.lean | sha256sum | cut -c1-16)
+D=$H/../../../../deps; J=$H/../join/$T/.lake
+LIB=$J/build/lib/lean:$D/sail-riscv-lean-435/.lake/build/lib/lean:$J/packages/Sail/.lake/build/lib/lean:$D/code-verification/arm64-semantics/Arm64/.lake/build/lib/lean:$D/kraken/.lake/build/lib/lean
+G=$J/compiled/$(cat "$H"/{gen.py,CE*} "$R"/Nano/{Parser/Par1,Codegen/Gen,Codegen/JArm,Codegen/JArmTop,Main/SemDefs,Main/Compile}.lean "$R"/Testing/x86/X86K/JX86*.lean | sha256sum | cut -c1-16)
 S=$(lean --print-prefix)/lib/lean
 if [ ! -f "$G/done" ]; then
   mkdir -p "$G"; cp "$H"/CE*.lean "$G/"; python3 "$H/gen.py" "$G/PT.lean" > /dev/null; cd "$G"
-  for m in $MODS; do LEAN_PATH=$LIB:.:$S lean --tstack=400000 -DmaxHeartbeats=2000000 -DmaxRecDepth=100000 -o $m.olean $m.lean > $m.log 2>&1 || { grep -A5 error $m.log >&2; echo "code.sh: $m.lean fails: nano's source has changed" >&2; exit 1; }; done; touch done
+  for m in $MODS; do LEAN_PATH=$LIB:.:$S lean --tstack=400000 -DmaxHeartbeats=2000000 -DmaxRecDepth=100000 -o $m.olean $m.lean > $m.log 2>&1 || { grep -A5 error $m.log >&2; echo "code.sh: $m.lean fails (a changed stage of nano's compiler?)" >&2; exit 1; }; done; touch done
 fi
 cd "$O"; export LEAN_PATH=$LIB:$G:.:$S
 { echo "import $CE"; echo "def tgt : CE.Tgt := CE.$T"; cat "$H/Mk.lean"; } > Mk.lean; lean --run Mk.lean "$N.nano" "C_$N" "$CE"
@@ -44,8 +46,7 @@ theorem compiled : {comp} (SrcC.mk nano.src) = some code := by unfold code; rw [
 print(t)
 P
 { cat OnCode.lean; echo "#print axioms NanoUser.m_on_$T"; echo "#print axioms $THM"; } > ax2.lean
-D=$H/../../../../deps; LEAN_PATH=$LEAN_PATH:$D/sail-riscv-lean-435/.lake/build/lib/lean:$J/packages/Sail/.lake/build/lib/lean:$D/code-verification/arm64-semantics/Arm64/.lake/build/lib/lean:$D/kraken/.lake/build/lib/lean \
-  lean --tstack=400000 ax2.lean > ax2.log 2>&1 || { cat ax2.log >&2; echo "FAIL: OnCode.lean" >&2; exit 1; }
+lean --tstack=400000 ax2.lean > ax2.log 2>&1 || { cat ax2.log >&2; echo "FAIL: OnCode.lean" >&2; exit 1; }
 # the file against the literal in the checked source, and the axioms. RISC-V: N.bin is what B2.bin, run by nanorun, wrote; ARM, x86: the file is written here
 python3 -I - "$N" "$T" "$THM" <<'P'
 import re, sys

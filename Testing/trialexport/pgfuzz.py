@@ -218,7 +218,7 @@ if __name__ == '__main__':
             c[k] += 1
             if k == 'proved and equal': fe.update(f)
             if k.startswith('BUG'): bug += 1; print(seed, k, w, flush=True)
-            elif 'rejects the generated text' in w: bug += 1; print(seed, 'THE TOOL WROTE A TEXT NANO REFUSES', w, flush=True)
+            elif 'the generated text' in w: bug += 1; print(seed, 'THE TOOL WROTE A TEXT NANO REFUSES', w, flush=True)
             elif w: why[k + ': ' + re.sub(r'`[^`]*`|\d+|:.*', '', w)[:70]] += 1; 
             if k == 'timeout': print(seed, k, flush=True)
             open(W + '/log.txt', 'a').write(f'{seed}\t{k}\t{w}\n')

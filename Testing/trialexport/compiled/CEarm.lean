@@ -1,15 +1,8 @@
 /- TRIAL: as CE.lean, for nano's ARM back end: from the results of the stages on a text to `compileNano (SrcC.mk text) = some code`. -/
-import CE
+import CE70
 import Nano.Main.NativeNano
 namespace CE
 open NanoMain Proven.Top Proven.Top.Alloc
-/-- the words before the translation -/
-theorem e70_eq {x x2 r1 o : Buf} (N : Nat) (hN : N = 16777216) (h6 : C.g53 x = (x2, 1)) (h7 : C.g39 N x2 r0 (C.g34 bnew) bnew bnew bnew = (r1, o))
-    (p1 : (bget x 0 == 2) = true) (p2 : ¬ 2147483647 < bsize x) (p3 : (bget r1 4 == 1) = false) (p4 : ¬ 16777215 < bsize o) (p5 : ¬ 262143 < bsize o) :
-    C.e70 x C.g_999 = o := by
-  have e1 : ((1 : UInt64) == 0) = false := by decide
-  unfold C.e70; rw [← hN]; unfold r0 at h7
-  simp only [h6, h7, p1, p2, p3, p4, p5, e1, ite_true, ite_false, Bool.false_eq_true]
 theorem compiled_arm {x g : List UInt8} {a b c d e x2 o r1 w : Buf} (hl : C.l10 x = 1) (h1 : C.s10 x = a) (h2 : C.t10 a = b)
     (h3 : (PT.toL (PT.ofL b) = b) ∧ (PT.toL (PT.y16 (PT.ofL b)) = c)) (h4 : C.u10 c = d) (h5 : C.o41 d = e) (h6 : C.g53 e = (x2, 1))
     (h7 : C.g39 16777216 x2 r0 (C.g34 bnew) bnew bnew bnew = (r1, o))
