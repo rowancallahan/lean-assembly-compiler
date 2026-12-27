@@ -1,7 +1,7 @@
 /- Test glue, proves nothing.  `flat DIR`: for each DIR/n.src runs nano's front end twice, once as the rules (LaySpec,
 LexSpec, DsSpec, ParSpec, NumSpec, ExprSpec) and once as the code (`l10`, `s10`, `t10`), and prints one verdict line: ACCEPT,
-REJECT stage, `CODE refuses` (the rules accept, the code does not), or DISAGREE (a bug).  For an accepted program it writes
-n.low, the text the desugaring makes, spelled so that Lean reads it. -/
+REJECT stage, `CODE refuses` (the rules accept, the code does not), or DISAGREE (a bug).  For an accepted program, and one that only
+`emitXs` refuses, it writes n.low, the text the desugaring makes, spelled so that Lean reads it. -/
 import Nano.Expr.ExprSpec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.Typ
@@ -34,7 +34,7 @@ def verdict (x : List UInt8) : String × List Tok :=
     match ParSpec.tokens o with
     | none => ("DISAGREE tokens", [])
     | some t => match fin2 t with
-      | .error e => (s!"REJECT2 {e}", [])
+      | .error e => (s!"REJECT2 {e}", if e == "emit" then t else [])
       | .ok _ => ("ACCEPT", t)
 /-- `$` and `.` in names spelled so that Lean reads them -/
 def spell (n : List Nat) : List UInt8 :=
@@ -49,6 +49,6 @@ def main (a : List String) : IO Unit := do
   for d in (← System.FilePath.readDir a[0]!) do
     if d.path.extension == some "src" then
       let (v, t) := Flat.verdict (← IO.FS.readBinFile d.path).toList
-      if v == "ACCEPT" then
+      if !t.isEmpty then
         IO.FS.writeBinFile (d.path.withExtension "low") ⟨(Flat.render t).toArray⟩
       IO.println s!"{d.path.fileStem.get!} {v}"
