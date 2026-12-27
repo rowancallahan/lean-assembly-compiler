@@ -201,7 +201,7 @@ theorem join_rel {t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e te) (
   cases tt with
   | inp => exact absurd rfl hti
   | bot =>
-    refine ⟨te, by cases te <;> rfl, ?_⟩
+    refine ⟨te, by cases te <;> first | rfl | exact absurd rfl hei, ?_⟩
     cases te with
     | s s => exact ⟨hte.1, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
     | lit => exact ⟨hte.1, rfl⟩
@@ -491,8 +491,8 @@ theorem pExpr_let {f cx tl x r nx} : pExpr (f + 1) cx tl (.k 2 :: .id x :: .k 9 
     (pExpr f cx false r nx).bind fun (v, tv, r1, nx1) =>
       match tyShape tv, r1 with
       | some s, .k 13 :: r2 =>
-        (pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width)).map fun (b, tb, r3, nx3) =>
-          (.letE nx1 s.width v b, tb, r3, nx3)
+        (pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width)).bind fun (b, tb, r3, nx3) =>
+          if tb = .inp then none else some (.letE nx1 s.width v b, tb, r3, nx3)
       | _, _ => none := by
   simp only [pExpr]; rfl
 
@@ -622,7 +622,7 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       have hshape := let_shape htv hsv hsnn hsnt hvb hvi
       rw [ht, pExpr_let, pV]; simp only [Option.bind_some, hshape, hr2]
       rw [hsv] at pB; simp only [cw] at pB
-      rw [pB]; simp only [Option.map_some, letNode_toNd hnv hnb, hsL, hsv, cw]
+      rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, hsv, cw]
       simp [hstL]
     · simp at hx
   | ifs _ ht' => rw [ht] at ht'; cases ht'
@@ -638,8 +638,8 @@ theorem pExpr_letpair {f cx tl x y r nx} :
     (pExpr f cx false r nx).bind fun (v, tv, r1, nx1) =>
       match tyShape tv, r1 with
       | some (.p l rr), .k 13 :: r2 =>
-        (pExpr f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2 (nx1 + l.width + rr.width)).map
-          fun (b, tb, r3, nx3) => (.letE nx1 (l.width + rr.width) v b, tb, r3, nx3)
+        (pExpr f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2 (nx1 + l.width + rr.width)).bind
+          fun (b, tb, r3, nx3) => if tb = .inp then none else some (.letE nx1 (l.width + rr.width) v b, tb, r3, nx3)
       | _, _ => none := by
   simp only [pExpr]; rfl
 
@@ -774,7 +774,7 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
     rw [hsv] at pB; simp only [cw, Sh.width] at pB
     simp only [Nat.add_assoc]
-    rw [pB]; simp only [Option.map_some, letNode_toNd hnv hnb, hsL, hsv, cw, Sh.width]
+    rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, hsv, cw, Sh.width]
     simp [hstL]
   | ifs _ ht' => rw [ht] at ht'; cases ht'
   | leaf hl _ => cases hl <;> simp_all

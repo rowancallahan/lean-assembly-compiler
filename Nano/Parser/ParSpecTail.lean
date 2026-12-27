@@ -68,13 +68,17 @@ theorem flip_all (f : Nat) :
     | (intros; refine Or.inr ⟨?_, ?_, ?h⟩; case h => (simp only [pApp, pAtom, *]; first | done | rfl))
     | skip
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ hni _ nb htl
     simp only [pExpr, hw, Option.bind_some, hs]
-    rcases nb htl with h | ⟨b', tb', h⟩ <;> simp [h]
+    rcases nb htl with h | ⟨b', tb', h⟩
+    · simp [h]
+    · by_cases hi : tb' = .inp <;> simp [h, hi]
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ hni _ nb htl
     simp only [pExpr, hw, Option.bind_some, hs]
-    rcases nb htl with h | ⟨b', tb', h⟩ <;> simp [h]
+    rcases nb htl with h | ⟨b', tb', h⟩
+    · simp [h]
+    · by_cases hi : tb' = .inp <;> simp [h, hi]
   case E.ite =>
     intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ _ _ _ nt ne htl
     simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub]
@@ -225,6 +229,9 @@ def Nd.SP (dl : Nat) : Nd → Prop
 
 theorem Ty.R_refl (x : Ty) : Ty.R x x := Or.inl rfl
 
+theorem Ty.R.ne_inp {x' x : Ty} (h : Ty.R x' x) (hx : x ≠ .inp) : x' ≠ .inp := by
+  rcases h with rfl | rfl | ⟨rfl, _⟩ <;> simp_all
+
 theorem join_R {x' x y' y z : Ty} (hx : Ty.R x' x) (hy : Ty.R y' y) (h : x.join y = some z) :
     ∃ z', x'.join y' = some z' ∧ Ty.R z' z := by
   unfold Ty.R at *
@@ -254,14 +261,14 @@ theorem up_all (f : Nat) :
     | (intros; refine ⟨?_, _, ?h, Ty.R_refl _⟩; case h => (simp only [pApp, pAtom, *]; first | done | rfl))
     | skip
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ _ nb htl hsp
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ hni _ nb htl hsp
     obtain ⟨b', tb', hb', R⟩ := nb htl (by simpa [Nd.SP] using hsp)
-    exact ⟨.letE nx1 s.width w b', tb', by simp only [pExpr, hw, Option.bind_some, hs, hb', Option.map_some], R⟩
+    exact ⟨.letE nx1 s.width w b', tb', by simp only [pExpr, hw, Option.bind_some, hs, hb', R.ne_inp hni, ite_false], R⟩
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ _ nb htl hsp
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw hs _ hni _ nb htl hsp
     obtain ⟨b', tb', hb', R⟩ := nb htl (by simpa [Nd.SP] using hsp)
     exact ⟨.letE nx1 (l.width + rr.width) w b', tb',
-      by simp only [pExpr, hw, Option.bind_some, hs, hb', Option.map_some], R⟩
+      by simp only [pExpr, hw, Option.bind_some, hs, hb', R.ne_inp hni, ite_false], R⟩
   case E.ite =>
     intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ hj _ _ nt ne htl hsp
     simp only [Nd.SP] at hsp
