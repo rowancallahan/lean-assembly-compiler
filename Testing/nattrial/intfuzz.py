@@ -47,7 +47,7 @@ class E(F.E):
             s.may = True
             if not s.off: s.must = True
         return v
-    def ev(s, e, env):
+    def ev1(s, e, env):
         t = e[0]
         if t in ('+', '-', '*', '/', '%'):
             a, b = s.ev(e[1], env), s.ev(e[2], env)
@@ -57,7 +57,7 @@ class E(F.E):
         if t == 'toNat': return s.fit(max(s.ev(e[1], env), 0))
         if t == 'absS': return s.fit(max(abs(s.ev(e[1], env)) - 5, 0))
         if t == 'st': a = s.ev(e[2], env); s.ev(e[3], env); return a
-        return super().ev(e, env)
+        return super().ev1(e, env)
     def loop(s, f, n, a):
         if n == 0: return s.ev(f['z'], {'a': a})
         return s.loop(f, n - 1, s.ev(f['s'], {'a': a, 'n': n - 1}))

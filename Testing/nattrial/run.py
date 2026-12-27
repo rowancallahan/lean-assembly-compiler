@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""run.py CODE.bin WORK_MB HEXINPUT..: runs on nanorun, prints status, instructions, output"""
+"""run.py CODE.bin WORK_MB HEXINPUT..: runs on nanorun, prints status, instructions, output (nr.sh builds nanorun)"""
 import subprocess, sys, os, tempfile
-S = os.environ.get('NR', '/tmp/claude-0/s/614902659755/scratchpad')
+S = os.path.dirname(os.path.abspath(__file__)) + '/.lake'
 def run(code, inp, mb=256):
     with tempfile.TemporaryDirectory() as d:
         open(d + '/i', 'wb').write(inp)

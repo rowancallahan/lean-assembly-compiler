@@ -61,6 +61,10 @@ def show(e):
     if t == 'call': return f'({e[1]["name"]} {" ".join(show(a) for a in e[2])})'
     if t == 'min': return f'(min {show(e[1])} {show(e[2])})'
     raise AssertionError(t)
+def closed(e):
+    """no variable and no call: the tool lets Lean compute such a term exactly when it compiles (a value that does not fit is then refused)"""
+    if isinstance(e, tuple): return e[0] not in ('v', 'call') and all(closed(x) for x in e[1:])
+    return not isinstance(e, list)
 class E:
     """value of a term; `must`: a number of the evaluated path is too big; `may`: one anywhere"""
     def __init__(s): s.must = False; s.may = False; s.off = 0
@@ -81,6 +85,10 @@ class E:
         a, b = s.ev(e[1], env), s.ev(e[2], env)
         return {'<': a < b, '≤': a <= b, '=': a == b, '==': a == b, '≠': a != b, '!=': a != b, '>': a > b, '≥': a >= b}[t]
     def ev(s, e, env):
+        if s.off == 0 and closed(e):
+            s.off += 1; v = s.ev(e, env); s.off -= 1; return v
+        return s.ev1(e, env)
+    def ev1(s, e, env):
         t = e[0]
         if t == 'v': return env[e[1]]
         if t == 'lit': return e[1]
