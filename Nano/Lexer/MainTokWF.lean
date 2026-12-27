@@ -1,4 +1,4 @@
-/- Nano/Lexer/MainTokWF: the lexer spec's output is a well-formed token buffer (`ParSpec.TokWF`, the hypothesis of
+/- Nano/Lexer/MainTokWF: the lexer spec's output is a well-formed token buffer (`ParSpec.TokWFD`, the hypothesis of
 `ParInv.ParserSound`), up to the scope markers: `Lexes x ts → TokLM ts`. -/
 import Nano.Lexer.ParTokWF
 import Nano.Lexer.Lex2Spec
@@ -35,7 +35,7 @@ inductive TokLM : List UInt64 → Prop
   | nil : TokLM []
   | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokLM r → TokLM (t :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLM r → TokLM (5 :: bs ++ r)
-  | id {r : List UInt64} (nm : List UInt64) : ParSpec.NmOK nm → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | id {r : List UInt64} (nm : List UInt64) : ParSpec.NmND nm → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLM r → TokLM (t :: r)
   | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLM r → TokLM (t :: r)
@@ -127,15 +127,17 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
         rcases c' with c' | ⟨l, u⟩
         · exact .kw k a b c' ht
         · exact .fn k l u ht
-      · have hne : ParSpec.NmOK (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) := by
+      · have hne : ParSpec.NmND (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) := by
           rename_i hk
-          refine ⟨by simp [hw], fun q hq => ?_, fun hq => ?_⟩
+          refine ⟨⟨by simp [hw], fun q hq => ?_, fun hq => ?_⟩, fun q hq e => ?_⟩
+          rotate_left 2
           · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hq
-            have h1 := u.toNat_lt
-            refine ⟨by simpa using h1, fun e => ?_⟩
             have h2 : u = 46 := by apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat e; simpa using this
             subst h2
             exact absurd (List.all_eq_true.1 (List.all_takeWhile (l := c :: rr) (p := LexSpec.isW)) _ hu) (by decide)
+          · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hq
+            have h1 := u.toNat_lt
+            simpa using h1
           · obtain ⟨p, h1, h2⟩ := List.mem_map.1 hq
             have h3 : p = (c :: rr).takeWhile LexSpec.isW := by
               refine List.map_inj_right (f := UInt8.toUInt64) (fun a b h => ?_) |>.1 h2
@@ -175,9 +177,9 @@ theorem sc_head (o : Bool) (n : List UInt8) (r : List UInt64) :
   unfold LexSpec.scopeTok
   split <;> cases o <;> exact ⟨_, _, rfl, by decide, by decide, by decide⟩
 
-/-- marker-free token words: a `TokLM` buffer that ParSpec's `tokens` decodes is a `TokL` buffer -/
+/-- marker-free token words: a `TokLM` buffer that ParSpec's `tokens` decodes is a `TokD` buffer -/
 theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
-    ∀ f acc res, ts.length ≤ f → detokA f (ts.map UInt64.toNat) acc = some res → ∃ toks, TokL ts toks := by
+    ∀ f acc res, ts.length ≤ f → detokA f (ts.map UInt64.toNat) acc = some res → ∃ toks, TokD ts toks := by
   induction ht with
   | nil => intro _ _ _ _ _; exact ⟨[], .nil⟩
   | @kw r t h5 h14 hok _ ih =>
@@ -235,7 +237,7 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     simp [detokA, a5, a14, cm_ok t l] at h
 
-theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLM ts) (h : tokens ts = some toks) : TokL ts toks := by
+theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLM ts) (h : tokens ts = some toks) : TokD ts toks := by
   obtain ⟨toks', h'⟩ := tokLM_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)
   have := tokens_of h'; rw [h] at this; cases this; exact h'
 

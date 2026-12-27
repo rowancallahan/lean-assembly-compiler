@@ -20,20 +20,38 @@ def preW : List (List UInt8) :=
    [98, 115, 101, 116],
    [98, 112, 117, 115, 104],
    [66, 117, 102]]
-/-- a name token: some letters, each a byte and no dot, and not a prelude word.  The emitter needs it (Nano/Expr/AcceptP.lean): it writes names as strings -/
-abbrev NmOK (nm : List UInt64) : Prop := nm ≠ [] ∧ (∀ c ∈ nm, (c.toNat < 256) ∧ (c ≠ 46)) ∧ nm ∉ preW.map (·.map UInt8.toUInt64)
+/-- a name token the parser may get: some letters, each a byte, and not a prelude word.  The emitter needs it (Nano/Expr/AcceptP.lean): it writes names as strings -/
+abbrev NmOK (nm : List UInt64) : Prop := nm ≠ [] ∧ (∀ c ∈ nm, c.toNat < 256) ∧ nm ∉ preW.map (·.map UInt8.toUInt64)
+/-- a name token of a source text: also no dot -/
+abbrev NmND (nm : List UInt64) : Prop := NmOK nm ∧ ∀ c ∈ nm, c ≠ 46
 
-inductive TokL : List UInt64 → List Tok → Prop
-  | nil : TokL [] []
-  | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokL r toks →
-      TokL (t :: r) (.k t.toNat :: toks)
-  | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokL r toks →
-      TokL (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
-  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : NmOK nm → TokL r toks →
-      TokL (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
+/-- token words and the tokens they stand for; every name satisfies `P` -/
+inductive TokG (P : List UInt64 → Prop) : List UInt64 → List Tok → Prop
+  | nil : TokG P [] []
+  | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokG P r toks →
+      TokG P (t :: r) (.k t.toNat :: toks)
+  | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokG P r toks →
+      TokG P (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
+  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : P nm → TokG P r toks →
+      TokG P (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
+
+/-- what the parser proofs ask for -/
+abbrev TokL := TokG NmOK
+/-- what the desugar stages give: no name has a dot -/
+abbrev TokD := TokG NmND
+
+theorem TokG.mono {P Q : List UInt64 → Prop} (hPQ : ∀ nm, P nm → Q nm) {ts : List UInt64} {toks : List Tok} (h : TokG P ts toks) : TokG Q ts toks := by
+  induction h with
+  | nil => exact .nil
+  | kw t h5 h14 hok _ ih => exact .kw t h5 h14 hok ih
+  | num bs h8 hb _ ih => exact .num bs h8 hb ih
+  | id nm hn _ ih => exact .id nm (hPQ nm hn) ih
 
 /-- the token buffer decodes (as `TokL`) to some token list -/
 def TokWF (ts : List UInt64) : Prop := ∃ toks, TokL ts toks
+/-- the same with no dot in a name -/
+def TokWFD (ts : List UInt64) : Prop := ∃ toks, TokD ts toks
+theorem TokWFD.wf {ts : List UInt64} (h : TokWFD ts) : TokWF ts := let ⟨toks, ht⟩ := h; ⟨toks, ht.mono fun _ hn => hn.1⟩
 
 
 theorem idn_flat (r : List Nat) : ∀ nm : List UInt64,
@@ -44,7 +62,7 @@ theorem idn_flat (r : List Nat) : ∀ nm : List UInt64,
 theorem toNat_ne {t : UInt64} {n : Nat} (hn : n < 2 ^ 64) (h : t ≠ n.toUInt64) : t.toNat ≠ n := by
   intro e; apply h; apply UInt64.toNat_inj.mp; simp; omega
 
-theorem detokA_of {r : List UInt64} {toks : List Tok} (ht : TokL r toks) :
+theorem detokA_of {r : List UInt64} {toks : List Tok} {P : List UInt64 → Prop} (ht : TokG P r toks) :
     ∀ f acc, r.length ≤ f → detokA f (r.map UInt64.toNat) acc = some (acc.reverse ++ toks) := by
   induction ht with
   | nil => intro f acc _; cases f <;> simp [detokA]
@@ -73,7 +91,7 @@ theorem detokA_of {r : List UInt64} {toks : List Tok} (ht : TokL r toks) :
     rw [ih f _ (by omega)]; simp
 
 /-- the token buffer's `TokL` decoding is ParSpec's `tokens` -/
-theorem tokens_of {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) : tokens ts = some toks := by
+theorem tokens_of {ts : List UInt64} {toks : List Tok} {P : List UInt64 → Prop} (ht : TokG P ts toks) : tokens ts = some toks := by
   have := detokA_of ht (ts.length + 1) [] (by omega)
   simpa [tokens, detok] using this
 
