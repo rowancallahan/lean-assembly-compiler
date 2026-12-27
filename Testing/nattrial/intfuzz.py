@@ -56,7 +56,7 @@ class E(F.E):
         if t == 'neg': return s.fit(-s.ev(e[1], env))
         if t == 'abs': return s.fit(abs(s.ev(e[1], env)))
         if t == 'toNat': return s.fit(max(s.ev(e[1], env), 0))
-        if t == 'absS': return s.fit(max(abs(s.ev(e[1], env)) - 5, 0))
+        if t == 'absS': return s.fit(max(abs(s.fit(s.ev(e[1], env))) - 5, 0) % B)
         if t == 'st': a = s.ev(e[2], env); s.ev(e[3], env); return a
         return super().ev1(e, env)
     def loop(s, f, n, a):

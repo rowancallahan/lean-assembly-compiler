@@ -37,13 +37,15 @@ proofs were checked with the target as a parameter, not against the real one.
 | test | result |
 |---|---|
 | hand-made program (sum, product, comparison), 166 inputs | 83 equal to Lean, 83 stops, exactly where the product is 2^64 or more |
-| each operation alone, all pairs of 13 (`Nat`) or 14 (`Int`) edge values, with division by 0, negative divisors and -2^63 / -1 | @OPS@ |
-| random `Nat` programs | @NAT@ |
-| random `Int` programs | @INT@ |
-| ProofGen's own cases (structures, enums, narrow words) | @OLD@ |
+| each operation alone, all pairs of 13 (`Nat`) or 14 (`Int`) edge values, with division by 0, negative divisors and -2^63 / -1 | 21 of 21 tests: the exact result, or a stop exactly when it does not fit |
+| random `Nat` programs | 624 of 640 proved; 3,744 runs: 1,474 equal to Lean, 2,270 needed stops, 0 wrong, 0 needless stops |
+| random `Int` programs | 569 of 580 proved; 3,414 runs: 1,318 equal to Lean, 2,096 needed stops, 0 wrong, 0 needless stops |
+| ProofGen's own cases (structures, enums, narrow words) | 46 of 47; the same one fails as before (`Buf` field through projections) |
 
 The random programs have values around 2^32, 2^63 and 2^64, and shapes such as `(a * b) / b` and `a + b - b`. A second evaluator, in Python, says whether a number leaves
-the range on the evaluated path; a stop without that reason is an error. Axioms: the 3 standard ones. Not run: ARM, x86, QEMU, `main_checks`.
+the range on the evaluated path; a stop without that reason is an error. Of the 27 programs without a
+proof, 26 have a constant that does not fit; for one (seed 40002) the kernel hits its recursion limit. Most of these programs ran before the last fix (the instance of a
+lifted test); the 5 it concerned were run again. Axioms: the 3 standard ones. Not run: ARM, x86, QEMU, `main_checks`.
 
 **What the tool takes:** `+ - * / %`, comparisons, literals, conversions, `x.length`, `min`/`max`, `match n with | 0 | k + 1`, number fields in structures and `Option`, and
 recursion of any shape tried: factorial, fib, gcd, log2, Ackermann. **`Int`** is two's complement in one word, not sign plus magnitude: a number stays one word, zero has one

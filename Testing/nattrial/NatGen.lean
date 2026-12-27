@@ -758,7 +758,7 @@ partial def hoist (_c : Ctx) (n : Name) (as : Array Expr) : M (Option Expr) := d
           | some i =>
             let bs := e'.getAppArgs
             let want := mkApp (mkConst ``Decidable) bs[i - 1]!
-            if ← withReducible (isDefEq (← inferType bs[i]!) want) then pure e'
+            if (← isTypeCorrect bs[i]!) && (← isDefEq (← inferType bs[i]!) want) then pure e'
             else pure (mkAppN e'.getAppFn (bs.set! i (← synthInstance want)))
         pure (some (Expr.letE `h t a (e'.abstract #[y]) true)) : M (Option Expr)) | pure ()
       let _ := mk
