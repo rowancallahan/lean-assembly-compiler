@@ -233,3 +233,83 @@
   if (match 3 with | 63 => 3 | q => 64) < 5 then 1 else 2
 ====
   let k := 3; let j := (match k with | 63 => 3 | q => 64); if j < 5 then 1 else 2
+====
+  let v := 3 + (if (a >>> 1) < 5 then 1 else 2) + a; v
+====
+  let v := (3 + (if (a >>> 1) < 5 then 1 else 2)) + a; v
+====
+  let v := (if a < b then 3 else (if (a >>> 1) < 5 then 1 else 2)) + a; v
+====
+  let v := a + (3 + (if h (match a with | 0 => 1 | _ => b) < 5 then 1 else 2)); v
+====
+  let v := (if 3 + (if (a >>> 1) < 5 then 1 else 2) < 9 then a else b); v
+====
+  if 3 < (if (a >>> 1) < 5 then 1 else 2) then a else b
+====
+  if 3 + a < 5 + (b >>> 1) then a else b
+====
+  if a < 5 + (if (b >>> 1) < 3 then 7 else 8) then a else b
+====
+  let (p, q) := (3 + a, h (b >>> 1)); p + q
+====
+  let (p, q) := (a, (b >>> 1) + 3); p + q
+====
+  let (p, q) := ((if a < b then 3 else a), (match b with | 0 => a | _ => b)); p + q
+====
+  let (p, q) := (if a < b then (3, a) else (b, a >>> 1)); p + q
+====
+  let v := h 3 + h (a >>> 1) + 5; v
+====
+  let v := (h 3 + 5) + h (a >>> 1); v
+====
+  let v := a * 3 <<< 2; v
+====
+  let v := a * 3 + b <<< 2; v
+====
+  let v := a <<< 3 + b; v
+====
+  let v := (if a < b then 3 + a else b) + (b >>> 1); v
+====
+  let v := (if a < b then 3 + a else (b >>> 1)); v
+====
+  let v := (if a < b then 3 + a else b + 5 + (b >>> 1)); v
+====
+  let v := (if a < b then 3 else a) <<< (if a < b then 3 else a >>> 1); v
+====
+  let v := (a + 3) >>> (b >>> 1); v
+====
+  let v := 3 + a >>> (b >>> 1); v
+====
+  let k := 0; let v := (if k == 0 then a else 3); v + (b >>> 1)
+====
+  let k := 5; let j := (if 7 < k then 1 else 2); let i := (if j == k then j else k); if i < j then a + 1 else 1 + b
+====
+  let k := 18446744073709551615; if k < 5 then a else b
+====
+  let k := 3; let k := a; let j := k; j + 3
+====
+  let k := a; let k := 3; if k == 3 then a else b
+====
+  let k := (if a < b then 0 else 1); h k
+====
+  let k := (if a < b then 0 else 1); if k == 0 then a else b
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, a, s => let k := 3; if k < 5 then s else a
+  | n + 1, a, s => f n (a + 1) (if a < 5 then 3 else 3 + s)
+def m (x : List UInt8) : List UInt8 := put [] (f 3 (rd x 0) 5)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, a, s => 5
+  | n + 1, a, s => 1 + f n (a >>> 1) s
+def m (x : List UInt8) : List UInt8 := put [] (f 3 (rd x 0) 5)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, a, s => 5
+  | n + 1, a, s => f n (a >>> 1) s + 1
+def m (x : List UInt8) : List UInt8 := put [] (f 3 (rd x 0) 5)
+====
+def f : Nat → UInt64 → UInt64 × UInt64 → UInt64 × UInt64
+  | 0, a, s => (3, a)
+  | n + 1, a, s => let (p, q) := s; f n (a >>> 1) (q + 1, p)
+def m (x : List UInt8) : List UInt8 := let (p, q) := f 3 (rd x 0) (1, 2); put (put [] p) q

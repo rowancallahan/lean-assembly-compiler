@@ -2,7 +2,7 @@
 """dense.py DIR SEED N [NMUT] | dense.py DIR FILE.txt : the proposed number rule (NumLoc) against Lean.  UNPROVEN test glue.
 Programs: feat_fuzz.py's dense mode and its mutator, or the probes of a feat_hand list.  CHECK=path of the built check.lean.  Accepted by the new rule =>
 Lean must accept the program and `Sem` must give Lean's output on 6 inputs.  Exit 1 otherwise.
-NUMS=1: most variables become plain numbers.  RULE=today (control): the same question, without the values, for today's rule.  For a list: every verdict is printed."""
+MODE=order: programs aimed at the order of operands (class Order).  NUMS=1: most variables become plain numbers.  RULE=today (control): the same question, without the values, for today's rule.  For a list: every verdict is printed."""
 import os, random, re, subprocess, sys
 from multiprocessing import Pool
 D, A = os.path.abspath(sys.argv[1]), sys.argv[2:]; os.makedirs(D, exist_ok=True); H = os.path.dirname(os.path.abspath(__file__)); CHECK = os.environ['CHECK']
@@ -12,6 +12,39 @@ import feat_fuzz as F
 if os.environ.get('NUMS'):
     us = F.Dense.us; F.Dense.us = lambda s: [s.num()] if s.r.random() < .6 else us(s)
 COL = 0 if os.environ.get('RULE') == 'today' else 1
+class Order:
+    """small valid-biased defs aimed at the order condition: operator trees and comparisons that mix plain numbers, typed operands and operands holding a
+    shift, a `let` or a `match` somewhere (also deep in an argument or a condition), as a result, an argument, a let value, a branch or a scrutinee"""
+    def __init__(s, r): s.r, s.n, s.v = r, 0, ['a', 'b']
+    def num(s): return s.r.choice(['0', '1', '3', '5', '64', '(1 + 2)', '(3 - 5)', '(if a < b then 1 else 2)', '(if 5 < 7 then 3 else 4)'])
+    def typ(s): return s.r.choice([s.r.choice(s.v)] * 4 + ['(h a)', '(h 3)', '(rd [] b)', f'(a + {s.num()})', f'({s.num()} + b)', '(if a < b then a else 7)', '(if a < b then 7 else a)'])
+    def ev(s):
+        r, t = s.r, s.typ; k = r.random()
+        if k < .4: return f'({t()} {r.choice(["<<<", ">>>"])} {r.choice([s.num(), t()])})'
+        if k < .5: return f'(h {s.ev()})'
+        if k < .6: return f'(if {s.ev()} < {t()} then {t()} else {t()})'
+        if k < .7: return f'(if a < b then {t()} else {s.ev()})'
+        if k < .8: return f'(h (let z := {t()}; z))'
+        if k < .9: return f'(h (match b with | 0 => {s.num()} | _ => {t()}))'
+        return f'({t()} + {s.ev()})'
+    def tree(s, k):
+        if k == 0: x = s.r.random(); return s.num() if x < .3 else s.typ() if x < .72 else s.ev()
+        t = f'{s.tree(k - 1)} {s.r.choice("+-*")} {s.tree(s.r.choice([0, 0, k - 1]))}'; return t if s.r.random() < .4 else f'({t})'
+    def val(s):
+        r = s.r; k = r.random(); t = lambda: s.tree(r.choice([0, 1, 1, 2]))
+        if k < .5: return t()
+        if k < .7: return f'if {t()} {r.choice(["<", "==", ">", "<=", "!="])} {t()} then {t()} else {t()}'
+        if k < .8: return f'h ({t()})'
+        if k < .9: return f'if a < b then {t()} else {t()}'
+        return f'match {t()} with | {r.choice("035")} => {t()} | _ => {t()}'
+    def program(s):
+        out = ''
+        for _ in range(s.r.choice([0, 1, 1, 2])):
+            s.n += 1; x = s.val(); x = f'({x})' if x.startswith('match') else x
+            if s.r.random() < .2: out += f'  let (p{s.n}, q{s.n}) := ({x}, {s.typ()});\n'; s.v += [f'p{s.n}', f'q{s.n}']
+            else: out += f'  let k{s.n} := {x};\n'; s.v += [f'k{s.n}'] * 2
+        return f'def h (a : UInt64) : UInt64 := a * 3 + 1\ndef g (a b : UInt64) : UInt64 :=\n{out}  {s.val()}\n' + F.WR('o').replace('(x : List UInt8)', '(x : List UInt8) (o : List UInt8)') + F.RD + 'def m (x : List UInt8) : List UInt8 := w x [] (g (r x 0) (r x 8))\n', 'm'
+if os.environ.get('MODE') == 'order': F.program = lambda r, feat: Order(r).program()
 def check(items, ins, tag):
     """[(name, source)] -> {name: (old, new, values)}"""
     d = f'{D}/{tag}'; os.makedirs(d, exist_ok=True)
