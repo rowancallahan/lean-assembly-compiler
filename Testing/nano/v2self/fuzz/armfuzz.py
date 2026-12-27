@@ -83,14 +83,15 @@ def main():
             with open(os.path.join(WORK, 'mismatch', name + suffix), 'wb') as f: f.write(data)
 
     # pass 1: generate, B2 compile, ARM-B2 compile (accepted and rejected)
+    plain = [0, 0]   # unmutated programs: rejected, accepted
     acc = []   # (name, text, b2 bin path, inputs)
     for i in range(N):
-        text = open(os.path.join(gdir, f'g{i}.src')).read()
+        text = open(os.path.join(gdir, f'g{i}.src')).read(); mutant = False
         name = f'g{i}'
         if BIG and R.random() < 0.8:
             text = nanobig.program(R); name = f'b{i}'
         elif R.random() < MUT:
-            text = nf.mutate(text); name = f'm{i}'
+            text = nf.mutate(text); name = f'm{i}'; mutant = True
         if R.random() < 0.3:   # deep recursion: large fuel numeral in the entry
             text = re.sub(r"(:= \w+ )(\(len' x\)|\d+)( x 0 \[\])", lambda mm: mm.group(1) + str(R.randrange(100, 256)) + mm.group(3), text)
         src = os.path.join(WORK, name + '.lean')
@@ -104,11 +105,13 @@ def main():
         armb2 = open(ab, 'rb').read()
         if armb2 == code: cnt['ARM-B2 == B2 code'] += 1
         else: record('ARM-B2 code', name, 'B2 vs ARM-B2 code differ', {'.src': text.encode(), '.b2.bin': code, '.armb2.bin': armb2})
+        if not mutant: plain[cs == 'acc'] += 1
         if cs != 'acc':
             cnt['b2 rejects'] += 1
             continue
         cnt['b2 accepts'] += 1
         acc.append((name, text, b2_out, edge_inputs()))
+    assert sum(plain) < 10 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
 
     # pass 2: reference (semrun pipeline) on the inputs of at most 4 KB; longer inputs are ARM-vs-RV only
     short_of = {nm: [(k, inp) for k, inp in enumerate(ins) if len(inp) <= 4096] for nm, _, _, ins in acc}

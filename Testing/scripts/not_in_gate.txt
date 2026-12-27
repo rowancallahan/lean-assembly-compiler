@@ -38,10 +38,10 @@ Testing/nano/edge.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUF
 Testing/nano/elabb_inputs.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/elabb_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/emit_lexsplit.lean | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; over 20 minutes, so in no step (GATERV.md); not finished in the audit
-Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; over 20 minutes, so in no step (GATERV.md); not finished in the audit
+Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
+Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
 Testing/nano/expr/chk_test.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
-Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; over 20 minutes, so in no step (GATERV.md); not finished in the audit
+Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
 Testing/nano/expr/emit_lean.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
 Testing/nano/expr/run_check.py | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
 Testing/nano/expr/spot_check.sh | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)

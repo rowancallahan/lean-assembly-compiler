@@ -65,8 +65,8 @@ def inputs(rng, feat=""):
     return ins
 
 # ------------------------------------------------------------------ generator
-# half of the lets of the features without `asc` have a written type (the number rule refuses some without one: NUM_RULE.md); no random draw
-typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & 1 else ''
+# 7 of 8 lets of the features without `asc` have a written type (the number rule refuses some without one: NUM_RULE.md); no random draw
+typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & 7 else ''
 class Gen:
     def __init__(s, rng, F, ty="UInt64"):
         s.r, s.F, s.n, s.ty, s.helpers, s.loop = rng, set(F), 0, ty, [], None
@@ -126,11 +126,11 @@ class Gen:
         r = s.r
         if s.on("uop", 0.2 if len(s.F) < 8 else 0.05): return f"({s.pre(True)}{s.term(d - 1, vs)})"
         if s.on("nam", 0.15 if len(s.F) < 8 else 0.03):   # one-token operands, mostly
-            a, b = (s.atom(vs) if r.random() < 0.95 else s.term(d - 1, vs) for _ in range(2))
-            return f"({s.pre(True)}{r.choice(['max', 'min'])} {a} {b})"
+            a, b = (s.atom(vs) if r.random() < 0.99 else s.term(d - 1, vs) for _ in range(2))
+            return f"({s.pre(True) if r.random() < 0.1 else ''}{r.choice(['max', 'min'])} {a} {b})"   # `-max a b`: nano rejects it
         if s.on("nam", 0.35 if len(s.F) < 8 else 0.04):   # rarely `a.add b` (nano rejects it); rare in mix: narrow
-            f = "UInt64." if r.random() < 0.97 else (r.choice(vs) if r.random() < 0.97 else s.term(d - 1, vs)) + "."
-            return f"({s.pre(True)}{f}{r.choice(NAMES)}{' ' + s.term(d - 1, vs) if f == 'UInt64.' else ''} {s.term(d - 1, vs)})"
+            f = "UInt64." if r.random() < 0.997 else (r.choice(vs) if r.random() < 0.97 else s.term(d - 1, vs)) + "."
+            return f"({s.pre(True) if r.random() < 0.1 else ''}{f}{r.choice(NAMES)}{' ' + s.term(d - 1, vs) if f == 'UInt64.' else ''} {s.term(d - 1, vs)})"
         if d <= 0 or r.random() < 0.3: return s.atom(vs)
         k = r.random()
         if k < 0.4: return f"({s.expr(d - 1, vs, True)})"
@@ -183,9 +183,9 @@ class Gen:
         if k is None: k = r.choice([0, 0, 1, 1, 2, 3])
         if k <= 0 or r.random() < 0.3:
             x = r.random()
-            if x < 0.03: return r.choice(["true", "false", f"{s.atom(vs)} < {s.atom(vs)} < {s.atom(vs)}", f"{s.atom(vs)} == {s.atom(vs)} == {s.atom(vs)}",
+            if x < 0.01: return r.choice(["true", "false", f"{s.atom(vs)} < {s.atom(vs)} < {s.atom(vs)}", f"{s.atom(vs)} == {s.atom(vs)} == {s.atom(vs)}",
                                           s.atom(vs), f"decide ({s.atom(vs)} < {s.atom(vs)})"])
-            o = r.choice(["==", "<", ">", ">=", "<=", "!="] * 5 + ["≠", "≤", "≥"])
+            o = r.choice(["==", "<", ">", ">=", "<=", "!="] * 25 + ["≠", "≤", "≥"])
             c = f"{s.expr(d - 1, vs)} {o} {s.expr(d - 1, vs)}"
             return f"({c})" if r.random() < 0.3 else c
         x = r.random()
@@ -297,10 +297,10 @@ RD = ("def r (x : List UInt8) (i : UInt64) : UInt64 :=\n  rd x i ||| (rd x (i + 
       " (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)\n")
 def WR(nil): return ("def w (x : List UInt8) (v : UInt64) : List UInt8 :=\n  put (put (put (put (put (put (put (put " + nil +
                      " v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)\n")
-TRIV = ["-- a comment", "/- a block\n   comment -/", "/- nested /- block -/ comment -/", "/-! module doc -/", "-- def z : UInt64 := 1"] * 4 + [
+TRIV = ["-- a comment", "/- a block\n   comment -/", "/- nested /- block -/ comment -/", "/-! module doc -/", "-- def z : UInt64 := 1"] * 12 + [
         "section", "section S1", "namespace N1", "open Nat", "set_option maxRecDepth 1000", "#eval 1 + 1", "example : 1 = 1 := rfl", "open Nat in"]
 ATTR = ["@[inline] ", "@[noinline] ", "@[specialize] ", "@[inline, specialize] ", "private ", "/-- doc -/\n", "/-- doc\n  two lines -/\n", "@[inline]\n", "@[inline, inline] ",
-        "@[noinline] ", "@[specialize] ", "@[specialize, noinline] ", "@[ specialize , noinline , inline ]\n", "@[specialize] private ", "private ", "@[inline, noinline]\n"] * 3 + ["@[simp] ", "@[reducible] ",
+        "@[noinline] ", "@[specialize] ", "@[specialize, noinline] ", "@[ specialize , noinline , inline ]\n", "@[specialize] private ", "private ", "@[inline, noinline]\n"] * 12 + ["@[simp] ", "@[reducible] ",
         "@[reducible, reducible] ", "@[simp ←] ", "@[always_inline] ", "@[irreducible] ", "@[macro_inline] ", "protected ", "@[simp 100] ", "@[local simp] ", "@[inline] @[simp] ",
         "noncomputable ", "partial ", "unsafe ", "@[semireducible] ", "@[specialize a] "]
 
@@ -410,18 +410,19 @@ REDRAW = os.path.getsize(f"{D}/{TARGETS[0][3]}") > 0   # expr/terms.py takes onl
 def accepts(src):   # by the native compiler when there is one: about 40 compiles a program
     _, qe, sh, cc = next((x for x in TARGETS if x[0] == "x86"), TARGETS[0])
     return bool(run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)[0])
-def mixed(i): return program(random.Random(f"{SEED}/mix/{i}"), "mix")
+def drawn(j): return program(random.Random(f"{SEED}/{j[0]}/{j[1]}"), j[0])
+AGAIN = ("mix", "cmp", "trivia", "nam", "lit", "match", "asc")   # sets of which nano rejected about half or more: a rejected program tests nothing
 def program(rng, feat):
-    """(source text, the Lean name of the entry m).  mix: a def (then the main def, then the trivia) that nano rejects is drawn
-    again, up to 40 times, and the longest of 4 accepted ones is taken (the first is mostly a short one): a program of 6 defs is accepted only when every def is, 1 in 20 without this.  So the programs of
-    mix depend on the compiler; every other feature draws once."""
+    """(source text, the Lean name of the entry m).  The sets in AGAIN: a def (then the main def, then the trivia) that nano rejects is drawn again,
+    up to 40 times; mix takes the longest of 4 accepted ones (the first is mostly a short one).  A program is accepted only when every def is: 1 in 20
+    of mix without this.  So these sets depend on the compiler; every other feature draws once."""
     def take(mk, whole):
-        if feat != "mix" or not REDRAW: return mk()
+        if feat not in AGAIN or not REDRAW: return mk()
         ok = []
         for _ in range(40):
             d = mk()
             if accepts(whole(d)): ok.append(d)
-            if len(ok) == 4: break
+            if len(ok) == (4 if feat == "mix" else 1): break
         return max(ok, key=lambda d: len(whole(d))) if ok else d
     use = "def m (x : List UInt8) : List UInt8 := w x (r x 0)\n"
     alone = lambda d: "\n".join(defs + [d, WR("[]"), use])
@@ -662,7 +663,7 @@ if __name__ == "__main__":
     for feat in FEATS:
         rng = random.Random(f"{SEED}/{feat}")
         ins = inputs(rng, feat)
-        progs = [(f"{feat}{i}",) + p for i, p in enumerate(pool.map(mixed, range(N), 1) if feat == "mix" else [program(rng, feat) for _ in range(N)])]
+        progs = [(f"{feat}{i}",) + p for i, p in enumerate(pool.map(drawn, [(feat, i) for i in range(N)], 1) if feat in AGAIN else [program(rng, feat) for _ in range(N)])]
         nres = pool.map(nano, [(tag, src, ins) for tag, src, mp in progs])
         items = [(tag, src, mp, ins, any(v is not None for v in n.values())) for (tag, src, mp), n in zip(progs, nres)]
         lres = {}
@@ -708,7 +709,7 @@ if __name__ == "__main__":
         summary[feat] = st
         print(f"feat {feat:6}: gen {st['gen']}, Lean ok {st['lean_ok']}, nano accepts {st['nano_acc']} (skipped {st['skipped']}, of them Lean-valid {st['narrow']}), mismatches {st['mismatch']}; "
               f"mutants {st['mut']}, nano accepts {st['mut_acc']}, strictness violations {st['strict']}; on base too: {st['base_mismatch']} + {st['base_strict']}; resource {st['resource']}" + (": REJECT-ONLY, no output compared" if not st["nano_acc"] else ""), flush=True)
-        assert feat != "mix" or 2 * st["nano_acc"] >= N, f"mix: nano accepts {st['nano_acc']} of {N}, under half: the set tests little"
+        assert feat in ("u32", "dense") or N < 10 or 2 * st["nano_acc"] >= N, f"{feat}: nano accepts {st['nano_acc']} of {N}, under half: the set tests little"
     tot = {k: sum(s[k] for s in summary.values()) for k in next(iter(summary.values()))}
     json.dump(dict(seed=SEED, n=N, targets=[t[0] for t in TARGETS], feats=summary, total=tot, findings=findings), open(f"{D}/feat_{SEED}.json", "w"), indent=1)
     print(f"feat_fuzz: targets {' '.join(t[0] for t in TARGETS)}; programs {tot['gen'] + tot['mut']} (valid {tot['gen']}, mutants {tot['mut']}), "

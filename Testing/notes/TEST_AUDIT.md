@@ -5,8 +5,8 @@ step of `main_checks.sh` or in `Testing/scripts/not_in_gate.txt` with a reason, 
 
 | | before | now |
 |---|--:|--:|
-| test files (scripts, Lean drivers, expected-output files) | 280 | 282 |
-| run by a gate step | 82 | 124 |
+| test files (scripts, Lean drivers, expected-output files) | 280 | 283 |
+| run by a gate step | 82 | 125 |
 | not run: tool, not a test | | 87 |
 | not run: proposed for deletion (nothing deleted) | | 67 |
 | not run: data a step uses in a way the check cannot see | | 4 |
@@ -62,8 +62,25 @@ Each case is now two: the old text must be refused, the typed one accepted.
   (by `run/validate.py`), `arm/check_lean.sh` (by `check_armenc.sh`), `cap_test.lean` and `wrap.lean` (by `cap_regress.py`), `GenFragE2E.lean` and `XshC.lean` (by `close_e2e`).
 * **Old versions**: `v2self/gen_cert.py`, `ast_dump.lean`, `ast_check.py`, `desugar.py`, `litcheck.lean`.
 
-## 5. Left open
-* The number rule makes the random generators weaker: `armfuzz.py` had 5 of 20 programs accepted, `fuzz_arm.py` 5 of 20. They should write the type on their `let`s.
+## 5. The random generators
+A refused program tests nothing, and the number rule had made some generators weak. Unmutated programs that nano accepts:
+
+| generator | used by | before | now | what was wrong |
+|---|---|--:|--:|---|
+| `fuzz/nanogen.py` | `fuzz_native`, `fuzz_jarm`, `armfuzz`, `qfuzz`, `terms`, `check_E`, `check_D` | 39 % | 75 % | blocks as operands, a number left of a shift; a helper named `rd`; `let v := []` without a use (Lean refuses it too) |
+| `arm/fuzz/gen.py` | `fuzz_native`, `fuzz_jarm` (`FAM=calls`) | 1 of 24 | 100 of 100 | no types on `let`s, open numbers (`arm/fuzz/typed.py`) |
+| `arm/fuzz/fuzz_arith.py` | the same (`FAM=arith`) | 5 of 24 | 100 of 100 | the same |
+| `feat_fuzz.py`: `cmp`, `match`, `asc`, `trivia`, `nam`, `lit` | `fuzz_feat` | 40 to 60 % | 40 of 40 each | a def that nano refuses is drawn again, as `mix` did already |
+| `fuzz/nanobig.py` | `FAM=big` | 78 % | 78 % | unchanged |
+
+`nanogen.py` wrote types on its `let`s already; missing types were not the cause there. `fuzz_native.py`, `fuzz_jarm.py`, `armfuzz.py`, `fuzz_arm.py`, `qfuzz.py` and `feat_fuzz.py` now fail if nano accepts
+less than half of their unmutated programs (from 10 programs on; `fuzz_arm.py` from 5); `run/fuzz/fuzz.py` fails under a third of all, half of which are mutants. `feat_fuzz.py`'s set `u32` is exempt: nano has no UInt32,
+the set only looks for wrong accepts. `fuzz_native.py` runs all its 4 families in `regress` now. With the new programs: 0 wrong accepts, 0 wrong values, `terms` 9,603 defs, 0 different.
+
+## 6. Left open
+* `check_D.sh` (the self-hosted decoder, 23 min) stopped with no message: C's emitted text is 601 KB now, over the decoder's buffer. Fixed: C's text goes through in two halves. All 451 defs of C, the decoder's own text,
+  9 examples and 30 fuzz programs agree with the reference.
+* The decoder's text of a program with a typed `let` contains the internal name `@`, which nano's lexer refuses: it cannot be read back (18 of 30 fuzz programs). The bytes are the reference's.
 * A small `match` program (`examples_syntax/matchdemo.lean`) needs more than 512 MiB of work memory to compile. It fits in the shipped 1 GiB.
-* Not tried in the audit: `sorry_scan.sh` (needs a full root build), `check_D.sh` to its end (over 20 min), `narrow/`, `blockers/`, the by-hand con-leche scripts.
+* Not tried in the audit: `narrow/`, `blockers/`, the by-hand con-leche scripts.
 * The full `main_checks.sh` was not run on this branch: the `regress` step was run with the gate's own code, `regress_slow` and `check_E.sh` directly.
