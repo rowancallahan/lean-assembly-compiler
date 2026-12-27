@@ -33,6 +33,8 @@ is known from it. Fix: branch `keep_round1_numfix`. The 12 older cases about pla
 For a tuple with a plain number, such as `let k := (b, 1); 3`, the compiler gives code but `emitXs` gives no term. The
 theorem stays true but says nothing about that program. Tests found no wrong value. The new number rule
 (`keep_round1_numfix`) should reject these; a theorem "accepted, so covered" is planned. The comments are yours to change.
+**Closed on branch `keep_round1_accept`**: the theorem is proved (`ExprSpec.emitXs_of_accept`). `ACCEPT.md` has it, two small changes to rule files
+with their old and new lines, and a proposal for the wording of the headline.
 The other direction: nano rejects some valid programs that mix plain numbers with shifts or matches
 (`Testing/notes/STRICT_GAPS.md`).
 

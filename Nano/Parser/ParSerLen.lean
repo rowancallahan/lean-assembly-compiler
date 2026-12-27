@@ -48,10 +48,10 @@ theorem len_all (f : Nat) :
     | (intros; simp only [L, Nd.ser, serL, List.length_cons, List.length_nil]; omega)
     | skip
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
   case E.ite =>
     intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne

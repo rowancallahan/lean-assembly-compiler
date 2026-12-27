@@ -19,6 +19,8 @@ Written as a plain recursive descent over decoded tokens (fuel = a bound that is
   whose only state is the input is rejected: CONTINUE needs a payload); elsewhere (G5) it is `CALL k (LOCAL 0 1, e1'..)`, k = this def's id (fuel =
   slot 0, which holds the predecessor), of the loop's result shape;
 * the program is a non-empty def list ending in `m (x : List UInt8) : List UInt8`.
+* an argument for the input parameter is the input's name, in parentheses or not: no `if` or `let` has the input as its value (its words would be lost, the
+  argument is dropped).
 Anything else is rejected (`none`). -/
 import Nano.Lexer.Lex2Spec
 namespace ParSpec
@@ -64,6 +66,7 @@ def Ps.width : Ps → Nat | .inp => 0 | .fuel => 1 | .sh s => s.width
 /-- type of an expression: a shape, a numeral (UInt64 or Nat), the input, or `bot` (a CONTINUE: never returns) -/
 inductive Ty | s (s : Sh) | lit | inp | bot deriving DecidableEq, Repr
 def Ty.join : Ty → Ty → Option Ty
+  | .inp, _ | _, .inp => none
   | .bot, t => some t
   | t, .bot => some t
   | .lit, .s .uw => some (.s .uw)
@@ -138,15 +141,15 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
     (pExpr f cx false r nx).bind fun (v, tv, r1, nx1) =>
       match tyShape tv, r1 with
       | some s, .k 13 :: r2 =>
-        (pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width)).map fun (b, tb, r3, nx3) =>
-          (.letE nx1 s.width v b, tb, r3, nx3)
+        (pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width)).bind fun (b, tb, r3, nx3) =>
+          if tb = .inp then none else some (.letE nx1 s.width v b, tb, r3, nx3)
       | _, _ => none
   | f + 1, cx, tl, .k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r, nx =>
     (pExpr f cx false r nx).bind fun (v, tv, r1, nx1) =>
       match tyShape tv, r1 with
       | some (.p l rr), .k 13 :: r2 =>
-        (pExpr f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2 (nx1 + l.width + rr.width)).map
-          fun (b, tb, r3, nx3) => (.letE nx1 (l.width + rr.width) v b, tb, r3, nx3)
+        (pExpr f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2 (nx1 + l.width + rr.width)).bind
+          fun (b, tb, r3, nx3) => if tb = .inp then none else some (.letE nx1 (l.width + rr.width) v b, tb, r3, nx3)
       | _, _ => none
   | f + 1, cx, tl, .k 32 :: r, nx =>
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>

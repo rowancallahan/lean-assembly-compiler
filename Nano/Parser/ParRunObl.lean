@@ -85,7 +85,7 @@ theorem idsOK_of_tokL {ts : List UInt64} {toks : List Tok} (h : ParSpec.TokL ts 
   | id nm hn _ ih =>
     intro x hx; simp at hx
     rcases hx with rfl | hx
-    · simpa using hn
+    · simpa using hn.1
     · exact ih x hx
 
 theorem reach_names {ts : List UInt64} {toks : List Tok} (hT : ParSpec.TokL ts toks) {fs : List Frame} {st : St}
